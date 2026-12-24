@@ -164,10 +164,13 @@ ccl_const_eval(chr(C), C) :- !.
 ccl_const_eval(index(Lit, I), V) :- ccl_lit_units(Lit, Us), !, ccl_const_eval(I, N), integer(N), N >= 0, length(Us, Len), N =< Len,
     ( N =:= Len -> V0 = 0 ; nth0(N, Us, V0) ), ccl_type_of(index(Lit, int(0)), ET), ccl_w_cast(ET, V0, V).
 ccl_const_eval(scoped(P, N), V) :- ccl_lang(cpp), is_list(P), atom(N), last(P, E), atom(E), \+ ccl_tag(E, _), catch(cpp_enum_alias_value(P, N, V0), _, fail), !, V = V0.   % through an ALIAS of an enumeration, `Q::none' over `using Q = q::K;' (1.6.196)
+%% ... a class's nested enumerator, `K::e' of `struct K { enum { e = 8 }; };', by the class's own enumeration (1.6.214): the bare name was asked, the file's `e' where it has one
+ccl_const_eval(scoped(P, N), V) :- ccl_lang(cpp), is_list(P), atom(N), ccl_path_tag(P, C, Ms), ccl_nested_enum_of(C, Ms, Es), memberchk(enumerator(N, _), Es), !,
+    ( nb_current('$ccl_ebad', B0) -> true ; B0 = no ), nb_setval('$ccl_ebad', no), ( catch(ccl_collect_enumerators(Es, 0, [], Ps, []), _, fail) -> true ; Ps = [] ), nb_getval('$ccl_ebad', B), nb_setval('$ccl_ebad', B0), B == no, memberchk(N-V0, Ps), V = V0.
 ccl_const_eval(scoped(P, N), V) :- is_list(P), atom(N), ( ccl_lang(cpp), catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), ( catch(cpp_ns_only(P), _, fail), ccl_named_constant(K, _) -> true ; \+ ccl_scoped_enumerator(K), \+ ( last(P, Tg), ccl_scoped_enum(Tg) ) ), !, ccl_const_eval(id(K), V).   % a bare key that a scoped enumeration's enumerator holds is left to the desugaring's road (1.6.84, mended after chain87: `n::y' beside `enum class A { y }' was A::y)   % A NAMESPACE'S CONSTANT (1.6.84), by its key where two namespaces declare the name (cpp_ns_key/3): `case n::lo:' and `enum { X = n::hi };' were no constant
 ccl_const_eval(index(X, I), V) :- ( X = cast(_, _) ; X = bin('+', _, _) ), ccl_str_run(X, Us), !, ccl_const_eval(I, N), integer(N), N >= 0, ( nth0(N, Us, V0) -> true ; length(Us, N), V0 = 0 ), ( ccl_type_of(X, T0), ccl_resolve_type(T0, ptr(_, ET)) -> ccl_w_cast(ET, V0, V) ; V = V0 ).   % ... of a literal's address (1.6.196)
 ccl_const_eval(id(N), V) :- !, nb_getval('$ccl_scope', Ls),   % a name is a constant only where no PLAIN local shadows it (0.94; the locals, ccl_frame_constant/3)
-    ( ccl_frame_with(Ls, N, F) -> ccl_frame_constant(F, N, V) ; ccl_body_constant(N, V0) -> V = V0 ; ccl_named_constant(N, V0) -> V = V0 ; ccl_enum_value(N, V) ).
+    ( ccl_frame_with(Ls, N, F) -> ccl_frame_constant(F, N, V) ; ccl_body_constant(N, V0) -> V = V0 ; ccl_named_constant(N, V0) -> V = V0 ; ccl_enum_value(N, V), \+ ( nb_current('$ccl_cv_bare', yes), ccl_enum_elsewhere(N) ) ).   % (ccl_cv_strict/1)
 %% ---- 64-BIT CONSTANT ARITHMETIC (0.94) ------------------------------------------------------------------
 %% cocolog's integers are 61-bit (the finding): `_Tp(1) << 63' folded to 0 and `type(type(~0) ^ __min)' -- how libc++
 %% computes every numeric_limits<...>::max() -- to -1, so a string read, bounded by numeric_limits<streamsize>::max(),
@@ -233,6 +236,13 @@ ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_ev
 ccl_const_eval(bin(Op, A, B), V) :- nb_current('$ccl_cv_ub', none), memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
     ( X1 == Z -> V = Z ; ccl_const_eval(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
+%% a class's enumerations that are not scoped, as its members have them or, once the desugaring has split them out, by their tags, `K.E' and `K.anon' (1.6.214)
+ccl_path_tag(P, C, Ms) :- \+ ( member(S, P), \+ atom(S) ), ( P = [global|P1] -> true ; P1 = P ), P1 \== [], ( P1 = [_, _|_], atomic_list_concat(P1, '.', C), ccl_tag(C, Ms) -> true ; P1 = [K|R], ccl_tag(K, Ms0), ccl_path_in(R, Ms0, Ms) -> atomic_list_concat(P1, '.', C) ; last(P1, C), ccl_tag(C, Ms) ), is_list(Ms), !.
+ccl_path_in([], Ms, Ms).
+ccl_path_in([N|R], Ms0, Ms) :- is_list(Ms0), member(nested(base(_, [S])), Ms0), ( S = class(_, N, _, Ms1) ; S = struct(N, Ms1) ; S = union(N, Ms1) ; S = enum(N, Ms1) ), !, ccl_path_in(R, Ms1, Ms).
+ccl_nested_enum_of(_, Ms, Ms) :- \+ ( member(M, Ms), \+ M = enumerator(_, _), \+ M = enum_base(_) ).   % the path's last names the enumeration, `K::E::y'
+ccl_nested_enum_of(_, Ms, Es) :- member(nested(base(_, [enum(_, Es)])), Ms), is_list(Es).
+ccl_nested_enum_of(C, _, Es) :- atom_concat(C, '.', Pre), catch('$cpp_nested_out'(T), _, fail), atom(T), sub_atom(T, 0, K, A, Pre), sub_atom(T, K, A, _, R), \+ sub_atom(R, _, _, _, '.'), ccl_tag(T, Es), is_list(Es), member(enumerator(_, _), Es).
 %% ... C'S ARRAY TYPE WHOSE BOUND IS NO INTEGER CONSTANT EXPRESSION (1.6.185; C17 6.5.3.4/2, 6.6/6): a variable length array's
 %% type, at any level that no pointer stands above -- `sizeof(int[(1, 2)])', `sizeof(int[k])' of a const object --, whose size
 %% the run time computes, so that sizeof over it is no constant: a static object's initializer is `initializer element is not a
@@ -888,14 +898,22 @@ ccl_aligned_for(PT, K) :- ccl_resolve_type(PT, ptr(_, E)), once(( ccl_resolve_ty
 %% `struct sigaction sa = {0};' (glibc's begins with a union) reached LLVM as `sext i32 0 to { i64 }', and `struct P {
 %% struct Q q; int c; } p = {1, 2, 3};' gave q the 1 as its value. The lowering's two roads ask it (ir_init_items,
 %% ir_gelide); only an array member was elided before (0.91, 0.164)
-ccl_record_elided(MT, V) :- V \= init(_), ccl_record_type(MT), ( ccl_string_item(V) -> true ; catch(ccl_type_of(V, T), _, fail), T \== unknown, ccl_scalar_value_type(T) ), !.
+ccl_record_elided(MT, V) :- V \= init(_), ccl_record_type(MT), \+ ccl_built_class(MT), ( ccl_string_item(V) -> true ; catch(ccl_type_of(V, T), _, fail), T \== unknown, ccl_scalar_value_type(T) ), !.
 ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT),   % ... AND IN C++ A CLASS'S VALUE THAT NO CONVERSION MAKES A VALUE OF THE PLAIN RECORD (1.6.156; [dcl.init.aggr]/16): `O o = { X(), 2 };' over
-    catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), cpp_class_of_type(T, XC), \+ cpp_class_of_type(MT, _), \+ cpp_conv_op(implicit, V, XC, MT, _, _) ), _, fail), !.   % `struct O { I i; int b; }' gives `i.a' X's `operator int()', where it was `no viable conversion from 'X' to 'I''
-ccl_record_elided(MT, V) :- V \= init(_), ccl_record_type(MT), catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), ccl_record_tag(T, A), ccl_record_tag(MT, B) ), _, fail), A \== B, \+ ( ccl_lang(cpp), cpp_class_of_type(T, XC), catch(cpp_conv_op(implicit, V, XC, MT, _, _), _, fail) ), !.   % ... AND A RECORD'S VALUE THAT IS NONE OF THE MEMBER'S IS ITS FIRST MEMBER'S (1.6.196; C17 6.7.9/13, /20): `struct W ws[2] = {a, r, {{l, l, 6}, l}};' over `struct W { struct V v; enum Dir e; }' and a V `a'
+    catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), cpp_class_of_type(T, XC), ( cpp_class_of_type(MT, C) -> XC \== C, \+ ccl_built_class(MT), \+ cpp_derives(XC, C) ; true ), \+ cpp_conv_op(implicit, V, XC, MT, _, _) ), _, fail), !.   % `struct O { I i; int b; }' gives `i.a' X's `operator int()', where it was `no viable conversion from 'X' to 'I''
+ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT), ccl_read_class(V, XC, XR), ccl_resolve_type(MT, base(_, [R])), ccl_tag_name(R, C), XC \== C, \+ ccl_read_converts(V, XR, XC, C, MT), !.   % ... at the read, where no class is registered yet, by the class's own words: `W w[] = {1, 2, Q{6}, 7};' (1.6.196)
+ccl_record_elided(MT, V) :- V \= init(_), \+ ccl_lang(cpp), ccl_record_type(MT), catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), ccl_record_tag(T, A), ccl_record_tag(MT, B) ), _, fail), A \== B, !.   % ... AND A RECORD'S VALUE THAT IS NONE OF THE MEMBER'S IS ITS FIRST MEMBER'S (1.6.196; C17 6.7.9/13, /20): `struct W ws[2] = {a, r, {{l, l, 6}, l}};' over `struct W { struct V v; enum Dir e; }' and a V `a'
 ccl_record_tag(T, A) :- ccl_resolve_type(T, base(_, [S])), ( S = struct(A, _) ; S = union(A, _) ), atom(A), A \== anon.
-ccl_record_type(T) :- catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [R]), ( R = struct(_, _) ; R = union(_, _) ; R = class(_, _, [], Ms), is_list(Ms), \+ ( member(M, Ms), ccl_ctor_item(M) ) ), !.   % ... and C++'s class of no base and no constructor (1.6.196): `S s[] = {1, 2, 3, 4};' over `struct S { int a, b; int sum() const; }' had 4 elements for 2, `sizeof s' wrong with no word
-ccl_ctor_item(ctor(_, _, _, _, _)) :- !.
-ccl_ctor_item(template(_, _, M)) :- ccl_ctor_item(M).
+%% the class of an item as the reader has it, `Q{6}', `E(3)', a name or a call of the type, and its term
+ccl_read_class(V, C, R) :- ( ( V = braced_temp(call(id(N), _)) ; V = call(id(N), _) ), atom(N), catch(ccl_resolve_type(base([], [typedef(N)]), T), _, fail), T = base(_, [R]), ccl_tag_name(R, C) -> true ; catch(( ccl_type_of(V, T0), ccl_unref(T0, T1), ccl_resolve_type(T1, T) ), _, fail), T = base(_, [R]), ccl_tag_name(R, C) ).
+ccl_tag_name(R, C) :- ( R = struct(C, _) ; R = union(C, _) ; R = class(_, C, _, _) ), atom(C), !.
+%% ... it converts, and the item is the element: by the registered class, else, at the read, where it has a base or a conversion function
+ccl_read_converts(V, _, XC, C, MT) :- catch(cpp_class_l(XC, _), _, fail), !, ( cpp_derives(XC, C) ; catch(cpp_conv_op(implicit, V, XC, MT, _, _), _, fail) ), !.
+ccl_read_converts(_, class(_, _, Bs, Ms), _, _, _) :- ( Bs \== [] -> true ; member(M, Ms), nonvar(M), M = method(_, _, _, operator(conv(_)), _, _, _) ), !.
+ccl_built_class(T) :- ccl_lang(cpp), catch(( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), _, fail), !.   % a class of constructors takes one item, `struct O { M m; int n; } os[2] = {1, 2, 3, 4};' over `M(int)' (1.6.196)
+ccl_record_type(T) :- catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [R]), ( R = struct(_, _) ; R = union(_, _) ; R = class(_, _, [], Ms), ccl_class_aggregate(Ms) ), !.
+%% ... the reader's own term of a C++ class with a member function or a destructor that is an aggregate still ([dcl.init.aggr]/1): `P d[] = {1, 2, 3, 4};' has two elements (1.6.196)
+ccl_class_aggregate(Ms) :- is_list(Ms), \+ ( member(M, Ms), nonvar(M), ( M = ctor(_, _, _, _, _) ; M = template(_, _, ctor(_, _, _, _, _)) ; M = access(A), A \== (public) ; ( M = method(_, Q, _, _, _, _, _) ; M = dtor(_, Q, _) ), is_list(Q), memberchk(virtual, Q) ) ).
 %% ... and AN ARRAY'S ELEMENT that is a record or an array, given an item that is no braced list (a scalar; a string only for a
 %% record, since it is a char array's own value): `int a[2][2] = {1, 2, 3, 4};', `struct P ps[2] = {1, 2, 3, 4, 5, 6};'
 ccl_elem_elided(El, V) :- V \= init(_), ( ccl_record_elided(El, V) -> true ; catch(ccl_resolve_type(El, arr(_, E1)), _, fail), \+ ccl_literal_of(E1, V) ), !.
