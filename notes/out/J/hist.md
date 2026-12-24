@@ -100,3 +100,12 @@ struct of no members: `p->x`, `*p` in an expression, `catch (I &)`, `throw *p`, 
 
 A WORD'S PLACE. The words of a block's class's member functions came after the function that holds the class, where a closure's have stood in their place since 1.6.196: the same walk took them, one
 condition; a second walk that was written first, by lines, put them wrong beside the words that clang holds to the function's end.
+
+EACH ERROR OF A REFUSED STATEMENT. The desugaring ends a statement at its first error, so `gf(s->zz, p.a)` said the second alone: the first is the lowering's, which never saw it. The statement is asked again
+from its operands up, each refused one an error and what stands over it silent, clang's RecoveryExpr; and a body with one refused statement had lost its form's errors too -- a name declared twice, a `break`
+with no loop, a label that is not there, two defaults, a jump into a scope --, since the check left the whole function out. The jumps' errors have clang's order now, the last first, and their notes.
+
+WHAT THE PROBES FOUND BESIDE. `f(p)` over a `f(const int &)` and an `int *p` was built at every site, the pointer's bits the number's; `m = "a"` over an `operator=(int *)` too. The fixture that keeps the valid
+forms beside the rule then failed on three of them: an array for a `const int *const &` handed its own address, a segmentation fault, a pointer for a `const bool &` had its first byte read, and a `const F &` of an
+`enum class F` took no F, a valid call refused. `auto [a, b] = d;` over a class whose members are its base's was refused, and so were `for (char c : "ab")` and `if (int a = 1; int b = f(a))`; each was met by a probe of a
+fault beside it. A warm HOME served a kept IR of the library before the edit for three probes of this step: a probe that builds runs with CICILANG_NO_IR_CACHE set.

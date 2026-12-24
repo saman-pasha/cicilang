@@ -131,6 +131,12 @@ file. The typedef's struct kept the member's type as it was written.
 showed that test/c/safe/drop_copied.c, `vector<int> c = ({ a; });`, builds now (the walk of the moves reaches a statement expression's value since this round, and the program
 is right, valgrind says). The fixture asks `*&a` now, refused as owner_copied.
 
+*A braced list whose later item throws.* `struct row r = { mk(1), mk(2) };` in C++, where the second call throws with the first one's vector in hand, leaked the first; and once the safe part
+followed the calls of a list, test/ccllib/owners2.c as C++ was refused, `owner live where a call may throw` over its rows: the round's own earlier rule, met by the last run over
+test/ccllib. The items that are made by calls are objects of their own now, in their order, each with its drop, and the list moves them in (`ccl_held_items/5`, braceitems.cpp, its two halves held to
+the twin and to valgrind). `t[1] = {mk(1), 2};` and `r = {...};` over a record that holds instances were refused; they are assignments of a compound literal. What is left is Not done's
+bullet: the list of an assignment, of a return and of an argument, and of a declaration's several declarators, leaks where a later item throws.
+
 *What the merged lists caught.* The first form of the namespace rule took an instance that is first named in a class's body, `struct keep { optional<string> o; ... };`, for a class
 nested in it, and `*o` was `indirection requires pointer operand`: ctmpl2.cpp. The rule reads the program's own text alone now.
 

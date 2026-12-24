@@ -96,7 +96,7 @@ ten words apart; both are targets now, C++ among them, held to clang's macros an
 **What merges had lost.** The trunk's cpp_dmi_members/3 was called and defined nowhere since a merge (aggconstructs.cpp), `L::N<char> c{'q'}` was
 template_without_body (mctplain.cpp), a designator of an anonymous union was refused (desiganon.cpp), `H() = default; H(int);` had no default constructor
 (nesteddefault.cpp); and area C's cpp_enum_folded/2 had the name of an older predicate in another file, so that every integer passed for an enumeration's
-value and C++'s word of it was gone. net.py does not run test/cpp/run, so none of them was seen; trunkreg1 to 6 hold them now.
+value and C++'s word of it was gone. Area C's place of an ambiguous member was a second dr_name_line/4 (dr_base_member_line/4 now). net.py does not run test/cpp/run, so none of them was seen; trunkreg1 to 6 hold them now.
 
 **What is not done.** -Wunused-macros; blocks in C++ that
 name a member or capture an object of a class; the sanitizers that are

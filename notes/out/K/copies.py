@@ -200,4 +200,6 @@ COPIES = [
  ('K206', 'library/ccl_wextra.pl', '( Ng =:= 0 -> P > 32, P < 64 ; P + 1 > 32 ; Ng > 32 ), !.   % ... or to a long', 'fail, Ng =:= 0, !.   % ... or to a long', ['wsign4.cpp'], 'an enumeration of 33 bits is an unsigned long'),
  ('K207', 'library/ccl_driver.pl', 'atom_concat(P1, S1, S0) -> S = S1 ; S = S0 ).', 'atom_concat(P1, _, S0) -> S = S0 ; S = S0 ).', ['basename1.cpp'], "a base's name by its namespace"),
  ('K208', 'library/ccl_wextra.pl', 'ir_warn(W9), wx_last_first(W9).', 'ir_warn(W9).', ['wsign5.c', 'wsign6.cpp'], 'two comparisons of one expression in their written order'),
+ ('K209', 'library/ccl_wextra.pl', 'wx_vla_bound(arr(B, E), X) :- ( wx_vla_bound(E, X) ; B \\== none, \\+ wx_const_val(B, _), X = B ).', 'wx_vla_bound(arr(B, E), X) :- ( B \\== none, \\+ wx_const_val(B, _), X = B ; wx_vla_bound(E, X) ).', ['wvlapp2.cpp'], "an array's outer bound first"),
+ ('K210', 'library/ccl_wextra.pl', "nb_setval('$wx_vps', v(Ps, L)), forall", 'forall', ['wvlapp1.cpp'], "a prototype's parameter has no note"),
 ]

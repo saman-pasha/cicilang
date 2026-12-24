@@ -454,5 +454,13 @@
  "H125": {
   "s": "done",
   "why": "found: the own fields of a new-expression with no constructor (ck_alloc_mode/2)"
+ },
+ "H126": {
+  "s": "done",
+  "why": "found: an array bound to a reference to a pointer (ir_array_operand/1)"
+ },
+ "H127": {
+  "s": "done",
+  "why": "found: the value of a cast to a reference that reinterprets its operand (ir_reint_value/3)"
  }
 }

@@ -616,6 +616,7 @@ COPIES = [c[:4] + (['stopblock4.c'],) + c[5:] if c[0] == 'D527' else c for c in 
 _U = {
  'D36': ("\\+ ccl_redef_seen(ft, N, _), ccl_redef_implicit_at(N, Pv) -> ccl_refuse_on(", "fail, ccl_redef_implicit_at(N, Pv) -> ccl_refuse_on("),
  'D63': "ccl_uneval_effect(E, L, S) :- ( ccl_lang(cpp),",
+ 'D95': ("dr_typo_use(F, L, N, C, Pl) :- atom(N), integer(L),", "dr_typo_use(F, L, N, C, Pl) :- fail, atom(N), integer(L),"),
  'D158': ("ir_type_aka(F1, A), ( nonvar(Lv) -> ir_src_aka(Lv, To, B) ; ", "ir_type_aka(F1, A), ( fail -> ir_src_aka(Lv, To, B) ; "),
  'D180': "dr_syn_walk([tok(p, ';', L)|R], s(P, _, _), [s(K)|_], _, _, L, ['expected '']''']) :- ( K == arr -> true",
  'D181': "dr_syn_walk([tok(p, ',', _), tok(p, C, L)|_], _, [p(other)|St], H, _, L, ['expected parameter declarator']) :- ",

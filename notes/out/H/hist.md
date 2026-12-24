@@ -135,7 +135,7 @@ The library's members that give a place in the object itself are asked, and no c
 'k->next'`: each own field was live after any constructor. A field whose every store in the constructor is a null, where `this` stands before members alone, is null after it (`ck_note_ctor_nulls/1`); a constructor that may fill it, or hands
 the object to another member function, is refused as before. `~Rows() { delete[] d; }` over a class whose destructor frees its own field was `owner leaked: '$del->v'`.
 
-**Two slips of this area's earlier stages, mended.** `cpp_ref_related/2` stood in two files, this area's of a braced list beside the older one of `ccl_cpp_traits.pl`, each answering the other's calls: it is `cpp_listed_related/2` now;
+**Two slips of this area's earlier stages, mended.** `cpp_ref_related/2` stood in two files, this area's of a braced list beside the older one of `ccl_cpp_traits.pl`, each answering the other's calls: one of them is gone, the trunk's name `cpp_ref_class_value/2` in its place;
 and `ck_fl2_objs/5`'s first clause stood apart from its others.
 
 **The own fields of a struct through each pointer that names it (found by a net of random programs, not in the list).** The items of the list being done, the check was held to 1,900 random C programs of owners, structs that hold them, a
@@ -154,3 +154,8 @@ array, `v[1].a`, are not followed still. The random programs after it: none take
 pushed: a later function's name had the type of a local of the walked one, and `test/ccllib/holders.c` was `indirection requires pointer operand`. `ck_scope_back/1` closes them.
 
 **`test/c/group196/H/aslot5.c` counted glibc's own lists of freed blocks** (`mallinfo2().uordblks`), and failed with an unchanged IR on this box: its first round is run before the count.
+
+**An array for a reference to a pointer (found, not in the list).** `test/c/group196/H/contkey2.cpp` stopped with a segmentation fault: `v.push_back(b)` over `char b[4]` and a `std::vector<const char *>` bound the reference to the array's own
+bytes, and the vector stored `ab` as the pointer. It is so in main 1.6.212 too: `const char *const &r = b; printf("%s", r);`. The array converts first and the reference binds a temporary pointer (`ir_ref_to/3`, `ir_array_operand/1`), a
+conditional of two arrays of different lengths too. Beside it, `(int &)f` and `reinterpret_cast<int &>(f)` over a float, read as values, were the float's value converted, `(int &)a` over an array was refused, and `reinterpret_cast<int &>(d)`
+over an object with an `operator int()` called it: the value is read from the operand's bytes (`ir_reint_value/3`).

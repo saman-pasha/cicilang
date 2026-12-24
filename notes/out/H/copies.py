@@ -211,4 +211,9 @@ COPIES = [
  ('H208', C, "ck_borrowed_place(id(R), id(R)) :- atom(R), ck_is_ref(R),", "ck_borrowed_place(id(R), id(R)) :- fail, atom(R), ck_is_ref(R),", g('whole_badp1.cpp'), "what a reference to const names is copied out"),
  ('H210', C, "; ck_tg_pointee(W, HT), ck_same_type(HT, PT) -> X = v(H) ; X = other )", "; X = v(H) )", g('same1.c'), "a struct read by another type's pointer has the other's fields"),
  ('H209', C, "ck_local_type(R, RT), catch(ccl_resolve_type(RT, ptr(_, PT)), _, fail), ck_const_type(PT).", "ck_local_type(R, RT), catch(ccl_resolve_type(RT, ptr(_, _)), _, fail).", g('wholep1.cpp'), "two references are not swapped"),
+ ('H211', 'library/ccl_ir.pl', "( RefT = rref(_, _) -> true ; memberchk(const, Qs) ), ir_array_operand(E), !,", "fail, ir_array_operand(E), !,", g('refarr1.cpp'), "a reference to a pointer binds an array's bytes"),
+ ('H212', 'library/ccl_ir.pl', "ir_expr_(cast(T, E), V, T1, LL) :- ir_reint_value(cstyle, T, E), !,", "ir_expr_(cast(T, E), V, T1, LL) :- fail, ir_reint_value(cstyle, T, E), !,", g('reintval1.cpp'), "`(int &)f' over a float converts the value"),
+ ('H213', 'library/ccl_ir.pl', "ir_expr_(ccast(reinterpret, T, E), V, T1, LL) :- ir_reint_value(reinterpret, T, E), !,", "ir_expr_(ccast(reinterpret, T, E), V, T1, LL) :- fail, ir_reint_value(reinterpret, T, E), !,", g('reintval1.cpp'), "... and reinterpret_cast<int &>(f)"),
+ ('H214', 'library/ccl_cpp_expr.pl', "( K == reinterpret -> X2 = X1 ; cpp_ambig_cast(K, cpp_cast_to(X1, T, X2)) )", "cpp_ambig_cast(K, cpp_cast_to(X1, T, X2))", g('reintval1.cpp'), "a reinterpret_cast calls a conversion function"),
+ ('H215', 'library/ccl_cpp_stmt.pl', "atom(F), catch(ccl_declared(F, fn(FR, _, _)), _, fail), FR \\= ref(_, _), !.", "atom(F), fail, catch(ccl_declared(F, fn(FR, _, _)), _, fail), FR \\= ref(_, _), !.", g('reintval1.cpp'), "`(int &)d' binds the value of `operator int()'"),
 ]

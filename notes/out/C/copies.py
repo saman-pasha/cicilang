@@ -415,7 +415,6 @@ COPIES = [
  ('C498', 'library/ccl_recover.pl', "memberchk(Al, [alias, '__alias__']) ->", 'fail ->', ['aliasdef1.c'], '... its note'),
  ('C499', 'library/ccl_driver.pl', 'dr_cv_word(tok(kw, W, _)) :- memberchk(W, [const, volatile]).', 'dr_cv_word(_) :- fail.', ['tdnoname1.c'], 'typedef volatile struct S;'),
  ('C500', 'library/ccl_ir.pl', '( ir_dep_later(Tag, L) -> true ; ir_warn(deprecated(Tag, M, at(L, Tag, tag))) ).', 'ir_warn(deprecated(Tag, M, at(L, Tag, tag))).', ['depearly1.c'], 'a use of a tag before its attribute'),
- ('C501', 'library/ccl_cpp.pl', 'E =.. [F, Tag, Es], cpp_enum_values_own(Tag, Es).', 'E =.. [F, Tag, Es].', ['enumcall1.cpp'], "two enumerations' values that a call gives"),
  ('C502', 'library/ccl_cpp_class.pl', "nb_getval('$cpp_in_lib', no), catch(( cpp_expr(none, E2, E3), cpp_const_int(E3, V1) ), _, fail) ),", 'fail ),', ['enumcall1.cpp', 'enumcall2.cpp'], "... a class's"),
  ('C503', 'library/ccl_cpp_class.pl', "cpp_enum_path_tag(_, Path, Tag) :- nb_getval('$cpp_in_lib', no), append(Prefix, [E], Path),", 'cpp_enum_path_tag(_, Path, Tag) :- fail, append(Prefix, [E], Path),', ['enumcall2.cpp'], "... a nested class's and an instance's"),
  ('C504', 'library/ccl_ir.pl', 'member(function(_, _, _, N, _, _, B1), Is), B1 \\== none ) ), Ds), Ds', 'member(function(_, _, _, N, _, _, B1), Is), B1 == nothing ) ), Ds), Ds', ['undefhdr1.c'], "a library header's static function declared again"),
