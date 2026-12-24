@@ -273,7 +273,6 @@ cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_
 cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
 cpp_expr(Ctx, bitnot(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('~', A1, [], bitnot(A1), E).
 cpp_expr(Ctx, bin(Op, A, B), E) :- memberchk(Op, ['&&', '||']), !, cpp_expr(Ctx, A, A1), cpp_expr_logic(Ctx, Op, A1, B, E).
-cpp_expr(Ctx, comma(A, B), E) :- cpp_comma_overloaded(A), !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), ( ( cpp_comma_operand(A1) ; cpp_comma_operand(B1) ) -> catch(cpp_operator(',', A1, [B1], comma(A1, B1), E), error(not_lowered(no_operator(',')), _), E = comma(A1, B1)) ; E = comma(A1, B1) ).   % AN OVERLOADED COMMA ([over.match.oper]/9; 1.6.196): `(v, 5)' over `V operator,(int)' was the int
 cpp_expr(Ctx, bin(Op, A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), cpp_null_operands(Op, A1, B1), cpp_ptr_operands(Op, A1, B1), cpp_ptr_composite(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).
 %% A COMMA WITH AN OPERAND OF A CLASS OR AN ENUMERATION IS ITS operator, WHERE ONE TAKES IT ([over.match.oper]/2, /9; 1.6.196): `m, 42;' over a
 %% member `operator,(int)' and `(a, b)' over a free one were the built-in comma, with no word. Else a prvalue of a class on the right is
@@ -3326,8 +3325,6 @@ cpp_comma_operand(X) :- cpp_op_operand(X), !.
 cpp_comma_operand(X) :- cpp_enum_operand_any([X]).
 cpp_comma_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(once(ccl_resolve_type(T1, base(_, [S]))), _, fail), compound(S).   % a class, a plain struct or an enumeration
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
-cpp_comma_overloaded(_) :- cpp_free_operator(',', [_, _], N), ( catch('$cpp_fn'(N, _, _, _, _), _, fail) -> true ; catch('$cpp_tmplh'(N, _, _, _), _, fail) ), !.
-cpp_comma_overloaded(A) :- catch(cpp_class_of_type_of(A, C), _, fail), cpp_has_member(C, operator(',')).
 cpp_own_prvalue(E, C) :- ( cpp_born_value(E, C) -> true ; E = stmt_expr(block(Is)), last(Is, expr(_, id(T))), atom(T), sub_atom(T, 0, _, _, '$tmp'), cpp_class_of_type_of(id(T), C) ), !.
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)

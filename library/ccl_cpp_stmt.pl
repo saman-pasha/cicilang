@@ -441,6 +441,10 @@ cpp_range_call_type(R, RT) :- ccl_type_of(R, RT), RT \== unknown.
 %% the row's elements
 cpp_range_row(T, R, ref(Q, Row)) :- ( T = ref(Q, A) ; T = rref(Q, A) ), A = base(AQ, [auto]), catch(( ccl_type_of(R, RT0), RT0 \== unknown, ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(_, ET)), ccl_resolve_type(ET, arr(_, _)) ), _, fail), !, cpp_row_quals(AQ, ET, Row).
 cpp_range_row(T, _, T).
+%% ... AND AN AUTO REFERENCE OVER THE ARRAY MEMBER OF A CONST OBJECT IS A REFERENCE TO CONST (1.6.215; cpp_auto_ref_const/3): `for (auto &r : m)' in a
+%% const member function, whose element is const (cpp_obj_const/2), was `int (&)[3]' and refused, `binds_const(r)'
+cpp_range_const(T, R, T1, T2) :- ( T = ref(_, _) ; T = rref(_, _) ), cpp_auto_result(T), !, cpp_auto_ref_const(index(R, int(0)), T1, T2).
+cpp_range_const(_, _, T, T).
 cpp_row_quals([], T, T) :- !.
 cpp_row_quals(Q, T, arr(N, E)) :- ccl_resolve_type(T, arr(N, E0)), !, cpp_row_quals(Q, E0, E).
 cpp_row_quals(Q, T0, T) :- ccl_add_quals(Q, T0, T).
@@ -855,7 +859,7 @@ cpp_range_type(rref(Q, base(_, [auto])), ET, ref(Q, ET)) :- !.
 cpp_range_type(T, _, T).
 %% the loop's name of a class, over an array's elements of another type, or by value (1.6.196)
 cpp_range_makes(Ctx, T0, R, NE, ET, T1) :- catch(( cpp_quiet_type(Ctx, R, RX, RT0), cpp_lvalue(RX), ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(NE, ET)), NE \== none,
-        cpp_type(T0, T), cpp_range_type(T, ET, T1), ccl_unref(T1, TU),
+        cpp_type(T0, T), cpp_range_type(T, ET, T1a), cpp_range_const(T, RX, T1a, T1), ccl_unref(T1, TU),
         ( cpp_term_calls(R) -> true ; cpp_class_of_type(TU, C), atom(C), TU == T1 -> ( cpp_has_ctors(C) ; cpp_dtor(C, _) ) ; \+ cpp_class_of_type(ET, C), \+ ( cpp_class_of_type(ET, D), cpp_derives(D, C) ) ) ), _, fail), !.
 cpp_lvalue(id(_)).
 cpp_lvalue(scoped(P, N)) :- cpp_ns_object(P, N, _).   % ... and by a path, `inc(n::v)' (1.6.194)
@@ -2295,7 +2299,7 @@ cpp_agg_defaults(Obj, Defs) :- catch(( ccl_type_of(Obj, T), cpp_class_of_type(T,
 %% each where its member takes no item (1.6.196, cpp_agg_no_item/7): walked beside a member that has one, `S b = S(7);' registered a temporary
 %% that nothing made, and the statement's end destroyed its garbage with no word
 cpp_agg_dmis(C, Obj, Defs0, Defs) :- findall(M-'$dmi_of'(C, Obj, D0), member(M-D0, Defs0), Defs).
-cpp_agg_dmi(C, Obj, D0, D) :- cpp_dflt_unhide(D0, C, D01), cpp_dmi_members(C, D01, D00), ccl_scope_push, ccl_declare(this, ptr([], base([], [typedef(C)]))),   % `this' has its type there: `int n = v.size();' over a class member had no type to ask (1.6.196)
+cpp_agg_dmi(C, Obj, D0, D) :- cpp_dflt_unhide(D0, C, D00), ccl_scope_push, ccl_declare(this, ptr([], base([], [typedef(C)]))),   % `this' has its type there: `int n = v.size();' over a class member had no type to ask (1.6.196)
     ( catch(cpp_in_class(C, cpp_agg_default(C, D00, D1)), error(not_lowered(_), _), fail) -> cpp_dmi_leave ; ccl_scope_pop, fail ), !, cpp_this_is(D1, addr(Obj), D).
 cpp_agg_dmi(_, _, D, D).
 cpp_dmi_leave :- nb_getval('$ccl_scope', [F|_]), ccl_fr_list(F, Es), ccl_scope_pop, forall(( member(N-T, Es), N \== this, atom(N) ), ccl_declare(N, T)).   % the temporaries that it made are the function's
