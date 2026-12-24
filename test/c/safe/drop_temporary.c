@@ -1,9 +1,9 @@
-/* AUTODROP (0.262): a call's value whose type has a drop, thrown away: nothing drops a temporary yet, so it would leak */
+/* AUTODROP (0.262): a call's value whose type has a drop, thrown away in a type macro's own text, which nothing drops (1.6.214: the
+   program's own is dropped at the end of its full expression, test/c/group196/I/temps.c) */
 #include <stdio.h>
 #include <stdlib.h>
-#include "../run/tvector.pl"
-static vector<int> make(int n) { vector<int> r; for (int i = 0; i < n; i++) push(r, i); return r; }
+#include "droptemp.pl"
 int main(void) {
-    make(4);
+    box1<int> b = box1_int_make(4); waste(b, 5);
     return 0;
 }

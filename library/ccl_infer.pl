@@ -1362,6 +1362,7 @@ ccl_type_of(cast(memptr(C, Q0, T), _), memptr(C, Q, T)) :- select(mname(_), Q0, 
 ccl_type_of(cast(T, _), T) :- !.
 ccl_type_of(move(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(compound_lit(T, _), T) :- !.
+ccl_type_of('$mv'(E), T) :- !, ccl_type_of(E, T).   % a member of one (1.6.214, ccl_itmp_member/3)
 ccl_type_of('$itmp'(T, _), T) :- !.   % a value of an instance in the temporary that the reader gives it (1.6.214, ccl_inst_address/3)
 ccl_type_of('$item_set'(_, V), T) :- !, ccl_type_of(V, T).
 ccl_type_of('$init'(E), T) :- !, ccl_type_of(E, T).

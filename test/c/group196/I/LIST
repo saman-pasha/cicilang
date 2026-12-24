@@ -39,3 +39,6 @@ reverse|e|reverse.c|
 reversecpp|e|reverse_cpp.cpp|
 revno|f|revdead.c|
 revno|f|revmap.c|
+tempmem|e|tempmem.c|
+tempmemcpp|e|tempmem_cpp.cpp|
+tempglob|e|tempglob.cpp|

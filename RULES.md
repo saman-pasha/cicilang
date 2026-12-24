@@ -6353,17 +6353,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_inst_call_arg/5`); a pointer to the instance goes as it is written, and since 0.288 an argument of another type
   there, and a call of another count of arguments, are refused (the rule after the next). A function of the program's of
   that name whose first parameter takes the instance, or a pointer to it, is the program's own and is the one called
-  (`ccl_inst_call_own/2`: `grow(&v)` over the program's `grow(vector<int> *)`), and one for another type -- stdio's
-  `remove(const char *)` beside `remove(v, x)` -- leaves the call to the instance. A name that begins with `_` is no
-  call by name: an instance's inner helpers are named so (`vector_int__grow`), and its text calls them by their full
-  names; a call by a full name is a plain call (`ccl_inst_made/1`). In C a name that neither the instance nor the
-  program has is refused at its line, `stack_int has no function pusj: its type macro defines no stack_int_pusj`; in C++
-  the call is left to the desugaring, which may find it later. `clone(v)` over an instance's object is its
-  `<instance>_clone` (`ccl_macro_clone/2`'s first clause); one whose instance has no `_clone` is refused by that name in
-  C and in C++ (0.309), `unique_ptr_point has no function clone: its type macro defines no unique_ptr_point_clone`,
-  where C++, which leaves a call by name to the desugaring, named the raw term `cannot_clone(id(p))`. No name is listed
-  anywhere: a function that a type macro gives is called by its name. Reader `k145`, `k147`; `test/c/run/lazy.c`,
-  `test/c/lazy_nofn.c`. (0.274, 0.288, 0.309)
+  (`ccl_inst_call_own/3`: `grow(&v)` over the program's `grow(vector<int> *)`, where it takes the call's arguments since
+  1.6.214), and one for another type -- stdio's `remove(const char *)` beside `remove(v, x)` -- leaves the call to the
+  instance. A name that begins with `_` is no call by name: an instance's inner helpers are named so
+  (`vector_int__grow`), and its text calls them by their full names; a call by a full name is a plain call
+  (`ccl_inst_made/1`). In C a name that neither the instance nor the program has is refused at its line, `stack_int has
+  no function pusj: its type macro defines no stack_int_pusj`; in C++ a name that nothing declares is `use of undeclared
+  identifier 'pusj'` since 1.6.214, and one that is declared is left to the desugaring, which may find it later.
+  `clone(v)` over an instance's object is its `<instance>_clone` (`ccl_macro_clone/2`'s first clause); one whose
+  instance has no `_clone` is refused by that name in C and in C++ (0.309), `unique_ptr_point has no function clone: its
+  type macro defines no unique_ptr_point_clone`, where C++, which leaves a call by name to the desugaring, named the raw
+  term `cannot_clone(id(p))`. No name is listed anywhere: a function that a type macro gives is called by its name.
+  Reader `k145`, `k147`; `test/c/run/lazy.c`, `test/c/lazy_nofn.c`. (0.274, 0.288, 0.309, 1.6.214)
 - **A CALL BY NAME IS TOLD BY AN ARGUMENT'S TYPE** (0.288; what `std::string`'s `append`, `insert` and `find` need, each
   with a form for a string, for a text of C and for a character, which C++ tells by the type of an argument). THE NAMES
   THAT A CALL ASKS, IN THEIR ORDER (`ccl_inst_call_name/6`): for each argument after the object, in its order, and each
@@ -6404,13 +6405,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   is a number (a null pointer constant apart), a pointer to another type than the instance and void, an object of
   another instance or, in C, another struct or union (`ccl_inst_call_other/3`, `ccl_inst_call_misfit/3`) is refused with
   the function that would take it: `swap of vector_int takes an object of vector_int, which its argument of the type int
-  is not: its type macro defines no vector_int_swap_int`. What goes on as it is written: a pointer to the instance, a
-  pointer to void, a null pointer constant, an argument whose type the reader does not know, and in C++ an object of a
-  class of the program's, which may have a conversion of its own -- the desugaring decides. WHERE THE FUNCTION TAKES NO
-  POINTER TO THE INSTANCE -- a number, a pointer to an element -- an argument of another type is a plain call's (Not
-  done). Reader `k161` over `test/c/name_arg_ok.c` and the refusals `name_arg_num.c`, `name_arg_text.c`,
-  `name_arg_ptr.c`, `name_arg_other.c` and `name_arg_count.c`; `test/ccllib/safe/swap_number.c`, `swap_other.c`,
-  `splice_text.c`, `insert_count.c` and `push_count.c`, as C and as C++. (0.288)
+  is not: its type macro defines no vector_int_swap_int`. An argument that the instance is made of is made one since
+  1.6.214 (a value of another type is made an instance, below). What goes on as it is written: a pointer to the
+  instance, a pointer to void, a null pointer constant, an argument whose type the reader does not know, and in C++ an
+  object of a class of the program's, which may have a conversion of its own -- the desugaring decides. WHERE THE
+  FUNCTION TAKES NO POINTER TO THE INSTANCE -- a number, a pointer to an element -- an argument of another type is a
+  plain call's (Not done). Reader `k161` over `test/c/name_arg_ok.c` and the refusals `name_arg_num.c`,
+  `name_arg_text.c`, `name_arg_ptr.c`, `name_arg_other.c` and `name_arg_count.c`; `test/ccllib/safe/swap_number.c`,
+  `swap_other.c`, `splice_text.c`, `insert_count.c` and `push_count.c`, as C and as C++. (0.288)
 - **A MACRO FILE'S C HEADER** (0.274): `NAME.pl.h` beside `NAME.pl` is included with it, before it, where the directive
   stands (`ccl_external//3` gives the two includes as one splice, `ccl_include_item/5`): the declarations that the macro
   file's C text calls, so that a program includes the macro file alone -- `<vector.pl>` brings `<stdlib.h>`'s `realloc`,
@@ -6442,11 +6444,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   C++'s default constructor makes an empty vector, so `vector<int> v;` is one; since 0.285 an object of an instance's
   type that has no drop is given zero too (the rule of an instance's birth, in the macro files' topic). A parameter by
   value of such a type is the callee's, a defer of its drop at the body's head (`ccl_autodrop_fn/4`); a `for`'s
-  declaration of one is a block's around the loop, dropped where the loop ends. A static, an extern and a thread-local
-  object are not dropped; a global is dropped after `main` (1.6.137, below). In C++ too (0.267): the defer runs where an
-  exception unwinds past the scope as well, so the drop runs where a destructor would (the safe part's topic of
-  autodrop). Reader `k113`, `k114`, `k116`; `test/c/run/autodrop.c`, which clang's build of its hand expansion matches
-  line for line, and which the C++ gate builds as C++. (0.262, 0.267)
+  declaration of one is a block's around the loop, dropped where the loop ends. An extern and a thread-local object are
+  not dropped; a global is dropped after `main` (1.6.137, below), and a static local since 1.6.214. In C++ too (0.267):
+  the defer runs where an exception unwinds past the scope as well, so the drop runs where a destructor would (the safe
+  part's topic of autodrop). Reader `k113`, `k114`, `k116`; `test/c/run/autodrop.c`, which clang's build of its hand
+  expansion matches line for line, and which the C++ gate builds as C++. (0.262, 0.267, 1.6.214)
 - **AN OBJECT NAMED WHOLE BY VALUE MOVES** (0.262): after a function's body is read, a walk wraps each autodropped
   object named whole where its value is taken -- an initializer, the right side of `=`, a call's argument, a return's
   value, a braced list's item, a conditional's branch or a comma's right side there -- in `move(...)`
@@ -6476,8 +6478,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   dropped a member by hand drop nothing by hand. (1.6.137, 1.6.147)
 - **A BLOCK'S ARRAY OF OBJECTS THAT HAVE A DROP IS DROPPED ELEMENT BY ELEMENT** (1.6.137): its defer, marked
   `'$autodrops'(V)`, drops each element the last first, an array of arrays by nested loops (`ccl_autodrop_vars/4`), born
-  zero as its elements are; no move takes the array whole. It was refused by name, `array_of_objects_with_a_drop`, which
-  stays for an array of static storage (`ck_no_dropped_array/2`). (1.6.137)
+  zero as its elements are; no move takes the array whole. It was refused by name, `array_of_objects_with_a_drop`; one
+  of static storage was until 1.6.214, and is dropped after `main`, its elements from the last. (1.6.137, 1.6.214)
 - **AN ASSIGNMENT OF THE PROGRAM'S CODE OVER AN INSTANCE'S OBJECT THROUGH A POINTER, A MEMBER OR AN ELEMENT DROPS THE
   OLD VALUE FIRST** (1.6.137; the owner's decision of 2026-12-14): `*p = t`, `s.v = t`, `a[i] = t` and an assignment
   over a global by its name, where the place's type has a drop, make the right side's value, run the drop over the
@@ -6528,10 +6530,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   parentheses and braces counted (`ccl_brackets_close/3`), is none that follows an introducer (`ccl_lambda_follows/1`:
   `(`, `{`, `<`, `->`, `[[`, `mutable`, `constexpr`, `consteval`, `static`, `noexcept`, `requires`, a GNU attribute), as
   `[int; 5, 3];`, `count([4, 5])` and `= [];` have it (`ccl_cpp_list_ahead//0`, a clause before the lambda's). Not in a
-  library header's read, whose `[` is a lambda's, and `[[` begins no literal ([dcl.attr.grammar]/7: two `[` tokens begin
-  an attribute). The literal is then C's, its type from its place, its value the instance's `<name>_from` over a compound
-  literal, which the desugaring takes as C. Reader `k142` over `test/cpp/lit_cpp.cpp`; `test/c/run/literal.c` built as
-  C++. (0.269)
+  library header's read, whose `[` is a lambda's, and `[[` begins no literal where a statement or a declarator stands
+  ([dcl.attr.grammar]/7: two `[` tokens begin an attribute; 1.6.214). The literal is then C's, its type from its place,
+  its value the instance's `<name>_from` over a compound literal, which the desugaring takes as C. Reader `k142` over
+  `test/cpp/lit_cpp.cpp`; `test/c/run/literal.c` built as C++. (0.269, 1.6.214)
 - **`[[` IS NO ARRAY'S DECLARATOR** where it begins an attribute, in C++ and in C from C23 ([dcl.attr.grammar]/7, C23
   6.7.12.1; `ccl_no_attr_ahead//0` before the array's clause of `ccl_suffix//2`): a declarator's suffixes stop at it, and
   the attribute is read as before. The array's clause took `int *data() [[clang::lifetimebound]]`'s outer `[` and read
@@ -6547,8 +6549,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   instance (`int x = [1];`); elements of no common type; a literal as a variadic argument or one with no parameter,
   which would make a value that nobody drops; types other than the place's; no type macro `vector` or `map` loaded.
   `error(list_literal(Message), here(File, Line))`, which the driver writes as clang writes an error. Reader `k124`. A
-  literal where no place gives a type, a conditional's branch, is refused by the check, `not lowered yet:
-  list_literal_with_no_type_given`; the driver gate holds it. (0.263)
+  literal in a conditional's branch, a comma's operand and beside an operator has its type from there since 1.6.214 (a
+  literal has its type from what stands beside it too, below). (0.263, 1.6.214)
 - **AN ARGUMENT READ AFTER THE MACRO** (0.264; `CCLLIB.md`'s phase 0.7): a macro whose clause head has `unread(_)` at a
   place takes that argument unread -- the reader passes `unread(Tokens)`, the argument's tokens -- and reads it where its
   C text puts it, a hole bound to it (`b = unread(B)`), after the text declares the names that the argument uses, so a
@@ -6610,17 +6612,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   defines is refused by the desugaring, `a / b` with no `_div` `not lowered yet: no_operator(/)`; until 0.270 every
   operator over an instance was C++'s own, and `a + b` over `pt<double>` was so refused, `no_operator(+)`. Reader `k143`
   over `test/cpp/run/opcpp.cpp` (the macro's `+`, `==` and `[]` beside the program's two `operator*`), which the C++
-  gate builds and runs; the C++ gate builds `operators.c` with cicilang++. (0.270, 0.284, 0.288)
+  gate builds and runs; the C++ gate builds `operators.c` with cicilang++. A program's own operator whose parameters are
+  the operands' types goes before the macro's since 1.6.214. (0.270, 0.284, 0.288, 1.6.214)
 - REFUSED AT THE OPERATOR (0.266), `macro_error(Message, here(File, Line))`: an operator that the instance's type macro
   does not define (`the operator * of pt_double is not defined: its type macro defines no pt_double_mul`), a `<<` of a
   type whose word names no function among them (`tbuf_char_shl_float`: a float is not promoted, as no prototype converts
-  it); an operand that is no lvalue where its address goes (`(a + b) == c`, `name it first`); an operand of another type
-  there (`a == 0`, which C would take for a null pointer); an instance on the right of an operator whose left operand is
-  none, where the macro defines no form of the operator for it (`1 + a`, which was `not lowered yet: type(unknown)`, and
-  since 0.291 `the operator + of pt_double takes the object on its left: its type macro defines no pt_double_radd_int`);
-  a right operand of `>>` that is no lvalue. Reader `k140`; the driver gate. In C++ (0.270) the refusals of an operator
-  whose function the macro defines stand -- no lvalue or another type where the address goes, `>>` into no lvalue -- and
-  the others are C++'s own operator, which the desugaring finds or refuses. (0.266, 0.270, 0.291)
+  it); an operand that is no lvalue where its address goes and the function may write it (`(a + b) += c`, `name it
+  first`; where it reads it, the operand is a temporary since 1.6.214); an operand of another type there (`a == 0`,
+  which C would take for a null pointer); an instance on the right of an operator whose left operand is none, where the
+  macro defines no form of the operator for it (`1 + a`, which was `not lowered yet: type(unknown)`, and since 0.291
+  `the operator + of pt_double takes the object on its left: its type macro defines no pt_double_radd_int`); a right
+  operand of `>>` that is no lvalue. Reader `k140`; the driver gate. In C++ (0.270) the refusals of an operator whose
+  function the macro defines stand -- no lvalue or another type where the address goes, `>>` into no lvalue -- and the
+  others are C++'s own operator, which the desugaring finds or refuses. (0.266, 0.270, 0.291, 1.6.214)
 - **OPERATORS ON INSTANCES, PART 2** (0.284; what 0.266 left, which a set of bits and a string need): THE TABLE HAS `% &
   | ^` TOO, `<name>_mod`, `_and`, `_or` and `_xor` (`ccl_iop_word/3`). A FUNCTION NAMED WITH THE WORD OF THE RIGHT
   OPERAND'S TYPE GOES FIRST, and the plain one after it (`ccl_iop_pick/7`, `ccl_iop_typed/4`): `x + 3` is
@@ -6742,12 +6746,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   name -- an object's name is none --, `the typed call get<...> of tuple_int_double takes types, constants and the names
   of functions between its < and >`, and a function that the module does not make, `tuple_int_double_char has no
   function get<3>: its type macro defines no tuple_int_double_char_get_3`. The call takes its first argument's address,
-  as a call by name does, so a value that is no lvalue -- a call's result -- is named first (`name it first`), where C++
-  binds a temporary to its reference. Reader `k167` over `test/c/typedcall.c` and `typedcall_none.c`; reader 196. A
-  FUNCTION'S NAME IS ITS OWN WORD (0.308; what `std::visit` needs, whose callable C cannot spell): a name that the read
-  declares a function, or does not declare -- a family of functions, `show_int` and `show_double` --, is the list's
-  word, so `visit<show>(v)` is `variant_int_double_visit_show(&v)` (the section of `variant.pl`); reader 198. (0.305,
-  0.308)
+  as a call by name does; a value that is no lvalue -- a call's result -- is a temporary of the full expression since
+  1.6.214, as C++ binds one to its reference. Reader `k167` over `test/c/typedcall.c` and `typedcall_none.c`; reader
+  196. A FUNCTION'S NAME IS ITS OWN WORD (0.308; what `std::visit` needs, whose callable C cannot spell): a name that
+  the read declares a function, or does not declare -- a family of functions, `show_int` and `show_double` --, is the
+  list's word, so `visit<show>(v)` is `variant_int_double_visit_show(&v)` (the section of `variant.pl`); reader 198.
+  (0.305, 0.308, 1.6.214)
 - **A MAKER BY NAME** (0.309; what `std::make_unique` needs: `make_unique<point>(x)`, whose arguments name no instance):
   a name that a type macro's file names its maker -- the fact `maker_<macro>_<name>` beside its `type_<macro>/3`, found
   as a view's and a place's are (`ccl_typed_maker/2`) --, its list `<...>` and `(` is the call of the function
@@ -6783,16 +6787,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   as an operator's does (`ccl_iop_pick/7`: `mask_12_of_ptr_char("1010")` before the plain `mask_12_of(0x0f0)`; each word
   that the type asks, since 0.288, so C's literal is taken by a `_of_ptr_const_char` too), so a type is made of values
   of several types, as C++'s constructors make it. C has no initializer of a struct by a value of another type and no
-  such assignment, so no program that C reads changes; a braced list, a value of the instance's own type -- a copy, a
-  call's result, a literal's `_from` -- and a value whose type the reader does not know stay as they were. In C a type
-  macro that defines no `_of` is refused by name at the line, `a pt_double is not made of a value of the type int: its
-  type macro defines no pt_double_of`; in C++ the initializer is then C++'s own. An assignment makes the value and
-  assigns it; over an object that its scope drops, named by its name, it drops the old value first (0.287: `s = "xyz"`
-  over a text frees what s held). Reader `k154` to `k157`, the refusals over `test/c/born_no_of.c` and `born_assign.c`;
+  such assignment, so no program that C reads changes; a value of the instance's own type -- a copy, a call's result, a
+  literal's `_from` -- and a value whose type the reader does not know stay as they were. In C a type macro that defines
+  no `_of` is refused by name at the line, `a pt_double is not made of a value of the type int: its type macro defines
+  no pt_double_of`; in C++ the initializer is then C++'s own. An assignment makes the value and assigns it; over an
+  object that its scope drops, named by its name, it drops the old value first (0.287: `s = "xyz"` over a text frees
+  what s held). Reader `k154` to `k157`, the refusals over `test/c/born_no_of.c` and `born_assign.c`;
   `test/c/run/born.c` over `tborn.pl` -- a mask of bits with no drop, born in a function that is called over a stack of
   other bytes, in `main` and in a `for`, made of a number and of a text; a box that has a drop -- prints what clang's
   build of its hand expansion prints, as C and, by the C++ gate, as C++, and frees every block. Over the tree of 0.284
-  the mask was born `ffffffffffffffff`. Reader 184. (0.285, 0.288)
+  the mask was born `ffffffffffffffff`. Reader 184. An argument, a return and a record's member are made so too since
+  1.6.214, and a braced list (below). (0.285, 0.288, 1.6.214)
 - **WHAT HOLDS AN INSTANCE'S OBJECT IS BORN ZERO TOO** (0.297; `ccl_holds_instance/1` in `ccl_born_zero_vars/2`): a
   block's object of a type that holds one -- the instance's type, an array of such, a struct of C with a member of such
   at any depth, given `{0}`, and a class of C++ with a data member of such, given `{}`, its value-initialization (zero,
@@ -6807,11 +6812,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   member function and no constructor of its own; a class whose constructor names no initializer of the member, and one
   whose implicit constructor makes it (a class with virtual functions), were refused, `a borrowed struct's own field not
   whole at the return`. A designated initializer and a static object were whole before, as C has them. A block's array
-  of an instance's objects that have a drop is dropped element by element since 1.6.137; one of static storage stays
-  refused by name (`array_of_objects_with_a_drop`, 0.262). `test/ccllib/alone/born_held.c` (seven forms, each over
-  storage written with garbage first), as C and as C++; `test/cpp/run/ccllibclass.cpp` (seven classes);
-  `test/ccllib/safe/held_leak.c`, a struct born zero, filled and never dropped, was `owner leaked: 'h.items.data'` until
-  1.6.137, whose struct's drop drops it (`test/c/run/structdrops.c`). Reader 192. (0.297)
+  of an instance's objects that have a drop is dropped element by element since 1.6.137, and one of static storage after
+  `main` since 1.6.214. `test/ccllib/alone/born_held.c` (seven forms, each over storage written with garbage first), as
+  C and as C++; `test/cpp/run/ccllibclass.cpp` (seven classes); `test/ccllib/safe/held_leak.c`, a struct born zero,
+  filled and never dropped, was `owner leaked: 'h.items.data'` until 1.6.137, whose struct's drop drops it
+  (`test/c/run/structdrops.c`). Reader 192. (0.297)
 - **AN ARRAY OF A KNOWN COUNT IS ASKED BY ITS OWN WORD FIRST** (0.295; `ccl_of_array/4`, in `ccl_of_value/3`): where an
   instance is made of a value whose type is an array of a known count, the reader asks first the function named with the
   array's own word -- `span_int_of_arr_6_int` over `int a[6]` --, and the array goes as its pointer, so the type macro
@@ -6830,6 +6835,136 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   v[i] is a value there, with no place of its own`. The address of an element that `[]` gives as a place (`_index`) is
   the place's, a borrow tied to the object, as before. Reader `k158`, over `test/c/run/operators.c`'s `&r[2]` and the
   refusal `test/c/op_item_addr.c`; `test/ccllib/safe/bitset_bit_address.c` as C and as C++. Reader 185. (0.286)
+- **AN INSTANCE'S VALUE THAT HAS NO NAME IS A TEMPORARY OF ITS FULL EXPRESSION** (1.6.214; [class.temporary]/4; what an
+  operator, a call by name, a literal and a call of the program's give where a function of the instance takes its
+  object's address): `a + b + c`, `len(a + b)`, `stoi(to_string(42))`, `[1, 2] == v`, `len(c ? x : y)`, `contains(m,
+  word("k") + 'z')`. The reader writes the argument as `addr('$itmp'(T, E))` (`ccl_inst_address/3`, `ccl_iop_arg/5`),
+  and the walk at a function's end (`ccl_autodrop_fn/4`, `ccl_itmp_stmt/2` before the moves' walk) puts a block's object
+  of the type T before the statement, stores E in it where E stands, `(t = E, &t)`, and drops it at the statement's end:
+  a declaration's, a return's and a condition's expression becomes a statement expression that holds the object
+  (`ccl_itmp_full/3`, `ccl_itmp_expr/4`, `ccl_itmp_object/4`), so that a loop's condition makes and drops it in each
+  pass. Where the parameter is a pointer to an object that is not const, the call's own object may be a temporary, as
+  C++ calls a member function of one, and another argument may not: `swap(v, mk())` is refused, `takes the address of
+  its argument, which is no lvalue: name it first` (`test/c/group196/I/handfree.c`). A VALUE THAT BORROWS A TEMPORARY IS
+  REFUSED at a declaration and at a return, `the value borrows a temporary object, which ends with this expression: name
+  the object first` (`ccl_itmp_borrows/1` by the function's tie; `dangling.c`: `const char *p = c_str(a + b);`), where
+  C++ leaves it dangling. A CALL'S VALUE OF A TYPE WITH A DROP THAT NO ONE TAKES, `mk(2);`, is dropped at the
+  statement's end (`'$itmp_drop'/2`, `ccl_itmp_dropped/2`); the operand of `sizeof` and its kin makes none
+  (`ccl_itmp_uneval/2`). In C++ a member function's body, a try's and a handler's, and a lambda's are walked too. Until
+  then each was refused by name, `name it first`, or `not lowered yet: dropped_temporary`. `temps.c`, whose every line
+  `std::`'s twin prints, as C and as C++; `itemval.c`. (1.6.214)
+- **A LITERAL HAS ITS TYPE FROM WHAT STANDS BESIDE IT TOO** (1.6.214): in a conditional's branch from its place, or from
+  the other branch at `:=` and in an operand (`ccl_lit_resolve/3`'s clauses of `cond/3` and `comma/2`), as a comma's
+  right operand, as an operand of an operator from the other operand (`ccl_lit_operands/5`, `ccl_lit_beside/2`: `[1, 2]
+  == v`), as the first argument of a call by name, a `vector` or a `map` of its elements (`len([int; 3, 4, 5])`), and as
+  a macro's argument, whose value the macro gives back (`ccl_lit_back/3`). A literal with no type beside it is a
+  `vector<T>` as at `:=`. IN C++ `[[1], [2, 3]]` IS A LITERAL OF LITERALS where an expression stands: two `[` begin an
+  attribute at a statement's head and a declarator's, and a literal after `=`, `(`, `,` and `return` where what stands
+  between them reads as items (`ccl_stmt_brackets/2`, `ccl_cpp_list_ahead/2`). Its elements are made of values of other
+  types as an argument is (the rule below), so `vector<string> v = ["a", "bb"]` and `map<int, optional<int> > m = [1:
+  5]` hold strings and optionals: until then the bytes of the pointer, and of the int, filled the element's own fields
+  with no word. `temps.c`, `places.c`, `braces.c`. (1.6.214)
+- **A VALUE OF ANOTHER TYPE IS MADE AN INSTANCE WHERE AN INSTANCE IS TAKEN** (1.6.214; [over.best.ics], a converting
+  constructor): an argument of the program's function, of an instance's function by name and of a typed call, a return's
+  value, a literal's element and a record's member -- `f("abc")` over a `string` parameter, `return x;` in an
+  `optional<int>` function, `push(v, "abc")` over a `vector<string>`, `m["k"] = 1` and `contains(m, "abc")` over a map
+  of strings -- by the instance's `_of` of the value's word, as an initializer is since 0.285 (`ccl_lit_args_/4`,
+  `ccl_of_arg/4`, `ccl_of_at/3`, `ccl_of_try/3`, `ccl_of_fits/2`). One conversion, as C++ makes one: a value that no
+  `_of` takes is the call's own refusal. A VARIANT IS MADE OF A VALUE THAT CONVERTS TO ONE ALTERNATIVE
+  ([variant.ctor]/14): a `short` for its `int`, a text for its `string` (`ccl_of_through/5`), and a value that converts
+  to none or to two is `a variant_int_double is not made of a value of the type long` (`nofit.c`). A SPAN OF CONST
+  ELEMENTS TAKES A SPAN, a vector and an array of the elements at a call. `places.c`, as C and as C++. (1.6.214)
+- **A BRACED LIST OVER AN INSTANCE MAKES THE OBJECT OF ITS VALUES** (1.6.214; [dcl.init.list]/3): a type macro whose
+  file has the fact `made_<macro>` has fields of its own, which no list of the program's fills -- `vector<int> v = {1,
+  2, 3}`, `string s = {"abc"}`, `optional<int> o = {5}`, `map<int, int> m = {{1, 2}, {3, 4}}`, a member of a record, an
+  element of an array, a designated one, a compound literal, at any depth (`ccl_braced/3`, `ccl_made_of/4`,
+  `ccl_made_from/2`, and the walk that places a list's items as the lowering will, `ccl_pl_places/2` and its kin): the
+  instance's `_of` where the list has one value that it takes, else its `_from`, or its counted `_of<K>`. An empty list
+  and `{0}` are the empty object, as before, and an array's, a pair's and a tuple's braces, whose macros have no such
+  fact, are C's. A list that the instance has no form for is refused, `a optional_int is not made of a list of 2 values:
+  its type macro defines no optional_int_from` (`threevals.c`). Until then the list filled the fields -- a count, a
+  pointer of 1 --, and the drop freed it: `free(): invalid pointer`, or a wrong value with no word. IN C++ `T a{...}`,
+  `T a(...)` AND `T(...)`, `T{...}` ARE THE INSTANCE'S TOO (`ccl_ctor_value/4`, `ccl_ctor_args/4`): `string t("abc",
+  2)`, `string t(3, 'x')`, `vector<int> v(3)`, `optional<int>(5)`, by the counted `_of<K>` of the arguments' words
+  first. `braces.c`, `cppinst.cpp`. (1.6.214)
+- **AT FILE SCOPE AND IN A STATIC OBJECT AN INSTANCE IS MADE BEFORE ITS FIRST USE** (1.6.214): `string name = "abc";`,
+  `optional<int> g = 5;` and a record or an array that holds such a value are, in C, the object zero and a constructor
+  of the unit that stores the value (`ccl_global_inits/2`, `ccl_global_makes/4`, `ccl_dynamic_var/1`,
+  `ccl_dynamic_members/5`), as a literal is since 1.6.137, and in C++ the desugaring's own dynamic initialization. A
+  STATIC LOCAL's value is stored once, where its declaration is first passed (`ccl_static_once/2`: a word that
+  `__atomic_compare_exchange_n` takes from 0 to 1, the threads that meet it waiting for 2, C11 6.7.9/4 asking a constant
+  and C++'s [stmt.dcl]/3 this), and its object is the program's: it is dropped after `main` as a global is
+  (`ir_drop_place/1`), an array of them from the last element, and the safe part holds its fields to the rules of a
+  global's (`ck_static_dropped/1`). It was `owner leaked: v.data` at the function's return, and an array of static
+  storage `array_of_objects_with_a_drop`. `braces.c`. (1.6.214)
+- **MALLOC'S MEMORY FOR AN INSTANCE'S OBJECT IS ZERO** (1.6.214): `own vector<int> *p = malloc(sizeof *p);`, with a cast
+  too, and `malloc(n * sizeof(T))` over a type that holds an instance's object are `calloc`'s (`ccl_heap_zero/3`), since
+  no constructor runs over it and the first `len(*p)` read what the heap held. `braces.c`. IN C++ `new vector<int>`,
+  `new string("abc")` and `new` of a class that holds one make the object by the rules above, and `delete p` drops it
+  (`ccl_new_inst/2`, `ccl_delete_inst/2`, `cpp_init_place/3`); an array of objects with a drop is refused by name,
+  `newarray.cpp`, since the array has no count of its own. (1.6.214)
+- **A NUMBER GOES TO THE FORM THAT TAKES IT** (1.6.214; [over.match.oper], the arithmetic conversions): an operator and
+  a call by name whose operand's own word names no function of the instance ask the words of the types that the number
+  converts to -- the promoted type first, then the wider integers and the floating types, a constant alone to a narrower
+  type that holds it (`ccl_iop_converted/5`, `ccl_conv_words/4`, `ccl_conv_fn/6`, `ccl_inst_call_conv/5`): `b - 1L`
+  finds `_sub_int`, `s += (long)66` `_add_assign_int`, `find(s, uc)` over an `unsigned char` the character's, and `o ==
+  5` over an `optional<double>` its own type's. The exact word goes first, so no program that built finds another
+  function; else the word that the type promotes to, and then the one function that a conversion finds, where two are
+  C++'s ambiguity, refused by name as before. An `_of` is asked by the words alone whose type holds each value of the
+  operand's. `numbers.c`. (1.6.214)
+- **THE PROGRAM'S OWN OPERATOR AND ITS OWN FUNCTION ARE TOLD BY EVERY ARGUMENT** (1.6.214): in C++ an `operator==` of
+  the program's whose parameters are the operands' own types goes before the type macro's `_eq` (`ccl_iop_program/3`
+  over the read's `op(Op, T)`, noted where the operator is declared), as C++ finds a non-template before a template's
+  instance ([over.match.best]/2.4). The program's `insert(vector<int> *, point)` takes the calls whose arguments it
+  takes, by their count and their kinds, and the instance's the others (`ccl_inst_call_own/3`,
+  `ccl_inst_call_own_takes/3`); it took each `insert(v, ...)`. A TYPED NAME CARRIES THE WORDS OF SEVERAL ARGUMENTS where
+  the macro names one so, joined in their order (`ccl_inst_call_name/6`'s first clause:
+  `<instance>_<name>_<word>_<word>`), and a name that is a form for a type is one only where the argument's shape is the
+  parameter's (`ccl_inst_arg_shape/2`), so a program's type named `range` meets the vector's `_assign_range` no more. IN
+  C++ A CALL OF A NAME THAT NOTHING DECLARES over an instance is `use of undeclared identifier 'push_front'` at its
+  line, clang's word (`ccl_undecl_call/2`; `unknowncall.cpp`); it was `not lowered yet: undeclared(push_front)`.
+  (1.6.214)
+- **A TIE NAMES A MEMBER OF ITS OBJECT** (1.6.214): `int *geta(two *t) tie t->a` and, in C++, `tie this->v` are read
+  (`ccl_tie_path//2`, `ccl_tie_member/2`), the type marked with the field (`ccl_add_tie_field/3`), and the result is a
+  borrow of that field alone (the safe part's topic of a tied result). (1.6.214)
+- **A C TEXT SEES THE MACROS OF ITS UNIT** (1.6.214; found at 0.273): an identifier of a macro file's C text that is an
+  object-like macro of the unit -- `NULL`, `EOF`, `INT_MAX`, `stdout` on a Mac, the program's own -- is its replacement,
+  by the preprocessor's own expansion of each token (`ccl_ctext_macros/2`, `ccl_ctext_norm/2`), and a function-like
+  one's call is expanded; a name that a hole binds, or that the text declares, is its own. It was `undeclared('NULL')`
+  at the instance's use. A DCG MACRO TAKES ITS ARGUMENT UNREAD as another does, `rep(unread(X)) --> ...`
+  (`ccl_pl_unread/4`), and one that gives it back is refused by the text that reads it, `the macro rep gives back an
+  argument that it took unread: a C text reads it, `@x' with x = the argument` (`dcgback.c`). A `>` in parentheses or
+  brackets inside a type macro's `<...>` of such an argument does not close the list (`ccl_unread_group/4`).
+  `ctextmac.c`. (1.6.214)
+- **CONSTANT EXPRESSIONS AND ONE TYPE FOR ANOTHER IN A TYPE MACRO'S LIST** (1.6.214): `array<int, N * 2>`,
+  `bitset<sizeof(int) * 8>` and a macro's name fold to the constant that names the instance (`ccl_tmacro_consts/2`), as
+  C++'s arguments do; a fact `alias_<macro>` beside a `type_<macro>/3` says that the macro names a type that is there,
+  and makes no instance (`ccl_alias_macro/1`: `tuple_element<0, T>`, `variant_alternative<1, V>`, C++'s `::type`).
+  `modules.c`. (1.6.214)
+- **C++'S OWN FORMS OVER AN INSTANCE** (1.6.214): `auto v = mk();` of an instance's type is dropped at its scope's end
+  (`ccl_auto_drops/2`), and so is an object that a condition or an init-statement declares (`ccl_cond_made/4`,
+  `ccl_init_stmt/3`); A CLASS'S MEMBERS BY ANOTHER OBJECT of the class, `items == o.items`, are typed in the class's own
+  body (`ccl_iop_class_members/2`, `ccl_iop_cpp_member/2`); a default member initializer and a constructor's initializer
+  of an instance make its object as a declaration's does (`ccl_inst_members/2`, `ccl_inst_mem_inits/4`); a lambda's call
+  by name, its parameters by value and its result are the function's (`ccl_lam_enter/2`, `ccl_lam_result/1`). A
+  RANGE-BASED `for` OVER AN INSTANCE walks the vector, the array, the span, the string and the view by their places, the
+  deque by its index, and the list, the set and the map by `next` (`ccl_range_inst/4`, `ccl_range_elems/4`,
+  `ccl_range_elem/5`), a map's element `[k, v]` its key and its value; it was `not_checked(range_for)`. `a <=> b` IS
+  C++20's (`ccl_iop_binary/4`'s clause, `ccl_iop_once/4`): `std::strong_ordering` by `_eq` and `_lt`, or
+  `partial_ordering` over a floating element (`ccl_iop_partial/1`), where the program includes `<compare>`. `"abc"s` AND
+  `"abc"sv` make a `string` and a `string_view` where <string.pl> or <string_view.pl> is included, in C and in C++
+  (`ccl_udl//2`). `cppinst.cpp`, `cpprange.cpp`. (1.6.214)
+- **A REFERENCE MOVES NOTHING** (1.6.214; [dcl.init.ref]): the walk of 0.262 wrapped the initializer of `const
+  vector<int> &r = v;`, and of an aggregate's reference member, `V x{v, 1}`, in a move, so the next `len(v)` was `use
+  after move of 'v.data'`, in every version since 0.267 (`ccl_amv_vars/3`, `ccl_amv_ref_members/2`). `refs.cpp`.
+  (1.6.214)
+- **AN INSTANCE'S OBJECT IS DECLARED FOR THE DECLARATORS AFTER IT** (1.6.214; C17 6.2.1/7, [basic.scope.pdecl]/1): an
+  operator and a call by name ask an operand's type while the declaration is read, and the names of one declaration were
+  noted at its end, so `string s = "a", t = "<" + s;` was `invalid operands to binary expression`
+  (`ccl_declared_ahead/1`). `ahead.c`. (1.6.214)
+- **A TABLE'S KEY WORD FOR C++'S CHARACTER TYPES** (1.6.214): `wchar_t`, `char8_t`, `char16_t` and `char32_t` have the
+  words of C's typedefs in an instance's name (`ccl_basic_word/2`), so `vector<wchar_t>` is made in C++, where it was
+  `no word for the type [wchar_t]`. (1.6.214)
 - A BIT-FIELD OF A RECORD OF NO NAME (1.6.159; C17 6.7.2.1/5, [class.bit]/1, clang's `(unnamed at F:L:C)'): `struct { int b; } v
   : 3;' is `bit-field 'v' has non-integral type 'struct (unnamed at b8.c:3:3)''; its qualifiers stand before the key, `'const
   struct (unnamed at ...)'', and a typedef of such a record is named by the typedef, `'TB''. The place is the key's in the
@@ -17479,9 +17614,15 @@ in the first topic (The ccllib gate).
   HEAP, as libc++'s keeps 22 characters in its object; a longer one has a block of its capacity and the NUL. Its drop
   frees the block (`type_basic_string/3`; the texts by `ccllib_string_fn/2`). An object declared with no initializer is
   the empty string (an instance's birth, 0.285), `string s = "abc";` makes one of a text of C -- C's literal and C++'s,
-  by `_of_ptr_const_char` --, `t := clone(s)` copies, and `string t = s;` moves, as an instance with a drop does. The
-  element is `char`: another type is refused by name, `a basic_string's element is char: the other character types
-  wait`. (0.291)
+  by `_of_ptr_const_char` --, `t := clone(s)` copies, and `string t = s;` moves, as an instance with a drop does. THE
+  ELEMENT IS A CHARACTER TYPE (1.6.214; [char.traits]): `char`, `wchar_t`, `char8_t`, `char16_t` or `char32_t`, any
+  other refused, `a basic_string's element is char, wchar_t, char8_t, char16_t or char32_t`, as libc++'s `char_traits`
+  has no other. The texts are written for char, and an instance of another type has each with its own type in it
+  (`ccllib_char_text/4`, `ccllib_char_subst/4` in `ccllib.pl`): `char` the type, the last word of a function's name the
+  word that C's or C++'s literal of the type asks (`_of_ptr_const_int` over C's `L"abc"`), the C library's functions
+  over bytes the instance's own over characters (`ccllib_char_helper/2`); the numbers of a text and `to_string` are
+  char's alone. The program names the instance, `typedef basic_string<wchar_t> wstring;`. `test/c/group196/I/wide.c`,
+  one body over the four types, whose lines `std::`'s twin prints. (0.291, 1.6.214)
 - THE SURFACE OF `std::string`: 182 functions, which a call, an operator or `to_string` asks, and 11 inner ones, each
   made at its first use, the forms of a name told apart by the count of their arguments and by the type of one (0.288):
   `size`, `length`, `len`, `empty`, `capacity`, `max_size`, `reserve`, `shrink_to_fit`, `clear`, `resize`; `at`, `s[i]`,
@@ -17512,18 +17653,15 @@ in the first topic (The ccllib gate).
   throws at each, and its `pop` of an empty string is undefined. `pop` gives the character, where C++'s gives nothing. A
   place is an index, as C++'s index forms have it, and `begin` and `end` give pointers. `c_str(s)`, `data(s)`, `&s[i]`
   and `begin(s)` are borrows of the string, which a change of it ends (the safety rule of 0.265, `use of a borrow after
-  a call that may replace its owner`). `a + b + c` is refused, `the operator + of basic_string_char takes the address of
-  its operand, which is no lvalue: name it first`: the string that `a + b` makes has no name, and the operator takes the
-  addresses of its operands -- `t := a + b; d := t + c;` is the form --, and so is a call of the instance's function
-  over a string that a call makes, `stoi(to_string(42))` (`stoi of basic_string_char takes the address of its argument,
-  which is no lvalue: name it first`). A string is no text of C: `puts(s)` is `no conversion from 'basic_string_char' to
-  'const char *'`, and `c_str(s)` gives the text; a text is no value of a string parameter, `no conversion from 'char *'
-  to 'string'` (C has no conversion of a value to a record; a string moved into the parameter is one). A number makes no
-  string, `to_string(42)` does, and `to_string("abc")` is refused (`to_string takes a number`). A vector of strings
-  is taken since 1.6.141 (the containers of owners). Twelve programs of `test/ccllib/safe/`, as C and as C++:
-  `string_c_str_after_append.c`, `string_index_after_push.c`, `string_use_after_move.c`, `string_of_number.c`,
-  `string_of_wide.c`, `string_find_double.c`, `string_append_int.c`, `string_eq_char.c`, `string_to_string_text.c`,
-  `string_no_text.c`, `string_text_by_value.c` and `string_add_three.c`. (0.291)
+  a call that may replace its owner`). `a + b + c` and `stoi(to_string(42))` are C++'s since 1.6.214, the string that an
+  operator or a call makes a temporary of the full expression. A string is no text of C: `puts(s)` is `no conversion
+  from 'basic_string_char' to 'const char *'`, and `c_str(s)` gives the text; a text is made the value of a string
+  parameter since 1.6.214, as C++ makes one. A number makes no string, `to_string(42)` does, and `to_string("abc")` is
+  refused (`to_string takes a number`). A vector of strings is taken since 1.6.141 (the containers of owners). Ten
+  programs of `test/ccllib/safe/`, as C and as C++: `string_c_str_after_append.c`, `string_index_after_push.c`,
+  `string_use_after_move.c`, `string_of_number.c`, `string_of_wide.c`, `string_find_double.c`, `string_append_int.c`,
+  `string_eq_char.c`, `string_to_string_text.c`, and `string_no_text.c`; `string_text_by_value.c` and
+  `string_add_three.c` build since 1.6.214. (0.291, 1.6.214)
 - **A STRING MEETS A VIEW** (0.295; C++17's forms over a string_view): `string s = v;` makes a string of a view's
   characters (`_of_basic_string_view_char`, where C++ writes `std::string s(v)`), and `s = v` assigns them; `append`,
   `assign`, `insert` and `replace` take a view whole, from a place, or a part of it (three rows of
@@ -17640,24 +17778,22 @@ in the first topic (The ccllib gate).
   A pointer alone makes no span (`a span_int is not made of a value of the type ptr_int`), nor a deque, whose elements
   do not stand in one buffer. Its element is a value, an owner or a borrow, as a vector's (decision 2; an instance's
   object that owns since 1.6.143, whose `at`, `front` and `back` are refused: it is read in place; a borrow since
-  1.6.153). There is
-  no fixed extent: `span<int, 4>` is `a span has one type argument: its count is its object's, and a fixed extent
-  (span<T, N>) waits`. (0.295)
+  1.6.153). A FIXED EXTENT, `span<int, 4>`, is the first element alone, its count its type's (1.6.214;
+  [span.overview]/3; `ccllib_span_fixed/7`): made of an array of that count, `a span_int_4 is not made of an array of 3:
+  its count is 4`, and of a vector or a span whose count is asked when it runs; its parts are spans of a count of their
+  own object's. (0.295, 1.6.214)
 - THE SURFACE OF `std::span`: `size`, `size_bytes`, `empty`, `data`, `begin`, `end`, `s[i]` (`_index`, a place: `s[i] =
   x` writes the source's element), C++26's `at`, `front`, `back`, `first`, `last`, `subspan` from an offset and of a
   count (`dynamic_extent` the rest), and the functions that make one of each source. WHAT DIFFERS FROM C++: a place or a
   count past the end stops the program -- `at` and `s[i]` past the last element, `front` and `back` of an empty span,
   `first` and `last` of more than the count, `subspan` from an offset past the end or of a count past it --, where C++
-  is undefined; `front`, `back` and `at` are values, as a vector's are; no `as_bytes` (C has no `std::byte`), no reverse
-  iterator. A FUNCTION OF THE INSTANCE TAKES ITS SPAN'S ADDRESS, so a span that a call makes is named first,
-  `first(first(s, 2), 1)` is `first of span_int takes the address of its argument, which is no lvalue: name it first`; a
-  function that takes a span takes it by its value, and a span of `T` handed where a span of `const T` is taken is `no
-  conversion from 'span_int' to 'span_const_int'` (C converts no struct at a call): the span of const elements is
-  declared first, `span<const int> c = s;`. `test/ccllib/span.c` and its twin `span.cpp` over `std::span`; the count run
-  sums ten million numbers of a vector by its halves and its windows of 64, and doubles a quarter of them through a
-  span. The unit holds 41 functions for its instances in 17 KB, where the twin's holds 153 in 88 KB. The run of ten
-  million numbers takes 0.051 s as C and 0.049 s as C++ against 0.112 s, in 40 MB against 67 MB. The C build takes 0.79
-  s against the twin's 0.76 s, and cicilang++'s 0.64 s. (0.295)
+  is undefined; `front`, `back` and `at` are values, as a vector's are; `as_bytes` and `as_writable_bytes` give a span
+  of C's byte, `const unsigned char` and `unsigned char` (1.6.214; C has no `std::byte`). A span of `T`, a vector and an
+  array go where a span of `const T` is taken since 1.6.214. `test/ccllib/span.c` and its twin `span.cpp` over
+  `std::span`; the count run sums ten million numbers of a vector by its halves and its windows of 64, and doubles a
+  quarter of them through a span. The unit holds 41 functions for its instances in 17 KB, where the twin's holds 153 in
+  88 KB. The run of ten million numbers takes 0.051 s as C and 0.049 s as C++ against 0.112 s, in 40 MB against 67 MB.
+  The C build takes 0.79 s against the twin's 0.76 s, and cicilang++'s 0.64 s. (0.295, 1.6.214)
 
 ### optional.pl
 
@@ -17679,21 +17815,19 @@ in the first topic (The ccllib gate).
   `_lt_nullopt_t`, `_gt_nullopt_t`, `_le_nullopt_t` and `_ge_nullopt_t`. EACH RELATION IS C++'S ([optional.relops],
   [optional.comp.with.t], [optional.nullops]): an optional with no value is equal to another with none and to nullopt,
   and less than one with a value and than every value; `<=` and `>=` are the values' own, and false over a NaN (0.304).
-  The module needed no new form of the reader at 0.300. (0.300, 0.304)
+  `*o` and `o->m` are its `_deref` and `_arrow` since 1.6.214, a place, and stop the program where o has no value (C++
+  is undefined there); a relation with a value takes a number that converts to the optional's type, `d == 2` over an
+  `optional<double>`. The module needed no new form of the reader at 0.300. (0.300, 0.304, 1.6.214)
 - WHAT DIFFERS FROM C++: `value(o)` stops the program (`abort`) where o has no value, where C++ throws
-  `bad_optional_access`; `*o`, `o->m` and `if (o)` have no form in C -- `value(o)`, the place that `emplace` gives back,
-  and `has_value(o)`; a relation with a value takes one of the optional's own type, so `d == 2` over an
-  `optional<double>` is refused by name, `the operator == of optional_double takes an object of optional_double, which
-  its operand is not`, where C++ converts 2: `d == 2.0`; a character constant is an `int` in C, so `c == (char)'x'` over
-  an `optional<char>`; an optional is made of a value or of nullopt, and `optional<double> d = i;` over an
-  `optional<int>` is `no conversion from 'optional_int' to 'double'`, where C++ converts it; no `make_optional`, whose
-  argument names no instance, and no `in_place`. THE PLACE THAT `emplace` GIVES BACK STAYS THE OPTIONAL'S OWN STORAGE:
-  after `reset(o)` it holds the old value and is read with no fault, where C++'s value is destroyed -- a borrow of the
-  object's storage, as `&a[i]` of an array is, which no call frees, and which does not leave the function that holds the
-  optional (`a borrow leaves the function`). `and_then`, `transform` and `or_else` are C++23's (phase 3), and `hash(o)`,
-  its value's, and `if (o)` came at 1.6.130. ITS VALUE IS A VALUE, AN OWNER OR A BORROW (decision 2, 1.6.142, 1.6.153),
-  AND IS NO ARRAY AND NO `nullopt_t`, as C++ takes none of the last two: `an optional's value is no array`, `an
-  optional's value is no nullopt_t`. (0.300, 0.301, 0.304, 1.6.153)
+  `bad_optional_access`; a character constant is an `int` in C; an optional is made of a value or of nullopt, and
+  `optional<double> d = i;` over an `optional<int>` is `no conversion from 'optional_int' to 'double'`, where C++
+  converts it; no `make_optional`, whose argument names no instance, and no `in_place`. THE PLACE THAT `emplace` GIVES
+  BACK STAYS THE OPTIONAL'S OWN STORAGE: after `reset(o)` it holds the old value and is read with no fault, where C++'s
+  value is destroyed -- a borrow of the object's storage, as `&a[i]` of an array is, which no call frees, and which does
+  not leave the function that holds the optional (`a borrow leaves the function`). `and_then`, `transform` and `or_else`
+  are C++23's (phase 3), and `hash(o)`, its value's, and `if (o)` came at 1.6.130. ITS VALUE IS A VALUE, AN OWNER OR A
+  BORROW (decision 2, 1.6.142, 1.6.153), AND IS NO ARRAY AND NO `nullopt_t`, as C++ takes none of the last two: `an
+  optional's value is no array`, `an optional's value is no nullopt_t`. (0.300, 0.301, 0.304, 1.6.153, 1.6.214)
 - `test/ccllib/optional.c` calls each function over `int`, `double`, `char` and a plain struct, and each relation over
   the pairs of an optional with no value, one with a value, a value and nullopt, on either side; its twin `optional.cpp`
   over `std::optional` prints the same lines, and the count run fills, empties, reads and compares an array of 64
