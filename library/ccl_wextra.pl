@@ -24,7 +24,7 @@ wx_groups(['logical-op-parentheses', 'bitwise-op-parentheses', 'unterminated-str
     'cast-qual', 'cast-align', 'gnu-pointer-arith', 'float-equal', undef, 'format-nonliteral',
     'reorder-ctor', 'unused-lambda-capture', 'unused-private-field', 'overloaded-virtual', 'non-virtual-dtor', 'suggest-override', 'suggest-destructor-override', 'pessimizing-move', 'redundant-move', 'self-move', 'self-assign-overloaded', 'old-style-cast', 'range-loop-construct', 'mismatched-tags', 'delete-non-abstract-non-virtual-dtor',
     'implicit-int-conversion', 'implicit-int-conversion-on-negation', 'shorten-64-to-32', 'sign-conversion', 'implicit-float-conversion', 'float-conversion', 'implicit-int-float-conversion', 'double-promotion',
-    'zero-as-null-pointer-constant', 'extra-semi', 'c++98-compat-extra-semi', 'c++11-extra-semi', 'array-parameter', 'shadow-uncaptured-local', 'shadow-field-in-constructor', 'shadow-field-in-constructor-modified']).
+    'deprecated-copy', 'deprecated-copy-with-user-provided-copy', 'deprecated-copy-with-dtor', 'deprecated-copy-with-user-provided-dtor', 'zero-as-null-pointer-constant', 'extra-semi', 'c++98-compat-extra-semi', 'c++11-extra-semi', 'array-parameter', 'shadow-uncaptured-local', 'shadow-field-in-constructor', 'shadow-field-in-constructor-modified']).
 %% ---- the attributes' lines of the program's text
 wx_note_attrs(Ts) :- ( nb_current('$ccl_file', F) -> true ; F = none ), ( nb_current('$ccl_unused_at', U0) -> true ; U0 = [] ), wx_attr_lines(Ts, F, U0, U), nb_setval('$ccl_unused_at', U).
 wx_attr_lines([], _, U, U).
@@ -450,6 +450,7 @@ wx_expr(bin(Op, A, B)) :- memberchk(Op, ['+', '-']), ( wx_null_ptr(A, TA) -> tru
     ;   ( TA \== none -> T = TA, X = B ; T = TB, X = A ), \+ ( ccl_lang(cpp), wx_const_val(X, 0) ), ( Op == '+', T = ptr(_, E), ccl_resolve_type(E, base(_, [char])) -> wx_say1('gnu-null-pointer-arithmetic', ['arithmetic on a null pointer treated as a cast from integer to pointer is a GNU extension'])
         ;   ( ccl_lang(cpp) -> Q = ' if the offset is nonzero' ; Q = '' ), wx_say1('null-pointer-arithmetic', ['performing pointer arithmetic on a null pointer has undefined behavior', Q]) ) ).
 wx_expr(bin(Op, A, B)) :- memberchk(Op, ['&', '|']), wx_on('bitwise-instead-of-logical'), ir_known_bool(A), ir_known_bool(B), wx_effect(A), wx_effect(B), !, nb_getval('$ir_line', L), atomic_list_concat(['use of bitwise \'', Op, '\' with boolean operands'], W), ir_warn(say(W, ' [-Wbitwise-instead-of-logical]', [n(L, 'cast one or both operands to int to silence this warning')])).
+wx_expr(E) :- ccl_lang(cpp), ( E = assign('=', _, _) ; E = call(_, _) ), nb_getval('$ir_line', L), wx_dc_expr(E, L), fail.
 wx_expr(cast(T, X)) :- wx_on('cast-function-type-mismatch'), ccl_resolve_type(T, ptr(_, F0)), ccl_resolve_type(F0, F), F = fn(_, _, _), ccl_type_of(X, XT), ( ccl_resolve_type(XT, ptr(_, G0)) -> ccl_resolve_type(G0, G) ; ccl_resolve_type(XT, G) ), G = fn(_, _, _), !,
     ( wx_fn_fits(G, F) -> true ; ( XT = fn(_, _, _) -> ST0 = ptr([], XT) ; ST0 = XT ), ir_type_aka(ST0, ST), ir_type_aka(T, TT), wx_say1('cast-function-type-mismatch', ['cast from \'', ST, '\' to \'', TT, '\' converts to incompatible function type']) ).
 wx_expr(E) :- wx_expr_more(E), !.
@@ -1145,7 +1146,7 @@ wx_cv_full(L0, E, T) :- ( integer(L0), L0 =:= 0, nb_current('$ir_line_seen', L1)
 wx_cv_cond_of(L, C) :- ( ccl_lang(cpp) -> wx_cv_full(L, C, base([], [bool])) ; wx_cv_full(L, C, none), wx_cv_bool(C) ).
 %% ... a floating value where C asks a truth value
 wx_cv_bool(C) :- ( ccl_lang(c), wx_cv_type(C, T), wx_cv_fp(T, _), \+ catch(ir_fp_value(C, _), _, fail) -> wx_cv_say('float-conversion', ['implicit conversion turns floating-point number into integer: ', from(C, T), ' to \'_Bool\''], C) ; true ).
-wx_cv_at(S) :- ( wx_cv_on, wx_cv_stmt(S) -> true ; true ).
+wx_cv_at(S) :- ( ccl_lang(cpp), wx_dc_stmt(S) -> true ; true ), ( wx_cv_on, wx_cv_stmt(S) -> true ; true ).
 %% ---- one expression, and the type that its place gives it, or none
 wx_cvx(E, _) :- ( var(E) ; atomic(E) ), !.
 wx_cvx(init(Is), T0) :- !, ( T0 = keep(T) -> true ; T0 = lv(_, T) -> true ; T = T0 ), wx_cv_items(Is, T, Ps), reverse(Ps, Rs), wx_cv_all(Rs).
@@ -1306,3 +1307,31 @@ wx_xs_kind(H, in(cls(K))) :- append(Pre, [tok(_, K, _)|_], H), memberchk(K, [str
 wx_xs_kind(H, K) :- ( append(Pre, [tok(p, ':', _)|R], H), member(tok(g, '(', _), R), Pre = [tok(id, _, _)|_] -> K = list ; member(tok(g, '(', _), H) -> K = fn ; K = list ).
 wx_xs_word([out|_], _, L, Ws0, Ws) :- !, ( ccl_lang(c) -> G = 'extra-semi', T = 'extra \';\' outside of a function' ; ccl_std_at_least(11) -> G = 'c++98-compat-extra-semi', T = 'extra \';\' outside of a function is incompatible with C++98' ; G = 'c++11-extra-semi', T = 'extra \';\' outside of a function is a C++11 extension' ), ( wx_on(G) -> Ws0 = [L-tw(L, G, T, [])|Ws] ; Ws0 = Ws ).
 wx_xs_word([cls(K)|_], Last, L, Ws0, Ws) :- ( Last == fn -> T = 'extra \';\' after member function definition' ; atomic_list_concat(['extra \';\' inside a ', K], T) ), ( wx_on('extra-semi') -> Ws0 = [L-tw(L, 'extra-semi', T, [])|Ws] ; Ws0 = Ws ).
+%% ---- AN IMPLICIT COPY OF A CLASS THAT DECLARES THE OTHER ONE (1.6.214; -Wdeprecated-copy of -Wextra, clang's diagnoseDeprecatedCopyOperation): the first use of a
+%% class's implicit copy constructor where the class declares a copy assignment, of its implicit copy assignment where it declares a copy constructor, and of
+%% either where it declares a destructor (-Wdeprecated-copy-with-dtor), said at that declaration with a note of the use, once a class and kind. The
+%% uses are the lowering's: a class's value that is an lvalue at a declaration, an argument and a return, and an assignment that no operator took
+wx_dc_on :- ( wx_on('deprecated-copy') -> true ; wx_on('deprecated-copy-with-user-provided-copy') -> true ; wx_on('deprecated-copy-with-dtor') -> true ; wx_on('deprecated-copy-with-user-provided-dtor') ).
+wx_dc_stmt(declaration(L, _, _, Vs)) :- wx_dc_on, forall(( member(var(_, T, E), Vs), nonvar(E), wx_dc_class(T, C), wx_dc_lvalue(E, C) ), wx_dc_use(C, ctor, L)).
+wx_dc_stmt(return(L, E)) :- wx_dc_on, compound(E), nb_getval('$ir_fn', F), ccl_type_of(id(F), FT0), ccl_resolve_type(FT0, fn(R, _, _)), \+ R = ref(_, _), \+ R = rref(_, _), wx_dc_value(E, C), wx_dc_use(C, ctor, L).
+wx_dc_stmt(expr(L, E)) :- compound(E), E = call(_, _), wx_dc_expr(E, L).   % a statement's own call
+wx_dc_expr(E, L) :- wx_dc_on, ( E = assign('=', A, _) -> ccl_type_of(A, T), wx_dc_class(T, C), wx_dc_use(C, assign, L) ; E = call(F, As), is_list(As), wx_cv_type(F, FT0), ( ccl_resolve_type(FT0, ptr(_, FT1)) -> true ; FT1 = FT0 ), ccl_resolve_type(FT1, fn(_, Ps, _)), forall(( wx_dc_pair(Ps, As, F, A), wx_dc_value(A, C) ), wx_dc_use(C, ctor, L)) ).
+%% ... an argument by value, and what the implicit copy constructor's own call copies
+wx_dc_pair([P|Ps], [A|As], F, X) :- ( arg(1, P, T), compound(A), ( T = ref(_, T1), F = id(N), As == [], wx_class_t(T1, C), atom(N), atom_concat(C, '.', C1), sub_atom(N, 0, K, _, C1), sub_atom(N, K, _, 0, N1), atomic_list_concat(Cs, '.', C), last(Cs, C2), atom_concat(C2, '.', C3), sub_atom(N1, 0, _, _, C3) -> true ; T \= ref(_, _), T \= rref(_, _) ), X = A ; wx_dc_pair(Ps, As, F, X) ).
+wx_dc_value(E, C) :- ccl_type_of(E, T0), ccl_unref(T0, T), wx_dc_class(T, C), wx_dc_lvalue(E, C).
+wx_dc_class(T0, C) :- \+ T0 = ref(_, _), \+ T0 = rref(_, _), \+ T0 = ptr(_, _), wx_class_t(T0, C), \+ cpp_lib_class(C).
+wx_dc_lvalue(E, C) :- compound(E), functor(E, F, _), memberchk(F, [id, deref, member, arrow, index]), ccl_type_of(E, T0), ccl_unref(T0, T), wx_class_t(T, C).
+wx_dc_use(C, K, _) :- nb_current('$wx_dcs', Ds), memberchk(C-K, Ds), !.
+wx_dc_use(C, K, UL) :- ( nb_current('$wx_dcs', Ds) -> true ; Ds = [] ), nb_setval('$wx_dcs', [C-K|Ds]),
+    (   wx_dc_source(C, Ms), \+ wx_dc_decl(Ms, K, C, _, _), ( member(dtor(L, _, B), Ms) -> D = dtor ; ( K == ctor -> D = assign ; D = ctor ), wx_dc_decl(Ms, D, C, L, B) ), integer(L), L > 0
+    ->  ( ( B == default ; ccl_deleted_body(B, _) ) -> H = 'user-declared' ; H = 'user-provided' ), ( D == dtor -> ( B == default -> G = 'deprecated-copy-with-dtor' ; G = 'deprecated-copy-with-user-provided-dtor' ) ; B == default -> G = 'deprecated-copy' ; G = 'deprecated-copy-with-user-provided-copy' ),
+        dr_class_spelled(C, S), wx_dc_name(K, KN), wx_dc_name(D, DN), ( wx_on(G) -> atomic_list_concat(['definition of implicit ', KN, ' for \'', S, '\' is deprecated because it has a ', H, ' ', DN], W), atomic_list_concat([' [-W', G, ']'], Fl), atomic_list_concat(['in implicit ', KN, ' for \'', S, '\' first required here'], NT), ir_warn_at(L, say(W, Fl, [n(UL, NT)])) ; true )
+    ;   true ).
+%% ... the class as the source writes it, a template's by its name: the record keeps no defaulted member
+wx_dc_source(C, Ms) :- dr_class_spelled(C, S0), ( sub_atom(S0, B, _, _, '<') -> sub_atom(S0, 0, B, _, S1) ; S1 = S0 ), atomic_list_concat(Ps, '::', S1), last(Ps, N), nb_current('$wx_items', Is), member(I, Is), ( I = declare(_, X) ; I = template(_, _, declare(_, X)) ), wx_class_in(X, _, N, _, Ms), !.
+wx_dc_name(ctor, 'copy constructor').
+wx_dc_name(assign, 'copy assignment operator').
+wx_dc_name(dtor, destructor).
+wx_dc_decl(Ms, ctor, C, L, B) :- member(ctor(L, _, [P|Ps], _, B), Ms), \+ ( member(Q, Ps), \+ functor(Q, param, 3) ), arg(1, P, ref(_, T)), wx_dc_self(T, C), !.
+wx_dc_decl(Ms, assign, C, L, B) :- member(method(L, _, _, operator('='), [P], _, B), Ms), arg(1, P, T0), ( T0 = ref(_, T) -> true ; T = T0 ), wx_dc_self(T, C), !.
+wx_dc_self(T, C) :- ( wx_class_t(T, C1), C1 == C -> true ; T = base(_, [typedef(N)]), atom(N), dr_class_spelled(C, S), ( S == N ; atom_concat(N, '<', N1), sub_atom(S, 0, _, _, N1) ) ), !.

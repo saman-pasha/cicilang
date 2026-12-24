@@ -26707,6 +26707,11 @@ in the first topic (The ccllib gate).
   `-Wunused-private-field`; and, on by default, `-Wdelete-abstract-non-virtual-dtor` (`cpp_delete_word/4`; -Wall's
   `-Wdelete-non-abstract-non-virtual-dtor`) and THE VEXING PARSE, `T a();` and `T b(T());` in a block, a function's declaration with clang's notes of
   the braces and of the parentheses (`cpp_vexing/3`). Fixture topics `wcxx`, `vexing`. (1.6.214)
+- ... AND -Wextra'S DEPRECATED COPY (1.6.214; `wx_dc_use/3`, clang's diagnoseDeprecatedCopyOperation): the first use of a class's implicit copy constructor where
+  the class declares a copy assignment, of its implicit assignment where it declares a copy constructor, and of either beside a destructor under
+  -Wdeprecated-copy-with-dtor, is said once at that declaration, `user-provided` or `user-declared` by its body, with a note of the use: a declaration, an
+  argument by value, a return, an assignment and an implicit copy's own copies, as the lowering meets them. The class is read from the source, since
+  its record keeps no defaulted member. Fixture topic `wmore`. (1.6.214)
 - ... AND C++'S -Wshadow (1.6.214; `wx_shc_unit/2`, clang's CheckShadow, DiagnoseShadowingLambdaDecls and CheckShadowingDeclModification), over the
   source's tree, since the desugaring renames: the scopes are one list with a mark where a function or a lambda begins, and what a name
   finds is clang's lookup for a redeclaration -- the class's own members, no base's, and the innermost namespace, no outer one's, but an unnamed or an
@@ -29757,7 +29762,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   lambda, stands in a template or whose result type only the classes give, each refused by name; an error of a `^` without -fblocks is said once a line;
   and the names of the helper functions are not clang's, which no other unit asks.
 - WHAT THE WARNINGS THAT CLANG KEEPS OFF LEAVE (1.6.214, library(ccl_wextra)): -Wunused-macros; in C++
-  -Wdeprecated-copy, -Wvla-cxx-extension and -Wunnecessary-virtual-specifier; -Wshadow in the functions of the
+  -Wvla-cxx-extension and -Wunnecessary-virtual-specifier; -Wshadow in the functions of the
   program's own headers and in an explicit specialization, and -Wshadow-field; a type that the program writes with its
   scope, `'std::size_t'`, and a library member's parameter by its class's typedef in -Wconversion's words, `'size_t'` here; a value converted for a reference; a captured constant whose value alone is used; -Wunused-macros' order is a set's of pointers; and the order
   of words of several kinds on one line.
