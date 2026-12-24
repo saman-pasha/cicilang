@@ -198,7 +198,7 @@ cpp_dbg_specs([X], S) :- compound(X), functor(X, F, _), memberchk(F, [struct, un
 cpp_dbg_specs(Sp, S) :- forall(member(X, Sp), atom(X)), atomic_list_concat(Sp, ' ', S).
 cpp_dbg_class_spelled(C, S) :- cpp_dbg_class_path(C, P0, Chain), cpp_pf_anon(P0, P), append(P, Chain, All), atomic_list_concat(All, '::', S).
 cpp_dbg_op_spell(W, S) :- atom_concat(conv_, K, W), !, atom_concat('operator ', K, S).
-cpp_dbg_op_spell(W, S) :- member(Op, ['+', '-', '*', '/', '%', '==', '!=', '<', '>', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '[]', '()', '<<', '>>', '!', '&&', '||', '&', '|', '^', '~', '++', '--', '=', '->', '<<=', '>>=', '&=', '|=', '^=', '<=>', ',', '->*']),
+cpp_dbg_op_spell(W, S) :- cpp_op_syms(Os), member(Op, Os),
     catch(cpp_op_word(Op, W0), _, fail), W0 == W, !, atom_concat(operator, Op, S).
 cpp_dbg_op_spell(W, S) :- atom_concat('operator_', W, S).
 %% ---- THE FUNCTION'S OWN NAME (0.166) --------------------------------------------------------------------------------
