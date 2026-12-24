@@ -8636,19 +8636,30 @@ ccl_range_inst(L, Decl, R0, plan(Pre, Is, C, St, D)) :- ccl_inst_any, ( ccl_lit_
         Is = decl(ST, [var(I, ST, BE)]), C = bin('!=', id(I), EE), St = assign('=', id(I), NE),
         (   memberchk(M, [list, forward_list]) -> ccl_iop_index(deref(id(P)), id(I), E), Es = [E]
         ;   ccl_inst_call(key, id(P), [id(I)], KE0), ( ccl_type_of(KE0, ptr(_, _)), ccl_iop_ptr_inst(KE0, _) -> KE = deref(KE0) ; KE = KE0 ),
-            ( memberchk(M, [set, multiset, unordered_set, unordered_multiset]) -> Es = [KE] ; memberchk(M, [map, unordered_map]), Decl = bindings(_, [_, _]) -> ccl_iop_index(deref(id(P)), KE, VE), Es = [KE, VE]
+            ( memberchk(M, [set, multiset, unordered_set, unordered_multiset]) -> Es = [KE] ; memberchk(M, [map, multimap, unordered_map, unordered_multimap]), Decl = bindings(_, [_, _]) -> ccl_range_value(N, P, I, VE), Es = [KE, VE]
             ;   ccl_iop_fail(['a range-based for over a ', N, ' binds the key and the value, for (auto &[k, v] : m), or walks its places, begin(m) to end(m)']) ) )
     ;   ccl_iop_fail(['a range-based for walks no ', N]) ),
-    ccl_range_elems(L, Decl, Es, D).
+    ( M \== span, ccl_range_const(R) -> CQ = [const] ; CQ = [] ), ccl_range_elems(L, Decl, Es, CQ, D).
 ccl_range_inst(_, _, _, none).
-ccl_range_elems(L, bindings(_, [K, V]), [KE, VE], [KD, VD]) :- !, ccl_range_elem(L, K, base([], [auto]), KE, KD), ccl_range_elem(L, V, ref([], base([], [auto])), VE, VD).
-ccl_range_elems(L, bindings(Ref, Ns), [E], [bindings(L, Ref, Ns, E)]) :- !.
-ccl_range_elems(L, var(X, DT, _), [E], [D]) :- ccl_range_elem(L, X, DT, E, D).
-ccl_range_elem(L, X, DT, E0, D) :- ccl_type_of(E0, ET0), ccl_strip_quals(ET0, ET),
-    (   ( DT = ref(_, _) ; DT = rref(_, _) ), ccl_iop_lvalue(E0) -> ( DT = ref(_, base(_, [auto])) -> T = ref([], ET) ; DT = rref(_, base(_, [auto])) -> T = ref([], ET) ; T = DT ), E = E0
-    ;   ( DT = ref(_, DT1) -> true ; DT = rref(_, DT1) -> true ; DT1 = DT ), ( DT1 = base(_, [auto]) -> T = ET ; T = DT1 ),
+%% the value at a map's place, a multimap's too, an lvalue of the map (1.6.214): the map's own `[]' by the key, which may insert, was `a borrow handed to a call that may
+%% replace its owner' where the key owns, so that `for (auto &[k, v] : m)' over a map<string, int> was refused
+ccl_range_value(N, P, I, deref(call(id(F), As))) :- atom_concat(N, '__vat', F), ccl_iop_declared(F, Ps), ccl_iop_args([deref(id(P)), id(I)], Ps, for, N, As).
+ccl_range_elems(L, bindings(Ref, [K, V]), [KE, VE], CQ, [KD, VD]) :- !, ( Ref = c(R1) -> Q = [const] ; Ref = v(Qs, R1), memberchk(const, Qs) -> Q = [const] ; ( Ref = v(_, R1) -> true ; R1 = Ref ), Q = CQ ),   % the key const, as a map's is, and the value a copy where the head has no reference (1.6.214)
+    KA = base([const], [auto]), VA = base(Q, [auto]), ( R1 == no -> KT = KA, VT = VA ; VT = ref([], VA), ( ccl_iop_lvalue(KE) -> KT = ref([], KA) ; KT = KA ) ), ccl_range_elem(L, K, KT, KE, CQ, KD), ccl_range_elem(L, V, VT, VE, CQ, VD).
+ccl_range_elems(L, bindings(Ref, Ns), [E], _, [bindings(L, Ref, Ns, E)]) :- !.
+ccl_range_elems(L, var(X, DT, _), [E], CQ, [D]) :- ccl_range_elem(L, X, DT, E, CQ, D).
+ccl_range_elem(L, X, DT, E0, CQ, D) :- ccl_type_of(E0, ET0), ccl_strip_quals(ET0, ET1),
+    (   ( DT = ref(_, _) ; DT = rref(_, _) ), ccl_iop_lvalue(E0) -> ( ( DT = ref(_, base(AQ, [auto])) ; DT = rref(_, base(AQ, [auto])) ) -> ccl_range_cv(CQ, AQ, ET1, ET), T = ref([], ET) ; T = DT ), E = E0
+    ;   ( DT = ref(_, DT1) -> true ; DT = rref(_, DT1) -> true ; DT1 = DT ), ( DT1 = base(AQ, [auto]) -> ccl_range_cv([], AQ, ET1, T) ; T = DT1 ),
         ( ccl_iop_inst(E0, EN), ccl_iop_inst_type(T, TN), TN == EN, ccl_autodrop_type(T, _), ccl_iop_lvalue(E0), ccl_inst_call(clone, E0, [], CE) -> E = CE ; ccl_of_vars([var(X, T, E0)], [var(_, _, E)]) ) ),
     ( T = ref(_, B0) -> true ; B0 = T ), ccl_base_of(B0, B), D0 = declaration(L, none, B, [var(X, T, E)]), ccl_note_item(D0), ( T = ref(_, _) -> D = D0 ; ccl_autodrop_decl(D0, D) ).
+%% ... const where the range or the declaration's `auto' is (1.6.214; [dcl.spec.auto], [stmt.ranged]): `for (const auto &x : v) x = 5;' and a write of the
+%% element of a const vector were taken with no word
+ccl_range_cv(CQ, AQ, T0, T) :- ( ( CQ == [const] ; memberchk(const, AQ) ) -> ccl_range_add_const(T0, T) ; T = T0 ).
+ccl_range_add_const(base(Q, S), base([const|Q], S)) :- !.
+ccl_range_add_const(ptr(Q, T), ptr([const|Q], T)) :- !.
+ccl_range_add_const(T, T).
+ccl_range_const(R) :- ccl_iop_type_of(R, T0), ( T0 = ref(_, T) -> true ; T0 = rref(_, T) -> true ; T = T0 ), T = base(Q, _), memberchk(const, Q).
 ccl_range_inst_stmt(L, plan(Pre, Is, C, St, Ds), S, block(Is1)) :- append(Ds, [S], Body), append(Pre, [for(L, Is, C, St, block(Body))], Is1).
 ccl_range_expr(R) --> ccl_peek(p, '{'), !, ccl_initializer(R).
 ccl_range_expr(R) --> ccl_expr(R).
@@ -9064,6 +9075,7 @@ ccl_iop_cpp_member(member(O, N), T) :- atom(N), O \= member(_, _), ccl_cls_open_
 ccl_iop_cpp_member(arrow(O, N), T) :- atom(N), O \== this, ccl_cls_open_name(C), ccl_type_of(O, OT), OT = ptr(_, base(_, [typedef(C1)])), C1 == C, ccl_cls_member_type(N, T).
 ccl_cls_open_name(C) :- nb_current('$ccl_cls_types', f(K, _)), atom(K), ( atomic_list_concat(Parts, '::', K), last(Parts, C) -> true ; C = K ).
 ccl_iop_cpp_type(call(F, _), T) :- ccl_iop_cpp_fn(F, T, _), T \== none, T \= base(_, [auto]).
+ccl_iop_cpp_type(addr(O), ptr([], T)) :- ccl_iop_type_of(O, T0), ( T0 = ref(_, T) -> true ; T0 = rref(_, T) -> true ; T = T0 ).   % the address of what a member function gives, `const auto *p = &s.get(); len(p->items)' (1.6.214)
 ccl_iop_cpp_type(member(O, N), T) :- atom(N), ccl_iop_type_of(O, OT0), ( OT0 = ref(_, OT) -> true ; OT0 = rref(_, OT) -> true ; OT = OT0 ), ccl_iop_class_members(OT, Ms), memberchk(member(T, N, _), Ms).   % a member of a class of a namespace, or of a call's object, `gb().v' (1.6.214)
 ccl_iop_cpp_type(index(E, _), T) :- ccl_iop_type_of(E, ET), ccl_resolve_type(ET, R), ( R = arr(_, T) ; R = ptr(_, T) ), !.   % `v.t[1]'
 ccl_iop_cpp_type(deref(P), T) :- ccl_iop_type_of(P, PT), ccl_resolve_type(PT, ptr(_, T)).   % `*c.p()'
