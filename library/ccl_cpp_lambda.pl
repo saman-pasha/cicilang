@@ -27,7 +27,7 @@ cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- cpp_lambda_(Ctx, Caps, Ps0, Ret0, B
 cpp_lambda_uses(Ctx, block(Is), block(Js)) :- Ctx \== none, nb_getval('$ccl_scope', S), S \== [], findall(using(0, name(scoped(P, N))), ( member(F, S), ccl_fr_list(F, Es), member('$use'(N)-P, Es) ), Us), Us \== [], !, append(Us, Is, Js).
 cpp_lambda_uses(_, B, B).
 cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, k(Ctx, Caps, Ps0, Ret0, Body, Ts, F)) :- ( cpp_lambda_names_fn(Caps-Body) -> cpp_fsig_now(F0), cpp_lctx(F0, F) ; cpp_lambda_instance(F) ),   % and THE FUNCTION IT IS MADE IN where its text spells that function's name (0.166, cpp_lambda_names_fn/1), or where it is an instance of the program's template (0.236)
-    cpp_ids(Body, Ids0), sort(Ids0, Ids), findall(N-T, ( member(N, Ids), ( cpp_local(N) -> ( cpp_static_key(N, G) -> T = '$slk'(G) ; ccl_type_of(id(N), T) ) ; atom(Ctx), '$cpp_closure_made'(Ctx, _), cpp_capturable(Ctx, N, T) ) ), Ts).   % a name the lambda can capture: a local, or in a closure's body the closure's member (0.197); a static local is the one object that its key names (1.6.196)
+    cpp_lambda_key_ids(Ps0, Body, Ids), findall(N-T, ( member(N, Ids), ( cpp_local(N) -> ( cpp_static_key(N, G) -> T = '$slk'(G) ; ccl_type_of(id(N), T) ) ; atom(Ctx), '$cpp_closure_made'(Ctx, _), cpp_capturable(Ctx, N, T) ) ), Ts).   % a name the lambda can capture: a local, or in a closure's body the closure's member (0.197); a static local is the one object that its key names (1.6.196)
 cpp_lambda_root_key(Ctx, k(_, Caps, Ps0, Ret0, Body, Ts, F), k(R, Caps, Ps0, Ret0, Body, Ts, F)) :- cpp_lambda_root(Ctx, R).
 cpp_lambda_root(Ctx, R) :- atom(Ctx), '$cpp_closure_made'(Ctx, C0), !, cpp_lambda_root(C0, R).
 cpp_lambda_root(Ctx, Ctx).
@@ -525,9 +525,32 @@ cpp_cap_init(N, val(_), id(N)).
 cpp_cap_init(_, val(_, E), E).
 cpp_cap_init(N, ref(_), addr(id(N))).
 cpp_cap_init(_, ref(_, '$cpp_walked'(E)), '$cpp_walked'(addr(E))).
+%% THE NAMES THAT A LAMBDA'S BODY TAKES FROM AROUND IT ARE THOSE THAT NO SCOPE IN IT DECLARES ([basic.scope.block], [expr.prim.lambda.capture]/7; 1.6.214): a name declared
+%% anywhere in the body was none, so `[=] { { int z = 1; f(z); } return z; }' captured no z, `use of undeclared identifier 'z'', and an inner lambda's parameter was one:
+%% `[](int x) { return [=](int y) { return [=](int z) { return x + y + z; }; }; }' beside a local z had two classes for one closure, `no viable conversion from returned value'
+cpp_lambda_free(Ps, Body, Names) :- nb_getval('$cpp_in_lib', no), !, cpp_fv_params(Ps, Bs), cpp_fv(Body, Bs, Ns, []), sort(Ns, Names).
 cpp_lambda_free(Ps, Body, Names) :-
     cpp_ids(Body, Ids0), sort(Ids0, Ids), findall(N, member(param(_, N), Ps), PNs), cpp_bound(Body, Bs0), append(PNs, Bs0, Bound),
     findall(N, ( member(N, Ids), \+ memberchk(N, Bound) ), Names).
+cpp_lambda_key_ids(Ps, Body, Ids) :- ( nb_getval('$cpp_in_lib', no) -> cpp_lambda_free(Ps, Body, Ids) ; cpp_ids(Body, Ids0), sort(Ids0, Ids) ).
+cpp_fv_params(Ps, Ns) :- findall(N, ( is_list(Ps), member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ), atom(N) ), Ns).
+cpp_fv(T, _, R, R) :- \+ compound(T), !.
+cpp_fv(id(N), Bs, Ns, R) :- atom(N), !, ( memberchk(N, Bs) -> Ns = R ; Ns = [N|R] ).
+cpp_fv(lambda(Caps, Ps, Ret, B), Bs, Ns, R) :- !, cpp_fv(Caps, Bs, Ns, R1), cpp_fv_params(Ps, Ps1), findall(N, ( member(cap(_, N, _), Caps), atom(N) ), Cs), append(Ps1, Cs, Bs1), append(Bs1, Bs, Bs2), cpp_fv(l(Ps, Ret, B), Bs2, R1, R).
+cpp_fv(block(Is), Bs, Ns, R) :- is_list(Is), !, cpp_fv_block(Is, Bs, Ns, R).
+cpp_fv(T, Bs, Ns, R) :- cpp_fv_level(T, Vs, []), append(Vs, Bs, Bs1), T =.. [_|As], cpp_fv_list(As, Bs1, Ns, R).
+cpp_fv_list([], _, R, R).
+cpp_fv_list([A|As], Bs, Ns, R) :- cpp_fv(A, Bs, Ns, R1), cpp_fv_list(As, Bs, R1, R).
+cpp_fv_block([], _, R, R).
+cpp_fv_block([I|Is], Bs, Ns, R) :- ( I = declaration(_, _, T, Vs) -> cpp_fv(T, Bs, Ns, R0), cpp_fv_vars(Vs, Bs, Bs1, R0, R1) ; cpp_fv(I, Bs, Ns, R1), Bs1 = Bs ), cpp_fv_block(Is, Bs1, R1, R).
+cpp_fv_vars([], Bs, Bs, R, R).
+cpp_fv_vars([V|Vs], Bs0, Bs, Ns, R) :- ( V = var(N, _, _), atom(N) -> Bs1 = [N|Bs0] ; Bs1 = Bs0 ), cpp_fv(V, Bs1, Ns, R1), cpp_fv_vars(Vs, Bs1, Bs, R1, R).
+%% ... what a statement that is no block declares, a for's and a condition's, for the whole of it
+cpp_fv_level(T, Vs, R) :- ( \+ compound(T) ; T = lambda(_, _, _, _) ; T = block(_) ), !, Vs = R.
+cpp_fv_level(var(N, _, I), Vs, R) :- atom(N), !, Vs = [N|R0], cpp_fv_level(I, R0, R).
+cpp_fv_level(T, Vs, R) :- T =.. [_|As], cpp_fv_levels(As, Vs, R).
+cpp_fv_levels([], R, R).
+cpp_fv_levels([A|As], Vs, R) :- cpp_fv_level(A, Vs, R0), cpp_fv_levels(As, R0, R).
 cpp_ids(id(N), [N]) :- atom(N), !.
 cpp_ids(T, Ns) :- compound(T), !, T =.. [_|As], cpp_ids_list(As, Ns).
 cpp_ids(_, []).

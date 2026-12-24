@@ -510,7 +510,7 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> cpp_implicit_rvalue_kind(C, Kind) ;
 %% ... AND A DERIVED OBJECT COPIES ITS BASE SUB-OBJECT through it ([dcl.init]/17.6.2, the reference binding to the base;
 %% 0.135): `B b = d;' over a D derived from B, where B writes no copy constructor (a written one takes it above, by the fit),
 %% was `no_constructor(B, 1)' -- the implicit copy asked the argument to be of the class itself. The copy stores B's own table.
-cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_class_of_type_of(E, D), D \== C, cpp_derives(D, C),
+cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), ( cpp_class_of_type_of(E, D) -> true ; cpp_init_arg_class(E, D) ), D \== C, cpp_derives(D, C),   % (as written too, 1.6.214: `struct D { V m = U(); };')
     \+ ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, _, _), Ms), cpp_copy_or_move(C, Ps) ), !,
     cpp_not_abstract(C), ( E0 = move(_) -> cpp_implicit_rvalue_kind(C, Kind) ; cpp_arg_lvalue(E) -> Kind = copy ; cpp_implicit_rvalue_kind(C, Kind) ), cpp_implicit_copy_ctor(C, Kind, Name).
 cpp_ctor(C, Args, Name) :-                                                                      % nothing fitted, no template held: the arity alone, as it always was
@@ -854,6 +854,9 @@ cpp_elem_or_self_class(MT, MC) :- ( catch(ccl_resolve_type(MT, arr(_, ET)), _, f
 %% `f(l)' over `[c] {...}' copied the bytes, and over a std::string were refused, `copy_of_a_class_with_destructor'. One that holds an owner is moved whole, never copied, as the safe part has it. A class that writes its copy or its move constructor has its own
 cpp_deep_copied(C) :- atom(C), '$cpp_deepc'(C, V), !, V == yes.
 cpp_deep_copied(C) :- atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C), cpp_class(C, cls(_, Data, _, _, _, _)), ( cpp_deep_copied_(C, Data), \+ catch(cpp_holds_owners(base([], [typedef(C)])), _, fail) -> V = yes ; V = no ), assertz('$cpp_deepc'(C, V)), V == yes.
+%% ... AND ONE WITH A TABLE ([class.copy.ctor]/11.1, /14; 1.6.214): its copy is an object of the class, whatever the class of the object that it is copied from, and the bits
+%% hold the derived class's table -- `int f(V v) { return v.a(); }' of a U, or of a `V &' to one, called U's a, with no word, and so did a returned, a cast and a thrown copy
+cpp_deep_copied_(C, _) :- \+ ( member(K, [copy_ctor, move_ctor]), catch(cpp_sdecl(C, K, B), _, fail), B \== default ), cpp_polymorphic(C), !.
 cpp_deep_copied_(C, Data) :- \+ catch(cpp_sdecl(C, copy_ctor, _), _, fail), \+ catch(cpp_sdecl(C, move_ctor, _), _, fail),
     ( cpp_direct_bases(C, Bs), member(MC, Bs), atom(MC) ; member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 2, _, '$v'), MT \= ref(_, _), MT \= rref(_, _), catch(cpp_elem_or_self_class(MT, MC), _, fail) ), MC \== C, cpp_ret_constructs(MC), !.
 %% AN AGGREGATE ([dcl.init.aggr]): no constructor WRITTEN OUT -- the defaulted copy and move (memberwise markers)

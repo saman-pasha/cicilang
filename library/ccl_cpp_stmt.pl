@@ -400,7 +400,7 @@ cpp_stmt_(Ctx, return(L, E), _) :- cpp_auto_fn_now(Ret), catch(cpp_unevaluated(c
 %% lvalue of type 'int'', as clang++ 23 has each
 cpp_stmt_(_, return(_, E), _) :- nb_getval('$cpp_in_lib', no), nonvar(E), E \== none, nb_getval('$cpp_ret', Ret), Ret \== none, cpp_return_ref_check(Ret, E), fail.
 cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_getval('$cpp_ret', Ret0), Ret0 \== none -> cpp_ref_call_value_check(Ret0, E0) ; true ),   % a call's class value for a reference result (1.6.134)
-    cpp_enum_raw_call(E, cpp_return_int_ptr(E0)), cpp_temp_elide(E0, E1),
+    cpp_enum_raw_call(E, cpp_return_int_ptr(E0)), ( nb_getval('$cpp_ret', Ret1), Ret1 \== none, cpp_derived_prvalue(Ret1, E0, _) -> E1 = E0 ; cpp_temp_elide(E0, E1) ),
     (   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), cpp_copy_init_conv(returning, Ret, C, [E1], [E2a]), E2a \== E1   % A RETURN IS A COPY-INITIALIZATION (1.6.114; [over.match.copy]/1.2):
     ->  E2 = E2a                                                                                   % the value's conversion function to the class where no constructor takes its class as it is (cpp_copy_init_conv/5)
     ;   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), ccl_type_of(E1, AT), AT \== unknown, \+ cpp_class_of_type_of(E1, C), cpp_converting_ctor(C, E1),
@@ -421,6 +421,7 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
         ->  T = base([], [typedef(C)]), cpp_ctor(C, [Arg], CName), ccl_gensym('$ret', Tmp),
             E2 = stmt_expr(block([declaration(L, none, T, [var(Tmp, T, none)]), expr(L, call(id(CName), [addr(id(Tmp)), EL])), expr(L, id(Tmp))]))
         ;   cpp_refuse(L, return_of_a_class_with_destructor(C)) )
+    ;   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_derived_prvalue(Ret, E1, C) -> cpp_slice_made(C, E1, E2)   % ... a prvalue of a derived class, which its own destructor ends (1.6.214): `X h() { return Y(7); }' gave Y's bits and never ran ~Y
     ;   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), cpp_class_of_type_of(E1, C1), C1 \== C, cpp_class_fits(C1, C)   % A DERIVED OBJECT RETURNED AS ITS BASE is its base sub-object, sliced as an assignment slices it (0.197): `M h() { D d; return d; }' stored the D as an M, which LLVM refused
     ->  cpp_base_sub(C1, C, E1, E2)
     ;   E2 = E1 ).
@@ -835,6 +836,7 @@ cpp_cast_to(E, T, E1) :- cpp_class_of_type(T, C), \+ cpp_class_of_type_of(E, C),
 %% std::move(s));' was refused `move of a non-owner'. A prvalue of the class stays itself, the result object initialized from it.
 cpp_cast_to(E, T, E1) :- cpp_class_of_type(T, C), cpp_ret_constructs(C), cpp_class_of_type_of(E, D), ( D == C -> true ; cpp_derives(D, C) ), cpp_glvalue_arg(E), !, cpp_temporary(T, C, [E], E1).
 cpp_cast_to(E, T, E1) :- cpp_class_of_type(T, C), \+ cpp_ret_constructs(C), cpp_class_of_type_of(E, D), D \== C, catch(cpp_base_hops(D, C, Hops), _, fail), Hops \== [], cpp_arg_lvalue(E), !, cpp_hops(E, Hops, E1).   % ... AND AN LVALUE'S CAST TO A BASE THAT CONSTRUCTS NOTHING IS ITS SUB-OBJECT (1.6.66): `static_cast<M>(d)' and `(M)d' were the lowering's `no conversion from 'D' to 'M''
+cpp_cast_to(E, T, E1) :- cpp_derived_prvalue(T, E, C), !, cpp_slice_made(C, E, E1).   % (1.6.214)
 cpp_cast_to(E, T, E1) :- cpp_conv_to(explicit, E, T, E1).
 cpp_glvalue_arg(move(_)) :- !.
 cpp_glvalue_arg(E) :- cpp_xvalue_object(E), !.
@@ -2822,6 +2824,7 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ;   A = move(X0), \+ PT = ref(_, _), \+ PT = rref(_, _), \+ cpp_lvalue(X0), cpp_class_of_type(PT, C), cpp_class_of_type_of(X0, C), cpp_ret_constructs(C), cpp_copies_made(C, move), cpp_copy_ctor(C, _)   % ... AND OF A TEMPORARY, `f(std::move(make()))' (1.6.214): the parameter is move-constructed from it; it was `type(unknown)'
     ->  ( cpp_dtor_prvalue(X0, T, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]), X = stmt_expr(block([expr(0, assign('=', id(Tmp), X0)), expr(0, id(Tmp))])) ; X = X0 ),
         ( cpp_copy_ctor(C, rref) -> cpp_move_temp(C, X, A01) ; cpp_copy_temp(C, X, A01) ), cpp_byval_arg(C, A01, A1)
+    ;   cpp_derived_prvalue(PT, A, C) -> cpp_slice_made(C, A, A01), cpp_byval_arg(C, A01, A1)   % ... AND OF ONE OF A DERIVED CLASS, `f(Y(2))' over `int f(X)' (1.6.214)
     ;   A = move(X0), \+ PT = ref(_, _), \+ PT = rref(_, _), \+ cpp_lvalue(X0), cpp_same_record(PT, X0), \+ ( cpp_class_of_type(PT, C), cpp_ret_constructs(C) ) -> A1 = X0   % ... of a plain struct the value itself
     ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), cpp_xvalue_arg(A, X), cpp_copies_made(C, move), cpp_copy_ctor(C, _)   % AN XVALUE NAMES ITS OBJECT AS `std::move(x)' does ([basic.lval], [dcl.init]/17.6.2; 0.201): `static_cast<R &&>(x)', and `std::forward<R>(x)', a call declared to return `R &&', which libc++'s std::invoke and std::thread hand a by-value parameter: the callee's copy is MOVE-constructed from it, where it was the object itself, bitwise, and destroyed with the caller's own -- a stop_token's shared state freed early, every std::jthread whose function takes one
     ->  ( cpp_copy_ctor(C, rref) -> cpp_move_temp(C, X, A01) ; cpp_copy_temp(C, X, A01) ), cpp_byval_arg(C, A01, A1)
@@ -2837,6 +2840,12 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ;   A1 = A ),
     cpp_copies_(Ps, As, Bs).
 cpp_copies_([_|Ps], [A|As], [A|Bs]) :- cpp_copies_(Ps, As, Bs).
+%% A PRVALUE OF A DERIVED CLASS WHERE AN OBJECT OF A BASE THAT A CONSTRUCTOR COPIES IS MADE ([dcl.init.general]/16.6.2; 1.6.214): a temporary, its base sub-object moved or copied, and the
+%% temporary's own end: `X h() { return Y(7); }' gave Y's bits and never ran ~Y, `f(Y(2))' over `f(X)' ran no copy, and `static_cast<X>(mk())' was `no conversion from 'Y' to 'X''
+cpp_derived_prvalue(T, A, C) :- nb_getval('$cpp_in_lib', no), \+ T = ref(_, _), \+ T = rref(_, _), cpp_class_of_type(T, C), nonvar(A), A \= init(_), A \= move(_), catch(cpp_class_of_type_of(A, D), _, fail), D \== C, cpp_derives(D, C), \+ cpp_arg_lvalue(A), \+ cpp_xvalue_object(A), cpp_ret_constructs(C).
+cpp_slice_made(C, A, stmt_expr(block([declaration(0, none, T, [var(Tmp, T, none)]), expr(0, call(id(CName), [addr(id(Tmp)), X])), expr(0, id(Tmp))]))) :-
+    (   cpp_dtor_prvalue(A, TA, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> ccl_gensym('$tmp', Tmp0), ccl_declare(Tmp0, TA), nb_setval('$cpp_temps', [tmp(Tmp0, TA, Dtor)|Ts]), X = stmt_expr(block([expr(0, assign('=', id(Tmp0), A)), expr(0, id(Tmp0))])) ; X = A ),
+    cpp_ctor(C, [move(X)], CName), T = base([], [typedef(C)]), ccl_gensym('$copy', Tmp).
 cpp_xvalue_arg(ccast(_, rref(_, _), X), X) :- cpp_lvalue(X), !.   % the object an xvalue names: a cast's lvalue operand, else the xvalue itself, whose reference the constructor's parameter binds
 cpp_xvalue_arg(A, A) :- A \= move(_), cpp_xvalue_object(A), !.
 cpp_dtor_prvalue(call(id(F), _), base([], [typedef(C)]), Dtor) :- atom(F), ccl_declared(F, fn(R, _, _)), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor), !.
