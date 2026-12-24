@@ -2152,7 +2152,7 @@ ccl_ovl_named(id(F), F, id).
 ccl_ovl_named(addr(E), F, addr) :- ccl_ovl_named(E, F, _).
 ccl_ovl_named(paren(E), F, K) :- ccl_ovl_named(E, F, K).
 %% ... a symbol's written name, for the read's words
-ccl_ovl_written(N, F) :- ( nb_current('$ccl_ovl', Os), memberchk(o(F0, N, _), Os) -> F = F0 ; F = N ).
+ccl_ovl_written(N, F) :- ( nb_current('$ccl_ovl', Os), memberchk(o(F0, N, _), Os) -> F = F0 ; atom(N), sub_atom(N, _, _, _, '.'), ccl_gdeclared(N, T), nonvar(T), ccl_gattr_of(T, mv(F0)) -> F = F0 ; F = N ).   % ... and a version's function (1.6.214, library(ccl_mv))
 %% ... the notes of the unit's reads, the last declaration of each symbol
 ccl_ovl_last([], []).
 ccl_ovl_last([K-O|Os0], Os) :- ( memberchk(K-_, Os0) -> Os = Os1 ; Os = [O|Os1] ), ccl_ovl_last(Os0, Os1).
