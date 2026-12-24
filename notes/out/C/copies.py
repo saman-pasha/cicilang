@@ -604,4 +604,10 @@ COPIES = [
  ('C700', 'library/ccl_cpp_init.pl', "cpp_static_def_const(L, C, Sto, B, N, T, I0, I) :- nb_getval('$cpp_in_lib', no),", 'cpp_static_def_const(L, C, Sto, B, N, T, I0, I) :- fail,', ['oolconst1.cpp', 'oolconst2.cpp'], "a static member's definition a constant"),
  ('C701', 'library/ccl_cpp_init.pl', '->  I = I0, ( cpp_agg_usable(B), nb_current(', '->  I = I0, ( fail, nb_current(', ['oolconst1.cpp'], '... of a class that constructs'),
  ('C702', 'library/ccl_cpp_eval.pl', 'cpp_eval_inert(stmt_expr(block([declaration(_, _, _, [var(N, _, none)])|Ss]))) :- atom(N),', 'cpp_eval_inert(stmt_expr(block([declaration(_, _, _, [var(N, _, none)])|Ss]))) :- fail, atom(N),', ['dmitemp1.cpp', 'dmitemp2.cpp'], 'a temporary made member by member'),
+ ('C703', 'library/ccl_cpp_expr.pl', ':- \\+ cpp_pack_takes_list(Ps, As), catch(', ':- catch(', ['ctadpack1.cpp', 'ctadpack2.cpp'], 'a pack that a braced list does not deduce'),
+ ('C704', 'library/ccl_cpp_stmt.pl', 'ccl_elided_item(E, ET) -> true ; cpp_elem_value(ET, E) ), !,', 'ccl_elided_item(E, ET) ), !,', ['elemval1.cpp'], "one value of the elements' class for an array member"),
+ ('C483', 'library/ccl_ir.pl', '    (   Init = init([item([], S)|_]), catch(ir_char_array_lit(T1, S), _, fail) -> true', '    (   fail -> true', ['charlist2.c'], 'a string in braces for a row and its excess items'),
+ ('C705', 'library/ccl_cpp_class.pl', 'cpp_isolated(cpp_in_class(C, cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items))), cpp_add_instance_items(Items) )).', 'cpp_isolated(cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items)), cpp_add_instance_items(Items) )).', ['friendwait1.cpp', 'friendwait2.cpp'], "a nested class walked later in its holder's words"),
+ ('C706', 'library/ccl_syntax.pl', '-> true ; ccl_tmpl_enumerator(A), ccl_tmpl_enumerator(B) ), N = logic(Op) ).', '-> true ), N = logic(Op) ).', ['logicenum1.cpp'], "a class template's enumerators"),
+ ('C707', 'library/ccl_cpp_overload.pl', '( Obj == no -> W0 = no_matching_call(M) ; W0 = no_matching_member(M) )', 'W0 = no_matching_member(M)', ['litref2.cpp'], "a static member's set named with its class"),
 ]

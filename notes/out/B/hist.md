@@ -130,3 +130,19 @@
   THE WORDS: what a constant leaves unreached in an initializer says none of the words that clang's CFG holds; a constexpr object's and a static const member's comma none; a static member's own
   initializer all of the read's words, which said none; a logical not on a comparison's left in every constant; a comma after its declaration's at-once words; the array of a bound that folds in a block
   where it has an initializer; a nodiscard class's own word at its casts.
+- ROUND 1 AFTER THE PAUSE (1.6.214): THE MERGE OF THE TRUNK. Main's mends of 1.6.207 to 1.6.212 stand beside this area's rules; two rules that both had written of an initializer's unreached
+  parts are one (`ir_ginit_arms/3`), `ccl_atomic_result/1` was `ccl_atomic_expr/2` again, and a dead guard of the copy B69 is gone. A FAULT OF THIS AREA'S OWN MERGE: a clause of `ccl_enumerator`
+  held two values under one name, so an enumerator over a block's constexpr was refused. SEVEN FIXTURES OF THIS AREA WERE BROKEN IN THE TRUNK since area F's merge, found by a bisection over the
+  trunk's merges: a const scoped enumeration's value was no argument for its own type by value (`no matching function`, a valid program), `std::swap` of two exception_ptrs thrown away stopped the
+  build, a constant call's arguments' words came in another order, a parameter's note stood at its function's line, a second `({7})` in a constructor's list said nothing beside the first, `D{};`
+  lost its word and the desugaring's own zero of an array's elements had memset's. An eighth, `new signed char[2]{1, n}`, said an item's narrowing at the statement's line: area E's
+  `cpp_new_fault/2` asked what this area's `cpp_new_narrow/2` asks, and first; one is left.
+- C++'S `NULL` IS AN INTEGER, `__null`: `f(NULL)` over `int f(int)`, `double d = NULL;` and `return NULL;` of a double were refused, `x + NULL` too, four valid programs; clang++'s words of it,
+  -Wnull-conversion and -Wnull-arithmetic, are said at each site of a conversion, in a condition and in the constants that the read folds. BESIDE IT: `bool b{nullptr};` and `B() : b(nullptr)` were
+  refused (they are direct initializations); `f(0)` over `f(long)` and `f(char *)` took the first with no word, where it is ambiguous; and two overloads that the program only declares were not ranked at
+  all, `int f(long); int f(unsigned long);` and `f(3)` took the first: a wrong program, or the wrong function.
+- C++: `int d = 1 / 0;` AT NAMESPACE SCOPE WAS `not lowered yet: global_init`: the run time makes it, as clang++'s does, and so an element, a member, a namespace's and a static member's; a constant
+  condition's arm alone is asked, `int x = 1 ? 3 : f();` a constant. A constant's division by zero is no instruction in a function either, in C and in C++: clang's builder folds it, where
+  `int a = 1 / 0;` stopped the program here.
+- C: a library builtin that two blocks declare, `{ int malloc(int); } { long malloc(int); }`, was `conflicting types` of the two blocks where clang holds each to the builtin; the K-th word of one
+  value's bit-field in two objects on a line stands at the K-th; a declaration at file scope says its deprecated parameters' types before its result's.
