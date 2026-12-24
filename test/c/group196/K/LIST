@@ -226,3 +226,17 @@ wcxx|l|wcxx32.cpp|-Wall -Wextra
 wcxx|l|wcxx33.cpp|-Wall -Wextra
 wcxx|l|wcxx34.cpp|-Wall -Wextra
 wcxx|l|wcxx35.cpp|-Wall -Wextra
+wcxx|l|wcxx36.cpp|-Wall -Wextra
+wcxx|l|wcxx37.cpp|-Wnon-virtual-dtor -Wsuggest-override -Wsuggest-destructor-override
+wcxx|l|wcxx38.cpp|-Wall -Wextra
+wcxx|l|wcxx38.cpp|
+wcxx|l|wcxx39.cpp|-Wall -Wextra -Wold-style-cast
+wcxx|l|wcxx40.cpp|-Wall -Wextra
+rangeauto|r|rangeauto1.cpp|
+rangeauto|l|rangeauto2.cpp|
+rangeauto|l|rangeauto3.cpp|
+rangeauto|l|rangeauto4.cpp|
+rangeauto|r|rangeauto5.cpp|
+rangeauto|r|rangeauto6.cpp|
+movetemp|r|movetemp1.cpp|
+movetemp|r|movetemp2.cpp|

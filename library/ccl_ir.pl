@@ -9276,7 +9276,7 @@ ir_stmt_(S) :- \+ ccl_lang(cpp), ir_us_plain(S), ( nb_current('$us_again', yes) 
     nb_setval('$us_again', yes), ir_stmt_(S), ir_unseq_stmt(S).
 ir_stmt_(S) :- \+ ccl_lang(cpp), ir_uneval_stmt(S), fail.   % clang's -Wunevaluated-expression over the statement's sizeof and alignof operands (1.6.168)
 ir_stmt_(S) :- ccl_lang(cpp), nb_current('$dr_wextra', yes), ir_wx(wx_lam_mark(S)), ir_wx(wx_inst_caps(S)), fail.   % (1.6.214)
-ir_stmt_(S) :- nb_current('$wx_mis', [_|_]), ir_wx(wx_at_stmt(S)), fail.   % (1.6.214)
+ir_stmt_(S) :- ( nb_current('$wx_mis', [_|_]) -> true ; ccl_lang(cpp), nb_current('$dr_wextra', yes) ), ir_wx(wx_at_stmt(S)), fail.   % (1.6.214)
 ir_stmt_(block(Is)) :- !, ir_dbg_block_enter(Is), ir_env_push, ir_xblock_begin(K), ir_eb_open(Eb), ir_stmts(Is), ir_wx(wx_block(Is)), ir_eb_close(Eb), ir_xblock_end(K, Is), ir_run_defers(1), ir_env_pop, ir_dbg_block_leave.
 ir_stmt_('$splice'(Is)) :- !, ir_stmts(Is).
 ir_stmt_(declaration(_, _, Base, _)) :- \+ ccl_lang(cpp), ir_member_nothing(Base), fail.   % C's members that declare nothing (1.6.123)

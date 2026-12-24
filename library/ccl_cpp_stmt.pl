@@ -849,9 +849,9 @@ cpp_free_callable(F) :- ( catch(cpp_fn_ready(F), _, fail) -> true ; catch(cpp_te
 %% else the bare name
 cpp_adl_fn(C, F, G) :- ( '$cpp_inst'(C, inst(N, _)) -> true ; N = C ), atom(N), ( catch(cpp_hdr_ns(N, P), _, fail) ; catch('$cpp_own_ns'(N, P), _, fail) ), is_list(P), catch(cpp_ns_key(P, F, G0), _, fail), !, G = G0.   % a header's namespace, or the program's own (cpp_ns_resolve)
 cpp_adl_fn(_, F, F).
-cpp_range_type(base(_, [auto]), ET, ET) :- !.
-cpp_range_type(ref(Q, base(_, [auto])), ET, ref(Q, ET)) :- !.
-cpp_range_type(rref(Q, base(_, [auto])), ET, ref(Q, ET)) :- !.
+cpp_range_type(base(Q, [auto]), ET, T) :- !, ( ccl_resolve_type(ET, arr(_, E)) -> T0 = ptr([], E) ; ccl_strip_quals(ET, T0) ), ( Q == [] -> T = T0 ; ccl_add_quals(Q, T0, T) ).   % by value the element's own const goes ([dcl.type.auto.deduct]; 1.6.214): `for (auto c : a) c++;' over `const int a[2]' was refused
+cpp_range_type(ref(Q, base(Qa, [auto])), ET, ref(Q, T)) :- !, ( Qa == [] -> T = ET ; ccl_add_quals(Qa, ET, T) ).
+cpp_range_type(rref(Q, base(Qa, [auto])), ET, ref(Q, T)) :- !, ( Qa == [] -> T = ET ; ccl_add_quals(Qa, ET, T) ).
 cpp_range_type(T, _, T).
 %% the loop's name of a class, over an array's elements of another type, or by value (1.6.196)
 cpp_range_makes(Ctx, T0, R, NE, ET, T1) :- catch(( cpp_quiet_type(Ctx, R, RX, RT0), cpp_lvalue(RX), ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(NE, ET)), NE \== none,
@@ -2628,6 +2628,10 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
         ( cpp_param_ref(PT, PTr), PTr \= ref(_, _), PTr \= rref(_, _) -> cpp_byval_arg(C, A10, A1) ; A1 = A10 )   % ... and BY VALUE the temporary IS the parameter ([class.copy.elision]/1; 0.112), the caller's to destroy (0.207, cpp_byval_arg/3)
     ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), A = move(X), cpp_lvalue(X), cpp_copies_made(C, move), cpp_copy_ctor(C, _)   % (a class with a copy or a move constructor of its own too, 0.197: its effects were lost to a bitwise copy) `f(std::move(s))' with `f(string)': the MOVE constructor into the callee's copy, else the copy one over the object; a class with NEITHER (Cicili's own, over own pointers) keeps the lowering's move, which nulls the source's owners
     ->  ( cpp_copy_ctor(C, rref) -> cpp_move_temp(C, X, A01) ; cpp_copy_temp(C, X, A01) ), cpp_byval_arg(C, A01, A1)
+    ;   A = move(X0), \+ PT = ref(_, _), \+ PT = rref(_, _), \+ cpp_lvalue(X0), cpp_class_of_type(PT, C), cpp_class_of_type_of(X0, C), cpp_ret_constructs(C), cpp_copies_made(C, move), cpp_copy_ctor(C, _)   % ... AND OF A TEMPORARY, `f(std::move(make()))' (1.6.214): the parameter is move-constructed from it; it was `type(unknown)'
+    ->  ( cpp_dtor_prvalue(X0, T, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]), X = stmt_expr(block([expr(0, assign('=', id(Tmp), X0)), expr(0, id(Tmp))])) ; X = X0 ),
+        ( cpp_copy_ctor(C, rref) -> cpp_move_temp(C, X, A01) ; cpp_copy_temp(C, X, A01) ), cpp_byval_arg(C, A01, A1)
+    ;   A = move(X0), \+ PT = ref(_, _), \+ PT = rref(_, _), \+ cpp_lvalue(X0), cpp_same_record(PT, X0), \+ ( cpp_class_of_type(PT, C), cpp_ret_constructs(C) ) -> A1 = X0   % ... of a plain struct the value itself
     ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), cpp_xvalue_arg(A, X), cpp_copies_made(C, move), cpp_copy_ctor(C, _)   % AN XVALUE NAMES ITS OBJECT AS `std::move(x)' does ([basic.lval], [dcl.init]/17.6.2; 0.201): `static_cast<R &&>(x)', and `std::forward<R>(x)', a call declared to return `R &&', which libc++'s std::invoke and std::thread hand a by-value parameter: the callee's copy is MOVE-constructed from it, where it was the object itself, bitwise, and destroyed with the caller's own -- a stop_token's shared state freed early, every std::jthread whose function takes one
     ->  ( cpp_copy_ctor(C, rref) -> cpp_move_temp(C, X, A01) ; cpp_copy_temp(C, X, A01) ), cpp_byval_arg(C, A01, A1)
     ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), cpp_lvalue(A)

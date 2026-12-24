@@ -7874,7 +7874,8 @@ ccl_range_stmt(L, Decl, init(Items), S, block([declaration(L, none, Base, [var(T
     ccl_decay(T0, T1), ccl_strip_quals(T1, ET), ccl_base_of(ET, Base), ccl_gensym('$rg', Tmp).
 ccl_range_stmt(L, Decl, R, S, for_each(L, Decl, R, S)).
 ccl_range_decl(_, bindings(Ref, Ns)) --> ccl_line(L), ccl_binding_attrs, ccl_binding_head(Ref), ccl_p('['), !, ccl_pattern(Ps), ccl_p(']'), { ccl_own_bound(L, Ps), ccl_bind_names(Ps, Ns), ccl_declare_autos(Ns) }.   % `for (auto &[k, v] : m)': a structured binding as the declaration, deferred to the desugaring as bindings/4 (the element's type is the iterator's)
-ccl_range_decl(_, var(N, T, none)) --> ( ccl_kw(const) ; [] ), ccl_kw(auto), !, ( ccl_p('&&'), !, { T = rref([], base([], [auto])) } ; ccl_p('&'), !, { T = ref([], base([], [auto])) } ; ccl_p('*'), !, { T = ptr([], base([], [auto])) } ; { T = base([], [auto]) } ), ccl_id(N).
+%% ... its const and volatile, before or after `auto', are the element's name's own (1.6.214; [dcl.spec.auto]): `for (const auto c : a) c++;' built, the const dropped
+ccl_range_decl(_, var(N, T, none)) --> ccl_binding_attrs, ccl_bind_cv([], C0), ccl_kw(auto), !, ccl_bind_cv(C0, C1), { sort(C1, C), A = base(C, [auto]) }, ( ccl_p('&&'), !, { T = rref([], A) } ; ccl_p('&'), !, { T = ref([], A) } ; ccl_p('*'), !, ccl_bind_cv([], P), { T = ptr(P, A) } ; { T = A } ), ccl_id(N).
 ccl_range_decl(Env, var(N, T, none)) --> ccl_decl_specs(Env, block, _, Base), ccl_declarator(Env, Base, N, T).
 ccl_catches(Env, Cs) --> ccl_comma_here(S0), ccl_catches_(Env, Cs), { ccl_catches_form(Cs, S0) }.
 %% a try with no handler and one after a catch-all are errors ([except.pre]/1, [except.handle]/5; 1.6.196): both were taken
