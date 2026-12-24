@@ -983,7 +983,7 @@ cpp_stmts(Ctx, [declaration(L, none, B, Vs)|Ss], Ts) :- cpp_thread_local_q(B), !
 %% AN UNNAMED PLAIN LOCAL STRUCT OR UNION OF THE PROGRAM'S (0.236; [class.local]) is a class of its own too: `struct { int z; } v;' in a
 %% function is named where it is met, its variables' type that name, its type information its local name, `Z2nlvE3$_0' -- it was
 %% `4anon', and two such structs of one text one type
-cpp_stmts(Ctx, [declaration(L, Sto, base(Q, [S0]), Vs)|Ss], Ts) :- Vs \== [], cpp_unnamed_local(S0, K, Ms0), \+ nb_current('$cpp_in_lib', yes), !,
+cpp_stmts(Ctx, [declaration(L, Sto, base(Q, [S0]), Vs)|Ss], Ts) :- Vs \== [], cpp_unnamed_local(S0, K, Ms0), \+ nb_current('$cpp_in_lib', yes), \+ cpp_unnamed_copied(Vs, S0), !,
     cpp_unnamed_local_name(L, K, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S),
     cpp_subst_term(S0, S, declaration(L, Sto, base(Q, [S0]), Vs), D1), cpp_stmts(Ctx, [declare(L, base([], [S])), D1|Ss], Ts).
 cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [class(K, N, Bases, Ms)]), atom(N), N \== anon, !,   % A NAMED LOCAL CLASS DEFINED IN ITS OBJECT'S DECLARATION, `struct S2 { int m(int); } o;'
@@ -1175,6 +1175,9 @@ cpp_plain_local_name(L, K, N, Ms0, Name, Ms) :-
     ccl_gensym(local, G0), cpp_unit_tag(UT), ( UT == '' -> G = G0 ; atomic_list_concat([G0, '_', UT], G) ), atomic_list_concat([N, '.', G], Name),
     cpp_local_key(L, LK), assertz('$cpp_localst'(LK-K-N-Ms0, Name)), cpp_fsig_now(Encl), cpp_local_note(named(N), Name, Encl), cpp_plain_local_ms(N, Name, Ms0, Ms).
 cpp_plain_local_ms(N, Name, Ms0, Ms) :- cpp_rename_names(Ms0, ['$deep'-yes, N-Name], Ms1), cpp_plain_members(Ms1, Ms).   % its own name inside it the new one, its members' types resolved
+%% ... BUT AN OBJECT GIVEN ANOTHER OF ITS TYPE, `auto y = t;' over a file's `static const struct { ... } t;' (1.6.214): the type is that object's, deduced,
+%% and defines nothing here -- a struct that the declaration defines is no other object's type. It was `no viable conversion from 'struct <unnamed>' to 'local_1''
+cpp_unnamed_copied(Vs, S0) :- member(var(_, _, I), Vs), nonvar(I), I \== none, I \= init(_), catch(( ccl_type_of(I, T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, base(_, [S])) ), _, fail), S == S0, !.
 cpp_unnamed_local(struct(anon, Ms), struct, Ms) :- is_list(Ms).
 cpp_unnamed_local(union(anon, Ms), union, Ms) :- is_list(Ms).
 cpp_unnamed_local_name(L, K, Ms0, Name, Ms) :- cpp_local_key(L, LK), '$cpp_localst'(LK-K-anon-Ms1, Name), Ms1 == Ms0, !, cpp_plain_members(Ms0, Ms).   % once per text, place and function

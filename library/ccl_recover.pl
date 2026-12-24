@@ -1060,8 +1060,8 @@ cpp_rc_cands(error(not_lowered(no_matching_call(F)), _), L, X) :- \+ ( nb_curren
 %% parameter of another shape, `could not match 'T *' against 'int'', two types for one, `deduced conflicting types for parameter 'T'
 %% ('int' vs. 'double')', a parameter that no argument names, `couldn't infer template argument 'T'' --, `candidate function template not
 %% viable: ' where the count is wrong; the conversions' first, then the deductions', then the counts'
-cpp_rc_cands(error(not_lowered(no_matching_call(F)), _), L, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(F), \+ catch('$cpp_lib'(F), _, fail), findall(As, ( ck_sub_term(Y, X), nonvar(Y), Y = call(Z, As), cpp_rc_callee_of(Z, F) ), [As]), is_list(As),
-    findall(tm(L1, TPs, Ps, V), ( catch('$cpp_tmpl'(F, TPs, I0), _, fail), cpp_fn_item(I0, function(L1, _, _, _, Ps, V, _)), integer(L1) ), Ts), Ts \== [], findall(x, catch('$cpp_tmpl'(F, _, _), _, fail), Xs), length(Xs, NT), length(Ts, NT),
+cpp_rc_cands(error(not_lowered(no_matching_call(F)), _), L, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(F), \+ catch('$cpp_lib'(F), _, fail), findall(As0-Z0, ( ck_sub_term(Y, X), nonvar(Y), Y = call(Z0, As0), cpp_rc_callee_of(Z0, F) ), [As-Z]), is_list(As),
+    findall(tm(L1, TPs, Ps, V), ( catch('$cpp_tmpl'(F, TPs0, I0), _, fail), cpp_fn_item(I0, function(L1, _, _, _, Ps0, V, _)), integer(L1), cpp_rc_given(Z, TPs0, Ps0, TPs, Ps) ), Ts), Ts \== [], findall(x, catch('$cpp_tmpl'(F, _, _), _, fail), Xs), length(Xs, NT), length(Ts, NT),
     findall(K-c(Ps, V), ( catch('$cpp_fn'(F, K, Ps, _, O), _, fail), ( O = decl(_, V) ; O = own(V) ) ), Cs0), cpp_rc_once(Cs0, [], Cs), length(As, N), length(Cs, NC), CN is NC + NT,
     findall(S-c(nth(I), T), ( nth1(I, Cs, _-c(Ps1, V1)), cpp_rc_why(Ps1, V1, As, N, S, T0), cpp_rc_why_text(T0, T) ), W1), findall(S-c(at(L2), T), ( member(tm(L2, TP2, Ps2, V2), Ts), once(cpp_rc_tmpl_why(TP2, Ps2, V2, As, N, S, T)) ), W2),
     append(W1, W2, Ws0), length(Ws0, CN), !, keysort(Ws0, Ws1), findall(W, member(_-W, Ws1), Ws), nb_setval('$ir_fail_note', tcands(F, L, CN, Ws)).
@@ -1127,18 +1127,29 @@ cpp_rc_methods_all(M, Cs) :- findall(C, ( ( catch('$cpp_cls'(C, cls(_, _, Ms, _,
     ( catch(cpp_class(C1, cls(_, _, Ms1, _, _, _)), _, fail) -> findall(c(L, Ps, V), member(method(L, _, _, M, Ps, V, _), Ms1), Cs1) ; Cs1 = [] ),
     findall(tm(L2, TPs, Ps2, V2), ( catch('$cpp_mt'(C1, M, TPs, I2), _, fail), I2 = method(L2, _, _, _, Ps2, V2, _) ), Cs2), findall(x, catch('$cpp_mt'(C1, M, _, _), _, fail), Xs), length(Xs, NX), length(Cs2, NX), append(Cs1, Cs2, Cs), Cs = [_|_], \+ ( member(D, Cs), arg(1, D, L3), \+ integer(L3) ).
 cpp_rc_callee_of(id(F0), F) :- F0 == F, !.
+cpp_rc_callee_of(tmpl(F0, _), F) :- F0 == F, !.
 cpp_rc_callee_of(scoped(_, N), F) :- atom(N), ( N == F -> true ; atom_concat('.', N, N1), sub_atom(F, _, _, 0, N1) ).
+%% ... a call's written arguments, `id<4>(o)': the parameters that they bind are gone from the pattern (1.6.214)
+cpp_rc_given(tmpl(_, As), TPs0, Ps0, TPs, Ps) :- As \== [], !, catch(( cpp_call_targs(As, As1), cpp_bind_explicit(TPs0, As1, B), cpp_subst(Ps0, B, Ps) ), _, fail), findall(P, ( member(P, TPs0), \+ ( P = tparam(_, N, _), memberchk(N-_, B) ) ), TPs).
+cpp_rc_given(_, TPs, Ps, TPs, Ps).
 %% why a template of parameters TPs and Ps takes not the arguments
 cpp_rc_tmpl_why(TPs, Ps, V, As, N, S, T) :- cpp_rc_why_count(Ps, V, As, N, S, T0), !, TPs = TPs, atom_concat('candidate function template not viable: ', T0, T).
 cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, 0), T) :- cpp_rc_deduced(TPs, Ps, As, [], R),
     (   R = conflict(P, A, B) -> atomic_list_concat(['candidate template ignored: deduced conflicting types for parameter \'', P, '\' (\'', A, '\' vs. \'', B, '\')'], T)
     ;   R = shape(P, A) -> atomic_list_concat(['candidate template ignored: could not match \'', P, '\' against \'', A, '\''], T)
+    ;   R = values(P, A, B) -> atomic_list_concat(['candidate template ignored: deduced conflicting values for parameter \'', P, '\' (', A, ' vs. ', B, ')'], T)
+    ;   R = quals(P, A, B) -> atomic_list_concat(['candidate template ignored: cannot deduce a type for \'', P, '\' that would make \'', A, '\' equal \'', B, '\''], T)
+    ;   R = ambiguous -> T = 'candidate template ignored: failed template argument deduction'
     ;   R = none(P) -> atomic_list_concat(['candidate template ignored: couldn\'t infer template argument \'', P, '\''], T) ).
 %% ... and one whose own declaration names a member that the argument's type has not (1.6.214, cpp_prog_undeduced/2)
 cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, 0), T) :- nb_current('$cpp_sfail', sf(TPs0, W)), TPs0 =@= TPs, W =.. [_, X, M],
     findall(B, ( member(tparam(type, P, _), TPs), once(( nth1(I, Ps, Q), cpp_param_type_of(Q, QT0), ccl_unref(QT0, QT), QT = base(_, [typedef(P0)]), P0 == P, nth1(I, As, A), cpp_arg_type(A, AT), ccl_unref(AT, AT1), ir_type_text(AT1, S) )), atomic_list_concat([P, ' = ', S], B) ), Bs), Bs \== [], atomic_list_concat(Bs, ', ', BS),
     ( atom(X) -> dr_class_spelled(X, XS), atomic_list_concat(['no type named \'', M, '\' in \'', XS, '\''], Y) ; ir_type_text(X, XS), atomic_list_concat(['type \'', XS, '\' cannot be used prior to \'::\' because it has no members'], Y) ),
     atomic_list_concat(['candidate template ignored: substitution failure [with ', BS, ']: ', Y], T).
+%% ... and one whose parameters are all given or deduced, by an argument that its parameter takes not (1.6.214)
+cpp_rc_tmpl_why(TPs, Ps, V, As, N, S, T) :- \+ cpp_rc_deduced(TPs, Ps, As, [], _), cpp_rc_all_bound(TPs, Ps, As, B), catch(cpp_subst(Ps, B, Ps1), _, fail), cpp_rc_why(Ps1, V, As, N, S, T0), atom_concat('candidate function template not viable: ', T0, T).
+cpp_rc_all_bound([], _, _, []) :- !.
+cpp_rc_all_bound(TPs, Ps0, As0, B) :- findall(P-A, ( nth1(I, Ps0, P), nth1(I, As0, A), cpp_rc_names_param_any(P, TPs) ), PAs), findall(P, member(P-_, PAs), Ps), findall(A, member(_-A, PAs), As), catch(cpp_deduce_args_checked(Ps, As, TPs, [], B), _, fail), \+ ( member(tparam(_, P, _), TPs), \+ memberchk(P-_, B) ).
 %% what the arguments deduce, by the forms T, T &, const T & and a pointer to a deduced type: the first conflict, the first argument that
 %% is no pointer for one, the first parameter that none names; fails where another form is among them, or where all is deduced
 cpp_rc_deduced(TPs, [], [], B, none(P)) :- member(tparam(_, P, none), TPs), atom(P), \+ memberchk(P-_, B), !.
@@ -1146,15 +1157,42 @@ cpp_rc_deduced(TPs, [P|Ps], [A|As], B0, R) :- cpp_param_type_of(P, PT0), ( ( PT0
     cpp_rc_deduce1(TPs, PT1, AT, B0, B, R0), ( nonvar(R0) -> R = R0, ( R0 = shape(_, _) -> true ; true ) ; cpp_rc_deduced(TPs, Ps, As, B, R) ).
 cpp_rc_deduce1(TPs, PT, AT, B0, B, R) :-
     (   PT = base(Q, [typedef(T)]), memberchk(tparam(_, T, _), TPs) -> ( is_list(Q), \+ ( member(W, Q), W \== const ) ), cpp_rc_plain_text(AT, TA),
-        (   memberchk(T-TB, B0) -> B = B0, ( TA == TB -> true ; cpp_rc_arith_text(TA), cpp_rc_arith_text(TB), R = conflict(T, TB, TA) ) ; B = [T-TA|B0] )
+        (   memberchk(T-TB, B0) -> B = B0, ( TA == TB -> true ; cpp_rc_said_text(TA), cpp_rc_said_text(TB), R = conflict(T, TB, TA) ) ; B = [T-TA|B0] )
     ;   PT = ptr(_, P1), cpp_rc_names_param(P1, TPs) -> catch(ccl_resolve_type(AT, RA), _, fail),
-        (   RA = ptr(_, A1) -> cpp_rc_deduce1(TPs, P1, A1, B0, B, R), ( nonvar(R), R = shape(_, _) -> fail ; true ) ; ( ccl_is_arith(RA) ; RA = base(_, [_]) ), B = B0, ir_type_text(PT, TP), ir_type_aka(AT, TA0), cpp_ctx_short(TA0, TA), R = shape(TP, TA) )
+        (   RA = ptr(_, A1) -> cpp_rc_deduce1(TPs, P1, A1, B0, B, R), ( nonvar(R), R = shape(_, _) -> fail ; true ) ; ( ccl_is_arith(RA) ; RA = base(_, [_]) ), B = B0, cpp_rc_pattern_text(PT, TP), ir_type_aka(AT, TA0), cpp_ctx_short(TA0, TA), R = shape(TP, TA) )
+    ;   PT = base(_, [typedef(tmpl(C, Sub))]), atom(C), cpp_rc_names_param_any(Sub, TPs), \+ cpp_alias_template(C) -> cpp_rc_deduce_inst(C, Sub, PT, AT, TPs, B0, B, R)
     ;   \+ cpp_rc_names_param(PT, TPs), B = B0 ).
+%% ... a template-id of the parameters, `Box<T>', `Leaf<I, T>' (1.6.214): an object of no instance of it, `could not match 'Box<T>' against 'int'', of
+%% another template's instance by the two names alone, `could not match 'Leaf' against 'Box'', and two bases that fit, `failed template argument deduction'
+cpp_rc_deduce_inst(C, Sub, PT, AT, TPs, B0, B, R) :-
+    (   cpp_instance_of(AT, C1, As1), C1 == C, nth1(I, Sub, P1), nth1(I, As1, A1), cpp_is_type(P1), cpp_is_type(A1), cpp_rc_inner(TPs, P1, A1, R1) -> R = R1, B = B0
+    ;   catch(cpp_match(PT, AT, TPs, [], B1), _, fail) -> cpp_rc_binds_join(B1, B0, B, R)
+    ;   B = B0, catch(cpp_base_twice(AT, C, none, none, Sub, TPs, []), _, fail) -> R = ambiguous
+    ;   B = B0, ( cpp_instance_of(AT, C2, _), C2 \== C -> cpp_rc_bare(C, S1), cpp_rc_bare(C2, S2), R = shape(S1, S2) ; cpp_rc_pattern_text(PT, TP), ir_type_aka(AT, TA0), cpp_ctx_short(TA0, TA), R = shape(TP, TA) ) ).
+%% ... inside a template-id, where the types must be the same: another type of its own, `could not match 'int' against 'long'', no instance for a nested
+%% template-id, its parameters by their places, and a parameter whose qualifiers the argument has not
+cpp_rc_inner(TPs, P, A, shape(S1, S2)) :- \+ cpp_rc_names_param_any(P, TPs), !, cpp_targ_fixed_differs(P, A, TPs), ir_type_text(P, S1), ir_type_aka(A, S2).
+cpp_rc_inner(TPs, base(_, [typedef(tmpl(C, Sub))]), A, shape(S1, S2)) :- !, \+ ( cpp_instance_of(A, C1, _), C1 == C ), findall(N-id(M), ( nth0(I, TPs, tparam(_, N, _)), atom_concat('type-parameter-0-', I, M) ), Ms),
+    findall(X1, ( member(X, Sub), ( X = base(_, [typedef(N1)]) -> true ; X = id(N1) ), ( memberchk(N1-M1, Ms) -> X1 = M1 ; X1 = X ) ), Sub1), length(Sub, K), length(Sub1, K), cpp_rc_pattern_text(base([], [typedef(tmpl(C, Sub1))]), S1), ir_type_aka(A, S2).
+cpp_rc_inner(TPs, ptr(_, P), A, R) :- !, catch(ccl_resolve_type(A, ptr(_, A1)), _, fail), cpp_rc_inner(TPs, P, A1, R).
+cpp_rc_inner(TPs, base(Q, [typedef(N)]), A, quals(N, S1, S2)) :- is_list(Q), memberchk(const, Q), memberchk(tparam(type, N, _), TPs), \+ cpp_type_const(A), atom_concat('const ', N, S1), ir_type_aka(A, S2).
+cpp_rc_binds_join([], B, B, _).
+cpp_rc_binds_join([P-X|Bs], B0, B, R) :- ( cpp_is_type(X) -> cpp_rc_plain_text(X, S) ; catch(ccl_const_eval(X, V), _, fail), integer(V) -> S = V ; S = X ), ( memberchk(P-S0, B0) -> ( S0 == S -> cpp_rc_binds_join(Bs, B0, B, R) ; atom(S), atom(S0), R = conflict(P, S0, S), B = B0 ; integer(S), integer(S0), R = values(P, S0, S), B = B0 ) ; cpp_rc_binds_join(Bs, [P-S|B0], B, R) ).
+cpp_rc_bare(C, S) :- ( atom(C), findall(K, sub_atom(C, K, 1, _, '.'), Ks), Ks \== [] -> last(Ks, K1), K2 is K1 + 1, sub_atom(C, K2, _, 0, S) ; S = C ).
+cpp_rc_names_param_any(T, TPs) :- ck_sub_term(X, T), nonvar(X), ( X = typedef(P) ; X = id(P) ), memberchk(tparam(_, P, _), TPs), !.
+cpp_rc_pattern_text(base(Q, [typedef(tmpl(C, As))]), T) :- !, findall(S, ( member(A, As), cpp_rc_targ_text(A, S) ), Ss), atomic_list_concat(Ss, ', ', S0), ( is_list(Q), memberchk(const, Q) -> K = 'const ' ; K = '' ), atomic_list_concat([K, C, '<', S0, '>'], T).
+cpp_rc_pattern_text(ptr(Q, X), T) :- cpp_rc_pattern_text(X, S), ( sub_atom(S, _, 1, 0, '*') -> atom_concat(S, '*', T0) ; atom_concat(S, ' *', T0) ), ( is_list(Q), memberchk(const, Q) -> atom_concat(T0, 'const', T) ; T = T0 ), !.
+cpp_rc_pattern_text(PT, T) :- ir_type_text(PT, T).
+cpp_rc_targ_text(pack(A), T) :- !, cpp_rc_targ_text(A, T0), atom_concat(T0, '...', T).
+cpp_rc_targ_text(id(N), N) :- !.
+cpp_rc_targ_text(A, T) :- cpp_is_type(A), !, cpp_rc_pattern_text(A, T).
+cpp_rc_targ_text(A, V) :- ccl_const_eval(A, V).
 cpp_rc_names_param(T, TPs) :- ck_sub_term(X, T), nonvar(X), X = typedef(P), memberchk(tparam(_, P, _), TPs), !.
 cpp_rc_plain_text(T0, S) :- cpp_rc_unqual_top(T0, T1), ( T1 = base(_, _), catch(ccl_resolve_type(T1, R), _, fail), ccl_is_arith(R), \+ R = base(_, [enum(_, _)]) -> cpp_rc_unqual_top(R, T) ; T = T1 ), ir_type_text(T, S).
 cpp_rc_unqual_top(base(Q, S), base(Q1, S)) :- is_list(Q), !, findall(W, ( member(W, Q), \+ memberchk(W, [const, volatile, constexpr, static, extern, inline]), \+ W = gattr(_) ), Q1).
 cpp_rc_unqual_top(ptr(_, T), ptr([], T)) :- !.
 cpp_rc_unqual_top(T, T).
+cpp_rc_said_text(T) :- atom(T), ( cpp_rc_arith_text(T) -> true ; \+ sub_atom(T, _, _, _, '.'), \+ sub_atom(T, _, _, _, '('), sub_atom(T, _, _, 0, '>') ).   % ... a class template's instance too (1.6.214)
 cpp_rc_arith_text(T) :- memberchk(T, [bool, char, 'signed char', 'unsigned char', short, 'unsigned short', int, 'unsigned int', long, 'unsigned long', 'long long', 'unsigned long long', float, double, 'long double', wchar_t, char8_t, char16_t, char32_t]).
 cpp_rc_arg_misfits(P, A) :- ( catch(cpp_arg_misfit_word(P, A, _), _, fail) -> true ; cpp_rc_plain_misfit(P, A, _) ), !.
 %% a class of the program's whose constructors each take none or two values and more, and which has both implicit copies

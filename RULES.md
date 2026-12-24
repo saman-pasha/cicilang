@@ -11018,6 +11018,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   idiom -- was `not lowered yet: type(unknown)`, since Pt's base is made before Pt's friends are registered. The lists' topic `friendwait`. (1.6.214)
 - A MEMBER THAT A CLASS OF THE PROGRAM HAS NOT, BY THE CLASS'S NAME (1.6.214; `cpp_no_such_member/3`, and the words of `no_member/3` and `no_member_type/2`): `Tok::Nope` and `Tk::nope()` are `no
   member named 'Nope' in 'Tok'`, `Tk::Bad *b;` `no type named 'Bad' in 'Tk'`, each `not lowered yet`. Where a base is a library's nothing is said. The lists' topic `nomember`. (1.6.214)
+- A MEMBER OF AN EXPLICIT SPECIALIZATION IS DEFINED OUT OF IT WITH NO `template <>` ([temp.expl.spec]/5; 1.6.214; `cpp_spec_member/4`, `cpp_spec_member_kept/4`,
+  `cpp_spec_member_def/3`): `const char *Lim<int>::nm = "int";`, `void Lim<int>::f() {}`, `Lim<int>::Lim() : v(4) {}`, `Lim<int>::operator int() const {}` and a nested class's
+  `int Lim<int>::N::h() {}` after `template <> struct Lim<int> { ... };` are its members, by the specialization's own arguments, a default one's and a typedef's among them, and kept
+  for the other units. Each was `not lowered yet: member_of_class(...)`, a valid program refused. Its faults are a class's, the walk of the members' definitions holding the class as
+  `A<int>` (`ccl_ool_spec_class/2`, `ccl_ool_spec_member/5`, `ccl_ool_full_member/4`): `out-of-line definition of 'g' does not match any declaration in 'A<int>'`, `no member named
+  'q' in 'A<int>'`, `template specialization requires 'template<>'` where no such specialization stands, and with `template <>` of one that does `no function template matches
+  function template specialization 'f'` and `extraneous 'template<>' in declaration of variable 'k'`. The lists' topic `specmem`. (1.6.214)
+- THE WALK OF THE DEFINITIONS OUT OF THEIR CLASS (1.6.196) SINCE 1.6.214: a parameter, a result or a static member of a pointer, a reference or a value of a CLASS of the program is
+  compared too, where one class alone has the name (`ccl_ool_class_word/1`: `void A::f(Q *) {}` over `void f(P *);` was taken); a name that a nested class alone has is none of the
+  class's (`ccl_ool_inner/1`); and a second definition leaves the walk its table, which it lost -- each later definition of the file was then `redefinition` of a name at no place,
+  or the read did not end. The lists' topic `oolcls`. (1.6.214)
 - A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214; `cpp_check_ambiguous/2`, asked where the program names a member, before its access): `c.x`, `c->f()`
   and a bare `x` in a member of `struct C : A, B {}` took the first base's with no word; clang++'s `member 'x' found in multiple base classes of different types` with `member found by
   ambiguous name lookup` at each, and, of one class that is a base twice, `non-static member 'r' found in multiple base-class subobjects of type 'R':` with its paths. The class's own
@@ -12646,6 +12657,20 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   instance whose body asked it, once for two errors in a row of one instance; and a type written `typename T::P` is
   named by the instance's argument, `'typename C::P' (aka 'int *')` (`dr_wr_bound/2`, `dr_wr_member_type/2`). Fixtures
   `instnote1.cpp` to `instnote5.cpp`. (1.6.214)
+- A BASE THAT THE CALL'S OWN ARGUMENTS NAME IS THE ONE DEDUCED FROM ([temp.deduct.call]/4.3; 1.6.214; `cpp_targs_pinned/4`, `cpp_base_twice/7`): `get<1>(t)` over `template <int I, class
+  T> T &get(Leaf<I, T> &)` and a class of the bases `Leaf<0, int>` and `Leaf<1, double>` -- a tuple by inheritance -- is the second's; the first base was taken, its number compared with
+  nothing, and the call was `no matching function for call to 'get'`. An argument that the arguments given already settle, a number or a type, asks the next base, and two bases that
+  both fit, neither of them the other's, deduce nothing. The program's templates alone. The lists' topic `basetup`. (1.6.214)
+- A FUNCTION TEMPLATE WHOSE PARAMETER IS A TEMPLATE-ID SAYS WHY IT TAKES NO ARGUMENT (1.6.214; `cpp_prog_undeduced/2`, `cpp_rc_deduce_inst/8`, `cpp_rc_inner/4`, `cpp_rc_given/5`): `f(3)` over
+  `template <class T> void f(Box<T>)` was `not lowered yet: deduction_failed('Box')`, and is `no matching function for call to 'f'` with `candidate template ignored: could not match
+  'Box<T>' against 'int'`; of another template's instance `could not match 'Leaf' against 'Box'`; of the same template's other arguments `could not match 'int' against 'long'`,
+  `deduced conflicting values for parameter 'N' (2 vs. 3)`, `cannot deduce a type for 'T' that would make 'const T' equal 'char'`; of two bases `failed template argument deduction`; and a
+  call's written arguments stand in the pattern, `Leaf<4, T>`, one whose arguments are all settled `candidate function template not viable: no known conversion ...`. The lists' topic
+  `tmplid`. (1.6.214)
+- A FOLD OF AN EMPTY PACK OVER THE COMMA IS `void()` ([temp.variadic]/9; 1.6.214; `cpp_fold_empty/2`): it was an int, `expression result unused` of `(a.f(), ...);` in `p<>`, where clang++ says
+  nothing. The lists' topic `foldempty`. (1.6.214)
+- AN OBJECT GIVEN ANOTHER OF ITS UNNAMED STRUCT DEFINES NO STRUCT (1.6.214; `cpp_unnamed_copied/2`): `auto y = t;` and `for (auto e : tests)` in a body over a file's `static const struct
+  { ... } tests[]` were `no viable conversion from 'struct <unnamed>' to 'local_1'`, valid programs refused. The lists' topic `anonauto`. (1.6.214)
 
 ## Concepts and constraints
 
@@ -21576,6 +21601,9 @@ in the first topic (The ccllib gate).
   over `enum E { A, B }` at the end of a function was warned of, `non-void function does not return a value in all
   control paths`, in C and in C++. The words alone ask it: the safe part follows the path that a value of no
   enumerator takes, as before. Fixtures `enumcover1.c`, `enumcover2.cpp`. (1.6.196)
+- A NUMBER READ OUT OF AN OBJECT BORROWS NOTHING OF IT (1.6.214; `ck_number_read/1`, `ck_read_type/2`): `throw Err{ t.at, "expected )" };` in a member function was `a borrow stored where it
+  cannot be followed: 'this'`, the int of the member's member taken for a pointer into the object, and the same through a reference parameter, an element and a sum of them. A record's
+  item of an arithmetic type is asked nothing. The lists' topic `numread`. (1.6.214)
 
 ## The lowering
 
@@ -30017,3 +30045,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   escapes of a stringized text; two words of one line whose order clang takes from their columns, where one names no
   token of the line; `typeof(a)` of an object whose type nothing declares, which says the type's name again; the notes
   of a constant evaluation in C++ and of a template among a call's candidates.
+- WHAT THE ATTRIBUTES' AND THE CLASSES' ROUND OF 1.6.214 LEAVES: `-Watomic-alignment`; `(unnamed struct at F:L:C)` in the words of a C++ `offsetof`, and an unnamed enumeration's column
+  where two stand on a line; the words of `explicit(bool)` and of `using [[...]] A = int` below their level, and of `lifetimebound`, `musttail` and `abi_tag` at a wrong subject;
+  `__builtin_setjmp` and `__builtin_longjmp`; `counted_by` over a name that nothing declares; `artificial` on a function that is not inline; <stddef.h>'s `__need_X` pieces; clang++'s
+  `-Wdangling` of `char *p = (char[]){"x"};`; a private base's injected name in a class derived further, `'B' is a private member of 'B'`; a class's name in clang++'s words for a function of a
+  namespace that has the class's bare name; an error of a member's type found where the class is registered, which names no line; two errors of one statement of C++;
+  an array of a class with an `own` member whose element a call makes (`no owner behind: 'arr[]'`); the conversion's warning beside a narrowing's error at file scope; a range-for
+  over a braced list in C++ with no <initializer_list>, which clang++ refuses and cicilang++ takes; the note of a second definition where `template <>` was extraneous on the first;
+  and an iterator that holds its container's address, `iterator begin() const { return { this, 0 }; }`, which asks for its `tie this`, as any function whose result borrows a parameter
+  does. (1.6.214)

@@ -656,8 +656,8 @@ cpp_match(base(_, [typedef(X)]), AT, TPs, B, B) :- cpp_template_id(X, N, Sub), \
     \+ cpp_instance_or_base(AT, N, _, _), cpp_tparam_names(TPs, Ns), forall(member(E, Sub), cpp_elem_nondeduced(E, TPs, Ns)), !.
 cpp_match(base(_, [typedef(X)]), AT, TPs, B0, B) :- cpp_template_id(X, N, Sub), !,                  % f(H<T>), f(vector<T>): the argument an instance of N, or of what H is bound to
     ( memberchk(tparam(template, N, _), TPs) -> Want = any ; catch(cpp_nested_template(N, MN), _, fail) -> Want = MN ; Want = N ),   % a MEMBER CLASS TEMPLATE named short in its class is its registered name (0.115): `__get_current(const __iterator<_AnyConst> &)', a static member template of elements_view's sentinel
-    (   cpp_instance_or_base(AT, Want, N1, SubArgs)
-    ->  ( Want == any -> ( memberchk(N-tname(N0), B0) -> N0 == N1, B1 = B0 ; B1 = [N-tname(N1)|B0] ) ; B1 = B0 ),
+    (   cpp_instance_or_base(AT, Want, N1, SubArgs), \+ cpp_targs_pinned(Sub, SubArgs, TPs, B0)
+    ->  ( cpp_base_twice(AT, Want, N1, SubArgs, Sub, TPs, B0) -> cpp_refuse(0, deduction_failed(N)) ; true ), ( Want == any -> ( memberchk(N-tname(N0), B0) -> N0 == N1, B1 = B0 ; B1 = [N-tname(N1)|B0] ) ; B1 = B0 ),
         cpp_match_targs(Sub, SubArgs, TPs, B1, B)
     ;   cpp_refuse(0, deduction_failed(N)) ).                                                         % not an instance: no candidate
 cpp_match(fn(R, Ps, V), AT, TPs, B0, B) :- !, cpp_match_fnconv(fn(R, Ps, V), AT, TPs, B0, B).   % a FUNCTION TYPE as a parameter or a template argument is matched exactly, never decayed ([temp.deduct.type]): `operator==(const function<_Rp(_ArgTypes...)> &, nullptr_t)' deduces both from function<int(int)>
@@ -730,6 +730,20 @@ cpp_class_base_instance(C, Want, N, Args) :- '$cpp_base_slot'(C, B, _),   % a LA
     ( '$cpp_inst'(B, inst(N0, Args0)), cpp_wanted(Want, N0) -> N = N0, Args = Args0 ; cpp_class_base_instance(B, Want, N, Args) ).
 cpp_class_base_instance(C, Want, N, Args) :- '$cpp_extra'(C, Bs), member(B, Bs),   % ... AND A LATER BASE WITH NO STORAGE (0.126): the EMPTY base has no sub-object and no slot, but a class derives from it all the same ([temp.deduct.call]/4.3). libc++ 21's `_RangeAdaptorClosure' asks `ranges::__derived_from_range_adaptor_closure((T *) nullptr)' for `__pipeable<_Fn> : _Fn, __range_adaptor_closure<__pipeable<_Fn>>', the CRTP base second and empty: `deduction_failed(__range_adaptor_closure)', `no_operator(|)' for every `v | views::drop(5)'
     ( '$cpp_inst'(B, inst(N0, Args0)), cpp_wanted(Want, N0) -> N = N0, Args = Args0 ; cpp_class_base_instance(B, Want, N, Args) ).
+%% ... THE BASE THAT THE ARGUMENTS GIVEN ALREADY NAME (1.6.214; [temp.deduct.call]/4.3, [temp.deduct.type]/2): `get<1>(t)' over `template <int
+%% I, class T> T &get(Leaf<I, T> &)' and a class of the bases `Leaf<0, int>' and `Leaf<1, double>' is the second's -- a tuple by inheritance --;
+%% the first base was taken and its number compared with nothing, `no matching function for call to 'get''. Two bases that both fit, neither of
+%% them the other's, deduce nothing. The program's templates alone
+cpp_targs_pinned(Ps, As, TPs, B0) :- nb_getval('$cpp_in_lib', no), nth1(I, Ps, P), nth1(I, As, A), cpp_targ_pinned(P, A, TPs, B0), !.
+cpp_targ_pinned(pack(_), _, _, _) :- !, fail.
+cpp_targ_pinned(id(V), A, TPs, B0) :- !, cpp_value_param(V, TPs), memberchk(V-K, B0), cpp_targ_consts_differ(K, A).
+cpp_targ_pinned(base(_, [typedef(N)]), A, TPs, B0) :- memberchk(tparam(type, N, _), TPs), !, memberchk(N-T, B0), cpp_is_type(T), cpp_is_type(A), catch(( cpp_type(T, T1), cpp_type(A, A1) ), _, fail), \+ catch(cpp_same_type(T1, A1), _, true).
+cpp_targ_pinned(P, A, TPs, _) :- cpp_is_type(P), !, cpp_targ_fixed_differs(P, A, TPs).
+cpp_targ_pinned(int(K), A, _, _) :- cpp_targ_consts_differ(int(K), A).
+cpp_targ_consts_differ(X, Y) :- catch(( ccl_const_eval(X, A), ccl_const_eval(Y, B) ), _, fail), integer(A), integer(B), A =\= B.
+cpp_base_twice(AT, Want, N, Args, Sub, TPs, B0) :- nb_getval('$cpp_in_lib', no), ( N == none -> true ; \+ cpp_instance_of(AT, N, Args) ), cpp_class_of_type(AT, C),
+    findall(X, ( cpp_class_base_instance(C, Want, N1, As1), \+ cpp_targs_pinned(Sub, As1, TPs, B0), '$cpp_inst'(X, inst(N1, As1)) ), Xs0), sort(Xs0, Xs), Xs = [_, _|_],
+    member(X, Xs), member(Y, Xs), X @< Y, \+ cpp_derives(X, Y), \+ cpp_derives(Y, X), !.
 cpp_wanted(any, _) :- !.
 cpp_wanted(N, N).
 %% A POINTEE KEEPS ITS QUALIFIERS ([temp.deduct.call]/4; 0.108): only a by-value parameter's own top level decays,
@@ -1139,7 +1153,7 @@ cpp_fold_op(Op, A, B, assign(Op, A, B)) :- memberchk(Op, ['=', '+=', '-=', '*=',
 cpp_fold_op(Op, A, B, bin(Op, A, B)).
 cpp_fold_empty('&&', bool(true)) :- !.
 cpp_fold_empty('||', bool(false)) :- !.
-cpp_fold_empty(',', int(0)) :- !.
+cpp_fold_empty(',', cast(base([], [void]), int(0))) :- !.   % `void()' ([temp.variadic]/9; 1.6.214): an int's value was `expression result unused' in clang++'s place
 cpp_fold_empty(Op, _) :- cpp_refuse(0, empty_fold(Op)).
 %% ---- member templates, instantiated at a call --------------------------------------------------
 cpp_member_template_call(C, M, Explicit, As, Name) :- cpp_where(member(C, M), cpp_member_template_call_(C, M, Explicit, As, Name)).
