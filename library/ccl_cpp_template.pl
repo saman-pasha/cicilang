@@ -1158,7 +1158,18 @@ cpp_pattern_as_args([P|Ps], TPs, [P|As]) :- cpp_pattern_as_args(Ps, TPs, As).
 %% substituted, resolved and compared with its argument; a refusal in that resolution is no match, which is the
 %% SFINAE of the detection idiom: `__detector<_Default, __void_t<_Op<_Args...>>, _Op, _Args...>' is chosen only
 %% where `_Op<_Args...>' has a type
-cpp_match_pattern(Ps, As, TPs, B0, B) :- cpp_match_deducible(Ps, As, TPs, B0, B1, Later), cpp_match_later(Later, TPs, B1), B = B1.
+cpp_match_pattern(Ps, As, TPs, B0, B) :- cpp_match_deducible(Ps, As, TPs, B0, B00, Later), cpp_match_value_types(TPs, B00, B1), cpp_match_later(Later, TPs, B1), B = B1.
+%% ... AND A TYPE PARAMETER THAT ONLY A VALUE PARAMETER'S TYPE NAMES IS DEDUCED FROM THE VALUE'S TYPE ([temp.deduct.type]/14; 1.6.214): `template <auto Key> struct KeyLess;
+%% template <class T, class K, K T::*Key> struct KeyLess<Key>' over `&Emp::id' was chosen with no T, `unknown type name 'T'' in its body
+cpp_match_value_types(TPs, B0, B) :- member(tparam(type, P, _), TPs), atom(P), \+ memberchk(P-_, B0), !, cpp_match_value_types_(TPs, TPs, B0, B).
+cpp_match_value_types(_, B, B).
+cpp_match_value_types_([], _, B, B).
+cpp_match_value_types_([tparam(K, V, _)|Rs], TPs, B0, B) :- compound(K), K \= vpack(_), atom(V), memberchk(V-A, B0), member(tparam(type, P, _), TPs), atom(P), \+ memberchk(P-_, B0), cpp_names_in(K, P), !,
+    catch(( cpp_value_type_of(A, T), cpp_match(K, T, TPs, B0, B1) ), error(not_lowered(_), _), fail), !, cpp_match_value_types_(Rs, TPs, B1, B).
+cpp_match_value_types_([_|Rs], TPs, B0, B) :- cpp_match_value_types_(Rs, TPs, B0, B).
+cpp_value_type_of(cast(T, _), T) :- !.
+cpp_value_type_of(bool(_), base([], [bool])) :- !.
+cpp_value_type_of(A, T) :- ccl_type_of(A, T0), T0 \== unknown, ccl_unref(T0, T).
 cpp_match_deducible([], [], _, B, B, []).
 cpp_match_deducible([pack(base(_, [typedef(P)]))], Args, TPs, B0, [P-pack(Args)|B0], []) :- memberchk(tparam(pack, P, _), TPs), !.
 cpp_match_deducible([pack(id(P))], Args, TPs, B0, [P-pack(Args)|B0], []) :- memberchk(tparam(vpack(_), P, _), TPs), !.
