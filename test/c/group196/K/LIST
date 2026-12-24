@@ -100,3 +100,7 @@ wsign|l|wsign1.c|-Wsign-compare
 winit|l|winit1.c|-Wall -Wextra
 winit|l|winit1.c|-Wmissing-braces
 wself|l|wself1.c|-Wall
+forder|w|forder1.c|--target=x86_64-linux-gnu -fcf-protection -fstack-protector-all -pthread
+forder|w|forder1.c|--target=x86_64-linux-android
+forder|w|forder1.c|--target=aarch64-linux-musl
+forder|w|forder1.c|-fPIC -ffast-math -funsigned-char -mavx10.2
