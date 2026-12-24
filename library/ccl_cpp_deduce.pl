@@ -420,7 +420,14 @@ cpp_bind_targs_([tparam(K, P, D)|TPs], Args, Acc, B) :-
     ( K \== type, A = id(N), atom(N), cpp_local(N) -> cpp_refuse(0, template_argument_not_constant(P, A)) ; true ),   % A VALUE ARGUMENT THAT IS A PLAIN LOCAL'S NAME can never fold: refused by name (0.98), where `Box<x>' keyed the instance by its spelling; an unfolded CALL or a class's static stays keyed as it is, since libc++'s `get' by type keys `tuple_element' by `__find_exactly_one_t<...>::value' and folds it later, inside the instance
     cpp_bind_targs_(TPs, Rest, [P-A|Acc], B).
 %% ... an argument that the read found faulty (ccl_targ_const/2), of a parameter of an integral type: a reference's or a pointer's takes an object's name
-cpp_targs_faulty(N, As) :- ( nb_current('$ccl_targ_faults', [_|_]), nb_getval('$cpp_in_lib', no), is_list(As), cpp_class_template(N, TPs, _) -> cpp_targs_faulty_(TPs, N, As) ; true ).
+cpp_targs_faulty(N, As) :- ( nb_current('$ccl_targ_faults', [_|_]), nb_getval('$cpp_in_lib', no), is_list(As), cpp_targs_params(N, TPs, _) -> cpp_targs_faulty_(TPs, N, As) ; true ).
+%% ... a name that a namespace qualifies is the namespace's
+cpp_targs_faulty_of(X, N, As) :- ( X = scoped(_, _) -> cpp_in_class(none, cpp_targs_faulty(N, As)) ; cpp_targs_faulty(N, As) ).
+%% ... of the class's own template of the name in its members ([basic.lookup.unqual]/8; 1.6.214): `Buf<T, int>' in a class with `template <class U, class A> using
+%% Buf = ns::Buf<U, A, 3>;' was `too few template arguments for class template 'Buf''
+cpp_targs_params(N, TPs, in(alias, N, L)) :- cpp_class_ctx(C), atom(C), C \== none, cpp_member_alias_of(C, N, C1, TPs0, _), !, TPs = TPs0, ( '$cpp_mt'(C1, N, _, typedef(L, _)) -> true ; L = 0 ).
+cpp_targs_params(N, TPs, in(class, S, L)) :- atom(N), '$cpp_nested_tmpl'(_, S, N), !, cpp_class_template(N, TPs, It), ( nonvar(It), It = declare(L, _) -> true ; L = 0 ).
+cpp_targs_params(N, TPs, N) :- cpp_class_template(N, TPs, _).
 cpp_targs_faulty_([tparam(K, P, _)|TPs], N, [A|As]) :- \+ cpp_pack_kind(K), !, cpp_targ_faulty(K, P-N, A), cpp_targs_faulty_(TPs, N, As).
 cpp_targs_faulty_(_, _, _).
 cpp_targ_faulty(K, At, A) :- ( nb_current('$ccl_targ_faults', Fs), Fs \== [], K = base(_, _), member(f(E, V), Fs), E == A, catch(cpp_type(K, KT), _, fail), catch(ccl_is_integer(KT), _, fail) -> cpp_targ_faulty_(V, KT, At) ; true ).

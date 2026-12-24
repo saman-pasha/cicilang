@@ -1435,6 +1435,7 @@ ck_returns_static(Ps, Es, Vs, B) :-
     nb_setval('$ck_sr_body', B), ( forall(member(E, Es), ck_return_static(E)) -> R = yes ; R = no ), nb_setval('$ck_sr_body', none),
     nb_setval('$ck_statics', S0), ccl_scope_pop, R == yes.
 ck_return_static(E) :- catch(( ck_null(E) ; ck_static_value(E) ; ck_loaded_value(E) ), _, fail), !.
+ck_return_static(E) :- ( E = compound_lit(_, _) -> true ; ck_strip_casts(E, E1), E1 = compound_lit(_, _) ), ck_static_record(E), !.   % `return (struct R){1, "z"};' and C++'s `return {1, "z"};' (1.6.214)
 ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_filled(L, B).
 %% A LOCAL RECORD THAT ITS FUNCTION FILLS WITH STATIC VALUES AND RETURNS (1.6.35): `struct tok t = { "lit", n }; return
 %% t;' answered a value with no owner behind at its caller. The local is declared once, plain, with braces whose every

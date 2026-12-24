@@ -114,7 +114,7 @@ cpp_template_class_def(declare(_, base(_, [union(_, Ms)]))) :- Ms \== none.
 %% a template-id as a type: a class template's instance, or an alias template's type under the bindings
 cpp_instantiate_type(N, Args0, T) :- atom(N), cpp_targs_conv(N, Args0, Args), !, cpp_instantiate_type(N, Args, T).
 cpp_instantiate_type(N, Args, T) :- atom(N), cpp_nested_template(N, MN), !, cpp_instantiate_type(MN, Args, T).   % a MEMBER CLASS TEMPLATE named bare inside its class, whatever road asks (cpp_path_class walks `_CheckArrayPointerConversion<_Pp>::value' here)
-cpp_instantiate_type(N, Args, T) :- atom(N), cpp_nested_alias(N, C, TPs, T0), !,                                          % a MEMBER ALIAS TEMPLATE named bare inside its class: optional's `_CheckOptionalArgsCtor<_Up>::template __enable_implicit<_Up>()' (0.47 resolved one only through `C::template _Select<A, B>')
+cpp_instantiate_type(N, Args, T) :- atom(N), cpp_nested_alias(N, C, TPs, T0), !, cpp_alias_targs_check(N, Args),                                          % a MEMBER ALIAS TEMPLATE named bare inside its class: optional's `_CheckOptionalArgsCtor<_Up>::template __enable_implicit<_Up>()' (0.47 resolved one only through `C::template _Select<A, B>')
     cpp_targ_values(Args, Args1), cpp_alias_args_fit(N, TPs, Args1), cpp_bind_targs(TPs, Args1, B), cpp_in_class(C, ( cpp_subst(T0, B, T1), cpp_type(T1, T) )).   % no more arguments than parameters (0.182; below)
 cpp_instantiate_type(N, Args, T) :- cpp_targs_check(N, Args), cpp_instantiate_type_ns(N, Args, T).
 %% A CLASS TEMPLATE'S ARGUMENTS ARE AS MANY AS ITS PARAMETERS TAKE AND OF THEIR KINDS (1.6.214; [temp.arg.general]/1, [temp.arg.type]/1, [temp.arg.nontype]/1):
@@ -122,11 +122,14 @@ cpp_instantiate_type(N, Args, T) :- cpp_targs_check(N, Args), cpp_instantiate_ty
 %% clang++'s, with the template's or the parameter's place. A pack takes what is left, a default, a redeclaration's among them, stands for what is not
 %% given, and an argument that the walk cannot tell a type from a value is taken
 cpp_targs_check(N, Args) :- ( nb_getval('$cpp_in_lib', no), atom(N), is_list(Args), catch(cpp_targs_fault(N, Args, W, Nt), _, fail) -> nb_setval('$ir_fail_note', Nt), cpp_refuse_stmt(fault(W)) ; true ).
-cpp_targs_fault(N, Args, W, gnotes([n(At, Ps)])) :- cpp_class_template(N, TPs0, Item), \+ Item = typedef(_, _), cpp_lib_origin(N, no), \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ),
+cpp_targs_fault(N, Args, W, Nt) :- cpp_class_template(N, TPs0, Item), \+ Item = typedef(_, _), cpp_lib_origin(N, no), cpp_targs_fault_(N, TPs0, Args, class, 0, W, Nt).
+%% ... an alias template's that a class has, at its declaration's line (1.6.214)
+cpp_alias_targs_check(N, Args) :- ( nb_getval('$cpp_in_lib', no), is_list(Args), catch(( cpp_targs_params(N, TPs, in(alias, N, L)), cpp_targs_fault_(N, TPs, Args, alias, L, W, Nt) ), _, fail) -> nb_setval('$ir_fail_note', Nt), cpp_refuse_stmt(fault(W)) ; true ).
+cpp_targs_fault_(N, TPs0, Args, Kd, AL, W, gnotes([n(At, Ps)])) :- \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ),
     cpp_targs_params(TPs0, TPs), ( sub_atom(N, _, 1, _, '.'), atomic_list_concat(Ss, '.', N), last(Ss, B) -> true ; B = N ), length(Args, NA), length(TPs, NP),
-    (   \+ ( last(TPs, tparam(K, _, _)), cpp_pack_kind(K) ), NA > NP -> W = ['too many template arguments for class template \'', B, '\''], At = tmpl(B), Ps = ['template is declared here']
-    ;   nth0(I, TPs, tparam(K1, _, none)), \+ cpp_pack_kind(K1), I >= NA, \+ ( '$cpp_tmpl'(N, TPs1, _), cpp_targs_params(TPs1, TPs2), nth0(I, TPs2, tparam(_, _, D)), D \== none ) -> W = ['too few template arguments for class template \'', B, '\''], At = tmpl(B), Ps = ['template is declared here']
-    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_misfits(K2, A1, W) -> At = tparam(B, P2), Ps = ['template parameter is declared here'] ).
+    (   \+ ( last(TPs, tparam(K, _, _)), cpp_pack_kind(K) ), NA > NP -> W = ['too many template arguments for ', Kd, ' template \'', B, '\''], ( AL > 0 -> At = line(AL) ; At = tmpl(B) ), Ps = ['template is declared here']
+    ;   nth0(I, TPs, tparam(K1, _, none)), \+ cpp_pack_kind(K1), I >= NA, \+ ( '$cpp_tmpl'(N, TPs1, _), cpp_targs_params(TPs1, TPs2), nth0(I, TPs2, tparam(_, _, D)), D \== none ) -> W = ['too few template arguments for ', Kd, ' template \'', B, '\''], ( AL > 0 -> At = line(AL) ; At = tmpl(B) ), Ps = ['template is declared here']
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_misfits(K2, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = ['template parameter is declared here'] ).
 %% ... and a function template's written ones, which make the candidate none ([temp.arg.explicit]/2, [temp.deduct.general]/2): more than it takes, or one of another kind
 cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ), cpp_targs_params(TPs0, TPs), length(Args, NA), length(TPs, NP),
     (   \+ ( member(tparam(K, _, _), TPs), cpp_pack_kind(K) ), NA > NP -> How = many, P = none
@@ -282,7 +285,7 @@ cpp_type(base(Q, [typedef(tmpl(N, Args))]), T) :- atom(N), cpp_using_type_key(N,
 cpp_type(base(Q, [typedef(X)]), T) :- cpp_template_id(X, N, [C, A, B]), cpp_conditional_alias(N), catch(cpp_targ_value(C, CV), _, fail), cpp_truth(CV, Tr), !,   % THE ARM THE CONDITION TAKES, and only that one (0.136): `__writer_container<void>' in libc++'s `__writer_selector' is never completed
     ( Tr == true -> cpp_type(A, T0) ; cpp_type(B, T0) ), cpp_merge_quals(Q, T0, T).
 cpp_type(base(Q, [typedef(X)]), T) :- cpp_template_id(X, N, Args), !,                       % the traces fire only under '$cpp_trace': a failure here is otherwise silent
-    cpp_targs_faulty(N, Args), ( cpp_targ_values(Args, Args1) -> true ; cpp_trace(targ_values_failed(N)), fail ),
+    cpp_targs_faulty_of(X, N, Args), ( cpp_targ_values(Args, Args1) -> true ; cpp_trace(targ_values_failed(N)), fail ),
     ( cpp_instantiate_type_of(X, N, Args1, T0) -> true ; cpp_trace(instantiate_failed(N)), fail ),
     cpp_merge_quals(Q, T0, T).
 cpp_type(base(Q, [typedef(scoped(Path, N))]), T) :- cpp_scope_class(Path, C), !,           % C::value_type, X<T>::type: the class's typedef (none: no type -- what SFINAE reads)
@@ -689,8 +692,8 @@ cpp_instantiate_class_(N, Args, Name) :-
     ;   \+ \+ ( cpp_spend(instance(Name)), cpp_full_args(TPs, B, FullArgs), cpp_instance_note(Name, inst(N, FullArgs)),
                 Self = N-base([], [typedef(Name)]),                                                                % the injected class name: inside its body, `vector' is this instance
                 ( '$cpp_nested_tmpl'(_, Short, N), Short \== N -> Selves = [Self, Short-base([], [typedef(Name)])] ; Selves = [Self] ),   % ... and a MEMBER class template's SHORT name too (0.112): `friend bool operator==(const iterator_t<_Base> &, const __sentinel &)' inside take_while_view's `__sentinel<_Const>' named `V.S' to nobody, and the friend reached the lowering as typedef('__sentinel')
-                (   cpp_pick_spec(N, FullArgs, SB, SItem), cpp_template_defined(SItem) -> append(Selves, SB, SB1), cpp_subst(SItem, SB1, Item1), cpp_instance_faults(N, SItem, SB, Item1), cpp_instance_body(N, Name, FullArgs, Item1)   % a specialization only where it HAS a body: a forward-declared one is not the definition
-                ;   cpp_template_defined(Item) -> append(Selves, B, B1), cpp_subst(Item, B1, Item1), cpp_instance_faults(N, Item, B, Item1), cpp_instance_body(N, Name, FullArgs, Item1)
+                (   cpp_pick_spec(N, FullArgs, SB, SItem), cpp_template_defined(SItem) -> append(Selves, SB, SB1), cpp_subst(SItem, SB1, Item1), cpp_registering(Name, ( cpp_instance_faults(N, SItem, SB, Item1), cpp_instance_body(N, Name, FullArgs, Item1) ))   % a specialization only where it HAS a body: a forward-declared one is not the definition
+                ;   cpp_template_defined(Item) -> append(Selves, B, B1), cpp_subst(Item, B1, Item1), cpp_registering(Name, ( cpp_instance_faults(N, Item, B, Item1), cpp_instance_body(N, Name, FullArgs, Item1) ))
                 ;   cpp_incomplete_instance(N, Name) ) ) ).
 %% A FREE RESERVED NAME IS NO TEMPLATE ARGUMENT (0.136): `_Rep', `_Tp' -- an underscore and a capital, a name only the
 %% implementation writes ([lex.name]/3) -- that no table holds is a library template's own parameter met outside its
@@ -829,7 +832,8 @@ cpp_base_in_progress(Bases) :- member(B, Bases), cpp_base_name_of(B, X),
 cpp_run_deferred(C) :- retract('$cpp_deferred'(C, N, FullArgs, Item1)), !,
     (   cpp_instance_class(Item1, _, _, Bases, _), cpp_base_in_progress(Bases) -> assertz('$cpp_deferred'(C, N, FullArgs, Item1)), fail
     ;   cpp_trace(deferred_run(C)), \+ \+ cpp_instance_body_(N, C, FullArgs, Item1) ).
-cpp_instance_body_(N, Name, FullArgs, Item1) :-
+cpp_instance_body_(N, Name, FullArgs, Item1) :- cpp_registering(Name, cpp_instance_body__(N, Name, FullArgs, Item1)).   % a friend that waits for the class waits for the whole instance (1.6.214)
+cpp_instance_body__(N, Name, FullArgs, Item1) :-
     ( cpp_instance_class(Item1, L, K, Bases, Ms0) -> true ; cpp_refuse(0, instance_without_body(N)) ), cpp_lib_origin(N, Lib),
     ( K == union -> ( '$cpp_union'(Name) -> true ; assertz('$cpp_union'(Name)) ) ; true ),                          % A UNION TEMPLATE'S INSTANCE is a union class: its members share storage (0.121)
     cpp_promote_plain_bases(Bases),                                                       % a plain struct bound to a base-clause parameter is a class from here (below)

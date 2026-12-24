@@ -1208,6 +1208,9 @@ cpp_class_of_type_(base(_, [class(_, C, _, _)]), C) :- cpp_class_l(C, _), !.
 cpp_class_of_type_(base(_, [struct(C, _)]), C) :- cpp_class_l(C, _), !.
 cpp_class_of_type_(base(_, [union(C, _)]), C) :- cpp_class_l(C, _), !.        % a UNION-CLASS resolves to its union spec, and is its class all the same
 cpp_class_of_type_(base(_, [typedef(C)]), C) :- cpp_class_l(C, _), !.
+%% ... a class's member template by its path (1.6.214): `L::N<char> c{'q'};', asked before the declaration's type is walked, was `N<char>', `not lowered yet:
+%% template_without_body('N')', a valid program
+cpp_class_of_type_(base(Q, [typedef(scoped(Path, tmpl(N, Args)))]), C) :- atom(N), is_list(Path), catch(( cpp_scope_class(Path, SC), cpp_nested_template_of(SC, N, _) ), error(not_lowered(_), _), fail), !, cpp_type(base(Q, [typedef(scoped(Path, tmpl(N, Args)))]), T), cpp_class_of_type(T, C).
 cpp_class_of_type_(base(_, [typedef(X)]), C) :- cpp_template_id(X, N, Args), !, cpp_targ_values(Args, Args1), cpp_instantiate_type_of(X, N, Args1, T), cpp_class_of_type(T, C).   % a template-id the table still holds raw
 cpp_class_of_type_(base(_, [typedef(scoped(_, C))]), C) :- cpp_class_l(C, _), !.
 cpp_pointee_class(T, C) :- ccl_resolve_type(T, T1), ( T1 = ptr(_, E) ; T1 = arr(_, E) ), cpp_class_of_type(E, C).

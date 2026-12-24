@@ -699,7 +699,18 @@ ccl_one_char(0':, ':').  ccl_one_char(0';, ';').  ccl_one_char(0'=, '=').  ccl_o
 
 %% ---- the parser: a DCG over tokens -----------------------------------------
 
-ccl_unit(TokensF, unit(Items), Rest) :-
+%% A NAME `anon' OF THE PROGRAM (1.6.214): the tree has `anon' for a declarator and a tag with no name, so that `int anon = 1;', `struct anon { ... }' and
+%% `auto [a, b] = anon;' were syntax errors. The program's own is `anon-' from where the parser is given its tokens, which no name of a program is and LLVM takes for
+%% a local's, and `anon' again where a name is written: a symbol (ir_sym_text/2, the Itanium length with it), the debug information, `__func__' and each word (dr_aka_close/2)
+ccl_anon_toks(Ts0, Ts) :- ( memberchk(tok(id, anon, _), Ts0) -> ccl_anon_toks_(Ts0, Ts) ; Ts = Ts0 ).
+ccl_anon_toks_([], []).
+ccl_anon_toks_([T0|Ts0], [T|Ts]) :- ( T0 = tok(id, A, L), A == anon -> T = tok(id, 'anon-', L) ; T = T0 ), ccl_anon_toks_(Ts0, Ts).
+ccl_name_shown(N0, N) :- atom(N0), sub_atom(N0, _, 5, _, 'anon-'), !, atomic_list_concat([P|Ps], 'anon-', N0), ccl_shown_parts(Ps, Qs), atomic_list_concat([P|Qs], N).
+ccl_name_shown(N, N).
+ccl_shown_parts([], []).
+ccl_shown_parts([P|Ps], [Q, P|Qs]) :- ( atom(P), P \== '', sub_atom(P, 0, 1, _, C), char_code(C, K), ( K >= 0'a, K =< 0'z ; K >= 0'A, K =< 0'Z ; K >= 0'0, K =< 0'9 ) -> Q = 'anon-' ; Q = anon ), ccl_shown_parts(Ps, Qs).
+ccl_unit(TokensF0, unit(Items), Rest) :-
+    ccl_anon_toks(TokensF0, TokensF),
     ( nb_current('$dr_wextra', yes), ccl_prog_text -> wx_note_attrs(TokensF) ; true ),   % the lines of `unused' and its kin (1.6.214, library(ccl_wextra))
     ccl_level_toks(TokensF, TokensR),   % the words that are no keywords at the level or by a flag (1.6.214)
     ( nb_current('$ccl_reading',[]),nb_current('$ccl_lang',cpp) -> ccl_alike_pass(TokensR, Tokens) ; Tokens = TokensR ),   % a form that the language says by another is that one (library(ccl_alike))
@@ -1182,7 +1193,7 @@ ccl_fr_chunks([], []).
 ccl_fr_chunks([C|Cs], Es) :- atom_concat('$ccl_frc:', C, K), nb_getval(K, L), ccl_fr_chunks(Cs, R), append(L, R, Es).
 ccl_fr_lists([], []).
 ccl_fr_lists([F|Fs], [L|Ls]) :- ccl_fr_list(F, L), ccl_fr_lists(Fs, Ls).
-ccl_tabs_reset :- ccl_tab_reset('$ccl_gscope'), ccl_tab_reset('$ccl_typedefs'), ccl_tab_reset('$ccl_tags'), ccl_tab_reset('$ccl_enums'), ccl_consts_open, nb_setval('$ccl_abom', []).
+ccl_tabs_reset :- ccl_tab_reset('$ccl_gscope'), ccl_tab_reset('$ccl_typedefs'), ccl_tab_reset('$ccl_tags'), ccl_tab_reset('$ccl_enums'), ccl_consts_open, nb_setval('$ccl_abom', []), nb_setval('$ccl_based', []).
 %% the enumerators' entries: a name's value, and the marks beside it (above)
 ccl_en_find(K, V) :- ccl_tab_find('$ccl_enums', K, V).
 ccl_en_add(Es) :- ccl_tab_add('$ccl_enums', Es), ccl_nm_open('$ccl_ek:'), ccl_nm_open('$ccl_et:'), ccl_nm_open('$ccl_ecache').
@@ -1360,7 +1371,7 @@ ccl_dsg_init(T, Nm, L, init(Is0), I) :- !, ( catch(ccl_resolve_type(T, R), _, fa
 ccl_dsg_init(_, _, _, I, I).
 ccl_dsg_known(arr(_, _), array).
 ccl_dsg_known(ptr(_, _), scalar).
-ccl_dsg_known(base(_, [S]), K) :- compound(S), !, ( S = struct(_, _) ; S = union(_, _) ; S = class(_, _, [], Ms), is_list(Ms) ), !, K = record.
+ccl_dsg_known(base(_, [S]), K) :- compound(S), !, ( S = struct(Tg, _), \+ ( nb_current('$ccl_based', Bd), memberchk(Tg, Bd) ) ; S = union(_, _) ; S = class(_, _, [], Ms), is_list(Ms) ), !, K = record.   % a class with a base, whose items come first, is not judged (1.6.214)
 ccl_dsg_known(base(_, S), scalar) :- is_list(S), forall(member(X, S), atom(X)), \+ memberchk('_Complex', S).
 %% ... the items in their order, P the place of the next one that has no designator, none once an item's braces are elided
 ccl_dsg_items([], _, _, _, _, _, []).
@@ -1369,27 +1380,32 @@ ccl_dsg_items([item([], V)|Is], T, R, Nm, P, L, [item([], V1)|Js]) :- !,
     ccl_dsg_items(Is, T, R, Nm, P1, L, Js).
 ccl_dsg_items([item(Ds, V)|Is], T, R, Nm, _, L, Js) :- is_list(Ds), !,
     (   ccl_dsg_walk(Ds, T, Nm, L, MT, MN, W) -> ( W == ok -> ( V = init(_), MT \== unknown -> ccl_dsg_init(MT, MN, L, V, V1) ; V1 = V ), Js = [item(Ds, V1)|Js1] ; Js = Js1 ) ; Js = [item(Ds, V)|Js1] ),
-    ( Ds = [field(F)], R = base(_, _), catch(ccl_members_of(R, Ms), _, fail), ccl_member_pos(Ms, F, 0, I0) -> P1 is I0 + 1 ; Ds = [at(E)], catch(ccl_const_eval(E, K), _, fail), integer(K) -> P1 is K + 1 ; P1 = none ),
+    ( Ds = [field(F)], R = base(_, _), ccl_dsg_members(R, Ms), ccl_member_pos(Ms, F, 0, I0) -> P1 is I0 + 1 ; Ds = [at(E)], catch(ccl_const_eval(E, K), _, fail), integer(K) -> P1 is K + 1 ; P1 = none ),
     ccl_dsg_items(Is, T, R, Nm, P1, L, Js1).
 ccl_dsg_items([I|Is], T, R, Nm, _, L, [I|Js]) :- ccl_dsg_items(Is, T, R, Nm, none, L, Js).
 ccl_dsg_at(arr(_, E), _, E, none) :- !.
-ccl_dsg_at(R, P, MT, MN) :- catch(ccl_members_of(R, Ms), _, fail), nth0(P, Ms, member(MT, MN, _)), atom(MN).
+ccl_dsg_at(R, P, MT, MN) :- ccl_dsg_members(R, Ms), nth0(P, Ms, member(MT, MN, _)), atom(MN).
 %% ... a scalar's item, and a record's or an array's that is a value of it, take one place
 ccl_dsg_plain(MT, V) :- catch(ccl_resolve_type(MT, R), _, fail), ( ccl_dsg_known(R, scalar) -> true ; R = base(_, [S]), catch(ccl_type_of(V, VT), _, fail), VT \== unknown, catch(ccl_resolve_type(VT, base(_, [S1])), _, fail), S1 == S ).
 %% ... a designator's steps down its object, W ok or its fault said
 ccl_dsg_walk([], T, Nm, _, T, Nm, ok).
 ccl_dsg_walk([D|Ds], T, Nm, L, MT, MN, W) :- catch(ccl_resolve_type(T, R), _, fail), ccl_dsg_known(R, K),
     (   D = field(F) -> ( K \== record -> ccl_dsg_text(T, Nm, A), ( ccl_lang(cpp) -> Kd = 'non-class' ; Kd = 'non-struct, non-union' ), ccl_dsg_say(L, Nm, F, ['field designator cannot initialize a ', Kd, ' type \'', A, '\''], []), W = fault, MT = unknown, MN = none
-        ; catch(ccl_members_of(R, Ms), _, fail), ( memberchk(member(T1, F, _), Ms) -> ccl_dsg_walk(Ds, T1, F, L, MT, MN, W) ; ccl_anon_route(R, F, _, AT) -> ccl_dsg_walk([D|Ds], AT, F, L, MT, MN, W)
-            ; ccl_dsg_anon(R, F, AT) -> ccl_dsg_walk([D|Ds], AT, F, L, MT, MN, W)   % a class's anonymous union, `.s_ = ...' (1.6.214), was no field of it
+        ; ccl_dsg_members(R, Ms), ( memberchk(member(T1, F, _), Ms) -> ccl_dsg_walk(Ds, T1, F, L, MT, MN, W) ; ccl_dsg_route(Ms, F, AT) -> ccl_dsg_walk([D|Ds], AT, F, L, MT, MN, W)
             ; ccl_dsg_text(T, Nm, A), ccl_dsg_near(F, R, C, Ns), ccl_dsg_say(L, Nm, F, ['field designator \'', F, '\' does not refer to any field in type \'', A, '\''|C], Ns), W = fault, MT = unknown, MN = none ) )
     ;   K == array -> R = arr(_, E), ccl_dsg_walk(Ds, E, Nm, L, MT, MN, W)
     ;   ccl_dsg_text(T, Nm, A), ccl_dsg_say(L, Nm, none, ['array designator cannot initialize non-array type \'', A, '\''], []), W = fault, MT = unknown, MN = none ).
-ccl_dsg_anon(base(_, [class(_, _, _, Ms)]), F, AT) :- is_list(Ms), member(nested(AT), Ms), AT = base(_, [S]), compound(S), S =.. [K, anon, Ms1], memberchk(K, [struct, union]), is_list(Ms1), ( memberchk(member(_, F, _), Ms1) -> true ; ccl_anon_route(AT, F, _, _) -> true ; ccl_dsg_anon(base([], [class(K, anon, [], Ms1)]), F, _) ), !.
 %% ... the nearest member (clang's FieldInitializerValidatorCCC), with its declaration's line
 ccl_dsg_near(F, R, ['; did you mean \'', C, '\'?'], Ns) :- findall(M-m, ccl_dsg_member(R, M), Cs), catch(dr_typo_nearest(F, Cs, C, _), _, fail), !, ccl_here(P, L), ( catch(( dr_tok_file(P, Ts), findall(L0, ( append(_, [tok(id, C, L0), tok(p, X, _)|_], Ts), memberchk(X, [';', ',', '[', ':']), integer(L0), L0 =< L ), [L1|_]) ), _, fail) -> atomic_list_concat(['\'', C, '\' declared here'], W), Ns = [n(P, L1, [W])] ; Ns = [] ).
 ccl_dsg_near(_, _, [], []).
-ccl_dsg_member(R, M) :- catch(ccl_members_of(R, Ms), _, fail), member(member(T, M0, _), Ms), atom(M0), ( sub_atom(M0, 0, _, _, '$anon') -> ccl_dsg_member(T, M) ; M = M0 ).
+%% ... the members that a list's items take, C++'s anonymous records, which a class keeps among its nested types, at their places (1.6.214): `Plain{.std_ =
+%% ...}' over a member of an anonymous union was `field designator 'std_' does not refer to any field', a valid program
+ccl_dsg_members(R, Ms) :- R = base(_, [class(_, _, _, Ms0)]), is_list(Ms0), member(nested(_), Ms0), !, findall(M, ( nth0(I, Ms0, M0), ccl_dsg_data(M0, I, M) ), Ms).
+ccl_dsg_members(R, Ms) :- catch(ccl_members_of(R, Ms), _, fail).
+ccl_dsg_data(member(T, N, B), _, member(T, N, B)) :- \+ ( T = base(Q, _), memberchk(static, Q) ).
+ccl_dsg_data(nested(base(Q, [C])), I, member(base(Q, [C]), A, none)) :- compound(C), ( C = class(_, anon, _, _) ; C = struct(anon, _) ; C = union(anon, _) ), !, atom_concat('$anon', I, A).
+ccl_dsg_route(Ms, F, AT) :- member(member(AT, A, _), Ms), atom(A), sub_atom(A, 0, _, _, '$anon'), ccl_dsg_member(AT, F), !.
+ccl_dsg_member(R0, M) :- catch(ccl_resolve_type(R0, R), _, fail), ccl_dsg_members(R, Ms), member(member(T, M0, _), Ms), atom(M0), ( sub_atom(M0, 0, _, _, '$anon') -> ccl_dsg_member(T, M) ; M = M0 ).
 %% ... a record of no name by the typedef that names it or by its key's place
 ccl_dsg_text(T, Nm, A) :- ( T = base(Q, [S]), compound(S), S =.. [K, anon, _], atom(Nm), S =.. [_, _, SMs], \+ ck_anon_typedef(K, SMs, _), catch(ccl_dsg_loc(Nm, K, Loc), _, fail) -> findall(X, ( member(X, [const, volatile]), memberchk(X, Q) ), Qs), append(Qs, [K, ' (unnamed at ', Loc, ')'], Ps0), ccl_mf_spaced(Ps0, Ps), atomic_list_concat(Ps, A)
     ; T = base(Q, [S]), compound(S), S =.. [K, Tg, _], memberchk(K, [struct, union]), atom(Tg), Tg \== anon, ccl_lang(cpp) -> findall(X, ( member(X, [const, volatile]), memberchk(X, Q) ), Qs), append(Qs, [K, Tg], Ps0), atomic_list_concat(Ps0, ' ', A)   % C++'s elaborated name as it is written
@@ -2319,7 +2335,7 @@ ccl_note_specs([S|Ss]) :- ccl_note_spec(S), ccl_note_specs(Ss).
 ccl_note_spec(struct(Tag, Ms)) :- Ms \== none, !, ( Tag == anon -> true ; \+ atom(Tag) -> true ; ccl_note_tag(Tag, Ms) ), ccl_note_members(Ms).
 ccl_note_spec(union(Tag, Ms)) :- Ms \== none, !, ( Tag == anon -> true ; ccl_union_tag_ms(Ms, Ms1), ccl_note_tag(Tag, Ms1) ), ccl_note_members(Ms).
 ccl_note_spec(enum(Tag, Es)) :- Es \== none, !, b_setval('$ccl_enum_open', []), ( Tag == anon -> true ; ccl_note_tag(Tag, Es) ), ccl_declare_enumerators(Tag, Es).
-ccl_note_spec(class(_, Tag, _, Ms)) :- !, ( Tag == anon -> true ; \+ atom(Tag) -> true ; ccl_note_tag(Tag, Ms) ), ccl_note_members(Ms).
+ccl_note_spec(class(_, Tag, Bs, Ms)) :- !, ( Bs = [_|_], atom(Tag), \+ nb_current('$ccl_lib_unit', yes) -> ( nb_current('$ccl_based', B0) -> true ; B0 = [] ), nb_setval('$ccl_based', [Tag|B0]) ; true ), ( Tag == anon -> true ; \+ atom(Tag) -> true ; ccl_note_tag(Tag, Ms) ), ccl_note_members(Ms).
 ccl_note_spec(enum_class(Tag, Es)) :- Es \== none, !, ccl_note_tag(Tag, Es), ccl_declare_enumerators(Es, 0, none, Tag),   % a scoped enum, marked (0.127)
     findall(K, ( member(enumerator(N, _), Es), member(K, [N, '$t'(N)]) ), Ks0), reverse(Ks0, Ks), ccl_scoped_take(Ks, New), !, ccl_scoped_kept(New, New1), ccl_tab_add_last('$ccl_enums', New1), ( atom(Tag) -> ccl_tab_add_last('$ccl_enums', ['$s'(Tag)-1]) ; true ).   % ... and after the others, as the bulk noter has it (1.6.194)
 ccl_note_spec(_).
@@ -3413,7 +3429,7 @@ ccl_stream_toks(E, K, Ts) :- atom_concat('$pp_stoks:', E, K), nb_getval(K, Ts).
 ccl_stream_unit(E, P, Ts, unit(Items), Info) :-
     nb_getval('$ccl_file', F0), nb_getval('$ccl_far', Far0), nb_getval('$ccl_expansions', Ex0), ( nb_current('$ccl_sent', E0) -> true ; E0 = 0 ),
     nb_setval('$ccl_file', P), nb_setval('$ccl_far', 0), nb_setval('$ccl_expansions', []), nb_setval('$ccl_sent', E), ccl_reading_push(P),
-    ccl_ctext_now(Q0), ccl_cdep_scan(Ts), phrase(ccl_externals(genv, Is0), Ts, Rest), ccl_unhole_items(Q0, Is0, Is1), ccl_rest_info(Rest, Info0), ccl_plain_lines(Info0, Info), ccl_expansions_tail(Is1, Items),   % its notes of a constant that the read folds are the text's, each with its file (1.6.196): a header's stood at its own unit's end, which no road says
+    ccl_ctext_now(Q0), ccl_cdep_scan(Ts), ccl_anon_toks(Ts, Ts1), phrase(ccl_externals(genv, Is0), Ts1, Rest), ccl_unhole_items(Q0, Is0, Is1), ccl_rest_info(Rest, Info0), ccl_plain_lines(Info0, Info), ccl_expansions_tail(Is1, Items),   % its notes of a constant that the read folds are the text's, each with its file (1.6.196): a header's stood at its own unit's end, which no road says
     nb_setval('$ccl_file', F0), nb_setval('$ccl_far', Far0), nb_setval('$ccl_expansions', Ex0), nb_setval('$ccl_sent', E0), ccl_reading_pop(P).
 %% the read of a header of the program's own took its run's configuration at an #include of it (0.298, ccl_inc_cfg_at/2),
 %% one other than the header's own: the store, which reads such an #include under the header's, keeps no such read
@@ -5697,6 +5713,9 @@ ccl_balanced --> ccl_p('('), !, ccl_balanced, ccl_p(')'), ccl_balanced.
 ccl_balanced --> [tok(K, V, _)], { \+ ( K == p, ( V == '(' ; V == ')' ) ) }, !, ccl_balanced.
 ccl_balanced --> [].
 
+%% C++'S ELABORATED NAME OF THE GLOBAL SCOPE, `struct ::foo b' and `enum ::E e' ([dcl.type.elab]/1; 1.6.214): the name's own type; it was a syntax error, and at file scope
+%% `expected ';' after top level declarator'
+ccl_struct_spec(Env, typedef(Q), [tok(kw, K, _), tok(p, '::', L)|S0], S) :- memberchk(K, [struct, union, class, enum]), ccl_lang(cpp), ccl_qname(Env, type, Q, [tok(p, '::', L)|S0], S), \+ ( S = [tok(p, X, _)|_], memberchk(X, [';', '{', ':']) ), !.
 ccl_struct_spec(Env, T) --> ccl_line(KL), ccl_kw(K), { K == struct ; K == union ; K == class }, !, { ccl_layout_saved(Sv), b_setval('$ccl_key_line', KL) },
     ( ccl_struct_body(Env, K, T) -> { ccl_layout_put(Sv) } ; { ccl_layout_put(Sv), fail } ).   % an attribute before the key is the declaration's (0.203)
 ccl_struct_body(Env, K0, T) --> { ccl_dep_mark(DG0) }, ccl_attrs_align(A0), { ( ccl_lang(c) -> ccl_pa_apply(record) ; true ), ccl_layout_grab(A0, A00), ccl_dep_split(DG0, D1), ccl_nd_split(DG0, X1), ccl_vis_split(DG0, A00, A) }, ccl_comma_here(SE), ccl_id(N), !, { ccl_own_not(N) }, ccl_tag_kind(K0, N), ccl_tag_kind_was(K0, K), ( ccl_peek(p, '::') -> [] ; { ( ccl_lang(cpp) -> ccl_add_env(N), ccl_note_if_template(N) ; true ) } ), ccl_class_targs(Env, N, Name),   % the head's first name is the class's own only where no `::' follows it (0.109): `friend struct std::__segmented_iterator_traits;' made `std' a type name for the rest of the header
