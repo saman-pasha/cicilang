@@ -7704,7 +7704,6 @@ ir_lib_fattr_when(any).
 ir_lib_fattr_when(noerrno) :- ir_no_math_errno.
 ir_lib_fattr_when(pre23) :- ( ccl_lang(cpp) -> ccl_std(S), S < 20 ; ccl_c_std(S), S < 23 ).   % `finite' and kin, no builtins from C23 and C++20
 %% a target whose math functions set no errno: clang's default for a Darwin target (ToolChain::IsMathErrnoDefault)
-ir_no_math_errno :- ccl_fopt(errno, V), V \== default, !, V == no.   % -fno-math-errno's and -ffast-math's, or -fmath-errno's (1.6.214)
 %% -- and for musl, Android, FreeBSD, Fuchsia and Haiku --, and -fno-math-errno, -ffast-math, -ffp-model=fast and -Ofast, the last of
 %% them and of -fmath-errno (1.6.196, '$ccl_math_errno': no, yes, or def, the target's)
 ir_no_math_errno :- ( nb_current('$ccl_math_errno', M) -> true ; M = def ), M \== yes, ( M == no -> true ; catch(pp_os(darwin), _, fail) -> true ; nb_current('$ccl_target', target(_, _, T)), atom(T), member(W, [musl, android, freebsd, fuchsia, haiku]), sub_atom(T, _, _, _, W) ), !.
