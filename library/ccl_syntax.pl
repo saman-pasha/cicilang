@@ -2013,12 +2013,18 @@ ccl_undecl_in(E) :- compound(E), ( ccl_named_in(X, E), ( X = id(N) ; X = sizeof(
 %% ... an expression's compound sub-terms whose names are looked up: none of offsetof's designator, of a statement expression or of a list
 ccl_named_in(_, E) :- compound(E), E = call(F, _), F == id('__builtin_offsetof'), !, fail.   % ... C++'s, whose second argument names members (1.6.214)
 ccl_named_in(X, E) :- compound(E), ( X = E ; functor(E, K, _), \+ memberchk(K, [offsetof, stmt_expr, init, str, wstr]), E =.. [_|As], member(A, As), ccl_named_in(X, A) ).
-ccl_undecl_bounds(T) :- ccl_lang(cpp), !, ( compound(T), T = arr(B, E) -> ( compound(B), ck_sub_term(X, B), compound(X), X = id(N), atom(N), \+ ccl_use_known(N), catch(dr_syn_undeclared(N), _, fail) -> ccl_refuse(['use of undeclared identifier \'', N, '\'']) ; ccl_undecl_bounds(E) ) ; true ).
+ccl_undecl_bounds(T) :- ccl_lang(cpp), !, ( compound(T), T = arr(B, E) -> ( compound(B), ck_sub_term(X, B), compound(X), X = id(N), atom(N), ( \+ ccl_use_known(N) -> true ; dr_tok_undeclared(N) ), catch(dr_syn_undeclared(N), _, fail) -> ccl_refuse(['use of undeclared identifier \'', N, '\'']) ; ccl_undecl_bounds(E) ) ; true ).
 ccl_undecl_bounds(T) :- nonvar(T), ( T = arr(B, E) ; T = ptr(_, E), B = none ), !, ( compound(B) -> ccl_undecl_bound(B) ; true ), ccl_undecl_bounds(E).
 ccl_undecl_bounds(_).
 %% ... a file's declaration over such a name is none, whose name says nothing more: the refusal is thrown where the read goes on (ccl_rc_on/0)
 ccl_undecl_file_bounds(T) :- ccl_rc_on, !, nb_setval('$ccl_goon', no), catch(ccl_undecl_bounds(T), E, true), nb_setval('$ccl_goon', yes), ( var(E) -> true ; throw(E) ).
 ccl_undecl_file_bounds(T) :- ccl_undecl_bounds(T).
+%% ... a member's is kept where the read goes on and the record stands (1.6.214), the member of a bound that a call's word leaves as it is -- it has no constant size, which clang says too -- or of one element
+ccl_undecl_member_bounds(T, T1) :- ccl_rc_on, !, catch(ccl_undecl_bounds(T), E, true), ( var(E) -> T1 = T ; E = error(R, _), compound(R), functor(R, RF, _), memberchk(RF, [refusal, refusal2]) -> ccl_soft(E), arg(1, R, W), ( catch(( atomic_list_concat([W], Wx), sub_atom(Wx, 0, _, _, 'call to undeclared') ), _, fail) -> T1 = T ; ccl_bound_one(T, T1) ) ; throw(E) ).
+ccl_undecl_member_bounds(T, T) :- ccl_undecl_bounds(T).
+ccl_bound_one(arr(B, E), arr(B1, E1)) :- !, ( compound(B), B \= int(_) -> B1 = int(1) ; B1 = B ), ccl_bound_one(E, E1).
+ccl_bound_one(ptr(Q, E), ptr(Q, E1)) :- !, ccl_bound_one(E, E1).
+ccl_bound_one(T, T).
 ccl_undecl_bound(B) :- ccl_named_in(X, B), X = call(id(N), _), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ ccl_use_known(N), \+ nb_current('$ccl_in_param', yes), !,
     ccl_refuse(['call to undeclared function \'', N, '\'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]']).
 ccl_undecl_bound(B) :- ccl_named_in(X, B), X = member(id(O), M), atom(O), atom(M), ccl_use_known(O), catch(ccl_type_of(id(O), T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, R), _, fail), ccl_undecl_member(R, T0, M, W), !, ccl_refuse(W).
@@ -6623,7 +6629,7 @@ ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_p('='), !,
 ccl_member_default(member(_, N, _), Ds) --> ccl_cpp, ccl_line(L), ccl_peek(p, '{'), !, { ccl_brinit_put(N, L, dir) }, ccl_initializer(I), { ccl_dmi_items(N, I, L, Ds) }.
 ccl_member_default(_, []) --> [].
 ccl_dmi_items(N, I, L, Ds) :- ( nb_current('$ccl_lib_unit', yes) -> Ds = [default_init(N, I)] ; Ds = [default_init(N, I), dmi_line(N, L)] ).
-ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T00), { ccl_own_unnamed(N, T00), ccl_undecl_bounds(T00), ccl_bb(ML, T00) }, ccl_attrs, { ccl_member_nn(T00, T0n), ccl_vec_take(T0n, T0a), ccl_as_object(T0a, ML, field, N), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_line(WL), ccl_comma_here(WS), ccl_const_cond(Bits0), { ccl_comma_at(WL, Bits0, WS), ccl_dep_at(WL, Bits0, WS), ccl_cpp_ub_check(WL, Bits0, ['expression is not an integral constant expression']), ( ccl_lang(c) -> ccl_undecl_attr(Bits0) ; ccl_cpp_width(WL, Bits0) ) }, ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_fold_notes(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T8, Bits), ccl_cc_take([], T8, T9), ccl_member_note(N, T9), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
+ccl_member_declarator(Env, Base, Nua, member(T, N, Bits)) --> ccl_line(ML), ccl_declarator(Env, Base, N, T000), { ccl_own_unnamed(N, T000), ccl_undecl_member_bounds(T000, T00), ccl_bb(ML, T00) }, ccl_attrs, { ccl_member_nn(T00, T0n), ccl_vec_take(T0n, T0a), ccl_as_object(T0a, ML, field, N), ccl_layout_take(T0a, T0) }, ccl_tie(T0, T1), ( ccl_p(':'), !, ccl_line(WL), ccl_comma_here(WS), ccl_const_cond(Bits0), { ccl_comma_at(WL, Bits0, WS), ccl_dep_at(WL, Bits0, WS), ccl_cpp_ub_check(WL, Bits0, ['expression is not an integral constant expression']), ( ccl_lang(c) -> ccl_undecl_attr(Bits0) ; ccl_cpp_width(WL, Bits0) ) }, ccl_attrs, { ccl_layout_take(T1, T1b) } ; { Bits0 = Nua, T1b = T1 } ), { ccl_fold_notes(ML, [var(N, T1b, none)]), ccl_fix_member(T1b, Bits0, T8, Bits), ccl_cc_take([], T8, T9), ccl_member_note(N, T9), ccl_member_dep(T9, T) }.   % GCC's `packed' and `aligned' on a member, after its declarator or its width (0.203); C's deprecated (1.6.125, ccl_member_dep/2)
 ccl_member_declarator(_, Base, _, member(Base, anon, Bits)) --> ccl_p(':'), ccl_const_cond(Bits).
 
 %% AN ATTRIBUTE AFTER `enum' AND ITS KEY IS THE ENUM'S (0.201; [dcl.enum]/1: enum-key attribute-specifier-seq(opt)

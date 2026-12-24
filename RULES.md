@@ -8139,6 +8139,22 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   no scoped enumeration's enumerator there that another enumeration has too, every program over `<format>` of libc++
   23 was refused `undeclared('__Regional_Indicator')`, a name that the grapheme rules say through a class's alias.
   Fixtures `enumalias1.cpp` to `enumalias6.cpp` of `test/c/group196/F`, and `test/cpp/run/stdformat.cpp`.
+- A CLASS THAT IS NOT COMPLETE, WHEREVER C++ ASKS IT COMPLETE (1.6.214; [basic.types.general]/5, [expr.ref]/4, [expr.add]/2, [expr.sub]/1, [expr.call]/7,
+  [except.handle]/2, [except.throw]/3; `cpp_inc_use/3`, `cpp_inc_type/2`): `member access into incomplete type 'I'`, `arithmetic on a pointer to an
+  incomplete type`, `subscript of pointer to incomplete type`, `calling 'ri' with incomplete return type`, `cannot catch reference to incomplete type`,
+  `cannot throw object of incomplete type`, `invalid use of incomplete type`, `'I' is an incomplete type` of a cast, `incomplete type 'I' named in nested name
+  specifier` and `alignof`, each with the note of its declaration, and the warning of a `delete` of it. C had such words; C++ built the most of them
+  over a struct of no members. The program's code alone; a nested class by its bare name in a member defined out of its class is none.
+  (`J` incuse; 1.6.214)
+- A BASE THAT NAMES NO COMPLETE CLASS (1.6.214; [class.derived.general]/2; `ccl_bases_check/4` at the read, `cpp_base_type/3`, `cpp_slots/5`): `expected class
+  name`, `base class has incomplete type` with its note, `base specifier must name a class`, `unions cannot be base classes`; each was `not lowered yet:
+  base_not_registered(...)`, the unit's one error. The class stands without the base. A MEMBER TYPE THAT A CLASS HAS NOT, `S::kk v;`, is `no type
+  named 'kk' in 'S'` at its line (`cpp_no_member_type/2`). A MEMBER INITIALIZER THAT NAMES NOTHING ([class.base.init]/2; `cpp_init_fault/4`) is `member
+  initializer 'y' does not name a non-static data member or base class`, a class that is no base `type 'S' is not a direct or virtual base of
+  'F'`, which was taken, and a scalar's typedef `constructor initializer ... does not name a class`. (`J` basename, notype, meminit; 1.6.214)
+- AN AGGREGATE'S BRACES ASK NO CONSTRUCTOR, AND A BRACED LIST IN PARENTHESES MAKES THE CLASS (1.6.214; [dcl.init.list]/3.4, [over.match.copy]): `B{1, 2}` met the
+  checks of `B(1, 2)`, which C++17 refuses, and `B({1, 2})`, `K({1, 2})` over a constructor of two were `excess elements in scalar initializer` and `no matching
+  constructor`, valid programs (`cpp_call/4`'s clauses of `init/1`, `'$cpp_braced_agg'`). (`J` braceagg; 1.6.214)
 - WHAT A DECLARATION OF THE PROGRAM'S MAY NOT SAY (`cpp_item_check/1`, `cpp_item_fault/4`, `cpp_block_check/1`,
   `cpp_class_fault_/7`), in clang++'s words, each built with no word before: a using-declaration of a name with no
   scope, a directive or an alias of no namespace, an enumeration over no integer type, `concept` below C++20, `explicit`
@@ -12603,7 +12619,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   function 'S::plain' that is not an instantiation` (`test/cpp/ explicit_member_none.cpp`, `explicit_member_plain.cpp`).
   Fixtures `test/cpp/run/explicitdecl.cpp` and the net `test/cpp/symnet_explicit2.cpp`.
 - A CLASS TEMPLATE'S INSTANCE THAT IS NAMED BEHIND A POINTER OR A REFERENCE NEED NOT BE COMPLETE (1.6.172;
-  [temp.inst]/2; `cpp_type_named/2`, `cpp_type_unmade/2`, `cpp_inst_fault_at/4`, `cpp_instance_bounds_check/1`): in the
+  [temp.inst]/2; `cpp_type_named/2`, `cpp_type_unmade/2`, `cpp_inst_fault_at/4`, `cpp_instance_faults/4`): in the
   program's code a refusal of the instance's body leaves its name with no class behind it, as a class that is declared
   only has -- `struct H { Inc<long> *n; };`, a global `Inc<int> *gp;`, a parameter `Inc<char> *p`, `void
   takeref(Inc<short> &r);` and a reference member over `template <class T> struct Inc { typename T::type x; };` were
@@ -12614,7 +12630,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`cpp_template_member_asks/3` over the reader's `'$ccl_mlines'`), and a member array of a negative size at the
   member's line, refused where the body is made so that an instance that only a pointer names is never asked. Fixtures
   `test/cpp/run/lazyinst.cpp` and `test/cpp/ instfault_arrow.cpp`, `instfault_value.cpp`, `instfault_nested.cpp`,
-  `instfault_array.cpp`; `sizeof(*p)` over such an instance says the lowering's own words (Not done).
+  `instfault_array.cpp`; `sizeof(*p)` over such an instance says them too since 1.6.214.
 - AN `auto` UNDER A POINTER AT NAMESPACE SCOPE IS DEDUCED BEFORE THE INITIALIZER IS HELD TO THE TYPE (1.6.172;
   [dcl.type.auto.deduct]/4; `cpp_auto_early/4` in `cpp_vars/3`, `cpp_auto_ptrs_same/3`): `auto *p = &g;`, `const auto *p
   = &g;`, `auto **pp = &gp;`, `auto *const p = &g;`, a static one, `auto *p = arr;` and `auto *p = f;`, at file scope
@@ -12629,6 +12645,18 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   and before the error's other notes; a statement that depends on no parameter is the definition's, said once with no
   such note (`cpp_rc_ndsts/1`, `cpp_rc_def_mark/3`). A statement of which one part depends is said at the instance
   alone. (`J/instbody1.cpp`; 1.6.214)
+- WHAT A TEMPLATE'S ARGUMENTS MAKE NO MEMBER AND NO BASE IS THE INSTANCE'S FAULT (1.6.214; [temp.inst]/3, [class.mem.general]/3,
+  [class.derived.general]/2, [dcl.ref]/1, [dcl.array]/1, [dcl.fct]/11; `cpp_instance_faults/4`): `T a;` over void, over a class that is not
+  complete, an abstract one or a function's type, `T &r` over void, an array of references, `T f(T);` over an array or void, a bit-field
+  of a float, `struct A : T` over an int, a union or a final class, `mutable T` over a const, and `T::v`, `typename T::u` of a class with no such member
+  are clang++'s words at the member's line, each fault of the instance, and the first has `in instantiation of template class 'A<void>'
+  requested here` for each instance on the way (`'$cpp_ci'`, `dr_ci_notes/2`). They are asked of what an argument changed, before the instance
+  is registered; most built, or were another rule's word at the asking line. A use of such an instance says its faults once
+  (`ir_rc_inst_note/1`, `'$cpp_inst_said'`), and one that only a pointer names is never asked, as before. (`J` instfault; 1.6.214)
+- A CLASS TEMPLATE THAT NOTHING DEFINES (1.6.214; [temp.inst]/2; `cpp_undef_inst/1`, `cpp_undef_words/2`): each use that asks its instance complete -- an
+  object, a parameter, a result, a member, a base, a member access, a step, a subscript, `sizeof`, `new`, `delete`, a handler, a thrown value, a scope --
+  is `implicit instantiation of undefined template 'TF<int>'` with the note `template is declared here` at its last declaration. The
+  library's templates keep their road, a substitution failure among them. (`J` undeftmpl; 1.6.214)
 - A TEMPLATE'S ARGUMENTS ARE HELD TO ITS PARAMETERS ([temp.arg]/1; `cpp_targs_check/2`, `cpp_explicit_misfits/4`): too
   many or too few of a class template, a value for a type parameter and a type for a value's, with the note `template is
   declared here`; and a call's explicit arguments that no function template takes, `no matching function for call to`
@@ -26575,6 +26603,13 @@ in the first topic (The ccllib gate).
   `stop1.c` to `stop3.c`, `foldstop1.c`, `foldstop2.c`, `foldnote1.c`, `ctors1.c`, `ctors2.c`, `attrs1.c` to `attrs3.c`,
   `enumtd1.c` to `enumtd3.c`, `hdrerr1.c`, `cppitem1.cpp`, `cppitem2.cpp`, `cppstop1.cpp` to `cppstop7.cpp`,
   `cppns1.cpp` to `cppns3.cpp`. (1.6.196)
+- ONE WALK OF A STOP FOR C AND C++ (1.6.214; `dr_syn_walk/7`, `dr_syn_side/7`, `dr_syn_lang_words/2`): the forms of 1.6.86 to 1.6.204 were C's
+  alone, a third of them each with a guard; a C++ statement that stops has the same words now, but `expected unqualified-id` for C's `expected
+  identifier or '('`, and the literals that a name of the line's reach has (`dr_syn_reach/3`). A STATEMENT THAT NO FORM PUTS RIGHT IS LEFT OUT ALONE
+  (`ccl_rc_drop/3`): from the start of the statement that holds the stop to its `;`, a declaration's names poison, a condition a value that says
+  nothing, where the rest of the function's body went with it; a refusal that the reader throws at a line leaves the statement of that
+  line out (`ccl_rc_on_line/4`). A `for` whose parts have several stops says each. Of 142 statements that stop, each in a file of its own, C had 42 that were not
+  clang's and has 26, C++ 96 and has 28; 220 of the right ones are the fixtures `J` synwalk. (1.6.214)
 - THE PREPROCESSOR'S ERRORS GO ON (1.6.196; `pp_dir_refuse/2`, `pp_error_on/2`): an #error, a stray #else, a condition
   of no value, a malformed #define are each an error among the run's words, and the run goes on as clang's: the lines
   after an #error are read, a condition with an error is false, a macro whose text is none's is not defined. `#include
@@ -26623,6 +26658,15 @@ in the first topic (The ccllib gate).
   parts say nothing, the whole's error stands, and the parts are declared. A NAME THAT NOTHING DECLARES in a namespace-scope
   declaration that the desugaring refuses, `auto *v = nosuch;`, is said as a statement's is (`cpp_rc_undeclared/4`). `group207/R`
   autowhole. (1.6.209)
+- AN ERROR OF THE DESUGARING'S OWN HIDES NO OTHER (1.6.214; `cpp_rc_units_/4`): one that no words of clang's say left the unit as it was, and
+  every later error of the unit was lost with it; its item is left out as one of clang's is, and it is still said only where the unit has no error
+  of clang's. A class whose base is at fault stands without the base (`cpp_rc_variant_/5`), and a constructor's initializer that is refused is a
+  statement of its body. (1.6.214)
+- A CLOSURE'S BODY GOES ON AFTER AN ERROR (1.6.214; `cpp_rc_inst/2`'s `closure`): each statement of it that is refused says its words, and the
+  statement that the lambda stands in is right; the names that are no declarations stay poison in it. A CLOSURE WITH NO RESULT TYPE HAS ONE FOR ALL ITS
+  RETURNS ([expr.prim.lambda.closure]/4; `cpp_lam_deduced_now/1`): `return type 'double' must match previous return type 'int' when lambda expression has
+  unspecified explicit return type`; it built. The words of a block's class's member functions, which are lowered after the function that
+  holds the class, stand where a closure's do (`ir_warn_place/4`). (`J` lambody, localwords; 1.6.214)
 - THE NOTES OF AN ERROR ARE NO CONDITION OF IT (1.6.207; `cpp_rc_refused/5`): where `cpp_rc_cands/3` found no candidates it failed, and
   the statement's error was `not lowered yet: statement`. A PLAIN STRUCT BELOW C++20 GIVEN PARENTHESIZED VALUES notes its implicit
   copy, move and default constructors, as clang++ does, and a class's CONSTRUCTOR TEMPLATES are among its candidates, `candidate
@@ -29502,10 +29546,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A header
   of a library's path (/usr, /opt) that uses a macro of another library header which a third one or the file changed is read by
   itself, with the first value.
-- WHAT THE CHAIN OF 1.6.207 TO 1.6.209 SHOWED AND LEFT: a class's object for a constructor's parameter of another class,
-  `K k(t);`, has the error alone, with no note of the candidates where one of them asks a class, and among notes of one distance
-  the pointer that `&` would mend stands not first; a false static assertion in a class template's member has no `in instantiation
-  of template class` note.
 - THE PREPROCESSOR AND A STRAY CHARACTER, WHAT 1.6.204 LEAVES: `#pragma GCC dependency` says nothing of a file that is not there
   or newer; `#pragma STDC FP_CONTRACT ON x` and `#pragma GCC system_header x` nothing of the word past the line's end; the note of
   the macro that writes the name of a computed `#include` that finds no file is not said, nor `_Pragma("once")`'s; a stray
@@ -29799,9 +29839,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   operator+(S, S); ... t + s ... }` with `int operator+(a::S, b::S);` at file scope, clang++ says `invalid operands to
   binary expression`; braces for a class with a private or protected data member, which is no aggregate
   ([dcl.init.aggr]/1.2), are taken, where clang++ says `no matching constructor for initialization of 'P'`, and the
-  same words of a class with a virtual function come out one line late. INSTANCES: `sizeof(*p)` over an instance that
-  only a pointer names and whose body is refused says `not lowered yet: sizeof(...)`, where clang++ says the body's
-  fault. SYMBOLS: an unnamed namespace's functions and objects are external symbols with a tag of their unit
+  same words of a class with a virtual function come out one line late. SYMBOLS: an unnamed namespace's functions and objects are external symbols with a tag of their unit
   (`_GLOBAL__N_<tag>.f`), where clang++'s are internal Itanium names, and its inline namespace is not in them; the
   type information of a class whose key function another unit defines is weak in every unit, where clang++'s is the
   key unit's alone; the tables of classes that the unit does not use are in the IR's text; an internal constant or

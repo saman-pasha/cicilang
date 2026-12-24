@@ -211,3 +211,6 @@ synwalk|w|synwalk3.c|-ferror-limit=0
 synwalk|w|synwalk1.cpp|-ferror-limit=0
 synwalk|w|synwalk2.cpp|-ferror-limit=0
 synwalk|w|synwalk3.cpp|-ferror-limit=0
+incuse|w|incuse3.cpp|
+membound|w|membound1.c|
+membound|w|membound1.cpp|
