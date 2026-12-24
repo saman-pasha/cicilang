@@ -511,7 +511,7 @@ cpp_implicit_temp(T, C, A, E) :- cpp_temporary(T, C, [A], E).
 cpp_no_init_ctor(L, I, T, C, [A], _) :- I \= ctor(_), I \= init(_), I \== none, nb_getval('$cpp_in_lib', no), cpp_arg_words(A, AS), !, ir_type_aka(T, TS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse(L, W).
 cpp_no_init_ctor(L, _, _, C, As, NA) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_constructor(C, NA), Ns, W), cpp_refuse(L, W).
 %% an argument's type in clang++'s words: a string literal's is its array, `const char[2]', and a null pointer's `std::nullptr_t'
-cpp_arg_words(A, S) :- ( cpp_string_literal(A, T) -> true ; catch(cpp_arg_type(A, T0), _, fail), T0 \== unknown, \+ cpp_auto_result(T0), ccl_unref(T0, T) ), cpp_null_aka(T, S), atom(S), !.
+cpp_arg_words(A, S) :- ( cpp_string_literal(A, T) -> true ; cpp_src_asked(A, T) -> true ; catch(cpp_arg_type(A, T0), _, fail), T0 \== unknown, \+ cpp_auto_result(T0), ccl_unref(T0, T) ), cpp_null_aka(T, S), atom(S), !.
 %% A BRACED LIST'S ITEM THAT NARROWS TO ITS CONSTRUCTOR'S PARAMETER (1.6.196; [dcl.init.list]/3.7 and /7): `Q q{303};', a global's and
 %% `new Q{303}' over `Q(signed char)' were taken, with a warning, where clang++ says `constant expression evaluates to 303 which
 %% cannot be narrowed to type 'signed char''. The caller names the class of the list that it hands to the constructor
@@ -821,6 +821,7 @@ cpp_aggregate_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor
 %% y; }' with `Y(int j) : v(j * 10)' stored the 2 into y's bytes, a SILENT WRONG ANSWER, and an empty Y was `excess elements
 %% in struct initializer'. A temporary's road asked this already (cpp_temporary/4)
 cpp_agg_member_constructs(C) :- cpp_aggregate_class(C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_elem_class(MT, MC), ( cpp_has_ctors(MC) -> true ; cpp_dtor(MC, _) -> true ; cpp_agg_member_constructs(MC) ), !.   % at any depth, and one that is destroyed (1.6.196)
+cpp_agg_member_constructs(C) :- cpp_aggregate_class(C), cpp_direct_bases(C, Bs), member(B, Bs), atom(B), ( cpp_has_ctors(B) -> true ; cpp_dtor(B, _) -> true ; cpp_agg_member_constructs(B) ), !.   % ... and a base of it, where no default constructor of the class's own says so (1.6.214): `M m{{}, {3}};' over `struct M : B, A { int z = 3; };', B's constructor not run and z zero
 %% an array's element that its initializer makes: a class with constructors, one with a destructor, and an aggregate that holds a member which
 %% constructs (1.6.196): `A a[2] = {{5}, {"z"}};' over `struct A { W w; int k = 4; };' and a W of `W(long)' and `W(const char *)' took the items' bytes --
 %% W's constructor never run, the literal's address in the long, k zero -- with no word
@@ -829,6 +830,7 @@ cpp_implicit_ctor_needed(C) :- cpp_class(C, cls(B, Data, Ms, _, Defaults, _)), (
     ( Defaults \== [] ; B \== none, cpp_has_ctors(B) ; cpp_extra_made(C) ; cpp_has_table(C) ; '$cpp_vb_holder'(C, _) ; member(member(MT, _, _), Data), cpp_elem_class(MT, MC), cpp_has_ctors(MC) ; member(member(base(_, [union(anon, Ns)]), _, _), Data), memberchk(default_init(_, _), Ns) ), !,   % ... an anonymous union's default member initializer among them (1.6.55)
     cpp_members_default(Data, Defaults),
     \+ ( B \== none, \+ cpp_abstract_vbase(C, B), cpp_no_default_ctor(B) ),                     % ... and a BASE with no default constructor deletes it too ([class.default.ctor]/2): made, its body would refuse the base (0.112)
+    \+ ( cpp_extra_slots(C, ESs), member(E-_, ESs), \+ '$cpp_lvb'(C, E, _), cpp_no_default_ctor(E) ),   % ... a LATER base too (1.6.214): made, `struct M : B, A { using A::A; };' over `A(int)' alone was refused at its line
     \+ ( \+ cpp_abstract_class(C), cpp_vbases_of(C, Vs), member(V, Vs), atom(V), V \== B, cpp_no_default_ctor(V) ).   % ... and so does a VIRTUAL BASE, an indirect one too, which the complete object constructs (1.6.62): made, its body refused it, `base_constructor('A')' at the class's line
 %% ... over a later base of the program that constructs (1.6.196; [class.default.ctor]/3): `struct A : P, Z { int a; };' over `Z() : z(3)' made none, and z was the stack's
 cpp_extra_made(C) :- cpp_extra_slots(C, ESs), member(E-_, ESs), \+ cpp_lib_class(E), \+ '$cpp_lvb'(C, E, _), cpp_has_ctors(E), !, \+ ( member(E1-_, ESs), \+ '$cpp_lvb'(C, E1, _), cpp_no_default_ctor(E1) ).
@@ -836,6 +838,7 @@ cpp_extra_made(C) :- cpp_extra_slots(C, ESs), member(E-_, ESs), \+ cpp_lib_class
 %% the class stays the AGGREGATE it was written as -- libc++'s `__in_out_result' holds an `ostreambuf_iterator',
 %% which takes a stream, and is built `return { a, b }'; making the implicit constructor refused the whole class
 %% (member_not_constructed). The test asks no constructor to be emitted: a zero-argument one declared, or none at all.
+cpp_default_parts(C) :- cpp_class(C, cls(B, Data, _, _, Defaults, _)), ( cpp_lib_class(C) -> cpp_members_default(Data, Defaults), \+ ( B \== none, cpp_no_default_ctor(B) ) ; true ).   % a class of the program is asked at its use (cpp_default_fault/2)
 cpp_members_default([], _).
 cpp_members_default([member(MT, N, _)|Ds], Defs) :-
     ( memberchk(N-_, Defs) -> true ; cpp_elem_class(MT, MC), cpp_has_ctors(MC) -> cpp_default_ctor_exists(MC) ; true ),   % an array's element's class too (1.6.69): `struct H { M a[2]; };' over `M(int)' was `member_not_constructed('M', 0)' at its definition, which clang++ takes where nothing default-constructs H
@@ -1073,14 +1076,17 @@ cpp_cand_verdict(cand(P, _, _, _, explicit_true), I, copy, _, _, k(3, 0, 0, I), 
 cpp_cand_verdict(cand(_, _, Ps, V, K), _, copy, _, As, none, none) :- K \== fn, cpp_required(Ps, Min), length(Ps, Max), length(As, N), ( N < Min -> true ; N > Max, V \== true ), !.   % a converting constructor takes one argument: another count is no candidate of a copy-initialization
 cpp_cand_verdict(cand(P, W, Ps, V, _), I0, _, _, As, k(4, D, S, I), n(P, [W, ' not viable: ', T])) :- cpp_required(Ps, Min), length(Ps, Max), length(As, N),
     ( N < Min -> S = 1 ; N > Max, V \== true -> S = 0 ), !, D is abs(Max - N), ( P = class(_) -> I is I0 + 1000 ; I = I0 ), cpp_cand_count(Ps, Min, Max, V, N, T).   % the implicit constructors after the written ones, which clang adds first
-cpp_cand_verdict(cand(P, W, Ps, _, K), I, Mode, C, As, k(1, F, 0, I), n(P, [W, ' not viable: ', T])) :- cpp_cand_bad(Ps, As, 1, Mode, C, K, T, F).
+cpp_cand_verdict(cand(P, W, Ps, _, K), I, Mode, C, As, k(1, F, 0, I), n(P, [W, ' not viable: ', T])) :- cpp_cand_bad(Ps, As, 1, Mode, C, K, T0, F), ( P = class(D), cpp_cand_bare(D, T0, T1) -> T = T1 ; T = T0 ).
+%% ... an implicit member's parameter by the class's own name, with no scope, `const In &' of S's nested In and of a namespace's (1.6.214), as clang++ writes it
+cpp_cand_bare(C, T0, T) :- ir_type_aka(base([], [typedef(C)]), S), atom(S), ( sub_atom(S, B, _, _, '<') -> true ; atom_length(S, B) ), findall(I, ( sub_atom(S, I, 2, _, '::'), I < B ), Is), Is \== [], last(Is, I1), I2 is I1 + 2, sub_atom(S, I2, _, 0, N),
+    member(Q, ['', 'const ']), atomic_list_concat([' to \'', Q, S], X), sub_atom(T0, B0, _, A0, X), !, sub_atom(T0, 0, B0, _, H), sub_atom(T0, _, A0, 0, R), atomic_list_concat([H, ' to \'', Q, N, R], T).
 cpp_cand_count(Ps, Min, Max, V, N, T) :- ( N < Min, ( Min \== Max ; V == true ) -> A = 'requires at least', K = Min ; N < Min -> A = requires, K = Min ; Min \== Max -> A = 'requires at most', K = Max ; A = requires, K = Max ),
     (   K =:= 1, Ps = [P1|_], P1 =.. [param, _, PN|_], atom(PN), PN \== anon, PN \== none, \+ sub_atom(PN, 0, 1, _, '$')
     ->  ( A == requires -> A1 = 'requires single' ; A == 'requires at most' -> A1 = 'allows at most single' ; A1 = A ), ( N =:= 0 -> G = no ; G = N ), atomic_list_concat([A1, ' argument ''', PN, ''', but ', G, ' arguments were provided'], T)
     ;   ( K =:= 1 -> S = argument ; S = arguments ), ( N =:= 1 -> G = '1 was' ; atomic_list_concat([N, ' were'], G) ), atomic_list_concat([A, ' ', K, ' ', S, ', but ', G, ' provided'], T) ).
 %% the first argument that its parameter does not take, clang's words of why, and whether a `&' or a `*' mends it
-cpp_cand_bad([P|Ps], [A|As], I, Mode, C, K, T, F) :- cpp_param_type_of(P, PT0), ( C == none -> PT = PT0 ; catch(cpp_in_class(C, cpp_type(PT0, PT)), _, fail) -> true ; PT = PT0 ),
-    (   cpp_cand_arg(Mode, K, PT, A, W0, F0) -> cpp_ordinal(I, O), ( W0 = known(X, Y, Z), cpp_cand_incomplete(A) -> W1 = incomplete(X, Y, Z) ; W1 = W0 ), cpp_cand_words(W1, O, T), F = F0
+cpp_cand_bad([P|Ps], [A|As], I, Mode, C, K, T, F) :- cpp_param_type_of(P, PT0), ( catch(cpp_in_class(C, cpp_type(PT0, PT)), _, fail) -> true ; PT = PT0 ),   % a free function's too (1.6.214): `S::vt *' was a term where its text stands
+    (   cpp_src_words(cpp_cand_arg(Mode, K, PT, A, W0, F0)) -> cpp_ordinal(I, O), ( W0 = known(X, Y0, Z) -> ( cpp_src_shown(PT0, C, Y0, Y) -> true ; Y = Y0 ), ( cpp_cand_incomplete(A) -> W1 = incomplete(X, Y, Z) ; W1 = known(X, Y, Z) ) ; W1 = W0 ), cpp_cand_words(W1, O, T), F = F0
     ;   I1 is I + 1, cpp_cand_bad(Ps, As, I1, Mode, C, K, T, F) ).
 cpp_cand_words(known(A, B, Fix), O, T) :- !, atomic_list_concat(['no known conversion from ''', A, ''' to ''', B, ''' for ', O, ' argument', Fix], T).
 cpp_cand_words(incomplete(A, B, Fix), O, T) :- !, atomic_list_concat(['cannot convert argument of incomplete type ''', A, ''' to ''', B, ''' for ', O, ' argument', Fix], T).
@@ -1153,7 +1159,7 @@ cpp_ctor_tmpl_explicits(C, As, Ts) :- findall(TPs-M, ( '$cpp_mt'(C, ctor, TPs, M
 %% base's pointer for a derived class's, `Cp c(5);' of an rvalue for an `int &', `Dt e(&ip);' of an `int **' and `Plain p = t;' over
 %% `Plain(Mid)' and `Mid(Tag)', two conversions, took the constructor of the count, and the value was built wrong with no word. A class
 %% with a constructor template is asked not
-cpp_ctor_none(Mode, C, As) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ cpp_aggregate_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), \+ ( As = [A0], ( A0 = move(A1) -> true ; A1 = A0 ), cpp_class_of_type_of(A1, D), ( D == C ; cpp_derives(D, C) ) ), catch(cpp_ctor_cands(C, Cands), _, fail), Cands \== [],   % the class's own value is its copy's, whose rules are others
+cpp_ctor_none(Mode, C, As) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ cpp_aggregate_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), \+ ( As == [], '$cpp_default_ctor'(C) ), \+ ( As = [A0], ( A0 = move(A1) -> true ; A1 = A0 ), cpp_class_of_type_of(A1, D), ( D == C ; cpp_derives(D, C) ) ), catch(cpp_ctor_cands(C, Cands), _, fail), Cands \== [],   % the class's own value is its copy's, whose rules are others
     \+ ( member(Cd, Cands), \+ catch(cpp_cand_verdict(Cd, 1, Mode, C, As, _, _), _, fail) ).
 %% a function's overloads by its name, each at its line ('$cpp_fn_at'/4, the program's file), and a class's member functions of a name
 cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L), 'candidate function', Ps, V, fn), cpp_fn_cand(F, L, Ps, V), Cs), Cs \== [] -> cpp_cand_notes(call, none, Cs, As, Ns) ; Ns = [] ).

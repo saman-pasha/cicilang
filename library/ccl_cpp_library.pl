@@ -562,7 +562,8 @@ cpp_global_var(N, N) :- atom(N), catch('$cpp_ns_own'(N), _, fail), ccl_gdeclared
 cpp_callable_global(F, Name, C) :- atom(F), \+ cpp_local(F),
     ( cpp_global_var(F, Name) -> true ; ccl_gdeclared(F, T0), \+ T0 = fn(_, _, _) -> Name = F ),
     ccl_type_of(id(Name), T), T \== unknown, cpp_class_of_type(T, C), cpp_has_member(C, operator('()')), !.
-cpp_object_call(Name, C, As, call(id(MN), [Obj|As2])) :- cpp_method_on(id(Name), C, operator('()'), As, MN, _), cpp_fill_defaults(MN, As, As1), cpp_object_lref_check(C, MN, As1), cpp_ref_args_of(MN, As1, As2), cpp_object_arg(MN, addr(id(Name)), Obj).   % 1.6.56's rule of its references (cpp_object_lref_check/3)
+cpp_object_call(Name, C, As, call(id(MN), [Obj|As2])) :- cpp_method_on(id(Name), C, operator('()'), As, MN, _), !, cpp_fill_defaults(MN, As, As1), cpp_object_lref_check(id(Name), C, MN, As), cpp_ref_args_of(MN, As1, As2), cpp_object_arg(MN, addr(id(Name)), Obj).   % 1.6.56's rule of its references (cpp_object_lref_check/3)
+cpp_object_call(Name, _, As, _) :- cpp_object_call_words(id(Name), As, W), cpp_refuse_prog(W).   % none takes the call (1.6.214): `gd("z")' over a base's operator()(int) was `not lowered yet: phase(desugaring)'
 %% a lazy class: registered, its struct emitted, its members emitted as they are first used (the standard's rule for a
 %% template's members; a library class's methods are hundreds, a program uses three)
 cpp_lazy_class(_, _, _, _, none) :- !.                                                   % `class bad_alloc;': nothing to register or emit

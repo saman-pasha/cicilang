@@ -216,7 +216,7 @@ cpp_dbg_op_spell(W, S) :- atom_concat('operator_', W, S).
 %% written, a template instance's its pattern's -- set around each body's walk (cpp_with_fsig/2) and spelled only where a
 %% name is used. A type is spelled as written; a template's bound argument as clang prints a canonical type, through its
 %% namespaces (an inline one left out) and with its class template's defaulted arguments left out.
-cpp_with_fsig(S, Goal) :- ( nb_current('$cpp_fsig', S0) -> true ; S0 = none ), ( nb_current('$cpp_dflt_site', D0) -> true ; D0 = none ),
+cpp_with_fsig(S, Goal) :- ( S = fsig(_, CS, _, _, PsS, _, _, _) -> cpp_src_note_params(CS, PsS) ; true ), ( nb_current('$cpp_fsig', S0) -> true ; S0 = none ), ( nb_current('$cpp_dflt_site', D0) -> true ; D0 = none ),
     cpp_lconsts_now(LC0), ( nb_current('$cpp_slk_n', SK0) -> true ; SK0 = [] ), nb_setval('$cpp_slk_n', []),   % the walk's static locals, counted from its first (cpp_static_id/4)
     nb_setval('$cpp_fsig', S), nb_setval('$cpp_dflt_site', none),                   % a body's own calls are their own places
     ( catch(Goal, E, ( cpp_fsig_back(S0, D0, LC0, SK0), throw(E) )) -> cpp_fsig_back(S0, D0, LC0, SK0)

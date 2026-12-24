@@ -319,6 +319,7 @@ cpp_register_class__(K, L, C, Bases, Ms00) :-                                   
     cpp_selected_dtor(C, Ms0, Ms, MsD),                                                          % of its prospective destructors, the one whose constraints hold (0.201)
     ( cpp_in_class(C, cpp_register_class_(K, L, C, Bases, MsD)) -> true ; cpp_refuse(L, class_not_registered(C)) ),   % its own typedefs resolve its members' types
     ( DReq == none -> true ; cpp_method_viable(C, DReq, []) -> ( '$cpp_default_ctor'(C) -> true ; assertz('$cpp_default_ctor'(C)) ) ; cpp_trace(default_ctor_unmet(C)) ),
+    ( cpp_declares_no_ctor(Ms00), \+ cpp_declares_no_ctor(Ms0), \+ '$cpp_default_ctor'(C), cpp_default_parts(C) -> assertz('$cpp_default_ctor'(C)) ; true ),   % the implicit one beside the inherited (1.6.214)
     ( '$cpp_inst'(C, _) -> true ; cpp_member_asserts(C, Ms00) ),                                 % its static assertions, in its words (0.205); an instance's once it is complete (cpp_instance_body_/4, 0.221)
     cpp_nested_classes(L, C, Ms).                                                                % then the nested classes themselves, the enclosing one registered so its own name resolves inside them
 %% A STATIC ASSERTION AMONG A CLASS'S MEMBERS ([class.mem]/1, [dcl.pre]/10; 0.205) is checked once the class is registered, in
@@ -364,19 +365,28 @@ cpp_deleted_member(ctor(_, Qs, Ps, _, B), '$ctor', Qs, Ps, Why) :- ccl_deleted_b
 %% and move constructors are not inherited (C++11 [class.inhctor]). libc++'s tree writes its node destructor as
 %% `struct __generic_container_node_destructor<__tree_node<...>, _Alloc> : __tree_node_destructor<_Alloc> { using
 %% __tree_node_destructor<_Alloc>::__tree_node_destructor; };', and `_Dp(__na, true)' found no constructor.
-cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
-    member(using(_, name(U)), Ms0), cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( cpp_own_name(Base, N) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
-    cpp_class(Base, cls(_, _, BMs, _, _, _)),
-    findall(ctor(L, Qs, Ps1, [init(Base, Args)], block([])),
-            ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0), \+ cpp_own_hides_ctor(Ms0, Base, Ps0),
-              cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Ids)), cpp_inh_args(Ps1, Ids, [], Args), cpp_inh_quals(Qs0, Qs) ),
-            Ctors),
-    findall(template(L, TPs, ctor(L, Qs, Ps1, [init(Base, Args)], block([]))),                                   % ... AND THE BASE'S CONSTRUCTOR TEMPLATES ([namespace.udecl]): optional's storage chain inherits, level by level, `template <class... _Args> __optional_destruct_base(in_place_t, _Args &&...)', and without them `optional(_Up &&)' found no base constructor
-            ( member(template(_, TPs, ctor(_, Qs0, Ps0, _, Body)), BMs), \+ ccl_deleted_body(Body, _),
-              cpp_named_params_t(Ps0, 1, Ps1, Ids), cpp_tparam_names(TPs, TNs), cpp_inh_args(Ps1, Ids, TNs, Args), cpp_inh_quals(Qs0, Qs) ),
-            TCtors),
-    append(Ms0, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
+%% ... OF EACH BASE THAT A USING-DECLARATION NAMES SO, IN A CLASS OF SEVERAL TOO, AND BY A TEMPLATE'S PARAMETER (1.6.214; [class.qual]/2.2: the last name
+%% of the path written twice): `struct M : A, B { using A::A; };', `template <class T> struct X : T { using T::T; };' and `struct V : Ts... { using
+%% Ts::Ts...; };' inherited none, and `M m(3);' was `no matching constructor for initialization of 'M''
+cpp_inherit_ctors(L, Bases, Ms0, Ms) :-
+    findall(Base, ( member(using(_, name(U)), Ms0), cpp_ctor_using(U, Bases, Ms0, Base) ), Bs0), Bs0 \== [], !, cpp_dedupe(Bs0, Bs),
+    findall(M, ( member(Base, Bs), cpp_class(Base, cls(_, _, BMs, _, _, _)), cpp_inherited_ctor(L, Ms0, Base, BMs, M) ), Ctors),
+    append(Ms0, Ctors, Ms), length(Ctors, NC), cpp_trace(inherit(Bs, NC)).
 cpp_inherit_ctors(_, _, Ms, Ms).
+%% the base whose constructors a using-declaration names: `using __base::__base;' through the class's own alias (optional's storage chain); `using
+%% __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100); a
+%% template's parameter, whose substitution leaves the name `$base_ctor' (cpp_subst_elems/3); and among several bases the one that the path names
+cpp_ctor_using(U, Bases, Ms0, Base) :- cpp_using_last(U, N), atom(N), member(base(_, B0), Bases), catch(cpp_base_name(B0, Base), _, fail),
+    ( N == '$base_ctor' -> true ; cpp_own_name(Base, N) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ),
+    ( Bases = [_] -> true ; U = scoped(Path, _), last(Path, Q), ( catch(cpp_base_name(Q, QB), _, fail), QB == Base -> true ; atom(Q), cpp_alias_names_base(Ms0, Q, Base) ) ), !.
+cpp_inherited_ctor(L, Ms0, Base, BMs, ctor(L, Qs, Ps1, [init(Base, Args)], block([]))) :-
+    member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0), \+ cpp_own_hides_ctor(Ms0, Base, Ps0), \+ ( Ps0 == [], cpp_declares_no_ctor(Ms0) ),
+    cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Ids)), cpp_inh_args(Ps1, Ids, [], Args), cpp_inh_quals(Qs0, Qs).
+%% ... AND THE BASE'S CONSTRUCTOR TEMPLATES ([namespace.udecl]): optional's storage chain inherits, level by level, `template <class... _Args>
+%% __optional_destruct_base(in_place_t, _Args &&...)', and without them `optional(_Up &&)' found no base constructor
+cpp_inherited_ctor(L, _, Base, BMs, template(L, TPs, ctor(L, Qs, Ps1, [init(Base, Args)], block([])))) :-
+    member(template(_, TPs, ctor(_, Qs0, Ps0, _, Body)), BMs), \+ ccl_deleted_body(Body, _),
+    cpp_named_params_t(Ps0, 1, Ps1, Ids), cpp_tparam_names(TPs, TNs), cpp_inh_args(Ps1, Ids, TNs, Args), cpp_inh_quals(Qs0, Qs).
 %% EACH ARGUMENT IS HANDED ON AS IT CAME ([class.inhctor.init]/1: the base's constructor is called with the arguments themselves; group F): a
 %% parameter that is an rvalue reference, a pack of forwarding references among them, was handed as the lvalue that its name is, so libc++'s
 %% optional, whose storage inherits its constructors three levels deep, copied where clang++ moves, and a type of no copy was refused. A name of a
@@ -390,6 +400,10 @@ cpp_inh_arg(base(Q, [typedef(P)]), I, TNs, ccast(static, rref([], base(Q, [typed
 cpp_inh_arg(base(_, [typedef(P)]), I, _, move(I)) :- atom(P), cpp_class(P, _), !.
 cpp_inh_arg(_, I, _, I).
 %% ... NOT ONE OF THE PARAMETERS OF A CONSTRUCTOR THAT THE CLASS DECLARES (1.6.196; [namespace.udecl]/14): `struct R : S { R() : S(1) {} using S::S; };' over `S() {}' made two `R()', an `invalid redefinition'
+%% ... AND A BASE'S DEFAULT CONSTRUCTOR ONLY WHERE THE CLASS DECLARES CONSTRUCTORS OF ITS OWN AND NONE OF THEM IS THE DEFAULT ONE (1.6.214; [namespace.udecl]/16,
+%% [class.default.ctor]/1): a class that declares none keeps its implicit default constructor beside the inherited ones, the record's mark of it as of a `C() = default' one.
+%% `struct Q : P { using P::P; };' over `P() = default' and `P(int)' had none, and `Q q;' was `no matching constructor for initialization of 'Q''
+cpp_declares_no_ctor(Ms) :- \+ ( member(M, Ms), nonvar(M), ( M = ctor(_, _, _, _, _) -> true ; M = template(_, _, ctor(_, _, _, _, _)) ) ).
 cpp_own_hides_ctor(Ms, Base, Ps) :- member(ctor(_, _, Ps1, _, _), Ms), length(Ps, N), length(Ps1, N), catch(( cpp_in_class(Base, cpp_redef_sig(Ps, false, S)), cpp_redef_sig(Ps1, false, S) ), _, fail), !.
 %% ... EACH MARKED `inherited' AMONG ITS QUALIFIERS (1.6.65; [namespace.udecl]/16, [class.default.ctor]/1): an inherited constructor is no
 %% constructor that the class declares, so the class keeps its implicit default constructor, and one that a part of the class

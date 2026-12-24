@@ -72,6 +72,7 @@ cpp_trait_n('__is_same_as', A, [B], V) :- !, ( cpp_same_type(A, B) -> V = true ;
 %% traits, which only libc++'s no-exceptions configuration could take: its exceptions configuration asks them in
 %% `std::move_if_noexcept', and a vector grows by COPYING an element whose move constructor may throw where it has a copy.
 cpp_nothrow_q(G) :- catch(once(G), error(not_lowered(_), _), true).   % a refusal met while asking: the plain trait's answer, as before
+cpp_nothrow_ctor(T0, Args) :- catch(ccl_resolve_type(T0, arr(_, E)), _, fail), !, cpp_nothrow_ctor(E, Args).   % an array's elements' (1.6.214)
 cpp_nothrow_ctor(T0, Args) :- ccl_unref(T0, T1), ( cpp_class_of_type(T1, C) -> cpp_nothrow_ctor_c(C, Args) ; true ).
 cpp_nothrow_ctor_c(C, [F0]) :- ccl_unref(F0, F1), cpp_class_of_type(F1, C), !, ( F0 = ref(_, _) -> K = ref ; K = rref ), cpp_nothrow_copy(C, K).
 cpp_nothrow_ctor_c(C, []) :- !, cpp_nothrow_default(C).
@@ -127,8 +128,13 @@ cpp_base_of(B, D) :- \+ cpp_class_of_type(B, _), \+ cpp_class_of_type(D, _), ccl
 cpp_derives(C, C) :- !.
 cpp_derives(D, C) :- ( cpp_base_scope(D, B) ; catch('$cpp_base_slot'(D, B, _), _, fail) ; cpp_class_l(D, cls(B, _, _, _, _)), B \== none ), cpp_derives(B, C), !.   % ... the first base too, virtual or not (the dynamic_cast clause of 0.108, once a second definition of this name; one predicate since 0.112)
 cpp_constructible(T, Args) :- Args = [_|_], ccl_std_at_least(20), cpp_agg_constructible(T, Args), !.   % AN AGGREGATE FROM VALUES, from C++20 on (0.197), below
+%% ... OF NOTHING: an array by its element, a class of the program or a plain struct whose default constructor or destructor is not there made not (1.6.214;
+%% [meta.unary.prop]/8, `T t();' well-formed, the destruction among it): `is_default_constructible_v' of an `N[2]' over `N(int)' alone, of a `struct { int &r; }' and of a
+%% class that inherits `N(int)' and nothing else was 1
+cpp_constructible(T, []) :- catch(ccl_resolve_type(T, arr(N, E)), _, fail), !, N \== none, cpp_constructible(E, []).
 cpp_constructible(T, []) :- !, \+ T = ref(_, _), \+ T = rref(_, _), ccl_unref(T, T1),   % no reference is made of nothing (1.6.196)
-    ( cpp_class_of_type(T1, C) -> ( \+ cpp_has_ctors(C) -> true ; cpp_ctor_arity_fits(C, 0) -> true ; cpp_implicit_ctor_needed(C) -> true ; cpp_trivial_default(C) )   % `allocator() = default' is dropped as the implicit one: still default-constructible -- AND SO IS A CLASS WHOSE IMPLICIT DEFAULT CONSTRUCTOR IS MADE (cpp_implicit_ctor_needed): libc++ 18's `allocator<T> : private __non_trivial_if<...>' has `allocator() = default' over a base with a constructor, so the implicit one constructs that base and is no trivial default; answered 0, `is_default_constructible<allocator<...>>' rejected `__compressed_pair''s only default constructor (a template guarded by it), and the tree's `__pair1_' was left to an implicit constructor that did not exist
+    \+ cpp_part_default_gone(T1, none, member(_)), \+ ( cpp_part_class(T1, C1), cpp_dtor_fault(C1, _) ),
+    ( cpp_class_of_type(T1, C) -> ( \+ cpp_has_ctors(C) -> true ; cpp_ctor_arity_fits(C, 0), cpp_default_ctor_exists(C) -> true ; cpp_implicit_ctor_needed(C) -> true ; cpp_trivial_default(C) )   % `allocator() = default' is dropped as the implicit one: still default-constructible -- AND SO IS A CLASS WHOSE IMPLICIT DEFAULT CONSTRUCTOR IS MADE (cpp_implicit_ctor_needed): libc++ 18's `allocator<T> : private __non_trivial_if<...>' has `allocator() = default' over a base with a constructor, so the implicit one constructs that base and is no trivial default; answered 0, `is_default_constructible<allocator<...>>' rejected `__compressed_pair''s only default constructor (a template guarded by it), and the tree's `__pair1_' was left to an implicit constructor that did not exist
     ; \+ ccl_resolve_type(T1, base(_, [void])) ).
 %% ... AND FROM VALUES ([dcl.init], [over.match.ctor]; 0.200): a reference binds as [dcl.init.ref] has it (cpp_ref_constructible/3); a
 %% class from its own value, or a derived one's, takes its copy or its move where the one chosen is there and not deleted
@@ -202,8 +208,10 @@ cpp_class_constructible(C, T1, [F]) :- cpp_value_cat(F, _, X), cpp_class_of_type
 %% from them, its defaults binding and its constraints and requires-clause holding, and whose substituted parameters take them
 %% (a pack the rest, as before); and no constructor declared deleted takes them exactly
 cpp_ctor_takes(C, Args) :- \+ cpp_deleted_takes(C, Args), length(Args, N),
-    (   cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, I, _), Ms), \+ cpp_ctor_gone(C, I), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any -> true ; N =< Max ), cpp_params_take(C, Ps, Args) -> true
+    (   cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs0, Ps, I, _), Ms), \+ cpp_ctor_gone(C, I), \+ cpp_inherited_ctor_gone(C, Qs0, I), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any -> true ; N =< Max ), cpp_params_take(C, Ps, Args) -> true
     ;   '$cpp_mt'(C, ctor, TPs, ctor(_, Qs, Ps, _, _)), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any -> true ; N =< Max ), cpp_tmpl_takes(user, C, TPs, Qs, Ps, Args) -> true ).
+%% an inherited one that a part of the class leaves uninitialized is deleted ([class.inhctor.init]/1; 1.6.214), no constructor for the traits either
+cpp_inherited_ctor_gone(C, Qs, [init(Base, As)|Is]) :- memberchk(inherited, Qs), atom(C), \+ cpp_lib_class(C), cpp_class(C, cls(B, _, _, _, _, _)), catch(cpp_ctor_part_fault(C, B, [init(Base, As)|Is], _), _, fail), !.
 %% a defaulted copy or move that the class's parts delete is gone: the copy no candidate, the move none ([over.match.funcs]/8)
 cpp_ctor_gone(C, memberwise(_, copy)) :- \+ cpp_special_there(C, copy).
 cpp_ctor_gone(C, memberwise(_, move)) :- \+ cpp_move_kind(C, ok).
@@ -410,7 +418,7 @@ cpp_special(Op, T0, R) :- cpp_type(T0, T1), ccl_resolve_type(T1, T),
     ;   R = triv ).
 cpp_special_class(Op, C, R) :- memberchk(Op-K, [copy-copy_ctor, move-move_ctor, copy_assign-copy_assign, move_assign-move_assign, dtor-dtor, default-default]),
     (   K \== default, cpp_sdecl(C, K, B) -> ( B == delete -> R = gone ; B == default -> cpp_special_parts(Op, C, R) ; R = user )
-    ;   Op == default -> ( cpp_implicit_ctor_needed(C) -> R = user ; cpp_trivial_default(C) -> cpp_special_parts(Op, C, R) ; R = user )
+    ;   Op == default -> ( cpp_class(C, cls(_, _, Ms, _, [], _)), ( '$cpp_default_ctor'(C) -> true ; cpp_declares_no_ctor(Ms), \+ '$cpp_mt'(C, ctor, _, _) ) -> cpp_special_parts(Op, C, R) ; R = user )   % the implicit one and the defaulted by the parts, a default member initializer none (1.6.214)
     ;   Op == move -> ( cpp_special_undeclared(C, [copy_ctor, copy_assign, move_assign, dtor]) -> cpp_special_parts(Op, C, R) ; cpp_special_class(copy, C, R) )
     ;   Op == move_assign -> ( cpp_special_undeclared(C, [copy_ctor, copy_assign, move_ctor, dtor]) -> cpp_special_parts(Op, C, R) ; cpp_special_class(copy_assign, C, R) )
     ;   memberchk(Op, [copy, copy_assign]), ( cpp_sdecl(C, move_ctor, _) ; cpp_sdecl(C, move_assign, _) ) -> R = gone
