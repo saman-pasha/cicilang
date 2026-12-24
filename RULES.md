@@ -15442,6 +15442,13 @@ is in `test/cpp/run/`.
   `cpp_static_enum_type/3`): over `static constexpr E k = E::a;` the read was an int, so that `f(S::k)` beside
   `f(int)` and `f(E)` called the first, with no word, and `return S::k;` for an `E` was refused. A `using enum E;` in
   a class gives such constants. Fixture `statenum1.cpp`. (1.6.214)
+- AN ARRAY BOUND TO A REFERENCE TO A POINTER BINDS THE TEMPORARY POINTER THAT IT DECAYS TO ([dcl.init.ref]/5.4;
+  `ir_ref_to/3`, `ir_array_designator/1`): `int *const &p = a;`, `f(a)` for an `int *const &` or an `int *&&` read the
+  array's first bytes as the pointer, with no word. Fixture `refarr1.cpp`. A REFERENCE MEMBER THAT A CONSTRUCTOR BINDS
+  TO SUCH A TEMPORARY, TO A SCALAR'S VALUE OR TO AN OBJECT OF ANOTHER SCALAR TYPE IS REFUSED ([class.base.init]/8;
+  `cpp_ref_member_temps/4`, `cpp_ref_scalar_temp/2`, `cpp_ref_decayed/2`): `: r(x + 1)`, `: r(f())` and `: l(i)` of a
+  `const long &l` over an int were taken, the member read a stack that had ended; with the note `reference member
+  declared here`. Fixture `refmemtemp1.cpp`. (1.6.214)
 - A REFERENCE DECLARED WITH NO INITIALIZER IS REFUSED BY THAT ([dcl.init.ref]/3; the first clause of
   `cpp_explicit_vars/4`): `int &rr;` in a block had another refusal's words; `declaration of reference variable 'rr'
   requires an initializer`; an extern's is taken. Fixture `refnoinit1.cpp`. A NOTE AT A NAME'S DECLARATION PASSES `=

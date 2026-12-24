@@ -637,3 +637,5 @@ cerange|r|cerange2.cpp|
 constlit|w|constlit1.cpp|
 constlit|w|constlit2.c|
 statenum|r|statenum1.cpp|-std=c++20
+refarr|r|refarr1.cpp|
+refmemtemp|w|refmemtemp1.cpp|
