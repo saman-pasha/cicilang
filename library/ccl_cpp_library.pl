@@ -485,17 +485,22 @@ cpp_fspec_item(declaration(_, _, _, [var(tmpl(N, Args), fn(_, _, _), none)]), N,
 %% resolved, by-value top-level cv dropped ([dcl.fct]/5), whose explicit arguments are the instance's bindings, and whose result
 %% is the instance's unless either is deduced ([temp.deduct.decl]: a specialization's own arguments are deduced from its function
 %% type, the result included). A specialization declared and not defined here leaves the primary's body, as before.
-cpp_fspec_for(F, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, Body)) :-
+cpp_fspec_for(F, LT, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, Body)) :-
     \+ \+ '$cpp_fspec'(F, _, _), length(Ps1, NP),
-    '$cpp_fspec'(F, Args, function(L, Sto, Ret, N, Ps, V, Body)), Body \== none, length(Ps, NP),
+    '$cpp_fspec'(F, Args, function(L, Sto, Ret, N, Ps, V, Body)), Body \== none, length(Ps, NP), \+ cpp_fspec_others(F, LT, L, Ret, Ps),
     catch(cpp_fspec_args_match(Args, TPs, B), _, fail),
     catch(cpp_fspec_params_match(Ps1, Ps), _, fail),
     catch(cpp_fspec_ret_match(Ret1, Ret), _, fail), !.
 %% ... AND ONE THAT THE PROGRAM DECLARES ALONE, `template <> int f<int>(int);', is another unit's ([temp.expl.spec]/14; 1.6.214): the instance
 %% is declared, and a call names its symbol; the template's own body ran
-cpp_fspec_for(F, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, none)) :- cpp_lib_origin(F, no), length(Ps1, NP),
-    '$cpp_fspec'(F, Args, declaration(L, Sto, _, [var(N, fn(Ret, Ps, V), none)])), length(Ps, NP),
+cpp_fspec_for(F, LT, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, none)) :- cpp_lib_origin(F, no), length(Ps1, NP),
+    '$cpp_fspec'(F, Args, declaration(L, Sto, _, [var(N, fn(Ret, Ps, V), none)])), length(Ps, NP), \+ cpp_fspec_others(F, LT, L, Ret, Ps),
     catch(( cpp_fspec_args_match(Args, TPs, B), cpp_fspec_params_match(Ps1, Ps), cpp_fspec_ret_match(Ret1, Ret) ), _, fail), !.
+%% ... A SPECIALIZATION IS OF ONE TEMPLATE, OF THOSE OF THE NAME DECLARED BEFORE IT THE MOST SPECIALIZED THAT IT FITS ([temp.expl.spec]/12, [temp.deduct.decl]; 1.6.214): `template <class T>
+%% int two(T); template <> int two(int *) { return 2; } template <class T> int two(T *); template <> int two(int *) { return 4; }' -- `two(p)' is the second template's, and took the first's body
+cpp_fspec_others(F, LT, LS, R, Ps) :- cpp_lib_origin(F, no), integer(LT), integer(LS), findall(t(TPs, L, I), ( '$cpp_tmpl'(F, TPs, I0), cpp_fn_item(I0, I), arg(1, I, L), integer(L) ), Ts), Ts = [_, _|_], member(t(TP2, L2, I2), Ts), L2 =\= LT, L2 < LS,
+    I2 = function(_, _, R2, _, Ps2, _, _), length(Ps, N), length(Ps2, N), catch(cpp_spec_matches([R2|Ps2], [R|Ps], TP2, []), _, true),
+    ( LT > LS -> true ; member(t(TPT, LT, IT), Ts), catch(cpp_fn_more_special(h(L2, TP2, I2, [], []), h(LT, TPT, IT, [], [])), _, fail) ), !.
 cpp_fspec_args_match(none, _, _) :- !.
 cpp_fspec_args_match(Args, TPs, B) :- findall(P, member(tparam(_, P, _), TPs), Names), cpp_fspec_args_(Args, Names, B), length(Args, NA), cpp_fspec_rest(TPs, NA, B).
 %% ... AND A PARAMETER THAT THE SPECIALIZATION'S LIST LEAVES IS ITS DEFAULT, where no parameter of the function deduces it (1.6.214): `template <> int f<int>()'

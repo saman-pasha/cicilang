@@ -1279,7 +1279,7 @@ cpp_use_static(C, N) :-
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, static_not_emitted(C, N)) )
     ;   true ).
 %% ... an instance's static data member whose initializer is refused is said once, at its definition's line, and what named it goes on (1.6.214)
-cpp_static_said(C, N, E) :- E = error(not_lowered(_), where(_, line(L))), integer(L), L > 0, nb_getval('$cpp_in_lib', no), ir_rc_on, \+ nb_current('$cpp_uneval', yes), \+ cpp_lib_class(C), catch(cpp_static_name(C, N, Nm), _, fail), !, ( cpp_inst_erred(E, Nm) -> true ; true ), cpp_rc_inst_say(L, E),
+cpp_static_said(C, N, E) :- E = error(not_lowered(_), where(_, line(L))), integer(L), L > 0, nb_getval('$cpp_in_lib', no), ir_rc_on, \+ nb_current('$cpp_uneval', yes), \+ cpp_lib_class(C), catch(cpp_static_name(C, N, Nm), _, fail), !, ( catch('$cpp_ndst'(L, _, _), _, fail) -> cpp_rc_def_say(L, E) ; ( cpp_inst_erred(E, Nm) -> true ; true ), cpp_rc_inst_say(L, E) ),
     ( cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T0, Ss), catch(cpp_in_class(C, cpp_resolved_type(T0, T)), _, fail) -> Ds = [declaration(L, linkonce, T, [var(Nm, T, none)])], cpp_add_instance_items(Ds), cpp_static_gdeclare(Ds) ; true ).
 cpp_static_said(_, _, E) :- throw(E).
 %% ... ITS GLOBAL DECLARED UNDER ITS NAME, its type resolved (0.202): a library class's statics are declared at its registration under the

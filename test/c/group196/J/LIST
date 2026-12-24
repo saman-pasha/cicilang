@@ -265,3 +265,10 @@ noresult|w|noresult1.cpp|
 specargs|w|specargs1.cpp|-ferror-limit=0
 specorder|w|specorder1.cpp|-ferror-limit=0
 specorder|r|specorder2.cpp|
+staticinit|w|staticinit1.cpp|-ferror-limit=0
+staticinit|w|staticinit2.cpp|
+staticinit|r|staticinit3.cpp|
+staticinit|r|staticinit4.cpp|
+staticinit|w|staticinit5.cpp|
+defaultarg|w|defaultarg1.cpp|-ferror-limit=0
+defaultarg|r|defaultarg2.cpp|

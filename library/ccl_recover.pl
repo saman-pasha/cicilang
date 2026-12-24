@@ -1309,6 +1309,8 @@ cpp_rc_def_mark(L, X, K) :- nb_current('$cpp_rc_base', B), B > 0, nb_getval('$cp
     nb_setval('$cpp_rc_errs', [r(K, silent, none, Ns)|Es]), nb_getval('$cpp_rc_defs', Ds), nb_getval('$cpp_rc_ierrs', Is),
     (   member(d(L, K0), Ds), memberchk(r(K0, E0, _, _), Is), E0 == E -> true ; K1 is K + 50000, nb_setval('$cpp_rc_ierrs', [r(K1, E, Nt, [])|Is]), nb_setval('$cpp_rc_defs', [d(L, K1)|Ds]) ).
 cpp_rc_def_mark(_, _, _).
+%% ... a static data member's whose definition depends on no parameter, once at its place (cpp_static_said/3)
+cpp_rc_def_say(L, error(W, _)) :- nb_setval('$cpp_line', L), ( ccl_line_plain(L, H, L1) -> nb_setval('$ir_fail_file', H) ; L1 = L ), ir_rc_pend(error(W, where(file, line(L1))), file), nb_setval('$ir_fail_file', none).
 cpp_rc_converts(error(not_lowered(W), _)) :- compound(W), ( arg(1, W, returning) ; functor(W, F, _), sub_atom(F, _, _, _, conver) ), !.
 cpp_rc_defs_in(Us, Us) :- nb_getval('$cpp_rc_defs', []), !.
 cpp_rc_defs_in([unit(Is)|Us], [unit(Js)|Us]) :- nb_getval('$cpp_rc_defs', Ds0), reverse(Ds0, Ds1), cpp_rc_defs_sorted(Ds1, Ds), cpp_rc_defs_put(Ds, Is, Js).
