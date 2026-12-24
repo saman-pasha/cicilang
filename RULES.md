@@ -5409,6 +5409,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A NAME `anon` OF THE PROGRAM IS A NAME (1.6.214; `ccl_anon_toks/2`): the tree has `anon` for a declarator, a tag and a parameter with no name, so `int anon = 1;`, `struct anon { ... }`,
   a label and `auto [a, b] = anon;` were syntax errors. The parser is given the program's as `anon-`, a name that no program has, and it is `anon` again where a name is written: a symbol
   and its Itanium length (`ir_sym_text/2`), the debug information, `__func__`, and each word and note (`ccl_name_shown/2` in `dr_aka_close/2`). The lists' topic `anonname`. (1.6.214)
+- AN ENUMERATION THAT A MEMBER'S DECLARATION DEFINES IS A NESTED TYPE OF ITS CLASS ([class.nest], [class.mem]/1; 1.6.214; `ccl_member_enums/3` in `ccl_make_class/5`): `struct Tok { enum Kind {
+  Num, Op } kind; };` was C's struct, whose enumerators are the file's, so that `case Tok::Num:` was `use of undeclared identifier 'Tok.Num'` in every version, and two such structs with an
+  enumerator of one name clashed; a union's stays (`ccl_make_class/5`'s first clause), and one of no name stays the member's type, its enumerators the class's. The topic `memenum`. (1.6.214)
 - C++'S ELABORATED NAME OF THE GLOBAL SCOPE, `struct ::foo b` and `enum ::E e` ([dcl.type.elab]/1), is the name's own type (1.6.214; a clause of `ccl_struct_spec//2`); it was a syntax
   error. The topic `globelab`. (1.6.214)
 - A C11 anonymous struct or union member is a hidden member `$anonK` (`ccl_anon_name`, C only), its members the
@@ -11006,13 +11009,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   and its friends is `cannot cast 'P' to its private base class 'B'` with `declared private here` at the base's place (`implicitly declared private here` where the class writes no access;
   `dr_base_spec/5`), a const reference's sides both const, as clang++ writes them; `static_cast<P *>(b)` is `cannot cast private base class 'B' to 'P'`; and of a base that is two
   subobjects `ambiguous conversion from derived class 'RR' to base class 'B':` with a line a path, down `ambiguous cast from base 'B' to derived 'RR':`, a C-style cast's too, which asks
-  no access. The function's classes are its `this` parameter's or its name's (`ir_fn_scopes/2`), a friend's by the table of friends; the object that a member function is
+  no access; a path's class is written as its derived class's head has it, `struct n::RR -> R1 -> B` (`dr_base_spelled/3`), a -Winaccessible-base's too. The function's classes are its `this` parameter's or its name's (`ir_fn_scopes/2`), a friend's by the table of friends; the object that a member function is
   handed asks nothing -- `pr.id()` over `using A::id;` of a private base (`ir_base_freed/2`) --, and a library's function and class none. A base sub-object that a copy takes is a static_cast to the copy's reference where the base is not
   public or not one (`cpp_slice_asked/4`), and so is a comparison's operand (`cpp_composite_cast/5`). Each built, in every version. NOT SAID: the name of a private base where it is
   hidden by its own injected name in a class derived further. The lists' topic `baseacc`. (1.6.214)
 - A FRIEND THAT A TEMPLATE'S INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214; `cpp_registering/2`, `'$cpp_friends_wait'`):
   `template <class D> struct Eq { friend bool operator!=(const D &a, const D &b) { return !(a == b); } };` with `struct Pt : Eq<Pt>` whose own friend is the `==` -- the Barton-Nackman
   idiom -- was `not lowered yet: type(unknown)`, since Pt's base is made before Pt's friends are registered. The lists' topic `friendwait`. (1.6.214)
+- A MEMBER THAT A CLASS OF THE PROGRAM HAS NOT, BY THE CLASS'S NAME (1.6.214; `cpp_no_such_member/3`, and the words of `no_member/3` and `no_member_type/2`): `Tok::Nope` and `Tk::nope()` are `no
+  member named 'Nope' in 'Tok'`, `Tk::Bad *b;` `no type named 'Bad' in 'Tk'`, each `not lowered yet`. Where a base is a library's nothing is said. The lists' topic `nomember`. (1.6.214)
 - A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214; `cpp_check_ambiguous/2`, asked where the program names a member, before its access): `c.x`, `c->f()`
   and a bare `x` in a member of `struct C : A, B {}` took the first base's with no word; clang++'s `member 'x' found in multiple base classes of different types` with `member found by
   ambiguous name lookup` at each, and, of one class that is a base twice, `non-static member 'r' found in multiple base-class subobjects of type 'R':` with its paths. The class's own

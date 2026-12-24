@@ -3070,7 +3070,9 @@ dr_value_text(default_const_class(A), ['default initialization of an object of c
 dr_value_text(constexpr_uninit(N), ['constexpr variable ''', N, ''' must be initialized by a constant expression']).   % ... and a constexpr one
 dr_value_text(base_barred(Acc, DS, AS, _, _), ['cannot cast \'', DS, '\' to its ', Acc, ' base class \'', AS, '\'']).   % (1.6.214, ir_base_conv/4)
 dr_value_text(member_ambiguous_types(N, _), ['member \'', N, '\' found in multiple base classes of different types']).   % (1.6.214, cpp_check_ambiguous/2)
-dr_value_text(member_ambiguous_objects(N, X, PTs), Ps) :- dr_class_spelled(X, XS), findall(T, ( member(P, PTs), atomic_list_concat(['\n    ', P], T) ), Ts), append(['non-static member \'', N, '\' found in multiple base-class subobjects of type \'', XS, '\':'], Ts, Ps).
+dr_value_text(member_ambiguous_objects(N, X, PTs), Ps) :- dr_class_spelled(X, XS0), dr_after_scope(XS0, XS), findall(T, ( member(P, PTs), atomic_list_concat(['\n    ', P], T) ), Ts), append(['non-static member \'', N, '\' found in multiple base-class subobjects of type \'', XS, '\':'], Ts, Ps).
+dr_value_text(no_member(C, N, K), ['no member named \'', N, '\' in \'', S, '\'']) :- atom(C), atom(N), integer(K), \+ catch(cpp_lib_class(C), _, fail), dr_class_spelled(C, S).   % a call by a class's name (1.6.214)
+dr_value_text(no_member_type(C, N), ['no type named \'', N, '\' in \'', S, '\'']) :- atom(C), atom(N), \+ catch(cpp_lib_class(C), _, fail), dr_class_spelled(C, S).
 dr_value_text(base_down_barred(Acc, AS, DS, _, _), ['cannot cast ', Acc, ' base class \'', AS, '\' to \'', DS, '\'']).
 dr_value_text(base_down_ambiguous(AS, DS, PTs), Ps) :- findall(T, ( member(P, PTs), atomic_list_concat(['\n    ', P], T) ), Ts), append(['ambiguous cast from base \'', AS, '\' to derived \'', DS, '\':'], Ts, Ps).
 dr_value_text(base_ambiguous(DS, AS, PTs), Ps) :- findall(T, ( member(P, PTs), atomic_list_concat(['\n    ', P], T) ), Ts), append(['ambiguous conversion from derived class \'', DS, '\' to base class \'', AS, '\':'], Ts, Ps).
@@ -5188,6 +5190,9 @@ dr_eval_notes(U, [at(SL0)|Fs], F, L, [n(F, SL, Nt)|Ns]) :- ( SL0 == 0 -> SL = L 
     findall(n(F, CL, ['in call to ''', Fn, '(', T, ')''']), ( member(fr(CL0, Fn, Ps, As), Fs), ( CL0 == 0 -> CL = L ; CL = CL0 ), catch(dr_eval_args(Ps, As, Ts), _, fail), atomic_list_concat(Ts, ', ', T) ), Ns).
 dr_eval_args([], _, []).
 dr_eval_args([P|Ps], [A|As], [T|Ts]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, ccl_resolve_type(PT, RT), ccl_is_integer(RT), RT = base(_, Ss), \+ memberchk(char, Ss), ( A = int(V) ; A = '$val'(V) ; A = bool(true), V = 1 ; A = bool(false), V = 0 ; A = V ), integer(V), !, ( ccl_is_bool_type(RT) -> ( V =:= 0 -> T = false ; T = true ) ; T = V ), dr_eval_args(Ps, As, Ts).
+%% a base as its class's head writes it (1.6.214): with no scope that the class stands in itself, `struct n::RR -> R1 -> B'
+dr_base_spelled(X, Y, S) :- dr_class_spelled(Y, YS), dr_after_scope(YS, L), ( L \== YS, sub_atom(YS, 0, B, A, _), atom_length(L, A), !, sub_atom(YS, 0, B, _, Pre), dr_class_spelled(X, XS), sub_atom(XS, 0, _, _, Pre) -> S = L ; S = YS ).
+dr_after_scope(A, L) :- ( sub_atom(A, B0, 1, _, '<') -> true ; atom_length(A, B0) ), findall(B, ( sub_atom(A, B, 2, _, '::'), B < B0 ), Bs), ( last(Bs, BL) -> B1 is BL + 2, sub_atom(A, B1, _, 0, L) ; L = A ).
 %% where the class X declares its member N (1.6.214): the name's token in the class's body, at its depth
 dr_name_line(F, X, N, PL) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), ccl_last(Ss, C), dr_file_tokens(F, Ts),
     append(_, [tok(kw, K, _), tok(id, C, _)|R0], Ts), memberchk(K, [class, struct]), append(H, [tok(p, '{', _)|R], R0), \+ memberchk(tok(p, ';', _), H), !, dr_name_at(R, 0, N, PL).
@@ -7216,7 +7221,7 @@ dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_li
 dr_warn_words(excess_at(K, _, _), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.
 dr_warn_words(braced_scalar, 'braces around scalar initializer', ' [-Wbraced-scalar-init]') :- !.   % 1.6.122 (ir_gbraced/3, cpp_warn/1)
-dr_warn_words(base_inaccessible(K, C, A, Ps), M, ' [-Winaccessible-base]') :- !, dr_class_spelled(A, SA), dr_class_spelled(C, SC), findall(T, ( member(P, Ps), findall(Y, ( member(X, P), dr_class_spelled(X, Y) ), Ys), atomic_list_concat(Ys, ' -> ', Z), atomic_list_concat(['\n    ', K, ' ', SC, ' -> ', Z], T) ), Ts), atomic_list_concat(Ts, W), atomic_list_concat(['direct base \'', SA, '\' is inaccessible due to ambiguity:', W], M).   % (1.6.196)
+dr_warn_words(base_inaccessible(K, C, A, Ps), M, ' [-Winaccessible-base]') :- !, dr_base_spelled(C, A, SA), dr_class_spelled(C, SC), findall(T, ( member(P, Ps), findall(Y, ( append(_, [X0, X|_], [C|P]), dr_base_spelled(X0, X, Y) ), Ys), atomic_list_concat(Ys, ' -> ', Z), atomic_list_concat(['\n    ', K, ' ', SC, ' -> ', Z], T) ), Ts), atomic_list_concat(Ts, W), atomic_list_concat(['direct base \'', SA, '\' is inaccessible due to ambiguity:', W], M).   % (1.6.196)
 dr_warn_words(placed(W), M, Fl) :- !, dr_warn_words(W, M, Fl).   % one whose place is told already (1.6.196, dr_brace_place/3)
 dr_warn_words(braced_scalar(_, _), 'braces around scalar initializer', ' [-Wbraced-scalar-init]') :- !.   % an argument's and a return's, each by its place (cpp_warn/1)
 dr_warn_words(many_braces, 'too many braces around scalar initializer', ' [-Wmany-braces-around-scalar-init]') :- !.
@@ -7525,12 +7530,12 @@ dr_wr_of(Ts, L, X, Amp, T, T1) :- ( dr_wr_last(Ts, L, X, R), once(dr_wr_rev(R, D
 %% ... read back: its pointers and references, then the type, elab(Text, Tag), path(Text, Last) or spelled(Text), and whether a const stands before it
 dr_wr_rev([tok(p, P, _)|R], [P|D], W) :- memberchk(P, ['*', '&', '&&']), !, dr_wr_rev(R, D, W).
 dr_wr_rev([tok(p, ',', _)|R], [], W) :- !, dr_wr_first(R, W).
-dr_wr_rev([tok(p, '}', _)|R], [], w(elab(W, N), CV)) :- !, dr_wr_open_of(R, '{', '}', 0, [], _, R1), append(H, [tok(kw, K, _)|R2], R1), memberchk(K, [struct, class, union]), !,
+dr_wr_rev([tok(p, '}', _)|R], [], w(elab(W, N), CV)) :- !, dr_wr_open_of(R, '{', '}', 0, [], _, R1), append(H, [tok(kw, K, _)|R2], R1), memberchk(K, [struct, class, union, enum]), !,
     \+ ( member(tok(p, P, _), H), memberchk(P, [';', '{', '}', '(']) ), last(H, tok(id, N, _)), dr_wr_start(R2, CV), atomic_list_concat([K, ' ', N], W).
 dr_wr_rev([tok(p, ')', _)|R], [], w(spelled(W, none), CV)) :- !, dr_wr_open_of(R, '(', ')', 0, [], In, [tok(_, K, _)|R2]), ( K == decltype -> Pre = 'decltype(' ; memberchk(K, [typeof, '__typeof__', '__typeof']), Pre = 'typeof (' ),
     dr_wr_start(R2, CV), ( In = [tok(id, ES, _)] -> true ; phrase(ccl_cond_expr(E), In, []), ccl_spell_operand(E, ES) ), atomic_list_concat([Pre, ES, ')'], W).
 dr_wr_rev(R, [], w(W, CV)) :- dr_wr_path(R, Ps, R1), atomic_list_concat(Ps, '::', N), last(Ps, N1),
-    (   R1 = [tok(kw, K, _)|R2], memberchk(K, [struct, class, union]) -> atomic_list_concat([K, ' ', N], E), W = elab(E, N1)
+    (   R1 = [tok(kw, K, _)|R2], memberchk(K, [struct, class, union, enum]) -> atomic_list_concat([K, ' ', N], E), W = elab(E, N1)
     ;   R1 = [tok(kw, typename, _)|R2] -> Ps = [P1|Ps1], ( dr_wr_rparam(R2, P1) -> dr_wr_bound(P1, B1), atomic_list_concat([B1|Ps1], '::', N2) ; N2 = N ), atom_concat('typename ', N2, E), W = spelled(E, N1)   % a template's parameter is the instance's argument there, by the instance that the error stands in (1.6.214)
     ;   R2 = R1, W = path(N, N1) ), dr_wr_start(R2, CV).
 %% a template's parameter by the tokens before it, the last first, and what the instance of the error binds to it

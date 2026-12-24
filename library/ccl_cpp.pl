@@ -722,11 +722,14 @@ cpp_member_specs_check(_, _, _, _).
 %% AttachBaseSpecifiers): `struct B : A, A {}', by a typedef's name too and beside a virtual one, is `base class 'A' specified more than once as
 %% a direct base class', which built; a direct base that is an indirect one as well, over two objects of it, is the warning `direct base 'A' is
 %% inaccessible due to ambiguity:' with each path to it, a line a path. Each class's direct bases are kept, '$cpp_dbs'(Class, Bases)
-cpp_bases_check(L, K, C0, Bs) :- nb_getval('$cpp_in_lib', no), is_list(Bs), Bs \== [], findall(b(V, B), ( member(base(S, B0), Bs), ( catch(cpp_base_key(B0, B1), _, fail) -> true ; B1 = B0 ), ( catch(cpp_base_name(B1, B), _, fail) -> true ; B = B1 ), ( S = virtual(_) -> V = yes ; V = no ) ), Ds), !,
+cpp_bases_check(L, K, C0, Bs) :- nb_getval('$cpp_in_lib', no), is_list(Bs), Bs \== [], findall(b(V, B), ( member(base(S, B0), Bs), ( catch(cpp_base_key(B0, B1), _, fail) -> true ; B1 = B0 ), ( catch(cpp_base_name(B1, B2), _, fail) -> true ; B2 = B1 ), cpp_base_scoped(B2, B), ( S = virtual(_) -> V = yes ; V = no ) ), Ds), !,
     ( catch(cpp_class_item_name(C0, C), _, fail) -> true ; C = C0 ), ( catch('$cpp_dbs'(C, _), _, fail) -> true ; assertz('$cpp_dbs'(C, Ds)) ),
     ( append(_, [b(_, B2)|Rest], Ds), member(b(_, B3), Rest), B3 == B2 -> cpp_refuse(L, base_twice(B2)) ; true ),
     forall(( member(b(_, A), Ds), atom(A) ), ( cpp_base_paths(Ds, A, Ps, Subs), length(Ps, NP), NP > 1, length(Subs, NS), NS > 1 -> cpp_at_line(L, cpp_warn(base_inaccessible(K, C, A, Ps))) ; true )).
 cpp_bases_check(_, _, _, _).
+%% ... a base by its namespace's path, `struct D : n::R1, n::B' (1.6.214)
+cpp_base_scoped(K, B) :- atom(K), \+ catch('$cpp_dbs'(K, _), _, fail), \+ catch(cpp_class_l(K, _), _, fail), atomic_list_concat([_, S|Ss], '.', K), last([S|Ss], B), catch(cpp_class_l(B, _), _, fail), !.
+cpp_base_scoped(B, B).
 %% each path to A as clang records them, a virtual base on the way walked once, and the objects of A that they reach
 cpp_base_paths(Ds, A, Ps, Subs) :- cpp_base_walk(Ds, A, [], [], _, Ps0), findall(P, member(p(P, _), Ps0), Ps), findall(S, member(p(_, S), Ps0), Ss0), sort(Ss0, Subs).
 cpp_base_walk([], _, _, Vs, Vs, []).

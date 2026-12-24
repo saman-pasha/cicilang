@@ -1843,11 +1843,11 @@ ir_path_down_text([h(X, Y)|P], Pre, T) :- ir_type_key_word(X, KW), dr_class_spel
 ir_conv_texts(From, To, D, A, DS, AS) :- ir_conv_quals(To, QA), ir_conv_quals(From, QD0), ( ( To = ref(_, _) ; To = rref(_, _) ) -> append(QD0, QA, QD1), sort(QD1, QD) ; QD = QD0 ), ir_type_aka(base(QD, [typedef(D)]), DS), ir_type_aka(base(QA, [typedef(A)]), AS).
 ir_conv_quals(T0, Qs) :- ccl_unref(T0, T1), ccl_resolve_type(T1, T2), ( T2 = ptr(_, P0) -> ccl_resolve_type(P0, P) ; P = T2 ), P = base(Q, _), findall(X, ( member(X, [const, volatile]), memberchk(X, Q) ), Qs), !.
 %% ... each path from D to A, and the subobject that it reaches: the path after its last virtual base
-ir_base_paths(D, A, [h(D, B)|P]) :- cpp_direct_bases(D, Bs), member(B, Bs), atom(B), ( B == A -> P = [] ; ir_base_paths(B, A, P) ).
+ir_base_paths(D, A, [h(D, B)|P]) :- cpp_bases_written(D, Bs), member(B-_, Bs), atom(B), ( B == A -> P = [] ; ir_base_paths(B, A, P) ).
 ir_path_object(P, K) :- ir_path_object(P, [], K).
 ir_path_object([], K, K).
 ir_path_object([h(X, Y)|P], K0, K) :- ( K0 == [] -> K1 = [X, Y] ; append(K0, [Y], K1) ), ( cpp_bases_written(X, Bs), memberchk(Y-Kd, Bs), Kd \== plain -> K2 = [v, Y] ; K2 = K1 ), ir_path_object(P, K2, K).
-ir_path_text([h(X, Y)|P], T) :- ir_type_key_word(X, KW), dr_class_spelled(X, XS), dr_class_spelled(Y, YS), findall([' -> ', ZS], ( member(h(_, Z), P), dr_class_spelled(Z, ZS) ), Zs0), append([[KW, ' ', XS, ' -> ', YS]|Zs0], Ps), atomic_list_concat(Ps, T).
+ir_path_text([h(X, Y)|P], T) :- ir_type_key_word(X, KW), dr_class_spelled(X, XS), dr_base_spelled(X, Y, YS), findall([' -> ', ZS], ( member(h(Z0, Z), P), dr_base_spelled(Z0, Z, ZS) ), Zs0), append([[KW, ' ', XS, ' -> ', YS]|Zs0], Ps), atomic_list_concat(Ps, T).
 ir_type_key_word(X, KW) :- ( catch('$cpp_class_kw'(X, K), _, fail) -> KW = K ; KW = struct ).
 %% ... the classes whose members the function is, and a hop that they or a friend may take
 ir_fn_scopes(F, Scopes) :- ( ir_fn_class(F, C) -> cpp_encl_chain(C, Scopes) ; Scopes = [] ).
