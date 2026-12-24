@@ -938,7 +938,13 @@ cpp_subst(base(Q, [typedef(tmpl(P, Args0))]), B, base(Q, [typedef(scoped([C], tm
 cpp_subst(tmpl(P, Args0), B, scoped([C], tmpl(N, Args))) :- atom(P), memberchk(P-tname(mt(C, N)), B), !, cpp_subst(Args0, B, Args).
 cpp_subst(tmpl(P, Args0), B, tmpl(X, Args)) :- atom(P), memberchk(P-tname(X), B), !, cpp_subst(Args0, B, Args1), cpp_ttp_fill(P, B, Args1, Args).   % L<A, B>: the template it is bound to
 cpp_subst(base(Q, [typedef(P)]), B, T) :- memberchk(P-A, B), !, ( A == '$later' -> T = base(Q, [typedef(P)]) ; cpp_pack_list(A, _) -> cpp_refuse(0, pack_unexpanded(P)) ; A = pack(_) -> T = A ; cpp_merge_quals(Q, A, T) ).   % an expansion handed through stays one; a member template's own pack stays its name
-cpp_subst(sizeof(id(P)), B, sizeof_type(A)) :- memberchk(P-A, B), cpp_is_type(A), !.          % sizeof(T), read as an expression while T was a name
+%% `using B::B;' in a class template over its own parameter B, `template <class B> struct Loud : B { using B::B; };' (1.6.214; [class.qual]/2): the name after the path is the
+%% path's last, so it names the constructors of the class that B is bound to; it stayed `B', no name of that class, and `Loud<Root> l(4);' was
+%% `no matching constructor for initialization of 'Loud<Root>'' in every version
+cpp_subst(using(L, name(scoped(Path0, N))), B, using(L, name(scoped(Path, '$base_ctors')))) :- atom(N), last(Path0, N), memberchk(N-A, B), cpp_is_type(A), !, cpp_subst(scoped(Path0, '$base_ctors'), B, scoped(Path, _)).
+cpp_subst(sizeof(id(P)), B, sizeof_type(A1)) :- memberchk(P-A, B), cpp_is_type(A), !, ccl_sized_type(A, A1).
+cpp_subst(sizeof_type(base(_, [typedef(P)])), B, sizeof_type(A1)) :- atom(P), memberchk(P-A, B), cpp_is_type(A), !, ccl_sized_type(A, A1).   % ... a reference's by the type it refers to (1.6.214, ccl_sized_type/2)
+cpp_subst(alignof_type(base(_, [typedef(P)])), B, alignof_type(A1)) :- atom(P), memberchk(P-A, B), cpp_is_type(A), !, ccl_sized_type(A, A1).          % sizeof(T), read as an expression while T was a name
 %% A BOUND TYPE PARAMETER CALLED: the ARGUMENTS ARE SUBSTITUTED FIRST and the arity read off the result, since a
 %% PACK EXPANSION is one element until it expands -- `_TupleDst(std::get<_Indices>(std::forward<_TupleSrc>(__src))
 %% ...)', which is how libc++'s tuple_cat builds its answer, was taken for the one-argument functional cast and
@@ -1049,7 +1055,8 @@ cpp_subst_elems([base(A, pack(Q))|Xs], B, Ys) :- cpp_pack_names(Q, B, [_|_]), !,
 cpp_subst_elems([friend_class(pack(Q0))|Xs], B, Ys) :- atom(Q0), memberchk(Q0-Pk, B), cpp_pack_list(Pk, L), !,   % a variadic friend (C++26, 0.198): one friend class per element of the pack, the class each is bound to
     findall(friend_class(X), ( member(E, L), cpp_bound_base(E, X) ), Fs), cpp_subst_elems(Xs, B, Ys1), append(Fs, Ys1, Ys).
 cpp_subst_elems([using(L, pack(Q))|Xs], B, Ys) :- cpp_pack_names(Q, B, [_|_]), !, cpp_expand_pack(Q, B, Qs),   % `using Bs::operator()...;' (0.121): one using-declaration per element of the pack it names, each naming its base
-    findall(using(L, name(Q1)), member(Q1, Qs), Us), cpp_subst_elems(Xs, B, Ys1), append(Us, Ys1, Ys).
+    ( Q = scoped(QP, QN), atom(QN), last(QP, QN) -> findall(using(L, name(scoped(P1, '$base_ctors'))), member(scoped(P1, _), Qs), Us) ; findall(using(L, name(Q1)), member(Q1, Qs), Us) ),   % ... `using B::B...;', each base's constructors (1.6.214)
+    cpp_subst_elems(Xs, B, Ys1), append(Us, Ys1, Ys).
 cpp_subst_elems([item(D, pack(V))|Xs], B, Ys) :- cpp_pack_names(V, B, [_|_]), !, cpp_expand_pack(V, B, Vs), findall(item(D, V1), member(V1, Vs), Is), cpp_subst_elems(Xs, B, Ys1), append(Is, Ys1, Ys).
 cpp_subst_elems([type(pack(T))|Xs], B, Ys) :- cpp_pack_names(T, B, [_|_]), !, cpp_expand_pack(T, B, Ts), findall(type(T1), member(T1, Ts), Ss), cpp_subst_elems(Xs, B, Ys1), append(Ss, Ys1, Ys).   % a builtin trait's argument: `__is_constructible(_Tp, _Args...)', which is how libc++ writes is_constructible
 cpp_subst_elems([param(pack(T), N)|Xs], B, Ys) :- cpp_pack_names(T, B, [_|_]), !, cpp_expand_pack(T, B, Ts), cpp_number_params(Ts, N, 1, Ps), cpp_subst_elems(Xs, B, Ys1), append(Ps, Ys1, Ys).

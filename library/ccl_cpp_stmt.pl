@@ -1604,7 +1604,7 @@ cpp_decl_pieces(Ctx, L, static, B, [var(N, T00, I0)|Vs], Pieces) :- atom(N), I0 
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
     cpp_type(T0, T1), cpp_size_by_init(T1, I, T),
     (   Sto \== static, Sto \== extern, cpp_class_of_type(T, C), cpp_has_ctors(C), cpp_ctor_args(Ctx, I, C, ArgsW), cpp_copy_init_conv(I, T, C, ArgsW, Args)
-    ->  cpp_check_access(Ctx, C, '$ctor'), cpp_copy_init_void(I, T, Args, L), length(Args, NA), ccl_declare(N, T), cpp_list_ctor(I, C),
+    ->  cpp_check_ctor_access(Ctx, C, Args), cpp_copy_init_void(I, T, Args, L), length(Args, NA), ccl_declare(N, T), cpp_list_ctor(I, C),
         %% C++17: A PRVALUE OF THE CLASS IS THE OBJECT, elided -- no constructor runs and none is looked for.
         %% `auto __guard = std::__make_scope_guard(f);' hands a `__scope_guard' to the only constructor
         %% `__scope_guard(_Func)' has, which takes the closure, and LLVM refused the store; the temporary that
@@ -2284,11 +2284,11 @@ cpp_own_class_value(T, E) :- catch(once(ccl_resolve_type(T, T0)), _, fail), T0 =
 cpp_own_named(braced_temp(call(id(N), _)), base([], [typedef(N)])) :- atom(N), ( catch(ccl_typedef_of(N, _), _, fail) -> true ; catch(ccl_tag(N, _), _, fail) ), !.   % `R{ 3, 4 }', a type's name and braces
 %% A DERIVED OBJECT THAT A BASE WITH NO CONSTRUCTOR IS MADE FROM IS ITS BASE SUB-OBJECT ([dcl.init.ref]/5.1.1, [class.copy.ctor]; 1.6.196): `R r = rd;' of a plain base was `no viable conversion from 'RD' to 'R''
 cpp_sliced(T, E, X) :- nonvar(E), E \= init(_), cpp_class_of_type(T, C), cpp_class_of_type_of(E, D), D \== C, cpp_class_fits(D, C), !, cpp_base_sub(D, C, E, X).
+cpp_sliced(_, E, E).
 %% ... of a base that is not public, or of one of several, by a static_cast to the reference that a copy binds, whose access the lowering asks (1.6.214; ir_base_conv/4)
 cpp_base_sub(D, C, E, X) :- ( cpp_slice_asked(D, C, E, X) -> true ; X = deref(cast(ptr([], base([], [typedef(C)])), addr(E))) ).
 cpp_slice_asked(D, C, E, ccast(static, RT, E)) :- nb_getval('$cpp_in_lib', no), atom(D), atom(C), findall(P, ir_base_paths(D, C, P), Ps), ( Ps = [_, _|_] -> true ; Ps = [P1], member(h(X, Y), P1), cpp_base_access(X, Y, A), A \== (public) ), !,
     ( ( cpp_arg_lvalue(E) ; cpp_sdecl(C, copy_ctor, _), \+ cpp_sdecl(C, move_ctor, _) ) -> RT = ref([], base([const], [typedef(C)])) ; RT = rref([], base([], [typedef(C)])) ).
-cpp_sliced(_, E, E).
 %% ... and those of a list's items, an array's elements' and a record's members', inside it: `R ar[2] = { { g }, g };', `Z z{ 1, { g } };'
 cpp_own_lists(T, I, I1) :- nonvar(I), I = init(Is), is_list(Is), member(item(_, V), Is), nonvar(V), V = init(_), !, cpp_own_t(T, T1), cpp_own_list(T1, I, I1), I1 \== I.
 cpp_own_list(T, I, E) :- cpp_own_braces(T, I, E0), !, E = E0.

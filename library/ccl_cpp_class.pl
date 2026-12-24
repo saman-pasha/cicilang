@@ -162,6 +162,12 @@ cpp_acc_rank(protected, 1).
 cpp_acc_rank(private, 2).
 %% may the code of Ctx (a member of a class, a lambda in one, a function) name member N of class C?
 cpp_check_access(Ctx, C, N) :- cpp_check_access(Ctx, C, N, none).
+%% ... a constructor's, but where the class's own value is the object, or its implicit copy or move, which is public, makes it (1.6.214; [dcl.init]/17.6.1, [class.copy.ctor]/6):
+%% `Money a = Money::cents(150);' and `Money b = a;' of a class whose written constructors are private -- a named constructor's idiom -- were `calling a private constructor of
+%% class 'Money''
+cpp_check_ctor_access(_, C, [A]) :- nb_getval('$cpp_in_lib', no), ( cpp_class_prvalue_arg(C, [A]) -> true ; ( A = move(A1) -> true ; A1 = A ), cpp_class_of_type_of(A1, D), cpp_derives(D, C),
+    cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, _, Ps, _, _), Ms), cpp_copy_or_move(C, Ps) ), \+ '$cpp_mem_del'(C, '$ctor', _, _, _) ), !.
+cpp_check_ctor_access(Ctx, C, _) :- cpp_check_access(Ctx, C, '$ctor').
 %% ... and named through an OBJECT of class C (`x.m', `p->m'), where a protected non-static member asks the object's class too
 cpp_check_access_obj(Ctx, C, N) :- cpp_check_access(Ctx, C, N, obj(C)).
 %% A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214): `c.x' and `c->f()' of `struct C : A, B {}' where each of A and B has an x and an f took A's
@@ -403,10 +409,20 @@ cpp_deleted_member(ctor(_, Qs, Ps, _, B), '$ctor', Qs, Ps, Why) :- ccl_deleted_b
 %% and move constructors are not inherited (C++11 [class.inhctor]). libc++'s tree writes its node destructor as
 %% `struct __generic_container_node_destructor<__tree_node<...>, _Alloc> : __tree_node_destructor<_Alloc> { using
 %% __tree_node_destructor<_Alloc>::__tree_node_destructor; };', and `_Dp(__na, true)' found no constructor.
+%% ... OF A CLASS WITH SEVERAL BASES, EACH THAT A USING-DECLARATION NAMES (1.6.214; [namespace.udecl]/4, [class.inhctor.init]): `struct D : A, M { using A::A; };', `struct F : A, C { using
+%% A::A; using C::C; };' and `struct All : B... { using B::B...; }', the other bases made by their default constructors; only a class of one base inherited, and `D d(3);' was `no matching
+%% constructor for initialization of 'D''. The program's classes
+cpp_inherit_ctors(L0, Bases, Ms0, Ms) :- Bases = [_, _|_], nb_getval('$cpp_in_lib', no),
+    findall(L-Base, ( member(using(UL, name(scoped(P, N))), Ms0), atom(N), ( integer(UL), UL > 0 -> L = UL ; L = L0 ), ( append(P0, [Q0], P), P0 \== [] -> Q = scoped(P0, Q0) ; P = [Q0], Q = Q0 ),
+        cpp_using_base(Q, Bases, Base), ( N == '$base_ctors' ; Q0 == N ; Q0 = tmpl(N, _) ; cpp_own_name(Base, N) ) ), LBs0), LBs0 \== [], !, cpp_dedupe(LBs0, LBs), cpp_inherit_each(LBs, Ms0, Ms0, Ms).
 cpp_inherit_ctors(L0, [base(_, B0)], Ms0, Ms) :-
     member(using(UL, name(U)), Ms0), ( integer(UL), UL > 0 -> L = UL ; L = L0 ),   % each at the using-declaration's line (1.6.214)
-    cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( cpp_own_name(Base, N) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
-    cpp_class(Base, cls(_, _, BMs, _, _, _)),
+    cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( cpp_own_name(Base, N) -> true ; N == '$base_ctors' -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
+    cpp_inherit_from(L, Base, Ms0, Ms0, Ms).
+cpp_inherit_ctors(_, _, Ms, Ms).
+cpp_inherit_each([], _, Ms, Ms).
+cpp_inherit_each([L-Base|LBs], Own, Ms0, Ms) :- cpp_inherit_from(L, Base, Own, Ms0, Ms1), cpp_inherit_each(LBs, Own, Ms1, Ms).
+cpp_inherit_from(L, Base, Ms0, MsA, Ms) :- cpp_class(Base, cls(_, _, BMs, _, _, _)),
     findall(ctor(L, Qs, Ps1, [init(Base, Args)], block([])),
             ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0), \+ cpp_own_hides_ctor(Ms0, Base, Ps0),
               cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Ids)), cpp_inh_args(Ps1, Ids, [], Args), cpp_inh_quals(Qs0, Qs) ),
@@ -415,8 +431,7 @@ cpp_inherit_ctors(L0, [base(_, B0)], Ms0, Ms) :-
             ( member(template(_, TPs, ctor(_, Qs0, Ps0, _, Body)), BMs), \+ ccl_deleted_body(Body, _),
               cpp_named_params_t(Ps0, 1, Ps1, Ids), cpp_tparam_names(TPs, TNs), cpp_inh_args(Ps1, Ids, TNs, Args), cpp_inh_quals(Qs0, Qs) ),
             TCtors),
-    append(Ms0, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
-cpp_inherit_ctors(_, _, Ms, Ms).
+    append(MsA, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
 %% EACH ARGUMENT IS HANDED ON AS IT CAME ([class.inhctor.init]/1: the base's constructor is called with the arguments themselves; group F): a
 %% parameter that is an rvalue reference, a pack of forwarding references among them, was handed as the lvalue that its name is, so libc++'s
 %% optional, whose storage inherits its constructors three levels deep, copied where clang++ moves, and a type of no copy was refused. A name of a

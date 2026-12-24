@@ -2783,7 +2783,9 @@ dr_diag(F, not_lowered(read_only), where(_, line(L))) :- !, dr_error(F, L, ['rea
 dr_diag(F, not_lowered(member_not_constructed(_, C, _)), where(_, line(L))) :- atom(C), \+ sub_atom(C, _, _, _, '.'), !, dr_error(F, L, ['no matching constructor for initialization of ''', C, '''']).   % C++: a member's initializer that no constructor takes, in clang++'s words (1.6.22); an instance's or a keyed class's name keeps the term
 dr_diag(F, not_lowered(lvalue_cast), where(_, line(L))) :- !, dr_error(F, L, ['assignment to cast is illegal, lvalue casts are not supported']).   % C: a cast as the left operand (1.6.22), clang's own words for it
 dr_diag(F, not_lowered(W0), where(_, line(L))) :- ( W0 = member_ambiguous_types(N, Xs) ; W0 = member_ambiguous_objects(N, X0, _), Xs = [X0] ), !, dr_value_text(W0, Ps), dr_error(F, L, Ps),
-    forall(member(X, Xs), ( catch(dr_name_line(F, X, N, PL), _, fail) -> dr_note_line(F, PL, ['member found by ambiguous name lookup']) ; true )).
+    forall(member(X, Xs), ( catch(dr_member_line(F, X, N, PL), _, fail) -> dr_note_line(F, PL, ['member found by ambiguous name lookup']) ; true )).
+dr_diag(F, not_lowered(access(A, C, N)), where(_, line(L))) :- atom(A), dr_value_text(access(A, C, N), Ps), !, dr_error(F, L, Ps), ( atom(N), catch(dr_decl_class(C, N, D), _, fail) -> true ; D = C ), ( D \== C, catch(( dr_base_spec(F, C, D, BL, BI), dr_member_line(F, D, N, ML) ), _, fail) -> atomic_list_concat(['constrained by ', BI, A, ' inheritance here'], W), dr_note_line(F, BL, [W]), dr_note_line(F, ML, ['member is declared here'])   % a base's name that the inheritance bars
+    ; catch(dr_member_spec(F, D, N, A, PL, Im), _, fail) -> atomic_list_concat([Im, 'declared ', A, ' here'], W), dr_note_line(F, PL, [W]) ; true ).   % ... with where it is declared so (1.6.214, dr_member_spec/6)
 dr_diag(F, not_lowered(W0), where(_, line(L))) :- ( W0 = base_barred(Acc, _, _, X, Y) ; W0 = base_down_barred(Acc, _, _, X, Y) ), !, dr_value_text(W0, Ps), dr_error(F, L, Ps), ( catch(dr_base_spec(F, X, Y, PL, Im), _, fail) -> atomic_list_concat([Im, 'declared ', Acc, ' here'], W), dr_note_line(F, PL, [W]) ; true ).
 dr_diag(F, not_lowered(with_notes(W, Ns)), Where) :- !, ( member(n(P9, ['passing argument to parameter'|_]), Ns) -> true ; member(n(P9, ['passing argument to parameter here']), Ns) -> true ; P9 = none ), nb_setval('$dr_wr_place', P9), dr_diag(F, not_lowered(W), Where), nb_setval('$dr_wr_place', none), ( Where = where(_, line(L)) -> true ; L = 0 ), ( dr_ref_text(W, M), L \== 0, dr_ref_noted(M, L) -> true ; ( catch(dr_wr_notes(Ns, F, L, Ns1), _, fail) -> true ; Ns1 = Ns ), dr_eval_notes(Ns1, F) ).   % an error's own notes, n(Line, Words) each (1.6.196)
 dr_diag(F, not_lowered(nonliteral_type(A)), where(_, line(L))) :- !, dr_error(F, L, ['constexpr variable cannot have non-literal type ''', A, '''']).   % 1.6.196, cpp_literal_fault/3
@@ -5196,8 +5198,28 @@ dr_eval_args([P|Ps], [A|As], [T|Ts]) :- ( P = param(PT, _) ; P = param(PT, _, _)
 dr_base_spelled(X, Y, S) :- dr_class_spelled(Y, YS), dr_after_scope(YS, L), ( L \== YS, sub_atom(YS, 0, B, A, _), atom_length(L, A), !, sub_atom(YS, 0, B, _, Pre), dr_class_spelled(X, XS), sub_atom(XS, 0, _, _, Pre) -> S = L ; S = YS ).
 dr_after_scope(A, L) :- ( sub_atom(A, B0, 1, _, '<') -> true ; atom_length(A, B0) ), findall(B, ( sub_atom(A, B, 2, _, '::'), B < B0 ), Bs), ( last(Bs, BL) -> B1 is BL + 2, sub_atom(A, B1, _, 0, L) ; L = A ).
 %% where the class X declares its member N (1.6.214): the name's token in the class's body, at its depth
-dr_name_line(F, X, N, PL) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), ccl_last(Ss, C), dr_file_tokens(F, Ts),
-    append(_, [tok(kw, K, _), tok(id, C, _)|R0], Ts), memberchk(K, [class, struct]), append(H, [tok(p, '{', _)|R], R0), \+ memberchk(tok(p, ';', _), H), !, dr_name_at(R, 0, N, PL).
+dr_member_line(F, X, N, PL) :- dr_class_body(F, X, _, _, R), dr_name_at(R, 0, N, PL).
+dr_class_body(F, X, K, C, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), ccl_last(Ss, C), dr_file_tokens(F, Ts),
+    append(_, [tok(kw, K, _), tok(id, C, _)|R0], Ts), memberchk(K, [class, struct]), append(H, [tok(p, '{', _)|R], R0), \+ memberchk(tok(p, ';', _), H), !.
+%% ... AND THE ACCESS THAT IT IS DECLARED UNDER (1.6.214), for the note of a member that is not public, `declared private here' or `implicitly declared private here' where no label
+%% stands before it: a data member, a function, an operator, a type, an enumerator, and the class's constructor or destructor where it writes one alone
+dr_member_spec(F, X, N, A, PL, Im) :- dr_class_body(F, X, K, C, R), ( K == class -> A0 = private ; A0 = public ), dr_member_target(N, C, W), findall(s(L, B, I), dr_spec_walk(R, 0, A0, 'implicitly ', W, s(L, B, I)), Ss0),
+    ( memberchk(W, [ctor(_), dtor(_)]) -> Ss0 = [s(PL, A, Im)] ; memberchk(s(PL, A, Im), Ss0) ), !.
+dr_member_target('$ctor', C, ctor(C)) :- !.
+dr_member_target('$dtor', C, dtor(C)) :- !.
+dr_member_target(operator(Op), _, op(Op)) :- !, atom(Op).
+dr_member_target(N, _, name(N)) :- atom(N).
+dr_spec_walk([tok(kw, A, _), tok(p, ':', _)|R], 0, _, _, W, S) :- memberchk(A, [(public), private, protected]), !, dr_spec_walk(R, 0, A, '', W, S).
+dr_spec_walk([tok(kw, enum, _)|R0], 0, A, I, W, S) :- append(H, [tok(p, T, _)|R], R0), memberchk(T, ['{', ';']), !, ( W = name(N), member(tok(id, N, L), H), S = s(L, A, I) ; T == '{', append(Es, [tok(p, '}', _)|R1], R), !, ( W = name(N), member(tok(id, N, L), Es), S = s(L, A, I) ; dr_spec_walk(R1, 0, A, I, W, S) ) ; T == ';', dr_spec_walk(R, 0, A, I, W, S) ).
+dr_spec_walk(Ts, 0, A, I, W, s(L, A, I)) :- dr_spec_here(W, Ts, L).
+dr_spec_walk([tok(p, T, _)|R], D, A, I, W, S) :- ( memberchk(T, ['{', '(', '[']) -> D1 is D + 1 ; memberchk(T, ['}', ')', ']']) -> D1 is D - 1 ; D1 = D ), !, D1 >= 0, dr_spec_walk(R, D1, A, I, W, S).
+dr_spec_walk([_|R], D, A, I, W, S) :- dr_spec_walk(R, D, A, I, W, S).
+dr_spec_here(name(N), [tok(id, N, L), tok(p, P, _)|_], L) :- memberchk(P, [';', '(', ',', '[', '=', ':', '{']).
+dr_spec_here(ctor(C), [tok(p, T, _), tok(id, C, L), tok(p, '(', _)|_], L) :- T \== '~'.
+dr_spec_here(ctor(C), [tok(kw, _, _), tok(id, C, L), tok(p, '(', _)|_], L).
+dr_spec_here(dtor(C), [tok(p, '~', L), tok(id, C, _), tok(p, '(', _)|_], L).
+dr_spec_here(op(Op), [tok(kw, operator, L), tok(p, Op, _)|_], L) :- !.
+dr_spec_here(op(Op), [tok(kw, operator, L), tok(p, P, _), tok(p, Q, _)|_], L) :- atom_concat(P, Q, Op).
 dr_name_at([tok(id, N, L), tok(p, P, _)|_], 0, N, L) :- memberchk(P, [';', '(', ',', '[', '=', ':', '{']), !.
 dr_name_at([tok(p, T, _)|R], D, N, L) :- ( memberchk(T, ['{', '(', '[']) -> D1 is D + 1 ; memberchk(T, ['}', ')', ']']) -> D1 is D - 1 ; D1 = D ), !, D1 >= 0, dr_name_at(R, D1, N, L).
 dr_name_at([_|R], D, N, L) :- dr_name_at(R, D, N, L).
