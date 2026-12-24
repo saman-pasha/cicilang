@@ -270,3 +270,17 @@ elemkey|e|elemkey1.c|
 libtab|e|libtab1.c|
 libtab|e|libtab2.c|
 result|e|result1.c|
+classcopy|e|classcopy1.cpp|
+classcopy|e|classcopy2.cpp|
+classcopy|e|classcopy3.cpp|
+classcopy|e|classcopy4.cpp|
+classcopy|e|classcopy5.cpp|
+classcopy|e|classcopy6.cpp|
+classcopy|e|classcopy7.cpp|
+classcopy|e|classcopy8.cpp|
+classcopy|e|classcopy9.cpp|
+classcopy|e|classcopy10.cpp|
+classtemp|e|classtemp1.cpp|
+classmake|e|classmake1.cpp|
+refret|e|refret1.cpp|
+refret|e|refret2.cpp|

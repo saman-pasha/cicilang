@@ -6855,10 +6855,25 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   either, is destroyed as a member of a class type is, after the destructor's body, the last member first
   (`cpp_member_dtor/4`, `cpp_elem_drop/1`), and such a member makes the class's implicit destructor needed
   (`cpp_implicit_dtor_needed/1`). The read makes the drop of a member's struct where it reads the member
-  (`ccl_member_drops/1`), and the desugaring asks for it alone (`ccl_drop_known/2`). A copy of such a class, whose
-  implicit copy would copy the instance's owner, is refused by name, `copy_of_a_class_with_destructor`.
-  `test/cpp/run/classdrops.cpp` over `autodrop.pl`; `ccllibclass.cpp` and `ccllibmembers.cpp` drop nothing by hand.
-  (1.6.137)
+  (`ccl_member_drops/1`), and the desugaring asks for it alone (`ccl_drop_known/2`). Such a class is copied and moved by
+  the next rule. `test/cpp/run/classdrops.cpp` over `autodrop.pl`; `ccllibclass.cpp` and `ccllibmembers.cpp` drop
+  nothing by hand. (1.6.137)
+- **A CLASS THAT HOLDS AN INSTANCE'S OBJECT IS COPIED BY THE TYPE MACRO'S `clone`, AND ITS MOVE LEAVES THE EMPTY OBJECT
+  BEHIND** (1.6.214; [class.copy.ctor]/14, [class.copy.assign]/12; `cpp_cloned_class/1`, `cpp_cloned_value/2`,
+  `cpp_instance_src/4`, `cpp_holds_uncloned/1`): `struct Bag { vector<int> v; int n; };` with a member function or a
+  constructor is a class of C++, and `Bag b = a;` was refused, `copy_of_a_class_with_destructor`. The implicit copy
+  constructor and copy assignment clone each member that is an instance's object, an array's elements too; the implicit
+  move takes the member's bytes and leaves zeros, the empty object, which the source's destructor finds, so an element
+  of a `std::vector<Bag>` moves where the vector grows. The read makes the clone where it reads the member
+  (`ccl_member_clones/1`), as it makes the drop, since nothing is made after the read. A class with no constructor takes
+  the same roads -- a local, a member, an item, a capture, a new object, a temporary -- where its value is an object of
+  the class. A CLASS THAT HOLDS AN OWN POINTER, OR AN INSTANCE WITH NO CLONE, HAS NO COPY and is refused by that name
+  still; `take(S(a))` over a struct with an own pointer and a destructor, and a copy of `struct P { vector<int> vs[2];
+  };`, were built as copies of the bytes and ended in a double free. A STRUCT OF C THAT HOLDS ONE IS MOVED WHOLE, in C++
+  too, as an instance's own object is: it has neither a member function nor a constructor. The safe part takes the
+  assignment as a call that may replace what the object owns, its other members assigned as a struct's
+  (`ck_cloned_members/2`), and trusts the move's body (`ck_trusted_fn/1`). `test/c/group196/H/classcopy1.cpp` to
+  `classcopy10.cpp`; refused, `classcopy_bad1.cpp` to `classcopy_bad3.cpp`. (1.6.214)
 - **A LIST OR MAP LITERAL** (0.263; `CCLLIB.md`'s phase 0.6, the owner's decision: "a literal gives its types before a
   `;`", and "Use : in map literal type section"): in C, `[int; 5, 3, 9]`, `[int:double; 5: 1.25, 3: 2.5]`, and with no
   types `[1, 2.5]` and `[5: 1.25]`, a trailing comma taken; `[` begins a primary, read as `list_lit(L, Types, Items)`
@@ -9494,6 +9509,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_temps_around/5`): its temporaries die when its evaluation ends, before a branch runs, as a loop's condition's do;
   they were the whole statement's, destroyed after the branch. A value the inference cannot type leaves them the
   statement's (`cpp_temps_back/1`). `condtemp.cpp`. (0.201)
+- A CONDITION'S TEMPORARIES ARE DESTROYED BY AN EXCEPTION TOO (1.6.214; [except.ctor]/2; `cpp_temps_around/5` over
+  `cpp_cond_flags/4` and `cpp_temp_scope/4`): the temporaries of an `if`'s, a loop's and a `switch`'s condition and of a
+  `for`'s step are flagged where they are built, and an unwinding-only cleanup destroys them, as a statement's are since
+  0.207. `if (T(1).get(n) > 0)` whose `get` threw never destroyed the T, with no word.
+  `test/c/group196/H/condtemp1.cpp`. (1.6.214)
 - A TEMPORARY BUILT IN A CONDITIONALLY EVALUATED OPERAND -- the right operand of `&&` and `||`, an arm of `?:` -- IS
   DESTROYED ONLY WHERE IT WAS BUILT ([class.temporary]/4: only a constructed object is destroyed; 0.201;
   `cpp_cond_branch/4`, `cpp_cond_flag/3`): it is the statement's, as any temporary, with a cleanup flag of its own,
@@ -9846,6 +9866,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   are their own (`cpp_nrvo_opaque/1`), and a coroutine's body is left alone. It was moved into the result, the implicit
   move of 0.197, where clang runs no constructor: `S make() { S s(3); s.v = 4; return s; }` printed `move 4` and a second
   destructor. Two locals that two returns name keep the implicit move, as clang does. `nrvo.cpp`.
+- A CLASS WHOSE DESTRUCTOR ALONE IS WRITTEN IS RETURNED BY ITS IMPLICIT COPY (1.6.214; [class.copy.ctor]/6;
+  `cpp_stmt_`'s `return`): `T two(int k) { T b(k); if (k == 5) { T c(9); return c; } return b; }` names two objects, so
+  neither is the result object, and was `not lowered yet: return_of_a_class_with_destructor`.
+  `test/c/group196/H/retcopy1.cpp`. AND AN OBJECT OF THE CLASS IS NO MISFIT OF ITS CONSTRUCTORS' PARAMETERS (1.6.214;
+  [over.best.ics]/4, `cpp_plain_ctors_misfit/2`): `Q b = a;` over `struct Q { P p; Q(const P &x); ~Q(); };`, P a class
+  with no constructor, was `no matching constructor for initialization of 'Q'`; the copy or the move takes it.
+  `test/c/group196/H/copyctor1.cpp`. (1.6.214)
 - A COPY OR MOVE CONSTRUCTOR WHOSE PARAMETER NAMES THE CLASS OTHERWISE THAN BY ITS PLAIN NAME (0.198; `cpp_named_self/3` over
   `cpp_special_param/3`): by a template-id of its own template, `S(const S<T> &)` and `S(S<T> &&)` ([temp.local]/1), or by an
   alias of the class, `A(const Self &)`, it is the class's copy or move constructor to `cpp_copy_ctor/2` -- which the return,
@@ -21163,6 +21190,32 @@ in the first topic (The ccllib gate).
   delete). The program's classes, by `cpp_dtor_nothrow/1`. Of the C++ run fixtures `btree.cpp` alone met it: `split_child`'s new node live across `move_upper`, now
   `noexcept`, and `main`'s tree across every call, now deleted by a defer. `test/cpp/run/throwdefer.cpp`; refused,
   `test/cpp/throwowner.cpp`. (0.237)
+- WHAT AN UNWINDING DESTROYS IS NO LEAK (1.6.214; `ck_unwind/2`): the named return value, whose destructor asks a flag
+  that the return alone sets, is destroyed on every road that finds it whole (`$nrvo.`, a clause of `ck_stmt`), and a
+  statement's temporary by the cleanup that stands beside it, its own flag set where it is built (`ck_temp_cleaned/4`,
+  `ck_temps_unwound/2`, `ck_temp_destroyed/2`). `Bag make() { Bag b; b.add(1); return b; }` and `make(4).sum()` over a
+  class that owns were `owner live where a call may throw, and no defer frees it`. AN OBJECT HOLDS NOTHING UNTIL ITS
+  CONSTRUCTOR'S ARGUMENTS ARE MADE ([expr.call]/8; `ck_fresh_made/4`, after every argument): `Bag a(f(3));` was the same
+  refusal, at the call of f. `test/c/group196/H/classmake1.cpp`, `classtemp1.cpp`, `ctorarg1.cpp`, `ctorarg2.cpp`.
+  (1.6.214)
+- A STATIC LOCAL OF A CLASS THAT OWNS LIVES UNTIL THE PROGRAM'S END (1.6.214; [basic.start.term]/1;
+  `ck_static_object/2`): its own fields are nobody's to free in the function and are whole where it returns, as a
+  borrowed struct's are, and a call that may replace one ends its borrows. `static Bag b; b.add(1);` was `owner live
+  where a call may throw` at the registration of its destructor. `test/c/group196/H/staticobj1.cpp`; refused,
+  `staticobj_bad1.cpp`. (1.6.214)
+- AN OBJECT THAT OWNS RETURNED BY REFERENCE IS ITS ADDRESS (1.6.214; [stmt.return]/2, [dcl.init.ref]/5;
+  `ck_place_returned/1`): `Bag &get() { return in; }` was `a borrowed struct's own field not whole at the return`, and
+  `Bag &ref() { return g0; }` over a global `a struct with an own array held by value`; a local's or a parameter's is
+  refused, `a borrow leaves the function`. `test/c/group196/H/refret1.cpp`, `refret2.cpp`; refused, `refret_bad1.cpp`,
+  `refret_bad2.cpp`. (1.6.214)
+- A POINTER INTO A TEMPORARY'S STORAGE ENDS WITH ITS STATEMENT (1.6.214; [class.temporary]/4; `ck_temp_storage/3`,
+  `ck_temp_root/4`, `ck_temp_ended/4`): `const char *s = std::string(t).c_str(); std::puts(s);` was built and read freed
+  memory. The members of a library class that give a place in the object itself are asked -- `data`, `c_str`, `get` and
+  the iterators --; a temporary with no destructor, `std::string_view(p)`, gives what it was made of, what a
+  `shared_ptr`'s points to may live on by another owner, and what an element holds, a function object's result and
+  `release()`'s are values. A temporary of the program's own class is not asked: its `get` may give a pointer that it
+  does not own. `test/c/group196/H/templib1.cpp`, `templib2.cpp`; refused, `templib_bad1.cpp`, `templib_bad2.cpp`.
+  (1.6.214)
 - A HANDLER'S PARAMETER HAS A FRAME OF ITS OWN in the state as in the symbol table (0.201; `ck_catches/4`): the two are
   pushed together. AN EXIT RUNS A FRAME'S DEFERS UNDER THAT FRAME'S SYMBOL TABLE (0.201; `ck_in_state_scope/2` in
   `ck_exit_frames/2` and `ck_close_to/3`): a `return`, a `break` or a `goto` closes the state's frames one by one while
@@ -29142,11 +29195,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - AUTODROP'S LIMITS (0.262; `CCLLIB.md`'s phase 0.5): a call's value through a pointer to a function thrown away has no
   temporary, and is refused; a static local of such a type in an inline function of C++, and a thread's, are refused by
   name; the value of an assignment over an object whose type macro defines no `_clone` is refused; a union's member that
-  has a drop is dropped by hand, as the program's tag alone tells whether it is there (1.6.214). A copy of a C++ class
-  that holds an instance is refused, `copy_of_a_class_with_destructor`, where C++ copies each member by its copy
-  constructor and an instance has none (1.6.137). A parameter by value is dropped by the callee, where C++ (Itanium ABI
-  3.1.2.3) destroys it in the caller at the end of the full expression: a printed drop comes before the caller's next
-  output, which ccllib in cicilang++ (phase 0.10) meets.
+  has a drop is dropped by hand, as the program's tag alone tells whether it is there (1.6.214). A static local of an
+  aggregate class that holds an instance, made of another object, is refused by name (1.6.214). A parameter by value is
+  dropped by the callee, where C++ (Itanium ABI 3.1.2.3) destroys it in the caller at the end of the full expression: a
+  printed drop comes before the caller's next output, which ccllib in cicilang++ (phase 0.10) meets.
 - LITERALS' LIMITS (0.263; `CCLLIB.md`'s phase 0.6): a literal has its type only where a declaration, `=`, a call's
   parameter or a return gives it, and at `:=`; a conditional's branch, a comma's operand and a macro's argument that it
   reads first hold it untaken (a macro sees `list_lit/3`), and a literal at file scope is a call that no constant
