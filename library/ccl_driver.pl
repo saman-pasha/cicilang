@@ -2621,7 +2621,6 @@ dr_diag(F, not_lowered(assign_void_fn(A, B)), where(_, line(L))) :- !, dr_error(
 dr_diag(F, not_lowered(int_conversion_amp(Dir, Site, A, B)), where(_, line(L))) :- !,   % C++: an lvalue whose address is the place's type, named (1.6.24)
     ( Dir == ptr_int -> K = 'incompatible pointer to integer conversion ' ; K = 'incompatible integer to pointer conversion ' ),
     dr_int_conv_site(Site, A, B, Ps), append([K|Ps], ['; take the address with &'], Ps1), dr_error(F, L, Ps1).
-dr_diag(F, not_lowered(c_int_conversion(Dir, Site, A, B, notconst(H))), W) :- !, dr_diag(F, not_lowered(c_int_conversion(Dir, Site, A, B, H)), W), dr_diag(F, not_lowered(not_constant_init), W).   % a static object's (1.6.196, ir_gitem_type/2)
 dr_diag(F, not_lowered(c_int_conversion(Dir, Site, A, B, H)), where(_, line(L))) :- !,   % C's, its hint and its flag (1.6.77)
     ( Dir == ptr_int -> K = 'incompatible pointer to integer conversion ' ; K = 'incompatible integer to pointer conversion ' ),
     dr_hint(H, HT),

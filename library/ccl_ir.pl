@@ -5690,7 +5690,7 @@ ir_gitems_arr([item(D, X)|Is], E, Ps) :-
 ir_gitem_type(X, T) :- catch(ccl_type_of(X, ET0), _, fail), ET0 \== unknown, ccl_decay(ET0, ET), ccl_resolve_type(T, R), ccl_resolve_type(ET, ER), ( ER = ptr(_, _) -> EP = yes ; EP = no ), !,
     (   ( R = ptr(_, _), ccl_is_float(ER) ; ccl_is_float(R), EP == yes ) -> ( ir_str_arr_text(X, A) -> true ; ir_type_aka(ET0, A) ), ir_type_aka(T, B), ( ir_int_conv_hint(ptr_int, X, ET, T, remove_amp) -> H = remove_amp ; H = none ), ir_fail(site_conversion(initializing, A, B, H))
     ;   ( R = ptr(_, _) ; EP == yes )
-    ->  catch(ir_ptr_site_check(initializing, X, ET, T), error(not_lowered(W0), Wh), ( ( W0 = c_int_conversion(ptr_int, St, A, B, H0), ccl_size_of(R, Sz), Sz < 8 -> W1 = c_int_conversion(ptr_int, St, A, B, notconst(H0)) ; W1 = W0 ), throw(error(not_lowered(W1), Wh)) ))
+    ->  ir_ptr_site_check(initializing, X, ET, T)   % (the word of the constant is said where the build goes on, 1.6.214)
     ;   true ).
 ir_gitem_type(_, _).
 ir_braced_scalar(T) :- catch(ccl_resolve_type(T, R), _, fail), \+ R = arr(_, _), \+ R = ref(_, _), \+ R = rref(_, _), \+ R = base(_, [vec(_, _, _)]), \+ ( R = base(_, S), catch(ccl_members_of(base([], S), _), _, fail) ), \+ catch(ccl_is_complex(R), _, fail), !.
@@ -8966,7 +8966,7 @@ ir_canon_core(K, K).
 
 %% ---- statements ---------------------------------------------------------------------------
 ir_stmts([]).
-ir_stmts([S|Ss]) :- ir_stmt(S), ( Ss = [_|_], \+ nb_current('$ir_unreached', yes), catch(ir_ends(S), _, fail) -> ir_stmts_unreached(Ss) ; ir_stmts(Ss) ).
+ir_stmts([S|Ss]) :- ir_stmt(S), ( Ss = [_|_], \+ nb_current('$ir_unreached', yes), ck_past_labels(S, S1), catch(ir_ends(S1), _, fail) -> ir_stmts_unreached(Ss) ; ir_stmts(Ss) ).   % (`case 1: return 1; c = 301;' past its label, 1.6.214)
 %% the statements after one that ends its path, up to a label (ir_warn/1)
 ir_stmts_unreached([]).
 ir_stmts_unreached([S|Ss]) :- ( ir_reached_label(S) -> ir_stmts([S|Ss]) ; ir_in_unreached(ir_stmt(S)), ir_stmts_unreached(Ss) ).
@@ -10193,7 +10193,11 @@ ir_switch_body([], _, _).
 ir_switch_body([case(L, E, _)|_], _, _) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_case(E)), fail.   % a case label's deprecated names (1.6.125)
 ir_switch_body([case(_, E, S)|Is], Cases, D) :- !, ir_case_from(Cases, E, L, Rest), ir_block(L), ir_switch_body([S|Is], Rest, D).
 ir_switch_body([default(_, S)|Is], Cases, D) :- !, ir_block(D), ir_switch_body([S|Is], Cases, D).
-ir_switch_body([S|Is], Cases, D) :- ir_stmt(S), ir_switch_body(Is, Cases, D).
+ir_switch_body([S|Is], Cases, D) :- ir_stmt(S), ( Is = [_|_], \+ nb_current('$ir_unreached', yes), catch(ir_ends(S), _, fail) -> ir_switch_unreached(Is, Cases, D) ; ir_switch_body(Is, Cases, D) ).
+%% ... A SWITCH'S STATEMENT AFTER ONE THAT ENDS ITS PATH, UP TO A LABEL, SAYS NONE OF THE WORDS THAT CLANG'S CFG HOLDS, as a block's (1.6.214, ir_stmts/1):
+%% `case 1: return 1; c = 301; default: ...' said the constant that a char does not hold, where clang says nothing
+ir_switch_unreached([], _, _).
+ir_switch_unreached([S|Is], Cases, D) :- ( ir_reached_label(S) -> ir_switch_body([S|Is], Cases, D) ; ir_in_unreached(ir_stmt(S)), ir_switch_unreached(Is, Cases, D) ).
 %% ... its label among the cases that are not begun yet, which stand in the statements' order (1.6.196; ir_switch_cases/3), a nested
 %% statement's among them
 ir_case_from([case(E0, L0)|Cs], E, L, R) :- ( E0 == E -> L = L0, R = Cs ; ir_case_from(Cs, E, L, R) ).
