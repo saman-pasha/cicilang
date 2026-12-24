@@ -2804,9 +2804,10 @@ dr_diag(F, not_lowered(undeclared_use(N)), where(Fn, line(L))) :- catch(dr_typo_
 dr_diag(F, not_lowered(W), where(Fn, line(L))) :- dr_call_text(W, Ps), !, dr_error(F, L, Ps), ( W = undeclared_use(N0) -> dr_undeclared_notes(F, L, N0) ; true ), ( W = undeclared_call(N) -> ( catch(dr_typo_call(F, L, N), _, true) -> true ; true ) ; W = undeclared_use(N), \+ ccl_lang(cpp), Fn \== file -> catch(dr_alignof_after(F, L, N, ')'), _, true) ; true ).   % ... in a function: a file's own is the read's note (1.6.185)
 dr_diag(F, not_lowered(enumerator_not_constant(M)), where(_, line(L))) :- integer(L), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_error(F, L2, ['expression is not an integral constant expression']), dr_refusal_notes('expression is not an integral constant expression', F, L2).
 dr_diag(F, not_lowered(targ_not_constant), where(_, line(L))) :- !, dr_value_text(targ_not_constant, Ps), dr_error(F, L, Ps), Ps = [M], dr_refusal_notes(M, F, L).   % a template's argument (1.6.196)
-dr_diag(F, not_lowered(targ_kind(K, P, N)), where(_, line(L))) :- !, dr_value_text(targ_kind(K, P, N), Ps), dr_error(F, L, Ps), ( catch(dr_tparam_line(F, N, P, PL), _, fail) -> dr_note_line(F, PL, ['template parameter is declared here']) ; true ).   % (1.6.196)
+dr_diag(F, not_lowered(targ_kind(K, P, N)), where(_, line(L))) :- !, dr_value_text(targ_kind(K, P, N), Ps), dr_error(F, L, Ps), ( ( N = in(_, _, PL), integer(PL), PL > 0 -> true ; catch(dr_tparam_line(F, N, P, PL), _, fail) ) -> dr_note_line(F, PL, ['template parameter is declared here']) ; true ).   % (1.6.196)
+dr_diag(F, not_lowered(targ_count(K, in(Wh, N, PL))), where(_, line(L))) :- !, dr_value_text(targ_count(K, in(Wh, N, PL)), Ps), dr_error(F, L, Ps), ( integer(PL), PL > 0 -> dr_note_line(F, PL, ['template is declared here']) ; true ).
 dr_diag(F, not_lowered(targ_count(K, N)), where(_, line(L))) :- !, dr_value_text(targ_count(K, N), Ps), dr_error(F, L, Ps), ( catch(dr_tmpl_line(F, N, PL), _, fail) -> dr_note_line(F, PL, ['template is declared here']) ; true ).
-dr_diag(F, not_lowered(targ_conversion(T, K, P, N)), where(_, line(L))) :- !, dr_value_text(targ_conversion(T, K, P, N), Ps), dr_error(F, L, Ps), ( catch(dr_tparam_line(F, N, P, PL), _, fail) -> dr_note_line(F, PL, ['template parameter is declared here']) ; true ).
+dr_diag(F, not_lowered(targ_conversion(T, K, P, N)), where(_, line(L))) :- !, dr_value_text(targ_conversion(T, K, P, N), Ps), dr_error(F, L, Ps), ( ( N = in(_, _, PL), integer(PL), PL > 0 -> true ; catch(dr_tparam_line(F, N, P, PL), _, fail) ) -> dr_note_line(F, PL, ['template parameter is declared here']) ; true ).
 dr_diag(F, not_lowered(case_nonconst_cpp), where(_, line(L))) :- !, dr_error(F, L, ['case value is not a constant expression']), dr_refusal_notes('case value is not a constant expression', F, L).   % ... and a case's (1.6.196)   % C++'s enumerator that is no constant, at its value's line (1.6.94)
 dr_diag(F, not_lowered(narrow_enum(W)), where(_, line(L))) :- !, dr_value_text(W, Ps), dr_error(F, L, Ps).   % an enumeration's, which clang++ gives no note (1.6.196)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- functor(W, N, _), memberchk(N, [narrow_type, narrow_nonconst, narrow_const]), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % a narrowing's note, clang++'s (1.6.122)
@@ -3152,6 +3153,7 @@ dr_value_text(scalar_paren_list(T), ['cannot initialize non-class type ''', T, '
 dr_value_text(ref_list_temp(T), ['non-const lvalue reference to type ''', T, ''' cannot bind to an initializer list temporary']).   % (1.6.92)
 dr_value_text(targ_kind(type, _, _), ['template argument for template type parameter must be a type']).
 dr_value_text(targ_kind(value, _, _), ['template argument for non-type template parameter must be an expression']).
+dr_value_text(targ_count(K, in(Wh, N, _)), ['too ', K, ' template arguments for ', Wh, ' template ''', N, '''']).   % a class's own (1.6.214)
 dr_value_text(targ_count(K, N), ['too ', K, ' template arguments for class template ''', N, '''']).
 dr_value_text(targ_conversion(T, K, _, _), ['conversion from ''', T, ''' to ''', K, ''' is not allowed in a converted constant expression']).
 dr_value_text(targ_narrowed(V, A), ['non-type template argument evaluates to ', V, ', which cannot be narrowed to type ''', A, ''' [-Wc++11-narrowing]']).
@@ -5091,6 +5093,7 @@ dr_warn_note(deprecated(N, M, X, mac(NF, Note)), F, L) :- !, ( is_list(Note) -> 
 dr_warn_note(deprecated(N, Msg, X, NF), F, _) :- !, ( nonvar(Msg), Msg = una(_) -> Mk = unavailable ; Mk = deprecated ), ( X = at(DL, NN, _) -> true ; DL = X, NN = N ),   % 1.6.124: the attribute's line, in the file that declares the name (dr_deprecated_place/3); 1.6.125: a deprecated enumeration's name under its enumerator's word
     dr_note_line(NF, DL, ['\'', NN, '\' has been explicitly marked ', Mk, ' here']), ( catch(dr_dep_attr_note(F, NF, DL, NN, MNs), _, fail) -> forall(member(MN, MNs), dr_mnote_one(MN)) ; true ), ( NF == F -> true ; nb_setval('$dr_chain_owed', F) ).
 dr_warn_note(strncat_size(_, yes), F, L) :- !, dr_note_line(F, L, ['change the argument to be the free space in the destination buffer minus the terminating null byte']).   % 1.6.125
+dr_warn_note(reint_base(Dir, _, _, _), F, L) :- !, ( Dir == from -> W = 'use \'static_cast\' to adjust the pointer correctly while upcasting' ; W = 'use \'static_cast\' to adjust the pointer correctly while downcasting' ), dr_note_line(F, L, [W]).
 dr_warn_note(memaccess_dyn(_, _, _, _, _, _), F, L) :- !, dr_note_line(F, L, ['explicitly cast the pointer to silence this warning']).
 dr_warn_note(memaccess_nontriv(_, _), F, L) :- !, dr_note_line(F, L, ['explicitly cast the pointer to silence this warning']).
 dr_warn_note(memaccess_expr(_, _, _, Act), F, L) :- !,   % 1.6.124
@@ -7203,6 +7206,8 @@ dr_warn_words(fattr_unused(nodiscard(M)), W, ' [-Wunused-result]') :- !, ( M == 
 dr_warn_words(deprecated(N, none, at(_, _, case), _), W, ' [-Wdeprecated-declarations-switch-case]') :- !, atomic_list_concat(['\'', N, '\' is deprecated'], W).   % 1.6.125: an enumerator in a case label
 dr_warn_words(deprecated(N, una(M), _, _), W, error) :- !, ( M == none -> atomic_list_concat(['\'', N, '\' is unavailable'], W) ; atomic_list_concat(['\'', N, '\' is unavailable: ', M], W) ).   % 1.6.196
 dr_warn_words(deprecated(N, M, _, _), W, ' [-Wdeprecated-declarations]') :- !, ( M == none -> atomic_list_concat(['\'', N, '\' is deprecated'], W) ; atomic_list_concat(['\'', N, '\' is deprecated: ', M], W) ).
+dr_warn_words(reint_base(Dir, K, S, T), W, ' [-Wreinterpret-base-class]') :- !, ( K == virtual -> KW = 'virtual base' ; KW = 'base at non-zero offset' ),
+    ( Dir == from -> Ps = [' from class \'', S, '\' to its ', KW, ' \'', T] ; Ps = [' to class \'', T, '\' from its ', KW, ' \'', S] ), append(['\'reinterpret_cast\''|Ps], ['\' behaves differently from \'static_cast\''], Qs), atomic_list_concat(Qs, W).   % 1.6.214 (ir_reint_word/3)
 dr_warn_words(memaccess_dyn(N, _, W0, Ct, C, Op), W, ' [-Wdynamic-class-memaccess]') :- !, ( Ct == yes -> K = 'class containing a ' ; K = '' ), atomic_list_concat([W0, ' this \'', N, '\' call is a pointer to ', K, 'dynamic class \'', C, '\'; vtable pointer will be ', Op], W).   % 1.6.196 (ir_memaccess_class/4)
 dr_warn_words(memaccess_nontriv(N, T), W, ' [-Wnontrivial-memcall]') :- !, atomic_list_concat(['first argument in call to \'', N, '\' is a pointer to non-trivially copyable type \'', T, '\''], W).
 dr_warn_words(memaccess_expr(N, Pe, DT, _), W, ' [-Wsizeof-pointer-memaccess]') :- !, atomic_list_concat(['\'', N, '\' call operates on objects of type \'', Pe, '\' while the size is based on a different type \'', DT, '\''], W).   % 1.6.124
@@ -7686,7 +7691,7 @@ dr_write([P|Ps]) :- ( atomic(P) -> write(P) ; writeq(P) ), dr_write(Ps).
 dr_parts_text(Parts, M) :- findall(A, ( member(P, Parts), ( atomic(P) -> A = P ; format(atom(A), '~q', [P]) ) ), As), atomic_list_concat(As, M0), dr_aka_close(M0, M).
 %% ... the second one of two that are one type has none, as clang says a type's once in a diagnostic (1.6.210): `('P' (aka 'struct P') and 'P')', in C++ too
 dr_second_aka(A, B0, B) :- ( B0 == A, atom(A), sub_atom(A, N, _, _, ''' (aka ''') -> sub_atom(A, 0, N, _, B) ; B = B0 ).
-dr_aka_close(M0, M) :- char_code(K, 1), atomic_list_concat([P|Ps], K, M0), dr_aka_join(Ps, Qs), atomic_list_concat([P|Qs], M).
+dr_aka_close(M0, M) :- char_code(K, 1), atomic_list_concat([P|Ps], K, M0), dr_aka_join(Ps, Qs), atomic_list_concat([P|Qs], M1), ccl_name_shown(M1, M).
 dr_aka_join([], []).
 dr_aka_join([X|Xs], [Y|Ys]) :- ( sub_atom(X, 0, 1, _, '''') -> sub_atom(X, 1, _, 0, R), atom_concat(''')', R, Y) ; atom_concat(')', X, Y) ), dr_aka_join(Xs, Ys).
 dr_say(Parts) :- ( nb_getval('$dr_verbose', yes) -> write('cicilang: '), dr_write(Parts), nl ; true ).

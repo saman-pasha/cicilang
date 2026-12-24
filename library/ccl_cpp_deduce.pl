@@ -420,8 +420,15 @@ cpp_bind_targs_([tparam(K, P, D)|TPs], Args, Acc, B) :-
     ( K \== type, A = id(N), atom(N), cpp_local(N) -> cpp_refuse(0, template_argument_not_constant(P, A)) ; true ),   % A VALUE ARGUMENT THAT IS A PLAIN LOCAL'S NAME can never fold: refused by name (0.98), where `Box<x>' keyed the instance by its spelling; an unfolded CALL or a class's static stays keyed as it is, since libc++'s `get' by type keys `tuple_element' by `__find_exactly_one_t<...>::value' and folds it later, inside the instance
     cpp_bind_targs_(TPs, Rest, [P-A|Acc], B).
 %% ... an argument that the read found faulty (ccl_targ_const/2), of a parameter of an integral type: a reference's or a pointer's takes an object's name
-cpp_targs_faulty(N, As) :- nb_getval('$cpp_in_lib', no), is_list(As), atom(N), \+ catch('$cpp_lib'(N), _, fail), cpp_class_template(N, TPs, _), cpp_targs_form(TPs, As, N), fail.
-cpp_targs_faulty(N, As) :- ( nb_current('$ccl_targ_faults', [_|_]), nb_getval('$cpp_in_lib', no), is_list(As), cpp_class_template(N, TPs, _) -> cpp_targs_faulty_(TPs, N, As) ; true ).
+cpp_targs_faulty(N, As) :- nb_getval('$cpp_in_lib', no), is_list(As), atom(N), \+ catch('$cpp_lib'(N), _, fail), cpp_targs_params(N, TPs, N1), cpp_targs_form(TPs, As, N1), fail.
+cpp_targs_faulty(N, As) :- ( nb_current('$ccl_targ_faults', [_|_]), nb_getval('$cpp_in_lib', no), is_list(As), cpp_targs_params(N, TPs, _) -> cpp_targs_faulty_(TPs, N, As) ; true ).
+%% ... a name that a namespace qualifies is the namespace's
+cpp_targs_faulty_of(X, N, As) :- ( X = scoped(_, _) -> cpp_in_class(none, cpp_targs_faulty(N, As)) ; cpp_targs_faulty(N, As) ).
+%% ... of the class's own template of the name in its members ([basic.lookup.unqual]/8; 1.6.214): `Buf<T, int>' in a class with `template <class U, class A> using
+%% Buf = ns::Buf<U, A, 3>;' was `too few template arguments for class template 'Buf''
+cpp_targs_params(N, TPs, in(alias, N, L)) :- cpp_class_ctx(C), atom(C), C \== none, cpp_member_alias_of(C, N, C1, TPs0, _), !, TPs = TPs0, ( '$cpp_mt'(C1, N, _, typedef(L, _)) -> true ; L = 0 ).
+cpp_targs_params(N, TPs, in(class, S, L)) :- ( atom(N), '$cpp_nested_tmpl'(_, S, N) -> MN = N ; catch(cpp_nested_template(N, MN), _, fail), S = N ), !, cpp_class_template(MN, TPs, It), ( nonvar(It), It = declare(L, _) -> true ; L = 0 ).
+cpp_targs_params(N, TPs, N) :- cpp_class_template(N, TPs, _).
 %% ... A TEMPLATE'S ARGUMENTS BY THEIR KIND AND COUNT ([temp.arg]/1, [temp.arg.type], [temp.arg.nontype]; 1.6.196): `A<int>' of `template <int N>', `A<5>' of `template <class T>', and an argument too many
 %% were taken; a pack's, and an argument that the read cannot tell for a type or a value, are asked nothing
 cpp_targs_form(TPs, As, N) :- \+ ( member(tparam(K, _, _), TPs), cpp_pack_kind(K) ), \+ ( member(P, TPs), P \= tparam(_, _, _) ), \+ ( member(A, As), compound(A), ( A = pack(_) ; A = pack_expansion(_) ; A = expand(_) ) ), cpp_targs_form_(TPs, As, N).

@@ -882,7 +882,7 @@ ir_dbg_block_leave :- ( nb_getval('$ir_dbg_sp', sp(_, _)), nb_getval('$ir_dbg_sc
 ir_dbg_first_line([S|_], L) :- compound(S), arg(1, S, L), integer(L), L > 0, !.
 ir_dbg_first_line([_|Ss], L) :- ir_dbg_first_line(Ss, L).
 ir_dbg_escape(A, B) :- ccl_alike_shown(A, Name), !, ir_dbg_escape(Name, B).   % the program's name for one of library(ccl_alike)'s
-ir_dbg_escape(N, E) :- atom_codes(N, Cs), ir_dbg_esc(Cs, Es), atom_codes(E, Es).
+ir_dbg_escape(N0, E) :- ccl_name_shown(N0, N), atom_codes(N, Cs), ir_dbg_esc(Cs, Es), atom_codes(E, Es).
 ir_dbg_esc([], []).
 ir_dbg_esc([C|Cs], Es) :- ( ( C =:= 34 ; C =:= 92 ) -> Es = [92, C|Es1] ; Es = [C|Es1] ), ir_dbg_esc(Cs, Es1).
 %% THE VARIABLES (0.130): every named local and parameter of a function with a subprogram is a `DILocalVariable' of the scope it
@@ -1792,6 +1792,14 @@ ir_empty_base_of(D, A, ['$empty'(E)|Rest]) :- catch(ccl_tag(D, Ms), _, fail), is
 ir_base_hops(V, D, A, V1) :- ir_base_route(D, A, Route), !, ir_base_walk(V, D, Route, V1).
 ir_base_walk(V, _, [], V) :- !.
 ir_base_walk(V, D, [BN|Rest], V1) :- ir_member_slot(V, base([], [struct(D, none)]), BN, S, MT), ir_slot_addr(S, P), ccl_resolve_type(MT, base(_, [struct(B, _)])), ir_base_walk(P, B, Rest, V1).   % an empty base's place is an address, of no element (0.235)
+%% ... with clang's word where a static_cast moves it, a base at an offset that is not zero or a virtual one (-Wreinterpret-base-class, on by default; clang's DiagnoseReinterpretUpDownCast)
+ir_reint_warn(T, E) :- ( catch(ir_reint_word(T, E, W), _, fail) -> ir_warn(W) ; true ).
+ir_reint_word(T, E, reint_base(Dir, K, S, TS)) :- ccl_type_of(E, ET0), ET0 \== unknown, ccl_unref(ET0, ET), ( T = ref(_, _) ; T = rref(_, _) -> true ; ccl_resolve_type(T, ptr(_, _)) ),
+    ir_reint_class(T, C), ir_reint_class(ET, D), C \== D, ( cpp_derives(D, C) -> Dir = from, Der = D, Ba = C ; cpp_derives(C, D), Dir = to, Der = C, Ba = D ),
+    ( cpp_vbases_of(Der, Vs), memberchk(Ba, Vs) -> K = virtual ; ir_down_offset(Der, Ba, Off), Off > 0, K = offset ), ir_type_aka(ET, S), ir_type_aka(T, TS), !.
+ir_reint_class(T0, C) :- ccl_unref(T0, T1), ccl_resolve_type(T1, T2), ( T2 = ptr(_, P0) -> ccl_resolve_type(P0, P) ; P = T2 ), P = base(_, [struct(C, _)]), atom(C), !.
+%% ... and a reinterpret_cast of a class's pointer to a base's or a derived class's moves it not ([expr.reinterpret.cast]/7; 1.6.214)
+ir_reinterpreted(T, E, V) :- ccl_lang(cpp), ir_class_pointee(T, C), catch(ccl_type_of(E, ET), _, fail), ET \== unknown, ir_class_pointee(ET, D), D \== C, !, ir_reint_warn(T, E), ir_expr(E, V, _, _).
 %% ... and the same walk for a REFERENCE bound to a derived object (`const A &r = x', `f(x)' over an `A &'): the
 %% address the bind takes is the sub-object's
 %% A CAST TO A REFERENCE IS A CONVERSION OF ITS OWN, and the offset is from the OPERAND's class to the
@@ -1801,6 +1809,7 @@ ir_base_walk(V, D, [BN|Rest], V1) :- ir_member_slot(V, base([], [struct(D, none)
 %% second leaf of `this' with the FIRST of the argument. The cast's own conversion is made here, and
 %% whatever the binding still needs after it (a base of the target) follows on the result.
 ir_ref_to(E, RefT, P) :- ir_string_literal(E), ir_ref_pointee(RefT, PT), ccl_resolve_type(PT, arr(_, _)), !, ir_expr(E, P, _, _).   % A STRING LITERAL IS AN LVALUE ARRAY ([expr.prim.literal]/1; 0.167): a reference to an array binds the literal's own global, where a temporary pointer to it was bound and read as the characters
+ir_ref_to(ccast(reinterpret, T, E), RefT, P) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ir_reint_warn(T, E), ir_ref_of(E, P0), ir_ref_hops(P0, T, RefT, P).   % reinterpret_cast moves no address ([expr.reinterpret.cast]/11; 1.6.214)
 ir_ref_to(E0, RefT, P) :- ir_ref_cast(E0, T, E), !, ir_ref_to(E, T, P0), ( catch(ccl_type_of(E, ET), _, fail) -> ir_ref_hops_down(P0, ET, T, P1) ; P1 = P0 ), ir_ref_hops(P1, T, RefT, P).
 ir_ref_to(E, RefT, P) :- ir_ref_converts(E, RefT, RT), !, ir_ref_convert(E, RT, P).
 ir_ref_to(E, RefT, P) :- ir_ref_of(E, P0), ( ccl_type_of(E, ET) -> true ; ET = unknown ),
@@ -4035,6 +4044,7 @@ ir_expr_(label_addr(_, N), V, ptr([], base([], [void])), ptr) :- !, ir_label_add
 ir_expr_(nullptr, null, base([], [nullptr_t]), ptr) :- !.   % a `std::nullptr_t' (0.206)
 ir_expr_(scoped(_, N), V, T, LL) :- !, ir_expr(id(N), V, T, LL).
 ir_expr_(global_fn(N), V, ptr([], T0), ptr) :- !, ccl_gdeclared(N, T0), ir_gname(N, T0, S), atom_concat('@', S, V), ir_note_extern(S, T0).   % the file's function beside a local of its name, as a value (1.6.34, cpp_global_callee/2)
+ir_expr_(ccast(reinterpret, T, E), V, T, ptr) :- ir_reinterpreted(T, E, V), !.
 ir_expr_(ccast(K, T, E), V, T1, LL) :- !, ( \+ ccl_void_typed(T), ir_void_expr(E) -> ir_void_cast(K, T) ; true ), ir_cpp_record_cast_check(K, T, E), ir_expr(cast(T, E), V, T1, LL).   % a named cast of a void value (1.6.14, ir_void_cast/2)
 ir_expr_(new(T, Args), V, T1, LL) :- !, ir_new(T, Args, E), ir_expr(E, V, T1, LL).
 ir_expr_(new_array(T, N), V, T1, LL) :- !,
@@ -4215,7 +4225,7 @@ ir_expr_(cast(base(_, [typedef(N)]), _), _, _, _) :- ccl_lang(c), atom(N), \+ ( 
 ir_expr_(cast(base(_, [typedef(N)]), _), _, _, _) :- ir_cpp_unknown_name(N), !, ir_fail(undeclared_use(N)).   % C++: a C-style cast to a type name that nothing declares is clang++'s `use of undeclared identifier' (1.6.60, ir_cpp_unknown_name/1)
 ir_expr_(cast(T, E), _, _, _) :- ccl_lang(cpp), catch(ccl_resolve_type(T, base(_, [void])), _, fail), ir_vol_disc(E), fail.   % a cast to void throws its operand away (1.6.183)
 ir_expr_(cast(T, E), V, T1, LL) :- ( T = ref(_, RT) ; T = rref(_, RT) ), ir_scalar_referent(RT), !, ir_expr(cast(RT, E), V, T1, LL).
-ir_expr_(cast(T, E), P, T, ptr) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ir_ref_to(E, T, P).
+ir_expr_(cast(T, E), P, T, ptr) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ir_ref_to(cast(T, E), T, P).
 ir_expr_(cast(T, memfn(PE, AE)), V, T, '{ ptr, i64 }') :- !,   % ARM's form on arm64 (0.161, ccl_memptr_arm): a virtual member's slot offset and its mark in adj
     ir_expr(PE, P0, PT, PL), ir_convert(P0, PT, PL, base([], [long]), i64, PI), ir_fresh(P), ir_ins([P, ' = inttoptr i64 ', PI, ' to ptr']),
     ir_expr(AE, A0, AT, AL), ir_convert(A0, AT, AL, base([], [long]), i64, AI),
@@ -7108,7 +7118,7 @@ ir_trap_chars(arr(_, E)) :- ccl_resolve_type(E, base(_, Ss)), memberchk(char, Ss
 ir_trap_const_obj(arr(_, E)) :- ccl_resolve_type(E, base(Q, _)), memberchk(const, Q).
 ir_trap_const_obj(ptr(Q, P)) :- ( memberchk(const, Q) -> true ; ccl_lang(cpp), ccl_resolve_type(P, base(QP, _)), memberchk(const, QP) ).
 %% the function's own name, `__func__' and `__FUNCTION__', and C's `__PRETTY_FUNCTION__' as clang spells it
-ir_own_name(N, F) :- ( N == '__PRETTY_FUNCTION__', catch(ir_c_pretty(F0), _, fail) -> F = F0 ; nb_getval('$ir_fn', F1), ccl_ovl_written(F1, F) ).
+ir_own_name(N, F) :- ( N == '__PRETTY_FUNCTION__', catch(ir_c_pretty(F0), _, fail) -> F = F0 ; nb_getval('$ir_fn', F1), ccl_ovl_written(F1, F2), ccl_name_shown(F2, F) ).
 %% the trap's call; under `-g' a verbose trap's place is in its artificial function (clang's CGDebugInfo, CreateTrapFailureMessageFor):
 %% a `DISubprogram' of that name, artificial, made once a name in the unit, and the call's location line 0 of it, inlined at the
 %% call's own place
@@ -7709,8 +7719,9 @@ ir_lval_(member(E, N), Slot, T, LL) :- !,   % a member of a C value is taken fro
     ir_dep_member_use(ST, N), ir_member_slot(Base, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).   % a deprecated member (1.6.125)
 ir_lval_(arrow(E, N), Slot, T, LL) :- ir_ext_arrow(E, N), !, ir_lval_(member(deref(E), N), Slot, T, LL).
 ir_lval_(arrow(E, N), Slot, T, LL) :- !, ir_ptr_operand(E, P, PT), ir_arrow_operand(PT, E), ir_elem(PT, ST), ir_arrow_pointee(ST), ir_dep_member_use(ST, N), ir_member_slot(P, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).
+ir_lval_(ccast(reinterpret, T, E), P, RT, LL) :- ( T = ref(_, RT0) ; T = rref(_, RT0) ), !, ir_reint_warn(T, E), ir_ref_of(E, P), ccl_resolve_type(RT0, RT), ir_type(RT, LL).
 ir_lval_(ccast(_, T, E), S, T1, LL) :- !, ir_lval(cast(T, E), S, T1, LL).
-ir_lval_(cast(T, E), P, RT, LL) :- ( T = ref(_, RT0) ; T = rref(_, RT0) ), !, ir_ref_to(E, T, P), ccl_resolve_type(RT0, RT), ir_type(RT, LL).   % the bind as a place
+ir_lval_(cast(T, E), P, RT, LL) :- ( T = ref(_, RT0) ; T = rref(_, RT0) ), !, ir_ref_to(cast(T, E), T, P), ccl_resolve_type(RT0, RT), ir_type(RT, LL).   % the bind as a place
 %% A STATEMENT EXPRESSION IS A PLACE when the expression it ends with is one -- which is what every temporary this
 %% compiler builds is (`({ C $tmp; ctor(&$tmp); $tmp; })'), so a reference to it binds to the OBJECT. Materialized
 %% as a prvalue instead, the temporary was copied and a class holding an owner had two holders, one of them freed.
@@ -8031,8 +8042,9 @@ ir_ref_of(stmt_expr(block(Is)), P) :- append(Init, [expr(_, E)], Is), ir_ref_res
 %% element's address, which the last clause stored into a temporary of its own, and `auto &&r = A3{4, 5, 6}; r[1]'
 %% read the temporary's bytes
 ir_ref_of(compound_lit(T, I), P) :- ccl_resolve_type(T, arr(_, _)), !, ir_lval(compound_lit(T, I), Slot, _, _), ir_slot_addr(Slot, P).
+ir_ref_of(ccast(reinterpret, T, E), P) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ir_reint_warn(T, E), ir_ref_of(E, P).
 ir_ref_of(ccast(_, T, E), P) :- !, ir_ref_of(cast(T, E), P).                          % a C++ cast keeps its word to here
-ir_ref_of(cast(T, E), P) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ir_ref_of(E, P).   % the bind again: no temporary between
+ir_ref_of(cast(T, E), P) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ir_ref_to(cast(T, E), T, P).   % the bind again: no temporary between; from a base to a derived class and back too (1.6.214)
 ir_ref_of(call(F, Args), P) :- !, ir_call_asked(F), ir_call(F, Args, V, RT),
     (   ( RT = ref(_, _) ; RT = rref(_, _) ) -> P = V                                     % a reference RESULT is the address already
     ;   ccl_resolve_type(RT, T), ir_type(T, LL), ir_put_temp(V, T, LL, P) ).   % a call's VALUE bound to a const reference, `std::min<size_type>(a.max_size(), n)': the temporary C++ materializes for it
@@ -8124,7 +8136,7 @@ ir_bind_ref(member(E, N), V) :- !, ir_lval(E, Base, BT, _), ccl_resolve_type(BT,
 ir_bind_into(Slot, MT, V) :- ir_slot_addr(Slot, A),
     (   ir_ref_converts(V, MT, RT) -> ir_ref_convert(V, RT, R)
     ;   ir_string_literal(V), ir_ref_pointee(MT, PT), ccl_resolve_type(PT, arr(_, _)) -> ir_expr(V, R, _, _)
-    ;   ir_ref_of(V, R) ), ir_ins(['store ptr ', R, ', ptr ', A]).
+    ;   ir_ref_to(V, MT, R) ), ir_ins(['store ptr ', R, ', ptr ', A]).   % a base sub-object's address for a member `B &b' of a derived object (1.6.214)
 %% an alloca for a value of a C type: a struct or a union aligned as C aligns it
 ir_alloca_typed(Addr, T) :-
     ir_type(T, LL), ccl_resolve_type(T, T1),
@@ -9499,7 +9511,7 @@ ir_stmt_(return(L, E0)) :- nb_current('$ccl_ovl', [_|_]), nb_getval('$ir_ret', R
 ir_stmt_(return(L, E)) :- nb_current('$ir_nn_ret', yes), ir_line(L), ir_nn_return(E), fail.
 ir_stmt_(return(L, E)) :- ir_musttail_at(L, E, AL, Sp), !, ir_line(L), ir_musttail(L, E, AL, Sp).   % clang's musttail (1.6.196)
 ir_stmt_(return(L, E)) :- nb_getval('$ir_ret', RT), ( RT = ref(_, _) ; RT = rref(_, _) ), !, ir_line(L),   % C++: a reference result is the address
-    ir_ref_of(E, P), ir_run_defers(all), ir_end(['ret ptr ', P]).
+    ir_ref_to(E, RT, P), ir_run_defers(all), ir_end(['ret ptr ', P]).   % ... of the base sub-object, for a derived object over a base at an offset (1.6.214): `B &h(D &d) { return d; }' of `struct D : A, B' gave d's own address, in every version
 %% ... AND A RETURNED ONE IS CONSTRUCTED IN THE RESULT (0.121): a function that returns its class through the hidden pointer builds `return T(args)' over `%agg.result', where it was built in a slot and stored there
 %% (`return std::list<int>{1, 2, 3};' left the list's sentinel pointing into the dead frame, and `std::map<int, int> mk() { return std::map<int, int>{{1, 2}}; }' crashed at its first use).
 ir_stmt_(return(L, id(N))) :- nb_getval('$ir_ret_abi', Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), ir_lookup(N, loc(A, _)), A == '%agg.result', !, ir_line(L),   % THE NAMED RETURN VALUE (0.199): it lives in the result already
@@ -10740,6 +10752,7 @@ ir_fn_sym(Name, Sym) :- ( ccl_asm_label(Name, S) -> ir_asm_sym(S, Sym) ; ccl_lan
 %% a name's largest code, a sort of its codes in one step (a walk of every name cost a microsecond a code)
 %% ... AND AN ITANIUM SYMBOL'S TOO (1.6.146): `_ZNK2Ω3werEv' is `@"_ZNK2\CE\A93werEv"', where 1.6.140 spelled it bare in a
 %% table's constant and LLVM did not read the unit
+ir_sym_text(N, S) :- atom(N), sub_atom(N, _, 5, _, 'anon-'), !, ( N == 'anon-' -> S = anon ; atomic_list_concat(Ps, '5anon-', N), atomic_list_concat(Ps, '4anon', S) ).   % the program's own `anon' (1.6.214)
 ir_sym_text(N, S) :- atom(N), atom_codes(N, Cs), msort(Cs, O), last(O, M), M < 128, !, S = N.
 ir_sym_text(N, S) :- atom(N), !, ccl_atom_bytes(N, Bs), ir_escape(Bs, Esc), atomic_list_concat(['"', Esc, '"'], S).
 ir_sym_text(S, S).
@@ -11909,7 +11922,7 @@ ir_musttail(L, E0, AL, Sp) :- ir_musttail_strip(E0, E),
     ;   E = call(F, _), ir_musttail_misfit(F, D, Nt) -> atomic_list_concat(['cannot perform a tail call to function \'', D, '\' because its signature is incompatible with the calling function'], W), atomic_list_concat(['tail call required by \'', Sp, '\' attribute here'], W2), append(Nt, [n(AL, W2)], Ns), ir_say(L, say(W, error, Ns)), ir_stmt_(return(L, E0))
     ;   nb_current('$ir_fsig', c(_, _, _, Va)), ir_variadic(Va) -> atomic_list_concat(['\'', Sp, '\' attribute may not be used with variadic functions'], W), ir_say(L, say(W, error, [])), ir_stmt_(return(L, E0))
     ;   nb_getval('$ir_ret_abi', Abi), ( ( Abi = memory(_, _) ; Abi = indirect(_, _) ) -> nb_setval('$ir_sret_into', '%agg.result') ; true ),
-        nb_setval('$ir_musttail', yes), nb_getval('$ir_ret', RT0), ( ( RT0 = ref(_, _) ; RT0 = rref(_, _) ) -> ir_ref_of(E, V), T = RT0 ; ir_expr(E, V, T) ), nb_setval('$ir_musttail', no), nb_setval('$ir_sret_into', none), ( ir_terminated(yes) -> true ; ir_musttail_ret(L, E0, V, T) ) ).
+        nb_setval('$ir_musttail', yes), nb_getval('$ir_ret', RT0), ( ( RT0 = ref(_, _) ; RT0 = rref(_, _) ) -> ir_ref_to(E, RT0, V), T = RT0 ; ir_expr(E, V, T) ), nb_setval('$ir_musttail', no), nb_setval('$ir_sret_into', none), ( ir_terminated(yes) -> true ; ir_musttail_ret(L, E0, V, T) ) ).
 ir_musttail_strip(paren(E0), E) :- !, ir_musttail_strip(E0, E).
 ir_musttail_strip(E, E).
 %% ... a builtin's call is no function's: its value is returned as any other
