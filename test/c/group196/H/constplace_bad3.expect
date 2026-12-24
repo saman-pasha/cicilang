@@ -1,0 +1,1 @@
+constplace_bad3.c:7: error: use of a borrow after its owner was consumed: 'q' in borrowed_from(s) (function main)
