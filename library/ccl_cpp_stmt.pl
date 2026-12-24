@@ -236,6 +236,8 @@ cpp_stmt_(_, '$anon_bits'(Obj, Ns), empty) :- !, nb_setval('$cpp_anon_bits', yes
 cpp_stmt_(Ctx, expr(L, call(id(B), [A, C])), expr(L, call(id(B), [A1, C1]))) :- memberchk(B, ['__builtin_expect']), nb_getval('$cpp_in_lib', no), \+ cpp_local(B), !,   % A STATEMENT OF __builtin_expect (1.6.115):
     cpp_expr(Ctx, A, A1), cpp_expr(Ctx, C, C1).   % the call kept, whose value the lowering says thrown away in clang++'s const words; the call folded to its first argument (cpp_builtin_call/3)
 cpp_stmt_(Ctx, expr(L, '$value'(E)), expr(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % the value of a statement expression
+cpp_stmt_(Ctx, return(L, E), S) :- nb_current('$cpp_ret', base([noresult], _)), !, cpp_stmt(Ctx, expr(L, cast(base([], [void]), E)), S).   % ... of a function whose result nothing deduces: its value alone is walked, whose names have the word (1.6.214, cpp_rc_no_result/1)
+cpp_stmt_(Ctx, S, _) :- ( S = if(L, C, _, _) ; S = while(L, C, _) ; S = switch(L, C, _) ), nonvar(C), C = id(N), atom(N), \+ cpp_local(N), nb_getval('$cpp_in_lib', no), cpp_type_lead(Ctx, comma(C, C), W), !, cpp_refuse(L, fault([W])).   % ... a condition of it alone, `if (S)' (1.6.214)
 cpp_stmt_(Ctx, expr(L, E), _) :- nb_getval('$cpp_in_lib', no), cpp_type_lead(Ctx, E, W), !, cpp_refuse(L, fault([W])).   % `S.a = 1;', `T + 1;' of a type's name (1.6.214, cpp_type_lead/3)
 cpp_stmt_(Ctx, expr(L, E), expr(L, E3)) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E2), cpp_thrown_away(E, E0, E2, E1), cpp_discard(E1, E3).
 %% (cpp_dropped/2: A CLASS'S VALUE THAT IS THROWN AWAY IS DESTROYED, 1.6.196; [class.temporary]/2, /4, [expr.context]/2)

@@ -139,7 +139,7 @@ cpp_ctor_access_check(C, Args) :- atom(C), nb_getval('$cpp_in_lib', no), \+ nb_c
     length(Args, N), findall(Qs-Ps, ( '$cpp_ctor_acc'(C, L, Ps, A, I), Qs = [q(L, A, I)], cpp_arity_fits(Ps, N) ), All),
     (   catch(cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, All), cpp_args_fit(Ps, Args) ), [C1|Cs]), ( Cs == [] -> C1 = Q1-_ ; cpp_pick_q([C1|Cs], Args, Q1-_) ) )), error(not_lowered(_), _), fail), Q1 = [q(L1, A1, I1)], A1 \== (public),
         cpp_acc_closed(C, A1)
-    ->  cpp_refuse_prog(access(A1, C, ctor(L1, I1)))
+    ->  ( nb_current('$cpp_base_ctor', field) -> ( Args == [] -> K = field0 ; K = field ), cpp_refuse_prog(part_ctor_access(K, A1, C)) ; cpp_refuse_prog(access(A1, C, ctor(L1, I1))) )
     ;   true ).
 cpp_ctor_access_check(_, _).
 %% ... whether the code that is walked may not name a member of access A of C, one that '$cpp_acc' holds for N
@@ -243,7 +243,7 @@ cpp_acc_base(C, B, N, Owner, A) :-
 cpp_ctor_acc_ok(C, Ps) :-
     (   nb_getval('$cpp_in_lib', no), atom(C), '$cpp_ctor_acc'(C, _, _), catch(cpp_params_key(Ps, K), _, fail), '$cpp_ctor_acc'(C, Ps0, A), catch(cpp_params_key(Ps0, K0), _, fail), K0 == K,
         \+ ( member(G, ['$cpp_acc_scope', '$cpp_class_ctx', '$cpp_body_ctx']), nb_current(G, Cx), atom(Cx), Cx \== none, cpp_may_access(Cx, C, A, '$ctor', none) ), \+ cpp_may_access(none, C, A, '$ctor', none)
-    ->  ( nb_current('$cpp_base_ctor', yes) -> W = part_ctor_access(base, A, C) ; nb_current('$cpp_base_ctor', field) -> W = part_ctor_access(field, A, C) ; W = access(A, C, '$ctor') ), cpp_refuse(0, W)
+    ->  ( nb_current('$cpp_base_ctor', yes) -> ( Ps == [] -> K1 = base0 ; K1 = base ), W = part_ctor_access(K1, A, C) ; nb_current('$cpp_base_ctor', field) -> ( Ps == [] -> K1 = field0 ; K1 = field ), W = part_ctor_access(K1, A, C) ; W = access(A, C, '$ctor') ), cpp_refuse(0, W)
     ;   true ).
 %% AN OBJECT MADE OF ONE OF ITS OWN CLASS ASKS NOT THE OTHER CONSTRUCTORS' ACCESS (1.6.214; [dcl.init.general]/16.6.1, [class.copy.ctor]/6): `Key k =
 %% Key::make(1);' over a class whose constructors are private is the prvalue itself, and `Key c = k;' calls the implicit copy constructor, which

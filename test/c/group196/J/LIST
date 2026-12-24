@@ -258,3 +258,6 @@ otherkind|w|otherkind1.cpp|
 classassert|w|classassert2.cpp|
 refpack|r|refpack1.cpp|
 validkept|r|validkept2.cpp|
+cppstop|w|cppstop9.cpp|-ferror-limit=0
+cppstop|w|cppstop10.cpp|
+stop|w|stop8.c|-ferror-limit=0

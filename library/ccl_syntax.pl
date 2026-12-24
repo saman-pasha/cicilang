@@ -4532,6 +4532,7 @@ ccl_atomic_spec(T, S0, [typeof(T)|S0]).                                         
 %% clause's below -- a clause that takes a new word adds it there. Every call that ended the specifiers tried the
 %% clauses one after another: 251,025 calls and 1.35 s of their own in a read of <thread>'s flattened text, 0.79 s with
 %% the look. The farthest line is noted where a clause's test of the token noted it (ccl_far/1).
+ccl_specs(_, _, St, Q0, [], St, Q, [int], T0, T0) :- T0 = [tok(p, ';', _)|_], ccl_specs_begun(Q0, St), !, reverse(Q0, Q).   % `static;' and `const;' declare nothing, as `int;' does (1.6.214; clang's -Wmissing-declarations): valid programs that no item was read of
 ccl_specs(_, _, St, Q0, S0, St, Q, S, T0, T0) :- ccl_specs_done(T0, S0), !, reverse(Q0, Q), reverse(S0, S).
 ccl_specs(_, _, _, _, _, _, _, _, [tok(kw, '_Bool', L)|_], _) :- ccl_lang(cpp), nb_getval('$ccl_file', F), ccl_prog_file(F), \+ nb_current('$ccl_in_ctext', yes), !, ccl_far(L), ccl_refuse(['unknown type name \'_Bool\'']).   % C's `_Bool' is no word of C++'s (1.6.97), as clang++ reads the program's text
 ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S, [tok(kw, K, L)|T1], T) :- ccl_spec_fast(K, How), !, ccl_far(L), ccl_specs_fast(How, K, Env, Sc, St0, Q0, S0, St, Q, S, T1, T).   % a storage word, a qualifier, a basic type: its action at once (0.188)
@@ -7300,7 +7301,7 @@ ccl_deleted_body(B, Why) :- nonvar(B), B = deleted(Why).
 ccl_skip_to_semi --> ccl_p(';'), !.
 ccl_skip_to_semi --> [_], ccl_skip_to_semi.
 ccl_member_declarators(Env, Base, Nua, Ms) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_member_declarators(Env, Base, Nua, Ms).   % a #define between two declarators (an #include stops a raw read, 0.310)
-ccl_member_declarators(Env, Base, Nua, Ms) --> ccl_member_declarator(Env, Base, Nua, M), ccl_member_default(M, Ds), ( ccl_p(','), !, ccl_member_declarators(Env, Base, Nua, Ms1) ; { Ms1 = [] } ), { append([M|Ds], Ms1, Ms) }.
+ccl_member_declarators(Env, Base, Nua, Ms) --> ccl_member_declarator(Env, Base, Nua, M), ccl_member_default(M, Ds), ( ccl_p(','), !, ccl_member_declarators(Env, Base, Nua, Ms1), { Ms1 \== [] } ; { Ms1 = [] } ), { append([M|Ds], Ms1, Ms) }.
 ccl_member_declarators(_, _, _, []) --> [].
 %% C++: a default member initializer, `int limit = 100;', kept beside the member, and in the program's code its line beside it,
 %% `dmi_line(N, L)' (1.6.65, reader 227): a refusal of the initializer names the member's line, as clang++ does (cpp_dmi_at/4)

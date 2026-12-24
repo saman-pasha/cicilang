@@ -962,7 +962,14 @@ cpp_item_declares(declare(_, base(_, [class(_, C, _, Ms)])), L, none, C-M, K, Ds
 cpp_decl_key(Ps, K, Ds) :- is_list(Ps), catch(( cpp_plain_params(Ps, Ps1), cpp_params_key(Ps1, K) ), _, fail), findall(I, ( nth1(I, Ps, P), P = param(_, _, D), D \== none ), Ds).
 %% A DEFINITION OUT OF A CLASS OR A NAMESPACE THAT NOTHING DECLARES (1.6.214; [class.mfct]/1, [basic.lookup.qual]): `int nosuch::f() { return 1; }', `int nosuch::x = 1;', `nosuch::nosuch() { }' and
 %% `int nosuch<int>::g() { return 1; }' were built with no word, or ended the item in a `type_error'. The path's first part that names nothing is said, and the item is no more
+cpp_def_scope_fault(I, L, undeclared_use(N)) :- cpp_spec_args(I, L, Ex, As), member(A, As), cpp_targ_unknown(A, Ex, N), !.
 cpp_def_scope_fault(I, L, W) :- cpp_def_path(I, L, P), ( P = [T|_], compound(T), T = tmpl(N, _) -> atom(N), cpp_names_nothing(N), \+ cpp_known_scope(N), W = fault(['no template named \'', N, '\'']) ; cpp_qual_fault(P, W) ), !.
+%% ... a specialization's or an explicit instantiation's arguments (1.6.214; [temp.spec.partial.general], [temp.expl.spec]): `template <class I> struct E<T, I> {};' built
+cpp_spec_args(template(_, TPs, J), L, Ex, As) :- is_list(TPs), findall(P, ( member(TP, TPs), compound(TP), arg(_, TP, P), atom(P) ), Ex), cpp_spec_args_(J, L, As).
+cpp_spec_args(explicit_instantiation(_, J), L, [], As) :- cpp_spec_args_(J, L, As).
+cpp_spec_args_(declare(L, base(_, [S])), L, As) :- compound(S), ( S = class(_, N, _, _) ; S =.. [K, N|_], memberchk(K, [struct, union, class]) ), nonvar(N), N = tmpl(_, As), !, is_list(As).
+cpp_spec_args_(declaration(L, _, _, [var(N, _, _)]), L, As) :- nonvar(N), N = tmpl(_, As), is_list(As).
+cpp_spec_args_(function(L, _, _, N, _, _, _), L, As) :- nonvar(N), N = tmpl(_, As), is_list(As).
 cpp_def_path(function(L, _, _, scoped(P, _), _, _, _), L, P).
 cpp_def_path(declaration(L, _, _, Vs), L, P) :- member(var(scoped(P, _), _, _), Vs).
 cpp_def_path(ctor_def(L, C, _, _, _, _), L, P) :- cpp_def_class(C, P).

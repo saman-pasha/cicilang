@@ -37,18 +37,19 @@ ir_rc_keep_first(E) :- ( nb_current('$ir_rc_first', none) -> ir_rc_words(W), nb_
 ir_rc_note(E) :- nb_current('$ir_trial', yes), \+ ir_trial_says(E), !.   % ... in an unused function of an own header (ir_rc_again/3)
 ir_rc_note(E) :- ir_rc_macro_dead(E), !.
 ir_rc_note(error(not_lowered(undeclared_use(Rc)), _)) :- Rc == '$rc', !, nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes).   % an error that says nothing
-ir_rc_note(error(not_lowered(typedef(Nm)), _)) :- atom(Nm), catch('$cpp_inst_fault'(Nm, _), _, fail), !, ir_rc_inst_note(Nm).
+ir_rc_note(error(not_lowered(typedef(Nm)), Wh)) :- atom(Nm), catch('$cpp_inst_fault'(Nm, _), _, fail), !, ( Wh = where(_, line(L)), integer(L) -> true ; L = 0 ), ir_rc_inst_note(Nm, L).
 ir_rc_note(error(not_lowered(undeclared_use(Q)), P)) :- nb_getval('$ir_rc_tmpl', Ss), Ss \== [], ir_rc_place(error(not_lowered(undeclared_use(Q)), P), F, L), member(L0-Q, Ss), ( ccl_line_plain(L0, F, L) -> true ; L0 == L ), !.   % a template's definition said it (1.6.199, cpp_tmpl_names/1): its instances ask it not again
 ir_rc_note(E) :- ir_rc_class(E, K, T), ( K == clang -> ir_rc_note(E, T) ; ir_rc_keep_first(E) ).
 %% ... A USE OF AN INSTANCE WHOSE BODY WAS REFUSED says the body's faults, all of them and once, with the notes of what asked it first (1.6.214, cpp_instance_faults/4)
-ir_rc_inst_note(Nm) :- catch('$cpp_inst_said'(Nm), _, fail), !, nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes).
-ir_rc_inst_note(Nm) :- '$cpp_inst_fault'(Nm, E0), E0 = error(not_lowered(W0), Wh), ( catch('$cpp_inst_fault_nt'(Nm, Nt), _, fail) -> true ; Nt = none ), assertz('$cpp_inst_said'(Nm)), ( Wh = where(Fn, line(L0)) -> true ; Fn = file, L0 = 0 ),
+ir_rc_inst_note(Nm, _) :- catch('$cpp_inst_said'(Nm), _, fail), !, nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes).
+ir_rc_inst_note(Nm, LU) :- '$cpp_inst_fault'(Nm, E0), E0 = error(not_lowered(W0), Wh), ( catch('$cpp_inst_fault_nt'(Nm, Nt), _, fail) -> true ; Nt = inst(Nm, LU) ), ( Wh = where(Fn, line(L0)) -> true ; Fn = file, L0 = 0 ),
     ( W0 = faults(Xs) -> findall(error(not_lowered(W), where(Fn, line(L))), member(L-W, Xs), Es) ; Es = [error(not_lowered(W0), where(Fn, line(L0)))] ),
-    nb_setval('$ir_fail_note', Nt), forall(member(E, Es), ir_rc_note(E)).
+    nb_setval('$ir_fail_note', Nt), forall(member(E, Es), ir_rc_note(E)), assertz('$cpp_inst_said'(Nm)).
 %% ... but what a global macro's text names, `printf' of println's, where the read said that nothing declares the macro's name yet
 %% (1.6.199): the call is the program's own function's, and the text no part of the program
 ir_rc_macro_dead(error(not_lowered(W), P)) :- ( W = undeclared_use(_) ; W = undeclared_call(_) ), nb_current('$ccl_soft', Ss), Ss = [_|_], nb_current('$dr_expansions', Es), Es = [_|_], ir_rc_place(error(not_lowered(W), P), _, L),
     member(expansion(L, N, _), Es), member(S, Ss), ir_rc_place(S, _, L), ir_rc_class(S, clang, T), member(X, ['use of undeclared identifier ''', 'call to undeclared function ''']), atomic_list_concat([X, N, ''''], X1), sub_atom(T, 0, _, _, X1), !.
+ir_rc_note(E0, _) :- ir_rc_the_note(E0, inst(Nm, _)), catch('$cpp_inst_said'(Nm), _, fail), !, nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes).   % ... which another use said already, `sizeof(B<void>)' after `p->a' (1.6.214)
 ir_rc_note(E0, T) :- ir_rc_the_note(E0, Nt), ( Nt = insts(_, _, _) -> forall(( catch('$cpp_inst_fault_nt'(Nm, Nt1), _, fail), Nt1 == Nt, \+ '$cpp_inst_said'(Nm) ), assertz('$cpp_inst_said'(Nm))) ; true ), nb_setval('$ir_fail_note', none), ir_rc_place(E0, P, L9), ir_rc_name_line(E0, P, L9, L), ( L == L9 -> E = E0 ; E0 = error(X0, where(Fn, _)), E = error(X0, where(Fn, line(L))) ), nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes), ir_rc_met(P, L, T), ir_rc_typo_scope(E, L), ir_rc_put(w(err(E, Nt), P, L)).
 %% ... the locals that an undeclared name's place sees, for clang's correction of it, which the words are written after the walk (1.6.196, dr_typo_locals/3)
 ir_rc_typo_scope(error(not_lowered(undeclared_use(N)), _), L) :- ccl_lang(c), atom(N), !, dr_typo_locals(Ls), ( nb_current('$dr_typo_scopes', Ss) -> true ; Ss = [] ), nb_setval('$dr_typo_scopes', [s(N, L, Ls)|Ss]).
@@ -511,7 +512,7 @@ ccl_rc_parse_(Ts0, G) :- nb_getval('$ccl_soft', Es0), length(Es0, N0), nb_setval
 ccl_rc_takes(error(refusal(_, here(_, _)), _)).
 ccl_rc_takes(error(refusal2(_, _, here(_, _)), _)).
 %% ... C++'s item that holds items, whose own fault ends the read as before: clang's parser goes on inside it
-ccl_rc_holds_items([tok(_, W, _)|Ts]) :- ccl_lang(cpp), ( memberchk(W, [namespace, export, module, import]) -> true ; W == extern, Ts = [tok(str, _, _), tok(p, '{', _)|_] -> true ; W == inline, Ts = [tok(_, namespace, _)|_] ), !.
+ccl_rc_holds_items([tok(_, W, _)|Ts]) :- ccl_lang(cpp), \+ ( W == namespace, Ts = [tok(id, _, _), T|_], dr_syn_ns_bare(T) ), ( memberchk(W, [namespace, export, module, import]) -> true ; W == extern, Ts = [tok(str, _, _), tok(p, '{', _)|_] -> true ; W == inline, Ts = [tok(_, namespace, _)|_] ), !.
 %% the item at Ts0 that no parse takes: its words, if none of its errors was said, and the tokens that the read goes on with
 ccl_rc_item_stop(Ts0, Ts) :- \+ nb_current('$ccl_rc_deep', yes), \+ ccl_rc_holds_items(Ts0), ( nb_getval('$ccl_rc_ns', 0) -> true ; \+ Ts0 = [tok(p, '}', _)|_] ), nb_getval('$ccl_rc_n', N0), N0 < 60, N is N0 + 1, nb_setval('$ccl_rc_n', N), nb_setval('$dr_syn_left', none), nb_setval('$dr_stray', none),
     (   nb_getval('$ccl_rc_threw', yes) -> M = none
@@ -691,6 +692,19 @@ ccl_rc_at(M, [tok(p, ';', _)|R], Pre, Ts) :- M == 'unexpected \';\' before \')\'
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \')\'', V \= tok(p, ';', _), T \= tok(p, ')', _), reverse(Pre, Rs), ccl_rc_for_third(Rs, 0, 0), ( ccl_rc_to_paren([T|R], 0, R1) -> R2 = R1 ; ccl_rc_to_semi([T|R], R1), R1 = [tok(p, ';', _)|_], V = tok(_, _, L), R2 = [tok(p, ')', L)|R1] ), !, append(Pre, [V|R2], Ts), ccl_rc_past_at(R1).
 %% ... a call's two values side by side: the call is an error to clang, a name whose uses say nothing
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \')\'', T = tok(K, _, _), memberchk(K, [id, int, uint, long, ulong, float, double, chr, str]), V = tok(_, _, L), reverse(Pre, Rs), ccl_rc_call_open(Rs, 0, Rs1), ccl_rc_to_paren([T|R], 0, [tok(p, ')', _)|R1]), !, reverse(Rs1, Pre1), ccl_rc_names([tok(id, '$rc_num', L)]), append(Pre1, [tok(id, '$rc_num', L)|R1], Ts).
+ccl_rc_at(M, [tok(p, '[', L0), tok(p, ';', L)|R], Pre, Ts) :- M == 'expected expression', ccl_rc_stmt_start(Pre, Pre1, St), St \== [], !,
+    ( ccl_rc_declares(St) -> ccl_rc_names(St) ; nb_getval('$ccl_file', F), ccl_rc_also(L, 'expected \']\'', [note(F, L0, ['to match this ''['''])]) ), append(Pre1, [tok(p, ';', L)|R], Ts), ccl_rc_past_at(R).   % a bound or a subscript of nothing
+ccl_rc_at(M, [tok(p, ':', _), tok(p, ';', L)|R], Pre, Ts) :- M == 'expected expression', last(Pre, tok(id, _, _)), !, append(Pre, [tok(p, ';', L)|R], Ts), ccl_rc_past_at(R).   % a bit-field's width of nothing
+%% ... C++'s own pieces (1.6.214, dr_syn_walk/7): an access specifier's `:' put in; a handler with no parentheses is one of every exception; a do's condition of
+%% nothing goes to its `;'; a namespace with no brace is left out alone, and a parameter list that a comma ends before a body
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \':\'', V = tok(kw, W, L), memberchk(W, [public, private, protected]), !, append(Pre, [V, tok(p, ':', L), T|R], Ts), ccl_rc_past_at([T|R]).
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \'(\'', V = tok(kw, catch, L), !, append(Pre, [V, tok(p, '(', L), tok(p, '...', L), tok(p, ')', L), T|R], Ts), ccl_rc_past_at([T|R]).
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \'(\' after \'do/while\'', !, V = tok(_, _, L), ccl_rc_to_semi([T|R], R1), append(Pre, [V, tok(p, '(', L), tok(int, 0, L), tok(p, ')', L)|R1], Ts), ccl_rc_past_at(R1).
+ccl_rc_at(M, [_, T|R], Pre, Ts) :- M == 'expected \'{\'', append(P0, [tok(kw, namespace, _)], Pre), !, append(P0, [T|R], Ts), ccl_rc_past_at([T|R]).
+ccl_rc_at(M, [tok(p, ',', _), tok(p, ';', L)|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'expected member name or'), !, append(Pre, [tok(p, ';', L)|R], Ts), ccl_rc_past_at(R).
+ccl_rc_at(M, [V, tok(p, '{', L)|R], Pre, Ts) :- M == 'expected \')\'', append(P0, [tok(p, '(', _)|P1], Pre), last(P0, tok(kw, catch, _)), \+ memberchk(tok(p, ')', _), P1), ccl_rc_block(R, 1, R0), !, ccl_rc_to_semi(R0, R1), append(Pre, [V, tok(p, ')', L), tok(p, '{', L), tok(p, '}', L)|R1], Ts), ccl_rc_past_at(R1).   % clang looks for the `)' past the braces, to a `;'
+ccl_rc_at(M, [_, tok(p, '{', L)|R], Pre, []) :- M == 'expected parameter declarator', last([tok(p, '{', L)|R], tok(_, _, LE)), append(P0, [tok(p, '(', LO)|P1], Pre), \+ memberchk(tok(p, '(', _), P0), P1 \== [], !,
+    nb_getval('$ccl_file', F), ccl_rc_also(L, 'expected \')\'', [note(F, LO, ['to match this ''('''])]), ccl_rc_also(LE, 'expected function body after function declarator'), nb_setval('$ccl_rc_again', out).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'missing \',\' between enumerators', !, V = tok(_, _, L), append(Pre, [V, tok(p, ',', L), T|R], Ts), ccl_rc_past_at([V, T|R]).   % (1.6.214)
 %% ... a second value in a condition, a for's step or a group: what stands up to its `)' is left out (1.6.214)
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \')\'', V \= tok(p, ';', _), T = tok(K, _, _), K \== p, K \== kw, ccl_rc_to_paren([T|R], 0, R1), !, append(Pre, [V|R1], Ts), ccl_rc_past_at(R1).
@@ -1203,7 +1217,7 @@ cpp_rc_item_(E, declaration(L, Sto, B, [V, V1|Vs]), _, Js) :- !, ( nb_current('$
     ( Es1 == Es0, E \== none, \+ ir_rc_through(E) -> nb_setval('$ir_fail_note', Nt), cpp_rc_lined(E, L, E1), cpp_rc_err(E1, [], K), Js = ['$refused'(L, K)|Js0] ; Js = Js0 ).
 cpp_rc_item_(E, I, _, Js) :- ( ir_rc_through(E) -> throw(E) ; true ), ( I =.. [_, L|_], integer(L) -> true ; L = 0 ), ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_getval('$cpp_rc_errs', Es0), nb_getval('$cpp_poison', Ps0), nb_getval('$cpp_rc_ierrs', Ie0), cpp_rc_warns(Ws), ir_rc_scope_to(0),
     nb_setval('$cpp_rec', item), nb_setval('$cpp_rc_front', []), ( catch(( cpp_item_check(I), cpp_dflt_mend(I, Im), cpp_item(Im, Js10) ), E1, true) -> ( nonvar(E1) -> true ; nb_getval('$cpp_rc_front', Fr), cpp_rc_weave(Fr, Js10, Js1) ) ; E1 = none ), nb_setval('$cpp_rec', no), ir_rc_scope_to(0), nb_getval('$cpp_rc_errs', Es1), nb_setval('$cpp_poison', Ps0),
-    (   var(E1), ( Es1 \== Es0 -> true ; nb_getval('$cpp_rc_ierrs', Ie1), Ie1 \== Ie0 ) -> Js = Js1   % ... or an instance's that it asks (1.6.214)
+    (   var(E1), ( Es1 \== Es0 -> true ; E = error(not_lowered(lambda_result_type), _) -> true ; nb_getval('$cpp_rc_ierrs', Ie1), Ie1 \== Ie0 ) -> Js = Js1   % ... or an instance's that it asks (1.6.214)
     ;   nonvar(E1), E1 \== none, ir_rc_through(E1) -> throw(E1)
     ;   nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_warns', Ws), nb_setval('$ir_fail_note', Nt), ( cpp_rc_mentions(I, Ps0) -> E2 = silent ; I = declaration(_, _, _, _), E \= error(not_lowered(faults(_)), _), cpp_rc_undeclared(E, L, I, E2) -> true ; E2 = E ),   % ... each name of a declaration that nothing declares, `auto *v = nosuch;' (1.6.209)
         ( cpp_rc_bare_item(I, Js2) -> Ns = [] ; Js2 = [], cpp_rc_item_names(I, Ns), cpp_rc_poison(Ns) ), nb_setval('$ir_fail_note', Nt), ( E2 \== silent, Nt == none -> cpp_rc_cands(E, L, I) ; true ), cpp_rc_lined(E2, L, E3), ( I = declaration(_, _, _, [X3]) -> true ; X3 = I ), ( E3 = error(_, _), cpp_rc_cands(E3, L, X3) -> true ; true ), cpp_rc_err(E3, Ns, K), Js = ['$refused'(L, K)|Js2] ), !.
@@ -1335,7 +1349,12 @@ cpp_rc_auto_poison(S) :- nb_getval('$cpp_poison', Ps), ( Ps \== [], S = declarat
 cpp_rc_walk(R, G, E) :- ( nb_current('$cpp_rc_loose', Lo) -> true ; Lo = no ), nb_setval('$cpp_rc_loose', yes), ( catch(cpp_rc_walk_(R, G, E), X, ( nb_setval('$cpp_rc_loose', Lo), throw(X) )) -> nb_setval('$cpp_rc_loose', Lo) ; nb_setval('$cpp_rc_loose', Lo), fail ).
 %% a body whose first return's value has no type, `auto l = [=] { return nosuch; };' (1.6.214): under the recovery its result is an int, so that the body
 %% is walked and says its own errors, and the refusal is the unit's where it has none; it was `not lowered yet: lambda_result_type'
-cpp_rc_no_result(Ret) :- ( nb_current('$cpp_rc_loose', yes), cpp_rc_on -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), ir_rc_keep_first(error(not_lowered(lambda_result_type), where(file, line(L)))), Ret = base([], [int]) ; cpp_refuse(0, lambda_result_type) ).
+cpp_rc_no_result(Ret) :- ( ( nb_current('$cpp_rc_loose', yes) -> true ; nb_current('$cpp_rec', item), \+ nb_current('$cpp_uneval', yes) ), cpp_rc_on -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), ir_rc_keep_first(error(not_lowered(lambda_result_type), where(file, line(L)))), Ret = base([noresult], [int]) ; cpp_refuse(0, lambda_result_type) ).
+%% ... AND A MEMBER FUNCTION'S, deduced as its class is registered (1.6.214): where the body names what nothing declares the function is walked still, and `struct S { auto m() { return zz; }
+%% };' has the name's word; it was `not lowered yet: auto_result(S)' at no line, and the unit's other errors were lost
+cpp_rc_no_method_result(C, Body, Ret) :- ( cpp_rc_on, \+ nb_current('$cpp_uneval', yes), \+ catch('$cpp_friends_pending'(C), _, fail), cpp_rc_unnamed(C, Body) -> ir_rc_keep_first(error(not_lowered(auto_result(C)), where(file, line(0)))), Ret = base([noresult], [int]) ; cpp_refuse(0, auto_result(C)) ).
+cpp_rc_unnamed(C, Body) :- findall(N, ( ck_sub_term(X, Body), compound(X), X = id(N), atom(N) ), Ns0), sort(Ns0, Ns), member(N1, Ns), \+ cpp_rc_known(N1), \+ catch('$cpp_acc'(C, N1, _), _, fail), \+ catch(cpp_has_member(C, N1), _, fail),
+    \+ ( ck_sub_term(D, Body), compound(D), ( D = var(N1, _, _) ; D = param(_, N1) ; D = param(_, N1, _) ; D = cap(_, N1, _) ; D = enumerator(N1, _) ; D =.. [F|As], sub_atom(F, _, _, _, bind), member(A, As), is_list(A), memberchk(N1, A) ) ), !.
 cpp_rc_walk_(R, G, E) :- nb_getval('$ccl_scope', Sc), length(Sc, D), nb_getval('$cpp_rc_errs', Es0), nb_getval('$cpp_poison', Ps0), cpp_rc_warns(Ws), nb_setval('$cpp_rec', R),
     ( catch(G, E, true) -> true ; E = error(not_lowered(statement), where(none, line(0))) ), nb_setval('$cpp_rec', yes),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ( R == one -> nb_setval('$cpp_warns', Ws) ; true ), nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_poison', Ps0), ir_rc_scope_to(D) ).
@@ -1371,7 +1390,7 @@ cpp_rc_handler(_, catch(_, S), S).
 cpp_rc_unref(T0, T) :- ( T0 = ref(_, T) ; T0 = rref(_, T) ; T = T0 ), !.
 cpp_rc_again(Ctx, S, [Out]) :- cpp_stmt(Ctx, S, Out).
 cpp_rc_refused(L, X, E, Ns, expr(L, '$parts'(Ks))) :- nb_getval('$cpp_poison', Ps), cpp_rc_poison(Ns), ( cpp_rc_split(L, X, E, Ks) -> true ; nb_setval('$cpp_poison', Ps), fail ), !.
-cpp_rc_refused(L, X, E, Ns, expr(L, '$refused'(K))) :- cpp_rc_note_fits(E), nb_getval('$cpp_poison', Ps), ( cpp_rc_mentions(X, Ps) -> E1 = silent ; E = error(not_lowered(faults(Xs)), Wh) -> ( Wh = where(Fn, _) -> true ; Fn = file ), findall(error(not_lowered(W1), where(Fn, line(L1))), member(L1-W1, Xs), Es1), E1 = several(Es1) ; cpp_rc_undeclared(E, L, X, E1) -> nb_setval('$ir_fail_note', none) ; cpp_rc_lined(E, L, E1), ( cpp_rc_cands(E, L, X) -> true ; true ) ), cpp_rc_err(E1, Ns, K), cpp_rc_def_mark(L, X, K), cpp_rc_poison(Ns).   % (notes that are not found leave the error alone, 1.6.207)
+cpp_rc_refused(L, X, E, Ns, expr(L, '$refused'(K))) :- cpp_rc_note_fits(E), nb_getval('$cpp_poison', Ps), ( cpp_rc_mentions(X, Ps) -> ( cpp_rc_undeclared(error(not_lowered(statement), where(file, line(L))), L, X, several(Es2)), findall(E3, ( member(E3, Es2), E3 = error(not_lowered(undeclared_use(N3)), _), \+ memberchk(N3, Ps) ), Es3), Es3 \== [] -> E1 = several(Es3) ; E1 = silent ) ; E = error(not_lowered(faults(Xs)), Wh) -> ( Wh = where(Fn, _) -> true ; Fn = file ), findall(error(not_lowered(W1), where(Fn, line(L1))), member(L1-W1, Xs), Es1), E1 = several(Es1) ; cpp_rc_undeclared(E, L, X, E1) -> nb_setval('$ir_fail_note', none) ; cpp_rc_lined(E, L, E1), ( cpp_rc_cands(E, L, X) -> true ; true ) ), cpp_rc_err(E1, Ns, K), cpp_rc_def_mark(L, X, K), cpp_rc_poison(Ns).   % (notes that are not found leave the error alone, 1.6.207)
 %% THE OTHER ERRORS OF A REFUSED STATEMENT (1.6.214; clang's RecoveryExpr): the desugaring ends a statement at its first error, and `gf(s->zz, p.a)' said the second alone, which the
 %% desugaring found, where the first is the lowering's. The statement's expression is asked again from its operands up: an operand that is refused is an error of its own and leaves
 %% what stands over it silent; one that is right goes to the lowering, `'$parts'', which asks it for its errors, and the error of an expression over operands that the desugaring took
