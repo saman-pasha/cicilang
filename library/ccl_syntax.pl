@@ -2226,7 +2226,7 @@ ccl_static_local(N, F) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs,
 ccl_note_typedefs([]).
 ccl_note_typedefs([var(N, T, _)|Ds]) :- ccl_note_tags(T), ccl_note_typedef(N, T), ccl_typedef_enum(N, T), ccl_note_typedefs(Ds).
 %% a C++ array object of no bound and no initializer (1.6.196; [dcl.array]/4, [basic.def.odr]/1): `int a[];' at file scope was an array of no element
-ccl_unsized_vars(Ds, Sto, L) :- ( \+ memberchk(Sto, [extern, typedef]), \+ nb_current('$ccl_linkage_one', yes), \+ nb_current('$ccl_lib_unit', yes), member(var(N, arr(none, E), none), Ds), atom(N), \+ ( compound(E), E = arr(none, _) ) -> ccl_here(F, _), ccl_refuse_on(F, L, ['definition of variable with array type needs an explicit size or an initializer']) ; true ).
+ccl_unsized_vars(Ds, Sto, L) :- ( \+ memberchk(Sto, [extern, typedef]), \+ nb_current('$ccl_linkage_one', yes), \+ nb_current('$ccl_lib_unit', yes), member(var(N, T0, none), Ds), atom(N), ccl_open_array(T0, sized, arr(none, E)), \+ ( compound(E), E = arr(none, _) ) -> ccl_here(F, _), ccl_refuse_on(F, L, ['definition of variable with array type needs an explicit size or an initializer']) ; true ).
 %% a typedef has no initializer (1.6.196; C17 6.7/1's grammar for an object, [dcl.typedef]/1): `typedef int T = 3;' was taken
 %% AN UNNAMED CLASS THAT A TYPEDEF NAMES AND THAT IS NO C STRUCT ([dcl.typedef]/5, P1766; 1.6.214): `typedef struct { int a; int f(); } T;' has clang++'s `anonymous non-C-compatible type
 %% given name for linkage purposes by typedef declaration; add a tag name here [-Wnon-c-typedef-for-linkage]', a default warning, with the notes of the first of what C has not -- a base
@@ -6626,7 +6626,7 @@ ccl_alias_class(base(_, [S]), D, P) :- compound(S), ( S = class(_, N, _, _) ; S 
 %% `__copy_loop<_AlgPolicy>()(first, last, result)' so, and nothing was copied. `tempcallstmt.cpp'.
 ccl_init_declarators(Env, Base, Ds) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_init_declarators(Env, Base, Ds).   % (an #include stops a raw read, 0.310)
 ccl_init_declarators(Env, Base, [D|Ds]) --> ccl_init_declarator(Env, Base, D), ( ccl_p(','), !, ccl_attrs, ccl_init_declarators(Env, Base, Ds) ; { Ds = [] } ).   % GCC's attributes before a declarator past the first, `int a, __attribute__((unused)) b;' (1.6.181)
-ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00), ccl_as_object(T00, NL0, local, N0) }, { nb_setval('$ccl_ptname', N0) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_pa_kind(T0, PaK), ccl_pa_apply(PaK), ccl_nothrow_mark(NL0, N0, T0), ccl_weakref_note, ccl_regcall_note(N0, T1a), ccl_asm_take(N0, T1a, T1a1), ccl_initprio_check(N0, T1a1), ccl_gattr_take(T1a1, T1bv), ccl_cc_inherit(N0, T1bv, T1bw), ccl_weak_take(N0, T1bw, T1b0), ccl_late_take(N0, T1b0, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_comma_here(SI), ccl_var_init_in(N0, T0, Init00), { ccl_cdep_items(T0, Init00, SI), ccl_paren_auto(Init00, Init0, T1, T1n), ccl_braced_string(T1n, Init0, Init1a), ccl_array_init(NL0, T1n, Init1a, T1m, Init1), ccl_prior_bound(N0, T1m, T1p), ccl_sized_by_init(T1p, Init1, T), ( catch(ccl_ovl_target(Init1, T, Init2), _, fail) -> Init = Init2 ; Init = Init1 ), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
+ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('$ccl_asm', none) }, ccl_declarator(Env, Base, N0, T000), { ccl_own_unnamed(N0, T000), N0 \== anon }, ccl_attrs, { ccl_vec_take(T000, T00), ccl_as_object(T00, NL0, local, N0) }, { nb_setval('$ccl_ptname', N0) }, ccl_fn_quals(T00, T0), { T0 = fn(_, _, _) -> ccl_note_nx(N0), ccl_note_nxc(N0) ; true }, ccl_tie(T0, T1a), ccl_attrs, { ccl_pa_kind(T0, PaK), ccl_pa_apply(PaK), ccl_nothrow_mark(NL0, N0, T0), ccl_weakref_note, ccl_regcall_note(N0, T1a), ccl_asm_take(N0, T1a, T1a1), ccl_initprio_check(N0, T1a1), ccl_gattr_take(T1a1, T1bv), ccl_cc_inherit(N0, T1bv, T1bw), ccl_weak_take(N0, T1bw, T1b0), ccl_late_take(N0, T1b0, T1b), ccl_galign_take(T1b, T1c), ccl_init_take(T1c, T1d), ccl_unavailable_named(N0, T1d, T1), ccl_cleanup_take(C), ccl_cleanups_saved(Sv) }, ccl_comma_here(SI), ccl_var_init_in(N0, T0, Init00), { ccl_cdep_items(T0, Init00, SI), ccl_paren_auto(Init00, Init0, T1, T1n0), ccl_open_array(T1n0, Init0, T1n), ccl_braced_string(T1n, Init0, Init1a), ccl_array_init(NL0, T1n, Init1a, T1m, Init1), ccl_prior_bound(N0, T1m, T1p), ccl_sized_by_init(T1p, Init1, T), ( catch(ccl_ovl_target(Init1, T, Init2), _, fail) -> Init = Init2 ; Init = Init1 ), ccl_placeholder(N0, N), ccl_cleanups_put(Sv, N, C) }.   % GCC's `aligned' on a variable or a typedef (0.203); the bound of an earlier declaration (0.310); a cleanup's note kept for the declaration, saved around the initializer, and a constructor's mark (1.6.8)
 %% AN ARRAY'S INITIALIZER IS A LIST OR A STRING LITERAL OF ITS ELEMENT'S KIND IN C (1.6.196; C17 6.7.9/14 to /16, constraints; clang's
 %% IsStringInit and FK_ArrayNeedsInitList): `int x[2] = 5;', `= p' and `= other_array' are `array initializer must be an initializer list
 %% or wide string literal', a char array's `... or string literal', another's without it; `int a[] = "ab";' is `initializing wide char array
@@ -6657,9 +6657,15 @@ ccl_wide_of(u32str, W) :- ( ccl_lang(cpp) -> W = [char32_t] ; W = [unsigned, int
 %% A STRING LITERAL IN BRACES FOR AN ARRAY OF A CHARACTER TYPE IS THE LITERAL (1.6.39, reader 219; C17 6.7.9/14, [dcl.init.string]/1:
 %% "optionally enclosed in braces"): `static const char b[] = { "braced" };' was one item, a bound of 1, and `initializer-string
 %% for char array is too long', where clang reads the string; an array of pointers, `const char *a[] = { "x" }', keeps its items
-ccl_braced_string(T, init([item([], W)]), W) :- nonvar(T), T = arr(_, E), nonvar(E), E = base(_, Ss), is_list(Ss), ccl_char_spec(Ss),
-    nonvar(W), functor(W, F, 1), memberchk(F, [str, u8str, wstr, u16str, u32str]), !.
+ccl_braced_string(T, init([item([], W)]), W) :- nonvar(T), T = arr(_, E), nonvar(E), E = base(_, Ss), is_list(Ss),
+    nonvar(W), functor(W, F, 1), memberchk(F, [str, u8str, wstr, u16str, u32str]), ( ccl_char_spec(Ss) -> true ; ccl_literal_elem(F, E) ), !.
 ccl_braced_string(_, I, I).
+%% A TYPEDEF OF AN ARRAY OF NO BOUND, WHOSE OBJECT ITS INITIALIZER SIZES (1.6.214; C17 6.7.9/22 and 6.7.8/8's `typedef int A[]; A a = { 1, 2 }, b = { 3, 4, 5 };'):
+%% the array itself, each object its own bound; `A a = { 1, 2 };' in a block was `variable-sized object may not be initialized', and `(A){ 1, 2 }' of no size
+ccl_open_array(T, I, arr(none, E)) :- ( I \== none -> true ; ccl_lang(c), nb_current('$ccl_ext_sto', Sto), \+ memberchk(Sto, [extern, typedef, off]) ), nonvar(T), T = base(_, [typedef(N)]), atom(N), catch(ccl_resolve_type(T, arr(none, E)), _, fail), !.
+ccl_open_array(T, _, T).
+%% ... an element whose typedef is a character type's or the literal's own (1.6.214): `uint8_t k[] = { "abc" };' was one element
+ccl_literal_elem(F, E) :- catch(ccl_type_canon(E, base(_, S)), _, fail), msort(S, S1), ( memberchk(F, [str, u8str]) -> memberchk(S1, [[char], [char, signed], [char, unsigned]]) ; ccl_wide_of(F, W), msort(W, S1) ).
 ccl_char_spec(Ss) :- member(S, Ss), memberchk(S, [char, wchar_t, char8_t, char16_t, char32_t, typedef(wchar_t), typedef(char8_t), typedef(char16_t), typedef(char32_t)]), !.
 %% THE ASM LABEL (GCC's, 0.194) a declarator's attributes noted -- after its parameters, its noexcept, its tie --
 %% becomes the qualifier asm(Name, Sym) where a tie stands (ccl_add_asm/4): the symbol the name stands for, which the lowering
@@ -8306,7 +8312,7 @@ ccl_binds_own_(sub(Ps)) :- ccl_binds_own(Ps).
 %% which is a postfix expression and may be followed by `.x' and the rest
 ccl_cast_expr(E) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, !, ccl_cast_rest(Sto, T, E).   % the type name tried once, for both -- and no cast to a FUNCTION type, which neither language has: `(T())' is a parenthesized functional cast (0.117), where the cut made the cast `(T ())' and `)' no operand (libc++'s `thread() : __t_((__libcpp_thread_t())) {}' stopped the read of <thread>)
 ccl_cast_expr(E) --> ccl_unary(E).
-ccl_cast_rest(Sto, T, E) --> ccl_peek(p, '{'), !, ccl_line(L), { ccl_complit_fold(L, T) }, ccl_initializer(I0), { ccl_dsg_vars(L, [var(none, T, I0)], [var(_, _, I)]), ccl_sized_by_init(T, I, T1), ccl_complit_stored(Sto, L, T1, I, X) }, ccl_postfix_(X, E).   % `(int[]){1, 2, 3}' sized by its items, as a declaration is (0.108); a bound that folds noted (1.6.185)
+ccl_cast_rest(Sto, T, E) --> ccl_peek(p, '{'), !, ccl_line(L), { ccl_complit_fold(L, T) }, ccl_initializer(I0), { ccl_open_array(T, I0, T0), ccl_dsg_vars(L, [var(none, T0, I0)], [var(_, _, I)]), ccl_braced_string(T0, I, IS), ccl_sized_by_init(T0, IS, T1), ccl_complit_stored(Sto, L, T1, I, X) }, ccl_postfix_(X, E).   % `(int[]){1, 2, 3}' sized by its items, as a declaration is (0.108); a bound that folds noted (1.6.185); a string in braces by its characters, as `char a[] = {"abc"}' (1.6.214): `(char[]){"abc"}' was an array of one element
 ccl_cast_rest(_, T, cast(T, E)) --> ccl_cast_expr(E0), { E0 == long(0), T = ptr([], base([], [void])), ccl_lang(cpp) -> E = cast(base([], [long]), int(0)) ; E = E0 }.   % C++'s `(void *)0L' is a void pointer's value, no null pointer constant ([conv.ptr]/1), and `cast(void *, long(0))' is the tree of `__null' (1.6.196): `int *p = (void *)0L;' built
 %% A COMPOUND LITERAL'S BOUND THAT FOLDS AND IS NO CONSTANT EXPRESSION (1.6.185; C17 6.5.2.5/1, which takes no variable length
 %% array): clang folds it with its word, `variable length array folded to constant array as an extension', at once where it reads
@@ -8339,8 +8345,8 @@ ccl_unary_('__alignof', id, A) --> !, ccl_id('__alignof'), ccl_alignof_operand(A
 ccl_unary_('__alignof__', id, A) --> !, ccl_line(L), ccl_comma_here(S0), ccl_id('__alignof__'), ccl_alignof_operand(A), { A = alignof_expr(E) -> ccl_uneval_cpp(E, L, S0) ; true }.
 ccl_unary_(co_yield, kw, co_yield(E)) --> ccl_cpp, !, ccl_kw(co_yield), ccl_assign_expr(E).
 ccl_unary_(throw, kw, throw(E)) --> ccl_cpp, !, ccl_kw(throw), ( ccl_assign_expr(E), ! ; { E = none } ).
-ccl_unary_('++', p, E) --> !, ccl_p('++'), ccl_unary(X), { ccl_iop_step('++', inc, X, preinc(X), E) }.
-ccl_unary_('--', p, E) --> !, ccl_p('--'), ccl_unary(X), { ccl_iop_step('--', dec, X, predec(X), E) }.
+ccl_unary_('++', p, E) --> !, ccl_p('++'), ccl_operand(X), { ccl_iop_step('++', inc, X, preinc(X), E) }.
+ccl_unary_('--', p, E) --> !, ccl_p('--'), ccl_operand(X), { ccl_iop_step('--', dec, X, predec(X), E) }.
 ccl_unary_('&&', p, label_addr(L, N)) --> !, ccl_line(L), ccl_p('&&'), ccl_id(N).   % GNU'S ADDRESS OF A LABEL, `&&L' (1.6.79): a `void *', its line kept for a label that the function does not declare
 ccl_unary_('&', p, addr(E))    --> !, ccl_p('&'), ccl_cast_expr(E), { ccl_iop_address(E) }.
 ccl_unary_('*', p, D)          --> !, ccl_p('*'), ccl_cast_expr(E), { ccl_iop_deref(E, D) }.
@@ -8350,8 +8356,12 @@ ccl_unary_('~', p, E)          --> !, ccl_p('~'), ccl_cast_expr(X), { ccl_iop_un
 ccl_unary_('!', p, E)          --> !, ccl_p('!'), ccl_cast_expr(X), { ccl_iop_not(X, E) }.
 ccl_unary_('_Alignof', id, A) --> !, ccl_line(L), ccl_comma_here(S0), ccl_id('_Alignof'), ccl_alignof_operand(A), { ccl_alignof_mark('_Alignof', A, L, S0) }.           % C11's spelling; C23's `alignof' is the same word made the language's
 ccl_unary_(alignof, id, A) --> ccl_c23, !, ccl_line(L), ccl_comma_here(S0), ccl_id(alignof), ccl_alignof_operand(A), { ccl_alignof_mark(alignof, A, L, S0) }.   % the spelling of an expression's marked (1.6.185, ccl_mark/2)
-ccl_unary_(sizeof, kw, E)      --> !, ccl_kw(sizeof), ( ccl_p('...'), !, ccl_p('('), ccl_id(N), ccl_p(')'), { E = sizeof_pack(N) } ; ccl_p('('), ccl_type_name([], T), ccl_p(')'), !, { E = sizeof_type(T) } ; ccl_line(L), ccl_comma_here(S0), ccl_unary(X), { E = sizeof(X), ccl_uneval_cpp(X, L, S0) } ).   % sizeof...(Ts)
+ccl_unary_(sizeof, kw, E)      --> !, ccl_kw(sizeof), ( ccl_p('...'), !, ccl_p('('), ccl_id(N), ccl_p(')'), { E = sizeof_pack(N) } ; ccl_p('('), ccl_type_name([], T), ccl_p(')'), \+ ccl_peek(p, '{'), !, { E = sizeof_type(T) } ; ccl_line(L), ccl_comma_here(S0), ccl_operand(X), { E = sizeof(X), ccl_uneval_cpp(X, L, S0) } ).   % sizeof...(Ts)
 ccl_unary_(_, _, E)            --> ccl_postfix(E).
+%% A COMPOUND LITERAL IS A POSTFIX EXPRESSION, so an operand where no cast may stand (1.6.214; C17 6.5.2/1, 6.5.3/1): `sizeof (int[]){1, 2}' and
+%% `++(int){ 3 }' were syntax errors, the type in parentheses read as sizeof's own operand
+ccl_operand(X) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, ccl_peek(p, '{'), !, ccl_cast_rest(Sto, T, X).
+ccl_operand(X) --> ccl_unary(X).
 %% THE OPERAND OF AN ALIGNMENT OPERATOR (0.205): a parenthesized type-name, `alignof_type(T)', or -- GNU's extension, which gcc and clang
 %% read in C and C++ (`__alignof__(x)', `_Alignof(x)' with a warning) -- an expression as sizeof's, `alignof_expr(E)': the alignment of
 %% the object it names, its `_Alignas' among it, else of its type's (ccl_const_eval/2). It was a call of `__alignof__', undeclared

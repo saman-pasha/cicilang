@@ -734,6 +734,7 @@ cpp_null_literal(cast(base(_, S), X)) :- is_list(S), memberchk(long, S), compoun
 cpp_ptr_sum_guess(bin(Op, X, Y)) :- memberchk(Op, [+, -]), catch(ccl_type_of(X, TX), _, fail), catch(ccl_type_of(Y, TY), _, fail), ccl_is_pointer(TX), ccl_is_pointer(TY).
 cpp_this_rooted(id(this)) :- !.
 cpp_this_rooted(E) :- ( E = member(X, _) ; E = arrow(X, _) ; E = index(X, _) ; E = deref(X) ), !, cpp_this_rooted(X).
+cpp_scalar_prvalue_call(compound_lit(T0, _), T) :- nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T0, T), _, fail), ( T = ptr(_, _) ; ccl_is_arith(T) ), !.   % a compound literal's (1.6.214): `++(int){ 3 }' built
 cpp_scalar_prvalue_call(call(id(F), _), T) :- atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), \+ R = ref(_, _), \+ R = rref(_, _),
     catch(ccl_resolve_type(R, T), _, fail), ( T = ptr(_, _) ; ccl_is_arith(T) ), !.
 %% A CONSTEXPR OBJECT OF THE FUNCTION A CLOSURE OR A LOCAL CLASS IS MADE IN (0.258): its note is in the walk's constants

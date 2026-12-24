@@ -283,7 +283,7 @@ ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, W) :- ccl_lang(c), \+ ck
     D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs),
     ( ck_bound_unnamed(B, Ps, Body, N1) -> W = undeclared_use(N1) ; W = vla_storage(Sto) ).   % (a bound that names nothing has the name's error alone, 1.6.209)
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, Sto, _, Vs), integer(Ln), \+ memberchk(Sto, [extern, typedef]),
-    member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), B == none.   % one with an initializer has its items' bound here already (1.6.131)
+    member(var(N, T0, _), Vs), atom(N), compound(T0), ccl_open_array(T0, sized, T), T = arr(B, _), B == none.   % (a typedef's array too, 1.6.214) one with an initializer has its items' bound here already (1.6.131)
 %% ... A FLOATING VALUE FOR A POINTER (1.6.191; C17 6.5.16.1/1, 6.7.9/11): C's `char *p = 0.5;' at file scope and in a block is clang's
 %% `initializing 'char *' with an expression of incompatible type 'double'' at its line; the file's made an IR that LLVM refused,
 %% `floating point constant invalid for type', and the block's was the safe part's `plain pointer not consumed'

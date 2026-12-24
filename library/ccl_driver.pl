@@ -4253,7 +4253,7 @@ dr_word_notes(F, L, W, Ns) :- dr_tok_file(F, Ts), \+ memberchk(tok(_, W, L), Ts)
 dr_sizeof_idx([], _, []).
 dr_sizeof_idx([T|Ts], I, Is) :- I1 is I + 1, ( T = tok(_, K, _), memberchk(K, [sizeof, '_Alignof', '__alignof__', '__alignof', alignof]) -> Is = [I-K|Is1] ; Is = Is1 ), dr_sizeof_idx(Ts, I1, Is1).
 %% ... the operand's tokens: a group to its closing parenthesis, else the tokens to the next `;', `,' or closing bracket
-dr_sizeof_operand([T|Ts], [T|In]) :- T = tok(p, '(', _), !, dr_unseq_paren(Ts, 1, In, _).
+dr_sizeof_operand([T|Ts], Ops) :- T = tok(p, '(', _), !, dr_unseq_paren(Ts, 1, In, R), ( R = [tok(p, '{', _)|_] -> dr_sizeof_unary([T|Ts], 0, Ops) ; Ops = [T|In] ).   % (a compound literal whole, 1.6.214)
 dr_sizeof_operand(Ts, Ops) :- dr_sizeof_unary(Ts, 0, Ops).
 dr_sizeof_unary([], _, []).
 dr_sizeof_unary([T|Ts], D, Ops) :- ( D =:= 0, T = tok(p, P, _), memberchk(P, [';', ',', ')', ']', '}']) -> Ops = [] ; dr_tok_depth(T, D, D1), Ops = [T|Ops1], dr_sizeof_unary(Ts, D1, Ops1) ).
