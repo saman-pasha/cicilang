@@ -335,3 +335,4 @@ inline|w|inlinestatic1.c|
 inline|r|inlinedef1.c|inlinedef2.c
 inline|r|inlinedef1.c|-O2 inlinedef2.c
 bitneg|w|bitneg1.c|
+pragmapack|w|pragmapack4.c|-isystem pk4sys

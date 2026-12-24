@@ -2619,6 +2619,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   it where it reads the declarator, and a block's before its function's first word since 1.6.184); one a declarator, so `int
   a[n][n];` says one. A block's own array of that bound is a variable length array and a parameter's a pointer, which say nothing,
   but one that has an initializer is folded with its word (1.6.196, below). `test/c/folds.c`. (1.6.183, 1.6.196)
+- ... AND A WORD THAT IS PUT IN ITS PLACE LATER HOLDS NO OTHER BACK (1.6.214; `dr_merge_by_line/3` over `dr_fold_word/1`): where a parameter
+  list declares a tag, whose word is a read's, each word of the file's tokens stood before the words of the functions above it: the
+  merge by line met the read's word, of no place yet, and stopped there. `cforms3.c`.
 - A BLOCK'S CONST OBJECT FOLDS WHERE C ASKS A CONSTANT (1.6.196; C17 6.6/10, GNU's folding as clang has it; `ccl_note_block_folds/2`, `ccl_cf/2`): over `const int n = 3;` of a
   block an enumerator, a bit-field's width, a static assertion, a case and its range, a designator's place, a static object's initializer with its list, and the bound of a member's array, of a
   static's, of a compound literal and of an array with an initializer, `int e[n] = { 1, 2 };`, take its value, an array's with the word `variable length array folded to constant array as an
@@ -3564,6 +3567,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - ... AND `_Pragma("pack(pop)")`'S (1.6.196; C17 6.10.9, the operator is the directive; `pp_toks/6`): the operator's cap counts in the
   run's stack as the directive's does, so a push that `_Pragma("pack(pop)")` pops -- in the text or out of a macro's body -- is no
   `unterminated '#pragma pack (push, ...)' at end of file`; the layouts were right. `test/c/group196/A/pp1.c`. (1.6.196)
+- ... AND ITS ARGUMENTS AS CLANG'S HANDLER READS THEM (1.6.214; PragmaPackHandler, Sema's ActOnPragmaPack, PragmaStack::Act;
+  `pp_pack_read/3`, `pp_pack_open/2`, `pp_pack_act/6`): the line's macros are expanded -- `#pragma pack(N)` of a macro N was no
+  pragma at all, the structs under it laid with no cap and no word, an ABI against clang-built code --; `push, NAME` marks its
+  push and `pop, NAME` takes the last push of the name with those after it, or nothing where no push has it, and a number after
+  either is the cap after it, so that `pop, 1` gives 1 and not the push's; 0 is no cap. `pp_pack_act/6` is the one walk of the
+  state, the run's (`pp_pack_note/3`, the notes' places with it, `pp_pack_at_note/3`) and the reader's (`ccl_pack_walk/6`). A line
+  that clang ignores changes nothing and has its word, `[-Wignored-pragmas]`: `missing '(' after '#pragma pack' - ignoring`,
+  `missing ')' ...`, `unknown action for '#pragma pack' - ignored`, `expected integer or identifier in '#pragma pack' - ignored`,
+  `extra tokens at end of '#pragma pack' - ignored`, `expected #pragma pack parameter to be '1', '2', '4', '8', or '16'` -- `push,
+  5` pushed, and the next `pop` took the cap of nothing --, and `specifying both a name and alignment to 'pop' is undefined`; a
+  `_Pragma`'s has the note of clang's scratch space (`pp_pack_put/5`, `pp_pack_say/4`). Under -E the line stands as it is
+  written. `test/c/group196/B/pragmapack2.c`, `pragmapack3.c`.
 - ... AND ACROSS THE PROGRAM'S OWN HEADERS (1.6.104, 1.6.196): a header's text stands in the file's stream, so its structs
   take the cap at its `#include`, at each inclusion the one that stands there, and the cap and the stack that it leaves are
   its includer's (`ccl_pack_walk/6` through `own(E, Path)`), with clang's warning `the current #pragma pack alignment value
@@ -6569,7 +6584,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `named bit-field 'b' has zero width`, and in C one wider than its type, `width of bit-field 'b' (33 bits) exceeds the
   width of its type (32 bits)` (`1 bit` for a bool; C++ takes it); and in C a flexible array member that another member
   follows, `flexible array member 'f' with type 'int[]' is not at the end of struct`, at its line when the next member
-  is read (`'$ccl_fam'`, kept per record, a nested record's apart). An unnamed member, `int : 0`, a template's dependent
+  is read (`'$ccl_fam'`, kept per record, a nested record's apart). SINCE 1.6.214 a union's is taken wherever it stands and alone,
+  `union U { int a; int d[]; int x; };`, a GNU extension that clang takes with no default word and that was refused as a struct's
+  (`'$ccl_fam_key'`); a member whose record ends in one, not the last of its struct, is the default word `field 'f' with variable
+  sized type 'struct FA' not at the end of a struct or class is a GNU extension [-Wgnu-variable-sized-type-not-at-end]`, said when the
+  next member is read, by the type as the member writes it, a record of no name by its key's place, a union's members and a nested
+  record's among them, an array of such records none (`ccl_mf_varsized/2`, `ccl_mf_vs/1`); an anonymous struct's own says none here;
+  and a C++ base that ends in one is `base class 'FA' has a flexible array member`, a union base `unions cannot be base classes`, each
+  at the base's line, the class going on without it (`ccl_base_unfit/2`; of an instance's base and of a union with members of its
+  own the desugaring's `cpp_member_spec_fault/6`, an instance's with no line): the one built, the other was `not lowered yet:
+  base_not_registered`. A negative width lays nothing (`ccl_bit_width/2`), where a use of the record ended the build in an evaluation
+  error. `varsized1.c`, `varsized2.cpp`, `bitneg1.c`. An unnamed member, `int : 0`, a template's dependent
   type and a library header's read are asked nothing, and a `[[no_unique_address]]` member, whose mark stands in a
   bit-field's slot, nothing of a width. Six were named at the record's first line (the check's `ck_neg_arrays/1` and
   `ck_void_fault_item/3`, the desugaring's `cpp_member_spec_fault/6`), the rest taken. AND IN C++ A MEMBER OF A CLASS
@@ -9036,6 +9061,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   includes `<basic_string.pl>`, the include layer brings its `basic_string.pl.h`, and the preprocessed read of
   `string.pl.h` does not hold it -- kept its raw text, its macros unexpanded, and `ccllib_sto_signed_` was `not lowered
   yet: undeclared(errno)`. `test/c/run/hdrdefs.c` over `hdrdefs.h`; `test/ccllib/string.c`. (0.212, 0.291)
+- C99'S INLINE DEFINITION IN THE FILE IS NO EXTERNAL DEFINITION (1.6.214; C17 6.7.4/7; `ir_inline_defs/1`, `ir_il_decl/3`): a function that
+  the file defines `inline`, where each declaration of it in the unit -- the file's, its own headers' and a library header's -- is
+  `inline` with no `extern`, is `available_externally`, as clang emits it, and with `extern inline`, a plain prototype before or after
+  it, or GNU's `gnu_inline` with no `extern` (`ccl_gnu_inline_item/3`) the unit's own symbol. It was the unit's own always, so that a
+  valid program whose second unit defines the function was `multiple definition of 'f1'` at the link, and the inline copy was the
+  one that every unit called; one whose only definition is inline is an undefined symbol at -O0, as clang's is. `inlinedef1.c` with
+  `inlinedef2.c`. AND ITS STATIC LOCAL THAT IS NOT CONST has clang's `non-constant static local variable in inline function may be
+  different in different files [-Wstatic-local-in-inline]`, a default word, at its declaration, once a declarator, before its
+  initializer's, with the note `use 'static' to give inline function 'il' internal linkage` at the function's line in its file
+  (`ir_il_static/2`): the definition that is one where it stands, whatever a later line declares (`ir_il_walk/4`). `inlinestatic1.c`.
 - THE PROGRAM'S OWN HEADER WHOSE RAW READ MET AN INSTANCE IS READ AGAIN AS THE PROGRAM'S FILE IS (0.293; in C; the
   branch of `ccl_read_unit/3` after a raw read that is whole, over C++'s `ccl_pp_own_parse/3` of 0.268): its directives
   run and its macros expanded, in its place in the unit, under the unit's instances; that read, `preprocessed`, is taken
@@ -17045,6 +17080,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   table now; C++ takes the same type where a value is wide. Until 1.6.109 such an enum was four bytes: `enum F { F0 =
   -1, F1 = 0x100000000 }` stored F1 as 0, and `F1 > 0` was false. `test/c/run/wideenums.c`,
   `test/cpp/run/wideenumscpp.cpp`; the driver gate's checks of 1.6.109. (1.6.109)
+- ... AN ENUMERATOR OVER ONE OF ITS LIST THAT AN INT DOES NOT HOLD (1.6.214; `ccl_enum_put/3`, `ccl_enumerator//1`): the value put in the place of
+  the earlier name is a long's where an int does not hold it, `enum { A = 1u << 31, B = A >> 3, C = B | A };`, and the enumerator's
+  value is that of the expression as it is written: B's shift ran on an int of the same bits, a negative one. `enumbig1.cpp`.
 - ... AND ITS ENUMERATORS (1.6.110, reader 259; C23 6.7.2.2, clang in C17 too; `ccl_type_of/2`,
   `ccl_c_int_enumerator/2`, `ccl_enumerator_type/2`, `ir_expr_/4`): in C an enumerator of an enum whose values all fit
   an int is an int, and of one with a value that an int holds not the enum's type, every enumerator of it: `U0 > -1` of
@@ -25508,13 +25546,24 @@ in the first topic (The ccllib gate).
   flag, after the overflows, by the low bounds (1.6.196). The driver gate's check of 1.6.123, `test/c/group196/P/switch1.c`.
   (1.6.123, 1.6.196)
 - ... A COMPARISON AGAINST A STRING LITERAL AND, IN C, OF DISTINCT POINTER TYPES (1.6.123; clang's
-  `CheckCompareOperands`; `ir_cmp_warn/5`, `ir_str_operand/1`, `ir_ptr_distinct/2`): a comparison one of whose operands
+  `CheckCompareOperands`; `ir_cmp_warn/5`, `ir_str_operand/1`, `ir_ptr_distinct/3`): a comparison one of whose operands
   is a string literal, through casts, and the other no null pointer constant is `result of comparison against a string
   literal is unspecified (use an explicit string comparison function instead) [-Wstring-compare]`, once where both are
   literals; and in C a comparison of two pointers whose pointees are not compatible, neither a pointer to void, is
   `comparison of distinct pointer types ('int *' and 'long *') [-Wcompare-distinct-pointer-types]`, a cast null
-  pointer's too, `ip == (char *)0`, which is no null pointer constant; a qualifier's difference is none. The driver
-  gate's check of 1.6.123. (1.6.123)
+  pointer's too, `ip == (char *)0`, which is no null pointer constant; a qualifier's difference is none. Since 1.6.214 a
+  pointer to void ordered against another, `p < v` (C17 6.5.8/2; equality takes it), and a function's pointer beside an
+  object's too, and two function pointers ordered are `ordered comparison of function pointers ('fn' and 'fn')
+  [-Wordered-compare-function-pointers]`, in C++ as in C. The driver gate's check of 1.6.123; `ptrcmp1.c`, `ptrcmp2.cpp`.
+  (1.6.123, 1.6.214)
+- ... A FLOATING LITERAL THAT THE OTHER OPERAND'S TYPE CANNOT HOLD (1.6.214; clang's DiagnoseFloatingLiteralImpCast's kin in
+  CheckFloatComparison; `ir_float_lit_cmp/5`, `ir_fl_lossy/2`): `f == 0.1` of a float f is `floating-point comparison is always
+  false; constant cannot be represented exactly in type 'float' [-Wliteral-range]`, `!=`'s always true, and a double beside a long
+  double's literal. A literal is held to the type's own digits: 24 bits for a float, down to its least subnormal. In a file's
+  initializer and in a bound it says none still. `floatlit1.c`, `floatlit2.cpp`.
+- ... A CHARACTER LITERAL ADDED TO A POINTER TO CHARACTERS (1.6.214; `ir_ptr_plus_char/2`): `p + 'c'`, `'c' + p` and an array's are
+  `adding 'char' to a string pointer does not append to the string [-Wstring-plus-char]` with the note `use array indexing to silence
+  this warning`, after the string literal's own word where the operand is one. `strchar1.c`.
 - ... AN EXTERN OBJECT'S INITIALIZER, A DECLARATION THAT DECLARES NOTHING AND A NULL POINTER'S INDIRECTION (1.6.123; C17
   6.9.2, 6.7/2; `ir_globals/1`, `ir_const_object_type/1`, `ir_declares_nothing/1`, `ir_member_nothing/1`,
   `ir_warn_line/2`, `ir_null_deref_warn/1`): a file's `extern int x = 3;` is `'extern' variable has an initializer
