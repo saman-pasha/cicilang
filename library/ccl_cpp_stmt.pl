@@ -2523,6 +2523,7 @@ cpp_obj_array(ET, Es, Arr, N, Ss) :- cpp_elem_class(ET, EC), length(Es, N), ccl_
 %% an item of another type converts through the element class's converting constructor, as a call's argument does
 %% (0.66): `std::set<std::string> names = {"bob", "amy"}' builds its backing array of strings from literals, and
 %% taken raw the lowering cast a pointer to a string. The temporary dies with the statement, as the array does in C++.
+cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), '$cpp_inst'(C, inst(initializer_list, [ET2])), !, ( Items == [] -> cpp_temporary(ET, C, [], E2) ; cpp_init_list(ET2, Items, E2) ).   % A LIST OF LISTS (1.6.214; [dcl.init.list]/3.6): `Mat a{{1, 2}, {3, 4}};' over `Mat(std::initializer_list<std::initializer_list<T>>)' was `no matching constructor for initialization of 'std::initializer_list<int>''
 cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), cpp_has_ctors(C), cpp_il_braced(C, Items, ET2), !,   % ... through its initializer_list constructor where it has one (0.117): `std::vector<std::vector<int>> v = {{1, 2}, {3}}'
     cpp_init_list(ET2, Items, IL), cpp_temporary(ET, C, [IL], E2).
 cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), cpp_has_ctors(C), !,   % a BRACED item of a class with constructors list-initializes a temporary through them ([dcl.init.list]): `std::map<std::string, int> m = {{"a", 1}, {"b", 2}}' builds each `pair<const string, int>' from `{"a", 1}', which as an aggregate of the backing array stored the literal's pointer into the string

@@ -2438,11 +2438,11 @@ ccl_friend_fns(AST, Ns) :- ( AST = unit(Is) -> true ; Is = AST ), findall(N, ccl
 ccl_friend_fn_in(Is, N) :- is_list(Is), member(I, Is), ccl_friend_fn_item(I, N).
 ccl_friend_fn_item(declare(_, base(_, [class(_, C, _, Ms)])), N-C) :- is_list(Ms), member(friend(_, Fs), Ms), is_list(Fs), member(method(_, _, _, N, _, _, none), Fs), atom(N).
 ccl_friend_fn_item(I, def(N)-C) :- ( I = declare(_, base(_, Ss)) ; I = declaration(_, _, base(_, Ss), _) ; I = template(_, _, declare(_, base(_, Ss))) ), ccl_friend_def_in(Ss, N, C).
+ccl_friend_fn_item(namespace(_, _, Js), N) :- ccl_friend_fn_in(Js, N).
+ccl_friend_fn_item(include(_, _, file(_, raw, unit(Js))), N) :- ccl_friend_fn_in(Js, N).
 ccl_friend_def_in(Ss, N, C) :- member(class(_, C0, _, Ms), Ss), is_list(Ms), member(M, Ms),
     (   M = friend(_, Fs), is_list(Fs), member(method(_, _, _, N, _, _, B), Fs), atom(N), B \== none, ( C0 = tmpl(C, _) -> true ; C = C0 )
     ;   ( M = nested(base(_, Ss1)) ; M = template(_, _, nested(base(_, Ss1))) ), ccl_friend_def_in(Ss1, N, C) ).
-ccl_friend_fn_item(namespace(_, _, Js), N) :- ccl_friend_fn_in(Js, N).
-ccl_friend_fn_item(include(_, _, file(_, raw, unit(Js))), N) :- ccl_friend_fn_in(Js, N).
 %% A MACRO'S CALL BY A NAME THAT THE PROGRAM'S OWN TEXT DECLARES FURTHER ON (1.6.9): the program's own function, which C
 %% does not call before its declaration -- the global macro took the call, and the program's `println' below it was not
 %% called, with no word; a name that a header of the system declares further on, glibc's `clone' in <sched.h>, is none
