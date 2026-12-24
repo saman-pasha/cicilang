@@ -15,7 +15,7 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_qual_members_in_ns(Units00, Units0a),  % a definition by a namespace-qualified name is moved into its namespace first (0.166, below)
     cpp_anon_reopen_units(Units0a, Units0b),   % a namespace's unnamed namespace's directive in the namespace's later blocks too (1.6.165, below)
     cpp_ns_declarators_units(Units0b, Units0), % each declarator of a declaration is a declaration of its own (1.6.172, below)
-    cpp_reset('$cpp_ns_own'/1),
+    cpp_reset('$cpp_ns_own'/1), cpp_reset('$cpp_ns_tag'/1),
     findall(F, ( member(unit(Is), Units0), cpp_own_flat([], Is, F) ), Fs), append(Fs, Flat0), ccl_flat_quals(Flat0, Flat),   % a qualified declarator's namespace is the item's (ccl_flat_quals)
     findall(S, ( member(in(P0, _), Flat0), P0 \== c, member(S, P0), atom(S) ), NsL0), sort(NsL0, NsL), cpp_reset('$cpp_ns_names'/1), assertz('$cpp_ns_names'(NsL)),
     findall(A, ( member(in(_, AI), Flat0), cpp_alias_name_in(AI, A) ), As0), sort(As0, As), cpp_reset('$cpp_ns_alias'/1), assertz('$cpp_ns_alias'(As)),   % the namespace aliases' names, a block's too (1.6.193, cpp_ns_only/1)
@@ -36,8 +36,11 @@ cpp_ns_resolve(Units000, Units) :-
     ->  Units = Units0
     ;   ( nb_current('$cpp_trace', yes) -> cpp_trace(ns_collisions(Qs)) ; true ),   % before cpp_register_units has set the trace global
         forall(( member(q(Ns, N, _), Qs), Ns \== bare ), ( atomic_list_concat([Ns, '.', N], K), assertz('$cpp_ns_own'(K)) )),
+        forall(( member(q(Ns, N, NP), Qs), Ns \== bare, member(in(TP, TI), Flat), cpp_ns_tag_item(TI, N), cpp_ns_named_path(TP, NP) ), ( atomic_list_concat([Ns, '.', N], K), assertz('$cpp_ns_tag'(K)) )),   % the keys that a class or an enumeration has, which an elaborated name finds (cpp_rename_names/3)
         cpp_ns_rewrite_units(Units0, Qs, Units),
         ccl_scope_init, forall(member(unit(Is1), Units), ccl_items_note_program(Is1)) ).
+cpp_ns_tag_item(template(_, _, I), N) :- cpp_ns_tag_item(I, N).
+cpp_ns_tag_item(I, N) :- ( I = declare(_, base(_, [S])) ; I = declaration(_, _, base(_, [S]), _), \+ ( compound(S), arg(2, S, none) ) ), compound(S), S =.. [F, A|As], memberchk(F, [struct, union, class, enum, enum_class]), ( As = [_] -> N0 = A ; As = [N0|_] ), atom(N0), N0 == N.
 cpp_ns_final_name(N, NP, Qs, K) :- ( memberchk(q(Ns, N, NP), Qs), Ns \== bare -> atomic_list_concat([Ns, '.', N], K) ; K = N ).   % a deeper namespace's item of a collided name is `<suffix>.<name>'
 %% A NAME OF THE PROGRAM'S NAMESPACE THAT A LIBRARY HEADER DECLARES TOO (0.221; [namespace.qual]/2, [basic.lookup.unqual]):
 %% the library keeps the bare name, and each named namespace of the program's that declares it is keyed as a deeper namespace
@@ -492,8 +495,7 @@ cpp_rename_names(typedef(N), Map, typedef(K)) :- atom(N), memberchk(N-K, Map), !
 cpp_rename_names(tmpl(N, As), Map, tmpl(K, As1)) :- atom(N), memberchk(N-K, Map), !, cpp_rename_names(As, Map, As1).
 cpp_rename_names(base(Acc, N), Map, base(Acc, K)) :- cpp_base_access(Acc), atom(N), memberchk(N-K, Map), !.            % a BASE CLAUSE naming the colliding name (0.101): `struct D : Base' inside the deeper namespace is that namespace's Base
 cpp_rename_names(base(Acc, virtual(N)), Map, base(Acc, virtual(K))) :- cpp_base_access(Acc), atom(N), memberchk(N-K, Map), !.
-cpp_rename_names(struct(N, none), Map, struct(K, none)) :- atom(N), memberchk('$deep'-yes, Map), memberchk(N-K, Map), !.   % a LOCAL struct or union named by its ELABORATED specifier, `struct P p' and `sizeof(union U)' (0.201)
-cpp_rename_names(union(N, none), Map, union(K, none)) :- atom(N), memberchk('$deep'-yes, Map), memberchk(N-K, Map), !.
+cpp_rename_names(E, Map, E1) :- functor(E, F, 2), memberchk(F, [struct, union, class, enum]), arg(2, E, none), arg(1, E, N), atom(N), memberchk(N-K, Map), ( memberchk('$deep'-yes, Map) -> true ; catch('$cpp_ns_tag'(K), _, fail) ), !, E1 =.. [F, K, none].   % a LOCAL struct or union named by its ELABORATED specifier, `struct P p' and `sizeof(union U)' (0.201), and a namespace's class or enumeration of a collided name (1.6.214; [basic.lookup.elab]/2, `$cpp_ns_tag'/1): `namespace n { struct T { long b; }; struct T t; }' beside a file's T was the file's, `no member named 'b''
 cpp_rename_names(T, Map, T2) :- functor(T, F, _), memberchk(F, [function, method, ctor, ctor_def, dtor_def, lambda, class, struct]), !,
     T =.. [F|As], cpp_declared_list(As, [], Ds), ( Ds == [] -> Map1 = Map ; findall(N-K, ( member(N-K, Map), \+ memberchk(N, Ds) ), Map1) ),
     ( Map1 == [] -> T2 = T ; cpp_rename_list(As, Map1, As1), T2 =.. [F|As1] ).

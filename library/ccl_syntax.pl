@@ -3644,9 +3644,18 @@ ccl_template_name(_, none).
 %% instantiation knows it, so `auto' stays and cpp_decl_pieces deduces it there.
 ccl_auto_decl(L, N, E, R, D) :-
     (   \+ ( R == ref, ccl_lang(cpp), ccl_auto_ref_deferred(E) ),   % `auto &o = arr;' is the desugaring's to deduce, a reference to the array (1.6.133, ccl_auto_ref_deferred/1)
-        \+ ccl_auto_by_overload(E), \+ ( ccl_lang(cpp), cpp_init_names(E, N) ), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D00), ccl_auto_undefine(D00, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1), ccl_auto_ref_note(N, L) ; T = T1 ), D = declaration(L, none, Base, [var(N, T, E)]), ( ccl_auto_sure(E) -> true ; ccl_note_auto_name(N) )   % one whose initializer names it is the desugaring's to refuse (1.6.73, cpp_auto_var_fault/4)
-    ;   ( R == ref -> T = ref([], base([], [auto])) ; T = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, T, E)]) ),
-    ccl_note_item(D).
+        \+ ccl_auto_by_overload(E), \+ ( ccl_lang(cpp), cpp_init_names(E, N) ), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0) -> ccl_infer_decl(L, N, E, D00), ccl_auto_undefine(D00, D0), D0 = declaration(L, none, Base, [var(N, T1, E)]), ( R == ref -> T = ref([], T1), ccl_auto_ref_note(N, L) ; T = T1 ), D0a = declaration(L, none, Base, [var(N, T, E)]), ( ccl_auto_sure(E) -> true ; ccl_note_auto_name(N) )   % one whose initializer names it is the desugaring's to refuse (1.6.73, cpp_auto_var_fault/4)
+    ;   ( R == ref -> T = ref([], base([], [auto])) ; T = base([], [auto]) ), D0a = declaration(L, none, base([], [auto]), [var(N, T, E)]) ),
+    ccl_note_item(D0a),
+    ( ccl_lang(cpp), ccl_auto_nested(D0a) -> ( R == ref -> TA = ref([], base([], [auto])) ; TA = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, TA, E)]) ; D = D0a ).
+%% ... AND AN OBJECT OF A CLASS'S MEMBER CLASS KEEPS `auto' (1.6.214; [dcl.type.auto.deduct]): `struct Hold { struct In { int z; } in; } hold; auto h =
+%% hold.in;' took In's definition for h's type, a class of the file's beside `Hold::In' (`no viable conversion from 'Hold::In' to 'In''); the
+%% desugaring deduces it, where the member class has its name
+ccl_auto_nested(declaration(_, _, _, [var(_, T, _)])) :- ccl_type_defines(T).
+ccl_type_defines(base(_, [S])) :- compound(S), ( S =.. [K, _, Ms], memberchk(K, [struct, union]) -> true ; S = class(_, _, _, Ms) ), is_list(Ms).
+ccl_type_defines(ptr(_, T)) :- ccl_type_defines(T).
+ccl_type_defines(ref(_, T)) :- ccl_type_defines(T).
+ccl_type_defines(arr(_, T)) :- ccl_type_defines(T).
 %% ... AND A NAME WHOSE TYPE THE READER TOOK SO IS NOTED (1.6.68): the type is the reader's guess where a part of the initializer
 %% has none yet -- `auto d = l - f()' over a function whose result is `auto' is a pointer --, so C++'s rule of the operands over
 %% a pointer asks no such name (cpp_sure_operand/1). The AST is the same, and so is what a read keeps
@@ -3757,7 +3766,7 @@ ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { nb_setval('$ccl_ext_sto', Sto) }, ( ccl_init_declarators(Env0, Base, Ds0), { nb_setval('$ccl_ext_sto', off) } ; { nb_setval('$ccl_ext_sto', off), fail } ),   % the storage a prototype's qualifiers ask (1.6.150)
     ccl_attrs, ccl_p(';'), !, { ( ccl_lang(c) -> forall(member(var(_, UT, _), Ds0), ccl_undecl_file_bounds(UT)) ; true ), ccl_cpp_ub_vars(L, Base, Ds0), ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ( ccl_uneval_at(L, I0, none), ccl_comma_at(L, I0, none, all) )), ( Sto == typedef -> true ; ccl_unseq_here(declaration(L, none, Base, Ds0), none) ), ccl_sz_inits(Ds0, DsZ), ccl_init_notes(all, Ds0), ccl_fix_bounds(DsZ, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
     { ( ccl_lang(cpp) -> ccl_unsized_vars(Ds, Sto, L) ; true ) }, { Sto == typedef -> ccl_typedef_inits(Ds, L), ccl_typedef_aligns(Ds, Ds1a), ccl_typedef_vers(Ds1a, Ds1), ccl_declared_names(Ds1, Names), append(Names, Env0, Env), Item = typedef(L, Ds1)
-    ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item), ccl_note_plain_decls(Base, Ds) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
+    ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item0), ccl_file_tag_split(Item0, Item), ccl_note_plain_decls(Base, Ds) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
 %% C++'S ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE (1.6.131; [class.union.anon]/1 and /2; found at 1.6.129): `static union { int i;
 %% float f; };' declares an unnamed object of the union's type, and its members' names are names of the scope, each the member
@@ -7056,7 +7065,7 @@ ccl_block_item(Env0, Env, I) --> ccl_line(L), ccl_decl_specs(Env0, block, Sto, B
     ( ccl_block_declarators(Env0, Base, Ds0), { nb_setval('$ccl_blocksto', OS) } ; { nb_setval('$ccl_blocksto', OS), fail } ), ccl_p(';'), !,   % the storage, for an object's deprecated note in C++ (1.6.181)
     { ccl_cpp_ub_vars(L, Base, Ds0), ( memberchk(Sto, [static, extern]) -> ccl_block_folds(L, Ds0) ; true ), ccl_static_notes(Sto, L, Ds0), ccl_fix_bounds(Ds0, Ds1), ccl_lit_vars(Ds1, Ds2), ccl_of_vars(Ds2, Ds) },   % ... a block's static and extern one (1.6.183), a static's initializer (1.6.185)
     { Sto == typedef -> ccl_typedef_inits(Ds, L), ccl_declared_names(Ds, Ns), append(Ns, Env0, Env), ccl_typedef_aligns(Ds, DsT), I = typedef(L, DsT), ccl_note_item(I)   % (DsT: the name Ds1 is the bounds' above, and a block's typedef with an alignment failed its item, 1.6.169)
-    ; Env = Env0, I0 = declaration(L, Sto, Base, Ds), ccl_note_item(I0), ccl_block_tag_split(I0, I1), ccl_cleanup_decl(I1, I) }.   % its objects' drops and cleanups (1.6.8, ccl_cleanup_decl/2)
+    ; Env = Env0, I0 = declaration(L, Sto, Base, Ds), ccl_block_tag_split(I0, I1), ( I1 = '$splice'(Js) -> ccl_note_items(Js) ; ccl_note_item(I1) ), ccl_cleanup_decl(I1, I) }.   % its objects' drops and cleanups (1.6.8, ccl_cleanup_decl/2)
 ccl_block_item(Env, Env, Item) --> ccl_line(L), ccl_decl_specs(Env, block, Sto, Base), ccl_p(';'), !, { ccl_note_item(declare(L, Base)), ccl_anon_union(block, L, Sto, Base, Item) }.
 ccl_block_item(Env, Env, S) --> ccl_statement(Env, S).
 %% A BLOCK'S NAMED STRUCT OR UNION DEFINED WITH ITS DECLARATORS, `struct S { long a; } s;', is read in C++ as its definition and
@@ -7065,9 +7074,15 @@ ccl_block_item(Env, Env, S) --> ccl_statement(Env, S).
 %% substitution makes that shape too, and `T y = x;' over a deduced struct of the program was renamed a local struct of its own
 %% (`std::sort' of a vector of a program's struct: argument_mismatch). C keeps the one declaration (ir_block_tags/2 reads it).
 ccl_block_tag_split(declaration(L, Sto, base(Q, [S0]), Ds), '$splice'([declare(L, base(Q, [S0])), declaration(L, Sto, base(Q, [R]), Ds1)])) :-
-    ccl_lang(cpp), S0 =.. [K, N, Ms], ( K == struct ; K == union ), atom(N), N \== anon, is_list(Ms), !,
+    ccl_lang(cpp), compound(S0), ( S0 =.. [K, N, Ms], ( K == struct ; K == union ) -> true ; S0 = class(K, N, _, Ms), memberchk(K, [struct, class]) ), atom(N), N \== anon, is_list(Ms), !,
     R =.. [K, N, none], ccl_term_subst(S0, R, Ds, Ds1).
 ccl_block_tag_split(I, I).
+%% ... AND ONE AT FILE SCOPE OR IN A NAMESPACE (1.6.214; [class.pre]/1, [dcl.dcl]/1): `struct T { int a; } g1 = { 6 };' is the struct, then the object by
+%% its elaborated name, as `struct T { int a; }; struct T g1 = { 6 };' is. The object's type held the definition, which each later use of the type gave
+%% again: `auto g2 = g1;' was `redefinition of 'T'', a member initializer's struct no aggregate (`struct T { int a = 4; } a;'), a class of a namespace
+%% `no member named 'b' in 'n::T'' beside the file's T, and a member's own class none, `struct A { struct B { int a; int f(); } in; } nest;'
+ccl_file_tag_split('$splice'(Is0), '$splice'(Is)) :- ccl_lang(cpp), !, findall(J, ( member(I, Is0), ccl_block_tag_split(I, J0), ( J0 = '$splice'(Js) -> member(J, Js) ; J = J0 ) ), Is).
+ccl_file_tag_split(I0, I) :- ccl_block_tag_split(I0, I).
 %% A BLOCK'S DECLARATION WITH A CLEANUP (1.6.8; GCC's manual, Common Variable Attributes: `cleanup (cleanup_function)' runs
 %% the function with a pointer to the variable when the variable goes out of scope; clang's Sema, handleCleanupAttr) is a
 %% declaration a declarator, each followed by its objects' drops (ccl_autodrop_decl/2) and the defer of its cleanup's call,

@@ -295,15 +295,15 @@ cpp_sco_items([declaration(L, Sto, base(Q, [C0]), Vs0)|Is], Js) :- cpp_sco_body(
 cpp_sco_items([declare(L, base(Q, [C0]))|Is], [declare(L, base(Q, [C]))|Js]) :- cpp_sco_body(C0, C), C \== C0, !, cpp_sco_items(Is, Js).
 cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), declaration(L, Sto, B1, Vs1)|Js]) :- B = base(_, [C]), C = class(K, N, _, _), atom(N), N \== anon,
     is_list(Vs), Vs \== [], !, cpp_sco_tag(K, N, E), cpp_subst_term(C, E, B, B1), cpp_subst_term(C, E, Vs, Vs1),
-    ( sub_atom(N, 0, _, _, '__anon_') -> cpp_sco_types(Vs1) ; true ),
+    cpp_sco_types(Vs1),
     cpp_sco_items(Is, Js).
 cpp_sco_items([typedef(L, [var(N, base([], [C0]), I)|Vs])|Is], Js) :- compound(C0), C0 = struct(anon, _), atom(N), cpp_sco_body(C0, C1), C1 = class(_, _, _, _), !,   % ... AND A TYPEDEF'S UNNAMED STRUCT THAT HOLDS A CLASS WITH A MEMBER FUNCTION (1.6.196): `typedef struct { struct { int a; int f(); } in; } T;' was `no_member(f, ...)'
     cpp_subst_term(C0, C1, Vs, Vs1), cpp_sco_items([typedef(L, [var(N, base([], [C1]), I)|Vs1])|Is], Js).
 cpp_sco_items([typedef(L, [var(N, base(Q, [C0]), I)|Vs])|Is], [declare(L, base([], [C]))|Js]) :- compound(C0), ( C0 = class(K, N0, Bs, Ms) -> true ; C0 = union(N0, Ms8), is_list(Ms8), ( cpp_sco_members(Ms8, Ms9), Ms9 \== Ms8 -> Ms = [method(L, [], base([], [void]), '__ccl_holds', [], false, none)|Ms9] ; Ms = Ms8, cpp_union_class_decl(Ms) ) ), Q == [], atom(N0), atom(N), is_list(Ms), !, ( N0 == anon -> N1 = N ; N1 = N0 ), ( C0 = union(_, _) -> C9 = union(N1, Ms) ; C9 = class(K, N1, Bs, Ms) ), ( cpp_sco_body(C9, C) -> true ; C = C9 ),   % `typedef struct { int k; int dbl(); } Td;' is the class Td ([dcl.typedef]/4: its name for linkage; 1.6.193)
     cpp_subst_term(C0, typedef(N1), Vs, Vs1), ( N1 == N -> Vs2 = Vs1 ; Vs2 = [var(N, base([], [typedef(N1)]), I)|Vs1] ), ( Vs2 == [] -> Js = Js1 ; Js = [typedef(L, Vs2)|Js1] ),   % ... and `typedef struct Nm { ... int g(); } Nm2, *P;' the class Nm and its names
     ( N1 == N -> ccl_tab_del('$ccl_typedefs', N) ; true ), forall(member(var(TN, TT, _), Vs2), ( atom(TN) -> ccl_tab_del('$ccl_typedefs', TN), ccl_tab_add1('$ccl_typedefs', TN-TT) ; true )), ccl_tables_changed, cpp_sco_items(Is, Js1).
-cpp_sco_items([declaration(L, Sto, base(Q, [C0]), Vs)|Is], Js) :- compound(C0), C0 = union(N0, Ms), atom(N0), is_list(Ms), cpp_union_class_decl(Ms), is_list(Vs), Vs = [var(V, _, _)|_], !,   % ... AND A UNION WITH A MEMBER FUNCTION, named or not (1.6.193): `union U { int i; int g(); } un;' was `no member named 'g' in 'union U''
-    ( N0 == anon -> atom_concat('__anon_', V, N9), ( nb_current('$cpp_anon_objs', AO) -> true ; AO = [] ), cpp_sco_fresh(N9, AO, N), nb_setval('$cpp_anon_objs', [C0-N|AO]) ; N = N0 ), CE = union(N, none), cpp_subst_term(C0, CE, Vs, Vs1), findall(declaration(L, Sto, base(Q, [CE]), [V1]), member(V1, Vs1), Ds), append(Ds, Is, Is1),
+cpp_sco_items([declaration(L, Sto, base(Q, [C0]), Vs)|Is], Js) :- compound(C0), C0 = union(N0, Ms0), atom(N0), is_list(Ms0), cpp_union_decl_members(Ms0, Ms), is_list(Vs), Vs = [var(V, _, _)|_], !,   % ... AND A UNION WITH A MEMBER FUNCTION, named or not (1.6.193): `union U { int i; int g(); } un;' was `no member named 'g' in 'union U''
+    ( N0 == anon -> cpp_anon_name(V, Ms0, N9), ( nb_current('$cpp_anon_objs', AO) -> true ; AO = [] ), cpp_sco_fresh(N9, AO, N), nb_setval('$cpp_anon_objs', [C0-N|AO]) ; N = N0 ), CE = union(N, none), cpp_subst_term(C0, CE, Vs, Vs1), cpp_sco_types(Vs1), findall(declaration(L, Sto, base(Q, [CE]), [V1]), member(V1, Vs1), Ds), append(Ds, Is, Is1),
     Js = [declare(L, base([], [union(N, Ms)]))|Js1], cpp_sco_items(Is1, Js1).
 cpp_sco_items([declaration(L, Sto, base(Q, [C0]), Vs)|Is], Js) :- compound(C0), C0 = class(_, anon, _, _), is_list(Vs), Vs = [var(V, _, _)|_], ( nb_current('$cpp_anon_objs', AO) -> true ; AO = [] ), ( member(C1-N1, AO), C1 == C0 -> C = seen(N1) ; cpp_sco_named(C0, V, K9, N9, class(_, _, Bs9, Ms9)), cpp_sco_fresh(N9, AO, N2), C = class(K9, N2, Bs9, Ms9), nb_setval('$cpp_anon_objs', [C0-N2|AO]) ), !,   % ... AND AN UNNAMED CLASS WITH A MEMBER FUNCTION, `struct { int a; int get(); } ob;' (1.6.193): named after its first object, as a member's is; `ob.get()' was `no_member(get, ...)'
     (   C = seen(N3) -> arg(1, C0, K3), cpp_sco_tag(K3, N3, CE3), cpp_subst_term(C0, CE3, Vs, Vs3), cpp_sco_types(Vs3), Js = [declaration(L, Sto, base(Q, [CE3]), Vs3)|Js3], cpp_sco_items(Is, Js3)   % `auto c = ob;' over such an object: its type, by the name that it has
@@ -351,6 +351,7 @@ cpp_sco_body(C0, C) :- compound(C0), C0 = class(K, N, Bs, Ms0), K \== union, is_
 cpp_sco_body(C0, C) :- compound(C0), C0 = struct(N, Ms0), is_list(Ms0), !, cpp_sco_members(Ms0, Ms),
     ( Ms == Ms0 -> C = C0 ; C = class(struct, N, [], Ms) ).   % C's form with a nested class among its members is C++'s
 cpp_sco_body(C0, C) :- compound(C0), C0 = union(N, Ms0), is_list(Ms0), cpp_union_class_decl(Ms0), !, cpp_sco_members(Ms0, Ms), C = union(N, Ms).   % A UNION CLASS'S (1.6.131), one with a constructor, a destructor, a method or a default member initializer: `union U { struct In { int a, b; } in; long l; int f() const; };' -- `U::In x;' was `no_member_type('U','In')'
+cpp_sco_body(C0, C) :- compound(C0), C0 = union(N, Ms0), is_list(Ms0), cpp_union_decl_members(Ms0, Ms), !, C = union(N, Ms).   % ... and one that holds a class with a member function (1.6.214)
 cpp_sco_body(C0, C0) :- compound(C0), C0 = union(_, Ms), is_list(Ms).   % a union of data members alone stays C's, its braces, copies and `new' the plain union's
 %% ... the class that a declarator's type defines: the type's, an array's element's, a pointer's pointee's
 cpp_sco_decl_class(base(Q, [C]), Q, C) :- !.
@@ -358,9 +359,20 @@ cpp_sco_decl_class(arr(_, X), Q, C) :- !, cpp_sco_decl_class(X, Q, C).
 cpp_sco_decl_class(ptr(_, X), Q, C) :- cpp_sco_decl_class(X, Q, C).
 %% ... a named class that a member's type defines, in either form, and its key; an unnamed one of C++'s form named after the member
 cpp_sco_named(class(K, N, Bs, Ms), _, K, N, class(K, N, Bs, Ms)) :- atom(N), N \== anon, is_list(Ms), !.
-cpp_sco_named(class(K, anon, Bs, Ms), V, K, N, class(K, N, Bs, Ms)) :- atom(V), V \== anon, is_list(Ms), !, atom_concat('__anon_', V, N).   % an unnamed class of C++'s form, named after its member
-cpp_sco_named(union(anon, Ms), V, union, N, union(N, Ms)) :- atom(V), V \== anon, is_list(Ms), cpp_union_class_decl(Ms), !, atom_concat('__anon_', V, N).   % ... and an unnamed union with a member function (1.6.194)
+cpp_sco_named(class(K, anon, Bs, Ms), V, K, N, class(K, N, Bs, Ms)) :- atom(V), V \== anon, is_list(Ms), !, cpp_anon_name(V, Ms, N).   % an unnamed class of C++'s form, named after its member
+cpp_sco_named(union(anon, Ms0), V, union, N, union(N, Ms)) :- atom(V), V \== anon, is_list(Ms0), cpp_union_decl_members(Ms0, Ms), !, cpp_anon_name(V, Ms0, N).   % ... and an unnamed union with a member function (1.6.194)
 cpp_sco_named(X, _, K, N, X) :- X =.. [K, N, Ms], memberchk(K, [struct, union]), atom(N), N \== anon, is_list(Ms).
+%% ... the name that an unnamed class takes of its object or its member; one that holds, at any depth, an unnamed class of the same member's name has
+%% their count in it (1.6.214): `struct { struct { int a = 7; } in; } in;' had two classes `__anon_in', the one in the other, `field has incomplete type'
+cpp_anon_name(V, Ms, N) :- cpp_anon_same(Ms, V, K), ( K =:= 0 -> atom_concat('__anon_', V, N) ; atomic_list_concat(['__anon_', V, '_', K], N) ).
+cpp_anon_same([], _, 0) :- !.
+cpp_anon_same([M|Ms], V, K) :- ( ( M = member(T, V0, _), cpp_sco_decl_class(T, _, C) -> true ; M = nested(base(_, [C])), V0 = none ), compound(C), C =.. [_|As], ( As = [N, Ks] -> true ; As = [_, N, _, Ks] ), is_list(Ks)
+    -> cpp_anon_same(Ks, V, K1), ( ( N == anon -> V0 == V ; atom(N), atom_concat('__anon_', V, N1), ( N == N1 ; atom_concat(N1, '_', N2), sub_atom(N, 0, _, _, N2) ) ) -> K2 is K1 + 1 ; K2 = K1 ) ; K2 = 0 ), cpp_anon_same(Ms, V, K3), K is K2 + K3.
+%% ... a union class's members, and those of a union of data that holds, at any depth, a class with a member function (1.6.214): `union { struct { struct {
+%% int a; int f(); } d; } in; } nest;' was `no_member(f, ...)'; a declared function of no use makes it a union class, as a typedef's
+cpp_union_decl_members(Ms, Ms) :- cpp_union_class_decl(Ms), !.
+cpp_union_decl_members(Ms0, [method(0, [], base([], [void]), '__ccl_holds', [], false, none)|Ms]) :- cpp_sco_members(Ms0, Ms), Ms \== Ms0, cpp_holds_fn(Ms), !.
+cpp_holds_fn(Ms) :- is_list(Ms), member(M, Ms), ( M = nested(base(_, [C])) ; M = member(base(_, [C]), _, _) ), compound(C), ( C = class(_, _, _, Ks), member(method(_, _, _, _, _, _, _), Ks) -> true ; arg(I, C, Ks1), I >= 2, cpp_holds_fn(Ks1) ), !.
 %% ... ITS OBJECTS' TYPE ELABORATED, as the program wrote it (1.6.71): `struct Fo { ... } fo;' is `struct Fo fo;' after the class,
 %% which clang++ names `'struct Fo'', where the bare name was `'Fo''
 cpp_sco_tag(struct, N, struct(N, none)) :- !.
