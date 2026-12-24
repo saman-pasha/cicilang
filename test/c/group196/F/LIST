@@ -591,3 +591,8 @@ optemp|r|optemp5.cpp|
 refrank|r|refrank1.cpp|
 refrank|r|refrank2.cpp|
 refrank|r|refrank3.cpp|
+globtemp|r|globtemp1.cpp|
+globtemp|r|globtemp2.cpp|
+caserange|r|caserange1.cpp|
+addrop|r|addrop1.cpp|
+addrop|r|addrop2.cpp|

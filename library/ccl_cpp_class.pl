@@ -120,6 +120,7 @@ cpp_note_access_([M|Ms], C, A0) :- ( M = access(A) -> A1 = A, nb_setval('$cpp_ac
 cpp_access_decl(member(base(_, [S]), anon, _), C, A) :- ( S = struct(anon, Ns) ; S = union(anon, Ns) ), is_list(Ns), !, cpp_note_access_(Ns, C, A).   % an anonymous aggregate's members are the holder's, under the section's access
 cpp_access_decl(member(_, N, _), C, A) :- atom(N), !, cpp_acc_put(C, N, A).
 cpp_access_decl(method(L, _, _, operator('='), [P], _, B), C, A) :- !, cpp_acc_put(C, operator('='), A), cpp_sacc_put(C, assign, P, L, A, B).   % ... with its place (1.6.214, cpp_inacc/6)
+cpp_access_decl(method(_, _, _, operator('&'), [], _, _), _, _) :- nb_setval('$cpp_addr_op', yes), fail.   % a unary one (1.6.214, cpp_addr_operator/3)
 cpp_access_decl(method(_, _, _, M, _, _, _), C, A) :- ( atom(M) ; M = operator(Op), \+ Op = conv(_) ), !, cpp_acc_put(C, M, A).   % an OPERATOR by its name `operator(Op)' (0.127): `a < b' over a private operator< is refused
 cpp_access_decl(nested(base(_, [S])), C, A) :- cpp_nested_type_name(S, N), !, cpp_acc_put(C, N, A), ( S = enum(_, Es), is_list(Es) -> forall(( member(enumerator(E, _), Es), atom(E) ), cpp_acc_put(C, E, A)) ; true ).   % A NESTED TYPE'S NAME has the access it is declared under (0.127; [class.access]/4): `Outer::Secret' named outside
 cpp_access_decl(typedef(_, Vs), C, A) :- !, forall(( member(var(N, _, _), Vs), atom(N) ), cpp_acc_put(C, N, A)).   % ... a member typedef's and alias's too

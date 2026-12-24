@@ -81,10 +81,16 @@ cpp_fold_ctor_value(T, C, I, I1) :-
 cpp_global_ctor_init(Sto, Raw, N, T, C, I, I1) :- cpp_global_ctor_init(none, Sto, Raw, N, T, C, I, I1).
 cpp_global_ctor_init(Cx, Sto, var(_, T0, I00), N, T, C, I, I1) :-   % Cx: the class whose static data member N is, else none
     ( I00 \= ctor(_), I00 \= init(_), I00 \== none, \+ cpp_prvalue_init(T0, I00, _), \+ cpp_prvalue_of_class(C, I00, _) -> ( nb_current('$cpp_line', GL) -> true ; GL = 0 ), cpp_copy_init_users(initializing, T, I, GL) ; true ),   % a global's copy-initialization too (1.6.113)
-    ( cpp_prvalue_init(T0, I00, IP) -> IF = IP, ID = IP ; cpp_prvalue_of_class(C, I00, IP) -> IF = IP, ID = IP ; IF = I, ID = I00 ),
+    ( cpp_prvalue_init(T0, I00, IP) -> IF = IP, ID = IP ; cpp_prvalue_of_class(C, I00, IP) -> IF = IP, ID = IP ; cpp_walked_temps(I, IF), ID = I00 ),   % walked once (1.6.214)
     (   cpp_fold_ctor_value(T, C, IF, I0) -> I1 = I0, ( Sto \== extern, cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), cpp_ginit_put(Sto, N, T0, [Reg]) ; true )   % ... AND DESTROYED AT EXIT (0.192), below
     ;   Sto \== extern -> cpp_dynamic_init(Cx, Sto, N, T0, C, ID), I1 = none
     ;   cpp_refuse(0, dynamic_initialization_of_global(N, C)) ).
+%% A GLOBAL'S INITIALIZER IS WALKED BEFORE ITS CONSTRUCTOR IS CHOSEN (1.6.214): the temporaries that the walk made are declared in it, and a second walk of it declared each again with no
+%% initializer: `constexpr M a = M(3) ^ 4;' and `M d = M(3).tw();' over `constexpr M(int)' were `no matching constructor for initialization of 'M'', valid programs
+cpp_walked_temps(X, X) :- \+ compound(X), !.
+cpp_walked_temps(X, '$cpp_walked'(X)) :- X = stmt_expr(block([D|_])), ( D = declaration(0, _, _, _) ; D = '$splice'(_) ), !.
+cpp_walked_temps(X, X) :- ( X = lambda(_, _, _) ; X = stmt_expr(_) ), !.
+cpp_walked_temps(X, Y) :- X =.. [F|As], findall(B, ( member(A, As), once(cpp_walked_temps(A, B)) ), Bs), Y0 =.. [F|Bs], ( Y0 == X -> Y = X ; Y = Y0 ).
 %% A CALL'S VALUE OF THE GLOBAL'S OWN CLASS IS THE GLOBAL (1.6.196; [dcl.init.general]/16.6.1, [class.copy.elision]/1): `S g = mk(5);' over
 %% `S mk(int)' and a class with a destructor made a temporary, copied it into g and destroyed both, `c5 d5 d5' for clang++'s `c5 d5',
 %% with no word; the call builds its value in the global (cpp_new_at/5's clause of a prvalue, `born/2'), and in a member or an element

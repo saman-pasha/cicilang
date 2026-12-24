@@ -261,7 +261,7 @@ cpp_eval_stmt(for(_, Init, C, Step, S), Env0, Env, R) :- !, length(Env0, N0),
     cpp_eval_for(C, Step, S, Env1, Env2, R), length(Env2, N2), K is N2 - N0, cpp_eval_drop(K, Env2, Env).
 cpp_eval_stmt(switch(_, E, S), Env0, Env, R) :- !, cpp_eval_effect(E, Env0, Env1, V),
     ( S = block(Is) -> true ; Is = [S] ), cpp_eval_switch_flat(Is, Flat), cpp_eval_nested_hit(Is, Env1, V, Hit),
-    (   append(_, [label(C)|Rest], Flat), C \== default, cpp_eval_expr(C, Env1, CV), CV == V -> true
+    (   append(_, [label(C)|Rest], Flat), C \== default, cpp_eval_case(C, Env1, V) -> true
     ;   append(_, [label(default)|Rest], Flat) -> true
     ;   Rest = [] ),
     length(Env1, N0), ( Hit \== none -> cpp_eval_enter(Is, Hit, Env1, Env2, R1) ; cpp_eval_switch_run(Rest, Env1, Env2, R1) ), length(Env2, N2), K is N2 - N0, cpp_eval_drop(K, Env2, Env),
@@ -968,7 +968,7 @@ cpp_agg_value(T, Init, V) :- cpp_eval_init(T, Init, [], _, V).
 %% middle of the block, the branch or the loop that holds it: Hit the label that the value takes where it is a nested one,
 %% `none' where the body's own level holds it or no nested label is there
 cpp_eval_nested_hit(Is, Env, V, Hit) :- findall(X, ck_nested_label(Is, X), Xs), Xs \== [], !, ck_case_flat(Is, Fl),
-    ( member(H, Fl), H = case(_, C, _), cpp_eval_expr(C, Env, CV), CV == V -> true ; member(H, Fl), H = default(_, _) -> true ; H = none ), ( memberchk(H, Xs) -> Hit = H ; Hit = none ).
+    ( member(H, Fl), H = case(_, C, _), cpp_eval_case(C, Env, V) -> true ; member(H, Fl), H = default(_, _) -> true ; H = none ), ( memberchk(H, Xs) -> Hit = H ; Hit = none ).
 cpp_eval_nested_hit(_, _, _, none).
 cpp_eval_enter([I|Is], H, Env0, Env, R) :- ( I = '$splice'(Ss) -> append(Ss, Is, Is1), cpp_eval_enter(Is1, H, Env0, Env, R) ; ck_own_label(I, H) -> cpp_eval_into(I, H, Env0, Env1, R1), ( R1 == next -> cpp_eval_switch_flat(Is, Flat), cpp_eval_switch_run(Flat, Env1, Env, R) ; Env = Env1, R = R1 ) ; cpp_eval_enter(Is, H, Env0, Env, R) ).
 cpp_eval_into(case(L, C, S), H, Env0, Env, R) :- !, ( H == case(L, C, empty) -> cpp_eval_stmt(S, Env0, Env, R) ; cpp_eval_into(S, H, Env0, Env, R) ).
@@ -980,6 +980,9 @@ cpp_eval_into(while(_, C, S), H, Env0, Env, R) :- cpp_eval_into(S, H, Env0, Env1
 cpp_eval_into(do(_, S, C), H, Env0, Env, R) :- cpp_eval_into(S, H, Env0, Env1, R1), ( R1 = ret(_) -> Env = Env1, R = R1 ; R1 == break -> Env = Env1, R = next ; cpp_eval_while(C, S, Env1, Env, R) ).
 cpp_eval_into(for(_, _, C, Step, S), H, Env0, Env, R) :- cpp_eval_into(S, H, Env0, Env1, R1),
     ( R1 = ret(_) -> Env = Env1, R = R1 ; R1 == break -> Env = Env1, R = next ; ( Step == none -> Env2 = Env1 ; cpp_eval_effect(Step, Env1, Env2, _) ), cpp_eval_for(C, Step, S, Env2, Env, R) ).
+%% GNU'S CASE RANGE in a constant evaluation (1.6.214): `case 3 ... 5:' was never the value's label
+cpp_eval_case(gnu_range(A, B), Env, V) :- !, integer(V), cpp_eval_expr(A, Env, AV), cpp_eval_expr(B, Env, BV), integer(AV), integer(BV), V >= AV, V =< BV.
+cpp_eval_case(C, Env, V) :- cpp_eval_expr(C, Env, CV), CV == V.
 cpp_eval_switch_flat([], []).
 cpp_eval_switch_flat([case(_, C, S)|Is], [label(C)|Flat]) :- !, cpp_eval_switch_flat([S|Is], Flat).
 cpp_eval_switch_flat([default(_, S)|Is], [label(default)|Flat]) :- !, cpp_eval_switch_flat([S|Is], Flat).
