@@ -664,11 +664,15 @@ cpp_to_bool(E, E).
 %% 'bool'', where the condition reached LLVM's parser; `!s', `s && t' and `s || t' have the operators' own words
 %% (cpp_builtin_op_words/4), and a library's body keeps its road
 cpp_cond_bool(E, _) :- \+ nb_current('$cpp_in_lib', yes), cpp_plain_operand_text(E, T, record), !, cpp_refuse_stmt(not_contextually_bool(T)).
-cpp_cond_bool(E, E1) :- cpp_to_bool(E, E1).
+cpp_cond_bool(E, E1) :- cpp_to_bool(E, E0), ( E0 == E, \+ nb_current('$cpp_in_lib', yes), cpp_class_of_type_of(E, _), \+ cpp_truth_converts(E), cpp_src_words(cpp_arg_words(E, S)) -> cpp_refuse_stmt(not_contextually_bool(S)) ; E1 = E0 ).   % ... AND OVER A CLASS WITH NO CONVERSION (1.6.214): LLVM's parser refused its value's comparison with 0
 %% ... and so are `&&' and `||' over one, where no free operator of the program takes the two operands ([expr.log.and]/1)
 cpp_logic_bool(Op, A, B, A2, B2) :- \+ nb_current('$cpp_in_lib', yes), ( cpp_plain_operand_text(A, _, record) ; cpp_plain_operand_text(B, _, record) ),
     \+ cpp_free_operator_call(Op, A, [B], _), !, cpp_cond_bool(A, A2), cpp_cond_bool(B, B2).
+cpp_logic_bool(Op, A, B, A2, B2) :- nb_getval('$cpp_in_lib', no), \+ ( cpp_class_of_type_of(A, C), catch(cpp_method_on(A, C, operator(Op), [B], _, _), error(not_lowered(_), _), fail) ), \+ cpp_free_operator_call(Op, A, [B], _), !, cpp_logic_side(A, A, B, A2), cpp_logic_side(B, A, B, B2).
 cpp_logic_bool(_, A, B, A2, B2) :- cpp_to_bool(A, A2), cpp_to_bool(B, B2).
+%% ... which clang++ says twice, the operand that is no truth value and then the operator's two (1.6.214)
+cpp_logic_side(X, A, B, X2) :- catch(cpp_cond_bool(X, X2), error(not_lowered(not_contextually_bool(S)), P),
+    ( cpp_src_words(( cpp_arg_words(A, TA), cpp_arg_words(B, TB) )) -> cpp_refuse_stmt(both(not_contextually_bool(S), binary_operands(TA, TB))) ; throw(error(not_lowered(not_contextually_bool(S)), P)) )).
 %% A CLASS VALUE WHERE A SCALAR IS WANTED converts through its CONVERSION OPERATOR -- fpos's `operator streamoff()',
 %% which is what `streamoff off = cin.tellg()' and `cout << cout.tellp()' are; an explicit one converts only where
 %% the context does (cpp_to_bool). In a declaration, an argument (cpp_ref_args_), a cast; scored as exact after
@@ -1251,6 +1255,7 @@ cpp_tag_def_spec(S, N) :- compound(S), ( S = class(_, N1, _, Ms) -> true ; S =..
 %% then -- when the class has a destructor -- deferred; several declarators
 %% go one by one
 cpp_decl_stmt(Ctx, L, Sto, B0, Vs, S) :-
+    cpp_src_note_vars(Ctx, Vs),   % what each writes as its type, for the words (1.6.214)
     cpp_static_keyed(Sto, B0, Vs, B),   % a static local's key in its declaration and its frame (1.6.196)
     cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto, Vs),   % an object of an abstract class (1.6.76), `register' (1.6.77)
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, Pieces0), cpp_auto_ptrs_local(L, Vs),
@@ -1362,7 +1367,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces) :- Items \
     cpp_temporary(T, C, [id(Arr), int(K)], ILE), ccl_declare(N, T),
     append(P0, [declaration(L, Sto, B, [var(N, T, ILE)])|P1], Pieces), cpp_decl_pieces(Ctx, L, Sto, B, Vs, P1).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I0)|Vs], Pieces) :- cpp_has_auto(T0), !,      % auto the reader could not infer: a lambda, a call of a method or a template
-    cpp_where(auto(N), cpp_expr(Ctx, I0, I)), ( catch(cpp_sure_operand(I), _, fail) -> KS = sure ; KS = unsure ), cpp_note_auto_local(N, KS),   % ... its type no operand rule asks (1.6.68, cpp_sure_operand/1), but where the walked initializer's is the program's words, an overload's chosen among them (1.6.196)
+    cpp_where(auto(N), cpp_expr(Ctx, I0, I)), ( catch(cpp_sure_operand(I), _, fail) -> KS = sure ; KS = unsure ), cpp_note_auto_local(N, KS), cpp_src_note_auto(N, T0, I),   % ... its type no operand rule asks (1.6.68, cpp_sure_operand/1), but where the walked initializer's is the program's words, an overload's chosen among them (1.6.196)
     ( ccl_type_of(I, IT0), IT0 \== unknown -> cpp_nx_init_type(I0, IT0, IT), cpp_trace(auto_type(N, I, IT)), cpp_auto_deduce_or_refuse(L, N, T0, IT, T2), cpp_fwd_auto(T0, I, T2, T3), cpp_auto_ref_const(I, T3, T) ; cpp_trace(auto_untyped(N, I)), ( I = id(Bi), atom(Bi), ( ccl_trap_builtin(Bi, _, _, _) ; Bi == '__builtin_unreachable' ) -> cpp_refuse(L, builtin_value(Bi)) ; cpp_refuse(L, auto(N)) ) ),   % ... a builtin that is only called, clang++'s words (1.6.29): `auto f = __builtin_trap;' was `auto(f)'   % ANY deduced type, not only a plain one: `auto p = q - n' is a pointer, and required a base before; a noexcept function's name or address a pointer to a noexcept function (0.205, cpp_nx_init_type/3)
     ( cpp_has_auto(T) -> cpp_refuse(L, auto(N)) ; true ),                                  % an initializer whose type is still `auto' -- a call of a function whose result was never deduced -- is refused, where it was asked again without end (0.100)
     cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, '$cpp_walked'(I))|Vs], Pieces).
