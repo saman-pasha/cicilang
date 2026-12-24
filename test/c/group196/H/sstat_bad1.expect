@@ -1,0 +1,1 @@
+sstat_bad1.c:6: error: use of a borrow after its owner was consumed: 'p' in borrowed_from('b.data') (function main)

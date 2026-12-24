@@ -1443,9 +1443,15 @@ cpp_holding_set(F, Explicit, As, Cands, NC, Hs) :-
     ;   cpp_holding_candidates(Cands, 1, F, Explicit, As, Hs) ).
 cpp_call_shape(F, Explicit, As, NC, Key) :-
     findall(V, ( member(E, Explicit), ( E = id(_), cpp_settled_value(E) -> V = E ; catch(cpp_targ_value(E, V0), _, fail) -> V = V0 ; V = E ) ), EVs), cpp_targs_settled(EVs),   % BY VALUE: `get<__indx>' names a const local whose value is another in every instantiation (stdbind's placeholders)
-    findall(A-T, ( member(A, As), ccl_type_of(A, T), T \== unknown ), ATs), length(As, NA), length(ATs, NA),
+    findall(A-T-K, ( member(A, As), ccl_type_of(A, T), T \== unknown, cpp_shape_const(A, K) ), ATs), length(As, NA), length(ATs, NA),
     ( nb_current('$cpp_class_ctx', Ctx) -> true ; Ctx = none ), ( nb_current('$cpp_run_gen', G) -> true ; G = 0 ),   % ... and the run (1.6.165): a command's second file took the first file's candidates of the same call's shape, their bodies with them
     term_to_atom(k(F, EVs, ATs, NC, Ctx, G), KA), atom_concat('$cpp_hs:', KA, Key).
+%% ... AND A MEMBER'S OBJECT'S CONST (1.6.214; [basic.type.qualifier]/5): the type of `f' in `ap(f)' is the member's own, and the
+%% same words in a const member function and in one that is not are two calls. The second took the first one's candidate: `int
+%% a() const { return ap(f); } int b() { return ap(f); }' over `template <class X> int ap(X &x) { return x(); }' called ap<const F>
+%% twice, `2 2' where clang++ answers `2 1'. shapeconst.cpp
+cpp_shape_const(A, K) :- ( A = member(_, _) ; A = arrow(_, _) ), !, ( cpp_obj_const(A, K0) -> K = K0 ; K = none ).
+cpp_shape_const(_, none).
 cpp_holding_candidates([], _, _, _, _, []).
 cpp_holding_candidates([TPs-Fn|Cs], K, F, Explicit, As, Hs) :-
     Fn = function(_, _, Ret, _, Ps, Var, _), nb_setval('$cpp_last_refusal', failed), cpp_conv_enter(Saved),

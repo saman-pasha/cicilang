@@ -3753,6 +3753,7 @@ ccl_template_name(declaration(_, _, _, [var(N, _, _)|_]), N) :- !.
 ccl_template_name(member(_, N, _), N) :- !.                                   % a member VARIABLE template (C++14): `__check_optionalU_ctor<_Up, _Up &>' reads as a template-id in the requires-clauses beside it
 ccl_template_name(declare(_, base(_, [class(_, N, _, _)])), N) :- !.
 ccl_template_name(declare(_, base(_, [struct(N, _)])), N) :- !.
+ccl_template_name(declare(_, base(_, [class(N, _)])), N) :- atom(N), !.   % `template <class T> class ctype;' alone, whose every use is a specialization (1.6.214): a header's summary kept no such name, and `std::ctype<char>::classic_table()' was a syntax error
 ccl_template_name(typedef(_, [var(N, _, _)|_]), N) :- !.
 ccl_template_name(_, none).
 %% `auto x = e': the type inferred as `:=' infers it, or auto when it cannot be
@@ -4470,7 +4471,7 @@ ccl_inst_call_args([A|As], Ps, N0, TN, [X|Xs]) :- ( Ps = [P|Ps1] -> true ; P = n
 ccl_inst_call_arg(A, P, N0, TN, X) :- ( P = param(PT, _) -> true ; P = param(PT, _, _) -> true ; PT = none ),
     (   PT \== none, catch(ccl_resolve_type(PT, ptr(_, Pointee)), _, fail), ccl_iop_inst_type(Pointee, PN)
     ->  (   A \= addr(_), ccl_iop_inst(A, AN), AN == PN
-        ->  ( ccl_iop_lvalue(A) -> X = addr(A) ; ccl_iop_fail([N0, ' of ', TN, ' takes the address of its argument, which is no lvalue: name it first']) )
+        ->  ( ccl_iop_lvalue(A) -> X = addr(A) ; ccl_dt_addr(A, X) -> true ; ccl_iop_fail([N0, ' of ', TN, ' takes the address of its argument, which is no lvalue: name it first']) )
         ;   ccl_inst_call_other(A, PN, W) -> ccl_inst_call_refuse(N0, TN, PN, W)
         ;   X = A )
     ;   X = A ).
@@ -4619,6 +4620,7 @@ ccl_autodrop_decl(declaration(L, Sto, Base, Ds0), I) :-
     (   ccl_inst_any_drop, ccl_autodrop_vars(Ds, L, Ds1, Fs), Fs \== []
     ->  ( Ds1 = [_] -> Is = [declaration(L, Sto, Base, Ds1)|Fs] ; ccl_autodrop_split(Ds1, Fs, L, Sto, Base, Is) ), I = '$splice'(Is)
     ;   Ds \== Ds0, I = declaration(L, Sto, Base, Ds) ), !.
+ccl_autodrop_decl(declaration(_, Sto, _, Ds), _) :- Sto == static, ccl_inst_any, ccl_inst_any_drop, forall(member(var(_, T, _), Ds), ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _))), fail.   % a static local's drop is made here, as a global's is (1.6.214; ccl_global_inits/2)
 ccl_autodrop_decl(I, I).
 %% A DECLARATION OF SEVERAL OBJECTS IS ONE A DECLARATOR (1.6.144): each declarator stands in a declaration of its own,
 %% and its object's drop right after it, so that the next declarator's initializer runs where that object's drop is
@@ -4669,6 +4671,7 @@ ccl_of_vars(Ds, Ds) :- \+ ccl_inst_any, !.
 ccl_of_vars([], []).
 ccl_of_vars([var(V, T, I0)|Vs], [var(V, T, I)|Ws]) :- !, ccl_of_init(T, I0, I), ccl_of_vars(Vs, Ws).
 ccl_of_vars([X|Vs], [X|Ws]) :- ccl_of_vars(Vs, Ws).
+ccl_of_init(_, I0, I) :- ccl_chain_value(I0, I), !.   % `string t = (b = c);' (1.6.214)
 ccl_of_init(T, I0, I) :- I0 \== none, I0 \= init(_), ccl_iop_inst_type(T, N), ccl_of_value(N, I0, I), !.
 ccl_of_init(_, I, I).
 %% ccl_of_value(+N, +X, -Call): X, whose type is known and is not the instance N's, made an N
@@ -4703,8 +4706,76 @@ ccl_autodrop_fn(_, _, B, B) :- \+ ccl_inst_any_drop, !.
 ccl_autodrop_fn(L, Ps, block(Is0), block(Is)) :- !,
     findall(defer(L, ['$autodrop'(P)], block([expr(L, call(id(D), [addr(id(P))]))])),
             ( member(param(T, P), Ps), atom(P), P \== anon, ccl_autodrop_type(T, D) ), Ds),
-    append(Ds, Is0, Is1), ccl_amv_items(Is1, [], Is).
+    append(Ds, Is0, Is1), ccl_amv_items(Is1, [], Is2), ccl_dt_items(Is2, Is).
 ccl_autodrop_fn(_, _, B, B).
+%% A TEMPORARY OF A TYPE THAT HAS A DROP IS DESTROYED AT THE END OF ITS FULL EXPRESSION (1.6.214; [class.temporary]/4): `make(4);', `make(4).len', `len(make(3))'
+%% and `make(3)[0]' were refused, `a temporary ... name it first'. The object gets a name, `$dt', declared in a block around the full expression as the
+%% empty object and dropped where that block ends, and the call's value is stored into it where the call stands, so an operand that is
+%% not evaluated makes none: `make(4).len' is `({ T $dt = {0}; ... ($dt = make(4), $dt.len); })'. The operators' and the calls by name's operands get theirs
+%% where the read makes the call (ccl_dt_addr/2); a call thrown away and one under a member or an index here, once the body is read, the
+%% call's type its function's (ccl_dt_items/2)
+ccl_dt_addr(A, comma(assign('=', id(V), A), addr(id(V)))) :- \+ A = assign(_, _, _), catch(ccl_iop_type_of(A, T), _, fail), T \== unknown, ccl_dt_new(T, V), ccl_declare(V, T).
+ccl_dt_new(T, V) :- ccl_autodrop_type(T, D), ccl_gensym('$dt', V), ( nb_current('$ccl_dts', Ds) -> true ; Ds = [] ), nb_setval('$ccl_dts', [dt(V, T, D)|Ds]).
+ccl_dt_items([], []).
+ccl_dt_items([I0|Is0], [I|Is]) :- ccl_dt_stmt(I0, I), ccl_dt_items(Is0, Is).
+ccl_dt_stmt(block(Is0), block(Is)) :- is_list(Is0), !, ccl_dt_items(Is0, Is).
+ccl_dt_stmt('$splice'(Is0), '$splice'(Is)) :- is_list(Is0), !, ccl_dt_items(Is0, Is).
+ccl_dt_stmt(if(L, C0, T0, E0), if(L, C, T, E)) :- !, ccl_dt_full(C0, L, C), ccl_dt_stmt(T0, T), ccl_dt_stmt(E0, E).
+ccl_dt_stmt(while(L, C0, B0), while(L, C, B)) :- !, ccl_dt_full(C0, L, C), ccl_dt_stmt(B0, B).
+ccl_dt_stmt(do(L, B0, C0), do(L, B, C)) :- !, ccl_dt_stmt(B0, B), ccl_dt_full(C0, L, C).
+ccl_dt_stmt(for(L, I0, C0, P0, B0), for(L, I, C, P, B)) :- !, ( I0 = decl(Base, Ds0) -> ccl_dt_vars(Ds0, L, Ds), I = decl(Base, Ds) ; ccl_dt_full(I0, L, I) ), ccl_dt_full(C0, L, C), ccl_dt_void(P0, L, P), ccl_dt_stmt(B0, B).
+ccl_dt_stmt(switch(L, E0, B0), switch(L, E, B)) :- !, ccl_dt_full(E0, L, E), ccl_dt_stmt(B0, B).
+ccl_dt_stmt(case(L, E, B0), case(L, E, B)) :- !, ccl_dt_stmt(B0, B).
+ccl_dt_stmt(default(L, B0), default(L, B)) :- !, ccl_dt_stmt(B0, B).
+ccl_dt_stmt(label(L, N, B0), label(L, N, B)) :- !, ccl_dt_stmt(B0, B).
+ccl_dt_stmt(return(L, E0), return(L, E)) :- !, ccl_dt_full(E0, L, E).
+ccl_dt_stmt(expr(L, E0), S) :- !, ccl_dt_drops(E0, E1), ccl_dt_expr(E1, E2), ccl_dt_named(E2, Ds), ( Ds == [] -> S = expr(L, E2) ; ccl_dt_decls(Ds, L, Is, [expr(L, E2)]), S = block(Is) ).
+ccl_dt_stmt(declaration(L, Sto, Base, Ds0), declaration(L, Sto, Base, Ds)) :- Sto \== static, is_list(Ds0), !, ccl_dt_vars(Ds0, L, Ds).
+ccl_dt_stmt(X, X).
+ccl_dt_vars([], _, []).
+ccl_dt_vars([var(V, T, I0)|Vs], L, [var(V, T, I)|Ws]) :- !, ccl_dt_init(I0, L, I), ccl_dt_vars(Vs, L, Ws).
+ccl_dt_vars([X|Vs], L, [X|Ws]) :- ccl_dt_vars(Vs, L, Ws).
+ccl_dt_init(init(Is0), L, init(Is)) :- is_list(Is0), !, findall(J, ( member(I, Is0), ( I = item(D, V0) -> ccl_dt_init(V0, L, V), J = item(D, V) ; J = I ) ), Is).
+ccl_dt_init(E0, L, E) :- ccl_dt_full(E0, L, E).
+%% a full expression whose value is taken, and one whose value is thrown away
+ccl_dt_full(E0, _, E0) :- \+ compound(E0), !.
+ccl_dt_full(E0, L, E) :- ccl_dt_expr(E0, E1), ccl_dt_wrap(E1, L, E).
+ccl_dt_void(E0, _, E0) :- \+ compound(E0), !.
+ccl_dt_void(E0, L, E) :- ccl_dt_drops(E0, E1), ccl_dt_expr(E1, E2), ccl_dt_wrap(E2, L, E).
+ccl_dt_wrap(E1, L, E) :- ccl_dt_named(E1, Ds), ( Ds == [] -> E = E1 ; ccl_dt_decls(Ds, L, Is, [expr(L, E1)]), E = stmt_expr(block(Is)) ).
+%% the temporaries that an expression names, in the order of their making; a block of its own has had its own
+ccl_dt_named(E, Ds) :- ( nb_current('$ccl_dts', [X|Xs]) -> findall(V, ccl_dt_at(E, V), Vs0), ccl_dt_once(Vs0, [], Vs), findall(dt(V, T, D), ( member(V, Vs), memberchk(dt(V, T, D), [X|Xs]) ), Ds) ; Ds = [] ).
+ccl_dt_at(E, V) :- compound(E), ( E = id(N) -> atom(N), sub_atom(N, 0, 3, _, '$dt'), V = N ; E = stmt_expr(_) -> fail ; E =.. [_|As], member(A, As), ccl_dt_at(A, V) ).
+ccl_dt_once([], _, []).
+ccl_dt_once([V|Vs], Seen, Out) :- ( memberchk(V, Seen) -> Out = Out1 ; Out = [V|Out1] ), ccl_dt_once(Vs, [V|Seen], Out1).
+ccl_dt_decls([], _, Is, Is).
+ccl_dt_decls([dt(V, T, D)|Ds], L, [declaration(L, none, B, [var(V, T, init([item([], int(0))]))]), defer(L, ['$autodrop'(V)], block([expr(L, call(id(D), [addr(id(V))]))]))|Is], Rest) :- ccl_base_of(T, B), ccl_dt_decls(Ds, L, Is, Rest).
+%% a value of such a type thrown away
+ccl_dt_drops(E0, E) :- compound(E0), ccl_dt_drops_(E0, E), !.
+ccl_dt_drops(E, E).
+ccl_dt_drops_(cast(T, A0), cast(T, A)) :- catch(ccl_resolve_type(T, base(_, [void])), _, fail), ccl_dt_drops(A0, A).
+ccl_dt_drops_(comma(A0, B0), comma(A, B)) :- ccl_dt_drops(A0, A), ccl_dt_drops(B0, B).
+ccl_dt_drops_(cond(C, A0, B0), cond(C, A, B)) :- ccl_dt_drops(A0, A), ccl_dt_drops(B0, B), ( A \== A0 ; B \== B0 ), A \= assign(_, _, _), B \= assign(_, _, _).
+ccl_dt_drops_(E, comma(assign('=', id(V), E), int(0))) :- ccl_dt_value(E, T), ccl_dt_new(T, V).
+%% a call, or a compound literal, whose value is an object of a type that has a drop
+ccl_dt_value(call(id(F), _), T) :- atom(F), catch(ccl_gdeclared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(T, _, _)), _, fail), ccl_autodrop_type(T, _), !.
+ccl_dt_value(compound_lit(T, _), T) :- ccl_autodrop_type(T, _).
+ccl_dt_expr(E, E) :- \+ compound(E), !.
+ccl_dt_expr(sizeof(E), sizeof(E)) :- !.
+ccl_dt_expr(stmt_expr(B0), stmt_expr(B)) :- !, ccl_dt_block(B0, B).
+ccl_dt_expr(comma(A0, B0), comma(A, B)) :- !, ccl_dt_drops(A0, A1), ccl_dt_expr(A1, A), ccl_dt_expr(B0, B).
+ccl_dt_expr(E0, comma(assign('=', id(V), C), E)) :- ( E0 = member(_, _) ; E0 = index(_, _) ), ccl_dt_path(E0, V, C0, E1), ccl_dt_value(C0, T), !, ccl_dt_new(T, V), ccl_dt_args(C0, C), ccl_dt_expr(E1, E).
+ccl_dt_expr(E0, E) :- E0 =.. [F|As0], ccl_dt_list(As0, As), E =.. [F|As].
+ccl_dt_list([], []).
+ccl_dt_list([A0|As0], [A|As]) :- ccl_dt_expr(A0, A), ccl_dt_list(As0, As).
+%% the call's own arguments are its own
+ccl_dt_args(call(F, As0), call(F, As)) :- !, ccl_dt_list(As0, As).
+ccl_dt_args(E, E).
+%% a member, or an element of a member that is an array, of a call's value: the call, and the place over the name V
+ccl_dt_path(member(X, F), V, C, member(Y, F)) :- nonvar(X), ( ( X = member(_, _) ; X = index(_, _) ) -> ccl_dt_path(X, V, C, Y) ; C = X, Y = id(V) ).
+ccl_dt_path(index(X, I), V, C, index(Y, I)) :- nonvar(X), ( X = member(_, _) ; X = index(_, _) ), ccl_dt_path(X, V, C, Y).
+ccl_dt_block(block(Is0), block(Is)) :- is_list(Is0), append(Is1, [expr(L, E0)], Is0), !, ccl_dt_items(Is1, Is2), ccl_dt_full(E0, L, E), append(Is2, [expr(L, E)], Is).   % a statement expression's last statement is its value
+ccl_dt_block(B, B).
 %% THE WALK OF THE MOVES (0.262): an autodropped object -- a name of the defers above, in scope; a later declaration of
 %% the name hides it -- named whole where its value is taken is wrapped in move(...): an initializer, the right side
 %% of `=', a call's argument, a return's value, a braced list's item, a conditional's branch or a comma's right side
@@ -8077,8 +8148,13 @@ ccl_iop_assign(Op, call(id(G), [O, I]), R, X) :- Op \== '=', atom(G), atom_conca
 ccl_iop_assign(Op, A, R, X) :- ccl_iop_assign_word(Op, W), ccl_iop_inst(A, N), atom_concat(W, '_assign', Fw),
     ( ccl_iop_pick(Fw, ab, N, R, F, Ps, _) -> true ; \+ ccl_lang(cpp), ccl_iop_undefined(Op, N, Fw) ), !,
     ccl_iop_args([A, R], Ps, Op, N, Args), X = call(id(F), Args).
+ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_chain_value(R, X), !.
 ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_iop_inst(A, N), ccl_of_value(N, R, X), !.      % a = x, x of another type: a = <name>_of(x) (0.285)
 ccl_iop_assign(Op, A, R, assign(Op, A, R)).
+%% THE VALUE OF AN ASSIGNMENT OVER AN OBJECT THAT HAS A DROP IS A COPY OF THE OBJECT (1.6.214; [class.copy.assign], [expr.ass]/1): `a = b = c;' and `string t = (b = c);' over
+%% <string.pl> were `an autodropped object copied whole'. Where the type macro defines `_clone' the value is the object's clone, made once
+%% the inner assignment is done; one with none keeps the refusal. A name's object alone, which is read twice
+ccl_chain_value(R, comma(assign('=', L, R1), C)) :- nonvar(R), R = assign('=', L, R1), L = id(_), ccl_iop_inst(L, N), atom_concat(N, '_clone', F), ccl_iop_declared(F, Ps), ccl_iop_args([L], Ps, '=', N, Args), C = call(id(F), Args).
 ccl_iop_assign_word('+=', add).   ccl_iop_assign_word('-=', sub).   ccl_iop_assign_word('*=', mul).   ccl_iop_assign_word('/=', div).
 ccl_iop_assign_word('%=', mod).   ccl_iop_assign_word('&=', and).   ccl_iop_assign_word('|=', or).    ccl_iop_assign_word('^=', xor).
 ccl_iop_assign_word('<<=', shl).  ccl_iop_assign_word('>>=', shr).
@@ -8119,9 +8195,10 @@ ccl_iop_arg(A, P, Op, N, X) :- ( P = param(PT, _) -> true ; P = param(PT, _, _) 
     ->  (   \+ ( ccl_iop_inst(A, AN), AN == PN )
         ->  ccl_iop_fail(['the operator ', Op, ' of ', N, ' takes an object of ', PN, ', which its operand is not'])
         ;   ccl_iop_lvalue(A) -> X = addr(A)
+        ;   ccl_dt_addr(A, X) -> true
         ;   ccl_iop_fail(['the operator ', Op, ' of ', N, ' takes the address of its operand, which is no lvalue: name it first']) )
     ;   X = A ).
-ccl_iop_lvalue(A) :- functor(A, F, K), memberchk(F/K, [id/1, member/2, arrow/2, index/2, deref/1, compound_lit/2]).
+ccl_iop_lvalue(A) :- functor(A, F, K), memberchk(F/K, [id/1, member/2, arrow/2, index/2, deref/1, compound_lit/2]), \+ ( A = compound_lit(T, _), catch(ccl_autodrop_type(T, _), _, fail) ).   % ... a literal's object that has a drop gets a name (1.6.214, ccl_dt_addr/2)
 ccl_iop_fail(Parts) :- atomic_list_concat(Parts, M), ccl_here(F, L), throw(error(macro_error(M, here(F, L)), _)).
 %% a form of the program that the reader refuses by name, at the line that it reached (0.290): printed as it is, with no
 %% `macro:' before it

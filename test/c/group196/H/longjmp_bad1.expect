@@ -1,0 +1,1 @@
+longjmp_bad1.c:7: error: a pointer that changed between a setjmp and a longjmp to it, its state or its value, which the jump does not bring back: 's.b' in longjmp (function main)

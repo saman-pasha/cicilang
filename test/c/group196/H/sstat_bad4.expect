@@ -1,0 +1,2 @@
+sstat_bad4.c:6: error: an own pointer of static storage given to an owner with no move, which holds it still -- write move() around it, which empties it: 't.tag' in var(u,id(t)) (function f)
+sstat_bad4.c:6: note: expanded from macro 'track' on int

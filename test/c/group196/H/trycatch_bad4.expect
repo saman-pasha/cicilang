@@ -1,0 +1,1 @@
+trycatch_bad4.c:11: error: a borrow stored where it cannot be followed: 'f_' in assign(=,id(top),addr(id(f_))) (function main)

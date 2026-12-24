@@ -156,9 +156,9 @@ cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items) :-
     findall(member(MT, N, none), ( member(N-How, Captures), cpp_cap_member_type(How, MT) ), Ms1),
     findall(item([], V), ( member(N-How, Captures), cpp_cap_init(N, How, V0), cpp_expr(Ctx, V0, V) ), Items1),
     (   This = star(EC)                                                                          % `[*this]' ([expr.prim.lambda.capture]/10; 0.99): the OBJECT copied into the closure, reached through the same member
-    ->  cpp_this_item(Ctx, EC, ThisV), Ms0 = [member(base([], [typedef(EC)]), '$this', none)|Ms1], Items = [item([], deref(ThisV))|Items1]
+    ->  cpp_this_item(Ctx, EC, ThisV), cpp_this_quals(ThisV, TQ), Ms0 = [member(base(TQ, [typedef(EC)]), '$this', none)|Ms1], Items = [item([], deref(ThisV))|Items1]
     ;   This = yes(EC)                                                                           % `this' where the lambda is made: the method's pointer, or -- inside a closure that captured it -- the object's address (0.117)
-    ->  cpp_this_item(Ctx, EC, ThisV), Ms0 = [member(ref([], base([], [typedef(EC)])), '$this', none)|Ms1], Items = [item([], ThisV)|Items1]   % a REFERENCE to the object, as a `[&x]' capture is: the lowering reads a reference member through, and the check counts it as one
+    ->  cpp_this_item(Ctx, EC, ThisV), cpp_this_quals(ThisV, TQ), Ms0 = [member(ref([], base(TQ, [typedef(EC)])), '$this', none)|Ms1], Items = [item([], ThisV)|Items1]   % a REFERENCE to the object, as a `[&x]' capture is: the lowering reads a reference member through, and the check counts it as one
     ;   Ms0 = Ms1, Items = Items1 ).
 %% A GENERIC LAMBDA'S PARAMETERS THAT NAME ITS OWN TEMPLATE PARAMETERS STAY AS WRITTEN WHERE THE TABLES KNOW THE NAME (0.126): the template parameter hides every outer
 %% name ([temp.local]), and `cpp_type' resolves through the tables. A typedef in a block joins the unit's one table, and libc++ writes `using _Up = __libcpp_remove_reference_t<_Tp>;'
@@ -257,6 +257,13 @@ cpp_captures_this(Ctx, Caps, Body, EC) :- atom(Ctx), memberchk(cap(default, _), 
     (   cpp_closure_this(Ctx, EC0), cpp_names_enclosing(EC0, Body) -> EC = EC0
     ;   cpp_names_enclosing(Ctx, Body), EC = Ctx ), !.
 cpp_this_item(Ctx, EC, V) :- ( cpp_closure_this(Ctx, EC) -> cpp_closure_object([], V) ; V = id(this) ).
+%% A LAMBDA'S CAPTURED OBJECT IS CONST WHERE ITS MEMBER FUNCTION IS (1.6.214; [expr.prim.this]/2, [expr.prim.lambda.closure]/6): `this' in a
+%% const member function points to a const object, in a lambda of it too, nested ones and `[*this]''s copy among them -- `int l() const {
+%% auto g = [this] { return f.m() + own_(); }; return g(); }' called the members that are not const, with no word, and `[this] { k = 5; }'
+%% there was built. The program's code; the library's lambdas keep their object as it was
+cpp_this_quals(V, Q) :- nb_getval('$cpp_in_lib', no), ( V = id(this) -> catch(ccl_type_of(V, T), _, fail), T = ptr(_, base(Q0, _)) ; V = addr(O), catch(ccl_type_of(O, T), _, fail), ( T = ref(_, base(Q0, _)) -> true ; T = base(Q0, _) ) ), is_list(Q0), !,
+    findall(X, ( member(X, [const, volatile]), memberchk(X, Q0) ), Q).
+cpp_this_quals(_, []).
 cpp_names_enclosing(C, Body) :- cpp_ids(Body, Ids), member(N, Ids), cpp_has_member(C, N), !.
 cpp_names_enclosing(_, Body) :- cpp_mentions_this(Body), !.
 cpp_names_enclosing(C, Body) :- cpp_names_scoped_member(Body, C), !.   % ... AND A MEMBER OF IT OR OF A BASE NAMED WITH ITS CLASS, `S::m(x)' (1.6.26): it was no use of the object, and the call went out with a null this
@@ -657,4 +664,4 @@ cpp_first_return_plain(declaration(L, Sto, base(Q, [S0]), Vs), Ss, [declare(L, b
 cpp_declare_only(Ctx, S) :- ( catch(cpp_rc_off(cpp_stmt(Ctx, S, _)), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
 %% ... BUT A LAMBDA'S BODY THAT NAMES THE CLASS WITH NO `this' IS REFUSED WHEREVER IT IS WALKED (1.6.69): an inner lambda made
 %% while the outer one's result is deduced said its words there, and the deduction went on to `lambda_result_type'
-cpp_unthis_word(W) :- ( memberchk(W, [this_not_captured, this_cannot_capture, static_this, nonstatic_no_object]) -> true ; W = static_member_use(_) ).
+cpp_unthis_word(W) :- ( memberchk(W, [this_not_captured, this_cannot_capture, static_this, nonstatic_no_object, read_only]) -> true ; W = static_member_use(_) ; W = const_method_member(_) ; W = const_this(_, _) ), !.   % ... a write of a const object's member and a call of one that is not const (1.6.214)
