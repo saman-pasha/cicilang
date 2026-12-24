@@ -460,3 +460,9 @@ ns-scope|r|nsscope10.cpp|-w
 ns-scope|r|nsscope11.cpp|-w
 ns-scope|r|nsscope12.cpp|-w
 nest-deep|r|nestdeep1.cpp|-w
+array-ref|r|arrref1.cpp|-w
+array-ref|w|arrref2.cpp|
+injected|r|injbase1.cpp|-w
+dep-base|r|depbase1.cpp|-w
+net-class|r|classnet4.cpp|-w -std=c++20
+net-class|r|classnet5.cpp|-w -std=c++20

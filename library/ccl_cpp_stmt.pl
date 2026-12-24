@@ -1305,7 +1305,7 @@ cpp_hid_spec_names(_, []).
 cpp_hid_tag(N, M, K) :- ( memberchk(tag(N)-K, M) -> true ; memberchk(utag(N)-K, M) ).
 cpp_hid(T, [], T) :- !.
 cpp_hid(T, _, T) :- \+ compound(T), !.
-cpp_hid(id(N), M, id(K)) :- atom(N), memberchk(N-K, M), !.
+cpp_hid(id(N), M, E) :- atom(N), memberchk(N-K, M), !, ( atom(K) -> E = id(K) ; E = K ).   % a name by its path too (1.6.214, cpp_nd_units/3)
 cpp_hid(typedef(N), M, typedef(K)) :- atom(N), cpp_hid_tag(N, M, K), !.
 cpp_hid(tmpl(N, As), M, tmpl(K, Bs)) :- atom(N), is_list(As), memberchk(utag(N)-K, M), !, cpp_hid_args(As, M, Bs).   % a template that a using brings (1.6.214)
 cpp_hid(enum(N, none), M, enum(K, none)) :- atom(N), cpp_hid_tag(N, M, K), !.

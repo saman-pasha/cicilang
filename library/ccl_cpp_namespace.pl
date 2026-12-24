@@ -33,11 +33,11 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_reset('$cpp_type_ns'/2), forall(( member(N-NP, Pairs), NP \== [], cpp_ns_final_name(N, NP, Qs, K) ), assertz('$cpp_type_ns'(K, NP))),   % ... and by the name it has once a collision is keyed (0.180), which the type information's names read (cpp_prog_scope/2)
     ( nb_current('$ccl_debug', file(_)) -> forall(( member(N-NP, Pairs), NP \== [], \+ '$cpp_dbg_ns'(N, _) ), assertz('$cpp_dbg_ns'(N, NP))) ; true ),
     (   Qs == []
-    ->  Units = Units0
+    ->  cpp_nd_units(Flat, Units0, Units)
     ;   ( nb_current('$cpp_trace', yes) -> cpp_trace(ns_collisions(Qs)) ; true ),   % before cpp_register_units has set the trace global
         forall(( member(q(Ns, N, _), Qs), Ns \== bare ), ( atomic_list_concat([Ns, '.', N], K), assertz('$cpp_ns_own'(K)) )),
         forall(( member(q(Ns, N, NP), Qs), Ns \== bare, member(in(TP, TI), Flat), cpp_ns_tag_item(TI, N), cpp_ns_named_path(TP, NP) ), ( atomic_list_concat([Ns, '.', N], K), assertz('$cpp_ns_tag'(K)) )),   % the keys that a class or an enumeration has, which an elaborated name finds (cpp_rename_names/3)
-        cpp_ns_classes_note(Flat), nb_setval('$cpp_nsrw_at', none), nb_setval('$cpp_ns_bared', no), cpp_ns_rewrite_units(Units0, Qs, Units), nb_setval('$cpp_nsrw_at', none),
+        cpp_ns_classes_note(Flat), nb_setval('$cpp_nsrw_at', none), nb_setval('$cpp_ns_bared', no), cpp_ns_rewrite_units(Units0, Qs, Units1), nb_setval('$cpp_nsrw_at', none), cpp_nd_units(Flat, Units1, Units),
         ccl_scope_init, forall(member(unit(Is1), Units), ccl_items_note_program(Is1)) ).
 %% A CLASS OR A TYPEDEF OF A NAMESPACE THAT HAS THE NAME OF A NAMESPACE, ITS OWN THE FIRST (1.6.214; [basic.lookup.qual]/1: before `::' the namespace that the
 %% use's scope sees is meant): `namespace n { struct n { int k; }; n s; } n::n &w = n::s;' was `no_member_type(n,n)', the class n taken for the path's
@@ -572,6 +572,30 @@ cpp_rename_names(T, Map, T2) :- functor(T, F, _), memberchk(F, [function, method
     ;   As0 = As, T1 = T ),
     ( Map1 == [] -> T2 = T1 ; cpp_rename_list(As0, Map1, As1), T2 =.. [F|As1] ).
 cpp_rename_names(T, Map, T2) :- T =.. [F|As], cpp_rename_list(As, Map, As1), T2 =.. [F|As1].
+%% A DEPENDENT BASE'S MEMBER IS NO MEANING OF A TEMPLATE'S BARE NAME ([temp.dep]/3; 1.6.214): `int val = 50; int get(); template <class T> struct D : B<T> { int a() { return val + get();
+%% } };' over a B with a member val and a get() names the file's two, which were declared before it; each instance took the base's, with no word, since it asks its bases
+%% when they are known. The names that the template's own class and its bases that are not dependent do not have, that a dependent base has and that an enclosing
+%% scope declared before the template are written by their path, scope by scope, in the class and in its members defined out of it. A name that no scope declares is
+%% found in the base still, where clang++ refuses it
+cpp_nd_units(Flat, Us0, Us) :- ( member(in(P, template(_, TPs, declare(_, base(_, [class(_, _, Bs, _)])))), Flat), P \== c, is_list(Bs), cpp_nd_dep_bases(Bs, TPs, [_|_])
+    ->  findall(unit(Is1), ( member(unit(Is), Us0), cpp_reset('$cpp_nd_seen'/2), cpp_reset('$cpp_nd_cls'/3), cpp_reset('$cpp_nd_map'/2), cpp_nd_items(Is, [], Is1) ), Us) ; Us = Us0 ).
+cpp_nd_dep_bases(Bs, TPs, Ds) :- findall(P, member(tparam(_, P, _), TPs), Ps), findall(N, ( member(base(_, B0), Bs), ( B0 = virtual(B) -> true ; B = B0 ), once(( member(P, Ps), cpp_mentions(B, P) )), ( B = scoped(_, X) -> true ; X = B ), X = tmpl(N, _), atom(N) ), Ds).
+cpp_nd_items([], _, []).
+cpp_nd_items([I|Is], NP, [J|Js]) :- cpp_nd_item(I, NP, J), cpp_nd_note(I, NP), cpp_nd_items(Is, NP, Js).
+cpp_nd_item(namespace(L, N, Js), NP, namespace(L, N, Js1)) :- is_list(Js), !, ( cpp_ns_named_path([N], [M]) -> append(NP, [M], NP1) ; NP1 = NP ), cpp_nd_items(Js, NP1, Js1).
+cpp_nd_item(include(L, S, file(F, raw, unit(Js))), NP, include(L, S, file(F, raw, unit(Js1)))) :- is_list(Js), !, cpp_nd_items(Js, NP, Js1).
+cpp_nd_item(template(L, TPs, declare(L1, base(Q, [class(K, C, Bs, Ms)]))), NP, template(L, TPs, declare(L1, base(Q, [C1])))) :- atom(C), is_list(Bs), is_list(Ms), cpp_nd_dep_bases(Bs, TPs, Ds), Ds \== [], !,
+    findall(P, member(tparam(_, P, _), TPs), Ps), cpp_nd_names(Ms, Own), cpp_ns_bases(Bs, Ps, Nd), cpp_nd_cls_names(Nd, 0, Ns1), append([Ps, Own, Ns1], Ex), cpp_nd_cls_names(Ds, 0, Ns2), sort(Ns2, Ns),
+    findall(N-scoped(P1, N), ( member(N, Ns), \+ memberchk(N, Ex), cpp_nd_visible(N, NP, P1) ), Map), ( Map == [] -> true ; assertz('$cpp_nd_map'(C, Map)) ), cpp_hid(class(K, C, Bs, Ms), Map, C1).
+cpp_nd_item(template(L, TPs, I), _, template(L, TPs, J)) :- ( I = function(_, _, _, scoped(P, _), _, _, _) -> true ; I = ctor_def(_, C, _, _, _, _), cpp_def_path(C, P) -> true ; I = dtor_def(_, C, _, _), cpp_def_path(C, P) ),
+    member(S, P), ( S = tmpl(N, _) -> true ; N = S ), atom(N), '$cpp_nd_map'(N, Map), !, cpp_hid(I, Map, J).
+cpp_nd_item(I, _, I).
+cpp_nd_note(I, NP) :- forall(( cpp_ns_declares_now(I, N), \+ '$cpp_nd_seen'(N, NP) ), assertz('$cpp_nd_seen'(N, NP))),
+    ( ( I = template(_, TPs, I1) -> findall(P, member(tparam(_, P, _), TPs), Ps) ; I1 = I, Ps = [] ), I1 = declare(_, base(_, [S])), compound(S), ( S = class(_, C, Bs, Ms) -> true ; S = struct(C, Ms), Bs = [] ), atom(C), is_list(Ms), is_list(Bs)
+    ->  cpp_nd_names(Ms, Ns), cpp_ns_bases(Bs, [], Bs1), assertz('$cpp_nd_cls'(C, Ns, Bs1)) ; true ).
+cpp_nd_names(Ms, Ns) :- cpp_declared_list(Ms, [], Ds0), cpp_hid_member_names(Ms, Ds1), findall(N, member(using(_, name(scoped(_, N))), Ms), Ds2), append([Ds0, Ds1, Ds2], Ns0), findall(N, ( member(N, Ns0), atom(N) ), Ns).
+cpp_nd_cls_names(Bs, D, Ns) :- D < 12, D1 is D + 1, findall(N, ( member(B, Bs), once(catch('$cpp_nd_cls'(B, Ds, Bs1), _, fail)), ( member(N, Ds) ; cpp_nd_cls_names(Bs1, D1, Ns1), member(N, Ns1) ) ), Ns).
+cpp_nd_visible(N, NP, P) :- findall(L-P0, ( '$cpp_nd_seen'(N, P0), append(P0, _, NP), length(P0, L) ), LPs), LPs \== [], msort(LPs, S), last(S, _-P1), ( P1 == [] -> P = [global] ; P = P1 ).
 %% THE NAMES THAT A CLASS HAS BEFORE ITS NAMESPACE'S ([class.member.lookup], [basic.lookup.unqual]/8; 1.6.214): its bases' members, where the base is
 %% no dependent one ([temp.dep]/3), and in a member defined out of the class the class's own. `struct D : B { int m() { return v; } };' over a B with a
 %% member v, in a namespace with a v beside another scope's, read the namespace's, and `int M::m() { return v; }' too, with no word

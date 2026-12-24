@@ -9452,6 +9452,20 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   namespace, and `Tr` stood bare in the middle. The class's name in the path is its key now. A template parameter's
   default template, `template <class> class P = Pol` in a namespace that has a Pol of its own, is the namespace's.
   Fixtures `nsscope10.cpp` to `nsscope12.cpp`. (1.6.214)
+- A DEPENDENT BASE'S MEMBER IS NO MEANING OF A TEMPLATE'S BARE NAME (1.6.214; [temp.dep]/3; `cpp_nd_units/3`, over the
+  program's units before they are registered): `int val = 50; int get(); template <class T> struct D : B<T> { int a() {
+  return val + get(); } };` over a B with a member val and a get() names the file's two, declared before the template;
+  each instance took its base's, with no word, since it asks its bases once they are known. The names that a dependent
+  base has, that neither the template's class, its parameters nor its bases that are not dependent have, and that an
+  enclosing scope declared before the template are written by their path, `scoped([global], val)`, scope by scope
+  (`cpp_hid/3`), in the class and in its members defined out of it. `this->val`, `B<T>::val` and `using B<T>::val;` are
+  the base's. A name that no scope declares is found in the base still, where clang++ says `use of undeclared
+  identifier`. Fixture `depbase1.cpp`. (1.6.214)
+- AN INSTANCE HAS ITS TEMPLATE'S NAME AS A MEMBER TYPE, THE INJECTED CLASS NAME (1.6.214; [class.pre]/2, [temp.local]/1;
+  `cpp_class_typedef/4`): `Base::count`, `Base *g()`, `Base x(2);`, `Plain::Base::count` and `this->Base::val` in
+  `struct Plain : Base<char>` and in a class over it are the base's instance; they were `undeclared('Base.count')`,
+  `variable has incomplete type 'Base'` or a pointer to no class. In the program's code. Fixture `injbase1.cpp`.
+  (1.6.214)
 - A MEMBER'S BOUND THAT NAMES A TEMPLATE'S PARAMETER IS NO VARIABLE'S (1.6.214; `ccl_mf_vla_bound/1`): `int total = 7;
   template <class T, int total = 4> struct P { T a[total]; };` was refused in every version, `fields must have a
   constant size`, the file's object taken for the parameter. Fixture `tparamhide1.cpp`. (1.6.214)
@@ -12642,6 +12656,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - AN ABBREVIATED TEMPLATE IS NO FUNCTION OF ITS NAME'S SET (1.6.214; [dcl.fct]/22; `cpp_fn_put/4`): `int k(Num auto x);`
   beside `int k(...);` was noted as a function of an `auto` parameter too, and `k("s")` was `undeclared('k.auto')`, or
   an ambiguous call beside a second one. Fixture `abbrell1.cpp`, and the net `cxx20net1.cpp`. (1.6.214)
+- A REFERENCE TO AN ARRAY TAKES AN ARRAY OF ITS BOUND AND ITS ELEMENT, EXACTLY, AND NO OTHER (1.6.214; [dcl.init.ref]/4,
+  [over.ics.scs]; `cpp_ref_array_arg/3`): `c(const int (&)[3])` beside `c(const int (&)[4])` was `call to 'c' is
+  ambiguous`, a valid program refused in every version, and `cr("abc")` over `cr(const char (&)[4])` and `cr(const char
+  *)`, two exact matches, called the second with no word. Two prototypes that no definition follows keep the first.
+  Fixtures `arrref1.cpp`, `arrref2.cpp`. (1.6.214)
 - A function parameter pack is less specialized ([temp.deduct.partial]/8; `cpp_has_pack_param`). Fixtures:
   `packorder.cpp`, `stdinvoke.cpp` (libc++'s `__invoke` for a data-member pointer). (0.99)
 - A POINTEE'S QUALIFIERS ARE NOT DEDUCED AWAY in the comparison ([temp.deduct.partial] deduces as [temp.deduct.type]
