@@ -2195,7 +2195,8 @@ cpp_fn_nx(V) :- nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noexcept, Ms).
 %% the count of the parameters, then the first parameter whose type differs (its top-level qualifiers aside), then the
 %% result -- and none where an ellipsis alone differs. D is count(Np, Ns), param(I, Tp, Ts), ret(Tp, Ts) or none
 cpp_fntype_detail(RP, PsP, VP, RS, PsS, VS, D) :- length(PsP, NP), length(PsS, NS),
-    (   NP =\= NS -> D = count(NP, NS)
+    (   ( ccl_fn_convs(RP, CP) -> true ; CP = [] ), ( ccl_fn_convs(RS, CS) -> true ; CS = [] ), CP \== CS -> D = none   % another calling convention (1.6.214)
+    ;   NP =\= NS -> D = count(NP, NS)
     ;   nth1(I, PsP, P1), nth1(I, PsS, P2), cpp_param_type_of(P1, T1), cpp_param_type_of(P2, T2), \+ cpp_fn_type_same(T1, T2) -> D = param(I, T1, T2)
     ;   cpp_fn_var_of(VP, XP), cpp_fn_var_of(VS, XS), XP \== XS -> D = none
     ;   \+ cpp_fn_type_same(RP, RS) -> D = ret(RP, RS) ), !.
