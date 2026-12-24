@@ -1362,6 +1362,7 @@ ir_cpu_is('meteorlake', 2, 25). ir_cpu_is('gracemont', 2, 25). ir_cpu_is('lunarl
 %% a statement's expression that begins with a type's name, where no object hides it (1.6.196)
 ir_type_lead(E) :- ir_lead_name(E, N), \+ ir_lookup(N, _), catch(ccl_typedef_of(N, _), _, fail).
 ir_lead_name(E, N) :- compound(E), ( E = id(N) -> atom(N) ; functor(E, F, _), memberchk(F, [assign, bin, member, arrow, index, postinc, postdec, cond, comma]), ( F == assign -> arg(2, E, X) ; F == bin -> arg(2, E, X) ; arg(1, E, X) ), ir_lead_name(X, N) ).
+ir_undeclared(N) :- ccl_lang(cpp), catch(cpp_set_unresolved(N, W), _, fail), !, ir_fail(W).   % an overload set's name with no target (1.6.214)
 ir_undeclared(N) :- atom(N), ( ccl_trap_builtin(N, _, _, _) ; N == '__builtin_unreachable' ; ccl_lib_builtin(N, _, _) ), !, ir_fail(builtin_value(N)).   % a builtin that is only called, taken as a value: clang's words (1.6.10; a library builtin, 1.6.47)
 ir_undeclared(N) :- ccl_lang(c), atom(N), catch(ccl_typedef_of(N, _), _, fail), !, ir_fail(type_name_value(N)).   % a type's name where a value stands (1.6.196)
 ir_undeclared(N) :- ccl_lang(c), atom(N), !, ir_fail(undeclared_use(N)).

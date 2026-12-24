@@ -1,0 +1,2 @@
+extern "C" int printf(const char *, ...); namespace n { long f(unsigned long a) { return (long)a * 2; } long f(const char *) { return 1; } template <class T> T g(T a) { return a + 1; } } namespace a { int f(int x) { return x + 1; } int f(double) { return 2; } template <class T> int g(T) { return sizeof(T); } int h(int x) { return x; } } namespace u { using a::f; using a::g; using a::h; }
+int main() { int f = u::f(sizeof f); printf("%d\n", f); }

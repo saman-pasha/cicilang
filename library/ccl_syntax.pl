@@ -1405,7 +1405,7 @@ ccl_cdep_value(N, S) :- ( atom(N), ccl_cdep_on, nb_getval('$ccl_cdeps', Ds), mem
 ccl_cdep_path(scoped(Path0, N0), S) :- ccl_cdep_on, !, ( N0 = tmpl(N, _) -> true ; N = N0 ), findall(G, ( member(G, Path0), atom(G), G \== global ), Path), nb_getval('$ccl_cdeps', Ds),
     forall(( nth1(I, Path, G), member(cd(K, G, _, L, M, F, NN), Ds), memberchk(K, [type, tag, talias, ns]), \+ ( K == tag, I =:= 1, ccl_cdep_within(G) ) ), ( J is 6900 + I, ccl_cdep_put(G, M, at(L, NN, typedef), F, S, J) )),   % each segment its own word, then the last name's
     ( N0 = tmpl(_, _) -> ccl_cdep_path(N0, S) ; true ),
-    ( atom(N), N == N0, Path \== [], last(Path, C), member(cd(K1, N, Own, L1, M1, F1, N1), Ds), ( K1 = enumr(C, _) ; append(_, [C], Own), \+ K1 = fn(_), \+ K1 = method(_) ; K1 = member(B), ccl_cdep_derives(C, B, 8) ) -> ccl_cdep_put(N, M1, at(L1, N1, enumerator), F1, S, 7001) ; true ).
+    ( atom(N), N == N0, Path \== [], last(Path, C), member(cd(K1, N, Own, L1, M1, F1, N1), Ds), ( K1 = enumr(C, _) ; append(_, [C], Own), \+ K1 = fn(_), \+ K1 = method(_) ; K1 = member(B), ccl_cdep_derives(C, B, 8) ) -> ( Own == Path, ccl_cls_key_enc(none), ccl_ns_path_now([]) -> AT1 = member ; AT1 = enumerator ), ccl_cdep_put(N, M1, at(L1, N1, AT1), F1, S, 7001) ; true ).   % a path that is the class's whole one, outside every namespace, is its member, a parameter's name or not (1.6.214, ccl_cdep_less/3)
 ccl_cdep_path(tmpl(N, As), S) :- atom(N), ccl_cdep_on, nb_getval('$ccl_cdeps', Ds), member(cd(K, N, Own, L, M, F, _), Ds), ( K = type, NT = N ; K = ttag, \+ ccl_use_in_tmpl, is_list(As), catch(ccl_cdep_targs(As, Ts), _, fail), atomic_list_concat(Ts, ', ', TT), atomic_list_concat([N, '<', TT, '>'], NT) ), ccl_cdep_seen(Own), !,
     ccl_cdep_put(NT, M, at(L, NT, typedef), F, S, 7002).   % a class template's instance by its name with its arguments, an alias template's by its own
 ccl_cdep_path(_, _).
@@ -4682,7 +4682,7 @@ ccl_basic_type(K) :- memberchk(K, [void, char, short, int, long, float, double, 
 %% anywhere. `name *' is a type wherever an expression cannot stand: at file
 %% scope, in a parameter list, in a struct, in a cast or sizeof -- everywhere
 %% but a block, where `a * b;' is arithmetic.
-ccl_typedef_name(Env, _, N) --> ccl_comma_here(S0), ccl_id(N0), { ccl_known_typedef(Env, N0), \+ ccl_local_variable(N0), ccl_typedef_ver(N0, N) }, !, { ccl_cdep_type(N0, S0) }.
+ccl_typedef_name(Env, _, N) --> ccl_comma_here(S0), ccl_id(N0), { ccl_known_typedef(Env, N0), ( \+ ccl_local_variable(N0) -> true ; ccl_cls_type_inner(N0) ), ccl_typedef_ver(N0, N) }, !, { ccl_cdep_type(N0, S0) }.
 ccl_typedef_name(_, _, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_peek(id, M), { \+ ccl_gnu_word(M) }, !.   % name x
 ccl_typedef_name(_, Sc, N) --> { memberchk(Sc, [file, param, member]) }, ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_peek(p, '*'), !.   % name * x
 %% in a C++ parameter list a lone name before `,' or `)' is an UNNAMED PARAMETER of that type -- nothing else can stand there --
@@ -5487,7 +5487,7 @@ ccl_class_bare(N, N).
 %% header's read calls no macro (ccl_lib_unit/1), and C's members are no names in a scope
 ccl_cls_names_ahead(N, Bs, O, S, S) :- ccl_lang(cpp), ccl_prog_text, !,
     ( S = [tok(p, '{', _)|R] -> true ; R = S ), ccl_cls_scan(R, 1, 0, no, [], Ns0), ccl_cls_bases(Bs, Ns0, Ns),
-    ccl_cls_key_enc(E), ( ccl_class_base(N, K), K \== anon -> ccl_cls_key_now(E, K, QK), ccl_cls_record(K, QK, Ns) ; K = anon, QK = anon ), ccl_cls_push(Ns, O), ccl_cls_types_open(E, QK, Bs), ccl_cls_key_top(QK), ccl_cls_body_top(R).
+    ccl_cls_key_enc(E), ( ccl_class_base(N, K), K \== anon -> ccl_cls_key_now(E, K, QK), ccl_cls_record(K, QK, Ns) ; K = anon, QK = anon ), ccl_cls_push(Ns, O), ccl_cls_tns_open(R), ccl_cls_types_open(E, QK, Bs), ccl_cls_key_top(QK), ccl_cls_body_top(R).
 ccl_cls_names_ahead(_, _, keep, S, S).
 %% the names that a class's members declare, from its body's tokens: an identifier at the body's own depth and outside
 %% any parentheses, before a `(' (a member function's or a constructor's declarator), a `;', a `,', a `=', a `[', a `{'
@@ -5564,12 +5564,28 @@ ccl_sub_atom_term(T, A) :- compound(T), T =.. [_|As], member(X, As), ccl_sub_ato
 ccl_cls_record(K, QK, Ns) :- ( nb_current('$ccl_cls_names', L0) -> true ; L0 = [] ),
     ( select(K-Old, L0, L1) -> append(Ns, Old, A) ; L1 = L0, A = Ns ), sort(A, Ns1), ( select(QK-_, L1, L2) -> true ; L2 = L1 ), sort(Ns, NsQ),
     nb_setval('$ccl_cls_names', [QK-NsQ, K-Ns1|L2]).
-ccl_cls_push(Ns, old(F0, TF0)) :- ( nb_current('$ccl_cls_frame', f(F0)) -> true ; F0 = [] ), append(Ns, F0, F), nb_setval('$ccl_cls_frame', f(F)),
+ccl_cls_push(Ns, old(F0, TF0)) :- ccl_cls_tns_push(none), ( nb_current('$ccl_cls_frame', f(F0)) -> true ; F0 = [] ), append(Ns, F0, F), nb_setval('$ccl_cls_frame', f(F)),
     ( nb_current('$ccl_cls_types', TF0) -> true ; TF0 = none ), ( nb_current('$ccl_cls_body', B0) -> true ; B0 = [] ), nb_setval('$ccl_cls_body', [none|B0]),
     ( nb_current('$ccl_cls_keys', K0) -> true ; K0 = [] ), nb_setval('$ccl_cls_keys', [none|K0]).
 ccl_cls_leave(keep) :- !.
-ccl_cls_leave(old(F0, TF0)) :- nb_setval('$ccl_cls_frame', f(F0)), ccl_cls_types_keep, nb_setval('$ccl_cls_types', TF0), ( nb_current('$ccl_cls_body', [_|B]) -> nb_setval('$ccl_cls_body', B) ; true ),
+ccl_cls_leave(old(F0, TF0)) :- ccl_cls_tns_close, nb_setval('$ccl_cls_frame', f(F0)), ccl_cls_types_keep, nb_setval('$ccl_cls_types', TF0), ( nb_current('$ccl_cls_body', [_|B]) -> nb_setval('$ccl_cls_body', B) ; true ),
     ( nb_current('$ccl_cls_keys', [_|Ks]) -> nb_setval('$ccl_cls_keys', Ks) ; true ).
+%% A LOCAL CLASS'S OWN TYPE NAME HIDES AN OBJECT OF THE FUNCTION AROUND IT (1.6.214; [basic.scope.class], [basic.scope.hiding]/1): `static_cast<t>(301)' and
+%% `sizeof(t)' in a member's body, over the class's `typedef signed char t;' and a parameter t of the function, were a syntax error and the parameter.
+%% The type names that the class's body declares stand with the count of the scope's frames at its `{', the innermost class first ('$ccl_cls_tns'); a
+%% name of an inner frame, a member's own parameter or local, hides them again
+ccl_cls_tns_push(X) :- ( nb_current('$ccl_cls_tns', L) -> true ; L = [] ), nb_setval('$ccl_cls_tns', [X|L]).
+ccl_cls_tns_close :- ( nb_current('$ccl_cls_tns', [_|L]) -> nb_setval('$ccl_cls_tns', L) ; true ).
+ccl_cls_tns_open(Ts) :- ( nb_getval('$ccl_scope', Fs), is_list(Fs), Fs \== [], nb_current('$ccl_cls_tns', [_|L]), ccl_cls_tns(Ts, 1, Ns), Ns \== [] -> length(Fs, D), nb_setval('$ccl_cls_tns', [tn(D, Ns)|L]) ; true ).
+ccl_cls_tns([tok(p, '}', _)|_], 1, []) :- !.
+ccl_cls_tns([tok(p, '{', _)|Ts], D, Ns) :- !, D1 is D + 1, ccl_cls_tns(Ts, D1, Ns).
+ccl_cls_tns([tok(p, '}', _)|Ts], D, Ns) :- !, D1 is D - 1, ccl_cls_tns(Ts, D1, Ns).
+ccl_cls_tns([tok(kw, using, _), tok(id, N, _), tok(p, '=', _)|Ts], 1, [N|Ns]) :- !, ccl_cls_tns(Ts, 1, Ns).
+ccl_cls_tns([tok(kw, typedef, _)|Ts], 1, Ns) :- append(H, [tok(p, ';', _)|R], Ts), !, ( last(H, tok(id, N, _)), \+ memberchk(tok(p, '{', _), H) -> Ns = [N|Ms] ; Ns = Ms ), ccl_cls_tns(R, 1, Ms).
+ccl_cls_tns([_|Ts], D, Ns) :- !, ccl_cls_tns(Ts, D, Ns).
+ccl_cls_tns([], _, []).
+ccl_cls_type_inner(N) :- nb_current('$ccl_cls_tns', L), member(tn(D, Ns), L), memberchk(N, Ns), !, nb_getval('$ccl_scope', Fs), length(Fs, K), I is K - D, length(In, I), append(In, _, Fs), \+ ccl_fr_in_any(In, N).
+ccl_fr_in_any(Fs, N) :- member(F, Fs), ccl_fr_in(F, N, _), !.
 %% THE TYPES OF A CLASS'S DATA MEMBERS, FOR THE FORMAT MACROS (1.6.73; [class.mem]/6, [expr.prim.id.general]/3): the types of the
 %% members read so far, its bases' among them, stand in a frame of their own while the class's body is read
 %% ('$ccl_cls_types', f(K, Ts)), and are kept by the class's bare name at its end ('$ccl_cls_typed') for a member defined

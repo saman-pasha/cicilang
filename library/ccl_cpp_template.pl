@@ -417,6 +417,7 @@ cpp_decltype_declared(scoped(Path, N), T) :- atom(N), Path \== [], catch(cpp_sco
 cpp_decltype_declared(tmpl(N, Args0), T) :- atom(N), cpp_variable_template(N), catch(cpp_vt_declared(N, Args0, T), _, fail), !.   % A VARIABLE TEMPLATE'S ID: its specialization's declared type (0.199), `decltype(w<'b'>)' of `template <auto N> constexpr auto w = N;' `const char'
 cpp_decltype_declared(scoped(Path, tmpl(N0, Args0)), T) :- atom(N0), \+ catch(cpp_scope_class(Path, _), _, fail), ( cpp_ns_key(Path, N0, K), cpp_variable_template(K) -> N = K ; cpp_variable_template(N0), N = N0 ), catch(cpp_vt_declared(N, Args0, T), _, fail), !.
 cpp_decltype_declared(scoped(Path, N), T) :- atom(N), Path \== [], catch(cpp_scope_class(Path, C), _, fail), atom(C), cpp_member_declared(C, N, T0), !, cpp_storage_off(T0, T).   % A NON-STATIC DATA MEMBER NAMED THROUGH ITS CLASS, an unevaluated operand's ([expr.prim.id.general]/4; 0.206): `decltype(S::m)' was decltype_unknown
+cpp_decltype_declared(scoped(Path, N), T) :- atom(N), cpp_ns_only(Path), ( catch(cpp_ns_key(Path, N, K), _, fail) -> true ; K = N ), \+ ccl_enum_value(K, _), catch(ccl_gdeclared(K, T0), _, fail), !, cpp_decltype_entity(T0, T).   % AN OBJECT BY ITS PATH, `decltype(::gr)' and `decltype(n::r)' over a reference (1.6.214; [dcl.type.decltype]/1.3): the reference was lost, `decltype(::gr) b = o;' a copy, with no word
 cpp_decltype_declared(member(E, N), T) :- atom(N), catch(cpp_class_of_type_of(E, C), _, fail), cpp_member_declared(C, N, T0), !, cpp_storage_off(T0, T).   % AN UNPARENTHESIZED CLASS MEMBER ACCESS ([dcl.type.decltype]/1.3; 0.206): the member's declared type, the object's constness and the member's alignment none of it
 cpp_decltype_declared(arrow(E, N), T) :- atom(N), catch(ccl_type_of(E, PT), _, fail), PT \== unknown, catch(ccl_resolve_type(PT, ptr(_, P)), _, fail), cpp_class_of_type(P, C), cpp_member_declared(C, N, T0), !, cpp_storage_off(T0, T).
 cpp_decltype_class(C) :- ( cpp_class_ctx(C0) -> true ; cpp_body_ctx(C0) ), atom(C0), C0 \== none, !, C = C0.
@@ -1333,7 +1334,7 @@ cpp_fn_item(declaration(L, Sto, _, [var(operator(Op), fn(Ret, Ps, V), none)]), f
 %% holds) and scores it exact; any other parameter takes it not at all; and where the candidate is chosen
 %% (cpp_ref_args_) the argument becomes the instance's name, emitted as any instance is (cpp_deduce_target).
 cpp_fn_template_ref(id(F), F) :- atom(F), \+ cpp_local(F), cpp_fn_template(F), !.
-cpp_fn_template_ref(scoped(Path, F), F) :- atom(F), \+ cpp_scope_class(Path, _), cpp_fn_template(F), !.
+cpp_fn_template_ref(scoped(Path, F), K) :- atom(F), \+ cpp_scope_class(Path, _), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(Path, F, K0) -> K = K0 ; K = F ), cpp_fn_template(K), !.
 cpp_fn_template(F) :- \+ \+ ( cpp_template(F, _, Item), cpp_fn_item(Item, _) ).
 cpp_fn_target(PT0, FnT) :- cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, R), ( R = ptr(_, T) ; R = ref(_, T) ; R = rref(_, T) ; R = fn(_, _, _), T = R ), ccl_resolve_type(T, FnT), FnT = fn(_, _, _), !.
 cpp_target_deduces(F, FnT) :- \+ \+ cpp_target_bindings(F, FnT, _, _, _, _).
@@ -1379,7 +1380,7 @@ cpp_target_bindings(F, fn(R, Ps, V), NC, K, TPs, H) :-
 cpp_target_candidate([TPs-Fn|Cs], K, F, R, Ps, V, K1, TPs1, H) :-
     Fn = function(_, _, Ret, _, Ps0, V0, _),
     (   V0 == V,
-        catch(( cpp_match_target_all(Ps0, Ps, TPs, [], B0), cpp_match_target(Ret, R, TPs, B0, B1), cpp_bind_defaults(TPs, B1, B), cpp_constraints_hold(F, TPs, B) ),
+        catch(( cpp_match_target_all(Ps0, Ps, TPs, [], B0), cpp_match_target(Ret, R, TPs, B0, B1), cpp_target_ret_same(Ret, R, TPs, B1), cpp_bind_defaults(TPs, B1, B), cpp_constraints_hold(F, TPs, B) ),
               error(not_lowered(_), _), fail)
     ->  K1 = K, TPs1 = TPs, H = h(Fn, B)
     ;   K2 is K + 1, cpp_target_candidate(Cs, K2, F, R, Ps, V, K1, TPs1, H) ).
@@ -1392,6 +1393,9 @@ cpp_match_target_all(Ps0, Ps, TPs, B0, B) :- append(Pre, [param(pack(T), _)], Ps
 cpp_match_target_all(Ps0, Ps, TPs, B0, B) :- length(Ps0, N), length(Ps, N), cpp_match_target_params(Ps0, Ps, TPs, B0, B).
 cpp_match_target_params([], [], _, B, B).
 cpp_match_target_params([P|Ps], [Q|Qs], TPs, B0, B) :- cpp_param_type_of(P, PT), cpp_param_type_of(Q, QT), cpp_match_target(PT, QT, TPs, B0, B1), cpp_match_target_params(Ps, Qs, TPs, B1, B).
+%% ... a result that is a parameter of the template's own is the type that the parameters gave it (1.6.214; [temp.deduct.funcaddr]/1): `double (*p)(int) = h;'
+%% over `template <class T> T h(T)' built, h<int> called through a pointer to a function that gives a double
+cpp_target_ret_same(Ret, R, _, B) :- ( Ret = base([], [typedef(P)]), memberchk(P-X, B), nonvar(X), catch(( ccl_resolve_type(X, X1), ccl_resolve_type(R, R1) ), _, fail), X1 \= pack(_), \+ cpp_same_type(X1, R1) -> fail ; true ).
 cpp_match_target(ref(_, X), QT, TPs, B0, B) :- !, ( QT = ref(_, Y) -> true ; ccl_resolve_type(QT, ref(_, Y)) ), cpp_match(X, Y, TPs, B0, B).      % reference for reference: a target is matched exactly
 cpp_match_target(rref(_, X), QT, TPs, B0, B) :- !, ( QT = rref(_, Y) -> true ; ccl_resolve_type(QT, rref(_, Y)) ), cpp_match(X, Y, TPs, B0, B).
 cpp_match_target(PT, QT, TPs, B0, B) :- \+ QT = ref(_, _), \+ QT = rref(_, _), cpp_match(PT, QT, TPs, B0, B).
