@@ -81,15 +81,34 @@ kb_lock() {
     sleep 0.2
   done
   echo $$ > "$1.lock/pid"
-  trap 'rm -rf "$KB.lock"' EXIT; trap 'rm -rf "$KB.lock"; exit 1' INT TERM HUP
+  trap 'rm -rf "$KB.lock" ${sdin:+"$sdin"}' EXIT; trap 'rm -rf "$KB.lock" ${sdin:+"$sdin"}; exit 1' INT TERM HUP
 }
-inputs=""; curx=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
+# A FILE OF ARGUMENTS, @FILE (1.6.214; clang's expandResponseFiles, GNU's quoting): its words stand in its place, in quotes or with a
+# backslash as a shell's, a file named in it too; a name that no file has stays an argument. `cicilang @args' was `unknown kind of file'
+_rsp=""; for _a in "$@"; do case "$_a" in (@?*) [ -f "${_a#@}" ] && _rsp=1 ;; esac; done; _rn=0
+while [ -n "$_rsp" ] && [ "$_rn" -lt 20 ]; do
+  _rsp=""; _rn=$((_rn + 1)); _rw=$(for _a in "$@"; do case "$_a" in
+      (@?*) if [ -f "${_a#@}" ]; then awk -v sq="'" 'function out(w, i, c, r) { r = ""; for (i = 1; i <= length(w); i++) { c = substr(w, i, 1); r = r (c == sq ? sq "\\" sq sq : c) } printf " %s%s%s", sq, r, sq }
+          { t = t $0 "\n" } END { n = length(t); w = ""; in_w = 0; q = ""; for (i = 1; i <= n; i++) { c = substr(t, i, 1); if (c == "\\" && i < n && q != sq) { i++; c = substr(t, i, 1); if (c != "\n") { w = w c; in_w = 1 } continue }
+            if (q != "") { if (c == q) q = ""; else w = w c; continue } if (c == "\"" || c == sq) { q = c; in_w = 1; continue } if (c ~ /[ \t\r\n\f\v]/) { if (in_w) out(w); w = ""; in_w = 0; continue } w = w c; in_w = 1 } if (in_w) out(w) }' "${_a#@}"; continue; fi ;; esac
+    printf " '%s'" "$(printf '%s' "$_a" | sed "s/'/'\\\\''/g")"; done); eval "set -- $_rw"
+  for _a in "$@"; do case "$_a" in (@?*) [ -f "${_a#@}" ] && _rsp=1 ;; esac; done
+done
+# TWO -arch FLAGS ON AN APPLE TARGET ARE A UNIVERSAL BINARY (1.6.214; clang's Darwin driver, one compile an architecture and a file, and
+# `lipo -create'): the command runs once for each architecture of each input, and the outputs are the slices of one file, whose header
+# this script writes, as lipo's -- x86-64's at a page of 4096 and arm64's of 16384, arm64's last. It was refused by name
+_archs=""; _p=""; _fatt=$(uname -s 2>/dev/null); for _a in "$@"; do case "$_p" in (-arch) case " $_archs " in (*" $_a "*) ;; (*) _archs="$_archs $_a" ;; esac ;; (-target) _fatt="$_a" ;; esac; case "$_a" in (--target=*) _fatt="${_a#--target=}" ;; esac; _p="$_a"; done
+fat=""; case "$_archs" in (' '*' '*) [ -z "${CICILANG_FAT_ARCH:-}" ] && case "$_fatt" in (*apple*|*darwin*|Darwin) fat=1 ;; esac ;; esac
+for _a in $_archs; do case "$_a" in (x86_64|x86_64h|arm64|arm64e) ;; (*) fat="" ;; esac; done   # another name is the driver's to refuse
+sq() { printf " '%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+_fatv=""; _ins=""; [ -n "$fat" ] && for _a in "$@"; do _fatv="$_fatv$(sq "$_a")"; done
+inputs=""; sdin=""; curx=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; fl=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
 # -x LANG (1.6.182; clang's -x): the inputs are read as LANG, c or c++, whichever command is run -- `cicilang -x c++ f.c' is
 # `cicilang++ f.c', and `cicilang++ -x c f.c' a C build over no store; a command of both languages is refused by name. Each was
 # `unknown argument'
-_xl=""; _xn=""; for _a in "$@"; do case "$_xn$_a" in -x) _xn=v ;; v*) _xl="$_xl ${_a#v}"; _xn="" ;; -x?*) _xl="$_xl ${_a#-x}" ;; esac; done
+_xl=""; _xn=""; for _a in "$@"; do case "$_xn$_a" in -x) _xn=v ;; v*) _a="${_a#v}"; _xl="$_xl ${_a%-header}"; _xn="" ;; -x?*) _a="${_a#-x}"; _xl="$_xl ${_a%-header}" ;; esac; done
 case " $_xl " in *" c "*" c++ "*|*" c++ "*" c "*) echo "$me: error: -x of two languages in one command is not done" >&2; exit 1 ;; esac
 case "${CICILANG_LANG:-c}:$_xl" in
   cpp:*" c") CICILANG_LANG=c exec "$0" "$@" ;;
@@ -118,8 +137,27 @@ case " $* " in *" -MJ"*)
     esac
   done ;;
 esac
+# clang's word of a flag of the link in a build that links not is the driver's (1.6.214, dr_link_words/1): `argument unused during
+# compilation: '-s'', and of an argument that the linker reads `-z now: 'linker' input unused'
+lk() { opts="$opts lkflag($1, $(q "$2")),"; shift 2; for _l in "$@"; do opts="$opts link($(q "$_l")),"; done; }
+cap() { "$C" --local query "use_module(library(cicilang)), ( catch(use_module(library(ccl_llvm)), _, fail), catch(ccl_llvm_triple(T), _, fail) -> true ; T = 'x86_64-pc-linux-gnu' ), write('triple '), write(T), nl" 2>/dev/null < /dev/null | sed -n 's/^triple //p' | head -1; }
 while [ $# -gt 0 ]; do
+  # THE LONG SPELLINGS OF GNU'S (1.6.214; clang's aliases in its Options.td), each its short one, and what -Xpreprocessor and -Wp,
+  # hand to the preprocessor, a flag of the command: `-Wp,-D_FORTIFY_SOURCE=2' was taken and did nothing
+  case "$1" in
+    --std=*|--shared|--static|--trigraphs|--param=*|--coverage|--stdlib=*|--unwindlib=*|--dumpmachine|--dumpversion) [ "$1" = --coverage ] || { _al="${1#-}"; shift; set -- "$_al" "$@"; } ;;
+    --compile) shift; set -- -c "$@" ;; --assemble) shift; set -- -S "$@" ;; --preprocess) shift; set -- -E "$@" ;; --debug) shift; set -- -g "$@" ;;
+    --verbose) shift; set -- -v "$@" ;; --no-warnings) shift; set -- -w "$@" ;; --all-warnings) shift; set -- -Wall "$@" ;; --extra-warnings) shift; set -- -Wextra "$@" ;;
+    --define-macro=*) _al="-D${1#*=}"; shift; set -- "$_al" "$@" ;; --undefine-macro=*) _al="-U${1#*=}"; shift; set -- "$_al" "$@" ;; --define-macro) shift; set -- -D "$@" ;; --undefine-macro) shift; set -- -U "$@" ;;
+    --output=*) _al="${1#*=}"; shift; set -- -o "$_al" "$@" ;; --output) shift; set -- -o "$@" ;; --language=*) _al="${1#*=}"; shift; set -- -x "$_al" "$@" ;; --language) shift; set -- -x "$@" ;;
+    --optimize=*) _al="-O${1#*=}"; shift; set -- "$_al" "$@" ;; --optimize) shift; set -- -O "$@" ;; --dependencies) shift; set -- -M "$@" ;; --user-dependencies) shift; set -- -MM "$@" ;;
+    -Xpreprocessor) need "$@"; shift ;;
+    -Wp,-MD,*|-Wp,-MMD,*) _al="${1#-Wp,}"; shift; set -- "${_al%%,*}" -MF "${_al#*,}" "$@" ;;
+    -Wp,*,*) _al="${1#-Wp,}"; shift; set -- "${_al%%,*}" "-Wp,${_al#*,}" "$@" ;;
+    -Wp,?*) _al="${1#-Wp,}"; shift; set -- "$_al" "$@" ;;
+  esac
   case "$1" in -std=c++*|-std=gnu++*) stdarg="$1"; stdlang=cpp ;; -std=*) stdarg="$1"; stdlang=c ;; esac   # the last -std= and its language, asked of the inputs after the loop (0.257)
+  case "$1" in -mllvm) ;; -f*|-m*|-pthread|-static|-Ofast|-pg) fl="$fl $(q "$1")," ;; esac   # the flags that may change what is built, in their order (1.6.214, dr_fflags/1)
   case "$1" in
     --version) "$C" --local query "use_module(library(cicilang)), ccl_version(V), ( catch(ccl_cocolog_version(CV), _, fail) -> true ; CV = '?' ), ( catch(use_module(library(ccl_llvm)), _, fail), catch(ccl_llvm_version(L), _, fail) -> true ; L = 'not built' ), write('cicilang '), write(V), write(' (cocolog '), write(CV), write('; LLVM '), write(L), write(')'), nl" 2>/dev/null | grep -a "^cicilang"; exit 0 ;;
     -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -158,6 +196,9 @@ while [ $# -gt 0 ]; do
     -o) need "$@"; shift; out="$1" ;;
     -o*) out="${1#-o}" ;;
     -O0|-O1|-O2|-O3|-Os|-Oz) opt="$1" ;;
+    -Ofast) opt="-O3"; opts="$opts optword(ofast)," ;;   # -O3 -ffast-math, and clang's words of the old spellings (1.6.214, dr_opt_words/1): each was `unknown argument'
+    -O4) opt="-O3"; opts="$opts optword(o4)," ;;
+    -O[0-9]*) _on="${1#-O}"; case "$_on" in (*[!0-9]*) echo "error: invalid integral value '$_on' in '-O$_on'" >&2; exit 1 ;; esac; opt="-O3"; opts="$opts optword($(q "$1"))," ;;
     -O|-Og) opt="-O1" ;;   # -O is -O1, and -Og's code is -O1's with its macros, `__OPTIMIZE__' among them, as clang's (1.6.161: both were `unknown argument')
     -nostdinc) opts="$opts nostd(all)," ;;   # NO STANDARD DIRECTORY (1.6.177; clang's -nostdinc, -nostdlibinc, -nobuiltininc and -nostdinc++): none of the
     -nostdlibinc) opts="$opts nostd(lib)," ;;   # target's and this compiler's own, the compiler's own alone, the target's alone, no C++ library's; each was
@@ -217,8 +258,48 @@ while [ $# -gt 0 ]; do
     -march=*|-mcpu=*|-mtune=*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # the object's CPU (1.6.46), as clang takes them, and the link's flag as before
     -moutline-atomics|-mno-outline-atomics) opts="$opts cpu($(q "$1"))," ;;   # aarch64's outline atomics, a feature of the object and no flag of the link, as clang (1.6.164)
     -mno-fmv) opts="$opts cpu($(q "$1"))," ;;   # no function multiversioning on aarch64, the object's and no flag of the link, as clang (1.6.183)
+    -mllvm) need "$@"; shift ;;
     -m*) opts="$opts cpu($(q "$1")), link($(q "$1"))," ;;   # a feature flag the object's too, -mavx2 (1.6.164, dr_x86_flag/2), and the link's as before
-    -l*|-L*|-shared|-Wl,*|-framework|-static|-rdynamic|-fPIC|-pthread|-m*) case "$1" in -framework) need "$@"; opts="$opts link('-framework'),"; shift ;; esac; opts="$opts link($(q "$1"))," ;;
+    # THE LINK'S FLAGS, AND THE DRIVER'S OWN QUESTIONS (1.6.214; clang's Options.td): each was `unknown argument', which stopped a build
+    # system's command -- -pipe is in most makefiles, -dumpmachine in configure's scripts. cc links here and answers what it links with
+    -pipe|-Qn|-Qy|-canonical-prefixes|-no-canonical-prefixes|-fuse-ld|-Rpass=*|-Rpass-missed=*|-Rpass-analysis=*|--no-default-config|-no-integrated-cpp|-B) [ "$1" = -B ] && { need "$@"; lk none "-B $2" "-B$2"; shift; } ;;
+    -B?*) lk none "$1" "$1" ;;
+    -time|-Mach) lk unused "$1" ;;
+    -s|-pie|-no-pie|-static-pie|-nostartfiles|-static-libgcc|-static-libstdc++|-shared-libgcc|-t) lk unused "$1" "$1" ;;
+    -nostdlib|-nodefaultlibs) lk none "$1" "$1" ;;
+    -nolibc) lk unused "$1" "$1" ;;
+    -nostdlib++) lk none "$1" "$1" ;;
+    -r) lk input "$1" "$1" -nostdlib ;;
+    -u) need "$@"; lk unused "-u $2" -u "$2"; shift ;;
+    -u?*) lk unused "-u ${1#-u}" "$1" ;;
+    -z|-e|-T|-Xlinker) need "$@"; lk input "$1 $2" "$1" "$2"; shift ;;
+    -T?*) lk input "-T ${1#-T}" "$1" ;;
+    -rpath) need "$@"; lk none "$1" "-Wl,-rpath,$2"; shift ;;
+    --ld-path=*|-specs=*) lk unused "$1" "$1" ;;
+    -param|--param) need "$@"; lk unused "--param $2"; shift ;;
+    -param=*) lk unused "-$1" ;;
+    -A) need "$@"; lk unused "-A$2"; shift ;;
+    -A?*) lk unused "$1" ;;
+    -Xassembler|-Xanalyzer) need "$@"; shift ;;   # the back end's own options, the assembler's and the analyzer's: none reads them here
+    -Wa,*) ;;
+    -stdlib=libc++|-stdlib=platform|-stdlib=libstdc++) case "${CICILANG_LANG:-c}:$1" in (cpp:*libc++) ;; (cpp:*) echo "$me: error: not lowered yet: $1, another C++ library than libc++" >&2; exit 1 ;; (*) lk unused "$1" ;; esac ;;
+    -stdlib=*) if [ "${CICILANG_LANG:-c}" = cpp ]; then echo "$me: error: invalid library name in argument '$1'" >&2; exit 1; else lk unused "$1"; fi ;;
+    -stdlib++-isystem) need "$@"; if [ "${CICILANG_LANG:-c}" = cpp ]; then opts="$opts nostd(cxx),"; sysinc="$sysinc include($(q "$2")), sysdir($(q "$2")),"; fi; shift ;;
+    -unwindlib=*) lk unused "$1" ;;
+    -dumpversion) echo 23.1.6; exit 0 ;;   # the clang that the compiler stands for, as __clang_version__
+    -dumpmachine|-print-target-triple|--print-target-triple|-print-effective-triple|--print-effective-triple) _tt=""; for _a in "$@"; do case "$_a" in (--target=*) _tt="${_a#--target=}" ;; esac; done; [ -n "$_tt" ] || case "$opts" in (*"target('"*) _tt="${opts##*target(\'}"; _tt="${_tt%%\'*}" ;; esac; [ -n "$_tt" ] || _tt=$(cap); echo "$_tt"; exit 0 ;;
+    -print-resource-dir|--print-resource-dir) echo "$ROOT/library"; exit 0 ;;   # its include/ holds the compiler's own headers
+    -print-file-name=*|-print-prog-name=*|-print-libgcc-file-name|-print-search-dirs|-print-multi-directory|-print-multi-lib) cc "$1"; exit $? ;;
+    --print-file-name=*|--print-prog-name=*|--print-libgcc-file-name|--print-search-dirs|--print-multi-directory|--print-multi-lib) cc "${1#-}"; exit $? ;;
+    --print-multiarch|-print-multiarch|-print-multi-os-directory|--print-multi-os-directory) echo "$me: error: unsupported option '$1'" >&2; echo "$me: error: no input files" >&2; exit 1 ;;
+    --include-barrier) echo "$me: error: '--include-barrier' not supported, please use -iquote instead" >&2; exit 1 ;;
+    -traditional|--traditional) echo "$me: error: the clang compiler does not support '$1'" >&2; exit 1 ;;
+    -framework) need "$@"; lk input "-framework $2" -framework "$2"; shift ;;
+    -Wl,*) lk input "$1" "$1" ;;
+    -l|-L) need "$@"; if [ "$1" = -l ]; then lk input "-l $2" "-l$2"; else lk unused "-L$2" "-L$2"; fi; shift ;;
+    -l*) lk input "$1" "$1" ;;
+    -L*|-shared|-rdynamic) lk unused "$1" "$1" ;;
+    -static|-fPIC|-pthread|-pg) opts="$opts link($(q "$1"))," ;;
     -std=c++17|-std=c++1z) lvl="std(17), iso," ;;   # the language level: C++17 the baseline, then the majors; an ISO mode predefines __STRICT_ANSI__ (0.214)
     -std=gnu++17|-std=gnu++1z) lvl="std(17)," ;;
     -std=c++20|-std=c++2a) lvl="std(20), iso," ;;
@@ -250,7 +331,7 @@ while [ $# -gt 0 ]; do
     -g|-g[23]|-ggdb|-ggdb[23]|-gdwarf*|-gfull|-glldb|-gsce) gdbg="debug," ;;   # -g: the line tables (0.128), the variables, their types and the blocks (0.130)
     --target=*) opts="$opts target($(q "${1#--target=}")),"; tgt=1 ;;   # another machine (0.131): clang's spelling, both of them
     -target) need "$@"; shift; opts="$opts target($(q "$1")), target_sep,"; tgt=1 ;;   # ... its spelling, for clang's words of an option that it overrides (1.6.174)
-    -arch) need "$@"; shift; opts="$opts arch($(q "$1")),"; tgt=1 ;;   # an Apple system's architecture (1.6.186, dr_arch_opts/2)
+    -arch) need "$@"; shift; [ -n "${CICILANG_FAT_ARCH:-}" ] && [ "$1" != "$CICILANG_FAT_ARCH" ] || opts="$opts arch($(q "$1")),"; tgt=1 ;;   # an Apple system's architecture (1.6.186, dr_arch_opts/2)
     -fdebug-macro) dmac="debug_macro," ;;   # the macros in the debug information (0.134): with -g only, as clang
     -fno-debug-macro) dmac="" ;;
     -frtti) rtti="" ;;   # libc++ with RTTI, as clang++ has it (0.191); the last -frtti or -fno-rtti wins
@@ -260,23 +341,56 @@ while [ $# -gt 0 ]; do
     -fvisibility=default|-fvisibility=hidden|-fvisibility=internal|-fvisibility=protected) opts="$opts visibility(${1#-fvisibility=})," ;;   # a definition's visibility where nothing says one (1.6.196)
     -fno-c++-static-destructors) opts="$opts static_dtors(no)," ;;   # no object of static storage is destroyed but one of always_destroy (1.6.196)
     -fc++-static-destructors) opts="$opts static_dtors(yes)," ;;
+    -fno-math-errno|-ffast-math|-ffp-model=fast) opts="$opts math_errno(no)," ;;   # the math functions set no errno: const calls (1.6.196, ir_no_math_errno/0); the last of these wins
+    -fmath-errno|-ffp-model=strict|-ffp-model=aggressive) opts="$opts math_errno(yes)," ;;   # (clang 23's answers of the models)
+    -fno-fast-math|-ffp-model=precise) opts="$opts math_errno(def)," ;;
     -fno-builtin|-ffreestanding) opts="$opts no_builtin(all)," ;;   # the C library's names are no builtins (1.6.196): their declarations have no word
     -fno-builtin-?*) opts="$opts no_builtin($(q "${1#-fno-builtin-}"))," ;;
     -faligned-allocation) opts="$opts aligned_alloc," ;;   # the program supplies the aligned allocation functions below macOS 10.13, as clang's flag says (1.6.164)
     -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
     -Qunused-arguments) opts="$opts qunused," ;;   # no `argument unused during compilation', as clang's (1.6.174: it was `unknown argument')
-    -x) need "$@"; shift; curx=$1; case $1 in c|c++|none) ;; c-header|c++-header|cpp-output|c++-cpp-output|assembler|assembler-with-cpp|objective-c|objective-c++|cuda|hip|cl|ir|ast) echo "$me: error: -x $1 is not done (c and c++ are)" >&2; exit 1 ;; *) echo "$me: error: language not recognized: '$1'" >&2; exit 1 ;; esac ;;   # the inputs' language (1.6.182), taken above
-    -x?*) curx=${1#-x}; case ${1#-x} in c|c++|none) ;; *) echo "$me: error: language not recognized: '${1#-x}'" >&2; exit 1 ;; esac ;;
+    -x) need "$@"; shift; curx=$1; case $1 in c|c++|none|c-header|c++-header) ;; cpp-output|c++-cpp-output|assembler|assembler-with-cpp|objective-c|objective-c++|cuda|hip|cl|ir|ast) echo "$me: error: -x $1 is not done (c and c++ are)" >&2; exit 1 ;; *) echo "$me: error: language not recognized: '$1'" >&2; exit 1 ;; esac ;;   # the inputs' language (1.6.182), taken above
+    -x?*) curx=${1#-x}; case ${1#-x} in c|c++|none|c-header|c++-header) ;; *) echo "$me: error: language not recognized: '${1#-x}'" >&2; exit 1 ;; esac ;;
     -w) opts="$opts no_warnings," ;;   # no warning said, as clang's -w (1.6.102: it was `unknown argument')
     -W[lap],*|-Wframe-larger-than=*|-Wlarger-than=*|-Wlarger-than-*|-Wsystem-headers-in-module=*|-Wundef-prefix=*|-Wnonportable-cfstrings|-Wno-nonportable-cfstrings) ;;   # the linker's, the assembler's and the preprocessor's own flags, and clang's driver's -W flags of a value, name no warning group (1.6.120)
     -W*) opts="$opts wopt($(q "${1#-W}"))," ;;   # A WARNING FLAG AS CLANG READS IT (1.6.119, 1.6.120, dr_wflags/3): -WNAME, -Wno-NAME, -Werror, -Werror=NAME, -Wno-error=NAME and a name that no group has, said
     -ferror-limit=*) case "${1#-ferror-limit=}" in (''|*[!0-9]*) echo "error: invalid integral value '${1#-ferror-limit=}' in '-ferror-limit ${1#-ferror-limit=}'" >&2; exit 1 ;; (*) opts="$opts error_limit(${1#-ferror-limit=})," ;; esac ;;   # the errors that a file says before clang's `too many errors emitted', 0 for all (1.6.169: it was accepted and did nothing)
-    -f*|-pedantic|-g*) ;;   # accepted for clang's sake
-    -*) echo "$me: error: unknown argument: '$1'" >&2; exit 1 ;;
-    *) inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1; [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && opts="$opts c_as_cpp($(q "$1")),"  ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;   # a .c input of C++'s command, clang++'s word (1.6.186)
+    -f*|-pedantic|--pedantic|-pedantic-errors|--pedantic-errors|-no-pedantic|--no-pedantic|-g*) ;;   # a -f flag is the driver's to read (1.6.214, dr_fflags/1): accepted where it changes nothing, refused where clang knows it not
+    -) # THE STANDARD INPUT (1.6.214): clang's `-', the text of a file named `<stdin>' whose quoted #includes are the working directory's
+      case "$curx" in (''|none) case "$opts" in (*preprocess,*) ;; (*) case " $* " in (*' -E '*) ;; (*) echo "$me: error: -E or -x required when input is from standard input" >&2; exit 1 ;; esac ;; esac ;; esac
+      sdin=$(mktemp -d "${TMPDIR:-/tmp}/cicilang-in.XXXXXX") || exit 1; trap 'rm -rf "$sdin"' EXIT; cat > "$sdin/<stdin>"
+      case "${CICILANG_LANG:-c}:$curx" in (cpp:*|*:c++*) _l=cpp ;; (*) _l=c ;; esac
+      inputs="$inputs $(q "$sdin/<stdin>"),"; opts="$opts as_lang($(q "$sdin/<stdin>"), $_l), shown($(q "$sdin/<stdin>"), '<stdin>'), quote_include('.')," ;;
+    -*) opts="$opts other($(q "$1"))," ;;   # the driver's to name (1.6.214, dr_other_words/1): clang's `unknown argument', or a flag of clang's that is not done
+    *) if [ -n "${CICILANG_FAT_IN:-}" ] && [ "$1" != "$CICILANG_FAT_IN" ]; then shift; continue; fi; [ -n "$fat" ] && _ins="$_ins$(sq "$1")"   # another input's run of a universal binary
+      case "$curx:$1" in (none:*|:*|*:*.c|*:*.h|*:*.cpp|*:*.cc|*:*.cxx|*:*.C|*:*.cppm|*:*.ccm|*:*.cxxm|*:*.ixx|*:*.mpp|*:*.hpp|*:*.hh|*:*.hxx|*:*.H|*:*.h++|*:*.hp|*:*.tcc) ;; (c++*) opts="$opts as_lang($(q "$1"), cpp)," ;; (c*) opts="$opts as_lang($(q "$1"), c)," ;; esac   # -x's language of a file whose name says none (1.6.214): `-x c /dev/null', `-x c++ part.inc'
+      inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1; [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && opts="$opts c_as_cpp($(q "$1")),"  ;; *.h) [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && [ "$curx" != 'c++-header' ] && opts="$opts h_as_cpp($(q "$1"))," ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;   # a .c input of C++'s command, clang++'s word (1.6.186)
   esac
   shift
 done
+if [ -n "$fat" ]; then
+  _k=""; case "$opts" in (*emit_llvm,*) _k=ir ;; (*assembly,*) _k=assembler ;; (*deps\(*print*) _k=dependencies ;; (*preprocess,*) _k=cpp-output ;; esac
+  [ -n "$_k" ] && { echo "$me: error: cannot use '$_k' output with multiple -arch options" >&2; exit 1; }
+  [ -n "$inputs" ] || { echo "$me: error: no input files" >&2; exit 1; }
+  _rc=0; eval "set -- $_ins"; for _f in "$@"; do [ -e "$_f" ] || { echo "$_f: error: no such file or directory" >&2; _rc=1; }; done; [ $_rc = 0 ] || exit 1
+  _t=$(mktemp -d "${TMPDIR:-/tmp}/cicilang-fat.XXXXXX") || exit 1; trap 'rm -rf "$_t"' EXIT; _rc=0
+  be32() { printf "\\$(printf '%03o' $(($1 >> 24 & 255)))\\$(printf '%03o' $(($1 >> 16 & 255)))\\$(printf '%03o' $(($1 >> 8 & 255)))\\$(printf '%03o' $(($1 & 255)))"; }
+  # the file $1 out of the slices $_t/ARCH.o, the arm64 family's after the others
+  fatjoin() { _o="$1"; _fs=""; _n=0; for _a in $_archs; do case "$_a" in (arm*) ;; (*) _fs="$_fs $_a"; _n=$((_n + 1)) ;; esac; done; for _a in $_archs; do case "$_a" in (arm*) _fs="$_fs $_a"; _n=$((_n + 1)) ;; esac; done
+    { be32 3405691582; be32 $_n; _at=$((8 + 20 * _n)); for _a in $_fs; do case "$_a" in (arm*) _al=14 ;; (*) _al=12 ;; esac; _at=$(((_at + (1 << _al) - 1) >> _al << _al)); _sz=$(wc -c < "$_t/$_a.o")
+        for _w in $(od -An -tu4 -j4 -N8 "$_t/$_a.o"); do be32 "$_w"; done; be32 $_at; be32 $_sz; be32 $_al; _at=$((_at + _sz)); done; } > "$_t/fat"
+    _at=$((8 + 20 * _n)); for _a in $_fs; do case "$_a" in (arm*) _al=14 ;; (*) _al=12 ;; esac; _to=$(((_at + (1 << _al) - 1) >> _al << _al)); head -c $((_to - _at)) /dev/zero >> "$_t/fat"; cat "$_t/$_a.o" >> "$_t/fat"; _at=$((_to + $(wc -c < "$_t/$_a.o"))); done
+    cat "$_t/fat" > "$_o"; }
+  case "$opts" in
+    (*syntax_only,*) eval "set -- $_ins"; for _f in "$@"; do for _a in $_archs; do ( eval "set -- $_fatv"; CICILANG_FAT_ARCH=$_a CICILANG_FAT_IN=$_f "$0" "$@" ) || _rc=1; done; done ;;
+    (*compile_only,*) eval "set -- $_ins"; for _f in "$@"; do _o="$out"; [ -n "$_o" ] || { _o="${_f##*/}"; _o="${_o%.*}.o"; }; _ok=1
+        for _a in $_archs; do ( eval "set -- $_fatv"; case " $_fatv " in (*" '-MF'"*) ;; (*" '-MD' "*|*" '-MMD' "*) set -- "$@" -MF "${_o%.*}.d" -MT "$_o" ;; esac; CICILANG_FAT_ARCH=$_a CICILANG_FAT_IN=$_f CICILANG_FAT_OUT="$_t/$_a.o" "$0" "$@" ) || { _rc=1; _ok=""; }; done
+        [ -n "$_ok" ] && fatjoin "$_o"; done ;;
+    (*) for _a in $_archs; do ( eval "set -- $_fatv"; CICILANG_FAT_ARCH=$_a CICILANG_FAT_OUT="$_t/$_a.o" "$0" "$@" ) || _rc=1; done; [ $_rc = 0 ] && { fatjoin "${out:-a.out}"; chmod +x "${out:-a.out}"; } ;;
+  esac
+  exit $_rc
+fi
+[ -n "${CICILANG_FAT_OUT:-}" ] && out="$CICILANG_FAT_OUT"
 # THE ENVIRONMENT'S DIRECTORIES (1.6.176; clang's driver addDirectoryList): $CPATH's an -I directory each, after the command's -I and
 # -F ones, and $C_INCLUDE_PATH's -- $CPLUS_INCLUDE_PATH's in C++ -- a system directory each, after -iframework's; an empty name is
 # the working directory, and an empty variable names none. Neither was read: a Mac's Homebrew <libintl.h>, which the CI's
@@ -292,6 +406,7 @@ if [ "${CICILANG_LANG:-c}" = cpp ]; then _lip="${CPLUS_INCLUDE_PATH:-}"; else _l
 langinc=""; [ -n "$_lip" ] && langinc=$(envdirs "$_lip" sys)
 opts="$opts$cpathd$wpb$sysinc$sysfw$sysfwr$langinc$wpa$aft"   # the -I and -F dirs, -iwithprefixbefore's, the system ones, -iframework's, -iframeworkwithsysroot's, then -iwithprefix's and -idirafter's, as clang (1.6.176)
 [ -n "$inputs" ] || { echo "$me: error: no input files" >&2; exit 1; }
+[ -n "$sdin" ] && [ -z "$out" ] && case "$opts" in (*preprocess,*|*syntax_only,*) ;; (*assembly,*emit_llvm,*|*emit_llvm,*assembly,*) out=./-.ll ;; (*emit_llvm,*) out=./-.bc ;; (*assembly,*) out=./-.s ;; (*compile_only,*) out=./-.o ;; esac   # clang's name of the standard input's output
 [ -n "$mgen" ] && [ -z "$mprint" ] && { echo "$me: error: option '-MG' requires '-M' or '-MM'" >&2; exit 1; }   # as clang's driver (1.6.183)
 # A LEVEL OF THE OTHER LANGUAGE IS REFUSED, as clang refuses it (0.257): `-std=c++20' over a C file, `-std=c17' in C++ -- each was
 # taken and ignored, and the file built at its language's default level
@@ -301,6 +416,7 @@ if [ -n "$stdarg" ]; then
 fi
 [ -n "$lvl" ] && opts="$opts $lvl"   # the last -std wins, as clang: its level and its mode (0.214)
 [ -n "$gdbg" ] && opts="$opts $gdbg"
+[ -n "$fl" ] && opts="$opts flags([${fl%,}]),"
 [ -n "$rtti" ] && opts="$opts $rtti"
 [ -n "$eh" ] && opts="$opts $eh"
 [ "$gdbg" = "debug," ] && [ -n "$dmac" ] && opts="$opts $dmac"
@@ -324,8 +440,8 @@ case "$store" in --embed*) mkdir -p "${KB%/*}"; kb_lock "$KB"; kb_prepare "$KB" 
 res=$("$C" $store query "use_module(library(cicilang)), ccl_drive($inputs, $opts)" 2>&1)
 # one pass over the answer: diagnostics on stderr, as clang; `cicilang: ...' and `unit(...)' lines on stdout
 case "$opts" in
-  *preprocess*) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: unknown |^error: unknown |^fatal error: too many / { print > "/dev/stderr"; next } /^cicilang: |^ +[0-9]+\. use_module|answer\(s\)\.$/ { next } { print }' ;;   # -E: the text itself
-  *) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: |^error: |^fatal error: too many / { print > "/dev/stderr"; next } /^cicilang: ok$/ { next } /^cicilang: |^unit\(/ { print }' ;;
+  *preprocess*) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: unknown |^error: unknown |^fatal error: too many |^    (struct|class|union) [^ ]+ -> / { print > "/dev/stderr"; next } /^cicilang: |^ +[0-9]+\. use_module|answer\(s\)\.$/ { next } { print }' ;;   # -E: the text itself
+  *) printf '%s\n' "$res" | awk '/: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: |^error: |^fatal error: too many |^    (struct|class|union) [^ ]+ -> / { print > "/dev/stderr"; next } /^cicilang: ok$/ { next } /^cicilang: |^unit\(/ { print }' ;;
 esac
 # THE VERDICT IS THE DRIVER'S OWN LINE (0.302): a line that ends with it, and no line of cocolog's ERROR report, whose
 # trace lists the goals that were left to run -- `write('cicilang: ok')' among them, so an error raised past the inputs

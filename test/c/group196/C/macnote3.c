@@ -1,0 +1,10 @@
+#define CC(x) __attribute__((x))
+#define W(x) x
+#define N noretrun
+W(CC(noretrun) void f(void);)
+W(CC(N) void f2(void);)
+W(W(CC(noretrun)) void f3(void);)
+CC(noretrun) void f4(void);
+W(CC(cold) int x;)
+W(__attribute__((noretrun)) void f5(void);)
+W(CC(nosuchname_q) void f6(void);)
