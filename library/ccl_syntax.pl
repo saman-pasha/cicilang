@@ -1315,6 +1315,8 @@ ccl_cpp_effect(E) :- compound(E), \+ is_list(E), functor(E, K, A), \+ memberchk(
     ;   memberchk(K-A, [assign-3, preinc-1, predec-1, postinc-1, postdec-1]), ( K == assign -> arg(2, E, X) ; arg(1, E, X) ), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_resolve_type(T0, T), ir_us_scalar(T) ), _, fail) -> true
     ;   E =.. [_|As], member(B, As), ( is_list(B) -> member(C, B), ccl_cpp_effect(C) ; ccl_cpp_effect(B) ) ), !.
 ccl_cpp_effect(item(_, V)) :- ccl_cpp_effect(V).
+%% typeid's operand is evaluated where it is a glvalue of a polymorphic class ([expr.typeid]/3): one of a class is the desugaring's to say (1.6.214, cpp_expr/3's typeid)
+ccl_typeid_class(E) :- catch(( ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0), ccl_resolve_type(T0, T) ), _, fail), T \= ptr(_, _), \+ ccl_is_arith(T), !.
 ccl_cpp_unknown_in(E) :- ck_sub_term(X, E), compound(X), X = id(N), atom(N), \+ ( catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, \+ ccl_dependent_type(T0) ), !.
 %% C++'S DEPRECATED TYPEDEF, ALIAS, CLASS, ENUMERATION, ENUMERATOR AND MEMBER (1.6.196; [dcl.attr.deprecated], GCC's `deprecated'): each use is clang++'s `'old_t' is deprecated: use
 %% new' with the note `'old_t' has been explicitly marked deprecated here'. A file's tokens are scanned once, before they are parsed (ccl_cdep_scan/1), where one of them is the
@@ -8244,7 +8246,7 @@ ccl_primary_(p, '[', lambda(Caps4, Ps, Ret, Body)) --> ccl_cpp, !, ccl_line(LL),
     { ccl_lambda_reqs([R1, R2], Caps1, Caps2), append(Caps2, Ms, Caps3a), ( LV == true -> append(Caps3a, [lvariadic], Caps3) ; Caps3 = Caps3a ), append(Caps3, [At], Caps4) },               % `mutable' after the captures (0.117), its ellipsis `lvariadic' (1.6.58), its place last (0.236)
     ccl_push_scope, { ccl_declare_params(Ps), ccl_notes_mark(NM) }, ccl_compound(Env, Body), ccl_pop_scope, { ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body) }.
 ccl_primary_(kw, typeid, typeid(X)) --> ccl_cpp, !, ccl_kw(typeid), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { Env = genv },   % RTTI's operator, which shared_ptr's __get_deleter compares: read as its own node and refused by name where a program writes one (nothing here emits a type_info)
-    ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E, ccl_uneval_cpp(E, L, S0) } ), ccl_p(')').
+    ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E, ( ccl_typeid_class(E) -> true ; ccl_uneval_cpp(E, L, S0) ) } ), ccl_p(')').
 ccl_primary_(id, N, E) --> ccl_typed_call_ahead(N), !, [tok(id, N, L)], { ccl_far(L) },
     ccl_targs(genv, Ts), ccl_macro_args(N, 1, As), { ccl_typed_call(N, Ts, As, L, E) }.
 ccl_primary_(id, N, E) --> ccl_typed_name_ahead(N), [tok(id, N, L)], { ccl_far(L) }, ccl_targs(genv, Ts), ccl_typed_name_args(As),

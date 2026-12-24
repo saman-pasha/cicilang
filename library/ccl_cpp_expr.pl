@@ -5,8 +5,9 @@
 
 cpp_expr(_, typeid(type(T0)), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_type(T0, T), cpp_rtti_of_type(T, E).
 cpp_expr(Ctx, typeid(id(N)), E) :- atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_typedef_of(N, _), _, fail), !, cpp_expr(Ctx, typeid(type(base([], [typedef(N)]))), E).   % a library header's typedef, which the reader took for an object (1.6.196): `typeid(div_t)' was `typeid_of(id(div_t))'
-cpp_expr(Ctx, typeid(X), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_expr(Ctx, X, X1),
-    (   cpp_class_of_type_of(X1, C), cpp_polymorphic(C) -> E = rtti_dyn(X1)            % a polymorphic object: its DYNAMIC type, through its table's prefix
+cpp_expr(Ctx, typeid(X), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_unevaluated(cpp_expr(Ctx, X, X1)),   % unevaluated ([expr.typeid]/4; 1.6.214): `typeid(f(S(1)))' destroyed at the statement's end an S that nothing had made, with no word
+    (   cpp_class_of_type_of(X1, C), cpp_polymorphic(C), ( cpp_lvalue(X1) -> true ; cpp_xvalue_object(X1) ) -> ( ck_sub_term(S, X1), nonvar(S), ( S = call(_, _) ; S = assign(_, _, _) ; S = preinc(_) ; S = predec(_) ; S = postinc(_) ; S = postdec(_) ), \+ cpp_warn_fn(_) -> cpp_warn(typeid_effects) ; true ), cpp_expr(Ctx, X, X2), E = rtti_dyn(X2)            % ... but a glvalue of a polymorphic class: its DYNAMIC type, through its table's prefix
+    ;   nb_getval('$cpp_in_lib', no), ccl_typeid_class(X1), ccl_cpp_effect(X), \+ cpp_warn_fn(_), cpp_warn(uneval_side(none, none, none)), fail
     ;   X1 == nullptr -> E = rtti(ext('_ZTIDn'))   % `nullptr' is a std::nullptr_t (0.180)
     ;   ccl_type_of(X1, T), T \== unknown -> cpp_rtti_of_type(T, E)
     ;   cpp_refuse(0, typeid_of(X)) ).
@@ -155,6 +156,7 @@ cpp_expr(Ctx, sizeof(X), E) :- ( cpp_static_body_now(Ctx) ; cpp_closure_uncaptur
 cpp_expr(_, sizeof(scoped(Path, N)), sizeof_type(T)) :- atom(N), \+ memberchk(nonclass(_), Path), catch(cpp_scope_class(Path, C), _, fail), catch(cpp_class_typedef(C, N, _), _, fail), !,   % `sizeof(C::type)' OF A MEMBER TYPE IS A TYPE'S SIZE ([expr.sizeof]/1; 0.201): `sizeof(decltype(v)::value_type)' was the size of a static `vector.int.allocator.int.value_type' that is no object
     cpp_type(base([], [typedef(scoped(Path, N))]), T).
 cpp_expr(Ctx, sizeof(scoped(Path, N)), sizeof(X)) :- atom(N), \+ memberchk(nonclass(_), Path), catch(cpp_scope_class(Path, C), _, fail), atom(C), catch(cpp_data_member(C, N, _), _, fail), !, cpp_unevaluated(cpp_expr(Ctx, scoped(Path, N), X)).   % `sizeof(S::a)' OF A DATA MEMBER, unevaluated (1.6.31; [expr.prim.id.general]/4): typed through a null S where no object is at hand -- it was `undeclared('S.a')'
+cpp_expr(Ctx, sizeof(X), E) :- \+ cpp_uneval_now, \+ \+ ( ck_sub_term(S, X), nonvar(S), S = call(_, _) ), !, cpp_unevaluated(cpp_expr(Ctx, sizeof(X), E)).   % ... AND A CALL'S (1.6.214; [expr.context]/1): `if (sizeof(f(S(1))) == 4 && g(S(9)) == 9)' destroyed at its end an S that nothing had made, with no word
 cpp_expr(_, scoped(Path, N), _) :- memberchk(nonclass(A), Path), !, cpp_refuse(0, no_member(A, N)).   % `_Tp::value' with _Tp a scalar: no members (cpp_subst_path)
 cpp_expr(_, scoped(Path, N), id(K)) :- atom(N), cpp_ns_key(Path, N, K), K \== N, ccl_enum_value(K, _), !.   % `n2::x', an enumerator two namespaces declare: its key (cpp_qualify_enum, 0.127)
 cpp_expr(Ctx, scoped(Path, N), E) :- atom(N), cpp_enumerator(Ctx, Path, N, V), !, ( ( cpp_enum_path_tag(Ctx, Path, Tag) -> true ; cpp_ns_enum_tag(Path, N, _, Tag) -> true ; cpp_hdr_enum_tag(Path, N, Tag) ) -> E = cast(base([], [typedef(Tag)]), int(V)) ; E = int(V) ).   % ... OF ITS ENUM'S TYPE (0.127): a bare `int(V)', `k(Fruit::Pear)' chose `k(long)' over `k(Fruit)', and a template deduced an int   % A QUALIFIED ENUMERATOR IS ITS VALUE WHATEVER A LOCAL IS NAMED (0.94): `Kind::ptr' asks the enumerators' table directly, since flattened to `id(ptr)' it would meet the local that now shadows the bare name
@@ -2553,7 +2555,7 @@ cpp_cand_arg_word(lose(_, Q, N), PT, A, ref_drops_bind(XS, AS, Q, N)) :- ccl_unr
 %% words of several, each a note
 cpp_passing(C, M, Ps, As, W00, W) :- ( cpp_misfit_nth(Ps, As, 1, I), findall(PsR, ( cpp_class_method(C, M, _, _, PsR, _), length(PsR, NR), length(Ps, NR) ), [PsW]), nth1(I, PsW, PW), cpp_param_type_of(PW, PT), cpp_passing_type(W00, D, D1, W0), cpp_src_shown(PT, C, D, D1) -> true ; W0 = W00 ),   % the parameter's type as the member writes it (1.6.214)
     (   cpp_misfit_param(Ps, As, P, A), cpp_member_line(C, M, L) -> P =.. [param, _, N|_], ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ),
-        ( A = init(_) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),   % clang++ says it twice of a value in braces
+        ( A = init(_), \+ W0 = with_notes(ref_member_uninit(_), _) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),   % clang++ says it twice of a value in braces
         ( W0 = with_notes(W1, Ns) -> append(Ns, Ns2, Ns1), W = with_notes(W1, Ns1) ; W = with_notes(W0, Ns2) )
     ;   W = W0 ).
 cpp_passing_type(param_mismatch(D, K, A), D, D1, param_mismatch(D1, K, A)).

@@ -10344,22 +10344,23 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   X())`, `static int m(X x = X())`, `int m(X x = X{})` and `S(X x = X())` over `X() = delete`, `call to deleted
   constructor of 'X'`. `test/cpp/defpart_*.cpp`, `test/cpp/run/defaultkept.cpp`. (1.6.62, 1.6.65)
 - **A BRACED LIST THAT GIVES AN AGGREGATE'S REFERENCE MEMBER NO ITEM IS REFUSED** (1.6.62; [dcl.init.aggr]/5, /11;
-  `cpp_agg_ref_fault/3` in `cpp_default_ctor_fault/3`'s second clause, `cpp_agg_ref_walk/4` over
-  `cpp_agg_elide_take/5`): a member with no item and no default member initializer is initialized from the empty list,
+  `cpp_agg_ref_fault/3` in `cpp_default_ctor_fault/3`'s second clause, `cpp_agg_ref_walk/5` over
+  `cpp_agg_elide_take/6`): a member with no item and no default member initializer is initialized from the empty list,
   and no list initializes a reference of nothing -- `Y y{};`, `Y y = {};`, a global's `Y g{};`, `Y{}`, `new Y{}`,
   `return Y{};` and `return {};` over `struct Y { int &r; }`, `Z z{1}`, `Z z{1, {}}`, `Z z{}` and `new Z{1}` over
   `struct Z { int a; Y y; }`, and `Y a[2] = {};`, an array's elements past its items, are clang++'s `reference member of
   type 'int &' uninitialized`, the type as it names it. The walk takes a plain struct and a registered aggregate class
   at the level with no base, a member's own braces, and a member of no item as its empty list, by its whole default
   construction since 1.6.65; a list with a designator is not asked. ITS ELIDED BRACES ARE FOLLOWED (1.6.65;
-  [dcl.init.aggr]/16; `cpp_elides_into/4`): an aggregate member given an item with no braces of its own, no class's
+  [dcl.init.aggr]/16; `cpp_elides_into/5`): an aggregate member given an item with no braces of its own, no class's
   value, takes as many items as its own members take -- `O o = { 1 };` over `struct O { R a; }` and `struct R { int k;
   int &r; }`, where the walk ended at `a` and it built. A BRACED LIST FOR A PARAMETER is asked so too (1.6.65; a clause
   of `cpp_type_misfit_pair/2` and of `cpp_arg_misfit_word/3`): `h({})` of `int h(R)` over a reference member or over a
   member whose default constructor is deleted is clang++'s `no matching function for call to 'h'`, and of a member
   function the list's own words, `reference member of type 'int &' uninitialized`; each built. Each built, the
-  reference's slot zero. `test/cpp/refmember_*.cpp`, eleven forms; `test/cpp/defpart_brace*.cpp`, `defpart_elided.cpp`.
-  (1.6.62, 1.6.65)
+  reference's slot zero. clang++'s notes of it follow (1.6.214), `uninitialized reference member is here` and, of a member or
+  an element that no item names, `in implicit initialization of field 'q' with omitted initializer` (`aggnote1.cpp`).
+  `test/cpp/refmember_*.cpp`, eleven forms; `test/cpp/defpart_brace*.cpp`, `defpart_elided.cpp`. (1.6.62, 1.6.65)
 - **A DEFAULT MEMBER INITIALIZER IS REFUSED AT ITS LINE, AND A CONSTRUCTION THAT NO CONSTRUCTOR TAKES IN CLANG++'S
   WORDS** (1.6.65, reader 227, lowering 231): the reader keeps a default member initializer's line beside it in the
   program's code, `dmi_line(N, L)` (`ccl_dmi_items/4`), the class's registration as `'$cpp_dmi_line'/3`, and a member
@@ -12377,6 +12378,23 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 
 ### Constrained parameters and constrained `auto`
 
+- AN UNEVALUATED OPERAND ASKS A CALL'S TYPE, NEVER ITS CALLEE'S BODY (1.6.214; [temp.inst]/5, [expr.context]/1;
+  `cpp_typed_only/3`, `cpp_lazy_typed/4`): a function template's, a member template's and a lazy member's instance
+  that the operand itself asks, of a result that its body does not deduce, keeps its declared type where its body
+  cannot be made, and is not noted made: a use that is evaluated makes it and says its error, whose note has that
+  use's line. The body's failure made the operand ill-formed: `std::__has_construct_v<std::allocator<N>, N *>` was
+  false over an N with no default constructor, so another candidate was chosen, with no word, and `decltype(f(N(1)))
+  b;` was refused. What such an operand alone asked is no definition of the unit: the instances of the program's
+  templates that its walk made are noted (`'$cpp_unev'/1`), and each that no evaluated ask and no item of the unit
+  names is its declaration at the unit's end (`cpp_unev_units/2`), where the lowering of its body refused the program.
+  Fixtures `uneval1.cpp` to `uneval4.cpp`, `uneval6.cpp`. (1.6.214)
+- A CALL UNDER `sizeof` AND `typeid`'S OPERAND ARE WALKED UNEVALUATED (1.6.214; [expr.sizeof]/1, [expr.typeid]/3, /4;
+  a clause of `cpp_expr/3` each): `if (sizeof(f(S(1))) == 4 && ...)` and `typeid(f(S(1))).name()` destroyed at the
+  statement's end an S that nothing had made, with no word. typeid's operand is evaluated where it is a glvalue of a
+  polymorphic class alone: a prvalue's type is its static one. clang++'s two words of it, `expression with side
+  effects will be evaluated despite being used as an operand to 'typeid'` and `... has no effect in an unevaluated
+  context`, are the reader's for a scalar (`ccl_typeid_class/1`) and the desugaring's for a class. Fixtures
+  `uneval5.cpp`, `uneval7.cpp` to `uneval9.cpp`. (1.6.214)
 - The reader turns `template <Concept T>` into a `requires` entry and joins a head's entries into ONE, last
   (`ccl_tparam_c`, `ccl_gather_requires`). (0.84)
 - An abbreviated template's constraints (`Number auto x`) become ONE `requires` entry, last and conjoined
