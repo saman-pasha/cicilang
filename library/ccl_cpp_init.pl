@@ -581,7 +581,7 @@ cpp_agg_constant(C, init(Items0), init(Items)) :-
     cpp_aggregate_class(C), cpp_class_l(C, cls(none, Data0, _, Defs, _)), ccl_initialized_members(Data0, Data),   % an unnamed bit-field takes no item (1.6.196; [class.bit]/2)
     length(Items0, NI), length(Data, ND), NI =< ND,   % more items than members is BRACE ELISION, the lowering's (ir_gelide)
     \+ ( member(member(_, N, _), Data), sub_atom(N, 0, 1, _, '$') ),
-    findall(item(Ds0, V2), ( member(item(Ds0, V0), Items0), cpp_paren_values([V0], [V2]) ), Items00), cpp_agg_slots(Items00, Data, 0, [], Slots), cpp_agg_fill(Data, 0, Slots, C, Defs, Items).   % a parenthesized value is its value (1.6.196)
+    findall(item(Ds0, V2), ( member(item(Ds0, V0), Items0), cpp_paren_values([V0], [V2]) ), Items00), cpp_agg_slots(Items00, Data, 0, [], Slots), cpp_agg_fill(Data, 0, Slots, C, Defs, [], Items).   % a parenthesized value is its value (1.6.196)
 cpp_agg_slots([], _, _, S, S).
 cpp_agg_slots([item(Ds, V)|Is], Data, I0, S0, S) :-
     (   ( Ds == [] ; Ds == none ) -> I = I0, V1 = V
@@ -594,14 +594,27 @@ cpp_agg_slots([item(Ds, V)|Is], Data, I0, S0, S) :-
 %% had stored the whole `__std' into the union's bytes as a conversion LLVM refused.
 cpp_anon_member(A) :- atom(A), atom_concat('$anon', _, A).
 cpp_anon_field(UT, F, FT) :- ccl_members_of(UT, Ms), memberchk(member(FT, F, _), Ms).
-cpp_agg_fill([], _, _, _, _, []).
-cpp_agg_fill([member(MT, N, _)|Ds], I, Slots, C, Defs, [item([], V)|Is]) :-
+cpp_agg_fill([], _, _, _, _, _, []).
+cpp_agg_fill([member(MT, N, _)|Ds], I, Slots, C, Defs, Ks, [item([], V)|Is]) :-
     (   memberchk(I-V0, Slots) -> G = yes(V0)
-    ;   memberchk(N-D, Defs) -> once(cpp_in_class(C, cpp_agg_default(C, D, D1))), G = yes(D1)
+    ;   memberchk(N-D, Defs) -> once(cpp_in_class(C, cpp_agg_default(C, D, D0))), cpp_dmi_known(D0, Ks, D1), G = yes(D1)
     ;   G = no ),
-    cpp_agg_member(MT, G, V), I1 is I + 1, cpp_agg_fill(Ds, I1, Slots, C, Defs, Is).
+    cpp_agg_member(MT, G, V), I1 is I + 1, cpp_agg_fill(Ds, I1, Slots, C, Defs, [k(N, MT, V)|Ks], Is).
+%% ... A DEFAULT THAT NAMES A MEMBER BEFORE IT TAKES THAT MEMBER'S ITEM (1.6.214; [class.mem.general]/12, [dcl.init.aggr]/6): `struct A { int a = 1; int b = a * 2; }; A
+%% g{100};' at file scope gave b, and every default after it, zero, with no word. One of a member that is no scalar is the run time's
+cpp_dmi_known(X, _, X) :- \+ compound(X), !, X \== this.
+cpp_dmi_known(id(this), _, _) :- !, fail.
+cpp_dmi_known(arrow(P, N), Ks, X) :- ( P == this ; P == id(this) ), !, member(k(N0, T, V), Ks), N0 == N, !, catch(cpp_braced_scalar_type(T), _, fail), ( V = init([]) -> X = cast(T, int(0)) ; V \= init(_), X = cast(T, V) ).
+cpp_dmi_known(X0, Ks, X) :- X0 =.. [F|As0], cpp_dmi_knowns(As0, Ks, As), X =.. [F|As].
+cpp_dmi_knowns([], _, []).
+cpp_dmi_knowns([A0|As0], Ks, [A|As]) :- cpp_dmi_known(A0, Ks, A), cpp_dmi_knowns(As0, Ks, As).
 cpp_agg_default(C, init(Items), init(Items1)) :- !, findall(item(Ds, V1), ( member(item(Ds, V0), Items), once(cpp_agg_default(C, V0, V1)) ), Items1).
+cpp_agg_default(C, E0, E) :- compound(E0), \+ cpp_plain_default(E0), nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), !, cpp_with_this(C, cpp_expr(C, E0, E)).
 cpp_agg_default(C, E0, E) :- cpp_expr(C, E0, E).
+%% ... `this' DECLARED WHILE A DEFAULT IS WALKED (1.6.214; [expr.prim.this]/2): `struct S { P p; int k = p.sz(); }; S s{};' called a member function of no class,
+%% `no member named 'sz' in 'P'', and in a member function of another class `this' was that class's. What the walk declares stays the statement's
+cpp_with_this(C, G) :- ccl_scope_push, ccl_declare(this, ptr([], base([], [typedef(C)]))),
+    ( catch(G, E, ( ccl_scope_pop, throw(E) )) -> ccl_locals([Es|_]), ccl_scope_pop, forall(( member(N-T, Es), N \== this ), ccl_declare(N, T)) ; ccl_scope_pop, fail ).
 cpp_agg_member(MT, G, V) :- cpp_class_of_type(MT, MC), !,
     ( G = yes(init(Sub)) -> cpp_agg_constant(MC, init(Sub), V) ; G == no -> cpp_agg_constant(MC, init([]), V) ).
 cpp_agg_member(MT, _, _) :- ccl_resolve_type(MT, arr(_, ET)), cpp_class_of_type(ET, _), !, fail.   % an array of objects: each element its own road
@@ -753,7 +766,7 @@ cpp_static_late_items(L, C, N, Name, T, declaration(L, linkonce, T, [var(Name, T
     cpp_in_class(C, cpp_with_access_scope(C, cpp_expr(C, E, E1))), cpp_dynamic_scalars(L, C, linkonce, T, [var(Name, T, E)], [var(Name, T, E1)], [var(_, _, I)]).
 %% A STATIC DATA MEMBER THAT IS AN ARRAY OF A CLASS WITH CONSTRUCTORS (1.6.214; [dcl.init.aggr]/4, [class.static.data]/3): each item is its element's
 %% argument, as a global's is, in the class's scope and with its access -- `const S H::u[2] = {8, 9};', `S Q<T>::a[2] = {7, 8};', `static inline S w[2] = {3, 4};'
-cpp_static_elem_items(C, N, T, I) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, I), I = init([_|_]), catch(( ccl_resolve_type(T, arr(_, _)), cpp_elem_class(T, EC) ), _, fail), cpp_has_ctors(EC).
+cpp_static_elem_items(C, N, T, I) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, I), I = init(_), ( catch(( ccl_resolve_type(T, arr(_, _)), cpp_elem_class(T, EC) ), _, fail), cpp_has_ctors(EC) -> I = init([_|_]) ; catch(cpp_in_class(C, cpp_fill_late(T, I)), _, fail) ).
 cpp_static_elems(L, Sto, B, C, Name, T, I, Out) :- nb_setval('$cpp_ginit_class', C),
     (   catch(cpp_in_class(C, cpp_with_access_scope(C, cpp_global_decl(L, Sto, B, [var(Name, T, I)], Out))), E, ( nb_setval('$cpp_ginit_class', none), throw(E) )) -> nb_setval('$cpp_ginit_class', none)
     ;   nb_setval('$cpp_ginit_class', none), fail ).

@@ -10659,6 +10659,7 @@ ir_float_builtin('__builtin_nansl', '0x7FF4000000000000', base([], [long, double
 %% floating constants is its 0 or 1, in an arithmetic expression too, and the rest is the older folds' (ir_gfold/2)
 ir_gconst(E0, T, C) :- compound(E0), ir_gfold(E0, E), !, ir_gconst(E, T, C).
 ir_gconst(E, T, 1) :- nonvar(T), compound(E), ir_is_bool(T), ir_gaddr_true(E), !.
+ir_gconst(E, T, C) :- nonvar(T), compound(E), E \= init(_), ir_is_bool(T), ir_gtruth(E, C), !.   % A TRUTH VALUE'S CONSTANT IS 1 OR 0 (1.6.214; C17 6.3.1.2/1, [conv.bool]): `_Bool b = 5;' and `bool t[2] = {5, 0};' at file scope or static held 5, with no word
 ir_gconst(E, T, C) :- compound(E), nonvar(T), ccl_lang(cpp), ir_gup_offset(E, T, K), ir_gaddr(E, Ref, Off), !, Off1 is Off + K, ir_gaddr_text(Ref, Off1, C).   % A DERIVED CLASS'S ADDRESS FOR A POINTER TO A BASE is the base sub-object's (1.6.214; [conv.ptr]/3): `B2 *p = &d;' at file scope over `struct D : B1, B2' held d's own address, and `p->j' read B1's member, with no word
 ir_gconst(init([item([], E)]), T, Text) :- ccl_is_complex(T), !, ir_gconst(E, T, Text).   % `float _Complex g = {1}' (1.6.196)
 ir_gconst(E, T, Text) :- ccl_is_complex(T), !, ccl_complex_real(T, RT), ir_type(RT, EL),                          % a complex global's constant: `{ double R, double I }' (0.100)
@@ -10772,6 +10773,8 @@ ir_gconst(E, _, _) :- ir_ginit_undeclared(E, N), !, ( nb_getval('$ir_fn', file),
 %% declaration's line, a global's or a static local's, the declaration's own warnings said after it, as clang says them
 %% ('$ir_late_warns'); it was `not lowered yet: global_init(...)' at no line
 ir_gconst(E, _, _) :- ir_gconst_refuse(E).
+%% ... of a constant, an integer's or a floating one's
+ir_gtruth(E, C) :- ( catch(( ccl_type_of(E, T), ir_fp_global(T, _) ), _, fail) -> catch(ir_fp_value(E, V), _, fail), number(V) ; catch(ccl_const_eval(E, V), _, fail) ), ( V == big('0') -> C = 0 ; number(V), V =:= 0 -> C = 0 ; C = 1 ).
 %% ... the offset of the base that T points at in the class whose object's address E is
 ir_gup_offset(E, T, K) :- E \= init(_), ir_class_pointee(T, A), catch(ccl_type_of(E, ET0), _, fail), ccl_resolve_type(ET0, ET), ( ET = ptr(_, Q) ; ET = arr(_, Q) ), !, ccl_resolve_type(Q, base(_, [struct(D, _)])), atom(D), D \== A, ir_down_offset(D, A, K), K > 0.
 ir_gconst_refuse(E) :- ccl_lang(c), E \= init(_), ir_gnot_constant(E), !,
@@ -11159,7 +11162,7 @@ ir_digits([C|Cs], [C|Ds]) :- C >= 0'0, C =< 0'9, !, ir_digits(Cs, Ds).
 ir_digits(_, []).
 ir_gpack([], _, Acc, Acc).
 ir_gpack([m(N, _, MT, bf(_, Off, W, Sg))|Ms], Vals, Acc, Packed) :-
-    ( memberchk(N-V, Vals) -> ir_gbit_value(V, I), ( catch(ccl_type_of(V, VT), _, fail) -> ( nth0(Pos, Vals, N-V0), V0 == V -> true ; Pos = none ), ir_with_flag('$ir_bf_name', item(N, Pos), ir_bitfield_warn(bf(x, x, x, W, Sg), MT, V, VT)) ; true ) ; I = 0 ), ccl_w_wrap(I, W, false, Bits),   % exact at any width (0.155)
+    ( memberchk(N-V, Vals) -> ir_gbit_value(V, I0), ( I0 \== 0, ir_is_bool(MT) -> I = 1 ; I = I0 ), ( catch(ccl_type_of(V, VT), _, fail) -> ( nth0(Pos, Vals, N-V0), V0 == V -> true ; Pos = none ), ir_with_flag('$ir_bf_name', item(N, Pos), ir_bitfield_warn(bf(x, x, x, W, Sg), MT, V, VT)) ; true ) ; I = 0 ), ccl_w_wrap(I, W, false, Bits),   % exact at any width (0.155)
     ccl_w_shl(Bits, Off, At), ccl_w_bit(or, Acc, At, Acc1), ir_gpack(Ms, Vals, Acc1, Packed).
 %% a bitfield's value in a global's constant: a HOLE between two designators is `init([])', the type's zero (ccl_init_norm),
 %% and a braced scalar is its one item -- `.a = 1, .c = 1' over `int a : 1, b : 1, c : 1' met `case(init([]))' (0.112)

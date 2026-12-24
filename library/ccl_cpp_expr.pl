@@ -2483,13 +2483,23 @@ cpp_adl_own_key(Ctx, F, As, K) :- cpp_bare_name(F, N), catch('$cpp_ns_libkeyed'(
 cpp_adl_joined(F, As, K, Ps) :- length(As, N),
     findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_adl_key(CP, F, K0), K0 \== F ; catch('$cpp_using_join'(F, K0), _, fail) ), Ks0), sort(Ks0, Ks), Ks \== [],   % ... and a using-declaration's key (1.6.71)
     findall(K1-Ps0, ( member(K1, [F|Ks]), catch(cpp_fn_ready(K1), _, fail), '$cpp_fn'(K1, _, Ps0, _, O), \+ cpp_fn_hidden(K1, O, As), \+ cpp_blk_hidden(K1, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), KCs),
-    findall(Ps0, member(_-Ps0, KCs), Cands), Cands \== [], cpp_joined_tie(F, KCs, As), cpp_pick(Cands, As, Ps), memberchk(K-Ps, KCs), K \== F.
+    findall(Ps0, member(_-Ps0, KCs), Cands), Cands \== [], cpp_joined_tie(F, KCs, As), cpp_pick(Cands, As, Ps), memberchk(K-Ps, KCs), K \== F,
+    \+ ( nb_getval('$cpp_in_lib', no), \+ \+ catch(cpp_template(F, _, _), _, fail), cpp_exact_count(Ps, N, none, Ps1), \+ cpp_exact_params(Ps1, As), cpp_held_quietly(F, As, [_|_]) ).   % ... the file's template that deduces the arguments is better than one that converts them (1.6.214)
 %% ... A FUNCTION TEMPLATE OF THE ARGUMENT'S NAMESPACE JOINS THE ORDINARY PLAIN ONES (1.6.196; [over.match.best]/2: a template's exact instance is
 %% better than a plain function that converts): `q(n::a)' beside the file's `int q(int)' and `n::q<T>(T)' called the file's, 90 for 9, with
 %% no word. Asked in the program's code where the bare name has no template and no plain candidate takes the arguments exactly
 cpp_adl_joined_tmpl(F, As, K) :- nb_getval('$cpp_in_lib', no), \+ catch(cpp_template(F, _, _), _, fail), length(As, N),
     findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_ns_key(CP, F, K0), K0 \== F ), Ks0), sort(Ks0, Ks), member(K, Ks), catch(cpp_template(K, _, _), _, fail),
     \+ ( member(K1, [F|Ks]), '$cpp_fn'(K1, _, Ps0, _, _), cpp_exact_count(Ps0, N, none, Ps1), cpp_exact_params(Ps1, As) ), !.
+%% ... AND WHERE THE BARE NAME HAS A TEMPLATE TOO, THE TWO SETS ARE RANKED AS ONE (1.6.214; [over.match.best]/2.5): `gen(p)' of an `N::P' beside the file's
+%% `template <class T> int gen(T *)' was `no matching function', and N's `f(const Box<T> &)' lost to the file's `f(const T &)', with no word
+cpp_adl_joined_tmpl(F, As, K) :- nb_getval('$cpp_in_lib', no), \+ \+ catch(cpp_template(F, _, _), _, fail), \+ cpp_lib_origin(F, yes), length(As, N),
+    findall(K0, ( member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_path(C, CP), CP \== [], cpp_adl_key(CP, F, K0), K0 \== F, \+ \+ catch(cpp_template(K0, _, _), _, fail) ), Ks0), sort(Ks0, Ks), Ks \== [],
+    \+ ( member(K1, [F|Ks]), '$cpp_fn'(K1, _, Ps0, _, _), cpp_exact_count(Ps0, N, none, Ps1), cpp_exact_params(Ps1, As) ),
+    findall(N1-H1, ( member(N1, [F|Ks]), cpp_held_quietly(N1, As, Hs), member(H1, Hs) ), NHs), findall(H1, member(_-H1, NHs), Hs0), Hs0 \== [],
+    cpp_fewest_conversions(Hs0, Hs1), cpp_defined_first(Hs1, Hs2), cpp_most_special_fn(Hs2, Hs2, H), member(K2-H3, NHs), H3 == H, !, K2 \== F, K = K2.
+cpp_held_quietly(F, As, Hs) :- cpp_fn_candidates(F, Cs), length(Cs, NC), ( nb_current('$cpp_first_refusal', W) -> true ; W = none ), nb_setval('$cpp_first_refusal', none),
+    ( catch(cpp_holding_set(F, [], As, Cs, NC, Hs0), _, fail) -> Hs = Hs0 ; Hs = [] ), nb_setval('$cpp_first_refusal', W).
 %% ... AND TWO OF THE JOINED SET THAT TAKE THE ARGUMENTS EXACTLY AND RANK ALIKE ARE AMBIGUOUS (1.6.72; [over.ics.rank]/3.2, the
 %% exact overloads' ties of 1.6.52 over one name's keys): `using N::f;' beside the file's `f(int &)', `N::f(int)' and an lvalue
 %% `int', took the file's, where clang++ says `call to 'f' is ambiguous'

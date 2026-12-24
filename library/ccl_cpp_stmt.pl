@@ -1407,9 +1407,9 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces) :-
 %% `__cxa_atexit' (the destructor itself the callback, the object its argument), and `__cxa_guard_release' marks it
 %% done. Before, the static took the plain road and the lowering met an initializer that is no constant.
 cpp_decl_pieces(Ctx, L, static, B, [var(N, T0, I)|Vs], Pieces) :-
-    atom(N), cpp_type(T0, T), cpp_class_of_type(T, C), ( cpp_has_ctors(C), ( I \== none ; \+ cpp_trivial_default(C) ) -> true ; cpp_dtor(C, _), ( I == none ; I = init(_) ), \+ cpp_lib_class(C) ), !,   % ... and one of a class with a destructor that no constructor makes (1.6.172): `static Dt sd = {6};' and `static Dt sz;' registered no destructor
+    atom(N), cpp_type(T0, T), cpp_class_of_type(T, C), ( cpp_has_ctors(C), ( I \== none ; \+ cpp_trivial_default(C) ) -> true ; cpp_dtor(C, _), ( I == none ; I = init(_) ), \+ cpp_lib_class(C) -> true ; I = init(_), \+ ( B = base(QB, _), memberchk(constexpr, QB) ), catch(cpp_fill_late(T, I), _, fail) ), !,   % an aggregate whose defaults the run time makes (1.6.214, cpp_fill_late/2) ... and one of a class with a destructor that no constructor makes (1.6.172): `static Dt sd = {6};' and `static Dt sz;' registered no destructor
     ccl_declare(N, T),
-    (   cpp_fold_quietly(T, C, I, IV), \+ ( nonvar(IV), IV = init(_), \+ cpp_has_ctors(C), cpp_runtime_init(IV) )   % ... items that the run time makes are no constant (1.6.196): `static S c{h()};' was `global_init(call(...))'
+    (   cpp_fold_quietly(T, C, I, IV), \+ ( nonvar(IV), IV = init(_), ( \+ cpp_has_ctors(C) ; cpp_aggregate_class(C) ), cpp_runtime_items(none, T, IV) )   % ... items that the run time makes are no constant (1.6.196): `static S c{h()};' was `global_init(call(...))'
     ->  ( atom(N), nonvar(IV), IV \== none, cpp_agg_usable(B) -> cpp_note_local_agg(N, T, IV) ; true ),   % a value to the evaluator (1.6.196)
         (   cpp_dtor(C, DName)   % ... AND ONE CONSTRUCTED AT COMPILE TIME REGISTERS ITS DESTRUCTOR the first time control passes it, under the guard (0.192): it registered none
         ->  cpp_once_guard(B, T, L, N, G, GT, Acq, Rel, _), cpp_once_atexit(B, T, L, N, DName, Reg),
@@ -2102,7 +2102,15 @@ cpp_aggregate_inits(Data0, Es00, Obj, L, Inits) :- cpp_paren_values(Es00, Es0), 
     ( catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, OC) ), _, fail) -> cpp_agg_skip_bases(OC, Es0, Es1), cpp_agg_with_bases(OC, Data0, Data1) ; Es1 = Es0, Data1 = Data0 ),
     ccl_global('$cpp_temps', Tb, none), ( atom(OC), Defs0 \== [] -> cpp_agg_dmis(OC, Obj, Defs0, Defs) ; Defs = Defs0 ), ccl_global('$cpp_temps', Ta, none),
     ( atom(OC), '$cpp_union'(OC) -> cpp_union_agg(Data1, Es1, Defs, Data, Es) ; Data = Data1, Es = Es1 ),
-    cpp_agg_inits(Data, Es, Defs, Obj, L, Inits), ( is_list(Tb), Ta \== Tb -> cpp_dmi_unused(Tb, Ta, Inits) ; true ).
+    cpp_agg_inits(Data, Es, Defs, Obj, L, Inits0), ( is_list(Tb), Ta \== Tb -> cpp_dmi_unused(Tb, Ta, Inits0), cpp_dmi_ends(Tb, Ta, Inits0, Inits) ; Inits = Inits0 ).
+%% ... AND THOSE OF ONE THAT A MEMBER TAKES END WITH ITS INITIALIZER (1.6.214; [class.temporary]/4, [class.base.init]/9): `int k = T(4).g();' in an aggregate was
+%% `undeclared('$tmp_3')'. The statement that names a temporary has it declared before it and destroyed after it
+cpp_dmi_ends(Tb, Ta, Inits0, Inits) :- nb_getval('$cpp_temps', Ts0), findall(X, ( member(X, Ts0), X = tmp(N, _, _), memberchk(tmp(N, _, _), Ta), \+ memberchk(tmp(N, _, _), Tb), findall(S, ( member(S, Inits0), cpp_mentions(id(N), S) ), [_]) ), Xs), Xs \== [], !,
+    findall(X, ( member(X, Ts0), \+ memberchk(X, Xs) ), Ts), nb_setval('$cpp_temps', Ts), cpp_dmi_ends_(Inits0, Xs, Inits).
+cpp_dmi_ends(_, _, Inits, Inits).
+cpp_dmi_ends_([], _, []).
+cpp_dmi_ends_([S|Ss], Xs, Js) :- findall(X, ( member(X, Xs), X = tmp(N, _, _), cpp_mentions(id(N), S) ), Ts0),
+    ( Ts0 == [] -> Js = [S|Js1] ; cpp_cond_flags(Ts0, S, S1, Ts1), cpp_temps_built_order(Ts1, S1, Ts), reverse(Ts, Order), cpp_temp_scope_parts(Order, Ts, Pre, Post), append(Pre, [S1|Post], Js2), append(Js2, Js1, Js) ), cpp_dmi_ends_(Ss, Xs, Js1).
 %% ... the temporaries of a default member initializer that no member takes are none of the statement's: `M m{Q{3}, 4};' over `Q q = Q{9};' (1.6.196)
 cpp_dmi_unused(Tb, Ta, Inits) :- nb_getval('$cpp_temps', Ts0), findall(X, ( member(X, Ts0), \+ ( X = tmp(N, _, _), memberchk(tmp(N, _, _), Ta), \+ memberchk(tmp(N, _, _), Tb), \+ cpp_mentions(id(N), Inits) ) ), Ts), nb_setval('$cpp_temps', Ts).
 %% parenthesized values, each item its value (1.6.196, cpp_init_conv/3)
@@ -2262,7 +2270,8 @@ cpp_elide_take(K, [E|Es], [E|Take], Rest) :- K1 is K - 1, cpp_elide_take(K1, Es,
 cpp_member_from(MT, Place, E0, L, [expr(L, call(id(memcpy), [addr(Place), compound_lit(MT, init([item([], E)])), sizeof_type(MT)]))|Rest], Rest) :- ( E0 = init([item(_, E)]) -> true ; E = E0 ),
     nonvar(E), ccl_string_item(E), catch(ir_char_array_lit(MT, E), _, fail), !.
 cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !, cpp_own_zero(Place),
-    findall(V, member(item(_, V), Items), Vs0), cpp_elems_braced(ET, Vs0, Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
+    findall(V, member(item(_, V), Items), Vs0), cpp_elems_braced(ET, Vs0, Vs1), cpp_elems_filled(MT, ET, Vs1, Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
+cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_sub_agg(MC, Data), !, cpp_agg_values(Data, Items, Vs), cpp_aggregate_inits(Data, Vs, Place, L, Sub), append(Sub, Rest, Inits).   % a program's class of a base or of defaults, as an object of it (1.6.214)
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,
     cpp_class_l(MC, cls(_, Data0, _, Defs, _)), cpp_agg_values(Data0, Items, Vs0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)
     cpp_agg_inits(Data, Vs, Defs, Place, L, Sub), append(Sub, Rest, Inits).
@@ -2297,6 +2306,15 @@ cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- cpp_scalar_member_type(M
 cpp_member_from(MT, Place, init([item(_, X)]), L, [expr(L, assign('=', Place, X))|Rest], Rest) :- cpp_scalar_member_type(MT), !.   % a scalar from `{v}': its one item (0.112: `uint16_t __sign_ : 1 {false}' was assigned the braced list)
 cpp_member_from(MT, Place, init(Items), L, [expr(L, assign('=', P1, compound_lit(MT, init(Items))))|Rest], Rest) :- ( cpp_plain_aggregate(MT) ; cpp_vector_member(MT) ), !, cpp_init_place(MT, Place, P1).   % A PLAIN STRUCT OR UNION MEMBER from a braced list (0.117) is a compound literal of its type, assigned: `__libcpp_mutex_t __m_ = PTHREAD_MUTEX_INITIALIZER' is `{ { 0, 0, 0, 0, PTHREAD_MUTEX_TIMED_NP, 0, 0, { 0, 0 } } }' over glibc's union, and `std::mutex' reached the lowering as a bare braced expression
 cpp_member_from(MT, Place, E, L, [expr(L, assign('=', P1, E))|Rest], Rest) :- cpp_init_place(MT, Place, P1).
+%% A NESTED AGGREGATE'S OWN BASE AND DEFAULTS (1.6.214; [dcl.init.aggr]/4.2, /5.1): `P p = {1, {}};' over `struct K { int v[2] = {4, 1}; int w = v[1] + v[0]; }; struct P {
+%% int z; K k; };' was `use of undeclared identifier 'v'', the default walked in no class; the item of a nested one's base was no one's, and each temporary of
+%% a default that the list replaces was destroyed, both with no word
+cpp_sub_agg(C, Data) :- \+ cpp_lib_class(C), cpp_class_l(C, cls(B, Data, _, Defs, _)), ( B \== none -> true ; member(_-D, Defs), \+ cpp_plain_default(D) ), !.
+%% ... AND AN ELEMENT PAST THE ITEMS IS MADE OF AN EMPTY LIST ([dcl.init.aggr]/5.2), its class's defaults with it: a member `K k[2]' given one item had a second of zeros
+cpp_elems_filled(MT, ET, Vs0, Vs) :- nb_getval('$cpp_in_lib', no), cpp_elem_class(ET, C), \+ cpp_lib_class(C), cpp_fills(C, 5), ccl_resolve_type(MT, arr(B, _)), catch(ccl_const_eval(B, K), _, fail), integer(K), length(Vs0, N), M is K - N, M > 0, M =< 65536, !,
+    length(Es, M), cpp_eval_all(Es, init([])), append(Vs0, Es, Vs).
+cpp_elems_filled(_, _, Vs, Vs).
+cpp_fills(C, D) :- D > 0, ( cpp_has_ctors(C) -> \+ cpp_trivial_default(C) ; cpp_class_l(C, cls(_, Data, _, Defs, _)), ( Defs = [_|_] -> true ; member(member(MT0, _, _), Data), cpp_elem_type(MT0, MT), cpp_class_of_type(MT, C1), D1 is D - 1, cpp_fills(C1, D1) ) ), !.
 %% A MEMBER'S INITIALIZATION THAT THE DESUGARING WRITES AS A STORE (1.6.137): one of a type with a drop -- an instance's,
 %% or a struct's that holds one -- is marked `'$init'(Place)', which the lowering stores and the check takes as no
 %% assignment over an old value: the program's own assignment drops the old value first (library(ccl_ir)'s

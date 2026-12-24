@@ -383,3 +383,12 @@ constaddr|r|constaddr1.cpp|
 deparr|r|deparr1.cpp|
 deparr|r|deparr2.cpp|
 deparr|w|deparr3.cpp|
+boolconst|r|boolconst1.c|
+boolconst|r|boolconst2.cpp|
+aggdflt|r|aggdflt1.cpp|
+aggdflt|r|aggdflt2.cpp|
+aggdflt|r|aggdflt3.cpp|
+aggdflt|r|aggdflt4.cpp|
+globalsnet|r|globalsnet1.cpp|
+exprnet|r|exprnet1.cpp|
+livesnet|r|livesnet3.cpp|
