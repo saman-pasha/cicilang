@@ -7400,6 +7400,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ir_drop_place/1`), an array of them from the last element, and the safe part holds its fields to the rules of a
   global's (`ck_slot_static/3`, `ck_global_name/1`). It was `owner leaked: v.data` at the function's return, and an array of static
   storage `array_of_objects_with_a_drop`. `braces.c`. (1.6.214)
+- **IN C++ THE ITEMS OF A BRACED LIST THAT OWN ARE OBJECTS OF THEIR OWN UNTIL THE LAST ONE IS MADE** (1.6.214; [except.ctor]/3; `ccl_held_items/5`,
+  `ccl_held_item/5`): `pair<string, vector<int>> p = {word("a"), row(1, 2)};` leaked the first item where `row` throws, with no word, since p's drop
+  is registered after p is whole, and once the check saw the first item's fields as p's it was `owner live where a call may throw`. Where a block's
+  declaration of an object with a drop has a list with two calls or more, each item with a call is made first, in the list's order, dropped where an
+  exception leaves, and moved into the object. A braced list assigned to a record that holds instances, `t[1] = {word("y"), row(3, 4)};` over an array
+  of them, through a pointer and a reference, is the record's compound literal (`ccl_iop_assign/4`); it was `no owner behind: 't[]'`.
+  `braceitems.cpp`; `test/ccllib/owners2.c` as C++. (1.6.214)
 - **MALLOC'S MEMORY FOR AN INSTANCE'S OBJECT IS ZERO** (1.6.214): `own vector<int> *p = malloc(sizeof *p);`, with a cast
   too, and `malloc(n * sizeof(T))` over a type that holds an instance's object are `calloc`'s (`ccl_heap_zero/3`), since
   no constructor runs over it and the first `len(*p)` read what the heap held. `braces.c`. IN C++ `new vector<int>`,
@@ -29794,6 +29801,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   member by its copy constructor and an instance has none (1.6.137). A parameter by value is dropped by the callee, where C++
   (Itanium ABI 3.1.2.3) destroys it in the caller at the end of the full expression: a printed drop comes before the caller's next
   output, which ccllib in cicilang++ (phase 0.10) meets.
+- THE ITEMS OF A BRACED LIST WHERE AN EXCEPTION LEAVES (1.6.214; [except.ctor]/3): an assignment's list, a return's and an argument's, `u = {word("z"), row(5,
+  6)};`, and a declaration of several objects leak the items made before the one that throws, with no word; a block's declaration of one object does not.
 - LITERALS' LIMITS (0.263, what 1.6.214 leaves; `CCLLIB.md`'s phase 0.6): `FOO([int; 1, 2])` of a `#define` macro is two
   arguments, as a compound literal is: written `FOO(([int; 1, 2]))`.
 - THE SAFETY RULES OF 0.265 TO 0.267 IN C++, WHAT 1.6.129 LEAVES (`CCLLIB.md`'s phases 0.8 and 0.10): a C fixture with a

@@ -4804,6 +4804,12 @@ ccl_static_each([V|Vs], L, Base, Is) :-
 %% AN INSTANCE'S OBJECT IS BORN ZERO (0.285): a block's automatic object of ANY instance's type, with a drop or with
 %% none, declared with no initializer is given zero (ccl_born_zero_vars/2) -- C++'s bitset, pair and optional are born
 %% empty as its vector is, and a plain struct of C is born with what its storage held
+%% IN C++ THE ITEMS OF A BRACED LIST THAT OWN ARE OBJECTS OF THEIR OWN UNTIL THE LAST ONE IS MADE (1.6.214; [except.ctor]/3): `two p = {word("a"), row(1, 2)};' over
+%% two members with a drop leaked the first where row throws, since p's drop is registered after p is whole. Each item with a call is made
+%% first, in the list's order, one with a drop dropped where an exception leaves, and moved into p
+ccl_autodrop_decl(declaration(L, Sto, Base, [var(V, T, init(Is))]), '$splice'(Out)) :- ccl_lang(cpp), memberchk(Sto, [none, auto, register]), ccl_inst_any, ccl_inst_any_drop, \+ nb_current('$ccl_lib_unit', yes),
+    ccl_calls_of(Is, 0, K), K > 1, ccl_autodrop_type(T, _), ccl_held_items(Is, L, Js, Pre, []), member(defer(_, _, _), Pre), !,
+    ccl_autodrop_decl(declaration(L, Sto, Base, [var(V, T, init(Js))]), I1), ( I1 = '$splice'(Is1) -> true ; Is1 = [I1] ), append(Pre, Is1, Out).
 ccl_autodrop_decl(declaration(L, Sto, Base, Ds0), I) :-
     memberchk(Sto, [none, auto, register]), Base = base(Q, _),
     \+ memberchk(constexpr, Q), \+ memberchk('_Thread_local', Q), \+ memberchk(thread_local, Q),
@@ -4813,6 +4819,15 @@ ccl_autodrop_decl(declaration(L, Sto, Base, Ds0), I) :-
     ;   Ds \== Ds0, I = declaration(L, Sto, Base, Ds) ), !.
 ccl_autodrop_decl(declaration(_, Sto, Base, Ds), _) :- once(( Sto == static ; ccl_thread_base(Base) )), ccl_inst_any, ccl_inst_any_drop, forall(member(var(_, T, _), Ds), ignore(ccl_drop_elems(T, id('__ccl_g'), 0, 1, _))), fail.   % a static local's drop is made here, as a global's is (1.6.214; ccl_global_inits/2)
 ccl_autodrop_decl(I, I).
+%% ... how many items have a call, and the list with each of them made before it
+ccl_calls_of([], K, K).
+ccl_calls_of([item(_, E)|Is], K0, K) :- ( E = init(Js) -> ccl_calls_of(Js, K0, K1) ; ccl_item_calls(E) -> K1 is K0 + 1 ; K1 = K0 ), ccl_calls_of(Is, K1, K).
+ccl_item_calls(E) :- ck_sub_term(X, E), nonvar(X), X = call(_, _), !.
+ccl_held_items([], _, [], Ps, Ps).
+ccl_held_items([item(D, E)|Is], L, [item(D, F)|Js], Ps, Qs) :-
+    ( E = init(Is1) -> ccl_held_items(Is1, L, Js1, Ps, Ps1), F = init(Js1) ; ccl_item_calls(E) -> ccl_held_item(E, L, F, Ps, Ps1) ; F = E, Ps = Ps1 ), ccl_held_items(Is, L, Js, Ps1, Qs).
+ccl_held_item(E, L, F, Ps, Qs) :- catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), ccl_strip_quals(T0, T), ccl_gensym('$hi', V), ccl_base_of(T, B), D0 = declaration(L, none, B, [var(V, T, E)]), ccl_note_item(D0),
+    ccl_autodrop_decl(D0, D), ( D = '$splice'(Ds) -> true ; Ds = [D] ), append(Ds, Qs, Ps), ( ccl_autodrop_type(T, _) -> F = move(id(V)) ; F = id(V) ).
 %% A DECLARATION OF SEVERAL OBJECTS IS ONE A DECLARATOR (1.6.144): each declarator stands in a declaration of its own,
 %% and its object's drop right after it, so that the next declarator's initializer runs where that object's drop is
 %% one of the scope's exits -- C++'s `string a = f(), b = g();' was `owner live where a call may throw, and no defer
@@ -8741,6 +8756,7 @@ ccl_iop_assign(Op, A, R, X) :- ccl_iop_assign_word(Op, W), ccl_iop_inst(A, N), a
 ccl_iop_assign('=', A, R, assign('=', A, X)) :- nonvar(R), R = assign('=', L, _), ccl_iop_inst(L, N), ccl_iop_inst(A, N1), N1 == N, ccl_chain_value(R, X), !.
 ccl_iop_assign('=', A, '$in_place'(Ws, As), assign('=', A, X)) :- ccl_iop_inst(A, _), ccl_lit_beside(A, T), ccl_of_init(T, '$in_place'(Ws, As), X), !.
 ccl_iop_assign('=', A, init(Is), assign('=', A, X)) :- ccl_iop_inst(A, _), ccl_lit_beside(A, T), ccl_braced(T, init(Is), X), !.   % C++'s `o = {5}' (1.6.214)
+ccl_iop_assign('=', A, init(Is), assign('=', A, compound_lit(T, X))) :- ccl_lang(cpp), ccl_inst_any, ccl_iop_type_of(A, T0), ( T0 = ref(_, T1) -> true ; T1 = T0 ), ccl_strip_quals(T1, T), \+ ccl_iop_inst_type(T, _), ccl_autodrop_type(T, _), ccl_of_init(T, init(Is), X), X = init(_), !.   % ... to a record that holds instances, `t[1] = {word("y"), row(3, 4)};' over an array of them, which was `no owner behind: 't[]'' ([expr.assign]/8; 1.6.214)
 ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_iop_inst(A, N), ccl_of_value(N, R, X), !.      % a = x, x of another type: a = <name>_of(x) (0.285)
 ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_inst_any, compound(R), ( R = call(id(malloc), _) ; R = cast(_, call(id(malloc), _)) ), ccl_iop_type_of(A, T), ccl_heap_zero(T, R, X), !.
 ccl_iop_assign(Op, A, R, assign(Op, A, R)).
