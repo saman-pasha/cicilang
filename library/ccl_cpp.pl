@@ -788,7 +788,13 @@ cpp_abstract_var(T, W) :- \+ T = fn(_, _, _), catch(cpp_type(T, T1), E1, cpp_ass
 cpp_auto_var_fault(N, T, I, W) :- cpp_auto_spelled(T, S), !,
     (   I == none -> W = auto_no_init(N, S)
     ;   cpp_init_names(I, N) -> W = auto_own_init(N, S)
-    ;   I = init(Items), T = base(_, [auto]), cpp_il_conflict(Items, A, B) -> W = il_conflict(A, B) ).
+    ;   I = init(Items), T = base(_, [auto]), cpp_il_conflict(Items, A, B) -> W = il_conflict(A, B)
+    ;   cpp_auto_set(I) -> W = set_auto(N, S) ).
+%% ... over an overload set's name, a function template's or a class's functions of one name ([dcl.type.auto.deduct]/3, [temp.deduct.call]/6; 1.6.214): `auto q = g;' over
+%% `int g(int); int g(long);' was the first of them, with no word, and the others `not lowered yet: auto(q)'
+cpp_auto_set(I) :- ( compound(I), I = addr(X) -> K = addr ; X = I, K = value ), compound(X),
+    (   ( X = id(_) ; X = scoped(_, _) ), ( cpp_fn_set_src(X) -> true ; cpp_fn_template_ref(X, _) ) -> true
+    ;   X = scoped(Path, M), atom(M), catch(cpp_scope_class(Path, C), _, fail), atom(C), findall(Qs, ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(method(_, Qs, _, M, _, _, _), Ms) ; catch('$cpp_mt'(C, M, _, method(_, Qs, _, _, _, _, _)), _, fail), member(Qs, [Qs, Qs]) ), [Q1, Q2|_]), ( K == addr -> true ; memberchk(static, Q1), memberchk(static, Q2) ) ), !.
 cpp_auto_spelled(base(Q, [auto]), S) :- !, ( memberchk(const, Q) -> S = 'const auto' ; S = auto ).
 cpp_auto_spelled(ptr(_, base(_, [auto])), 'auto *') :- !.
 cpp_auto_spelled(ref(_, base(Q, [auto])), S) :- !, ( memberchk(const, Q) -> S = 'const auto &' ; S = 'auto &' ).

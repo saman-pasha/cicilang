@@ -126,6 +126,7 @@ cpp_expr(_, scoped(Path, tmpl(M, TArgs0)), id(Thunk)) :- cpp_member_template_id(
 %% pointer road, `{ ptr, i64 }', and `int (*p)(int, int) = &M::sum;' was an `inttoptr' of a struct that LLVM refused
 cpp_expr(Ctx, addr(scoped(Path, N)), E) :- atom(N), cpp_scope_class(Path, C0), cpp_static_method_class(C0, N, C), cpp_static_method(C, N, Name), !,
     cpp_check_access(Ctx, C, N), ( cpp_static_set(C, N) -> E = '$staticfn'(C, N) ; cpp_static_thunk(C, N, Name, Thunk), E = addr(id(Thunk)) ).   % several of the name: the target chooses (1.6.38, cpp_static_set/2)
+cpp_expr(Ctx, addr(scoped(Path, N)), '$staticfn'(C, N)) :- atom(N), cpp_scope_class(Path, C0), cpp_static_mt_of(C0, N, C), !, cpp_check_access(Ctx, C, N).   % a static member function template's (1.6.214)
 %% `&C::m' IS A POINTER TO MEMBER ([expr.unary.op]/4): the address of the one function this compiler emits for
 %% that method, wrapped in a cast to the member-pointer type so the deduction and the traits read it for what it
 %% is (cpp_type's memptr clause). A method with several overloads has no target here to choose by, a VIRTUAL one
@@ -174,6 +175,7 @@ cpp_expr(Ctx, scoped(Path, N), E) :- cpp_scope_class(Path, C), !, cpp_check_acce
     (   cpp_static_value(C, N, V) -> E = V                                                        % C::value, a static const with a constant: the constant
     ;   cpp_static_use(C, N, Name) -> E = id(Name)
     ;   cpp_static_method_class(C, N, SC), cpp_static_method(SC, N, Name) -> ( cpp_static_set(SC, N) -> E = '$staticfn'(SC, N) ; cpp_static_thunk(SC, N, Name, Thunk), E = id(Thunk) )   % `_Traits::eq' NAMED AS A VALUE: a plain function (below); several of the name wait for the target (1.6.38)
+    ;   cpp_static_mt_of(C, N, SC1) -> E = '$staticfn'(SC1, N)   % ... and a member template's (1.6.214)
     ;   cpp_static_body_now(Ctx), cpp_data_member(C, N, _) -> cpp_refuse_prog(static_member_use(N))   % ... and `S::a' so (1.6.28)
     ;   cpp_qualified_data_member(Ctx, C, N, E) -> true
     ;   nb_current('$cpp_uneval', yes), atom(C), cpp_data_member(C, N, Hops) -> cpp_null_object(C, P), cpp_access(P, N, Hops, E)   % AN UNEVALUATED OPERAND'S `S::a' with no object (1.6.31; [expr.prim.id.general]/4): typed through a null S -- in a lambda that captured no `this' it was `undeclared('S.a')'
@@ -957,14 +959,19 @@ cpp_lazy_fn_value(N, Name) :- \+ cpp_local(N), \+ '$cpp_fn'(N, _, _, yes, _), fi
 cpp_static_fn_value(Ctx, N, E) :- atom(N), cpp_static_fn_class(Ctx, C),
     cpp_encl_chain(C, Cs), member(K, Cs), cpp_static_fn_owner(K, N, O), !,
     cpp_static_fn_names(O, N, Names),
-    (   Names = [Name] -> cpp_static_thunk(O, N, Name, Thunk), E = id(Thunk)
-    ;   Names = [_, _|_], E = '$staticfn'(O, N) ).
+    (   cpp_static_set(O, N) -> E = '$staticfn'(O, N)
+    ;   Names = [Name], cpp_static_thunk(O, N, Name, Thunk), E = id(Thunk) ).
+cpp_static_fn_value(Ctx, N, '$staticfn'(O, N)) :- atom(N), cpp_static_fn_class(Ctx, C), cpp_encl_chain(C, Cs), member(K, Cs), cpp_static_mt_of(K, N, O), !.
 cpp_static_fn_names(C, N, Names) :- cpp_class(C, cls(_, _, Ms, _, _, _)),
     findall(Name, ( member(method(_, Qs, _, N, Ps, _, _), Ms), memberchk(static, Qs), cpp_mangle_q(C, N, Qs, Ps, Name) ), Names).
 %% SEVERAL STATIC MEMBER FUNCTIONS OF ONE NAME NAMED WITH THEIR CLASS AS A VALUE WAIT FOR THEIR TARGET, as the bare name does
 %% (1.6.38; [over.over]): `int (*pd)(double) = T::s' and `&T::s' beside `static int s(int)' took the first of the name, the
 %% wrong function, with no word -- clang++'s 71 was 31
-cpp_static_set(C, N) :- cpp_static_fn_names(C, N, [_, _|_]).
+cpp_static_set(C, N) :- ( cpp_static_member_template(C, N) -> true ; cpp_static_fn_names(C, N, [_, _|_]) ).
+%% ... A STATIC MEMBER FUNCTION TEMPLATE TOO, WHOSE ARGUMENTS THE TARGET GIVES ([over.over]/2, [temp.deduct.funcaddr]; 1.6.214): `FP p = J::h;' over `template <class T>
+%% static int h(T)' was refused, `not lowered yet: undeclared('J.h')', and `int (J::*m)(int) = &J::mem;' of a member function template `no member named 'mem' in 'J''
+cpp_static_mt_of(C, N, C) :- atom(C), catch(cpp_static_member_template(C, N), _, fail), !.
+cpp_static_mt_of(C, N, O) :- cpp_base_scope(C, B), cpp_static_mt_of(B, N, O), !.
 cpp_static_fn_class(Ctx, C) :- atom(Ctx), Ctx \== none, !, C = Ctx.
 cpp_static_fn_class(none, C) :- cpp_class_ctx(C), C \== none, !.
 cpp_static_fn_class(Ctx, C) :- cpp_closure_this(Ctx, C).
@@ -991,7 +998,8 @@ cpp_fold_global(N, V) :-
     nb_setval(G, no), E1 \== '$none', S \== [auto],
     ( E1 = bool(_) -> V = E1 ; cpp_const_value(E1, K2) -> V = int(K2) ; fail ).
 cpp_member_address(C, N, E) :- findall(m(Qs, R0, Ps0, V0), cpp_class_method(C, N, Qs, R0, Ps0, V0), [M|Rest]), !,
-    ( Rest == [] -> cpp_unavailable_address(M), cpp_method_address(C, N, M, E) ; E = '$memaddr'(C, N) ).   % SEVERAL OVERLOADS: the target chooses ([over.over]; 0.112, refused as overloaded_member_address since 0.88), cpp_conv_to
+    ( Rest == [], \+ cpp_member_mt(C, N) -> cpp_unavailable_address(M), cpp_method_address(C, N, M, E) ; E = '$memaddr'(C, N) ).   % SEVERAL OVERLOADS: the target chooses ([over.over]; 0.112, refused as overloaded_member_address since 0.88), cpp_conv_to
+cpp_member_address(C, N, '$memaddr'(C, N)) :- cpp_member_mt(C, N), !.   % a member function template's, whose arguments the target gives (1.6.214)
 cpp_member_address(C, N, cast(memptr(C, [], MT), long(Off))) :- cpp_data_member(C, N, Hops), !,   % A POINTER TO A DATA MEMBER IS ITS BYTE OFFSET (the Itanium ABI's representation; 0.99), read through by `x.*pm' and `p->*pm' (cpp_memptr_read)
     cpp_data_member_type(C, N, MT), append(Hops, [N], Path), ccl_resolve_type(base([], [typedef(C)]), T), cpp_offsetof(T, Path, 0, Off).
 cpp_member_address(C, N, cast(memptr(C, [], MT), long(Off))) :- atom(C), \+ cpp_class_l(C, _), ccl_tag(C, Ms), is_list(Ms), memberchk(member(MT0, N, _), Ms),   % A POINTER TO A DATA MEMBER OF A PLAIN STRUCT (0.126): a struct of data members alone stays C's and is no registered class, `&Pt::x' met `no_member(Pt, x)' unless the program also derived from it -- `std::invoke(&Pt::x, p)', `std::mem_fn(&Pt::x)' and a ranges projection `&Pt::x' are written over exactly such aggregates (invokedata.cpp)
@@ -1001,6 +1009,7 @@ cpp_member_address(C, N, cast(memptr(C, [], MT), long(Off))) :- atom(C), \+ cpp_
 %% offset (ir_convert/6): it was refused, no_member(C, va) (0.161; memptr_main.cpp).
 cpp_member_address(C, N, E) :- atom(C), cpp_method_base(C, N, D), !, cpp_member_address(D, N, E).
 cpp_member_address(C, N, _) :- cpp_refuse(0, no_member(C, N)).
+cpp_member_mt(C, N) :- atom(C), catch('$cpp_mt'(C, N, _, method(_, Qs, _, _, _, _, _)), _, fail), \+ memberchk(static, Qs), !.
 %% ... AND THE ADDRESS OF A MEMBER FUNCTION MARKED UNAVAILABLE, `&S::g' (1.6.104): any use of its name is clang's refusal
 cpp_unavailable_address(m(_, base(Q, _), _, _)) :- \+ nb_getval('$cpp_in_lib', yes), is_list(Q), memberchk(unavailable(L, M, B), Q), !, cpp_refuse_stmt(unavailable(B, M, L)).
 cpp_unavailable_address(_).

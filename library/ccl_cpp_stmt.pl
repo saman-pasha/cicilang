@@ -715,15 +715,23 @@ cpp_conv_to(_, '$memaddr'(C, N), T0, E) :- cpp_type_or_self(T0, T1), ccl_resolve
     ;   cpp_class_method(C, N, Qs, R0, Ps0, V0), cpp_method_mfq(Qs, MQs), cpp_mfq_fits(MQs, TQs), cpp_in_class(C, cpp_plain_params(Ps0, PsP)), cpp_params_key(PsP, K) -> true   % ... and whose qualifiers are the target's (0.181): `int (A::*pc)() const = &A::get' is the const `get'
     ;   cpp_class_method(C, N, Qs, R0, Ps0, V0), cpp_in_class(C, cpp_plain_params(Ps0, PsP)), cpp_params_key(PsP, K) ), !, cpp_method_address(C, N, m(Qs, R0, Ps0, V0), E).
 cpp_conv_to(_, '$staticfn'(C, N), T0, id(Thunk)) :- cpp_fn_target(T0, fn(_, Ps1, V1)), cpp_params_key(Ps1, K), cpp_fn_q(V1, Vt, _),   % SEVERAL STATIC FUNCTIONS OF ONE NAME NAMED AS A VALUE: the target's parameters choose ([over.over]; 0.126, cpp_static_fn_value)
-    cpp_class(C, cls(_, _, Ms, _, _, _)), cpp_static_of_target(C, Ms, N, K, Vt, Qs, Ps0), !,
+    cpp_class(C, cls(_, _, Ms, _, _, _)), cpp_static_of_target(C, Ms, N, K, Vt, Qs, Ps0), \+ cpp_method_ret_other(C, Ms, N, Ps0, T0), !,
     cpp_mangle_q(C, N, Qs, Ps0, Name), cpp_static_thunk(C, N, Name, Thunk).
+cpp_conv_to(_, '$staticfn'(C, N), T0, id(Thunk)) :- cpp_fn_target(T0, fn(R, Ps1, V1)), cpp_mt_target(C, N, static, R, Ps1, V1, Name, _), !, cpp_instance_thunk(C, Name, Thunk).   % a member template's instance for the target (1.6.214)
+cpp_conv_to(_, '$memaddr'(C, N), T0, cast(memptr(C, [], fn(R, Ps, V)), addr(id(Name)))) :- cpp_type_or_self(T0, T1), ccl_resolve_type(T1, memptr(_, _, F0)), ccl_resolve_type(F0, fn(R1, Ps1, V1)), cpp_mt_target(C, N, member, R1, Ps1, V1, Name, m(R, Ps, V)), !.
 cpp_conv_to(_, E, T0, addr(id(Inv))) :- cpp_class_of_type_of(E, C), cpp_generic_closure(C), cpp_fn_target(T0, fn(R, Ps1, V)), !, cpp_generic_invoker(C, R, Ps1, V, Inv).
 cpp_conv_to(_, E, _, E).
+%% ... whose result is the target's too ([over.over]/3; 1.6.214): `double (*p)(int) = S::s;' of an `int s(int)' built, the result read as another type's
+cpp_method_ret_other(C, Ms, N, Ps0, T0) :- nb_getval('$cpp_in_lib', no), cpp_fn_target(T0, fn(R, _, _)), member(method(_, _, R0, N, Ps1, _, _), Ms), Ps1 == Ps0, !, \+ cpp_has_auto(R0), catch(cpp_in_class(C, cpp_type_or_self(R0, R1)), _, fail), \+ cpp_same_type(R, R1).
 cpp_conv_arm(How, A, T0, A2) :- ccl_global('$cpp_temps', R, none), is_list(R), !, nb_setval('$cpp_temps', []),
     (   catch(cpp_conv_to(How, A, T0, A1), E, ( nb_setval('$cpp_temps', R), throw(E) ))
     ->  nb_getval('$cpp_temps', Tn), nb_setval('$cpp_temps', R), cpp_cond_flag(Tn, A1, A2)   % flagged where the arm builds them, as cpp_cond_branch/4's
     ;   nb_setval('$cpp_temps', R), fail ).
 cpp_conv_arm(How, A, T0, A1) :- cpp_conv_to(How, A, T0, A1).
+%% ... the member template of a name whose parameters and result deduce from the target's, and its instance ([temp.deduct.funcaddr]; 1.6.214)
+cpp_mt_target(C, N, K, R, Ps, V, Name, m(R2, Ps2, V)) :- '$cpp_mt'(C, N, TPs, Mem), Mem = method(_, Qs, Ret, _, Ps0, V0, _), ( memberchk(static, Qs) -> K == static ; K == member ), cpp_fn_q(V, Vt, TQs), cpp_va_eq(V0, Vt), ( K == static -> true ; cpp_method_mfq(Qs, MQs), cpp_mfq_fits(MQs, TQs) ),
+    catch(cpp_in_class(C, ( cpp_match_target_all(Ps0, Ps, TPs, [], B0), cpp_match_target(Ret, R, TPs, B0, B1), cpp_target_ret_same(Ret, R, TPs, B1), cpp_bind_defaults(TPs, B1, B), cpp_constraints_hold(N, TPs, B) )), error(not_lowered(_), _), fail), !,
+    cpp_member_instance_of(C, N, TPs, Mem, B, Name), cpp_subst(fn(Ret, Ps0), B, fn(R1, Ps1)), cpp_in_class(C, ( cpp_type_or_self(R1, R2), cpp_plain_params(Ps1, Ps2) )).
 %% the overload of a set of one key that a pointer's target takes is named by the target's ellipsis (1.6.38, cpp_fn_name_va/5),
 %% whichever definition of the key gives the parameters: `int (*q)(int, ...) = f' beside `int f(int)' took the plain one
 cpp_fn_of_target(F, K, V1, Ps, Vt, yes) :- cpp_fn_q(V1, V2, _), ( V2 == true -> Vt = true ; Vt = false ), '$cpp_fn'(F, K1, Ps, yes, _), K1 \== K, ccl_enif_of(Ps, Cs), ccl_enif_taut(Cs), cpp_enif_core(Ps, K0, _), K0 == K, !.   % clang's enable_if whose conditions are true with no argument, before the plain one (1.6.196)
@@ -1603,6 +1611,7 @@ cpp_class_ctor_any(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs
 %% a scalar's initializer converted (1.6.196; [over.match.conv]/1.1): `int n(x);' and `int n{x};' are direct-initializations, which an
 %% explicit conversion function serves, `int n = x;' and `int n = {x};' copies, which it does not -- the first two were `no viable
 %% conversion from 'X' to 'int''
+cpp_init_conv_to(_, _, L, I0, T, I1) :- nb_getval('$cpp_in_lib', no), cpp_overload_marker(I0), !, ( cpp_conv_to(I0, T, I1), I1 \== I0, \+ cpp_set_ret_other(I1, T) -> true ; cpp_set_misfit(I0, T, W) -> cpp_refuse(L, W) ; cpp_conv_to(I0, T, I1) ).   % a set of functions, a class's among them, that has none of the type (1.6.214)
 cpp_init_conv_to(I, N, L, I0, T, I1) :- nb_getval('$cpp_in_lib', no), ( I = ctor([_]) -> true ; I = init([item([], _)]), ccl_brinit(N, L, dir) ), !, cpp_conv_to(explicit, I0, T, I1).
 cpp_init_conv_to(_, _, _, I0, T, I1) :- cpp_conv_to(I0, T, I1).
 %% a static local's walked initializer, or what its value's conversion function to the class gives (1.6.196; cpp_copy_init_conv/5)

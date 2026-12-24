@@ -547,3 +547,8 @@ uncopied|w|uncopied2.cpp|
 uncopied|w|uncopied3.cpp|
 uncopied|r|uncopied4.cpp|
 fmtbad|f|fmtbad1.cpp|-std=c++20
+mtarget|r|mtarget1.cpp|
+mtarget|r|mtarget2.cpp|
+mtarget|w|mtarget3.cpp|
+mtarget|w|mtarget4.cpp|-ferror-limit=0
+mtarget|r|mtarget5.cpp|

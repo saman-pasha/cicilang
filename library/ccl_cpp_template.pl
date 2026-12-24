@@ -1421,6 +1421,7 @@ cpp_match_target_params([], [], _, B, B).
 cpp_match_target_params([P|Ps], [Q|Qs], TPs, B0, B) :- cpp_param_type_of(P, PT), cpp_param_type_of(Q, QT), cpp_match_target(PT, QT, TPs, B0, B1), cpp_match_target_params(Ps, Qs, TPs, B1, B).
 %% ... a result that is a parameter of the template's own is the type that the parameters gave it (1.6.214; [temp.deduct.funcaddr]/1): `double (*p)(int) = h;'
 %% over `template <class T> T h(T)' built, h<int> called through a pointer to a function that gives a double
+cpp_target_ret_same(Ret, R, TPs, _) :- nb_getval('$cpp_in_lib', no), \+ cpp_has_auto(Ret), \+ ( member(tparam(_, P, _), TPs), atom(P), \+ \+ ( ck_sub_term(Q, Ret), Q == P ) ), catch(cpp_type(Ret, T), _, fail), \+ cpp_same_type(T, R), !, fail.   % ... and one that names none is itself
 cpp_target_ret_same(Ret, R, _, B) :- ( Ret = base([], [typedef(P)]), memberchk(P-X, B), nonvar(X), catch(( ccl_resolve_type(X, X1), ccl_resolve_type(R, R1) ), _, fail), X1 \= pack(_), \+ cpp_same_type(X1, R1) -> fail ; true ).
 cpp_match_target(ref(_, X), QT, TPs, B0, B) :- !, ( QT = ref(_, Y) -> true ; ccl_resolve_type(QT, ref(_, Y)) ), cpp_match(X, Y, TPs, B0, B).      % reference for reference: a target is matched exactly
 cpp_match_target(rref(_, X), QT, TPs, B0, B) :- !, ( QT = rref(_, Y) -> true ; ccl_resolve_type(QT, rref(_, Y)) ), cpp_match(X, Y, TPs, B0, B).

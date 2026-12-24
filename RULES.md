@@ -13877,6 +13877,18 @@ is in `test/cpp/run/`.
   a condition and `&g` beside `==` choose nothing: `reference to overloaded function could not be resolved`
   (`cpp_cond_set_arm/2`, `cpp_set_bare/2` in the lowering). Fixtures `setmisfit1.cpp` to `setmisfit8.cpp`,
   `setlib5.cpp`, `setlib6.cpp`. (1.6.214)
+- A CLASS'S FUNCTIONS OF ONE NAME AND ITS MEMBER FUNCTION TEMPLATES ARE CHOSEN BY THE TARGET TOO (1.6.214;
+  [over.over]/1 to /3, [temp.deduct.funcaddr]; `cpp_static_mt_of/3`, `cpp_member_mt/2`, `cpp_mt_target/8`,
+  `cpp_method_ret_other/5`): `FP p = J::h;` over `template <class T> static int h(T)`, `&J::h`, the bare name in the
+  class and in one derived from it, an item, an argument, a cast, and `int (J::*m)(int) = &J::mem;` were refused, `not
+  lowered yet: undeclared('J.h')` and `no member named 'mem' in 'J'`; and `double (*p)(int) = S::s;` over `static int
+  s(int)` beside another built, the result read as another type's. A set that has none of the target's type is
+  `address of overloaded function 's' does not match required type 'double (int)'` with a note of each, and one that
+  nothing chooses among `reference to overloaded function could not be resolved` (`cpp_set_misfit/3`,
+  `cpp_class_unresolved/3`). `auto q = g;` OVER A SET (`cpp_auto_set/1`), a class's or a function template's name
+  among them, is `variable 'q' with type 'auto' has incompatible initializer of type '<overloaded function type>'`:
+  over two declared functions it was the first of them, with no word. Fixtures `mtarget1.cpp` to `mtarget5.cpp`.
+  (1.6.214)
 - `auto &r = e;` OVER A FUNCTION BY AN EXPRESSION THAT IS NOT ITS NAME is a reference to the function (1.6.214;
   [dcl.spec.auto.general]/4; a clause of `ccl_auto_ref_deferred/1`): `auto &r = static_cast<int (&)(int)>(g);` and
   `auto &v = *&g;` were references to a pointer, and refused. `throw f;` of a function throws its pointer
@@ -29102,9 +29114,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   return t_b < & x > () + t_b < arr > () + w < n_b::E > (); } int main() { }` is refused, `not lowered yet:
   kind_mismatch('P') (function file)`; `static_assert(""); int main() { }` is refused, `static assertion expression is
   not an integral constant expression`. (1.6.195, 1.6.211)
-- C++: AN OVERLOADED NAME AS A VALUE, WHAT 1.6.214 LEAVES (the overloads' topic; [over.over]): a class's static member
-  function template named as a value, `FP p = J::h;`, is refused, `not lowered yet: undeclared('J.h')`; the notes of a template that the target
-  does not deduce are said where its types conflict alone; a call by a path through a using-declaration that
+- C++: AN OVERLOADED NAME AS A VALUE, WHAT 1.6.214 LEAVES (the overloads' topic; [over.over]): the notes of a template that
+  the target does not deduce are said for a count of parameters, a result that names no parameter and one parameter that
+  two types give; a call by a path through a using-declaration that
   initializes a reference of the function's name, `const T &f = u::f(3);`, is `not lowered yet: call(global_fn(f))`;
   `template <class T> auto g(T) -> typename T::type` beside `template <class T> int g(T, ...)` is taken over a class
   with a type, where clang++ says that the call is ambiguous; and a local of the name beside a path that has it not

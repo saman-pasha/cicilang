@@ -4006,6 +4006,7 @@ ir_expr_(dealloc(D, F, X), none, base([], [void]), void) :- !, ir_expr(X, P, _, 
     ir_block(LD), ( D == none -> true ; ir_expr(D, _, _, _) ), ir_dealloc_drain(X), ( F == none -> true ; ir_expr(F, _, _, _) ), ir_block(LE).
 %% dynamic_cast through libc++abi's __dynamic_cast(sub, &src_type, &dst_type, hint), -1 the hint that says nothing;
 %% a null pointer stays null and is never handed to it; a reference that does not convert aborts
+ir_expr_('$staticfn'(C, N), _, _, _) :- cpp_class_unresolved(C, N, W), !, ir_fail(W).   % a class's static functions of one name that nothing chooses among (1.6.214)
 ir_expr_('$memaddr'(C, N), _, _, _) :- !, ir_fail(overloaded_member_address(C, N)).   % an overloaded member's address no target chose (cpp_conv_to)
 ir_expr_(dyncast(X, void, void, T), V, T, ptr) :- !, ir_expr(X, P, _, _),   % `dynamic_cast<void *>' (0.112): the object's address plus the offset-to-top its table holds at vptr[-2]; null stays null
     ir_tmp(ptr, Tmp), ir_ins(['store ptr null, ptr ', Tmp]), ir_fresh(NN), ir_ins([NN, ' = icmp ne ptr ', P, ', null']),
