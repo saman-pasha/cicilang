@@ -28,6 +28,7 @@ instno|f|handfree.c|
 instno|f|unknowncall.cpp|
 instno|f|newarray.cpp|
 refs|e|refs.cpp|
+refs|e|refargs.cpp|
 handrec|e|handrec.c|
 handreccpp|e|handrec_cpp.cpp|
 wide|e|wide.c|

@@ -7296,7 +7296,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_udl//2`). `cppinst.cpp`, `cpprange.cpp`. (1.6.214)
 - **A REFERENCE MOVES NOTHING** (1.6.214; [dcl.init.ref]): the walk of 0.262 wrapped the initializer of `const
   vector<int> &r = v;`, and of an aggregate's reference member, `V x{v, 1}`, in a move, so the next `len(v)` was `use
-  after move of 'v.data'`, in every version since 0.267 (`ccl_amv_vars/3`, `ccl_amv_ref_members/2`). `refs.cpp`.
+  after move of 'v.data'`, in every version since 0.267 (`ccl_amv_vars/3`, `ccl_amv_ref_members/2`). `refs.cpp`. AN
+  ARGUMENT IS MOVED BEFORE ITS FUNCTION IS CHOSEN, and the choice takes the move of an object that its scope drops as the object
+  itself where the parameter is `T &` (`cpp_read_move/2`): a free function's, a member function's, an overload's, a constructor's, a
+  closure's and an operator's. `refargs.cpp`.
   (1.6.214)
 - **AN INSTANCE'S OBJECT IS DECLARED FOR THE DECLARATORS AFTER IT** (1.6.214; C17 6.2.1/7, [basic.scope.pdecl]/1): an
   operator and a call by name ask an operand's type while the declaration is read, and the names of one declaration were
