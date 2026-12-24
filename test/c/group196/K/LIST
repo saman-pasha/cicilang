@@ -274,3 +274,9 @@ wcxxsh|w|wcxxsh4.cpp|-Wshadow-all
 wcxxsh|w|wcxxsh5.cpp|-Wshadow
 wcxxsh|w|wcxxsh5.cpp|-Wall -Wextra
 wcxxsh|w|wcxxsh6.cpp|-Wshadow -Wall -Wextra
+wconv|w|wconv1.c|-Wconversion -Wdouble-promotion
+wconv|w|wconv2.c|-Wconversion -Wdouble-promotion
+wconv|w|wconv4.c|-Wconversion
+wconv|w|wconv5.c|-Wconversion
+wconv|w|wconv6.c|-Wconversion -Wdouble-promotion
+wconv|w|wconv6.c|-Wsign-conversion

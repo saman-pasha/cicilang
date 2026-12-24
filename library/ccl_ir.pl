@@ -9175,6 +9175,7 @@ ir_side_effect_node(call(id(B), _)) :- ccl_atomic_expr(B, _).   % clang's Atomic
 ir_side_effect_node(E) :- functor(E, F, 1), memberchk(F, [preinc, predec, postinc, postdec]).
 ir_warn_at_once(w(fmt(_, _, W), _, _)) :- nonvar(W), functor(W, F, _), sub_atom(F, 0, _, _, fort_), !, fail.   % a size's warning, held to the body's end (1.6.110)
 ir_warn_at_once(w(W, _, _)) :- nonvar(W), functor(W, lit_conv, _), ccl_lang(cpp), nb_current('$ir_fn', N), atom(N), ( catch('$cpp_inst_at'(N, _, _), _, fail) -> true ; ir_inst_lambda(N, _, _) ), !, fail.   % a floating literal's conversion in a template's instance is held to the body's end (1.6.196; clang's DiagnoseFloatingImpCast prunes by the control flow there)
+ir_warn_at_once(w(say(_, ' [-Wshorten-64-to-32]', _), _, _)) :- !, fail.   % a 64-bit value for 32 bits is held to the body's end (1.6.214)
 ir_warn_at_once(w(uend(_), _, _)) :- !.   % (1.6.214)
 ir_warn_at_once(w(ctor_use(_), _, _)) :- !.
 ir_warn_at_once(w(se(_, W), P, L)) :- !, ir_warn_at_once(w(W, P, L)).   % a statement expression's last call whose result is to be used (1.6.196)
@@ -9415,7 +9416,7 @@ ir_stmt_(S) :- \+ ccl_lang(cpp), ir_us_plain(S), ( nb_current('$us_again', yes) 
     nb_setval('$us_again', yes), ir_stmt_(S), ir_unseq_stmt(S).
 ir_stmt_(S) :- \+ ccl_lang(cpp), ir_uneval_stmt(S), fail.   % clang's -Wunevaluated-expression over the statement's sizeof and alignof operands (1.6.168)
 ir_stmt_(S) :- ccl_lang(cpp), nb_current('$dr_wextra', yes), ir_wx(wx_lam_mark(S)), ir_wx(wx_inst_caps(S)), fail.   % (1.6.214)
-ir_stmt_(S) :- ( nb_current('$wx_mis', [_|_]) -> true ; ccl_lang(cpp), nb_current('$dr_wextra', yes) ), ir_wx(wx_at_stmt(S)), fail.   % (1.6.214)
+ir_stmt_(S) :- ( nb_current('$wx_mis', [_|_]) -> true ; nb_current('$dr_wextra', yes) ), ir_wx(wx_at_stmt(S)), fail.   % (1.6.214)
 ir_stmt_(block(Is)) :- !, ir_dbg_block_enter(Is), ir_env_push, ir_xblock_begin(K), ir_eb_open(Eb), ir_stmts(Is), ir_wx(wx_block(Is)), ir_eb_close(Eb), ir_xblock_end(K, Is), ir_run_defers(1), ir_env_pop, ir_dbg_block_leave.
 ir_stmt_('$splice'(Is)) :- !, ir_stmts(Is).
 ir_stmt_(declaration(_, _, Base, _)) :- \+ ccl_lang(cpp), ir_member_nothing(Base), fail.   % C's members that declare nothing (1.6.123)
@@ -10710,7 +10711,7 @@ ir_case_from([case(E0, L0)|Cs], E, L, R) :- ( E0 == E -> L = L0, R = Cs ; ir_cas
 ir_item(function(FL, _, Ret, Name, Ps, _, _)) :- ccl_lang(cpp), ccl_std_at_least(20), atom(Name), \+ ck_library_fn(Name), is_list(Ps), ir_dep_file(FL, ir_vol_sig_warn(Ret, Ps)), fail.   % a volatile parameter and result (1.6.183, ir_vol_sig_warn/2)
 ir_item('$hdr_trial'(I)) :- !, ir_trial_keep(St), nb_setval('$ir_trial', yes), ( catch(\+ \+ ir_item(I), E, true) -> true ; true ), nb_setval('$ir_trial', no), ir_trial_back(St), ( nonvar(E), catch(dr_error_worded(E), _, fail), ( ir_rc_on ; ir_trial_says(E) ) -> ir_item_error(I, E) ; true ).   % an unused definition of the program's own header, lowered into nothing (1.6.196, ir_hdr_trials/4)
 ir_item(I) :- nb_current('$dr_wextra', yes), nb_setval('$ir_fn', file), ir_wx(wx_item(I)), fail.   % the qualifiers of its return types (1.6.214)
-ir_item(declaration(L, _, _, Vs)) :- nb_current('$dr_wextra', yes), nb_setval('$ir_fn', file), ( integer(L) -> nb_setval('$ir_gline', L) ; true ), ir_wx(wx_decl(L, Vs)), fail.   % the lists of its initializers (1.6.214)
+ir_item(declaration(L, _, _, Vs)) :- nb_current('$dr_wextra', yes), nb_setval('$ir_fn', file), ( integer(L) -> nb_setval('$ir_gline', L) ; true ), ir_wx(wx_decl(L, Vs)), ( ccl_lang(c) -> ir_wx(wx_at_stmt(declaration(L, none, none, Vs))) ; true ), fail.   % the lists of its initializers (1.6.214)
 ir_item(declaration(L, register, _, Vs)) :- member(var(N0, T0, _), Vs), atom(N0), ccl_asm_of(T0, N0, _), !, ir_dep_file(L, forall(member(var(N, T, _), Vs), ir_greg_note(L, N, T))).
 ir_item('$gnu_folds'(Fs)) :- !, forall(member(X, Fs), ( X = f(F, L, N) -> ir_fold_warn(F, L, N) ; X = c(F, L, _, Sc) -> ir_fold_note(fold_lead(Sc, fold_comma), F, L) ; X = k(F, L, K, _, Sc) -> ir_fold_note(fold_lead(Sc, fold_cmp(K)), F, L) ; X = h(F, L, W, _, Sc) -> ( Sc = block(TL) -> ir_fold_note(fold_held(W, TL), F, L) ; ir_fold_note(fold_lead(file, W), F, L) ) ; X = l(F, L, deprecated(_, _, _), _, At), ir_dep_fn_line(At) -> true ; X = l(F, L, deprecated(DN, DM, at(DL, anon(DK, DKL), DW)), _, At) -> ir_dep_shown(anon(DK, DKL), DS), ( At == file -> ir_fold_note(fold_lead(file, deprecated(DN, DM, at(DL, DS, DW))), F, L) ; ir_fold_note(fold_now(deprecated(DN, DM, at(DL, DS, DW)), At), F, L) ) ; X = l(F, L, W, _, At) -> ( At == file -> ir_fold_note(fold_lead(file, W), F, L) ; ir_fold_note(fold_now(W, At), F, L) ) ; X = g(F, L, N, TL) -> ir_fold_note(fold_vla_fn(N, TL), F, L) ; X = w(F, L, W, K, Ns0) -> ( Ns0 = notes(Ns)-_ -> true ; Ns0 = _-_ -> Ns = [] ; Ns = Ns0 ), ir_fold_note(fold_lead(file, say(W, K, Ns)), F, L) ; true )).   % C's bounds that fold and are no constant expression (1.6.183, below)
 ir_item(function(_, _, _, operator(Op), _, _, _)) :- !, ir_fail(operator(Op)).                     % C++: the class step's
