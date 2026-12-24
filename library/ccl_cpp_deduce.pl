@@ -83,8 +83,13 @@ cpp_partial_ptr_ok([], []).
 cpp_partial_ptr_ok([P|Ps], [A|As]) :- cpp_partial_ptr_ok_(P, A), cpp_partial_ptr_ok(Ps, As).
 cpp_partial_ptr_ok_(ptr(_, P), ptr(_, A)) :- !, cpp_pointee_quals(P, QP), cpp_pointee_quals(A, QA),
     \+ ( member(Q, [const, volatile]), memberchk(Q, QP), \+ memberchk(Q, QA) ), cpp_partial_ptr_ok_(P, A).
+cpp_partial_ptr_ok_(ptr(_, _), A) :- nb_getval('$cpp_in_lib', no), \+ A = ref(_, _), \+ A = rref(_, _), catch(ccl_resolve_type(A, R), _, fail), \+ memberchk(R, [ptr(_, _), arr(_, _), fn(_, _, _)]), !, fail.   % ... and no pointer is deduced of a type that is none (1.6.214): `o(T *, T)' beside `o(T, U)' was no more specialized than it is less, and `o(&x, 1)' `ambiguous'
 cpp_partial_ptr_ok_(_, _).
-cpp_params_consistent(TsY, TsX, TPs) :- findall(P-T, ( nth1(I, TsY, PY), nth1(I, TsX, TX), cpp_bare_param(PY, TX, TPs, P, T) ), Bs), \+ ( member(P-T1, Bs), member(P-T2, Bs), \+ catch(cpp_same_type(T1, T2), _, fail) ).
+cpp_params_consistent(TsY, TsX, TPs) :- findall(P-T, ( nth1(I, TsY, PY0), nth1(I, TsX, TX0), cpp_partial_unref(PY0, TX0, PY, TX), cpp_bare_param(PY, TX, TPs, P, T) ), Bs), \+ ( member(P-T1, Bs), member(P-T2, Bs), \+ catch(cpp_same_type(T1, T2), _, fail) ).
+%% ... a reference beside a type that is none is the type it refers to, its own qualifiers off ([temp.deduct.partial]/5, /7; 1.6.214): `k(const T &, const T &)' beside `k(const T &, U)' deduced
+%% each from the other, and `k(1, 2)' was `call to 'k' is ambiguous'
+cpp_partial_unref(PY0, TX0, PY, TX) :- nb_getval('$cpp_in_lib', no), ( ( PY0 = ref(_, PY1) ; PY0 = rref(_, PY1) ) -> \+ TX0 = ref(_, _), \+ TX0 = rref(_, _), TX1 = TX0 ; ( TX0 = ref(_, TX1) ; TX0 = rref(_, TX1) ), PY1 = PY0 ), !, cpp_rc_unqual_top(PY1, PY), cpp_rc_unqual_top(TX1, TX).
+cpp_partial_unref(PY, TX, PY, TX).
 cpp_bare_param(PY, TX, TPs, P, T) :- ( PY = ref(_, PY1), TX = ref(_, TX1) ; PY = rref(_, PY1), TX = rref(_, TX1) ; PY = ptr(_, PY1), TX = ptr(_, TX1) ), !, cpp_bare_param(PY1, TX1, TPs, P, T).
 cpp_bare_param(base(QP, [typedef(P)]), TX, TPs, P, T) :- atom(P), memberchk(tparam(type, P, _), TPs),
     ( TX = base(QX, S) -> findall(Q, ( member(Q, QX), \+ memberchk(Q, QP) ), QT), T = base(QT, S) ; T = TX ).   % THE PATTERN'S OWN QUALIFIERS ARE NO PART OF WHAT IT DEDUCES (0.134): `const C *' against `const X *' is C = X, as the deduction strips them (cpp_pattern_quals); compared with the `const' kept, `pad(obi<C, T>, const C *, ..., C)' had C both `const X' and `X', was no more specialized than `pad(O, const C *, ..., C)', and libc++'s ostreambuf_iterator overload of `__pad_and_output' lost to the generic one again (since 0.125)
@@ -127,21 +132,25 @@ cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
     cpp_arity_holds(F, Ps, Var, As),
     ( cpp_bind_explicit(TPs, Explicit, B0) -> true ; cpp_trace(sig_failed(F, explicit)), fail ),          % each step names itself when it FAILS (a refusal says why; a failure said nothing, and looked like no candidate at all)
     cpp_explicit_skip(Ps, TPs, B0, PsD),   % A PARAMETER WHOSE TEMPLATE PARAMETERS ARE ALL GIVEN EXPLICITLY TAKES NO PART IN DEDUCTION ([temp.deduct.call]/4; 0.115): its argument converts, as libc++ 18's `__vformat_to_n<format_context>(..., make_format_args(...))' hands an arg store to `basic_format_args<_Context>'
-    cpp_args_agree(F, PsD, As, TPs), ( cpp_deduce_args_checked(PsD, As, TPs, B0, B1) -> true ; cpp_trace(sig_failed(F, deduce(B0))), fail ),
+    cpp_args_agree(F, PsD, As, TPs, B0), ( cpp_deduce_args_checked(PsD, As, TPs, B0, B1) -> true ; cpp_trace(sig_failed(F, deduce(B0))), fail ),
     ( cpp_bind_defaults(TPs, B1, B2) -> true ; cpp_trace(sig_failed(F, defaults(B1))), fail ), cpp_vbinds_typed(TPs, B2, B),   % a value parameter's argument of its type, whatever bound it: given, deduced, a default (0.199)
     ( cpp_all_bound(TPs, Ps, B) -> true ; cpp_trace(sig_failed(F, unbound(B))), fail ),   % A PARAMETER TYPE STILL NAMING A TEMPLATE PARAMETER after deduction and the defaults is no candidate ([temp.deduct]: deduction failed): an argument the deduction could not type left `reverse_iterator<_Up>' free, and the acceptance step instantiated it on the free name -- 147,000 flattens to the cap (the C++23 optional probe)
     ( cpp_constraints_hold(F, TPs, B) -> true ; cpp_trace(sig_failed(F, constraints(B))), fail ),
     ( cpp_own_accept(F, cpp_params_accept(Ps, As, B)) -> true ; cpp_trace(sig_failed(F, accept(B))), fail ).
-%% A PARAMETER THAT TWO ARGUMENTS DEDUCE DIFFERENTLY ([temp.deduct.type]/2; 1.6.196): `f(1, 2.0)' of the program's `template <class T> void f(T, T)' took the first argument's type and converted the second;
-%% clang++ has no matching function. The parameters written `T', `const T &' and `T &' over arguments of arithmetic and pointer types are held to each other
-cpp_args_agree(F, Ps, As, TPs) :- nb_getval('$cpp_in_lib', no), atom(F), \+ catch('$cpp_lib'(F), _, fail), Ps = [_, _|_], !, cpp_agree_types(Ps, As, TPs, Ds),
-    ( append(_, [P-K|R], Ds), member(P-K1, R), K1 \== K -> cpp_trace(sig_failed(F, conflict(P))), ( \+ sub_atom(F, _, _, _, '.') -> cpp_refuse_stmt(no_matching_call(F)) ; cpp_refuse(0, arity_mismatch) ) ; true ).
-cpp_args_agree(_, _, _, _).
-cpp_agree_types([Q|Ps], [A|As], TPs, Ds) :- !,
-    (   ( Q = param(T0, _) ; Q = param(T0, _, _) ), ( T0 = ref(_, T) -> true ; T0 = ptr(_, T), T = base([], _) -> true ; T = T0 ), T = base(Qs, [typedef(P)]), subtract(Qs, [const], []), memberchk(tparam(type, P, _), TPs), nonvar(A), A \= init(_), A \= str(_), A \== nullptr,
-        catch(ccl_type_of(A, AT0), _, fail), AT0 \== unknown, ccl_unref(AT0, AT1), catch(ccl_resolve_type(AT1, AT2), _, fail), ( T0 = ptr(_, _) -> ( AT2 = ptr(_, base(_, S)) ; AT2 = arr(_, base(_, S)) ), AT = base([], S) ; AT2 = base(_, S) -> AT = base([], S) ; T0 \= ref(_, _), AT2 = arr(_, E) -> AT = ptr([], E) ; AT2 = ptr(_, E) -> AT = ptr([], E) ; fail ), ccl_ool_plain(AT), cpp_type_key(AT, K)
-    ->  Ds = [P-K|Ds1] ; Ds = Ds1 ), cpp_agree_types(Ps, As, TPs, Ds1).
-cpp_agree_types(_, _, _, []).
+%% A PARAMETER THAT TWO ARGUMENTS DEDUCE DIFFERENTLY ([temp.deduct.type]/2; 1.6.196, every form of a parameter 1.6.214): `f(1, 2.0)' of the program's `template <class T> void f(T, T)' took the
+%% first argument's type and converted the second, and `o(&y, 2)' over `const int y' and `int o(T *, T)' called it with no word beside another o, where T is `const int' and `int'; clang++ has no such
+%% candidate. Each parameter that names a shared one is deduced alone, as the call deduces it, and the types that two give are the same type, qualifiers too. And a parameter `T *'
+%% over what is no pointer deduces nothing (/8): `o(0, 2)' converted the zero
+cpp_args_agree(F, Ps, As, TPs, B0) :- nb_getval('$cpp_in_lib', no), atom(F), \+ catch('$cpp_lib'(F), _, fail), Ps = [_, _|_], cpp_agree_pairs(Ps, As, Qs), ( member(PT-A, Qs), cpp_agree_no_pointer(PT, A, TPs) ; cpp_agree_differ(Qs, TPs, B0) ), !,
+    cpp_trace(sig_failed(F, conflict(Ps))), ( \+ sub_atom(F, _, _, _, '.') -> cpp_refuse_stmt(no_matching_call(F)) ; cpp_refuse(0, arity_mismatch) ).
+cpp_args_agree(_, _, _, _, _).
+cpp_agree_pairs([Q|Ps], [A|As], Qs) :- !, ( ( Q = param(PT, _) ; Q = param(PT, _, _) ) -> Qs = [PT-A|Qs1] ; Qs = Qs1 ), cpp_agree_pairs(Ps, As, Qs1).
+cpp_agree_pairs(_, _, []).
+cpp_agree_no_pointer(ptr(_, X), A, TPs) :- member(tparam(_, P, _), TPs), cpp_term_mentions(X, P), !, catch(cpp_deduce_type(A, AT0), _, fail), ccl_unref(AT0, AT1), catch(ccl_resolve_type(AT1, AT), _, fail), ( AT == base([], [nullptr_t]) -> true ; AT = base(_, _), ccl_ool_plain(AT) ).
+cpp_agree_differ(Qs, TPs, B0) :-
+    member(tparam(_, P, _), TPs), findall(PT-A, ( member(PT-A, Qs), cpp_term_mentions(PT, P) ), [Q1, Q2|Qs1]),
+    findall(X, ( member(PT-A, [Q1, Q2|Qs1]), catch(cpp_deduce_one(PT, A, TPs, B0, Bs), _, fail), memberchk(P-X, Bs) ), [X1|Xs]), member(X2, Xs), \+ cpp_agree_same(X1, X2), cpp_trace(deduce_conflict(P, X1, X2)), !.
+cpp_agree_same(X, Y) :- ( cpp_is_type(X), cpp_is_type(Y) -> catch(cpp_same_type(X, Y), _, true) ; true ), !.
 %% the arguments must fit the parameters in number: a default fills, a pack takes any number. A misfit in the program's own
 %% code is clang++'s `no matching function for call to 'f'' where no other candidate takes the call (1.6.26: it was
 %% `not lowered yet: arity_mismatch')
@@ -244,7 +253,7 @@ cpp_constant_fits(V, From, To) :- ccl_is_float(From), ccl_is_float(To), V = floa
 cpp_xvalue_call(call(id(F), _)) :- atom(F), ccl_declared(F, fn(rref(_, _), _, _)).   % `std::forward<T>(x)', `std::move(x)': a call whose DECLARED result is an rvalue reference is an xvalue ([basic.lval])
 cpp_xvalue_call(call(F, _)) :- cpp_indirect_ret(F, rref(_, _)).   % ... through a pointer to a function (1.6.214)
 cpp_xvalue_call(call(global_fn(F), _)) :- atom(F), ccl_gdeclared(F, fn(rref(_, _), _, _)).   % ... the file's function by a path, beside a local of its name (1.6.211; cpp_lvalue/1)
-cpp_indirect_ret(F, R) :- nb_getval('$cpp_in_lib', no), nonvar(F), ( F = id(N) -> atom(N) ; F \= global_fn(_), F \= member(_, _), F \= arrow(_, _), F \= scoped(_, _) ), \+ ( F = id(N1), ccl_declared(N1, fn(_, _, _)) ), catch(ccl_type_of(F, T0), _, fail), T0 \== unknown, catch(( ccl_unref(T0, T), ir_callee_fn(T, R0, _) ), _, fail), !, R = R0.
+cpp_indirect_ret(F, R) :- nb_getval('$cpp_in_lib', no), nonvar(F), ( F = id(N) -> atom(N) ; F = arrow(cast(ptr(_, base(_, [struct(VT, none)])), _), _) -> atom(VT) ; F \= global_fn(_), F \= member(_, _), F \= arrow(_, _), F \= scoped(_, _) ), \+ ( F = id(N1), ccl_declared(N1, fn(_, _, _)) ), catch(ccl_type_of(F, T0), _, fail), T0 \== unknown, catch(( ccl_unref(T0, T), ir_callee_fn(T, R0, _) ), _, fail), !, R = R0.
 %% AN ARITHMETIC ARGUMENT OF ANOTHER ARITHMETIC TYPE IS A CONVERSION, an exact match is not ([over.ics.rank]/3; 0.121): it costs one demerit, the
 %% reference-binding kind, so that of two templates that tie on the class conversions the one that takes the arguments as they are wins.
 %% libc++'s std::variant picks its alternative so (`__overload<int, 0>' and `__overload<double, 1>' called with an int), and the program's
@@ -1301,14 +1310,16 @@ cpp_member_tmpl_req(C, Qs, Ps, B) :-
     (   memberchk(requires(_), Qs)
     ->  cpp_subst(method(0, Qs, base([], [void]), '$req', Ps, false, none), B, method(_, Qs1, _, _, Ps1, _, _)), cpp_method_viable(C, Qs1, Ps1)
     ;   true ).
-cpp_member_template_ctor(C, As, Name) :-
+cpp_member_template_ctor(C, As, Name) :- cpp_member_template_ctor(C, As, any, Name).
+cpp_member_template_ctor(C, As, X, Name) :-
     ( nb_current('$cpp_copy_init', C) -> How = copy ; How = direct ),
     findall(TPs-Mem, ( '$cpp_mt'(C, ctor, TPs, Mem), Mem = ctor(_, Qs, _, _, _), \+ ( How == copy, memberchk(explicit, Qs) ) ), Cands), Cands \== [],   % a conditional explicit is asked once the parameters are deduced (1.6.196): `explicit(!is_convertible_v<_Up, _Tp>)' of std::expected was explicit over an unbound `_Up', and `return x;' of an int had no constructor
-    cpp_try_ctor(Cands, How, C, As, Name).
-cpp_try_ctor(Cands, How, C, As, Name) :-
+    cpp_try_ctor(Cands, How, C, As, X, Name).
+cpp_try_ctor(Cands, How, C, As, X, Name) :-
     cpp_ctor_holding(Cands, C, As, Hs0), ( How == copy -> findall(H, ( member(H, Hs0), H = h(_, _, ctor(_, Qs9, _, _, _), B9, _), \+ cpp_explicit_under(C, Qs9, B9) ), Hs) ; Hs = Hs0 ), Hs \== [],
-    cpp_fewest_conversions(Hs, Hs10), cpp_refs_better(Hs10, As, Hs1), cpp_most_special_ctor(C, Hs1, HB), HB = h(_, _, ctor(L, Qs, Ps, Inits, Body), B, _), ( cpp_lib_class(C) -> true ; cpp_tmpl_tied(ctor(C, How), As, HB, Hs) ), nb_setval('$cpp_copy_init', none), cpp_deleted_body_check(Body, ctor, C),   % the fewest conversions, the first declared among equals
-    cpp_subst(ctor(L, Qs, Ps, Inits, Body), B, ctor(_, _, Ps1, Inits1, Body1)), cpp_mangle(C, C, Ps1, Name), cpp_trace(ctor_holds(Name)),
+    cpp_fewest_conversions(Hs, Hs10), cpp_refs_better(Hs10, As, Hs1), cpp_most_special_ctor(C, Hs1, HB), HB = h(_, _, ctor(L, Qs, Ps, Inits, Body), B, _), cpp_subst(ctor(L, Qs, Ps, Inits, Body), B, ctor(_, _, Ps1, Inits1, Body1)), ( X == exact -> length(As, NA), length(PsX, NA), append(PsX, _, Ps1), cpp_as_callee(C, cpp_exact_params(PsX, As)) ; true ),   % asked for its exact parameters alone, it is made where they are, or its body is no part of the program
+    ( cpp_lib_class(C) -> true ; cpp_tmpl_tied(ctor(C, How), As, HB, Hs) ), nb_setval('$cpp_copy_init', none), cpp_deleted_body_check(Body, ctor, C),   % the fewest conversions, the first declared among equals
+    cpp_mangle(C, C, Ps1, Name), cpp_trace(ctor_holds(Name)),
         (   cpp_instance_done(Name) -> true
         ;   cpp_making(Name) -> true                                    % in progress: the NAME is all a recursive ask needs
         ;   nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]),   % IN PROGRESS while it emits, NOTED after (0.69's rule, here too): a failed emission left a note behind and no definition

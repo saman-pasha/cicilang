@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct P { int x; P(int a = 0) : x(a) {} operator int() const { return x; } P operator+(const P &o) const { return P(x + o.x); } P operator+(int k) const { return P(x + k * 10); } P &operator+=(const P &o) { x += o.x; return *this; } P operator-() const { return P(-x); } }; struct Q { int x; Q(int a = 0) : x(a) {} explicit operator int() const { return x; } Q operator*(const Q &o) const { return Q(x * o.x); } bool operator<(const Q &o) const { return x < o.x; } };
+struct E { long v; E(long v) : v(v) {} operator long() const { return v; } E operator%(E o) const { return E(v % o.v + 100); } };
+int main() { P p(1), q(2); Q a(3), b(4); printf("%d %d %d %d\n", (p + q).x, (p + 4).x, (p += 4).x, (-p).x); printf("%d %d %d %d\n", (a * 5).x, a < 7, (a * b).x, p * 3); E e(7), f(4); printf("%ld %ld\n", (e % f).v, e * 2); return 0; }

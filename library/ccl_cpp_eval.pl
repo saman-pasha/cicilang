@@ -1099,24 +1099,28 @@ cpp_type_or_value(D, A) :- ( cpp_is_type(D) -> cpp_type(D, A) ; cpp_targ_value(D
 %% word of a value as wide as its signed target alone and a floating literal's, which clang says at once, where DiagRuntimeBehavior says
 %% nothing there. '$cpp_ce' holds each, ce(Function's line or file, Kind, Word, Line): `now', `late' for what a function's body holds to its
 %% end, `not' for one that the lowering would say of a call that it lowers (ir_ce_fn/5, ir_ce_file/0)
-cpp_ce_words(Units) :- nb_setval('$cpp_ce', []), ( member(unit(Is), Units), cpp_ce_param_fn(Is) -> findall(C, ( member(unit(Js), Units), cpp_ce_in(Js, C) ), Cs), nb_setval('$cpp_ce', Cs) ; true ).
+cpp_ce_words(Units) :- nb_setval('$cpp_ce', []), ( member(unit(Is), Units), ( cpp_ce_param_fn(Is) ; cpp_ce_nx_in(Is, _) ) -> findall(C, ( member(unit(Js), Units), cpp_ce_in(Js, C) ), Cs), nb_setval('$cpp_ce', Cs) ; true ).
 cpp_ce_words(_).
 %% ... only a unit that has a constexpr function's or constructor's parameter is walked
 cpp_ce_param_fn(Is) :- member(I, Is), ( I = namespace(_, _, Js), is_list(Js) -> cpp_ce_param_fn(Js) ; I \= template(_, _, _), ck_sub_term(param(_, _, D), I), D \== none -> true ; I = function(_, _, _, _, [_|_], _, block([return(_, _)])) -> true ; I = declare(_, base(_, Ss)), member(class(_, _, _, Ms), Ss), is_list(Ms), member(M, Ms), ( M = ctor(_, Qs, [_|_], _, _) ; M = method(_, Qs, _, _, [_|_], _, _) ), memberchk(constexpr, Qs) ), !.
 cpp_ce_in(Is, C) :- member(I, Is), cpp_ce_item(I, C).
 cpp_ce_item(namespace(_, _, Js), C) :- is_list(Js), cpp_ce_in(Js, C).
 cpp_ce_item(extern_c(_, Js), C) :- is_list(Js), cpp_ce_in(Js, C).
-cpp_ce_item(declaration(L, _, B, Vs), C) :- cpp_ce_decl(file, L, B, Vs, C).
+cpp_ce_item(declaration(L, _, B, Vs), C) :- ( cpp_ce_decl(file, L, B, Vs, C) ; member(var(_, _, I), Vs), cpp_ce_nx_in(I, E), cpp_ce_say(file, L, all, E, C) ).
 cpp_ce_item(static_assert(L, E, _), C) :- cpp_ce_say(file, L, same, E, C).
 cpp_ce_item(declare(L, base(_, Ss)), C) :- member(S, Ss), ( S = enum_class(_, Es), is_list(Es), member(enumerator(_, E), Es), E \== none, cpp_ce_say(file, L, same, E, C) ; S = class(_, _, _, Ms), is_list(Ms), cpp_ce_member(Ms, C) ).
 cpp_ce_item(function(L, _, _, _, Ps, _, Body), C) :- ( cpp_ce_params_in(L, Ps, C) ; compound(Body), cpp_ce_body(L, Body, C) ).
 cpp_ce_item(template(_, _, function(L, _, _, _, Ps, _, _)), C) :- cpp_ce_params_in(L, Ps, C).
-%% ... a default argument's own conversion, which clang says at the parameter once (Sema::ActOnParamDefaultArgument), and its calls': the call that
-%% takes it said it, each time
-cpp_ce_params_in(L, Ps, C) :- is_list(Ps), member(param(T, _, D), Ps), compound(D), ( cpp_dflt_word(T, D, _, W), C = ce(file, now, W, L) ; cpp_ce_say(file, L, all, D, C) ).
-cpp_ce_member(Ms, C) :- member(M, Ms), ( M = method(L, _, _, _, Ps, _, Body), ( cpp_ce_params_in(L, Ps, C) ; compound(Body), cpp_ce_body(L, Body, C) )
-    ; M = ctor(L, _, Ps, _, _), cpp_ce_params_in(L, Ps, C)
+%% ... a member's default argument's own conversion, which clang says at the parameter once (Sema::ActOnParamDefaultArgument), another's the read's word (1.6.214, ccl_dflt_notes/4);
+%% and each one's calls
+cpp_ce_param_conv(L, Ps, ce(file, now, W, L)) :- is_list(Ps), member(param(T, _, D), Ps), compound(D), cpp_dflt_word(T, D, _, W).
+cpp_ce_params_in(L, Ps, C) :- is_list(Ps), member(param(_, _, D), Ps), compound(D), cpp_ce_say(file, L, all, D, C).
+cpp_ce_member(Ms, C) :- member(M, Ms), ( M = method(L, _, _, _, Ps, _, Body), ( cpp_ce_param_conv(L, Ps, C) ; cpp_ce_params_in(L, Ps, C) ; compound(Body), cpp_ce_body(L, Body, C) )
+    ; M = ctor(L, _, Ps, _, _), ( cpp_ce_param_conv(L, Ps, C) ; cpp_ce_params_in(L, Ps, C) )
     ; M = default_init(N, E), member(member(base(Q, _), N1, _), Ms), N1 == N, is_list(Q), memberchk(static, Q), memberchk(const, Q), memberchk(dmi_line(N, L), Ms), ( memberchk(constexpr, Q) -> Md = same ; Md = all ), cpp_ce_say(file, L, Md, E, C) ).
+%% ... the operand of `noexcept', which nothing evaluates and clang converts (1.6.214): `bool b = noexcept(g(300));' of `int g(signed char)'
+cpp_ce_nx_in(X, E) :- compound(X), X \= lambda(_, _, _, _), ( X = noexcept_expr(E0) -> E = E0 ; X =.. [_|As], member(A, As), cpp_ce_nx_in(A, E) ).
+cpp_ce_body(FL, B, C) :- ck_sub_term(S, B), compound(S), ( S = expr(L, X) ; S = return(L, X) ; S = declaration(L, _, _, Vs), member(var(_, _, X), Vs) ), integer(L), cpp_ce_nx_in(X, E), cpp_ce_say(FL, L, all, E, C).
 cpp_ce_body(FL, B, C) :- ck_sub_term(S, B), compound(S), ( S = declaration(L, _, T, Vs), cpp_ce_decl(FL, L, T, Vs, C) ; S = static_assert(L, E, _), cpp_ce_say(FL, L, same, E, C) ; S = case(L, E, _), cpp_ce_say(FL, L, same, E, C) ; S = if_constexpr(L, E, _, _), cpp_ce_say(FL, L, same, E, C) ).
 cpp_ce_decl(FL, L, B, Vs, C) :- is_list(Vs), B = base(Q, Ss),
     (   member(tmpl(_, As), [B|Ss]), is_list(As), member(E, As), cpp_ce_say(FL, L, same, E, C)
@@ -1126,11 +1130,13 @@ cpp_ce_decl(FL, L, B, Vs, C) :- is_list(Vs), B = base(Q, Ss),
         ( ( E0 = ctor(As) ; cpp_ce_record(T), E0 \= init(_), As = [E0] ) -> cpp_ce_ctor(T, As, Ps), cpp_ce_args(FL, L, Md, As, Ps, C) ; cpp_ce_say(FL, L, Md, E0, C) ) ).
 cpp_ce_record(T) :- catch(cpp_class_of_type(T, _), _, fail), !.
 cpp_ce_ctor(T, As, Ps) :- length(As, K), catch(cpp_class_of_type(T, Cl), _, fail), catch(cpp_class(Cl, cls(_, _, Ms, _, _, _)), _, fail), findall(P1, ( member(ctor(_, _, P1, _, _), Ms), length(P1, K) ), [Ps]).
-%% ... an expression's calls, the inner ones of a call's arguments first
-cpp_ce_say(FL, L, Md, E, C) :- compound(E), cpp_ce_sub(E, X), ( X = call(F, As), is_list(As), As \== [], cpp_ce_params(F, As, Ps) -> cpp_ce_args1(As, Ps, A, T), cpp_ce_word(FL, L, Md, A, T, C) ).
-cpp_ce_args(FL, L, Md, As, Ps, C) :- ( member(A0, As), cpp_ce_say(FL, L, Md, A0, C) ; cpp_ce_args1(As, Ps, A, T), cpp_ce_word(FL, L, Md, A, T, C) ).
-cpp_ce_args1(As, Ps, A, T) :- length(As, K), append(Ps1, _, Ps), length(Ps1, K), !, reverse(As, RAs), reverse(Ps1, RPs), nth0(I, RAs, A), nth0(I, RPs, P), arg(1, P, T).
-cpp_ce_sub(E, X) :- compound(E), \+ E = lambda(_, _, _, _), ( E = call(_, As), is_list(As) -> ( reverse(As, RAs), member(A, RAs), cpp_ce_sub(A, X) ; X = E ) ; E =.. [_|As], member(A, As), compound(A), cpp_ce_sub(A, X) ).
+%% ... an expression's calls in the order of clang++'s walk (1.6.214; Sema's AnalyzeImplicitConversions, whose list of what is to be asked is taken from its end): a call's
+%% arguments from the right, each one's own conversion before what it holds, an operator's operands from the right, a conditional's parts from the left
+cpp_ce_say(FL, L, Md, E, C) :- compound(E), \+ E = lambda(_, _, _, _),
+    (   E = call(F, As), is_list(As) -> ( As \== [], cpp_ce_params(F, As, Ps0) -> Ps = Ps0 ; Ps = none ), cpp_ce_args(FL, L, Md, As, Ps, C)
+    ;   E =.. [_|Ts], ( E = cond(_, _, _) -> Rs = Ts ; reverse(Ts, Rs) ), member(A, Rs), cpp_ce_say(FL, L, Md, A, C) ).
+cpp_ce_args(FL, L, Md, As, Ps, C) :- ( is_list(Ps) -> length(As, K), append(Ps1, _, Ps), length(Ps1, K), !, reverse(Ps1, RPs) ; RPs = none ), reverse(As, RAs), nth0(I, RAs, A),
+    ( RPs \== none, nth0(I, RPs, P), arg(1, P, T), cpp_ce_word(FL, L, Md, A, T, C) ; cpp_ce_say(FL, L, Md, A, C) ).
 cpp_ce_params(id(F), As, Ps) :- atom(F), length(As, K), findall(P1, ( catch('$cpp_fn'(F, _, P1, _, _), _, fail), length(P1, K) ), Pss0), sort(Pss0, [Ps]), \+ catch(cpp_template(F, _, _), _, fail), !.
 cpp_ce_params(member(X, M), As, Ps) :- atom(M), length(As, K), catch(( ccl_type_of(X, T), T \== unknown, cpp_class_of_type(T, Cl), cpp_class(Cl, cls(_, _, Ms, _, _, _)) ), _, fail), findall(P1, ( member(method(_, _, _, M, P1, _, _), Ms), length(P1, K) ), [Ps]).
 cpp_ce_word(FL, L, Md, A0, T, ce(FL, K, W, L)) :- \+ ( A0 = init(_) ), catch(( cpp_type(T, T1), ccl_type_of(A0, ET), ET \== unknown, ( catch(ccl_const_eval(A0, _), _, fail) -> A = A0 ; cpp_const_value(A0, V), integer(V) -> A = cast(ET, int(V)) ; A = A0 ), ir_const_conv_word(A, ET, T1, W) ), _, fail), nonvar(W),

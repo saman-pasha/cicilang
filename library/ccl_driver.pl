@@ -1052,11 +1052,14 @@ dr_dep_q([C|Cs], Kind, B, Out) :-
 %% `'counter' declared here' at the declaration's line, and `did you mean 'strlen'?' under a call's words. A candidate is a name that is visible at the place -- a local in scope, a file-scope object, function or
 %% enumerator that the file declared before it, a header's, and by the tokens around the name a keyword and a typedef's name (dr_typo_kinds/6: CastExpressionIdValidator's and StatementFilterCCC's) --; its edit
 %% distance is at most (length + 2) / 3 with the length at least three times the distance, and the nearest one alone is taken: two at one distance are no correction. In C alone: C++ searches the namespaces too
-dr_typo_use(F, L, N, C, Pl) :- ccl_lang(c), atom(N), integer(L), \+ sub_atom(N, 0, _, _, '__builtin_'), dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|Post], Ts), integer(L1), L1 >= L, !,
+dr_typo_use(F, L, N, C, Pl) :- atom(N), integer(L), \+ sub_atom(N, 0, _, _, '__builtin_'), dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|Post], Ts), integer(L1), L1 >= L, !,
     ( Pre == [] -> Pv = none ; last(Pre, tok(PvK, PvV, _)), Pv = PvK-PvV ), ( Post = [tok(NxK, NxV, _)|_] -> Nx = NxK-NxV ; Nx = none ),
     dr_typo_split(Pre, 0, [], [], Item, Before), dr_typo_kinds(Pv, Nx, Item, Ks, Tys, Objs), dr_typo_locals(N, L, Ls),
     findall(X-local, member(X, Ls), C1), findall(X-K, dr_typo_global(X, K, Item-Before, Tys, Objs), C2), findall(X-keyword, member(X, Ks), C3), append([C1, C2, C3], Cs),
-    dr_typo_nearest(N, Cs, C, K), !, ( K == keyword -> Pl = none ; ( dr_typo_place(K, F, C, L1, Item, Before, Pl0) -> true ; Pl0 = none ), ( K \== local, dr_typo_stmt(Pv, Item), dr_typo_type(C) -> Pl = td(Pl0) ; Pl = Pl0 ) ).
+    dr_typo_nearest(N, Cs, C, K), !, ( ccl_lang(cpp) -> K == keyword, memberchk(tok(p, '{', _), Item), memberchk(tok(p, ')', _), Item), \+ ( Nx == p-'(', dr_typo_stmt(Pv, Item) ) ; true ), ( K == keyword -> Pl = none ; ( dr_typo_place(K, F, C, L1, Item, Before, Pl0) -> true ; Pl0 = none ), ( K \== local, dr_typo_stmt(Pv, Item), dr_typo_type(C) -> Pl = td(Pl0) ; Pl = Pl0 ) ).
+%% C++'S STATEMENT `viod *p;' OF A NAME THAT NOTHING DECLARES IS A DECLARATION (1.6.214; [stmt.ambig]/1): the name is an `unknown type name', and what it declares says nothing, here and later
+dr_star_head(F, L, N, W) :- dr_tok_file(F, Ts), append(_, [tok(p, X, _), tok(id, A, L1), tok(p, O, _), tok(id, B, _), tok(p, C, _)|_], Ts), memberchk(O, ['*', '&', '&&']), ( A == N, L1 == L -> W = type ; B == N, L1 =< L, W = name ),
+    memberchk(X, [';', '{', '}']), memberchk(C, [';', '=', ',', '[']), dr_tok_undeclared(A), !.
 dr_typo_stmt(Pv) :- memberchk(Pv, [p-'{', p-'}', p-';', kw-else, kw-do]).
 %% ... and after the head of an if, a while, a for or a switch, and after a label's or a case's `:' (1.6.214): `if (x) retunr 3;' has no correction, its
 %% next token a number
@@ -1091,6 +1094,10 @@ dr_typo_kinds(Pv, Nx, Item, Ks, Tys, Objs) :- ( dr_typo_stmt(Pv, Item) -> St = y
     (   St == yes -> ( memberchk(Nx, [p-'(', p-'<', p-'[', p-'*', p-'&', p-'&&']) -> Tys = yes ; Nx = id-_ -> Tys = yes ; Tys = no ), ( ( Nx = id-_ ; memberchk(Nx, [p-'(', p-'->', p-'.']) ) -> Ex = yes ; Ex = no ), ( ( Nx = id-_ ; memberchk(Nx, [p-'(', p-';', p-'{']) ) -> Rm = yes ; Rm = no ), ( Nx == p-'=' -> Objs = yes ; Objs = no )
     ;   ( Pv == p-'(', reverse(Item, [_|Rv]), \+ ( Rv = [Z|_], ( Z = tok(id, _, _) ; Z = tok(p, Zp, _), memberchk(Zp, [')', ']']) ; Z = tok(kw, Zk, _), memberchk(Zk, [if, while, switch, for]) ) ) -> Tys = yes ; Tys = no ), Ex = yes, ( Nx == p-')' -> Rm = no ; Rm = yes ), ( memberchk(Nx, [p-'=', p-'->', p-'.']) -> Objs = yes ; Objs = no ) ),
     findall(K, ( Tys == yes, dr_typo_tword(K)
+              ; ccl_lang(cpp), Tys == yes, member(K, [bool, class, typename, wchar_t, char16_t, char32_t, constexpr, decltype])
+              ; ccl_lang(cpp), Ex == yes, member(K, [false, true, delete, new, operator, throw, typeid, alignof, nullptr])
+              ; ccl_lang(cpp), Nx == p-'<', member(K, [const_cast, dynamic_cast, reinterpret_cast, static_cast])
+              ; ccl_lang(cpp), Rm == yes, member(K, [catch, try, using, static_assert])
               ; Ex == yes, ( K = sizeof ; ccl_c23_, member(K, [false, true]) ; ccl_c_at_least(11), K = '_Alignof' )
               ; Rm == yes, member(K, [do, else, for, goto, if, return, switch, while])
               ; Rm == yes, dr_typo_within(Item, [], [], Is), ( ( memberchk(loop, Is) ; memberchk(switch, Is) ), K = break ; memberchk(loop, Is), K = continue ; memberchk(switch, Is), member(K, [case, default]) ) ), Ks).
@@ -1726,6 +1733,32 @@ dr_ii_specs([tok(_, W, _)|Ts], K0, K, R) :- memberchk(W, [const, volatile, stati
 dr_ii_specs(R, K, K, R).
 dr_ii_name([tok(p, '*', _)|Ts], K, L) :- !, K > 0, dr_ii_name(Ts, K, L).
 dr_ii_name([tok(id, X, L), tok(p, P, _)|R], K, L) :- \+ catch(ccl_typedef_of(X, _), _, fail), ( memberchk(P, ['=', ';', ',', '[']) -> true ; P == ')' -> K > 0 ; P == '(', R = [T1|_], ( T1 = tok(p, ')', _) ; T1 = tok(kw, _, _) ; T1 = tok(id, _, _) ) ).
+%% C++'S DECLARATION THAT NAMES NO TYPE (1.6.214; [dcl.type]/2; clang's err_missing_type_specifier, `a type specifier is required for all declarations'): `f(int a) { ... }', `x;',
+%% `static x = 3;' and `*p;' at file scope, `x;', `f();' and `const k = 3;' in a class, `const x = 3;' in a block. Each was `could not read this item', and nothing of the file was read
+%% after it. The walk keeps what each brace is, f for file scope and a namespace's, r(C) for the class C's, b for any other; K, the tokens from the declarator's first on, where the read
+%% that goes on puts an `int' in (ccl_rc_at/4), the type that clang gives it
+dr_no_type([tok(kw, template, _), tok(p, '<', _)|Ts], start, St, N, L, K) :- dr_nt_angle(Ts, 0, R), !, dr_no_type(R, start, St, N, L, K).   % a template's own declaration
+dr_no_type(Ts, P, St, _, L, K) :- dr_nt_begins(P, St), St = [Sc|_], Sc \== e, \+ ( Sc = r(_), \+ ccl_lang(cpp) ), dr_nt_specs(Ts, 0, K0, R), ( K0 > 0 -> true ; Sc \== b ), dr_nt_name(R, Sc), !, R = [tok(_, _, L)|_], length(R, K).
+dr_no_type([T|Ts], P, St, N, L, K) :- dr_nt_scope(T, P, Ts, St, St1), ( T = tok(p, O, _), memberchk(O, [';', '{', '}']), \+ ( O == '}', St = [Sc|_], ( Sc == e ; Sc = r(_) ) ) -> P1 = T ; T = tok(p, ':', _), P = tok(kw, W, _), memberchk(W, [public, private, protected]) -> P1 = T
+    ; T = tok(kw, W1, _), memberchk(W1, [public, private, protected]) -> P1 = T ; P = in(H), H = [_, _, _, _|_] -> P1 = P ; P = in(H) -> append(H, [T], H1), P1 = in(H1) ; P1 = in([T]) ), dr_no_type(Ts, P1, St1, N, L, K).
+dr_nt_angle([tok(p, '>', _)|Ts], 0, Ts) :- !.
+dr_nt_angle([tok(p, O, _)|Ts], D, R) :- !, \+ memberchk(O, [';', '{', '}']), ( memberchk(O, ['(', '[', '<']) -> D1 is D + 1 ; memberchk(O, [')', ']', '>']) -> D1 is D - 1 ; D1 = D ), dr_nt_angle(Ts, D1, R).
+dr_nt_angle([_|Ts], D, R) :- dr_nt_angle(Ts, D, R).
+dr_nt_begins(start, _).
+dr_nt_begins(tok(p, P, _), _) :- memberchk(P, [';', '{', '}']).
+dr_nt_begins(tok(p, ':', _), [r(_)|_]).
+dr_nt_scope(tok(p, '{', _), P, _, St, [X|St]) :- !, ( P = in(H), dr_nt_head(H, X0) -> X = X0 ; X = b ).
+dr_nt_scope(tok(p, '}', _), _, _, [_, X|St], [X|St]) :- !.
+dr_nt_scope(_, _, _, St, St).
+dr_nt_head([tok(kw, W, _)|H], X) :- memberchk(W, [class, struct, union]), !, ( H = [tok(id, C, _)|H1] -> ( H1 = [T1|_], \+ T1 = tok(p, ':', _), \+ T1 = tok(id, final, _), \+ T1 = tok(p, '<', _) -> X = b ; X = r(C) ) ; X = r(none) ).   % (`struct S s = {' is a list)
+dr_nt_head([tok(kw, enum, _)|_], e).
+dr_nt_head([tok(kw, W, _)|H], X) :- memberchk(W, [typedef, static, const, inline]), !, dr_nt_head(H, X).
+dr_nt_specs([tok(_, W, _)|Ts], K0, K, R) :- memberchk(W, [const, volatile, static, extern, register, typedef, inline, constexpr, constinit, consteval, thread_local, virtual, explicit, mutable]), !, K1 is K0 + 1, dr_nt_specs(Ts, K1, K, R).
+dr_nt_specs([tok(_, auto, _)|Ts], K0, K, R) :- \+ ccl_lang(cpp), \+ ccl_c_at_least(23), !, K1 is K0 + 1, dr_nt_specs(Ts, K1, K, R).
+dr_nt_specs(R, K, K, R).
+dr_nt_name([tok(p, O, _)|Ts], Sc) :- memberchk(O, ['*', '&', '&&']), !, dr_nt_name(Ts, Sc).
+dr_nt_name([tok(id, X, _), tok(p, P, _)|R], Sc) :- Sc \== r(X), \+ dr_syn_type_name(X), \+ dr_syn_attr_name(X), \+ catch(ccl_is_macro(X, _), _, fail),
+    ( memberchk(P, ['=', ';', ',', '[']) -> true ; P == '(', R = [T1|R1], ( T1 = tok(p, ')', _) ; T1 = tok(kw, _, _) ; T1 = tok(K, _, _), dr_syn_lit(K) ; T1 = tok(p, O1, _), memberchk(O1, ['-', '+', '!', '~']) ; T1 = tok(id, _, _), R1 = [T2|_], ( \+ ccl_lang(cpp), T2 = tok(p, O2, _), memberchk(O2, [')', ',']) ; T2 = tok(id, _, _) ; T2 = tok(p, O, _), memberchk(O, ['&', '*', '&&', '::', '<']) ) ) ), !.
 %% A FUNCTION DEFINED IN A BLOCK (1.6.85; C17 6.9.1/1 and 6.8, [dcl.fct.def.general]/2): GNU C's nested function, which clang
 %% refuses, was a syntax error with no word of why; clang's `function definition is not allowed here' at its `{', in C and in
 %% C++. The read's tokens are walked with the braces' kinds: after a `;', a `{' or a `}' in a block -- not in a class's, an
@@ -1767,7 +1800,8 @@ dr_fd_close([_|Ts], D, R) :- dr_fd_close(Ts, D, R).
 %% brace ('}')'; and the end of the tokens with a block open, `expected '}'' at the last token's line. Each was `syntax error:
 %% could not read this item'
 dr_syn_stop([tok(p, '}', L)|_], _, L, ['extraneous closing brace (''}'')']) :- !.
-dr_syn_stop(Ts, N, L, Ps) :- nb_setval('$dr_syn_rest', none), b_setval('$dr_syn_at', Ts), b_setval('$dr_syn_item', Ts), dr_syn_walk(Ts, s(none, none, none), [], [], N, L, Ps), b_getval('$dr_syn_at', At), length(At, K), nb_setval('$dr_syn_left', K).   % the tokens from the fault on, counted, for the read that goes on (1.6.196, ccl_rc_fix/4)
+dr_syn_stop(Ts, N, L, Ps) :- nb_setval('$dr_syn_rest', none), b_setval('$dr_syn_at', Ts), b_setval('$dr_syn_item', Ts), dr_syn_walk(Ts, s(none, none, none), [], [], N, L, Ps0), ( ccl_lang(cpp), Ps0 == ['expected identifier or ''('''] -> Ps = ['expected unqualified-id'] ; Ps = Ps0 ),   % (C++'s word of a declarator with no name)
+    b_getval('$dr_syn_at', At), length(At, K), nb_setval('$dr_syn_left', K).   % the tokens from the fault on, counted, for the read that goes on (1.6.196, ccl_rc_fix/4)
 %% ... AND ITS NOTE OF THE BRACKET THAT NOTHING CLOSES (1.6.188; clang's Parser's `to match this '('', at the innermost such
 %% bracket up to the stop's line): `expected ')'' over `return (1 + 2;' and `expected '}'' at a function's end said none
 %% ... WHERE TWO VALUES STAND SIDE BY SIDE the brackets are walked up to the stop, not to its line's end (1.6.191): `g(1 2, 3);' and
@@ -1787,7 +1821,7 @@ dr_syn_do_back([T|Ts], Fw, D, C, L) :-
     (   T = tok(p, X, _), memberchk(X, ['}', ')', ']']) -> D1 is D + 1, C1 = C ; T = tok(p, X, _), memberchk(X, ['{', '(', '[']) -> D > 0, D1 is D - 1, C1 = C
     ;   D1 = D, ( D =:= 0, T = tok(kw, while, _), Ts = [tok(p, P, _)|_], memberchk(P, [';', '}']), dr_lex_close_split(Fw, 0, [tok(p, ';', _)|_]) -> C1 is C + 1 ; D =:= 0, T = tok(kw, do, L0) -> C1 is C - 1 ; C1 = C ) ),
     ( C1 < 0 -> L = L0 ; dr_syn_do_back(Ts, [T|Fw], D1, C1, L) ).
-dr_syn_open_choice(L) :- b_getval('$dr_syn_item', Ts), b_getval('$dr_syn_at', At), length(Ts, N), length(At, K), P is N - K, length(Pre, P), append(Pre, _, Ts), reverse(Pre, Rs), dr_syn_choice_back(Rs, 0, 0, L).
+dr_syn_open_choice(L) :- b_getval('$dr_syn_item', Ts), b_getval('$dr_syn_at', At), length(Ts, N), length(At, K), P is N - K, length(Pre, P), append(Pre, _, Ts), reverse(Pre, Rs), ( At = [tok(p, X, _)|_], memberchk(X, [')', ']', '}']) -> D0 = 1 ; D0 = 0 ), dr_syn_choice_back(Rs, D0, 0, L).   % (a call's or a subscript's bracket is the value's own, `c ? a[0] : b', 1.6.214)
 dr_syn_choice_back([T|Ts], D, C, L) :-
     (   T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> ( X == '}', D =:= 0 -> fail ; D1 is D + 1, dr_syn_choice_back(Ts, D1, C, L) )
     ;   T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> D > 0, D1 is D - 1, dr_syn_choice_back(Ts, D1, C, L)
@@ -1801,71 +1835,124 @@ dr_open_line([tok(p, O, L1)|Ts], L, O, C, St0, St) :- !, dr_open_line(Ts, L, O, 
 dr_open_line([tok(p, C, _)|Ts], L, O, C, St0, St) :- !, ( St0 = [_|St1] -> true ; St1 = [] ), dr_open_line(Ts, L, O, C, St1, St).
 dr_open_line([_|Ts], L, O, C, St0, St) :- dr_open_line(Ts, L, O, C, St0, St).
 dr_syn_walk([], s(tok(_, _, L), _, _), St, _, _, L, ['expected ''}''']) :- member(B, St), ( B == b ; B == n ; B = r(_) ), !.
-dr_syn_walk([tok(p, O, L)|_], s(tok(p, X, _), Kx, _), [b|_], _, _, L, ['expected expression']) :- ( memberchk(X, [';', '{']) -> true ; X == ')', memberchk(Kx, [closed(cond), closed(for3)]) ), \+ ccl_lang(cpp), ( dr_syn_no_begin(O) -> true ; memberchk(O, [')', ']']) ), !.   % an operator that begins no expression where a statement begins, `< 3;' (1.6.196); a bracket that closes nothing, `return 1; ) }' (1.6.214): the item was not read
+dr_syn_walk([tok(p, O, L)|_], s(tok(p, X, _), Kx, _), [b|_], _, _, L, ['expected expression']) :- ( memberchk(X, [';', '{']) -> true ; X == ')', memberchk(Kx, [closed(cond), closed(for3)]) ), ( dr_syn_no_begin(O) -> true ; memberchk(O, [')', ']']) ), !.   % an operator that begins no expression where a statement begins, `< 3;' (1.6.196); a bracket that closes nothing, `return 1; ) }' (1.6.214): the item was not read
 %% A WORD OR A TOKEN WHERE AN EXPRESSION IS WANTED (1.6.214; C17 6.5, 6.8; clang's ParseCastExpression, each in C alone): `x = x + return', `(while', `sizeof if', `return else', `...', an `else' that no `if' waits for,
 %% `x.1' and `&& return', a label's address of nothing, `expected identifier'; and a declaration's words before a statement's, `static return', `struct while'. Each was `could not read this item', and all that follows was not read
 %% ... a type and a parenthesis with no name in it, `int (int a) { ... }', which was read as a function of no name (1.6.214)
-dr_syn_walk([tok(p, '(', _), T|_], s(tok(kw, W0, _), _, _), St, H, _, L, ['expected identifier or ''(''']) :- \+ ccl_lang(cpp), ( St == [] -> true ; St = [b|_] ), dr_syn_type_word(W0), dr_syn_decl_head(H), ( T = tok(kw, W, L), ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, union, enum, const, volatile]) ) ; T = tok(p, ')', L) ), !.
+dr_syn_walk([tok(p, '(', _), T|_], s(tok(kw, W0, _), _, _), St, H, _, L, ['expected identifier or ''(''']) :- ( St == [] -> true ; St = [b|_] ), dr_syn_type_word(W0), dr_syn_decl_head(H), ( ccl_lang(cpp) -> b_getval('$dr_syn_at', At), dr_syn_before(At, [_|Bf]), ( Bf == [] -> true ; Bf = [tok(p, Xb, _)|_], memberchk(Xb, [';', '{', '}']) ) ; true ),   % (C++'s `new (b) int()', 1.6.214)
+    ( T = tok(kw, W, L), ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, union, enum, const, volatile]) ) ; T = tok(p, ')', L) ), !.
 %% ... AND A TOKEN THAT BEGINS NO DECLARATION AT FILE SCOPE (clang's ParseExternalDeclaration), `3;', `) int x;', `return', `* 3': `expected identifier or '('', a `+' or a `-' `expected external declaration'
 %% by itself, a loop's word `while loop outside of a function'
-dr_syn_walk([T|R], s(none, _, _), [], [], _, L, [W]) :- \+ ccl_lang(cpp), dr_syn_no_decl(T, R, L, W), !.
-dr_syn_walk([tok(p, '*', _), tok(p, C, L)|_], s(P, _, _), St, H, _, L, ['expected identifier or ''(''']) :- memberchk(C, [';', ')', ',', '[', '=']), \+ ccl_lang(cpp), dr_syn_decl_head(H), \+ memberchk(tok(p, '=', _), H),
+dr_syn_walk([T|R], s(none, _, _), [], [], _, L, [W]) :- dr_syn_no_decl(T, R, L, W), !.
+dr_syn_walk([tok(p, '*', _), tok(p, C, L)|_], s(P, _, _), St, H, _, L, ['expected identifier or ''(''']) :- memberchk(C, [';', ')', ',', '[', '=']), dr_syn_decl_head(H), \+ memberchk(tok(p, '=', _), H),
     ( St == [p(other)], P = tok(p, '(', _) -> true ; ( St == [] -> true ; St = [b|_] ), ( P = tok(kw, W, _) -> dr_syn_type_word(W) ; P = tok(id, W, _), dr_syn_type_name(W) ) ), !.
-dr_syn_walk([tok(kw, W, _), tok(p, '[', L)|_], _, St, _, _, L, ['expected identifier or ''(''']) :- \+ ccl_lang(cpp), ( St == [] -> true ; St = [b|_] ), dr_syn_type_word(W), !.
-dr_syn_walk([tok(kw, W, _), tok(p, '=', L)|_], s(tok(p, '(', _), _, _), [p(for)|_], _, _, L, ['expected identifier or ''(''']) :- \+ ccl_lang(cpp), dr_syn_type_word(W), !.
+%% ... an array's bound between its type and its name, `int[3] y;' (clang's ParseMisplacedBracketDeclarator)
+dr_syn_walk([T0, tok(p, '[', L)|R], s(P0, _, _), St, H, _, L, [W0]) :- \+ P0 = tok(kw, new, _), \+ P0 = tok(p, '<', _), ( T0 = tok(kw, W, _) -> dr_syn_type_word(W), W \== auto ; H == [], T0 = tok(id, W, _), dr_syn_type_name(W) ), ( St == [] -> true ; St = [B|_], ( B == b ; B == n ; B = r(_) ) ),
+     dr_syn_past_bounds([tok(p, '[', L)|R], [tok(id, Nx, _)|_]), \+ dr_syn_attr_name(Nx), !, ( ccl_lang(cpp) -> Wn = name ; Wn = identifier ), atom_concat('brackets are not allowed here; to declare an array, place the brackets after the ', Wn, W0).
+dr_syn_walk([tok(kw, W, _), tok(p, '[', L)|_], s(P0, _, _), St, _, _, L, ['expected identifier or ''(''']) :- \+ ( ccl_lang(cpp), ( W == auto ; P0 = tok(kw, new, _) ; P0 = tok(p, '<', _) ) ), ( St == [] -> true ; St = [b|_] ), dr_syn_type_word(W), !.
+dr_syn_walk([tok(kw, W, _), tok(p, '=', L)|_], s(tok(p, '(', _), _, _), [p(for)|_], _, _, L, ['expected identifier or ''(''']) :- dr_syn_type_word(W), !.
 %% ... a jump's or a step's operand that is none, a subscript of nothing, an enumerator with no name, a member with no type (1.6.214)
-dr_syn_walk([tok(kw, W, _), tok(p, O, L)|_], _, St, _, _, L, ['expected expression']) :- memberchk(W, [return, case, sizeof]), memberchk(b, St), \+ ccl_lang(cpp), dr_syn_no_begin(O), !.
-dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], s(P, _, _), St, _, _, L, ['expected expression']) :- memberchk(Op, ['++', '--']), memberchk(C, [';', ')', ']', '}', ',']), memberchk(b, St), \+ ccl_lang(cpp), \+ dr_syn_postfix(tok(p, Op, L), s(P, none, none)), !.
-dr_syn_walk([tok(p, '[', _), tok(p, ']', L)|_], s(P, _, _), [b|_], H, _, L, ['expected expression']) :- P \= tok(p, '[', _), \+ ccl_lang(cpp), \+ dr_syn_decl_head(H), H \== [], !.
-dr_syn_walk([tok(p, B, _), tok(p, C, L)|_], _, [e(_)|_], _, _, L, ['expected identifier']) :- memberchk(B, [',', '{']), memberchk(C, [',', '=', ';', ')', '(']), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(p, '{', _), tok(p, C, L)|_], s(tok(kw, enum, _), _, _), _, _, _, L, ['expected identifier']) :- memberchk(C, [',', '=', ';']), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(p, '{', _), tok(p, C, L)|_], s(tok(id, _, _), _, _), _, [tok(kw, enum, _)|_], _, L, ['expected identifier']) :- memberchk(C, [',', '=', ';']), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(K, C, L)|_], s(tok(p, X, _), _, _), [r(_)|_], _, _, L, ['type name requires a specifier or qualifier']) :- memberchk(X, [';', '{']), \+ ccl_lang(cpp), dr_syn_no_member(K, C), !.
-dr_syn_walk([tok(id, N, L), tok(kw, W, _)|_], s(tok(p, X, _), _, _), [r(_)|_], _, _, L, ['unknown type name ''', N, '''']) :- memberchk(X, [';', '{']), \+ ccl_lang(cpp), ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, union, enum]) ), \+ dr_syn_type_name(N), \+ dr_syn_attr_name(N), !.
-dr_syn_walk([tok(id, N, L), tok(p, C, _)|_], s(tok(p, X, _), _, _), [r(_)|_], _, _, L, ['type name requires a specifier or qualifier']) :- memberchk(X, [';', '{']), memberchk(C, [';', ',', '[', ':']), \+ ccl_lang(cpp), \+ dr_syn_type_name(N), !.
+dr_syn_walk([tok(kw, W, _), tok(p, O, L)|_], _, St, _, _, L, ['expected expression']) :- memberchk(W, [return, case, sizeof]), memberchk(b, St), dr_syn_no_begin(O), !.
+dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], s(P, _, _), St, _, _, L, ['expected expression']) :- memberchk(Op, ['++', '--']), memberchk(C, [';', ')', ']', '}', ',']), memberchk(b, St), \+ dr_syn_postfix(tok(p, Op, L), s(P, none, none)), !.
+dr_syn_walk([tok(p, '[', _), tok(p, ']', L)|_], s(P, _, _), [b|_], H, _, L, ['expected expression']) :- P \= tok(p, '[', _), P \= tok(p, '=', _), P \= tok(kw, delete, _), \+ dr_syn_decl_head(H), H \== [], !.
+dr_syn_walk([tok(p, B, _), tok(p, C, L)|_], _, [e(_)|_], _, _, L, ['expected identifier']) :- memberchk(B, [',', '{']), memberchk(C, [',', '=', ';', ')', '(']), !.
+dr_syn_walk([tok(p, '{', _), tok(p, C, L)|_], s(tok(kw, enum, _), _, _), _, _, _, L, ['expected identifier']) :- memberchk(C, [',', '=', ';']), !.
+dr_syn_walk([tok(p, '{', _), tok(p, C, L)|_], s(tok(id, _, _), _, _), _, [tok(kw, enum, _)|_], _, L, ['expected identifier']) :- memberchk(C, [',', '=', ';']), !.
+%% ... C++'s member that no token of its begins is one word, at any level's parser (clang's ParseCXXClassMemberDeclaration), and so is `int' alone before the `}' (1.6.214)
+dr_syn_walk([tok(K, C, L)|_], s(tok(p, X, _), _, _), [r(_)|_], _, _, L, ['expected member name or '';'' after declaration specifiers']) :- ccl_lang(cpp), memberchk(X, [';', '{']), ( dr_syn_no_member(K, C) -> \+ memberchk(C, ['::', '~', '...']) ; memberchk(C, [new, delete, throw, this, true, false, nullptr, try, catch, ',']) ), !.
+dr_syn_walk([tok(kw, W, _), tok(p, '}', L)|_], _, [r(_)|_], _, _, L, ['expected member name or '';'' after declaration specifiers']) :- ccl_lang(cpp), dr_syn_type_word(W), !.
+dr_syn_walk([tok(kw, A, _), tok(_, X, L)|_], _, [r(_)|_], _, _, L, ['expected '':''']) :- ccl_lang(cpp), memberchk(A, [public, private, protected]), X \== ':', !, nb_setval('$dr_syn_open_q', none).
+%% ... a class's `: public {', a constructor's `: {' and a handler with no parenthesis
+dr_syn_walk([tok(kw, A, _), tok(p, '{', L)|_], _, _, [tok(kw, Kc, _)|_], _, L, ['expected class name']) :- ccl_lang(cpp), memberchk(A, [public, private, protected, virtual]), memberchk(Kc, [class, struct]), !.
+dr_syn_walk([tok(p, ':', _), tok(p, '{', L)|_], s(tok(p, ')', _), _, _), _, _, _, L, ['expected class member or base class name']) :- ccl_lang(cpp), !.
+dr_syn_walk([tok(kw, catch, _), tok(_, X, L)|_], s(tok(p, '}', _), _, _), _, _, _, L, ['expected \'(\'']) :- ccl_lang(cpp), X \== '(', !.
+%% ... C++'s `::' before what is no name, `new;' and `delete;'
+dr_syn_walk([tok(p, '::', _), tok(K, X, L)|_], _, St, _, _, L, ['expected unqualified-id']) :- ccl_lang(cpp), memberchk(b, St), K \== id, \+ memberchk(X, [operator, template, '~', '*', new, delete]), !.
+dr_syn_walk([tok(kw, new, _), tok(p, C, L)|_], _, _, _, _, L, ['expected a type']) :- ccl_lang(cpp), memberchk(C, [';', ')', ',', '}', ']']), !.
+dr_syn_walk([tok(kw, delete, _), tok(p, C, L)|_], s(P, _, _), St, _, _, L, ['expected expression']) :- ccl_lang(cpp), P \= tok(p, '=', _), P \= tok(kw, operator, _), memberchk(b, St), memberchk(C, [';', ')', ',', '}']), !.
+dr_syn_walk([tok(K, C, L)|_], s(tok(p, X, _), _, _), [r(_)|_], _, _, L, ['type name requires a specifier or qualifier']) :- \+ ccl_lang(cpp), memberchk(X, [';', '{']), dr_syn_no_member(K, C), !.
+dr_syn_walk([tok(id, N, L), tok(kw, W, _)|_], s(tok(p, X, _), _, _), [r(_)|_], _, _, L, ['unknown type name ''', N, '''']) :- memberchk(X, [';', '{']), ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, union, enum]) ), N \== own, \+ dr_syn_type_name(N), \+ dr_syn_attr_name(N), !.
+dr_syn_walk([tok(id, N, L), tok(p, C, _)|_], s(tok(p, X, _), _, _), [r(_)|_], _, _, L, ['type name requires a specifier or qualifier']) :- \+ ccl_lang(cpp), memberchk(X, [';', '{']), memberchk(C, [';', ',', '[', ':']), \+ dr_syn_type_name(N), !.
 %% ... an operator after an open parenthesis, a type in a list of names, `int f(a, int b)', and a definition's `{' where its parameters' `)' would stand (1.6.214)
-dr_syn_walk([tok(p, O, L)|_], s(tok(p, '(', _), _, _), St, _, _, L, ['expected expression']) :- memberchk(b, St), \+ ccl_lang(cpp), dr_syn_no_begin(O), \+ St = [p(for)|_], !.
-dr_syn_walk([tok(p, ',', _), tok(kw, W, L)|R], s(tok(id, N, _), _, _), [p(other)], H, _, L, ['expected identifier']) :- \+ ccl_lang(cpp), dr_syn_type_word(W), \+ dr_syn_type_name(N), dr_syn_decl_head(H), dr_syn_before([tok(p, ',', L), tok(kw, W, L)|R], Rs), Rs = [_, P|_], ( P = tok(p, '(', _) ; P = tok(p, ',', _) ), !.
-dr_syn_walk([V, tok(p, '{', L)|R], _, [p(other)], H, _, L, ['expected '')''']) :- V = tok(K, W, _), ( K == id ; K == kw, dr_syn_type_word(W) ; K == p, W == ']' ), \+ ccl_lang(cpp), dr_syn_decl_head(H), \+ memberchk(tok(p, '=', _), H), !, nb_setval('$dr_syn_rest', [tok(p, '{', L)|R]).
-dr_syn_walk([tok(p, '...', L)|_], s(tok(p, X, _), _, _), [b|_], _, _, L, ['expected expression']) :- memberchk(X, [';', '{', '}']), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(p, '&&', _), T|_], s(tok(p, X, _), _, _), [b|_], _, _, L, ['expected identifier']) :- memberchk(X, [';', '{', '}']), \+ ccl_lang(cpp), T = tok(K, _, L), K \== id, !.
-dr_syn_walk([tok(p, Op, _), T|_], s(P, _, _), St, _, _, L, ['expected identifier']) :- memberchk(Op, ['.', '->']), memberchk(b, St), \+ ccl_lang(cpp), T = tok(K, _, L), K \== id, \+ ( P = tok(p, B, _), memberchk(B, ['{', ',']) ), !.
-dr_syn_walk([tok(p, X, _), tok(kw, else, L)|R], _, [b|_], _, _, L, ['expected expression']) :- memberchk(X, [';', '}']), \+ ccl_lang(cpp), dr_syn_before([tok(p, X, L), tok(kw, else, L)|R], Rs), \+ dr_syn_if_waits([tok(p, X, L)|Rs]), !.
-dr_syn_walk([tok(kw, W0, _), tok(K, W, L)|_], _, [B|_], _, _, L, ['expected identifier or ''(''']) :- B == b, memberchk(W0, [static, extern, register, const, volatile, typedef, inline]), ( K == kw -> dr_syn_stmt_word(W) ; dr_syn_lit(K) ), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(kw, enum, _), tok(K, _, L)|_], _, [B|_], _, _, L, ['expected identifier or ''{''']) :- B == b, memberchk(K, [kw, int, uint, long, ulong, float, double, chr, str]), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(kw, W0, _), tok(p, C, L)|_], _, [B|_], _, _, L, ['expected identifier or ''(''']) :- B == b, memberchk(C, ['}', ')', ']']), ( dr_syn_type_word(W0) -> true ; memberchk(W0, [static, extern, register, const, volatile, typedef, inline]) ), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(kw, W0, _), tok(p, '}', L)|_], _, St, _, _, L, ['expected expression']) :- memberchk(W0, [sizeof, return, case]), memberchk(b, St), W0 \== return, \+ ccl_lang(cpp), !.
-dr_syn_walk([T0, tok(kw, W, L)|_], s(P, _, _), St, H, _, L, [Wd]) :- dr_syn_stmt_word(W), memberchk(b, St), \+ ccl_lang(cpp), dr_syn_wants(T0, P), !,
+dr_syn_walk([tok(p, O, L)|_], s(tok(p, '(', _), _, _), St, _, _, L, ['expected expression']) :- memberchk(b, St), dr_syn_no_begin(O), \+ St = [p(for)|_], !.
+dr_syn_walk([tok(p, ',', _), tok(kw, W, L)|R], s(tok(id, N, _), _, _), [p(other)], H, _, L, ['expected identifier']) :- dr_syn_type_word(W), \+ dr_syn_type_name(N), dr_syn_decl_head(H), dr_syn_before([tok(p, ',', L), tok(kw, W, L)|R], Rs), Rs = [_, P|_], ( P = tok(p, '(', _) ; P = tok(p, ',', _) ), !.
+dr_syn_walk([V, tok(p, '{', L)|R], _, [p(other)], H, _, L, ['expected '')''']) :- V = tok(K, W, _), ( K == id ; K == kw, dr_syn_type_word(W) ; K == p, W == ']' ), dr_syn_decl_head(H), \+ memberchk(tok(p, '=', _), H), !, nb_setval('$dr_syn_rest', [tok(p, '{', L)|R]).
+dr_syn_walk([tok(p, '...', L)|_], s(tok(p, X, _), _, _), [b|_], _, _, L, ['expected expression']) :- memberchk(X, [';', '{', '}']), !.
+dr_syn_walk([tok(p, '&&', _), T|_], s(tok(p, X, _), _, _), [b|_], _, _, L, ['expected identifier']) :- memberchk(X, [';', '{', '}']), T = tok(K, _, L), K \== id, !.
+dr_syn_walk([tok(p, Op, _), T|_], s(P, _, _), St, _, _, L, [W]) :- memberchk(Op, ['.', '->']), memberchk(b, St), T = tok(K, X, L), K \== id, \+ ( P = tok(p, B, _), memberchk(B, ['{', ',']) ), \+ ( ccl_lang(cpp), ( memberchk(X, [operator, template, '~', '*', auto, decltype]) ; memberchk(St, [[p(_)|_], [s(_)|_]]), Op == '.', K == kw ; P = tok(p, ')', _), Op == '->' ) ), !, dr_syn_unq(W).
+dr_syn_walk([tok(p, X, _), tok(kw, else, L)|R], _, [b|_], _, _, L, ['expected expression']) :- memberchk(X, [';', '}']), dr_syn_before([tok(p, X, L), tok(kw, else, L)|R], Rs), \+ dr_syn_if_waits([tok(p, X, L)|Rs]), !.
+dr_syn_walk([tok(kw, W0, _), tok(K, W, L)|_], _, [B|_], _, _, L, ['expected identifier or ''(''']) :- B == b, memberchk(W0, [static, extern, register, const, volatile, typedef, inline]), ( K == kw -> dr_syn_stmt_word(W) ; dr_syn_lit(K) ), !.
+dr_syn_walk([tok(kw, enum, _), tok(K, _, L)|_], _, [B|_], _, _, L, ['expected identifier or ''{''']) :- B == b, ( K == kw -> true ; dr_syn_lit(K) ), !.
+dr_syn_walk([tok(kw, W0, _), tok(p, C, L)|_], _, [B|_], _, _, L, ['expected identifier or ''(''']) :- B == b, memberchk(C, ['}', ')', ']']), ( dr_syn_type_word(W0) -> true ; memberchk(W0, [static, extern, register, const, volatile, typedef, inline]) ), !.
+dr_syn_walk([tok(kw, W0, _), tok(p, '}', L)|_], _, St, _, _, L, ['expected expression']) :- memberchk(W0, [sizeof, return, case]), memberchk(b, St), W0 \== return, !.
+dr_syn_walk([T0, tok(kw, W, L)|_], s(P, _, _), St, H, _, L, [Wd]) :- dr_syn_stmt_word(W), memberchk(b, St), \+ ( W == default, St = [p(_)|_] ), dr_syn_wants(T0, P), !,
     ( T0 = tok(p, Op, _), memberchk(Op, [',', '*']), dr_syn_decl_head(H), dr_syn_open_none(St) -> Wd = 'expected identifier or ''(''' ; Wd = 'expected expression' ).
 dr_syn_walk([tok(_, _, L0)|_], _, _, _, N, _, _) :- integer(L0), L0 > N, !, fail.
 dr_syn_walk([V], P, St, H, _, L, Ps) :- dr_syn_stack(V, P, St, H, [b|_], K), dr_syn_end(V, K), dr_syn_head(V, K, St, H, H1), H1 \== [], V = tok(_, _, L), !, dr_syn_end_words(H1, Ps).   % the tokens end after a statement's value: its `;' first, then the block's `}' (1.6.87)
+%% A `;' BEFORE THE BRACKET THAT CLOSES ITS GROUP (1.6.214; clang's BalancedDelimiterTracker::consumeClose): `f(1, 2;)', `a[1;]', `int a[] = {1, 2; };', `int f(int a;);' are `unexpected ';' before ')'', and the
+%% `;' goes; each was `expected ')'' with its note and a second error. C++'s `if (x;)' and `switch (x;)' want the condition after it. ... AND C'S `int f(a);', names for a prototype's parameters
+dr_syn_walk([V, tok(p, ';', LS), tok(p, C, LC)|_], P, St, H, _, L, [W]) :- memberchk(C, [')', ']', '}']), dr_syn_stack(V, P, St, H, [B|_], K), dr_syn_closes(B, C), ( dr_syn_end(V, K) -> true ; V = tok(kw, Vw, _), dr_syn_type_word(Vw) ), \+ dr_syn_open_choice(_), !,
+    ( ccl_lang(cpp), B == p(cond), dr_syn_cond_word(V, Cw), Cw \== while -> L = LC, W = 'expected expression' ; L = LS, atomic_list_concat(['unexpected \';\' before \'', C, '\''], W) ).
+dr_syn_walk([tok(p, '(', _), tok(id, I, L)|R], s(P, _, _), St, H, _, L, ['a parameter list without types is only allowed in a function definition']) :- \+ ccl_lang(cpp), ( P = tok(id, _, _) -> true ; P = tok(p, ')', _) ),
+    dr_syn_open_none(St), dr_syn_decl_head(H), dr_syn_ids_alone([tok(id, I, L)|R], [tok(p, C, _)|_]), memberchk(C, [';', ',']), dr_syn_no_init([tok(p, '(', L), tok(id, I, L)|R]), !.
+%% ... C++'s `foo(g1);' at file scope, in a namespace and in a class, the declaration `foo (g1);' of a type that nothing declares, as a call after a `}' too many is (1.6.214)
+dr_syn_walk([tok(id, N, L), tok(p, '(', _)|R], s(P, _, _), St, _, _, L, ['unknown type name ''', N, '''']) :- ccl_lang(cpp), ( P == none -> true ; P = tok(p, X, _), memberchk(X, [';', '{', '}']) ), ( St == [] -> true ; St = [r(_)|_] ),
+    ( R = [tok(p, Op, _)|R0], memberchk(Op, ['*', '&']) -> true ; R0 = R ), R0 = [tok(id, _, _), tok(p, ')', _), tok(p, C, _)|_], memberchk(C, [';', ',', '=', '[']), \+ dr_syn_type_name(N), !.
+%% ... C's declarator before a list with no `=', `int a[2] { 1, 2 };', and a declarator's `,' before an `=' (1.6.214)
+dr_syn_walk([V, tok(p, '{', _)|_], s(P, _, _), St0, H, _, L, [W]) :- \+ ccl_lang(cpp), ( V = tok(p, ']', L) -> St0 = [s(_)|St] ; V = tok(id, _, L), St = St0, ( P = tok(kw, Wp, _), dr_syn_type_word(Wp) ; P = tok(p, '*', _) ) ), dr_syn_decl_head(H),
+    ( St == [] -> W = 'expected \';\' after top level declarator' ; St = [b|_], W = 'expected \';\' at end of declaration' ), !.
+dr_syn_walk([tok(p, ',', _), tok(p, '=', L)|_], _, St, H, _, L, [W]) :- dr_syn_open_none(St), dr_syn_decl_head(H), !, ( ccl_lang(cpp) -> W = 'expected unqualified-id' ; W = 'expected identifier or ''(''' ).
+%% ... a declaration in the parentheses of a name that nothing declares, `fro (int j = 0; ...)' (1.6.214)
+dr_syn_walk([tok(p, '(', _), tok(kw, W, L1), T|_], s(P, _, _), St, _, _, L, [Wd]) :- memberchk(b, St), P = tok(id, _, _), dr_syn_type_word(W), ( T = tok(id, _, L2) -> true ; T = tok(p, '*', L2) ), dr_syn_nodecl(P), !,
+    ( ccl_lang(cpp) -> L = L2, Wd = 'expected \'(\' for function-style cast or type construction' ; L = L1, Wd = 'expected expression' ).
+%% ... C++'s `using X = int' with no `;' before the next declaration, `using namespace;', `using X = ;' and a named cast with no `<' or no `(' (1.6.214)
+dr_syn_walk([V, tok(kw, Wt, _)|_], _, _, [tok(kw, using, _)|_], _, L, ['expected '';'' after alias declaration']) :- memberchk(Wt, [using, namespace, template, typedef, struct, class, union, enum, static, extern, return]), b_getval('$dr_syn_at', At), \+ dr_syn_no_init(At),
+    ( V = tok(id, _, L) -> true ; V = tok(p, Vp, L), memberchk(Vp, ['>', '*', '&', '&&', ')', ']']) -> true ; V = tok(kw, Vw, L), dr_syn_type_word(Vw) ), !.
+dr_syn_walk([tok(kw, namespace, _), tok(K, X, L)|_], s(tok(kw, using, _), _, _), _, _, _, L, ['expected namespace name']) :- K \== id, X \== '::', !.
+dr_syn_walk([tok(p, '=', _), tok(p, ';', L)|_], _, _, [tok(kw, using, _)|_], _, L, ['expected a type']) :- !.
+dr_syn_walk([tok(kw, W, _), T|R], _, _, _, _, L, ['expected ''', C, ''' after ''', W, '''']) :- memberchk(W, [static_cast, const_cast, reinterpret_cast, dynamic_cast]), ( T \= tok(p, '<', _) -> C = '<', T1 = T ; dr_nt_angle(R, 0, [T1|_]), T1 \= tok(p, '(', _), C = '(' ), !, T1 = tok(_, _, L).
 %% FORMS THAT STOPPED THE READ WITH NO WORDS OF CLANG'S IN C (1.6.196): `int a[3 = {' and `? 1 : ;' `expected expression'; `int a[3;' `expected ']'' with its
 %% note; `n->;' `expected identifier'; `int f(int n, )' `expected parameter declarator'; `(int n int m)' `expected ')''; `int x = 1, ;' `expected identifier or
 %% '(''; `c ? 2;' `expected ':'' with its note; `sizeof int'; `case ;'; `default;'; and a do's statement with no while, `expected 'while' in do/while loop'
-dr_syn_walk([T0, tok(p, '=', _), tok(p, '{', L)|_], _, [s(_)|_], _, _, L, ['expected expression']) :- T0 \= tok(p, ']', _), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(p, ';', L)|R], _, [s(K)|_], _, _, L, ['expected '']''']) :- ( \+ ccl_lang(cpp) -> true ; K == arr ), !, nb_setval('$dr_syn_rest', [tok(p, ';', L)|R]).
-dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], _, _, _, _, L, ['expected identifier']) :- memberchk(Op, ['->', '.']), memberchk(C, [';', ')', ']', '}', ',']), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(p, ',', _), tok(p, ')', L)|_], _, [p(other)|St], H, _, L, ['expected parameter declarator']) :- \+ ccl_lang(cpp), dr_syn_open_none(St), \+ memberchk(b, St), dr_syn_decl_head(H), !.
-dr_syn_walk([tok(id, _, _), tok(kw, W, L)|R], _, [p(other)|St], H, _, L, ['expected '')''']) :- \+ ccl_lang(cpp), dr_syn_type_word(W), dr_syn_open_none(St), \+ memberchk(b, St), dr_syn_decl_head(H), !, nb_setval('$dr_syn_rest', [tok(kw, W, L)|R]).
-dr_syn_walk([tok(p, ',', _), tok(p, ';', L)|_], _, St, H, _, L, ['expected identifier or ''(''']) :- \+ ccl_lang(cpp), dr_syn_open_none(St), dr_syn_decl_head(H), !.
-dr_syn_walk([tok(p, ':', _), tok(p, ';', L)|_], _, _, _, _, L, ['expected expression']) :- \+ ccl_lang(cpp), dr_syn_open_choice(_), !.
-dr_syn_walk([V, tok(p, ';', L)|_], P, St, H, _, L, ['expected '':''']) :- \+ ccl_lang(cpp), dr_syn_stack(V, P, St, H, _, K), dr_syn_end(V, K), dr_syn_open_choice(LQ), !, nb_setval('$dr_syn_open_q', LQ).
+dr_syn_walk([T0, tok(p, '=', _), tok(p, '{', L)|_], _, [s(_)|_], _, _, L, ['expected expression']) :- T0 \= tok(p, ']', _), !.
+dr_syn_walk([tok(p, ';', L)|R], s(P, _, _), [s(K)|_], _, _, L, ['expected '']''']) :- ( K == arr -> true ; \+ ccl_lang(cpp), \+ ( P = tok(kw, W, _), dr_syn_type_word(W) ), \+ ( P = tok(id, W, _), dr_syn_type_name(W) ) ), !,   % (`[int; 1, 2]' is ccllib's literal)
+     nb_setval('$dr_syn_rest', [tok(p, ';', L)|R]).
+dr_syn_walk([tok(p, ',', _), tok(p, C, L)|_], _, [p(other)|St], H, _, L, ['expected parameter declarator']) :- memberchk(C, [')', ',']), dr_syn_open_none(St), \+ memberchk(b, St), dr_syn_decl_head(H), !.
+dr_syn_walk([tok(id, _, _), tok(kw, W, L)|R], _, [p(other)|St], H, _, L, ['expected '')''']) :- dr_syn_type_word(W), dr_syn_open_none(St), \+ memberchk(b, St), dr_syn_decl_head(H), !, nb_setval('$dr_syn_rest', [tok(kw, W, L)|R]).
+dr_syn_walk([tok(p, ',', _), tok(p, ';', L)|_], _, St, H, _, L, ['expected identifier or ''(''']) :- dr_syn_open_none(St), dr_syn_decl_head(H), !.
+dr_syn_walk([tok(p, ':', _), tok(p, ';', L)|_], _, _, _, _, L, ['expected expression']) :- dr_syn_open_choice(_), !.
+dr_syn_walk([V, tok(p, ';', L)|_], P, St, H, _, L, ['expected '':''']) :- dr_syn_stack(V, P, St, H, _, K), dr_syn_end(V, K), dr_syn_open_choice(LQ), !, nb_setval('$dr_syn_open_q', LQ).
 %% ... an operator before another that is no unary one, `n =< 1', `n + = 1', and a cast of nothing, `(int) ;', `expected expression'; a condition before a `}',
 %% `expected statement', and before an else, `expected expression'; `int x == 1;'; a statement's word at file scope, and after a function's declarator
-dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], _, _, _, _, L, ['expected expression']) :- dr_syn_binop(Op), memberchk(C, ['<', '>', '==', '/', '%', '=', '<=', '>=', '!=', '||', '|', '^', '?', '->', '.', ':', '...']), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(p, ')', _), tok(p, ';', L)|_], _, _, _, _, L, ['expected expression']) :- \+ ccl_lang(cpp), dr_syn_cast_back, !.
-dr_syn_walk([V, T|_], P, St, H, _, L, [Wd]) :- V = tok(p, ')', _), \+ ccl_lang(cpp), dr_syn_stack(V, P, St, H, _, closed(K)), memberchk(K, [cond, for3]), ( T = tok(p, '}', L) -> Wd = 'expected statement' ; T = tok(kw, else, L), Wd = 'expected expression' ), !.
-dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- dr_syn_type_word(W), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [b|_], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- dr_syn_type_word(W), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(kw, W, L)|_], _, [], [], _, L, ['expected identifier or ''(''']) :- memberchk(W, [return, if, while, for, do, switch, break, continue, goto, else, case, default]), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(p, ')', _), tok(kw, W, L)|_], _, [p(other)], H, _, L, ['expected function body after function declarator']) :- H \== [], memberchk(W, [return, if, while, for, do, switch, break, continue, goto]), \+ ccl_lang(cpp), !.
-dr_syn_walk([V, tok(kw, W, _)|_], P, St, H, _, L, ['expected '';'' at end of declaration']) :- V = tok(p, '}', L), St = [i(Hi)|_], dr_syn_stack(V, P, St, H, [b|_], _), dr_syn_decl_head(Hi), dr_syn_next_statement(V, tok(kw, W, L), Hi), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(kw, sizeof, _), tok(kw, W, L)|_], _, _, _, _, L, ['expected parentheses around type name in sizeof expression']) :- \+ ccl_lang(cpp), ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, union, enum, const, volatile]) ), !.
-dr_syn_walk([tok(kw, W, _), tok(p, ';', L)|_], _, _, _, _, L, ['expected expression']) :- memberchk(W, [sizeof, case]), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(kw, default, L), tok(p, ';', _)|_], _, [B|_], _, _, L, ['expected '':'' after ''default''']) :- ( B == b ; B == do ), \+ ccl_lang(cpp), !.
-dr_syn_walk([V, T|R], P, St, H, _, L, ['expected ''while'' in do/while loop']) :- ( V = tok(p, '}', _) ; V = tok(p, ';', _) ), \+ ccl_lang(cpp), dr_syn_stack(V, P, St, H, [do|_], _), T = tok(K, W, L), \+ ( K == kw, W == while ), !, nb_setval('$dr_syn_rest', [T|R]).
-dr_syn_walk([tok(K, _, L), tok(p, '=', _)|_], _, [s(_)|_], _, _, L, ['expression is not assignable']) :- memberchk(K, [int, uint, long, ulong, float, double, chr]), !.   % a literal before `=' in a subscript, `a[0 = 1;' (1.6.91)
-dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], _, _, _, _, L, ['expected expression']) :- memberchk(C, [';', ')', ']', '}', ',']), dr_syn_binop(Op), \+ ( ccl_lang(cpp), Op == '=', memberchk(C, [']', ',']) ), !.   % C++'s `[=]' and `[=, x]' are captures
+%% ... a list's braces where C wants an expression: `x = {1, 2};', `f({1, 2})', `return {1};' (1.6.214)
+dr_syn_walk([tok(p, '=', _), tok(p, '{', L)|_], _, [b|_], H, _, L, ['expected expression']) :- \+ ccl_lang(cpp), dr_syn_place_head(H), !.
+dr_syn_walk([tok(p, O, _), tok(p, '{', L)|_], _, St, _, _, L, ['expected expression']) :- memberchk(O, ['(', ',']), \+ ccl_lang(cpp), ( O == '(' -> St = [b|_], dr_syn_after_name ; St = [p(other), b|_] ), !.
+dr_syn_walk([tok(kw, return, _), tok(p, '{', L)|_], _, _, _, _, L, ['expected expression']) :- \+ ccl_lang(cpp), !.
+%% ... a block's record with no `;' after it, before a statement's or a declaration's word
+dr_syn_walk([tok(p, '}', L), tok(kw, W, _)|_], _, [r(H), b|_], _, _, L, [W1]) :- H = [_|_], ( dr_syn_stmt_word(W) -> true ; dr_syn_type_word(W) ), member(tok(kw, Tg, _), H), memberchk(Tg, [struct, union, class]), !, atom_concat('expected \';\' after ', Tg, W1).
+%% ... a comma before the `;' that ends a call's or a group's statement (1.6.214)
+dr_syn_walk([tok(p, ',', _), tok(p, ';', L)|_], _, [p(K)|St], _, _, L, ['expected expression']) :- memberchk(K, [other, grp]), memberchk(b, St), !.
+%% ... an assertion with no `;' after it, before any token (1.6.214)
+dr_syn_walk([V, T|R], P, St, [tok(_, W, _)|H], _, L, [W1]) :- V = tok(p, ')', L), memberchk(W, ['_Static_assert', static_assert]), ( W == '_Static_assert' -> true ; ccl_lang(cpp) -> true ; ccl_c_at_least(23) ), T \= tok(p, ';', _), dr_syn_stack(V, P, St, [tok(kw, W, L)|H], St1, closed(_)), \+ St1 = [p(_)|_], !, nb_setval('$dr_syn_rest', [T|R]), atomic_list_concat(['expected \';\' after \'', W, '\''], W1).
+%% ... a parenthesis too many after a function's parameters, `int f(int x)) { ... }' (1.6.214)
+%% ... C++'s prototype before the next declaration, `int f() const' and `s()' in a class (1.6.214)
+dr_syn_walk([V, T|R], s(P, K1, X1), St, H, _, L, [W]) :- H \== [], V = tok(K0, W0, LV), ( W0 == ')', K0 == p -> dr_syn_stack(V, s(P, K1, X1), St, H, St1, closed(other)), dr_syn_fn_back, ( ccl_lang(cpp) -> true ; dr_syn_decl_head(H), ( dr_syn_typed_params -> true ; P = tok(p, '(', _) ) )
+     ; ccl_lang(cpp), memberchk(W0, [const, noexcept, override, final, volatile]), St1 = St, ( P = tok(p, ')', _), K1 == closed(other) -> true ; P = tok(_, Wp, _), memberchk(Wp, [const, noexcept, override, volatile]) ) ), dr_syn_proto_next(St1, LV, T, L, W), !, nb_setval('$dr_syn_rest', [T|R]).
+dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], _, _, _, _, L, ['expected expression']) :- dr_syn_binop(Op), \+ ( Op == '<', C == '>' ), \+ ( ccl_lang(cpp), memberchk(Op, ['&&', '...']), memberchk(C, ['>', '...', '=']) ), memberchk(C, ['<', '>', '==', '/', '%', '=', '<=', '>=', '!=', '||', '|', '^', '?', '->', '.', ':', '...']), !.
+dr_syn_walk([tok(p, ')', _), tok(p, ';', L)|_], _, _, _, _, L, ['expected expression']) :- dr_syn_cast_back, !.
+dr_syn_walk([V, T|_], P, St, H, _, L, [Wd]) :- V = tok(p, ')', _), dr_syn_stack(V, P, St, H, _, closed(K)), memberchk(K, [cond, for3]), ( T = tok(p, '}', L) -> Wd = 'expected statement' ; T = tok(kw, else, L), Wd = 'expected expression' ), !.
+dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- dr_syn_type_word(W), !.
+dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [b|_], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- dr_syn_type_word(W), !.
+dr_syn_walk([tok(kw, W, L)|_], _, [], [], _, L, ['expected identifier or ''(''']) :- memberchk(W, [return, if, while, for, do, switch, break, continue, goto, else, case, default]), !.
+dr_syn_walk([tok(p, ')', _), tok(kw, W, L)|_], _, [p(other)], H, _, L, ['expected function body after function declarator']) :- H \== [], memberchk(W, [return, if, while, for, do, switch, break, continue, goto]), !.
+dr_syn_walk([V, tok(kw, W, _)|_], P, St, H, _, L, ['expected '';'' at end of declaration']) :- V = tok(p, '}', L), St = [i(Hi)|_], dr_syn_stack(V, P, St, H, [b|_], _), dr_syn_decl_head(Hi), dr_syn_next_statement(V, tok(kw, W, L), Hi), !.
+dr_syn_walk([tok(kw, sizeof, _), tok(kw, W, L)|_], _, _, _, _, L, ['expected parentheses around type name in sizeof expression']) :- ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, union, enum, const, volatile]) ), !.
+dr_syn_walk([tok(kw, W, _), tok(p, ';', L)|_], _, _, _, _, L, ['expected expression']) :- memberchk(W, [sizeof, case]), !.
+dr_syn_walk([V, tok(p, ';', L)|_], P, St, [tok(kw, case, _)|H], _, L, ['expected '':'' after ''case''']) :- St = [b|_], dr_syn_stack(V, P, St, [tok(kw, case, _)|H], St, K), ( dr_syn_end(V, K) -> true ; V = tok(kw, _, _) ), \+ dr_syn_open_choice(_), !.   % `case 1;' (1.6.214; ParseCaseStatement takes the `;' for the `:')
+dr_syn_walk([tok(kw, default, L), tok(p, ';', _)|_], _, [B|_], _, _, L, ['expected '':'' after ''default''']) :- ( B == b ; B == do ), !.
+dr_syn_walk([V, T|R], P, St, H, _, L, ['expected ''while'' in do/while loop']) :- ( V = tok(p, '}', _) ; V = tok(p, ';', _) ), dr_syn_stack(V, P, St, H, [do|_], _), T = tok(K, W, L), \+ ( K == kw, W == while ), !, nb_setval('$dr_syn_rest', [T|R]).
+dr_syn_walk([tok(K, _, L), tok(p, '=', _)|_], _, [s(_)|_], _, _, L, ['expression is not assignable']) :- dr_syn_lit_num(K), !.   % a literal before `=' in a subscript, `a[0 = 1;' (1.6.91)
+dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], P0, _, _, _, L, ['expected expression']) :- memberchk(C, [';', ')', ']', '}', ',']), dr_syn_binop(Op), \+ ( ccl_lang(cpp), Op == '&&', memberchk(C, [')', ',']) ), \+ ( ccl_lang(cpp), Op == '=', memberchk(C, [']', ',']), P0 = s(tok(p, X0, _), _, _), memberchk(X0, ['[', ',']) ), !.   % C++'s `[=]' and `[=, x]' are captures
 dr_syn_walk([tok(p, '*', _), tok(p, ';', L)|_], s(tok(id, W, _), _, _), _, _, _, L, [Wd]) :- dr_syn_type_name(W), !, ( ccl_lang(cpp) -> Wd = 'expected unqualified-id' ; Wd = 'expected identifier or ''(''' ).   % `mytype * ;' (1.6.196)
 dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], s(Prev, _, _), _, _, _, L, ['expected expression']) :- memberchk(Op, ['*', '&', '!', '~']), memberchk(C, [';', '}']), \+ Prev = tok(_, operator, _), !.   % a unary operator, or a `*' or `&' that a declarator's type takes not, before a `;' or a `}' (1.6.87): `r = r *;'
 dr_syn_walk([tok(kw, return, _), P1, tok(K2, V2, L)|_], _, _, _, _, L, ['expected '';'' after return statement']) :- dr_syn_value(P1), dr_syn_value(tok(K2, V2, L)), !.
@@ -1877,12 +1964,14 @@ dr_syn_walk([tok(kw, W, _), T|_], _, _, _, _, L, ['expected ''('' after ''', W, 
 dr_syn_walk([tok(p, '{', _), tok(kw, else, L)|_], _, _, _, _, L, ['expected expression']) :- !.
 dr_syn_walk([tok(p, '(', _), tok(p, ';', L)|_], s(Prev, _, _), St, H, _, L, [W]) :- Prev \= tok(kw, for, _), !, ( Prev = tok(id, _, _), dr_syn_decl_head(H), ( \+ ccl_lang(cpp) ; St = [r(_)|_] ) -> W = 'expected parameter declarator' ; W = 'expected expression' ).   % a declarator's parameters or a call's arguments that a `;' cuts at once (1.6.87)
 %% ... an operator that begins no expression where a statement or a for's part begins, `; < 3;', and a for's fourth `;' (1.6.196)
-dr_syn_walk([tok(p, O, L)|_], s(tok(p, X, _), _, _), [St1|_], _, _, L, ['expected expression']) :- \+ ccl_lang(cpp), memberchk(St1-X, [p(for)-'(', p(for2)-';', p(for3)-';']), dr_syn_no_begin(O), !.
-dr_syn_walk([tok(id, _, _), tok(p, O, L)|R], s(tok(p, ',', _), _, _), [p(for)|_], _, _, L, ['expected '';'' in ''for'' statement specifier']) :- \+ ccl_lang(cpp), dr_syn_no_begin(O), \+ memberchk(O, ['=', ',', ':']), dr_syn_for_decl(R), !.   % a declarator's name in a for's declaration before an operator, `for (int i = 0, i < 3; ...)'
-dr_syn_walk([_, tok(p, ':', L)|R], _, [p(F)|_], _, _, L, ['expected '';'' in ''for'' statement specifier']) :- memberchk(F, [for, for2]), \+ ccl_lang(cpp), dr_syn_before([tok(p, ':', L)|R], Rs), dr_syn_no_choice(Rs, 0), !.   % `for (j = 0: j < n; j++)', no `?' open in the part
-dr_syn_walk([tok(p, ';', L), tok(p, ')', _)|_], s(P, _, _), [p(for3)|_], _, _, L, [W]) :- \+ ccl_lang(cpp), !, ( P = tok(p, ';', _) -> W = 'expected expression' ; W = 'unexpected '';'' before '')''' ).
-dr_syn_walk([tok(p, ';', L)|R], _, [p(K)|_], _, _, L, ['expected '')''']) :- \+ memberchk(K, [for, for2]), !, nb_setval('$dr_syn_rest', [tok(p, ';', L)|R]).
+dr_syn_walk([tok(p, O, L)|_], s(tok(p, X, _), _, _), [St1|_], _, _, L, ['expected expression']) :- memberchk(St1-X, [p(for)-'(', p(for2)-';', p(for3)-';']), dr_syn_no_begin(O), !.
+dr_syn_walk([tok(id, _, _), tok(p, O, L)|R], s(tok(p, ',', _), _, _), [p(for)|_], _, _, L, ['expected '';'' in ''for'' statement specifier']) :- dr_syn_no_begin(O), \+ memberchk(O, ['=', ',', ':']), dr_syn_for_decl(R), !.   % a declarator's name in a for's declaration before an operator, `for (int i = 0, i < 3; ...)'
+dr_syn_walk([_, tok(p, ':', L)|R], _, [p(F)|_], _, _, L, ['expected '';'' in ''for'' statement specifier']) :- memberchk(F, [for, for2]), dr_syn_before([tok(p, ':', L)|R], Rs), dr_syn_no_choice(Rs, 0), ( F == for, ccl_lang(cpp) -> append(Pt, [tok(kw, for, _)|_], Rs), memberchk(tok(p, '=', _), Pt) ; true ), !.   % `for (j = 0: j < n; j++)', no `?' open in the part
+dr_syn_walk([tok(p, ';', L), tok(p, ')', _)|_], s(P, _, _), [p(for3)|_], _, _, L, [W]) :- !, ( P = tok(p, ';', _) -> W = 'expected expression' ; W = 'unexpected '';'' before '')''' ).
+dr_syn_walk([tok(p, ';', L)|R], _, [p(K)|_], _, _, L, ['expected '')''']) :- \+ memberchk(K, [for, for2]), \+ ( K == cond, ccl_lang(cpp), dr_syn_init_stmt([tok(p, ';', L)|R]) ), !, nb_setval('$dr_syn_rest', [tok(p, ';', L)|R]).
 dr_syn_walk([tok(p, ')', _), tok(p, ')', L)|_], _, [p(cond)|St], _, _, L, ['extraneous '')'' after condition, expected a statement']) :- dr_syn_open_none(St), !.
+dr_syn_walk([tok(kw, return, _), tok(p, C, L)|_], _, St, _, _, L, ['expected expression']) :- memberchk(C, [')', ']', '}']), dr_syn_open_none(St), !.   % `return);' (1.6.214)
+dr_syn_walk([tok(kw, return, _), tok(kw, W, L)|_], _, _, _, _, L, ['expected expression']) :- ( dr_syn_type_word(W) -> W \== auto, ( ccl_lang(cpp) -> \+ b_getval('$dr_syn_at', [_, _, tok(p, '(', _)|_]), \+ b_getval('$dr_syn_at', [_, _, tok(p, '{', _)|_]), \+ b_getval('$dr_syn_at', [_, _, tok(kw, _, _)|_]) ; true ) ; memberchk(W, [const, volatile]) ; \+ ccl_lang(cpp), memberchk(W, [struct, union, enum]) ), !.
 dr_syn_walk([tok(p, C, L)|_], _, St, [tok(kw, return, _)|_], _, L, ['expected '';'' after return statement']) :- ( C == ')' ; C == ']', St = [b|_] ), dr_syn_open_none(St), !.
 dr_syn_walk([tok(p, C, L), tok(p, ';', _)|_], _, St, _, _, L, [W]) :- ( C == ')' ; C == ']', St = [b|_] ), dr_syn_open_none(St), !, atomic_list_concat(['extraneous \'', C, '\' before \';\''], W).
 dr_syn_walk([V, T|_], P, St, H, _, L, ['expected '';'' after do/while statement']) :- V = tok(p, ')', L), dr_syn_stack(V, P, St, H, _, closed(dowhile)), T \= tok(p, ';', _), !.   % a do's `while (...)' and no `;' (1.6.88)
@@ -1890,6 +1979,7 @@ dr_syn_walk([tok(kw, default, L), T|_], _, [B|_], _, _, L, ['expected '':'' afte
 dr_syn_walk([tok(kw, W, _), tok(p, '=', L)|_], _, St, H, _, L, [Wd]) :- dr_syn_type_word(W), \+ ( St = [X|_], X = p(_) ), \+ H = [tok(_, template, _)|_], !, ( ccl_lang(cpp) -> Wd = 'expected unqualified-id' ; Wd = 'expected identifier or ''(''' ).   % a declaration's name lost, `int = 3;' (1.6.88); C++'s parameter `int = 3' and a template's `<int = 0>' are taken
 dr_syn_walk([V, tok(p, '{', L)|R], P, St, H, _, L, ['expected '')''']) :- dr_syn_stack(V, P, St, H, [p(C)|_], K), memberchk(C, [cond, for, for2, for3]), dr_syn_cond_end(V, K, L, R), !.   % a condition's or a for's value before its block's `{' with no `)' (1.6.88)
 dr_syn_walk([V, tok(id, _, _)|_], s(tok(kw, W, _), _, _), [p(grp), e(_)|_], _, _, _, _) :- V = tok(p, ')', _), dr_lex_spec_word(W), !, fail.   % a cast's `)' before a name in an enumerator's value (1.6.92): no words of the walk's
+dr_syn_walk([tok(p, '}', _), tok(p, '{', L)|R], _, [i(_), i(_)|_], _, _, L, ['expected ''}''']) :- !, nb_setval('$dr_syn_rest', [tok(p, '{', L)|R]).   % two lists side by side, `{ { 1, 2 } { 3, 4 } }' (1.6.214)
 dr_syn_walk([tok(p, '}', L), T|_], _, [i(Hi)|St1], _, _, L, Ps) :- dr_syn_begin(T), \+ ( T = tok(id, W, _), dr_syn_attr_name(W) ), dr_syn_list_end_words(St1, Hi, Ps), !.   % a list's `}' before a value, `(struct P){1, 2} 3;' (1.6.94)
 dr_syn_walk([tok(p, ')', _), tok(kw, Q, L), T|_], _, [p(_), r(_)|_], H, _, L, ['expected '';'' at end of declaration list']) :- ccl_lang(cpp), H \== [], memberchk(Q, [const, volatile]), dr_syn_fn_value(T), \+ dr_syn_decl_word(T), !.   % a member function's qualifier before a value, `int f() const 1;' (1.6.93)
 dr_syn_walk([tok(id, _, _), T|R], s(tok(p, B, _), _, _), [e(_)|_], _, _, L, ['expected ''= constant-expression'' or end of enumerator definition']) :- memberchk(B, ['{', ',']),
@@ -1901,19 +1991,29 @@ dr_syn_walk([tok(p, ',', _), tok(p, ')', L)|_], _, [p(K)|St], H, _, L, ['expecte
 dr_syn_walk([tok(kw, W0, _), tok(kw, W, L)|_], _, [B|_], _, _, L, [Wd]) :- ( B == b ; B == n ), dr_syn_type_word(W0), memberchk(W, [if, else, while, for, do, switch, case, default, return, break, continue, goto, sizeof]), !, ( ccl_lang(cpp) -> Wd = 'expected unqualified-id' ; Wd = 'expected identifier or ''(''' ).
 %% ... a condition's parentheses of nothing, a for's of one `;', a type word before a literal and a goto's name (1.6.196), each
 %% `syntax error: could not read this item'
-dr_syn_walk([tok(p, '(', _), tok(p, ')', L)|_], s(tok(kw, W, _), _, _), _, _, _, L, ['expected expression']) :- memberchk(W, [if, while, switch]), \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(p, ')', L)|_], _, [p(for2)|_], _, _, L, ['expected '';'' in ''for'' statement specifier']) :- \+ ccl_lang(cpp), !.
-dr_syn_walk([tok(kw, W, _), tok(K, _, L)|_], _, St, _, _, L, ['expected identifier or ''(''']) :- memberchk(K, [int, uint, long, ulong, float, double, chr, str]), memberchk(W, [void, char, short, int, long, float, double, signed, unsigned]), \+ ccl_lang(cpp), dr_syn_open_none(St), !.
-dr_syn_walk([tok(kw, goto, _), tok(p, ';', L)|_], _, _, _, _, L, ['expected identifier']) :- \+ ccl_lang(cpp), !.
+dr_syn_walk([tok(p, '(', _), tok(p, ')', L)|_], s(tok(kw, W, _), _, _), _, _, _, L, ['expected expression']) :- memberchk(W, [if, while, switch]), !.
+dr_syn_walk([tok(p, ')', L)|_], _, [p(for2)|_], _, _, L, ['expected '';'' in ''for'' statement specifier']) :- !.
+dr_syn_walk([tok(kw, W, _), tok(K, _, L)|_], _, [r(_)|_], _, _, L, ['expected member name or '';'' after declaration specifiers']) :- dr_syn_lit(K), dr_syn_type_word(W), !.   % `struct s { int 6x; };' (1.6.214)
+dr_syn_walk([tok(kw, W, _), tok(K, Vl, L)|R], _, [p(other)|_], H, _, L, ['expected '')''']) :- dr_syn_lit(K), dr_syn_type_word(W), dr_syn_decl_head(H), !, nb_setval('$dr_syn_rest', [tok(K, Vl, L)|R]).   % a parameter's name, `int f(int 5x)'
+dr_syn_walk([tok(p, '*', _), tok(K, _, L)|_], s(tok(kw, W, _), _, _), St, _, _, L, ['expected identifier or ''(''']) :- dr_syn_lit(K), dr_syn_type_word(W), dr_syn_open_none(St), !.   % `char *2x;'
+dr_syn_walk([tok(kw, W, _), tok(K, _, L)|_], _, St, _, _, L, ['expected identifier or ''(''']) :- dr_syn_lit(K), memberchk(W, [void, char, short, int, long, float, double, signed, unsigned]), dr_syn_open_none(St), !.
+dr_syn_walk([tok(kw, goto, _), tok(p, ';', L)|_], _, _, _, _, L, ['expected identifier']) :- !.
 dr_syn_walk([V, tok(p, '(', _), tok(p, C, L)|_], _, [e(_)|_], _, _, L, ['expected expression']) :- memberchk(C, ['}', ']', ';']), V = tok(K, _, _), dr_syn_lit(K), !.   % a call of a literal in an enumerator, `A = 1 ( }' (1.6.199)
-dr_syn_walk([V, T|R0], P, St, H, _, L, Ps) :- \+ dr_syn_extern_str(V, P), dr_syn_stack(V, P, St, H, St1, K), ( dr_syn_end(V, K) ; dr_syn_postfix(V, P) ), dr_syn_side_at(St1, V, T, H, K, L, Ps), !, nb_setval('$dr_syn_rest', [T|R0]).   % the tokens from the stop on, for its bracket's note (1.6.191, dr_match_note/4)
+dr_syn_walk([V, T|R0], P, St, H, _, L, Ps) :- \+ dr_syn_extern_str(V, P), \+ dr_syn_attr_close(V, P), dr_syn_stack(V, P, St, H, St1, K), ( dr_syn_end(V, K) ; dr_syn_postfix(V, P) ), dr_syn_side_at(St1, V, T, H, K, L, Ps), !, nb_setval('$dr_syn_rest', [T|R0]).   % the tokens from the stop on, for its bracket's note (1.6.191, dr_match_note/4)
 dr_syn_walk([T|Ts], P, St, H, N, L, Ps) :- dr_syn_stack(T, P, St, H, St1, K), dr_syn_head(T, K, St, H, H1), dr_syn_rec_in(T, P, St, H, R1), b_setval('$dr_syn_at', Ts), dr_syn_walk(Ts, s(T, K, R1), St1, H1, N, L, Ps).
 %% ... a case's value and no `:' (1.6.88)
 dr_syn_side_at(_, V, T, [tok(kw, case, _)|_], _, L, ['expected '':'' after ''case''']) :- \+ ( T = tok(p, P, _), memberchk(P, [':', '...']) ), ( dr_syn_begin(T) ; T = tok(kw, _, _) ; T = tok(p, '}', _) ), V = tok(_, _, L), !.
-dr_syn_side_at(St, V, T, H, K, L, Ps) :- dr_syn_side(St, V, T, H, K, L, Ps).
+%% ... C++'s qualified name before a declarator's is a type's, `A::N n;' (1.6.214)
+dr_syn_side_at(_, tok(id, _, _), tok(id, _, _), _, _, _, _) :- ccl_lang(cpp), b_getval('$dr_syn_at', At), dr_syn_before(At, [tok(p, '::', _)|_]), !, fail.
+%% ... a choice's second value and a third with no `:' (1.6.214): `x ? 1 2', `expected ':'' with the `?''s note; a second one was the statement's `;' that is missing
+dr_syn_side_at([S0|_], V, T, _, _, L, ['expected '':''']) :- ( S0 == b ; S0 = p(_) ), dr_syn_begin(T), T = tok(K2, X2, L), \+ ( K2 == id, dr_syn_attr_name(X2) ), \+ ( K2 == str, V = tok(str, _, _) ), dr_syn_open_choice(LQ), !, nb_setval('$dr_syn_open_q', LQ).
+%% ... C++'s two names in a condition are a declaration of a type that nothing declares, with no initializer (clang's ParseCXXCondition)
+dr_syn_side_at([p(F)|_], tok(id, X, L), tok(id, Y, LY), _, _, L, ['unknown type name \'', X, '\'']) :- ccl_lang(cpp), memberchk(F, [cond, for2]), \+ dr_syn_attr_name(Y), \+ dr_syn_type_name(X), b_getval('$dr_syn_at', [_, _, tok(p, C, _)|_]), memberchk(C, [')', ';', '=']), dr_syn_part_first(tok(id, X, L), tok(id, Y, LY)), !,
+     ( C == '=' -> true ; nb_setval('$dr_syn_more', [L-['variable declaration in condition must have an initializer']]) ).
+dr_syn_side_at(St, V, T, H, K, L, Ps) :- dr_syn_side(St, V, T, H, K, L, Ps0), ( ccl_lang(cpp), Ps0 = [W0], atom(W0), sub_atom(W0, 0, _, _, 'expected \';\''), H = [tok(kw, Wh, _)|_], memberchk(Wh, [using, namespace]), b_getval('$dr_syn_at', At), dr_syn_before(At, Rs), dr_syn_stmt_back(Rs, [], Hd), dr_syn_semi_word(Hd, Ps1) -> Ps = Ps1 ; Ps = Ps0 ).
 %% ... a condition's value before a `{': a literal, a name -- in C++ where the block's first token is on a later line, which
 %% a functional cast's braces, `S{1}', are not -- or in C++ a call's `)' (C's compound literal is taken)
-dr_syn_cond_end(tok(K, _, _), _, _, _) :- memberchk(K, [int, uint, long, ulong, float, double, chr, str]), !.
+dr_syn_cond_end(tok(K, _, _), _, _, _) :- dr_syn_lit(K), !.
 dr_syn_cond_end(tok(id, _, _), _, L, R) :- ( ccl_lang(cpp) -> R = [tok(_, _, L1)|_], integer(L), integer(L1), L1 > L ; true ), !.
 dr_syn_cond_end(tok(p, ')', _), closed(K), _, _) :- memberchk(K, [other, grp]), ccl_lang(cpp), !.
 dr_syn_cond_end(tok(p, Op, _), none, _, _) :- memberchk(Op, ['++', '--']).   % a postfix step, `x++ {' (1.6.93)
@@ -1921,56 +2021,91 @@ dr_syn_cond_end(tok(p, Op, _), none, _, _) :- memberchk(Op, ['++', '--']).   % a
 dr_syn_extern_str(tok(str, _, _), s(tok(_, W, _), _, _)) :- memberchk(W, [extern, operator]).
 %% ... a value's end V and the token T after it, by the place that V leaves: a for's parentheses, an initializer's braces in
 %% C, an enumeration's, a record's members, a block or file scope
-dr_syn_side([p(F)|_], V, T, _, _, L, ['expected '';'' in ''for'' statement specifier']) :- memberchk(F, [for, for2]), \+ dr_syn_angle(V), dr_syn_begin(T), T = tok(_, _, L), !.
+dr_syn_side([p(F)|_], V, T, _, _, L, ['expected '';'' in ''for'' statement specifier']) :- memberchk(F, [for, for2]), \+ dr_syn_angle(V), dr_syn_begin(T), \+ ( V = tok(id, W, _), ( dr_syn_type_name(W) ; dr_syn_attr_name(W) ) ), T = tok(_, _, L), !.
 dr_syn_side([i(_)|_], V, T, _, _, L, ['expected ''}''']) :- dr_syn_begin(T), \+ dr_syn_joined(V, T), T = tok(_, _, L), !.   % a C++ list's braces where they are surely a list's (1.6.93); the others are u(H), with no stop in them
-dr_syn_side([p(K), B|_], _, tok(p, C, L), _, _, L, ['expected '')''']) :- memberchk(C, [']', '}']), memberchk(K, [cond, dowhile, other, grp]), B == b, \+ ccl_lang(cpp), !.   % a bracket of another kind where the parenthesis would close, `if (x ] 1)' (1.6.214)
-dr_syn_side([s(_), B|_], _, tok(p, C, L), _, _, L, ['expected '']''']) :- memberchk(C, [')', '}']), B == b, \+ ccl_lang(cpp), !.
+dr_syn_side([p(K), B|_], _, tok(p, C, L), _, _, L, ['expected '')''']) :- memberchk(C, [']', '}']), memberchk(K, [cond, dowhile, other, grp]), B == b, !.   % a bracket of another kind where the parenthesis would close, `if (x ] 1)' (1.6.214)
+dr_syn_side([s(_), B|_], _, tok(p, C, L), _, _, L, ['expected '']''']) :- memberchk(C, [')', '}']), B == b, !.
+dr_syn_side([p(other)|St], V, T, H, _, L, ['expected '')''']) :- memberchk(b, St), V = tok(id, Nv, _), T = tok(id, Nt, L), Nt \== tie, \+ dr_syn_type_name(Nv), \+ dr_syn_attr_name(Nv), \+ dr_syn_attr_name(Nt), dr_syn_end(V, none), ( dr_syn_decl_head(H) -> b_getval('$dr_syn_at', At), \+ dr_syn_no_init(At) ; true ), !.   % a call's `,' that is missing, `f(a b)' (1.6.214)
 dr_syn_side([p(K)|_], V, T, _, _, L, ['expected '')''']) :- memberchk(K, [cond, dowhile, other, grp, for3]), dr_syn_pair(K, V, T), T = tok(_, _, L), !.   % two values side by side in a parenthesis (1.6.93)
 dr_syn_side([s(arr)|_], V, T, _, _, L, ['expected '']''']) :- dr_syn_pair(grp, V, T), T = tok(_, _, L), !.   % ... in a subscript, `a[1 2]' (1.6.204)
 dr_syn_side([e(_)|_], V, tok(id, _, _), _, _, L, ['missing '','' between enumerators']) :- \+ dr_syn_angle(V), V = tok(_, _, L), !.
 dr_syn_side([e(_)|_], V, T, _, Cl, L, ['expected ''}'' or '',''']) :- \+ dr_syn_angle(V), T = tok(K, X, L), K \== id, ( dr_syn_value(T) ; K == p, memberchk(X, [';', ')', ']', '{']) ; K == kw, \+ ( Cl == closed(grp), \+ dr_lex_spec_word(X) ) ), !.   % an enumerator's value before a literal, `A = 1 2' (1.6.191), a bracket, a `;' or a keyword, `A = 1 ;', `A = 1 int' (1.6.199): at that token's line, as clang
 dr_syn_side([r(_)|_], V, T, H, _, L, ['expected '';'' at end of declaration list']) :- H \== [], \+ ( T = tok(p, '}', _), \+ ccl_lang(cpp) ), dr_syn_next_statement(V, T, H), V = tok(_, _, L), !.   % C takes a last member with no `;' (the reader's ccl_member_end//0)
-dr_syn_side([b|_], tok(p, ')', L), T, H, closed(other), L, ['expected '';'' after expression']) :- \+ ccl_lang(cpp), H = [tok(id, W, _)|_], \+ dr_syn_type_name(W), T = tok(K, _, _), K \== kw, dr_syn_no_operator(T), !.
-dr_syn_side([b|_], V, T, H, _, L, Ps) :- ( H == [] -> true ; H = [tok(kw, Ew, _)|_], memberchk(Ew, [else, do]), \+ ccl_lang(cpp) ), dr_syn_first_pair(V, T, Ps), V = tok(_, _, L), !.   % a block's statement that a name and a literal begin, `x 2;' (1.6.101)
+dr_syn_side([b|_], tok(p, ')', L), T, H, closed(other), L, ['expected '';'' after expression']) :- H = [tok(id, W, _)|_], W \== defer, \+ dr_syn_type_name(W), T = tok(K, Wt, _), ( K == kw -> memberchk(Wt, [return, if, while, for, do, switch, break, continue, goto]) ; dr_syn_no_operator(T) ), !.   % `fi (i) return 2;' too (1.6.214)
+dr_syn_side([b|_], V, T, H, _, L, Ps) :- ( H == [] -> true ; H = [tok(kw, Ew, _)|_], memberchk(Ew, [else, do]) ), dr_syn_first_pair(V, T, Ps), V = tok(_, _, L), !.   % a block's statement that a name and a literal begin, `x 2;' (1.6.101)
 dr_syn_side([b|_], V, T, H, _, L, Ps) :- H \== [], dr_syn_next_statement(V, T, H), V = tok(_, _, L), !, dr_syn_end_words(H, Ps).
-dr_syn_side([b|_], V, tok(p, C, LC), H, _, L, Ps) :- \+ ccl_lang(cpp), V = tok(_, _, L0), dr_syn_ends_there(C, V, H), \+ ( memberchk(C, [')', ']']), \+ H = [tok(kw, return, _)|_], b_getval('$dr_syn_at', [_, _, tok(p, ';', _)|_]) ), ( C == ':' -> L = LC ; L = L0 ), !, ( H == [], V = tok(id, W, _), \+ dr_syn_type_name(W), dr_syn_nodecl(V) -> atomic_list_concat(['use of undeclared identifier \'', W, '\''], M), Ps = [M] ; append(H, [V], H1), dr_syn_end_words(H1, Ps) ).   % a bracket that closes nothing after a value, `x = x ) 1;' (1.6.214): the item was not read
-dr_syn_side([b|_], V, tok(K, W, _), H, _, L, Ps) :- \+ ccl_lang(cpp), ( K == kw -> ( H == [] -> dr_syn_stmt_word(W) ; W == sizeof -> true ; memberchk(W, [case, default]), \+ H = [tok(kw, case, _)|_] ) ; H == [], V = tok(K0, _, _), dr_syn_lit(K0), ( K == id ; dr_syn_lit(K), \+ ( K0 == str, K == str ) ) ), V = tok(_, _, L), !, ( H == [], V = tok(id, N, _), \+ dr_syn_type_name(N), dr_syn_nodecl(V) -> atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), Ps = [M] ; append(H, [V], H1), dr_syn_end_words(H1, Ps) ).   % ... `3 return x;'
-dr_syn_side([b|_], V, tok(K, W, _), H, Cl, L, Ps) :- \+ ccl_lang(cpp), H = [H0|_], ( K == id -> \+ dr_syn_attr_name(W) ; dr_syn_lit(K) ), ( H0 = tok(id, N0, _) -> \+ dr_syn_type_name(N0) ; H0 = tok(kw, return, _) ; H0 = tok(p, _, _) ),
+dr_syn_side([b|_], V, tok(p, C, LC), H, _, L, Ps) :- V = tok(_, _, L0), dr_syn_ends_there(C, V, H), \+ ( memberchk(C, [')', ']']), \+ H = [tok(kw, return, _)|_], b_getval('$dr_syn_at', [_, _, tok(p, ';', _)|_]) ), ( C == ':' -> L = LC ; L = L0 ), !, ( H == [], V = tok(id, W, _), \+ dr_syn_type_name(W), dr_syn_nodecl(V) -> atomic_list_concat(['use of undeclared identifier \'', W, '\''], M), Ps = [M] ; append(H, [V], H1), dr_syn_end_words(H1, Ps) ).   % a bracket that closes nothing after a value, `x = x ) 1;' (1.6.214): the item was not read
+dr_syn_side([b|_], V, tok(K, W, _), H, _, L, Ps) :- ( K == kw -> ( H == [] -> dr_syn_stmt_word(W) ; W == sizeof -> true ; memberchk(W, [case, default]), \+ H = [tok(kw, case, _)|_] ) ; H == [], V = tok(K0, _, _), dr_syn_lit(K0), ( K == id ; dr_syn_lit(K), \+ ( K0 == str, K == str ) ) ), V = tok(_, _, L), !, ( H == [], V = tok(id, N, _), \+ dr_syn_type_name(N), dr_syn_nodecl(V) -> atomic_list_concat(['use of undeclared identifier \'', N, '\''], M), Ps = [M] ; append(H, [V], H1), dr_syn_end_words(H1, Ps) ).   % ... `3 return x;'
+dr_syn_side([b|_], V, tok(K, W, _), H, Cl, L, Ps) :- H = [H0|H1], \+ ( ccl_lang(cpp), H1 = [tok(p, Op1, _)|_], memberchk(Op1, ['::', '<']) ), ( K == id -> W \== tie, \+ dr_syn_attr_name(W) ; dr_syn_lit(K) ), ( H0 = tok(id, N0, _), \+ dr_syn_type_name(N0) -> true ; H0 = tok(kw, return, _) -> true ; H0 = tok(p, _, _) -> true ; dr_syn_decl_head(H), b_getval('$dr_syn_at', AtI), dr_syn_before(AtI, RsI), dr_syn_stmt_back(RsI, [], HdI), memberchk(tok(p, '=', _), HdI) ),
     ( V = tok(id, _, _) -> K == id ; V = tok(p, ']', _) ; V = tok(p, ')', _), memberchk(Cl, [closed(other), closed(grp)]), ( dr_syn_call_back -> true ; dr_syn_group_back ) ), V = tok(_, _, L), !, dr_syn_end_words(H, Ps).   % ... two values, `x = q y;', `a[1] q;', `return (s) 2;'
-dr_syn_side([], V, tok(p, C, _), H, _, L, ['expected '';'' after top level declarator']) :- \+ ccl_lang(cpp), memberchk(C, [')', ']']), ( V = tok(id, _, _) ; V = tok(p, ']', _) ), dr_syn_decl_head(H), V = tok(_, _, L), !.   % `struct p *q) {' of a parameter list with no `('
+dr_syn_side([], V, tok(p, C, _), H, _, L, ['expected '';'' after top level declarator']) :- memberchk(C, [')', ']']), ( V = tok(id, _, _) ; V = tok(p, ']', _) ), dr_syn_decl_head(H), V = tok(_, _, L), !.   % `struct p *q) {' of a parameter list with no `('
 dr_syn_side([do|St], V, T, H, K, L, Ps) :- !, dr_syn_side(St, V, T, H, K, L, Ps).   % a do's statement that no block holds
 dr_syn_side([n|_], V, T, H, K, L, Ps) :- !, dr_syn_side([], V, T, H, K, L, Ps).   % a namespace's or a linkage block's braces are file scope (1.6.93)
 dr_syn_side([], tok(p, ')', L), T, H, closed(grp), L, ['expected '';'' after top level declarator']) :- H \== [], dr_syn_begin(T), !.   % a group's `)' before a value at file scope, `int x = sizeof(int) 1;' (1.6.91)
 dr_syn_side([], V, T, H, none, L, ['expected '';'' after top level declarator']) :- H \== [], dr_syn_next_statement(V, T, H), V = tok(_, _, L), !.   % a `)' that closes a call ends a statement in a block, never at file scope, where a function's head ends so
 %% ... a prototype's `)' before the next declaration, `int g(int a)' and `int f(void) { ... }' on the next line (1.6.196): its parameters are typed, so
 %% no K&R definition's declarations follow
-dr_syn_side([], tok(p, ')', L), tok(kw, W, _), H, closed(other), L, ['expected \';\' after top level declarator']) :- H \== [], ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, union, enum, static, extern, typedef]) ), dr_syn_typed_params, !.
+%% ... C++'s `if (int k = 2; k)': the first `;' of an if's or a switch's head, a `)' after it and no other `;' (1.6.214)
+dr_syn_init_stmt([S|R]) :- dr_syn_before([S|R], Rs), once(append(In, [tok(p, '(', _), tok(kw, _, _)|_], Rs)), \+ memberchk(tok(p, ';', _), In), append(In2, [tok(p, ')', _)|_], R), \+ ( member(tok(p, X, _), In2), memberchk(X, [';', '{', '}']) ), !.
+%% ... the bracket that closes the walk's innermost open one, the word before a condition's parenthesis, the names of a list to its `)', and no `=' since the declaration's start
+dr_syn_closes(p(K), ')') :- \+ memberchk(K, [for, for2]).
+dr_syn_closes(s(_), ']').
+dr_syn_closes(i(_), '}').
+dr_syn_cond_word(V, W) :- b_getval('$dr_syn_at', At), dr_syn_before(At, Rs), dr_syn_over_paren([V|Rs], 0, [tok(kw, W, _)|_]).
+dr_syn_ids_alone([tok(id, I, _), tok(p, C, _)|R], R1) :- \+ dr_syn_type_name(I), ( C == ')' -> R1 = R ; C == ',', dr_syn_ids_alone(R, R1) ).
+dr_syn_no_init(At) :- dr_syn_before(At, Rs), dr_syn_no_init_(Rs).
+dr_syn_no_init_([]).
+dr_syn_no_init_([T|Rs]) :- ( T = tok(p, X, _), memberchk(X, [';', '{', '}']) -> true ; T \= tok(p, '=', _), dr_syn_no_init_(Rs) ).
+%% A CALL AT FILE SCOPE IN C, `foo(3);' and `printf("..");' after a `}' too many (1.6.214; clang's ParseParameterDeclarationClause): a declarator of a function whose parameters are
+%% none, `expected parameter declarator', `expected ')'' with its note, and its missing type after them; a value after names, `foo(x, 1)', `expected identifier'
+dr_file_call([T|Ts], L, W, K) :- ( T = tok(id, N, _), Ts = [tok(p, '(', _)|R0], \+ dr_syn_type_name(N) -> dr_lex_group(Ts, 0, [tok(p, C, _)|_]), memberchk(C, [';', ',', '{']), dr_fc_ids(R0, no, Any, R), R = [F|_], dr_fc_value(F), F = tok(_, _, L), length(R, K), ( Any == no -> W = 'expected parameter declarator' ; W = 'expected identifier' )
+    ; ( T = tok(kw, Tw, _), ( dr_syn_type_word(Tw) -> true ; memberchk(Tw, [static, extern, const]) ) ; T = tok(p, '*', _) ; T = tok(id, N1, _), dr_syn_type_name(N1) ), !, dr_file_call(Ts, L, W, K) ).
+dr_fc_ids([tok(id, I, _), tok(p, ',', _)|R], _, A, R1) :- \+ dr_syn_type_name(I), !, dr_fc_ids(R, yes, A, R1).
+dr_fc_ids(R, A, A, R).
+dr_fc_value(tok(K, _, _)) :- dr_syn_lit(K), !.
+dr_fc_value(tok(p, X, _)) :- memberchk(X, ['-', '+', '!', '~', '&']).
+dr_syn_place_head([tok(id, W, _)]) :- !, W \== own, \+ dr_syn_type_name(W).
+dr_syn_place_head([tok(id, W, _), tok(p, P, _)|_]) :- memberchk(P, ['[', '.', '->']), \+ dr_syn_type_name(W).
+dr_syn_place_head([tok(p, '*', _)|_]).
+dr_syn_after_name :- b_getval('$dr_syn_at', At), dr_syn_before(At, [tok(id, W, _)|_]), \+ dr_syn_attr_name(W), \+ catch(ccl_is_macro(W, _), _, fail), \+ memberchk(W, [defer, own]).
+%% ... what follows a prototype that has no `;': at file scope the next declaration, in a class its brace too
+%% ... (clang's ParseDeclGroup: a declaration's word leaves the declarator a prototype, and any other token wants a body)
+dr_syn_proto_next(St, LV, T, L, W) :- memberchk(St, [[], [n]]), !, ( dr_syn_decl_begins(T) -> L = LV, W = 'expected \';\' after top level declarator' ; dr_syn_body_wanted(T), T = tok(_, _, L), W = 'expected function body after function declarator' ).
+dr_syn_proto_next([r(_)|_], L, T, L, 'expected \';\' at end of declaration list') :- ccl_lang(cpp), ( T = tok(p, '}', _) -> true ; dr_syn_decl_begins(T) -> true ; T = tok(kw, W, _), memberchk(W, [template, using, public, private, protected]) ).
+dr_syn_body_wanted(tok(p, C, _)) :- !, memberchk(C, ['}', ')', '+', '-', '/', '%', '?', '.', '->', '<', '>', '==']), \+ ( C == '->', ccl_lang(cpp) ).
+dr_syn_body_wanted(tok(kw, W, _)) :- !, ( memberchk(W, [template, using, public, private, protected]) -> true ; dr_syn_stmt_word(W) ).
+dr_syn_decl_begins(tok(kw, W, _)) :- ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, class, union, enum, static, extern, typedef, namespace, inline, constexpr, virtual, friend, explicit, typename, '_Static_assert', static_assert, '_Noreturn', '_Thread_local', thread_local]) -> true ; memberchk(W, [const, volatile]), \+ ccl_lang(cpp) ), !.
+dr_syn_fn_back :- b_getval('$dr_syn_at', [V|R]), dr_syn_before([V|R], Rs), dr_syn_over_paren(Rs, 0, [tok(id, N, _)|_]), \+ dr_syn_attr_name(N), !.
 %% the walk stands at the `)' of a call: a name or a closed bracket before its `('
 dr_syn_call_back :- b_getval('$dr_syn_at', [V|R]), dr_syn_before([V|R], Rs), dr_syn_over_paren(Rs, 0, [T|_]), ( T = tok(id, _, _) ; T = tok(p, C, _), memberchk(C, [')', ']']) ), !.
 dr_syn_over_paren([T|Rs], D, R) :- ( T = tok(p, ')', _) -> D1 is D + 1, dr_syn_over_paren(Rs, D1, R) ; T = tok(p, '(', _) -> ( D =:= 0 -> R = Rs ; D1 is D - 1, dr_syn_over_paren(Rs, D1, R) ) ; dr_syn_over_paren(Rs, D, R) ).
 %% the walk stands at the `)' of a group of values, no type's words in it, `(a > b) {'
-dr_syn_group_back :- b_getval('$dr_syn_at', [V|R]), dr_syn_before([V|R], Rs), dr_syn_open_back(Rs, 0, none, F), ( F = tok(kw, W, _) -> \+ dr_syn_type_word(W), \+ memberchk(W, [struct, union, enum, const, volatile]) ; F = tok(id, W, _) -> \+ dr_syn_type_name(W) ; F \== none ).
+dr_syn_group_back :- b_getval('$dr_syn_at', [V|R]), dr_syn_before([V|R], Rs), \+ dr_syn_over_paren(Rs, 0, [tok(kw, new, _)|_]), dr_syn_open_back(Rs, 0, none, F), ( F = tok(kw, W, _) -> \+ dr_syn_type_word(W), \+ memberchk(W, [struct, union, enum, const, volatile]) ; F = tok(id, W, _) -> \+ dr_syn_type_name(W) ; F \== none ).
 %% ... the tokens that go on with no value: a bracket that closes nothing, `::', a unary operator, `...', a block's `{' after no declarator, and a `:' of no choice, case or label
-dr_syn_ends_there(C, _, _) :- memberchk(C, [')', ']', '::', '!', '~', '...', '}']), !.
-dr_syn_ends_there('{', V, H) :- !, H = [H0|_], \+ dr_syn_decl_head(H), \+ H0 = tok(kw, _, _), ( V = tok(p, ')', _) -> dr_syn_group_back ; true ).
-dr_syn_ends_there(':', _, H) :- H = [H0|_], \+ H0 = tok(kw, case, _), \+ dr_syn_open_choice(_).
+dr_syn_ends_there('...', _, H) :- !, \+ ccl_lang(cpp), \+ H = [tok(kw, case, _)|_].
+dr_syn_ends_there(C, _, _) :- memberchk(C, [')', ']', '!', '~', '}']), !.
+dr_syn_ends_there('{', V, [tok(kw, else, _)|H]) :- H = [H0|_], H0 \= tok(kw, _, _), !, dr_syn_ends_there('{', V, H).   % `else (x > 2) {'
+dr_syn_ends_there('{', V, H) :- !, H = [H0|H1], ( \+ ccl_lang(cpp) -> true ; V = tok(p, ')', _), H0 = tok(id, W0, _), H1 = [tok(p, '(', _)|_], \+ dr_syn_type_name(W0) ), \+ H0 = tok(id, defer, _), \+ dr_syn_decl_head(H), \+ H0 = tok(kw, _, _), ( V = tok(p, ')', _) -> dr_syn_group_back ; true ).
+dr_syn_ends_there(':', _, H) :- H = [H0|H1], \+ H0 = tok(kw, case, _), \+ ( H0 = tok(id, W, _), dr_syn_attr_name(W) ), \+ ( H0 = tok(id, _, _), H1 = [tok(p, ',', _)|_] ), \+ dr_syn_open_choice(_).   % (a label's attributes, a pattern's `{ a, y: b } := p', 1.6.214)
 %% A BLOCK'S STATEMENT THAT A NAME AND A LITERAL BEGIN (1.6.101): `x 2;' alone on its line was `syntax error: could not read this
 %% item', the head before the first value empty; it is clang's `expected ';' after expression', and a type's name before a
 %% literal, `I 2;', a declaration's `expected identifier or '('', in C++ `expected unqualified-id'
 dr_syn_typed_params :- b_getval('$dr_syn_item', Ts), b_getval('$dr_syn_at', At), length(Ts, N), length(At, K), P is N - K, length(Pre, P), append(Pre, _, Ts), reverse(Pre, Rs), dr_syn_open_back(Rs, 0, none, tok(kw, W, _)), ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, union, enum, const]) ), !.
 dr_syn_open_back([T|Ts], D, F, R) :- ( T = tok(p, ')', _) -> D1 is D + 1, dr_syn_open_back(Ts, D1, T, R) ; T = tok(p, '(', _) -> ( D =:= 0 -> R = F ; D1 is D - 1, dr_syn_open_back(Ts, D1, T, R) ) ; dr_syn_open_back(Ts, D, T, R) ).
-dr_syn_first_pair(tok(id, W, WL), tok(K, _, _), Ps) :- memberchk(K, [int, uint, long, ulong, float, double, chr]), \+ dr_syn_attr_name(W), ( ccl_lang(cpp) -> true ; dr_syn_type_name(W) -> true ; \+ dr_syn_nodecl(tok(id, W, WL)) ), !,
+dr_syn_first_pair(tok(id, W, WL), tok(K, _, _), Ps) :- dr_syn_lit_num(K), \+ dr_syn_attr_name(W), ( ccl_lang(cpp) -> true ; dr_syn_type_name(W) -> true ; \+ dr_syn_nodecl(tok(id, W, WL)) ), !,
     ( dr_syn_type_name(W), ccl_lang(cpp) -> Ps = ['expected unqualified-id'] ; dr_syn_type_name(W) -> Ps = ['expected identifier or ''('''] ; Ps = ['expected '';'' after expression'] ).
 %% ... AND ONE THAT A NAME BEGINS WITH A WORD THAT GOES ON WITH NO EXPRESSION (1.6.196; clang's ParseExprStatement, C alone): `retunr p + 1;',
 %% `blent long y;', `x "s";' -- a name that nothing declares is `use of undeclared identifier', and the statement ends at its `;'
-dr_syn_first_pair(V, T, Ps) :- \+ ccl_lang(cpp), V = tok(id, W, _), dr_syn_no_operator(T), \+ dr_syn_attr_name(W), \+ dr_syn_type_name(W), \+ memberchk(W, [asm, '__asm', '__asm__', '__extension__', '__label__', defer, own, drop, move, tie]),
-    ( dr_syn_nodecl(V) -> atomic_list_concat(['use of undeclared identifier \'', W, '\''], M), Ps = [M] ; dr_syn_object(W), Ps = ['expected '';'' after expression'] ).
-dr_syn_no_operator(tok(K, X, _)) :- ( memberchk(K, [str, int, uint, long, ulong, float, double, chr]) -> true ; K == id -> \+ dr_syn_attr_name(X) ; K == kw -> dr_syn_type_word(X) ; K == p, memberchk(X, ['{', '!', '~']) ), !.
+dr_syn_first_pair(V, T, Ps) :- V = tok(id, W, _), dr_syn_no_operator(T), \+ dr_syn_attr_name(W), \+ dr_syn_type_name(W), \+ memberchk(W, [asm, '__asm', '__asm__', '__extension__', '__label__', defer, own, drop, move, tie]),
+    ( dr_syn_nodecl(V) -> ( ccl_lang(cpp), ( T = tok(id, _, _) -> true ; T = tok(kw, Wt, _), ( dr_syn_type_word(Wt) -> true ; memberchk(Wt, [const, volatile, struct, class, union, enum]) ) ) -> Hd = 'unknown type name \'' ; Hd = 'use of undeclared identifier \'' ),
+        ( ccl_lang(cpp), V = tok(_, _, L), nb_current('$ccl_src_file', F), catch(dr_typo_use(F, L, W, C, none), _, fail) -> atomic_list_concat(['use of undeclared identifier \'', W, '\'; did you mean \'', C, '\'?'], M) ; atomic_list_concat([Hd, W, '\''], M) ), Ps = [M] ; dr_syn_object(W), Ps = ['expected '';'' after expression'] ).
+dr_syn_no_operator(tok(K, X, _)) :- ( dr_syn_lit(K) -> true ; K == id -> \+ dr_syn_attr_name(X) ; K == kw -> ( dr_syn_type_word(X) -> true ; memberchk(X, [const, volatile, struct, union, enum, class]) ) ; K == p, memberchk(X, ['{', '!', '~']) ), !.
 %% no token of the item before it is the name, a statement of the name alone aside, nor has the file it
-dr_syn_nodecl(tok(id, W, L)) :- b_getval('$dr_syn_item', Ts), \+ ( append(_, [P, tok(id, W, L1), Q|_], Ts), integer(L1), L1 =< L, dr_syn_lone(P, Q, L1, L) ),
+dr_syn_nodecl(tok(id, W, L)) :- \+ sub_atom(W, 0, 2, _, '__'), b_getval('$dr_syn_item', Ts), \+ ( append(_, [P, tok(id, W, L1), Q|_], Ts), integer(L1), L1 =< L, dr_syn_lone(P, Q, L1, L) ),
     \+ ( catch(ccl_type_of(id(W), Ty), _, fail), Ty \== unknown ), \+ dr_syn_typedef(W).
-dr_syn_lone(P, Q, L1, L) :- \+ ( ( P = tok(p, C, _), memberchk(C, [';', '{', '}', ')', ':']) ; P = tok(kw, X, _), memberchk(X, [else, do]) ), ( Q = tok(p, ';', _) ; L1 == L ) ).
+dr_syn_lone(P, Q, L1, L) :- \+ ( ( P = tok(p, C, _), memberchk(C, [';', '{', '}', ')', ':']) ; P = tok(kw, X, _), memberchk(X, [else, do]) ), ( Q = tok(p, ';', _) ; L1 == L ; Q = tok(p, '(', _), ccl_lang(cpp) ) ).
 dr_syn_typedef(W) :- catch(ccl_resolve_type(base([], [typedef(W)]), R), _, fail), R \= base(_, [typedef(_)]), !.
+dr_syn_typedef(W) :- ( catch(ccl_known_typedef(genv, W), _, fail) -> true ; catch(ccl_typedef_of(W, _), _, fail) -> true ; memberchk(W, [char8_t, char16_t, char32_t, wchar_t, '__float128', '__int128', '__float80', '_Decimal32', '_Decimal64', '_Decimal128', '_Float16', '_Float32', '_Float64', '_Float128', '_Float32x', '_Float64x']) ), !.
 %% ... an object or a function of the name: the file's, or one that a declaration of the item before it, no typedef, gives
 dr_syn_object(W) :- \+ dr_syn_typedef(W), ( catch(ccl_type_of(id(W), Ty), _, fail), Ty \== unknown -> true
     ;   b_getval('$dr_syn_item', Ts), append(Pre, [P, tok(id, W, _), tok(p, C1, _)|_], Ts), memberchk(C1, ['=', ';', ',', '[', ')']), ( P = tok(id, _, _) ; P = tok(kw, X, _), dr_syn_type_word(X) ; P = tok(p, C, _), memberchk(C, ['*', ',']) ),
@@ -1984,17 +2119,29 @@ dr_tok_undeclared(W) :- atom(W), \+ ( catch(ccl_declared(W, _), _, fail) ; catch
 %% and a name, and two names in a condition's or a group's; two strings are one, as C joins them, and C++'s literal before a name
 %% is a user-defined literal's
 dr_syn_pair(_, tok(K1, _, _), tok(K2, _, _)) :- dr_syn_lit(K1), dr_syn_lit(K2), \+ ( K1 == str, K2 == str ), !.
+dr_syn_pair(K, V, tok(kw, W, _)) :- memberchk(K, [cond, dowhile, grp, other]), ( dr_syn_stmt_word(W) -> true ; dr_syn_type_word(W) ), W \== default, \+ ( K == other, V = tok(id, _, _) ), V \= tok(p, ')', _), !.   % ... a call's or a condition's last value before a statement's or a declaration's word (1.6.214)
 dr_syn_pair(_, tok(id, W, _), tok(K2, _, _)) :- dr_syn_lit(K2), K2 \== str, \+ dr_syn_attr_name(W), !.
 dr_syn_pair(_, V, T) :- V = tok(K1, _, _), T = tok(id, W, _), dr_syn_lit(K1), \+ dr_syn_attr_name(W), \+ dr_syn_udl(V, T), !.
 dr_syn_pair(_, tok(p, Op, _), T) :- memberchk(Op, ['++', '--']), dr_syn_value(T), \+ ( T = tok(id, W, _), dr_syn_attr_name(W) ), !.
-dr_syn_pair(K, tok(id, V, _), tok(id, W, _)) :- \+ ccl_lang(cpp), memberchk(K, [cond, dowhile, grp]), \+ dr_syn_type_name(V), \+ dr_syn_attr_name(V), \+ dr_syn_attr_name(W).
-dr_syn_lit(K) :- memberchk(K, [int, uint, long, ulong, float, double, chr, str]), !.
+dr_syn_pair(K, tok(id, V, _), tok(id, W, _)) :- memberchk(K, [cond, dowhile, grp]), \+ dr_syn_type_name(V), \+ dr_syn_attr_name(V), \+ dr_syn_attr_name(W).
+dr_syn_lit(K) :- ( memberchk(K, [int, uint, long, ulong, float, double, chr, str, llong, ullong, floatf, floatl, floatq, wchr, u8chr, u16chr, u32chr]) -> true ; ccl_string_kind(K) ), !.
+dr_syn_lit_num(K) :- dr_syn_lit(K), \+ ccl_string_kind(K).
 dr_syn_joined(tok(str, _, _), tok(str, _, _)) :- !.
 dr_syn_joined(V, T) :- dr_syn_udl(V, T).
 %% C++'s literal and a suffix's name on its line, a user-defined literal's (1.6.93): the program's suffixes begin with `_', and
 %% the standard library's are chrono's, complex's, string's and string_view's
 dr_syn_udl(tok(K, _, L1), tok(id, W, L2)) :- ccl_lang(cpp), dr_syn_lit(K), L1 == L2, ( sub_atom(W, 0, 1, _, '_') -> true ; memberchk(W, [h, min, s, ms, us, ns, d, y, i, il, if, sv]) ).
 dr_syn_open_none(St) :- \+ member(p(_), St).
+dr_syn_unq(W) :- ( ccl_lang(cpp) -> W = 'expected unqualified-id' ; W = 'expected identifier' ).
+dr_syn_past_bounds([tok(p, '[', _)|Ts], R) :- !, append(In, [tok(p, ']', _)|R1], Ts), \+ ( member(tok(p, X, _), In), memberchk(X, [';', '{', '}', '[', ']']) ), !, dr_syn_past_bounds(R1, R).
+dr_syn_past_bounds(R, R).
+dr_syn_part_first(V, T) :- b_getval('$dr_syn_at', [V, T|R]), dr_syn_before([V, T|R], [tok(p, X, _)|_]), memberchk(X, ['(', ';']), !.
+%% ... the words of a declaration that a file or a class holds and that ends with no `;' (1.6.214): C++'s `using', a namespace's alias and an assertion
+dr_syn_stmt_back([T|Rs], A, Hd) :- \+ ( T = tok(p, X, _), memberchk(X, [';', '{', '}']) ), !, dr_syn_stmt_back(Rs, [T|A], Hd).
+dr_syn_stmt_back(_, Hd, Hd).
+dr_syn_semi_word([tok(kw, using, _), tok(kw, namespace, _)|_], ['expected \';\' after namespace name']) :- !.
+dr_syn_semi_word([tok(kw, using, _)|_], ['expected \';\' after using declaration']) :- !.
+dr_syn_semi_word([tok(kw, namespace, _), tok(id, _, _), tok(p, '=', _)|_], ['expected \';\' after namespace name']).
 %% the words of a value after a list's `}', by what holds the list (1.6.94)
 dr_syn_list_end_words([], _, ['expected '';'' after top level declarator']) :- !.
 dr_syn_list_end_words([n|_], _, ['expected '';'' after top level declarator']) :- !.
@@ -2027,7 +2174,7 @@ dr_syn_stack(_, _, St, _, St, none).
 %% specification's word, or a call's or a group's
 dr_syn_paren_kind(tok(kw, for, _), for) :- !.
 dr_syn_paren_kind(tok(_, W, _), cond) :- memberchk(W, [if, while, switch, constexpr, consteval]), !.
-dr_syn_paren_kind(tok(_, W, _), attr) :- memberchk(W, ['__attribute__', '__attribute', alignas, '_Alignas', '__declspec', decltype, typeof, '__typeof__', '__typeof', typeof_unqual, '_Atomic', noexcept, '__asm__', '__asm', asm, throw, requires, '_Generic', '_Static_assert', static_assert, alignof, '_Alignof', '__alignof__']), !.
+dr_syn_paren_kind(tok(_, W, _), attr) :- memberchk(W, [own, '__attribute__', '__attribute', alignas, '_Alignas', '__declspec', decltype, typeof, '__typeof__', '__typeof', typeof_unqual, '__typeof_unqual__', '__typeof_unqual', '_Atomic', noexcept, '__asm__', '__asm', asm, throw, requires, '_Generic', '_Static_assert', static_assert, alignof, '_Alignof', '__alignof__']), !.
 dr_syn_paren_kind(tok(kw, sizeof, _), grp) :- !.   % A GROUP IN AN EXPRESSION (1.6.91): a parenthesis after `sizeof', `=' or an operator, whose `)' ends a value
 dr_syn_paren_kind(tok(p, P, _), grp) :- dr_syn_binop(P), !.
 dr_syn_paren_kind(tok(p, P, _), grp) :- \+ ccl_lang(cpp), memberchk(P, ['&', '!', '~']), !.   % C's `&(', `!(' and `~(' (1.6.94): `&(struct P){1 2}' at file scope
@@ -2043,6 +2190,7 @@ dr_syn_bound_after(tok(kw, W, _)) :- memberchk(W, [int, char, short, long, float
 %% clang++ makes not, a block taken for a list loses one)
 dr_syn_brace_kind(s(_, _, R), _, _, B) :- R \== none, R \== ty0, !, ( R == rt -> B = b ; B = R ).   % a trailing result type's brace is a body's (1.6.100)
 dr_syn_brace_kind(_, _, H, n) :- ccl_lang(cpp), dr_syn_ns_head(H), !.   % a namespace's and a linkage block's braces (1.6.93)
+dr_syn_brace_kind(_, _, [tok(id, defer, _)|_], b) :- !.
 dr_syn_brace_kind(s(tok(p, '=', _), _, _), _, _, i) :- !.
 dr_syn_brace_kind(s(tok(p, P, _), _, _), [i(_)|_], _, i) :- memberchk(P, [',', '{']), !.
 dr_syn_brace_kind(s(tok(p, '{', _), _, _), [u(_)|_], _, u) :- !.   % after `{' an unsure list's brace stays unsure: a body's block or a list's list
@@ -2101,10 +2249,20 @@ dr_syn_head(_, closed(K), _, _, []) :- memberchk(K, [cond, for, for2, for3]), !.
 dr_syn_head(tok(p, ':', _), none, _, [H0|Hs], []) :- ( H0 = tok(kw, W, _), memberchk(W, [case, default]) ; H0 = tok(id, _, _), Hs == [] ), !.   % a label's statement has a head of its own (1.6.196)
 dr_syn_head(T, _, _, H, H1) :- ( H = [_, _|_] -> H1 = H ; append(H, [T], H1) ).
 %% ... a value's end -- a literal, a name, a `]', a `)' of a call or a group -- and a value's or a statement's beginning
-dr_syn_end(tok(p, ')', _), K) :- !, ( K == closed(other) ; K == closed(grp) ).
+dr_syn_end(tok(p, ')', _), K) :- !, ( K == closed(other) ; K == closed(grp) ), \+ dr_syn_type_paren.
 dr_syn_end(tok(p, ']', _), _) :- !.
 dr_syn_end(V, _) :- dr_syn_angle(V), !, ccl_lang(cpp).   % a template-id's `>' in C++, before a statement's word alone (dr_syn_next_statement/3)
+dr_syn_end(tok(id, W, _), _) :- ( memberchk(W, [own, defer, tie]) -> true ; sub_atom(W, 0, 2, _, '__'), \+ memberchk(W, ['__func__', '__FUNCTION__', '__PRETTY_FUNCTION__']) ), !, fail.   % a word of the language's own or of GNU's, which goes on: `__real__ z', `own char *p' (1.6.214)
 dr_syn_end(T, _) :- dr_syn_value(T).
+%% THE WALK FOUND STOPS IN VALID TEXT (1.6.214), so that an error further on in the item had the words of a place that is none: 50 of 200 of the C run fixtures and 12 of 22 of C++'s. What a
+%% value's end is not: a cast's or a compound literal's parenthesis, `(size_t) x', by its first token, where no name, bracket or sizeof stands before it; the `]' of C23's `[[...]]'
+dr_syn_type_paren :- b_getval('$dr_syn_at', [V|R]), V = tok(p, ')', _), dr_syn_before([V|R], Rs), dr_syn_type_paren(Rs).
+dr_syn_type_paren(Rs) :- dr_syn_open_back(Rs, 0, none, F), ( dr_syn_type_first(F) -> true ; ccl_lang(cpp), Rs = [F, tok(p, '(', _)|_], F = tok(id, Wf, _), \+ dr_syn_object(Wf) ), dr_syn_over_paren(Rs, 0, Rs1),
+    \+ ( Rs1 = [tok(K, W, _)|Rs2], ( K == id -> true ; K == p -> ( W == ')' -> \+ dr_syn_type_paren(Rs2) ; memberchk(W, [']', '>']) ) ; memberchk(W, [sizeof, alignof, '_Alignof', typeid, noexcept, operator]) ) ), !.
+dr_syn_type_first(tok(kw, W, _)) :- ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, union, enum, class, const, volatile, typename]) ), !.
+dr_syn_type_first(tok(id, W, _)) :- ( W == own -> true ; dr_syn_type_name(W) ), !.
+dr_syn_attr_close(tok(p, ']', _), s(tok(p, ']', _), _, _)) :- b_getval('$dr_syn_at', At), dr_syn_before(At, [_|Rs]), dr_syn_over_square(Rs, 0, [tok(p, '[', _)|_]), !.
+dr_syn_over_square([T|Rs], D, R) :- ( T = tok(p, ']', _) -> D1 is D + 1, dr_syn_over_square(Rs, D1, R) ; T = tok(p, '[', _) -> ( D =:= 0 -> R = Rs ; D1 is D - 1, dr_syn_over_square(Rs, D1, R) ) ; dr_syn_over_square(Rs, D, R) ).
 dr_syn_angle(tok(p, G, _)) :- memberchk(G, ['>', '>>']), !.
 %% ... a postfix step's `++' or `--' after a name, a `)' or a `]' ends a value too (1.6.89: `while (x) x--' and `return' on the
 %% next line)
@@ -2117,7 +2275,7 @@ dr_syn_no_begin(O) :- memberchk(O, ['<', '>', '<=', '>=', '==', '!=', '/', '%', 
 dr_syn_no_decl(tok(p, O, L), _, L, 'expected external declaration') :- memberchk(O, ['+', '-']), !.
 dr_syn_no_decl(tok(kw, while, L), _, L, 'while loop outside of a function') :- !.
 dr_syn_no_decl(tok(p, '*', _), [tok(K, C, L)|_], L, 'expected identifier or \'(\'') :- !, K \== id, \+ memberchk(C, ['*', '(', const, volatile, '[']).
-dr_syn_no_decl(tok(K, C, L), _, L, 'expected identifier or \'(\'') :- ( memberchk(K, [int, uint, long, ulong, float, double, chr, str]) -> true ; K == kw -> ( memberchk(C, [sizeof, for]) -> true ; dr_syn_stmt_word(C), \+ memberchk(C, [static, extern, typedef, register]) )
+dr_syn_no_decl(tok(K, C, L), _, L, 'expected identifier or \'(\'') :- ( dr_syn_lit(K) -> true ; K == kw -> ( memberchk(C, [sizeof, for]) -> true ; dr_syn_stmt_word(C), \+ memberchk(C, [static, extern, typedef, register]) )
     ; K == p, \+ memberchk(C, ['(', '*', ';', '}', '[']) ).
 %% ... a token that begins no member of a record
 dr_syn_no_member(kw, W) :- !, ( W == sizeof -> true ; dr_syn_stmt_word(W), \+ memberchk(W, [static, extern, typedef, register]) ).
@@ -2140,14 +2298,16 @@ dr_syn_stmt_back([T|Rs], _, D, A, St, R) :-
     ;   D =:= 0 -> dr_syn_stmt_back(Rs, none, D, [T|A], St, R)
     ;   dr_syn_stmt_back(Rs, none, D, A, St, R) ).
 dr_syn_over_block([T|Rs], D, R) :- ( T = tok(p, '}', _) -> D1 is D + 1 ; T = tok(p, '{', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> R = Rs ; dr_syn_over_block(Rs, D1, R) ).
+dr_syn_begin(tok(id, W, _)) :- ( W == tie -> true ; dr_syn_attr_name(W) ), !, fail.
 dr_syn_begin(T) :- dr_syn_value(T), !.
 dr_syn_begin(tok(kw, W, _)) :- memberchk(W, [sizeof, true, false, nullptr]), !.
 dr_syn_next_statement(V, T, _) :- dr_syn_angle(V), !, V = tok(_, _, L1), T = tok(kw, W, L2), integer(L1), integer(L2), L2 > L1, memberchk(W, [return, if, while, for, do, switch, break, continue, goto]).   % `int x = pi<int>' and `return' on the next line; never a declaration's type before its name (1.6.87); a template's head has no test of its own (1.6.131): no statement's word follows its `>' on a later line
 dr_syn_next_statement(tok(p, ')', L1), tok(_, W, L2), _) :- \+ ( integer(L1), integer(L2), L2 > L1, \+ memberchk(W, [const, volatile, override, final, noexcept, throw, requires, try, '__attribute__', '__attribute', '__asm__', '__asm', asm, '__declspec', alignas, '_Alignas', mutable]) ), !, fail.   % a call's `)' ends its statement before a later line's first word that no function's head takes after its parameters (1.6.87)
 dr_syn_next_statement(tok(id, _, _), tok(id, W, _), H) :- dr_syn_decl_head(H), dr_syn_has_type(H), \+ ( last(H, tok(kw, Tg, _)), memberchk(Tg, [struct, union, enum]) ), \+ dr_syn_attr_name(W), !.   % two names side by side in a declaration, `int x y;' (1.6.91), C++'s `T a b;' and `S s t;' (1.6.93); a head of no type, `typedef T U;', is none
-dr_syn_next_statement(tok(K1, _, _), tok(K2, _, _), _) :- memberchk(K1, [int, uint, long, ulong, float, double, chr, str]), memberchk(K2, [int, uint, long, ulong, float, double, chr]), !.   % two literals side by side (1.6.91); two strings are one, as C joins them
-dr_syn_next_statement(V, T, _) :- V = tok(K, _, _), T = tok(id, _, _), memberchk(K, [int, uint, long, ulong, float, double, chr, str]), \+ dr_syn_udl(V, T), !.   % a literal and a name side by side, on one line too (1.6.88), but a user-defined literal (1.6.93)
-dr_syn_next_statement(tok(id, W, _), tok(K, _, _), _) :- memberchk(K, [int, uint, long, ulong, float, double, chr, str]), \+ dr_syn_attr_name(W), !.   % a name and a literal side by side, `y -= x 2;' (1.6.93)
+dr_syn_next_statement(tok(K1, _, _), tok(K2, _, _), _) :- dr_syn_lit(K1), dr_syn_lit_num(K2), !.   % two literals side by side (1.6.91); two strings are one, as C joins them
+dr_syn_next_statement(tok(K1, _, _), tok(K2, _, _), _) :- \+ ccl_lang(cpp), dr_syn_lit_num(K1), ccl_string_kind(K2), !.
+dr_syn_next_statement(V, T, _) :- V = tok(K, _, _), T = tok(id, _, _), dr_syn_lit(K), \+ dr_syn_udl(V, T), !.   % a literal and a name side by side, on one line too (1.6.88), but a user-defined literal (1.6.93)
+dr_syn_next_statement(tok(id, W, _), tok(K, _, _), _) :- dr_syn_lit(K), \+ dr_syn_attr_name(W), !.   % a name and a literal side by side, `y -= x 2;' (1.6.93)
 dr_syn_next_statement(tok(id, _, _), tok(id, W, _), [tok(id, _, _), tok(p, Op, _)]) :- dr_syn_binop(Op), \+ dr_syn_attr_name(W), !.   % a name after an assignment's or an operation's name: `a = b' and `b = a;' on a later line (1.6.89), `x = y y;' on one (1.6.93)
 dr_syn_next_statement(tok(p, Op, _), T, _) :- memberchk(Op, ['++', '--']), dr_syn_value(T), \+ ( T = tok(id, W, _), dr_syn_attr_name(W) ), !.   % a postfix step before a value, `x++ x;' (1.6.93)
 dr_syn_next_statement(_, tok(kw, W, _), _) :- memberchk(W, [return, if, while, for, do, switch, break, continue, goto, else, int, char, short, long, float, double, void, signed, unsigned, '_Bool', bool, struct, union, enum, const, volatile, static, extern, typedef, register]), !.
@@ -2156,6 +2316,7 @@ dr_syn_next_statement(_, tok(p, '}', _), _).
 %% a statement's head that names a type (1.6.93): a type's word, a tag's, or a type's name of the file's
 dr_syn_has_type(H) :- member(tok(K, W, _), H), ( K == kw -> ( dr_syn_type_word(W) ; memberchk(W, [struct, union, enum]) ) ; K == id, dr_syn_type_name(W) ), !.
 dr_syn_type_name(W) :- nb_current('$dr_syn_types', Tys), memberchk(W, Tys), !.
+dr_syn_type_name(W) :- ccl_lang(cpp), nb_current('$dr_syn_item', Ts), is_list(Ts), append(_, [tok(kw, K, _), tok(id, W, _)|_], Ts), memberchk(K, [class, typename, struct, union, enum]), !.   % a template's parameter, a class of the item's
 dr_syn_end_words([tok(kw, W, _), T|H], Ps) :- memberchk(W, [else, do]), !, dr_syn_end_words([T|H], Ps).   % `else return 2 }' (1.6.196)
 dr_syn_end_words([tok(kw, return, _)|_], ['expected '';'' after return statement']) :- !.
 dr_syn_end_words(H, ['expected '';'' at end of declaration']) :- dr_syn_decl_head(H), !.
@@ -2166,8 +2327,9 @@ dr_syn_decl_head([tok(id, _, _), tok(id, _, _)]).
 dr_syn_type_word(W) :- memberchk(W, [int, char, short, long, float, double, void, signed, unsigned, '_Bool', bool, auto, wchar_t, char8_t, char16_t, char32_t]), !.
 dr_syn_attr_name(W) :- ( memberchk(W, ['__attribute__', '__attribute', '__declspec', '__extension__']) -> true ; catch(ccl_attr_word(W), _, fail) ).   % a word that follows a declarator: an attribute's, `asm' where it is a keyword (ccl_asm_keyword/0)
 dr_syn_binop(Op) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', '+', '-', '/', '%', '|', '^', '&&', '||', '==', '!=', '<=', '>=', '<<']), !.
-dr_syn_binop(Op) :- \+ ccl_lang(cpp), memberchk(Op, ['<', '>', '>>']), !.
-dr_syn_value(tok(K, V, _)) :- ( memberchk(K, [int, uint, long, ulong, float, double, chr, str]) -> true ; K == id, atom(V) ), !.
+dr_syn_binop('<') :- !.
+dr_syn_binop(Op) :- \+ ccl_lang(cpp), memberchk(Op, ['>', '>>']), !.
+dr_syn_value(tok(K, V, _)) :- ( dr_syn_lit(K) -> true ; K == id, atom(V) ), !.
 %% A FUNCTION'S DECLARATOR BEFORE A VALUE AT FILE SCOPE (1.6.92): the stopped item's specifiers -- a typedef's name of the file's among
 %% them --, a declarator's prefix and name, and its parameters' group, then a value with only attributes between, `int f(void) 1;',
 %% are clang's and clang++'s `expected function body after function declarator' at the value's line. A declarator after `,' or
@@ -2175,8 +2337,8 @@ dr_syn_value(tok(K, V, _)) :- ( memberchk(K, [int, uint, long, ulong, float, dou
 dr_syn_fn_body(File, Ts, L) :- dr_syn_file_types(File, Tys), dr_lex_strip(Ts, Ts1), dr_lex_decl_head(Ts1, Tys), dr_lex_specs(Ts1, Tys, no, _, D0),
     append(Pfx, [tok(id, _, _), tok(p, '(', L0)|R], D0), forall(member(T, Pfx), dr_lex_prefix_tok(T)), dr_syn_params_like(R, Tys), dr_lex_group([tok(p, '(', L0)|R], 0, After), !,
     After = [V|_], dr_syn_fn_value(V), V = tok(_, _, L), integer(L).
-dr_syn_fn_value(tok(K, _, _)) :- memberchk(K, [int, uint, long, ulong, float, double, chr, str]), !.
-dr_syn_fn_value(tok(id, W, _)) :- \+ dr_syn_attr_name(W).
+dr_syn_fn_value(tok(K, _, _)) :- dr_syn_lit(K), !.
+dr_syn_fn_value(tok(id, W, _)) :- W \== tie, \+ dr_syn_attr_name(W).   % (a result's `tie x' in cicilang's C, 1.6.214)
 %% the file's typedef names for the walk of a stopped read (1.6.92): its own, its directives' lines aside; a header's are not known
 %% ... another file's token among those that the read reached, and the tokens with a number a stretch (1.6.199, dr_diag/3)
 dr_two_files([tok(_, _, L)|Ts], N, I0) :- integer(L), I is L >> 26, ( I =\= I0 -> true ; L > N, N >> 26 =:= I -> fail ; dr_two_files(Ts, N, I0) ).
@@ -2296,6 +2458,10 @@ dr_syn_zero_operand(tok(int, Z, _), _, _) :- Z == 0, !.
 dr_syn_zero_operand(tok(p, '(', _), R, So) :- dr_syn_enum_group(R, 1, [], G), G \== [], catch(phrase(ccl_cond_expr(X), G), _, fail), catch(once(ccl_const_eval_in(X, So, 0)), _, fail).
 dr_syn_enum_group([tok(p, ')', _)|_], 1, Cur, G) :- !, reverse(Cur, G).
 dr_syn_enum_group([T|Ts], D0, Cur, G) :- dr_syn_depth(T, D0, D), D >= 1, dr_syn_enum_group(Ts, D, [T|Cur], G).
+%% ... a floating value's by its type (1.6.196): `enum { A = 1.5 };' in C
+dr_syn_enum_words(V, ['integer constant expression must have integer type, not \'', A, '\'']) :- ccl_lang(c), ( nb_current('$ccl_gnu_folds', G0) -> true ; G0 = [] ),
+    ( catch(( phrase(ccl_cond_expr(X), V), ccl_type_of(X, T), ccl_is_float(T), ir_type_text(T, A0) ), _, fail) -> true ; A0 = none ), nb_setval('$ccl_gnu_folds', G0), A0 \== none, !, A = A0.   % the read's notes of it are the first read's
+dr_syn_enum_words(_, ['expression is not an integer constant expression']).
 dr_syn_enum_more([tok(p, ',', _)|R], Nx, So, F) :- !, dr_syn_enum_next(R, Nx, So, F).
 dr_syn_enum_more([tok(p, '}', _)|R], _, So, F) :- !, dr_syn_enum_later(R, So, F).
 dr_syn_enum_more(_, _, _, _).
@@ -2303,7 +2469,7 @@ dr_syn_enum_next([tok(id, E, _), tok(p, '=', _)|R], Nx0, So, F) :- !, dr_syn_enu
     (   V \== [], catch(phrase(ccl_cond_expr(X), V), _, fail), catch(once(ccl_const_eval_in(X, So, Val0)), _, fail) -> Val = Val0
     ;   V \== [], catch(phrase(ccl_cond_expr(X1), V), _, fail), dr_syn_value_undeclared(X1, So) -> Val = Nx0
     ;   dr_syn_layout_only(V, So) -> Val = 0
-    ;   V \== [], dr_syn_nonconst_line(V, So, L) -> dr_syn_folds_before(F, L), dr_syn_value_comma(F, V), dr_error(F, L, ['expression is not an integer constant expression']), dr_syn_div_note(F, V, So), Val = 0
+    ;   V \== [], dr_syn_nonconst_line(V, So, L) -> dr_syn_folds_before(F, L), dr_syn_value_comma(F, V), dr_syn_enum_words(V, Ws), dr_error(F, L, Ws), dr_syn_div_note(F, V, So), Val = 0
     ;   Val = 0 ),
     ccl_w_add(Val, 1, Nx), dr_syn_enum_more(Rest, Nx, [E-Val|So], F).
 dr_syn_enum_next([tok(id, E, _)|R], Nx0, So, F) :- !, ccl_w_add(Nx0, 1, Nx), dr_syn_enum_more(R, Nx, [E-Nx0|So], F).
@@ -2682,13 +2848,15 @@ dr_diag(F0, syntax_error(cicilang_ast(_, line(_), near(N))), W) :- \+ nb_current
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_stray_stop(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps), dr_stray_notes(File, Ts, L), ignore(dr_match_note(File, Ts, L, Ps)), nb_getval('$dr_stray_ms', Ms), forall(member(P1, Ms), ( dr_error(File, L, [P1]), ignore(dr_match_note(File, Ts, L, [P1])) )).   % A TOKEN THAT FITS NO PLACE (1.6.204, dr_stray_stop/5)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), \+ ccl_c_at_least(23), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_c23_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps).   % A C23 WORD BELOW C23, where the read stopped, in clang's words (1.6.85, dr_c23_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_fndef_stop(Ts, N, L), !, dr_error(File, L, ['function definition is not allowed here']).   % A FUNCTION DEFINED IN A BLOCK (1.6.85, dr_fndef_stop/3)
-dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_implicit_int(Ts, start, N, L), _, fail), !, dr_error(File, L, ['type specifier missing, defaults to ''int''; ISO C99 and later do not support implicit int [-Wimplicit-int]']).   % A DECLARATION OF NO TYPE (1.6.196, dr_implicit_int/4)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), catch(dr_no_type(Ts, start, [f], N, L, K), _, fail), !, nb_setval('$dr_syn_left', K), dr_error(File, L, ['a type specifier is required for all declarations']).   % (1.6.214, dr_no_type/6)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), catch(dr_file_call(Ts, L, W, K), _, fail), !, nb_setval('$dr_syn_left', K), dr_error(File, L, [W]).   % (1.6.214, dr_file_call/4)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), ( catch(dr_no_type(Ts, start, [f], N, L, K), _, fail) -> nb_setval('$dr_syn_left', K) ; catch(dr_implicit_int(Ts, start, N, L), _, fail) ), !, dr_error(File, L, ['type specifier missing, defaults to ''int''; ISO C99 and later do not support implicit int [-Wimplicit-int]']).   % A DECLARATION OF NO TYPE (1.6.196, dr_implicit_int/4)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_fn_body(File, Ts, L), _, fail), !, dr_error(File, L, ['expected function body after function declarator']).   % A FUNCTION'S DECLARATOR BEFORE A VALUE (1.6.92, dr_syn_fn_body/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_decl_fault(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps).   % A DECLARATOR BEFORE A VALUE AT FILE SCOPE (1.6.93, dr_syn_decl_fault/5)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), nb_setval('$dr_enum_fault', none), nb_setval('$dr_enum_more', none), nb_setval('$dr_syn_fault_file', File), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !,   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
-    ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_syn_folds_before(File, L), ( nb_current('$dr_enum_zv', V0-_), is_list(V0) -> dr_syn_value_comma(File, V0) ; true ), dr_error(File, L, ['expression is not an integer constant expression']), dr_syn_enum_zero(File) ),   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
+    ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_syn_folds_before(File, L), ( nb_current('$dr_enum_zv', V0-_), is_list(V0) -> dr_syn_value_comma(File, V0), dr_syn_enum_words(V0, Ws) ; Ws = ['expression is not an integer constant expression'] ), dr_error(File, L, Ws), dr_syn_enum_zero(File) ),   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
     ( nb_current('$dr_enum_more', more(R1, So1)) -> nb_setval('$dr_enum_more', none), catch(dr_syn_enum_more(R1, 1, So1, File), _, true) ; true ).
-dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps), ignore(dr_match_note(File, Ts, L, Ps)).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
+dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), nb_setval('$dr_syn_more', []), dr_syn_stop(Ts, N, L, Ps), !, dr_error(File, L, Ps), ignore(dr_match_note(File, Ts, L, Ps)), nb_getval('$dr_syn_more', Ms), forall(member(L1-P1, Ms), dr_error(File, L1, P1)).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, _, near(N))), _) :- dr_later_missing(File, N, LI, Spec), dr_no_tokens_between(File, N, LI), !, nb_setval('$dr_later_said', yes), dr_missing_include(File, unit([include(LI, Spec, missing)])).   % the stop that asks for the token after a missing #include: clang's fatal error alone (1.6.188, dr_stop_then_missing/1)
 dr_diag(_, syntax_error(cicilang_ast(File, line(L), near(_))), _) :- ccl_lang(c), catch(dr_typo_item(File, L, W, L1), _, fail), X = unknown_type(W), !, dr_diag(File, not_lowered(X), where(file, line(L1))).   % a statement that begins with a name that nothing declares, which clang says first (1.6.196)
 dr_diag(_, syntax_error(cicilang_ast(File, line(L), near(N0))), _) :- !, ( ccl_line_plain(N0, _, N) -> true ; N = N0 ), dr_error(File, L, ['syntax error: could not read this item (gave up near line ', N, ')']).
@@ -2698,7 +2866,7 @@ dr_diag(_, syntax_error(cicilang_ast(File, lexical, line(L))), _) :- !, dr_error
 dr_diag(_, syntax_error(cicilang_ast(File, char(C), line(L))), _) :- !, dr_hex4(C, H),
     ( catch(ccl_id_cp(more, C), _, fail) -> W = ' not allowed at the start of an identifier' ; W = ' not allowed in an identifier' ),
     dr_error(File, L, ['character <U+', H, '>', W]).
-dr_diag(_, said(Ws), _) :- !, forall(member(W, Ws), ( W = err(F, L, K, Ps) -> dr_error_as(F, L, K, Ps) ; W = warns(Vs, F0) -> dr_ir_warnings_(Vs, F0, F0) ; W = note(F, L, Ns), dr_note_line(F, L, Ns) ; W = semi(_, _) )).   % a stop's words, made where the read stopped (1.6.196, dr_collect/3)
+dr_diag(_, said(Ws), _) :- !, forall(member(W, Ws), ( W = err(F, L, K, Ps) -> dr_error_as(F, L, K, Ps) ; W = warns(Vs, F0) -> dr_ir_warnings_(Vs, F0, F0) ; W = note(F, L, Ns), dr_note_line(F, L, Ns) ; W = semi(_, _) ; W = pre(_) ; W = args(_) ; W = tokat(_) )).   % a stop's words, made where the read stopped (1.6.196, dr_collect/3)
 dr_diag(F, cannot_infer(N, E), here(_, L)) :- !, dr_error(F, L, ['cannot infer the type of ', N, ' from ', E]).
 dr_diag(F, pp_fatal(M), here(H, L)) :- !, ( H == '<built-in>' -> F1 = H ; F1 = F ), dr_fatal(F1, L, [M]), dr_fw_missing_note_m(F, L, M).   % ... -include's and -imacros's at <built-in> (1.6.178)                      % -E's #include that finds no file (1.6.24)
 dr_diag(F, pp_fatal(M, here(H, L)), _) :- !, ( atom(H), H \== F -> dr_own_chain(H), dr_fatal(H, L, [M]), dr_fw_missing_note_m(H, L, M) ; dr_fatal(F, L, [M]), dr_fw_missing_note_m(F, L, M) ).   % ... and an own header's, at the header's line (1.6.170)
@@ -2764,6 +2932,8 @@ dr_diag(F, not_lowered(jump_bypass(switch)), where(_, line(L))) :- !, dr_error(F
 dr_diag(F, not_lowered(jump_bypass(igoto)), where(_, line(L))) :- !, dr_error(F, L, ['cannot jump from this indirect goto statement to one of its possible targets']).   % GNU's computed goto (1.6.79)
 dr_diag(F, not_lowered(unknown_types(Us)), _) :- !, nb_setval('$dr_ut_said', []),   % each name that names no type (1.6.188, ir_ut_raise/1), at its own file and line
     forall(member(u(P, Fn, L, W), Us), ( ( P == none -> F1 = F ; F1 = P ), once(dr_diag(F1, not_lowered(W), where(Fn, line(L)))) )), nb_setval('$dr_ut_said', none).
+dr_diag(F, not_lowered(unknown_type(N)), where(_, line(L))) :- ccl_lang(cpp), catch(dr_typo_use(F, L, N, C, none), _, fail), !, dr_error(F, L, ['use of undeclared identifier ''', N, '''; did you mean ''', C, '''?']).   % C++'s keyword that is misspelled, `retrun i;' (1.6.214)
+dr_diag(F, not_lowered(undeclared_use(N)), where(Fn, line(L))) :- ccl_lang(cpp), Fn \== file, catch(dr_star_head(F, L, N, W), _, fail), !, ( W == type -> dr_error(F, L, ['unknown type name ''', N, '''']) ; true ).   % (1.6.214, dr_star_head/4)
 dr_diag(F, not_lowered(unknown_type(N)), where(_, line(L))) :- !, ( integer(L), L > 0, dr_ut_line(F, L, N, L1) -> true ; L1 = L ), ( catch(dr_typo_tname(F, L1, N, C, Pl), _, fail) -> dr_error(F, L1, ['unknown type name ''', N, '''; did you mean ''', C, '''?']), dr_typo_note(Pl, C) ; dr_error(F, L1, ['unknown type name ''', N, '''']) ).   % a type name that nothing declares (1.6.36, ir_unknown_types/1), at the first line from the declaration's that names it (1.6.188): a struct's member's, which the reader keeps not, as clang's
 dr_diag(F, not_lowered(redefinition(N)), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of ''', N, '''']).   % C++: a second definition at file scope (1.6.24)
 dr_diag(F, not_lowered(redef_type(K, N, A, B)), where(_, line(L))) :- !, dr_error(F, L, [K, ' of ''', N, ''' with a different type: ''', A, ''' vs ''', B, '''']).
@@ -2815,9 +2985,9 @@ dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a ca
     ( M == none -> Ps = ['''', N, ''' is unavailable'] ; Ps = ['''', N, ''' is unavailable: ', M] ), dr_error(F, L, Ps),
     ( integer(DL), DL > 0 -> write(F), write(':'), write(DL), write(': note: '''), write(N), write(''' has been explicitly marked unavailable here'), nl ; true ).
 %% a record that is declared only where its definition is wanted, with clang's note of the declaration (1.6.196, ir_inc_node/2)
-dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), ( ccl_lang(cpp) -> KT = Tag ; atomic_list_concat([K, ' ', Tag], KT) ),
+dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), ( ccl_lang(cpp) -> KT = Tag, Ks = [K, struct, class, union], atomic_list_concat(Tgs, '::', Tag), last(Tgs, Tag1) ; Tag1 = Tag, atomic_list_concat([K, ' ', Tag], KT), Ks = [K] ),
     ( U = result(Fn), catch(dr_fn_decl_line(F, Fn, FL), _, fail) -> dr_note_line(F, FL, ['\'', Fn, '\' declared here']) ; true ),
-    ( member(K1, [K, struct, class, union]), catch(dr_tag_line(F, K1, Tag, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
+    ( member(K1, Ks), catch(dr_tag_line(F, K1, Tag1, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
 dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F, L, ['type ''', S2, ''' in generic association compatible with previously specified type ''', S1, '''']),   % _Generic's two compatible types and clang's note (1.6.112)
     dr_place(F, L), write(': note: compatible type '''), write(S1), write(''' specified here'), nl.
 dr_diag(F, not_lowered(ref_member_temp_at(N, CL)), _) :- integer(CL), dr_value_text(ref_member_temp(N), Ps), !, dr_error(F, CL, Ps).   % at the class's line, its implicit constructor's (1.6.134, cpp_default_ctor_fault/3)
@@ -2830,6 +3000,7 @@ dr_diag(F, not_lowered(targ_kind(K, P, N)), where(_, line(L))) :- !, dr_value_te
 dr_diag(F, not_lowered(targ_count(K, in(Wh, N, PL))), where(_, line(L))) :- !, dr_value_text(targ_count(K, in(Wh, N, PL)), Ps), dr_error(F, L, Ps), ( integer(PL), PL > 0 -> dr_note_line(F, PL, ['template is declared here']) ; true ).
 dr_diag(F, not_lowered(targ_count(K, N)), where(_, line(L))) :- !, dr_value_text(targ_count(K, N), Ps), dr_error(F, L, Ps), ( catch(dr_tmpl_line(F, N, PL), _, fail) -> dr_note_line(F, PL, ['template is declared here']) ; true ).
 dr_diag(F, not_lowered(targ_conversion(T, K, P, N)), where(_, line(L))) :- !, dr_value_text(targ_conversion(T, K, P, N), Ps), dr_error(F, L, Ps), ( ( N = in(_, _, PL), integer(PL), PL > 0 -> true ; catch(dr_tparam_line(F, N, P, PL), _, fail) ) -> dr_note_line(F, PL, ['template parameter is declared here']) ; true ).
+dr_diag(F, not_lowered(case_nonconst), where(_, line(L))) :- !, dr_value_text(case_nonconst, [M]), dr_error(F, L, [M]), dr_refusal_notes(M, F, L).   % C's too (1.6.196, ccl_c_const_note/3)
 dr_diag(F, not_lowered(case_nonconst_cpp), where(_, line(L))) :- !, dr_error(F, L, ['case value is not a constant expression']), dr_refusal_notes('case value is not a constant expression', F, L).   % ... and a case's (1.6.196)   % C++'s enumerator that is no constant, at its value's line (1.6.94)
 dr_diag(F, not_lowered(narrow_enum(W)), where(_, line(L))) :- !, dr_value_text(W, Ps), dr_error(F, L, Ps).   % an enumeration's, which clang++ gives no note (1.6.196)
 dr_diag(F, not_lowered(W), where(_, line(L))) :- functor(W, N, _), memberchk(N, [narrow_type, narrow_nonconst, narrow_const]), dr_value_text(W, Ps), !, dr_error(F, L, Ps),   % a narrowing's note, clang++'s (1.6.122)
@@ -3133,7 +3304,7 @@ dr_value_text(coro_required_member(P, M), ['''', P, ''' is required to declare t
 dr_value_text(incomplete_field(N), ['field has incomplete type ''', N, '''']).   % a C++ member of a class not complete there (1.6.90)
 dr_value_text(incomplete_result(N), ['incomplete result type ''', N, ''' in function definition']).   % ... a function's result (1.6.61)
 dr_value_text(designator_none(F, A), ['field designator ''', F, ''' does not refer to any field in type ''', A, '''']).   % one of a template's instance, whose members the read does not know (1.6.214, ccl_dsg_vars/3)
-dr_value_text(incomplete_member(A), ['incomplete definition of type ''', A, '''']).   % a member of a tag that nothing defines yet (1.6.196)
+dr_value_text(incomplete_member(A), Ps) :- dr_inc_words(definition, A, Ps).   % a member of a tag that nothing defines yet (1.6.196)
 dr_value_text(incomplete_sizeof(N), ['invalid application of ''sizeof'' to an incomplete type ''', N, '''']).   % ... sizeof of it (1.6.61)
 dr_value_text(incomplete_tentative(N), ['tentative definition has type ''', N, ''' that is never completed']).   % ... C's global of it (1.6.61)
 dr_value_text(incomplete_new(N), ['allocation of incomplete type ''', N, '''']).   % ... C++'s new of it (1.6.61)
@@ -3689,14 +3860,14 @@ dr_read_folds(F, E, When) :- nb_current('$ccl_gnu_folds', Gs0), Gs0 = [_|_], ( E
     ( Sel == [] -> true ; nb_setval('$ir_warnings', []), catch(ir_item('$gnu_folds'(Sel)), _, true), nb_getval('$ir_warnings', Ws0), nb_setval('$ir_warnings', []), reverse(Ws0, Ws1), dr_fold_place(Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) ).
 dr_read_folds(_, _, _).
 dr_err_line(error(R, Ctx), H, L) :- ( Ctx = here(H, L) ; Ctx = where(_, line(L)), H = none ; R = refusal(_, here(H, L)) ; R = refusal2(_, _, here(H, L)) ; R = refusal_noted(_, _, here(H, L)) ), integer(L), !.
-dr_read_fold_before(EF, L, Ctx, X) :- compound(X), arg(1, X, F), F == EF, arg(2, X, LX), integer(LX), ( Ctx == early -> LX < L ; LX =< L ), \+ X = c(_, _, _, block), \+ X = k(_, _, _, _, block).
+dr_read_fold_before(EF, L, Ctx, X) :- compound(X), arg(1, X, F), F == EF, arg(2, X, LX), integer(LX), ( Ctx == early -> LX < L ; LX =< L ), \+ X = c(_, _, _, block).
 %% ... an undeclared name's error is one of the operand, which clang says before the operator's word of its line
 dr_fold_early(error(not_lowered(W), _)) :- compound(W), functor(W, K, _), memberchk(K, [undeclared_use, undeclared_star]), !, nb_setval('$dr_fold_early', yes).
 dr_fold_early(_) :- nb_setval('$dr_fold_early', no).
 dr_folds_after(F) :- nb_current('$ir_unit_folds', Fs), Fs = [_|_], !, nb_setval('$ir_unit_folds', []), include(dr_fold_file(F), Fs, Sel), ( Sel == [] -> true ; catch(ir_item('$gnu_folds'(Sel)), _, true) ).
 dr_folds_after(_).
 dr_fold_file(F0, X) :- compound(X), arg(1, X, F), F == F0.
-dr_fold_upto(F0, Up, X) :- compound(X), arg(1, X, F), F == F0, arg(2, X, L), integer(L), ( nb_current('$dr_fold_early', yes) -> L < Up ; L =< Up ), \+ X = c(_, _, _, block), \+ X = k(_, _, _, _, block).
+dr_fold_upto(F0, Up, X) :- compound(X), arg(1, X, F), F == F0, arg(2, X, L), integer(L), ( nb_current('$dr_fold_early', yes) -> L < Up ; L =< Up ), \+ X = c(_, _, _, block).
 dr_scan_split(F, GWs0, GWs) :- ( nb_current('$dr_scan_rest', F1-Rest0), F1 == F -> nb_setval('$dr_scan_rest', none), dr_token_warns(Rest0, GWs0, GWs1) ; GWs1 = GWs0 ),
     (   nb_current('$dr_warn_upto', Up), integer(Up) -> include(dr_scan_upto(Up), GWs1, GWs), exclude(dr_scan_upto(Up), GWs1, Rest), ( Rest == [] -> true ; nb_setval('$dr_scan_rest', F-Rest) )
     ;   GWs = GWs1 ).
@@ -3803,12 +3974,16 @@ dr_dt_ends([T|Ts], I, I0, D, E) :- I1 is I + 1, ( I =< I0 -> dr_dt_ends(Ts, I1, 
 dr_deprecated_place(F, Ws0, Ws) :- member(w(W0, _, _), Ws0), ( W0 = deprecated(_, _, _) ; W0 = fold_lead(_, W1), nonvar(W1), W1 = deprecated(_, _, _) ; W0 = fold_now(W1, _), nonvar(W1), W1 = deprecated(_, _, _) ), !, reverse(Ws0, Rs0), dr_deprecated_place_(Rs0, F, [], Rs1), ( ccl_lang(c), nb_current('$dr_dep_pos', Ps0) -> reverse(Ps0, Ps), dr_dep_runs(Rs1, Ps, Rs2), dr_dep_aligned(Rs2, F, Rs) ; Rs = Rs1 ), reverse(Rs, Ws).
 dr_deprecated_place(_, Ws0, Ws) :- ( memberchk(w(dep_other(_), _, _), Ws0) -> findall(W, ( member(W, Ws0), W \= w(dep_other(_), _, _) ), Ws) ; Ws = Ws0 ).
 %% ... C'S NAMES OF ONE STATEMENT IN THE ORDER THAT THEY ARE WRITTEN (1.6.214): clang says each where it parses the name, `old = new1;' old's first, and the lowering
-%% meets an assignment's right operand before its left one, `*p = q' and `a[i] = f(j)' too
+%% meets an assignment's right operand before its left one, `*p = q' and `a[i] = f(j)' too. A declaration at file scope keeps the lowering's order (1.6.214), a
+%% parameter's type before the result's and an initializer's before the object's, `Td g(Td2 x);' and `Td a = sizeof(Td2);', which clang says once the declarator is read
 dr_dep_runs([], _, []).
-dr_dep_runs([W|Ws], Ps0, Out) :- W = w(DX, _, _), functor(DX, deprecated, 4), select(p(W, St, I), Ps0, Ps1), !, dr_dep_run(Ws, St, Ps1, Ps2, Ks, Rest), keysort([I-W|Ks], Ks1), findall(X, member(_-X, Ks1), Xs), dr_dep_runs(Rest, Ps2, Out1), append(Xs, Out1, Out).
+dr_dep_runs([W|Ws], Ps0, Out) :- W = w(DX, _, _), functor(DX, deprecated, 4), select(p(W, St, I), Ps0, Ps1), !, dr_dep_run(Ws, St, Ps1, Ps2, Ks0, Rest), dr_dep_opens(St, Op), findall(J-X, ( member(I1-X, [I-W|Ks0]), ( I1 < Op -> J = 0 ; J = I1 ) ), Ks), keysort(Ks, Ks1), findall(X, member(_-X, Ks1), Xs), dr_dep_runs(Rest, Ps2, Out1), append(Xs, Out1, Out).
 dr_dep_runs([W|Ws], Ps, [W|Out]) :- dr_dep_runs(Ws, Ps, Out).
 dr_dep_run([W|Ws], St, Ps0, Ps, [I-W|Ks], Rest) :- W = w(DX, _, _), functor(DX, deprecated, 4), select(p(W, St1, I), Ps0, Ps1), St1 == St, !, dr_dep_run(Ws, St, Ps1, Ps, Ks, Rest).
 dr_dep_run(Ws, _, Ps, Ps, [], Ws).
+%% ... the place of the brace that opens a function's body in a declaration of file scope, past its end where it has none, 0 for a body's statement
+dr_dep_opens(s(F, L), Op) :- dr_tok_file(F, Ts), \+ ( append(_, [tok(p, ')', _), tok(p, '{', Lo)|R], Ts), Lo < L, dr_span_close(R, 1, Lc, _), L =< Lc ), !, dr_dep_stmt(F, L, Span), ( catch(dr_xtoks(Span, [], Xs), _, fail) -> true ; Xs = Span ), ( append(Pre, [tok(p, ')', _), tok(p, '{', _)|_], Xs) -> length(Pre, Op) ; length(Xs, N), Op is N + 1 ).
+dr_dep_opens(_, 0).
 %% ... and `_Alignof(old)' says its operand's names before its own word (1.6.214): clang's word is the whole operator's
 dr_dep_aligned([W|Ws0], F0, Out) :- W = w(alignof_gnu(J, Tot, Form), P, L), integer(J), Ws0 = [w(D, _, _)|_], functor(D, deprecated, 4), !, ( P == none -> F = F0 ; F = P ),
     ( catch(dr_sizeof_names(F, L, J, Tot, Form, Ns), _, fail) -> true ; Ns = [] ), dr_dep_leading(Ws0, Ns, Ds, Ws1), dr_dep_aligned(Ws1, F0, Out1), append(Ds, [W|Out1], Out).
@@ -3968,7 +4143,7 @@ dr_stmt_end_word(W) :- functor(W, N, _), memberchk(N, [unused_cmp, unused_voidpt
 %% directive's line came before it. The end is the first token past the expression: the `;', an init-declarator's `,', the `)'
 %% of a condition, which a statement follows, and the line's own place where the expression ends on it
 dr_full_expr_word(W) :- ( W = noted(W1, _) ; W = pc(W1, _) ; W = mb(_, W1) ; W = ca_done(W1) ; W = bfi(W1) ), !, dr_full_expr_word(W1).
-dr_full_expr_word(W) :- functor(W, N, _), memberchk(N, [lit_conv, const_conv, bitfield_trunc, bitfield_one, ptr_bool]), !.
+dr_full_expr_word(W) :- functor(W, N, _), memberchk(N, [null_conv, lit_conv, const_conv, bitfield_trunc, bitfield_one, ptr_bool]), !.
 dr_full_expr_key(F, P, L, K) :- dr_tok_file(P, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
     ( Run = [tok(kw, W, _)|_], memberchk(W, [int, char, short, long, unsigned, signed, float, double, '_Bool', bool, const, static, struct, union, enum, volatile, register, auto]) -> De = yes ; Run = [tok(kw, W1, _)|_], memberchk(W1, [if, while, switch]) -> De = cond ; De = no ),
     dr_full_expr_end(Run, 0, De, Le), Le > L, dr_pos_key(F, P, Le, K).
@@ -4025,6 +4200,7 @@ dr_tiny_num_(Cs0) :- exclude(==(39), Cs0, Cs), ( memberchk(0'., Cs) ; memberchk(
 dr_token_warns(As, Bs, Ws) :- append(As, Bs, Cs), findall(L-W, ( member(W, Cs), arg(3, W, L) ), Ps), keysort(Ps, Ss), findall(W, member(_-W, Ss), Ws).
 dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
+dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_fold_word(W), !, dr_merge_by_line(Gs, Ws, Out).   % one that is put in its place after this (1.6.214, dr_fold_place/3): the words of the tokens stood before a parameter list's tag's, and so before an earlier function's
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG0), ( integer(LG0) -> LG = LG0 ; catch(dr_line_file(LG0, LG), _, LG = LG0) ), integer(LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, G = w(tokw(M, _), _, LG), LG == L, catch(ir_rc_before_tok(E, M, L), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error whose name stands before the word's on their line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- ( G = w(GX, _, LG), ( GX = lexw(_, _) ; GX = mnoted(lexw(_, _), _) ; GX = tokw(_, _) ; GX = mnoted(tokw(_, _), _) ) ), W = w(_, P, LW), P == none, integer(LW), ( LW =:= LG -> true ; dr_late_in_body(W, LG) ), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a word of the text (1.6.124, dr_pp_lex/2)
@@ -4134,7 +4310,7 @@ dr_ir_warnings_([], _, _).
 dr_ir_warnings_(Ws, F0, _) :- nb_current('$dr_dry', D), D \== no, !, ( D == collect -> nb_getval('$dr_collected', Cs), nb_setval('$dr_collected', [warns(Ws, F0)|Cs]) ; true ).   % words about a stop, asked and not said (1.6.196, dr_collect/3)
 dr_ir_warnings_([w(err(E, Nt), P, _)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), nb_setval('$ir_fail_file', P), nb_setval('$dr_err_last', Last), dr_report(F0, E), nb_setval('$dr_err_last', none), dr_error_note(F0, E, Nt), nb_setval('$ir_fail_file', none), dr_ir_warnings_(Ws, F0, F).   % an error that the build went on from (1.6.196, library(ccl_recover))
 dr_ir_warnings_([w(mnoted(X, Ns0), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), dr_inc_again(Ns0, Ns), nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, X, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).   % a word of the tokens with the bodies in place, its macro's note with it (1.6.167, dr_xscan_new/4)
-dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- \+ nb_current('$dr_moved', yes), dr_bf_item(X, item(N, p(I, Ns))), ( P == none -> F = F0 ; F = P ), catch(dr_bf_place(F, L, N, I, Ns, It), _, fail), !,   % a bit-field's word at its item (1.6.196)
+dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- \+ nb_current('$dr_moved', yes), dr_bf_item(X, item(N, p(I, Ns))), ( P == none -> F = F0 ; F = P ), ( X = bfi(X0) -> true ; X0 = X ), arg(2, X0, V), catch(dr_bf_place(F, L, N, I, Ns, V, It), _, fail), !,   % a bit-field's word at its item (1.6.196)
     (   dr_bf_true(X, _), dr_true_first(It), catch(pp_macro(true, obj, _), _, fail), \+ catch(dr_obj_define_line(F, true, _), _, fail) -> true
     ;   dr_first_line(It, L1), ( It = [tok(id, M, _)|_], catch(pp_macro(M, obj, _), _, fail), catch(dr_macro_chain(F, M, Mn), _, fail) -> true ; Mn = none ),
         nb_setval('$dr_mnote', Mn), dr_ir_warning(F, Last, X, L1), nb_setval('$dr_mnote', none) ),
@@ -4172,8 +4348,9 @@ dr_ir_warnings_([w(mb(Tok, bool_cmp(K, R, In)), P, L)|Ws], F0, Last) :- !, ( P =
 dr_ir_warnings_([w(mb(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a value thrown away that a macro's body writes says nothing (1.6.115)
     (   ( W = comma_left ; W = pc(_, cmp(comma_left)) ), catch(dr_comma_place(F, L, Tok, W, LT), _, fail) -> true ; LT = none ),   % a comma's left operand, by the operator's own (1.6.196)
     (   ( LT = b(_, _, _) -> true ; LT == none, catch(dr_macro_body_word(F, L, Tok), _, fail) ) -> dr_ir_warnings_(Ws, F0, Last)
-    ;   ( W \= pc(_, paren), catch(dr_macro_arg_note(F, L, Tok, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),   % ... and a macro's argument's, clang's note (dr_mnote_say/0)
-        dr_ir_warnings_([w(W, P, L)], F0, Last), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F) ).
+    ;   ( LT \== none, \+ integer(LT), dr_one_range(Tok), catch(dr_arg_notes(LT, fix, N), _, fail), N \== [] -> true ; W \= pc(_, paren), catch(dr_macro_arg_note(F, L, Tok, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),   % ... and a macro's argument's, clang's note (dr_mnote_say/0)
+        ( LT \== none, catch(dr_line_file(LT, L1), _, fail), integer(L1) -> true ; L1 = L ),   % a comma's left operand on a later line of its statement (1.6.196)
+        dr_ir_warnings_([w(W, P, L1)], F0, Last), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F) ).
 dr_ir_warnings_([w(ctor_use(N), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % an implicit default constructor's words at its first use (1.6.196)
     ( nb_current('$ir_ctor_words', Cs0) -> true ; Cs0 = [] ), ( select(N-CWs, Cs0, Cs) -> nb_setval('$ir_ctor_words', Cs), dr_ctor_words(CWs, N, F, L, [], [], _, Es), dr_ir_warnings_(Es, F0, Last), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(ctx(W, Ns), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), dr_ir_warnings_([w(W, P, L)], F0, Last), forall(member(n(NF, NL, T), Ns), dr_note_line(NF, NL, [T])), dr_ir_warnings_(Ws, F0, F).
@@ -4229,6 +4406,9 @@ dr_ir_warnings_([w(alignof_gnu(Sp), P, L)|Ws], F0, Last) :- atom(Sp), ( P == non
     nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, alignof_gnu(Sp), L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(uneval_at(J, Tot, Form, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % ... a word at its sizeof's line (1.6.196, ir_uneval_decay/4)
     ( catch(dr_sizeof_at(F, L, J, Tot, Form, at(_, L1, _)), _, fail) -> true ; L1 = L ), dr_ir_warnings_([w(W, P, L1)|Ws], F0, Last).
+dr_ir_warnings_([w(uneval_side(none, none, none), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_uneval_cands(F, L, Cs), _, fail), memberchk(macro, Cs), !,   % ... nor in C++, where the read says it: `Tr<D(i++)>::n()' over `#define D(e) decltype(e)' (1.6.214)
+    ( nb_current('$dr_uneval_left', u(F, L, Cs0)) -> true ; Cs0 = Cs ), ( Cs0 = [C|Cs1] -> true ; C = file, Cs1 = [] ), nb_setval('$dr_uneval_left', u(F, L, Cs1)),
+    ( C == macro -> dr_ir_warnings_(Ws, F0, Last) ; dr_ir_warning(F, Last, uneval_side(none, none, none), L), dr_ir_warnings_(Ws, F0, F) ).
 dr_ir_warnings_([w(uneval_side(J, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_sizeof_at(F, L, J, Tot, Form, R), _, fail), !,   % an unevaluated operand's word at its sizeof's line, none where a macro writes it (1.6.168)
     ( R = at(_, L1, _) -> dr_ir_warning(F, Last, uneval_side(J, Tot, Form), L1), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(unseq(Kd, N, K, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_unseq_line(F, L, N, K, Tot, Form, L1, Ns), _, fail), ( L1 \== L ; Ns \== [] ), !,   % an unsequenced word at its modification's line, with its macro's notes (1.6.168)
@@ -4294,6 +4474,9 @@ dr_line_bool_macro(F, L) :- dr_tok_file(F, Ts), member(tok(id, N, L0), Ts), L0 =
 dr_sizeof_at(F, L, J, Total, Form, R) :- integer(J), dr_stmt_cands(F, L, Form, Pairs, _), member(Part-XPart, Pairs), dr_sizeof_idx(Part, 0, Is), length(Is, Total), nth1(J, Is, I-Sp), !,
     nth0(I, XPart, tok(_, _, LT)), I1 is I + 1, length(Pre, I1), append(Pre, Rest, XPart), dr_sizeof_operand(Rest, Ops),
     ( dr_line_file(LT, LF), dr_uneval_shown(Ops, []) -> R = at(Sp, LF, LT) ; R = macro(Sp, LT) ).
+%% the unevaluated operands of a line that have an effect, in their order, each `file' or a macro's
+dr_uneval_cands(F, L, Cs) :- dr_xtok_file(F, Xs, _), findall(C, ( append(_, [tok(_, W, _), tok(p, '(', _)|R], Xs), memberchk(W, [sizeof, decltype, noexcept, typeid, alignof]), \+ R = [tok(_, decltype, _)|_], dr_group(R, 0, [], G, _, _), once(( member(tok(_, _, LT), G), dr_line_file(LT, L) )),
+    once(( member(tok(_, E, _), G), memberchk(E, ['++', '--', '=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', new, delete, throw]) )), ( dr_uneval_shown(G, []) -> C = file ; C = macro ) ), Cs).
 %% THE MACROS OF A COMPARISON'S WORD (1.6.196; clang's DiagnosticRenderer at the operator's place): an operator that a macro's body writes, `CMP(u, 256)' over
 %% `#define CMP(a, b) ((a) == (b))', has clang's note `expanded from macro 'CMP''; one that is given in an argument, `ID((u) == 256)', the argument's
 %% levels too where an operand is of more than one token, whose range leaves the argument's place, and none for `ID(u == 256)'. The operator is the
@@ -4636,6 +4819,10 @@ dr_value_place(F, L, Mode, V, LT) :- dr_vp_slots(F, L, Mode, Sls), dr_value_num(
 %% ... an operand of an operator, which an integer beside a floating one is (ir_int_fp_operands/5)
 dr_operand_place(F, L, V, LT) :- dr_vp_tokens(F, L, Xs), dr_value_num(V, V0), findall(LT1, ( dr_op_all(Xs, [], none, o(_, _, A, B)), ( S = A ; S = B ), dr_vp_value(S, arms, X), dr_vp_same(X, V0), dr_vp_loc(S, arms, LT1) ), LTs), dr_vl_next(F, L, od(V), K), nth1(K, LTs, LT).
 dr_vp_same(X, V) :- number(X), number(V), X =:= V.
+%% ... the place that a NULL's conversion is held to: a declared object's name, else the token before it
+dr_null_at(tok(p, '=', _), Pre, LP) :- append(_, [T, tok(id, _, LP0)], Pre), ( T = tok(kw, _, _) ; T = tok(id, _, _) ; T = tok(p, P, _), memberchk(P, ['*', '&', ',']) ), !, LP = LP0.
+dr_null_at(tok(_, _, LP), _, LP).
+dr_line_macros(LT, Ms) :- dr_line_norm(LT, T), dr_line_levels(T, Ls), findall(K-M, ( member(X, Ls), arg(1, X, K), arg(2, X, M) ), Ms).
 %% the statement's slots, kept for its other words: sl(Key, Value, LineTerm), the Key the order of the words -- a token's place
 %% in each group that holds it, a list's elements counted down
 dr_vp_slots(F, L, Mode, Sls) :- nb_current('$dr_vp', m(F0, L0, M0, S0)), F0 == F, L0 == L, M0 == Mode, !, Sls = S0.
@@ -4670,8 +4857,8 @@ dr_vp_slot([T|Ts], D, Q, Sl) :-
 %% its value: a number, a floating literal's with its sign; a conditional's arms are slots of their own
 dr_vp_value(Sl0, _, X) :- nb_current('$dr_sp', yes), !, dr_vp_bare(Sl0, Sl), \+ dr_vp_top(Sl, '?', _), dr_vp_spelled(Sl, X).
 dr_vp_value(Sl0, Mode, X) :- dr_vp_bare(Sl0, Sl), ( Mode == arms -> \+ dr_vp_top(Sl, '?', _) ; Mode == null -> \+ ( Sl = [tok(K0, _, _)], \+ memberchk(K0, [chr, id]) ), \+ append(_, [tok(p, '*', _), tok(p, ')', _)|_], Sl) ; true ), \+ ( member(tok(p, B, _), Sl), memberchk(B, ['{', ';']) ), dr_vp_number(Sl, X), !.   % a null pointer's literal zero and a pointer's cast say no word
-dr_vp_number([tok(p, '-', _)|Ts], X) :- dr_vp_bare(Ts, [tok(K, X0, _)]), memberchk(K, [int, float]), number(X0), !, X is -X0.
-dr_vp_number([tok(K, X, _)], X) :- memberchk(K, [int, float]), number(X), !.
+dr_vp_number([tok(p, '-', _)|Ts], X) :- dr_vp_bare(Ts, [tok(K, X0, _)]), memberchk(K, [int, float, floatf]), number(X0), !, X is -X0.
+dr_vp_number([tok(K, X, _)], X) :- memberchk(K, [int, float, floatf]), number(X), !.   % (a float's too, 1.6.214: `f(1.5f)' took the place of a later `1.5')
 dr_vp_number(Sl, X) :- findall(tok(K, V, 1), member(tok(K, V, _), Sl), Ts), catch(phrase(ccl_cond_expr(E), Ts, []), _, fail), catch(ccl_const_eval(E, X0), _, fail), ( number(X0) -> X = X0 ; X0 = big(A), catch(atom_number(A, X), _, fail) ).
 %% a group's parentheses around a whole slot taken away
 dr_vp_bare([tok(p, '(', _)|Ts], Sl) :- append(In, [tok(p, ')', _)], Ts), dr_vp_closed(In, 0), !, dr_vp_bare(In, Sl).
@@ -4733,7 +4920,12 @@ dr_vp_spelled(Sl, q(V, said)) :- dr_norm_toks(Sl, Sl1), dr_vp_number(Sl1, V).
 %% ... the mode of a word: a null pointer's takes the parentheses for its place, a conversion's the arms of a conditional, each a
 %% value; a bit-field's word is its item's (dr_item_other/4)
 dr_vp_word(null_expr(_), null, 0) :- !.
+dr_vp_word(null_conv(K, _), null, K) :- !.
 dr_vp_word(W, arms, V) :- functor(W, F, _), memberchk(F, [const_conv, lit_conv, int_fp_conv]), dr_valued(W, V).
+dr_word_place(null_conv(K, _), F, L, L1, Ns) :- !, dr_vp_tokens(F, L, Xs), findall(LT-LP, ( append(Pre, [T0, tok(_, N, LT)|_], Xs), ( K == nullptr -> N == nullptr ; N == '__null' ), dr_null_at(T0, Pre, LP) ), Ps0), Ps0 \== [],
+    ( K == 'NULL', \+ ( append(_, [tok(p, X, _), tok(_, '__null', _)|_], Xs), \+ memberchk(X, ['(', ',', '{']) ), catch(dr_vp_slots(F, L, arms, Sls), _, fail), findall(Key-(LT1-LP1), ( member(sl(Key, _, Pl), Sls), ( Pl = at(LT1, _) -> true ; LT1 = Pl ), memberchk(LT1-LP1, Ps0) ), Ks), length(Ks, N1), length(Ps0, N1) -> sort(Ks, Ks1), findall(P1, member(_-P1, Ks1), Ps) ; Ps = Ps0 ),
+    dr_vl_next(F, L, nullc(K), I), ( nth1(I, Ps, LT0-LP0) -> true ; last(Ps, LT0-LP0) ), ( LT0 = b(U, 'NULL', _) -> true ; U = LT0 ),
+    ( integer(U) -> L1 = U, Ns = [] ; dr_line_macros(U, Ms), dr_line_macros(LP0, Ms) -> dr_line_file(U, L1), dr_arg_notes(U, plain, Ns) ; L1 = none, Ns = [] ).   % a NULL that another macro's body writes says none, where the converted place is not of the same body
 dr_word_place(W, F, L, L1, Ns) :- dr_vp_word(W, Mode, V), ( W = const_conv(_, _, _, _, now), catch(dr_same_width_quiet(F, L, V), _, fail) -> L1 = none, Ns = [] ; dr_word_place_(W, Mode, V, F, L, L1, Ns) ).
 dr_word_place_(W, Mode, V, F, L, L1, Ns) :- ( dr_value_place(F, L, Mode, V, Pl) -> true ; W = int_fp_conv(_, _, _, _), dr_operand_place(F, L, V, Pl) ), ( Pl = at(LT, LN) -> dr_line_file(LT, L1), dr_line_notes_(LN, Ns) ; dr_line_file(Pl, L1), dr_line_notes(Pl, Ns) ).
 %% THE PLACE OF A WORD THAT A BINARY OPERATOR SAYS (1.6.196; clang's caret of a shift's, a division's, an overflow's and a
@@ -4756,6 +4948,8 @@ dr_op_word(bool_cmp(K, _, _), rc(K)).
 dr_op_word(self_cmp(_), sc).
 dr_op_word(null_cmp(_, N, _, _), nc(N)).
 dr_op_word(str_cmp, st).
+dr_op_word(null_arith, na).
+dr_op_word(null_compare(_, _), nn).
 dr_op_word(ptr_distinct(_, _), only).
 dr_op_word(ptr_int_cmp(_, _, _), only).
 dr_op_word(enum_cmp(_, _), only).
@@ -4770,6 +4964,7 @@ dr_op_place(excess_at(_, d(Shape, X), Rn), F, L, at(L1, Ns)) :- !, dr_vp_tokens(
 dr_op_place(W, F, L, R) :- dr_op_word(W, Key), dr_vp_tokens(F, L, Xs), findall(o(LT, A, B), ( dr_op_all(Xs, [], none, o(X, LT, A, B)), dr_op_fits(Key, X, A, B) ), Os), Os \== [], length(Os, N),
     ( Key == only -> N =:= 1, K = 1 ; dr_vl_next(F, L, opw(Key), K), K =< N ), nth1(K, Os, o(LT0, A0, B0)), dr_op_answer(Key, LT0, A0, B0, R), !.
 dr_op_answer(lc(_), LT, _, _, drop) :- \+ integer(LT), !.
+dr_op_answer(lc(_), _, _, B, drop) :- ccl_lang(cpp), \+ ( member(tok(_, _, LB), B), integer(LB) ), dr_op_const(B, V), ( V =:= 0 ; V =:= 1 ), !.   % C++'s constant of a macro: `a || NULL', `a && ONE' (1.6.214; clang asks the operand's place)
 dr_op_answer(sc, _, [tok(_, _, LA)|_], _, drop) :- \+ integer(LA), !.
 dr_op_answer(nc(N), LT, A, B, R) :- !, ( dr_op_names(A, N) -> A = [tok(_, _, LA)|_] ; B = [tok(_, _, LA)|_] ),
     ( LA = b(_, _, _) -> R = drop ; dr_line_file(LA, L1), ( LA = a(_, M, BL), LT = a(_, M, BL) -> dr_arg_notes(LA, plain, Ns) ; dr_line_notes(LA, Ns) ), R = at(L1, Ns) ).
@@ -4784,12 +4979,15 @@ dr_op_fits(rc(K), X, A, B) :- dr_op_cmp(X), dr_value_num(K, K0), ( dr_op_const(B
 dr_op_fits(sc, X, A, B) :- dr_op_cmp(X), dr_op_same(A, B).
 dr_op_fits(nc(N), X, A, B) :- memberchk(X, ['==', '!=']), ( dr_op_names(A, N), dr_op_null(B) ; dr_op_names(B, N), dr_op_null(A) ), !.
 dr_op_fits(st, X, A, B) :- dr_op_cmp(X), ( member(tok(K, _, _), A) ; member(tok(K, _, _), B) ), memberchk(K, [str, wstr, u8str, u16str, u32str]), !.
+dr_op_fits(na, X, A, B) :- memberchk(X, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=']), ( dr_op_gnull(A) ; dr_op_gnull(B) ), !.
+dr_op_fits(nn, X, A, B) :- dr_op_cmp(X), ( dr_op_gnull(A) ; dr_op_gnull(B) ), !.
 dr_op_fits(only, X, _, _) :- dr_op_cmp(X).
 dr_op_fits(zc, X, A, B) :- dr_op_cmp(X), ( A = [tok(chr, 0, _)] ; B = [tok(chr, 0, _)] ), !.
 dr_op_fits(lc(Op), X, _, B) :- X == Op, dr_op_const(B, _).
+dr_op_gnull(Ts0) :- dr_vp_bare(Ts0, [tok(id, '__null', _)]).
 dr_op_shift(X) :- memberchk(X, ['<<', '>>', '<<=', '>>=']).
 dr_op_cmp(X) :- memberchk(X, ['==', '!=', '<', '>', '<=', '>=']).
-dr_op_const(Ts0, V) :- dr_vp_bare(Ts0, Ts), dr_vp_number(Ts, V), integer(V).
+dr_op_const(Ts0, V) :- dr_vp_bare(Ts0, Ts), ( dr_split_top(Ts, ',', Ps), Ps = [_, _|_] -> last(Ps, R), dr_op_const(R, V) ; dr_vp_number(Ts, V), integer(V) ).   % a comma's value is its right operand's, `3 && (4, 5)' (1.6.196)
 dr_op_same(A0, B0) :- dr_vp_bare(A0, A), dr_vp_bare(B0, B), findall(K-X, member(tok(K, X, _), A), Xs), findall(K-X, member(tok(K, X, _), B), Ys), Xs == Ys.
 dr_op_names(Ts, N) :- member(tok(id, M, _), Ts), M == N, !.
 dr_op_null(Ts) :- ( dr_op_const(Ts, V) -> V =:= 0 ; append(_, [tok(p, '*', _), tok(p, ')', _)|_], Ts) -> true ; Ts = [tok(kw, nullptr, _)] ).
@@ -4948,7 +5146,8 @@ dr_value_after([tok(p, ')', _)|R]) :- !, dr_value_after(R).
 dr_value_after([tok(p, P, _)|_]) :- memberchk(P, [';', ',', '}']).
 dr_macro_value(M, V) :- dr_macro_number(M, X), ( number(V) -> V0 = V ; atom(V), atom_number(V, V0) ), X =:= V0.
 dr_macro_number(M, X) :- dr_macro_eval(M, X), number(X).
-dr_macro_eval(M, X) :- pp_macro(M, obj, Body), pp_expand_all(Body, T2), pp_normalize(T2, T4), phrase(ccl_cond_expr(E), T4, []), ccl_const_eval(E, X).
+dr_macro_eval(M, X) :- pp_macro(M, obj, Body), dr_toks_eval(Body, X).
+dr_toks_eval(Ts, X) :- pp_expand_all(Ts, T2), pp_normalize(T2, T4), phrase(ccl_cond_expr(E), T4, []), ccl_const_eval(E, X).
 %% THE NOTE IS THE MACRO'S THAT WRITES THAT VALUE (1.6.167): since a header's macro has its place (dr_obj_define_at/4), the one
 %% macro at a value place of the line is no longer the file's own alone, and `struct B g = { true, 1, 1 };' said `expanded
 %% from macro 'true'' of the word of its third item, a plain 1. The line's one macro writes no note of a word whose value is
@@ -4990,14 +5189,19 @@ dr_true_at(Ts, L, item(_, I)) :- integer(I), append(_, [tok(p, '{', L0)|R], Ts),
 %% THE ITEM OF A BIT-FIELD IN ITS STATEMENT'S BRACES (1.6.196; C17 6.7.9/17): each brace of the statement gives its items their members, a designator
 %% `.two = 1' its own and the next item the member after it, and the item of the member N, its I-th, is the word's place and what `true' is asked of.
 %% The brace's I-th item was taken, so `{ .two = 1, true }' said two words for clang's one, and none stood at an item of a later line. Where the
-%% statement has several such items that are not alike, the older places stand
-dr_bf_place(F, L, N, I, Ns, It) :- integer(L), dr_tok_file(F, Ts), dr_bf_from(Ts, L, Ts1), dr_bf_statement(Ts1, L, Ss),
-    findall(X, ( append(_, [tok(p, '{', _)|R], Ss), dr_bf_closed(R, 0), dr_brace_items(R, 0, [], Is), \+ member([tok(p, '[', _)|_], Is), dr_bf_member(Is, 0, Ns, N, I, X), \+ X = [tok(p, '{', _)|_] ), [It|Its]), dr_first_line(It, L1), \+ ( member(X, Its), ( X == It -> fail ; \+ dr_alike(X, It, L1) ) ).
+%% statement has several such items that are not alike, the older places stand. The K-th word of the value V on a line of several such statements is the K-th
+%% one's (1.6.214): `struct T c = { .two = 300 }; struct T d = { .two = M };' said both at the first, with no note of M
+dr_bf_place(F, L, N, I, Ns, V, It) :- integer(L), dr_tok_file(F, Ts), dr_bf_from(Ts, L, Ts1), findall(X, ( dr_bf_statement(Ts1, L, Ss), dr_bf_stated(Ss, N, I, Ns, X), \+ dr_bf_other_value(X, V) ), Its),
+    (   Its = [_, _|_], \+ ( member(X, Its), \+ dr_bf_valued(X, _) ) -> dr_vl_next(F, L, bfp(N, V), K), ( nth1(K, Its, It) -> true ; last(Its, It) )
+    ;   Its = [It|_], dr_first_line(It, L1), \+ ( member(X, Its), ( X == It -> fail ; \+ dr_alike(X, It, L1) ) ) ).
+dr_bf_stated(Ss, N, I, Ns, X) :- append(_, [tok(p, '{', _)|R], Ss), dr_bf_closed(R, 0), dr_brace_items(R, 0, [], Is), \+ member([tok(p, '[', _)|_], Is), dr_bf_member(Is, 0, Ns, N, I, X), \+ X = [tok(p, '{', _)|_].
+dr_bf_other_value(X, V) :- number(V), dr_bf_valued(X, Y), Y =\= V.
+dr_bf_valued(X, V) :- catch(dr_toks_eval(X, V), _, fail), number(V).
 dr_alike([tok(K, V, L)|_], [tok(K, V, _)|_], L).
 dr_bf_from([tok(K, V, L0)|Ts], L, Ts1) :- ( integer(L0), L0 >= L -> Ts1 = [tok(K, V, L0)|Ts] ; dr_bf_from(Ts, L, Ts1) ).
 %% the statements of the line, each to its `;', and a brace that the statement closes
 dr_bf_closed([T|Ts], D) :- ( D == 0, T = tok(p, '}', _) -> true ; dr_tok_depth(T, D, D1), dr_bf_closed(Ts, D1) ).
-dr_bf_statement(Ts, L, Ss) :- append(Ss0, [tok(p, ';', _)|R], Ts), !, ( Ss = Ss0 ; R = [tok(_, _, L1)|_], L1 == L, dr_bf_statement(R, L, Ss) ).
+dr_bf_statement(Ts, L, Ss) :- append(Ss0, [tok(p, ';', _)|R0], Ts), !, ( Ss = Ss0 ; R0 = [tok(_, _, L1)|_], L1 == L, dr_bf_statement(R0, L, Ss) ).
 dr_bf_member([It0|Is], K, Ns, N, I, X) :-
     ( It0 = [tok(p, '.', _), tok(id, M, _)|R0] -> nth0(K1, Ns, M), ( R0 = [tok(p, '=', _)|It] -> true ; It = [tok(p, '{', 0)] ) ; K1 = K, It = It0 ), !,
     ( K1 =:= I, It = [_|_], X = It ; K2 is K1 + 1, dr_bf_member(Is, K2, Ns, N, I, X) ).
@@ -5131,6 +5335,7 @@ dr_warn_note(lnot(_, K, _), F, L) :- !, dr_note_line(F, L, ['add parentheses aft
 dr_warn_note(sizeof_arr(_, _, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ),
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, _), _, fail) -> dr_note_line(PF, PL, ['declared here']) ; true ).
 dr_warn_note(undeclared_fn(N), F, L) :- !, ( catch(dr_typo_call(F, L, N), _, true) -> true ; true ).   % 1.6.196
+dr_warn_note(ptr_plus_char(_), F, L) :- !, dr_note_line(F, L, ['use array indexing to silence this warning']), dr_mnote_say.
 dr_warn_note(str_plus(_), F, L) :- !, dr_note_line(F, L, ['use array indexing to silence this warning']), dr_mnote_say.
 dr_warn_note(deprecated(N, M, X, mac(NF, Note)), F, L) :- !, ( is_list(Note) -> forall(member(Nt, Note), dr_mnote_one(Nt)) ; dr_mnote_one(Note) ), dr_warn_note(deprecated(N, M, X, NF), F, L).   % 1.6.125: a macro's name first (dr_dep_macro/6)
 dr_warn_note(deprecated(N, Msg, X, NF), F, _) :- !, ( nonvar(Msg), Msg = una(_) -> Mk = unavailable ; Mk = deprecated ), ( X = at(DL, NN, _) -> true ; DL = X, NN = N ),   % 1.6.124: the attribute's line, in the file that declares the name (dr_deprecated_place/3); 1.6.125: a deprecated enumeration's name under its enumerator's word
@@ -5171,7 +5376,10 @@ dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !
 dr_warn_note(_, _, _).
 %% the notes that an error brings (1.6.196): n(Line, Words), and n(decl(N, L), Words) at the declaration of N that stands before line L
 dr_eval_notes([], _).
-dr_eval_notes([n(L0, Ws)|Ns], F) :- ( L0 = at(HF, HL) -> dr_note_line(HF, HL, Ws) ; integer(L0) -> dr_note_line(F, L0, Ws) ; catch(dr_note_place(L0, F, L), _, fail) -> dr_note_line(F, L, Ws) ; nb_current('$ccl_lfiles', Fs), member(lf(P, _, _, _), Fs), P \== F, catch(dr_note_place(L0, P, L), _, fail) -> dr_note_line(P, L, Ws) ; true ), dr_eval_notes(Ns, F).   % ... in the program's own header
+dr_eval_notes([n(L0, Ws)|Ns], F) :- ( L0 = at(HF, HL) -> dr_note_line(HF, HL, Ws) ; integer(L0) -> dr_note_line(F, L0, Ws) ; catch(dr_note_place(L0, F, L1), _, fail) -> dr_note_at_param(Ws, F, L1, L), dr_note_line(F, L, Ws) ; nb_current('$ccl_lfiles', Fs), member(lf(P, _, _, _), Fs), P \== F, catch(dr_note_place(L0, P, L), _, fail) -> dr_note_line(P, L, Ws) ; true ), dr_eval_notes(Ns, F).   % ... in the program's own header
+%% ... the note of a parameter at its own line, where it stands below its function's name (1.6.214): `void o(int a,' over `int *b);'
+dr_note_at_param(['passing argument to parameter \'', N|_], F, L1, L) :- dr_file_tokens(F, Ts), append(_, [tok(id, N, L2), tok(p, X, _)|_], Ts), integer(L2), L2 >= L1, memberchk(X, [',', ')', '=', '[']), !, L = L2.
+dr_note_at_param(_, _, L, L).
 dr_note_place(any_decl(N, L1), F, L) :- ( findall(L0, ( catch('$cpp_fn_at'(N, _, _, _, L0), _, fail), L0 =< L1 ), Ls), Ls \== [] -> last(Ls, L) ; dr_file_tokens(F, Ts), memberchk(tok(id, N, L), Ts) ).   % a function's last declaration, any other name's first (1.6.214)
 dr_note_place(decl(N, L1), F, L) :- dr_name_decl_line(F, N, L1, L).   % the declaration of a name before a line
 dr_note_place(close(L0), F, L) :- dr_close_line(F, L0, L).   % the closing brace of the body that begins at a line or after it
@@ -5208,7 +5416,7 @@ dr_after_scope(A, L) :- ( sub_atom(A, B0, 1, _, '<') -> true ; atom_length(A, B0
 %% WHY A COPY AND A COPY ASSIGNMENT ARE DELETED (1.6.214; Sema::ShouldDeleteSpecialMember), the first base or field that deletes them or a move that the class declares; and of a deleted constructor and operator= called, where each is written deleted
 dr_gone_notes(implicit_copy, F, C, Ns) :- !, dr_copy_gone(F, C, copy, Ns).
 dr_gone_notes(implicit_assign, F, C, Ns) :- !, dr_copy_gone(F, C, assign, Ns).
-dr_gone_notes(ctor, F, C, [n(L, ['\'', S, '\' has been explicitly marked deleted here'])]) :- dr_class_body(F, C, _, N, R), findall(L0, dr_ctor_deleted_at(R, N, L0), [L]), dr_class_spelled(C, S).
+dr_gone_notes(ctor, F, C0, [n(L, ['\'', S, '\' has been explicitly marked deleted here'])]) :- ( catch(cpp_rc_bare_class(C0, C1), _, fail) -> C = C1 ; C = C0 ), dr_class_body(F, C, _, N, R), findall(L0, dr_ctor_deleted_at(R, N, L0), [L]), dr_class_spelled(C, S).
 dr_copy_words(copy, 'copy constructor', copy_ctor).
 dr_copy_words(assign, 'copy assignment operator', copy_assign).
 dr_copy_there(copy, C) :- cpp_special_there(C, copy).
@@ -5247,7 +5455,7 @@ dr_spec_next([_|R], D, S) :- dr_spec_next(R, D, S).
 dr_tmpl_line(F, N, L) :- dr_file_tokens(F, Ts), append(_, [tok(kw, template, _)|R], Ts), append(H, [tok(kw, K, _), tok(id, N, L)|_], R), memberchk(K, [class, struct, union]), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{']) ), !.
 dr_tparam_line(F, N, P, PL) :- dr_file_tokens(F, Ts), append(_, [tok(kw, template, _)|R], Ts), append(H, [tok(kw, K, _), tok(id, N, _)|_], R), memberchk(K, [class, struct, union]), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{']) ), memberchk(tok(id, P, PL), H), !.
 dr_same_text(A, B) :- ( A == B -> true ; atomic_list_concat([A], X), atomic_list_concat([B], Y), X == Y ).
-dr_inc_words(definition, A, ['incomplete definition of type \'', A, '\'']).
+dr_inc_words(definition, A, [W, ' type \'', A, '\'']) :- ( ccl_lang(cpp) -> W = 'member access into incomplete' ; W = 'incomplete definition of' ).
 dr_inc_words(subscript, A, ['subscript of pointer to incomplete type \'', A, '\'']).
 dr_inc_words(arithmetic, A, ['arithmetic on a pointer to an incomplete type \'', A, '\'']).
 dr_inc_words(va_arg, A, ['second argument to \'va_arg\' is of incomplete type \'', A, '\'']).   % 1.6.214
@@ -7114,7 +7322,6 @@ dr_cond_end([d(T, TD, _)|Ds], D, Q, N, E) :-
 %% statement's operator never asked, the first's in its parentheses
 dr_line_stmt(Run0, L, Run) :- dr_stmt_run(Run0, 0, R1), ( Run = R1 ; append(R1, [_|Rest], Run0), Rest = [tok(_, _, L2)|_], L2 == L, dr_line_stmt(Rest, L, Run) ).
 dr_stmt_run([], _, []).
-dr_stmt_run([T, B|Ts], 0, [T, B|Rs]) :- T = tok(p, '=', _), B = tok(p, '{', _), !, dr_stmt_run(Ts, 1, Rs).   % an initializer's own list (1.6.196)
 dr_stmt_run([T|Ts], D, Rs) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [';', '{', '}']) -> Rs = [] ; Rs = [T|Rs1], dr_tok_depth(T, D, D1), dr_stmt_run(Ts, D1, Rs1) ).
 %% ... each token at its depth, a group's parentheses at the depth that holds the group, and whether an operand ends before it
 dr_tok_depths([], _, _, []).
@@ -7217,7 +7424,7 @@ dr_fold_insert([W|Fs], F, Rs, Ws) :- dr_warn_file(W, F, PF),   % a block's befor
 dr_fold_follows(X, W, F, PF) :- dr_warn_file(X, F, PX), ( PX == PF -> dr_fold_after(X, W) ; \+ dr_fold_word(X), X = w(_, _, LX), integer(LX), W = w(_, _, L), dr_pos_key(F, PF, L, KW), dr_pos_key(F, PX, LX, KX), dr_key_less(KW, KX) ).
 dr_fold_after(w(fold_lead(block, _), _, LX), W) :- !, dr_fold_now(W, T), integer(LX), LX >= T.   % ... a block's word that clang says at once before its function's commas, which it says at the body's end (1.6.185)
 dr_fold_after(w(fold_held(_, _), _, LX), W) :- !, dr_fold_now(W, T), W \= w(fold_held(_, _), _, _), integer(LX), LX >= T.
-dr_fold_after(w(err(_, _), P, LX), w(fold_lead(block, _), _, L)) :- P == none, integer(LX), integer(L), nb_current('$dr_tok_file', _-Ts), dr_top_spans(Ts, [], Ss), member(s(Lo, Lc, _), Ss), Lo =< L, L =< Lc, LX =< Lc, !, fail.   % ... an error of its function's, which clang says at once (1.6.196)
+dr_fold_after(w(E, P, LX), w(fold_lead(block, _), _, L)) :- P == none, nonvar(E), ( E = err(_, _) ; ir_warn_at_once(w(E, P, LX)) ), integer(LX), integer(L), nb_current('$dr_tok_file', _-Ts), dr_top_spans(Ts, [], Ss), member(s(Lo, Lc, _), Ss), Lo =< L, L =< Lc, LX =< Lc, !, fail.   % ... an error and an at-once word of its function's, which clang says before it (1.6.196)
 dr_fold_after(w(err(E, _), _, LX), w(Fd, _, L)) :- ( Fd = fold_vla(_) ; Fd = fold_lead(_, _) ), integer(LX), integer(L), LX =:= L, !, \+ dr_early_error(E).   % ... a note of the error's line is said before it, but one of an undeclared name (1.6.196, dr_read_folds/3's rule)
 dr_fold_after(w(err(error(_, C), _), _, LX), w(fold_now(_, _), _, L)) :- C == early, LX == L, !, fail.   % ... an error of the operand before the operator's word of its line (1.6.208)
 dr_fold_after(X, _) :- dr_fold_word(X), !, fail.   % the notes keep the order of their read
@@ -7225,6 +7432,8 @@ dr_fold_after(w(X, P, LX), w(fold_held(_, T), _, L)) :- !, integer(LX), ( LX > L
 dr_fold_after(X, w(Fw, P, L)) :- X = w(DX, _, _), functor(DX, deprecated, 4), ( Fw = fold_now(D, _) ; Fw = fold_lead(file, D) ), nb_current('$dr_dep_pos', Ps), memberchk(p(X, St, IX), Ps), memberchk(p(w(D, P, L), St, IW), Ps), !, IX > IW.   % two deprecated names of one statement by their places (1.6.196)
 dr_fold_after(w(_, _, LX), w(fold_vla_fn(_, T), _, _)) :- !, integer(LX), LX >= T.
 dr_fold_after(X, w(fold_now(_, T), _, L)) :- !, X = w(_, _, LX), integer(LX), ( LX >= L -> true ; integer(T), LX >= T, \+ ir_warn_at_once(X) ).   % ... and before what its function's end says of an earlier line (1.6.196)
+dr_fold_after(w(W, _, LX), w(fold_lead(block, fold_comma), _, L)) :- LX == L, nonvar(W), functor(W, const_conv, _), !.   % a conversion of the full expression's, after what its parts say (1.6.196)
+dr_fold_after(w(W, _, LX), w(fold_lead(file, fold_comma), _, L)) :- LX == L, nonvar(W), functor(W, K, _), memberchk(K, [overflow, shift_result]), !, fail.   % ... and what clang says at once before it
 dr_fold_after(w(W, _, LX), w(fold_lead(file, _), _, L)) :- nonvar(W), functor(W, lit_conv, _), !, integer(LX), LX > L.   % a floating literal's conversion, which clang says as it reads the item, before its declaration's commas (1.6.196)
 dr_fold_after(w(_, _, LX), w(fold_lead(file, _), _, L)) :- !, integer(LX), LX >= L.   % a file's comma before its line's words (1.6.184)
 dr_fold_after(w(_, _, LX), w(_, _, L)) :- integer(LX), LX > L.
@@ -7341,6 +7550,10 @@ dr_warn_words(vol_step(K, A), M, ' [-Wdeprecated-volatile]') :- !, atomic_list_c
 dr_warn_words(uchar_conv(A, B, K), M, ' [-Wcharacter-conversion]') :- !, ( K == lose -> H = 'may lose precision and change' ; H = 'may change' ), atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' ', H, ' the meaning of the represented code unit'], M).   % 1.6.182, ir_uchar_conv_word/4
 dr_warn_words(uchar_point(A, B, Ch, U), M, ' [-Wcharacter-conversion]') :- !, ( Ch == none -> P = '' ; atomic_list_concat(['\'', Ch, '\' '], P) ), atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' changes the meaning of the code point ', P, 'U+', U], M).
 dr_warn_words(uchar_cunit(A, B, H), M, ' [-Wcharacter-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', A, '\' to \'', B, '\' changes the meaning of the code unit <0x', H, '>'], M).
+dr_warn_words(ptr_plus_char(S), M, ' [-Wstring-plus-char]') :- !, atomic_list_concat(['adding \'', S, '\' to a string pointer does not append to the string'], M).   % 1.6.214, ir_ptr_plus_char/2
+dr_warn_words(ord_fn_cmp(A, B), M, ' [-Wordered-compare-function-pointers]') :- !, atomic_list_concat(['ordered comparison of function pointers (''', A, ''' and ''', B, ''')'], M).   % 1.6.214
+dr_warn_words(float_lit_cmp(R, T), M, ' [-Wliteral-range]') :- !, atomic_list_concat(['floating-point comparison is always ', R, '; constant cannot be represented exactly in type ''', T, ''''], M).   % 1.6.214, ir_float_lit_cmp/5
+dr_warn_words(enum_switch(A, B), M, ' [-Wenum-compare-switch]') :- !, atomic_list_concat(['comparison of different enumeration types in switch statement (''', A, ''' and ''', B, ''')'], M).   % 1.6.214, ir_switch_enums/2
 dr_warn_words(enum_cmp(A, B), M, ' [-Wenum-compare]') :- !, atomic_list_concat(['comparison of different enumeration types (''', A, ''' and ''', B, ''')'], M).   % 1.6.109, ir_enum_cmp_warn/3
 dr_warn_words(empty_case_range, 'empty case range specified', '') :- !.   % 1.6.196, ir_switch_warns/4
 dr_warn_words(switch_bool, 'switch condition has boolean value', ' [-Wswitch-bool]') :- !.   % 1.6.123, ir_switch_warns/4
@@ -7411,6 +7624,9 @@ dr_warn_words(prec_shift(Op, C, _, _), M, ' [-Wshift-op-parentheses]') :- !, ato
 dr_warn_words(paren_eq(_, _), 'equality comparison with extraneous parentheses', ' [-Wparentheses-equality]') :- !.   % 1.6.196, ir_cond_word/3
 dr_warn_words(empty_body(K, _), M, ' [-Wempty-body]') :- !, ( K == range_for -> M = 'range-based for loop has empty body' ; memberchk(K, [for, while]) -> atomic_list_concat([K, ' loop has empty body'], M) ; atomic_list_concat([K, ' statement has empty body'], M) ).   % 1.6.107
 dr_warn_words(ptr_null_char, 'comparing a pointer to a null character constant; did you mean to compare to (void *)0?', ' [-Wpointer-compare]') :- !.
+dr_warn_words(null_conv(K, B), M, ' [-Wnull-conversion]') :- !, atomic_list_concat(['implicit conversion of ', K, ' constant to \'', B, '\''], M).   % (1.6.214, ir_null_conv_word/3)
+dr_warn_words(null_arith, 'use of NULL in arithmetic operation', ' [-Wnull-arithmetic]') :- !.
+dr_warn_words(null_compare(Sd, A), M, ' [-Wnull-arithmetic]') :- !, ( Sd == left -> Ps = ['(NULL and \'', A, '\')'] ; Ps = ['(\'', A, '\' and NULL)'] ), atomic_list_concat(['comparison between NULL and non-pointer '|Ps], M).
 dr_warn_words(null_expr(B), M, ' [-Wnon-literal-null-conversion]') :- !, atomic_list_concat(['expression which evaluates to zero treated as a null pointer constant of type \'', B, '\''], M).   % (1.6.196, ir_null_expr/3)
 dr_warn_words(ptr_warn(K, Site, A, B), M, Fl) :- !, ( Site == assigning, memberchk(K, [address, address_nested]) -> Ps = ['assigning ''', A, ''' to ''', B, ''''] ; dr_int_conv_site(Site, A, B, Ps) ), dr_ptr_warn_tail(K, Tl, Fl), append(Ps, [Tl], Ps1), atomic_list_concat(Ps1, M).   % C's pointers that clang takes with a warning (1.6.105, ir_ptr_warn/4)
 %% ... an attribute's name in clang's words and its message

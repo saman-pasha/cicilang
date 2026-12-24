@@ -105,10 +105,12 @@ cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', C
 %% the converted value is the conversion's rank, [over.ics.ref]/2): `f(i)' of `f(long)' beside `f(const long &)' over an
 %% `int i' took the first declared, where clang++ says `call to 'f' is ambiguous'. Asked where the best one has such a twin
 %% of its score; each overload of the name the program's, the program's code alone
-cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_twin_cores(Ps, Ks),
+cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_twin_cores(Ps, Ks),
     cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_twin_cores(Q, Ks1), Ks1 == Ks,
     cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_refuse_tied(fn([F]), Cands, As).
 cpp_twin_ambiguous(_, _, _, _).
+%% ... each overload of the name the program's, one that it only declares too (1.6.214): `int f(long); int f(unsigned long);' and `f(3)' took the first
+cpp_fn_of_program(F) :- forall('$cpp_fn'(F, K, _, _, O), ( O = own(_) ; O = decl(_, _), once('$cpp_fn_at'(F, K, _, _, _)) )).
 cpp_twin_cores([], []).
 cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_twin_core(T, K), cpp_twin_cores(Ps, Ks).
 cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail),   % a class's own typedef that hides a file's of the name: `typedef int N; struct A { typedef long N; int a(N); int a(int); }' called a(1L) was `ambiguous' (1.6.214)
@@ -122,7 +124,7 @@ cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, 
 %% the best one and each other candidate whose arguments are each of one core type in both, by value or by a const lvalue
 %% reference, or arithmetic in both over an arithmetic argument; the best one is to be better at one and worse at none.
 %% Each overload of the name the program's, the program's code alone
-cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_params_key(Ps, K0),
+cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_params_key(Ps, K0),
     member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
     cpp_refuse_tied(fn([F]), Cands, As).
 cpp_rank_ambiguous(_, _, _, _).
@@ -132,9 +134,14 @@ cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param
     ;   cpp_std_over_user(PT, QT, A) -> R = better
     ;   cpp_std_over_user(QT, PT, A) -> R = worse
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), KP == KQ -> R = same
+    ;   cpp_null_constant(A), cpp_null_rank(PT, A, SP), cpp_null_rank(QT, A, SQ), \+ ( ccl_is_arith(KP), ccl_is_arith(KQ) ) -> ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same )
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), cpp_arg_fit(PT, A1, SP), cpp_arg_fit(QT, A1, SQ), SP > 0, SQ > 0
     ->  ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same ) ),
     cpp_arith_cmps(Ps, Qs, As, Rs).
+%% ... A NULL POINTER CONSTANT'S CONVERSION TO A POINTER IS OF THE RANK OF AN INTEGER'S CONVERSIONS ([over.ics.scs], [conv.ptr]/1; 1.6.214): `f(0)' of `f(long)' beside
+%% `f(char *)', of two pointers' and `f(NULL)' of `f(int)' beside `f(char *)' took the first declared, where clang++ says `call to 'f' is ambiguous'
+cpp_null_rank(T0, A, S) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T1, T2)), _, fail), ( T2 = ref(_, X) -> cpp_type_const(X), catch(once(ccl_resolve_type(X, T)), _, fail) ; T = T2 ),
+    ( ( T = ptr(_, _) ; T = memptr(_, _, _) ) -> S = 2 ; ccl_is_arith(T), A \== nullptr, cpp_arg_fit(T, A, S), S > 0 ).
 %% ... AND TWO USER-DEFINED CONVERSIONS BY TWO FUNCTIONS, EACH TO A CLASS OF ITS OWN, ARE OF ONE RANK (1.6.196; [over.ics.rank]/3.3):
 %% `f(3)' of `f(X)' beside `f(Y)' over `X(int)' and `Y(int)', an inherited constructor's class among them, took the first declared, where clang++
 %% says `call to 'f' is ambiguous'. The argument is of neither class nor of one derived from it, which a standard conversion takes
@@ -205,19 +212,20 @@ cpp_exact_params([P|Ps], [A|As]) :- ( P = param(T, _) ; P = param(T, _, _) ), cp
 cpp_arg_exact(PT, A) :- cpp_fn_template_ref(A, F), !, cpp_fn_target(PT, FnT), cpp_target_deduces(F, FnT).   % a template's name the target deduces is exact
 cpp_arg_exact(PT, A) :- ccl_type_of(A, AT), ccl_resolve_type(AT, fn(R2, Ps2, V2)), !, ccl_unref(PT, PT1), ccl_resolve_type(PT1, ptr(_, PF)), ccl_resolve_type(PF, fn(R1, Ps1, V1)), cpp_fn_types_agree(fn(R1, Ps1, V1), fn(R2, Ps2, V2)).   % a function DECAYS to the pointer: `std::hex' is exact for `ios_base &(*)(ios_base &)'
 cpp_arg_exact(PT0, A) :- cpp_ref_array_arg(PT0, A, V), !, V == exact.   % a reference to an array (1.6.214)
-cpp_arg_exact(PT0, A) :- nb_getval('$cpp_in_lib', no), ccl_type_of(A, AT), AT \== unknown, PT0 \= ref(_, _), PT0 \= rref(_, _), ccl_unref(AT, AT0), ccl_resolve_type(AT0, arr(_, E)), !,   % an array is the pointer to its first element, an exact match ([conv.array], [over.ics.scs]; 1.6.196): `f(char *)' for a char array beside `f(const char *)'
+cpp_arg_exact(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_exact_type(A, AT), AT \== unknown, PT0 \= ref(_, _), PT0 \= rref(_, _), ccl_unref(AT, AT0), ccl_resolve_type(AT0, arr(_, E)), !,   % an array is the pointer to its first element, an exact match ([conv.array], [over.ics.scs]; 1.6.196): `f(char *)' for a char array beside `f(const char *)'
     cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, ptr(_, P)), ccl_resolve_type(P, RP), ccl_resolve_type(E, RE), cpp_type_key(RP, KP), cpp_type_key(RE, KE), KP == KE, cpp_pointee_quals(RP, QP), cpp_pointee_quals(RE, QE), findall(X, ( member(X, [const, volatile]), memberchk(X, QP) ), Xs), findall(X, ( member(X, [const, volatile]), memberchk(X, QE) ), Xs).
-cpp_arg_exact(PT0, A) :- ccl_type_of(A, AT), AT \== unknown,
+cpp_arg_exact(PT0, A) :- cpp_exact_type(A, AT), AT \== unknown,
     cpp_type_or_self(PT0, PT),                                                              % the parameter as WRITTEN, resolved: a program's `operator<<(std::ostream &, const P &)' is noted raw, and `std::ostream' is nothing to the inference
     ccl_unref(PT, PT1), ccl_unref(AT, AT1), ccl_resolve_type(PT1, R1), ccl_resolve_type(AT1, R20), cpp_arr_decay(R1, R20, R2),
     cpp_bare_type(R1, B1), cpp_bare_type(R2, B2), ( B1 == B2 -> true ; cpp_memptr_key_same(B1, B2) -> true ; cpp_ptr_top_same(R1, R2) ),
     \+ cpp_category_mismatch(PT, A),                                                          % an rvalue reference takes no lvalue ([dcl.init.ref]/5; 0.122)
     \+ cpp_lref_drops_cv(PT, R1, R2, A).                                                      % ... and a non-const one no object of more qualifiers, a const object's member among them (1.6.51)
+cpp_exact_type(A, T) :- ( nb_getval('$cpp_in_lib', no), cpp_const_place_type(A, T0) -> T = T0 ; ccl_type_of(A, T1), ( T1 == unknown, nb_getval('$cpp_in_lib', no), catch(cpp_deduce_type(A, T2), _, fail) -> T = T2 ; T = T1 ) ).   % an argument that no walk has desugared yet, a base's `B(tag())', by its type as a template deduces it
 %% A REFERENCE TO AN ARRAY TAKES AN ARRAY OF ITS BOUND AND ELEMENT, EXACTLY, AND NOTHING ELSE (1.6.214; [dcl.init.ref]/4, [conv.array]): `c(const int (&)[3])' beside `c(const int
 %% (&)[4])' was `call to 'c' is ambiguous', a valid program, and `cr("abc")' over `cr(const char (&)[4])' and `cr(const char *)' called the second with no word, where
 %% clang++ finds the two exact. The program's code alone; an argument whose type is not known, and a class's, are not told
 cpp_ref_array_arg(PT0, A, V) :- nb_getval('$cpp_in_lib', no), ( PT0 = ref(_, X) ; PT0 = rref(_, X) ), cpp_type_or_self(X, X1), catch(ccl_resolve_type(X1, arr(B, E)), _, fail), !,
-    ( cpp_string_literal(A, AT) -> true ; catch(ccl_type_of(A, AT0), _, fail), AT0 \== unknown, ccl_unref(AT0, AT) ), \+ cpp_class_of_type(AT, _),
+    ( cpp_string_literal(A, AT) -> true ; catch(cpp_exact_type(A, AT0), _, fail), AT0 \== unknown, ccl_unref(AT0, AT) ), \+ cpp_class_of_type(AT, _),
     (   catch(ccl_resolve_type(AT, arr(B2, E2)), _, fail), ( B == none -> true ; catch(( ccl_const_eval(B, K), ccl_const_eval(B2, K2) ), _, fail) -> K == K2 ; true ),
         ccl_resolve_type(E, RE), ccl_resolve_type(E2, RE2), cpp_strip_quals(RE, Q, RE0), cpp_strip_quals(RE2, Q2, RE20), cpp_type_key(RE0, KE), cpp_type_key(RE20, KE2), KE == KE2, \+ ( member(W, [const, volatile]), memberchk(W, Q2), \+ memberchk(W, Q) ) -> V = exact ; V = misfit ).
 %% A NON-CONST LVALUE REFERENCE IS NO EXACT MATCH FOR AN OBJECT OF MORE QUALIFIERS (1.6.51; [dcl.init.ref]/5): `r(a)' of
