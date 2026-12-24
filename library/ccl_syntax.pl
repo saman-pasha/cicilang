@@ -4864,10 +4864,11 @@ ccl_ns_held_note(N, Bs, Ms0, Ms) :- ccl_lang(cpp), ccl_inst_any, atom(N), N \== 
     ( member(M1, Ms0), functor(M1, F, _), memberchk(F, [method, ctor, dtor]) -> Ms = Ms0 ; append(Ms0, [typedef(0, [])], Ms) ), append(Hs, MsQ, HMs), ccl_ns_held_add(held(P, N, HMs)).
 ccl_ns_held_note(_, _, Ms, Ms).
 ccl_ns_held_in(T) :- ( T = arr(_, E) -> ccl_ns_held_in(E) ; ccl_ns_held(T, _) ).
-%% ... a member of a nested class's type, `struct T { struct H { ... }; H h; };', by its path
+%% ... a member of a nested class's type, `struct T { struct H { ... }; H h; };', or of the namespace's, by its path
 ccl_ns_held_quals([], _, []).
 ccl_ns_held_quals([M0|Ms0], P, [M|Ms]) :- ( M0 = member(T0, F, B) -> ccl_ns_held_qual(T0, P, T), M = member(T, F, B) ; M0 = method(L, Q, T0, N, Ps, V, B) -> ccl_ns_held_qual(T0, P, T), M = method(L, Q, T, N, Ps, V, none) ; M = M0 ), ccl_ns_held_quals(Ms0, P, Ms).
-ccl_ns_held_qual(base(Q, [typedef(H)]), P, base(Q, [typedef(scoped(P, H))])) :- atom(H), nb_current('$ccl_ns_held', L), member(X, L), ( X = held(P, H, _) ; X = alias(P, H, _) ), !.
+ccl_ns_held_qual(base(Q, [typedef(H)]), P, base(Q, [typedef(scoped(P1, H))])) :- atom(H), nb_current('$ccl_ns_held', L),
+    findall(K-P2, ( member(X, L), ( X = held(P2, H, _) ; X = alias(P2, H, _) ), P2 \== [], append(P2, _, P), length(P2, K0), K is -K0 ), Ps), keysort(Ps, [_-P1|_]), !.   % the class's own, or an enclosing class's or namespace's
 ccl_ns_held_qual(T0, P, T) :- compound(T0), T0 =.. [F, Q, E0], memberchk(F, [ptr, ref, rref, arr]), !, ccl_ns_held_qual(E0, P, E), T =.. [F, Q, E].
 ccl_ns_held_qual(T, _, T).
 %% ... an alias of an instance's type, or of such a class
@@ -8376,7 +8377,7 @@ ccl_range_elem(L, X, DT, E0, D) :- ccl_type_of(E0, ET0), ccl_strip_quals(ET0, ET
     (   ( DT = ref(_, _) ; DT = rref(_, _) ), ccl_iop_lvalue(E0) -> ( DT = ref(_, base(_, [auto])) -> T = ref([], ET) ; DT = rref(_, base(_, [auto])) -> T = ref([], ET) ; T = DT ), E = E0
     ;   ( DT = ref(_, DT1) -> true ; DT = rref(_, DT1) -> true ; DT1 = DT ), ( DT1 = base(_, [auto]) -> T = ET ; T = DT1 ),
         ( ccl_iop_inst(E0, EN), ccl_iop_inst_type(T, TN), TN == EN, ccl_autodrop_type(T, _), ccl_iop_lvalue(E0), ccl_inst_call(clone, E0, [], CE) -> E = CE ; ccl_of_vars([var(X, T, E0)], [var(_, _, E)]) ) ),
-    ( T = ref(_, B0) -> true ; B0 = T ), ccl_base_of(B0, B), D0 = declaration(L, none, B, [var(X, T, E)]), ccl_note_item(D0), ( T = ref(_, _), DT = ref(_, base(_, [auto])) -> D = declaration(L, none, base([], [auto]), [var(X, DT, E)]) ; T = ref(_, _) -> D = D0 ; ccl_autodrop_decl(D0, D) ).
+    ( T = ref(_, B0) -> true ; B0 = T ), ccl_base_of(B0, B), D0 = declaration(L, none, B, [var(X, T, E)]), ccl_note_item(D0), ( T = ref(_, _) -> D = D0 ; ccl_autodrop_decl(D0, D) ).
 ccl_range_inst_stmt(L, plan(Pre, Is, C, St, Ds), S, block(Is1)) :- append(Ds, [S], Body), append(Pre, [for(L, Is, C, St, block(Body))], Is1).
 ccl_range_expr(R) --> ccl_peek(p, '{'), !, ccl_initializer(R).
 ccl_range_expr(R) --> ccl_expr(R).
