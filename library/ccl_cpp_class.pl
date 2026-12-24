@@ -73,7 +73,8 @@ cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp
 %% operator!=(const D &a, const D &b) { return !(a == b); } };' with `struct Pt : Cmp<Pt>' whose own friend is the `==' was `not lowered yet: type(unknown)' -- the instance is made as
 %% Pt's base is resolved, before Pt's friends are registered. The classes that are being registered are '$cpp_reg_open'; the bodies wait for the outermost's end
 cpp_registering(C, G) :- ( nb_current('$cpp_reg_open', Os) -> true ; Os = [] ), nb_setval('$cpp_reg_open', [C|Os]),
-    ( catch(G, E, ( nb_setval('$cpp_reg_open', Os), throw(E) )) -> nb_setval('$cpp_reg_open', Os) ; nb_setval('$cpp_reg_open', Os), fail ), ( Os == [] -> cpp_friends_waited ; true ).
+    ( catch(G, E, ( nb_setval('$cpp_reg_open', Os), throw(E) )) -> nb_setval('$cpp_reg_open', Os) ; nb_setval('$cpp_reg_open', Os), fail ), ( Os == [] -> cpp_friends_waited ; true ),
+    ( nb_current('$cpp_fns_walked', yes) -> cpp_late_now ; true ).   % an instance that a body asks for, `sizeof(Q<long>)' over a braced constant of its own, has its bounds at once
 cpp_friends_waited :- retract('$cpp_friends_wait'(C, Fs)), !, cpp_in_class(C, cpp_friend_items(Fs, Is)), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.
 cpp_friends_waited.
 %% A NON-STATIC DATA MEMBER OF `auto' TYPE (1.6.73; [dcl.spec.auto.general]/5): clang++'s `'auto' not allowed in non-static struct

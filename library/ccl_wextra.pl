@@ -83,7 +83,6 @@ wx_block(_).
 wx_erred(Is) :- findall(L, ( ck_sub_term(X, Is), compound(X), functor(X, F, _), memberchk(F, [declaration, expr, return, if, while, for, do, switch]), arg(1, X, L), integer(L), L > 0 ), Ls), Ls = [L0|_], foldl(wx_max, Ls, L0, Hi0),
     ( nb_current('$wx_outer', o(Is0, _, _)), Is0 == Is, nb_current('$ir_fn_line', FL), integer(FL), FL > 0 -> Lo = FL, wx_src(PF), catch(dr_fn_close(PF, FL, C), _, C = Hi0), Hi is max(C, Hi0) ; Lo = L0, Hi = Hi0 ),
     ( nb_getval('$ir_warnings', Ws), member(w(err(_, _), _, L), Ws) ; nb_current('$ir_pend', Es), member(pe(_, _, L, _, _, _), Es) ), integer(L), L >= Lo, L =< Hi, !.
-wx_max(X, Y, Z) :- Z is max(X, Y).
 wx_say_all([]).
 wx_say_all([L-w(G, Ps)|Ws]) :- wx_say(L, G, Ps), wx_say_all(Ws).
 wx_block_word(declaration(DL, Sto, _, Vs), _, Rest, L, W) :- Sto \== extern, append(_, [var(N, T, I)|Vs1], Vs), wx_var_word(DL, N, T, [declaration(DL, none, base([], []), [var('$own', none, I)|Vs1])|Rest], L, W).

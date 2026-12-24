@@ -476,7 +476,6 @@ ir_inc_pointee(X, N) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(
 ir_inc_value(X, N) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ir_inc_type(T, N).
 %% ... a record that no definition of the read completes: its name as the message has it, its tag's key and its tag
 ir_inc_type(T, n(A, K, Tag)) :- compound(T), catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [K, Tag, none|_], memberchk(K, [struct, union]), atom(Tag), \+ catch(ccl_tag(Tag, _), _, fail), ir_type_aka(T, A).
-ir_inc_type(ref(_, T), n(A, K, Tag)) :- ccl_lang(cpp), !, ir_inc_type(T, n(A, K, Tag)).
 ir_inc_type(T, n(A, struct, C1)) :- T = base(Q, [typedef(C)]), ir_cpp_incomplete_name(C), ir_inc_name(C, C1), ir_type_aka(base(Q, [typedef(C1)]), A).   % C++'s class that is declared only, by its name with its namespaces and classes (1.6.214)
 ir_inc_name(C, C1) :- ( ir_cpp_tag_path(C, Ps) -> append(Ps, [C], Cs), atomic_list_concat(Cs, '::', C1) ; atomic_list_concat(Cs, '.', C), atomic_list_concat(Cs, '::', C1) ).
 %% AN ERROR OF A GLOBAL OF THE PROGRAM'S OWN HEADER NAMES THE HEADER (1.6.188; clang's `ha.h:3: error: use of undeclared
@@ -1982,7 +1981,6 @@ ir_slot_addr(empty(P), A) :- !, A = P.        % a `[[no_unique_address]]' member
 ir_slot_addr(A, A).
 %% a load from a slot (an array decays to its address); a bitfield's bits shifted out of its run
 ir_load_slot(Slot, T, V) :- ir_type(T, LL), ir_load_slot(Slot, T, LL, V).
-ir_load_slot(_, T, LL, _) :- LL == '$incomplete', !, ir_type(T, _), ir_fail(T).   % (ir_place_ll/2)
 ir_load_slot(bf(P, RunLL, Off, W, Signed), T, LL, V) :- !,
     ir_load_op(T, Ld), ir_seg_ptr(T, P, PT), ir_fresh(U), ir_ins([U, Ld, RunLL, ', ', PT, ', align 1']),   % a volatile object's bitfield, a volatile load of its run (0.203)
     ir_bits(RunLL, K), Sh1 is K - Off - W, Sh2 is K - W,
