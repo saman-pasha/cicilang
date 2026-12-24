@@ -11833,6 +11833,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   read as the array's own value, `not lowered yet: member_not_constructed('I',1)`. The lists' topic `elemval`. (1.6.214)
 - A NESTED CLASS THAT WAITS FOR ITS HOLDER IS WALKED IN THE HOLDER'S WORDS (1.6.214; `cpp_nested_walk_later/0`, `cpp_nested_class/5`): `struct Holder { struct In : Eq<In> { ... } in; };` made an Eq of an In that is no
   class beside the right one, whose friend found nothing. The lists' topic `friendwait`. (1.6.214)
+- A CONSTANT EVALUATION'S CALLS NEST 512 DEEP ([implimits]; clang's -fconstexpr-depth; 1.6.214; `cpp_eval_depth_ok/1`): the program's constexpr recursion of 32 calls and more -- a sum to 40, the
+  length of a text of 40 characters, Newton's steps -- was no constant, and one in a conditional was tried again at each level, a build with no end. Past the limit the whole evaluation is at
+  fault, `constexpr evaluation exceeded maximum depth of 512 calls`, and a backtrace of more than ten calls has the first five and the last (`cpp_eval_ten_frames/2`). The library's own
+  stays at 32. The lists' topic `constdepth`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`
   was refused as a write of the outer closure's n. A write of a capture by copy has clang++'s words, `cannot assign to a variable captured by copy in a non-mutable lambda`, of a member or an
   element of one `read-only variable is not assignable`; and one whose value a generic lambda's own parameter gives is the instance's to say (`cpp_lambda_dep_writes/5`), none where nothing

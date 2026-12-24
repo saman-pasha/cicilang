@@ -561,3 +561,8 @@ elemval|r|elemval1.cpp|-std=c++20
 tortcpp|r|tortcpp26.cpp|-std=c++20
 friendwait|r|friendwait2.cpp|
 logicenum|w|logicenum1.cpp|
+constdepth|r|constdepth1.cpp|
+constdepth|w|constdepth2.cpp|
+tortcpp|r|tortcpp27.cpp|-std=c++20
+tortcpp|r|tortcpp28.cpp|-std=c++20
+tortcpp|r|tortcpp29.cpp|-std=c++20
