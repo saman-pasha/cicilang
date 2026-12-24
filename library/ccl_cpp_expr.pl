@@ -317,6 +317,7 @@ cpp_expr(Ctx, compound_lit(T0, init(Items)), E) :- ( cpp_designated(Items) -> Ds
 cpp_expr(Ctx, compound_lit(T0, init(Items)), stmt_expr(block(Ss))) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), \+ cpp_designated(Items), cpp_type(T0, T), ccl_resolve_type(T, arr(NB, ET0)), cpp_type(ET0, ET),
     cpp_elem_class(ET, EC), cpp_elem_built(EC), !, length(Items, N), ( NB == none -> K = 0 ; ccl_const_eval(NB, NV), K is max(0, NV - N) ), length(Ps, K), maplist(=(item([], init([]))), Ps), append(Items, Ps, Is),
     findall(E2, ( member(item(_, E1), Is), once(cpp_expr(Ctx, E1, E10)), once(cpp_il_item(ET, E10, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss).
+cpp_expr(Ctx, '$cpp_dyn_record'(T0, I), compound_lit(T, I2)) :- !, cpp_type(T0, T), cpp_expr(Ctx, I, I1), cpp_items_elide(T, I1, I2).   % a global record's list, its value the object and no temporary (cpp_dyn_record_value/3)
 cpp_expr(Ctx, compound_lit(T0, I), compound_lit(T, I1)) :- !, cpp_type(T0, T), cpp_expr(Ctx, I, I1).
 %% `Gen{h}' inside the class template Gen is read as a functional cast (the reader knows Gen as a template there):
 %% to an AGGREGATE of another class's value it is LIST-INITIALIZATION ([dcl.init.list]), the first member from it --

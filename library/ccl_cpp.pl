@@ -1746,6 +1746,9 @@ cpp_item(declare(L, base(Q, [E0])), [declare(L, base(Q, [E]))]) :- compound(E0),
 cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_assert(none, L, E, M).   % checked (0.198, cpp_static_assert/4)
 cpp_item(I, [I]).
 cpp_ns_item_in(L, N, Is, [namespace(L, N, Js)]) :- cpp_with_cplxlit([], cpp_with_usings([], cpp_items(Is, Js))).   % a using of a header's namespace INSIDE a namespace ends with it (0.160): `namespace d { using namespace b; }' was in force for the rest of the unit; <complex>'s literals' too (0.179)
+cpp_own_literal_var(var(N, T, I), var(N, T, init(Is))) :- atom(N), nonvar(I), ( I = ctor([X]) -> true ; I = init([item([], X)]) -> true ; X = I ), cpp_own_literal(X, T1, Is), Is \== [],
+    catch(( cpp_type(T1, T2), cpp_class_of_type(T2, C1), cpp_type(T, T3), \+ T3 = ref(_, _), \+ T3 = rref(_, _), cpp_class_of_type(T3, C) ), _, fail), C1 == C, \+ cpp_has_ctors(C), cpp_dtor(C, _), !.
+cpp_own_literal(X, T, Is) :- nonvar(X), ( X = compound_lit(T, init(Is)) -> true ; X = braced_temp(call(F, As)), ( F = id(N) -> atom(N) ; F = scoped(_, N0), N = F, atom(N0) ), T = base([], [typedef(N)]), is_list(As), findall(item([], A), member(A, As), Is) ).
 cpp_ref_place_var(var(N, T, I), var(N, T, E)) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_place(none, I, E), !.
 %% A FILE-SCOPE DECLARATION IS WALKED AT ITS LINE (1.6.74; [basic.lookup.unqual]/4, cpp_seen_cands/3): `int g =' over `later(1);' on
 %% the next line called the later `later(int)', where clang++ calls the `later(double)' that the declaration saw -- a silent wrong
@@ -1757,6 +1760,8 @@ cpp_ref_place_var(var(N, T, I), var(N, T, E)) :- nonvar(T), ( T = ref(_, _) ; T 
 %% noted, and each use that the lookup gives this name is the member of the object (cpp_anon_bit_use/2). It was a note of the bare
 %% name alone, taken before the lookup: `return q;' in a class with a member q of its own read the union's, and two
 %% namespaces' unions with a q were the last one's, each with no word
+cpp_global_decl(L, Sto, B, Vs0, Out) :- nb_getval('$cpp_in_lib', no), member(V9, Vs0), cpp_own_literal_var(V9, _), !,   % `S g = S{8};', `S g(S{h()});' of an aggregate with a destructor: the temporary is the object (1.6.214; [dcl.init.general]/16.6.1)
+    findall(V, ( member(V0, Vs0), ( cpp_own_literal_var(V0, V) -> true ; V = V0 ) ), Vs), cpp_global_decl(L, Sto, B, Vs, Out).
 cpp_global_decl(L, Sto, B, Vs0, Out) :- member(V9, Vs0), cpp_ref_place_var(V9, _), !,   % `int &g = n::v;' (1.6.194)
     findall(V, ( member(V0, Vs0), ( cpp_ref_place_var(V0, V1) -> V = V1 ; V = V0 ) ), Vs), cpp_global_decl(L, Sto, B, Vs, Out).
 cpp_global_decl(_, _, _, [var(N, ref(Q, _), member(id(Obj), F))], []) :- is_list(Q), memberchk('$anon_bit', Q), !,

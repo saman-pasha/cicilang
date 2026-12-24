@@ -365,8 +365,9 @@ cpp_data_part(MT, D) :- catch(ccl_resolve_type(MT, R), _, fail),
     ;   catch(cpp_class_of_type(R, MC), _, fail) -> cpp_data_aggregate(MC, D)
     ;   ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ) -> true
     ;   cpp_dyn_scalar_type(MT) ), !.
-cpp_dyn_record_value(T, init(Is), compound_lit(T, init(Is))) :- !.
+cpp_dyn_record_value(T, init(Is), '$cpp_dyn_record'(T, init(Is))) :- !.
 cpp_dyn_record_value(_, ctor([X]), X) :- !.
+cpp_dyn_record_value(T, X, '$cpp_dyn_record'(T, init(Is))) :- cpp_own_literal(X, T0, Is), catch(( cpp_type(T0, T1), cpp_class_of_type(T1, C1), cpp_class_of_type(T, C) ), _, fail), C1 == C, \+ cpp_has_ctors(C), !.   % `S a[2] = {S{h()}};': the temporary is the object (1.6.214)
 cpp_dyn_record_value(_, X, X).
 %% ... AND AN ARRAY OF SCALARS OR OF C'S RECORDS WHOSE BRACED ITEMS THE RUN TIME MAKES ([basic.start.dynamic]/1, [dcl.init.aggr]/4;
 %% 1.6.74): `static int t[2] = { later(1), later(2) };' was `not lowered yet: global_init(call(...))'; the array stays its zero, its
@@ -380,7 +381,7 @@ cpp_dyn_array(L, Ctx, Sto, B, var(_, _, I0), N, T, I, Ss) :-
     ( K == scalar -> forall(member(E1, Es), cpp_item_at(E1, cpp_in_class_if(Ctx, cpp_dyn_init_fits(ET, E1)))) ; true ),   % a class's item for a scalar (1.6.98), at its line (1.6.100)
     ( Bd == none -> true ; catch(ccl_const_eval(Bd, V), _, fail), integer(V), Cnt =< V ),
     findall(S, ( nth0(Ix, Es, E),
-                 S0 = expr(L, assign('=', index(id(N), int(Ix)), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ) ), Ss).
+                 ( K == record, catch(cpp_class_of_type(ET, EC), _, fail), cpp_dtor(EC, _) -> S0 = expr(L, '$cpp_make'(index(id(N), int(Ix)), ET, E)) ; S0 = expr(L, assign('=', index(id(N), int(Ix)), E)) ), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ) ), Ss).
 %% THE ITEMS' ELEMENTS, EACH A VALUE OF THE ELEMENT'S TYPE ([dcl.init.aggr]/16; 1.6.91): a scalar's item unbraced; for a record, a
 %% braced item or a value of the record is one element, and a run of scalar items fills one element's members in order -- a
 %% record whose members are scalars, a union's first --, its braces elided: `P t[2] = { { gv }, gv };' was `t[1] = gv', refused
