@@ -21587,10 +21587,12 @@ in the first topic (The ccllib gate).
   `ck_lv_roads/4`): `static int init(struct T *t) { t->v = calloc(...); if (!t->v) return -1; ... return 0; }` and `return
   t->v != NULL;` say that a class of the result -- zero, positive, negative (`ck_ret_class/2`) -- comes with a null field
   alone, by the ends of the function's own walk, and the test of the call, `if (init(&t) < 0) return 1;`, or of the local
-  that keeps its result, finds the field null on that road (`ck_out_refine/5`'s `lv(Y, Ls)`): it was `owner leaked: 't.v'`,
+  that keeps its result, finds the field null on that road (`ck_out_refine/5`'s `lv(Y, Ls)`); a result that a local keeps to a
+  label, `out: if (rc) done(r); return rc;`, is told by the function's body with each road to its own return
+  (`ck_split_body/3`, which no longer walks a road that the local's class rules out). It was `owner leaked: 't.v'`,
   as an allocator's out-parameter had been before 1.6.128. `fillroad1.c`, and the programs `ownprog1.c` to `ownprog10.c`,
   each C as it is written, of tables, vectors, trees, rings, lists and matrices, of which main 1.6.212 took none; refused,
-  `fillroad_bad1.c` to `fillroad_bad4.c`. (1.6.214)
+  `fillroad_bad1.c` to `fillroad_bad5.c`. (1.6.214)
 - `delete v[i].p` OF AN OWN FIELD OR AN OWN ARRAY'S ELEMENT GIVES THE PLACE'S POINTER AWAY (1.6.214; `cpp_delete_operand/3`):
   the pointer that the delete-expression names first took it with no move, `a borrow stored where it cannot be followed`.
   `heapslotp1.cpp`. (1.6.214)

@@ -697,17 +697,13 @@ ck_lv_note(L, Ret, F, Ps, B, In) :-
         ( ( Es == [] ; memberchk(alias, Xs) ) -> Ns = [] ; findall(S, ( member(K, Ks), atom_concat(P, S, K), \+ memberchk(S, Ss), \+ ( member(E, Es), \+ memberchk(K-null, E) ) ), Ns) ),
         ( memberchk(I, Is) -> Nd = [] ; ck_arr_param(F, P) -> findall(S, ( member(K, Ks), atom_concat(P, S, K) ), Nd) ; ck_lv_needs(W, U, Ks, 6, NKs), findall(S, ( member(K, NKs), atom_concat(P, S, K) ), Nd) ) ), Ls),
     ( Ls == [] -> true ; ccl_nm_put('$ck_leaves', F, Ls) ),
-    ck_lv_roads(Qs, Es, Ls, RDs), ( RDs == [] -> true ; ccl_nm_put('$ck_lv_roads', F, RDs) ),
+    ck_lv_roads(Qs, Es, Ls, RDs0), ( RDs0 == [], member(E0, Es), memberchk('$rc'-other, E0), \+ ck_is_pointer_type(Ret), ck_split_body(Ps, B1, B2), B2 \== B1, ck_lv_walk(w(L, Ret, F, Ps, B2), U, ends(Es2)) -> ck_lv_roads(Qs, Es2, Ls, RDs) ; RDs = RDs0 ), ( RDs == [] -> true ; ccl_nm_put('$ck_lv_roads', F, RDs) ),   % ... a result that a local keeps, each road to its own return (ck_split_body/3)
     findall(I, ( member(q(I, P, _, Ref, _), Qs), \+ ( ck_lv_t(B, r, e(P, Ref), X), memberchk(X, [alias, all]) ) ), Os), ccl_nm_put('$ck_lv_one', F, Os).   % the parameters that name one object, no array (1.6.214, ck_one_element/2)
 %% ... AND WITH WHICH RESULTS A FIELD HOLDS MEMORY (1.6.214): `if (!m->tab) return 0; ... return 1;' and `return m->tab != NULL;' say that a zero comes with a null field, so
 %% `if (!init(&m)) return 1;' leaves nothing on that road, where it was `owner leaked: 'm.tab'': rd(I, S, Ls), Ls the classes of the ends that a value may come with (ck_ret_class/2,
 %% ck_out_result_of/3)
 ck_lv_roads(Qs, Es, Ls, RDs) :- findall(rd(I, S, Cs), ( Es \== [], member(q(I, P, Ks, _, _), Qs), member(K, Ks), atom_concat(P, S, K), memberchk(lv(I, Ss, Ns, _), Ls), \+ memberchk(S, Ss), \+ memberchk(S, Ns),
         findall(C, ( member(E, Es), \+ memberchk(K-null, E), memberchk('$rc'-C, E) ), Cs0), sort(Cs0, Cs), \+ memberchk(other, Cs), member(E1, Es), memberchk('$rc'-C1, E1), C1 \== other, \+ memberchk(C1, Cs) ), RDs0), sort(RDs0, RDs).
-%% a result that tests such a field is its two roads in the quiet walk
-ck_lv_two(cond(C, A, B), C, A, B) :- ck_lv_tested(C).
-ck_lv_two(E, E, int(1), int(0)) :- ( E = not(_) ; E = bin(_, _, _) ), ck_lv_tested(E).
-ck_lv_tested(C) :- ck_null_test(C, E, _), ck_path(E, K), ck_is_borrowed_field(K).
 %% the function's own walk, quiet, where the keys U hold no value at the entry: its ends, or its error
 ck_lv_walk(w(L, Ret, F, Ps, B), U, R) :- nb_setval('$ck_entry_unset', [none|U]), nb_setval('$ck_leave_ends', []),
     nb_getval('$ccl_scope', Sc), length(Sc, D), ( \+ \+ ( catch(ck_function(L, Ret, F, Ps, B), E, true) -> ( var(E) -> nb_setval('$ck_lv_err', none) ; nb_setval('$ck_lv_err', E) ) ; nb_setval('$ck_lv_err', failed) ) -> true ; true ), ck_scope_back(D), nb_getval('$ck_leave_ends', Es), nb_setval('$ck_leave_ends', off), nb_setval('$ck_entry_unset', []),
@@ -3610,7 +3606,6 @@ ck_stmt(coro_suspend(L, _, E, _), St0, St) :- !, ck_line(L), ck_expr(E, St0, St)
 ck_stmt(coro_done(L, _), _, dead) :- !, ck_line(L).
 ck_stmt(return(L, cond(C, A, B)), St0, St) :- St0 = st(_), ck_null_test(C, deref(id(P)), _), atom(P), ck_released(P), !,   % `return *out ? 0 : -1;' of an allocator is its two roads, each with the state of `*out' and its result (1.6.128, ck_out_lives/3)
     ck_stmt(if(L, C, return(L, A), return(L, B)), St0, St).
-ck_stmt(return(L, E), St0, St) :- St0 = st(_), nb_current('$ck_leave_ends', Es), is_list(Es), nonvar(E), ck_lv_two(E, C, A, B), !, ck_stmt(if(L, C, return(L, A), return(L, B)), St0, St).   % (1.6.214, ck_lv_roads/4)
 ck_stmt(return(L, move(E)), St0, St) :- nb_getval('$ck_ret', Ret), ck_ref_as_ptr(Ret, RP), RP \== Ret, !, ck_stmt(return(L, E), St0, St).   % `return std::move(x);' WITH A REFERENCE RESULT IS A CAST ([expr.static.cast]; 0.132): `T &&' bound to x, which stays the caller's -- nothing moves, and the reference leaves as any other does (a parameter's referent, never a local's); it was refused `move_of_non_owner' for a reference parameter
 ck_stmt(return(L, E), St0, St) :- ccl_lang(cpp), ck_place_returned(E), nb_getval('$ck_ret', Ret), ck_ref_as_ptr(Ret, RP), RP \== Ret, !, nb_setval('$ck_ret', RP), ck_stmt(return(L, addr(E)), St0, St), nb_setval('$ck_ret', Ret).   % AN OBJECT THAT OWNS RETURNED BY REFERENCE IS ITS ADDRESS (1.6.214; [stmt.return]/2): `Bag &get() { return in; }' was `own field not whole at the return'
 %% A REFERENCE RESULT THAT NAMES WHAT OWNS IS ITS ADDRESS, A BORROW ([expr.prim.id], [dcl.ref]; 1.6.214): `vector<int> &get() { return v; }' of a class's member was
@@ -4137,10 +4132,10 @@ ck_hs_owned(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ck_own_type(
 %% a pointer that another holds, no part of it written or handed on (ck_far_text/2); `$any' where none is certain
 ck_hs_root(Y0, St, R) :- ck_strip_casts(Y0, Y), ( ck_path(Y, K), ck_is_owner(St, K) -> R = K ; ck_path_root(Y, V), atom(V), ck_hs_from(Y, V, St, R0) -> R = R0 ; Y = addr(_), ck_borrows_from(Y, St, P), ck_hs_steady(P, St, R1) -> R = R1 ; R = '$any' ).
 ck_hs_from(id(V), V, St, R) :- !, ( ck_borrows_from(id(V), St, P), P \== V, ck_hs_once(V), ck_hs_same_type(V, P), ck_hs_steady(P, St, R0) -> R = R0 ; R = V ).
-%% ... of the struct that its source holds, points to or has as elements: `struct S *q = (struct S *)d;' reads another type's field, and `&t.in' one of a part
-ck_hs_same_type(V, P) :- ( atom(P), catch(ccl_type_of(id(P), T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T1), _, fail) -> ( ( T1 = ptr(_, T) ; T1 = arr(_, T) ) -> true ; T = T1 ), ck_tg_pointee(id(V), PT), ck_same_type(PT, T) ; true ).
 ck_hs_from(Y, V, St, R) :- ( ck_is_ref(V) ; ( Y = arrow(_, _) ; Y = member(_, _) ; Y = deref(_) ; Y = index(_, _) ), \+ ck_plain_reached(Y) ), !, ck_borrows_from(Y, St, P), ck_hs_steady(P, St, R).
 ck_hs_from(Y, _, _, R) :- ck_far_text(Y, R).
+%% ... of the struct that its source holds, points to or has as elements: `struct S *q = (struct S *)d;' reads another type's field, and `&t.in' one of a part
+ck_hs_same_type(V, P) :- ( atom(P), catch(ccl_type_of(id(P), T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T1), _, fail) -> ( ( T1 = ptr(_, T) ; T1 = arr(_, T) ) -> true ; T = T1 ), ck_tg_pointee(id(V), PT), ck_same_type(PT, T) ; true ).
 %% a pointer that another pointer's object holds, and that is nobody's own
 ck_plain_reached(Y) :- catch(ccl_type_of(Y, T), _, fail), T \== unknown, \+ ck_own_type(T).
 ck_hs_steady(static(N), _, N) :- !, atom(N).
@@ -6477,8 +6472,11 @@ ck_split_(S, _, _, _) :- var(S), !, throw(split_stop).
 ck_split_(block(Is), Ss, Env, Out) :- is_list(Is), !, ( ck_split_leaves(block(Is)) -> append(Is, Ss, Js), ck_split(Js, Env, Out) ; ck_split_forget(Is, Env, Env1), Out = [block(Is)|Out1], ck_split(Ss, Env1, Out1) ).
 ck_split_(expr(L, E), Ss, Env, [expr(L, E)|Out]) :- !, ck_split_set(E, Env, Env1), ck_split(Ss, Env1, Out).
 ck_split_(declaration(L, Sto, B, Vs), Ss, Env, [declaration(L, Sto, B, Vs)|Out]) :- !, ck_split_vars(Vs, Env, Env1), ck_split(Ss, Env1, Out).
-ck_split_(if(L, C, T, E), Ss, Env, [if(L, C, block(T1), block(E1))]) :- !, ( member(X, Ss), ck_sub_term(Y, X), nonvar(Y), ( functor(Y, case, 3) ; functor(Y, default, 2) ) -> throw(split_stop) ; true ),
-    ck_split_forget([expr(L, C)], Env, Env0), ck_split_test(C, Env0, EnvT, EnvE), ck_split([T|Ss], EnvT, T1), ( E == none -> ck_split(Ss, EnvE, E1) ; ck_split([E|Ss], EnvE, E1) ).
+ck_split_(if(L, C, T, E), Ss, Env, Out) :- !, ( member(X, Ss), ck_sub_term(Y, X), nonvar(Y), ( functor(Y, case, 3) ; functor(Y, default, 2) ) -> throw(split_stop) ; true ),
+    ck_split_forget([expr(L, C)], Env, Env0), ck_split_test(C, Env0, EnvT, EnvE),
+    (   ck_split_dead(EnvT) -> ( E == none -> ck_split(Ss, EnvE, E1) ; ck_split([E|Ss], EnvE, E1) ), Out = [expr(L, C)|E1]   % a road that the local's class rules out: `out: if (rc) done(r); return rc;' after `goto out' with rc -1
+    ;   ck_split_dead(EnvE) -> ck_split([T|Ss], EnvT, T1), Out = [expr(L, C)|T1]
+    ;   ck_split([T|Ss], EnvT, T1), ( E == none -> ck_split(Ss, EnvE, E1) ; ck_split([E|Ss], EnvE, E1) ), Out = [if(L, C, block(T1), block(E1))] ).
 ck_split_(label(_, _, S), Ss, Env, Out) :- !, ck_split([S|Ss], Env, Out).
 ck_split_(goto(_, N), _, env(Is, Cs, Ls), Out) :- !, ( \+ memberchk(N, Ls), ck_split_from(Is, N, Tail) -> ck_split(Tail, env(Is, Cs, [N|Ls]), Out) ; throw(split_stop) ).
 ck_split_(return(L, E), _, Env, Out) :- !, ck_split_return(L, E, Env, 4, Out).
@@ -6486,6 +6484,7 @@ ck_split_(return(L), _, _, [return(L)]) :- !.
 ck_split_(S, Ss, Env, [S1|Out]) :- ck_split_loop(S, B, S1, B1), !, ck_split_forget([B], Env, Env1), ( ck_split_leaves(B) -> ( ck_sub_term(X, B), nonvar(X), functor(X, label, 3) -> throw(split_stop) ; true ), ck_split([B], Env1, Bs), B1 = block(Bs) ; B1 = B ), ck_split(Ss, Env1, Out).
 ck_split_(switch(L, E, B), Ss, Env, [switch(L, E, B)|Out]) :- !, ( ck_sub_term(X, B), nonvar(X), ( functor(X, goto, 2) ; functor(X, label, 3) ; X = return(_, id(_)) ) -> throw(split_stop) ; true ), ck_split_forget([B], Env, Env1), ck_split(Ss, Env1, Out).
 ck_split_(S, Ss, Env, [S|Out]) :- ( ck_split_leaves(S) -> throw(split_stop) ; true ), ck_split_forget([S], Env, Env1), ck_split(Ss, Env1, Out).
+ck_split_dead(env(_, Cs, _)) :- memberchk(_-[], Cs).
 ck_split_loop(while(L, C, S), S, while(L, C, S1), S1).
 ck_split_loop(do(L, S, C), S, do(L, S1, C), S1).
 ck_split_loop(for(L, I, C, St, S), S, for(L, I, C, St, S1), S1).
