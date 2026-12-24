@@ -5225,6 +5225,7 @@ ccl_basic_type(K) :- memberchk(K, [void, char, short, int, long, float, double, 
 %% but a block, where `a * b;' is arithmetic.
 ccl_typedef_name(Env, _, N) --> ccl_comma_here(S0), ccl_id(N0), { ccl_known_typedef(Env, N0), ( \+ ccl_local_variable(N0) -> true ; ccl_cls_type_inner(N0) ), ccl_typedef_ver(N0, N) }, !, { ccl_cdep_type(N0, S0) }.
 ccl_typedef_name(_, _, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_peek(id, M), { \+ ccl_gnu_word(M) }, !.   % name x
+ccl_typedef_name(_, Sc, N) --> ccl_cpp, { memberchk(Sc, [file, member]), ccl_prog_text }, ccl_id(N), { \+ ccl_gnu_word(N), \+ ccl_use_known(N), \+ ccl_known_template(N) }, ccl_peek(kw, operator), !.   % ... and `nosuch operator+(int);' (1.6.214)
 ccl_typedef_name(_, Sc, N) --> { memberchk(Sc, [file, param, member]) }, ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_peek(p, '*'), !.   % name * x
 %% ... AND IN C++ `name & x' AND `name && x' THERE (1.6.214): `void f(const nosuch &a)', `nosuch &g();' and a member of one over a name that nothing declares were `syntax error: could not read this item', and every
 %% other error of the item's text was lost with it; clang++ says `unknown type name 'nosuch''. The program's own text alone

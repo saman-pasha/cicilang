@@ -27741,6 +27741,12 @@ in the first topic (The ccllib gate).
   operands, `expected '(' for function-style cast or type construction` of a type's keyword, and `x` undeclared, there
   and in each later use. Fixtures `J/unktmpl1.cpp`, `J/nostd1.cpp`, `J/nostd2.cpp`, `J/qualname1.cpp`, and
   `J/tmplnames1.cpp`, the templates' names that the rule keeps. (1.6.214)
+- A CALL OF A VALUE THAT TAKES IT NOT, AND A FILE'S INITIALIZER IN C++ (1.6.214; [over.call.object]/1;
+  `cpp_object_unfit_refuse/1`, `cpp_rc_callee_class/3`, `ir_rc_ginit/2`): `K(1)()`, `[](int a) { return a; }()` and
+  `tf<nosuch>(1)` have clang++'s words with the candidates, a second item in `new int(1, 2)` is an excess element, and
+  `int g = 1.5 % 2;` says its operands' error as C's does. A template's body has each declaration's unknown type said at
+  the template (`cpp_rc_unk_text/5`), and `nosuch operator+(int);` reads as a function of one. Fixture
+  `J/callwords1.cpp`. (1.6.214)
 - A NAME THAT IS NO VALUE WHERE ONE STANDS (1.6.214; [expr.prim.id.unqual], [expr.ref]/7.3; clang's CheckDeclInExpr;
   `cpp_name_no_value/3`, `cpp_uncalled/2`, `cpp_type_lead/3`): a class's or an enumeration's is `'S' does not refer to a
   value` with its declaration, a typedef's `unexpected type name 'T': expected expression`, a namespace's `unexpected
