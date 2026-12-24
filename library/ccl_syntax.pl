@@ -1946,7 +1946,7 @@ ccl_nonice(X) :- compound(X), X =.. [_|As], member(A, As), compound(A), ccl_noni
 %% C23'S constexpr OBJECT IS A CONSTANT (1.6.196; C23 6.6/8): a block's by its frame's value ('$cv'(N)), the file's by its table; `int a[n];' over one had
 %% the word of a folded array, and a comparison beside one none
 ccl_c_constexpr(N) :- ccl_lang(c), nb_getval('$ccl_scope', Fs), ( ccl_frame_with(Fs, N, F) -> ccl_fr_in(F, '$cv'(N), _) ; nb_current('$ccl_cexprs', Cx), memberchk(N, Cx) ), !.
-ccl_nonice_operand(cast(base([], S), E)) :- memberchk(S-K, [[long, double]-ldbl, [float]-float]), compound(E), functor(E, K, 1), !, fail.   % ... a suffix's literal, `3.5L' and `3.5f' (1.6.214): `char b[(int) 3.5L];' had the word of a fold
+ccl_nonice_operand(cast(base([], S), E)) :- memberchk(S-K, [[long, double]-ldbl, [float]-float]), compound(E), functor(E, K, 1), \+ ( K == float, arg(1, E, V), nb_current('$ccl_flt_casts', Vs), memberchk(V, Vs) ), !, fail.   % ... a suffix's literal, `3.5L' and `3.5f' (1.6.214): `char b[(int) 3.5L];' had the word of a fold
 ccl_nonice_operand(E) :- compound(E), functor(E, K, 1), memberchk(K, [float, ldbl, quad]), !, fail.   % a floating literal, the cast's own
 ccl_nonice_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_is_float(T), _, fail), !.
 ccl_nonice_operand(E) :- ccl_nonice(E).
@@ -3303,7 +3303,7 @@ ccl_externals(Env, Items, S0, S) :-
         ;   nb_setval('$ccl_hoist', H0), ( S0 \== [], ccl_rc_on, ccl_rc_item_stop(S0, S1) -> ccl_externals(Env, Items, S1, S) ; Items = [], S = S0 ) ) ).   % the read goes on after an error, as clang's parser does (1.6.196, library(ccl_recover))
 %% a file-scope item's calls are noted at its first line, the line at which the desugaring walks it (1.6.74, cpp_at_line/2): a
 %% global's initializer over two lines noted its call at the call's line, which no walk named, and called the later overload
-ccl_item_line_at(S0) :- ( S0 = [tok(_, _, L)|_], integer(L) -> b_setval('$ccl_stmt_line', L), b_setval('$ccl_top_line', L) ; true ), nb_setval('$ccl_init_leaves', []).   % and the item's, a block's fold's (1.6.184, ccl_block_folds/2)
+ccl_item_line_at(S0) :- ( S0 = [tok(_, _, L)|_], integer(L) -> b_setval('$ccl_stmt_line', L), b_setval('$ccl_top_line', L) ; true ), nb_setval('$ccl_init_leaves', []), nb_setval('$ccl_flt_casts', []).   % and the item's, a block's fold's (1.6.184, ccl_block_folds/2)
 ccl_hoist_open(H0) :- ( nb_current('$ccl_hoist', H0) -> true ; H0 = [] ), nb_setval('$ccl_hoist', []).
 ccl_hoist_close(H0, I0, I) :- nb_getval('$ccl_hoist', H), nb_setval('$ccl_hoist', H0), ( H == [] -> I = I0 ; reverse(H, Hs), ( I0 = '$splice'(Is0) -> append(Hs, Is0, Is) ; append(Hs, [I0], Is) ), I = '$splice'(Is) ).
 %% a macro's items for file scope, before the item that the reader reads now (the newest last)
@@ -5721,9 +5721,16 @@ ccl_class_twin(K, N, Ms, Ms1, S, S) :- K \== union, \+ ( N == anon, \+ ( member(
 ccl_class_twin(_, _, Ms, Ms, S, S).
 ccl_base_virtual(virtual) --> ccl_kw(virtual), !.
 ccl_base_virtual(none) --> [].
+%% A BASE THAT NO CLASS IS (1.6.214; [class.derived]/1; clang's ParseBaseSpecifier): `struct C : D { ... };' where nothing declares D, or an object is it, is `expected class name', and `D<int>'
+%% of no template `no template named 'D'', at the name's line; clang goes on with the bases that are left. It was `not lowered yet: base_not_registered('D','C')', and a second base,
+%% `struct C : A, D', and a class template's were TAKEN WITH NO WORD. Asked at file scope alone: in a class or a block the name may be a type of a base's, which this read does not know
+ccl_bases(Env, Bs) --> ccl_cpp, { ccl_prog_text, nb_getval('$ccl_scope', []), nb_getval('$ccl_class', []) }, ccl_base_virtual(_), ( ccl_kw(A), { memberchk(A, [public, private, protected]) }, ! ; [] ), ccl_base_virtual(_), ccl_line(L), ccl_cpp_unknown_type(type, N),
+    { \+ ccl_known_typedef(Env, N), \+ ccl_known_template(N) }, ccl_base_none(N, W), !, { ccl_here(F, _), ccl_refuse_on(F, L, W) }, ( ccl_p(','), !, ccl_bases(Env, Bs) ; { Bs = [] } ).
 ccl_bases(Env, [base(A1, Q)|Bs]) --> ccl_base_virtual(V1), ( ccl_kw(A), { memberchk(A, [public, private, protected]) }, ! ; { A = none } ), ccl_base_virtual(V2), ccl_comma_here(S0), ccl_qname(Env, type, Q0), { atom(Q0) -> ccl_cdep_type(Q0, S0) ; ccl_cdep_path(Q0, S0) }, ccl_targ_pack(Q0, Q),
     { ( ( V1 == virtual ; V2 == virtual ) -> A1 = virtual(A) ; A1 = A ) },   % a VIRTUAL base is marked, `virtual(Access)': libc++'s basic_ostream shares its basic_ios so, and the desugaring lays it out as the ABI does
     ( ccl_p(','), !, ccl_bases(Env, Bs) ; { Bs = [] } ).
+ccl_base_none(N, ['no template named \'', N, '\'']) --> ccl_peek(p, '<'), !, ccl_targs(genv, _).
+ccl_base_none(_, ['expected class name'], S, S) :- S = [tok(p, O, _)|_], memberchk(O, [',', '{']).
 ccl_class_members(Env, N, Bs, Ms) --> { ccl_class_push(N) }, ccl_member_templates_ahead, ccl_cls_names_ahead(N, Bs, O),
     ( ccl_members(Env, Ms), { ccl_cr_ctor_data(Ms), ccl_class_pop, ccl_cls_leave(O) }, ! ; { ccl_class_pop, ccl_cls_leave(O) }, { fail } ).
 %% A MEMBER TEMPLATE IS A TEMPLATE THROUGHOUT ITS CLASS'S BODY ([class.mem]: a member function's body is a
@@ -8250,7 +8257,10 @@ ccl_binds_own_(sub(Ps)) :- ccl_binds_own(Ps).
 ccl_cast_expr(E) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, !, ccl_cast_rest(Sto, T, E).   % the type name tried once, for both -- and no cast to a FUNCTION type, which neither language has: `(T())' is a parenthesized functional cast (0.117), where the cut made the cast `(T ())' and `)' no operand (libc++'s `thread() : __t_((__libcpp_thread_t())) {}' stopped the read of <thread>)
 ccl_cast_expr(E) --> ccl_unary(E).
 ccl_cast_rest(Sto, T, E) --> ccl_peek(p, '{'), !, ccl_line(L), { ccl_complit_fold(L, T) }, ccl_initializer(I0), { ccl_dsg_vars(L, [var(none, T, I0)], [var(_, _, I)]), ccl_sized_by_init(T, I, T1), ccl_complit_stored(Sto, L, T1, I, X) }, ccl_postfix_(X, E).   % `(int[]){1, 2, 3}' sized by its items, as a declaration is (0.108); a bound that folds noted (1.6.185)
-ccl_cast_rest(_, T, cast(T, E)) --> ccl_cast_expr(E0), { E0 == long(0), T = ptr([], base([], [void])), ccl_lang(cpp) -> E = cast(base([], [long]), int(0)) ; E = E0 }.   % C++'s `(void *)0L' is a void pointer's value, no null pointer constant ([conv.ptr]/1), and `cast(void *, long(0))' is the tree of `__null' (1.6.196): `int *p = (void *)0L;' built
+ccl_cast_rest(_, T, cast(T, E)) --> ccl_cast_expr(E0), { ccl_flt_cast(T, E0) }, { E0 == long(0), T = ptr([], base([], [void])), ccl_lang(cpp) -> E = cast(base([], [long]), int(0)) ; E = E0 }.   % C++'s `(void *)0L' is a void pointer's value, no null pointer constant ([conv.ptr]/1), and `cast(void *, long(0))' is the tree of `__null' (1.6.196): `int *p = (void *)0L;' built
+%% ... a cast that the program writes over a double's literal, `(float) 2.0', has the tree of `2.0f' and is no literal to a constant expression (1.6.214, ccl_nonice_operand/1)
+ccl_flt_cast(T, E) :- ( T == base([], [float]), nonvar(E), E = float(V), nb_current('$ccl_flt_casts', Vs) -> nb_setval('$ccl_flt_casts', [V|Vs]) ; true ).
+ccl_flt_uncast(Vs0, F, Vs) :- findall(V, ( member(V, Vs0), V \== F ), Vs).   % the literal read after such a cast of its value
 %% A COMPOUND LITERAL'S BOUND THAT FOLDS AND IS NO CONSTANT EXPRESSION (1.6.185; C17 6.5.2.5/1, which takes no variable length
 %% array): clang folds it with its word, `variable length array folded to constant array as an extension', at once where it reads
 %% the type, in a file's initializer as a file's object's and in a block as a block's static's before the function's other words
@@ -8516,7 +8526,7 @@ ccl_primary_(ullong, N, cast(base([], [unsigned, long, long]), ulong(N))) --> !,
 ccl_primary_(bitint, N, wb(N)) --> !, [_].                                 % C23: 9wb, a _BitInt of the width the value needs
 ccl_primary_(ubitint, N, uwb(N)) --> !, [_].                               % 9uwb
 ccl_primary_(float, F, float(F)) --> !, [_].                                 % past the largest double an infinity, as clang reads it (0.143)
-ccl_primary_(floatf, F, cast(base([], [float]), float(F))) --> !, [_].            % `1.5f' IS A FLOAT (0.108): typed as the cast it amounts to, so sizeof, _Generic and a template deduce float
+ccl_primary_(floatf, F, cast(base([], [float]), float(F))) --> !, [_], { nb_current('$ccl_flt_casts', Vs0), memberchk(F, Vs0) -> ccl_flt_uncast(Vs0, F, Vs), nb_setval('$ccl_flt_casts', Vs) ; true }.            % `1.5f' IS A FLOAT (0.108): typed as the cast it amounts to, so sizeof, _Generic and a template deduce float
 ccl_primary_(floatl, A, cast(base([], [long, double]), ldbl(A))) --> !, [_].     % `1.5L' a long double, its text kept (0.154)
 ccl_primary_(floatq, A, quad(A)) --> !, [_].                                    % GNU's `1.5Q' a __float128, its text kept (1.6.96)
 ccl_primary_(floatudl, fs(A, Sfx), udl(Sfx, ldbl(A))) --> !, [_].              % `0.1_v': a user-defined floating literal, its text kept (0.160), which the literal operator takes as a long double
