@@ -625,6 +625,10 @@ cpp_trace_mem(T) :- ( nb_getval('$cpp_trace', yes) -> cpp_mem(M), write(T-M), nl
 cpp_mem(kb(G, S)) :- ( catch(( statistics(globalused, G0), statistics(store_used, S0) ), _, fail) -> G is G0 // 1024, S is S0 // 1024 ; G = 0, S = 0 ).
 cpp_deeper(What) :- nb_getval('$cpp_depth', D), D1 is D + 1, nb_setval('$cpp_depth', D1), ( D1 > 120 -> cpp_refuse(0, instantiation_depth(D1, What)) ; true ).
 cpp_shallower :- nb_getval('$cpp_depth', D), D1 is D - 1, nb_setval('$cpp_depth', D1).
+%% the program's class instances that are being made, the innermost first, each with the line that asked it (1.6.214; '$cpp_ci'): the notes of a false
+%% static assertion of a member (dr_assert_note/3)
+cpp_instantiate_class(N, Args, Name) :- nb_getval('$cpp_in_lib', no), \+ ( '$cpp_iname'(N, A, _), A == Args ), !, ( nb_current('$cpp_ci', S0), is_list(S0) -> true ; S0 = [] ), ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ), nb_setval('$cpp_ci', [c(N, Args, L)|S0]),
+    ( catch(cpp_where(class(N), cpp_instantiate_class__(N, Args, Name)), E, ( nb_setval('$cpp_ci', S0), throw(E) )) -> nb_setval('$cpp_ci', S0) ; nb_setval('$cpp_ci', S0), fail ).
 cpp_instantiate_class(N, Args, Name) :- cpp_where(class(N), cpp_instantiate_class__(N, Args, Name)).
 cpp_instantiate_class__(N, Args, Name) :-
     cpp_deeper(N), ( catch(cpp_instantiate_class_(N, Args, Name), E0, (cpp_shallower, cpp_inst_fault_at(N, Args, E0, E), cpp_inst_fault_note(N, Args, E), throw(E))) -> cpp_shallower ; cpp_shallower, fail ).

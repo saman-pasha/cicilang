@@ -1220,8 +1220,16 @@ dr_en_all(Rs, N, A, Ls) :- ( dr_en_decl(Rs, N, 0, any, L0) -> append(_, [tok(id,
 %% by the operators' precedences, and the note `expression evaluates to '4 == 8'' where an operand is more than a constant. A
 %% condition that is a constant has the message alone, and so has one whose tree holds what this writes not. Kept by its line and
 %% its message for the words (`'$dr_assert_notes'')
-dr_assert_note(E, L, T) :- ( nb_current('$dr_assert_notes', As) -> true ; As = [] ),
+dr_assert_note(E, L, T) :- ( nb_current('$dr_assert_notes', As) -> true ; As = [] ), ( nb_current('$cpp_ci', [c(CN, CA, CL)|Ci]) -> assertz('$dr_assert_ci'(L, T, [c(CN, CA, CL)|Ci])) ; true ),
     ( catch(( dr_as_failed(E, E1), \+ ( E1 =.. [K, _], memberchk(K, [int, uint, long, ulong, bool]) ), dr_as_text(E1, 0, Rq), ( dr_as_value(E1, Nt) -> true ; Nt = none ) ), _, fail) -> nb_setval('$dr_assert_notes', [a(L, T, Rq, Nt)|As]) ; true ).
+%% ... the notes of the class instances that hold it (1.6.214): `in instantiation of template class 'B<char>' requested here', each at the line that asked it
+dr_assert_insts(F, L, T) :- ( catch(retract('$dr_assert_ci'(L, T, Cs)), _, fail) -> dr_ci_notes(Cs, F) ; true ).
+dr_ci_notes([], _).
+dr_ci_notes([c(N, As, L0)|Cs], F) :- ( Cs = [c(M, _, L0)|_], catch(dr_ci_within(M, N, L1), _, fail) -> true ; L1 = L0 ), ( L1 > 0, catch(( findall(T, ( member(A, As), dr_ci_arg(A, T) ), Ts), atomic_list_concat(Ts, ', ', TT) ), _, fail) -> dr_note_line(F, L1, ['in instantiation of template class \'', N, '<', TT, '>\' requested here']) ; true ), dr_ci_notes(Cs, F).
+%% ... one that a base clause or a member of another template's instance asks: that template's line, or the member's
+dr_ci_within(M, N, L) :- cpp_class_template(M, _, I), ( I = declare(L0, base(_, [class(_, _, Bs, Ms)])) ; I = declare(L0, base(_, [struct(_, Ms)])), Bs = [] ), ( member(base(_, B), Bs), dr_ci_names(B, N) -> L = L0 ; is_list(Ms), member(member(T, F, _), Ms), dr_ci_names(T, N), cpp_member_line(L0, F, T, L) ), integer(L), !.
+dr_ci_names(X, N) :- ck_sub_term(Y, X), nonvar(Y), ( Y = tmpl(N0, _) ; Y = typedef(N0) ), N0 == N, !.
+dr_ci_arg(A, T) :- ( A = int(V), integer(V) -> T = V ; A = bool(B) -> T = B ; ir_type_aka(A, T), atom(T) ), !.
 dr_as_failed(paren(E), F) :- !, dr_as_failed(E, F).
 dr_as_failed(bin('&&', A, B), F) :- !, ( once(ccl_const_eval(A, V)), V =:= 0 -> dr_as_failed(A, F) ; dr_as_failed(B, F) ).
 dr_as_failed(E, E).

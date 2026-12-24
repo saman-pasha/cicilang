@@ -167,3 +167,4 @@ autotag|r|autotag1.cpp|
 capture|w|capture1.cpp|
 convfn|w|convfn1.cpp|
 convfn|r|convfn2.cpp|
+classassert|w|classassert1.cpp|

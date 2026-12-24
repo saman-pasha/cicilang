@@ -6875,6 +6875,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ml2.cpp`. AN ARGUMENT OF A DEPENDENT TYPE THAT THE FORMAT DOES NOT NAME makes the call the instance's too, and so does a
   call that the macro takes not at all: `print("a", t)` over a namespace's own `print(F, s)` printed the macro's `a`, a
   silent wrong answer (`ft5.cpp`). (1.6.196, 1.6.204)
+- A BLOCK'S DECLARATION OF A FUNCTION OR AN EXTERN OBJECT IS HELD TO ANOTHER FUNCTION'S (C17 6.2.2/4, 6.2.7/2;
+  `ccl_scd_vars/6`, `ccl_redef_prev/4`): `int g(void);` in one body and `float g(void);` in another, or at file scope
+  after it, is `conflicting types for 'g'` with the note at the block's declaration; each was built. (`J/blkfn2.c`;
+  1.6.214)
+- A BOUND THAT DIVIDES BY A CONSTANT ZERO IS NO CONSTANT (C17 6.6/4; `ccl_div_by_zero/2`, `ck_runtime_term/2`,
+  `ck_vla_kind/3`): `int a[1 / 0];` at file scope, of a static object and of a member has clang's words of a variable
+  length array there, an array of such arrays and each declarator of a declaration too. AND A SHORT CIRCUIT NEVER
+  EVALUATES ITS RIGHT OPERAND: `0 && 1 / 0` and `1 || 1 / 0` are the constants 0 and 1 in a bound, an enumerator, a case
+  and an assertion (`ccl_cv_undivided/2`), where each was refused; the division has no word in an initializer's operand
+  that is never evaluated (`ir_ginit_dead/2`) nor in a variable length array's bound (`ir_vla_unsaid/1`).
+  (`J/zerobound1.c` to `J/zerobound3.c`; 1.6.214)
+- A MEMBER'S DECLARATOR OF NO NAME, `struct S { int *; int [3]; };`, is `expected member name or ';' after declaration
+  specifiers`, and the record stands without it (`ccl_member_faults/2`, `ccl_mf_mended/2`); it was laid out with a
+  member of no name. (`J/noname1.c`, `J/noname2.cpp`; 1.6.214)
 
 ## The C++ reader
 
@@ -7616,6 +7630,32 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   no scoped enumeration's enumerator there that another enumeration has too, every program over `<format>` of libc++
   23 was refused `undeclared('__Regional_Indicator')`, a name that the grapheme rules say through a class's alias.
   Fixtures `enumalias1.cpp` to `enumalias6.cpp` of `test/c/group196/F`, and `test/cpp/run/stdformat.cpp`.
+- WHAT A DECLARATION OF THE PROGRAM'S MAY NOT SAY (`cpp_item_check/1`, `cpp_item_fault/4`, `cpp_block_check/1`,
+  `cpp_class_fault_/7`), in clang++'s words, each built with no word before: a using-declaration of a name with no
+  scope, a directive or an alias of no namespace, an enumeration over no integer type, `concept` below C++20, `explicit`
+  on no member, C's `auto` at file scope, an operator of too many operands or of no class's, a parameter with no default
+  after one that has one, a default argument given twice, a static declaration after an extern one, a specialization
+  that no function template matches, and in a class a member initialized twice, a base named twice, a copy constructor
+  by value and an override of another result type. Under the recovery each is said and the item stands
+  (`cpp_rc_softs/1`). (`J/decls1.cpp` to `J/decls3.cpp`, `J/tspec1.cpp`; 1.6.214)
+- A USING-DECLARATION NAMES A MEMBER THAT ITS NAMESPACE HAS ([namespace.udecl]/1; `ccl_ool_usings/4`): `using N::zz;`
+  over a namespace of the file whose every declaration the walk knows is `no member named 'zz' in namespace 'N'`, at
+  file scope, in a namespace and in a body; a form that the walk does not know leaves the namespace open and says
+  nothing. (`J/usings1.cpp`; 1.6.214)
+- A BLOCK DECLARES A FUNCTION AGAIN WITH ANOTHER RESULT ALONE ([over.dcl]/2.1; `ccl_scd_block_fn/5`): `functions that
+  differ only in their return type cannot be overloaded` with the first's place, a block's against the file's and
+  another block's of the namespace. (`J/blkfn1.cpp`; 1.6.214)
+- C++'S BOUND IS A CONVERTED CONSTANT EXPRESSION OF `std::size_t` ([dcl.array]/1; `ccl_bound_typed/3`,
+  `ccl_bound_cpp/2`, `cpp_bound_class/1`): a floating one is `conversion from 'double' to '__size_t' (aka 'unsigned
+  long') is not allowed in a converted constant expression`, a pointer, an array, `nullptr`, a scoped enumeration and a
+  class that no conversion makes an integer `value of type 'int *' is not implicitly convertible to '__size_t' (aka
+  'unsigned long')`; `int a[1.5];` had one element. In a template's text a floating literal alone is asked.
+  (`J/bound1.cpp`; 1.6.214)
+- AN OBJECT'S TYPE NAMES THE CLASS OR THE ENUMERATION THAT ITS DECLARATION DEFINES (`ccl_class_by_name/2`): the symbol
+  table holds `T`, not the definition, for `struct T { int a = 4; } a;`, so that `auto c = a;`, `decltype(a)`, a deduced
+  argument and `enum E { A } e; auto z = e;` have the type; each was refused, a valid program. An elaborated
+  enumeration, `enum E g; f(g);`, is that enumeration in an overload's choice (`cpp_type/2`), where `f(int)` was called
+  with no word. (`J/autotag1.cpp`; 1.6.214)
 
 ## Includes, summaries and the store
 
@@ -10536,6 +10576,40 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_once_guard/9`, `cpp_once_atexit/6`): made the first time its thread passes the declaration, under the thread's own byte, and
   destroyed at the thread's end by `__cxa_thread_atexit`. It had the static local's guard, one for all threads, so a second
   thread read an object never made. `test/c/group193/tl1.cpp` to `tl3.cpp`. (1.6.193)
+- THE CONSTRUCTOR THAT THE ARGUMENTS CHOOSE IS ASKED ITS ACCESS ([class.access]/4; `cpp_ctor_access_check/2`,
+  '$cpp_ctor_acc'): `C c;`, `C a[2];`, `C();`, `new C`, `P q = p;` and a private `C() = default` are `calling a private
+  constructor of class 'C'` where the code is no member's, no friend's and no nested class's, though another constructor
+  is public -- the class's most open one was asked, and each built. A file's object asks its destructor's access, a
+  delete says `calling a private destructor`, and every access error has clang's note where the member is declared,
+  `implicitly` where no access specifier stands before it (`cpp_acc_noted/4`, which the driver asks as it writes the
+  error, `dr_error_note/3`). A derived class's bases are asked by none. (`J/access1.cpp`, `J/access2.cpp`; 1.6.214)
+- A MEMBER'S INITIALIZER FITS ITS ARRAY OR ITS SCALAR ([dcl.init.aggr]/7; `cpp_dflt_fault/3`): `struct R { int a[2] =
+  {1, 2, 3}; };` wrote past the array with no word; it is `excess elements in array initializer` at the member's line, a
+  constructor's braces too, a scalar's two items, a value for an array and an item that narrows. The member then stands
+  with no initializer (`cpp_dflt_mend/2`). A list whose braces are elided or with a designator is not counted.
+  (`J/dflt1.cpp`; 1.6.214)
+- A MEMBER ARRAY'S ELIDED BRACES ARE FILLED ([dcl.init.aggr]/16; `cpp_member_from/6` by `ccl_arr_elide/3`): `int m[2][2]
+  = {1, 2, 3, 4};` and `P p[2] = {1, 2, 3, 4};` of a class's member were refused, as was an anonymous union's array with
+  an initializer; an array of a class's objects takes each item by its constructor as before. (`J/dflt2.cpp`; 1.6.214)
+- A CLASS'S OWN CONSTRUCTOR HIDES THE INHERITED ONE OF ITS PARAMETERS ([namespace.udecl]/14; `cpp_own_ctor_hides/3`):
+  `struct Q : P { using P::P; Q() {} };` over a `P()` had two definitions of `_ZN1QC2Ev`, which LLVM refused.
+  (`J/access2.cpp`; 1.6.214)
+- A BLOCK'S PLAIN RECORD HAS ITS MEMBERS' TYPES ASKED (`cpp_block_record/3`, `cpp_decl_unknowns/4`): `struct Q { nosuch
+  a; };` in a body was laid out with no word; each such member has its error and the record stands without them.
+  (`J/localrec1.cpp`; 1.6.214)
+- A PLAIN STRUCT IS MADE OF AN OBJECT OF A CLASS THAT DERIVES FROM IT ([dcl.init.general]/16.6.1; `cpp_slice_init/4`,
+  `cpp_slice_vars/2`, `ir_init_slice/3`): `P p = d;`, an element's and a member's too, take the object's P part, where
+  they were refused. (`J/slice1.cpp`; 1.6.214)
+- A CONVERSION FUNCTION'S POINTER CONVERTS AS A POINTER DOES ([conv.ptr]; `cpp_conv_pointee/2`): to its type, to `void
+  *` and to a base's; `double *y = E();` over an `operator int *()` was built. `p[1]` and `*p` take the function to a
+  pointer, `if (v)`, `switch (v)`, `bool b(v)` and `int n{v}` the one that their context asks, an explicit one in a
+  direct initialization (`cpp_builtin_via_conv/4`, `cpp_switch_value/2`, `cpp_direct_conv/4`), and each function that
+  makes no value of the target is noted, `candidate function` (`cpp_conv_notes/3`). (`J/convfn1.cpp`, `J/convfn2.cpp`,
+  `J/classvalue1.cpp`, `J/classvalue2.cpp`; 1.6.214)
+- A REFERENCE TO A CLASS OVER A VALUE OF NO CLASS BINDS THE TEMPORARY THAT A CONVERTING CONSTRUCTOR MAKES
+  ([dcl.init.ref]/5.4.1; `cpp_ref_made/4`): `const K &k = x;` over a `K(int)` read K's members out of the int's bytes,
+  with no word; where no constructor takes it, `reference to type 'const K' could not bind to an lvalue of type 'int'`
+  (`cpp_ref_unmade/4`). (`J/refmade1.cpp` to `J/refmade3.cpp`; 1.6.214)
 
 ## Templates
 
@@ -11710,6 +11784,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   deduced as 'double' in declaration of 'q'` (`test/cpp/autodiff_ns.cpp`, `autodiff_ptr.cpp`); a block's too
   since 1.6.209, `auto *y = &g, *z = &d;`, which built two objects of two types: each declarator is in the block's scope with its
   type once its pieces are made (`cpp_auto_ptrs_local/2`). Fixtures `test/cpp/run/autoptrs.cpp`, `group207/R` autowhole.
+- THE BODY OF AN INSTANCE GOES ON AFTER AN ERROR (`cpp_rc_inst/2`): each error of a function template's, a member's and
+  a generic lambda's body in the program's code is said, with clang's `in instantiation of ... requested here` after it,
+  and before the error's other notes; a statement that depends on no parameter is the definition's, said once with no
+  such note (`cpp_rc_ndsts/1`, `cpp_rc_def_mark/3`). A statement of which one part depends is said at the instance
+  alone. (`J/instbody1.cpp`; 1.6.214)
+- A TEMPLATE'S ARGUMENTS ARE HELD TO ITS PARAMETERS ([temp.arg]/1; `cpp_targs_check/2`, `cpp_explicit_misfits/4`): too
+  many or too few of a class template, a value for a type parameter and a type for a value's, with the note `template is
+  declared here`; and a call's explicit arguments that no function template takes, `no matching function for call to`
+  with why. They took what stood or were `not lowered yet`. (`J/targs1.cpp`, `J/targs2.cpp`; 1.6.214)
 
 ## Concepts and constraints
 
@@ -13092,6 +13175,16 @@ is in `test/cpp/run/`.
   &&>(__args)...)` calls the parameter `__f` by the local object's road, cast a std::string to the std::string_view of a
   transparent hash: the unordered containers' static assertion `__check_hash_requirements` (asked since 0.221) makes
   that instance in every program over such a hash (`ftm20.cpp`). `memconvarg.cpp`, `invokeconv.cpp`. (0.221)
+- A SCOPED ENUMERATION CONVERTS TO NO NUMBER ([conv.integral]/1; `cpp_scoped_misfit/2`, `cpp_scoped_op_words/4`): an
+  argument, an initializer, an operand, a subscript, a condition and a step of one are clang++'s errors, with its note
+  of the type; each used the value. (`J/scoped1.cpp` to `J/scoped4.cpp`; 1.6.214)
+- A NAMED CAST CONVERTS WHAT ITS KIND CONVERTS ([expr.static.cast], [expr.reinterpret.cast], [expr.const.cast];
+  `cpp_named_cast_check/4`): `static_cast` between unrelated pointers, a `reinterpret_cast` between numbers, a
+  `const_cast` to another type and a cast that drops a qualifier have clang++'s words. (`J/casts1.cpp` to
+  `J/casts3.cpp`; 1.6.214)
+- A CONDITIONAL'S ARMS THAT NOTHING JOINS ([expr.cond]/4, /6; `cpp_cond_no_join/6`) are `incompatible operand types ('A'
+  and 'B')`; one whose class derives from the other's is its base part (`cpp_cond_base_arm/3`). (`J/condtypes1.cpp`,
+  `J/condtypes2.cpp`; 1.6.214)
 
 ## Lambdas
 
@@ -13409,6 +13502,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `test/cpp/libfn.cpp`, refused. `closurescope.cpp`. (0.100, 0.216)
 - A `'$this'` slot's item is walked, never refused as an unfollowable borrow (`ck_init_slots_/6`): a closure is
   scope-bound here. (0.59)
+- A CAPTURE LIST NAMES A LOCAL OF AUTOMATIC STORAGE ([expr.prim.lambda.capture]/7; `ccl_lambda_capture_fault/3`,
+  `ccl_capture_words/2`): a name that nothing declares is `use of undeclared identifier`, a file's object `'gi' cannot
+  be captured because it does not have automatic storage duration` with the note `'gi' declared here`, a static local's
+  note too; each built. A write of a variable captured by copy in a lambda that is not mutable is `cannot assign to a
+  variable captured by copy in a non-mutable lambda`. (`J/capture1.cpp`, `J/lamconst1.cpp`; 1.6.214)
 
 ## Constant evaluation
 
@@ -14256,6 +14354,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   (`cpp_eval_conv_val/5`); a step's, a compound assignment's and a bit-field's value is of its place
   (`cpp_eval_stepped/4`, `cpp_eval_place_conv/6`, `cpp_eval_bits/4`), a bit-field's item in a braced list too.
   Fixtures `cxarith1.cpp` to `cxarith5.cpp` of `test/c/group196/F`.
+- A CONSTEXPR OBJECT OF AN ARITHMETIC TYPE HAS A CONSTANT INITIALIZER ([dcl.constexpr]/7; `ccl_cpp_ub_vars/3`,
+  `ccl_cx_value/3`): a parameter's value, an object that is not const, a const one of no constant, an extern one and a
+  call of a function that is not constexpr are `constexpr variable 'c' must be initialized by a constant expression`
+  with clang's reason; each was built, the run time's. An initializer that names a constexpr object which the read does
+  not fold says nothing. (`J/constexpr1.cpp`; 1.6.214)
+- A CLASS'S CONSTANT CONVERTS TO AN INTEGER IN A BOUND, A CASE AND AN ENUMERATOR ([expr.const]/10;
+  `cpp_const_integer/2`): `int a[std::integral_constant<int, 3>{}];`, `case cn:` and `enum { A = cn };` were refused.
+  (`J/bound2.cpp`; 1.6.214)
 
 ## Object layout and the ABI
 
@@ -24761,6 +24867,27 @@ in the first topic (The ccllib gate).
   (1.6.196)
 - ... THE FATAL ERROR IS SAID ONCE (1.6.208; `dr_words_before/3`): a stop of the read after the directive, which clang does not
   reach, is no word of the cut unit, whose own words said the fatal error a second time. (1.6.208)
+- C'S INDIRECTION OF A POINTER TO VOID (C17 6.5.3.2/4; `ir_void_indirect/2`, `ir_void_place/1`): `*v` is `ISO C does not
+  allow indirection on operand of type 'void *' [-Wvoid-ptr-dereference]`, and an assignment to it `incomplete type
+  'void' is not assignable`; a conditional of two pointers has C's composite type. (`J/voidind1.c`, `J/voidind2.c`;
+  1.6.214)
+- AN ASM STATEMENT'S OPERANDS ARE CHECKED AS CLANG'S SEMA CHECKS THEM (`ir_asm_check/4`): an output's and an input's
+  constraint for the target, an output that is no lvalue, an immediate out of its letter's range, a tied operand's type,
+  a template's `%` and its names; each went to LLVM, which stopped the build or took it. (`J/asmops1.c` to
+  `J/asmops3.c`; 1.6.214)
+- A BLOCK'S PROTOTYPE OVER A STRUCT THAT NOTHING DECLARES has clang's -Wvisibility word, each block a scope of its tags
+  (`ir_vis_block/3`). (`J/protos1.c`, `J/protos2.cpp`; 1.6.214)
+- TWO ADDRESSES ARE COMPARED IN A STATIC OBJECT'S INITIALIZER (C17 6.6/9; `ir_gaddr_fold/4`): an address beside a null
+  pointer constant is not null where its object is not weak, two into one object are their offsets, compared or taken
+  from one another, two objects' are not equal where neither is one past its object's end, and nothing orders them,
+  which is C's `initializer element is not a compile-time constant`; `int d = &a[3] > &a[1];` was refused, a valid
+  program. The comparison's warnings are said there as in a body (`ir_ginit_term_warn/1`). (`J/addrfold1.c`,
+  `J/addrfold2.c`; 1.6.214)
+- TWO ARRAYS COMPARED (`ir_cmp_warn/5`, `ir_self_cmp_warn/4`): `array comparison always evaluates to false`, `true` or
+  `a constant`, and in C++ the level's word before it, -Warray-compare to C++17, -Wdeprecated-array-compare from C++20,
+  the error of C++26 (P2865). A member's address and a member array beside a null pointer or as a truth value have the
+  words of a name's (`ir_never_null/3`), a function's address after `&` none. (`J/arrcmp1.cpp`, `J/arrcmp2.cpp`,
+  `J/nonnull1.c`; 1.6.214)
 
 ## Time and memory
 
