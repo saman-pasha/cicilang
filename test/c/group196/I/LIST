@@ -27,3 +27,6 @@ instno|f|threevals.c|
 instno|f|handfree.c|
 instno|f|unknowncall.cpp|
 instno|f|newarray.cpp|
+refs|e|refs.cpp|
+handrec|e|handrec.c|
+handreccpp|e|handrec_cpp.cpp|

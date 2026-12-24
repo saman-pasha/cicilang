@@ -3100,6 +3100,7 @@ ck_il_slot(Name) :- atom(Name), atom_concat('$il', _, Name).
 ck_local_slot(local(E1)) :- ck_held_key(E1, _, _), ck_root(E1, _, _), !.   % a place that a key holds; another is refused as before
 ck_local_slot(key(_, _, _)).
 ck_local_slot(temp).
+ck_local_slot(given).
 %% THE ADDRESS OF A LOCAL STORED IN A PLAIN SLOT (0.217): held where the slot is a local's own storage (ck_hold_key/6),
 %% so the local that holds it may not leave with it and dangles with it; `borrow_stored' where the slot outlives the
 %% function -- `void put(struct S *s) { int x; s->p = &x; }', `g = &x' over a global, `*pp = &x' over a parameter, each
@@ -3199,6 +3200,11 @@ ck_handed_value(compound_lit(_, _)).
 %% was `no owner behind: 'name''
 ck_handed_expr(compound_lit(T, init(Items)), St0, St) :- \+ ck_view_type(T), !, ck_init_slots(Items, T, '$out', St0, St).
 ck_handed_expr(R, St0, St) :- ck_expr(R, St0, St).
+%% ... AND A COMPOUND LITERAL THAT IS A BY-VALUE ARGUMENT OR A RETURN'S VALUE (1.6.214; C17 6.5.2.5): its items' owners go with it,
+%% each to the callee's parameter or the caller's object -- `return (struct rec){3, mk()};' and `push(v, (rec){3, mk()})' over a
+%% struct that holds a string were `no owner behind: 'name'' --, and its plain slots hold what they are given, as before
+ck_given_expr(compound_lit(T, init(Items)), St0, St) :- \+ ck_view_type(T), \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail), !, ck_init_slots(Items, T, '$arg', St0, St).
+ck_given_expr(E, St0, St) :- ck_expr(E, St0, St).
 ck_fill_drop(new, _, St, St) :- !.
 ck_fill_drop(over, Key, St0, St) :- ck_autodrop(Key, St0, St).
 ck_set_live(St, [], _, St).
@@ -3247,7 +3253,7 @@ ck_init_slots(Items0, T, Base, St0, St) :- ccl_resolve_type(T, T1), ( T1 = arr(_
 ck_init_slots_([], _, _, _, St, St).
 ck_init_slots_([item(Ds, V)|Is], T, Base, I, St0, St) :-
     ck_slot(T, Ds, I, SlotT, F, I1),
-    ( ( Base == none ; Base == '$out' ; F == none ) -> Key = none ; atomic_list_concat([Base, '.', F], Key) ),
+    ( ( Base == none ; Base == '$out' ; Base == '$arg' ; F == none ) -> Key = none ; atomic_list_concat([Base, '.', F], Key) ),
     ck_slot_label(Base, F, Key, Name),
     (   F == '$this' -> ck_expr(V, St0, St1)                                            % A CLOSURE'S CAPTURED OBJECT: `[this]' keeps the enclosing this, which outlives the
     ;   ck_init_where(Base, Key, W), ck_init_slot(V, SlotT, Key, Name, W, St0, St1) ),   % closure -- a lambda is scope-bound here, as a reference capture already is
@@ -3267,9 +3273,11 @@ ck_slot(T, [], I, MT, F, I1) :- ccl_members_of(T, Ms), ccl_init_at(Ms, I, I2), I
 ck_slot(_, _, I, unknown, none, I1) :- I1 is I + 1.
 ck_member_at([member(MT, F, _)|_], F, I, MT, I) :- !.
 ck_member_at([_|Ms], F, I0, MT, I) :- I1 is I0 + 1, ck_member_at(Ms, F, I1, MT, I).
-ck_init_slot(init(Sub), SlotT, Key, _, W, St0, St) :- !, ( W == out, Key == none -> B = '$out' ; B = Key ), ck_init_slots(Sub, SlotT, B, St0, St).
-ck_init_slot(V, SlotT, Key, Name, W, St0, St) :- W \== temp, SlotT \== unknown, \+ ck_own_type(SlotT), ck_type_drop(SlotT, _), !,   % A MEMBER WHOSE TYPE HAS A DROP IS ITS OBJECT'S (1.6.142): `pair<vector<int>, int> p = {v, 1};' -- the object's drop drops it, as its own field is an owner's
-    ck_handed_whole(V, Name, init(V), St0, St1), ( Key \== none, ck_own_under(St1, Key, Fs), Fs \== [], member(F, Fs), ck_state(St1, F, moved) -> ck_set_all(St1, Fs, live, St) ; St = St1 ).   % ... its owners the slot's again where the old value was dropped (1.6.214): `r = (struct rec){1, "again"}; r.name' was `use after move'
+ck_init_slot(init(Sub), SlotT, Key, _, W, St0, St) :- !, ( W == out, Key == none -> B = '$out' ; W == given, Key == none -> B = '$arg' ; B = Key ), ck_init_slots(Sub, SlotT, B, St0, St).
+%% ... AND ONE WHOSE TYPE HOLDS OWNERS AND HAS NO DROP (1.6.214), its fields the program's to free: `struct r a = {3, mk()};' over a
+%% member that is a struct of an own pointer was `no owner behind: 'a.name'', where `a.name = mk();' was built
+ck_init_slot(V, SlotT, Key, Name, W, St0, St) :- W \== temp, SlotT \== unknown, \+ ck_own_type(SlotT), ( ck_type_drop(SlotT, _) -> true ; ck_owner_record(SlotT) ), !,   % A MEMBER WHOSE TYPE HAS A DROP IS ITS OBJECT'S (1.6.142): `pair<vector<int>, int> p = {v, 1};' -- the object's drop drops it, as its own field is an owner's
+    ck_handed_whole(V, Name, init(V), St0, St1), ( Key \== none, ck_own_under(St1, Key, Fs), Fs \== [], member(F, Fs), ck_state(St1, F, FS), memberchk(FS, [moved, unset]) -> ck_set_all(St1, Fs, live, St) ; St = St1 ).   % ... its owners the slot's again where the old value was dropped (1.6.214): `r = (struct rec){1, "again"}; r.name' was `use after move'
 ck_init_slot(V, SlotT, Key, Name, W, St0, St) :-
     ck_dropped_assign(V, St0, init(V)),   % a braced list's item takes a value too (0.287)
     (   SlotT \== unknown, ck_own_type(SlotT) -> ck_into_own(Key, V, init(V), St0, St, _)
@@ -3277,6 +3285,8 @@ ck_init_slot(V, SlotT, Key, Name, W, St0, St) :-
     ;   SlotT \== unknown, ck_carries_type(SlotT) -> ck_into_plain(Name, V, init(V), W, St0, St)
     ;   ck_expr(V, St0, St) ).
 %% where an initializer's slot lands (0.217): in the variable it initializes, a static outliving the function
+ck_owner_record(T) :- ccl_record_type(T), ck_var_fields('$r', T, [_|_]).
+ck_init_where('$arg', _, given) :- !.   % ... one that a by-value argument or a return hands on whole (1.6.214, ck_given_expr/3)
 ck_init_where('$out', _, out) :- !.   % ... one assigned to a place whose drop drops it (1.6.214, ck_handed_expr/3)
 ck_init_where(none, _, temp) :- !.   % a compound literal's or a braced temporary's own slot (1.6.127): its value carries what it is given (ck_borrows_from/3 of a compound literal)
 ck_init_where(Base, Key, W) :- ck_key_root(Base, R),
@@ -3649,7 +3659,7 @@ ck_consume_or_use(E, St0, St) :- ck_owner_path(St0, E, K), !, ck_base_use(E, St0
 ck_consume_or_use(move(E), St0, St) :- !, ck_expr(move(E), St0, St).
 ck_consume_or_use(E, St0, St) :- ck_path(E, K), ck_by_value(E), ck_has_array_under(St0, K), !, ck_fail(own_array_by_value, K, E).
 ck_consume_or_use(E, St0, St) :- ck_path(E, K), ck_by_value(E), ck_own_under(St0, K, Fs), Fs \== [], !, ck_expr(E, St0, St1), ck_move_out(St1, Fs, E, St).
-ck_consume_or_use(E, St0, St) :- ck_expr(E, St0, St1), ck_loose_taken(E, St1, St).
+ck_consume_or_use(E, St0, St) :- ck_given_expr(E, St0, St1), ck_loose_taken(E, St1, St).
 %% a struct held by value, not a pointer to one (whose own fields are the struct's, not the pointer's to move)
 ck_by_value(E) :- ccl_type_of(E, T), T \== unknown, \+ ck_is_pointer_type(T).
 %% consuming an owner, by free (fclose) or by move: it must be live or null; its
@@ -4333,6 +4343,7 @@ ck_args_([A|As], Callee, I, St0, St) :-
         ;   ck_expr(A, St0, St1) )
     ;   ck_strip_move(A, A1), ck_path(A1, K), ck_by_value(A1), ck_own_under(St0, K, Fs), Fs \== [], ck_param_by_value(Callee, I)   % a struct with owners handed by value: its fields go to the callee's copy
     ->  ck_expr(A1, St0, St1a), ck_move_out(St1a, Fs, call(Callee, [A|As]), St1)
+    ;   A = compound_lit(_, _), ck_param_by_value(Callee, I) -> ck_given_expr(A, St0, St1)
     ;   ck_expr(A, St0, St1) ),
     ck_hand_drop(A, Callee, I, call(Callee, [A|As]), St0),   % a drop by hand: of an object that its scope drops, or of a moved one (0.262)
     (   ck_dying_param(Callee, I), ck_arg_base(A, K), ck_own_under(St1, K, Fs), Fs \== []                % a destructor ran: the object's own fields are gone

@@ -4831,8 +4831,14 @@ ccl_amv_stmt(defer(L, Vs, B0), S, defer(L, Vs, B)) :- !, ccl_amv_stmt(B0, S, B).
 ccl_amv_stmt(declaration(L, Sto, Base, Ds0), S, declaration(L, Sto, Base, Ds)) :- !, ccl_amv_vars(Ds0, S, Ds).
 ccl_amv_stmt(X, _, X).
 ccl_amv_vars([], _, []).
-ccl_amv_vars([var(N, T, I0)|Vs0], S, [var(N, T, I)|Vs]) :- !, ( I0 == none -> I = none ; ccl_amv_expr(I0, value, S, I) ), ccl_amv_vars(Vs0, S, Vs).
+ccl_amv_vars([var(N, T, I0)|Vs0], S, [var(N, T, I)|Vs]) :- !, ( I0 == none -> I = none ; I0 = init(Is0), ccl_lang(cpp), ccl_amv_ref_members(T, Ms) -> ccl_amv_member_items(Is0, Ms, S, Is), I = init(Is) ; compound(T), memberchk(T, [ref(_, _), rref(_, _)]) -> ccl_amv_expr(I0, plain, S, I) ; ccl_amv_expr(I0, value, S, I) ), ccl_amv_vars(Vs0, S, Vs).   % (a reference is another name of the object and moves nothing, 1.6.214: `const vector<int> &r = v; len(v)' was `use after move')
 ccl_amv_vars([X|Vs0], S, [X|Vs]) :- ccl_amv_vars(Vs0, S, Vs).
+%% ... an aggregate's reference member too (1.6.214): `struct V { const vector<int> &r; int n; }; V x{v, 1}; push(v, 3);'
+ccl_amv_ref_members(T, Ms) :- catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [struct(_, _)]), catch(ccl_members_of(T1, Ms), _, fail), member(member(R, _, _), Ms), compound(R), memberchk(R, [ref(_, _), rref(_, _)]), !.
+ccl_amv_member_items([], _, _, []).
+ccl_amv_member_items([item([], V0)|Is0], [member(T, _, _)|Ms], S, [item([], V)|Is]) :- !, ( compound(T), memberchk(T, [ref(_, _), rref(_, _)]) -> C = plain ; C = value ), ccl_amv_expr(V0, C, S, V), ccl_amv_member_items(Is0, Ms, S, Is).
+ccl_amv_member_items([item([field(F)], V0)|Is0], Ms, S, [item([field(F)], V)|Is]) :- append(_, [member(T, F, W)|Ms1], Ms), !, ccl_amv_member_items([item([], V0)|Is0], [member(T, F, W)|Ms1], S, [item([], V)|Is]).
+ccl_amv_member_items(Is0, _, S, Is) :- ccl_amv_init_items(Is0, S, Is).
 ccl_amv_expr(id(V), value, S, move(id(V))) :- memberchk(V, S), !.
 ccl_amv_expr(E, _, _, E) :- \+ compound(E), !.
 ccl_amv_expr(move(E), _, _, move(E)) :- !.
