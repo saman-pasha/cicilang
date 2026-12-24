@@ -162,7 +162,10 @@ wx_typedef_word(B, L, N) :- ck_sub_term(block(Is), B), append(_, [typedef(DL, Vs
 wx_sign_cmp(Op, A, TA, B, TB) :- wx_on('sign-compare'), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), wx_int(A, TA, SA, WA), wx_int(B, TB, SB, WB), SA \== SB,
     \+ ( wx_const_val(A, _), wx_const_val(B, _) ), ( SA == s -> S = A, WS = WA, WU = WB, U = B ; S = B, WS = WB, WU = WA, U = A ), W is max(WS, 32), WU >= W,   % the usual conversions end at the unsigned type
     wx_range(S, r(_, neg)), ( memberchk(Op, ['==', '!=']) -> wx_range(U, r(UW, _)), UW >= WU ; \+ wx_decided(Op, A, S, U, WU), \+ wx_decided(Op, A, U, S, WU) ),
-    wx_type_text(A, TA, TxA), wx_type_text(B, TB, TxB), atomic_list_concat(['comparison of integers of different signs: \'', TxA, '\' and \'', TxB, '\''], M), ir_warn(held(M, ' [-Wsign-compare]')).
+    wx_type_text(A, TA, TxA), wx_type_text(B, TB, TxB), atomic_list_concat(['comparison of integers of different signs: \'', TxA, '\' and \'', TxB, '\''], M), W9 = held(M, ' [-Wsign-compare]'), ir_warn(W9), wx_last_first(W9).
+%% ... the words of one full expression, the last operand's first, as clang's worklist comes to them; over a conditional, whose arms it walks in order, as they stand
+wx_last_first(W) :- ( nb_current('$ir_warnings', [N|Ws]), N = w(W0, _, _), W0 == W -> ( nb_current('$wx_fx', on(P)), P \== none, append(A, [Q|R], Ws), Q == P -> append(A, [Q, N|R], Ws1), nb_setval('$ir_warnings', Ws1) ; true ), ( nb_current('$wx_fx', on(_)) -> nb_setval('$wx_fx', on(N)) ; true ) ; true ).
+wx_fx(S) :- ( compound(S), functor(S, F, _), memberchk(F, [expr, return, if, while, switch, declaration, for, do]), ( F == if -> arg(2, S, E) ; F == while -> arg(2, S, E) ; F == for -> S = for(_, A, B, C, _), E = f(A, B, C) ; E = S ), \+ ( ck_sub_term(X, E), compound(X), functor(X, cond, 3) ) -> nb_setval('$wx_fx', on(none)) ; nb_setval('$wx_fx', off) ).
 %% ... a constant that decides an ordered comparison with every value of the other side, `-1 < u' and `i < 0u': clang's other rule, off by default
 wx_decided(Op0, A, S, _, W) :- W >= 60, !, wx_const_val(S, V), ( A == S -> memberchk(Op0-Op, ['<'-'>', '>'-'<', '<='-'>=', '>='-'<=']) ; Op = Op0 ), ( V =:= -1 -> memberchk(Op, ['>', '<=']) ; V =:= 0, memberchk(Op, ['<', '>=']) ), !.   % a 64-bit type's ends, past the arithmetic here
 wx_decided(Op0, A, S, U, W) :- wx_const_val(S, V), C is V mod (1 << W), wx_range(U, r(UW0, K)), ( K == neg -> UW = W ; UW = UW0 ), Max is (1 << UW) - 1, ( A == S -> Op = Op0 ; memberchk(Op0-Op, ['<'-'>', '>'-'<', '<='-'>=', '>='-'<=']) ),
@@ -1147,7 +1150,7 @@ wx_cv_full(L0, E, T) :- ( integer(L0), L0 =:= 0, nb_current('$ir_line_seen', L1)
 wx_cv_cond_of(L, C) :- ( ccl_lang(cpp) -> wx_cv_full(L, C, base([], [bool])) ; wx_cv_full(L, C, none), wx_cv_bool(C) ).
 %% ... a floating value where C asks a truth value
 wx_cv_bool(C) :- ( ccl_lang(c), wx_cv_type(C, T), wx_cv_fp(T, _), \+ catch(ir_fp_value(C, _), _, fail) -> wx_cv_say('float-conversion', ['implicit conversion turns floating-point number into integer: ', from(C, T), ' to \'_Bool\''], C) ; true ).
-wx_cv_at(S) :- ( ccl_lang(cpp), wx_dc_stmt(S) -> true ; true ), ( wx_cv_on, wx_cv_stmt(S) -> true ; true ).
+wx_cv_at(S) :- wx_fx(S), ( ccl_lang(cpp), wx_dc_stmt(S) -> true ; true ), ( wx_cv_on, wx_cv_stmt(S) -> true ; true ).
 %% ---- one expression, and the type that its place gives it, or none
 wx_cvx(E, _) :- ( var(E) ; atomic(E) ), !.
 wx_cvx(init(Is), T0) :- !, ( T0 = keep(T) -> true ; T0 = lv(_, T) -> true ; T = T0 ), wx_cv_items(Is, T, Ps), reverse(Ps, Rs), wx_cv_all(Rs).

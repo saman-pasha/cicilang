@@ -26696,7 +26696,8 @@ in the first topic (The ccllib gate).
   template's own text is walked as clang's Sema parses it (`wx_pat/5`, `wx_pat_words/3`): its unused names, parameters and typedefs are the
   pattern's, and an instance says those that its types make alone -- a comparison of different signs, a function that calls itself, a member
   initializer --, its words before those of the instances that its body asks and after those of an `auto` or a constexpr one that it needs at once
-  (`ir_inst_first/0`). A structured binding is unused where none of its names is (`wx_cpp_bind/3`); `lambda capture 'this' is not used`, and a capture that `sizeof` and its kin name alone
+  (`ir_inst_first/0`). A structured binding is unused where none of its names is (`wx_cpp_bind/3`); the comparisons of one full expression say their words the last operand's first, as
+  clang's worklist comes to them (`wx_last_first/1`); `lambda capture 'this' is not used`, and a capture that `sizeof` and its kin name alone
   `is not required to be captured for this use` (`wx_cap_idle/4`); a local that a lambda's unevaluated operand names is used (`wx_src_named/2`); a member's
   value has its class's own typedef in a word, `'size_type' (aka 'unsigned long')` (`ir_member_written/2`); an enumeration promotes to an int that
   holds its values. Fixture topics `wcxx`, `instorder`, `bindinit`, `wsign`. (1.6.214)

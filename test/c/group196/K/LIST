@@ -304,3 +304,5 @@ wmore|w|wdepcopy1.cpp|-Wdeprecated-copy-with-dtor
 wmore|w|wdepcopy2.cpp|-Wextra
 wsign|w|wsign4.cpp|-Wall -Wextra
 basename|w|basename1.cpp|
+wsign|w|wsign5.c|-Wextra
+wsign|w|wsign6.cpp|-Wextra
