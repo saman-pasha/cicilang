@@ -430,5 +430,13 @@
 "F213": {
 "s": "done",
 "why": ""
+},
+"F10": {
+"s": "done",
+"why": ""
+},
+"F29": {
+"s": "done",
+"why": "std::sort over a class with no operator< has the first of clang++'s twenty errors, and a library's candidate templates have no note (RULES.md, Not done)"
 }
 }

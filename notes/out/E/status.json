@@ -454,5 +454,9 @@
  "E212": {
   "s": "done",
   "why": "enumouter1.cpp to enumouter5.cpp, lrefword1.cpp to lrefword4.cpp; two errors of one line and one sentence are said once (the driver's)"
+ },
+ "E213": {
+  "s": "done",
+  "why": "enumround1.cpp; clang's words in 4.5 s, 1.6.212 over 100 s; mended by an earlier change of this branch, which one is not known"
  }
 }

@@ -84,3 +84,19 @@ desugaring's. The body goes on now, and the errors of a statement that depends o
 does (`dr_inst_say/1`): `insert an explicit cast` and `expression evaluates to` had stood before it. A class instance that a static assertion refuses has its chain of requests, `'$cpp_ci'`.
 
 THE BOX. A file asked alone waits for a slot longer than it runs: the lists and the nets are asked in batches of one command, and the files that differ there alone (`lb.py`, `net2.py`).
+
+THE MERGE OF 1.6.214 (two of them) FOUND EIGHTEEN RULES THAT TWO AREAS HAD EACH, and the two copies of one rule disagree where they meet: `cpp_no_bool`, the walk of a prototype's
+scopes, the note of a block's declaration, the arguments of a construction. Each is one now, and the choice was made against clang, not by whose it was: of C's first and last declaration of a
+function in several blocks clang names the first, and the file's own before any. AND A MERGED TREE REFUSED VALID PROGRAMS THAT NEITHER HAD REFUSED: `B{1, 2}` over a plain struct met a check of
+`B(1, 2)` written for the parentheses, and `A{1}` one of a class's constructors. No fixture of either area held it; two words of `-Wunused-value` in an old list line did, as a line that differed
+for another reason. The valid program of each form stands beside it since (`braceagg1.cpp`, `braceagg2.cpp`, `instvalid1.cpp`).
+
+A VALID PROGRAM THAT THE TRUNK REFUSED, found by the valid program written beside the instances' faults: a member whose type a specialization's scope names, `typename Traits<void>::type a;`, was
+`not lowered yet: typedef('Hv.void')`: a check joined the scope's names as text, and one was a template-id.
+
+WHERE THE ERRORS WERE LOST. The nets of one fault said 313 programs built with no word at the round's start and 17 after it; the rest of the lost ones were hidden: an error of the desugaring's own ended the unit
+with nothing beside it, and `not lowered yet: base_not_registered(...)` stood for a class name that nothing declares. The uses of a class that is not complete were C's words alone, and C++ laid the class as a
+struct of no members: `p->x`, `*p` in an expression, `catch (I &)`, `throw *p`, `I::z`. A class template's instance was registered whole or not at all, so `T a;` over void was a program.
+
+A WORD'S PLACE. The words of a block's class's member functions came after the function that holds the class, where a closure's have stood in their place since 1.6.196: the same walk took them, one
+condition; a second walk that was written first, by lines, put them wrong beside the words that clang holds to the function's end.

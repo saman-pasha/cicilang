@@ -181,7 +181,7 @@
  },
  "G158": {
   "s": "left",
-  "why": "Android's and musl's macros done; riscv64, FreeBSD, mingw refused by name"
+  "why": "Android's, musl's, FreeBSD's and NetBSD's (x86-64) done; riscv64, mingw, OpenBSD and NetBSD on aarch64 refused by name"
  },
  "C5": {
   "s": "done",
@@ -232,12 +232,12 @@
   "why": "the macro with the versions, under compiler-rt"
  },
  "C9": {
-  "s": "left",
-  "why": "blocks: a reader and a lowering of their own"
+  "s": "done",
+  "why": "clang's blocks by the ABI, C whole, C++ but for members and class captures (refused by name); __has_feature(blocks) by the flag and on Apple's targets"
  },
  "I99": {
-  "s": "left",
-  "why": "the same"
+  "s": "done",
+  "why": "-fblocks: library(ccl_blocks)"
  },
  "D29": {
   "s": "left",
@@ -261,7 +261,7 @@
  },
  "I1": {
   "s": "left",
-  "why": "C's -Wall and -Wextra: some 24 groups done; -Wshadow, -Wconversion, -Warray-parameter and C++'s are left"
+  "why": "C and C++: -Wall, -Wextra, -Wshadow, -Wconversion, -Wdouble-promotion, -Wextra-semi and the class, move, cast, tag and loop words done; left: -Wunused-macros, -Wdeprecated-copy, -Wvla-cxx-extension, -Wunnecessary-virtual-specifier, -Wshadow-field; the scope of std::size_t in the words"
  },
  "I3": {
   "s": "stays",

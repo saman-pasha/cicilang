@@ -65,7 +65,7 @@
  },
  "D21": {
   "s": "left",
-  "why": "D28 (all), D30_declerr4, D76_num, D105_decl, st10, lx6 are clang's; D74_bounds and D5_bound wait for area D's items D5 and D82 (done in its tree, not in the trunk yet): the first error of each is right there, and all of them are to be probed after the merge"
+  "why": "D28 (all), D30_declerr4, D74_bounds, D76_num, D105_decl, st10, lx6 are clang's; D5_bound: after a member's bound that names nothing the word `fields must have a constant size' and the function's next error `p.x' are lost"
  },
  "D23": {
   "s": "done",
@@ -102,5 +102,17 @@
  "F46": {
   "s": "done",
   "why": "F46_first.cpp is clang's and every error of a C++ unit is said; what F16_nceforms, F23_elab3 and F53_unasg4 still miss are words of single errors, area F's items F16, F23 and F53"
+ },
+ "J201": {
+  "s": "done",
+  "why": "cands6.cpp and the merged candidates notes: K k(t) has the notes of each constructor, the pointer that & would mend among them in its order"
+ },
+ "J202": {
+  "s": "done",
+  "why": "the chain of requests of a class instance ('$cpp_ci'), memassert2, sassertvirt, sassertinst; and every fault of an instance has it now (instfault1.cpp to instfault3.cpp)"
+ },
+ "J203": {
+  "s": "done",
+  "why": "forstop1.c, synwalk1.c to synwalk3.cpp"
  }
 }

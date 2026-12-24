@@ -65,10 +65,40 @@ the type's Itanium name, computed here. address, thread and memory are passes of
 **Found beside it: a valid program refused.** `int (*p)(int *) = f;` over `int f(int x[3])`, C's and C++'s, was `incompatible function pointer
 types`: a function type kept its array parameters as arrays. 1.6.195 refused it too; no fixture took a function with an array
 parameter as a value.
-**What is not done.** -Wconversion, -Wdouble-promotion, -Warray-parameter and -Wunused-macros in C, and C++'s whole -Wall; the sanitizers that are
-passes, clang's blocks (C9, I99), i386 (D29), riscv64, FreeBSD and mingw (G158), arm_sve.h's types.
+**C++'s -Wall and -Wextra (I1).** The groups were C's alone. They are said now of C++: over a template's own text as clang's Sema parses it, over an
+instance the words that its types make, over structured bindings, a captured `this`, a class's virtual functions, the moves, casts, tags and loops of the
+source; -Wvexing-parse and -Wdelete-abstract-non-virtual-dtor, which clang has on by default, were said by nobody. An instance's words come before
+those of the instances that its body asks, as clang makes them. Fixtures: wcxx1 to wcxx40, vexing1, instorder1 and 2, wsign3.
+
+**C++'s -Wshadow, and C's -Wconversion and -Wdouble-promotion (I1).** -Wshadow walks the source's scopes, since the desugaring renames; a net of 26
+functions beside clang showed that its lookup stops at the innermost namespace and looks into no base, which no reading of the standard tells. The
+conversions are clang's worklist, its last operand first, and its ranges of values: `c = i & 0x7f` says nothing and `c = i` does. Forty-odd C
+fixtures of test/c/run are clang's under -Wconversion. The same walk goes over C++'s desugared functions, templates and their instances among them;
+-Wzero-as-null-pointer-constant, -Wextra-semi and C's -Warray-parameter came with it.
+
+**Clang's blocks (C9, I99).** `^(int x) { return x + k; }` was a syntax error, and `__has_feature(blocks)` answered 0 on Apple's targets for it. library/ccl_blocks.pl
+makes each literal the record that the ABI says, its function, its descriptor with the signature in Objective-C's encoding and its copy and dispose
+helpers, and a __block variable a record of its own; the records were held to clang's by a runtime of the fixture's own, which prints what it is handed.
+Their errors are clang's: a captured copy assigned, an array captured, a literal returned, a block added, dereferenced or converted.
+
+**Found beside them, valid programs refused.** `extern int g; int *q = &g;` in C++, whose one use of g is a constant's address, was LLVM's `use of undefined
+value`, in every version; `for (auto c : k)` over a const array refused the write of its copy, `for (auto row : m)` over an array of arrays was refused by
+LLVM, and `for (const auto c : a)` let c be written; `[[maybe_unused]] auto [a, b] = p;`, `auto [a, b]{p};` and `auto [a, b](p);` were syntax errors;
+`take(std::move(T()))` by value was `type(unknown)`.
+
+**FreeBSD and NetBSD (G158, in part).** clang's IR for `x86_64-unknown-freebsd14` is its IR for Linux under -fno-pie with another triple, and the macros are
+ten words apart; both are targets now, C++ among them, held to clang's macros and words. riscv64, mingw, OpenBSD and NetBSD on aarch64 are refused by name.
+
+**What merges had lost.** The trunk's cpp_dmi_members/3 was called and defined nowhere since a merge (aggconstructs.cpp), `L::N<char> c{'q'}` was
+template_without_body (mctplain.cpp), a designator of an anonymous union was refused (desiganon.cpp), `H() = default; H(int);` had no default constructor
+(nesteddefault.cpp); and area C's cpp_enum_folded/2 had the name of an older predicate in another file, so that every integer passed for an enumeration's
+value and C++'s word of it was gone. net.py does not run test/cpp/run, so none of them was seen; trunkreg1 to 6 hold them now.
+
+**What is not done.** -Wunused-macros; C++'s -Wdeprecated-copy; blocks in C++ that
+name a member or capture an object of a class; the sanitizers that are
+passes, i386 (D29), riscv64, OpenBSD and mingw (G158), arm_sve.h's types.
 
 **What changes.** The reader's reads change (keywords by the level, packed enums, attributes' notes: `ccl_reader_version/1`) and what the
 lowering emits (`ccl_lowering_version/1`). No module changed. New files: library/ccl_fflags.pl, library/ccl_flags.pl, module/gen-flags.pl, library/ccl_tbuiltin.pl, library/ccl_ia32.pl, library/ccl_ia32x.pl,
-library/ccl_neon.pl, module/gen-tbuiltins.pl, library/ccl_armdeps.pl, module/gen-armdeps.pl, library/ccl_wextra.pl, library/ccl_mv.pl, library/ccl_san.pl;
+library/ccl_neon.pl, module/gen-tbuiltins.pl, library/ccl_armdeps.pl, module/gen-armdeps.pl, library/ccl_wextra.pl, library/ccl_mv.pl, library/ccl_san.pl, library/ccl_blocks.pl;
 test/flow.sh's list has them. test/cpp.sh's loop of refusals changed.

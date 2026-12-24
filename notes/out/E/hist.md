@@ -330,3 +330,15 @@ parameter written by an alias template, `P<T>' for `T *', deduced nothing. Of th
 function alone took no road of the mem-initializers. `H h(I(2));' at file scope was refused where I has no default constructor. `constexpr I i = mi(3);' was no constant. The
 unary `&', `->*' and a conversion to a pointer under an operator were asked by nothing. Two helpers of this batch took names that the library had, `cpp_const_place/1'
 and `ir_gtruth/2': the first broke `auto &r = c;' over a const place, which the old fixture autorefconst.cpp said; the library's names are counted by a script since.
+
+After the pause: the stages of D, F and C had written some rules that this area had written too, and the merge kept two of a kind. The members left uninitialized, the
+overloaded comma, an unnamed class's typedef, the words of an assertion and the initializers of a file's pointers have one rule each again; a member's default had
+lost its definition in the merge, and 31 of 35 lines that differed were the merge's or the box's load. `cpp_has_ctors/1' had come to answer yes for a class that is
+copied member by member, and eight questions of `no constructor' ask `cpp_ctorless/1' now. A member class template by value in a member's type, `typename O::In<int> v;',
+was refused since at least 1.6.212.
+
+`using a::f; using b::f; f(1); f(1.5);' called a's f twice, with no word: the first using-declaration had renamed the uses. The two are one set, in a block, a namespace
+and the file, its functions and templates ranked together. `using a::f, b::g;' was a syntax error. `Box a(1), b(2.5);' of a class template was built, one object of each
+type, where clang++ refuses it. A friend template that its class defines had a symbol without the class's namespace. `static std::initializer_list<int> g = {1, 2};'
+was refused in every version at file scope, in a function and in a class, and so was a list of lists; an inner list's objects died with their statement. `static int a[3];
+constexpr S s(a, 3);' was made at run time and its members were no constants.
