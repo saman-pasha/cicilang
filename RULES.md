@@ -22027,6 +22027,15 @@ in the first topic (The ccllib gate).
   `(C)f();` and one through a conversion function (`cpp_thrown_away/4`, a value thrown away beside it, which the lowering says in the body's order); `(C)c;`, `C{c};`
   and `C();` say none, `C{};` its word. `std::move(x);` and `std::forward<T>(x);`, which are written as casts, have their function's word, `ignoring return value
   of function declared with 'nodiscard' attribute`. Each said nothing, and `(C)c;` a false word. `test/c/group196/B/unusedcast1.cpp` to `unusedcast3.cpp`. (1.6.196)
+- ... A LIBRARY FUNCTION OF `nodiscard` IN C++ (1.6.214; [dcl.attr.nodiscard]; `ccl_lib_nd_note/2`, `ccl_ast_nds/1`,
+  `ir_lib_nodiscard/2`): `v.empty();`, `v[0];`, `s.substr(1);`, `std::max(1, 2);`, `std::make_unique<int>(3);` and
+  `std::numeric_limits<int>::max();` are `ignoring return value of function declared with 'nodiscard' attribute
+  [-Wunused-result]`, by the header that is read, libc++'s own of the tree at hand: no table of the library is the
+  compiler's. The read of a library header notes each function that its attribute stands before by its name, its class
+  and the count of its parameters, and the header's AST beside its summary has them as clauses, `'$cpp_hdr_nd'(empty,
+  vector, 0)`, 177 of `<vector>`; no type of a declaration keeps the attribute, so that no instance's name and no
+  overload changes. A call that the program throws away asks them by the function that the call chose. Each said nothing,
+  where clang++ says twenty words in a file of twenty. `test/c/group196/C/libnd1.cpp` to `libnd4.cpp`. (1.6.214)
 - ... AND A COMPARISON IN PARENTHESES AFTER A HEAD, A LABEL AND A CASE (1.6.114; `dr_paren_stmt_start/1`,
   `dr_head_open/3`, `dr_case_head/1`): the group that the driver takes at a statement's start may follow an if's, a
   while's or a for's head, `if (x) (x == 1);`, an else, a do, a label, `lab: (x == 4);`, a case and a default, `case 1:
@@ -27867,8 +27876,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   WARNINGS: an anonymous struct's member that a class has already (`member of anonymous struct redeclares 'a'`) is not
   said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a deprecated class template's instance that a
   template's instance makes, nor of a member that a braced list initializes, of a pointer to a member, of a static
-  data member and of an unevaluated operand; a library's `nodiscard` and `deprecated` say none in C++ (`v.empty();`),
-  but std::move's and std::forward's; a value thrown away in a template whose type depends on no parameter is said at
+  data member; a library's `deprecated` says none in C++; a value thrown away in a template whose type depends on no parameter is said at
   each instance and not at the template's own definition; a deprecated function's use in a template that depends on
   no parameter is said once, at its line (1.6.214, `ir_inst_indep/1`), and one that depends at each instance; `static_cast<E>(3);` of a nodiscard class with a destructor is clang++'s
   `expression result unused`; C's `warn_unused_result` on a parameter that is a pointer to a function says none at its

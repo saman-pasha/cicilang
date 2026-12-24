@@ -305,3 +305,7 @@ nonptr|w|nonptr3.c
 genptr|r|genptr1.c
 genptr|w|genptr2.c
 objsz|r|objsz6.c
+libnd|w|libnd1.cpp
+libnd|w|libnd2.cpp
+libnd|w|libnd3.cpp
+libnd|w|libnd4.cpp

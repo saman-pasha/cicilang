@@ -7514,8 +7514,16 @@ ir_call_fattr(F, A) :- ir_virtual_fn(F, N), !, ir_call_fattr(id(N), A).
 ir_call_fattr(F, A) :- ( F = id(N) -> atom(N), ccl_declared(N, T) ; ccl_type_of(F, T) ), ir_callee_fn(T, R, K), \+ ir_fn_void(fn(R, [], false)),   % a function of no value has no result to throw away: clang ignores its attribute (1.6.178), a typedef of void's too (1.6.179)
     (   F = id(N), ( ir_fattr_result(N, T, A0) -> true ; ccl_lang(cpp), catch('$cpp_fattr'(N, fattr(A0)), _, fail) ) -> A = A0   % over every declaration of the name (1.6.125, ir_fattr_of/3)
     ;   ( F = member(_, _) ; F = arrow(_, _) ), ccl_gattr_of(T, fattr(A0)), ir_nodiscard_kind(A0) -> A = A0
+    ;   F = id(N), K == fn, ccl_lang(cpp), ir_lib_nodiscard(N, T) -> A = nodiscard(none)
     ;   ir_type_nodiscard(R, A0) -> A = A0
     ;   F = id(N), K == fn, ir_fn_fattr(N, T, A) ), !.
+%% ... a library's in C++ (1.6.214): `v.empty();', `std::max(1, 2);', `v[0];' and `std::make_unique<int>(3);', whose attribute the header's read noted by the
+%% function's name, its class and its count of parameters (ccl_lib_nd_note/2)
+ir_lib_nodiscard(N, fn(_, Ps, _)) :- \+ ir_fmt_lib_body, catch('$cpp_hdr_nd'(_, _, _), _, fail), !,
+    ( Ps = [P|Ps1], arg(2, P, this) -> arg(1, P, PT), ir_lib_nd_member(PT, N, C, M), length(Ps1, K) ; ck_library_fn(N), C = none, length(Ps, K), ( sub_atom(N, 0, _, _, '_Z') -> ir_cpp_shown(N, cpp(_, M)) ; atomic_list_concat(Ss, '.', N), Ss = [_, _|_], ( Ss = [M|_] ; Ss = [_, M|_] ) ) ),   % (a deeper namespace's name by its key, `ranges.f')
+    '$cpp_hdr_nd'(M, C, K1), ( K1 == any ; K1 == K ), !.
+ir_lib_nd_member(PT, N, C, M) :- once(ccl_resolve_type(PT, ptr(_, CT))), cpp_class_of_type(CT, D), cpp_lib_class(D), atom_concat(D, '.', Pfx), atom_concat(Pfx, R0, N), ( atom_concat('op.', R1, R0) -> Op = yes, R = R1 ; Op = no, R = R0 ), ( sub_atom(R, B, 1, _, '.') -> sub_atom(R, 0, B, _, W) ; W = R ),
+    ( Op == yes -> cpp_op_word(O, W), atom(O), M = op(O) ; M = W ), !, ( '$cpp_inst'(D, inst(C0, _)) -> true ; C0 = D ), ( sub_atom(C0, B1, 1, _, '.'), \+ ( sub_atom(C0, B2, 1, _, '.'), B2 > B1 ) -> B3 is B1 + 1, sub_atom(C0, B3, _, 0, C) ; C = C0 ).
 %% a call through a class's table is the function that the static type declares, its own or the nearest base's (1.6.196)
 ir_virtual_fn(arrow(cast(ptr(_, base(_, [struct(VT, _)])), _), Sl), N) :- ccl_lang(cpp), atom(VT), atom(Sl), atom_concat(C, '.vt', VT), ir_virtual_in(C, Sl, 20, N).
 ir_virtual_in(C, Sl, D, N) :- D > 0, atomic_list_concat([C, '.', Sl], N0), ( catch(ccl_declared(N0, _), _, fail) -> N = N0 ; cpp_direct_bases(C, Bs), member(B, Bs), D1 is D - 1, ir_virtual_in(B, Sl, D1, N) ), !.

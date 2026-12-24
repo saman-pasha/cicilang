@@ -4967,6 +4967,7 @@ ccl_skip_attr --> ccl_gnu_scope, [tok(K, W, _)], { memberchk(K, [id, kw]), ccl_f
 ccl_skip_attr --> { ccl_lang(c) }, ccl_gnu_scope, [tok(id, W, L)], { memberchk(W, [gnu_inline, '__gnu_inline__']) }, ccl_no_paren, !, { b_setval('$ccl_gnu_inline', yes), b_setval('$ccl_gnu_inline_at', at(L)) }, ccl_skip_attr.   % `[[gnu::gnu_inline]]'
 ccl_skip_attr --> { ccl_attr_said }, [tok(id, W, _)], { memberchk(W, [nodiscard, '__nodiscard__']) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !,   % C23's [[nodiscard]] and [[deprecated]] (1.6.124, ccl_deprecated_word/1)
     { ccl_gattr_note(fattr(nodiscard(M))) }, ccl_skip_attr.
+ccl_skip_attr --> [tok(id, W, _)], { memberchk(W, [nodiscard, '__nodiscard__']) }, ( ccl_p('('), [tok(str, _, _)], ccl_p(')') -> [] ; [] ), ccl_lib_nd_note, !, ccl_skip_attr.   % a library's in C++ (1.6.214)
 ccl_skip_attr --> { ccl_attr_said }, [tok(id, W, L)], { ccl_deprecated_word(W) }, ( ccl_p('('), [tok(str, Cs, _)], ccl_p(')') -> { atom_codes(M, Cs) } ; { M = none } ), !,
     { ccl_gattr_note(deprecated(L, M)) }, ccl_skip_attr.
 ccl_skip_attr --> ccl_clang_scope, [tok(id, W, L)], { ccl_pos_word(W, Dy) }, ccl_p('('), ccl_cond_expr(E), ccl_p(')'), !, { ccl_pos_note(W, E, Dy, L) }, ccl_skip_attr.   % clang's pass_object_size (1.6.196, ir_pos_expand/2)
@@ -6370,6 +6371,26 @@ ccl_as_object_word(local, 'automatic variable qualified with an address space') 
 %% IN C++ TOO SINCE 1.6.196, in the text of the program and of its own headers: `[[nodiscard]]', `[[deprecated]]' and GNU's
 %% warn_unused_result were read and dropped. A library's stay so
 ccl_attr_said :- ( ccl_lang(c) -> true ; ccl_prog_text ).
+%% A LIBRARY FUNCTION'S `nodiscard' IN C++ (1.6.214; [dcl.attr.nodiscard]): no type of a library's declaration keeps it, whose instances' names and
+%% overloads would be asked with it; the read of a header notes the function by its name, its class and the count of its parameters, nd(Name, Class, K),
+%% K `any' where a pack or an ellipsis ends them, and the header's AST has them as clauses, '$cpp_hdr_nd'/3 (ccl_ast_write/2), which a call thrown away
+%% in the program asks (ir_lib_nodiscard/3)
+ccl_lib_nd_note(S, S) :- ( ccl_lang(cpp), ccl_nd_name(S, N, R) -> ( nb_getval('$ccl_class', [_|_]), ccl_current_class(C) -> true ; C = none ), ccl_nd_count(R, 0, 0, K), ( nb_current('$ccl_hdr_nds', L) -> true ; L = [] ), nb_setval('$ccl_hdr_nds', [nd(N, C, K)|L]) ; true ).
+ccl_nd_name([tok(kw, operator, _)|T], op(Op), R) :- !, ( T = [tok(p, '(', _), tok(p, ')', _), tok(p, '(', _)|R0] -> Op = '()', R = R0 ; T = [tok(p, '[', _), tok(p, ']', _), tok(p, '(', _)|R0] -> Op = '[]', R = R0 ; T = [tok(p, Op, _), tok(p, '(', _)|R] ).
+ccl_nd_name([tok(p, P, _)|T], N, R) :- !, ( memberchk(P, ['(', '[']) -> ccl_scan_group(T, 1, T1) ; P == '<' -> ccl_nd_angles(T, 1, T1) ; \+ memberchk(P, ['{', ';', '=', '}']), T1 = T ), ccl_nd_name(T1, N, R).
+ccl_nd_name([tok(id, N, _), tok(p, '(', _)|R], N, R) :- \+ ccl_nd_grouped(N), !.
+ccl_nd_name([tok(_, _, _)|T], N, R) :- ccl_nd_name(T, N, R).
+ccl_nd_grouped(W) :- memberchk(W, [decltype, noexcept, '__attribute__', '__attribute', explicit, alignas, '__declspec', requires, typeof]).
+ccl_nd_angles(T, 0, T) :- !.
+ccl_nd_angles([tok(p, P, _)|T], D, R) :- !, ( P == '(' -> ccl_scan_group(T, 1, T1), D1 = D ; T1 = T, ( P == '<' -> D1 is D + 1 ; P == '>' -> D1 is D - 1 ; P == '>>' -> D1 is max(D - 2, 0) ; \+ memberchk(P, ['{', ';', '}']), D1 = D ) ), ccl_nd_angles(T1, D1, R).
+ccl_nd_angles([_|T], D, R) :- ccl_nd_angles(T, D, R).
+%% ... its parameters counted, the angles' and the groups' commas aside
+ccl_nd_count([tok(p, ')', _)|_], _, N, K) :- !, K = N.
+ccl_nd_count([tok(p, P, _)|T], D, N, K) :- !, ( P == '...' -> K = any ; memberchk(P, ['(', '[', '{']) -> ccl_scan_group(T, 1, T1), ccl_nd_count(T1, D, N, K) ; P == '<' -> ccl_nd_angles(T, 1, T1), ccl_nd_count(T1, D, N, K) ; P == ',' -> N1 is N + 1, ccl_nd_count(T, D, N1, K) ; ccl_nd_one(N, N1), ccl_nd_count(T, D, N1, K) ).
+ccl_nd_count([tok(kw, void, _), tok(p, ')', _)|_], _, 0, 0) :- !.
+ccl_nd_count([_|T], D, N, K) :- ccl_nd_one(N, N1), ccl_nd_count(T, D, N1, K).
+ccl_nd_one(0, 1) :- !.
+ccl_nd_one(N, N).
 ccl_gattr_note(G) :- ( nb_current('$ccl_gattrs', Gs) -> true ; Gs = [] ), ( memberchk(G, Gs) -> true ; b_setval('$ccl_gattrs', [G|Gs]) ).
 %% GCC'S `format' ON A FUNCTION (1.6.109; GCC's manual, the common function attributes): `format(printf, 2, 3)', the archetype and
 %% the places of the format and of its first argument, the qualifier gattr(format(Kind, F, A)) of the result (ccl_add_gattr/3), which
