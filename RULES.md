@@ -1968,6 +1968,46 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   2; ... }`, `expected ';' at end of declaration`. Any other token ends the kind: a lambda's `]` and a parameter list's
   `)`. A record's head keeps its kind across its bases' `,`, `struct X : A, B {`, whose body was no record's to the
   walk. Each was `syntax error: could not read this item`. (1.6.100)
+- A TOKEN TOO MANY OR TOO FEW IS CLANG'S ERROR, AND THE FILE IS READ ON (1.6.214, C alone; two nets of 390 files, one
+  token put in or left out, each against clang's whole output; `dr_syn_walk/7`, `dr_syn_side/7`, `dr_syn_no_decl/4`,
+  `dr_syn_ends_there/3`, `dr_syn_no_member/2`; `ccl_rc_at/4`). Each of these was `syntax error: could not read this
+  item`, after which nothing of the file was read, or it had another word. AT FILE SCOPE a token that begins no
+  declaration, `3;`, `) int x;`, `return`, `* 3`, is `expected identifier or '('`, `while` its `while loop outside of
+  a function`, a `+` or a `-` `expected external declaration` by itself, and what follows is left out to its `;` or
+  past the braces of a block (`ccl_rc_decl_skip/2`, clang's SkipMalformedDecl); `int (int a) { ... }`, which was read
+  as a function of no name with no word, has `expected identifier or '('` and `expected ')'` with its note. IN A BLOCK
+  a bracket that closes nothing, an operator or a word where an expression is wanted (`x = x + return;`, `return ->
+  n;`, `(while);`, `if (> 3)`, `a[] = 3;`, `++;`), an `else` that no `if` waits for (`dr_syn_if_waits/1`), two values
+  side by side (`x = q y;`, `a[1] q;`, `return (s) 2;`, `(a > 3) {`) and a `:` for a `;`, which clang takes for it;
+  `extraneous ']' before ';'`; a call or a subscript that nothing closes is no expression, its statement left out. IN
+  A FOR'S HEAD a part with no `;`, a step of nothing and `for (int = 0; ...)`. IN A RECORD a token that begins no
+  member has clang's three errors, a member with no type `type name requires a specifier or qualifier`, `x int b;`
+  `unknown type name 'x'`; an enumerator with no name `expected identifier`, and an enumeration that nothing closes
+  what clang says at the file's end. IN A PARAMETER LIST `int f(a, int b)` and a `(` that nothing closes before the
+  body. A FUNCTION WHOSE `}` IS MISSING before the next one has `function definition is not allowed here` where its
+  parameters name a struct too, whose braces were taken for the tag's. WHAT FOLLOWS a `;` that is put in is a
+  statement of its own and its error is said, in the parse's order, the words of one line too, after a conversion's
+  error, which leaves the statement whole (`ir_rc_after_semi/3`, `ir_rc_conv/1`). (`group196/D` stopfile, stopblock,
+  stopmember, stopenum, stopconv.)
+- C2Y'S NAMED `break` AND `continue` (1.6.214; N3355; clang's ParseBreakOrContinueStatement; `ccl_jump_end//3`,
+  `ccl_loop_named//2`): `break x;` is `named 'break' is only supported in C2y`, in C and in C++, a name that labels no
+  loop or switch around it `'break' label does not name an enclosing loop or 'switch'` too, and a `continue` of a
+  switch's `label of 'continue' refers to a switch statement`; it was `expected ';' after break statement`.
+  (`group196/D` namedjump.)
+- AN OBJECT'S NAME BEFORE ANOTHER NAME IS NO TYPE (1.6.214, C; clang's isDeclarationStatement; `ir_rc_stmt/1`,
+  `ir_ut_objects/3`): `q y;` over a parameter q was `use of undeclared identifier 'q'`, a name that is declared; it is
+  `expected ';' after expression`, the value unused, and y is what nothing declares. A NAME THAT CLANG CORRECTS TO A
+  KEYWORD IS THE KEYWORD: `retunr;` in a function with a result has the word of a return with no value too, `retunr c
+  + 1.5;` and `got end;` are read as the statement (`ccl_rc_at/4`, `ir_rc_unknown_decl/5`). (`group196/D` valuename,
+  typokw.)
+- WHAT CLANG SAYS OF THE CODE THAT RUNS IT SAYS NOT OF WHAT IS NOT EVALUATED (1.6.214; Sema's DiagRuntimeBehavior and
+  CheckImplicitConversions): a shift's count and a division by zero have no word in an association of `_Generic` that
+  is not chosen where the whole is a constant expression -- an enumerator, a case, a width, a bound, an alignment, an
+  assertion (`ccl_const_cond//1`, `'$ccl_in_const'`) --, and at file scope none in an operand of sizeof, the arm of a
+  constant condition that is not chosen or what a constant left operand leaves out, `int x = 1 ? 2 : (1 << 40);`
+  (`ir_ginit_sub/4`); a signed shift's result is said in each. A bound is no full expression, and a conversion in it
+  has no word, `int b[n = 2.5]` (`'$ir_in_bound'`). An operand of sizeof that has an error has no word of its side
+  effects. (`group196/D` unchosen.)
 - ... AND A BLOCK'S STATEMENT THAT A TYPE'S BRACES OR A NAME AND A LITERAL BEGIN (1.6.101; `dr_syn_rec_in/5`,
   `dr_syn_first_pair/3`): in C++ a block's statement's first name is a type's, so that its brace is surely a list's,
   `T{1 2};`, `n::T{1 2};`, `V<int>{1 2};` and an if's body, each `expected '}'`; and a block's statement that a name and
@@ -28122,7 +28162,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT THE CHAIN OF 1.6.207 TO 1.6.209 SHOWED AND LEFT: a class's object for a constructor's parameter of another class,
   `K k(t);`, has the error alone, with no note of the candidates where one of them asks a class, and among notes of one distance
   the pointer that `&` would mend stands not first; a false static assertion in a class template's member has no `in instantiation
-  of template class` note; a `for` whose parts have several stops, `for (int i = 1.5 2; i < 3 x)`, loses the words after the first.
+  of template class` note.
 - THE PREPROCESSOR AND A STRAY CHARACTER, WHAT 1.6.204 LEAVES: `#pragma GCC dependency` says nothing of a file that is not there
   or newer; `#pragma STDC FP_CONTRACT ON x` and `#pragma GCC system_header x` nothing of the word past the line's end; the note of
   the macro that writes the name of a computed `#include` that finds no file is not said, nor `_Pragma("once")`'s; a stray
@@ -28563,36 +28603,34 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `__builtin_char_memchr` fold nowhere.
 - WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): A DEPRECATED NAME IN C++ (1.6.196): on
   one line an operator's word stands before its right operand's and a call's before its argument's, where clang says
-  the operands' first, and a closure's words may stand after a later line's.
-  THE SPELLING CORRECTION (1.6.196) is C's alone: C++, which searches its namespaces and classes too, says none, and a
-  name after which the read stops, `whle (a) a--;`, has the stop's words. THE SEQUENCE CHECK IN C++ (1.6.196): the
-  word of a template's instance, with its note `in instantiation of`, is not said, nor one of a data member that its
-  class's functions name, `void h() { x = x++ + x; }`, and on a line of several statements an unsequenced word stands
-  after a word that is said at once. AN OPERAND THAT IS NOT EVALUATED (1.6.196): `sizeof(int[i = 2.5])` says a
-  conversion's word that clang says not, an unchosen association's shift word in an enumerator and a static assertion
-  is not said, a sizeof at file scope that has both an error and a word says the error first, `_Alignof`'s GNU word in
-  a function stands before its operand's error, and in C++ a side effect on a member that its own class's body names
-  bare, `int f() { return sizeof(x++); }`, says none. THE NOTES OF A LOGICAL NOT'S WORD in a macro's argument, `ID(!i
-  == 2)`, lack the first `expanded from macro`. AFTER AN ERROR OF A WARNING'S GROUP (`ir_fail_on/2`) what stands
-  around it has its words in a function; a file's object's and a static local's initializer whose item is such an
-  error says no second word (`initializer element is not a compile-time constant`, an excess item), `f(5) = 3` no
-  `expression is not assignable`, and two errors of one line with the same words are said once. A STOP'S SECOND WORDS
-  (1.6.196's stops): a literal that nothing closes goes on with no words of its statement's end, a function whose `}`
-  is missing at the file's end says no `expected '}'` there, the second of two stops of one line is not said, `int a[3
-  = {1, 2, 3};` goes on with nothing, and `define N 5` has not clang's words. THE STORAGE WORDS (`ccl_sto_check/3`):
-  C++'s `auto int x;`, C++03's storage class, says no `-Wauto-storage-class` and nothing of its place, and C23's
-  `auto` beside a type is not asked as a parameter's; C++'s `int f(int a, *p)` is `could not read this item`. A SIGN
-  BESIDE AN ASSIGNMENT in a lambda stands after the later statements' words, and in a template's instance it has no
-  note. THE LINES: the words of a for's parts on several lines stand at the statement's line; two C++ objects on one
-  line, one a constant and one that the run time makes, say their words in the other order. A CONSTANT'S FOLD
-  (1.6.196's rules): in C++ a width that names a function, `int a : fn();`, an extern const or, in a local class, an
-  enclosing function's local has not clang's words, `static_assert(1.5)` says no word of its literal's conversion, a
-  library instance whose array is too large no error, a constexpr array's items' undefined steps are taken, and the
-  notes `in call to` name no constructor, member function or template's instance as clang++ spells them; a `_BitInt`'s
-  constant overflow and its conversion's change of value are folded and say no word; an array of 2^60 bytes or more
-  that clang takes, `char h[(1ul << 61) - 1];`, is an internal error, and C++ says no `array is too large`; a
-  statement expression's last value says no overflow. A `static` DECLARATION AFTER A LIBRARY HEADER'S of a name that
-  is the header's macro too, `stdin`, has no note `expanded from macro`.
+  the operands' first, and a closure's words may stand after a later line's. THE SPELLING CORRECTION (1.6.196) is C's
+  alone: C++, which searches its namespaces and classes too, says none, and a name after which the read stops, `whle
+  (a) a--;`, has the stop's words. THE SEQUENCE CHECK IN C++ (1.6.196): the word of a template's instance, with its
+  note `in instantiation of`, is not said, nor one of a data member that its class's functions name, `void h() { x =
+  x++ + x; }`, and on a line of several statements an unsequenced word stands after a word that is said at once. AN
+  OPERAND THAT IS NOT EVALUATED (1.6.196): a sizeof at file scope whose word comes before another operand's error
+  stands after it, `_Alignof`'s GNU word over an operand with an error in a function is not said, and in C++ a side
+  effect on a member that its own class's body names bare, `int f() { return sizeof(x++); }`, says none. THE NOTES OF
+  A LOGICAL NOT'S WORD in a macro's argument, `ID(!i == 2)`, lack the first `expanded from macro`. AFTER AN ERROR OF A
+  WARNING'S GROUP (`ir_fail_on/2`) what stands around it has its words in a function; a file's object's and a static
+  local's initializer whose item is such an error says no second word (`initializer element is not a compile-time
+  constant`, an excess item), `f(5) = 3` no `expression is not assignable`, and two errors of one line with the same
+  words are said once. A STOP'S SECOND WORDS (1.6.196's stops): a literal that nothing closes goes on with no words of
+  its statement's end, a function whose `}` is missing at the file's end says no `expected '}'` there, `int a[3 = {1,
+  2, 3};` goes on with nothing, and `define N 5` has not clang's words. THE STORAGE WORDS (`ccl_sto_check/3`): C++'s
+  `auto int x;`, C++03's storage class, says no `-Wauto-storage-class` and nothing of its place, and C23's `auto`
+  beside a type is not asked as a parameter's; C++'s `int f(int a, *p)` is `could not read this item`. A SIGN BESIDE
+  AN ASSIGNMENT in a lambda stands after the later statements' words, and in a template's instance it has no note. THE
+  LINES: the words of a for's parts on several lines stand at the statement's line; two C++ objects on one line, one a
+  constant and one that the run time makes, say their words in the other order. A CONSTANT'S FOLD (1.6.196's rules):
+  in C++ a width that names a function, `int a : fn();`, an extern const or, in a local class, an enclosing function's
+  local has not clang's words, `static_assert(1.5)` says no word of its literal's conversion, a library instance whose
+  array is too large no error, a constexpr array's items' undefined steps are taken, and the notes `in call to` name
+  no constructor, member function or template's instance as clang++ spells them; a `_BitInt`'s constant overflow and
+  its conversion's change of value are folded and say no word; an array of 2^60 bytes or more that clang takes, `char
+  h[(1ul << 61) - 1];`, is an internal error, and C++ says no `array is too large`; a statement expression's last
+  value says no overflow. A `static` DECLARATION AFTER A LIBRARY HEADER'S of a name that is the header's macro too,
+  `stdin`, has no note `expanded from macro`.
 - WHAT THE NETS OF ONE-TOKEN CHANGES LEAVE (1.6.196; the rules of a definition out of its class, of a union's
   operands, of the type specifiers and of a member's words): in C++ a definition out of its class whose type a
   template's parameter makes is compared with nothing; and a function's undeclared name is said after the safe part's
@@ -28602,12 +28640,16 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   data member 'k' not allowed in local struct 'L'`, which are taken; C++'s file object defined twice on one line; a
   designator of no member of a template's instance at file scope, which is taken, and in C++ the order of a
   designator's error beside another object's C99 word on its line; `return &n + 1;` of a parameter says no word of its
-  stack address; C2y's `break x;` of a label, clang's `named 'break' is only supported in C2y`; a keyword's correction
-  does not go on as that keyword, `retunr;` in a function that has a result; two errors of one line with the same
-  words are said once; and the notes of a macro in a bit-field's braced item that a function-like macro writes.
+  stack address; two errors of one line with the same words are said once; and the notes of a macro in a bit-field's
+  braced item that a function-like macro writes. WHAT 1.6.214'S NETS OF ONE TOKEN LEAVE, in C: `? return x;`, whose
+  `:` clang asks too; `( }` and `struct }` before a function's end, after which clang reads on past the brace; two
+  errors of the same words on one line of file scope in two items; `case }`; the words of `-Wc23-extensions` of a
+  parameter with no name before a one-line body's errors; the value unused of a statement that no path reaches in a
+  function that has a syntax error; and an undeclared name of a line's later statement before a stop of its line.
+  C++'s stops have none of these rules.
 - WHAT THE ERRORS THAT GO ON LEAVE (1.6.196; the lowering's topic of the build that goes on after an error): clang's
   column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
-  read's errors before it and none of the lowering's; a stray `)` in a block, `return ; )`, is no word of clang's; an
+  read's errors before it and none of the lowering's; an
   error of the compiler's own, `not lowered yet`, beside one of clang's is not said, so a form that is not done shows
   itself once the others are mended; a statement that the desugaring refuses says its first error alone where the
   lowering would find another beside it; the other words of a statement of several lines, a call of an undeclared

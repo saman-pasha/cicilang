@@ -1186,9 +1186,9 @@ ir_ut_item(P, I) :- \+ ccl_lang(cpp), compound(I), I \= function(_, _, _, _, _, 
     ck_sub_term(X, I), compound(X), ( X = sizeof_type(T) ; X = alignof_type(T) ; X = cast(T, _), T = ptr(_, _) ), ir_undeclared_tname(T, W), !,   % (1.6.183, ir_undeclared_tname/2): a bound's, an
     ir_ut_note(u(P, file, L, W)).   % initializer's and an enumerator's, which a constant took; noted with the rest, where it was thrown and the rest dropped (1.6.188)
 ir_ut_item(P, function(L, _, Ret, N, Ps, _, B)) :- !,
-    findall(T, ( ck_sub_term(typedef(_, Vs), B), is_list(Vs), member(var(T, _, _), Vs) ), Local),
+    findall(T, ( ck_sub_term(typedef(_, Vs), B), is_list(Vs), member(var(T, _, _), Vs) ), Local), ir_ut_objects(Ps, B, Objs),
     ir_ut_types(P, N, L, Local, Ret), forall(member(Pm, Ps), ir_ut_types(P, N, L, Local, Pm)),
-    forall(ck_sub_term(declaration(L2, Sto2, Base, Vs), B), ( ( Sto2 == none, Base = base([], _) -> K2 = use ; K2 = type ), ir_ut_types(P, N, L2, Local, Base, K2), forall(member(var(_, T, _), Vs), ir_ut_types(P, N, L2, Local, T, K2)) )),   % ... one that a storage class or a qualifier leads is a declaration to clang (1.6.196): `unknown type name'
+    forall(ck_sub_term(declaration(L2, Sto2, Base, Vs), B), ( ( Sto2 == none, Base = base([], _) -> K2 = use ; K2 = type ), ( K2 == use, Base = base(_, [typedef(No)]), Vs = [var(_, To, _)|_], \+ To = ptr(_, _), ir_ut_object(No, Objs) -> true ; ir_ut_types(P, N, L2, Local, Base, K2), forall(member(var(_, T, _), Vs), ir_ut_types(P, N, L2, Local, T, K2)) ) )),   % ... one that a storage class or a qualifier leads is a declaration to clang (1.6.196): `unknown type name'
     forall(( ck_sub_term(for(L5, decl(_, Vs5), _, _, _), B), is_list(Vs5), member(var(_, T5, _), Vs5) ), ir_ut_types(P, N, L5, Local, T5, use)),
     forall(ck_sub_term(declare(L3, Base3), B), ir_ut_types(P, N, L3, Local, Base3)),
     forall(( ck_sub_term(typedef(L4, Vs4), B), is_list(Vs4), member(var(_, T4, _), Vs4) ), ir_ut_types(P, N, L4, Local, T4)).
@@ -1197,6 +1197,10 @@ ir_ut_item(P, declaration(L, _, Base, Vs)) :- !, ir_ut_types(P, file, L, [], Bas
 ir_ut_item(P, declare(L, Base)) :- !, ir_ut_types(P, file, L, [], Base).   % a tag's declaration alone: `struct bag { foo items; };'
 ir_ut_item(P, typedef(L, Vs)) :- is_list(Vs), !, forall(member(var(_, T, _), Vs), ir_ut_types(P, file, L, [], T)).
 ir_ut_item(_, _).
+%% ... the names of a function's objects, C's: `q y;' over one is no declaration (1.6.214, ir_rc_stmt/1)
+ir_ut_objects(Ps, B, Ns) :- ccl_lang(c), !, findall(N, ( member(P, Ps), compound(P), arg(2, P, N), atom(N) ; ck_sub_term(declaration(_, _, _, Vs), B), is_list(Vs), member(var(N, T, _), Vs), \+ T = base([], [typedef(_)]) ), Ns).
+ir_ut_objects(_, _, []).
+ir_ut_object(N, Ns) :- atom(N), ( memberchk(N, Ns) -> true ; ccl_lang(c), catch(ccl_gdeclared(N, _), _, fail) ).
 %% ... AND A GLOBAL'S UNDECLARED NAME WITH THEM (1.6.188; clang's Sema goes on after each error): `int a = sizeof(foo_t);' before
 %% `int c = sizeof(bar_t *);' said the second's two errors alone, the first the lowering's after the pass's. A global's name that
 %% nothing declares is a v/4 note, said with the pass's own, u/4, in the file's order, and the lowering's where the pass has none,
@@ -2697,6 +2701,7 @@ ir_ptr_warn(_, _, _, _).
 %% after the promotions; a signed target holds its own range, an unsigned one its width's values and the negative ones that fit
 %% its width as signed (`unsigned u = -1;' is the sign's warning, which clang says not by default), and `_Bool' every value.
 %% It built with no word
+ir_const_conv_warn(_, _, _) :- nb_current('$ir_in_bound', yes), !.   % clang asks no conversion's word in a bound, no full expression: `int b[n = 2.5]' (1.6.214)
 ir_const_conv_warn(E, _, T) :- ir_bool_target_warn(E, T), fail.
 ir_const_conv_warn(E, ET, T) :- ir_conv_values_for(T, E, ET, Vs0), !, ( nb_current('$ir_xroot', in) -> reverse(Vs0, Vs) ; Vs = Vs0 ), forall(member(v(X, XT, Lv), Vs), ( ir_const_conv_word(X, XT, T, W), ir_conv_said(Lv, W) -> ir_warn(W) ; true )).   % in a root its words are turned back (ir_ca_full/1)
 ir_const_conv_warn(_, _, _).
@@ -4819,7 +4824,7 @@ ir_binary(Op, A, VA, TA, LA, B, V, T, LL) :- ir_expr(B, VB, TB, LB),
 %% and 6.5.5/5, undefined behaviour that clang warns of): `shift count >= width of type [-Wshift-count-overflow]', the promoted
 %% left operand's width, `shift count is negative [-Wshift-count-negative]', `division by zero is undefined [-Wdivision-by-zero]'
 %% and `remainder by zero is undefined', a compound assignment's too; each built with no word. A floating division is none
-ir_arith_warn(Op, A, TA, B, TB) :- catch(( ccl_resolve_type(TA, RA), ccl_resolve_type(TB, RB), ir_arith_warn_kind(Op, A, RA, B, RB, W) ), _, fail), !, ( W = overflow(_, _) -> nb_setval('$ir_ovf_seen', yes) ; ir_warn(W) ).   % a typedef's operand by its type: `-(lg)1 << 3'
+ir_arith_warn(Op, A, TA, B, TB) :- catch(( ccl_resolve_type(TA, RA), ccl_resolve_type(TB, RB), ir_arith_warn_kind(Op, A, RA, B, RB, W) ), _, fail), !, ( W = overflow(_, _) -> nb_setval('$ir_ovf_seen', yes) ; nb_current('$ir_gdead', no), functor(W, G, _), memberchk(G, [shift_overflow, shift_negative, shift_neg_value, div_zero]) -> true ; ir_warn(W) ).   % a typedef's operand by its type: `-(lg)1 << 3'
 ir_arith_warn(_, _, _, _, _).
 %% ... a compound shift by its left operand's own width (1.6.196; clang's DiagnoseBadShiftValues): `c <<= 9' over a char
 ir_compound_warn(Op, _, LT, R, _) :- memberchk(Op, ['<<', '>>']), catch(( ccl_resolve_type(LT, RL), ccl_is_integer(RL), ccl_const_eval(R, N), integer(N), ccl_size_align(RL, Sz, _), N >= Sz * 8 ), _, fail), !, ir_warn(shift_overflow).
@@ -5502,7 +5507,7 @@ ir_fmt_rep_words(R, X) :- sub_atom(R, Bf, _, Af, '\' (aka \''), !, Bf1 is Bf - 1
 ir_fmt_rep_words(R, X) :- sub_atom(R, 1, _, 1, X).
 %% ... AND A GLOBAL'S INITIALIZER'S, which no lowering of an operator folds (ir_gconst/3): its shifts and divisions in their order
 ir_ginit_warns(Init) :- Init \== none, !,   % ... a global scalar's constant that its type does not hold too (ir_ginit_conv/2)
-    nb_setval('$ir_ovf_seen', no), forall(( ck_sub_term(X, Init), ir_ginit_term(X) ), ir_ginit_term_warn(X)), ( nb_getval('$ir_ovf_seen', yes) -> nb_setval('$ir_ovf_seen', no), ir_ovf_full(Init) ; true ), ( nb_current('$ir_gline', L), integer(L), nb_current('$ir_fn', file) -> ir_uneval_file(L, Init) ; true ).
+    nb_setval('$ir_ovf_seen', no), forall(( ir_ginit_sub(X, Init, yes, Rch), ir_ginit_term(X) ), ( nb_setval('$ir_gdead', Rch), ir_ginit_term_warn(X) )), nb_setval('$ir_gdead', yes), ( nb_getval('$ir_ovf_seen', yes) -> nb_setval('$ir_ovf_seen', no), ir_ovf_full(Init) ; true ), ( nb_current('$ir_gline', L), integer(L), nb_current('$ir_fn', file) -> ir_uneval_file(L, Init) ; true ).
 ir_ginit_warns(_).
 ir_ginit_truth_warn(E) :- ( ccl_lang(cpp) -> ( catch(ir_lit_bool_warn(E), _, fail) -> true ; true ) ; catch(ir_lit_conv(E, base([], ['_Bool']), W), _, fail) -> ir_warn(W) ; true ), ( \+ ccl_lang(cpp), catch(ir_int_bool_warn(E), _, fail) -> true ; true ), ( catch(ir_ptr_bool_warn(E), _, fail) -> true ; true ).
 %% A FLOATING CONSTANT THAT ITS TYPE DOES NOT HOLD (1.6.107; clang's -Wliteral-range): one that rounds to an infinity is `magnitude of
@@ -5609,6 +5614,13 @@ ir_cast_warn_kind(RT, R0, _, ptr_to_int(K)) :- ccl_lang(c), ( R0 = ptr(_, P) ; R
 ir_enum_rtype(base(_, [E])) :- compound(E), ( E = enum(_, _) ; E = enum_class(_, _) ), !.
 ir_ptr_trunc_cast(T, T0, S) :- catch(( ccl_resolve_type(T0, R0), ( R0 = ptr(_, _) ; R0 = arr(_, _) ), ccl_resolve_type(T, RT), ccl_is_integer(RT), \+ ir_bool_type(RT), ccl_size_align(RT, Sz, _), Sz < 8 ), _, fail),
     \+ ( nb_current('$ir_fn', F), atom(F), F \== file, ck_library_fn(F) ), !, ir_type_aka(T, S).
+%% ... each part of a file object's initializer, and whether the value is taken from it (1.6.214; DiagRuntimeBehavior): an operand of sizeof, the arm of a constant condition that is not chosen and what a constant left operand
+%% leaves out have no word of a shift's count or of a division by zero, `int x = 1 ? 2 : (1 << 40);'
+ir_ginit_sub(X, T, R0, R) :- ( X = T, R = R0 ; compound(T), ir_ginit_kid(T, R0, A, R1), ir_ginit_sub(X, A, R1, R) ).
+ir_ginit_kid(sizeof(E), _, E, no) :- !.
+ir_ginit_kid(cond(C, A, B), R0, K, R) :- !, ( K = C, R = R0 ; ( catch(ccl_const_eval(C, N), _, fail), integer(N) -> ( N =:= 0 -> Ra = no, Rb = R0 ; Ra = R0, Rb = no ) ; Ra = R0, Rb = R0 ), ( K = A, R = Ra ; K = B, R = Rb ) ).
+ir_ginit_kid(bin(Op, A, B), R0, K, R) :- memberchk(Op, ['&&', '||']), !, ( K = A, R = R0 ; K = B, ( catch(ccl_const_eval(A, N), _, fail), integer(N), ( Op == '&&' -> N =:= 0 ; N =\= 0 ) -> R = no ; R = R0 ) ).
+ir_ginit_kid(T, R0, K, R0) :- T =.. [_|As], member(K, As).
 ir_ginit_term(bin(Op, _, _)) :- memberchk(Op, ['<<', '>>', '/', '%', '+', '-', '*']).
 ir_ginit_term(neg(_)).
 ir_ginit_term(float(_)).
@@ -8683,9 +8695,9 @@ ir_cfg_or(_, _, yes).
 %% `'_Alignof' applied to an expression is a GNU extension [-Wgnu-alignof-expression]' before it, C23's `alignof' its own name,
 %% GNU's `__alignof__' none: the driver reads the word's spelling at that token (dr_alignof_word/6)
 ir_sizeof_words(X, Ws) :- ( X = sizeof(E), \+ ir_uneval_vla(E) -> findall(W, ir_uneval_word(E, W), Ws1), findall(W, ( ( E = bin(_, A, B) ; E = comma(A, B) ; E = assign(_, A, B) ), member(Y, [A, B]), catch(ir_uneval_decays(E, Y, SP, SA), _, fail), W = sizeof_decay(SP, SA) ), Ws3) ; Ws1 = [], Ws3 = [] ),
-    ( ir_uneval_side(X) -> Ws2 = [uneval_side(none, none, none)] ; Ws2 = [] ), append([Ws1, Ws2, Ws3], Ws).
+    ( ir_uneval_said(X) -> Ws2 = [uneval_side(none, none, none)] ; Ws2 = [] ), append([Ws1, Ws2, Ws3], Ws).
 ir_uneval_stmt(S) :- ir_uneval_skeleton(S, L, Form, Sk), findall(X, ( ir_sub_stmt(X, Sk), compound(X), ir_sizeof_like(X) ), Xs), Xs \== [], length(Xs, Total),
-    nb_setval('$ir_uneval_err', none), ir_dep_at(L, forall(nth1(J, Xs, X), ( catch(ir_uneval_inner(X), uneval_error(Er), ( nb_setval('$ir_uneval_err', Er), fail )), ( X = alignof_expr(E), \+ ir_ginit_undeclared(E, _) -> ir_warn(alignof_gnu(J, Total, Form)) ; true ), ( ir_uneval_side(X) -> ir_warn(uneval_side(J, Total, Form)) ; true ), ir_uneval_decay(X, J, Total, Form) ))), nb_getval('$ir_uneval_err', Er1), ( Er1 == none -> true ; nb_setval('$ir_uneval_err', none), ( integer(L), L > 0 -> nb_setval('$ir_line', L) ; true ), ir_fail(Er1) ).   % ... none over an operand that names what nothing declares, whose error comes first (1.6.188, dr_alignof_after/4)
+    nb_setval('$ir_uneval_err', none), ir_dep_at(L, forall(nth1(J, Xs, X), ( catch(ir_uneval_inner(X), uneval_error(Er), ( nb_setval('$ir_uneval_err', Er), fail )), ( X = alignof_expr(E), \+ ir_ginit_undeclared(E, _) -> ir_warn(alignof_gnu(J, Total, Form)) ; true ), ( ir_uneval_said(X) -> ir_warn(uneval_side(J, Total, Form)) ; true ), ir_uneval_decay(X, J, Total, Form) ))), nb_getval('$ir_uneval_err', Er1), ( Er1 == none -> true ; nb_setval('$ir_uneval_err', none), ( integer(L), L > 0 -> nb_setval('$ir_line', L) ; true ), ir_fail(Er1) ).   % ... none over an operand that names what nothing declares, whose error comes first (1.6.188, dr_alignof_after/4)
 ir_uneval_skeleton(declaration(L, _, _, Vs), L, plain, Vs) :- !.
 ir_uneval_skeleton(S, L, Form, Sk) :- ir_us_skeleton(S, L, Form, Sk).
 %% ... AND THE PARSE'S WORDS INSIDE A SIZEOF'S OPERAND (1.6.191; clang 23 says them where the operand is not evaluated, and the
@@ -8727,7 +8739,7 @@ ir_parse_core(W) :- ir_warn_at_once(w(W, none, 0)), functor(W, F, _), \+ memberc
 %% ... an association of a `_Generic' that is not chosen (1.6.196): the parse's words, a comparison's of its form among them, and those that a function's end holds -- a
 %% shift's count, a division by zero, a comma's left operand --, no CFG having the expression; none of the full expression's, a conversion's or a range's
 ir_other_word(W0, When) :- ir_word_core(W0, W), functor(W, F, _),
-    ( memberchk(F, [self_cmp, str_cmp, unused_cmp]) -> When = now ; memberchk(F, [shift_overflow, shift_negative, div_zero, comma_left]) -> When = held ; ir_parse_core(W), When = now ).
+    ( memberchk(F, [self_cmp, str_cmp, unused_cmp, shift_result]) -> When = now ; memberchk(F, [shift_overflow, shift_negative, div_zero, comma_left]) -> When = held ; ir_parse_core(W), When = now ).
 ir_word_core(W0, W) :- compound(W0), ( W0 = mb(_, W1) ; W0 = ca_done(W1) ; W0 = pc(W1, _) ; W0 = noted(W1, _) ), !, ir_word_core(W1, W).
 ir_word_core(W, W).
 %% A LOWERING THAT LEAVES ITS WORDS ALONE (1.6.196): ir_dry(E, Words, R), the warnings, in their order, of an expression that no code is made of, and R its
@@ -8793,6 +8805,7 @@ ir_sizeof_like(sizeof(_)).
 ir_sizeof_like(sizeof_type(_)).
 ir_sizeof_like(alignof_expr(_)).
 ir_sizeof_like(alignof_type(_)).
+ir_uneval_said(X) :- ir_uneval_side(X), \+ ( ccl_lang(c), arg(1, X, E), ( nb_current('$ir_externs', _) -> ir_ginit_undeclared(E, _) ; catch(ccl_undecl_in(E), _, fail) ) ).   % an operand that has an error is no expression: `sizeof(undeclared++)' has the error alone (1.6.214)
 ir_uneval_side(sizeof(E)) :- ir_side_effect(E), \+ ir_uneval_vla(E).
 ir_uneval_side(alignof_expr(E)) :- ir_side_effect(E).
 %% ... an operand of a variable length array type: a VLA's name or its row, and a type written with a bound that is no constant
@@ -9512,7 +9525,7 @@ ir_step_bytes(E0, Bytes) :- E0 \= base(_, [_, _|_]), ir_vm_pointee(E0), catch(cc
 ir_vla_dims(arr(NE, E), [NE|Ds], Inner) :- ir_has_vla(arr(NE, E)), !, ir_vla_dims(E, Ds, Inner).
 ir_vla_dims(T, [], T).
 ir_vla_values([], []).
-ir_vla_values([NE|Ds], [NV|Vs]) :- ir_expr(NE, NV0, NT, NL), ir_convert(NV0, NT, NL, base([], [long]), i64, NV), ir_vla_values(Ds, Vs).
+ir_vla_values([NE|Ds], [NV|Vs]) :- ( nb_current('$ir_in_bound', O) -> true ; O = no ), nb_setval('$ir_in_bound', yes), ( catch(ir_expr(NE, NV0, NT, NL), Er, ( nb_setval('$ir_in_bound', O), throw(Er) )) -> nb_setval('$ir_in_bound', O) ; nb_setval('$ir_in_bound', O), fail ), ir_convert(NV0, NT, NL, base([], [long]), i64, NV), ir_vla_values(Ds, Vs).
 %% ... each value beside the bound that it is the value of, for a type's words (1.6.214, ck_c_bound_text/2)
 ir_vla_note(V, B) :- ( nb_current('$ir_vla_src', L) -> true ; L = [] ), nb_setval('$ir_vla_src', [V-B|L]).
 ir_vla_notes([], []).
