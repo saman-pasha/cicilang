@@ -528,12 +528,21 @@ ck_param_extern(PTs, L0, block(Is), Ln, W) :- ccl_lang(c), PTs \== [], member(de
 ck_goto_bypasses(Body, Es) :- ccl_log_open('$ck_gs'), nb_setval('$ck_gs_open', []), nb_setval('$ck_gs_sw', none), nb_setval('$ck_gs_id', 0), nb_setval('$ck_gs_line', 0), ck_gs(Body, []), ck_gs_notes(Ns),
     (   memberchk(decl(_, _)-_, Ns)
     ->  findall(N, ( ck_sub_term(X, Body), nonvar(X), X = label_addr(_, N), atom(N) ), As), findall(d(P, K, W), member(decl(P, W)-K, Ns), Ds),
-        findall(j(KG, KL, Ln)-bypass(K, Nts), ( ck_gs_jump(Ns, As, K, PG, KG, PL, KL, Ln), findall(W, ( member(d(PD, KD, W), Ds), ck_gs_in(PD, KD, PL, KL), \+ ck_gs_in(PD, KD, PG, KG) ), Nts), Nts \== [] ), Js0), keysort(Js0, Js1), reverse(Js1, Js), findall(Ln-W, member(j(_, _, Ln)-W, Js), Es)
+        findall(j(KG, KL, Ln)-bypass(K, Nts), ( ck_gs_jump(Ns, As, K, PG, KG, PL, KL, Ln), findall(W, ( member(d(PD, KD, W), Ds), ck_gs_in(PD, KD, PL, KL), \+ ck_gs_in(PD, KD, PG, KG) ), Nts), Nts \== [] ), Js0), keysort(Js0, Js1), reverse(Js1, Js), findall(Ln-W, member(j(_, _, Ln)-W, Js), Es0), ck_gs_indirect(Ns, As, Ds, Es1), append(Es0, Es1, Es)
     ;   Es = [] ).
 %% a jump of the kind K at the line Ln, from the scopes PG at KG to the label's
-ck_gs_jump(Ns, _, goto, PG, KG, PL, KL, Ln) :- member(goto(N, PG, Ln)-KG, Ns), once(member(label(N, PL)-KL, Ns)).
+ck_gs_jump(Ns, _, goto, PG, KG, PL, KL, Ln) :- member(goto(N, PG, Ln)-KG, Ns), once(member(label(N, PL, _)-KL, Ns)).
 ck_gs_jump(Ns, _, switch, PG, KG, PL, KL, Ln) :- member(case(Ln, PL, PG, KG)-KL, Ns).
-ck_gs_jump(Ns, As, igoto, PG, 0, PL, KL, Ln) :- member(igoto(PG, Ln)-_, Ns), member(N, As), member(label(N, PL)-KL, Ns).
+%% A COMPUTED GOTO'S (1.6.214; clang's VerifyIndirectJumps): one error for each scope that a label whose address is taken stands in and each scope that such gotos stand in, at the first
+%% of these gotos, with the first of the labels, `possible target of indirect goto statement', and what it passes. The goto's own place in the text was not asked: a goto after `int acc = 0;'
+%% to a label after it was refused, a valid program
+ck_gs_indirect(Ns, As, Ds, Es) :- ck_gs_scopes(Ds, Ns, igoto, As, Gs), ( Gs == [] -> Es = [] ; ck_gs_scopes(Ds, Ns, label, As, Ts), findall(Ln-bypass(igoto, [n(Ll, target)|Nts]), ( member(t(ST, Ll), Ts), member(t(SG, Ln), Gs), findall(W, ( member(K-W, ST), \+ memberchk(K-_, SG) ), Nts), Nts \== [] ), Es) ).
+%% ... the scopes, each with the line of its first, in the text's order
+ck_gs_scopes(Ds, Ns, Kd, As, Ts) :- findall(K-t(S, L), ( member(X-K, Ns), ck_gs_place(Kd, X, As, P, L), findall(KD-W, ( member(d(PD, KD, W), Ds), ck_gs_in(PD, KD, P, K) ), S) ), Xs0), keysort(Xs0, Xs), ck_gs_firsts(Xs, [], Ts).
+ck_gs_place(igoto, igoto(P, L), _, P, L).
+ck_gs_place(label, label(N, P, L), As, P, L) :- memberchk(N, As).
+ck_gs_firsts([], _, []).
+ck_gs_firsts([_-t(S, L)|Xs], Seen, Ts) :- ( memberchk(S, Seen) -> Ts = Ts1 ; Ts = [t(S, L)|Ts1] ), ck_gs_firsts(Xs, [S|Seen], Ts1).
 %% the notes and their numbers, the newest first
 ck_gs_notes(Ns) :- nb_getval('$ck_gs', N), ccl_log_back('$ck_gs', Xs), ck_gs_numbered(Xs, N, Ns).
 ck_gs_numbered([], _, []).
@@ -541,7 +550,7 @@ ck_gs_numbered([X|Xs], K, [X-K|Ns]) :- K1 is K - 1, ck_gs_numbered(Xs, K1, Ns).
 ck_gs(X, _) :- var(X), !.
 ck_gs('$splice'(Is), P) :- is_list(Is), member(declaration(_, _, _, Vs0), Is), is_list(Vs0), member(var(N0, _, _), Vs0), atom(N0), \+ sub_atom(N0, 0, 1, _, '$'), !, ck_gs_splice(Is, Is, P).
 ck_gs(block(Is), P) :- is_list(Is), !, nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$ck_gs_id', I), nb_getval('$ck_gs_open', O), ck_gs_args(Is, [I|P]), nb_setval('$ck_gs_open', O).
-ck_gs(label(_, N, S), P) :- atom(N), !, ck_gs_note(label(N, P)), ck_gs(S, P).
+ck_gs(label(L, N, S), P) :- atom(N), !, ck_gs_note(label(N, P, L)), ck_gs(S, P).
 ck_gs(goto(Ln, N), P) :- atom(N), !, ck_gs_note(goto(N, P, Ln)).
 ck_gs(igoto(Ln, _), P) :- !, ck_gs_note(igoto(P, Ln)).
 ck_gs(declaration(L, Sto, _, Vs), P) :- !, ( ck_initialized_local(Sto, Vs) -> forall(( member(V, Vs), ck_initialized_local(Sto, [V]) ), ck_gs_decl(P, n(L, init))) ; true ).

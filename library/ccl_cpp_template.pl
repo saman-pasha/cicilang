@@ -284,6 +284,7 @@ cpp_type(base(Q, [typedef(K)]), T) :- atom(K), cpp_hdr_keyed_typedef(K, T0), !, 
 cpp_type(base(Q, [typedef(tmpl(N, Args))]), T) :- atom(N), cpp_using_type_key(N, template, K), !, cpp_type(base(Q, [typedef(tmpl(K, Args))]), T).   % a header's keyed CLASS TEMPLATE named bare through a using of its namespace (0.161; below)
 cpp_type(base(Q, [typedef(X)]), T) :- cpp_template_id(X, N, [C, A, B]), cpp_conditional_alias(N), catch(cpp_targ_value(C, CV), _, fail), cpp_truth(CV, Tr), !,   % THE ARM THE CONDITION TAKES, and only that one (0.136): `__writer_container<void>' in libc++'s `__writer_selector' is never completed
     ( Tr == true -> cpp_type(A, T0) ; cpp_type(B, T0) ), cpp_merge_quals(Q, T0, T).
+cpp_type(base(Q, [typedef(X)]), base(Q, [int])) :- nb_current('$cpp_fns_walked', no), cpp_rc_on, cpp_template_id(X, N, _), cpp_tmpl_nowhere(N), !.   % A CLASS REGISTERED OVER A TEMPLATE THAT NOTHING DECLARES (1.6.214): the walk of its item says the word (cpp_rc_unk/5); the unit ended here, `template_without_body(vector)' with no line, and every other error of it was lost
 cpp_type(base(Q, [typedef(X)]), T) :- cpp_template_id(X, N, Args), !,                       % the traces fire only under '$cpp_trace': a failure here is otherwise silent
     cpp_targs_faulty_of(X, N, Args), ( cpp_targ_values(Args, Args1) -> true ; cpp_trace(targ_values_failed(N)), fail ),
     ( cpp_instantiate_type_of(X, N, Args1, T0) -> true ; cpp_trace(instantiate_failed(N)), fail ),
@@ -766,7 +767,10 @@ cpp_inst_member_line(L, M, _, ML) :- M =.. [F, L1|_], ( memberchk(F, [method, ct
 cpp_inst_base_fault(base(_, Q0), B, base(_, Q1), W) :- ( atom(Q0), Q1 == Q0 -> memberchk(Q0-T0, B), compound(T0) ; Q0 \=@= Q1, T0 = base([], [typedef(Q1)]) ), cpp_inst_made(T0, T, W0),
     ( nonvar(W0) -> W = W0 ; cpp_inst_no_base(T, W) ), !.
 %% a type of the instance made, or the word of what makes it none
+%% ... one over the class that is being made is asked where that has its typedefs: `Args<Ctx> args;' in `Ctx' of an `Args' that reads `typename X::char_type' was `no type named 'char_type' in 'Ctx<int, char>''
+cpp_inst_made(T0, _, _) :- cpp_inst_own_arg(T0), !, fail.
 cpp_inst_made(T0, T, W) :- catch(cpp_type(T0, T), error(not_lowered(W0), _), true), ( nonvar(W0) -> ( W0 = no_type_in_class(_, _) -> W = W0 ; W0 = no_member_type(T1, _), compound(T1), cpp_inst_prior(T1, W) ) ; true ), !.
+cpp_inst_own_arg(T) :- nb_current('$cpp_reg_open', [C|_]), ck_sub_term(S, T), compound(S), S = tmpl(_, As), ck_sub_term(X, As), X == C, !.
 cpp_inst_prior(T, fault(['type \'', A, '\' cannot be used prior to \'::\' because it has no members'])) :- ir_type_aka(T, A).
 cpp_inst_no_base(T, W) :- catch(cpp_inc_class(T, C), _, fail), !, ( C = undef(_) -> W = C ; C = fwd(X), W = incomplete_base(X) ).
 cpp_inst_no_base(T, final_base(X)) :- catch(cpp_class_of_type(T, X), _, fail), !, '$cpp_final'(X).

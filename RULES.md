@@ -26818,6 +26818,29 @@ in the first topic (The ccllib gate).
   __attribute__((cleanup))` and `jump enters a statement expression`. An object that its constructor makes, `R c;`, is
   initialized with no initializer written -- `goto x; R c; x:` built --, and a handler is a scope, which was
   cicilang's own word. Fixture `jumpnote1.cpp` (group196/J).
+- A TYPE NAME THAT NOTHING DECLARES IS SAID IN EACH PLACE OF AN ITEM, AND THE ITEM GOES ON (1.6.214;
+  [basic.lookup.unqual]; clang's ParseImplicitInt; `cpp_rc_unk/5`, `cpp_rc_unk_registry/2`, `cpp_rc_unk_said/3`): each
+  parameter, result, member, typedef, handler and closure's parameter of `struct S { nosuch a; nosuch2 *b; }` and
+  `int f(nosuch a, const nosuch2 &b)` has its `unknown type name` at its line and is an int from there on, its name one
+  whose uses say nothing; an alias-declaration's name is no type then, a typedef's an int; an object's initializer is
+  asked for its own names. The desugaring stopped at the first. In the program's C++ text the reader takes a name that
+  nothing declares for a type before `&` and `&&` at file scope, in a parameter and in a member, after a qualifier or a
+  storage word, before `*x;` in a block, before `(*fp)(` and as an enumeration's underlying type (`ccl_typedef_name/5`,
+  `ccl_unk_after/3`, `ccl_enum_base/3`): `void f(const nosuch &a)` was `syntax error: could not read this item`. A
+  braced value of such a name is the name's use (`ccl_primary_/5`). Fixtures `J/unktypes1.cpp`, `J/unktypes2.cpp`.
+  (1.6.214)
+- A TEMPLATE-ID AND A PATH THAT NOTHING DECLARES (1.6.214; [temp.names], [basic.lookup.qual]; `cpp_tid_unknown/3`,
+  `cpp_tmpl_nowhere/1`, `cpp_qual_fault/2`): `nosuch<int> a;` is `no template named 'nosuch'`, `n::y` of a namespace
+  that has it not `no member named 'y' in namespace 'n'`, a path's first part that is not there `use of undeclared
+  identifier`, and one that is an object or a function `'s' is not a class, namespace, or enumeration` with its
+  declaration. `std` is such a name where no header of the C++ library that opens its namespace is read
+  (`cpp_std_absent/0`; its `<stdio.h>` opens none). A definition out of such a scope is refused with nothing of it made
+  (`cpp_def_scope_fault/3`): `int nosuch::f() { ... }` was built with no word. A class registered over such a template
+  has an int there until its item's walk says the word (`cpp_type/2`). A statement that begins with
+  `P::N<args> x;` over such a path is an expression to clang (`cpp_tid_decl/3`): the path's word, the arguments' as
+  operands, `expected '(' for function-style cast or type construction` of a type's keyword, and `x` undeclared, there
+  and in each later use. Fixtures `J/unktmpl1.cpp`, `J/nostd1.cpp`, `J/nostd2.cpp`, `J/qualname1.cpp`, and
+  `J/tmplnames1.cpp`, the templates' names that the rule keeps. (1.6.214)
 - A NAME DECLARED AGAIN WHERE C++ HAS SCOPES OF ITS OWN (1.6.214; [basic.scope.block]/2, [stmt.pre]/5,
   [dcl.struct.bind]/1; `ccl_scd_binds/5`, `ccl_scd_clash/10`, `ccl_cond_redef/4`): a structured binding's names, `auto
   [h, h] = p;` and `int q; auto [q, r] = p;`, and `int s;` after one, `redefinition of 's' as different kind of

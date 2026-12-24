@@ -233,3 +233,12 @@ convfix|w|convfix2.c|-ferror-limit=0
 stmterrs|w|memberbase1.cpp|-ferror-limit=0
 stmterrs|w|ginitmember1.cpp|-ferror-limit=0
 tmplbody|w|tmplbody2.cpp|-ferror-limit=0
+unktypes|w|unktypes1.cpp|-ferror-limit=0
+unktypes|w|unktypes2.cpp|-ferror-limit=0
+unktypes|w|unktmpl1.cpp|-ferror-limit=0
+unktypes|r|tmplnames1.cpp|
+nostd|w|nostd1.cpp|-ferror-limit=0
+nostd|w|nostd2.cpp|-ferror-limit=0
+qualname|w|qualname1.cpp|-ferror-limit=0
+forstop|w|forstop1.cpp|-ferror-limit=0
+validkept|r|validkept1.cpp|
