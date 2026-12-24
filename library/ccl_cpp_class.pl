@@ -106,22 +106,26 @@ cpp_auto_waits(error(not_lowered(_), _), C, Ret0, Rec) :- cpp_auto_result(Ret0),
 %% destructor, an operator used as one, and a protected member's object type ([class.protected]). An unscoped enum's enumerators have
 %% its access, and a static member's value, a static function's and an enumerator named by its class are asked too (1.6.102: `A::s',
 %% `A::e1' of a private section built)
-cpp_note_access(K, C, Ms) :- nb_getval('$cpp_in_lib', no), atom(C), !, ( K == class -> A0 = private ; A0 = public ), cpp_note_access_(Ms, C, A0).
+cpp_note_access(K, C, Ms) :- nb_getval('$cpp_in_lib', no), atom(C), !, ( K == class -> A0 = private ; A0 = public ), nb_setval('$cpp_acc_label', no), cpp_note_access_(Ms, C, A0).
 cpp_note_access(_, _, _).
 cpp_note_access_([], _, _).
-cpp_note_access_([M|Ms], C, A0) :- ( M = access(A) -> A1 = A ; cpp_access_decl(M, C, A0), A1 = A0 ), cpp_note_access_(Ms, C, A1).
+cpp_note_access_([M|Ms], C, A0) :- ( M = access(A) -> A1 = A, nb_setval('$cpp_acc_label', yes) ; cpp_access_decl(M, C, A0), A1 = A0 ), cpp_note_access_(Ms, C, A1).
 cpp_access_decl(member(base(_, [S]), anon, _), C, A) :- ( S = struct(anon, Ns) ; S = union(anon, Ns) ), is_list(Ns), !, cpp_note_access_(Ns, C, A).   % an anonymous aggregate's members are the holder's, under the section's access
 cpp_access_decl(member(_, N, _), C, A) :- atom(N), !, cpp_acc_put(C, N, A).
+cpp_access_decl(method(L, _, _, operator('='), [P], _, B), C, A) :- !, cpp_acc_put(C, operator('='), A), cpp_sacc_put(C, assign, P, L, A, B).   % ... with its place (1.6.214, cpp_inacc/6)
 cpp_access_decl(method(_, _, _, M, _, _, _), C, A) :- ( atom(M) ; M = operator(Op), \+ Op = conv(_) ), !, cpp_acc_put(C, M, A).   % an OPERATOR by its name `operator(Op)' (0.127): `a < b' over a private operator< is refused
 cpp_access_decl(nested(base(_, [S])), C, A) :- cpp_nested_type_name(S, N), !, cpp_acc_put(C, N, A), ( S = enum(_, Es), is_list(Es) -> forall(( member(enumerator(E, _), Es), atom(E) ), cpp_acc_put(C, E, A)) ; true ).   % A NESTED TYPE'S NAME has the access it is declared under (0.127; [class.access]/4): `Outer::Secret' named outside
 cpp_access_decl(typedef(_, Vs), C, A) :- !, forall(( member(var(N, _, _), Vs), atom(N) ), cpp_acc_put(C, N, A)).   % ... a member typedef's and alias's too
 cpp_access_decl(method(_, _, _, _, _, _, _), _, _) :- !.
-cpp_access_decl(ctor(_, _, _, _, _), C, A) :- !, cpp_acc_put(C, '$ctor', A).
-cpp_access_decl(dtor(_, _, _), C, A) :- !, cpp_acc_put(C, '$dtor', A).
+cpp_access_decl(ctor(L, _, Ps, _, B), C, A) :- !, cpp_acc_put(C, '$ctor', A), cpp_sacc_put(C, ctors, Ps, L, A, B), ( Ps = [P|Ps1], cpp_params_no_args(Ps1) -> cpp_sacc_put(C, ctor, P, L, A, B) ; true ).
+cpp_access_decl(dtor(L, _, B), C, A) :- !, cpp_acc_put(C, '$dtor', A), cpp_sacc_put(C, dtor, none, L, A, B).
 cpp_access_decl(template(_, _, M), C, A) :- !, cpp_access_decl(M, C, A).
 cpp_access_decl(using(_, name(Q)), C, A) :- !, cpp_using_last(Q, N), ( atom(N), N \== C -> cpp_acc_put(C, N, A) ; true ).
 cpp_access_decl(friend(_, Fs), C, _) :- !, ( Fs == [] -> cpp_afriend_put(C, any) ; forall(member(F, Fs), cpp_note_friend(C, F)) ).
 cpp_access_decl(_, _, _).
+%% ... AND EACH SPECIAL MEMBER THAT IS NOT PUBLIC, with its place and clang++'s note of it (1.6.214): `'$cpp_sacc'(Class, What, Param, Line-Note, Access)', What `ctors' with the parameters, `ctor' of one parameter,
+%% `assign' and `dtor', which a class that holds one or derives from one asks (cpp_inacc/6)
+cpp_sacc_put(C, W, P, L, A, B) :- ( A == (public) -> true ; ccl_deleted_body(B, _) -> true ; ( nb_getval('$cpp_acc_label', yes) -> I = '' ; I = 'implicitly ' ), atomic_list_concat([I, 'declared ', A, ' here'], N), assertz('$cpp_sacc'(C, W, P, L-N, A)) ).
 cpp_nested_type_name(class(_, N, _, _), N) :- atom(N), N \== anon.
 cpp_nested_type_name(struct(N, _), N) :- atom(N), N \== anon.
 cpp_nested_type_name(union(N, _), N) :- atom(N), N \== anon.
@@ -305,7 +309,7 @@ cpp_register_class__(K, L, C, Bases, Ms00) :-                                   
     ( member(cppattr(What, At), Ms00), \+ '$cpp_attr'(C, What, At), assertz('$cpp_attr'(C, What, At)), fail ; true ),   % its attributes and its members' (1.6.196, ir_type_nodiscard/2)
     ( memberchk(abi_tag(Ts), Ms00), \+ '$cpp_abi_tag'(C, _) -> assertz('$cpp_abi_tag'(C, Ts)) ; true ),   % its ABI tags (0.236), which the mangler spells
     cpp_inherit_ctors(L, Bases, Ms00, Ms01i), cpp_mark_inherited(Ms00, Ms01i, Ms01), cpp_inherit_methods(L, C, Bases, Ms01, Ms0),
-    ( cpp_norm_members(Ms0, Bases, Ms) -> true ; cpp_refuse(L, members_not_normalized(C)) ),
+    cpp_note_cmp_parts(C, Bases, Ms0), ( cpp_norm_members(Ms0, Bases, Ms) -> true ; cpp_refuse(L, members_not_normalized(C)) ),
     %% `C() = default;' IS the implicit default constructor, and declaring it keeps the class default-constructible
     %% where its other constructors would have suppressed it -- libc++'s `union __rep' writes it beside three others,
     %% and a member of that type had nothing to construct with (member_not_constructed).
@@ -352,8 +356,7 @@ cpp_note_specials(C, Ms) :- retractall('$cpp_sdecl'(C, _, _, _)), retractall('$c
     retractall('$cpp_udecl_ctor'(C)), ( ( memberchk(ctor(_, _, _, _, _), Ms) ; memberchk(template(_, _, ctor(_, _, _, _, _)), Ms) ) -> assertz('$cpp_udecl_ctor'(C)) ; true ),   % ... AND WHETHER IT DECLARES A CONSTRUCTOR (1.6.55; [class.default.ctor]/1): an inherited one is the base's, a deleted or a defaulted one the class's
     forall(( member(M, Ms), cpp_special_decl(M, What, P, Body) ), assertz('$cpp_sdecl'(C, What, P, Body))),
     forall(( member(ctor(_, _, Ps, _, B), Ms), ccl_deleted_body(B, _) ), assertz('$cpp_dctor'(C, Ps))),
-    retractall('$cpp_sdecl_line'(C, _, _, _)), forall(( member(M8, Ms), cpp_special_decl(M8, W8, P8, _), M8 =.. [_, L8|_], integer(L8) ), assertz('$cpp_sdecl_line'(C, W8, P8, L8))),
-    ( member(ctor(L0, _, [], _, default), Ms), integer(L0) -> assertz('$cpp_sdecl_line'(C, ctor0, none, L0)) ; true ),   % ... and the line of `C() = default'
+    retractall('$cpp_sdecl_line'(C, _, _, _)), forall(( member(M8, Ms), ( M8 = ctor(_, _, [], _, default) -> W8 = ctor0, P8 = none ; cpp_special_decl(M8, W8, P8, _) ), M8 =.. [_, L8|_], integer(L8) ), assertz('$cpp_sdecl_line'(C, W8, P8, L8))),   % ... `C() = default' among them, ctor0
     retractall('$cpp_del_line'(C, _, _, _)), forall(( member(M9, Ms), cpp_del_lined(M9, N9, Ps9, L9), integer(L9) ), assertz('$cpp_del_line'(C, N9, Ps9, L9))),
     forall(( member(M, Ms), cpp_deleted_member(M, N, Qs, Ps, Why) ), assertz('$cpp_mem_del'(C, N, Qs, Ps, Why))).
 cpp_special_decl(ctor(_, _, [P|Ps], _, B), ctor, P, K) :- forall(member(Q, Ps), Q = param(_, _, _)), cpp_body_kind(B, K).
@@ -620,7 +623,7 @@ cpp_note_nested_enum(N) :- ( '$cpp_nenum'(N) -> true ; assertz('$cpp_nenum'(N)) 
 %% instantiate templates, whose bodies call vector's members, whose bodies name `_ConstructTransaction' -- all before
 %% cpp_nested_classes, which comes last so a nested class's own members see the enclosing one registered. So the name
 %% is recorded when the TYPE is (cpp_nested_names) and the class is registered on the first ask, once ('$cpp_nesting').
-cpp_nested_ready(Name) :- '$cpp_nested'(Name, L, C, N, M), \+ ( nb_getval('$cpp_nesting', Ns), memberchk(Name, Ns) ), !,
+cpp_nested_ready(Name) :- '$cpp_nested'(Name, L, C, N, M), \+ ( M = nested(base(Q0, _)), memberchk('$after', Q0), \+ '$cpp_cls'(C, _) ), \+ ( nb_getval('$cpp_nesting', Ns), memberchk(Name, Ns) ), !,
     nb_getval('$cpp_nesting', Ns0), nb_setval('$cpp_nesting', [Name|Ns0]),
     cpp_nested_name(M, N, NMs), NMs \== none,
     (   catch(cpp_nested_class(L, C, N, NMs, M), E, ( nb_setval('$cpp_nesting', Ns0), throw(E) ))   % IN PROGRESS while it registers, and no longer after: a registration a candidate's check abandons must not leave the name marked, or every later ask fails silently (0.69's rule)

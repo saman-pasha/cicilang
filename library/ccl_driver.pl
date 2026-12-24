@@ -2930,6 +2930,8 @@ dr_value_text(distinct_ptr_compare(A, B), ['comparison of distinct pointer types
 dr_value_text(void_ptr_arith, ['arithmetic on a pointer to void']).
 dr_value_text(void_ptrs_arith, ['arithmetic on pointers to void']).
 dr_value_text(fn_ptr_arith(F), ['arithmetic on a pointer to the function type ''', F, '''']).
+dr_value_text(part_access(Part, P, A, K), [W, S, ''' has ', A, ' ', K]) :- ( Part = base(_) -> W = 'base class ''' ; W = 'field of type ''' ), dr_class_spelled(P, S).   % a part whose special member its holder cannot reach (1.6.214, cpp_ctor_part_inacc/6)
+dr_value_text(defaulted_fn(T), [T]).   % a function defaulted where it is not to be (1.6.214, cpp_ool_default/2)
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
 dr_value_text(ambiguous_object(S), ['call to object of type ''', S, ''' is ambiguous']).   % (1.6.196, cpp_refuse_tied/3)
 dr_value_text(ambiguous_operator(Op, [A]), ['use of overloaded operator ''', Op, ''' is ambiguous (with operand type ''', A, ''')']).
@@ -4774,6 +4776,7 @@ dr_word_joined([R|Rs], P, O, N, [J, R|Xs]) :- ( dr_ends_id(P, last) -> J = O ; d
 dr_ends_id(A, W) :- atom_codes(A, Cs), Cs \== [], ( W == last -> last(Cs, C) ; Cs = [C|_] ), dr_ident_code(C).
 dr_warn_note(noproto_decl(note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).
 dr_warn_note(held(X), F, L) :- !, dr_warn_note(X, F, L).
+dr_warn_note(defaulted(_, Ns), F, L) :- !, dr_eval_notes(Ns, F), dr_note_line(F, L, ['replace ''default'' with ''delete''']).   % (1.6.214)
 dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(Nt, Ns), ( Nt = n(NL, W) -> dr_note_line(F, NL, [W]), ( sub_atom(W, 0, _, _, 'from \'diagnose_if\''), catch(dr_diagif_macro(F, NL, MN), _, fail) -> dr_mnote_one(MN) ; true ) ; Nt = n(NF, NL, W), dr_note_line(NF, NL, [W]) )).   % 1.6.196 (ir_say/2)
 dr_warn_note(undeclared_lib(N), F, L) :- !, dr_lib_fn(N, _, H), dr_note_line(F, L, ['include the header <', H, '> or explicitly provide a declaration for \'', N, '\'']).   % 1.6.170
 dr_warn_note(knr_promoted(_, _, _, _, _, at(L)), F, _) :- !, dr_note_line(F, L, ['previous declaration is here']).   % 1.6.196
@@ -6986,6 +6989,7 @@ dr_warn_words(va_start_last, 'second argument to \'va_start\' is not the last no
 dr_warn_words(va_start_promotes(_, _), 'passing an object that undergoes default argument promotion to \'va_start\' has undefined behavior', ' [-Wvarargs]') :- !.
 dr_warn_words(packed_addr(N, Tag), M, ' [-Waddress-of-packed-member]') :- !, atomic_list_concat(['taking address of packed member \'', N, '\' of class or structure \'', Tag, '\' may result in an unaligned pointer value'], M).   % 1.6.196, ir_packed_addr/3
 dr_warn_words(range_cmp(K, S, R), M, ' [-Wtautological-constant-out-of-range-compare]') :- !, atomic_list_concat(['result of comparison of constant ', K, ' with expression of type \'', S, '\' is always ', R], M).   % 1.6.107
+dr_warn_words(defaulted(K, _), W, ' [-Wdefaulted-function-deleted]') :- !, memberchk(K-S, [default-'default constructor', copy-'copy constructor', move-'move constructor', assign-'copy assignment operator', massign-'move assignment operator', dtor-destructor]), atomic_list_concat(['explicitly defaulted ', S, ' is implicitly deleted'], W).   % (1.6.214, cpp_defaulted_check/1)
 dr_warn_words(typeid_effects, 'expression with side effects will be evaluated despite being used as an operand to ''typeid''', ' [-Wpotentially-evaluated-expression]') :- !.   % (1.6.214, cpp_expr/3's typeid)
 dr_warn_words(closure_true, 'address of lambda function pointer conversion operator will always evaluate to ''true''', ' [-Wpointer-bool-conversion]') :- !.   % C++: a closure as a truth value (1.6.196, cpp_conv_to/4)
 dr_warn_words(ptr_bool(address, N), M, ' [-Wpointer-bool-conversion]') :- !, atomic_list_concat(['address of \'', N, '\' will always evaluate to \'true\''], M).   % an object's address (1.6.107's mend)

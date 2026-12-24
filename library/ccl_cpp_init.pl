@@ -1090,7 +1090,7 @@ cpp_nv_twin(C, F, Goal, F2, [F, F3|Fs], Fs) :- cpp_has_nv_form(C), F = function(
 cpp_nv_twin(_, F, _, _, [F|Fs], Fs).
 cpp_nv_body(C) :- nb_current('$cpp_nv', X), X == C.
 cpp_dtor_fn(L, C, Body, F) :-
-    cpp_dtor_name(C, Body, Name), cpp_this_type(C, [], [dying], ThisT), cpp_vtt_params(C, [param(ThisT, this)], Params),
+    ( Body == none -> true ; cpp_dtor_parts_check(L, C) ), cpp_dtor_name(C, Body, Name), cpp_this_type(C, [], [dying], ThisT), cpp_vtt_params(C, [param(ThisT, this)], Params),
     (   Body == none -> F = declaration(L, none, base([], [void]), [var(Name, fn(base([], [void]), Params, false), none)])
     ;   cpp_with_fsig(fsig(dtor, C, C, none, [], false, [], none), ( cpp_dtor_body(L, C, Body, Body0), cpp_method_body(C, Params, Body0, Body1) )), F = function(L, none, base([], [void]), Name, Params, false, Body1) ).
 %% a destructor the library ships is declared twice (0.252): its complete-object form, and its base-object form, `D2', which
@@ -1290,14 +1290,27 @@ cpp_ctor_parts_check(L, C, B, Inits) :-
     ;   true ).
 cpp_ctor_part_fault(C, B, Inits, W) :- cpp_direct_bases(C, Bs), member(Base, Bs), atom(Base), cpp_base_named(C, Base, B, Inits, Named),
     (   Named \== args, cpp_default_fault(Base, F) -> cpp_part_fault_words(F, Named, base(C, Base), W)
-    ;   cpp_dtor_fault(Base, _) -> cpp_del_dtor(Base), W = deleted_use ), !.
+    ;   cpp_dtor_fault(Base, _) -> cpp_del_dtor(Base), W = deleted_use
+    ;   cpp_ctor_part_inacc(C, base(Base), Base, Named, Inits, W) -> true ), !.
 cpp_ctor_part_fault(C, _, Inits, W) :- cpp_class(C, cls(_, Data, _, _, Defaults, _)), member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'),
     ( memberchk(init(N, As), Inits) -> ( As == [] -> Named = empty ; Named = args ) ; memberchk(N-_, Defaults) -> Named = args ; Named = no ),
     (   Named == no, cpp_part_default_gone(MT, N, ref(_)) -> cpp_noted(ctor_init_ref(C, N), [n(member(C, N), ['declared here'])], W)
     ;   Named == no, cpp_part_default_gone(MT, N, const(_)) -> cpp_noted(ctor_init_const(C, N), [n(member(C, N), ['declared here'])], W)
     ;   Named \== args, cpp_part_class(MT, MC), cpp_default_fault(MC, F) -> cpp_part_fault_words(F, Named, member(C, N, MC), W)
     ;   Named == no, cpp_part_class(MT, MC), cpp_lib_default_none(MC) -> cpp_noted(ctor_init_member(C, N), [n(member(C, N), ['member is declared here'])], W)   % ... a library class's that no constructor of it makes with no argument (1.6.157)
-    ;   cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> cpp_del_dtor(MC), W = deleted_use ), !.
+    ;   cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> cpp_del_dtor(MC), W = deleted_use
+    ;   cpp_part_class(MT, MC), cpp_ctor_part_inacc(C, field(N), MC, Named, Inits, W) -> true ), !.
+%% ... AND A PART WHOSE CONSTRUCTOR OR DESTRUCTOR THE CLASS CANNOT REACH (1.6.214; [class.access]/6): `field of type 'D' has private default constructor' and `base class 'C' has private copy
+%% constructor' at the constructor's line, by the function that the initializer chooses, with `declared private here'; a user's destructor asks its parts' destructors
+cpp_ctor_part_inacc(C, Part, P, Named, Inits, W) :- once('$cpp_sacc'(_, _, _, _, _)),
+    (   Named == args -> Part =.. [_, N], ( memberchk(init(N, As), Inits) -> true ; Part = base(_), cpp_alias_base_init(C, P, Inits, As) ), length(As, Len),
+        ( As = [A], catch(cpp_class_of_type_of(A, D), _, fail), cpp_class_fits(D, P) -> ( cpp_arg_lvalue(A) -> K = copy ; K = move ) ; K = args(Len), \+ ( cpp_class(P, cls(_, _, Ms, _, _, _)), member(ctor(L1, _, Ps1, _, _), Ms), cpp_arity_fits(Ps1, Len), \+ '$cpp_sacc'(P, ctors, _, L1-_, _) ), \+ '$cpp_mt'(P, ctor, _, _) )
+    ;   K = default ),
+    cpp_inacc_words(C, K, Part, P, W), !.
+cpp_ctor_part_inacc(C, Part, P, _, _, W) :- cpp_inacc_words(C, dtor, Part, P, W).
+cpp_inacc_words(C, K, Part, P, W) :- cpp_inacc(C, K, Part, P, L-N, A), cpp_special_words(K, KW), cpp_noted(part_access(Part, P, A, KW), [n(in(P, L), [N])], W).
+cpp_dtor_parts_check(L, C) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ '$cpp_union'(C), nb_setval('$cpp_line', L), cpp_gone_part(C, _, Part, T, _), cpp_part_class(T, P), ( catch(cpp_dtor_fault(P, _), _, fail) -> cpp_del_dtor(P), W = deleted_use ; cpp_inacc_words(C, dtor, Part, P, W) ), !, cpp_refuse(L, W).
+cpp_dtor_parts_check(_, _).
 %% A MEMBER OF A LIBRARY CLASS WITH NO DEFAULT CONSTRUCTOR ([class.base.init]/9, [class.default.ctor]; 1.6.157): a constructor of the
 %% program's class that names no initializer of it, `struct W { std::reference_wrapper<int> r; W() {} };', is clang++'s `constructor
 %% for 'W' must explicitly initialize the member 'r' which does not have a default constructor'. It was `not lowered yet:

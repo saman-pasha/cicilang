@@ -271,7 +271,7 @@ cpp_sdecl_param(assign, P, C, ref) :- ( P = param(T0, _) ; P = param(T0, _, _) )
 cpp_parts_copyable(C, K) :- '$cpp_cpok'(C, K, V), !, V == yes.
 cpp_parts_copyable(C, K) :- cpp_class_l(C, cls(_, Data, _, _, _)), !, ( cpp_direct_bases(C, Bs) -> true ; Bs = [] ),
     (   forall(member(B, Bs), cpp_special_there(B, K)), forall(( member(member(MT, N, _), Data), \+ sub_atom(N, 0, 1, _, '$') ), cpp_part_copyable(MT, K)),
-        \+ cpp_union_untrivial(C, Data)
+        \+ cpp_union_untrivial(C, Data), \+ cpp_inacc_copies(C, K)
     ->  V = yes ; V = no ), assertz('$cpp_cpok'(C, K, V)), V == yes.
 cpp_parts_copyable(_, _).
 cpp_part_copyable(T0, K) :- catch(ccl_resolve_type(T0, T), _, fail), !, ( T = arr(_, E) -> cpp_part_copyable(E, K) ; T = rref(_, _) -> K \== copy ; cpp_class_of_type(T, D) -> cpp_special_there(D, K) ; true ).   % a member of rvalue reference type deletes the copy ([class.copy.ctor]/10.4; 1.6.134): `A3 o(m);' over `int &&rr;' copied the reference, where clang++ says `call to implicitly-deleted copy constructor of 'A3''; the move binds it
@@ -326,7 +326,7 @@ cpp_move_assign_kind(C, K) :-
 cpp_parts_assignable(C, K) :- '$cpp_aspok'(C, K, V), !, V == yes.
 cpp_parts_assignable(C, K) :- cpp_class_l(C, cls(_, Data, _, _, _)), !, ( cpp_direct_bases(C, Bs) -> true ; Bs = [] ),
     (   forall(member(B, Bs), cpp_assign_special(B, K)), forall(( member(member(MT, N, _), Data), \+ sub_atom(N, 0, 1, _, '$') ), cpp_part_assignable(MT, K)),
-        \+ cpp_union_untrivial(C, Data)
+        \+ cpp_union_untrivial(C, Data), \+ ( ( K == copy -> K1 = assign ; K1 = massign ), cpp_inacc_part(C, K1, _) )
     ->  V = yes ; V = no ), assertz('$cpp_aspok'(C, K, V)), V == yes.
 cpp_parts_assignable(_, _).
 cpp_part_assignable(T0, K) :- catch(ccl_resolve_type(T0, T), _, fail), !,
