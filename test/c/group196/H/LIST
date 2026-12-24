@@ -263,3 +263,5 @@ anyptr|e|anyptr1.c|
 anyptr|f|anyptr_bad1.c|
 anyptr|f|anyptr_bad2.c|
 anyptr|f|anyptr_bad3.c|
+tempghost|r|tempghost1.cpp|
+tempghost|r|tempghost2.cpp|

@@ -13,7 +13,7 @@ cpp_stmt(Ctx, S, Out) :-
     ( compound(S), arg(1, S, SL), integer(SL), SL > 0 -> nb_setval('$cpp_line', SL) ; true ),   % the line a refusal made inside the statement's expressions is reported at (0.117; the access control)
     ccl_global('$cpp_temps', Outer, none), nb_setval('$cpp_temps', []),
     (   catch(cpp_stmt_(Ctx, S, S1), E, (nb_setval('$cpp_temps', Outer), throw(E)))
-    ->  nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', Outer), cpp_consteval_values(S, S1)
+    ->  nb_getval('$cpp_temps', Ts0), nb_setval('$cpp_temps', Outer), cpp_consteval_values(S, S1), cpp_temps_named(Ts0, S1, Ts)
     ;   nb_setval('$cpp_temps', Outer), fail ),
     ( Ts == [] -> Out = S1 ; cpp_cond_flags(Ts, S1, S2, Ts1), cpp_temps_built_order(Ts1, S2, Ts2), cpp_temp_scope(S, Ts2, S2, Out) ),   % EVERY TEMPORARY FLAGGED WHERE IT IS BUILT (0.207), as a conditional operand's (cpp_cond_branch/4): its destruction asks the flag, on unwinding too, and comes in the reverse of the order they were built
     ( ccl_global('$cpp_in_lib', no, no) -> cpp_trace(stmt_out(Out)) ; true ).   % under the trace, the program's own statements as they come out
@@ -47,6 +47,11 @@ cpp_ids_preorder(T, R0, R) :- compound(T), !, T =.. [_|As], cpp_ids_preorder_lis
 cpp_ids_preorder(_, R, R).
 cpp_ids_preorder_list([], R, R).
 cpp_ids_preorder_list([A|As], R0, R) :- cpp_ids_preorder(A, R0, R1), cpp_ids_preorder_list(As, R1, R).
+%% A TEMPORARY THAT THE WALKED CODE DOES NOT NAME IS NONE OF ITS OWN (1.6.214): a walk whose result was thrown away -- a call's
+%% argument typed, a constant tried -- registered it. `std::strlen((s + "x").c_str())' over a std::string destroyed eight such
+%% objects that nothing had made, by the bytes that stood there: `free(): invalid pointer', built with no word
+cpp_temps_named([], _, []) :- !.
+cpp_temps_named(Ts0, S, Ts) :- cpp_ids_preorder(S, Ns, []), findall(T, ( member(T, Ts0), T = tmp(N, _, _), memberchk(N, Ns) ), Ts).
 cpp_temp_end(tmp(N, T, flag(F, D)), if(0, id(F), block([expr(0, assign('=', id(F), int(0)))|Ss]), none)) :- !, cpp_temp_dtor(tmp(N, T, D), S), ( S = block(Ss) -> true ; Ss = [S] ).
 cpp_temp_end(X, C) :- cpp_temp_dtor(X, C).
 cpp_temp_decls(Ts, Ds) :- findall(D, ( member(tmp(N, T, Dt), Ts), ( D = declaration(0, none, T, [var(N, T, none)]) ; nonvar(Dt), Dt = flag(F, _), D = declaration(0, none, base([], [int]), [var(F, base([], [int]), int(0))]) ) ), Ds).   % a flagged temporary's flag declared 0 beside it (cpp_cond_branch, 0.201)
@@ -105,7 +110,7 @@ cpp_expr_once(Ctx, L, E, E1) :- cpp_expr_temps(Ctx, '$dropped'(E), E0, Ts), ( Ts
 cpp_cond_once(Ctx, L, E, E1) :- cpp_expr_temps(Ctx, E, E0, Ts), cpp_cond_bool(E0, Eb), ( Ts == [] -> E1 = Eb ; cpp_temps_around(L, Ts, Eb, value, E1) ).
 cpp_expr_temps(Ctx, E, E0, Ts) :- nb_getval('$cpp_temps', B), nb_setval('$cpp_temps', []),
     (   catch(cpp_full_expr(Ctx, E, E0), X, (nb_setval('$cpp_temps', B), throw(X)))
-    ->  nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', B)
+    ->  nb_getval('$cpp_temps', Ts0), nb_setval('$cpp_temps', B), cpp_temps_named(Ts0, E0, Ts)
     ;   nb_setval('$cpp_temps', B), fail ).
 cpp_temps_around(L, Ts, E0, How, stmt_expr(block(Ss))) :-
     reverse(Ts, Order), cpp_temp_decls(Order, Ds), findall(C, (member(X, Ts), cpp_temp_dtor(X, C)), Cs),

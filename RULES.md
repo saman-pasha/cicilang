@@ -9497,6 +9497,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   register's order is the desugaring's -- a by-value argument's copy is registered by the argument pass after the
   temporaries its later arguments made, and `both(x, T(3), 4)` destroyed the copy of x first, where clang destroys
   `T(3)` first (`anonparam.cpp`). `tempunwind.cpp`, `byvalorder.cpp`.
+- A STATEMENT DESTROYS THE TEMPORARIES THAT ITS WALKED CODE NAMES, AND NO OTHER (1.6.214; [class.temporary]/4;
+  `cpp_temps_named/3`, at `cpp_stmt/3`'s end and in `cpp_expr_temps/4`): a call's argument is walked again where a type
+  or a constant is asked of it, and a walk whose result is thrown away left its temporaries registered. `int n =
+  (int)std::strlen((s + "x").c_str());` over a std::string made one object and destroyed nine, eight of them bytes that
+  nothing had written: `free(): invalid pointer`, built with no word by every version up to 1.6.214.
+  `test/c/group196/H/tempghost1.cpp` and `tempghost2.cpp`, whose class counts its objects. (1.6.214)
 - A CONDITIONAL OF TWO PRVALUES OF THE CLASS IS ELIDED ARM BY ARM ([class.copy.elision]/1, [expr.cond]/7; 0.201;
   `cpp_temp_elide/2`'s `cond` clause over `cpp_elidable_arm/1`, the lowering's `ir_init/3` and `ir_arg_in_place/4` of a
   conditional over `ir_init_in_place/2`): `T x = c ? T(1) : T(2);` -- the object built in place by the arm taken, where it
@@ -13201,15 +13207,15 @@ is in `test/cpp/run/`.
 - A BRACED MEM-INITIALIZER, AND A REFERENCE BOUND TO A BRACED LIST (1.6.214; [over.match.list]/1.1, [class.base.init]/7,
   [dcl.init.list]/3.9, /3.10; `cpp_braced_args/3`, `cpp_il_inits/3`, `cpp_il_ctor_for/3`, `cpp_ref_braced/3`): `struct A
   { std::vector<int> w; A() : w{3} {} };` made three zeros where clang++ makes one 3, and `v{1, 2}` one 2, a base's and
-  a delegating `L{1, 2}` too. The reader marks the braces, `'$braced'(X)` of one item and `'$bracedl'(Xs)` of more, and
-  where an initializer-list constructor of the member's, the base's or the class's own takes the items their list is the
-  one argument; an item that no constructor of the element takes leaves that constructor no candidate. Outside a
-  statement's walk a list of objects waits for one, `compound_lit(initializer_list<T>, init('$il'(T, Items)))`, which
-  `cpp_expr/3` builds: a default member initializer's `std::vector<S> v{1, 2};` was `no matching constructor for
-  initialization of 'S'`. A reference to a list of one item of its own type is that item, and any other is a temporary
-  of the referent: `const L &r = {5};` over a class with an initializer-list constructor called the one over an int, and
-  `const K &k = {1, 2};` was refused; a non-const lvalue reference is clang++'s error. `test/c/group196/H/memlist1.cpp`
-  to `memlist3.cpp`, `reflist1.cpp`, `reflist2.cpp`, `reflist_bad1.cpp`, `reflist_bad2.cpp`. (1.6.214)
+  a delegating `L{1, 2}` too. The reader marks the braces at the list's first item, `'$braced'(X)`, and where an
+  initializer-list constructor of the member's, the base's or the class's own takes the items their list is the one
+  argument; an item that no constructor of the element takes leaves that constructor no candidate. Outside a statement's
+  walk a list of objects waits for one, `compound_lit(initializer_list<T>, init('$il'(T, Items)))`, which `cpp_expr/3`
+  builds: a default member initializer's `std::vector<S> v{1, 2};` was `no matching constructor for initialization of
+  'S'`. A reference to a list of one item of its own type is that item, and any other is a temporary of the referent:
+  `const L &r = {5};` over a class with an initializer-list constructor called the one over an int, and `const K &k =
+  {1, 2};` was refused; a non-const lvalue reference is clang++'s error. `test/c/group196/H/memlist1.cpp` to
+  `memlist3.cpp`, `reflist1.cpp`, `reflist2.cpp`, `reflist_bad1.cpp`, `reflist_bad2.cpp`. (1.6.214)
 - A non-const member is no candidate on a const object ([over.match.funcs]/5; `cpp_const_viable/1` in `cpp_method`): a
   static member, one with an explicit object parameter and a closure's `operator()` (const unless `mutable`, which
   is not marked) excepted. Why: it was only scored lower, so `range<const transform_view<filter_view<...>>>` held
@@ -29047,12 +29053,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   key, so what one of them holds is what all of them hold; a free library function stores by its template's name, the
   swaps, fills, copies, generators and transforms of `<algorithm>`, `<utility>` and `std::ranges`, and any other stores
   nothing; a slot reached through a reference whose type the walk does not know is checked for a local's address only; a
-  lookup is known by its member's name, and another non-const member's argument counts as stored. The address of a
-  container's element that is itself a pointer, `int **e = &v[0];` over a vector of pointers, borrows nothing, so a read
-  of `e` after a push that moves the elements, and a local's address stored through it, are built.
-- A `std::pmr::polymorphic_allocator`'s block and a `memory_resource`'s are borrows of the object that hands them out,
-  as any library member's plain pointer result is (`ck_borrows_from`, 0.91, 0.117): only `std::allocator`'s and
-  `allocator_traits`' blocks are the program's own since 0.238 (the safe part's topic).
+  lookup is known by its member's name, and another non-const member's argument counts as stored.
 - The defer rule (0.237, the safe part's topic) asks of the owners a function holds: the own fields of the object a
   constructor builds are the object's, so a constructor's body that throws after it set one leaks it, as a raw pointer
   member does in C++ (a member with a destructor is C++'s remedy, and a defer would free the field on the normal path
