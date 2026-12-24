@@ -1678,7 +1678,6 @@ cpp_explicit_member_def(L, Tm, M, T) :- ( catch(cpp_type(base([], [typedef(Tm)])
     ;   catch('$cpp_clsl'(C, cls(_, _, Ss, _, _)), _, fail), memberchk(M-_, Ss) -> cpp_use_static(C, M), ( catch(cpp_static_member(C, M, GN), _, fail) -> cpp_explicit_def_note(L, GN) ; true )
     ;   cpp_refuse(L, explicit_instantiation) ).
 %% ... an explicit specialization's: the member of the instance that the definition's line and its key name, made and external
-cpp_spec_member_def(L, _, _) :- nb_current('$ccl_soft', Es), member(error(refusal(_, here(_, L0)), _), Es), L0 == L, !.   % the read said its fault (ccl_ool_full_member/4)
 cpp_spec_member_def(L, Tm, Member) :- cpp_member_shape(Member, K0, _, _), ( K0 = nested_member(NN, K) -> Tn = scoped([Tm], NN) ; K0 = K, Tn = Tm ),
     catch(cpp_type(base([], [typedef(Tn)]), T), error(not_lowered(_), _), fail), cpp_class_of_type(T, C), cpp_class(C, cls(_, _, Ms, _, _, _)), !,
     (   K = static_def(SN) -> cpp_use_static(C, SN), ( catch(cpp_static_member(C, SN, GN), _, fail) -> cpp_strong_note([], GN) ; true )

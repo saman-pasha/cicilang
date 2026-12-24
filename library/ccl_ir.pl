@@ -5980,8 +5980,7 @@ ir_ginit_conv_cx(T, Init) :- ir_ginit_conv(T, Init).
 %% elided member's items taken from the list (ir_ginit_rec/4); a character array's own list (not an elided one) says no word of a
 %% value that the character's width holds signed or unsigned (ir_char_item_ok/2)
 ir_ginit_cv(T1, Init, Eli) :-
-    (   Init = init([item([], S)|_]), catch(ir_char_array_lit(T1, S), _, fail) -> true
-    ;   Init = init(Items), catch(ccl_resolve_type(T1, arr(_, E)), _, fail)
+    (   Init = init(Items), catch(ccl_resolve_type(T1, arr(_, E)), _, fail)
     ->  ir_ginit_places(Items, 0, 0, Ps0), msort(Ps0, Ps), reverse(Ps, RI), forall(( member(p(_, _, X), RI), \+ ( Eli == no, X \= init(_), ir_char_item_ok(E, X) ) ), ir_ginit_cv(E, X, no))
     ;   Init = init(Items), catch(ccl_resolve_type(T1, R), _, fail), R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ), catch(ccl_members_of(R, Ms), _, fail)
     ->  ir_ginit_rec(Items, Ms, 0, Ps0), msort(Ps0, Ps), reverse(Ps, RPs), forall(member(p(_, _, MT, X, E1), RPs), ir_ginit_cv(MT, X, E1))

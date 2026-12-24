@@ -11491,8 +11491,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - CONSTRUCTORS INHERITED ([namespace.udecl], [class.qual]/2; 1.6.214): `using B::B;` in `template <class B> struct Loud : B` over its own parameter names the constructors of the class that B
   is bound to (`cpp_subst/3`'s clause of `'$inherit'`), a pack's `using B::B...;` each base's, and a class of SEVERAL bases inherits each that a using-declaration names, the other
   bases made by their default constructors (`cpp_inherit_ctors/4`); a class of one base alone inherited, and only by the base's own name: `D d(3);` of `struct D : A, M { using A::A; };` was
-  `no matching constructor for initialization of 'D'`. The implicit default constructor of a class is none where a LATER base has none (`cpp_implicit_ctor_needed/1`). The lists' topics
-  `inhparam`, `inhmulti`. (1.6.214)
+  `no matching constructor for initialization of 'D'`. The implicit default constructor of a class is none where a LATER base has none (`cpp_implicit_ctor_needed/1`), and a base's default constructor is not
+  inherited beside the class's own. The lists' topics `inhparam`, `inhmulti`, and `inhctor1.cpp`, `inhctor2.cpp` of `test/c/group196/E`. (1.6.214)
 - AN AGGREGATE OVER A BASE THAT CONSTRUCTS IS MADE PART BY PART ([dcl.init.aggr]/5; 1.6.214; `cpp_agg_member_constructs/1`): `L l{ 5 };` of `struct L : A { int k = 9; };` over an A of `A(int)`
   alone left k zero, its default member initializer never run, a wrong value with no word; a declaration, an item, an argument, a global, a new-expression and a return's braces. The
   lists' topic `agbase`. (1.6.214)
@@ -13070,11 +13070,6 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   word; one whose default is no parameter's, `class = void`, was right since 0.68. A function's explicit specialization
   that gives fewer arguments is that of the defaults for the rest where no parameter deduces them (`cpp_fspec_rest/3`):
   `template <> int f<int>()` was f<int, char>'s body too. Fixture `specdflt1.cpp` of `test/c/group196/E`. (1.6.214)
-- INHERITED CONSTRUCTORS THROUGH A PARAMETER AND OF SEVERAL BASES (1.6.214; [class.qual]/2.2, [namespace.udecl]/3;
-  `cpp_ctor_usings/3`, `cpp_inherit_ctors/4`): `using B::B;` of `template <class B> struct Der : B` names the
-  constructors of the instance's base whatever its name is, and `struct D : A, B { using A::A; using B::B; };` inherits
-  each base's; both had `no matching constructor`. A base's default constructor is not inherited beside the class's own.
-  Fixtures `inhctor1.cpp`, `inhctor2.cpp`. (1.6.214)
 - A MEMBER CLASS TEMPLATE'S INSTANCE IS LOOKED UP THROUGH ITS CLASS WHEREVER ITS TYPE STANDS AS WRITTEN (1.6.214;
   [temp.names]/1, [basic.lookup.qual]; `cpp_class_of_type_/2`): `int f(Out::In<int> x)` called with an object, a result
   or a braced list, and `Out::In<int> b{a};`, asked the template of the bare name, `template_without_body('In')`, in

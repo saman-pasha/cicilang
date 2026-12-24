@@ -971,7 +971,7 @@ cpp_subst(base(Q, [typedef(P)]), B, T) :- memberchk(P-A, B), !, ( A == '$later' 
 %% path's last, so it names the constructors of the class that B is bound to; it stayed `B', no name of that class, and `Loud<Root> l(4);' was
 %% `no matching constructor for initialization of 'Loud<Root>'' in every version
 cpp_subst(using(L, name(scoped(Path0, N))), B, using(L, name(scoped(Path, '$inherit')))) :- atom(N), last(Path0, N), memberchk(N-A, B), cpp_is_type(A), !, cpp_subst(scoped(Path0, '$inherit'), B, scoped(Path, _)).
-cpp_subst(sizeof(id(P)), B, sizeof_type(A1)) :- memberchk(P-A, B), cpp_is_type(A), !, ccl_sized_type(A, A1).
+cpp_subst(sizeof(id(P)), B, sizeof_type(A)) :- memberchk(P-A, B), cpp_is_type(A), !.
 cpp_subst(sizeof_type(base(_, [typedef(P)])), B, sizeof_type(A1)) :- atom(P), memberchk(P-A, B), cpp_is_type(A), !, ccl_sized_type(A, A1).   % ... a reference's by the type it refers to (1.6.214, ccl_sized_type/2)
 cpp_subst(alignof_type(base(_, [typedef(P)])), B, alignof_type(A1)) :- atom(P), memberchk(P-A, B), cpp_is_type(A), !, ccl_sized_type(A, A1).          % sizeof(T), read as an expression while T was a name
 %% A BOUND TYPE PARAMETER CALLED: the ARGUMENTS ARE SUBSTITUTED FIRST and the arity read off the result, since a
