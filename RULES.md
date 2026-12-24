@@ -1342,6 +1342,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   nothing, a `-mcpu=` on x86 was dropped, and `cortex-a72+crypto` was a CPU's name that LLVM did not know, its generic
   CPU taken. The driver hands `--cpu=NAME` and `--features=+a,+b` to the embedded LLVM, whose topic names the default
   and the checks.
+- THE STANDARD INPUT AND A FILE WHOSE NAME SAYS NO LANGUAGE (1.6.214; `bin/cicilang`'s `-` and `-x`, `as_lang/2`, `shown/2`): `-` is
+  a file named `<stdin>` in the words and in `__FILE__`, its quoted #includes the working directory's, its output `-.o`, `-.s`,
+  `-.bc` or `-.ll` where -o names none, and with no -x and no -E clang's `-E or -x required when input is from standard input`; and
+  `-x c` and `-x c++` give their language to a file of any name, `/dev/null` among them. `echo '...' | cicilang -E -dM -` was
+  `no input files` and `-x c /dev/null` `no such file or directory`, the two questions that a configure script asks first. Fixture
+  topic `xlang`; the standard input is held by a probe of fourteen commands. (1.6.214)
 - SEVERAL EXTENSIONS AND SEVERAL FEATURE FLAGS ARE ONE SET (1.6.214; LLVM's AArch64::ExtensionSet and clang's initFeatureMap): on
   aarch64 `+E` turns on E and what E needs and `+noX` turns off X and what needs X, in the list's order, and the macros are those of
   the set at the end over the architecture's or the CPU's (`dr_arm_exts_net/4`, over library/ccl_armdeps.pl, clang's own answers to

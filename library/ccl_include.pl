@@ -232,6 +232,7 @@ ccl_set_lang(File) :-
     (   nb_getval('$ccl_lang_forced', F), F \== none -> nb_setval('$ccl_lang', F)
     ;   ccl_lang_of_file(File, L) -> nb_setval('$ccl_lang', L)
     ;   true ).
+ccl_lang_of_file(F, L) :- nb_current('$dr_as_lang', As), memberchk(F-L0, As), !, L = L0.   % -x's (1.6.214)
 ccl_lang_of_file(F, cpp) :- member(E, ['.cpp', '.cc', '.cxx', '.C', '.hpp', '.hh', '.hxx', '.cppm', '.ccm', '.cxxm', '.ixx', '.mpp']), sub_atom(F, _, _, 0, E), !.   % a module interface unit's names too (0.108)
 ccl_lang_of_file(F, c) :- sub_atom(F, _, _, 0, '.c'), !.
 ccl_read_file_(File, AST, Rest) :-

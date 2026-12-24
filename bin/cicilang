@@ -81,7 +81,7 @@ kb_lock() {
     sleep 0.2
   done
   echo $$ > "$1.lock/pid"
-  trap 'rm -rf "$KB.lock"' EXIT; trap 'rm -rf "$KB.lock"; exit 1' INT TERM HUP
+  trap 'rm -rf "$KB.lock" ${sdin:+"$sdin"}' EXIT; trap 'rm -rf "$KB.lock" ${sdin:+"$sdin"}; exit 1' INT TERM HUP
 }
 # A FILE OF ARGUMENTS, @FILE (1.6.214; clang's expandResponseFiles, GNU's quoting): its words stand in its place, in quotes or with a
 # backslash as a shell's, a file named in it too; a name that no file has stays an argument. `cicilang @args' was `unknown kind of file'
@@ -102,7 +102,7 @@ fat=""; case "$_archs" in (' '*' '*) [ -z "${CICILANG_FAT_ARCH:-}" ] && case "$_
 for _a in $_archs; do case "$_a" in (x86_64|x86_64h|arm64|arm64e) ;; (*) fat="" ;; esac; done   # another name is the driver's to refuse
 sq() { printf " '%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 _fatv=""; _ins=""; [ -n "$fat" ] && for _a in "$@"; do _fatv="$_fatv$(sq "$_a")"; done
-inputs=""; curx=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; fl=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
+inputs=""; sdin=""; curx=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; fl=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
 # -x LANG (1.6.182; clang's -x): the inputs are read as LANG, c or c++, whichever command is run -- `cicilang -x c++ f.c' is
@@ -353,8 +353,14 @@ while [ $# -gt 0 ]; do
     -W*) opts="$opts wopt($(q "${1#-W}"))," ;;   # A WARNING FLAG AS CLANG READS IT (1.6.119, 1.6.120, dr_wflags/3): -WNAME, -Wno-NAME, -Werror, -Werror=NAME, -Wno-error=NAME and a name that no group has, said
     -ferror-limit=*) case "${1#-ferror-limit=}" in (''|*[!0-9]*) echo "error: invalid integral value '${1#-ferror-limit=}' in '-ferror-limit ${1#-ferror-limit=}'" >&2; exit 1 ;; (*) opts="$opts error_limit(${1#-ferror-limit=})," ;; esac ;;   # the errors that a file says before clang's `too many errors emitted', 0 for all (1.6.169: it was accepted and did nothing)
     -f*|-pedantic|--pedantic|-pedantic-errors|--pedantic-errors|-no-pedantic|--no-pedantic|-g*) ;;   # a -f flag is the driver's to read (1.6.214, dr_fflags/1): accepted where it changes nothing, refused where clang knows it not
+    -) # THE STANDARD INPUT (1.6.214): clang's `-', the text of a file named `<stdin>' whose quoted #includes are the working directory's
+      case "$curx" in (''|none) case "$opts" in (*preprocess,*) ;; (*) case " $* " in (*' -E '*) ;; (*) echo "$me: error: -E or -x required when input is from standard input" >&2; exit 1 ;; esac ;; esac ;; esac
+      sdin=$(mktemp -d "${TMPDIR:-/tmp}/cicilang-in.XXXXXX") || exit 1; trap 'rm -rf "$sdin"' EXIT; cat > "$sdin/<stdin>"
+      case "${CICILANG_LANG:-c}:$curx" in (cpp:*|*:c++*) _l=cpp ;; (*) _l=c ;; esac
+      inputs="$inputs $(q "$sdin/<stdin>"),"; opts="$opts as_lang($(q "$sdin/<stdin>"), $_l), shown($(q "$sdin/<stdin>"), '<stdin>'), quote_include('.')," ;;
     -*) opts="$opts other($(q "$1"))," ;;   # the driver's to name (1.6.214, dr_other_words/1): clang's `unknown argument', or a flag of clang's that is not done
     *) if [ -n "${CICILANG_FAT_IN:-}" ] && [ "$1" != "$CICILANG_FAT_IN" ]; then shift; continue; fi; [ -n "$fat" ] && _ins="$_ins$(sq "$1")"   # another input's run of a universal binary
+      case "$curx:$1" in (none:*|:*|*:*.c|*:*.h|*:*.cpp|*:*.cc|*:*.cxx|*:*.C|*:*.cppm|*:*.ccm|*:*.cxxm|*:*.ixx|*:*.mpp|*:*.hpp|*:*.hh|*:*.hxx|*:*.H|*:*.h++|*:*.hp|*:*.tcc) ;; (c++*) opts="$opts as_lang($(q "$1"), cpp)," ;; (c*) opts="$opts as_lang($(q "$1"), c)," ;; esac   # -x's language of a file whose name says none (1.6.214): `-x c /dev/null', `-x c++ part.inc'
       inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1; [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && opts="$opts c_as_cpp($(q "$1")),"  ;; *.h) [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && [ "$curx" != 'c++-header' ] && opts="$opts h_as_cpp($(q "$1"))," ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;   # a .c input of C++'s command, clang++'s word (1.6.186)
   esac
   shift
@@ -397,6 +403,7 @@ if [ "${CICILANG_LANG:-c}" = cpp ]; then _lip="${CPLUS_INCLUDE_PATH:-}"; else _l
 langinc=""; [ -n "$_lip" ] && langinc=$(envdirs "$_lip" sys)
 opts="$opts$cpathd$wpb$sysinc$sysfw$sysfwr$langinc$wpa$aft"   # the -I and -F dirs, -iwithprefixbefore's, the system ones, -iframework's, -iframeworkwithsysroot's, then -iwithprefix's and -idirafter's, as clang (1.6.176)
 [ -n "$inputs" ] || { echo "$me: error: no input files" >&2; exit 1; }
+[ -n "$sdin" ] && [ -z "$out" ] && case "$opts" in (*preprocess,*|*syntax_only,*) ;; (*assembly,*emit_llvm,*|*emit_llvm,*assembly,*) out=./-.ll ;; (*emit_llvm,*) out=./-.bc ;; (*assembly,*) out=./-.s ;; (*compile_only,*) out=./-.o ;; esac   # clang's name of the standard input's output
 [ -n "$mgen" ] && [ -z "$mprint" ] && { echo "$me: error: option '-MG' requires '-M' or '-MM'" >&2; exit 1; }   # as clang's driver (1.6.183)
 # A LEVEL OF THE OTHER LANGUAGE IS REFUSED, as clang refuses it (0.257): `-std=c++20' over a C file, `-std=c17' in C++ -- each was
 # taken and ignored, and the file built at its language's default level

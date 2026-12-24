@@ -79,3 +79,4 @@ exts|w|exts1.c|-mpopcnt -msse4.2 -mno-sse4.2
 exts|w|exts1.c|-mfma -mno-sse
 fat|w|fat1.c|--target=x86_64-apple-macos13 -arch x86_64 -arch arm64
 fat|w|fat1.c|--target=arm64-apple-macos13 -arch arm64 -arch x86_64
+xlang|r|xlang1.c|-x c xlang1.txt
