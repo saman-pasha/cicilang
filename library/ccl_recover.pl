@@ -1031,7 +1031,7 @@ cpp_rc_unconst(T, T).
 %% ... an item that says nothing
 ir_rc_silent(K) :- cpp_rc_kept(K, silent, _, Ns), forall(member(N, Ns), ir_rc_gpoison(N)).
 %% the lowering's side: the error noted at its place, the names left without a declaration poison
-ir_rc_refused(K) :- cpp_rc_kept(K, E, Nt, Ns), forall(member(N, Ns), ir_rc_gpoison(N)), ( E == silent -> E1 = error(not_lowered(undeclared_use('$rc')), where(none, line(0))) ; E = several([E1|Es1]) -> forall(member(E2, Es1), ir_rc_note(E2)) ; E1 = E, nb_setval('$ir_fail_note', Nt) ), throw(E1).
+ir_rc_refused(K) :- cpp_rc_kept(K, E, Nt, Ns), forall(member(N, Ns), ir_rc_gpoison(N)), ( E == silent -> E1 = error(not_lowered(undeclared_use('$rc')), where(none, line(0))) ; E = several(Es2), append(Es1, [E1], Es2) -> forall(member(E2, Es1), ir_rc_note(E2)) ; E1 = E, nb_setval('$ir_fail_note', Nt) ), throw(E1).
 ir_rc_refused_stmt(K) :- cpp_rc_kept(K, E, Nt, Ns), ( E == silent -> true ; E = several(Es1) -> forall(member(E1, Es1), ir_rc_note(E1)) ; nb_setval('$ir_fail_note', Nt), ir_rc_note(E) ), forall(member(N, Ns), ir_rc_poison(N, base([], [int]))).
 %% THE CANDIDATES OF A CALL THAT NO FUNCTION TAKES, clang++'s note of each (1.6.196; clang's OverloadCandidateSet::NoteCandidates):
 %% the count of its parameters, or its first argument that nothing converts, the conversions' before the counts' and those by

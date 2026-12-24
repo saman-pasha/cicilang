@@ -375,7 +375,7 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
     ->  E2 = deref(cast(ptr([], base([], [typedef(C)])), addr(E1)))
     ;   E2 = E1 ).
 cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
-cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr(Ctx, E, E1), cpp_stmt(Ctx, S, S1), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
+cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr(Ctx, E, E10), cpp_switch_value(E10, E1), cpp_stmt(Ctx, S, S1), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
 cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A2), cpp_case_bound(Ctx, B, B2), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
 cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
     ( catch(cpp_const_value(E1, K), _, fail), integer(K) -> E2 = int(K) ; E2 = E1 ), cpp_stmt(Ctx, S, S1).
@@ -622,17 +622,26 @@ cpp_catches(Ctx, [catch(P, B)|Cs], [catch(R, T, N, B1)|Cs1]) :-
 %% `operator bool' (explicit or not: these are the contextual conversions C++ allows it), which is how a stream's
 %% sentry says whether the stream is good: `if (__s)'. Compared with zero as a struct, LLVM refused the icmp.
 cpp_to_bool(E, call(id(Name), [Obj])) :- cpp_class_of_type_of(E, C), cpp_method(C, operator(conv(base(_, [bool]))), [], Name, Hops), !, cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj).
+cpp_to_bool(E, E1) :- cpp_class_of_type_of(E, C), ( cpp_scalar_conv(E, E1) -> true ; cpp_ptr_conv_result(C, PT), cpp_conv_to(E, PT, E1), E1 \== E ), !.   % ... or through one to a number or to a pointer (1.6.214; [conv]/4, [conv.bool]): `if (v)' over an `operator int()' compared the object with zero, which LLVM's parser refused
 cpp_to_bool(E, E).
 %% A CONDITION OVER A PLAIN STRUCT OR UNION IN THE PROGRAM'S OWN CODE IS REFUSED IN CLANG++'S WORDS (1.6.22; [conv]/4,
 %% [stmt.pre]/4): `if (s)', a loop's condition and `s ? a : b' are `value of type 'S' is not contextually convertible to
 %% 'bool'', where the condition reached LLVM's parser; `!s', `s && t' and `s || t' have the operators' own words
 %% (cpp_builtin_op_words/4), and a library's body keeps its road
-cpp_cond_bool(E, _) :- \+ nb_current('$cpp_in_lib', yes), cpp_plain_operand_text(E, T, record), !, cpp_refuse_stmt(not_contextually_bool(T)).
+cpp_cond_bool(E, _) :- \+ nb_current('$cpp_in_lib', yes), cpp_no_bool(E, T), !, cpp_refuse_stmt(not_contextually_bool(T)).
 cpp_cond_bool(E, E1) :- cpp_to_bool(E, E1).
 %% ... and so are `&&' and `||' over one, where no free operator of the program takes the two operands ([expr.log.and]/1)
-cpp_logic_bool(Op, A, B, A2, B2) :- \+ nb_current('$cpp_in_lib', yes), ( cpp_plain_operand_text(A, _, record) ; cpp_plain_operand_text(B, _, record) ),
-    \+ cpp_free_operator_call(Op, A, [B], _), !, cpp_cond_bool(A, A2), cpp_cond_bool(B, B2).
+cpp_logic_bool(Op, A, B, _, _) :- \+ nb_current('$cpp_in_lib', yes), ( cpp_no_bool(A, T) -> true ; cpp_no_bool(B, T) ), \+ cpp_free_operator_call(Op, A, [B], _), \+ ( cpp_class_of_type_of(A, CA), cpp_method_on(A, CA, operator(Op), [B], _, _) ), !,
+    ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( cpp_logic_text(A, TA), cpp_logic_text(B, TB) -> cpp_refuse(L, faults([L-not_contextually_bool(T), L-binary_operands(TA, TB)])) ; cpp_refuse(L, not_contextually_bool(T)) ).   % clang++ says both (1.6.214)
 cpp_logic_bool(_, A, B, A2, B2) :- cpp_to_bool(A, A2), cpp_to_bool(B, B2).
+cpp_no_bool(E, T) :- nb_getval('$cpp_in_lib', no), cpp_scoped_operand(E, []), !, cpp_scalar_text(E, T).   % ... a scoped enumeration too
+cpp_no_bool(E, T) :- \+ ( cpp_class_of_type_of(E, C), cpp_converts_out(C) ), cpp_plain_operand_text(E, T, record).
+cpp_logic_text(E, T) :- ( cpp_scoped_operand(E, []) -> cpp_scalar_text(E, T) ; cpp_plain_operand_text(E, T, _) ).
+%% A SWITCH'S CONDITION OF A CLASS IS ITS CONVERSION FUNCTION'S INTEGER ([stmt.switch]/2; 1.6.214): `switch (v)' over an `operator int()' was refused, `statement
+%% requires expression of integer type ('V' invalid)'
+cpp_switch_value(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), cpp_switch_conv(C, T), cpp_conv_to(E, T, E1), E1 \== E, !.
+cpp_switch_value(E, E).
+cpp_switch_conv(C, T) :- cpp_class(C, cls(_, _, Ms, _, _, _)), findall(T0, ( member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs), catch(cpp_in_class(C, cpp_type(CT0, CT)), _, fail), ccl_unref(CT, T0), once(ccl_resolve_type(T0, R)), cpp_ncast_kind(R, K), memberchk(K, [int, enum]) ), Ts), ( Ts = [T] -> true ; Ts == [], cpp_base_scope(C, B), cpp_switch_conv(B, T) ).
 %% A CLASS VALUE WHERE A SCALAR IS WANTED converts through its CONVERSION OPERATOR -- fpos's `operator streamoff()',
 %% which is what `streamoff off = cin.tellg()' and `cout << cout.tellp()' are; an explicit one converts only where
 %% the context does (cpp_to_bool). In a declaration, an argument (cpp_ref_args_), a cast; scored as exact after
@@ -642,6 +651,10 @@ cpp_conv_to(E, T, E1) :- cpp_conv_to(implicit, E, T, E1).
 cpp_conv_to(How, cond(C, A, B), T0, cond(C, A1, B1)) :- nb_getval('$cpp_in_lib', no),   % A CONDITIONAL'S VALUE CONVERTED ARM BY ARM (1.6.114), each arm's temporaries its own (cpp_conv_arm/4):
     cpp_conv_arm(How, A, T0, A1), cpp_conv_arm(How, B, T0, B1), !.   % `int n = b ? Tag{4} : Tag{5};' calls the chosen arm's `operator int()'; the operator took the conditional's address, `not lowered yet: lvalue(cond(...))'
 cpp_conv_to(How, E, T0, E1) :- cpp_conv_target(T0, T), ( cpp_class_of_type(T, TC) -> cpp_class_of_type_of(E, C), C \== TC ; cpp_class_of_type_of(E, C) ), cpp_conv_op(How, C, T, Name, Hops), !, cpp_conv_object(E, E2, Pre), cpp_hops(E2, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_conv_wrap(Pre, call(id(Name), [Obj]), E1).   % a scalar wanted, or ANOTHER class (0.79): the operator's result is the value
+%% A SCALAR DIRECT-INITIALIZED FROM A CLASS'S VALUE TAKES AN EXPLICIT CONVERSION FUNCTION TOO (1.6.214; [over.match.conv]/1.1): `bool b(v);' and `int n{v};'
+%% were refused, `no viable conversion from 'V' to 'bool'', as `bool b = v;' is; the value is cast
+cpp_direct_conv(Ctx, T, I, X) :- nb_getval('$cpp_in_lib', no), ( I = ctor([X]) ; I = init([item([], X)]) ), !, nonvar(X), X \= init(_), catch(( cpp_type(T, T1), once(ccl_resolve_type(T1, R)), cpp_ncast_kind(R, K), memberchk(K, [int, enum, float, ptr]) ), _, fail),
+    catch(cpp_unevaluated(cpp_expr(Ctx, X, X1)), error(not_lowered(_), _), fail), cpp_class_of_type_of(X1, C), cpp_converts_out(C), \+ ( catch(cpp_unevaluated(cpp_conv_to(X1, T1, E1)), _, fail), E1 \== X1 ), catch(cpp_unevaluated(cpp_conv_to(explicit, X1, T1, E2)), _, fail), E2 \== X1.
 %% ... AND A REFERENCE TARGET IS LOOKED THROUGH, ITS TOP-LEVEL QUALIFIERS WITH IT ([dcl.init.ref]/5,
 %% [over.ics.user]: the operator makes a PRVALUE and the reference binds to it, so neither the reference
 %% nor the `const' on it is the conversion's business). THE SCORER AND THE EMITTER DISAGREED: `cpp_arg_fit_'
@@ -758,7 +771,7 @@ cpp_conv_member_(Mode, How, C, RT, CT0, RCT) :- cpp_base_scope(C, B), cpp_conv_m
 cpp_conv_result_type(T0, T) :- ( ( T0 = ref(_, X) ; T0 = rref(_, X) ) -> ccl_resolve_type(X, T) ; T = T0 ).
 cpp_conv_mode(exact, RT, RCT) :- catch(( cpp_bare_type(RT, B1), cpp_bare_type(RCT, B2) ), _, fail), B1 == B2.
 cpp_conv_mode(fits, RT, RCT) :- cpp_conv_fits(RT, RCT).
-cpp_conv_fits(RT, RCT) :- ( ccl_is_arith(RT), ccl_is_arith(RCT) -> cpp_conv_arith_fits(RT, RCT) ; RCT = ptr(_, fn(_, _, _)) -> RT = ptr(_, FT1), FT1 = fn(_, _, _), RCT = ptr(_, FT2), cpp_fn_types_agree(FT1, FT2) ; RT = ptr(_, _), RCT = ptr(_, _) -> true ; cpp_class_of_type(RT, C1), cpp_class_of_type(RCT, C2) -> C1 == C2 ; RT == RCT ).   % ... or a CLASS: basic_string's `operator basic_string_view()' where a string_view is wanted (`compare(__self_view(__str))'); a POINTER TO FUNCTION converts to that function type and no other (a captureless closure's, 0.112)
+cpp_conv_fits(RT, RCT) :- ( ccl_is_arith(RT), ccl_is_arith(RCT) -> cpp_conv_arith_fits(RT, RCT) ; ir_bool_type(RT), RCT = ptr(_, _) -> true ; RCT = ptr(_, fn(_, _, _)) -> RT = ptr(_, FT1), FT1 = fn(_, _, _), RCT = ptr(_, FT2), cpp_fn_types_agree(FT1, FT2) ; RT = ptr(_, _), RCT = ptr(_, _) -> true ; cpp_class_of_type(RT, C1), cpp_class_of_type(RCT, C2) -> C1 == C2 ; RT == RCT ).   % ... or a CLASS: basic_string's `operator basic_string_view()' where a string_view is wanted (`compare(__self_view(__str))'); a POINTER TO FUNCTION converts to that function type and no other (a captureless closure's, 0.112)
 %% ... AN ARITHMETIC RESULT FITS AN ENUMERATION OF ITS OWN TYPE ALONE, AND A SCOPED ENUMERATION FITS NO OTHER TYPE
 %% ([conv.integral]/1 converts to an integer type, never to an enumeration; [dcl.enum]/10; 1.6.1): `operator double()'
 %% fitted a parameter of a scoped enum, so `+m' beside a free `int operator+(E)' called it over the double made an E
@@ -1263,6 +1276,7 @@ cpp_decl_pieces(_, _, _, _, [], []).
 %% function. The initializer is walked here, once, as `auto's is; one that is refused here takes the road below, as before
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), compound(I), nb_current('$cpp_in_lib', no), cpp_self_path(I, N),
     ( cpp_self_calls(I, Ctx, N), catch(cpp_self_walk(I, Ctx, N, I1), error(not_lowered(_), _), fail) -> true ; cpp_self_init(I, Ctx, N, I1), I1 \== I ), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), Sto \== typedef, cpp_direct_conv(Ctx, T, I, X), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, ccast(static, T, X))|Vs], Pieces).   % `bool b(v);' over an explicit `operator bool()' (1.6.214; [dcl.init.general]/16.7)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), Sto \== typedef, cpp_slice_init(Ctx, T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % an object of a derived class (1.6.214)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_made(Ctx, T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `const K &k = x;' over a `K(int)' (1.6.214)
 cpp_decl_pieces(Ctx, L, _, _, [var(N, T, I)|_], _) :- atom(N), nonvar(T), T = ref(_, _), cpp_ref_unmade(Ctx, T, I, W), !, cpp_refuse(L, fault(W)).
@@ -1984,7 +1998,7 @@ cpp_closure_constant(compound_lit(_, init([])), C, MT, Inv) :- atom(C), atom_con
     once(ccl_resolve_type(MT, ptr(_, F))), once(ccl_resolve_type(F, fn(_, _, _))).
 cpp_braced_scalar_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -> true ; R = T ),   % the resolver's FIRST answer (it has more on backtracking, and `R \= arr(_, _)' had backtracked into one that was not the array)
     R \= arr(_, _), R \= base(_, [struct(_, _)]), R \= base(_, [union(_, _)]), R \= base(_, [class(_, _, _, _)]), R \= base(_, [vec(_, _, _)]).   % a VECTOR's braced list is its lanes, the rest zero, as clang has it (0.162): `v4 a{5}' is {5, 0, 0, 0}, never the splat
-cpp_zero_of(T, Z) :- ( ccl_resolve_type(T, ptr(_, _)) -> Z = nullptr ; ccl_nullptr_type(T) -> Z = nullptr ; ccl_is_float(T) -> Z = float(0.0) ; Z = int(0) ).
+cpp_zero_of(T, Z) :- ( ccl_resolve_type(T, ptr(_, _)) -> Z = nullptr ; ccl_nullptr_type(T) -> Z = nullptr ; ccl_is_float(T) -> Z = float(0.0) ; catch(once(ccl_resolve_type(T, R)), _, fail), cpp_enum_place(R, _) -> Z = cast(T, int(0)) ; Z = int(0) ).   % an enumeration's is of its type (1.6.214): `struct S { E e{}; };' was `assigning to 'E' from incompatible type 'int''
 %% THE DEFAULT MEMBER INITIALIZERS of the aggregate's class come along (0.112): from the caller that knows the class
 %% (cpp_member_from), else from the object's type; a member with no item takes its own ([dcl.init.aggr]/5.1)
 cpp_aggregate_inits(Data0, Es00, Obj, L, Inits) :- cpp_paren_values(Es00, Es0), ( cpp_agg_defaults(Obj, Defs0) -> true ; Defs0 = [] ),

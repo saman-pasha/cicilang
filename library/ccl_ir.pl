@@ -2445,7 +2445,8 @@ ir_convert(V, From, FL, To, TL, V1) :- ( ir_vec_ll(FL) ; ir_vec_ll(TL) ), !, ir_
 ir_convert(V, From, FL, To, TL, V1) :- ( ccl_is_complex(From) ; ccl_is_complex(To) ), !, ir_complex_convert(V, From, FL, To, TL, V1).
 ir_convert(V, From, FL, To, TL, V1) :- ( ccl_is_decimal(From) ; ccl_is_decimal(To) ), !, ir_dec_convert(V, From, FL, To, TL, V1).   % a decimal floating value: libgcc's conversions (0.129)   % by the C TYPES: an ABI piece `{ i64, i64 }' is no complex (0.103)   % a complex from a real (the imaginary part zero), a real from a complex (its real part), one complex to another (0.100)
 ir_convert(V, From, FL, To, TL, V1) :-
-    (   ir_is_bool(To), \+ ir_is_bool(From) -> ir_to_bool(V, From, FL, V1)   % C++: a bool is 0 or 1, whatever came
+    (   ir_is_bool(To), ir_named_ll(FL) -> ir_no_conversion(From, To)   % a record is no truth value, `bool b = s;' (1.6.214): `icmp ne %struct.S ..., 0', which LLVM's parser refused
+    ;   ir_is_bool(To), \+ ir_is_bool(From) -> ir_to_bool(V, From, FL, V1)   % C++: a bool is 0 or 1, whatever came
     ;   FL == TL -> V1 = V
     ;   ( ir_named_ll(FL) ; ir_named_ll(TL) ) -> ir_no_conversion(From, To)   % a record where another type is needed (0.286)
     ;   ( ir_fp_ll(FL), TL == ptr ; FL == ptr, ir_fp_ll(TL) ) -> ir_no_conversion(From, To)   % a floating value and a pointer (0.288)

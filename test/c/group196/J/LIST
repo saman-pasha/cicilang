@@ -137,3 +137,12 @@ casts|w|casts1.cpp|-ferror-limit=0
 casts|r|casts2.cpp|
 casts|w|casts3.cpp|
 instbody|w|instbody1.cpp|
+condtypes|w|condtypes1.cpp|-ferror-limit=0
+condtypes|r|condtypes2.cpp|
+classvalue|w|classvalue1.cpp|-ferror-limit=0
+classvalue|r|classvalue2.cpp|
+scoped|w|scoped1.cpp|-ferror-limit=0
+scoped|w|scoped2.cpp|-ferror-limit=0
+scoped|w|scoped3.cpp|-ferror-limit=0
+scoped|r|scoped4.cpp|
+enumzero|w|enumzero1.cpp|
