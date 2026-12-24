@@ -12552,7 +12552,13 @@ is in `test/cpp/run/`.
   ('const S') would lose const qualifier`, `expects an lvalue for 1st argument`, `no known conversion from 'U' to 'S &'
   for 1st argument` (`cpp_rc_lref_text/6`), a constructor's in each form that a construction is written
   (`cpp_rc_made/3`). A PRVALUE OF A DERIVED CLASS takes its base's `&&` before its `const &` ([over.ics.rank]/3.2.3),
-  where it took the const one, with no word. `test/c/group196/C/clsref1.cpp` to `clsref8.cpp`. A CLASS OF THE PARAMETER IS
+  where it took the const one, with no word. A CALL THROUGH A POINTER OR A REFERENCE TO A FUNCTION IS ASKED TOO (`cpp_ptr_lref_misfit/3`): `fp(3)`
+  and `fp(ci)` of `void (*fp)(int &)`, `fs(cs)` of `void (*fs)(S &)`, a typedef's, a member's and `(s.*mp)(3)` built and the
+  function wrote through the const object; and a class's object for a scalar's reference. A CONVERSION FUNCTION OF A BASE
+  COUNTS, and a conversion template (`cpp_conv_to_lref/1`, `cpp_conv_op/5`; [class.conv.fct]/5): `S &r = d;` over a D whose
+  base has `operator S &` was refused, a valid program, and an inherited conversion template's `f(d)` handed the object's own
+  bytes. A call of an object that no `operator()` takes has each one's note, and a lambda's `conversion candidate of type
+  'void (*)(int &)'`. `test/c/group196/C/clsref1.cpp` to `clsref11.cpp`, `convinh1.cpp`. A CLASS OF THE PARAMETER IS
   ASKED SINCE 1.6.56, ITS ARGUMENT NO CLASS (the first branch of
   `cpp_lvalue_lref_kind/3`): an lvalue of a scalar, a pointer or an enumeration is no object of the class, and the
   class's constructors make a temporary, which a non-const lvalue reference does not bind -- `f(x)` of `void f(S &)`
@@ -20490,6 +20496,13 @@ in the first topic (The ccllib gate).
   driver gate's sixteen bodies and ten more, each against clang 23, and the ccllib gate's seven C refusals, whose C++
   words are clang++'s since 1.6.59 (`NAME.expect.cpp`). Lowering 195, 225, 227, 232. (0.286, 0.288, 0.291, 1.6.26,
   1.6.59, 1.6.61, 1.6.66)
+- C++: A PLAIN STRUCT MADE OF A CLASS THAT CONVERTS TO IT (1.6.214; [dcl.init.general]/16.6.2.1, [class.conv.fct]/5; `cpp_agg_converts/2`):
+  `S s(b);`, `S(b).v`, `new S(b)` and `static_cast<S>(b).v` of a class with `operator S`, its own or a base's at any level, take the
+  conversion's value, where the one value was the aggregate's first member's and a valid program was refused, `no matching constructor
+  for initialization of 'S'`. `S s{b}` stays the aggregate's list, as C++ has it. `test/c/group196/C/convinh2.cpp`, `convinh3.cpp`.
+- C++: A POINTER TO A FUNCTION BESIDE A VOID POINTER (1.6.214; [conv.ptr]; `cpp_ptr_cmp_word/8`): `fp == p` and `p != fp` over a `void *p` are
+  taken, clang++'s extension with no word by default; `fp < p` is refused.
+  `test/c/group196/C/fnobj7.cpp`, `fnobj8.cpp`.
 - C++: THE LIBRARY'S CLASS BY ITS OWN TYPEDEF (1.6.214; [string.syn], [iosfwd.syn]; `ir_std_sugar/3` in `ir_type_aka/2`):
   the desugaring takes `std::string` for its instance, and a value's type was `'std::basic_string<char>'` where clang++
   says `'std::string' (aka 'basic_string<char>')`; the `basic_` class of a char, a wide or a Unicode character goes by
@@ -23071,7 +23084,9 @@ in the first topic (The ccllib gate).
   non-definition declaration`, of `extern int x;` and of a class's static member that is not inline. `NSObject`
   (`dr_uattr_nsobject/5`; clang's handleObjCNSObject): `'NSObject' attribute is for pointer types only`, an error of a
   typedef of another type than a pointer to a record or to void, and `... may be put on a typedef only; attribute is
-  ignored` of any other declaration, at the declarator's name. `subj3.c` to `subj7.cpp`.
+  ignored` of any other declaration, at the declarator's name. `subj3.c` to `subj7.cpp`. The declaration of a type
+  alone, `__attribute__((packed)) struct A { ... };`, has `place it after "struct"` and no other word (1.6.214,
+  `dr_uattr_type_alone/1`, `packlone1.c`): it said both since 1.6.208.
 - ... CLANG'S ERRORS OF AN ATTRIBUTE'S ARGUMENTS (1.6.169; clang's `checkAttributeNumArgs` and its parse of a string
   argument; `dr_uattr_gitems/2`, `dr_uattr_form/4`, `dr_uattr_iwords/6`, `dr_uattr_arg_words/6`, `ccl_attr_args/6`,
   `ccl_attr_msg/5`): `__attribute__((noreturn(1)))` is `'noreturn' attribute takes no arguments`,

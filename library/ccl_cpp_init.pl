@@ -1350,6 +1350,7 @@ cpp_agg_name(T, C) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), compoun
 cpp_paren_agg_vars([], []).
 cpp_paren_agg_vars([var(N, T0, ctor(As))|Vs], [var(N, T0, init(Items))|Ws]) :- As = [_|_], catch(cpp_type(T0, T), error(not_lowered(_), _), fail), cpp_paren_aggregate(T, As), !,
     cpp_paren_items(T, As, Items), cpp_paren_agg_vars(Vs, Ws).
+cpp_paren_agg_vars([var(N, T0, ctor([A]))|Vs], [var(N, T0, cast(T, A))|Ws]) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T1), error(not_lowered(_), _), fail), ir_unqual(T1, T), cpp_agg_value(A, T), !, cpp_paren_agg_vars(Vs, Ws).   % the conversion's value
 cpp_paren_agg_vars([V|Vs], [V|Ws]) :- cpp_paren_agg_vars(Vs, Ws).
 %% ... ITS ITEMS NARROW NOT ([dcl.init.general]/16.6.2.2: each element copy-initialized from its value, no list-initialization;
 %% 1.6.75, mended after its chain): an arithmetic value for an arithmetic element of a plain struct, a union or an array is
@@ -1364,8 +1365,12 @@ cpp_paren_elem_types(T, As, MTs) :- once(ccl_resolve_type(T, R)), ( R = arr(_, E
 cpp_paren_arith(MT, A) :- catch(( ccl_resolve_type(MT, base(_, [K|_])), atom(K), K \== void, ccl_basic_type(K), cpp_arg_type(A, AT), AT \== unknown, ccl_resolve_type(AT, base(_, [K2|_])), atom(K2), K2 \== void, ccl_basic_type(K2) ), _, fail), !.
 cpp_derived_value([E], C) :- catch(( cpp_aggregate_arg_type(E, AT0), ccl_unref(AT0, AT1), cpp_class_of_type(AT1, D) ), _, fail), cpp_derives(D, C), !.
 cpp_aggregate_args([_, _|_], _).                                                          % several values: the list of an aggregate
-cpp_aggregate_args([E], MT) :- catch(( cpp_aggregate_arg_type(E, AT0), ccl_unref(AT0, AT1), cpp_strip_quals(AT1, _, AT), \+ cpp_same_type(AT, MT) ), _, fail).   % ... one value of ANOTHER type, known (a value of the member's own type is its copy)
+cpp_aggregate_args([E], MT) :- catch(( cpp_aggregate_arg_type(E, AT0), ccl_unref(AT0, AT1), cpp_strip_quals(AT1, _, AT), \+ cpp_same_type(AT, MT), \+ cpp_agg_converts(AT, MT) ), _, fail).   % ... one value of ANOTHER type, known (a value of the member's own type is its copy)
 cpp_aggregate_args([E], _) :- nonvar(E), E = init(_).   % ... and ONE BRACED LIST (1.6.132): the first member's own list, never a copy -- `new V{ { 6, 7 } }' over a union whose first member is a struct was `not lowered yet: expr(init(...))', the list stored as a value
+%% ... NOR ONE THAT CONVERTS TO THE AGGREGATE (1.6.214; [dcl.init.general]/16.6.2.1: its copy constructor takes the conversion's value): `S s(b);' and `S(b)' of a plain
+%% S and a class with `operator S', its own or its base's, were `no matching constructor for initialization of 'S'', a valid program
+cpp_agg_converts(AT, MT) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(AT, D), cpp_plain_aggregate(MT), cpp_conv_op(explicit, D, MT, _, _), !.
+cpp_agg_value(A, T) :- catch(( cpp_aggregate_arg_type(A, AT0), ccl_unref(AT0, AT1), cpp_strip_quals(AT1, _, AT), cpp_agg_converts(AT, T) ), _, fail), !.
 cpp_aggregate_arg_type(E, T) :- cpp_arg_type(E, T), T \== unknown, !.
 cpp_aggregate_arg_type(E, T) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx, E, E1), E1 \== E, ccl_type_of(E1, T), T \== unknown.   % IN THE CLASS BEING BUILT, as cpp_init_arg_class asks: `__rep_(__short())' names a type nested in the class, which the raw form cannot tell
 %% a SCALAR member, its type resolved first (0.112): libc++'s basic_format_args writes `size_t __size_{0};', and the type
