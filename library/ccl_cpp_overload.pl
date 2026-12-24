@@ -1007,9 +1007,11 @@ cpp_fill_defaults(_, As, As).
 %% ... ITS NAMES THE DECLARATION'S, NOT THE CALLER'S ([dcl.fct.default]/5; 1.6.196): `int x = 5; int f(int a = x) { ... }' called beside a local `x' passed the local, and `s.m()' of `int m(int a = k)' a local `k' for
 %% the class's static member. A name that a local at the call has is the class's static member, the file's enumerator or the file's own object or function (cpp_hidden_global/3's roads); a lambda's body is not walked
 cpp_dflt_unhide(E, _, E) :- \+ compound(E), !.
-cpp_dflt_unhide(id(N), C, E) :- atom(N), !, ( cpp_local_object(N) -> ( C \== none, cpp_dflt_member(C, N, E0) -> E = E0 ; ccl_enum_value(N, V) -> E = int(V) ; catch(ccl_gdeclared(N, _), _, fail) -> E = scoped([global], N) ; E = id(N) ) ; E = id(N) ).
+cpp_dflt_unhide(id(N), C, E) :- atom(N), !, ( cpp_local_object(N), \+ cpp_local_enumerator(N) -> ( C \== none, cpp_dflt_member(C, N, E0) -> E = E0 ; ccl_enum_value(N, V) -> E = int(V) ; catch(ccl_gdeclared(N, _), _, fail) -> E = scoped([global], N) ; E = id(N) ) ; E = id(N) ).
 cpp_dflt_unhide(E, _, E) :- functor(E, lambda, _), !.
 cpp_dflt_unhide(E0, C, E) :- E0 =.. [F|As0], cpp_dflt_unhide_all(As0, C, As), E =.. [F|As].
+%% ... an enumerator of a function's own enumeration is hidden by nothing: `enum G { AA = 11 }; struct L { G e; int f(G x = AA); };' (1.6.214)
+cpp_local_enumerator(N) :- ccl_fr_find('$ccl_scope', N, LT), catch(ccl_resolve_type(LT, base(_, [En])), _, fail), compound(En), arg(2, En, Es), is_list(Es), memberchk(enumerator(N, _), Es), !.
 %% ... the class's member of the name: a data member or a function is `this->N', a static one and an enumerator `C::N' (a default member initializer names each)
 cpp_dflt_member(C, N, E) :- ( catch(cpp_data_member(C, N, _), _, fail) -> E = arrow(this, N) ; catch(cpp_static_member(C, N, _), _, fail) -> E = scoped([C], N) ; catch('$cpp_sinit'(C, N, _), _, fail) -> E = scoped([C], N) ; catch(cpp_has_member(C, N), _, fail) -> E = arrow(this, N) ).
 cpp_dflt_unhide_all([], _, []).
