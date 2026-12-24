@@ -8113,8 +8113,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   non-class type 'C' with a parenthesized initializer list`. A scalar's braced argument ranks as its item does.
   Fixtures `enumlist1.cpp` to `enumlist5.cpp`. (1.6.196)
 - THE BOUND THAT A LIST GIVES COUNTS A CLASS'S ELEMENTS, NOT ITS ITEMS (1.6.196; [dcl.init.aggr]/16;
-  `ccl_record_type/1`, `ccl_ctor_item/1`): `S s[] = {1, 2, 3, 4};` over `struct S { int a, b; int sum() const; };` or
-  a class with default member initializers had 4 elements for 2, so `sizeof s` was wrong with no word. A class with a
+  `ccl_record_type/1`, `ccl_class_aggregate/1`): `S s[] = {1, 2, 3, 4};` over `struct S { int a, b; int sum() const; };`
+  or a class with default member initializers had 4 elements for 2, so `sizeof s` was wrong with no word. A class with a
   base is still counted by its items (Not done). Fixture `aggarr8.cpp`. (1.6.196)
 - C++'S WRITTEN `(void *)0L` IS A VOID POINTER'S VALUE, NOT `__null` (1.6.196; [conv.ptr]/1; `ccl_cast_rest//3`):
   `__null`'s tree is `cast(void *, long(0))`, and a written cast of that form has `cast(long, int(0))` under it, so
@@ -8976,9 +8976,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   array's element (`cpp_own_literal_var/2`, `cpp_dyn_record_value/3`). A member of such a class takes its items in a
   mem-initializer, `: a{k}, s{{k}, 2}`, which was refused, or left the member unset. The value that an assignment takes
   is destroyed after it, the value under a member in a conditional's arm where it was made (`cpp_flag_set/4`), and a
-  default member initializer that no member takes makes none (`cpp_dmi_unused/3`). `Q{4};` thrown away has clang++'s
-  `expression result unused` (`cpp_thrown_away/4`). Fixtures `aggtemp1.cpp` to `aggtemp3.cpp`, `birth10.cpp` of
-  `test/c/group196/E`. (1.6.214)
+  default member initializer that no member takes makes none (`cpp_agg_dmi/4`, walked where its member has no item).
+  `Q{4};` thrown away has clang++'s `expression result unused` (`cpp_thrown_away/4`). Fixtures `aggtemp1.cpp` to
+  `aggtemp3.cpp`, `birth10.cpp` of `test/c/group196/E`. (1.6.214)
 - THE ELIDED BRACES OF AN ARRAY OF OBJECTS (1.6.214; [dcl.init.aggr]/14 to /16; `cpp_elems_braced/3` over
   `ccl_elide_elems/5`): `Q b[2] = {5, 6};`, `P c[] = {1, 2, 3, 4};`, `Q e[2][2] = {1, 2, 3, 4};`, `new W[2]{1, 2, 3,
   4}`, an array member's items and a bound that the items give, over aggregates with a destructor or a member function,
@@ -8998,11 +8998,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   friend's body walked while Im was read; the instance was refused with no word, and `i == j` was
   `undeclared('op.eq.2.const_Im_r.const_Im_r')`, in every version. `test/c/group196/E/friendlater1.cpp`. (1.6.196)
 - A BASE THAT IS AN AGGREGATE AND THAT A mem-initializer NAMES (1.6.196; [class.base.init]/7, [dcl.init.aggr];
-  `cpp_agg_base/5` at the first base, a later one and a virtual one): `struct Y : X { Y() : X{8} {} };` over `struct X
-  { int k; int j = 5; };` was `not lowered yet: base_constructor('X')`, and `Y() : X() {}` left the bytes of X's
-  members with no initializer as they were, a wrong value with no word. The base is made in its place as an object of
-  its class with those braces is, its members' default initializers with them. `test/c/group196/E/aggbase1.cpp`.
-  (1.6.196)
+  `cpp_base_agg/6` at the first base, a later one and a virtual one): `struct Y : X { Y() : X{8} {} };` over `struct X {
+  int k; int j = 5; };` was `not lowered yet: base_constructor('X')`, and `Y() : X() {}` left the bytes of X's members
+  with no initializer as they were, a wrong value with no word. The base is made in its place as an object of its class
+  with those braces is, its members' default initializers with them. `test/c/group196/E/aggbase1.cpp`. (1.6.196)
 
 ### Registration and members
 
@@ -10179,14 +10178,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   take(s);` over `std::string &&take(std::string &)` made t the bytes of s. `refresult.cpp`.
 - A CLASS THAT DECLARES NO COPY CONSTRUCTOR AND WHOSE MEMBER, ELEMENT OR BASE HAS ONE THAT IS NOT TRIVIAL IS COPIED BY
   ITS IMPLICIT ONE, MEMBER BY MEMBER, WHEREVER ONE OF ITS OBJECTS INITIALIZES ANOTHER (1.6.196; [class.copy.ctor]/6,
-  /14; `cpp_copies_by_members/1`, which `cpp_ret_constructs/1` and `cpp_copy_ctor/2` ask, the answer kept a class in
-  `'$cpp_cbm'/2`): `struct M { M(const M &); }; struct Ag { M m; int k; };` was copied as its bytes, in every version
-  and with no word, by a local's initializer, a by-value parameter, a result, a capture by value, an item of a braced
-  list, a member's initializer, a new-expression, a throw and a handler's parameter; and with a destructor among its
-  members, a `struct Rec { std::string s; int k; };`, refused as a result and as a local,
+  /14; `cpp_deep_copied/1`, which `cpp_has_ctors/1`, `cpp_ret_constructs/1` and `cpp_copy_ctor/2` ask, the answer kept a
+  class in `'$cpp_deepc'/2`): `struct M { M(const M &); }; struct Ag { M m; int k; };` was copied as its bytes, in every
+  version and with no word, by a local's initializer, a by-value parameter, a result, a capture by value, an item of a
+  braced list, a member's initializer, a new-expression, a throw and a handler's parameter; and with a destructor among
+  its members, a `struct Rec { std::string s; int k; };`, refused as a result and as a local,
   `return_of_a_class_with_destructor('Rec')`. Not a class that holds an owner of the safe part's or an instance of a
-  type macro, nor one whose copy is deleted (`cpp_special_there/2`). `test/c/group196/E/aggcopy1.cpp` to
-  `aggcopy3.cpp`. (1.6.196)
+  type macro, nor one whose copy is deleted (`cpp_special_there/2`). `test/c/group196/E/aggcopy1.cpp` to `aggcopy3.cpp`.
+  (1.6.196)
 - AN OBJECT OF A CLASS WHOSE CONSTRUCTORS TAKE A PLAIN STRUCT IS COPIED STILL (1.6.196; `cpp_own_value_args/2` in
   `cpp_plain_ctors_misfit/2`): `struct Hd { Ag a; Hd(const Ag &); };` with `Hd r = q;` was `no matching constructor
   for initialization of 'Hd'`. A RETURNED CONDITIONAL'S ARM THAT NAMES A LOCAL IS COPIED, NEVER MOVED
@@ -10393,7 +10392,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `boolconst1.c`, `boolconst2.cpp` of `test/c/group196/E`. (1.6.214)
 - AN AGGREGATE'S DEFAULT MEMBER INITIALIZERS, WHERE THE LIST LEAVES THEIR MEMBERS (1.6.214; [dcl.init.aggr]/5,
   [class.mem.general]/12): (a) a global's or a static's that names a member before it takes that member's item, a
-  constant (`cpp_dmi_known/3`): `struct A { int a = 1; int b = a * 2; }; A g{100};` gave b and every member after it
+  constant (`cpp_agg_constant/3`): `struct A { int a = 1; int b = a * 2; }; A g{100};` gave b and every member after it
   zero, with no word; (b) one that the run time makes, `int a = two();`, is made before main, or under a block's guard,
   with the whole object (`cpp_fill_late/2`, `'$cpp_fill'`), where an item does not give the member; it was `not lowered
   yet` or zero; (c) a default is walked with `this` declared as its own class's (`cpp_with_this/2`), so that `int k =
@@ -10401,14 +10400,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   aggregate of a base or of such defaults is initialized as an object of it is (`cpp_sub_agg/2`), and an array member's
   elements past the items are made of `{}` (`cpp_elems_filled/4`): the default was walked in no class, the base's item
   given to no one, the elements zero; (e) a temporary of a default ends with that member's initializer
-  (`cpp_dmi_ends/4`), and one of a default that no member takes is none (`cpp_dmi_unused/3`, whose test had its
-  arguments the wrong way round until this version). Fixtures `aggdflt1.cpp` to `aggdflt8.cpp`. (1.6.214)
+  (`cpp_dmi_ends/4`), and a default that no member takes is not walked (`cpp_agg_no_item/7`). Fixtures `aggdflt1.cpp` to
+  `aggdflt8.cpp`. (1.6.214)
 - A MEMBER OF AN AGGREGATE CLASS IN A MEM-INITIALIZER'S BRACES IS MADE OF ITS ITEMS (1.6.214; [class.base.init]/7,
-  [dcl.init.aggr]; `cpp_agg_listed/1`, `cpp_braced_args/3`, `cpp_member_inits/6`): over `struct T { int v, w; int get();
-  }; struct H { T t; H(int k) : t{k} {} };` the member was `no viable overloaded '='`, and of two items, `t{k, 2}`, it
-  was left as it lay, with no word; a plain struct's and one with a destructor were right. One of a base or of defaults,
-  one item that is a nested list, and a constructor template's pack in a class template, `t{a...}`, too. Fixtures
-  `agginit1.cpp` to `agginit3.cpp` of `test/c/group196/E`. (1.6.214)
+  [dcl.init.aggr]; `cpp_agg_in_place/6`, `cpp_member_inits/6`): over `struct T { int v, w; int get(); }; struct H { T t;
+  H(int k) : t{k} {} };` the member was `no viable overloaded '='`, and of two items, `t{k, 2}`, it was left as it lay,
+  with no word; a plain struct's and one with a destructor were right. One of a base or of defaults, one item that is a
+  nested list, and a constructor template's pack in a class template, `t{a...}`, too. Fixtures `agginit1.cpp` to
+  `agginit3.cpp` of `test/c/group196/E`. (1.6.214)
 - A GLOBAL'S ARGUMENTS ARE WALKED ONCE, AND A CALL'S VALUE OF ITS CLASS IS THE OBJECT IN THE CONSTANT EVALUATION TOO
   (1.6.214; [dcl.init.general]/16.6.1; `cpp_fold_ctor_value/4`, `cpp_fold_ctor_args/5`): `H h(I(2));` at file scope over
   a class I with no default constructor was `no matching constructor for initialization of 'I'`, since I(2)'s temporary
@@ -11068,28 +11067,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   THE FRIEND is clang++'s `use of undeclared identifier 'one'` ([basic.lookup.argdep]/4; `cpp_friend_unfound/2`), where
   no other function, template, local, member or library function has the name (`cpp_note_friend_only/0`): `one(5)` over
   `friend int one(const A &)` handed 5 as the reference with no word. Fixtures `friends1.cpp` to `friends7.cpp`.
-  set, so `fr(h)` was refused `no matching function for call to 'fr'`, where clang++ calls the friend; every
-  hidden friend's name is one from the start since 1.6.214, below. TWO HIDDEN FRIENDS OF ONE NAME ARE A SET TOO
-  (1.6.196; `cpp_note_friend_fns/1`), of one class, `friend int fr(S &)` beside `friend int fr(const S *)`, or of
-  two: they were two functions of one symbol, LLVM's `invalid redefinition of function`. (`group196/D` ovlrank.)
-  `friendsets.cpp`. (0.78, 0.112, 1.6.72)
-- EVERY HIDDEN FRIEND'S NAME IS AN OVERLOAD SET BEFORE ANY CLASS IS REGISTERED (1.6.214; [class.friend]/7,
-  [temp.friend]/1; `cpp_friend_sets/1`, `'$cpp_fset'(Name)`, asked by `cpp_fn_overloaded/1`): the names of the friends
-  that the program's classes define, a class template's, a nested class's and a member class template's among them, are
-  read off the items, and each function of such a name carries its parameters' key. Each instance of `template <class T>
-  struct B { friend int fr(B b) { ... } };` defines an `fr` of its own as it is made, after others were emitted: the
-  first had the bare name and the second none, `fr(a) + fr(b)` over B<int> and B<char> `no conversion from 'B<char>' to
-  'B<int>'`, two nested classes' friends the same, and beside a free `int fr(double)` the calls named a function that
-  nothing defined. The friend is a candidate beside a function template of its name, the library's too: `friend void
-  swap(R &a, R &b) { ... std::swap(a.n, b.n); }` was never called, `swap(r, q)` the library's with no word. ITS RESULT
-  HAS ITS TYPE AT A CALL, by its keyed name: the reader declares no friend of its class, so `St s = name(a);` was
-  `no conversion from 'St' to 'int'`, `to_string(a).c_str()` `no member named 'c_str'`, and a std::string so returned
-  printed nothing. ITS SYMBOL is the Itanium one of a function of the namespace that holds the outermost class,
-  `_Z2frN1O1BIiEE`, `_ZeqRK1BIiES2_` (`cpp_friend_itas/2`). A CALL BEFORE A LATER FUNCTION OF ITS NAME is no use of an
-  undeclared one (`ccl_friend_defined/2`): the read finds the friend through an argument's class, a template-id's among
-  them, and leaves an argument whose class it does not know to the desugaring; one of literals alone stays `use of
-  undeclared identifier 'fr'`. Fixtures `friendset1.cpp` to `friendset5.cpp`, `friendsym1.cpp`, `friendlib1.cpp` to
-  `friendlib3.cpp` of `test/c/group196/E`. (1.6.214)
+- THE NAME OF A FRIEND THAT A NESTED CLASS, A CLASS TEMPLATE OR A MEMBER CLASS TEMPLATE DEFINES IS A SET BEFORE ANY
+  CLASS IS REGISTERED (1.6.214; [class.friend]/7, [temp.friend]/1; `cpp_friend_def_/4`): such a class is registered as
+  its class is walked, after other functions of the name were emitted: two nested classes' friends of one name, and a
+  member class template's in two of its instances, were calls of what nothing defined. The friend is a candidate beside
+  a function template of its name, the library's too: `friend void swap(R &a, R &b) { ... std::swap(a.n, b.n); }` was
+  never called, `swap(r, q)` the library's with no word. ITS SYMBOL is the Itanium one of a function of the namespace
+  that holds the outermost class, `_Z2frN1O1BIiEE`, `_ZeqRK1BIiES2_`. A CALL BEFORE A LATER FUNCTION OF ITS NAME is no
+  use of an undeclared one (`ccl_friend_defined/2`): the read finds the friend through an argument's class, a
+  template-id's among them, and leaves an argument whose class it does not know to the desugaring; one of literals alone
+  stays `use of undeclared identifier 'fr'`. Fixtures `friendset1.cpp` to `friendset5.cpp`, `friendsym1.cpp`,
+  `friendlib1.cpp` to `friendlib3.cpp` of `test/c/group196/E`. (1.6.214)
 - A library class's hidden friend sees the class's statics (0.117; [class.friend]/7): its body is walked with no `this`
   and no `Ctx`, so a bare static const resolves through the class context set around it (`cpp_expr(id)`: `Ctx == none,
   cpp_class_ctx(Cx)`): libc++'s `__bit_iterator::__bits_per_word` in the friend `operator-`. A declaration-specifier may
@@ -12217,10 +12205,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (1.6.214; [over.match.best]/2.1; `cpp_ctor/3`): `Bx<double> d = b;` of a `Bx<int>` over `Bx(T)` and `template <class
   U> Bx(const Bx<U> &)` was made of b's conversion to int, 4 for 5, with no word; two templates that hold are ranked by
   their specialization (`cpp_most_special_ctor/3`). A COPY-INITIALIZATION AND AN IMPLICIT CONVERSION CHOOSE AMONG THE
-  CONSTRUCTORS THAT ARE NOT EXPLICIT ([over.match.copy]/1.1; `cpp_implicitly/2`, `cpp_ctor_usable/2`, `'$cpp_copy'/2`):
-  `S s = 1;` over `explicit S(int)` and `S(double)`, an argument, a result, an element, a member's default and an
-  assignment took the explicit one, with no word. The program's classes alone. Fixtures `ctorrank1.cpp` to
-  `ctorrank3.cpp`. (1.6.214)
+  CONSTRUCTORS THAT ARE NOT EXPLICIT ([over.match.copy]/1.1; `cpp_as_copy_init/2`, `cpp_ctor_open/2`): `S s = 1;` over
+  `explicit S(int)` and `S(double)`, an argument, a result, an element, a member's default and an assignment took the
+  explicit one, with no word. The program's classes alone. Fixtures `ctorrank1.cpp` to `ctorrank3.cpp`. (1.6.214)
 - THE OPERATORS THAT NO ROAD ASKED (1.6.214; [over.oper], [over.built]/7, /13): (a) the program's unary `&`, a member or
   a friend: where the text declares one, each `&x` that it writes is `'$addr_op'(x)` before the walk (`cpp_addr_ops/2`),
   and the addresses that the desugaring takes for its own calls stay the objects'; `&o` over `int operator&()` was o's
@@ -13062,12 +13049,11 @@ is in `test/cpp/run/`.
   `test/c/group196/E/ophide1.cpp`, `ophide2.cpp`, `opname1.cpp`. (1.6.196)
 - AN ARGUMENT'S NAMESPACE'S FUNCTION OF THE FILE'S OWN PARAMETER LIST, AND ITS TEMPLATE, JOIN THE CALL (1.6.196;
   [basic.lookup.argdep]/3, [over.match.best]/2; `cpp_joined_tie/3`, `cpp_adl_joined_tmpl/3`): `f(s)` of `int f(n::S)`
-  beside `n::f(S)` is clang++'s `call to 'f' is ambiguous` -- the two were one by their parameters' key, and the
-  file's was called --, and `q(n::a)` of the file's `int q(int)` beside `template <class T> int n::q(T)` is the
-  template's exact instance, 9, where the plain function's conversion won, 90, with no word. The template is asked
-  where the bare name has none and no plain function takes the arguments exactly. An ambiguous call says clang++'s
-  `candidate function` at each of the tied, where the file declares no other of the name (`cpp_ambig_note/2`,
-  `dr_en_fn_lines/5`). `test/c/group196/E/adlenum1.cpp` to `adlenum4.cpp`. (1.6.196)
+  beside `n::f(S)` is clang++'s `call to 'f' is ambiguous` -- the two were one by their parameters' key, and the file's
+  was called --, and `q(n::a)` of the file's `int q(int)` beside `template <class T> int n::q(T)` is the template's
+  exact instance, 9, where the plain function's conversion won, 90, with no word. The template is asked where the bare
+  name has none and no plain function takes the arguments exactly. An ambiguous call says clang++'s `candidate function`
+  at each of the tied (`cpp_refuse_tied/3`). `test/c/group196/E/adlenum1.cpp` to `adlenum4.cpp`. (1.6.196)
 - A CLASS'S CONVERSION TO A REFERENCE GIVES A BUILT-IN OPERATOR ITS OPERAND (1.6.196; [over.built]/2;
   `cpp_arith_conv_result/2`): `r + 3` over a `std::reference_wrapper<int> r`, or any class with `operator int &()`,
   was `no_operator(+)`. `test/c/group196/E/refconv1.cpp`. (1.6.196)
@@ -17088,14 +17074,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   of the library's and the compiler's own names kept the plain name, and a unit of clang++'s did not link with it. A
   name of C linkage and a header's C function keep theirs (`cpp_c_name/1`, `cpp_header_c_name/1`). The net
   `test/cpp/symnet_under.cpp`, 10 symbols.
-- AN OVERLOAD BESIDE AN `extern "C"` FUNCTION HAS C++ LINKAGE (1.6.214; [dcl.link]/5: one function of a name has C
-  linkage; `cpp_c_linked/2`): each `extern "C"` declarator's parameters are kept (`'$cpp_cfn'/2`), and a function of the
-  name whose parameters surely differ, through their typedefs too (`cpp_c_params_differ/2`), is `name.Key` and its
-  Itanium symbol. `extern "C" int abs(int); double abs(double x) { ... }` had one symbol, so that `::abs(-2.5)` was the
-  C function's 2 with no word, and two definitions were LLVM's `invalid redefinition of function`. A function beside a C
-  library's whose parameters no C function has, a reference or a class by its bare name, takes its Itanium symbol too
-  (`cpp_never_c/1`): `double abs(const C &)` beside <cstdlib> was `abs.const_C_r`, which no unit of clang++'s finds.
-  Fixtures `test/c/group196/E/clinkover1.cpp` to `clinkover3.cpp`, which call them by asm labels. (1.6.214)
+- AN OVERLOAD SET ONE OF WHOSE FUNCTIONS HAS C LINKAGE GIVES A POINTER THAT FUNCTION (1.6.214; [dcl.link]/6,
+  [over.over]; `cpp_set_value/3`): `int (*r)(int) = &abs;` beside `extern "C" int abs(int);` and a `double abs(double)`
+  of C++ linkage was refused, since the C function keeps the set's bare name, and the choice gave the name that was
+  asked. Fixtures `test/c/group196/E/clinkover1.cpp` to `clinkover3.cpp`, which call the overloads by asm labels too.
+  (1.6.214)
 - AN EMPTY BASE THAT IS MOVED GOES PAST THE CLASS'S OWN TABLE POINTER (1.6.196; the Itanium ABI 2.4 II.1 and II.3;
   `ccl_start_bits/2`): the pointer of a class that introduces its table, or a nearly empty primary virtual base, is
   laid before the bases, so the data that an empty base in conflict goes past is 8 bytes: `struct C : A, B { virtual
@@ -25313,13 +25296,13 @@ in the first topic (The ccllib gate).
   struct of references was refused by its assignment operator. AN ARRAY'S DESIGNATED ITEM HAS ITS OWN INDEX
   (`cpp_items_placed/2`; GNU's in C++), each element built in its place, a place that no item names from no item.
   Fixtures: `test/c/group196/E/aggplace1.cpp`, `aggplace2.cpp`.
-- C'S STATIC OBJECT IS HELD TO ITS PLACES' TYPES (1.6.196; C17 6.7.9/11, a constraint): `ir_ginit_types/2` walks an
+- C'S STATIC OBJECT IS HELD TO ITS PLACES' TYPES (1.6.196; C17 6.7.9/11, a constraint): `ir_ginit_ptrs/2` walks an
   initializer at file scope and a static local's in the list's order, each item to its element, its member or its
-  designator (`ir_gitems/3`), and asks `ir_int_ptr_check/4`, a local's test, of each: `int *p = 4;`, `int *p = &c;` of
-  a char, `int n = "abc";`, `double e = &d;` and `struct V g = {1, 2, 3};` whose first member is a pointer built with
-  no word, and `const vector<int> gv = {1, 2, 3};` ran with the address 1 for its elements and aborted. An address in
-  an integer of fewer bits is `initializer element is not a compile-time constant` too, as clang says both; an address
-  in an integer that holds it, `long a = (long) &x;`, is a constant, `ptrtoint` (`ir_gconst/3`). Fixtures:
+  designator (`ir_gitems/3`), and asks `ir_int_ptr_check/4`, a local's test, of each: `int *p = 4;`, `int *p = &c;` of a
+  char, `int n = "abc";`, `double e = &d;` and `struct V g = {1, 2, 3};` whose first member is a pointer built with no
+  word, and `const vector<int> gv = {1, 2, 3};` ran with the address 1 for its elements and aborted. An address in an
+  integer of fewer bits is `initializer element is not a compile-time constant` too, as clang says both; an address in
+  an integer that holds it, `long a = (long) &x;`, is a constant, `ptrtoint` (`ir_gconst/3`). Fixtures:
   `test/c/group196/E/ginit1.c` to `ginit11.c`, `vecglobal1.c`, `vecglobal2.c`.
 - A ZERO THAT IS NO LITERAL, AS A NULL POINTER, AND AN ADDRESS AS A TRUTH VALUE, at an initializer, an assignment, an
   argument and a return (1.6.196; clang's CheckPointerConversion and CheckImplicitConversion): `int *p = 1 - 1;` is
@@ -25330,7 +25313,7 @@ in the first topic (The ccllib gate).
   `test/c/group196/E/ginit9.c`, `boolptr1.cpp`.
 - A STRING IN A FLAT LIST IS A ROW'S ELEMENT WHERE THE ROW HOLDS NO CHARACTERS (1.6.196; C17 6.7.9/20): `const char
   *t[2][2] = {"a", "b", "c", "d"};` at file scope was an IR that LLVM refused, with an excess item's word;
-  `ccl_string_for/2` says where a literal is an array's whole value, an array of characters alone. Fixture:
+  `ccl_literal_of/2` says where a literal is an array's whole value, an array of characters alone. Fixture:
   `test/c/group196/E/elidestr1.c`.
 - AN OBJECT WHOSE TYPE HAS NO LINKAGE IS ITS UNIT'S OWN IN C++ (1.6.196; [basic.link]/8 and /9, clang's
   getLVForNamespaceScopeDecl): an unnamed class, union or enumeration that no typedef names for linkage, a class of an

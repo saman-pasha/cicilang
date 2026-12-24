@@ -418,3 +418,7 @@ ptrnet|r|ptrnet1.cpp|
 unaryops|r|unaryops1.cpp|
 unaryops|r|unaryops2.cpp|
 refcastaddr|r|refcastaddr1.cpp|
+defctor|r|defctor1.cpp|
+defctor|w|defctor2.cpp|
+memberset|r|memberset1.cpp|
+ownset|r|ownset1.cpp|
