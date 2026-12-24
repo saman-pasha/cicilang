@@ -9,3 +9,388 @@ cxarith|r|cxarith2.cpp|-std=c++20
 cxarith|r|cxarith3.cpp|-std=c++20
 cxarith|r|cxarith4.cpp|-std=c++20
 cxarith|r|cxarith5.cpp|-std=c++20
+cxfault|w|cxfault1.cpp|-std=c++20
+cxfault|w|cxfault2.cpp|-std=c++20
+cxfault|w|cxfault3.cpp|-std=c++20
+cxfault|w|cxfault4.cpp|-std=c++20
+cxfault|w|cxfault5.cpp|-std=c++20
+cxfault|w|cxfault6.cpp|-std=c++20
+cxfault|w|cxfault7.cpp|-std=c++20
+cxfault|w|cxfault8.cpp|-std=c++20
+cxfault|w|cxfault9.cpp|-std=c++20
+cxfault|w|cxfault10.cpp|-std=c++20
+cxfault|w|cxfault11.cpp|-std=c++20
+cxfault|w|cxfault12.cpp|-std=c++20
+cxfault|f|cxfault13.cpp|-std=c++20
+cxfault|w|cxfault14.cpp|-std=c++20
+cxfault|w|cxfault15.cpp|-std=c++20
+cxfault|w|cxfault16.cpp|-std=c++20
+cxfault|w|cxfault17.cpp|-std=c++20
+cxfault|w|cxfault18.cpp|-std=c++20
+cxfault|w|cxfault19.cpp|-std=c++20
+cxfault|w|cxfault20.cpp|-std=c++20
+cxfault|w|cxfault21.cpp|-std=c++20
+cxfault|w|cxfault22.cpp|-std=c++20
+cxfault|w|cxfault23.cpp|-std=c++20
+cxfault|w|cxfault24.cpp|-std=c++20
+cxfault|w|cxfault25.cpp|-std=c++20
+cxfault|w|cxfault26.cpp|-std=c++20
+cxfault|w|cxfault27.cpp|-std=c++20
+cxfault|w|cxfault28.cpp|-std=c++20
+cxfault|w|cxfault29.cpp|-std=c++20
+cxfault|w|cxfault30.cpp|-std=c++20
+cxfault|w|cxfault31.cpp|-std=c++20
+cxfault|w|cxfault32.cpp|-std=c++20
+cxfault|w|cxfault33.cpp|-std=c++20
+cxfault|w|cxfault34.cpp|-std=c++20
+cxfault|w|cxfault35.cpp|-std=c++20
+cxfault|w|cxfault36.cpp|-std=c++20
+cxliteral|w|cxliteral1.cpp|-std=c++20
+cxliteral|w|cxliteral2.cpp|-std=c++20
+cxliteral|w|cxliteral3.cpp|-std=c++20
+cxliteral|w|cxliteral4.cpp|-std=c++20
+cxliteral|w|cxliteral5.cpp|-std=c++20
+cxliteral|w|cxliteral6.cpp|-std=c++20
+cxliteral|w|cxliteral7.cpp|-std=c++20
+cxliteral|w|cxliteral8.cpp|-std=c++20
+cxliteral|w|cxliteral9.cpp|-std=c++20
+cxliteral|w|cxliteral10.cpp|-std=c++20
+cxliteral|w|cxliteral11.cpp|-std=c++20
+cxliteral|w|cxliteral12.cpp|-std=c++20
+cxliteral|w|cxliteral13.cpp|-std=c++20
+cxvalue|r|cxvalue1.cpp|-std=c++20
+cxvalue|r|cxvalue2.cpp|-std=c++20
+cxvalue|r|cxvalue3.cpp|-std=c++20
+cxvalue|w|cxvalue4.cpp|-std=c++20
+cxvalue|r|cxvalue5.c|
+cxvalue|r|cxvalue6.cpp|
+cxplain|w|cxplain1.cpp|
+cxplain|w|cxplain2.cpp|
+cxplain|w|cxplain3.cpp|
+cxplain|w|cxplain4.cpp|
+cxplain|w|cxplain5.cpp|
+cxplain|w|cxplain6.cpp|
+cxplain|w|cxplain7.cpp|
+cxplain|w|cxplain8.cpp|
+cxuninit|w|cxuninit1.cpp|-std=c++20
+cxuninit|w|cxuninit2.cpp|-std=c++20
+cxuninit|w|cxuninit3.cpp|-std=c++20
+cxuninit|w|cxuninit4.cpp|-std=c++20
+cxuninit|w|cxuninit5.cpp|-std=c++20
+cxstatic|w|cxstatic1.cpp|-std=c++20
+cxlib|w|cxlib1.cpp|-isystem sys
+cxlib|f|cxlib2.cpp|
+cxfault|w|cxfault37.cpp|-std=c++20
+cxlib|w|cxlib3.cpp|-std=c++23
+cxfold|w|cxfold1.cpp|
+cxvalue|r|cxvalue7.cpp|
+trapstr|r|trapstr1.cpp|-std=c++20
+trapstr|r|trapstr2.cpp|-std=c++20
+trapstr|r|trapstr3.cpp|-std=c++20
+trapstr|r|trapstr4.cpp|-std=c++20
+trapstr|l|trapstr5.cpp|
+cxplace|w|cxplace1.cpp|-isystem sys
+cxplace|w|cxplace2.cpp|-isystem sys
+cxplace|w|cxplace3.cpp|-isystem sys
+cxplace|w|cxplace4.cpp|-isystem sys
+cxplace|w|cxplace5.cpp|-isystem sys
+cxplace|w|cxplace6.cpp|-isystem sys
+cxplace|w|cxplace7.cpp|-isystem sys
+cxplace|w|cxplace8.cpp|-isystem sys
+cxplace|w|cxplace9.cpp|-isystem sys
+cxplace|w|cxplace10.cpp|-isystem sys
+cxplace|w|cxplace11.cpp|-isystem sys
+cxplace|w|cxplace12.cpp|-isystem sys
+aggref|r|aggref1.cpp|-Wl,--no-as-needed -lc++abi
+arrcap|r|arrcap1.cpp|-Wl,--no-as-needed -lc++abi
+arrcap|r|arrcap2.cpp|-Wl,--no-as-needed -lc++abi
+classref|r|classref1.cpp|-Wl,--no-as-needed -lc++abi
+classref|r|classref2.cpp|-Wl,--no-as-needed -lc++abi
+classref|r|classref3.cpp|-Wl,--no-as-needed -lc++abi
+classref|r|classref4.cpp|-Wl,--no-as-needed -lc++abi
+classref|r|classref5.cpp|-Wl,--no-as-needed -lc++abi
+commaop|r|commaop1.cpp|-Wl,--no-as-needed -lc++abi
+commaop|r|commaop2.cpp|-Wl,--no-as-needed -lc++abi
+commaop|r|commaop3.cpp|-Wl,--no-as-needed -lc++abi
+convinit|r|convinit1.cpp|-Wl,--no-as-needed -lc++abi
+convinit|r|convinit2.cpp|-Wl,--no-as-needed -lc++abi
+convinit|r|convinit3.cpp|-Wl,--no-as-needed -lc++abi
+convop|r|convop1.cpp|-Wl,--no-as-needed -lc++abi
+convop|r|convop2.cpp|-Wl,--no-as-needed -lc++abi
+deepcopy|r|deepcopy1.cpp|-Wl,--no-as-needed -lc++abi
+deepcopy|r|deepcopy2.cpp|-Wl,--no-as-needed -lc++abi
+explicitinit|r|explicitinit1.cpp|-Wl,--no-as-needed -lc++abi
+lamcopy|r|lamcopy1.cpp|-Wl,--no-as-needed -lc++abi
+lamcopy|r|lamcopy2.cpp|-Wl,--no-as-needed -lc++abi
+lamcopy|r|lamcopy3.cpp|-Wl,--no-as-needed -lc++abi
+lamcopy|r|lamcopy4.cpp|-Wl,--no-as-needed -lc++abi
+lamdefault|r|lamdefault1.cpp|-Wl,--no-as-needed -lc++abi
+lamdefault|r|lamdefault2.cpp|-Wl,--no-as-needed -lc++abi
+memptrbase|r|memptrbase1.cpp|-Wl,--no-as-needed -lc++abi
+rangemake|r|rangemake1.cpp|-Wl,--no-as-needed -lc++abi
+rangemake|r|rangemake2.cpp|-Wl,--no-as-needed -lc++abi
+rangemake|r|rangemake3.cpp|-Wl,--no-as-needed -lc++abi
+xvalmove|r|xvalmove1.cpp|-Wl,--no-as-needed -lc++abi
+xvalmove|r|xvalmove2.cpp|-Wl,--no-as-needed -lc++abi
+xvalmove|r|xvalmove3.cpp|-Wl,--no-as-needed -lc++abi
+lamstatic|r|lamstatic1.cpp|-Wl,--no-as-needed -lc++abi
+lamstatic|r|lamstatic2.cpp|-Wl,--no-as-needed -lc++abi
+lamstatic|r|lamstatic3.cpp|-Wl,--no-as-needed -lc++abi
+lamstatic|r|lamstatic4.cpp|-std=c++20 -Wl,--no-as-needed -lc++abi
+lamstatic|r|lamstatic5.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst1.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst2.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst3.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst4.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst5.cpp|-Wl,--no-as-needed -lc++abi
+lamconst|r|lamconst6.cpp|-Wl,--no-as-needed -lc++abi
+lamxtor|r|lamxtor1.cpp|-Wl,--no-as-needed -lc++abi
+forstatic|r|forstatic1.cpp|-Wl,--no-as-needed -lc++abi
+forstatic|r|forstatic2.cpp|-Wl,--no-as-needed -lc++abi
+discard|r|discard1.cpp|-Wl,--no-as-needed -lc++abi
+discard|r|discard2.cpp|-Wl,--no-as-needed -lc++abi
+discard|r|discard3.cpp|-Wl,--no-as-needed -lc++abi
+rrefconv|r|rrefconv1.cpp|-Wl,--no-as-needed -lc++abi
+rrefconv|r|rrefconv2.cpp|-Wl,--no-as-needed -lc++abi
+lamxtor|l|lamxtor2.cpp|
+candnote|l|candnote1.cpp|
+candnote|l|candnote2.cpp|
+candnote|l|candnote3.cpp|
+candnote|l|candnote4.cpp|
+candnote|l|candnote5.cpp|
+candnote|l|candnote6.cpp|
+candnote|l|candnote7.cpp|
+candnote|l|candnote8.cpp|
+candnote|l|candnote9.cpp|
+candnote|l|candnote10.cpp|
+candnote|l|candnote11.cpp|
+candnote|l|candnote12.cpp|
+candnote|l|candnote13.cpp|
+candnote|l|candnote14.cpp|
+candnote|l|candnote15.cpp|
+reftemp|l|reftemp1.cpp|
+reftemp|l|reftemp2.cpp|
+reftemp|l|reftemp3.cpp|
+refsite|l|refsite1.cpp|
+refsite|r|refsite2.cpp|
+refsite|l|refsite3.cpp|
+refsite|l|refsite4.cpp|
+refsite|l|refsite5.cpp|
+refsite|l|refsite6.cpp|
+refsite|l|refsite7.cpp|
+enumlist|l|enumlist1.cpp|-ferror-limit=0
+enumlist|r|enumlist2.cpp|
+enumlist|r|enumlist3.cpp|
+enumlist|l|enumlist4.cpp|
+enumlist|l|enumlist5.cpp|
+candnote|l|candnote16.cpp|
+candnote|l|candnote17.cpp|
+enumcover|l|enumcover1.c|
+enumcover|l|enumcover2.cpp|
+arrowstar|r|arrowstar1.cpp|
+arrowstar|r|arrowstar2.cpp|
+basetwice|l|basetwice1.cpp|
+basetwice|l|basetwice2.cpp|
+basetwice|r|basetwice3.cpp|
+ambigconv|l|ambigconv1.cpp|
+ambigconv|l|ambigconv2.cpp|
+ambigconv|l|ambigconv3.cpp|
+ambigconv|l|ambigconv4.cpp|
+ambigconv|r|ambigconv5.cpp|
+ambigctor|l|ambigctor1.cpp|
+ambigctor|l|ambigctor2.cpp|
+ambigctor|l|ambigctor3.cpp|
+ambigctor|r|ambigctor4.cpp|
+aggarr|r|aggarr1.cpp|
+aggarr|r|aggarr2.cpp|
+aggarr|r|aggarr3.cpp|
+aggarr|r|aggarr4.cpp|
+aggarr|r|aggarr5.cpp|-std=c++20
+aggarr|r|aggarr6.cpp|
+aggarr|r|aggarr7.cpp|
+aggarr|r|aggarr8.cpp|
+aggconv|r|aggconv1.cpp|
+aggarr|r|aggarr9.cpp|-std=c++20
+ambigconv|l|ambigconv6.cpp|
+null0l|l|null0l1.cpp|
+null0l|r|null0l2.cpp|
+elide|l|elide1.cpp|
+elide|r|elide2.cpp|
+elide|r|elide3.cpp|
+elide|r|elide4.c|
+elide|r|elide5.c|
+elide|r|elide6.cpp|
+ownbind|r|ownbind1.cpp|
+ownbind|r|ownbind2.cpp|-std=c++17
+ownbind|l|ownbind3.cpp|
+tmplplain|r|tmplplain1.cpp|
+autosure|l|autosure1.cpp|
+autosure|r|autosure2.cpp|
+anonenum|l|anonenum1.cpp|
+anonenum|l|anonenum2.cpp|
+unionval|l|unionval1.c|
+unionval|l|unionval2.cpp|
+libcopy|r|libcopy1.cpp|
+libcopy|f|libcopy2.cpp|
+aggtemp|r|aggtemp1.cpp|
+aggtemp|r|aggtemp2.cpp|
+aggtemp|r|aggtemp3.cpp|
+agginit|r|agginit1.cpp|
+agginit|r|agginit2.cpp|
+agginit|l|agginit3.cpp|
+agginit|l|agginit4.cpp|
+agginit|r|agginit5.cpp|
+ownbrace|r|ownbrace1.cpp|
+ownbrace|r|ownbrace2.cpp|
+ownbrace|r|ownbrace3.cpp|
+parenlist|r|parenlist1.cpp|
+inhctor|r|inhctor1.cpp|
+inhctor|l|inhctor2.cpp|
+copycx|l|copycx1.cpp|
+dmiagg|r|dmiagg1.cpp|
+dmiagg|r|dmiagg2.cpp|
+dmiagg|r|dmiagg3.cpp|
+dmiagg|r|dmiagg4.cpp|
+dmiagg|r|dmiagg5.cpp|
+layempty|r|layempty1.cpp|
+layempty|r|layempty2.cpp|
+layempty|r|layempty3.cpp|
+layempty|r|layempty4.cpp|
+onebit|l|onebit1.c|
+libva|r|libva1.cpp|-isystem libva
+constev|l|constev1.cpp|-std=c++20
+constev|l|constev2.cpp|-std=c++20
+constev|l|constev4.cpp|-std=c++20
+constev|r|constev3.cpp|-std=c++20
+constev|l|constev5.cpp|-std=c++20 -isystem libva
+constev|r|constev6.cpp|-std=c++20
+constev|l|constev7.cpp|-std=c++20
+tmplctor|r|tmplctor1.cpp|-std=c++20
+tmplctor|l|tmplctor2.cpp|
+tmplctor|l|tmplctor3.cpp|-std=c++20
+written|l|written1.cpp|
+written|l|written2.c|
+written|l|written3.cpp|
+convfn|l|convfn1.cpp|
+convfn|l|convfn2.cpp|
+globrec|l|globrec1.cpp|
+globcopy|l|globcopy1.cpp|
+globcopy|l|globcopy2.cpp|
+tupname|l|tupname1.cpp|
+constnote|l|constnote1.cpp|
+refaddr|r|refaddr1.cpp|
+refaddr|r|refaddr2.cpp|
+refaddr|r|refaddr3.cpp|
+refaddr|r|refaddr4.cpp|
+oolref|r|oolref1.cpp|
+convbool|r|convbool1.cpp|
+convbool|r|convbool2.cpp|
+globconv|r|globconv1.cpp|
+globconv|r|globconv2.cpp|
+globconv|r|globconv3.cpp|
+unset|r|unset1.cpp|
+unset|w|unset2.cpp|
+unset|w|unset3.cpp|
+typename|w|typename1.cpp|
+written|w|written4.cpp|
+written|w|written5.cpp|
+written|w|written6.c|
+written|w|written7.cpp|
+candfix|w|candfix1.cpp|
+ctorvt|r|ctorvt1.cpp|
+ctorvt|r|ctorvt2.cpp|
+ctorvt|r|ctorvt3.cpp|
+ctorvt|r|ctorvt4.cpp|
+ctorvt|r|ctorvt5.cpp|
+ctorvt|r|ctorvt6.cpp|
+embase|r|embase1.cpp|
+embase|r|embase2.cpp|
+embase|r|embase3.cpp|
+embase|r|embase4.cpp|
+embase|r|embase5.cpp|
+embase|r|embase6.cpp|
+vbempty|r|vbempty1.cpp|
+vbempty|r|vbempty2.cpp|
+vblay|r|vblay1.cpp|
+vblay|r|vblay2.cpp|
+vblay|r|vblay3.cpp|
+vblay|r|vblay4.cpp|
+vblay|r|vblay5.cpp|
+vblay|r|vblay6.cpp|
+vblay|r|vblay7.cpp|
+vblay|r|vblay8.cpp|
+vblay|r|vblay9.cpp|
+vblay|r|vblay10.cpp|
+vblay|r|vblay11.cpp|
+vblay|r|vblay12.cpp|
+vblay|r|vblay13.cpp|
+vblay|r|vblay14.cpp|
+vblay|r|vblay15.cpp|
+vblay|r|vblay16.cpp|
+vblay|r|vblay17.cpp|
+vblay|r|vblay18.cpp|
+vblay|r|vblay19.cpp|
+ownmove|e|ownmove1.cpp|
+vblay|r|vblay20.cpp|
+unset|w|unset4.cpp|
+stream|r|istream1.cpp|
+pathobj|r|pathobj1.cpp|
+pathobj|r|pathobj2.cpp|
+pathobj|r|pathobj3.cpp|
+pathobj|r|pathobj4.cpp|
+rangehide|r|rangehide1.cpp|
+rangehide|r|rangehide2.cpp|
+pathdecl|r|pathdecl1.cpp|
+pathdecl|r|pathdecl2.cpp|
+reflist|r|reflist1.cpp|
+reflist|r|reflist2.cpp|
+reflist|r|reflist3.cpp|
+reflist|r|reflist4.cpp|
+reflist|r|reflist5.cpp|-std=c++20
+tynhide|r|tynhide1.cpp|
+tynhide|r|tynhide2.cpp|
+pathself|r|pathself1.cpp|
+pathself|r|pathself2.cpp|
+pathself|w|pathself3.cpp|
+xvalue|r|xvalue1.cpp|
+xvalue|r|xvalue2.cpp|
+xvalue|r|xvalue3.cpp|
+xvalue|r|xvalue4.cpp|
+xvalue|r|xvalue5.cpp|
+xvalue|r|xvalue6.cpp|
+nslack|w|nslack1.cpp|
+nslack|w|nslack2.cpp|
+nstype|r|nstype1.cpp|
+nstype|r|nstype2.cpp|
+tmplsub|r|tmplsub1.cpp|
+tmplsub|r|tmplsub2.cpp|
+overset|r|overset1.cpp|
+overset|r|overset2.cpp|
+overset|r|overset3.cpp|
+overset|r|overset4.cpp|
+overset|r|overset5.cpp|
+overset|r|overset6.cpp|
+overset|r|overset7.cpp|
+overset|w|overset8.cpp|
+overset|w|overset9.cpp|
+deppath|w|deppath1.cpp|
+nslack|r|nslack3.cpp|
+tmplsub|w|tmplsub3.cpp|
+tmplsub|w|tmplsub4.cpp|
+overset|w|overset10.cpp|
+xvalue|r|xvalue7.cpp|
+enumcycle|r|enumcycle1.cpp|
+tmplsub|r|tmplsub5.cpp|
+tmplsub|r|tmplsub6.cpp|
+tmplsub|r|tmplsub7.cpp|
+tmplsub|w|tmplsub8.cpp|
+nslack|r|nslack4.cpp|
+nslack|w|nslack5.cpp|
+instnote|w|instnote1.cpp|
+instnote|w|instnote2.cpp|
+instnote|w|instnote3.cpp|
+instnote|w|instnote4.cpp|
+instnote|w|instnote5.cpp|
+ctornote|w|ctornote1.cpp|
+constsign|r|constsign1.cpp|-std=c++20
+rangeconst|r|rangeconst1.cpp|

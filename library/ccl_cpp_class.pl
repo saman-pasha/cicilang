@@ -67,8 +67,15 @@ cpp_array_bound_n(arr(B, _), N) :- ( ccl_const_eval(B, N) -> true ; cpp_refuse(0
 %% one in the PROGRAM's class declared as a file-scope function is and EMITTED WITH THE CLASS ('$cpp_friends').
 cpp_register_class(L, C, Bases, Ms0) :- cpp_register_class(struct, L, C, Bases, Ms0).
 cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_split_friends(Ms0, Ms1, Friends),
-    ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
-    cpp_register_friends(C, Friends), cpp_declare_later(C).
+    cpp_registering(C, ( ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
+    cpp_register_friends(C, Friends), cpp_declare_later(C) )).
+%% A FRIEND THAT AN INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214): `template <class D> struct Cmp { friend bool
+%% operator!=(const D &a, const D &b) { return !(a == b); } };' with `struct Pt : Cmp<Pt>' whose own friend is the `==' was `not lowered yet: type(unknown)' -- the instance is made as
+%% Pt's base is resolved, before Pt's friends are registered. The classes that are being registered are '$cpp_reg_open'; the bodies wait for the outermost's end
+cpp_registering(C, G) :- ( nb_current('$cpp_reg_open', Os) -> true ; Os = [] ), nb_setval('$cpp_reg_open', [C|Os]),
+    ( catch(G, E, ( nb_setval('$cpp_reg_open', Os), throw(E) )) -> nb_setval('$cpp_reg_open', Os) ; nb_setval('$cpp_reg_open', Os), fail ), ( Os == [] -> cpp_friends_waited ; true ).
+cpp_friends_waited :- retract('$cpp_friends_wait'(C, Fs)), !, cpp_in_class(C, cpp_friend_items(Fs, Is)), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.
+cpp_friends_waited.
 %% A NON-STATIC DATA MEMBER OF `auto' TYPE (1.6.73; [dcl.spec.auto.general]/5): clang++'s `'auto' not allowed in non-static struct
 %% member' at the member's line, the class's key as the program wrote it; `struct S { auto m = 1; };' was `not lowered yet:
 %% no_member(m, ...)' at the constructor that its default member initializer made
@@ -101,7 +108,7 @@ cpp_auto_waits(error(not_lowered(_), _), C, Ret0, Rec) :- cpp_auto_result(Ret0),
 %% walk of the PROGRAM'S code asks cpp_check_access/3 where it NAMES a member: `x.m', `p->m', a bare `m' in a member or a
 %% derived class's, `C::f()', a method call, a constructor chosen for a local or a `new'. It refuses by name,
 %% `access(private, Owner, m)'. An access in a library function (`$cpp_in_lib') is the library's own and never asked.
-%% What is not asked, so is accepted (the rule is applied where it is cheap and certain): an inheritance's own access
+%% What is not asked, so is accepted (the rule is applied where it is cheap and certain; a conversion to a base asks its access since 1.6.214, ir_base_conv/4): an inheritance's own access
 %% (`class D : private B' leaves B's public members public here), a pointer to member, a nested type's name, a
 %% destructor, an operator used as one, and a protected member's object type ([class.protected]). An unscoped enum's enumerators have
 %% its access, and a static member's value, a static function's and an enumerator named by its class are asked too (1.6.102: `A::s',
@@ -157,7 +164,26 @@ cpp_acc_rank(private, 2).
 cpp_check_access(Ctx, C, N) :- cpp_check_access(Ctx, C, N, none).
 %% ... and named through an OBJECT of class C (`x.m', `p->m'), where a protected non-static member asks the object's class too
 cpp_check_access_obj(Ctx, C, N) :- cpp_check_access(Ctx, C, N, obj(C)).
-cpp_check_access(Ctx, C, N, Obj) :-
+%% A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214): `c.x' and `c->f()' of `struct C : A, B {}' where each of A and B has an x and an f took A's
+%% with no word; clang++'s `member 'x' found in multiple base classes of different types', and `non-static member 'r' found in multiple base-class subobjects of type 'R':' where one class
+%% is a base twice, with each path. The class's own declaration hides its bases', a using-declaration's among them, and one in a class hides a virtual base's; a static member, a
+%% type and an enumerator are one in several subobjects. The program's classes: a library's base declares none here
+cpp_check_ambiguous(C, N) :- ( nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ memberchk(N, ['$ctor', '$dtor']), cpp_lookup_set(C, N, Es0), Es0 = [_, _|_], cpp_lookup_kept(Es0, Es), cpp_ambiguous_word(C, N, Es, W)
+    -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, W) ; true ).
+cpp_lookup_set(C, N, [e(C, [])]) :- '$cpp_acc'(C, N, _), !.
+cpp_lookup_set(C, N, Es) :- ( cpp_lib_class(C) -> Bs = [] ; catch(cpp_direct_bases(C, Bs), _, fail) -> true ; Bs = [] ), findall(e(X, [h(C, B)|P]), ( member(B, Bs), atom(B), cpp_lookup_set(B, N, Es1), member(e(X, P), Es1) ), Es).
+cpp_lookup_kept(Es0, Es) :- findall(k(X, K, P), ( member(e(X, P), Es0), ir_path_object(P, K) ), Ks0), cpp_lookup_once(Ks0, [], Ks),
+    findall(e(X, P), ( member(k(X, K, P), Ks), \+ ( K = [v, V|_], member(k(Y, _, _), Ks), Y \== X, cpp_vbases_of(Y, Vs), memberchk(V, Vs) ) ), Es).
+cpp_lookup_once([], _, []).
+cpp_lookup_once([k(X, K, P)|Ks], Seen, Out) :- ( memberchk(X-K, Seen) -> Out = Out1 ; Out = [k(X, K, P)|Out1] ), cpp_lookup_once(Ks, [X-K|Seen], Out1).
+cpp_ambiguous_word(_, N, Es, W) :- Es = [e(X, _)|Es1], Es1 \== [],
+    (   member(e(Y, _), Es1), Y \== X -> findall(Z, member(e(Z, _), Es), Zs0), cpp_once_each(Zs0, [], Zs), W = member_ambiguous_types(N, Zs)
+    ;   cpp_object_member(X, N), findall(PT, ( member(e(_, P), Es), ir_path_text(P, PT) ), PTs), W = member_ambiguous_objects(N, X, PTs) ), !.
+cpp_once_each([], _, []).
+cpp_once_each([X|Xs], S, Ys) :- ( memberchk(X, S) -> Ys = Ys1 ; Ys = [X|Ys1] ), cpp_once_each(Xs, [X|S], Ys1).
+%% ... a data member that is not static, or a function of the name that is not
+cpp_object_member(X, N) :- ( cpp_data_member(X, N, []) -> true ; cpp_class(X, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, N, _, _, _), Ms), \+ memberchk(static, Qs) ), !.
+cpp_check_access(Ctx, C, N, Obj) :- cpp_check_ambiguous(C, N),
     (   nb_getval('$cpp_in_lib', no), atom(C), ( atom(N) ; N = operator(_) ), cpp_acc_owner(C, N, Owner, A), A \== (public), \+ cpp_may_access(Ctx, Owner, A, N, Obj)
     ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, access(A, Owner, N))
     ;   true ).
@@ -220,7 +246,10 @@ cpp_friend_item(method(L, _, _, operator('=='), [P1, P2], V, default), All, func
     cpp_eq_conj(Pieces, Cond).
 cpp_friend_item(method(L, Qs, Ret, M, Ps, V, Body), _, function(L, Sto, Ret, M, Ps, V, Body)) :- Body \== none, Body \== default,   % a friend DECLARED only names a function defined elsewhere: nothing here
     ( memberchk(noexcept, Qs) -> Sto = nxif(bool(true), none) ; memberchk(noexcept(E), Qs) -> Sto = nxif(E, none) ; Sto = none ),   % ITS NOEXCEPT KEPT (0.199): `friend void swap(A &, A &) noexcept' was dropped, and `noexcept(swap(a, b))' answered false
-    ( Sto = nxif(E1, _) -> assertz('$cpp_nxsrc'(M, Ps, E1)) ; true ).
+    ( Sto = nxif(E1, _) -> assertz('$cpp_nxsrc'(M, Ps, E1)) ; true ), cpp_friend_word(L, Qs, M, Ps).
+%% a hidden friend's word, constexpr or plain, as the reader notes a free function's (1.6.196, ccl_note_plain_fn/4): `constexpr int k = get(S(3));'
+%% over a friend that is not constexpr folded
+cpp_friend_word(L, Qs, M, Ps) :- ( nb_current('$cpp_in_lib', no) -> ( ( memberchk(constexpr, Qs) ; memberchk(consteval, Qs) ) -> W = cx ; W = plain ), ccl_fn_key(M, K), assertz('$ccl_fnword'(L, K, Ps, W)) ; true ).
 %% A HIDDEN FRIEND WHOSE REQUIRES-CLAUSE IS UNMET is no candidate and is not instantiated ([temp.inst]/11,
 %% [over.match.viable]/3), as a member is not (0.110): the split keeps the clause, `req(R, F)', and the friend is
 %% registered only where R holds in its class, decided once the class is registered (`cpp_friends_viable/3'). Why:
@@ -239,17 +268,19 @@ cpp_register_friends(_, []) :- !.
 cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
     (   nb_getval('$cpp_in_lib', yes) -> cpp_register_lazy_friends(C, Friends)
     ;   cpp_friends_resolved(C, Friends, Friends1),   % THE PROGRAM'S HIDDEN FRIEND IS WRITTEN IN ITS CLASS'S WORDS TOO (0.115), as the library's is (0.112): `friend T operator-(const It &, const It &)' of a class template's nested `It' kept `It' bare, and the lowering met `typedef('It')'
-        cpp_register_(Friends1), cpp_note_friend_fns(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
+        assertz('$cpp_friend_inst'(C, Friends1)), cpp_note_friend_fns(Friends1), cpp_register_(Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
 %% ... AND ONE OF THE FILE'S OVERLOAD SETS (1.6.72; [class.friend]/7, [over.match]/1): a hidden friend beside a free function of its
 %% name, `friend int fr(H)' and `int fr(double)', was no candidate of a call -- `fr(h)' was refused `no matching function for call
-%% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1), where none other of
-%% the name is the program's, so that a friend alone keeps its road
-cpp_note_friend_fns(Fs) :- findall(N, ( member(F, Fs), cpp_friend_plain(F, N) ), Ns0), sort(Ns0, Ns), forall(member(N, Ns), cpp_note_friend_name(N, Fs)).
-%% ... and beside another friend of its name, its class's or another's (1.6.196): `friend int fr(S &) {...} friend int fr(const S *) {...}' were two functions of one symbol
-cpp_note_friend_name(N, Fs) :- findall(F, ( member(F, Fs), cpp_friend_plain(F, N) ), Fs1),
-    (   catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) -> cpp_note_fns(Fs1)
-    ;   findall(G, ( catch('$cpp_friends'(_, Gs), _, fail), member(G, Gs), cpp_friend_plain(G, N) ), Gs1), append(Gs1, Fs1, All), ( All = [_, _|_] -> cpp_note_fns(All) ; true ) ).
-cpp_friend_plain(function(_, _, _, N, _, _, _), N) :- atom(N).
+%% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1). EVERY ONE IS SINCE 1.6.196:
+%% beside a C function of its name, `friend int read(Conn &, int)' and <unistd.h>'s, beside another class's friend
+%% (cpp_note_friend_sets/1), and alone, its type in the file's table -- `auto l = [&] { return one(a); };' over a friend was
+%% `not lowered yet: lambda_result_type', and `nm(a).c_str()' over one that returns a std::string `no member named 'c_str''. A name
+%% that the friend makes an overload set has its other functions' types by their names of the set, the friends' and the file's own
+cpp_note_friend_fns(Fs) :- forall(( member(F, Fs), F = function(_, _, _, N, _, _, _), atom(N) ), cpp_note_fns([F])),
+    forall(( member(function(_, _, _, N, _, _, _), Fs), atom(N) ),
+           ( ( cpp_fn_overloaded(N), catch(ccl_gdeclared(N, fn(R0, Ps0, V0)), _, fail), is_list(Ps0) -> cpp_friend_decl(N, R0, Ps0, V0) ; true ),
+             forall(( '$cpp_friend_inst'(_, Gs), member(function(_, _, R, N, Ps, V, _), Gs) ), cpp_friend_decl(N, R, Ps, V)) )).
+cpp_friend_decl(N, R, Ps, V) :- cpp_fn_name_va(N, Ps, V, yes, Name), ( catch(ccl_declared(Name, _), _, fail) -> true ; cpp_c_decl_put(Name, fn(R, Ps, V)) ).
 cpp_friends_resolved(_, [], []).
 cpp_friends_resolved(C, [function(L, Sto, Ret0, M, Ps0, V, Body)|Fs], [function(L, Sto, Ret, M, Ps, V, Body)|Rs]) :- !,
     ( catch(cpp_in_class(C, ( cpp_type_or_self(Ret0, Ret), cpp_resolved_params(Ps0, Ps) )), error(not_lowered(_), _), fail) -> true ; Ret = Ret0, Ps = Ps0 ),
@@ -292,7 +323,7 @@ cpp_ftw(T0, C, TNs, Own, T) :- compound(T0), !, T0 =.. [F|As0], cpp_ftw_list(As0
 cpp_ftw(T, _, _, _, T).
 cpp_ftw_list([], _, _, _, []).
 cpp_ftw_list([A|As], C, TNs, Own, [B|Bs]) :- cpp_ftw(A, C, TNs, Own, B), cpp_ftw_list(As, C, TNs, Own, Bs).
-cpp_register_class__(K, L, C, Bases, Ms00) :-                                               % the traces fire only under '$cpp_trace'
+cpp_register_class__(K, L, C, Bases, Ms00) :- ( atom(C), \+ catch('$cpp_class_kw'(C, _), _, fail) -> assertz('$cpp_class_kw'(C, K)) ; true ),                                               % the traces fire only under '$cpp_trace'
     cpp_note_specials(C, Ms00),                                                                  % what the class DECLARES of its special members, before the record drops a deleted one (0.200)
     ( memberchk(final_class, Ms00), \+ '$cpp_final'(C) -> assertz('$cpp_final'(C)) ; true ),            % a class declared `final' (0.206): `__is_final' asks it
     forall(( member(method(_, FSp, _, FM, _, _, _), Ms00), atom(FM), memberchk(final, FSp), \+ '$cpp_final_fn'(C, FM) ), assertz('$cpp_final_fn'(C, FM))),   % ... and its methods declared `final' (1.6.77): a derived class's declaration of the name is refused
@@ -308,7 +339,8 @@ cpp_register_class__(K, L, C, Bases, Ms00) :-                                   
     %% constructor only where its constraints hold ([temp.inst]/11, 0.110's rule for a member): for a ref_view they do
     %% not, and made the implicit way it default-constructed the ref_view member, which has no default constructor
     %% (member_not_constructed). Decided once the class is registered, in its own words.
-    ( memberchk(ctor(_, DQs, [], _, default), Ms0), \+ '$cpp_default_ctor'(C) -> ( memberchk(requires(_), DQs) -> DReq = DQs ; assertz('$cpp_default_ctor'(C)), DReq = none ) ; DReq = none ),
+    ( memberchk(ctor(_, DQs, [], _, default), Ms0), \+ '$cpp_default_ctor'(C) -> ( memberchk(requires(_), DQs) -> DReq = DQs ; assertz('$cpp_default_ctor'(C)), cpp_note_default_at(C, Ms0), DReq = none ) ; DReq = none ),
+    ( cpp_implicit_beside_inherited(C, Ms00, Ms0) -> assertz('$cpp_default_ctor'(C)) ; true ),   % ... and one that declares none beside those that it inherits (1.6.214)
     cpp_nested_names(L, C, Ms),                                                                  % the NAMES first: a member of a nested type resolves before the nested class exists
     ( cpp_register_class_extras(C, Ms) -> true ; cpp_refuse(L, class_extras(C)) ),
     cpp_selected_dtor(C, Ms0, Ms, MsD),                                                          % of its prospective destructors, the one whose constraints hold (0.201)
@@ -334,6 +366,13 @@ cpp_selected_dtor(_, _, Ms, Ms).
 cpp_drop_unmet_dtors(_, [], []).
 cpp_drop_unmet_dtors(C, [dtor(_, Qs, _)|Ms], Ms1) :- memberchk(requires(_), Qs), \+ cpp_method_viable(C, Qs, []), !, cpp_trace(dtor_unmet(C)), cpp_drop_unmet_dtors(C, Ms, Ms1).
 cpp_drop_unmet_dtors(C, [M|Ms], [M|Ms1]) :- cpp_drop_unmet_dtors(C, Ms, Ms1).
+%% A CLASS THAT ONLY INHERITS CONSTRUCTORS HAS ITS IMPLICIT DEFAULT ONE ([class.default.ctor]/1, [namespace.udecl]/16; 1.6.214): `D d;' of `struct D : B { using
+%% B::B; int k = 3; };' over `struct B { B() = default; B(int); };' was `no matching constructor for initialization of 'D''. A base's `B() {}' comes with its others
+%% and is it
+cpp_implicit_beside_inherited(C, Ms00, Ms0) :- \+ '$cpp_default_ctor'(C), \+ ( member(M, Ms00), ( M = ctor(_, _, _, _, _) ; M = template(_, _, ctor(_, _, _, _, _)) ) ), once(( member(M1, Ms0), M1 = ctor(_, Qs, _, _, _), memberchk(inherited, Qs) )),
+    \+ ( member(ctor(_, _, Ps, _, _), Ms0), cpp_arity_fits(Ps, 0) ), \+ cpp_lib_class(C).
+%% where a default constructor written `= default' stands: its line, and how many constructors of the record are before it (cpp_ctor_cands/2; 1.6.214)
+cpp_note_default_at(C, Ms) :- append(Ms1, [ctor(L, _, [], _, default)|_], Ms), !, findall(x, ( member(ctor(L1, Qs, _, _, B), Ms1), integer(L1), L1 > 0, \+ memberchk(inherited, Qs), B \== default, \+ ccl_deleted_body(B, _) ), Xs), length(Xs, K), assertz('$cpp_default_ctor_at'(C, L, K)).
 %% THE SPECIAL MEMBERS A CLASS DECLARES (0.200; [class.copy.ctor]/1, /6, /8, [class.copy.assign]/2, /4): `'$cpp_sdecl'(C, What, P,
 %% Body)' for each constructor of one parameter P (or of more, the others defaulted) and each assignment of one, What `ctor' or
 %% `assign', and for the destructor, What `dtor' and P `none'; Body `delete', `default' or `user'; and `'$cpp_dctor'(C, Ps)' for
@@ -348,6 +387,7 @@ cpp_note_specials(C, Ms) :- retractall('$cpp_sdecl'(C, _, _, _)), retractall('$c
     forall(( member(ctor(_, _, Ps, _, B), Ms), ccl_deleted_body(B, _) ), assertz('$cpp_dctor'(C, Ps))),
     forall(( member(M, Ms), cpp_deleted_member(M, N, Qs, Ps, Why) ), assertz('$cpp_mem_del'(C, N, Qs, Ps, Why))).
 cpp_special_decl(ctor(_, _, [P|Ps], _, B), ctor, P, K) :- forall(member(Q, Ps), Q = param(_, _, _)), cpp_body_kind(B, K).
+cpp_special_decl(ctor(L, _, [], _, default), ctor, dflt(L), default).   % a default one defaulted, which leaves the record too (1.6.214): `struct H { H() = default; H(int); }; struct In { H h; } x;' found no constructor of H
 cpp_special_decl(method(_, _, _, operator('='), [P], _, B), assign, P, K) :- cpp_body_kind(B, K).
 cpp_special_decl(dtor(_, _, B), dtor, none, K) :- cpp_body_kind(B, K).
 cpp_body_kind(B, K) :- ( ccl_deleted_body(B, _) -> K = delete ; B == default -> K = default ; K = user ).
@@ -359,19 +399,34 @@ cpp_deleted_member(ctor(_, Qs, Ps, _, B), '$ctor', Qs, Ps, Why) :- ccl_deleted_b
 %% and move constructors are not inherited (C++11 [class.inhctor]). libc++'s tree writes its node destructor as
 %% `struct __generic_container_node_destructor<__tree_node<...>, _Alloc> : __tree_node_destructor<_Alloc> { using
 %% __tree_node_destructor<_Alloc>::__tree_node_destructor; };', and `_Dp(__na, true)' found no constructor.
-cpp_inherit_ctors(L, [base(_, B0)], Ms0, Ms) :-
-    member(using(_, name(U)), Ms0), cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( cpp_own_name(Base, N) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
+cpp_inherit_ctors(L0, [base(_, B0)], Ms0, Ms) :-
+    member(using(UL, name(U)), Ms0), ( integer(UL), UL > 0 -> L = UL ; L = L0 ),   % each at the using-declaration's line (1.6.214)
+    cpp_using_last(U, N), catch(cpp_base_name(B0, Base), _, fail), ( cpp_own_name(Base, N) -> true ; cpp_alias_names_base(Ms0, N, Base) -> true ; cpp_tmpl_head(B0, N) ), !,   % `using __base::__base;' through the class's own alias (optional's storage chain); `using __perfect_forward<_Op, _Args...>::__perfect_forward;' through an ALIAS TEMPLATE's name, the base clause's own head (libc++'s bind_front, 0.100)
     cpp_class(Base, cls(_, _, BMs, _, _, _)),
     findall(ctor(L, Qs, Ps1, [init(Base, Args)], block([])),
-            ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0),
-              cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Args)), ( memberchk(explicit, Qs0) -> Qs = [explicit] ; memberchk(explicit(XE), Qs0) -> Qs = [explicit(XE)] ; Qs = [] ) ),
+            ( member(ctor(_, Qs0, Ps0, _, Body), BMs), \+ ccl_deleted_body(Body, _), \+ cpp_copy_or_move(Base, Ps0), \+ cpp_own_hides_ctor(Ms0, Base, Ps0),
+              cpp_in_class(Base, cpp_named_params(Ps0, 1, Ps1, Ids)), cpp_inh_args(Ps1, Ids, [], Args), cpp_inh_quals(Qs0, Qs) ),
             Ctors),
     findall(template(L, TPs, ctor(L, Qs, Ps1, [init(Base, Args)], block([]))),                                   % ... AND THE BASE'S CONSTRUCTOR TEMPLATES ([namespace.udecl]): optional's storage chain inherits, level by level, `template <class... _Args> __optional_destruct_base(in_place_t, _Args &&...)', and without them `optional(_Up &&)' found no base constructor
             ( member(template(_, TPs, ctor(_, Qs0, Ps0, _, Body)), BMs), \+ ccl_deleted_body(Body, _),
-              cpp_named_params_t(Ps0, 1, Ps1, Args), ( memberchk(explicit, Qs0) -> Qs = [explicit] ; memberchk(explicit(XE), Qs0) -> Qs = [explicit(XE)] ; Qs = [] ) ),
+              cpp_named_params_t(Ps0, 1, Ps1, Ids), cpp_tparam_names(TPs, TNs), cpp_inh_args(Ps1, Ids, TNs, Args), cpp_inh_quals(Qs0, Qs) ),
             TCtors),
     append(Ms0, Ctors, Ms1), append(Ms1, TCtors, Ms), length(Ctors, NC), length(TCtors, NT), cpp_trace(inherit(Base, NC, NT)).
 cpp_inherit_ctors(_, _, Ms, Ms).
+%% EACH ARGUMENT IS HANDED ON AS IT CAME ([class.inhctor.init]/1: the base's constructor is called with the arguments themselves; group F): a
+%% parameter that is an rvalue reference, a pack of forwarding references among them, was handed as the lvalue that its name is, so libc++'s
+%% optional, whose storage inherits its constructors three levels deep, copied where clang++ moves, and a type of no copy was refused. A name of a
+%% type that an instance settles is cast to `T &&', which collapses over an lvalue reference; a scalar's value stays as it is.
+cpp_inh_quals(Qs0, Qs) :- findall(Q, ( member(Q, Qs0), ( Q == explicit ; nonvar(Q), Q = explicit(_) ; Q == constexpr ; Q == consteval ) ), Qs).   % ... constexpr where the base's is ([dcl.constexpr]/1)
+cpp_inh_args([], [], _, []).
+cpp_inh_args([P|Ps], [A0|As0], TNs, [A|As]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_inh_arg(T, A0, TNs, A), cpp_inh_args(Ps, As0, TNs, As).
+cpp_inh_arg(pack(T), pack(I), TNs, pack(A)) :- !, cpp_inh_arg(T, I, TNs, A).
+cpp_inh_arg(rref(Qs, T), I, TNs, A) :- !, ( T = base(_, [typedef(P)]), atom(P), memberchk(P, TNs) -> A = ccast(static, rref(Qs, T), I) ; A = move(I) ).
+cpp_inh_arg(base(Q, [typedef(P)]), I, TNs, ccast(static, rref([], base(Q, [typedef(P)])), I)) :- TNs \== [], !.
+cpp_inh_arg(base(_, [typedef(P)]), I, _, move(I)) :- atom(P), cpp_class(P, _), !.
+cpp_inh_arg(_, I, _, I).
+%% ... NOT ONE OF THE PARAMETERS OF A CONSTRUCTOR THAT THE CLASS DECLARES (1.6.196; [namespace.udecl]/14): `struct R : S { R() : S(1) {} using S::S; };' over `S() {}' made two `R()', an `invalid redefinition'
+cpp_own_hides_ctor(Ms, Base, Ps) :- member(ctor(_, _, Ps1, _, _), Ms), length(Ps, N), length(Ps1, N), catch(( cpp_in_class(Base, cpp_redef_sig(Ps, false, S)), cpp_redef_sig(Ps1, false, S) ), _, fail), !.
 %% ... EACH MARKED `inherited' AMONG ITS QUALIFIERS (1.6.65; [namespace.udecl]/16, [class.default.ctor]/1): an inherited constructor is no
 %% constructor that the class declares, so the class keeps its implicit default constructor, and one that a part of the class
 %% leaves uninitialized is deleted ([class.inhctor.init]/1) -- cpp_own_ctor_declared/1, cpp_inherited_gone/4
@@ -512,6 +567,7 @@ cpp_ns_before_enum(Path, N, V) :- is_list(Path), Path \== [], ccl_last(Path, E),
 cpp_ns_reach(Cur, Q, F, K) :- append(Pre, _, Cur), append(Pre, Q, F), length(Pre, K).
 cpp_enum_path_tag(Ctx, [E], Tag) :- atom(E), '$cpp_nenum'(E), cpp_enum_class_of(Ctx, C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), !.   % `state::Consonant' in a member of the class that declares `state', or of one derived from it or nested in it
 cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), '$cpp_nenum'(E), ccl_last(Prefix, Q), atom(Q), cpp_class_l(Q, _), cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), !.   % `S::D::X': the class named before the enum
+cpp_enum_path_tag(_, Path, Tag) :- nb_getval('$cpp_in_lib', no), append(Prefix, [E], Path), Prefix = [_|_], atom(E), '$cpp_nenum'(E), catch(cpp_scope_class(Prefix, Q), _, fail), atom(Q), cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), !.   % ... a nested class's and a template's instance's (1.6.214), `A::B::F::u' and `T<int>::F::u'
 cpp_enum_path_tag(_, Path, K) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), cpp_ns_key(Prefix, E, K), K \== E, ccl_tag(K, Ms), Ms \== none, ccl_is_enum_tag(Ms), !.   % `n2::Mode::Fast': a tag two namespaces declare, by its key (0.127)
 cpp_enum_path_tag(Ctx, Path, Tag) :- cpp_enum_class_alias(Ctx, Path, Tag), !.   % AN ALIAS OF AN ENUMERATION names its enumerators (1.6.196), below: a class's, and one that the path names through its class
 cpp_enum_path_tag(_, Path, E) :- append(_, [E], Path), atom(E), ccl_tag(E, Ms), Ms \== none, ccl_is_enum_tag(Ms), !.   % a file-scope enum, its namespaces flattened away
@@ -562,7 +618,8 @@ cpp_enum_walk([], _, Seen, Seen) :- !.
 cpp_enum_walk([enum_base(_)|Es], K, Seen, Pairs) :- !, cpp_enum_walk(Es, K, Seen, Pairs).
 cpp_enum_walk([enumerator(M, E)|Es], K, Seen, Pairs) :-
     (   E == none -> V0 = K
-    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), catch(ccl_const_eval(E2, V1), _, fail), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,   % a value past 2^60 too (1.6.194): the walk failed there, and `E::a' of `a = 1LL << 61' was another a of the unit
+    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), ( catch(ccl_const_eval(E2, V1), _, fail) -> true ; nb_getval('$cpp_in_lib', no), catch(( cpp_expr(none, E2, E3), cpp_const_int(E3, V1) ), _, fail) ), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,   % a constexpr call's too (1.6.214): `S::F::u' of a class's `enum class F { u = four() }' was the u of another enumeration
+      % a value past 2^60 too (1.6.194): the walk failed there, and `E::a' of `a = 1LL << 61' was another a of the unit
     ccl_w_add(V0, 1, K1), cpp_enum_walk(Es, K1, [M-int(V0)|Seen], Pairs).
 cpp_enum_walk(_, _, Seen, Seen).   % an initializer that does not fold ends the walk: the enumerators before it stand
 %% AN INITIALIZER THAT NAMES ANOTHER ENUM'S ENUMERATOR BY ITS QUALIFIED NAME folds it as its own enum gives it (0.198):
@@ -600,7 +657,7 @@ cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), \+ cpp_
     atomic_list_concat([C, '.', N], Name),
     (   '$cpp_nested_out'(Name) -> true
     ;   assertz('$cpp_nested_out'(Name)), cpp_trace(nested_union(Name)), cpp_encloses(Name, C),
-        cpp_isolated(cpp_in_class(C, ( cpp_member_types(NMs, NMs1), ccl_note_tag(Name, NMs1),   % in the tag table AT ONCE: a template argument names it before the unit's items are noted
+        cpp_isolated(cpp_in_class(C, ( cpp_member_types(NMs, NMs1), ccl_note_tag(Name, NMs1), cpp_note_late(Name, NMs1),   % in the tag table AT ONCE: a template argument names it before the unit's items are noted
                        cpp_item(declare(L, base([], [union(Name, NMs1)])), Items) ))),
         cpp_add_instance_items(Items) ).
 cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), !, atomic_list_concat([C, '.', N], Name),
@@ -628,9 +685,9 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     ;   Bases = [base(_, B0)] -> cpp_base_name(B0, Base), cpp_path_holder(C, Bases, Base)
     ;   cpp_extra_bases(L, C, Bases, Base) ),
 
-    ( nb_current('$cpp_reg_base', RB0) -> true ; RB0 = none ), nb_setval('$cpp_reg_base', C-Base),
-    ( cpp_split_members(Ms, Data00, Statics, Defaults) -> true ; cpp_refuse(L, members_not_split(C)) ), nb_setval('$cpp_reg_base', RB0),
-    ( cpp_member_types_now(C, Data00, Data0a, Later) -> true ; cpp_refuse(L, member_types(C)) ),   % each member's type resolved under the class's own typedefs (`pointer __begin_;'), but one that names a call (below)
+    ( nb_current('$cpp_reg_base', RB0) -> true ; RB0 = [] ), nb_setval('$cpp_reg_base', [C-Base|RB0]),
+    ( cpp_split_members(Ms, Data00, Statics, Defaults) -> true ; cpp_refuse(L, members_not_split(C)) ),
+    ( cpp_member_types_now(C, Data00, Data0a, Later) -> true ; cpp_refuse(L, member_types(C)) ), nb_setval('$cpp_reg_base', RB0),   % each member's type resolved under the class's own typedefs (`pointer __begin_;'), but one that names a call (below) (the base in scope till then, 1.6.214: `struct D : B { T<bk> t; };' over a constant of B)
     ( '$cpp_vbase'(C), \+ '$cpp_vprim'(C, _) -> cpp_slots(none, Base, Ms, C, Slots) ; cpp_slots(Base, none, Ms, C, Slots) ),   % over a VIRTUAL base the table is the class's own: the shared base keeps its own pointer inside its sub-object, and an override of its functions is a slot of the class's own table (0.177) -- but a NEARLY EMPTY one is the primary, its slots the table's first (0.174)
     (   ( Slots \== [], ( '$cpp_vbase'(C) ; \+ cpp_has_table(Base) ) ; '$cpp_vbase'(C) ; '$cpp_lvb'(C, _, _), \+ cpp_has_table(Base) )      % the class introduces the table: its pointer is a member of its own -- and a class over a VIRTUAL base always has one (0.160): its table carries the base's offset
     ->  cpp_vt_tag(C, VT), VPtr = [member(ptr([], base([], [struct(VT, none)])), '$vptr', none)]
@@ -638,8 +695,9 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     append(VPtr, Data0a, DataA), cpp_class_put(C, cls(Base, DataA, Ms, Statics, Defaults, Slots)),
     (   Later == no -> Data = DataA
     ;   cpp_declare_members(Ms, C), cpp_declare_statics(Statics, C),   % the class's functions and statics declared first, as a typedef resolved after the registration finds them
-        ( cpp_member_types(Data0a, Data0) -> true ; cpp_refuse(L, member_types(C)) ), append(VPtr, Data0, Data),
+        ( cpp_member_types(Data0a, Data0) -> true ; cpp_refuse(L, member_types(C)) ), cpp_keep_unfolded(Data0a, Data0, Data0k), append(VPtr, Data0k, Data),
         retractall('$cpp_cls'(C, _)), retractall('$cpp_clsl'(C, _)), retractall('$cpp_sfn'(C, _)), retractall('$cpp_decl'(C, _, _, _)), cpp_class_put(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) ),   % the record REPLACED
+    cpp_note_late(C, Data),   % a member's bound that waits for the functions (1.6.214)
     cpp_note_claims(C),   % the virtual bases a base sub-object takes as its primary (0.174)
     ( '$cpp_vbase'(C), \+ '$cpp_vprim'(C, _), Base \== none, cpp_has_table(Base), \+ cpp_empty_class(Base), \+ '$cpp_poly_extra'(C, Base, '$base') -> assertz('$cpp_poly_extra'(C, Base, '$base')) ; true ),   % ... one with a table and no virtual function too, a table of virtual bases' offsets (0.235): it kept its own, whose offsets are its complete object's
     cpp_inherit_poly_extras(C, Base),   % A POLYMORPHIC VIRTUAL BASE is a sub-object with a table of its own (0.110): this class's SECONDARY table goes in it, the base's slots with this class's overriders behind thunks, the offset to the complete object and this class's type_info -- it had kept the base's own table, so `pa->f()' through the base called the base's f and typeid named the base

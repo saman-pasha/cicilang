@@ -1,1 +1,1 @@
-statement requires expression of scalar type ('vector_int' invalid)
+statement requires expression of scalar type ('vector_int' (aka 'struct vector_int') invalid)

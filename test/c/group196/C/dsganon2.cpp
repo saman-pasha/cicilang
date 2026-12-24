@@ -1,0 +1,16 @@
+struct Q { int a, b; };
+struct P { union { Q q; int s; }; int w; Q z; };
+P p1 = {{{1, 2}}, 3, {.a = 1, .b = 2}};
+P p2 = {.q = {.a = 1, .b = 2}, .w = 3};
+P p3 = {.q = {.a = 1, .c = 2}, .w = 3};
+struct B0 { int k; };
+struct A1 : B0 { Q q; int j; };
+A1 a1 = {{1}, {.a = 1}, 3};
+struct S1 { static int st; Q q; int f() { return 1; } Q r; };
+S1 s1 = {{.a = 1}, {.b = 1}};
+S1 s2 = {{.a = 1}, {.x = 1}};
+struct N { struct { int u, v; }; union { int m; float g; }; };
+N n1 = {.u = 1, .g = 2.0f};
+N n2 = {.u = 1, .h = 2.0f};
+struct S3 { static int st; union { int u; }; Q r; int f() { return 1; } };
+S3 s3 = {{1}, {.x = 1}};
