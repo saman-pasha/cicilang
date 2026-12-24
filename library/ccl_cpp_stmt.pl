@@ -730,6 +730,7 @@ cpp_catches(Ctx, [catch(P, B)|Cs], [catch(R, T, N, B1)|Cs1]) :-
 %% A CLASS VALUE WHERE A BOOL IS WANTED -- an if, a loop's test, `!x', the operands of && and || -- converts through its
 %% `operator bool' (explicit or not: these are the contextual conversions C++ allows it), which is how a stream's
 %% sentry says whether the stream is good: `if (__s)'. Compared with zero as a struct, LLVM refused the icmp.
+cpp_to_bool(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), \+ cpp_lib_class(C), cpp_obj_const(E, K), K \== const, cpp_bool_unconst(C, RCT), cpp_conv_to(E, RCT, E1), E1 \== E, !.   % (1.6.214, cpp_bool_unconst/2)
 cpp_to_bool(E, call(id(Name), [Obj])) :- cpp_class_of_type_of(E, C), ( nb_getval('$cpp_in_lib', no) -> cpp_method_on(E, C, operator(conv(base(_, [bool]))), [], Name, Hops) ; cpp_method(C, operator(conv(base(_, [bool]))), [], Name, Hops) ), !, cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj).
 cpp_to_bool(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), ( catch(cpp_arith_conv_result(C, R), _, fail) ; catch(cpp_ptr_conv_result(C, R), _, fail) ), cpp_conv_to(E, R, E1), E1 \== E, !.   % ... and by its conversion to another scalar where it has none to bool (1.6.196; [conv.general]/4): `if (x)' and `while (x)' over `operator int()' reached LLVM's parser, a struct compared with zero
 %% ... AND THROUGH ANOTHER CONVERSION FUNCTION, ITS SCALAR THE TRUTH VALUE (1.6.214; [conv]/4, [over.match.conv]): `if (i)' over a class with `operator int()', `!p' over
@@ -737,6 +738,10 @@ cpp_to_bool(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), 
 cpp_to_bool(E, E1) :- cpp_class_of_type_of(E, C), cpp_scalar_conv_result(C, RCT), catch(cpp_conv_to(E, RCT, E1), _, fail), E1 \== E, !.
 cpp_to_bool(E, E1) :- cpp_class_of_type_of(E, C), cpp_conv_any(C, scalar), catch(cpp_conv_to(E, base([], [bool]), E1), _, fail), E1 \== E, !.   % a conversion template's
 cpp_to_bool(E, E).
+%% ... a const `operator bool' beside a conversion to a scalar that is not const, which an object that is not const takes first (above): `b ? 1 : 2' over `operator int()' and
+%% `explicit operator bool() const'
+cpp_bool_unconst(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qb, _, operator(conv(BT)), [], _, _), Ms), catch(ccl_resolve_type(BT, base(_, [bool])), _, fail), !, memberchk(const, Qb),
+    member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ memberchk(const, Qs), \+ cpp_is_explicit(C, Qs), cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_unref(CT, CT1), ccl_resolve_type(CT1, RCT), ( ccl_is_arith(RCT) -> true ; RCT = ptr(_, _) ), !.
 cpp_scalar_conv_result(C, RCT) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
     cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_unref(CT, CT1), ccl_resolve_type(CT1, RCT), ( ccl_is_arith(RCT) ; RCT = ptr(_, _) ; cpp_enum_type(RCT, _) ), !.
 cpp_scalar_conv_result(C, RCT) :- cpp_base_scope(C, B), cpp_scalar_conv_result(B, RCT), !.
@@ -871,8 +876,10 @@ cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = call(id(_), _), cpp_class_of_type(T,
 %% int() const' beside `operator int()' is another function -- of one symbol, `invalid redefinition of function '_ZN1AcviEv'' --, and a
 %% const object, or a `const int *' beside an `int *', took the first declared. Of those whose result is the target itself, then of
 %% those that fit it, one whose const is the object's comes first; a member that the object's const does not let run is none
-cpp_conv_op(How, E, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(T, RT), cpp_obj_const(E, K), member(Mode, [exact, fits]),
-    findall(CT0-Qs, cpp_conv_member_(Mode, How, C, RT, CT0, _, Qs), Cs), Cs \== [],
+%% ... AND OF AN OBJECT THAT IS NOT CONST A FUNCTION THAT IS NOT COMES BEFORE ONE THAT IS, WHATEVER EACH GIVES (1.6.214; [over.match.best.general]/2.1: the object's own
+%% conversion is compared before the result's): `long l = x;' over `operator int()' and `operator long() const' is the first's
+cpp_conv_op(How, E, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(T, RT), cpp_obj_const(E, K),
+    findall(CT0-Qs, ( member(Mode, [exact, fits]), cpp_conv_member_(Mode, How, C, RT, CT0, _, Qs) ), Cs), Cs \== [],
     findall(CT0-Qs, ( member(CT0-Qs, Cs), ( memberchk(const, Qs) -> K == const ; K \== const ) ), Cs1), append(Cs1, Cs, Cs2),
     member(CT-_, Cs2), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', yes), ccl_resolve_type(T, RT), cpp_conv_member(How, C, RT, CT0, _), cpp_method(C, operator(conv(CT0)), [], Name, Hops), !.

@@ -11878,6 +11878,18 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   initializer (it is zero), and a class's anonymous struct, which is flattened into it, from a list with braces of its own. The lists' topic `unionanon`. (1.6.214)
 - A TYPE PARAMETER THAT ONLY A VALUE PARAMETER'S TYPE NAMES IS DEDUCED FROM THE VALUE'S TYPE ([temp.deduct.type]/14; 1.6.214; `cpp_match_value_types/3`): `template <auto Key> struct KeyLess; template <class T, class K,
   K T::*Key> struct KeyLess<Key>` over `&Emp::id` had no T, `unknown type name 'T'`; a value whose type the parameter's does not match chooses no such specialization. The lists' topic `valtype`. (1.6.214)
+- A DEFAULTED COMPARISON COMPARES THE NON-STATIC DATA MEMBERS, AN ARRAY'S ELEMENTS WHATEVER ITS BOUND IS WRITTEN AS ([class.compare.default]/5; 1.6.214; `cpp_cmp_pieces/4`, `cpp_cmp_bound/2`):
+  `static constexpr unsigned W = 1; unsigned long w_[W]; bool operator==(const E &) const = default;` compared the two arrays' addresses, so that two equal objects were not, with no word, and W
+  with itself. A bound that a constexpr function gives is folded where the operator is walked (`'$cpp_arr_same'`). The lists' topic `eqdflt`. (1.6.214)
+- OF AN OBJECT THAT IS NOT CONST A CONVERSION FUNCTION THAT IS NOT CONST COMES BEFORE ONE THAT IS, WHATEVER EACH GIVES ([over.match.best.general]/2.1; 1.6.214; `cpp_conv_op/6`, `cpp_bool_unconst/2`):
+  `long l = x;` over `operator int()` and `operator long() const` is the first's, and `b ? 1 : 2` over `operator int()` and `explicit operator bool() const` too. The lists' topic `convexpl`. (1.6.214)
+- A STRING LITERAL'S OPERATOR IS A TEMPLATE OF ONE CLASS VALUE FIRST, AND A RAW OPERATOR'S TEXT HAS NO LIMIT ([lex.ext]/3 and /5; 1.6.214; `cpp_udl_raw/3`, `ccl_udl_spelled/3`): `"hello"_n` over
+  `template <Fixed F> constexpr auto operator""_n()` was `undeclared('op.literal__n.2')`, and `18446744073709551616_big` over `operator""_big(const char *)` an error of a literal too large,
+  which a cooked operator's alone is. The lists' topics `udlstr` and `udlbig`. (1.6.214)
+- A CLASS'S OWN `operator->*` WHOSE VALUE IS CALLED ([over.binary]; 1.6.214; `cpp_call/4`): `(p->*&P::get)(7)` of a smart pointer was `indirection requires pointer operand`. The lists' topic
+  `arrowstar`. (1.6.214)
+- `int(I * I)` IN A TEMPLATE'S ARGUMENTS IS A VALUE WHERE I IS ONE ([temp.arg]/2; 1.6.214; `ccl_targ_value_fn/1`): `Table<int(I * I)...>` was the type of a function of a pointer. The lists' topic
+  `targfn`. (1.6.214)
 - TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
   `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`

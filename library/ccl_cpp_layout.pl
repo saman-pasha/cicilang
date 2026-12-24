@@ -694,7 +694,10 @@ cpp_defaulted_cmp(Op, L, Qs, Ret0, Ps, V, All, method(L, Qs, Ret, operator(Op), 
     %% member reached the lowering as `==' over two arrays
     ( nb_current('$cpp_norm_bases', Bases) -> true ; Bases = [] ),
     ( Bases = [B0|_], cpp_base_name_of(B0, BN), atom(BN), \+ cpp_empty_class(BN) -> P0 = [pc(member(deref(id(this)), '$base'), member(id(O), '$base'), none)] ; P0 = [] ),
-    findall(Pc, ( member(member(MT, N, _), All), atom(N), cpp_cmp_pieces(MT, id(N), member(id(O), N), Pcs), member(Pc, Pcs) ), P1), append(P0, P1, Pieces),
+    %% ... never a static one, and an array's bound that a static constant of the class gives by its value (1.6.214): `static constexpr unsigned W = 1; unsigned long w_[W];' was compared
+    %% as two pointers, so that two equal objects were not, with no word
+    findall(SN-SE, ( member(member(ST, SN, _), All), atom(SN), cpp_static_typed(ST), memberchk(default_init(SN, SE), All) ), Sts), nb_setval('$cpp_cmp_statics', Sts),
+    findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_typed(MT), cpp_cmp_pieces(MT, id(N), member(id(O), N), Pcs), member(Pc, Pcs) ), P1), append(P0, P1, Pieces),
     (   Op == '=='
     ->  Ret = base([], [bool]), cpp_eq_conj(Pieces, Cond), Body = block([return(L, Cond)])
     ;   cpp_defaulted_ordering(Ret0, Pieces, Ret, RetC),                                               % <compare>'s class where the header is in (0.101), the int of 0.42 without it
@@ -718,12 +721,19 @@ cpp_ordering_ret(C, V, E) :- cpp_ordering_value(C, V, E).
 cpp_base_name_of(base(_, N), N).
 cpp_base_name_of(base(_, N, _), N).
 cpp_base_name_of(N, N) :- atom(N).
-cpp_cmp_pieces(T, A, B, Pieces) :- ccl_resolve_type(T, arr(Bound, ET)), ccl_const_eval(Bound, K), !, K1 is K - 1,
+cpp_cmp_pieces(T, A, B, Pieces) :- ccl_resolve_type(T, arr(Bound, ET)), cpp_cmp_bound(Bound, K), !, K1 is K - 1,
     findall(Pc, ( between(0, K1, I), cpp_cmp_pieces(ET, index(A, int(I)), index(B, int(I)), Pcs), member(Pc, Pcs) ), Pieces).
+cpp_cmp_pieces(T, A, B, [pc('$cpp_arr_same'(A, B), yes, T)]) :- catch(ccl_resolve_type(T, arr(_, _)), _, fail), !.   % ... one whose bound waits for a function's body: compared where the operator is walked
 cpp_cmp_pieces(T, A, B, [pc(A, B, T)]).   % a piece: the two operands and the member's type, for the floating test above
+cpp_static_typed(base(Q, _)) :- !, is_list(Q), memberchk(static, Q).
+cpp_static_typed(T) :- compound(T), T =.. [F|As], memberchk(F, [ptr, arr, ref, rref]), last(As, T1), cpp_static_typed(T1).
+cpp_cmp_bound(B, K) :- ( catch(ccl_const_eval(B, K), _, fail) -> true ; nb_current('$cpp_cmp_statics', Sts), Sts \== [], cpp_cmp_bound_(8, B, Sts, K) ), integer(K).
+cpp_cmp_bound_(N, B, Sts, K) :- N > 0, cpp_replace_ids(B, Sts, B1), B1 \== B, ( catch(ccl_const_eval(B1, K), _, fail) -> true ; N1 is N - 1, cpp_cmp_bound_(N1, B1, Sts, K) ).
 cpp_cmp_self(_, ref([], base([const], [typedef(C)]))) :- once(nb_current('$cpp_class_ctx', C)), atom(C), !.
 cpp_cmp_self(_, ref([], base([const], [auto]))).
 cpp_eq_conj([], bool(true)).
+cpp_eq_conj([pc(X, yes, _)], X) :- !.
+cpp_eq_conj([pc(X, yes, _)|Ps], bin('&&', X, R)) :- !, cpp_eq_conj(Ps, R).
 cpp_eq_conj([pc(A, B, _)], bin('==', A, B)) :- !.
 cpp_eq_conj([pc(A, B, _)|Ps], bin('&&', bin('==', A, B), R)) :- cpp_eq_conj(Ps, R).
 cpp_member_body(method(_, _, _, _, _, _, B), B).

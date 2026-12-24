@@ -3211,6 +3211,7 @@ dr_value_text(ctor_init_const(C, N), ['constructor for ''', S, ''' must explicit
 dr_value_text(inherited_ctor_deleted(C, B), ['constructor inherited by ''', S, ''' from base class ''', SB, ''' is implicitly deleted']) :- dr_class_spelled(C, S), dr_class_spelled(B, SB).   % C++: an inherited constructor that a part deletes (1.6.65)
 dr_value_text(auto_misfit(N, T, W), ['variable ''', N, ''' with type ''', T, ''' has incompatible initializer of type ''', W, '''']).
 dr_value_text(void_auto(N, T), ['variable ''', N, ''' with type ''', T, ''' has incompatible initializer of type ''void''']).
+dr_value_text(big_literal, ['integer literal is too large to be represented in any integer type']).   % C++ (1.6.214): a user-defined literal's that a cooked operator takes
 dr_value_text(switch_explicit(A, B), ['switch condition type ''', A, ''' requires explicit conversion to ''', B, '''']).   % C++ (1.6.214, cpp_switch_value/4)
 dr_value_text(switch_multiple(A), ['multiple conversions from switch condition type ''', A, ''' to an integral or enumeration type']).
 dr_value_text(new_size_type(A), ['converting ''', A, ''' to incompatible type ''__size_t'' (aka ''unsigned long'')']).   % C++ (1.6.214, cpp_new_count/3)

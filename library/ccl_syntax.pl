@@ -5597,7 +5597,12 @@ ccl_targ(Env, A) --> ccl_cpp_unknown_type(either, N), ccl_abstract_or_declarator
 %% (`__conditional_t<is_copy_assignable<first_type>::value && is_copy_assignable<second_type>::value, pair,
 %% __nat>'). An abstract declarator, or it is no type argument and the expression is read instead.
 ccl_targ_type(Env, T) --> ccl_decl_specs(Env, typename, _, Base), { ( nb_current('$ccl_in_param', IP) -> true ; IP = no ), nb_setval('$ccl_in_param', yes) },   % (`R(A)' of two types is a function's type, 1.6.214; [dcl.ambig.res]/2: `struct Q<R(A)>'
-    ( ccl_abstract_or_declarator(Env, Base, Name, T), { nb_setval('$ccl_in_param', IP) } ; { nb_setval('$ccl_in_param', IP), fail } ), { Name == anon }.   % was a call's value, a specialization that nothing matched, with no word)
+    ( ccl_abstract_or_declarator(Env, Base, Name, T), { nb_setval('$ccl_in_param', IP) } ; { nb_setval('$ccl_in_param', IP), fail } ), { Name == anon, \+ ccl_targ_value_fn(T) }.   % was a call's value, a specialization that nothing matched, with no word)
+%% ... never one whose parameter's type is an object's or a value parameter's name (1.6.214): `Table<int(I * I)...>' over `size_t... I' is a value, `int' of a product, and was
+%% the type of a function of a pointer
+ccl_targ_value_fn(fn(_, Ps, _)) :- is_list(Ps), member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ), ccl_targ_value_base(T), !.
+ccl_targ_value_base(T) :- ( T = ptr(_, X) ; T = ref(_, X) ; T = rref(_, X) ; T = arr(_, X) ), !, ccl_targ_value_base(X).
+ccl_targ_value_base(base(_, [typedef(N)])) :- atom(N), ccl_local_variable(N), \+ ccl_known_typedef(genv, N).
 %% an expression inside `< >': any assignment-expression, a `>' closing it (ccl_op_open/1)
 ccl_targ_expr(E) --> { ccl_targ_enter }, ( ccl_assign_expr(E), !, { ccl_targ_leave } ; { ccl_targ_leave, fail } ).
 %% A TEMPLATE'S ARGUMENT THAT IS NO CONSTANT EXPRESSION (1.6.196; [temp.arg.nontype]/2, [expr.const]/5): `T<n>' over a variable, `T<1 / 0>',
@@ -9535,6 +9540,7 @@ ccl_udl_pairs([x(Sp, T)|Xs], Pv, P, Os) :-
     ;   Os = Os1, Pv1 = none ),
     ccl_udl_pairs(Xs, Pv1, P, Os1).
 ccl_udl_spelled(int(N), Sp, spelled(int(N), A)) :- integer(N), is_list(Sp), ccl_udl_is(Sp, N), number_codes(N, Dec), Sp \== Dec, !, atom_codes(A, Sp).
+ccl_udl_spelled(int(big(B)), Sp, spelled(int(big(B)), A)) :- !, ( is_list(Sp) -> atom_codes(A, Sp) ; A = B ).   % one past 2^60, whose text a raw operator takes whatever its size ([lex.ext]/3; 1.6.214): `18446744073709551616_big' was an error
 ccl_udl_spelled(E, _, E).
 ccl_udl_value(Sp0, N) :- exclude(==(39), Sp0, Sp),
     (   Sp = [0'0, X|H], memberchk(X, [0'x, 0'X]) -> ccl_udl_digits(H, 16, 0, N)
