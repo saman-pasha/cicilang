@@ -265,3 +265,8 @@ anyptr|f|anyptr_bad2.c|
 anyptr|f|anyptr_bad3.c|
 tempghost|r|tempghost1.cpp|
 tempghost|r|tempghost2.cpp|
+chain|e|chain1.c|
+elemkey|e|elemkey1.c|
+libtab|e|libtab1.c|
+libtab|e|libtab2.c|
+result|e|result1.c|
