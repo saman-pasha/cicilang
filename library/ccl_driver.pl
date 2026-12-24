@@ -2454,6 +2454,7 @@ dr_lex_c_word(W) :- memberchk(W, [auto, break, case, char, const, continue, defa
 %% `function definition is not allowed here' at the includer's. The stopped item's tokens carry their files (ccl_line_plain/3), whose
 %% numbers are no order of the text, and the walks of the stop's words compare lines: each stretch of one file's tokens has a number
 %% for its file of its own here, in the text's order, and the words are said by the walks as they are, a place read back to its file
+dr_diag(_, E, Wh) :- dr_inst_of(E, Wh), fail.   % (1.6.214)
 dr_diag(F0, syntax_error(cicilang_ast(_, line(_), near(N))), W) :- \+ nb_current('$dr_renum', yes), nb_current('$ccl_stuck', Ts), Ts = [tok(_, _, L0)|_], integer(L0), integer(N), I0 is L0 >> 26, dr_two_files(Ts, N, I0), !,
     nb_getval('$ccl_lfiles', Fs0), dr_in_order(Ts, none, Ts1), Ts1 = [tok(_, _, L1)|_], ccl_line_plain(L1, F1, _), findall(C1, ( nth1(K, Ts, tok(_, _, C0)), ( C0 =:= N -> true ; N < 67108864, C0 /\ 67108863 =:= N ), nth1(K, Ts1, tok(_, _, C1)) ), Cs), ( Cs == [] -> last(Ts1, tok(_, _, N1)) ; last(Cs, N1) ),
     nb_setval('$ccl_stuck', Ts1), nb_setval('$dr_renum', yes), ( catch(dr_diag(F0, syntax_error(cicilang_ast(F1, line(L1), near(N1))), W), E, true) -> true ; true ),
@@ -6679,7 +6680,9 @@ dr_wr_param_fit(Seg0, D, D1) :- ( append(Seg, [tok(p, '=', _)|_], Seg0) -> true 
 %% whether the target's declaration is that of the words' type: a builtin one's text, a class's or an enumeration's name in it; one of another builtin type is not
 dr_wr_rank(_, _, none, _, sure) :- !.
 dr_wr_rank(Ts, L, X, T, Rk) :- ( dr_wr_last(Ts, L, X, R) -> true ; R = [] ), \+ R = [tok(kw, auto, _)|_],
-    ( dr_wr_builtin(R, '', B) -> B == T, Rk = sure ; once(dr_wr_rev(R, _, w(W, _))), ( W = elab(_, N) ; W = path(_, N) ), dr_wr_named(T, N, _, _) -> Rk = sure ; Rk = open ).
+    ( dr_wr_builtin(R, '', B) -> B == T, Rk = sure ; once(dr_wr_rev(R, _, w(W, _))), ( W = elab(_, N) ; W = path(_, N) ), dr_wr_named(T, N, _, _) -> Rk = sure ; once(dr_wr_rev(R, D9, w(W9, _))), W9 = spelled(Tx, _), dr_wr_member_type(Tx, C) -> ( D9 = ['*'|_] -> atom_concat(C, ' *', C1) ; C1 = C ), ( T == C1 -> true ; sub_atom(T, _, _, 0, C1), sub_atom(T, _, _, _, aka) ), Rk = sure ; Rk = open ).
+%% ... `typename C::P', what the class's member type is: the words' type or none of theirs (1.6.214)
+dr_wr_member_type(Tx, S) :- atom_concat('typename ', Q, Tx), atomic_list_concat(Ps, '::', Q), append(Path, [N], Ps), Path \== [], catch(cpp_type(base([], [typedef(scoped(Path, N))]), T), _, fail), catch(ccl_resolve_type(T, T1), _, fail), ir_type_text(T1, S), !.
 dr_wr_source_rank(_, _, none, _, _, open) :- !.
 dr_wr_source_rank(Ts, L, Y, no, S, Rk) :- catch('$cpp_tup_name'(Y, _, _, _), _, fail), dr_tup_name(Ts, L, Y, _, _), !, dr_tup_name(Ts, L, Y, S, _), Rk = sure.
 dr_wr_source_rank(Ts, L, Y, yes, S, Rk) :- !, ( dr_wr_last(Ts, L, Y, R), once(dr_wr_rev(R, _, w(elab(_, N), _))) -> dr_wr_named(S, N, _, _), Rk = sure ; Rk = open ).
@@ -6706,8 +6709,11 @@ dr_wr_rev([tok(p, ')', _)|R], [], w(spelled(W, none), CV)) :- !, dr_wr_open_of(R
     dr_wr_start(R2, CV), ( In = [tok(id, ES, _)] -> true ; phrase(ccl_cond_expr(E), In, []), ccl_spell_operand(E, ES) ), atomic_list_concat([Pre, ES, ')'], W).
 dr_wr_rev(R, [], w(W, CV)) :- dr_wr_path(R, Ps, R1), atomic_list_concat(Ps, '::', N), last(Ps, N1),
     (   R1 = [tok(kw, K, _)|R2], memberchk(K, [struct, class, union]) -> atomic_list_concat([K, ' ', N], E), W = elab(E, N1)
-    ;   R1 = [tok(kw, typename, _)|R2] -> Ps = [P1|_], \+ ( append(_, [tok(kw, K, _), tok(id, P1, _)|_], R2), memberchk(K, [typename, class]) ), \+ ( append(_, [tok(id, P1, _), tok(kw, K, _)|_], R2), memberchk(K, [typename, class]) ), atom_concat('typename ', N, E), W = spelled(E, N1)   % a template's parameter is the instance's argument there, which the text has not
+    ;   R1 = [tok(kw, typename, _)|R2] -> Ps = [P1|Ps1], ( dr_wr_rparam(R2, P1) -> dr_wr_bound(P1, B1), atomic_list_concat([B1|Ps1], '::', N2) ; N2 = N ), atom_concat('typename ', N2, E), W = spelled(E, N1)   % a template's parameter is the instance's argument there, by the instance that the error stands in (1.6.214)
     ;   R2 = R1, W = path(N, N1) ), dr_wr_start(R2, CV).
+%% a template's parameter by the tokens before it, the last first, and what the instance of the error binds to it
+dr_wr_rparam(R, P) :- append(_, [X, tok(id, P, _), tok(kw, K, _), tok(p, O, _)|_], R), \+ X = tok(p, '::', _), memberchk(K, [typename, class]), memberchk(O, ['<', ',']), !.
+dr_wr_bound(P, S) :- nb_current('$dr_err_inst', Name), ( catch('$cpp_inst_bad'(Name, _, _, B), _, fail) -> true ; catch('$cpp_fninst'(Name, _, _, B, _, _, _), _, fail) ), memberchk(P-T, B), ir_type_text(T, S), !.
 %% a later declarator's, `struct Fo a, b;': the first's type
 dr_wr_first([tok(id, _, _)|R], W) :- once(dr_wr_rev(R, _, W)), !.
 dr_wr_first([tok(_, V, _)|R], W) :- \+ memberchk(V, [';', '{', '(']), dr_wr_first(R, W).
@@ -6842,13 +6848,17 @@ dr_wunknown_line(spec(Opt, Fl)) :- dr_warn_level(' [-Wunknown-warning-option]', 
 %% ... and a fatal one, after which the build goes no further, in clang's words (1.6.22): `fatal error: 'nope.h' file not found'
 dr_fatal(F, L, Parts) :- dr_error_as(F, L, 'fatal error', Parts).
 dr_error_as(_, _, _, Parts) :- nb_current('$dr_dry', yes), !, throw(dr_dry(Parts)).   % the words of an error asked, not said (1.6.196, dr_dry/2)
-dr_error_as(F0, C, K, Parts) :- nb_current('$dr_dry', collect), !, ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), nb_getval('$dr_collected', Ws), nb_setval('$dr_collected', [err(F, L, K, Parts)|Ws]).
+dr_error_as(F0, C, K, Parts) :- nb_current('$dr_dry', collect), !, ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), nb_getval('$dr_collected', Ws), nb_setval('$dr_collected', [err(F, L, K, Parts)|Ws]), dr_inst_err_say(F0).
 dr_error_as(F0, C, K0, Parts) :- ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), dr_scans_before(F, L), dr_stop_check, dr_error_count, ( dr_fatal_errors -> K = 'fatal error', nb_setval('$dr_fatal_said', yes) ; K = K0 ),
     nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1),
     ( nb_current('$dr_err_last', F1), F1 == F, \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F) ),   % ... the includes of its header not again after a word there (1.6.196)
     dr_place(F, L), write(': '), write(K), write(': '), dr_parts_text(Parts, M0), dr_bool_named(F, error, L, M0, M), write(M), nl,
     ( L > 0 -> dr_note_expansion(F, L, M) ; true ),
-    dr_why_stop(F, L, Parts).
+    dr_inst_err_say(F), dr_why_stop(F, L, Parts).
+%% THE NOTES OF WHAT ASKED AN INSTANCE WHOSE BODY HAS AN ERROR (1.6.214; Sema::PrintInstantiationStack), under the error and before its own notes: `in
+%% instantiation of function template specialization 'f<C>' requested here' at the call's line, and each instance whose body asked it
+dr_inst_of(not_lowered(W), Wh) :- ccl_lang(cpp), \+ nb_current('$dr_dry', yes), ( nonvar(Wh), Wh = where(Name, _), atom(Name), catch('$cpp_inst_at'(Name, _, _), _, fail) -> true ; catch('$cpp_inst_err'(W0-L0, Name), _, fail), W0 =@= W, ( Wh = where(_, line(L)), integer(L), integer(L0) -> L == L0 ; true ) ), !, nb_setval('$dr_err_inst', Name), catch(ir_inst_chain(Name, 8, Ns), _, Ns = []), nb_setval('$dr_err_chain', Ns).
+dr_inst_err_say(F0) :- ( nb_current('$dr_err_chain', Ns), Ns \== [] -> nb_setval('$dr_err_chain', []), nb_setval('$dr_inst', [Ns]), dr_inst_say(F0), nb_setval('$dr_inst', []) ; nb_current('$dr_inst', [_|_]) -> true ; nb_setval('$dr_inst_last', []) ), nb_setval('$dr_err_inst', none).
 %% AN ERROR IN A HEADER IS LED BY THE INCLUDES THAT BROUGHT IT, AS CLANG LEADS IT (1.6.37): `In file included from
 %% main.c:1:', the outermost first, a line for each header between -- the chain of each header of the unit, noted after
 %% the read (dr_note_includes/2) from the AST's include nodes, each at the line of its #include in the file that holds it

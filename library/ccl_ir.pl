@@ -8236,6 +8236,7 @@ ir_inst_base(Name, F) :- '$cpp_fninst'(Name, F0, _, _, _, _, _), !, F = F0.
 ir_inst_base(Name, M) :- '$cpp_minst'(Name, _, M0, _, _, _, _, _, _), !, atom(M0), M = M0.
 ir_inst_base(Name, M) :- '$cpp_ita_sym'(Name, S), atom_concat('_ZN', _, S), cpp_demangle(S, D), ir_inst_dname(D, N), !, atomic_list_concat(Ps, '::', N), last(Ps, M).
 ir_inst_text(Name, T) :- '$cpp_fninst'(Name, F, TPs, B, _, _, _), !, ir_inst_args(TPs, B, As), ir_inst_fname(Name, F, Fn), atomic_list_concat(['function template specialization ''', Fn, '<', As, '>'''], T).
+ir_inst_text(Name, T) :- '$cpp_inst_bad'(Name, F, TPs, B), !, ir_inst_args(TPs, B, As), ir_inst_fname(Name, F, Fn), atomic_list_concat(['function template specialization ''', Fn, '<', As, '>'''], T).   % one that an error stopped (1.6.214, cpp_inst_failed/5)
 ir_inst_text(Name, T) :- '$cpp_minst'(Name, C, M, TPs, B, _, _, _, _), ir_inst_args(TPs, B, As), ( M = operator(O) -> atom_concat(operator, O, Mt) ; Mt = M ),
     ( sub_atom(C, 0, _, _, 'lambda.') -> ir_inst_closure(Name, Ct) ; ir_type_text(base([], [typedef(C)]), Ct) ), atomic_list_concat(['function template specialization ''', Ct, '::', Mt, '<', As, '>'''], T).
 ir_inst_text(Name, T) :- catch('$cpp_static_inst'(Name, _), _, fail), !, '$cpp_ita_sym'(Name, S), cpp_demangle(S, D), ir_inst_dname(D, N), atomic_list_concat(['static data member ''', N, ''''], T).

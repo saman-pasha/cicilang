@@ -12025,6 +12025,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   [over.best.ics]/7; `cpp_scalar_mismatch/2`, `cpp_plain_rec/2`): `get<0>(m)` of `template <int I> int &get(U &)`
   beside `template <int I> K get(const M &)` over an M took the first declared, whose body read the M's bytes as a U;
   `f(U *)` and `g(U)` beside theirs too. The program's code alone. Fixture `tmplplain1.cpp`. (1.6.196)
+- AN ERROR IN AN INSTANCE OF THE PROGRAM'S FUNCTION TEMPLATE HAS THE NOTES OF WHAT ASKED IT (1.6.214;
+  Sema::PrintInstantiationStack; `cpp_inst_failed/5`, `dr_inst_of/2`, `dr_inst_err_say/1`), as a warning has since
+  1.6.196: `in instantiation of function template specialization 'f<C>' requested here` at the call's line and at each
+  instance whose body asked it, once for two errors in a row of one instance; and a type written `typename T::P` is
+  named by the instance's argument, `'typename C::P' (aka 'int *')` (`dr_wr_bound/2`, `dr_wr_member_type/2`). Fixtures
+  `instnote1.cpp` to `instnote5.cpp`. (1.6.214)
 
 ## Concepts and constraints
 

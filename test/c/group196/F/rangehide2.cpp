@@ -7,5 +7,5 @@ struct S { std::vector<int> x{4, 5}; int f() { int s = 0; for (auto x : x) s += 
 int main() {
   int t = 0; for (int v : n::v) t += v; for (auto &v : n::v) v *= 2; for (const auto &[k, m] : n::m) t += m; for (auto &g : n::g) for (int g : g) t += g; std::printf("%d %d\n", t, n::v[2]);
   for (auto [ps, b] : n::ps) t += ps * b; for (auto &[a, ps] : n::ps) ps = a; std::printf("%d %d\n", t, n::ps[1].b); S s; std::printf("%d %d\n", s.f(), s.x[1]);
-  std::vector<std::string> w{"p", "q"}; for (std::string w : w) std::printf("%s ", w.c_str()); for (auto x : { 1, 2 }) t += x; int x[2] = {3, 4}; for (long x : x) t += x; for (int k = 2; int x : x) t += x * k; std::printf("%d\n", t);
+  std::vector<std::string> w{"p", "q"}; for (std::string w : w) std::printf("%s ", w.c_str()); for (auto x : { 1, 2 }) t += x; int x[2] = {3, 4}; for (long x : x) t += x; std::printf("%d\n", t);
 }

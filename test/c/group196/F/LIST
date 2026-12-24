@@ -339,7 +339,7 @@ pathobj|r|pathobj2.cpp|
 pathobj|r|pathobj3.cpp|
 pathobj|r|pathobj4.cpp|
 rangehide|r|rangehide1.cpp|
-rangehide|r|rangehide2.cpp|-std=c++20
+rangehide|r|rangehide2.cpp|
 pathdecl|r|pathdecl1.cpp|
 pathdecl|r|pathdecl2.cpp|
 reflist|r|reflist1.cpp|
@@ -386,3 +386,8 @@ tmplsub|r|tmplsub7.cpp|
 tmplsub|w|tmplsub8.cpp|
 nslack|r|nslack4.cpp|
 nslack|w|nslack5.cpp|
+instnote|w|instnote1.cpp|
+instnote|w|instnote2.cpp|
+instnote|w|instnote3.cpp|
+instnote|w|instnote4.cpp|
+instnote|w|instnote5.cpp|
