@@ -312,3 +312,9 @@ ctornull|f|ctornull_bad3.cpp|
 classcopy|e|classcopy11.cpp|
 classcopy|f|classcopy_bad4.cpp|
 classcopy|f|classcopy_bad5.cpp|
+leave|e|leave1.c|
+leave|e|leavep1.cpp|
+ptrs|e|ptrs1.c|
+same|e|same1.c|
+sameref|e|sameref1.cpp|
+fresh|e|fresh1.c|
