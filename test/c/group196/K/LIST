@@ -60,3 +60,4 @@ liberr|r|liberr1.c|
 liberr|w|liberr2.c|
 liberr|w|liberr3.c|
 liberr|w|liberr4.c|
+fcommon|r|fcommon1.c|-fcommon fcommon2.c
