@@ -22,6 +22,10 @@ cpp_const_value(E0, V) :- cpp_const_reduce(E0, E), E \== E0, !, cpp_const_value(
 %% ... AND ONE OVER A CONSTEXPR POINTER, REFERENCE OR UNION BY THE EVALUATOR, which holds its value (1.6.196): `int arr[*m]', `case rr:', `T<u.i>'
 cpp_const_value(E, V) :- nb_current('$cpp_cx_seen', yes), compound(E), nb_current('$cpp_in_lib', no), cpp_fold_depth(0), \+ nb_current('$cpp_cx_asked', yes), nb_setval('$cpp_cx_asked', yes),
     ( catch(cpp_eval_expr(E, [], V0), X, ( nb_setval('$cpp_cx_asked', no), throw(X) )) -> nb_setval('$cpp_cx_asked', no) ; nb_setval('$cpp_cx_asked', no), fail ), cpp_eval_scalar(V0), V = V0.
+%% ... AN INTEGRAL CONSTANT'S PLACE CONVERTS A CLASS'S OBJECT BY ITS CONVERSION FUNCTION ([expr.const]/10, [conv.integral]; 1.6.214): `constexpr C cc{}; int a[cc];' over `struct C { constexpr operator
+%% int() const { return 3; } };' was `variable length array declaration not allowed at file scope', and a case's value, an enumerator's and a bit-field's width so. A bound, a case, an enumerator, a width
+cpp_const_int(E, V) :- cpp_const_value(E, V), !.
+cpp_const_int(E, V) :- nb_getval('$cpp_in_lib', no), catch(( cpp_scalar_conv(E, E1), cpp_const_value(E1, V) ), _, fail).
 cpp_const_fold(call(id(F), []), 1) :- nb_current('$cpp_eval_ce', on), memberchk(F, [is_constant_evaluated, '__libcpp_is_constant_evaluated']), !.   % A CONSTANT EVALUATION'S OWN CALL (0.197): the evaluator answers it inside a call, cpp_eval_reduce/3
 cpp_const_fold(call(id(F), Args), V) :- atom(F), ( cpp_fold_depth(0) -> nb_setval('$cpp_eval_faulted', no) ; true ), cpp_eval_fn(F, Params, Ss),   % the evaluator (0.96, 0.98, 0.99): statements, aggregates, pointers, cells; a SCALAR answer here
     cpp_eval_args(Params, Args, [], Args1), cpp_eval_call_of(Args, F, Params, Ss, Args1, V0),
@@ -58,6 +62,8 @@ cpp_const_fold(index(id(Name), I0), V) :- cpp_const_value(I0, K), '$cpp_sinit'(C
 %% cost over 180 s where the same file without them costs 28.
 cpp_const_fold(index(id(N), I0), V) :- cpp_global_agg(N, arr(L)), cpp_const_value(I0, K), integer(K), K >= 0, nth0(K, L, V), cpp_eval_scalar(V), !.   % a file-scope constant array's element (0.97)
 cpp_const_fold(member(id(N), F), V) :- cpp_global_agg(N, obj(Ps)), memberchk(F-V, Ps), cpp_eval_scalar(V), !.                                 % a file-scope constant struct's member
+cpp_const_fold(member(id(Name), F), V) :- nb_getval('$cpp_in_lib', no), atom(Name), '$cpp_sinit'(C, N, init(_)), cpp_static_name(C, N, Name), cpp_static_aggregate(C, N, I), cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T, Ss),
+    catch(cpp_in_class(C, cpp_type(T, T1)), _, fail), cpp_agg_value(T1, I, obj(Ps)), memberchk(F-V, Ps), cpp_eval_scalar(V), !.   % ... a class's static constant record's, where its global is not made yet (1.6.214): `static constexpr P p{ 3, 4 }; char a[p.y];'
 %% A CONSTEXPR FUNCTION WITH STATEMENTS ([dcl.constexpr] since C++14: locals, assignments, if, loops, several
 %% returns; 0.96 -- 0.72's fold took one `return' and nothing else) is EVALUATED where a constant is wanted: the
 %% body's statements run over an environment of Name-Value (the parameters bound to the arguments' values, the
@@ -67,6 +73,47 @@ cpp_const_fold(member(id(N), F), V) :- cpp_global_agg(N, obj(Ps)), memberchk(F-V
 %% function it cannot fold, a form below -- FAILS, and the caller's answer is what it was: the call stays a call.
 cpp_eval_fn(F, Params, Ss) :- ( '$cpp_out'(F, function(_, _, _, F, Params, _, block(Ss))) ; '$cpp_ownfn'(F, function(_, _, _, F, Params, _, block(Ss))) ), !.   % FOUND BY ITS NAME (0.165): the two tables are keyed by it
 cpp_eval_fn(F, Params, Ss) :- atom(F), catch('$cpp_shipped_name'(F, C, K, PK), _, fail), '$cpp_shipped_def'(C, K, PK, M), !, cpp_eval_shipped_fn(F, C, M, Params, Ss).
+cpp_eval_fn(F, Params, Ss) :- '$cpp_early'(F, function(_, _, _, F, Params, _, block(Ss))), !.
+%% A CONSTEXPR FUNCTION OF ARITHMETIC ALONE IS EVALUATED WHILE THE CLASSES ARE REGISTERED (1.6.214; [expr.const]/5): every class is registered before a function is walked, and what the class
+%% asks then of `constexpr int f(int)' had no body to run -- `static_assert(f(1) == 2, "");' and `alignas(f(7))' in a class were refused, `T<f(2)> t;' and `T<k + 1>' over a static constant that f
+%% makes named instances of unfolded terms. Such a function -- constexpr, of the unit's one function of its name, its result, its parameters and its locals of arithmetic types, its statements and
+%% operators the evaluator's own, its calls of such functions -- means before its walk what it means after it, and stands in '$cpp_early'/2 as it is written, asked where no walked body is there.
+%% Any other's member waits for the walk (cpp_note_late/2)
+cpp_early_fns(Units) :- cpp_reset('$cpp_early'/2), findall(n(N, I), ( member(unit(Is), Units), cpp_early_item(Is, N, I) ), Fs), findall(N, member(n(N, _), Fs), Ns), msort(Ns, Ns1),
+    forall(( member(n(N, I), Fs), I = function(L, _, R, N, Ps, false, block(Ss)), cpp_early_one(Ns1, N), ccl_fn_key(N, K), \+ catch('$ccl_plainfn'(L, K), _, fail), \+ catch('$ccl_plainfn'(decl, K), _, fail), cpp_early_type(R), forall(member(P, Ps), ( P = param(T, _), cpp_early_type(T) )), cpp_early_stmts(Ss), cpp_early_form(I, J) ), assertz('$cpp_early'(N, J))).
+%% ... a for's declaration a declaration before it, as the walk writes it (cpp_stmt_/3)
+cpp_early_form(X, X) :- \+ compound(X), !.
+cpp_early_form(for(L, I, C, S, B0), Y) :- !, cpp_early_form(B0, B), ( I = decl(T, Vs) -> Y = block([declaration(L, none, T, Vs), for(L, none, C, S, B)]) ; I == none -> Y = for(L, none, C, S, B) ; Y = block([expr(L, I), for(L, none, C, S, B)]) ).
+cpp_early_form(X, Y) :- X =.. [F|As], cpp_early_forms(As, Bs), Y =.. [F|Bs].
+cpp_early_forms([], []).
+cpp_early_forms([A|As], [B|Bs]) :- cpp_early_form(A, B), cpp_early_forms(As, Bs).
+cpp_early_one(Ns, N) :- append(_, [N|R], Ns), !, \+ R = [N|_].
+cpp_early_item(Is, N, I) :- is_list(Is), member(X, Is), ( X = function(_, _, _, N, _, _, _), atom(N), I = X ; X = declaration(_, _, _, Vs), member(var(N, fn(_, _, _), _), Vs), atom(N), I = none ; X = template(_, _, Y), cpp_early_item([Y], N, _), I = none ; X = namespace(_, _, Js), cpp_early_item(Js, N, I) ; X = extern_c(_, Js), cpp_early_item(Js, N, I) ; X = include(_, _, file(F, raw, unit(Js))), catch(ccl_own_header(F), _, fail), cpp_early_item(Js, N, I) ).
+cpp_early_type(base(Q, S)) :- is_list(S), S \== [void], ccl_ool_plain(base([], S)), \+ ( member(X, Q), X \== const ).
+cpp_early_stmts([]).
+cpp_early_stmts([S|Ss]) :- cpp_early_stmt(S), cpp_early_stmts(Ss).
+cpp_early_stmt(block(Ss)) :- !, cpp_early_stmts(Ss).
+cpp_early_stmt(return(_, E)) :- !, cpp_early_expr(E).
+cpp_early_stmt(expr(_, E)) :- !, cpp_early_expr(E).
+cpp_early_stmt(if(_, C, A, B)) :- !, cpp_early_expr(C), cpp_early_stmt(A), cpp_early_stmt(B).
+cpp_early_stmt(if(_, C, A)) :- !, cpp_early_expr(C), cpp_early_stmt(A).
+cpp_early_stmt(while(_, C, B)) :- !, cpp_early_expr(C), cpp_early_stmt(B).
+cpp_early_stmt(do(_, B, C)) :- !, cpp_early_expr(C), cpp_early_stmt(B).
+cpp_early_stmt(for(_, I, C, S, B)) :- !, ( I = decl(T, Vs) -> cpp_early_decl(T, Vs) ; cpp_early_expr(I) ), cpp_early_expr(C), cpp_early_expr(S), cpp_early_stmt(B).
+cpp_early_stmt(switch(_, E, B)) :- !, cpp_early_expr(E), cpp_early_stmt(B).
+cpp_early_stmt(case(_, E, S)) :- !, cpp_early_expr(E), cpp_early_stmt(S).
+cpp_early_stmt(default(_, S)) :- !, cpp_early_stmt(S).
+cpp_early_stmt(declaration(_, none, T, Vs)) :- !, cpp_early_decl(T, Vs).
+cpp_early_stmt(S) :- ( S == none ; S = break(_) ; S = continue(_) ; S = empty(_) ), !.
+cpp_early_decl(T, Vs) :- cpp_early_type(T), is_list(Vs), forall(member(V, Vs), ( V = var(N, VT, I), atom(N), cpp_early_type(VT), I \== none, cpp_early_expr(I) )).
+%% ... an expression: numbers, names, the operators and the calls of a function by its name alone
+cpp_early_expr(E) :- ( E == none ; number(E) ), !.
+cpp_early_expr(id(N)) :- !, atom(N).
+cpp_early_expr(call(id(F), As)) :- !, atom(F), is_list(As), forall(member(A, As), cpp_early_expr(A)).
+cpp_early_expr(cast(T, E)) :- !, cpp_early_type(T), cpp_early_expr(E).
+cpp_early_expr(sizeof_type(T)) :- !, cpp_early_type(T).
+cpp_early_expr(E) :- compound(E), E =.. [F|As], memberchk(F, [int, uint, long, ulong, chr, char, bool]), !, \+ ( member(A, As), compound(A) ).
+cpp_early_expr(E) :- compound(E), E =.. [F|As], ( memberchk(F, [bin, assign]) -> As = [_|Es] ; memberchk(F, [cond, neg, pos, not, bitnot, preinc, predec, postinc, postdec, comma, paren]), Es = As ), forall(member(A, Es), cpp_early_expr(A)).
 %% A SHIPPED MEMBER IN A CONSTANT EVALUATION (0.257): the library's binary defines it and the program calls its symbol, so no body
 %% was made -- its kept definition (cpp_note_shipped_def/4) is desugared in its class as the library's, under the symbol, where the
 %% evaluator alone finds it ('$cpp_ownfn'): basic_string<char>'s `__init', `append', `__grow_by_and_replace' in `std::string s = "hello";
@@ -806,7 +853,7 @@ cpp_eval_conv_val(T, _, _, int(X), int(V)) :- integer(X), cpp_eval_int_type(T), 
 cpp_eval_conv_val(T, _, _, V0, int(V)) :- V0 \= int(_), cpp_eval_int_type(T), cpp_eval_value(V0, X), cpp_eval_scalar(X), !, ccl_w_cast(T, X, V).   % ... AND ONE THAT ITS REDUCTION LEFT AN OPERATION (1.6.196), `g(-2)' over an unsigned parameter, `neg(int(2))': it was bound as -2, and `v / 2' gave -1
 cpp_eval_conv_val(_, _, _, V, V).
 cpp_eval_conv_ret(Env, E, V0, V) :- ( memberchk('$ret'-RT, Env) -> cpp_eval_conv_ptr(RT, E, Env, V0, V) ; V = V0 ).
-cpp_eval_ret_type(F, Ret) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_ownfn'(F, function(_, _, Ret, F, _, _, _)) ), !.
+cpp_eval_ret_type(F, Ret) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_ownfn'(F, function(_, _, Ret, F, _, _, _)) ; '$cpp_early'(F, function(_, _, Ret, F, _, _, _)) ), !.
 %% the hops with the first bases' steps that end them dropped
 cpp_eval_trim_base(Hops0, Hops) :- append(Hops, Tail, Hops0), \+ ( member(H, Tail), H \== '$base' ), !.
 %% the class a pointer type or a reference type names, or a class type's own

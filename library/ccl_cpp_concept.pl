@@ -232,7 +232,7 @@ cpp_fsig_unwrap(S, S).
 %% a member defined out of its class: `static' and `virtual' are its declaration's
 cpp_pf_decl_quals(C, M, Ps, Qs, FQs) :- ( catch('$cpp_decl'(C, method(M), DQs, DPs), _, fail), length(DPs, A), length(Ps, A) -> append(Qs, DQs, FQs) ; FQs = Qs ).
 %% `__func__' (func) or `__PRETTY_FUNCTION__' (pretty) in the function walked, a string literal; empty outside one
-cpp_fsig_literal(N, str(Cs)) :- ( N == '__PRETTY_FUNCTION__' -> K = pretty ; K = func ), cpp_fsig_text(K, T), ccl_atom_bytes(T, Cs).   % its bytes, a name past ASCII's UTF-8 (0.196)
+cpp_fsig_literal(N, str(Cs)) :- ( N == '__PRETTY_FUNCTION__' -> K = pretty ; K = func ), cpp_fsig_text(K, T0), ccl_name_shown(T0, T), ccl_atom_bytes(T, Cs).   % its bytes, a name past ASCII's UTF-8 (0.196)
 cpp_fsig_text(K, T) :- cpp_fsig_now(S), ( S \== none, catch(cpp_pf(K, S, T0), _, fail), atom(T0) -> T = T0 ; T = '' ).
 cpp_pf(func, fsig(Kind, C, Src, _, _, _, _, _), T) :- !, ( Kind == ctor -> cpp_pf_class_short(C, T) ; Kind == dtor -> cpp_pf_class_short(C, S), atom_concat('~', S, T) ; cpp_pf_short(Src, T) ).
 cpp_pf(pretty, fsig(free, _, Src, Ret, Ps, V, _, TA), T) :- !,

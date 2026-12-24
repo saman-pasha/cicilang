@@ -24,3 +24,7 @@
 #pragma message "q\"x\\y\ttab"
 #pragma message "été"
 int x;
+#define PUSH _Pragma("clang diagnostic push") int k;
+int a; _Pragma("GCC diagnostic push") int b; _Pragma("omp foo") int c;
+PUSH
+int f(void) { _Pragma("clang diagnostic pop") return 0; }

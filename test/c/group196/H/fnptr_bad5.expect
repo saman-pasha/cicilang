@@ -1,0 +1,1 @@
+fnptr_bad5.c:4: error: plain pointer not consumed: 'p' in return(int(0)) (function main)
