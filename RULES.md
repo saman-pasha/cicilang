@@ -6978,6 +6978,25 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - **A TABLE'S KEY WORD FOR C++'S CHARACTER TYPES** (1.6.214): `wchar_t`, `char8_t`, `char16_t` and `char32_t` have the
   words of C's typedefs in an instance's name (`ccl_basic_word/2`), so `vector<wchar_t>` is made in C++, where it was
   `no word for the type [wchar_t]`. (1.6.214)
+- **A TYPEDEF'S OWN WORD, AND THE WORDS OF THE TYPE THAT IT NAMES** (1.6.214; `ccl_arg_type_word/2`): an operand or an
+  argument of a typedef's type asks the function of the typedef's name, as a type macro's argument is named by it, and
+  then those of the type: `typedef const char *text; text t; s == t` asked `_eq_text` alone and was refused, and a `u64`
+  beside a bitset's twelve integer words was no one's. `typeword.c`. (1.6.214)
+- **A FUNCTION TEMPLATE OVER AN INSTANCE'S TYPE, IN C++** (1.6.214; [temp.deduct.call], [temp.inst]): `template <class
+  T> T first(vector<T> &v) { return v[0]; }` was `unknown type name 'T'`, since a type macro runs where its name is
+  read, and `len(v)` over a `const T &v` in a template's body `use of undeclared identifier 'len'`. The reader keeps the
+  tokens of a program's function template whose parameters are types and counts, where the unit has a type macro
+  (`ccl_tt_item/2`, `'$ccl_tts'`), and makes the instance itself at a call (`ccl_tt_call/4`, `ccl_tt_make/7`): the types
+  deduced from the arguments' types -- `T`, `const T &`, `T *`, `vector<T>`, `map<K, V>`, `array<T, N>`, one that is
+  given in the call's `<...>` first (`ccl_tt_deduce/5`, `ccl_tt_match/5`) --, the tokens read again with each parameter
+  a typedef of its type, as a C text's type hole is, so the type macros, the operators, the calls by name and the drops
+  of the body are the reader's. The function is static, `<name>__tt<k>`, one a set of types, and stands before the item
+  that calls it; its errors stand at the template's lines. A template that names a type macro over a parameter is the
+  reader's alone and is asked first, as the more specialized one; another is the desugaring's too, and the reader's
+  where a type that it deduces holds an instance; an explicit specialization of the name leaves it to the desugaring. A
+  call that none takes is `no matching function for call to 'first'`, clang's word. A class template with a member of an
+  instance's type, `template <class T> struct S { vector<T> v; };`, is not made (Not done). `tmplinst.cpp`,
+  `tmplinst2.cpp`, `tmplspec.cpp`, `tmplno.cpp`. (1.6.214)
 - A BIT-FIELD OF A RECORD OF NO NAME (1.6.159; C17 6.7.2.1/5, [class.bit]/1, clang's `(unnamed at F:L:C)'): `struct { int b; } v
   : 3;' is `bit-field 'v' has non-integral type 'struct (unnamed at b8.c:3:3)''; its qualifiers stand before the key, `'const
   struct (unnamed at ...)'', and a typedef of such a record is named by the typedef, `'TB''. The place is the key's in the
@@ -27870,10 +27889,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - CCLLIB IN CICILANG++, WHAT PHASE 0.10 LEAVES (0.272; `CCLLIB.md`): a program's own header that does not read whole in
   C++ through the preprocessor in the file's mode goes the old way (0.268): raw, its macros unexpanded, or flattened, a
   library header to the desugaring; the headers found that do not read whole are those that end inside a struct's or a
-  function's braces. A FUNCTION TEMPLATE OVER AN INSTANCE'S TYPE does not read (found at 1.6.196): `template <class T> T
-  first(vector<T> &v)` is `unknown type name 'T'`, the type macro run where T has no type yet, and a call by name in a
-  template's body, `len(v)` over a `const T &v`, `use of undeclared identifier 'len'`. The safety rules' limits in C++
-  are the item above.
+  function's braces. A CLASS TEMPLATE WITH A MEMBER OF AN INSTANCE'S TYPE, `template <class T> struct S { vector<T> v;
+  };`, does not read (found at 1.6.214, beside the function templates that it makes): the type macro runs where T has no
+  type yet, `unknown type name 'T'`. The safety rules' limits in C++ are the item above.
 - OPERATORS ON INSTANCES, THEIR LIMITS (0.266, what 1.6.214 leaves; `CCLLIB.md`'s phase 0.9): the address of an element
   that `[]` gives as a value is refused (`&b[i]`, since 0.286), as C++'s of a `bitset::reference` names no bit; an
   operator whose instance is on the right alone is the type macro's `_r<word>_<left's word>` (0.291: `2 * a` is

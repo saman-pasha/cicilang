@@ -2208,6 +2208,7 @@ ccl_call_or_macro(id(visit), [F, V], R) :- ccl_lang(cpp), ccl_inst_any, \+ catch
     ( F = id(_) -> G = F, Ds = [] ; ccl_gensym('$vis', GN), G = id(GN), Ds = [declaration(0, none, base([], [auto]), [var(GN, base([], [auto]), F)])] ), length(Ts, K), ccl_visit_calls(0, K, N, V, G, E),
     ( Ds == [] -> R = E ; append(Ds, [expr(0, E)], Is), R = stmt_expr(block(Is)) ).
 ccl_call_or_macro(id(N), [A0|As], R) :- ccl_lit_held(A0), \+ catch(ccl_declared(N, _), _, fail), !, ccl_lit_resolve(A0, none, A), ccl_call_or_macro(id(N), [A|As], R).   % a literal is a call by name's object (1.6.214): `len([int; 3, 4])'
+ccl_call_or_macro(id(N), As, R) :- ccl_tt_call(N, [], As, R), !.   % a function template over an instance's type (1.6.214)
 ccl_call_or_macro(id(N), [A|As], R) :- ccl_inst_ensure(N), \+ ccl_inst_made(N), ccl_inst_call(N, A, As, R), !.   % an instance's function by its own name (0.274); by its full name it is a plain call
 ccl_call_or_macro(F, As, call(F, Bs)) :- ( F = id(N) -> ccl_inst_ensure(N), ccl_undecl_call(N, As) ; true ), ccl_lit_args(F, As, Bs).
 ccl_visit_calls(I, K, N, V, G, E) :- atomic_list_concat([N, '_get_', I], F), ccl_iop_declared(F, _), C = call(G, [deref(call(id(F), [addr(V)]))]), I1 is I + 1,
@@ -3283,6 +3284,7 @@ ccl_external(Env, Env, extern_c(L, Items)) --> ccl_cpp, ccl_line(L), ccl_kw(exte
 %% explicit instantiations: `extern template void X<char>::f(int);' (a declaration), `template class X<char>;' (a definition)
 ccl_external(Env, Env, extern_template(L, Item)) --> ccl_cpp, ccl_line(L), ccl_kw(extern), ccl_kw(template), !, ccl_external(Env, _, Item).
 ccl_external(Env, Env, explicit_instantiation(L, Item)) --> ccl_cpp, ccl_line(L), ccl_kw(template), ccl_peek(K, V), { \+ ( K == p, V == '<' ) }, !, ccl_external(Env, _, Item).
+ccl_external(Env, Env, '$splice'([])) --> ccl_cpp, ccl_tt_item, !.   % a function template over an instance's type (1.6.214)
 ccl_external(Env0, Env0, template(L, PsF, ItemF)) --> ccl_cpp, ccl_line(L), ccl_kw(template), !, { ccl_env_mark(G0) }, ccl_tparams(Env0, Ps0, Env1),
     ( ccl_kw(requires), ccl_constraint(R), { ccl_add_requires(Ps0, R, Ps) } ; { Ps = Ps0 } ),        % C++20: a requires-clause on the head, kept with the parameters (conjoined with a constrained parameter's)
     { ccl_tparams_enter(G0, Ps0, New), ccl_use_tmpl(UQ) }, ccl_vartmpl_ahead, ( ccl_external(Env1, _, Item), !, { ccl_tparams_leave(New), b_setval('$ccl_use_tmplf', t(UQ)) } ; { ccl_tparams_leave(New), fail } ),   % a template's body notes a call of literal arguments alone: its dependent names are looked up where it is made (1.6.70, ccl_use_tmpl/1)
@@ -4124,7 +4126,7 @@ ccl_tmacro_spec(Env, Spec) --> [tok(id, N, L)], ccl_peek(p, '<'), { ccl_type_mac
 %% A CONSTANT EXPRESSION AMONG THE ARGUMENTS IS ITS VALUE (1.6.214; [temp.arg.nontype]/2): `array<int, (3 > 2) + 3>' and `array<int,
 %% N>' over an enumerator are array<int, 4>'s instance, where the type macro was handed the expression's term
 ccl_tmacro_consts([], []).
-ccl_tmacro_consts([A0|As0], [A|As]) :- nb_current('$ccl_in_ctext', yes), ccl_term_holed(A0), !, ( catch(ccl_unhole(A0, A1), _, fail) -> A = A1 ; A = A0 ), ccl_tmacro_consts(As0, As).   % a C text's `span<@T>' is the instance of the hole's type (1.6.214)
+ccl_tmacro_consts([A0|As0], [A|As]) :- ccl_term_holed(A0), !, ( catch(ccl_unhole(A0, A1), _, fail) -> A = A1 ; A = A0 ), ccl_tmacro_consts(As0, As).   % a C text's `span<@T>' is the instance of the hole's type (1.6.214)
 ccl_tmacro_consts([A0|As0], [A|As]) :- ( compound(A0), functor(A0, F, _), memberchk(F, [bin, cond, neg, pos, bitnot, not, cast, id, chr, sizeof, sizeof_type, alignof_type, alignof_expr, uint, long, ulong]), \+ ( A0 = id(N), \+ ccl_constant_name(N) ), catch(ccl_const_eval(A0, V), _, fail), integer(V) -> A = int(V) ; A = A0 ), ccl_tmacro_consts(As0, As).
 ccl_term_holed(T) :- compound(T), ( T = typedef(H) -> atom(H), sub_atom(H, 0, _, _, ccl_hole_) ; T =.. [_|As], member(A, As), ccl_term_holed(A) ), !.
 ccl_constant_name(N) :- atom(N), ( ccl_tab_member('$ccl_enums', N, _) -> true ; ccl_fr_find('$ccl_scope', '$cv'(N), _) -> true ; ccl_lang(cpp) ).
@@ -4244,7 +4246,7 @@ ccl_inst_call_own(N0, TN, As) :- ( ccl_lang(cpp) -> ccl_tab_member('$ccl_gscope'
 ccl_inst_call_own_takes([], V, As) :- ( V == true -> true ; As == [] ).
 ccl_inst_call_own_takes([P|Ps], V, As) :- ( As = [A|As1] -> ( P = param(T, _) -> true ; P = param(T, _, _) ), \+ ccl_inst_call_clash(T, A), ccl_inst_call_own_takes(Ps, V, As1) ; ccl_lang(cpp), P = param(_, _, _) ).
 ccl_inst_call_clash(T0, A) :- ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ), ccl_inst_arg_shape(T1, S1), catch(ccl_iop_type_of(A, AT0), _, fail), AT0 \== unknown, ( AT0 = ref(_, AT1) -> true ; AT0 = rref(_, AT1) -> true ; AT1 = AT0 ),
-    catch(ccl_decay(AT1, AT), _, fail), ccl_inst_arg_shape(AT, S2), S1 \== S2, \+ ( S1 == ptr, ( ccl_null_constant(A) -> true ; S2 = rec(_), ccl_resolve_type(T1, ptr(_, T2)), ccl_iop_inst_type(T2, N), ccl_iop_inst(A, N1), N1 == N ) ), \+ ( ccl_lang(cpp), S1 = rec(_) ), !.
+    catch(ccl_decay(AT1, AT), _, fail), ccl_inst_arg_shape(AT, S2), S1 \== S2, \+ ( S1 == ptr, ( ccl_null_constant(A) -> true ; S2 = rec(_), ccl_resolve_type(T1, ptr(_, T2)), ccl_iop_inst_type(T2, N), ccl_iop_inst(A, N1), N1 == N ) ), !.
 ccl_inst_arg_shape(T, S) :- catch(ccl_resolve_type(T, R), _, fail), ( catch(ccl_is_arith(R), _, fail) -> S = num ; R = ptr(_, _) -> S = ptr ; R = base(_, [struct(N, _)]) -> S = rec(N) ; R = base(_, [union(N, _)]) -> S = rec(N) ).
 ccl_inst_call_fn(TN, N0, Args, F, Ps) :- length(Args, K), ccl_inst_call_name(TN, N0, K, Args, How, F),
     ccl_inst_ensure(F), catch(ccl_declared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, Ps, V)), _, fail),
@@ -4299,6 +4301,7 @@ ccl_arg_type_words(B, Ws) :-
 ccl_arg_type_word(T, W) :- nb_current('$ccl_instances', [_|_]), ccl_iop_inst_type(T, W).
 ccl_arg_type_word(T, W) :- catch(ccl_type_word(T, W), _, fail).
 ccl_arg_type_word(ptr(_, base(Q, Sp)), W) :- \+ memberchk(const, Q), catch(ccl_type_word(ptr([], base([const|Q], Sp)), W), _, fail).
+ccl_arg_type_word(base(Q, [typedef(N)]), W) :- atom(N), catch(ccl_resolve_type(base(Q, [typedef(N)]), R), _, fail), ( R = ptr(_, _) -> true ; R = base(_, [S|_]), atom(S) ), ccl_strip_quals(R, R1), ccl_arg_type_word(R1, W).   % ... and the words of the type that a typedef names (1.6.214): `typedef const char *text; s == t' asked `_eq_text' alone, and `u64' over a bitset's twelve integer words was ambiguous
 ccl_arg_words_once([], _, []).
 ccl_arg_words_once([W|Ws], Seen, Out) :- ( memberchk(W, Seen) -> Out = Out1 ; Out = [W|Out1] ), ccl_arg_words_once(Ws, [W|Seen], Out1).
 ccl_inst_call_args([], _, _, _, []).
@@ -4597,7 +4600,7 @@ ccl_braced_inst(T, N, Is, E) :- ccl_inst_made_of(N), \+ ( member(item(D, _), Is)
 ccl_braced_inst(T, _, Is, E) :- ccl_pl_whole(T, Is, E).
 ccl_inst_made_of(N) :- nb_current('$ccl_instances', Is), member(inst(M, _, IT, _), Is), ccl_inst_type_name(IT, N0), N0 == N, atom(M), atom_concat(made_, M, C), nb_current('$ccl_macros', Ms), memberchk(macro(C, _, 0), Ms), !.
 %% the instance made of the values Xs of a list or of C++'s `T a(x, ...)'
-ccl_made_of(T, N, [X], E) :- X \= init(_), ( ccl_lit_held(X) -> ccl_lit_resolve(X, T, E) ; ccl_iop_inst(X, N1), N1 == N -> E = X ; \+ ccl_made_seq_first(N, X), ccl_of_try(N, X, E) ), !.
+ccl_made_of(T, N, [X], E) :- X \= init(_), ( ccl_lit_held(X) -> ccl_lit_resolve(X, T, E) ; ccl_iop_inst(X, N1), N1 == N -> E = X ; ccl_of_try(N, X, E) ), !.
 ccl_made_of(T, N, [init(Is)], E) :- atomic_list_concat([N, '_of'], F), \+ ccl_made_from(N, _), ccl_iop_declared(F, [P|_]), ( P = param(PT, _) -> true ; P = param(PT, _, _) ), !,   % `optional<pt> o{{1, 2}}'
     ( ccl_braced(PT, init(Is), X) -> true ; X = init(Is) ), ( X = init(_) -> ccl_strip_quals(PT, PT1), Y = compound_lit(PT1, X) ; Y = X ), ccl_of_init(T, Y, E).
 ccl_made_of(T, N, Xs, E) :- ccl_made_from(N, K), ccl_here(_, L), !,
@@ -4608,8 +4611,6 @@ ccl_made_of(_, N, Xs, _) :- length(Xs, K), ccl_iop_fail(['a ', N, ' is not made 
 %% whether the instance takes a literal, a sequence's elements or a map's keys and values, by the parameters of its `_from'
 ccl_made_from(N, K) :- atom_concat(N, '_from', F), ccl_iop_declared(F, Ps), ( Ps = [_, _, _|_] -> K = map ; K = seq ).
 %% ... a list's one value is an element where the instance takes elements of its type: `vector<vector<int> > v{w}'
-ccl_made_seq_first(N, X) :- ccl_made_from(N, seq), atom_concat(N, '_from', F), ccl_iop_declared(F, [P|_]), ( P = param(PT, _) -> true ; P = param(PT, _, _) ),
-    catch(ccl_resolve_type(PT, ptr(_, ET)), _, fail), catch(ccl_type_of(X, XT), _, fail), XT \== unknown, ccl_decay(XT, XT1), ccl_lit_same([XT1], [ET]).
 %% THE PLACING: the list of a record or an array T, read into a tree, `leaf(V)' or `node(Kvs)' by a member's name or an
 %% element's index, and the tree written back
 ccl_pl_whole(T, Is, E) :- ccl_pl_list(T, Is, node([]), Node, Rest), Rest == [], ccl_pl_build(T, Node, E).
@@ -8767,6 +8768,65 @@ ccl_typed_call(N, Ts, As, L, E) :-
     length(As, K), K1 is K + 1,
     (   ccl_is_macro(N, K1) -> ccl_expand_macro(N, [types(Ts)|As], E)
     ;   ccl_here(File, _), atomic_list_concat(['the macro ', N, ' takes no types before its ', K, ' argument(s)'], M), throw(error(macro_error(M, here(File, L)), _)) ).
+%% A FUNCTION TEMPLATE OVER AN INSTANCE'S TYPE, IN C++ (1.6.214; [temp.deduct.call], [temp.inst]): a type macro runs where its name is
+%% read, so `template <class T> T first(vector<T> &v) { return v[0]; }' had no type to make a vector of, `unknown type name 'T'',
+%% and a call by name in a template's body, `len(v)' over a `const T &v', no instance to ask. The reader keeps the tokens of such a
+%% template, its parameters types and counts ('$ccl_tts': tt(Name, Params, Signature's parameters, Tokens, Kind)), and makes the instance
+%% itself at a call: the types, and the counts of an `int N', deduced from the arguments' -- `T', `const T &', `T *' and `M<..., T, ...>' of an instance --, the tokens read
+%% again with each parameter a stand-in of its type, as a C text's type hole is, the function static, named `<name>__tt<k>', before
+%% the item that calls it. A template whose signature or body names a type macro over a parameter is this one's alone (`only'), asked first; another is
+%% the desugaring's too, and this one's where a type that it deduces is an instance's or holds one (`also'), whose operators, calls by
+%% name and drops the reader writes; an explicit specialization of the name leaves it to the desugaring
+ccl_tt_item([tok(kw, template, _), tok(p, '<', _), tok(p, '>', _)|T], _) :- nb_current('$ccl_tts', Es0), Es0 \== [], ccl_tt_split(T, Sig, _, _), append(_, [tok(id, N, _), tok(p, D, _)|_], Sig), memberchk(D, ['(', '<']), member(tt(N, _, _, _, _, also), Es0), !,
+    findall(E, ( member(E, Es0), \+ E = tt(N, _, _, _, _, also) ), Es), nb_setval('$ccl_tts', Es), fail.
+ccl_tt_item(S, R) :- S = [tok(kw, template, _), tok(p, '<', _)|T], \+ nb_current('$ccl_lib_unit', yes), nb_current('$ccl_macros', Ms), member(macro(C, _, 3), Ms), atom_concat(type_, _, C), !,
+    ccl_tt_params(T, Ps, T1), Ps \== [], ccl_tt_split(T1, Sig, Body, R0), ccl_tt_name(Sig, [], Pre, N, Args), append(Sig, Body, Ts),
+    ( ccl_tt_names_macro(Ts, Ps) -> K = only ; K = also ), length(Pre, At),
+    ( nb_current('$ccl_tts', E0) -> true ; E0 = [] ), nb_setval('$ccl_tts', [tt(N, Ps, Args, Ts, At, K)|E0]), K == only, ccl_note_template(N), R = R0.
+ccl_tt_params([tok(K, W, _), tok(id, P, _), tok(p, D, _)|T], [P|Ps], R) :- ( K == kw -> memberchk(W, [class, typename, int, unsigned, long]) ; W == size_t ), ( D == '>' -> Ps = [], R = T ; D == ',', ccl_tt_params(T, Ps, R) ).
+%% the signature's tokens to the body's `{', the body's with its braces, and what follows; a declaration, a class and a variable are none
+ccl_tt_split([tok(p, '{', L)|T], [], [tok(p, '{', L)|B], R) :- !, ccl_unread_group(T, 0, B, R).
+ccl_tt_split([tok(K, V, L)|T], [tok(K, V, L)|S], B, R) :- \+ ( K == p, memberchk(V, [';', '=']) ), \+ ( K == kw, memberchk(V, [class, struct, union, enum, using, requires, concept, friend, template, operator]) ), ccl_tt_split(T, S, B, R).
+%% the declarator's name, the first before a `(', the tokens before it reversed, and its parameters, each a list of tokens
+ccl_tt_name([tok(id, N, _), tok(p, '(', _)|T], Pre, Pre, N, Args) :- !, ccl_unread_group(T, 0, G, _), append(In, [_], G), ccl_tt_commas(In, 0, [], Args0), ( Args0 = [[]] -> Args = [] ; Args = Args0 ).
+ccl_tt_name([X|T], Pre0, Pre, N, Args) :- ccl_tt_name(T, [X|Pre0], Pre, N, Args).
+ccl_tt_commas([], _, A, [As]) :- reverse(A, As).
+ccl_tt_commas([tok(p, ',', _)|T], 0, A, [As|R]) :- !, reverse(A, As), ccl_tt_commas(T, 0, [], R).
+ccl_tt_commas([X|T], D, A, R) :- ( X = tok(p, V, _) -> ( memberchk(V, ['(', '[', '{', '<']) -> D1 is D + 1 ; memberchk(V, [')', ']', '}', '>']) -> D1 is D - 1 ; V == '>>' -> D1 is D - 2 ; D1 = D ) ; D1 = D ), ccl_tt_commas(T, D1, [X|A], R).
+ccl_tt_names_macro(Ts, Ps) :- append(_, [tok(id, M, _), tok(p, '<', _)|T], Ts), ccl_type_macro(M, _), ccl_unread_targs(T, 1, In, _), member(tok(id, P, _), In), memberchk(P, Ps), !.
+%% ccl_tt_call(+Name, +Types, +Args, -Call): fails where no template of the name takes the arguments
+ccl_tt_call(N, Xs, As, call(id(F), Bs)) :- ccl_lang(cpp), nb_current('$ccl_tts', Es), member(tt(N, _, _, _, _, _), Es), \+ ( Xs == [], As = [A|As1], ccl_iop_inst(A, TN), ccl_inst_call_own(N, TN, As1) ), !,
+    (   member(K, [only, also]), nth1(I, Es, tt(N, Ps, Ars, Ts, At, K)), ccl_tt_given(Xs, Ps, B0), ccl_tt_deduce(Ars, As, Ps, B0, B), forall(member(P, Ps), memberchk(P-_, B)), ( K == only -> true ; member(_-HT, B), HT \= int(_), ccl_holds_inst(HT) ), !
+    ->  length(Es, E), Id is E - I, findall(T, ( member(P, Ps), memberchk(P-T, B) ), Tys), ccl_tt_make(N, Id, Tys, Ps, Ts, At, F), ccl_lit_args(id(F), As, Bs)
+    ;   \+ member(tt(N, _, _, _, _, also), Es), \+ catch(ccl_declared(N, _), _, fail), \+ ccl_use_in_tmpl, ccl_refuse(['no matching function for call to \'', N, '\'']) ).
+ccl_tt_given([], _, []).
+ccl_tt_given([X|Xs], [P|Ps], [P-X|B]) :- ccl_tt_given(Xs, Ps, B).
+ccl_tt_deduce([], [], _, B, B).
+ccl_tt_deduce([P|Ps], [], _, B, B) :- memberchk(tok(p, '=', _), P), Ps = Ps.
+ccl_tt_deduce([P|Ps], [A|As], Vs, B0, B) :- catch(ccl_iop_type_of(A, T0), _, fail), T0 \== unknown, ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ),
+    ( memberchk(tok(p, '&', _), P) -> T2 = T1 ; ccl_decay(T1, T2) ), ccl_strip_quals(T2, T), ccl_tt_match(P, T, Vs, B0, B1), ccl_tt_deduce(Ps, As, Vs, B1, B).
+ccl_tt_match([tok(kw, const, _)|P], T, Vs, B0, B) :- !, ccl_tt_match(P, T, Vs, B0, B).
+ccl_tt_match([tok(id, M, _), tok(p, '<', _)|P], T, Vs, B0, B) :- ccl_type_macro(M, _), !, ccl_unread_targs(P, 1, G, _), append(In, [_], G), ccl_tt_commas(In, 0, [], Ls), ccl_inst_args(T, M, As), length(Ls, K), length(As, K), ccl_tt_match_each(Ls, As, Vs, B0, B).
+ccl_tt_match([tok(id, V, _)|P], T0, Vs, B0, B) :- memberchk(V, Vs), !, ccl_tt_stars(P, T0, T1), ccl_strip_quals(T1, T), ( memberchk(V-T2, B0) -> ccl_lit_same([T2], [T]), B = B0 ; B = [V-T|B0] ).
+ccl_tt_match(_, _, _, B, B).
+ccl_tt_stars([tok(kw, const, _)|P], T0, T) :- !, ccl_tt_stars(P, T0, T).
+ccl_tt_stars([tok(p, '*', _)|P], T0, T) :- !, ccl_resolve_type(T0, ptr(_, T1)), ccl_strip_quals(T1, T2), ccl_tt_stars(P, T2, T).
+ccl_tt_stars(_, T, T).
+ccl_tt_match_each([], [], _, B, B).
+ccl_tt_match_each([L|Ls], [A|As], Vs, B0, B) :- ( member(tok(id, V, _), L), memberchk(V, Vs) -> ( ( integer(A) -> I = A ; A = int(I) ) -> L = [_], ( memberchk(V-X, B0) -> X == int(I), B1 = B0 ; B1 = [V-int(I)|B0] ) ; ccl_tt_match(L, A, Vs, B0, B1) ) ; B1 = B0 ), ccl_tt_match_each(Ls, As, Vs, B1, B).
+%% the function of one set of types, made once
+ccl_tt_make(N, Id, Tys, Ps, Ts0, At, F) :- ( nb_current('$ccl_tt_made', Ds) -> true ; Ds = [] ),
+    (   memberchk(made(N, Id, Tys, F), Ds) -> true
+    ;   length(Ds, K), atomic_list_concat([N, '__tt', K], F), nb_setval('$ccl_tt_made', [made(N, Id, Tys, F)|Ds]), ccl_ctext_seq(Q),
+        findall(h(P, H, T), ( nth1(I, Ps, P), nth1(I, Tys, T), atomic_list_concat([ccl_hole_, Q, '_', P], H) ), Hs), length(Pre, At), append(Pre, [tok(id, N, NL)|Post], Ts0), append(Pre, [tok(id, F, NL)|Post], Ts1), ccl_tt_put(Ts1, none, Hs, Ts),
+        findall(H-type(T), ( member(h(_, H, T), Hs), T \= int(_) ), Stands), ccl_ctext_keys(Ks), ccl_ctext_save(Ks, Saved), nb_getval('$ccl_scope', Sc0), ccl_use_quiet(UQ), nb_setval('$ccl_scope', []),
+        (   catch(( ccl_ctext_open(Stands), nb_setval('$ccl_far', 0), phrase(ccl_externals(genv, Is0), Ts, []) ), E, ( ccl_ctext_restore(Saved), nb_setval('$ccl_scope', Sc0), throw(E) )) -> true
+        ;   ccl_ctext_restore(Saved), nb_setval('$ccl_scope', Sc0), ccl_refuse(['the template \'', N, '\' does not read over the types of this call']) ),
+        ccl_ctext_restore(Saved), nb_setval('$ccl_scope', Sc0), b_setval('$ccl_use_off', o(UQ)), ccl_ctext_subst(Is0, Stands, Is1),
+        findall(J, ( member(I1, Is1), ( I1 = function(L, none, R, F1, Fp, V, Bd) -> J = function(L, static, R, F1, Fp, V, Bd) ; J = I1 ) ), Is), ccl_hoist(Is) ).
+ccl_tt_put([], _, _, []).
+ccl_tt_put([tok(id, P, L)|Ts0], Pv, Hs, [X|Ts]) :- \+ memberchk(Pv, ['.', '->', '::']), memberchk(h(P, H, T), Hs), !, ( T = int(I) -> X = tok(int, I, L) ; X = tok(id, H, L) ), ccl_tt_put(Ts0, H, Hs, Ts).
+ccl_tt_put([X|Ts0], _, Hs, [X|Ts]) :- ( X = tok(_, V, _) -> true ; V = none ), ccl_tt_put(Ts0, V, Hs, Ts).
 %% A TYPED CALL BY NAME (0.305; what std::get needs: `get<0>(t)', `get<double>(t)'): in a unit with an instance, a name
 %% that is no macro, no type macro and no name that the read declares, its list `<...>' and `(' -- `get<0>(t)' -- is the
 %% call of the function `<instance>_<name>_<word>...' of the instance whose object, or a pointer to one, is the first
@@ -8784,6 +8844,7 @@ ccl_typed_call(N, Ts, As, L, E) :-
 ccl_typed_name_ahead(N, S, S) :- S = [tok(id, N, _), tok(p, '<', _)|T], ( ccl_inst_any -> true ; ccl_typed_maker(N, _) ), \+ ccl_macro_name(N), \+ ccl_type_macro(N, _),
     \+ catch(ccl_declared(N, _), _, fail), ccl_skip_targs(T, 1, R), R = [tok(p, '(', _)|_].
 ccl_typed_name_args(As) --> ccl_p('('), { ccl_targ_save(D) }, ( ccl_args(As), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')').
+ccl_typed_name_call(N, Ts, As, E) :- ccl_tt_call(N, Ts, As, E), !.
 ccl_typed_name_call(N, Ts, [A|As], E) :-
     ccl_inst_call_type(A, TN),
     (   ccl_typed_name_words(Ts, Ws) -> true

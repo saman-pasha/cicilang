@@ -28,7 +28,7 @@ int main() {
     auto f = [](int k) { vector<int> x; push(x, k); push(x, k); return x; }; auto g = f(4); printf("%zu %zu\n", len(g), len(f(2)));
     auto h = [](string s) -> string { return s + "!"; }; printf("%s\n", c_str(h("lam")));
     if (string s = mk(); len(s) == 2) printf("two\n"); int k = 0; while (optional<int> o = next(k)) printf("%d ", value(o)); if (optional<int> o = next(k)) printf("some\n"); else printf("none\n");
-    { own holder *p = new holder; push(p->v, 3); printf("%zu %d\n", len(p->v), p->n); delete p; } { own string *p = new string("abc"); printf("%s\n", c_str(*p)); delete p; } { own vector<int> *p = new vector<int>{1, 2}; printf("%zu\n", len(*p)); drop(*p); delete p; }
+    { char *g = (char *)malloc(sizeof(holder)); if (!g) return 1; for (size_t i = 0; i < sizeof(holder); i++) g[i] = 7; free(g); } { own holder *p = new holder; push(p->v, 3); printf("%zu %d\n", len(p->v), p->n); delete p; } { own string *p = new string("abc"); printf("%s\n", c_str(*p)); delete p; } { own vector<int> *p = new vector<int>{1, 2}; printf("%zu\n", len(*p)); drop(*p); delete p; }
     optional<int> x = 1, y = 2; printf("%d\n", x == y); point e = {1, 2}; insert(v, e); insert(v, 0, 7); printf("%zu %d\n", len(v), v[0]);
     variant<int, string> w = 3, u = "abc"; shower sh; printf("%g %g %g\n", visit(sh, w), visit(sh, u), visit([](auto &x) { return sizeof x == sizeof(int) ? 1.5 : 2.5; }, w));
     variant<int, int> i(in_place_index<1>, 4); bitset<8> m("1011", 2), n(mk() + "11", 2), l("abba", 3, 'a', 'b'); printf("%zu %zu %zu %zu\n", index(i), count(m), count(n), count(l)); string s3(3, 'x'), s2("abcdef", 2); vector<int> vn(2), vx(3, 7); printf("%s %s %zu %d\n", c_str(s3), c_str(s2), len(vn), vx[2]);

@@ -13,7 +13,7 @@
     printf("%d %d %d %d\n", compare(t, P##"longer"), starts_with(s, P##"a l"), ends_with(s, P##"?"), contains(s, P##"than")); \
     for (size_t i = 0; i < len(x); i++) printf("%d ", (int)x[i]); printf("%d\n", (int)c_str(x)[len(x)]); \
     basic_string_view<C> v = src, u = s; printf("%zu %zu %zu %d %d\n", len(v), len(u), find(u, P##"text"), v == P##"abc", u == s); v = substr(u, 2, 6); basic_string<C> z = v; printf("%d %zu %d\n", z == t, find_last_of(v, P##"gn"), (int)v[0]); \
-    printf("%d %d\n", hash(z) == hash(v), (int)pop(t)); shrink_to_fit(t); resize(t, 3); printf("%zu %d\n", len(t), t == P##"lon"); swap(s, t); printf("%zu %zu %d\n", len(s), len(t), s == t); clear(s); printf("%zu %d\n", len(s), empty(s)); basic_string<C> n = clone(t); printf("%d\n", n == t); }
+    printf("%d %d\n", hash(z) == hash(v), (int)pop(t)); shrink_to_fit(t); resize(t, 3); printf("%zu %d %d %d\n", len(t), t == P##"lon", t == P##"lox", t < P##"lox"); swap(s, t); printf("%zu %zu %d\n", len(s), len(t), s == t); clear(s); printf("%zu %d\n", len(s), empty(s)); basic_string<C> n = clone(t); printf("%d\n", n == t); }
 ALL(wide, wchar_t, L)
 ALL(u16, char16_t, u)
 ALL(u32, char32_t, U)

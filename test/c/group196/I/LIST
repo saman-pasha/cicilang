@@ -42,3 +42,17 @@ revno|f|revmap.c|
 tempmem|e|tempmem.c|
 tempmemcpp|e|tempmem_cpp.cpp|
 tempglob|e|tempglob.cpp|
+instno|f|tempdang.c|
+condarg|e|condarg.c|
+condargcpp|e|condarg_cpp.cpp|
+tmplinst|e|tmplinst.cpp|
+tmplinst|e|tmplinst2.cpp|
+tmplinst|f|tmplno.cpp|
+typeword|e|typeword.c|
+typeword|e|typeword_cpp.cpp|
+instno|f|nofit2.c|
+revno|f|revdead2.c|
+aliases|e|aliases.c|
+litbeside|e|litbeside.c|
+litbeside|e|litbeside_cpp.cpp|
+tmplinst|e|tmplspec.cpp|
