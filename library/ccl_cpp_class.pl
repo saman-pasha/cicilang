@@ -67,8 +67,15 @@ cpp_array_bound_n(arr(B, _), N) :- ( ccl_const_eval(B, N) -> true ; cpp_refuse(0
 %% one in the PROGRAM's class declared as a file-scope function is and EMITTED WITH THE CLASS ('$cpp_friends').
 cpp_register_class(L, C, Bases, Ms0) :- cpp_register_class(struct, L, C, Bases, Ms0).
 cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_split_friends(Ms0, Ms1, Friends),
-    ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
-    cpp_register_friends(C, Friends), cpp_declare_later(C).
+    cpp_registering(C, ( ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
+    cpp_register_friends(C, Friends), cpp_declare_later(C) )).
+%% A FRIEND THAT AN INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214): `template <class D> struct Cmp { friend bool
+%% operator!=(const D &a, const D &b) { return !(a == b); } };' with `struct Pt : Cmp<Pt>' whose own friend is the `==' was `not lowered yet: type(unknown)' -- the instance is made as
+%% Pt's base is resolved, before Pt's friends are registered. The classes that are being registered are '$cpp_reg_open'; the bodies wait for the outermost's end
+cpp_registering(C, G) :- ( nb_current('$cpp_reg_open', Os) -> true ; Os = [] ), nb_setval('$cpp_reg_open', [C|Os]),
+    ( catch(G, E, ( nb_setval('$cpp_reg_open', Os), throw(E) )) -> nb_setval('$cpp_reg_open', Os) ; nb_setval('$cpp_reg_open', Os), fail ), ( Os == [] -> cpp_friends_waited ; true ).
+cpp_friends_waited :- retract('$cpp_friends_wait'(C, Fs)), !, cpp_in_class(C, cpp_friend_items(Fs, Is)), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.
+cpp_friends_waited.
 %% A NON-STATIC DATA MEMBER OF `auto' TYPE (1.6.73; [dcl.spec.auto.general]/5): clang++'s `'auto' not allowed in non-static struct
 %% member' at the member's line, the class's key as the program wrote it; `struct S { auto m = 1; };' was `not lowered yet:
 %% no_member(m, ...)' at the constructor that its default member initializer made

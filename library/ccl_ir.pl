@@ -1825,8 +1825,8 @@ ir_reint_class(T0, C) :- ccl_unref(T0, T1), ccl_resolve_type(T1, T2), ( T2 = ptr
 %% A CONVERSION TO A BASE ASKS THE BASE'S ACCESS AND THAT IT IS ONE ([conv.ptr]/3, [class.access.base]/4 and /5, [class.member.lookup]; 1.6.214): `B *b = p;' over `struct P : private
 %% B' outside P, its members and its friends built, as did one of two B's in a class; clang++'s `cannot cast 'P' to its private base class 'B'' with the base's place, and `ambiguous
 %% conversion from derived class 'RR' to base class 'B':' with each path. Implicit conversions and a static_cast; a C-style cast takes any accessible or not ([expr.cast]/4), but one
-%% base alone. The program's functions
-ir_base_conv(From, To, D, A) :- ( ccl_lang(cpp), catch(ir_base_conv_word(From, To, D, A, W), _, fail) -> ir_fail(W) ; true ).
+%% base alone. The program's functions; the object that a member function is handed, a using-declaration's of a private base among them, asks none
+ir_base_conv(From, To, D, A) :- ( ccl_lang(cpp), \+ nb_current('$ir_base_free', yes), catch(ir_base_conv_word(From, To, D, A, W), _, fail) -> ir_fail(W) ; true ).
 ir_base_conv_word(From, To, D, A, W) :- nb_current('$ir_fn', F), atom(F), \+ ( F \== file, ck_library_fn(F) ), atom(D), atom(A), \+ cpp_lib_class(D), \+ cpp_lib_class(A),
     findall(P, ir_base_paths(D, A, P), Ps), Ps = [_|_], findall(K, ( member(P, Ps), ir_path_object(P, K) ), Ks0), sort(Ks0, Ks),
     (   Ks = [_, _|_] -> ir_conv_texts(From, To, D, A, DS, AS), findall(PT, ( member(P, Ps), ir_path_text(P, PT) ), PTs), W = base_ambiguous(DS, AS, PTs)
@@ -7685,7 +7685,7 @@ ir_args_([A|As], [param(PT0, _)|Ps], R0, Parts, PLLs) :- ir_va_list_copied(PT0),
     atomic_list_concat(['ptr ', Tmp], P1), ir_args_(As, Ps, R1, P2, L2), Parts = [P1|P2], PLLs = [ptr|L2].
 ir_args_([A|As], [param(PT0, PN0)|Ps], R0, Parts, PLLs) :- !,
     ir_param_abi(PT0, PT, Abi, R0, R1), ir_expr(A, V0, T0, L0), ir_void_check(passing, T0, PT),
-    (   ( Abi == scalar ; ir_abi_converts(PT) ) -> ir_type(PT, PL), ir_arg_note(Ps, PN0), ir_int_ptr_check(passing, A, T0, PT), ir_site(passing, A, ir_convert(V0, T0, L0, PT, PL, V))   % ... and a _BitInt that crosses in pieces or in memory (1.6.57): `h48(x / 7, 7)' stored the i64 as its i48
+    (   ( Abi == scalar ; ir_abi_converts(PT) ) -> ir_type(PT, PL), ir_arg_note(Ps, PN0), ir_int_ptr_check(passing, A, T0, PT), ( PN0 == this -> CF = yes ; CF = no ), ir_base_freed(CF, ir_site(passing, A, ir_convert(V0, T0, L0, PT, PL, V)))   % ... and a _BitInt that crosses in pieces or in memory (1.6.57): `h48(x / 7, 7)' stored the i64 as its i48
     ;   ir_transparent_union(PT), ir_type(PT, PL), L0 \== PL -> ir_tmp(PL, Tmp), ir_ins(['store ', L0, ' ', V0, ', ptr ', Tmp]), ir_fresh(V), ir_ins([V, ' = load ', PL, ', ptr ', Tmp])   % GCC'S TRANSPARENT UNION (1.6.83): an argument of a member's type is the union of it, passed as the first member, as its bytes lie
     ;   ir_ref_value_type(T0, RV) -> ir_type(PT, PL), ir_convert(V0, RV, L0, PT, PL, V)   % A REFERENCE HANDED TO A BY-VALUE AGGREGATE PARAMETER IS READ THROUGH (0.112): its value is the address, and `std::invoke' of a generic lambda forwards `_Args &&' to an `auto' parameter -- stored as the struct, LLVM refused `store %struct.monostate ptr'
     ;   ir_type(PT, PL), ir_record_mismatch(L0, PL) -> ir_arg_note(Ps, PN0), ir_site(passing, A, ir_no_conversion(T0, PT))   % a value of another type handed to a record parameter (0.286): it was stored as the parameter's type, and LLVM refused the text

@@ -444,3 +444,7 @@ memamb|w|memamb1.cpp|
 memamb|r|memamb2.cpp|
 memamb|w|memamb3.cpp|
 defdef|w|defdef3.cpp|
+friendwait|r|friendwait1.cpp|
+tortcpp|r|tortcpp1.cpp|
+tortcpp|r|tortcpp2.cpp|
+tortcpp|r|tortcpp3.cpp|
