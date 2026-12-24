@@ -1655,6 +1655,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `dr_driver_warn/2`): `warning: treating 'c' input as 'c++' when in C++ mode, this behavior is deprecated [-Wdeprecated]`, an
   input each, under `-W` and `-w` as clang++ says it; `-x c++` or `-xc++` before the input says none, and `-x c` makes the build
   C's. It said nothing. The driver gate's check of eight commands. (1.6.186)
+- A FUNCTION OF SEVERAL VERSIONS (1.6.214; GCC's manual, Function Multiversioning; clang's target, target_clones and target_version; the Arm C
+  Language Extensions; `library(ccl_mv)`, `ir_mv_units/2`): the units are given a function a version, a resolver and an ifunc, by the forms
+  that the lowering has, before anything asks them. On x86-64 two declarations of one function -- in C++ of one list of parameters -- with two
+  target() strings are its versions: `f` the default's symbol, `f.avx2` and `f.arch_haswell_bmi` the others', the CPU first and the features by
+  clang's priorities (`ccl_mv_ranks/2`, out of clang 23's own resolver of them all), and each call takes `f.ifunc`, weak_odr or the file's own, whose
+  resolver asks `__builtin_cpu_supports` and `__builtin_cpu_is` from the highest priority down; C++'s symbols are the function's Itanium name with
+  the same suffixes (`cpp_program_ita/5`, `'$ccl_mv_names'`), the ifunc one of the name's overloads. target_clones makes the versions of one
+  definition, `f.avx2.0` and the default's the last, `f` itself the ifunc; the clones share its static locals (`ir_mv_place/2`), and __func__ is
+  the function's name. On aarch64 target_version's are `f._Mbf16Msve2` and `f.default` with `f` the ifunc under compiler-rt (`pp_fmv/0`), and else
+  the default alone is made (`ccl_mv_drop/1`, the read's). With no default a call is `no matching function for call to 'f'`; target_clones' strings
+  have clang's words (`ccl_mv_clone_word/3`). `target(...)` on aarch64 -- `+sve`, `arch=armv8.2-a+sve`, `cpu=neoverse-v1` -- gives the function its
+  features too (`ir_target_arm/2`). Two versions were `redefinition of 'f'`, and target_clones was dropped. Fixture topic `mv`. (1.6.214)
+- THE SYMBOL OF AN alias AND AN ifunc OF ONE OVERLOAD is that overload's (1.6.214; `ir_decl_gname/3`): `int al(int, int) __attribute__((alias("_Z1fii")))` beside
+  another `al` was `@al`. Fixture topic `aliasovl`. (1.6.214)
 - THE RUNTIME LIBRARY, `-rtlib=` AND `--rtlib` (1.6.185; clang's ToolChain::GetRuntimeLibType; `dr_rtlib_flags/1`,
   `dr_rtlib_link/2`, `pp_fmv/0`): libgcc, compiler-rt or platform, the last the build's. aarch64 reads it at compile time: another
   name is `invalid runtime library name in argument '-rtlib=foo'`, libgcc on a Darwin target `unsupported runtime library 'libgcc'
@@ -3842,9 +3856,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   macros, and a program that prints one did not build. The two lists are equal but for these two (1.6.126); since 1.6.160
   on Apple's arm64 and x86-64 triples too, which the gates' box measures with `--target`: no `_FORTIFY_SOURCE`, which this
   compiler defined 0 (the fortify topic), `__clang_literal_encoding__` and `__clang_wide_literal_encoding__` every target's,
-  no `__HAVE_FUNCTION_MULTI_VERSIONING` on arm64 -- clang defines it where its runtime library is compiler-rt, a Mac's own
-  clang on arm64 among them, and this compiler, which has no function multi-versioning, does not (Not done; the gates leave it
-  out, 1.6.161) --, and THE DEPLOYMENT TARGET OF A DARWIN TRIPLE,
+  `__HAVE_FUNCTION_MULTI_VERSIONING` on arm64 where the runtime library is compiler-rt, a Mac's own clang on arm64 among
+  them (1.6.214; the gates left it out from 1.6.161 on) --, and THE DEPLOYMENT TARGET OF A DARWIN TRIPLE,
   `__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__` and `__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__`, by clang's
   Triple::getMacOSXVersion (`pp_macos_min/1`, the facts' text `'$macos_min'`): `darwinN` is macOS 10.(N-4) to Darwin 19 and
   N-9 from Darwin 20, `macosxX.Y` and `macosX.Y` X.Y, no version the host's own on a Mac (1.6.166, `pp_host_macos/1`, by
@@ -4262,8 +4275,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `-mno-fmv` and where the runtime library is not compiler-rt, and AArch64TargetInfo `__HAVE_FUNCTION_MULTI_VERSIONING 1` where it
   is on): the runtime library is the build's default, and the Mac's clang takes the platform's, compiler-rt on Apple's systems,
   where Linux's clang takes libgcc on every target; so clang's buffer has the line on a Mac under an arm64 Darwin target, after
-  `__ARM_FEATURE_RCPC` and the extensions' macros, and not on Linux or under `-mno-fmv`. The compiler has no function
-  multi-versioning and defines no such macro (Not done), but the line of a predefined macro's note counts clang's line of it
+  `__ARM_FEATURE_RCPC` and the extensions' macros, and not on Linux or under `-mno-fmv`. The macro is defined with
+  the versions since 1.6.214 (`library(ccl_mv)`), and the line of a predefined macro's note counted clang's line of it before
   (`pp_fmv/0`, `'$ccl_no_fmv'`, `pp_predef_line/2`): the mac job over 1.6.180 found the note of `__APPLE__` defined again at
   `<built-in>:459` where the Mac's clang, Homebrew's 23.1.7, says 460. `-mno-fmv` is the object's flag and no flag of the link,
   and on an x86-64 target clang's `argument unused during compilation`, a word an occurrence (`dr_cpu_other_flags/1`): it went to
@@ -28955,8 +28968,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - THE BRACES OF A C++ CLASS'S ANONYMOUS STRUCT (found at 1.6.196): `struct S { int a; struct { int b, c; }; int d; }; S
   s = { 1, { 3, 4 }, 5 };` is refused, `excess elements in scalar initializer`, since the anonymous struct's members
   stand among the class's own; the same list with no inner braces builds, and says no `-Wmissing-braces` word.
-- FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
-  `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines on arm64, are not there; on a Darwin target
+- WHAT FUNCTION MULTIVERSIONING LEAVES (1.6.214, library(ccl_mv)): a member function's and a namespace's versions are a redefinition; the old alias
+  `f.ifunc` of a function of clones; GCC's cpu_dispatch and cpu_specific; a versioned function's address in C, which clang refuses; aarch64's word of
+  a list whose entries change no code; and SVE's types, so that a version of aarch64 cannot use <arm_sve.h>.
+- APPLE'S BLOCKS (found by the mac job, 1.6.160): on a Darwin target
   `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime.
 - WHAT THE MAC JOBS SHOWED AND 1.6.168 LEAVES (the run over 1.6.167, 50195993767; its log is the step's record. Of its
   driver's 23 failures nine were the gate's own text on a Mac, mended at 1.6.168 -- the Build topic's rule of a gate's
@@ -28973,7 +28988,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `_Z6wcschrB9...Ua9enable_ifILb1EEPKww`, are called since 1.6.196, by names of this compiler's.) The C++ math calls'
   check, whose output is empty on a Mac; `stdunorderedmap`'s link, `__next_prime` (its cause, sizeof's type by an
   alias, mended in 1.6.171, the mac job to say); (`__has_constexpr_builtin` is done in 1.6.196.) AN ATTRIBUTE THAT THE
-  COMPILER HONOURS NOT ANSWERS 0 where clang answers 1: `target`, `target_clones`, `interrupt`, `trivial_abi` and the
+  COMPILER HONOURS NOT ANSWERS 0 where clang answers 1: `cpu_dispatch`, `interrupt`, `trivial_abi` and the
   rest of `pp_attr_unmet/1`; a library header's question is answered by the names that the compiler was proved to take
   of one, so that Apple's headers may take another branch than clang's. A `__STDC_WANT_*` name that one library header
   defines and that only a header included by another asks is read as undefined there (the header that asks it in its

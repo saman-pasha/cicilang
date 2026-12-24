@@ -417,7 +417,7 @@ pp_predef_cands(Ps) :- findall(N, ( pp_predef(N0, _, _), ( sub_atom(N0, B, _, _,
     ( pp_apple_kind(AK, _), AK \== macos -> findall(N, pp_apple_os_name(N), An) ; pp_x86_64h -> An = ['__x86_64h', '__x86_64h__'] ; An = [] ),
     findall(N, ( nb_current('$ccl_cpu_flags', Fl), member(F, Fl), pp_cpu_flag_line(F, N, _) ), Fn),
     ( pp_fflag_macros(FMs) -> findall(N, member(N-_, FMs), FN) ; FN = [] ),   % ... and the -f flags' (1.6.214)
-    append([Ps0, Cn, An, Fn, FN], Ps).
+    append([Ps0, Cn, An, Fn, FN, ['__HAVE_FUNCTION_MULTI_VERSIONING']], Ps).
 pp_dump_line(N, L) :- catch(pp_macro(N, Ps, _), _, fail), pp_key(N, K), nb_current(K, mac(_, _, C, _)), !, ( C = codes(Cs) -> true ; Cs = [] ), pp_dump_text(N, Ps, Cs, L).
 pp_dump_text(N, Ps, Cs0, L) :- pp_dump_body(Cs0, Cs),
     atom_codes(N, NC), ( is_list(Ps) -> pp_dump_params(Ps, PC0), append([0'(|PC0], [0')], PC) ; PC = [] ),
@@ -493,6 +493,7 @@ pp_cmd_define(Cs, N, def(Ps, Body)) :-
     ( R0 = [0'(|R1] -> pp_upto_close(R1, PCs, R2), pp_param_names(PCs, Ps) ; Ps = obj, R2 = R0 ),
     ( R2 = [0'=|Body] -> true ; R2 == [] -> Body = [0'1] ; Body = R2 ).
 pp_cmdline(N, D) :- nb_current('$pp_cmdline', L), memberchk(N-D, L).
+pp_predef_macro('__HAVE_FUNCTION_MULTI_VERSIONING', obj, "1") :- !, pp_fmv.   % (1.6.214)
 pp_predef_macro(N, obj, Cs) :- \+ pp_darwin_gone(N),
     (   pp_fflag_macro(N, T) -> T \== '$undef'   % a -f flag's own first (1.6.214, library/ccl_fflags.pl): -fno-char8_t takes away what C++20's table gives
     ;   ccl_lang(cpp), ccl_std(S), pp_std_table(S, Tab), pp_predef(N, Tab, T) -> true   % the level's own value first (__cplusplus, __cpp_constexpr ...)
@@ -693,8 +694,8 @@ pp_arm64e :- nb_current('$ccl_target', target(_, darwin, T)), atom(T), sub_atom(
 %% and where the runtime library is not compiler-rt, and AArch64TargetInfo `__HAVE_FUNCTION_MULTI_VERSIONING 1' where it is on):
 %% the runtime library is the build's default, and the Mac's clang takes the platform's, compiler-rt on Apple's systems, where
 %% Linux's clang takes libgcc on every target -- so an arm64 Darwin target on a Mac has the line in clang's buffer, and on Linux
-%% has it not. The compiler has no function multi-versioning and defines no such macro (RULES.md's Not done), but a note's line
-%% counts clang's line of it (pp_predef_line/2): the mac job over 1.6.180 found the note of `__APPLE__' redefined one line short
+%% has it not. The macro is defined with the versions themselves since 1.6.214 (library(ccl_mv)); a note's line counted
+%% clang's line of it before: the mac job over 1.6.180 found the note of `__APPLE__' redefined one line short
 %% on Apple silicon alone
 pp_fmv :- pp_arch(arm64), \+ nb_current('$ccl_no_fmv', yes),
     ( nb_current('$ccl_rtlib', R), atom(R), R \== none -> ( R == 'compiler-rt' -> true ; R == platform -> pp_os(darwin) ) ; pp_os(darwin), catch(ccl_host_os(darwin), _, fail) ).   % ... and -rtlib='s (1.6.185): compiler-rt on any system, platform a Darwin target's
@@ -1920,7 +1921,7 @@ pp_redef_warn(_, _).
 pp_predef_line(N, I) :- atom(N), pp_arch(A), catch(ensure_loaded(library(ccl_predeforder)), _, fail), catch(ccl_predef_rank(A, N, R), _, fail), !,
     pp_predef_cands(Cs), findall(M, ( member(M, Cs), ccl_predef_rank(A, M, RM), RM < R, catch(pp_predef_macro(M, _, _), _, fail) ), Ms0), sort(Ms0, Ms),
     findall(RB, ( ccl_predef_blank(A, RB), RB < R ), Bs), length(Ms, K1), length(Bs, K2),
-    ( pp_fmv, ccl_predef_rank(A, '__HAVE_FUNCTION_MULTI_VERSIONING', RF), RF < R -> K3 = 1 ; K3 = 0 ), I is K1 + K2 + K3 + 1.   % clang's line of a macro that the compiler does not define (1.6.183, pp_fmv/0)
+    I is K1 + K2 + 1.   % clang's line of a macro that the compiler does not define (1.6.183, pp_fmv/0)
 %% A MACRO'S PLACE IN A HEADER'S OWN RUN (1.6.167): the file and the line of its #define, kept beside the macro under the
 %% run's key of places (`$pp@:N', which the file's run fills for every macro, above) and written into the header's table,
 %% a text a file under `#at:I' (ccl_pp_macros/1, pp_place_groups/3), so that the driver names the line where a call that
@@ -3237,7 +3238,8 @@ pp_cpp_attr_value(scoped(S, abi_tag), 1) :- pp_attr_vendor(S, gnu).   % `[[gnu::
 %% header is answered as before, by what the compiler was proved to take of it
 pp_prog_attr(Key, N) :- atom(N), pp_current_file(F), ccl_prog_file(F), \+ pp_attr_unmet(N), ( nb_current('$dr_attrs', yes) -> true ; ensure_loaded(library(ccl_attrs)), nb_setval('$dr_attrs', yes) ),
     ( ccl_lang(cpp) -> Lang = cpp ; Lang = c ), ( catch(pp_arch(A0), _, fail), memberchk(A0, [arm64, aarch64]) -> Arch = aarch64 ; Arch = x86_64 ), member(L, [any, Lang]), member(A, [any, Arch]), ccl_attr_has(N, Key, L, A), !.
-pp_attr_unmet(N) :- memberchk(N, [target, target_clones, target_version, cpu_dispatch, cpu_specific,
+pp_attr_unmet(target_version) :- !, \+ pp_arch(arm64).   % aarch64's (1.6.214, library(ccl_mv))
+pp_attr_unmet(N) :- memberchk(N, [cpu_dispatch, cpu_specific,
     interrupt, no_caller_saved_registers, personality,
     aarch64_sve_pcs, arm_sve_vector_bits, intel_ocl_bicc, matrix_type, neon_vector_type, neon_polyvector_type, code_model,
     pointer_field_protection, overflow_behavior, blocks, trivial_abi, clang_builtin_alias, builtin_alias, wasm_funcref]).

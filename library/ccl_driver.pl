@@ -6124,6 +6124,7 @@ dr_uattr_val(visibility, _, S0, _, W, F, [v(V, _)], M, Fl, attr) :- memberchk(S0
     (   F == s, is_list(V) -> atom_codes(S, V), Req = no ; F == x, atom(V), S = V, \+ catch(pp_defined(V), _, fail), Req = yes ), 
     (   Req == yes, atomic_list_concat(['\'', W, '\' attribute requires a string'], M), Fl = error
     ;   \+ memberchk(S, [default, hidden, internal, protected]), atomic_list_concat(['\'', W, '\' attribute argument not supported: ', S], M), Fl = ' [-Wignored-attributes]' ).
+dr_uattr_val(target_clones, function, _, _, _, F, Vs, M, Fl, attr) :- ( F == b -> Ss = [] ; Vs \== [], findall(S, ( member(v(Cs, _), Vs), is_list(Cs), atom_codes(S, Cs) ), Ss), length(Vs, N), length(Ss, N) ), ensure_loaded(library(ccl_mv)), ccl_mv_clone_word(Ss, M, Fl).   % (1.6.214)
 dr_uattr_val(target, function, _, _, _, s, [v(Cs, _)], M, ' [-Wignored-attributes]', attr) :- is_list(Cs), \+ ( catch(pp_arch(A), _, fail), memberchk(A, [arm64, aarch64]) ), atom_codes(S, Cs), dr_target_fault(S, T), atom_concat(T, ' in the \'target\' attribute string; \'target\' attribute ignored', M).
 %% ... a parameter's kind by its place, out where it has none
 dr_uattr_par(Ps, Va, V, K) :- is_list(Ps), length(Ps, NP), ( V >= 1, V =< NP -> nth1(V, Ps, K) ; ( V < 1 ; Va == no ) -> K = out ; K = unknown ).
@@ -6133,7 +6134,8 @@ dr_sanitizer(S) :- memberchk(S, [address, 'kernel-address', hwaddress, 'kernel-h
     undefined, 'undefined-trap', 'implicit-unsigned-integer-truncation', 'implicit-signed-integer-truncation', 'implicit-integer-truncation', 'implicit-integer-sign-change', 'implicit-integer-arithmetic-value-change', 'implicit-integer-conversion', 'implicit-bitfield-conversion',
     'implicit-conversion', integer, 'local-bounds', bounds, scudo, all, coverage, realtime, 'alloc-token']).
 %% ... x86-64's target string: its parts by commas, a feature as a `-m' flag names one, `no-' before it, arch= and tune= a CPU each once
-dr_target_fault(S, T) :- atomic_list_concat(Ps0, ',', S), findall(P, ( member(P0, Ps0), atom_codes(P0, Cs0), dr_ap_trim(Cs0, Cs), atom_codes(P, Cs) ), Ps), dr_target_parts(Ps, [], T).
+dr_target_fault(S, T) :- S \== default, atomic_list_concat(Ps0, ',', S),   % the default version's (1.6.214, library(ccl_mv))
+    findall(P, ( member(P0, Ps0), atom_codes(P0, Cs0), dr_ap_trim(Cs0, Cs), atom_codes(P, Cs) ), Ps), dr_target_parts(Ps, [], T).
 dr_ap_trim(Cs0, Cs) :- ( Cs0 = [0' |Cs1] -> dr_ap_trim(Cs1, Cs) ; Cs = Cs0 ).
 dr_target_parts([P|Ps], Seen, T) :-
     (   member(K-W, ['arch='-'unknown CPU \'', 'tune='-'unknown tune CPU \'']), sub_atom(P, 0, _, _, K)

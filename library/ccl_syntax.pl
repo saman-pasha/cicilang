@@ -2508,7 +2508,7 @@ ccl_redef_line(declare(L, _), L).
 %% word, and the lowering keeps one of it -- in a process that loaded two macro files of one type macro's predicate
 %% (RULES.md's Not done: two macro files that define one predicate), `hdrinst.c' over `<vector.pl>' after a read over
 %% `tvector.pl' made `vector_int_len' in its own header and again in its file
-ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_storage(fn, N, Sto, F, L), ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L), ccl_redef_name(fn, N, F, L), ccl_scd_fn(Ps, Body, F, L) ; true ).
+ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_storage(fn, N, Sto, F, L), ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L), ( ccl_mv_marked(function(L, Sto, Ret, N, Ps, V, Body)) -> ccl_mv_key(Ret, N, NK) ; NK = N ), ccl_redef_name(fn, NK, F, L), ccl_scd_fn(Ps, Body, F, L) ; true ).
 ccl_redef_check(declaration(_, Sto, Base, Ds), F, L) :- !, ccl_redef_tags(Base, F, L), ( Sto == linkonce -> true ; ccl_redef_objects(Ds, Sto, F, L) ).
 ccl_redef_check(typedef(_, Ds), F, L) :- !, ( Ds = [var(_, T, _)|_] -> ccl_redef_tags(T, F, L) ; true ), ccl_redef_typedefs(Ds, F, L).
 ccl_redef_check(declare(_, Base), F, L) :- ccl_redef_tags(Base, F, L).
@@ -3320,11 +3320,15 @@ ccl_external(Env0, Env, Item) --> ccl_line(L), { ( ccl_hidden_lead -> nb_setval(
 %% it is a function of its own whose name in the unit is its symbol, the Itanium name of the function by its parameters, `_Z1fi',
 %% with gattr(ovl(Name, Line)) on its result; a call by the name written chooses one (ccl_ovl_pick/3). Two such functions were
 %% `conflicting types for 'f''
+ccl_ovl_item(I, '$splice'([])) :- ccl_mv_marked(I), ccl_mv_drop(I), !.   % a version that the target makes not (1.6.214)
 ccl_ovl_item(declaration(L, S, B, Ds0), declaration(L, S, B, Ds)) :- ccl_lang(c), ccl_ovl_any(Ds0), !, ccl_ovl_decls(Ds0, S, L, Ds).
 ccl_ovl_item(function(L, S, Ret0, N0, Ps, V, B), function(L, S, Ret, N, Ps, V, B)) :- ccl_lang(c), atom(N0), ccl_gattr_of(Ret0, overloadable), !, ccl_ovl_name(N0, S, Ps, V, N), ccl_add_gattr(ovl(N0, L), Ret0, Ret), ccl_ovl_note(N0, N, fn(Ret, Ps, V)).
 ccl_ovl_item(I, I2) :- ccl_lang(c), nb_current('$ccl_ovl', Os), Os = [_|_], ccl_prog_text, ( I = declaration(L, S, _, Ds), member(var(N, fn(_, Ps, V), _), Ds) ; I = function(L, S, _, N, Ps, V, _) ), atom(N), memberchk(o(N, _, _), Os),
     ccl_ovl_name(N, S, Ps, V, N1), memberchk(o(N, N1, fn(R, _, _)), Os), !, ccl_gattr_of(R, ovl(_, PL)), atomic_list_concat(['redeclaration of \'', N, '\' must have the \'overloadable\' attribute'], W), ccl_say_note(L, W, error, [n(PL, 'previous overload of function is here')]), ccl_ovl_marked(I, I1), ccl_ovl_item(I1, I2).
 ccl_ovl_item(I, I).
+%% ... an item whose function names a target's version, the library of them loaded with the first
+ccl_mv_marked(I) :- ( I = function(_, _, T, _, _, _, _) ; I = declaration(_, _, _, [var(_, T, _)|_]) ), nonvar(T), ( ccl_gattr_of(T, target(_)) ; ccl_gattr_of(T, target_version(_)) ; ccl_gattr_of(T, target_clones(_)) ), !, ensure_loaded(library(ccl_mv)).
+ccl_mv_strings([tok(str, Cs0, _)|R0], Ss, R) :- ( append(Cs, [0], Cs0) -> true ; Cs = Cs0 ), atom_codes(A, Cs), ( catch(pp_arch(arm64), _, fail) -> S0 = [A] ; atomic_list_concat(Ps, ',', A), findall(P, ( member(P0, Ps), atom_codes(P0, C0), exclude(==(32), C0, C), atom_codes(P, C) ), S0) ), ( R0 = [tok(p, ',', _)|R1] -> ccl_mv_strings(R1, S1, R), append(S0, S1, Ss) ; R0 = [tok(p, ')', _)|R], Ss = S0 ).
 ccl_ovl_marked(function(L, S, R0, N, Ps, V, B), function(L, S, R, N, Ps, V, B)) :- ccl_add_gattr(overloadable, R0, R).
 ccl_ovl_marked(declaration(L, S, B, Ds0), declaration(L, S, B, Ds)) :- findall(D, ( member(D0, Ds0), ( D0 = var(N, fn(R0, Ps, V), I) -> ccl_add_gattr(overloadable, R0, R), D = var(N, fn(R, Ps, V), I) ; D = D0 ) ), Ds).
 ccl_ovl_any(Ds) :- member(var(N, fn(R, _, _), _), Ds), atom(N), ccl_gattr_of(R, overloadable), !.
@@ -5110,6 +5114,7 @@ ccl_layout_scan([tok(id, W, L), tok(p, '(', _), tok(str, Cs0, _)|R0]) :- ccl_dep
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_deprecated_word(W), !, ( ccl_deprecated_taken(R) -> ccl_gattr_note(deprecated(L, none)) ; true ), ccl_layout_scan(R).   % arguments that are no strings: clang's parse refuses the attribute, and the name is not deprecated (1.6.169, ccl_deprecated_taken/1)
 ccl_layout_scan([tok(K, W, _)|R]) :- memberchk(K, [id, kw]), ccl_fattr_word(W, A), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(fattr(A)), ccl_layout_scan(R).   % GCC's const and pure (1.6.113, ccl_fattr_word/2)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [weak, '__weak__']), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(weak), ccl_layout_scan(R).   % GCC's weak, alias and section (1.6.40, ccl_gattr_take/2)
+ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R0]) :- memberchk(W, [target_clones, '__target_clones__']), ccl_prog_text, ccl_mv_strings(R0, Ss, R), Ss \== [], !, ccl_gattr_note(target_clones(Ss)), ccl_layout_scan(R).   % the versions of one definition (1.6.214, library(ccl_mv))
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(str, Cs, _), tok(p, ')', _)|R]) :- ccl_gattr_word(W, K), ccl_sym_here(K), !, atom_codes(A, Cs), G =.. [K, A], ccl_gattr_note(G), ccl_layout_scan(R).
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [always_inline, '__always_inline__']), ( nb_current('$ccl_gattrs', Gs), memberchk(target(_), Gs) -> true ; member(tok(id, W2, _), R), memberchk(W2, [target, '__target__']) -> true ), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(always_inline), ccl_layout_scan(R).   % beside a target attribute (1.6.214, ir_tb_target_call/4)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W-K, [no_destroy-no, '__no_destroy__'-no, always_destroy-always, '__always_destroy__'-always]), ccl_lang(cpp), ccl_prog_text, \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(destroy(K)), ccl_layout_scan(R).   % clang's no_destroy and always_destroy (1.6.196, cpp_no_destroy/2)
@@ -6450,6 +6455,7 @@ ccl_gattr_word(alias, alias).   ccl_gattr_word('__alias__', alias).   ccl_gattr_
 %% library header's read they are dropped still: libc++ writes `hidden' on each of its functions, whose copies are
 %% `linkonce_odr' in every unit
 ccl_gattr_word(ifunc, ifunc).   ccl_gattr_word('__ifunc__', ifunc).   ccl_gattr_word(weakref, weakref).   ccl_gattr_word('__weakref__', weakref).
+ccl_gattr_word(target_version, target_version).   ccl_gattr_word('__target_version__', target_version).   % aarch64's versions (1.6.214, library(ccl_mv))
 ccl_gattr_word(target, target).   ccl_gattr_word('__target__', target).   % GCC's target("avx2") (1.6.214, ir_fn_target/3)
 ccl_gattr_word(visibility, visibility).   ccl_gattr_word('__visibility__', visibility).   ccl_gattr_word(tls_model, tls_model).   ccl_gattr_word('__tls_model__', tls_model).
 ccl_sym_word(naked, naked).   ccl_sym_word('__naked__', naked).   ccl_sym_word(weakref, weakref).   ccl_sym_word('__weakref__', weakref).

@@ -98,7 +98,7 @@ ir_tb_needs(B, F) :- ( ir_tb_has(F) -> true ; atomic_list_concat(['\'', B, '\' n
 ir_tb_say(W) :- nb_getval('$ir_fn', F), ( nb_current('$ir_tb_stop', F0), F0 \== none, F0 \== F -> true ; nb_setval('$ir_tb_stop', F), ir_warn(say(W, error, [])) ).
 ir_tb_stopped :- nb_current('$ir_tb_stop', F0), F0 \== none, nb_getval('$ir_fn', F), F0 \== F.
 ir_tb_target_call(N, T, Ps, RT) :- ( ir_gattr_any(N, T, target(S)) -> atomic_list_concat(Ws, ',', S) ; Ws = [] ),
-    (   Ws \== [], ir_gattr_any(N, T, always_inline), member(W, Ws), ir_tb_positive(W), \+ ir_tb_has(W), !, nb_getval('$ir_fn', F), dr_short_name(N, N1), dr_short_name(F, F1),
+    (   Ws \== [], ir_tb_inlined(N, T), member(W, Ws), ir_tb_positive(W), \+ ir_tb_has(W), !, nb_getval('$ir_fn', F), dr_short_name(N, N1), dr_short_name(F, F1),
         atomic_list_concat(['always_inline function \'', N1, '\' requires target feature \'', W, '\', but would be inlined into function \'', F1, '\' that is compiled without support for \'', W, '\''], M), ir_tb_say(M) ; true ),
     ( member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ir_tb_wide(PT, Fe), ir_tb_wide_said(argument, PT, Fe, Ws, N, T) -> true
     ; ir_tb_wide(RT, Fr), ir_tb_wide_said(return, RT, Fr, Ws, N, T) -> true ; true ).
@@ -109,7 +109,7 @@ ir_tb_positive(W) :- \+ ( member(P, ['no-', 'arch=', 'tune=']), sub_atom(W, 0, _
 ir_tb_wide(T, F) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [vec(_, _, _)]), catch(ccl_size_of(R, S), _, fail), S > 16, ( S > 32 -> F = avx512f ; F = avx ).
 ir_tb_wide_said(K, T, F, Ws, N, NT) :- \+ ir_tb_stopped, ( ir_tb_has(F) -> A = yes ; A = no ), ( ( findall(X, ( member(W, Ws), ir_tb_positive(W), X = W ), Xs), ir_tb_has_in(F, build, Xs) ) -> B = yes ; B = no ),
     (   A == yes, B == yes -> fail
-    ;   A == no, B == no -> \+ ir_gattr_any(N, NT, always_inline), \+ ir_tb_internal(N), Kd = ' [-Wpsabi]'
+    ;   A == no, B == no -> \+ ir_tb_inlined(N, NT), \+ ir_tb_internal(N), Kd = ' [-Wpsabi]'
     ;   Kd = error ),
     ( catch(ir_type_aka(T, TT), _, fail) -> true ; TT = '?' ), ( F == avx -> Av = 'AVX' ; Av = 'AVX512' ), ir_tb_vector_words(T, Vw),
     atomic_list_concat([Av, ' vector ', K, ' of type \'', TT, '\'', Vw, ' without \'', F, '\' enabled changes the ABI'], M), ir_warn(say(M, Kd, [])).
@@ -134,3 +134,5 @@ ir_tb_with(Ws, G) :- catch(ensure_loaded(library(ccl_cpuflags)), _, true), ( nb_
     findall(x86(X), ( member(W, Ws), ( atom_concat('no-', N, W) -> atom_concat('-mno-', N, X) ; \+ sub_atom(W, _, _, _, '='), W \== default, atom_concat('-m', W, X) ) ), Fs1), append(Fs0, Fs1, Fs),
     ( member(W, Ws), atom_concat('arch=', C, W) -> catch(ensure_loaded(library(ccl_cpumacros)), _, true), Tab = cpu(x86_64, march, C) ; Tab = Tab0 ),
     nb_setval('$ccl_cpu_flags', Fs), nb_setval('$ccl_cpu_tab', Tab), ( catch(G, _, fail) -> R = yes ; R = no ), nb_setval('$ccl_cpu_flags', Fs0), nb_setval('$ccl_cpu_tab', Tab0), R == yes.
+%% ... always_inline as the read keeps it: the program's among LLVM's words (ccl_llfn_plain/2), a library header's by its name
+ir_tb_inlined(N, T) :- ( ir_gattr_any(N, T, always_inline) -> true ; ir_gattr_any(N, T, llfn(Ws)), memberchk(alwaysinline, Ws) ), !.

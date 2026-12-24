@@ -132,3 +132,22 @@ wcomment|l|wcomment1.c|-Wall
 wcomment|l|wcomment1.c|
 wunused|l|wunused4.c|-Wall
 wunused|l|wunused5.c|-Wall -Wextra
+mv|r|mv1.c|
+mv|r|mv1.c|-O2
+mv|l|mv1.c|-Wall -Wextra
+mv|r|mv2.cpp|
+mv|r|mv2.cpp|-O2
+mv|l|mvwords1.c|
+mv|l|mvwords1.c|--target=aarch64-linux-gnu
+mv|l|mvwords2.c|
+mv|l|mvarm1.c|--target=aarch64-linux-gnu
+mv|l|mvarm1.c|--target=aarch64-linux-gnu -rtlib=compiler-rt
+mv|l|mvha1.c|
+mv|l|mvha1.c|--target=aarch64-linux-gnu -rtlib=compiler-rt
+mv|l|mvha1.c|--target=aarch64-linux-gnu -rtlib=compiler-rt -mno-fmv
+mv|l|mvha1.c|--target=arm64-apple-macos15
+mv|l|mvtv1.c|
+mv|l|mvtv1.c|--target=aarch64-linux-gnu
+redefattr|l|redefattr1.c|
+redefattr|l|redefattr2.c|-std=c23
+aliasovl|r|aliasovl1.cpp|

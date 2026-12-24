@@ -100,7 +100,7 @@ wx_say_in(P, L, G, Ps) :- atomic_list_concat(Ps, W), atomic_list_concat([' [-W',
 wx_unit_once([], _, []).
 wx_unit_once([W|Ws], Seen, Out) :- W = w(N, _, _, _, _), ( memberchk(N, Seen) -> Out = Out1 ; Out = [W|Out1] ), wx_unit_once(Ws, [N|Seen], Out1).
 %% ... a variable of a header is its own business
-wx_unit_word(Ps, Is, w(N, L, G, Ws, P)) :- member(it(P, I), Ps), nb_setval('$wx_in', P),
+wx_unit_word(Ps, Is, w(N, L, G, Ws, P)) :- member(it(P, I), Ps), \+ ( I = function(_, _, _, VN, _, _, _), atom(VN), sub_atom(VN, _, _, _, '.') ), nb_setval('$wx_in', P),
     (   ( I = function(_, static, _, N, _, _, _) ; I = declaration(_, static, _, Vs), member(var(N, T0, _), Vs), catch(ccl_resolve_type(T0, fn(_, _, _)), _, fail) ), atom(N), \+ sub_atom(N, 0, 1, _, '$'),
         ( member(function(DL, _, _, N, _, _, B), Is), B \== none -> Def = yes ; I =.. [_, DL|_], Def = no ), \+ ( P \== none, wx_inline_at(DL, N) ), wx_line(DL, N, L), \+ wx_attr_any(Is, N),
         wx_uses(Is, N, U, All), U =:= 0, ( All =:= 0, \+ wx_in_generic(N) -> G = 'unused-function', Ws = ['unused function \'', N, '\''] ; G = 'unneeded-internal-declaration', Ws = ['function \'', N, '\' is not needed and will not be emitted'] ), wx_on(G)
