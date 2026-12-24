@@ -1,4 +1,4 @@
 cicilang: error: not lowered yet: -emit-ast, a flag of clang's
 cicilang: error: not lowered yet: -m32, a 32-bit target
 cicilang: error: not lowered yet: -fno-elide-constructors, each temporary constructed
-cicilang: error: not lowered yet: -fsanitize=address,undefined, a check at run time
+cicilang: error: not lowered yet: -fsanitize=address, a check at run time

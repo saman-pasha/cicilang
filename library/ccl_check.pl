@@ -694,7 +694,7 @@ ck_carries_type(T) :- ccl_resolve_type(T, T1), ck_carries_(T1).
 ck_carries_(memptr(_, _, _)) :- !, fail.
 ck_carries_(ptr(_, F)) :- ccl_resolve_type(F, fn(_, _, _)), !, fail.                    % nor a pointer to a function                                            % a pointer to member is a code address or an offset, never an owner or a borrow (0.100: the ABI's `{ ptr, adj }' has a pointer field, which is not memory)
 ck_carries_(ptr(_, _)) :- !.
-ck_carries_(block(_, _)) :- !.
+ck_carries_(block(_, _)) :- !, fail.   % nor a block pointer (1.6.214): its record is the runtime's to copy and to release, `Block_copy(b)', and its captures are values of their own
 ck_carries_(arr(_, E)) :- !, ck_carries_type(E).
 ck_carries_(base(_, [struct(N, _)])) :- ccl_lang(cpp), ck_library_class(N), !, fail.   % A LIBRARY CLASS'S VALUE IS OPAQUE: its pointers are libc++'s own discipline, as its functions' bodies are (0.45) -- a map's iterator, `auto it = m.find(3)', holds a node pointer the safe part cannot follow and need not, since nothing here frees it
 ck_carries_(T) :- ccl_members_of(T, Ms), member(member(MT, MN, _), Ms), MN \== '$vptr', ck_carries_type(MT), !.   % a class's TABLE POINTER is static storage, never memory the check follows (0.127): `V v = V();' of a polymorphic class was refused `untied'
@@ -1408,6 +1408,7 @@ ck_returns_static(Ps, Es, Vs, B) :-
     nb_setval('$ck_sr_body', B), ( forall(member(E, Es), ck_return_static(E)) -> R = yes ; R = no ), nb_setval('$ck_sr_body', none),
     nb_setval('$ck_statics', S0), ccl_scope_pop, R == yes.
 ck_return_static(E) :- catch(( ck_null(E) ; ck_static_value(E) ; ck_loaded_value(E) ), _, fail), !.
+ck_return_static(E) :- ( E = compound_lit(_, _) -> true ; ck_strip_casts(E, E1), E1 = compound_lit(_, _) ), ck_static_record(E), !.   % `return (struct R){1, "z"};' and C++'s `return {1, "z"};' (1.6.214)
 ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_filled(L, B).
 %% A LOCAL RECORD THAT ITS FUNCTION FILLS WITH STATIC VALUES AND RETURNS (1.6.35): `struct tok t = { "lit", n }; return
 %% t;' answered a value with no owner behind at its caller. The local is declared once, plain, with braces whose every
@@ -5532,8 +5533,12 @@ ck_c_ptr_decl(D) :- sub_atom(D, 0, 1, _, G), memberchk(G, ['*', '^', '&']).   % 
 %% a function type's parameters: `void' where it has none and a prototype, nothing where it has none and no prototype
 %% (`int (*)()'), `...' after the last where it is variadic
 ck_c_params_text([], V, T) :- !, ( ck_c_noproto(V) -> T = '' ; ck_c_variadic(V) -> T = '...' ; ccl_lang(cpp) -> T = '' ; T = void ).   % C++'s `int ()', as clang++ spells it (1.6.24)
-ck_c_params_text(Ps, V, T) :- findall(PT, ( member(P, Ps), ( P = param(X, _) -> true ; P = param(X, _, _) ), ck_c_type_text(X, PT) ), Ts),
+ck_c_params_text(Ps, V, T) :- findall(PT, ( member(P, Ps), ( P = param(X0, _) -> true ; P = param(X0, _, _) ), ck_c_param_type(X0, X), ck_c_type_text(X, PT) ), Ts),
     length(Ps, N), length(Ts, N), ( ck_c_variadic(V) -> append(Ts, ['...'], Ts1) ; Ts1 = Ts ), atomic_list_concat(Ts1, ', ', T).
+%% ... a parameter as the function's type has it: an array a pointer to its element (1.6.214; C17 6.7.6.3/7), a typedef's qualifiers its element's
+ck_c_param_type(arr(_, E), ptr([], E)) :- !.
+ck_c_param_type(base(Q, [typedef(N)]), ptr([], E)) :- atom(N), catch(ccl_resolve_type(base(Q, [typedef(N)]), arr(_, E0)), _, fail), !, ( E0 = base(Q0, S), is_list(Q) -> union(Q, Q0, Q1), E = base(Q1, S) ; E = E0 ).
+ck_c_param_type(T, T).
 ck_c_variadic(V) :- ( V == true -> true ; nonvar(V), V = q(W, _), W == true ).
 ck_c_noproto(V) :- nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noproto, Ms).
 ck_c_nx(V) :- ccl_lang(cpp), nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noexcept, Ms).
