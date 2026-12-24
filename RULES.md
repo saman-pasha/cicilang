@@ -22342,7 +22342,10 @@ in the first topic (The ccllib gate).
   (1.6.188's `dr_macro_body_l/4`, since 1.6.196 for these words too: a format call through a macro that the file `#undef`s
   later said nothing, and one that it defines again the later body's line). `#` AND `##` ARE DONE (1.6.196; C17 6.10.3.2,
   6.10.3.3; `dr_macro_hash/6`, `dr_paste/4`, `dr_body_toks/2`): `#x` is one string, `a ## b` the token that the two spellings
-  read as, an argument of no token none, and `__VA_OPT__(...)` its tokens where the rest has one; such a body was put in no
+  read as, an argument of no token none, and `__VA_OPT__(...)` its tokens where the rest has one -- one string after a `#`, C23's
+  and C++20's `#__VA_OPT__(...)`, and a paste's operand (1.6.205; `dr_hash_opt/6`; `test/c/run/stringizevo.c`, which builds
+  again: the group stood as its tokens and `<a>__VA_ARGS__ x` was refused for a chained comparison; area B's `va-opt-hash`
+  lines) --; such a body was put in no
   place, so that `#define LOG(f, ...) printf(f "\n", ##__VA_ARGS__)`, the common form, said no format's word at all. A `_chk` builtin's size word through a macro is named by the macro, clang's
   readable name. Why: Apple's `<string.h>` and `<stdio.h>` define `strcpy`, `memcpy`, `sprintf` and their kin as macros
   over the `_chk` builtins, so that every fortify and format warning of a Mac's build said nothing, and so did each of a
@@ -27113,6 +27116,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   an instance's narrowing at its line): A LIBRARY'S BODY is not asked.
 ### C++ language
 
+- A CHAINED COMPARISON'S MACRO IN C++ (found by 1.6.205's probe): `NQ(a, b)` over `#define NQ(a, b) (a < b < 3)` is
+  clang++'s error with the note `expanded from macro 'NQ'`; the compiler says the error with no note, since C++'s word
+  is the reader's candidate (`ccl_chained_cmp/5`), which names a line alone. C's, read from the tokens, has it.
 - NAMES ACROSS THE HEADERS' READS AND THE PROGRAM'S, WHAT 0.221 LEFT (0.218's to 0.221's probes): a read keys apart only
   the names that collide in it. FUNCTIONS of one name in two namespaces across the reads stay one overload set: over the
   summaries of libc++ 18 and 21, 20 operators (std's beside std::chrono's, std::filesystem's and std::pmr's) and 16 and

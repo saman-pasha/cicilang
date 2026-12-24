@@ -521,6 +521,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.202 | a stage of the whole Not done list (areas D, P), saved while the work goes on, each change named in its entry | probes: the 437 lines of area D's lists and 110 others by chance, 65 C and 17 C++ run fixtures, each as clang or its .expect has it (three of area D's lines differed first: two for a library that the probe did not link, one mended here); the reader gate's three checks of the lexers alone; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.203 | a stage of the whole Not done list (areas B, D), saved while the work goes on, each change named in its entry | probes: the 268 lines of area B's lists and 60 others by chance, 44 C and 16 C++ run fixtures, each as clang or its .expect has it; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.204 | a stage of the whole Not done list (area A), saved while the work goes on, each change named in its entry | probes: the 247 lines of area A's lists and 60 others by chance, 43 C and 16 C++ run fixtures, each as clang or its .expect has it but one: test/c/run/stringizevo.c is refused for a chained comparison in a macro's stringized body, as 1.6.203 refuses it too, and is to be mended first when the work goes on; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.205 | `#__VA_OPT__(...)` is one string in the driver's own expansion too: test/c/run/stringizevo.c builds again | the fixture and three new lines of area B's list as clang 23 has them, C and C++; three broken copies caught; the gates and the chain follow over it (the owner's word: "Fix test/c/run/stringizevo.c problem then gates and chains on main") |
 
 ## M5 — the C++ mode
 
@@ -40269,3 +40270,26 @@ What was seen of it: probes: the 247 lines of area A's lists and 60 others by ch
 as clang or its .expect has it but one: test/c/run/stringizevo.c is refused for a chained comparison in a macro's
 stringized body, as 1.6.203 refuses it too, and is to be mended first when the work goes on. No gate, no broken copy and
 no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.205 — a group that is stringized is one string
+
+The owner's words: "Fix test/c/run/stringizevo.c problem then gates and chains on main". 1.6.204's probe had found the
+fixture refused, on main since 1.6.203 at the latest: `#define SO2(a, ...) #__VA_OPT__(<a>__VA_ARGS__ x)` and
+`puts(SO2(1, 2))` were `chained comparison 'X < Y > Z' does not behave the same as a mathematical expression`. The
+preprocessor's own expansion is right (0.209), so the program's tokens were; the words of C's chained comparisons are
+read from the driver's expansion of the file's tokens (`dr_xtok_file/3`), whose `dr_macro_hash/6` knew `#x` and
+`__VA_OPT__(...)` and not the two together: the group's tokens stood there, `<`, `a` and `>` among them.
+
+What it does now: `#__VA_OPT__(...)` is one string of the group, its own `#` and `##` done, and `__VA_OPT__(...)` is an
+operand of `##` too, a group of no token a placemarker (C23 6.10.5.4, [cpp.subst]); one clause for each in
+`dr_hash_operand/7` over `dr_hash_opt/6`, and `dr_macro_hash/6`'s clause of the group is gone. `test/c/group196/B`'s
+`vaopthash1.c` and `vaopthash3.cpp` run the forms beside it -- a group that no argument fills, a paste on each side, a
+stringized argument through another macro, a format --, and `vaopthash2.c` holds the words: a chained comparison that
+the group writes is one still, one that an empty group does not write is none. A copy with neither clause, or whose
+group stands where the rest is empty, fails them.
+
+Found beside it and written in RULES.md's Not done: in C++ the error of a chained comparison that a macro writes lacks
+clang++'s note `expanded from macro`; it never had it.
+
+What was seen of it: the fixture and the three lines as clang 23 has them. The flow gate and the chain run over this
+commit and are the next entry's.

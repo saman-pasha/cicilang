@@ -4901,13 +4901,16 @@ dr_macro_hash([], _, _, _, Acc, Sub) :- reverse(Acc, Sub0), exclude(==(none), Su
 dr_macro_hash([tok(p, '#', BL), tok(id, P, _)|Ts], Bs, M, LM, Acc, Sub) :- memberchk(P-A, Bs), !, dr_toks_spell(A, Cs), dr_hash_string(Cs, T0), dr_tok_at(b(LM, M, BL), T0, T), dr_macro_hash(Ts, Bs, M, LM, [T|Acc], Sub).
 dr_macro_hash([tok(p, '##', BL), T|Ts], Bs, M, LM, [L0|Acc], Sub) :- !, dr_hash_operand(T, Ts, Bs, M, LM, R0, Ts1), ( R0 = [R1|Rs] -> true ; R1 = none, Rs = [] ),
     dr_paste(L0, R1, b(LM, M, BL), Ps), append(Ps, Rs, New), reverse(New, RN), append(RN, Acc, Acc1), dr_macro_hash(Ts1, Bs, M, LM, Acc1, Sub).
-dr_macro_hash([tok(id, '__VA_OPT__', _), tok(p, '(', _)|Ts], Bs, M, LM, Acc, Sub) :- dr_group(Ts, 0, [], In, _, Rest), !, ( memberchk('$va'-V, Bs), memberchk(V-A, Bs), A \== [] -> dr_macro_hash(In, Bs, M, LM, [], S0) ; S0 = [] ),
-    reverse(S0, R0), append(R0, Acc, Acc1), dr_macro_hash(Rest, Bs, M, LM, Acc1, Sub).
 dr_macro_hash([T|Ts], Bs, M, LM, Acc, Sub) :- dr_hash_operand(T, Ts, Bs, M, LM, R0, Ts1), ( R0 == [] -> Acc1 = [none|Acc] ; reverse(R0, RR), append(RR, Acc, Acc1) ), dr_macro_hash(Ts1, Bs, M, LM, Acc1, Sub).
-%% ... a body's token's own tokens: an argument's, a string's of `#', or itself
+%% ... a body's token's own tokens: an argument's, a string's of `#', __VA_OPT__'s group -- one string after a `#' (1.6.205; C23 6.10.5.2,
+%% [cpp.stringize]) -- or itself. `#__VA_OPT__(<a>__VA_ARGS__ x)' stood as its tokens, and `<a> ... x' was refused for a chained comparison
 dr_hash_operand(tok(p, '#', BL), [tok(id, P, _)|Ts], Bs, M, LM, [T], Ts) :- memberchk(P-A, Bs), !, dr_toks_spell(A, Cs), dr_hash_string(Cs, T0), dr_tok_at(b(LM, M, BL), T0, T).
+dr_hash_operand(tok(p, '#', BL), [tok(id, '__VA_OPT__', _), tok(p, '(', _)|Ts0], Bs, M, LM, [T], Ts) :- dr_hash_opt(Ts0, Bs, M, LM, S0, Ts), !, dr_toks_spell(S0, Cs), dr_hash_string(Cs, T0), dr_tok_at(b(LM, M, BL), T0, T).
+dr_hash_operand(tok(id, '__VA_OPT__', _), [tok(p, '(', _)|Ts0], Bs, M, LM, S0, Ts) :- dr_hash_opt(Ts0, Bs, M, LM, S0, Ts), !.
 dr_hash_operand(tok(id, P, BL), Ts, Bs, M, _, A1, Ts) :- memberchk(P-A, Bs), !, dr_arg_toks(A, M, BL, A1).
 dr_hash_operand(tok(K, V, BL), Ts, _, M, LM, [tok(K, V, b(LM, M, BL))], Ts).
+%% ... __VA_OPT__'s group, its own `#' and `##' done, where the rest has a token
+dr_hash_opt(Ts, Bs, M, LM, S0, Rest) :- dr_group(Ts, 0, [], In, _, Rest), !, ( memberchk('$va'-V, Bs), memberchk(V-A, Bs), A \== [] -> dr_macro_hash(In, Bs, M, LM, [], S0) ; S0 = [] ).
 dr_arg_toks(A, M, BL, A1) :- findall(tok(K, V, a(L0, M, BL)), member(tok(K, V, L0), A), A1).
 dr_tok_at(LT, tok(K, V, _), tok(K, V, LT)).
 dr_paste(none, none, _, [none]) :- !.
