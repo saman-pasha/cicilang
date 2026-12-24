@@ -5840,7 +5840,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   compared (`ccl_canon_unown/2`): a prototype's `node *own` and the definition's `own node *p` are one type, which clang
   reads with `own` defined empty (found by the reader check k168 over `ownwords.c` in the step's chain). The first type
   is the state's `ft(N, Type)`. It built, the call checked against the first prototype -- `too many arguments to
-  function call, expected 2, have 3` at the call. The driver gate's check of 1.6.77. (1.6.77)
+  function call, expected 2, have 3` at the call. The driver gate's check of 1.6.77. A FUNCTION THAT TWO BLOCKS DECLARE IS
+  ONE (1.6.214; C17 6.2.2/5, 6.2.7/2; `ccl_scd_fn_again/4`): `int g(int *p);` in one body and `int g(long *p);` in another
+  are the same words with the note at the first block's, and a file scope's declaration after a block's is held to it, a
+  `static` one too; a block's was held to the file scope's alone. A BLOCK'S TYPEDEF IS THE TYPE THAT ITS BLOCK GIVES IT
+  (`ccl_scd_td_out/2`): `typedef long T; int g(int);` and `typedef int T; int g(T);` in a body, a valid program, was
+  `conflicting types for 'g'`, the file's `T` read for the block's. `test/c/group196/C/blkfn1.c`, `blkfn2.c`. (1.6.77,
+  1.6.214)
 - A DECLARATION'S ATTRIBUTE AND ASM LABEL ARE NO PART OF ITS TYPE (1.6.77, mended after its chain; C17 6.7.3/11, GCC's
   manual, Function Attributes, Asm Labels; `ccl_canon_cv/1` in `ccl_canon_unown/2`): the reader keeps them among the
   qualifiers of the declaration's result, `base([unavailable(L, Msg)], [void])`, `base([asm(f, x)], [int])`, so `void
@@ -6069,8 +6075,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   are kept beside its members as they are read, each body its own. AND A MEMBER OF AN ANONYMOUS STRUCT OR UNION THAT
   REDECLARES ONE OF THE RECORD'S (1.6.88; C17 6.7.2.1/13, [class.union.anon]/1; reader 244; `ccl_member_anon_dups/5`):
   an anonymous member's members, at any depth, are the record's, so `struct S { int a; union { int a; }; };` is clang's
-  `member of anonymous union redeclares 'a'` (the innermost's key) at its line, where it was taken; a later member of
-  the record's own of an anonymous member's name is `duplicate member 'a'`; a named member's members are its own.
+  `member of anonymous union redeclares 'a'` at its line, where it was taken; a later member of
+  the record's own of an anonymous member's name is `duplicate member 'a'`; a named member's members are its own. EACH
+  LEVEL GIVES ITS NAMES TO THE NEXT (1.6.214; clang's InjectAnonymousStructOrUnionMembers; `ccl_anon_names/2`): the key is
+  that of the anonymous record that stands in the record itself, where it was the innermost's, and an anonymous record
+  whose own body has a name twice gives none. Each has its note, `previous declaration is here`, at the first one's line
+  (`ccl_member_again/4`), where one that an anonymous record holds had none; the second of `int a,` and `a;` on the next
+  line stands at its own. A C++ struct whose anonymous struct holds another was not asked (`class(struct, anon, ..)`).
+  `test/c/group196/C/anonredecl1.c`, `anonredecl2.cpp`.
 - A RECORD'S MEMBER'S FAULTS AT ITS OWN LINE (1.6.90; C17 6.7.2.1/3-/5, /18, 6.7.6.2/1-/2, [class.mem]/7, [class.bit]/1,
   [dcl.array]/1, [dcl.stc]/10; reader 246; `ccl_member_faults/2`, `ccl_mf_fault/4`, `ccl_mf_bits/4`,
   `ccl_member_line/3`): the reader asks each data member of the program's record where it reads it, its tokens at hand,
@@ -24970,8 +24982,14 @@ in the first topic (The ccllib gate).
   be visible outside of this function`, at the tag, once a list. The unit's items are walked in their order, the program's own
   headers in their places, with the file's tags so far and each open list's -- an inner prototype's within the outer's, a
   struct's members in the scope around it --; a tag that a library header names is known (`ir_vis_hdr/1`, one walk of the
-  headers' items, made only where the file itself has not the tag), and one that an expression declared before, `sizeof(struct
-  S *)`, is found among the tokens (`dr_vis_place/5`). C's. `test/c/group196/B/visib1.c`. (1.6.196)
+  headers' items, made only where the file itself has not the tag), and so is one that an expression declared before,
+  `sizeof(struct S *)`. A BLOCK'S OWN PROTOTYPES, A FUNCTION'S TYPE IN AN EXPRESSION AND AN ENUMERATION OF NO NAME SAY IT TOO
+  (1.6.214; `ir_vis_walk/4`): `int g(struct S *p);` in a body, `(int (*)(struct S *))p`, `sizeof(int (*)(struct S *))`, an
+  initializer's; the body is walked with its parameters' tags, a block, a condition and a loop each a scope of its own; and
+  `int h(enum { A } e)` by its key's place, `'enum (unnamed at f.c:1:7)'` -- a struct of no name says none. At C23 a type
+  that the list DEFINES says none, its members making it one with another (C23 6.2.7/1). Each stands where clang's
+  parse says it, among the other items' words and errors (`fold_now/2`, `dr_fold_place/3`); they stood before all of them. C's.
+  `test/c/group196/B/visib1.c`, `test/c/group196/C/visib2.c` to `visib4.c`. (1.6.196, 1.6.214)
 - AN OBJECT WITH LINKAGE OF A LIBRARY BUILTIN'S NAME IS REFUSED (1.6.196; clang's `redefinition of 'free' as different kind of
   symbol`, with its two notes; `ir_lib_objects/3`): `int free;`, `int index;`, `extern int realloc;` at file scope or in a block
   of C that declares no such function. It was built, and the C library's own calls of the name met the object. A `static`
@@ -27892,8 +27910,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   must precede definition` is not said of a name that a macro writes; the other words of `-Wignored-attributes` have no
   rule -- `'noreturn' only applies to function types; type here is 'int'` and its kin, a table by the attribute --, nor
   has `'hot' and 'cold' attributes are not compatible`. A memory function's size says no `-Wdynamic-class-memaccess`, no
-  `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's is C's alone. Clang's default warnings that have
-  no rule here: `-Wvisibility` (the reader keeps no record of a tag that is only declared), and
+  `-Wnontrivial-memaccess` and no `-Wstrlcpy-strlcat-size`; strncat's is C's alone. Clang's default warning that has
+  no rule here:
   `-Wincompatible-library-redeclaration` over a builtin of a `va_list` parameter, whose type is the target's
   (`vprintf`), the rest said since 1.6.159. clang's column, its count line `N warnings generated.`. The warnings that
   the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so that a candidate in
@@ -27904,9 +27922,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   file scope and in a class's `static constexpr` list are not said; a file's comma is said before its declaration's
   integer conversion. An unnamed enumeration of a function's class is named with no function, `'f()::L::(unnamed enum
   at ...)'`, and one of an own header an `int`. A class's words beside an error of the unit stand by their lines. The
-  safe part refuses `return &x;` of a local before clang's `-Wreturn-stack-address` could be said. OF 1.6.123'S
-  WARNINGS: an anonymous struct's member that a class has already (`member of anonymous struct redeclares 'a'`) is not
-  said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a deprecated class template's instance that a
+  safe part refuses `return &x;` of a local before clang's `-Wreturn-stack-address` could be said. OF 1.6.124'S WARNINGS: C++'s `deprecated` says no use of a deprecated class template's instance that a
   template's instance makes, nor of a member that a braced list initializes, of a pointer to a member, of a static
   data member; a library's `deprecated` says none in C++; a value thrown away in a generic lambda whose type depends on no parameter is
   said at each call and not at the lambda's own definition; a deprecated function's use in a template that depends on
@@ -27915,8 +27931,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   tag's declaration in an own header is not said there. A memory function's size says no `-Wstrlcpy-strlcat-size`; a
   word that names the program's alias of `std::string` says `'std::string'`; a library class's candidates have no note,
   `string:1130: note: candidate function`; strncat's says none in a C++ lambda's body, whose operand of sizeof is no capture. Clang's
-  default warnings that have no rule here: `-Wvisibility` of a block's own prototype, of one in an expression's type,
-  `(int (*)(struct S *))p`, and of an enumeration of no name in a parameter list, and `-Wknr-promoted-parameter` of a
+  default warnings that have no rule here: `-Wvisibility` of a tag that a macro's body writes in a list, and `-Wknr-promoted-parameter` of a
   definition whose prototype is a library builtin's own (`float sqrtf(x) float x;`).
 - GCC'S PRAGMAS, WHAT 1.6.196 LEAVES (the Preprocessor's topic): a library header that itself includes another under its own
   `#pragma pack` and is read raw gives that one no cap; a library header's `#pragma clang diagnostic` with no `pop` sets nothing
@@ -28506,8 +28521,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   error of that function, where clang's error is the name's. WHAT THE NETS OF DECLARATIONS LEAVE: a class's member
   function of a typedef's parameter beside its target's, `void a(I); void a(int);`, a constructor with a result, `void
   S();`, a member type of its class's name and a member of a template's parameter's name are taken; a nested type and
-  a typedef of its name of another type; `union { int a; };` that redeclares a member has no note; `sizeof(enum E)` of
-  an E that nothing completes and `-Wvisibility` of an enumeration that a parameter declares; a C++ bound that is no
+  a typedef of its name of another type; `sizeof(enum E)` of
+  an E that nothing completes; a C++ bound that is no
   integer, `int a[2.5];`; C++'s file object defined twice on one line; and a wide literal's own type beside a narrow
   one's pointer, `'int[4]'`.
 - WHAT THE ERRORS THAT GO ON LEAVE (1.6.196; the lowering's topic of the build that goes on after an error): clang's

@@ -226,28 +226,47 @@ ir_ovl_notes([_|Is], O) :- ir_ovl_notes(Is, O).
 %% outside of this function' at the tag. The items are walked in their order with the file's tags that they declare and the
 %% lists' own, an inner list's within the outer's; a tag that a library header names is known (ir_vis_hdr/1, one walk of the
 %% headers' items, made where the file itself has not the tag). A tag that only an expression declared before, `sizeof(struct S *)',
-%% is the driver's to find among the tokens (dr_vis_place/5). A block's own prototypes and a list's struct of no name say none
-ir_vis_units(Us) :- forall(member(unit(Is), Us), ( nb_setval('$ir_vis_hdr', none(Is)), nb_setval('$ir_vis_file', none), ir_vis_items(Is, v([], []), _) )), nb_setval('$ir_vis_hdr', []).
+%% is known too, as clang declares it there. A BLOCK'S OWN PROTOTYPES, A FUNCTION'S TYPE IN AN EXPRESSION AND AN ENUMERATION OF NO NAME IN A
+%% LIST SAY IT TOO (1.6.214; ir_vis_walk/4): `void f(void) { int g(struct S *p); }', `(int (*)(struct S *))p' and `sizeof(int (*)(struct S *))',
+%% each name asked in the scopes that the line sees -- a block's, a condition's and a loop's tags end with it --, and `int h(enum { A } e)', by its
+%% key's place; a struct of no name says none, clang's rule. An initializer's and an array bound's types are walked in their places
+ir_vis_units(Us) :- nb_setval('$ir_vis_top', 0), forall(member(unit(Is), Us), ( nb_setval('$ir_vis_hdr', none(Is)), nb_setval('$ir_vis_file', none), ir_vis_items(Is, v([], []), _) )), nb_setval('$ir_vis_hdr', []).
 ir_vis_items([], S, S).
-ir_vis_items([I|Is], S0, S) :- ( ir_vis_item(I, S0, S1) -> true ; S1 = S0 ), ir_vis_items(Is, S1, S).
+ir_vis_items([I|Is], S0, S) :- ( compound(I), arg(1, I, L), integer(L) -> nb_setval('$ir_vis_top', L) ; true ), ( ir_vis_item(I, S0, S1) -> true ; S1 = S0 ), ir_vis_items(Is, S1, S).
 ir_vis_item(include(_, _, file(P, _, unit(Js))), S0, S) :- is_list(Js), ccl_own_header(P), !, nb_getval('$ir_vis_file', F0), nb_setval('$ir_vis_file', P), ir_vis_items(Js, S0, S), nb_setval('$ir_vis_file', F0).   % the program's own header, in its place
 ir_vis_item(declaration(L, _, B, Vs), S0, S) :- ir_vis_type(B, L, S0, S1), ir_vis_vars(Vs, L, S1, S).
 ir_vis_item(typedef(L, Vs), S0, S) :- ir_vis_vars(Vs, L, S0, S).
 ir_vis_item(declare(L, B), S0, S) :- ir_vis_type(B, L, S0, S).
-ir_vis_item(function(L, _, R, _, Ps, _, _), S0, S) :- ir_vis_type(fn(R, Ps, false), L, S0, S).
+ir_vis_item(function(L, _, R, _, Ps, V, B), S0, S) :- ir_vis_type(fn(R, Ps, false), L, S0, S), S = v(Fs, _),
+    ( is_list(Ps), \+ ( V = q(_, Qs), memberchk(noproto, Qs) ) -> ir_vis_params(Ps, L, v(Fs, header), v(Fs1, _)) ; Fs1 = Fs ), ir_vis_walk(B, L, v(Fs1, []), _).
+ir_vis_item('$splice'(Is), S0, S) :- ir_vis_items(Is, S0, S).
+%% ... any term of a body or an initializer: a block, a condition and a loop are scopes, a statement's line is its own, and each type is asked
+ir_vis_walk(T, _, S, S) :- ( \+ compound(T) ; functor(T, F, _), memberchk(F, [int, float, id, str]) ), !.
+ir_vis_walk([X|Xs], L, S0, S) :- !, ir_vis_walk(X, L, S0, S1), ir_vis_walk(Xs, L, S1, S).
+ir_vis_walk(T, L, S0, S) :- functor(T, F, 2), memberchk(F, [base, ptr, arr, block]), T \= block([_|_]), !, ir_vis_type(T, L, S0, S).
+ir_vis_walk(fn(R, Ps, V), L, S0, S) :- !, ir_vis_type(fn(R, Ps, V), L, S0, S).
+ir_vis_walk(var(_, T, I), L, S0, S) :- !, ir_vis_type(T, L, S0, S1), ir_vis_walk(I, L, S1, S).
+ir_vis_walk(T, L0, S0, S) :- T =.. [F|As], ( As = [L, _|_], integer(L), memberchk(F, [expr, return, if, while, do, for, switch, case, default, label, declaration, declare, typedef, static_assert]) -> true ; L = L0 ),
+    ir_vis_walk(As, L, S0, S1), ( memberchk(F, [block, if, while, do, for, switch]) -> S = S0 ; S = S1 ).
 ir_vis_vars([], _, S, S).
-ir_vis_vars([V|Vs], L, S0, S) :- ( arg(2, V, T), ir_vis_type(T, L, S0, S1) -> true ; S1 = S0 ), ir_vis_vars(Vs, L, S1, S).
+ir_vis_vars([V|Vs], L, S0, S) :- ( arg(2, V, T), ir_vis_type(T, L, S0, S1) -> true ; S1 = S0 ), ( V = var(_, _, I), compound(I), catch(ir_vis_walk(I, L, S1, S2), _, fail) -> true ; S2 = S1 ), ir_vis_vars(Vs, L, S2, S).
 ir_vis_type(base(_, Sp), L, S0, S) :- is_list(Sp), !, ir_vis_specs(Sp, L, S0, S).
 ir_vis_type(fn(R, Ps, _), L, S0, S) :- is_list(Ps), !, ir_vis_type(R, L, S0, S1), ( S1 = v(Fs, Ss), is_list(Ss) -> ir_vis_params(Ps, L, v(Fs, [[]|Ss]), v(Fs1, [_|Ss1])), S = v(Fs1, Ss1) ; ir_vis_params(Ps, L, S1, S) ).
-ir_vis_type(T, L, S0, S) :- compound(T), functor(T, F, 2), memberchk(F, [ptr, arr, block]), !, arg(2, T, X), ir_vis_type(X, L, S0, S).
+ir_vis_type(T, L, S0, S) :- compound(T), functor(T, F, 2), memberchk(F, [ptr, arr, block]), !, arg(2, T, X), ( F == arr -> arg(1, T, N), ir_vis_walk(N, L, S0, S1) ; S1 = S0 ), ir_vis_type(X, L, S1, S).
 ir_vis_type(_, _, S, S).
 ir_vis_params([], _, S, S).
 ir_vis_params([P|Ps], L, S0, S) :- ( compound(P) -> arg(1, P, T), ir_vis_type(T, L, S0, S1) ; S1 = S0 ), ir_vis_params(Ps, L, S1, S).   % a union's mark `transparent' among its members is an atom (1.6.207)
 ir_vis_specs([], _, S, S).
-ir_vis_specs([X|Xs], L, S0, S) :- ( compound(X), functor(X, K, 2), memberchk(K, [struct, union, enum]), arg(1, X, Tag), atom(Tag), Tag \== anon -> ir_vis_tag(K, Tag, L, S0, S1), arg(2, X, Ms), ( K \== enum, is_list(Ms) -> ir_vis_params(Ms, L, S1, S2) ; S2 = S1 ) ; S2 = S0 ), ir_vis_specs(Xs, L, S2, S).
+ir_vis_specs([X|Xs], L, S0, S) :- ( compound(X), functor(X, K, 2), memberchk(K, [struct, union, enum]), arg(1, X, Tag), atom(Tag), Tag \== anon -> arg(2, X, Ms), ( is_list(Ms), S0 = v(Fs0, [T0|Ss0]), ccl_c_at_least(23) -> S1 = v(Fs0, [[Tag|T0]|Ss0]) ; ir_vis_tag(K, Tag, L, S0, S1) ),   % (C23 takes a type that the list defines, compatible with one of its members and tag: clang says none)
+    ( K \== enum, is_list(Ms) -> ir_vis_params(Ms, L, S1, S2) ; S2 = S1 )
+    ; compound(X), X = enum(anon, [_|_]), S0 = v(_, [_|_]), \+ ccl_c_at_least(23) -> ir_vis_note(enum, anon, L), S2 = S0
+    ; compound(X), \+ X = typedef(_), \+ X = enum(_, _) -> ir_vis_walk(X, L, S0, S2)
+    ; S2 = S0 ), ir_vis_specs(Xs, L, S2, S).
 ir_vis_tag(_, Tag, _, S, S) :- S = v(Fs, Ss), ( memberchk(Tag, Fs) -> true ; Ss \== header, member(T, Ss), memberchk(Tag, T) -> true ), !.
 ir_vis_tag(_, Tag, _, v(Fs, Ss), v([Tag|Fs], Ss)) :- ( memberchk(Ss, [[], header]) -> true ; ir_vis_hdr(Tag) ), !.
-ir_vis_tag(K, Tag, L, v(Fs, [T|Ss]), v(Fs, [[Tag|T]|Ss])) :- atomic_list_concat([K, ' ', Tag], W), nb_getval('$ir_vis_file', P), ir_fold_note(visibility(W, Tag), P, L).
+ir_vis_tag(K, Tag, L, v(Fs, [T|Ss]), v(Fs, [[Tag|T]|Ss])) :- atomic_list_concat([K, ' ', Tag], W), ir_vis_note(W, Tag, L).
+%% ... said where it is read, among the words of the other items (1.6.214): every such word stood before the unit's others
+ir_vis_note(W, Tag, L) :- nb_getval('$ir_vis_file', P), nb_getval('$ir_vis_top', T), ir_fold_note(fold_now(visibility(W, Tag), T), P, L).
 %% the tags that the library headers' items name, sorted, found once
 ir_vis_hdr(Tag) :- nb_getval('$ir_vis_hdr', V), ( V = none(Is) -> findall(N, ir_vis_hdr_tag(Is, N), Ns0), sort(Ns0, Ns), nb_setval('$ir_vis_hdr', Ns) ; Ns = V ), memberchk(Tag, Ns).
 ir_vis_hdr_tag(Is, N) :- member(include(_, _, file(P, _, unit(Js))), Is), is_list(Js), ( ir_vis_hdr_tag(Js, N) ; \+ ccl_own_header(P), ir_vis_items(Js, v([], header), v(Ns, _)), member(N, Ns) ).

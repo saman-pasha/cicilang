@@ -3836,7 +3836,7 @@ dr_ir_warnings_([w(ctor_use(N), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0
     ( nb_current('$ir_ctor_words', Cs0) -> true ; Cs0 = [] ), ( select(N-CWs, Cs0, Cs) -> nb_setval('$ir_ctor_words', Cs), dr_ctor_words(CWs, N, F, L, [], [], _, Es), dr_ir_warnings_(Es, F0, Last), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(ctx(W, Ns), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ), dr_ir_warnings_([w(W, P, L)], F0, Last), forall(member(n(NF, NL, T), Ns), dr_note_line(NF, NL, [T])), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(visibility(W, Tag), P, L)|Ws], F0, Last) :- Tag \== said, !, ( P == none -> F = F0 ; F = P ),   % a tag of a parameter list, at the tag (1.6.196, ir_vis_units/1)
-    ( catch(dr_vis_place(F, L, W, Tag, LT), _, fail) -> dr_ir_warnings_([w(visibility(W, said), P, LT)|Ws], F0, Last) ; dr_ir_warnings_(Ws, F0, Last) ).
+    ( catch(dr_vis_place(F, L, W, Tag, LT, W1), _, fail) -> dr_ir_warnings_([w(visibility(W1, said), P, LT)|Ws], F0, Last) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(knr_promoted(Fn, N, I, A, B, L0), P, L)|Ws], F0, Last) :- L0 \= at(_), !, ( P == none -> F = F0 ; F = P ),   % a K&R parameter's, at its own declaration (1.6.196, ir_knr_promoted/4)
     ( catch(dr_knr_place(F, L, Fn, N, LT), _, fail) -> true ; LT = L ), ( catch(dr_knr_proto(F, L0, Fn, I, NL), _, fail) -> true ; NL = L0 ),
     dr_ir_warnings_([w(knr_promoted(Fn, N, I, A, B, at(NL)), P, LT)|Ws], F0, Last).
@@ -4463,14 +4463,18 @@ dr_brace_scan([T|Ts], St, Prev, Bs) :-
 %% ... a declaration of the function whose I-th parameter's bound has `static', its line: the file's, else its own headers'
 dr_static_param(F, N, I, NF, NL) :- ( NF = F ; nb_current('$dr_inc_chains', Cs), member(NF-_, Cs), NF \== F ), ( NF == F -> dr_tok_file(F, Ts) ; dr_file_tokens(NF, Ts) ),
     append(_, [tok(id, N, _), tok(p, '(', _)|R], Ts), dr_io_close(R, 0, ')', Rest), append(In, Rest, R), dr_ar_parts(In, 0, [], Ps), nth1(I, Ps, P), append(_, [tok(p, '[', NL)|B], P), member(tok(_, static, _), B), !.
-%% the K-th `struct Tag' from the item's line on (1.6.196): none where an expression before it declared the tag, `sizeof(struct S *)'
-dr_vis_place(F, L, W, Tag, LT) :- dr_tok_file(F, Ts), once(( append(Before, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )), dr_vis_toks(Before, none, none, Tag, Ps0), \+ memberchk(p(_, expr), Ps0),
-    dr_vis_toks(Run, none, none, Tag, Ps), dr_vl_next(F, L, vis(W), K), nth1(K, Ps, p(LT, C)), C \== expr.
-dr_vis_toks([], _, _, _, []).
-dr_vis_toks([T|Ts], P1, P2, Tag, Ps) :-
-    (   T = tok(kw, K, _), memberchk(K, [struct, union, enum]), dr_vis_tag(Ts, Tag, LT)
-    ->  ( P1 = tok(p, '(', _), \+ P2 = tok(id, _, _), \+ P2 = tok(p, ')', _) -> C = expr ; C = decl ), Ps = [p(LT, C)|Ps1] ; Ps = Ps1 ),
-    dr_vis_toks(Ts, T, P1, Tag, Ps1).
+%% the K-th `struct Tag' from the item's line on (1.6.196), of a body's or an initializer's from its statement's (1.6.214); an enumeration of no
+%% name by its key's place
+dr_vis_place(F, L, W, Tag, LT, W1) :- dr_tok_file(F, Ts), append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 >= L, !, dr_vl_next(F, L, vis(W), K),
+    (   Tag == anon -> findall(LE, ( append(_, [tok(kw, enum, LE)|R], Ts), dr_vis_anon(R) ), Ls), ( nb_current('$dr_pc_seen', Vs0) -> true ; Vs0 = [] ), ( select(va(F)-I0, Vs0, Vs1) -> true ; I0 = 0, Vs1 = Vs0 ),
+        nth1(I, Ls, LT), I > I0, LT >= L, !, nb_setval('$dr_pc_seen', [va(F)-I|Vs1]), findall(x, ( nth1(I1, Ls, LE1), I1 =< I, LE1 == LT ), Js), length(Js, J),   % each after the last one said, the statements' lists in their order
+        findall(C1, ( dr_src_line(F, LT, Line), atom_codes(enum, KC), append(KC, _, Suf), append(Pre, Suf, Line), length(Pre, C0), C1 is C0 + 1 ), Cs), nth1(J, Cs, C), atomic_list_concat(['enum (unnamed at ', F, ':', LT, ':', C, ')'], W1)
+    ;   findall(LS, ( append(_, [tok(kw, KW, _)|R], Run), memberchk(KW, [struct, union, enum]), dr_vis_tag(R, Tag, LS) ), Ls), nth1(K, Ls, LT), W1 = W, once(( append(Before, After, Ts), ( After == [] -> true ; After = [tok(_, _, LA)|_], LA > LT ) )), \+ dr_vis_typeof(Before, 0, Tag) ).
+%% ... a tag that a typeof's operand declared at file scope before, which the type of the declaration does not hold
+dr_vis_typeof([tok(_, W, _), tok(p, '(', _)|Ts], 0, Tag) :- memberchk(W, ['__typeof__', '__typeof', typeof, typeof_unqual, '__typeof_unqual__', '__typeof_unqual']), dr_io_close(Ts, 0, ')', R), ( append(In, R, Ts), append(_, [tok(kw, K, _), tok(id, Tag, _)|_], In), memberchk(K, [struct, union, enum]) -> true ; dr_vis_typeof(R, 0, Tag) ), !.
+dr_vis_typeof([T|Ts], D, Tag) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is D - 1 ; D1 = D ), dr_vis_typeof(Ts, D1, Tag).
+dr_vis_anon([tok(p, '{', _)|_]) :- !.
+dr_vis_anon([tok(id, A, _), tok(p, '(', _)|R]) :- memberchk(A, ['__attribute__', '__attribute']), dr_io_close(R, 0, ')', R1), dr_vis_anon(R1).
 dr_vis_tag([tok(id, Tag, LT)|_], Tag, LT) :- !.
 dr_vis_tag([tok(id, A, _), tok(p, '(', _)|R], Tag, LT) :- memberchk(A, ['__attribute__', '__attribute']), dr_io_close(R, 0, ')', R1), dr_vis_tag(R1, Tag, LT).
 %% the words of an implicit default constructor with the constructors that it asks first in their places (1.6.196; Sema's

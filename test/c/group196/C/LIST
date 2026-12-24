@@ -325,3 +325,11 @@ convnote|w|convnote1.cpp
 cppdep|w|depline1.cpp
 deporder|w|deporder1.c
 wurparam|w|wurparam1.c
+anonredecl|w|anonredecl1.c
+anonredecl|w|anonredecl2.cpp
+visib2|w|visib2.c
+visib2|w|visib2.c|-std=c23
+visib3|w|visib3.c
+blkfn|w|blkfn1.c
+blkfn|r|blkfn2.c
+visib4|w|visib4.c
