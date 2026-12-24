@@ -2200,9 +2200,16 @@ ccl_call_or_macro(id(N), As, R) :- length(As, K), ccl_is_macro(N, K), \+ ccl_pro
         ;   catch(ccl_expand_macro(N, As, R), E, ( ( E = error(macro_error(W, here(_, _)), _), ( W = cannot_format(_) ; W = cannot_clone(_) ) ; E = error(macro_failed(_, _), _) ) -> R = call(id(N), As) ; throw(E) )) )   % A TEMPLATE'S CALL OVER A DEPENDENT ARGUMENT IS THE INSTANCE'S (1.6.196; [temp.dep.candidate]/1): `template <class T> void show(T t) { println("{}", t); }' was `macro: cannot_format(id(t))' where the template is never instantiated and where the argument's namespace has a println, each valid C++; at the instance it is that println, or a name that nothing declares
     ;   memberchk(N, [format, print, println, clone]), nb_current('$ccl_macro_late', _) -> catch(ccl_expand_macro(N, As, R), E, ( ccl_macro_refused(E) -> nb_getval('$ccl_macro_late', Ls), nb_setval('$ccl_macro_late', [late(N, E)|Ls]), R = call(id(N), As) ; throw(E) ))   % ... AND A CALL THAT THE MACRO DOES NOT TAKE IS THE PROGRAM'S OWN FUNCTION'S WHERE A LATER LINE DECLARES IT (1.6.196): `format(1)' before `static int format(int)' was `macro 'format' failed', and is clang's `use of undeclared identifier 'format''; the macro's words are said at the file's end where nothing declares the name (ccl_macro_late_check/0)
     ;   ccl_expand_macro(N, As, R) ).
+%% C++'S `visit(f, v)' OF A CALLABLE (1.6.214; [variant.visit]): a lambda or an object with an operator() called over the
+%% alternative that the variant holds, by its place -- one variant, whose calls give one type
+ccl_call_or_macro(id(visit), [F, V], R) :- ccl_lang(cpp), ccl_inst_any, \+ catch(ccl_declared(visit, _), _, fail), ccl_iop_inst(V, N), ccl_iop_lvalue(V), \+ ccl_range_effects(V), ccl_iop_type_of(V, VT0), ( VT0 = ref(_, VT) -> true ; VT = VT0 ), ccl_inst_args(VT, variant, Ts), !,
+    ( F = id(_) -> G = F, Ds = [] ; ccl_gensym('$vis', GN), G = id(GN), Ds = [declaration(0, none, base([], [auto]), [var(GN, base([], [auto]), F)])] ), length(Ts, K), ccl_visit_calls(0, K, N, V, G, E),
+    ( Ds == [] -> R = E ; append(Ds, [expr(0, E)], Is), R = stmt_expr(block(Is)) ).
 ccl_call_or_macro(id(N), [A0|As], R) :- ccl_lit_held(A0), \+ catch(ccl_declared(N, _), _, fail), !, ccl_lit_resolve(A0, none, A), ccl_call_or_macro(id(N), [A|As], R).   % a literal is a call by name's object (1.6.214): `len([int; 3, 4])'
 ccl_call_or_macro(id(N), [A|As], R) :- ccl_inst_ensure(N), \+ ccl_inst_made(N), ccl_inst_call(N, A, As, R), !.   % an instance's function by its own name (0.274); by its full name it is a plain call
 ccl_call_or_macro(F, As, call(F, Bs)) :- ( F = id(N) -> ccl_inst_ensure(N), ccl_undecl_call(N, As) ; true ), ccl_lit_args(F, As, Bs).
+ccl_visit_calls(I, K, N, V, G, E) :- atomic_list_concat([N, '_get_', I], F), ccl_iop_declared(F, _), C = call(G, [deref(call(id(F), [addr(V)]))]), I1 is I + 1,
+    ( I1 =:= K -> E = C ; atom_concat(N, '_index', FI), ccl_iop_declared(FI, _), E = cond(bin('==', call(id(FI), [addr(V)]), int(I)), C, E1), ccl_visit_calls(I1, K, N, V, G, E1) ).
 ccl_undecl_call(N, As) :- ( ccl_lang(cpp), atom(N), As = [A|_], ccl_inst_any, \+ ( nb_current('$ccl_cls_body', [B|_]), B \== none ), ccl_iop_inst(A, _), \+ catch(ccl_declared(N, _), _, fail) -> ( nb_current('$ccl_undecl_calls', Us) -> true ; Us = [] ), nb_setval('$ccl_undecl_calls', [N|Us]) ; true ).
 %% A NAME THAT THE PROGRAM DECLARES IS NO MACRO'S (1.6.2; the review of 1.1.3 to 1.6.0, its first item): a macro file's
 %% macro -- ccllib's `hash' and `less', a `.pl' of the program's own -- is a name of that file, as C++'s std::hash is
@@ -4124,11 +4131,15 @@ ccl_tmacro_instance(N, P, As, L, T) :-
     ;   nb_setval('$ccl_inst_making', [N-As|Mk]),
         catch(ccl_tmacro_run(N, P, As, L, T, Items0), E, ( nb_setval('$ccl_inst_making', Mk), throw(E) )),
         nb_setval('$ccl_inst_making', Mk),
+        ( ccl_alias_macro(N) -> true ;   % A TYPE MACRO THAT NAMES ANOTHER TYPE, `variant_alternative<1, V>' (1.6.214): its file's fact alias_<N>; the type is no instance of its own
         ccl_inst_unique(N, As, T, L, P),
         ccl_inst_linkonce(Items0, Items1), ccl_inst_drop(T, Items1, Items, D), ccl_hoist(Items),
         ccl_global('$ccl_instances', Is1, []), nb_setval('$ccl_instances', [inst(N, As, T, D)|Is1]),
         ( ccl_view_macro(N) -> nb_getval('$ccl_instances', Is2), nb_setval('$ccl_instances', [view(T)|Is2]) ; true ),
-        ccl_note_expansion(L, N, As) ).
+        ccl_note_expansion(L, N, As) ) ).
+ccl_alias_macro(N) :- atom_concat(alias_, N, C), nb_current('$ccl_macros', Ms), memberchk(macro(C, _, 0), Ms), !.
+%% the type arguments of the instance that a type is, its type macro M
+ccl_inst_args(T, M, As) :- ccl_iop_inst_type(T, N), nb_getval('$ccl_instances', Is), member(inst(M, As, IT, _), Is), ccl_inst_type_name(IT, N1), N1 == N, !.
 %% A VIEW'S TYPE MACRO (0.295): one whose macro file has the fact `view_<N>' beside its `type_<N>/3' -- found as each of
 %% the file's predicates is, in the unit's macros, a name of each module's own -- makes instances that the safe part
 %% takes for borrows (ck_view_type/1, library(ccl_check)): the instance's `view(T)' stands beside its `inst/4'
@@ -4535,6 +4546,8 @@ ccl_of_vars(Ds, Ds) :- \+ ccl_inst_any, !.
 ccl_of_vars([], []).
 ccl_of_vars([var(V, T, I0)|Vs], [var(V, T, I)|Ws]) :- !, ccl_of_init(T, I0, I), ccl_of_vars(Vs, Ws).
 ccl_of_vars([X|Vs], [X|Ws]) :- ccl_of_vars(Vs, Ws).
+ccl_of_init(T, I0, I) :- nonvar(I0), ccl_in_place(I0, Ws, As), ccl_iop_inst_type(T, N), !, atomic_list_concat([N, in_place|Ws], '_', F),
+    ( ccl_iop_declared(F, Ps), length(Ps, K), length(As, K) -> true ; ccl_iop_fail(['a ', N, ' has no alternative of that place, or takes one value for it: its type macro defines no ', F]) ), ccl_ctor_args(As, Ps, N, Bs), I = call(id(F), Bs).
 ccl_of_init(T, init(Is), I) :- !, ( ccl_braced(T, init(Is), E) -> I = E ; I = init(Is) ).
 ccl_of_init(T, ctor(Xs), I) :- !, ( Xs \== [], ccl_iop_inst_type(T, N), \+ ( nb_current('$ccl_in_ctext', C), C == yes ), ccl_ctor_value(T, N, Xs, E) -> I = E ; I = ctor(Xs) ).   % C++'s `string s("abc")' (1.6.214)
 ccl_of_init(T, compound_lit(T1, init(Is)), I) :- !, ( ccl_braced(T1, init(Is), E0) -> ( E0 = init(_) -> E = compound_lit(T1, E0) ; E = E0 ) ; E = compound_lit(T1, init(Is)) ), ( ccl_iop_inst_type(T, N), ccl_of_value(N, E, I) -> true ; I = E ).
@@ -4546,6 +4559,8 @@ ccl_of_init(T, I0, I) :- ccl_heap_zero(T, I0, I), !.
 ccl_of_init(_, I, I).
 ccl_heap_zero(T, cast(CT, I0), cast(CT, I)) :- !, ccl_heap_zero(T, I0, I).
 ccl_heap_zero(T, call(id(malloc), [E]), call(id(calloc), [int(1), E])) :- catch(ccl_resolve_type(T, ptr(_, PT)), _, fail), ccl_holds_inst(PT), catch(ccl_declared(calloc, _), _, fail).
+ccl_in_place('$in_place'(Ws, As), Ws, As).
+ccl_in_place(ctor([tmpl(N, Ts)|As]), Ws, As) :- memberchk(N, [in_place_index, in_place_type]), ccl_typed_name_words(Ts, Ws).
 ccl_ctor_value(T, N, [X], E) :- !, ( ccl_lit_held(X) -> ccl_lit_resolve(X, T, E) ; X = init(_) -> ccl_of_init(T, X, E) ; ccl_iop_inst(X, N1), N1 == N -> E = X ; ccl_of_try(N, X, E) -> true ; atom_concat(N, '_of1', F), ccl_iop_declared(F, Ps) -> ccl_ctor_args([X], Ps, N, As), E = call(id(F), As) ; ccl_of_init(T, X, E), E \== X ).
 %% ... several values by the counted `_of<K>', C++'s explicit constructors: `bitset<8> b(s, 2)' is `bitset_8_of2_basic_string_char(&s, 2)'
 ccl_ctor_value(T, N, Xs, E) :- length(Xs, K), Xs = [X|_], atomic_list_concat([of, K], W), ccl_iop_pick(W, ab, N, X, F, Ps, _), length(Ps, K), !, ccl_strip_quals(T, _), ccl_ctor_args(Xs, Ps, N, Args), E = call(id(F), Args).
@@ -7989,6 +8004,7 @@ ccl_iop_assign(Op, call(id(G), [O, I]), R, X) :- Op \== '=', atom(G), atom_conca
 ccl_iop_assign(Op, A, R, X) :- ccl_iop_assign_word(Op, W), ccl_iop_inst(A, N), atom_concat(W, '_assign', Fw),
     ( ccl_iop_pick(Fw, ab, N, R, F, Ps, _) -> true ; \+ ccl_lang(cpp), ccl_iop_undefined(Op, N, Fw) ), !,
     ccl_iop_args([A, R], Ps, Op, N, Args), X = call(id(F), Args).
+ccl_iop_assign('=', A, '$in_place'(Ws, As), assign('=', A, X)) :- ccl_iop_inst(A, _), ccl_lit_beside(A, T), ccl_of_init(T, '$in_place'(Ws, As), X), !.
 ccl_iop_assign('=', A, init(Is), assign('=', A, X)) :- ccl_iop_inst(A, _), ccl_lit_beside(A, T), ccl_braced(T, init(Is), X), !.   % C++'s `o = {5}' (1.6.214)
 ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_iop_inst(A, N), ccl_of_value(N, R, X), !.      % a = x, x of another type: a = <name>_of(x) (0.285)
 ccl_iop_assign('=', A, R, assign('=', A, X)) :- ccl_inst_any, compound(R), ( R = call(id(malloc), _) ; R = cast(_, call(id(malloc), _)) ), ccl_iop_type_of(A, T), ccl_heap_zero(T, R, X), !.
@@ -8439,6 +8455,11 @@ ccl_primary_(kw, typeid, typeid(X)) --> ccl_cpp, !, ccl_kw(typeid), ccl_line(L),
     ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E, ccl_uneval_cpp(E, L, S0) } ), ccl_p(')').
 ccl_primary_(id, N, E) --> ccl_typed_call_ahead(N), !, [tok(id, N, L)], { ccl_far(L) },
     ccl_targs(genv, Ts), ccl_macro_args(N, 1, As), { ccl_typed_call(N, Ts, As, L, E) }.
+%% `in_place_index<1>(4)' AND `in_place_type<int>(4)' (1.6.214; [variant.ctor]): a value that the place's variant makes of the
+%% alternative named, `'$in_place'(Words, Args)', since two alternatives of one type have no `_of'
+ccl_primary_(id, N, '$in_place'(Ws, As)) --> { memberchk(N, [in_place_index, in_place_type]), ccl_inst_any, \+ ccl_lang(cpp) }, ccl_typed_name_ahead(N), !, [tok(id, N, L)], { ccl_far(L) }, ccl_targs(genv, Ts), ccl_typed_name_args(As), { ccl_typed_name_words(Ts, Ws) -> true ; ccl_iop_fail([N, '<...> takes an index or a type']) }.
+ccl_primary_(id, N, E) --> { memberchk(N, [in_place_index, in_place_type]), ccl_lang(cpp), ccl_inst_any, \+ ccl_known_template(N) }, !, [tok(id, N, L)], { ccl_far(L) }, ccl_targs(genv, Ts),   % ... and C++'s `v(in_place_index<1>, 4)', the tag of <utility> where the program has none
+    ( ccl_peek(p, '('), ccl_typed_name_args(As), { ccl_typed_name_words(Ts, Ws) } -> { E = '$in_place'(Ws, As) } ; { E = tmpl(N, Ts) } ).
 ccl_primary_(id, N, E) --> ccl_typed_name_ahead(N), [tok(id, N, L)], { ccl_far(L) }, ccl_targs(genv, Ts), ccl_typed_name_args(As),
     { ( ccl_typed_maker(N, M) -> ccl_typed_maker_call(N, M, Ts, As, L, E) ; ccl_typed_name_call(N, Ts, As, E) ) }, !.
 %% `own' USED AS A NAME IS REFUSED WHERE IT IS USED (0.290). `own' is the owner's word in a declaration, so no object has
@@ -8640,6 +8661,7 @@ ccl_of_arg(yes, T, B0, B) :- T \== none, ccl_inst_any, ccl_of_at(T, B0, B), !.
 ccl_of_arg(_, _, B, B).
 ccl_of_at(ref(_, T), B0, '$itmp'(T1, V)) :- !, ccl_const_pointee(T), ccl_iop_inst_type(T, N), ccl_strip_quals(T, T1), ccl_of_new(N, B0, V).
 ccl_of_at(rref(_, T), B0, '$itmp'(T1, V)) :- !, ccl_iop_inst_type(T, N), ccl_strip_quals(T, T1), ccl_of_new(N, B0, V).
+ccl_of_at(T, '$in_place'(Ws, As), B) :- !, ccl_iop_inst_type(T, _), ccl_of_init(T, '$in_place'(Ws, As), B).
 ccl_of_at(T, init(Is), B) :- !, ccl_braced(T, init(Is), B).
 ccl_of_at(T, cond(C, A0, B0), cond(C, A, B)) :- ccl_iop_inst_type(T, N), ccl_of_mixed(N, A0, B0), !, ( ccl_of_at(T, A0, A) -> true ; A = A0 ), ( ccl_of_at(T, B0, B) -> true ; B = B0 ).
 ccl_of_at(T, B0, B) :- ccl_iop_inst_type(T, N), ccl_of_try(N, B0, B).
@@ -8687,7 +8709,8 @@ ccl_typed_name_call(N, Ts, [A|As], E) :-
     ccl_inst_call_type(A, TN),
     (   ccl_typed_name_words(Ts, Ws) -> true
     ;   ccl_iop_fail(['the typed call ', N, '<...> of ', TN, ' takes types, constants and the names of functions between its < and >']) ),
-    atomic_list_concat([N|Ws], '_', N1), atomic_list_concat([TN, '_', N1], F),
+    atomic_list_concat([N|Ws], '_', N10), ( As = [_|_], findall(W2, ( member(A2, As), ccl_iop_inst(A2, W2) ), Ws2), length(As, KA), length(Ws2, KA), atomic_list_concat([N10|Ws2], '_', N11), atomic_list_concat([TN, '_', N11], F1), ccl_iop_declared(F1, _) -> N1 = N11 ; N1 = N10 ),   % `visit<show>(v, w)' by the names of the other instances first (1.6.214)
+    atomic_list_concat([TN, '_', N1], F),
     (   ccl_inst_ensure(F), catch(ccl_declared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, Ps, V)), _, fail)
     ->  length([A|As], K), ( ccl_inst_call_count(Ps, V, K) -> true ; ccl_inst_call_miscount(N1, TN, Ps, K) ),
         ccl_inst_call_args([A|As], Ps, N1, TN, Args), ccl_lit_args(id(F), Args, Bs), C = call(id(F), Bs),

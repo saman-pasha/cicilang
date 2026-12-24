@@ -76,3 +76,6 @@ ccllib_tuple_order([I|Is], K, E) :- ccllib_tuple_order(Is, K, E1),
     atomic_list_concat(['(a->_', I, ' < b->_', I, ') | ((a->_', I, ' == b->_', I, ') & (', E1, '))'], E).
 %% `get<I>(t)' and `get<T>(t)' are the element's place: the reader dereferences the call (ccl_typed_place/2)
 place_tuple_get.
+%% tuple_element<I, T> (1.6.214; [tuple.helper]): the type of the element, no instance of its own
+type_tuple_element([int(I), V], T, []) :- ( ccl_inst_args(V, tuple, Ts), nth0(I, Ts, T0) -> T = T0 ; ccl_macro_error('tuple_element<I, T> takes an index within the elements of a tuple') ).
+alias_tuple_element.

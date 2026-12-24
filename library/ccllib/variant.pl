@@ -50,6 +50,17 @@ type_variant(Ts, base([], [typedef(N)]), Items) :-
     (   Cs == [] -> Text = Text0
     ;   atomic_list_concat(Cs, CT), atomic_list_concat([Text0, ' void @{N}_drop(@N *v) { switch (v->index) { ', CT, 'default: break; } }'], Text) ),
     ccl_c_items(Text, Hs, Items).
+%% VISIT<F>(V, W, ...) OF SEVERAL VARIANTS (1.6.214; [variant.visit]): the typed call's name carries the other variants' names after
+%% the family's, `visit_show_variant_int_double', and the family's functions are named by a word of each, show_int_double
+fn_variant(Name, Ts, Items) :- atom(Name), atom_concat(visit_, R0, Name), ccllib_visit_split(R0, F, Ns, Tss), Ns = [_|_], !,
+    ccllib_visit_cases([Ts|Tss], F, Cs), Cs = [c(_, _, R)|_], ccl_instance_name(variant, Ts, N),
+    forall(member(c(G, _, R1), Cs), ( ccllib_variant_same_type(R, R1) -> true ; Cs = [c(G0, _, _)|_], atomic_list_concat(['visit<', F, '> gives one type, and ', G, '''s is not ', G0, '''s'], M), ccl_macro_error(M) )),
+    ( catch(ccl_resolve_type(R, base(_, [void])), _, fail) -> Void = yes ; Void = no ),
+    findall(S, ( member(c(G, Ps, _), Cs), ccllib_visit_line(Void, G, Ps, S) ), Ss), atomic_list_concat(Ss, Body),
+    findall(P, ( nth1(I, Ns, W), atomic_list_concat([', ', W, ' *w', I], P) ), Pars), atomic_list_concat(Pars, ParT),
+    atomic_list_concat(['@R @{N}_', Name, '(@N *w0', ParT, ') { ', Body, 'abort(); }'], Text), ccl_c_items(Text, ['N' = name(N), 'R' = type(R)], Items).
+fn_variant(Name, Ts, Items) :- atom(Name), atom_concat(in_place_, W, Name), ccllib_variant_alt(W, Ts, I), !,   % `variant<int, int> v = in_place_index<1>(4)' (1.6.214)
+    atomic_list_concat(['@N @{N}_', Name, '(@T', I, ' x) { @N v = {0}; v.u._', I, ' = x; v.index = ', I, '; return v; }'], Text), ccllib_variant_holes(Ts, _, Hs), ccl_c_items(Text, Hs, Items).
 fn_variant(Name, Ts, Items) :- atom(Name), atom_concat(visit_, F, Name), F \== '', !,
     ccllib_variant_visit(F, Ts, Text, R), ccllib_variant_holes(Ts, _, Hs), ccl_c_items(Text, ['R' = type(R)|Hs], Items).
 fn_variant(Name, Ts, Items) :-
@@ -150,6 +161,23 @@ ccllib_variant_visit(F, Ts, Text, R0) :-
     ( catch(ccl_resolve_type(R0, base(_, [void])), _, fail) -> Void = yes ; Void = no ),
     findall(C, ( member(v(G, I, _, Arg), Vs), ccllib_variant_visit_case(Void, G, I, Arg, C) ), Cs), atomic_list_concat(Cs, Body),
     atomic_list_concat(['@R @{N}_visit_', F, '(@N *v) { switch (v->index) { ', Body, '} abort(); }'], Text).
+%% the family's name and the variants' after it, their alternatives; none where no name of a variant ends the rest
+ccllib_visit_split(R, F, Ns, Tss) :- nb_current('$ccl_instances', Is), findall(N-Ts, ( member(inst(variant, Ts, _, _), Is), ccl_instance_name(variant, Ts, N) ), Vs), ccllib_visit_split_(R, Vs, [], [], F, Ns, Tss).
+ccllib_visit_split_(R, Vs, Ns0, Tss0, F, Ns, Tss) :- (   member(N-Ts, Vs), atom_concat('_', N, S), atom_concat(R1, S, R), R1 \== '' -> ccllib_visit_split_(R1, Vs, [N|Ns0], [Ts|Tss0], F, Ns, Tss) ; F = R, Ns = Ns0, Tss = Tss0 ).
+%% each case, c(Function, Parts, Result), a part p(Variant, Alternative, How it goes)
+ccllib_visit_cases(Tss, F, Cs) :- findall(IWs, ccllib_visit_tuple(Tss, 0, IWs), All), maplist(ccllib_visit_case(F), All, Cs).
+ccllib_visit_tuple([], _, []).
+ccllib_visit_tuple([Ts|Tss], V, [a(V, I, T)|As]) :- nth0(I, Ts, T), V1 is V + 1, ccllib_visit_tuple(Tss, V1, As).
+ccllib_visit_case(F, As, c(G, Ps, R)) :- findall(W, ( member(a(_, _, T), As), ( catch(ccl_type_word(T, W0), _, fail) -> W = W0 ; W = '?' ) ), Ws), atomic_list_concat([F|Ws], '_', G), atomic_list_concat(Ws, ', ', WL),
+    (   catch(ccl_declared(G, FT), _, fail), catch(ccl_resolve_type(FT, fn(R, Pars, _)), _, fail) -> true
+    ;   atomic_list_concat(['visit<', F, '> calls ', G, ' for the alternatives ', WL, ', and no function ', G, ' is declared before it'], M), ccl_macro_error(M) ),
+    (   ccllib_visit_parts(Pars, As, Ps) -> true
+    ;   atomic_list_concat(['visit<', F, '>: ', G, ' takes a parameter an alternative, ', WL, ', or a pointer to it'], M2), ccl_macro_error(M2) ).
+ccllib_visit_parts([], [], []).
+ccllib_visit_parts([param(PT, _)|Pars], [a(V, I, T)|As], [p(V, I, How)|Ps]) :- ccllib_variant_takes(PT, T, How), \+ ( How == value, ccllib_owning(T, _) ), ccllib_visit_parts(Pars, As, Ps).
+ccllib_visit_line(Void, G, Ps, S) :- findall(C, ( member(p(V, I, _), Ps), atomic_list_concat(['w', V, '->index == ', I], C) ), Cs), atomic_list_concat(Cs, ' && ', Cond),
+    findall(A, ( member(p(V, I, How), Ps), ( How == pointer -> Amp = '&' ; Amp = '' ), atomic_list_concat([Amp, 'w', V, '->u._', I], A) ), As), atomic_list_concat(As, ', ', Args),
+    ( Void == yes -> atomic_list_concat(['if (', Cond, ') { ', G, '(', Args, '); return; } '], S) ; atomic_list_concat(['if (', Cond, ') return ', G, '(', Args, '); '], S) ).
 %% a family of which the program declares no function is no visit, and fails with no error: a call by name asks
 %% `visit_show1' first for a plain `visit_show(v)', and an error there would refuse a call that has its
 %% function
@@ -182,6 +210,9 @@ ccllib_variant_visit_case(Void, G, I, Arg, C) :-
     ;   atomic_list_concat(['case ', I, ': return ', G, '(', X, '); '], C) ).
 %% `get<I>(v)', `get<T>(v)' and `emplace<I>(v, x)' are the alternative's place: the reader dereferences the call
 %% (ccl_typed_place/2)
+%% variant_alternative<I, V> (1.6.214; [variant.helper]): the type of the alternative, no instance of its own
+type_variant_alternative([int(I), V], T, []) :- ( ccl_inst_args(V, variant, Ts), nth0(I, Ts, T0) -> T = T0 ; ccl_macro_error('variant_alternative<I, V> takes an index within the alternatives of a variant') ).
+alias_variant_alternative.
 place_variant_get.
 place_variant_emplace.
 %% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are

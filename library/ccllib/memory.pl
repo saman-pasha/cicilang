@@ -59,20 +59,59 @@
 %%   the lock is a spin lock of one int; `*p', `p->m' and get(p) take none, since a strong handle keeps its block, and
 %%     the object is the program's to guard, as C++'s is.
 :- ensure_loaded(library(ccllib/ccllib)).
+%% AN ARRAY'S (1.6.214; [unique.ptr.runtime]): `unique_ptr<int[]> p = make_unique<int[]>(4);', whose object keeps the count that
+%% its drop and `p[i]' ask -- C++'s keeps none, and an index past the end is undefined there --; it has no `*p' and no `p->m',
+%% and is made by make_unique alone, since a bare pointer says no count
+type_unique_ptr([arr(none, T)], base([], [typedef(N)]), Items) :- !,
+    ccllib_unique_arr_name(T, N), ccllib_object_element('a unique_ptr''s element', T, N),
+    ccllib_edrop_stmt(T, 'u->p[i]', D),
+    (   D == '' -> Text = 'typedef struct @N { own @T *p; size_t n; } @N; void @{N}_drop(@N *u) { free(u->p); }'
+    ;   atomic_list_concat(['typedef struct @N { own @T *p; size_t n; } @N; void @{N}_drop(@N *u) { for (size_t i = u->n; i-- > 0; ) ', D, ' free(u->p); }'], Text) ),
+    ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
+%% A DELETER (1.6.214; [unique.ptr.single.general]): the name of a function after the object's type, `unique_ptr<FILE, fclose>',
+%% as a set's comparison is named: the drop and reset call it over a pointer that is not null, the pointer an owner whose
+%% release it is (the `own(fn)' of 1.6.138), so an own pointer declared with it moves in. The object is what the deleter
+%% takes, a FILE as well, and get_deleter gives the function
+type_unique_ptr([T, id(F)], base([], [typedef(N)]), Items) :- atom(F), !,
+    ccllib_unique_del_name(T, F, N), ( catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> ccl_macro_error('a unique_ptr''s object is no array where it has a deleter') ; true ),
+    ( catch(ccl_declared(F, _), _, fail) -> true ; atomic_list_concat(['a unique_ptr''s deleter is a function declared before it, and none is named ', F], M), ccl_macro_error(M) ),
+    ccl_c_items("typedef struct @N { own(@F) @T *p; } @N; void @{N}_drop(@N *u) { if (u->p) @F(u->p); }", ['N' = name(N), 'T' = type(T), 'F' = name(F)], Items).
 type_unique_ptr([T], base([], [typedef(N)]), Items) :- !,
     ccl_instance_name(unique_ptr, [T], N), ccllib_object_element('a unique_ptr''s object', T, N),
-    ( catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> ccl_macro_error('a unique_ptr''s object is no array: unique_ptr<T[]> waits') ; true ),
+    ( catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> ccl_macro_error('a unique_ptr''s object is no array of a count: unique_ptr<T[]> is an array''s') ; true ),
     ( catch(ccl_resolve_type(T, base(_, [void])), _, fail) -> ccl_macro_error('a unique_ptr''s object is no void') ; true ),
     ccllib_edrop_stmt(T, '*u->p', D),
     (   D == '' -> Text = 'typedef struct @N { own @T *p; } @N; void @{N}_drop(@N *u) { free(u->p); }'
     ;   atomic_list_concat(['typedef struct @N { own @T *p; } @N; void @{N}_drop(@N *u) { if (u->p) ', D, ' free(u->p); }'], Text) ),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
-type_unique_ptr(_, _, _) :- ccl_macro_error('a unique_ptr takes one type, its object''s: a deleter waits').
+type_unique_ptr(_, _, _) :- ccl_macro_error('a unique_ptr takes its object''s type, and after it maybe the name of the function that releases it').
+ccllib_unique_arr_name(T, N) :- ccl_instance_name(unique_ptr, [T], N0), atom_concat(N0, '_arr', N).
+ccllib_unique_del_name(T, F, N) :- ccl_instance_name(unique_ptr, [T], N0), atomic_list_concat([N0, '_', F], N).
+fn_unique_ptr(Name, [arr(none, T)], Items) :- !, ccllib_unique_arr_text(Name, T, Text), ccllib_unique_arr_name(T, N), ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
+fn_unique_ptr(Name, [T, id(F)], Items) :- !, ccllib_unique_del_text(Name, T, Text), ccllib_unique_del_name(T, F, N), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'F' = name(F)], Items).
 fn_unique_ptr(Name, [T], Items) :-
     (   ccllib_owning(T, _), ccllib_unique_ptr_own_text(Name, T, Text) -> true
     ;   ccllib_unique_ptr_text(Name, T, Text) ),
     ccl_instance_name(unique_ptr, [T], N),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
+%% an array's texts, and a deleter's: the others' but for what each has of its own
+ccllib_unique_arr_text(index, _, "@T *@{N}_index(const @N *u, size_t i) tie u { if (i >= u->n) abort(); return &u->p[i]; }") :- !.
+ccllib_unique_arr_text(len, _, "size_t @{N}_len(const @N *u) { return u->n; }") :- !.
+ccllib_unique_arr_text(make_unique, _, "@N @{N}_make_unique(size_t n) { @N u; u.p = calloc(n ? n : 1, sizeof *u.p); if (!u.p) abort(); u.n = n; return u; }") :- !.
+ccllib_unique_arr_text(make_unique_for_overwrite, T, Text) :- !, ( ccllib_owning(T, _) -> A = 'calloc(n ? n : 1, sizeof *u.p)' ; A = 'malloc((n ? n : 1) * sizeof *u.p)' ),
+    atomic_list_concat(['@N @{N}_make_unique_for_overwrite(size_t n) { @N u; u.p = ', A, '; if (!u.p) abort(); u.n = n; return u; }'], Text).
+ccllib_unique_arr_text(reset, _, "void @{N}_reset(@N *u) { @{N}_drop(u); u->p = 0; u->n = 0; }") :- !.
+ccllib_unique_arr_text(swap, _, "void @{N}_swap(@N *a, @N *b) { own @T *t = a->p; size_t n = a->n; a->p = b->p; a->n = b->n; b->p = t; b->n = n; }") :- !.
+ccllib_unique_arr_text(release, T, _) :- ccllib_owning(T, _), !, ccl_macro_error('a unique_ptr whose object owns gives no release: a free of its pointer would drop nothing that the object owns').
+ccllib_unique_arr_text(release, _, "own @T *@{N}_release(@N *u) { own @T *p = u->p; u->p = 0; u->n = 0; return p; }") :- !.
+ccllib_unique_arr_text(Name, T, Text) :- memberchk(Name, [get, eq, lt, le, ge, bool, eq_ptr_void, eq_nullptr_t, lt_nullptr_t, gt_nullptr_t, lt_ptr_void, gt_ptr_void, hash, get_deleter]), ccllib_unique_ptr_text(Name, T, Text).
+ccllib_unique_del_text(get_deleter, _, "__typeof__(&@F) @{N}_get_deleter(const @N *u) { (void)u; return @F; }") :- !.
+ccllib_unique_del_text(Name, T, _) :- memberchk(Name, [make_unique, make_unique0, make_unique_for_overwrite]), !, ( T = _ -> true ; true ), ccl_macro_error('make_unique makes a unique_ptr with no deleter: one with a deleter takes an own pointer').
+ccllib_unique_del_text(reset, _, "void @{N}_reset(@N *u) { if (u->p) @F(u->p); u->p = 0; }") :- !.
+ccllib_unique_del_text(reset2, _, "void @{N}_reset2(@N *u, own(@F) @T *x) { if (u->p) @F(u->p); u->p = x; }") :- !.
+ccllib_unique_del_text(Name, T, Text) :- ccllib_unique_ptr_text(Name, T, Text0), ccllib_text_put(Text0, 'own @T *', 'own(@F) @T *', Text).
+%% the text T0 with each A in it B
+ccllib_text_put(T0, A, B, T) :- ( atom(T0) -> T0A = T0 ; atom_codes(T0A, T0) ), atomic_list_concat(Ps, A, T0A), atomic_list_concat(Ps, B, T).
 %% a function's C text by its name. A name that the table has not is no function and fails with no error: a call by
 %% name asks `<name><count>' first (`get1' for `get(p)'), and the reader refuses a name that no form fits by that name
 ccllib_unique_ptr_text(get, _, "@T *@{N}_get(const @N *u) tie u { return u->p; }") :- !.
@@ -88,6 +127,7 @@ ccllib_unique_ptr_text(make_unique0, _,
     "@N @{N}_make_unique0(void) { @N u; u.p = calloc(1, sizeof *u.p); if (!u.p) abort(); return u; }") :- !.
 ccllib_unique_ptr_text(make_unique_for_overwrite, _,
     "@N @{N}_make_unique_for_overwrite(void) { @N u; u.p = malloc(sizeof *u.p); if (!u.p) abort(); return u; }") :- !.
+ccllib_unique_ptr_text(get_deleter, _, "__typeof__(&free) @{N}_get_deleter(const @N *u) { (void)u; return free; }") :- !.   % (1.6.214)
 %% the relations compare the pointers; the reader writes `!=' and `>' of `==' and `<'
 ccllib_unique_ptr_text(eq, _, "int @{N}_eq(const @N *a, const @N *b) { return a->p == b->p; }") :- !.
 ccllib_unique_ptr_text(lt, _, "int @{N}_lt(const @N *a, const @N *b) { return a->p < b->p; }") :- !.
