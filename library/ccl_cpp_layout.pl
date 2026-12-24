@@ -1077,7 +1077,7 @@ cpp_slot_def(C, M, K, Name) :- cpp_class(C, cls(B, _, Ms, _, _, _)),
 cpp_slot_none(C, M, K, E) :- ( cpp_slot_pure(C, M, K) -> E = id('__cxa_pure_virtual') ; E = nullptr ).   % cpp_slot_pure/3: the abstract classes' rule (ccl_cpp_overload.pl)
 cpp_split_members([], [], [], []).
 cpp_split_members([member(T0, N, _)|Ms], Data, [N-T|Ss], Ds) :- cpp_static_type(T0, T1), !, cpp_static_inline_take(N, T1, T), cpp_split_members(Ms, Data, Ss, Ds).
-cpp_split_members([member(T0, N, W0)|Ms], [member(T, N, W)|Data], Ss, Ds) :- !, ( cpp_class_ctx(C), cpp_type_names_call(C, T0) -> T = T0 ; cpp_type(T0, T1), ( cpp_unfolded_bound(T1, _) -> cpp_written_bound(T0, T1, T) ; cpp_fold_aligned(T1, T) ) ), cpp_bit_width(W0, W), cpp_split_members(Ms, Data, Ss, Ds).   % a type that names a call waits for the class's record (cpp_member_types_now, 0.136)
+cpp_split_members([member(T0, N, W0)|Ms], [member(T, N, W)|Data], Ss, Ds) :- !, ( cpp_class_ctx(C), cpp_type_names_call(C, T0) -> T = T0 ; cpp_type(T0, T1), ( cpp_unfolded_bound(T1, _) -> cpp_written_bound(T0, T1, T) ; cpp_fold_aligned(T1, T) ) ), ( cpp_class_ctx(C1) -> cpp_note_wfld(C1, N, T0, T) ; true ), cpp_bit_width(W0, W), cpp_split_members(Ms, Data, Ss, Ds).   % a type that names a call waits for the class's record (cpp_member_types_now, 0.136)
 cpp_split_members([default_init(N, E0)|Ms], Data, Ss, [N-E|Ds]) :- !, ( cpp_class_ctx(C), atom(N) -> cpp_dctx_mark(dmi(C, N), E0, E) ; E = E0 ), cpp_split_members(Ms, Data, Ss, Ds).   % a lambda in it named by the member (1.6.196)
 cpp_split_members([_|Ms], Data, Ss, Ds) :- cpp_split_members(Ms, Data, Ss, Ds).
 %% `static' sits in the INNERMOST base's qualifiers, so a static POINTER or ARRAY member -- `static const char
@@ -1105,6 +1105,14 @@ cpp_static_inline_type(ref(Q, T0), ref(Q, T)) :- cpp_static_inline_type(T0, T).
 cpp_bit_width(none, none) :- !.
 cpp_bit_width(no_unique_address, no_unique_address) :- !.                        % the mark travels to the layout with the member
 cpp_bit_width(W0, W) :- cpp_array_bound(W0, W).
+%% A MEMBER FUNCTION'S RESULT BY THE CLASS'S OWN TYPEDEF (1.6.214), which its declaration here has not: `'size_type' (aka 'unsigned long')' of
+%% `v.size()' in clang's words (ir_member_written/2)
+cpp_note_wret(Name, C, T0, T) :- cpp_own_written(C, T0, T, M), !, ( '$cpp_wret'(Name, _) -> true ; assertz('$cpp_wret'(Name, M)) ).
+cpp_note_wret(Name, _, T0, _) :- atom(Name), compound(T0), ck_sub_term(auto, T0), !, ( '$cpp_wret'(now(Name), _) -> true ; assertz('$cpp_wret'(now(Name), auto)) ).   % its result deduced (ir_inst_at_once/1)
+cpp_note_wret(_, _, _, _).
+cpp_note_wfld(C, N, T0, T) :- atom(N), cpp_own_written(C, T0, T, M), !, ( '$cpp_wret'(fld(C, N), _) -> true ; assertz('$cpp_wret'(fld(C, N), M)) ).
+cpp_note_wfld(_, _, _, _).
+cpp_own_written(C, base(_, [typedef(M)]), T, M) :- atom(M), M \== C, '$cpp_ctype'(C, M, _), ( T = base(_, [typedef(_)]) -> catch(ccl_resolve_type(T, R), _, fail) ; R = T ), R = base(_, Ss), Ss = [_|_], \+ ( member(S, Ss), compound(S) ), !.
 %% the functions a class makes are declared in the symbol table at once, so
 %% a rewritten call has a type while the walk goes on
 cpp_declare_members([], _).
@@ -1118,7 +1126,7 @@ cpp_declare_members([method(_, Qs, Ret0, M, Ps, V, Body)|Ms], C) :- !, cpp_dep_b
     cpp_fsig_own(M, fsig(member, C, M, Ret0, Ps, V, Qs, none), Sig),   % the body walked as the method's own (0.166): the lambda an `auto' result returns is the one the emission makes
     (   catch(cpp_with_fsig(Sig, cpp_method_ret(C, Ret0, [param(ThisT, this)|Ps1], Body, Ret)), E, ( nb_setval('$ccl_scope', S0), ( cpp_unmet_member(C, Qs, Ps, Name) -> Ret = '$unmet' ; cpp_auto_waits(E, C, Ret0, m(Sig, Ret0, ThisT, Ps1, Body, V, Name, Ps, Qs)) -> Ret = '$later' ; throw(E) ) )) -> true
     ;   nb_setval('$ccl_scope', S0), cpp_unmet_member(C, Qs, Ps, Name) -> Ret = '$unmet' ),
-    ( ( Ret == '$unmet' ; Ret == '$later' ) -> true ; ccl_declare(Name, fn(Ret, [param(ThisT, this)|Ps1], V)), cpp_note_defaults(Name, Ps), cpp_note_static_abi(Qs, Name) ),
+    ( ( Ret == '$unmet' ; Ret == '$later' ) -> true ; ccl_declare(Name, fn(Ret, [param(ThisT, this)|Ps1], V)), cpp_note_defaults(Name, Ps), cpp_note_static_abi(Qs, Name), cpp_note_wret(Name, C, Ret0, Ret) ),
     cpp_declare_members(Ms, C).
 cpp_declare_members([ctor(_, Qs, Ps, _, _)|Ms], C) :- memberchk(requires(_), Qs), cpp_mangle(C, C, Ps, Name), nb_getval('$ccl_scope', S0),
     catch(( cpp_plain_params(Ps, _), fail ), _, ( nb_setval('$ccl_scope', S0), cpp_unmet_member(C, Qs, Ps, Name) )), !,   % a constrained constructor whose PARAMETER TYPES do not resolve and whose clause is unmet (0.113): transform_view's iterator `__iterator(__iterator<!_Const>) requires _Const', where `__iterator<true>' over a const filter_view has no iterator type
