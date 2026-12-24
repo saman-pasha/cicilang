@@ -254,5 +254,105 @@
  "H87": {
   "s": "done",
   "why": "the two roads of a condition (ck_cond_walk/4)"
+ },
+ "H36": {
+  "s": "done",
+  "why": "the last element of a container and a map's under a constant key have keys of their own (ck_cont_op/4)"
+ },
+ "H47": {
+  "s": "done",
+  "why": "a map's element under a constant key has a key of its own, which erase lets go (ck_cont_op/4)"
+ },
+ "H74": {
+  "s": "done",
+  "why": "a push reads no element (ck_cont_after/5)"
+ },
+ "H37": {
+  "s": "done",
+  "why": "an element that a constant index names has a key of its own (ck_elem_key/2)"
+ },
+ "H38": {
+  "s": "done",
+  "why": "a record copied whole gives each member its own borrow (ck_record_copied/5)"
+ },
+ "H39": {
+  "s": "done",
+  "why": "transform, for_each, iter_swap, swap_ranges and std::ranges' copy and fill store (ck_lib_free_kind/2, ck_lib_niebloid/2)"
+ },
+ "H40": {
+  "s": "done",
+  "why": "a pointer given through a reference lands where the reference is bound (ck_expr/3 over ck_where/3)"
+ },
+ "H41": {
+  "s": "done",
+  "why": "a bound function's call operator stores nothing (ck_lib_no_store/1)"
+ },
+ "H55": {
+  "s": "done",
+  "why": "scandir's list is new memory (ck_lib_fills/4 and the closers)"
+ },
+ "H56": {
+  "s": "done",
+  "why": "glibc's functions with a pointer result, each in a table (ck_library_borrow/1, ck_lib_place_arg/3, ck_library_static/1)"
+ },
+ "H65": {
+  "s": "done",
+  "why": "the reentrant reads of the databases and argz's allocators (ck_lib_fills/4)"
+ },
+ "H66": {
+  "s": "done",
+  "why": "a borrow through a pointer to a pointer is told by its text (ck_far_note/4, ck_far_replaced/5)"
+ },
+ "H67": {
+  "s": "done",
+  "why": "the same through a record's member (ck_far_text/2)"
+ },
+ "H68": {
+  "s": "done",
+  "why": "a pointer that names one place for good is read as the place (ck_const_places/2)"
+ },
+ "H69": {
+  "s": "done",
+  "why": "the own fields of a local array's elements are own slots (ck_local_slots/4, ir_slot_drains/3)"
+ },
+ "H75": {
+  "s": "done",
+  "why": "a temporary of a type that has a drop is dropped at the end of its full expression (ccl_dt_items/2)"
+ },
+ "H76": {
+  "s": "done",
+  "why": "the same: a member read off it, its address handed (ccl_dt_addr/2, ccl_dt_path/4)"
+ },
+ "H77": {
+  "s": "done",
+  "why": "static arrays of such objects are dropped after main (ir_sdrops_note/3)"
+ },
+ "H78": {
+  "s": "done",
+  "why": "static locals of such a type (ccl_autodrop_decl/2, ir_sdrops_note/3)"
+ },
+ "H79": {
+  "s": "done",
+  "why": "a chained assignment gives the clone of the inner object (ccl_chain_value/2)"
+ },
+ "H80": {
+  "s": "done",
+  "why": "a union's own member is followed where every use is plain to see (ck_un_objects/4)"
+ },
+ "H98": {
+  "s": "done",
+  "why": "the same (ck_un_form/5)"
+ },
+ "H81": {
+  "s": "done",
+  "why": "a braced list's item that is a call's value is its new owner's (ck_owned_slots/4)"
+ },
+ "H101": {
+  "s": "done",
+  "why": "a library function of no argument that answers a pointer to a library object: the library's (ck_std_symbol/1)"
+ },
+ "H104": {
+  "s": "done",
+  "why": "a chain of library calls borrows the object it starts at; a value class's text (ck_lib_chain_root/3, ck_ref_rooted/1)"
  }
 }

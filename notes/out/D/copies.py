@@ -350,3 +350,54 @@ _N = [
 ]
 COPIES += [('D%d' % (51 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N)]
 COPIES += [('DM1', 'library/ccl_ir.pl', "( ccl_lang(c), nb_current('$ir_rec', yes) -> nb_setval('$ir_to', to(L)), ir_int_ptr_check(assigning, E, ET, T), nb_setval('$ir_to', none) ;", '( fail -> true ;', ['typename1.c'], "an assignment's place by its own typedef in an error that leaves its expression whole (the main session's)")]
+
+# ---- the round after the pause (1.6.214): the merge took the lexical stop's own walk out (D43, D46, D49), and the guards of the new rules
+COPIES = [c for c in COPIES if c[0] not in ('D43', 'D46', 'D49')]
+_Y = 'library/ccl_cpp_layout.pl'; _X = 'library/ccl_cpp.pl'; _T = 'library/ccl_cpp_template.pl'; _E = 'library/ccl_cpp_eval.pl'; _B = 'library/ccl_cpp_library.pl'
+_N = [
+ (D, "dr_read_faulty :- ( nb_current(", None, ['astdump1.c'], "-ast-dump of a file with errors says the other commands' words"),
+ (_Y, "cpp_written_bound(T0, T, T1), N = member(T1, X, W) ; N = N0 )", "N = N0 ; N = N0 )", ['latebound1.cpp'], "a member's bound that waits is kept as it is written"),
+ (_X, "cpp_late_now, cpp_rc_item(I, Js),", "cpp_rc_item(I, Js),", ['latebound1.cpp', 'latebound5.cpp'], "the classes that wait are asked before each item"),
+ (_Y, "cpp_late_out(C, Data) :- ", None, ['latebound3.cpp', 'latebound6.cpp'], "a nested class's struct that was put out"),
+ (_Y, "cpp_unfolded_bound(base(_, [S]), X) :- ", None, ['latebound3.cpp'], "an unnamed record's members among the unfolded"),
+ (_T, "cpp_type(base(Q, [S0]), base(Q, [S])) :- compound(S0), S0 =.. [K, anon, Ms0],", "cpp_type(base(Q, [S0]), base(Q, [S])) :- fail, S0 =.. [K, anon, Ms0],", ['latebound3.cpp', 'latebound4.cpp'], "a typedef's unnamed record"),
+ (_X, "cpp_item(declare(L, base(Q, [union(N, Ms)])), [declare(L, base(Q, [union(N, Ms1)]))]) :- atom(N), is_list(Ms), member(", "cpp_item(declare(L, base(Q, [union(N, Ms)])), [declare(L, base(Q, [union(N, Ms1)]))]) :- fail, is_list(Ms), member(", ['latebound2.cpp'], "a plain union's bound"),
+ (_E, "cpp_const_fold(member(id(Name), F), V) :- ", None, ['latebound1.cpp'], "a class's static constant record's member"),
+ (_E, "cpp_const_int(E, V) :- nb_getval('$cpp_in_lib', no),", "cpp_const_int(E, V) :- fail, nb_getval('$cpp_in_lib', no),", ['classconst1.cpp', 'classconst3.cpp'], "a class's object where an integral constant stands"),
+ (_T, "cpp_targ_conv(K, id(N), int(V)) :- ", None, ['classconst2.cpp'], "a class's object for a template's integer parameter"),
+ ('library/ccl_cpp_stmt.pl', "cpp_assert_object(E, E1) :- ", None, ['classconst1.cpp', 'classconst3.cpp'], "an assertion over a class's object"),
+ (_X, "( M = nested(base(_, [X])) ; M = typedef(_, [var(_, T, _)|_]), cpp_typedef_base(T, X) )", "M = nested(base(_, [X]))", ['tdnested3.cpp'], "a class that the class's typedef defines is complete"),
+ (_X, "( N0 == anon -> T = base(_, _), N1 = N ; N1 = N0 ), !, ( C0 = union(_, _)", "fail, ( N0 == anon -> T = base(_, _), N1 = N ; N1 = N0 ), !, ( C0 = union(_, _)", ['tdnested1.cpp', 'tdnested3.cpp'], "a class with a member function that the class's typedef defines"),
+ (_X, "( N0 \\== anon -> N = N0 ; T = base(_, _), atom(N1), N = N1 ), !,", "fail, !,", ['tdnested2.cpp', 'tdnested3.cpp'], "an enumeration that the class's typedef defines"),
+ (S, "( ccl_cpp, ccl_p(':'), !, ccl_bases(Env, Bs) ; { Bs = [] } ), ccl_p('{'), { ccl_gattrs_saved(GS) }", "{ Bs = [] }, ccl_p('{'), { ccl_gattrs_saved(GS) }", ['tdnested2.cpp', 'tdlink1.cpp'], "an unnamed class's base"),
+ (_B, "cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T),", "cpp_twin_core(T0, K) :- T = T0,", ['hidtd1.cpp'], "a class's typedef that hides a file's in the overloads' types"),
+ (S, "ccl_cr_behind(base(Q0, [typedef(N)]), K0, T) :- ", None, ['ovltd1.cpp'], "a parameter's typedef is its type"),
+ (S, "nb_current('$ccl_cls_frame', f(Cf)), \\+ memberchk(N, Cf), findall(T0, ccl_tab_member(", "findall(T0, ccl_tab_member(", ['declok1.cpp'], "a typedef that a base or an enclosing class hides"),
+ (S, "ccl_cr_named(Es) :- ", "ccl_cr_named(_) :- !.\nccl_cr_named(Es) :- ", ['membname1.cpp', 'tpshadow1.cpp'], "a member of its class's name"),
+ (S, "ccl_cr_ctor_data(Ms) :- ( ccl_lang(cpp),", "ccl_cr_ctor_data(Ms) :- ( fail, ccl_lang(cpp),", ['membname1.cpp'], "a data member of the name beside a constructor"),
+ (S, "ccl_dtor_result(S0, S) :- ", None, ['membname1.cpp'], "a destructor's result"),
+ (S, "ccl_cr_tparam(N, L) :- ", None, ['tpshadow1.cpp'], "a template's parameter's name for a member"),
+ (S, "ccl_cr_tps(N, L) :- ", None, ['tpshadow1.cpp'], "a template's parameter's name in its function"),
+ (S, "( ccl_prog_text, member(N1, Ns), member(NF, F0), memberchk(N1, NF) ->", "( fail, member(N1, Ns), member(NF, F0), memberchk(N1, NF) ->", ['tpshadow1.cpp'], "a nested template's parameter of the name"),
+ (S, "ccl_cr_fault(tag, td(T), N, W, ['previous definition is here']) :- ", "ccl_cr_fault(tag, td(T), N, W, ['previous definition is here']) :- fail, ", ['nesttd1.cpp'], "a nested type and a typedef of its name"),
+ (S, "ccl_td_linkage(K, L, [var(N, base(Q, [C]), _)|_]) :- ", None, ['tdlink1.cpp'], "an unnamed class that a typedef names"),
+ (S, "ccl_bb_word(L, T, W) :- ", None, ['cppbd1.cpp', 'cppbd2.cpp'], "a bound of no integer in C++"),
+ (S, "( \\+ ccl_std_at_least(14) -> W = ['size of array", "( fail -> W = ['size of array", ['cppbd3.cpp'], "its words before C++14"),
+]
+COPIES += [('D%d' % (400 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N)]
+# ... the merge's: a guard that another area's rule stands for now is out (D47 the literal left open, D76, D94, D202, D225, D299, D300), and the text of those that moved
+COPIES = [c for c in COPIES if c[0] not in ('D47', 'D76', 'D94', 'D202', 'D225', 'D299', 'D300')]
+_M = {
+ 'D36': ("; ccl_redef_seen(Old, N, _) -> ccl_refuse_on(F, L, ['static declaration of", "; fail -> ccl_refuse_on(F, L, ['static declaration of"),
+ 'D45': ("( ccl_lang(cpp) -> dr_lex_cpp_plain(Pre, none, P2), dr_lex_cpp_plain(Bf1, none, Bf2) ; P2 = Pre, Bf2 = Bf1 )", "P2 = Pre, Bf2 = Bf1"),
+ 'D61': ("ccl_chained_cmp(Op, A, B, L, S) :- ( ccl_lang(cpp) -> true ;", "ccl_chained_cmp(Op, A, B, L, S) :- ( fail -> true ;"),
+ 'D93': ("ccl_cdep_seen(Own), \\+ ccl_cdep_hidden(N, S, Ds),", "ccl_cdep_seen(Own),"),
+ 'D114': ("ir_unqual(T, UT), catch(ir_type_aka(UT, B), _, fail), !.   % its value's type, no `const' (1.6.196)", "UT = T, catch(ir_type_aka(UT, B), _, fail), !.   % its value's type, no `const' (1.6.196)"),
+ 'D141': ("memberchk(F, [say, nd, dep_other, eq_sign, noproto_args,", "memberchk(F, [say, nd, dep_other, eq_sign,"),
+ 'D180': ("L, ['expected '']''']) :- ( \\+ ccl_lang(cpp) -> true ; K == arr ), !,", "L, ['expected '']''']) :- fail, ( \\+ ccl_lang(cpp) -> true ; K == arr ), !,"),
+ 'D222': ("atom(N), memberchk(N, Fs), \\+ ccl_mf_file_call(N, B) ), !.", "atom(N), fail ), !."),
+ 'D261': ("; W = ['cannot combine with previous \\'', T0, '\\' declaration specifier'] )", "; W = none )"),
+ 'D272': ("ccl_qual_check(Qs, Ss, Scope, T0, T1) :- ccl_lang(c),", "ccl_qual_check(Qs, Ss, Scope, T0, T1) :- fail, ccl_lang(c),"),
+ 'D294': ("nb_setval('$ccl_cr_tps', []), ccl_cr_items(Is, [], File) ; true ).", "nb_setval('$ccl_cr_tps', []) ; true )."),
+}
+COPIES = [(i, f, _M[i][0], _M[i][1], x, w) if i in _M else (i, f, o, n, x, w) for i, f, o, n, x, w in COPIES]

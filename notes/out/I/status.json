@@ -1,0 +1,418 @@
+{
+ "I10": {
+  "s": "done",
+  "why": "a function that takes pointers; keyfns.c"
+ },
+ "I103": {
+  "s": "done",
+  "why": "braced lists, file scope, static objects, arrays of static storage, malloc; braces.c"
+ },
+ "I104": {
+  "s": "done",
+  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp"
+ },
+ "I105": {
+  "s": "done",
+  "why": "braced lists, file scope, static objects, arrays of static storage, malloc; braces.c"
+ },
+ "I106": {
+  "s": "done",
+  "why": "braced lists, file scope, static objects, arrays of static storage, malloc; braces.c"
+ },
+ "I107": {
+  "s": "done",
+  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+ },
+ "I108": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "I109": {
+  "s": "done",
+  "why": "numbers converted, the bitset and the optional; numbers.c"
+ },
+ "I11": {
+  "s": "stays",
+  "why": "by design: As a compound literal's comma in C; written FOO(([int; 1, 2])), which is right. The refusal's words are `could not read this item'."
+ },
+ "I110": {
+  "s": "done",
+  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+ },
+ "I111": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "I112": {
+  "s": "done",
+  "why": "cpprange.cpp; the suffix s and sv in modules.c too"
+ },
+ "I113": {
+  "s": "done",
+  "why": "the words of a call by name; I79 the joined word, I83 the range type; modules.c (emplace) and cpprange.cpp"
+ },
+ "I114": {
+  "s": "done",
+  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+ },
+ "I115": {
+  "s": "done",
+  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp"
+ },
+ "I12": {
+  "s": "stays",
+  "why": "by design: The program is refused in both; in C++ by `owner live where a call may throw, and no defer frees it', in C by the rule that the fixture proves. test/cpp holds the rule in C++'s form."
+ },
+ "I121": {
+  "s": "done",
+  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+ },
+ "I122": {
+  "s": "done",
+  "why": "braced lists, file scope, static objects, arrays of static storage, malloc; braces.c"
+ },
+ "I123": {
+  "s": "done",
+  "why": "braced lists, file scope, static objects, arrays of static storage, malloc; braces.c"
+ },
+ "I124": {
+  "s": "stays",
+  "why": "by design: The same as C++'s: twin and ours print 0 0."
+ },
+ "I125": {
+  "s": "stays",
+  "why": "by design: C++ gives no order either: ours 0 21 14 7 28, libc++ 28 21 14 7 0."
+ },
+ "I126": {
+  "s": "stays",
+  "why": "by design: Undefined in C++ too; clang++'s twin prints 2 as ours."
+ },
+ "I127": {
+  "s": "done",
+  "why": "refused by name with the way that the table has (tablerange.c); extract and an insert with a hint are there, modules.c"
+ },
+ "I128": {
+  "s": "done",
+  "why": "refused by name with the way that the table has (tablerange.c); extract and an insert with a hint are there, modules.c"
+ },
+ "I129": {
+  "s": "stale",
+  "why": "I86_hdr.c, I86_hdr2.c and I86_noguard.c build at 1.6.213, C and C++"
+ },
+ "I13": {
+  "s": "stays",
+  "why": "by design: The program is refused in both; in C++ by `owner live where a call may throw, and no defer frees it', in C by the rule that the fixture proves. test/cpp holds the rule in C++'s form."
+ },
+ "I14": {
+  "s": "stays",
+  "why": "by design: The program is refused in both; in C++ by `owner live where a call may throw, and no defer frees it', in C by the rule that the fixture proves. test/cpp holds the rule in C++'s form."
+ },
+ "I15": {
+  "s": "stays",
+  "why": "by design: The program is refused in both; in C++ by `owner live where a call may throw, and no defer frees it', in C by the rule that the fixture proves. test/cpp holds the rule in C++'s form."
+ },
+ "I16": {
+  "s": "stays",
+  "why": "by design: The C program is right; as C++ `peek(&b, 1)' may throw with b.data live. `extern \"C\"' or noexcept functions, or a function whose body cannot throw, could pass; grow, peek and set_at here have visible "
+ },
+ "I17": {
+  "s": "done",
+  "why": "a tie to a field; ties.c, tiefree.c, tieany.c, tiewrong.c"
+ },
+ "I18": {
+  "s": "done",
+  "why": "ctextmac.c, dcgback.c"
+ },
+ "I19": {
+  "s": "done",
+  "why": "ctextmac.c, dcgback.c"
+ },
+ "I20": {
+  "s": "stays",
+  "why": "by design: tick() gives 1 and 2, as a #define macro's argument is expanded where each # stands."
+ },
+ "I21": {
+  "s": "done",
+  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+ },
+ "I22": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "I23": {
+  "s": "done",
+  "why": "numbers converted, the bitset and the optional; numbers.c"
+ },
+ "I24": {
+  "s": "stays",
+  "why": "by design: C++ refuses it too: b[i] of a std::bitset is a temporary, and its address an error. Words are clear."
+ },
+ "I25": {
+  "s": "done",
+  "why": "itemval.c"
+ },
+ "I26": {
+  "s": "stays",
+  "why": "by design: C has no other operator. In C++ the program's own `box operator-(int, box)' is found and right (I26_right_cpp.cpp prints 7), so the record's last words are stale there."
+ },
+ "I27": {
+  "s": "done",
+  "why": "numbers converted, the bitset and the optional; numbers.c"
+ },
+ "I28": {
+  "s": "done",
+  "why": "a tie to a field; ties.c, tiefree.c, tieany.c, tiewrong.c"
+ },
+ "I29": {
+  "s": "done",
+  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+ },
+ "I30": {
+  "s": "stays",
+  "why": "by design: Over a NaN a <= b is 1. C++20 has no synthesized <= of a class with < alone, C++17's std::rel_ops gives these negations; ccllib's modules define both since 0.304."
+ },
+ "I31": {
+  "s": "done",
+  "why": "braced lists, file scope, static objects, arrays of static storage, malloc; braces.c"
+ },
+ "I32": {
+  "s": "done",
+  "why": "braced lists, file scope, static objects, arrays of static storage, malloc; braces.c"
+ },
+ "I33": {
+  "s": "done",
+  "why": "a value of another type at an argument and a return; places.c"
+ },
+ "I34": {
+  "s": "done",
+  "why": "a value of another type at an argument and a return; places.c"
+ },
+ "I35": {
+  "s": "done",
+  "why": "braced lists, file scope, static objects, arrays of static storage, malloc; braces.c"
+ },
+ "I36": {
+  "s": "done",
+  "why": "braced lists, file scope, static objects, arrays of static storage, malloc; braces.c"
+ },
+ "I37": {
+  "s": "done",
+  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+ },
+ "I38": {
+  "s": "done",
+  "why": "numbers converted, the bitset and the optional; numbers.c"
+ },
+ "I39": {
+  "s": "stale",
+  "why": "the triage: works at 1.6.195 already (The record is wrong: clang++ refuses `b & 5' too (`invalid operands to binary expression'), as the module's own head says. Ours: passing 'int' to parameter of i)"
+ },
+ "I4": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "I40": {
+  "s": "done",
+  "why": "numbers converted, the bitset and the optional; numbers.c"
+ },
+ "I41": {
+  "s": "done",
+  "why": "numbers converted, the bitset and the optional; numbers.c"
+ },
+ "I42": {
+  "s": "stays",
+  "why": "by design: std::bitset has no initializer_list constructor either: refused by name, `the type bitset_8 takes no literal'."
+ },
+ "I43": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "I44": {
+  "s": "done",
+  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp"
+ },
+ "I45": {
+  "s": "done",
+  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp"
+ },
+ "I46": {
+  "s": "done",
+  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp"
+ },
+ "I47": {
+  "s": "stale",
+  "why": "the triage: works at 1.6.195 already (Right since 1.6.137: each member is dropped. Its initialization by a text is I122 and I123.)"
+ },
+ "I48": {
+  "s": "stale",
+  "why": "the triage: works at 1.6.195 already (Right since 1.6.141 to 1.6.145.)"
+ },
+ "I49": {
+  "s": "done",
+  "why": "cpprange.cpp; the suffix s and sv in modules.c too"
+ },
+ "I5": {
+  "s": "done",
+  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp"
+ },
+ "I50": {
+  "s": "done",
+  "why": "cpprange.cpp; the suffix s and sv in modules.c too"
+ },
+ "I51": {
+  "s": "stale",
+  "why": "the triage: works at 1.6.195 already (clang 23's libc++ writes 0.100000 at -std=c++26 too (P2587 is not in it): the same text as ours.)"
+ },
+ "I52": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "I53": {
+  "s": "done",
+  "why": "cpprange.cpp; the suffix s and sv in modules.c too"
+ },
+ "I54": {
+  "s": "done",
+  "why": "modules.c"
+ },
+ "I55": {
+  "s": "done",
+  "why": "modules.c"
+ },
+ "I56": {
+  "s": "left",
+  "why": "not begun"
+ },
+ "I57": {
+  "s": "done",
+  "why": "a value of another type at an argument and a return; places.c"
+ },
+ "I58": {
+  "s": "done",
+  "why": "modules.c"
+ },
+ "I59": {
+  "s": "done",
+  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+ },
+ "I6": {
+  "s": "done",
+  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp"
+ },
+ "I60": {
+  "s": "done",
+  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+ },
+ "I61": {
+  "s": "done",
+  "why": "numbers converted, the bitset and the optional; numbers.c"
+ },
+ "I62": {
+  "s": "done",
+  "why": "modules.c"
+ },
+ "I63": {
+  "s": "done",
+  "why": "cpprange.cpp; the suffix s and sv in modules.c too"
+ },
+ "I64": {
+  "s": "stays",
+  "why": "by design: C++ refuses it too: std::hash<std::variant<int, pt>> has a deleted constructor. Ours names the alternative."
+ },
+ "I65": {
+  "s": "done",
+  "why": "modules.c"
+ },
+ "I66": {
+  "s": "done",
+  "why": "modules.c"
+ },
+ "I67": {
+  "s": "stale",
+  "why": "the triage: works at 1.6.195 already (Right since 1.6.143 to 1.6.153: a string, a struct that owns a name, a struct with a borrow and a const char * all print.)"
+ },
+ "I68": {
+  "s": "done",
+  "why": "modules.c"
+ },
+ "I69": {
+  "s": "stays",
+  "why": "by design: C++ refuses it too. The words are clang's of the struct's own ==, at the program's line with the note of the macro; in C++ with an operator== of the struct it is right."
+ },
+ "I7": {
+  "s": "done",
+  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp"
+ },
+ "I70": {
+  "s": "stays",
+  "why": "by design: `key(b, find(a, 2))' prints b's 8 with no word where the counts are equal; past 2^28 changes a place passes (I70_wrap.c sets mods by hand). A salt of the container's address in the 28 bits would catch"
+ },
+ "I71": {
+  "s": "done",
+  "why": "modules.c"
+ },
+ "I72": {
+  "s": "done",
+  "why": "modules.c"
+ },
+ "I73": {
+  "s": "stays",
+  "why": "by design: No probe within the caps: 2^30 slots of 8 bytes, a set<int>'s, are 8 GB. The text aborts there (table.pl:154, 203, 273)."
+ },
+ "I75": {
+  "s": "done",
+  "why": "cppinst.cpp (an array of objects that own is refused by name in a new-expression, newarray.cpp)"
+ },
+ "I76": {
+  "s": "stays",
+  "why": "by design: As C and C++ themselves: a name not declared yet is not the program's. The words (`its type macro defines no vector_int_total') are the module's; clang would say undeclared function 'total'."
+ },
+ "I77": {
+  "s": "done",
+  "why": "unknowncall.cpp"
+ },
+ "I78": {
+  "s": "done",
+  "why": "the temporaries of the instances and the literals at their places; fixture temps.c, temps_cpp.cpp"
+ },
+ "I79": {
+  "s": "done",
+  "why": "the words of a call by name; I79 the joined word, I83 the range type; modules.c (emplace) and cpprange.cpp"
+ },
+ "I8": {
+  "s": "stale",
+  "why": "the triage: works at 1.6.195 already (Right since 1.6.137, which makes a global of an instance type before main; vector and map print right in C and C++. A block's static one is I103.)"
+ },
+ "I81": {
+  "s": "done",
+  "why": "numbers converted, the bitset and the optional; numbers.c"
+ },
+ "I82": {
+  "s": "stays",
+  "why": "by design: As the language converts: char * goes to const char *, never back. The string's calls with both print right."
+ },
+ "I83": {
+  "s": "done",
+  "why": "the words of a call by name; I79 the joined word, I83 the range type; modules.c (emplace) and cpprange.cpp"
+ },
+ "I84": {
+  "s": "stays",
+  "why": "by design: `use of undeclared identifier NULL', with no hint of the header. <string.pl> gives printf by its declarations though, so a program meets it at its first NULL or EOF."
+ },
+ "I85": {
+  "s": "done",
+  "why": "ctextmac.c, dcgback.c"
+ },
+ "I86": {
+  "s": "stale",
+  "why": "the triage: works at 1.6.195 already (Over one store, the macro file changed between builds: 110, then 214 at once. Such a header is read again in its place and no cache keeps it (0.293, 0.298).)"
+ },
+ "I87": {
+  "s": "stale",
+  "why": "the triage: works at 1.6.195 already (Four readings build: a type_ macro with its typedef in NAME.pl.h, alone, beside <vector.pl>, by <...> through -I with fn_ made at first call (that one's `no own)"
+ },
+ "I9": {
+  "s": "stale",
+  "why": "the triage: works at 1.6.195 already (Right since 1.6.153 (containers of borrows), as C and as C++.)"
+ }
+}

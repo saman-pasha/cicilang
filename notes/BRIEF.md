@@ -106,7 +106,7 @@ pr.py said SAME for the final tree. If you find that an item's record is stale (
 ## SINCE THE PAUSE OF 2026-12-23 (read this part twice: it changes what stands above)
 
 - The gates and the chain ran over main's 1.6.206 to 1.6.210 (HISTORY.md, the entries of 1.6.207 to 1.6.212). They found about a hundred faults that the stages of this
-  very work had made in OLD fixtures, each mended on main, and THE TRUNK HAS MAIN'S 1.6.213 NOW (1.6.213: the numbers of that chain, and cocolog 4.8.0 and ZiguratIP 1.2.4 under every tree). Your tree has not: your first pull brings it. In a conflict main's mend of
+  very work had made in OLD fixtures, each mended on main, and THE TRUNK HAS MAIN'S 1.6.214 NOW (cocolog 4.9.0 under every tree since 10:47 UTC of 2026-12-24) (1.6.213: the numbers of that chain, and cocolog 4.8.0 and ZiguratIP 1.2.4 under every tree). Your tree has not: your first pull brings it. In a conflict main's mend of
   1.6.207 to 1.6.212 stays (grep the version in the conflict), your rule goes beside it. The version in your new comments and rules is 1.6.214.
 - main's 1.6.211 is THE OWNER'S WORD: the pass of library/ccl_alike.pl IS OFF (ccl_alike_on/0 fails) and stays off. No rule goes into that file, and nothing of yours turns it on:
   a form is made right in the reader, the desugaring, the check or the lowering itself.

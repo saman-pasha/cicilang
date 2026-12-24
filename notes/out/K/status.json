@@ -186,5 +186,25 @@
  "C5": {
   "s": "left",
   "why": "the macros are there; library/ccl_predeforder.pl to be made again by module/gen-predeforder.pl"
+ },
+ "D28": {
+  "s": "done",
+  "why": "two -arch: a run an architecture, the fat header as llvm-lipo's"
+ },
+ "G24": {
+  "s": "done",
+  "why": "the net set of extensions"
+ },
+ "G61": {
+  "s": "done",
+  "why": "the same"
+ },
+ "G62": {
+  "s": "done",
+  "why": "x86's derived macros, a feature's last flag"
+ },
+ "G63": {
+  "s": "done",
+  "why": "[no]neon's word"
  }
 }

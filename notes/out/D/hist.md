@@ -116,3 +116,17 @@
 - A CONDITIONAL'S ARM THAT CALLS WHAT NOTHING DECLARES, `return c ? ww(1) : 2;`, was `not lowered yet: type(unknown)` (`ir_arm_implicit/3`); this area's older rule of an undeclared arm is out again, since the walk of a refused statement says it.
 - A NET OF 86 LINES OF C'S EXPRESSIONS AND STATEMENTS: 74 agreed with clang 23, two were taken (a second `default` of a `_Generic`, an extern of a parameter's name), one was `not lowered yet`, the rest a word or a note; seven are mended (exprnet1.c).
 - A FALSE REFUSAL OF THIS SESSION'S OWN RULE, found by the pool of the overloads' fixtures (`varoverload.cpp`): `int T::o(int a) {...} int T::o(int a, ...) {...}` was `redefinition of 'o'`; the ellipsis is in the key now (`ccl_ool_twice/9`), and ooltypes2.cpp holds it.
+
+## The round after the pause of 2026-12-23 (1.6.214)
+
+- THE MERGE with main's 1.6.213: five files in conflict, each side's rules kept; a tag defined again gives no enumerator (1.6.204) stands beside this area's walk of a class's members.
+- A CLASS'S MEMBER BOUND BY A CONSTEXPR FUNCTION WAS LAID WITH NO ELEMENT, WITH NO WORD, in every version (found beside the forms of a bound): `constexpr int f(int a) { return a + 1; } struct L { static constexpr int k = f(4);
+  int a[k]; int b[f(2)]; };` had sizeof 0 or 36 for 76, a program that stored past the object. Every class is registered before a function is walked. `cpp_note_late/2`, `cpp_late_now/0`; latebound1 to latebound6 -- a derived class, a
+  template's instances that a class names, a nested class, a union, an unnamed record, a typedef's, a block's.
+- A CLASS'S CONSTANT OBJECT AS AN INTEGRAL CONSTANT, `constexpr C cc{}; int a[cc]; case cc: V<cc>`, was refused at every such place (`cpp_const_int/2`, `cpp_targ_conv/3`); classconst1 to classconst3.
+- VALID CLASSES THAT WERE REFUSED, found by the valid forms beside the new refusals: `typedef struct M { int a; } M; M m;` in a class (`field has incomplete type 'M'`), one with a member function, the enumerators of a class's
+  `typedef enum { e1 = 3 } E;` (`undeclared`), `struct : B { int a; } x;` (a syntax error), and a class's typedef that hides a file's of the name in an overload, `s.a(1L)` of `int a(N); int a(int);` (`ambiguous`).
+- TAKEN AND REFUSED NOW: `void a(I); void a(int);` over a typedef, a nested type and a typedef of its name, a member of its class's name, a constructor and a destructor with a result, a template's parameter's name declared again,
+  and C++'s bounds of no integer. Clang++'s default warning of an unnamed class that a typedef names and that is no C struct.
+- THE BROKEN COPIES THAT NOTHING CAUGHT: the walk of a lexical stop over the file's own text (1.6.91) ran for -ast-dump alone since the other commands go on after an error; -ast-dump says their words now and that walk is gone
+  (`dr_read_faulty/0`), D43, D46 and D49 with it.
