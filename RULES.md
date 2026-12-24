@@ -9951,8 +9951,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   file's plain struct, were refused in every version, `base_not_registered`, then `variable has incomplete type 'D'`.
   Fixture `localbase1.cpp`. (1.6.214)
 - A LOCAL CLASS IS IN THE CLASS WHOSE MEMBER FUNCTION IT IS WRITTEN IN (1.6.214; [class.local]/1,
-  [basic.lookup.unqual]/7; `'$cpp_encl'/2` noted by `cpp_local_class/6`, as a closure's is, and
-  `cpp_local_decltypes/2`): `struct A { In i; int g() { return i.w; } };`, `struct M : Re<int> { };` and its use of the
+  [basic.lookup.unqual]/7; `'$cpp_encl'/2` noted by `cpp_local_class/6`, as a closure's is): `struct A { In i; int g() { return i.w; } };`, `struct M : Re<int> { };` and its use of the
   class's enumerators, typedefs and static members in a member function of a class with a member class In and a member
   template Re, a class template's instance too, were `field has incomplete type 'In'`, `template_without_body('Re')` or
   no base. In the program's code. Fixtures `localencl1.cpp`, `localencl2.cpp`, the net `localnet1.cpp`. (1.6.214)

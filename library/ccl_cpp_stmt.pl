@@ -1216,21 +1216,15 @@ cpp_local_class(L, K, N, Bases0, Ms0, Name) :-
     cpp_add_instance_items(Its), cpp_local_key(L, LK), assertz('$cpp_localcls'(LK-class(K, N, Bases0, Ms0), Name)), cpp_trace(local_class(Name)).
 %% A LOCAL OR A NESTED CLASS'S BASE IS LOOKED UP IN THE CLASS AROUND IT, C, FIRST (1.6.214; [class.local]/1, [basic.lookup.unqual]/7): `struct L : In { int z; };' in a
 %% member function of a class with a member class In had no base of the name, or the file's; and `struct G { struct In { ... }; struct L : In { }; };' beside a file's In with
-%% constructors had the file's, with no word. `::In' is the file's
+%% constructors had the file's, with no word
 cpp_bases_in(_, [], []).
 cpp_bases_in(C, [base(A, B0)|Bs], [base(A, B)|Cs]) :- ( B0 = virtual(X) -> B = virtual(Y) ; X = B0, B = Y ),
-    ( X = scoped([global], Y1), atom(Y1), catch(cpp_class_l(Y1, _), _, fail) -> Y = Y1 ; atom(X), cpp_enclosing_type(C, X), catch(cpp_in_class(C, cpp_type(base([], [typedef(X)]), T)), _, fail), T = base(_, [typedef(Y0)]), atom(Y0) -> Y = Y0 ; Y = X ), cpp_bases_in(C, Bs, Cs).
-%% ... the class or the typedef under a type's declarators
-cpp_written_name(base(_, [typedef(X)]), X) :- !.
-cpp_written_name(T, X) :- compound(T), T =.. [K, _, E], memberchk(K, [arr, ptr, ref, rref]), cpp_written_name(E, X).
-%% ... a member type of a class by its bare name, or a member template's instance
-cpp_enclosing_type(C, X) :- atom(C), C \== none, ( X = tmpl(N, _) -> atom(N), cpp_nested_template(N, _) ; atom(X), cpp_class_typedef(C, X, _) ), !.
+    ( atom(X), catch(cpp_class_typedef(C, X, _), _, fail), catch(cpp_in_class(C, cpp_type(base([], [typedef(X)]), T)), _, fail), T = base(_, [typedef(Y0)]), atom(Y0) -> Y = Y0 ; Y = X ), cpp_bases_in(C, Bs, Cs).
 %% A MEMBER'S `decltype' TYPE IS RESOLVED WHERE THE CLASS STANDS ([class.local]/1, [dcl.type.decltype]/1; 1.6.72), before its
 %% registration, which walks in no function's scope: `struct S { decltype(lam) f; int k; };' over a local lambda `lam' was
 %% `not lowered yet: decltype_unknown', where clang++ builds it
 cpp_local_decltypes([], []).
 cpp_local_decltypes([member(T0, F, I)|Ms], [member(T, F, I)|Ns]) :- T0 = base(_, [decltype(_)]), catch(cpp_type(T0, T1), _, fail), !, T = T1, cpp_local_decltypes(Ms, Ns).
-cpp_local_decltypes([member(T0, F, I)|Ms], [member(T, F, I)|Ns]) :- nb_getval('$cpp_in_lib', no), cpp_class_ctx(C), cpp_written_name(T0, X), cpp_enclosing_type(C, X), catch(cpp_type(T0, T1), _, fail), !, T = T1, cpp_local_decltypes(Ms, Ns).   % ... and one of its enclosing class's types (1.6.214): `struct A { In i; };' was `field has incomplete type 'In''
 cpp_local_decltypes([M|Ms], [M|Ns]) :- cpp_local_decltypes(Ms, Ns).
 %% A LOCAL CLASS IS ITS PLACE'S AND ITS FUNCTION'S (0.236; [class.local], [temp.inst]): two local classes of one text in two blocks or two
 %% functions, or in two instances of one function template, are two classes -- `{ struct L {}; } { struct L {}; }' was one, their type
