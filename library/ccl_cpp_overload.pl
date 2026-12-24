@@ -196,7 +196,8 @@ cpp_default_gone(C, W) :- cpp_class(C, cls(_, Data, _, _, Defaults, _)),
     ;   \+ cpp_abstract_class(C), cpp_vbases_of(C, Vs), member(V, Vs), atom(V), ( cpp_default_fault(V, _) -> true ; cpp_dtor_fault(V, _) ) -> W = base(V)   % AN INDIRECT VIRTUAL BASE TOO ([class.default.ctor]/2, [special]/7; 1.6.62): the complete object constructs each, an abstract class none
     ;   member(member(MT, N, _), Data), atom(N), sub_atom(N, 0, 1, _, '$'), MT = base(_, [union(anon, Ns)]), is_list(Ns), cpp_union_default_gone(Ns) -> W = member(N)   % AN ANONYMOUS UNION'S VARIANT MEMBERS by a union's rules (1.6.62)
     ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ memberchk(N-_, Defaults), cpp_part_default_gone(MT, N, W0) -> W = W0
-    ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> W = member(N) ), !.
+    ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> W = member(N)
+    ;   member(K, [default, dtor]), cpp_inacc_part(C, K, Part) -> ( Part = base(_) -> W = Part ; Part = field(N), W = member(N) ) ), !.   % ... or that the class cannot reach (1.6.214)
 %% A VIRTUAL BASE OF AN ABSTRACT CLASS IS NO SUBOBJECT IT CONSTRUCTS ([special]/7, [class.default.ctor]/2; 1.6.62): the complete
 %% object's class does -- `struct B2 : virtual A2 { virtual int f() = 0; }' over `A2(int)' alone has a default constructor,
 %% which `C2() : A2(15) {}' runs; 1.6.55's rule refused it, `call to implicitly-deleted default constructor of 'B2''
@@ -253,6 +254,7 @@ cpp_dtor_fault_(C, deleted) :- '$cpp_sdecl'(C, dtor, none, delete), !.
 cpp_dtor_fault_(C, implicit) :- \+ ( '$cpp_sdecl'(C, dtor, none, K), K \== default ), cpp_class(C, cls(_, Data, _, _, _, _)),
     (   cpp_direct_bases(C, Bs), member(B, Bs), atom(B), cpp_dtor_fault(B, _) -> true
     ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_class(MT, MC), cpp_dtor_fault(MC, _)
+    ;   cpp_inacc_part(C, dtor, _)
     ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_union(MT, Ns), cpp_union_dtor_gone(Ns)   % a plain union's member, and an anonymous union's variant members (1.6.62)
     ;   member(member(MT, N, _), Data), atom(N), sub_atom(N, 0, 1, _, '$'), MT = base(_, [union(anon, Ns)]), is_list(Ns), cpp_union_dtor_gone(Ns) ), !.
 %% A VOID ARGUMENT FITS NO CONSTRUCTOR (1.6.14; [over.match.ctor]): `M a(f())', `M a{f()}' and `new M(f())' are `no matching
@@ -417,13 +419,15 @@ cpp_implicit_assign_(C, Kind, Name) :- '$cpp_implicit_assign'(C, Kind, Name), !.
 cpp_implicit_assign_(C, Kind, Name) :- cpp_class_l(C, cls(Base, Data, _, Defaults, _)), \+ cpp_written_copy_assign(C),
     \+ cpp_holds_owners(base([], [typedef(C)])),
     ( Kind == copy -> PT = ref([const], base([], [typedef(C)])) ; PT = rref([], base([], [typedef(C)])) ),
-    findall(expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), ( BN == '$none' -> cpp_empty_base_src(BC, Kind, '$src', Src) ; cpp_memberwise_base_src(C, BC, Kind, '$src', member(id('$src'), BN), Src) ) ), BStmts),   % THE BASE SUB-OBJECTS FIRST, each through its own assignment (0.135; [class.copy.assign]/12): the memberwise assignment took the class's own members alone, and a base's string was never copied
-    findall(St, ( member(member(MT, N, _), Data), N \== '$vptr', N \== anon, cpp_memberwise_assign(MT, arrow(this, N), member(id('$src'), N), Kind, St) ), MStmts), append(BStmts, MStmts, Stmts),
+    cpp_assign_stmts(C, Base, Data, Kind, Stmts),   % THE BASE SUB-OBJECTS FIRST, each through its own assignment (0.135; [class.copy.assign]/12): the memberwise assignment took the class's own members alone, and a base's string was never copied
     Ps = [param(PT, '$src')], M = method(0, [], ref([], base([], [typedef(C)])), operator('='), Ps, false, block(Stmts0)), append(Stmts, [return(0, deref(id(this)))], Stmts0),
     cpp_mangle(C, operator('='), Ps, Name),
     assertz('$cpp_implicit_assign'(C, Kind, Name)), cpp_trace(implicit_assign(C, Kind)),
     ( cpp_lib_class(C) -> Lib = yes ; Lib = no ),
     \+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, ( cpp_declare_members([M], C), cpp_member_fns([M], C, Base, Defaults, Fns) ))), cpp_add_instance_items(Fns) )).
+cpp_assign_stmts(C, Base, Data, Kind, Stmts) :-
+    findall(expr(0, assign('=', Dst, Src)), ( cpp_assign_base_slot(C, Base, BN, BC), cpp_assign_base_dst(C, BC, BN, Dst), ( BN == '$none' -> cpp_empty_base_src(BC, Kind, '$src', Src) ; cpp_memberwise_base_src(C, BC, Kind, '$src', member(id('$src'), BN), Src) ) ), BStmts),
+    findall(St, ( member(member(MT, N, _), Data), N \== '$vptr', N \== anon, cpp_memberwise_assign(MT, arrow(this, N), member(id('$src'), N), Kind, St) ), MStmts), append(BStmts, MStmts, Stmts).
 %% AN ARRAY MEMBER IS ASSIGNED ELEMENT BY ELEMENT (1.6.196; [class.copy.assign]/12: "if the member is an array, each element is
 %% assigned, in the manner appropriate to the element type"), its bytes where the element's assignment is trivial: `struct P { M arr[2]; };'
 %% copied the bytes whatever M's operator= does, and with a destructor `p = q' was `array type 'M[2]' is not assignable'
@@ -1203,14 +1207,69 @@ cpp_gone_note(K0, K, S, C) :- ( atom(C), catch(cpp_gone_notes(K, C, 6, Ns), _, f
 cpp_gone_notes(_, _, 0, []) :- !.
 cpp_gone_notes(K, C, _, [n(in(C, L), [W, ' is implicitly deleted because ''', S, ''' has a user-declared move ', X])]) :- memberchk(K-W, [copy-'copy constructor', assign-'copy assignment operator']),
     '$cpp_sdecl_line'(C, K1, P, L), memberchk(K1-X, [ctor-constructor, assign-'assignment operator']), cpp_sdecl_param(K1, P, C, rref), !, cpp_class_own_name(C, S).
-cpp_gone_notes(default, C, _, [n(class(C), ['default constructor of ''', S, ''' is implicitly deleted because all data members are const-qualified'])]) :- cpp_union_all_const(C), !, cpp_class_own_name(C, S).
-cpp_gone_notes(K, C, D, Ns) :- memberchk(K-W, [default-'default constructor', copy-'copy constructor', assign-'copy assignment operator', dtor-destructor]), cpp_class_own_name(C, S), cpp_gone_part(C, Pl, Part, T, Q), cpp_gone_why(K, Part, T, Q, Y, Next), !,
+cpp_gone_notes(K, C, D, Ns) :- cpp_gone_parts(K, C, D, Ns).
+cpp_gone_parts(default, C, _, [n(class(C), ['default constructor of ''', S, ''' is implicitly deleted because all data members are const-qualified'])]) :- cpp_union_all_const(C), !, cpp_class_own_name(C, S).
+cpp_gone_parts(K, C, D, Ns) :- cpp_special_words(K, W), cpp_class_own_name(C, S), cpp_gone_part(C, Pl, Part, T, Q), ( cpp_gone_why(K, Part, T, Q, Y, Next) ; cpp_gone_inacc(C, K, Part, T, Q, Y), Next = none ), !,
     ( Part = base(B) -> dr_class_spelled(B, BS0), cpp_scopes_off(BS0, BS), atomic_list_concat(['base class ''', BS, ''''], PS) ; Part = field(M), atomic_list_concat(['field ''', M, ''''], PS) ),
     D1 is D - 1, cpp_gone_next(Next, D1, Ns1), Ns = [n(Pl, [W, ' of ''', S, ''' is implicitly deleted because ', PS, Y])|Ns1].
 %% ... a union's variant member, an anonymous union's in its class too, whose own special member is there and not trivial ([class.default.ctor]/2.1, [class.dtor]/7.1)
-cpp_gone_notes(K, C, _, [n(member(C, M), [W, ' of ''', S, ''' is implicitly deleted because variant field ''', M, ''' has a non-trivial ', X])]) :- memberchk(K-W-X, [default-'default constructor'-'default constructor', dtor-destructor-destructor]),
-    ( catch(cpp_class(C, cls(_, Ds, _, _, _, _)), _, fail) -> true ; ccl_tag(C, Ds) ), is_list(Ds), ( member(member(base(_, [union(anon, Ns)]), _, _), Ds), is_list(Ns) ; Ns = Ds ), member(member(T, M, _), Ns), atom(M), \+ sub_atom(M, 0, 1, _, '$'), ( K == default -> cpp_variant_default_gone(T) ; cpp_variant_dtor_kept(T) ), !, cpp_class_own_name(C, S).
+cpp_gone_parts(K, C, _, [n(member(C, M), [W, ' of ''', S, ''' is implicitly deleted because variant field ''', M, ''' has a non-trivial ', X])]) :- memberchk(K-W-X, [default-'default constructor'-'default constructor', dtor-destructor-destructor]),
+    ( catch(cpp_class(C, cls(_, Ds, _, _, _, _)), _, fail) -> true ; ccl_tag(C, Ds) ), is_list(Ds), ( member(member(base(_, [union(anon, Ns)]), _, _), Ds), is_list(Ns) ; Ns = Ds ), ( Ns == Ds -> cpp_union_named(C) ; true ), member(member(T, M, _), Ns), atom(M), \+ sub_atom(M, 0, 1, _, '$'), ( K == default -> cpp_variant_default_gone(T) ; cpp_variant_dtor_kept(T) ), !, cpp_class_own_name(C, S).
+cpp_union_named(C) :- ( '$cpp_union'(C) -> true ; catch(once(ccl_resolve_type(base([], [typedef(C)]), base(_, [union(_, _)]))), _, fail) ).
+%% A PART WHOSE SPECIAL MEMBER THE CLASS CANNOT REACH (1.6.214; [class.default.ctor]/2.8, [class.copy.ctor]/10, [class.copy.assign]/7, [class.dtor]/7.2): the default
+%% constructor, the copy, the move, an assignment or the destructor of a base or a field that is private, or protected in a field, deletes the class's implicit or defaulted one, `field 'd'
+%% has an inaccessible default constructor'; the class nested in the part's and a friend class reach it. Each built, and ran the private function
+cpp_inacc(C, K, Part, P, L, A) :- atom(P), '$cpp_sacc'(P, W, Q, L, A), cpp_inacc_kind(K, W, Q, P), \+ ( A == protected, Part = base(_) ), cpp_access_scopes(C, Ss), \+ memberchk(P, Ss), \+ ( '$cpp_afriend'(P, F), F \= fn(_), cpp_friend_match(F, Ss) ), !.
+cpp_inacc_kind(default, ctors, Q, _) :- cpp_params_no_args(Q).
+cpp_inacc_kind(dtor, dtor, _, _).
+cpp_inacc_kind(copy, ctor, Q, P) :- cpp_sdecl_param(ctor, Q, P, ref).
+cpp_inacc_kind(move, ctor, Q, P) :- ( cpp_sdecl_param(ctor, Q, P, rref) -> true ; \+ cpp_sdecl(P, move_ctor, _), cpp_sdecl_param(ctor, Q, P, ref) ).
+cpp_inacc_kind(assign, assign, Q, P) :- cpp_sdecl_param(assign, Q, P, ref).
+cpp_inacc_kind(massign, assign, Q, P) :- ( cpp_sdecl_param(assign, Q, P, rref) -> true ; \+ cpp_sdecl(P, move_assign, _), cpp_sdecl_param(assign, Q, P, ref) ).
+cpp_inacc_kind(args(N), ctors, Q, _) :- cpp_arity_fits(Q, N).
+cpp_inacc_part(C, K, Part) :- '$cpp_sacc'(_, _, _, _, _), !, cpp_gone_part(C, _, Part, T, D), \+ ( K == default, D == yes ), cpp_part_class(T, P), cpp_inacc(C, K, Part, P, _, _), !.
+cpp_inacc_copies(C, K) :- member(K1, [K, dtor]), cpp_inacc_part(C, K1, _), !.
+cpp_gone_inacc(C, K0, Part, T, Q, Y) :- cpp_part_class(T, P), member(K, [K0, dtor]), \+ ( K == dtor, memberchk(K0, [assign, massign]) ), \+ ( K == default, Q == yes ), cpp_inacc(C, K, Part, P, _, _), !, cpp_special_words(K, W), atomic_list_concat([' has an inaccessible ', W], Y).
+cpp_special_words(K, W) :- memberchk(K-W, [default-'default constructor', copy-'copy constructor', assign-'copy assignment operator', dtor-destructor, move-'move constructor', massign-'move assignment operator', args(_)-constructor]).
 cpp_union_all_const(C) :- catch(once(ccl_resolve_type(base([], [typedef(C)]), base(_, [union(_, Ms)]))), _, fail), is_list(Ms), findall(T, ( member(member(T, N, _), Ms), atom(N) ), Ts), Ts \== [], forall(member(T, Ts), cpp_const_part(T)).
+%% A SPECIAL MEMBER THAT THE CLASS DEFAULTS AND WHOSE PARTS DELETE IT (1.6.214; [dcl.fct.def.default]/5, clang's warn_defaulted_method_deleted): `struct A { A() = default; const int
+%% k; };' is `explicitly defaulted default constructor is implicitly deleted [-Wdefaulted-function-deleted]' at its declaration, with the reason and `replace 'default' with
+%% 'delete'', whether it is used or not; a template's instance says none. The destructor is asked first, then each in the class's order. No such word was said
+cpp_defaulted_check(C0) :- nb_getval('$cpp_in_lib', no), ( cpp_class_item_name(C0, C) -> true ; C = C0 ), atom(C), \+ catch('$cpp_inst'(C, inst(_, _)), _, fail), \+ cpp_lib_class(C), !,
+    findall(d(O, L, K), ( cpp_defaulted_at(C, K, L), ( K == dtor -> O = 0 ; O = 1 ) ), Ds0), ( Ds0 == [] -> true ; cpp_defaulted_order(Ds0, Ds), forall(( member(d(_, L, K), Ds), catch(cpp_defaulted_gone(C, K), _, fail), catch(cpp_gone_notes(K, C, 6, Ns), _, fail) ), cpp_at_line(L, cpp_warn(defaulted(K, Ns)))) ).
+cpp_defaulted_check(_).
+cpp_defaulted_order(Ds0, Ds) :- findall(O-D, ( member(D, Ds0), arg(1, D, O) ), Ks), keysort(Ks, Ks1), findall(D, member(_-D, Ks1), Ds).
+cpp_defaulted_at(C, K, L) :- '$cpp_sdecl_line'(C, W, P, L), ( W == ctor0 -> K = default ; '$cpp_sdecl'(C, W, P, default), ( W == dtor -> K = dtor ; member(W-R-K, [ctor-ref-copy, ctor-rref-move, assign-ref-assign, assign-rref-massign]), cpp_sdecl_param(W, P, C, R) ) ).
+cpp_defaulted_gone(C, default) :- cpp_default_fault(C, implicit(_)).
+cpp_defaulted_gone(C, copy) :- \+ cpp_special_there(C, copy).
+cpp_defaulted_gone(C, move) :- \+ cpp_move_kind(C, ok).
+cpp_defaulted_gone(C, assign) :- \+ cpp_assign_special(C, copy).
+cpp_defaulted_gone(C, massign) :- \+ cpp_move_assign_kind(C, ok).
+cpp_defaulted_gone(C, dtor) :- cpp_dtor_fault(C, implicit).
+%% A SPECIAL MEMBER DEFAULTED OUT OF ITS CLASS (1.6.214; [dcl.fct.def.default]/5) is the user's own whose body is the implicit one's: `N::N() = default;' the members'
+%% initializers and an empty body, a copy and a move memberwise, a destructor's an empty body, an assignment's memberwise, and C++20's comparison of the class's members, a
+%% friend's too. One that its parts delete is `defaulting this default constructor would delete it after its first declaration' with the reason, and any other function `only special
+%% member functions may be defaulted'. Each was `not lowered yet: phase(desugaring) (function file)' and the unit built nothing
+cpp_ool_default(ctor_def(L, C0, Qs, Ps, _, default), ctor_def(L, C0, Qs, Ps1, Is, block([]))) :- !, cpp_class_item_name(C0, C), cpp_class_l(C, _), ( cpp_ool_ctor(Ps, K, Ps1, Is) -> cpp_ool_gone(L, C, K) ; cpp_ool_no_default(L, C, Ps) ).
+cpp_ool_default(dtor_def(L, C0, Qs, default), dtor_def(L, C0, Qs, block([]))) :- !, cpp_class_item_name(C0, C), cpp_class_l(C, _), cpp_ool_gone(L, C, dtor).
+cpp_ool_default(function(L, Sto, R, scoped(Path, Op), Ps, V, default), function(L, Sto, R1, scoped([C], Op), Ps1, V, Body)) :- !, ( cpp_member_path_class(Path, C) -> true ; Path = [C] ), cpp_class_l(C, cls(Base, Data, _, _, _)),
+    (   Op == operator('='), Ps = [param(T, _)], cpp_ref_kind(T, Kd) -> ( Kd == copy -> K = assign ; K = massign ), cpp_ool_gone(L, C, K), R1 = R, Ps1 = [param(T, '$src')],
+        ( '$cpp_union'(C) -> Stmts = [expr(L, call(id('__builtin_memcpy'), [id(this), addr(id('$src')), sizeof_type(base([], [typedef(C)]))]))] ; cpp_in_class(C, cpp_assign_stmts(C, Base, Data, Kd, Stmts)) ), append(Stmts, [return(L, deref(id(this)))], Ss), Body = block(Ss)
+    ;   Op = operator(O), memberchk(O, ['==', '<=>']), '$cpp_cmp_parts'(C, Bs, All) -> nb_setval('$cpp_norm_bases', Bs), cpp_in_class(C, cpp_defaulted_cmp(O, L, [], R, Ps, V, All, method(_, _, R1, _, Ps1, _, Body)))
+    ;   cpp_ool_only(L) ).
+cpp_ool_default(function(L, _, R, operator(O), Ps, V, default), I) :- !, ( O == '==', Ps = [param(T, _), param(_, _)], catch(cpp_type(T, T1), _, fail), cpp_class_of_type(T1, C), '$cpp_cmp_parts'(C, _, All) -> cpp_friend_item(method(L, [], R, operator(O), Ps, V, default), All, I) ; cpp_ool_only(L) ).
+cpp_ool_default(declaration(L, _, _, [var(_, fn(_, _, _), D)]), _) :- D == default, cpp_ool_only(L).
+cpp_ool_ctor([], default, [], []).
+cpp_ool_ctor([param(T, S0)], K, [param(T, S)], memberwise(S, K)) :- cpp_ref_kind(T, K), ( S0 == anon -> S = '$src' ; S = S0 ).
+cpp_ref_kind(ref(_, _), copy).
+cpp_ref_kind(rref(_, _), move).
+cpp_ool_only(L) :- ( ccl_std_at_least(20) -> W = 'only special member functions and comparison operators may be defaulted' ; W = 'only special member functions may be defaulted' ), cpp_refuse(L, defaulted_fn(W)).
+cpp_ool_no_default(L, C, Ps) :- cpp_params_key(Ps, K), ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps2, _, _), Ms), cpp_params_no_args(Ps2), cpp_params_key(Ps2, K) -> cpp_refuse(L, defaulted_fn('an explicitly-defaulted default constructor cannot have default arguments')) ; cpp_ool_only(L) ).
+cpp_ool_gone(L, C, K) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), catch(cpp_gone_parts(K, C, 6, Ns), _, fail), !, cpp_special_words(K, W),
+    atomic_list_concat(['defaulting this ', W, ' would delete it after its first declaration'], T), cpp_noted(defaulted_fn(T), Ns, X), cpp_refuse(L, X).
+cpp_ool_gone(_, _, _).
+%% the parts that a defaulted comparison compares, of a class that declares one with no body
+cpp_note_cmp_parts(C, Bs, Ms) :- ( nb_getval('$cpp_in_lib', no), ( member(M, Ms) ; member(friend(_, Fs), Ms), member(M, Fs) ), M = method(_, _, _, operator(O), _, _, none), memberchk(O, ['==', '<=>']) -> retractall('$cpp_cmp_parts'(C, _, _)), assertz('$cpp_cmp_parts'(C, Bs, Ms)) ; true ).
 %% the parts in their order, a field with whether the class gives it a default
 cpp_gone_part(C, base(C, B), base(B), base([], [typedef(B)]), no) :- catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B).
 cpp_gone_part(C, member(C, M), field(M), T, Q) :- ( cpp_class(C, cls(_, Ds, _, _, Df, _)) -> true ; ccl_tag(C, Ds), Df = [] ), is_list(Ds), member(member(T, M, _), Ds), atom(M), M \== anon, \+ sub_atom(M, 0, 1, _, '$'), ( ( memberchk(M-_, Df) ; memberchk(default_init(M, _), Ds) ) -> Q = yes ; Q = no ).
@@ -1222,9 +1281,14 @@ cpp_gone_why(assign, field(_), T, _, Y, none) :- \+ cpp_part_class(T, _), cpp_ty
 cpp_gone_why(default, Part, T, Q, Y, Next) :- ( Q == no ; Part = base(_) ), cpp_part_class(T, P), cpp_default_fault(P, F), !, ( F == none -> Y = ' has no default constructor', Next = none ; Y = ' has a deleted default constructor', ( F = deleted(_) -> Next = at(P, ctor0) ; Next = of(default, P) ) ).
 cpp_gone_why(copy, _, T, _, ' has a deleted copy constructor', Next) :- cpp_part_class(T, P), \+ catch(cpp_special_there(P, copy), _, fail), !, ( cpp_sdecl(P, copy_ctor, delete) -> Next = at(P, copy) ; Next = of(copy, P) ).
 cpp_gone_why(assign, _, T, _, ' has a deleted copy assignment operator', Next) :- cpp_part_class(T, P), \+ catch(cpp_assign_special(P, copy), _, fail), !, ( cpp_sdecl(P, copy_assign, delete) -> Next = at(P, assign) ; Next = of(assign, P) ).
-cpp_gone_why(K, _, T, _, ' has a deleted destructor', Next) :- K \== assign, cpp_part_class(T, P), cpp_dtor_fault(P, F), ( F == deleted -> Next = at(P, dtor) ; Next = of(dtor, P) ).
+cpp_gone_why(move, field(_), T, _, ' has a deleted move constructor', Next) :- cpp_part_class(T, P), \+ catch(cpp_special_there(P, move), _, fail), !, ( cpp_gone_line(move, P, _, _) -> Next = at(P, move) ; Next = of(move, P) ).
+cpp_gone_why(move, base(_), T, _, ' has a deleted move constructor', Next) :- cpp_gone_why(move, field(x), T, no, _, Next).
+cpp_gone_why(massign, field(_), T, _, Y, none) :- catch(once(ccl_resolve_type(T, R)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !, ir_type_aka(T, A), atomic_list_concat([' is of reference type ''', A, ''''], Y).
+cpp_gone_why(massign, field(_), T, _, Y, none) :- \+ cpp_part_class(T, _), cpp_type_const(T), !, ir_type_aka(T, A), atomic_list_concat([' is of const-qualified type ''', A, ''''], Y).
+cpp_gone_why(massign, _, T, _, ' has a deleted move assignment operator', Next) :- cpp_part_class(T, P), \+ catch(cpp_assign_special(P, move), _, fail), !, ( cpp_gone_line(massign, P, _, _) -> Next = at(P, massign) ; Next = of(massign, P) ).
+cpp_gone_why(K, _, T, _, ' has a deleted destructor', Next) :- \+ memberchk(K, [assign, massign]), cpp_part_class(T, P), cpp_dtor_fault(P, F), ( F == deleted -> Next = at(P, dtor) ; Next = of(dtor, P) ).
 cpp_gone_why(default, field(_), T, no, ' has a deleted default constructor', of(default, SN)) :- cpp_part_plain(T, SN, Cls), arg(2, Cls, Ms), ( Cls = struct(_, _) -> cpp_struct_default_gone(Ms) ; cpp_union_default_gone(Ms) ).   % a plain struct's or union's
-cpp_gone_why(K, field(_), T, _, ' has a deleted destructor', of(dtor, SN)) :- K \== assign, cpp_part_plain(T, SN, Cls), arg(2, Cls, Ms), ( Cls = struct(_, _) -> cpp_struct_dtor_gone(Ms) ; cpp_union_dtor_gone(Ms) ).
+cpp_gone_why(K, field(_), T, _, ' has a deleted destructor', of(dtor, SN)) :- \+ memberchk(K, [assign, massign]), cpp_part_plain(T, SN, Cls), arg(2, Cls, Ms), ( Cls = struct(_, _) -> cpp_struct_dtor_gone(Ms) ; cpp_union_dtor_gone(Ms) ).
 cpp_part_plain(T, SN, Cls) :- catch(cpp_object_class(T, _, _, Cls), _, fail), Cls \= class(_), arg(1, Cls, SN), atom(SN).
 cpp_gone_next(none, _, []) :- !.
 cpp_gone_next(of(K, P), D, Ns) :- ( cpp_gone_notes(K, P, D, Ns) -> true ; Ns = [] ).
@@ -1232,6 +1296,8 @@ cpp_gone_next(at(P, K), _, Ns) :- ( cpp_gone_line(K, P, L, S) -> Ns = [n(in(P, L
 cpp_gone_line(ctor0, P, L, S) :- '$cpp_del_line'(P, '$ctor', Ps, L), cpp_arity_fits(Ps, 0), !, cpp_class_bare(P, S).
 cpp_gone_line(copy, P, L, S) :- '$cpp_del_line'(P, '$ctor', [Q], L), cpp_sdecl_param(ctor, Q, P, ref), !, cpp_class_bare(P, S).
 cpp_gone_line(assign, P, L, 'operator=') :- '$cpp_del_line'(P, operator('='), [Q], L), cpp_sdecl_param(assign, Q, P, ref), !.
+cpp_gone_line(move, P, L, S) :- '$cpp_del_line'(P, '$ctor', [Q], L), cpp_sdecl_param(ctor, Q, P, rref), !, cpp_class_bare(P, S).
+cpp_gone_line(massign, P, L, 'operator=') :- '$cpp_del_line'(P, operator('='), [Q], L), cpp_sdecl_param(assign, Q, P, rref), !.
 cpp_gone_line(dtor, P, L, S) :- '$cpp_del_line'(P, '$dtor', _, L), !, cpp_class_bare(P, S0), atom_concat('~', S0, S).
 cpp_del_split(Cs, K, D, Rs) :- append(A, [cand(D, _, Ps, _, _)|B], Cs), cpp_params_key(Ps, K1), K1 == K, !, append(A, B, Rs).
 cpp_del_cands(K, N, C, D, Rs, As) :- partition(cpp_cand_viable(C, As), Rs, Vs, Ns), findall(n(P, [W]), member(cand(P, W, _, _, _), Vs), N1), cpp_cand_notes(call, C, Ns, As, N2), append(N1, N2, N3), cpp_del_note(K, N, [n(D, ['candidate function has been explicitly deleted'])|N3]).
