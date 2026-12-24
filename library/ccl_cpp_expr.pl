@@ -215,6 +215,9 @@ cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([]
     ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; Vs = [X], cpp_braced_scalar_type(T) -> cpp_expr(Ctx, call(decltype_expr(D), ['$narrow_checked'(base([], [decltype(D)]), X)]), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).   % a scalar's one item narrows not (1.6.80)
 cpp_expr(_, call(F, [init([item(_, _)])]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, ir_type_aka(T, TS), cpp_refuse_prog(scalar_paren_list(TS)).   % `C({5})' over a scalar type (1.6.196)
 cpp_expr(Ctx, braced_temp(call(F, [X])), E) :- cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_call_expr(Ctx, F, ['$narrow_checked'(T, X)], E).   % A SCALAR'S BRACED FUNCTIONAL CAST THROUGH A TYPE'S NAME, `I{d}' over `using I = int;' (1.6.80; [expr.type.conv]/2): its item narrows not, as a basic type's (1.6.79)
+%% ... AN AGGREGATE'S, `A{1}', TAKES ITS ITEMS AND ASKS NO CONSTRUCTOR (1.6.214; [dcl.init.list]/3.4): the parenthesized form's checks refused it
+cpp_expr(Ctx, braced_temp(call(F, As)), E) :- As = [_|_], nb_getval('$cpp_in_lib', no), F = id(C0), atom(C0), \+ cpp_local(C0), ( cpp_class_l(C0, _) -> catch(cpp_aggregate_class(C0), _, fail) ; catch(ccl_tag(C0, Ms), _, fail), is_list(Ms) ), !,
+    ( nb_current('$cpp_braced_agg', B0) -> true ; B0 = none ), nb_setval('$cpp_braced_agg', C0), ( catch(cpp_call_expr(Ctx, F, As, E), X, ( nb_setval('$cpp_braced_agg', B0), throw(X) )) -> nb_setval('$cpp_braced_agg', B0) ; nb_setval('$cpp_braced_agg', B0), fail ).
 cpp_expr(Ctx, braced_temp(call(F, As)), E) :- !, ( F = id(C), atom(C), As \== [], nb_getval('$cpp_in_lib', no), \+ cpp_local(C), cpp_class_l(C, _) -> cpp_unevaluated(cpp_exprs(Ctx, As, As1)), cpp_plain_ctor_check(C, As1) ; true ), cpp_call_expr(Ctx, F, As, E).   % a braced call the call road, past the parenthesized form's checks below (1.6.66)
 cpp_expr(Ctx, braced_temp(X), E) :- !, cpp_expr(Ctx, X, E).
 %% A PARENTHESIZED `T()' VALUE-INITIALIZES ([dcl.init]/9, [expr.type.conv]/2; 1.6.62): a class by its default constructor,
@@ -1590,7 +1593,13 @@ cpp_hops(X, [H|Hs], B) :- cpp_hops(member(X, H), Hs, B).
 cpp_access(P, N, [], arrow(P, N)) :- !.
 cpp_access(P, N, Hops, member(B, N)) :- cpp_hops(deref(P), Hops, B).
 %% A PLAIN STRUCT BY SEVERAL VALUES IN PARENTHESES BELOW C++20 (1.6.214; [dcl.init.general]/16.6.2, P0960): `S(1, 2)' makes no aggregate there; it was built
-cpp_call(_, id(N), As, _) :- As = [_, _|_], nb_getval('$cpp_in_lib', no), atom(N), \+ ccl_std_at_least(20), \+ cpp_local(N), \+ cpp_class_known(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_tag(N, Ms), _, fail), is_list(Ms), \+ ( member(M, Ms), M \= member(_, _, _) ), !, cpp_refuse_prog(no_matching_ctor(N)).
+%% ... and `B({1, 2})', the copy of an aggregate that the list makes (1.6.214; [over.match.copy], [dcl.init.list]/3.4), was `excess elements in scalar initializer'
+cpp_call(Ctx, id(N), [init(Is)], E) :- nb_getval('$cpp_in_lib', no), atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail), ( cpp_class_l(N, _) -> catch(cpp_aggregate_class(N), _, fail) ; catch(ccl_tag(N, Ms), _, fail), is_list(Ms), \+ ccl_is_enum_tag(Ms) ), !,
+    ( Is = [_|_], cpp_class_l(N, _), findall(V, member(item([], V), Is), Vs), length(Is, K), length(Vs, K) -> cpp_expr(Ctx, braced_temp(call(id(N), Vs)), E) ; cpp_expr(Ctx, compound_lit(base([], [typedef(N)]), init(Is)), E) ).
+cpp_call(Ctx, id(N), [init(Is)], E) :- nb_getval('$cpp_in_lib', no), atom(N), \+ cpp_local(N), cpp_class_l(N, _), \+ cpp_lib_class(N), Is = [_, _|_], findall(V, member(item([], V), Is), Vs), length(Is, K), length(Vs, K), \+ catch('$cpp_mt'(N, ctor, _, _), _, fail), cpp_class(N, cls(_, _, Ms, _, _, _)),
+    \+ ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity_fits(Ps, 1), \+ ( Ps = [P|_], cpp_rc_copies(P, N, _) ) ), member(ctor(_, _, Ps2, _, _), Ms), cpp_arity_fits(Ps2, K), !,   % ... a class's, by the constructor that the list chooses
+    cpp_expr(Ctx, braced_temp(call(id(N), Vs)), E).
+cpp_call(_, id(N), As, _) :- As = [_, _|_], nb_getval('$cpp_in_lib', no), atom(N), \+ nb_current('$cpp_braced_agg', N), \+ ccl_std_at_least(20), \+ cpp_local(N), \+ cpp_class_known(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_tag(N, Ms), _, fail), is_list(Ms), \+ ( member(M, Ms), M \= member(_, _, _) ), !, cpp_refuse_prog(no_matching_ctor(N)).
 %% calls: a method through its object, a method of this, a constructor as a temporary, a free function with its defaults
 %% `abs(u)' OF AN UNSIGNED OVER libc++'S <stdlib.h> IS AMBIGUOUS ([over.best.ics], five conversions of one rank; 1.6.196): the C library's
 %% `int abs(int)' was called, a negative of a value past INT_MAX, where clang++ refuses the program
@@ -2274,6 +2283,7 @@ cpp_scalar_kind(R) :- ( R = ptr(_, _) -> true ; R = base(_, S), ( ccl_is_integer
 %% argument's own words (cpp_member_lref_check/4). A class with a constructor is its constructors' business
 %% ... and a class's name called with one such scalar is clang++'s functional cast's words, `no matching conversion for
 %% functional-style cast from 'int' to 'K'' (1.6.59), where a declaration's are `no matching constructor' (cpp_plain_ctor_check/2)
+cpp_functional_misfit_check(C, _) :- nb_current('$cpp_braced_agg', C), !.
 cpp_functional_misfit_check(C, [A]) :- ( cpp_plain_ctors_misfit(C, [A]) -> true ; nb_getval('$cpp_in_lib', no), atom(C), cpp_class_arg_none(base([], [typedef(C)]), A, cast) ), !, cpp_arg_words(A, AS), ( dr_class_spelled(C, B) -> true ; B = C ),
     cpp_ctor_notes(call, C, [A], Ns), cpp_noted(class_cast_no_ctor(functional, AS, B), Ns, W), cpp_refuse_prog(W).
 cpp_functional_misfit_check(_, _).

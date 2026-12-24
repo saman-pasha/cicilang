@@ -197,3 +197,5 @@ abstractn|w|abstract3.cpp|
 defgone|w|defgone1.cpp|
 localwords|w|localwords1.cpp|
 localwords|w|localwords2.cpp|
+braceagg|r|braceagg1.cpp|-w
+braceagg|r|braceagg2.cpp|-w
