@@ -11516,6 +11516,48 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A RANGE THAT NAMES WHAT THE LOOP'S OWN NAME HIDES is bound before the declaration (1.6.214; [stmt.ranged]/1): `for
   (int &x : n::x)`, `for (int x : x)` and `for (auto [a, b] : a)` subscripted the loop's own name. Fixtures
   `rangehide1.cpp`, `rangehide2.cpp`. (1.6.214)
+- A SPECIAL MEMBER DEFAULTED OUT OF ITS CLASS ([dcl.fct.def.default]/5) is the program's own, whose body is the
+  implicit one's (`cpp_ool_default/2`, before `cpp_item/2`'s definitions): `N::N() = default;` the members'
+  initializers and an empty body, a copy and a move memberwise, a destructor's an empty body, an assignment's
+  memberwise (`cpp_assign_stmts/5`), and C++20's comparison of the parts that the class declared
+  (`'$cpp_cmp_parts'/3`), a friend's too. The reader gives an operator and a member so defaulted as a definition whose
+  body is the atom `default` (`ccl_fn_body_ahead//1`). One that its parts delete is `defaulting this default
+  constructor would delete it after its first declaration` with its note, and any other function `only special member
+  functions may be defaulted`. Each was `not lowered yet: phase(desugaring) (function file)`, and the unit built
+  nothing. Fixtures `ooldef1.cpp` to `ooldef6.cpp`. (1.6.214)
+- A PART WHOSE SPECIAL MEMBER THE CLASS CANNOT REACH ([class.default.ctor]/2.8, [class.copy.ctor]/10,
+  [class.copy.assign]/7, [class.dtor]/7.2; `cpp_inacc/6` over `'$cpp_sacc'/5`, each special member that is not public
+  with its line, noted with the access): a private one, or a protected one of a field, deletes the class's implicit or
+  defaulted one, `field 'd' has an inaccessible default constructor`; a class nested in the part's and a friend class
+  reach it. A constructor that the program writes says `field of type 'D' has private default constructor`, `base
+  class 'C' has private copy constructor`, by the function that its initializer chooses, and a destructor its parts'
+  (`cpp_ctor_part_inacc/6`, `cpp_dtor_parts_check/2`), a deleted one's `attempt to use a deleted function`. A global
+  of a class with a private constructor and an assignment over a private `operator=` are refused too
+  (`cpp_unreached/4`, `cpp_assign_access/3`). Each built, and the private function ran. Fixtures `inacc1.cpp` to
+  `inacc8.cpp`. (1.6.214)
+- A SPECIAL MEMBER THAT THE CLASS DEFAULTS AND WHOSE PARTS DELETE IT is clang++'s `explicitly defaulted default
+  constructor is implicitly deleted [-Wdefaulted-function-deleted]` at its declaration, used or not, with the reason
+  and `replace 'default' with 'delete'` (`cpp_defaulted_check/1`): the destructor is asked first, then each in the
+  class's order; a template's instance says none. Fixtures `defwarn1.cpp` to `defwarn4.cpp`. (1.6.214)
+- A CLASS NESTED BESIDE ANOTHER IS COMPLETE FOR IT ([basic.lookup.unqual]/7; `cpp_encl_complete/2`): `struct O {
+  struct J { int j; }; struct I { J k; int v() const; }; };` was `field has incomplete type 'J'`, in 1.6.212 too. And
+  one that is defined out of its class may hold the class, complete there: its item among the class's members is
+  marked `'$after'` (`cpp_qd_fill/5`), its own members are asked by its own names alone (`cpp_self_member/3`), and it
+  is registered once its class is (`cpp_nested_ready/1`); in the class before it, it is incomplete. Fixtures
+  `nestafter1.cpp` to `nestafter6.cpp`. (1.6.214)
+- A CLASS DECLARED BEFORE ITS DEFINITION DEFINES NOTHING THERE: `struct F; struct F { A a; };` over a class A with a
+  constructor gave F's implicit constructor twice, and the unit was no IR, `redefinition of global '@_ZN1FC2Ev'`, in
+  1.6.212 too (`cpp_item/2`'s clause of a promoted struct). Fixtures `fwdonce1.cpp`, `fwdonce2.cpp`. (1.6.214)
+- A DEFAULTED COMPARISON COMPARES EACH BASE, in their order ([class.compare.default]/6; `cpp_cmp_base_pieces/4`), a
+  friend's too, and is constexpr where it can be (/4). The first base alone was compared, one behind an empty base was
+  not, and a friend's compared none: `x == w` over two objects that differ in their second base was true, with no
+  word. Fixtures `cmpbase1.cpp`, `cmpbase2.cpp`. (1.6.214)
+- A CALL'S VALUE THAT AN OPERATOR OR A CONVERSION FUNCTION IS CALLED ON IS A TEMPORARY OF ITS FULL-EXPRESSION
+  ([class.temporary]/4; `cpp_object_held/2` in `cpp_object_arg/3`), as a named member's object is since 1.6.149:
+  `mk(5) + mk(6)`, `mk()[0]`, `-mk(3)`, `*mk()`, `mk()(3)`, `!mk()`, `mk() ? 1 : 2` over member operators and
+  conversions never destroyed the call's value, and whatever it held leaked, with no word. A condition's conversion to
+  bool and a switch's to its integer are of the condition's full-expression (`cpp_expr_or_cond/3`), so its temporaries
+  end before the branch, the body and the next pass. Fixtures `optemp1.cpp` to `optemp5.cpp`. (1.6.214)
 
 ## Templates
 
@@ -14390,6 +14432,16 @@ is in `test/cpp/run/`.
 - AN ENUMERATION'S UNDERLYING TYPE IS NO ENUMERATION (1.6.214; `ccl_enum_underlying/2`): a template's `enum E : T`
   beside another function's `typedef E T;` asked its own type for ever, and the build did not end. Fixture
   `enumcycle1.cpp`. (1.6.214)
+- AN RVALUE PREFERS `T &&` TO `const T &` AMONG TEMPLATES, WHATEVER THE RVALUE ([over.ics.rank]/3.2.3;
+  `cpp_ref_rank/2`, `cpp_own_rvalue/1`): a literal, an operator's value, a call's of a scalar or of a plain struct
+  cost no demerit, so the two tied and the more specialized `const T &` was taken: `f(3)` and `f(mk())` called it,
+  with no word, in 1.6.212 too. And a reference to an array of const elements binds a non-const one by adding const
+  (/3.2.6; `cpp_const_ref_to/2`): `b(ar)` over `const T (&)[N]` beside `T &&`. The program's code alone; a library's
+  keeps the shapes that are certain. Fixtures `refrank1.cpp` to `refrank3.cpp`. (1.6.214)
+- A CLASS'S OWN UNARY `&` ([over.unary]/1) is called by `&s`, a member's or a free one's (`cpp_addr_op_there/0`, asked
+  where the program declares one); it was the object's address, with no word. The desugaring's own addresses are the
+  objects': the place of a new-expression that it writes, `'$addr'(X)`, and the object that it hands a member
+  function. Fixtures `addrop1.cpp`, `addrop2.cpp`. (1.6.214)
 
 ## Lambdas
 
@@ -15688,6 +15740,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   folded, so what is left of it in a desugared statement is its address), and `consteval` is no part of its result's
   type (`cpp_unconsteval/2`): `int (*p)(int) = sq;` in a consteval function was refused `different return type ('int'
   vs 'int')`. Fixtures `constev2.cpp`, `constev3.cpp`, `constev6.cpp`, `constev7.cpp`. (1.6.196)
+- A CONSTANT ARRAY OF OBJECTS IS MADE AT COMPILE TIME ([dcl.constexpr]/10, [basic.start.static]/2;
+  `cpp_global_elems_const/7`), each element by its constructor in the evaluator, and is a value in a constant
+  expression: `constexpr P ps[] = {{1, 2}, {3, 4}};` over `constexpr P(int, int)` was made before main, and
+  `static_assert(ps[1].x == 3)`, a loop over it in a constexpr function and `int a[total()]` were refused. A const
+  array of more than 256 elements keeps its loop. Fixtures `constarr1.cpp`, `constarr2.cpp`. (1.6.214)
+- A GLOBAL'S INITIALIZER IS WALKED ONCE (`cpp_walked_temps/2`): `constexpr M a = M(3) ^ 4;` and `M d = M(3).tw();`
+  over `constexpr M(int)` were `no matching constructor for initialization of 'M'`, the temporaries that the first
+  walk declared declared again by a second, in 1.6.212 too. Fixtures `globtemp1.cpp`, `globtemp2.cpp`. (1.6.214)
+- GNU'S CASE RANGE IN A CONSTANT EVALUATION (`cpp_eval_case/3`): `case 3 ... 5:` was never the value's label, and
+  `sw(4)` went to the default, with no word. Fixture `caserange1.cpp`. (1.6.214)
 
 ## Object layout and the ABI
 
@@ -29521,18 +29583,21 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   the model's layout, asked of no hierarchy. (0.110, 0.117, 0.160, 0.163, 0.171, 0.172, 0.173, 0.174, 0.175, 0.176,
   0.177, 0.178, 0.235, 1.6.196).
 
-- THE LIMITS OF 0.258'S RULES, AND WHAT 1.6.214 LEAVES OF A LIBRARY'S BODY. A library class's own deleted members but a
-  copy constructor are asked in the program's code alone. An error of a library's body stops that body, where clang++
-  goes on: `std::sort` over a class with no `operator<` has one error for clang++'s twenty. A candidate that is a
-  library's template has no note, `candidate template ignored: could not match 'reverse_iterator<_Iter>' against 'S'`;
-  a string literal for a forwarded parameter is deduced a pointer, so a frame's name has `const char *` for clang++'s
-  `char[2]`; a destructor that a function's result asks is noted at the function that returns it, where clang++ names the
-  program's line; and a static assertion that fails in a library function's body, `The comparator has to be callable`,
-  has no line and neither clang++'s requirement nor its notes. A class's `C() = default` that is implicitly deleted has
-  no warning, `explicitly defaulted default constructor is implicitly deleted [-Wdefaulted-function-deleted]`. What 1.6.196 leaves of the constant expressions: a static data member's initializer in its
-  class and a bit-field's width that are no constant expressions are taken; a call of a C library function in one has
-  no note of its declaration's place, and an instance of a library's template none of its name; `strlen("abc")` by the
-  program is refused, as clang++ refuses it, in a constexpr variable alone.
+- THE LIMITS OF 0.258'S RULES, AND WHAT 1.6.214 LEAVES OF A LIBRARY'S BODY. A library class's own deleted members but
+  a copy constructor are asked in the program's code alone. An error of a library's body stops that body, where
+  clang++ goes on: `std::sort` over a class with no `operator<` has one error for clang++'s twenty. A candidate that
+  is a library's template has no note, `candidate template ignored: could not match 'reverse_iterator<_Iter>' against
+  'S'`; a string literal for a forwarded parameter is deduced a pointer, so a frame's name has `const char *` for
+  clang++'s `char[2]`; a destructor that a function's result asks is noted at the function that returns it, where
+  clang++ names the program's line; and a static assertion that fails in a library function's body, `The comparator
+  has to be callable`, has no line and neither clang++'s requirement nor its notes. The class of a default
+  constructor's warning says no note of a LOCAL class's field, a use's error over such a member has no `explicitly
+  defaulted function was implicitly deleted here`, C++17 says no `defaulted comparison operators are a C++20
+  extension`, and a constructor's several faults of access are said one a class. What 1.6.196 leaves of the constant
+  expressions: a static data member's initializer in its class and a bit-field's width that are no constant
+  expressions are taken; a call of a C library function in one has no note of its declaration's place, and an instance
+  of a library's template none of its name; `strlen("abc")` by the program is refused, as clang++ refuses it, in a
+  constexpr variable alone.
 - THE OPERANDS OF C++'S BINARY OPERATORS, WHAT 1.6.69 LEAVES (1.6.1, narrowed at 1.6.28, which asks the pairs that no
   guess makes, at 1.6.68, which asks the others over the program's own types, at 1.6.69, which asks calls,
   conditionals, operators and a namespace's names, and at 1.6.71, which asks an assignment's and a comma's value and
