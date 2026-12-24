@@ -12421,7 +12421,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   libc++ 23's `__value_visitor`, whose result is `invoke_result_t<_Visitor &&,
   decltype((std::forward<_Alts>(__alts).__value))...>`, asked a generic lambda's `auto &` parameter to take a prvalue:
   every `std::visit` over one was refused (`joinwith.cpp` over libc++ 23). A requirement's `{ E } -> C` is
-  `C<decltype((E))>` so too. `decltypemember.cpp`, `visitlambda.cpp`.
+  `C<decltype((E))>` so too. `decltypemember.cpp`, `visitlambda.cpp`. A NAME OF AN RVALUE REFERENCE IS AN LVALUE in
+  parentheses (1.6.214; [expr.prim.id.unqual]/3; `cpp_decltype_paren/2`): `decltype((o))` over `int && o` is `int &`;
+  `decltype((o)) d = o;` was refused. A member of such a type through an xvalue, `decltype((static_cast<S &&>(s).r))`,
+  is `int &&` still. Fixtures `path6.cpp`, `parenref1.cpp` of `test/c/group196/E`. (1.6.214)
 - An `auto` result comes from the first return that ONE walk finds (`cpp_first_return_in`), for methods
   (`cpp_method_ret`) and for free functions, instances and lambdas (`cpp_lambda_ret`). The locals before it are in
   scope (`cpp_declare_only`); an `if constexpr` that folds is entered only on its KEPT branch ([stmt.if]/2); nested
@@ -14355,7 +14358,10 @@ is in `test/cpp/run/`.
   `A(long)` took the explicit one, and over the explicit one alone each built; `Plain p = t;` over `Plain(Mid)` and
   `Mid(Tag)` built through two conversions, and `Plain p(e);` of a scoped enumeration, `DB y(&b);` of a base's pointer
   and `Cp c(5);` of an rvalue for an `int &` took the constructor of the count, their values wrong, with no word. Each
-  is refused in clang++'s words. Fixtures `explicitinit1.cpp`, `candnote6.cpp` to `candnote12.cpp`. (1.6.196)
+  is refused in clang++'s words. Fixtures `explicitinit1.cpp`, `candnote6.cpp` to `candnote12.cpp`. (1.6.196) `C() =
+  default;` BESIDE ANOTHER CONSTRUCTOR takes no argument and is a candidate at its line (1.6.214; `'$cpp_dflt_at'/2`):
+  it leaves the record as the implicit one, and `Cfg c;` was `no matching constructor for initialization of 'Cfg'`.
+  Fixtures `defctor1.cpp`, `defctor2.cpp`. (1.6.214)
 - THE CANDIDATES THAT A CALL OR AN INITIALIZATION DOES NOT TAKE ARE NOTES (1.6.196; [over.match]; `cpp_cand_notes/5`,
   `cpp_ctor_notes/4`, `cpp_fn_notes/3`, `cpp_member_notes/4`; the places by `dr_note_place/3`): under `no viable
   conversion`, `no matching constructor`, `no matching function` and `no matching member function` each candidate has
@@ -14414,15 +14420,17 @@ is in `test/cpp/run/`.
 - AN OVERLOAD SET'S NAME AND A FUNCTION TEMPLATE'S ARE THE FUNCTION THAT THE TARGET ASKS, AT EACH SITE (1.6.214;
   [over.over]/1, /2, [temp.deduct.funcaddr]; `cpp_overload_marker/1`, `cpp_set_value/3`, `cpp_set_vars/2`,
   `cpp_conv_to/4`): `p = g;`, `return g;`, an item of an array and of a record, a designated one, a member's
-  initializer, a static data member's definition, `new FP(g)` and a reference's `int (&r)(int) = h;` over two
-  overloads were `use of undeclared identifier 'g'`, and over a template `cannot initialize a variable of type 'int
-  (*)(int)' with an lvalue of type 'T (T)'`; a declaration's plain `= g` and an argument alone took them. A
-  namespace's set beside another scope's of the name is the namespace's (`cpp_ns_set_key/3`). Where no function fits,
-  clang++'s `address of overloaded function 'g' does not match required type 'void (char)'` with a note of each
-  candidate (`cpp_set_misfit/3`), and where nothing chooses, `reference to overloaded function could not be resolved;
-  did you mean to call it?` (`cpp_set_unresolved/2`). A template's result is of the type that its parameters gave
-  (`cpp_target_ret_same/4`): `double (*p)(int) = h;` over `T h(T)` built. Fixtures `overset1.cpp` to `overset10.cpp`.
-  (1.6.214)
+  initializer, a static data member's definition, `new FP(g)` and a reference's `int (&r)(int) = h;` over two overloads
+  were `use of undeclared identifier 'g'`, and over a template `cannot initialize a variable of type 'int (*)(int)' with
+  an lvalue of type 'T (T)'`; a declaration's plain `= g` and an argument alone took them. A namespace's set beside
+  another scope's of the name is the namespace's (`cpp_ns_set_key/3`). Where no function fits, clang++'s `address of
+  overloaded function 'g' does not match required type 'void (char)'` with a note of each candidate
+  (`cpp_set_misfit/3`), and where nothing chooses, `reference to overloaded function could not be resolved; did you mean
+  to call it?` (`cpp_set_unresolved/2`). A template's result is of the type that its parameters gave
+  (`cpp_target_ret_same/4`): `double (*p)(int) = h;` over `T h(T)` built. A class's member of the name hides the set in
+  the bodies of its members and of their lambdas (`cpp_member_hides/1`): `T g2 = f;` over a member f was refused for two
+  functions f of the file. A path to a function template from a local of its name, `int (*g)(int) = ::g;`, is the
+  template's instance. Fixtures `overset1.cpp` to `overset10.cpp`, `memberset1.cpp`, `ownset1.cpp`. (1.6.214)
 - A CANDIDATE WHOSE OWN DECLARATION NAMES A MEMBER THAT THE ARGUMENT'S TYPE HAS NOT IS NONE (1.6.214;
   [temp.deduct.general]/8; `cpp_prog_undeduced/2`, `cpp_type/2`, `cpp_rc_tmpl_why/7`): over an enumeration `template
   <class X, class = typename X::type> int h(X)` beside `int h(int)` was taken, with no word, and `typename X::type
@@ -14796,16 +14804,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   program (`'$cpp_gagg:N'`), a local array and a static local too (`cpp_note_const_array/4`). A class that a
   destructor ends, a constructor that the evaluator cannot run and a designator keep the run time's road.
   `test/c/group196/E/constobj1.cpp` to `constobj3.cpp`. (1.6.196)
-- A CONSTEXPR POINTER AND A CONSTEXPR REFERENCE ARE VALUES (1.6.196; [expr.const]/5.9 and /11;
-  `cpp_eval_ptr_const/3`): `constexpr const int *p = &z[1][1]; static_assert(*p == 4);`, `constexpr const S &r = t;
-  static_assert(r.a == 3);`, `p[1]`, `p->v`, `pe - po == 1` and `n2.next == &n1` were `not an integral constant
-  expression`. The name stands for its initializer, evaluated at each use -- a cell of the evaluator is one fold's --,
-  in the frame that declares it for a local one; a constexpr scalar's address has a cell of its value
-  (`cpp_eval_scalar_cell/3`); two pointers and a pointer and nullptr compare (`cpp_ptr_read/1`), and a pointer is a
-  truth value (`cpp_const_bool/2`). Beside them: an element of an array of arrays, `z[1][0]`, one with its braces
-  elided (`cpp_eval_elided/3`) and one of an array of characters that a string literal gives, `c1[1] == 'b'`, were no
-  constant of a static assertion. A `const` object that is not constexpr is none still, and so is a read past an
-  array's end or through a null pointer. `test/c/group196/E/constobj1.cpp`, `constobj4.cpp`. (1.6.196)
+- A CONSTEXPR POINTER AND A CONSTEXPR REFERENCE ARE VALUES (1.6.196; [expr.const]/5.9 and /11; `cpp_eval_ptr_const/3`):
+  `constexpr const int *p = &z[1][1]; static_assert(*p == 4);`, `constexpr const S &r = t; static_assert(r.a == 3);`,
+  `p[1]`, `p->v`, `pe - po == 1` and `n2.next == &n1` were `not an integral constant expression`. The name stands for
+  its initializer, evaluated at each use -- a cell of the evaluator is one fold's --, in the frame that declares it for
+  a local one; a constexpr scalar's address has a cell of its value (`cpp_eval_scalar_cell/3`), one a name, a
+  reference's too (1.6.214: `prx == px` was false); two pointers and a pointer and nullptr compare (`cpp_ptr_read/1`),
+  and a pointer is a truth value (`cpp_const_bool/2`). Beside them: an element of an array of arrays, `z[1][0]`, one
+  with its braces elided (`cpp_eval_elided/3`) and one of an array of characters that a string literal gives, `c1[1] ==
+  'b'`, were no constant of a static assertion. A `const` object that is not constexpr is none still, and so is a read
+  past an array's end or through a null pointer. `test/c/group196/E/constobj1.cpp`, `constobj4.cpp`. (1.6.196)
 - A CONSTANT WHOSE INITIALIZER IS AN OPERATOR OVER A CONSTEXPR CALL IS A CONSTANT (1.6.196; [expr.const],
   [basic.start.static]; the last clause of `cpp_init_call/1` in `cpp_fold_const_inits_/5`): `constexpr int d = g(4) +
   5; static_assert(d == 12);` was refused in every version, `static assertion expression is not an integral constant
