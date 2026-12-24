@@ -1061,7 +1061,7 @@ cpp_braced_args(N, ['$braced'(X)], [A]) :- nb_current('$cpp_class_ctx', C), atom
 cpp_braced_args(N, [I], ['$paren_list'(TX, I)]) :- nonvar(I), I = init(_), nb_getval('$cpp_in_lib', no), nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data),
     cpp_scalar_member_type(MT), \+ cpp_braced_unscalar(MT), ir_type_aka(MT, TX), !.
 cpp_braced_args(_, As, As).
-%% A BRACED MEM-INITIALIZER OF A CLASS WITH AN INITIALIZER-LIST CONSTRUCTOR ([over.match.list]/1.1, [class.base.init]/7; 1.6.201):
+%% A BRACED MEM-INITIALIZER OF A CLASS WITH AN INITIALIZER-LIST CONSTRUCTOR ([over.match.list]/1.1, [class.base.init]/7; 1.6.214):
 %% `struct A { std::vector<int> w; A() : w{3} {} };' made three zeros, clang++ one 3, `v{1, 2}' one 2, a base's `L{1, 2}' and a
 %% delegating `L{1, 2}' the constructor over the items, and a string's `s{'a', 'b'}' a count and a character. The reader marks the
 %% braces, `'$braced'(X)' of one item and `'$bracedl'(Xs)' of more, and where an initializer-list constructor of the member's, the

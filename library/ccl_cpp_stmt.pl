@@ -374,7 +374,7 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
     ;   E2 = E1 ).
 cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
 %% A SWITCH OVER A CLASS VALUE IS OVER ITS CONVERSION TO AN INTEGER OR AN ENUMERATION ([stmt.switch]/2, contextually implicitly converted;
-%% 1.6.201): `switch (c)' over a class with `operator int()' was `statement requires expression of integer type ('A' invalid)'
+%% 1.6.214): `switch (c)' over a class with `operator int()' was `statement requires expression of integer type ('A' invalid)'
 cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr(Ctx, E, E0), ( cpp_class_of_type_of(E0, SC), cpp_arith_conv_result(SC, SCT), ccl_is_integer(SCT), cpp_conv_to(E0, SCT, E1) -> true ; E1 = E0 ), cpp_stmt(Ctx, S, S1), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
 cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A2), cpp_case_bound(Ctx, B, B2), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
 cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
@@ -722,7 +722,7 @@ cpp_glvalue_arg(E) :- cpp_xvalue_object(E), !.
 cpp_glvalue_arg(E) :- cpp_arg_lvalue(E).
 cpp_cast_made(T, X1, X2) :- X2 == X1, cpp_class_of_type(T, C), cpp_own_prvalue(X1, C), !.   % ... AND A PRVALUE CAST TO ITS OWN CLASS IS THE PRVALUE (1.6.196, cpp_own_prvalue/2): `f(static_cast<R>(get(3)))' over a reference never destroyed it, with no word, in every version
 cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = stmt_expr(_), cpp_class_of_type(T, _).   % a cast to a class that MADE its prvalue is that prvalue, which the elisions see (0.201)
-%% THE CONVERSION FUNCTION OF THE OBJECT'S OWN CONST AND VALUE CATEGORY ([over.match.conv]/1, [over.match.funcs]/4; 1.6.201): `operator
+%% THE CONVERSION FUNCTION OF THE OBJECT'S OWN CONST AND VALUE CATEGORY ([over.match.conv]/1, [over.match.funcs]/4; 1.6.214): `operator
 %% int() const' beside `operator int()' is another function -- of one symbol, `invalid redefinition of function '_ZN1AcviEv'' --, and a
 %% const object, or a `const int *' beside an `int *', took the first declared. Of those whose result is the target itself, then of
 %% those that fit it, one whose const is the object's comes first; a member that the object's const does not let run is none
@@ -1269,7 +1269,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), compound(
     ( cpp_self_calls(I, Ctx, N), catch(cpp_self_walk(I, Ctx, N, I1), error(not_lowered(_), _), fail) -> true ; cpp_self_init(I, Ctx, N, I1), I1 \== I ), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), ( cpp_ref_place(Ctx, I, I1) ; cpp_ref_braced(T, I, I1) ), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `int &w = n::v;' (1.6.194): the object by its own name
 %% ... A LIST TO A REFERENCE TO AN initializer_list, `const std::initializer_list<int> &l = {1, 2};' and `auto &&l = {1, 2};' ([dcl.type.auto.deduct]/4;
-%% 1.6.201): the list is a local of its own, whose backing array lives as long
+%% 1.6.214): the list is a local of its own, whose backing array lives as long
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, init(Items))|Vs], Pieces) :- Sto \== static, Sto \== extern, atom(N), nonvar(T), Items = [item(_, E0)|_], E0 \= init(_), ( T = ref(_, X) -> Ref = id(LN) ; T = rref(_, X), Ref = move(id(LN)) ),
     ( X = base(_, [auto]) -> LT = base([], [auto]) ; cpp_il_written(X), LT = X ), !, ccl_gensym('$ill', LN),
     cpp_decl_pieces(Ctx, L, Sto, LT, [var(LN, LT, init(Items))], P0), cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, Ref)|Vs], P1), append(P0, P1, Pieces).
@@ -1568,7 +1568,7 @@ cpp_self_global(id(N0), N, global_fn(N)) :- N0 == N, !.
 cpp_self_global(X, N, Y) :- compound(X), !, X =.. [F|As], findall(B, ( member(A, As), cpp_self_global(A, N, B) ), Bs), Y =.. [F|Bs].
 cpp_self_global(X, _, X).
 %% a declaration's written type that names `std::initializer_list' (0.206): its template-id, or an instance's name, the `auto' road's
-%% A REFERENCE BOUND TO A BRACED LIST ([dcl.init.list]/3.9, /3.10; 1.6.201): a list of one item whose type is the referent's or a class
+%% A REFERENCE BOUND TO A BRACED LIST ([dcl.init.list]/3.9, /3.10; 1.6.214): a list of one item whose type is the referent's or a class
 %% derived from it is that item; any other is a temporary of the referent, list-initialized, as `T{items}' is: `const L &r = {5};' over a
 %% class with an initializer-list constructor called the one over an int, `const K &k = {1, 2};' was `not lowered yet: expr(init(...))', and at
 %% file scope and of a static the item was bound as the object, `integer/byte constant must have integer/byte type'
@@ -2383,7 +2383,7 @@ cpp_plain_struct_param(PT0, ST) :- cpp_param_ref(PT0, PT), cpp_param_takes_(PT, 
 %% locals at its entry -- and the list object through the class's own two-argument constructor over it (private in
 %% libc++, `initializer_list(const _Ep *, size_t)'; access is not checked here). `s.insert({5, 2, 9})',
 %% `std::vector<int> v = {7, 4, 7}', `std::set<int> s = {1, 2, 3}'. The items are desugared as any argument is.
-%% ... OUTSIDE A STATEMENT WALK A LIST OF OBJECTS WAITS FOR ONE (1.6.201), `compound_lit(initializer_list<ET>, init('$il'(ET, Items)))', which
+%% ... OUTSIDE A STATEMENT WALK A LIST OF OBJECTS WAITS FOR ONE (1.6.214), `compound_lit(initializer_list<ET>, init('$il'(ET, Items)))', which
 %% cpp_expr/3 builds: a constructor's prologue is written before its body is walked, and there the backing array of a default member
 %% initializer's `std::vector<S> v{1, 2};' was an array of default-made objects, `no matching constructor for initialization of 'S''
 cpp_init_list(ET, Items, IL) :- cpp_elem_class(ET, EC), ( cpp_has_ctors(EC) ; cpp_dtor(EC, _) ), ccl_global('$cpp_temps', Ts, none), \+ is_list(Ts), !,
@@ -2429,7 +2429,7 @@ cpp_il_item(_, E, E).
 %% and the string came out empty. An item the inference cannot type, or a braced one, is let through as before.
 cpp_il_ctor_for(C, Items, ET) :- cpp_il_ctor(C, ET),
     \+ ( cpp_arith_elem(ET), member(item(_, E), Items), E \= init(_), cpp_arg_type(E, AT), AT \== unknown, cpp_arg_fit(ET, E, 0) ), \+ cpp_il_item_misfits(ET, Items).   % only an ARITHMETIC element type refuses: a class one converts its items (`Names{"x", "yy"}' over `initializer_list<std::string>')
-%% ... and of a CLASS element, an item that no constructor of the element takes (1.6.201; [over.match.list]/1.1: a list constructor that is
+%% ... and of a CLASS element, an item that no constructor of the element takes (1.6.214; [over.match.list]/1.1: a list constructor that is
 %% not viable gives way to the others, over the items): a list itself, `D(std::initializer_list<S> l) : V{l}', whose l was read as one S,
 %% `member_not_constructed('S', 1)', and a braced item of a length that none has, `V v{{1, 2}};' over `S(int)', V's list in braces of
 %% its own, `no matching constructor for initialization of 'S''

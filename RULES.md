@@ -12534,7 +12534,7 @@ is in `test/cpp/run/`.
   optional's four `__get()`. (0.79, 0.81, 0.82)
 - A member of a const object is const ([dcl.type.cv]; `cpp_obj_const/2`); a reference member keeps its referent's own
   constness (`cpp_member_own_const/3`). Why: `unordered_map::begin() const` took the non-const `begin`. (0.81)
-- THE operator() OF AN OBJECT THAT A MEMBER, AN ELEMENT OR A CAPTURE IS (1.6.196; [over.call.object]/1,
+- THE operator() OF AN OBJECT THAT A MEMBER, AN ELEMENT OR A CAPTURE IS (1.6.214; [over.call.object]/1,
   [over.match.funcs]/4, [expr.prim.this]/2; `cpp_op_call/6`, `cpp_op_call_method/5`, `cpp_this_quals/2`,
   `cpp_member_is_ref/2`, `cpp_array_place/1`): the object of `h.f()`, `p->f()`, `f()` in a member function, `a[i]()` and
   `(*p)()` chooses among its class's `operator()`s by its own const, volatile and value category, as a named object's
@@ -12548,8 +12548,8 @@ is in `test/cpp/run/`.
   `[this] { k = 5; }` there was built, which is `cannot assign to non-static data member within const member function
   'l'` now, `[*this] { k = 5; }` `read-only variable is not assignable` (`cpp_const_assign/2`, `cpp_captured_path/3`). A
   library's body keeps the choice by the arguments where no candidate fits its const. `test/c/group196/H/objcall1.cpp`
-  to `objcall5.cpp`. (1.6.196)
-- THE CONVERSION FUNCTION OF THE OBJECT'S OWN CONST (1.6.201; [over.match.conv]/1, [over.match.funcs]/4,
+  to `objcall5.cpp`. (1.6.214)
+- THE CONVERSION FUNCTION OF THE OBJECT'S OWN CONST (1.6.214; [over.match.conv]/1, [over.match.funcs]/4,
   [stmt.switch]/2, [over.built]/12; `cpp_conv_twin/2`, `cpp_conv_op/6`, `cpp_mangle_q/5`, `cpp_builtin_via_conv/4`):
   `operator int() const` beside `operator int()` is a function of its own, `_ZNK1AcviEv` beside `_ZN1AcviEv` -- the two
   had one symbol, `invalid redefinition of function` --, and a const object, or a `const int *` beside an `int *`, took
@@ -12557,8 +12557,8 @@ is in `test/cpp/run/`.
   object's comes first, and a member that the object's const does not let run is none. A `switch` over a class value is
   over its conversion to an integer or an enumeration, which was `statement requires expression of integer type`, and
   the built-in subscript converts its index and its pointer, which was `no_operator([])`.
-  `test/c/group196/H/convtwin1.cpp` to `convtwin3.cpp`. (1.6.201)
-- THE PROGRAM'S CONST IN A LIBRARY'S TEMPLATE (1.6.201; [dcl.typedef]/1, [basic.type.qualifier]/5; `cpp_const_td/1`,
+  `test/c/group196/H/convtwin1.cpp` to `convtwin3.cpp`. (1.6.214)
+- THE PROGRAM'S CONST IN A LIBRARY'S TEMPLATE (1.6.214; [dcl.typedef]/1, [basic.type.qualifier]/5; `cpp_const_td/1`,
   `cpp_note_const_td/2`, `cpp_const_td_open/2`, `cpp_shape_const/2`): over `typedef const F CF;` `std::invoke(cf)`,
   `std::ref(cf)()`, `std::apply(cf, ...)`, a pair's `p.first` and `std::bind(cf)()` called F's `operator()` that is not
   const, and `std::begin(v)` over `typedef const std::vector<int> CV;` gave an iterator, each with no word: the const of
@@ -12567,8 +12567,8 @@ is in `test/cpp/run/`.
   in their classes' words. AND A CALL OF A FUNCTION TEMPLATE IS REMEMBERED WITH ITS ARGUMENT'S OBJECT'S CONST: `int a()
   const { return ap(f); } int b() { return ap(f); }` over `template <class X> int ap(X &x) { return x(); }` made
   `ap<const F>` for both, `2 2` where clang++ answers `2 1`, since the candidates of a call of the same words were kept
-  by the member's own type. `test/c/group196/H/tdconstlib1.cpp` to `tdconstlib4.cpp`, `shapeconst.cpp`. (1.6.201)
-- A BRACED MEM-INITIALIZER, AND A REFERENCE BOUND TO A BRACED LIST (1.6.201; [over.match.list]/1.1, [class.base.init]/7,
+  by the member's own type. `test/c/group196/H/tdconstlib1.cpp` to `tdconstlib4.cpp`, `shapeconst.cpp`. (1.6.214)
+- A BRACED MEM-INITIALIZER, AND A REFERENCE BOUND TO A BRACED LIST (1.6.214; [over.match.list]/1.1, [class.base.init]/7,
   [dcl.init.list]/3.9, /3.10; `cpp_braced_args/3`, `cpp_il_inits/3`, `cpp_il_ctor_for/3`, `cpp_ref_braced/3`): `struct A
   { std::vector<int> w; A() : w{3} {} };` made three zeros where clang++ makes one 3, and `v{1, 2}` one 2, a base's and
   a delegating `L{1, 2}` too. The reader marks the braces, `'$braced'(X)` of one item and `'$bracedl'(Xs)` of more, and
@@ -12579,7 +12579,7 @@ is in `test/cpp/run/`.
   initialization of 'S'`. A reference to a list of one item of its own type is that item, and any other is a temporary
   of the referent: `const L &r = {5};` over a class with an initializer-list constructor called the one over an int, and
   `const K &k = {1, 2};` was refused; a non-const lvalue reference is clang++'s error. `test/c/group196/H/memlist1.cpp`
-  to `memlist3.cpp`, `reflist1.cpp`, `reflist2.cpp`, `reflist_bad1.cpp`, `reflist_bad2.cpp`. (1.6.201)
+  to `memlist3.cpp`, `reflist1.cpp`, `reflist2.cpp`, `reflist_bad1.cpp`, `reflist_bad2.cpp`. (1.6.214)
 - A non-const member is no candidate on a const object ([over.match.funcs]/5; `cpp_const_viable/1` in `cpp_method`): a
   static member, one with an explicit object parameter and a closure's `operator()` (const unless `mutable`, which
   is not marked) excepted. Why: it was only scored lower, so `range<const transform_view<filter_view<...>>>` held
@@ -18282,7 +18282,7 @@ in the first topic (The ccllib gate).
   `for (; 0;)` are walked as any loop. `test/c/run/loopjoins.c`, as C and as C++; refused,
   `test/c/safe/loop_break_refine.c` (a break, which leaves with what it holds), `do_once_twice.c` (a do-while(0) that
   frees, and a free after it), `do_cond_leak.c` (new memory that a do-while's end holds). (1.6.18)
-- THE TWO ROADS OF A CONDITION (1.6.201; C17 6.5.13/4, 6.5.14/4, 6.5.15/4; `ck_cond_walk/4`, `ck_cond_next/4`,
+- THE TWO ROADS OF A CONDITION (1.6.214; C17 6.5.13/4, 6.5.14/4, 6.5.15/4; `ck_cond_walk/4`, `ck_cond_next/4`,
   `ck_expr_ends/1`, `ck_refine_logical/4`, `ck_loop_cond/3`, `ck_loop_join/3`): the right operand of an `&&` is walked
   where the left one held, and of an `||` where it did not; a road whose expression does not return ends there; and what
   leaves the operator is each road's own state. `q && (free(q), 1);` and `p != NULL || (die(1), 0);` were joined with no
@@ -18290,7 +18290,7 @@ in the first topic (The ccllib gate).
   memory live in the branch that no path reaches. A loop keeps the two roads of its condition apart from pass to pass,
   so `while (n < 3 && (l = strdup("a")) != NULL) { free(l); }` is taken: the freed l of the road that ends the loop was
   joined with the new one of the next pass, `use after free`. `test/c/group196/H/cond1.c`; refused, `cond_bad1.c` to
-  `cond_bad4.c`. (1.6.201)
+  `cond_bad4.c`. (1.6.214)
 - A LOOP'S BODY IS WALKED AGAIN WHILE A PASS CHANGES WHAT THE NEXT ONE FINDS (1.6.19; `ck_loop_passes/8`,
   `ck_do_passes/8`, `ck_loop_pass/6`, `ck_loop_more/2`): the next pass starts from the join of the last one's start and
   its end -- the body's end and its continues, through the step; a `do`'s where its condition holds --, and the passes
@@ -18310,7 +18310,7 @@ in the first topic (The ccllib gate).
   LOOP WHOSE STATE DOES NOT SETTLE IN EIGHT PASSES is refused by name at its line, `not lowered yet:
   loop_state_unsettled`: the cap is the walk's bound, and of the compile gate's 412 fixtures, 82 loops take a second
   pass, 5 of them a third and none a fourth. A SETJMP THAT A LATER PASS REACHES AGAIN REPLACES ITS NOTE
-  (`ck_sj_sets/4`): the path's `$sj` key holds the last setjmp of each buffer (since 1.6.196; below), so a jump of a
+  (`ck_sj_sets/4`): the path's `$sj` key holds the last setjmp of each buffer (since 1.6.214; below), so a jump of a
   later pass is held to the earlier pass's while the jump comes before the setjmp, and to its own pass's after it. A
   pass was walked once from the entry, so what it left to the next was never asked: `char *p = NULL; for (int i = 0; i <
   3; i++) p = malloc(4); free(p);` leaked in the second pass and was taken; `b = a; a = malloc(4);` in a loop over two
@@ -18354,7 +18354,7 @@ in the first topic (The ccllib gate).
   function in its class and a static one defined after it, a `[[noreturn]]` function that throws, caught);
   `test/c/safe/noreturn_ptr.c`; `test/c/run/noreturnswitch.c`, as C++ too, and `test/c/safe/noreturn_cond_arm.c`
   (1.6.128). (1.6.15, 1.6.17, 1.6.128)
-- A CALL THROUGH A POINTER THAT HOLDS ONE FUNCTION FOR GOOD IS A CALL OF THAT FUNCTION (1.6.196; C17 6.5.2.2/1, 6.7.3/6;
+- A CALL THROUGH A POINTER THAT HOLDS ONE FUNCTION FOR GOOD IS A CALL OF THAT FUNCTION (1.6.214; C17 6.5.2.2/1, 6.7.3/6;
   `ck_const_callees/2`, `ck_const_callee/5`, `ck_fn_named/2`, `ck_only_called/2`, `ck_cc_units/3`): a pointer
   initialized by a function's name that is const, at file scope or in a block, or that is a block's or a static one and
   that the unit names nowhere but as the callee of a call, `p(x)` or `(*p)(x)`; a volatile one never. The check reads
@@ -18367,23 +18367,23 @@ in the first topic (The ccllib gate).
   initializer the lowering takes (`ir_gconst/3`; `global_init(scoped(...))` until then). `test/c/group196/H/fnptr1.c`,
   `fnptr2.c`, and refused `fnptr_bad1.c` to `fnptr_bad7.c`: a pointer given a second function, at file scope and in a
   block, one freed through twice, one whose address is taken, one that hides a function of its name, and a parameter and
-  a volatile one. (1.6.196)
-- A FUNCTION WHOSE BODY RETURNS NEVER IS A FUNCTION THAT DOES NOT RETURN (1.6.17, 1.6.196; `ck_noreturn_fns/1`,
+  a volatile one. (1.6.214)
+- A FUNCTION WHOSE BODY RETURNS NEVER IS A FUNCTION THAT DOES NOT RETURN (1.6.17, 1.6.214; `ck_noreturn_fns/1`,
   `ck_never/1`, `ck_reach/6`, `ck_free_jump/2`): before the walk, a function of the units no path of whose body reaches
-  a `return` or the body's end is noted, a library header's too (1.6.196; in C++ its `static inline void die(int c) {
+  a `return` or the body's end is noted, a library header's too (1.6.214; in C++ its `static inline void die(int c) {
   exit(c); }` was a call that goes on) (`'$ck_noreturn_fns'`), and a call of it ends its path as a declared one's does
   (`ck_noreturn_call/1`). The lowering ends no block after such a call, as clang's does not. Until 1.6.17 the check read
   no body: `static void die(int c) { exit(c); }` was a call that goes on, and new memory live after `die(9);` was
-  refused, `plain pointer not consumed`. THE PATHS ARE FOLLOWED THROUGH THE STATEMENTS (1.6.196; `ck_reach_body/2`,
+  refused, `plain pointer not consumed`. THE PATHS ARE FOLLOWED THROUGH THE STATEMENTS (1.6.214; `ck_reach_body/2`,
   `ck_reach_rounds/3`): each statement is walked with whether a path reaches it, and says whether one reaches its end,
   with the breaks, the continues, the gotos and the returns that a path reaches. A label is reached where a goto to it
   is, which the walk asks again until no goto is new (the address of a label, and an `asm goto`'s, reach it too); a
   switch's label wherever the switch is reached, at any depth (C17 6.8.4.2/2), and the switch's end where it has no
   `default`; a handler wherever its try is; a loop's end where its condition may fail or a break is reached. Until
-  1.6.196 a rule over the body's last statements asked it, and a function that ends through a goto to a label, a loop
+  1.6.214 a rule over the body's last statements asked it, and a function that ends through a goto to a label, a loop
   written by hand (`again: if (n-- == 0) exit(3); goto again;`), a try whose handlers end so too, a switch with a label
   in an inner block, and `exit(c); return 0;`, whose return no path reaches, were calls that go on. A RECURSION THAT NO
-  PATH PAST IT RETURNS FROM RETURNS NEVER (1.6.196; `'$ck_may_return'`, `ck_noreturn_rounds/2`, `ck_ending_callees/3`):
+  PATH PAST IT RETURNS FROM RETURNS NEVER (1.6.214; `'$ck_may_return'`, `ck_noreturn_rounds/2`, `ck_ending_callees/3`):
   the functions that may return are found first, the least set of them -- a function whose return or end a path reaches
   with the calls of the others not yet in the set ending their paths --, and what is left returns never: `static void
   run(int n) { if (n == 0) exit(3); run(n - 1); }`, and a ring of two. A weak definition is none, since another may take
@@ -18392,7 +18392,7 @@ in the first topic (The ccllib gate).
   `noreturn3.cpp`; refused, `test/c/safe/noreturn_partial.c`, `noreturn_value.c`, `noreturn_switch.c` (a switch with no
   default), `noreturn_switch_break.c`, `noreturn_switch_falls.c`, `noreturn_loopbreak.c` (a `while` and a `for`),
   `noreturn_goto.c`, `noreturn_dobreak.c` (two `do`s), `noreturn_docontinue.c`, `noreturn_asmgoto.c`, and
-  `test/c/group196/H/noreturn_bad1.c` to `noreturn_bad4.c`. (1.6.17, 1.6.128, 1.6.196)
+  `test/c/group196/H/noreturn_bad1.c` to `noreturn_bad4.c`. (1.6.17, 1.6.128, 1.6.214)
 - A THROW ENDS ITS PATH (1.6.17; `ck_noreturn_call/1`): `throw x;` -- the desugaring's block that ends in the throw --
   and `throw;`; the walk goes on in a handler, from the try's notes (`ck_try_note/1`), and the throw point's unwinding
   asks what is live as before (the defer rule). The path went on after the throw: a `[[noreturn]]` function that throws
@@ -18415,7 +18415,7 @@ in the first topic (The ccllib gate).
 - A LONGJMP IS FOLLOWED (1.6.17; C17 7.13.1.1, 7.13.2.1/3; [csetjmp.syn]/4; `ck_jump_call/4`, `ck_jump_point/3`,
   `ck_jump_to/5`, `ck_jump_same/4`, `ck_jump_out/2`): a call of `setjmp` (glibc's macro is `_setjmp`) or `sigsetjmp`
   (`__sigsetjmp`) notes its buffer (`ck_env_key/3`, below), the state there and the depth of its frames
-  (`'$ck_setjmps'`, reset at each walk of a body). WHICH SETJMPS A JUMP MAY LAND IN IS THE PATH'S (1.6.196; 7.13.2.1/2:
+  (`'$ck_setjmps'`, reset at each walk of a body). WHICH SETJMPS A JUMP MAY LAND IN IS THE PATH'S (1.6.214; 7.13.2.1/2:
   the most recent invocation of setjmp with the buffer; `ck_sj_sets/4`, `ck_sj_merge/3`): the key `$sj` of the
   function's first frame holds `sj(Live, Written)`, a buffer and the number of its last setjmp on each path that joins
   here, and each key that a path gave a value since a setjmp (below). A setjmp of the buffer ends the earlier one, two
@@ -18448,8 +18448,8 @@ in the first topic (The ccllib gate).
   7.13.1.1/4; `ck_switch_entry/6`, `ck_label_entry/3`, `ck_case_zero/1` in the switch's walk): `case 0` is the first
   return's, each other label and a value that no label takes a jump's, and the walk starts dead before the first label;
   with no `case 0` each label of another number is a jump's road all the same, and `default`, or no label, takes both
-  (1.6.196: `switch (setjmp(env)) { case 1: free(buf); return 0; default: break; }`). THE VALUE MAY STAND IN A LOCAL
-  that the setjmp's result is the one write of, and a test tells the two returns apart by what it says of zero (1.6.196;
+  (1.6.214: `switch (setjmp(env)) { case 1: free(buf); return 0; default: break; }`). THE VALUE MAY STAND IN A LOCAL
+  that the setjmp's result is the one write of, and a test tells the two returns apart by what it says of zero (1.6.214;
   `ck_setjmp_value/2`, `ck_setjmp_test/4`, `ck_sj_side/3`, `ck_sj_road/4`): `volatile int r = setjmp(env); if (r != 0) {
   free(buf); return 0; }` and `if ((r = setjmp(env)) != 0)`, which clang takes and glibc defines outside 7.13.1.1/4's
   contexts too; `r == 2` is a jump's road where it holds, and either's where it fails, and a key that the path gave a
@@ -18458,20 +18458,20 @@ in the first topic (The ccllib gate).
   before the jump is a use after free (`lj_handler_twice.c`); a pointer that is not volatile and was given memory since
   the setjmp is refused as before (`lj_unsplit_overwrite.c`). A typedef's own `volatile` is the local's
   (`ck_volatile_local/1`), and a member of a volatile record and a volatile member of a record are volatile too
-  (1.6.196; C17 6.5.2.3/3; `ck_volatile_path/2`), where an own field that a jump's handler frees was
+  (1.6.214; C17 6.5.2.3/3; `ck_volatile_path/2`), where an own field that a jump's handler frees was
   `changed_across_setjmp`. `test/c/run/ljvolatile.c`, as C++ too, holds the three programs that were refusals until
   1.6.126 (`lj_volatile.c`, `lj_volatile_held.c`, `lj_volatile_typedef.c`); `test/c/run/ljswitch.c`, as C++ too, and
   refused, `test/c/safe/lj_switch_handler_leak.c`, `lj_switch_handler_twice.c`, `lj_switch_miss_leak.c` (1.6.129);
   `test/c/group196/H/longjmp1.c`, `longjmp3.c` and `longjmp4.cpp`, and refused `longjmp_bad1.c`, `longjmp_bad8.c`,
-  `longjmp_bad11.c` and `longjmp_bad13.c` (1.6.196). (1.6.17, 1.6.19, 1.6.20, 1.6.126, 1.6.129, 1.6.196)
-- A KEY GIVEN A VALUE SINCE A SETJMP (1.6.17, 1.6.196; C17 7.13.2.1/3: its value after the jump is not known;
+  `longjmp_bad11.c` and `longjmp_bad13.c` (1.6.214). (1.6.17, 1.6.19, 1.6.20, 1.6.126, 1.6.129, 1.6.214)
+- A KEY GIVEN A VALUE SINCE A SETJMP (1.6.17, 1.6.214; C17 7.13.2.1/3: its value after the jump is not known;
   `ck_sj_write/3`, `ck_sj_walk/3`, `ck_written_since/2`): a local's path that an assignment or a step gives a value
   while a setjmp is live on the path is noted in the path's `$sj` key with each such setjmp's number, once the walk of
   the assignment is done, so that a call of its right side that jumps comes before it. The note goes where the path goes
-  (1.6.196): a branch's write is no other branch's, a path that returns, breaks, continues or leaves by a goto takes its
+  (1.6.214): a branch's write is no other branch's, a path that returns, breaks, continues or leaves by a goto takes its
   writes with it, in C++ too, and a loop's next pass and a backward goto's label bring what the last pass wrote --
   `again: if (setjmp(e)) ...; if (n) longjmp(e, 1); p = malloc(8); n--; goto again;`, a write after the jump in the
-  goto's cycle, was taken. Until 1.6.196 the notes stood in the walk's order, with a loop's writes noted at its entry
+  goto's cycle, was taken. Until 1.6.214 the notes stood in the walk's order, with a loop's writes noted at its entry
   and a dead block's taken back, and `if (c) { free(p); p = malloc(8); } else longjmp(e, 1);` was refused for the other
   branch's write. A write through a pointer is no local's value, and a pointer that holds no memory that the check
   follows -- a null, a plain value -- is no key, and a write to it changes nothing that the check follows. A jump
@@ -18482,8 +18482,8 @@ in the first topic (The ccllib gate).
   `test/cpp/lj_throw_write.cpp`; `test/c/group196/H/longjmp_bad6.c`, `longjmp_bad7.c`; `test/c/run/longjmps.c` (a write
   on a path that returns, a call's value that may jump before the store, into a pointer that holds no memory and into a
   borrow, an own field given new memory through a pointer) and `test/c/group196/H/longjmp1.c`, whose paths change what
-  another path's jump finds not. (1.6.17, 1.6.196)
-- A BUFFER IS THE PLACE THAT ITS ARGUMENT NAMES (1.6.196; `ck_env_key/3`, `ck_buf_key/2`, `ck_buf_path/4`,
+  another path's jump finds not. (1.6.17, 1.6.214)
+- A BUFFER IS THE PLACE THAT ITS ARGUMENT NAMES (1.6.214; `ck_env_key/3`, `ck_buf_key/2`, `ck_buf_path/4`,
   `ck_env_alias/2`, `ck_env_param/1`, `ck_env_place/2`): a global's, a block's object's by the depth of its scope, a
   member of one, an element by a constant; a place through a pointer that the body gives one value, a parameter too; any
   other is any buffer. Two such names of which one goes through a pointer may be one buffer, a pointer's place a
@@ -18491,14 +18491,14 @@ in the first topic (The ccllib gate).
   caller's terms, the place that the argument gives (`ck_lj_term/4`). Until then the argument's name alone named it: a
   member, an element and `*e` were any buffer, held to every setjmp of the function, and a callee's jump to the global
   `env` was the caller's own `jmp_buf env`, which hides it (`longjmp_bad2.c`). A BUFFER WHOSE SETJMP'S FUNCTION HAS
-  RETURNED IS DEAD (1.6.196; C17 7.13.2.1/2: undefined; `'$ck_sj_fns'`, `ck_sj_sets/4`): a call of a function that sets
+  RETURNED IS DEAD (1.6.214; C17 7.13.2.1/2: undefined; `'$ck_sj_fns'`, `ck_sj_sets/4`): a call of a function that sets
   a buffer that outlives it -- a global's, its caller's by a parameter -- leaves the buffer at a frame that has ended,
   one that catches its own jumps there too, and a jump to it before the function sets it again is
   `longjmp_into_returned`; a jump to a buffer of the function's own that no path set is `longjmp_unset`. Each was built,
   and the jump went into a dead frame. A function that copies the buffer aside and back, `memcpy(save, env, sizeof
   env)`, is none of these. `test/c/group196/H/longjmp2.c`; refused, `longjmp_bad2.c` to `longjmp_bad5.c`,
-  `longjmp_bad9.c`, `longjmp_bad10.c`, `longjmp_bad12.c`. (1.6.196)
-- THE FUNCTIONS THAT MAY LONGJMP (1.6.17, 1.6.196; `ck_longjmp_fns/1`, `ck_lj_term/4`, `ck_lj_close/5`,
+  `longjmp_bad9.c`, `longjmp_bad10.c`, `longjmp_bad12.c`. (1.6.214)
+- THE FUNCTIONS THAT MAY LONGJMP (1.6.17, 1.6.214; `ck_longjmp_fns/1`, `ck_lj_term/4`, `ck_lj_close/5`,
   `ck_lj_caller_key/5`): before the walk, a function of the units -- a library's too, which reaches a program's function
   through a callback -- whose body calls `longjmp`, or calls a function that may, the buffer carried through the call's
   arguments, with the buffers it may jump to in its own terms: a place of a global's object, a place that a parameter
@@ -18508,7 +18508,7 @@ in the first topic (The ccllib gate).
   head -- an `if`'s, a `switch`'s or a `while`'s condition, an expression statement, a declaration's initializers --,
   and no call of `longjmp` or of a function with a body comes before the setjmp, in the statements before it or in its
   head; every jump to the buffer while it runs lands in its own setjmp, and its callers are no jump points for it. AND
-  SO DOES ONE WHOSE WALK SAYS THAT EACH OF ITS JUMPS LANDS IN ITSELF (1.6.196; `ck_lj_refine/1`, `ck_lj_walked/7`,
+  SO DOES ONE WHOSE WALK SAYS THAT EACH OF ITS JUMPS LANDS IN ITSELF (1.6.214; `ck_lj_refine/1`, `ck_lj_walked/7`,
   `'$ck_lj_out'`): a function that sets a buffer and may jump to it is walked before the units' walk, with the lists so
   far, and a buffer that no jump of it leaves with is no caller's: `for (...) { if (setjmp(env) == 0) { ... longjmp(env,
   1); } }` made each caller a jump point. IT IS CALLED BY ITS NAME, OR HANDED WHERE ITS CALLS ARE KNOWN
@@ -18517,8 +18517,8 @@ in the first topic (The ccllib gate).
   a local of the name is no function, and a constant pointer's call is a call by its name (above).
   `test/c/run/longjmps.c` (functions that catch their own jumps, by each head, and one whose setjmp of its own buffer is
   in a branch); refused, `test/c/safe/lj_fn_value.c`, `lj_fn_global.c`, `lj_late_setjmp.c`, `lj_head_call.c`. (1.6.17,
-  1.6.196)
-- A FUNCTION HANDED TO A CALL THAT CALLS IT WHILE IT RUNS JUMPS OUT OF THAT CALL (1.6.196; C17 7.22.5; `ck_lib_cb/2`,
+  1.6.214)
+- A FUNCTION HANDED TO A CALL THAT CALLS IT WHILE IT RUNS JUMPS OUT OF THAT CALL (1.6.214; C17 7.22.5; `ck_lib_cb/2`,
   `ck_cb_calls/1`, `ck_cb_points/3`, `ck_cb_args/3`): the comparison of `qsort` and `bsearch`, POSIX's `lfind`,
   `lsearch` and `twalk`, and a parameter of a function of the units that its body only calls, or hands on to such a
   place (`'$ck_cbs'`). The call is a jump point of the function's buffers, and so is the callee's own call of its
@@ -18527,8 +18527,8 @@ in the first topic (The ccllib gate).
   it, `each(a, n, into, &e)` over `f(a[i], d)`, is the caller's `e` at the call that hands `into`. `static int cmp(...)
   { if (x < 0) longjmp(env, 1); ... } ... qsort(a, 4, sizeof a[0], cmp);` was refused, the function's name taken as a
   value. A parameter that the callee keeps, and `atexit`'s, are values still. `test/c/group196/H/longjmp5.c`; refused,
-  `callback_bad1.c` to `callback_bad5.c`. (1.6.196)
-- A SIGNAL'S HANDLER THAT JUMPS IS FOLLOWED (1.6.196; POSIX's siglongjmp; `ck_signal_fn/2`, `ck_signal_slot/1`,
+  `callback_bad1.c` to `callback_bad5.c`. (1.6.214)
+- A SIGNAL'S HANDLER THAT JUMPS IS FOLLOWED (1.6.214; POSIX's siglongjmp; `ck_signal_fn/2`, `ck_signal_slot/1`,
   `ck_lj_async/3`, `ck_async_entries/1`, `ck_async_points/1`): `signal(SIGINT, on)` and `sa.sa_handler = on` over a
   function that may jump, POSIX's own idiom, were refused as the function's name taken as a value. From that call on its
   path the program may jump at any statement, in the functions that it calls too: the path's `$sj` key holds each
@@ -18537,8 +18537,8 @@ in the first topic (The ccllib gate).
   that is a value, starts with each of the unit's. Each statement there is a jump point of the handler's buffers, so
   what a jump there would leave live, or finds changed since the setjmp and not volatile, is refused at it; a jump in
   the middle of a statement, between a call that gives memory and the store of it, no rule sees.
-  `test/c/group196/H/longjmp6.c`; refused, `callback_bad6.c`, `callback_bad7.c`. (1.6.196)
-- A GLOBAL THAT A BLOCK'S FRAME IS LINKED IN AND TAKEN OUT OF (1.6.196; `ck_frame_slots/1`, `ck_fs_eligible/3`,
+  `test/c/group196/H/longjmp6.c`; refused, `callback_bad6.c`, `callback_bad7.c`. (1.6.214)
+- A GLOBAL THAT A BLOCK'S FRAME IS LINKED IN AND TAKEN OUT OF (1.6.214; `ck_frame_slots/1`, `ck_fs_eligible/3`,
   `ck_fs_uses/3`, `ck_frame_place/3`): the TRY and CATCH macros over a stack of buffers -- `struct frame f_; f_.prev =
   top; top = &f_; if (setjmp(f_.env) == 0) { ... top = f_.prev; } else { top = f_.prev; ... }` -- store a local's
   address where it outlives the function, `a borrow stored where it cannot be followed: 'f_'`, and take it back on each
@@ -18549,7 +18549,7 @@ in the first topic (The ccllib gate).
   each use of its name, of a local that saves it and of the record's own links is a store of it, a test, a place behind
   it, or its save in a local's link or name. A pointer that is copied elsewhere, or that another unit can name, is
   refused at the store as before. `test/c/group196/H/longjmp7.c` (nested frames, one thrown again out of a handler);
-  refused, `trycatch_bad1.c` to `trycatch_bad7.c`. (1.6.196)
+  refused, `trycatch_bad1.c` to `trycatch_bad7.c`. (1.6.214)
 - A `goto` IS AN EDGE OF THE FLOW (0.133; `ck_walk_body`, `'$ck_bpath'`, `'$ck_fwd'`, `'$ck_back'`, `'$ck_seeds'`, each
   label's entries under its own name since 1.6.196, `ck_label_note/2`, `ck_fwd_take/2`, `ck_backs/1`): every
   frame the check pushes has an id, and a label is where a goto's state -- the frames it leaves closed, their defers run,
@@ -18940,7 +18940,7 @@ in the first topic (The ccllib gate).
   field gives back to `borrow_after_move`): `int *p = v.data; grow(&v); *p` read the buffer that grow's `realloc` freed,
   and `push(v, 1)` over a `vector<int>` likewise -- iterator invalidation, found at compile time. A const pointee, a
   variadic argument, a constructor's and a drop's `this` end none; a callee with no prototype may replace them. THE
-  POINTEE'S CONST MAY STAND IN A TYPEDEF (1.6.196; C17 6.7.8/3, [dcl.typedef]/2; `ck_param_const_pointee/2`): `typedef
+  POINTEE'S CONST MAY STAND IN A TYPEDEF (1.6.214; C17 6.7.8/3, [dcl.typedef]/2; `ck_param_const_pointee/2`): `typedef
   const vector<int> ints; int sum(const int *p, ints *v);` called as `sum(data(v), &v)` was `a borrow handed to a call
   that may replace its owner`, where `const vector<int> *v` built: the pointee's type is resolved before its const is
   asked, through a typedef of a typedef, of the pointer and, in C++, of the reference too. The words of a store through
@@ -18948,7 +18948,7 @@ in the first topic (The ccllib gate).
   (`ck_const_text/3`). `test/c/safe/borrow_after_grow.c`, `borrow_after_push.c`, `elem_after_push.c`,
   `grow_through_ptr.c`; `test/c/run/elemborrow.c` keeps a borrow across `at` and `len`, whose pointee is const, and
   takes a new one after `push`; the driver gate's message. `test/c/group196/H/tdconst1.c`, `tdconst2.c`, `tdconst3.c`;
-  refused, `tdconst_bad1.c` (a typedef with no const). (0.265, 0.303, 1.6.196)
+  refused, `tdconst_bad1.c` (a typedef with no const). (0.265, 0.303, 1.6.214)
 - **... IN C++ TOO** (0.272; `CCLLIB.md`'s phase 0.10): a member function that is not const takes its object by a plain
   `this`, so `int *p = v.data; v.grow(); *p` is refused as C's `grow(&v)` is. AN LVALUE BOUND TO A REFERENCE PARAMETER
   IS HANDED BY ITS ADDRESS ([dcl.init.ref]/5; `ck_by_address/4`): `grow2(v)` over `void grow2(Buf &)` hands v, and a
@@ -19138,7 +19138,7 @@ in the first topic (The ccllib gate).
   owner`, and a borrow of the field read after the call `use of a borrow after a call`. `test/c/run/recordlits.c`;
   refused, `test/c/safe/record_ptr_into_call.c`, `record_ptr_after_call.c`. (1.6.127)
 - OF SEVERAL BORROWS, THE ONE THAT DANGLES FIRST (0.217; `ck_first_to_dangle/3`, `ck_first_of/2`; of a compound
-  literal's items too, 1.6.201: `*b = (struct R){ b->q->p, &u };` was the first item's, a parameter's, and u's address
+  literal's items too, 1.6.214: `*b = (struct R){ b->q->p, &u };` was the first item's, a parameter's, and u's address
   left the function): of a join's, a holder's, what a library member is handed -- a local's before a parameter's or
   static storage's (0.216), and of two locals the inner one, whose scope ends first (`ck_inner_of/2`): a vector given
   `&a` and then an inner block's `&b` kept a's, and was used after b's end unseen (`test/cpp/libtwolocals.cpp`). OF TWO
@@ -19412,7 +19412,7 @@ in the first topic (The ccllib gate).
   bullet) says nothing, and neither does a caller's local written twice: the road of failure holds the memory, and its
   return is refused (`out_fail_other.c`, `out_result_rewritten.c`). `test/c/run/outmemory.c`; refused,
   `test/c/safe/out_fail_other.c`, `out_result_rewritten.c`, `out_two_leak.c`. (1.6.128)
-- AN ALLOCATOR'S SUMMARY HAS EACH ROAD OF ITS BODY TO ITS OWN RETURN (1.6.201; `ck_split_body/3`, `ck_int_const/2`,
+- AN ALLOCATOR'S SUMMARY HAS EACH ROAD OF ITS BODY TO ITS OWN RETURN (1.6.214; `ck_split_body/3`, `ck_int_const/2`,
   `ck_one_return/3`): `int rc = -1; ... if (!p) goto done; *out = p; rc = 0; done: return rc;` had one state and one
   value at its label for both roads, so the caller's road of failure held the memory, `plain pointer not consumed`. What
   follows an `if` stands in both its branches and what follows a label at its gotos, up to a bound; an integer local
@@ -19420,8 +19420,8 @@ in the first topic (The ccllib gate).
   value, a comparison's and an allocating call's result are returned by their roads, and a call of a function whose body
   is one return is that value over its arguments. A constant is any that the read folds, an enumerator and a macro's
   among them. A body of another shape, a jump into a loop, is walked as it is. `test/c/group196/H/alloc1.c`, `alloc2.c`;
-  refused, `alloc_bad1.c` to `alloc_bad13.c`. (1.6.201)
-- AN ALLOCATOR MAY READ WHAT ITS POINTER HELD, FREE IT AND LEAVE IT (1.6.201; `ck_out_first_use/3`,
+  refused, `alloc_bad1.c` to `alloc_bad13.c`. (1.6.214)
+- AN ALLOCATOR MAY READ WHAT ITS POINTER HELD, FREE IT AND LEAVE IT (1.6.214; `ck_out_first_use/3`,
   `ck_release_roads/5`, `ck_out_freed/3`, `ck_out_prior/4`, `ck_kept_old/3`, `ck_handers/2`, `ck_hands_on/3`,
   `ck_callees_first/3`, `ck_note_realloc/2`): AN IN-OUT PARAMETER, `q = realloc(*buf, n); if (!q) return -1; *buf = q;`,
   `if (*out) free(*out);` and `char *old = *out; ... free(old);`, was `no owner behind: '*out'`: its first use is a read
@@ -19432,7 +19432,7 @@ in the first topic (The ccllib gate).
   ITS PARAMETER ON to an allocator or a releaser is one, `return asprintf(out, "n%d", n);`, each callee's summary before
   its caller's. 600 programs made by chance of these forms under the address sanitizer: none that the check takes leaks,
   frees twice or reads what is freed. `test/c/group196/H/alloc1.c`, `alloc2.c`; refused, `alloc_bad1.c` to
-  `alloc_bad13.c`. (1.6.201)
+  `alloc_bad13.c`. (1.6.214)
 - A FREED POINTER WHOSE ADDRESS A FUNCTION OF THE UNITS TAKES AND ONLY STORES THROUGH IS GIVEN A VALUE BY IT (1.6.126;
   `'$ck_ptr_fillers'`, `ck_fills_through/2`, `ck_fills_param/2`, `ck_freed_addrs/5` in `ck_anchor_addrs/3`): `free(p);
   init(&p);` over `void init(char **p) { *p = 0; }` kept p freed, and its next read was `use after free`, where clang
@@ -19941,7 +19941,7 @@ in the first topic (The ccllib gate).
   `ck_flow_write/3`, `ck_flow_locals_fix/5`, `ck_flow_in/1`, `'$ck_flow_ljs'`): `char *p = strchr(s, '='); *right = p +
   1;` stores s's borrow -- each value that the function gives the local, nulls aside, is the parameter, a pointer moved
   within it, a place that a C library call answers in it (`ck_library_place/3`) or another such local. A store that is
-  no flow is refused in the function as before: of a local's borrow, of an owner's; since 1.6.201 a local that two
+  no flow is refused in the function as before: of a local's borrow, of an owner's; since 1.6.214 a local that two
   parameters give, a parameter that the function writes again and a compound literal carry each of theirs (the next
   bullet). `test/c/run/recordholds.c`, as C++ too; refused, `test/c/safe/flow_local_to_global.c`,
   `flow_loose_to_global.c`, `flow_out_holder.c`, `flow_escapes.c`, `flow_reassigned.c`, `flow_local_join.c`,
@@ -19954,7 +19954,7 @@ in the first topic (The ccllib gate).
   was refused in 0.221's gate) and a place in a pointer parameter's pointee (`&p->f`, `&p[i]`, `&*p`), which no flow
   took: `out.push_back(&p->v)` over the caller's `&s` let `s` escape with `out`, and `out.push_back(p + 1)` over a local
   array alike. `flowarith.cpp`, `flowarith2.cpp` (refused), `test/cpp/run/flowarithok.cpp`.
-- A LOCAL'S ADDRESS STORED THROUGH A POINTER THAT THE WALK DOES NOT FOLLOW GOES TO THAT POINTER'S TARGETS (1.6.201;
+- A LOCAL'S ADDRESS STORED THROUGH A POINTER THAT THE WALK DOES NOT FOLLOW GOES TO THAT POINTER'S TARGETS (1.6.214;
   `ck_fl2_unknown/4`, `ck_fl2_hold/4`, `ck_mem_unhold/3`, `ck_fl2_static/6`, the first clause of `ck_no_escape/2`):
   `struct S *w = a->q; w->p = &x;`, `get()->p = &x;` over a function that answers static storage's address, `s.p->q =
   &x;` over a record that holds a global's, and `int **slot = &h->p; if (c) slot = &h->q; *slot = &x;` were built, and a
@@ -19962,8 +19962,8 @@ in the first topic (The ccllib gate).
   or that is static is `borrow_stored`; a local, `struct In *i = (struct In *)&s; i->q = &x;`, holds the borrow and goes
   out with it no more; new memory's holder holds it, so `b->q = &x; return b;` is `borrow_escapes`; and a member given
   what is no local's borrow holds none. What a function of another unit gives is not told, and such a store is built
-  still. Refused, `test/c/group196/H/farstore_bad1.c` to `farstore_bad10.c`; taken, `flows1.c` to `flows5.c`. (1.6.201)
-- ... AND OF WHAT ITS PARAMETERS' OBJECTS HOLD (1.6.201; C17 6.5.2.3, 6.5.16.1; `ck_fl2/1`, `ck_fx_compile/4`,
+  still. Refused, `test/c/group196/H/farstore_bad1.c` to `farstore_bad10.c`; taken, `flows1.c` to `flows5.c`. (1.6.214)
+- ... AND OF WHAT ITS PARAMETERS' OBJECTS HOLD (1.6.214; C17 6.5.2.3, 6.5.16.1; `ck_fl2/1`, `ck_fx_compile/4`,
   `ck_fl2_rounds/3`, `ck_fx_answer/2`, `ck_fl2_store/4`, `ck_fl2_names/6`, `'$ck_fl2_forms'`): `d->p = s->p`, `*d = *s`,
   a swap `t = *a; *a = *b; *b = t;`, a cursor's `*ps = s` over `s = *ps`, a list linked, unlinked and reversed,
   `out[n++] = strtok(NULL, " ")` and a copy constructor's `p(o.p)` were `a borrow stored where it cannot be followed` in
@@ -19979,7 +19979,7 @@ in the first topic (The ccllib gate).
   is not known the store is no flow, and the walk refuses it as before. 355 programs made by chance of such stores, each
   run under clang's address sanitizer: none that the check takes dangles. `test/c/group196/H/flows1.c` to `flows5.c`,
   `copyholds.cpp`, `copyholds2.cpp`; refused, `flows_bad1.c` to `flows_bad14.c`, `copyholds_bad1.cpp`,
-  `copyholds_bad2.cpp`. (1.6.201)
+  `copyholds_bad2.cpp`. (1.6.214)
 - THE C LIBRARY'S OUT-PARAMETERS THAT TAKE A PLACE IN AN ARGUMENT ARE FLOWS (1.6.128; the record of 0.299; C17
   7.22.1.3/5 and 7.22.1.4/5: `strtod` and `strtol` store a pointer to the final string in the object that `endptr`
   points to; 7.29.4.5.7; POSIX's `strtok_r`; `ck_lib_flow/3` in `ck_flow_store/4`, `ck_flow_write/3`): after `strtol(s,
@@ -27514,7 +27514,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   binary's directory and names them so, `/usr/lib/llvm-22/bin/../include/c++/v1/__vector/vector.h`, where this
   compiler names `/usr/lib/llvm-22/include/c++/v1/__vector/vector.h`; the two name one file, and a message that prints
   the name differs, the debug hardening mode's of a failed assertion among them.
-- WHAT A LONGJMP LEAVES (found at 1.6.17, narrowed at 1.6.196; the safe part's topic): `default` of a switch over a
+- WHAT A LONGJMP LEAVES (found at 1.6.17, narrowed at 1.6.214; the safe part's topic): `default` of a switch over a
   setjmp's value with no `case 0` holds both returns' states, the first return's and a jump's of a value that no label
   names; a buffer through a pointer that the function gives more than one value, or an element by an index that is no
   constant, is any buffer, and a jump to it is held to each setjmp of the path; a jump of a signal's handler in the
@@ -27799,8 +27799,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   list is not followed -- its elements are new memory behind a plain pointer of no constant bound, which the language
   has no owner for (the own arrays' rule), so the pointer is an anchor and a list never freed is built; a library
   function the tables do not name answers new memory still.
-- MEMORY AND PLACES THROUGH AN OUT-PARAMETER, WHAT 1.6.201 LEAVES (the record of 0.299; the safe part's topic of an
-  allocating function): an allocator whose body jumps into a loop has one state at its return, as before 1.6.201; a
+- MEMORY AND PLACES THROUGH AN OUT-PARAMETER, WHAT 1.6.214 LEAVES (the record of 0.299; the safe part's topic of an
+  allocating function): an allocator whose body jumps into a loop has one state at its return, as before 1.6.214; a
   caller's local that holds the result and is written twice tells no road; a library function that is in no table and
   writes memory or a place through an argument leaves the pointer an anchor.
 - A BORROW THROUGH A PLACE THAT THE CHECK DOES NOT FOLLOW (0.303; the safe part's topic of a place through a local

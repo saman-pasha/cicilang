@@ -1409,7 +1409,7 @@ cpp_call_shape(F, Explicit, As, NC, Key) :-
     findall(A-T-K, ( member(A, As), ccl_type_of(A, T), T \== unknown, cpp_shape_const(A, K) ), ATs), length(As, NA), length(ATs, NA),
     ( nb_current('$cpp_class_ctx', Ctx) -> true ; Ctx = none ), ( nb_current('$cpp_run_gen', G) -> true ; G = 0 ),   % ... and the run (1.6.165): a command's second file took the first file's candidates of the same call's shape, their bodies with them
     term_to_atom(k(F, EVs, ATs, NC, Ctx, G), KA), atom_concat('$cpp_hs:', KA, Key).
-%% ... AND A MEMBER'S OBJECT'S CONST (1.6.201; [basic.type.qualifier]/5): the type of `f' in `ap(f)' is the member's own, and the
+%% ... AND A MEMBER'S OBJECT'S CONST (1.6.214; [basic.type.qualifier]/5): the type of `f' in `ap(f)' is the member's own, and the
 %% same words in a const member function and in one that is not are two calls. The second took the first one's candidate: `int
 %% a() const { return ap(f); } int b() { return ap(f); }' over `template <class X> int ap(X &x) { return x(); }' called ap<const F>
 %% twice, `2 2' where clang++ answers `2 1'. shapeconst.cpp

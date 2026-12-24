@@ -10591,7 +10591,7 @@ ir_gconst(bool(false), _, 0) :- !.
 ir_gconst(nullptr, T, Z) :- nonvar(T), ( ir_data_memptr(T) -> Z = -1 ; ccl_resolve_type(T, memptr(_, _, _)) -> Z = zeroinitializer ), !.   % a null pointer to member (0.161): -1 for a data member's, `{ ptr null, i64 0 }' for a function's
 ir_gconst(nullptr, _, null) :- !.
 ir_gconst(neg(int(N)), _, M) :- !, M is -N.
-ir_gconst(scoped(_, N), E, C) :- atom(N), !, ir_gconst(id(N), E, C).   % C++'s qualified name is its bare name here too (1.6.196): `static void (*const bye)(int) = std::exit;' was `not lowered yet: global_init(scoped([std],exit))'
+ir_gconst(scoped(_, N), E, C) :- atom(N), !, ir_gconst(id(N), E, C).   % C++'s qualified name is its bare name here too (1.6.214): `static void (*const bye)(int) = std::exit;' was `not lowered yet: global_init(scoped([std],exit))'
 ir_gconst(id('__cxa_pure_virtual'), _, '@__cxa_pure_virtual') :- ccl_lang(cpp), \+ catch(ccl_declared('__cxa_pure_virtual', _), _, fail), !, ir_note_extern('__cxa_pure_virtual', raw('declare void @__cxa_pure_virtual()')).   % a table's pure slot (1.6.172, cpp_slot_none/4)
 ir_gconst(id(N), _, Ref) :- ccl_declared(N, T), ccl_resolve_type(T, fn(_, _, _)), !, ir_gname(N, T, S), atom_concat('@', S, Ref), ir_note_extern(S, T).   % a function's address (a C++ table)
 ir_gconst(cast(T, E), _, Text) :- ir_data_memptr(T), !,   % a pointer to a data member as a constant (0.161): the desugaring's offset, a `long' literal (cpp_member_address/3), or a null pointer constant's -1; `int C::*g = &C::a;' was refused, global_init

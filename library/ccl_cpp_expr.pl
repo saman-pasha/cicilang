@@ -29,7 +29,7 @@ cpp_expr(Ctx, throw(E), stmt_expr(block([declaration(0, none, VP, [var(X, VP, eh
 cpp_expr(Ctx, arrow(this, '$this'), arrow(id(this), '$this')) :- cpp_closure_this(Ctx, _), !.   % the closure's OWN member holding the captured object, named by a generated body (its destructor's, its copy's): the closure's this, never the enclosing object's (0.101)
 cpp_expr(Ctx, this, E) :- cpp_closure_this(Ctx, _), !, cpp_closure_object([], E).      % inside a lambda that captured it, `this' is the enclosing object's address
 cpp_expr(Ctx, '$cpp_make'(P0, _, A), E) :- !, cpp_expr(Ctx, P0, P), cpp_expr(Ctx, A, A1), ( cpp_prvalue_in_place(A1, P, S) -> E = stmt_expr(block([S, expr(0, int(0))])) ; cpp_temp_elide(A1, A2), E = born(P, A2) ).   % an object made by a prvalue of its class, where it stands (1.6.196, cpp_made_by/3)
-cpp_expr(Ctx, compound_lit(_, init('$il'(ET, Items))), E) :- !, cpp_init_list(Ctx, ET, Items, E).   % a list of objects that waited for the walk (1.6.201, cpp_init_list/3)
+cpp_expr(Ctx, compound_lit(_, init('$il'(ET, Items))), E) :- !, cpp_init_list(Ctx, ET, Items, E).   % a list of objects that waited for the walk (1.6.214, cpp_init_list/3)
 cpp_expr(Ctx, '$cpp_conv_init'(T, A), E) :- !, cpp_expr(Ctx, A, A1), ( catch(cpp_conv_to(A1, T, E0), _, fail) -> E = E0 ; E = A1 ).   % a member made by its value's conversion function (cpp_member_inits/6, 1.6.114)
 cpp_expr(_, '$cpp_walked'(E), E) :- !.                                                  % walked already, by the `auto' deduction
 cpp_expr(Ctx, '$member_init'(E), E1) :- !, cpp_expr(Ctx, E, E1).
@@ -174,7 +174,7 @@ cpp_expr(_, braced_temp(call(F, Vs)), _) :- nb_getval('$cpp_in_lib', no), cpp_va
 cpp_expr(Ctx, braced_temp(call(F, [])), E) :- !, ( F = id(N), atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T) -> cpp_expr(Ctx, compound_lit(T, init([])), E) ; cpp_call_expr(Ctx, F, [], E) ).
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_ctad(F, TN, Args, F1), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _),   % A BRACED TEMPORARY OF A CLASS TEMPLATE'S NAME deduces as a braced declaration does, the list first (cpp_ctad_init/4; 0.201): `std::vector{4, 5}' is a vector<int> of two, where the call road deduced through `vector(size_type, const value_type &)' and made four copies of 5
     findall(item([], V), member(V, Vs), Items), cpp_ctad_init(TN, init(Items), Vs, Args), !, cpp_expr(Ctx, braced_temp(call(F1, Vs)), E).
-cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- Vs \== [], cpp_braced_class(F, _, C), '$cpp_inst'(C, inst(initializer_list, [ET])), \+ ( Vs = [V], cpp_ref_related(V, C) ), !, findall(item([], V1), member(V1, Vs), Items), cpp_init_list(Ctx, ET, Items, E).   % a written list, `std::initializer_list<int>{1, 2}' (1.6.201): `no matching constructor'
+cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- Vs \== [], cpp_braced_class(F, _, C), '$cpp_inst'(C, inst(initializer_list, [ET])), \+ ( Vs = [V], cpp_ref_related(V, C) ), !, findall(item([], V1), member(V1, Vs), Items), cpp_init_list(Ctx, ET, Items, E).   % a written list, `std::initializer_list<int>{1, 2}' (1.6.214): `no matching constructor'
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_class(F, T, C), findall(item([], V), member(V, Vs), Items), cpp_il_braced(C, Items, ET), !,
     cpp_init_list(Ctx, ET, Items, IL), cpp_temporary(T, C, [IL], E).
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_vector_named(F, T), !, findall(item([], V), member(V, Vs), Items), cpp_expr(Ctx, compound_lit(T, init(Items)), E).   % A BRACED VECTOR, `_VecT{x...}' (0.162): its lanes, the rest zero, as a C compound literal is
@@ -458,7 +458,7 @@ cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp
 cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), cpp_this_rooted(A),
     cpp_fsig_now(fsig(member, C, M, _, _, _, FQs, _)), atom(C), \+ memberchk(closure, FQs), \+ catch('$cpp_pf_closure'(C, _, _), _, fail),
     catch(ir_c_const_place(A, W0), _, fail), cpp_this_const_words(A, C, M, FQs, W0, W).
-%% ... AND THROUGH A LAMBDA'S CAPTURED OBJECT (1.6.196; [expr.prim.this]/2, cpp_this_quals/2): `[this] { k = 5; }' in a const member
+%% ... AND THROUGH A LAMBDA'S CAPTURED OBJECT (1.6.214; [expr.prim.this]/2, cpp_this_quals/2): `[this] { k = 5; }' in a const member
 %% function is the same words, the member function's name in them, and in a lambda that is not mutable `[*this]''s copy is const,
 %% `read-only variable is not assignable'; each built
 cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), cpp_captured_path(A, [], Path),
@@ -1558,8 +1558,8 @@ cpp_call(Ctx, id(M), As, E) :- atom(Ctx), Ctx \== none, \+ cpp_local(M), cpp_enc
     cpp_check_access(Ctx, Enc, M), cpp_fill_defaults(Name, As, As1), cpp_object_arg(Name, nullptr, Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]).
 cpp_call(Ctx, id(M), As, _) :- atom(M), cpp_closure_uncaptured(Ctx, EC, K), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_unthis_words(K, call, W), cpp_refuse_prog(W).
 cpp_call(Ctx, id(M), As, E) :- nb_current('$cpp_uneval', yes), atom(M), cpp_closure_unthis(Ctx, EC, member), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_null_object(EC, P), cpp_expr(Ctx, call(arrow(P, M), As), E).   % ... unevaluated, typed through a null object, as a member is (1.6.69): a generic lambda's result was `not lowered yet: auto_result(...)'   % ... no `this' captured (1.6.29), below; a static member function, the class's or a base's, is the road above's (1.6.33: its test here held nothing)
-cpp_call(Ctx, id(M), As, _) :- nb_getval('$cpp_in_lib', no), cpp_closure_this(Ctx, EC), atom(M), \+ cpp_local(M), cpp_this_of_closure(O), cpp_obj_const(O, const), cpp_method(EC, M, As, _, _), \+ cpp_method_on(O, EC, M, As, _, _), !, cpp_const_this_refuse(M, EC).   % a member function that is not const, called in a lambda of a const one, or by `[*this]' (1.6.196, cpp_this_quals/2)
-cpp_call(Ctx, id(M), As, E) :- cpp_closure_this(Ctx, EC), \+ cpp_local(M), length(As, N), ( cpp_this_of_closure(O), cpp_method_on(O, EC, M, As, Name, Hops) -> true ; cpp_method(EC, M, As, Name, Hops) ), !,   % a lambda's captured this: the enclosing class's method, by the object's const (1.6.196)
+cpp_call(Ctx, id(M), As, _) :- nb_getval('$cpp_in_lib', no), cpp_closure_this(Ctx, EC), atom(M), \+ cpp_local(M), cpp_this_of_closure(O), cpp_obj_const(O, const), cpp_method(EC, M, As, _, _), \+ cpp_method_on(O, EC, M, As, _, _), !, cpp_const_this_refuse(M, EC).   % a member function that is not const, called in a lambda of a const one, or by `[*this]' (1.6.214, cpp_this_quals/2)
+cpp_call(Ctx, id(M), As, E) :- cpp_closure_this(Ctx, EC), \+ cpp_local(M), length(As, N), ( cpp_this_of_closure(O), cpp_method_on(O, EC, M, As, Name, Hops) -> true ; cpp_method(EC, M, As, Name, Hops) ), !,   % a lambda's captured this: the enclosing class's method, by the object's const (1.6.214)
     cpp_fill_defaults(Name, As, As1), cpp_closure_object(Hops, P),
     (   cpp_slot_call(EC, M, N, Name, Slot) -> cpp_dispatch(Name, P, EC, Slot, As1, E)
     ;   cpp_object_arg(Name, P, Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]) ).
@@ -2867,7 +2867,7 @@ cpp_dispatch(P, C, Slot, As, call(arrow(cast(ptr([], base([], [struct(VT, none)]
 %% a value whose dynamic type is its static one: a named object, or a member of one; not a reference
 cpp_static_object(id(N)) :- ccl_declared(N, T), \+ T = ref(_, _), \+ T = rref(_, _).
 cpp_static_object(member(X, M)) :- cpp_static_object(X), \+ cpp_member_is_ref(X, M).
-%% ... NOR A REFERENCE MEMBER OF ONE (1.6.196; [class.virtual]/1): `h.v.f()' over `struct H { V &v; } h{w};' and an overrider in W called
+%% ... NOR A REFERENCE MEMBER OF ONE (1.6.214; [class.virtual]/1): `h.v.f()' over `struct H { V &v; } h{w};' and an overrider in W called
 %% V's own f, with no word
 cpp_member_is_ref(X, M) :- atom(M), ( catch(cpp_class_of_type_of(X, C), _, fail), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(T, M, _), Data) -> true ; catch(ccl_type_of(X, XT), _, fail), XT \== unknown, ccl_unref(XT, XT1), catch(ccl_members_of(XT1, Ms), _, fail), memberchk(member(T, M, _), Ms) ),
     nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), !.
@@ -3013,7 +3013,7 @@ cpp_base_operator_call(X, C, Hops0, As, E) :-
     cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(C, Name, As1), cpp_ref_args_of(Name, As1, As2),
     (   cpp_slot_call(C, operator('()'), N, Name, Slot), \+ cpp_static_object(X) -> cpp_dispatch_copied(Name, addr(B), C, Slot, As2, E)
     ;   cpp_object_arg(Name, addr(B), Obj), E = call(id(Name), [Obj|As2]) ).
-%% THE operator() OF AN OBJECT THAT A MEMBER IS (1.6.196; [over.call.object]/1, [over.match.funcs]/4): the object X -- `h.f', `p->f', `this->f'
+%% THE operator() OF AN OBJECT THAT A MEMBER IS (1.6.214; [over.call.object]/1, [over.match.funcs]/4): the object X -- `h.f', `p->f', `this->f'
 %% by its bare name, a lambda's member of its captured `this' -- chooses among its class's operator()s by its own const, volatile and
 %% value category, as a named object's call and a named member's do: `const H h; h.f()' and `int g() const { return f(); }' over
 %% `struct F { int operator()(); int operator()() const; }' called the first, with no word, and `h.f()' over a class of the first
@@ -3166,7 +3166,7 @@ cpp_deleted_operator(Op, Operands, Why) :- nb_getval('$cpp_in_lib', no), length(
 %% operator on what the function gives: `count += v[i]' over a vector<bool>'s `__bit_reference' (its `operator bool'), `m * 2' over a
 %% `Meters' with `operator double'. Only after the class's own operators and the free ones have answered nothing, and only a
 %% non-explicit function (cpp_scalar_conv); a compound assignment keeps its left side, which must be the object assigned to.
-%% ... and the built-in subscript's ([over.built]/12; 1.6.201), its index and its pointer: `arr[a]' over a class with `operator int()' was
+%% ... and the built-in subscript's ([over.built]/12; 1.6.214), its index and its pointer: `arr[a]' over a class with `operator int()' was
 %% `no_operator([])'
 cpp_builtin_via_conv(A, [I], index(_, _), index(A1, I1)) :- !, ( cpp_class_of_type_of(A, C) -> cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, A1) ; A1 = A ),
     ( cpp_class_of_type_of(I, IC) -> cpp_arith_conv_result(IC, IT), ccl_is_integer(IT), cpp_conv_to(I, IT, I1) ; \+ cpp_op_operand(I), I1 = I ).

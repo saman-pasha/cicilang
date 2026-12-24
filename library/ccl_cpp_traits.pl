@@ -430,7 +430,7 @@ cpp_has_dtor(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), ( memberchk(dtor(_, _, 
 cpp_trait_type(type(T0), T) :- !, cpp_type(T0, T1), cpp_const_td_open(T1, T).
 cpp_trait_type(id(N), T) :- cpp_type(base([], [typedef(N)]), T1), !, cpp_const_td_open(T1, T).
 cpp_trait_type(T0, T) :- cpp_type(T0, T1), cpp_const_td_open(T1, T).
-%% the program's typedef of a const type is the const type (1.6.201): `std::bind(cf)' keeps an F, as `std::decay_t<CF>' is one
+%% the program's typedef of a const type is the const type (1.6.214): `std::bind(cf)' keeps an F, as `std::decay_t<CF>' is one
 cpp_const_td_open(base(Q, [typedef(N)]), T) :- atom(N), cpp_const_td(N), ccl_typedef_of(N, base(Q1, S1)), is_list(Q1), !, append(Q, Q1, Q2), sort(Q2, Q3), cpp_const_td_open(base(Q3, S1), T).
 cpp_const_td_open(ref(Q, X), ref(Q, T)) :- !, cpp_const_td_open(X, T).
 cpp_const_td_open(rref(Q, X), rref(Q, T)) :- !, cpp_const_td_open(X, T).

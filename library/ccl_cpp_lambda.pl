@@ -253,7 +253,7 @@ cpp_captures_this(Ctx, Caps, Body, EC) :- atom(Ctx), memberchk(cap(default, _), 
     (   cpp_closure_this(Ctx, EC0), cpp_names_enclosing(EC0, Body) -> EC = EC0
     ;   cpp_names_enclosing(Ctx, Body), EC = Ctx ), !.
 cpp_this_item(Ctx, EC, V) :- ( cpp_closure_this(Ctx, EC) -> cpp_closure_object([], V) ; V = id(this) ).
-%% A LAMBDA'S CAPTURED OBJECT IS CONST WHERE ITS MEMBER FUNCTION IS (1.6.196; [expr.prim.this]/2, [expr.prim.lambda.closure]/6): `this' in a
+%% A LAMBDA'S CAPTURED OBJECT IS CONST WHERE ITS MEMBER FUNCTION IS (1.6.214; [expr.prim.this]/2, [expr.prim.lambda.closure]/6): `this' in a
 %% const member function points to a const object, in a lambda of it too, nested ones and `[*this]''s copy among them -- `int l() const {
 %% auto g = [this] { return f.m() + own_(); }; return g(); }' called the members that are not const, with no word, and `[this] { k = 5; }'
 %% there was built. The program's code; the library's lambdas keep their object as it was
@@ -552,4 +552,4 @@ cpp_first_return_plain(declaration(L, Sto, base(Q, [S0]), Vs), Ss, [declare(L, b
 cpp_declare_only(Ctx, S) :- ( catch(cpp_rc_off(cpp_stmt(Ctx, S, _)), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(declare_only_refused(W)), fail )) -> true ; cpp_trace(declare_only_failed), true ).
 %% ... BUT A LAMBDA'S BODY THAT NAMES THE CLASS WITH NO `this' IS REFUSED WHEREVER IT IS WALKED (1.6.69): an inner lambda made
 %% while the outer one's result is deduced said its words there, and the deduction went on to `lambda_result_type'
-cpp_unthis_word(W) :- ( memberchk(W, [this_not_captured, this_cannot_capture, static_this, nonstatic_no_object, read_only]) -> true ; W = static_member_use(_) ; W = const_method_member(_) ; W = const_this(_, _) ), !.   % ... a write of a const object's member and a call of one that is not const (1.6.196)
+cpp_unthis_word(W) :- ( memberchk(W, [this_not_captured, this_cannot_capture, static_this, nonstatic_no_object, read_only]) -> true ; W = static_member_use(_) ; W = const_method_member(_) ; W = const_this(_, _) ), !.   % ... a write of a const object's member and a call of one that is not const (1.6.214)

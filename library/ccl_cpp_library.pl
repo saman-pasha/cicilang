@@ -529,7 +529,7 @@ cpp_global_var(N, N) :- atom(N), catch('$cpp_ns_own'(N), _, fail), ccl_gdeclared
 cpp_callable_global(F, Name, C) :- atom(F), \+ cpp_local(F),
     ( cpp_global_var(F, Name) -> true ; ccl_gdeclared(F, T0), \+ T0 = fn(_, _, _) -> Name = F ),
     ccl_type_of(id(Name), T), T \== unknown, cpp_class_of_type(T, C), cpp_has_member(C, operator('()')), !.
-cpp_object_call(Name, C, As, E) :- cpp_method_on(id(Name), C, operator('()'), As, MN, Hops), cpp_op_call(id(Name), C, MN, Hops, As, E).   % 1.6.56's rule of its references (cpp_object_lref_check/3); a reference's by the table (1.6.196)
+cpp_object_call(Name, C, As, E) :- cpp_method_on(id(Name), C, operator('()'), As, MN, Hops), cpp_op_call(id(Name), C, MN, Hops, As, E).   % 1.6.56's rule of its references (cpp_object_lref_check/3); a reference's by the table (1.6.214)
 %% a lazy class: registered, its struct emitted, its members emitted as they are first used (the standard's rule for a
 %% template's members; a library class's methods are hundreds, a program uses three)
 cpp_lazy_class(_, _, _, _, none) :- !.                                                   % `class bad_alloc;': nothing to register or emit
