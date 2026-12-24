@@ -1141,7 +1141,7 @@ cpp_scalar_value_misfit(_, _, RB, _, AT) :- RB = ptr(_, BP0), catch(( ccl_resolv
 cpp_scalar_value_misfit(_, _, RB, _, AT) :- catch(ccl_resolve_type(AT, RA), _, fail), cpp_scoped_enum_value(RA), ( cpp_scoped_enum_value(RB) -> RA \== RB ; true ).
 cpp_pointee_depth(T, N) :- ( catch(ccl_resolve_type(T, ptr(_, P)), _, fail) -> cpp_pointee_depth(P, K), N is K + 1 ; N = 0 ).
 %% a pointer to void or to a class that is declared only
-cpp_cand_incomplete(A) :- catch(( cpp_arg_type(A, AT), ccl_unref(AT, AU), ccl_resolve_type(AU, ptr(_, P0)), ccl_resolve_type(P0, P) ), _, fail), ( ccl_void_typed(P) -> true ; cpp_rec_tag(P, C), \+ catch(cpp_class_l(C, _), _, fail), \+ ( catch(ccl_tag(C, Ms), _, fail), Ms \== none ) ).
+cpp_cand_incomplete(A) :- catch(( cpp_arg_type(A, AT), ccl_unref(AT, AU), ccl_resolve_type(AU, ptr(_, P0)), ccl_resolve_type(P0, P) ), _, fail), ( ccl_void_typed(P) -> true ; cpp_inc_side(P, inc(_)) -> true ; cpp_rec_tag(P, C), \+ catch(cpp_class_l(C, _), _, fail), \+ ( catch(ccl_tag(C, Ms), _, fail), Ms \== none ) ).
 %% the qualifiers of the argument's type that the parameter's lacks, `none' where it has each
 cpp_cv_missing(B, A, Q) :- catch(once(ccl_resolve_type(B, RB)), _, fail), catch(once(ccl_resolve_type(A, RA)), _, fail), cpp_cv_quals(RB, QB0), cpp_cv_quals(RA, QA0),
     findall(X, ( member(X, [const, volatile]), ( memberchk(X, QA0) ; X == const, cpp_type_const(A) ), \+ memberchk(X, QB0), \+ ( X == const, cpp_type_const(B) ) ), Q0), sort(Q0, Q1), ( Q1 == [] -> Q = none ; Q = Q1 ).
