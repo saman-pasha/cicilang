@@ -1,1 +1,0 @@
-libcopy2.cpp:4: error: call to implicitly-deleted copy constructor of 'std::unique_ptr<D>'

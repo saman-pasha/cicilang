@@ -10318,7 +10318,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   members declared deleted or defaulted (`'$cpp_del_line'/4`, `'$cpp_sdecl_line'/4`; `cpp_del_mark/4`,
   `cpp_del_cands/6`, `cpp_del_tmpl/5`, `cpp_gone_note/4`, `cpp_del_dtor/1`, `cpp_del_field/1`). A constructor's error
   of a base or a member that it does not initialize names its place, and the candidates' notes of a class have its
-  deleted and defaulted constructors among them (`cpp_ctor_cands/2`). Fixtures `delnote1.cpp` to `delnote9.cpp`.
+  deleted and defaulted constructors among them (`cpp_ctor_cands/2`). Fixtures `delnote1.cpp` to `delnote12.cpp`.
   (1.6.214)
 - **A PARENTHESIZED `T()` VALUE-INITIALIZES, A BRACED LIST LIST-INITIALIZES** (1.6.62, reader 224, lowering 228;
   [dcl.init]/9, [dcl.init.list]/3.4, [expr.type.conv]/2, [dcl.fct.default]/5; `cpp_paren_value_fault/2` in a clause of
@@ -10968,8 +10968,34 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_lib_copy_gone/1`): a class of the library that declares a move and no copy, or a copy as deleted, was asked in
   the program's code alone, so `std::vector<std::unique_ptr<D>> w = v;` and `v.push_back(p);` of an lvalue built, the
   elements' bytes copied and each block freed twice, with no word. It is clang++'s `call to implicitly-deleted copy
-  constructor of 'std::unique_ptr<D>'` at the program's line, where clang++ names libc++'s line and the
-  instantiations. Fixtures `libcopy1.cpp`, `libcopy2.cpp`. (1.6.196)
+  constructor of 'std::unique_ptr<D>'`, at libc++'s line since 1.6.214. Fixtures `libcopy1.cpp`, `libcopy2.cpp`.
+  (1.6.196, 1.6.214)
+- AN ERROR OF A LIBRARY'S BODY STANDS AT THE HEADER'S LINE, WITH A NOTE OF EACH INSTANCE THAT ASKED IT (1.6.214;
+  Sema::PrintInstantiationStack; `cpp_lib_enter/4`, `cpp_lib_frame/4`, the driver's `dr_lib_error/5`,
+  `dr_lib_made/4`): `std::make_unique<N>()` over a deleted `N()` is `unique_ptr.h:708: error: call to deleted
+  constructor of 'N'` with `in instantiation of function template specialization 'std::make_unique<N, 0>' requested
+  here`, where the program's line had the error and no note. Each body of a library that an error leaves is a frame,
+  the innermost first, with its declaration's line and the line that asked it, noted beside the error where the road
+  reaches the program's statement (`'$cpp_lib_err'/5`); an instance of the library's that is made is noted with what
+  asked it (`'$cpp_lib_at'/5`), so an error of the lowering in its body, `invalid operands to binary expression ('int
+  *' and 'double')` of std::accumulate's, which named line 32 of the program's file, has its road too. The header is
+  the file of the run whose lines at the declaration's have the function's name (`dr_lib_header/4`); an error of which
+  a body's header is not found stays at the program's line. An operator's operands are worded there, `('const S' and
+  'const S')`, where they were `not lowered yet: no_operator(+)`. Fixtures `libword1.cpp` to `libword10.cpp`.
+  (1.6.214)
+- WHAT THE PROGRAM'S CLASS HAS NOT IS ASKED IN A LIBRARY'S BODY TOO (1.6.214; `cpp_new_own_class/1`,
+  `cpp_called_own_class/1`, `cpp_temporary/4`, `cpp_delete_fault/1`, `cpp_object_call_words/3`):
+  `std::make_unique<M>()` over a struct whose member's default constructor is deleted, or with a const or a reference
+  member, `std::unique_ptr<D>` over `~D() = delete`, and `std::fill(v.begin(), v.end(), "x")` over a vector of ints,
+  whose assignment stored a pointer's low bits (`cpp_lib_ptr_mix/2`), were built with no word; a closure that
+  std::transform calls with another type was `not lowered yet: call(id('__op'))`. They are clang++'s words at the
+  header's line. Fixtures `libword7.cpp`, `libword8.cpp`, `libword10.cpp`. (1.6.214)
+- AN LVALUE OF A CLASS WITH NO COPY FOR A PARAMETER BY VALUE (1.6.214; [dcl.init.general]/16.6.2;
+  `cpp_uncopied_arg/2`): `f(p)` over `void f(std::unique_ptr<int>)`, and over a class of the program that declares a
+  move alone, a member function's, a constructor's and a template's parameter among them, are `call to
+  implicitly-deleted copy constructor of 'std::unique_ptr<int>'` with its reason, at the header's line where the class
+  is a library's, and the note of the parameter (`cpp_callee_place/2`); they were `not lowered yet:
+  class_with_destructor_by_value(...)`. Fixtures `uncopied1.cpp` to `uncopied4.cpp`. (1.6.214)
 - THE BRACES OF A MEMBER INITIALIZER OVER AN AGGREGATE ARE ITS LIST AT EVERY LEVEL (1.6.196; [class.base.init]/7,
   [dcl.init.list]/3.4; `cpp_braced_agg/2`, `cpp_base_agg/6`, `cpp_agg_in_place/6`): `: n{3, 5}` over `struct B { int
   x; int y = 4; };` was `no matching constructor` below C++20, and a base's, `: B{3}` and `: S{1, 2}` of a plain
@@ -13187,7 +13213,7 @@ is in `test/cpp/run/`.
   parser): `test/cpp/step_pre_struct.cpp` and `step_post_struct.cpp`. An assignment over a class that no `operator=`
   takes is clang++'s `no viable overloaded '+='` (1.6.24; `cpp_assign_op/1`), where 1.6.22 named it as a binary
   operator's operands and 1.6.21 `no_operator(+=)` (`freeoprval.cpp`, which 1.6.23's net found so), and a library's body
-  keeps its own words, which its substitution failures read. A SUBSCRIPT'S ARE ITS LEFT OPERAND'S (1.6.26;
+  keeps its own term, which its substitution failures read, and which the driver words (1.6.214, `cpp_lib_said/3`). A SUBSCRIPT'S ARE ITS LEFT OPERAND'S (1.6.26;
   `cpp_subscript_words/3`): `type 'S' does not provide a subscript operator`, and over a pointer or an array `no viable
   overloaded operator[] for type 'int *'`, where they were a binary operator's operands -- 1.6.25's net found them in
   the ccllib gate, `set_no_index.c` as C++. The driver gate's seven bodies and four. (1.6.22, 1.6.24, 1.6.26)
@@ -28400,10 +28426,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   the model's layout, asked of no hierarchy. (0.110, 0.117, 0.160, 0.163, 0.171, 0.172, 0.173, 0.174, 0.175, 0.176,
   0.177, 0.178, 0.235, 1.6.196).
 
-- THE LIMITS OF 0.258'S RULES. A deleted constructor that the program's class meets in the library's body is refused
-  in other words than clang++'s: cicilang names the deleted constructor at the program's line, clang++ the failed
-  `std::__construct_at` at libc++'s; and a library class's own deleted members but a copy constructor are asked in the
-  program's code alone. What 1.6.196 leaves of the constant expressions: a static data member's initializer in its
+- THE LIMITS OF 0.258'S RULES, AND WHAT 1.6.214 LEAVES OF A LIBRARY'S BODY. A library class's own deleted members but a
+  copy constructor are asked in the program's code alone. An error of a library's body stops that body, where clang++
+  goes on: `std::sort` over a class with no `operator<` has one error for clang++'s twenty. A candidate that is a
+  library's template has no note, `candidate template ignored: could not match 'reverse_iterator<_Iter>' against 'S'`;
+  a string literal for a forwarded parameter is deduced a pointer, so a frame's name has `const char *` for clang++'s
+  `char[2]`; a destructor that a function's result asks is noted at the function that returns it, where clang++ names the
+  program's line; and a static assertion that fails in a library function's body, `The comparator has to be callable`,
+  has no line and neither clang++'s requirement nor its notes. A class's `C() = default` that is implicitly deleted has
+  no warning, `explicitly defaulted default constructor is implicitly deleted [-Wdefaulted-function-deleted]`. What 1.6.196 leaves of the constant expressions: a static data member's initializer in its
   class and a bit-field's width that are no constant expressions are taken; a call of a C library function in one has
   no note of its declaration's place, and an instance of a library's template none of its name; `strlen("abc")` by the
   program is refused, as clang++ refuses it, in a constexpr variable alone.

@@ -2530,6 +2530,7 @@ dr_diag(F, ownership(vla_storage(static), _, _), where(_, line(L))) :- !, dr_err
 dr_diag(F, ownership(vla_storage(extern), _, _), where(_, line(L))) :- !, dr_error(F, L, ['variable length array declaration cannot have ''extern'' linkage']).
 dr_diag(F, ownership(redefinition, N, _), where(_, line(L))) :- !, dr_error(F, L, ['redefinition of ''', N, '''']).
 dr_diag(F, ownership(redefinition_param, N, _), where(_, line(L))) :- !, dr_dup_param(F, L, N).
+dr_diag(F, not_lowered(W), where(Wh, line(L))) :- nonvar(W), ccl_lang(cpp), \+ nb_current('$dr_err_at', at(_, _, _, _)), catch(( dr_lib_error(W, L, At, W1, L1) ; dr_lib_made(W, Wh, L, At), W1 = W, L1 = L ), _, fail), !, nb_setval('$dr_err_at', At), catch(dr_diag(F, not_lowered(W1), where(Wh, line(L1))), X, ( nb_setval('$dr_err_at', none), throw(X) )), nb_setval('$dr_err_at', none).   % an error of a library's body, at the header's line (1.6.214)
 dr_diag(F, not_lowered(dup_param(N)), where(_, line(L))) :- !, dr_dup_param(F, L, N).
 dr_diag(F, ownership(Kind, N, Form), where(Fn, line(L))) :- !, dr_kind(Kind, Text), dr_error(F, L, [Text, ' ''', N, ''' in ', Form, ' (function ', Fn, ')']).
 dr_diag(F, not_lowered(neg_array(N)), where(_, line(L))) :- !, dr_error(F, L, ['''', N, ''' declared as an array with a negative size']).   % a template's instance's member array (1.6.172, cpp_instance_bounds_check/1)
@@ -4840,7 +4841,7 @@ dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !
 dr_warn_note(_, _, _).
 %% the notes that an error brings (1.6.196): n(Line, Words), and n(decl(N, L), Words) at the declaration of N that stands before line L
 dr_eval_notes([], _).
-dr_eval_notes([n(L0, Ws)|Ns], F) :- ( L0 = at(HF, HL) -> dr_note_line(HF, HL, Ws) ; integer(L0) -> dr_note_line(F, L0, Ws) ; catch(dr_note_place(L0, F, L), _, fail) -> dr_note_line(F, L, Ws) ; nb_current('$ccl_lfiles', Fs), member(lf(P, _, _, _), Fs), P \== F, catch(dr_note_place(L0, P, L), _, fail) -> dr_note_line(P, L, Ws) ; L0 = fn(N, L), catch(dr_note_clib(F, N, P, L), _, fail) -> dr_note_line(P, L, Ws) ; true ), dr_eval_notes(Ns, F).   % ... in the program's own header
+dr_eval_notes([n(L0, Ws)|Ns], F) :- ( L0 = at(HF, HL) -> dr_note_line(HF, HL, Ws) ; L0 = in(LC, LL), atom(LC), cpp_lib_class(LC) -> ( catch(dr_lib_place(LC, LL, LH), _, fail) -> dr_note_line(LH, LL, Ws) ; true ) ; integer(L0) -> dr_note_line(F, L0, Ws) ; catch(dr_note_place(L0, F, L), _, fail) -> dr_note_line(F, L, Ws) ; nb_current('$ccl_lfiles', Fs), member(lf(P, _, _, _), Fs), P \== F, catch(dr_note_place(L0, P, L), _, fail) -> dr_note_line(P, L, Ws) ; L0 = fn(N, L), catch(dr_note_clib(F, N, P, L), _, fail) -> dr_note_line(P, L, Ws) ; true ), dr_eval_notes(Ns, F).   % ... in the program's own header
 %% ... a function of a library header of C linkage, at its declaration there (1.6.214; cpp_set_notes/3)
 dr_note_clib(F, N, P, L) :- ( nb_current('$dr_inc_chains', Cs) -> findall(H, member(H-_, Cs), Hs0) ; Hs0 = [] ), ( catch(pp_header_files(Hs1), _, fail) -> true ; Hs1 = [] ), append(Hs0, Hs1, Hs), member(P, Hs), atom(P), P \== F, \+ sub_atom(P, _, _, _, '/c++/'), dr_file_lines(P, Ss), nth1(L, Ss, S), string_codes(S, Cs1), atom_codes(A, Cs1), once(sub_atom(A, _, _, _, N)), !.
 dr_note_place(any_decl(N, L1), F, L) :- ( findall(L0, ( catch('$cpp_fn_at'(N, _, _, _, L0), _, fail), L0 =< L1 ), Ls), Ls \== [] -> last(Ls, L) ; dr_file_tokens(F, Ts), memberchk(tok(id, N, L), Ts) ).   % a function's last declaration, any other name's first (1.6.214)
@@ -6783,7 +6784,11 @@ dr_param_segs([tok(p, ',', _)|Ts], 0, Cur, Acc, Segs) :- !, reverse(Cur, C1), dr
 dr_param_segs([T|Ts], D, Cur, Acc, Segs) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), dr_param_segs(Ts, D1, [T|Cur], Acc, Segs).
 %% the line where a member's declaration begins in the definition of `struct Tag {' (`union', `class') in the file
 dr_member_line(F, Tag, N, L) :- dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, _), tok(p, '{', _)|Rest], Ts), memberchk(K, [struct, union, class]), !,
-    dr_member_decl(Rest, N, none, L).
+    ( dr_nested_off(Rest, 0, Rest1), dr_member_decl(Rest1, N, none, L) -> true ; dr_member_decl(Rest, N, none, L) ).
+%% ... past the bodies of the classes that it nests by their names (1.6.214): `struct O { struct I { const int k; }; I i; };' ended at I's brace, and i had no line
+dr_nested_off([], _, []).
+dr_nested_off([T0, T1, tok(p, '{', _)|Ts], 0, [T0, T1|Rs]) :- T0 = tok(_, K, _), T1 = tok(id, _, _), memberchk(K, [struct, union, class]), dr_io_close(Ts, 0, '}', After), !, dr_nested_off(After, 0, Rs).
+dr_nested_off([T|Ts], D, [T|Rs]) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is D - 1 ; D1 = D ), ( D1 < 0 -> Rs = Ts ; dr_nested_off(Ts, D1, Rs) ).
 dr_member_decl([tok(p, '}', _)|_], _, _, _) :- !, fail.
 dr_member_decl([tok(p, ';', _)|Ts], N, _, L) :- !, dr_member_decl(Ts, N, none, L).
 dr_member_decl([tok(id, N, _)|_], N, S, L) :- !, S = at(L).
@@ -7318,12 +7323,48 @@ dr_wunknown_line(spec(Opt, Fl)) :- dr_warn_level(' [-Wunknown-warning-option]', 
 dr_fatal(F, L, Parts) :- dr_error_as(F, L, 'fatal error', Parts).
 dr_error_as(_, _, _, Parts) :- nb_current('$dr_dry', yes), !, throw(dr_dry(Parts)).   % the words of an error asked, not said (1.6.196, dr_dry/2)
 dr_error_as(F0, C, K, Parts) :- nb_current('$dr_dry', collect), !, ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), nb_getval('$dr_collected', Ws), nb_setval('$dr_collected', [err(F, L, K, Parts)|Ws]), dr_inst_err_say(F0).
+dr_error_as(F, _, K, Parts) :- nb_current('$dr_err_at', at(H, EL, Ns, C)), !, nb_setval('$dr_err_at', none), ( retract(C) -> true ; true ), ( nb_current('$dr_err_chain', Ch) -> true ; Ch = [] ), nb_setval('$dr_err_chain', []), dr_error_as(H, EL, K, Parts), forall(member(n(P, NL, T), Ns), ( ( P == none -> P1 = F ; P1 = P ), dr_note_line(P1, NL, ['in instantiation of ', T, ' requested here']) )), nb_setval('$dr_err_chain', Ch), dr_inst_err_say(F).   % (1.6.214, dr_lib_error/5)
 dr_error_as(F0, C, K0, Parts) :- ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), dr_scans_before(F, L), dr_stop_check, dr_error_count, ( dr_fatal_errors -> K = 'fatal error', nb_setval('$dr_fatal_said', yes) ; K = K0 ),
     nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1),
     ( nb_current('$dr_err_last', F1), F1 == F, \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F) ),   % ... the includes of its header not again after a word there (1.6.196)
     dr_place(F, L), write(': '), write(K), write(': '), dr_parts_text(Parts, M0), dr_bool_named(F, error, L, M0, M), write(M), nl,
     ( L > 0 -> dr_note_expansion(F, L, M) ; true ),
     dr_inst_err_say(F), dr_why_stop(F, L, Parts).
+%% AN ERROR OF A LIBRARY'S BODY STANDS AT THE HEADER'S LINE, WITH A NOTE OF EACH INSTANCE THAT ASKED IT (1.6.214; '$cpp_lib_err'/5, cpp_lib_frame/4): the file of each
+%% body is the header of the run that holds the function's name at its declaration's line, and an error of which one body's header is not found stays at the program's line
+dr_lib_error(W0, L, at(H, EL, Ns, '$cpp_lib_err'(W2, AL, EL, Fs, Wd)), W, AL) :- cpp_lib_core(W0, W1), '$cpp_lib_err'(W2, AL, EL, Fs, Wd), W2 =@= W1, integer(EL), EL > 0, ( AL == L -> true ; EL == L ), !,   % a refusal has the program's line or the header's
+    pp_header_files(Hs0), findall(P, ( member(P, Hs0), sub_atom(P, _, _, _, '/c++/') ), Hs),
+    Fs = [f(D, DL, _)|_], dr_lib_header(D, DL, Hs, H), dr_lib_notes(Fs, Hs, Ns), ( nonvar(Wd), Wd = no_operator(_) -> fail ; W = Wd ).
+%% ... and one that the lowering met in a library's instance, whose line stood in the program's file: `lb1.cpp:32: error: invalid operands ...' of accumulate's body
+dr_lib_made(W, Name, L, at(H, L, Ns, none)) :- W \= instance_refused(_, _), atom(Name), integer(L), L > 0, '$cpp_lib_at'(Name, _, _, _, D0), cpp_lib_frame_of([f(D0, 0, 0)]), dr_lib_road(Name, 24, Fs), Fs = [f(D, DL, _)|_],
+    pp_header_files(Hs0), findall(P, ( member(P, Hs0), sub_atom(P, _, _, _, '/c++/') ), Hs), dr_lib_header(D, DL, Hs, H), dr_lib_notes(Fs, Hs, Ns).
+dr_lib_road(Name, N, [f(D, L, AL)|Fs]) :- N > 0, '$cpp_lib_at'(Name, L, AL, P, D0), !, dr_lib_whole(D0, L, D), ( P == none -> Fs = [] ; N1 is N - 1, dr_lib_road(P, N1, Fs) ).
+dr_lib_road(Name, _, []) :- atom(Name).
+dr_lib_whole(fn(F, B), L, fn(F, TPs, B)) :- '$cpp_tmpl'(F, TPs, I), dr_lib_line(I, L), !.
+dr_lib_whole(mt(C, M, B), L, mt(C, M, TPs, B)) :- '$cpp_mt'(C, M, TPs, I), dr_lib_line(I, L), !.
+dr_lib_whole(ctor(C, B), L, ctor(C, TPs, B)) :- '$cpp_mt'(C, ctor, TPs, I), dr_lib_line(I, L), !.
+dr_lib_whole(D, _, D).
+dr_lib_line(I, L) :- compound(I), arg(1, I, L0), L0 == L.
+dr_lib_notes([], _, []).
+dr_lib_notes([f(D, _, AL)|Fs], Hs, Ns) :- ( Fs = [f(D1, DL1, _)|_] -> dr_lib_header(D1, DL1, Hs, P) ; P = none ), ( dr_lib_frame_text(D, T) -> Ns = [n(P, AL, T)|Ns1] ; Ns = Ns1 ), dr_lib_notes(Fs, Hs, Ns1).
+dr_lib_frame_text(fn(F, TPs, B), T) :- dr_lib_args(TPs, B, As), dr_lib_fn_name(F, N), atomic_list_concat(['function template specialization ''', N, '<', As, '>'''], T).
+dr_lib_frame_text(mt(C, M0, TPs, B), T) :- dr_class_spelled(C, S), dr_lib_args(TPs, B, As), ( M0 = operator(O) -> atom_concat(operator, O, M) ; M = M0 ), atomic_list_concat(['function template specialization ''', S, '::', M, '<', As, '>'''], T).
+dr_lib_frame_text(ctor(C, TPs, B), T) :- dr_class_spelled(C, S), cpp_class_bare(C, M), dr_lib_args(TPs, B, As), atomic_list_concat(['function template specialization ''', S, '::', M, '<', As, '>'''], T).
+dr_lib_frame_text(m(C, I), T) :- dr_class_spelled(C, S), sub_atom(S, _, 1, _, '<'), ( I == ctor -> cpp_class_bare(C, M) ; I == dtor -> cpp_class_bare(C, M1), atom_concat('~', M1, M) ; I = operator(O), atom(O) -> atom_concat(operator, O, M) ; M = I ), atom(M), atomic_list_concat(['member function ''', S, '::', M, ''''], T).
+dr_lib_args(TPs, B, As) :- findall(P-Y, ( member(P-X, B), ( X = pack(Xs) -> maplist(dr_lib_arg, Xs, Ys), Y = pack(Ys) ; dr_lib_arg(X, Y) ) ), B1), ir_inst_args(TPs, B1, As).
+dr_lib_arg(X, Y) :- ( compound(X), X = base(_, [typedef(C)]), atom(C), sub_atom(C, 0, _, _, 'lambda.'), catch(cpp_closure_spelled(C, S), _, fail) -> Y = S ; Y = X ).   % a closure's type
+dr_lib_fn_name(F, N) :- sub_atom(F, 0, _, _, 'op.'), !, ir_inst_fname(none, F, N0), atom_concat('std::', N0, N).
+dr_lib_fn_name(F, N) :- ( catch(cpp_hdr_ns(F, Ps0), _, fail), is_list(Ps0) -> findall(P, ( member(P, Ps0), atom(P), P \== '__1' ), Ps) ; Ps = [std] ), atomic_list_concat(Fs, '.', F), last(Fs, M), append(Ps, [M], Ns), atomic_list_concat(Ns, '::', N).
+%% ... a line of a library's class (1.6.214)
+dr_lib_place(C, L, H) :- pp_header_files(Hs0), findall(P, ( member(P, Hs0), sub_atom(P, _, _, _, '/c++/') ), Hs), dr_lib_header(ctor(C, [], []), L, Hs, H), H \== none.
+%% ... the header that holds a body: the file of the run whose lines at the declaration's have the name
+dr_lib_header(D, _, _, none) :- ( ( D = fn(F, _, _) ; D = plain(F) ) -> \+ catch('$cpp_lib'(F), _, fail) ; arg(1, D, C), \+ cpp_lib_class(C) ), !.
+dr_lib_header(D, DL, Hs, H) :- integer(DL), DL > 0, dr_lib_names(D, N, C), member(H, Hs), catch(read_file_to_codes(H, Cs), _, fail), atom_codes(A, Cs), once(sub_atom(A, _, _, _, N)), ( C == none -> true ; once(sub_atom(A, _, _, _, C)) ),
+    atomic_list_concat(Ls, '\n', A), DL1 is DL + 8, once(( between(DL, DL1, I), nth1(I, Ls, X), sub_atom(X, B, NL, _, N), \+ ( E is B + NL, sub_atom(X, E, 1, _, Ch), dr_lib_wordch(Ch) ), \+ ( B > 0, B1 is B - 1, sub_atom(X, B1, 1, _, Ch1), dr_lib_wordch(Ch1) ) )), !.
+dr_lib_names(fn(F, _, _), N, none) :- ( sub_atom(F, 0, _, _, 'op.') -> ir_inst_fname(none, F, N) ; atomic_list_concat(Fs, '.', F), last(Fs, N) ).
+dr_lib_names(plain(F), N, none) :- atomic_list_concat(Fs, '.', F), last(Fs, N).
+dr_lib_names(D, N, C1) :- arg(1, D, C), atom(C), cpp_class_bare(C, B), atom_concat(' ', B, C1), ( D = mt(_, M, _, _) -> true ; D = m(_, M), M \== ctor, M \== dtor -> true ; M = B ), ( M = operator(O), atom(O) -> atom_concat(operator, O, N) ; atom(M), N = M ).
+dr_lib_wordch(Ch) :- char_code(Ch, K), ( K >= 97, K =< 122 ; K >= 65, K =< 90 ; K >= 48, K =< 57 ; K =:= 95 ), !.
 %% THE NOTES OF WHAT ASKED AN INSTANCE WHOSE BODY HAS AN ERROR (1.6.214; Sema::PrintInstantiationStack), under the error and before its own notes: `in
 %% instantiation of function template specialization 'f<C>' requested here' at the call's line, and each instance whose body asked it
 dr_inst_of(not_lowered(W), Wh) :- ccl_lang(cpp), \+ nb_current('$dr_dry', yes), ( nonvar(Wh), Wh = where(Name, _), atom(Name), catch('$cpp_inst_at'(Name, _, _), _, fail) -> true ; catch('$cpp_inst_err'(W0-L0, Name), _, fail), W0 =@= W, ( Wh = where(_, line(L)), integer(L), integer(L0) -> L == L0 ; true ) ), !, nb_setval('$dr_err_inst', Name), catch(ir_inst_chain(Name, 8, Ns), _, Ns = []), nb_setval('$dr_err_chain', Ns).

@@ -1346,7 +1346,7 @@ cpp_decl_pieces(_, L, Sto, _, [var(N, T0, I)|_], _) :- Sto \== typedef, atom(N),
 cpp_decl_pieces(_, L, _, _, [var(N, T0, _)|_], _) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'), nb_getval('$cpp_in_lib', no), cpp_type_unknown(T0, W), !, cpp_refuse(L, W).   % ... AND A TYPE NAME THAT NOTHING DECLARES, behind a pointer too (1.6.63, cpp_type_unknown/2)
 cpp_decl_pieces(_, L, Sto, _, [var(N, T0, I)|_], _) :- Sto \== extern, Sto \== typedef, atom(N), \+ sub_atom(N, 0, 1, _, '$'), nb_getval('$cpp_in_lib', no), cpp_default_ctor_fault(T0, I, W), !, cpp_refuse(L, W).   % ... AND ONE WHOSE DEFAULT CONSTRUCTOR IS NOT THERE, before 1.6.50's words, as clang++ asks them (1.6.55)
 cpp_decl_pieces(_, L, Sto, B, [var(N, T0, none)|_], _) :- Sto \== extern, atom(N), nb_getval('$cpp_in_lib', no), cpp_const_class_default(T0, W), !, cpp_refuse(L, W).   % ... and one of a class (1.6.50)
-cpp_decl_pieces(_, L, Sto, _, [var(N, T0, _)|_], _) :- Sto \== extern, Sto \== typedef, atom(N), \+ sub_atom(N, 0, 1, _, '$'), nb_getval('$cpp_in_lib', no), cpp_object_class(T0, _, _, Cls), cpp_object_dtor_gone(Cls), !, cpp_refuse(L, deleted_use).   % ... and one whose destructor is not there, after them (1.6.55)
+cpp_decl_pieces(_, L, Sto, _, [var(N, T0, I0)|_], _) :- Sto \== extern, Sto \== typedef, atom(N), \+ sub_atom(N, 0, 1, _, '$'), nb_getval('$cpp_in_lib', no), cpp_default_object_fault(dtor, T0, I0, W), !, cpp_refuse(L, W).   % ... and one whose destructor is not there, after them (1.6.55)
 %% `auto x = {a, b}' DEDUCES `std::initializer_list<E>' ([dcl.type.auto.deduct]/4; 0.206), E the first item's type decayed, a list of one
 %% item too: the reader reads the direct form of one item, `auto x{a}', as `auto x = a' (ccl_var_init_fn//2), and `auto x{a, b}' is
 %% ill-formed. It was refused `auto(x)'
@@ -2558,7 +2558,7 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), cpp_xvalue_arg(A, X), cpp_copy_ctor(C, _)   % AN XVALUE NAMES ITS OBJECT AS `std::move(x)' does ([basic.lval], [dcl.init]/17.6.2; 0.201): `static_cast<R &&>(x)', and `std::forward<R>(x)', a call declared to return `R &&', which libc++'s std::invoke and std::thread hand a by-value parameter: the callee's copy is MOVE-constructed from it, where it was the object itself, bitwise, and destroyed with the caller's own -- a stop_token's shared state freed early, every std::jthread whose function takes one
     ->  ( cpp_copy_ctor(C, rref) -> cpp_move_temp(C, X, A01) ; cpp_copy_temp(C, X, A01) ), cpp_byval_arg(C, A01, A1)
     ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), cpp_lvalue(A)
-    ->  ( cpp_copy_ctor(C, ref) -> cpp_copy_temp(C, A, A01), cpp_byval_arg(C, A01, A1) ; cpp_refuse(0, class_with_destructor_by_value(C)) )
+    ->  ( cpp_copy_ctor(C, ref) -> cpp_copy_temp(C, A, A01), cpp_byval_arg(C, A01, A1) ; cpp_uncopied_arg(C, W) -> cpp_refuse_prog(W) ; cpp_refuse(0, class_with_destructor_by_value(C)) )
     ;   cpp_class_of_type(PT, C), cpp_class_of_type_of(A, D), D \== C, cpp_base_hops(D, C, Hops)   % A DERIVED OBJECT WHERE ITS BASE IS TAKEN BY VALUE is SLICED to the base sub-object ([conv.ptr]/[class.copy]): libc++'s `__priority_tag<1>()' handed to the `__priority_tag<0>' fallback of __try_key_extraction_impl
     ->  (   A = compound_lit(_, init([])) -> A1 = compound_lit(base([], [typedef(C)]), init([]))
         ;   Hops == []                                                                        % ... AND WITH NO HOPS every base on the path is EMPTY (0.89's rule: such a base has no sub-object, so the object IS it): the value carries nothing but its TYPE must still be the base's, and the guard `Hops \== []' left `__priority_tag<1>' where `__priority_tag<0>' was wanted -- LLVM refused the store. The evaluation is kept beside the base's own empty aggregate, since A may have effects.
@@ -2568,6 +2568,10 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ;   A1 = A ),
     cpp_copies_(Ps, As, Bs).
 cpp_copies_([_|Ps], [A|As], [A|Bs]) :- cpp_copies_(Ps, As, Bs).
+%% AN LVALUE OF A CLASS WITH NO COPY FOR A PARAMETER BY VALUE (1.6.214; [dcl.init.general]/16.6.2, [class.copy.ctor]/6): `f(p)' over `void f(std::unique_ptr<int>)' and
+%% over a class of the program that declares a move alone are clang++'s `call to implicitly-deleted copy constructor of 'std::unique_ptr<int>'', with its reason and
+%% the parameter; they were `not lowered yet: class_with_destructor_by_value(...)'
+cpp_uncopied_arg(C, W) :- ( cpp_sdecl(C, copy_ctor, delete) -> cpp_del_special(C, ref), W = deleted_call(ctor, C, none) ; ( cpp_sdecl(C, move_ctor, _) -> true ; cpp_sdecl(C, move_assign, _) -> true ; \+ catch(cpp_special_there(C, copy), _, fail) ), cpp_gone_note(implicit_copy, copy, C, C), W = deleted_call(implicit_copy, C, none) ), !.
 %% A MOVE OF A CLASS'S OBJECT AS THE CAST THAT std::move IS, for a reference's initializer, and wherever a conditional or a comma has it (1.6.214;
 %% [expr.cond]/4, [expr.comma]/1: an xvalue where its arms are): `Tr d = c ? std::move(a) : std::move(b);' was the safe part's `move of a non-owner'
 cpp_moved_cast(paren(I), I1) :- !, cpp_moved_cast(I, I1).
