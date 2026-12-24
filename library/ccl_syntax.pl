@@ -1376,7 +1376,7 @@ ccl_cds_base([tok(p, ',', _)|R], 0, B, Bs) :- !, ( B == none -> Bs = Bs1 ; Bs = 
 ccl_cds_base([tok(id, N, _)|R], 0, _, Bs) :- !, ccl_cds_base(R, 0, N, Bs).
 ccl_cds_base([T|R], D, B, Bs) :- ( T = tok(p, '<', _) -> D1 is D + 1 ; T = tok(p, '>', _) -> D1 is D - 1 ; T = tok(p, '>>', _) -> D1 is D - 2 ; D1 = D ), ccl_cds_base(R, D1, B, Bs).
 %% ... what the attribute marks, by where it stands
-ccl_cds_marks([tok(kw, K, _)|H], R, St, L, M, F, Ds) :- memberchk(K, [union, enum, struct, class, namespace]), !, ( ccl_cds_skip(R, [tok(id, N, _)|_]), ccl_cds_path(St, P), \+ ( H = [tok(kw, friend, _)|_] ) -> ( K == namespace -> Kd = ns ; K \== enum, last(H, tok(kw, template, _)) -> Kd = ttag ; Kd = tag ), Ds = [cd(Kd, N, P, L, M, F, N)] ; K \== namespace, St = [other|_], ccl_cds_skip(R, [tok(id, N, _)|_]) -> Ds = [cd(btype, N, [], L, M, F, N)] ; Ds = [] ).   % (a block's own class too)
+ccl_cds_marks([tok(kw, K, _)|H], R, St, L, M, F, Ds) :- memberchk(K, [union, enum, struct, class, namespace]), !, ( ccl_cds_skip(R, [tok(id, N, _)|_]), ccl_cds_path(St, P), \+ ( H = [tok(kw, friend, _)|_] ) -> ( K == namespace -> Kd = ns ; K \== enum, last(H, tok(kw, template, _)) -> Kd = ttag ; Kd = tag ), Ds = [cd(Kd, N, P, L, M, F, N)] ; K \== namespace, St = [So|_], ( So == other ; So = hid(_, _) ), ccl_cds_skip(R, [tok(id, N, _)|_]) -> Ds = [cd(btype, N, [], L, M, F, N)] ; Ds = [] ).   % (a block's own class too)
 ccl_cds_marks(H, _, [enum(En, How)|St], L, M, F, Ds) :- !, ( H = [tok(id, N, _)], ccl_cds_path(St, P) -> Ds = [cd(enumr(En, How), N, P, L, M, F, N)] ; Ds = [] ).
 ccl_cds_marks([tok(id, N, _), tok(kw, using, _)|_], _, St, L, M, F, Ds) :- !, ( ccl_cds_path(St, P) -> Ds = [cd(type, N, P, L, M, F, N)] ; Ds = [cd(btype, N, [], L, M, F, N)] ).
 ccl_cds_marks(H, R0, St, L, M, F, Ds) :- ccl_cds_path(St, P), !, ccl_cds_skip(R0, R), reverse(H, Hf), ccl_cds_until(R, Rd), append(Hf, Rd, All),
@@ -1487,7 +1487,7 @@ ccl_cdep_comma([T|S], D, R) :- ( D =:= 0, T = tok(p, P, _), memberchk(P, [',', '
 ccl_cdep_own([tok(kw, template, _), tok(p, '<', _)|S], M) :- !, ccl_cds_angle(S, 1, S1), ccl_cdep_own(S1, M).
 ccl_cdep_own(S, M) :- ccl_cds_attr(S, Dep, R), !, ( Dep = d(_, M0) -> M = M0 ; ccl_cdep_own(R, M) ).
 ccl_cdep_own([tok(p, P, _)|_], _) :- memberchk(P, ['{', ';', '}', '=']), !, fail.
-ccl_cdep_own([tok(id, C, _), tok(p, '::', _)|R], M) :- \+ ( R = [tok(id, _, _), T|_], \+ ( T = tok(p, X, _), memberchk(X, ['(', '=', ';', '{', '[', ',']) ) ), nb_getval('$ccl_cdeps', Ds), member(cd(tag, C, _, _, M, _, _), Ds), !.
+ccl_cdep_own([tok(id, C, _), tok(p, '::', _)|R], M) :- \+ R = [tok(p, '*', _)|_], \+ ( R = [tok(id, _, _), T|_], \+ ( T = tok(p, X, _), memberchk(X, ['(', '=', ';', '{', '[', ',']) ) ), nb_getval('$ccl_cdeps', Ds), member(cd(tag, C, _, _, M, _, _), Ds), !.
 ccl_cdep_own([tok(id, C, _), tok(p, '::', _), tok(id, N, _)|_], M) :- nb_getval('$ccl_cdeps', Ds), member(cd(K, N, _, _, M, _, _), Ds), memberchk(K, [member(C), method(C)]), !.
 ccl_cdep_own([tok(id, N, _), tok(p, '(', _)|R], M) :- nb_getval('$ccl_cdeps', Ds), ccl_cds_close(R, 1, In, _), ccl_cds_ptypes(In, Ps), member(cd(fn(Ps), N, _, _, M, _, _), Ds), !.   % a later declaration of a deprecated function
 ccl_cdep_own([tok(p, '(', _)|S], M) :- !, ccl_cds_close(S, 1, _, R), ccl_cdep_own(R, M).

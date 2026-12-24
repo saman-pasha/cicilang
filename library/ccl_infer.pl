@@ -1559,7 +1559,7 @@ ccl_type_canon_(base(Q, S), base(Q1, K)) :- !, ccl_layout_free(Q, Q0), msort(Q0,
     ( ( memberchk(short, S2) ; memberchk(long, S2) ) -> delete(S2, int, S3) ; S2 == [unsigned] -> S3 = [int, unsigned] ; S2 == [] -> S3 = [int] ; S3 = S2 ), ccl_canon_specs(S3, K).   % `signed' alone an int (1.6.24)
 ccl_type_canon_(ptr(_, T), ptr(K)) :- !, ccl_type_canon(T, K).
 ccl_type_canon_(arr(N, T), arr(V, K)) :- !, ( ccl_const_eval(N, V) -> true ; V = N ), ccl_type_canon(T, K).
-ccl_type_canon_(fn(R, Ps, V), fn(RK, PKs, V)) :- !, ccl_type_canon(R, RK), findall(PK, ( member(param(PT, _), Ps), ccl_type_canon(PT, PK) ), PKs).
+ccl_type_canon_(fn(R, Ps, V), fn(RK, PKs, V)) :- !, ccl_type_canon(R, RK0), ( ccl_fn_convs(R, Ks) -> RK = conv(Ks, RK0) ; RK = RK0 ), findall(PK, ( member(param(PT, _), Ps), ccl_type_canon(PT, PK) ), PKs).
 ccl_type_canon_(T, T).
 %% the qualifiers that say where an object lies, not what it is -- GCC's `packed' and `aligned', a typedef's `aligned', a place's
 %% alignment (0.203) -- are no part of a type's identity: `_Generic(&p.i, int *: 1, default: 0)' over a packed member is 1, as clang has it
@@ -1573,6 +1573,11 @@ ccl_layout_q(ualign(_)).
 %% constructor's and a destructor's (1.6.8), and a function's that does not return -- `void (*f)(int) = exit;' takes glibc's exit
 ccl_fn_mark_q(noreturn).
 ccl_fn_mark_q(gnu_init(_, _)).
+ccl_fn_mark_q(gattr(G)) :- G \= as(_).   % ... nor GCC's and clang's attributes that the read keeps there (1.6.214): `_Generic(&d, int (*)(int): 1, default: 0)' of a deprecated d was 0
+%% ... BUT ITS CALLING CONVENTION IS (1.6.214; clang's FunctionType::ExtInfo): the conventions of a function type by its result's qualifiers,
+%% those that the target has (ir_cc_word/2), and clang's no_caller_saved_registers. `int (*p)(int) = f;' over an ms_abi f was built, and the
+%% call through p handed its argument in another register
+ccl_fn_convs(R, Ks) :- compound(R), arg(1, R, Q), is_list(Q), findall(K, ( member(gattr(G), Q), nonvar(G), ( G = cc(K), catch(ir_cc_word(K, _), _, fail) ; G == ncsr, K = no_caller_saved_registers ) ), Ks), Ks \== [].
 %% WHERE AN OBJECT LIES IS NO PART OF THE TYPE `typeof' NAMES (0.203; GCC's manual, Typeof: the type of the expression): a packed
 %% member's `packed', an object's `aligned(E)' and a place's `ualign(K)' are off, through an array to its element -- a typedef's own
 %% alignment, `taligned(E)', stays, as clang has it. `__typeof__(q.i)' of `int i __attribute__((packed))' was aligned at one

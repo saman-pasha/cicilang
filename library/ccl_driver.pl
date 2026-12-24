@@ -2807,6 +2807,9 @@ dr_value_text(ref_lvalue_bind(R, A), ['reference to type ''', R, ''' could not b
 dr_value_text(rref_lvalue_bind(R, A), ['rvalue reference to type ''', R, ''' cannot bind to lvalue of type ''', A, '''']).   % C++: an lvalue of its own type for a declared rvalue reference (1.6.132)
 dr_value_text(default_const_class(A), ['default initialization of an object of const type ''', A, ''' without a user-provided default constructor']).   % ... and of a class (1.6.50)
 dr_value_text(constexpr_uninit(N), ['constexpr variable ''', N, ''' must be initialized by a constant expression']).   % ... and a constexpr one
+dr_value_text(static_ptr_cv(A, B), ['static_cast from ''', A, ''' to ''', B, ''' casts away qualifiers']).   % C++ (1.6.214, cpp_static_ptr_word/3)
+dr_value_text(static_ptr_apart(A, B), ['static_cast from ''', A, ''' to ''', B, ''', which are not related by inheritance, is not allowed']).
+dr_value_text(static_ptr_virtual(A, B, V), ['cannot cast ''', A, ''' to ''', B, ''' via virtual base ''', V, '''']).
 dr_value_text(static_ptr_int(A, B), ['static_cast from ''', A, ''' to ''', B, ''' is not allowed']).   % C++ (1.6.107, cpp_static_ptr_check/3)
 dr_value_text(ptr_trunc_cast(S), ['cast from pointer to smaller type ''', S, ''' loses information']).   % C++ (1.6.107, ir_ptr_trunc_cast/3)
 dr_value_text(param_mismatch(B, Cat, A), ['cannot initialize a parameter of type ''', B, ''' with an ', Cat, ' of type ''', A, '''']).   % C++: a trap's argument (1.6.42)
@@ -3498,7 +3501,7 @@ dr_dep_members(_, Ws, Ws).
 dr_dep_members_([], _, _, _, []).
 dr_dep_members_([w(dep_member(N, M, X), P, L)|Ws], F, All, Seen, Out) :- !, ( P == none -> FW = F ; FW = P ),
     ( catch(( dr_dep_stmt(FW, L, Span), dr_xtoks(Span, [], Xs) ), _, fail) -> findall(x, ( append(_, [tok(p, A, _), tok(id, N, _)|_], Xs), memberchk(A, ['.', '->']) ), Os) ; Os = [] ),
-    findall(x, ( member(w(W, P, L1), All), dr_dep_read_of(W, N), ( L1 == L ; Span = [_|_], last(Span, tok(_, _, L2)), integer(L1), L1 >= L, L1 =< L2 ) ), Rs), findall(x, member(k(FW, L, N), Seen), Ss), length(Os, A1), length(Rs, A2), length(Ss, A3),
+    findall(x, ( member(w(W, P1, L1), All), ( P1 == none -> F == FW ; P1 == FW ), dr_dep_read_of(W, N), ( L1 == L ; Span = [_|_], last(Span, tok(_, _, L2)), integer(L1), L1 >= L, L1 =< L2 ) ), Rs), findall(x, member(k(FW, L, N), Seen), Ss), length(Os, A1), length(Rs, A2), length(Ss, A3),
     ( A1 > A2 + A3 -> Out = [w(deprecated(N, M, X), P, L)|Out1], Seen1 = [k(FW, L, N)|Seen] ; Out = Out1, Seen1 = Seen ), dr_dep_members_(Ws, F, All, Seen1, Out1).
 dr_dep_members_([W|Ws], F, All, Seen, [W|Out]) :- dr_dep_members_(Ws, F, All, Seen, Out).
 dr_dep_read_of(W, N) :- nonvar(W), ( W = deprecated(N, _, at(_, _, member), _) -> true ; ( W = fold_lead(_, W1) ; W = fold_now(W1, _) ), nonvar(W1), W1 = deprecated(N, _, _, _) ), !.
@@ -3727,8 +3730,10 @@ dr_co_depth(w(X, _, _), D, D1) :- ( X = '$inst'(on(_)) -> D1 is D + 1 ; X = '$in
 dr_co_own(w(X, P, L), r(A, B, Ts)) :- P == none, integer(L), \+ X = ctor_use(_), dr_co_within(X, L, A, B, Ts).
 dr_co_group(X, L, Gs, Ts, G) :- findall(k(G1, C1), ( member(g(C1, C2, G1), Gs), L >= C1 >> 24, L =< C2 >> 24 ), Gs0), sort(Gs0, Gs1),
     (   Gs1 == [] -> G = k(0, 0)
+    ;   dr_co_attr(X), Gs1 = [k(_, C0)|_], C0 >> 24 =:= L -> G = k(0, 0)   % an attribute's word on the line where a member's body or value begins is its declaration's (1.6.214)
     ;   dr_co_place(X, L, Ts, C) -> ( member(g(C1, C2, G1), Gs), C >= C1, C =< C2 -> G = k(G1, C1) ; G = k(0, 0) )
     ;   Gs1 = [G] ).
+dr_co_attr(X0) :- ( X0 = mnoted(X, _) -> true ; X = X0 ), X = tokw(_, Fl), memberchk(Fl, [' [-Wignored-attributes]', ' [-Wunknown-attributes]']).
 %% ... the token of a conversion's constant, the one of its line
 dr_co_place(X, L, Ts, C) :- dr_conv_text(X, A), ( X = lit_conv(float, _, _, _) -> Kf = floatf ; Kf = float ), findall(C0, ( member(tok(K, V, C0), Ts), number(V), ( float(V) -> K == Kf ; true ), C0 >> 24 =:= L, term_to_atom(V, A1), A1 == A ), [C]).
 dr_co_within(X, L, A, B, Ts) :- L0 is A >> 24, L1 is B >> 24, L >= L0, L =< L1, \+ ( ( L =:= L0 ; L =:= L1 ), dr_co_place(X, L, Ts, C), \+ ( C >= A, C =< B ) ).   % of the class, not beside it on its first or its last line
@@ -4809,7 +4814,7 @@ dr_ub_num(big(A), A) :- !.
 dr_ub_num(V, V).
 dr_note_line(F0, C, Ws) :- nb_current('$dr_dry', collect), !, ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), nb_getval('$dr_collected', Cs), nb_setval('$dr_collected', [note(F, L, Ws)|Cs]).   % (1.6.196, dr_collect/3)
 dr_note_line(F, _, Ws) :- F == none, !, write('note: '), forall(member(W, Ws), write(W)), nl.   % a note of no place, clang's under #pragma pack's push left (1.6.159)
-dr_note_line(F, L, Ws) :- dr_place(F, L), write(': note: '), forall(member(W, Ws), write(W)), nl.   % one of clang's notes under a warning (1.6.107)
+dr_note_line(F, L, Ws) :- dr_place(F, L), write(': note: '), ( catch(( atomic_list_concat(Ws, M0), dr_aka_close(M0, M) ), _, fail) -> write(M) ; forall(member(W, Ws), write(W)) ), nl.   % one of clang's notes under a warning (1.6.107)
 %% ... what no null pointer is, in clang's words: an array, a function, a name's address (1.6.107)
 dr_never_null_words(array, N, W) :- !, atomic_list_concat(['array \'', N, '\''], W).
 dr_never_null_words(function, N, W) :- !, atomic_list_concat(['function \'', N, '\''], W).
