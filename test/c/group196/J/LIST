@@ -146,3 +146,5 @@ scoped|w|scoped2.cpp|-ferror-limit=0
 scoped|w|scoped3.cpp|-ferror-limit=0
 scoped|r|scoped4.cpp|
 enumzero|w|enumzero1.cpp|
+targs|w|targs1.cpp|-ferror-limit=0
+targs|r|targs2.cpp|

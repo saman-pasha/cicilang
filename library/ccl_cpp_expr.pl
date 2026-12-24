@@ -1488,14 +1488,14 @@ cpp_call(Ctx, arrow(X0, dtor(_)), [], E) :- !, cpp_expr(Ctx, X0, X), ( cpp_point
 cpp_call(Ctx, member(X0, tmpl(M, TArgs0)), As, E) :- !,                                       % o.f<T>(args): a member template, its arguments given
     cpp_expr(Ctx, X0, X), cpp_targ_values(TArgs0, TArgs),
     (   cpp_class_of_type_of(X, C), cpp_member_tmpl_via(C, X, addr(X), M, TArgs, As, E) -> true
-    ;   cpp_refuse(0, no_member_template(M)) ).
+    ;   ( cpp_class_of_type_of(X, C1) -> true ; C1 = none ), cpp_no_member_template(C1, M) ).
 %% `p->f<T>(args)' (0.121): the same member template, through a pointer -- the class's own or a base's, `this' adjusted through the base sub-objects, null where the template
 %% is static. It had no clause: the arrow's general road took the template-id for a method NAME and left a raw call, refused `no_member' at the lowering. libc++ 18's
 %% `__assignment::__assign_alt' calls `__this->__emplace<_Ip>(std::forward<_Arg>(__arg))' from the call operator of a local class.
 cpp_call(Ctx, arrow(X0, tmpl(M, TArgs0)), As, E) :- !,
     cpp_expr(Ctx, X0, X00), cpp_arrow_object(X00, X), cpp_targ_values(TArgs0, TArgs),
     (   cpp_pointee_class_of(X, C), cpp_member_tmpl_via(C, deref(X), X, M, TArgs, As, E) -> true
-    ;   cpp_refuse(0, no_member_template(M)) ).
+    ;   ( cpp_pointee_class_of(X, C1) -> true ; C1 = none ), cpp_no_member_template(C1, M) ).
 cpp_call(Ctx, tmpl(M, TArgs), As, E) :- Ctx \== none, \+ cpp_local(M), cpp_call_targs(TArgs, TArgs1),   % `__test<_Tp>(nullptr, nullptr)' inside its own class: a member template, its this null where it is STATIC and the object's own where it is not (libc++'s `__lower_upper_bound_unique_impl<true>(__v)' inside __tree read the tree through a null this)
     cpp_member_template_of(Ctx, M, TArgs1, As, Name, C), !, cpp_fill_defaults(Name, As, As1),
     (   cpp_static_member_template(C, M) -> P = nullptr
@@ -1688,7 +1688,7 @@ cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_i
     ;   nb_getval('$cpp_fn_refusal', W0), W0 = instance_refused(_, _) -> ( cpp_site_refused(W0, L0) -> cpp_refuse(L0, W0) ; cpp_refuse(0, W0) )        % a template HELD and its body refused: no plain overload stands in for it; a site's words at the body's line (1.6.67)
     ;   nb_getval('$cpp_fn_refusal', W2), W2 = deleted_call(_, _, _) -> cpp_refuse_prog(W2)            % a DELETED template or specialization chosen (0.258): no plain overload stands in for it either, and the call's line is the refusal's
     ;   cpp_fn_best(F, As, Ps, D) -> cpp_free_call(F, Ps, D, As, E)                                % no template held: the plain overloads of the name, ONE overload set with them
-    ;   nb_getval('$cpp_fn_refusal', W1), ( W1 == none -> cpp_refuse(0, no_matching_template(F)) ; W1 = no_matching_call(_) -> cpp_refuse_prog(W1) ; ( W1 == argument_mismatch ; cpp_prog_undeduced(F, W1) ), nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_refuse(0, W1) ) ).   % a template's misfit by its count at the call's line (1.6.26), and by an argument that its parameter takes not (1.6.56): it was `not lowered yet: argument_mismatch'
+    ;   nb_getval('$cpp_fn_refusal', W1), ( W1 == none -> ( cpp_prog_unmatched(F, no_matching_template(F)) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_refuse(0, no_matching_template(F)) ) ; W1 = no_matching_call(_) -> cpp_refuse_prog(W1) ; ( W1 == argument_mismatch ; cpp_prog_undeduced(F, W1) ), nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_refuse(0, W1) ) ).   % a template's misfit by its count at the call's line (1.6.26), and by an argument that its parameter takes not (1.6.56): it was `not lowered yet: argument_mismatch'
 cpp_call(Ctx, id(N), As, E) :- Ctx \== none, \+ cpp_local(N), cpp_class_typedef(Ctx, N, T0),   % a class-scope TYPE named bare inside its class: `__destroy_vector(*this)' a nested class, `size_type(~0)' a cast
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
 cpp_call(none, id(N), As, E) :- \+ cpp_local(N), cpp_class_ctx(Cx), cpp_class_typedef(Cx, N, T0),   % ... AND IN A HIDDEN FRIEND's body, walked with no `this' in its class's words ([class.friend]/7; 0.132): iota_view's iterator writes `return difference_type(difference_type(__x.__value_) - difference_type(__y.__value_));' in its friend `operator-', and the calls reached the lowering raw, `undeclared(difference_type)' (views::common over views::iota, `cv.end() - cv.begin()')
@@ -1819,7 +1819,7 @@ cpp_surrogate_call(F, As, call(E1, As)) :- atom(F), catch(cpp_class_of_type_of(i
 %% clang++'s `no matching function for call to 'f'' in the program's code (1.6.56), as the deduced road's (cpp_call/4): it was
 %% `not lowered yet: argument_mismatch'
 cpp_instantiate_prog(F, TArgs, As, Name) :- nb_getval('$cpp_in_lib', no), !,
-    catch(cpp_instantiate_function(F, TArgs, As, Name), error(not_lowered(W), H), ( ( W == argument_mismatch ; cpp_prog_undeduced(F, W) ) -> cpp_refuse_prog(no_matching_call(F)) ; throw(error(not_lowered(W), H)) )).
+    catch(cpp_instantiate_function(F, TArgs, As, Name), error(not_lowered(W), H), ( ( W == argument_mismatch ; cpp_prog_unmatched(F, W) ; cpp_prog_undeduced(F, W) ) -> cpp_refuse_prog(no_matching_call(F)) ; throw(error(not_lowered(W), H)) )).
 cpp_instantiate_prog(F, TArgs, As, Name) :- cpp_instantiate_function(F, TArgs, As, Name).
 %% EVERY FUNCTION OF THE PROGRAM'S NAME HAS A SCALAR WHERE THE CALL GIVES A LIST THAT INITIALIZES NONE (1.6.196; [over.ics.list]/10): two items, or a
 %% list in the list -- `h({{2}})' over `void h(int)', `not lowered yet: expr(init(...))'
@@ -1827,6 +1827,9 @@ cpp_list_misfits(F, As) :- atom(F), \+ catch('$cpp_lib'(F), _, fail), \+ catch('
 cpp_list_misfit([P|Ps], [A|As], T, A1) :- ( nonvar(A), A = init(Is), ( Is = [_, _|_] ; Is = [item([], X)], nonvar(X), X = init([_|_]) ), cpp_param_type_of(P, PT0), catch(cpp_type(PT0, PT), _, fail), catch(cpp_braced_scalar_type(PT), _, fail), \+ PT = ref(_, _), \+ PT = rref(_, _) -> T = PT, A1 = A ; cpp_list_misfit(Ps, As, T, A1) ).
 %% ... and of the program's template that its arguments deduce not (1.6.196; [temp.deduct.call]): `t(3)' over `template <class T> void t(T *)' was
 %% `not lowered yet: cannot_deduce('T')' at no line
+%% ... and a member template of the program's class (1.6.214)
+cpp_no_member_template(C, M) :- ( nb_getval('$cpp_in_lib', no), atom(C), catch('$cpp_mt'(C, M, _, _), _, fail), \+ cpp_lib_class(C) -> cpp_refuse_prog(no_matching_member(M)) ; cpp_refuse(0, no_member_template(M)) ).
+cpp_prog_unmatched(F, no_matching_template(_)) :- nb_getval('$cpp_in_lib', no), atom(F), cpp_lib_origin(F, no).   % a template of the program that the written arguments fit not (1.6.214)
 cpp_prog_undeduced(F, W) :- W = cannot_deduce(_), atom(F), \+ catch('$cpp_lib'(F), _, fail).
 %% A CALL WHOSE RESULT IS AN OBJECT OF A CLASS WHOSE DESTRUCTOR IS NOT THERE (1.6.56; [class.dtor]/15, [class.temporary]/1):
 %% clang++ binds a call's class prvalue to a temporary that its destructor ends, wherever the result goes -- thrown away,

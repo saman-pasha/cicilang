@@ -1032,7 +1032,7 @@ cpp_rc_unconst(T, T).
 ir_rc_silent(K) :- cpp_rc_kept(K, silent, _, Ns), forall(member(N, Ns), ir_rc_gpoison(N)).
 %% the lowering's side: the error noted at its place, the names left without a declaration poison
 ir_rc_refused(K) :- cpp_rc_kept(K, E, Nt, Ns), forall(member(N, Ns), ir_rc_gpoison(N)), ( E == silent -> E1 = error(not_lowered(undeclared_use('$rc')), where(none, line(0))) ; E = several(Es2), append(Es1, [E1], Es2) -> forall(member(E2, Es1), ir_rc_note(E2)), nb_setval('$ir_fail_note', Nt) ; E1 = E, nb_setval('$ir_fail_note', Nt) ), throw(E1).
-ir_rc_refused_stmt(K) :- cpp_rc_kept(K, E, Nt, Ns), ( E == silent -> true ; E = several(Es1) -> forall(member(E1, Es1), ir_rc_note(E1)) ; nb_setval('$ir_fail_note', Nt), ir_rc_note(E) ), forall(member(N, Ns), ir_rc_poison(N, base([], [int]))).
+ir_rc_refused_stmt(K) :- cpp_rc_kept(K, E, Nt, Ns), ( E == silent -> true ; E = several(Es1), append(Es2, [E2], Es1) -> forall(member(E1, Es2), ir_rc_note(E1)), nb_setval('$ir_fail_note', Nt), ir_rc_note(E2) ; nb_setval('$ir_fail_note', Nt), ir_rc_note(E) ), forall(member(N, Ns), ir_rc_poison(N, base([], [int]))).
 %% THE CANDIDATES OF A CALL THAT NO FUNCTION TAKES, clang++'s note of each (1.6.196; clang's OverloadCandidateSet::NoteCandidates):
 %% the count of its parameters, or its first argument that nothing converts, the conversions' before the counts' and those by
 %% their distance. The program's own plain functions alone, each by a declaration of its own: where another is among them, a
@@ -1047,7 +1047,7 @@ cpp_rc_cands(error(not_lowered(no_matching_call(F)), _), L, X) :- \+ ( nb_curren
 cpp_rc_cands(error(not_lowered(no_matching_call(F)), _), L, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(F), \+ catch('$cpp_lib'(F), _, fail), findall(As, ( ck_sub_term(Y, X), nonvar(Y), Y = call(Z, As), cpp_rc_callee_of(Z, F) ), [As]), is_list(As),
     findall(tm(L1, TPs, Ps, V), ( catch('$cpp_tmpl'(F, TPs, I0), _, fail), cpp_fn_item(I0, function(L1, _, _, _, Ps, V, _)), integer(L1) ), Ts), Ts \== [], findall(x, catch('$cpp_tmpl'(F, _, _), _, fail), Xs), length(Xs, NT), length(Ts, NT),
     findall(K-c(Ps, V), ( catch('$cpp_fn'(F, K, Ps, _, O), _, fail), ( O = decl(_, V) ; O = own(V) ) ), Cs0), cpp_rc_once(Cs0, [], Cs), length(As, N), length(Cs, NC), CN is NC + NT,
-    findall(S-c(nth(I), T), ( nth1(I, Cs, _-c(Ps1, V1)), cpp_rc_why(Ps1, V1, As, N, S, T0), atom_concat('candidate function not viable: ', T0, T) ), W1), findall(S-c(at(L2), T), ( member(tm(L2, TP2, Ps2, V2), Ts), once(cpp_rc_tmpl_why(TP2, Ps2, V2, As, N, S, T)) ), W2),
+    findall(S-c(nth(I), T), ( nth1(I, Cs, _-c(Ps1, V1)), cpp_rc_why(Ps1, V1, As, N, S, T0), atom_concat('candidate function not viable: ', T0, T) ), W1), findall(S-c(at(L2), T), ( member(tm(L2, TP2, Ps2, V2), Ts), ( cpp_rc_targs_why(X, F, TP2, T) -> S = k(0, 5, 0) ; once(cpp_rc_tmpl_why(TP2, Ps2, V2, As, N, S, T)) ) ), W2),
     append(W1, W2, Ws0), length(Ws0, CN), !, keysort(Ws0, Ws1), findall(W, member(_-W, Ws1), Ws), nb_setval('$ir_fail_note', tcands(F, L, CN, Ws)).
 %% ... and a plain struct's, below C++20's parenthesized aggregates: its three implicit constructors (1.6.207)
 cpp_rc_cands(error(not_lowered(no_matching_ctor(C)), _), _, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(C), \+ sub_atom(C, _, _, _, '.'), \+ catch('$cpp_lib'(C), _, fail), \+ catch(cpp_class(C, _), _, fail), cpp_rc_made(X, C, As), As \== [], !,
@@ -1123,8 +1123,12 @@ cpp_rc_methods_all(M, Cs) :- findall(C, ( ( catch('$cpp_cls'(C, cls(_, _, Ms, _,
     ( catch(cpp_class(C1, cls(_, _, Ms1, _, _, _)), _, fail) -> findall(c(L, Ps, V), member(method(L, _, _, M, Ps, V, _), Ms1), Cs1) ; Cs1 = [] ),
     findall(tm(L2, TPs, Ps2, V2), ( catch('$cpp_mt'(C1, M, TPs, I2), _, fail), I2 = method(L2, _, _, _, Ps2, V2, _) ), Cs2), findall(x, catch('$cpp_mt'(C1, M, _, _), _, fail), Xs), length(Xs, NX), length(Cs2, NX), append(Cs1, Cs2, Cs), Cs = [_|_], \+ ( member(D, Cs), arg(1, D, L3), \+ integer(L3) ).
 cpp_rc_callee_of(id(F0), F) :- F0 == F, !.
+cpp_rc_callee_of(Z, F) :- ( Z = tmpl(F0, _) ; Z = id(tmpl(F0, _)) ; Z = scoped(_, tmpl(N, _)), atom(N), F0 = N ), cpp_rc_callee_of(id(F0), F), !.   % with its arguments written (1.6.214)
 cpp_rc_callee_of(scoped(_, N), F) :- atom(N), ( N == F -> true ; atom_concat('.', N, N1), sub_atom(F, _, _, 0, N1) ).
 %% why a template of parameters TPs and Ps takes not the arguments
+%% ... whose written arguments it does not take (1.6.214, cpp_explicit_misfits/4)
+cpp_rc_targs_why(X, F, TPs, T) :- findall(Es, ( ck_sub_term(Y, X), nonvar(Y), Y = call(Z, _), ( Z = tmpl(_, Es) ; Z = id(tmpl(_, Es)) ; Z = scoped(_, tmpl(_, Es)) ), cpp_rc_callee_of(Z, F) ), [TAs]), is_list(TAs), catch(cpp_explicit_misfits(TPs, TAs, How, P), _, fail), !,
+    ( How == many -> atomic_list_concat(['candidate template ignored: substitution failure: too many template arguments for function template \'', F, '\''], T) ; How = kind(Wk), atomic_list_concat(['candidate template ignored: ', Wk, ' for template parameter \'', P, '\''], T) ).
 cpp_rc_tmpl_why(TPs, Ps, V, As, N, S, T) :- cpp_rc_why_count(Ps, V, As, N, S, T0), !, TPs = TPs, atom_concat('candidate function template not viable: ', T0, T).
 cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, 0), T) :- cpp_rc_deduced(TPs, Ps, As, [], R),
     (   R = conflict(P, A, B) -> atomic_list_concat(['candidate template ignored: deduced conflicting types for parameter \'', P, '\' (\'', A, '\' vs. \'', B, '\')'], T)
@@ -1190,9 +1194,13 @@ cpp_rc_fix_word(_, B, R, '; dereference the argument with *') :- cpp_rc_pointee(
 cpp_rc_fix_word(_, _, _, '').
 cpp_rc_pointee(P, T) :- ( atom_concat(T, ' *', P) ; atom_concat(T, '*', P) ), !.
 cpp_rc_ordinal(I, O) :- ( I mod 100 =\= 11, I mod 10 =:= 1 -> S = st ; I mod 100 =\= 12, I mod 10 =:= 2 -> S = nd ; I mod 100 =\= 13, I mod 10 =:= 3 -> S = rd ; S = th ), atom_concat(I, S, O).
+%% ... the first `template < ... > struct C' of the file, its head's tokens and the line of its name (1.6.214)
+dr_en_tmpl_head(F, C, Hd, L) :- dr_en_toks(F, Ts), append(Pre, [tok(kw, K, _), tok(id, C, L)|_], Ts), memberchk(K, [struct, class, union]), last(Pre, tok(p, '>', _)), reverse(Pre, Rs), append(Hd0, [tok(kw, template, _)|_], Rs), reverse(Hd0, Hd), !.
 dr_en_class_line(F, C, L) :- dr_en_toks(F, Ts), append(_, [tok(kw, K, _), tok(id, C, L), tok(p, X, _)|_], Ts), memberchk(K, [struct, class, union]), memberchk(X, ['{', ':']), !.
 %% ... the line of a class, of a data member in its braces, and of its deleted constructor or destructor (1.6.214)
 dr_en_part_line(line(L), _, L) :- integer(L).
+dr_en_part_line(tmpl(C), F, L) :- dr_en_tmpl_head(F, C, _, L), !.   % a class template's place, and a parameter's in its head (1.6.214)
+dr_en_part_line(tparam(C, P), F, L) :- dr_en_tmpl_head(F, C, Hd, L0), !, ( append(_, [tok(id, P, L)|_], Hd) -> true ; L = L0 ).
 dr_en_part_line(class(C), F, L) :- dr_en_class_line(F, C, L).
 dr_en_part_line(member(C, M), F, L) :- dr_en_class_body(F, C, Ts), append(_, [tok(id, M, L), tok(p, X, _)|_], Ts), memberchk(X, [';', ',', '=', '[', ':', '{']), !.
 dr_en_part_line(gone(K, C), F, L) :- dr_en_class_body(F, C, Ts), append(Pre, [tok(id, C, L), tok(p, '(', _)|R], Ts), ( last(Pre, tok(p, '~', _)) -> K == dtor ; K == ctor ), append(H, [tok(p, ';', _)|_], R), !, append(_, [tok(p, '=', _), tok(_, delete, _)], H), !.

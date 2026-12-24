@@ -108,7 +108,28 @@ cpp_template_class_def(declare(_, base(_, [union(_, Ms)]))) :- Ms \== none.
 cpp_instantiate_type(N, Args, T) :- atom(N), cpp_nested_template(N, MN), !, cpp_instantiate_type(MN, Args, T).   % a MEMBER CLASS TEMPLATE named bare inside its class, whatever road asks (cpp_path_class walks `_CheckArrayPointerConversion<_Pp>::value' here)
 cpp_instantiate_type(N, Args, T) :- atom(N), cpp_nested_alias(N, C, TPs, T0), !,                                          % a MEMBER ALIAS TEMPLATE named bare inside its class: optional's `_CheckOptionalArgsCtor<_Up>::template __enable_implicit<_Up>()' (0.47 resolved one only through `C::template _Select<A, B>')
     cpp_targ_values(Args, Args1), cpp_alias_args_fit(N, TPs, Args1), cpp_bind_targs(TPs, Args1, B), cpp_in_class(C, ( cpp_subst(T0, B, T1), cpp_type(T1, T) )).   % no more arguments than parameters (0.182; below)
-cpp_instantiate_type(N, Args, T) :- cpp_instantiate_type_ns(N, Args, T).
+cpp_instantiate_type(N, Args, T) :- cpp_targs_check(N, Args), cpp_instantiate_type_ns(N, Args, T).
+%% A CLASS TEMPLATE'S ARGUMENTS ARE AS MANY AS ITS PARAMETERS TAKE AND OF THEIR KINDS (1.6.214; [temp.arg.general]/1, [temp.arg.type]/1, [temp.arg.nontype]/1):
+%% `tc<int, int>' and `tc<>' over `template <class T> struct tc', `tc<1>' and `te<int, int>' over a `template <class T, int N>' made instances with no word; each is
+%% clang++'s, with the template's or the parameter's place. A pack takes what is left, a default, a redeclaration's among them, stands for what is not
+%% given, and an argument that the walk cannot tell a type from a value is taken
+cpp_targs_check(N, Args) :- ( nb_getval('$cpp_in_lib', no), atom(N), is_list(Args), catch(cpp_targs_fault(N, Args, W, Nt), _, fail) -> nb_setval('$ir_fail_note', Nt), cpp_refuse_stmt(fault(W)) ; true ).
+cpp_targs_fault(N, Args, W, gnotes([n(At, Ps)])) :- cpp_class_template(N, TPs0, Item), \+ Item = typedef(_, _), cpp_lib_origin(N, no), \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ),
+    cpp_targs_params(TPs0, TPs), ( sub_atom(N, _, 1, _, '.'), atomic_list_concat(Ss, '.', N), last(Ss, B) -> true ; B = N ), length(Args, NA), length(TPs, NP),
+    (   \+ ( last(TPs, tparam(K, _, _)), cpp_pack_kind(K) ), NA > NP -> W = ['too many template arguments for class template \'', B, '\''], At = tmpl(B), Ps = ['template is declared here']
+    ;   nth0(I, TPs, tparam(K1, _, none)), \+ cpp_pack_kind(K1), I >= NA, \+ ( '$cpp_tmpl'(N, TPs1, _), cpp_targs_params(TPs1, TPs2), nth0(I, TPs2, tparam(_, _, D)), D \== none ) -> W = ['too few template arguments for class template \'', B, '\''], At = tmpl(B), Ps = ['template is declared here']
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_misfits(K2, A1, W) -> At = tparam(B, P2), Ps = ['template parameter is declared here'] ).
+%% ... and a function template's written ones, which make the candidate none ([temp.arg.explicit]/2, [temp.deduct.general]/2): more than it takes, or one of another kind
+cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ), cpp_targs_params(TPs0, TPs), length(Args, NA), length(TPs, NP),
+    (   \+ ( member(tparam(K, _, _), TPs), cpp_pack_kind(K) ), NA > NP -> How = many, P = none
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P, _)), ( cpp_targ_misfits(K2, A1, [W]) -> true ; compound(K2), \+ cpp_pack_kind(K2), A1 = id(V), atom(V), cpp_local(V), \+ ( catch(cpp_targ_bound(K2, A1, A2), _, fail), A2 \= id(_) ), W = 'non-type template argument is not a constant expression' ) -> How = kind(W) ).
+cpp_targs_params(TPs0, TPs) :- findall(tparam(K, P, D), member(tparam(K, P, D), TPs0), TPs).
+cpp_targ_misfits(type, A, ['template argument for template type parameter must be a type']) :- !, cpp_targ_kind(A, value).
+cpp_targ_misfits(K, A, ['template argument for non-type template parameter must be an expression']) :- compound(K), \+ cpp_pack_kind(K), cpp_targ_kind(A, type).
+cpp_targ_kind(A, value) :- ( number(A) ; compound(A), functor(A, F, _), memberchk(F, [int, uint, long, ulong, llong, ullong, bool, chr, float, bin, neg, not, sizeof, sizeof_type, addr, str, cond]) ), !.
+cpp_targ_kind(id(N), value) :- atom(N), !, ( cpp_local(N) -> true ; catch(ccl_enum_value(N, _), _, fail) -> true ; catch(ccl_gdeclared(N, _), _, fail) ), \+ catch(cpp_class_l(N, _), _, fail), !.
+cpp_targ_kind(A, type) :- compound(A), functor(A, F, _), memberchk(F, [ptr, ref, rref, arr]), !.
+cpp_targ_kind(base(_, Ss), type) :- is_list(Ss), ( Ss = [typedef(X)] -> atom(X), ( catch(cpp_class_l(X, _), _, fail) -> true ; catch(ccl_typedef_of(X, _), _, fail) ) ; forall(member(S, Ss), atom(S)) ), !.
 cpp_instantiate_type_ns('__make_integer_seq', [A1, TA, NA], T) :- !,                          % CLANG'S BUILTIN TEMPLATE `__make_integer_seq<S, T, N>' IS `S<T, 0, 1, ..., N-1>': libc++'s index sequences, which the piecewise pair behind map::operator[] is built on
     ( A1 = tname(B) -> true ; A1 = base(_, [typedef(B)]), atom(B) ),
     ( cpp_targ_value(NA, NV) -> true ; NV = NA ), ( ccl_const_eval(NV, N) -> true ; cpp_refuse(0, integer_seq_size(NA)) ),
