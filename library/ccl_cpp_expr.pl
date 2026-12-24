@@ -456,6 +456,14 @@ cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp
 cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), cpp_this_rooted(A),
     cpp_fsig_now(fsig(member, C, M, _, _, _, FQs, _)), atom(C), \+ memberchk(closure, FQs), \+ catch('$cpp_pf_closure'(C, _, _), _, fail),
     catch(ir_c_const_place(A, W0), _, fail), cpp_this_const_words(A, C, M, FQs, W0, W).
+%% ... AND A WRITE IN A LAMBDA'S BODY THROUGH WHAT IT CAPTURED (1.6.214): a const member of the object that a captured pointer or reference names, and a
+%% captured reference's const object, `[=] { s->c = 4; }', `[&] { k = 3; }' over a const int k: each built with no word, the closure's own rules
+%% (cpp_capture_written/5) asking a by-copy capture alone
+cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), cpp_this_rooted(A), cpp_fsig_now(fsig(member, C, _, _, _, _, FQs, _)), atom(C), memberchk(closure, FQs), \+ cpp_mutable_write(A),
+    catch(ir_c_const_place(A, W0), _, fail), ( W0 = const_member(_, _) -> W = W0 ; cpp_closure_root(A, N), cpp_rc_data(C, N, MT), MT = ref(_, X), cpp_type_const(X), ( cpp_capture_was_ref(N) -> T = MT ; T = X ), catch(ir_type_aka(T, TS), _, fail), W = const_var(N, TS) ).
+cpp_closure_root(arrow(id(this), N), N) :- !, atom(N).
+cpp_closure_root(member(X, _), N) :- !, cpp_closure_root(X, N).
+cpp_closure_root(index(X, _), N) :- cpp_closure_root(X, N).
 %% a write through a reference member that is not a reference to const, or to a part of what it refers to, is no write of the object
 %% that holds the reference (1.6.134, cpp_ref_member_of/3)
 cpp_ref_member_write(member(O, M)) :- catch(cpp_obj_const(member(O, M), nonconst), _, fail), cpp_ref_member_of(O, M, _), !.

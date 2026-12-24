@@ -920,7 +920,11 @@ cpp_rc_stmts(Ctx, [expr(L, '$rc_parts'(E, Nt, Es0, Xs))|Ss], Out) :- !, ( nb_get
 cpp_rc_stmts(Ctx, [S|Ss], Out) :- cpp_rc_auto_poison(S), cpp_rc_walk(one, cpp_stmts(Ctx, [S|Ss], Out0), E), ( var(E) -> Out = Out0 ; cpp_rc_redo(S, Ctx, E, Js), cpp_stmts(Ctx, Ss, Out1), append(Js, Out1, Out) ).
 %% ... `auto y = f(x)' over an x that is no declaration deduces nothing
 cpp_rc_auto_poison(S) :- nb_getval('$cpp_poison', Ps), ( Ps \== [], S = declaration(_, _, _, Vs), is_list(Vs) -> findall(N, ( member(var(N, T, I), Vs), atom(N), ck_sub_term(A, T), A == auto, cpp_rc_mentions(I, Ps) ), Ns), cpp_rc_poison(Ns) ; true ).
-cpp_rc_walk(R, G, E) :- nb_getval('$ccl_scope', Sc), length(Sc, D), nb_getval('$cpp_rc_errs', Es0), nb_getval('$cpp_poison', Ps0), cpp_rc_warns(Ws), nb_setval('$cpp_rec', R),
+cpp_rc_walk(R, G, E) :- ( nb_current('$cpp_rc_loose', Lo) -> true ; Lo = no ), nb_setval('$cpp_rc_loose', yes), ( catch(cpp_rc_walk_(R, G, E), X, ( nb_setval('$cpp_rc_loose', Lo), throw(X) )) -> nb_setval('$cpp_rc_loose', Lo) ; nb_setval('$cpp_rc_loose', Lo), fail ).
+%% a body whose first return's value has no type, `auto l = [=] { return nosuch; };' (1.6.214): under the recovery its result is an int, so that the body
+%% is walked and says its own errors, and the refusal is the unit's where it has none; it was `not lowered yet: lambda_result_type'
+cpp_rc_no_result(Ret) :- ( nb_current('$cpp_rc_loose', yes), cpp_rc_on -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), ir_rc_keep_first(error(not_lowered(lambda_result_type), where(file, line(L)))), Ret = base([], [int]) ; cpp_refuse(0, lambda_result_type) ).
+cpp_rc_walk_(R, G, E) :- nb_getval('$ccl_scope', Sc), length(Sc, D), nb_getval('$cpp_rc_errs', Es0), nb_getval('$cpp_poison', Ps0), cpp_rc_warns(Ws), nb_setval('$cpp_rec', R),
     ( catch(G, E, true) -> true ; E = error(not_lowered(statement), where(none, line(0))) ), nb_setval('$cpp_rec', yes),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ( R == one -> nb_setval('$cpp_warns', Ws) ; true ), nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_poison', Ps0), ir_rc_scope_to(D) ).
 %% the statements that stand for a refused one
