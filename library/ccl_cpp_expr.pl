@@ -1842,6 +1842,7 @@ cpp_call(Ctx, F, As, E) :- cpp_call_value(Ctx, F, As, E).
 %% member is the temporary's, the initialization before it in a comma. Outside a statement walk the value is the call's, as it was
 cpp_prvalue_temp(X, id(Tmp), init, E0, comma(assign('=', id(Tmp), X), E0)) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_member_prvalue(X, T, Dtor), !,
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
+cpp_prvalue_temp(comma(I, X0), X, Init, E0, comma(I, E)) :- nb_getval('$cpp_in_lib', no), cpp_prvalue_temp(X0, X, Init, E0, E), Init == init, !.   % ... of a call on such a one, `x.np().np().k' (1.6.214): the second value was never destroyed
 cpp_prvalue_temp(X, X, _, _, _).
 %% A CLASS'S VALUE THROWN AWAY IS DESTROYED (1.6.196; [class.temporary]/2, /4, [expr.context]/2, a discarded-value expression's
 %% temporary materialization): a call's value of a class with a destructor at a statement, cast to void, left of a comma, in a for's
@@ -3019,7 +3020,7 @@ cpp_lib_arg_count(B, As) :- ccl_lib_builtin(B, _, fn(_, Ps, Var)), !, length(Ps,
 cpp_lib_arg_count(_, _).
 %% a member pointer applied to an object: the object's address first, the pointer called as the function it is
 cpp_memptr_call(F, O, As, E) :-
-    cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, fn(R, Ps, VQ))), cpp_memptr_object(O, C, P00), cpp_memptr_as(P00, C, P), cpp_fn_q(VQ, V, Qs), cpp_memptr_obj_ok(O, C, Qs), ( cpp_params_lref_misfit(Ps, As, WL) -> cpp_refuse_prog(WL) ; true ),
+    cpp_arg_type(F, FT), ccl_resolve_type(FT, memptr(C, _, fn(R, Ps, VQ))), cpp_memptr_object(O, C, P00), cpp_memptr_as(P00, C, P01), ( cpp_polymorphic(C), cpp_term_calls(P01) -> cpp_obj_held(P01, C, P, ObD), ObDs = [ObD] ; P = P01, ObDs = [] ), cpp_fn_q(VQ, V, Qs), cpp_memptr_obj_ok(O, C, Qs), ( cpp_params_lref_misfit(Ps, As, WL) -> cpp_refuse_prog(WL) ; true ),
     FnT = ptr([], fn(R, [param(ptr([], base([], [typedef(C)])), '$this')|Ps], V)),
     MT = memptr(C, [], fn(R, Ps, VQ)),
     ccl_gensym('$pm', M), ccl_gensym('$pf', Fn),
@@ -3033,8 +3034,7 @@ cpp_memptr_call(F, O, As, E) :-
         Target = cond(Mark,
                       deref(cast(ptr([], ptr([], base([], [void]))), bin('+', cast(ptr([], base([], [char])), Vptr), SlotOff))),
                       member(id(M), ptr)),
-        E = stmt_expr(block([declaration(0, none, MT, [var(M, MT, F)]),
-                             declaration(0, none, FnT, [var(Fn, FnT, cast(FnT, Target))]), expr(0, call(id(Fn), [P1|As]))]))
+        append(ObDs, [declaration(0, none, MT, [var(M, MT, F)]), declaration(0, none, FnT, [var(Fn, FnT, cast(FnT, Target))]), expr(0, call(id(Fn), [P1|As]))], EIs), E = stmt_expr(block(EIs))   % (the object's expression once, 1.6.214)
     ;   E = stmt_expr(block([declaration(0, none, MT, [var(M, MT, F)]), expr(0, call(cast(FnT, member(id(M), ptr)), [P1|As]))])) ).
 cpp_memptr_object(O, C, O) :- cpp_arg_type(O, OT), ccl_resolve_type(OT, ptr(_, PT)), ( cpp_class_of_type(PT, C) ; ccl_resolve_type(PT, base(_, [struct(C, _)])) ), !.   % a pointer to the object: `(p->*pm)(...)' -- to a PLAIN struct too (0.126)
 cpp_memptr_object(O, _, addr(O)).
@@ -3179,9 +3179,12 @@ cpp_dispatch(P, C, Slot, As, call(arrow(cast(ptr([], base([], [struct(VT, none)]
     cpp_data_member(C, '$vptr', Hops), cpp_access(P, '$vptr', Hops, Vptr), cpp_vt_tag(C, VT),
     (   ccl_tag(VT, _) -> true
     ;   cpp_class_l(C, cls(_, _, _, _, Slots)), cpp_vt_struct(0, C, Slots, declare(_, base(_, [struct(VT, VMs)]))), ccl_note_tag(VT, VMs) ).
+%% ... the object of a call through a pointer to member function held by a reference, since it stands twice in the call (1.6.214, ir_dispatch_once/4)
+cpp_obj_held(P, C, addr(id(Tmp)), declaration(0, none, T, [var(Tmp, ref([], T), B)])) :- ccl_gensym('$obj', Tmp), ( catch(ccl_type_of(P, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, ptr(_, T1)), _, fail) -> T = T1 ; T = base([], [typedef(C)]) ), ( P = addr(B0) -> B = B0 ; B = deref(P) ), ccl_declare(Tmp, ref([], T)).
 %% a value whose dynamic type is its static one: a named object, or a member of one; not a reference
 cpp_static_object(id(N)) :- ccl_declared(N, T), \+ T = ref(_, _), \+ T = rref(_, _).
 cpp_static_object(member(X, M)) :- cpp_static_object(X), \+ cpp_member_is_ref(X, M).
+cpp_static_object(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), sub_atom(N, 0, _, _, '$tmp'), cpp_static_object(id(N)).   % a temporary made where it stands (1.6.214): `X(5).c()' of a virtual c, and `X(y).c()', made the object twice and destroyed one
 %% ... NOR A REFERENCE MEMBER OF ONE (1.6.214; [class.virtual]/1): `h.v.f()' over `struct H { V &v; } h{w};' and an overrider in W called
 %% V's own f, with no word
 cpp_member_is_ref(X, M) :- atom(M), ( catch(cpp_class_of_type_of(X, C), _, fail), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(T, M, _), Data) -> true ; catch(ccl_type_of(X, XT), _, fail), XT \== unknown, ccl_unref(XT, XT1), catch(ccl_members_of(XT1, Ms), _, fail), memberchk(member(T, M, _), Ms) ),
@@ -3458,7 +3461,7 @@ cpp_comma_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_un
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
 cpp_operator(Op, A, Args, Plain, E) :-
     (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
-    ->  cpp_null_member_check(Op, A, Args, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
+    ->  cpp_member_beside_builtin(Op, A, Args, Plain, Name), cpp_null_member_check(Op, A, Args, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
         (   \+ cpp_member_exact(Name, Args), cpp_free_operator_call(Op, A, Args, E0), cpp_prefer_free(E0, Name, Args) -> E = E0
         ;   cpp_body_ctx(BC), cpp_check_access(BC, C, operator(Op)), fail   % AN OPERATOR USED AS ONE is a member named (0.127): its access asked from the body being walked   % ... and a member that takes the arguments by PROMOTIONS beats a free one that needs a conversion (0.127): `std::cout << c' of an enum is the member `operator<<(int)', never the free `char' template, which printed the byte; C++ weighs the members and the free ones TOGETHER: a free operator that fits EXACTLY beats a member that needs a conversion -- `cout << "hello"' is the free template over `const _CharT *', never the member over `const void *'
         ;   cpp_hops(A, Hops, B), cpp_fill_defaults(Name, Args, Args0), cpp_ref_args_of(Name, Args0, Args1), cpp_object_arg(Name, addr(B), Obj), cpp_copies(call(id(Name), [Obj|Args1]), E) )   % THE COPY PASS HERE TOO (0.79): an operator's call is a call, and `w["apple"]' on a map of strings hands `const char *' to `operator[](const key_type &)', which takes it only through the string's converting constructor -- passed raw, the key was a pointer read as a string
@@ -3539,6 +3542,10 @@ cpp_builtin_beats(Op, A, [B], Plain, call(id(F), _), E) :- nb_getval('$cpp_in_li
     ( cpp_arith_operand(A), \+ cpp_arith_operand(B) -> Tx = T1, Tc = T2, X = B ; cpp_arith_operand(B), \+ cpp_arith_operand(A), Tx = T2, Tc = T1, X = A ),
     ccl_unref(Tx, Ty), cpp_class_of_type(Ty, _), cpp_builtin_via_conv(A, [B], Plain, E), cpp_class_of_type_of(X, C),
     ( ccl_unref(Tc, Td), cpp_class_of_type(Td, D), ( D == C ; cpp_derives(C, D) ) -> ccl_type_of(A, TA0), ccl_unref(TA0, TA1), ir_type_aka(TA1, TA), ccl_type_of(B, TB0), ccl_unref(TB0, TB1), ir_type_aka(TB1, TB), cpp_refuse_stmt(ambiguous_operator(Op, TA, TB)) ; true ), !.
+%% ... AND SO IS A MEMBER'S, `p + 4' over `P operator+(const P &) const' of a P that an int makes and that converts to one (1.6.214): the member was called, with no word
+cpp_member_beside_builtin(Op, A, [B], Plain, Name) :- nb_getval('$cpp_in_lib', no), Plain = bin(_, _, _), cpp_arith_operand(B), ccl_declared(Name, fn(_, [_, P2], _)), cpp_param_t(P2, T2), ccl_unref(T2, Ty), cpp_class_of_type(Ty, _),
+    cpp_builtin_via_conv(A, [B], Plain, _), !, ccl_type_of(A, TA0), ccl_unref(TA0, TA1), ir_type_aka(TA1, TA), ccl_type_of(B, TB0), ccl_unref(TB0, TB1), ir_type_aka(TB1, TB), cpp_refuse_stmt(ambiguous_operator(Op, TA, TB)).
+cpp_member_beside_builtin(_, _, _, _, _).
 cpp_arith_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), \+ cpp_class_of_type(T1, _), catch(once(ccl_resolve_type(T1, R)), _, fail), ccl_is_arith(R).
 cpp_sub_operand(A, A1, K) :- cpp_class_of_type_of(A, C), !, ( catch(cpp_ptr_conv_result(C, PT), _, fail), \+ PT = ptr(_, fn(_, _, _)), cpp_conv_to(A, PT, A1), A1 \== A -> K = ptr ; cpp_scalar_conv(A, A1), K = int ).
 cpp_sub_operand(nullptr, nullptr, ptr) :- !.

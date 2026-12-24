@@ -4063,6 +4063,7 @@ ir_expr(E, V, T, LL) :- \+ nb_current('$ir_xroot', in), !, ir_ca_root(ir_expr_x(
 ir_expr(E, V, T, LL) :- ir_expr_x(E, V, T, LL).
 ir_expr_x(E, V, T, LL) :- nb_current('$ir_xcols', on), !, ir_xenter(E, S), ( ir_expr_(E, V, T, LL) -> ir_xleave(S) ; ir_xleave(S), fail ).
 ir_expr_x(E, V, T, LL) :- ir_expr_(E, V, T, LL).
+ir_expr_('$val'(V, T, LL), V, T, LL) :- !.   % a value made already (1.6.214)
 ir_expr_('$refused'(K), _, _, _) :- !, ir_rc_refused(K).   % an expression that the C++ desugaring refused (1.6.196)
 ir_expr_(bin('||', A, B), _, _, _) :- nb_current('$dr_wextra', yes), ir_wx(ir_prec_warn('||', A, B)), fail.   % `a && b || c' (1.6.214)
 ir_expr_(bin('/', sizeof(E), R), V, T, LL) :- ( R = sizeof(_) ; R = sizeof_type(_) ), X = bin('/', sizeof(E), R), \+ ( nb_current('$ir_szdiv', X0), X0 == X ), !,   % sizeof over sizeof that counts no elements, said after its operands' own words (1.6.123, ir_sizeof_div_warn/2)
@@ -6913,12 +6914,19 @@ ir_call(id(N), Args, V, RT) :- ir_implicit_kind(N, lib(B)), !, ir_implicit_note(
 ir_call(id(N), Args, V, RT) :- ir_implicit_kind(N, fn), !, ir_implicit_note(N), ir_global_call(N, fn(base([], [int]), [], true), Args, V, RT).
 ir_call(id(N), _, _, _) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), !,   % a call of a name that nothing declares, in clang's words (1.1.2, ir_undeclared/1)
     ( sub_atom(N, 0, _, _, '__builtin_') -> ir_fail(unknown_builtin(N)) ; ccl_c_at_least(23), \+ dr_lib_fn(N, _, _) -> ir_fail(undeclared_use(N)) ; ir_fail(undeclared_call(N)) ).   % a builtin's name that clang does not know, its own words (1.6.96)   % a library function's at C23 too, as clang 23 says it (1.6.73, dr_lib_fn/3)
+%% THE OBJECT OF A VIRTUAL CALL IS EVALUATED ONCE ([expr.call]/7, [expr.ref]/1; 1.6.214): its pointer stands twice in the call that the desugaring writes, for the table and
+%% as `this' (cpp_dispatch/5), so `next()->f()', `tab[i++]->f()', `(*it++).f()' and `(p = q())->f()' of a virtual f ran next() twice, one object's function on another, with
+%% no word, in every version. One that has an effect is lowered first, and its value stands at both places
+ir_call(arrow(cast(CT, Vp), S), [P|As], V, RT) :- ccl_lang(cpp), CT = ptr(_, base(_, [struct(VT, none)])), atom(VT), sub_atom(VT, _, 3, 0, '.vt'), cpp_term_calls(P), !, ir_expr(P, PV, PT, LL), X = '$val'(PV, PT, LL), ir_held_in(Vp, P, X, Vp1),
+    ir_call(arrow(cast(CT, Vp1), S), [X|As], V, RT).
 ir_call(F, Args, V, RT) :-
     ir_expr(F, FV, FT), ccl_resolve_type(FT, FT1),
     ( FT1 = ptr(_, FnT) -> true ; FnT = FT1 ), ccl_resolve_type(FnT, fn(RT, Ps, Var)), !, ir_arg_count(pointer, Ps, Var, Args), ( nb_current('$san', on) -> san_fn_call(FV, RT, Ps, Var) ; true ),
     ir_call_(FV, RT, Ps, Var, Args, V).
 ir_call(F, _, _, _) :- ir_uncallable(F, B), !, ir_fail(not_callable(B)).   % ... AN OBJECT THAT IS NO FUNCTION (1.6.74)
 ir_call(F, _, _, _) :- ir_fail(call(F)).
+ir_held_in(E, P, X, X) :- E == P, !.
+ir_held_in(E, P, X, E1) :- E =.. [F, A|As], ir_held_in(A, P, X, A1), E1 =.. [F, A1|As].
 ir_ovl_args([A0|As0], [T|Ts], [A|As]) :- !, ( catch(ccl_ovl_target(A0, T, A1), _, fail) -> A = A1 ; A = A0 ), ir_ovl_args(As0, Ts, As).
 ir_ovl_args(As, _, As).
 ir_ovl_why(ambiguous, _, _, _, 'candidate function') :- !.
