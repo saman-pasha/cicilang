@@ -1,6 +1,6 @@
 int gl; const int kk = 3; int fn(); struct S { int n; };
 int f(int n, S &s, const int cn, int *p) {
-  int a[n][n + 1];
+  int a[n][cn + 1];
   int m = 2;
   int b[2 * m];
   int c[gl];
