@@ -2915,6 +2915,7 @@ dr_value_text(ctor_init_member(C, N), ['constructor for ''', S, ''' must explici
 dr_value_text(ctor_init_ref(C, N), ['constructor for ''', S, ''' must explicitly initialize the reference member ''', N, '''']) :- dr_class_spelled(C, S).
 dr_value_text(ctor_init_const(C, N), ['constructor for ''', S, ''' must explicitly initialize the const member ''', N, '''']) :- dr_class_spelled(C, S).
 dr_value_text(inherited_ctor_deleted(C, B), ['constructor inherited by ''', S, ''' from base class ''', SB, ''' is implicitly deleted']) :- dr_class_spelled(C, S), dr_class_spelled(B, SB).   % C++: an inherited constructor that a part deletes (1.6.65)
+dr_value_text(auto_misfit(N, T, W), ['variable ''', N, ''' with type ''', T, ''' has incompatible initializer of type ''', W, '''']).
 dr_value_text(void_auto(N, T), ['variable ''', N, ''' with type ''', T, ''' has incompatible initializer of type ''void''']).
 dr_value_text(switch_operand(A), ['statement requires expression of integer type (''', A, ''' invalid)']).
 dr_value_text(pointer_operand(indirection, A), ['indirection requires pointer operand (''', A, ''' invalid)']).
@@ -6398,6 +6399,7 @@ dr_warn_words(bitfield_trunc(S, V, V1, _), M, ' [-Wbitfield-constant-conversion]
 dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
 dr_warn_words(sizeof_decay(P, A), M, ' [-Wsizeof-array-decay]') :- !, atomic_list_concat(['sizeof on pointer operation will return size of \'', P, '\' instead of \'', A, '\''], M).   % 1.6.196 (ir_uneval_decay/4)
 dr_warn_words(member_semi, 'expected \';\' at end of declaration list', '') :- !.   % 1.6.196 (ccl_ext_word/4)
+dr_warn_words(range_init, 'range-based for loop initialization statements are a C++20 extension', ' [-Wc++20-extensions]') :- !.   % 1.6.214
 dr_warn_words(label_end, M, Fl) :- !, ( ccl_lang(cpp) -> Std = 'C++23', Fl = ' [-Wc++23-extensions]' ; Std = 'C23', Fl = ' [-Wc23-extensions]' ), atomic_list_concat(['label at end of compound statement is a ', Std, ' extension'], M).
 dr_warn_words(param_unnamed, 'omitting the parameter name in a function definition is a C23 extension', ' [-Wc23-extensions]') :- !.
 dr_warn_words(chained_cmp(A, B), M, hard(' [-Wparentheses]')) :- !, atomic_list_concat(['chained comparison \'X ', A, ' Y ', B, ' Z\' does not behave the same as a mathematical expression'], M).   % 1.6.196 (ccl_chained_cmp//4)

@@ -1122,7 +1122,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_nce'/1), cpp_reset('$cpp_encl_consts'/2), cpp_reset('$cpp_evonly'/1), cpp_reset('$cpp_ref'/1),   % the program's functions that are not constexpr, which a constant evaluation does not call (0.258, cpp_note_nce/4); a closure's enclosing constants (0.258)
     cpp_reset('$cpp_fn_del'/3), cpp_reset('$cpp_mem_del'/5), cpp_reset('$cpp_op_del'/3),   % the deleted functions, members and operators (0.257); a deleted template is a candidate (0.258, cpp_deleted_fn_item/2)
     cpp_reset('$cpp_vtab'/3), cpp_reset('$cpp_shipped_def'/4), cpp_reset('$cpp_shipped_name'/4),   % the tables' slots and the shipped members' definitions, for the constant evaluator (0.257)
-    cpp_reset('$cpp_cbm'/2), cpp_reset('$cpp_d0_strong'/1), cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_ita_odr'/1), cpp_reset('$cpp_inline_def'/1), cpp_reset('$cpp_ita_alias'/2), cpp_reset('$cpp_explicit_def'/1), cpp_reset('$cpp_table'/2), cpp_reset('$cpp_ita_late'/6), cpp_reset('$cpp_vt_gmember'/3), cpp_reset('$cpp_vtt_sto'/2), cpp_reset('$cpp_ita_thunk'/3), cpp_reset('$cpp_thunk_alias'/1), cpp_reset('$cpp_thunk_plain'/1), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3),
+    cpp_reset('$cpp_cbm'/2), cpp_reset('$cpp_d0_strong'/1), cpp_reset('$cpp_cls'/2), cpp_reset('$cpp_clsl'/2), cpp_reset('$cpp_sfn'/2), cpp_reset('$cpp_alloc_m'/2), cpp_reset('$cpp_sfn_pre'/2), cpp_reset('$cpp_decl'/4), cpp_reset('$cpp_sfold'/3), cpp_reset('$cpp_nenum'/1), cpp_reset('$cpp_enumv'/3), cpp_reset('$cpp_tmpl'/3), cpp_reset('$cpp_tmplh'/4), cpp_reset('$cpp_fspec'/3), cpp_reset('$cpp_mfspec'/5), cpp_reset('$cpp_mdecl'/5), cpp_reset('$cpp_strong_def'/1), cpp_reset('$cpp_spec'/4), cpp_reset('$cpp_mt'/4), cpp_reset('$cpp_inst'/2), cpp_reset('$cpp_out'/2), cpp_reset('$cpp_ownfn'/2), cpp_reset('$cpp_ita'/3), cpp_reset('$cpp_ita_sym'/2), cpp_reset('$cpp_ita_odr'/1), cpp_reset('$cpp_inline_def'/1), cpp_reset('$cpp_ita_alias'/2), cpp_reset('$cpp_explicit_def'/1), cpp_reset('$cpp_table'/2), cpp_reset('$cpp_ita_late'/6), cpp_reset('$cpp_vt_gmember'/3), cpp_reset('$cpp_vtt_sto'/2), cpp_reset('$cpp_ita_thunk'/3), cpp_reset('$cpp_thunk_alias'/1), cpp_reset('$cpp_thunk_plain'/1), cpp_reset('$cpp_consteval'/1), cpp_reset('$cpp_cecheck'/3), cpp_reset('$cpp_scell'/2), cpp_reset('$cpp_mdef'/5), cpp_reset('$cpp_extern'/3), cpp_reset('$cpp_friends'/2), cpp_reset('$cpp_extra'/2), cpp_reset('$cpp_base_slot'/3), cpp_reset('$cpp_primary_moved'/2), cpp_reset('$cpp_vbase'/1), cpp_reset('$cpp_poly_extra'/3), cpp_reset('$cpp_poly_path'/3), cpp_reset('$cpp_hdrfn'/1), cpp_reset('$cpp_nv_base'/2), cpp_reset('$cpp_vb_holder'/2), cpp_reset('$cpp_bad_layout'/2), cpp_reset('$cpp_lvb'/3), cpp_reset('$cpp_vprim'/2), cpp_reset('$cpp_vprim_ind'/2), cpp_reset('$cpp_vb_claim'/3),
     cpp_reset('$cpp_dflt'/2), cpp_reset('$cpp_gvguard'/2), cpp_reset('$cpp_dmi_line'/3), cpp_reset('$cpp_sdef_line'/3), cpp_reset('$cpp_sdef_out'/2), cpp_reset('$cpp_static_inst'/2), cpp_reset('$cpp_dmi_ctor'/3), cpp_reset('$cpp_extern_full'/3), cpp_reset('$cpp_friends_pending'/1), cpp_reset('$cpp_auto_later'/2), cpp_reset('$cpp_localcls'/2), cpp_reset('$cpp_localst'/2), cpp_reset('$cpp_blktd'/2), cpp_reset('$cpp_autov'/1), cpp_reset('$cpp_closure_made'/2), cpp_reset('$cpp_lib_closure'/1), cpp_reset('$cpp_lambda_cls'/5), cpp_reset('$cpp_srcloc'/2), cpp_reset('$cpp_pf_closure'/3), cpp_reset('$cpp_closure_at'/3), cpp_reset('$cpp_pf_local'/3), cpp_reset('$cpp_lname'/3), cpp_reset('$cpp_lcount'/2), cpp_reset('$cpp_lgid'/2), cpp_reset('$cpp_nolink'/1), cpp_reset('$cpp_srcloc_fn'/1), cpp_note_srcloc_fns(Units), nb_setval('$cpp_fsig', none), nb_setval('$cpp_dflt_site', none), nb_setval('$cpp_lambda_memo', []), cpp_reset('$cpp_dtor_def'/1), nb_setval('$cpp_lambdas', 0), nb_setval('$cpp_gen_invs', []), nb_setval('$cpp_caller', none), nb_setval('$cpp_obj_cat', none), nb_setval('$cpp_closure_this', []), nb_setval('$cpp_temps', none), nb_setval('$cpp_making', []), nb_setval('$cpp_obj_const', none),
     nb_setval('$cpp_nontrivial', []), nb_setval('$cpp_req_ctx', none), nb_setval('$cpp_nv', none), nb_setval('$cpp_lconsts', []),
     cpp_reset('$cpp_acc'/3), cpp_reset('$cpp_afriend'/2), cpp_reset('$cpp_bacc'/3), cpp_reset('$cpp_static_abi'/1), nb_setval('$cpp_body_ctx', none), nb_setval('$cpp_cur_fn', none), nb_setval('$cpp_acc_scope', none), nb_setval('$cpp_obj_expr', none),   % the access of a program class's members and its friends (0.117)
@@ -1521,11 +1521,12 @@ cpp_fn_va_twin(F, Ps) :- cpp_params_key(Ps, K), '$cpp_fn'(F, K, _, yes, O1), cpp
 %% ir_fn_link/3); they were dropped with no word, and a unit of clang++ that declared the instance `extern template' found nothing
 %% at the link. The template-id names the arguments (cpp_explicit_instance/3); the declarator alone deduces them as a pointer's
 %% target does (cpp_deduce_target/3)
-cpp_explicit_fn_def(L, tmpl(F0, TArgs0), _, _, _) :- TArgs0 \== [], cpp_fn_template_id(tmpl(F0, TArgs0), F, TArgs), !, cpp_call_targs(TArgs, TArgs1), cpp_explicit_instance(F, TArgs1, Name), cpp_explicit_def_note(L, Name).
-cpp_explicit_fn_def(L, N, R0, Ps0, V) :- ( N = tmpl(F0, []) -> true ; F0 = N ), atom(F0), cpp_fn_template_ref(id(F0), F), !,   % `template long thrice<>(long);' deduces too
+cpp_explicit_fn_def(L, N, R0, Ps0, V) :- cpp_explicit_fn_def(L, N, R0, Ps0, V, Name), cpp_explicit_def_note(L, Name).
+cpp_explicit_fn_def(_, tmpl(F0, TArgs0), _, _, _, Name) :- TArgs0 \== [], cpp_fn_template_id(tmpl(F0, TArgs0), F, TArgs), !, cpp_call_targs(TArgs, TArgs1), cpp_explicit_instance(F, TArgs1, Name).
+cpp_explicit_fn_def(L, N, R0, Ps0, V, Name) :- ( N = tmpl(F0, []) -> true ; F0 = N ), atom(F0), cpp_fn_template_ref(id(F0), F), !,   % `template long thrice<>(long);' deduces too
     cpp_type_or_self(R0, R), cpp_resolved_params(Ps0, Ps),
-    ( cpp_explicit_fits(F, fn(R, Ps, V)) -> cpp_deduce_target(F, fn(R, Ps, V), Name), cpp_explicit_def_note(L, Name) ; cpp_refuse(L, explicit_names_none(F0)) ).
-cpp_explicit_fn_def(L, _, _, _, _) :- cpp_refuse(L, explicit_instantiation).
+    ( cpp_explicit_fits(F, fn(R, Ps, V)) -> cpp_deduce_target(F, fn(R, Ps, V), Name) ; cpp_refuse(L, explicit_names_none(F0)) ).
+cpp_explicit_fn_def(L, _, _, _, _, _) :- cpp_refuse(L, explicit_instantiation).
 %% ... whose deduced instance has the declarator's result and parameters, each as the declarator writes it: `template int twice(char
 %% *);' deduced T from the parameter and made `char *twice(char *)', whose body was refused
 cpp_explicit_fits(F, fn(R, Ps, V)) :- catch(cpp_target_bindings(F, fn(R, Ps, V), _, _, _, h(function(_, _, Ret0, _, Ps0, _, _), B)), _, fail),
@@ -1550,6 +1551,17 @@ cpp_explicit_member_def(L, Tm, M, T) :- ( catch(cpp_type(base([], [typedef(Tm)])
         ( MNs == [] -> cpp_explicit_mt_deduced(L, C, M, R0, Ps0, V0) ; forall(member(MN, MNs), ( cpp_use_member(C, MN), cpp_explicit_def_note(L, MN) )) )   % no member of the name: a member template's, deduced (1.6.172)
     ;   catch('$cpp_clsl'(C, cls(_, _, Ss, _, _)), _, fail), memberchk(M-_, Ss) -> cpp_use_static(C, M), ( catch(cpp_static_member(C, M, GN), _, fail) -> cpp_explicit_def_note(L, GN) ; true )
     ;   cpp_refuse(L, explicit_instantiation) ).
+%% ... an explicit specialization's: the member of the instance that the definition's line and its key name, made and external
+cpp_spec_member_def(L, Tm, Member) :- cpp_member_shape(Member, K0, _, _), ( K0 = nested_member(NN, K) -> Tn = scoped([Tm], NN) ; K0 = K, Tn = Tm ),
+    catch(cpp_type(base([], [typedef(Tn)]), T), error(not_lowered(_), _), fail), cpp_class_of_type(T, C), cpp_class(C, cls(_, _, Ms, _, _, _)), !,
+    (   K = static_def(SN) -> cpp_use_static(C, SN), ( catch(cpp_static_member(C, SN, GN), _, fail) -> cpp_strong_note([], GN) ; true )
+    ;   K = nested(_) -> true
+    ;   forall(( member(M, Ms), cpp_member_shape(M, K, _, B), B \== none, arg(1, M, L), cpp_member_mangled(C, M, MN) ), ( cpp_use_member(C, MN), ( M = dtor(_, _, _) -> Qs = [] ; arg(2, M, Qs) ), cpp_strong_note(Qs, MN) )) ).
+cpp_spec_member_def(L, _, _) :- cpp_refuse(L, explicit_specialization).
+cpp_mfspec_def(L, C0, Pat, M, Args, Qs, Ret, Ps, V) :- ( Pat == none -> C = C0 ; cpp_type(base([], [typedef(tmpl(C0, Pat))]), T), cpp_class_of_type(T, C) ),
+    ( Args == none -> cpp_explicit_mt_deduced(L, C, M, Ret, Ps, V, Name) ; cpp_call_targs(Args, TArgs), cpp_member_explicit_instance(C, M, TArgs, Name) ), cpp_strong_note(Qs, Name).
+cpp_fspec_def(L, Sto, N, Ret, Ps, V) :- cpp_explicit_fn_def(L, N, Ret, Ps, V, Name), cpp_sto_quals(Sto, Qs), cpp_strong_note(Qs, Name).
+cpp_strong_note(Qs, Name) :- ( member(Q, Qs), nonvar(Q), memberchk(Q, [inline, constexpr]) -> true ; '$cpp_strong_def'(Name) -> true ; assertz('$cpp_strong_def'(Name)) ).
 cpp_explicit_named(method(_, _, _, M, Ps, _, _), M, Ps).
 cpp_explicit_named(ctor(_, _, Ps, _, _), '$ctor', Ps).
 %% ... AND OF A MEMBER TEMPLATE'S INSTANCE (1.6.171; [temp.explicit]/3): `template int K::mt<int>(const int, int[2]) const;' makes the
@@ -1563,13 +1575,14 @@ cpp_explicit_mt_def(L, Path, M, TArgs0) :-
 %% over `template <class T> T m(T)' deduces T from the declarator's parameters and its result, as a pointer's target deduces a
 %% function template's (cpp_match_target_params/5), and makes the instance that the template-id would name; of a class
 %% template's instance's member template too, `template int B<char>::mm(int);'. It was refused by name
-cpp_explicit_mt_deduced(L, C, M, R0, Ps0, _) :-
+cpp_explicit_mt_deduced(L, C, M, R0, Ps0, V0) :- cpp_explicit_mt_deduced(L, C, M, R0, Ps0, V0, Name), cpp_explicit_def_note(L, Name).
+cpp_explicit_mt_deduced(L, C, M, R0, Ps0, _, Name) :-
     (   findall(TPs-Mem, catch('$cpp_mt'(C, M, TPs, Mem), _, fail), Cands), Cands \== [],
         catch(cpp_in_class(C, ( cpp_type_or_self(R0, R), cpp_resolved_params(Ps0, Ps) )), _, fail),
         member(TPs-Mem, Cands), Mem = method(_, _, Ret, _, MPs, _, _),
         catch(cpp_in_class(C, ( cpp_match_target_all(MPs, Ps, TPs, [], B0), cpp_match_target(Ret, R, TPs, B0, B1), cpp_bind_defaults(TPs, B1, B) )), error(not_lowered(_), _), fail),
         \+ ( member(tparam(_, TP, _), TPs), \+ memberchk(TP-_, B) )
-    ->  cpp_where(member(C, M), cpp_member_instance_of(C, M, TPs, Mem, B, Name)), cpp_explicit_def_note(L, Name)
+    ->  cpp_where(member(C, M), cpp_member_instance_of(C, M, TPs, Mem, B, Name))
     ;   catch('$cpp_mt'(C, M, _, _), _, fail) -> cpp_refuse(L, explicit_names_none(M))   % clang++'s words, as a function template's that no instance fits (1.6.148)
     ;   catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), memberchk(method(_, _, _, M, _, _, _), Ms) -> cpp_refuse(L, explicit_not_instance(C, M))   % a member function that no template makes
     ;   cpp_refuse(L, explicit_instantiation) ).
@@ -1646,6 +1659,13 @@ cpp_item(function(L, nxif(E, Sto), Ret, N, Ps, V, Body), Out) :- !, ( cpp_class_
     ;   nb_setval('$cpp_nx_def', D0), fail ),
     ( Out = [function(_, _, _, Name, Ps1, _, _)|_], atom(Name) -> assertz('$cpp_nxdef'(Name, Cx, E, Ps1)) ; true ).
 %% a declaration of SEVERAL declarators, one of them a class's member defined out of its class (`int Tag::made = 0, Tag::gone = 0;'), is one item per declarator
+%% AN EXPLICIT SPECIALIZATION'S DEFINITION IS ITS UNIT'S, FOR EVERY OTHER ([temp.expl.spec]/12; 1.6.214): a member of a class template's
+%% instance, `template <> int N<int>::id() { ... }' and `int V<int>::a() { ... }', its static data member and a function template's
+%% `template <> int f<int>(int) { ... }' -- made whether the unit uses it or not, an external definition as clang++'s, `inline' alone
+%% linkonce (cpp_strong_note/2, ir_odr_link/2): each was the unit's own where it was used and nothing where it was not
+cpp_item(I, []) :- nb_getval('$cpp_in_lib', no), ( I = template(_, [], I1) -> true ; I1 = I ), compound(I1), cpp_spec_member(I1, C, Pat, Member), \+ cpp_mfspec_item(I1, _, _, _, _, _), !, arg(1, I1, L), cpp_at_line(L, cpp_spec_member_def(L, tmpl(C, Pat), Member)).
+cpp_item(template(_, [], I), []) :- nb_getval('$cpp_in_lib', no), cpp_mfspec_item(I, C, Pat, M, Args, method(L, Qs, Ret, _, Ps, V, Body)), Body \== none, !, cpp_at_line(L, cpp_mfspec_def(L, C, Pat, M, Args, Qs, Ret, Ps, V)).
+cpp_item(template(_, [], function(L, Sto, Ret, N, Ps, V, Body)), []) :- nb_getval('$cpp_in_lib', no), ( atom(N) -> F = N ; N = tmpl(F, _), atom(F) ), Body = block(_), '$cpp_tmpl'(F, _, _), !, cpp_at_line(L, cpp_fspec_def(L, Sto, N, Ret, Ps, V)).
 %% A MEMBER DEFINED OUT OF ITS CLASS BY A QUALIFIED NAME OF SEVERAL SEGMENTS (0.166; [class.mfct]/2, [namespace.memdef]/2):
 %% `int n::C::m() {...}' of a class in a namespace, `int Outer::Inner::f() {...}' of a nested class, `int n::C::count = 3;'
 %% -- its class found through the whole path, as a qualified type's is (cpp_scope_class/2), and the item taken as the

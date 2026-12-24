@@ -319,3 +319,16 @@ aggtemp|r|aggtemp4.cpp|-Wno-c99-extensions
 friendlib|r|friendlib1.cpp|-w
 friendlib|r|friendlib2.cpp|-w
 friendlib|r|friendlib3.cpp|-w
+arrdeduce|r|arrdeduce1.cpp|
+arrdeduce|w|arrdeduce2.cpp|
+rangearr|r|rangearr1.cpp|
+rangearr|r|rangearr2.cpp|
+rangearr|w|rangearr3.cpp|
+rangearr|r|rangearr4.cpp|
+rangearr|w|rangearr5.cpp|
+expspec|r|expspec1.cpp|
+expspec|r|expspec2.cpp|
+expspec|r|expspec3.cpp|
+expspec|r|expspec4.cpp|
+expspec|r|expspec5.cpp|expspec5b.cpp
+expspec|r|expspec6.cpp|expspec6b.cpp

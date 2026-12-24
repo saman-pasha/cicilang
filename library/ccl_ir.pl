@@ -9542,7 +9542,7 @@ ir_cpp_inline_sto(_, _, Sto, Sto).
 %% [<discriminator>]' and the guard of one `_ZGVZ ...', of the function's linkage, as clang++ does: `_ZZ4nextvE1c',
 %% `_ZZN1Q1nEvE1c_0', `_ZGVZ2tgIiET_S0_E1s'. Each was the unit's own, `internal', and where `-O2' put a header's inline
 %% function into its callers each unit counted on its own copy. A name that is no source name keeps the unit's own
-ir_slocal_odr(F, N, Sym, Odr) :- ccl_lang(cpp), nb_current('$ir_fn_sto', linkonce), atom(F), atom(N), ir_odr_link(F, Odr), Odr \== internal,
+ir_slocal_odr(F, N, Sym, Odr) :- ccl_lang(cpp), nb_current('$ir_fn_sto', linkonce), atom(F), atom(N), ir_odr_link(F, Odr), Odr \== internal, Odr \== dso_local,
     catch('$cpp_ita_sym'(F, FSym), _, fail), atom(FSym), sub_atom(FSym, 0, 2, _, '_Z'), sub_atom(FSym, 2, _, 0, Enc),
     ( atom_concat('$guard.', X, N) -> Pre = '_ZGVZ', ir_slocal_count(F, X, C), C >= 1, D is C - 1 ; X = N, Pre = '_ZZ', ir_slocal_bump(F, X, D) ),
     ir_slocal_ident(X), ccl_byte_length(X, L), ir_slocal_disc(D, DT), atomic_list_concat([Pre, Enc, 'E', L, X, DT], Sym).
@@ -10493,6 +10493,7 @@ ir_ita_fparams(Cs, R) :- ir_ita_type(Cs, R1), ir_ita_fparams(R1, R).
 %% (1.6.148; [temp.explicit]/2, `'$cpp_explicit_def''), `weak_odr', which the unit keeps for the others where it calls it not; A
 %% LOCAL CLASS'S AND A CLOSURE'S, whose Itanium symbol is a local name's, `_ZZ' (1.6.148), the unit's own, `internal', as clang++'s
 %% in a function that is not inline: two units' `static int f()' each with its `struct Loc' are two classes of one symbol
+ir_odr_link(Name, dso_local) :- ccl_lang(cpp), atom(Name), catch('$cpp_strong_def'(Name), _, fail), \+ ir_name_unit_own(Name), !.   % an explicit specialization's definition, external (1.6.214, cpp_strong_note/2)
 ir_odr_link(Name, weak_odr) :- ccl_lang(cpp), atom(Name), catch('$cpp_explicit_def'(Name), _, fail), !.
 ir_odr_link(Name, internal) :- ccl_lang(cpp), atom(Name), catch('$cpp_ita_sym'(Name, S), _, fail), atom(S), sub_atom(S, 0, 3, _, '_ZZ'), \+ catch('$cpp_ita_odr'(Name), _, fail), !.   % ... but where its function is one that other units may hold (1.6.155, cpp_ita_local_odr/2)
 ir_odr_link(Name, internal) :- ccl_lang(cpp), atom(Name), catch('$cpp_ita_sym'(Name, S), _, fail), atom(S), ir_sym_unit_own(S), !.   % ... and an instance over a name of internal linkage or of an unnamed namespace (1.6.165): its unit's own, as clang++'s

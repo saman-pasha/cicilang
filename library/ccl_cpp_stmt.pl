@@ -323,8 +323,7 @@ cpp_stmt_(Ctx, for_each(L, bindings(Ref, Ns), R, S), Out) :- cpp_expr(Ctx, R, R1
 cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- cpp_range_call_array(Ctx, R, AT), !,   % ... AND OVER A CALL'S ARRAY BY REFERENCE (1.6.159): `for (auto &x : s.get())' of `int (&get())[3]' binds the call's array to a reference of its own, `auto &$range = s.get();', and walks it as the case below; its reference variable was the iterator's plain pointer, `plain pointer not consumed: 'x'', where clang++ builds it
     ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), for_each(L, var(N, T0, I), id(Rn), S)]), Out).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, _), R, S), Out) :- R = id(Rn), atom(Rn), ccl_locals(Fs), once(( member(F, Fs), memberchk(Rn-RT0, F) )), catch(( ccl_resolve_type(RT0, ref(_, AT)), ccl_resolve_type(AT, arr(NE, ET)) ), _, fail), NE \== none, !,   % A RANGE-FOR OVER A REFERENCE TO AN ARRAY (1.6.133; [stmt.ranged]/1): `auto &o = arr; for (auto &x : o)' and `int (&q)[2] = arr;' -- by the bound, as a binding's is above; it was the check's `not_checked 'range_for''
-    cpp_type(T0, T), cpp_range_type(T, ET, T1), ccl_gensym('$i', Ix),
-    For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([declaration(L, none, ET, [var(N, T1, index(R, id(Ix)))]), S])),
+    ccl_gensym('$i', Ix), For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([declaration(L, none, T0, [var(N, T0, index(R, id(Ix)))]), S])),
     cpp_stmt(Ctx, For, Out).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- !,
     cpp_type(T0, T), cpp_expr(Ctx, R, R1),
@@ -334,7 +333,11 @@ cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- !,
         For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), call(member(R1, size), [])), postinc(id(Ix)),
                   block([declaration(L, none, ET, [var(N, T1, index(R1, id(Ix)))]), S])),
         cpp_stmt(Ctx, For, Out)
-    ;   cpp_range_row(T, R1, T2), Out = for_each(L, var(N, T2, I), R1, S1), cpp_in_frame(( ccl_declare(N, T2), cpp_stmt(Ctx, S, S1) )) ).
+    ;   catch(( ccl_type_of(R1, RT0), RT0 \== unknown, ccl_unref(RT0, AT), ccl_resolve_type(AT, arr(NE, ET)) ), _, fail), NE \== none, ( cpp_has_auto(T) -> true ; cpp_class_of_type(ET, _) ), cpp_lvalue(R1)
+    ->  (   once(( ck_sub_term(X, R1), compound(X), functor(X, XF, _), memberchk(XF, [call, assign, postinc, postdec, preinc, predec, stmt_expr]) ))   % a range that calls or writes is made once
+        ->  ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), for_each(L, var(N, T0, I), id(Rn), S)]), Out)
+        ;   ccl_gensym('$i', Ix), cpp_stmt(Ctx, for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([declaration(L, none, T0, [var(N, T0, index(R, id(Ix)))]), S])), Out) )
+    ;   Out = for_each(L, var(N, T, I), R1, S1), cpp_in_frame(( ccl_declare(N, T), cpp_stmt(Ctx, S, S1) )) ).
 %% `return { a, b }': the RESULT TYPE's object, built from the items -- through its constructor where it has one
 %% (libc++'s __copy returns `{ __last, __result }', a pair), else the aggregate literal -- and the result it is, elided
 cpp_stmt_(_, return(L, init(Items)), _) :- nb_getval('$cpp_in_lib', no), nb_getval('$cpp_ret', Ret), Ret \== none, cpp_default_ctor_fault(Ret, init(Items), W), !, cpp_refuse(L, W).   % ... a list that the result's default constructor or a reference member takes not (1.6.62, cpp_default_ctor_fault/3)
@@ -430,14 +433,11 @@ cpp_range_call_array(Ctx, R, AT) :- ( R = call(_, _) -> true ; R = index(O, _), 
 cpp_range_call_array(_, R, AT) :- R = call(_, _), catch(cpp_call_ret_type(R, RT0), _, fail), catch(( ccl_resolve_type(RT0, ref(_, AT)), ccl_resolve_type(AT, arr(NE, _)) ), _, fail), NE \== none.
 cpp_range_call_type(call(id(F), _), RT) :- atom(F), ccl_declared(F, fn(RT, _, _)), !.
 cpp_range_call_type(R, RT) :- ccl_type_of(R, RT), RT \== unknown.
-%% THE NAME OF A RANGE-FOR OVER AN ARRAY OF ARRAYS IS A REFERENCE TO A ROW (1.6.193; [stmt.ranged]/1, [dcl.type.auto.deduct]/4): `for (auto &r : g)
-%% for (auto &e : r)' over `int g[2][2]' kept r's type `auto &', which told the inner range nothing, `not_checked 'range_for''; a const goes to
-%% the row's elements
-cpp_range_row(T, R, ref(Q, Row)) :- ( T = ref(Q, A) ; T = rref(Q, A) ), A = base(AQ, [auto]), catch(( ccl_type_of(R, RT0), RT0 \== unknown, ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(_, ET)), ccl_resolve_type(ET, arr(_, _)) ), _, fail), !, cpp_row_quals(AQ, ET, Row).
-cpp_range_row(T, _, T).
-cpp_row_quals([], T, T) :- !.
-cpp_row_quals(Q, T, arr(N, E)) :- ccl_resolve_type(T, arr(N, E0)), !, cpp_row_quals(Q, E0, E).
-cpp_row_quals(Q, T0, T) :- ccl_add_quals(Q, T0, T).
+%% A RANGE-FOR OVER AN ARRAY WHOSE VARIABLE IS DEDUCED HAS THE ELEMENT'S TYPE BEFORE ITS BODY IS WALKED (1.6.214; [stmt.ranged]/1,
+%% [dcl.type.auto.deduct]/4): `for (auto p : ps) s += p.sum();' over `P ps[2]', and `for (auto p : pp) p->sum();' over `P *pp[2]', were
+%% `no member named 'sum' in 'P'' in the program's words, since the walk of the body knew p by `auto' alone, and `f(x)' of an overloaded
+%% name had no type to choose by. It is the loop by an index that it stands for (cpp_stmt_/3's for_each), each element declared as the program
+%% declares it -- copied and destroyed where its class says so --, a range with a call in it bound once to a reference
 cpp_case_bound(Ctx, E, E2) :- cpp_expr(Ctx, E, E1), ( catch(cpp_const_value(E1, K), _, fail), integer(K) -> E2 = int(K) ; E2 = E1 ).   % a case range's bound, folded as a case label is
 %% A FOR'S DECLARATION AND ITS BODY'S OWN BLOCK ARE ONE SCOPE (1.6.76; [stmt.for]/1 by [stmt.pre]/5): a name of the one
 %% that the other declares again is clang++'s `redefinition of 'i'', at that declaration's line; the desugaring's block
@@ -1716,7 +1716,8 @@ cpp_auto_deduce(ptr(Q, X), IT, ptr(Q, T)) :- ccl_unref(IT, IT0), ccl_resolve_typ
 %% ... AND A DECLARATOR THAT A VOID INITIALIZER CANNOT FIT (1.6.14; [dcl.type.auto.deduct]/4) is refused in clang++'s words:
 %% `auto *p = f();' is `variable 'p' with type 'auto *' has incompatible initializer of type 'void'', where the desugaring
 %% failed without a word, `phase(desugaring)'
-cpp_auto_deduce_or_refuse(L, N, T0, IT, T) :- ( cpp_auto_deduce(T0, IT, T) -> true ; ccl_void_typed(IT), T0 = ptr(_, _) -> cpp_refuse(L, void_auto(N, 'auto *')) ; fail ).
+cpp_auto_deduce_or_refuse(L, N, T0, IT, T) :- ( cpp_auto_deduce(T0, IT, T) -> true ; ccl_void_typed(IT), T0 = ptr(_, _) -> cpp_refuse(L, void_auto(N, 'auto *'))
+    ; T0 = ptr(_, base(_, [auto])), ccl_unref(IT, IT1), catch(ccl_resolve_type(IT1, base(_, _)), _, fail) -> cpp_strip_quals(IT1, _, IT2), ir_type_text(IT2, W), cpp_refuse(L, auto_misfit(N, 'auto *', W)) ; fail ).   % ... and a value that is no pointer (1.6.214)
 cpp_auto_bind(base(Q, [auto]), IT, T) :- !, ( select(constrained(C, As), Q, Q1) -> cpp_constrained_ok(C, As, IT) ; Q1 = Q ), ccl_add_quals(Q1, IT, T).
 cpp_auto_bind(P, IT, T) :- cpp_auto_deduce(P, IT, T).
 cpp_constrained_ok(C, As, T) :- ( cpp_concept_holds(C, [T|As]) -> true ; cpp_refuse(0, constraint_not_satisfied(C)) ).
