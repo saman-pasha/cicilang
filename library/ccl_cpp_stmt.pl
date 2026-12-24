@@ -370,6 +370,7 @@ cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- !,
 %% (libc++'s __copy returns `{ __last, __result }', a pair), else the aggregate literal -- and the result it is, elided
 cpp_stmt_(Ctx, return(L, I), Out) :- nonvar(I), I = init([item(_, _)]), nb_getval('$cpp_ret', Ret), Ret \== none, cpp_own_braces(Ret, I, E), !, cpp_stmt_(Ctx, return(L, E), Out).   % `return { a };' of the result's own aggregate (1.6.196)
 cpp_stmt_(_, return(L, init(Items)), _) :- nb_getval('$cpp_in_lib', no), nb_getval('$cpp_ret', Ret), Ret \== none, cpp_default_ctor_fault(Ret, init(Items), W), !, cpp_refuse(L, W).   % ... a list that the result's default constructor or a reference member takes not (1.6.62, cpp_default_ctor_fault/3)
+cpp_stmt_(Ctx, return(L, init(Items)), _) :- nb_getval('$cpp_in_lib', no), nb_getval('$cpp_ret', Ret), Ret \== none, Items \== [], cpp_explicit_list(Ctx, copy, Ret, Items, W), !, cpp_refuse(L, W).   % (1.6.214)
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_designated(Items), !,   % `return {.a = 1}': a designated list names the result aggregate's members (0.112), where they were taken in order with their designators dropped
     (   cpp_class_of_type(Ret, C), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_agg_slots(Items, Data, 0, [], _)
     ->  cpp_agg_values(Data, Items, Vs0), cpp_exprs(Ctx, Vs0, Vs), cpp_type(Ret, T), cpp_agg_temp(T, C, Data, Vs, E0)
@@ -393,6 +394,8 @@ cpp_stmt_(_, return(L), _) :- cpp_free_fn_now(F, Ret), \+ catch(ccl_resolve_type
 cpp_stmt_(_, return(L, E), _) :- cpp_free_fn_now(F, Ret), catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), catch(ccl_type_of(E, T0), _, fail), nonvar(T0), T0 \== unknown, \+ ccl_void_typed(T0), \+ cpp_class_of_type(T0, _), !, cpp_refuse(L, ret_value(F)).   % the value's type as the reader's, no walk of it twice
 cpp_stmt_(Ctx, return(L, E), _) :- cpp_auto_fn_now(Ret), catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T), _, fail), T \== unknown, cpp_decayed(T, T1),   % AN `auto' RESULT DEDUCED TWICE (1.6.76; [dcl.spec.auto.general]/11)
     cpp_ret_spelled(T1, H, HR), cpp_ret_spelled(Ret, R, RR), HR \== RR, !, cpp_refuse(L, auto_twice(H, R)).
+cpp_stmt_(Ctx, return(L, E), _) :- cpp_lambda_body_now(Ret), catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T), _, fail), T \== unknown, cpp_decayed(T, T1),   % ... and a lambda's with no written one (1.6.214; [expr.prim.lambda.general]/5)
+    cpp_ret_spelled(T1, H, HR), cpp_ret_spelled(Ret, R, RR), HR \== RR, !, cpp_refuse(L, lambda_ret_twice(H, R)).
 %% A RETURN'S VALUE FOR A REFERENCE RESULT IS JUDGED AS A DECLARATION'S INITIALIZER IS (1.6.133; [stmt.return]/2,
 %% [dcl.init.ref]/5; cpp_return_ref_check/2 over cpp_ref_init_check/2): `int &f() { return 5; }', `double &h() { return gi; }'
 %% over an int, `int &k() { return ci; }' over a const int, `int &&g(int &x) { return x; }' and `S &m() { return S(); }' built
@@ -429,14 +432,17 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
     ;   E2 = E1 ).
 cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr_temps('$switch'(Ctx), E, E9, Ts), ( Ts == [] -> E1 = E9 ; cpp_temps_around(L, Ts, E9, value, E1) ),   % a class's value by its conversion ([stmt.switch]/2; 1.6.196), its temporaries ended before the body
-    cpp_stmt(Ctx, S, S1), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
+    ( nb_current('$cpp_switch_t', T0) -> true ; T0 = none ), ( nb_getval('$cpp_in_lib', no), cpp_arm_text(E1, ST) -> ( cpp_scoped_enum_typed(E1, _) -> SK = scoped ; SK = plain ), ST9 = SK-ST ; ST9 = none ), nb_setval('$cpp_switch_t', ST9),
+    ( catch(cpp_stmt(Ctx, S, S1), Err, ( nb_setval('$cpp_switch_t', T0), throw(Err) )) -> nb_setval('$cpp_switch_t', T0) ; nb_setval('$cpp_switch_t', T0), fail ), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
 cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A2), cpp_case_bound(Ctx, B, B2), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
-cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
+cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1), cpp_case_type_check(L, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
     ( catch(( cpp_watched_value(E1, K) -> true ; cpp_const_int(E1, K) ), _, fail), integer(K) -> E2 = int(K) ; cpp_unfolded_said(E1, L, case_nonconst_cpp) ; E2 = E1 ), cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, default(L, S), default(L, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, igoto(L, E), igoto(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % GNU's computed goto (1.6.79)
 cpp_stmt_(Ctx, static_assert(L, E, M), static_assert(L, E, M)) :- !, cpp_static_assert(Ctx, L, E, M).
 cpp_stmt_(_, S, S).
+%% ... a label over a scoped enumeration is of its type, and a scoped enumerator labels no other ([stmt.switch]/2, [expr.const]/10; 1.6.214)
+cpp_case_type_check(L, E) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_switch_t', K-T), ( cpp_scoped_enum_typed(E, S) -> ( K == scoped -> S \== T ; true ) ; K == scoped, cpp_arm_text(E, S) ) -> cpp_refuse(L, not_implicitly(S, T)) ; true ).
 %% THE WORD OF A CAST THAT IS THROWN AWAY WHERE THE DESUGARING LEAVES NONE (1.6.196; clang's Expr::isUnusedResultAWarning, which asks a cast that
 %% calls a constructor for the constructor's attribute alone): `std::move(x);' and `std::forward<T>(x);', which are written as a cast, have their function's
 %% word, `ignoring return value of function declared with 'nodiscard' attribute'; `static_cast<C>(v);' of a class, a C-style cast of a class's prvalue
@@ -498,6 +504,7 @@ cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(none), nb_cur
     nb_current('$cpp_ret', Ret), Ret \== none, !.
 cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(C), C \== none, nb_current('$cpp_fsig', fsig(member, C, M, _, _, _, _, _)), '$cpp_auto_member'(C, M),   % ... and a member's (1.6.78)
     nb_current('$cpp_ret', Ret), Ret \== none, !.
+cpp_lambda_body_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(C), atom(C), nb_current('$cpp_fsig', fsig(member, C, operator('()'), _, _, _, _, _)), '$cpp_lam_auto'(C), nb_current('$cpp_ret', Ret), Ret \== none, !.
 cpp_ret_spelled(T, A, RA) :- catch(ir_type_text(T, A), _, fail), atom(A), catch(ccl_resolve_type(T, R), _, fail), catch(ir_type_text(R, RA), _, fail), atom(RA).
 %% the program's free function whose body is walked now, by its plain name, and its result written: no member, closure,
 %% operator or instance, whose words name them otherwise (1.6.76)
@@ -725,6 +732,7 @@ cpp_scalar_conv_result(C, RCT) :- cpp_base_scope(C, B), cpp_scalar_conv_result(B
 %% 'bool'', where the condition reached LLVM's parser; `!s', `s && t' and `s || t' have the operators' own words
 %% (cpp_builtin_op_words/4), and a library's body keeps its road
 cpp_cond_bool(E, _) :- \+ nb_current('$cpp_in_lib', yes), cpp_plain_operand_text(E, T, record), !, cpp_refuse_stmt(not_contextually_bool(T)).
+cpp_cond_bool(E, _) :- nb_getval('$cpp_in_lib', no), cpp_scoped_enum_typed(E, S), !, cpp_refuse_stmt(not_contextually_bool(S)).   % a scoped enumeration converts to nothing ([dcl.enum]/10; 1.6.214)
 cpp_cond_bool(E, E1) :- cpp_to_bool(E, E0), ( E0 == E, \+ nb_current('$cpp_in_lib', yes), cpp_class_of_type_of(E, _), \+ cpp_truth_converts(E), cpp_src_words(cpp_arg_words(E, S)) -> cpp_refuse_stmt(not_contextually_bool(S)) ; E1 = E0 ), ( E1 == E -> cpp_no_bool_check(E) ; true ).
 %% ... AND OVER A CLASS WITH CONSTRUCTORS THAT CONVERTS TO NOTHING (1.6.214): `if (v)', `while (s)' over a std::string and `v ? 1 : 2' built, the object's bytes the
 %% condition; a class that converts to another class alone is `no viable conversion from 'S' to 'bool''. A closure and a class with a conversion template are asked not
@@ -740,9 +748,10 @@ cpp_logic_bool(Op, A, B, A2, B2) :- \+ nb_current('$cpp_in_lib', yes), ( cpp_pla
     \+ cpp_free_operator_call(Op, A, [B], _), !, cpp_cond_bool(A, A2), cpp_cond_bool(B, B2).
 cpp_logic_bool(Op, A, B, A2, B2) :- nb_getval('$cpp_in_lib', no), \+ ( cpp_class_of_type_of(A, C), catch(cpp_method_on(A, C, operator(Op), [B], _, _), error(not_lowered(_), _), fail) ), \+ cpp_free_operator_call(Op, A, [B], _), !, cpp_logic_side(A, A, B, A2), cpp_logic_side(B, A, B, B2).
 cpp_logic_bool(_, A, B, A2, B2) :- cpp_to_bool(A, A2), cpp_to_bool(B, B2).
+cpp_logic_notes(Xs, Ns) :- ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(n(L, ['no implicit conversion for scoped enum; consider casting to underlying type']), ( member(X, Xs), cpp_scoped_enum_typed(X, _) ), Ns).
 %% ... which clang++ says twice, the operand that is no truth value and then the operator's two (1.6.214)
 cpp_logic_side(X, A, B, X2) :- catch(cpp_cond_bool(X, X2), error(not_lowered(not_contextually_bool(S)), P),
-    ( cpp_src_words(( cpp_arg_words(A, TA), cpp_arg_words(B, TB) )) -> cpp_refuse_stmt(both(not_contextually_bool(S), binary_operands(TA, TB))) ; throw(error(not_lowered(not_contextually_bool(S)), P)) )).
+    ( cpp_src_words(( cpp_arg_words(A, TA), cpp_arg_words(B, TB) )) -> cpp_logic_notes([A, B], Ns), cpp_noted(binary_operands(TA, TB), Ns, W2), cpp_refuse_stmt(both(not_contextually_bool(S), W2)) ; throw(error(not_lowered(not_contextually_bool(S)), P)) )).
 %% A CLASS VALUE WHERE A SCALAR IS WANTED converts through its CONVERSION OPERATOR -- fpos's `operator streamoff()',
 %% which is what `streamoff off = cin.tellg()' and `cout << cout.tellp()' are; an explicit one converts only where
 %% the context does (cpp_to_bool). In a declaration, an argument (cpp_ref_args_), a cast; scored as exact after
@@ -832,7 +841,7 @@ cpp_conv_wrap(Pre, X, stmt_expr(block(Ss))) :- append(Pre, [expr(0, X)], Ss).
 %% conversion and the closure's struct was handed on as the pointer): an invoker per closure and target,
 %% `lambda.K.fn.<keys>', calls the closure's operator() over the target's parameters, so the member template is
 %% instantiated by that call as any is, and the invoker's address is the value
-cpp_generic_closure(C) :- cpp_closure_class(C), cpp_class(C, cls(_, [], Ms, _, _, _)), member(template(_, _, method(_, Qs, _, operator('()'), Ps, _, _)), Ms), memberchk(closure, Qs), \+ member(param(this(_), _), Ps), !.
+cpp_generic_closure(C) :- cpp_closure_class(C), \+ cpp_closure_default(C), cpp_class(C, cls(_, [], Ms, _, _, _)), member(template(_, _, method(_, Qs, _, operator('()'), Ps, _, _)), Ms), memberchk(closure, Qs), \+ member(param(this(_), _), Ps), !.
 cpp_generic_invoker(C, R, Ps1, V, Inv) :-
     cpp_params_key(Ps1, K), atomic_list_concat([C, '.fn.', K], Inv), nb_getval('$cpp_gen_invs', Done),
     (   memberchk(Inv, Done) -> true
@@ -1402,7 +1411,7 @@ cpp_tag_def_spec(S, N) :- compound(S), ( S = class(_, N1, _, Ms) -> true ; S =..
 %% go one by one
 cpp_decl_stmt(Ctx, L, Sto, B0, Vs, S) :-
     cpp_src_note_vars(Ctx, Vs),   % what each writes as its type, for the words (1.6.214)
-    cpp_static_keyed(Sto, B0, Vs, B),   % a static local's key in its declaration and its frame (1.6.196)
+    cpp_explicit_vars(Ctx, L, Sto, Vs), cpp_static_keyed(Sto, B0, Vs, B),   % a static local's key in its declaration and its frame (1.6.196)
     cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto, Vs), ( cpp_vexing(L, Sto, Vs) -> true ; true ),   % an object of an abstract class (1.6.76), `register' (1.6.77)
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, Pieces00), cpp_autos_same(L, Vs), cpp_elided_pieces(Pieces00, L, Pieces0),
     ( Sto == nrvo, Vs = [var(N, _, _)] -> cpp_nrvo_pieces(L, N, Pieces0, Pieces) ; Pieces = Pieces0 ),   % the named return value (0.199, cpp_nrvo/3)
@@ -1414,7 +1423,7 @@ cpp_decl_stmt(Ctx, L, Sto, B0, Vs, S) :-
 cpp_elided_pieces(Ps, _, Ps) :- \+ nb_getval('$cpp_in_lib', no), !.
 cpp_elided_pieces([], _, []).
 cpp_elided_pieces([P|Ps0], L, Out) :- ( cpp_elided_piece(P, L, Ps1) -> append(Ps1, Ps, Out) ; Out = [P|Ps] ), cpp_elided_pieces(Ps0, L, Ps).
-cpp_elided_piece(declaration(L0, Sto, B, [var(N, T, E)]), L, [declaration(L0, Sto, B, [var(N, T, none)])|Is]) :- memberchk(Sto, [none, nrvo]), atom(N), \+ ( B = base(Q, _), is_list(Q), memberchk(constexpr, Q) ), cpp_elided_made(E, N, Xs), findall(expr(L, X), member(X, Xs), Is).
+cpp_elided_piece(declaration(L0, Sto, B, [var(N, T, E)]), L, [declaration(L0, Sto, B, [var(N, T, none)])|Is]) :- memberchk(Sto, [none, nrvo]), atom(N), \+ ( B = base(Q, _), is_list(Q), memberchk(constexpr, Q) ), \+ T = ref(_, _), \+ T = rref(_, _), cpp_elided_made(E, N, Xs), findall(expr(L, X), member(X, Xs), Is).
 cpp_elided_made(stmt_expr(block([declaration(_, none, _, [var(Tmp, _, none)])|Is0])), N, Xs) :- atom(Tmp), atom_concat('$tmp', _, Tmp), append(Is, [expr(_, id(Tmp1))], Is0), Tmp1 == Tmp, Is = [_|_], \+ ( member(I, Is), \+ I = expr(_, _) ),
     findall(X, ( member(expr(_, X0), Is), cpp_subst_term(id(Tmp), id(N), X0, X) ), Xs).
 cpp_elided_made(cond(C, A0, B0), N, [cond(C, A, B)]) :- cpp_elided_made(A0, N, [A]), cpp_elided_made(B0, N, [B]).   % ... by the arm that is taken

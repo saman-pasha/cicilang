@@ -285,8 +285,8 @@ cpp_expr(Ctx, co_await_raw(Op, Kind), X) :- !, ( ccl_declared('$promise', PT) ->
 cpp_expr(Ctx, deref(A), E)  :- !, cpp_expr(Ctx, A, A1), cpp_deref_operand(A1), cpp_operator('*', A1, [], deref(A1), E).
 cpp_expr(Ctx, preinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, inc), cpp_operator('++', A1, [], preinc(A1), E).
 cpp_expr(Ctx, predec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), cpp_operator('--', A1, [], predec(A1), E).
-cpp_expr(Ctx, postinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, inc), ( cpp_class_of_type_of(A1, _) -> cpp_operator('++', A1, [int(0)], postinc(A1), E) ; E = postinc(A1) ).
-cpp_expr(Ctx, postdec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), ( cpp_class_of_type_of(A1, _) -> cpp_operator('--', A1, [int(0)], postdec(A1), E) ; E = postdec(A1) ).
+cpp_expr(Ctx, postinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, inc), ( ( cpp_class_of_type_of(A1, _) ; cpp_enum_typed(A1, _) ) -> cpp_operator('++', A1, [int(0)], postinc(A1), E) ; E = postinc(A1) ).
+cpp_expr(Ctx, postdec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), ( ( cpp_class_of_type_of(A1, _) ; cpp_enum_typed(A1, _) ) -> cpp_operator('--', A1, [int(0)], postdec(A1), E) ; E = postdec(A1) ).
 cpp_expr(Ctx, not(A), E)    :- !, cpp_expr(Ctx, A, A1), ( cpp_vector_operand(A1) -> E = bin('==', A1, int(0)) ; cpp_to_bool(A1, A2), cpp_operator('!', A1, [], not(A2), E), ( A2 == A1, E == not(A1), cpp_no_bool(A1, _, UT) -> cpp_refuse_stmt(unary_operand(UT)) ; true ) ).
 cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('-', A1, [], neg(A1), E).
 cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
@@ -298,7 +298,7 @@ cpp_expr(Ctx, bind_ref(A, B), bind_ref(A1, B1)) :- !, cpp_expr(Ctx, A, A1), cpp_
 cpp_expr(Ctx, assign(Op, A, B), E) :- Op \== '=', !, cpp_expr(Ctx, A, A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B1), cpp_fn_compound(A1, B1), ( Op == '+=' -> cpp_ptr_operands('+', A1, B1) ; Op == '-=' -> cpp_ptr_operands('-', A1, B1), cpp_ptr_minus_assign(A1, B1) ; true ), cpp_operator(Op, A1, [B1], assign(Op, A1, B1), E0), cpp_rhs_first(E0, E).
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- \+ ( member(item(D, _), Items), D \== [] ), cpp_expr(Ctx, A, A1), cpp_class_of_type_of(A1, C),   % A BRACED LIST ASSIGNED TO A CLASS ([expr.ass]/9; 0.132): where the class's own operator= takes no list, `x = {a, b}' is `x = C{a, b}', the temporary through the constructors, then the assignment -- libc++'s split_view writes `__next_ = {__cur_, __cur_};' over a subrange, and the list reached the lowering
     ( nb_getval('$cpp_in_lib', no), cpp_own_assigns(C) -> true ; \+ catch(cpp_method(C, operator('='), [init(Items)], _, _), error(not_lowered(_), _), fail) ), !,   % ... and a class whose operators = are its copy and its move takes the temporary by the move (1.6.196)
-    findall(V, member(item(_, V), Items), Vs), ( nb_getval('$cpp_in_lib', no), cpp_aggregate_class(C), T9 = base([], [typedef(C)]), cpp_list_excess(T9, Vs) -> cpp_list_unfit(C, T9) ; true ),
+    findall(V, member(item(_, V), Items), Vs), ( nb_getval('$cpp_in_lib', no), T9 = base([], [typedef(C)]), ( cpp_aggregate_class(C), cpp_list_excess(T9, Vs) -> true ; Items \== [], cpp_explicit_ctor_of(Ctx, C, Items, _, _) ) -> cpp_list_unfit(C, T9) ; true ),
     ( Vs == [] -> T = call(id(C), []) ; T = braced_temp(call(id(C), Vs)) ),
     cpp_expr(Ctx, assign('=', A, T), E).
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- ( Items = [item([], _)] ; Items == [] ), cpp_expr(Ctx, A, A1), catch(ccl_type_of(A1, TA0), _, fail), nonvar(TA0), TA0 \== unknown, ccl_unref(TA0, TA),
@@ -453,7 +453,10 @@ cpp_cond_classes_check(A, B) :- nb_getval('$cpp_in_lib', no),   % ... AND A POIN
             \+ cpp_cond_null_arm(A), \+ cpp_cond_null_arm(B), ( ccl_is_pointer(TA), ccl_is_arith(TB) ; ccl_is_arith(TA), ccl_is_pointer(TB) ),   % a floating arm too; `b ? 5 : NULL' is none
             ir_type_aka(TA, AS), ir_type_aka(TB, BS) ), _, fail), !,
     cpp_refuse_stmt(cond_incompatible(AS, BS)).
+cpp_cond_classes_check(A, B) :- nb_getval('$cpp_in_lib', no), ( cpp_scoped_enum_typed(A, SA) -> true ; cpp_scoped_enum_typed(B, SB) ),   % ... and a scoped enumeration beside any other type (1.6.214)
+    ( nonvar(SA) -> cpp_arm_text(B, SB) ; cpp_arm_text(A, SA) ), SA \== SB, !, cpp_refuse_stmt(cond_incompatible(SA, SB)).
 cpp_cond_classes_check(_, _).
+cpp_arm_text(X, S) :- X \= call(id('__cxa_throw'), _), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_arm_decay(T0, T1), \+ cpp_class_of_type(T1, _), ir_unqual(T1, T), ir_type_aka(T, S) ), _, fail).
 cpp_cond_null_arm(X) :- ( ccl_null_constant(X) ; X == cast(ptr([], base([], [void])), long(0)) ; X == nullptr ), !.   % a literal zero and `__null' (1.6.68)
 %% ... a cast of one to a type that none of its functions has ([expr.static.cast], [over.over]/1.6; 1.6.214), static_cast's words its own
 cpp_cast_set_check(K, T, X) :- ( compound(X), cpp_set_arg_misfit(T, X), cpp_set_misfit(X, T, W0) -> ( K == static -> ( W0 = with_notes(overload_address(F, _), Ns0) -> findall(n(P, ['candidate function']), member(n(P, _), Ns0), Ns) ; W0 = overload_address(F, _), Ns = [] ), ir_type_aka(T, TS), cpp_noted(overload_cast(F, TS), Ns, W) ; W = W0 ), cpp_refuse_stmt(W) ; true ).
@@ -2129,7 +2132,7 @@ cpp_copy_init_void(I, T, Args, L) :- ( I \= ctor(_), I \= init(_), I \== none, A
 %% value of type 'Tag' to function return type 'Box''. Each built, the value converted twice. A class with a constructor
 %% template, whose deduction takes the value as it is, is never asked
 cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), ( cpp_copy_init_misfit(C, A) -> true ; cpp_explicit_alone(C, A) ), !,
-    cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS), ir_type_aka(T, CS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(K, AS, CS), Ns, W), cpp_refuse(L, W).
+    ( cpp_string_literal(A, AT) -> true ; cpp_arg_type(A, AT0), ccl_unref(AT0, AT) ), ir_type_aka(AT, AS), ir_type_aka(T, CS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(K, AS, CS), Ns, W), cpp_refuse(L, W).
 cpp_copy_init_users(_, _, _, _).
 %% ... AND ONE THAT THE VALUE'S CONVERSION FUNCTION MAKES ([over.match.copy]/1.2; 1.6.113): where no converting constructor takes the
 %% value by a standard conversion, the value's conversion function to the class is the candidate, its result the object, elided:
@@ -3505,7 +3508,7 @@ cpp_op_call_method(X, C, As, Name, Hops) :- cpp_method_on(X, C, operator('()'), 
 cpp_op_call_method(_, C, As, Name, Hops) :- nb_getval('$cpp_in_lib', yes), cpp_method(C, operator('()'), As, Name, Hops).
 %% ... AND A VIRTUAL operator() IS THE DYNAMIC TYPE'S ([class.virtual]/1, 13): through a reference, a pointer's pointee and a reference
 %% member, as a named method's call is (cpp_call_member_/5) -- `V &v = w; v()' and `h.v()' over a member `V &v' called V's own
-cpp_op_call(X, C, Name, Hops, As, E) :- length(As, N), cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(X, C, Name, As),
+cpp_op_call(X, C, Name, Hops, As, E) :- cpp_op_lookup_check('()', C, X, As), length(As, N), cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(X, C, Name, As),
     (   \+ cpp_static_object(X), cpp_slot_call(C, operator('()'), N, Name, Slot) -> cpp_dispatch(Name, addr(X), C, Slot, As1, E)
     ;   \+ cpp_static_object(X), Hops \== [], cpp_hops_class(C, Hops, HC), cpp_slot_call(HC, operator('()'), N, Name, Slot) -> cpp_hops(X, Hops, B), cpp_dispatch(Name, addr(B), HC, Slot, As1, E)
     ;   cpp_hops(X, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]) ).
@@ -3618,8 +3621,8 @@ cpp_comma_operand(X) :- cpp_enum_operand_any([X]).
 cpp_comma_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(once(ccl_resolve_type(T1, base(_, [S]))), _, fail), compound(S).   % a class, a plain struct or an enumeration
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
 cpp_operator(Op, A, Args, Plain, E) :-
-    (   cpp_class_of_type_of(A, C), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
-    ->  cpp_null_member_check(Op, A, Args, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
+    (   cpp_class_of_type_of(A, C), cpp_op_lookup_check(Op, C, A, Args), cpp_method_on(A, C, operator(Op), Args, Name, Hops)
+    ->  cpp_null_member_check(Op, A, Args, Name), cpp_member_op_beaten(Op, A, Args, Plain, Name),   % `s + nullptr' over a member `operator+(int)' (1.6.80)
         (   \+ cpp_member_exact(Name, Args), cpp_free_operator_call(Op, A, Args, E0), cpp_prefer_free(E0, Name, Args) -> E = E0
         ;   cpp_body_ctx(BC), cpp_check_access(BC, C, operator(Op)), fail   % AN OPERATOR USED AS ONE is a member named (0.127): its access asked from the body being walked   % ... and a member that takes the arguments by PROMOTIONS beats a free one that needs a conversion (0.127): `std::cout << c' of an enum is the member `operator<<(int)', never the free `char' template, which printed the byte; C++ weighs the members and the free ones TOGETHER: a free operator that fits EXACTLY beats a member that needs a conversion -- `cout << "hello"' is the free template over `const _CharT *', never the member over `const void *'
         ;   cpp_hops(A, Hops, B), cpp_fill_defaults(Name, Args, Args0), cpp_ref_args_of(Name, Args0, Args1), cpp_object_arg(Name, addr(B), Obj), cpp_copies(call(id(Name), [Obj|Args1]), E) )   % THE COPY PASS HERE TOO (0.79): an operator's call is a call, and `w["apple"]' on a map of strings hands `const char *' to `operator[](const key_type &)', which takes it only through the string's converting constructor -- passed raw, the key was a pointer read as a string
@@ -3631,12 +3634,40 @@ cpp_operator(Op, A, Args, Plain, E) :-
     ->  cpp_copies(E0, E)
     ;   cpp_rewritten_cmp(Op, A, Args, E0)
     ->  E = E0
-    ;   Plain \== none, cpp_builtin_via_conv(A, Args, Plain, E0)
+    ;   Plain \== none, cpp_scoped_op_check(Op, A, Args), cpp_builtin_via_conv(A, Args, Plain, E0)
     ->  E = E0
     ;   Plain \== none, \+ memberchk(Op, ['!', '&&', '||']), ( cpp_op_operand(A) ; Args = [B], cpp_op_operand(B) )   % ... never for `!', `&&' and `||', whose class operand converts contextually through its operator bool AFTER this road (0.72's rule 19, cpp_to_bool): `return !__f;' is how std::function compares with nullptr
     ->  ( cpp_deleted_operator(Op, [A|Args], Why) -> ( cpp_fn_cand(operator(Op), L9, Ps9, _), length([A|Args], N9), length(Ps9, N9) -> cpp_del_note(operator(Op), Op, [n(fn(operator(Op), L9), ['candidate function has been explicitly deleted'])]) ; true ), cpp_refuse_stmt(deleted_call(operator(Op), Op, Why)) ; cpp_src_words(cpp_builtin_op_words(Op, A, Args, W)) -> cpp_self_cmp_warn(Op, A, Args), cpp_refuse_stmt(W) ; cpp_lib_opnds(Op, [A|Args]), cpp_refuse(0, no_operator(Op)) )   % AN OPERATOR OVER A CLASS OPERAND THAT NO ROAD ANSWERS IS ILL-FORMED (0.94): kept as the raw form it read as an `int' in a `decltype', so libc++ 18's constraint on `operator==(const optional<_Tp> &, const _Up &)', `is_convertible_v<decltype(declval<const _Tp &>() == declval<const _Up &>()), bool>', HELD for `int == nullopt_t' and that generic candidate beat the `nullopt_t' one, whose body then met the same `int == nullopt_t' (stdoptional2: `type(unknown)' in the lowering); refused, a constraint's decltype is the substitution failure C++ has there, and elsewhere the defect is named
     ;   Op == '!', Plain \== none, cpp_builtin_op_words('!', A, Args, W) -> cpp_refuse_stmt(W)
     ;   E = Plain ).
+%% ... A MEMBER OPERATOR OF THE CLASS THAT CONVERTS THE ARITHMETIC OPERAND IS NO BETTER THAN THE BUILT-IN ONE THAT CONVERTS THE OBJECT (1.6.214; [over.match.best]/2,
+%% [over.built]): `c + 3' over `C operator+(const C &)', `C(int)' and `operator bool()' is clang++'s `use of overloaded operator '+' is ambiguous'; the member was called
+cpp_member_op_beaten(Op, A, [B], Plain, Name) :- nb_getval('$cpp_in_lib', no), Plain \== none, cpp_arith_operand(B), cpp_class_of_type_of(A, C), \+ cpp_lib_class(C), ccl_declared(Name, fn(_, [_, P], _)), cpp_param_t(P, T0), ccl_unref(T0, T1),
+    catch(( ccl_type_of(B, TB0), ccl_unref(TB0, TB1), once(ccl_resolve_type(TB1, TB)), ir_unqual(TB, TU), cpp_promoted_arith(TU), once(ccl_resolve_type(T1, TP)), ir_unqual(TP, TQ) ), _, fail), \+ cpp_same_type(TQ, TU), cpp_builtin_via_conv(A, [B], Plain, _), !,
+    ccl_type_of(A, TA0), ccl_unref(TA0, TA1), ir_type_aka(TA1, SA), ir_type_aka(TB1, SB), cpp_refuse_stmt(ambiguous_operator(Op, SA, SB)).
+cpp_member_op_beaten(_, _, _, _, _).
+cpp_promoted_arith(T) :- ccl_is_arith(T), \+ ir_bool_type(T), ( ccl_is_float(T) -> true ; ccl_size_align(T, N, _), N >= 4 ).
+%% ... AN OPERATOR THAT SEVERAL BASES DECLARE ([class.member.lookup]/6; 1.6.214): the first base's was called, with no word
+cpp_op_lookup_check(Op, C, A, Args) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), cpp_lookup_set(C, operator(Op), Es0), Es0 = [_, _|_], cpp_lookup_kept(Es0, Es), cpp_ambiguous_word(C, operator(Op), Es, W0), !, W0 =.. [F, _|Rs], atom_concat(operator, Op, S), W =.. [F, S|Rs],
+    ( Op \== '()', Args = [B], cpp_src_words(( cpp_arg_words(A, TA), cpp_arg_words(B, TB) )) -> findall(n(in(X, L), ['candidate function']), ( member(e(X, _), Es), '$cpp_cls'(X, cls(_, _, Ms, _, _, _)), member(method(L, _, _, operator(Op), _, _, _), Ms) ), Ns), cpp_refuse_stmt(both(W, with_notes(ambiguous_operator(Op, [TA, TB]), Ns))) ; cpp_refuse_stmt(W) ).
+cpp_op_lookup_check(_, _, _, _).
+%% A SCOPED ENUMERATION HAS NO BUILT-IN OPERATOR BUT THE COMPARISON OF TWO OF ITS TYPE ([dcl.enum]/10, [conv.prom]/3, [expr.arith.conv]/1; 1.6.214): `-e', `!e', `e + 1',
+%% `e == 1', `e & E::b', `p + e' and `a[e]' over an `enum class E' were built on its integer, with no word, in every version
+%% ... nor has any enumeration a step ([expr.pre.incr]/1, [expr.post.incr]/1)
+cpp_scoped_op_check(Op, A, _) :- memberchk(Op-D, ['++'-increment, '--'-decrement]), nb_getval('$cpp_in_lib', no), cpp_enum_typed(A, S), !, cpp_refuse_stmt(enum_step(D, S)).
+cpp_scoped_op_check(Op, A, Args) :- nb_getval('$cpp_in_lib', no), ( cpp_scoped_enum_typed(A, _) -> true ; Args = [B0], cpp_scoped_enum_typed(B0, _) ), cpp_scoped_op_word(Op, A, Args, W), !, cpp_refuse_stmt(W).
+cpp_scoped_op_check(_, _, _).
+cpp_scoped_op_word(Op, A, [], W) :- memberchk(Op, ['-', '+', '~', '!']), !, cpp_scoped_enum_typed(A, S), W = unary_operand(S).
+cpp_scoped_op_word('*', A, [], pointer_operand(indirection, S)) :- !, cpp_scoped_enum_typed(A, S).
+cpp_scoped_op_word('[]', _, [B], index_operand) :- !, cpp_scoped_enum_typed(B, _).
+cpp_scoped_op_word(Op, A, [B], _) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '<=>', ',']), ( Op == ',' -> true ; cpp_scoped_enum_typed(A, S), cpp_scoped_enum_typed(B, S1), S == S1 ), !, fail.
+cpp_scoped_op_word(Op, A, [B], W) :- cpp_src_words(( cpp_arg_words(A, TA), cpp_arg_words(B, TB) )),
+    ( cpp_assign_op(Op) -> Xs = [B-A] ; Xs = [A-B, B-A] ), ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(n(L, ['no implicit conversion for scoped enum; consider casting to underlying type']), ( member(X-Y, Xs), cpp_scoped_enum_typed(X, _), cpp_integral_operand(Y) ), Ns),
+    ( Ns == [] -> W = binary_operands(TA, TB) ; W = with_notes(binary_operands(TA, TB), Ns) ).
+%% an operand of an enumeration type, of any kind, and its type's text
+cpp_enum_typed(X, S) :- catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), once(ccl_resolve_type(T, R)), R = base(_, Ss), member(Y, Ss), compound(Y), ( Y = enum(_, _) ; Y = enum_class(_, _) ), ir_unqual(T, T1), ir_type_aka(T1, S) ), _, fail), !.
+cpp_integral_operand(X) :- X \== nullptr, ( cpp_enum_typed(X, _) -> true ; catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), once(ccl_resolve_type(T, R)), ccl_is_integer(R) ), _, fail) ), !.   % whose conversion of the other to an integer clang's note offers
+cpp_scoped_enum_typed(X, S) :- X \== nullptr, catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), once(ccl_resolve_type(T, R)), R = base(_, Ss), ( member(Y, Ss), compound(Y), ( Y = enum_class(_, _) -> true ; Y = enum(N, _), ccl_scoped_enum(N) ) -> true ; fail ), ir_unqual(T, T1), ir_type_aka(T1, S) ), _, fail).
 %% A BUILT-IN OPERATOR OVER A PLAIN STRUCT OR UNION IN THE PROGRAM'S OWN CODE IS REFUSED IN CLANG++'S WORDS (1.6.22;
 %% [expr.unary.op], [expr.arith.conv]): `-s', `!s' and `s + 1' are `invalid argument type 'S' to unary expression' and
 %% `invalid operands to binary expression ('S' and 'int')', `*s' `indirection requires pointer operand ('S' invalid)', as C's

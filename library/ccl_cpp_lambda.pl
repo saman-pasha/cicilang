@@ -64,7 +64,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
     ( ( memberchk(mutable, Caps) ; SN \== none ) -> OpQs = [closure] ; OpQs = [const, closure] ),   % A NON-MUTABLE LAMBDA'S CALL OPERATOR IS CONST ([expr.prim.lambda.closure]/5; 0.127): its by-value captures are const in the body, so a non-const member of one is no candidate and a non-const reference binds none
     ( memberchk(lvariadic, Caps) -> LV = true ; LV = false ),   % A LAMBDA WITH AN ELLIPSIS (1.6.58; [expr.prim.lambda.closure]/1): its operator() takes the arguments past its named parameters; the reader dropped the mark, and its call was `not lowered yet: call(id(f))'
     OpSig = fsig(member, Name, operator('()'), none, Ps1, LV, OpQs, none),                      % ITS BODY IS ITS CALL OPERATOR'S where its result is deduced too (0.236): a lambda or a local class made there is named in it, `ZZ3ilfvENKUlvE_clEvEUlvE_'
-    nb_setval('$cpp_lam_ret', Ret0), cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This), cpp_note_cap_refs(Name, Ctx, Captures),
+    cpp_lambda_caps_check(Ctx, Caps), nb_setval('$cpp_lam_ret', Ret0), cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This), cpp_note_cap_refs(Name, Ctx, Captures),
     cpp_lambda_const_check(Caps, Captures, Body),
     ( ( This = yes(EC) ; This = star(EC) ) -> cpp_note_closure_this(Name, EC) ; true ),
     findall(param(PT, N), ( member(cap(_, N, _), Caps), memberchk(N-How, Captures), cpp_cap_member_type(How, PT) ), InitPs), append(SelfPs, InitPs, RetPs),   % an init-capture's name is in scope where the result is deduced
@@ -73,7 +73,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
     ;   Ret0 \== none -> cpp_lambda_written_ret(Ret0, RetPs, Ret)
     ;   TPs \== [] -> Ret = base([], [auto])
     ;   cpp_with_fsig(OpSig, cpp_lambda_ret(Ctx, RetPs, Body, Ret)) ),   % IN THE ENCLOSING CONTEXT: a member named in the body is a call or an access of this, which has a type
-    assertz('$cpp_closure_made'(Name, Ctx)),
+    assertz('$cpp_closure_made'(Name, Ctx)), ( Ret0 == none, TPs == [] -> assertz('$cpp_lam_auto'(Name)) ; true ),
     ( nb_getval('$cpp_in_lib', yes) -> assertz('$cpp_lib_closure'(Name)) ; true ),   % A CLOSURE MADE IN A LIBRARY'S WALK IS THE LIBRARY'S CLASS (0.201, cpp_lib_class/1)
     ( cpp_lambda_scope(Ctx, Enc) -> asserta('$cpp_encl'(Name, Enc)) ; true ),   % A CLOSURE IS ENCLOSED BY THE CLASS IT IS MADE IN, as a nested class is: its types, statics and enumerators are in scope in the body, this captured or not -- a default argument filled inside a string's lambda, `__reset_internal_buffer(__rep __new_rep = __short())', named the nested __short and found nothing
     cpp_lambda_nx(Caps, OpQs, OpQsN, FMark),   % ITS NOEXCEPT (0.205, below)
@@ -86,7 +86,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
     %% operator() over a null `this' (nothing captured, nothing read through it) -- 0.100's thunk for a static method.
     %% libc++'s <format> writes its output buffer's flush as `__flush_([](_CharT *__p, size_t __n, void *__o) { ... })'
     %% into a member of function-pointer type; a generic lambda and one with an explicit object parameter have none here.
-    (   Ms0 == [], TPs == [], SN == none, Ret \= base(_, [auto]), LV == false   % ... and none with an ellipsis, which clang++ refuses (`cannot compile this lambda conversion to variadic function yet')
+    (   Ms0 == [], TPs == [], SN == none, Ret \= base(_, [auto]), LV == false, \+ memberchk(cap(default, _), Caps)   % ... nor has one with a capture-default one (1.6.214), and none with an ellipsis, which clang++ refuses (`cannot compile this lambda conversion to variadic function yet')
     ->  atom_concat(Name, '.fn', Invoker), FPT = ptr([], fn(Ret, Ps, FMark)), ccl_declare(Invoker, fn(Ret, Ps, false)),   % a pointer to a NOEXCEPT function where the call operator does not throw ([expr.prim.lambda.closure]/8; 0.205)
         Conv = [method(0, [const], FPT, operator(conv(FPT)), [], false, block([return(0, addr(id(Invoker)))]))]
     ;   Conv = [] ),
@@ -95,6 +95,16 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body, E, Name, T, Captures, This) :-
     cpp_add_instance_items(Its),
     ( Conv \== [] -> cpp_closure_invoker(Name, Invoker, Ret, Ps, Its) ; true ),
     cpp_closure_value(T, Name, Ms0, Items, E).
+%% A CAPTURE LIST'S FAULTS ([expr.prim.lambda.capture]/2, /5, /8; 1.6.214): `[i, i]', `[&i, i]', `[=, i]' and `[&, &i]' were taken, with no word, and `[this]' where there is none was
+%% `unknown type name 'none''
+cpp_lambda_caps_check(Ctx, Caps) :- ( nb_getval('$cpp_in_lib', no), cpp_caps_fault(Ctx, Caps, W) -> cpp_refuse_prog(W) ; true ).
+cpp_caps_fault(Ctx, Caps, this_no_capture) :- ( memberchk(cap(this), Caps) ; memberchk(cap(star_this), Caps) ), \+ ( atom(Ctx), Ctx \== none ), !.
+cpp_caps_fault(_, Caps, this_twice) :- findall(x, ( member(C, Caps), ( C == cap(this) ; C == cap(star_this) ) ), [_, _|_]), !.
+cpp_caps_fault(_, Caps, capture_by(D)) :- ( memberchk(cap(default, '='), Caps) -> D = '=', K = val ; memberchk(cap(default, _), Caps), D = '&', K = ref ), member(cap(K1, N), Caps), K1 == K, atom(N), !.
+cpp_caps_fault(_, Caps, capture_twice(N)) :- findall(N1, ( member(C, Caps), ( C = cap(K, N1), memberchk(K, [val, ref]) ; C = cap(_, N1, _) ), atom(N1) ), Ns), append(_, [N|Ns1], Ns), memberchk(N, Ns1), !.
+%% ... a closure whose lambda has a capture-default, which converts to no pointer to a function whatever it captures ([expr.prim.lambda.closure]/8; 1.6.214): `int (*p)(int) =
+%% [&](int x) { return x; };' was taken
+cpp_closure_default(C) :- '$cpp_lambda_cls'(k(_, Caps, _, _, _, _, _), C, _, _, _), !, memberchk(cap(default, _), Caps).
 %% A CLOSURE OF A DEFAULT ARGUMENT AND OF A DEFAULT MEMBER INITIALIZER IS NAMED THERE (1.6.196; Itanium 5.1.8, clang's
 %% getCurrentMangleNumberContext), not in the function whose call or constructor evaluates it: `struct S { int a = [] { ... }(); int m(int x =
 %% [] { ... }()); }' has `N1S1aMUlvE_E' and `ZN1S1mEiEd_UlvE_', one closure in every unit that holds the class, and a free function's

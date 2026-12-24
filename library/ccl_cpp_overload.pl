@@ -529,12 +529,22 @@ cpp_as_copy_init(C, G) :- ( nb_current('$cpp_copy_init', W) -> true ; W = none )
     ( catch(G, E, ( nb_setval('$cpp_copy_init', W), throw(E) )) -> nb_setval('$cpp_copy_init', W) ; nb_setval('$cpp_copy_init', W), fail ).
 %% ... an object's constructor by its initializer's form: `= E' is a copy-initialization, `(...)' and `{...}' a direct one
 cpp_init_ctor(I, C, Args, Name) :- ( I \= ctor(_), I \= init(_), I \== none -> cpp_implicit_ctor(C, Args, Name) ; cpp_ctor(C, Args, Name) ).
+%% A COPY-LIST-INITIALIZATION THAT CHOOSES AN EXPLICIT CONSTRUCTOR IS ILL-FORMED ([over.match.list]/1; 1.6.214): `A a = {"x"};', `return {"x"};', an element's `{"x"}' and
+%% `a = {"x"};' over `explicit A(const char *)' were built, with no word: `chosen constructor is explicit in copy-initialization' with the constructor's note. Asked of a class of
+%% the program's that has an explicit constructor alone. Items are walked unevaluated; an array's and an aggregate's items that are lists are copy-initialized each
+cpp_explicit_vars(Ctx, L, Sto, Vs) :- ( nb_getval('$cpp_in_lib', no), Sto \== typedef, member(var(N, T, I), Vs), nonvar(I), I = init(Is), Is \== [], ( atom(N), cpp_copy_listed(N, L) -> H = copy ; H = direct ), cpp_explicit_list(Ctx, H, T, Is, W) -> cpp_refuse(L, W) ; true ).
+cpp_explicit_list(Ctx, H, T0, Is, W) :- catch(( cpp_type(T0, T), once(ccl_resolve_type(T, R)) ), _, fail),
+    (   R = arr(_, ET) -> member(item(_, init(Js)), Is), cpp_explicit_list(Ctx, copy, ET, Js, W)
+    ;   \+ T = ref(_, _), \+ T = rref(_, _), cpp_class_of_type(T, C), cpp_has_ctors(C) -> H == copy, cpp_explicit_ctor_of(Ctx, C, Is, L, _), dr_class_spelled(C, _), W = with_notes(explicit_copy_list, [n(in(C, L), ['explicit constructor declared here'])])
+    ;   catch(( cpp_class_of_type(T, C1) -> cpp_class_l(C1, cls(none, Ms0, _, _, _)) ; ccl_members_of(R, Ms0) ), _, fail), ccl_initialized_members(Ms0, Ms), \+ ( member(item([_|_], _), Is) ), nth1(K, Is, item([], init(Js))), nth1(K, Ms, member(MT, _, _)), cpp_explicit_list(Ctx, copy, MT, Js, W) ), !.
+cpp_explicit_ctor_of(Ctx, C, Is, L, Ps) :- atom(C), \+ cpp_lib_class(C), '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), \+ \+ ( member(ctor(_, Qs0, _, _, _), Ms), cpp_is_explicit(C, Qs0) ), \+ ( member(item(D, _), Is), D \== [] ),
+    findall(E, member(item(_, E), Is), Es), catch(cpp_unevaluated(( cpp_exprs(Ctx, Es, As), cpp_ctor(C, As, Name) )), _, fail), member(ctor(L, Qs, Ps, _, _), Ms), cpp_mangle(C, C, Ps, Name1), Name1 == Name, !, cpp_is_explicit(C, Qs).
 %% ... and the temporary that an implicit conversion makes of a value (cpp_temporary/4)
 cpp_implicit_temp(T, C, A, E) :- nb_getval('$cpp_in_lib', no), !, cpp_as_copy_init(C, cpp_temporary(T, C, [A], E)).
 cpp_implicit_temp(T, C, A, E) :- cpp_temporary(T, C, [A], E).
 %% ... and where none is left, a copy-initialization's words are of the conversion, `no viable conversion from 'int' to 'A'', a
 %% direct one's `no matching constructor for initialization of 'A'' (1.6.196)
-cpp_no_init_ctor(L, I, T, C, [A], _) :- I \= ctor(_), I \= init(_), I \== none, nb_getval('$cpp_in_lib', no), cpp_arg_words(A, AS), !, ir_type_aka(T, TS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse(L, W).
+cpp_no_init_ctor(L, I, T, C, [A], _) :- I \= ctor(_), I \= init(_), I \== none, nb_getval('$cpp_in_lib', no), ( I = str(_), catch(ccl_literal_bytes(I, NB), _, fail) -> atomic_list_concat(['const char[', NB, ']'], AS) ; cpp_arg_words(A, AS) ), !, ir_type_aka(T, TS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse(L, W).
 cpp_no_init_ctor(L, _, _, C, As, NA) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_constructor(C, NA), Ns, W), cpp_refuse(L, W).
 %% an argument's type in clang++'s words: a string literal's is its array, `const char[2]', and a null pointer's `std::nullptr_t'
 cpp_arg_words(A, S) :- ( cpp_string_literal(A, T) -> true ; cpp_src_asked(A, T) -> true ; catch(cpp_arg_type(A, T0), _, fail), T0 \== unknown, \+ cpp_auto_result(T0), ccl_unref(T0, T) ), cpp_null_aka(T, S), atom(S), !.
@@ -717,12 +727,13 @@ cpp_arg_fit_(PT, A, 0) :- nb_getval('$cpp_in_lib', no), ( catch(cpp_rvalue_lref_
 cpp_arg_fit_(PT, A, S) :- cpp_fn_template_ref(A, F), !, ( cpp_fn_target(PT, FnT), cpp_target_deduces(F, FnT) -> S = 3 ; S = 0 ).   % a template's name: exact where the parameter's target type deduces it, no fit otherwise
 cpp_arg_fit_(PT, init([item([], X)]), 0) :- nb_getval('$cpp_in_lib', no), catch(cpp_cand_arg(call, fn, PT, init([item([], X)]), _, _), _, fail), !.   % an integer in braces for an enumeration (1.6.196)
 cpp_arg_fit_(PT, init([item([], X)]), S) :- nb_getval('$cpp_in_lib', no), X \= init(_), ccl_unref(PT, PT1), catch(( cpp_braced_scalar_type(PT1), ccl_resolve_type(PT1, RT), ( ccl_is_arith(RT) ; RT = ptr(_, _) ; cpp_enum_place(RT, _) ) ), _, fail), !, cpp_arg_fit_(PT1, X, S).   % a scalar from one item in braces is that item's conversion ([over.ics.list]/10; 1.6.196): `o({5})' beside `o(E)' and `o(int)' took the first declared
+cpp_arg_fit_(PT, init(Items), 0) :- nb_getval('$cpp_in_lib', no), Items \== [], ccl_unref(PT, PT0), catch(cpp_class_of_type(PT0, C0), _, fail), cpp_has_ctors(C0), cpp_explicit_ctor_of(none, C0, Items, _, _), !.   % ... one that an explicit constructor alone takes (1.6.214)
 cpp_arg_fit_(PT, init(Items), S) :- !, ccl_unref(PT, PT1),                                   % A BRACED LIST fits a class it constructs (an aggregate, or a constructor over its items) and an initializer_list<T> whose every item fits T; nothing else ([over.ics.list])
     (   cpp_class_of_type(PT1, C)
     ->  findall(E, member(item(_, E), Items), Es),
         (   '$cpp_inst'(C, inst(initializer_list, [T])) -> ( forall(member(E, Es), cpp_il_elem_fits(T, E)) -> S = 3 ; S = 0 )   % the BETTER list conversion ([over.ics.rank]/3.1; 0.112): `vector(initializer_list<int>)' over `vector(const vector &)' for `{1, 2, 3}', which had tied at 2 and gone to the first declared
-        ;   cpp_aggregate_class(C) -> S = 2
-        ;   catch(cpp_ctor(C, Es, _), _, fail) -> S = 2
+        ;   Es = [E1], nb_getval('$cpp_in_lib', no), catch(cpp_class_of_type_of(E1, C1), _, fail), ( C1 == C -> true ; cpp_derives(C1, C) ) -> S = 3   % ... of a value of the class, the value's own ([over.best.ics.general]/4, [over.ics.list]/2; 1.6.214)
+        ;   ( nb_getval('$cpp_in_lib', no) -> SU = 1 ; SU = 2 ), ( cpp_aggregate_class(C) -> true ; catch(cpp_ctor(C, Es, _), _, fail) ) -> S = SU   % ... a user-defined conversion, below a scalar's `{7}' for a double ([over.ics.list]/7, /8; 1.6.214)
         ;   S = 0 )
     ;   S = 0 ).
 cpp_arg_fit_(PT, A, S) :-
@@ -1165,7 +1176,7 @@ cpp_cand_words(basep(A, B), O, T) :- atomic_list_concat(['cannot convert from ba
 cpp_cand_words(baseo(A, B), O, T) :- atomic_list_concat(['cannot bind base class object of type ''', A, ''' to derived class reference ''', B, ''' for ', O, ' argument'], T).
 cpp_cand_arg(_, _, PT, init([item([], X)]), known(AS, BS, ''), 9) :- X \= init(_), ccl_unref(PT, B), catch(ccl_resolve_type(B, RB), _, fail), cpp_enum_place(RB, EA), cpp_arg_type(X, XT0), XT0 \== unknown, ccl_unref(XT0, XT), ccl_resolve_type(XT, RX), cpp_enum_misfit(X, RX, EA, XT, XT1), !, ir_type_aka(XT1, AS), ir_type_aka(B, BS).   % `f({5})' of an enumeration's parameter, a copy (1.6.196)
 cpp_cand_arg(_, _, PT, init(Items), list(BS), 9) :- catch(cpp_param_ref(PT, RT), _, fail), ccl_unref(RT, B), cpp_class_of_type(B, C), atom(C), \+ cpp_lib_class(C), \+ cpp_aggregate_class(C), \+ ( member(item(D, V), Items), ( D \== [] ; V = init(_) ) ), findall(V, member(item(_, V), Items), Vs), Vs \== [],
-    cpp_ctor_none(call, C, Vs), !, ir_type_aka(B, BS).   % ... for a class that no constructor of makes of the items
+    ( cpp_ctor_none(call, C, Vs) -> true ; cpp_explicit_ctor_of(none, C, Items, _, _) ), !, ir_type_aka(B, BS).   % ... for a class that no constructor of makes of the items, or an explicit one (1.6.214)
 cpp_cand_arg(_, _, PT, A, set(F, BS), 9) :- compound(A), nb_getval('$cpp_in_lib', no), cpp_fn_set_src(A), !, \+ cpp_set_takes(A, PT), ( A = addr(A1) -> true ; A1 = A ), ( A1 = id(F) -> true ; A1 = scoped(_, F) ), ccl_unref(PT, PT1), ( cpp_class_of_type(PT1, _) -> ir_type_aka(PT1, BS) ; ir_type_aka(PT, BS) ).
 cpp_cand_arg(_, _, _, A, _, _) :- A = init(_), !, fail.   % a braced list is not judged here
 cpp_cand_arg(Mode, _, PT0, A, W, F) :- cpp_type_or_self(PT0, PT), cpp_arg_words(A, AS), ( cpp_string_literal(A, AT) -> true ; cpp_arg_type(A, AT0), ccl_unref(AT0, AT) ), ( ( cpp_arg_lvalue(A) ; cpp_string_literal(A, _) ) -> Cat = lvalue ; Cat = rvalue ),

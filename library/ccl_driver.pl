@@ -2787,7 +2787,7 @@ dr_diag(F, not_lowered(read_only), where(_, line(L))) :- !, dr_error(F, L, ['rea
 dr_diag(F, not_lowered(member_not_constructed(_, C, _)), where(_, line(L))) :- atom(C), \+ sub_atom(C, _, _, _, '.'), !, dr_error(F, L, ['no matching constructor for initialization of ''', C, '''']).   % C++: a member's initializer that no constructor takes, in clang++'s words (1.6.22); an instance's or a keyed class's name keeps the term
 dr_diag(F, not_lowered(lvalue_cast), where(_, line(L))) :- !, dr_error(F, L, ['assignment to cast is illegal, lvalue casts are not supported']).   % C: a cast as the left operand (1.6.22), clang's own words for it
 dr_diag(F, not_lowered(W0), where(_, line(L))) :- ( W0 = member_ambiguous_types(N, Xs) ; W0 = member_ambiguous_objects(N, X0, _), Xs = [X0] ), !, dr_value_text(W0, Ps), dr_error(F, L, Ps),
-    forall(member(X, Xs), ( catch(dr_base_member_line(F, X, N, PL), _, fail) -> dr_note_line(F, PL, ['member found by ambiguous name lookup']) ; true )).
+    forall(member(X, Xs), ( ( atom(N), atom_concat(operator, Op, N), catch(( '$cpp_cls'(X, cls(_, _, Ms, _, _, _)), member(method(PL, _, _, operator(Op), _, _, _), Ms) ), _, fail) -> true ; catch(dr_base_member_line(F, X, N, PL), _, fail) ) -> dr_note_line(F, PL, ['member found by ambiguous name lookup']) ; true )).
 dr_diag(F, not_lowered(W0), where(_, line(L))) :- ( W0 = base_barred(Acc, _, _, X, Y) ; W0 = base_down_barred(Acc, _, _, X, Y) ), !, dr_value_text(W0, Ps), dr_error(F, L, Ps), ( catch(dr_base_spec(F, X, Y, PL, Im), _, fail) -> atomic_list_concat([Im, 'declared ', Acc, ' here'], W), dr_note_line(F, PL, [W]) ; true ).
 dr_diag(F, not_lowered(both(A, B)), Where) :- !, dr_diag(F, not_lowered(A), Where), dr_diag(F, not_lowered(B), Where).   % two errors of one operation (1.6.214, cpp_logic_side/4)
 dr_diag(F, not_lowered(with_notes(W, Ns0)), Where) :- select(hint(H), Ns0, Ns), !, dr_hint(H, [HT]), nb_setval('$dr_err_hint', HT), ( Ns == [] -> W1 = W ; W1 = with_notes(W, Ns) ), dr_diag(F, not_lowered(W1), Where), nb_setval('$dr_err_hint', none).   % clang's hint after an error's words (1.6.214)
@@ -3167,6 +3167,13 @@ dr_value_text(macho_section(W), ['argument to ''section'' attribute is not valid
 dr_value_text(nonstatic_no_object, ['call to non-static member function without an object argument']).   % C++ (1.6.26)
 dr_value_text(static_this, ['invalid use of ''this'' outside of a non-static member function']).   % C++ (1.6.28)
 dr_value_text(static_member_use(N), ['invalid use of member ''', N, ''' in static member function']).   % C++ (1.6.28)
+dr_value_text(explicit_copy_list, ['chosen constructor is explicit in copy-initialization']).   % (1.6.214, cpp_explicit_list/5)
+dr_value_text(this_no_capture, ['''this'' cannot be captured in this context']).   % (1.6.214, cpp_caps_fault/3)
+dr_value_text(this_twice, ['''this'' can appear only once in a capture list']).
+dr_value_text(capture_by('='), ['''&'' must precede a capture when the capture default is ''=''']).
+dr_value_text(capture_by('&'), ['''&'' cannot precede a capture when the capture default is ''&''']).
+dr_value_text(capture_twice(N), ['''', N, ''' can appear only once in a capture list']).
+dr_value_text(lambda_ret_twice(H, R), ['return type ''', H, ''' must match previous return type ''', R, ''' when lambda expression has unspecified explicit return type']).   % (1.6.214, cpp_lambda_body_now/1)
 dr_value_text(this_not_captured, ['''this'' cannot be implicitly captured in this context']).
 dr_value_text(this_cannot_capture, ['''this'' cannot be captured in this context']).   % C++: `[this]' in a static member function's lambda (1.6.69)
 dr_value_text(no_subscript(T), ['type ''', T, ''' does not provide a subscript operator']).   % C++'s subscript over a plain struct (1.6.26)
@@ -3204,6 +3211,8 @@ dr_value_text(part_access(Part, P, A, K), [W, S, ''' has ', A, ' ', K]) :- ( Par
 dr_value_text(defaulted_fn(T), [T]).   % a function defaulted where it is not to be (1.6.214, cpp_ool_default/2)
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
 dr_value_text(ambiguous_object(S), ['call to object of type ''', S, ''' is ambiguous']).   % (1.6.196, cpp_refuse_tied/3)
+dr_value_text(not_implicitly(A, B), ['value of type ''', A, ''' is not implicitly convertible to ''', B, '''']).   % (1.6.214, cpp_case_type_check/2)
+dr_value_text(enum_step(W, A), ['cannot ', W, ' expression of enum type ''', A, '''']).   % (1.6.214, cpp_scoped_op_word/4)
 dr_value_text(ambiguous_operator(Op, [A]), ['use of overloaded operator ''', Op, ''' is ambiguous (with operand type ''', A, ''')']).
 dr_value_text(ambiguous_operator(Op, [A, B]), ['use of overloaded operator ''', Op, ''' is ambiguous (with operand types ''', A, ''' and ''', B, ''')']).
 dr_value_text(ambiguous_ctor(C, _), ['call to constructor of ''', S, ''' is ambiguous']) :- ( C = text(S) -> true ; dr_class_spelled(C, S) ).

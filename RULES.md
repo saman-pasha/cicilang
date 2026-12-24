@@ -15129,6 +15129,36 @@ is in `test/cpp/run/`.
   with no word, in 1.6.212 too. And a reference to an array of const elements binds a non-const one by adding const
   (/3.2.6; `cpp_const_ref_to/2`): `b(ar)` over `const T (&)[N]` beside `T &&`. The program's code alone; a library's
   keeps the shapes that are certain. Fixtures `refrank1.cpp` to `refrank3.cpp`. (1.6.214)
+- A SCOPED ENUMERATION HAS NO BUILT-IN OPERATOR BUT THE COMPARISON OF TWO OF ITS TYPE ([dcl.enum]/10,
+  [expr.arith.conv]/1; `cpp_scoped_op_check/3`): `-e`, `!e`, `e + 1`, `e == 1`, `e & E::b`, `p + e` and `a[e]` over an
+  `enum class E` were built on its integer, with no word, in every version; clang++'s `invalid operands to binary
+  expression ('E' and 'int')`, `invalid argument type 'E' to unary expression` and `array subscript is not an
+  integer`, with a note of each operand that an integer stands beside. It is no condition and no operand of `&&`
+  (`cpp_cond_bool/2`), stands beside no other type in a conditional (`cpp_cond_classes_check/2`), and a label over it
+  is of its type, as its enumerator labels no other switch (`cpp_case_type_check/2`). NO ENUMERATION HAS A STEP
+  ([expr.pre.incr]/1): `u++` of an unscoped one too is `cannot increment expression of enum type 'U'`, and the
+  program's own `operator++(E &, int)` is called by `e++`, where the integer stepped. Fixtures `scopedenum1.cpp` to
+  `scopedenum4.cpp`. (1.6.214)
+- AN OPERATOR THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/6; `cpp_op_lookup_check/4`): `d + 1`, `d
+  == e`, `d(1)` and `d[1]` over `struct D : B1, B2`, each base with one, called the first base's, with no word;
+  `member 'operator+' found in multiple base classes of different types`, and then `use of overloaded operator '+' is
+  ambiguous` but for a call. The class's own, a using-declaration of each and a virtual base's one are no two. A
+  MEMBER OPERATOR THAT CONVERTS THE ARITHMETIC OPERAND TIES WITH THE BUILT-IN ONE THAT CONVERTS THE OBJECT
+  ([over.match.best]/2, [over.built]; `cpp_member_op_beaten/5`): `c + 3` over `C operator+(const C &)`, `C(int)` and
+  `operator bool()` is ambiguous; the member was called. clang++'s notes of its built-in candidates, some eighty of
+  them, are not said. Fixtures `opbases1.cpp`, `opbases2.cpp`, `opbuiltin1.cpp`. (1.6.214)
+- TWO OVERLOADS THAT ARE ONLY DECLARED TIE AS TWO THAT ARE DEFINED DO (`cpp_prog_set/1` in `cpp_twin_ambiguous/4` and
+  `cpp_rank_ambiguous/4`): `over(1, 1)` of the prototypes `int over(int, double)` and `int over(double, int)` called
+  the first, with no word; a library's and a function of C linkage are asked not. A BRACED LIST FOR A CLASS IS A
+  USER-DEFINED CONVERSION ([over.ics.list]/7, /8; `cpp_arg_fit_/3`), below a scalar's `{7}`: `g({7})` beside `g(A)`
+  and `g(double)` called `g(A)`, with no word; a list of one value of the class is the value's own
+  ([over.best.ics.general]/4). Fixtures `ovambdecl1.cpp`, `listrank1.cpp`. (1.6.214)
+- A COPY-LIST-INITIALIZATION THAT CHOOSES AN EXPLICIT CONSTRUCTOR IS ILL-FORMED ([over.match.list]/1;
+  `cpp_explicit_list/5`, `cpp_explicit_ctor_of/5`): `A a = {"x"};`, `return {"x"};`, an element's and a member's
+  `{"x"}` over `explicit A(const char *)` were built, with no word; `chosen constructor is explicit in
+  copy-initialization` with the constructor's note, an argument's `no matching function` and an assignment's `no
+  viable overloaded '='`. Asked of a class of the program's that has an explicit constructor. Fixtures `explist1.cpp`,
+  `explist2.cpp`, `convwords1.cpp`. (1.6.214)
 - A REINTERPRET_CAST AND A CONST_CAST TAKE THE PAIRS THAT THEIR CLAUSES NAME AND NO OTHER ([expr.reinterpret.cast]/1
   to /11, [expr.const.cast]; `cpp_named_cast_check/3`): `reinterpret_cast<double>(i)`, `reinterpret_cast<int>(l)`,
   `reinterpret_cast<char *>(pci)`, `const_cast<long *>(pci)` and `static_cast<int>(nullptr)` were built, with no word,
@@ -15298,6 +15328,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   identifier`. The body begins with the declaration again, as with a static's; of a reference to a static local, after
   the static's (`cpp_block_decl_all/2`). `[&]` and `[=]` capture a function and an extern object no more. Fixtures
   `lamcap2.cpp`, `lamcap3.cpp`. (1.6.214)
+- A LAMBDA WITH A CAPTURE-DEFAULT CONVERTS TO NO POINTER TO A FUNCTION, WHATEVER IT CAPTURES
+  ([expr.prim.lambda.closure]/8; `cpp_closure_default/1`): `int (*p)(int) = [&](int x) { return x; };` was taken, a
+  generic one's too. Fixture `lamptr1.cpp`. A CAPTURE LIST'S FAULTS ([expr.prim.lambda.capture]/2, /5, /8;
+  `cpp_caps_fault/3`): `[i, i]`, `[=, i]`, `[&, &i]` and `[this, this]` were taken, and `[this]` where there is none
+  was `unknown type name 'none'`. A LAMBDA'S RETURNS OF TWO TYPES WITH NO WRITTEN ONE are `return type 'double' must
+  match previous return type 'int' when lambda expression has unspecified explicit return type`
+  (`cpp_lambda_body_now/1`); the second was converted, with no word. Fixture `lamcaps1.cpp`. (1.6.214)
 - A LAMBDA'S RETURN THAT NAMES WHAT IS NOT THERE HAS clang++'s WORDS (`cpp_ret_fault/1`): `[] { return zz; }` is `use
   of undeclared identifier 'zz'`, `[&] { return x.w; }` `no member named 'w' in 'A'`, and a return that the walk
   refused its own refusal; each was `not lowered yet: lambda_result_type`. A write to a captured copy in a lambda that
