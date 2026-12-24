@@ -430,3 +430,11 @@ heapslot|f|heapslot_bad28.c|
 ownrealloc|f|ownrealloc_bad5.c|
 ownrealloc|f|ownrealloc_bad6.c|
 heapslot|e|heapslot4.c|
+fillroad|f|fillroad_bad1.c|
+fillroad|f|fillroad_bad2.c|
+fillroad|f|fillroad_bad3.c|
+fillroad|f|fillroad_bad4.c|
+fillroad|e|fillroad1.c|
+ownprog|e|ownprog1.c|
+ownprog|e|ownprog2.c|
+ownprog|e|ownprog3.c|

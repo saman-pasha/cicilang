@@ -21241,6 +21241,14 @@ in the first topic (The ccllib gate).
   `owner leaked`. The fields of the new block are those that the old one had, `w->a` live where `h->a` was: they held
   nothing, so `h`'s memory was lost with no word where `w` was freed. `ownrealloc1.c`; refused, `ownrealloc_bad1.c` to
   `ownrealloc_bad6.c`. (1.6.214)
+- A FUNCTION THAT FILLS A STRUCT AND SAYS BY ITS RESULT WHETHER IT DID LEAVES NOTHING ON THE ROAD OF FAILURE (1.6.214;
+  `ck_lv_roads/4`): `static int init(struct T *t) { t->v = calloc(...); if (!t->v) return -1; ... return 0; }` and `return
+  t->v != NULL;` say that a class of the result -- zero, positive, negative (`ck_ret_class/2`) -- comes with a null field
+  alone, by the ends of the function's own walk, and the test of the call, `if (init(&t) < 0) return 1;`, or of the local
+  that keeps its result, finds the field null on that road (`ck_out_refine/5`'s `lv(Y, Ls)`): it was `owner leaked: 't.v'`,
+  as an allocator's out-parameter had been before 1.6.128. `fillroad1.c`, and the programs `ownprog1.c` to `ownprog8.c`,
+  each C as it is written, of tables, vectors, trees, rings and lists, of which main 1.6.212 took none; refused,
+  `fillroad_bad1.c` to `fillroad_bad4.c`. (1.6.214)
 - `delete v[i].p` OF AN OWN FIELD OR AN OWN ARRAY'S ELEMENT GIVES THE PLACE'S POINTER AWAY (1.6.214; `cpp_delete_operand/3`):
   the pointer that the delete-expression names first took it with no move, `a borrow stored where it cannot be followed`.
   `heapslotp1.cpp`. (1.6.214)
