@@ -15084,7 +15084,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `std::format("{} {}", 1)` is
   `consteval_call_not_constant('basic_format_string.char.int', 'Argument index outside the valid range')`
   (`test/cpp/fmtindex.cpp`), `std::format("{:x}", 1.5)` names `__throw_invalid_type_format_error: a floating-point`
-  (`fmttype.cpp`). A check the evaluator cannot take leaves the format string to the library's own parser at run time,
+  (`fmttype.cpp`). The driver says it in clang++'s words since 1.6.214, `call to consteval function 'std::basic_format_string<char,
+  int>::basic_format_string<char[5]>' is not a constant expression`, the constructor template's argument as clang++ deduces it
+  (`cpp_ce_arg_text/2`; `fmtbad1.cpp`). A check the evaluator cannot take leaves the format string to the library's own parser at run time,
   as before (trace `consteval_ctor_unevaluated`); one that passes traces `consteval_ctor_checked`. `fmtcheck.cpp`
   (C++23: the format strings of 17 calls -- positional and automatic arguments, fill, alignment, signs, bases, widths
   and precisions from arguments, the char, bool, string, pointer and floating formatters, escapes, a wide string, a user
@@ -28418,7 +28420,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   library CLASS's consteval members -- the views' iterator tags, `__get_wider_signed::__call` -- are no immediate
   functions here (`cpp_note_consteval/3` leaves them out): their calls stand in unevaluated operands
   (`decltype(__call())`), and none was called at run time in the IR of `stdformat.cpp`, `fmtchrono.cpp` and
-  `viewiota.cpp` (0.234). (0.110, 0.164, 0.168, 0.234)
+  `viewiota.cpp` (0.234). A format string that fails has clang++'s error since 1.6.214 and none of its notes, the evaluator's
+  calls inside libc++ with their arguments; and an argument that no formatter takes, `std::format("{}", v)` of a vector of a
+  type with none, has other errors than clang++'s first, a deleted `formatter`'s. (0.110, 0.164, 0.168, 0.234, 1.6.214)
 - A later virtual base or a path whose virtual bases cannot be laid as a `.nv` form is refused by name,
   `virtual_base_over_virtual_base(C, V)` or `virtual_base_laid_otherwise(C, P)`; 0.235's survey of 1,818 random
   hierarchies and 1.6.196's of 1,000 meet neither, and since 1.6.196 the ABI's own places are the program's classes'

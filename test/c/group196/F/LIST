@@ -546,3 +546,4 @@ uncopied|w|uncopied1.cpp|
 uncopied|w|uncopied2.cpp|
 uncopied|w|uncopied3.cpp|
 uncopied|r|uncopied4.cpp|
+fmtbad|f|fmtbad1.cpp|-std=c++20

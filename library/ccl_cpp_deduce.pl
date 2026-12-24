@@ -381,12 +381,13 @@ cpp_note_unev(no, Name) :- nb_current('$cpp_uneval_mk', M), M \== none, !, asser
 cpp_note_unev(_, _).
 cpp_unev_off(Name) :- ( '$cpp_unev'(Name), \+ ( nb_current('$cpp_uneval_mk', M), M \== none ) -> retractall('$cpp_unev'(Name)), retractall('$cpp_inst_at'(Name, _, _)), nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0) ; true ).   % ... its first evaluated use is the line of clang++'s note
 cpp_unev_units(Us, Us) :- \+ '$cpp_unev'(_), !.
-cpp_unev_units(Us0, Us) :- findall(N, '$cpp_unev'(N), Ns0), sort(Ns0, Ns), findall(N, ( member(unit(Is), Us0), member(I, Is), \+ ( cpp_unev_def(I, D), memberchk(D, Ns) ), cpp_unev_names(I, Ns, N) ), Rs0), sort(Rs0, Rs),
-    cpp_unev_live(Rs, Rs, Us0, Ns, Live), findall(N, ( member(N, Ns), \+ memberchk(N, Live) ), Ds), cpp_trace(unev_dropped(Ds)), findall(unit(Js), ( member(unit(Is), Us0), findall(J, ( member(I, Is), cpp_unev_item(I, Ds, J) ), Js) ), Us).
+cpp_unev_units(Us0, Us) :- findall(N, '$cpp_unev'(N), Ns0), sort(Ns0, Ns), findall(N, ( member(unit(Is), Us0), member(I, Is), \+ ( cpp_unev_def(I, D), '$cpp_unev'(D) ), cpp_unev_names(I, N) ), Rs0), sort(Rs0, Rs),
+    cpp_unev_live(Rs, Rs, Us0, Live), findall(N, ( member(N, Ns), \+ memberchk(N, Live) ), Ds), cpp_trace(unev_dropped(Ds)), ( Ds == [] -> Us = Us0 ; findall(unit(Js), ( member(unit(Is), Us0), findall(J, ( member(I, Is), cpp_unev_item(I, Ds, J) ), Js) ), Us) ).
 cpp_unev_def(function(_, _, _, N, _, _, B), N) :- atom(N), B \== none.
-cpp_unev_names(T, Ns, N) :- compound(T), functor(T, F, _), \+ memberchk(F, [sizeof, noexcept_expr, decltype, typeof]), arg(_, T, A), ( atom(A) -> memberchk(A, Ns), N = A ; cpp_unev_names(A, Ns, N) ).
-cpp_unev_live([], Live, _, _, Live).
-cpp_unev_live([R|Rs], Live0, Us, Ns, Live) :- findall(N, ( member(unit(Is), Us), member(I, Is), cpp_unev_def(I, D), D == R, cpp_unev_names(I, Ns, N), \+ memberchk(N, Live0) ), Xs0), sort(Xs0, Xs), append(Live0, Xs, Live1), append(Rs, Xs, Rs1), cpp_unev_live(Rs1, Live1, Us, Ns, Live).
+%% ... the noted names that a term has outside an unevaluated operand
+cpp_unev_names(T, N) :- compound(T), functor(T, F, _), \+ memberchk(F, [sizeof, noexcept_expr, decltype, typeof]), arg(_, T, A), ( atom(A) -> '$cpp_unev'(A), N = A ; cpp_unev_names(A, N) ).
+cpp_unev_live([], Live, _, Live).
+cpp_unev_live([R|Rs], Live0, Us, Live) :- findall(N, ( member(unit(Is), Us), member(I, Is), cpp_unev_def(I, D), D == R, cpp_unev_names(I, N), \+ memberchk(N, Live0) ), Xs0), sort(Xs0, Xs), append(Live0, Xs, Live1), append(Rs, Xs, Rs1), cpp_unev_live(Rs1, Live1, Us, Live).
 cpp_unev_item(I, Ds, J) :- ( I = function(L, _, R, N, Ps, V, B), atom(N), B \== none, memberchk(N, Ds) -> J = declaration(L, none, R, [var(N, fn(R, Ps, V), none)]) ; J = I ).
 %% ... THE LINE THAT ASKS THE PROGRAM'S INSTANCE FIRST, and the instance whose body asks it (1.6.196), for clang's note `in instantiation of
 %% function template specialization 'f<int>' requested here' under the instance's first word (ir_inst_chain/2)
