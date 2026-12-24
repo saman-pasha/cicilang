@@ -254,34 +254,22 @@ cpp_register_friends(_, []) :- !.
 cpp_register_friends(C, Friends0) :- cpp_friends_viable(C, Friends0, Friends),
     (   nb_getval('$cpp_in_lib', yes) -> cpp_register_lazy_friends(C, Friends)
     ;   cpp_friends_resolved(C, Friends, Friends1),   % THE PROGRAM'S HIDDEN FRIEND IS WRITTEN IN ITS CLASS'S WORDS TOO (0.115), as the library's is (0.112): `friend T operator-(const It &, const It &)' of a class template's nested `It' kept `It' bare, and the lowering met `typedef('It')'
-        cpp_note_friend_fns(Friends1), cpp_register_(Friends1), cpp_declare_friends(Friends1), cpp_friend_itas(C, Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
-%% ... AND ITS NAME HAS ITS TYPE IN THE FILE'S TABLE (1.6.214): the reader declares a free function's name, a friend's in its class it does not,
-%% and `St s = name(a);' over `friend St name(const B &b) { ... }' had a value of no known type: `no conversion from 'St' to 'int'', and a
-%% std::string that `friend std::string to_string(const B &)' returns printed nothing
+        cpp_note_friend_fns(Friends1), cpp_register_(Friends1), cpp_friend_itas(C, Friends1), ( retract('$cpp_friends'(C, Old)) -> append(Old, Friends1, New) ; New = Friends1 ), assertz('$cpp_friends'(C, New)) ).
 %% ... and an instance's or a nested class's friend its Itanium symbol, a function of the namespace that holds the outermost class (1.6.214): `_Z2fr1BIiE',
 %% `_ZeqRK1BIiES2_', spelled at the walk's end as a function over a template's instance is (cpp_member_itas/0); a plain class's is noted before the walk
 cpp_friend_itas(C, Fs) :- ( catch('$cpp_inst'(C, inst(_, _)), _, fail) ; cpp_enclosing(C, _) ), catch(cpp_class_scope(C, P, _), _, fail), !,
     forall(( member(function(_, Sto, _, M, Ps, V, _), Fs), is_list(Ps), ( atom(M) -> N = M, cpp_ita_short(M, P, F) ; M = operator(Op), \+ cpp_alloc_op(Op), \+ Op = conv(_), catch(cpp_free_operator(Op, Ps, N), _, fail), atom(N), F = free_op(Op) ),
              Sto \== static, \+ cpp_c_linked(N, Ps), cpp_params_key(Ps, K0), ( V == true -> atom_concat(K0, '.z', K) ; K = K0 ), \+ '$cpp_ita'(N, K, _), \+ catch('$cpp_ita_late'(N, K, _, _, _, _), _, fail) ), assertz('$cpp_ita_late'(N, K, F, Ps, V, P))).
 cpp_friend_itas(_, _).
-cpp_declare_friends([]).
-cpp_declare_friends([F|Fs]) :-
-    (   F = function(_, _, Ret, N, Ps, V, _), atom(N), \+ '$cpp_fset'(N), \+ catch(ccl_declared(N, _), _, fail), \+ catch('$cpp_tmpl'(N, _, _), _, fail)
-    ->  cpp_plain_params(Ps, Ps1), ccl_gdeclare([N-fn(Ret, Ps1, V)]) ; true ), cpp_declare_friends(Fs).
 %% ... AND ONE OF THE FILE'S OVERLOAD SETS (1.6.72; [class.friend]/7, [over.match]/1): a hidden friend beside a free function of its
 %% name, `friend int fr(H)' and `int fr(double)', was no candidate of a call -- `fr(h)' was refused `no matching function for call
-%% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1), where none other of
-%% the name is the program's, so that a friend alone keeps its road
-cpp_note_friend_fns(Fs) :- findall(N, ( member(F, Fs), cpp_friend_plain(F, N) ), Ns0), sort(Ns0, Ns), forall(member(N, Ns), cpp_note_friend_name(N, Fs)).
-%% ... and beside another friend of its name, its class's or another's (1.6.196): `friend int fr(S &) {...} friend int fr(const S *) {...}' were two functions of one symbol
-cpp_note_friend_name(N, Fs) :- findall(F, ( member(F, Fs), cpp_friend_plain(F, N) ), Fs1),
-    (   ( catch('$cpp_fn'(N, _, _, _, own(_)), _, fail) ; '$cpp_fset'(N) ) -> cpp_note_fns(Fs1)
-    ;   ( catch('$cpp_tmpl'(N, _, _), _, fail) -> true ; catch(cpp_hdr_item(N, _), _, fail) ) -> cpp_note_fns(Fs1)   % ... and beside a function template, the program's or a library header's (1.6.214): `friend void swap(R &a, R &b) { ... std::swap(a.n, b.n); }' was never called, `swap(r, q)' the library's template with no word
-    ;   findall(G, ( catch('$cpp_friends'(_, Gs), _, fail), member(G, Gs), cpp_friend_plain(G, N) ), Gs1), append(Gs1, Fs1, All), ( All = [_, _|_] -> cpp_note_fns(All) ; true ) ).
+%% to 'fr'', where clang++ calls the friend; its plain function is noted as the file's are (cpp_note_fns/1) -- beside a function template of its name too,
+%% the library's among them (1.6.214): `friend void swap(R &a, R &b) { ... std::swap(a.n, b.n); }' was never called
+cpp_note_friend_fns(Fs) :- findall(F, ( member(F, Fs), cpp_friend_plain(F, _) ), Fs1), cpp_note_fns(Fs1).
 cpp_friend_plain(function(_, _, _, N, _, _, _), N) :- atom(N).
-%% A CLASS TEMPLATE'S AND A NESTED CLASS'S HIDDEN FRIEND NAMES AN OVERLOAD SET FROM THE START (1.6.214; [class.friend]/7, [temp.friend]/1): each
+%% A HIDDEN FRIEND NAMES AN OVERLOAD SET FROM THE START (1.6.214; [class.friend]/7, [temp.friend]/1): each
 %% instance of `template <class T> struct B { friend int fr(B b) { ... } };' defines an `fr' of its own as it is made, after others were
-%% emitted, so the first one had the bare name and the second none: `fr(a) + fr(b)' over B<int> and B<char> was `no conversion from
+%% emitted, so the first one had the bare name and the second none, and a lone friend's name no type, `St s = name(a);' `no conversion from 'St' to 'int'': `fr(a) + fr(b)' over B<int> and B<char> was `no conversion from
 %% 'B<char>' to 'B<int>'', and beside a free `int fr(double)' the calls named a function that nothing defined. The names are read off the
 %% program's items before any is registered, '$cpp_fset'(Name), and each function of the name carries its parameters' key (cpp_fn_overloaded/1)
 cpp_friend_sets([]).
@@ -291,6 +279,7 @@ cpp_fset_items([]).
 cpp_fset_items([I|Is]) :- ( cpp_fset_item(I) -> true ; true ), cpp_fset_items(Is).
 cpp_fset_item(namespace(_, _, Js)) :- !, is_list(Js), cpp_fset_items(Js).
 cpp_fset_item(include(_, _, file(_, raw, unit(Js)))) :- !, is_list(Js), cpp_fset_items(Js).
+cpp_fset_item(extern_c(_, Js)) :- !, is_list(Js), cpp_fset_items(Js).
 cpp_fset_item(template(_, _, declare(_, base(_, Ss)))) :- !, cpp_fset_classes(Ss).
 cpp_fset_item(declare(_, base(_, Ss))) :- !, cpp_fset_classes(Ss).
 cpp_fset_item(declaration(_, _, base(_, Ss), _)) :- cpp_fset_classes(Ss).
@@ -364,7 +353,7 @@ cpp_register_class__(K, L, C, Bases, Ms00) :-                                   
     ( cpp_in_class(C, cpp_register_class_(K, L, C, Bases, MsD)) -> true ; cpp_refuse(L, class_not_registered(C)) ),   % its own typedefs resolve its members' types
     ( DReq == none -> true ; cpp_method_viable(C, DReq, []) -> ( '$cpp_default_ctor'(C) -> true ; assertz('$cpp_default_ctor'(C)) ) ; cpp_trace(default_ctor_unmet(C)) ),
     ( '$cpp_inst'(C, _) -> true ; cpp_member_asserts(C, Ms00) ),                                 % its static assertions, in its words (0.205); an instance's once it is complete (cpp_instance_body_/4, 0.221)
-    cpp_nested_classes(L, C, Ms).                                                                % then the nested classes themselves, the enclosing one registered so its own name resolves inside them
+    cpp_nested_classes(L, C, Ms), cpp_nested_walk_later.                                                                % then the nested classes themselves, the enclosing one registered so its own name resolves inside them
 %% A STATIC ASSERTION AMONG A CLASS'S MEMBERS ([class.mem]/1, [dcl.pre]/10; 0.205) is checked once the class is registered, in
 %% its words (its statics and typedefs, cpp_in_class/2): an instance's once its template's arguments are substituted, a template's
 %% never. It was read and dropped: `struct A { static_assert(sizeof(int) == 8); };' compiled, where clang++ refuses it.
@@ -666,8 +655,14 @@ cpp_nested_class(L, C, N, NMs, M) :-
     ;   ( M = nested(base(_, [class(K0, _, Bs0, _)])) -> K = K0, Bases = Bs0 ; K = struct, Bases = [] ),
         cpp_encloses(Name, C),
         ( '$cpp_lazy_c'(C) -> cpp_lazy_instance(yes, Name) ; '$cpp_lazy_p'(C) -> cpp_lazy_instance(prog, Name) ; true ),   % A NESTED CLASS OF A LAZY CLASS IS LAZY: its members come as they are used. Registered eagerly, basic_ostream's `sentry' walked its constructor, which calls flush(), whose body declares a sentry -- the class still mid-registration, so the ask failed and the local was initialized as a plain value
-        \+ \+ ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, NMs), cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items) )),   % inside `\+ \+', as an instantiation is (0.68): `__tree_deleter''s registration left 148 MB behind
+        \+ \+ ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, NMs), ( nb_getval('$cpp_in_lib', no), \+ cpp_enclosers_ready(C) -> assertz('$cpp_nested_later'(C, L, K, Name, Bases, NMs)), Items = [] ; cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items) ) )),   % inside `\+ \+', as an instantiation is (0.68): `__tree_deleter''s registration left 148 MB behind
                 cpp_add_instance_items(Items) ) ).
+%% ... THE PROGRAM'S, ASKED BY A MEMBER OF ITS TYPE BEFORE ITS HOLDER IS REGISTERED, IS LAID OUT THEN AND ITS BODIES WALKED ONCE THE HOLDER IS
+%% (1.6.214; [class.mem.general]/6: a nested class's member functions are in the holder's complete class too): `struct S { static int g; struct In
+%% { int a() { return g; } } in; };' beside the file's `int g' read the file's, with no word, and beside a function `int g(int)' was refused
+cpp_enclosers_ready(C) :- cpp_class_l(C, _), ( cpp_enclosing(C, E), E \== C -> cpp_enclosers_ready(E) ; true ).
+cpp_nested_walk_later :- forall(( '$cpp_nested_later'(C, L, K, Name, Bases, NMs), cpp_enclosers_ready(C), retract('$cpp_nested_later'(C, L, K, Name, Bases, NMs)) ),
+    \+ \+ ( cpp_isolated(cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items)), cpp_add_instance_items(Items) )).
 %% which class holds a nested one: its typedefs are in scope inside, INCLUDING the ones it inherits, so the lookup
 %% goes to the enclosing class itself (which walks its own bases) rather than a copy of its direct entries
 cpp_encloses(Nested, C) :- ( '$cpp_encl'(Nested, _) -> true ; asserta('$cpp_encl'(Nested, C)) ).

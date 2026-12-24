@@ -345,3 +345,14 @@ access|w|access2.cpp|
 access|w|access3.cpp|
 access|r|access4.cpp|
 access|r|access5.cpp|
+friendset|r|friendsym1.cpp|
+listlist|r|listlist1.cpp|
+usingblk|r|usingblk1.cpp|
+innertype|r|innertype1.cpp|
+innertype|r|innertype1.c|
+memberenum|r|memberenum1.cpp|
+memberenum|r|memberenum2.cpp|
+memberenum|r|memberenum3.cpp|
+nestedbody|r|nestedbody1.cpp|
+nestedbody|r|nestedbody2.cpp|
+namesnet|r|namesnet1.cpp|

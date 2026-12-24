@@ -306,15 +306,31 @@ cpp_dir_names([global|D], _, D) :- !.
 cpp_dir_names(Segs, C, D) :- length(C, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, C), append(Pre, Segs, D).
 cpp_using_ns_segs(Q, [Q]) :- atom(Q), !.
 cpp_using_ns_segs(scoped(P, X), Segs) :- atom(X), is_list(P), forall(member(S, P), atom(S)), append(P, [X], Segs).
-cpp_using_blocks(T, _, _, T) :- \+ compound(T), !.
-cpp_using_blocks(block(Ss), NP, Qs, block(Ss1)) :- is_list(Ss), !, cpp_using_stmts(Ss, NP, Qs, Ss1).
-cpp_using_blocks(T, NP, Qs, T1) :- T =.. [F|As], cpp_using_blocks_l(As, NP, Qs, As1), T1 =.. [F|As1].
-cpp_using_blocks_l([], _, _, []).
-cpp_using_blocks_l([A|As], NP, Qs, [A1|As1]) :- cpp_using_blocks(A, NP, Qs, A1), cpp_using_blocks_l(As, NP, Qs, As1).
-cpp_using_stmts([], _, _, []).
-cpp_using_stmts([S|Ss], NP, Qs, [S1|Ss1]) :-
-    ( S = using(_, U), cpp_using_map(U, NP, Qs, Map), Map \== [] -> cpp_rename_names(Ss, Map, Ss0) ; S = using(_, namespace_alias(N, Q)), cpp_alias_segs(Q, NP, Qs, Segs) -> cpp_ns_alias_subst(Ss, N, Segs, Ss0) ; Ss0 = Ss ),
-    cpp_using_blocks(S, NP, Qs, S1), cpp_using_stmts(Ss0, NP, Qs, Ss1).
+%% THE NAMES THAT A BLOCK'S USING BRINGS ARE THOSE THAT NOTHING NEARER DECLARES (1.6.214; [basic.lookup.unqual]/1, /2, [namespace.udir]/2): Ls are the names
+%% that the scopes around declare, a function's and a lambda's parameters, a block's objects, types and using-declarations before the place, a
+%% for's and a class's members -- a using-directive's names are the namespace's, looked up after every block, so one of Ls is not brought --, and
+%% the statements after are renamed scope by scope, a name that one of them declares its own from there on (cpp_hid_list/3): `using namespace o;
+%% int z = 100; return z;' gave o's z, and `int z = 5; { using namespace o; a += z; }' too, with no word
+cpp_using_blocks(T, NP, Qs, T1) :- cpp_using_blocks(T, [], NP, Qs, T1).
+cpp_using_blocks(T, _, _, _, T) :- \+ compound(T), !.
+cpp_using_blocks(block(Ss), Ls, NP, Qs, block(Ss1)) :- is_list(Ss), !, cpp_using_stmts(Ss, Ls, NP, Qs, Ss1).
+cpp_using_blocks(T, Ls, NP, Qs, T1) :- cpp_using_scope(T, Ds), append(Ds, Ls, Ls1), T =.. [F|As], cpp_using_blocks_l(As, Ls1, NP, Qs, As1), T1 =.. [F|As1].
+cpp_using_blocks_l([], _, _, _, []).
+cpp_using_blocks_l([A|As], Ls, NP, Qs, [A1|As1]) :- cpp_using_blocks(A, Ls, NP, Qs, A1), cpp_using_blocks_l(As, Ls, NP, Qs, As1).
+cpp_using_stmts([], _, _, _, []).
+cpp_using_stmts([S|Ss], Ls, NP, Qs, [S1|Ss1]) :-
+    (   S = using(_, U), cpp_using_map(U, NP, Qs, Map0), Map0 \== []
+    ->  findall(X-K, ( member(N-K, Map0), \+ ( U = namespace(_), memberchk(N, Ls) ), ( X = N ; X = utag(N) ) ), Map), cpp_hid_list(Ss, Map, Ss0)
+    ;   S = using(_, namespace_alias(N, Q)), cpp_alias_segs(Q, NP, Qs, Segs) -> cpp_ns_alias_subst(Ss, N, Segs, Ss0)
+    ;   Ss0 = Ss ),
+    ( S = using(_, name(scoped(_, UN))), atom(UN) -> Ds = [UN] ; cpp_hid_declares(S, Ds0), findall(D, ( member(D0, Ds0), ( D0 = tag(D) -> true ; D = D0 ) ), Ds) ), append(Ds, Ls, Ls1),
+    cpp_using_blocks(S, Ls1, NP, Qs, S1), cpp_using_stmts(Ss0, Ls1, NP, Qs, Ss1).
+cpp_using_scope(T, Ds) :- functor(T, F, _),
+    (   memberchk(F, [function, method, ctor, ctor_def, lambda]) -> T =.. [_|As], findall(D, ( member(A, As), is_list(A), cpp_hid_param_names(A, Ds0), member(D, Ds0) ), Ds)
+    ;   T = class(_, _, _, Ms), is_list(Ms) -> cpp_hid_member_names(Ms, Ds0), findall(D, ( member(D0, Ds0), ( D0 = tag(D) -> true ; D = D0 ) ), Ds)
+    ;   T = for(_, I, _, _, _) -> cpp_hid_declares(I, Ds)
+    ;   T = for_each(_, V, _, _) -> ( V = var(D, _, _) -> Ds = [D] ; cpp_hid_declares(bindings(0, no, [], V), Ds) )
+    ;   cpp_hid_inner(T, Ds) -> true ; Ds = [] ).
 %% A NAMESPACE ALIAS ([namespace.alias]; 1.6.21): `namespace x = b::in;' at file or namespace scope, or in a block, makes `x::'
 %% in the items or the statements after it `b::in::', its namespace found from the scope's own outwards as a using-directive's is
 %% (cpp_alias_segs/4), and a qualified name resolves through it (cpp_ns_key/3). An alias was an item that did nothing (0.109), and

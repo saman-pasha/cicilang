@@ -1178,7 +1178,7 @@ cpp_hid_vars([V0|Vs0], M, [V|Vs]) :- cpp_hid(V0, M, V), cpp_hid_vars(Vs0, M, Vs)
 cpp_hid_minus([], _, []).
 %% a type that is declared is `tag(N)' beside N in the list: AN OBJECT HIDES NO TYPE OF ITS NAME BEFORE `::' AND AFTER `enum' ([basic.lookup.qual]/1,
 %% [basic.lookup.elab]; 1.6.196), `enum class s { t = 5 }; { int s = 4; s::t; }' was `use of undeclared identifier 's''
-cpp_hid_minus([K-V|M], Ds, M1) :- ( ( ( memberchk(K, Ds) ; K = call(E0), memberchk(E0, Ds) ) -> true ; ( K = tag(E) -> member(tag(D), Ds) ; atom(K), E = K, member(D, Ds), atom(D) ), atom_concat('.', D, DD), sub_atom(E, _, _, 0, DD) ) -> M1 = M2 ; M1 = [K-V|M2] ), cpp_hid_minus(M, Ds, M2).
+cpp_hid_minus([K-V|M], Ds, M1) :- ( ( ( memberchk(K, Ds) ; K = call(E0), memberchk(E0, Ds) ; ( K = utag(E0) ; atom(K), K = E0 ), ( memberchk(E0, Ds) ; memberchk(tag(E0), Ds) ) ) -> true ; ( K = tag(E) -> member(tag(D), Ds) ; atom(K), E = K, member(D, Ds), atom(D) ), atom_concat('.', D, DD), sub_atom(E, _, _, 0, DD) ) -> M1 = M2 ; M1 = [K-V|M2] ), cpp_hid_minus(M, Ds, M2).
 %% the names that a statement declares in the scope that it stands in
 cpp_hid_declares(declaration(_, _, B, Vs), Ds) :- !, cpp_hid_var_names(Vs, D1), cpp_hid_spec_names(B, D2), append(D1, D2, Ds).
 cpp_hid_declares(typedef(_, Vs), Ds) :- !, cpp_hid_var_names(Vs, Ns), findall(D, ( member(N, Ns), ( D = N ; D = tag(N) ) ), Ds).
@@ -1191,16 +1191,20 @@ cpp_hid_var_names(Vs, Ns) :- ( is_list(Vs) -> findall(N, ( member(var(N, _, _), 
 cpp_hid_spec_names(base(_, [S]), Ds) :- compound(S), ( S = class(_, N, _, Ms) -> true ; S =.. [K, N, Ms], memberchk(K, [struct, union, enum, enum_class]) ), is_list(Ms), !,
     ( S = enum(_, _) -> findall(A, member(enumerator(A, _), Ms), As) ; As = [] ), ( N == anon -> Ds = As ; Ds = [N, tag(N)|As] ).
 cpp_hid_spec_names(_, []).
+%% a type's name in the map: tag(N) stands where a type stands and an object of the name leaves it; utag(N), what a using brings, goes with any
+%% declaration of the name (1.6.214)
+cpp_hid_tag(N, M, K) :- ( memberchk(tag(N)-K, M) -> true ; memberchk(utag(N)-K, M) ).
 cpp_hid(T, [], T) :- !.
 cpp_hid(T, _, T) :- \+ compound(T), !.
 cpp_hid(id(N), M, id(K)) :- atom(N), memberchk(N-K, M), !.
-cpp_hid(typedef(N), M, typedef(K)) :- atom(N), memberchk(tag(N)-K, M), !.
-cpp_hid(enum(N, none), M, enum(K, none)) :- atom(N), memberchk(tag(N)-K, M), !.
-cpp_hid(enum_class(N, none), M, enum_class(K, none)) :- atom(N), memberchk(tag(N)-K, M), !.
-cpp_hid(S, M, S1) :- functor(S, F, 2), memberchk(F, [struct, union, class]), arg(2, S, none), arg(1, S, N), atom(N), memberchk(tag(N)-K, M), !, S1 =.. [F, K, none].   % a class's (1.6.214)
-cpp_hid(base(Acc, N), M, base(Acc, K)) :- cpp_base_access(Acc), atom(N), memberchk(tag(N)-K, M), !.   % ... in a base clause
-cpp_hid(scoped([E], A), M, X) :- atom(E), memberchk(tag(E)-K, M), !, ( atom(A), memberchk(A-A1, M) -> X = id(A1) ; X = scoped([K], A) ).
-cpp_hid(scoped(P0, X0), M, scoped(P, X)) :- is_list(P0), !, ( P0 = [E|P1], atom(E), memberchk(tag(E)-K, M) -> P2 = [K|P1] ; P2 = P0 ), cpp_hid_segs(P2, M, P), cpp_hid_seg(X0, M, X).   % a longer path's first class, and the arguments in a path (1.6.214)
+cpp_hid(typedef(N), M, typedef(K)) :- atom(N), cpp_hid_tag(N, M, K), !.
+cpp_hid(tmpl(N, As), M, tmpl(K, Bs)) :- atom(N), is_list(As), memberchk(utag(N)-K, M), !, cpp_hid_args(As, M, Bs).   % a template that a using brings (1.6.214)
+cpp_hid(enum(N, none), M, enum(K, none)) :- atom(N), cpp_hid_tag(N, M, K), !.
+cpp_hid(enum_class(N, none), M, enum_class(K, none)) :- atom(N), cpp_hid_tag(N, M, K), !.
+cpp_hid(S, M, S1) :- functor(S, F, 2), memberchk(F, [struct, union, class]), arg(2, S, none), arg(1, S, N), atom(N), cpp_hid_tag(N, M, K), !, S1 =.. [F, K, none].   % a class's (1.6.214)
+cpp_hid(base(Acc, N), M, base(Acc, K)) :- cpp_base_access(Acc), atom(N), cpp_hid_tag(N, M, K), !.   % ... in a base clause
+cpp_hid(scoped([E], A), M, X) :- atom(E), cpp_hid_tag(E, M, K), !, ( atom(A), memberchk(A-A1, M) -> X = id(A1) ; X = scoped([K], A) ).
+cpp_hid(scoped(P0, X0), M, scoped(P, X)) :- is_list(P0), !, ( P0 = [E|P1], atom(E), cpp_hid_tag(E, M, K) -> P2 = [K|P1] ; P0 = [tmpl(E, As)|P1], atom(E), memberchk(utag(E)-K, M) -> P2 = [tmpl(K, As)|P1] ; P2 = P0 ), cpp_hid_segs(P2, M, P), cpp_hid_seg(X0, M, X).   % a longer path's first class, and the arguments in a path (1.6.214)
 cpp_hid(scoped(P, X), _, scoped(P, X)) :- !.
 cpp_hid(block(Is0), M, block(Is)) :- is_list(Is0), !, cpp_hid_list(Is0, M, Is).
 cpp_hid(for(L, I0, C0, S0, B0), M, for(L, I, C, S, B)) :- !, cpp_hid_declares(I0, Ds), cpp_hid_minus(M, Ds, M1), ( I0 = decl(BT0, Vs0) -> cpp_hid(BT0, M, BT), cpp_hid_vars(Vs0, M, Vs), I = decl(BT, Vs) ; cpp_hid_stmt(I0, M, M1, I) ),
@@ -2523,6 +2527,7 @@ cpp_obj_array(ET, Es, Arr, N, Ss) :- cpp_elem_class(ET, EC), length(Es, N), ccl_
 %% an item of another type converts through the element class's converting constructor, as a call's argument does
 %% (0.66): `std::set<std::string> names = {"bob", "amy"}' builds its backing array of strings from literals, and
 %% taken raw the lowering cast a pointer to a string. The temporary dies with the statement, as the array does in C++.
+cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), '$cpp_inst'(C, inst(initializer_list, [ET2])), !, ( Items == [] -> cpp_temporary(ET, C, [], E2) ; cpp_init_list(ET2, Items, E2) ).   % A LIST OF LISTS (1.6.214; [dcl.init.list]/3.6): `Mat a{{1, 2}, {3, 4}};' over `Mat(std::initializer_list<std::initializer_list<T>>)' was `no matching constructor for initialization of 'std::initializer_list<int>''
 cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), cpp_has_ctors(C), cpp_il_braced(C, Items, ET2), !,   % ... through its initializer_list constructor where it has one (0.117): `std::vector<std::vector<int>> v = {{1, 2}, {3}}'
     cpp_init_list(ET2, Items, IL), cpp_temporary(ET, C, [IL], E2).
 cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), cpp_has_ctors(C), !,   % a BRACED item of a class with constructors list-initializes a temporary through them ([dcl.init.list]): `std::map<std::string, int> m = {{"a", 1}, {"b", 2}}' builds each `pair<const string, int>' from `{"a", 1}', which as an aggregate of the backing array stored the literal's pointer into the string

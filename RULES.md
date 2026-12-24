@@ -7673,9 +7673,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   registered once. The loop's reference was the iterator's plain pointer, `plain pointer not consumed: 'x'', where clang++
   builds it. Gated by `test/cpp/run/rangecalls.cpp`. (1.6.159)
 - ... AND OVER THE ARRAY THAT AN OVERLOADED FUNCTION'S OR AN OPERATOR'S CALL GIVES, AND OVER A ROW (1.6.193; `cpp_range_call_array/3`,
-  `cpp_range_row/3`, `cpp_ref_init_form/2`): the array's type is the chosen function's, and a reference bound to such a call has it
+  `cpp_ref_init_form/2`): the array's type is the chosen function's, and a reference bound to such a call has it
   too; `for (auto &r : a) for (auto x : r)` of an array of arrays walks the row that the outer loop's reference names.
   They were `plain pointer not consumed`. `test/c/group193/rf1.cpp` to `rf3.cpp`. (1.6.193)
+- A RANGE-FOR OVER AN ARRAY WHOSE VARIABLE IS DEDUCED, OR WHOSE ELEMENTS ARE OBJECTS, IS ITS LOOP BY AN INDEX BEFORE ITS
+  BODY IS WALKED (1.6.214; [stmt.ranged]/1; `cpp_stmt_/3`'s for_each): `for (auto p : ps) s += p.sum();` over `P ps[2]`,
+  `for (auto p : pp) p->sum();` over `P *pp[2]` and `for (T t : ts)` over a class that copies were `no member named
+  'sum' in 'P'`, `no conversion` or a copy of bytes, since the body's walk knew the name by `auto` alone. Each element
+  is declared as the program declares it, copied and destroyed in its pass; a range that calls or writes is made once,
+  bound to a reference. `auto *x` over no pointer is `variable 'x' with type 'auto *' has incompatible initializer of
+  type 'P'`, a plain declaration's too. THE READ KEEPS THE WORDS ABOUT THE `auto` (`ccl_range_decl//2`,
+  `ccl_range_ptrs//2`): `for (auto const &x : v)` was a syntax error, and `const auto &x` was read `auto &x`, so `x.f()`
+  called the member that is not const, with no word, and a write of x was taken. AN INIT-STATEMENT BELOW C++20, `for
+  (int k = 0; auto x : v)`, is clang++'s `range-based for loop initialization statements are a C++20 extension
+  [-Wc++20-extensions]`. Fixtures `rangearr1.cpp` to `rangearr5.cpp` of `test/c/group196/E`. (1.6.214)
 - A QUALIFIED NAME BESIDE A LOCAL OF THE NAME IS THE NAMESPACE'S (1.6.193; [basic.lookup.qual], [namespace.alias];
   `cpp_hidden_global/3`, `cpp_hidden_through/3`, `cpp_hidden_enumerator/3`, `cpp_hidden_function/2`): `n::t` and `::t` where a local,
   a parameter or a loop's variable is named `t` were the local, with no word, since the tables hold one name. The object is
@@ -9899,6 +9910,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   the statement's end: a list's sentinel pointed into the dead temporary, and `std::vector<std::list<int>> v{{1, 2},
   {3}}` aborted, as did a vector of sets, of maps and of aggregates holding them. Outside a statement walk (no register
   of temporaries) it keeps that road. `initlistobj.cpp`, `ftm17b.cpp`.
+- A LIST OF LISTS (1.6.214; [dcl.init.list]/3.6; `cpp_il_item/3`): an item of an
+  `initializer_list<std::initializer_list<T>>` is a list of its own, its backing array made in the item's place: `Mat
+  a{{1, 2}, {3, 4}};` over `Mat(std::initializer_list<std::initializer_list<T>>)` was `no matching constructor for
+  initialization of 'std::initializer_list<int>'`. Fixture `test/c/group196/E/listlist1.cpp`. (1.6.214)
 - A LOCAL `std::initializer_list<E>` FROM A BRACED LIST ([dcl.init.list]/6: the backing array lives as long as the list;
   0.206; a `cpp_decl_pieces` clause): the array is a local of its own, `$ila`, built by the declaration's roads (an array
   of objects in place, destroyed at the scope's end), and the list is the class's two-argument constructor over it, as
@@ -10535,11 +10550,28 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   body walked in the class (`'$cpp_friend_in'`, 0.112). Why: filter_view's iterator `operator==` read `__iterator` in
   the caller's words. A PLAIN HIDDEN FRIEND BESIDE A FREE FUNCTION OF ITS NAME JOINS THE NAME'S SET (1.6.72;
   [class.friend]/7, [over.match]/1; `cpp_note_friend_fns/1`): `friend int fr(H)` and `int fr(double)` were never one
-  set, so `fr(h)` was refused `no matching function for call to 'fr'`, where clang++ calls the friend; a friend that
-  no other function of the program's name stands beside keeps its road. TWO HIDDEN FRIENDS OF ONE NAME ARE A SET TOO
-  (1.6.196; `cpp_note_friend_name/2`), of one class, `friend int fr(S &)` beside `friend int fr(const S *)`, or of
+  set, so `fr(h)` was refused `no matching function for call to 'fr'`, where clang++ calls the friend; every
+  hidden friend's name is one from the start since 1.6.214, below. TWO HIDDEN FRIENDS OF ONE NAME ARE A SET TOO
+  (1.6.196; `cpp_note_friend_fns/1`), of one class, `friend int fr(S &)` beside `friend int fr(const S *)`, or of
   two: they were two functions of one symbol, LLVM's `invalid redefinition of function`. (`group196/D` ovlrank.)
   `friendsets.cpp`. (0.78, 0.112, 1.6.72)
+- EVERY HIDDEN FRIEND'S NAME IS AN OVERLOAD SET BEFORE ANY CLASS IS REGISTERED (1.6.214; [class.friend]/7,
+  [temp.friend]/1; `cpp_friend_sets/1`, `'$cpp_fset'(Name)`, asked by `cpp_fn_overloaded/1`): the names of the friends
+  that the program's classes define, a class template's, a nested class's and a member class template's among them, are
+  read off the items, and each function of such a name carries its parameters' key. Each instance of `template <class T>
+  struct B { friend int fr(B b) { ... } };` defines an `fr` of its own as it is made, after others were emitted: the
+  first had the bare name and the second none, `fr(a) + fr(b)` over B<int> and B<char> `no conversion from 'B<char>' to
+  'B<int>'`, two nested classes' friends the same, and beside a free `int fr(double)` the calls named a function that
+  nothing defined. The friend is a candidate beside a function template of its name, the library's too: `friend void
+  swap(R &a, R &b) { ... std::swap(a.n, b.n); }` was never called, `swap(r, q)` the library's with no word. ITS RESULT
+  HAS ITS TYPE AT A CALL, by its keyed name: the reader declares no friend of its class, so `St s = name(a);` was
+  `no conversion from 'St' to 'int'`, `to_string(a).c_str()` `no member named 'c_str'`, and a std::string so returned
+  printed nothing. ITS SYMBOL is the Itanium one of a function of the namespace that holds the outermost class,
+  `_Z2frN1O1BIiEE`, `_ZeqRK1BIiES2_` (`cpp_friend_itas/2`). A CALL BEFORE A LATER FUNCTION OF ITS NAME is no use of an
+  undeclared one (`ccl_friend_defined/2`): the read finds the friend through an argument's class, a template-id's among
+  them, and leaves an argument whose class it does not know to the desugaring; one of literals alone stays `use of
+  undeclared identifier 'fr'`. Fixtures `friendset1.cpp` to `friendset5.cpp`, `friendsym1.cpp`, `friendlib1.cpp` to
+  `friendlib3.cpp` of `test/c/group196/E`. (1.6.214)
 - A library class's hidden friend sees the class's statics (0.117; [class.friend]/7): its body is walked with no `this`
   and no `Ctx`, so a bare static const resolves through the class context set around it (`cpp_expr(id)`: `Ctx == none,
   cpp_class_ctx(Cx)`): libc++'s `__bit_iterator::__bits_per_word` in the friend `operator-`. A declaration-specifier may
@@ -10609,6 +10641,18 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `c38` checks the reader's forms. (0.117)
 - An unscoped enum's enumerators have the access of the enum's section (1.6.102, `cpp_access_decl/3`): `A::e1` of a
   private enum was taken, in a return, a call's argument and through a namespace. `driver.sh`'s check. (1.6.102)
+- AN OBJECT MADE OF ONE OF ITS OWN CLASS ASKS NOT THE OTHER CONSTRUCTORS' ACCESS (1.6.214; [dcl.init.general]/16.6.1,
+  [class.copy.ctor]/6; `cpp_ctor_copies/2`): `Key k = Key::make(1);` over a class whose constructors are private is the
+  prvalue itself, and `Key c = k;` calls the implicit copy constructor, which is public; each was `calling a private
+  constructor of class 'Key'`, so that no class of a named constructor was built. A copy constructor that the class
+  declares is asked. THE CONSTRUCTOR THAT THE ARGUMENTS CHOOSE IS ASKED FOR ITS OWN ACCESS ([class.access.general]/4;
+  `cpp_ctor_open/2` in `cpp_ctor/3`, `'$cpp_ctor_acc'(Class, Params, Access)`): `K k(1);`, `K k = 1;`, `K(1)`, an
+  argument's and a result's conversion over `class K { K(int); public: K(); };` were built, since the name's access was
+  its most open overload's; a base's says `base class 'K' has private constructor` and a member's `field of type 'K' has
+  private constructor`. WHERE THE ACCESS IS DECLARED IS CLANG'S NOTE (`dr_acc_note/6`, by the class's own tokens):
+  `declared private here`, `implicitly declared private here` where the class's key gives it, `constrained by private
+  inheritance here` with `member is declared here`, and `can only access this member on an object of type 'D'`. Fixtures
+  `access1.cpp` to `access5.cpp`. (1.6.214)
 - The forms 0.117 left unasked are asked since 0.127:
   - AN INHERITANCE'S ACCESS ([class.access.base]/1): `class D : private B` (a class's unwritten one private, a struct's
     public) makes B's public and protected members D's private ones, `protected B` D's protected ones. The base's access
@@ -11417,6 +11461,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   uint32_t[5]` is `_Tp = const uint32_t`). `T &` given a const lvalue keeps the const, and an array stays an array
   ([temp.deduct.call]/2: no array-to-pointer conversion for a reference): `addressof<const int>`, and ranges::begin's
   `is_array_v<_Tp>`. Fixtures: `arrayref.cpp`, `rangesarray.cpp`. (0.99, 0.108, 0.112)
+- `const T &` GIVEN AN ARRAY DEDUCES T AS THE ARRAY (1.6.214; [temp.deduct.call]/2, /3; `cpp_deduce_one/5`), the
+  reference's own qualifiers off its element, as `T &` has done since 0.112: `template <class T> int size(const T &) {
+  return sizeof(T); }` over an `int[3]` said 8 for 12, and `Name<T[N]>`, a partial specialization, was never chosen for
+  it, both with no word. TWO ARRAYS OF OTHER BOUNDS FOR ONE PARAMETER, or an array and what is none, are no call of the
+  template, `deduced conflicting types for parameter 'T' ('char[3]' vs. 'char[4]')` (`cpp_rc_bounds/2`). Fixtures
+  `arrdeduce1.cpp`, `arrdeduce2.cpp` of `test/c/group196/E`. (1.6.214)
 - A FUNCTION OR AN ARRAY GIVEN TO A PARAMETER OF POINTER TYPE IS THE POINTER IT DECAYS TO ([temp.deduct.call]/2: P is
   no reference; 0.201; `cpp_ptr_decay/3` in `cpp_deduce_one/5`'s last clause): `template <class R, class... A> int
   arity(R (*)(A...))` called with a function's name, and libc++'s guide `function(_Rp (*)(_Ap...)) -> function<_Rp(_Ap...)>`
@@ -11830,6 +11880,31 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   keyed alike, and the first definition met served both, `kc.g()` of a `K<char>` the other's body, a silent wrong
   answer; `protoreq.cpp`) (`cpp_member_defs/5`, before it registers); else the member stays an undefined declaration
   (`__vector_layout::__set_bound_using_pointer`). Fixture: `outofclass.cpp`. (0.55, 0.79, 0.205)
+- AN EXPLICIT SPECIALIZATION'S MEMBERS, AND A MEMBER'S EXPLICIT SPECIALIZATION (1.6.214; [temp.expl.spec]): the members
+  of `template <> struct V<int>` that are defined out of it, `int V<int>::a() {...}`, `V<int>::V() : n(1) {}`, `int
+  V<int>::s = 56;`, `int V<int>::In::k()`, a namespace's by its path, are kept as a template's are, with no parameter
+  (`cpp_spec_member/4`, `cpp_register_/1`; the reader's `ccl_def_pattern/5` gives a constructor's class its arguments
+  through a namespace too); each was `not lowered yet: member_of_class(...)`. `template <> int Name<long>::id() { return
+  7; }` over a member that has its body in the class is the member of that instance (`cpp_mdef_match/9`), and so is a
+  constructor's, a destructor's, an operator's and a nested class's: it was passed over with no word and the generic
+  body ran. AN EXPLICIT SPECIALIZATION OF A MEMBER TEMPLATE, a plain class's `template <> int P::conv(double u)` and a
+  class template's instance's `template <> template <> int Q<int>::st<long>()`, is the body of the instance that a call
+  or a template-id makes (`'$cpp_mfspec'/5`, `cpp_mfspec_for/8`); it was passed over too. ONE DECLARED ALONE, `template
+  <> int N<int>::id();`, `template <> int f<int>(int);` and a static data member's with no initializer, is another
+  unit's: the instance's member has no body and a call names its symbol (`'$cpp_mdecl'/5`, `cpp_bodiless/2`,
+  `cpp_fspec_for/6`), where the generic one was made and run. A SPECIALIZATION'S DEFINITION IS EXTERNAL, whether its
+  unit uses it or not (`cpp_spec_member_def/3`, `cpp_mfspec_def/9`, `cpp_fspec_def/6`, `'$cpp_strong_def'/1`,
+  `ir_odr_link/2`), `inline` alone `linkonce_odr`: a unit that declared it found nothing at the link. A variable
+  template's specialization that its unit uses not is no definition still. Fixtures `expspec1.cpp` to `expspec7.cpp` of
+  `test/c/group196/E`, two of them of two units. (1.6.214)
+- A MEMBER CLASS TEMPLATE'S MEMBERS DEFINED OUT OF IT (1.6.214; [temp.mem]/1; `cpp_mdef_class/3`,
+  `cpp_mdef_nested_of/3`, `cpp_mdefn_item/7`, `cpp_nested_mdefs/3`): `template <class T> int Out::In<T>::g() {...}` of a
+  plain class is kept by the member template's own name, `Out.In`, and `template <class A> template <class T> int
+  Tq<A>::In<T>::g() {...}` of a class template with both lists of parameters, which each instance of the holder takes;
+  each was kept by the bare `In`, an undefined symbol at the link. AN INSTANCE OF ONE IS NAMED BY ITS TEMPLATE AND
+  ARGUMENTS IN A SYMBOL (`cpp_class_scope_/3`): `Out::In<int>::h` and `Out::Jn<int>::h` were both `_ZN3Out3int1hEv`, by
+  the last word of the instance's own name, two functions of one symbol. Fixtures `membertmpl1.cpp`, `membertmpl2.cpp`,
+  `friendset2.cpp`. (1.6.214)
 - A MEMBER TEMPLATE of a PLAIN class defined out of it (`template <class F> T::T(F f, int x) : v(f(x)) {}`, 0.117) is
   kept as a member template of the class (`cpp_register_` on a `template` item whose member `cpp_mdef_item/4` names with
   no pattern: `cpp_mdef_put/4`, then `cpp_refresh_mts/1`): the declaration, registered with the class and bodyless
@@ -15846,6 +15921,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   function's parameter `fp_`, `fp0_` ..., a value template parameter `T_`, a literal `Li1E`, a call `cl ... E`, `sizeof`
   `st` or `sz`, an unresolved name its source name (`cpp_ita_expr/5`); any other form is spelled by no clause, and the
   name keeps this compiler's. `localnames.cpp`. (0.236)
+- A CLASS TEMPLATE'S ARGUMENTS FOR ITS PARAMETER PACK ARE ONE ARGUMENT, `J ... E` (1.6.214; Itanium 5.1.5.4
+  <template-arg>; `cpp_ita_packed/3`): `R<int, char>` of `template <class... U> struct R` is `1RIJicEE`, std::tuple<int,
+  char> `NSt3__15tupleIJicEEE` and std::variant<int, long> `NSt3__17variantIJilEEE`; each was `1RIicE`, so a function
+  over a tuple or a variant that a unit of clang++ defines was an undefined symbol at the link. The instance keeps its
+  arguments in a row, and the template's own list says where the pack begins. `friendsym1.cpp` of `test/c/group196/E`
+  calls them by asm labels. (1.6.214)
 - AN ADDRESS AS A TEMPLATE ARGUMENT IS SPELLED (0.236; Itanium 5.1.5.4 <expr-primary>; `cpp_ita_value/3`,
   `cpp_ita_extname/2`): `XadL_Z1gEE` for `&g`, `XadL_ZN2ns1hEEE` for `&ns::h`, a function by its encoding,
   `XadL_Z2fnvEE`, named bare or by its address, a reference parameter's object `L_Z1gE`, a null pointer `L <its

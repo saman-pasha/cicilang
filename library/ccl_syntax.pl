@@ -2058,8 +2058,8 @@ ccl_enum_tag_entries([_|Es], Tag, E0, E) :- ccl_enum_tag_entries(Es, Tag, E0, E)
 ccl_note_item(declaration(L, S, Base, Ds)) :- !, ccl_note_tags(Base),
     ( ccl_lang(c), \+ ccl_in_block -> ccl_kind_clashes(Ds), ccl_note_own_constant(declaration(L, S, Base, Ds)), ccl_declare_vars(Ds)   % a FILE-SCOPE one: a block's would stay in the table after its block
     ; ccl_declare_vars(Ds), ( ccl_in_block -> ccl_note_block_constants(Base, Ds), ccl_note_static_locals(S, Ds) ; true ) ).
-ccl_note_item(typedef(_, Ds)) :- !, ( ccl_in_block -> ccl_note_block_typedefs(Ds), ( ccl_lang(c) -> ccl_block_typedefs(Ds) ; ccl_note_typedefs(Ds) ) ; ccl_typedef_clashes(Ds), ccl_note_typedefs(Ds) ).
-ccl_note_item(declare(_, Base)) :- !, ccl_note_tags(Base).
+ccl_note_item(typedef(_, Ds)) :- !, ( ccl_in_block -> forall(member(var(N, _, _), Ds), ccl_type_shows(N)), ccl_note_block_typedefs(Ds), ( ccl_lang(c) -> ccl_block_typedefs(Ds) ; ccl_note_typedefs(Ds) ) ; ccl_typedef_clashes(Ds), ccl_note_typedefs(Ds) ).
+ccl_note_item(declare(_, Base)) :- !, ccl_note_tags(Base), ( ccl_lang(cpp), ccl_in_block, Base = base(_, Ss) -> forall(( member(S, Ss), compound(S), ( S = class(_, N, _, _) -> true ; S =.. [K, N, _], memberchk(K, [struct, union, class, enum, enum_class]) ) ), ccl_type_shows(N)) ; true ).
 ccl_note_item(function(_, _, _, Name, _, _, _)) :- \+ atom(Name), !.
 ccl_note_item(function(_, _, Ret, Name, Ps, V, _)) :- !, ccl_note_tags(Ret), ccl_note_params(Ps), ccl_declare(Name, fn(Ret, Ps, V)).
 ccl_note_item(namespace(_, _, Is)) :- !, ccl_note_each(Is).
@@ -2438,11 +2438,11 @@ ccl_friend_fns(AST, Ns) :- ( AST = unit(Is) -> true ; Is = AST ), findall(N, ccl
 ccl_friend_fn_in(Is, N) :- is_list(Is), member(I, Is), ccl_friend_fn_item(I, N).
 ccl_friend_fn_item(declare(_, base(_, [class(_, C, _, Ms)])), N-C) :- is_list(Ms), member(friend(_, Fs), Ms), is_list(Fs), member(method(_, _, _, N, _, _, none), Fs), atom(N).
 ccl_friend_fn_item(I, def(N)-C) :- ( I = declare(_, base(_, Ss)) ; I = declaration(_, _, base(_, Ss), _) ; I = template(_, _, declare(_, base(_, Ss))) ), ccl_friend_def_in(Ss, N, C).
+ccl_friend_fn_item(namespace(_, _, Js), N) :- ccl_friend_fn_in(Js, N).
+ccl_friend_fn_item(include(_, _, file(_, raw, unit(Js))), N) :- ccl_friend_fn_in(Js, N).
 ccl_friend_def_in(Ss, N, C) :- member(class(_, C0, _, Ms), Ss), is_list(Ms), member(M, Ms),
     (   M = friend(_, Fs), is_list(Fs), member(method(_, _, _, N, _, _, B), Fs), atom(N), B \== none, ( C0 = tmpl(C, _) -> true ; C = C0 )
     ;   ( M = nested(base(_, Ss1)) ; M = template(_, _, nested(base(_, Ss1))) ), ccl_friend_def_in(Ss1, N, C) ).
-ccl_friend_fn_item(namespace(_, _, Js), N) :- ccl_friend_fn_in(Js, N).
-ccl_friend_fn_item(include(_, _, file(_, raw, unit(Js))), N) :- ccl_friend_fn_in(Js, N).
 %% A MACRO'S CALL BY A NAME THAT THE PROGRAM'S OWN TEXT DECLARES FURTHER ON (1.6.9): the program's own function, which C
 %% does not call before its declaration -- the global macro took the call, and the program's `println' below it was not
 %% called, with no word; a name that a header of the system declares further on, glibc's `clone' in <sched.h>, is none
@@ -4802,13 +4802,17 @@ ccl_typedef_name(_, block, N) --> ccl_cpp, ccl_id(N), { \+ ccl_gnu_word(N), \+ c
 %% A NAME DECLARED AS A VARIABLE IN AN OPEN FRAME IS NO TYPE NAME THERE ([basic.scope.hiding], [basic.lookup.unqual]; reader version 112): a
 %% program's `const char *path' hides the filesystem's `path', and `std::ofstream out(path);' was a function declaration
 %% of a parameter of type `path' -- the vexing parse -- where the variable's initializer was meant (0.117).
-ccl_local_variable(N) :- ccl_fr_find('$ccl_scope', N, _).
+%% ... AND A TYPE THAT AN INNER BLOCK DECLARES HIDES AN OUTER BLOCK'S OBJECT OF ITS NAME (1.6.214; [basic.scope.hiding]/1, C 6.2.1/4): `int P = 3;
+%% { struct P { char c; }; P q = {'x'}; ... sizeof(P) }' read `P' as the object still, an undeclared name or a syntax error. The inner
+%% frame has the name with no type of an object, `'$type'' (ccl_type_shows/1)
+ccl_local_variable(N) :- ccl_fr_find('$ccl_scope', N, T), !, T \== '$type'.
 ccl_local_variable(N) :- ccl_value_param(N).
 %% A VALUE TEMPLATE PARAMETER HIDES A TYPEDEF OF ITS NAME for its item (reader version 113; [basic.scope.temp]): the class-scope
 %% names of every class read before stay in the env (an out-of-class member's body needs them), and a `typedef int _Size;' in one
 %% of libc++'s classes made `bitset<_Size>' of `template <size_t _Size>' a TYPE argument, so none of std::bitset's members
 %% defined out of the class matched the instance bitset<16> (`_Size' bound no value) and its `set', `flip', `count' and `test'
 %% stayed declarations -- an undefined reference at the link
+ccl_type_shows(N) :- ( atom(N), ccl_fr_find('$ccl_scope', N, T), T \== '$type' -> ccl_declare(N, '$type') ; true ).
 ccl_value_param(N) :- nb_current('$ccl_vhead', H), memberchk(N, H), !.
 ccl_value_param(N) :- nb_current('$ccl_vparams', Fs), member(F, Fs), memberchk(N, F), !.
 ccl_vhead_add(N) :- ( atom(N), N \== anon -> ( nb_current('$ccl_vhead', H) -> true ; H = [] ), nb_setval('$ccl_vhead', [N|H]) ; true ).
