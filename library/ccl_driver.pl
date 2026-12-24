@@ -3021,6 +3021,15 @@ dr_value_text(alloca_align_min, ['requested alignment must be 8 or greater']).
 dr_value_text(builtin_const_arg(B), ['argument to ''', B, ''' must be a constant integer']).   % clang's builtins' arguments (1.6.81, the lowering's ir_call/4)
 dr_value_text(arg_range(V, Lo, Hi), ['argument value ', V, ' is outside the valid range [', Lo, ', ', Hi, ']']).
 dr_value_text(arg_range_w(V, Lo, Hi), ['argument value ', V, ' is outside the valid range [', Lo, ', ', Hi, '] [-Wargument-outside-range]']).   % an x86 instruction's, a warning that is an error by default (1.6.214)
+dr_value_text(va_not_list(A), ['first argument to \'va_arg\' is of type \'', A, '\' and not \'va_list\'']).   % 1.6.214 (ir_va_arg_fault/3)
+dr_value_text(va_arg_void, ['second argument to \'va_arg\' is of incomplete type \'void\'']).
+dr_value_text(va_start_fixed, ['\'va_start\' used in function with fixed args']).
+dr_value_text(shuffle_index(range), ['index for __builtin_shufflevector must be less than the total number of vector elements']).   % 1.6.214 (ir_bt_fault/3)
+dr_value_text(shuffle_index(const), ['index for __builtin_shufflevector must be a constant integer']).
+dr_value_text(bt_probability(range), ['probability argument to __builtin_expect_with_probability is outside the range [0.0, 1.0]']).
+dr_value_text(bt_probability(const), ['probability argument to __builtin_expect_with_probability must be constant floating-point expression']).
+dr_value_text(atomic_place(K, A), ['address argument to atomic ', X, ' (''', A, ''' invalid)']) :- memberchk(K-X, [pointer-'builtin must be a pointer', sync-'builtin must be a pointer to integer or pointer', c11-'operation must be a pointer to _Atomic type',
+    c11_const-'operation must be a pointer to non-const _Atomic type', const-'operation must be a pointer to non-const type', integer-'operation must be a pointer to integer', scalar-'operation must be a pointer to integer, pointer or supported floating point type']).
 dr_value_text(align_min_one, ['requested alignment must be 1 or greater']).
 dr_value_text(align_operand(A), ['operand of type ''', A, ''' where arithmetic or pointer type is required']).
 dr_value_text(fp_class_arg(A), ['floating point classification requires argument of floating point type (passed in ''', A, ''')']).
@@ -5154,6 +5163,7 @@ dr_same_text(A, B) :- ( A == B -> true ; atomic_list_concat([A], X), atomic_list
 dr_inc_words(definition, A, ['incomplete definition of type \'', A, '\'']).
 dr_inc_words(subscript, A, ['subscript of pointer to incomplete type \'', A, '\'']).
 dr_inc_words(arithmetic, A, ['arithmetic on a pointer to an incomplete type \'', A, '\'']).
+dr_inc_words(va_arg, A, ['second argument to \'va_arg\' is of incomplete type \'', A, '\'']).   % 1.6.214
 dr_inc_words(sizeof, A, ['invalid application of \'sizeof\' to an incomplete type \'', A, '\'']).
 dr_inc_words(alignof, A, ['invalid application of \'alignof\' to an incomplete type \'', A, '\'']).
 dr_inc_words(offsetof, A, ['offsetof of incomplete type \'', A, '\'']).
@@ -7266,6 +7276,7 @@ dr_warn_words(cpu_feature, 'invalid cpu feature string for builtin', '') :- !.  
 dr_warn_words(sub_zero(S), M, ' [-Wpointer-arith]') :- !, atomic_list_concat(['subtraction of pointers to type \'', S, '\' of zero size has undefined behavior'], M).   % 1.6.214, ir_sub_zero/2
 dr_warn_words(const_init_var(S), M, ' [-Wdefault-const-init-var-unsafe]') :- !, atomic_list_concat(['default initialization of an object of type \'', S, '\' leaves the object uninitialized'], M).   % 1.6.196, ir_const_init_warn/1
 dr_warn_words(const_init_field(S, _, _), M, ' [-Wdefault-const-init-field-unsafe]') :- !, atomic_list_concat(['default initialization of an object of type \'', S, '\' with const member leaves the object uninitialized'], M).
+dr_warn_words(va_arg_array(S), M, ' [-Wvarargs]') :- !, atomic_list_concat(['second argument to \'va_arg\' is of array type \'', S, '\'; this va_arg has undefined behavior because arguments will never be compatible with array type'], M).
 dr_warn_words(va_arg_promotes(S, P), M, ' [-Wvarargs]') :- !, atomic_list_concat(['second argument to \'va_arg\' is of promotable type \'', S, '\'; this va_arg has undefined behavior because arguments will be promoted to \'', P, '\''], M).   % 1.6.196, ir_va_arg_promotes/3
 dr_warn_words(va_start_last, 'second argument to \'va_start\' is not the last non-variadic parameter', ' [-Wvarargs]') :- !.
 dr_warn_words(va_start_promotes(_, _), 'passing an object that undergoes default argument promotion to \'va_start\' has undefined behavior', ' [-Wvarargs]') :- !.

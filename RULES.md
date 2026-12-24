@@ -24765,7 +24765,8 @@ in the first topic (The ccllib gate).
 - C'S OTHER DEFAULT WARNINGS (1.6.196), each in clang's words: a const object of a block with no initializer and a struct with a const
   member (`ir_const_init_warn/1`); `&p.i` of a record that GCC's `packed` marks, none where the pointer's type asks no more alignment
   than the record has (`ir_packed_addr/4`); `va_start` over a name that is not the last parameter or that the default promotions
-  change, `va_arg` of a promotable type (`ir_va_start_words/1`; `<stdarg.h>`'s `va_start` hands its second argument on below C23);
+  change, `va_arg` of a promotable type and, since 1.6.214, of an array, and in C the errors of the list and of the type -- `first argument to 'va_arg' is of type 'int' and
+  not 'va_list'`, an incomplete one, `'va_start' used in function with fixed args`, an integer for va_end's (`ir_va_arg_fault/3`, `ir_va_fault/3`, topic `vafault`), which built -- (`ir_va_start_words/1`; `<stdarg.h>`'s `va_start` hands its second argument on below C23);
   `memset(p, v, 0)`, a comparison as the size of memcmp and its kin, and a null pointer for a parameter of GCC's nonnull, the C
   library's header's too (`ir_call_words/3`; the reader notes nonnull(Is) on the function's result, `ccl_layout_scan/1`); an empty format
   with arguments; an index past a string literal; a compound shift by its left operand's own width; a _Bool beside 0 or 1; an empty
@@ -25528,6 +25529,11 @@ in the first topic (The ccllib gate).
   `lockfree.c`.
 - The memory order is the constant the header spells, in clang's numbering (`ir_atomic_order/2`): 0 is `monotonic`, 1
   and 2 `acquire`, 3 `release`, 4 `acq_rel`, 5 `seq_cst`. An order that does not fold is `seq_cst`. (0.86)
+- AN ORDER THAT THE OPERATION TAKES NOT, a load's release, a store's acquire, a number past 5, is clang's -Watomic-memory-ordering, `memory order argument to atomic
+  operation is invalid`, a compare-exchange's `failure memory order argument ...`, with the notes of the macros that write it, `<built-in>:14: note: expanded from macro
+  '__ATOMIC_RELEASE'` (1.6.214; `ir_atomic_words/2`), and is `seq_cst` in the instruction (`ir_atomic_order/3`): LLVM's parser refused the unit, a program that clang
+  builds, whose instruction clang leaves out. A RELAXED FENCE is none, `atomic_thread_fence(memory_order_relaxed)`, whose `fence monotonic` the parser refused too.
+  Topic `atorder`. (1.6.214)
 - The `__c11_atomic_*` builtins are the same instructions (`ir_c11_rmw/2`; load, store and the fences as above; init a
   plain store). Compare-exchange, strong or weak, is a `cmpxchg` that stores the old value to `*expected`; its failure
   order is never a release (`ir_cmpxchg_fail/2`). `is_lock_free` answers 1 up to 8 bytes (and 16 on aarch64, 0.194). The compiler's own
@@ -25828,6 +25834,14 @@ in the first topic (The ccllib gate).
   viable conversion from 'S' to 'unsigned int'` -- each converted silently or refused in this compiler's own words
   before. The driver gate's check of 1.6.81's 36 C forms; `test/cpp/builtin_fewer.cpp`, `builtin_count.cpp`,
   `builtin_param.cpp`, `builtin_record.cpp`, `builtin_overflow.cpp`. (1.6.81)
+- WHAT A BUILTIN'S ARGUMENTS MAY BE (1.6.214; clang's SemaChecking; `ir_bt_fault/3` over the table `ir_bt_arg/3`): a constant where one is to be, `argument to
+  '__builtin_prefetch' must be a constant integer` (C's alone, since C++ folds more than the lowering is told), in its range, `argument value 5 is outside the valid
+  range [0, 1]`, for a prefetch's, an object size's kind and a frame's level, a power of 2 for `__builtin_assume_aligned`, a probability in [0, 1], and an index of
+  `__builtin_shufflevector` below the count of the two vectors' elements; each built, the argument passed over. `__builtin_choose_expr` over no constant is an error
+  that the read goes on from. THE ATOMIC BUILTINS' counts (`ccl_atomic_count/3`), and in C the object that each works on (`ir_atomic_misfit/4`): a pointer, C11's to
+  an `_Atomic` type, GCC's to no const one but a load's, to an integer for the operations on bits, `address argument to atomic operation must be a pointer to integer
+  ('double *' invalid)`; such a call was `call to undeclared function '__atomic_load_n'` or an instruction over the bytes. GCC's `__sync_*` ones take further
+  operands, which name what the barrier guards. The lists' topic `btargs`. (1.6.214)
 - THE SATURATING SUM AND DIFFERENCE, clang's `__builtin_elementwise_add_sat` and `__builtin_elementwise_sub_sat` over
   two integers, ARE `llvm.sadd.sat.iN`, `llvm.uadd.sat.iN`, `llvm.ssub.sat.iN` and `llvm.usub.sat.iN` (0.227;
   `ccl_sat_builtin/2`, one table, which the inference and the lowering's `ir_call/4` read): the result has the first

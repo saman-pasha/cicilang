@@ -401,3 +401,10 @@ layout|r|layout2.cpp|-std=c++20
 aggbar|w|aggbar1.cpp|
 aggbar|w|aggbar2.cpp|
 aggbar|w|aggbar2.cpp|-std=c++20
+btargs|w|btargs1.c|
+btargs|w|btargs2.c|
+btargs|w|btargs3.c|
+atorder|w|atorder1.c|
+atorder|r|atorder2.c|
+vafault|w|vafault1.c|
+ovlstr|w|ovlstr1.c|
