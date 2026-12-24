@@ -72,8 +72,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `llvm@N`, libc++'s library under the keg's `lib/c++`, the hints are `brew install`, the SDK is a line of its own (the
   first of `ccl_sdk_dirs/1`'s directories with a `stdio.h`, with macOS's version and the SDK's for Apple's clang), and
   the cross gate is a skip line. (0.223, 0.224)
-- THE PINS (0.223). `test/toolchain.pins` holds the neighbours' commits and versions -- cocolog 4.2.1 `f3a7684`,
-  Cicili 3.3.0 `3ba2ca4`, ZiguratIP 1.2.3 `67dac65` -- the embedded LLVM's major version, which is the C gates' clang's
+- THE PINS (0.223). `test/toolchain.pins` holds the neighbours' commits and versions -- cocolog 4.8.0 `db9ea55`,
+  Cicili 3.3.0 `3ba2ca4`, ZiguratIP 1.2.4 `0d458ad` -- the embedded LLVM's major version, which is the C gates' clang's
   too (23 since 1.6.21, 18 before), and the libc++ trees the C++ gates read (18, 21, 22 and 23; the third since 0.227,
   the fourth since 1.6.21). A pin moves in the step that runs the chain over it, and since
   0.259 cocolog is taken at its latest master every time (the owner's rule, `CLAUDE.md`), so that its pin moves in each
@@ -269,11 +269,6 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (42331812343) GREEN on the three machines -- Linux (setup 11:12, gates 3:49), Apple silicon (11:42, 5:36), the Intel
   Mac (19:35, 12:51); no job of the night had run at the commit when 0.259 was written. (0.224, 0.225, 0.226, 0.246,
   0.247, 0.248, 0.249, 0.250, 0.251, 0.252, 0.253, 0.255, 0.256, 0.257, 0.258, 0.259, 0.271)
-- ZIGURATIP 1.2.3 DOES NOT COMPILE ON A MAC BY ITSELF (1.6.212, to be raised with its repository's owner): `StreamIO/storejournal.hpp` names
-  `std::streamsize` and includes no `<ios>`; Linux's builds have the name from the files that include the header, Apple's libc++ gives it
-  through none of them, and the Mac's job ended in its setup, `INSTALL RED: ZiguratIP incomplete`. The header alone has 17 errors over
-  libc++ 18, 21, 22 and 23 too, and none with `<ios>`. Its makefile takes `CXXFLAGS` from the environment: `test/ci.sh` gives `-include ios`
-  on a Mac while the header has no such include, and the neighbour is not edited. (1.6.212)
 
 ### The chain
 
@@ -25208,7 +25203,14 @@ in the first topic (The ccllib gate).
   `flow_source_clause/7` is left out by its `catch(..., _, fail)`, with no word. `ccl_pointers([]) --> [].` of `library/ccl_syntax.pl`
   was left out so (four of the file's lines hold such a character), the chart held that no declarator is ever read, and seven false
   findings of free arguments followed. The gate's copies hold ASCII alone (`fg_ascii/2`).
-- cocolog is at 4.2.1 since 1.6.206 (`f3a7684`), taken at its latest master for the chain that the user asked for,
+- cocolog is at 4.8.0 since 1.6.213 (`db9ea55`), beside ZiguratIP 1.2.4 (`0d458ad`), whose `StreamIO/storejournal.hpp` includes `<ios>` at
+  this repository's finding: 1.2.3 did not compile on a Mac, and 1.6.212's workaround in `test/ci.sh` is out again. cocolog 4.3.0 to 4.8.0 are
+  the store's beside other sessions: a commit writes the rows of the clauses that it took and made, not the predicate whole, so two that
+  add clauses at one moment both keep them, and one that takes a clause which another took first is refused; an emptied or cut store
+  is refused at its open; a program that waits for its own child over the store that it holds is refused where both waited; a query in
+  pieces ends where the whole does; threads load libraries at one moment. The SDK has one function more, `coco_child_env`, and both
+  modules are built again over it. The chain over 1.6.210 ran on 4.2.1.
+- cocolog was at 4.2.1 from 1.6.206 (`f3a7684`), taken at its latest master for the chain that the user asked for,
   beside ZiguratIP 1.2.3 (`67dac65`); the steps 1.6.192 to 1.6.205 ran on 3.82.1 (`b323c42`), then on 4.0.3
   (`f395e93`), and no chain ran over the second. What reaches cicilang of 4.x: a program's definition of a library's
   name is the program's alone, where it joined the library's clauses; a string stays a string across the store; a

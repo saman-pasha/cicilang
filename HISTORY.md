@@ -529,6 +529,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.210 | what the ccllib, cross and flow gates found: a type's second aka in C++, trigraphs in the driver's own tokens, the flow gate's own file | GREEN over 1.6.209: toolchain 17, reader 193, compile 749, objects 29, proof, driver 816, lists 1268 lines; RED and mended: the C++ gate (2 of 2462, expected texts), ccllib (8 of 806), cross (1 of 400; 30 builds more were killed for the flow gate's memory beside it), flow (1 file of 62); GREEN over this commit: cross 400 in 610 s, alone; the other four run again over it, their numbers are the next one's; the areas' broken copies: 565 caught, 55 not |
 | 1.6.211 | the pass of forms said by others (1.6.195) off, by the owner's word, and what it had hidden: a call by a path in the initializer of a local of the function's name, a reference bound to such a call, an enumerator's value that names an earlier one | 493 programs against clang 23, the pass on and off: right 173 and 332, built wrong with no word 234 and 38, invalid ones taken 16 and 0; GREEN over this commit: lists 1,269, 29 checks of the driver gate by name; over the change on 1.6.209: the 1131 run fixtures of the C++ gate, the flow gate but for its own file; THE OTHER GATES DID NOT RUN over it, and those over 1.6.208 to 1.6.210 ran with the pass on |
 | 1.6.212 | the Mac's job builds ZiguratIP 1.2.3 again: `<ios>` given to a header that names std::streamsize and includes it not | no gate of the box asks `test/ci.sh`; the Mac's job is started over this commit; the chain over 1.6.210 goes on: cross 400 and the Mac's gate on this box 53 GREEN |
+| 1.6.213 | the chain over 1.6.210 is GREEN but for its flow gate, which runs over this commit; cocolog 4.8.0 and ZiguratIP 1.2.4, the latest masters | GREEN over 1.6.210 on cocolog 4.2.1: cross 400, the Mac's gate here 53, C++ 2462, ccllib 806, the library read 24; GREEN over this commit on 4.8.0: toolchain 17, reader 193, compile 749, objects 29, proof; the flow gate runs |
 
 ## M5 — the C++ mode
 
@@ -40517,3 +40518,20 @@ no machine in 15 minutes, and the second stopped in its setup, `RED: ci: cocolog
 `std::streamsize` in `StreamIO/storejournal.hpp` and includes no `<ios>`; on Linux the files that include the header have it before.
 `test/ci.sh` gives `-include ios` by `CXXFLAGS` on a Mac while the header has none of its own (the CI job's topic in `RULES.md`), a finding for
 ZiguratIP's owner: one line, `#include <ios>`. Seen here: the header alone has 17 errors over libc++ 18, 21, 22 and 23, and none with the flag.
+
+## 1.6.213 — the chain over 1.6.210, and the neighbours' latest masters
+
+THE CHAIN OVER 1.6.210, on cocolog 4.2.1, clang 23 and libc++ 23: toolchain 17; cross 400 in 610 s, alone; the Mac's gate run on this box 53 in
+280 s; the C++ gate 2462 in 3051 s; ccllib 806 -- 49 programs in three runs, 247 refused, 21 alone -- in 4037 s; the library read 24 in 1258 s.
+Over 1.6.209, whose library differs by the driver's two changes of 1.6.210: reader 193, compile 749, objects 29, proof, driver 816, lists 1268
+lines. 1.6.211, the pass of forms said by others off by the owner's word, came from another session while the chain ran, and the chain is no
+proof of it.
+
+THE NEIGHBOURS, at the owner's word ("Fixed ZiguratIP, pull repos and rebuild"): ZiguratIP 1.2.4 (`0d458ad`) includes `<ios>` in
+`StreamIO/storejournal.hpp`, and 1.6.212's workaround is out of `test/ci.sh`; cocolog 4.3.0 to 4.8.0 (`db9ea55`), seven commits, are the store's
+beside other sessions (`RULES.md`'s findings about the neighbours). Cicili had nothing new. Built by the installer's steps over clang 23, with the
+schema, the modules and this repository's two modules.
+
+STATE AT THE COMMIT: over it, on the new neighbours, the toolchain, reader (193), compile (749), objects (29) and proof gates are GREEN, and the
+flow gate runs. The rest of the chain runs on them once, over the finished Not done list; the areas' work, paused at the owner's word on
+2026-12-23, goes on after this step, also at the owner's word ("Resume the paused works after the gates finish").
