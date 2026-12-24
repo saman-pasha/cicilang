@@ -83,7 +83,7 @@ kb_lock() {
   echo $$ > "$1.lock/pid"
   trap 'rm -rf "$KB.lock"' EXIT; trap 'rm -rf "$KB.lock"; exit 1' INT TERM HUP
 }
-inputs=""; curx=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
+inputs=""; curx=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; fl=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
 # -x LANG (1.6.182; clang's -x): the inputs are read as LANG, c or c++, whichever command is run -- `cicilang -x c++ f.c' is
@@ -120,6 +120,7 @@ case " $* " in *" -MJ"*)
 esac
 while [ $# -gt 0 ]; do
   case "$1" in -std=c++*|-std=gnu++*) stdarg="$1"; stdlang=cpp ;; -std=*) stdarg="$1"; stdlang=c ;; esac   # the last -std= and its language, asked of the inputs after the loop (0.257)
+  case "$1" in -f*|-m*|-pthread|-static|-Ofast) fl="$fl $(q "$1")," ;; esac   # the flags that may change what is built, in their order (1.6.214, dr_fflags/1)
   case "$1" in
     --version) "$C" --local query "use_module(library(cicilang)), ccl_version(V), ( catch(ccl_cocolog_version(CV), _, fail) -> true ; CV = '?' ), ( catch(use_module(library(ccl_llvm)), _, fail), catch(ccl_llvm_version(L), _, fail) -> true ; L = 'not built' ), write('cicilang '), write(V), write(' (cocolog '), write(CV), write('; LLVM '), write(L), write(')'), nl" 2>/dev/null | grep -a "^cicilang"; exit 0 ;;
     -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -158,6 +159,9 @@ while [ $# -gt 0 ]; do
     -o) need "$@"; shift; out="$1" ;;
     -o*) out="${1#-o}" ;;
     -O0|-O1|-O2|-O3|-Os|-Oz) opt="$1" ;;
+    -Ofast) opt="-O3"; opts="$opts optword(ofast)," ;;   # -O3 -ffast-math, and clang's words of the old spellings (1.6.214, dr_opt_words/1): each was `unknown argument'
+    -O4) opt="-O3"; opts="$opts optword(o4)," ;;
+    -O[0-9]*) _on="${1#-O}"; case "$_on" in (*[!0-9]*) echo "error: invalid integral value '$_on' in '-O$_on'" >&2; exit 1 ;; esac; opt="-O3"; opts="$opts optword($(q "$1"))," ;;
     -O|-Og) opt="-O1" ;;   # -O is -O1, and -Og's code is -O1's with its macros, `__OPTIMIZE__' among them, as clang's (1.6.161: both were `unknown argument')
     -nostdinc) opts="$opts nostd(all)," ;;   # NO STANDARD DIRECTORY (1.6.177; clang's -nostdinc, -nostdlibinc, -nobuiltininc and -nostdinc++): none of the
     -nostdlibinc) opts="$opts nostd(lib)," ;;   # target's and this compiler's own, the compiler's own alone, the target's alone, no C++ library's; each was
@@ -271,7 +275,7 @@ while [ $# -gt 0 ]; do
     -W[lap],*|-Wframe-larger-than=*|-Wlarger-than=*|-Wlarger-than-*|-Wsystem-headers-in-module=*|-Wundef-prefix=*|-Wnonportable-cfstrings|-Wno-nonportable-cfstrings) ;;   # the linker's, the assembler's and the preprocessor's own flags, and clang's driver's -W flags of a value, name no warning group (1.6.120)
     -W*) opts="$opts wopt($(q "${1#-W}"))," ;;   # A WARNING FLAG AS CLANG READS IT (1.6.119, 1.6.120, dr_wflags/3): -WNAME, -Wno-NAME, -Werror, -Werror=NAME, -Wno-error=NAME and a name that no group has, said
     -ferror-limit=*) case "${1#-ferror-limit=}" in (''|*[!0-9]*) echo "error: invalid integral value '${1#-ferror-limit=}' in '-ferror-limit ${1#-ferror-limit=}'" >&2; exit 1 ;; (*) opts="$opts error_limit(${1#-ferror-limit=})," ;; esac ;;   # the errors that a file says before clang's `too many errors emitted', 0 for all (1.6.169: it was accepted and did nothing)
-    -f*|-pedantic|-g*) ;;   # accepted for clang's sake
+    -f*|-pedantic|--pedantic|-pedantic-errors|--pedantic-errors|-no-pedantic|--no-pedantic|-g*) ;;   # a -f flag is the driver's to read (1.6.214, dr_fflags/1): accepted where it changes nothing, refused where clang knows it not
     -*) echo "$me: error: unknown argument: '$1'" >&2; exit 1 ;;
     *) inputs="$inputs $(q "$1"),"; case "$1" in *.c) hasc=1; [ "${CICILANG_LANG:-c}" = cpp ] && [ "$curx" != 'c++' ] && opts="$opts c_as_cpp($(q "$1")),"  ;; *.cpp|*.cc|*.cxx|*.C|*.cppm|*.ccm|*.cxxm|*.ixx|*.mpp) hascpp=1 ;; esac ;;   # a .c input of C++'s command, clang++'s word (1.6.186)
   esac
@@ -301,6 +305,7 @@ if [ -n "$stdarg" ]; then
 fi
 [ -n "$lvl" ] && opts="$opts $lvl"   # the last -std wins, as clang: its level and its mode (0.214)
 [ -n "$gdbg" ] && opts="$opts $gdbg"
+[ -n "$fl" ] && opts="$opts flags([${fl%,}]),"
 [ -n "$rtti" ] && opts="$opts $rtti"
 [ -n "$eh" ] && opts="$opts $eh"
 [ "$gdbg" = "debug," ] && [ -n "$dmac" ] && opts="$opts $dmac"

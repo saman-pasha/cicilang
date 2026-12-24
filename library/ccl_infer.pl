@@ -1684,12 +1684,20 @@ ccl_long_double(K) :- ( once(catch(pp_arch(A), _, fail)) -> true ; A = x86_64 ),
 %% aligned 8
 ccl_bitint_quads :- once(catch(pp_arch(arm64), _, fail)).
 %% PLAIN CHAR AND wchar_t ARE UNSIGNED ON LINUX AARCH64 (AAPCS64; 0.131), as clang has them (`__CHAR_UNSIGNED__', `__WCHAR_UNSIGNED__')
+%% ... AND AS THE FLAGS SAY (1.6.214): -funsigned-char and -fsigned-char are plain char's on every target, -fshort-wchar's wchar_t an
+%% `unsigned short'. Both signs were the target's alone, so `char c = 200' under -funsigned-char printed -56
+ccl_char_unsigned :- ccl_fopt(char, V), !, V == unsigned.
 ccl_char_unsigned :- once(catch(pp_arch(arm64), _, fail)), once(catch(pp_os(linux), _, fail)).
+ccl_wchar_unsigned :- ccl_fopt(wchar, short), !.
+ccl_wchar_unsigned :- once(catch(pp_arch(arm64), _, fail)), once(catch(pp_os(linux), _, fail)).
+%% A SETTING OF THE BUILD'S FLAGS (1.6.214; library/ccl_fflags.pl's table, dr_fflags/1): `Key-Value', where a flag of the command gave
+%% one; it fails where none did, which is the target's and the language's own default
+ccl_fopt(K, V) :- nb_current('$ccl_fopts', Ss), Ss = [_|_], memberchk(K-V, Ss).
 %% A ZERO-WIDTH BIT-FIELD ALIGNS THE STRUCT ON LINUX AARCH64 (AAPCS64; 0.244), as clang lays it (`UseZeroLengthBitfieldAlignment'):
 %% `struct { char a; int : 0; char b; }' is eight bytes aligned four there, where x86-64 and Apple's arm64 have five aligned one --
 %% the next member at four on all three
 ccl_zero_width_aligns :- once(catch(pp_arch(arm64), _, fail)), once(catch(pp_os(linux), _, fail)).
-ccl_plain_char_unsigned(S) :- ( memberchk(char, S) ; memberchk(wchar_t, S) ), \+ memberchk(signed, S), ccl_char_unsigned.
+ccl_plain_char_unsigned(S) :- ( memberchk(char, S) -> \+ memberchk(signed, S), ccl_char_unsigned ; memberchk(wchar_t, S), \+ memberchk(signed, S), ccl_wchar_unsigned ).
 %% A POINTER TO MEMBER FUNCTION IS ARM'S ON arm64 (0.161), Linux's and Apple's (clang's ItaniumCXXABI with UseARMMethodPtrABI):
 %% `{ ptr, adj }' with the virtual mark in adj's low bit and adj twice the `this' adjustment, ptr the slot's byte offset for a
 %% virtual member -- where x86-64's marks ptr itself (1 + the offset), which an arm64 function's address may also be
@@ -1714,7 +1722,7 @@ ccl_struct_layout(Ms, _, _, N, Al) :- ccl_members_layout(Ms, _, N, Al).
 ccl_members_layout(Ms, Lays, Size, Align) :- ccl_members_layout(Ms, Lays, Size, Align, _).
 ccl_members_layout(Ms, Lays, Size, Align, DSize) :- ccl_cached('$ccl_laycache', Ms, lay(Lays, Size, Align, DSize), ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize)).   % ... and the DATA SIZE beside them (0.135): the bytes up to the end of the last data member, the tail padding left out
 ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ccl_ms_record(Ms), !, ccl_ms_pack(Ms, Pk, Cap), ccl_ms_layout(Ms, Pk, Cap, 0, 0, 0, 1, Lays, Bits, Align), DSize is (Bits + 7) // 8, ccl_round_up(DSize, Align, Size).   % 1.6.196
-ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ),   % a PACKED struct (GCC's, 0.203)
+ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ccl_ms_packing(Ms, Pk),   % a PACKED struct (GCC's, 0.203)
     ccl_vprim_seed(Ms, SeenP), ccl_empty_bases_at(Ms, start, 0, 1, SeenP, 0, Seen0, EE0, Al0, Lays0, Lays1),
     ccl_members_layout_(Ms, 0, Al0, acc(Seen0, EE0, Pk, Ms), Lays1, Bits, Align, EE), Lays = Lays0, DSize is (Bits + 7) // 8, Bytes is max(DSize, EE), ccl_round_up(Bytes, Align, Size).
 %% A RECORD LAID AS MICROSOFT'S COMPILER LAYS ITS BIT-FIELDS (1.6.196; GCC's manual, x86 Variable Attributes: ms_struct; clang's
@@ -1725,7 +1733,11 @@ ccl_members_layout_nocache(Ms, Lays, Size, Align, DSize) :- ( memberchk(packed(_
 %% alignment. The attribute and `#pragma ms_struct on' were dropped with no word: `struct { char a : 3; int b : 5; }' was four
 %% bytes where clang's is eight. The walk's state: the bits laid, those left in the last unit, that unit's bits, the alignment
 ccl_ms_record(Ms) :- memberchk(ms_struct(_), Ms), ( memberchk(ms_struct(attr), Ms) -> true ; memberchk(ms_struct(pragma), Ms), \+ memberchk(ms_struct(gcc), Ms) ).
-ccl_ms_pack(Ms, Pk, Cap) :- ( memberchk(pack(K), Ms) -> Cap is K * 8 ; Cap = 0 ), ( memberchk(packed(_), Ms) -> Pk = packed ; Cap > 0 -> K1 is Cap // 8, Pk = pack(K1) ; Pk = natural ).
+%% a record's packing: `packed', #pragma pack's cap, else -fpack-struct's, which every record with no cap of its own takes (1.6.214;
+%% clang's RecordLayoutBuilder, LangOptions::PackStruct), a library header's among them; it was taken and ignored
+ccl_ms_packing(Ms, Pk) :- ( memberchk(packed(_), Ms) -> Pk = packed ; ccl_ms_cap(Ms, K) -> Pk = pack(K) ; Pk = natural ).
+ccl_ms_cap(Ms, K) :- ( memberchk(pack(K0), Ms) -> K = K0 ; ccl_fopt(pack, K), K > 0 ).
+ccl_ms_pack(Ms, Pk, Cap) :- ( ccl_ms_cap(Ms, K) -> Cap is K * 8 ; Cap = 0 ), ( memberchk(packed(_), Ms) -> Pk = packed ; Cap > 0 -> K1 is Cap // 8, Pk = pack(K1) ; Pk = natural ).
 ccl_ms_layout([], _, _, Bits, _, _, Al, [], Bits, Al).
 ccl_ms_layout([member(T, N, W0)|Ms], Pk, Cap, D0, U0, L0, Al0, Lays, Bits, Al) :- ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0), !,
     (   \+ ccl_plain_width(W0), ccl_bit_width(W0, W)
@@ -1892,7 +1904,7 @@ ccl_bit_width(E, W) :- ccl_const_eval(E, W), !.
 ccl_bit_width(E, W) :- ccl_lang(cpp), catch(cpp_const_value(E, W), _, fail), integer(W).   % C++'s of a constexpr function's call (1.6.196): the class is registered before the function is walked, and `struct Y { int bf : f8(3); int dm; };' was `no member named 'dm' in 'Y''
 %% A PACKED UNION (GCC's `packed', 0.203) lays each member at alignment one, or at what its own `aligned' says, and a bitfield in
 %% it takes the bytes its width needs, as clang lays it: `union __attribute__((packed)) { int a : 3; char c; }' is one byte
-ccl_union_layout(Ms, S0, Al0, N, Al) :- ( memberchk(packed(_), Ms) -> Pk = packed ; memberchk(pack(K), Ms) -> Pk = pack(K) ; Pk = natural ), ( ccl_ms_record(Ms) -> Pk1 = ms(Pk) ; Pk1 = Pk ), ccl_union_layout_(Ms, Pk1, S0, Al0, N, Al).
+ccl_union_layout(Ms, S0, Al0, N, Al) :- ccl_ms_packing(Ms, Pk), ( ccl_ms_record(Ms) -> Pk1 = ms(Pk) ; Pk1 = Pk ), ccl_union_layout_(Ms, Pk1, S0, Al0, N, Al).
 ccl_union_layout_([], _, S, Al, N, Al) :- ccl_round_up(S, Al, N).
 ccl_union_layout_([member(T, _, W)|Ms], ms(Pk), S0, Al0, N, Al) :- !, ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0),   % (1.6.196)
     ( \+ ccl_plain_width(W), ccl_bit_width(W, BW) -> ( BW =:= 0 -> SM = 1 ; SM = S ), A = 1 ; SM = S, ccl_member_align(Pk, T1, A0, A) ), S1 is max(S0, SM), Al1 is max(Al0, A), ccl_union_layout_(Ms, ms(Pk), S1, Al1, N, Al).

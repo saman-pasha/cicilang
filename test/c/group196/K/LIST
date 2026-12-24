@@ -1,0 +1,11 @@
+fsizes|r|fsizes1.c|
+fsizes|r|fsizes1.c|-O2
+fsizes|r|fsizes1.c|-funsigned-char -O1
+fsizes|r|fsizes1.c|-fsigned-char
+fsizes|r|fsizes1.c|-fshort-enums
+fsizes|r|fsizes1.c|-fpack-struct
+fsizes|r|fsizes1.c|-fpack-struct=2
+fsizes|r|fsizes1.c|-fshort-wchar -w
+fsizes|r|fsizes1.c|-fwrapv -O2
+fsizes|r|fsizes1.c|-fno-strict-overflow -O2
+fsizes|r|fsizes1.c|-funsigned-char -fshort-enums -fpack-struct=4 -fwrapv -O2

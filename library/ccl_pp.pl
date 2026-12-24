@@ -416,7 +416,8 @@ pp_predef_cands(Ps) :- findall(N, ( pp_predef(N0, _, _), ( sub_atom(N0, B, _, _,
     ( pp_cpu_table(A, _, _) -> findall(N, catch(ccl_cpu_mname(A, N), _, fail), Cn) ; Cn = [] ),
     ( pp_apple_kind(AK, _), AK \== macos -> findall(N, pp_apple_os_name(N), An) ; pp_x86_64h -> An = ['__x86_64h', '__x86_64h__'] ; An = [] ),
     findall(N, ( nb_current('$ccl_cpu_flags', Fl), member(F, Fl), pp_cpu_flag_line(F, N, _) ), Fn),
-    append([Ps0, Cn, An, Fn], Ps).
+    ( pp_fflag_macros(FMs) -> findall(N, member(N-_, FMs), FN) ; FN = [] ),   % ... and the -f flags' (1.6.214)
+    append([Ps0, Cn, An, Fn, FN], Ps).
 pp_dump_line(N, L) :- catch(pp_macro(N, Ps, _), _, fail), pp_key(N, K), nb_current(K, mac(_, _, C, _)), !,
     ( C = codes(Cs0) -> pp_dump_body(Cs0, Cs) ; Cs = [] ),
     atom_codes(N, NC), ( is_list(Ps) -> pp_dump_params(Ps, PC0), append([0'(|PC0], [0')], PC) ; PC = [] ),
@@ -491,7 +492,8 @@ pp_cmd_define(Cs, N, def(Ps, Body)) :-
     ( R2 = [0'=|Body] -> true ; R2 == [] -> Body = [0'1] ; Body = R2 ).
 pp_cmdline(N, D) :- nb_current('$pp_cmdline', L), memberchk(N-D, L).
 pp_predef_macro(N, obj, Cs) :- \+ pp_darwin_gone(N),
-    (   ccl_lang(cpp), ccl_std(S), pp_std_table(S, Tab), pp_predef(N, Tab, T) -> true   % the level's own value first (__cplusplus, __cpp_constexpr ...)
+    (   pp_fflag_macro(N, T) -> T \== '$undef'   % a -f flag's own first (1.6.214, library/ccl_fflags.pl): -fno-char8_t takes away what C++20's table gives
+    ;   ccl_lang(cpp), ccl_std(S), pp_std_table(S, Tab), pp_predef(N, Tab, T) -> true   % the level's own value first (__cplusplus, __cpp_constexpr ...)
     ;   ccl_lang(c), ccl_c_std(CS), pp_c_std_table(CS, CTab), ( pp_predef(N, CTab, T) ; pp_c_os_table(CTab, OTab), pp_predef(N, OTab, T) ) -> true   % C's own level (-std=c23): __STDC_VERSION__ and what the forms answer, the OS's own after it (0.194)
     ;   pp_opt_table(OT), pp_predef(N, OT, T) -> T \== '$undef'                         % -O's own (1.6.161): `__OPTIMIZE__', `__OPTIMIZE_SIZE__' and no `__NO_INLINE__'
     ;   pp_cpu_flag_macro(N, T) -> T \== '$undef'   % a feature flag's and an extension's, the last that names it (1.6.164, library/ccl_cpuflags.pl)
@@ -634,6 +636,12 @@ pp_apple_default_version(watchos, _, _, [2]) :- !.
 pp_apple_default_version(driverkit, _, _, [19]) :- !.
 pp_apple_default_version(_, _, _, [1]).
 pp_two_digits(X, A) :- ( X < 10 -> atomic_list_concat(['0', X], A) ; atom_number(A, X) ).
+%% THE MACROS OF THE BUILD'S OTHER FLAGS (1.6.214; library/ccl_fflags.pl, ccl_fflags_macros/2): -ffast-math's `__FAST_MATH__',
+%% -fstack-protector-strong's `__SSP_STRONG__', -pthread's `_REENTRANT', -fPIC's `__PIC__' with no `__PIE__' and the rest, by the
+%% language of the read, once a language a build. Each flag was taken and its macros were not the build's
+pp_fflag_macro(N, T) :- pp_fflag_macros(Ms), memberchk(N-T, Ms).
+pp_fflag_macros(Ms) :- nb_current('$ccl_fopts', Ss), Ss = [_|_], ( ccl_lang(cpp) -> L = cpp ; L = c ),
+    ( nb_current('$ccl_fmacs', fm(L, Ms0)) -> true ; ccl_fflags_macros(Ss, Ms0), nb_setval('$ccl_fmacs', fm(L, Ms0)) ), Ms0 = [_|_], Ms = Ms0.
 %% A FEATURE FLAG'S MACROS (1.6.164; library/ccl_cpuflags.pl): the last of the build's x86-64 feature flags or aarch64 extensions that
 %% changes the name says it -- its line, or `$undef' where it takes it away (dr_cpu_flags/2 sets the list)
 pp_cpu_flag_macro(N, T) :- nb_current('$ccl_cpu_flags', [_|_]), nb_getval('$ccl_cpu_flags', Fs), reverse(Fs, Rs), pp_cpu_flag_last(Rs, N, T).

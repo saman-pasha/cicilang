@@ -699,13 +699,34 @@ ccl_one_char(0':, ':').  ccl_one_char(0';, ';').  ccl_one_char(0'=, '=').  ccl_o
 
 %% ---- the parser: a DCG over tokens -----------------------------------------
 
-ccl_unit(TokensR, unit(Items), Rest) :-
+ccl_unit(TokensF, unit(Items), Rest) :-
+    ccl_level_toks(TokensF, TokensR),   % the words that are no keywords at the level or by a flag (1.6.214)
     ( nb_current('$ccl_reading',[]),nb_current('$ccl_lang',cpp) -> ccl_alike_pass(TokensR, Tokens) ; Tokens = TokensR ),   % a form that the language says by another is that one (library(ccl_alike))
     ccl_ensure_globals, ccl_unit_start(Env), nb_setval('$ccl_far', 0), nb_setval('$ccl_expansions', []),
     ( nb_current('$ccl_gnu_folds', GOuter) -> true ; GOuter = [] ), nb_setval('$ccl_gnu_folds', []),   % a read inside another's keeps the outer's notes (1.6.183)
     ( ccl_global('$ccl_lib_unit', yes, no) -> true ; ccl_standard_macros ), ccl_unit_scope,   % a library header's read has no global macros (ccl_lib_unit, 0.99)
     ( ccl_weak_pass(Tokens, Tokens0, Ws) -> true ), nb_setval('$ccl_weak_names', Ws), ccl_pack_pass(Tokens0, Tokens1p), ccl_dst_pass(Tokens1p, DOuter, Tokens1), ccl_ctext_now(Q0), ccl_cdep_scan(Tokens1), phrase(ccl_externals(Env, Items0), Tokens1, Rest), nb_setval('$ccl_dst', DOuter), ccl_unhole_items(Q0, Items0, Items1a), ccl_weak_orphans(Items1a, Items1),   % GCC's #pragma pack, its marks put after the keys (1.6.82)
     ccl_unit_tail(Items1, Items), nb_setval('$ccl_gnu_folds', GOuter).
+%% THE WORDS THAT ARE NAMES AT THE LEVEL OR BY A FLAG (1.6.214; [diff.cpp17.lex], clang's keyword table): below C++20 `concept',
+%% `requires', `co_await', `co_yield', `co_return', `consteval', `constinit' and `char8_t' are identifiers -- the coroutines' three
+%% keywords under -fcoroutines, char8_t under -fchar8_t and none under C++20's -fno-char8_t --, and both lexers have one table for
+%% every level: `int concept = 1;' in C++17 was a syntax error. And `$' is no letter under -fno-dollars-in-identifiers, whose flag
+%% was ignored: a name that holds one ends there. The program's own text is asked, a library header's never
+ccl_level_toks(Ts0, Ts) :- ccl_fopt(dollars, no), ccl_prog_text, !, ccl_dollar_toks(Ts0, Ts1), ccl_level_kws(Ts1, Ts).
+ccl_level_toks(Ts0, Ts) :- ccl_level_kws(Ts0, Ts).
+ccl_level_kws(Ts0, Ts) :- ccl_lang(cpp), ccl_level_names(Ks), Ks = [_|_], ccl_prog_text, ccl_level_any(Ts0, Ks), !, ccl_level_walk(Ts0, Ks, Ts).
+ccl_level_kws(Ts, Ts).
+ccl_level_names(Ks) :- ( ccl_std_at_least(20) -> K1 = [] ; ccl_fopt(coro, yes) -> K1 = [concept, requires, consteval, constinit] ; K1 = [concept, requires, co_await, co_yield, co_return, consteval, constinit] ),
+    ( ccl_char8 -> Ks = K1 ; Ks = [char8_t|K1] ).
+ccl_level_any([tok(kw, K, _)|_], Ks) :- memberchk(K, Ks), !.
+ccl_level_any([_|Ts], Ks) :- ccl_level_any(Ts, Ks).
+ccl_level_walk([], _, []).
+ccl_level_walk([tok(kw, K, L)|Ts0], Ks, [tok(id, K, L)|Ts]) :- memberchk(K, Ks), !, ccl_level_walk(Ts0, Ks, Ts).
+ccl_level_walk([T|Ts0], Ks, [T|Ts]) :- ccl_level_walk(Ts0, Ks, Ts).
+ccl_dollar_toks([], []).
+ccl_dollar_toks([tok(id, N, L)|Ts0], Ts) :- atom(N), sub_atom(N, B, 1, A, '$'), !, sub_atom(N, 0, B, _, N1), sub_atom(N, _, A, 0, N2), ( B > 0 -> Ts = [tok(id, N1, L), tok(p, '$', L)|Ts1] ; Ts = [tok(p, '$', L)|Ts1] ),
+    ( A > 0 -> ccl_dollar_toks([tok(id, N2, L)|Ts0], Ts1) ; ccl_dollar_toks(Ts0, Ts1) ).
+ccl_dollar_toks([T|Ts0], [T|Ts]) :- ccl_dollar_toks(Ts0, Ts).
 %% a unit's notes after its items: the bounds that fold and are no constant expression (1.6.183, ccl_fold_notes/2), and the macros' expansions
 ccl_unit_tail(Items1, Items) :-
     ( nb_current('$ccl_gnu_folds', Gs0) -> true ; Gs0 = [] ),
@@ -3305,8 +3326,11 @@ ccl_ovl_variadic(V) :- ( V == true -> true ; nonvar(V), V = q(W, _), W == true )
 %% function's external definition after it is the one that a call calls -- `extern inline __attribute__((gnu_inline)) int
 %% k(int x) { return x + 1; }' and `int k(int x) { return x + 2; }' print 3 by clang, and were `redefinition of 'k''. The item
 %% is the function's declaration; with no definition after it a call names the external symbol, as clang's call does at -O0
+%% -fgnu89-inline GIVES EVERY INLINE FUNCTION THAT MEANING (1.6.214; clang's LangOptions::GNUInline): `extern inline' is the body for
+%% inlining alone and `inline' the unit's external definition, C99's the other way round; the flag was taken and its symbols were C99's
+ccl_gnu_inline_item(_, function(L, inline, Ret, N, Ps, V, Body), function(L, none, Ret, N, Ps, V, Body)) :- ccl_lang(c), ccl_fopt(inline, gnu89), Body \== none, atom(N), !.
 ccl_gnu_inline_item(Base, function(L, extern, Ret, N, Ps, V, Body), declaration(L, extern, Base, [var(N, fn(Ret, Ps, V), none)])) :-
-    ccl_lang(c), Body \== none, atom(N), b_getval('$ccl_gnu_inline', yes), nb_current('$ccl_file_sto_words', Ws), memberchk(inline, Ws), !.
+    ccl_lang(c), Body \== none, atom(N), ( ccl_fopt(inline, gnu89) -> true ; b_getval('$ccl_gnu_inline', yes) ), nb_current('$ccl_file_sto_words', Ws), memberchk(inline, Ws), !.
 ccl_gnu_inline_item(_, I, I) :- I = function(L, extern, _, N, _, _, Body), ccl_lang(c), Body \== none, atom(N), nb_current('$ccl_file_sto_words', Ws),
     memberchk(inline, Ws), !, ccl_here(F, _), ( nb_current('$ccl_ext_inlines', Ns) -> true ; Ns = [] ), nb_setval('$ccl_ext_inlines', [N-F-L|Ns]).   % C99's external inline definition: its note for the walk's words (1.6.41, ccl_redef_name/6)
 ccl_gnu_inline_item(_, I0, I) :- ccl_lang(c), b_getval('$ccl_gnu_inline', yes), nb_current('$ccl_gnu_inline_at', at(GL)), ( nb_current('$ccl_file_sto_words', Ws) -> true ; Ws = [] ), \+ memberchk(inline, Ws), ccl_ginl_mark(I0, GL, I), !.   % ... AND ON A FUNCTION THAT IS NOT INLINE IT IS IGNORED (1.6.125; clang's -Wignored-attributes): the result's qualifier gattr(ignored(gnu_inline, Line)), which the lowering says at the attribute's line (ir_attr_ignored/1)
@@ -4767,7 +4791,7 @@ ccl_typeof_type(X) :- \+ ( X = base(_, [typedef(N)]), atom(N), \+ ccl_typedef_of
 %% a GNU mode (gnu17, gnu++20, no -std), a name of the program's under -std=c17 and -std=c++20; `typeof_unqual' C23's
 %% alone; `__typeof__' and `__typeof' always. Both were keywords everywhere, and `int typeof = 1;' was refused
 ccl_typeof_word(W) :- memberchk(W, ['__typeof__', '__typeof', '__typeof_unqual__', '__typeof_unqual']), !.   % GNU's spelling of typeof_unqual at every level, as clang reads it (1.6.84): `__typeof_unqual__(c) m;' under -std=c17 was a syntax error
-ccl_typeof_word(typeof) :- !, ( ccl_c23_ -> true ; \+ nb_current('$ccl_iso', yes) ).
+ccl_typeof_word(typeof) :- !, ( ccl_c23_ -> true ; ccl_gnu_kw ).
 ccl_typeof_word(typeof_unqual) :- ccl_c23_.
 
 %% GNU's __attribute__((...)), __extension__ and friends: read and dropped,
@@ -4794,7 +4818,10 @@ ccl_attr_word(asm) :- ccl_asm_keyword.
 %% `asm' IS GNU'S KEYWORD IN C AND C++'S IN EVERY MODE (0.214), `__asm__' as clang reads it: `int f(void) asm("g");' is the
 %% label under -std=gnu17, no -std and -std=c++20; under -std=c17 and -std=c23 `asm' is a name of the program's. It was a
 %% name everywhere, and the label a syntax error
-ccl_asm_keyword :- ( ccl_lang(cpp) -> true ; \+ nb_current('$ccl_iso', yes) ).
+ccl_asm_keyword :- ( ccl_lang(cpp) -> true ; ccl_gnu_kw ).
+%% `asm' and `typeof' are C's keywords in a GNU mode, or where -fgnu-keywords or -fasm asks them, and none under -fno-gnu-keywords and
+%% -fno-asm (1.6.214; clang's LangOptions::GNUKeywords); the flags were taken and ignored
+ccl_gnu_kw :- ( ccl_fopt(gnukw, V) -> V == yes ; \+ nb_current('$ccl_iso', yes) ).
 %% GNU'S INLINE ASSEMBLY (0.215; GCC's manual, How to Use Inline Assembly Language in C Code; C17 J.5.10, C++'s
 %% asm-declaration [dcl.asm]), read as clang reads it: at file scope `asm ( string ) ;' is the module's, gnu_asm_file(L,
 %% Text); in a block `asm [volatile] [inline] [goto] ( template [: outputs [: inputs [: clobbers [: labels]]]] ) ;' a
@@ -5205,9 +5232,10 @@ ccl_add_layout_q(_, T, T).
 %% A PACKED ENUM (GCC's, which clang reads): its values' smallest integer type -- unsigned char for 0 to 255, signed char for -128
 %% to 127, then the shorts --, as the enum's underlying type marked `packed_enum', so that no C23 rule takes it for a fixed one
 %% (its enumerators stay ints, ccl_enum_typed/2). An enum whose values need an int keeps its natural layout, and one whose
-%% values do not fold here is left as it was
+%% values do not fold here is left as it was. -fshort-enums packs each enum of the build, a library header's too (1.6.214; clang's
+%% LangOptions::ShortEnums): it was taken and ignored, `enum { A, B }' four bytes where clang's is one
 ccl_packed_enum(H, Tl, B0, Es, B) :- ccl_packed_enum_(H, Tl, B0, Es, B1), ccl_aligned_enum(H, Tl, B1, B).
-ccl_packed_enum_(H, Tl, none, Es, B) :- ( memberchk(packed(_), H) ; memberchk(packed(_), Tl) ), ccl_enum_values(Es, 0, [], Vs), Vs \== [], !,
+ccl_packed_enum_(H, Tl, none, Es, B) :- ( memberchk(packed(_), H) ; memberchk(packed(_), Tl) ; ccl_fopt(enums, short) ), ccl_enum_values(Es, 0, [], Vs), Vs \== [], !,
     min_list(Vs, Min), max_list(Vs, Max), ccl_packed_enum_type(Min, Max, S), ( S == [int] -> B = none ; B = base([packed_enum], S) ).
 ccl_packed_enum_(_, _, B, _, B).
 %% GCC'S `aligned' ON AN ENUM (0.205): the type's alignment raised, its size and its values' type as they were, as clang lays it --
@@ -6253,6 +6281,7 @@ ccl_gattr_word(alias, alias).   ccl_gattr_word('__alias__', alias).   ccl_gattr_
 ccl_gattr_word(ifunc, ifunc).   ccl_gattr_word('__ifunc__', ifunc).   ccl_gattr_word(weakref, weakref).   ccl_gattr_word('__weakref__', weakref).
 ccl_gattr_word(visibility, visibility).   ccl_gattr_word('__visibility__', visibility).   ccl_gattr_word(tls_model, tls_model).   ccl_gattr_word('__tls_model__', tls_model).
 ccl_sym_word(naked, naked).   ccl_sym_word('__naked__', naked).   ccl_sym_word(weakref, weakref).   ccl_sym_word('__weakref__', weakref).
+ccl_sym_word(W, K) :- memberchk(W-K, [no_instrument_function-no_instrument_function, '__no_instrument_function__'-no_instrument_function, no_stack_protector-no_stack_protector, '__no_stack_protector__'-no_stack_protector]).   % what -finstrument-functions and -fstack-protector leave alone (1.6.214, ir_instrumented/5, ir_fn_flag_attrs/4)
 ccl_sym_word(overloadable, overloadable).   ccl_sym_word('__overloadable__', overloadable).
 ccl_sym_word(internal_linkage, internal_linkage).   ccl_sym_word('__internal_linkage__', internal_linkage).
 %% GCC'S `nothrow' ON A FUNCTION IN C++ (1.6.196; GCC's manual, the common function attributes; clang's canThrow): the function's
@@ -7941,6 +7970,7 @@ ccl_primary_(K, S0, X)           --> { ccl_string_kind(K) }, !, [_], ccl_strings
 ccl_primary_(chr, C, chr(V))     --> !, [_], { ccl_plain_chr_value(C, V) }.
 ccl_primary_(u8chr, _, _)        --> { \+ ccl_lang(cpp), \+ ccl_c_at_least(23) }, !, [tok(_, _, L)], { ccl_far(L), ccl_refuse(['use of undeclared identifier \'u8\'']) }.   % BELOW C23 NO u8 CHARACTER (1.6.85), clang's words: `u8' a name of nothing before the literal; it was C23's unsigned char
 ccl_primary_(u8chr, C, X)        --> !, [_], { ccl_u8chr_node(C, X) }.
+ccl_primary_(wchr, C, u16chr(C))  --> { ccl_wide_short }, !, [_].
 ccl_primary_(wchr, C0, wchr(C))   --> !, [_], { ccl_wchr_value(C0, C) }.
 ccl_primary_(u16chr, C, u16chr(C)) --> !, [_].
 ccl_primary_(u32chr, C, u32chr(C)) --> !, [_].
@@ -8284,11 +8314,18 @@ ccl_kind_join(K, str, K).
 %% a u8 string is char8_t's at C23 and C++20, a plain one before (C 6.4.5/6, [lex.string]/6): `u8str(S)' only where it is
 %% another type
 ccl_string_node(u8str, S, X) :- !, ( ccl_u8_typed -> X = u8str(S) ; X = str(S) ).
+ccl_string_node(wstr, S, u16str(S)) :- ccl_wide_short, !.
 ccl_string_node(K, S, X) :- X =.. [K, S].
-ccl_u8_typed :- ( ccl_lang(cpp) -> ccl_std_at_least(20) ; ccl_c_at_least(23) ).
+%% C'S WIDE LITERALS UNDER -fshort-wchar (1.6.214; clang's LangOptions::ShortWChar, __WCHAR_TYPE__ `unsigned short'): UTF-16 units of
+%% an unsigned short, as `u"..."' and `u'x'' are; they were four bytes each, `L"ab"' twelve where clang's is six
+ccl_wide_short :- \+ ccl_lang(cpp), ccl_fopt(wchar, short).
+ccl_u8_typed :- ( ccl_lang(cpp) -> ccl_char8 ; ccl_c_at_least(23) ).
+%% C++20'S char8_t, or by -fchar8_t below it and none under -fno-char8_t (1.6.214; clang's LangOptions::Char8): `const char *p = u8"a"'
+%% under -std=c++20 -fno-char8_t is right, and was refused
+ccl_char8 :- ( ccl_fopt(char8, V) -> V == yes ; ccl_std_at_least(20) ).
 %% a u8 character: C++20's char8_t, C23's unsigned char, C++17's char ([lex.ccon]/3, C 6.4.4.5/12), a cast of the char as
 %% `1.5f' is a float's (C17 has none, and reads one as C++17 does)
-ccl_u8chr_node(C, cast(base([], [char8_t]), chr(C))) :- ccl_lang(cpp), ccl_std_at_least(20), !.
+ccl_u8chr_node(C, cast(base([], [char8_t]), chr(C))) :- ccl_lang(cpp), ccl_char8, !.
 ccl_u8chr_node(C, cast(base([], [unsigned, char]), chr(C))) :- ccl_lang(c), ccl_c_at_least(23), !.
 ccl_u8chr_node(C, chr(V)) :- ccl_plain_chr_value(C, V).
 %% A PLAIN CHARACTER LITERAL'S VALUE PAST 127 IS A CHAR'S (C 6.4.4.4/10, [lex.ccon]/2; 0.196): the value of a char holding it,

@@ -167,6 +167,7 @@ dr_setup(Options, Flags) :-
     findall(D, member(quote_include(D), Options), QDs), nb_setval('$ccl_quote_dirs', QDs), findall(D, member(after_include(D), Options), ADs), nb_setval('$ccl_after_dirs', ADs),   % -iquote's and -idirafter's (1.6.103, ccl_resolve_include/3, ccl_include_path/1)
     ( memberchk(opt(O), Options) -> Flags0 = [O] ; Flags0 = ['-O0'] ), Flags0 = [OL], nb_setval('$ccl_opt', OL),   % -O's level, which the preprocessor's `__OPTIMIZE__' reads (1.6.161, pp_opt_table/1)
     ( nb_current('$dr_eff_target', Tg1), Tg1 \== none -> dr_llvm_triple(Tg1, Tg2), atom_concat('--target=', Tg2, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
+    dr_fflags(Options),   % the -f flags that change the build (1.6.214, ccl_fopt/2), before a header's key is asked
     dr_cpu_flags(Options, CFs), append(Flags00, CFs, Flags),   % ... and its CPU and features (1.6.46, 1.6.48), below
     dr_cpu_table(Options),   % ... and the CPU's macros (1.6.161, pp_cpu_table/3)
     ( memberchk(verbose, Options) -> nb_setval('$dr_verbose', yes) ; nb_setval('$dr_verbose', no) ),
@@ -178,6 +179,7 @@ dr_setup(Options, Flags) :-
     findall(W, member(wopt(W), Options), WOs), ( WOs == [] -> WAs = [], WUs = [] ; ensure_loaded(library(ccl_wgroups)), dr_wflags(WOs, WAs, WUs) ),   % the -W flags in their order (1.6.119, 1.6.120, dr_warn_state/2)
     nb_setval('$dr_wacts', WAs), nb_setval('$dr_wunknown', WUs), nb_setval('$dr_chain_owed', none), nb_setval('$dr_werrors', 0),
     forall(member(c_as_cpp(_), Options), dr_driver_warn(deprecated, ['treating \'c\' input as \'c++\' when in C++ mode, this behavior is deprecated'])),   % A .c INPUT OF cicilang++ (1.6.186): clang++'s driver word, an input each; -x c++ before it says none
+    dr_opt_words(Options),
     dr_deploy_say(Options),   % the words of a Darwin version's flags (1.6.174, dr_deploy_target/2), after the -W flags are read
     dr_cpu_other_flags(Options),   % an x86-64 feature flag on another architecture's target (1.6.166), after the -W flags are read
     dr_rtlib_flags(Options),   % the runtime library (1.6.185)
@@ -278,6 +280,11 @@ dr_sdk_target_text(T, K, Sim, TT) :- atomic_list_concat([A0|_], '-', T), ( A0 ==
         append(Ns, [0, 0, 0], [Mj, Mn, Sb|_]), W = K ),
     ( Sim == yes -> E = '-simulator' ; Sim == macabi -> E = '-macabi' ; E = '' ),
     atomic_list_concat([A, '-', Vd, '-', W, Mj, '.', Mn, '.', Sb, E], TT).
+%% the words of an old -O spelling (1.6.214; clang's driver and its cc1's): -Ofast is -O3 -ffast-math, -O4 -O3, -ON past it -O3
+dr_opt_words(Options) :- forall(member(optword(W), Options), dr_opt_word(W)).
+dr_opt_word(ofast) :- !, dr_driver_warn('deprecated-ofast', ['argument \'-Ofast\' is deprecated; use \'-O3\' to enable only conforming optimizations, or consult the documentation for the same behavior']).
+dr_opt_word(o4) :- !, dr_driver_warn(deprecated, ['-O4 is equivalent to -O3']).
+dr_opt_word(O) :- ( nb_current('$dr_no_warnings', yes) -> true ; write('warning: optimization level \''), write(O), write('\' is not supported; using \'-O3\' instead'), nl ).
 dr_driver_warn(G, Parts) :- ( nb_current('$dr_no_warnings', yes) ; dr_warn_state(G, off) ), !.
 dr_driver_warn(G, Parts) :- atomic_list_concat([' [-W', G, ']'], Fl), dr_warn_level(Fl, K, Fl1), write('cicilang: '), write(K), write(': '), forall(member(X, Parts), write(X)), write(Fl1), nl.
 dr_ignored_line(A, O) :- dr_warn_level(' [-Woption-ignored]', K, Fl1), write('cicilang: '), write(K), write(': '''), write(A), write(''' does not support '''), write(O), write('''; flag ignored'), write(Fl1), nl.
@@ -291,6 +298,39 @@ dr_cpu_other_flags(Options) :- \+ dr_cpu_x86, findall(X, member(cpu(X), Options)
     forall(( member(X, Xs), catch(ccl_cpu_flag_other(x86_64, X, Fate), _, fail) ), dr_cpu_other_say(Fate, X, T)).
 dr_cpu_other_flags(Options) :- dr_cpu_x86, memberchk(cpu('-mno-fmv'), Options), !, forall(member(cpu('-mno-fmv'), Options), dr_cpu_other_say(unused, '-mno-fmv', none)).   % ... AND aarch64's -mno-fmv ON AN x86-64 TARGET (1.6.183): `argument unused during compilation', as clang
 dr_cpu_other_flags(_).
+%% THE FLAGS THAT CHANGE WHAT CLANG BUILDS (1.6.214; library/ccl_fflags.pl, loaded at a run's first -f, -m or such flag): the command's in
+%% their order, `flags([...])', give the build's settings ('$ccl_fopts', ccl_fopt/2). A flag that is refused is refused by name; one that
+%% neither the table nor clang's own list (library/ccl_flags.pl) holds is clang's `unknown argument: '-fxyzzy'', with the name that is
+%% one letter from it, `; did you mean '-fwrapv'?'; a value that its flag does not take is `unsupported argument'; and one of another
+%% machine's `unsupported option'. Every -f flag was accepted, a misspelled one among them, and none but a few did a thing
+dr_fflags(Options) :- memberchk(flags(Fs), Options), Fs \== [], catch(ensure_loaded(library(ccl_fflags)), _, fail), !,
+    ccl_fflags_read(Fs, Ss), nb_setval('$ccl_fopts', Ss), nb_setval('$ccl_fmacs', none), dr_fflag_words(Fs).
+dr_fflags(_) :- nb_setval('$ccl_fopts', []), nb_setval('$ccl_fmacs', none).
+dr_fflag_words([]).
+dr_fflag_words([F|Fs]) :- ( dr_fflag_word(F) -> true ; true ), dr_fflag_words(Fs).
+dr_fflag_word(F) :- ccl_fflag_refused(F, W), !, dr_report(cicilang, error(flag_not_done(F, W), cicilang)).
+dr_fflag_word(F) :- sub_atom(F, 0, 2, _, '-m'), \+ dr_x86_flag(F, _), catch(ensure_loaded(library(ccl_flags)), _, fail), dr_flag_known(F, N, Form), Form \== sep, dr_flag_foreign(F, N), !.
+dr_fflag_word(F) :- ccl_fflag_settings(F, _), !.
+dr_fflag_word(F) :- ccl_fflag_plain(F), !.
+dr_fflag_word(F) :- ccl_fflag_val(P, _, _), atom_concat(P, V, F), !, dr_report(cicilang, error(unsupported_argument(V, P), cicilang)).
+dr_fflag_word(F) :- sub_atom(F, 0, 2, _, '-m'), dr_cpu_x86, dr_x86_flag(F, _), !.
+dr_fflag_word(F) :- catch(ensure_loaded(library(ccl_flags)), _, fail), dr_flag_known(F, _, _), !.
+dr_fflag_word(F) :- ( dr_flag_near(F, N) -> true ; N = none ), dr_report(cicilang, error(unknown_flag(F, N), cicilang)).
+%% ... a -m flag of another machine's
+dr_flag_foreign(F, N) :- catch(ccl_flag_not_for(N, Ss), _, fail), dr_flag_system(S), memberchk(S, Ss), !, ( dr_flag_said(F) -> true ; dr_cpu_triple(T), dr_report(cicilang, error(unsupported_option(N, T), cicilang)) ).
+%% a flag of clang's by its name, or by the start of one that takes its value in the same word
+dr_flag_known(F, F, Form) :- catch(ccl_clang_flag(F, Fms), _, fail), !, ( memberchk(flag, Fms) -> Form = flag ; Form = sep ).
+dr_flag_known(F, N, joined) :- atom_length(F, L), K0 is L - 1, dr_flag_prefix(F, K0, N).
+dr_flag_prefix(F, K, N) :- K >= 2, ( sub_atom(F, 0, K, _, P), catch(ccl_clang_flag(P, Fms), _, fail), memberchk(joined, Fms) -> N = P ; K1 is K - 1, dr_flag_prefix(F, K1, N) ).
+dr_flag_system(S) :- ( nb_current('$ccl_target', target(A, O, _)) -> true ; ccl_host_arch(A), ccl_host_os(O) ), atomic_list_concat([A, '_', O], S).
+%% ... said already by the words of its own kind: a feature flag of the other machine, a Darwin version's, -moutline-atomics
+dr_flag_said(F) :- ( catch(ccl_cpu_flag_other(x86_64, F, _), _, fail) ; dr_vmin_kind(P, _, _), atom_concat(P, _, F) ; atom_concat('-mtargetos=', _, F) ; memberchk(F, ['-mno-fmv', '-moutline-atomics', '-mno-outline-atomics']) ), !.
+%% the name of clang's one edit away (its OptTable::findNearest), the first in the list
+dr_flag_near(F, N) :- atom_codes(F, Fc), length(Fc, L), catch(ccl_clang_flag(N, Fms), _, fail), ( memberchk(flag, Fms) ; memberchk(sep, Fms) ), atom_length(N, Ln), D is Ln - L, D >= -1, D =< 1, atom_codes(N, Nc), dr_edit_one(Fc, Nc), !.
+dr_edit_one([C|A], [C|B]) :- !, dr_edit_one(A, B).
+dr_edit_one([_|A], [_|A]) :- !.
+dr_edit_one([_|A], A) :- !.
+dr_edit_one(A, [_|A]).
 %% THE RUNTIME LIBRARY (1.6.185; clang's -rtlib= and its ToolChain::GetRuntimeLibType): libgcc, compiler-rt or platform, the last
 %% the build's. aarch64 reads it at compile time, for its multiversioning line (pp_fmv/0): another name is `invalid runtime library
 %% name in argument '-rtlib=foo'', libgcc on a Darwin target `unsupported runtime library 'libgcc' for platform 'darwin''; x86-64
@@ -2637,6 +2677,9 @@ dr_diag(F, tos_with(A, B), _) :- !, dr_error(F, 0, ['cannot specify \'', A, '\' 
 dr_diag(F, tos_os(O, A), _) :- !, dr_error(F, 0, ['invalid OS value \'', O, '\' in \'', A, '\'']).
 dr_diag(F, env_conflict(A, B), _) :- !, dr_error(F, 0, ['conflicting deployment targets, both \'', A, '\' and \'', B, '\' are present in environment']).
 dr_diag(F, vmin_missing(A), _) :- !, dr_error(F, 0, ['missing version number in \'', A, '\'']).
+dr_diag(F, flag_not_done(O, W), _) :- !, dr_error(F, 0, ['not lowered yet: ', O, ', ', W]).   % a flag that changes the program and is not done (1.6.214, dr_fflag_words/1)
+dr_diag(F, unknown_flag(O, none), _) :- !, dr_error(F, 0, ['unknown argument: \'', O, '\'']).
+dr_diag(F, unknown_flag(O, N), _) :- !, dr_error(F, 0, ['unknown argument \'', O, '\'; did you mean \'', N, '\'?']).
 dr_diag(F, unsupported_option(O, T), _) :- !, dr_error(F, 0, ['unsupported option \'', O, '\' for target \'', T, '\'']).
 dr_diag(F, invalid_arch(A), _) :- !, dr_error(F, 0, ['invalid arch name \'-arch ', A, '\'']).   % -arch (1.6.186, dr_arch_opts/2)
 dr_diag(F, arch_not_lowered(A), _) :- !, dr_error(F, 0, ['not lowered yet: -arch ', A, ', a 32-bit architecture']).

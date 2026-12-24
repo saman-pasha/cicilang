@@ -1559,6 +1559,11 @@ cpp_il_written_(X) :- atom(X), '$cpp_inst'(X, inst(initializer_list, _)), !.
 %% a local static's guard, the Itanium ABI's (`$guard.N', a static of its own; `__cxa_guard_acquire' answers non-zero once,
 %% `__cxa_guard_release' marks it done), and its destructor's registration with `__cxa_atexit' (the destructor itself the
 %% callback, the object its argument, a null DSO handle), for both roads of a local static of class type (0.112, 0.192)
+%% ... AND UNDER -fno-threadsafe-statics THE GUARD IS READ AND SET BY THE FUNCTION ITSELF (1.6.214; clang's
+%% LangOptions::ThreadsafeStatics): no call of the run time's, set after the object is made; the flag was taken and the calls stayed,
+%% so a program with no C++ run time met them at the link
+cpp_static_guard(L, N, G, GT, not(id(G)), expr(L, assign('=', id(G), int(1)))) :- ccl_fopt(safestatics, no), !,
+    atom_concat('$guard.', N, G), GT = base([], [long]), ccl_declare(G, GT).
 cpp_static_guard(L, N, G, GT, call(id('__cxa_guard_acquire'), [addr(id(G))]), expr(L, call(id('__cxa_guard_release'), [addr(id(G))]))) :-
     atom_concat('$guard.', N, G), GT = base([], [long]), ccl_declare(G, GT),
     cpp_math_declared('__cxa_guard_acquire', base([], [int]), [param(ptr([], GT), g)]),
@@ -1586,6 +1591,7 @@ cpp_cxa_atexit(L, N, DName, expr(L, call(id('__cxa_atexit'), [cast(FT, id(DName)
 %% AN INITIALIZATION THAT THROWS IS NOT COMPLETE, AND THE NEXT PASS TRIES AGAIN ([stmt.dcl]/4; 0.201): the guard aborted by a
 %% cleanup that only the unwinding runs (eh_cleanup), `__cxa_guard_abort', which the Itanium ABI has for it -- left acquired,
 %% the next call of the function met libc++abi's `recursive initialization' and aborted
+cpp_guard_abort(_, _, _, block([])) :- ccl_fopt(safestatics, no), !.
 cpp_guard_abort(L, G, GT, eh_cleanup(L, block([expr(L, call(id('__cxa_guard_abort'), [addr(id(G))]))]))) :-
     cpp_math_declared('__cxa_guard_abort', base([], [void]), [param(ptr([], GT), g)]).
 cpp_thread_local_q(T) :- compound(T), T = base(Q, _), memberchk(thread_local, Q).
