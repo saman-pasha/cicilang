@@ -4301,13 +4301,13 @@ ck_args_([A|As], Callee, I, St0, St) :-
     ck_hand_drop(A, Callee, I, call(Callee, [A|As]), St0),   % a drop by hand: of an object that its scope drops, or of a moved one (0.262)
     (   ck_dying_param(Callee, I), ck_arg_base(A, K), ck_own_under(St1, K, Fs), Fs \== []                % a destructor ran: the object's own fields are gone
     ->  ck_set_all(St1, Fs, moved, St1m), ck_dangle_all(St1m, Fs, St1d)
-    ;   ck_fresh_param(Callee, I), ck_arg_base(A, K), ck_own_under(St1, K, Fs), Fs \== []               % a constructor ran: the object's own fields are live (or null, as good)
-    ->  ck_set_all(St1, Fs, live, St1d)
     ;   St1d = St1 ),
+    ( ck_fresh_param(Callee, I), ck_arg_base(A, FK), ck_own_under(St1, FK, Fresh) -> true ; Fresh = [] ),
     ( ck_arg_dropped(A, Callee, I, D) -> ck_dropped_name(D, DN), ck_fail(dropped_memory, DN, call(Callee, [A|As])) ; true ),   % new memory for a plain parameter of the program's own function (1.6.127)
     ck_dropped_arg(A, Callee, I, call(Callee, [A|As]), St1d, St1e),
     ( ck_this_handed_unset(A, Callee, I, St1e, F) -> ck_fail(owner_unset, F, call(Callee, [A|As])) ; true ),
-    I1 is I + 1, ck_args_(As, Callee, I1, St1e, St).
+    I1 is I + 1, ck_args_(As, Callee, I1, St1e, St1f),
+    ( Fresh == [] -> St = St1f ; ck_set_all(St1f, Fresh, live, St) ).   % a constructor ran: the object's own fields are live (or null, as good) -- after every argument of the call (1.6.214): `rec t(mk());' over a class that holds an instance was `owner live where a call may throw: 't.v.data' in call(mk)'
 %% A POINTER WHOSE ADDRESS AN ALLOCATING FUNCTION TAKES HOLDS NEW MEMORY AFTER THE CALL (1.6.128; the record of 0.299). THE C
 %% LIBRARY'S (ck_out_alloc/3; POSIX: asprintf and vasprintf store the string that they allocate in *strp, posix_memalign
 %% its block in *memptr, getline and getdelim a buffer that they allocate or grow in *lineptr, which the program frees
