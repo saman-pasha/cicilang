@@ -2067,8 +2067,6 @@ dr_syn_decl_begins(tok(id, W, _)) :- dr_syn_type_name(W).
 dr_syn_fn_back :- b_getval('$dr_syn_at', [V|R]), dr_syn_before([V|R], Rs), dr_syn_over_paren(Rs, 0, [tok(id, N, _)|_]), \+ dr_syn_attr_name(N), !.
 %% the walk stands at the `)' of a call: a name or a closed bracket before its `('
 dr_syn_call_back :- b_getval('$dr_syn_at', [V|R]), dr_syn_before([V|R], Rs), dr_syn_over_paren(Rs, 0, [T|_]), ( T = tok(id, _, _) ; T = tok(p, C, _), memberchk(C, [')', ']']) ), !.
-%% ... C++'s `f(a) {' in a block: the call is its whole statement (1.6.214)
-dr_syn_call_whole :- b_getval('$dr_syn_at', At), dr_syn_before(At, Rs), dr_syn_over_paren(Rs, 0, [tok(id, _, _)|R]), ( R = [] -> true ; R = [tok(p, X, _)|_], memberchk(X, [';', '{', '}']) ), !.
 dr_syn_over_paren([T|Rs], D, R) :- ( T = tok(p, ')', _) -> D1 is D + 1, dr_syn_over_paren(Rs, D1, R) ; T = tok(p, '(', _) -> ( D =:= 0 -> R = Rs ; D1 is D - 1, dr_syn_over_paren(Rs, D1, R) ) ; dr_syn_over_paren(Rs, D, R) ).
 %% the walk stands at the `)' of a group of values, no type's words in it, `(a > b) {'
 dr_syn_group_back :- b_getval('$dr_syn_at', [V|R]), dr_syn_before([V|R], Rs), dr_syn_open_back(Rs, 0, none, F), ( F = tok(kw, W, _) -> \+ dr_syn_type_word(W), \+ memberchk(W, [struct, union, enum, const, volatile]) ; F = tok(id, W, _) -> \+ dr_syn_type_name(W) ; F \== none ).
@@ -2076,7 +2074,7 @@ dr_syn_group_back :- b_getval('$dr_syn_at', [V|R]), dr_syn_before([V|R], Rs), dr
 dr_syn_ends_there('::', _, _) :- !, \+ ccl_lang(cpp).
 dr_syn_ends_there('...', _, H) :- !, \+ ccl_lang(cpp), \+ H = [tok(kw, case, _)|_].
 dr_syn_ends_there(C, _, _) :- memberchk(C, [')', ']', '!', '~', '}']), !.
-dr_syn_ends_there('{', V, H) :- !, H = [H0|H1], ( \+ ccl_lang(cpp) -> true ; V = tok(p, ')', _), H0 = tok(id, W0, _), H1 = [tok(p, '(', _)|_], \+ dr_syn_type_name(W0), dr_syn_call_whole ), \+ H0 = tok(id, defer, _), \+ dr_syn_decl_head(H), \+ H0 = tok(kw, _, _), ( V = tok(p, ')', _) -> dr_syn_group_back ; true ).
+dr_syn_ends_there('{', V, H) :- !, H = [H0|H1], ( \+ ccl_lang(cpp) -> true ; V = tok(p, ')', _), H0 = tok(id, W0, _), H1 = [tok(p, '(', _)|_], \+ dr_syn_type_name(W0) ), \+ H0 = tok(id, defer, _), \+ dr_syn_decl_head(H), \+ H0 = tok(kw, _, _), ( V = tok(p, ')', _) -> dr_syn_group_back ; true ).
 dr_syn_ends_there(':', _, H) :- H = [H0|H1], \+ H0 = tok(kw, case, _), \+ ( H0 = tok(id, W, _), dr_syn_attr_name(W) ), \+ ( H0 = tok(id, _, _), H1 = [tok(p, ',', _)|_] ), \+ dr_syn_open_choice(_).   % (a label's attributes, a pattern's `{ a, y: b } := p', 1.6.214)
 %% A BLOCK'S STATEMENT THAT A NAME AND A LITERAL BEGIN (1.6.101): `x 2;' alone on its line was `syntax error: could not read this
 %% item', the head before the first value empty; it is clang's `expected ';' after expression', and a type's name before a
