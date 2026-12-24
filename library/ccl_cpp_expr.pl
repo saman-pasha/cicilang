@@ -710,6 +710,7 @@ cpp_int_ptr_term(assigning, voidfn, _, TA, _, TB, assign_void_fn(SA, SB)) :- !, 
 cpp_int_ptr_term(assigning, ptr, Dir, TA, B, TB, W) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB),
     ( Dir == int_ptr, cpp_lvalue(B), catch(ccl_type_canon(ptr([], TB), K1), _, fail), catch(ccl_type_canon(TA, K2), _, fail), K1 == K2 -> W = int_conversion_amp(Dir, assigning, SB, SA) ; W = int_conversion(Dir, assigning, SB, SA) ).
 cpp_int_ptr_term(assigning, other, _, TA, _, TB, incompatible_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0 ; ir_type_aka(TB, SB) ).
+cpp_int_ptr_term(assigning, K, _, TA, _, TB, incompatible_assign(SA, SB)) :- ( K == quals ; K == ptrptr ), ccl_resolve_type(TB, arr(_, _)), !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % an array's (1.6.214): `from incompatible type 'const int[2]''
 cpp_int_ptr_term(assigning, ptrptr, _, TA, _, TB, incompatible_ptr_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `incompatible pointer types assigning to 'int *' from 'char *'' (1.6.28)
 cpp_int_ptr_term(assigning, quals, _, TA, _, TB, assign_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'int *' from 'const int *' discards qualifiers' (1.6.64)
 cpp_int_ptr_term(assigning, nested, _, TA, _, TB, assign_nested_discards(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `... from 'int **' discards qualifiers in nested pointer types' (1.6.64)
@@ -730,7 +731,7 @@ cpp_src_type_text(B, TB, S) :- TB = base([], [typedef(T)]), atom(T), ( B == int(
 cpp_src_type_text(_, TB, S) :- ir_type_aka(TB, S).
 %% ... a string literal's type is its array's, `const char[4]', where the inference answers the pointer it becomes
 cpp_int_ptr_source_type(str(Cs), arr(int(N), base([const], [char]))) :- is_list(Cs), !, length(Cs, K), N is K + 1.
-cpp_int_ptr_source_type(B, T) :- catch(ccl_type_of(B, T), _, fail).
+cpp_int_ptr_source_type(B, T) :- catch(cpp_exact_type(B, T), _, fail).   % a member of a const object is const (1.6.214): `int *q = &r.z;' over a `const C &r' built
 %% ... two pointees of one shape and one type, their qualifiers aside: a nested level's qualifiers that the target drops or
 %% adds with no const before it (1.6.64), clang++'s `discards qualifiers in nested pointer types' where it assigns
 cpp_similar_pointees(P, A) :- ( P = ptr(_, P1), A = ptr(_, A1) -> once(ccl_resolve_type(P1, RP)), once(ccl_resolve_type(A1, RA)), cpp_similar_pointees(RP, RA) ; P = base(_, SP), A = base(_, SA), SP =@= SA ).
@@ -2364,6 +2365,8 @@ cpp_subscript_before(B) :- integer(B), ( B >= 0'a, B =< 0'z ; B >= 0'A, B =< 0'Z
 %% pointer, and a module's text gives malloc's result to a typed pointer (Not done)
 %% ... A QUALIFICATION CONVERSION FITS (1.6.64; [conv.qual]/3): `const int *const *cpp = pp;' over `int **pp' was refused,
 %% `cannot initialize a variable of type 'const int *const *' with an lvalue of type 'int **'', which clang++ takes
+cpp_pointees_misfit(arr(K1, E1), arr(K2, E2)) :- !, ( catch(( ccl_const_eval(K1, V1), ccl_const_eval(K2, V2) ), _, fail), V1 \== V2 -> true ; once(ccl_resolve_type(E1, R1)), once(ccl_resolve_type(E2, R2)), cpp_pointees_misfit(R1, R2) ).   % arrays (1.6.214): `f(&s)' of `char s[4]' called `f(int *)' beside `f(void *)', with no word
+cpp_pointees_misfit(P, A) :- ( P = arr(_, _), X = A ; A = arr(_, _), X = P ), !, cpp_plain_pointee(X), \+ X = base(_, [void]).
 cpp_pointees_misfit(P, A) :- \+ P = base(_, [void]), \+ A = base(_, [void]), \+ P = fn(_, _, _), \+ A = fn(_, _, _), ir_unqual(P, UP), ir_unqual(A, UA),
     UP \=@= UA, \+ cpp_qual_conv(P, A), \+ ( cpp_class_of_type(A, CA), cpp_class_of_type(P, CP), catch(cpp_derives(CA, CP), _, fail) ), ( cpp_plain_pointee(UP), cpp_plain_pointee(UA) -> true ; cpp_inc_pointee(UP, UA) ).
 cpp_plain_pointee(base(_, S)) :- is_list(S), \+ ( member(X, S), compound(X), functor(X, F, _), memberchk(F, [typedef, decltype, tmpl, scoped]) ), !.
@@ -2385,6 +2388,7 @@ cpp_qual_walk(P, A, J, Consts) :- cpp_level_cv(P, Q2), cpp_level_cv(A, Q1),
     ( memberchk(const, Q2) -> Consts1 = Consts ; Consts1 = no ),
     (   P = ptr(_, P1), A = ptr(_, A1) -> once(ccl_resolve_type(P1, RP)), once(ccl_resolve_type(A1, RA)), J1 is J + 1, cpp_qual_walk(RP, RA, J1, Consts1)
     ;   P = base(_, SP), A = base(_, SA), SP =@= SA ).
+cpp_level_cv(arr(_, E0), Qs) :- !, once(ccl_resolve_type(E0, E)), cpp_level_cv(E, Qs).   % an array has its element's (1.6.214; [basic.type.qualifier]/5): `int (*p)[2] = &m;' over a `const int m[2]' built
 cpp_level_cv(T, Qs) :- ( T = base(Q, _) ; T = ptr(Q, _) ), !, findall(X, ( member(X, Q), memberchk(X, [const, volatile]) ), Qs0), sort(Qs0, Qs).
 %% C++'S OWN POINTER CONVERSIONS (1.6.64; [conv.ptr]/2, [conv.qual]/3; Not done since 1.6.28): a void pointer converts to no
 %% other pointer, K other, and a pointer to one whose pointee drops a qualifier of its own, K quals -- `int *p = malloc(4);',

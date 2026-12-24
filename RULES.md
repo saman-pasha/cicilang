@@ -2036,7 +2036,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   header or of a template (`dr_syn_type_name/1`), C++'s `A::N n;`. What is no fault: a conditional's `:` after a call
   or a subscript, `c ? a[0] : b` (`dr_syn_open_choice/1` counted the bracket), `case 0 ... 9:`, `_Generic`'s
   `default`, ccllib's `[int; 1, 2]`, and in C++ `for (T x : v)`, `if (int k = 2; k)`, `auto [a, b]`, `new int[3]`,
-  `delete[] p`, `A &&>`, `f(A &&)`. (`group196/D` walkvalid1 to 6, walkvalidcpp1, walkinit1.)
+  `delete[] p`, `A &&>`, `f(A &&)`. A template's parameter of the item is a type name too, `for (U m = 0; m < y; m++)`. (`group196/D` walkvalid1 to 10, walkvalidcpp1, walkinit1.)
 - THE STOPS IN C++ (1.6.214). The forms of C's walk hold in C++, whose word of a declarator with no name and of a member
   access with none is `expected unqualified-id`; and C++ has its own. IN A CLASS any token that begins no member, and a
   type's word alone before the `}`, is `expected member name or ';' after declaration specifiers` and no more; the last
@@ -9603,8 +9603,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   REGISTERED (1.6.214; [class.mem.general]/6; `cpp_enclosers_ready/1`, `cpp_nested_walk_later/0`,
   `'$cpp_nested_later'/6`): in `struct S { static int g; struct In { int a() { return g; } } in; };` beside the file's
   `int g`, or beside a function `int g(int)`, the holder's static members, functions, enumerators and types were not
-  known yet, and the body read the file's, with no word, or was refused. Fixtures `nestedbody1.cpp`, `nestedbody2.cpp`.
-  (1.6.214)
+  known yet, and the body read the file's, with no word, or was refused. The later walk is in the holder's scope, as the
+  first was: `T<bk>` of a member of the nested class, over a constant `bk` of the holder's base, was `array_member_bound(id(bk))`.
+  Fixtures `nestedbody1.cpp`, `nestedbody2.cpp`, `classtarg1.cpp` to `classtarg3.cpp`. (1.6.214)
 - ... AND ONE IN A CLASS'S MEMBERS (1.6.108; [class.mem], [class.nest]; `cpp_sco_members/2`, `cpp_sco_body/2`,
   `cpp_sco_named/5`, `cpp_sco_decl_class/3`): `struct A { struct In { int k = 4; } in, in2; };` is the nested class
   `In`, then the members `in` and `in2` of the type `struct In`, at every depth -- a class declared alone whose member
@@ -12801,6 +12802,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   other pair keeps the first. Two free operators that tie are clang++'s `use of overloaded operator '%' is ambiguous
   (with operand types 'Q' and 'Q')` with the candidates' notes (`cpp_free_operator_call/4`); it was `invalid operands`.
   Fixtures `tmpltie1.cpp`, `tmpltie2.cpp`, `optie1.cpp`. (1.6.214)
+- A REFERENCE BESIDE A TYPE THAT IS NONE IS STRIPPED WITH ITS TOP QUALIFIERS IN THE PARTIAL ORDERING, AND `T *` IS DEDUCED OF NO
+  TYPE THAT IS NO POINTER (1.6.214; [temp.deduct.partial]/5 and /7; `cpp_partial_unref/4`, `cpp_partial_ptr_ok_/2`, the program's
+  code): `k(1, 2)` over `k(const T &, const T &)` and `k(const T &, U)`, and `o(&x, 1)` over `o(T *, T)` and `o(T, U)`, were `call to
+  'k' is ambiguous`, valid programs refused. `partord1.cpp`. (1.6.214)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,
@@ -14285,6 +14290,14 @@ is in `test/cpp/run/`.
   optional's four `__get()`. (0.79, 0.81, 0.82)
 - A member of a const object is const ([dcl.type.cv]; `cpp_obj_const/2`); a reference member keeps its referent's own
   constness (`cpp_member_own_const/3`). Why: `unordered_map::begin() const` took the non-const `begin`. (0.81)
+- THE ADDRESS OF A MEMBER OF A CONST OBJECT POINTS TO A CONST, AND ITS ARRAY MEMBER'S ELEMENTS ARE CONST (1.6.214;
+  [expr.ref]/6.2, [basic.type.qualifier]/5; `cpp_const_place_type/2`, `cpp_exact_type/2`, in the program's code): the
+  inference's type of `r.z` over a `const C &r` has no const, and `cpp_arg_type/2` gave it to the member alone, so `a(&r.z)`,
+  `a(r.y)`, `a(r.y + 1)`, `a(t ? &r.z : &x)` and `b(r.y[1])`, and `a(&z)` in a const member function, called `a(int *)` and
+  `b(int &)` with no word beside `a(const int *)` and `b(const int &)`. A pointer's initializer and assignment read the same
+  type (`cpp_int_ptr_source_type/2`): `int *q = &r.z;`, `q = p->y;` and a member's initializer `q(&r.z)` built; clang++'s words
+  now, an array's assignment `from incompatible type 'const int[2]'`. A mutable member and a reference member keep their own.
+  `test/c/group196/D/constplace1.cpp` to `constplace8.cpp`. (1.6.214)
 - THE operator() OF AN OBJECT THAT A MEMBER, AN ELEMENT OR A CAPTURE IS (1.6.214; [over.call.object]/1,
   [over.match.funcs]/4, [expr.prim.this]/2; `cpp_op_call/6`, `cpp_op_call_method/5`, `cpp_this_quals/2`,
   `cpp_member_is_ref/2`, `cpp_array_place/1`): the object of `h.f()`, `p->f()`, `f()` in a member function, `a[i]()` and
@@ -23555,6 +23568,11 @@ in the first topic (The ccllib gate).
   `cannot initialize return object of type 'double' with an lvalue of type 'int *'`; each built, the check's `plain
   pointer not consumed` after it. `test/cpp/ptrfp_*.cpp`. Lowering 230, 232, 233. (1.6.24, 1.6.28, 1.6.29, 1.6.64,
   1.6.66, 1.6.67)
+- A POINTER TO AN ARRAY IS ANOTHER TYPE THAN A POINTER TO ITS ELEMENT OR TO AN ARRAY OF ANOTHER BOUND, AND AN ARRAY HAS ITS
+  ELEMENT'S QUALIFIERS (1.6.214; [basic.compound], [basic.type.qualifier]/5; `cpp_pointees_misfit/2`, `cpp_level_cv/2`,
+  `cpp_ptr_top/3`): `int *p = &m;`, `int (*p)[2] = &m;` and `int (*p)[3] = &c;` over `int m[3]` and `const int c[3]` built, and
+  `a(&s)` of `char s[4]` called `a(int *)` beside `a(void *)`, with no word. `arrptr1.cpp`, `constplace4.cpp`, `constplace6.cpp`.
+  (1.6.214)
 - C++: A FUNCTION FOR A POINTER TO AN OBJECT AND BACK, TWO POINTERS TO FUNCTIONS COMPARED AND A CLASS DECLARED ALONE
   (1.6.214; [conv.func]/1, [conv.ptr], [expr.eq]/3, [expr.rel]/4; `cpp_objptr_target/1` in `cpp_fnptr_misfit/4`,
   `cpp_plain_pointee/1`, the last two clauses of `cpp_ptr_cmp_word/8` over `cpp_fn_operand/4`, `cpp_inc_pointee/2`):
@@ -27656,6 +27674,19 @@ in the first topic (The ccllib gate).
   conversions' notes first, then the deductions', then the counts'; `t(3)` over `void t(T *)` was `not lowered yet: cannot_deduce('T')` at no line. TWO
   ARITHMETIC TYPES DEDUCED FOR ONE PARAMETER ARE NO CALL OF THE TEMPLATE ([temp.deduct.type]/2; the program's templates, `cpp_signature_holds_/7`):
   `t2(1, 2.5)` over `t2(T, T)` took the first. `test/c/group196/B/memcand1.cpp` to `memcand4.cpp`, `tmplcand1.cpp`, `tmplcand2.cpp`. (1.6.196)
+- EVERY PARAMETER THAT NAMES A TEMPLATE PARAMETER DEDUCES THE SAME TYPE FOR IT, OR THE TEMPLATE IS NO CANDIDATE (1.6.214;
+  [temp.deduct.type]/2; `cpp_args_agree/5`, `cpp_agree_differ/3`, `cpp_agree_same/2`, of the program's templates in its code): each
+  parameter that names it is deduced alone, as the call deduces it (`cpp_deduce_one/5`), and the types are the same type,
+  qualifiers too. 1.6.196 held `T`, `T &` and `T *` over arithmetic types without their qualifiers: `o(&y, 2)` over `const int y`
+  and `int o(T *, T)`, where T is `const int` and `int`, called it with no word beside `int o(T, U)`, and so did an array's
+  element, `W<T>`'s argument, `T **`, a function's parameter, two classes, and two lists of another bound. A parameter `T *` over
+  what is no pointer deduces nothing (`cpp_agree_no_pointer/4`; /8): `a(0, 2)` converted the zero. A parameter given explicitly
+  is asked nothing. `test/c/group196/D/deduce1.cpp` to `deduce3.cpp`. (1.6.214)
+- THE TABLE HOLDS A FUNCTION'S TYPE BEFORE THAT OF THE TEMPLATE OF ITS NAME (1.6.214; `ccl_plain_first/3` in
+  `ccl_items_note/1`): the table answers one type for a name, the first, and where the template stood first the arguments of a call
+  that the plain function takes were passed by the template's own parameters -- `j(w, 2.5)` over `template <class T> int j(W<T>, T
+  *)` and then `int j(W<int>, double)` was `unknown type name 'T'`, a valid program refused. `plainfirst1.cpp` to
+  `plainfirst3.cpp`. (1.6.214)
 - A LIST IN A SCALAR'S LIST (1.6.196; clang's warn_many_braces_around_init, [over.ics.list]/10): each list past the first is `too many braces around scalar
   initializer`, a local's, a global's, a result's and a member function's argument's (`cpp_brace_strip/2`); a function of an overload set whose scalar
   parameter is given such a list, or one of two items, is no candidate, `cannot convert initializer list argument to 'int'` (`cpp_list_misfits/2`): it was

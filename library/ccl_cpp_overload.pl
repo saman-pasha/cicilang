@@ -773,6 +773,7 @@ cpp_ptr_quals_fit(PT, AT, S) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(P
     ( X == Y -> S = 2.9 ; X = base([], [void]) -> ( cpp_void_for_class(PT, AT) -> S = 0.95 ; S = 1.95 ) ).
 cpp_ptr_top(base(Q, Sp), Q, B) :- cpp_bare_type(base(Q, Sp), B).
 cpp_ptr_top(ptr(Q, X), Q, ptr([], X)).
+cpp_ptr_top(arr(K, E), Q, arr(K, X)) :- ccl_resolve_type(E, R), cpp_ptr_top(R, Q, X).   % (1.6.214): `f(&s)' of `char s[4]' calls f(void *) beside f(const void *)
 cpp_pointer_fit(P, A) :- ccl_resolve_type(P, ptr(_, PE)), ccl_resolve_type(A, AR), ( AR = ptr(_, AE) ; AR = arr(_, AE) ; AR = fn(_, _, _), AE = AR ), !, cpp_pointee_fit(PE, AE).
 cpp_pointer_fit(_, _).
 cpp_pointee_fit(PE, AE) :- ccl_resolve_type(AE, fn(_, _, _)), !, ccl_resolve_type(PE, fn(R1, Ps1, V1)), ccl_resolve_type(AE, fn(R2, Ps2, V2)), cpp_fn_types_agree(fn(R1, Ps1, V1), fn(R2, Ps2, V2)).   % A FUNCTION FITS ONLY A FUNCTION POINTER: `cout << std::hex' went to the character-string inserter and printed the manipulator's code bytes; `cin >> std::noskipws' to the char extractor, writing into code

@@ -1601,10 +1601,19 @@ cpp_tmpl_short(TN, N) :- atom(TN), atomic_list_concat(Ps, '.', TN), last(Ps, N).
 cpp_arg_type(move(X), T) :- !, cpp_arg_type(X, T).                       % THE MOVE FORMS FIRST: <utility> comes in with
 cpp_arg_type(call(scoped(_, move), [X]), T) :- !, cpp_arg_type(X, T).   % every container, so `std::move' is a declared template whose RAW result type would otherwise win
 cpp_arg_type(A, tmplfn(F)) :- cpp_fn_template_ref(A, F), !.               % A FUNCTION TEMPLATE'S NAME has no type of its own: a target type gives it one (cpp_deduce_target)
+cpp_arg_type(A, T) :- nb_getval('$cpp_in_lib', no), cpp_const_place_type(A, T), !.
 cpp_arg_type(A, T) :- ( A = member(_, _) ; A = arrow(_, _) ), ccl_type_of(A, T0), T0 \== unknown, \+ cpp_raw_type(T0), \+ cpp_type_const(T0), cpp_obj_const(A, const), !, ccl_add_quals([const], T0, T).   % A MEMBER OF A CONST OBJECT IS CONST (0.121): `std::forward<const V &>(v).__data' deduces `const _Vp' for the next call, where the inference's type lost the const -- libc++'s variant reached a const alternative through a non-const union
 cpp_arg_type(A, T) :- \+ cpp_object_callee(A), \+ cpp_arity_clash(A), ccl_type_of(A, T0), T0 \== unknown, \+ cpp_raw_type(T0), \+ cpp_callee_param_type(A, T0), !, T = T0.   % ... but never a type that names a template's own parameter: a call of a FUNCTION TEMPLATE is typed by the inference from the raw signature the summary declares it under (0.49), `std::exchange(__other.__alloc_, nullopt)' as `_T1', and optional's `optional(_Up &&)' then deduced `_Up' as that free name (an allocator built from a `_T1' in the node handle's move constructor); the desugaring below instantiates the call and types it
 cpp_arg_type(A, T) :- cpp_caller_ctx(Ctx, Class), ccl_global('$cpp_temps', Ts, none),
     ( catch(cpp_in_class(Class, cpp_expr(Ctx, A, A1)), _, fail) -> cpp_temps_were(Ts) ; cpp_temps_were(Ts), fail ), A1 \== A, ccl_type_of(A1, T0), T0 \== unknown, T = T0.   % in the CALLER's words (cpp_as_callee)
+%% THE ADDRESS OF A MEMBER OF A CONST OBJECT POINTS TO A CONST, AN ARRAY MEMBER'S ELEMENTS ARE CONST (1.6.214; [expr.ref]/6.2, [basic.type.qualifier]/5): over `const C &r',
+%% `a(&r.z)', `a(r.y)' and `b(r.y[1])' called the overloads of `int *' and `int &' with no word, in the program's code, where clang++ calls those of const
+cpp_const_place_type(addr(X), ptr([], T)) :- !, cpp_const_place_type(X, T).
+cpp_const_place_type(bin(Op, X, _), ptr([], T)) :- !, ( Op == ('+') -> true ; Op == ('-') ), cpp_const_place_type(deref(X), T).
+cpp_const_place_type(cond(_, A, B), T) :- !, once(( cpp_const_place_type(A, _) ; cpp_const_place_type(B, _) )), catch(ccl_type_of(cond(int(1), A, B), T0), _, fail), T0 \== unknown, ( ccl_resolve_type(T0, ptr(Q, E0)) -> cpp_const_deep(E0, E), T = ptr(Q, E) ; cpp_const_deep(T0, T) ).
+cpp_const_place_type(deref(X), T) :- !, cpp_const_place_type(X, TX), ( TX = arr(_, T) -> true ; TX = ptr(_, T) ).
+cpp_const_place_type(A, T) :- ( A = member(_, _) ; A = arrow(_, _) ; A = index(_, _) ), !, catch(ccl_type_of(A, T0), _, fail), T0 \== unknown, \+ cpp_raw_type(T0), cpp_obj_const(A, const), cpp_const_deep(T0, T).
+cpp_const_deep(T0, T) :- ( ccl_resolve_type(T0, arr(K, E0)) -> T = arr(K, E), cpp_const_deep(E0, E) ; ccl_add_quals([const], T0, T) ).
 %% ... the statement's temporaries as they were (1.6.196): the walk is asked for its type alone, and a temporary that it registered -- a default
 %% member initializer's `D{7}' among them -- was destroyed at the statement's end, garbage that nothing had made, with no word
 cpp_temps_were(Ts) :- ( nb_getval('$cpp_temps', T1) , T1 == Ts -> true ; nb_setval('$cpp_temps', Ts) ).

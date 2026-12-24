@@ -1572,6 +1572,7 @@ cpp_call_shape(F, Explicit, As, NC, Key) :-
 %% a() const { return ap(f); } int b() { return ap(f); }' over `template <class X> int ap(X &x) { return x(); }' called ap<const F>
 %% twice, `2 2' where clang++ answers `2 1'. shapeconst.cpp
 cpp_shape_const(A, K) :- ( A = member(_, _) ; A = arrow(_, _) ), !, ( cpp_obj_const(A, K0) -> K = K0 ; K = none ).
+cpp_shape_const(A, K) :- nb_getval('$cpp_in_lib', no), cpp_const_place_type(A, K), !.   % ... and a place's in it, `q(&z)' (cpp_const_place_type/2)
 cpp_shape_const(_, none).
 cpp_holding_candidates([], _, _, _, _, []).
 cpp_holding_candidates([TPs-Fn|Cs], K, F, Explicit, As, Hs) :-
