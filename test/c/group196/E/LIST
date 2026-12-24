@@ -79,7 +79,7 @@ static-types|r|ginit10.c|
 static-types|r|ginit11.c|
 static-types|r|elidestr1.c|
 static-types|r|boolptr1.cpp|
-static-types|f|vecglobal1.c|
+static-types|e|vecglobal1.c|
 static-types|e|vecglobal2.c|
 lib-macro|r|libmacro1.cpp|-isystem sysm
 lib-macro|e|libmacro2.cpp|

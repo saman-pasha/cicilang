@@ -393,15 +393,16 @@ cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name) :-
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true
     ;   nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]),
-        (   catch(\+ \+ cpp_instantiate_function_emit(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), E, ( nb_setval('$cpp_making', M0), cpp_inst_failed(E, Name, F, TPs, B), throw(E) ))   % inside `\+ \+': the instance's items go to the facts, its walk is reclaimed
+        (   catch(\+ \+ cpp_instantiate_function_emit(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), E, ( nb_setval('$cpp_making', M0), cpp_inst_failed(E, Name, F, TPs, B, Ps), throw(E) ))   % inside `\+ \+': the instance's items go to the facts, its walk is reclaimed
         ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, F), cpp_dbg_note_targs(Name, TPs, B), cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V)
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, function_not_emitted(Name)) ) ).
 %% ... THE LINE THAT ASKS THE PROGRAM'S INSTANCE FIRST, and the instance whose body asks it (1.6.196), for clang's note `in instantiation of
 %% function template specialization 'f<int>' requested here' under the instance's first word (ir_inst_chain/2)
 %% ... AND AN ERROR OF THE INSTANCE'S BODY has the same note (1.6.214): the error's term with the instance that it left, '$cpp_inst_err'(Error, Name), the innermost
 %% first, and the instance's template with its arguments, which no finished instance's fact holds; the driver asks for the error's own (dr_inst_of/1)
-cpp_inst_failed(E, Name, F, TPs, B) :- ( nb_getval('$cpp_in_lib', no), nonvar(E), E = error(not_lowered(W), Wh), '$cpp_inst_at'(Name, _, _), \+ catch('$cpp_lib'(F), _, fail), ( nonvar(Wh), Wh = where(_, line(L)), integer(L) -> true ; L = none ), \+ ( '$cpp_inst_err'(W0, _), W0 =@= W-L )
-    -> assertz('$cpp_inst_err'(W-L, Name)), ( '$cpp_inst_bad'(Name, _, _, _) -> true ; assertz('$cpp_inst_bad'(Name, F, TPs, B)) ) ; true ).
+cpp_inst_failed(E, Name, F, TPs, B, Ps) :- ( nb_getval('$cpp_in_lib', no), nonvar(E), E = error(not_lowered(_), _), '$cpp_inst_at'(Name, _, _), \+ catch('$cpp_lib'(F), _, fail)
+    -> ( cpp_inst_erred(E, Name) -> true ; true ), ( '$cpp_inst_bad'(Name, _, _, _, _) -> true ; assertz('$cpp_inst_bad'(Name, F, TPs, B, Ps)) ) ; true ).
+cpp_inst_erred(E, Name) :- nb_getval('$cpp_in_lib', no), nonvar(E), E = error(not_lowered(W), Wh), '$cpp_inst_at'(Name, _, _), ( nonvar(Wh), Wh = where(_, line(L)), integer(L) -> true ; L = none ), \+ ( '$cpp_inst_err'(W0, _), W0 =@= W-L ), assertz('$cpp_inst_err'(W-L, Name)).
 cpp_inst_asked(Name, M0) :- ( nb_getval('$cpp_in_lib', no), atom(Name), \+ '$cpp_inst_at'(Name, _, _), nb_current('$cpp_line', L), integer(L), L > 0 -> ( member(P, M0), atom(P), '$cpp_inst_at'(P, _, _) -> true ; P = none ), assertz('$cpp_inst_at'(Name, L, P)) ; true ).
 %% ... and the program's own template's instance is kept with what its Itanium name is made of (1.6.132), for GCC's alias of it
 %% (cpp_own_itanium_fn/2): its template, the parameters' bindings, its result and its parameters as the template writes them
@@ -684,8 +685,8 @@ cpp_match(base(_, [typedef(X)]), AT, TPs, B, B) :- cpp_template_id(X, N, Sub), \
     \+ cpp_instance_or_base(AT, N, _, _), cpp_tparam_names(TPs, Ns), forall(member(E, Sub), cpp_elem_nondeduced(E, TPs, Ns)), !.
 cpp_match(base(_, [typedef(X)]), AT, TPs, B0, B) :- cpp_template_id(X, N, Sub), !,                  % f(H<T>), f(vector<T>): the argument an instance of N, or of what H is bound to
     ( memberchk(tparam(template, N, _), TPs) -> Want = any ; catch(cpp_nested_template(N, MN), _, fail) -> Want = MN ; Want = N ),   % a MEMBER CLASS TEMPLATE named short in its class is its registered name (0.115): `__get_current(const __iterator<_AnyConst> &)', a static member template of elements_view's sentinel
-    (   cpp_instance_or_base(AT, Want, N1, SubArgs)
-    ->  ( Want == any -> ( memberchk(N-tname(N0), B0) -> N0 == N1, B1 = B0 ; B1 = [N-tname(N1)|B0] ) ; B1 = B0 ),
+    (   cpp_instance_or_base(AT, Want, N1, SubArgs), \+ cpp_targs_pinned(Sub, SubArgs, TPs, B0)
+    ->  ( cpp_base_twice(AT, Want, N1, SubArgs, Sub, TPs, B0) -> cpp_refuse(0, deduction_failed(N)) ; true ), ( Want == any -> ( memberchk(N-tname(N0), B0) -> N0 == N1, B1 = B0 ; B1 = [N-tname(N1)|B0] ) ; B1 = B0 ),
         cpp_match_targs(Sub, SubArgs, TPs, B1, B)
     ;   cpp_refuse(0, deduction_failed(N)) ).                                                         % not an instance: no candidate
 cpp_match(fn(R, Ps, V), AT, TPs, B0, B) :- !, cpp_match_fnconv(fn(R, Ps, V), AT, TPs, B0, B).   % a FUNCTION TYPE as a parameter or a template argument is matched exactly, never decayed ([temp.deduct.type]): `operator==(const function<_Rp(_ArgTypes...)> &, nullptr_t)' deduces both from function<int(int)>
@@ -758,6 +759,20 @@ cpp_class_base_instance(C, Want, N, Args) :- '$cpp_base_slot'(C, B, _),   % a LA
     ( '$cpp_inst'(B, inst(N0, Args0)), cpp_wanted(Want, N0) -> N = N0, Args = Args0 ; cpp_class_base_instance(B, Want, N, Args) ).
 cpp_class_base_instance(C, Want, N, Args) :- '$cpp_extra'(C, Bs), member(B, Bs),   % ... AND A LATER BASE WITH NO STORAGE (0.126): the EMPTY base has no sub-object and no slot, but a class derives from it all the same ([temp.deduct.call]/4.3). libc++ 21's `_RangeAdaptorClosure' asks `ranges::__derived_from_range_adaptor_closure((T *) nullptr)' for `__pipeable<_Fn> : _Fn, __range_adaptor_closure<__pipeable<_Fn>>', the CRTP base second and empty: `deduction_failed(__range_adaptor_closure)', `no_operator(|)' for every `v | views::drop(5)'
     ( '$cpp_inst'(B, inst(N0, Args0)), cpp_wanted(Want, N0) -> N = N0, Args = Args0 ; cpp_class_base_instance(B, Want, N, Args) ).
+%% ... THE BASE THAT THE ARGUMENTS GIVEN ALREADY NAME (1.6.214; [temp.deduct.call]/4.3, [temp.deduct.type]/2): `get<1>(t)' over `template <int
+%% I, class T> T &get(Leaf<I, T> &)' and a class of the bases `Leaf<0, int>' and `Leaf<1, double>' is the second's -- a tuple by inheritance --;
+%% the first base was taken and its number compared with nothing, `no matching function for call to 'get''. Two bases that both fit, neither of
+%% them the other's, deduce nothing. The program's templates alone
+cpp_targs_pinned(Ps, As, TPs, B0) :- nb_getval('$cpp_in_lib', no), nth1(I, Ps, P), nth1(I, As, A), cpp_targ_pinned(P, A, TPs, B0), !.
+cpp_targ_pinned(pack(_), _, _, _) :- !, fail.
+cpp_targ_pinned(id(V), A, TPs, B0) :- !, cpp_value_param(V, TPs), memberchk(V-K, B0), cpp_targ_consts_differ(K, A).
+cpp_targ_pinned(base(_, [typedef(N)]), A, TPs, B0) :- memberchk(tparam(type, N, _), TPs), !, memberchk(N-T, B0), cpp_is_type(T), cpp_is_type(A), catch(( cpp_type(T, T1), cpp_type(A, A1) ), _, fail), \+ catch(cpp_same_type(T1, A1), _, true).
+cpp_targ_pinned(P, A, TPs, _) :- cpp_is_type(P), !, cpp_targ_fixed_differs(P, A, TPs).
+cpp_targ_pinned(int(K), A, _, _) :- cpp_targ_consts_differ(int(K), A).
+cpp_targ_consts_differ(X, Y) :- catch(( ccl_const_eval(X, A), ccl_const_eval(Y, B) ), _, fail), integer(A), integer(B), A =\= B.
+cpp_base_twice(AT, Want, N, Args, Sub, TPs, B0) :- nb_getval('$cpp_in_lib', no), ( N == none -> true ; \+ cpp_instance_of(AT, N, Args) ), cpp_class_of_type(AT, C),
+    findall(X, ( cpp_class_base_instance(C, Want, N1, As1), \+ cpp_targs_pinned(Sub, As1, TPs, B0), '$cpp_inst'(X, inst(N1, As1)) ), Xs0), sort(Xs0, Xs), Xs = [_, _|_],
+    member(X, Xs), member(Y, Xs), X @< Y, \+ cpp_derives(X, Y), \+ cpp_derives(Y, X), !.
 cpp_wanted(any, _) :- !.
 cpp_wanted(N, N).
 %% A POINTEE KEEPS ITS QUALIFIERS ([temp.deduct.call]/4; 0.108): only a by-value parameter's own top level decays,
@@ -953,7 +968,13 @@ cpp_subst(base(Q, [typedef(tmpl(P, Args0))]), B, base(Q, [typedef(scoped([C], tm
 cpp_subst(tmpl(P, Args0), B, scoped([C], tmpl(N, Args))) :- atom(P), memberchk(P-tname(mt(C, N)), B), !, cpp_subst(Args0, B, Args).
 cpp_subst(tmpl(P, Args0), B, tmpl(X, Args)) :- atom(P), memberchk(P-tname(X), B), !, cpp_subst(Args0, B, Args1), cpp_ttp_fill(P, B, Args1, Args).   % L<A, B>: the template it is bound to
 cpp_subst(base(Q, [typedef(P)]), B, T) :- memberchk(P-A, B), !, ( A == '$later' -> T = base(Q, [typedef(P)]) ; cpp_pack_list(A, _) -> cpp_refuse(0, pack_unexpanded(P)) ; A = pack(_) -> T = A ; cpp_merge_quals(Q, A, T) ).   % an expansion handed through stays one; a member template's own pack stays its name
-cpp_subst(sizeof(id(P)), B, sizeof_type(A)) :- memberchk(P-A, B), cpp_is_type(A), !.          % sizeof(T), read as an expression while T was a name
+%% `using B::B;' in a class template over its own parameter B, `template <class B> struct Loud : B { using B::B; };' (1.6.214; [class.qual]/2): the name after the path is the
+%% path's last, so it names the constructors of the class that B is bound to; it stayed `B', no name of that class, and `Loud<Root> l(4);' was
+%% `no matching constructor for initialization of 'Loud<Root>'' in every version
+cpp_subst(using(L, name(scoped(Path0, N))), B, using(L, name(scoped(Path, '$inherit')))) :- atom(N), last(Path0, N), memberchk(N-A, B), cpp_is_type(A), !, cpp_subst(scoped(Path0, '$inherit'), B, scoped(Path, _)).
+cpp_subst(sizeof(id(P)), B, sizeof_type(A)) :- memberchk(P-A, B), cpp_is_type(A), !.
+cpp_subst(sizeof_type(base(_, [typedef(P)])), B, sizeof_type(A1)) :- atom(P), memberchk(P-A, B), cpp_is_type(A), !, ccl_sized_type(A, A1).   % ... a reference's by the type it refers to (1.6.214, ccl_sized_type/2)
+cpp_subst(alignof_type(base(_, [typedef(P)])), B, alignof_type(A1)) :- atom(P), memberchk(P-A, B), cpp_is_type(A), !, ccl_sized_type(A, A1).          % sizeof(T), read as an expression while T was a name
 %% A BOUND TYPE PARAMETER CALLED: the ARGUMENTS ARE SUBSTITUTED FIRST and the arity read off the result, since a
 %% PACK EXPANSION is one element until it expands -- `_TupleDst(std::get<_Indices>(std::forward<_TupleSrc>(__src))
 %% ...)', which is how libc++'s tuple_cat builds its answer, was taken for the one-argument functional cast and
@@ -1064,7 +1085,8 @@ cpp_subst_elems([base(A, pack(Q))|Xs], B, Ys) :- cpp_pack_names(Q, B, [_|_]), !,
 cpp_subst_elems([friend_class(pack(Q0))|Xs], B, Ys) :- atom(Q0), memberchk(Q0-Pk, B), cpp_pack_list(Pk, L), !,   % a variadic friend (C++26, 0.198): one friend class per element of the pack, the class each is bound to
     findall(friend_class(X), ( member(E, L), cpp_bound_base(E, X) ), Fs), cpp_subst_elems(Xs, B, Ys1), append(Fs, Ys1, Ys).
 cpp_subst_elems([using(L, pack(Q))|Xs], B, Ys) :- cpp_pack_names(Q, B, [_|_]), !, cpp_expand_pack(Q, B, Qs),   % `using Bs::operator()...;' (0.121): one using-declaration per element of the pack it names, each naming its base
-    findall(using(L, name(Q1)), member(Q1, Qs), Us), cpp_subst_elems(Xs, B, Ys1), append(Us, Ys1, Ys).
+    ( Q = scoped(QP, QN), atom(QN), last(QP, QN) -> findall(using(L, name(scoped(P1, '$inherit'))), member(scoped(P1, _), Qs), Us) ; findall(using(L, name(Q1)), member(Q1, Qs), Us) ),   % ... `using B::B...;', each base's constructors (1.6.214)
+    cpp_subst_elems(Xs, B, Ys1), append(Us, Ys1, Ys).
 cpp_subst_elems([item(D, pack(V))|Xs], B, Ys) :- cpp_pack_names(V, B, [_|_]), !, cpp_expand_pack(V, B, Vs), findall(item(D, V1), member(V1, Vs), Is), cpp_subst_elems(Xs, B, Ys1), append(Is, Ys1, Ys).
 cpp_subst_elems([type(pack(T))|Xs], B, Ys) :- cpp_pack_names(T, B, [_|_]), !, cpp_expand_pack(T, B, Ts), findall(type(T1), member(T1, Ts), Ss), cpp_subst_elems(Xs, B, Ys1), append(Ss, Ys1, Ys).   % a builtin trait's argument: `__is_constructible(_Tp, _Args...)', which is how libc++ writes is_constructible
 cpp_subst_elems([param(pack(T), N)|Xs], B, Ys) :- cpp_pack_names(T, B, [_|_]), !, cpp_expand_pack(T, B, Ts), cpp_number_params(Ts, N, 1, Ps), cpp_subst_elems(Xs, B, Ys1), append(Ps, Ys1, Ys).
@@ -1175,7 +1197,7 @@ cpp_fold_op(Op, A, B, assign(Op, A, B)) :- memberchk(Op, ['=', '+=', '-=', '*=',
 cpp_fold_op(Op, A, B, bin(Op, A, B)).
 cpp_fold_empty('&&', bool(true)) :- !.
 cpp_fold_empty('||', bool(false)) :- !.
-cpp_fold_empty(',', int(0)) :- !.
+cpp_fold_empty(',', cast(base([], [void]), int(0))) :- !.   % `void()' ([temp.variadic]/9; 1.6.214): an int's value was `expression result unused' in clang++'s place
 cpp_fold_empty(Op, _) :- cpp_refuse(0, empty_fold(Op)).
 %% ---- member templates, instantiated at a call --------------------------------------------------
 cpp_member_template_call(C, M, Explicit, As, Name) :- cpp_where(member(C, M), cpp_member_template_call_(C, M, Explicit, As, Name)).
@@ -1239,7 +1261,7 @@ cpp_make_member(Name, C, L, Qs, Ret1, MName, Ps1, V, Body1) :-
                 G = cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, ( cpp_declare_members([M], C), cpp_member_fns([M], C, Base, Defaults, Fns) ))),
                                       cpp_add_instance_items(Fns) )),
                 ( Lib == no -> cpp_evaluated(G) ; call(G) ) ),   % the program's class's member: its body evaluated (1.6.71, cpp_evaluated/1)
-              E, ( nb_setval('$cpp_making', M0), throw(E) ))
+              E, ( nb_setval('$cpp_making', M0), ( catch('$cpp_minst'(Name, _, _, _, _, _, _, _, _), _, fail), cpp_inst_erred(E, Name) -> true ; true ), throw(E) ))   % ... and what asked it, for the note under its error (1.6.214)
     ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, C)
     ;   nb_setval('$cpp_making', M0), cpp_refuse(L, member_instance_not_emitted(Name)) ).
 cpp_variadic_member(_-method(_, _, _, _, _, true, _)).

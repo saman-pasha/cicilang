@@ -1,0 +1,17 @@
+rangeconst.cpp:5: error: cannot assign to variable 'x' with const-qualified type 'const int &'
+rangeconst.cpp:5: note: expanded from macro 'vector' on int
+rangeconst.cpp:5: note: variable 'x' declared const here
+rangeconst.cpp:8: error: cannot assign to variable 'x' with const-qualified type 'const char *const &'
+rangeconst.cpp:8: note: expanded from macro 'vector' on const char *
+rangeconst.cpp:8: note: variable 'x' declared const here
+rangeconst.cpp:11: error: cannot assign to variable 'e' with const-qualified type 'const int &'
+rangeconst.cpp:11: note: expanded from macro 'map' on int, int
+rangeconst.cpp:11: note: variable 'e' declared const here
+rangeconst.cpp:15: error: cannot assign to variable 'x' with const-qualified type 'const int &'
+rangeconst.cpp:15: note: variable 'x' declared const here
+rangeconst.cpp:16: error: cannot assign to variable 'x' with const-qualified type 'const int'
+rangeconst.cpp:16: note: variable 'x' declared const here
+rangeconst.cpp:17: error: cannot assign to variable 'e' with const-qualified type 'const int &'
+rangeconst.cpp:17: note: variable 'e' declared const here
+rangeconst.cpp:18: error: cannot assign to variable 'k' with const-qualified type 'const int'
+rangeconst.cpp:18: note: variable 'k' declared const here
