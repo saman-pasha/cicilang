@@ -226,7 +226,7 @@ ccl_kb_items_goal(Path, K, I, It, T) :- ccl_kb_items(Path, F), T =.. [F, K, I, I
 ccl_kb_forget_items(Path) :- ccl_kb_items_goal(Path, _, _, _, T), retractall(T).
 ccl_kb_forget_file(Path) :- ccl_kb_ready, ccl_kb_name(Path, N), retractall('$ccl_ast'(N, _, _)), ccl_kb_forget_items(Path), retractall('$ccl_hmeta'(N, _, _)), ccl_kb_hm(Path, F), T =.. [F, _, _, _], retractall(T).
 
-ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> ccl_lazy_forget, nb_setval('$ccl_src_file', File), nb_setval('$ccl_tag_kinds', []), nb_setval('$ccl_tag_defs', []), nb_setval('$ccl_own_tuple_size', no), ccl_linesegs_drop(File), ccl_nm_open('$ccl_prog_names'), ccl_nm_open('$ccl_prog_over'), nb_setval('$ccl_sz_bad', []), nb_setval('$ccl_targ_faults', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), ccl_nm_open('$ccl_prog_nsnames'), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_tplines', []), nb_setval('$ccl_tp_line', 0), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_sorder', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), dynamic('$ccl_fnword'/4), retractall('$ccl_fnword'(_, _, _, _)), dynamic('$ccl_pcomma'/1), retractall('$ccl_pcomma'(_)), dynamic('$ccl_brinit'/3), retractall('$ccl_brinit'(_, _, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
+ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> ccl_lazy_forget, nb_setval('$ccl_src_file', File), nb_setval('$ccl_tag_kinds', []), nb_setval('$ccl_tag_defs', []), nb_setval('$ccl_own_tuple_size', no), ccl_linesegs_drop(File), ccl_nm_open('$ccl_prog_names'), ccl_nm_open('$ccl_prog_over'), nb_setval('$ccl_sz_bad', []), nb_setval('$ccl_targ_faults', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), ccl_nm_open('$ccl_prog_nsnames'), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_tplines', []), nb_setval('$ccl_tp_line', 0), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_sorder', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), dynamic('$ccl_fnword'/4), retractall('$ccl_fnword'(_, _, _, _)), dynamic('$ccl_brinit'/3), retractall('$ccl_brinit'(_, _, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
 %% a unit's type macro instances (0.261): none at its start, each made once in it (ccl_tmacro_instance/5)
 ccl_inst_reset :- nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_hoist', []).
 %% the language of the file read: C++ by its extension (or forced, cicilang++), C by .c
@@ -1114,7 +1114,7 @@ ccl_lib_unit(G) :-
 %% what one served from its summary gives
 ccl_seed_read(G, U) :-
     ccl_ensure_globals, ccl_set_list('$ccl_tmpls', Ts0), ccl_set_list('$ccl_ftmpls', Fs0), ccl_set_list('$ccl_nxs', Nx0),
-    ccl_seed_template_names(Seed), ccl_templates_put(Seed), ccl_fn_templates_put([]), ccl_set_clear('$ccl_nxs'), nb_setval('$ccl_hdr_nxs', []),
+    ccl_seed_template_names(Seed), ccl_templates_put(Seed), ccl_fn_templates_put([]), ccl_set_clear('$ccl_nxs'), nb_setval('$ccl_hdr_nxs', []), nb_setval('$ccl_hdr_nds', []),
     (   catch(G, E, ( ccl_templates_put(Ts0), ccl_fn_templates_put(Fs0), ccl_set_rebuild('$ccl_nxs', Nx0), throw(E) ))
     ->  ccl_templates_put(Ts0), ccl_fn_templates_put(Fs0), ccl_unit_templates_note(U),
         ccl_set_list('$ccl_nxs', NxH), ccl_set_rebuild('$ccl_nxs', Nx0), ccl_set_adds('$ccl_lnxs', NxH), nb_setval('$ccl_hdr_nxs', NxH)
@@ -1207,12 +1207,14 @@ ccl_parts_batch(Ps, _, [], Ps).
 %% names (cpp_index_name/2); an item with none is never asked for by name and is left out.
 ccl_ast_file(F, A) :- atom_length(F, N), N1 is N - 4, sub_atom(F, 0, N1, 4, B), atom_concat(B, '.ast.pl', A).
 ccl_ast_write(F, unit(Is)) :- ccl_ast_file(F, A), ccl_flat_items([], Is, Flat), cpp_ns_quals(Flat, Qs),
-    ccl_ast_head(H), ccl_tmp_name(A, T), write_file_from_codes(T, H), ccl_ast_chunks(Flat, Qs, 100, T), rename_file(T, A).
+    ccl_ast_head(H), ccl_tmp_name(A, T), write_file_from_codes(T, H), ccl_ast_chunks(Flat, Qs, 100, T), ccl_ast_nds(T), rename_file(T, A).
+%% ... and its functions of `nodiscard' (1.6.214, ccl_lib_nd_note/2)
+ccl_ast_nds(T) :- ( nb_current('$ccl_hdr_nds', L0), L0 \== [] -> sort(L0, L), findall(A, ( member(nd(N, C, K), L), term_to_atom('$cpp_hdr_nd'(N, C, K), A0), atom_concat(A0, '.\n', A) ), As), ccl_append_parts(T, As) ; true ).
 %% THE FILE DECLARES ITS TWO PREDICATES DISCONTIGUOUS (1.6.21): an item's clause and its path's stand side by side, and
 %% cocolog 3.67.0's loads say what the style check leaves on -- `Clauses of $cpp_hdr_ast_ns/2 are not together in the
 %% source-file', a warning a pair, every time a build loaded a summary's AST (cpp_load_ast/1), which the driver's
 %% diagnostics kept from the user and a query's load printed
-ccl_ast_head(H) :- atom_codes(':- discontiguous(\'$cpp_hdr_ast\'/2).\n:- discontiguous(\'$cpp_hdr_ast_ns\'/2).\n:- discontiguous(\'$cpp_hdr_plain\'/3).\n', H).
+ccl_ast_head(H) :- atom_codes(':- discontiguous(\'$cpp_hdr_ast\'/2).\n:- discontiguous(\'$cpp_hdr_ast_ns\'/2).\n:- discontiguous(\'$cpp_hdr_plain\'/3).\n:- discontiguous(\'$cpp_hdr_nd\'/3).\n', H).
 %% THE TEXT IS BUILT A HUNDRED ITEMS AT A TIME, each chunk inside \+ \+: cocolog reclaims the heap on backtracking only,
 %% and term_to_atom over three thousand items in one deterministic run held a gigabyte of intermediates beside the two
 %% megabytes of text it was making (the cold read of <iostream>: 2598 MB). A CHUNK'S TEXT IS THE ATOMS term_to_atom/2
