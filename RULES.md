@@ -12802,6 +12802,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   other pair keeps the first. Two free operators that tie are clang++'s `use of overloaded operator '%' is ambiguous
   (with operand types 'Q' and 'Q')` with the candidates' notes (`cpp_free_operator_call/4`); it was `invalid operands`.
   Fixtures `tmpltie1.cpp`, `tmpltie2.cpp`, `optie1.cpp`. (1.6.214)
+- ... AND AN ARRAY FOR `T *` AND `T (&)[N]` (1.6.214; [over.ics.scs], the array-to-pointer conversion an exact match;
+  `cpp_tie_type/2`, `cpp_tie_plain/2` of a value parameter too): `r(ar)` over the two called the first declared. The note's words
+  give a value parameter's value, `[with T = int, N = 3]`, and each candidate that ties with one of the tied has its note.
+  `tmplarr1.cpp`. (1.6.214)
 - A REFERENCE BESIDE A TYPE THAT IS NONE IS STRIPPED WITH ITS TOP QUALIFIERS IN THE PARTIAL ORDERING, AND `T *` IS DEDUCED OF NO
   TYPE THAT IS NO POINTER (1.6.214; [temp.deduct.partial]/5 and /7; `cpp_partial_unref/4`, `cpp_partial_ptr_ok_/2`, the program's
   code): `k(1, 2)` over `k(const T &, const T &)` and `k(const T &, U)`, and `o(&x, 1)` over `o(T *, T)` and `o(T, U)`, were `call to
@@ -12912,6 +12916,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   parentheses (1.6.214; [expr.prim.id.unqual]/3; `cpp_decltype_paren/2`): `decltype((o))` over `int && o` is `int &`;
   `decltype((o)) d = o;` was refused. A member of such a type through an xvalue, `decltype((static_cast<S &&>(s).r))`,
   is `int &&` still. Fixtures `path6.cpp`, `parenref1.cpp` of `test/c/group196/E`. (1.6.214)
+- DECLTYPE OF A CONDITIONAL OF TWO NAMES, OF A CAST TO A REFERENCE AND OF A CONST OBJECT'S PLACE (1.6.214; [dcl.type.decltype]/1.5
+  and /1.6; `cpp_decltype_of/2`): `decltype(c ? i : ci)` is `const int &`, its arms asked as `decltype((i))`, where it was
+  `int`; `decltype(static_cast<const int &>(i))` `const int &`; `decltype((cm.d[0]))` and `decltype(&cm.i)` over a const `cm`
+  `const double &` and `const int *` (`cpp_exact_type/2`). `exprtypes1.cpp`, 80 expressions' types. (1.6.214)
 - An `auto` result comes from the first return that ONE walk finds (`cpp_first_return_in`), for methods
   (`cpp_method_ret`) and for free functions, instances and lambdas (`cpp_lambda_ret`). The locals before it are in
   scope (`cpp_declare_only`); an `if constexpr` that folds is entered only on its KEPT branch ([stmt.if]/2); nested
@@ -13883,6 +13891,10 @@ is in `test/cpp/run/`.
   `_Generic(c ? p : q, void *: 1, default: 0)` over an `int *` and a `float *` chose the default, and `c ? p : cp` over
   an `int *` and a `const int *` was an `int *`. Arms of one type, and C++ ([expr.cond]/7), keep the rules above.
   `test/c/run/condptrs.c`. (0.219)
+- ... AND IN C++ ITS COMPOSITE POINTER TYPE (1.6.214; [expr.type]/3.4 and /3.6; `ccl_cond_pointers/3`, the program's code): `c ? &i :
+  &ci` over a `const int ci` was an `int *`, so `a(c ? &i : &ci)` called `a(int *)`, and `c ? &d : &b` of a class derived from B
+  its first arm's `D *`, a call through it at the wrong object, with no word: the base's pointer, both arms' qualifiers.
+  `condcomp1.cpp`. (1.6.214)
 - IN C, A CONDITIONAL OF A POINTER AND AN INTEGER IS THE POINTER (1.6.114; C17 6.5.15/3, GNU's as clang takes it;
   `ccl_type_of(cond)`, the lowering's `ir_expr_/4`, `ir_cond_mismatch_warn/4`): `c ? 7 : p` is an `int *`, the integer
   converted, and `pointer/integer type mismatch in conditional expression ('int' and 'int *')
@@ -13943,6 +13955,11 @@ is in `test/cpp/run/`.
   paths from each class argument to its parameter's class (`cpp_base_steps/4`), summed, fewer wins -- `f(input_iterator_tag)`
   beside `f(forward_iterator_tag)` took a `random_access_iterator_tag` through the first declared, as the template road's
   demerits did before 0.206. `ftm17.cpp`. (0.79, 0.82, 0.206)
+- ... AND A POINTER TO A DERIVED CLASS THAT OF THE NEARER BASE (1.6.214; [over.ics.rank]/4.4.1; `cpp_step_class/3`): `o(&d2)`
+  over `D2 : D : B` beside `o(B *)` and `o(D *)` called the first declared, with no word. `condcomp1.cpp`. (1.6.214)
+- A STRING LITERAL CONVERTS TO NO `void *` (1.6.214; [conv.ptr]/2, [conv.qual]; `cpp_type_misfit_pair/2`, `cpp_int_ptr_words/4`):
+  `v("a")` of `v(void *)` beside `v(const void *)` called the first, and `void *p = "a";` built. For a `char *` it stays clang++'s
+  warning. `strvoid1.cpp`, `ovlquals1.cpp`. (1.6.214)
 - A pointer fits by its pointee (`cpp_pointer_fit/2`, `cpp_pointee_fit/2`): `void *` takes any object pointer; a
   function pointer only a function of its type, names dropped (`cpp_fn_types_agree/2`); a class pointer the same class
   or one derived through its first base or any later base with storage (`cpp_pointees_agree/2`, `cpp_class_fits/2`,
@@ -14288,6 +14305,9 @@ is in `test/cpp/run/`.
   (`cpp_obj_cat/2`, `'$cpp_obj_cat'`; `cpp_method_on/6`, `cpp_method_on_ptr/6`): an lvalue takes `&`, an rvalue `&&`
   ([over.match.funcs]/5). Both order the member templates too (`cpp_prefer_const/2`, `cpp_cand_const/2`). Why:
   optional's four `__get()`. (0.79, 0.81, 0.82)
+- ... AND SO DOES AN XVALUE THAT A CAST, A CALL OR A MEMBER OF ONE GIVES (1.6.214; [expr.static.cast]/1, [expr.ref]/6.2;
+  `cpp_xvalue_object/1` in `cpp_obj_cat/2`, the program's code): `static_cast<S &&>(s).g()` called `g() &` beside `g() &&`, with no
+  word. `xvalobj1.cpp`. (1.6.214)
 - A member of a const object is const ([dcl.type.cv]; `cpp_obj_const/2`); a reference member keeps its referent's own
   constness (`cpp_member_own_const/3`). Why: `unordered_map::begin() const` took the non-const `begin`. (0.81)
 - THE ADDRESS OF A MEMBER OF A CONST OBJECT POINTS TO A CONST, AND ITS ARRAY MEMBER'S ELEMENTS ARE CONST (1.6.214;
@@ -14297,7 +14317,9 @@ is in `test/cpp/run/`.
   `b(int &)` with no word beside `a(const int *)` and `b(const int &)`. A pointer's initializer and assignment read the same
   type (`cpp_int_ptr_source_type/2`): `int *q = &r.z;`, `q = p->y;` and a member's initializer `q(&r.z)` built; clang++'s words
   now, an array's assignment `from incompatible type 'const int[2]'`. A mutable member and a reference member keep their own.
-  `test/c/group196/D/constplace1.cpp` to `constplace8.cpp`. (1.6.214)
+  A VOLATILE OBJECT'S MEMBERS ARE VOLATILE by the same rule (`cpp_place_cv/2`, `cpp_place_vol/1`), a mutable one too and a reference
+  member's referent not. The candidates that a call remembers are kept apart by the place's type (`cpp_shape_const/2`).
+  `test/c/group196/D/constplace1.cpp` to `constplace9.cpp`, `ovlquals1.cpp`, `ovlquals2.cpp`. (1.6.214)
 - THE operator() OF AN OBJECT THAT A MEMBER, AN ELEMENT OR A CAPTURE IS (1.6.214; [over.call.object]/1,
   [over.match.funcs]/4, [expr.prim.this]/2; `cpp_op_call/6`, `cpp_op_call_method/5`, `cpp_this_quals/2`,
   `cpp_member_is_ref/2`, `cpp_array_place/1`): the object of `h.f()`, `p->f()`, `f()` in a member function, `a[i]()` and
@@ -14693,6 +14715,10 @@ is in `test/cpp/run/`.
   template's instance that no note can spell yet, kept its name `h1`, and a unit of clang++ that defines it named
   `_Z2h1RNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEE` (`test/cpp/link/inline_a.cpp`'s `length_of`).
   (1.6.140, 1.6.141, 1.6.146, 1.6.147, 1.6.148, 1.6.149, 1.6.152, 1.6.156)
+- TWO MEMBERS OF WHICH ONE IS BETTER FOR THE OBJECT AND THE OTHER AT AN ARGUMENT ARE AMBIGUOUS (1.6.214; [over.match.best]/2,
+  [over.ics.rank]/3.2.6; `cpp_member_rank_ambiguous/5`, `cpp_member_cross/3`, the program's own class): `s.f(1L)` of `int f(int)`
+  beside `int f(long) const` over an object that is not const took the const one with no word; clang++'s `call to member function
+  'f' is ambiguous` with the note of each. `test/c/group196/D/ovlobj1.cpp`, `ovlobj2.cpp`. (1.6.214)
 - A CONSTRUCTOR WITH AN ELLIPSIS TAKES MORE ARGUMENTS THAN ITS NAMED PARAMETERS (1.6.155; [dcl.fct]/3,
   [over.match.viable]/2.2; `cpp_ctor_takes/3`, `cpp_ctor_va_of/3`): `W(...)` and `X(int c, ...)`, which the reader marks
   `ctor_va`, take as many arguments as their named parameters ask and more; the function is variadic, so `va_start` reads
@@ -25893,6 +25919,8 @@ in the first topic (The ccllib gate).
   use. An argument that calls the macro itself, `ID(ID(300))`, is in place before the body is scanned (`dr_xargs/5`). Each word
   stood at its statement's first line and with no note. `test/c/group196/B/valplace1.c`, `opplace1.c` to `opplace5.c`,
   `braceplace1.c`, `braceplace2.c`, `commabody1.c`, `argself1.c`, `macforce4.c`. (1.6.196)
+- A FLOAT LITERAL IS A SLOT'S VALUE (1.6.214; `dr_vp_number/2`): `o4(1.5f)`'s word stood at a later line's `1.5`, with that line's
+  macro's note. `litplace1.cpp`, `litplace2.c`. (1.6.214)
 - WHICH MACRO LEVELS HAVE A NOTE (1.6.214; clang's emitMacroExpansions and its checkRangesForMacroArgExpansion): a level is
   noted but where the word's own place and each of its ranges stand in ONE argument of that call, whose text the user
   sees already; a declaration's name is a range of its initializer's word, a token of the file is of no level. The walk
@@ -26283,7 +26311,8 @@ in the first topic (The ccllib gate).
   `decltype(i = 2)`, `typeid(i++)`, `alignof(i++)`, `sizeof(throw 1, 2)` are clang++'s `expression with side effects has
   no effect in an unevaluated context` at the read (`ccl_uneval_cpp/3`, `ccl_cpp_effect/1`): a step or an assignment of
   a scalar, a new, a delete or a throw; a class's own operator none, an inner such operand its own word alone, an
-  operand over a template's parameter none, `sizeof(gi += sizeof(T))` too (1.6.214; `ccl_cpp_unknown_in/1`). (`group196/D` unevalcpp.)
+  operand over a template's parameter none, `sizeof(gi += sizeof(T))` too (1.6.214; `ccl_cpp_unknown_in/1`), and an operand that a macro writes or is given none, as in C
+  (1.6.214; `dr_uneval_cands/3`): `Tr<D(i++)>::n()` over `#define D(e) decltype(e)`. (`group196/D` unevalcpp1 to 5.)
 - A STATIC OBJECT'S INITIALIZER CONVERTS TO ITS PLACE'S TYPE AS IF BY ASSIGNMENT, IN C (1.6.196; C17 6.7.9/11 and
   6.5.16.1/1; `ir_ginit_ptrs/2`, `ir_ginit_ptr/2`, `ir_ptr_site_check/4`), as a local's does since 0.302: `char *s = 5;`,
   `int *ip = "x";`, `int k = "abc";`, a table's item `{ "a", 7 }` over `char *a[2]` and a record's `&d` of a double for its

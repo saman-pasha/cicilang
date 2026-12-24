@@ -642,3 +642,16 @@ constplace|w|constplace7.cpp|
 constplace|w|constplace8.cpp|
 arrptr|w|arrptr1.cpp|
 classtarg|r|classtarg3.cpp|
+ovlobj|w|ovlobj1.cpp|
+ovlobj|r|ovlobj2.cpp|
+tmplarr|w|tmplarr1.cpp|
+ovlquals|r|ovlquals1.cpp|
+xvalobj|r|xvalobj1.cpp|
+strvoid|w|strvoid1.cpp|
+condcomp|r|condcomp1.cpp|
+unevalcpp|w|unevalcpp4.cpp|
+unevalcpp|w|unevalcpp5.cpp|
+exprtypes|r|exprtypes1.cpp|
+litplace|w|litplace1.cpp|
+litplace|w|litplace2.c|
+ovlquals|r|ovlquals2.cpp|

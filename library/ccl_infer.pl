@@ -1482,6 +1482,11 @@ ccl_arm_decay(T0, T) :- ( catch(ccl_decay(T0, T1), _, fail) -> T = T1 ; T = T0 )
 %% plain `void *', with a warning ("pointer type mismatch"). It took the first arm's type, so `_Generic(c ? p : q, void *: 1,
 %% default: 0)' over an `int *' and a `float *' chose the default where both compilers choose `void *'. Arms of one type, and
 %% C++ ([expr.cond]/7, the desugaring's), go on as before
+%% ... AND C++'S, THE COMPOSITE POINTER TYPE (1.6.214; [expr.type]/3.4 and 3.6): `c ? &i : &ci' over a `const int ci' was an `int *', and `c ? &d : &b' of
+%% a class derived from B its first arm's
+ccl_cond_pointers(AT, BT, T) :- ccl_lang(cpp), !, nb_current('$cpp_in_lib', no), catch(( ccl_resolve_type(AT, ptr(_, PA0)), ccl_resolve_type(BT, ptr(_, PB0)), ccl_resolve_type(PA0, PA), ccl_resolve_type(PB0, PB) ), _, fail), PA = base(_, _), PB = base(_, _),
+    ccl_pointee_quals(AT, QA), ccl_pointee_quals(BT, QB), ccl_cv_union(QA, QB, Q), ccl_strip_quals(PA0, UA), ccl_strip_quals(PB0, UB),
+    ( ccl_type_canon(UA, K), ccl_type_canon(UB, K) -> U = UA ; cpp_class_of_type(PA, CA), cpp_class_of_type(PB, CB), ( cpp_derives(CA, CB) -> U = UB ; cpp_derives(CB, CA) -> U = UA ) ), ccl_add_quals(Q, U, P), T = ptr([], P).
 ccl_cond_pointers(AT, BT, T) :- \+ ccl_lang(cpp), catch(ccl_resolve_type(AT, ptr(_, PA0)), _, fail), catch(ccl_resolve_type(BT, ptr(_, PB0)), _, fail),
     catch(ccl_resolve_type(PA0, PA), _, fail), catch(ccl_resolve_type(PB0, PB), _, fail), PA \= fn(_, _, _), PB \= fn(_, _, _), PA \== unknown, PB \== unknown,
     ccl_strip_quals(PA, UA), ccl_strip_quals(PB, UB), ccl_type_canon(UA, KA), ccl_type_canon(UB, KB),

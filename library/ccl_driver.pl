@@ -4388,6 +4388,9 @@ dr_ir_warnings_([w(alignof_gnu(Sp), P, L)|Ws], F0, Last) :- atom(Sp), ( P == non
     nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, alignof_gnu(Sp), L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(uneval_at(J, Tot, Form, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % ... a word at its sizeof's line (1.6.196, ir_uneval_decay/4)
     ( catch(dr_sizeof_at(F, L, J, Tot, Form, at(_, L1, _)), _, fail) -> true ; L1 = L ), dr_ir_warnings_([w(W, P, L1)|Ws], F0, Last).
+dr_ir_warnings_([w(uneval_side(none, none, none), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_uneval_cands(F, L, Cs), _, fail), memberchk(macro, Cs), !,   % ... nor in C++, where the read says it: `Tr<D(i++)>::n()' over `#define D(e) decltype(e)' (1.6.214)
+    ( nb_current('$dr_uneval_left', u(F, L, Cs0)) -> true ; Cs0 = Cs ), ( Cs0 = [C|Cs1] -> true ; C = file, Cs1 = [] ), nb_setval('$dr_uneval_left', u(F, L, Cs1)),
+    ( C == macro -> dr_ir_warnings_(Ws, F0, Last) ; dr_ir_warning(F, Last, uneval_side(none, none, none), L), dr_ir_warnings_(Ws, F0, F) ).
 dr_ir_warnings_([w(uneval_side(J, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_sizeof_at(F, L, J, Tot, Form, R), _, fail), !,   % an unevaluated operand's word at its sizeof's line, none where a macro writes it (1.6.168)
     ( R = at(_, L1, _) -> dr_ir_warning(F, Last, uneval_side(J, Tot, Form), L1), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(unseq(Kd, N, K, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_unseq_line(F, L, N, K, Tot, Form, L1, Ns), _, fail), ( L1 \== L ; Ns \== [] ), !,   % an unsequenced word at its modification's line, with its macro's notes (1.6.168)
@@ -4453,6 +4456,9 @@ dr_line_bool_macro(F, L) :- dr_tok_file(F, Ts), member(tok(id, N, L0), Ts), L0 =
 dr_sizeof_at(F, L, J, Total, Form, R) :- integer(J), dr_stmt_cands(F, L, Form, Pairs, _), member(Part-XPart, Pairs), dr_sizeof_idx(Part, 0, Is), length(Is, Total), nth1(J, Is, I-Sp), !,
     nth0(I, XPart, tok(_, _, LT)), I1 is I + 1, length(Pre, I1), append(Pre, Rest, XPart), dr_sizeof_operand(Rest, Ops),
     ( dr_line_file(LT, LF), dr_uneval_shown(Ops, []) -> R = at(Sp, LF, LT) ; R = macro(Sp, LT) ).
+%% the unevaluated operands of a line that have an effect, in their order, each `file' or a macro's
+dr_uneval_cands(F, L, Cs) :- dr_xtok_file(F, Xs, _), findall(C, ( append(_, [tok(_, W, _), tok(p, '(', _)|R], Xs), memberchk(W, [sizeof, decltype, noexcept, typeid, alignof]), \+ R = [tok(_, decltype, _)|_], dr_group(R, 0, [], G, _, _), once(( member(tok(_, _, LT), G), dr_line_file(LT, L) )),
+    once(( member(tok(_, E, _), G), memberchk(E, ['++', '--', '=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', new, delete, throw]) )), ( dr_uneval_shown(G, []) -> C = file ; C = macro ) ), Cs).
 %% THE MACROS OF A COMPARISON'S WORD (1.6.196; clang's DiagnosticRenderer at the operator's place): an operator that a macro's body writes, `CMP(u, 256)' over
 %% `#define CMP(a, b) ((a) == (b))', has clang's note `expanded from macro 'CMP''; one that is given in an argument, `ID((u) == 256)', the argument's
 %% levels too where an operand is of more than one token, whose range leaves the argument's place, and none for `ID(u == 256)'. The operator is the
@@ -4829,8 +4835,8 @@ dr_vp_slot([T|Ts], D, Q, Sl) :-
 %% its value: a number, a floating literal's with its sign; a conditional's arms are slots of their own
 dr_vp_value(Sl0, _, X) :- nb_current('$dr_sp', yes), !, dr_vp_bare(Sl0, Sl), \+ dr_vp_top(Sl, '?', _), dr_vp_spelled(Sl, X).
 dr_vp_value(Sl0, Mode, X) :- dr_vp_bare(Sl0, Sl), ( Mode == arms -> \+ dr_vp_top(Sl, '?', _) ; Mode == null -> \+ ( Sl = [tok(K0, _, _)], \+ memberchk(K0, [chr, id]) ), \+ append(_, [tok(p, '*', _), tok(p, ')', _)|_], Sl) ; true ), \+ ( member(tok(p, B, _), Sl), memberchk(B, ['{', ';']) ), dr_vp_number(Sl, X), !.   % a null pointer's literal zero and a pointer's cast say no word
-dr_vp_number([tok(p, '-', _)|Ts], X) :- dr_vp_bare(Ts, [tok(K, X0, _)]), memberchk(K, [int, float]), number(X0), !, X is -X0.
-dr_vp_number([tok(K, X, _)], X) :- memberchk(K, [int, float]), number(X), !.
+dr_vp_number([tok(p, '-', _)|Ts], X) :- dr_vp_bare(Ts, [tok(K, X0, _)]), memberchk(K, [int, float, floatf]), number(X0), !, X is -X0.
+dr_vp_number([tok(K, X, _)], X) :- memberchk(K, [int, float, floatf]), number(X), !.   % (a float's too, 1.6.214: `f(1.5f)' took the place of a later `1.5')
 dr_vp_number(Sl, X) :- findall(tok(K, V, 1), member(tok(K, V, _), Sl), Ts), catch(phrase(ccl_cond_expr(E), Ts, []), _, fail), catch(ccl_const_eval(E, X0), _, fail), ( number(X0) -> X = X0 ; X0 = big(A), catch(atom_number(A, X), _, fail) ).
 %% a group's parentheses around a whole slot taken away
 dr_vp_bare([tok(p, '(', _)|Ts], Sl) :- append(In, [tok(p, ')', _)], Ts), dr_vp_closed(In, 0), !, dr_vp_bare(In, Sl).
