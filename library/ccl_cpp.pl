@@ -619,7 +619,9 @@ cpp_item_ptr_misfit(MT, V, member_init_mismatch(SA, Cat, SB)) :- V \= str(_), \+
 %% typedef, class, tag, template, class's member type of any class, namespace's or library's name, local -- and the type the
 %% desugaring makes of it here is that name still; `_' first is the implementation's. The program's code alone, the class's own
 %% nested names and aliases beside its members
-cpp_unknown_decl_check(L, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(_, T, _), Vs), cpp_type_unknown(T, W) -> cpp_refuse(L, W) ; true ).
+cpp_unknown_decl_check(L, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(_, T, _), Vs), cpp_type_unknown(T, W) -> cpp_unknown_refuse(L, W, Vs) ; true ).
+%% ... with each name of its initializer that nothing declares (1.6.214): `nosuch a = zz;' said the type alone
+cpp_unknown_refuse(L, W, Vs) :- ( cpp_rc_on, findall(L-undeclared_use(M), ( member(var(_, _, I), Vs), I \== none, cpp_rc_free_names(I, Ns0, []), member(M, Ns0), \+ cpp_rc_known(M), \+ ( nb_getval('$cpp_poison', Ps), memberchk(M, Ps) ) ), Xs), Xs \== [] -> cpp_refuse(L, faults([L-W|Xs])) ; cpp_refuse(L, W) ).
 %% A VARIABLE WHOSE TYPE IS DEDUCED BY `auto' ([dcl.spec.auto.general]/4, [dcl.type.auto.deduct]/2.1, /4; 1.6.73): one with no
 %% initializer is clang++'s `declaration of variable 'a' with deduced type 'auto' requires an initializer', one whose initializer
 %% names it, a lambda's body aside, `variable 'x' declared with deduced type 'auto' cannot appear in its own initializer' -- each
@@ -777,6 +779,7 @@ cpp_member_spec_fault(_, C, _, Ms, Lr, xtor_returns(K, C)) :- ( member(ctor(_, _
 %% enumeration over no integer ([dcl.enum]/2), a concept below C++20, `explicit' on no member ([dcl.fct.spec]/3), C's `auto' at file scope ([dcl.stc]),
 %% an operator of too many operands or of no class's ([over.oper.general]/7, /8), a parameter with no default after one that has ([dcl.fct.default]/4)
 %% and a static object after an extern one ([dcl.stc]/5)
+cpp_item_check(I) :- nb_getval('$cpp_in_lib', no), cpp_def_scope_fault(I, L, W), !, cpp_refuse(L, W).
 cpp_item_check(template(_, TPs, J)) :- TPs \== [], nb_getval('$cpp_in_lib', no), ( J = function(_, _, _, _, _, _, B) ; J = declare(_, base(_, [class(_, _, _, Ms)])), is_list(Ms), member(method(_, _, _, _, _, _, B), Ms) ), compound(B),
     ck_sub_term(D, B), compound(D), D = declaration(_, none, _, _), cpp_vexing_warn(D), fail.
 cpp_item_check(I) :- nb_getval('$cpp_in_lib', no), ( cpp_auto_storage(I, La) -> ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', La), cpp_auto_storage_warn, nb_setval('$cpp_line', L0) ; true ), findall(L-(W-Nt), ( cpp_item_fault(I, L, W0, Nt), ( W0 = said(Ps) -> W = fault(Ps) ; W = W0 ) ), Fs0), Fs0 \== [], !, keysort(Fs0, Fs), cpp_rc_softs(Fs).
@@ -849,6 +852,15 @@ cpp_item_declares(declaration(L, S, _, Vs), L, S, N, K, Ds) :- member(var(N, T, 
 cpp_item_declares(function(L, S, _, N0, Ps, _, _), L, S, N, K, Ds) :- ( N0 = scoped([C], M) -> N = C-M ; N = N0 ), cpp_decl_key(Ps, K, Ds).
 cpp_item_declares(declare(_, base(_, [class(_, C, _, Ms)])), L, none, C-M, K, Ds) :- atom(C), is_list(Ms), member(method(L, _, _, M, Ps, _, _), Ms), cpp_decl_key(Ps, K, Ds).
 cpp_decl_key(Ps, K, Ds) :- is_list(Ps), catch(( cpp_plain_params(Ps, Ps1), cpp_params_key(Ps1, K) ), _, fail), findall(I, ( nth1(I, Ps, P), P = param(_, _, D), D \== none ), Ds).
+%% A DEFINITION OUT OF A CLASS OR A NAMESPACE THAT NOTHING DECLARES (1.6.214; [class.mfct]/1, [basic.lookup.qual]): `int nosuch::f() { return 1; }', `int nosuch::x = 1;', `nosuch::nosuch() { }' and
+%% `int nosuch<int>::g() { return 1; }' were built with no word, or ended the item in a `type_error'. The path's first part that names nothing is said, and the item is no more
+cpp_def_scope_fault(I, L, W) :- cpp_def_path(I, L, P), ( P = [T|_], compound(T), T = tmpl(N, _) -> atom(N), cpp_names_nothing(N), \+ cpp_known_scope(N), W = fault(['no template named \'', N, '\'']) ; cpp_qual_fault(P, W) ), !.
+cpp_def_path(function(L, _, _, scoped(P, _), _, _, _), L, P).
+cpp_def_path(declaration(L, _, _, Vs), L, P) :- member(var(scoped(P, _), _, _), Vs).
+cpp_def_path(ctor_def(L, C, _, _, _, _), L, P) :- cpp_def_class(C, P).
+cpp_def_path(dtor_def(L, C, _, _), L, P) :- cpp_def_class(C, P).
+cpp_def_path(template(_, _, I), L, P) :- compound(I), cpp_def_path(I, L, P).
+cpp_def_class(C, P) :- ( C = scoped(Q, N) -> append(Q, [N], P) ; P = [C] ).
 cpp_using_fault(name(N), ['using declaration requires a qualified name']) :- atom(N).
 cpp_using_fault(name(scoped([Q|_], N)), ['use of undeclared identifier \'', Q, '\'']) :- atom(Q), atom(N), Q \== global, \+ cpp_known_scope(Q).
 cpp_using_fault(U, ['expected namespace name']) :- ( U = namespace(Q) ; U = namespace_alias(_, Q) ), ( atom(Q) -> N = Q ; Q = scoped(_, N), atom(N) ), \+ cpp_known_namespace(N).
@@ -888,7 +900,7 @@ cpp_default_undeclared(Ps, undeclared_use(N)) :- member(param(_, _, D), Ps), non
 cpp_override_result(C, Bs, M, Ps, V, R, said(['virtual function \'', M, '\' has a different return type (\'', TA, '\') than the function it overrides (which has return type \'', TB, '\')']), gnotes([n(line(LB), ['overridden virtual function is here'])])) :-
     member(base(_, B0), Bs), cpp_base_known(B0, B), cpp_virtual_slot(B, M, SPs, []), catch(cpp_plain_params(Ps, Ps1), _, fail), catch(cpp_params_agree(Ps1, SPs), _, fail), cpp_overridden(B, M, SPs, V, LB, B1, R1),
     catch(( cpp_in_class(C, cpp_type(R, T0)), ccl_resolve_type(T0, T) ), _, fail), catch(( cpp_in_class(B1, cpp_type(R1, T10)), ccl_resolve_type(T10, T1) ), _, fail), \+ ( cpp_class_pointee(T), cpp_class_pointee(T1) ),
-    ccl_type_canon(T, K), ccl_type_canon(T1, K1), K \== K1, \+ ( member(X, [T, T1]), ck_sub_term(A, X), A == auto ), ir_type_aka(T0, TA), ir_type_aka(T10, TB), !.
+    ccl_type_canon(T, K), ccl_type_canon(T1, K1), K \== K1, \+ ( member(X, [T, T1]), ck_sub_term(A, X), A == auto ), ir_type_aka(T0, TA), ir_type_aka(T10, TB), TA \== TB, !.   % (GCC's `unavailable' on one of them is no part of its type)
 cpp_class_pointee(T) :- ( T = ptr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), cpp_record_type(X), !.
 cpp_overridden(B, M, SPs, _, L, B, R) :- catch(cpp_class(B, cls(_, _, Ms, _, _, _)), _, fail), member(method(L, Sp, R, M, Ps, _, _), Ms), memberchk(virtual, Sp), catch(cpp_plain_params(Ps, Ps1), _, fail), cpp_params_agree(Ps1, SPs), !.
 cpp_overridden(B, M, SPs, V, L, C, R) :- catch(cpp_direct_bases(B, As), _, fail), member(A, As), atom(A), cpp_overridden(A, M, SPs, V, L, C, R), !.
@@ -968,7 +980,7 @@ cpp_member_type(member(T, _, _), T).
 cpp_member_type(method(_, _, R, _, Ps, V, _), fn(R, Ps, V)).
 cpp_member_type(ctor(_, _, Ps, _, _), fn(base([], [void]), Ps, false)).
 cpp_members_own_names(Ms, Ns) :- findall(N, ( member(M, Ms), cpp_member_own_name(M, N) ), Ns).
-cpp_member_own_name(nested(base(_, [S])), N) :- ( S = class(_, N, _, _) ; S = struct(N, _) ; S = union(N, _) ; S = enum(N, _) ), atom(N).
+cpp_member_own_name(M, N) :- ( M = nested(base(_, [S])) ; M = member(base(_, [S]), _, _) ), ( S = class(_, N, _, _) ; S = class(_, N) ; S = struct(N, _) ; S = union(N, _) ; S = enum(N, _) ; S = enum_class(N, _) ), atom(N).   % (a scoped enumeration, a class declared alone and one that a member's declaration defines, 1.6.214)
 cpp_member_own_name(typedef(_, Vs), N) :- member(var(N, _, _), Vs), atom(N).
 cpp_member_own_name(template(_, _, M), N) :- ( M = [I|_] -> true ; I = M ), cpp_member_own_name(I, N).
 cpp_type_unknown(T, W) :- cpp_type_unknown_(T, [], W).
@@ -980,14 +992,44 @@ cpp_type_unknown_(rref(_, T), Ex, W) :- !, cpp_type_unknown_(T, Ex, W).
 cpp_type_unknown_(arr(_, T), Ex, W) :- !, cpp_type_unknown_(T, Ex, W).
 cpp_type_unknown_(fn(R, Ps, _), Ex, W) :- !, ( cpp_type_unknown_(R, Ex, W) -> true ; is_list(Ps), member(P, Ps), compound(P), arg(1, P, PT), cpp_type_unknown_(PT, Ex, W) ), !.
 cpp_spec_unknown(typedef(N), Ex, unknown_type(N)) :- atom(N), \+ memberchk(N, Ex), cpp_names_no_type(N), !.
+%% ... A TEMPLATE-ID WHOSE TEMPLATE NOTHING DECLARES (1.6.214; [temp.names]): `nosuch<int> a;' was built with no word, at file scope, in a class, a block and a signature; its word is `no template named 'nosuch''. And a path
+%% whose first part is no scope, or whose namespace has not the name: `std::vector<int> v;' in a file that includes no header, and in one whose headers declare it not
+cpp_spec_unknown(typedef(X), Ex, W) :- compound(X), nb_getval('$cpp_in_lib', no), cpp_tid_unknown(X, Ex, W), !.
 cpp_spec_unknown(typedef(tmpl(_, As)), Ex, undeclared_use(N)) :- is_list(As), member(A, As), cpp_targ_unknown(A, Ex, N), !.
 cpp_spec_unknown(typedef(scoped([P|R], X)), Ex, undeclared_use(P)) :- atom(P), P \== global, \+ memberchk(P, Ex), cpp_names_nothing(P), \+ cpp_resolves_as(scoped([P|R], X)), !.   % `::std::x' begins with the global scope's mark
 cpp_spec_unknown(typedef(scoped([Ns], N)), _, no_type_in_ns(N, Ns)) :- atom(Ns), Ns \== global, Ns \== std, atom(N), catch('$cpp_ns_names'(NsL), _, fail), memberchk(Ns, NsL),
     \+ catch('$cpp_own_ns'(N, _), _, fail), \+ catch('$cpp_ns_libname'(N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail), \+ catch(ccl_typedef_of(N, _), _, fail), \+ cpp_resolves_as(scoped([Ns], N)), !.
+cpp_tid_unknown(X, Ex, W) :- ( X = tmpl(N, _) ; X = scoped([tmpl(N, _)|_], _) ), !, \+ memberchk(N, Ex), cpp_tmpl_nowhere(N), W = fault(['no template named \'', N, '\'']).
+cpp_tid_unknown(scoped(P, Y), Ex, W) :- P = [P1|_], \+ memberchk(P1, Ex), ( cpp_qual_fault(P, W0) -> W = W0
+    ;   \+ ( member(Z, P), \+ atom(Z) ), ( P == [std] -> true ; cpp_ns_only(P), P \== [global] ), cpp_ns_words(P, ns(NS)), ( Y = tmpl(N, _) -> cpp_tmpl_nowhere(N), W = fault(['no template named \'', N, '\' in namespace \'', NS, '\''])
+        ;   atom(Y), P == [std], cpp_names_nothing(Y), \+ cpp_lib_declares(Y), \+ cpp_resolves_as(scoped(P, Y)), W = no_type_in_ns(Y, NS) ) ).
+%% ... A STATEMENT AND A FUNCTION'S FIRST PARAMETER THAT BEGIN WITH SUCH A PATH ARE READ AS EXPRESSIONS (1.6.214; clang's isCXXDeclarationStatement): `std::vector<int> v;' where `std' names nothing is `use of undeclared
+%% identifier 'std'', a type where the operand of `<' stands, `expected '(' for function-style cast or type construction', and the use of `v', which nothing declares then. The words of the declaration of Vs
+cpp_tid_decl(none, [var(N, T0, _)|Vs], Ws) :- atom(N), cpp_tid_form(T0, T), cpp_tid_expr(T, stmt, Ws0, St), ( St == go -> findall(undeclared_use(M), ( member(var(M, _, _), [var(N, T0, _)|Vs]), atom(M), cpp_names_nothing(M), \+ cpp_rc_known(M) ), Ws1) ; Ws1 = [] ), append(Ws0, Ws1, Ws).
+cpp_tid_form(T0, T) :- nonvar(T0), ( ( T0 = ptr(_, T1) ; T0 = ref(_, T1) ; T0 = rref(_, T1) ; T0 = arr(_, T1) ) -> cpp_tid_form(T1, T) ; T0 = base([], [typedef(scoped(P, tmpl(N, As)))]), is_list(As), atom(N), \+ ( member(X, P), \+ atom(X) ), T = T0 ).
+cpp_tid_expr(base([], [typedef(scoped(P, tmpl(N, As)))]), Md, [W|Ws], St) :- ( cpp_qual_fault(P, W0) -> W = W0 ; cpp_tid_unknown(scoped(P, tmpl(N, As)), [], _), cpp_ns_words(P, NS), W = no_member_in(N, NS) ), cpp_tid_args(As, Md, Ws, St).
+cpp_tid_args([], _, [], stop).
+cpp_tid_args([A|As], Md, Ws, St) :- cpp_tid_arg(A, Ws0, St0), ( St0 == stop -> Ws = Ws0, St = stop ; As == [] -> Ws = Ws0, St = go ; As = [A1|_], Md == stmt, cpp_tid_keyword(A1) -> Ws = Ws0, St = stop ; cpp_tid_args(As, Md, Ws1, St), append(Ws0, Ws1, Ws) ).
+cpp_tid_keyword(A) :- ( A = ptr(_, B) ; A = ref(_, B) ; A = rref(_, B) ), !, cpp_tid_keyword(B).
+cpp_tid_keyword(base(Q, [S|_])) :- ( Q \== [] -> true ; atom(S) -> true ; S = typedef(N), atom(N), \+ cpp_names_nothing(N) ), !.
+%% ... an argument where an operand stands: a type's word, and whether the read goes on after it
+cpp_tid_arg(base([_|_], _), [fault(['expected expression'])], stop) :- !.
+cpp_tid_arg(base([], [S, _|_]), [fault(['expected \'(\' for function-style cast or type construction'])], stop) :- atom(S), !.
+cpp_tid_arg(base([], [S]), [fault(['expected \'(\' for function-style cast or type construction'])], go) :- atom(S), !.
+cpp_tid_arg(T, Ws, St) :- ( T = ptr(_, T1) ; T = ref(_, T1) ; T = rref(_, T1) ), !, ( ( T1 = ptr(_, _) ; T1 = ref(_, _) ) -> cpp_tid_arg(T1, Ws, St) ; cpp_tid_arg(T1, Ws0, St), ( St == go -> append(Ws0, [fault(['expected expression'])], Ws) ; Ws = Ws0 ) ).
+cpp_tid_arg(base([], [typedef(N)]), [undeclared_use(N)], go) :- atom(N), cpp_names_nothing(N), !.
+cpp_tid_arg(base([], [typedef(N)]), [with_notes(fault(['\'', N, '\' does not refer to a value']), [n(class(N), ['declared here'])])], go) :- atom(N), catch(cpp_class_l(N, _), _, fail), !.
+cpp_tid_arg(base([], [typedef(scoped(P, X))]), [W], go) :- atom(X), ( cpp_qual_fault(P, W) -> true ; cpp_tid_unknown(scoped(P, X), [], _), cpp_ns_words(P, NS), W = no_member_in(X, NS) ), !.
+cpp_tid_arg(T, Ws, St) :- T = base([], [typedef(scoped(_, tmpl(_, _)))]), cpp_tid_expr(T, stmt, Ws, St), !.
+cpp_tid_arg(_, [], go).
+%% ... a template's name that neither the program, one of its classes nor a header declares
+cpp_tmpl_nowhere(N) :- atom(N), cpp_names_nothing(N), \+ cpp_known_scope(N), \+ cpp_lib_declares(N), \+ catch('$cpp_tmplh'(N, _, _, _), _, fail), \+ catch('$cpp_nested_tmpl'(_, N, _), _, fail),
+    \+ ( catch('$cpp_cls'(_, cls(_, _, Ms, _, _, _)), _, fail), is_list(Ms), member(M, Ms), nonvar(M), cpp_member_own_name(M, N1), N1 == N ).
 cpp_targ_unknown(id(N), Ex, N) :- atom(N), \+ memberchk(N, Ex), cpp_names_nothing(N), \+ catch('$cpp_sinit'(_, N, _), _, fail), !.   % a class's own constant is a name of it, `static constexpr int k = 3; T<k> t;', a base's and an enclosing class's (1.6.214: `use of undeclared identifier 'k'')
 cpp_targ_unknown(T, Ex, N) :- compound(T), cpp_type_unknown_(T, Ex, unknown_type(N)), !.
 %% a name that names no type, and no object, enumerator or namespace either
 cpp_names_nothing(N) :- cpp_names_no_type(N), \+ catch(ccl_declared(N, _), _, fail), \+ catch(ccl_enum_value(N, _), _, fail), \+ ( catch('$cpp_ns_names'(NsL), _, fail), memberchk(N, NsL) ), N \== std.
+cpp_names_no_type(N) :- nb_current('$cpp_rc_notype', Ns), Ns = [_|_], memberchk(N, Ns), !.   % an alias of a name that nothing declares (1.6.214, cpp_rc_unk_vs/5)
 cpp_names_no_type(N) :- atom(N), ir_plain_cpp_name(N), \+ sub_atom(N, 0, _, _, '_'), \+ catch(ccl_typedef_of(N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail),
     \+ catch(ccl_tag(N, _), _, fail), \+ ir_cpp_class_spelled(N), \+ catch('$cpp_ctype'(_, N, _), _, fail), \+ catch(cpp_template(N, _, _), _, fail),
     \+ catch('$cpp_own_ns'(N, _), _, fail), \+ catch('$cpp_ns_libname'(N, _), _, fail), \+ cpp_resolves_as(N).
