@@ -427,7 +427,7 @@ cpp_targs_faulty_of(X, N, As) :- ( X = scoped(_, _) -> cpp_in_class(none, cpp_ta
 %% ... of the class's own template of the name in its members ([basic.lookup.unqual]/8; 1.6.214): `Buf<T, int>' in a class with `template <class U, class A> using
 %% Buf = ns::Buf<U, A, 3>;' was `too few template arguments for class template 'Buf''
 cpp_targs_params(N, TPs, in(alias, N, L)) :- cpp_class_ctx(C), atom(C), C \== none, cpp_member_alias_of(C, N, C1, TPs0, _), !, TPs = TPs0, ( '$cpp_mt'(C1, N, _, typedef(L, _)) -> true ; L = 0 ).
-cpp_targs_params(N, TPs, in(class, S, L)) :- ( atom(N), '$cpp_nested_tmpl'(_, S, N) -> MN = N ; catch(cpp_nested_template(N, MN), _, fail), S = N ), !, cpp_class_template(MN, TPs, It), ( nonvar(It), It = declare(L, _) -> true ; L = 0 ).
+cpp_targs_params(N, TPs, in(class, S, L)) :- atom(N), '$cpp_nested_tmpl'(_, S, N), !, cpp_class_template(N, TPs, It), ( nonvar(It), It = declare(L, _) -> true ; L = 0 ).
 cpp_targs_params(N, TPs, N) :- cpp_class_template(N, TPs, _).
 %% ... A TEMPLATE'S ARGUMENTS BY THEIR KIND AND COUNT ([temp.arg]/1, [temp.arg.type], [temp.arg.nontype]; 1.6.196): `A<int>' of `template <int N>', `A<5>' of `template <class T>', and an argument too many
 %% were taken; a pack's, and an argument that the read cannot tell for a type or a value, are asked nothing

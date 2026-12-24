@@ -753,8 +753,11 @@ cpp_ctx_names(C, P) :- C \== none, atom(C), cpp_data_member(C, P, _).
 %% converted to the base's pointer first, as a cast converts it (ir_convert/6 adds a later base's offset) -- `pb == &d' over the
 %% second base of `struct D : A, B' compared the B sub-object's address with the object's and was false where it is true
 cpp_ptr_composite(Op, A, B, A2, B2) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), cpp_class_ptr_of(A, CA), cpp_class_ptr_of(B, CB), CA \== CB,
-    ( cpp_derives(CA, CB) -> A2 = cast(ptr([], base([const], [typedef(CB)])), A), B2 = B ; cpp_derives(CB, CA) -> B2 = cast(ptr([], base([const], [typedef(CA)])), B), A2 = A ), !.
+    ( cpp_derives(CA, CB) -> cpp_composite_cast(CA, CB, A, B, A2), B2 = B ; cpp_derives(CB, CA) -> cpp_composite_cast(CB, CA, B, A, B2), A2 = A ), !.
 cpp_ptr_composite(_, A, B, A, B).
+%% ... a base that is not public, or one of several, by a static_cast, whose access the lowering asks (1.6.214)
+cpp_composite_cast(D, C, A, B, ccast(static, ptr([], base(Q, [typedef(C)])), A)) :- cpp_slice_asked(D, C, A, _), catch(( cpp_arg_type(B, BT0), ccl_unref(BT0, BT), ccl_resolve_type(BT, ptr(_, P0)), ccl_resolve_type(P0, base(Q, _)) ), _, fail), !.
+cpp_composite_cast(_, C, A, _, cast(ptr([], base([const], [typedef(C)])), A)).
 %% C++'S BUILT-IN OPERATORS OVER A POINTER TAKE THE PAIRS THAT C++ TAKES (1.6.68; [expr.add]/1-2, [expr.eq]/2-3, [expr.rel]/2,
 %% [conv.ptr]/1): two pointers added, a pointer less one to an incompatible type, a pointer compared with an integer that is
 %% no null pointer constant -- `false' and a character among them --, an ordered comparison with zero, two pointers to distinct

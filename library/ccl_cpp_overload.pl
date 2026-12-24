@@ -381,7 +381,7 @@ cpp_own_assigns(C) :- \+ catch('$cpp_mt'(C, operator('='), _, _), _, fail), cpp_
 %% writes its copy or move `operator=', that road chooses as before.
 cpp_assign_sliced(A1, B1, B) :- cpp_class_of_type_of(A1, C), ( B1 = move(X) -> Mv = yes ; X = B1, Mv = no ), cpp_class_of_type_of(X, DC), DC \== C,
     cpp_class_fits(DC, C), \+ cpp_written_copy_assign(C), !,
-    Sub = deref(cast(ptr([], base([], [typedef(C)])), addr(X))), ( Mv == yes -> B = move(Sub) ; B = Sub ).
+    cpp_base_sub(DC, C, X, Sub), ( Mv == yes -> B = move(Sub) ; B = Sub ).
 cpp_assign_sliced(_, B, B).
 %% AN OVERLOADED ASSIGNMENT'S RIGHT OPERAND IS EVALUATED FIRST (C++17, [expr.ass]/1, [over.match.oper]/2: the operands of an
 %% operator function are sequenced as the built-in operator's; 0.197): the call `F(&a, b)' of `a = b' or `a += b' evaluates
@@ -1095,6 +1095,8 @@ cpp_noted(W, [], W) :- !.
 cpp_noted(W, Ns, with_notes(W, Ns)).
 cpp_cand_notes(Mode, C, Cands, As, Ns) :- catch(cpp_cand_keyed(Cands, 1, Mode, C, As, KNs), _, KNs = []), msort(KNs, S), findall(N, ( member(_-N, S), N \== none ), Ns).
 cpp_cand_keyed([], _, _, _, _, []).
+cpp_cand_keyed([cand(P, inh(W, N2), Ps, V, K)|Cs], I, Mode, C, As, Ns) :- !, I1 is I + 1,   % an inherited constructor, its base's, with the using-declaration's note, before the class's own (1.6.214)
+    ( catch(cpp_cand_verdict(cand(P, W, Ps, V, K), I, Mode, C, As, Key, N), _, fail) -> ( Key = k(X1, X2, X3, X40) -> ( X40 > 999 -> X4 is X40 - 1100 ; X4 is X40 - 100 ), X5 is X4 + 0.5, Ns = [k(X1, X2, X3, X4)-N, k(X1, X2, X3, X5)-N2|Ns1] ; Ns = [Key-N|Ns1] ) ; Ns = Ns1 ), cpp_cand_keyed(Cs, I1, Mode, C, As, Ns1).
 cpp_cand_keyed([Cd|Cs], I, Mode, C, As, Ns) :- I1 is I + 1,
     ( catch(cpp_cand_verdict(Cd, I, Mode, C, As, Key, N), _, fail) -> Ns = [Key-N|Ns1] ; Ns = Ns1 ), cpp_cand_keyed(Cs, I1, Mode, C, As, Ns1).
 cpp_cand_verdict(cand(P, _, _, _, explicit), I, copy, _, _, k(3, 0, 0, I), n(P, ['explicit constructor is not a candidate'])) :- !.
@@ -1149,9 +1151,6 @@ cpp_lit_ref_misfit(PT, B, RB, _, AS, known(AS, BS, '')) :- \+ RB = arr(_, _), cp
 %% a reference that binds no temporary: its referent is not const, or is volatile ([dcl.init.ref]/5.4)
 cpp_ref_keeps(B) :- catch(ccl_resolve_type(B, T), _, fail), \+ cpp_binds_rvalue(T).
 %% ... unless the argument's class converts to it, by a base's conversion function or a conversion template of either (1.6.214), an lvalue reference's by one that gives an lvalue
-%% ... and a captureless generic lambda to a pointer to a function of as many parameters, its conversion template's ([expr.prim.lambda.closure]/9; 1.6.214):
-%% `apply([](auto v) { return v; }, 5)' of `int apply(int (*)(int), int)' was `no matching function for call to 'apply''
-cpp_cand_converts(RP, _, AC, B) :- \+ ( RP = ref(_, B0), \+ cpp_type_const(B0) ), atom(AC), cpp_generic_takes(AC, B), !.
 cpp_cand_converts(RP, A, AC, B) :- ( RP = ref(_, B0), \+ cpp_type_const(B0) -> cpp_conv_to_lref(AC) ; true ), catch(cpp_conv_op(implicit, A, AC, B, _, _), _, fail), !.
 cpp_scalar_value_misfit(PT, _, _, A, _) :- catch(cpp_int_ptr_pair(PT, A), _, fail), !.
 cpp_scalar_value_misfit(PT, _, _, A, _) :- catch(cpp_type_misfit_pair(PT, A), _, fail), !.
@@ -1180,19 +1179,28 @@ cpp_fix_fits(X, Y) :- cpp_cv_missing(Y, X, none), catch(( ccl_strip_quals(X, X1)
 %% written ones (1.6.214): without it `struct H { H() = default; H(int); }; struct In { H h; };' was `no matching constructor for initialization of 'H'', a valid
 %% program. A library's class has none
 cpp_ctor_cands(C, Cands) :- atom(C), \+ cpp_lib_class(C), \+ ( '$cpp_sdecl'(C, ctor, _, K), memberchk(K, [default, delete]) ), \+ catch('$cpp_mem_del'(C, '$ctor', _, _, _), _, fail),
-    ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ), findall(c(L, Qs, Ps), ( member(ctor(L, Qs, Ps, _, _), Ms), integer(L), L > 0 ), Cs1), \+ ( member(c(_, Qs1, _), Cs1), memberchk(inherited, Qs1) ),
-    ( catch('$cpp_default_ctor'(C), _, fail) -> catch('$cpp_default_ctor_at'(C, DL, DK), _, fail), cpp_ctor_put_default(DK, DL, Cs1, Cs0) ; Cs0 = Cs1 ),
+    ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ), findall(c(L, Qs, Ps), ( member(ctor(L, Qs, Ps, _, _), Ms), integer(L), L > 0 ), Cs1),
+    ( catch('$cpp_default_ctor'(C), _, fail), \+ ( Cs1 = [_|_], \+ ( member(c(_, Qs1, _), Cs1), \+ memberchk(inherited, Qs1) ) ) -> catch('$cpp_default_ctor_at'(C, DL, DK), _, fail), cpp_ctor_put_default(DK, DL, Cs1, Cs2) ; Cs2 = Cs1 ), findall(L-c(L, Qs, Ps), member(c(L, Qs, Ps), Cs2), LCs0), keysort(LCs0, LCs), findall(X, member(_-X, LCs), Cs0),
     T = base([], [typedef(C)]), P = class(C),
-    ( Cs0 == [], \+ catch('$cpp_mt'(C, ctor, _, _), _, fail) -> I0 = [cand(P, 'candidate constructor (the implicit default constructor)', [], false, ctor)] ; I0 = [] ),
+    ( \+ ( member(c(_, Qs2, _), Cs0), \+ memberchk(inherited, Qs2) ), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail) -> I0 = [cand(P, 'candidate constructor (the implicit default constructor)', [], false, ctor)] ; I0 = [] ),
     ( cpp_sdecl(C, copy_ctor, _) -> I1 = [] ; I1 = [cand(P, 'candidate constructor (the implicit copy constructor)', [param(ref([], base([const], [typedef(C)])), none)], false, ctor)] ),
     ( member(X, [copy_ctor, move_ctor, copy_assign, move_assign, dtor]), cpp_sdecl(C, X, _) -> I2 = [] ; I2 = [cand(P, 'candidate constructor (the implicit move constructor)', [param(rref([], T), none)], false, ctor)] ),
-    findall(cand(in(C, L), 'candidate constructor', Ps, V, K), ( member(c(L, Qs, Ps), Cs0), ( cpp_ctor_va_q(Qs) -> V = true ; V = false ), ( cpp_is_explicit(C, Qs) -> K = explicit ; K = ctor ) ), I3),
+    findall(cand(Pl, W, Ps, V, K), ( member(c(L, Qs, Ps), Cs0), ( memberchk(inherited, Qs), member(ctor(L, Qs, Ps, Is, _), Ms), cpp_tied_ctor(C, L, Qs, Ps, Is, _, [n(Pl, _), N2]) -> W = inh('candidate inherited constructor', N2) ; Pl = in(C, L), W = 'candidate constructor' ), ( cpp_ctor_va_q(Qs) -> V = true ; V = false ), ( cpp_is_explicit(C, Qs) -> K = explicit ; K = ctor ) ), I30), cpp_ctor_inh_copies(I30, Ms, C, none, I3),
     append([I0, I1, I2, I3], Cands).
+%% ... after the last inherited one the base's implicit copy and move, which the using-declaration names too
+cpp_ctor_inh_copies(I3, Ms, C, _, Is) :- member(ctor(L, Qs, _, [init(B, _)|_], _), Ms), memberchk(inherited, Qs), !, ir_type_aka(base([], [typedef(B)]), S), N2 = n(in(C, L), ['constructor from base class ''', S, ''' inherited here']), T = base([], [typedef(B)]),
+    ( cpp_sdecl(B, copy_ctor, _) -> J1 = [] ; J1 = [cand(class(B), inh('candidate constructor (the implicit copy constructor)', N2), [param(ref([], base([const], [typedef(B)])), none)], false, ctor)] ),
+    ( member(X, [copy_ctor, move_ctor, copy_assign, move_assign, dtor]), cpp_sdecl(B, X, _) -> J2 = [] ; J2 = [cand(class(B), inh('candidate constructor (the implicit move constructor)', N2), [param(rref([], T), none)], false, ctor)] ),
+    append(J1, J2, J), cpp_inh_after(I3, J, Is).
+cpp_ctor_inh_copies(I3, _, _, _, I3).
+cpp_inh_after(Is, J, Js) :- append(A, [X|B], Is), X = cand(_, inh(_, _), _, _, _), \+ ( member(Y, B), Y = cand(_, inh(_, _), _, _, _) ), !, append(A, [X|J], K), append(K, B, Js).
+cpp_inh_after(Is, J, Js) :- append(J, Is, Js).
 cpp_ctor_put_default(0, L, Cs, [c(L, [], [])|Cs]) :- !.
 cpp_ctor_put_default(K, L, [C|Cs], [C|Ds]) :- !, K1 is K - 1, cpp_ctor_put_default(K1, L, Cs, Ds).
 cpp_ctor_put_default(_, L, [], [c(L, [], [])]).
 cpp_ctor_notes(call, C, _, []) :- nb_getval('$cpp_in_lib', no), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), nonvar(M), M = template(_, _, ctor(_, _, _, _, _)), !.   % a class with a constructor template: the notes are the recovery's, which knows both kinds (1.6.214, cpp_rc_cands/3)
-cpp_ctor_notes(Mode, C, As, Ns) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_ctor_cands(C, Cands0), _, fail) -> ( Mode == copy, catch(cpp_ctor_tmpl_explicits(C, As, Ts), _, fail) -> append(Cands0, Ts, Cands) ; Cands = Cands0 ), cpp_cand_notes(Mode, C, Cands, As, Ns) ; Ns = [] ).
+cpp_ctor_notes(Mode, C, As, Ns) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_ctor_cands(C, Cands00), _, fail) -> ( As = [_] -> findall(X, ( member(X, Cands00), \+ X = cand(class(_), inh(_, _), _, _, _) ), Cands0) ; Cands0 = Cands00 ),   % a base's copy for one argument is noted by none
+     ( Mode == copy, catch(cpp_ctor_tmpl_explicits(C, As, Ts), _, fail) -> append(Cands0, Ts, Cands) ; Cands = Cands0 ), cpp_cand_notes(Mode, C, Cands, As, Ns) ; Ns = [] ).
 %% ... a constructor template's too, that a copy-initialization cannot take (1.6.196): one that is explicit, and one whose condition holds over the deduced parameters
 cpp_ctor_tmpl_explicits(C, As, Ts) :- findall(TPs-M, ( '$cpp_mt'(C, ctor, TPs, M), M = ctor(L, Qs, _, _, _), integer(L), L > 0, \+ memberchk(inherited, Qs) ), Cs), Cs \== [], ( catch(cpp_ctor_holding(Cs, C, As, Hs), _, fail) -> true ; Hs = [] ),
     findall(cand(in(C, L), 'candidate constructor', [], false, K), ( member(_-ctor(L, Qs, _, _, _), Cs), ( memberchk(explicit, Qs) -> K = explicit ; member(h(_, _, ctor(L, Qs1, _, _, _), B, _), Hs), cpp_explicit_under(C, Qs1, B) -> K = explicit_true ) ), Ts).

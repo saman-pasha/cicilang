@@ -434,3 +434,13 @@ baseref|r|baseref3.cpp|
 reintbase|w|reintbase1.cpp|
 tmplref|w|tmplref2.cpp|
 anonname|r|anonname5.cpp|
+baseacc|w|baseacc1.cpp|
+baseacc|w|baseacc2.cpp|
+baseacc|r|baseacc3.cpp|
+baseacc|w|baseacc4.cpp|
+baseacc|w|baseamb1.cpp|
+baseacc|w|basedown1.cpp|
+memamb|w|memamb1.cpp|
+memamb|r|memamb2.cpp|
+memamb|w|memamb3.cpp|
+defdef|w|defdef3.cpp|

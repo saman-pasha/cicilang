@@ -9624,7 +9624,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   class's record keeps it as the implicit one, so the candidates' test found none for no argument -- `struct H { H() = default; H(int); }; struct In { H h; };` made In's constructor
   `no matching constructor for initialization of 'H'`, a valid program. It has its note among the others, `candidate constructor not viable: requires 0 arguments, but 1 was provided`.
   A CLASS THAT ONLY INHERITS CONSTRUCTORS HAS ITS IMPLICIT DEFAULT ONE ([namespace.udecl]/16; `cpp_implicit_beside_inherited/3`): `struct D : B { using B::B; };` over a B whose own is
-  `= default` had none; its candidates have no notes. AND A CLASS'S OWN CONSTRUCTOR IS BETTER THAN AN INHERITED ONE OF THE SAME TYPES FOR THE ARGUMENTS ([over.match.best]/2.7;
+  `= default` had none. An inherited one's note is at the base's constructor, `candidate inherited constructor not viable: ...`, with `constructor from base class 'B' inherited here` at the
+  using-declaration, the base's implicit copy and move after them where the count misfits (`cpp_ctor_inh_copies/5`, `cpp_cand_keyed/6`). AND A CLASS'S OWN CONSTRUCTOR IS BETTER THAN AN INHERITED ONE OF THE SAME TYPES FOR THE ARGUMENTS ([over.match.best]/2.7;
   `cpp_own_first/4`): `E e;` of `struct E : A { using A::A; E(); };` over `A(int v = 5)` was ambiguous. The lists' topics `defdef` and `ownctor`. (1.6.214)
 - The implicit default constructor `C.C.0` (`cpp_implicit_ctor`) is made where `cpp_implicit_ctor_needed/1` holds:
   default member initializers, a base or member (or array element) class with constructors, a polymorphic class, a
@@ -10961,6 +10962,20 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `accessctl2.cpp` (a private nested type, a private virtual function called through the public one, a protected
   constructor, `using` to open a base's member, friends of every kind, lambdas in a member function). `test/cpp.pl`'s
   `c38` checks the reader's forms. (0.117)
+- A CONVERSION TO A BASE ASKS THE BASE'S ACCESS, AND THAT IT IS ONE ([conv.ptr]/3, [class.access.base]/4 and /5; 1.6.214; the lowering's `ir_base_conv/4` at each implicit conversion of a
+  pointer (`ir_convert/6`) and of a reference (`ir_ref_hops/4`), and at a static_cast's; `ir_base_down/3` the way back): `B *b = p;` over `struct P : private B` outside P, its members
+  and its friends is `cannot cast 'P' to its private base class 'B'` with `declared private here` at the base's place (`implicitly declared private here` where the class writes no access;
+  `dr_base_spec/5`), a const reference's sides both const, as clang++ writes them; `static_cast<P *>(b)` is `cannot cast private base class 'B' to 'P'`; and of a base that is two
+  subobjects `ambiguous conversion from derived class 'RR' to base class 'B':` with a line a path, down `ambiguous cast from base 'B' to derived 'RR':`, a C-style cast's too, which asks
+  no access. The function's classes are its `this` parameter's or its name's (`ir_fn_scopes/2`), a friend's by the table of friends; the object that the desugaring hands a member
+  function asks nothing (`ir_base_freed/2`), and a library's function and class none. A base sub-object that a copy takes is a static_cast to the copy's reference where the base is not
+  public or not one (`cpp_slice_asked/4`), and so is a comparison's operand (`cpp_composite_cast/5`). Each built, in every version. NOT SAID: the name of a private base where it is
+  hidden by its own injected name in a class derived further. The lists' topic `baseacc`. (1.6.214)
+- A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214; `cpp_check_ambiguous/2`, asked where the program names a member, before its access): `c.x`, `c->f()`
+  and a bare `x` in a member of `struct C : A, B {}` took the first base's with no word; clang++'s `member 'x' found in multiple base classes of different types` with `member found by
+  ambiguous name lookup` at each, and, of one class that is a base twice, `non-static member 'r' found in multiple base-class subobjects of type 'R':` with its paths. The class's own
+  declaration, a using-declaration's too, hides its bases', one in a class hides a virtual base's (`cpp_lookup_kept/2`), and a static member, a type and an enumerator are one in several
+  subobjects (`cpp_object_member/2`). A library's base declares none here. The lists' topic `memamb`. (1.6.214)
 - An unscoped enum's enumerators have the access of the enum's section (1.6.102, `cpp_access_decl/3`): `A::e1` of a
   private enum was taken, in a return, a call's argument and through a namespace. `driver.sh`'s check. (1.6.102)
 - The forms 0.117 left unasked are asked since 0.127:
