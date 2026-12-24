@@ -1005,6 +1005,11 @@ cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, 0), T) :- cpp_rc_deduced(TPs, Ps, As,
     (   R = conflict(P, A, B) -> atomic_list_concat(['candidate template ignored: deduced conflicting types for parameter \'', P, '\' (\'', A, '\' vs. \'', B, '\')'], T)
     ;   R = shape(P, A) -> atomic_list_concat(['candidate template ignored: could not match \'', P, '\' against \'', A, '\''], T)
     ;   R = none(P) -> atomic_list_concat(['candidate template ignored: couldn\'t infer template argument \'', P, '\''], T) ).
+%% ... and one whose own declaration names a member that the argument's type has not (1.6.214, cpp_prog_undeduced/2)
+cpp_rc_tmpl_why(TPs, Ps, _, As, _, k(0, 5, 0), T) :- nb_current('$cpp_sfail', sf(TPs0, W)), TPs0 =@= TPs, W =.. [_, X, M],
+    findall(B, ( member(tparam(type, P, _), TPs), once(( nth1(I, Ps, Q), cpp_param_type_of(Q, QT0), ccl_unref(QT0, QT), QT = base(_, [typedef(P0)]), P0 == P, nth1(I, As, A), cpp_arg_type(A, AT), ccl_unref(AT, AT1), ir_type_text(AT1, S) )), atomic_list_concat([P, ' = ', S], B) ), Bs), Bs \== [], atomic_list_concat(Bs, ', ', BS),
+    ( atom(X) -> dr_class_spelled(X, XS), atomic_list_concat(['no type named \'', M, '\' in \'', XS, '\''], Y) ; ir_type_text(X, XS), atomic_list_concat(['type \'', XS, '\' cannot be used prior to \'::\' because it has no members'], Y) ),
+    atomic_list_concat(['candidate template ignored: substitution failure [with ', BS, ']: ', Y], T).
 %% what the arguments deduce, by the forms T, T &, const T & and a pointer to a deduced type: the first conflict, the first argument that
 %% is no pointer for one, the first parameter that none names; fails where another form is among them, or where all is deduced
 cpp_rc_deduced(TPs, [], [], B, none(P)) :- member(tparam(_, P, none), TPs), atom(P), \+ memberchk(P-_, B), !.

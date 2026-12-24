@@ -374,3 +374,8 @@ overset|r|overset7.cpp|
 overset|w|overset8.cpp|
 overset|w|overset9.cpp|
 deppath|w|deppath1.cpp|
+nslack|r|nslack3.cpp|
+tmplsub|w|tmplsub3.cpp|
+tmplsub|w|tmplsub4.cpp|
+overset|w|overset10.cpp|
+xvalue|r|xvalue7.cpp|

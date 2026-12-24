@@ -502,8 +502,10 @@ cpp_qualify_name(N, K, tmpl(N, As), tmpl(K, As)) :- !.
 %% '$cpp_ns_open'(Path) where a using-directive or a form that names nothing here stands. A name by a path of a namespace that has it not was looked for by its bare
 %% name in the unit's one table: `n::f(3)' beside two functions ::f called one of them, `n::v' read ::v and `n::w' m's w, with no word, where clang++ says `no
 %% member named 'f' in namespace 'n'; did you mean simply 'f'?'. A header's namespace is not of the unit's own, and a path that ends in no namespace noted here is let pass
-cpp_ns_members_note(Flat) :- cpp_reset('$cpp_ns_has'/2), cpp_reset('$cpp_ns_open'/1), cpp_reset('$cpp_ns_ty'/2),
+cpp_ns_members_note(Flat) :- cpp_reset('$cpp_ns_has'/2), cpp_reset('$cpp_ns_open'/1), cpp_reset('$cpp_ns_ty'/2), cpp_reset('$cpp_ns_inl'/1), cpp_reset('$cpp_ns_use'/3),
+    forall(( member(in(P1, _), Flat), P1 \== c, member(inline(S), P1), \+ '$cpp_ns_inl'(S) ), assertz('$cpp_ns_inl'(S))),
     forall(( member(in(P, I), Flat), ( P == c -> Q = [] ; cpp_ns_plain_segs(P, Q) ) ), ( ( cpp_ns_item_open(I) -> ( '$cpp_ns_open'(Q) -> true ; assertz('$cpp_ns_open'(Q)) ) ; true ), forall(( cpp_ns_item_name(I, N), atom(N), \+ '$cpp_ns_has'(Q, N) ), assertz('$cpp_ns_has'(Q, N))),
+        ( I = using(_, name(scoped(PU, NU))), atom(NU), Q \== [] -> assertz('$cpp_ns_use'(Q, NU, PU)) ; true ),
         forall(( Q \== [], cpp_ns_item_type(I, N1), atom(N1), \+ '$cpp_ns_ty'(Q, N1) ), assertz('$cpp_ns_ty'(Q, N1))) )).
 cpp_ns_item_type(typedef(_, Vs), N) :- !, member(var(N, _, _), Vs).
 cpp_ns_item_type(declare(_, base(_, [S])), N) :- compound(S), ( S = class(_, N, _, _) ; S = struct(N, _) ; S = union(N, _) ; S = enum(N, _) ; S = enum_class(N, _) ).
@@ -537,6 +539,10 @@ cpp_ns_key(Path, N, K) :- Path \== c, atom(N), findall(S, ( member(S, Path), ato
     findall(K0-Segs, ( catch('$cpp_ns_own'(K0), _, fail), sub_atom(K0, B, _, 0, DotN), sub_atom(K0, 0, B, _, Pre), sub_atom(Pre, _, 11, _, '_GLOBAL__N_'),
                        atomic_list_concat(Segs0, '.', Pre), findall(X, ( member(X, Segs0), \+ cpp_anon_seg(X) ), Segs), Segs \== [] ), KS), KS \== [],
     ( member(K-Sg, KS), append(_, Sg, NP) -> true ; member(K-Sg, KS), append(_, NP, Sg) -> true ), !.
+%% ... AND ONE BY THE NAME OF AN INLINE NAMESPACE, `a::v1::h(1)', OR BY A USING-DECLARATION OF THE PATH'S NAMESPACE, `us::g(1)' over `namespace us { using
+%% a::g; }' (1.6.214; [namespace.def.general]/7, [namespace.udecl]/1): beside a function of the name at file scope each called that one, with no word
+cpp_ns_key(Path, N, K) :- Path \== c, atom(N), nb_current('$cpp_in_lib', no), catch('$cpp_ns_inl'(_), _, fail), findall(S, ( member(S, Path), \+ '$cpp_ns_inl'(S) ), P1), P1 \== Path, P1 \== [], P1 \== [global], cpp_ns_key(P1, N, K), !.
+cpp_ns_key(Path, N, K) :- Path \== c, atom(N), nb_current('$cpp_in_lib', no), catch('$cpp_ns_use'(_, N, _), _, fail), findall(S, ( member(S, Path), S \== global ), NP), NP \== [], '$cpp_ns_use'(Q, N, P0), append(_, NP, Q), P0 \== [global], cpp_ns_key(P0, N, K), !.
 %% A QUALIFIED CLASS NAME THAT TWO HEADERS' READS DECLARE IN TWO NAMESPACES (0.218): a read keys apart only the names that collide
 %% in it (cpp_ns_quals/2), so `__traits' is bare in <string>'s read, std::__variant_detail's (<string> holds <variant>'s
 %% implementation), and bare in <charconv>'s, std::__itoa's; the first header's item answered the bare name, and `#include

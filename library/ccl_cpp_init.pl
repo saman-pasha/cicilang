@@ -83,7 +83,7 @@ cpp_global_ctor_init(Cx, Sto, var(_, T0, I00), N, T, C, I, I1) :-   % Cx: the cl
     ( I00 \= ctor(_), I00 \= init(_), I00 \== none, \+ cpp_prvalue_init(T0, I00, _), \+ cpp_prvalue_of_class(C, I00, _) -> ( nb_current('$cpp_line', GL) -> true ; GL = 0 ), cpp_copy_init_users(initializing, T, I, GL) ; true ),   % a global's copy-initialization too (1.6.113)
     ( cpp_prvalue_init(T0, I00, IP) -> IF = IP, ID = IP ; cpp_prvalue_of_class(C, I00, IP) -> IF = IP, ID = IP ; IF = I, ID = I00 ),
     (   cpp_fold_ctor_value(T, C, IF, I0) -> I1 = I0, ( Sto \== extern, cpp_dtor(C, DName) -> cpp_gdtor_reg(N, DName, Reg), cpp_ginit_put(Sto, N, T0, [Reg]) ; true )   % ... AND DESTROYED AT EXIT (0.192), below
-    ;   ( Sto \== extern -> true ; nb_getval('$cpp_in_lib', no), ID \== none ) -> cpp_dynamic_init(Cx, Sto, N, T0, C, ID), I1 = none
+    ;   Sto \== extern -> cpp_dynamic_init(Cx, Sto, N, T0, C, ID), I1 = none
     ;   cpp_refuse(0, dynamic_initialization_of_global(N, C)) ).
 %% A CALL'S VALUE OF THE GLOBAL'S OWN CLASS IS THE GLOBAL (1.6.196; [dcl.init.general]/16.6.1, [class.copy.elision]/1): `S g = mk(5);' over
 %% `S mk(int)' and a class with a destructor made a temporary, copied it into g and destroyed both, `c5 d5 d5' for clang++'s `c5 d5',
@@ -702,7 +702,9 @@ cpp_set_ret_other(E, T) :- nb_getval('$cpp_in_lib', no), ( E = addr(id(N)) -> tr
 cpp_set_misfit(E, T, W) :- nonvar(T), \+ cpp_has_auto(T), catch(once(ccl_resolve_type(T, R)), _, fail), \+ cpp_class_of_type(T, _), \+ R = arr(_, _), \+ R = base(_, [struct(_, _)]), \+ R = base(_, [union(_, _)]),
     ( R = ptr(_, X) -> true ; R = ref(_, X) -> true ; R = rref(_, X) -> true ; X = R ), ( E = addr(E1) -> true ; E1 = E ), ( E1 = id(F) ; E1 = scoped(P, F0), ( cpp_ns_key(P, F0, F) -> true ; F = F0 ) ), !,
     ir_type_aka(X, TS), ( catch(once(ccl_resolve_type(X, X1)), _, fail) -> true ; X1 = X ), cpp_set_notes(F, X1, Ns), cpp_noted(overload_address(F, TS), Ns, W).
-cpp_set_notes(F, X, Ns) :- findall(n(fn(F, L), [N]), ( cpp_fn_cand(F, L, Ps, V), cpp_set_note(F, X, Ps, V, N) ), Ns0), reverse(Ns0, Ns).
+cpp_set_notes(F, X, Ns) :- findall(n(fn(F, L), [N]), ( cpp_fn_cand(F, L, Ps, V), cpp_set_note(F, X, Ps, V, N) ), Ns0), reverse(Ns0, Ns1),
+    findall(n(fn(F, L2), [N2]), ( X = fn(R, Ts, _), catch('$cpp_tmpl'(F, TPs, I2), _, fail), cpp_fn_item(I2, function(L2, _, base([], [typedef(P)]), _, Qs, _, _)), memberchk(tparam(type, P, _), TPs), length(Qs, K), length(Ts, K),   % a template whose result and parameters bind its one name to two types
+        nth1(I, Qs, Q), cpp_param_type_of(Q, base([], [typedef(P)])), nth1(I, Ts, T), cpp_param_type_of(T, TT), \+ cpp_same_type(R, TT), ir_type_aka(R, RS), ir_type_aka(TT, TS), atomic_list_concat(['candidate template ignored: deduced conflicting types for parameter ''', P, ''' (''', RS, ''' vs. ''', TS, ''')'], N2) ), Ns2), append(Ns1, Ns2, Ns).
 cpp_set_note(F, fn(R, Ts, V), Ps, V1, N) :- !, length(Ts, K), length(Ps, K1),
     (   K1 =\= K -> atomic_list_concat(['candidate function has different number of parameters (expected ', K, ' but has ', K1, ')'], N)
     ;   nth1(I, Ts, P1), nth1(I, Ps, P2), cpp_param_type_of(P1, A), cpp_param_type_of(P2, B), \+ cpp_same_type(A, B) -> cpp_ordinal(I, O), ir_type_aka(A, AS), ir_type_aka(B, BS), atomic_list_concat(['candidate function has type mismatch at ', O, ' parameter (expected ''', AS, ''' but has ''', BS, ''')'], N)
@@ -714,7 +716,6 @@ cpp_set_unresolved(F, W) :- atom(F), \+ cpp_local(F), ( cpp_fn_overloaded(F) ; c
     findall(n(fn(F, L), ['possible target for call']), cpp_fn_cand(F, L, _, _), Ns0), Ns0 \== [], reverse(Ns0, Ns), cpp_noted(overload_unresolved, Ns, W).
 %% ... the items of a static data member's list, defined out of its class (1.6.214)
 cpp_set_items(init(Items), T, I) :- nb_getval('$cpp_in_lib', no), member(item(_, V), Items), cpp_overload_marker(V), !, nb_setval('$cpp_raw_items', none), cpp_init_convs(T, init(Items), I).
-cpp_set_items(I, T, I1) :- nb_getval('$cpp_in_lib', no), cpp_overload_marker(I), !, cpp_set_value(I, T, I1).
 cpp_set_items(I, _, I).
 %% ... AND THE ONE VALUE OF A DECLARATION, as it was read (1.6.214; [over.over]/1.1): `FP p{g};', `FP p(g);' and `int (&r)(int) = h;', where the checks of a
 %% pointer's and of a reference's initializer had asked the set's or the template's own type
