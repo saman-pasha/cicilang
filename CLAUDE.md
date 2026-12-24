@@ -12,7 +12,7 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.209 the versions are: the module 1.6.209 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+At 1.6.210 the versions are: the module 1.6.210 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
 the reader 334 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 361 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
@@ -908,7 +908,8 @@ test/c/group207/R           the forms that the merged stages broke and no check 
                             test/lists.sh: a class of several objects, a for's stops, a parenthesized plain struct; a member
                             defined with its types by other words, offsetof beside a scoped enumeration, a typedef of a
                             tag's own name (1.6.208); an array type's call, an error of a declaration whole, enumerations
-                            of a type name, a static bound that names nothing, the ends of a header's bodies (1.6.209)
+                            of a type name, a static bound that names nothing, the ends of a header's bodies
+                            (1.6.209); trigraphs, two operands of one type (1.6.210)
 test/c/group191/            a group of Not done (1.6.191), each file against clang 23: en, an enumerator before a literal; at,
                             attributes' arguments that the table has no form for; sz, a sizeof's operand's words; an, C++'s
                             anonymous struct; fp, a floating value for a pointer; nt, a bracket's note; us, a logical operator's

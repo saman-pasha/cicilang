@@ -202,7 +202,7 @@ fg_library_file(F) :- atomic_list_concat(Parts, '/', F), append(_, [library, _],
 
 fg_findings_main(Src, N, Loads, Mods, Out) :-
     flow_graph('$fg_all'/N, G, [source(Src), load(Loads), modules(Mods)]),
-    fg_findings(G, Fs),
+    once(fg_findings(G, Fs)),   % this file's own chart loads its copy beside it, so each clause here stands twice, and each walk answered twice a panel (1.6.210)
     open(Out, write, S),
     forall(( member(F, Fs), F = finding(_, _, _, _, In, _, _, _), In \== '$fg_all'/N ),
            fg_finding_line(S, F)),

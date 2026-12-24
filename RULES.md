@@ -281,7 +281,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and odr at -O2 --, each helper built by clang++ and each main by cicilang++, linked and run beside clang++'s build of
   both units, each output held whole to the reference's, where the C++ gate holds each to a written line. Each build is
   capped as the cross gate's (`ccl_xcapped` and `ccl_xkill`, in `test/parlib.sh` since this step: 1800 s and 2800 MB of
-  every cocolog on the box). Off a Mac the gate SKIPs, and `MAC_ON_ANY=1` runs it on any box, a proof of the gate itself:
+  every cocolog on the box: the cross gate and this one run beside no other gate, or their builds are killed for a neighbour's
+  memory, thirty `KILLED past 2800 MB` of a cross gate beside the flow gate, 1.6.210). Off a Mac the gate SKIPs, and `MAC_ON_ANY=1` runs it on any box, a proof of the gate itself:
   on this box, over libc++ 23 and clang 23, GREEN in 139 s, 48 ok: the 36 fixtures and the 12 pairs. THEN THE C LIBRARY OF
   THE MAC (1.6.160): each of 83 C and POSIX headers that clang reads there, read by cicilang `-fsyntax-only` (a header
   that clang reads not is skipped by name), and the macros that `-E -dM` lists at the end of an empty file -- the
@@ -473,7 +474,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - ... THE RECURSION AND THE SPLIT PREDICATES TOO (1.6.208; `fg_left_recursion/3`, `fg_discontiguous/3`): each asked the graph whole
   again, and a walk of the threads runs where the file has a lane alone. `library/ccl_syntax.pl`, `library/ccl_ir.pl` and the
   desugaring's one program are charted with 0 findings under the limit, the last in 212 s at 2756 MB; a file with one fault of
-  each kind on purpose gives the findings that `flow_findings/2` gives. (1.6.208)
+  each kind on purpose gives the findings that `flow_findings/2` gives. The walk is asked once (1.6.210): the chart of
+  `test/flow.pl` loads the gate's copy of that file beside the file, each clause stands twice there, and the walk's recursion
+  answered twice a panel, 2^n answers. (1.6.208, 1.6.210)
 
 ### cocolint: the dialect linter, in the flow gate
 
@@ -2600,7 +2603,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `member reference base type 'struct pt *' is not a structure or union` (`ir_arrow_pointee/1`); a record or a union
   operand named by a typedef has its `(aka 'struct pt')` in C++ too (`cpp_plain_operand_text/3`); and `g += 1` over a
   C++ function is `invalid operands to binary expression ('int ()' and 'int')` (`cpp_fn_compound/2`), where it had a
-  pointer's words. (`group196/D` opwords.)
+  pointer's words. Two operands of one type have its aka once, with the first (1.6.210, `dr_second_aka/3`): `('P' (aka 'struct P') and
+  'P')`, in C++ as in C; ccllib's refusals expect these words. (`group196/D` opwords, `group207/R` samepair.)
 - C'S CONST OBJECTS IN A CONVERSION, AND NONE IN A COMPARISON (1.6.196; clang's EvaluateAsRValue against
   isIntegerConstantExpr; `ir_cobj_fold/3` in `ir_const_conv`, `ir_c_object_in/1`): `const int K = 32768; short s = K;`
   says `implicit conversion from 'const int' to 'short' changes value from 32768 to -32768`, as a literal does, and
@@ -7214,7 +7218,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   template, it resolved `basic_streambuf<char_type, traits_type>` before the instance had its record, over the two names
   alone, and that instance, a class of its own, was then given to each later use: `in >> a` over a `std::istringstream` was
   `not lowered yet: cannot_deduce('_InputIterator')` from 1.6.202 to 1.6.207, and 24 fixtures of the C++ gate. A library's
-  template keeps the match by words. In the program's, each member typedef is replaced by its type in the order of the
+  template keeps the match by words: the next sentence cures the fault by itself, and asking a library's costs 0.2 s of the 3.6 s of
+  a build over `<sstream>` (measured, 1.6.209). In the program's, each member typedef is replaced by its type in the order of the
   class, one over another one and one among a template-id's arguments too, in the declaration and in the definition:
   `int f(S<ct, tt> *p, vt q);` defined `S<T, U>::f(S<T, U> *p, T q)`, which did not link. `group207/R` oolown. (1.6.208)
 
@@ -23112,8 +23117,10 @@ in the first topic (The ccllib gate).
   file's tokens with the macros' bodies in place -- a comparison whose left operand is a comparison in no parentheses -- wherever
   they stand, a file's constants among them; `-Wno-parentheses` and `-w` turn it off, `-Wno-error=parentheses` makes it a
   warning (`err(Flag)`, `dr_err_flag/1`, `dr_err_state/2`). A file that loads a macro file is read by the lowering's candidate
-  alone (`chain/2`), since its `<` may open a type's arguments, and so is C++'s. `test/c/group196/B/chain1.c`, `chain2.c`,
-  `chain3.cpp`. (1.6.196)
+  alone (`chain/2`), since its `<` may open a type's arguments, and so is C++'s. The file's tokens are read past phase 1 where the level
+  has trigraphs (1.6.210, `dr_file_codes/2`): `??=include <stdio.h>` was a comparison of `include`, `<` and `>`, and
+  `test/c/run/trigraphs.c` was refused under -std=c17 from 1.6.196. `test/c/group196/B/chain1.c`, `chain2.c`,
+  `chain3.cpp`, `group207/R` trigraphs. (1.6.196, 1.6.210)
 - A WORD STANDS AT ITS VALUE'S OR ITS OPERATOR'S PLACE AMONG THE TOKENS WITH THE MACROS' BODIES IN PLACE (1.6.196; clang's
   `getExprLoc`; the lowering names a statement's line alone). A CONVERSION'S WORD (`dr_value_place/5`, `dr_vp_scan/7`): the statements that begin at
   the line are cut into value slots -- after `=`, `return`, a comma, a call's `(`, a list's `{`, a conditional's `?` and `:` --, each

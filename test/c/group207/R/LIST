@@ -16,3 +16,5 @@ headers|w|hdrbody.c|-Wall
 enums|w|enumscope.c|
 ends|w|hdrends1.c|-Wall
 ends|w|hdrends2.c|-Wall
+trigraphs|w|trigraphs.c|-std=c17 -trigraphs
+operands|w|samepair.cpp|

@@ -526,6 +526,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.207 | the first gates over the merged stages: what 1.6.196 to 1.6.206 broke, found by the chain over 1.6.206 and mended | GREEN over 1.6.206: toolchain 17, reader 193, objects 29, proof, libc++ 24; RED and mended: flow, compile (3 of 749), driver (31 checks of 816, 26 of them faults of the library, five expectations that clang's own words replace), one check of the C++ gate; each check held to clang 23 by its own files; the gates run again over this commit, their numbers are the next one's |
 | 1.6.208 | what the C++ gate and the rest of the chain over 1.6.206 found: the stream classes, an enumeration that a type name defines, a header's errors, and nine more | GREEN over 1.6.206: the Mac's gate run on this box 53; RED and mended: lists (2 of 1250), the C++ gate (28 fixtures and one check), each mended form built again over this tree; the gates run again over this commit, their numbers are the next one's |
 | 1.6.209 | the end of the C++ gate over 1.6.206 and the first findings over 1.6.208: an error of a declaration whole that was lost, a static bound, the ends of a header's bodies | GREEN over 1.6.208: toolchain 17, reader 193, compile 749, objects 29, proof; RED over 1.6.206 and mended: the C++ gate (40 of 2462 checks); RED over 1.6.208 and mended: two checks of the driver gate; the C++ gate runs over this library, the flow, driver, lists, ccllib and cross gates after it |
+| 1.6.210 | what the ccllib, cross and flow gates found: a type's second aka in C++, trigraphs in the driver's own tokens, the flow gate's own file | GREEN over 1.6.209: toolchain 17, reader 193, compile 749, objects 29, proof, driver 816, lists 1268 lines; RED and mended: the C++ gate (2 of 2462, expected texts), ccllib (8 of 806), cross (1 of 400; 30 builds more were killed for the flow gate's memory beside it), flow (1 file of 62); GREEN over this commit: cross 400 in 610 s, alone; the other four run again over it, their numbers are the next one's; the areas' broken copies: 565 caught, 55 not |
 
 ## M5 — the C++ mode
 
@@ -40407,3 +40408,27 @@ check held have fixtures now, `test/c/group207/R`: arrvalue, autowhole, staticbo
 
 STATE AT THE COMMIT: GREEN over 1.6.208 are the toolchain, reader, compile, objects and proof gates. The C++ gate runs over this library but
 the last three items; the flow, driver, lists, ccllib and cross gates run after it over this commit.
+
+## 1.6.210 — the ccllib, cross and flow gates' findings
+
+The rest of the chain over 1.6.209. The driver gate is GREEN with its 816 checks, the lists with 1268 lines in 348 topics.
+
+- TWO OPERANDS OF ONE TYPE had its aka twice in C++, `('P' (aka 'struct P') and 'P' (aka 'struct P'))`, where clang++ 23 says it with the
+  first alone, as C's words had it since 1.6.196. Eight refusals of `test/ccllib/safe` found it: their texts were older than clang 23's
+  `(aka 'struct vector_int')`, and hold it now;
+- `??=include <stdio.h>` WAS A CHAINED COMPARISON: the driver's own tokens of the file were read before phase 1, so `test/c/run/trigraphs.c`
+  was refused under -std=c17 from 1.6.196. The compile gate builds by the doors, which do not ask the driver's tokens, and only the cross
+  gate builds the file by the command;
+- THE CROSS GATE RAN BESIDE THE FLOW GATE, and its cap sums every cocolog of the box: thirty builds were killed for the flow gate's charts. It
+  runs alone, as the Mac's gate;
+- THE FLOW GATE'S OWN FILE had ten answers: its chart loads the gate's copy of `test/flow.pl` beside the file, each clause stands twice, and
+  the walk of 1.6.207, a recursion where `library(flow/findings)` has a `findall/3`, answered twice a panel. The walk is asked once.
+
+THE BROKEN COPIES of the areas ran over 1.6.209 for the first time: 2177 copies, 534 of them seen caught before; of the 1643 that ran, 565 are
+caught, 1023 name a text that `main` has not -- 951 of those stand in their own area's tree, whose later work is not merged --, and 55 are
+caught by no line of their area's list over `main`, where they were in their own trees: the merged stages made another rule serve the form,
+or the fixture's present words come with a rule that is not merged. They are listed beside the areas' work on the branch
+`claude/nice-bohr-20vvhm` (`notes/copies-missed-1.6.209.txt`), to be taken out or held by a fixture when the areas go on.
+
+STATE AT THE COMMIT: the cross gate is GREEN over it, 400 checks. The C++, ccllib and flow gates, the library read and the Mac's gate run over
+this commit.
