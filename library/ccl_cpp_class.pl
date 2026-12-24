@@ -328,7 +328,7 @@ cpp_register_class__(K, L, C, Bases, Ms00) :-                                   
     %% constructor only where its constraints hold ([temp.inst]/11, 0.110's rule for a member): for a ref_view they do
     %% not, and made the implicit way it default-constructed the ref_view member, which has no default constructor
     %% (member_not_constructed). Decided once the class is registered, in its own words.
-    ( memberchk(ctor(_, DQs, [], _, default), Ms0), \+ '$cpp_default_ctor'(C) -> ( memberchk(requires(_), DQs) -> DReq = DQs ; assertz('$cpp_default_ctor'(C)), DReq = none ) ; DReq = none ),
+    ( memberchk(ctor(DL, DQs, [], _, default), Ms0), \+ '$cpp_default_ctor'(C) -> ( memberchk(requires(_), DQs) -> DReq = DQs ; assertz('$cpp_default_ctor'(C)), DReq = none, ( integer(DL), DL > 0 -> assertz('$cpp_dflt_at'(C, DL)) ; true ) ) ; DReq = none ),
     cpp_nested_names(L, C, Ms),                                                                  % the NAMES first: a member of a nested type resolves before the nested class exists
     ( cpp_register_class_extras(C, Ms) -> true ; cpp_refuse(L, class_extras(C)) ),
     cpp_selected_dtor(C, Ms0, Ms, MsD),                                                          % of its prospective destructors, the one whose constraints hold (0.201)

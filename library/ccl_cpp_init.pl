@@ -555,6 +555,8 @@ cpp_vbase_item(T, X) :- cpp_unbrace(X, E), compound(E), ir_class_pointee(T, A), 
     ccl_resolve_type(Q, base(_, [struct(D, _)])), atom(D), D \== A, ir_base_path(D, A), \+ ir_down_offset(D, A, _).
 %% ... AN ARRAY'S NAME AND THE ADDRESS OF AN ELEMENT OR A MEMBER OF AN OBJECT OF STATIC STORAGE are constants (1.6.196; [expr.const]/12):
 %% `constexpr const char *t2 = tag;' and `&tab[1]' were made by the run time; a thread's object has no constant address
+%% ... and a const floating object (1.6.214): `double r[2] = {pi, 1};' was made before main in the unit's order, zero in an earlier initializer
+cpp_rt_const_float(X, T) :- T = base(Q, _), memberchk(const, Q), catch(( ccl_resolve_type(T, R), ir_fp_global(R, _), ir_fp_value(id(X), _) ), _, fail), !.
 cpp_rt_static_array(T) :- catch(ccl_resolve_type(T, arr(_, E)), _, fail), \+ cpp_rt_thread(E).
 cpp_rt_thread(T) :- ( T = base(Q, _) -> memberchk(thread_local, Q) ; T = arr(_, E) -> cpp_rt_thread(E) ; T = ptr(Q, _), memberchk(thread_local, Q) ).
 cpp_rt_place(id(X)) :- atom(X), '$cpp_rt_ref'(X, E), E \== none, !.   % a reference whose object is known (cpp_static_ref_note/3)
@@ -573,7 +575,7 @@ cpp_rt_names_([], []).
 cpp_rt_names_([A|As], [B|Bs]) :- cpp_rt_names(A, B), cpp_rt_names_(As, Bs).
 cpp_rt_type(E, T) :- ( E = scoped(P, N), cpp_rt_key(P, N, K) -> E1 = id(K) ; E1 = E ), catch(ccl_type_of(E1, T), _, fail), T \== unknown.
 cpp_rt_node(call(_, _)) :- !.
-cpp_rt_node(id(X)) :- !, atom(X), ccl_declared(X, T), \+ ccl_resolve_type(T, fn(_, _, _)), \+ catch(ccl_const_eval(id(X), _), _, fail), \+ cpp_rt_static_array(T).
+cpp_rt_node(id(X)) :- !, atom(X), ccl_declared(X, T), \+ ccl_resolve_type(T, fn(_, _, _)), \+ catch(ccl_const_eval(id(X), _), _, fail), \+ cpp_rt_static_array(T), \+ cpp_rt_const_float(X, T).
 cpp_rt_node(index(A, K)) :- !, \+ cpp_rt_array_place(index(A, K)).
 cpp_rt_node(scoped(P, N)) :- atom(N), cpp_ns_only(P), !, ( catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), cpp_rt_node(id(K)).   % `int cy = n::x;' and `= ::x' of an object that is no constant, as the bare name's (1.6.193)
 cpp_rt_node(addr(id(X))) :- !, atom(X), \+ cpp_local(X), ( cpp_rt_open_ref(X) -> true ; catch(ccl_declared(X, T), _, fail), cpp_rt_thread(T) ).
@@ -855,6 +857,7 @@ cpp_scalar_ctor(I, _, I).
 %% a local's is (cpp_conv_to/3): `int (*pm)(int) = m;' beside a defined `int m(long)' was refused, `global_init(id(m))',
 %% and beside a DECLARED one (cpp_fn_overloaded/1's third clause) it named the declaration
 cpp_set_value(E0, T, E) :- ( E0 = id(F) ; E0 = addr(id(F)) ), atom(F), cpp_fn_overloaded(F), cpp_conv_to(E0, T, E), E \== E0, \+ cpp_set_ret_other(E, T), !.
+cpp_set_value(E, T, E) :- ( E = id(F) ; E = addr(id(F)) ), atom(F), cpp_c_any(F), cpp_fn_target(T, fn(_, Ps, _)), cpp_c_keeps(F, Ps, any), !.   % the set's function of C linkage, whose name is the set's (1.6.214)
 cpp_set_value(E0, T, E) :- ( E0 = id(F) ; E0 = addr(id(F)) ), atom(F), cpp_fn_template_ref(id(F), _), cpp_conv_to(E0, T, E), E \== E0, !.   % a function template's name (1.6.214)
 cpp_set_value(E0, T, E) :- ( E0 = scoped(_, F) ; E0 = addr(scoped(_, F)) ), atom(F), cpp_conv_to(E0, T, E), E \== E0, !.   % a namespace's set (1.6.39)
 cpp_set_value(E0, T, E) :- ( E0 = '$staticfn'(_, _) ; E0 = '$memaddr'(_, _) ), cpp_conv_to(E0, T, E), E \== E0, !.   % a class's static functions of one name, at file scope (1.6.214)
