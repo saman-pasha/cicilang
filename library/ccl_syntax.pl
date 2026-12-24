@@ -8451,7 +8451,7 @@ ccl_postfix_p('(', id('__builtin_choose_expr'), E) --> { \+ ccl_lang(cpp) }, ccl
 %% type 'int' does not match destination type 'short' (4 vs 2 bytes)' where they are not of one size. It was an unknown builtin, and
 %% clang's <arm_neon.h> writes most of its intrinsics by it
 ccl_postfix_p('(', id('__builtin_bit_cast'), E) --> { \+ ccl_lang(cpp) }, !, ccl_line(L), ccl_p('('), { Env = genv }, ccl_type_name(Env, T), ccl_p(','), ccl_assign_expr(X), ccl_p(')'), { ccl_bit_cast(L, T, X, B) }, ccl_postfix_(B, E).
-ccl_postfix_p('(', id('__builtin_offsetof'), E) --> { \+ ccl_lang(cpp) }, !, ccl_p('('), { Env = genv }, ccl_type_name(Env, T), ccl_p(','), { ccl_use_quiet(Q) }, ccl_assign_expr(D), { b_setval('$ccl_use_off', o(Q)) }, ccl_p(')'), ccl_postfix_(offsetof(T, D), E).   % the member's names are no uses (1.1.2)
+ccl_postfix_p('(', id('__builtin_offsetof'), E) --> { \+ ccl_lang(cpp) }, !, ccl_line(L), ccl_p('('), { Env = genv }, ccl_type_name(Env, T), ccl_p(','), { ccl_use_quiet(Q) }, ccl_assign_expr(D), { b_setval('$ccl_use_off', o(Q)) }, ccl_p(')'), { ccl_offset_checked(L, T, D, X) }, ccl_postfix_(X, E).   % the member's names are no uses (1.1.2)
 ccl_postfix_p('(', id('__builtin_offsetof'), E) --> ccl_p('('), { ccl_use_quiet(Q) }, ccl_builtin_args(genv, As), { b_setval('$ccl_use_off', o(Q)) }, ccl_p(')'), !, ccl_postfix_(call(id('__builtin_offsetof'), As), E).   % ... in C++ too (1.6.208): `offsetof(Hold, b)' beside `enum class Small { a, b };' was a use of a name that is in no scope
 ccl_postfix_p('(', id('__builtin_convertvector'), E) --> !, ccl_p('('), ccl_assign_expr(A), ccl_p(','), ccl_type_name(genv, T), ccl_p(')'), ccl_postfix_(call(id('__builtin_convertvector'), [A, type(T)]), E).   % a vector converted lane by lane (0.162): its operand an EXPRESSION, its target a type, in C and C++
 ccl_postfix_p('(', id(N), E) --> ccl_cpp, { ccl_builtin_trait(N) }, !, ccl_p('('), { Env = genv }, ccl_builtin_args(Env, As), ccl_p(')'), ccl_postfix_(call(id(N), As), E).   % __is_same(T, U): the arguments types
@@ -8470,6 +8470,21 @@ ccl_postfix_p('...', A, E) --> ccl_cpp, ccl_p('...'), ccl_p('['), !, ccl_expr(I)
 ccl_postfix_p('++', A, E) --> !, ccl_p('++'), { ccl_iop_step('++', post_inc, A, postinc(A), X) }, ccl_postfix_(X, E).
 ccl_postfix_p('--', A, E) --> !, ccl_p('--'), { ccl_iop_step('--', post_dec, A, postdec(A), X) }, ccl_postfix_(X, E).
 ccl_postfix_p(_, E, E) --> [].
+%% THE ERRORS OF AN offsetof (1.6.214; clang's Sema::BuildBuiltinOffsetOf; C17 7.19/3): a member that the record has not, `no member named 'b' in 'S'', a
+%% bit-field, a member of a type that is no record, `[i]' of one that is no array; the first of the designator's. A member that is not there was `not lowered
+%% yet: offsetof(...)' in a body, `use of undeclared identifier' in a constant, and a type that is no record's built where the value was thrown away. An
+%% incomplete record's is the lowering's (ir_inc_node/2)
+ccl_offset_checked(L, T, D, E) :- \+ nb_current('$ccl_lib_unit', yes), catch(( ccl_offset_steps(D, Ss), ccl_offset_fault(Ss, T, none, W, Ns) ), _, fail), !, ccl_here(F, _), ccl_refuse_noted_on(F, L, W, Ns), ccl_size_type(ST), E = cast(ST, int(0)).
+ccl_offset_checked(_, T, D, offsetof(T, D)).
+ccl_offset_fault([m(N)|Ss], T, Nm, W, Ns) :- ccl_resolve_type(T, R), nonvar(R), R \== unknown,
+    (   R = base(_, [S]), compound(S), S =.. [_, Tg, _], ( S = struct(_, _) ; S = union(_, _) )
+    ->  ccl_members_of(R, _), ( ccl_offset_member_of(R, N, MT, _) -> ( ccl_offset_bits(R, N) -> W = ['cannot compute offset of bit-field \'', N, '\''], ccl_offset_bit_note(Tg, N, Ns) ; ccl_offset_fault(Ss, MT, N, W, Ns) )
+        ; ( atom(Tg), Tg \== anon -> A = Tg ; ccl_dsg_text(T, Nm, A) ), W = ['no member named \'', N, '\' in \'', A, '\''], Ns = [] )
+    ;   ir_type_aka(T, A), W = ['offsetof requires struct, union, or class type, \'', A, '\' invalid'], Ns = [] ).
+ccl_offset_fault([i(_)|Ss], T, Nm, W, Ns) :- ccl_resolve_type(T, R), nonvar(R), R \== unknown, ( R = arr(_, E) -> ccl_offset_fault(Ss, E, Nm, W, Ns) ; ir_type_aka(T, A), W = ['offsetof requires array type, \'', A, '\' invalid'], Ns = [] ).
+ccl_offset_bits(R, N) :- ccl_members_of(R, Ms), ( ccl_members_of_(R, Ms0) -> true ; Ms0 = Ms ), ccl_members_layout(Ms0, Ls, _, _), ( member(lay(N, _, _, B), Ls) -> B = bits(_, _, _) ; member(lay(A, AT, _, _), Ls), ccl_anon_member(A), ccl_resolve_type(AT, AR), ccl_offset_member_of(AR, N, _, _) -> ccl_offset_bits(AR, N) ).
+ccl_offset_bit_note(Tg, N, Ns) :- ccl_here(F, L9), dr_tok_file(F, Ts0), ( atom(Tg), Tg \== anon, append(_, [tok(id, Tg, _), tok(p, '{', _)|Ts1], Ts0) -> Ts = Ts1 ; Ts = Ts0 ), append(_, [tok(id, N, L), tok(p, ':', _)|_], Ts), integer(L), L =< L9, !, Ns = [n(F, L, ['bit-field is declared here'])].
+ccl_offset_bit_note(_, _, []).
 ccl_bit_cast(L, T, X, E) :- ( catch(ccl_type_of(X, ST0), _, fail), ST0 \== unknown -> ST = ST0 ; ST = none ),
     (   ST \== none, catch(( ccl_size_of(ST, N1), ccl_size_of(T, N2) ), _, fail), integer(N1), integer(N2), N1 =\= N2
     ->  ir_type_aka(ST, A), ir_type_aka(T, B), ccl_refuse_line(L, ['size of \'__builtin_bit_cast\' source type \'', A, '\' does not match destination type \'', B, '\' (', N1, ' vs ', N2, ' bytes)'])

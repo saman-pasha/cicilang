@@ -5130,9 +5130,11 @@ dr_hint(_, []).
 %% the line of a tag's first mention in a file's text, clang's `forward declaration of 'struct S'' (1.6.196)
 dr_tag_line(F, K, Tag, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, L0)|_], Ts), !, L = L0.
 %% the notes of the reader's refusal (1.6.196, ccl_refuse_noted/4), each at its own file and line
+dr_refusal_notes(M, H, L) :- dr_offset_text(M), catch(dr_word_notes(H, L, '__builtin_offsetof', Ns), _, fail), forall(member(Nt, Ns), dr_mnote_one(Nt)), fail.   % the macro that writes the offsetof (1.6.214)
 dr_refusal_notes(M, _, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, Ns), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
 dr_refusal_notes(M, H, L) :- sub_atom(M, 0, _, _, 'restrict requires a pointer'), catch(dr_word_notes(H, L, restrict, Ns), _, fail), Ns \== [], !, forall(member(Nt, Ns), dr_mnote_one(Nt)).   % a qualifier that a macro writes (1.6.196)
 dr_refusal_notes(_, _, _).
+dr_offset_text(M) :- atom(M), member(X, ['no member named ', 'offsetof requires ', 'cannot compute offset of ']), sub_atom(M, 0, _, _, X), !.
 %% ... said by the read's notes already (1.6.196): an evaluation's own are the same
 dr_ref_noted(M, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, _), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !.
 dr_ref_text(case_nonconst_cpp, 'case value is not a constant expression').

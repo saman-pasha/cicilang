@@ -473,10 +473,12 @@ cpp_trait_of('__is_member_function_pointer', R, V) :- !, ( R = memptr(_, _, T), 
 cpp_trait_of('__is_member_object_pointer', R, V) :- !, ( R = memptr(_, _, T), \+ ccl_resolve_type(T, fn(_, _, _)) -> V = true ; V = false ).
 cpp_trait_of('__is_final', R, V) :- ( cpp_class_of_type(R, C), '$cpp_final'(C) -> V = true ; V = false ).   % a class declared `final' (0.206; [meta.unary.prop]): it was false for every class
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_null_pointer', '__is_nullptr']), ( R = base(_, [nullptr_t]) -> V = true ; V = false ).   % `std::nullptr_t', a type of its own (0.206): it was false
+cpp_trait_of(N, base(_, [void]), false) :- memberchk(N, ['__is_trivially_copyable', '__is_trivial', '__is_pod']), !.   % no object type (1.6.214)
 cpp_trait_of('__is_trivially_copyable', R, V) :- !, ( cpp_trivially_copyable(R) -> V = true ; V = false ).
-cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivial', '__is_pod']), !, ( cpp_trivially_copyable(R), cpp_special_triv(default, R) -> V = true ; V = false ).
+cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivial', '__is_pod']), !, ( cpp_trivially_copyable(R), cpp_special_triv(default, R), ( N == '__is_pod' -> cpp_standard_layout(R) ; true ) -> V = true ; V = false ).
 cpp_trait_of(N, R, V) :- memberchk(N-Op, ['__is_trivially_copy_constructible'-copy, '__is_trivially_move_constructible'-move]), !, ( cpp_special_triv(dtor, R), cpp_special_triv(Op, R) -> V = true ; V = false ).
-cpp_trait_of(N, R, V) :- memberchk(N, ['__is_standard_layout', '__is_literal_type']), ( cpp_trivial_type(R) -> V = true ; V = false ).
+cpp_trait_of('__is_standard_layout', R, V) :- !, ( cpp_standard_layout(R) -> V = true ; V = false ).
+cpp_trait_of('__is_literal_type', R, V) :- ( cpp_trivial_type(R) -> V = true ; V = false ).
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), ( ( cpp_class_of_type(R, C) -> \+ cpp_has_dtor(C) ; true ) -> V = true ; V = false ).
 cpp_trait_of(N, _, true) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']).
 cpp_trait_of('__has_virtual_destructor', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot('$dtor', _, _, _, _), Slots) -> V = true ; V = false ).
@@ -485,10 +487,42 @@ cpp_trait_of('__is_empty', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cl
     ;   catch(ccl_resolve_type(R, base(_, [struct(_, Ms)])), _, fail), Ms \== none, ccl_no_data_members(Ms) -> V = true   % ... and a plain struct, no registered class, by the layout's test (0.198)
     ;   V = false ).
 cpp_trait_of('__is_trivially_equality_comparable', R, V) :- ( ( ccl_is_arith(R), R = base(_, S), \+ memberchk(float, S), \+ memberchk(double, S), \+ cpp_enum_type(R) ; R = ptr(_, _) ) -> V = true ; V = false ).   % `a == b' is `memcmp(&a, &b, sizeof(T))': the integral types and pointers, never a FLOAT (0.0 == -0.0 with different bits) and never an ENUM, for which a program may write its own `==' (0.112: std::find over an enum used memcmp and missed the program's operator==; test/cpp/run/enumeq.cpp)
+cpp_trait_of('__is_aggregate', R, V) :- cpp_sl_class(R, C0), cpp_agg_barred(C0, R), !, V = false.   % (1.6.214)
 cpp_trait_of('__is_aggregate', R, V) :- ( ( R = arr(_, _) ; cpp_class_of_type(R, C), cpp_aggregate_class(C) ; \+ cpp_class_of_type(R, _), ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ) ) -> V = true ; V = false ).   % a plain struct or union too (0.206): `std::is_aggregate_v<P>' of `struct P { int x; double y; };' was 0
 cpp_trait_of('__has_unique_object_representations', R, V) :- ( cpp_unique_repr(R) -> V = true ; V = false ).   % (0.206, cpp_unique_repr/1)
 cpp_trait_of('__is_scoped_enum', R, V) :- ( cpp_scoped_enum_value(R) -> V = true ; V = false ).   % C++23's `is_scoped_enum', which libc++ 21 asks the compiler (0.206): it was trait_unknown
 cpp_trait_of(N, R, V) :- memberchk(N, ['__builtin_is_implicit_lifetime', '__is_implicit_lifetime']), ( cpp_implicit_lifetime(R) -> V = true ; V = false ).   % (0.206, cpp_implicit_lifetime/1)
+%% A STANDARD-LAYOUT TYPE ([class.prop]/3, [basic.types.general]/9; 1.6.214): a scalar, an array of one, and a class with no virtual function and no virtual base,
+%% whose data members are of such types and none a reference, under one access, all of them of one class of its hierarchy, whose bases are such classes, each type
+%% once, and none of them the type of its first member, of that one's first and so on. The trait answered for a trivial class: `struct A { A(); int x; }' was none,
+%% and a class of two accesses, of a reference or of a base and a member of one type was one
+cpp_standard_layout(T) :- catch(ccl_resolve_type(T, R), _, fail), cpp_sl(R).
+cpp_sl(arr(_, E)) :- !, cpp_standard_layout(E).
+cpp_sl(R) :- cpp_sl_class(R, C), !, cpp_sl_parts(C, R, Data, Bs), \+ cpp_polymorphic(C), \+ '$cpp_vbase'(C), \+ '$cpp_lvb'(C, _, _),
+    findall(A, ( member(member(_, N, _), Data), atom(N), ( '$cpp_acc'(C, N, A0) -> A = A0 ; A = public ) ), As0), sort(As0, As), \+ As = [_, _|_],
+    \+ ( member(member(MT, _, _), Data), \+ cpp_sl_member(MT) ), \+ ( member(B, Bs), \+ cpp_standard_layout(base([], [typedef(B)])) ),
+    findall(X, cpp_sl_holder(C, R, X), Hs), \+ Hs = [_, _|_], findall(X, cpp_sl_base(C, R, X), Xs), msort(Xs, Ys), sort(Xs, Zs), length(Ys, NY), length(Zs, NZ), NY =:= NZ,
+    \+ ( cpp_sl_first(R, 0, F), cpp_sl_class(F, FC), memberchk(FC, Zs) ).
+cpp_sl(R) :- cpp_trait_of('__is_scalar', R, true).
+cpp_sl_member(MT) :- MT \= ref(_, _), MT \= rref(_, _), cpp_standard_layout(MT).
+cpp_sl_class(R, C) :- cpp_class_of_type(R, C), atom(C), !.
+cpp_sl_class(R, C) :- catch(ccl_resolve_type(R, base(_, [S])), _, fail), compound(S), S =.. [K, C, _], memberchk(K, [struct, union]), atom(C).
+%% ... a class's own data members and its direct bases
+cpp_sl_parts(C, _, Data, Bs) :- cpp_class_l(C, cls(_, Data0, _, _, _)), !, findall(M, ( member(M, Data0), M = member(_, N, _), \+ ( atom(N), sub_atom(N, 0, 1, _, '$'), \+ ccl_anon_member(N) ) ), Data), cpp_direct_bases(C, Bs).
+cpp_sl_parts(_, R, Data, []) :- catch(ccl_members_of(R, Ms), _, fail), ccl_data_members(Ms, Data).
+%% ... each class of the hierarchy that has data members, each base of it, and the types of its first members
+cpp_sl_holder(C, R, C) :- cpp_sl_parts(C, R, [_|_], _).
+cpp_sl_holder(C, R, X) :- cpp_sl_base(C, R, X), cpp_sl_parts(X, base([], [typedef(X)]), [_|_], _).
+cpp_sl_base(C, R, X) :- cpp_sl_parts(C, R, _, Bs), member(B, Bs), ( X = B ; cpp_sl_base(B, base([], [typedef(B)]), X) ).
+cpp_sl_first(T, D, F) :- D < 64, D1 is D + 1, catch(ccl_resolve_type(T, R), _, fail),
+    (   R = arr(_, E) -> ( F = E ; cpp_sl_first(E, D1, F) )
+    ;   cpp_sl_class(R, C), cpp_sl_parts(C, R, Data, Bs), ( Data = [_|_] -> ( cpp_sl_union(C, R) -> member(member(MT, _, _), Data) ; Data = [member(MT, _, _)|_] ), ( F = MT ; cpp_sl_first(MT, D1, F) ) ; member(B, Bs), cpp_sl_first(base([], [typedef(B)]), D1, F) ) ).
+cpp_sl_union(C, R) :- ( '$cpp_union'(C) -> true ; catch(ccl_resolve_type(R, base(_, [union(_, _)])), _, fail) ), !.
+%% AN AGGREGATE HAS NO DATA MEMBER AND NO BASE THAT IS NOT PUBLIC, and from C++20 no constructor that the class declares ([dcl.init.aggr]/1; 1.6.214): the trait
+%% was true of `struct B { int a; private: int b; }'
+cpp_agg_barred(C, R) :- cpp_sl_parts(C, R, Data, _), member(member(_, N, _), Data), atom(N), '$cpp_acc'(C, N, A), A \== public, !.
+cpp_agg_barred(C, _) :- '$cpp_bacc'(C, _, A), A \== public, !.
+cpp_agg_barred(C, R) :- cpp_class_of_type(R, C), cpp_aggregate_class(C), \+ cpp_agg_at_level(C).
 %% A TYPE WHOSE VALUE IS ITS BYTES ([meta.unary.prop]: `has_unique_object_representations', C++17; 0.206), as clang 21 answers it:
 %% an integral or enumeration type whose bits fill its bytes (a `_BitInt' with padding bits is none), a pointer and a pointer to
 %% member; an array of one; a trivially copyable class with no table whose data members and bases each are one and whose bits,
