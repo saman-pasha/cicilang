@@ -6139,7 +6139,7 @@ ir_binary_v(Op, VA, TA, LA, VB, TB, LB, V, T, LL) :-
 %% reader types `auto d = p - f()', whose f's result is `auto', as p's pointer (ccl_type_of/2), and libc++ 22's
 %% `__to_buffer' adds such a `d' to a pointer: the rule refused programs over <format> that 1.6.0 built and ran as
 %% clang++ does
-ir_binary_operands(_, _, T1, _, _, T2, _) :- ( T = T1 ; T = T2 ), nonvar(T), T = base(Q, _), is_list(Q), memberchk(noresult, Q), ir_rc_on, !, ir_fail(undeclared_use('$rc')).   % a call of a function whose result nothing deduced has its error there (1.6.214, cpp_rc_lost_result/3)
+ir_binary_operands(_, _, T1, _, _, T2, _) :- ( T = T1 ; T = T2 ), nonvar(T), T = base(Q, [int]), is_list(Q), memberchk(noresult, Q), ir_rc_on, !, ir_fail(undeclared_use('$rc')).   % a call of a function whose result nothing deduced has its error there (1.6.214, cpp_rc_lost_result/3)
 ir_binary_operands(_, SA, TA, LA, SB, TB, LB) :- ( ir_void_operand(TA, LA) ; ir_void_operand(TB, LB) ), !, ir_type_text(SA, A), ir_type_text(SB, B), ir_fail(binary_operands(A, B)).   % a void operand, C's and C++'s (1.6.14)
 ir_binary_operands(Op, SA, TA, LA, SB, TB, LB) :- \+ ccl_lang(c), !,   % C++'s pairs that no guess of the reader's makes (1.6.28)
     ( ir_operand_kind(TA, LA, KA), ir_operand_kind(TB, LB, KB), ir_cpp_operands_bad(Op, KA, KB) -> ir_type_text(SA, A), ir_type_text(SB, B), ir_fail(binary_operands(A, B)) ; true ).
@@ -9755,7 +9755,7 @@ ir_stmt_(label(_, L, S)) :- !, ir_reg_name(L, LR), atom_concat('L.', LR, LL), ir
 %% long or an unsigned long long compares at i64, where every switch was an `i32' one: `switch (x)' of `long x = 0x100000001'
 %% took `case 1:', and a case of 18446744073709551615ULL raised a type error
 ir_stmt_(switch(L, E, block(Is))) :- !, ir_line(L),
-    ir_expr(E, V0, T0, L0), ir_switch_operand(T0, L0), ir_switch_type(T0, PT, PL), ir_convert(V0, T0, L0, PT, PL, V), ir_unseq_stmt(switch(L, E, block(Is))),
+    ir_expr(E, V0, T0, L0), ir_switch_literal(E), ir_switch_operand(T0, L0), ir_switch_type(T0, PT, PL), ir_convert(V0, T0, L0, PT, PL, V), ir_unseq_stmt(switch(L, E, block(Is))),
     ck_case_flat(Is, Fl), ir_label(LE), ir_case_dups(Fl, PT), ir_case_ranges(Fl, PT), ir_switch_cases(Fl, Cases, Default),   % a case value twice refused (1.6.76, ir_case_dups/2), and a range's overlap (1.6.79); the labels of the nested statements among them (1.6.196, ck_case_flat/2)
     ( Default = none -> DL = LE ; Default = DL ),
     ir_case_lines(Cases, PT, PL, Lines), ir_join(Lines, ' ', CL),
@@ -9785,6 +9785,9 @@ ir_sub_stmt(X, T) :- compound(T), T =.. [_|As], member(A, As), ir_sub_stmt(X, A)
 %% converted a class): a void value, a record, a floating value, a pointer, a complex or a vector one is refused in clang's
 %% words, `statement requires expression of integer type ('double' invalid)'. Through 1.6.13 a floating value and a pointer
 %% were switched over by the integer of their conversion, a record was `no conversion from', and a void value reached LLVM
+ir_switch_literal(E) :- ( E = str(_) ; E = u8str(_) ; E = wstr(_) ; E = u16str(_) ; E = u32str(_) ), ccl_lit_units(E, Us), catch(ccl_type_of(E, ptr(_, ET)), _, fail), !, length(Us, K0), K is K0 + 1, ( ET = base(_, S) -> true ; S = [char] ), ( ccl_lang(cpp) -> CT = base([const], S) ; CT = base([], S) ),
+    ir_type_text(CT, T), atomic_list_concat([T, '[', K, ']'], SA), ir_fail(switch_operand(SA)).   % a string literal by its array (1.6.214)
+ir_switch_literal(_).
 ir_switch_operand(T, LL) :- ( ir_bits(LL, _), \+ catch(ccl_decimal_kind(T, _), _, fail) -> true ; ir_rvalue_text(T, A0), ir_std_aka(A0, A), ir_fail(switch_operand(A)) ).
 %% GNU'S INLINE ASSEMBLY (0.215), lowered as clang lowers it. A file-scope asm is the module's, a `module asm' line for
 %% each of its lines (ir_module_asm/1, '$ir_masm', ir_assemble/1). A statement is a call of an inline asm: basic asm (no

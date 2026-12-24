@@ -28289,6 +28289,18 @@ in the first topic (The ccllib gate).
 - A TEMPLATE'S DEFINITION THAT DEPENDS ON NO PARAMETER IS SAID ONCE THERE (1.6.214; `cpp_tdef_item/10`, `cpp_tmpl_text/5`): a static
   data member's, `template <class T> int A<T>::n = "a";`, and a variable template's too, and a default member initializer's name
   at its own line. Fixture `J/staticinit2.cpp`. (1.6.214)
+- A VALUE THAT A RETURN, AN ARGUMENT BY VALUE OR A `throw` COPIES ASKS ITS COPY CONSTRUCTOR (1.6.214; [stmt.return]/5,
+  [expr.call]/5, [except.throw]/3; `cpp_value_copied_check/3`, `cpp_arg_copied_check/2`): one that is deleted, implicitly
+  too, or private is clang++'s error, an argument's with the note at the parameter; each was built, the bytes copied. A
+  local's name is moved first ([class.copy.elision]/3), the named return value too, and a `throw` of one moves it into the
+  exception: it was copied, and refused where the copy is deleted, a valid program. A copy-initialization that a deleted
+  constructor would convert, `S h = 3;`, says `conversion function from 'int' to 'S' invokes a deleted function`, a deleted
+  destructor's use has the note of its declaration, `typeid` with no `<typeinfo>` clang++'s words, and a `switch` over a
+  string literal and a `delete` of one the literal's array. Fixtures `J/copygone1.cpp`, `J/copykept1.cpp`, `J/delconv1.cpp`
+  and `J/switchlit1.c`. (1.6.214)
+- A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;
+  [temp.expl.spec]/12; `cpp_fspec_others/5`): over `two(T)` and a later `two(T *)`, each with a `template <> int two(int *)`,
+  `two(p)` ran the first template's specialization, a wrong value with no word. Fixture `J/specorder2.cpp`. (1.6.214)
 - A NAME DECLARED AGAIN WHERE C++ HAS SCOPES OF ITS OWN (1.6.214; [basic.scope.block]/2, [stmt.pre]/5,
   [dcl.struct.bind]/1; `ccl_scd_binds/5`, `ccl_scd_clash/10`, `ccl_cond_redef/4`): a structured binding's names, `auto
   [h, h] = p;` and `int q; auto [q, r] = p;`, and `int s;` after one, `redefinition of 's' as different kind of

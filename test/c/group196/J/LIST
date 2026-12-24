@@ -273,3 +273,8 @@ staticinit|w|staticinit5.cpp|
 defaultarg|w|defaultarg1.cpp|-ferror-limit=0
 defaultarg|r|defaultarg2.cpp|
 staticinit|w|instlast2.cpp|instlast1.cpp
+copygone|w|copygone1.cpp|-ferror-limit=0
+copygone|r|copykept1.cpp|
+delconv|w|delconv1.cpp|
+switchlit|w|switchlit1.c|
+switchlit|w|switchlit1.cpp|

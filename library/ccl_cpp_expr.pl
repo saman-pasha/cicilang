@@ -4,6 +4,7 @@
 %% the C++ desugaring that ccl_cpp.pl loads (0.223): its rules as they stood there, in their order.
 
 cpp_expr(_, assign(_, '$cap_const'(W), _), _) :- !, cpp_refuse_prog(assign_to_capture(W)).   % (1.6.214, cpp_lambda_dep_writes/5)
+cpp_expr(_, typeid(_), _) :- nb_getval('$cpp_in_lib', no), ( cpp_std_absent -> true ; \+ cpp_rc_known(type_info), \+ catch('$cpp_lib'(type_info), _, fail) ), !, cpp_refuse_stmt(fault(['you need to include <typeinfo> before using the \'typeid\' operator'])).   % (1.6.214; [expr.typeid]/7)
 cpp_expr(_, typeid(type(T0)), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_type(T0, T), cpp_rtti_of_type(T, E).
 cpp_expr(Ctx, typeid(id(N)), E) :- atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_typedef_of(N, _), _, fail), !, cpp_expr(Ctx, typeid(type(base([], [typedef(N)]))), E).   % a library header's typedef, which the reader took for an object (1.6.196): `typeid(div_t)' was `typeid_of(id(div_t))'
 cpp_expr(Ctx, typeid(X), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_expr(Ctx, X, X1),
@@ -27,7 +28,8 @@ cpp_expr(Ctx, throw(E), stmt_expr(block([declaration(0, none, VP, [var(X, VP, eh
     ->  cpp_type(base([], [typedef(C)]), T), cpp_exprs(Ctx, As, Args)
     ;   cpp_expr(Ctx, E, E1),
         ( ccl_type_of(E1, T0), T0 \== unknown -> true ; cpp_refuse(0, throw_of_untyped(E)) ), ( T0 = ref(_, T01) -> true ; T0 = rref(_, T01) -> true ; T01 = T0 ), cpp_inc_handler(throw, T01),
-        ccl_unref(T0, T1), ccl_resolve_type(T1, T2), ( T2 = arr(_, El) -> T3 = ptr([], El) ; T3 = T2 ), cpp_strip_top(T3, T), ( cpp_class_of_type(T, EC), \+ cpp_has_ctors(EC), cpp_own_prvalue(E1, EC) -> cpp_temp_elide(E1, E2) ; E2 = E1 ), Args = [E2] ),   % an aggregate's temporary is the exception object (1.6.196)
+        ccl_unref(T0, T1), ccl_resolve_type(T1, T2), ( T2 = arr(_, El) -> T3 = ptr([], El) ; T3 = T2 ), cpp_strip_top(T3, T), ( cpp_implicitly_movable(E) -> H0 = local ; H0 = copy ), cpp_value_copied_check(T, E1, H0), ( cpp_class_of_type(T, EC), \+ cpp_has_ctors(EC), cpp_own_prvalue(E1, EC) -> cpp_temp_elide(E1, E2) ; H0 == local, cpp_class_of_type(T, EM), cpp_has_ctors(EM), cpp_lvalue(E1) -> E2 = move(E1) ; E2 = E1 ), Args = [E2] ),   % a local's name is moved into the exception (1.6.214; [class.copy.elision]/3): it was copied, and refused where the copy is deleted
+          % an aggregate's temporary is the exception object (1.6.196)
     VP = ptr([], base([], [void])), ccl_gensym('$exn', X), ccl_declare(X, VP),
     cpp_new_at([id(X)], T, Args, NewE), ( Args == [nullptr] -> R = rtti(ext('_ZTIDn')) ; cpp_rtti_of_type(T, R) ),   % `throw nullptr' throws a std::nullptr_t (0.180), which a pointer handler catches as null
     ( cpp_class_of_type(T, C), cpp_dtor(C, DName) -> D = id(DName) ; D = nullptr ).
@@ -2127,9 +2129,12 @@ cpp_copy_init_void(I, T, Args, L) :- ( I \= ctor(_), I \= init(_), I \== none, A
 %% template, whose deduction takes the value as it is, is never asked
 %% ... AND ONE THAT NO CONSTRUCTOR TAKES (1.6.214, cpp_class_arg_none/2): `K k = 1;' over `K(int, int)' was direct-initialization's `no matching
 %% constructor for initialization of 'K''
-cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), ( cpp_copy_init_misfit(C, A) -> true ; cpp_explicit_alone(C, A) -> true ; cpp_class_arg_none(T, A) ), !,
+cpp_copy_init_users(initializing, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), catch('$cpp_mem_del'(C, '$ctor', _, [P], _), _, fail), \+ cpp_class_of_type_of(A, C), cpp_args_fit([P], [A]), cpp_copy_init_none(T, C, A), cpp_arg_words(A, AS), !,   % a deleted constructor's conversion, `S h = 3;' (1.6.214)
+    ir_type_aka(T, CS), nb_setval('$ir_fail_note', gone([del(C, ctor)])), cpp_refuse(L, fault(['conversion function from \'', AS, '\' to \'', CS, '\' invokes a deleted function'])).
+cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), cpp_copy_init_none(T, C, A), !,
     ( cpp_arg_words(A, AS) -> true ; cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_type_aka(AT, AS) ), ir_type_aka(T, CS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(K, AS, CS), Ns, W), cpp_refuse(L, W).
 cpp_copy_init_users(_, _, _, _).
+cpp_copy_init_none(T, C, A) :- ( cpp_copy_init_misfit(C, A) -> true ; cpp_explicit_alone(C, A) -> true ; cpp_class_arg_none(T, A) ), !.
 %% ... AND ONE THAT THE VALUE'S CONVERSION FUNCTION MAKES ([over.match.copy]/1.2; 1.6.113): where no converting constructor takes the
 %% value by a standard conversion, the value's conversion function to the class is the candidate, its result the object, elided:
 %% `Plain v = Conv{};' over `Plain(int)' and `Conv::operator Plain()' took the constructor, and the lowering refused `no conversion
@@ -4230,7 +4235,7 @@ cpp_narrow_walk([member(MT, _, _)|Ds], [V|Vs], W) :- nonvar(V),
     (   ( V = init(Sub) -> cpp_narrow_list(MT, Sub, W) ; cpp_braced_scalar_type(MT), catch(cpp_narrow_words(MT, V, W), _, fail) ) -> true ; cpp_narrow_walk(Ds, Vs, W) ).
 cpp_new_ref_item([member(MT0, _, _)|Ms], [V0|Vs], MT, V) :- ( ( MT0 = ref(_, _) ; MT0 = rref(_, _) ), V0 \= init(_), MT = MT0, V = V0 ; cpp_new_ref_item(Ms, Vs, MT, V) ).
 %% ... AND A DELETE OF AN OBJECT WHOSE DESTRUCTOR IS NOT THERE (1.6.55): `attempt to use a deleted function', where it freed the block
-cpp_delete_fault(X1) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_pointee_class_of(X1, C), error(not_lowered(_), _), fail), cpp_dtor_fault(C, _) -> cpp_refuse_stmt(deleted_use) ; cpp_delete_nonptr(X1, A) -> cpp_refuse_stmt(delete_nonptr(A)) ; true ).
+cpp_delete_fault(X1) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_pointee_class_of(X1, C), error(not_lowered(_), _), fail), cpp_dtor_fault(C, _) -> cpp_dtor_gone_note(C), cpp_refuse_stmt(deleted_use) ; cpp_delete_nonptr(X1, A) -> cpp_refuse_stmt(delete_nonptr(A)) ; true ).
 %% ... AND A DELETE OF WHAT IS NO POINTER (1.6.76; [expr.delete]/1): clang++'s `cannot delete expression of type 'int'' -- a
 %% scalar, an enumeration, or a class with no conversion function; the lowering's test of the null pointer was LLVM's
 %% parser's error
@@ -4239,6 +4244,9 @@ cpp_scoped_none(C, N, W) :- nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ c
     ( ( catch(cpp_data_member(C, N, _), _, fail) -> true ; catch(ccl_tag(C, Ms), _, fail), is_list(Ms), memberchk(member(_, N, _), Ms) ) -> W = ['invalid use of non-static data member \'', N, '\''] ; \+ catch(cpp_has_member(C, N), _, fail), \+ catch(cpp_class_typedef(C, N, _), _, fail), \+ cpp_class_enumerates(C, N, 16), W = ['no member named \'', N, '\' in \'', S, '\''] ), !.   % (an enumerator of a nested enumeration is one, `G<0>::v')
 cpp_class_enumerates(C, N, K) :- K > 0, K1 is K - 1, ( catch('$cpp_cls'(C, cls(_, _, Ms, _, _, _)), _, fail), is_list(Ms), member(M, Ms), nonvar(M), ( M = nested(base(_, [enum(_, Es)])) ; M = member(base(_, [enum(_, Es)]), _, _) ), is_list(Es), memberchk(enumerator(N, _), Es) -> true
     ; catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_class_enumerates(B, N, K1) ), !.
+%% ... with the declaration that deletes it (1.6.214)
+cpp_dtor_gone_note(C) :- ( cpp_dtor_fault(C, deleted) -> nb_setval('$ir_fail_note', gone([del(C, dtor)])) ; true ).
+cpp_delete_nonptr(X1, A) :- nb_getval('$cpp_in_lib', no), cpp_string_literal(X1, _), !, cpp_arg_words(X1, A).   % `delete[] "a"' (1.6.214)
 cpp_delete_nonptr(X1, A) :- nb_getval('$cpp_in_lib', no), X1 = id(_), catch(( ccl_type_of(X1, T), ccl_resolve_type(T, fn(_, _, _)), ir_type_aka(T, A) ), _, fail), atom(A), !.   % a function's name (1.6.214)
 cpp_delete_nonptr(X1, A) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(X1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail),
     R = base(_, _), \+ ( catch(cpp_class_of_type(T, C), _, fail), cpp_class_method(C, operator(conv(_)), _, _, _, _) ), ir_type_text(T, A), atom(A), !.
