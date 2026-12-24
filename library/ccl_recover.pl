@@ -1608,6 +1608,7 @@ cpp_rc_gone_why(C, W, Ms) :- catch(ccl_tag(C, Ms), _, fail), is_list(Ms), member
 cpp_rc_gone_part(C, _, 'has a deleted default constructor', [del(C, ctor)]) :- cpp_default_fault(C, deleted(_)), !.
 cpp_rc_gone_part(C, _, 'has a deleted destructor', [del(C, dtor)]) :- \+ cpp_default_fault(C, _), cpp_dtor_fault(C, deleted), !.
 cpp_rc_gone_part(C, K, X, Ns) :- ( ( cpp_default_fault(C, none) ; cpp_lib_default_none(C) ) -> X = 'has no default constructor', Ns = [] ; cpp_default_fault(C, implicit(_)) -> X = 'has a deleted default constructor', cpp_rc_gone(C, K, Ns)
+    ; \+ cpp_default_fault(C, _), cpp_default_hidden(C, 0) -> X = 'has an inaccessible default constructor', Ns = []
     ; \+ cpp_default_fault(C, _), \+ cpp_dtor_fault(C, _), cpp_dtor_hidden(C, 0), X = 'has an inaccessible destructor', Ns = [] ).
 cpp_rc_copies(P, C, K) :- cpp_param_type_of(P, T), ( T = ref(_, T1), K = ref ; T = rref(_, T1), K = rref ), T1 = base(_, [X]), ( X = typedef(C) ; X = class(C, none) ; X = struct(C, none) ), !.
 cpp_rc_is_tm(c(_, Ps, _)) :- compound(Ps), Ps = tm(_, _).

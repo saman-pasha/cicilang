@@ -41,13 +41,14 @@
 %%   a walk gives the entries in the slots' order, which is not C++'s;
 %%   a multimap has no at, no index and no insert_or_assign, as C++'s has none. Its entries of one key do NOT stand
 %%     side by side in a walk: count(m, k) says how many they are, and find(m, k, i) gives the place of each, i from
-%%     0; an erase gives the erased entry's number to the key's last entry; there is no equal_range;
-%%   the slots are C++'s buckets: bucket_count, load_factor and max_load_factor (three of four, and not to be set),
+%%     0; an erase gives the erased entry's number to the key's last entry; equal_range is refused by name, with those two ways;
+%%   the slots are C++'s buckets: bucket_count, load_factor and max_load_factor (three of four, and a number given is a hint that changes nothing),
 %%     rehash and reserve are there; bucket, bucket_size and the walk of one bucket are not, since a slot holds one
 %%     entry;
 %%   merge takes the other map's entries one by one, and the other's places end; an entry whose key this map holds
 %%     stays in the other, as in C++;
-%%   there is `==' and no `<', as in C++; no extract and no insert with a hint.
+%%   there is `==' and no `<', as in C++; extract(m, k) takes the entry of k out and gives its value, and insert(m, p, k, x) is an insert whose
+%%     place is a hint (1.6.214).
 :- ensure_loaded(library(ccllib/ccllib)).
 :- ensure_loaded(library(ccllib/table)).
 type_unordered_map(As, base([], [typedef(N)]), Items) :-
@@ -62,3 +63,7 @@ fn_unordered_multimap(Name, As, Items) :-
 ccllib_umap_opts(Base, Multi, [K, V|Fs], O) :- V \= id(_), !, ccllib_table_opts(map, Base, Multi, [K, V], Fs, O).
 ccllib_umap_opts(Base, _, _, _) :-
     atomic_list_concat(['an ', Base, ' takes its key''s type and its value''s'], M), ccl_macro_error(M).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_unordered_map.
+made_unordered_multimap.

@@ -1,1 +1,1 @@
-first of span_int takes the address of its argument, which is no lvalue: name it first
+a span_int_2 is not made of a span of 3: its count is 2

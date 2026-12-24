@@ -15,9 +15,8 @@
 %%   the value holds no pointer or owns what it points to (CCLLIB.md's decision 2, 1.6.142), and is no array and no
 %%     nullopt_t, as in C++;
 %%   value(o) stops the program (abort) where o has no value, where C++ throws bad_optional_access;
-%%   `*o', `o->m' and `if (o)' have no form in C: value(o), the place that emplace gives back, and has_value(o);
-%%   a relation with a value takes a value of the optional's own type -- `o == 5' over an optional<int>, `o == 5.0'
-%%     over an optional<double>, where `o == 5' is refused by name, an operand of another type;
+%%   `*o' and `o->m' stop the program too where o has no value (1.6.214), where C++ is undefined;
+%%   a relation with a value takes an arithmetic one of another type converted, `o == 5' over an optional<double> (1.6.214);
 %%   an optional is made of a value by `=' and of its own type alone: there is no make_optional, whose argument names
 %%     no instance, no in_place, and no optional<double> made of an optional<int>;
 %%   and_then, transform and or_else are C++23's (phase 3); hash(o) is its value's, and `if (o)' asks has_value (1.6.130).
@@ -101,6 +100,10 @@ ccllib_optional_fn(value, "@T @{N}_value(const @N *v) {
     if (!v->has) abort();
     return v->value;
 }").
+%% `*o' AND `o->m' (1.6.214; the reader's `_deref' and `_arrow', as a unique_ptr's): the value's place, `*o = 6'; an optional
+%% with no value stops the program, where C++ is undefined
+ccllib_optional_fn(deref, "@T *@{N}_deref(const @N *v) tie v { if (!v->has) abort(); return (@T *)&v->value; }").
+ccllib_optional_fn(arrow, "@T *@{N}_arrow(const @N *v) tie v { if (!v->has) abort(); return (@T *)&v->value; }").
 ccllib_optional_fn(value_or, "@T @{N}_value_or(const @N *v, @T d) { return v->has ? v->value : d; }").
 ccllib_optional_fn(reset, "void @{N}_reset(@N *v) { v->has = 0; }").
 ccllib_optional_fn(emplace, "@T *@{N}_emplace(@N *v, @T x) tie v {
@@ -139,3 +142,8 @@ ccllib_optional_fn(le_value, "int @{N}_le_@w(const @N *a, @T x) { return !a->has
 ccllib_optional_fn(ge_value, "int @{N}_ge_@w(const @N *a, @T x) { return a->has && a->value >= x; }").
 ccllib_optional_fn(le_nullopt_t, "int @{N}_le_nullopt_t(const @N *a, nullopt_t n) { (void)n; return !a->has; }").
 ccllib_optional_fn(ge_nullopt_t, "int @{N}_ge_nullopt_t(const @N *a, nullopt_t n) { (void)a; (void)n; return 1; }").
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_optional.
+%% ... and `*o' and `o->m' are asked of it (1.6.214; ccl_inst_any_pointer/0)
+pointer_optional.

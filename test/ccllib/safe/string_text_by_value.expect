@@ -1,1 +1,1 @@
-passing 'char[4]' to parameter of incompatible type 'string' (aka 'struct basic_string_char')
+passing 'int' to parameter of incompatible type 'string' (aka 'struct basic_string_char')
