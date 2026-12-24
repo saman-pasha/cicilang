@@ -174,6 +174,8 @@ cpp_exact_params([], []).
 cpp_exact_params([P|Ps], [A|As]) :- ( P = param(T, _) ; P = param(T, _, _) ), cpp_arg_exact(T, A), cpp_exact_params(Ps, As).
 cpp_arg_exact(PT, A) :- cpp_fn_template_ref(A, F), !, cpp_fn_target(PT, FnT), cpp_target_deduces(F, FnT).   % a template's name the target deduces is exact
 cpp_arg_exact(PT, A) :- ccl_type_of(A, AT), ccl_resolve_type(AT, fn(R2, Ps2, V2)), !, ccl_unref(PT, PT1), ccl_resolve_type(PT1, ptr(_, PF)), ccl_resolve_type(PF, fn(R1, Ps1, V1)), cpp_fn_types_agree(fn(R1, Ps1, V1), fn(R2, Ps2, V2)).   % a function DECAYS to the pointer: `std::hex' is exact for `ios_base &(*)(ios_base &)'
+cpp_arg_exact(PT0, A) :- nb_getval('$cpp_in_lib', no), ccl_type_of(A, AT), AT \== unknown, PT0 \= ref(_, _), PT0 \= rref(_, _), ccl_unref(AT, AT0), ccl_resolve_type(AT0, arr(_, E)), !,   % an array is the pointer to its first element, an exact match ([conv.array], [over.ics.scs]; 1.6.196): `f(char *)' for a char array beside `f(const char *)'
+    cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, ptr(_, P)), ccl_resolve_type(P, RP), ccl_resolve_type(E, RE), cpp_type_key(RP, KP), cpp_type_key(RE, KE), KP == KE, cpp_pointee_quals(RP, QP), cpp_pointee_quals(RE, QE), findall(X, ( member(X, [const, volatile]), memberchk(X, QP) ), Xs), findall(X, ( member(X, [const, volatile]), memberchk(X, QE) ), Xs).
 cpp_arg_exact(PT0, A) :- ccl_type_of(A, AT), AT \== unknown,
     cpp_type_or_self(PT0, PT),                                                              % the parameter as WRITTEN, resolved: a program's `operator<<(std::ostream &, const P &)' is noted raw, and `std::ostream' is nothing to the inference
     ccl_unref(PT, PT1), ccl_unref(AT, AT1), ccl_resolve_type(PT1, R1), ccl_resolve_type(AT1, R2),
@@ -308,7 +310,7 @@ cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ( nb_getval('$cpp_in_lib', no), cpp_deleted_fn_item(Item0, Item1) -> Item = Item1 ; Item = Item0 ),   % the program's deleted function template or explicit specialization, a candidate (0.258)
     (   TPs = [_|_], cpp_mct_def(Item, C, L1, K, N0, Bs, NMs) -> cpp_nested_template_put(C, L1, TPs, K, N0, Bs, NMs)   % a MEMBER CLASS TEMPLATE of a PLAIN class, defined out of it (0.201, cpp_mct_def/7)
     ;   TPs = [_|_], cpp_mdef_item(Item, C, none, Member) -> cpp_mdef_put(C, [], none, template(L, TPs, Member)), cpp_refresh_mts(C)   % a MEMBER TEMPLATE of a PLAIN class, defined out of it (0.117): `template <class F> T::T(F f, int x) : v(f(x)) {}' -- kept as a member template of the class, its body given to the declaration already registered
-    ;   cpp_mdef_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member)                                           % a member DEFINED out of its class, by the class's name
+    ;   cpp_mdef_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member), ( Member = static_def(SDN, _), nb_getval('$cpp_in_lib', no), arg(1, Item, SDL), integer(SDL) -> assertz('$cpp_sdef_line'(C, SDN, SDL)) ; true )                                           % a member DEFINED out of its class, by the class's name
     ;   TPs = [_|_], nb_getval('$cpp_in_lib', no), cpp_static_noinit_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member)   % the PROGRAM's static data member of a class template defined out of it with no initializer (0.218, cpp_static_noinit_item/4)
     ;   TPs == [], cpp_fspec_item(Item, FN, FArgs) -> assertz('$cpp_fspec'(FN, FArgs, Item))                                      % an EXPLICIT SPECIALIZATION of a function template (0.129): no candidate, the body of the instance it matches (cpp_fspec_for)
     ;   cpp_spec_name(Item, N, Pattern) -> cpp_spec_put(N, TPs, Pattern, Item)                                                     % a partial or full specialization, by its pattern
@@ -575,7 +577,7 @@ cpp_use_member(C, Name) :-
 %% `std::vector<std::string>' lost `basic_string''s move constructor exactly so.
 cpp_make_lazy(Name, C, Base, Defaults, M) :-
     cpp_trace(make_lazy(Name)),                                                                             % which member, for the loop: what a program pulls in is read off these
-    nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]),
+    nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]),
     cpp_lazy_lib(C, Lib),
     (   catch(\+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_member_fns([M], C, Base, Defaults, Fns))), cpp_add_instance_items(Fns) )),   % inside `\+ \+': the member's items go to the facts, its walk is reclaimed
               E, ( nb_setval('$cpp_making', M0), throw(E) ))

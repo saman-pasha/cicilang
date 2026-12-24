@@ -305,7 +305,7 @@ k66 :- check('member, address-of, arrow',
     ( fn_body('rich.c', main, B), member(expr(_, assign('=', arrow(member(id(n), next), flags), int(5))), B), member(expr(_, assign('=', member(id(n), next), addr(id(n)))), B) )).
 
 k67 :- check('the comma operator, logical operators, goto and a label',
-    ( fn_body('rich.c', main, B), member(expr(_, assign('=', id(i), comma(id(total), comma(id(mask), int(3))))), B), member(if(_, not(bin('||', bin('&&', id(i), id(total)), not(id(mask)))), goto(_, done), none), B), member(label(_, done, return(_, _)), B) )).
+    ( fn_body('rich.c', main, B), member(expr(_, assign('=', id(i), comma(comma(id(total), id(mask)), int(3)))), B), member(if(_, not(bin('||', bin('&&', id(i), id(total)), not(id(mask)))), goto(_, done), none), B), member(label(_, done, return(_, _)), B) )).
 
 k68 :- check('adjacent string literals are one string',
     ( fn_body('rich.c', main, B), member(expr(_, call(id(printf), [_, _, str(S)])), B), codes_atom(S, ab) )).
@@ -1067,6 +1067,17 @@ k84 :- check('the native lexer gives the DCG\'s tokens and rest on lexer.c (line
       lex_sdk('sys/cdefs.h', line, c), lex_sdk('sys/cdefs.h', punct, c), lex_sdk('math.h', punct, c), lex_sdk('math.h', punctsp, c) )).
 k85 :- check('and the native lexer is the one the reader runs',
     ( nb_getval('$ccl_lexer', native) )).
+%% ... numbers with a fault, which both lexers leave alike (1.6.196): an exponent with no digit is no part of the number, and the dot
+%% before a digit is then a punctuator -- the native lexer gave an integer of no digits there for good --; a hex number with a point
+%% and no exponent, and `0x' alone, end the text's tokens
+k190 :- check('the native lexer gives the DCG\'s tokens and rest on numbers with a fault, `.5e;\' and `1.5e+\' among them, and ends (1.6.196)',
+    ( forall(( member(Md, [line, punct]), member(A, ['x = .5e;', 'x = 1.5e;', '1.e+ y', '.5e+x', '1ex', '..5e-', '.5e', '1.5e+', '0x;', '0b2', '0x.p1', '0x1.8;', '0x1p;', '1..5e', '.5E+-1']) ), lex_fault(Md, A, _, _)),
+      lex_fault(line, 'x = .5e;', [_, _, tok(p, '.', 1), tok(int, 5, 1), tok(id, e, 1), tok(p, ';', 1)], []),
+      lex_fault(line, '0x1.8;', [], [_|_]), lex_fault(punct, '0x1.8;', [tok(num, _, 1), tok(p, ';', 1)], []) )).
+lex_fault(Md, A, T, R) :-
+    ccl_ensure_globals, nb_getval('$ccl_hash', M0), nb_setval('$ccl_hash', Md), atom_codes(A, Cs), ccl_lex_lang(Lg),
+    ( phrase(ccl_lex(1, T1), Cs, R1), ccl_lex_native(A, 1, Md, Lg, T2, R2) -> Ok = true ; Ok = false ),
+    nb_setval('$ccl_hash', M0), Ok == true, T1 == T2, R1 == R2, T = T1, R = R1.
 k94 :- check('an identifier\'s characters past ASCII by the language and its level, and the white space past ASCII (0.221): the native lexer gives the DCG\'s tokens -- a, the euro sign and b one name in C17 and C11, a name, tok(other, 8364) and a name in C23 and C++; a middle dot first a name in C17 and tok(other, 183) in C++; a combining acute after x one name in C11 and the name x and tok(other, 769) in C99; a no-break space two names',
     ( lex_both([105,110,116,32,97,8364,98,59], c, 17, T1), T1 = [tok(kw, int, 1), tok(id, A1, 1), tok(p, ';', 1)], atom_codes(A1, [97,8364,98]),
       lex_both([105,110,116,32,97,8364,98,59], c, 11, T1),
@@ -1402,6 +1413,7 @@ t_checks :-
     section('the lexer, native: ccl_lex_native/6 token for token with the DCG'),
     k84,
     k85,
+    k190,
     k94,
     k95,
     section('the user\'s file through the preprocessor: its macros, and the headers\' macros'),

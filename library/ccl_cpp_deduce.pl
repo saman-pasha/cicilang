@@ -39,6 +39,9 @@ cpp_defined_first(Hs, Best) :- findall(H, ( member(H, Hs), H = h(_, _, function(
 %% choice per parameter: 4^k + 1 comparisons for k parameters, MEASURED at 1025 for a two-candidate `search' and 1029
 %% for a four-candidate `__uninitialized_allocator_copy_impl' -- 125 of stdalgorithm2's first 135 s, and the whole of
 %% the two-range family's cost (0.92's finding, read there as breadth: it was this)
+%% ... a member template's too, the program's own class's (1.6.196; [temp.func.order]): `s.k(&s)' of `template <class T> int k(T)' beside `k(T *)' took the first declared
+cpp_most_special_member(C, [H|Hs], B) :- ( Hs \== [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C) -> findall(K-F, ( nth0(K, [H|Hs], h(Z, TPs, method(L, Qs, R, M, Ps, V, Bd), Bn, Cv)), F = h(Z, TPs, function(L, Qs, R, M, Ps, V, Bd), Bn, Cv) ), KFs), findall(F, member(_-F, KFs), Fs),
+        ( cpp_most_special_fn(Fs, Fs, F1) -> once(( member(K1-F2, KFs), F2 == F1 )), nth0(K1, [H|Hs], B) ; B = H ) ; B = H ).
 cpp_most_special_fn([H|_], All, H) :- \+ ( member(Y, All), Y \== H, once(cpp_fn_more_special(Y, H)), \+ cpp_fn_more_special(H, Y) ), !.
 cpp_most_special_fn([_|Hs], All, H) :- cpp_most_special_fn(Hs, All, H).
 cpp_fn_more_special(h(_, TPsX, function(_, _, _, _, PsX, _, _), _, _), h(_, TPsY, function(_, _, _, _, PsY, _, _), _, _)) :-
@@ -101,6 +104,10 @@ cpp_all_bound(TPs, Ts, B) :- \+ ( member(tparam(_, P, _), TPs), cpp_names_in(Ts,
 cpp_path_dependent(Path, TPs) :- member(tparam(_, P, _), TPs), cpp_names_in(Path, P), !.
 cpp_signature_holds(F, TPs, Ps, Explicit, As, B) :- cpp_signature_holds(F, TPs, Ps, false, Explicit, As, B).
 cpp_signature_holds(F, TPs, Ps, Var, Explicit, As, B) :- cpp_where(sig(F), cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B)).
+%% TWO ARGUMENTS THAT DEDUCE TWO TYPES FOR ONE PARAMETER ARE NO CALL OF THE TEMPLATE (1.6.196; [temp.deduct.type]/2): `t2(1, 2.5)' over
+%% `template <class T> void t2(T, T)' took the first and converted the second. Of the program's templates, in its code, between two
+%% arithmetic types
+cpp_signature_holds_(F, TPs, Ps, _, [], As, _) :- nb_getval('$cpp_in_lib', no), atom(F), \+ catch('$cpp_lib'(F), _, fail), catch(cpp_rc_deduced(TPs, Ps, As, [], conflict(_, _, _)), _, fail), !, cpp_refuse(0, argument_mismatch).
 cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
     cpp_arity_holds(F, Ps, Var, As),
     ( cpp_bind_explicit(TPs, Explicit, B0) -> true ; cpp_trace(sig_failed(F, explicit)), fail ),          % each step names itself when it FAILS (a refusal says why; a failure said nothing, and looked like no candidate at all)
@@ -205,6 +212,7 @@ cpp_constant_fits(V, From, To) :- ccl_is_integer(From), ccl_const_eval(V, Val), 
     ;   ccl_size_of(To, 8) ).
 cpp_constant_fits(V, From, To) :- ccl_is_float(From), ccl_is_float(To), V = float(F), number(F), abs(F) =< 3.0e38.
 cpp_xvalue_call(call(id(F), _)) :- atom(F), ccl_declared(F, fn(rref(_, _), _, _)).   % `std::forward<T>(x)', `std::move(x)': a call whose DECLARED result is an rvalue reference is an xvalue ([basic.lval])
+cpp_xvalue_call(call(global_fn(F), _)) :- atom(F), ccl_gdeclared(F, fn(rref(_, _), _, _)).   % ... the file's function by a path, beside a local of its name (1.6.211; cpp_lvalue/1)
 %% AN ARITHMETIC ARGUMENT OF ANOTHER ARITHMETIC TYPE IS A CONVERSION, an exact match is not ([over.ics.rank]/3; 0.121): it costs one demerit, the
 %% reference-binding kind, so that of two templates that tie on the class conversions the one that takes the arguments as they are wins.
 %% libc++'s std::variant picks its alternative so (`__overload<int, 0>' and `__overload<double, 1>' called with an int), and the program's
@@ -219,7 +227,8 @@ cpp_scalar_rank(PT, AT) :-
 %% 0.191), one demerit for each qualifier it adds, so the less qualified target is the better one (`f(const T *)' over `f(const volatile T *)'
 %% for an `int *'): libc++'s `any_cast<T>(const any *)' calls `std::any_cast<T>(const_cast<any *>(__any))', which is `any_cast(any *)'; the
 %% two tied, the first declared stood, and the call was itself -- every `std::any_cast' of a value ran until the stack overflowed
-cpp_qualification_conv(PT, AT, K) :- ccl_resolve_type(PT, ptr(_, P)), ccl_resolve_type(AT, ptr(_, A)), cpp_pointee_quals(P, QP), cpp_pointee_quals(A, QA),
+cpp_qualification_conv(PT, AT, K) :- ccl_resolve_type(PT, ptr(_, P)), ccl_resolve_type(AT, RA), ( RA = ptr(_, A) -> true ; RA = arr(_, A) ),   % an array by its first element's pointer (1.6.196): `f(const char *)' was as good as `f(char *)' for a char array
+    cpp_pointee_quals(P, QP), cpp_pointee_quals(A, QA),
     findall(X, ( member(X, [const, volatile]), memberchk(X, QP), \+ memberchk(X, QA) ), Xs), length(Xs, K), K > 0, !.
 cpp_pointee_quals(base(Q, _), Q) :- !.
 cpp_pointee_quals(ptr(Q, _), Q) :- !.
@@ -345,10 +354,13 @@ cpp_tmpl_type_ok(Mode, C, PT1, A) :-
 cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name) :-
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true
-    ;   nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]),
+    ;   nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]),
         (   catch(\+ \+ cpp_instantiate_function_emit(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), E, ( nb_setval('$cpp_making', M0), throw(E) ))   % inside `\+ \+': the instance's items go to the facts, its walk is reclaimed
         ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, F), cpp_dbg_note_targs(Name, TPs, B), cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V)
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, function_not_emitted(Name)) ) ).
+%% ... THE LINE THAT ASKS THE PROGRAM'S INSTANCE FIRST, and the instance whose body asks it (1.6.196), for clang's note `in instantiation of
+%% function template specialization 'f<int>' requested here' under the instance's first word (ir_inst_chain/2)
+cpp_inst_asked(Name, M0) :- ( nb_getval('$cpp_in_lib', no), atom(Name), \+ '$cpp_inst_at'(Name, _, _), nb_current('$cpp_line', L), integer(L), L > 0 -> ( member(P, M0), atom(P), '$cpp_inst_at'(P, _, _) -> true ; P = none ), assertz('$cpp_inst_at'(Name, L, P)) ; true ).
 %% ... and the program's own template's instance is kept with what its Itanium name is made of (1.6.132), for GCC's alias of it
 %% (cpp_own_itanium_fn/2): its template, the parameters' bindings, its result and its parameters as the template writes them
 cpp_fninst_note(Name, F, TPs, B, Ret, Ps, V) :- ( atom(F), \+ catch(cpp_hdr_ns(F, [_|_]), _, fail), \+ catch('$cpp_lib'(F), _, fail) -> assertz('$cpp_fninst'(Name, F, TPs, B, Ret, Ps, V)) ; true ).
@@ -385,6 +397,14 @@ cpp_bind_targs_([tparam(K, P, D)|TPs], Args, Acc, B) :-
     ( K \== type, cpp_class_nttp(K, Acc, A1, A2) -> A = A2 ; A = A1 ),   % a parameter of class type names its template parameter object (0.197), below
     ( K \== type, A = id(N), atom(N), cpp_local(N) -> cpp_refuse(0, template_argument_not_constant(P, A)) ; true ),   % A VALUE ARGUMENT THAT IS A PLAIN LOCAL'S NAME can never fold: refused by name (0.98), where `Box<x>' keyed the instance by its spelling; an unfolded CALL or a class's static stays keyed as it is, since libc++'s `get' by type keys `tuple_element' by `__find_exactly_one_t<...>::value' and folds it later, inside the instance
     cpp_bind_targs_(TPs, Rest, [P-A|Acc], B).
+%% ... an argument that the read found faulty (ccl_targ_const/2), of a parameter of an integral type: a reference's or a pointer's takes an object's name
+cpp_targs_faulty(N, As) :- ( nb_current('$ccl_targ_faults', [_|_]), nb_getval('$cpp_in_lib', no), is_list(As), cpp_class_template(N, TPs, _) -> cpp_targs_faulty_(TPs, N, As) ; true ).
+cpp_targs_faulty_([tparam(K, P, _)|TPs], N, [A|As]) :- \+ cpp_pack_kind(K), !, cpp_targ_faulty(K, P-N, A), cpp_targs_faulty_(TPs, N, As).
+cpp_targs_faulty_(_, _, _).
+cpp_targ_faulty(K, At, A) :- ( nb_current('$ccl_targ_faults', Fs), Fs \== [], K = base(_, _), member(f(E, V), Fs), E == A, catch(cpp_type(K, KT), _, fail), catch(ccl_is_integer(KT), _, fail) -> cpp_targ_faulty_(V, KT, At) ; true ).
+cpp_targ_faulty_(none, _, _) :- !, cpp_refuse(0, targ_not_constant).
+cpp_targ_faulty_(fp(FA), KT, P-N) :- !, ir_type_aka(KT, A), cpp_refuse(0, targ_conversion(FA, A, P, N)).
+cpp_targ_faulty_(V, KT, _) :- ( ccl_resolve_type(KT, RT), ( ccl_is_bool_type(RT) -> true ; catch(ccl_cv_wrapped(RT, V, V1), _, fail), V1 \== V ) -> ir_type_aka(KT, A), cpp_refuse(0, targ_narrowed(V, A)) ; true ).
 %% A TEMPLATE PARAMETER OF CLASS TYPE NAMES A TEMPLATE PARAMETER OBJECT ([temp.param]/8, [temp.arg.nontype]/1; C++20, P1907;
 %% 0.197): a static object of type `const T', T the parameter's type -- DEDUCED by class template argument deduction where the type
 %% is a class template's name, a placeholder (`template <Str S>' over `template <size_t N> struct Str') -- its value the argument
@@ -1068,7 +1088,7 @@ cpp_shadow([_|TPs], B0, B) :- cpp_shadow(TPs, B0, B).
 %% a fold: right, E1 op (E2 op (... op En)); left, ((E1 op E2) op ...) op En; empty: what the standard gives && || and ,
 cpp_fold_right(Op, [], R) :- !, cpp_fold_empty(Op, R).
 cpp_fold_right(_, [E], E) :- !.
-cpp_fold_right(Op, [E|Es], R) :- cpp_fold_right(Op, Es, R1), cpp_fold_op(Op, E, R1, R).
+cpp_fold_right(Op, [E|Es], R) :- cpp_fold_right(Op, Es, R1), cpp_fold_op(Op, E, R1, R).   % the program's `operator,' groups as the fold does (1.6.196, cpp_comma_two/5)
 cpp_fold_left(Op, [], R) :- !, cpp_fold_empty(Op, R).
 cpp_fold_left(Op, [E|Es], R) :- cpp_fold_left_(Op, Es, E, R).
 cpp_fold_left_(_, [], R, R).
@@ -1104,7 +1124,7 @@ cpp_member_instance_of(C, M, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, Name) :
     cpp_mangle_q(C, MName, Qs1, Ps1, Name), cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true
-    ;   cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).
+    ;   nb_getval('$cpp_making', K0), cpp_inst_asked(Name, K0), cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).
 cpp_member_explicit_candidate([TPs-Mem|Cs], C, M, Explicit, TPs1, Mem1, B) :-
     (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, ( cpp_bind_explicit(TPs, Explicit, B0), cpp_bind_defaults(TPs, B0, B),
                 \+ ( member(tparam(_, P, _), TPs), \+ memberchk(P-_, B) ), cpp_constraints_hold(M, TPs, B) ))),
@@ -1145,13 +1165,13 @@ cpp_make_member(Name, C, L, Qs, Ret1, MName, Ps1, V, Body1) :-
 cpp_variadic_member(_-method(_, _, _, _, _, true, _)).
 cpp_try_member(Cands, C, Explicit, As, Name) :-
     cpp_member_holding(Cands, C, Explicit, As, Hs), Hs \== [],
-    cpp_fewest_conversions(Hs, [h(_, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, _)|_]), ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_deleted_body_check(Body, DK, M),   % the fewest conversions, the first declared among equals (the object's constness ordered the list)
+    cpp_fewest_conversions(Hs, Bs), cpp_most_special_member(C, Bs, h(_, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, _)), ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_deleted_body_check(Body, DK, M),   % the fewest conversions, the first declared among equals (the object's constness ordered the list)
     cpp_instance_name(M, TPs, B, MName), cpp_subst(method(L, Qs, Ret, M, Ps, V, Body), B, method(_, Qs1, Ret1, _, Ps1, _, Body1)),
     cpp_mangle_q(C, MName, Qs1, Ps1, Name), cpp_trace(member_holds(C, Name)),   % the member template's instance chosen, with its deduced keys, NAMED BY ITS SUBSTITUTED QUALIFIERS (0.114): the `.rq<fold>' of a constrained member (0.112) folded the raw clause here and the substituted one where the instance is declared, so the call named nothing (ranges::begin over an array, `rangesarray.cpp')
     cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),
     (   cpp_instance_done(Name) -> true
     ;   cpp_making(Name) -> true                                    % in progress: the NAME is all a recursive ask needs
-    ;   cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).   % ITS QUALIFIERS SUBSTITUTED TOO (0.112): handed over raw, ranges::begin's `requires(sizeof(_Tp) >= 0)' was checked with _Tp free at the emission, the member was skipped and its name noted made -- `undeclared' at the call
+    ;   nb_getval('$cpp_making', K0), cpp_inst_asked(Name, K0), cpp_with_fsig(inst(MName, fsig(member, C, M, Ret, Ps, V, Qs1, ta(TPs, B))), cpp_make_member(Name, C, L, Qs1, Ret1, MName, Ps1, V, Body1)) ).   % ITS QUALIFIERS SUBSTITUTED TOO (0.112): handed over raw, ranges::begin's `requires(sizeof(_Tp) >= 0)' was checked with _Tp free at the emission, the member was skipped and its name noted made -- `undeclared' at the call
 %% ... and the instance of a member template of the program's class is kept with what its Itanium name is made of (1.6.171,
 %% cpp_ita_member_instance/10 in cpp_member_itas/0): its class, the template's name, the parameters' bindings, its result and
 %% its parameters as the template writes them, its qualifiers
@@ -1171,7 +1191,7 @@ cpp_member_holding([TPs-method(L, Qs, Ret, M, Ps0, V, Body)|Cs], C, Explicit, As
 cpp_own_mt_sig(C, M, G) :- ( nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C) -> V = M ; V = none ), ( nb_current('$cpp_own_mt', V0) -> true ; V0 = none ), nb_setval('$cpp_own_mt', V),
     ( catch(G, E, ( nb_setval('$cpp_own_mt', V0), throw(E) )) -> nb_setval('$cpp_own_mt', V0) ; nb_setval('$cpp_own_mt', V0), fail ).
 %% ... and one that an argument misfits is noted, for the words of the call that no member takes (1.6.66, cpp_member_tmpl_misfit/3)
-cpp_note_mt_misfit(C, M, W) :- ( W == argument_mismatch, nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C) -> nb_setval('$cpp_mt_misfit', C-M) ; true ).
+cpp_note_mt_misfit(C, M, W) :- ( ( W == argument_mismatch ; W = cannot_deduce(_) ), nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C) -> nb_setval('$cpp_mt_misfit', C-M) ; true ).
 %% A MEMBER TEMPLATE'S REQUIRES-CLAUSE KEPT AMONG ITS QUALIFIERS is part of the candidate (0.112, [temp.constr]): checked
 %% under the deduced bindings, an unmet one is no candidate -- chosen and then skipped at its emission, its name was
 %% noted made and the call named nothing

@@ -247,8 +247,9 @@ ck_decl_fault(I, Ln, W) :- ck_fn_fault_item(I, Ln, W).
 ck_decl_fault(I, Ln, void_array(E)) :- ck_void_fault_item(I, Ln, E).
 ck_decl_fault(declaration(Ln, _, _, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
 ck_decl_fault(typedef(Ln, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
-ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, vla_storage(Sto)) :- ccl_lang(c), \+ ck_library_fn(Name), ck_const_locals(Body, Cs), ck_sub_term(D, Body), compound(D),
-    D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs).
+ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, W) :- ccl_lang(c), \+ ck_library_fn(Name), ck_const_locals(Body, Cs), ck_sub_term(D, Body), compound(D),
+    D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs),
+    ( ck_bound_unnamed(B, Ps, Body, N1) -> W = undeclared_use(N1) ; W = vla_storage(Sto) ).   % (a bound that names nothing has the name's error alone, 1.6.209)
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, Sto, _, Vs), integer(Ln), \+ memberchk(Sto, [extern, typedef]),
     member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), B == none.   % one with an initializer has its items' bound here already (1.6.131)
 %% ... A FLOATING VALUE FOR A POINTER (1.6.191; C17 6.5.16.1/1, 6.7.9/11): C's `char *p = 0.5;' at file scope and in a block is clang's
@@ -266,14 +267,17 @@ ck_fn_fault_item(typedef(Ln, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), c
 ck_fn_fault_type(N, arr(_, E), W) :- !, ( compound(E), E = fn(_, _, _) -> catch(ir_type_text(E, A), _, fail), atom(A), W = fn_array(N, A) ; ck_fn_fault_type(N, E, W) ).
 ck_fn_fault_type(N, ptr(_, X), W) :- !, ck_fn_fault_type(N, X, W).
 ck_fn_fault_type(_, fn(R, _, _), W) :- ck_ret_array(R, W).
+ck_ret_array(R, fn_ret_fn(A)) :- compound(R), catch(ccl_resolve_type(R, fn(_, _, _)), _, fail), !, catch(ir_type_aka(R, A), _, fail), atom(A).   % a function that returns a function (1.6.196)
 ck_ret_array(R, fn_ret_array(A)) :- compound(R), catch(ccl_resolve_type(R, arr(_, _)), _, fail), catch(ir_type_text(R, A), _, fail), atom(A).
 ck_decl_fail(neg_array(N)) :- ck_fail(neg_array, N, N).
 ck_decl_fail(fn_array(N, A)) :- ck_fail(fn_array(A), N, N).
 ck_decl_fail(fn_ret_array(A)) :- ck_fail(fn_ret_array, A, A).
-ck_decl_fail(void_array(E)) :- ( catch(ir_type_aka(E, A), _, fail), atom(A) -> true ; A = void ), nb_setval('$ck_void_elem', A), ck_fail(void_array, void, void).
+ck_decl_fail(fn_ret_fn(A)) :- ck_fail(fn_ret_fn, A, A).
+ck_decl_fail(void_array(E)) :- ( catch(ir_type_aka(E, A), _, fail), atom(A) -> true ; A = void ), ck_fail(void_array, A, A).
 ck_decl_fail(unsized_local(N)) :- ck_fail(unsized_local, N, N).
 ck_decl_fail(vla_file(K)) :- ck_fail(vla_file(K), K, K).
 ck_decl_fail(vla_storage(Sto)) :- ck_fail(vla_storage(Sto), Sto, Sto).
+ck_decl_fail(undeclared_use(N)) :- nb_getval('$ck_fn', F), nb_getval('$ck_line', L), E = error(not_lowered(undeclared_use(N)), where(F, line(L))), nb_getval('$ir_fail_file', P), ( ir_rc_on, nb_getval('$ir_pend', Es), ir_rc_ut_read(E, P, Es) -> true ; throw(E) ).   % (none that the read said there)
 ck_decl_fail(float_ptr(A, B)) :- nb_getval('$ck_fn', F), nb_getval('$ck_line', L), throw(error(not_lowered(site_conversion(initializing, A, B, none)), where(F, line(L)))).
 %% AN ARRAY OF NO CONSTANT BOUND WHERE C TAKES NONE (1.6.90; C17 6.7.6.2/2): a file's object or typedef, `variable length array
 %% declaration not allowed at file scope' (K = vla), a pointer to one or another type that one modifies, `variably modified type
@@ -286,7 +290,7 @@ ck_vla_kind(T, Cs, vm) :- compound(T), ( T = ptr(_, X) ; T = arr(_, X) ; T = fn(
 ck_vla_inner(arr(B, E), Cs) :- !, ( ck_vla_bound(B, Cs) -> true ; ck_vla_inner(E, Cs) ).
 ck_vla_inner(ptr(_, X), Cs) :- ck_vla_inner(X, Cs).
 ck_vla_bound(B, Cs) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), ck_runtime_term(B, Cs), !.
-ck_runtime_term(id(N), Cs) :- !, atom(N), \+ memberchk(N, Cs), \+ ccl_enum_value(N, _), \+ catch(ccl_named_constant(N, _), _, fail), \+ ( nb_current('$ccl_consts', K), memberchk(N-fconst(_), K) ).
+ck_runtime_term(id(N), Cs) :- !, atom(N), \+ memberchk(N, Cs), \+ ccl_enum_value(N, _), \+ catch(ccl_named_constant(N, _), _, fail), \+ ccl_consts_float(N, _).
 ck_runtime_term(call(id(F), As), _) :- atom(F), ( catch(ccl_bit_builtin(F, _), _, fail) ; catch(ccl_bit_builtin2(F, _, _), _, fail) ), catch(ccl_const_eval(call(id(F), As), _), _, fail), !, fail.   % a bit count that folds, as clang folds it, is no run time (1.6.92); a count of zero, undefined, folds not
 ck_runtime_term(call(_, _), _) :- !.
 ck_runtime_term(sizeof_type(T), _) :- !, catch(ccl_c_vla_type(T), _, fail).   % sizeof of a variable length array's type is the run time's (1.6.185, ccl_c_vla_type/1)
@@ -301,7 +305,7 @@ ck_void_fault_item(function(Ln, _, _, Name, Ps, _, Body), L, E) :- !, \+ ck_libr
 ck_void_fault_item(declaration(Ln, _, Ty, Vs), Ln, E) :- ( member(var(_, T, _), Vs), ck_void_arr(T, E) ; ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E) ), !.
 ck_void_fault_item(typedef(Ln, Vs), Ln, E) :- member(var(_, T, _), Vs), ck_void_arr(T, E), !.
 ck_void_fault_item(declare(Ln, Ty), Ln, E) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E), !.
-ck_void_arr(arr(_, E), V) :- !, ( catch(ccl_resolve_type(E, base(_, [void])), _, fail) -> V = E ; ck_void_arr(E, V) ).   % the element's type as written, `'V' (aka 'void')'
+ck_void_arr(arr(_, E), V) :- !, ( catch(ccl_resolve_type(E, base(_, [void])), _, fail) -> V = E ; catch(ccl_resolve_type(E, arr(none, _)), _, fail) -> V = E ; ck_void_arr(E, V) ).   % the element's type as written, `'V' (aka 'void')'
 ck_void_arr(ptr(_, X), V) :- ck_void_arr(X, V).
 ck_neg_bound(arr(B, E)) :- !, ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; ck_neg_bound(E) ).   % the declarator's own types, no record's members
 ck_neg_bound(ptr(_, X)) :- ck_neg_bound(X).
@@ -362,7 +366,7 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     ck_walk_body(Body1, St0, St1),
     (   St1 == dead -> ck_return_type_inferred(Name, Ret, L, Body1)
     ;   NR == yes -> ck_body_end_line(L, Body1, EL), nb_setval('$ck_line', EL), ck_display_name(Name, DN), ck_fail(noreturn_returns, DN, function_end(L))
-    ;   ck_return_type_warn(Name, Ret, L), nb_setval('$ck_ret_class', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1r, function_end) ),
+    ;   ( catch(ir_cfg_ends(Body1), _, fail) -> true ; ck_return_type_warn(Name, Ret, L) ), nb_setval('$ck_ret_class', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_complete_owners(Os, function_end), ck_leaks_all(St1r, function_end) ),
     ck_released_done(Name),
     ccl_scope_pop.
 %% C'S NON-VOID FUNCTION WHOSE END A PATH REACHES (1.6.105; C17 6.9.1/12, undefined where the caller uses the value; clang's CFG
@@ -427,7 +431,7 @@ ck_form_errors(_, L, Ps, Body) :-
     findall(Ln-register_addr, ( ccl_lang(c), ck_register_addr(Body, [], Ln) ), E6),
     findall(Ln-bypass(K), ck_goto_bypass(Body, Ln, K), E70), sort(E70, E7),   % a jump into an initialization's or a cleanup's scope (1.6.79)
     ( ir_rc_on -> ck_undeclared_labels(Body, Us8), findall(Ln-undeclared_label(N), ( append(Pre, [Ln-N|_], Us8), \+ memberchk(_-N, Pre) ), E8) ; E8 = [] ),   % each label that the function does not have, where the build goes on (1.6.196)
-    findall(Ln-W9, ck_linkage_clash(Body, Ln, W9), E90), sort(E90, E9),
+    findall(Ln-W9, ( ck_linkage_clash(Body, Ln, W9) ; ck_param_extern(PTs, L, Body, Ln, W9) ), E90), sort(E90, E9),
     append([E0, E1, E2, E3, E4, E5, E6, E7, E8, E9], Es), Es \== [], !, keysort(Es, Ss), nb_getval('$ck_fn', Fn), ck_faults(ck_form_fail, Ss, Fn).
 ck_form_errors(_, _, _, _).
 ck_form_fail(redef(N)) :- ck_fail(redefinition, N, N).
@@ -442,6 +446,7 @@ ck_form_fail(label_twice(N)) :- ck_fail(label_twice, N, N).
 ck_form_fail(linkage(K, N, L0)) :- memberchk(K-[New, Old, Kd], [non_extern-['non-extern', extern, declaration], extern-[extern, 'non-extern', definition], static-[static, 'non-static', declaration], non_static-['non-static', static, definition]]), nb_getval('$ck_line', L), ( nb_current('$ccl_src_file', F) -> true ; F = none ),
     atomic_list_concat([New, ' declaration of \'', N, '\' follows ', Old, ' declaration'], M), nb_setval('$ir_fail_note', prev_at(Kd, here(none, L0))), throw(error(refusal(M, here(F, L)), linkage)).
 ck_form_fail(linkage_type(N, A, B, L0)) :- nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), nb_setval('$ir_fail_note', prev_at(declaration, here(none, L0))), throw(error(not_lowered(redef_type(redefinition, N, A, B)), where(Fn, line(L)))).
+ck_form_fail(param_extern(N, A, B, L0)) :- nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), nb_setval('$ir_fail_note', prev_at(definition, here(none, L0))), throw(error(not_lowered(redef_type(redeclaration, N, A, B)), where(Fn, line(L)))).
 ck_form_fail(extern_init) :- ck_fail(extern_init, extern, extern).
 ck_form_fail(undeclared_label(N)) :- ck_fail(undeclared_label, N, goto(N)).
 ck_form_fail(register_addr) :- ck_fail(register_addr, register, register).
@@ -454,6 +459,9 @@ ck_linkage_clash(Body, Ln, W) :- ck_sub_term(B, Body), nonvar(B), B = block(Is),
     once(( member(declaration(Ln, S1, _, Vs1), R), member(var(N1, T1, _), Vs1), N1 == N, \+ ( compound(T1), functor(T1, fn, 3) ) )), integer(Ln),
     ( S0 == extern, S1 == static -> K = static ; S0 == extern, S1 \== extern -> K = non_extern ; S0 == static, S1 == extern -> K = non_static ; S0 \== extern, S1 == extern, S0 \== typedef -> K = extern ),
     ( I0 == none, K \== static, K \== non_static, \+ ccl_redef_obj_compat(T0, T1) -> ccl_redef_words(T1, A), ccl_redef_words(T0, B0), W = linkage_type(N, A, B0, L0) ; W = linkage(K, N, L0) ).
+%% ... and an extern declaration of a parameter's name in the body's own block, C's (1.6.196; C17 6.2.1/4)
+ck_param_extern(PTs, L0, block(Is), Ln, W) :- ccl_lang(c), PTs \== [], member(declaration(Ln, extern, _, Vs), Is), integer(Ln), member(var(N, T, _), Vs), atom(N), \+ ( compound(T), functor(T, fn, 3) ), member(N-T0, PTs), !,
+    ( ccl_redef_obj_compat(T0, T) -> W = linkage(extern, N, L0) ; ccl_redef_words(T, A), ccl_redef_words(T0, B), W = param_extern(N, A, B, L0) ).
 %% A JUMP INTO THE SCOPE OF A C++ INITIALIZATION OR OF A CLEANUP, BY THE SCOPES (1.6.79; [stmt.dcl]/3, GCC's cleanup; clang's
 %% JumpScopeChecker): the walk's own rule (ck_jump_bypass/3) compares the state that falls through to the label with the
 %% goto's, and where the code before the label is dead there is none -- `goto in; int a = 4; in:' in C++ built. A goto, and
@@ -1032,6 +1040,9 @@ ck_null(long(0)).
 ck_null(uint(0)).
 ck_null(ulong(0)).
 ck_null(ccast(_, _, E)) :- ck_null(E).
+ck_null(E) :- ccl_lang(c), ck_null_ice(E), catch(( ccl_const_eval(E, V), \+ ccl_nonice(E) ), _, fail), V == 0, !.   % C's integer constant expression of value 0 (1.6.196, 6.3.2.3/3): `int *p = 1 - 1;' in a function was `plain pointer not consumed', new memory
+%% ... the forms that a constant expression takes, an enumerator's name among them (ccl_const_eval/2 asks the locals first)
+ck_null_ice(E) :- nonvar(E), ( E = id(N) -> atom(N) ; functor(E, F, _), memberchk(F, [chr, bin, neg, pos, not, bitnot, cond]) ).
 ck_minus_one(cast(T, X)) :- ( X == neg(int(1)) ; X == int(-1) ; X == neg(long(1)) ), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !.   % a pointer type's `(T)-1' (1.6.97, ck_null_test/3)
 %% C++ (M6): the check sees a reference as the pointer it is -- a parameter a
 %% borrow, a local bound to an lvalue a borrow of its address (an anchor, an
@@ -3540,6 +3551,10 @@ ck_plain_value(St, cond(_, A, B), How) :- ck_plain_arm(St, A, HA), ck_plain_arm(
 %% the left operand alone for the pointer
 ck_int_plus_ptr(A, B) :- \+ ck_addr_operand(A), ck_addr_operand(B).
 ck_undeclared_name(N) :- \+ ck_local_type(N, _), \+ catch(ccl_declared(N, _), _, fail), \+ ccl_enum_value(N, _).   % (1.6.85, ck_plain_value/3)
+%% ... in an array's bound, before the function's walk: a name that is no parameter's and no declaration's of the body either (1.6.209; 1.6.208 asked the
+%% read's scope, which has none of them any more, and `static int a[n];' over a local n was built)
+ck_bound_unnamed(B, Ps, Body, N) :- ccl_named_in(X, B), X = id(N), atom(N), ck_undeclared_name(N), \+ catch(ccl_typedef_of(N, _), _, fail), \+ sub_atom(N, 0, _, _, '__'), \+ ( member(P, Ps), arg(2, P, N0), N0 == N ),
+    \+ ( ck_sub_term(V, Body), compound(V), V = var(N1, _, _), N1 == N ), !.
 ck_plain_arm(_, E, null) :- ( ck_null(E) ; ck_static_value(E) ), !.   % a conditional's arm (1.6.98, ck_plain_value/3)
 ck_plain_arm(St, E, How) :- ck_plain_value(St, E, How).
 %% ... no null pointer constant, `0' or C's NULL, `(void *)0', which clang takes and the check follows as before 1.6.86 (mended after
