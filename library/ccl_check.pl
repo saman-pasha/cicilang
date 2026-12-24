@@ -4163,7 +4163,7 @@ ck_c_bound_text(_, '').
 %% where its term was printed; an array or a function under one takes the parentheses, `int (*)[2]'
 ck_c_ptr_glyph(ptr(Q, T), Q, T, '*').
 ck_c_ptr_glyph(block(Q, T), Q, T, '^').
-ck_c_ptr_decl(D) :- ( sub_atom(D, 0, 1, _, '*') -> true ; sub_atom(D, 0, 1, _, '^') ).
+ck_c_ptr_decl(D) :- sub_atom(D, 0, 1, _, G), memberchk(G, ['*', '^', '&']).   % ... and C++'s reference, `int (&)(long)' (1.6.214): it was `int &(long)'
 %% a function type's parameters: `void' where it has none and a prototype, nothing where it has none and no prototype
 %% (`int (*)()'), `...' after the last where it is variadic
 ck_c_params_text([], V, T) :- !, ( ck_c_noproto(V) -> T = '' ; ck_c_variadic(V) -> T = '...' ; ccl_lang(cpp) -> T = '' ; T = void ).   % C++'s `int ()', as clang++ spells it (1.6.24)

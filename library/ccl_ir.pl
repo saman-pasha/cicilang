@@ -3522,6 +3522,7 @@ ir_new(T, _, _) :- ir_fail(new_with_constructor(T)).
 %% a value as a condition (i1)
 ir_cond(E, C) :- \+ nb_current('$ir_xroot', in), !, ir_ca_root(ir_cond_x(E, C)).   % a condition is a full expression (1.6.112)
 ir_cond(E, C) :- ir_cond_x(E, C).
+ir_cond_x(id(N), _) :- ccl_lang(cpp), atom(N), catch(cpp_set_bare(N, W), _, fail), !, ir_fail(W).   % an overload set's name (1.6.214)
 ir_cond_x(E, _) :- catch(ir_int_bool_warn(E), _, fail), fail.   % a shift's and a conditional's literals as a truth value (1.6.168), C++'s too (1.6.196)
 ir_cond_x(E, _) :- ir_lit_bool_warn(E), fail.
 ir_cond_x(E, C) :- nb_current('$ir_xcols', on), !, ir_xenter(E, S), ( ir_cond_(E, C) -> ir_xleave(S) ; ir_xleave(S), fail ).   % -g: as ir_expr/4 (0.242)
@@ -3934,7 +3935,7 @@ ir_expr_(id(N), V, T, LL) :- !,
     ir_ref_slot(Addr0, T00, Addr, T0),
     ccl_resolve_type(T0, T1),
     (   T1 = arr(_, E) -> V = Addr, T = ptr([], E), LL = ptr
-    ;   T1 = fn(_, FPs, _) -> ir_unavailable_call(id(N)), ir_enif_value(N, FPs), V = Addr, T = ptr([], T0), LL = ptr   % a function's name: one marked unavailable refused here too (1.6.25)
+    ;   T1 = fn(_, FPs, _) -> ( ccl_lang(cpp), catch(cpp_set_bare(N, W), _, fail) -> ir_fail(W) ; true ), ir_unavailable_call(id(N)), ir_enif_value(N, FPs), V = Addr, T = ptr([], T0), LL = ptr   % a function's name: one marked unavailable refused here too (1.6.25)
     ;   ir_type(T1, LL), ir_seg_ptr(T1, Addr, A1), ir_fresh(V), ir_load_op(T1, Ld), ir_ins([V, Ld, LL, ', ', A1]), ir_hold(V, T1, LL, Addr, obj), T = T1 ).   % a volatile one's load volatile (0.201, ir_volatile_q/1)
 %% THE FLOATING CONSTANTS' BUILTINS, which glibc's <math.h> writes INFINITY, NAN, HUGE_VAL and HUGE_VALF on (0.101):
 %% `__builtin_inf()', `__builtin_inff()', `__builtin_nan("")', `__builtin_nanf("")', `__builtin_huge_val()', `__builtin_huge_valf()'
@@ -4121,6 +4122,7 @@ ir_expr_(not(E), V, T, LL) :- !, ir_scalar_expr(unary, E), ir_cond(E, C), ir_fre
 ir_expr_(addr(deref(E)), V, T, LL) :- ccl_lang(c), ir_inc_pointee(E, _), !, ir_expr(E, V, T, LL).   % `&*p' is p, whose record no use wants whole (1.6.196; C17 6.5.3.2/3)
 ir_expr_(addr(member(E, N)), _, _, _) :- ir_ext_swizzle(E, N, _, _), !, ir_fail(address_of_vector_element).   % `&v.y' of an ext vector, clang's words (1.6.165)
 ir_expr_(addr(M), _, _, _) :- \+ nb_current('$ir_packed_quiet', yes), ir_packed_addr(M, N, Tag, _), ir_warn(packed_addr(N, Tag)), fail.
+ir_expr_(addr(id(N)), _, _, _) :- ccl_lang(cpp), atom(N), catch(cpp_set_bare(N, W), _, fail), !, ir_fail(W).   % `p != &g' over an overload set (1.6.214)
 ir_expr_(addr(E), Addr, ptr([], T), ptr) :- !, ( nb_current('$ir_in_addr', E0) -> true ; E0 = none ), nb_setval('$ir_in_addr', E), ir_lval(E, Slot, T, _), nb_setval('$ir_in_addr', E0), ir_slot_addr(Slot, Addr).   % the place whose address is taken, for an index one past the end (1.6.105, ir_index_warn/2)
 ir_expr_(deref(E), _, _, _) :- ir_null_deref_warn(E), fail.
 ir_expr_(deref(E), V, T, LL) :- !, ir_lval(deref(E), Slot, T, LT), ir_load_slot(Slot, T, LT, V), ir_value_ll(LT, LL).

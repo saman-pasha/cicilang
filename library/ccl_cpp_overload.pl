@@ -675,6 +675,9 @@ cpp_null_to_pointer(PT, A) :- cpp_null_constant(A), ccl_unref(PT, PT1), ccl_reso
 cpp_param_ref(T0, T) :- ( catch(cpp_type(T0, T1), _, fail) -> true ; T1 = T0 ), cpp_param_ref_(T1, T).
 cpp_param_ref_(T0, T) :- \+ ( T0 = ref(_, _) ; T0 = rref(_, _) ), ccl_resolve_type(T0, R), ( R = ref(_, _) ; R = rref(_, _) ), !, T = R.
 cpp_param_ref_(T, T).
+%% AN OVERLOAD SET'S NAME FITS A POINTER'S OR A REFERENCE'S FUNCTION TYPE THAT ONE OF ITS FUNCTIONS HAS, AND NO OTHER SCALAR ([over.over]/1, [over.best.ics];
+%% 1.6.214): `s(g)' of `int s(int (&)(long))' was refused by the first function's type, and `f(g)' of `int f(int (*)(char))', which none has, was built
+cpp_arg_fit_(PT, A, S) :- compound(A), nb_getval('$cpp_in_lib', no), cpp_fn_set_src(A), ccl_unref(PT, PT1), \+ cpp_class_of_type(PT1, _), !, ( cpp_set_takes(A, PT) -> S = 3 ; S = 0 ).
 cpp_arg_fit_(PT, A, 0) :- cpp_category_mismatch(PT, A), !.                                    % an rvalue reference binds no lvalue, a plain one no rvalue
 cpp_arg_fit_(PT, A, 0) :- nb_getval('$cpp_in_lib', no), ( catch(cpp_rvalue_lref_pair(PT, A), _, fail) ; catch(cpp_lvalue_lref_pair(PT, A), _, fail) ), !.   % ... a non-const lvalue reference no rvalue, and an lvalue reference no lvalue of another type or of more qualifiers (1.6.51): `f(a)' over a `const int a' took `f(int &)' before `f(long)', and `f(0)' `f(int *&)'
 cpp_arg_fit_(PT, A, S) :- cpp_fn_template_ref(A, F), !, ( cpp_fn_target(PT, FnT), cpp_target_deduces(F, FnT) -> S = 3 ; S = 0 ).   % a template's name: exact where the parameter's target type deduces it, no fit otherwise
@@ -1090,6 +1093,7 @@ cpp_cand_bad([P|Ps], [A|As], I, Mode, C, K, T, F) :- cpp_param_type_of(P, PT0), 
     ;   I1 is I + 1, cpp_cand_bad(Ps, As, I1, Mode, C, K, T, F) ).
 cpp_cand_words(known(A, B, Fix), O, T) :- !, atomic_list_concat(['no known conversion from ''', A, ''' to ''', B, ''' for ', O, ' argument', Fix], T).
 cpp_cand_words(incomplete(A, B, Fix), O, T) :- !, atomic_list_concat(['cannot convert argument of incomplete type ''', A, ''' to ''', B, ''' for ', O, ' argument', Fix], T).
+cpp_cand_words(set(F, B), O, T) :- !, atomic_list_concat(['no overload of ''', F, ''' matching ''', B, ''' for ', O, ' argument'], T).
 cpp_cand_words(lvalue, O, T) :- atomic_list_concat(['expects an lvalue for ', O, ' argument'], T).
 cpp_cand_words(list(B), _, T) :- atomic_list_concat(['cannot convert initializer list argument to ''', B, ''''], T).
 cpp_cand_words(rvalue, O, T) :- atomic_list_concat(['expects an rvalue for ', O, ' argument'], T).
@@ -1099,6 +1103,7 @@ cpp_cand_words(baseo(A, B), O, T) :- atomic_list_concat(['cannot bind base class
 cpp_cand_arg(_, _, PT, init([item([], X)]), known(AS, BS, ''), 9) :- X \= init(_), ccl_unref(PT, B), catch(ccl_resolve_type(B, RB), _, fail), cpp_enum_place(RB, EA), cpp_arg_type(X, XT0), XT0 \== unknown, ccl_unref(XT0, XT), ccl_resolve_type(XT, RX), cpp_enum_misfit(X, RX, EA, XT, XT1), !, ir_type_aka(XT1, AS), ir_type_aka(B, BS).   % `f({5})' of an enumeration's parameter, a copy (1.6.196)
 cpp_cand_arg(_, _, PT, init(Items), list(BS), 9) :- catch(cpp_param_ref(PT, RT), _, fail), ccl_unref(RT, B), cpp_class_of_type(B, C), atom(C), \+ cpp_lib_class(C), \+ cpp_aggregate_class(C), \+ ( member(item(D, V), Items), ( D \== [] ; V = init(_) ) ), findall(V, member(item(_, V), Items), Vs), Vs \== [],
     cpp_ctor_none(call, C, Vs), !, ir_type_aka(B, BS).   % ... for a class that no constructor of makes of the items
+cpp_cand_arg(_, _, PT, A, set(F, BS), 9) :- compound(A), nb_getval('$cpp_in_lib', no), cpp_fn_set_src(A), !, \+ cpp_set_takes(A, PT), ( A = addr(A1) -> true ; A1 = A ), ( A1 = id(F) -> true ; A1 = scoped(_, F) ), ccl_unref(PT, PT1), ( cpp_class_of_type(PT1, _) -> ir_type_aka(PT1, BS) ; ir_type_aka(PT, BS) ).
 cpp_cand_arg(_, _, _, A, _, _) :- A = init(_), !, fail.   % a braced list is not judged here
 cpp_cand_arg(Mode, _, PT, A, W, F) :- cpp_arg_words(A, AS), ( cpp_string_literal(A, AT) -> true ; cpp_arg_type(A, AT0), ccl_unref(AT0, AT) ), ( ( cpp_arg_lvalue(A) ; cpp_string_literal(A, _) ) -> Cat = lvalue ; Cat = rvalue ),
     ccl_unref(PT, B), catch(once(ccl_resolve_type(PT, RP)), _, fail), catch(once(ccl_resolve_type(B, RB)), _, fail), ( cpp_rec_tag(B, PC) -> true ; PC = none ), ( cpp_rec_tag(AT, AC) -> true ; AC = none ),
@@ -1123,7 +1128,7 @@ cpp_scalar_value_misfit(PT, _, _, A, _) :- catch(cpp_type_misfit_pair(PT, A), _,
 cpp_scalar_value_misfit(_, _, RB, A, _) :- cpp_string_literal(A, arr(_, E0)), !, RB = ptr(_, BP0), catch(( ccl_resolve_type(BP0, BP), ccl_resolve_type(E0, E), ccl_strip_quals(BP, BU), ccl_strip_quals(E, EU) ), _, fail),
     \+ cpp_same_type(BU, EU), \+ ( ccl_void_typed(BU), cpp_type_const(BP0) ).
 cpp_scalar_value_misfit(_, _, RB, _, AT) :- RB = ptr(_, BP0), catch(( ccl_resolve_type(AT, RA), ( RA = ptr(_, AP0) ; RA = arr(_, AP0) ), ccl_resolve_type(BP0, BP), ccl_resolve_type(AP0, AP) ), _, fail), cpp_pointee_depth(BP, N), cpp_pointee_depth(AP, K), N \== K, \+ ccl_void_typed(BP), !.
-cpp_scalar_value_misfit(_, _, RB, _, AT) :- catch(ccl_resolve_type(AT, RA), _, fail), cpp_scoped_enum_value(RA), ( cpp_scoped_enum_value(RB) -> RA \== RB ; true ).
+cpp_scalar_value_misfit(_, _, RB, _, AT) :- catch(ccl_resolve_type(AT, RA), _, fail), cpp_scoped_enum_value(RA), ( cpp_scoped_enum_value(RB) -> ccl_strip_quals(RA, RA1), ccl_strip_quals(RB, RB1), RA1 \== RB1 ; true ).   % a const object's value is of its type (1.6.214): `id(a)' over `const Col a' was refused
 cpp_pointee_depth(T, N) :- ( catch(ccl_resolve_type(T, ptr(_, P)), _, fail) -> cpp_pointee_depth(P, K), N is K + 1 ; N = 0 ).
 %% a pointer to void or to a class that is declared only
 cpp_cand_incomplete(A) :- catch(( cpp_arg_type(A, AT), ccl_unref(AT, AU), ccl_resolve_type(AU, ptr(_, P0)), ccl_resolve_type(P0, P) ), _, fail), ( ccl_void_typed(P) -> true ; cpp_rec_tag(P, C), \+ catch(cpp_class_l(C, _), _, fail), \+ ( catch(ccl_tag(C, Ms), _, fail), Ms \== none ) ).
@@ -1163,7 +1168,10 @@ cpp_ctor_none(Mode, C, As) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_
     \+ ( member(Cd, Cands), \+ catch(cpp_cand_verdict(Cd, 1, Mode, C, As, _, _), _, fail) ).
 %% a function's overloads by its name, each at its line ('$cpp_fn_at'/4, the program's file), and a class's member functions of a name
 cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L), 'candidate function', Ps, V, fn), cpp_fn_cand(F, L, Ps, V), Cs), Cs \== [] -> cpp_cand_notes(call, none, Cs, As, Ns) ; Ns = [] ).
-cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), member(K-(L-Ps-V), Ks), \+ ( member(K-(L2-_-_), Ks), L2 > L ).
+cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), ( nb_current('$cpp_line', At), integer(At), At > 0 -> true ; At = none ), member(K-(L-Ps-V), Ks), \+ ( member(K-(L2-_-_), Ks), cpp_cand_later(At, L, L2) ).
+%% ... at the last of its declarations that stands before the error (1.6.214): the definition after it was named
+cpp_cand_later(At, L, L2) :- integer(At), ( L > At, L2 =< At ; L =< At, L2 =< At, L2 > L ; L > At, L2 > L ), !.
+cpp_cand_later(none, L, L2) :- L2 > L.
 cpp_member_notes(C, M, As, Ns) :- ( nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), findall(cand(in(C, L), 'candidate function', Ps, V, fn), ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, _, _, M, Ps, V0, _), Ms), integer(L), L > 0, ( ( V0 == true ; nonvar(V0), V0 = q(true, _) ) -> V = true ; V = false ) ), Cs), Cs \== []
     -> cpp_cand_notes(call, C, Cs, As, Ns) ; Ns = [] ).
 %% THE OVERLOADS OF A CALL THAT NONE IS BETTER THAN, IN CLANG++'S WORDS (1.6.196; [over.match.best]/2; clang's BestViableFunction and

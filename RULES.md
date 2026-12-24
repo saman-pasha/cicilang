@@ -9893,6 +9893,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   global_init(id(gv))`; a run of scalar items fills one element's members in order -- a record whose members are
   scalars, a union's first --, and a braced item or a value of the record is one element.
   `test/cpp/run/elidedglobals.cpp`. (1.6.91)
+- A FUNCTION'S OR AN ARRAY'S NAME IS A POINTER WHERE A LIST ELIDES BRACES (1.6.214; C17 6.3.2.1/3 and /4,
+  [conv.array], [conv.func]; `ccl_decayed_item/2`, `ccl_record_elided/2`), in C and in C++: `struct F s[] = {g, 1, g,
+  2};` over a function g and `struct P r[2] = {b, 1, b, 2};` over a `char b[4]` were refused, `initializing 'struct F'
+  with an expression of incompatible type 'int (*)(int)'`, and `char *q[][2] = {b, b, b, b};` had 4 rows for 2. An
+  array of the very elements is the member's value, a copy's. Fixtures `elidefn1.c`, `elidefn2.cpp`, `elidefn3.cpp`.
+  (1.6.214)
 - C++: A CLASS'S VALUE THAT NO CONVERSION MAKES A VALUE OF THE PLAIN RECORD MEMBER IS ELIDED INTO IT (1.6.156;
   [dcl.init.aggr]/16: an item that no implicit conversion makes the member's type, of an aggregate member, begins the
   member's own items; the clause of `ccl_record_elided/2` over `cpp_conv_op/5`): `O o = { X(), 2 };` over `struct O { I
@@ -11067,6 +11073,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   T s = m();` of a `T &&m()`, an array's element, a comma that ends in one, a conditional of two, a conditional of an
   lvalue and an xvalue, an element of an xvalue's array and a call through a pointer to a function took the object's
   bytes, no constructor run, and both were destroyed, with no word. Fixtures `xvalue1.cpp` to `xvalue7.cpp`. (1.6.214)
+- A CONDITIONAL OR A COMMA OF std::move IS AN XVALUE TOO (1.6.214; [expr.cond]/4, [expr.comma]/1; `cpp_moved_cast/2`):
+  `Tr d = c ? std::move(a) : std::move(b);` was the safe part's `move of a non-owner`, and a `const Tr &r` bound to
+  one had a copy. A class that holds owners keeps the language's own move. AN ITEM THAT A CONSTRUCTOR TAKES GOES
+  THROUGH THE CALL'S ARGUMENTS PASS (`cpp_member_from/6`): `Pr p{std::move(c), 2};` over a `Tr(Tr &&)` was handed the
+  object by its value. A RETURNED CONDITIONAL COPIES THE LOCAL THAT IT NAMES ([class.copy.elision]/3: the operand is
+  no id-expression; `cpp_ret_arm/2`): `return c ? a : b;` moved from it, with no word. AN IMPLICIT ASSIGNMENT DESTROYS
+  THE VALUE OF THE CALL THAT IT TAKES ([class.temporary]/4): `r = mk();` over a class whose members destroy never did.
+  Fixtures `movecond1.cpp` to `movecond3.cpp`, `moveitem1.cpp` to `moveitem3.cpp`, `moveown1.cpp`, `retcond1.cpp`,
+  `retcond2.cpp`, `asgtemp1.cpp`, `trcount1.cpp`. (1.6.214)
 - A BRACED LIST FOR A REFERENCE TO A RECORD MAKES AN OBJECT OF ITS OWN (1.6.214; [dcl.init.list]/3.9, /3.10,
   [class.temporary]/6; `cpp_static_ref/5`): `const T &r{x};` at file scope over `T(int)` was `not lowered yet:
   global_init(id(x))`; a local `const A &l{x};` over an aggregate class read what stood in its members' bytes, with no
@@ -12929,6 +12944,17 @@ is in `test/cpp/run/`.
   alike: a class's static member and a namespace's function of the name stay theirs, and a closure's capture of the
   local stands beside `::k`. The driver gate's twenty-four bodies against clang++ 23; `test/cpp/run/castcalls.cpp` holds
   the counts, the defaults and the ellipses that C++ takes. (0.302, 1.6.26, 1.6.27, 1.6.28, 1.6.34)
+- A CALL THROUGH A POINTER OR A REFERENCE TO A FUNCTION OF ARGUMENTS THAT ITS PARAMETERS DO NOT TAKE (1.6.214;
+  [expr.call]/7, [dcl.init]; the second clause of `cpp_callee_count_wrong/3`, `cpp_callee_misfit/3`): `f("x")` of a
+  `double (*f)(int)`, `v(lp, "x")` of a `void (*v)(int *, const char *)` over a `long *`, `r(3)` of a `void (&r)(int
+  &)`, `h.f(k)` and `(*vv)(p)` were built, with no word, the argument's bits the parameter's; they are clang++'s
+  words, a parameter of a class with its candidates' notes, in a template's instance at the body's line. A local, a
+  global, a member by `.`, `->` and its bare name, an array's element and any callee expression. Fixtures
+  `callptr1.cpp` to `callptr5.cpp`. (1.6.214)
+- A CLASS'S STATIC POINTER OR REFERENCE TO A FUNCTION CALLED BY ITS BARE NAME (1.6.214; [class.static]/3; a clause of
+  `cpp_call/4`): `sb(p)` in a member function, in a static one, in a derived class's and in a nested class's was `use
+  of undeclared identifier 'sb'`, and so was a data member that is a reference to a function, in a lambda too.
+  Fixtures `memfnptr1.cpp` to `memfnptr4.cpp`. (1.6.214)
 - A REFERENCE'S INITIALIZER IS JUDGED AS A CALL'S ARGUMENT IS, A LOCAL'S AND A NAMESPACE'S (1.6.132; [dcl.init.ref]/5;
   `cpp_ref_init_check/2` in `cpp_decl_pieces/6`'s plain road and `cpp_global_ref_check/1` in `cpp_global_decl/5`, over
   the rules of 1.6.49 and 1.6.51, `cpp_lref_misfit/5`): `int &y = 4;`, `long &r = get();` and `decltype((x)) y = x + 1;`
@@ -13764,6 +13790,37 @@ is in `test/cpp/run/`.
   did you mean to call it?` (`cpp_set_unresolved/2`). A template's result is of the type that its parameters gave
   (`cpp_target_ret_same/4`): `double (*p)(int) = h;` over `T h(T)` built. Fixtures `overset1.cpp` to `overset10.cpp`.
   (1.6.214)
+- A SET WHOSE FUNCTIONS ANOTHER UNIT DEFINES IS A SET (1.6.214; [over.over]/1; `cpp_fn_valset/1`,
+  `cpp_fn_of_target/6`): `int g(int); int g(long); int (*p)(long) = g;` was refused, `type mismatch at 1st parameter
+  ('long' vs 'int')`, the first declaration the name's one type, and beside one definition the declared function was
+  no member; the chosen one is its Itanium symbol, declared where it is named (`cpp_use_mangled/3`). A FUNCTION OF C
+  LINKAGE IS A MEMBER OF ITS NAME'S SET by its own name (`cpp_set_c_fits/2`): `size_t (*p)(const char *) = strlen;`
+  beside the program's `strlen(const S &)` was refused. Fixtures `setdecl1.cpp` to `setdecl11.cpp`, `setlib1.cpp` to
+  `setlib4.cpp`. (1.6.214)
+- THE SITES THAT AN OVERLOAD SET'S NAME REACHES BESIDE THOSE (1.6.214; [over.over]/1, [temp.arg.nontype]/2): an
+  argument of a reference to a function and of a reference to a pointer to one (`cpp_arg_fit_/3`, `cpp_set_takes/2`,
+  `cpp_fn_target/2`), a member of reference type, an item of a prvalue `P{g, g}`, of a result's list and of a
+  new-expression's (`cpp_set_items/3`, `cpp_member_from/6`), and a template's argument, by the type of its parameter
+  with the arguments before it (`cpp_targ_sets/3`, `cpp_targ_set/4`): `nt<g>()` over `template <int (*F)(long)> int
+  nt()` was refused, and beside declarations alone it called `g`, which nothing defines. Fixtures `setdef1.cpp` to
+  `setdef13.cpp`. (1.6.214)
+- WHERE NO FUNCTION OF THE SET HAS THE TARGET'S TYPE, clang++'s words by the site (1.6.214; `cpp_set_arg_misfit/2`,
+  `cpp_set_misfit/3`): an argument's `no matching function for call to 'f'` with `no overload of 'g' matching 'double
+  (*)(int)' for 1st argument` in each candidate's note, a member's one function's `address of overloaded function 'g'
+  does not match required type ...`, an assignment's `assigning to ... from incompatible type '<overloaded function
+  type>'`, a static_cast's `cannot be static_cast to type` (`cpp_cast_set_check/3`), a throw's
+  (`cpp_throw_set_check/1`); the wanted type is clang's canonical one, with no typedef's name, a function of a library
+  header has its note at the header's line (`dr_note_clib/4`), and each candidate is the last declaration before the
+  error (`cpp_fn_cand/4`). An argument, `f(strlen)` of an `int (*)(int)`, an assignment, an object's call and a
+  constructor's were built, with no word, the function's address another type's. An arm of a conditional, an operand,
+  a condition and `&g` beside `==` choose nothing: `reference to overloaded function could not be resolved`
+  (`cpp_cond_set_arm/2`, `cpp_set_bare/2` in the lowering). Fixtures `setmisfit1.cpp` to `setmisfit8.cpp`,
+  `setlib5.cpp`, `setlib6.cpp`. (1.6.214)
+- `auto &r = e;` OVER A FUNCTION BY AN EXPRESSION THAT IS NOT ITS NAME is a reference to the function (1.6.214;
+  [dcl.spec.auto.general]/4; a clause of `ccl_auto_ref_deferred/1`): `auto &r = static_cast<int (&)(int)>(g);` and
+  `auto &v = *&g;` were references to a pointer, and refused. `throw f;` of a function throws its pointer
+  ([except.throw]/3): it was `invalid application of 'sizeof' to a function type`. Fixtures `autofnref1.cpp`,
+  `autofnref2.cpp`, `setmisfit6.cpp`. (1.6.214)
 - A CANDIDATE WHOSE OWN DECLARATION NAMES A MEMBER THAT THE ARGUMENT'S TYPE HAS NOT IS NONE (1.6.214;
   [temp.deduct.general]/8; `cpp_prog_undeduced/2`, `cpp_type/2`, `cpp_rc_tmpl_why/7`): over an enumeration `template
   <class X, class = typename X::type> int h(X)` beside `int h(int)` was taken, with no word, and `typename X::type
@@ -28965,9 +29022,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   kind_mismatch('P') (function file)`; `static_assert(""); int main() { }` is refused, `static assertion expression is
   not an integral constant expression`. (1.6.195, 1.6.211)
 - C++: AN OVERLOADED NAME AS A VALUE, WHAT 1.6.214 LEAVES (the overloads' topic; [over.over]): a class's static member
-  function template named as a value, `FP p = J::h;`, is refused, `not lowered yet: undeclared('J.h')`; a conditional
-  whose arms are one set, `p = 1 ? g : g;`, is taken, where clang++ says `reference to overloaded function could not
-  be resolved`, and `g + 1` over a set has the words of a function's pointer; the notes of a template that the target
+  function template named as a value, `FP p = J::h;`, is refused, `not lowered yet: undeclared('J.h')`; the notes of a template that the target
   does not deduce are said where its types conflict alone; a call by a path through a using-declaration that
   initializes a reference of the function's name, `const T &f = u::f(3);`, is `not lowered yet: call(global_fn(f))`;
   `template <class T> auto g(T) -> typename T::type` beside `template <class T> int g(T, ...)` is taken over a class
