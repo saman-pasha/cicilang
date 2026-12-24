@@ -3,6 +3,7 @@
 %% deduction, the math builtins, temporaries, operators over classes and enums, the allocation functions. A part of
 %% the C++ desugaring that ccl_cpp.pl loads (0.223): its rules as they stood there, in their order.
 
+cpp_expr(_, assign(_, '$cap_const'(W), _), _) :- !, cpp_refuse_prog(assign_to_capture(W)).   % (1.6.214, cpp_lambda_dep_writes/5)
 cpp_expr(_, typeid(type(T0)), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_type(T0, T), cpp_rtti_of_type(T, E).
 cpp_expr(Ctx, typeid(id(N)), E) :- atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_typedef_of(N, _), _, fail), !, cpp_expr(Ctx, typeid(type(base([], [typedef(N)]))), E).   % a library header's typedef, which the reader took for an object (1.6.196): `typeid(div_t)' was `typeid_of(id(div_t))'
 cpp_expr(Ctx, typeid(X), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_expr(Ctx, X, X1),
@@ -210,7 +211,7 @@ cpp_expr(_, tmpl(N, Args0), E) :- cpp_template(N, _, declaration(_, _, _, _)), !
 %% which took it as `T()' before -- the parenthesized form's own check of the value it makes not asked (cpp_paren_value_fault/2).
 %% A braced list that a member of the program's aggregate takes no item of is the list's fault (cpp_default_ctor_fault/3: `Y{}'
 %% over a reference member, 1.6.62), of the braces with items too
-cpp_expr(_, braced_temp(call(F, Vs)), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), findall(item([], V), member(V, Vs), Items), cpp_default_ctor_fault(T, init(Items), W), !, cpp_refuse_stmt(W).
+cpp_expr(_, braced_temp(call(F, Vs)), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), findall(item([], V), member(V, Vs), Items), cpp_ctad_caller(cpp_default_ctor_fault(T, init(Items), W)), !, cpp_refuse_stmt(W).
 cpp_expr(Ctx, braced_temp(call(F, [])), E) :- !, ( F = id(N), atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T) -> cpp_expr(Ctx, compound_lit(T, init([])), E) ; cpp_call_expr(Ctx, F, [], E) ).
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_braced_ctad(F, TN, Args, F1), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _),   % A BRACED TEMPORARY OF A CLASS TEMPLATE'S NAME deduces as a braced declaration does, the list first (cpp_ctad_init/4; 0.201): `std::vector{4, 5}' is a vector<int> of two, where the call road deduced through `vector(size_type, const value_type &)' and made four copies of 5
     findall(item([], V), member(V, Vs), Items), cpp_ctad_init(TN, init(Items), Vs, Args), !, cpp_expr(Ctx, braced_temp(call(F1, Vs)), E).
@@ -355,9 +356,9 @@ cpp_expr(_, ccast(functional, T0, none), ccast(functional, T, Z)) :- \+ T0 = bas
 cpp_expr(_, construct(base(_, [void]), []), cast(base([], [void]), int(0))) :- !.   % `void()' is the void value: libc++ writes `for (__pp = __cp, void(), __cp = ...)' to keep an overloaded comma out, and desugared to nothing the lowering met a missing operand
 cpp_expr(Ctx, construct(T0, As0), E) :- !,                                                   % `typename X::y(args)', the reader's construct/2 (0.44), never desugared until libc++'s string wrote `__self_view(typename __self_view::__assume_valid(), data(), size())': the type resolved, then the type-call road (a class's temporary, a scalar's cast)
     ( T0 = base(Q, [typedef(id(N))]) -> T1 = base(Q, [typedef(N)]) ; T1 = T0 ), cpp_type(T1, T), cpp_exprs(Ctx, As0, As), cpp_type_call(T, As, E).
-cpp_expr(_, alignof_type(T0), alignof_type(T)) :- !, cpp_type(T0, T), cpp_load_type_class(T), cpp_inc_type(alignof, T).   % the type goes through the hook, so `alignof(__max_align_impl<...>)' names its instance
+cpp_expr(_, alignof_type(T0), alignof_type(T)) :- !, cpp_type(T0, T1), ccl_sized_type(T1, T), cpp_load_type_class(T), cpp_inc_type(alignof, T).   % the type goes through the hook, so `alignof(__max_align_impl<...>)' names its instance
 cpp_expr(Ctx, sizeof_type(base([], [typedef(X)])), E) :- ( X = tmpl(N, _) -> atom(N), ( cpp_variable_template(N) ; cpp_nested_template(N, MN), cpp_variable_template(MN) ) ; X = scoped(P, tmpl(N, _)), atom(N), ( cpp_member_vt(P, N, _) ; cpp_ns_key(P, N, K), cpp_variable_template(K) ) ), !, cpp_expr(Ctx, sizeof(X), E).   % `sizeof(ta<char>)' of a variable template's instance, which the read takes for a type (1.6.196)
-cpp_expr(_, sizeof_type(T0), sizeof_type(T)) :- !, cpp_type(T0, T), cpp_load_type_class(T),   % ... and a header's class that nothing else named is loaded (1.6.68): `sizeof(std::runtime_error)' was `not lowered yet'
+cpp_expr(_, sizeof_type(T0), sizeof_type(T)) :- !, cpp_type(T0, T1), ccl_sized_type(T1, T), cpp_load_type_class(T),   % ... and a header's class that nothing else named is loaded (1.6.68): `sizeof(std::runtime_error)' was `not lowered yet'
     ( T = base(_, [typedef(C)]), atom(C), cpp_incomplete_class(C) -> ( catch('$cpp_inst_fault'(C, IE), _, fail) -> throw(IE) ; cpp_inc_class(T, I) -> cpp_inc_refuse(sizeof, I) ; cpp_refuse(0, incomplete_type(C)) ) ; true ).   % sizeof AN INCOMPLETE TYPE IS ILL-FORMED ([expr.sizeof]/1), and in a template argument that is the substitution failure libc++'s `__has_default_three_way_comparator<L, R, sizeof(__default_three_way_comparator<L, R>) >= 0>' detects by; folded to a size it said every pair had a default comparator and the eager road called an operator() of nothing
 cpp_expr(Ctx, compound_lit(T0, init(Items)), E) :- ( cpp_designated(Items) -> Ds = yes ; Ds = no, Items \== [] ), cpp_type(T0, T), cpp_class_of_type(T, C), cpp_class_l(C, cls(_, Data, _, _, _)), ( Ds == yes -> cpp_agg_slots(Items, Data, 0, [], _) ; cpp_aggregate_class(C), cpp_temp_ends(C) ), !,   % ... and one with a nested list, `D{{22}, 4}', of a class with a destructor (1.6.196)
     cpp_agg_values(Data, Items, Vs0), cpp_exprs(Ctx, Vs0, Vs), cpp_agg_temp(T, C, Data, Vs, E).
@@ -1687,7 +1688,7 @@ cpp_call(_, scoped(Path, tmpl(M, TArgs0)), As, E) :- atom(M), cpp_scope_class(Pa
         ( \+ cpp_static_member_template(C, M), nb_getval('$cpp_class_ctx', Ctx), Ctx \== none, cpp_base_hops(Ctx, C, Hops) -> cpp_hops(deref(id(this)), Hops, B), P = addr(B) ; P = nullptr ),   % `Base::f<U>(args)' inside the class: this through the base sub-objects (0.73's rule for a plain method), null for a static
         cpp_object_arg(Name, P, Obj), E = call(id(Name), [Obj|As1]) ; cpp_refuse(0, no_member_template(M)) ).
 cpp_call(Ctx, scoped(Path, M), As, E) :- cpp_scope_class(Path, C), cpp_method(C, M, As, Name, _), !, cpp_check_access(Ctx, C, M),   % X<T>::f(args), C::f(args): a static method (its this null) ...
-    cpp_fill_defaults(Name, As, As1), cpp_member_lref_check(C, M, Name, As1), ( Ctx \== none, catch(cpp_base_hops(Ctx, C, _), _, fail), \+ cpp_static_body_now(Ctx) -> QO = yes ; QO = no ), cpp_member_ptr_check(C, M, Name, As1, QO),
+    cpp_fill_defaults(Name, As, As1), ( Ctx \== none, catch(cpp_base_hops(Ctx, C, _), _, fail), \+ cpp_static_body_now(Ctx) -> QO = yes ; QO = no ), cpp_member_lref_check(C, M, Name, As1, QO), cpp_member_ptr_check(C, M, Name, As1, QO),
     (   Ctx \== none, \+ cpp_static_held(C, M, Name), cpp_static_body_now(Ctx), cpp_base_hops(Ctx, C, _) -> cpp_refuse_prog(nonstatic_no_object)   % ... and `S::m(1)', `B::m(1)' so (1.6.28)
     ;   Ctx \== none, \+ cpp_static_method(C, M, Name), cpp_base_hops(Ctx, C, Hops)              % ... or, INSIDE A CLASS, a qualified call of its own or a base's method: `this', through the base sub-objects, and never virtual -- libc++'s basic_ios forwards `good()' as `return ios_base::good();', which went out with a null this
     ->  ( Hops == [] -> P = id(this) ; cpp_hops(deref(id(this)), Hops, B), P = addr(B) ), cpp_object_arg(Name, P, Obj)
@@ -1732,7 +1733,7 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
     ;   E = call(arrow(X, M), As) ).
 cpp_call(Ctx, id(M), As, E) :- cpp_block_used(Ctx, M), !, cpp_call(none, id(M), As, E).   % ... of a name that the block's using-declaration brings (1.6.204)
 cpp_call(Ctx, id(M), As, E) :- Ctx \== none, \+ cpp_local(M), length(As, N), cpp_method_on_ptr(id(this), Ctx, M, As, Name, Hops), !,
-    cpp_check_access(Ctx, Ctx, M), ( cpp_static_body_now(Ctx), \+ cpp_static_held(Ctx, M, Name) -> cpp_refuse_prog(nonstatic_no_object) ; true ), cpp_fill_defaults(Name, As, As1), cpp_member_lref_check(Ctx, M, Name, As1), ( cpp_static_body_now(Ctx) -> BO = no ; BO = yes ), cpp_member_ptr_check(Ctx, M, Name, As1, BO),   % a member function that is not static, called in a static one (1.6.28), below
+    cpp_check_access(Ctx, Ctx, M), ( cpp_static_body_now(Ctx), \+ cpp_static_held(Ctx, M, Name) -> cpp_refuse_prog(nonstatic_no_object) ; true ), cpp_fill_defaults(Name, As, As1), ( cpp_static_body_now(Ctx) -> BO = no ; BO = yes ), cpp_member_lref_check(Ctx, M, Name, As1, BO), cpp_member_ptr_check(Ctx, M, Name, As1, BO),   % a member function that is not static, called in a static one (1.6.28), below
     (   cpp_slot_call(Ctx, M, N, Name, Slot) -> cpp_dispatch(Name, id(this), Ctx, Slot, As1, E)
     ;   Hops \== [], cpp_hops_class(Ctx, Hops, HC), cpp_slot_call(HC, M, N, Name, Slot), \+ cpp_static_bare(Ctx, M, Name) -> cpp_hops(deref(id(this)), Hops, B), cpp_dispatch(Name, addr(B), HC, Slot, As1, E)
     ;   cpp_hops_class(Ctx, Hops, HC), cpp_vbase_slot_call(HC, M, N, Name, V, Slot), \+ cpp_static_bare(Ctx, M, Name) -> ( Hops == [] -> P0 = id(this) ; cpp_hops(deref(id(this)), Hops, B0), P0 = addr(B0) ), cpp_dispatch(Name, cast(ptr([], base([], [typedef(V)])), P0), V, Slot, As1, E)   % an override of a VIRTUAL base's slot (0.139)
@@ -1974,7 +1975,7 @@ cpp_call_member_(Ctx, X, M, As, E) :-
 %% ... A DEDUCED INSTANCE'S REFUSAL OF A SITE'S WORDS IS SAID AT ITS LINE (1.6.67): `return a;' in `template <class T> T *g(T a)'
 %% called `g(1)' was `cannot initialize return object ...' at no line, where an instance named by its arguments, `g<int>(1)',
 %% had the line of its body's statement; a site's words come from the program's code alone (dr_site_word/1)
-cpp_site_refused(instance_refused(_, W), L) :- ( W = instance_refused(_, _) -> cpp_site_refused(W, L) ; ( dr_site_word(W) ; W = with_notes(_, _) ; W = record_no_conversion_operator(_, _), nb_current('$cpp_fn_refusal_of', F), atom(F), \+ catch(cpp_library_function(F), _, fail) ), nb_current('$cpp_fn_refusal_at', where(_, line(L))), integer(L), L > 0 ).
+cpp_site_refused(instance_refused(_, W), L) :- ( W = instance_refused(_, _) -> cpp_site_refused(W, L) ; ( dr_site_word(W) ; W = with_notes(_, _) ; nb_current('$cpp_fn_refusal_of', F), atom(F), \+ catch(cpp_library_function(F), _, fail) ), nb_current('$cpp_fn_refusal_at', where(_, line(L))), integer(L), L > 0 ).
 %% A LOCAL OBJECT'S CALL THAT NO operator() OF ITS CLASS TAKES (1.6.67; [over.call.object]/1, [over.match.viable]/4): `f(2.5)'
 %% of a closure over `[](int *p)' reached the lowering as a call of the object, `not lowered yet: call(id(f))'; clang++'s
 %% `no matching function for call to object of type '(lambda at FILE:LINE:COLUMN)'' (cpp_closure_spelled/2). A class whose
@@ -2014,7 +2015,7 @@ cpp_list_misfit([P|Ps], [A|As], T, A1) :- ( nonvar(A), A = init(Is), ( Is = [_, 
 %% ... and a member template of the program's class (1.6.214)
 cpp_no_member_template(C, M) :- ( nb_getval('$cpp_in_lib', no), atom(C), catch('$cpp_mt'(C, M, _, _), _, fail), \+ cpp_lib_class(C) -> cpp_refuse_prog(no_matching_member(M)) ; cpp_refuse(0, no_member_template(M)) ).
 cpp_prog_unmatched(F, no_matching_template(_)) :- nb_getval('$cpp_in_lib', no), atom(F), cpp_lib_origin(F, no).   % a template of the program that the written arguments fit not (1.6.214)
-cpp_prog_undeduced(F, W) :- W = cannot_deduce(_), atom(F), \+ catch('$cpp_lib'(F), _, fail).
+cpp_prog_undeduced(F, W) :- ( W = cannot_deduce(_) ; W = deduction_failed(_) ), atom(F), \+ catch('$cpp_lib'(F), _, fail).
 %% ... and one whose own declaration names a member type that the argument's type has not (1.6.214; [temp.deduct.general]/8): the candidate is none, `no matching
 %% function for call to 'f'', where `typename T::type f(T)' over a class with no type was `not lowered yet: no_member_type('N',type)'
 cpp_prog_undeduced(F, W) :- ( W = no_member_type(_, M) ; W = no_type_in_class(M, _) ; W = no_members_in(_, M) ; W = no_member(_, M) ), atom(M), atom(F), \+ catch('$cpp_lib'(F), _, fail), findall(I, catch('$cpp_tmpl'(F, _, I), _, fail), [I0]), cpp_fn_item(I0, function(_, _, R, _, Ps, _, _)), catch('$cpp_tmpl'(F, TPs, _), _, fail),
@@ -2442,15 +2443,16 @@ cpp_cv_quals(T, Qs) :- ( ( T = base(Q, _) ; T = ptr(Q, _) ) -> findall(X, ( memb
 %% A pointer of other qualifiers at a lower level is `... not permitted due to incompatible qualifiers', and a volatile
 %% reference's words are `volatile lvalue reference to type ...' where the others' are `non-const lvalue reference'.
 %% Each built, the reference bound to a temporary or to the bytes of the other type. The program's code alone
-cpp_member_lref_check(C, M, Name, As) :-
+cpp_member_lref_check(C, M, Name, As) :- cpp_member_lref_check(C, M, Name, As, yes).
+cpp_member_lref_check(C, M, Name, As, Obj) :-
     (   nb_getval('$cpp_in_lib', no), catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), cpp_lref_misfit(Ps, As, K, RT, AT)
-    ->  (   findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]) -> cpp_refuse_nomember(C, M, As)
+    ->  (   findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]) -> cpp_refuse_nomember(C, M, As, Obj)
         ;   catch(ir_type_aka(RT, RS), _, fail), catch(cpp_null_aka(AT, AS), _, fail) -> cpp_lref_words(K, RT, RS, AS, W0), cpp_passing(C, M, Ps, As, W0, W), cpp_refuse_prog(W)
-        ;   cpp_refuse_nomember(C, M, As) )
+        ;   cpp_refuse_nomember(C, M, As, Obj) )
     ;   nb_getval('$cpp_in_lib', no), catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail), cpp_plain_class_misfit(Ps, As, PT, A)   % ... AND A SCALAR FOR A CLASS THAT HAS NO CONSTRUCTOR (1.6.59): clang++'s words of the argument, where one candidate stands
-    ->  (   findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]) -> cpp_refuse_nomember(C, M, As)
+    ->  (   findall(x, cpp_class_method(C, M, _, _, _, _), [_, _|_]) -> cpp_refuse_nomember(C, M, As, Obj)
         ;   catch(cpp_plain_class_words(PT, A, W0), _, fail) -> cpp_passing(C, M, Ps, As, W0, W), cpp_refuse_prog(W)
-        ;   cpp_refuse_nomember(C, M, As) )
+        ;   cpp_refuse_nomember(C, M, As, Obj) )
     ;   true ).
 cpp_plain_class_misfit([P|Ps], [A|As], PT, AA) :-
     (   cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), catch(ccl_resolve_type(PT1, RT), _, fail), cpp_arg_type(A, AT0), ccl_unref(AT0, AT), catch(ccl_resolve_type(AT, RA), _, fail), cpp_value_for_plain_class(RT, RA)
@@ -3426,8 +3428,10 @@ cpp_ctad_caller(G) :- ccl_global('$cpp_caller', Old, none),
 %% 0.201): the list as one argument, which only an `initializer_list<P>' parameter deduces from, each item a P -- `std::vector
 %% v{1, 2, 3};' is a vector<int>, where its items were three arguments and no constructor deduced the element -- then the items
 %% as the arguments; a list of one item of the template's own class, or a class derived from one, is its copy (P0702: `std::vector
-%% w{v};' is v's type), and a designated list goes to the items as before
-cpp_ctad_init(TN, init(Items), As, Args) :- Items = [_|_], \+ cpp_designated_items(Items), \+ cpp_ctad_copy_item(TN, As), cpp_ctad_args(TN, [init(Items)], Args), \+ cpp_ctad_unknown(Args), !.   % a list deduces no other parameter ([temp.deduct.call]/1): `std::tuple t{1, 'c', 3.5};' is no tuple of one unknown
+%% w{v};' is v's type), and a designated list goes to the items as before. The one item is asked in the caller's words too (1.6.214): a closure
+%% with a written result that captures a capture of the lambda around it, `return Gen{[f, g]() -> int { return f(g()); }};', was made once
+%% with no class, its body's `f' no name, and `the check or the lowering failed without saying why'
+cpp_ctad_init(TN, init(Items), As, Args) :- Items = [_|_], \+ cpp_designated_items(Items), \+ cpp_ctad_caller(cpp_ctad_copy_item(TN, As)), cpp_ctad_args(TN, [init(Items)], Args), \+ cpp_ctad_unknown(Args), !.   % a list deduces no other parameter ([temp.deduct.call]/1): `std::tuple t{1, 'c', 3.5};' is no tuple of one unknown
 cpp_ctad_init(TN, _, As, Args) :- cpp_ctad_args(TN, As, Args).
 %% THE DECLARATORS OF ONE DEDUCED CLASS DEDUCE ONE TYPE ([dcl.type.class.deduct]/1, [dcl.spec.auto.general]/9; 1.6.214): `Box a(1), b(2.5);' was two types' objects, with no word
 cpp_ctad_one(L, N, TN, Args, Vs) :- (   nb_getval('$cpp_in_lib', no), member(var(N2, base(_, [typedef(TN0)]), I2), Vs), cpp_ctad_name(TN0, TN1), TN1 == TN, cpp_init_args(I2, As2), As2 \== [],
@@ -3467,8 +3471,11 @@ cpp_ctad_arg_type(braced_temp(call(id(T), _)), base([], [typedef(T)])) :- atom(T
 cpp_ctad_arg_type(A, T) :- catch(cpp_arg_type(A, T), _, fail), T \== unknown.
 cpp_guide_subst(0, _, Ps, Ps) :- !.
 cpp_guide_subst(K, Map, Ps0, Ps) :- cpp_subst(Ps0, Map, Ps1), ( Ps1 == Ps0 -> Ps = Ps0 ; K1 is K - 1, cpp_guide_subst(K1, Map, Ps1, Ps) ).
-cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args) :- catch(cpp_signature_holds(N, TPs, Ps, [], As, B), error(not_lowered(_), _), fail),
+cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args) :- \+ cpp_pack_takes_list(Ps, As), catch(cpp_signature_holds(N, TPs, Ps, [], As, B), error(not_lowered(_), _), fail),
     RT = base(_, [typedef(tmpl(_, RArgs))]), cpp_subst(RArgs, B, Args), Args \== [].
+%% ... A PACK'S PARAMETER DEDUCES NOTHING FROM A BRACED LIST ([temp.deduct.call]/1; 1.6.214): `template <class... J> P(J...) -> P<sizeof...(J)>;' with
+%% `P p{I{1, 5}, I{2}};' was a P<1>, the whole list the pack's one argument, an object of one element and a wrong count with no word
+cpp_pack_takes_list(Ps, As) :- append(Pre, [P|_], Ps), ( P = param(pack(_), _) ; P = param(pack(_), _, _) ; P = pack(_) ), !, length(Pre, K), length(Pre2, K), append(Pre2, Rest, As), member(X, Rest), nonvar(X), X = init(_), !.
 cpp_ctad_satisfied(N, Args) :-
     (   catch(cpp_class_template(N, TPs, _), error(not_lowered(_), _), fail), memberchk(requires(_), TPs), catch(cpp_bind_targs(TPs, Args, B), error(not_lowered(_), _), fail)
     ->  cpp_constraints_hold(N, TPs, B)

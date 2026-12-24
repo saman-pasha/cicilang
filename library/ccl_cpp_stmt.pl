@@ -390,6 +390,9 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
     cpp_temp_elide(E0, E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C0), cpp_has_ctors(C0), cpp_il_braced(C0, Items, ET0), !,   % `return {"a", "b"}' of a vector<string>: the initializer_list constructor FIRST ([over.match.list]; 0.117), the list one argument
     cpp_init_list(Ctx, ET0, Items, IL0), cpp_temporary(Ret, C0, [IL0], E0), cpp_temp_elide(E0, E2).
+cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, nb_getval('$cpp_in_lib', no), cpp_class_of_type(Ret, C), \+ cpp_has_ctors(C),
+    catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_has_ctors(B), cpp_agg_member_constructs(C), !,   % ... of an aggregate over a base that constructs: a declaration's own road (1.6.214), its default member initializers run
+    cpp_type(Ret, T), ccl_gensym('$tmp', Tmp), cpp_stmt(Ctx, block([declaration(L, none, T, [var(Tmp, T, init(Items))]), expr(L, id(Tmp))]), block(Ss)), cpp_temp_elide(stmt_expr(block(Ss)), E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, !,
     findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_enum_raw_call(V0r, cpp_return_int_ptr(V1)), cpp_braced_warn(ret, V0r), cpp_item_at(V0r, cpp_narrow_check(Ret, V1)) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
     (   cpp_class_of_type(Ret, C), cpp_has_ctors(C) -> cpp_temporary(Ret, C, Vs, E0)
@@ -1017,6 +1020,7 @@ cpp_xvalue_object(member(X, _)) :- cpp_class_prvalue_form(X).   % A MEMBER OF A 
 cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.
 cpp_class_prvalue_form(cond(_, A, B)) :- cpp_class_prvalue_form(A), cpp_class_prvalue_form(B).
 cpp_stmts(_, [], []).
+cpp_stmts(Ctx, ['$memberwise_assign'(S, K)|Ss], Ts) :- !, cpp_class_l(Ctx, cls(B, Data, _, _, _)), cpp_assign_part_stmts(Ctx, B, Data, K, S, As), append(As, Ss, Ss1), cpp_stmts(Ctx, Ss1, Ts).   % an assignment defaulted out of its class (1.6.214, cpp_ool_defaults/2)
 %% A BLOCK'S USING-DECLARATION HIDES THE CLASS'S MEMBER OF ITS NAME ([basic.lookup.unqual]/1, the innermost scope that has the name; 1.6.204):
 %% `void swap(T &o) { using std::swap; swap(b, o.b); }', the usual way to write a class's swap, was `too many arguments to function call,
 %% expected single argument 'o'', the member called. The name stands in the block's frame, `$use'(N), so it goes with the block and no
@@ -1104,7 +1108,7 @@ cpp_stmts(Ctx, [S|Ss], [S1|Ts]) :- cpp_self_named(S), ( S =.. [F, L|_], integer(
 %% gives it, the statements after it with it: one step for the body's walk (cpp_stmts/3, whose comments say each) and for the walk that
 %% deduces a result (cpp_first_return_in_/3; 1.6.196) -- a lambda that returned an object of its body's own struct, or whose
 %% body defined an `enum class' before its return, was `lambda_result_type' or `unknown type name'
-cpp_tag_step(plain, declare(L, base(Q, [S0])), Ss, Ss2) :- cpp_plain_local(S0, K, N, Ms0), \+ '$cpp_localst'(_, N), !,
+cpp_tag_step(plain, declare(L, base(Q, [S0])), Ss, Ss2) :- cpp_plain_local(S0, K, N, Ms0), \+ '$cpp_localst'(_, N), !, cpp_incomplete_members_check(L, none, Ms0), cpp_abstract_members_check(L, none, Ms0),   % (1.6.214)
     (   K == struct, cpp_struct_promotes(N, Ms0)
     ->  Ss2 = [declare(L, base(Q, [class(struct, N, [], Ms0)]))|Ss]
     ;   cpp_plain_local_name(L, K, N, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S), cpp_class_scoped(Ss, N, Name, Ss1),
@@ -1115,7 +1119,7 @@ cpp_tag_step(enum, declaration(L, Sto, base(Q, [E0]), Vs), Ss, Ss2) :- Vs \== []
     (   N == anon -> cpp_enum_local_name(L, N, Es0, _, Es, Map0), cpp_hid_keyed(Map0, Map), E1 = enum(anon, Es), cpp_enum_local_note(E1),
         cpp_subst_term(E0, E1, Vs, Vs1), cpp_hid_vars(Vs1, Map, Vs2), cpp_hid_list([declaration(L, Sto, base(Q, [E1]), Vs2)|Ss], Map, Ss2)
     ;   cpp_subst_term(E0, enum(N, none), declaration(L, Sto, base(Q, [E0]), Vs), D1), Ss2 = [declare(L, base([], [E0])), D1|Ss] ).
-cpp_tag_step(enum, declaration(L, Sto, base(Q, [S0]), Vs), Ss, Ss2) :- Vs \== [], cpp_unnamed_local(S0, K, Ms0), \+ nb_current('$cpp_in_lib', yes), !,
+cpp_tag_step(enum, declaration(L, Sto, base(Q, [S0]), Vs), Ss, Ss2) :- Vs \== [], cpp_unnamed_local(S0, K, Ms0), \+ nb_current('$cpp_in_lib', yes), \+ cpp_unnamed_copied(Vs, S0), !,
     cpp_unnamed_local_name(L, K, Ms0, Name, Ms), S =.. [K, Name, Ms], ccl_note_spec(S),
     cpp_subst_term(S0, S, declaration(L, Sto, base(Q, [S0]), Vs), D1), Ss2 = [declare(L, base([], [S])), D1|Ss].
 cpp_tag_step(enum, declaration(L, Sto, B, Vs), Ss, Ss2) :- B = base(_, [E0]), compound(E0), E0 = enum_class(N, Es), atom(N), N \== anon, is_list(Es), Vs \== [], !,   % ... AND A SCOPED ENUMERATION (1.6.172; [dcl.enum]/5): `enum class L : char { M, N } l1 = L::N;' in a body was an int, four bytes; the enumeration, then its objects by its name
@@ -1292,6 +1296,9 @@ cpp_plain_local_name(L, K, N, Ms0, Name, Ms) :-
     ccl_gensym(local, G0), cpp_unit_tag(UT), ( UT == '' -> G = G0 ; atomic_list_concat([G0, '_', UT], G) ), atomic_list_concat([N, '.', G], Name),
     cpp_local_key(L, LK), assertz('$cpp_localst'(LK-K-N-Ms0, Name)), cpp_fsig_now(Encl), cpp_local_note(named(N), Name, Encl), cpp_plain_local_ms(N, Name, Ms0, Ms).
 cpp_plain_local_ms(N, Name, Ms0, Ms) :- cpp_rename_names(Ms0, ['$deep'-yes, N-Name], Ms1), cpp_plain_members(Ms1, Ms).   % its own name inside it the new one, its members' types resolved
+%% ... BUT AN OBJECT GIVEN ANOTHER OF ITS TYPE, `auto y = t;' over a file's `static const struct { ... } t;' (1.6.214): the type is that object's, deduced,
+%% and defines nothing here -- a struct that the declaration defines is no other object's type. It was `no viable conversion from 'struct <unnamed>' to 'local_1''
+cpp_unnamed_copied(Vs, S0) :- member(var(_, _, I), Vs), nonvar(I), I \== none, I \= init(_), catch(( ccl_type_of(I, T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, base(_, [S])) ), _, fail), S == S0, !.
 cpp_unnamed_local(struct(anon, Ms), struct, Ms) :- is_list(Ms).
 cpp_unnamed_local(union(anon, Ms), union, Ms) :- is_list(Ms).
 cpp_unnamed_local_name(L, K, Ms0, Name, Ms) :- cpp_local_key(L, LK), '$cpp_localst'(LK-K-anon-Ms1, Name), Ms1 == Ms0, !, cpp_plain_members(Ms0, Ms).   % once per text, place and function
@@ -2593,9 +2600,11 @@ cpp_agg_inits_([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= '$ano
     cpp_member_from(MT, member(Obj, M), init(Sub), L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Rest, Defs, Obj, L, Inits1).
 cpp_agg_inits_([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= init(_), E \== '$no_item',
     ccl_resolve_type(MT, arr(B, ET)), catch(ccl_const_eval(B, K), _, fail), K >= 1,
-    ( K > 1, length(Ds, ND), length(Es, NE), NE > ND -> true ; ccl_elided_item(E, ET) ), !,   % ... or the item is a SCALAR for an array of scalars, never the array's value (0.164)
+    ( K > 1, length(Ds, ND), length(Es, NE), NE > ND -> true ; ccl_elided_item(E, ET) -> true ; cpp_elem_value(ET, E) ), !,   % ... or the item is a SCALAR for an array of scalars, never the array's value (0.164)
     cpp_elide_take(K, [E|Es], Take, Rest), findall(item(none, V), member(V, Take), Items),
     cpp_member_from(MT, member(Obj, M), init(Items), L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Rest, Defs, Obj, L, Inits1).
+%% ... OR IT IS A VALUE OF THE ELEMENTS' OWN CLASS (1.6.214), the one item of `P<1> p{I{0}};' over `struct I { int op; int arg = 0; }; template <int N> struct P
+%% { I code[N]; };', the array's first element: it was read as the array's value, `not lowered yet: member_not_constructed('I',1)'
 %% ... AND A MEMBER OF AN AGGREGATE CLASS (1.6.69; [dcl.init.aggr]/16): given an item that is no braced list and that is no
 %% value of a class -- a scalar for the class -- it takes the items that its own members need, as C's do (ccl_elide_record/4):
 %% `O o = { 1, &i, 2 };' over `struct O { R a; int z; }' and `struct R { int k; int *p; }' was `cannot initialize a member
@@ -2609,6 +2618,7 @@ cpp_agg_inits_([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= init(
 cpp_agg_inits_([member(MT, M, _)|Ds], [init([])|Es], Defs, Obj, L, Inits) :- MT = base(_, [union(anon, Ns)]), memberchk(default_init(_, _), Ns), !,   % an ANONYMOUS UNION'S EMPTY BRACES are its member's default member initializer, as no item is (1.6.55)
     cpp_agg_no_item(MT, M, Defs, Obj, L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Es, Defs, Obj, L, Inits1).
 cpp_agg_inits_([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- cpp_member_from(MT, member(Obj, M), E, L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Es, Defs, Obj, L, Inits1).
+cpp_elem_value(ET, E) :- cpp_class_of_type(ET, C), catch(cpp_class_of_type_of(E, D), _, fail), ( D == C -> true ; cpp_derives(D, C) ), !.
 cpp_agg_dmi_line(Obj, M, _, ML) :- nb_current('$cpp_in_lib', no), catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, C), atom(C), \+ '$ir_hfile'(C, _), '$cpp_dmi_line'(C, M, ML) ), _, fail), integer(ML), ML > 0, !.
 cpp_agg_dmi_line(_, _, L, L).
 %% a member with no item takes its DEFAULT MEMBER INITIALIZER ([dcl.init.aggr]/5.1; 0.112): libc++'s `__code_point<char>'

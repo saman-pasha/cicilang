@@ -1,0 +1,12 @@
+// units by templates: ratios, dimensions, literals, conversions, printing by overloads, constexpr sqrt
+extern "C" int printf(const char *, ...);
+template <int M, int S> struct Dim { static constexpr int m = M, s = S; };
+template <class D, class R = double> class Q { R v_; public: using dim = D; constexpr explicit Q(R v = R()) : v_(v) {} template <class R2> constexpr Q(const Q<D, R2> &o) : v_(static_cast<R>(o.raw())) {} constexpr R raw() const { return v_; } constexpr Q &operator+=(Q o) { v_ += o.v_; return *this; } friend constexpr Q operator+(Q a, Q b) { return a += b; } friend constexpr Q operator-(Q a) { return Q(-a.v_); } friend constexpr bool operator<(Q a, Q b) { return a.v_ < b.v_; } };
+template <class A, class B> using Mul = Dim<A::m + B::m, A::s + B::s>; template <class A, class B> using Div = Dim<A::m - B::m, A::s - B::s>;
+template <class A, class B, class R1, class R2> constexpr auto operator*(Q<A, R1> a, Q<B, R2> b) { return Q<Mul<A, B>, decltype(a.raw() * b.raw())>(a.raw() * b.raw()); } template <class A, class B, class R> constexpr auto operator/(Q<A, R> a, Q<B, R> b) { return Q<Div<A, B>, R>(a.raw() / b.raw()); }
+using Len = Q<Dim<1, 0>>; using Time = Q<Dim<0, 1>>; using Speed = Q<Dim<1, -1>>; using Scalar = Q<Dim<0, 0>>;
+constexpr Len operator""_m(long double v) { return Len(v); } constexpr Len operator""_km(unsigned long long v) { return Len(v * 1000.0); } constexpr Time operator""_s(unsigned long long v) { return Time(v); } constexpr Time operator""_h(long double v) { return Time(double(v * 3600)); }
+constexpr double root(double x, double g = 1, int n = 60) { return n == 0 ? g : root(x, (g + x / g) / 2, n - 1); } template <int M, int S, class R> constexpr Q<Dim<M / 2, S / 2>, R> sqrt(Q<Dim<M, S>, R> q) { static_assert(M % 2 == 0 && S % 2 == 0, "odd"); return Q<Dim<M / 2, S / 2>, R>(root(q.raw())); }
+const char *unit(Len) { return "m"; } const char *unit(Time) { return "s"; } const char *unit(Speed) { return "m/s"; } template <int M, int S, class R> const char *unit(Q<Dim<M, S>, R>) { return "?"; } template <class T> void show(T q) { printf("%g %s\n", double(q.raw()), unit(q)); }
+constexpr Speed limit = 120_km / 1.0_h; static_assert(Speed(33) < limit && !(Speed(34) < limit)); static_assert(sqrt(Len(3) * Len(3) + Len(4) * Len(4)).raw() == 5);
+int main() { show(limit); show(1.5_m + 2_km); show(90_s); show(limit * 10_s); show(Len(2) * Len(4)); Q<Dim<1, 0>, int> n(7); Len l = n; show(l); show(-l); show(sqrt(Len(2) * Len(8))); auto k = n * n; printf("%zu %d %d\n", sizeof k, k.raw(), decltype(k)::dim::m); }

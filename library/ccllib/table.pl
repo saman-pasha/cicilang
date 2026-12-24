@@ -299,6 +299,9 @@ ccllib_table_text(key, _, [
 ccllib_table_text(value, table(map, _, _, _, _, _, _), [
     vplain-"@V @{N}_value(const @N *v, size_t p) { return v->data[@{N}__pos(v, p)].val; }",
     vown-"@V @{N}_value(@N *v, size_t p) { return @{N}__vtake(&v->data[@{N}__pos(v, p)].val); }"]).
+%% -- the value's own place, for C++'s range-based for (1.6.214): the reader's alone, no program calls it by name
+ccllib_table_text('_vat', table(map, _, _, _, _, _, _), [
+    "@V *@{N}__vat(const @N *v, size_t p) tie v { return &v->data[@{N}__pos(v, p)].val; }"]).
 ccllib_table_text(set_value, table(map, _, _, _, _, _, _), [
     vplain-"void @{N}_set_value(@N *v, size_t p, @V y) { v->data[@{N}__pos(v, p)].val = y; }",
     vown-"void @{N}_set_value(@N *v, size_t p, @V y) { size_t j = @{N}__pos(v, p); @{N}__vdrop(&v->data[j].val); v->data[j].val = y; }"]).
