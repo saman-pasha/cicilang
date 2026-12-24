@@ -693,7 +693,8 @@ cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, _, _, 
 cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, Ps, _, _), Ms), atom(M), integer(Lm), memberchk(override, Sp), cpp_base_virtual(Bs, M), cpp_override_hides(Bs, M, Ps),
     ( memberchk(virtual, Sp) -> W = override_none(M) ; W = override_hides ).
 cpp_member_spec_fault(_, _, _, Ms, Lm, abstract_param(C)) :- member(method(Lm, _, _, _, Ps, _, Body), Ms), integer(Lm), Body \== none, Body \== pure, is_list(Ps), member(param(T, _), Ps), cpp_abstract_var(T, abstract_var(C)).
-cpp_member_spec_fault(L, _, _, Ms, Lx, mutable_const) :- member(mutable(N), Ms), memberchk(member(T, N, _), Ms), compound(T), T = base(Q, _), memberchk(const, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ).
+cpp_member_spec_fault(L, _, _, Ms, Lx, mutable_const) :- member(mutable(N), Ms), \+ ( nb_current('$ccl_rc_members', Rm), memberchk(N, Rm) ),   % (the read's own error is said, 1.6.207)
+    memberchk(member(T, N, _), Ms), compound(T), T = base(Q, _), memberchk(const, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ).
 cpp_member_spec_fault(_, C, _, Ms, Lr, xtor_returns(K, C)) :- ( member(ctor(_, _, _, _, Body), Ms), K = ctor ; member(dtor(_, _, Body), Ms), K = dtor ), ck_sub_term(R, Body), nonvar(R), R = return(Lr, E), integer(Lr), E \== none.
 cpp_method_spec_fault(_, Sp, _, _, static_const) :- memberchk(static, Sp), memberchk(const, Sp).
 cpp_method_spec_fault(_, Sp, _, _, virtual_place) :- memberchk(virtual, Sp), memberchk(static, Sp).

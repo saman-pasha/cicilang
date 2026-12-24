@@ -227,6 +227,10 @@ ci_step "Cicili, ZiguratIP and cocolog built by cocolog's $ci_inst"
 # cocolog's tools/cc picks there (Apple's)
 if [ "$CI_OS" = linux ]; then CICILI_CC=${CICILI_CC:-clang-$LLVM_MAJOR}; CICILI_CXX=${CICILI_CXX:-clang++-$LLVM_MAJOR}; export CICILI_CC CICILI_CXX; fi
 ci_nopk=1; [ "${CI_PACKAGES:-0}" = 1 ] && ci_nopk=0   # the installer's own packages where this job installs packages
+# ZIGURATIP 1.2.3 NAMES std::streamsize IN A HEADER THAT INCLUDES NO <ios> (1.6.212): Linux's libraries give the name through <memory> and
+# <string>, Apple's do not, and the Mac's job ended in its setup. Its makefile takes CXXFLAGS from the environment, so the header is
+# given there, while the checkout has no include of its own: the neighbour is not edited
+if [ "$CI_OS" = macos ] && ! grep -qE '#include <(ios|iosfwd|istream|ostream|iostream|streambuf)>' "$ZIGURATIP/StreamIO/storejournal.hpp" 2>/dev/null; then CXXFLAGS="${CXXFLAGS:--Wall -std=c++17} -include ios"; export CXXFLAGS; fi
 { NO_PACKAGES=$ci_nopk LOG="$CI_LOGS/install" sh "$COCOLOG/$ci_inst" < /dev/null 2>&1; echo "exit $?" > "$CI_LOGS/install.rc"; } | tee "$CI_LOGS/install.out"
 [ "$(cat "$CI_LOGS/install.rc")" = "exit 0" ] || ci_die "cocolog's installer ($(cat "$CI_LOGS/install.rc"); its logs are $CI_LOGS/install.*)"
 # THE INSTALLER'S OWN EXPORTS, the lines it prints for a shell profile (ZiguratIP's library path among them, and on a
