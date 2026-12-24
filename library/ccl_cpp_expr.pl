@@ -111,6 +111,7 @@ cpp_expr(Ctx, id(N), E) :- !,
     ;   cpp_global_const(N, V) -> E = V                                                       % a file-scope `const' of integral type with a constant initializer: the constant (below)
     ;   cpp_global_var(N, GName) -> E = id(GName)                                            % a library header's extern global: the symbol the shipped binary exports
     ;   cpp_lazy_fn_value(N, Name) -> E = id(Name)                                          % A HEADER'S FUNCTION NAMED AS A VALUE -- `cout << std::hex', the manipulator handed to the inserter as a pointer -- is emitted as a call would emit it: it was declared, never defined, and the link named nineteen manipulators
+    ;   nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_uneval', yes), cpp_name_no_value(Ctx, N, W) -> cpp_refuse_prog(W)
     ;   E = id(N) ).
 %% A FUNCTION TEMPLATE-ID NAMED AS A VALUE -- `&__thread_proxy<_Gp>', handed to pthread_create by libc++'s std::thread, or `f<int>' given to a
 %% function-pointer parameter -- is the function of the instance its EXPLICIT arguments name ([temp.arg.explicit]/4, [over.over]/2; 0.117):
@@ -254,15 +255,17 @@ cpp_expr(Ctx, member(X, scoped(Path, N)), E) :- atom(N), !, cpp_expr(Ctx, X, X1)
 cpp_expr(Ctx, arrow(X, scoped(Path, N)), E) :- atom(N), !, cpp_expr(Ctx, X, X0), cpp_arrow_object(X0, X1), cpp_qual_object(deref(X1), Path, C, B), cpp_qual_member(B, C, N, E).
 cpp_expr(Ctx, member(id(P), F), int(V)) :- cpp_encl_agg_member(Ctx, P, F, V), !.   % A MEMBER OF A CONSTEXPR OBJECT OF THE ENCLOSING FUNCTION, read in a closure's body with no capture (0.258): its value
 cpp_expr(Ctx, member(X, N), E) :- !, cpp_expr(Ctx, X, X10), cpp_inc_use(access, X10, value), cpp_prvalue_temp(X10, X1, Init, E0, E),   % a call's class value with a destructor, a temporary of the statement (1.6.149, cpp_prvalue_temp/5)
-    ( nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(X1, CA) -> cpp_check_access_obj(Ctx, CA, N) ; true ),   % the member's access, where the program names it (0.117)
+    ( nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(X1, CA) -> cpp_check_access_obj(Ctx, CA, N), cpp_uncalled(CA, N) ; true ),   % the member's access, where the program names it (0.117)
     ( var(Init) -> E0 = E ; true ),
     (   cpp_class_of_type_of(X1, C), cpp_data_member(C, N, Hops), Hops \== [] -> cpp_hops(X1, Hops, B), cpp_xvalue_member(member(B, N), E0)
+    ;   atom(N), cpp_class_of_type_of(X1, C), \+ cpp_data_member(C, N, _), catch(cpp_static_method_class(C, N, _), _, fail) -> cpp_expr(Ctx, scoped([C], N), E1), E0 = E1   % ... and a static member function's address, `s.h' (1.6.214)
     ;   cpp_class_of_type_of(X1, C), \+ cpp_data_member(C, N, _), cpp_static_through_object(C, N, E1) -> E0 = E1   % A STATIC NAMED THROUGH AN OBJECT, `__ct.space', which C++ allows: ctype_base's masks through a facet
     ;   atom(N), ccl_type_of(X1, XT0), ccl_unref(XT0, XT), cpp_scalar_object(XT) -> cpp_no_member(N, XT)   % a scalar has no member (0.127)
     ;   cpp_xvalue_member(member(X1, N), E0) ).
 cpp_expr(Ctx, arrow(X, N), E) :- !, cpp_expr(Ctx, X, X0), cpp_arrow_object(X0, X1), cpp_inc_use(access, X1, pointee),
-    ( nb_getval('$cpp_in_lib', no), cpp_pointee_class_of(X1, CA) -> cpp_check_access_obj(Ctx, CA, N) ; true ),
+    ( nb_getval('$cpp_in_lib', no), cpp_pointee_class_of(X1, CA) -> cpp_check_access_obj(Ctx, CA, N), cpp_uncalled(CA, N) ; true ),
     (   cpp_pointee_class_of(X1, C), cpp_data_member(C, N, Hops), Hops \== [] -> cpp_access(X1, N, Hops, E)
+    ;   atom(N), cpp_pointee_class_of(X1, C), \+ cpp_data_member(C, N, _), catch(cpp_static_method_class(C, N, _), _, fail) -> cpp_expr(Ctx, scoped([C], N), E)
     ;   cpp_pointee_class_of(X1, C), \+ cpp_data_member(C, N, _), cpp_static_through_object(C, N, E0) -> E = E0
     ;   E = arrow(X1, N) ).
 cpp_expr(Ctx, bin('<=>', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1),         % C++20: the three-way comparison, an int for scalars (-1, 0, 1); a class's operator<=> when it has one
@@ -3288,6 +3291,30 @@ cpp_vol_this_refuse(M, C) :- findall(x, cpp_class_method(C, M, _, _, _, _), Xs),
 cpp_arr_target(A1) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(A1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail), ir_type_text(T, A), atom(A), !, cpp_refuse_stmt(arr_assign(A)).
 cpp_arr_target(A1) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(A1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), ir_type_text(T, A), atom(A), !, ( ir_type_aka(T, A2), atom(A2) -> true ; A2 = A ), cpp_refuse_stmt(fn_assign(A2)).   % ... and a function (1.6.196)
 cpp_arr_target(_).
+%% A MEMBER FUNCTION NAMED WITH NO CALL (1.6.214; [expr.ref]/7.3): `s.f;' and `int x = p->g;' were `no member named 'f' in 'S'', a bare `f' in a member function `use of undeclared identifier 'f''; clang++ says that it
+%% must be called, that it can be with no arguments where one of the name can, and each of several as a possible target
+cpp_uncalled(C, N) :- ( atom(N), cpp_uncalled_word(C, N, W) -> cpp_refuse_prog(W) ; true ).
+cpp_uncalled_word(C, N, W) :- \+ catch(cpp_data_member(C, N, _), _, fail), \+ cpp_lib_class(C), cpp_uncalled_in(C, N, 0, Fs), \+ ( member(f(_, Qs, _), Fs), is_list(Qs), memberchk(static, Qs) ),
+    ( member(f(_, _, Ps), Fs), Ps \== none, \+ ( member(P, Ps), \+ P = param(_, _, _) ) -> H = '; did you mean to call it with no arguments?' ; H = '' ), W0 = fault(['reference to non-static member function must be called', H]),
+    ( Fs = [f(_, _, Px)], Px \== none -> W = W0 ; findall(n(L, ['possible target for call']), member(f(L, _, _), Fs), Ns), W = with_notes(W0, Ns) ).
+cpp_uncalled_in(C, N, _, Fs) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(f(L, Qs, Ps), ( member(method(L, Qs, _, N, Ps, _, _), Ms) ; member(template(_, _, method(L, Qs, _, N, _, _, _)), Ms), Ps = none ), Fs), Fs \== [], !.
+cpp_uncalled_in(C, N, K, Fs) :- K < 12, K1 is K + 1, catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_uncalled_in(B, N, K1, Fs), !.
+%% ... AND A NAME THAT IS NO VALUE: a class's or an enumeration's, a typedef's, a class template's and a namespace's, `return S;' ([expr.prim.id]; clang's CheckDeclInExpr); each was `use of undeclared identifier'
+cpp_name_no_value(Ctx, N, W) :- atom(N), \+ catch(ccl_declared(N, _), _, fail), \+ catch(ccl_enum_value(N, _), _, fail),
+    (   ( Ctx \== none, C = Ctx ; cpp_closure_this(Ctx, C) ), atom(C), cpp_uncalled_word(C, N, W) -> true
+    ;   catch('$cpp_ns_names'(Ns), _, fail), memberchk(N, Ns) -> W = fault(['unexpected namespace name \'', N, '\': expected expression'])
+    ;   ( catch('$cpp_tmpl'(N, _, declare(_, _)), _, fail) -> true ; catch('$cpp_tmplh'(N, _, K, _), _, fail), memberchk(K, [class, class_def]) ) -> W = with_notes(fault(['use of class template \'', N, '\' requires template arguments']), [n(class(N), ['template is declared here'])])
+    ;   ( catch(cpp_class_l(N, _), _, fail) ; catch(ccl_tag(N, _), _, fail) ), \+ catch(ccl_typedef_of(N, base(_, [typedef(_)])), _, fail) -> cpp_type_no_value(N, W)
+    ;   ( catch(ccl_typedef_of(N, _), _, fail) ; atom(Ctx), Ctx \== none, cpp_class_typedef(Ctx, N, T0, D), ( T0 = base(_, [typedef(X)]), atomic_list_concat([D, '.', N], X) -> K1 = tag ; K1 = td ) ) -> ( K1 == tag -> cpp_type_no_value(N, W) ; W = fault(['unexpected type name \'', N, '\': expected expression']) ) ).
+%% ... and the word of a statement that such a name begins, which clang++ reads as a declaration
+cpp_type_lead(Ctx, E, W) :- compound(E), functor(E, F, _), ( F == call -> arg(1, E, X), compound(X), functor(X, G, _), memberchk(G, [member, arrow]) ; memberchk(F, [assign, bin]) -> arg(2, E, X) ; memberchk(F, [member, arrow, index, postinc, postdec, cond, comma]) -> arg(1, E, X) ),
+    ( X = id(N) -> atom(N), \+ cpp_local(N), cpp_name_no_value(Ctx, N, W0), \+ ( W0 = fault([P|_]), P == 'unexpected namespace name \'' ), \+ ( ( W0 = fault([P1|_]) ; W0 = with_notes(fault([P1|_]), _) ), sub_atom(P1, 0, _, _, 'reference to') ),
+        ( F == member -> W = 'cannot use dot operator on a type' ; F == arrow -> W = 'cannot use arrow operator on a type' ; W = 'expected unqualified-id' )
+    ; cpp_type_lead(Ctx, X, W) ), !.
+cpp_type_no_value(N, with_notes(fault(['\'', M, '\' does not refer to a value']), [n(At, ['declared here'])])) :- ( nb_current('$cpp_line', L) -> true ; L = 0 ),
+    ( sub_atom(N, B, _, _, '.local_') -> sub_atom(N, 0, B, _, M) ; atomic_list_concat(Ps, '.', N), last(Ps, M) ), nb_getval('$ccl_src_file', F), ( catch(cpp_tag_line(F, M, L, L0), _, fail) -> At = L0 ; At = any_decl(M, L) ).
+%% ... the line of the last `struct M' or `enum M' before a line
+cpp_tag_line(F, M, L, L0) :- dr_en_toks(F, Ts), findall(L1, ( append(_, [tok(kw, K, _)|R], Ts), memberchk(K, [struct, class, union, enum]), ( R = [tok(id, M, L1)|_] ; K == enum, R = [tok(kw, _, _), tok(id, M, L1)|_] ), integer(L1), L1 =< L ), Ls), last(Ls, L0).
 %% A MEMBER THAT ITS OBJECT'S TYPE DOES NOT HAVE, in the program's code (1.6.76): the lowering's words (ir_member_words/3) at
 %% the statement's line; a library's refusal keeps its term, whose catch is a detection's
 cpp_no_member(M, T) :- nb_getval('$cpp_in_lib', no), ir_member_words(M, T, W), !,

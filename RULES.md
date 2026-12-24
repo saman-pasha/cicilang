@@ -27741,6 +27741,15 @@ in the first topic (The ccllib gate).
   operands, `expected '(' for function-style cast or type construction` of a type's keyword, and `x` undeclared, there
   and in each later use. Fixtures `J/unktmpl1.cpp`, `J/nostd1.cpp`, `J/nostd2.cpp`, `J/qualname1.cpp`, and
   `J/tmplnames1.cpp`, the templates' names that the rule keeps. (1.6.214)
+- A NAME THAT IS NO VALUE WHERE ONE STANDS (1.6.214; [expr.prim.id.unqual], [expr.ref]/7.3; clang's CheckDeclInExpr;
+  `cpp_name_no_value/3`, `cpp_uncalled/2`, `cpp_type_lead/3`): a class's or an enumeration's is `'S' does not refer to a
+  value` with its declaration, a typedef's `unexpected type name 'T': expected expression`, a namespace's `unexpected
+  namespace name 'n': expected expression`, a class template's `use of class template 'W' requires template arguments`,
+  and a member function named with no call `reference to non-static member function must be called`, with `did you mean
+  to call it with no arguments?` where one of the name takes none and each of several a possible target. A statement
+  that a type's name begins is `expected unqualified-id`, `S.a = 1;` `cannot use dot operator on a type`. Each was `use of
+  undeclared identifier` or `no member named`. A static member function through an object, `int (*q)() = s.h;`, is its
+  address. Fixture `J/novalue1.cpp`. (1.6.214)
 - A NAME DECLARED AGAIN WHERE C++ HAS SCOPES OF ITS OWN (1.6.214; [basic.scope.block]/2, [stmt.pre]/5,
   [dcl.struct.bind]/1; `ccl_scd_binds/5`, `ccl_scd_clash/10`, `ccl_cond_redef/4`): a structured binding's names, `auto
   [h, h] = p;` and `int q; auto [q, r] = p;`, and `int s;` after one, `redefinition of 's' as different kind of
