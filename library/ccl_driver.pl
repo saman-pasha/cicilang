@@ -3399,7 +3399,7 @@ dr_ir_warnings(F) :- nb_setval('$dr_pc_seen', []),   % the comparisons' pairs co
     dr_pp_lex(F, LWs0, RWs), ( catch(dr_lit_macro_warns(F, RWs, LWs0, LWs1, MWs), _, fail) -> true ; LWs1 = LWs0, MWs = [] ), dr_token_warns(LWs1, MWs, LWs), dr_token_warns(LWs, GWs2, GWs9), dr_scan_split(F, GWs9, GWs8), exclude(dr_sys_word(F), GWs8, GWs),   % ... a literal's that a macro writes or is given among them (1.6.167)   % ... and the words of the file's text before them (1.6.124, the preprocessor's pp_warn_lex/4)
     ( nb_current('$ir_warnings', Ws12) -> dr_plain_warns(Ws12, F, Ws11) ; Ws11 = [] ), exclude(dr_macho_said(GWs), Ws11, Ws10), dr_after_errors(F, GWs, Ws10, Ws9a), dr_dep_members(F, Ws9a, Ws9b), dr_dep_pre(F, Ws9b, Ws9), dr_deprecated_place(F, Ws9, Ws8), exclude(dr_attr_refused(GWs), Ws8, Ws7), exclude(dr_sys_word(F), Ws7, Ws6),   % the words that an error before a function's end keeps or drops (1.6.173)   % ... less the lowering's word of an attribute whose arguments the tokens refuse (1.6.169)
       % _Generic's qualified associations (1.6.115), by line; a deprecated name's note in its file (1.6.124)
-    dr_header_words(F, HWs0), dr_pp_pending(F, PWs0), partition(dr_header_pow, PWs0, PHs, PWs1), dr_header_merge(PHs, HWs0, F, HWs1), exclude(dr_sys_word(F), HWs1, HWs), exclude(dr_macho_said(HWs), Ws6, Ws), exclude(dr_sys_word(F), PWs1, PWs), findall(k(M, L), ( member(w(tokw(M, error), _, L), GWs) ; member(w(mnoted(tokw(M, error), _), _, L), GWs) ), EKs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
+    dr_header_words(F, HWs0), dr_pp_pending(F, PWs0), partition(dr_header_pow, PWs0, PHs, PWs2), dr_pow_order(F, PWs2, PWs1), dr_header_merge(PHs, HWs0, F, HWs1), exclude(dr_sys_word(F), HWs1, HWs), exclude(dr_macho_said(HWs), Ws6, Ws), exclude(dr_sys_word(F), PWs1, PWs), findall(k(M, L), ( member(w(tokw(M, error), _, L), GWs) ; member(w(mnoted(tokw(M, error), _), _, L), GWs) ), EKs),   % ... and the preprocessor's of a system header, its #warning apart (1.6.176)
     (   ( Ws \== [] ; GWs \== [] ; PWs \== [] ; HWs \== [] ) -> nb_setval('$ir_warnings', []), ( catch(ccl_kb_unkeep(F), _, fail) -> true ; true ), ( nb_current('$dr_no_warnings', yes) -> include(dr_hard_word, GWs, EWs0), reverse(Ws, WsF), include(dr_hard_word, WsF, EWs1), dr_merge_by_line(EWs0, EWs1, EWs2), include(dr_hard_word, HWs, HEs), dr_header_merge(HEs, EWs2, F, EWs3), include(dr_hard_word, PWs, PEs), dr_pp_merge(PEs, EWs3, F, EWs4), dr_fold_place(EWs4, F, EWs6), dr_said_lines(EWs6, EWs5), dr_ir_warnings_(EWs5, F, none) ; reverse(Ws, Ws000), exclude(dr_err_tokens(EKs), Ws000, Ws00), dr_merge_by_line(GWs, Ws00, Ws0), dr_warn_by_place(Ws0, F, Ws1a), dr_fold_place(Ws1a, F, Ws1b), dr_brace_place(Ws1b, F, Ws1), dr_pp_merge(PWs, Ws1, F, Ws2a), dr_header_merge(HWs, Ws2a, F, Ws2e), dr_said_lines(Ws2e, Ws2b), ( ccl_lang(cpp), catch(dr_dt_sort(Ws2b, F, Ws2c), _, fail) -> true ; Ws2c = Ws2b ), ( ccl_lang(cpp), catch(dr_co_order(Ws2c, F, Ws2), _, fail) -> true ; Ws2 = Ws2c ), dr_ir_warnings_(Ws2, F, none) )   % -w silences no error of the tokens (1.6.169)
     ;   true ).
 %% an error that the read or the lowering gave and the file's tokens tell too is said by the tokens, once (1.6.196)
@@ -3422,7 +3422,12 @@ dr_header_scan(H, Ws) :- dr_scan_try(dr_generic_warns(H), G), dr_scan_try(dr_uat
 dr_scan_try(G, Ws) :- ( catch(call(G, Ws0), _, fail) -> Ws = Ws0 ; Ws = [] ).
 dr_header_merge([], Ws, _, Ws) :- !.
 dr_header_merge([H|Hs], Ws, F, Out) :- H = w(_, P, L), dr_pos_key(F, P, L, K), ( append(Pre, [W|Post], Ws), dr_word_key(F, W, KW), \+ dr_key_less(KW, K) -> append(Pre, [H|Out1], Out), dr_header_merge(Hs, [W|Post], F, Out1) ; append(Ws, [H|Hs], Out) ).
-dr_header_pow(w(X, P, _)) :- P \== none, compound(X), arg(2, X, ' [-Wxor-used-as-pow]').   % a word that the run says at its end, a header's at its place
+dr_header_pow(w(X, P, _)) :- P \== none, dr_pow_word(w(X, P, _)).   % a word that the run says at its end, a header's at its place
+dr_pow_word(w(X, _, _)) :- compound(X), arg(2, X, ' [-Wxor-used-as-pow]').
+%% ... and the file's among the run's other words, which came before it (1.6.218): `2 ^ 7' before an #include whose header has a #warning stood after it
+dr_pow_order(F, Ps0, Ps) :- partition(dr_pow_word, Ps0, Ws, Os), ( ( Ws == [] ; Os == [] ) -> Ps = Ps0 ; dr_pow_put(Ws, F, Os, Ps) ).
+dr_pow_put([], _, Ps, Ps).
+dr_pow_put([W|Ws], F, Os0, Ps) :- W = w(_, P, L), dr_pos_key(F, P, L, K), ( append(Pre, [O|Post], Os0), O = w(_, Q, L1), dr_pos_key(F, Q, L1, K1), dr_key_less(K, K1) -> append(Pre, [W, O|Post], Os) ; append(Os0, [W], Os) ), dr_pow_put(Ws, F, Os, Ps).
 dr_word_key(F, W, K) :- W = w(X, Q, L), ( compound(X), functor(X, ppw, _), integer(L) -> dr_pos_key(F, Q, L, K) ; catch(dr_emit_key(F, W, K), _, fail) ), !.
 %% ... a word at a line that carries its file is that file's (1.6.196, ccl_line_code/3)
 dr_plain_warns([], _, []).
@@ -6908,6 +6913,7 @@ dr_uattr_pkind(Tys, P, K) :- findall(x, ( member(tok(p, S, _), P), memberchk(S, 
     findall(W, ( member(tok(Kd, W, _), P), memberchk(Kd, [kw, id]), \+ memberchk(W, [const, volatile, restrict, '__restrict', '__restrict__', '__const', register]) ), Ws0),
     ( append(Ws1, [Nm], Ws0), Ws1 \== [], \+ dr_uattr_type_word(Nm), \+ memberchk(Nm, Tys), \+ memberchk(Nm, [struct, union, enum]) -> Ws = Ws1 ; Ws = Ws0 ),
     (   NS =:= 1, Ws \== [], memberchk(char, Ws), forall(member(W, Ws), memberchk(W, [char, signed, unsigned])) -> K = str
+    ;   NS =:= 1, member(W, Ws), dr_uattr_tdptee(W, K1) -> K = K1
     ;   NS > 0 -> K = ptr
     ;   Ws = [W], memberchk(W, Tys), dr_uattr_tdkind(W, K0) -> K = K0   % a typedef's name alone, by the file's typedef (1.6.181)
     ;   member(W, Ws), memberchk(W, Tys) -> K = unknown
@@ -6916,6 +6922,9 @@ dr_uattr_pkind(Tys, P, K) :- findall(x, ( member(tok(p, S, _), P), memberchk(S, 
     ;   member(W, Ws), memberchk(W, [struct, union, float, double, '_Complex', '__float128']) -> K = other
     ;   Ws \== [], forall(member(W, Ws), memberchk(W, [char, short, int, long, signed, unsigned, '_Bool', bool, '__int128'])) -> K = int
     ;   K = unknown ).
+%% ... A POINTER TO WHAT A TYPEDEF NAMES (1.6.218; clang's checkFormatStringType over the canonical type): glib's `typedef char gchar; void f(const
+%% gchar *fmt, ...) __attribute__((format(printf, 1, 2)));' was `format argument not a string type', a valid program refused
+dr_uattr_tdptee(W, K) :- atom(W), \+ dr_uattr_type_word(W), catch(ccl_typedef_of(W, T), _, fail), catch(ccl_resolve_type(T, R), _, fail), !, dr_uattr_canon_kind(ptr([], R), K).
 %% a bit-field's declarator: the name, its lists, the `:', the width and the lists after it, to the `;'
 dr_uattr_bdecl(Ts, Ls, Rest) :- dr_uattr_dstars(Ts, Ls1, [tok(id, Name, _)|Ts1]), \+ dr_uattr_type_word(Name), \+ dr_macro_body(Name, _, _), dr_uattr_lists(Ts1, Ls2, [tok(p, ':', _)|Ts2]),
     dr_uattr_width(Ts2, Ts3), dr_uattr_lists(Ts3, Ls3, Rest), Rest = [tok(p, ';', _)|_], append(Ls1, Ls2, Ls12), append(Ls12, Ls3, Ls).
@@ -6944,7 +6953,7 @@ dr_uattr_fn_fi(HTs, DTs, Params, Tys, fi(Ps, Va, Rp, no, NL)) :- dr_uattr_result
     dr_uattr_dstars(DTs, _, [tok(id, _, NL)|_]), dr_uattr_fparams(Params, Tys, Ps, Va), !.
 %% ... its result, by its `*' or the typedef that its specifiers name: str a pointer to a character (1.6.196), yes another pointer, ref C++'s
 %% reference, no any other
-dr_uattr_result(HTs, [tok(p, '*', _)|Ts], Rp) :- !, ( Ts \= [tok(p, '*', _)|_], findall(W, ( member(tok(Kd, W, _), HTs), memberchk(Kd, [kw, id]), memberchk(W, [char, void, int, long, short, float, double, struct, union, enum]) ), Ws), Ws == [char] -> Rp = str ; Rp = yes ).
+dr_uattr_result(HTs, [tok(p, '*', _)|Ts], Rp) :- !, ( Ts \= [tok(p, '*', _)|_], findall(W, ( member(tok(Kd, W, _), HTs), memberchk(Kd, [kw, id]), memberchk(W, [char, void, int, long, short, float, double, struct, union, enum]) ), Ws), ( Ws == [char] ; Ws == [], member(tok(id, X, _), HTs), dr_uattr_tdptee(X, str) ) -> Rp = str ; Rp = yes ).
 dr_uattr_result(_, [tok(p, R, _)|_], ref) :- memberchk(R, ['&', '&&']), !.
 dr_uattr_result(HTs, _, Rp) :- ( member(tok(id, X, _), HTs), ( dr_uattr_tdkind(X, K) -> true ; dr_uattr_libtd(X, R), dr_uattr_canon_kind(R, K) ), memberchk(K, [ptr, str, unknown]) -> ( K == str -> Rp = str ; Rp = yes ) ; Rp = no ).
 %% ... A DECLARATION OF SEVERAL FUNCTIONS (1.6.181; clang's ProcessDeclAttributes over each declarator): `__attribute__((nonnull))

@@ -140,7 +140,7 @@ cpp_tc_mark_args(T, Cs) :- T =.. [_|As], forall(member(A, As), cpp_tc_mark(A, Cs
 %% a binding's, a capture's and a label's name are the item's own. A class with a base that is no template-id of its own parameters
 %% is not asked, the name may be the base's, a local one's among them; where the program has a using-directive, a block's too, a
 %% name that anything in the unit declares is let pass
-cpp_tmpl_names(Units) :- findall(L-Q, ( member(unit(Is), Units), findall(I, ( member(I, Is), I \= include(_, _, _) ), Js), ( ck_sub_term(using(_, namespace(_)), Js) -> Un = Is ; Un = [] ), cpp_tmpl_text(Js, [], P, T, L0), cpp_tmpl_unknown(Un, P, T, L0, Q, L) ), Us), Us \== [], !, ( ir_rc_on -> forall(member(U, Us), cpp_tmpl_say(U, pend)) ; Us = [U|_], cpp_tmpl_say(U, throw) ).   % each one, where the build goes on
+cpp_tmpl_names(Units) :- findall(L-Q, ( member(unit(Is), Units), findall(I, ( member(I, Is), I \= include(_, _, _) ), Js), cpp_tmpl_text(Js, [], P, T, L0), cpp_tmpl_unknown(P, T, L0, Q, L) ), Us), Us \== [], !, ( ir_rc_on -> forall(member(U, Us), cpp_tmpl_say(U, pend)) ; Us = [U|_], cpp_tmpl_say(U, throw) ).   % each one, where the build goes on
 cpp_tmpl_names(_).
 cpp_tmpl_say(L-Q, K) :- nb_setval('$cpp_line', L), ( ccl_line_plain(L, H, L1) -> nb_setval('$ir_fail_file', H) ; L1 = L ), E = error(not_lowered(undeclared_use(Q)), where(file, line(L1))), ( K == throw -> throw(E) ; ir_rc_pend(E, file), nb_getval('$ir_rc_tmpl', Ss), nb_setval('$ir_rc_tmpl', [L-Q|Ss]), nb_setval('$ir_fail_file', none) ).
 cpp_tmpl_text(Is, P0, P, T, L) :- member(I, Is),
@@ -148,9 +148,9 @@ cpp_tmpl_text(Is, P0, P, T, L) :- member(I, Is),
     ;   I = extern_c(_, Js), is_list(Js) -> cpp_tmpl_text(Js, P0, P, T, L)
     ;   I = template(L, _, function(_, _, _, N, _, _, B)), atom(N), compound(B) -> P = P0, T = I
     ;   ( I = template(L, _, declare(_, base(_, Ss))) ; I = declare(L, base(_, Ss)), ck_sub_term(template(_, _, _), Ss) ), \+ \+ member(class(_, _, _, _), Ss) -> P = P0, T = I ).
-cpp_tmpl_unknown(Un, P, T, L0, Q, L) :- \+ ( ck_sub_term(class(_, _, Bs, _), T), member(base(_, B), Bs), \+ ( B = tmpl(_, As), ck_sub_term(typedef(V), As), T = template(_, Ps, _), member(tparam(_, V, _), Ps) ) ),
+cpp_tmpl_unknown(P, T, L0, Q, L) :- \+ ( ck_sub_term(class(_, _, Bs, _), T), member(base(_, B), Bs), \+ ( B = tmpl(_, As), ck_sub_term(typedef(V), As), T = template(_, Ps, _), member(tparam(_, V, _), Ps) ) ),
     ( T = template(_, _, X) -> true ; findall(X0, ( ck_sub_term(template(_, _, X0), T) ), Xs), member(X, Xs) ), findall(L1-N, cpp_tmpl_value(X, L0, N, L1), Vs), findall(N, member(_-N, Vs), Ns0), sort(Ns0, Ns),
-    findall(N, ( member(N, Ns), \+ cpp_tmpl_own(T, N), cpp_declared_nowhere(P, N), \+ cpp_tmpl_own(Un, N), \+ ( Un \== [], atom_concat('.', N, DN), cpp_tmpl_keyed(Un, DN) ) ), Qs), Qs \== [],
+    findall(N, ( member(N, Ns), \+ cpp_tmpl_own(T, N), cpp_declared_nowhere(P, N) ), Qs), Qs \== [],
     member(L-Q, Vs), memberchk(Q, Qs).
 %% ... the names that stand as values, each with its statement's line
 cpp_tmpl_value(T, L0, N, L) :- compound(T), arg(1, T, A1), ( integer(A1), A1 > 0, T \= int(_) -> L1 = A1 ; L1 = L0 ),

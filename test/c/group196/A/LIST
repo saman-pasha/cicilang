@@ -245,3 +245,16 @@ typedefs|w|td6.cpp|
 twice|w|dn10.cpp|
 substmt|r|ds1.cpp|
 substmt|r|an1.cpp|
+hdrtext|f|ht6.c|
+hdrtext|f|ht7.c|
+hdrtext|w|ht8.c|
+hunused|r|hu7.c|
+tmplnames|r|tn10.cpp|
+stream|r|st22.c|-Iangi
+stream|r|st23.c|
+stream|w|pe3.c|
+stream|w|pe4.c|
+fmttype|w|fmttd1.c|
+fmttype|w|fmttd2.cpp|
+fmttype|w|fmttd3.c|
+hdrstop|w|sm5.c|

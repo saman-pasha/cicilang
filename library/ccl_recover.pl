@@ -94,7 +94,8 @@ ir_rc_failed :- ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), m
 
 %% the words of a unit with an error, those of the program's own headers, by their lines, before the file's of a later line than
 %% the #include that brings them
-ir_rc_order(Ws, Ws1) :- findall(k(T, P, L)-W, ( member(W, Ws), ir_rc_hdr_word(W, T, P, L) ), KVs0), KVs0 \== [], !, exclude(ir_rc_is_hdr_word, Ws, Ms), keysort(KVs0, KVs), ir_rc_weave(KVs, Ms, Ws1).
+%% (1.6.218: a header's of a header by its place in the text, dr_pos_key/4, not by its name: `h.h' that includes `in.h' said its own later line first)
+ir_rc_order(Ws, Ws1) :- ( nb_current('$ccl_src_file', F) -> true ; F = none ), findall(k(T, K, P)-W, ( member(W, Ws), ir_rc_hdr_word(W, T, P, L), dr_pos_key(F, P, L, K) ), KVs0), KVs0 \== [], !, exclude(ir_rc_is_hdr_word, Ws, Ms), keysort(KVs0, KVs), ir_rc_weave(KVs, Ms, Ws1).
 ir_rc_order(Ws, Ws).
 ir_rc_is_hdr_word(W) :- ir_rc_hdr_word(W, _, _, _), !.
 ir_rc_hdr_word(w(return_type(_, N, L0), none, _), T, P, L) :- atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P), P \== none, !, ( ccl_line_plain(L0, _, L1) -> true ; L1 = L0 ), dr_fn_close(P, L1, L), catch(dr_top_include_line(P, T), _, fail), integer(T), !.   % a body's end, by its closing brace (1.6.208)
