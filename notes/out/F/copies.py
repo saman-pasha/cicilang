@@ -201,7 +201,7 @@ COPIES += [
 COPIES = [c for c in COPIES if c[0] != "F37"]
 COPIES += [
 ("F51", "library/ccl_cpp_expr.pl", "( cpp_trap_text(A0, Cs) -> A = str(Cs) ; A = A0 )", "A = A0", ["trapstr1.cpp", "trapstr2.cpp"], "a verbose trap's string evaluated"),
-("F52", "library/ccl_cpp_eval.pl", "cpp_eval_agg_init(arr(B, _), S, Env, Env, arr(L)) :- cpp_eval_text_lit(S, Us0), !,", "cpp_eval_agg_init(arr(B, _), S, Env, Env, arr(L)) :- fail, cpp_eval_text_lit(S, Us0), !,", ["cxvalue7.cpp"], "a character array made of a literal"),
+("F52", "library/ccl_cpp_eval.pl", "cpp_eval_agg_init(arr(B, ET), S, Env, Env, arr(L)) :- cpp_eval_text_lit(S, Us1), !,", "cpp_eval_agg_init(arr(B, ET), S, Env, Env, arr(L)) :- fail, cpp_eval_text_lit(S, Us1), !,", ["cxvalue7.cpp"], "a character array made of a literal"),
 ("F53", "library/ccl_cpp_eval.pl", "cpp_eval_reduce(sizeof(E), Env, int(S)) :- cpp_eval_stype(E, Env, T),", "cpp_eval_reduce(sizeof(E), Env, int(S)) :- fail, cpp_eval_stype(E, Env, T),", ["cxvalue7.cpp"], "a size of what no local holds"),
 ]
 COPIES += [
@@ -336,11 +336,9 @@ COPIES += [
 ("F326", "library/ccl_cpp_expr.pl", "cpp_src_raw(id(N), C, R) :- !, atom(N), cpp_src_var(N, C0, W),", "cpp_src_raw(id(N), C, R) :- !, fail, atom(N), cpp_src_var(N, C0, W),", ["srctype2.cpp", "srctype3.cpp"], "a variable's"),
 ("F327", "library/ccl_cpp_expr.pl", "cpp_src_note_auto(N, T0, E) :- ( T0 = base(_, [auto]),", "cpp_src_note_auto(N, T0, E) :- ( fail, T0 = base(_, [auto]),", ["srctype3.cpp"], "an auto's by its initializer"),
 ("F328", "library/ccl_cpp_expr.pl", "cpp_src_key(W, T, X, K) :- ( cpp_src_own_name(T, X) -> Kd = e ; Kd = s ),", "cpp_src_key(W, T, X, K) :- Kd = s,", ["srctype4.cpp", "srctype2.cpp"], "a nested class's own name, which has no aka"),
-("F329", "library/ccl_cpp_expr.pl", "( catch(ccl_typedef_of(K, _), _, fail) -> true ; ccl_note_typedef(K, T) )   % the lowering's table is built again", "true", ["srctype3.cpp"], "the name noted again in the lowering's table"),
+("F329", "library/ccl_cpp_expr.pl", "( catch(ccl_typedef_of(K, _), _, fail) -> true ; ccl_note_typedef(K, T) )   % the lowering's table is built again", "true", ["srctype10.cpp"], "the name noted again in the lowering's table"),
 ("F330", "library/ccl_cpp_expr.pl", "( catch(cpp_src_words(cpp_ptr_pair_word(Op, A, B, W1)), _, fail) -> true ; W1 = W )", "W1 = W", ["srctype2.cpp"], "the words made again under the mark"),
-("F331", "library/ccl_driver.pl", "dr_wr_parm(_, D, D1) :- nb_current('$dr_wr_place', in(C, L)), cpp_src_param_shown(C, L, _, D, D1), !.", "dr_wr_parm(_, D, D1) :- fail, nb_current('$dr_wr_place', in(C, L)), cpp_src_param_shown(C, L, _, D, D1), !.", ["srctype4.cpp", "srctype8.cpp"], "a member function's parameter by the class's record"),
-("F332", "library/ccl_driver.pl", "dr_wr_of(_, L, X, no, T, T1) :- cpp_src_var_shown(X, L, T, T2), !, T1 = T2.", "dr_wr_of(_, L, X, no, T, T1) :- fail, cpp_src_var_shown(X, L, T, T2), !, T1 = T2.", ["srctype4.cpp"], "a variable's words by the note of it"),
-("F333", "library/ccl_cpp_overload.pl", "( cpp_src_shown(PT0, C, Y0, Y) -> true ; Y = Y0 )", "Y = Y0", ["srctype4.cpp", "srctype8.cpp"], "a candidate's parameter"),
+("F333", "library/ccl_cpp_overload.pl", "( cpp_src_shown(PT0, C, Y0, Y) -> true ; Y = Y0 )", "Y = Y0", ["srctype10.cpp"], "a candidate's parameter"),
 ("F334", "library/ccl_ir.pl", "ir_val_text(E, T, A) :- ( ir_val_sugar(E, T, S),", "ir_val_text(E, T, A) :- ( fail, ir_val_sugar(E, T, S),", ["srctype7.cpp"], "an operand's typedef with its aka"),
 ("F335", "library/ccl_cpp_expr.pl", "cpp_int_ptr_term(returning, K, Dir, TA, B, TB, W) :- cpp_fsig_now(", "cpp_int_ptr_term(returning, K, Dir, TA, B, TB, W) :- fail, cpp_fsig_now(", ["srctype6.cpp"], "a function's result as written"),
 ("F336", "library/ccl_cpp_expr.pl", "\\+ ( Op == '!', cpp_truth_converts(A) ), !,\n    cpp_src_words(cpp_arg_words(A, TA))", "\\+ ( Op == '!', cpp_truth_converts(A) ), !, fail,\n    cpp_src_words(cpp_arg_words(A, TA))", ["classop1.cpp"], "an operator over a class that nothing takes"),
@@ -361,9 +359,25 @@ COPIES += [
 ("F351", "library/ccl_cpp_expr.pl", "cpp_object_tmpl_notes(C, Pl, As, Ns) :- length(As, N),", "cpp_object_tmpl_notes(C, Pl, As, Ns) :- fail, length(As, N),", ["objcall3.cpp"], "an operator() template's note"),
 ("F352", "library/ccl_cpp_library.pl", "cpp_object_call(Name, _, As, _) :- cpp_object_call_words(id(Name), As, W), cpp_refuse_prog(W).", "cpp_object_call(_, _, _, _) :- fail.", ["objcall3.cpp"], "a file's object that no operator() takes"),
 ("F353", "library/ccl_ir.pl", "cpp_assign_hint(S, To, Ec, x, with_notes(x, Hs)) -> append(Ns0, Hs, Ns) ; Ns = Ns0", "fail -> true ; Ns = Ns0", ["asghint1.cpp"], "the hint of a class's value assigned to a pointer"),
-("F354", "library/ccl_driver.pl", "( T == S -> true ; atom_concat('\\' (aka \\'', S, S1), sub_atom(T, B, _, _, S1), B > 0 ), !.", "true, !.", ["srctype4.cpp"], "a path that names another type"),
 ]
 COPIES += [
 ("F355", "library/ccl_cpp_stmt.pl", "\\+ cpp_free_operator_call(Op, A, [B], _), !, cpp_logic_side(A, A, B, A2)", "!, cpp_logic_side(A, A, B, A2)", ["classop7.cpp"], "a free operator && over two objects"),
 ("F356", "library/ccl_cpp_stmt.pl", "\\+ ( cpp_class_of_type_of(A, C), catch(cpp_method_on(A, C, operator(Op), [B], _, _), error(not_lowered(_), _), fail) ), \\+ cpp_free", "\\+ cpp_free", ["classop7.cpp"], "a member's operator &&"),
 ]
+COPIES += [
+("F357", "library/ccl_ir.pl", "( catch(ir_record_type(E1), _, fail) -> ( catch(ir_member_words(N, E1, W2)", "( \\+ catch(ccl_resolve_type(E1, ptr(_, _)), _, fail) -> ( catch(ir_member_words(N, E1, W2)", ["memref1.cpp", "memref2.c"], "a member of a pointer to what is no record"),
+("F358", "library/ccl_ir.pl", "-> W = both(member_ref_ptr(TP), W2) ; W = member_ref_ptr(TP) )", "-> W = member_ref_ptr(TP) ; W = member_ref_ptr(TP) )", ["memref1.cpp", "memref2.c"], "the record's own word after the pointer's"),
+("F359", "library/ccl_recover.pl", "ir_rc_own(both(W, _)) :- !, ir_rc_own(W).", "ir_rc_own(both(_, _)) :- !, fail.", ["memref2.c"], "C's two errors of one operation"),
+("F360", "library/ccl_cpp_overload.pl", "( P = class(D), cpp_cand_bare(D, T0, T1) -> T = T1 ; T = T0 )", "T = T0", ["implname1.cpp"], "an implicit member's parameter by the class's own name"),
+("F361", "library/ccl_cpp_expr.pl", "cpp_int_ptr_term(initializing, K, Dir, TA, B, TB, W) :- nb_current(", "cpp_int_ptr_term(initializing, K, Dir, TA, B, TB, W) :- fail, nb_current(", ["srctype9.cpp"], "a variable by its class's own typedef"),
+("F362", "library/ccl_cpp_expr.pl", "( cpp_src_asked(A, ATs) -> true ; ATs = AT )", "ATs = AT", ["srctype10.cpp"], "an argument's words"),
+("F363", "library/ccl_cpp_expr.pl", "cpp_member_type_misfit(C, M, As, Obj, W) :- cpp_src_words(cpp_member_type_misfit_(C, M, As, Obj, W)).", "cpp_member_type_misfit(C, M, As, Obj, W) :- cpp_member_type_misfit_(C, M, As, Obj, W).", ["srctype9.cpp"], "a member's call that found none"),
+]
+COPIES += [
+("F364", "library/ccl_cpp_expr.pl", "cpp_passing_type(W00, D, D1, W0), cpp_src_shown(PT, C, D, D1) -> true ; W0 = W00 )", "fail -> true ; W0 = W00 )", ["srctype10.cpp"], "a member's parameter as the member writes it"),
+("F365", "library/ccl_cpp_expr.pl", "( LA = [_, _|_] -> cpp_member_none_word(", "( L = [_, _|_] -> cpp_member_none_word(", ["srctype10.cpp"], "a name's other overload of another count"),
+("F366", "library/ccl_ir.pl", "( S == initializing, ir_init_src(To, To1) -> ir_type_aka(To1, B)", "( fail, S == initializing, ir_init_src(To, To1) -> ir_type_aka(To1, B)", ["srctype10.cpp"], "a class's value for a local of its class's own typedef"),
+("F367", "library/ccl_cpp_expr.pl", "( catch(cpp_in_class(C, cpp_resolved_params(Ps0, Ps1)), _, fail) -> Ps = Ps1 ; Ps = Ps0 ).", "Ps = Ps0.", ["membertd1.cpp"], "a member's parameters as its class reads them"),
+("F368", "library/ccl_driver.pl", "( sub_atom(Hd, _, _, _, '::') -> sub_atom(Tx1, _, _, 0, Hd) ; true )", "true", ["srctype4.cpp", "srctype8.cpp"], "a scoped name that the words have"),
+]
+COPIES += [("F369", "library/ccl_cpp_class.pl", "member(ctor(_, _, Ps1, _, Bd), Ms), Bd \\== default, length(Ps, N),", "member(ctor(_, _, Ps1, _, _), Ms), length(Ps, N),", ["inhdef1.cpp"], "a defaulted constructor, which hides no inherited one here")]

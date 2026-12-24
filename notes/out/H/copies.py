@@ -102,4 +102,6 @@ COPIES = [
  ('H99', C, "( T0 = v(D0) ; T0 = h(D0) ), memberchk(d(D0), Own)", "( T0 = v(D0) ; T0 = h(D0) ), memberchk(e(D0), Own)", g('flows_bad15.c'), "a parameter that points to text is a place that a push stores in"),
  ('H100', Y, "ccl_template_name(declare(_, base(_, [class(N, _)])), N) :- atom(N), !.", "", g('fwdtmpl1.cpp'), "a class template that a header only declares is no template"),
  ('H101', C, "ck_cont_use(St, V) :- ( ck_ccl_borrowing_obj(V) ->", "ck_cont_use(St, V) :- ( fail ->", g('contkey_bad7.c'), "a ccllib container of dead borrows is asked its count"),
+ ('H102', 'library/ccl_cpp_stmt.pl', "cpp_consteval_values(S, S1), cpp_temps_named(Ts0, S1, Ts)", "cpp_consteval_values(S, S1), Ts = Ts0", g('tempghost2.cpp'), "a temporary that a thrown walk registered is destroyed at the statement's end"),
+ ('H103', 'library/ccl_cpp_stmt.pl', "nb_setval('$cpp_temps', B), cpp_temps_named(Ts0, E0, Ts)", "nb_setval('$cpp_temps', B), Ts = Ts0", g('tempghost2.cpp', 'tempghost1.cpp'), "... and at a condition's"),
 ]

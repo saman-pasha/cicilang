@@ -57,8 +57,22 @@ value and is taken now.
 **Function templates over an instance (I108).** `template <class T> int first(const vector<T> &v)` was `the type of its value is not
 known here` at `v[0]`: the reader makes an instance's calls and operators, and a template's body has no type yet. The reader keeps such a template's
 tokens and reads them once a set of types, deduced from the call's arguments or written; an explicit specialization leaves the name to
-the desugaring where the template is not the reader's. A CLASS template whose member is an instance's object over its parameter is found
-beside it and is not done.
+the desugaring where the template is not the reader's. A CLASS TEMPLATE AND AN ALIAS TEMPLATE were found beside
+them and are done too: `template <class T> struct stack2 { vector<T> v; };` is the class `stack2__int` where `stack2<int>` is named, its
+members defined out of it, its default arguments, its explicit specializations and instantiations, a class that derives from it at a
+function template, two units over one header. A partial specialization and one in a namespace are refused by name.
+
+**A class whose base holds an instance's object (found beside the class templates).** BUILT WRONG WITH NO WORD: `struct derived : base { };
+derived d;` over `vector<int> v;` in the base had the stack's bytes for its vector, and the first push wrote through them, a segmentation
+fault here; valgrind's three uninitialised reads in `new derived` too. The tag that the reader keeps of a class had no base's member. A
+constructor of the derived class left the base's vector, `a borrowed struct's own field not whole`; an array of such classes was `no
+viable conversion from 'int'`; a copy constructor's `items(clone(o.items))` was `cannot_clone`; and `bag r; r.add(x); return r;` was
+`owner live where a call may throw`, though the unwinding road's destructor ran.
+
+**Value-initialization of a class whose default constructor is defaulted beside others (found beside it).** `struct S { int k; S() = default; S(int
+q) : k(q) {} }; S s{};` LEFT WHAT THE STACK HELD, with no word, in 1.6.212 -- clang++ prints 0 --, and on the trunk was `no matching
+constructor for initialization of 'S'`: 1.6.196's candidates count no defaulted one. `new S{}`, `new S()` and `new (p) S{}` were refused in
+1.6.212 too. And `operator new(64)` by its bare name was `type_error(atomic, operator(new))`.
 
 **The words of a typedef's type at an instance's call (beside I34).** `typedef const char *text; text t = "ab"; s == t` found no `_eq_ptr_char`, nor did a
 variant take a `(ul)3` of a typedef of unsigned long: an operand's words are the typedef's name's first and then those of the type
@@ -71,6 +85,10 @@ that it names.
 writes the moves of an object that its scope drops before the desugaring chooses the function, `ins(move(v))`. No fixture of the areas had
 a ccllib object handed to a reference. cpp_read_move/2 judges the object; test/c/group196/I/refargs.cpp has a free function's, a member
 function's, a static's, an overload's, a constructor's, a function object's, a closure's and an operator's such parameter.
+
+**Found and left, an aggregate's items and an exception.** `struct H { A a; B b; }; H h{A(2), B(3)};` where B's constructor throws destroys no `a`:
+clang++ prints `~A2` before the handler's line, and so for `= {A(4), 5}`, `new H{6, 7}` and an array's second element, each with no word in
+1.6.212 too. The same missing cleanup is why `struct ha { d1 a; d2 b; }; ha g;` over two classes that hold a vector is refused.
 
 **Found and left to area F.** `typedef A TA; template <> int r<TA>(const TA &)` beside the primary `template <class T> int r(const T &)`: `r(a)` calls the
 primary where clang++ calls the specialization, with no word, in 1.6.212 too.

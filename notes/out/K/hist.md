@@ -42,9 +42,25 @@ before they are set with clang's `whenever 'if' condition is false` and its note
 strings with no place for their zero: ten groups by clang's own rules and in its order; over fifty old fixtures under -Wall -Wextra no
 word of them was wrong but in the language's own forms. The predefined macros' order (C5) was made again with the flags' and the
 targets' sets.
-**What is not done.** C++ has none of the -Wall words; C6 to C9, I99, D29 and G158 are machines and languages of their own.
+**What the preprocessor tells (C6b, G153's rest).** `-H` prints clang's list of the headers with their depths and `Multiple include guards
+may be useful for:`; `-dD` and `-dI` write the directives into -E's text, the literals' own spaces kept; `-save-temps` keeps clang's
+files. A header whose guard stood under a comment was read again at each #include, its guard not found: 30 of glibc's headers.
+**The smaller words of -Wall and -Wextra, and those that a flag alone turns on (I1, in C).** The qualifiers of a return type, null pointer
+arithmetic, casts of function types, a recursion that no path leaves, a loop whose condition nothing changes, misleading indentation,
+comparisons that together fix their answer, unknown pragmas, a line comment that a backslash continues; and -Wshadow, -Wimplicit-fallthrough,
+-Wstrict-prototypes, -Wmissing-prototypes, -Wmissing-variable-declarations, -Wdeclaration-after-statement, -Wvla, -Wswitch-enum, -Wswitch-default,
+-Wcast-qual, -Wcast-align, -Wgnu-pointer-arith, -Wfloat-equal, -Wformat-nonliteral and -Wundef. On by default and never said: `function 'f' has internal
+linkage but is not defined`, whose program met the link's error alone.
+**An object named in its own initializer.** `int *p = (int *)&p;` of a static local and `struct n n = { &n }` in C++ were refused, or were
+the outer object of the name: a declarator's scope begins after it (6.2.1), and each local is declared before its initializer is lowered.
+**Function multiversioning (C6, C7, C8).** `target_clones`, `target("...")` overloads and aarch64's `target_version` were one version or
+refused: library/ccl_mv.pl writes clang's versions, resolvers and ifuncs, its order of the versions and its words, in C and C++, on x86-64
+and aarch64, and an ifunc's program runs as clang's. `target()` on aarch64 gives its features. **Found beside it.** The alias of
+one overload of two had the function's bare name; a second definition after attributes had no note `previous definition is here`.
+**What is not done.** -Wconversion, -Wdouble-promotion, -Warray-parameter and -Wunused-macros in C, and C++'s whole -Wall; the sanitizers (I97),
+Clang's blocks (C9, I99), i386 (D29), riscv64, FreeBSD and mingw (G158), arm_sve.h's types.
 
 **What changes.** The reader's reads change (keywords by the level, packed enums, attributes' notes: `ccl_reader_version/1`) and what the
 lowering emits (`ccl_lowering_version/1`). No module changed. New files: library/ccl_fflags.pl, library/ccl_flags.pl, module/gen-flags.pl, library/ccl_tbuiltin.pl, library/ccl_ia32.pl, library/ccl_ia32x.pl,
-library/ccl_neon.pl, module/gen-tbuiltins.pl, library/ccl_armdeps.pl, module/gen-armdeps.pl, library/ccl_wextra.pl;
-test/flow.sh's list needs the two libraries. test/cpp.sh's loop of refusals changed.
+library/ccl_neon.pl, module/gen-tbuiltins.pl, library/ccl_armdeps.pl, module/gen-armdeps.pl, library/ccl_wextra.pl, library/ccl_mv.pl;
+test/flow.sh's list has them. test/cpp.sh's loop of refusals changed.

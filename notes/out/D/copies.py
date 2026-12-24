@@ -469,7 +469,7 @@ _N3 = [
  (R, "ccl_lang(c), ET = base(_, [enum(_, none)]), ir_incomplete_type(ET, _) -> ir_sizeof_refuse(ET) ;", "fail -> true ;", ['enumsize1.c'], "sizeof of an enumeration that nothing completes"),
  (S, "( Op == '<=>', ccl_lang(c) ->", "( fail ->", ['igotofault1.c'], "C has no three-way comparison"),
  (R, "ir_str_arr_text(wstr(S), A) :- ccl_lang(c),", "ir_str_arr_text(wstr(S), A) :- fail,", ['widelit1.c'], "a wide literal's array in the words"),
- (_RC, "( E \\= error(not_lowered(igoto_nolabels), _), nb_getval('$ir_addr_labels', []) ->", "( fail ->", ['igotofault1.c'], "a computed goto's second error"),
+ (_RC, "( ccl_lang(c), E \\= error(not_lowered(igoto_nolabels), _), nb_getval('$ir_addr_labels', []) ->", "( fail ->", ['igotofault1.c'], "a computed goto's second error"),
  (_RC, "dr_en_prev(outer, N, L, F) :- !,", "dr_en_prev(outer, N, L, F) :- !, fail,", ['anonredecl1.c'], "the note of a member that an anonymous record redeclares"),
  (_RC, "[C]), ( S == empty -> ir_loop_empty(while, L) ; true ),", "[C]),", ['emptybody1.c'], "a refused while's empty body"),
  (_RC, "( S == empty, \\+ ( C \\== none, ir_rc_undeclared(C, [_|_]) ) -> ir_loop_empty(for, L) ; true )", "( S == empty -> ir_loop_empty(for, L) ; true )", ['emptybody1.c'], "a for's over an undeclared name says none"),
@@ -525,7 +525,7 @@ _N4 = [
  (D, 'dr_syn_no_member(p, O) :- !, ( dr_syn_no_begin', 'dr_syn_no_member(p, O) :- fail, !, ( dr_syn_no_begin', _B4, "a stop of 1.6.214: dr_syn_no_member(p, O) :- !, ( dr_syn_no_begin(O) -> O == '"),
  (D, 'dr_syn_no_member(K, _) :- dr_syn_lit(K).', 'dr_syn_no_member(K, _) :- fail, dr_syn_lit(K).', _B4, 'a stop of 1.6.214: dr_syn_no_member(K, _) :- dr_syn_lit(K).'),
  (_RC, 'ir_rc_insert([pe(_, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi(E), \\+ ir', 'ir_rc_insert([pe(_, _, L, _, E, _)|Ps], Ws0, Ws) :- fail, ir_rc_semi(E), \\+ ir', _B4, 'a stop of 1.6.214: ir_rc_insert([pe(_, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_se'),
- (_RC, 'ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi_for(E), a', 'ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- fail, ir_rc_semi_for(E), a', _B4, 'a stop of 1.6.214: ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_se'),
+ (_RC, 'ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_semi_for(E), E = error(said(Es), _),', 'ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- fail, ir_rc_semi_for(E), E = error(said(Es), _),', _B4, 'a stop of 1.6.214: ir_rc_insert([pe(P, _, L, _, E, _)|Ps], Ws0, Ws) :- ir_rc_se'),
  (_RC, 'ir_rc_insert([after(_, pe(_, _, L, _, E, _))|Ps], Ws0, Ws) :- ir_rc_semi(E), membe', 'ir_rc_insert([after(_, pe(_, _, L, _, E, _))|Ps], Ws0, Ws) :- fail, ir_rc_semi(E), membe', _B4, 'a stop of 1.6.214: ir_rc_insert([after(_, pe(_, _, L, _, E, _))|Ps], Ws0, Ws) :'),
  (_RC, 'ir_rc_insert([after(E0, pe(P, _, L, _, E, _))|Ps], Ws0, Ws) :- append(Pre, [S|Post]', 'ir_rc_insert([after(E0, pe(P, _, L, _, E, _))|Ps], Ws0, Ws) :- fail, append(Pre, [S|Post]', _B4, 'a stop of 1.6.214: ir_rc_insert([after(E0, pe(P, _, L, _, E, _))|Ps], Ws0, Ws) '),
  (_RC, 'ir_rc_after(w(err(error(not_lowered(X), _), _), _, L), L, _) :- ir_rc_conv(X), !, fa', 'ir_rc_after(w(err(error(not_lowered(X), _), _), _, L), L, _) :- fail, ir_rc_conv(X), !, fa', _B4, 'a stop of 1.6.214: ir_rc_after(w(err(error(not_lowered(X), _), _), _, L), L, _)'),
@@ -586,3 +586,6 @@ _N5 = [
  (D, "dr_syn_open_back(Rs, 0, none, F), ( F = tok(kw, W, _) ->", "dr_syn_open_back(Rs, 0, none, F), ( fail, F = tok(kw, W, _) ->", ['stopblock2.c', 'groupcast1.c'], "a type in the parentheses before a brace"),
 ]
 COPIES += [('D%d' % (560 + i), f, o, _f(o) if n is None else n, fx, w) for i, (f, o, n, fx, w) in enumerate(_N5)]
+COPIES += [('D583', D, "( Rest = [_|Rest1], dr_uattr_alone(Rest1) -> ", "( fail -> ", ['packedlead1.c'], "GNU's packed before a tag's declaration alone"),
+ ('D584', D, "dr_uattr_alone([tok(kw, W, _), tok(p, ';', _)|_]) :- dr_syn_type_word(W).", "dr_uattr_alone(none).", ['packedlead1.c'], "... before a type and nothing")]
+COPIES += [('D585', 'library/ccl_cpp_overload.pl', "cpp_local_object(N), \\+ cpp_local_enumerator(N) ->", "cpp_local_object(N) ->", ['enumdflt1.cpp'], "a function's own enumerator in a local class's default argument")]

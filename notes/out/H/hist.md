@@ -105,3 +105,11 @@ argument's block to the result, and `free(h)` over a list of two then leaked one
 **Pointers in ccllib's hash tables and in an any (H72, H73).** An `unordered_set<int *>` hashes the address (`ccllib_table_address/1`), one of `const char *` names its functions still; `any<> a
 = p;` is a borrow of p's source (`ck_ccl_made/4`). `test/ccllib/safe/any_of_pointer.c` is valid now and gone. H105, clang's `null passed to a callee that requires a non-null
 argument`, was done by another area's stage in 1.6.203.
+
+**The second merge of the trunk (areas C, F and K).** The reader marks a braced mem-initializer in one way now, the trunk's `'$braced'(X)` at the list's first item; the desugaring's walk over an initializer-list
+constructor reads that mark. `ccl_infer.pl` had two calls of `cpp_conv_op/5` that this area's change to six arguments had left behind, inside a catch, silent: mended. Two faults were met:
+`__builtin_elementwise_clzg` over a vector was `not lowered yet` (`test/c/run/builtinfloats.c`), an unbound variable that area K's change of the elementwise builtins left in `ccl_ir.pl`: mended here.
+
+**A temporary that nothing made was destroyed (found, not in the list).** `int n = (int)std::strlen((s + "x").c_str());` over a std::string built with no word and ended by `free(): invalid pointer`, in main 1.6.212
+too: the walks that ask an argument's type or its constant registered eight temporaries of the statement beside the one that its code makes, and the statement's end destroyed the nine. `cpp_temps_named/3` keeps those that
+the walked code names.

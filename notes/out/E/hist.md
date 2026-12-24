@@ -319,3 +319,14 @@ file scope over `struct D : B1, B2' held d's own address, and `p->j' printed 5 f
 `T a[] = {1, 2, 3, 4};' in a template over a T of two members had four elements for two; main destroyed a D that nothing made where it read a static inline
 array of them. None of these said a word. `int z[2][2] = {{1, two()}, {two()}};' and `static int a[3] = {two(), i};' were `not lowered yet'. An array of addresses, `const
 char *n[2] = {a, b};', was made before main in the unit's order, where an initializer before it read null; it is data now, as clang's is.
+
+Constants, defaults and choices. `_Bool b = 5;' at file scope held 5 in every version, in C too: `printf("%d", b)' printed 5. `struct A { int a = 1; int b = a * 2; };
+A g{100};' gave b and the members after it zero; `F f{};' over `int a = two();' was zero or refused, and so was `int k = p.sz();' in an aggregate. A nested aggregate lost its
+base's item, and an array member's elements past the items their defaults. `Bx<double> d = b;' of a Bx<int> chose `Bx(double)' through b's conversion function where
+clang++ takes the template `Bx(const Bx<U> &)', and `S s = 1;' an explicit constructor. A template of the argument's namespace beside the file's was refused or lost, and a
+parameter written by an alias template, `P<T>' for `T *', deduced nothing. Of the fourteen programs of ordinary C++ that this batch began with, five were wrong.
+
+`struct T { int v, w; int get(); }; struct H { T t; H(int k) : t{k, 2} {} };' left t as it lay, with no word, and `t{k}' was refused: an aggregate class of a member
+function alone took no road of the mem-initializers. `H h(I(2));' at file scope was refused where I has no default constructor. `constexpr I i = mi(3);' was no constant. The
+unary `&', `->*' and a conversion to a pointer under an operator were asked by nothing. Two helpers of this batch took names that the library had, `cpp_const_place/1'
+and `ir_gtruth/2': the first broke `auto &r = c;' over a const place, which the old fixture autorefconst.cpp said; the library's names are counted by a script since.
