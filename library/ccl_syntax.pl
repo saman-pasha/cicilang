@@ -7798,7 +7798,8 @@ ccl_encl_name([tok(id, N, _)|R], [N|Ns]) :- ( R = [tok(p, '::', _)|R1], ccl_encl
 %% a namespace's or a class's name in the function's
 ccl_encl_scope(H, X) :- append(_, [tok(kw, K, _)|R], H), memberchk(K, [namespace, class, struct, union]), !, findall(I, ( append(P, [tok(id, I, _)|_], R), \+ memberchk(tok(p, ':', _), P) ), Is), ( K == namespace -> reverse(Is, Is1), member(X, Is1) ; Is = [X|_] ).
 ccl_enum_put(T, _, T) :- \+ compound(T), !.
-ccl_enum_put(id(N), Ks, E) :- atom(N), memberchk(N-K, Ks), !, ( integer(K) -> E = int(K) ; E = '$enum_val'(N) ).
+ccl_enum_put(id(N), Ks, E) :- atom(N), memberchk(N-K, Ks), !, ( integer(K) -> ( nb_current('$ccl_enum_fit', f(B, _)), B \== none -> E = cast(B, int(K)) ; E = int(K) ) ;   % (of the written type in its list, `enum class S : unsigned { a = 0xffffffff, c = a + 1 };' has c 0)
+    E = '$enum_val'(N) ).
 ccl_enum_put(T, Ks, T1) :- T =.. [F|As], ccl_enum_put_all(As, Ks, Bs), T1 =.. [F|Bs].
 ccl_enum_put_all([], _, []).
 ccl_enum_put_all([A|As], Ks, [B|Bs]) :- ccl_enum_put(A, Ks, B), ccl_enum_put_all(As, Ks, Bs).
@@ -7844,6 +7845,8 @@ ccl_init_declarator(Env, Base, var(N, T, Init)) --> ccl_line(NL0), { nb_setval('
 %% `initializing wide char array with incompatible wide string literal'. Each built, or said `variable-sized object may not be initialized'.
 %% A compound literal is GNU's initializer, whose list is the array's, and the array is one with none after the error. C++'s arrays of scalars
 %% out of a template too, whose wide elements are its own types
+%% ... A FUNCTION TAKES NONE (1.6.214; C17 6.7.9/3): `int f(void) = 3;', at file scope and in a block, was taken with no word
+ccl_array_init(L, T, I0, T, none) :- ccl_lang(c), I0 \== none, nonvar(T), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !, ccl_here(F, _), ccl_refuse_on(F, L, ['illegal initializer (only variables can be initialized)']).
 ccl_array_init(L, T0, I0, T, I) :- ( ccl_lang(c) -> I = none ; ccl_tmpl_indep(T0-I0), I = init([]) ), compound(I0), \+ ( functor(I0, K, _), memberchk(K, [init, ctor, compound_lit, generic, choose_expr, stmt_expr]) ), \+ nb_current('$ccl_lib_unit', yes),
     catch(( ccl_resolve_type(T0, arr(B, E)), ( B == none -> true ; ccl_const_eval(B, _) ), ccl_type_canon(E, C) ), _, fail), \+ ( C = base(_, Ss), member(typedef(_), Ss) ), ( ccl_lang(c) -> true ; C = ptr(_) -> true ; \+ ( ck_sub_term(Y, C), compound(Y), Y = base(_, Sy), member(X, Sy), ( compound(X) ; X == char8_t ) ) ), ccl_array_init_word(C, I0, W), !,
     ccl_here(F, _), ( ccl_array_value_called(I0) -> ccl_refuse_on(F, L, ['array types cannot be value-initialized']) ; true ), ccl_refuse_on(F, L, [W]), ( T0 = arr(none, E1) -> T = arr(int(1), E1) ; T = T0 ).
@@ -8621,7 +8624,7 @@ ccl_rows_whole(T0, L, N, T) :- (   ccl_lang(c), ccl_rows_open(T0, E, T1), \+ nb_
     ->  ccl_here(F, _), ccl_refuse_on(F, L, ['array has incomplete element type \'', A, '\''], prev(incomplete(K), Tg, L)), T = T1, ( atom(N) -> ccl_rc_member(N) ; true )
     ;   T = T0 ).
 ccl_rows_open(ptr(Q, T0), E, ptr(Q, T)) :- ccl_rows_open(T0, E, T).
-ccl_rows_open(arr(B, T0), E, arr(B, T)) :- ( ccl_mf_incomplete(T0) -> E = T0, T = base([], [int]) ; ccl_rows_open(T0, E, T) ).
+ccl_rows_open(arr(B, T0), E, arr(B, T)) :- ( ccl_mf_incomplete(T0) -> E = T0, T = base(['$rc_bad'], [int]) ; ccl_rows_open(T0, E, T) ).
 ccl_rows_bad(arr(_, E), B) :- compound(E), ( catch(ccl_resolve_type(E, arr(none, _)), _, fail) -> B = E ; ccl_rows_bad(E, B) ).
 %% A PARAMETER'S ATTRIBUTES LEAVE NO NOTE FOR ITS FUNCTION (1.6.169): the notes of GCC's weak, alias, section, warn_unused_result,
 %% pure, const, deprecated and format ('$ccl_gattrs') and of gnu_inline stood after the parameter's read and the function's
@@ -8632,6 +8635,7 @@ ccl_param_notes_saved(pn(R, G, GI)) :- ccl_run_notes_saved(R), ( nb_current('$cc
     ( nb_current('$ccl_gnu_inline', Y) -> true ; Y = no ), ( nb_current('$ccl_gnu_inline_at', At) -> true ; At = none ), GI = gi(Y, At).
 ccl_param_notes_put(pn(R, G, gi(Y, At))) :- ccl_run_notes_put(R), b_setval('$ccl_gattrs', G), b_setval('$ccl_gnu_inline', Y), b_setval('$ccl_gnu_inline_at', At).
 ccl_param_default(T, N, param(T, N, E)) --> ccl_cpp, ccl_p('='), !, ccl_here_toks(S), ccl_line(L), ccl_initializer(E), { ccl_dflt_notes(L, T, E, S) }.        % C++'s default argument -- an expression, or a BRACED LIST (`_Pred __pred = {}', every ranges algorithm of libc++ at C++20; the four C++20 headers stopped there, 0.93)
+ccl_param_default(T, N, param(T, N)) --> { ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes) }, ccl_p('='), !, ccl_line(L), ccl_initializer(_), { ccl_here(F, _), ccl_refuse_on(F, L, ['C does not support default arguments']) }.   % (1.6.214), which was a syntax error in this reader's words
 ccl_param_default(T, N, param(T, N)) --> [].
 %% ... C++'S DEFAULT ARGUMENT HAS ITS WORDS AT THE PARAMETER, ONCE (1.6.214; clang's Sema::ActOnParamDefaultArgument): a shift's count, a comma, a logical operator's
 %% constant, an overflow and a side effect that is not evaluated said nothing at `int f(int k = 1 << 33);' and each at every call that took it, whose default is
@@ -9835,8 +9839,8 @@ ccl_unary_('__alignof', id, A) --> !, ccl_id('__alignof'), ccl_alignof_operand(A
 ccl_unary_('__alignof__', id, A) --> !, ccl_line(L), ccl_comma_here(S0), ccl_id('__alignof__'), ccl_alignof_operand(A), { A = alignof_expr(E) -> ccl_uneval_cpp(E, L, S0) ; true }.
 ccl_unary_(co_yield, kw, co_yield(E)) --> ccl_cpp, !, ccl_kw(co_yield), ccl_assign_expr(E).
 ccl_unary_(throw, kw, throw(E)) --> ccl_cpp, !, ccl_kw(throw), ( ccl_assign_expr(E), ! ; { E = none } ).
-ccl_unary_('++', p, E) --> !, ccl_p('++'), ccl_operand(X), { ccl_iop_step('++', inc, X, preinc(X), E) }.
-ccl_unary_('--', p, E) --> !, ccl_p('--'), ccl_operand(X), { ccl_iop_step('--', dec, X, predec(X), E) }.
+ccl_unary_('++', p, E) --> !, ccl_p('++'), ccl_step_operand(X), { ccl_iop_step('++', inc, X, preinc(X), E) }.
+ccl_unary_('--', p, E) --> !, ccl_p('--'), ccl_step_operand(X), { ccl_iop_step('--', dec, X, predec(X), E) }.
 ccl_unary_('&&', p, label_addr(L, N)) --> !, ccl_line(L), ccl_p('&&'), ccl_id(N).   % GNU'S ADDRESS OF A LABEL, `&&L' (1.6.79): a `void *', its line kept for a label that the function does not declare
 ccl_unary_('&', p, addr(E))    --> !, ccl_p('&'), ccl_cast_expr(E), { ccl_iop_address(E) }.
 ccl_unary_('*', p, D)          --> !, ccl_p('*'), ccl_cast_expr(E), { ccl_iop_deref(E, D) }.
@@ -9868,6 +9872,9 @@ ccl_sized_void(W, T) :- ( ccl_prog_text, \+ ccl_in_block -> ccl_size_whole(W, T)
 %% `++(int){ 3 }' were syntax errors, the type in parentheses read as sizeof's own operand
 ccl_operand(X) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, ccl_peek(p, '{'), !, ccl_cast_rest(Sto, T, X).
 ccl_operand(X) --> ccl_unary(X).
+%% ... a step's a cast in C, as clang reads it (1.6.214): `++(int)x' is its word of an lvalue cast, not a syntax error
+ccl_step_operand(X) --> { ccl_lang(c) }, !, ccl_cast_expr(X).
+ccl_step_operand(X) --> ccl_operand(X).
 %% THE OPERAND OF AN ALIGNMENT OPERATOR (0.205): a parenthesized type-name, `alignof_type(T)', or -- GNU's extension, which gcc and clang
 %% read in C and C++ (`__alignof__(x)', `_Alignof(x)' with a warning) -- an expression as sizeof's, `alignof_expr(E)': the alignment of
 %% the object it names, its `_Alignas' among it, else of its type's (ccl_const_eval/2). It was a call of `__alignof__', undeclared
@@ -10012,8 +10019,8 @@ ccl_offset_fault([m(N)|Ss], T, Nm, W, Ns) :- ccl_resolve_type(T, R), nonvar(R), 
     (   R = base(_, [S]), compound(S), S =.. [_, Tg, _], ( S = struct(_, _) ; S = union(_, _) )
     ->  ccl_members_of(R, _), ( ccl_offset_member_of(R, N, MT, _) -> ( ccl_offset_bits(R, N) -> W = ['cannot compute offset of bit-field \'', N, '\''], ccl_offset_bit_note(Tg, N, Ns) ; ccl_offset_fault(Ss, MT, N, W, Ns) )
         ; ( atom(Tg), Tg \== anon -> A = Tg ; ccl_dsg_text(T, Nm, A) ), W = ['no member named \'', N, '\' in \'', A, '\''], Ns = [] )
-    ;   ir_type_aka(T, A), W = ['offsetof requires struct, union, or class type, \'', A, '\' invalid'], Ns = [] ).
-ccl_offset_fault([i(_)|Ss], T, Nm, W, Ns) :- ccl_resolve_type(T, R), nonvar(R), R \== unknown, ( R = arr(_, E) -> ccl_offset_fault(Ss, E, Nm, W, Ns) ; ir_type_aka(T, A), W = ['offsetof requires array type, \'', A, '\' invalid'], Ns = [] ).
+    ;   ir_type_aka(T, A), W = ['offsetof requires struct, union, or class type, \'', A, '\' invalid'], ( Nm == none -> Ns = [] ; Ns = [at_step] ) ).   % a step's fault is said at the step, which the macro does not write (dr_refusal_notes/3)
+ccl_offset_fault([i(_)|Ss], T, Nm, W, Ns) :- ccl_resolve_type(T, R), nonvar(R), R \== unknown, ( R = arr(_, E) -> ccl_offset_fault(Ss, E, Nm, W, Ns) ; ir_type_aka(T, A), W = ['offsetof requires array type, \'', A, '\' invalid'], Ns = [at_step] ).
 ccl_offset_bits(R, N) :- ccl_members_of(R, Ms), ( ccl_members_of_(R, Ms0) -> true ; Ms0 = Ms ), ccl_members_layout(Ms0, Ls, _, _), ( member(lay(N, _, _, B), Ls) -> B = bits(_, _, _) ; member(lay(A, AT, _, _), Ls), ccl_anon_member(A), ccl_resolve_type(AT, AR), ccl_offset_member_of(AR, N, _, _) -> ccl_offset_bits(AR, N) ).
 ccl_offset_bit_note(Tg, N, Ns) :- ccl_here(F, L9), dr_tok_file(F, Ts0), ( atom(Tg), Tg \== anon, append(_, [tok(id, Tg, _), tok(p, '{', _)|Ts1], Ts0) -> Ts = Ts1 ; Ts = Ts0 ), append(_, [tok(id, N, L), tok(p, ':', _)|_], Ts), integer(L), L =< L9, !, Ns = [n(F, L, ['bit-field is declared here'])].
 ccl_offset_bit_note(_, _, []).
