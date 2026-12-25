@@ -226,6 +226,9 @@ cpp_expr(_, tmpl(N, Args0), E) :- cpp_template(N, _, declaration(_, _, _, _)), !
 cpp_expr(_, braced_temp(call(F, Vs)), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), findall(item([], V), member(V, Vs), Items), cpp_ctad_caller(cpp_default_ctor_fault(T, init(Items), W)), !, cpp_refuse_stmt(W).
 %% ... and one item's by a block's alias, which its substitution had written as a functional cast (1.6.214): `using L = P; L{4}.id' over `struct P { int id; };' was `no conversion from 'int' to 'L''
 cpp_expr(Ctx, braced_temp(ccast(functional, base([], [typedef(K)]), X)), E) :- nb_getval('$cpp_in_lib', no), cpp_blktd_record(K), !, cpp_expr(Ctx, braced_temp(call(id(K), [X])), E).
+%% `T{k}' AND C++20'S `T(k)' OF A TEMPLATE'S INSTANCE OVER A PLAIN STRUCT IS ITS AGGREGATE (1.6.214; [expr.type.conv]/2): the read gives a functional cast, `no conversion from 'int' to 'Pl''
+cpp_expr(Ctx, braced_temp(ccast(functional, T0, X)), E) :- nb_getval('$cpp_in_lib', no), X \== none, cpp_cast_agg(T0, X, C), !, cpp_expr(Ctx, braced_temp(call(id(C), [X])), E).
+cpp_expr(Ctx, ccast(functional, T0, X), E) :- ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), X \== none, cpp_cast_agg(T0, X, C), !, cpp_expr(Ctx, call(id(C), [X]), E).
 cpp_expr(Ctx, braced_temp(call(F, [])), E) :- !, ( F = id(N), atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T) -> cpp_expr(Ctx, compound_lit(T, init([])), E) ; cpp_call_expr(Ctx, F, [], E) ).
 cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- Vs = [_|_], nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), cpp_plain_record(T), \+ ( Vs = [V1], cpp_quiet_type(Ctx, V1, _, VT0), ccl_unref(VT0, VT), ( cpp_same_type(VT, T) ; cpp_class_of_type(VT, _) ) ), !,   % OF A PLAIN STRUCT OR A UNION,
     findall(item([], V), member(V, Vs), Items), cpp_narrow_list(T, init(Items)), cpp_expr(Ctx, compound_lit(T, init(Items)), E).   % its list as a declaration's (1.6.214): `P{1.5, 2}' built and `P{1, 2, 3}' was `use of undeclared identifier 'P''
@@ -246,6 +249,11 @@ cpp_expr(Ctx, braced_temp(call(F, Vs)), E) :- cpp_array_named(F, T0), !, findall
 %% cast's (cpp_call/4). The reader refused it, `syntax error: could not read this item'
 cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([], [decltype(D)]), T),
     ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; Vs = [X], cpp_braced_scalar_type(T) -> cpp_expr(Ctx, call(decltype_expr(D), ['$narrow_checked'(base([], [decltype(D)]), X)]), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).   % a scalar's one item narrows not (1.6.80)
+%% AN AGGREGATE BY VALUES IN PARENTHESES BELOW C++20 (1.6.214; [dcl.init.general]/16.6.2, P0960): `S(1, 2)', `S(1)', `(S)1', `static_cast<S>(1)' and `new S(1)' make none there;
+%% each was built. Its words are the construction's, a cast's of one value
+cpp_expr(_, call(F, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), cpp_paren_agg_none(functional, T, As, W), !, cpp_refuse_prog(W).
+cpp_expr(_, ccast(functional, T, A), _) :- \+ ccl_std_at_least(20), A \== none, nb_getval('$cpp_in_lib', no), cpp_paren_agg_none(functional, T, [A], W), !, cpp_refuse_prog(W).   % ... `T(k)' of a template's instance
+cpp_expr(_, new(T, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), cpp_paren_agg_none(new, T, As, W), !, cpp_refuse_prog(W).
 cpp_expr(_, call(F, [init([item(_, _)])]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, ir_type_aka(T, TS), cpp_refuse_prog(scalar_paren_list(TS)).   % `C({5})' over a scalar type (1.6.196)
 cpp_expr(Ctx, braced_temp(call(F, [X])), E) :- cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_call_expr(Ctx, F, ['$narrow_checked'(T, X)], E).   % A SCALAR'S BRACED FUNCTIONAL CAST THROUGH A TYPE'S NAME, `I{d}' over `using I = int;' (1.6.80; [expr.type.conv]/2): its item narrows not, as a basic type's (1.6.79)
 %% ... AN AGGREGATE'S, `A{1}', TAKES ITS ITEMS AND ASKS NO CONSTRUCTOR (1.6.214; [dcl.init.list]/3.4): the parenthesized form's checks refused it
@@ -273,7 +281,7 @@ cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E).
 cpp_expr(Ctx, member(X, scoped(Path, N)), E) :- atom(N), !, cpp_expr(Ctx, X, X1), cpp_qual_object(X1, Path, C, B), cpp_qual_member(B, C, N, E).
 cpp_expr(Ctx, arrow(X, scoped(Path, N)), E) :- atom(N), !, cpp_expr(Ctx, X, X0), cpp_arrow_object(X0, X1), cpp_qual_object(deref(X1), Path, C, B), cpp_qual_member(B, C, N, E).
 cpp_expr(Ctx, member(id(P), F), int(V)) :- cpp_encl_agg_member(Ctx, P, F, V), !.   % A MEMBER OF A CONSTEXPR OBJECT OF THE ENCLOSING FUNCTION, read in a closure's body with no capture (0.258): its value
-cpp_expr(Ctx, member(X, N), E) :- !, cpp_expr(Ctx, X, X10), cpp_inc_use(access, X10, value), cpp_prvalue_temp(X10, X1, Init, E0, E),   % a call's class value with a destructor, a temporary of the statement (1.6.149, cpp_prvalue_temp/5)
+cpp_expr(Ctx, member(X, N), E) :- !, cpp_expr(Ctx, X, X100), cpp_cast_opened(X100, X10), cpp_inc_use(access, X10, value), cpp_prvalue_temp(X10, X1, Init, E0, E),   % a call's class value with a destructor, a temporary of the statement (1.6.149, cpp_prvalue_temp/5)
     ( nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(X1, CA) -> cpp_check_access_obj(Ctx, CA, N), cpp_uncalled(CA, N) ; true ),   % the member's access, where the program names it (0.117)
     ( var(Init) -> E0 = E ; true ),
     (   cpp_class_of_type_of(X1, C), cpp_data_member(C, N, Hops), Hops \== [] -> cpp_hops(X1, Hops, B), cpp_xvalue_member(member(B, N), E0)
@@ -1748,14 +1756,12 @@ cpp_access(P, N, Hops, member(B, N)) :- cpp_hops(deref(P), Hops, B).
 %% delete(p)' are the class's own where the class of the body has one, else the global one, as `::operator new(64)' is; each was an internal
 %% error, `type_error(atomic, operator(new))'
 cpp_call(Ctx, id(operator(O)), As, E) :- atom(O), memberchk(O, [new, 'new[]', delete, 'delete[]']), !, ( nb_current('$cpp_class_ctx', C), atom(C), catch(cpp_alloc_owner(C, O, _), _, fail) -> P = [C] ; P = [global] ), cpp_call(Ctx, scoped(P, operator(O)), As, E).
-%% A PLAIN STRUCT BY SEVERAL VALUES IN PARENTHESES BELOW C++20 (1.6.214; [dcl.init.general]/16.6.2, P0960): `S(1, 2)' makes no aggregate there; it was built
 %% ... and `B({1, 2})', the copy of an aggregate that the list makes (1.6.214; [over.match.copy], [dcl.init.list]/3.4), was `excess elements in scalar initializer'
 cpp_call(Ctx, id(N), [init(Is)], E) :- nb_getval('$cpp_in_lib', no), atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail), ( cpp_class_l(N, _) -> catch(cpp_aggregate_class(N), _, fail) ; catch(ccl_tag(N, Ms), _, fail), is_list(Ms), \+ ccl_is_enum_tag(Ms) ), !,
     ( Is = [_|_], cpp_class_l(N, _), findall(V, member(item([], V), Is), Vs), length(Is, K), length(Vs, K) -> cpp_expr(Ctx, braced_temp(call(id(N), Vs)), E) ; cpp_expr(Ctx, compound_lit(base([], [typedef(N)]), init(Is)), E) ).
 cpp_call(Ctx, id(N), [init(Is)], E) :- nb_getval('$cpp_in_lib', no), atom(N), \+ cpp_local(N), cpp_class_l(N, _), \+ cpp_lib_class(N), Is = [_, _|_], findall(V, member(item([], V), Is), Vs), length(Is, K), length(Vs, K), \+ catch('$cpp_mt'(N, ctor, _, _), _, fail), cpp_class(N, cls(_, _, Ms, _, _, _)),
     \+ ( member(ctor(_, _, Ps, _, _), Ms), cpp_arity_fits(Ps, 1), \+ ( Ps = [P|_], cpp_rc_copies(P, N, _) ) ), member(ctor(_, _, Ps2, _, _), Ms), cpp_arity_fits(Ps2, K), !,   % ... a class's, by the constructor that the list chooses
     cpp_expr(Ctx, braced_temp(call(id(N), Vs)), E).
-cpp_call(_, id(N), As, _) :- As = [_, _|_], nb_getval('$cpp_in_lib', no), atom(N), \+ nb_current('$cpp_braced_agg', N), \+ ccl_std_at_least(20), \+ cpp_local(N), \+ cpp_class_known(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_tag(N, Ms), _, fail), is_list(Ms), \+ ( member(M, Ms), M \= member(_, _, _) ), !, cpp_refuse_prog(no_matching_ctor(N)).
 %% calls: a method through its object, a method of this, a constructor as a temporary, a free function with its defaults
 %% `abs(u)' OF AN UNSIGNED OVER libc++'S <stdlib.h> IS AMBIGUOUS ([over.best.ics], five conversions of one rank; 1.6.196): the C library's
 %% `int abs(int)' was called, a negative of a value past INT_MAX, where clang++ refuses the program
@@ -1822,6 +1828,9 @@ cpp_call(Ctx, memptr_arrow(X0, F0), As, E) :- nb_getval('$cpp_in_lib', no), catc
     catch(cpp_expr(Ctx, memptr_arrow(X0, F0), F9), error(not_lowered(_), _), fail), F9 \= memptr_arrow(_, _), !, cpp_expr(Ctx, call('$cpp_walked'(F9), As), E).
 cpp_call(Ctx, memptr_arrow(X0, F0), As, E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F),
     ( cpp_memptr_call(F, deref(X), As, E) -> true ; cpp_refuse(0, pointer_to_member_call) ).
+%% A MEMBER FUNCTION CALLED ON A CAST TO THE CLASS THAT THE OPERAND IS RUNS ON A COPY (1.6.214; [expr.type.conv]/2, [basic.lval]/1): `S(s).inc()' stepped s, with no word,
+%% and `((S)s).get()' was `not lowered yet: lvalue(cast(...))'
+cpp_call(Ctx, member(X0, M), As, E) :- nb_getval('$cpp_in_lib', no), catch(cpp_cast_own(X0, T, Y), _, fail), !, ccl_gensym('$tmp', N), cpp_call(Ctx, member(stmt_expr(block([declaration(0, none, T, [var(N, T, cast(T, Y))]), expr(0, id(N))])), M), As, E).
 cpp_call(Ctx, member(X0, M), As, E) :- !,
     cpp_expr(Ctx, X0, X00), cpp_inc_use(access, X00, value), cpp_prvalue_temp(X00, X, Init, E1, E2),   % ... and a member called on one (1.6.149)
     ( var(Init) -> E1 = E2 ; true ), cpp_call_member_(Ctx, X, M, As, E1), E = E2.
@@ -2001,14 +2010,14 @@ cpp_call(_, id(N), As, E) :- \+ cpp_local(N), \+ ccl_declared(N, fn(_, _, _)), c
 cpp_call(_, id(K), As, E) :- atom(K), \+ cpp_local(K), cpp_hdr_keyed_typedef(K, T0),   % ... AND A HEADER'S KEYED ONE (0.201, cpp_ns_typedef_quals/4), its bare uses in its namespace gone to the key: a cast, a temporary or the type's zero
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
 cpp_call(_, id(C), [X], E) :- atom(C), \+ cpp_local(C), ( catch(cpp_class_l(C, _), _, fail) ; catch(ccl_tag(C, _), _, fail) ), \+ catch(cpp_ret_constructs(C), _, fail), cpp_class_of_type_of(X, D),   % A FUNCTIONAL CAST OF AN LVALUE TO A BASE THAT
-    (   D == C -> catch(cpp_trivial_copy_init(C, [X]), _, fail), E = X                                                                                    % CONSTRUCTS NOTHING IS ITS SUB-OBJECT, AND OF THE CLASS'S OWN VALUE
-    ;   catch(cpp_base_hops(D, C, Hops), _, fail), Hops \== [], cpp_arg_lvalue(X), cpp_hops(X, Hops, E) ), !.                                           % THAT COPIES AS C DOES ITS COPY (1.6.66), as a static_cast's are; `M(m)' was M's aggregate where a class derives from M
+    (   D == C -> catch(cpp_trivial_copy_init(C, [X]), _, fail), cpp_own_copy(C, X, E)                                                                                    % CONSTRUCTS NOTHING IS ITS SUB-OBJECT, AND OF THE CLASS'S OWN VALUE
+    ;   cpp_base_copy(D, C, X, E) ), !.                                           % THAT COPIES AS C DOES ITS COPY (1.6.66), as a static_cast's are; `M(m)' was M's aggregate where a class derives from M
 cpp_call(_, id(C), As, E) :- cpp_class_l(C, _), cpp_class_takes(C, As), !, cpp_functional_misfit_check(C, As), cpp_ambig_cast(functional, cpp_temporary(base([], [typedef(C)]), C, As, E)).
 cpp_call(_, id(T), [A], E) :- atom(T), \+ cpp_local(T), nb_getval('$cpp_in_lib', no), catch(ccl_tag(T, _), _, fail), cpp_agg_value(A, base([], [typedef(T)])), !, cpp_cast_to(A, base([], [typedef(T)]), E).   % ... of a class that converts to it (1.6.214, cpp_agg_converts/2)
 cpp_call(_, id(T), As, E) :- ccl_tag(T, Ms), cpp_tag_takes(Ms, As), !,
     (   ( Ms == [] ; ccl_is_enum_tag(Ms) ), As = [X] -> E = cast(base([], [typedef(T)]), X)   % an ENUM's name: `__element_count(n)', `Color(2)' -- a cast, never a literal of members
     ;   ccl_is_enum_tag(Ms), As == [] -> E = cast(base([], [typedef(T)]), int(0))   % `E()' and `E{}' VALUE-INITIALIZE an enum ([dcl.init]/8, 0.117): the zero, `r.ec == std::errc()' of <charconv>
-    ;   As = [X], cpp_record_own_value(X, base([], [typedef(T)])) -> E = X   % ONE VALUE OF THE STRUCT'S OWN TYPE IS ITS COPY ([expr.type.conv]/1, [dcl.init]/17.6.1; 0.205), as the typedef's road has it (0.161): `R(grab(3))' was the aggregate of one item, the struct stored into its first member, which LLVM refused
+    ;   As = [X], cpp_record_own_value(X, base([], [typedef(T)])) -> cpp_own_copy(T, X, E)   % ONE VALUE OF THE STRUCT'S OWN TYPE IS ITS COPY ([expr.type.conv]/1, [dcl.init]/17.6.1; 0.205), as the typedef's road has it (0.161): `R(grab(3))' was the aggregate of one item, the struct stored into its first member, which LLVM refused
     ;   findall(item([], A), member(A, As), Items), cpp_set_items(init(Items), base([], [typedef(T)]), IS), E = compound_lit(base([], [typedef(T)]), IS) ).   % P{3, 4} of a plain struct: C's compound literal
 cpp_call(_, scoped(Path, N), As, E) :- atom(N), cpp_scope_class(Path, Enc), cpp_class_typedef(Enc, N, T0),   % `Plain::Nested(7)': a temporary of a NESTED class; `ios_base::fmtflags(0)': a class-scope typedef's cast, as the bare name's road has it
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
@@ -2460,6 +2469,8 @@ cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), no
         cpp_written_words(Wr, T, B), ( cpp_src_type(A, AT2) -> ir_type_aka(AT2, A1) ; ir_cpp_type_words(AT, A1) ), ir_cpp_record_cast_word(K, T, A1, B, W) ).
 %% ... and a scalar, a pointer or an array for a class none of whose constructors takes it, `(Box)s' over a `const char *s' (1.6.214)
 cpp_cast_value_words(K, _, T0, A, W) :- memberchk(K, [static, cstyle]), catch(cpp_type(T0, T), _, fail), T = base(_, [typedef(_)]), catch(once(ccl_resolve_type(T, RT)), _, fail), cpp_class_of_type(RT, CT), cpp_class_arg_none(T, A, cast), cpp_arg_words(A, AS), ( dr_class_spelled(CT, B) -> true ; B = CT ), cpp_ctor_notes(call, CT, [A], Ns), cpp_noted(class_cast_no_ctor(K, AS, B), Ns, W).
+cpp_cast_value_words(K, _, T, A, W) :- \+ ccl_std_at_least(20), memberchk(K, [static, cstyle]), cpp_paren_agg_none(K, T, [A], W).
+cpp_cast_agg(T0, X, C) :- catch(( cpp_type(T0, T), cpp_paren_aggregate(T, [X]), cpp_agg_name(T, C) ), _, fail), atom(C).
 %% ... a type as written, `C::D', `::M', `decltype(d)', and with clang's `(aka ...)' where its typedefs taken away spell it otherwise;
 %% a class by its own name has none
 cpp_written_words(Wr, T, B) :- cpp_written_text(Wr, Text), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(ck_c_type_text(RT, Canon), _, fail), atom(Canon), Text \== Canon,
@@ -3747,8 +3758,12 @@ cpp_nttp_fn_name(F) :- catch(ccl_type_of(id(F), T), _, fail), nonvar(T), T = fn(
 cpp_decltype_void_cast(id(N), T, [X1]) :- atom(N), cpp_void_value(X1), \+ ccl_void_typed(T), \+ nb_current('$cpp_in_lib', yes),
     ir_void_cast_word(functional, T, W0), W0 =.. [F, K, B], atom(B), !, char_code(M, 1), atomic_list_concat(['decltype(', N, ')'' (aka ''', B, M], B1), W =.. [F, K, B1], cpp_refuse_prog(W).
 cpp_decltype_void_cast(_, _, _).
+%% ... a prvalue of it: an lvalue's is a cast, which a reference binds as a temporary (1.6.214): `bump(S(s))' of `void bump(S &&)' wrote s
+cpp_own_copy(C, X, E) :- ( nb_getval('$cpp_in_lib', no), cpp_arg_lvalue(X) -> E = cast(base([], [typedef(C)]), X) ; E = X ).
+cpp_base_copy(D, C, X, E) :- catch(cpp_base_hops(D, C, Hops), _, fail), Hops \== [], cpp_arg_lvalue(X), cpp_hops(X, Hops, E0), cpp_own_copy(C, E0, E).
 cpp_type_call(T, As, E) :- cpp_inc_type(invalid, T), ( As = [X1] -> cpp_void_cast_check(functional, T, X1), cpp_fp_ptr_cast_check(functional, T, X1) ; true ),
-    (   cpp_class_of_type(T, C1)
+    (   As = [X2], cpp_agg_name(T, C2), atom(C2), \+ catch(cpp_ret_constructs(C2), _, fail), cpp_class_of_type_of(X2, D2), D2 \== C2, cpp_base_copy(D2, C2, X2, E2) -> E = E2   % of a class derived from the plain struct of a typedef's name (1.6.214)
+    ;   cpp_class_of_type(T, C1)
     ->  ( ( cpp_has_ctors(C1) ; cpp_temp_ends(C1) ) -> cpp_temporary(T, C1, As, E) ; findall(item([], A), member(A, As), Items0), cpp_agg_skip_bases(C1, Items0, Items), cpp_set_items(init(Items), T, IS), E = compound_lit(T, IS) )   % its empty bases' items dropped here too (1.6.196)
     ;   As == [], cpp_record_type(T) -> E = compound_lit(T, init([]))                                  % VALUE-INITIALIZATION OF A PLAIN STRUCT OR UNION is every byte zero (0.122): libc++ 21's `__rep_ = __rep();' over `union __rep { __short __s; __long __l; }' was the scalar zero, an int stored into a union
     ;   As = [_|_], cpp_record_type(T), \+ ( As = [X0], cpp_record_own_value(X0, T) )   % A PLAIN STRUCT OR UNION NAMED THROUGH A TYPEDEF AND GIVEN ITEMS IS ITS AGGREGATE (0.161; [dcl.init.list]/3.4, C++20's parenthesized form): `T{k}' with `typedef S T;'
@@ -3761,6 +3776,15 @@ cpp_type_call(T, As, E) :- cpp_inc_type(invalid, T), ( As = [X1] -> cpp_void_cas
 %% and `std::__fill_n(first, n, value)' -- so the call built an aggregate of three items for a type with no
 %% members. An empty tag takes a cast or nothing, an enum a cast, an aggregate at most one item per member; a
 %% class with constructors chooses among them as before.
+%% ... the type and the operand of a cast to the class that constructs nothing and that the operand is
+cpp_cast_own(X, T, Y) :- nonvar(X), cpp_cast_form(X, T0, Y), Y \== none, Y \= init(_), cpp_type(T0, T1), ir_unqual(T1, T), cpp_record_type(T), \+ ( cpp_class_of_type(T, C), cpp_ret_constructs(C) ), ( cpp_record_own_value(Y, T) -> true ; cpp_class_of_type(T, C1), cpp_class_of_type_of(Y, D), cpp_derives(D, C1) ).
+%% A MEMBER OF A CAST TO THE PLAIN STRUCT THAT ITS OPERAND IS (1.6.214; [expr.static.cast]/4): `((S)s).a' and `S(s).a' of a typedef S were `not lowered yet: lvalue(cast(...))'
+cpp_cast_opened(X, Y) :- nb_getval('$cpp_in_lib', no), ( X = cast(T, Y) ; X = ccast(K, T, Y), memberchk(K, [static, functional]) ), catch(( cpp_record_type(T), ir_unqual(T, T1), cpp_record_own_value(Y, T1) ), _, fail), !.
+cpp_cast_opened(X, X).
+cpp_cast_form(cast(T, Y), T, Y).
+cpp_cast_form(ccast(K, T, Y), T, Y) :- memberchk(K, [static, functional]).
+cpp_cast_form(call(G, [Y]), T, Y) :- G = id(_), cpp_value_called_type(G, T).
+cpp_cast_form(braced_temp(X), T, Y) :- nonvar(X), X \= cast(_, _), cpp_cast_form(X, T, Y).
 %% one value of the record type T itself, its top-level qualifiers aside: the inference's type, else the desugaring's
 cpp_record_own_value(X, T) :- ( catch(ccl_type_of(X, XT0), _, fail), XT0 \== unknown -> true ; catch(cpp_arg_type(X, XT0), _, fail), XT0 \== unknown ),
     ccl_unref(XT0, XT1), ( XT1 = base(_, S) -> cpp_same_type(base([], S), T) ; cpp_same_type(XT1, T) ), !.

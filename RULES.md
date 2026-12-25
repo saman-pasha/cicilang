@@ -13843,6 +13843,23 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   conversion functions give other types is one that nothing converts (`cpp_class_unmade/3`). A conversion function to a
   const class's lvalue binds no reference that is not const: `no viable conversion from 'G' to 'S'`, its declaration
   noted (`cpp_conv_const_lref/2`), where it built and wrote through it. `castuser1.cpp` to `castuser4.cpp`. (1.6.214)
+- A CONVERSION FUNCTION'S TARGET BY ITS SCOPED NAME IS WHAT THE NAME NAMES (1.6.214; [over.match.conv]/1;
+  `cpp_conv_target/2`): `len(q)` of `size_t len(std::string_view)` over a `std::string q` was `no conversion from
+  'std::basic_string<char>' to 'std::basic_string_view<char>'`, valid C++ refused in every version, where `using
+  std::string_view;` built. `svconv1.cpp`. (1.6.214)
+- A CAST OF AN OBJECT TO ITS OWN CLASS IS A PRVALUE, A COPY OF IT (1.6.214; [expr.type.conv]/2, [basic.lval]/1;
+  `cpp_own_copy/3`, `cpp_cast_own/3`): `S(s).inc()` stepped `s` and `bump(S(s))` of `void bump(S &&)` wrote it, wrong
+  output with no word in 1.6.195 and later `no matching function`: where a class constructs nothing, the cast was the
+  operand itself. An lvalue's is the cast now, a member function runs on a temporary, a base's sub-object and a
+  typedef's name are cast alike, and `((S)s).a` reads the operand's member (`cpp_cast_opened/2`), where it was `not
+  lowered yet: lvalue(cast(...))`. `copycast1.cpp` to `copycast4.cpp`. (1.6.214)
+- AN AGGREGATE BY VALUES IN PARENTHESES BELOW C++20 IS REFUSED WHEREVER IT IS WRITTEN (1.6.214;
+  [dcl.init.general]/16.6.2, P0960; `cpp_paren_agg_none/4`): `S(1)`, `S(1, 2)`, `(S)1`, `static_cast<S>(1)`, `new S(1)`
+  and a template's `T(k)` have clang++'s words, a construction's or their cast's, with the candidates' notes; each
+  built, but a plain struct's of several values. `T{k}` and C++20's `T(k)` of an instance over a plain struct are its
+  aggregate, where they were `no conversion from 'int' to 'S'`. A candidate's note says `cannot bind base class object`
+  for a reference that binds no temporary alone, or in a copy-initialization; any other is `no known conversion from 'B'
+  to 'const D'`. `parencast1.cpp` to `parencast3.cpp`, `copycast3.cpp`, `basenote1.cpp`. (1.6.214)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,
@@ -22770,6 +22787,13 @@ in the first topic (The ccllib gate).
   conditional's arm; a pointer read out of a member, `return b->name;`, and an element of what a member points to stay
   as they were. `placeres1.c`, `placeres2.c`, `placeresp1.cpp`; refused, `placeres_bad1.c` to `placeres_bad9.c`,
   `placeresp_bad1.cpp`, `placeresp_bad2.cpp`. (1.6.214)
+- ... AND SO IS WHAT A CONSTRUCTOR OR AN AGGREGATE'S MEMBERS MAKE OF SUCH A PLACE, A CONTAINER'S OWN ITERATOR (1.6.214;
+  `ck_static_part/2`, `ck_array_part/2`): `It begin() { return It(e); }` over an array member `e`, a list's
+  `iterator(head)` and a grid's `Row(d[i])` were `no owner behind`, where `return It{e};` built. The call's value
+  borrows the container: an iterator used after the container's end, handed to `free` or returned out of the container's
+  function is refused, the aggregate's too, which was built. One that holds the container's address, `{ this, 0 }`, asks
+  for its `tie this`. `iterown1.cpp`, `iterown2.cpp`, `iterown3.cpp`, `iterown_bad1.cpp` to `iterown_bad5.cpp`.
+  (1.6.214)
 - A COMPOUND LITERAL OF A BLOCK IS AN OBJECT OF THE BLOCK (1.6.31; C17 6.5.2.5/5; `ck_borrows_from/3`): its address, and
   an array's value, which decays to its first element's, are a borrow of `a compound literal`, which no owner takes, no
   free consumes and no return gives out, as a local's -- `free(&(int){ 7 })`, `own int *o = (int[]){ 1, 2 }; free(o);`
