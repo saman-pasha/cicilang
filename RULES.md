@@ -23449,9 +23449,14 @@ in the first topic (The ccllib gate).
   owner, and to free it (`ck_gv_plain/1`), or to give a local pointer an element's address, `rec *q = r + 1; q->name =
   strdup("x"); free(r);`, where q has that one value and is named so too, or to hand it to a function whose facts the
   check has (`ck_gv_called/5`): the fields that the callee leaves are held still, `r[1].name = strdup("x"); show(r, 2);
-  free(r);`, and one that it may free or replace is not followed further, nor what a pointer of several values has.
-  `offptr1.c`, `gvcall1.c`; refused, `offptr_bad1.c` to `offptr_bad3.c`, `offptr_bad6.c`, `gvcall_bad1.c` to
-  `gvcall_bad3.c`.
+  free(r);`; one that it gives a value -- by an assignment, a whole record, an allocating function, a function that it calls
+  (`ck_lv_fills/2`) -- holds memory after it, `set(&r[1], "x"); free(r);` too, by the element's number where the callee names
+  one element; and one that it only frees holds none. A slot that an `if` finds not null holds memory on that road
+  (`ck_gv_live/3`), a `&&`'s aside: `if (!r[1].name) r[1].name = strdup("x"); free(r);` after a call that empties the
+  elements. A loop that hands each element to a function that frees its field, `for (...) clear(&r[i]);`, names an array as
+  a loop of frees does (`'$ck_arr_frees'`). What a pointer of several values has is not followed, and a free by an index
+  of no known number is one of every element. `offptr1.c`, `gvcall1.c` to `gvcall3.c`; refused, `offptr_bad1.c` to
+  `offptr_bad3.c`, `offptr_bad6.c`, `gvcall_bad1.c` to `gvcall_bad11.c`.
   `heapslot_bad1.c` to `heapslot_bad4.c`, `heapslot_bad13.c`, `heapslot_bad16.c`, `heapslot_bad17.c`, `heapslot_bad24.c`.
   (1.6.214)
 - **A RECORD THAT OWNS IS MOVED WHOLE OUT OF EACH PLACE THAT C KEEPS ONE IN** (1.6.214; C17 6.5.16.1/2, 6.5.2.1/2;
@@ -23754,8 +23759,11 @@ in the first topic (The ccllib gate).
   `cpp_new_block/6`, `ck_alloc_mode/2`): `own msg *m = new msg{strdup(s), 1, nullptr};`, `new (std::nothrow)` too, was `no owner
   behind: '*$new'`, as the block stood under a plain pointer of the desugaring's; the fields that its items leave null are
   null. And an own member deleted by its name, `if (m) free(m->body); delete m;` in a member function, is given back by that
-  name (`cpp_own_member_place/1`): under another one its record's freed field was `owner leaked`. `newown1.cpp`; refused,
-  `newown_bad1.cpp` to `newown_bad3.cpp`. (1.6.214)
+  name (`cpp_own_member_place/1`): under another one its record's freed field was `owner leaked`. A record whose members
+  have initializers of their own is made a member at a time, and is so too (`cpp_plain_inits/2`, `ck_new_nulls/3`): over
+  `struct expr { int k; own expr *l = nullptr; };` `own expr *e = new expr{k}; e->l = move(l);` was `owner overwritten
+  while live`. `newown1.cpp`, `nothrow1.cpp`; refused, `newown_bad1.cpp` to `newown_bad3.cpp`, `nothrow_bad3.cpp`,
+  `nothrow_bad4.cpp`. (1.6.214)
 - Direction: a slot tied to y takes a value whose root outlives y. An owner tied to y moves only into a slot within y.
   A value rooted at a field counts as rooted at its holder. Nothing ends loose memory or static storage. (M3)
 - A result tie (`'$ck_ret_tie'`) binds both sides. The callee's returns must lie within it, and the caller's variable
@@ -24071,8 +24079,11 @@ in the first topic (The ccllib gate).
   with memory the pointer holds nothing. The value tested is the call, an assignment of it, or a local that the call's
   result is the one write of; a comparison is with zero, with `-1` or with a null. A result that no road tells (the next
   bullet) says nothing, and neither does a caller's local written twice: the road of failure holds the memory, and its
-  return is refused (`out_fail_other.c`, `out_result_rewritten.c`). `test/c/run/outmemory.c`; refused,
-  `test/c/safe/out_fail_other.c`, `out_result_rewritten.c`, `out_two_leak.c`. (1.6.128)
+  return is refused (`out_fail_other.c`, `out_result_rewritten.c`). AN OWN FIELD THAT THE CALL IS HANDED IS SUCH A POINTER
+  (1.6.214; `ck_out_handed/4`): `if (asprintf(&r.name, "%d", k) < 0) r.name = NULL;` was `owner overwritten while live`,
+  and `return 1;` there a leak. `test/c/run/outmemory.c`, `test/c/group196/H/outfield1.c`; refused,
+  `test/c/safe/out_fail_other.c`, `out_result_rewritten.c`, `out_two_leak.c`, `outfield_bad1.c` to `outfield_bad3.c`.
+  (1.6.128, 1.6.214)
 - AN ALLOCATOR'S SUMMARY HAS EACH ROAD OF ITS BODY TO ITS OWN RETURN (1.6.214; `ck_split_body/3`, `ck_int_const/2`,
   `ck_one_return/3`): `int rc = -1; ... if (!p) goto done; *out = p; rc = 0; done: return rc;` had one state and one
   value at its label for both roads, so the caller's road of failure held the memory, `plain pointer not consumed`. What
@@ -24842,8 +24853,11 @@ in the first topic (The ccllib gate).
   owners live then are asked; `delete t` over `~T() noexcept(false)` made none, and an owner beside it leaked unseen
   (`test/cpp/dtor_throw_delete.cpp`; `test/cpp/run/dtorthrowkept.cpp` keeps a defer's owner and a plain destructor's
   delete). The program's classes, by `cpp_dtor_nothrow/1`. Of the C++ run fixtures `btree.cpp` alone met it: `split_child`'s new node live across `move_upper`, now
-  `noexcept`, and `main`'s tree across every call, now deleted by a defer. `test/cpp/run/throwdefer.cpp`; refused,
-  `test/cpp/throwowner.cpp`. (0.237)
+  `noexcept`, and `main`'s tree across every call, now deleted by a defer. A FUNCTION THAT THROWS NOTHING IS LEFT BY NO
+  UNWINDING (1.6.214; [except.spec]/5): an exception out of a call in a `noexcept` function is `std::terminate`, so its
+  owners are asked nothing; and the non-throwing new, `new (std::nothrow) T`, throws nothing itself ([new.delete.single]/5),
+  where two in a row were refused. `test/cpp/run/throwdefer.cpp`, `test/c/group196/H/nothrow1.cpp`; refused,
+  `test/cpp/throwowner.cpp`, `nothrow_bad1.cpp`, `nothrow_bad2.cpp`. (0.237, 1.6.214)
 - WHAT AN UNWINDING DESTROYS IS NO LEAK (1.6.214; `ck_unwind/2`): the named return value, whose destructor asks a flag
   that the return alone sets, is destroyed on every road that finds it whole (`$nrvo.`, a clause of `ck_stmt`), and a
   statement's temporary by the cleanup that stands beside it, its own flag set where it is built (`ck_temp_cleaned/4`,
@@ -33683,8 +33697,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   or an index holds here; a queue's tail pointer with no tie, and one tied to the head after a pop, since the check does not
   know that the last node stays; a struct with an own array, `own struct node *slot[8];`, held by value; a walking pointer that a function returns with no tie, `for (o = l; o; o = o->next) if (...)
   return o;`, which `tie` names; a move into `*out` beside a free of `out->name`, where another argument may name the same
-  record; one move through a pointer whose roads name two owners; and in C++ `return *b.ptr();` over a temporary that a
-  reference keeps.
+  record; one move through a pointer whose roads name two owners; two names out of a table of static storage, `a = intern("x");
+  b = intern("y"); a`, since a call that may store into the table ends what it lent; and in C++ `return *b.ptr();` over a
+  temporary that a reference keeps, and `new sub{1, ctx}` that stores a parameter's borrow, where `s->ctx = ctx;` after it
+  is followed.
 
 ### Tools and performance
 
