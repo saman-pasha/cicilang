@@ -1736,8 +1736,6 @@ ccl_ool_item(declaration(L, _, base(_, Ss), Vs), P, F, Db0, Db) :- !, ccl_ool_cl
 %% `int V<int>::b() { ... }' is asked in it; `template <> int V<long>::c() { ... }' is asked in the primary template
 ccl_ool_item(template(_, [], declare(L, base(_, [class(K, tmpl(C, As), Bs, Ms)]))), P, F, Db0, Db) :- atom(C), is_list(Ms), ccl_ool_spec_name(C, As, N), !, ccl_ool_classes([class(K, N, Bs, Ms)], P, F, L, Db0, Db).
 ccl_ool_item(function(L, _, _, scoped([K], operator('=')), [Q], _, B), P, F, Db, Db) :- compound(B), atom(K), ccl_ool_class(P, [K], Db, cls(_, Ms, _, _)), arg(1, Q, T), ccl_ool_own_ref(T, K, W), \+ ( member(M, Ms), ck_sub_term(X, M), X == operator('=') ), !, ccl_refuse_on(F, L, ['definition of implicitly declared ', W, ' assignment operator']).   % (1.6.214, ccl_ool_implicit/4)
-ccl_ool_item(function(L, S, R, scoped(Q0, N), Ps, V, B), P, F, Db0, Db) :- atom(N), ccl_ool_spec_path(Q0, Q, _, _), compound(B), ccl_ool_class(P, Q, Db0, _), !, ccl_ool_fn(P, Q, N, L, S, R, Ps, V, F, plain, Db0), ccl_ool_twice(P, Q, N, s(S, V)-Ps, F, L, Db0, Db).
-ccl_ool_item(template(_, [], function(L, S, R, scoped(Q0, N), Ps, V, B)), P, F, Db, Db) :- atom(N), ccl_ool_spec_path(Q0, Q1, Q, Tx), compound(B), \+ ccl_ool_class(P, Q1, Db, _), ccl_ool_class(P, Q, Db, _), !, ccl_ool_fn(P, q(Q, Tx), N, L, S, R, Ps, V, F, plain, Db).
 ccl_ool_item(function(L, S, R, scoped(Q, N), Ps, V, B), P, F, Db0, Db) :- !, compound(B), ccl_ool_fn(P, Q, N, L, S, R, Ps, V, F, plain, Db0), ccl_ool_twice(P, Q, N, s(S, V)-Ps, F, L, Db0, Db).
 ccl_ool_item(function(_, _, _, N, _, _, _), P, _, Db, [name(P, N)|Db]) :- !.
 ccl_ool_item(template(_, TPs, declare(L, base(_, Ss))), P, F, Db0, Db) :- TPs \== [], !, ccl_ool_classes(Ss, P, F, L, Db0, Db).   % a class template's definition (1.6.196)
@@ -1854,7 +1852,6 @@ ccl_ool_own(Q0, TPs, Q, Tx) :- is_list(Q0), member(tmpl(_, _), Q0), !, findall(N
 ccl_ool_packed(K) :- K \== type, ck_sub_term(X, K), ( X == pack ; compound(X), functor(X, pack, _) ), !.
 ccl_ool_own_([], _, _, []).
 ccl_ool_own_([X|Xs], TPs, Ns, [Y|Ys]) :- ( X = tmpl(Y, As) -> atom(Y), length(As, K), length(Ns, K), findall(N, ( member(A, As), ( A = pack(A1) -> true ; A1 = A ), ( A1 = base([], [typedef(N)]) ; A1 = id(N) ) ), Ms), Ms == Ns ; atom(X), Y = X ), ccl_ool_own_(Xs, TPs, Ns, Ys).
-ccl_ool_spec_path(Q0, Q1, Q, Tx) :- is_list(Q0), append(Fr, [tmpl(C, As)], Q0), atom(C), \+ ( member(X, Fr), \+ atom(X) ), ccl_ool_spec_name(C, As, Tx), append(Fr, [Tx], Q1), append(Fr, [C], Q).
 ccl_ool_text(K, Tx, A) :- ( Tx == none -> atomic_list_concat(K, '::', A) ; append(K1, [_], K), append(K1, [Tx], K2), atomic_list_concat(K2, '::', A) ).
 ccl_ordinal(N, O) :- ( N =:= 1 -> O = '1st' ; N =:= 2 -> O = '2nd' ; N =:= 3 -> O = '3rd' ; atom_concat(N, th, O) ).
 ccl_ool_const(S) :- ck_sub_term(X, S), ( X == const ; compound(X), functor(X, const, _) ), !.

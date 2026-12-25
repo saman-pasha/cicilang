@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+struct A { int a; }; struct D : A { int b[20]; D(int k) { a = k; for (int &x : b) x = 7; } }; struct B { int v; B(int k) : v(k) {} operator A() const { return A{v}; } }; struct T { int v; T(int k) : v(k) {} ~T() { printf("~%d ", v); } }; struct Q { T t; int k; };
+int main() { int g = 1; A x = D(5); int h = 2; A y = B(6); bool c = g; A z = c ? D(8) : D(9); Q q = {T(3), 4}; const Q r = Q{T(5), 6}; Q s = c ? Q{T(7), 8} : Q{T(1), 2}; typedef Q R; R u = Q{T(9), 9}; printf("%d %d %d %d %d %d %d %d %d\n", g, h, x.a, y.a, z.a, q.t.v, r.k, s.t.v, u.k); return 0; }

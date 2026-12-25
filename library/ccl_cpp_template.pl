@@ -1013,7 +1013,7 @@ cpp_mdefn_item(template(_, TPs, I), H, N, HPat, TPs, Pat, M) :- TPs = [_|_],
     ;   ( I = function(L, _, _, scoped(Pth, _), _, _, _) ; I = declaration(L, _, _, [var(scoped(Pth, _), _, _)]) ), append(Fr, [tmpl(N, Pat)], Pth), ( cpp_mdef_item(I, _, _, M) -> true ; cpp_static_noinit_item(I, _, _, M) ) ),
     atom(N), Pat = [_|_], ccl_last(Fr, tmpl(H, HPat)), !.
 cpp_nested_mdefs(C, N, MN) :- atom(N), '$cpp_iname'(H, HArgs, C), !,
-    forall(( '$cpp_mdefn'(H, N, HTPs, HPat, TPs, Pat, M), cpp_mdef_bind(HPat, HArgs, HTPs, B) ), ( cpp_subst(M, B, M1), cpp_mdef_put(MN, TPs, Pat, M1) )).
+    forall(( '$cpp_mdefn'(H, N, HTPs, HPat, TPs, Pat, M), cpp_mdef_bind(HPat, HArgs, HTPs, B) ), ( cpp_subst(M, B, M1), ( M1 = spec(L, K, Bs, Ms) -> cpp_nested_template_put(C, L, TPs, K, tmpl(N, Pat), Bs, Ms) ; cpp_mdef_put(MN, TPs, Pat, M1) ) )).
 cpp_nested_mdefs(_, _, _).
 cpp_mdef_name(M) :- ( atom(M) -> true ; M = operator(_) ).
 %% a member of a full specialization defined out of its class: the class's template, its arguments and the member (1.6.214)
@@ -1047,12 +1047,15 @@ cpp_member_defs(N, Name, Args, Ms0, Ms) :- cpp_mdef_types(Ms0, [], Map), nb_setv
     cpp_static_defs(N, Name, Args, Ms1, Ms).
 %% the initializers of the class's STATIC members defined out of it, as defaults of the members (the reader writes default_init(N, E) for one written in the class)
 cpp_static_defs(N, Name, Args, Ms1, Ms) :-
-    findall(default_init(SN, Init), ( '$cpp_mdef'(N, static_def(SN), TPs, Pat, Item), \+ cpp_mdecl_static(N, SN, Args, TPs), cpp_static_def_init(Item, SN, Init0), Init0 \== none,
+    findall(K-default_init(SN, Init), ( '$cpp_mdef'(N, static_def(SN), TPs, Pat, Item), ( TPs == [] -> K = 0 ; K = 1 ), \+ cpp_mdecl_static(N, SN, Args, TPs), cpp_static_def_init(Item, SN, Init0), Init0 \== none,
                                        member(member(MT, SN, _), Ms1), cpp_static_type(MT, _), \+ memberchk(default_init(SN, _), Ms1),
-                                       cpp_mdef_bind(Pat, Args, TPs, B), cpp_subst(Init0, [N-base([], [typedef(Name)])|B], Init) ), Ds),
+                                       cpp_mdef_bind(Pat, Args, TPs, B), cpp_subst(Init0, [N-base([], [typedef(Name)])|B], Init) ), Ds0), cpp_static_spec_first(Ds0, Ds),
     findall(SN, ( '$cpp_mdef'(N, static_def(SN), TPs, Pat, Item), cpp_static_def_init(Item, SN, none), \+ cpp_mdecl_static(N, SN, Args, TPs), cpp_mdef_bind(Pat, Args, TPs, _) ), Bare),
     cpp_static_noinit_defs(Bare, Ms1, Ms2), append(Ms2, Ds, Ms3),
     findall(dmi_line(SN, DL), ( member(default_init(SN, _), Ds), catch('$cpp_sdef_line'(N, SN, DL), _, fail) ), DLs), forall(member(dmi_line(SN, _), DLs), assertz('$cpp_sdef_out'(Name, SN))), append(Ms3, DLs, Ms).   % the program's definition's line, for its words (1.6.196, cpp_static_inst_note/4)
+%% ... an explicit specialization's before the template's own, wherever it stands (1.6.219; [temp.expl.spec]/7): `template <> int A<char>::s = 5; template <class X> int A<X>::s = 6;' gave
+%% A<char>'s the 6, with no word
+cpp_static_spec_first(Ds0, Ds) :- keysort(Ds0, Ds1), findall(D, ( append(Bs, [_-D|_], Ds1), D = default_init(SN, _), \+ member(_-default_init(SN, _), Bs) ), Ds).
 cpp_static_def_init(template(_, _, I), SN, Init) :- !, cpp_static_def_init(I, SN, Init).
 cpp_static_def_init(static_def(SN, Init), SN, Init).
 %% THE PROGRAM'S STATIC DATA MEMBER OF A CLASS TEMPLATE DEFINED OUT OF IT WITH NO INITIALIZER (0.218; [temp.inst]/3, [dcl.init]/7):
@@ -1264,8 +1267,12 @@ cpp_nested_defs(N, Name, Args, Pre, nested(base(Q, [class(K, Nested, Bases, NMs0
     is_list(NMs0), atom(Nested), append(Pre, [Nested], Pth), cpp_mdef_key(nested(Pth), _, Key), '$cpp_mdef'(N, Key, _, _, _), !,
     ( nb_current('$cpp_mdef_types', Map0) -> true ; Map0 = [] ), cpp_mdef_types(NMs0, Map0, Map), nb_setval('$cpp_mdef_types', Map),
     findall(M, ( member(M0, NMs0), cpp_member_def_key(N, Name, Args, nested(Pth), M0, M1), cpp_nested_defs(N, Name, Args, Pth, M1, M) ), NMs1), nb_setval('$cpp_mdef_types', Map0),
-    findall(default_init(SN, Init), ( cpp_mdef_key(nested(Pth), static_def(SN), SK), '$cpp_mdef'(N, SK, TPs, Pat, Item), cpp_mdef_inner(Item, static_def(_, Init0)), Init0 \== none, member(member(MT, SN, _), NMs1), cpp_static_type(MT, _), \+ memberchk(default_init(SN, _), NMs1),
-        cpp_mdef_bind(Pat, Args, TPs, B), cpp_subst(Init0, [N-base([], [typedef(Name)])|B], Init) ), Ds), append(NMs1, Ds, NMs).
+    findall(O-default_init(SN, Init), ( cpp_mdef_key(nested(Pth), static_def(SN), SK), '$cpp_mdef'(N, SK, TPs, Pat, Item), ( TPs == [] -> O = 0 ; O = 1 ), cpp_mdef_inner(Item, static_def(_, Init0)), Init0 \== none, member(member(MT, SN, _), NMs1), cpp_static_type(MT, _), \+ memberchk(default_init(SN, _), NMs1),
+        cpp_mdef_bind(Pat, Args, TPs, B), cpp_subst(Init0, [N-base([], [typedef(Name)])|B], Init) ), Ds0), cpp_static_spec_first(Ds0, Ds), append(NMs1, Ds, NMs).
+%% ... a nested struct of data members alone, which the reader gives as C's (1.6.219): `struct N { static int z; };' of a class template with `template <class X> int A<X>::N::z = 6;' was an
+%% undefined symbol at the link
+cpp_nested_defs(N, Name, Args, Pre, nested(base(Q, [struct(Nested, NMs0)])), M) :- nb_getval('$cpp_in_lib', no), is_list(NMs0), atom(Nested), append(Pre, [Nested], Pth), cpp_mdef_key(nested(Pth), _, Key), '$cpp_mdef'(N, Key, _, _, _), !,
+    cpp_nested_defs(N, Name, Args, Pre, nested(base(Q, [class(struct, Nested, [], NMs0)])), M).
 cpp_nested_defs(_, _, _, _, M, M).
 %% A DEFAULT ARGUMENT BELONGS TO THE DECLARATION, and C++ forbids repeating it on an out-of-class definition -- so
 %% taking the definition whole threw the defaults away, and libc++'s `__grow_by_without_replace(a, b, c, d, 0)',
@@ -1609,10 +1616,11 @@ cpp_tmpl_tied(F, H, Hs) :- ( atom(F), \+ catch('$cpp_lib'(F), _, fail) -> cpp_tm
 cpp_tmpl_tied(Who, As, H0, Hs0) :-
     (   Hs0 = [_, _|_], nb_getval('$cpp_in_lib', no), cpp_tie_fn(H0, H), cpp_tie_plain(H, _), H = h(_, _, _, _, Cv-_), findall(X, ( member(X0, Hs0), cpp_tie_fn(X0, X), X = h(_, _, _, _, Cv-_) ), Hs1), cpp_defined_first(Hs1, Hs), member(Y, Hs), Y \== H, cpp_tie_plain(Y, _), cpp_tie_types(H, Y), \+ cpp_tie_orders(H, Y)
     ->  ( Who = fn([F]) -> Pl = fn(F, L), Wd = function ; arg(1, Who, C), Pl = in(C, L), ( Who = ctor(_, _) -> Wd = constructor ; Wd = function ) ),
-        findall(n(Pl, Ws), ( member(X, Hs), ( X == H -> true ; cpp_tie_plain(X, _), cpp_tie_types(H, X), once(( ( Z = H ; member(Z, Hs), Z \== H, Z \== X, cpp_tie_types(H, Z), \+ cpp_tie_orders(H, Z) ), \+ cpp_tie_orders(Z, X) )) ), X = h(_, TPs, function(L, _, _, _, _, _, _), B, _),
-            findall(W, ( member(tparam(_, P, _), TPs), memberchk(P-T, B), ( cpp_is_type(T) -> ir_type_text(T, S) ; ccl_const_eval(T, S) ), atomic_list_concat([P, ' = ', S], W) ), Bs), atomic_list_concat(Bs, ', ', BS), Ws = ['candidate ', Wd, ' [with ', BS, ']'] ), Ns),
+        findall(n(Pl, Ws), ( member(X, Hs), ( X == H -> true ; cpp_tie_plain(X, _), cpp_tie_types(H, X), once(( ( Z = H ; member(Z, Hs), Z \== H, Z \== X, cpp_tie_types(H, Z), \+ cpp_tie_orders(H, Z) ), \+ cpp_tie_orders(Z, X) )) ), X = h(_, _, function(L, _, _, _, _, _, _), _, _),
+            cpp_tmpl_with(X, BS), Ws = ['candidate ', Wd, ' [with ', BS, ']'] ), Ns),
         cpp_tied_word(Who, As, W1), cpp_noted(W1, Ns, W0), cpp_refuse_prog(W0)
     ;   true ).
+cpp_tmpl_with(h(_, TPs, _, B, _), BS) :- findall(W, ( member(tparam(_, P, _), TPs), memberchk(P-T, B), ( cpp_is_type(T) -> ir_type_text(T, S) ; ccl_const_eval(T, S) ), atomic_list_concat([P, ' = ', S], W) ), Bs), atomic_list_concat(Bs, ', ', BS).
 cpp_tie_fn(h(Z, TPs, F, B, Cv), h(Z, TPs, G, B, Cv)) :- ( F = function(_, _, _, _, _, _, _) -> G = F ; F = method(L, Q, R, M, Ps, V, Bd) -> G = function(L, Q, R, M, Ps, V, Bd) ; F = ctor(L, Q, Ps, _, Bd), G = function(L, Q, none, ctor, Ps, false, Bd) ).
 cpp_tie_plain(h(_, TPs, function(_, _, _, _, Ps, false, _), B, _), Ps) :- TPs = [_|_], \+ ( member(P, TPs), \+ ( P = requires(_) -> true ; P = tparam(K, N, none), \+ memberchk(K, [pack, template]), memberchk(N-_, B), \+ ( memberchk(requires(_), TPs), sub_atom(N, 0, _, _, '$') ) ) ), \+ ( member(P, Ps), \+ P = param(_, _) ), \+ ( ck_sub_term(X, Ps), compound(X), functor(X, G, _), memberchk(G, [scoped, tmpl, pack, decltype, gattr]) ).
 cpp_tie_types(h(_, _, function(_, SQ, _, _, Ps, _, _), B, _), h(_, _, function(_, SQ2, _, _, Qs, _, _), B2, _)) :- ( is_list(SQ) -> SQ == SQ2 ; true ), length(Ps, K), length(Qs, K), \+ ( nth1(I, Ps, P), nth1(I, Qs, Q), cpp_param_type_of(P, T0), cpp_param_type_of(Q, U0), cpp_subst(T0, B, T), cpp_subst(U0, B2, U), \+ cpp_tie_type(T, U) ).

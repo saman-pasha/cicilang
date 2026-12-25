@@ -74,7 +74,12 @@ cpp_ics_cmp(PT, QT, A, R) :- cpp_ics_ref(PT, KP, RP), cpp_ics_ref(QT, KQ, RQ), !
     ;   KP == KQ, cpp_cv_quals(RP, QP), cpp_cv_quals(RQ, QQ), cpp_cv_fewer(QP, QQ) -> R = better
     ;   KP == KQ, cpp_cv_quals(RP, QP), cpp_cv_quals(RQ, QQ), cpp_cv_fewer(QQ, QP) -> R = worse
     ;   R = same ).
+%% ... AN ARGUMENT OF A CLASS IS BETTER AT ITS NEARER BASE, AND A POINTER AT ANY BUT A POINTER TO void ([over.ics.rank]/4.1, /4.4; 1.6.219): `pt(1, &c)' over `template <class T,
+%% class U> int pt(T, U *)' and `pt(T, void *)' called the second, which is the more specialized but converts, with no word
+cpp_ics_cmp(PT, QT, A, R) :- nb_getval('$cpp_in_lib', no), cpp_class_cmp(PT, QT, A, R), !.
+cpp_ics_cmp(PT, QT, A, R) :- nb_getval('$cpp_in_lib', no), cpp_ics_void(PT, VP), cpp_ics_void(QT, VQ), VP \== VQ, catch(cpp_arg_type(A, AT), _, fail), cpp_ics_void(AT, no), !, ( VQ == yes -> R = better ; R = worse ).
 cpp_ics_cmp(_, _, _, same).
+cpp_ics_void(T0, V) :- ccl_unref(T0, T1), cpp_type_or_self(T1, T2), catch(once(ccl_resolve_type(T2, T)), _, fail), ( T = ptr(_, E) -> true ; T = arr(_, E) ), catch(once(ccl_resolve_type(E, E1)), _, fail), ( E1 = base(_, [void]) -> V = yes ; V = no ).
 cpp_ics_ref(T0, K, R) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T1, T)), _, fail),
     ( T = ref(_, R0) -> K = ref ; T = rref(_, R0) -> K = rref ), catch(once(ccl_resolve_type(R0, R)), _, fail).
 cpp_cv_fewer(Q1, Q2) :- forall(member(Q, Q1), memberchk(Q, Q2)), member(Q, Q2), \+ memberchk(Q, Q1), !.
@@ -384,7 +389,8 @@ cpp_register_([template(L, TPs0, function(FL, Sto, Ret, N, Ps, V, Body))|Is]) :-
     append(TPs0, ATPs, TPs), cpp_register_([template(L, TPs, function(FL, Sto, Ret, N, Ps1, V, Body))|Is]).
 cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ( nb_getval('$cpp_in_lib', no), cpp_deleted_fn_item(Item0, Item1) -> Item = Item1 ; Item = Item0 ),   % the program's deleted function template or explicit specialization, a candidate (0.258)
-    (   TPs = [_|_], cpp_mct_def(Item, C, L1, K, N0, Bs, NMs) -> cpp_nested_template_put(C, L1, TPs, K, N0, Bs, NMs)   % a MEMBER CLASS TEMPLATE of a PLAIN class, defined out of it (0.201, cpp_mct_def/7)
+    (   cpp_mct_def(Item, C, L1, K, N0, Bs, NMs), ( TPs == [] -> N0 = tmpl(_, _) ; true ) -> cpp_nested_template_put(C, L1, TPs, K, N0, Bs, NMs)   % a MEMBER CLASS TEMPLATE of a PLAIN class, defined out of it (0.201, cpp_mct_def/7)
+    ;   TPs == [], Item = template(_, TPs2, Item2), nb_getval('$cpp_in_lib', no), cpp_mctn_spec(Item2, H, NN, HPat, Pat2, Mm) -> assertz('$cpp_mdefn'(H, NN, [], HPat, TPs2, Pat2, Mm))   % an explicit specialization of an instance's member class template (1.6.219)
     ;   TPs = [_|_], nb_getval('$cpp_in_lib', no), cpp_mdefn_item(Item, H, NN, HPat, TPs2, Pat2, Mm) -> assertz('$cpp_mdefn'(H, NN, TPs, HPat, TPs2, Pat2, Mm))   % a member of a class template's member class template (1.6.214, cpp_mdefn_item/7)
     ;   TPs = [_|_], cpp_mdef_item(Item, C, none, Member) -> cpp_mdef_put(C, [], none, template(L, TPs, Member)), cpp_refresh_mts(C)   % a MEMBER TEMPLATE of a PLAIN class, defined out of it (0.117): `template <class F> T::T(F f, int x) : v(f(x)) {}' -- kept as a member template of the class, its body given to the declaration already registered
     ;   TPs == [], cpp_mfspec_item(Item, C, Pattern, M, MArgs, MI) -> assertz('$cpp_mfspec'(C, M, Pattern, MArgs, MI))   % an explicit specialization of a MEMBER TEMPLATE (1.6.214, cpp_mfspec_for/8)
@@ -470,6 +476,11 @@ cpp_read_now_summarized(P, F) :- atom(P), nb_current('$ccl_read_wrote', L), memb
 %% class template it is (cpp_nested_template_put/7), where the road of a member template defined out of a plain class kept
 %% it as a member's body and `layout_left::mapping<E>' had no template
 cpp_mct_def(declare(L, base(_, [class(K, scoped(Path, N0), Bs, Ms)])), C, L, K, N0, Bs, Ms) :- Ms \== none, cpp_mct_owner(Path, N0, C).
+%% ... of data members alone, which the reader gives as C's struct, and AN EXPLICIT SPECIALIZATION OF ONE (1.6.219; [temp.expl.spec]/2, [temp.class.spec]/5): `template <> struct Sp::Q<int> {
+%% static int v() { return 5; } };' was passed over with no word, and the template's own v ran; `template <class T> struct Sp::R { T t; };' was `implicit instantiation of undefined template'
+cpp_mct_def(declare(L, base(_, [struct(scoped(Path, N0), Ms)])), C, L, struct, N0, [], Ms) :- Ms \== none, cpp_mct_owner(Path, N0, C).
+%% ... of an instance's, `template <> template <> struct Sp<char>::Q<int> { ... };', which the instance takes (cpp_nested_mdefs/3)
+cpp_mctn_spec(declare(L, base(_, [S])), H, N, HPat, Pat, spec(L, K, Bs, Ms)) :- ( S = class(K, scoped(Path, tmpl(N, Pat)), Bs, Ms) ; S = struct(scoped(Path, tmpl(N, Pat)), Ms), K = struct, Bs = [] ), Ms \== none, atom(N), ccl_last(Path, tmpl(H, HPat)), atom(H), !.
 cpp_mct_owner(Path, N0, C) :- cpp_mdef_class(Path, C, none), ( N0 = tmpl(N, _) -> true ; N = N0 ), atom(N), '$cpp_nested_tmpl'(C, N, _), !.
 %% the declaration of a member template of a plain class, registered with the class and bodyless, takes the body of its out-of-class definition
 %% (the same merge an instance of a class template makes: the declaration's default arguments and template-parameter defaults stay)

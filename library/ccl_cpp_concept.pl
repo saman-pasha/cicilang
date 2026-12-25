@@ -186,7 +186,6 @@ cpp_decltype_paren(member(X, M), rref([], T)) :- cpp_rvalue_object(X), ccl_type_
     ( \+ cpp_type_const(T0), cpp_obj_const(member(X, M), const) -> ccl_add_quals([const], T0, T) ; T = T0 ).
 cpp_decltype_paren(E, ref([], T)) :- ( E = id(N), atom(N), \+ ccl_enum_value(N, _) ; E = member(_, _) ; E = arrow(_, _) ; E = deref(_) ; E = index(_, _) ; E = assign(_, _, _) ; E = preinc(_) ; E = predec(_) ), ccl_type_of(E, T0), T0 \== unknown, !,
     ( ( E = member(_, _) ; E = arrow(_, _) ), \+ cpp_type_const(T0), cpp_obj_const(E, const) -> ccl_add_quals([const], T0, T) ; T = T0 ).   % A MEMBER OF A CONST OBJECT IS CONST ([expr.ref]/6.2; 0.206): `decltype((c.m))' was `int &'
-cpp_decltype_paren(scoped(P, N), T) :- atom(N), cpp_ns_only(P), ( catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), \+ ccl_enum_value(K, _), catch(ccl_gdeclared(K, T0), _, fail), !, ( ( T0 = ref(_, T1) ; T0 = rref(_, T1) ) -> true ; T1 = T0 ), T = ref([], T1).   % `decltype((::o))', `decltype((n::m))' over a path that the walk leaves as it is (1.6.196): an object's name is an lvalue; it was the object's own type, and the declared name a copy with no word
 cpp_decltype_paren(E, T) :- ccl_type_of(E, T0), cpp_prvalue_type(T0, T).
 cpp_rvalue_object(X) :- cpp_xvalue_object(X), !.
 cpp_rvalue_object(member(Y, _)) :- !, cpp_rvalue_object(Y).

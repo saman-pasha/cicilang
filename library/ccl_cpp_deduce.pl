@@ -60,7 +60,7 @@ cpp_fn_more_special(h(_, TPsX, function(_, _, _, _, PsX, _, _), _, _), h(_, TPsY
     \+ ( cpp_has_pack_param(PsX), \+ cpp_has_pack_param(PsY) ),   % A FUNCTION PARAMETER PACK IS LESS SPECIALIZED than a parameter that is none ([temp.deduct.partial]/8; 0.99): `f(F &&, A0 &&)' beats `f(F &&, Args &&...)' for two arguments, where the pack's overload had won libc++'s `__invoke' for a pointer to data member
     once(( cpp_opaque_bindings(TPsX, BX), cpp_subst(PsX, BX, PsX1), cpp_param_types(PsX1, TsX0), cpp_opaque_types(TsX0, TsX1), cpp_param_types(PsY, TsY1) )), cpp_partial_packs(TPsY, TsX1, TsY1, TsX, TsY),   % ONE way of spelling the opaque types: a comparison that FAILS is asked under `\+', which exhausts every alternative of what came before -- 127,000 deductions for one choice among four candidates (0.99, the sort probe: 484 s of a 570 s build)
     length(TsX, N), length(TsY, N), cpp_param_types(PsX, TsXr0), length(TsXr, N), append(TsXr, _, TsXr0), cpp_partial_cv_ok(TsXr, TsY, TPsX), cpp_partial_ptr_ok(TsY, TsX),   % X's types as WRITTEN, the parameters still named
-    once(catch(cpp_deduce_types(TsY, TsX, TPsY, [], B), error(not_lowered(_), _), fail)), cpp_all_bound(TPsY, TsY, B),
+    once(catch(cpp_deduce_types(TsY, TsX, TPsY, [], B), error(not_lowered(_), _), fail)), cpp_all_bound(TPsY, TsY, B), cpp_partial_fixed_ok(TsY, TsX, TPsY),
     cpp_params_consistent(TsY, TsX, TPsY).   % A PARAMETER THAT STANDS TWICE deduces ONE type ([temp.deduct.partial]/10; 0.122): `f(I1, I1, I2, I2)' is more special than `f(I1, I1, I2, P)' -- cpp_match took the second occurrence unseen, both directions deduced, and the first declared won (`std::mismatch(a, a + 3, b, b + 3)' called the predicate overload with an int *)
 %% ... AND THE REFERENCE TIE-BREAK ([temp.deduct.partial]/9; 0.99): where two reference parameters deduce each other
 %% (`T &' and `const T &': the types are identical once the reference and the top-level qualifiers are stripped, /5 and
@@ -88,6 +88,16 @@ cpp_partial_ptr_ok_(ptr(_, P), ptr(_, A)) :- !, cpp_pointee_quals(P, QP), cpp_po
     \+ ( member(Q, [const, volatile]), memberchk(Q, QP), \+ memberchk(Q, QA) ), cpp_partial_ptr_ok_(P, A).
 cpp_partial_ptr_ok_(ptr(_, _), A) :- nb_getval('$cpp_in_lib', no), \+ A = ref(_, _), \+ A = rref(_, _), catch(ccl_resolve_type(A, R), _, fail), \+ memberchk(R, [ptr(_, _), arr(_, _), fn(_, _, _)]), !, fail.   % ... and no pointer is deduced of a type that is none (1.6.214): `o(T *, T)' beside `o(T, U)' was no more specialized than it is less, and `o(&x, 1)' `ambiguous'
 cpp_partial_ptr_ok_(_, _).
+%% ... A PARAMETER THAT NAMES NO TEMPLATE PARAMETER IS THE OTHER'S OWN TYPE OR NOTHING ([temp.deduct.partial]/5, /7, [temp.deduct.type]/2; 1.6.219): the match of a call takes
+%% any argument for an `int', which converts, so `po(T, int)' beside `po(T, U)' deduced each from the other, and `po(2.0, 3)' was `call to 'po' is ambiguous', a valid program;
+%% inside an array, a function's type and a template-id too. The references and the top-level qualifiers are off
+cpp_partial_fixed_ok(TsY, TsX, TPs) :- nb_getval('$cpp_in_lib', no), nth1(I, TsY, PY0), nth1(I, TsX, TX0), ccl_unref(PY0, PY1), ccl_unref(TX0, TX1), cpp_rc_unqual_top(PY1, PY), cpp_rc_unqual_top(TX1, TX), \+ cpp_partial_fixed(PY, TX, TPs), !, fail.
+cpp_partial_fixed_ok(_, _, _).
+cpp_partial_fixed(P, T, _) :- P == T, !.
+cpp_partial_fixed(P, T, TPs) :- \+ ( member(tparam(_, N, _), TPs), cpp_names_in([P], N) ), !, ( cpp_is_type(P) -> cpp_is_type(T), catch(cpp_same_type(P, T), _, fail) ; \+ integer(P), catch(ccl_const_eval(P, V), _, fail) -> catch(ccl_const_eval(T, V), _, fail) ; integer(P) -> catch(ccl_const_eval(T, P), _, fail) ; true ).
+cpp_partial_fixed(arr(K, P), arr(J, T), TPs) :- !, cpp_partial_fixed(K, J, TPs), cpp_partial_fixed(P, T, TPs).
+cpp_partial_fixed(P, T, TPs) :- cpp_bare_parts(P, T, As, Bs), !, \+ ( nth1(I, As, A), nth1(I, Bs, B), \+ cpp_partial_fixed(A, B, TPs) ).
+cpp_partial_fixed(_, _, _).
 cpp_bare_parts(base(_, [typedef(tmpl(N, As))]), base(_, [typedef(tmpl(N, Bs))]), As, Bs) :- length(As, K), length(Bs, K), !.
 cpp_bare_parts(base(_, [typedef(tmpl(N, As))]), TX, As, Bs) :- cpp_instance_of(TX, N1, Bs), N1 == N, length(As, K), length(Bs, K), !.
 cpp_bare_parts(fn(R, Ps, _), fn(S, Qs, _), [R|As], [S|Bs]) :- cpp_param_types(Ps, As), cpp_param_types(Qs, Bs), length(As, K), length(Bs, K), !.
@@ -749,7 +759,8 @@ cpp_match(base(_, [typedef(X)]), _, TPs, B, B) :- cpp_template_id(X, N, _), \+ m
 cpp_match(base(_, [typedef(X)]), AT, TPs, B, B) :- cpp_template_id(X, N, Sub), \+ memberchk(tparam(template, N, _), TPs), Sub \== [],
     \+ cpp_instance_or_base(AT, N, _, _), cpp_tparam_names(TPs, Ns), forall(member(E, Sub), cpp_elem_nondeduced(E, TPs, Ns)), !.
 cpp_match(base(_, [typedef(X)]), AT, TPs, B0, B) :- cpp_template_id(X, N, Sub), !,                  % f(H<T>), f(vector<T>): the argument an instance of N, or of what H is bound to
-    ( memberchk(tparam(template, N, _), TPs) -> Want = any ; catch(cpp_nested_template(N, MN), _, fail) -> Want = MN ; Want = N ),   % a MEMBER CLASS TEMPLATE named short in its class is its registered name (0.115): `__get_current(const __iterator<_AnyConst> &)', a static member template of elements_view's sentinel
+    ( memberchk(tparam(template, N, _), TPs) -> Want = any ; X = scoped(Path, _), nb_getval('$cpp_in_lib', no), catch(cpp_scope_class(Path, PC), _, fail), cpp_nested_template_of(PC, N, MN) -> Want = MN   % named through its class, `un(Out::In<T>)' (1.6.219): it was the bare In, which no argument is an instance of, `no matching function'
+    ; catch(cpp_nested_template(N, MN), _, fail) -> Want = MN ; Want = N ),   % a MEMBER CLASS TEMPLATE named short in its class is its registered name (0.115): `__get_current(const __iterator<_AnyConst> &)', a static member template of elements_view's sentinel
     (   cpp_instance_or_base(AT, Want, N1, SubArgs), ( catch('$cpp_lib'(N), _, fail) -> Lb = yes ; Lb = no, \+ cpp_targs_pinned(Sub, SubArgs, TPs, B0) )   % (a library class's template is asked nothing of it, 1.6.219: `std::strong_order(1, 2)' over libc++'s __priority_tag failed with no word)
     ->  ( Lb == no, cpp_base_twice(AT, Want, N1, SubArgs, Sub, TPs, B0) -> cpp_refuse(0, deduction_failed(N)) ; true ), ( Want == any -> ( memberchk(N-tname(N0), B0) -> N0 == N1, B1 = B0 ; B1 = [N-tname(N1)|B0] ) ; B1 = B0 ),
         cpp_match_targs(Sub, SubArgs, TPs, B1, B)

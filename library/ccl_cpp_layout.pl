@@ -541,7 +541,7 @@ cpp_base_type(B0, T0, T) :- B0 = scoped(_, _), nb_getval('$cpp_in_lib', no), !, 
 cpp_base_type(_, T0, T) :- cpp_type(T0, T).
 %% ... AN INSTANCE WHOSE BODY WAS REFUSED IS NO BASE, BY ITS REFUSAL (1.6.101; cpp_inst_fault_note/3): its name has no class, and the
 %% base was `base_not_registered', or a virtual one lost (`undeclared('$vb')'), where the first ask stood under a catch that fails
-cpp_base_fault(B) :- atom(B), catch('$cpp_inst_fault'(B, E), _, fail), \+ catch(cpp_class_l(B, _), _, fail), !, throw(E).
+cpp_base_fault(B) :- atom(B), catch('$cpp_inst_fault'(B, E), _, fail), ( catch(cpp_class_l(B, _), _, fail) -> \+ cpp_lib_class(B), '$cpp_iname'(N, A, B), E = error(not_lowered(W), _), nb_current('$cpp_line', L), nb_current('$cpp_ci', Cs), nb_setval('$cpp_inst_fault_fixed', E), nb_setval('$ir_fail_note', insts([c(N, A, L)|Cs], none, W)) ; true ), !, throw(E).   % (its record was noted before its enumeration's fault, 1.6.219: `struct D : S<300> {}' over `enum E : unsigned char { v = N };' built)
 cpp_base_fault(_).
 cpp_alias_class(A, N) :- atom(A), nb_getval('$cpp_in_lib', no), catch(ccl_typedef_of(A, base(_, [typedef(X)])), _, fail), X = scoped(_, _), catch(cpp_base_name(X, N), _, fail), atom(N), N \== A, !.   % ... of a namespace's class (1.6.219): `struct D : TA { };' over `typedef n::A TA;' had no member of A's
 cpp_alias_class(A, N) :- atom(A), once(ccl_resolve_type(base([], [typedef(A)]), base(_, [S]))), cpp_tag_name(S, N), N \== A, !.

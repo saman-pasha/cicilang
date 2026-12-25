@@ -657,23 +657,10 @@ cpp_nested_enum_item(L, Name, Spec) :- assertz('$cpp_nested_out'(Name)), cpp_tra
 %% initializer that does not fold is left to the table, which answers as it did. Remembered per enum and name ('$cpp_enumv'). The nested
 %% enums' names are '$cpp_nenum' facts, so that a qualified name which is no enum's costs one failed lookup. `enumscope.cpp'.
 cpp_enumerator(Path, N, V) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_enumerator(Cx, Path, N, V).
-%% ... A PATH'S LAST SEGMENT THAT A NAMESPACE AND ANOTHER NAMESPACE'S ENUMERATION SHARE (1.6.196; [basic.lookup.unqual]/4,
-%% [basic.lookup.qual]/1): `n::t' of `namespace n { enum { t = 11 }; }' beside `namespace m { enum class n { t = 5 }; }' was the scoped
-%% enumeration's 5, with no word, its tag standing flat in the table. The first segment is looked up from the namespace of the use
-%% outwards ('$cpp_ns_at'), and the nearer of the two is the path's
-cpp_enumerator(_, Path, N, V) :- atom(N), cpp_ns_before_enum(Path, N, V), !.
 cpp_enumerator(Ctx, Path, N, V) :- atom(N), cpp_enum_path_tag(Ctx, Path, Tag), ( cpp_enum_value(Tag, N, V) -> true ; cpp_enum_key_name(Path, N, NK), cpp_enum_value(Tag, NK, V) ), !.
 cpp_enumerator(_, Path, N, V) :- atom(N), cpp_ns_enum_tag(Path, N, NK, Tag), cpp_enum_value(Tag, NK, V), !.   % `n::y': an unscoped enum's enumerator named through its namespace (0.198, below)
 cpp_enumerator(_, Path, N, V) :- atom(N), cpp_hdr_enum_tag(Path, N, Tag), cpp_enum_value(Tag, N, V), !.   % ... a HEADER's (0.201, below)
 cpp_enumerator(_, Path, N, V) :- atom(N), cpp_enum_scope(Path), ccl_enum_value(N, V), !.   % the table's answer, where the enum's own list does not fold
-cpp_ns_before_enum(Path, N, V) :- is_list(Path), Path \== [], ccl_last(Path, E), atom(E), ccl_tag(E, Ms), is_list(Ms), ccl_is_enum_tag(Ms), catch('$cpp_ns_names'(NNs), _, fail), memberchk(E, NNs),
-    ( cpp_ns_enum_tag(Path, N, NK, Tag) -> once('$cpp_type_ns'(Tag, TP)), cpp_enum_value(Tag, NK, V)
-    ; '$cpp_own_ns'(N, TP), cpp_ns_named_path(Path, WP0), delete(WP0, global, WP), append(_, WP, TP) -> ( catch(cpp_ns_key(Path, N, K), _, fail) -> true ; K = N ), \+ ccl_scoped_enumerator(K), ccl_enum_value(K, V) ),   % ... an unnamed enumeration's, by the namespace that the resolution noted for the name
-    ( Path = [global|P1] -> Cur = [] ; P1 = Path, ( nb_current('$cpp_ns_at', Cur0) -> cpp_ns_named_path(Cur0, Cur) ; Cur = [] ) ), append(Pf, [E], P1),
-    ( catch('$cpp_type_ns'(E, EP), _, fail) -> true ; EP = [] ),
-    \+ ( cpp_ns_reach(Cur, Pf, EP, KE), \+ ( cpp_ns_reach(Cur, P1, TP, KT), KT > KE ) ).
-%% the depth of the namespace around the use from which the path Q reaches the full path F
-cpp_ns_reach(Cur, Q, F, K) :- append(Pre, _, Cur), append(Pre, Q, F), length(Pre, K).
 cpp_enum_path_tag(Ctx, [E], Tag) :- atom(E), '$cpp_nenum'(E), cpp_enum_class_of(Ctx, C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), !.   % `state::Consonant' in a member of the class that declares `state', or of one derived from it or nested in it
 cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), '$cpp_nenum'(E), ccl_last(Prefix, Q), atom(Q), cpp_class_l(Q, _), cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), !.   % `S::D::X': the class named before the enum
 cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), ccl_last(Prefix, Q), compound(Q), ( nb_getval('$cpp_in_lib', no) -> true ; '$cpp_nenum'(E) ), catch(cpp_scope_class(Prefix, C), _, fail), atom(C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), atom(Tag), ccl_tag(Tag, Ms), is_list(Ms), ccl_is_enum_tag(Ms), !.   % ... a template's instance (1.6.214): `T<3>::E::u' of a scoped enumeration of T was another u of the unit, or 0, with no word
@@ -728,12 +715,10 @@ cpp_enum_walk([], _, Seen, Seen) :- !.
 cpp_enum_walk([enum_base(_)|Es], K, Seen, Pairs) :- !, cpp_enum_walk(Es, K, Seen, Pairs).
 cpp_enum_walk([enumerator(M, E)|Es], K, Seen, Pairs) :-
     (   E == none -> V0 = K
-    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), ( catch(ccl_const_eval(E2, V1), _, fail) -> true ; nb_getval('$cpp_in_lib', no), catch(( cpp_expr(none, E2, E3), cpp_const_int(E3, V1) ), _, fail) ), ( integer(V1) ; V1 = big(_) ) -> V0 = V1
-    ;   cpp_enum_calls(E), cpp_replace_ids(E, Seen, E1), catch(cpp_unevaluated(( cpp_expr(none, E1, E2), cpp_const_value(E2, V1) )), _, fail), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,   % a constexpr call's too (1.6.214): `S::F::u' of a class's `enum class F { u = four() }' was the u of another enumeration
+    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), ( catch(ccl_const_eval(E2, V1), _, fail) -> true ; nb_getval('$cpp_in_lib', no), catch(( cpp_expr(none, E2, E3), cpp_const_int(E3, V1) ), _, fail) ), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,
       % a value past 2^60 too (1.6.194): the walk failed there, and `E::a' of `a = 1LL << 61' was another a of the unit; and a constexpr call's (1.6.214): `struct S { enum class E { u = f() + 20 }; };' beside another u was that u's, with no word
     ccl_w_add(V0, 1, K1), cpp_enum_walk(Es, K1, [M-int(V0)|Seen], Pairs).
 cpp_enum_walk(_, _, Seen, Seen).   % an initializer that does not fold ends the walk: the enumerators before it stand
-cpp_enum_calls(E) :- nb_getval('$cpp_in_lib', no), compound(E), ( E = call(_, _) -> true ; E =.. [_|As], member(A, As), cpp_enum_calls(A) ), !.
 %% AN INITIALIZER THAT NAMES ANOTHER ENUM'S ENUMERATOR BY ITS QUALIFIED NAME folds it as its own enum gives it (0.198):
 %% libc++ 21's `_PartialOrdResult::__less = static_cast<signed char>(_OrdResult::__less)' ended the walk, and the name was the
 %% table's, right only by the order of <compare>'s two enums

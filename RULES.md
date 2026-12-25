@@ -8622,11 +8622,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the name already (`cpp_ns_not_late/3`), a function's too. Two namespaces' typedefs of one
   name are keyed as a header's are (`cpp_ns_typedef_quals/4`): `typedef int T; namespace n { typedef long T; }` was
   one T. A path whose last segment is a namespace and another namespace's enumeration, `n::t` beside `m::n::t`, is the
-  nearer one's from the namespace of the use (`cpp_ns_before_enum/3`, `'$cpp_ns_at'`). Fixtures `late1.cpp` to
+  nearer one's from the namespace of the use. Fixtures `late1.cpp` to
   `late3.cpp`, `nstypedef1.cpp`, `nsenum1.cpp` and `nsenum2.cpp` of `test/c/group196/E`. (1.6.196)
 - AN ENUMERATOR WHOSE VALUE IS A CONSTEXPR CALL'S IS ITS OWN ENUMERATION'S (1.6.214; [dcl.enum]/5): the desugaring that
   folds the values notes the tag with them (`cpp_fold_enumerators/6`), a scoped enumeration's never for another's name;
-  a class's enumeration folds such a value too (`cpp_enum_walk/4`, `cpp_enum_calls/1`), and a walk that ended short is
+  a class's enumeration folds such a value too (`cpp_enum_walk/4`), and a walk that ended short is
   asked again. `enum class H { u = four() }; enum class M { u = four() + 1 };` were 5 and 5. `T<3>::E::u` of a scoped
   enumeration of a class template was another `u` of the unit, or 0, whatever its value (`cpp_enum_path_tag/3`), and
   `S::u` of a class's `enum { u }` beside its `enum class E { u }` was E's (`cpp_enum_class_tag/3`) -- each with no
@@ -9827,8 +9827,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   list stored the 1 into the private `a`; each is clang++'s `no matching constructor for initialization of 'P'`
   (`cpp_default_ctor_fault/3`'s clause of `cpp_agg_hidden_fault/3`), with its notes of the implicit constructors, the
   default one's among them (`cpp_rc_cands/3`), and the same words of a class with a virtual function stand at a file's
-  object's own line. `P p{}`, `P{}` and a member `P p{};` are its zero bytes, and `P c{p}` a copy
-  (`cpp_hidden_copy/2`); a member `P p{};` of a class was refused, `'a' is a private member of 'P'`.
+  object's own line. `P p{}`, `P{}` and a member `P p{};` are its zero bytes, and `P c{p}` a copy;
+  a member `P p{};` of a class was refused, `'a' is a private member of 'P'`.
   `test/c/group196/E/privagg1.cpp` to `privagg3.cpp`. (1.6.196)
 - A FILE'S OBJECT WHOSE CONSTRUCTION IS REFUSED IS REFUSED AT ITS LINE (1.6.196; `cpp_decl_line/1`): the construction
   is walked after the unit's items, and `P p = {1, 2};` over a class with no constructor of two said its words at the
@@ -9841,7 +9841,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   int arr[2]; };` was `auto(q)`. A MEMBER OF ITS CLASS'S NAME, `struct T { int T = 4; }`, is initialized as a member,
   where its initializer was taken for a delegating constructor's. `test/c/group196/E/staticlocal1.cpp`,
   `unionstat1.cpp`, `tagmember1.cpp`. (1.6.196)
-- A CONST OBJECT OF A CLASS FOR A NON-CONST LVALUE REFERENCE (1.6.196; [dcl.init.ref]/5.1.1; `cpp_ref_class_drops/3`):
+- A CONST OBJECT OF A CLASS FOR A NON-CONST LVALUE REFERENCE (1.6.196; [dcl.init.ref]/5.1.1):
   `S &r() { return n::s; }` over `const S s`, `S &r = d;` over a const derived object, a const object's member,
   `*this` of a const member function and a call's argument are clang++'s `binding reference of type 'S' to value of
   type 'const S' drops 'const' qualifier` and `no matching function for call to 'f'` with the candidate's `1st
@@ -9853,7 +9853,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `struct B { std::reference_wrapper<int> r; };` have no default constructor, and the first no destructor; an A built,
   and a B with a virtual function was refused at the class, `member_not_constructed(...)`. A private destructor of a
   class with no friend is not there for a member's holder, a base's protected one is. A DESTRUCTOR WRITTEN WITH A BODY
-  OVER SUCH A PART is clang++'s `attempt to use a deleted function` at its line (`cpp_dtor_body_check/3`); it built.
+  OVER SUCH A PART is clang++'s `attempt to use a deleted function` at its line; it built.
   `test/c/group196/E/libpart1.cpp`, `libpart2.cpp`, `dtorhidden1.cpp`, `dtorbody1.cpp`, `gonenotes2.cpp`. (1.6.196)
 - WHY A DEFAULT CONSTRUCTOR IS NOT THERE (1.6.196; [class.default.ctor]/2; `cpp_rc_gone/3`, `dr_en_gone/2`): `call to
   implicitly-deleted default constructor of 'Y'` has clang++'s note of the part at its line -- `default constructor of
@@ -9909,9 +9909,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   Node{v, nullptr}` in a member of `template <class T> struct List { struct Node { ... }; }` was `allocation of
   incomplete type 'Node'`, the rule of 1.6.61 asking the name as it is written. `test/c/group196/E/newnest1.cpp`.
   (1.6.196)
-- A FRIEND THAT A CLASS TEMPLATE'S INSTANCE DEFINES OVER A CLASS THAT IS NOT COMPLETE THERE WAITS FOR THE UNIT'S END
-  (1.6.196; [temp.inst]/3; `cpp_friends_waiting/3`, `cpp_friends_now/0`): `template <class D> struct Crtp { friend
-  bool operator==(const D &a, const D &b) { return a.val() == b.val(); } };` with `struct Im : Crtp<Im>` had its
+- A FRIEND THAT A CLASS TEMPLATE'S INSTANCE DEFINES OVER A CLASS THAT IS NOT COMPLETE THERE IS WALKED WHERE IT IS
+  COMPLETE (1.6.196; [temp.inst]/3): `template <class D> struct Crtp { friend bool operator==(const D &a, const D &b) { return a.val() == b.val(); } };` with `struct Im : Crtp<Im>` had its
   friend's body walked while Im was read; the instance was refused with no word, and `i == j` was
   `undeclared('op.eq.2.const_Im_r.const_Im_r')`, in every version. `test/c/group196/E/friendlater1.cpp`. (1.6.196)
 - A BASE THAT IS AN AGGREGATE AND THAT A mem-initializer NAMES (1.6.196; [class.base.init]/7, [dcl.init.aggr];
@@ -10913,7 +10912,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   over the local, by the arm that is taken of a conditional, a static local's and an `auto`'s too. A PRVALUE AFTER A
   COMMA WHOSE LEFT OPERAND CALLS NOTHING is the comma's own value as one's is that calls (`cpp_comma_made/3`): `S n =
   (0, S(16));` was the bits of an object destroyed before, with no word. A function that returns such a class by value
-  stays new memory to the safe part. Fixtures `elidelocal1.cpp` to `elidelocal4.cpp`. (1.6.214)
+  stays new memory to the safe part. THE PRVALUE IS OF THE LOCAL'S OWN CLASS (1.6.219): `Agg x = A(1);` over another
+  class made the A in x's bytes, with no word; it is `no viable conversion from 'A' to 'Agg'`, and a file's object that
+  the run time makes has these words too (`ir_no_conversion/2`), where it had an assignment's. Fixtures
+  `elidelocal1.cpp` to `elidelocal4.cpp`, `elideown1.cpp`, `initwords1.cpp`, `initwords2.cpp`. (1.6.214, 1.6.219)
 - A CONDITIONAL OF TWO PRVALUES OF THE CLASS IS ELIDED ARM BY ARM ([class.copy.elision]/1, [expr.cond]/7; 0.201;
   `cpp_temp_elide/2`'s `cond` clause over `cpp_elidable_arm/1`, the lowering's `ir_init/3` and `ir_arg_in_place/4` of a
   conditional over `ir_init_in_place/2`): `T x = c ? T(1) : T(2);` -- the object built in place by the arm taken, where it
@@ -13798,8 +13800,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - THE FILE'S TEMPLATES AND THE ARGUMENT'S NAMESPACE'S ARE RANKED AS ONE SET (1.6.214; [over.match.best]/2.5,
   [basic.lookup.argdep]; `cpp_adl_joined_tmpl/3`, `cpp_held_quietly/3`): `gen(p)` of an `N::P` beside the file's
   `template <class T> int gen(T *)` was `no matching function`, and N's `f(const Box<T> &)` lost to the file's `f(const
-  T &)`, with no word; the namespace's plain function that converts the arguments comes after the file's template that
-  deduces them. Two that rank alike are the file's still, where clang++ says that the call is ambiguous. Fixtures
+  T &)`, with no word; the plain functions of both are ranked with them (`cpp_set_ranked/3` below, 1.6.219). Two that rank alike are the file's still, where clang++ says that the call is ambiguous. Fixtures
   `adltmpl1.cpp`, `adltmpl2.cpp`. (1.6.214)
 - A CONSTRUCTOR TEMPLATE WHOSE INSTANCE TAKES THE ARGUMENTS EXACTLY IS BETTER THAN A CONSTRUCTOR THAT CONVERTS THEM
   (1.6.214; [over.match.best]/2.1; `cpp_ctor/3`): `Bx<double> d = b;` of a `Bx<int>` over `Bx(T)` and `template <class
@@ -13818,7 +13819,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   and the addresses that the desugaring takes for its own calls stay the objects'; `&o` over `int operator&()` was o's
   address, with no word; the reader's type of an `auto` over such a `&x` is the pointer still; (b) `operator->*`, read
   as two punctuators (`ccl_op_name//1`), and `r->*x` over a class that has one (`cpp_expr/3`); (c) `*r`, `r[2]`, `r + 1`
-  and `r == p` over a class that converts to a pointer (`cpp_pointer_conv/2`), `not lowered yet: no_operator(*)`. THE
+  and `r == p` over a class that converts to a pointer, `not lowered yet: no_operator(*)`. THE
   ADDRESS OF A CAST TO A REFERENCE is the cast of the address (`cpp_ref_cast_addr/2`): `const int *a =
   &static_cast<const int &>(y);` was new memory to the safe part. Fixtures `unaryops1.cpp`, `unaryops2.cpp`,
   `refcastaddr1.cpp`. (1.6.214)
@@ -13970,6 +13971,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   TYPE THAT IS NO POINTER (1.6.214; [temp.deduct.partial]/5 and /7; `cpp_partial_unref/4`, `cpp_partial_ptr_ok_/2`, the program's
   code): `k(1, 2)` over `k(const T &, const T &)` and `k(const T &, U)`, and `o(&x, 1)` over `o(T *, T)` and `o(T, U)`, were `call to
   'k' is ambiguous`, valid programs refused. `partord1.cpp`. (1.6.214)
+- A PARAMETER THAT NAMES NO TEMPLATE PARAMETER IS THE OTHER'S OWN TYPE OR NOTHING IN THE PARTIAL ORDERING (1.6.219;
+  [temp.deduct.partial]/5 and /7, [temp.deduct.type]/2; `cpp_partial_fixed_ok/3`): `template <class T> int po(T, int)`
+  beside `template <class T, class U> int po(T, U)` deduced each from the other, since the match of a call takes any
+  argument for an `int`, and `po(2.0, 3)` was `call to 'po' is ambiguous`, one of the most ordinary forms of such
+  templates; an array's bound, `T (&)[4]` beside `T (&)[N]`, a template-id's argument and a function type's parameter
+  alike. AN ARGUMENT OF A CLASS IS BETTER AT ITS NEARER BASE, AND A POINTER AT ANY PARAMETER BUT ONE OF `void *`
+  ([over.ics.rank]/4.1, /4.4; `cpp_ics_cmp/4`), before the ordering is asked: `pt(1, &c)` over `pt(T, U *)` and `pt(T,
+  void *)` called the second, which converts, and `bb(1, &e)` the farther base's, each with no word. Fixtures
+  `partorder9.cpp` and `icsrank1.cpp` of `test/c/group196/E`. (1.6.219)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,
@@ -14410,6 +14420,25 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   is (`cpp_nested_template_put/7`; a `class` one declared only registers too, `cpp_register_class_extras/2`), where the
   road of a member template defined out of a plain class kept it as a member's body and `layout_left::mapping<E>` had no
   template. `mctplain.cpp`, `stdmdspan.cpp`. (0.201)
+- A MEMBER CLASS TEMPLATE'S EXPLICIT SPECIALIZATION, AND EACH DEFINITION OUT OF THE CLASS THAT ONE REPLACES (1.6.219;
+  [temp.expl.spec]/2, /7, [temp.class.spec]/5; `cpp_mct_def/7`, `cpp_mctn_spec/6`, `cpp_static_spec_first/2`):
+  `template <> struct Sp::Q<int> { static int v() { return 5; } };` was passed over with no word and the template's own
+  v ran, and so was `template <> template <> struct Sp<char>::Q<int> { ... };` of an instance, which each instance takes
+  as its members defined out of it (`cpp_nested_mdefs/3`); `template <class T> struct Sp::R { T t; };`, of data members
+  alone, was `implicit instantiation of undefined template`. A static data member's explicit specialization, `template
+  <> int A<char>::s = 5;`, a nested class's too, stands before the template's own definition wherever each is written:
+  the last one was each instance's. A NESTED STRUCT OF DATA MEMBERS ALONE of a class template takes the definition of its
+  static member, `template <class X> int A<X>::N::z = 6;`, which was an undefined symbol at the link
+  (`cpp_nested_defs/6`). Fixtures `mctspec1.cpp`, `mctspec2.cpp`, `mdefspec1.cpp`, `mdefspec2.cpp`,
+  `nestedstat1.cpp` of `test/c/group196/E`. (1.6.219)
+- AN INSTANCE OF A MEMBER CLASS TEMPLATE, NAMED BARE IN ITS CLASS, IS THAT CLASS'S WHEREVER ITS TYPE IS ASKED (1.6.219;
+  [basic.lookup.unqual]/8; `cpp_arg_nested/1` in `cpp_arg_untagged/2`, `cpp_dflt_fault/3`): `struct Any { template
+  <class T> struct HT : H { ... }; std::unique_ptr<H> h; Any(int t) : h(new HT<int>(t)) {} };`, the ordinary form of a
+  type's erasure, asked `HT<int>` in the words of unique_ptr and was `not lowered yet: member_not_constructed(...)`, and
+  a member `Bx<int> bx{3};` over an aggregate template of its class `template_without_body('Bx')`, valid programs
+  refused in every version. A function template's parameter that names one through its class, `T un(Out::In<T> x)`, is
+  deduced from an instance of that one (`cpp_match/5`); it was the bare `In`, which no argument is, `no matching
+  function for call to 'un'`. Fixtures `nestarg1.cpp`, `nestdmi1.cpp`, `nestded1.cpp` of `test/c/group196/E`. (1.6.219)
 - An UNNAMED parameter of the declaration takes the definition's name, never the reverse (`cpp_tparam_renames`,
   `cpp_rename_tparams`). Why: libc++ declares `template <bool> class __iterator;` in transform_view and defines it
   `template <bool _Const> class transform_view<...>::__iterator`, and `__iterator<!_Const>` was renamed to nobody's
@@ -14852,7 +14881,7 @@ is in `test/cpp/run/`.
   namespaces around the expression that no nearer one hides, a parameter's class of the operator's own namespace
   written bare --, or one a member of the left operand's class. A template of the operator, a base's member, and a
   member beside a free one say none. A class for another class's parameter, by value or by reference, is such a reason
-  of a call's candidates too (`cpp_rc_records_apart/3`). An operator over a class of the program's that its member
+  of a call's candidates too. An operator over a class of the program's that its member
   takes not has the words, where it was `not lowered yet: no_operator(+)` (`cpp_builtin_op_words/4`).
   `test/c/group196/E/opcand1.cpp` to `opcand3.cpp`. (1.6.196)
 - AN ARGUMENT'S NAMESPACE IS ASKED BY A CALL IN A NAMESPACE THAT DECLARES THE NAME ITSELF (1.6.196;
@@ -14870,12 +14899,29 @@ is in `test/cpp/run/`.
 - OF THE PROGRAM'S OWN CLASS'S MEMBERS, THE BEST BY C++'S RULE, TEMPLATES AMONG THEM (1.6.196; [over.match.best]/2,
   [temp.func.order]): a member that takes the arguments exactly stands before every member that converts one
   (`cpp_member_exact_ranked/6`) and before every template; a member template that deduces with no conversion stands
-  before the plain members that convert (`cpp_member_template_wins/4`); and of two templates the more specialized is
+  before the plain members that convert (`cpp_member_template_wins/5`); and of two templates the more specialized is
   taken (`cpp_most_special_member/3`). `s.m('x')` of `template <class T> int m(T)` beside `int m(int)` called the
   second, and `s.k(&s)` of `k(T)` beside `k(T *)` the first declared, in 1.6.195 too, with no word. AN ARRAY IS THE
   POINTER TO ITS FIRST ELEMENT, EXACTLY ([conv.array], [over.ics.scs]; `cpp_arg_exact/2`, `cpp_qualification_conv/3`):
   `f(buf)` of `f(const char *)` beside `f(char *)` over a `char` array called the first, a free function's too. The
   library's own classes keep the road above. (`group196/D` ovlrank.)
+- THE PROGRAM'S PLAIN FUNCTIONS AND ITS TEMPLATES OF ONE NAME ARE ONE SET (1.6.219; [over.match.best]/2.1 to /2.4,
+  [over.ics.rank]): a plain function that takes the arguments exactly was called, and else any template that takes them.
+  So `p1(n, 'c')` over `int p1(N, int)` and `template <class T> int p1(T, double)` called the template, which converts
+  where the plain one promotes; `p6(n)` over `p6(const N &)` and `p6(T &)` called the plain one; and `f2(1, 2)` over
+  `f2(long, int)` and `f2(T, long)`, each better at an argument, called one of them -- each with no word, in every
+  version. The best plain function and the best template are compared argument by argument (`cpp_set_cmps/4`): the rank
+  of each conversion (`cpp_set_rank/3`: exact, a promotion, a conversion, a class's function), then what
+  [over.ics.rank]/3.2 and /4 tell apart, the references, the nearer base, `void *`, the qualifiers that a pointer adds
+  and a pointer's conversion to bool. The better one is called, the plain one where nothing tells them apart, and where
+  each is better at an argument the call is clang++'s `call to 'f' is ambiguous`, with the two notes in its order
+  (`cpp_tied_two/6`). A free function's (`cpp_set_ranked/3` in `cpp_call/4`), an argument's namespace's and a
+  using-declaration's (`cpp_call_adl/4`, `cpp_adl_keys/3`), an operator's, a member's with its object's qualifiers
+  (`cpp_member_template_wins/5`) and a constructor's (`cpp_ctor_set_tmpl/2`) alike. Where a rank is not told -- a braced
+  list, a name of several overloads, a template with a pack -- the older roads stand; the library's sets keep them. THE
+  TIE OF STATIC MEMBERS is `call to 'g' is ambiguous` where the call names no object, its notes by their lines, and
+  `call to member function 'g'` through an object (`cpp_tied_static/1`). Fixtures `setrank1.cpp` to `setrank6.cpp` of
+  `test/c/group196/E`. (1.6.219)
 - The constructor road, `cpp_ctor/3`: the class's own value takes its copy or move constructor, written or implicit,
   and no other ([over.best.ics]). Else: the constructors that fit (`cpp_pick/3`), the constructor templates (never for
   the own value), the implicit copy or move, the arity alone, the implicit default constructor. Why:
@@ -18913,7 +18959,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `virtual int g()`, and `D *f()` over `virtual B *f()` of a D that is no B's, incomplete, ambiguous, of a private base
   or of more qualifiers, built with no word in every version; so did a class template's `D *clone() const override` made
   as D's own base, `struct Num : Node<Num>`. Each has clang++'s words with the overridden function's place, an
-  instance's fault the note of the class that takes it for a base first (`cpp_inst_noted/3`). Below C++20 `virtual
+  instance's fault the note of the class that takes it for a base first. Below C++20 `virtual
   function cannot be constexpr`, of a definition, and `destructor cannot be declared constexpr`. Fixtures `overret1.cpp`
   to `overret3.cpp`, `cxvirt1.cpp`. (1.6.214)
 - AN OBJECT THAT HOLDS A POINTER TO A TABLE IS MADE, ITS VALUE KEPT WHERE IT IS A CONSTANT (1.6.214;
@@ -26118,6 +26164,9 @@ in the first topic (The ccllib gate).
   '$cpp_inst_fault'(Name, Error), and a base's name that has no class gives it: clang++'s `only virtual member functions
   can be marked 'override'` at the member's line, as a class's base, a virtual base, a class template's base and beside
   a pure member. Only the words of a refusal that came anyway change. `driver.sh`'s check. (1.6.101)
+  AN ENUMERATION'S FAULT COMES AFTER THE INSTANCE'S RECORD (1.6.219): `struct D : S<300> { };` over `template <int N>
+  struct S { enum E : unsigned char { v = N }; };` built, since the record stood; the program's own instance with a kept
+  fault is no base whether its record stands or not. `test/c/group196/E/instbase1.cpp`. (1.6.219)
 - C++: A MEMBER'S AUTO RESULT DEDUCED TWICE, A DEFINITION'S PARAMETER OF AN ABSTRACT CLASS TYPE AND FUNCTIONS THAT
   DIFFER IN THEIR RESULT ALONE (1.6.78; [dcl.spec.auto.general]/11, [class.abstract]/3, [over.load]/2.1;
   `'$cpp_auto_member'/2`, `cpp_auto_fn_now/1`, `cpp_abstract_params_check/3`, `cpp_redef_ret/6`), in clang++'s words: a

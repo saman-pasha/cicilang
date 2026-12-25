@@ -353,7 +353,6 @@ cpp_static_ref_moves(move(E)) :- !, cpp_static_ref_moves(E).
 cpp_static_ref_moves(E) :- cpp_runtime_init(E), \+ catch(ccl_const_eval(E, _), _, fail).
 %% ... A REFERENCE BOUND TO A CONSTANT ADDRESS NAMES ITS OBJECT IN THE NEXT ONE'S INITIALIZER: `int &r1 = o; int &r5 = r1;' bound r5
 %% to r1's own slot, with no word, and r5 read an address for an int ('$cpp_rt_ref'(Name, Place), `none' where the run time binds it)
-cpp_static_ref_named(id(X), E) :- atom(X), '$cpp_rt_ref'(X, E), E \== none, !.
 cpp_static_ref_named(member(E0, F), member(E, F)) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(index(E0, K), index(E, K)) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(deref(addr(E0)), E) :- !, cpp_static_ref_named(E0, E).
@@ -889,8 +888,8 @@ cpp_fold_enumerators(L, W, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|E
     ( nonvar(X1) -> ccl_enum_litkind(X1, V) ; true ), ( integer(V) -> ccl_enum_lit(V, VE) ; VE = int(V) ), ccl_w_add(V, 1, K1), cpp_fold_enumerators(L, W, Es0, K1, [M-VE|Seen], Es).
 cpp_fold_enumerators(L, W, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, W, Es0, K, Seen, Es).
 %% ... held to the enumeration's fixed type where the read could not (1.6.214, ccl_enum_fit/3): a constexpr function's value, `enum A : unsigned char { a = f() };', and an instance's, `enum E : unsigned char { v = N };'
-cpp_enum_fits(L, C, Es, Ns) :- nb_getval('$cpp_in_lib', no), Es = [enum_base(T)|_], catch(once(ccl_resolve_type(T, R)), _, fail), catch(ir_int_range(R, Lo, Hi), _, fail), catch(cpp_enum_walk(Es, 0, [], Ps), _, fail),
-    member(enumerator(M, X), Es), ( Ns == all -> true ; memberchk(M, Ns) ), memberchk(M-V0, Ps), ( compound(V0), catch(ccl_const_eval(V0, V), _, fail) -> true ; V = V0 ), integer(V), ( V > Hi -> true ; V < Lo ), !, ir_type_aka(T, S), cpp_enum_line(M, L, L1), ( X == none -> W0 = enum_past(V, S) ; W0 = enum_narrowed(V, S) ), ( C \== none, cpp_inst_noted(C, W0, W) -> true ; W = W0 ), cpp_refuse(L1, W).
+cpp_enum_fits(L, _, Es, Ns) :- nb_getval('$cpp_in_lib', no), Es = [enum_base(T)|_], catch(once(ccl_resolve_type(T, R)), _, fail), catch(ir_int_range(R, Lo, Hi), _, fail), catch(cpp_enum_walk(Es, 0, [], Ps), _, fail),
+    member(enumerator(M, X), Es), ( Ns == all -> true ; memberchk(M, Ns) ), memberchk(M-V0, Ps), ( compound(V0), catch(ccl_const_eval(V0, V), _, fail) -> true ; V = V0 ), integer(V), ( V > Hi -> true ; V < Lo ), !, ir_type_aka(T, S), cpp_enum_line(M, L, L1), ( X == none -> W0 = enum_past(V, S) ; W0 = enum_narrowed(V, S) ), cpp_refuse(L1, W0).
 cpp_enum_fits(_, _, _, _).
 %% (the enumerator's own line, by the file's tokens)
 cpp_enum_line(M, L, L1) :- ( nb_current('$ccl_src_file', F), catch(dr_file_tokens(F, Ts), _, fail), append(_, [tok(kw, enum, _)|R], Ts), once(( append(H, [tok(p, P, _)|B], R), memberchk(P, ['{', ';', '(']) )), P == '{', once(append(Bd, [tok(p, '}', _)|_], B)), append(_, [tok(id, M, L1)|N], Bd), ( N == [] -> true ; N = [tok(p, X, _)|_], memberchk(X, ['=', ',']) ), L1 >= L -> true ; L1 = L ).
@@ -1246,19 +1245,10 @@ cpp_member_fns([ctor(L, Qs, Ps, Inits, Body)|Ms], C, B, Ds, Out) :- !,
     ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), ( nonvar(Inits), Inits = memberwise(_, _) -> true ; cpp_note_nce(C, Qs, Body, CName) ), cpp_note_fnword(C, ctor, Qs, Body, CName) ; true ), cpp_nx_note_member(C, Qs, Ps, [F]),
     cpp_member_fns(Ms, C, B, Ds, Fs).
 cpp_member_fns([dtor(L, DQs, Body)|Ms], C, B, Ds, Fs) :- !,
-    cpp_dtor_body_check(L, C, Body),
     cpp_dtor_fn(L, C, Body, F), cpp_nv_twin(C, F, cpp_dtor_fn(L, C, Body, F2), F2, Fs, Fs0), cpp_base_dtor_decl(C, F, BFs), cpp_nv_decl(C, F, NFs), append(BFs, NFs, BNFs), append(BNFs, Fs1, Fs0), cpp_nx_note_dtor(C, [F|BFs]),
     ( F = function(_, _, _, DName, _, _, _), is_list(DQs) -> cpp_note_nce(C, DQs, Body, DName) ; true ),
     cpp_member_fns(Ms, C, B, Ds, Fs1).
 cpp_member_fns([_|Ms], C, B, Ds, Fs) :- cpp_member_fns(Ms, C, B, Ds, Fs).
-%% A DESTRUCTOR WRITTEN WITH A BODY OVER A PART WHOSE OWN IS NOT THERE ([class.dtor]/14, [dcl.fct.def.delete]/2; 1.6.196): `struct A { NoD p; ~A() {} };' is
-%% clang++'s `attempt to use a deleted function' at the destructor's line, a library class's part too; it built
-cpp_dtor_body_check(L, C, Body) :-
-    (   nb_getval('$cpp_in_lib', no), compound(Body), Body = block(_), atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C),
-        (   cpp_direct_bases(C, Bs), member(Base, Bs), atom(Base), MC = Base, cpp_dtor_fault(Base, _)
-        ;   cpp_class(C, cls(_, Data, _, _, _, _)), member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_class(MT, MC), ( cpp_dtor_fault(MC, _) -> true ; cpp_lib_class(MC), catch(cpp_lib_dtor_gone(MC, 0), error(not_lowered(_), _), fail) ) )
-    ->  ( cpp_dtor_fault(MC, deleted) -> nb_setval('$ir_fail_note', gone([del(MC, dtor)])) ; true ), cpp_refuse(L, deleted_use)
-    ;   true ).
 %% ... A BASE VARIANT DECLARED ONLY (1.6.151): a constructor or a destructor that another unit defines has its base-object form,
 %% C2 or D2, declared beside it, its part of the VTT after `this'; a class whose base's were declared only was refused
 %% `undeclared('YD.YD.0.nv')'
@@ -1801,7 +1791,12 @@ cpp_arg_type(A, T) :- cpp_caller_ctx(Ctx, Class), ccl_global('$cpp_temps', Ts, n
     ( catch(cpp_in_class(Class, cpp_expr(Ctx, A, A1)), _, fail) -> cpp_temps_were(Ts) ; cpp_temps_were(Ts), fail ), A1 \== A, ccl_type_of(A1, T0), T0 \== unknown, T = T0.   % in the CALLER's words (cpp_as_callee)
 %% ... an elaborated enumeration's name is the enumeration (1.6.214): `enum E g; f(g);' chose f(int) over f(E); its words keep the key, as they are written
 cpp_arg_untagged(base(Q, [enum(N, none)]), T) :- atom(N), nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(base([], [typedef(N)]), base(_, [E])), _, fail), nonvar(E), ( E = enum(N1, _) ; E = enum_class(N1, _) ), N1 == N, !, T = base(Q, [typedef(N)]).
+%% ... and an instance of a member class template, named bare in its class, is the caller's class's (1.6.219): `h(new HT<int>(t))' in a constructor of the class that declares HT was asked in the
+%% words of h's class, `not lowered yet: template_without_body('HT')', and of a std::unique_ptr `member_not_constructed(...)', valid programs
+cpp_arg_untagged(T0, T) :- cpp_arg_nested(T0), cpp_caller_ctx(_, C), atom(C), C \== none, catch(cpp_in_class(C, cpp_type(T0, T1)), _, fail), !, T = T1.
 cpp_arg_untagged(T, T).
+cpp_arg_nested(ptr(_, T)) :- cpp_arg_nested(T).
+cpp_arg_nested(base(_, [typedef(X)])) :- cpp_template_id(X, N, _), atom(N), catch('$cpp_nested_tmpl'(_, N, _), _, fail), !.
 %% THE ADDRESS OF A MEMBER OF A CONST OBJECT POINTS TO A CONST, AN ARRAY MEMBER'S ELEMENTS ARE CONST, AND A VOLATILE OBJECT'S ARE VOLATILE (1.6.214; [expr.ref]/6.2, [basic.type.qualifier]/5): over `const C &r',
 %% `a(&r.z)', `a(r.y)' and `b(r.y[1])' called the overloads of `int *' and `int &' with no word, in the program's code, where clang++ calls those of const
 cpp_const_place_type(addr(X), ptr([], T)) :- !, cpp_const_place_type(X, T).
