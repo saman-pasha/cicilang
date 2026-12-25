@@ -196,7 +196,7 @@ the probes beside it met reads of ended storage with NO WORD, in main 1.6.212 to
 of the stores; and each road of the memory lost what it held -- `t = move(s)`, `t->next = move(s)`, `a[0] = move(s)`, `b->subs = move(s)` over the caller's object and static storage, a record that holds it copied and returned, `s = mk(w)`, `link(&b, move(s))`,
 `t = pass(move(s))`, `set(s, w)`, a node taken out of a list, a block copied whole -- as did `show(s)` over a dead member. The key under the memory goes with it now (`ck_mh_carry/7`), and a call is refused where the function that it calls reads the dead member
 (`ck_rd_of/2`), so `sfree(move(s))` after the block stays taken. Beside it `s->ud = p` over an own p, and a borrow of it, was refused. A net of random programs of such lists (`fuzz_mem.py`, each run by clang under AddressSanitizer) found one more, a node taken out
-of a list that holds a freed name; after it no program that is taken reads what has ended (NMEM). A first form of the rule refused `test/c/run/btree.c`: an own child given to another node was a borrow of
+of a list that holds a freed name; after it no program that is taken reads what has ended (1,778 programs by chance that are taken). A first form of the rule refused `test/c/run/btree.c`: an own child given to another node was a borrow of
 the array that it left; memory given away is a kind of its own in the scan (`mv(X)`, m(J)).
 
 **The own fields that a call's result holds null (found by the same programs).** `own struct ent *e = ent_new(k, v); e->next = move(l->head);` was `owner overwritten while live: 'e->next'`; the function's own walk tells the fields that are null at each of its
@@ -216,7 +216,7 @@ value now; a first form gave each such name both, and `{ const char *t = s->ud; 
 **A record that owns, moved whole (found by a binary heap and a merge sort as C is written).** `struct job t = move(a[i]); a[i] = move(a[j]); a[j] = move(t);` was refused in each of nine places, by five kinds of words, in main 1.6.212 too: the last store took `move(t)`
 for a second move of t's fields, a parameter's element was held to be the local t itself, `*a` and `s->a` were copies, a local array lost its slots with the first such use, and an array in an object that a pointer reaches had none. Beside it stood a leak and a double free with no
 word, of this area's own slots of 1.6.214: over `struct st s1 = {0}, *s = &s1;` a store of `s->v[1].name` lost the old value and a free of it was run again at the scope's end, since the lowering took the pointer for an array's (`ck_slot_at/3`); programs by chance found it
-(`fuzz_rec.py`, each that is taken built by cicilang and run under valgrind; NREC).
+(`fuzz_rec.py`, each that is taken built by cicilang and run under valgrind: of 680, 217 are taken, and since the last fault none was wrong but by a store over an element behind a parameter, which is not followed).
 
 **The pointer that a given field is reached through (found by the merge sort).** `own struct item *r = move(slow->next); slow->next = NULL;` was `use of a borrow after its owner was consumed: 'slow'` (`ck_hs_base_kept/4`), and `move(q->next)` over a q that is a copy of the walk's
 pointer was `move of a non-owner` (`ck_tg_owner/3`).
@@ -237,3 +237,6 @@ copy by its bytes. `const J &r = f();`, `see(f())`, a virtual function's result,
 
 **An address in the object that a function is handed (found by the probes of a call's object).** `for (const S &x : one(3))` over `const S *end() const { return this + 1; }`, `S *me() { return this; }` and `const int *val() const { return &v; }` gave new memory to their callers, `plain pointer not consumed`,
 in main 1.6.212 too: the result borrows the object (`ck_param_addr_of/4`). Beside it stood a read of ended storage WITH NO WORD, in every version: `const S *e; { const S &r = one(3); e = &r; } e->v`, the temporary that a reference keeps, and `return &r;` of one (`ck_ref_temporary/1`).
+
+**A block that realloc grows out of a row's own field (found by a text table as C is written).** `own struct cell *c = realloc(r->c, n); r->c = move(c);` with `r = &t->r[i]` was `owner used before it was given anything: 'c->t'`, since the new block of a place with no key was held
+to be malloc's garbage; `free(c);` there lost the texts with no word. It holds what the old block's records did (`ck_alloc_mode_at/3`).

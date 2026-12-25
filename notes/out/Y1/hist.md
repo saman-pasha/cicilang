@@ -1,0 +1,26 @@
+**Group Y1: the language's own forms that the merged areas refused, or answered with another output.** Ten programs of `test/cpp/run` were right at 1.6.213 and
+not in the trunk of 04:20 UTC; two of them (arrayrefmethods, bindpack) were right again in the trunk of 07:15.
+
+- *An enumerator by its enumeration's path* (nsenum.cpp, whose OUTPUT was wrong): `(int)n2::Mode::Fast` beside `namespace n1 { enum Mode { Fast = 1 }; }` was 1,
+  n1's, with no word. The names' resolution writes the path by the tag's key since 1.6.214, `['n2.Mode']`, and `cpp_enum_key_name/3` took the enumerator's key from the
+  path's namespaces, of which that path has none; the table of all enumerators answered. The key's own segments give it now, and `ccl_const_eval/2` asks the same.
+- *A member of a call's result* (dautoinst, decltypemember, forwardmembers; refforward_lvalue.cpp, a wrong program that was taken): `cpp_plain_prvalue/1` read the
+  type of the written call, which shows no reference, so `std::forward<alt &>(a).val` was an xvalue. The desugared call is asked, by the function that it chooses. Beside
+  it, each wrong before too: a member of an overload's result by the first function of the name (`ov(p, 1.0).v`; a class's `od(1).v`), and of a
+  `static_cast<T &&>(t)` of a T that is an lvalue reference.
+- *A template's own text and the access* (accessctl2.cpp): the text that is walked at the template's definition is a function `tdef.K`, which no class names its
+  friend and which stands in no class: `template <class T> friend int peekg(T &, const G &);`, `template <class T> friend class W;` and a class template inside the
+  class that has the private member were refused. `cpp_tdef_may_access/1` asks by the text's function and classes. Found beside it, older: of two namespaces that both have
+  the names, the second one's friends -- a function, a function template, a class, a class template -- were no friends, and the notes named an instance `p2::p2.mk<int>`.
+- *`explicit(E)` of a constructor template* (explicitbool.cpp): a clause of `cpp_ctor_holding/4` that a merge kept beside its successor asked the condition over the
+  unbound parameters.
+- *A lambda's names with no capture* (lambdaunevallocals.cpp): the refusal of 1.6.214 judged a constant's name by its parent term alone and refused each place that it
+  did not know. `noexcept(s.f())`, `alignof(decltype(d))`, `kc + sizeof(kc)`, and, in no fixture, `K<kc> k;`, `case kc:`, `static_assert(kb)`, `if constexpr (kb)`,
+  `int x{kc};`, `int{kc}`, `o.val(kc)`: valid programs, all refused. Each part of a term has a kind now (`cpp_read_place/4`), which the capture's own question
+  (`cpp_reads_value/3`) reads too. Beside it, wrong with no word in 1.6.212 too: `decltype(kc)` in a body that also reads kc was `int`; and in the trunk a name that the body
+  declares again had the outer constant's type.
+- *A using's object named as an auto's value* (usingnamed.cpp): `auto b = begin;` under `using namespace std::ranges;` was refused as an overload set, std::begin's.
+
+LEFT, met on the way and older than this step (1.6.212 answers the same): `using namespace n2; in::f()` in a block, over `n1::in` and `n2::in`, calls n1's with no word: a
+using-directive brings the names of its namespace, and not the namespaces in it. A program whose template's text has an error said at its definition, and an instance of it, has the
+instance's note under some kinds of error (an access, an initialization) where clang++ says none.

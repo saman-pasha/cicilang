@@ -499,4 +499,6 @@ COPIES = [
  ('H509', C, '(   Init == none, T \\== T0, Init0 \\== none, ck_ref_temporary(Init0) ->', '(   fail ->', g('keeptemp_bad3.cpp', 'keeptemp_bad4.cpp'), "a reference that keeps a temporary is no object's name"),
  ('H510', C, 'ck_borrows_from(member(E, F), St, _) :- ck_temporary_part(', 'ck_borrows_from(member(E, F), St, _) :- fail, ck_temporary_part(', g('keeptemp1.cpp'), 'a pointer read out of the temporary is a borrow of it'),
  ('H511', C, ", catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail).   % a class's:", ".   % a class's:", g('keeptemp1.cpp'), "a reference to a call's pointer is a borrow of the reference"),
+ ('H512', C, 'ck_alloc_mode_at(E0, St, complete) :- ck_strip_casts(', 'ck_alloc_mode_at(E0, St, complete) :- fail, ck_strip_casts(', g('growplace1.c', 'growplace_bad1.c'), 'a block that realloc grew out of a place of no key is garbage'),
+ ('H513', C, 'ck_strip_move(A1, A), ck_hs_place(A, St, _), !.\n', 'ck_strip_move(A1, A), St \\== none, A \\== none, !.\n', g('growplace_bad2.c'), 'a realloc of a null pointer gives records'),
 ]

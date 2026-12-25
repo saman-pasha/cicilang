@@ -218,3 +218,6 @@
   60 lines; each is said now, and a program of every form that C23 takes prints what clang's does.
 - A server's mistakes: in a statement that a record's misfit refuses, a call's second bad argument, the assignment and the initializer around a call with a bad argument had no error; the walk goes on after an error of a warning's
   group as clang does. A `.` on an array offered a `->`.
+- A PROBER THAT CHANGES RIGHT PROGRAMS (`mut.py`: one token of four small programs changed, dropped or doubled, clang's words against ours): 60 mutants, 17 differed. The commonest mistakes were among them: a `}` left out before a static
+  function said a storage word six times and no `expected '}'`, a type written in a call's argument ended the read of the file, a call of an object after a missing `;` was said a line too early, and `const` by-value parameters were named with
+  their `const`. Those are mended; what is left of the 17 are a type's or an operator's token inside a declarator or a member's name.

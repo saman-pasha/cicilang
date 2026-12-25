@@ -293,3 +293,8 @@ missing include had lost every word before it (`pp_cut/4`, `ccl_rc_cut_end/2`, `
 
 **A record of no name.** A probe of the words beside the program's end met `no member named 'k' in 'local_2_tc5nly'`: C++'s words had the desugaring's own names of a block's and an object's record of no name, and C's lost
 the scopes of a member's. Each is clang's now (`dr_unnamed/2`, `unnamed1`, `unnamed2`).
+
+**Valid programs that the stages had refused.** The lists over the headers' lines met `struct A : lk::s { };` of a namespace of the program's own header, refused in the trunk itself since a rule of 1.6.214 asked the file's own
+tokens (`nsbase1`), and a net of a new kind found the next: each program of `test/cpp/run` and `test/c/run` with what stands before `main` in a header of its own, or in three (`split.py`, in the scratch), against clang.
+`P s{0};` in a class with a constructor was refused, two old fixtures with it (`dmiagg1`). The old fixtures' net named a third of this round's own making: a program of one line, `namespace n { ... } struct s { ... };`,
+was `extraneous closing brace` (`synend14`).
