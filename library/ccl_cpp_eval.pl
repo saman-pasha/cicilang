@@ -24,9 +24,18 @@ cpp_const_value(E, V) :- nb_current('$cpp_cx_seen', yes), compound(E), nb_curren
     ( catch(cpp_eval_expr(E, [], V0), X, ( nb_setval('$cpp_cx_asked', no), throw(X) )) -> nb_setval('$cpp_cx_asked', no) ; nb_setval('$cpp_cx_asked', no), fail ), cpp_eval_scalar(V0), V = V0.
 %% ... AN INTEGRAL CONSTANT'S PLACE CONVERTS A CLASS'S OBJECT BY ITS CONVERSION FUNCTION ([expr.const]/10, [conv.integral]; 1.6.214): `constexpr C cc{}; int a[cc];' over `struct C { constexpr operator
 %% int() const { return 3; } };' was `variable length array declaration not allowed at file scope', and a case's value, an enumerator's and a bit-field's width so. A bound, a case, an enumerator, a width
-cpp_const_int(E, V) :- cpp_const_value(E, V), !.
+cpp_const_int(E, V) :- cpp_ce_value(E, V), !.
 cpp_const_int(E, V) :- nb_getval('$cpp_in_lib', no), catch(( cpp_scalar_conv(E, E1), cpp_const_value(E1, V) ), _, fail).
-cpp_const_fold(call(id(F), []), 1) :- nb_current('$cpp_eval_ce', on), memberchk(F, [is_constant_evaluated, '__libcpp_is_constant_evaluated']), !.   % A CONSTANT EVALUATION'S OWN CALL (0.197): the evaluator answers it inside a call, cpp_eval_reduce/3
+%% A CONSTANT'S PLACE IS MANIFESTLY CONSTANT-EVALUATED ([expr.const]/20; 1.6.218): a bound, a case's value, an enumerator, a bit-field's width, a template's argument, `if constexpr''s
+%% condition, a static data member and an object of static storage are folded with std::is_constant_evaluated() true, as a constexpr object has been since 0.197. `int a[std::
+%% is_constant_evaluated() ? 2 : 3];' had 3 elements, and `enum { B = std::is_constant_evaluated() ? 3 : 4 };' was 4, with no word. The library's own keep the run time's answer
+cpp_ce_value(E, V) :- ( nb_getval('$cpp_in_lib', no) -> cpp_with_ce(cpp_const_value(E, V)) ; cpp_const_value(E, V) ).
+cpp_ce_goal(G) :- ( nb_getval('$cpp_in_lib', no) -> cpp_with_ce(G) ; call(G) ).
+cpp_ce_bool(E, B) :- ( nb_getval('$cpp_in_lib', no) -> cpp_with_ce(cpp_const_bool(E, B)) ; cpp_const_bool(E, B) ).
+%% ... an object of the program's class: where the constant evaluation asked it and stopped, the run time's answer is tried as before
+cpp_ce_object(C, G) :- ( nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C) -> nb_setval('$cpp_ice_asked', no), ( cpp_with_ce(G) -> true ; nb_getval('$cpp_ice_asked', yes), call(G) ) ; call(G) ).
+cpp_ice_fold(F, K) :- atom(F), ( nb_current('$cpp_eval_ce', on) -> memberchk(F, [is_constant_evaluated, '__libcpp_is_constant_evaluated', '__builtin_is_constant_evaluated']), nb_setval('$cpp_ice_asked', yes), K = 1 ; F == '__builtin_is_constant_evaluated', K = 0 ).
+cpp_const_fold(call(id(F), []), K) :- cpp_ice_fold(F, K), !.   % A CONSTANT EVALUATION'S OWN CALL (0.197): the evaluator answers it inside a call, cpp_eval_reduce/3
 cpp_const_fold(call(id(F), Args), V) :- atom(F), ( cpp_fold_depth(0) -> nb_setval('$cpp_eval_faulted', no) ; true ), cpp_eval_fn(F, Params, Ss),   % the evaluator (0.96, 0.98, 0.99): statements, aggregates, pointers, cells; a SCALAR answer here
     cpp_eval_args(Params, Args, [], Args1), cpp_eval_call_of(Args, F, Params, Ss, Args1, V0),
     ( cpp_eval_ref_fn(F), V0 = ptr(_, _) -> cpp_eval_load(V0, V1) ; V1 = V0 ), cpp_eval_scalar(V1), !, V = V1.   % A REFERENCE'S CALL ANSWERS ITS PLACE, and its value is what the place holds (0.257), as cpp_eval_reduce/3 reads it: `squares()[3]' and `r[3]' over std::array's operator[] answered the element's address, no scalar, and did not fold
@@ -232,7 +241,8 @@ cpp_eval_unseen_cell(id(N), Id) :- atom_concat('$cpp_unseen:', N, K), ( nb_curre
 %% ... A STATIC ARRAY WHOSE ITEMS ARE NO CONSTANTS IS ITS ADDRESS STILL (1.6.214; [expr.const]/5.9): `static int a[3]; constexpr S s(a, 3);' over a
 %% constexpr constructor of a pointer and a count, `S u(a + 1, 2)' and `S t(&a[1], 2)' were made at run time, and `static_assert(s.n == 3)' refused
 cpp_eval_unseen_array(N, Env, Id) :- atom(N), \+ memberchk(N-_, Env), catch(ccl_declared(N, T), _, fail), nonvar(T), catch(ccl_resolve_type(T, arr(_, _)), _, fail), cpp_eval_unseen_cell(id(N), Id).
-cpp_eval_step :- ( nb_current('$cpp_eval_steps', K) -> true ; K = 0 ), K < 200000, K1 is K + 1, nb_setval('$cpp_eval_steps', K1).   % unset where the evaluator is entered below 0.72's road (a fold's depth above 0): the count starts here
+cpp_eval_budgeted(K, G) :- nb_setval('$cpp_eval_budget', K), ( catch(G, X, ( nb_setval('$cpp_eval_budget', 200000), throw(X) )) -> nb_setval('$cpp_eval_budget', 200000) ; nb_setval('$cpp_eval_budget', 200000), fail ).   % (1.6.218)
+cpp_eval_step :- ( nb_current('$cpp_eval_steps', K) -> true ; K = 0 ), ( nb_current('$cpp_eval_budget', Bu) -> true ; Bu = 200000 ), K < Bu, K1 is K + 1, nb_setval('$cpp_eval_steps', K1).   % unset where the evaluator is entered below 0.72's road (a fold's depth above 0): the count starts here
 %% the statements of a block: the outcome is `next' (fell through), `ret(V)', `break' or `continue'
 cpp_eval_stmts([], Env, Env, next).
 cpp_eval_stmts(['$splice'(Ss1)|Ss], Env0, Env, R) :- !, append(Ss1, Ss, Ss2), cpp_eval_stmts(Ss2, Env0, Env, R).   % A SPLICE'S STATEMENTS ARE ITS BLOCK'S (0.257), as the lowering runs them (ir_stmt_/1): a `defer' among them is the block's
@@ -470,7 +480,7 @@ cpp_eval_reduce(dealloc(D, Free, X), Env, int(0)) :- !, cpp_eval_expr(X, Env, P)
 cpp_eval_reduce(call(id(F), [X|_]), Env, int(0)) :- atom(F), cpp_eval_delete_fn(F), !, cpp_eval_allocator_body, cpp_eval_expr(X, Env, P), ( P == 0 -> true ; P = ptr(cell(Id), _), cpp_eval_free(Id, P, F) ).
 cpp_eval_reduce(call(id(F), _), _, _) :- memberchk(F, ['__builtin_trap', '__builtin_verbose_trap', '__builtin_unreachable']), !, cpp_eval_fault(trap(F)).   % A TRAP REACHED is no constant expression (1.6.22), noted for a constexpr variable's words (cpp_constexpr_folds/4)
 cpp_eval_reduce(call(id(F), Args), Env, _) :- atom(F), cpp_eval_abort_fn(F, How), !, cpp_eval_abort(How, Args, Env), fail.   % a library THROW HELPER, or its abort: no constant expression (0.164), its message kept for the refusal (cpp_ce_check)
-cpp_eval_reduce(call(id(F), []), _, int(1)) :- nb_current('$cpp_eval_ce', on), memberchk(F, [is_constant_evaluated, '__libcpp_is_constant_evaluated']), !.   % IN A CONSTEVAL CHECK the evaluation is a constant one (0.164); the desugaring answered false for the run time
+cpp_eval_reduce(call(id(F), []), _, int(K)) :- cpp_ice_fold(F, K), !.   % IN A CONSTEVAL CHECK the evaluation is a constant one (0.164); the desugaring answered false for the run time
 cpp_eval_reduce(call(id(memset), [P, X, sizeof_type(_)]), Env, '$val'(A)) :- cpp_eval_reduce(P, Env, '$val'(A)), A = ptr(_, _), cpp_eval_expr(X, Env, 0), cpp_eval_load(A, W), !, cpp_eval_zeroed(W, Z), cpp_eval_store_ptr(A, Z).   % THE DESUGARING'S OWN ZEROING of a whole object or member, value-initialization (0.164): its value zeroed
 cpp_eval_reduce(call(id(memset), [P, X, sizeof_type(MT)]), Env, '$val'(A)) :- cpp_eval_reduce(P, Env, '$val'(A)), A = ptr(cell(Id), Path), cpp_eval_expr(X, Env, 0), append(Pre, [F], Path), atom(F), cpp_ec_get(Id, W0), cpp_eval_shape_at(W0, Pre, uni(_, _)), !, cpp_eval_zero(MT, Z), cpp_eval_store_ptr(A, Z).   % ... of a union's member that is not active yet, which its zeroing begins (1.6.196): the empty std::optional's
 cpp_eval_reduce(call(id(memcpy), [D0, Src, sizeof_type(_)]), Env, '$val'(A)) :- ( D0 = cast(ptr(_, base(_, [void])), D) -> true ; D = D0 ), cpp_eval_reduce(D, Env, '$val'(A)), A = ptr(_, _), cpp_eval_reduce(Src, Env, '$val'(S)), S = ptr(_, _), cpp_eval_load(S, W), !, cpp_eval_store_ptr(A, W).   % ... and its copy of a whole object as its bytes

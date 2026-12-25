@@ -136,7 +136,7 @@ cpp_closure_line(L) :- nb_current('$cpp_item_line', L), integer(L), L > 0.
 %% x) { return x + 1; }' and `std::is_nothrow_invocable_v<decltype(a), int>' were 1, where clang++ gives 0
 cpp_lambda_nx(Caps, Qs, [noexcept|Qs], q(false, [noexcept])) :- memberchk(lnx(yes), Caps), !.
 cpp_lambda_nx(Caps, Qs, [noexcept(E)|Qs], M) :- memberchk(lnx(cond(E)), Caps), !,
-    ( catch(( cpp_unevaluated(cpp_expr(none, E, E1)), cpp_const_bool(E1, true) ), _, fail) -> M = q(false, [noexcept]) ; M = false ).
+    ( catch(( cpp_unevaluated(cpp_expr(none, E, E1)), cpp_ce_bool(E1, true) ), _, fail) -> M = q(false, [noexcept]) ; M = false ).
 cpp_lambda_nx(_, Qs, Qs, false).
 %% a lambda's parameters: its explicit object parameter apart, its template parameters and the ones its `auto's invent
 cpp_lambda_sig(Caps, Ps0, Name, Ps1, TPs, Ps, SN, Self, SelfPs) :-
@@ -735,7 +735,7 @@ cpp_first_return(T, E) :- compound(T), T =.. [_|As], member(A, As), cpp_first_re
 %% `if constexpr (__cat == _None) return void();', and the first return taken textually made every
 %% `common_comparison_category_t' void; a condition that does not fold leaves both branches, as the walk does.
 cpp_first_return_in(Ctx, block(Ss), E) :- !, cpp_first_return_in_(Ss, Ctx, E).
-cpp_first_return_in(Ctx, if_constexpr(_, C, T, Else), E) :- catch(( cpp_expr(Ctx, C, C1), cpp_const_bool(C1, V) ), _, fail), !,
+cpp_first_return_in(Ctx, if_constexpr(_, C, T, Else), E) :- catch(( cpp_expr(Ctx, C, C1), cpp_ce_bool(C1, V) ), _, fail), !,
     ( V == true -> cpp_first_return_in(Ctx, T, E) ; cpp_first_return_in(Ctx, Else, E) ).
 cpp_first_return_in(Ctx, if_constexpr(_, _, T, Else), E) :- !, ( cpp_first_return_in(Ctx, T, E) -> true ; cpp_first_return_in(Ctx, Else, E) ).
 cpp_first_return_in(Ctx, if(_, _, T, Else), E) :- !, ( cpp_first_return_in(Ctx, T, E) -> true ; cpp_first_return_in(Ctx, Else, E) ).
