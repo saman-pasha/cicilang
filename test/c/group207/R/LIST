@@ -70,3 +70,4 @@ onecalled|w|onecalled2.cpp|-std=c++20
 fwdlvalue|w|fwdlvalue.cpp|-std=c++17
 mainbool|w|mainbool.cpp|-std=c++20
 arrmove|r|arrmove2.cpp|-std=c++20
+aliasparam|r|aliasparam.cpp|-std=c++20

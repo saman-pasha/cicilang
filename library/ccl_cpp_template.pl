@@ -1336,9 +1336,17 @@ cpp_match_deducible([pack(id(P))], Args, TPs, B0, [P-pack(Args)|B0], []) :- memb
 cpp_match_deducible([pack(X)], Args, TPs, B0, B, []) :- cpp_match_packed(spec, X, Args, TPs, B0, B), !.   % (1.6.214)
 cpp_match_deducible([P|Ps], [A|As], TPs, B0, B, Later) :-
     (   cpp_alias_through(P, TPs, P2) -> cpp_match_one(P2, A, TPs, B0, B1), Later = Later1   % AN ALIAS OF A CLASS TEMPLATE-ID IS TRANSPARENT ([temp.alias]/2): `__tuple_impl<__index_sequence<_Indx...>, _Tp...>' deduces _Indx through __integer_sequence<size_t, _Indx...> -- held non-deduced, the pattern never bound it and the tuple's base stayed the declared-only primary, an incomplete type
+    ;   cpp_alias_to_param(P, TPs, P2) -> cpp_match_one(P2, A, TPs, B0, B1), Later = [P-A|Later1]
     ;   cpp_non_deduced(P, TPs) -> B1 = B0, Later = [P-A|Later1]
     ;   cpp_match_one(P, A, TPs, B0, B1), Later = Later1 ),
     cpp_match_deducible(Ps, As, TPs, B1, B, Later1).
+%% ... AND AN ALIAS OF ITS OWN PARAMETER IS WHAT IT IS GIVEN ([temp.alias]/2; 1.6.218): libc++'s `tuple_size<__enable_if_tuple_size_imp<const _Tp, __enable_if_t<...>, decltype(tuple_size<_Tp>::value)>>'
+%% is the specialization over `const _Tp', which deduces _Tp; the whole alias is asked again under the bindings, so that its other arguments' failures are no match. Held non-deduced it matched
+%% nothing, and tuple_size_v<const std::tuple<int, int>> was no constant once `tuple<_Tp...>' no longer took a const tuple
+cpp_alias_to_param(base(Q, [typedef(X)]), TPs, T2) :-
+    cpp_template_id(X, N, UArgs), atom(N), \+ memberchk(tparam(template, N, _), TPs), cpp_alias_template(N),
+    cpp_class_template(N, ATs, typedef(_, [var(_, base(Q0, [typedef(P)]), _)])), atom(P), memberchk(tparam(type, P, _), ATs), cpp_alias_binds(ATs, UArgs, B), memberchk(P-T1, B),
+    cpp_is_type(T1), \+ cpp_non_deduced(T1, TPs), ( T1 = base(Q1, S) -> append([Q, Q0, Q1], Q3), sort(Q3, Q2), T2 = base(Q2, S) ; Q == [], Q0 == [], T2 = T1 ), !.
 cpp_alias_through(base(Q, [typedef(X)]), TPs, base(Q, [typedef(X2)])) :-
     cpp_template_id(X, N, UArgs), atom(N), \+ memberchk(tparam(template, N, _), TPs), cpp_alias_template(N),
     cpp_alias_pattern(N, UArgs, X2), cpp_template_id(X2, N2, _), atom(N2), \+ cpp_alias_template(N2), !.   % ... to a CLASS template's id; an alias of an alias (`__index_sequence_for') stays non-deduced

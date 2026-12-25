@@ -13728,6 +13728,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   IS AN INSTANCE OF THE TEMPLATE, OF OTHER ARGUMENTS, IS ASKED FOR ITS BASES TOO (1.6.218; `cpp_deeper_base/4`): `go(T &&, tag<1>)`
   given a `tag<2>()`, where `tag<N> : tag<N - 1>`, was no candidate -- libc++'s `__priority_tag`, by which each customization
   point of `<compare>` falls back. `group207/R` tagbase.
+- AN ALIAS OF ITS OWN PARAMETER IN A SPECIALIZATION'S PATTERN IS WHAT IT IS GIVEN ([temp.alias]/2; 1.6.218;
+  `cpp_alias_to_param/3`): libc++'s `tuple_size<__enable_if_tuple_size_imp<const _Tp, __enable_if_t<...>, decltype(tuple_size
+  <_Tp>::value)>>` is the specialization over `const _Tp`, which deduces _Tp, and the whole alias is asked again under the
+  bindings, so that its other arguments' failures are no match. It matched nothing, and `tuple_size_v<const std::tuple<int,
+  int>>` -- std::apply over a const tuple, views::zip -- was no constant once `tuple<_Tp...>` took no const tuple (1.6.214).
+  `group207/R` aliasparam.
   `crtpclass.cpp` (C++20). Else it refuses `deduction_failed(N)` (`swap(tuple<_Tp...> &, ...)` for pointers).
   (0.45, 0.117, 0.126)
 - NON-DEDUCED contexts bind nothing and are checked once the rest is bound: a name qualified by a template parameter
