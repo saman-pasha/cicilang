@@ -3843,7 +3843,7 @@ dr_value_text(distinct_ptr_compare(A, B), ['comparison of distinct pointer types
 dr_value_text(void_ptr_arith, ['arithmetic on a pointer to void']).
 dr_value_text(void_ptrs_arith, ['arithmetic on pointers to void']).
 dr_value_text(fn_ptr_arith(F), ['arithmetic on a pointer to the function type ''', F, '''']).
-dr_value_text(part_access(Part, P, A, K), [W, S, ''' has ', A, ' ', K]) :- ( Part = base(_) -> W = 'base class ''' ; W = 'field of type ''' ), dr_class_spelled(P, S).   % a part whose special member its holder cannot reach (1.6.214, cpp_ctor_part_inacc/6)
+dr_value_text(part_access(Part, P, A, K), [W, S, ''' has ', A, ' ', K]) :- ( Part = base(_) -> W = 'base class ''' ; Part = vbase(_) -> W = 'inherited virtual base class ''' ; W = 'field of type ''' ), dr_class_spelled(P, S).   % a part whose special member its holder cannot reach (1.6.214, cpp_ctor_part_inacc/6)
 dr_value_text(defaulted_fn(T), [T]).   % a function defaulted where it is not to be (1.6.214, cpp_ool_default/2)
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
 dr_value_text(ambiguous_object(S), ['call to object of type ''', S, ''' is ambiguous']).   % (1.6.196, cpp_refuse_tied/3)

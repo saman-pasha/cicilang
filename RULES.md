@@ -9641,7 +9641,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   class at the first, and each use of the class was an error more. A dependent member is its instance's, and one of a
   class's type is made by the class's default constructor, defined in each unit that holds the class
   (`ccl_class_typed/1`, `ccl_inline_statics/4`): `static constexpr S s;` over `constexpr S() : v(1) {}` was refused, a
-  valid program. Fixtures `test/c/group207/R/cxmember1.cpp`, `cxmember2.cpp`. (1.6.219)
+  valid program. Fixtures `test/c/group207/R/cxmember1.cpp` to `cxmember3.cpp`. (1.6.219)
 - AN UNKNOWN NAME BEFORE A TYPE'S WORD IS LEFT OUT (clang's ParseImplicitInt; `ccl_unk_word_ahead/2`,
   `ccl_unk_word_say/3`): `API int f(int x) { ... }` with no macro API, `nosuch static int x;`, a member's, a local's,
   a parameter's and a `for`'s are `unknown type name 'API'`, with clang++'s correction, and the declaration stands
@@ -14164,8 +14164,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - AN INDIRECT VIRTUAL BASE IS THE CONSTRUCTOR'S, THE COPY'S AND THE DESTRUCTOR'S OF EACH CLASS THAT CAN BE A COMPLETE
   OBJECT ([class.base.init]/13, [class.default.ctor]/2.7, [class.dtor]/7; `cpp_vbase_below/2`): the notes name the
   class that writes the base (`cpp_vbase_holder/3`), a copy or a destructor of a class over a virtual base whose own
-  is deleted is deleted too, which was built with no word, and an abstract class's asks none. Fixtures
-  `test/c/group207/R/vbdefault1.cpp` to `vbdefault3.cpp`. (1.6.62, 1.6.219)
+  is deleted is deleted too, which was built with no word, and an abstract class's asks none. A user's constructor
+  over one says `constructor for 'A' must explicitly initialize the base class 'V' which does not have a default
+  constructor`, where it was `no matching constructor for initialization of 'V'`, and an access's words name the
+  `inherited virtual base class`. EACH PART THAT A CONSTRUCTOR CANNOT MAKE IS SAID (clang's SetCtorInitializers;
+  `cpp_ctor_part_fault/4` a part a solution), the bases first, where the first alone was; the base variant of a class
+  with a virtual base says none (`cpp_rc_parts/5`). Fixtures `test/c/group207/R/vbdefault1.cpp` to `vbdefault7.cpp`.
+  (1.6.62, 1.6.219)
 - THE NOTES OF A VARIANT MEMBER THAT DELETES A UNION'S DEFAULT CONSTRUCTOR OR DESTRUCTOR go through the classes that
   hold the union (`cpp_gone_variant/4`, `cpp_gone_next/3`), an unnamed union's by its holder's. Fixture
   `test/c/group207/R/uniongone1.cpp`. (1.6.219)
@@ -14181,10 +14186,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A CLASS'S OWN FAULTS COME BEFORE THE ERRORS OF ITS BODIES (clang's ParseCXXMemberSpecification;
   `cpp_rc_weave_item/4`): its members' as they stand, then its default arguments', then its default member
   initializers', each narrowed one's conversion after its error (`dr_narrow_errs/4`). A DEFAULT MEMBER INITIALIZER
-  THAT IS AN ERROR IS SAID ONCE: the member keeps the mark `'$dflt_none'` (`cpp_dflt_drop/4`), no constructor and no
-  list makes it, and it was `default constructed field 'x' declared here` at each constructor too. A reference
-  member's that binds nothing is one of them (`cpp_dflt_fault/3`): it ended the class, and each other fault of it was
-  lost. Fixtures `test/c/group207/R/dmigone1.cpp`, `classfaults1.cpp`, `classfaults2.cpp`. (1.6.219)
+  THAT IS AN ERROR IS SAID ONCE: the class keeps the mark `'$dflt_none'` for the member (`cpp_dflt_mend/2`, in both of
+  its tables), no constructor and no list makes it, and it was `default constructed field 'x' declared here` at each
+  constructor too. A reference member's that binds nothing is one of them (`cpp_dflt_fault/3`): it ended the class,
+  and each other fault of it was lost. Fixtures `test/c/group207/R/dmigone1.cpp`, `dmigone2.cpp`, `classfaults1.cpp`,
+  `classfaults2.cpp`. (1.6.219)
 - AN ARRAY OF ARRAYS OF OBJECTS IN A NEW-EXPRESSION HAS EACH OBJECT CONSTRUCTED ([expr.new]/10, [expr.delete]/6,
   Itanium 2.7; `cpp_new_nested/3`, `cpp_delete_rows/2`): `new S[3][2]` ran no constructor, `delete[]` of it no
   destructor, and the program built with no word; the cookie counts the innermost elements, and `new S[2][2]{{1, 2},
@@ -14192,7 +14198,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   applied to a pointer-to-array type 'S (*)[2]' treated as 'delete[]'`. An array type by its name is an array's new,
   `new A2`, `new A2{1, 2}`, a template's `new T` over one (`cpp_new_named_array/2`; [expr.new]/6): each was refused, a
   valid program. A list that leaves a row's braces out is refused by name. Fixtures `test/c/group207/R/newrows1.cpp`,
-  `newrows2.cpp`, `newnamed1.cpp`. (1.6.219)
+  `newrows2.cpp`, `newnamed1.cpp`, `newnamed3.cpp`. (1.6.219)
 - THE WORDS AROUND A NARROWING'S ERROR (`cpp_rc_convs/4`, `cpp_rc_braces/5`, `cpp_rc_list_arg/3`): the braces' `braces
   around scalar initializer` comes after the error and its note, whether the item in them narrows or not, then the
   conversion's, for a returned value, an argument, a new-expression, a constructor's initializer and a compound
@@ -18129,17 +18135,21 @@ is in `test/cpp/run/`.
   operator`. `idxconv1.cpp`. (1.6.214)
 - EACH DELETED CANDIDATE THAT THE ARGUMENTS FIT SAYS THAT IT IS DELETED (`cpp_del_worded/4`): `candidate function has
   been explicitly deleted`, beside the others' own notes, and a second call of the name on the line has its own notes
-  (`cpp_del_note/3`, `dr_deleted_noted/4`). Fixture `test/c/group207/R/deletednotes1.cpp`. (1.6.214, 1.6.219)
+  (`cpp_del_note/3`, `dr_deleted_noted/4`). Fixture `test/c/group207/R/deletednotes1.cpp`, `deletednotes2.cpp`.
+  (1.6.214, 1.6.219)
 - A CONSTRUCTOR TEMPLATE'S AND A PACK'S LVALUE REFERENCE TAKES NO RVALUE ([dcl.init.ref]/5; `cpp_own_mt_sig/3` in
   `cpp_ctor_holding`, `cpp_params_accept/3`): `K(3)` over `template <class T> K(T &)` and `v(1)` over `template
   <class... Ts> void v(Ts &...)` were built with no word. The candidate's note says what the deduction gave,
-  `candidate function [with T = int] not viable: expects an lvalue for 1st argument` (`cpp_rc_tmpl_why/6`). Fixtures
-  `test/c/group207/R/tmplref1.cpp` to `tmplref3.cpp`. (1.6.219)
+  `candidate function [with T = int] not viable: expects an lvalue for 1st argument` (`cpp_rc_tmpl_why/6`), a pack's
+  parameters one an argument (`cpp_rc_unpacked/4`). Fixtures `test/c/group207/R/tmplref1.cpp` to `tmplref5.cpp`.
+  (1.6.219)
 - A CAST TO A NAMESPACE'S PLAIN STRUCT SAYS IT AS IT IS WRITTEN (`cpp_cast_class_words/4`, `cpp_cast_none/6`), `n::M`,
-  with the notes of its implicit constructors. Fixtures `test/c/group207/R/nsagg1.cpp`, `nsagg2.cpp`. (1.6.219)
+  with the notes of its implicit constructors. Fixtures `test/c/group207/R/nsagg1.cpp` to `nsagg3.cpp`. (1.6.219)
 - AN ENUMERATOR'S ENUMERATION KEEPS ITS SCOPES IN THE WORDS (`dr_ns_enums/4`; C++'s by its name alone,
   `ir_type_text/2`): `called object type 'S::E' is not a function or function pointer` lost the class, by a rule of
-  1.6.214 that writes a declared name as the source does. Fixture `test/c/group207/R/enumscope1.cpp`. (1.6.219)
+  1.6.214 that writes a declared name as the source does. A scoped enumeration's object is no promoted integer in
+  `indirection requires pointer operand ('G' invalid)` (`ir_ind_text/3`). Fixtures `test/c/group207/R/enumscope1.cpp`
+  to `enumscope3.cpp`. (1.6.219)
 
 ## Lambdas
 
@@ -18815,7 +18825,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `variable '' cannot be implicitly captured in a lambda with no capture-default specified`, with the lambda's place
   and the notes of the two defaults (`cpp_default_cap_notes/4`), once an object under a default one. The read says
   them, where the merged stages lost the member's mark; an unevaluated operand's is no use. Fixtures
-  `test/c/group207/R/anoncap1.cpp`, `anoncap2.cpp`. (1.6.132, 1.6.219)
+  `test/c/group207/R/anoncap1.cpp` to `anoncap3.cpp`. (1.6.132, 1.6.219)
 - A USE OF `this` THAT A LAMBDA DID NOT CAPTURE HAS ITS NOTE, `explicitly capture 'this'` at the lambda
   (`cpp_unthis_note/1`); a generic lambda's is said once at the body, with no note of an instance, and each call of it
   is `no matching function for call to object of type '(lambda at ...)'` with `substitution failure [with x:auto =
