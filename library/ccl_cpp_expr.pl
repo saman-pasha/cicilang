@@ -440,7 +440,7 @@ cpp_expr(Ctx, compound_lit(T0, init(Items)), stmt_expr(block(Ss))) :- ccl_global
     findall(E2, ( member(item(_, E1), Is), once(cpp_expr(Ctx, E1, E10)), once(cpp_il_item(ET, E10, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss).
 cpp_expr(Ctx, '$cpp_dyn_record'(T0, I0), compound_lit(T, I2)) :- !, cpp_type(T0, T), cpp_list_sans_empty(drop, T, I0, I), cpp_expr(Ctx, I, I9), cpp_set_items(I9, T, I1), cpp_items_elide(T, I1, I2).   % a global record's list, its value the object and no temporary (cpp_dyn_record_value/3); a closure and an overload set by their member's type (1.6.214), `Op op = { [](int a) { return a; }, f() };' being refused
 cpp_expr(Ctx, ccast(functional, base([], [typedef(K)]), X), E) :- nb_getval('$cpp_in_lib', no), cpp_alias_record(K, K1), !, cpp_expr(Ctx, call(id(K1), [X]), E).   % ... `L(4)' too
-cpp_expr(Ctx, compound_lit(T0, I), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, I, I2), ( cpp_list_converts(I2) -> nb_setval('$cpp_raw_items', none), cpp_init_convs(T, I2, I1) ; cpp_set_items(I2, T, I1) ), cpp_held_list(T, I1, E).   % an item that names an overload set, by its member's type (1.6.214): `P{g, g}'
+cpp_expr(Ctx, compound_lit(T0, I), E) :- !, cpp_type(T0, T), ( nb_getval('$cpp_in_lib', no), I = init([_|_]) -> cpp_narrow_list(T, I) ; true ), cpp_expr(Ctx, I, I2), ( cpp_list_converts(I2) -> nb_setval('$cpp_raw_items', none), cpp_init_convs(T, I2, I1) ; cpp_set_items(I2, T, I1) ), cpp_held_list(T, I1, E).   % an item that names an overload set, by its member's type (1.6.214): `P{g, g}'
 %% `Gen{h}' inside the class template Gen is read as a functional cast (the reader knows Gen as a template there):
 %% to an AGGREGATE of another class's value it is LIST-INITIALIZATION ([dcl.init.list]), the first member from it --
 %% a coroutine's `return Gen{handle}' (0.108)
@@ -2086,6 +2086,17 @@ cpp_new_at_array(Ctx, P1, T0, N, Items0, E) :-
         Zero = expr(0, call(id(memset), [id(P), int(0), bin('*', id(Nv), sizeof_type(T))])),
         append([Head, [Zero], Sets, [expr(0, id(P))]], Stmts) ),
     cpp_expr(Ctx, stmt_expr(block(Stmts)), E).
+cpp_new_named_array(N0, N) :- ( N0 = new_default(T0) -> As = none ; N0 = new(T0, []) -> As = [] ; N0 = new_brace(T0, As) ), nonvar(T0), ( T0 = base(_, [X]), nonvar(X), functor(X, F, _), memberchk(F, [typedef, decltype, scoped, tmpl]) -> true ; T0 = arr(_, _) ),
+    ( catch(cpp_type(T0, T), _, fail) -> true ; T = T0 ), catch(ccl_resolve_type(T, arr(B, ET)), _, fail), nonvar(B), B \== none, !, ( As == none -> N = new_array(ET, B) ; N = new_array_init(ET, B, As) ).
+cpp_new_nested(N0, T, N) :- ( N0 = new_array(T0, Nb) -> As0 = none ; N0 = new_array_init(T0, Nb, As0) ), nonvar(T0), ( T0 = arr(_, _) -> true ; T0 = base(_, [X]), nonvar(X), X = typedef(_) ), catch(( cpp_type(T0, T), ccl_resolve_type(T, arr(B, ET)) ), _, fail), nonvar(B), B \== none, cpp_elem_class(ET, C),
+    ( \+ cpp_trivial_class(C) ; cpp_has_dmi(C) ; cpp_agg_member_constructs(C) ; cpp_array_cookie(base([], [typedef(C)]), Ck), Ck > 0 ), !, Nb1 = bin('*', Nb, B),
+    ( As0 == none -> N = new_array(ET, Nb1) ; As0 == [] -> N = new_array_init(ET, Nb1, []) ; catch(ccl_const_eval(B, K), _, fail), cpp_new_flat(As0, K, As) -> N = new_array_init(ET, Nb1, As) ; cpp_refuse(0, new_array_of_arrays) ).
+cpp_new_flat([], _, []).
+cpp_new_flat([init(Is)|As], K, Vs) :- length(Is, K), findall(V, member(item([], V), Is), Vs1), length(Vs1, K), cpp_new_flat(As, K, Vs2), append(Vs1, Vs2, Vs).
+%% ... and a delete-expression of a pointer to an array gives the array's back (1.6.219; [expr.delete]/6), `delete' as `delete[]' with clang's word
+cpp_delete_rows(X, X1) :- catch(cpp_delete_pointee(X, T), _, fail), catch(ccl_resolve_type(T, arr(_, ET)), _, fail), !, ( X = cast(ptr(_, arr(_, _)), Y) -> true ; Y = X ), cpp_delete_rows(cast(ptr([], ET), Y), X1).
+cpp_delete_rows(X, X).
+cpp_delete_rows_warn(X) :- ( nb_getval('$cpp_in_lib', no), catch(ccl_type_of(X, PT), _, fail), PT \== unknown -> ir_type_aka(PT, A), atomic_list_concat(['''delete'' applied to a pointer-to-array type ''', A, ''' treated as ''delete[]'''], W), cpp_warn(say(W, '', [])) ; true ).
 cpp_incomplete_class(C) :- '$cpp_inst'(C, _), \+ '$cpp_cls'(C, _), \+ cpp_nested_pending(C).   % an instance made of a declared-only primary with no specialization matching
 cpp_nested_pending(C) :- nb_current('$cpp_nested', L), memberchk(C-_, L).
 %% `delete[] p' (0.108; its deallocation function's since 0.202): of a class with a cookie, the count read from it before the first
@@ -5082,7 +5093,7 @@ cpp_delete_expr(Pre, D, stmt_expr(block(Ss))) :- append(Pre, [expr(0, D)], Ss).
 %% an own member by its name, `delete m;' in a member function (1.6.214): the member itself is given back, whose record's fields the function has freed by it, `free(m->body)'; under
 %% another name they were `owner leaked'
 cpp_own_member_place(X) :- ( X = arrow(id(_), F) ; X = member(id(_), F) ), atom(F), catch(ccl_type_of(X, T), _, fail), T \== unknown, ck_own_type(T).
-cpp_delete_operand(X, [], X) :- X = id(_), !.
+cpp_delete_operand(X, [], X) :- ( X = id(_) -> true ; X = cast(ptr([], _), id(_)) ), !.   % (a pointer to an array's, by its elements, 1.6.219, cpp_delete_rows/2)
 cpp_delete_operand(X, [declaration(0, none, PT, [var(P, PT, X1)])], id(P)) :- ( ccl_type_of(X, PT), PT \== unknown -> true ; PT = ptr([], base([], [void])) ), ccl_gensym('$del', P),
     ( ck_own_type(PT), ( X = index(_, _) ; X = member(_, _) ; X = arrow(_, _) ) -> X1 = move(X) ; X1 = X ).   % an owner's place gives its pointer away (1.6.214): `delete v[i].p' was `a borrow stored where it cannot be followed'
 %% ... of a class that is not complete, clang++'s warning, and of a class template's that nothing defines its error (1.6.214; [expr.delete]/5)
@@ -5207,6 +5218,11 @@ cpp_align_value(A, cast(base([], [typedef(align_val_t)]), ulong(A))).
 %% cpp_default_ctor_fault/3, cpp_dtor_fault/2): `new T', `new T()' and `new T[n]' were built as C builds a struct -- an array's
 %% elements are destroyed where a later one's construction throws ([expr.new]/22), a single object never by its new-expression.
 %% clang++'s words, an array's type by its bound, `X[]' where the bound is no constant
+%% A NEW-EXPRESSION OF AN ARRAY TYPE BY ITS NAME IS THE ARRAY'S (1.6.219; [expr.new]/6): `new A2' and `new A2{1, 2}' over `typedef int A2[2];' are `new int[2]' and `new int[2]{1, 2}', an `int *'; they were `cannot initialize a
+%% variable of type 'int *' with an rvalue of type 'A2 *'' and `not lowered yet: new_with_constructor(...)', valid programs. AND AN ARRAY OF ARRAYS OF OBJECTS HAS EACH OBJECT CONSTRUCTED, and its cookie counts them ([expr.new]/10,
+%% [expr.delete]/6; Itanium 2.7): `new S[3][2]' over `S() { ... }' built with no word and ran no constructor, and `delete[]' of it no destructor
+cpp_new_expr(Ctx, G, Ps, N0, E) :- cpp_new_named_array(N0, N1), !, cpp_new_expr(Ctx, G, Ps, N1, E).
+cpp_new_expr(Ctx, G, Ps, N0, E) :- cpp_new_nested(N0, T, N1), !, cpp_new_expr(Ctx, G, Ps, N1, E1), ( E1 = stmt_expr(block(Ss)), append(Ss1, [expr(L, V)], Ss) -> append(Ss1, [expr(L, cast(ptr([], T), V))], Ss2), E = stmt_expr(block(Ss2)) ; E = cast(ptr([], T), E1) ).
 cpp_new_expr(Ctx, G, Ps, new(T0, [A]), E) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), error(not_lowered(_), _), fail), cpp_agg_value(A, T), !, cpp_new_expr(Ctx, G, Ps, new(T0, [cast(T, A)]), E).   % of a class that converts to the plain struct (1.6.214, cpp_agg_converts/2)
 cpp_new_expr(_, _, _, N0, _) :- ( nb_getval('$cpp_in_lib', no) -> true ; cpp_new_own_class(N0) ), cpp_new_fault(N0, W), !, cpp_refuse_prog(W).
 cpp_new_expr(_, _, _, N, _) :- nb_getval('$cpp_in_lib', no), cpp_new_node_type(N, _, T0), cpp_type_unknown(T0, W), !, cpp_refuse_prog(W).   % ... a type name that nothing declares (1.6.63, cpp_type_unknown/2)
@@ -5233,8 +5249,8 @@ cpp_new_expr(Ctx, G, Ps, new_array(T0, N), E) :- !, cpp_type(T0, T), cpp_new_cou
 cpp_new_expr(Ctx, G, [], new_at(Ps, N0), E) :- !, cpp_exprs(Ctx, Ps, Ps1),
     (   cpp_reserved_placement(G, Ps1, N0) -> cpp_new_placed(Ctx, Ps1, N0, E)
     ;   cpp_new_expr(Ctx, G, Ps1, N0, E) ).
-cpp_new_expr(Ctx, G, [], delete(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_delete_fault(X1), ( cpp_pointee_class_of(X1, DC), cpp_dtor(DC, _) -> cpp_delete_access(Ctx, DC) ; true ), cpp_delete(G, X1, E).   % ... and where one is deleted (0.127)
-cpp_new_expr(Ctx, G, [], delete_array(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_delete_fault(X1), cpp_delete_array(G, X1, E).
+cpp_new_expr(Ctx, G, [], delete(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_delete_fault(X1), cpp_delete_rows(X1, X2), ( X2 \== X1 -> cpp_delete_rows_warn(X1), cpp_delete_array(G, X2, E) ; ( cpp_pointee_class_of(X1, DC), cpp_dtor(DC, _) -> cpp_delete_access(Ctx, DC) ; true ), cpp_delete(G, X1, E) ).   % ... and where one is deleted (0.127)
+cpp_new_expr(Ctx, G, [], delete_array(X), E) :- !, cpp_expr(Ctx, X, X0), cpp_delete_fault(X0), cpp_delete_rows(X0, X1), cpp_delete_array(G, X1, E).
 %% the count of an array's new-expression, of which a class's value that no conversion function makes an integer is none (1.6.214; [expr.new]/8): `new int[s]' was
 %% `no viable conversion from 'S' to 'unsigned long''
 cpp_new_count(Ctx, N, N1) :- cpp_expr(Ctx, N, N0), ( nb_getval('$cpp_in_lib', no), catch(( cpp_arg_type(N0, T0), ccl_unref(T0, T1), cpp_rec_tag(T1, C), \+ cpp_lib_class(C) ), _, fail) ->

@@ -1473,13 +1473,14 @@ cpp_ctor_body(L, C, B, Defaults0, Inits00, block(Body), block(['$inits'(PreX)|Bo
       % THE PROLOGUE IS ONE STATEMENT (0.258), the program's body after it: the desugaring's own initializations, which ask no deleted assignment (cpp_assign_ask/2)
     cpp_norm_inits(Inits0, Inits1), cpp_injected_base_inits(C, Inits1, Inits2), nb_setval('$cpp_listed', []), cpp_il_inits(C, Inits2, Inits3), cpp_inits_known(L, C, B, Inits3, Inits, PreX, Pre), cpp_rc_parts(L, C, B, Inits, PEnd),
     (   '$cpp_vb_holder'(C, _), \+ cpp_nv_body(C)                                          % A DIAMOND'S HOLDER builds the shared base first, where it lies, then stores its tables, so every path's base-variant constructor reaches it -- its own base variant builds none (0.163)
-    ->  cpp_vb_build_all(C, B, Vs), cpp_vb_calls_all(Vs, L, C, B, Inits, VCall),   % every held base, in the order the standard builds them (0.171, 0.173) -- the virtual first base in its place among them (0.175), where it was built first (0.172)
+    ->  cpp_vb_build_all(C, B, Vs), ( nb_current('$cpp_rec', item), nb_current('$cpp_rc_parts', p) -> catch(cpp_vb_calls_all(Vs, L, C, B, Inits, VCall), error(not_lowered(_), _), VCall = []) ; cpp_vb_calls_all(Vs, L, C, B, Inits, VCall) ),   % (a part that cannot be made is said by the parts' own check, 1.6.219)
+          % every held base, in the order the standard builds them (0.171, 0.173) -- the virtual first base in its place among them (0.175), where it was built first (0.172)
         cpp_vptr_store(L, C, VStore), append(VCall, VStore, VPre), append(VPre, Pre00, Pre)
     ;   Pre = Pre00 ),
     (   B \== none, \+ ( cpp_nv_body(C), '$cpp_vbase'(C) ), \+ ( '$cpp_vbase'(C), '$cpp_vb_holder'(C, _) )   % the base variant builds no virtual base, nor does the complete object here that built it first (above)
     ->  cpp_rc_member_init(member(none, B, none), Inits, L, cpp_first_base_call(L, C, B, Inits, FirstCall0), FirstCall0, []), cpp_first_base_cleanup(L, C, B, FCl), append(FirstCall0, FCl, FirstCall)   % ... and the base destroyed if what follows throws (0.201)
     ;   FirstCall = [] ),
-    cpp_extra_init_groups(L, C, Inits, ExGs0), cpp_extra_group_cleanups(L, C, ExGs0, ExGs),
+    ( nb_current('$cpp_rec', item), nb_current('$cpp_rc_parts', p) -> catch(cpp_extra_init_groups(L, C, Inits, ExGs0), error(not_lowered(_), _), ExGs0 = []) ; cpp_extra_init_groups(L, C, Inits, ExGs0) ), cpp_extra_group_cleanups(L, C, ExGs0, ExGs),
     cpp_bases_in_order(C, FirstCall, ExGs, BaseCalls), append(BaseCalls, Pre1, Pre00),   % each base WITH storage of its own, in declaration order
     ( cpp_nv_body(C) -> cpp_vtt_stores(L, C, Store) ; cpp_vptr_store(L, C, Store) ), append(Store, Pre2, Pre1),   % the base variant stores the tables of the VTT it was handed, its bases built (0.172)
     cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_ref_member_binds(L, Data0, Inits), cpp_ref_member_temps(L, C, Data0, Inits), cpp_ref_default_temps(L, C, Data0, Inits, Defaults), cpp_part_default_temps(L, C, Data0, Inits, Defaults),
@@ -1662,13 +1663,13 @@ cpp_no_default_ctor(B) :- cpp_class(B, cls(_, _, Ms, _, _, _)),
 %% where its class is default-initialized, and a defaulted copy's are its source's
 cpp_ctor_parts_check(L, C, B, Inits) :-
     (   nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_implicit_ctor', yes), \+ nb_current('$cpp_memberwise', yes), atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C),
-        ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L), ( cpp_ctor_part_fault(C, B, Inits, W) -> true ; nb_setval('$cpp_line', L0), fail )
-    ->  cpp_refuse(L, W)
+        ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L), ( nb_current('$cpp_rec', item) -> findall(L-W0, cpp_ctor_part_fault(C, B, Inits, W0), Ws), ( Ws = [_-W] -> true ; Ws = [_, _|_], W = faults(Ws) ) ; cpp_ctor_part_fault(C, B, Inits, W) -> true ; nb_setval('$cpp_line', L0), fail )
+    ->  cpp_refuse(L, W)   % each part's in the build that goes on (1.6.219; clang's SetCtorInitializers), where the first alone was said
     ;   true ).
-cpp_ctor_part_fault(C, B, Inits, W) :- cpp_direct_bases(C, Bs), member(Base, Bs), atom(Base), cpp_base_named(C, Base, B, Inits, Named),
+cpp_ctor_part_fault(C, B, Inits, W) :- cpp_direct_bases(C, Bs), ( cpp_vbase_below(C, Base) ; member(Base, Bs) ), atom(Base), cpp_base_named(C, Base, B, Inits, Named),
     (   Named \== args, cpp_default_fault(Base, F) -> cpp_part_fault_words(F, Named, base(C, Base), W)
     ;   cpp_dtor_fault(Base, _) -> cpp_del_dtor(Base), W = deleted_use
-    ;   cpp_ctor_part_inacc(C, base(Base), Base, Named, Inits, W) -> true ), !.
+    ;   cpp_ctor_part_inacc(C, base(Base), Base, Named, Inits, W) -> true ).
 cpp_ctor_part_fault(C, _, Inits, W) :- cpp_class(C, cls(_, Data, _, _, Defaults, _)), member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'),
     ( memberchk(init(N, As), Inits) -> ( As == [] -> Named = empty ; Named = args ) ; memberchk(N-_, Defaults) -> Named = args ; Named = no ),
     (   Named == no, cpp_part_default_gone(MT, N, ref(_)) -> cpp_noted(ctor_init_ref(C, N), [n(member(C, N), ['declared here'])], W)
@@ -1678,7 +1679,7 @@ cpp_ctor_part_fault(C, _, Inits, W) :- cpp_class(C, cls(_, Data, _, _, Defaults,
     ;   Named == no, cpp_part_class(MT, MC), cpp_lib_default_none(MC) -> cpp_noted(ctor_init_member(C, N), [n(member(C, N), ['member is declared here'])], W)   % ... a library class's that no constructor of it makes with no argument (1.6.157)
     ;   cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> cpp_del_dtor(MC), W = deleted_use
     ;   cpp_part_class(MT, MC), cpp_ctor_part_inacc(C, field(N), MC, Named, Inits, W) -> true
-    ;   cpp_part_class(MT, MC), cpp_part_dtor_gone(MC) -> cpp_del_dtor(MC), W = deleted_use ), !.
+    ;   cpp_part_class(MT, MC), cpp_part_dtor_gone(MC) -> cpp_del_dtor(MC), W = deleted_use ).
 %% ... AND A PART WHOSE CONSTRUCTOR OR DESTRUCTOR THE CLASS CANNOT REACH (1.6.214; [class.access]/6): `field of type 'D' has private default constructor' and `base class 'C' has private copy
 %% constructor' at the constructor's line, by the function that the initializer chooses, with `declared private here'; a user's destructor asks its parts' destructors
 cpp_ctor_part_inacc(C, Part, P, Named, Inits, W) :- once('$cpp_sacc'(_, _, _, _, _)),
@@ -1687,7 +1688,7 @@ cpp_ctor_part_inacc(C, Part, P, Named, Inits, W) :- once('$cpp_sacc'(_, _, _, _,
     ;   K = default ),
     cpp_inacc_words(C, K, Part, P, W), !.
 cpp_ctor_part_inacc(C, Part, P, _, _, W) :- cpp_inacc_words(C, dtor, Part, P, W).
-cpp_inacc_words(C, K, Part, P, W) :- cpp_inacc(C, K, Part, P, L-N, A), cpp_special_words(K, KW), cpp_noted(part_access(Part, P, A, KW), [n(in(P, L), [N])], W).
+cpp_inacc_words(C, K, Part, P, W) :- cpp_inacc(C, K, Part, P, L-N, A), cpp_special_words(K, KW), ( Part = base(_), cpp_vbase_below(C, P) -> Part1 = vbase(P) ; Part1 = Part ), cpp_noted(part_access(Part1, P, A, KW), [n(in(P, L), [N])], W).
 cpp_dtor_parts_check(L, C) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ '$cpp_union'(C), nb_setval('$cpp_line', L), cpp_gone_part(C, _, Part, T, _), cpp_part_class(T, P), ( catch(cpp_dtor_fault(P, _), _, fail) -> cpp_del_dtor(P), W = deleted_use ; cpp_inacc_words(C, dtor, Part, P, W) ), !, cpp_refuse(L, W).
 cpp_dtor_parts_check(_, _).
 %% A MEMBER OF A LIBRARY CLASS WITH NO DEFAULT CONSTRUCTOR ([class.base.init]/9, [class.default.ctor]; 1.6.157): a constructor of the
@@ -1998,6 +1999,7 @@ cpp_ref_new_temp(bool(_)) :- !.
 cpp_ref_new_temp(ccast(functional, T, _)) :- catch(ccl_resolve_type(T, base(_, S)), _, fail), is_list(S), \+ ( member(E, S), compound(E) ), !.
 cpp_member_inits([], _, _, _, Body, Body).
 cpp_member_inits([member(_, '$vptr', _)|Ds], Inits, Defaults, L, Pre, Body) :- !, cpp_member_inits(Ds, Inits, Defaults, L, Pre, Body).
+cpp_member_inits([member(_, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- Defaults \== [], memberchk(N-D, Defaults), D == '$dflt_none', \+ memberchk(init(N, _), Inits), !, cpp_member_inits(Ds, Inits, Defaults, L, Pre, Body).   % its initializer was an error (cpp_dflt_drop/4)
 %% AN ANONYMOUS UNION'S MEMBER INITIALIZED BY NAME: optional's storage writes `union { char __null_state_; value_type
 %% __val_; }; ... : __val_(std::forward<_Args>(__args)...), __engaged_(true)', and `__val_' named no member of the
 %% class itself, so the initializer was dropped and the value read back was garbage. The place is reached through
