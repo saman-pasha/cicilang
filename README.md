@@ -1186,8 +1186,8 @@ HISTORY.md                     the record of every step: what it did, what it fo
 ## Not done
 
 A form that is not done is refused by name, or stands in `RULES.md`'s Not done
-with where it stops. The largest are these: a 32-bit target, riscv64 and
-Windows; the sanitizers that are passes over the module (address, thread,
+with where it stops. The largest are these: the target machines riscv64, mingw
+and i386 (its topic Target machines); the sanitizers that are passes over the module (address, thread,
 memory); SVE's types and AMX's tile products among the intrinsics; the notes of
 a library's candidates in C++, and the evaluator's inside libc++; a
 diagnostic's column; precompiled headers and module maps. C and C++ on Apple
