@@ -736,10 +736,10 @@ cpp_agg_ptr_walk([member(MT, N, _)|Ds], [V|Vs], W) :- atom(N), \+ sub_atom(N, 0,
     (   V = init(Sub) -> ( cpp_agg_ptr_fault(MT, Sub, W) -> true ; cpp_agg_ptr_walk(Ds, Vs, W) )
     ;   cpp_item_ptr_misfit(MT, V, W) -> true
     ;   cpp_agg_ptr_walk(Ds, Vs, W) ).
-cpp_item_ptr_misfit(MT, V, member_init_mismatch(SA, Cat, SB)) :- V \= str(_), catch(once(ccl_resolve_type(MT, ptr(_, P0))), _, fail),
-    catch(cpp_arg_type(V, TB0), _, fail), TB0 \== unknown, ccl_unref(TB0, TB), catch(once(ccl_resolve_type(TB, RB)), _, fail), ( RB = ptr(_, B0) ; RB = arr(_, B0) ),
+cpp_item_ptr_misfit(MT, V, member_init_mismatch(SA, Cat, SB)) :- catch(once(ccl_resolve_type(MT, ptr(_, P0))), _, fail), \+ cpp_lit_own(V, P0),
+    ( cpp_string_literal(V, TB0) -> true ; catch(cpp_arg_type(V, TB0), _, fail) ), TB0 \== unknown, ccl_unref(TB0, TB), catch(once(ccl_resolve_type(TB, RB)), _, fail), ( RB = ptr(_, B0) ; RB = arr(_, B0) ),
     ccl_resolve_type(P0, P), ccl_resolve_type(B0, B), ( cpp_pointees_misfit(P, B) -> true ; cpp_strict_misfit(P, B, _) ),
-    ir_type_aka(MT, SA), ir_type_aka(TB, SB), ( cpp_lvalue(V) -> Cat = lvalue ; Cat = rvalue ).
+    ir_type_aka(MT, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(V) ; cpp_string_literal(V, _) ) -> Cat = lvalue ; Cat = rvalue ).
 %% C++: A TYPE NAME THAT NOTHING DECLARES, WHEREVER THE PROGRAM WRITES A TYPE (1.6.63; [dcl.type.simple]/2, [basic.lookup]/1,
 %% [namespace.qual]/1, [temp.arg]/1): behind a pointer, a reference or an array, in a function's signature, a class's member, a
 %% typedef or an alias, a cast, a new-expression and a lambda's parameter, as the program wrote it -- `U *p = 0;', `int f(U *p)',
@@ -1057,6 +1057,7 @@ cpp_spec_top(arr(_, T), ptr([], T)) :- !.
 cpp_spec_top(T, T).
 cpp_spec_match(base(Q, [typedef(P)]), U, TP, B, B1) :- memberchk(tparam(_, P, _), TP), !, ( U = base(QU, S), is_list(QU), is_list(Q) -> subtract(QU, Q, Q1), U1 = base(Q1, S) ; U1 = U ), \+ memberchk(P-_, B), B1 = [P-U1|B].
 cpp_spec_match(T, U, TP, B, B1) :- T =.. [K, _, T1], U =.. [K, _, U1], memberchk(K, [ptr, ref, rref]), !, cpp_spec_match(T1, U1, TP, B, B1).
+cpp_spec_match(T, U, TP, B, B1) :- T =.. [K, _, T1], memberchk(K, [ptr, ref, rref]), catch(ccl_resolve_type(U, R), _, fail), \+ R = base(_, [typedef(_)|_]), !, R =.. [K, _, U1], cpp_spec_match(T1, U1, TP, B, B1).   % `int over(T *)' is not the template of `template <> int over(int)' (1.6.214)
 cpp_spec_match(T, U, TP, B, B) :- ( ck_sub_term(X, T), nonvar(X), X = typedef(P), memberchk(tparam(_, P, _), TP) -> throw(unknown) ; catch(( cpp_type(T, T1), ccl_resolve_type(T1, T2) ), _, T2 = T), catch(( cpp_type(U, U1), ccl_resolve_type(U1, U2) ), _, U2 = U), ccl_type_canon(T2, K), ccl_type_canon(U2, K) ).
 %% ... the declarations before the item, each by its name, its parameters' types, its storage and the parameters that it gives a default: noted once an item is walked
 cpp_item_seen(I) :- ( nb_getval('$cpp_in_lib', no) -> cpp_spec_key_note(I), findall(d(N, K, S, L, Ds), cpp_item_declares(I, L, S, N, K, Ds), Xs), ( Xs == [] -> true ; ( nb_current('$cpp_decls_seen', Ys), is_list(Ys) -> true ; Ys = [] ), append(Xs, Ys, Zs), nb_setval('$cpp_decls_seen', Zs) ) ; true ).
@@ -1109,7 +1110,7 @@ cpp_class_fault_(_, C, _, Ms, Lc, W, Nt) :- member(ctor(Lc, _, _, Inits, _), Ms)
 cpp_class_fault_(_, C, _, Ms, Lm, W, Nt) :- cpp_static_member_init(Ms, T, N, Lm), \+ cpp_static_dep_said(C, N, T), catch(cpp_in_class(C, cpp_type(T, T1)), _, fail), cpp_in_class(C, cpp_static_init_word(T1, T, Lm, W, Nt)), catch(cpp_static_written(N, Lm), _, fail).   % (1.6.214, below)
 cpp_class_fault_(_, C, Bs, Ms, Lm, W, Nt) :- member(method(Lm, Sp, R, M, Ps, V, _), Ms), atom(M), \+ memberchk(static, Sp), cpp_override_result(C, Bs, M, Sp, Ps, V, R, W, Nt).
 cpp_class_fault_(L, _, Bs, _, L, said(['base class \'', S, '\' specified more than once as a direct base class']), none) :- append(_, [base(_, B)|R], Bs), atom(B), memberchk(base(_, B), R), !, ( catch(dr_class_spelled(B, S), _, fail) -> true ; S = B ).
-cpp_class_fault_(_, C, _, Ms, Lm, W, none) :- member(method(Lm, Sp, _, M, Ps, _, _), Ms), is_list(Ps), ( M = operator(Op), atom(Op), \+ memberchk(static, Sp), \+ memberchk(explicit_this(_, _), Sp) -> length(Ps, N0), N1 is N0 + 1, cpp_operator_count(Op, N1, Ws), W = said(Ws) ; cpp_default_missing(Ps, Ws), W = said(Ws) ; cpp_default_undeclared(Ps, W) ; \+ cpp_class_is_inst(C), cpp_default_misfit(C, [], Ps, Lm, W) ).
+cpp_class_fault_(_, C, _, Ms, Lm, W, none) :- member(method(Lm, Sp, _, M, Ps, _, _), Ms), is_list(Ps), ( M = operator(Op), atom(Op), \+ memberchk(static, Sp), \+ memberchk(explicit_this(_, _), Sp) -> length(Ps, N0), ( memberchk(param(this(_), _), Ps) -> N1 = N0 ; N1 is N0 + 1 ), cpp_operator_count(Op, N1, Ws), W = said(Ws) ; cpp_default_missing(Ps, Ws), W = said(Ws) ; cpp_default_undeclared(Ps, W) ; \+ cpp_class_is_inst(C), cpp_default_misfit(C, [], Ps, Lm, W) ).
 cpp_class_fault_(_, C, _, Ms, Lm, W, none) :- member(ctor(Lm, _, Ps, _, _), Ms), is_list(Ps), ( cpp_default_missing(Ps, Ws), W = said(Ws) ; cpp_default_undeclared(Ps, W) ; \+ cpp_class_is_inst(C), cpp_default_misfit(C, [], Ps, Lm, W) ).
 cpp_class_fault_(L, C, _, Ms, ML, W, none) :- \+ catch('$cpp_inst'(C, inst(_, _)), _, fail), member(member(T0, N, _), Ms), atom(N), catch(cpp_static_type(T0, T1), _, fail), member(default_init(N, E), Ms), ( memberchk(dmi_line(N, ML0), Ms), integer(ML0) -> ML = ML0 ; ML = L ),   % a static data member's initializer in its class (1.6.214, cpp_static_fits/7)
     \+ ( cpp_rc_free_names(E, Ns, []), member(X, Ns), \+ cpp_rc_known(X), \+ catch(cpp_has_member(C, X), _, fail) ), atomic_list_concat([C, '.', N], Name),
@@ -1149,7 +1150,11 @@ cpp_method_spec_fault(Bs, _, M, _, overrides_final(M)) :- member(base(_, B0), Bs
 %% A STATIC DATA MEMBER'S INITIALIZER IN ITS CLASS (1.6.214; [class.static.data]/4, clang's Sema::AddInitializerToDecl): one that is not const `must be initialized out of line',
 %% a const floating one needs constexpr, with a note, and so does a const one of another literal type, and one of no literal type is initialized out of line; an inline and a
 %% constexpr one are right. A class template's at its definition where its type depends on nothing, else in each instance
-cpp_static_member_init(Ms, T, N, Lm) :- member(member(T, N, _), Ms), atom(N), cpp_static_quals(T, Q), memberchk(static, Q), \+ memberchk(constexpr, Q), \+ memberchk(inline, Q), memberchk(default_init(N, _), Ms), memberchk(dmi_line(N, Lm), Ms), integer(Lm).
+cpp_static_member_init(Ms, T, N, Lm) :- member(member(T0, N, _), Ms), atom(N), cpp_static_quals(T0, Q), memberchk(static, Q), \+ memberchk(constexpr, Q), \+ memberchk(inline, Q), memberchk(default_init(N, E), Ms), memberchk(dmi_line(N, Lm), Ms), integer(Lm), cpp_static_deduced(T0, E, T).
+%% ... `static const auto u = 7u;' by the type that its initializer gives, one that the read does not tell unasked (1.6.214)
+cpp_static_deduced(T, _, T) :- \+ ck_sub_term(auto, T), !.
+cpp_static_deduced(base(Q, [auto]), E, T) :- catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, R), _, fail),
+    ( R = base(_, S) -> T = base(Q, S) ; R = ptr(_, base(QP, S)), subtract(Q, [static], Q1), T = ptr(Q1, base([static|QP], S)) ).
 cpp_static_quals(base(Q, _), Q) :- !, is_list(Q).
 cpp_static_quals(T, Q) :- ( T = ptr(_, X) ; T = arr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), !, cpp_static_quals(X, Q).
 cpp_static_init_word(T, _, _, fault(['non-const static data member must be initialized out of line']), none) :- \+ cpp_static_const(T), !.
