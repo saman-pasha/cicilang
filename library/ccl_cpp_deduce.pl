@@ -576,6 +576,7 @@ cpp_constraints_hold(N, TPs, B) :- ( memberchk(requires(_), TPs) -> cpp_isolated
 cpp_constraints_hold_([], _, _).
 cpp_constraints_hold_([requires(R)|TPs], N, B) :- !, cpp_subst(R, B, R1), ( cpp_satisfied(R1) -> true ; cpp_refuse(0, constraint_not_satisfied(N)) ), cpp_constraints_hold_(TPs, N, B).
 cpp_constraints_hold_([_|TPs], N, B) :- cpp_constraints_hold_(TPs, N, B).
+cpp_bind_explicit(TPs, As0, _) :- As0 \== [], nb_getval('$cpp_in_lib', no), catch(cpp_explicit_misfits(TPs, As0, kind(_), P), _, fail), !, cpp_refuse(0, kind_mismatch(P)).   % a member template's written arguments too (1.6.214)
 cpp_bind_explicit(TPs, As0, B) :- cpp_targ_sets(TPs, As0, As), cpp_bind_explicit_(TPs, As, B).
 cpp_bind_explicit_([], _, []) :- !.
 cpp_bind_explicit_(_, [], []) :- !.

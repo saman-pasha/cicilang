@@ -1,0 +1,1 @@
+sameref_bad4.cpp:7: error: owner leaked: 's.a' in return(member(id(s),k)) (function main)

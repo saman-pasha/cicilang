@@ -2082,7 +2082,7 @@ dr_syn_side([e(_)|_], V, tok(id, _, _), _, _, L, ['missing '','' between enumera
 dr_syn_side([e(_)|_], V, T, _, Cl, L, ['expected ''}'' or '',''']) :- \+ dr_syn_angle(V), T = tok(K, X, L), K \== id, ( dr_syn_value(T) ; K == p, memberchk(X, [';', ')', ']', '{']) ; K == kw, \+ ( Cl == closed(grp), \+ dr_lex_spec_word(X) ) ), !.   % an enumerator's value before a literal, `A = 1 2' (1.6.191), a bracket, a `;' or a keyword, `A = 1 ;', `A = 1 int' (1.6.199): at that token's line, as clang
 dr_syn_side([i(_)|St], V, tok(kw, W, L), _, _, L, ['expected ''}''']) :- memberchk(b, St), dr_syn_value(V), dr_syn_stmt_word(W), !.   % a list that a statement's word cuts, `int a[] = {1, 2' and `return' on the next line (1.6.214)
 dr_syn_side([r(_)|_], V, tok(p, C, _), H, _, L, ['expected '';'' at end of declaration list']) :- memberchk(C, [')', ']']), H \== [], V = tok(_, _, L), !.   % a bracket that nothing opens (1.6.214)
-dr_syn_side([s(lam)|_], tok(id, _, _), T, _, _, L, ['expected '','' or '']'' in lambda capture list']) :- ccl_lang(cpp), T = tok(K, V, L), ( K \== p -> true ; memberchk(V, ['&', '(', ')', '{', '}', ';']) ), !.
+dr_syn_side([s(lam)|_], tok(id, _, _), T, _, _, L, ['expected '','' or '']'' in lambda capture list']) :- ccl_lang(cpp), T = tok(K, V, L), ( K \== p -> true ; memberchk(V, ['&', ')', '}', ';']) ), !.
 dr_syn_side([r(_)|_], V, T, H, _, L, ['expected '';'' at end of declaration list']) :- H \== [], \+ ( T = tok(p, '}', _), \+ ccl_lang(cpp) ), dr_syn_next_statement(V, T, H), V = tok(_, _, L), !.   % C takes a last member with no `;' (the reader's ccl_member_end//0)
 dr_syn_side([b|_], tok(p, ')', L), T, H, closed(other), L, ['expected '';'' after expression']) :- H = [tok(id, W, _)|_], W \== defer, \+ dr_syn_type_name(W), T = tok(K, Wt, _), ( K == kw -> memberchk(Wt, [return, if, while, for, do, switch, break, continue, goto]) ; dr_syn_no_operator(T) ), !.   % `fi (i) return 2;' too (1.6.214)
 dr_syn_side([b|_], V, T, H, _, L, Ps) :- ( H == [] -> true ; H = [tok(kw, Ew, _)|_], memberchk(Ew, [else, do]) ), dr_syn_first_pair(V, T, Ps), V = tok(_, _, L), !.   % a block's statement that a name and a literal begin, `x 2;' (1.6.101)
@@ -2261,6 +2261,7 @@ dr_syn_brace_kind(s(tok(p, '=', _), _, _), _, _, i) :- !.
 dr_syn_brace_kind(s(tok(p, P, _), _, _), [i(_)|_], _, i) :- memberchk(P, [',', '{']), !.
 dr_syn_brace_kind(s(tok(p, '{', _), _, _), [u(_)|_], _, u) :- !.   % after `{' an unsure list's brace stays unsure: a body's block or a list's list
 dr_syn_brace_kind(s(tok(p, ',', _), _, _), [u(_)|_], _, i) :- !.   % after `,' in an unsure list a brace is surely a list's
+dr_syn_brace_kind(s(tok(p, ':', _), _, _), [p(F)|_], _, i) :- memberchk(F, [for, for2]), !.   % a range-for's list, `for (auto v : { 1 2 })' (1.6.214)
 dr_syn_brace_kind(s(tok(p, '(', _), _, _), [p(grp)|_], _, b) :- ccl_lang(cpp), !.   % a GNU statement expression's braces, `({ ... })' (1.6.93)
 dr_syn_brace_kind(s(tok(p, ')', _), closed(K), _), St, _, i) :- memberchk(K, [other, grp]), \+ ccl_lang(cpp), St \== [], !.
 dr_syn_brace_kind(s(tok(p, ')', _), closed(grp), _), [], _, i) :- \+ ccl_lang(cpp), !.   % a compound literal's list at file scope, after a group (1.6.92)
@@ -2493,7 +2494,9 @@ dr_syn_depth(_, D, D).
 dr_syn_enum_fault(Ts, N, L) :- append(Pre, [tok(kw, enum, _)|R0], Ts), \+ ( member(tok(p, P, _), Pre), memberchk(P, [';', '{', '}']) ), !,
     dr_syn_enum_body(R0, B), dr_syn_enumerators(B, 0, [], L), integer(L), ( integer(N) -> L =< N ; true ).
 dr_syn_enum_body([tok(p, '{', _)|B], B) :- !.
-dr_syn_enum_body([tok(id, _, _), tok(p, '{', _)|B], B).
+dr_syn_enum_body([tok(id, _, _), tok(p, '{', _)|B], B) :- !.
+dr_syn_enum_body([tok(id, _, _), tok(p, ':', L)|R], B) :- !, dr_syn_enum_body([tok(p, ':', L)|R], B).
+dr_syn_enum_body([tok(p, ':', _)|R], B) :- append(T, [tok(p, '{', _)|B], R), \+ ( member(tok(p, P, _), T), memberchk(P, [';', '{', '}']) ), !.   % one of a written type (1.6.214)
 dr_syn_enumerators([tok(id, E, _), tok(p, '=', _)|R], Nx0, So, L) :- !, dr_syn_enum_value(R, 0, [], V, Rest), V \== [],
     catch(phrase(ccl_cond_expr(X), V), _, fail), !,
     (   catch(once(ccl_const_eval_in(X, So, Val)), _, fail) -> ccl_w_add(Val, 1, Nx), Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, Nx, [E-Val|So], L)
@@ -3448,6 +3451,11 @@ dr_value_text(overload_unresolved, ['reference to overloaded function could not 
 dr_value_text(no_matching_member(M), ['no matching member function for call to ''', S, '''']) :- dr_short_name(M, S).
 dr_value_text(auto_no_init(N, S), ['declaration of variable ''', N, ''' with deduced type ''', S, ''' requires an initializer']).   % C++: an `auto' with no initializer (1.6.73)
 dr_value_text(auto_own_init(N, S), ['variable ''', N, ''' declared with deduced type ''', S, ''' cannot appear in its own initializer']).
+%% ... an `auto' of a list that deduces nothing, a `decltype(auto)', and a range-for's (1.6.214)
+dr_value_text(auto_of_list(N, T), ['cannot deduce actual type for variable ''', N, ''' with type ''', T, ''' from initializer list']).
+dr_value_text(dauto_of_list, ['cannot deduce ''decltype(auto)'' from initializer list']).
+dr_value_text(empty_fold(Op), ['unary fold expression has empty expansion for operator ''', Op, ''' with no fallback value']).
+dr_value_text(void_range, ['cannot use type ''void'' as a range']).
 dr_value_text(il_conflict(A, B), ['deduced conflicting types (''', A, ''' vs ''', B, ''') for initializer list element type']).
 dr_value_text(auto_member(K), ['''auto'' not allowed in non-static ', K, ' member']).
 dr_value_text(no_matching_object_call(S), ['no matching function for call to object of type ''', S, '''']).   % an object's operator() that takes not the arguments (1.6.56)
@@ -3576,6 +3584,7 @@ dr_kind(borrow_stored, 'a borrow stored where it cannot be followed:') :- !.
 dr_kind(result_untied, 'a borrow of an own array returned with no tie on the result -- tie the result to the array:') :- !.   % (0.307)
 dr_kind(slot_untied, 'a borrow of an own pointer of static storage returned with no tie on the result -- tie the result to the pointer:') :- !.   % (1.6.126)
 dr_kind(slot_not_moved, 'an own pointer of static storage given to an owner with no move, which holds it still -- write move() around it, which empties it:') :- !.
+dr_kind(field_left_freed, 'an own field behind a pointer handed to a function that leaves it freed -- the function leaves a null or new memory in it:') :- !.
 dr_kind(slot_left_freed, 'an own pointer of static storage handed to a function that leaves it freed -- the function leaves a null or new memory in it:') :- !.
 dr_kind(elem_not_moved, 'an own array''s element given to an owner with no move, which its array holds still -- write move() around it, which empties its slot:') :- !.   % (0.307)
 dr_kind(borrow_consumed, 'a borrow consumed:') :- !.
