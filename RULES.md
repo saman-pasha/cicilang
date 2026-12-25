@@ -29313,6 +29313,98 @@ in the first topic (The ccllib gate).
   built. Fixtures `J/elabkey1.cpp`, `J/caseptr1.c`. (1.6.214)
 - A POINTER RETURNED AS A TRUTH VALUE IS NO BORROW (1.6.214; the safe part's `ck_truth_of/2`): `_Bool f(void) { int k; int *p = &k;
   return p; }` was `a borrow returned past its owner`. Fixture `J/retbool1.c`. (1.6.214)
+- EVERY FAULT OF A TEMPLATE'S OWN TEXT THAT DEPENDS ON NO PARAMETER IS SAID, ONCE, WHERE THE TEXT STANDS ([temp.res.general]/6;
+  clang++ checks a template's definition): the first alone was, and an instance said the others at its own place or none did. The
+  part of the statement that is refused is made one that depends, `__tdef_d`, and the text is asked again without it
+  (`cpp_tdef_each/3`, `cpp_tdef_cut/3`); the lowering's part does the same over the lowered text (`ir_tdef_runs/3`), and an
+  instance's word that the text has said is dropped (`ir_tdef_twice/3`). `cpp_tdef_sure/1` tells which errors are the text's own:
+  each with clang's words but an incomplete type's, an access's where the file befriends a template, a capture's and a
+  name's that something else of the file declares, an enumerator of the text's own enumeration among them (`'$cpp_tdef_ens'`).
+  Fixtures `J/tmpltext1.cpp`, `J/tmpltext2.cpp`; `E/lrefword3.cpp`, `J/access2.cpp`. (1.6.214)
+- A STRING LITERAL FOR A POINTER TO WHAT IS NOT CONST IS C++'S DEFAULT WORD, `ISO C++11 does not allow conversion from string
+  literal to 'char *'` [-Wwritable-strings], at each site (`ir_writable_lit/3`; [conv.qual], [diff.cpp11]), and a candidate that
+  wants one is worse than any other (`cpp_pick_unwritable/3`): `f("a", 1)` over `f(char *, int)` and `f(const char *, long)`
+  called the first. Fixtures `J/writable1.cpp`, `J/recokept1.cpp`. (1.6.214)
+- A MEMBER OF A CLASS'S VALUE IS NO PLACE ([expr.ref]/6, [expr.assign]/1), nor an element of its array: `fr(1).a = 2`, `S().a++`
+  and `&fr(1).a` are clang++'s words (`cpp_no_place/1`, `cpp_value_object/1`); each wrote into the temporary. `&k.f` of a member
+  function is `cannot create a non-constant pointer to member function`. Fixture `J/prvalplace1.cpp`. (1.6.214)
+- A CLASS'S VALUE FOR A REFERENCE TO A SCALAR, `const int &r = s;`, is `no viable conversion` where the class has no conversion to
+  one (`cpp_cref_apart/3`, `cpp_cref_words/3`); it bound a temporary of nothing. Fixture `J/crefclass1.cpp`. (1.6.214)
+- A POINTER TO A MEMBER AND ANOTHER TYPE, another member's type or a class that is no base ([conv.mem]) misfit
+  (`cpp_memptr_misfit/4`), with clang++'s `different classes ('A' vs 'B')`; the object of `.*` and `->*` is of the member's class
+  or derived from it (`cpp_memptr_left/3`; [expr.mptr.oper]/2). Each built. Fixture `J/memptrfit1.cpp`. (1.6.214)
+- WHAT A POINTER TO VOID POINTS TO IS NO PLACE AND NO ELEMENT in C++ (`cpp_void_place/3`; [expr.unary.op]/1, [expr.sub]/1): `*v =
+  1` and `++*v` have both of clang++'s errors, `v[0] = 2` its one; the last built. A string literal's characters are read-only
+  there. Fixture `J/voidplace1.cpp`. (1.6.214)
+- A NAME IN AN UNEVALUATED OPERAND OF A LAMBDA NEEDS NO CAPTURE, `noexcept(k)`, `alignof` and `sizeof` alike (`cpp_uncap_use/6`;
+  [expr.prim.lambda.capture]/7); a valid program was refused. A function defined in a lambda's body is `function definition is not
+  allowed here` (`dr_fd_nonblock/1`). Fixtures `J/lamfndef1.cpp`, `J/recokept1.cpp`. (1.6.214)
+- AN OBJECT THAT NOTHING INITIALIZES AND MUST BE IS OF ITS TYPE STILL after its word -- a const one, a reference, one of a class
+  whose default constructor is deleted, private or none --, in a block and at file scope (`cpp_rc_uninit/1`,
+  `cpp_rc_plain_decl/5`, `cpp_rc_bare_obj/3`, `cpp_rc_zeroed/4`), so that its uses have their own words. Fixture `J/uninit2.cpp`.
+  (1.6.214)
+- AN OVERLOADED COMPARISON WHOSE VALUE IS THROWN AWAY has the built-in's word (`cpp_unused_op/2`; clang's
+  DiagnoseUnusedComparison), and one DEFAULTED BEFORE C++20 is `defaulted comparison operators are a C++20 extension`, a
+  relational one `only special member functions may be defaulted` (`ccl_cmp_dflt/4`; [class.compare.default]). Fixtures
+  `J/unusedop1.cpp`, `J/dfltcmp1.cpp`. (1.6.214)
+- A SCALAR CAST TO A CLASS THAT NOTHING MAKES OF IT is `no matching conversion for C-style cast` with the constructors' notes
+  (`cpp_cast_value_words/5`, a member's and a capture's by `cpp_cast_named_check/5`), and from C++20 an aggregate's value is its first member's, by `(S)n`, `static_cast<S>(n)` and `S(n)`
+  (`cpp_paren_agg/3`; [dcl.init.general]/16.6.2.2), a valid program that was refused. `new int(nullptr)` and `new int("a")` are
+  `cannot initialize a new value`. Fixtures `J/castagg1.cpp`, `J/castcls1.cpp`, `J/unusedop1.cpp`. (1.6.214)
+- A SIZE'S TYPE IS CLANG'S `__size_t` AND A DISTANCE'S `__ptrdiff_t` in every word (`ir_src_sized/2`, `ir_sized_text/2`; its
+  PredefinedSugarType), through an operator that gives the operand's type, `sizeof(int) + 1`. A DISTANCE FOR A POINTER, `int *x =
+  p - q;`, was built in C++ where both operands' types are sure (`cpp_ptr_sum_guess/1`), and so was `p == sizeof(int)`
+  (`cpp_sure_operand/1`). Fixtures `J/pastunary1.c`, `J/pastunary1.cpp`. (1.6.214)
+- A POSTFIX OPERATOR AFTER A UNARY EXPRESSION THAT TAKES NONE IS READ ALL THE SAME, with clang's `expression cannot be followed by
+  a postfix '->' operator; add parentheses` (`ccl_past_unary//3`; its ParseCastExpression): `new S->g()`, `sizeof(int)++`,
+  `noexcept(n)(3)`. C's `++(int)n` is read too (`ccl_stepped//1`), and its string literal is an array that is not assignable
+  (`ir_str_target/2`). Fixtures `J/pastunary1.c`, `J/pastunary1.cpp`. (1.6.214)
+- THE SIZE AND THE ALIGNMENT OF WHAT HAS NONE ARE SAID WHERE THEY ARE READ (C17 6.5.3.4/1, [expr.sizeof]/1, [expr.alignof]/1): a
+  bit-field's, `invalid application of 'sizeof' to bit-field` (`ccl_bf_operand/4`; in C++ an assignment, a step before, a comma
+  and a conditional of one too, in C `typeof`'s), an array's of no bound, C's record's that is declared only and C++'s void's and
+  a function type's (`ccl_sized_ok/4`), and a C++ member's bound over its own class's size (`ccl_own_bounds/1`). They were built
+  in a file's initializer, a bound, a case and an enumerator, a bit-field's everywhere. Fixtures `J/sizefault1.c`,
+  `J/sizefault1.cpp`. (1.6.214)
+- A SWITCH'S JUMP PAST A VARIABLY MODIFIED TYPE, `switch (n) { case 1: ; int a[n]; case 2: ; }`, is clang's `cannot jump from
+  switch statement to this case label` with the note of each object it passes (`ck_gs_vms/4`; C17 6.8.4.2/2), in C and in C++; it
+  was built, the array's room never made. A goto into one is the lowering's (`goto_into_vla`). Fixtures `J/vlajump1.c`,
+  `J/vlajump1.cpp`. (1.6.214)
+- C'S COMPOUND ASSIGNMENT AND STEP ASK THE OPERANDS BEFORE THE PLACE'S CONST (`ir_c_placed/1`, `ir_c_unconst/1`; clang's
+  CreateBuiltinBinOp): `s += 1` over a record with a const member is `invalid operands to binary expression`. Fixture
+  `J/recstep1.c`. (1.6.214)
+- C++'S RANGE-BASED FOR IN C, `for (int x : arr)`, loses nothing after its two words: the head is one of no condition
+  (`ccl_rc_at/4`; clang's ParseForStatement). A function whose result is a record defined in a block is `function definition is
+  not allowed here` (`dr_fd_head/2`). Fixtures `J/rangeforc1.c`, `J/blkfnrec1.c`. (1.6.214)
+- A GROUP WHOSE OPERAND NAMES NOTHING WANTS ITS BRACKET BY WHAT IS LEFT OF IT (clang's ParseRHSOfBinaryExpression): an operator
+  whose right operand is refused is its left one, so that `(x + zz;` is `expected ')'` too and `(zz;`, `(x + zz + 1;` are not; a
+  call's arguments leave the call its value (`ccl_rc_lhs_kept/2`, `ccl_rc_uncall/2`). Fixtures `J/groupval1.c`, `D/stopname2.cpp`.
+  (1.6.214)
+- A DECLARATOR THAT NO `;` ENDS BEFORE THE NEXT DECLARATION is `expected ';' after top level declarator` or `at end of
+  declaration` where a bound's bracket, an initializer's brace, an attribute's, asm's or a pointer to a function's parentheses end
+  it (`dr_syn_declared_end/2`; clang's ParseDeclGroup): `int g[2]` before `int h;` was a syntax error of no word, and all after it
+  lost. A typedef with none makes no type of the next declarations' names (`dr_lex_tdecl/5`). Fixtures `J/semitop1.c`,
+  `J/semitop1.cpp`. (1.6.214)
+- A FILE'S DECLARATION WHOSE TYPE IS FOLLOWED BY WHAT BEGINS NO DECLARATOR, `T 3;`, `T = 3;`, `struct S !x;`, `T ();`, is
+  `expected identifier or '('`, C++'s `expected unqualified-id` (`dr_syn_no_declarator/2`; clang's ParseDirectDeclarator).
+  Fixtures `J/nodeclr1.c`, `J/nodeclr1.cpp`. (1.6.214)
+- A DECLARATION THAT A TYPE'S NAME BEGINS IS A STATEMENT'S PART TOO ([stmt.pre]/1): `if (n) T x;`, `for (;;) S s{1};`, `while
+  (n--) U u = n;` in a template and `if (n) decltype(n) d;` were `could not read this item` (`ccl_sub_id_ahead//0`), valid
+  programs refused. Fixture `J/subdecl1.cpp`. (1.6.214)
+- A TYPE'S WORD WHERE AN OPERAND IS WANTED is clang's `expected expression`, at each place that wants one -- after an operator,
+  in an initializer, an argument, a condition, a return -- and C++'s `expected '(' for function-style cast or type construction`
+  where the type may begin a cast (`dr_syn_wants_operand/4`, `dr_syn_past_type/2`; clang's ParseCastExpression): `n = int;`,
+  `f(int)`, `return int;` were syntax errors of no word. Fixtures `J/typeoperand1.c`, `J/typeoperand1.cpp`, `J/typeoperand2.c`,
+  `J/typeoperand2.cpp`. (1.6.214)
+- A WRITE THROUGH A POINTER OR A REFERENCE TO CONST THAT IS A MEMBER OR A CAPTURE is refused as a local's is ([dcl.type.cv]/4;
+  `cpp_through_const/2`, `cpp_through_named/3`): `*p = 1` in a member function over `const int *p;` and `r = 1` over `const int
+  &r;` were built and wrote the const object. A captured array of const objects too. What stays: the pointer itself assigned, a
+  pointer that is const over an int that is not. Fixtures `J/ptrconst1.cpp`, `J/ptrconst2.cpp`. (1.6.214)
+- A FOR'S HEADER THAT ITS BLOCK CUTS, `for (int i = 0; i < 3 {`, `for (;; {`, `for (int i = 0 {`, and C's `if (f(p) {` have
+  clang's words, and the for's own variable is declared for what follows (`dr_syn_cond_end/4`, `ccl_rc_in_for/2`,
+  `ccl_rc_declared_in/2`; clang's ParseForStatement). Fixtures `J/forcut1.c`, `J/forcut1.cpp`. (1.6.214)
+- THE SAFE PART'S WORD STANDS BESIDE CLANG'S IN A FUNCTION THAT HAS AN ERROR ONLY WHERE THE STATEMENT IT NAMES HAS NONE
+  (`ir_rc_safe_out/2`, `ir_rc_ungrouped/2`): new memory given to a name that is refused is not leaked by the program. A pointer
+  that a parameter initializes in a template's text depends (`cpp_tdef_vars/3`). Fixture `J/safebeside1.cpp`. (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;
   [temp.expl.spec]/12; `cpp_fspec_others/5`): over `two(T)` and a later `two(T *)`, each with a `template <> int two(int *)`,
   `two(p)` ran the first template's specialization, a wrong value with no word. Fixture `J/specorder2.cpp`. (1.6.214)

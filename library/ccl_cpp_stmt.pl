@@ -243,7 +243,7 @@ cpp_stmt_(Ctx, expr(L, '$value'(E)), expr(L, E1)) :- !, cpp_expr(Ctx, E, E1).   
 cpp_stmt_(Ctx, return(L, E), S) :- nb_current('$cpp_ret', base([noresult], _)), !, cpp_stmt(Ctx, expr(L, cast(base([], [void]), E)), S).   % ... of a function whose result nothing deduces: its value alone is walked, whose names have the word (1.6.214, cpp_rc_no_result/1)
 cpp_stmt_(Ctx, S, _) :- ( S = if(L, C, _, _) ; S = while(L, C, _) ; S = switch(L, C, _) ), nonvar(C), C = id(N), atom(N), \+ cpp_local(N), nb_getval('$cpp_in_lib', no), cpp_type_lead(Ctx, comma(C, C), W), !, cpp_refuse(L, fault([W])).   % ... a condition of it alone, `if (S)' (1.6.214)
 cpp_stmt_(Ctx, expr(L, E), _) :- nb_getval('$cpp_in_lib', no), cpp_type_lead(Ctx, E, W), !, cpp_refuse(L, fault([W])).   % `S.a = 1;', `T + 1;' of a type's name (1.6.214, cpp_type_lead/3)
-cpp_stmt_(Ctx, expr(L, E), expr(L, E3)) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E2), cpp_thrown_away(E, E0, E2, E1), cpp_discard(E1, E3).
+cpp_stmt_(Ctx, expr(L, E), expr(L, E3)) :- !, cpp_expr(Ctx, E, E0), cpp_unused_op(E, E0), cpp_dropped(E0, E2), cpp_thrown_away(E, E0, E2, E1), cpp_discard(E1, E3).
 %% (cpp_dropped/2: A CLASS'S VALUE THAT IS THROWN AWAY IS DESTROYED, 1.6.196; [class.temporary]/2, /4, [expr.context]/2)
 cpp_stmt_(Ctx, gnu_asm(L, ext(Qs, T, Os, Is, Cs, Ls)), gnu_asm(L, ext(Qs, T, Os1, Is1, Cs, Ls))) :- !, cpp_asm_ops(Ctx, Os, Os1), cpp_asm_ops(Ctx, Is, Is1).   % GNU's asm statement (0.215): its operands desugared
 cpp_stmt_(Ctx, assume(L, E), assume(L, E1)) :- !, cpp_expr(Ctx, E, E1).                       % C++23's [[assume(e)]]
@@ -469,6 +469,8 @@ cpp_stmt_(Ctx, static_assert(L, E, M), static_assert(L, E, M)) :- !, cpp_static_
 cpp_stmt_(_, S, S).
 %% ... a label over a scoped enumeration is of its type, and a scoped enumerator labels no other ([stmt.switch]/2, [expr.const]/10; 1.6.214)
 cpp_case_type_check(L, E) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_switch_t', K-T), ( cpp_scoped_enum_typed(E, S) -> ( K == scoped -> S \== T ; true ) ; K == scoped, cpp_arm_text(E, S) ) -> cpp_refuse(L, not_implicitly(S, T)) ; true ).
+%% A COMPARISON OF CLASSES THROWN AWAY, `k == j;' through an `operator==' (1.6.214; clang's DiagnoseUnusedComparison of a CXXOperatorCallExpr): the built-in's word, which a call had not
+cpp_unused_op(E, E0) :- ( nb_getval('$cpp_in_lib', no), E = bin(Op, A, _), ( E0 = call(F, _) ; E0 = not(call(F, _)) ), ir_cmp_word(Op, K), F = id(N), atom(N), catch(ccl_declared(N, fn(R, _, _)), _, fail), \+ R = ref(_, _), \+ ccl_void_typed(R), ir_cmp_note(K, A, Nt) -> cpp_warn(unused_cmp(K, Nt)) ; true ).
 %% THE WORD OF A CAST THAT IS THROWN AWAY WHERE THE DESUGARING LEAVES NONE (1.6.196; clang's Expr::isUnusedResultAWarning, which asks a cast that
 %% calls a constructor for the constructor's attribute alone): `std::move(x);' and `std::forward<T>(x);', which are written as a cast, have their function's
 %% word, `ignoring return value of function declared with 'nodiscard' attribute'; `static_cast<C>(v);' of a class, a C-style cast of a class's prvalue
@@ -1554,7 +1556,7 @@ cpp_vexing(L, Sto, Vs) :- nb_current('$cpp_in_lib', no), \+ memberchk(Sto, [exte
     forall(( member(var(N, fn(RT, _, _), none), Vs), atom(N) ), ( cpp_vexing_one(L, N, RT, Ts) -> true ; true )).
 %% ... AND ONE WHOSE PARENTHESES HOLD NAMES ALONE THAT NOTHING DECLARES (clang's isCXXFunctionDeclarator takes each for a type): `std::string s(nme);' is `unknown type name 'nme'', with the
 %% warning, and s an object of no word; it was `use of undeclared identifier 'nme''. Asked where the build goes on after an error alone: such a name is an error by every reading
-cpp_vexing_names(L, Sto, Vs) :- cpp_rc_on, \+ memberchk(Sto, [extern, typedef]), member(var(N, _, ctor(As)), Vs), atom(N), As = [_|_], \+ ( member(A, As), \+ ( A = id(Q), atom(Q), \+ cpp_rc_known(Q), \+ ( nb_getval('$cpp_poison', Ps), memberchk(Q, Ps) ) ) ),
+cpp_vexing_names(L, Sto, Vs) :- cpp_rc_on, \+ memberchk(Sto, [extern, typedef]), member(var(N, _, ctor(As)), Vs), atom(N), As = [_|_], \+ ( member(A, As), \+ ( A = id(Q), atom(Q), \+ memberchk(var(Q, _, _), Vs), \+ cpp_rc_known(Q), \+ ( nb_getval('$cpp_poison', Ps), memberchk(Q, Ps) ) ) ),
     nb_current('$ccl_src_file', F), catch(dr_file_tokens(F, Ts), _, fail), integer(L), As = [id(Q1)|_], once(( append(_, [tok(id, N, L1), tok(p, O, L2)|Rs], Ts), integer(L1), L1 >= L )), O == '(', Rs = [tok(id, Q1, _)|_], !,
     findall(L3-unknown_type(Qn), ( member(id(Qn), As), memberchk(tok(id, Qn, L3), Rs) ), Fs), cpp_refuse(L, vexing(L2, Fs)).
 cpp_vexing_names(_, _, _).
@@ -2156,7 +2158,7 @@ cpp_return_ref_check(Ret, E) :-
     ->  (   catch(ccl_resolve_type(Ret, ref(_, X0)), _, fail), \+ cpp_type_const(X0), catch(ir_type_aka(X0, RS), _, fail), catch(( ccl_unref(T, T1), ir_type_aka(T1, AS) ), _, fail)
         ->  cpp_refuse_prog(ref_temp_bind('non-const', RS, AS))
         ;   true )
-    ;   cpp_ref_init_check(Ret, E) ).
+    ;   catch(cpp_ref_init_check(Ret, E), error(not_lowered(cpp_no_conversion(initializing, CA, CB)), CW), throw(error(not_lowered(cpp_no_conversion(returning, CA, CB)), CW))) ).
 %% an object of automatic storage, or an rvalue reference, named: its declared type is the frame's, since an expression's type
 %% shows no reference
 cpp_return_movable(paren(E), T) :- !, cpp_return_movable(E, T).
