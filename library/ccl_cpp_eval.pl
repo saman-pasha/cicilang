@@ -47,7 +47,6 @@ cpp_const_fold(bin(Op, A, B), V) :- memberchk(Op, ['&&', '||']), cpp_float_truth
 cpp_const_fold(cond(C, A, B), V) :- cpp_float_typed(C), cpp_eval_reduce(not(C), [], int(N)), integer(N), !, ( N =:= 0 -> cpp_const_value(A, V) ; cpp_const_value(B, V) ).   % a conditional's floating condition (1.6.193)
 cpp_const_fold(not(E), V) :- cpp_float_typed(E), cpp_eval_reduce(not(E), [], int(V)), integer(V), !.   % the evaluator's literal itself: a comparison it leaves as it was came back here through cpp_const_value/2, for ever
 cpp_const_fold(stmt_expr(B), V) :- cpp_eval_reduce(stmt_expr(B), [], R), R \== stmt_expr(B), cpp_eval_value(R, V), cpp_eval_scalar(V), !.   % a statement expression's value, an immediately invoked lambda's (0.257, cpp_init_call/1)
-cpp_const_fold(X, V) :- cpp_ptr_read(X), cpp_eval_reduce(X, [], R), R \== X, cpp_eval_value(R, V), cpp_eval_scalar(V), !.   % what a constexpr pointer points to, a reference's object, two pointers compared (1.6.196, cpp_eval_ptr_const/3)
 %% A PLACE THROUGH A CONSTEXPR POINTER, `*q', `q[2]' AND `p->n' (1.6.196; [expr.const]/5.9): the evaluator's own read of it
 cpp_const_fold(E, V) :- cpp_const_through(E), cpp_eval_reduce(E, [], R), R \== E, cpp_eval_value(R, V), cpp_eval_scalar(V), !.
 %% AN INDEX INTO A CONSTANT ARRAY ([expr.const]): a static member array with an in-class initializer of constants,
@@ -375,7 +374,6 @@ cpp_eval_reduce(int(N), _, int(N)) :- !.
 cpp_eval_reduce('$val'(V), _, '$val'(V)) :- !.
 cpp_eval_reduce(id(G), _, R) :- atom(G), atom_concat('$glob.', N, G), !, cpp_eval_reduce(id(N), [], R).   % `::tab' beside a parameter tab: the object that the reference of the unit's own names, no parameter in sight (1.6.193, cpp_glob_alias/3)
 cpp_eval_reduce(id(N), Env, '$val'(F)) :- atom(N), nb_current('$cpp_flt_seen', yes), \+ memberchk(N-_, Env), cpp_eval_flt_const(N, F), !.   % a constexpr floating object's value (0.258, cpp_note_const/5)
-cpp_eval_reduce(id(N), Env, '$val'(V)) :- atom(N), nb_current('$cpp_ptr_seen', yes), \+ memberchk(N-_, Env), cpp_eval_ptr_const(N, ptr, I), !, cpp_eval_expr(I, [], V).   % a constexpr pointer's value (1.6.196)
 cpp_eval_reduce(id(N), Env, R) :- !, ( cpp_eval_addr(id(N), Env, A), cpp_eval_load(A, V) -> cpp_eval_decay(V, A, R) ; memberchk(N-'$cell'(Id), Env), cpp_ec_get(Id, '$undef'(_, _)) -> fail ; cpp_eval_function(N) -> R = '$val'(fn(N)) ; cpp_eval_unseen_array(N, Env, Id) -> R = '$val'(ptr(cell(Id), [0])) ; R = id(N) ).   % a name: its cell's value, an array DECAYED to a pointer to its first element, one that the evaluation does not see too (1.6.214)
 cpp_eval_reduce(W, _, '$val'(ptr(cell(Id), [0]))) :- ( W = str(Cs0) ; W = u8str(Cs0) ), !, ( member(C, Cs0), C > 127, catch(ccl_type_of(index(W, int(0)), ET), _, fail), ET \== unknown -> cpp_eval_text_units(Cs0, ET, Cs) ; Cs = Cs0 ), append(Cs, [0], L), cpp_ec_new(arr(L), Id), atom_concat('$cpp_ecs:', Id, SK), nb_setval(SK, yes).   % the cell is a literal's: a pointer into it may be a global's constant
 %% ... A WIDE LITERAL is its code units (0.115): `L"true"' and `U"..."' the code points, `u"..."' UTF-16 units
@@ -505,7 +503,7 @@ cpp_eval_reduce(call(id(F), [X]), Env, int(R)) :- ccl_bswap_builtin(F, W, _), W 
 cpp_eval_reduce(bin(Op, A, B), Env, R) :- !, cpp_eval_reduce(A, Env, A1), cpp_eval_reduce(B, Env, B1), cpp_eval_bin(Op, A, A1, B, B1, Env, R).
 cpp_eval_reduce(neg(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ir_fp_neg(X, Y), R = '$val'(flt(K, Y)) ; cpp_eval_leaf(E, E1, Env, E2), ( E1 = int(X1), \+ ccl_cv_small(X1), cpp_eval_past('-', int(0), 0, E, X1, Env, K1) -> cpp_eval_fault(K1) ; R = neg(E2) ) ).   % a floating value's negation (0.258)
 cpp_eval_reduce(bitnot(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), cpp_eval_leaf(E, E1, Env, E2), R = bitnot(E2).   % (1.6.196, cpp_eval_leaf/4)
-cpp_eval_reduce(not(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ( cpp_eval_fzero(X) -> R = int(1) ; R = int(0) ) ; R = not(E1) ).
+cpp_eval_reduce(not(E), Env, R) :- !, cpp_eval_reduce(E, Env, E1), ( cpp_eval_float_term(E1), cpp_eval_fnum(E1, K, X), K \== int -> ( cpp_eval_fzero(X) -> R = int(1) ; R = int(0) ) ; E1 = '$val'(P), ( P = ptr(_, _) ; P = fn(_) ) -> R = int(0) ; R = not(E1) ).   % `!gp' of a pointer that is not null (1.6.219): it was no constant
 cpp_eval_reduce(E, Env, R) :- \+ ( cpp_eval_tried(E), cpp_eval_side_effects(E) ), E =.. [F|Xs], cpp_eval_reduce_list(Xs, Env, Ys), R =.. [F|Ys].   % never again a term whose own clauses above reduced its effect once (0.164)
 %% the replaceable global allocation functions, one object's or an array's, and their deallocation functions ([new.delete])
 cpp_eval_new_fn('_Znwm', single).
@@ -789,7 +787,6 @@ cpp_eval_addr(id(N), Env, A) :- memberchk(N-B, Env), !, ( B = '$cell'(Id) -> A =
 cpp_eval_addr(id(N), _, A) :- nb_current('$cpp_cx_seen', yes), cpp_global_ref(N, A0), !, A = A0.   % a constexpr reference's referent (1.6.196)
 cpp_eval_addr(id(N), _, ptr(cell(Id), [])) :- cpp_global_agg(N, V), ( ccl_locals_hold(N) -> atom_concat('$cpp_lcell:', N, GK), ON = local(N) ; atom_concat('$cpp_gcell:', N, GK), ON = N ),
     ( nb_current(GK, Id0), cpp_ec_get(Id0, V0), V0 == V -> Id = Id0 ; cpp_ec_new(V, Id), nb_setval(GK, Id), atom_concat('$cpp_gcell_of:', Id, OK), nb_setval(OK, ON) ).
-cpp_eval_addr(id(N), _, A) :- cpp_eval_ptr_const(N, ref, I), !, ( I = addr(X) -> true ; X = I ), ( cpp_eval_addr(X, [], A) -> true ; X = id(N1), ( cpp_eval_scalar_cell(N1, [], A) -> true ; atom(N1), cpp_eval_unseen_cell(X, Id), A = ptr(cell(Id), []) ) ).   % a constexpr reference's object (1.6.196), one that the evaluation does not see too (1.6.219): `static_assert(&r == &g);' failed
 cpp_eval_addr(index(P, I), Env, A) :- cpp_eval_expr(I, Env, K), integer(K),
     (   cpp_eval_addr(P, Env, ptr(C, Path)), cpp_eval_shape(ptr(C, Path), arr(_)) -> append(Path, [K], Path1), A = ptr(C, Path1)
     ;   cpp_eval_expr(P, Env, PV), PV = ptr(_, _), cpp_eval_padd(PV, K, A) ).
@@ -995,30 +992,10 @@ cpp_eval_false(V) :- ( V == 0 -> true ; V = flt(_, X), cpp_eval_fzero(X) ).
 %% one that is not constexpr is no value ([expr.const]/4), as clang++ refuses a read of it
 cpp_eval_flt_const(N, F) :- nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, N, Fr), !, ccl_fr_in(Fr, '$cvf'(N), F).
 cpp_eval_flt_const(N, F) :- atom_concat('$cpp_gflt:', N, K), nb_current(K, F).
-%% A CONSTEXPR POINTER AND A CONSTEXPR REFERENCE ARE THEIR INITIALIZERS TO THE EVALUATOR (1.6.196; [expr.const]/5.9 and /11): `constexpr int
-%% z[2][2] = {{1, 2}, {3, 4}}; constexpr const int *p = &z[1][1]; static_assert(*p == 4);' and `constexpr const S &r = t;
-%% static_assert(r.a == 3);' were refused, the names no value. The initializer is evaluated at each use, a cell of the evaluator
-%% being one fold's; a local one's stands in the frame that declares it
-cpp_eval_ptr_const(N, K, I) :- atom(N), nb_current('$cpp_ptr_seen', yes), nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, N, Fr), !, ccl_fr_in(Fr, '$cvp'(N), p(K, I)).
-cpp_eval_ptr_const(N, K, I) :- atom(N), nb_current('$cpp_ptr_seen', yes), atom_concat('$cpp_gptr:', N, G), nb_current(G, p(K, I)).
-%% ... a read through one: `*p', `p->a', a reference's own name, and two pointers compared or subtracted
-cpp_ptr_read(deref(_)).
-cpp_ptr_read(arrow(_, _)).
-cpp_ptr_read(id(N)) :- cpp_eval_ptr_const(N, ref, _).
-cpp_ptr_read(member(id(N), _)) :- cpp_eval_ptr_const(N, ref, _).
-cpp_ptr_read(index(id(N), _)) :- cpp_eval_ptr_const(N, _, _).
-cpp_ptr_read(bin(Op, A, B)) :- memberchk(Op, ['-', '==', '!=', '<', '>', '<=', '>=']), ( cpp_ptr_operand(A) -> ( cpp_null_operand(B) -> true ; cpp_ptr_operand(B) ) ; cpp_null_operand(A), cpp_ptr_operand(B) ).
-cpp_ptr_operand(id(N)) :- cpp_eval_ptr_const(N, ptr, _), !.
-cpp_ptr_operand(addr(_)) :- !.
-cpp_ptr_operand(E) :- ( E = member(_, _) ; E = arrow(_, _) ; E = index(_, _) ; E = deref(_) ), !, catch(( ccl_type_of(E, T), ccl_resolve_type(T, ptr(_, _)) ), _, fail), !.
-cpp_ptr_operand(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), cpp_ptr_operand(A).
-cpp_null_operand(nullptr).
-cpp_null_operand(int(0)).
-%% ... the cell of a constexpr scalar of the file, whose address a constexpr pointer takes: one a name, while its value is there
+%% the cell of a constexpr scalar of the file, whose address a constexpr pointer takes: one a name, while its value is there
 cpp_eval_scalar_cell(N, Env, ptr(cell(Id), [])) :- atom(N), \+ memberchk(N-_, Env), catch(ccl_gdeclared(N, T), _, fail), nb_getval('$ccl_scope', Fs), \+ ccl_frame_with(Fs, N, _), catch(ccl_resolve_type(T, R), _, fail), ccl_is_arith(R), R = base(Q, _), memberchk(const, Q),
     ( cpp_eval_flt_const(N, V) -> true ; ccl_const_eval(id(N), V) ), atom_concat('$cpp_gcell:', N, GK),
     ( nb_current(GK, Id0), cpp_ec_get(Id0, V0), V0 == V -> Id = Id0 ; cpp_ec_new(V, Id), nb_setval(GK, Id) ).
-cpp_eval_ptr_typed(T, K) :- ( cpp_eval_ref_type(T) -> K = ref ; catch(ccl_resolve_type(T, ptr(_, _)), _, fail), K = ptr ).
 cpp_eval_note_flt(T, I, V) :- catch(cpp_eval_float_kind(T, _), _, fail), catch(cpp_eval_expr(I, [], V0), _, fail), catch(cpp_eval_conv_ptr(T, I, [], V0, V), _, fail), V = flt(_, _), !, nb_setval('$cpp_flt_seen', yes).
 cpp_eval_store(P, V, Env, Env) :- cpp_eval_addr(P, Env, A), cpp_eval_store_ptr(A, V).
 cpp_eval_put(0, [_|L], V, [V|L]) :- !.
@@ -1072,7 +1049,7 @@ cpp_eval_switch_run([S|Ss], Env0, Env, R) :- cpp_eval_step, cpp_eval_stmt(S, Env
 cpp_eval_foreach([], _, _, Env, Env, next).
 cpp_eval_foreach([X|Xs], N, S, Env0, Env, R) :- cpp_eval_step, cpp_ec_new(X, Id), cpp_eval_block(S, [N-'$cell'(Id)|Env0], [_|Env2], R1),
     ( R1 = ret(_) -> Env = Env2, R = R1 ; R1 == break -> Env = Env2, R = next ; cpp_eval_foreach(Xs, N, S, Env2, Env, R) ).
-cpp_const_reduce(E, int(V)) :- compound(E), ( E = call(_, _) ; E = index(_, _) ; E = member(_, _) ; E = deref(_) ; E = arrow(_, _) ; E = bin(Op, A, B), cpp_float_cmp(Op, A, B) ; cpp_const_ptrs(E) ; cpp_ptr_read(E) ), cpp_const_fold(E, V), !.
+cpp_const_reduce(E, int(V)) :- compound(E), ( E = call(_, _) ; E = index(_, _) ; E = member(_, _) ; E = deref(_) ; E = arrow(_, _) ; E = bin(Op, A, B), cpp_float_cmp(Op, A, B) ; cpp_const_ptrs(E) ), cpp_const_fold(E, V), !.
 cpp_const_reduce(E, int(V)) :- compound(E), ( E = cast(_, _) ; E = ccast(_, _, _) ; E = not(_) ; cpp_float_truth(E) ), cpp_const_fold(E, V), !.
 %% ... A CALL'S CONDITIONAL BY ITS CONDITION, AND LEFT WHERE THAT DOES NOT FOLD (1.6.214): `b ? gcd(b, a % b) : a' of a template's own values, not known yet, was unfolded to the evaluation's
 %% depth, 512 calls of terms that double, a build with no end

@@ -1810,7 +1810,7 @@ ck_block_static_base(id(N), Is) :- atom(N), ck_block_static_var(N, Is, _).
 ck_block_static_base(member(P, _), Is) :- ck_block_static_base(P, Is).
 ck_block_static_base(index(id(N), _), Is) :- atom(N), ck_block_static_var(N, Is, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail).
 ck_block_static_base(index(P, _), Is) :- P \= id(_), ck_block_static_base(P, Is).
-ck_block_static_var(N, Is, T) :- member(declaration(_, static, _, Vs), Is), member(var(N, T, _), Vs), !.
+ck_block_static_var(N, Is, T) :- member(declaration(_, Sto, _, Vs), Is), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), !.   % (a local class's of its function, 1.6.219)
 ck_block_static_name(addr(P), N) :- !, ck_block_static_name(P, N).
 ck_block_static_name(member(P, _), N) :- !, ck_block_static_name(P, N).
 ck_block_static_name(index(P, _), N) :- !, ck_block_static_name(P, N).
@@ -2389,6 +2389,7 @@ ck_borrows_from(arrow(E, F), St, P) :- ck_own_elem(arrow(E, F), K), ck_state(St,
 ck_borrows_from(E, St, P) :- ( E = member(_, _) ; E = arrow(_, _) ), ck_resolved_key(E, St, K), ck_state(St, K, S), !, ck_borrow_source(K, S, P).
 ck_borrows_from(bin('+', A, B), St, P) :- ck_int_plus_ptr(A, B), !, ck_borrows_from(B, St, P).   % `2 + p' borrows what p does (1.6.80)
 ck_borrows_from(bin(Op, A, _), St, P) :- memberchk(Op, ['+', '-']), !, ck_borrows_from(A, St, P).
+ck_borrows_from(E, St, P) :- ( E = preinc(A) ; E = predec(A) ; E = postinc(A) ; E = postdec(A) ), !, ck_borrows_from(A, St, P).   % a step's value, as `p + 1''s (1.6.219): `if (k) a = ++m;' over a borrow `m' was new memory on one road, a valid program
 ck_borrows_from(cast(_, A), St, P) :- !, ck_borrows_from(A, St, P).
 ck_borrows_from(dyncast(A, _, _, _), St, P) :- !, ck_borrows_from(A, St, P).   % the object a dynamic_cast finds is the one it was given (0.108)
 ck_borrows_from(dyncast_ref(A, _, _, _), St, P) :- !, ck_borrows_from(A, St, P).

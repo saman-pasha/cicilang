@@ -1243,6 +1243,7 @@ cpp_method_ret(C, base(QR, [auto]), Params, Body0, Ret) :- Body0 \== none, !, ca
 %% ... `auto &', `const auto &' and `auto &&' (0.121): the first return's type under the reference its form says (cpp_ref_auto_result), as a plain function's is
 cpp_method_ret(C, Ret0, Params, Body0, Ret) :- Body0 \== none, Ret0 =.. [K, Q, base(QA, [auto])], memberchk(K, [ref, rref]), !,
     cpp_in_frame(cpp_method_ref_ret(C, Ret0, K, Q, QA, Params, Body0, Ret1)), ( Ret1 == none -> cpp_rc_no_method_result(C, Params, Body0, Ret) ; Ret = Ret1 ).
+cpp_method_ret(C, ptr(Q, P), Params, Body0, Ret) :- Body0 \== none, cpp_auto_pointee(P), !, cpp_method_ret(C, base([], [auto]), Params, Body0, R), cpp_auto_ptr_ret(ptr(Q, P), R, Ret).   % `auto *p()' (1.6.219)
 cpp_method_ret(_, Ret0, Params, _, Ret) :- ( cpp_has_decltype(Ret0) -> cpp_with_params(Params, [], cpp_type(Ret0, Ret)) ; cpp_type(Ret0, Ret) ).   % a trailing decltype over the parameters (0.100)
 %% ... the deductions in a frame of their own (cpp_in_frame, 0.133): THE PARAMETERS DECLARED BEFORE THE BLOCK TYPEDEFS ARE RESOLVED (0.121): `using alt_type =
 %% remove_cvref_t<decltype(__alt)>;' names a parameter, and resolved outside its scope it was untyped; the locals before the return declared on the way, a

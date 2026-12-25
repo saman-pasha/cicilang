@@ -278,7 +278,7 @@ cpp_constant_fits(V, From, To) :- ccl_is_float(From), ccl_is_float(To), V = floa
 cpp_xvalue_call(call(id(F), _)) :- atom(F), ccl_declared(F, fn(rref(_, _), _, _)).   % `std::forward<T>(x)', `std::move(x)': a call whose DECLARED result is an rvalue reference is an xvalue ([basic.lval])
 cpp_xvalue_call(call(F, _)) :- cpp_indirect_ret(F, rref(_, _)).   % ... through a pointer to a function (1.6.214)
 cpp_xvalue_call(call(global_fn(F), _)) :- atom(F), ccl_gdeclared(F, fn(rref(_, _), _, _)).   % ... the file's function by a path, beside a local of its name (1.6.211; cpp_lvalue/1)
-cpp_indirect_ret(F, R) :- nb_getval('$cpp_in_lib', no), nonvar(F), ( F = id(N) -> atom(N) ; F = arrow(cast(ptr(_, base(_, [struct(VT, none)])), _), _) -> atom(VT) ; F \= global_fn(_), F \= member(_, _), F \= arrow(_, _), F \= scoped(_, _) ), \+ ( F = id(N1), ccl_declared(N1, fn(_, _, _)) ), catch(ccl_type_of(F, T0), _, fail), T0 \== unknown, catch(( ccl_unref(T0, T), ir_callee_fn(T, R0, _) ), _, fail), !, R = R0.
+cpp_indirect_ret(F, R) :- nb_getval('$cpp_in_lib', no), nonvar(F), ( F = id(N) -> atom(N) ; F = arrow(cast(ptr(_, base(_, [struct(VT, none)])), _), _) -> atom(VT) ; F \= global_fn(_), F \= scoped(_, _) ), \+ ( F = id(N1), ccl_declared(N1, fn(_, _, _)) ), catch(ccl_type_of(F, T0), _, fail), T0 \== unknown, catch(( ccl_unref(T0, T), ir_callee_fn(T, R0, _) ), _, fail), !, R = R0.
 %% AN ARITHMETIC ARGUMENT OF ANOTHER ARITHMETIC TYPE IS A CONVERSION, an exact match is not ([over.ics.rank]/3; 0.121): it costs one demerit, the
 %% reference-binding kind, so that of two templates that tie on the class conversions the one that takes the arguments as they are wins.
 %% libc++'s std::variant picks its alternative so (`__overload<int, 0>' and `__overload<double, 1>' called with an int), and the program's
@@ -1287,13 +1287,14 @@ cpp_params_own(K, Ps, Qs) :- Ps = [_, _|_], cpp_term_mentions_functor(Ps, declty
 cpp_params_own(_, Ps, Ps).
 %% ... AND A MEMBER FUNCTION'S PARAMETERS AND RESULT NAME THE CLASS'S DATA MEMBERS ([basic.scope.class]/1): `int h(char c, decltype(m) x)' was `decltype_unknown', since the class is
 %% registered over its member functions' types; a base's too
-cpp_members_own(Bs, Ms0, Qs) :- nb_getval('$cpp_in_lib', no), member(M, Ms0), ( M = member(T, _, _) ; M = typedef(_, Vs), is_list(Vs), member(var(_, T, _), Vs) ), cpp_term_mentions_functor(T, decltype), !,   % ... and a data member's type and an alias, by the members before it (1.6.214): `int x; decltype(x) y;'
+cpp_members_own(Bs, Ms0, Qs) :- nb_getval('$cpp_in_lib', no), member(M, Ms0), ( M = member(T, _, _) ; M = typedef(_, Vs), is_list(Vs), member(var(_, T, _), Vs) ; M = nested(T) ), cpp_term_mentions_functor(T, decltype), !,   % ... and a data member's type and an alias, by the members before it (1.6.214): `int x; decltype(x) y;'
     findall(B, ( is_list(Bs), member(base(_, B0), Bs), catch(cpp_base_name(B0, B), _, fail) ), Cs), cpp_data_own(Ms0, Cs, [], Ms), cpp_members_own_fns(Bs, Ms, Qs).
 cpp_members_own(Bs, Ms, Qs) :- cpp_members_own_fns(Bs, Ms, Qs).
 cpp_data_own([], _, _, []).
 cpp_data_own([M|Ms], Cs, S0, [Q|Qs]) :-
     (   M = member(T, N, W) -> ( cpp_term_mentions_functor(T, decltype) -> cpp_own_seeds(T, Cs, S0, S), cpp_own_dt(T, plain, S, T1) ; T1 = T ), Q = member(T1, N, W), ( atom(N) -> S1 = [N-T1|S0] ; S1 = S0 )
     ;   M = typedef(L, Vs), is_list(Vs), cpp_term_mentions_functor(Vs, decltype) -> findall(var(N, T1, I), ( member(var(N, T, I), Vs), cpp_own_seeds(T, Cs, S0, S), cpp_own_dt(T, plain, S, T1) ), Vs1), Q = typedef(L, Vs1), S1 = S0
+    ;   M = nested(base(QN, [R])), compound(R), R =.. [F|As], append(As0, [NMs], As), is_list(NMs), cpp_term_mentions_functor(NMs, decltype) -> cpp_data_own(NMs, Cs, S0, NMs1), append(As0, [NMs1], As1), R1 =.. [F|As1], Q = nested(base(QN, [R1])), S1 = S0   % ... and a nested class's, by the members of the class around it (1.6.219)
     ;   Q = M, S1 = S0 ), cpp_data_own(Ms, Cs, S1, Qs).
 cpp_members_own_fns(Bs, Ms, Qs) :- member(M, Ms), ( M = method(_, _, R, _, Ps, _, _), T = R-Ps ; M = ctor(_, _, Ps, _, _), T = Ps ), cpp_term_mentions_functor(T, decltype), !,
     findall(N-MT, ( member(member(MT, N, _), Ms), atom(N) ), S0), findall(B, ( is_list(Bs), member(base(_, B0), Bs), catch(cpp_base_name(B0, B), _, fail) ), Cs), cpp_members_own_(Ms, Cs, S0, Qs).

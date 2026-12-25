@@ -68,9 +68,14 @@ cpp_array_bound_n(arr(B, _), N) :- ( ccl_const_eval(B, N) -> true ; cpp_refuse(0
 %% class as a lazy function of the header (noted by its word for an operator, emitted where it is called), a plain
 %% one in the PROGRAM's class declared as a file-scope function is and EMITTED WITH THE CLASS ('$cpp_friends').
 cpp_register_class(L, C, Bases, Ms0) :- cpp_register_class(struct, L, C, Bases, Ms0).
-cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_access_at(K, L, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_note_cmp_parts(C, Bases, Ms0), nb_setval('$cpp_norm_bases', Bases), cpp_split_friends(Ms0, Ms1, Friends),
+cpp_register_class(K, L, C, Bases, Ms9) :- cpp_called_decltypes(Ms9, Ms0), cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_access_at(K, L, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_note_cmp_parts(C, Bases, Ms0), nb_setval('$cpp_norm_bases', Bases), cpp_split_friends(Ms0, Ms1, Friends),
     cpp_registering(C, ( ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
     cpp_register_friends(C, Friends), ( Friends == [] -> true ; cpp_nested_walk_later ), cpp_declare_later(C) )).
+%% A DATA MEMBER'S decltype OF A CALL IS ITS TYPE BEFORE THE CLASS'S FUNCTIONS ARE DECLARED (1.6.219): `struct It { decltype(static_cast<const R *>(nullptr)->begin()) i; auto &operator*() const {
+%% return *i; } };', an adaptor's ordinary iterator, deduced the result from a member of no known type, `not lowered yet: auto_result('It')'. An operand that names a member stays as written
+cpp_called_decltypes(Ms, Ns) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, _, _), Ms), cpp_called_decltype(T, _), !, findall(N, ( member(M, Ms), ( M = member(T0, F, W), cpp_called_decltype(T0, E), \+ ( ck_sub_term(id(X), E), member(member(_, X1, _), Ms), X1 == X ), T0 = base(Q, _), catch(cpp_type(base(Q, [decltype(E)]), T1), _, fail) -> N = member(T1, F, W) ; N = M ) ), Ns).
+cpp_called_decltypes(Ms, Ms).
+cpp_called_decltype(base(_, [S]), E) :- nonvar(S), ( S = decltype(E) -> true ; S = typedef(P), atom(P), catch(ccl_typedef_of(P, base(_, [S1])), _, fail), nonvar(S1), S1 = decltype(E) ), ck_sub_term(C, E), nonvar(C), C = call(_, _), !.
 %% A FRIEND THAT AN INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214): `template <class D> struct Cmp { friend bool
 %% operator!=(const D &a, const D &b) { return !(a == b); } };' with `struct Pt : Cmp<Pt>' whose own friend is the `==' was `not lowered yet: type(unknown)' -- the instance is made as
 %% Pt's base is resolved, before Pt's friends are registered. The classes that are being registered are '$cpp_reg_open'; the bodies wait for the outermost's end

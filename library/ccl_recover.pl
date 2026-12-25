@@ -2221,21 +2221,36 @@ dr_as_failed_as(_, X, X).
 dr_as_failed(paren(E), F) :- !, dr_as_failed(E, F).
 dr_as_failed(bin('&&', A, B), F) :- !, ( dr_as_first(A) -> dr_as_failed(A, F) ; dr_as_failed(B, F) ).
 dr_as_failed(E, E).
-dr_as_first(A) :- ( once(ccl_const_eval(A, V)) -> V =:= 0 ; ccl_lang(cpp), \+ cpp_unsat_holds(A) ).   % the `&&''s first operand is the one that fails
-dr_as_value(bin(Op, A, B), Nt) :- Op \== '||', Op \== ',', ( dr_as_useful(A) -> true ; dr_as_useful(B) ), dr_as_number(A, X), dr_as_number(B, Y), atomic_list_concat([X, ' ', Op, ' ', Y], Nt).
-dr_as_number(E, X) :- ( once(ccl_const_eval(E, X)) -> true ; ccl_lang(cpp), cpp_expr(none, E, E1), cpp_with_ce(cpp_const_value(E1, X)) ), integer(X), once(ccl_type_of(E, T)), once(ccl_resolve_type(T, R)), \+ ( R = base(_, S), ( memberchk(char, S) ; memberchk('_Bool', S) ; memberchk(bool, S) ) ).
+dr_as_first(A) :- ( once(ccl_const_eval(A, V)) -> V =:= 0 ; ccl_lang(cpp), \+ cpp_unsat_holds(A), \+ catch(( cpp_expr(none, A, A1), cpp_with_ce(cpp_const_bool(A1, true)) ), _, fail) ).   % the `&&''s first operand is the one that fails
+dr_as_value(paren(E), Nt) :- !, dr_as_value(E, Nt).
+dr_as_value(bin(Op, A, B), Nt) :- Op \== '||', Op \== ',', \+ dr_as_plain_bool(A, B), ( dr_as_useful(A) -> true ; dr_as_useful(B) ), dr_as_shown(A, X), dr_as_shown(B, Y), atomic_list_concat([X, ' ', Op, ' ', Y], Nt).
+%% ... EACH SIDE BY ITS TYPE (1.6.219; clang's ConvertAPValueToString): a boolean `true', a character `'a' (0x61, 97)' with its prefix, a floating value by its
+%% type's digits, a null pointer `nullptr'; a pointer to an object, an aggregate and a pointer to member have none, and no comparison of a boolean with `true'
+%% or `false'. `static_assert(p.c == 'b')', `(p.d == 1.5)', `(p.b == n.b)' and `(q != nullptr)' had no note, and the last two no requirement
+dr_as_plain_bool(A, B) :- ( A = bool(_) -> X = B ; B = bool(_), X = A ), dr_as_kind(X, bool), !.
+dr_as_shown(paren(E), X) :- !, dr_as_shown(E, X).
+dr_as_shown(E, X) :- dr_as_kind(E, K), ( once(ccl_const_eval(E, V)) -> true ; ccl_lang(cpp) -> cpp_expr(none, E, E1), cpp_with_ce(( cpp_const_value(E1, V) -> true ; cpp_eval_reduce(E1, [], R), cpp_eval_value(R, V) )) ; ( K == null -> ccl_const_truth(E, V) ; ccl_float_operand(E, V0), V = flt(K, V0) ) ), dr_as_shown_as(K, V, X), !.
+dr_as_kind(E, K) :- ( once(ccl_type_of(E, T0)), T0 \== unknown -> true ; ccl_lang(cpp), cpp_unevaluated(cpp_expr(none, E, E1)), once(ccl_type_of(E1, T0)) ), ccl_unref(T0, T), once(ccl_resolve_type(T, R)), ( R = ptr(_, _) -> K = null ; R = base(_, S), ( ( memberchk(bool, S) ; memberchk('_Bool', S) ) -> K = bool ; S = [C], memberchk(C-K0, [nullptr_t-null, char-char(''), char8_t-char(u8), char16_t-char(u), char32_t-char('U'), float-float, double-double, '_Float16'-half]) -> K = K0
+    ; S == [long, double] -> K = wide ; ccl_lang(cpp), ir_wchar_words(S) -> K = char('L') ; K = int ) ).
+dr_as_shown_as(bool, V, X) :- !, ( memberchk(V, [0, bool(false)]) -> X = false ; memberchk(V, [1, bool(true)]), X = true ).
+dr_as_shown_as(null, 0, nullptr) :- !.
+dr_as_shown_as(char(P), V, X) :- !, integer(V), ( V < 0 -> U is V /\ 255 ; U = V ), dr_as_char(P, U, C), dr_as_hex(U, 2, upper, H), atomic_list_concat([P, '''', C, ''' (0x', H, ', ', V, ')'], X).
+dr_as_shown_as(int, V, X) :- !, ( V = big(X) -> true ; integer(V), X = V ).
+dr_as_shown_as(_, flt(K, V), X) :- dr_as_float(K, V, X).
 dr_as_useful(paren(E)) :- !, dr_as_useful(E).
 dr_as_useful(E) :- E =.. [K, A], memberchk(K, [neg, pos, not, bitnot]), !, dr_as_useful(A).
-dr_as_useful(E) :- E =.. [K, _], memberchk(K, [int, uint, long, ulong, chr, float, bool, wchr, u16chr, u32chr]), !, fail.
+dr_as_useful(E) :- ( E =.. [K, _], memberchk(K, [int, uint, long, ulong, chr, float, bool, wchr, u16chr, u32chr]) ; dr_as_suffixed(E, _) ), !, fail.
 dr_as_useful(bin(Op, _, _)) :- !, memberchk(Op, [+, -, *, /, '%', '<<', '>>', '&', '|', '^']).
 dr_as_useful(E) :- E \== nullptr.
 %% the tree's text, in parentheses where the operator around it binds tighter (P)
 dr_as_text(paren(E), _, T) :- !, dr_as_text(E, 0, T0), atomic_list_concat(['(', T0, ')'], T).
-dr_as_text(int(N), _, T) :- integer(N), !, T = N.
-dr_as_text(uint(N), _, T) :- integer(N), !, atom_concat(N, 'U', T).
-dr_as_text(long(N), _, T) :- integer(N), !, atom_concat(N, 'L', T).
-dr_as_text(ulong(N), _, T) :- integer(N), !, atom_concat(N, 'UL', T).
-dr_as_text(chr(C), _, T) :- integer(C), C >= 32, C < 127, C =\= 39, C =\= 92, !, atom_codes(T, [39, C, 39]).
+dr_as_text(int(N), _, T) :- dr_as_int(N, T), !.
+dr_as_text(uint(N), _, T) :- dr_as_int(N, V), !, atom_concat(V, 'U', T).
+dr_as_text(long(N), _, T) :- dr_as_int(N, V), !, atom_concat(V, 'L', T).
+dr_as_text(ulong(N), _, T) :- dr_as_int(N, V), !, atom_concat(V, 'UL', T).
+dr_as_text(E, _, T) :- E =.. [K, C], memberchk(K-P, [chr-'', wchr-'L', u16chr-u, u32chr-'U']), integer(C), !, dr_as_char_lit(C, S), atomic_list_concat([P, '''', S, ''''], T).
+dr_as_text(nullptr, _, nullptr) :- !.   % (1.6.219)
+dr_as_text(E, _, T) :- dr_as_suffixed(E, T), !.
 dr_as_text(bool(B), _, T) :- !, T = B.
 dr_as_text(str(Cs), _, T) :- is_list(Cs), \+ ( member(C, Cs), \+ ( integer(C), C >= 32, C < 127, C =\= 34, C =\= 92 ) ), !, atom_codes(A, Cs), atomic_list_concat(['"', A, '"'], T).
 dr_as_text(id(N), _, T) :- atom(N), !, T = N.
@@ -2252,12 +2267,32 @@ dr_as_text(index(A, I), _, T) :- !, dr_as_text(A, 15, X), dr_as_text(I, 0, Y), a
 dr_as_text(arrow(A, M), _, T) :- atom(M), !, dr_as_text(A, 15, X), atomic_list_concat([X, '->', M], T).
 dr_as_text(member(A, M), _, T) :- atom(M), !, dr_as_text(A, 15, X), atomic_list_concat([X, '.', M], T).
 dr_as_text(call(F, As), _, T) :- is_list(As), !, dr_as_text(F, 15, FT), findall(X, ( member(A, As), dr_as_text(A, 0, X) ), Xs), length(As, N), length(Xs, N), atomic_list_concat(Xs, ', ', XT), atomic_list_concat([FT, '(', XT, ')'], T).
-dr_as_text(ccast(functional, Ty, E), _, T) :- !, dr_as_type(Ty, B), dr_as_text(E, 0, X), atomic_list_concat([B, '(', X, ')'], T).   % (1.6.214)
+dr_as_text(braced_temp(call(F, As)), _, T) :- is_list(As), !, dr_as_text(F, 15, FT), findall(X, ( member(A, As), dr_as_text(A, 0, X) ), Xs), length(As, N), length(Xs, N), atomic_list_concat(Xs, ', ', XT), atomic_list_concat([FT, '{', XT, '}'], T).   % `St{}.q' (1.6.219)
+dr_as_text(ccast(functional, Ty, E0), _, T) :- !, dr_as_type(Ty, B), ( E0 = '$narrow_checked'(_, E) -> Op = '{', Cl = '}' ; E = E0, Op = '(', Cl = ')' ), ( E == none -> X = '' ; dr_as_text(E, 0, X) ), atomic_list_concat([B, Op, X, Cl], T).   % (1.6.214; `int{3}' and `int()', 1.6.219)
 dr_as_text(ccast(K, Ty, E), _, T) :- ccl_cast_kw(KW, K), !, dr_as_type(Ty, B), dr_as_text(E, 0, X), atomic_list_concat([KW, '<', B, '>(', X, ')'], T).
 dr_as_text(cast(Ty, E), P, T) :- !, dr_as_type(Ty, B), dr_as_text(E, 14, X), atomic_list_concat(['(', B, ')', X], T0), dr_as_close(P, 14, T0, T).
 dr_as_text(cond(C, A, B), P, T) :- !, dr_as_text(C, 3, CT), dr_as_text(A, 0, AT), dr_as_text(B, 2, BT), atomic_list_concat([CT, ' ? ', AT, ' : ', BT], T0), dr_as_close(P, 2, T0, T).
 dr_as_text(bin(Op, A, B), P, T) :- !, dr_as_prec(Op, Q), Q1 is Q + 1, dr_as_text(A, Q, AT), dr_as_text(B, Q1, BT), atomic_list_concat([AT, ' ', Op, ' ', BT], T0), dr_as_close(P, Q, T0, T).
 dr_as_text(E, P, T) :- E =.. [K, A], memberchk(K-S, [neg-(-), pos-(+), not-'!', bitnot-(~), deref-(*), addr-(&)]), dr_as_text(A, 14, X), atom_concat(S, X, T0), dr_as_close(P, 14, T0, T).
+%% ... a literal of a suffix or a floating one, its text as clang prints the literal, `2.', `1.0E+10', `0.699999988F', `2ULL' (1.6.219)
+dr_as_suffixed(float(F), T) :- number(F), dr_as_float(double, F, X), dr_as_point(X, '', T).
+dr_as_suffixed(cast(base([], S), E), T) :- ( S == [float], E = float(F0), number(F0) -> ir_single(F0, F), dr_as_float(float, F, X), dr_as_point(X, 'F', T)
+    ; S == [long, double], ir_ld_lit(cast(base([], S), E), _, M, X0, _) -> ir_ld_text(no, M, X0, 21, X), dr_as_point(X, 'L', T)
+    ; E = ulong(N), S = [_, _, _], msort(S, [long, long, unsigned]) -> dr_as_int(N, V), atom_concat(V, 'ULL', T) ; E = long(N), S == [long, long], dr_as_int(N, V), atom_concat(V, 'LL', T) ).
+dr_as_int(N, V) :- ( N = big(V) -> true ; integer(N), V = N ).
+dr_as_point(X, Sx, T) :- atom_codes(X, Cs), ( member(C, Cs), \+ ( C >= 0'0, C =< 0'9 ; C =:= 0'- ) -> P = '' ; P = '.' ), !, atomic_list_concat([X, P, Sx], T).
+%% ... a floating value by LLVM's APFloat::toString of its type's digits
+dr_as_float(wide, bv(S, T, E), X) :- !, ccl_wide(T, w(_, M)), ( S =:= 0 -> Ng = no ; Ng = yes ), ( ccl_long_double(quad) -> P = 36 ; P = 21 ), ir_ld_text(Ng, M, E, P, X).
+dr_as_float(K, V, X) :- number(V), ( K == float -> P = 9 ; K == half -> P = 5 ; P = 17 ), ir_lit_fp_text(V, P, X).
+%% ... a character: a literal's text of the requirement, and a value's of the note, whose controls and stray bytes clang's printing writes out
+dr_as_char_lit(C, S) :- dr_as_escape(C, S), !.
+dr_as_char_lit(C0, S) :- ( C0 < 0 -> C is C0 /\ 255 ; C = C0 ), ( C >= 32, C < 127 -> atom_codes(S, [C]) ; C < 256 -> dr_as_hex(C, 2, lower, H), atom_concat('\\x', H, S) ; C =< 65535 -> dr_as_hex(C, 4, lower, H), atom_concat('\\u', H, S) ; dr_as_hex(C, 8, lower, H), atom_concat('\\U', H, S) ).
+dr_as_char(_, C, S) :- dr_as_escape(C, S), !.
+dr_as_char(P, C, S) :- ( C >= 32, C < 127 -> atom_codes(S, [C]) ; C < 128 -> dr_as_hex(C, 4, upper, H), atomic_list_concat(['<U+', H, '>'], S) ; memberchk(P, ['', u8]) -> dr_as_hex(C, 2, upper, H), atomic_list_concat(['<0x', H, '>'], S)
+    ; ( C > 1114111 ; C >= 55296, C =< 57343 ) -> ( P == u -> W = 4 ; W = 8 ), dr_as_hex(C, W, upper, H), atom_concat('\\x', H, S) ; dr_as_unprinted(C) -> dr_as_hex(C, 4, upper, H), atomic_list_concat(['<U+', H, '>'], S) ; atom_codes(S, [C]) ).
+dr_as_hex(C, W, K, H) :- dr_hex_digits(C, Ds0), length(Ds0, N), findall(0'0, ( D is W - N, between(1, D, _) ), Zs), append(Zs, Ds0, Ds), atom_codes(H0, Ds), ( K == upper -> H = H0 ; downcase_atom(H0, H) ).
+dr_as_unprinted(C) :- ( C < 160 ; C /\ 65534 =:= 65534 ; C >= 57344, C =< 63743 ; C >= 983040 ), !.   % a control, no character and private use
+dr_as_escape(C, S) :- memberchk(C-S, [92-'\\\\', 39-'\\''', 7-'\\a', 8-'\\b', 12-'\\f', 10-'\\n', 13-'\\r', 9-'\\t', 11-'\\v']).
 dr_as_param(param(T, N), S) :- ir_type_aka(T, A), ( N == anon -> S = A ; ( ( sub_atom(A, _, 1, 0, '*') ; sub_atom(A, _, 1, 0, '&') ) -> J = '' ; J = ' ' ), atomic_list_concat([A, J, N], S) ).
 dr_as_req(at(_, R), S) :- !, dr_as_req(R, S).
 dr_as_req(expr(E), S) :- dr_as_text(E, 0, T), atom_concat(T, '; ', S).

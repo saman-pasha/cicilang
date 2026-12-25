@@ -244,7 +244,18 @@ ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), ccl_const
 %% 2.0 < 3:' were refused, an operand that folds to no integer; a value past a double's own form is left alone (ir_fp_value/2)
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']), ccl_const_fp(A, X), ccl_const_fp(B, Y), ( ccl_fp_holds(Op, X, Y) -> V = 1 ; V = 0 ).
 ccl_const_truth(E, V) :- ccl_const_eval(E, V0), !, V = V0.
-ccl_const_truth(E, V) :- ccl_const_fp(E, F), ( F =:= 0.0 -> V = 0 ; V = 1 ).
+ccl_const_truth(E, V) :- ccl_const_fp(E, F), !, ( F =:= 0.0 -> V = 0 ; V = 1 ).
+ccl_const_truth(E, V) :- ccl_lang(c), ccl_c_at_least(23), ccl_c_nulls(E, E1), E1 \== E, ccl_const_eval(E1, V0), !, V = V0.
+%% C23'S NULL POINTERS IN A CONSTANT (1.6.219; 6.7.1/5, a constexpr pointer is null): `p == nullptr', `!p', `p ? 0 : 1' and `nullptr == nullptr' over
+%% `constexpr int *p = nullptr;' were `static assertion expression is not an integral constant expression', valid programs
+ccl_c_nulls(E, int(0)) :- ccl_c_null(E), !.
+ccl_c_nulls(bin(Op, A, B), int(V)) :- memberchk(Op-V, ['=='-0, '!='-1]), ( ccl_c_null(A) -> X = B ; ccl_c_null(B), X = A ), catch(ir_never_null(X, _, _), _, fail), !.   % an object's address beside one
+ccl_c_nulls(E, E1) :- compound(E), memberchk(E, [not(_), bin(_, _, _), cond(_, _, _)]), !, E =.. [F|As], findall(B, ( member(A, As), once(ccl_c_nulls(A, B)) ), Bs), E1 =.. [F|Bs].
+ccl_c_nulls(E, E).
+ccl_c_null(nullptr).
+ccl_c_null(cast(T, X)) :- X == int(0), catch(ccl_resolve_type(T, ptr(_, _)), _, fail).
+ccl_c_null(member(O, F)) :- atom(F), ccl_agg_member(O, F, MT, E), catch(ccl_resolve_type(MT, ptr(_, _)), _, fail), ( E == none -> true ; E == int(0) -> true ; ccl_c_null(E) ).
+ccl_c_null(id(N)) :- atom(N), nb_getval('$ccl_scope', Fs), ( ccl_frame_with(Fs, N, F) -> ccl_fr_in(F, '$cv'(N), V) ; ccl_consts_get(N, V) ), V == agg(null, []).
 ccl_const_fp(neg(E), F) :- !, ccl_const_fp(E, F0), F is -F0.
 ccl_const_fp(cast(T, X), F) :- X = ldbl(_), T = base(_, S), memberchk(long, S), memberchk(double, S), !, ccl_const_fp(X, F).
 ccl_const_fp(ldbl(A), F) :- ccl_lang(c), atom(A), ( catch(atom_number(A, F0), _, fail), number(F0) -> F is float(F0) ; F is inf ), !.   % a long double by its double, one past it an infinity

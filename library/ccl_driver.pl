@@ -6432,7 +6432,7 @@ dr_ar_late(A, Old) :- atom(A), dr_attr_name_norm(g, A, N), \+ ( member(B-_, Old)
 %% the declarators after the specifiers, to the `;' or the function's body
 dr_spec_scan([], []) :- !.
 dr_spec_scan([tok(kw, typedef, L)|Ts], Ws) :- dr_typedef_nameless(Ts), \+ dr_typedef_spans_include(L, Ts), !, Ws = [w(tokw('typedef requires a name', ' [-Wmissing-declarations]'), none, L)|Ws1], dr_spec_scan(Ts, Ws1).
-dr_spec_scan([T|Ts], Ws) :- dr_spec_tok(T), !, dr_spec_run([T|Ts], Run, Rest), dr_run_dups(Run, [], Ws, Ws1), dr_spec_scan(Rest, Ws1).
+dr_spec_scan([T|Ts], Ws) :- dr_spec_tok(T), !, dr_spec_run([T|Ts], Run, Rest), dr_run_dups(Run, [], Ws, Ws0), dr_run_refq(Run, Ws0, Ws1), dr_spec_scan(Rest, Ws1).
 dr_spec_scan([_|Ts], Ws) :- dr_spec_scan(Ts, Ws).
 dr_spec_tok(tok(id, _, _)) :- !.
 dr_spec_tok(tok(kw, K, _)) :- dr_spec_word(K).
@@ -6445,6 +6445,15 @@ dr_run_dups([], _, Ws, Ws).
 dr_run_dups([tok(_, W, L)|Ts], Seen, Ws, Ws0) :- dr_dup_word(W), !,
     ( memberchk(W, Seen) -> atomic_list_concat(['duplicate \'', W, '\' declaration specifier'], M), Ws = [w(tokw(M, ' [-Wduplicate-decl-specifier]'), none, L)|Ws1], dr_run_dups(Ts, Seen, Ws1, Ws0) ; dr_run_dups(Ts, [W|Seen], Ws, Ws0) ).
 dr_run_dups([_|Ts], Seen, Ws, Ws0) :- dr_run_dups(Ts, Seen, Ws, Ws0).
+%% ... AND A const OR A volatile OF A TYPEDEF THAT IS A REFERENCE, which the reference takes not ([dcl.ref]/1; 1.6.219): `const IR m = g;' over `typedef int &IR;' is clang++'s `'const' qualifier on
+%% reference type 'IR' (aka 'int &') has no effect', at each place that writes one
+dr_run_refq(Run, Ws, Ws0) :- ccl_lang(cpp), once(append(Pre, [tok(id, N, _)|Post], Run)), \+ ( member(tok(kw, K, _), Run), \+ memberchk(K, [const, volatile, static, extern, inline, typedef, register, constexpr, mutable, thread_local, friend, virtual]) ), !,
+    ( atom(N), catch(ccl_typedef_of(N, T0), _, fail), catch(ccl_resolve_type(T0, R), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), catch(ir_type_aka(base([], [typedef(N)]), S), _, fail) -> dr_run_cvs(Post, Cs), append(Pre, Cs, Qs), dr_run_refqs([const, volatile], Qs, S, Ws, Ws0) ; Ws = Ws0 ).
+dr_run_refq(_, Ws, Ws).
+dr_run_cvs([tok(kw, K, L)|Ts], [tok(kw, K, L)|Cs]) :- !, dr_run_cvs(Ts, Cs).
+dr_run_cvs(_, []).
+dr_run_refqs([], _, _, Ws, Ws).
+dr_run_refqs([Q|Qs], Run, S, Ws, Ws0) :- ( memberchk(tok(kw, Q, L), Run) -> atomic_list_concat(['\'', Q, '\' qualifier on reference type \'', S, '\' has no effect'], M), Ws = [w(tokw(M, ' [-Wignored-reference-qualifiers]'), none, L)|Ws1] ; Ws = Ws1 ), dr_run_refqs(Qs, Run, S, Ws1, Ws0).
 dr_dup_word(W) :- atom(W), memberchk(W, [const, volatile, restrict, static, extern, inline, unsigned, signed, short, register, typedef]).
 dr_typedef_nameless(Ts) :- dr_typedef_body(Ts, 0, Body0), exclude(dr_fn_word, Body0, BodyQ), BodyQ \== [], exclude(dr_cv_word, BodyQ, Body1), ( Body1 == [] -> Body = BodyQ ; Body = Body1 ),   % (`typedef volatile struct S;' too, 1.6.214)
     (   last(Body, tok(p, '}', _)) -> append(Pre, [tok(p, '{', _)|_], Body), !, \+ memberchk(tok(p, '=', _), Pre)   % (an initializer's, `typedef int A[2] = { 1, 2 };', 1.6.214)

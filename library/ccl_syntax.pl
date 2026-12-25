@@ -1332,7 +1332,7 @@ ccl_note_own_constant(declaration(_, _, base(Q, _), Vs)) :- memberchk(const, Q),
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ( ccl_lang(cpp) -> memberchk(constexpr, Q) ; true ), catch(( ccl_resolve_type(T, RT), ccl_is_float(RT) ), _, fail) ),   % ... and a floating one's initializer, fconst(E), which the narrowing's fold reads (1.6.89, cpp_fp_fold/2): in C++ a constexpr one's alone, [expr.const]/4, and in C a const one's, which an array's bound folds as GNU's extension (1.6.90, ck_runtime_term/2)
            ccl_consts_put(N, fconst(E))),
     ( ccl_lang(c) -> forall(( member(var(N, T, init(Items)), Vs), atom(N), ccl_agg_struct(T) ),   % ... and in C a structure's, its members named constants (0.257, ccl_const_agg/3)
-                            ccl_consts_put(N, agg(T, Items))) ; true ).
+                            ccl_consts_put(N, agg(T, Items))), ( memberchk(constexpr, Q) -> forall(ccl_null_constexpr(Vs, N), ccl_consts_put(N, agg(null, []))) ; true ) ; true ).
 ccl_note_own_constant(namespace(_, _, Is)) :- !, ccl_note_own_constants(Is).
 ccl_note_own_constant(extern_c(_, Is)) :- !, ccl_note_own_constants(Is).
 ccl_note_own_constant(include(_, Spec, R)) :- !, ccl_include_constants(Spec, R).
@@ -1353,8 +1353,11 @@ ccl_note_block_constants(base(Q, _), Vs) :- memberchk(constexpr, Q), \+ memberch
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ccl_is_integer(T), catch(once(ccl_const_eval(cast(T, E), V)), _, fail) ),
            ccl_declare('$cv'(N), V)),
     forall(( member(var(N, T, init(Items)), Vs), atom(N), ccl_agg_struct(T) ), ccl_declare('$cv'(N), agg(T, Items))),   % a structure's (0.257, ccl_const_agg/3)
+    forall(ccl_null_constexpr(Vs, N), ccl_declare('$cv'(N), agg(null, []))),
     ccl_tables_changed.
 ccl_note_block_constants(_, _).
+%% ... C23'S CONSTEXPR POINTER, whose value is a null pointer (6.7.1/5; 1.6.219, ccl_c_nulls/2): `static_assert(p == nullptr);' was no constant
+ccl_null_constexpr(Vs, N) :- member(var(N, T, E), Vs), atom(N), E \== none, catch(ccl_resolve_type(T, ptr(_, _)), _, fail).
 %% ... AND A BLOCK'S CONST OBJECT FOLDS WHERE A CONSTANT IS ASKED (1.6.196; C17 6.6/10, GNU's folding, as clang has it): `const int n = 3;' in a
 %% block, then an enumerator `E = n', a bit-field's width, a static assertion, a case, a static object's initializer, the bound of a member's, a
 %% static's and an initialized array, `int e[n] = { 1, 2 };'. The reader puts the value in the name's place there, since the object is no constant
@@ -7892,8 +7895,14 @@ ccl_enum_value_at(E0, Ks, K) :- ccl_enum_put(E0, Ks, E), ccl_const_eval(E, K), i
 ccl_lref_words(M, L, E) :- ccl_lang(cpp), ccl_in_block, ccl_prog_text, \+ ccl_use_in_tmpl, nb_current('$ccl_file', F), atom(F), !, findall(N, ccl_lref_in(E, F, L, N), Ns), ccl_lref_say(Ns, F, L, M).
 ccl_lref_words(_, _, _).
 ccl_lref_in(id(N), F, L, N) :- !, atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, Fr), \+ ccl_fr_in(Fr, '$sl'(N), _), \+ ccl_fr_in(Fr, '$ben'(N), _), ccl_fr_in(Fr, N, T0), \+ T0 = fn(_, _, _),
-    \+ ( T0 = base(Q, _), memberchk(constexpr, Q) ), \+ ( ccl_nc_known(id(N), F, L, 4, K), integer(K) ), \+ ( ccl_nc_known(id(N), F, L, 4, int(_)) ).
+    \+ ccl_lref_constexpr(F, N, L), \+ ( ccl_nc_known(id(N), F, L, 4, K), integer(K) ), \+ ( ccl_nc_known(id(N), F, L, 4, int(_)) ).
 ccl_lref_in(E, F, L, N) :- compound(E), functor(E, K, _), \+ memberchk(K, [sizeof, sizeof_type, alignof, alignof_type, alignof_expr, decltype, noexcept_expr, typeid, lambda, offsetof, str, wstr]), E =.. [_|As], member(A, As), ccl_lref_in(A, F, L, N).
+%% ... a constexpr object's use, a reference's, a pointer's and a record's too, reads a constant ([basic.def.odr]/5; 1.6.219): `constexpr const int &lr = g; enum { C = lr };' was refused
+ccl_lref_constexpr(F, N, L) :- dr_en_toks(F, Ts), findall(T, ( member(T, Ts), T = tok(_, _, TL), integer(TL), TL =< L ), Us), reverse(Us, Rs), ccl_lref_decl(Rs, N, H), !, memberchk(tok(_, constexpr, _), H).
+ccl_lref_decl([tok(id, N, _)|Rs], N, H) :- ccl_encl_head(Rs, 0, H, _), ccl_lref_typed(H).
+ccl_lref_decl([_|Rs], N, H) :- ccl_lref_decl(Rs, N, H).
+ccl_lref_typed([tok(p, P, _)|H]) :- !, ( memberchk(P, ['*', '&', '&&']) -> ccl_lref_typed(H) ; P == '>' ).
+ccl_lref_typed([tok(_, W, _)|_]) :- \+ memberchk(W, [return, case, else, goto]).
 ccl_lref_say([], _, _, _).
 ccl_lref_say([N|Ns], F, L, M) :- ( dr_en_any(F, N, L, DL) -> true ; DL = L ), ( ccl_encl_fn(F, M, L, N, DL, W) -> atomic_list_concat(['reference to local variable ''', N, ''' declared in enclosing ', W], T), atomic_list_concat(['''', N, ''' declared here'], T1), ccl_refuse_noted_on(F, L, [T], [n(F, DL, [T1])]) ; true ), ccl_lref_say(Ns, F, L, M).
 %% the function, or the lambda, whose head or body declares the name, by the braces open before the enumerator M of line L

@@ -141,7 +141,8 @@ cpp_targs_fault_at(N, TPs0, Args, Kd, AL, W, At, Ps) :- \+ ( member(A, Args), co
     (   \+ ( last(TPs, tparam(K, _, _)), cpp_pack_kind(K) ), NA > NP -> W = ['too many template arguments for ', Kd, ' template \'', B, '\''], ( AL > 0 -> At = line(AL) ; At = tmpl(B) ), Ps = ['template is declared here']
     ;   nth0(I, TPs, tparam(K1, _, none)), \+ cpp_pack_kind(K1), I >= NA, \+ ( '$cpp_tmpl'(N, TPs1, _), cpp_targs_params(TPs1, TPs2), nth0(I, TPs2, tparam(_, _, D)), D \== none ) -> W = ['too few template arguments for ', Kd, ' template \'', B, '\''], ( AL > 0 -> At = line(AL) ; At = tmpl(B) ), Ps = ['template is declared here']
     ;   nth0(J, TPs, tparam(pack, P2, _)), memberchk(ttp(P2, _), TPs0), nth0(J1, Args, A1), J1 >= J, cpp_targ_misfits(template, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = []   % a pack of templates
-    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_misfits(K2, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), ( K2 == template -> Ps = [] ; Ps = ['template parameter is declared here'] ) ).
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_misfits(K2, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), ( K2 == template -> Ps = [] ; Ps = ['template parameter is declared here'] )
+    ;   \+ ccl_std_at_least(20), nth0(J, Args, A1), nth0(J, TPs, tparam(K2, _, _)), compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), ( RT = ptr(_, _) ; RT = ref(_, _) ), cpp_targ_unfit(RT, KT, A1, W0) )), _, fail), W = [W0], At = none, Ps = [] ).   % (1.6.219)
 %% ... and a function template's written ones, which make the candidate none ([temp.arg.explicit]/2, [temp.deduct.general]/2): more than it takes, or one of another kind
 cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ), cpp_targs_params(TPs0, TPs), length(Args, NA), length(TPs, NP),
     (   \+ ( member(tparam(K, _, _), TPs), cpp_pack_kind(K) ), NA > NP -> How = many, P = none
@@ -150,10 +151,15 @@ cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), f
 %% ... or whose value its parameter's type does not take, a converted constant ([temp.arg.nontype]/2; 1.6.214): `f<1.5>()', `g<300>()' of a `char' and `h<0>()' of an `int *' were
 %% called with the value cut to the type, with no word; the read's faulty arguments are asked (ccl_targ_const/2)
 cpp_targ_unfit(ptr(_, _), KT, A, W) :- ( A = int(_) -> ir_type_aka(KT, T), atomic_list_concat(['conversion from \'int\' to \'', T, '\' is not allowed in a converted constant expression'], W) ; A = str(_), W = 'pointer to subobject of string literal is not allowed in a template argument' ), !.
+%% ... and below C++20 no part of an object, but an array's first element for a pointer ([temp.arg.nontype]/2 of C++17; 1.6.219): `pf<&g[3]>()' and `rf<s.b>()' were called
+cpp_targ_unfit(RT, _, A, W) :- \+ ccl_std_at_least(20), ( RT = ptr(_, _) -> P = '&', ( A = addr(E) -> true ; A = bin('+', id(N), I) -> E = index(id(N), I) ; A = member(_, _), E = index(A, int(0)) ), \+ ( E = index(id(_), I0), ccl_const_eval(I0, 0) ) ; ( RT = ref(_, _) ; RT = rref(_, _) ), P = '', E = A ),
+    cpp_targ_part(E, S), !, atomic_list_concat(['non-type template argument refers to subobject \'', P, S, '\''], W).
 cpp_targ_unfit(RT, KT, A, W) :- ccl_is_integer(RT), ( nb_current('$ccl_targ_faults', Fs), member(f(E, V), Fs), E == A -> true ; cpp_targ_value(A, AV), ccl_const_eval(AV, V), integer(V) ), !, ir_type_aka(KT, T),
     (   V == none -> W = 'non-type template argument is not a constant expression'
     ;   V = fp(FA) -> atomic_list_concat(['conversion from \'', FA, '\' to \'', T, '\' is not allowed in a converted constant expression'], W)
     ;   ( ccl_is_bool_type(RT) -> \+ memberchk(V, [0, 1]) ; ccl_cv_wrapped(RT, V, V1), V1 \== V ), atomic_list_concat(['non-type template argument evaluates to ', V, ', which cannot be narrowed to type \'', T, '\''], W) ).
+cpp_targ_part(index(E, I), S) :- !, ccl_const_eval(I, K), ( E = id(S0) -> atom(S0), catch(( ccl_type_of(E, T), ccl_resolve_type(T, arr(_, _)) ), _, fail) ; cpp_targ_part(E, S0) ), atomic_list_concat([S0, '[', K, ']'], S).
+cpp_targ_part(member(E, F), S) :- atom(F), ( E = id(S0) -> atom(S0) ; cpp_targ_part(E, S0) ), atomic_list_concat([S0, '.', F], S).
 cpp_targs_params(TPs0, TPs) :- findall(tparam(K, P, D), member(tparam(K, P, D), TPs0), TPs).
 cpp_targ_misfits(type, A, ['template argument for template type parameter must be a type']) :- !, cpp_targ_kind(A, value).
 cpp_targ_misfits(template, A, ['template argument for template template parameter must be a class template or type alias template']) :- !, ( A = int(_) -> true ; cpp_targ_kind(A, value) -> true ; A = base(_, [S|_]), atom(S) -> cpp_targ_kind(A, type) ; A = base(_, [typedef(X)]), atom(X), ( cpp_type_name_only(X) -> true ; \+ ccl_known_template(X), catch(ccl_tag(X, _), _, fail) ), \+ catch('$cpp_inst'(X, _), _, fail) ).
@@ -397,7 +403,7 @@ cpp_type(base(Q, [typedef(N)]), T) :- atom(N), cpp_enum_unsettled(N, Es, A, Tb1)
     ccl_note_tag(N, [enum_base(Tb1)|Es]), cpp_settle_typedef(A, Tb1),
     cpp_type(base(Q, [typedef(N)]), T).
 cpp_type(base(Q, [vector(K, X0, E0)]), T) :- !, cpp_type(E0, E), cpp_array_bound(X0, X), ( ccl_resolve_base([vector(K, X, E)], Q, T1) -> T = T1 ; T = base(Q, [vector(K, X, E)]) ).   % A VECTOR TYPE (0.162): its element and count in the desugaring's words, then the inference's vec(K, N, E)
-cpp_type(base(Q, [S0]), base(Q, [S])) :- compound(S0), S0 =.. [K, anon, Ms0], memberchk(K, [struct, union]), is_list(Ms0), nb_getval('$cpp_in_lib', no), member(member(T, _, _), Ms0), cpp_unfolded_bound(T, _), !, cpp_plain_members(Ms0, Ms), cpp_bound_refused(anon, Ms), S =.. [K, anon, Ms].   % an unnamed record's bounds by constexpr calls (1.6.214)
+cpp_type(base(Q, [S0]), base(Q, [S])) :- compound(S0), S0 =.. [K, anon, Ms0], memberchk(K, [struct, union]), is_list(Ms0), nb_getval('$cpp_in_lib', no), member(member(T, _, _), Ms0), ( cpp_unfolded_bound(T, _) -> true ; cpp_term_mentions_functor(T, decltype) ), !, cpp_plain_members(Ms0, Ms), cpp_bound_refused(anon, Ms), S =.. [K, anon, Ms].   % an unnamed record's bounds by constexpr calls (1.6.214)
 cpp_type(base(Q, S), base(Q, S)) :- !.
 cpp_type(ptr(Q, T0), ptr(Q, T)) :- !, cpp_type_named(T0, T).
 cpp_type(ref(Q, T0), T) :- !, cpp_type_named(T0, T1), cpp_collapse_ref(ref, Q, T1, T).

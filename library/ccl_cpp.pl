@@ -771,7 +771,7 @@ cpp_agg_elide_take([member(MT, N, _)|Ds], Defs, C, Vs0, Rest, W) :- atom(N), \+ 
     ;   cpp_default_ctor_fault(MT, init([]), W0) -> cpp_note_after(W0, n(member(C, N), ['in implicit initialization of field ''', N, ''' with omitted initializer']), W), Rest = []   % a member of no item, its empty list's (1.6.65: `h({})' over `struct R { X x; }' and `X() = delete')
     ;   cpp_agg_elide_take(Ds, Defs, C, [], Rest, W) ).
 cpp_note_after(W0, N, W) :- ( W0 = with_notes(W1, Ns) -> append(Ns, [N], Ns1), W = with_notes(W1, Ns1) ; W = with_notes(W0, [N]) ).
-cpp_elides_into(MT, V, C2, D2, Df2) :- cpp_object_class(MT, _, object, Cls), arg(1, Cls, C2), cpp_agg_parts(Cls, D2, Df2), \+ ( catch(cpp_arg_type(V, VT), _, fail), VT \== unknown, ccl_unref(VT, VT1), cpp_class_of_type(VT1, _) ), !.
+cpp_elides_into(MT, V, C2, D2, Df2) :- cpp_object_class(MT, _, object, Cls), arg(1, Cls, C2), cpp_agg_parts(Cls, D2, Df2), \+ ( catch(cpp_arg_type(V, VT), _, fail), VT \== unknown, ccl_unref(VT, VT1), ( cpp_class_of_type(VT1, _) -> true ; cpp_rec_tag(MT, G), cpp_rec_tag(VT1, G) ) ), !.   % a plain struct's own value too (1.6.219): `H h{mp(1), T(2)};' over `struct H { Pl p; T t; }' was `no matching constructor for initialization of 'T''
 %% A BRACED LIST'S ITEM FOR A POINTER MEMBER, OF ANOTHER POINTER (1.6.64; [dcl.init.aggr]/4.2, [conv.ptr], [conv.qual]): an
 %% aggregate's member is copy-initialized from its item, so `S s = { &l };' of `struct S { int *m; }' over a long, and `S s =
 %% { v };' over a void pointer in the program's C++, are clang++'s `cannot initialize a member subobject of type 'int *' with an
@@ -2435,7 +2435,7 @@ cpp_item(declare(L, base(Q, [union(N, Ms)])), Items) :- atom(N), '$cpp_union'(N)
 cpp_item(declare(L, base(Q, [struct(N, Ms)])), [declare(L, base(Q, [struct(N, Ms1)]))]) :- atom(N), Ms \== none, !, cpp_unknown_members_check(L, Ms), cpp_incomplete_members_check(L, N, Ms), cpp_abstract_members_check(L, N, Ms),       % a plain struct: its member types resolved in place (`std::size_t n')
     cpp_plain_members(Ms, Ms1), cpp_bound_refused(N, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- nb_getval('$cpp_in_lib', no), Sto \== typedef, cpp_slice_vars(Vs0, Vs), Vs \== Vs0, !, cpp_item(declaration(L, Sto, B, Vs), Out).   % a plain struct made of a derived class's object (1.6.214, cpp_slice_init/4)
-cpp_item(declare(L, base(Q, [union(N, Ms)])), [declare(L, base(Q, [union(N, Ms1)]))]) :- atom(N), is_list(Ms), member(member(T, _, _), Ms), cpp_unfolded_bound(T, _), !, cpp_plain_members(Ms, Ms1), cpp_bound_refused(N, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).   % a plain union's (1.6.214, cpp_unfolded_bound/2)
+cpp_item(declare(L, base(Q, [union(N, Ms)])), [declare(L, base(Q, [union(N, Ms1)]))]) :- atom(N), is_list(Ms), member(member(T, _, _), Ms), ( cpp_unfolded_bound(T, _) -> true ; nb_getval('$cpp_in_lib', no), cpp_term_mentions_functor(T, decltype) ), !, cpp_plain_members(Ms, Ms1), cpp_bound_refused(N, Ms1), ( Ms1 == Ms -> true ; ccl_note_tag(N, Ms1) ).   % a plain union's (1.6.214, cpp_unfolded_bound/2)
 cpp_item(declaration(_, _, _, Vs), _) :- is_list(Vs), member(var(N, T, _), Vs), atom(N), nonvar(T), T = arr(_, _), cpp_array_completed(N, T), fail.
 cpp_item(declaration(L, Sto, B, Vs0), Out) :- nb_getval('$cpp_in_lib', no), is_list(Vs0), cpp_at_line(L, cpp_named_vars(Sto, Vs0, Vs)), Vs \== Vs0, !, cpp_item(declaration(L, Sto, B, Vs), Out).   % (1.6.219, cpp_named_vars/3)
 cpp_item(declaration(L, Sto, B, Vs), Out) :- !, cpp_at_line(L, ( cpp_src_note_vars(none, Vs), cpp_explicit_vars(none, L, Sto, Vs), cpp_global_decl(L, Sto, B, Vs, Out) )).   % at the declaration's line, as the reader noted the calls it saw (1.6.74, ccl_externals/4)
@@ -2479,7 +2479,7 @@ cpp_main_c_warn(_).
 %% THE MEMBERS OF A TYPEDEF'S STRUCT OF DATA ALONE NAME THEIR TYPES IN THEIR SCOPES (1.6.214; [basic.lookup.qual]): `typedef struct nd { int k; n::P val; } nd;' kept
 %% `n::P' as it was written, and each use of the member was `no member named 'val' in 'nd'' -- a type macro's instance over a namespace's type is one
 cpp_td_members([], []).
-cpp_td_members([V0|Vs0], [V|Vs]) :- ( V0 = var(N, base(Q, [S0]), I), compound(S0), S0 =.. [K, Tag, Ms0], memberchk(K, [struct, union]), is_list(Ms0), cpp_has_scoped(Ms0) -> cpp_td_scoped(Ms0, Ms), S =.. [K, Tag, Ms], V = var(N, base(Q, [S]), I) ; V = V0 ), cpp_td_members(Vs0, Vs).
+cpp_td_members([V0|Vs0], [V|Vs]) :- ( V0 = var(N, base(Q, [S0]), I), compound(S0), S0 =.. [K, Tag, Ms0], memberchk(K, [struct, union]), is_list(Ms0), ( nb_getval('$cpp_in_lib', no), cpp_members_own([], Ms0, Ms1), Ms1 \== Ms0 -> true ; Ms1 = Ms0, cpp_has_scoped(Ms0) ) -> cpp_td_scoped(Ms1, Ms), S =.. [K, Tag, Ms], V = var(N, base(Q, [S]), I) ; V = V0 ), cpp_td_members(Vs0, Vs).
 cpp_td_scoped([], []).
 cpp_td_scoped([M0|Ms0], [M|Ms]) :- ( M0 = member(T0, F, B), cpp_has_scoped(T0), catch(cpp_type(T0, T), error(not_lowered(_), _), fail) -> M = member(T, F, B) ; M = M0 ), cpp_td_scoped(Ms0, Ms).
 %% ... AN ARRAY OF NO BOUND HAS A LATER DECLARATION'S AFTER IT (1.6.214; [dcl.array]/8): `int S::q[] = { 1, 2 };' of a class's `static int q[];' and `int

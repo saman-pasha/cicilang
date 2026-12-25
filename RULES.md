@@ -14568,6 +14568,33 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   refused in every version. A function template's parameter that names one through its class, `T un(Out::In<T> x)`, is
   deduced from an instance of that one (`cpp_match/5`); it was the bare `In`, which no argument is, `no matching
   function for call to 'un'`. Fixtures `nestarg1.cpp`, `nestdmi1.cpp`, `nestded1.cpp` of `test/c/group196/E`. (1.6.219)
+- A POINTER'S PATTERN OVER auto IS A DEDUCED RESULT (1.6.219; [dcl.type.auto.deduct]/4; `cpp_auto_ptr_ret/3` for a
+  function's, a member's and a lambda's): `auto *f(int *x) { return x; }`, `const auto *q()` and `auto **r()` were
+  `cannot initialize return object of type 'auto *'`, one of C++'s ordinary forms refused in every version; the
+  returned value's type decays and is matched under the pattern, `cannot deduce return type 'auto *' from returned
+  value of type 'int'` where it is no such pointer. An array member of a const object is an array of const in a deduced
+  result, `auto b() const { return d; }`. Fixtures `autoptr1.cpp`, `autoptr2.cpp`, `autoarr1.cpp` of
+  `test/c/group196/E`. (1.6.219)
+- A MEMBER'S OPERAND NAMES THE MEMBERS BEFORE IT, IN EVERY RECORD (1.6.219; [basic.scope.class]/1,
+  [expr.prim.id.general]/4; `cpp_members_own/3`, 1.6.214's rule of a class): `struct Z { int *a; decltype(*a) c; };`, of
+  data members alone, was `not lowered yet: decltype_unknown`, and `int a; typedef struct { short a; decltype(a) b; }
+  T;` had the file's a's type, 8 bytes for 4, with no word; a union's, a typedef's, an unnamed record's and a nested
+  class's, which names the members of the class around it, too. A decltype of a call is settled before the class's
+  functions are declared (`cpp_called_decltypes/2`), so that `auto &operator*() const { return *i; }` of an adaptor's
+  iterator, `decltype(static_cast<const R *>(nullptr)->begin()) i;`, has its result. Fixtures `declown1.cpp`,
+  `declown2.cpp`, `autoptr1.cpp`. (1.6.219)
+- A TEMPLATE'S `T{x}` OVER A PLAIN STRUCT IS ITS LIST, AND A CONVERSION FUNCTION TEMPLATE'S OTHER PARAMETERS HAVE THEIR
+  DEFAULTS (1.6.219; [dcl.init.list]/3.4, [temp.deduct.conv]; a clause of `cpp_expr/3`, `cpp_conv_targs/3`): `template
+  <class T> T mk() { return T{42}; }` of `struct Tg { int v; };` was `no conversion from 'int' to 'Tg'`, and `template
+  <class T, class = decltype(T::tag)> operator T() const` converted to nothing. Fixtures `tbrace1.cpp`,
+  `convtmpl1.cpp`, `dedmix1.cpp`. (1.6.219)
+- A const OR A volatile OF A TYPEDEF THAT IS A REFERENCE HAS clang++'s WORD, `'const' qualifier on reference type 'IR'
+  (aka 'int &') has no effect` (1.6.219; [dcl.ref]/1; `dr_run_refq/3` over the file's tokens), at each place that writes
+  one, of a typedef of the file's. Fixture `refqual1.cpp`. (1.6.219)
+- A STEP'S VALUE OVER A BORROW IS A BORROW OF THE SAME (1.6.219; `ck_borrows_from/3`): `if (*m < v) a = ++m;` over
+  `double *m = a + h`, the binary search as each program writes it, was `pointer that holds new memory on one road and a
+  borrow on another`, a valid program refused in C and in C++; `p + 1` was a borrow already. Fixtures
+  `stepborrow1.c`, `stepborrow1b.cpp`. (1.6.219)
 - An UNNAMED parameter of the declaration takes the definition's name, never the reverse (`cpp_tparam_renames`,
   `cpp_rename_tparams`). Why: libc++ declares `template <bool> class __iterator;` in transform_view and defines it
   `template <bool _Const> class transform_view<...>::__iterator`, and `__iterator<!_Const>` was renamed to nobody's

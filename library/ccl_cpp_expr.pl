@@ -114,6 +114,7 @@ cpp_expr(Ctx, id(N), E) :- !,
     ;   cpp_closure_uncaptured(Ctx, EC, K), cpp_data_member(EC, N, _) -> cpp_unthis_words(K, use(N), W), cpp_refuse_prog(W)   % ... a member of the enclosing class in a lambda that captured no `this' (1.6.29), below
     ;   nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, _), cpp_data_member(EC, N, Hops) -> cpp_null_object(EC, P), cpp_access(P, N, Hops, E)   % ... unevaluated, typed (1.6.31)
     ;   cpp_lconsts_now(LCf), memberchk('$cvf'(N)-flt(FK, FX), LCf) -> ( FK == wide -> cpp_eval_wide_term(FX, E) ; FK == float -> E = cast(base([], [float]), float(FX)) ; E = float(FX) )   % ... a floating one's too
+    ;   nb_getval('$cpp_in_lib', no), cpp_encl_path(Ctx, id(N), T9, V9), cpp_encl_term(T9, V9, E9) -> E = E9   % (1.6.219)
     ;   ccl_body_constant(N, V0), V0 \= agg(_, _) -> cpp_lconst_typed(N, V0, E)                              % A CONSTANT OF THE FUNCTION A CLOSURE OR A LOCAL CLASS IS MADE IN, read with no capture (0.258; [expr.prim.lambda.capture]/7): its value -- `undeclared(n)' in the body's function
     ;   cpp_static_fn_value(Ctx, N, E0) -> E = E0                                           % A STATIC MEMBER FUNCTION NAMED BARE AS A VALUE (0.126), below
     ;   cpp_outer_member(Ctx, N, data, W) -> cpp_refuse_prog(W)                              % a member of the class around a nested or a local one, which has no object of it (1.6.214), below
@@ -229,6 +230,9 @@ cpp_expr(_, tmpl(N, Args0), E) :- cpp_template(N, _, declaration(_, _, _, _)), !
 %% which took it as `T()' before -- the parenthesized form's own check of the value it makes not asked (cpp_paren_value_fault/2).
 %% A braced list that a member of the program's aggregate takes no item of is the list's fault (cpp_default_ctor_fault/3: `Y{}'
 %% over a reference member, 1.6.62), of the braces with items too
+%% A TEMPLATE'S `T{x}' OVER A PLAIN STRUCT IS ITS LIST (1.6.219; [dcl.init.list]/3.4): the substitution makes `T(x)' of one item the cast, and `template <class T> T mk() { return T{42}; }' of
+%% `struct Tg { int v; };' was `no conversion from 'int' to 'Tg'', a valid program
+cpp_expr(Ctx, braced_temp(ccast(functional, T0, X)), E) :- nb_getval('$cpp_in_lib', no), X \== none, ( T0 = base(_, [S]), compound(S), S = struct(_, _) -> true ; catch(cpp_plain_record(T0), _, fail) ), cpp_rec_tag(T0, N), atom(N), N \== anon, !, cpp_expr(Ctx, braced_temp(call(id(N), [X])), E).
 cpp_expr(_, braced_temp(call(F, Vs)), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), findall(item([], V), member(V, Vs), Items), cpp_ctad_caller(cpp_default_ctor_fault(T, init(Items), W)), !, cpp_refuse_stmt(W).
 %% ... and one item's by a block's alias, which its substitution had written as a functional cast (1.6.214): `using L = P; L{4}.id' over `struct P { int id; };' was `no conversion from 'int' to 'L''
 cpp_expr(Ctx, braced_temp(call(F, [])), E) :- !, ( F = id(N), atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T) -> cpp_expr(Ctx, compound_lit(T, init([])), E) ; cpp_call_expr(Ctx, F, [], E) ).
@@ -278,7 +282,7 @@ cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E), cpp_auto_undef
 %% object. The qualifier names the object's class or a base of it; anything else is refused by name.
 cpp_expr(Ctx, member(X, scoped(Path, N)), E) :- atom(N), !, cpp_expr(Ctx, X, X1), cpp_qual_object(X1, Path, C, B), cpp_qual_member(B, C, N, E).
 cpp_expr(Ctx, arrow(X, scoped(Path, N)), E) :- atom(N), !, cpp_expr(Ctx, X, X0), cpp_arrow_object(X0, X1), cpp_qual_object(deref(X1), Path, C, B), cpp_qual_member(B, C, N, E).
-cpp_expr(Ctx, member(id(P), F), int(V)) :- cpp_encl_agg_member(Ctx, P, F, V), !.   % A MEMBER OF A CONSTEXPR OBJECT OF THE ENCLOSING FUNCTION, read in a closure's body with no capture (0.258): its value
+cpp_expr(Ctx, X, E) :- cpp_encl_path(Ctx, X, T, V), cpp_encl_term(T, V, E), !.   % A PART OF A CONSTEXPR OBJECT OF THE ENCLOSING FUNCTION, read in a closure's body or a local class's with no capture (0.258, 1.6.219): its value
 %% A MEMBER OF A CAST TO A REFERENCE TO THE OBJECT'S OWN TYPE IS THE OBJECT'S (1.6.214; [expr.static.cast]/2, [expr.const.cast]/4): `int *m = &static_cast<P &>(p).v;' was
 %% `plain pointer not consumed', and `return &static_cast<P &>(l).v;' of a local l built with no word
 cpp_expr(Ctx, member(X, N), E) :- ( X = ccast(_, ref(_, T), Y) ; X = cast(ref(_, T), Y) ), nb_getval('$cpp_in_lib', no), ( Y = id(_) ; Y = member(_, _) ), cpp_same_object_type(Ctx, Y, T), !, cpp_expr(Ctx, member(Y, N), E).
@@ -619,7 +623,8 @@ cpp_written_tag(base(_, [K])) :- ( K = struct(N, _) ; K = union(N, _) ), atom(N)
 %% `read-only variable is not assignable', as clang++'s (1.6.32: the tests of both held nothing, 1.6.28's broken copies)
 cpp_value_object(call(F, As)) :- !, \+ cpp_arg_lvalue(call(F, As)).
 cpp_value_object(compound_lit(_, _)) :- !.
-cpp_value_object(stmt_expr(block(Is))) :- last(Is, expr(_, E)), ( E = id(T) -> atom(T), sub_atom(T, 0, _, _, '$tmp') ; E = call(_, _), cpp_value_object(E) ), !.
+cpp_value_object(id(T)) :- !, atom(T), sub_atom(T, 0, _, _, '$tmp').   % ... a call's of a class with a destructor (1.6.219): `gv(1).id = 3;' over one was stored into the temporary, with no word
+cpp_value_object(stmt_expr(block(Is))) :- last(Is, expr(_, E)), ( E = id(T) -> atom(T), sub_atom(T, 0, _, _, '$tmp') ; E = call(_, _), \+ cpp_lvalue(stmt_expr(block(Is))), cpp_value_object(E) ), !.   % (a reference's through a pointer to member no value, 1.6.219: `(b.*pn)().id = 60;' was refused)
 cpp_value_object(comma(_, E)) :- !, cpp_value_object(E).
 cpp_value_object(cond(_, A, B)) :- !, ( cpp_value_object(A) ; cpp_value_object(B) ), !.   % one arm a value, the conditional is one ([expr.cond]/4)
 cpp_value_object(E) :- cpp_value_part(E).
@@ -957,10 +962,20 @@ cpp_scalar_prvalue_call(compound_lit(T0, _), T) :- nb_getval('$cpp_in_lib', no),
 cpp_scalar_prvalue_call(call(id(F), _), T) :- atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), \+ R = ref(_, _), \+ R = rref(_, _),
     catch(ccl_resolve_type(R, T), _, fail), ( T = ptr(_, _) ; ccl_is_arith(T) ), !.
 %% A CONSTEXPR OBJECT OF THE FUNCTION A CLOSURE OR A LOCAL CLASS IS MADE IN (0.258): its note is in the walk's constants
-%% (cpp_note_local_agg/3, '$cpp_encl_consts'), and a member read through its name, which is neither a local nor a capture
-%% there, is the member's value -- `[] { return p.x; }' over `constexpr P p(5, 6);' named p, undeclared in the body's function
-cpp_encl_agg_member(Ctx, P, F, V) :- atom(P), atom(F), \+ cpp_local(P), \+ cpp_ctx_names(Ctx, P), cpp_lconsts_now(LC), memberchk('$lagg'(P)-agg(T, Init), LC),
-    catch(cpp_agg_value(T, Init, obj(Ps)), _, fail), memberchk(F-V, Ps), cpp_eval_scalar(V).
+%% (cpp_note_local_agg/3, '$cpp_encl_consts'), and a scalar read through its name, which is neither a local nor a capture
+%% there, is the value -- `[] { return p.x; }' over `constexpr P p(5, 6);' named p, undeclared in the body's function
+%% ... AT ANY DEPTH, AN ELEMENT'S, A POINTER'S AND A REFERENCE'S TOO (1.6.219; [basic.def.odr]/5): `[] { return a[1]; }' over `constexpr int a[2]', `*q', `ps[1].a[0]'
+%% and `struct L { int v = lr; }' over a constexpr reference were `use of undeclared identifier', valid programs: T the type of the part and V its value
+cpp_encl_path(Ctx, X, T, V) :- cpp_lconsts_now(LC), LC \== [], cpp_encl_root(X, P), \+ cpp_local(P), memberchk('$lagg'(P)-agg(RT, Init), LC), \+ cpp_ctx_names(Ctx, P), cpp_encl_value(X, Ctx, Init-RT, V), cpp_in_frame(( ccl_declare(P, RT), ccl_type_of(X, T0) )), T0 \== unknown, ccl_unref(T0, T).
+cpp_encl_root(id(P), P) :- !, atom(P).
+cpp_encl_root(X, P) :- compound(X), ( X = member(Y, F), atom(F) ; X = arrow(Y, F), atom(F) ; X = index(Y, _) ; X = deref(Y) ), !, cpp_encl_root(Y, P).
+cpp_encl_value(id(_), _, Init-T, V) :- catch(cpp_agg_value(T, Init, V0), _, fail), ( cpp_eval_ref_type(T) -> cpp_eval_load(V0, V) ; V = V0 ).
+cpp_encl_value(member(Y, F), Ctx, R, V) :- cpp_encl_value(Y, Ctx, R, obj(Ps)), memberchk(F-V, Ps).
+cpp_encl_value(arrow(Y, F), Ctx, R, V) :- cpp_encl_value(Y, Ctx, R, A), cpp_eval_load(A, obj(Ps)), memberchk(F-V, Ps).
+cpp_encl_value(deref(Y), Ctx, R, V) :- cpp_encl_value(Y, Ctx, R, A), cpp_eval_load(A, V).
+cpp_encl_value(index(Y, I), Ctx, R, V) :- cpp_encl_value(Y, Ctx, R, W), catch(( cpp_expr(Ctx, I, I1), ccl_const_eval(I1, K) ), error(not_lowered(_), _), fail), integer(K), ( W = arr(Vs) -> nth0(K, Vs, V) ; cpp_eval_padd(W, K, A), cpp_eval_load(A, V) ).
+%% ... the value's term: a scalar's of its type, an address, never a whole object's, which is an odr-use of its name
+cpp_encl_term(T, V, E) :- cpp_strip_quals(T, _, T1), ( cpp_eval_scalar(V) -> ( catch(ccl_resolve_type(T1, base(_, [int])), _, fail) -> E = int(V) ; E = cast(T1, int(V)) ) ; ( V = flt(_, _) ; V = ptr(_, _) ), cpp_eval_init_term(V, E) ).
 cpp_ctx_names(self(C, _), P) :- !, cpp_data_member(C, P, []).
 cpp_ctx_names(C, P) :- C \== none, atom(C), cpp_data_member(C, P, _).
 %% TWO POINTERS TO A CLASS AND ITS BASE COMPARED IN THE COMPOSITE POINTER TYPE (0.258; [expr.eq]/3, [expr.rel]/3): the derived one

@@ -1,5 +1,10 @@
-struct B { int f() & { return 1; } int f() && { return 2; } virtual int g() & { return 3; } virtual int g() && { return 4; } virtual int g() const & { return 5; } }; struct D : B { int g() & override { return 30; } int g() && override { return 40; } int g() const & override { return 50; } };
-#include <stdio.h>
-int main() { B b; B &r = b; printf("%d %d %d\n", r.f(), static_cast<B &&>(r).f(), B().f()); D d; B &q = d; const B &c = d; printf("%d %d %d %d\n", q.g(), static_cast<B &&>(q).g(), c.g(), D().g()); }
-struct O { B b; B &rb; }; B &&mv(B &b) { return static_cast<B &&>(b); } template <class T> int fw(T &&t) { return static_cast<T &&>(t).f(); }
-struct Z { Z() { B b; O o{b, b}; O q[2] = {{b, b}, {b, b}}; printf("%d %d %d %d ", static_cast<O &&>(o).b.f(), static_cast<O &&>(o).rb.f(), o.b.f(), static_cast<O &&>(q[1]).b.f()); printf("%d %d %d %d\n", mv(b).f(), fw(b), fw(B()), (true ? mv(b) : B()).f()); } } z;
+typedef int &IR; typedef const int &CR; using RR = int &&; int a = 1; template<class T> struct S { typedef T &R; typedef T V; const V v; };
+const IR b = a;
+int f(const IR p, volatile IR q);
+const IR g();
+struct M { const IR r; M() : r(a) {} const CR h() const; void k(const RR x); };
+int main() { const IR c = a; static const IR d = a; const volatile IR e = a;
+ auto l = [](const IR z) { return z; };
+ (void)(const IR)a; (void)static_cast<const IR>(a); IR const t = a;
+ typedef const IR X; X y = a; using Z = const IR; const int IR2 = 3; IR t2 = a; const int IRx = 4; { const int IR = 5; (void)IR; }
+ return sizeof(const IR); }

@@ -626,6 +626,7 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 %% libc++'s constexpr std::sort takes its constant road, `__partial_sort', where `__libcpp_is_constant_evaluated()' is true, and
 %% the run-time one ends in the library's compiled `std::__sort', which no evaluator folds (ftmconstexpr20.cpp, 0.257)
 cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no), ck_sub_term(Y0, E), nonvar(Y0), Y0 = requires_expr(RPs, RRs) -> cpp_req_hard(Ctx, RPs, RRs) ; true ), ( nb_getval('$cpp_in_lib', no) -> ( integer(L), L > 0 -> nb_setval('$cpp_line', L) ; true ) ; \+ nb_current('$cpp_uneval', yes) ),
+    ( memberchk(E, [nullptr, not(nullptr)]) -> cpp_at_line(L, cpp_warn(null_conv(nullptr, bool))) ; true ),   % (1.6.219)
     cpp_eval_watch, cpp_ub_during(L, catch(( cpp_expr(Ctx, E, E1), ( nb_getval('$cpp_in_lib', no), E = bin(CO, _, _), memberchk(CO, ['==', '!=']), cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_with_ce(cpp_const_bool(E1, V0)) -> true ; nb_getval('$cpp_in_lib', no), ( cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_eval_truth(E1, V0) -> true ; cpp_assert_object(E1, E2), cpp_const_bool(E2, V0) ) ) ), _, fail), R, U),
     ( nb_getval('$cpp_eval_why', none), cpp_ub_refused(U, L, ['static assertion expression is not an integral constant expression']) -> V = unfolded ; R == yes, \+ U = ub(_, _) -> V = V0 ; V = unfolded ),   % ... a floating condition by its conversion to a bool, `static_assert(d);' ([conv.bool]; 1.6.196): it was refused
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), !,
@@ -1048,7 +1049,7 @@ cpp_conv_template(How, C, RT, Name) :-
     catch(cpp_in_class(C, cpp_match(Pat, RT, TPs, [], B)), _, fail), cpp_conv_targs(TPs, B, Explicit),
     catch(cpp_member_explicit_instance(C, operator(conv(Pat)), Explicit, Name), error(not_lowered(_), _), fail), !.
 cpp_conv_targs([], _, []).
-cpp_conv_targs([tparam(_, P, _)|TPs], B, [A|As]) :- !, memberchk(P-A, B), cpp_conv_targs(TPs, B, As).
+cpp_conv_targs([tparam(_, P, D)|TPs], B, As0) :- !, ( memberchk(P-A, B) -> As0 = [A|As], cpp_conv_targs(TPs, B, As) ; D \== none, As0 = [] ).   % one that the target gives not has its default (1.6.219): `template <class T, class = decltype(T::tag)> operator T() const' converted to nothing
 cpp_conv_targs([_|TPs], B, As) :- cpp_conv_targs(TPs, B, As).   % a requires-clause's entry, which the explicit candidate holds to
 cpp_conv_result(C, T, RCT) :- ccl_resolve_type(T, RT), cpp_conv_member(implicit, C, RT, _, RCT), !.
 %% THE CONVERSION FUNCTION WHOSE RESULT IS THE TARGET ITSELF comes first ([over.match.conv], [over.ics.rank]/3.3: the identity beats a
@@ -1217,8 +1218,11 @@ cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_block_union(S0, U, C), !, cpp_subst_term(U, C
 cpp_stmts(_, [S0|_], _) :- cpp_enum_deferred(S0), fail.
 cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_tag_step(enum, S0, Ss, Ss1), !, cpp_stmts(Ctx, Ss1, Ts).
 %% ... AND ONE OF A MEMBER FUNCTION WHOSE ENUMERATOR HAS THE SIZE OF A TYPE OF THE CLASS (1.6.214, cpp_own_size/2): `int g() { enum { E = sizeof(S) }; ... }' was the file's S, with no word
-cpp_stmts(Ctx, [S0|Ss], Ts) :- nb_getval('$cpp_in_lib', no), ( S0 = declare(L, base(Q, [E0])), S1 = declare(L, base(Q, [E])) ; S0 = declaration(L, Sto, base(Q, [E0]), Vs), S1 = declaration(L, Sto, base(Q, [E]), Vs) ),
-    compound(E0), ( E0 = enum(N, Es0), E = enum(N, Es) ; E0 = enum_class(N, Es0), E = enum_class(N, Es) ), is_list(Es0), cpp_class_ctx(C), atom(C), C \== none, cpp_own_sizes_(Es0, Es), Es \== Es0, !, cpp_stmts(Ctx, [S1|Ss], Ts).
+cpp_stmts(Ctx, [S0|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_enum_defined(S0, S1, _, Es0, Es), cpp_class_ctx(C), atom(C), C \== none, cpp_own_sizes_(Es0, Es), Es \== Es0, !, cpp_stmts(Ctx, [S1|Ss], Ts).
+%% ... AND ONE WHOSE VALUES THE LOWERING FOLDS NOT, a block's constant's, a constexpr reference's, a pointer's and a call's (1.6.219): `struct S { int f() { constexpr const int &lr = g; enum { C = lr
+%% }; ... } };' alone in its file was 0 for g's 3, with no word, where a second enumeration of the name had it right
+cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_enum_defined(S0, S1, L, Es0, Es), nb_getval('$cpp_in_lib', no), ( cpp_names_local(Es0) -> true ; cpp_enum_unfolded(Es0, 0, []) ), cpp_enum_fixed_note(Es0),
+    catch(cpp_fold_enumerators(L, scoped('$none'), Es0, 0, [], Es), error(not_lowered(_), _), fail), Es \== Es0, !, cpp_stmts(Ctx, [S1|Ss], Ts).
 cpp_stmts(_, [S0|_], _) :- cpp_enum_note_own(S0), fail.
 %% A BLOCK'S `thread_local' OBJECT WITH NO STORAGE CLASS IS STATIC ([dcl.stc]/4: "the thread_local specifier implies static if no
 %% other storage-class-specifier appears"; 1.6.172): `thread_local int n = 8;' in a body was an automatic object, made again in each
@@ -1460,6 +1464,9 @@ cpp_unnamed_local_name(L, K, Ms0, Name, Ms) :- cpp_local_key(L, LK), '$cpp_local
 cpp_unnamed_local_name(L, K, Ms0, Name, Ms) :-
     ccl_gensym(local, G0), cpp_unit_tag(UT), ( UT == '' -> Name = G0 ; atomic_list_concat([G0, '_', UT], Name) ),
     cpp_local_key(L, LK), assertz('$cpp_localst'(LK-K-anon-Ms0, Name)), cpp_fsig_now(Encl), cpp_local_note(anon, Name, Encl), cpp_plain_members(Ms0, Ms).
+cpp_names_local(X) :- ck_sub_term(Y, X), nonvar(Y), Y = id(N), atom(N), cpp_local(N), !.
+cpp_enum_defined(S0, S1, L, Es0, Es) :- ( S0 = declare(L, base(Q, [E0])), S1 = declare(L, base(Q, [E])) ; S0 = declaration(L, Sto, base(Q, [E0]), Vs), S1 = declaration(L, Sto, base(Q, [E]), Vs) ),
+    compound(E0), ( E0 = enum(N, Es0), E = enum(N, Es) ; E0 = enum_class(N, Es0), E = enum_class(N, Es) ), is_list(Es0), !.
 cpp_block_union(S, U, class(union, N, [], Ms)) :- nb_getval('$cpp_in_lib', no), ( S = declare(_, base(_, [U])) ; S = declaration(_, _, base(_, [U]), _) ; S = typedef(_, [var(_, base(_, [U]), _)|_]) ),
     compound(U), U = union(N, Ms), is_list(Ms), cpp_union_class_members(Ms), !.
 %% an enumeration of a block that hides: the program's, defined there, whose name is a type's already or one of whose enumerators' (an
@@ -2448,7 +2455,6 @@ cpp_note_const(B, N, T, I, I) :- I \== none, atom(N), cpp_const_agg_type(T), cpp
     (   catch(cpp_eval_init(T, I, [], _, _), Err, ( cpp_trace(const_agg_error(N, Err)), fail ))
     ->  cpp_note_local_agg(N, T, I), ( nb_current('$cpp_in_lib', no) -> nb_setval('$cpp_cx_seen', yes) ; true ), cpp_trace(const_local_agg(N))
     ;   cpp_trace(const_agg_not_folded(N, I)), cpp_agg_items_trace(I) ).
-cpp_note_const(B, N, T, I, I) :- I \== none, atom(N), cpp_agg_usable(B), cpp_eval_ptr_typed(T, K), !, nb_setval('$cpp_ptr_seen', yes), ccl_declare('$cvp'(N), p(K, I)), cpp_lconst_push('$cvp'(N)-p(K, I)).   % a constexpr pointer or reference (1.6.196, cpp_eval_ptr_const/3)
 cpp_note_const(B, N, T, I, I) :- atom(N), cpp_agg_usable(B), cpp_const_pointer(T, I, V), !, cpp_note_local_agg(N, T, '$value'(V)).   % a constexpr pointer (1.6.196)
 cpp_note_const(_, _, _, I, I).
 %% AN AGGREGATE OF THE PROGRAM'S IS USABLE IN CONSTANT EXPRESSIONS ONLY WHERE IT IS `constexpr' ([expr.const]/4; 0.258): `const A a =

@@ -344,7 +344,7 @@ cpp_uncaptured(Ctx, Caps, Body, Names, Explicit, Implicit) :- nb_getval('$cpp_in
     ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(U, cpp_uncap_use(Body, none, L, L-Caps, Ns, U), Us), Us \== [], !, cpp_uncap_say(Us, []), Implicit = Imp.
 cpp_uncaptured(_, _, _, _, _, []).
 cpp_must_capture(Ctx, N, CT) :- cpp_capturable(Ctx, N, CT), CT \== unknown, \+ cpp_block_decl(N, _), \+ ccl_enumerator_tag(N, _), \+ catch(ccl_resolve_type(CT, fn(_, _, _)), _, fail),
-    \+ ( nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), ( ccl_fr_in(F, '$lagg'(N), _) ; ccl_fr_in(F, '$cvp'(N), _) ; ccl_fr_in(F, '$sl'(N), _) ) ).
+    \+ ( nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), ( ccl_fr_in(F, '$lagg'(N), _) ; ccl_fr_in(F, '$sl'(N), _) ) ).
 %% each use: u(Name, Line, the lambda's line and captures); P the term around it, for a constant's
 cpp_uncap_use(T, _, _, _, _, _) :- \+ compound(T), !, fail.
 cpp_uncap_use(id(N), P, L, Lm, Ns, u(N, L, Lm)) :- !, atom(N), memberchk(N, Ns), \+ cpp_constant_reads(N, P).
@@ -386,8 +386,16 @@ cpp_static_lvalue(Ctx, index(E, int(_))) :- cpp_static_lvalue(Ctx, E).
 %% ... AND A LOCAL CLASS'S MEMBER FUNCTIONS NAME THE STATICS OF THEIR FUNCTION SO TOO ([class.local]/1; 1.6.196): `static int n; struct L { int g()
 %% { return ++n; } };' was `use of undeclared identifier 'n''. A member's name of the class or of a base hides one
 cpp_local_statics(Ms0, Bs, Ms) :- findall(N, ( ck_sub_term(X, Ms0), nonvar(X), X = id(N), atom(N), cpp_static_key(N, _) ), Ns0), Ns0 \== [], !, sort(Ns0, Ns),
-    findall(N-x, ( member(N, Ns), ( member(Mb, Ms0), cpp_member_named(Mb, N) -> true ; member(base(_, B), Bs), cpp_local_base_has(B, N) -> true ) ), Hs), cpp_local_statics_(Ms0, Hs, Ms).
+    findall(N-x, ( member(N, Ns), ( member(Mb, Ms0), cpp_member_named(Mb, N) -> true ; member(base(_, B), Bs), cpp_local_base_has(B, N) -> true ) ), Hs), cpp_local_dmis(Ms0, Ms0, Hs, Ms1), cpp_local_statics_(Ms1, Hs, Ms).
 cpp_local_statics(Ms, _, Ms).
+%% ... a scalar member's default initializer, and a constructor's of one, too (1.6.219): `static int s = 4; struct L { int v = s; };' was `use of undeclared identifier 's''
+cpp_local_dmis([], _, _, []).
+cpp_local_dmis([M0|Ms0], All, Hs, [M|Ms]) :- (   M0 = default_init(N, E0), cpp_local_scalar(N, All) -> cpp_local_init(E0, Hs, E), M = default_init(N, E)
+    ;   M0 = ctor(L, Q, Ps, Is0, B), is_list(Is0) -> findall(I, ( member(I0, Is0), ( I0 = init(N, As0), atom(N), cpp_local_scalar(N, All) -> findall(A, ( member(A0, As0), cpp_local_init(A0, Hs, A) ), As), I = init(N, As) ; I = I0 ) ), Is), M = ctor(L, Q, Ps, Is, B)
+    ;   M = M0 ), cpp_local_dmis(Ms0, All, Hs, Ms).
+cpp_local_scalar(N, Ms) :- memberchk(member(T, N, _), Ms), catch(( cpp_type(T, T1), ccl_resolve_type(T1, R) ), _, fail), ( ccl_is_arith(R) ; R = ptr(_, _) ), !.
+cpp_local_init(init(Is0), Hs, init(Is)) :- !, findall(item(D, V), ( member(item(D, V0), Is0), cpp_local_init(V0, Hs, V) ), Is).
+cpp_local_init(E0, Hs, E) :- B0 = block([expr(0, E0)]), cpp_lambda_statics([], B0, Hs, B0, B), ( B == B0 -> E = E0 ; E = stmt_expr(B) ).
 cpp_local_base_has(B0, N) :- ( catch(cpp_base_name(B0, B), _, fail) -> cpp_has_member(B, N) ; atom(B0), ccl_tag(B0, Ms), member(member(_, N, _), Ms) ), !.
 cpp_local_statics_([], _, []).
 cpp_local_statics_([M0|Ms0], Hs, [M|Ms]) :- cpp_local_static_(M0, Hs, M), !, cpp_local_statics_(Ms0, Hs, Ms).
@@ -644,6 +652,7 @@ cpp_lambda_written_ret(Ret0, Ps, Ret) :- cpp_in_frame(( ccl_declare_params(Ps), 
 cpp_lambda_ret(Ps, Body, Ret) :- cpp_lambda_ret(none, Ps, Body, Ret).
 cpp_lambda_auto_ret(Ctx, base(Q, [auto]), Ps, Body, Ret) :- memberchk(decltype_auto, Q), !, cpp_decltype_auto_ret(Ctx, Ps, Body, Ret0), ( Ret0 == none -> cpp_rc_no_result(none, Ps, Body, Ret) ; Ret = Ret0 ).
 cpp_lambda_auto_ret(Ctx, base(Q, [auto]), Ps, Body, Ret) :- !, cpp_lambda_ret(Ctx, Ps, Body, Ret), cpp_ret_constrained(0, base(Q, [auto]), Ret).
+cpp_lambda_auto_ret(Ctx, ptr(Q, P), Ps, Body, Ret) :- !, cpp_lambda_ret(Ctx, Ps, Body, R), cpp_auto_ptr_ret(ptr(Q, P), R, Ret).
 cpp_lambda_auto_ret(Ctx, Ret0, Ps, Body, Ret) :- Ret0 =.. [K, Q, base(QA, [auto])], cpp_lambda_ret_mode(Ctx, Ps, Body, keep, T0, Lv), ccl_unref(T0, T1), cpp_merge_quals(QA, T1, T), cpp_ref_auto_result(K, Q, T, Lv, Ret).
 %% A `decltype(auto)' RESULT IS THE FIRST RETURN'S decltype ([dcl.type.auto.deduct]/5; 0.132), the return desugared in the
 %% context as an `auto' result's is: an unparenthesized name or member access its DECLARED type, any other expression its
@@ -708,7 +717,7 @@ cpp_body_typedefs_([S|Ss], [S|Ss1]) :- cpp_body_typedefs_(Ss, Ss1).
 cpp_deduced_ret(cond(_, A, B), T) :- ccl_type_of(A, TA), TA \== unknown, ccl_type_of(B, TB), TB \== unknown, TA \== TB,
     (   cpp_class_of_type(TA, CA), \+ cpp_class_of_type_of(B, CA), catch(cpp_converting_ctor(CA, B), error(not_lowered(_), _), fail) -> T = TA
     ;   cpp_class_of_type(TB, CB), \+ cpp_class_of_type_of(A, CB), catch(cpp_converting_ctor(CB, A), error(not_lowered(_), _), fail) -> T = TB ), !.
-cpp_deduced_ret(E, T) :- ( E = member(_, _) ; E = arrow(_, _) ), ccl_type_of(E, T0), T0 \== unknown, \+ cpp_type_const(T0), cpp_obj_const(E, const), !, ccl_add_quals([const], T0, T).   % A MEMBER OF A CONST OBJECT IS CONST (0.121; [expr.ref]/6, [dcl.type.cv]): the type of `std::forward<const V &>(v).__head' under `auto &&' is `const T &' -- libc++'s variant `__get_alt' deduced `T &', the copy constructor of a variant forwarded a non-const alternative and moved the source's string out
+cpp_deduced_ret(E, T) :- ( E = member(_, _) ; E = arrow(_, _) ), ccl_type_of(E, T0), T0 \== unknown, \+ cpp_type_const(T0), cpp_obj_const(E, const), !, ( catch(ccl_resolve_type(T0, arr(_, _)), _, fail) -> cpp_cv_deep([const], T0, T) ; ccl_add_quals([const], T0, T) ).   % (an array's elements, 1.6.219: `auto b() const { return d; }' of `int d[2]' was `cannot initialize return object of type 'int *' ...') A MEMBER OF A CONST OBJECT IS CONST (0.121; [expr.ref]/6, [dcl.type.cv]): the type of `std::forward<const V &>(v).__head' under `auto &&' is `const T &' -- libc++'s variant `__get_alt' deduced `T &', the copy constructor of a variant forwarded a non-const alternative and moved the source's string out
 cpp_deduced_ret(E, T) :- ccl_type_of(E, T).
 cpp_first_return(return(_, E), E) :- !.
 cpp_first_return(lambda(_, _, _, _), _) :- !, fail.                                              % A LAMBDA'S RETURN IS THE LAMBDA'S, never the enclosing function's (0.100): `auto make(int n) { int x = n; auto f = [&x](int k) { return x + k; }; return f; }' took `x + k' for make's first return, and with the lambda's `k' undeclared there refused lambda_result_type
