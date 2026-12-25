@@ -13331,12 +13331,17 @@ ir_alias_def(N, T, T1, Tg) :- ir_decl_gname(N, T, GS), ir_fn_sym(Tg, TS),   % th
     ir_vis_word(def, N, T1, ' = ', Vis), ( ccl_gattr_of(T1, weak) -> atomic_list_concat([' = weak ', Vis, 'alias '], K) ; atomic_list_concat([' = ', Vis, 'alias '], K) ),   % `#pragma weak A = B' and GCC's weak with alias (1.6.88)
     atomic_list_concat(['@', GS, K, LT, ', ptr @', TS], Def),
     ccl_log_add('$ir_gdefs', Def), ir_note_defined(GS),
-    nb_getval('$ir_gline', GL), nb_getval('$ir_aliases', As), nb_setval('$ir_aliases', [alias(TS, GL)|As]).
+    ( ccl_lang(cpp), TS \== Tg, \+ ccl_asm_label(Tg, _), \+ ir_defined(Tg) -> TA = q(Tg, TS) ; TA = TS ),
+    nb_getval('$ir_gline', GL), nb_getval('$ir_aliases', As), nb_setval('$ir_aliases', [alias(TA, GL)|As]).
 ir_lls_bare([], []).
 ir_lls_bare([A|As], [B|Bs]) :- ( sub_atom(A, 0, 4, _, 'ptr ') -> B = ptr ; atom_concat(B0, ' signext', A) -> B = B0 ; atom_concat(B0, ' zeroext', A) -> B = B0 ; B = A ), ir_lls_bare(As, Bs).
 ir_alias_targets_defined :- ir_codegen_off, !.   % -fsyntax-only asks it not, as clang's (1.6.59)
 ir_alias_targets_defined :- nb_getval('$ir_aliases', As), reverse(As, As1),
-    forall(member(alias(Tg, GL), As1), ( ir_defined(Tg) -> true ; throw(error(not_lowered(alias_undefined), where(file, line(GL)))) )).
+    forall(member(alias(Tg, GL), As1), ( Tg \= q(_, _), ir_defined(Tg) -> true ; ir_alias_no_target(Tg, GL) )).
+%% ... with clang's notes (1.6.218): a target is a symbol, and in C++ `alias("t1")' of `int t1(void)', whose symbol is `_Z2t1v', was taken by the name
+ir_alias_no_target(Tg, GL) :- ( Tg = q(N, S) -> ( ir_defined(N) -> fail ; atomic_list_concat(['function by that name is mangled as "', S, '"'], W), Ns = [n(GL, W)] ) ; Ns = [] ),
+    ir_say(GL, say('alias must point to a defined variable or function', error, [n(GL, 'the function or variable specified in an alias must refer to its mangled name')|Ns])).
+ir_alias_no_target(_, _).
 %% A FUNCTION THAT RETURNS TWICE (C 7.13.1.1; 0.201): `setjmp' (glibc's macro is `_setjmp'), `sigsetjmp' (`__sigsetjmp'),
 %% `savectx', `vfork' and `getcontext' are declared `returns_twice', as clang marks them, so that LLVM does not move or merge a
 %% function's frame across the second return (its stack colouring, a tail call, an inline of the caller)
