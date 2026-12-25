@@ -23549,8 +23549,11 @@ in the first topic (The ccllib gate).
   grow a buffer that a struct owns. The result keeps the owner's name beside its state, `w.$ra`, until that owner is given
   away again, and its null test finds the owner whole; a result that is not tested on the road of failure leaves it lost,
   `owner leaked`. The fields of the new block are those that the old one had, `w->a` live where `h->a` was: they held
-  nothing, so `h`'s memory was lost with no word where `w` was freed. `ownrealloc1.c`; refused, `ownrealloc_bad1.c` to
-  `ownrealloc_bad6.c`. (1.6.214)
+  nothing, so `h`'s memory was lost with no word where `w` was freed. SO IS THE BLOCK WHOSE RESULT A PLAIN POINTER HOLDS
+  (`ck_ra_plain/5`): `char *q = realloc(b->data, n); if (!q) return; b->data = q;`, C's plainest way to grow a buffer,
+  was refused where the function returned a borrowed struct, and `if (!q) { free(d); return; }` over an own d was `use
+  after move`, in every version. `ownrealloc1.c`, `plainrealloc1.c`; refused, `ownrealloc_bad1.c` to
+  `ownrealloc_bad6.c`, `plainrealloc_bad1.c`, `plainrealloc_bad2.c`. (1.6.214)
 - A NULL GIVEN THROUGH A CHAIN IS A NULL (1.6.214; C17 6.5.16/3; `ck_chained_null/1` in `ck_kind/3`): `r->name = r->note = NULL;`
   over two own fields was `a borrow stored where it cannot be followed: 'r->note'`, and `p = q = NULL;` left the own p live,
   so its next value was `owner overwritten while live`. `nullchain1.c`. (1.6.214)

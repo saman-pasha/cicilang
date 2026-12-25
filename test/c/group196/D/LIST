@@ -917,3 +917,6 @@ stepval|r|stepval1.c|
 stepval|f|stepval_bad1.c|
 stepval|f|stepval_bad2.c|
 stepval|f|stepval_bad3.c|
+plainrealloc|e|plainrealloc1.c|
+plainrealloc|f|plainrealloc_bad1.c|
+plainrealloc|f|plainrealloc_bad2.c|
