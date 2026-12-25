@@ -3689,13 +3689,17 @@ cpp_ctad_args_(N, As, Args) :- atom(N), atom_concat('$guide.', N, G),   % THE WR
     findall(TPs-Ps-RT, catch(cpp_template(G, TPs, deduction_guide(_, _, Ps, RT)), _, fail), Gs),
     (   member([]-Ps-RT, Gs), cpp_ctad_exact(Ps, As), cpp_ctad_guide_args(N, [], Ps, RT, As, Args)   % A GUIDE THAT IS NO TEMPLATE AND TAKES THE ARGUMENTS EXACTLY WINS (1.6.111; [over.match.best]/2.4): `Box(Tag) -> Box<int>' over `template <class T> Box(T) -> Box<T>' for `Box q(Tag{9})', as clang chooses; it was no candidate, and q a `Box<Tag>'
     ->  true
-    ;   member(TPs-Ps-RT, Gs), cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args), catch(cpp_types(Args, _), error(not_lowered(_), _), fail)   % A GUIDE WHOSE RESULT DOES NOT SUBSTITUTE IS NO CANDIDATE (0.132; the guide is a function template whose result is part of its signature): `split_view(_Range &&, _Pattern &&) -> split_view<views::all_t<_Range>, views::all_t<_Pattern>>' with `_Pattern = char' names `views::all_t<char>', which has no type, and the guide over `range_value_t<_Range>' is the one views::split(s, ' ') takes
+    ;   member(TPs-Ps-RT, Gs), TPs \== [], cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args), catch(cpp_types(Args, _), error(not_lowered(_), _), fail)   % A GUIDE WHOSE RESULT DOES NOT SUBSTITUTE IS NO CANDIDATE (0.132; the guide is a function template whose result is part of its signature): `split_view(_Range &&, _Pattern &&) -> split_view<views::all_t<_Range>, views::all_t<_Pattern>>' with `_Pattern = char' names `views::all_t<char>', which has no type, and the guide over `range_value_t<_Range>' is the one views::split(s, ' ') takes
     ->  true
-    ;   member(TPs-Ps-RT, Gs), cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args) ), cpp_trace(ctad_guide(N, Args)), !.   % ... else the first that deduces, as before
+    ;   member(TPs-Ps-RT, Gs), TPs \== [], cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args) ), cpp_trace(ctad_guide(N, Args)), !.   % ... else the first that deduces, as before
 cpp_ctad_args_(N, As, Args) :-
     catch(cpp_class_template(N, TPs, Item), _, fail), cpp_template_class_def(Item), Item = declare(_, base(_, [Spec])), ( Spec = class(_, _, _, Ms) ; Spec = struct(_, Ms) ), Ms \== none,   % a plain struct template reads as `struct(N, Ms)'
     cpp_guide_params(Ms, Ps00), cpp_guide_member_types(Ms, Ps00, Ps0), cpp_ctad_self(N, TPs, Ps0, Ps), catch(cpp_signature_holds(N, TPs, Ps, [], As, B), error(not_lowered(_), _), fail),
     cpp_ctad_bind(TPs, B, Args), Args \== [], cpp_trace(ctad(N, Args)), !.
+%% ... and the guide that is no template and takes the arguments through a conversion after those that deduce them ([over.best.ics]; 1.6.219): `Box(const char *) -> Box<Str>' was taken for
+%% every argument, `Box c{4.5};' beside `template <class T> Box(T) -> Box<T>' refused, `no viable conversion from 'double' to 'Str'', a valid program
+cpp_ctad_args_(N, As, Args) :- atom(N), atom_concat('$guide.', N, G), catch(cpp_template(G, [], deduction_guide(_, _, Ps, RT)), _, fail), length(As, K), length(Pre, K), append(Pre, Rest, Ps), \+ ( member(P, Rest), P \= param(_, _, _) ), catch(cpp_args_fit(Pre, As), error(not_lowered(_), _), fail),
+    cpp_ctad_guide_args(N, [], Pre, RT, As, Args), !.
 %% AN IMPLICIT GUIDE'S PARAMETER THAT NAMES A MEMBER TYPEDEF OF THE TEMPLATE is the typedef's type ([over.match.class.deduct]/1:
 %% the guide is the constructor in the class template's own terms; 0.201): `explicit lock_guard(mutex_type &)' over `typedef
 %% _Mutex mutex_type;' deduces `_Mutex' from a mutex -- C++17's `std::lock_guard g(m);', `std::unique_lock u(m);' and

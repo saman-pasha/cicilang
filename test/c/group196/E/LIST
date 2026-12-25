@@ -604,3 +604,6 @@ inst-named|w|instnamed6.cpp|
 ns-base|r|nsbase1.cpp|
 unn-local|w|unnlocal1.cpp|
 pack-after|r|packafter1.cpp|
+guide-conv|r|guideconv1.cpp|
+guide-conv|r|guideconv2.cpp|
+guide-conv|r|guideconv3.cpp|

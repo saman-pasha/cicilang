@@ -14390,6 +14390,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   clang chooses; it was no candidate, and `q` a `Box<Tag>`. A GLOBAL'S CLASS TEMPLATE ARGUMENTS ARE DEDUCED as a local's
   ([dcl.type.class.deduct]; `cpp_item/2` of a declaration): `Box w{5};`, `Box w(5);` and `Box w = 5;` at namespace scope
   were `variable has incomplete type 'Box'`. Fixture `enumdeduce.cpp`. (1.6.111)
+- ... AND ONE THAT TAKES THE ARGUMENTS THROUGH A CONVERSION COMES AFTER THOSE THAT DEDUCE THEM (1.6.219; [over.best.ics],
+  [over.match.best]/2.4; the last clause of `cpp_ctad_args_/3`): `Box(const char *) -> Box<Str>` was taken for every
+  argument, so `Box c{4.5};` beside `template <class T> Box(T) -> Box<T>`, and beside the constructor `Box(T)`, was
+  `no viable conversion from 'double' to 'Str'`, a refusal of a valid program; and `W(int, int, int) -> W<long>` takes
+  its arguments where no other guide does. `test/c/group196/E/guideconv1.cpp` to `guideconv3.cpp`. (1.6.219)
 - THE DEDUCED SPECIALIZATION SATISFIES ITS TEMPLATE'S CONSTRAINTS ([temp.names]/8; 0.132; `cpp_ctad_satisfied/2` after
   every road of `cpp_ctad_args/3`), else the deduction refuses `constraint_not_satisfied`: a requirement that makes it is
   unmet, any other use an error. `owning_view{c}` of a char deduced `owning_view<char>` against `template <range _Rp>
