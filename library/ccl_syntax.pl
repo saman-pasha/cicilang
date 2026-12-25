@@ -9464,20 +9464,24 @@ ccl_mt_kind(paren(E), K) :- !, ccl_mt_kind(E, K).
 ccl_mt_kind(E, K) :- ( E = call(_, _) -> K = call ; K = other ).   % a return of a call, or of another value, told apart from the others of its line
 %% C++: A DECLARATION IS A STATEMENT WHEREVER ONE MAY STAND (1.6.204; [stmt.pre]/1, its scope the statement's own, [stmt.select]/1): `if (n) int z = 1;',
 %% `for (;;) struct s { int a; } v;' were `could not read this item'. C has none there
-ccl_substmt(Env, block([D])) --> ccl_cpp, ccl_sub_decl_ahead(Env), ccl_push_scope, ccl_block_item(Env, _, D), ccl_pop_scope, !.
+ccl_substmt(Env, block([D])) --> ccl_cpp, ccl_sub_decl_ahead, ccl_push_scope, ccl_block_item(Env, _, D), ccl_pop_scope, !.
+ccl_substmt(Env, block([D])) --> ccl_cpp, ccl_sub_id_ahead, ccl_push_scope, ( ccl_block_item(Env, _, D), { ccl_sub_declares(D) } -> ccl_pop_scope ; ccl_pop_scope, { fail } ), !.   % (its scope closed again where it is a product, `if (a) T * b;' over an object T: the next function's `if (m) T x = 3;' was not read, 1.6.218)
 %% ... A DECLARATION IS NO STATEMENT IN C (C17 6.8.4/1, 6.8.5/1; 1.6.214): `for (...) int b = 1;', `if (a) int c = 2;', an `else''s, a `do''s, `if (a) _Static_assert(1, "");' stopped the read, `could not read this item', and
 %% nothing of the file was read after it; clang's `expected expression' stands at its first word, and the declaration is left out to its `;'
 ccl_substmt(_, block([])) --> { ccl_lang(c), ccl_rc_on }, ccl_sub_decl_word(L), !, ccl_comma_here(S), { ccl_here(F, _), length(S, K), ccl_refuse_on(F, L, ['expected expression'], body(K)) }, ccl_sub_decl_skip(0).
 ccl_substmt(Env, S) --> ccl_statement(Env, S).
 ccl_sub_decl_word(L, [T|Ts], [T|Ts]) :- T = tok(kw, W, L), ( ccl_rc_decl_word(T) -> true ; memberchk(W, ['_Static_assert', static_assert, '_Alignas', alignas, '_Thread_local', '_Complex', '_Noreturn', '__auto_type']) ).
 ccl_sub_decl_skip(D, [T|Ts], R) :- T = tok(K, W, _), ( K == p, W == ';', D =:= 0 -> R = Ts ; K == p, W == '}', D =:= 0 -> R = [T|Ts] ; ( K == p, memberchk(W, ['(', '[', '{']) -> D1 is D + 1 ; K == p, memberchk(W, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), ccl_sub_decl_skip(D1, Ts, R) ).
-ccl_sub_decl_ahead(_, S, S) :- S = [tok(kw, K, _), tok(Kd, V, _)|_], ( memberchk(K, [struct, union, enum, class, typedef, static, constexpr, register, extern, using]) -> true ; memberchk(K, [int, char, short, long, float, double, signed, unsigned, bool, wchar_t, auto, const, volatile, char8_t, char16_t, char32_t]), \+ ( Kd == p, memberchk(V, ['(', '{']) ) ).
-%% ... and one that begins with a type's name (1.6.218): `if (n) T x = 3;', `else n::s a, b;', `while (m--) box<int> *p = &q;' -- a name, through a scope and with its
-%% template arguments, that a second name follows, or a declarator's `*' or `&' where the name is a type in scope
-ccl_sub_decl_ahead(Env, S, S) :- S = [tok(id, N, _)|R], \+ R = [tok(p, ':', _)|_], ccl_sub_name(R, R1), !, ( R1 = [tok(id, M, _)|_] -> M \== tie ; R1 = [tok(p, P, _), tok(id, _, _)|_], memberchk(P, ['*', '&', '&&']), \+ ( ccl_fr_find('$ccl_scope', N, T), T \== '$type' ) ).
-ccl_sub_name([tok(p, '::', _), tok(id, _, _)|R], R1) :- !, ccl_sub_name(R, R1).
-ccl_sub_name([tok(p, '<', _)|R], R1) :- ccl_nd_angles(R, 1, R2), !, ( R2 = [tok(p, '::', _)|_] -> ccl_sub_name(R2, R1) ; R1 = R2 ).
-ccl_sub_name(R, R).
+ccl_sub_decl_ahead(S, S) :- S = [tok(kw, K, _), tok(Kd, V, _)|_], ( memberchk(K, [struct, union, enum, class, typedef, static, constexpr, register, extern, using]) -> true ; memberchk(K, [int, char, short, long, float, double, signed, unsigned, bool, wchar_t, auto, const, volatile, char8_t, char16_t, char32_t]), \+ ( Kd == p, memberchk(V, ['(', '{']) ) ).
+%% ... and one that a type's name begins (1.6.214): `if (n) T x;', `for (;;) S s{1};', `while (n--) U u = n;' in a template were `could not read this item'; what the block's own reading makes no
+%% declaration is the statement that it is
+ccl_sub_id_ahead(S, S) :- ( S = [tok(p, '::', _)|S1] -> true ; S = [tok(kw, typename, _)|S1] -> true ; S1 = S ), ( S1 = [tok(kw, decltype, _), tok(p, '(', _)|S2] -> ccl_scan_group(S2, 1, R) ; ccl_sub_name(S1, R) ), ccl_sub_stars(R, R1), R1 = [tok(id, X, _), tok(p, O, _)|_], X \== tie, memberchk(O, [';', '=', ',', '{', '(', '[']), !.
+ccl_sub_id_ahead(S, S) :- S = [tok(id, N, _), tok(p, '(', _)|S1], ccl_sub_stars(S1, S2), S2 = [tok(id, _, _), tok(p, ')', _), tok(p, O, _)|_], ( memberchk(O, [';', '=', '{']) -> true ; S1 \== S2, O == '(' ), \+ ccl_local_variable(N), ccl_known_typedef(genv, N), !.   % `if (n) T(x);' declares x, `T(*fp)(int) = 0;' fp
+ccl_sub_name([tok(id, _, _)|S], R) :- ( S = [tok(p, '<', _)|S1], ccl_skip_targs(S1, 1, S2) -> true ; S2 = S ), ( S2 = [tok(p, '::', _)|S3] -> ccl_sub_name(S3, R) ; R = S2 ).
+ccl_sub_stars([tok(p, O, _)|S], R) :- memberchk(O, ['*', '&', '&&']), !, ccl_sub_stars(S, R).
+ccl_sub_stars([tok(kw, const, _)|S], R) :- !, ccl_sub_stars(S, R).
+ccl_sub_stars(R, R).
+ccl_sub_declares(D) :- ( D = '$splice'(Ds) -> member(D1, Ds), nonvar(D1), D1 = declaration(_, _, _, _) ; D = declaration(_, _, _, _) ), !.
 ccl_statement(Env, S) --> ccl_line(L), ccl_comma_here(S0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L) }, ccl_statement_(Env, S), { b_setval('$ccl_stmt_line', O), ccl_unseq_here(S, S0) }.
 %% ... C++'S -Wunsequenced AT THE READ (1.6.196, ir_unseq_words/2), a held word of the function; in a template none, whose instance would say it with clang's note
 ccl_unseq_here(S, S0) :- ( ccl_lang(cpp), ccl_unseq_asked(S) -> ( S = '$splice'(Ss) -> true ; S = block([D|_]), S0 = [tok(kw, _, _)|_] -> Ss = [D] ; Ss = [S] ), forall(( member(S1, Ss), compound(S1), arg(1, S1, L), integer(L) ), ( catch(ir_unseq_words(S1, Ws), _, fail), Ws \== [], ccl_held_here(Ws, L, S0) -> true ; true )) ; true ).
