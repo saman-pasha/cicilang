@@ -696,3 +696,8 @@ valpart|w|valpart6.cpp|
 refcast|r|refcast1.cpp|
 refcast|r|refcast2.cpp|
 refcast|f|refcast3.cpp|
+elarr|r|elarr1.cpp|
+elarr|r|elarr2.cpp|
+elarr|f|elarr_bad1.cpp|
+elarr|f|elarr_bad2.cpp|
+elarr|f|elarr_bad3.cpp|

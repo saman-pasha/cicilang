@@ -23028,7 +23028,9 @@ in the first topic (The ccllib gate).
   vs.push_back(std::move(q));` borrows vs. The texts are dropped where the check does not see what happens to the object
   -- a function that takes it, a swap, a splice, a release, a member that no table names --, and an object that a
   pointer, a reference or a closure names beside has none (`ck_el_seen/1`). `libinval1.cpp` to `libinval5.cpp`; refused,
-  `libinval_bad1.cpp` to `libinval_bad9.cpp`. (1.6.214)
+  `libinval_bad1.cpp` to `libinval_bad9.cpp`. An element's ARRAY MEMBER is of the element (`ck_el_array/1`): `int *p = &v[1].a[1];` was `plain
+  pointer not consumed`, a valid program refused, and `int *p = v[1].a; v.push_back(e); *p` built. `elarr1.cpp`, `elarr2.cpp`,
+  `elarr_bad1.cpp` to `elarr_bad3.cpp` in `test/c/group196/C`. (1.6.214)
 - A POINTER THAT A LOCAL RECORD KEEPS POINTS TO THE LOCAL THAT ITS SLOT BORROWS (1.6.127; the record of 0.303;
   `ck_member_points_to/3` in `ck_resolve/3` and `ck_replaced_base/3`): `ctx c = { &v }; grow(c.b, c.b->data)` built, and
   the callee read the buffer that it freed. The slot's key holds the borrow of v, so `c.b->data` is `v.data` and `c.b`
@@ -23750,7 +23752,8 @@ in the first topic (The ccllib gate).
   check holds a local reference as the pointer it is, and the desugared code reads its name as the referent, so `int *&q
   = p; *q = 9;` -- `deref(id(q))`, a store into `arr[0]` -- was typed as p itself, an `int *` slot given no owner, `no
   owner behind: '*q'`. And THE ADDRESS OF WHAT A RETURNED REFERENCE NAMES IS NO NEW MEMORY (`ck_ref_rooted/1`): `int *p =
-  &hr();` over `int &hr()` was `plain pointer not consumed`. `test/cpp/run/refplaces.cpp`. AND A RETURNED VALUE'S TYPE
+  &hr();` over `int &hr()` was `plain pointer not consumed`. So are a member's and an array member's
+  element's, `&hr().k`, `&hr().a[1]` (1.6.214; `ck_lib_call_place/1`). `test/cpp/run/refplaces.cpp`. AND A RETURNED VALUE'S TYPE
   (1.6.23; `ck_ref_view/2` in `ck_no_escape/2`): `return cr + 1;` over `const int &cr = x;` was typed as pointer
   arithmetic over the borrow of x, `a borrow leaves the function`, an older false refusal; a pointer out of the
   referent, `return &r + 0;`, is refused still. `test/cpp/run/refvalues.cpp`. (1.6.22, 1.6.23)
