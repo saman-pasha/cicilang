@@ -725,3 +725,5 @@ bsetjmp|r|bsetjmp1.c|
 bsetjmp|r|bsetjmp1.c|-O2
 bsetjmp|l|bsetjmp2.c|
 bsetjmp|f|bsetjmp3.c|
+foldempty|w|foldline1.cpp|
+foldempty|w|foldline2.cpp|
