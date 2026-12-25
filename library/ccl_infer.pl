@@ -1430,6 +1430,7 @@ ccl_type_of(coro_mem, ptr([], base([], [void]))) :- !.
 ccl_type_of(alloc(_, T, _), ptr([], T)) :- !.                                      % an allocation function's block, of the type it is made for (0.202)
 ccl_type_of(dealloc(_, _, _), base([], [void])) :- !.
 ccl_type_of(label_addr(_, _), ptr([], base([], [void]))) :- !.   % GNU's address of a label, a `void *' (1.6.79)
+ccl_type_of(addr(id(N)), ptr([], ptr([], E))) :- atom(N), ccl_lang(cpp), ccl_arr_param(N), ccl_type_of(id(N), T), catch(ccl_resolve_type(T, arr(_, E)), _, fail), !.   % the address of a parameter declared as an array is a pointer to the pointer that it is ([dcl.fct]/5; 1.6.218): `int **p = &a;' of `int a[8]' was refused, `an rvalue of type 'int (*)[8]''
 ccl_type_of(addr(E), T) :- !, ccl_type_of(E, ET), ( ET == unknown -> T = unknown ; T = ptr([], ET) ).
 ccl_type_of(neg(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.
 ccl_type_of(pos(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.   % `+z' is the complex itself (6.5.3.3/2; 0.194): <tgmath.h> types its argument by `__typeof__ (+(expr))'

@@ -1,0 +1,10 @@
+:- discontiguous('$cpp_hdr_ast'/2).
+:- discontiguous('$cpp_hdr_ast_ns'/2).
+:- discontiguous('$cpp_hdr_plain'/3).
+:- discontiguous('$cpp_hdr_nd'/3).
+'$cpp_hdr_ast'(integral_constant,template(20,[tparam(type,'_Tp',none),tparam(base([],[typedef('_Tp')]),'__v',none)],declare(21,base([],[class(struct,integral_constant,[],[member(base([static,const,const],[typedef('_Tp')]),value,none),default_init(value,id('__v')),typedef(23,[var(value_type,base([],[typedef('_Tp')]),none)]),typedef(24,[var(type,base([],[typedef(integral_constant)]),none)]),method(25,[constexpr,const,noexcept],base([],[typedef(value_type)]),operator(conv(base([],[typedef(value_type)]))),[],false,block([return(25,id(value))])),method(27,[constexpr,const,noexcept],base([],[typedef(value_type)]),operator('()'),[],false,block([return(27,id(value))]))])])))).
+'$cpp_hdr_ast_ns'(integral_constant,[std,inline('__1')]).
+'$cpp_hdr_ast'('_BoolConstant',template(34,[tparam(base([],[bool]),'_Val',none)],typedef(35,[var('_BoolConstant',base([],[typedef(tmpl(integral_constant,[base([],[bool]),id('_Val')]))]),none)]))).
+'$cpp_hdr_ast_ns'('_BoolConstant',[std,inline('__1')]).
+'$cpp_hdr_ast'(bool_constant,template(38,[tparam(base([],[bool]),'__b',none)],typedef(39,[var(bool_constant,base([],[typedef(tmpl(integral_constant,[base([],[bool]),id('__b')]))]),none)]))).
+'$cpp_hdr_ast_ns'(bool_constant,[std,inline('__1')]).

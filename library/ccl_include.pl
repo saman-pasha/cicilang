@@ -1299,7 +1299,7 @@ ccl_ast_lines([in(Path, I)|Is], Qs, Out) :-
     ccl_ast_lines(Is, Qs, O2).
 ccl_ast_clause(T, [A, '.\n'|O], O) :- term_to_atom(T, A).
 ccl_plain_item(template(_, _, I), N, L, F) :- !, ccl_plain_item(I, N, L, F).
-ccl_plain_item(function(L, _, _, N, _, _, _), N, L, F) :- atom(N), '$ccl_fnword'(L, N, lib(F), plain), !.
+ccl_plain_item(function(L, _, _, N, _, _, _), N, L, F) :- atom(N), catch('$ccl_fnword'(L, N, lib(F), plain), _, fail), !.   % (a process that read no function yet has no table: <cstring> read alone wrote no summary, 1.6.218)
 ccl_sum_mnames([], []) :- !.
 ccl_sum_mnames(Ms, [mnames(Ns)|Out]) :- ccl_sum_mnames_(Ms, 100, Ns, Rest), ccl_sum_mnames(Rest, Out).
 ccl_sum_mnames_([], _, [], []) :- !.

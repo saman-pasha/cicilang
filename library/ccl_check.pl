@@ -6844,6 +6844,7 @@ ck_restore_keys([], _, St, St).
 ck_restore_keys([K|Ks], St0, St1, St) :- ( ck_state(St0, K, S) -> ck_set(St1, K, S, St2) ; St2 = St1 ), ck_restore_keys(Ks, St0, St2, St).
 ck_may_throw(throw) :- !.
 ck_may_throw(id(free)) :- !, fail.   % the check's own spelling of a delete's deallocation
+ck_may_throw(id(N)) :- atom(N), sub_atom(N, 0, _, _, '__builtin_'), N \== '__builtin_operator_new', !, fail.   % clang's builtins throw nothing (1.6.218): `va_end(ap)' after a vasprintf that stored its string through the function's out-parameter was `owner live where a call may throw'
 ck_may_throw(id(N)) :- atom(N), ( catch(ir_nothrow_callee(N), _, fail) -> true ; ck_c_library_quiet(N) -> true ; catch(cpp_nx_lazy_holds(N), _, fail) -> true ; ck_copy_quiet(N) ), !, fail.
 ck_may_throw(F) :- \+ ( catch(ccl_type_of(F, T), _, fail), ccl_resolve_type(T, RT), ( RT = ptr(_, fn(_, _, Q)) ; RT = fn(_, _, Q) ), nonvar(Q), Q = q(_, Qs), memberchk(noexcept, Qs) ).
 %% an implicit copy or assignment of a class whose members' throw nothing ([except.spec]/11; 1.6.214): `R x = t->r;' over a struct that holds a std::string, an owner t live, leaked t where
