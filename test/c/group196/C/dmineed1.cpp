@@ -27,5 +27,7 @@ struct Named { typedef struct N { int v = 4; } T; using S = N; void f(T y = T())
 struct Dflt { struct N { int v = 4; N() = default; }; static int f(const N &x = N()); };
 struct Nox { struct N { int v = 4; N() noexcept = default; }; static int f(const N &x = N()); };
 struct Un { union U { int v = 4; char c; }; static int f(U x = U()); };
+struct Fr { struct N { int v = 4; }; friend int fr(N x = N()) { return x.v; } };
+struct Dt { struct N { int v = 4; }; ~Dt() noexcept(noexcept(N())); };
 struct Outer { struct B { struct N { int v = 4; }; static int f(N x = N()); }; };
 int main() { Engine e(3); return 0; }

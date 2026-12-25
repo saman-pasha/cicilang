@@ -13918,6 +13918,37 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   version; `auto &&[i, j] = std::move(q);` and `static_cast<Q &&>(q)` named the members of a copy, so that `j = 7;` was
   written nowhere, with no word. The other temporaries of its initializer end with it, as a declaration's do.
   `bindtemp1.cpp`. (1.6.214)
+- A NESTED CLASS'S DEFAULT MEMBER INITIALIZER THAT THE CLASS AROUND IT NEEDS BEFORE IT IS COMPLETE ([class.mem.general]/7;
+  clang's `BuildCXXDefaultInitExpr`; `cpp_dmi_needed/6`): `struct Engine { struct Options { int size = 4; };
+  Engine(Options o = Options()); };`, which clang++ and g++ refuse, was built. A default argument, a noexcept
+  specification, a static member's initializer, an enumerator, a member array's bound, a member's `decltype` and a
+  static assertion of the class or of one nested in it are read before its nested classes' initializers
+  (`cpp_dmi_use_in/7`). An object made there is `default member initializer for 'size' needed within definition of
+  enclosing class 'Engine' outside of member functions`, said by the outermost class. `T()`, `new T`, an inline static
+  member and a member or a base of T ask the exception specification of T's default constructor, once a class: each of
+  its members is said at the class, with a note of each constructor on the way; one defaulted with a noexcept of its
+  own is asked where its use is evaluated (`first required here`). The braces of an aggregate, `T{}`, `{}`, `{1, {}}`
+  and `{.u = 1}`, say the first member that they leave out where they stand, at each use (`cpp_dmi_walk/8`,
+  `cpp_dmi_left/4`). A body, a constructor's list, a member's own default, a constructor that the program wrote and a
+  class template's instance need none. `dmineed1.cpp` to `dmineed3.cpp`, and `dmifine1.cpp`, what stays taken.
+  (1.6.214)
+- `::N` NAMES THE FILE'S N IN A CLASS THAT HAS AN N ([basic.lookup.qual.global]/1; `cpp_class_hides/1`): `static int N =
+  3; struct C { static constexpr int N = 4; int g() { return ::N; } };` returned 4, WITH NO WORD, an enumerator's and a
+  type's the same. In the class's words its own N is the bare name's, whatever kind it has beside the file's: a member
+  function of a class's or a class template's name is called (`cpp_class_fn_named/1`), and no arguments are deduced for
+  it (`cpp_ctad_args/3`). An instance's own name is its template's. `twokinds1.cpp`. (1.6.214)
+- A CLASS'S OWN MEMBER HIDES A BASE'S ENUMERATOR AND CONSTANT OF ITS NAME ([class.member.lookup]/3;
+  `cpp_enum_class_tag/3`, `cpp_static_const/3`): `C::N` over `struct A { enum { N = 3 }; }; struct C : A { static
+  constexpr int N = 4; };` was 3, WITH NO WORD. `basehide1.cpp`. (1.6.214)
+- A NAMESPACE'S TYPEDEF OF THE NAME OF ANOTHER SCOPE'S CLASS OR ENUMERATION IS THE NAMESPACE'S (`cpp_ns_td_beside/3`):
+  `struct N { int a; }; namespace n { typedef int N; }` made `::N` and the file's bare N an int. `nstdbeside1.cpp`.
+  (1.6.214)
+- A MEMBER OF A CLASS THAT A NESTED CLASS NESTS IS COMPLETE ([class.mem.general]/6; `cpp_incomplete_members_check/3`):
+  `struct S { struct O { struct L { int m; }; }; O::L x; };` was `field has incomplete type 'O::L'`, a valid program,
+  and so was one that names its holder's `O::L`. `nestpath1.cpp`. (1.6.214)
+- A DEFAULT ARGUMENT THAT A MEMBER FUNCTION'S DEFINITION GIVES OUT OF ITS CLASS IS READ IN THE CLASS'S WORDS
+  ([basic.lookup.unqual]/7; `cpp_default_in/2`): `int A::g(int k = s()) { ... }` was `use of undeclared identifier 's'`;
+  a data member there is `invalid use of non-static data member`. `outdflt1.cpp`. (1.6.214)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -20980,6 +21011,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   is held to its own declaration, one of several overloads too; a free operator's prototype keeps its noexcept by its
   parameters (`ccl_exc_mark/5`). `nxops1.cpp` in `test/c/group196/C`; `detect1.cpp` there holds the detection idiom,
   `void_t<decltype(...)>`, over 29 forms and six types.
+- `noexcept` OVER THE OTHER PARTS THAT MAY THROW (1.6.214; [expr.unary.noexcept]/3, clang's `canThrow`;
+  `cpp_nx_part/2`, `cpp_nx_part_throws/2`): a new-expression by its allocation function, the class's own too, then its
+  constructor; a placement at an address and one of `std::nothrow` by their constructor alone; a `dynamic_cast` to a
+  reference; a `typeid` of what a pointer to a polymorphic class names; a temporary's and a `delete`'s destructor;
+  a member function that its class's words name bare, a static one or not, by the overload that the call takes where
+  some are noexcept (`cpp_nx_own_method/3`); a nested class's constructor by its bare name, its path or its typedef
+  (`cpp_nx_scoped_type/2`); and a function that the program declares and does not define, `int g();`. Each was true,
+  WITH NO WORD, in a body, a lambda, a constant and a noexcept specification. `nxparts1.cpp`, `nxdecl1.cpp`.
 - A CALL OF A FUNCTION WITH A CONDITIONAL NOEXCEPT ([except.spec]/2, /13; 0.199, reader 151, lowering 112): the
   condition is evaluated for each specialization. The desugaring substitutes it with an instance's bindings, its packs'
   among them (`cpp_subst_nxsto/3`), keeps it beside the emitted function's name (`'$cpp_nxdef'`; `'$cpp_nxsrc'` for a
