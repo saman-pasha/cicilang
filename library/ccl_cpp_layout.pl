@@ -626,6 +626,12 @@ cpp_trailing_rets([M0|Ms], [M|Ms1]) :- cpp_trailing_ret(M0, M), cpp_trailing_ret
 cpp_trailing_ret(method(L, Qs, base(_, [auto]), M, Ps, V, Body), method(L, Qs, T, M, Ps, V, Body)) :- memberchk(trailing(T), Qs), !.
 cpp_trailing_ret(template(L, TPs, M0), template(L, TPs, M)) :- !, cpp_trailing_ret(M0, M).
 cpp_trailing_ret(M, M).
+%% AN ANONYMOUS STRUCT'S MEMBERS ARE ITS HOLDER'S, AND ITS BRACES IN A LIST ARE ITS OWN (1.6.214; [dcl.init.aggr]/4): the program's class keeps where each such struct
+%% begins among its members and how many it has, '$cpp_anon_grp'(C, First, K), which cpp_lse_mem/5 reads: `W y{1, {2}, 4}' over `struct W { int t; struct { int c, d; };
+%% int e; int sum() const; };' gave d the 4 and left e zero, with no word
+cpp_note_anon_grps(Ms0, C) :- nb_getval('$cpp_in_lib', no), member(nested(base(_, [S])), Ms0), ( S = struct(anon, Ns) ; S = class(_, anon, _, Ns) ), is_list(Ns), catch(cpp_norm_members_([nested(base([], [S]))], 0, Fs), _, fail),
+    findall(N, ( member(member(_, N, _), Fs), N \== anon ), [N1|Rs]), length(Rs, K0), K is K0 + 1, \+ '$cpp_anon_grp'(C, N1, K), assertz('$cpp_anon_grp'(C, N1, K)), cpp_note_anon_grps(Ns, C), fail.
+cpp_note_anon_grps(_, _).
 cpp_norm_members_([], _, []).
 cpp_norm_members_([nested(base(_, [class(_, anon, _, Ns0)]))|Ms], K, Ms1) :- !,            % the same struct in C++'s own shape, which is what it is with default member initializers
     cpp_anon_unpack(Ns0, Ns), cpp_norm_members_(Ns, 0, Ns1), cpp_anon_bounds(Ns1, Ns2), cpp_norm_members_(Ms, K, Ms2), append(Ns2, Ms2, Ms1).

@@ -106,7 +106,7 @@ cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', C
 %% `int i' took the first declared, where clang++ says `call to 'f' is ambiguous'. Asked where the best one has such a twin
 %% of its score; each overload of the name the program's, the program's code alone
 cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_twin_cores(Ps, Ks),
-    cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_twin_cores(Q, Ks1), Ks1 == Ks,
+    cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, \+ cpp_same_params(Ps, Q), cpp_twin_cores(Q, Ks1), Ks1 == Ks,   % one declared again through a typedef is one function (1.6.214): `int mine(size_t n);' beside `int mine(unsigned long n) { ... }'
     cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_refuse_tied(fn([F]), Cands, As).
 cpp_twin_ambiguous(_, _, _, _).
 %% ... each overload of the name the program's, one that it only declares too (1.6.214): `int f(long); int f(unsigned long);' and `f(3)' took the first
@@ -125,7 +125,7 @@ cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, 
 %% reference, or arithmetic in both over an arithmetic argument; the best one is to be better at one and worse at none.
 %% Each overload of the name the program's, the program's code alone
 cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_params_key(Ps, K0),
-    member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
+    member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, \+ cpp_same_params(Ps, Q), cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
     cpp_refuse_tied(fn([F]), Cands, As).
 cpp_rank_ambiguous(_, _, _, _).
 cpp_arith_cmps(_, _, [], []) :- !.

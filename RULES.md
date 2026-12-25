@@ -12108,8 +12108,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A CLASS WITH A BASE THAT HAS BYTES IS NOT EMPTY, WHICHEVER BASE THAT IS (the ABI's 2.2; 1.6.214; `cpp_empty_class/1`): `struct Im : L0, L1 {}; struct Tu : Im { int z; };` over an empty L0 laid z
   over L1's member, with no word: the first base alone was asked. The lists' topic `emptylater`. (1.6.214)
 - AN EMPTY BASE'S ITEM OF A BRACED LIST IS DROPPED AT EVERY LEVEL OF THE LIST, A GLOBAL'S AND A STATIC LOCAL'S TOO ([dcl.init.aggr]/4; 1.6.214; `cpp_list_sans_empty/4`, `cpp_lse/4`): `Im g{{}, {1}};`
-  and `M m{{{}, {1}}, 3};` were `excess elements in struct initializer`. A member whose braces are elided takes its elements' literals; a base that constructs keeps its item. The lists' topic
-  `aggempty`. (1.6.214)
+  and `M m{{{}, {1}}, 3};` were `excess elements in struct initializer`. A member whose braces are elided takes its elements' literals; a base that constructs keeps its item. In a run-time
+  global's list, a return's, an argument's, a temporary's and a new-expression's too; each list once, since a second walk would drop a later base's. The lists' topic `aggempty`. (1.6.214)
 - AN EMPTY FIRST BASE IS INITIALIZED THROUGH A POINTER OF ITS OWN TYPE (1.6.214; `cpp_first_base_call/5`): `Leaf<0, Empty>{e}` beside `Leaf<1, int>{x}`, each with a member `v`, was `member 'v' found
   in multiple base classes of different types`. The lists' topic `emptyinit`. (1.6.214)
 - A CONSTANT EVALUATION READS A PLAIN STRUCT'S BASE SUB-OBJECT, OF A FILE'S AND OF A BLOCK'S OBJECT TOO ([expr.const]; 1.6.214; `cpp_eval_class_named/2`, `cpp_eval_type_of/3`): `g(d)` of
@@ -12118,6 +12118,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (*)(int), int)` and `double apply(double (*)(double), double)` called the first with 1, with no word, the set ranked by its first declared `sq`. The lists' topic `setrank`. (1.6.214)
 - A TRAILING RESULT STANDS IN A POINTER'S AND A REFERENCE'S DECLARATOR AND IN A TYPE'S NAME ([dcl.fct]/2; 1.6.214; `ccl_ptr_trailing//3`): `auto (*p)(int) -> int = f;`, `using F = auto(int) -> int;`
   and `R<auto(char) -> long>` were `expected unqualified-id`. The lists' topic `ptrtrail`. (1.6.214)
+- AN ANONYMOUS STRUCT'S BRACES IN A LIST ARE ITS OWN, THOUGH ITS MEMBERS ARE ITS CLASS'S ([dcl.init.aggr]/4; 1.6.214; `cpp_note_anon_grps/2`, `cpp_lse_mem/5`, `cpp_grp_values/3`): `W y{1, {2}, 4}` over
+  `struct W { int t; struct { int c, d; }; int e; int sum() const; };` gave d the 4 and left e zero, with no word; a plain struct of C's words had it right. '$cpp_anon_grp'(C, First, K) keeps where each
+  such struct begins and how many members it has; a list that the lowering takes names the member after the struct, one made member by member has a hole at each member with no item. The lists'
+  topic `anonbrace`. (1.6.214)
+- A FUNCTION DECLARED AGAIN THROUGH A TYPEDEF IS ONE FUNCTION TO THE RANKS OF ITS CALL ([dcl.fct]/5; 1.6.214; `cpp_twin_ambiguous/4`, `cpp_rank_ambiguous/4`): `int mine(size_t n);` and `int
+  mine(unsigned long n) { ... }` were `call to 'mine' is ambiguous` since overloads that are only declared are asked too. The lists' topics `typedefdup`, `clink`, `cppdep`. (1.6.214)
 - TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
   `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`

@@ -360,6 +360,7 @@ cpp_register_class__(K, L, C, Bases, Ms00) :- ( atom(C), \+ catch('$cpp_class_kw
     ( memberchk(abi_tag(Ts), Ms00), \+ '$cpp_abi_tag'(C, _) -> assertz('$cpp_abi_tag'(C, Ts)) ; true ),   % its ABI tags (0.236), which the mangler spells
     cpp_inherit_ctors(L, Bases, Ms00, Ms01i), cpp_mark_inherited(Ms00, Ms01i, Ms01), cpp_inherit_methods(L, C, Bases, Ms01, Ms0),
     ( '$cpp_union'(C) -> Un = yes ; Un = no ), ( cpp_norm_members(Un, Ms0, Bases, Ms) -> true ; cpp_refuse(L, members_not_normalized(C)) ),
+    ( Un == no -> cpp_note_anon_grps(Ms0, C) ; true ),
     %% `C() = default;' IS the implicit default constructor, and declaring it keeps the class default-constructible
     %% where its other constructors would have suppressed it -- libc++'s `union __rep' writes it beside three others,
     %% and a member of that type had nothing to construct with (member_not_constructed).

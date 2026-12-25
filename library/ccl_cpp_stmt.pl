@@ -390,9 +390,9 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
     findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_enum_raw_call(V0r, cpp_return_int_ptr(V1)), cpp_braced_warn(ret, V0r), cpp_item_at(V0r, cpp_narrow_check(Ret, V1)) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
     (   cpp_class_of_type(Ret, C), cpp_has_ctors(C) -> cpp_temporary(Ret, C, Vs, E0)
     ;   cpp_class_of_type(Ret, C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_class_of_type(MT, MC), cpp_has_ctors(MC)   % AN AGGREGATE WHOSE MEMBER CONSTRUCTS is built member by member (cpp_aggregate_inits, 0.41's road for a local): the tree's `return _InsertReturnType{end(), false, _NodeHandle()}' put a `__tree_iterator' into a `__tree_const_iterator' member bitwise, where its converting constructor was meant
-    ->  cpp_type(Ret, T), ccl_gensym('$ret', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), L, Inits),
+    ->  cpp_type(Ret, T), ccl_gensym('$ret', Tmp), ccl_declare(Tmp, T), cpp_aggregate_vals(Data, Vs, id(Tmp), L, Inits),
         append([declaration(L, none, T, [var(Tmp, T, none)])|Inits], [expr(L, id(Tmp))], Ss), E0 = stmt_expr(block(Ss))
-    ;   findall(item([], V), member(V, Vs), Items1), cpp_init_convs(Ret, init(Items1), I2), cpp_held_list(Ret, I2, E0) ),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168)
+    ;   findall(item([], V), member(V, Vs), Items1), cpp_list_sans_empty(drop, Ret, init(Items1), I1), cpp_init_convs(Ret, I1, I2), cpp_held_list(Ret, I2, E0) ),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168)
     cpp_temp_elide(E0, E2).
 cpp_stmt_(Ctx, return(L, cond(C, A, B)), Out) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, _), !, cpp_cond_arms_check(Ctx, A, B),   % A RETURN OF A CONDITIONAL OVER CLASS ARMS returns each arm on its own ([expr.cond], [class.copy.elision]: the chosen arm's prvalue IS the result object): optional's `value_or' is `return has_value() ? __get() : static_cast<value_type>(...)', and as one value the lvalue arm was copied BITWISE and the temporary arm destroyed under the caller
     cpp_ret_arm(A, A1), cpp_ret_arm(B, B1), cpp_stmt_(Ctx, if(L, C, return(L, A1), return(L, B1)), Out).   % ... a local named by an arm is copied, never moved from (1.6.214, cpp_ret_arm/2)
@@ -2572,16 +2572,24 @@ cpp_agg_skip([B|Bs], [E|Es], Out) :- ( cpp_empty_class(B) -> Out = Out1 ; Out = 
 cpp_list_sans_empty(Top, T, init(Is0), init(Is)) :- nb_getval('$cpp_in_lib', no), is_list(Is0), Is0 \== [], catch(cpp_lse(Top, T, Is0, Is), _, fail), Is \== Is0, !.
 cpp_list_sans_empty(_, _, I, I).
 %% ... Top is keep where the list's own empty bases are dropped elsewhere (cpp_plain_init/3)
-cpp_lse(Top, T, Is0, Is) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), cpp_direct_bases(C, Bs), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_lse_bases(Bs, Top, Is0, Js, Rest), cpp_lse_members(Data, Rest, Ks), append(Js, Ks, Is).
+cpp_lse(Top, T, Is0, Is) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), cpp_direct_bases(C, Bs), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_lse_bases(Bs, Top, Is0, Js, Rest), findall(g(K, N), '$cpp_anon_grp'(C, N, K), Gs0), sort(0, @>=, Gs0, Gs), cpp_lse_mem(Data, Gs, Rest, no, Ks), append(Js, Ks, Is).
 cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, arr(_, ET)), !, findall(I, ( member(I0, Is0), cpp_lse_item(ET, I0, I) ), Is).
-cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, base(_, [struct(_, Ms)])), is_list(Ms), findall(M, ( member(M, Ms), M = member(_, _, _) ), Ds), cpp_lse_members(Ds, Is0, Is).
+cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, base(_, [struct(_, Ms)])), is_list(Ms), findall(M, ( member(M, Ms), M = member(_, _, _) ), Ds), cpp_lse_mem(Ds, [], Is0, no, Is).
 cpp_lse_item(T, item(D, init(Sub)), item(D, I)) :- !, cpp_list_sans_empty(drop, T, init(Sub), I).
 cpp_lse_item(_, I, I).
 cpp_lse_bases([], _, Is, [], Is).
 cpp_lse_bases([_|_], _, [], [], []) :- !.
 cpp_lse_bases([B|Bs], Top, [I0|Is0], Js, Rest) :- I0 = item(D, _), ( D == [] ; D == none ), !, ( Top == drop, cpp_empty_class(B), \+ cpp_has_ctors(B) -> Js = Js1 ; cpp_lse_item(base([], [typedef(B)]), I0, I1), Js = [I1|Js1] ), cpp_lse_bases(Bs, Top, Is0, Js1, Rest).
-cpp_lse_members([member(T, _, _)|Ms], Is0, Is) :- cpp_lse_take(T, Is0, Js, Rest), !, cpp_lse_members(Ms, Rest, Ks), append(Js, Ks, Is).
-cpp_lse_members(_, Is, Is).
+%% ... the members past the bases, Gs the anonymous structs among them, the widest first ('$cpp_anon_grp'/3): one's own braces hold its members' items, and the item after them
+%% names its member, since they may be fewer
+cpp_lse_mem(_, _, [], _, []) :- !.
+cpp_lse_mem([member(_, anon, _)|Ms], Gs, Is0, P, Is) :- !, cpp_lse_mem(Ms, Gs, Is0, P, Is).
+cpp_lse_mem([member(T, N, A)|Ms], Gs, [item(D, init(Sub))|Is0], P, Is) :- ( D == [] ; D == none ), select(g(K, N), Gs, Gs1), !,
+    cpp_lse_split(K, [member(T, N, A)|Ms], G, Ms1), cpp_lse_mem(G, Gs1, Sub, P, Js), cpp_lse_mem(Ms1, Gs1, Is0, yes, Ks), append(Js, Ks, Is).
+cpp_lse_mem([member(T, N, _)|Ms], Gs, Is0, P, Is) :- cpp_lse_take(T, Is0, Js0, Rest), !, ( P == yes, Js0 = [item(_, V)|Js1] -> Js = [item([field(N)], V)|Js1] ; Js = Js0 ), cpp_lse_mem(Ms, Gs, Rest, no, Ks), append(Js, Ks, Is).
+cpp_lse_mem(_, _, Is, _, Is).
+cpp_lse_split(0, Ms, [], Ms) :- !.
+cpp_lse_split(K, [member(T, N, A)|Ms], [member(T, N, A)|Gs], Rest) :- ( N == anon -> K1 = K ; K1 is K - 1 ), cpp_lse_split(K1, Ms, Gs, Rest).
 %% ... a member's own item, or the literals of its elements where its braces are elided
 cpp_lse_take(_, [], [], []) :- !.
 cpp_lse_take(T, [I0|Is], [I], Is) :- I0 = item(D, V), ( D == [] ; D == none ), ( V = init(_) -> true ; \+ cpp_agg_member_type(T) ), !, cpp_lse_item(T, I0, I).
@@ -2684,7 +2692,20 @@ cpp_agg_member_fault(MT, W) :- nb_getval('$cpp_in_lib', no), cpp_default_ctor_fa
 %% dropped, so `F l{.b_ = true}' set the FIRST member (`aggconst.cpp').
 cpp_agg_values(Data0, Items, Vs) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, ccl_initialized_members(Data0, Data), cpp_agg_slots(Items, Data, 0, [], Slots), !, cpp_reorder_check(Items, Data),   % C++'s order (1.6.122)
     findall(I, member(I-_, Slots), Is), max_list(Is, Max), cpp_agg_holes(0, Max, Slots, Vs).
-cpp_agg_values(_, Items, Vs) :- findall(V, member(item(_, V), Items), Vs).
+cpp_agg_values(Data0, Items, Vs) :- findall(V, member(item(_, V), Items), Vs0), cpp_grp_values(Data0, Vs0, Vs).
+%% ... AN ANONYMOUS STRUCT'S OWN BRACES among a class's values (1.6.214, cpp_note_anon_grps/2), where cpp_agg_values/3 or the values' own maker asks it, once
+cpp_aggregate_vals(Data, Vs0, Obj, L, Inits) :- cpp_grp_values(Data, Vs0, Vs), cpp_aggregate_inits(Data, Vs, Obj, L, Inits).
+cpp_grp_values(Data0, Vs0, Vs) :- nb_getval('$cpp_in_lib', no), memberchk(init(_), Vs0), \+ memberchk('$no_item', Vs0), '$cpp_anon_grp'(C, _, _), cpp_class_l(C, cls(_, Data, _, _, _)), Data == Data0,
+    cpp_direct_bases(C, Bs), length(Bs, NB), length(Bv, NB), append(Bv, Vs1, Vs0), findall(g(K, N), '$cpp_anon_grp'(C, N, K), Gs), cpp_grp_vals(Data, Gs, Vs1, Vs2), !, append(Bv, Vs2, Vs).
+cpp_grp_values(_, Vs, Vs).
+%% ... by the members they hold, a hole at each that has no item, the widest struct first where two begin at one member; a value of an aggregate's elided braces ends the walk
+cpp_grp_vals(_, _, [], []) :- !.
+cpp_grp_vals([member(_, anon, _)|Ms], Gs, Vs0, Vs) :- !, cpp_grp_vals(Ms, Gs, Vs0, Vs).
+cpp_grp_vals([member(T, N, A)|Ms], Gs, [init(Sub)|Vs0], Vs) :- findall(K0, member(g(K0, N), Gs), Ks0), Ks0 \== [], !, max_list(Ks0, K), select(g(K, N), Gs, Gs1), !,
+    cpp_lse_split(K, [member(T, N, A)|Ms], G, Ms1), findall(V, member(item(_, V), Sub), Sv), length(Sv, KS), KS =< K, cpp_grp_vals(G, Gs1, Sv, Js0), length(Js0, KJ), KH is K - KJ, KH >= 0, length(Hs, KH), maplist(=('$no_item'), Hs), append(Js0, Hs, Js),
+    cpp_grp_vals(Ms1, Gs1, Vs0, Ks), append(Js, Ks, Vs).
+cpp_grp_vals([member(T, _, _)|Ms], Gs, [V|Vs0], [V|Vs]) :- ( V = init(_) -> true ; \+ cpp_agg_member_type(T) ), !, cpp_grp_vals(Ms, Gs, Vs0, Vs).
+cpp_grp_vals(_, _, Vs, Vs).
 cpp_agg_holes(I, Max, _, []) :- I > Max, !.
 cpp_agg_holes(I, Max, Slots, [V|Vs]) :- ( memberchk(I-V0, Slots) -> V = V0 ; V = '$no_item' ), I1 is I + 1, cpp_agg_holes(I1, Max, Slots, Vs).
 cpp_designated(Items) :- member(item(Ds, _), Items), Ds \== [], Ds \== none, !.
@@ -2713,7 +2734,7 @@ cpp_warn_fn(P) :- ( nb_current('$cpp_tdef_now', P0), P0 \== none -> P = P0 ; nb_
 %% through its constructors), destroyed with the statement where the class has a destructor, or elided into what it
 %% initializes (cpp_temp_elide), as cpp_temporary's own aggregate road
 cpp_agg_temp(T, C, Data, Vs, stmt_expr(block(Ss))) :-
-    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), 0, Inits0),
+    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_vals(Data, Vs, id(Tmp), 0, Inits0),
     cpp_zero_stmts(0, T, id(Tmp), Inits, Inits0),
     (   cpp_dtor(C, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]), Ss0 = Inits
     ;   Ss0 = [declaration(0, none, T, [var(Tmp, T, none)])|Inits] ),
@@ -2943,7 +2964,7 @@ cpp_copies_([P|Ps], [init(Items)|As], [stmt_expr(block(Ss))|Bs]) :- ( P = param(
     catch(cpp_type(ET0, ET), _, fail), cpp_elem_class(ET, EC), cpp_elem_made(EC), ccl_global('$cpp_temps', Ts, none), is_list(Ts), !,   % the element's type as the desugaring names it: a declared `std::string (&&)[2]' holds the written name
     findall(E2, ( member(item(_, E1), Items), once(cpp_il_item(ET, E1, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss), cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_plain_struct_param(PT, ST), !,
-    cpp_init_convs(ST, init(Items), I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
+    cpp_list_sans_empty(drop, ST, init(Items), Il), cpp_init_convs(ST, Il, I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_drop_temp(PT, A, A1), !, cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ( P = param(PT, _) ; P = param(PT, _, _) ), !,
