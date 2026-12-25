@@ -153,3 +153,8 @@ operators' count compare the class with a number; the old fixture decls3.cpp sai
 
 A COPY THAT NO CONSTRUCTOR MAKES (1.6.214). `struct S { S(const S &) = delete; S(); }; S f(S &s) { return s; }' built, as did `g(s)' over `void g(S)', `throw s;' and a private copy's: of 24 programs 12 had clang++'s words, 22
 now. Held to a valid program beside them, `throw t;' of a local whose copy is deleted was refused (the trunk's too) and one with both constructors ran the copy: a local is moved into its exception.
+
+THE MERGE OF AREAS B, C, D AND F, AND WHAT ITS PROBES FOUND (1.6.214). Three merges of 44 to 60 commits a side; the forms that two areas had written each have one set of rules now, the trunk's where both had clang's words (main's, the
+capture list's, the named casts', the scoped operators'). Of the 363 fixtures that B and F brought, five were wrong over the merged tree and are mended, each by a rule of one side that the other had not met: a comparison in a static
+initializer said a logical not twice, a variable template's comma twice, an enumeration's object lost its key. The probes beside them: `x9 w, v;' said the type's error twice, the second time at the file's NEXT use of `x9'; `x9 z; int z;'
+said no redefinition in a block and `with a different type: 'int' vs 'x9'' in the file; `int m = k + zz;' was said after every later item's error; and `p = m;' of a block's enumeration named `enum M.local_2_1iwhuf'.

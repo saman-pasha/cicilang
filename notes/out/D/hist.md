@@ -212,3 +212,10 @@ The area's 72 items were settled before this round (65 done, 4 stale, 3 that sta
   call took the nearer base's with no word, where clang++ says that it is ambiguous (classrank1, 2). And a tag's derived object
   handed to its empty base by value, tag dispatch's form, said `left operand of comma operator has no effect` in a valid program
   (slicetag1). Both by a net of iterators' tags beside clang++.
+- THE BRACED LISTS OF AN `auto` AND OF A RANGE-FOR, found by a reduction of one line of cstop5, `auto x = { 1 2 };`, which said beside
+  the list's word that nothing deduces its type: of thirty forms beside it twenty-two built with no word where clang++ refuses
+  them (`auto y{ 1, 2 }`, `for (int x : { 1, 2 })` with no <initializer_list>, a list of two types or of none, `auto g() { return
+  { 1 }; }`, `new auto{ 1, 2 }`, `auto(1)` before C++23, `auto &q = { 1 }`), a range-for's items were not const, and two valid forms
+  were refused, an init-capture with no `=` and a class's `static constexpr auto k = { 1, 2 };` (autolist1 to 7, lamcap1, 2).
+- THE MERGE OF AREA J'S CLASSES' RULES: its const against no const of an `override` is the signature's comparison; the words of an
+  overrider's other result ask the slot and its qualifiers, and their note stands at the nearest base's declaration (ovrsig11).

@@ -175,12 +175,11 @@ own in `test/c/group196/A`:
 C, wrong with no word: the name was a pointer everywhere. It is an array of const char (C17 6.4.2.2), as a string literal is under `&`,
 `typeof` and C++'s `auto &`, where `&"abc"` was refused, `__typeof__("abc") x` had a pointer's size and `auto &z = "ab";` was refused, at file
 scope a reference to a pointer. Outside a function it is empty, with clang's word (`ccl_own_name_codes/2`, `ccl_literal_type/2`,
-`cpp_auto_source/3`, `ccl_name_outside/2`; `fnname1` to `fnname9`, `littype1` to `littype5`).
+`ccl_name_outside/2`; `fnname1` to `fnname9`, `littype1` to `littype5`).
 
 **C++'s constexpr and static references, met on the way.** `constexpr int &r = g; r = 7;` was refused, the reference's object taken for const
 (`ccl_constexpr_fold/2`); `int &&rr = static_cast<int &&>(g);` and `reinterpret_cast<char &>(l)` at namespace scope were `not lowered yet`
-(`cpp_static_ref_named/2`, `ir_gconst_t/5`); a static reference that its class initializes over an array, a literal or a call was declared and
-defined nowhere, the link's error (`cpp_static_reference/7`), and one of `&&` a data member (`cpp_static_type/2`). `cxref1` to `cxref5`,
+(`cpp_static_ref_named/2`, `ir_gconst_t/5`). `cxref1` to `cxref5`,
 `statref1` to `statref4`.
 
 **The broken copies that no line caught (`copies-missed-1.6.209.md`).** A22, A29 to A32, A39, A40, A64, A67, A104, A120, A136, A146, A231, A233 and A234 have
@@ -191,3 +190,9 @@ reads, a cost and no word) and A261, are out. A37, A52, A53, A54 and A95 are cau
 
 FOR THE MAIN SESSION: the reader's reads change (constexpr references, literals' types in `typeof`, the calling conventions, the function's
 name outside a function, the directives' comments and the #include inside an item) and so does what the lowering emits.
+
+**Old-style definitions, and what the trunk had meanwhile.** GNU's style of an old definition, the type on a line of its own, had its word and its
+undeclared parameter's error at the type's line, the word before the body's (`ir_name_line/3`, `ir_knr_taken/4`, `knr1` to `knr4`). Four rules
+of this round were written by areas B, C, E and J at the same time -- `main`'s own rules, `__func__`'s word outside a function, an `auto` reference to a literal and
+a static reference that its class initializes --; the merge kept the trunk's, with what each lacked: two such names on one line and their value in
+`sizeof`, an old-style `main`'s one parameter, a deleted `main` (`fnname7`, `knr2`, `mainc`).

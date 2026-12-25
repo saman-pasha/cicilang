@@ -414,3 +414,7 @@ and a using-declaration joins its base's; the words of the two refusals are clan
 
 The fifth merge of the trunk met the same faults mended twice again: area D had held a virtual call's object in the lowering, this area in the desugaring; the desugaring's stays, since the term of a chain of n virtual calls doubled at each link under the other (twelve links took ten seconds
 more than eight), and it needed one more rule, for the class value of a call that a statement expression makes was no call's to the statement's temporaries: `(b.*pc)().k' of a value with a destructor had leaked in every version. An overloaded name as a value was area F's too, whose rule stays.
+
+
+The probe of a held call's value asked GNU's statement expressions beside it, and they had been half done in C++: `int i = ({ X(3).g(); });' over a class with a destructor was refused in every version, since the destruction of X(3) stood after the value; `X d = ({ b; });' copied b's bits and called no copy constructor; and
+`__typeof__(X(8).g())' was no type.

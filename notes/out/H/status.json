@@ -501,7 +501,7 @@
  },
  "H137": {
   "s": "done",
-  "why": "found: a library function's noexcept(E) and a class's implicit copy asked where an owner is live (cpp_nx_lazy_holds/1, ck_implicit_quiet/1)"
+  "why": "found: a library function's noexcept(E) and a class's implicit copy asked where an owner is live (cpp_nx_lazy_holds/1, ck_copy_quiet/1)"
  },
  "H138": {
   "s": "done",
@@ -510,5 +510,9 @@
  "H139": {
   "s": "done",
   "why": "found: a scalar's temporary and an array's pointer go to the rvalue reference of two overloads (cpp_scalar_temp/3, cpp_arg_decays/2)"
+ },
+ "H140": {
+  "s": "done",
+  "why": "found: an object of static storage over braces, by its initializer-list constructor (cpp_il_object/2)"
  }
 }

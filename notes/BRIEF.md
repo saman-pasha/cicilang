@@ -128,3 +128,9 @@ pr.py said SAME for the final tree. If you find that an item's record is stale (
   the guard out, or write the fixture that catches it, or say in copies.py's WHAT which other check does. (`runcopies.py YOUR_TREE -a <area> -o ID,ID -j 1` in /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/end asks them again.)
 - FINDING of cocolog's chart: a character past ASCII in a clause of library/*.pl loses the clause after it in the flow gate. Write ASCII in comments and code.
 - Each predicate's clauses stand together, a helper after the last clause: the flow gate is RED at a split, and four of the stages' predicates had been split.
+
+- ANOTHER COMPUTER RUNS YOUR WHOLE LISTS (25 December, 02:00 UTC), new: `python3 /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/help/far.py YOUR_TREE lists YOUR_AREA` sends your tree as it
+  stands, what is not committed too, to a computer that has no other work, and prints what is not clang's: 2 to 10 minutes for an area's whole lists, where this box needs
+  half an hour and more under its load. `... net K/N` is a part of the old fixtures there, `... gate compile` (reader, compile, objects, proof) one gate. Run it IN THE
+  BACKGROUND and go on with your next item meanwhile; the areas' jobs wait for one another. Use it in place of lists.py and net.py for whole lists; pr.py for files alone
+  stays here. Before a push: far.py over YOUR_TREE merged with the trunk, `lists YOUR_AREA`, and `net 1/8` (another part each time).
