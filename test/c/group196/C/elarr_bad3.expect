@@ -1,0 +1,1 @@
+elarr_bad3.cpp:3: error: use of a borrow after a call that may replace its owner: 'p' in borrowed_from(v) (function main)

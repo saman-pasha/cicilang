@@ -13,7 +13,7 @@ cpp_note_refusal(W) :- nb_setval('$cpp_last_refusal', W), nb_getval('$cpp_first_
 %% constructor): the candidates with the fewest conversions, then the most specialized of those
 cpp_fewest_conversions(Hs, Best) :- findall(C, member(h(_, _, _, _, C), Hs), [C0|Cs]), cpp_min_of(Cs, C0, Min), findall(H, ( member(H, Hs), H = h(_, _, _, _, Min) ), Best).
 %% ... AND OF THOSE THE ONES THAT NO OTHER'S REFERENCES BIND BETTER ([over.ics.rank]/3.2.3, before the partial ordering; 1.6.214): `s(1)' over `s(T &&)' and `s(const T &)' is the first's
-cpp_refs_better(Hs, As, Bs) :- Hs = [_, _|_], nb_getval('$cpp_in_lib', no), findall(H-Ps, ( member(H, Hs), arg(3, H, F), cpp_tie_ps(F, Ps0), arg(4, H, B), cpp_subst(Ps0, B, Ps) ), HPs), length(Hs, N), length(HPs, N),
+cpp_refs_better(Hs, As, Bs) :- Hs = [_, _|_], nb_getval('$cpp_in_lib', no), findall(H-Ps, ( member(H, Hs), arg(3, H, F), cpp_tie_ps(F, Ps0), arg(4, H, B), cpp_params_own(Ps0, Ps1), cpp_subst(Ps1, B, Ps) ), HPs), length(Hs, N), length(HPs, N),
     findall(H, ( member(H-Ps, HPs), \+ ( member(G-Qs, HPs), G \== H, cpp_exact_better(Qs, Ps, As) ) ), Bs), Bs \== [], !.
 cpp_refs_better(Hs, _, Hs).
 cpp_tie_ps(F, Ps) :- ( F = function(_, _, _, _, Ps, _, _) -> true ; F = method(_, _, _, _, Ps, _, _) -> true ; F = ctor(_, _, Ps, _, _) ), is_list(Ps), \+ ( member(P, Ps), ( P = param(pack(_), _) ; P = param(pack(_), _, _) ) ).
@@ -126,7 +126,7 @@ cpp_deduce_types([P|Ps], [A|As], TPs, B0, B) :- cpp_match(P, A, TPs, B0, B1), cp
 cpp_all_bound(TPs, Ts, B) :- \+ ( member(tparam(_, P, _), TPs), cpp_names_in(Ts, P), \+ memberchk(P-_, B) ).
 cpp_path_dependent(Path, TPs) :- member(tparam(_, P, _), TPs), cpp_names_in(Path, P), !.
 cpp_signature_holds(F, TPs, Ps, Explicit, As, B) :- cpp_signature_holds(F, TPs, Ps, false, Explicit, As, B).
-cpp_signature_holds(F, TPs, Ps, Var, Explicit, As, B) :- cpp_where(sig(F), cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B)).
+cpp_signature_holds(F, TPs, Ps0, Var, Explicit, As, B) :- cpp_params_own(tmpl, Ps0, Ps), cpp_where(sig(F), cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B)).
 %% TWO ARGUMENTS THAT DEDUCE TWO TYPES FOR ONE PARAMETER ARE NO CALL OF THE TEMPLATE (1.6.196; [temp.deduct.type]/2): `t2(1, 2.5)' over
 %% `template <class T> void t2(T, T)' took the first and converted the second. Of the program's templates, in its code, between two
 %% arithmetic types
@@ -138,7 +138,7 @@ cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
     cpp_open_packs(TPs, B0, Os0), cpp_args_agree(F, PsD, As, TPs, B0), ( cpp_deduce_args_checked(PsD, As, TPs, B0, B1) -> b_setval('$cpp_open_packs', Os0) ; b_setval('$cpp_open_packs', Os0), cpp_trace(sig_failed(F, deduce(B0))), fail ),
     ( cpp_bind_defaults(TPs, B1, B2) -> true ; cpp_trace(sig_failed(F, defaults(B1))), fail ), cpp_vbinds_typed(TPs, B2, B),   % a value parameter's argument of its type, whatever bound it: given, deduced, a default (0.199)
     ( cpp_all_bound(TPs, Ps, B) -> true ; cpp_trace(sig_failed(F, unbound(B))), fail ),   % A PARAMETER TYPE STILL NAMING A TEMPLATE PARAMETER after deduction and the defaults is no candidate ([temp.deduct]: deduction failed): an argument the deduction could not type left `reverse_iterator<_Up>' free, and the acceptance step instantiated it on the free name -- 147,000 flattens to the cap (the C++23 optional probe)
-    ( cpp_constraints_hold(F, TPs, B) -> true ; cpp_trace(sig_failed(F, constraints(B))), fail ),
+    cpp_reqs_own(TPs, Ps, TPsR), ( cpp_constraints_hold(F, TPsR, B) -> true ; cpp_trace(sig_failed(F, constraints(B))), fail ),
     ( cpp_own_accept(F, cpp_params_accept(Ps, As, B)) -> true ; cpp_trace(sig_failed(F, accept(B))), fail ).
 %% A PARAMETER THAT TWO ARGUMENTS DEDUCE DIFFERENTLY ([temp.deduct.type]/2; 1.6.196, every form of a parameter 1.6.214): `f(1, 2.0)' of the program's `template <class T> void f(T, T)' took the
 %% first argument's type and converted the second, and `o(&y, 2)' over `const int y' and `int o(T *, T)' called it with no word beside another o, where T is `const int' and `int'; clang++ has no such
@@ -572,6 +572,10 @@ cpp_type_name_only(N) :- atom(N), \+ ccl_known_template(N), ( catch(ccl_typedef_
 %% `__fun' and asks, in its trailing return type, `views::all' of each range, and ref_view's constructor requires
 %% `requires { __fun(std::declval<_Tp>()); }' of its own static `__fun' -- with the caller's frames open, the call went
 %% to the caller's lambda, the requirement was unmet, and no `operator()' was left.
+%% ... A TRAILING CLAUSE NAMES THE FUNCTION'S PARAMETERS ([basic.scope.param]/1; 1.6.214): `template <class T> int f(const T &x) requires requires { x.foo(); }' held for no argument,
+%% `constraint_not_satisfied'. A parameter is an object of its type that is never read (cpp_lreq_subst/3)
+cpp_reqs_own(TPs, Ps, Qs) :- member(requires(R), TPs), cpp_lreq_subst(R, Ps, R1), R1 \== R, !, findall(Q, ( member(T, TPs), ( T = requires(R0) -> cpp_lreq_subst(R0, Ps, R2), Q = requires(R2) ; Q = T ) ), Qs).
+cpp_reqs_own(TPs, _, TPs).
 cpp_constraints_hold(N, TPs, B) :- ( memberchk(requires(_), TPs) -> cpp_isolated(cpp_constraints_hold_(TPs, N, B)) ; true ).   % EVERY requires entry (a written clause, and one per constrained auto parameter)
 cpp_constraints_hold_([], _, _).
 cpp_constraints_hold_([requires(R)|TPs], N, B) :- !, cpp_subst(R, B, R1), ( cpp_satisfied(R1) -> true ; cpp_refuse(0, constraint_not_satisfied(N)) ), cpp_constraints_hold_(TPs, N, B).
@@ -619,10 +623,15 @@ cpp_deduce_args([], _, _, B, B) :- !.
 cpp_deduce_args(_, [], _, B, B) :- !.
 cpp_deduce_args([P|Ps], [A|As], TPs, B0, B) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_deduce_one(PT, A, TPs, B0, B1), cpp_deduce_args(Ps, As, TPs, B1, B).
 cpp_deduce_args([_|Ps], [_|As], TPs, B0, B) :- cpp_deduce_args(Ps, As, TPs, B0, B).
+cpp_deduce_pack(T, ATs, TPs, B0, [P-pack(Es)|B]) :- member(ttp(P, _), TPs), memberchk(tparam(pack, P, _), TPs), cpp_names_outside(T, P), !,   % `const Ms<T> &...m' (1.6.214): each element names a template, and binds what else the pattern names
+    ( select(P-pack(Xs), B0, B1) -> true ; Xs = [], B1 = B0 ), cpp_drop_as(Xs, ATs, ATs1), findall(Q, ( member(Q, TPs), \+ ( Q = ttp(_, _) -> true ; Q = tparam(K, _, _), cpp_pack_kind(K) ) ), TPs1),
+    cpp_ttp_pack_elems(ATs1, T, P, [tparam(template, P, none)|TPs1], B1, Es1, B), append(Xs, Es1, Es).
 cpp_deduce_pack(T, ATs, TPs, B0, [P-pack(Es)|B1]) :-
     cpp_pack_param_in(T, TPs, P), !, ( select(P-pack(Xs), B0, B1) -> true ; Xs = [], B1 = B0 ), cpp_drop_as(Xs, ATs, ATs1),   % THE ELEMENTS THAT ARE GIVEN STAND, AND DEDUCTION EXTENDS THEM ([temp.arg.explicit]/9; 1.6.214): `sz<long>(4)' over `sizeof(a)...' was 4, with no word, and `sz<long>(4, 'c')' `use of undeclared identifier 'a$2''
     findall(E, ( member(AT, ATs1), ( AT == unknown -> E = unknown ; cpp_pack_elem(T, AT, P, E) ) ), Es1), append(Xs, Es1, Es).
 cpp_deduce_pack(_, _, _, B, B).
+cpp_ttp_pack_elems([], _, _, _, B, [], B).
+cpp_ttp_pack_elems([AT|ATs], T, P, TPs, B0, [E|Es], B) :- AT \== unknown, cpp_match(T, AT, TPs, B0, B1), select(P-E, B1, B2), !, cpp_ttp_pack_elems(ATs, T, P, TPs, B2, Es, B).
 cpp_drop_as([_|Xs], [_|As], Bs) :- !, cpp_drop_as(Xs, As, Bs).
 cpp_drop_as(_, As, As).
 %% one element of a pack: `T &...' and `const T &...' given an ARRAY take the array, the pattern's own qualifiers off its
@@ -968,6 +977,7 @@ cpp_memptr_class_key(C0, K) :- cpp_type_key(base([], [typedef(C0)]), K).
 cpp_fn_q(q(V, Qs), V, Qs) :- !.
 cpp_fn_q(V, V, []).
 cpp_spec_key(typedef(X), X) :- atom(X), !.
+cpp_spec_key(typedef(scoped(P, X)), K) :- atom(X), is_list(P), cpp_member_type_key(P, X, 6, K0), !, K = K0.   % a class's member type by its class (1.6.214)
 cpp_spec_key(typedef(scoped(_, X)), K) :- !, cpp_spec_key(typedef(X), K).                                  % a namespace path keys nothing (the names flatten)
 cpp_spec_key(typedef(tmpl(N, Args)), K) :- atom(N), !, findall(AK, ( member(A, Args), cpp_type_key(A, AK) ), AKs), atomic_list_concat([N|AKs], '.', K).   % `initializer_list<std::string>' is `initializer_list.string', where the term spelled letter by letter was `typedefscopedstdtmpl...'
 cpp_spec_key(struct(T, _), K) :- !, ( atom(T) -> K = T ; cpp_spec_key(typedef(T), K) ).   % an elaborated name with a scope, `struct n::S', keys as `n::S' does (1.6.89): a parameter's threw a type error
@@ -978,6 +988,22 @@ cpp_spec_key(enum_class(T, _), T) :- !.
 cpp_spec_key(vec(K, N, E), Key) :- !, cpp_type_key(E, EK), ( K == ext -> C = e ; C = s ), atomic_list_concat([vec, N, C, '_', EK], Key).   % a vector (0.162): `vec4e_int' for an ext_vector_type(4) of int, `vec4s_int' for vector_size(16)
 cpp_spec_key(X, X) :- atom(X), !.
 cpp_spec_key(X, K) :- cpp_type_key(X, K).
+%% `int f(A::S);' BESIDE `int f(B::S);' WERE ONE OVERLOAD (1.6.214; [over.load]): the key had the last name alone, so the second definition took the first one's name, `no conversion from 'A::S' to
+%% 'B::S'' or a function defined twice, valid C++. The program's class is read from its tag, since the functions' keys are asked before any class is registered; an alias is its target
+cpp_member_type_key(P, X, _, K) :- last(P, C0), atom(C0), \+ catch('$cpp_lib'(C0), _, fail), ( catch(cpp_scope_class(P, C), _, fail), atom(C) -> true ; C = C0 ), \+ catch('$cpp_lib'(C), _, fail),   % once the class is registered
+    atomic_list_concat([C, X], '.', K1), ( catch(ccl_tag(K1, _), _, fail) -> K = K1 ; catch(cpp_class(K1, _), _, fail) -> K = K1 ; catch(cpp_class_typedef(C, X, T, _), _, fail), nonvar(T), T \= base(_, [typedef(scoped(_, _))]) -> cpp_type_key(T, K) ), !.
+cpp_member_type_key(P, X, D, K) :- D > 0, last(P, C), atom(C), catch(ccl_tag(C, Ms), _, fail), is_list(Ms), \+ catch('$cpp_lib'(C), _, fail), member(M, Ms), nonvar(M),
+    (   cpp_member_tag(M, X) -> cpp_spec_key(typedef(C), CK), atomic_list_concat([CK, X], '.', K)
+    ;   M = typedef(_, Vs), is_list(Vs), member(var(X0, T0, _), Vs), X0 == X, D1 is D - 1, cpp_member_type_in(T0, P, Ms, T), cpp_type_key_at(D1, T, K) ), !.
+cpp_type_key_at(D, T, K) :- D > 0, cpp_type_key(T, K).
+%% ... a member class or enumeration, defined alone, in a member's declaration or in a typedef's
+cpp_member_tag(M, X) :- ( M = nested(T) -> true ; M = member(T, _, _) -> true ; M = typedef(_, Vs), is_list(Vs), member(var(_, T, _), Vs) ), cpp_member_tag_of(T, S), ( S = class(_, X0, _, Ms) -> true ; S =.. [K, X0, Ms], memberchk(K, [struct, union, enum, enum_class]) ), X0 == X, is_list(Ms), !.
+cpp_member_tag_of(base(_, [S]), S) :- !, compound(S).
+cpp_member_tag_of(T, S) :- compound(T), T =.. [F, _, U|_], memberchk(F, [ptr, ref, rref, arr]), cpp_member_tag_of(U, S).
+%% ... a type of a class's text whose names are the class's own types, by the path
+cpp_member_type_in(typedef(N), P, Ms, typedef(scoped(P, N))) :- atom(N), member(M, Ms), nonvar(M), ( cpp_member_tag(M, N) -> true ; M = typedef(_, Vs), is_list(Vs), member(var(N0, _, _), Vs), N0 == N ), !.
+cpp_member_type_in(T, P, Ms, T1) :- compound(T), T \= typedef(_), !, T =.. [F|As], findall(B, ( member(A, As), cpp_member_type_in(A, P, Ms, B) ), Bs), T1 =.. [F|Bs].
+cpp_member_type_in(T, _, _, T).
 %% the parameters substituted through the item: a type parameter's typedef becomes the
 %% argument (its qualifiers kept), a non-type parameter's name the value
 cpp_subst(T, _, T) :- \+ compound(T), !.
@@ -1002,12 +1028,12 @@ cpp_subst(fold(Op, A, dots, Z), B, R) :- cpp_pack_names(fold(A, Z), B, [_|_]), !
     (   cpp_pack_names(A, B, [_|_]) -> cpp_expand_pack(A, B, Es), cpp_subst(Z, B, Z1), append(Es, [Z1], All), cpp_fold_right(Op, All, R)
     ;   cpp_expand_pack(Z, B, Es), cpp_subst(A, B, A1), cpp_fold_left(Op, [A1|Es], R) ).
 cpp_subst(function(L, S, R, N, Ps, V, Body), B, function(L, S1, R1, N1, Ps1, V, Body1)) :- !,
-    cpp_param_packs(Ps, B, B1), cpp_subst(R, B1, R1), cpp_subst(N, B1, N1), cpp_subst(Ps, B1, Ps1), cpp_subst(Body, B1, Body1), cpp_subst_nxsto(S, B1, S1).   % a noexcept condition in the storage slot too (0.199)
+    cpp_param_packs(Ps, B, B1), cpp_subst(R, B1, R1), cpp_subst(N, B1, N1), cpp_subst(Ps, B1, Ps2), cpp_params_own(tmpl, Ps2, Ps1), cpp_subst(Body, B1, Body1), cpp_subst_nxsto(S, B1, S1).   % a noexcept condition in the storage slot too (0.199)
 cpp_subst(method(L, Qs, R, M, Ps, V, Body), B, method(L, Qs1, R1, M1, Ps1, V, Body1)) :- !,
-    cpp_param_packs(Ps, B, B1), cpp_subst(R, B1, R1), cpp_subst_mname(M, B1, M1), cpp_subst(Ps, B1, Ps1), cpp_subst(Body, B1, Body1),
+    cpp_param_packs(Ps, B, B1), cpp_subst(R, B1, R1), cpp_subst_mname(M, B1, M1), cpp_subst(Ps, B1, Ps2), cpp_params_own(tmpl, Ps2, Ps1), cpp_subst(Body, B1, Body1),
     cpp_subst_quals(Qs, B1, Qs1).   % THE QUALIFIERS TOO (0.100): a trailing return type, `-> decltype(Op()(std::get<Idx>(bound_)...))', sits among them, and passed through unchanged it kept the class's pack `Idx' unsubstituted (libc++'s __perfect_forward_impl, std::bind_front)
 cpp_subst(ctor(L, Qs, Ps, Inits, Body), B, ctor(L, Qs1, Ps1, Inits1, Body1)) :- !,
-    cpp_param_packs(Ps, B, B1), cpp_subst(Ps, B1, Ps1), cpp_subst(Inits, B1, Inits1), cpp_subst(Body, B1, Body1),
+    cpp_param_packs(Ps, B, B1), cpp_subst(Ps, B1, Ps2), cpp_params_own(tmpl, Ps2, Ps1), cpp_subst(Inits, B1, Inits1), cpp_subst(Body, B1, Body1),
     cpp_subst_quals(Qs, B1, Qs1).   % A CONSTRUCTOR'S QUALIFIERS TOO (0.112), as a method's since 0.100: `filter_view() requires default_initializable<_View> = default' was checked over the free `_View'
 cpp_subst(lambda(Caps, Ps, Ret, Body), B0, lambda(Caps1, Ps1, Ret1, Body1)) :- !, ( memberchk(tparams(TPs), Caps) -> cpp_shadow(TPs, B0, B) ; B = B0 ),   % A GENERIC LAMBDA'S OWN TEMPLATE PARAMETERS SHADOW, its own pack marked to wait (0.201: an expansion or a fold over an enclosing pack and the lambda's own, pack_zip and fold_zip); A LAMBDA'S OWN PARAMETER PACK expands with the enclosing template's bindings, as a function's does: libc++'s __tree writes `[this](_Args&&... __args2) { ... std::forward<_Args>(__args2)... }' inside __emplace_unique, and unexpanded the body named `__args2', a name with no type
     cpp_param_packs(Ps, B, B1), cpp_cap_packs(Caps, B1, B2), cpp_subst_caps(Caps, B1, Caps1), cpp_subst(Ps, B2, Ps1), cpp_subst(Ret, B2, Ret1), cpp_subst(Body, B2, Body1).
@@ -1019,7 +1045,7 @@ cpp_subst(for_each(L, V, R, S), B, for_each(L, V1, R1, S1)) :- ( V = var(N, _, _
 cpp_subst(catch(P, S), B, catch(P1, S1)) :- ( P = param(_, N) ; P = param(_, N, _) ), atom(N), cpp_unbind([N], B, B1), B1 \== B, !, cpp_subst(P, B1, P1), cpp_subst(S, B1, S1).
 cpp_subst(class(K, C, Bs, Ms), B, class(K, C, Bs1, Ms1)) :- is_list(Ms), member(_-vpack(_), B), findall(N, ( member(M, Ms), ( M = member(_, N, _) ; M = method(_, _, _, N, _, _, _) ) ), Ns), cpp_unbind(Ns, B, B1), B1 \== B, !, cpp_subst(Bs, B, Bs1), cpp_subst(Ms, B1, Ms1).
 cpp_subst(requires_expr(Ps, Rs), B, requires_expr(Ps1, Rs1)) :- !, cpp_param_packs(Ps, B, B1), cpp_subst(Ps, B1, Ps1), cpp_subst(Rs, B1, Rs1).   % A REQUIRES-EXPRESSION'S OWN PARAMETER PACK expands with the bindings as a function's does (0.126): `requires(_Fn &&__fn, _Args &&...__args) { std::invoke(std::forward<_Fn>(__fn), std::forward<_Args>(__args)...); }' is the concept `invocable', its parameters became `__args$1', `__args$2' and its body kept `__args' -- found nowhere, so an enclosing function's variable of that name was found: libc++ 21's `__try_constant_folding(..., basic_format_args __args)' made `std::ranges::find_first_of(__fmt, array{'{', '}'})' fail `indirectly_comparable', and every std::format and std::print with it (stdformat.cpp, stdprint.cpp, reqpack.cpp)
-cpp_subst(fn(R, Ps, X), B, fn(R1, Ps1, X1)) :- !, cpp_param_packs(Ps, B, B1), cpp_subst(R, B1, R1), cpp_subst(Ps, B1, Ps1), cpp_subst(X, B1, X1).
+cpp_subst(fn(R, Ps, X), B, fn(R1, Ps1, X1)) :- !, cpp_param_packs(Ps, B, B1), cpp_subst(R, B1, R1), cpp_subst(Ps, B1, Ps2), cpp_params_own(tmpl, Ps2, Ps1), cpp_subst(X, B1, X1).
 cpp_subst(memptr(C0, Q, T0), B, memptr(C, Q, T)) :- !,                                          % the CLASS of a pointer to member is a bare name in the term, so the binding is read by hand: `_Rp _Tp::*'
     ( atom(C0), memberchk(C0-A, B), cpp_class_of_type(A, C1) -> C = C1 ; C = C0 ), cpp_subst(T0, B, T).
 cpp_subst(template(L, TPs, M), B, template(L, TPs1, M1)) :- !, cpp_shadow(TPs, B, B10), cpp_later_params(M, TPs, B10, B1), cpp_subst_tparams(TPs, B1, TPs1), cpp_subst(M, B1, M1).   % a member template's own parameters shadow; its defaults and value types take the class's bindings (`class _Ap = _Alloc')
@@ -1217,6 +1243,49 @@ cpp_names_in(T, P) :- compound(T), T =.. [_|As], member(A, As), cpp_names_in(A, 
 cpp_dedupe([], []).
 cpp_dedupe([X|Xs], [X|Ys]) :- \+ memberchk(X, Xs), !, cpp_dedupe(Xs, Ys).
 cpp_dedupe([_|Xs], Ys) :- cpp_dedupe(Xs, Ys).
+%% A PARAMETER'S `decltype' NAMES THE PARAMETERS BEFORE IT ([basic.scope.param]/1; 1.6.214): `template <class F> int fold(F f, decltype(f(1, 2)) z = {})' was `no member named
+%% 'fold'' and the free one's `not lowered yet: decltype_unknown'. Once the arguments stand, a name alone is its declared type and one in an expression an object of
+%% that type which is never read
+cpp_params_own(Ps, Qs) :- cpp_params_own(plain, Ps, Qs).
+%% ... `tmpl' where a parameter of the template may stand in the type: the name alone is no pattern to deduce from ([temp.deduct.type]/5), so it stays a `decltype'
+cpp_params_own(K, Ps, Qs) :- Ps = [_, _|_], cpp_term_mentions_functor(Ps, decltype), !, cpp_params_own_(Ps, K, [], Qs).
+cpp_params_own(_, Ps, Ps).
+%% ... AND A MEMBER FUNCTION'S PARAMETERS AND RESULT NAME THE CLASS'S DATA MEMBERS ([basic.scope.class]/1): `int h(char c, decltype(m) x)' was `decltype_unknown', since the class is
+%% registered over its member functions' types; a base's too
+cpp_members_own(Bs, Ms0, Qs) :- nb_getval('$cpp_in_lib', no), member(M, Ms0), ( M = member(T, _, _) ; M = typedef(_, Vs), is_list(Vs), member(var(_, T, _), Vs) ), cpp_term_mentions_functor(T, decltype), !,   % ... and a data member's type and an alias, by the members before it (1.6.214): `int x; decltype(x) y;'
+    findall(B, ( is_list(Bs), member(base(_, B0), Bs), catch(cpp_base_name(B0, B), _, fail) ), Cs), cpp_data_own(Ms0, Cs, [], Ms), cpp_members_own_fns(Bs, Ms, Qs).
+cpp_members_own(Bs, Ms, Qs) :- cpp_members_own_fns(Bs, Ms, Qs).
+cpp_data_own([], _, _, []).
+cpp_data_own([M|Ms], Cs, S0, [Q|Qs]) :-
+    (   M = member(T, N, W) -> ( cpp_term_mentions_functor(T, decltype) -> cpp_own_seeds(T, Cs, S0, S), cpp_own_dt(T, plain, S, T1) ; T1 = T ), Q = member(T1, N, W), ( atom(N) -> S1 = [N-T1|S0] ; S1 = S0 )
+    ;   M = typedef(L, Vs), is_list(Vs), cpp_term_mentions_functor(Vs, decltype) -> findall(var(N, T1, I), ( member(var(N, T, I), Vs), cpp_own_seeds(T, Cs, S0, S), cpp_own_dt(T, plain, S, T1) ), Vs1), Q = typedef(L, Vs1), S1 = S0
+    ;   Q = M, S1 = S0 ), cpp_data_own(Ms, Cs, S1, Qs).
+cpp_members_own_fns(Bs, Ms, Qs) :- member(M, Ms), ( M = method(_, _, R, _, Ps, _, _), T = R-Ps ; M = ctor(_, _, Ps, _, _), T = Ps ), cpp_term_mentions_functor(T, decltype), !,
+    findall(N-MT, ( member(member(MT, N, _), Ms), atom(N) ), S0), findall(B, ( is_list(Bs), member(base(_, B0), Bs), catch(cpp_base_name(B0, B), _, fail) ), Cs), cpp_members_own_(Ms, Cs, S0, Qs).
+cpp_members_own_fns(_, Ms, Ms).
+cpp_members_own_([], _, _, []).
+cpp_members_own_([M|Ms], Cs, S0, [Q|Qs]) :-
+    (   M = method(L, A, R, N, Ps, V, B), cpp_term_mentions_functor(R-Ps, decltype) -> cpp_own_seeds(R-Ps, Cs, S0, S), cpp_own_dt(R, plain, S, R1), cpp_params_own_(Ps, plain, S, Ps1), Q = method(L, A, R1, N, Ps1, V, B)
+    ;   M = ctor(L, A, Ps, I, B), cpp_term_mentions_functor(Ps, decltype) -> cpp_own_seeds(Ps, Cs, S0, S), cpp_params_own_(Ps, plain, S, Ps1), Q = ctor(L, A, Ps1, I, B)
+    ;   Q = M ), cpp_members_own_(Ms, Cs, S0, Qs).
+%% ... and those of a definition out of the class
+cpp_ool_own(W, Ps, Ps1) :- cpp_term_mentions_functor(Ps, decltype), catch(( W = path(P) -> cpp_scope_class(P, C) ; W = class(C0), cpp_class_item_name(C0, C) ), _, fail), atom(C), cpp_own_seeds(Ps, [C], [], S), cpp_params_own_(Ps, plain, S, Ps1), Ps1 \== Ps.
+cpp_own_seeds(T, Cs, S0, S) :- findall(N-NT, ( ck_sub_term(X, T), nonvar(X), X = id(N), atom(N), \+ memberchk(N-_, S0), member(C, Cs), catch(cpp_member_declared(C, N, NT), _, fail) ), S1), append(S0, S1, S).
+cpp_params_own_([], _, _, []).
+cpp_params_own_([P0|Ps], K, S0, [P|Qs]) :- ( P0 = param(T0, N) -> cpp_own_dt(T0, K, S0, T), P = param(T, N) ; P0 = param(T0, N, D) -> cpp_own_dt(T0, K, S0, T), P = param(T, N, D) ; P = P0, N = anon, T = none ),
+    ( atom(N), N \== anon, T \= pack(_) -> S = [N-T|S0] ; S = S0 ), cpp_params_own_(Ps, K, S, Qs).
+cpp_own_dt(X, _, [], X) :- !.
+cpp_own_dt(base(Q, [decltype(id(N))]), K, S, T) :- atom(N), memberchk(N-T1, S), !, ( K == plain -> cpp_merge_quals(Q, T1, T) ; cpp_own_ids(id(N), S, E), T = base(Q, [decltype(ccast(static, T1, E))]) ).
+cpp_own_dt(decltype(E), _, S, decltype(E1)) :- !, cpp_own_ids(E, S, E1).
+cpp_own_dt(X, K, S, Y) :- compound(X), !, X =.. [F|As], cpp_own_dts(As, K, S, Bs), Y =.. [F|Bs].
+cpp_own_dt(X, _, _, X).
+cpp_own_dts([], _, _, []).
+cpp_own_dts([A|As], K, S, [B|Bs]) :- cpp_own_dt(A, K, S, B), cpp_own_dts(As, K, S, Bs).
+cpp_own_ids(id(N), S, E) :- atom(N), memberchk(N-T, S), !, ccl_unref(T, T1), E = deref(cast(ptr([], T1), int(0))).
+cpp_own_ids(X, S, Y) :- compound(X), !, X =.. [F|As], cpp_own_idss(As, S, Bs), Y =.. [F|Bs].
+cpp_own_ids(X, _, X).
+cpp_own_idss([], _, []).
+cpp_own_idss([A|As], S, [B|Bs]) :- cpp_own_ids(A, S, B), cpp_own_idss(As, S, Bs).
 cpp_expand_pack(X0, B, Xs) :-
     cpp_pack_names(X0, B, Ns), ( Ns == [] -> cpp_refuse(0, pack_expansion_without_pack) ; true ),
     Ns = [N1|_], memberchk(N1-Pk1, B), cpp_pack_list(Pk1, L1), length(L1, K),

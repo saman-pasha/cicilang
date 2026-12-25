@@ -136,13 +136,21 @@ cpp_acc_words(I, A, W) :- ( I == implicitly -> atomic_list_concat(['implicitly d
 %% THE CONSTRUCTOR THAT THE ARGUMENTS CHOOSE IS ASKED ITS ACCESS (1.6.214; [class.access]/4, [class.ctor]): `C c;', `C a[2];', `C();' and `P q = p;' of the
 %% program's class whose chosen constructor is private or protected are clang++'s `calling a private constructor of class 'C''; each built where another (a field's special members are cpp_ctor_part_inacc/6's)
 %% constructor of the class was public. A derived class's own bases are asked by none
+<<<<<<< HEAD
 cpp_ctor_access_check(C, Args) :- atom(C), nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_base_ctor', yes), \+ nb_current('$cpp_memberwise', yes), \+ ( nb_current('$cpp_base_ctor', field), ( Args == [] -> true ; Args = [A9], catch(cpp_class_of_type_of(A9, D9), _, fail), cpp_class_fits(D9, C) ) ), catch('$cpp_ctor_acc'(C, _, _, A0, _), _, fail), A0 \== (public), is_list(Args), \+ cpp_class_prvalue_arg(C, Args), \+ cpp_ctor_copies(C, Args), !,   % an object of the class with no copy constructor of its own is copied by the implicit one, which is public: a private `explicit M(long)' was chosen for it through `operator double() const'
+=======
+cpp_ctor_access_check(C, Args) :- atom(C), nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_base_ctor', yes), \+ nb_current('$cpp_memberwise', yes), \+ ( nb_current('$cpp_base_ctor', field), ( Args == [] -> true ; Args = [A9], catch(cpp_class_of_type_of(A9, D9), _, fail), cpp_class_fits(D9, C) ) ), catch('$cpp_ctor_acc'(C, _, _, A0, _), _, fail), A0 \== (public), is_list(Args), \+ cpp_class_prvalue_arg(C, Args), \+ cpp_implicitly_copied(C, Args), !,
+>>>>>>> trunk/main
     length(Args, N), findall(Qs-Ps, ( '$cpp_ctor_acc'(C, L, Ps, A, I), Qs = [q(L, A, I)], cpp_arity_fits(Ps, N) ), All),
     (   catch(cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, All), cpp_args_fit(Ps, Args) ), [C1|Cs]), ( Cs == [] -> C1 = Q1-_ ; cpp_pick_q([C1|Cs], Args, Q1-_) ) )), error(not_lowered(_), _), fail), Q1 = [q(L1, A1, I1)], A1 \== (public),
         cpp_acc_closed(C, A1)
     ->  ( nb_current('$cpp_base_ctor', field) -> cpp_refuse_prog(part_ctor_access(field, A1, C)) ; cpp_refuse_prog(access(A1, C, ctor(L1, I1))) )
     ;   true ).
 cpp_ctor_access_check(_, _).
+%% ... an object of the class, or of one derived from it, whose copy no constructor that the class declares makes, `Money b = a;' over a private `explicit Money(long)' and an
+%% `operator double': the one declared was asked over the conversion, a valid program refused
+cpp_implicitly_copied(C, [A]) :- catch(cpp_class_of_type_of(A, D), _, fail), cpp_class_fits(D, C),
+    \+ ( '$cpp_ctor_acc'(C, _, Ps, _, _), is_list(Ps), Ps = [P|_], compound(P), arg(1, P, T), ( T = ref(_, X) ; T = rref(_, X) ; X = T ), catch(cpp_class_of_type(X, C), _, fail) ), !.
 %% ... whether the code that is walked may not name a member of access A of C, one that '$cpp_acc' holds for N
 cpp_acc_closed(C, N, A) :- atom(C), catch('$cpp_acc'(C, N, A), _, fail), cpp_acc_closed(C, A), !.
 cpp_acc_closed(C, A) :- nb_getval('$cpp_in_lib', no), A \== (public), cpp_body_ctx(BC), \+ cpp_may_access(BC, C, A, '$ctor', none), \+ ( cpp_class_ctx(CC), CC \== BC, cpp_may_access(CC, C, A, '$ctor', none) ).
@@ -387,7 +395,7 @@ cpp_ftw(T0, C, TNs, Own, T) :- compound(T0), !, T0 =.. [F|As0], cpp_ftw_list(As0
 cpp_ftw(T, _, _, _, T).
 cpp_ftw_list([], _, _, _, []).
 cpp_ftw_list([A|As], C, TNs, Own, [B|Bs]) :- cpp_ftw(A, C, TNs, Own, B), cpp_ftw_list(As, C, TNs, Own, Bs).
-cpp_register_class__(K, L, C, Bases, Ms00) :- ( atom(C), \+ catch('$cpp_class_kw'(C, _), _, fail) -> assertz('$cpp_class_kw'(C, K)) ; true ),                                               % the traces fire only under '$cpp_trace'
+cpp_register_class__(K, L, C, Bases, Ms000) :- cpp_members_own(Bases, Ms000, Ms00), ( atom(C), \+ catch('$cpp_class_kw'(C, _), _, fail) -> assertz('$cpp_class_kw'(C, K)) ; true ),                                               % the traces fire only under '$cpp_trace'
     cpp_note_specials(C, Ms00),                                                                  % what the class DECLARES of its special members, before the record drops a deleted one (0.200)
     ( memberchk(final_class, Ms00), \+ '$cpp_final'(C) -> assertz('$cpp_final'(C)) ; true ),            % a class declared `final' (0.206): `__is_final' asks it
     forall(( member(method(_, FSp, _, FM, _, _, _), Ms00), atom(FM), memberchk(final, FSp), \+ '$cpp_final_fn'(C, FM) ), assertz('$cpp_final_fn'(C, FM))),   % ... and its methods declared `final' (1.6.77): a derived class's declaration of the name is refused
@@ -536,6 +544,8 @@ cpp_named_params_t([P|Ps], I, [P1|Ps1], [A|As]) :-
 %% FORWARDER of the class: the same name, qualifiers, parameters and result, whose body calls the base's by its qualified
 %% name over the base sub-object (`this->Base::f(args)', never virtual). The overload rules then see one set. One
 %% the class declares itself with the same parameter types and qualifiers hides the base's.
+%% ... AND A DATA MEMBER'S, AND ONE OF A BASE'S BASE (1.6.214; [namespace.udecl]/3): with `struct B : A { int x; };' a `using A::x;' of `struct C : B' is A's x, where every x of C was B's, WITH NO WORD
+cpp_inherit_methods(_, C, Bases, Ms0, _) :- atom(C), nb_getval('$cpp_in_lib', no), member(using(_, name(scoped([Q], N))), Ms0), atom(N), cpp_using_base(Q, Bases, Base), catch(cpp_data_member(Base, N, _), _, fail), \+ '$cpp_data_using'(C, N, _), assertz('$cpp_data_using'(C, N, Base)), fail.
 cpp_inherit_methods(L, C, Bases, Ms0, Ms) :-
     findall(Base-N, ( member(using(_, name(scoped([Q], N))), Ms0), cpp_fwd_name(N), cpp_using_base(Q, Bases, Base) ), Us0), Us0 \== [], !,
     cpp_dedupe(Us0, Us),
@@ -544,6 +554,7 @@ cpp_inherit_methods(L, C, Bases, Ms0, Ms) :-
 cpp_inherit_methods(_, _, _, Ms, Ms).
 cpp_fwd_name(N) :- ( atom(N) ; N = operator(Op), Op \= conv(_) ), !.
 cpp_using_base(Q, Bases, Base) :- catch(cpp_base_name(Q, QB), _, fail), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, Base), _, fail), Base == QB, !.
+cpp_using_base(Q, Bases, QB) :- nb_getval('$cpp_in_lib', no), catch(cpp_base_name(Q, QB), _, fail), atom(QB), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, B1), _, fail), atom(B1), catch(cpp_derives(B1, QB), _, fail), !.
 cpp_fwd_member(Base, N, Ms0, L, F) :-
     cpp_class(Base, cls(_, _, BMs, _, _, _)),
     (   member(method(_, Qs0, Ret, N, Ps0, V, Body0), BMs), TPs = none, TNs = []
@@ -614,7 +625,7 @@ cpp_nested_spec(_, Name, base([], [typedef(Name)])).       % a union-CLASS is na
 cpp_nested_names(L, C, Ms) :-
     forall( ( member(M, Ms), cpp_nested_name(M, N, _) ),
             ( atomic_list_concat([C, '.', N], Name), cpp_nested_spec(M, Name, Spec), cpp_ctype_put(C, N, Spec),
-              ( '$cpp_nested'(Name, _, _, _, _) -> true ; assertz('$cpp_nested'(Name, L, C, N, M)) ) ) ),
+              ( '$cpp_nested'(Name, _, _, _, M0), \+ ( cpp_nested_name(M0, _, none), \+ cpp_nested_name(M, _, none) ) -> true ; retractall('$cpp_nested'(Name, _, _, _, _)), assertz('$cpp_nested'(Name, L, C, N, M)) ) ) ),   % (a definition after its declaration, `class In; struct User { In *p; }; class In { ... };', 1.6.214: the declaration's entry stayed, and a member of it was `field has incomplete type 'In'')
     forall( ( member(M, Ms), cpp_nested_enum(C, M, N, Name, Spec) ),
             ( cpp_ctype_put(C, N, base([], [typedef(Name)])),
               cpp_enum_members(Spec, Es), ccl_note_tag(Name, Es), cpp_note_nested_enum(N), ( functor(Spec, enum_class, _) -> cpp_note_nested_enum(scoped(Name)) ; true ) ) ).    % in the tag table AT ONCE: a member's type names it while the class is being declared
@@ -676,7 +687,7 @@ cpp_enum_path_tag(_, Path, Tag) :- cpp_enum_scope_alias(Path, Tag), !.   % ... a
 %% ... and in a constant that is folded from the written term (ccl_const_eval/2: a static member's initializer, an enumerator's), by the enum's own list
 cpp_enum_class_alias(Ctx, Path, Tag) :- append(Prefix, [E], Path), atom(E), ( Prefix == [] -> cpp_enum_class_of(Ctx, C) ; ccl_last(Prefix, Q), atom(Q), catch(cpp_class_l(Q, _), _, fail), C = Q ), cpp_class_typedef(C, E, T, D), cpp_in_class(D, cpp_enum_aliased(T, Tag)), !.
 cpp_enum_scope_alias(Path, Tag) :- append(Prefix, [E], Path), atom(E), ( Prefix \== [], cpp_ns_key(Prefix, E, K) -> true ; K = E ), ccl_typedef_of(K, _), cpp_enum_aliased(base([], [typedef(K)]), Tag), !.
-cpp_enum_alias_value(P, N, V) :- ( catch(cpp_class_ctx(Cx), _, fail) -> true ; Cx = none ), ( cpp_enum_class_alias(Cx, P, Tag) -> true ; cpp_enum_scope_alias(P, Tag) ), ccl_tag(Tag, Es), is_list(Es), cpp_enum_walk(Es, 0, [], Ps), memberchk(N-V, Ps).
+cpp_enum_alias_value(P, N, V) :- ( catch(cpp_class_ctx(Cx), _, fail) -> true ; Cx = none ), ( cpp_enum_class_alias(Cx, P, Tag) -> true ; cpp_enum_scope_alias(P, Tag) ), ccl_tag(Tag, Es), is_list(Es), cpp_enum_walk(Es, 0, [], Ps), memberchk(N-V0, Ps), ( V0 = int(V1) -> V = V1 ; V = V0 ).   % the value itself (1.6.214): `enum { k = K::F::q };' over a class's enumeration held the literal, refused with no word
 cpp_enum_aliased(T0, Tag) :- T0 = base(_, [S0]), ( S0 = typedef(_) -> true ; S0 = enum(_, _) -> true ; S0 = enum_class(_, _) ),
     catch(( cpp_type(T0, T1), ccl_resolve_type(T1, base(_, [S])) ), _, fail), compound(S), ( S = enum(Tag, _) ; S = enum_class(Tag, _) ), !, atom(Tag), Tag \== anon.
 cpp_enum_class_of(Ctx, C) :- atom(Ctx), Ctx \== none, !, C = Ctx.
@@ -725,10 +736,16 @@ cpp_enum_calls(E) :- nb_getval('$cpp_in_lib', no), compound(E), ( E = call(_, _)
 %% libc++ 21's `_PartialOrdResult::__less = static_cast<signed char>(_OrdResult::__less)' ended the walk, and the name was the
 %% table's, right only by the order of <compare>'s two enums
 cpp_enum_quals(scoped(P, N), int(V)) :- atom(N), is_list(P), catch(cpp_enumerator(P, N, V), _, fail), !.
+cpp_enum_quals(E0, E) :- cpp_own_size(E0, E), !.
 cpp_enum_quals(T, T1) :- compound(T), !, T =.. [F|Xs], cpp_enum_quals_list(Xs, Ys), T1 =.. [F|Ys].
 cpp_enum_quals(T, T).
 cpp_enum_quals_list([], []).
 cpp_enum_quals_list([X|Xs], [Y|Ys]) :- cpp_enum_quals(X, Y), cpp_enum_quals_list(Xs, Ys).
+%% ... the size of the class's own type, not of the file's of its name (1.6.214; [basic.scope.class]/1): `struct S { double v; }; template <class T> struct G { struct S { T v; }; enum { A = sizeof(S) }; };'
+%% was the file's S, eight, with no word
+cpp_own_size(E0, E) :- compound(E0), ( E0 = sizeof_type(T) ; E0 = alignof_type(T) ), nb_getval('$cpp_in_lib', no), cpp_names_own_type(T), catch(cpp_unevaluated(cpp_expr(none, E0, E)), _, fail), !.
+%% a type that names one that the class being walked, or a base or a holder of it, has by the name
+cpp_names_own_type(T) :- cpp_class_ctx(C), atom(C), C \== none, once(( ck_sub_term(X, T), compound(X), ( X = typedef(N) ; X = struct(N, none) ; X = union(N, none) ; X = class(N, none) ), atom(N), catch(cpp_class_typedef(C, N, _, _), _, fail) )).
 cpp_enum_remember([], _).
 cpp_enum_remember([M-int(V)|Ps], Tag) :- assertz('$cpp_enumv'(Tag, M, V)), cpp_enum_remember(Ps, Tag).
 cpp_note_nested_enum(N) :- ( '$cpp_nenum'(N) -> true ; assertz('$cpp_nenum'(N)) ).
