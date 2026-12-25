@@ -2157,9 +2157,7 @@ ccl_undecl_file_bounds(T) :- ccl_undecl_bounds(T).
 ccl_undecl_bound(B) :- ccl_named_in(X, B), X = call(id(N), _), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ ccl_use_known(N), \+ nb_current('$ccl_in_param', yes), !,
     ccl_refuse(['call to undeclared function \'', N, '\'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]']).
 ccl_undecl_bound(B) :- ccl_named_in(X, B), X = member(id(O), M), atom(O), atom(M), ccl_use_known(O), catch(ccl_type_of(id(O), T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, R), _, fail), ccl_undecl_member(R, T0, M, W), !, ccl_refuse(W).
-ccl_undecl_bound(B) :- ccl_named_in(X, B), ( X = sizeof_type(T) ; X = alignof_type(T) ), catch(ccl_mf_incomplete(T), _, fail), T = base(_, [S]), compound(S), S =.. [K, Tag|_], !,   % ... an incomplete record's size
-    ( X = sizeof_type(_) -> W = sizeof ; W = alignof ), ccl_here(F, L), ( catch(dr_tag_line(F, K, Tag, L0), _, fail) -> true ; L0 = L ), atomic_list_concat([K, ' ', Tag], A),
-    ccl_refuse_noted(F, L, ['invalid application of \'', W, '\' to an incomplete type \'', A, '\''], [n(F, L0, ['forward declaration of \'', A, '\''])]).
+ccl_undecl_bound(B) :- ccl_named_in(X, B), ( X = sizeof_type(T), W = sizeof ; X = alignof_type(T), W = alignof ), ccl_size_whole(W, T), fail.   % ... an incomplete record's size
 ccl_undecl_bound(B) :- ccl_undecl_attr(B).
 ccl_undecl_member(R, T0, M, ['no member named \'', M, '\' in \'', A, '\'']) :- R = base(_, [S]), compound(S), S =.. [K, _|_], memberchk(K, [struct, union]), !, catch(ccl_members_of(R, Ms), _, fail), \+ memberchk(member(_, M, _), Ms), \+ member(member(_, '$anon', _), Ms), \+ ( member(member(_, G, _), Ms), atom(G), sub_atom(G, 0, 1, _, '$') ), ccl_mf_text(T0, A).
 ccl_undecl_member(R, T0, _, ['member reference base type \'', A, '\' is not a structure or union']) :- ccl_mf_text(T0, A), \+ R = base(_, [typedef(_)]).
@@ -9450,8 +9448,13 @@ ccl_unary_(_, _, E)            --> ccl_postfix(E).
 %% &SR;' S's, and `sizeof(T)' of a forwarding parameter's `T' bound to `S &' too; each was 8, the pointer that holds the reference, in every version
 ccl_sized_type(T0, T) :- ccl_lang(cpp), ( T0 = ref(_, T1) ; T0 = rref(_, T1) ; T0 = base(_, [typedef(N)]), atom(N), catch(ccl_resolve_type(T0, R), _, fail), nonvar(R), ( R = ref(_, T1) ; R = rref(_, T1) ) ), !, T = T1.
 ccl_sized_type(T, T).
+%% ... AND C'S OF A RECORD THAT NOTHING HAS COMPLETED THERE, outside a function (1.6.214; C17 6.5.3.4/1): `int k = sizeof(struct U);', an enumerator's value and a static assertion's
+%% were `not lowered yet' or said to be no constant; a body's is the lowering's (incomplete_sizeof/1)
+ccl_size_whole(W, T) :- ( ccl_lang(c), catch(ccl_mf_incomplete(T), _, fail), T = base(_, [S]), compound(S), S =.. [K, Tag|_] ->
+    ccl_here(F, L), ( catch(dr_tag_line(F, K, Tag, L0), _, fail) -> true ; L0 = L ), atomic_list_concat([K, ' ', Tag], A),
+    ccl_refuse_noted(F, L, ['invalid application of \'', W, '\' to an incomplete type \'', A, '\''], [n(F, L0, ['forward declaration of \'', A, '\''])]) ; true ).
 %% C++'s size and alignment of void and of a function's type are errors where they are written (1.6.214; [expr.sizeof]/1), 1 to GNU's C: a file's `int a = sizeof(void);' was taken
-ccl_sized_void(W, T) :- (   ccl_lang(cpp), ccl_prog_text, nonvar(T), ( T = base(_, [void]) -> A = 'an incomplete type \'void\'' ; T = fn(_, _, _), A = 'a function type' )
+ccl_sized_void(W, T) :- ( ccl_prog_text, \+ ccl_in_block -> ccl_size_whole(W, T) ; true ), (   ccl_lang(cpp), ccl_prog_text, nonvar(T), ( T = base(_, [void]) -> A = 'an incomplete type \'void\'' ; T = fn(_, _, _), A = 'a function type' )
     ->  ccl_here(F, L), ccl_refuse_on(F, L, ['invalid application of \'', W, '\' to ', A]) ; true ).
 %% A COMPOUND LITERAL IS A POSTFIX EXPRESSION, so an operand where no cast may stand (1.6.214; C17 6.5.2/1, 6.5.3/1): `sizeof (int[]){1, 2}' and
 %% `++(int){ 3 }' were syntax errors, the type in parentheses read as sizeof's own operand

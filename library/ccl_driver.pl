@@ -4416,7 +4416,7 @@ dr_ir_warnings_([w(nd(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 
     ( catch(dr_nd_place(F, L, Tok, LT), _, fail) -> dr_line_file(LT, L1), ( integer(LT) -> Ns = none ; catch(dr_line_notes(LT, Ns), _, fail) -> true ; Ns = none ) ; L1 = L, Ns = none ),
     nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, W, L1), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(return_type(K, N, L0), _, _)|Ws], F0, Last) :- !, ( atom(N), catch('$ir_hfile'(N, P), _, fail), atom(P) -> F = P ; F = F0 ), ( catch(dr_close_line(F, L0, L1), _, fail) -> L = L1 ; L = L0 ),   % a body's end: its closing brace's line (1.6.105, ck_return_type_warn/3)
-    dr_ir_warning(F, Last, return_type(K), L), dr_ir_warnings_(Ws, F0, F).
+    ( catch(( once(dr_warn_words(return_type(K), MR, _)), dr_text_mnotes(F, L, MR, NsR) ), _, fail) -> nb_setval('$dr_mnote', NsR) ; true ), dr_ir_warning(F, Last, return_type(K), L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(noted(W, arg(C, I)), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % ... and one with no note of a parameter (1.6.117)
     ( catch(dr_word_place(W, F, L, L9, N), _, fail) -> L1 = L9 ; catch(dr_arg_line_v(F, L, C, I, W, L1), _, fail) -> true ; catch(dr_arg_line(F, L, C, I, L1), _, fail) -> true ; L1 = L ),
     ( nonvar(N) -> true ; dr_valued(W, V), catch(dr_value_mnote(F, L1, V, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),   % an argument that a macro writes (1.6.121)
@@ -5552,7 +5552,7 @@ dr_ub_num(V, V).
 dr_note_line(F0, C, Ws) :- nb_current('$dr_dry', collect), !, ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), nb_getval('$dr_collected', Cs), nb_setval('$dr_collected', [note(F, L, Ws)|Cs]).   % (1.6.196, dr_collect/3)
 dr_note_line(F, L, Ws) :- member(W, Ws), atom(W), char_code(K, 1), sub_atom(W, _, _, _, K), !, atomic_list_concat(Ws, M0), dr_aka_close(M0, M), dr_note_line(F, L, [M]).   % a typedef's (aka ...) closed (1.6.196), as an error's
 dr_note_line(F, _, Ws) :- F == none, !, write('note: '), forall(member(W, Ws), write(W)), nl.   % a note of no place, clang's under #pragma pack's push left (1.6.159)
-dr_note_line(F, L, Ws) :- dr_place(F, L), write(': note: '), ( catch(( atomic_list_concat(Ws, M0), dr_aka_close(M0, M) ), _, fail) -> write(M) ; forall(member(W, Ws), write(W)) ), nl.   % one of clang's notes under a warning (1.6.107)
+dr_note_line(F, L, Ws) :- nb_setval('$dr_en_noted', yes), dr_place(F, L), write(': note: '), ( catch(( atomic_list_concat(Ws, M0), dr_aka_close(M0, M) ), _, fail) -> write(M) ; forall(member(W, Ws), write(W)) ), nl.   % one of clang's notes under a warning (1.6.107)
 %% ... what no null pointer is, in clang's words: an array, a function, a name's address (1.6.107)
 dr_never_null_words(array, N, W) :- !, atomic_list_concat(['array \'', N, '\''], W).
 dr_never_null_words(function, N, W) :- !, atomic_list_concat(['function \'', N, '\''], W).
@@ -8032,8 +8032,9 @@ dr_error_as(F0, C, K0, Parts) :- ( ccl_line_plain(C, F, L) -> true ; F = F0, L =
 %% levels from the argument that holds the word's place and its ranges, each one token, in one run that no other macro breaks (dr_em_keep/3); a word with a range of more and
 %% one with a hint, `; dereference with *', whose place a macro's body does not hide, say every level
 dr_text_mnotes(F, L, M, Ns) :- integer(L), L > 0, atom(M), dr_text_kind(M, K), dr_xwindow(F, L, Xs, _), findall(N, ( dr_em_at(K, Xs, T, Ss, H), dr_em_line(T, L), dr_em_notes(F, L, T, Ss, H, N) ), Ns0), Ns0 \== [], sort(Ns0, [Ns]), Ns \== [].
+dr_text_kind(M, k(bound, none)) :- sub_atom(M, _, _, 0, 'declared as an array with a negative size'), !.
 dr_text_kind(M, K) :- dr_text_kind_(P, K0), sub_atom(M, 0, _, _, P), !, ( sub_atom(M, _, _, _, '; dereference with *') -> H = hint ; sub_atom(M, _, _, _, '; take the address with &') -> H = hint ; sub_atom(M, _, _, _, '; remove ') -> H = hint ; sub_atom(M, _, _, _, 'did you mean to use') -> H = hint ; H = none ),
-    ( K0 == site -> member(W-S, [' initializing \''-init, ' assigning to \''-assigned, ' returning \''-retval, ' passing \''-pass]), sub_atom(M, _, _, _, W), ! ; K0 == callname -> sub_atom(M, 34, _, 1, N), S = callname(N) ; K0 == assignvar -> sub_atom(M, 27, _, 0, R), sub_atom(R, B, 1, _, '\''), !, sub_atom(R, 0, B, _, N), S = changed(N) ; K0 == member -> sub_atom(M, 17, _, 0, R), sub_atom(R, B, 1, _, '\''), !, sub_atom(R, 0, B, _, N), S = member(N) ; S = K0 ), K = k(S, H).
+    ( K0 == site -> member(W-S, [' initializing \''-init, ' assigning to \''-assigned, ' returning \''-retval, ' passing \''-pass]), sub_atom(M, _, _, _, W), ! ; K0 == callname -> sub_atom(M, 34, _, 1, N), S = callname(N) ; K0 == label -> sub_atom(M, 25, _, 1, N), S = word(id, N) ; memberchk(K0, [many, few]) -> sub_atom(M, B9, _, _, ', have '), B8 is B9 + 7, sub_atom(M, B8, _, 0, R9), ( atomic_list_concat([H9|_], ' ', R9) -> atom_number(H9, Hn) ), ( sub_atom(M, _, _, _, 'expected single argument') -> En = 1 ; sub_atom(M, _, _, _, 'expected at least') -> En = 0 ; sub_atom(M, BE, _, _, 'expected '), BF is BE + 9, sub_atom(M, BF, _, 0, RE), atomic_list_concat([HE|_], ', ', RE), ( atomic_list_concat([_, _, _, HE1], ' ', HE) -> true ; HE1 = HE ), atom_number(HE1, En) ), S =.. [K0, En, Hn] ; K0 == assignvar -> sub_atom(M, 27, _, 0, R), sub_atom(R, B, 1, _, '\''), !, sub_atom(R, 0, B, _, N), S = changed(N) ; K0 == member -> sub_atom(M, 17, _, 0, R), sub_atom(R, B, 1, _, '\''), !, sub_atom(R, 0, B, _, N), S = member(N) ; S = K0 ), K = k(S, H).
 dr_text_kind_('incompatible ', site).
 dr_text_kind_('cannot initialize a variable of type', init).
 dr_text_kind_('cannot initialize return object of type', retval).
@@ -8053,6 +8054,14 @@ dr_text_kind_('array type \'', changed(none)).
 dr_text_kind_('cannot increment value of type', changed(none)).
 dr_text_kind_('cannot decrement value of type', changed(none)).
 dr_text_kind_('called object type', callee).
+dr_text_kind_('multiple default labels', word(kw, default)).
+dr_text_kind_('\'break\' statement not in', word(kw, break)).
+dr_text_kind_('\'continue\' statement not in', word(kw, continue)).
+dr_text_kind_('use of undeclared label \'', label).
+dr_text_kind_('non-void function does not return a value', word(p, '}')).
+dr_text_kind_('too many arguments to function call', many).
+dr_text_kind_('too few arguments to function call', few).
+dr_text_kind_('invalid application of \'sizeof\'', word(kw, sizeof)).
 dr_text_kind_('array subscript is not an integer', subscript).
 dr_text_kind_('subscripted value is not', subscript).
 dr_text_kind_('expected expression', noexpr).
@@ -8081,6 +8090,9 @@ dr_em_at(k(assigned, H), Xs, T, Rs, E) :- dr_em_at(k(assign, H), Xs, T, Rs, E).
 dr_em_at(k(changed(N), H), Xs, T, [RA, RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), T = tok(p, O, _), memberchk(O, ['=', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=', '++', '--']), Pre = [_|_], ( O == '=' -> \+ ( append(Pre0, [tok(id, _, _)], Pre), dr_em_declares(Pre0) ) ; true ),
     reverse(Pre, [A|RP]), ( N == none -> true ; A = tok(id, N, _) ), dr_em_sides(A, RP, T, B, R, RA, RB).
 dr_em_at(k(callname(N), H), Xs, T, [r([T], one)], h(H, [T])) :- append(_, [T, tok(p, '(', _)|_], Xs), T = tok(id, N, _).
+dr_em_at(k(word(K, V), H), Xs, T, [], h(H, [T])) :- T = tok(K, V, _), member(T, Xs).
+dr_em_at(k(many(N, M), H), Xs, T, [Rg], h(H, E)) :- append(Pre, [tok(p, '(', _)|R], Xs), append(_, [C], Pre), dr_operand_end(C), dr_em_args(R, Es), length(Es, M), length(P0, N), append(P0, [E|Rs], Es), E = [T|E0], \+ dr_em_param(T, E0), ( Rs == [] -> dr_em_range([], E, Rg) ; Rg = r([T], many) ).   % the first argument past them
+dr_em_at(k(few(_, M), H), Xs, T, [], h(H, [T])) :- append(Pre, [tok(p, '(', _)|R], Xs), append(_, [C], Pre), dr_operand_end(C), dr_em_args(R, Es), ( Es = [[]] -> M =:= 0 ; length(Es, M) ), R = [T0|R0], ( T0 = tok(p, ')', _) -> T = T0 ; \+ dr_em_param(T0, R0), dr_call_args(R, 0, [], [], _), dr_em_closes(R, 0, T) ).
 dr_em_at(k(callee, H), Xs, T, [RA], h(H, [T])) :- append(Pre, [T, U|R], Xs), T = tok(p, '(', _), \+ dr_em_param(U, R), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, T, [], RA, _).
 dr_em_at(k(subscript, H), Xs, T, [RA], h(H, [T])) :- append(Pre, [T|_], Xs), T = tok(p, '[', _), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, T, [], RA, _).
 dr_em_at(k(retval, H), Xs, T, [Rg], h(H, E)) :- append(_, [tok(kw, return, _)|R], Xs), dr_em_expr(R, E), E = [T|_], dr_em_range([], E, Rg).
@@ -8093,6 +8105,7 @@ dr_em_at(k(unary(Os), H), Xs, T, [RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), 
 dr_em_at(k(member(N), H), Xs, T, [RA], h(H, [T])) :- append(Pre, [D, T|_], Xs), D = tok(p, O, _), memberchk(O, ['.', '->']), T = tok(id, N, _), reverse(Pre, [A|RP]), dr_em_sides(A, RP, T, D, [], RA0, _), ( RA0 = r([T|U], one) -> RA = r([T, D|U], one) ; RA = RA0 ).
 dr_em_at(k(access, H), Xs, T, [RA], h(H, [T])) :- append(Pre, [T|_], Xs), T = tok(p, O, _), memberchk(O, ['.', '->']), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, T, [], RA, _).
 dr_em_at(k(cast, H), Xs, T, [r([T], many)], h(H, [T])) :- append(Pre, [T, tok(K, W, _)|_], Xs), T = tok(p, '(', _), \+ ( append(_, [A], Pre), dr_operand_end(A) ), ( K == kw -> \+ memberchk(W, [sizeof, '_Alignof', alignof]) ; K == id, dr_syn_typedef(W) ).
+dr_em_at(k(bound, H), Xs, T, [Rg], h(H, E)) :- append(_, [tok(p, '[', _)|R], Xs), dr_em_expr(R, E), E = [T|_], dr_em_range([], E, Rg).
 dr_em_at(k(gconst, H), Xs, T, [Rg], h(H, E)) :- append(_, [tok(p, '=', _)|R], Xs), dr_em_items(R, Es), member(E, Es), E = [T|_], dr_em_range([], E, Rg).
 %% ... a token that begins no expression after one that wants it
 dr_em_no_begin(tok(p, X, _)) :- memberchk(X, [')', ']', '}', ',', ';', ':', '?', '/', '%', '<', '>', '<=', '>=', '==', '!=', '=', '.', '->', '|', '^', '||', '<<', '>>', '+=', '-=', '*=', '/=']), !.
@@ -8118,6 +8131,7 @@ dr_em_expr(Ts, E) :- dr_em_expr(Ts, 0, E, _).
 dr_em_expr([], _, [], []).
 dr_em_expr([T|Ts], D, E, R) :- T = tok(K, V, _), ( K == p, D =:= 0, memberchk(V, [';', ',', ')', ']', '}']) -> E = [], R = [T|Ts] ; ( K == p, memberchk(V, ['(', '[', '{']) -> D1 is D + 1 ; K == p, memberchk(V, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), E = [T|E1], dr_em_expr(Ts, D1, E1, R) ).
 dr_em_args(Ts, Es) :- dr_em_expr(Ts, 0, E, R), ( R = [tok(p, ',', _)|R1] -> Es = [E|Es1], dr_em_args(R1, Es1) ; Es = [E] ).
+dr_em_closes([X|Xs], D, T) :- ( X = tok(p, '(', _) -> D1 is D + 1 ; X = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), ( D1 < 0 -> T = X ; dr_em_closes(Xs, D1, T) ).
 dr_em_items([tok(p, '{', _)|Ts], Es) :- !, dr_em_args(Ts, Es0), findall(E, ( member(E0, Es0), dr_em_items(E0, Es1), member(E, Es1) ), Es).
 dr_em_items(Ts, [E]) :- dr_em_expr(Ts, E).
 %% ... the notes of one, by its levels in the order that they are said

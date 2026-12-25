@@ -439,3 +439,8 @@ softerr|w|softerr5.c|
 softerr|w|softerr5.c|-Wno-implicit-function-declaration
 implint|w|implint1.c|
 implint|w|implint1.c|-std=c23
+macdef|w|macdef1.c|
+macdef|w|macdef2.c|
+macdef|w|macdef3.c|
+sizeinc|w|sizeinc1.c|
+sizeinc|w|sizeinc2.c|
