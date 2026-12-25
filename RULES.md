@@ -13606,7 +13606,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - An instance still being registered is a scope ([class.mem]): its typedefs are noted before its members are
   resolved (`cpp_register_class_extras` first in `cpp_register_class__`), so a member's class template may read one.
   Fixture: `inprogscope.cpp`. Why: `basic_format_context` holds `basic_format_args<basic_format_context>`, whose
-  `__basic_format_arg_value` reads `typename _Context::char_type`; flattened, it was the bare `char_type`. (0.112)
+  `__basic_format_arg_value` reads `typename _Context::char_type`; flattened, it was the bare `char_type`. (0.112) SO
+  IS ONE NAMED BY ITS TEMPLATE-ID, the current instantiation of [temp.dep.type]/1: `typename Out<T>::template In<char>
+  two;` in Out's own body failed with no word, since a template-id was a scope only where its instance was complete
+  (`cpp_iname_open/2`). Fixture: `test/c/group196/D/outselfid1.cpp`. (1.6.214)
 - A scope that is not found flattens as a namespace and traces `flatten(Path, N, in(W))`. (0.46)
 - A typedef resolves in the class that DEFINES it (`cpp_class_typedef/4` looks in the class, its bases, its enclosing
   class; then `cpp_in_class/2`, context `'$cpp_class_ctx'`) and beats a namespace typedef of the same name. Fixture:
