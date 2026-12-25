@@ -500,3 +500,4 @@ enumagain|w|enumagain2.c|
 statinit|r|statinit3.cpp|
 cxwhole|r|cxwhole1.cpp|
 ownstd|r|ownstd3.cpp|
+ownstd|r|ownstd4.cpp|-std=c++17
