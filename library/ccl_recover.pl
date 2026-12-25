@@ -543,7 +543,7 @@ ir_rc_own(W) :- functor(W, F, _), memberchk(F, [type_name_value, undeclared_use,
 ccl_rc_on :- nb_current('$ccl_goon', yes), nb_current('$ccl_reading', Rd), ( Rd == [] -> true ; nb_current('$ccl_text_paths', Ps), ccl_rc_all_in(Rd, Ps) ), \+ nb_current('$ccl_in_ctext', yes).   % ... and of its own headers, whose tokens are the file's text (ccl_stream_item/5)
 ccl_rc_all_in([], _).
 ccl_rc_all_in([X|Xs], Ps) :- memberchk(X, Ps), ccl_rc_all_in(Xs, Ps).
-ccl_rc_begin :- nb_setval('$ccl_rc_kept', []), nb_setval('$ccl_rc_kept_lib', []), nb_setval('$ccl_rc_eofd', none), nb_setval('$ccl_rc_eofn', none), nb_setval('$ccl_bare_friends', []), nb_setval('$pp_lib_missing', none), nb_setval('$dr_assert_notes', []), nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_ns', 0), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
+ccl_rc_begin :- nb_setval('$ccl_cut_fn', none), nb_setval('$ccl_rc_kept', []), nb_setval('$ccl_rc_kept_lib', []), nb_setval('$ccl_rc_eofd', none), nb_setval('$ccl_rc_eofn', none), nb_setval('$ccl_bare_friends', []), nb_setval('$pp_lib_missing', none), nb_setval('$dr_assert_notes', []), nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_ns', 0), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
 ccl_soft(E) :- nb_getval('$ccl_soft', Es), ( member(E0, Es), E0 =@= E -> true ; nb_setval('$ccl_soft', [E|Es]) ).
 %% an error that the read goes on from, or its throw
 ccl_rc_throw(E) :- ( ccl_rc_on -> ccl_soft(E) ; throw(E) ).
@@ -569,6 +569,7 @@ ccl_rc_holds_items([tok(_, W, _)|Ts]) :- ccl_lang(cpp), \+ ( W == namespace, Ts 
 %% the item at Ts0 that no parse takes: its words, if none of its errors was said, and the tokens that the read goes on with
 %% ... A NUMBER THAT IS NO CONSTANT WHERE A NAME IS WANTED, `int 3x;' (1.6.214; C17 6.4.8): clang's parser asks a number's own words where it reads its value alone, so the stop's
 %% words stand, `expected identifier or '('', and the number's go; `invalid suffix 'x' on integer constant' was said, and the declaration was taken
+ccl_rc_item_stop(Ts0, Ts) :- nb_current('$pp_cut', c(_, _, _, _)), \+ nb_current('$ccl_rc_deep', yes), nb_getval('$ccl_rc_eofd', none), ccl_rc_cut_end(Ts0, Ts), !.
 ccl_rc_item_stop(Ts0, Ts) :- \+ nb_current('$ccl_rc_deep', yes), ccl_rc_file_end(Ts0, Ts), !.
 ccl_rc_item_stop(Ts0, Ts) :- memberchk(tok(id, '$rc_num', _), Ts0), !, maplist(ccl_rc_num_lit, Ts0, Ts1), ccl_rc_item_stop(Ts1, Ts2), ( catch(ccl_rc_num_named(Ts1), _, fail) -> true ; true ), maplist(ccl_rc_num_id, Ts2, Ts).
 %% ... a declaration of no type is an int's where the flags take it, `-Wno-implicit-int' (1.6.214, ccl_soft_group/4): the word is the read's note and the item is read again
@@ -586,6 +587,22 @@ ccl_rc_item_stop(Ts0, Ts) :- \+ nb_current('$ccl_rc_deep', yes), \+ ccl_rc_holds
         ( Un == no, Sm == yes -> M = none ; sub_atom(M0, 0, _, _, 'syntax error') -> M = none ; M = M0 ), ( Un == yes -> true ; nb_setval('$ccl_rc_last', L) ) ),   % a second stop of the item at the line of the first says nothing
     (   nb_getval('$ccl_rc_n', 60) -> Ts = []   % a stop that has no words of clang's ends the read: what the reader does not read may be C
     ;   nb_getval('$dr_syn_left', K), ( M == 'expected expression' -> ccl_rc_open_groups(K, Ts0) ; true ), ccl_rc_note_past(K, Ts0), once(ccl_rc_fix(M, K, Ts0, Ts1)), ccl_rc_keep_names(M, K, Ts0, Ts1, Ts), Ts \== Ts0, ( nb_getval('$ccl_rc_again', out) -> nb_setval('$ccl_rc_again', no) ; M == none -> nb_setval('$ccl_rc_again', left) ; nb_setval('$ccl_rc_again', yes) ), nb_getval('$ccl_rc_folds', Gf), nb_setval('$ccl_gnu_folds', Gf) ).   % the notes of the item's next parse are its own
+%% THE RUN'S END AT A FILE THAT NO DIRECTORY HOLDS IN THE MIDDLE OF AN ITEM (1.6.218, pp_cut/4): clang says no word of what is open there. What is not finished --
+%% the tokens after the last `;', brace or list's comma -- is dropped and the braces are closed, so that the statements before the end have their words; an item with no brace is left out
+ccl_rc_cut_end(Ts0, Ts) :- reverse(Ts0, Rs0), member(tok(VK, _, LV), Rs0), \+ memberchk(VK, [pp, pragma]), integer(LV), LV > 0, !, ccl_farthest(Far), Rs0 = [tok(_, _, LP)|_], memberchk(Far, [LV, LP]),
+    ccl_rc_cut_walk(Ts0, 0, [], [], [], none, Cut), nb_setval('$ccl_cut_fn', none),
+    (   Cut = Rv-Os, \+ last(Os, o(_, list)), \+ ( ccl_lang(cpp), member(o(_, rec(CK)), Os), CK \== enum ) -> reverse(Rv, Ts1), nb_getval('$ccl_file', F), ccl_rc_end_closes(Os, F, LV-LV, error, _, Cs), nb_getval('$ccl_rc_ns', Ns), findall(tok(p, '}', LV), between(1, Ns, _), Bs), append([Ts1, Cs, Bs], Ts),   % (the namespaces' that hold it too)
+       
+        ( append(_, [tok(id, N, _), tok(p, '(', _)|_], Ts0), last(Os, o(_, block)) -> nb_setval('$ccl_cut_fn', N) ; true )   % the function whose end clang never meets
+    ;   Ts = [] ),
+    nb_setval('$ccl_rc_eofd', done), nb_setval('$ccl_rc_again', no).
+%% ... (a class of C++ is left out whole: the bodies of its functions are read after its brace)
+%% ... the longest part of the item that ends outside parentheses at one of those tokens, turned round, and the braces that it leaves open
+ccl_rc_cut_walk([], _, _, _, _, B, B).
+ccl_rc_cut_walk([T|Ts], D, Os, Sg, Rv, B0, B) :- ( T = tok(p, X, L) -> true ; X = none ), ( X == '(' -> D1 is D + 1 ; X == ')' -> D1 is D - 1 ; D1 = D ),
+    ( X == '{' -> ccl_rc_open_kind(Sg, Os, K), Os1 = [o(L, K)|Os], Sg1 = [] ; X == '}' -> ( Os = [_|Os1] -> true ; Os1 = [] ), Sg1 = [] ; X == ';' -> Os1 = Os, Sg1 = [] ; Os1 = Os, Sg1 = [T|Sg] ),
+    ( D1 =:= 0, ( memberchk(X, [';', '{', '}']) ; X == ',', Os = [o(_, K1)|_], memberchk(K1, [list, rec(enum)]) ) -> B1 = [T|Rv]-Os1 ; B1 = B0 ),
+    ccl_rc_cut_walk(Ts, D1, Os1, Sg1, [T|Rv], B1, B).
 %% THE FILE'S END IN THE MIDDLE OF AN ITEM (1.6.218; clang's parser unwinds what is open): each brace that it leaves open has its error with its note, a record's and a list's the `;' after
 %% it, and the item is read again with them closed, so that what its statements name is said, before them, and a value that is missing too; one item, `int a = 3', `struct s { ... }' or
 %% `int f(int a)' alone, has the words of a `}' after it. `int f(void) { zz = 1;' said the missing brace alone, and most others `syntax error: could not read this item'

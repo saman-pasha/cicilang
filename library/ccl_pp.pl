@@ -75,7 +75,7 @@ pp_hash_strays(Ts, Ts).
 pp_hash_strays_([], []).
 pp_hash_strays_([T|Ts], [U|Us]) :- ( T = tok(p, P, L), memberchk(P, ['#', '##']) -> U = tok(other, 0'#, L) ; U = T ), pp_hash_strays_(Ts, Us).
 ccl_pp_run(Path, Top, Tokens, Files) :-
-    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_entered_own', []), ccl_log_open('$pp_skips'), nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
+    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_entered_own', []), ccl_log_open('$pp_skips'), nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), ( nb_current('$ccl_reading', [_|_]) -> true ; nb_setval('$pp_cut', none) ), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
     ( once(catch(pp_include_file(Path, Out, []), E, true)) -> true ; E = failed ),
     nb_setval('$ccl_hash', line), nb_setval('$pp_top', no),
@@ -1638,8 +1638,8 @@ pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top
 pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_define_warn(Rest, L), pp_redef_warn(Rest, L), pp_place_note(Rest, L), ( pp_do_define(Rest) -> true ; true ), pp_sguard_note(Rest), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_dd(define, Rest, L, Out0, Out1), pp_pass(Body, L, Ls, Out1, Out).
 pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top', yes) -> true ; nb_current('$pp_spelled_out', yes), pp_says(_) ), pp_name_fault(Rest, Ws), !, pp_dir_refuse(L, Ws), pp_pass(Body, L, Ls, Out0, Out).
 pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_dd(undef, Rest, L, Out0, Out1), pp_pass(Body, L, Ls, Out1, Out).
-pp_directive_(include, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_dd(include, Rest, L, Out0, Out1), pp_do_include(Rest, plain, Body, L, Out1, Out).
-pp_directive_(include_next, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_dd(include_next, Rest, L, Out0, Out1), pp_do_include(Rest, next, Body, L, Out1, Out).
+pp_directive_(include, Rest, Body, L, Ls, Ls1, Out0, Out) :- !, pp_dd(include, Rest, L, Out0, Out1), pp_do_include(Rest, plain, Body, L, Out1, Out), pp_after_cut(Ls, Ls1).
+pp_directive_(include_next, Rest, Body, L, Ls, Ls1, Out0, Out) :- !, pp_dd(include_next, Rest, L, Out0, Out1), pp_do_include(Rest, next, Body, L, Out1, Out), pp_after_cut(Ls, Ls1).
 pp_directive_(import, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_hash_import(Rest, Body, L, Out0, Out).   % #import: an #include of a file not entered yet, once (1.6.176)
 pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes), !, pp_cocolog_block(Ls, L, Ls1, Out0, Out).
 pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( pp_eval(Ts, L) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
@@ -1725,7 +1725,7 @@ pp_directive_(error, Rest, _, L, Ls, Ls1, Out, Out) :- nb_getval('$pp_top', yes)
 
 pp_directive_(warning, Rest, _, L, Ls, Ls, Out, Out) :- ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), nb_getval('$pp_warnings', Ws), nb_setval('$pp_warnings', [warning(F, L, M)|Ws]), pp_e_chain_note(F).   % ... and -E's run's (1.6.184)
 pp_directive_(embed, _, _, _, Ls, Ls, Out, Out) :- nb_current('$pp_own_text', yes), \+ pp_streaming, !.          % an own header's directives in the file's run make no text: its own read embeds
-pp_directive_(embed, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_do_embed(Rest, Body, L, Out0, Out).
+pp_directive_(embed, Rest, Body, L, Ls, Ls1, Out0, Out) :- !, pp_do_embed(Rest, Body, L, Out0, Out), pp_after_cut(Ls, Ls1).
 pp_directive_(line, Rest, _, L, Ls, Ls, Out, Out) :- !, pp_do_line(Rest, L).
 pp_directive_(D, Rest, _, L, Ls, Ls, Out, Out) :- atom_codes(D, [C|Cs]), C >= 0'0, C =< 0'9, !, pp_do_line(mark, [C|Cs], Rest, L).   % GNU's linemarker, `# 12 "f.c" 1'
 pp_directive_(error, Rest, _, L, _, [], Out, Out) :- !, pp_current_file(F), atom_codes(M, Rest), nb_getval('$pp_errors', Es), nb_setval('$pp_errors', [error(F, L, M)|Es]).   % the file stops here
@@ -2530,6 +2530,7 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
         ;   pp_once_in(Path) -> Out0 = Out
         ;   nb_setval('$pp_mt_line', L), ( nb_current('$pp_e_top', T2), T2 \== none -> pp_e_include(From, L, Path, Out0, Out) ; pp_include_file(Path, Out0, Out) ) )
     ;   ( Ns == [] -> true ; nb_setval('$pp_inc_macro', im(From, L, Ns)) ), fail   % the macro that writes a name that no directory holds, for clang's note (1.6.218, dr_inc_macro_note/2)
+    ;   pp_streaming, ccl_rc_on, pp_missing_words(Spec0, From, fatal, M) -> pp_cut(From, L, M, Ns), Out0 = Out   % the program ends there, after the words of what stands before it (1.6.218)
     ;   nb_current('$pp_own_text', yes) -> pp_missing_words(Spec0, From, K, M), pp_own_stop(From), ( K == fatal -> throw(error(pp_fatal(M, here(From, L)), _)) ; throw(error(refusal(M, here(From, L)), _)) )   % nowhere, in the program's own header: the build stops at the header's line (1.6.170, pp_missing_words/4)
     ;   nb_getval('$pp_top', yes) -> ( catch(pp_missing_words(Spec0, From, fatal, _), _, fail) -> nb_setval('$pp_top_lost', yes) ; true ), pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]      % nowhere: the reader says `missing'
     ;   pp_dep_missing(Spec0) -> Out0 = Out   % -MG: a file that no directory holds is a file that the build makes (1.6.183)
@@ -2855,7 +2856,7 @@ pp_run_dirs([line(N, A)|Ls]) :- ( pp_directive_line(A, Body) -> pp_directive(Bod
 %% directives ran in its includer's list of open conditionals: the #if stayed open past the header and was said at the end of
 %% the program's file, under the file's name and the header's line (`m.c:3', where clang has `u.h:3'), and a header's stray
 %% #endif closed its includer's #if with no word
-pp_own_conds_end(Path) :- pp_guard_warn(Path), ( nb_current('$pp_conds', [L|_]) -> pp_own_stop(Path), pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
+pp_own_conds_end(Path) :- pp_guard_warn(Path), ( pp_is_cut -> true ;  nb_current('$pp_conds', [L|_]) -> pp_own_stop(Path), pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
 pp_spec_system(system(_)).
 pp_spec_system(next(_)).
 %% <assert.h> DEFINES assert BY NDEBUG AS IT STANDS AT EACH INCLUSION (C17 7.2/1, [cassert]; 0.214): in the user's file an
@@ -2876,29 +2877,40 @@ pp_inc_text(yes, Spec, _, Text) :- ccl_spec_text(Spec, ST), ( Spec = next(_) -> 
 pp_computed_codes(R1, ECs) :- atom_codes(A, R1), ( ccl_lex_atom_marked(A, 0, Ts, _) -> true ; Ts = [] ), ( nb_current('$pp_scratch', K0) -> true ; K0 = 0 ), pp_expand_marked(Ts, Es), nb_setval('$pp_inc_first', K0-Es), pp_spell_marked(Es, ECs).
 %% C23's (and C++26's) `#embed "file" [limit(N)] [prefix(toks)] [suffix(toks)] [if_empty(toks)]': the resource's bytes
 %% as a comma-separated list of integers where the directive stood -- in the user's file and in a header alike, since
-%% the bytes ARE the meaning and the reader has no node for one. The name resolves as an #include's does (a quoted
-%% name beside the including file, an angled one on the inclusion path); a resource nowhere is a diagnostic. A file
+%% the bytes ARE the meaning and the reader has no node for one. A quoted name is looked up beside the including file, then in the
+%% working directory, and each name in --embed-dir='s directories, never on the inclusion path (1.6.218; clang's LookupEmbedFile,
+%% ccl_resolve_include/3's embed(Spec)). A file
 %% is read as codes, a code past 255 spelled back into its UTF-8 bytes, so a text resource embeds as its bytes.
+%% THE PARAMETERS ARE READ AS CLANG READS THEM (1.6.218; C23 6.10.4, Preprocessor::LexEmbedParameters; pp_embed_lex/6): expanded, each once,
+%% clang::offset(N) before the limit, a fault its own error and no bytes; one that nothing names was passed over with no word, and so was
+%% `clang::offset(1)', the whole file's bytes in place of its rest. A resource that no directory holds is `fatal error: 'N' file not found',
+%% where the program ends to clang (pp_cut/4)
 pp_do_embed(Rest, _, L, Out0, Out) :-
     pp_embed_ext(L),
-    pp_ws(Rest, R1),
-    (   pp_inc_name(R1, Spec), pp_inc_rest(R1, R2) -> true
-    ;   pp_computed_codes(R1, ECs), pp_inc_name(ECs, Spec), pp_inc_rest(ECs, R2) ),
-    !,
+    pp_ws(Rest, R1), ( pp_embed_name(R1, L, Spec, R2, Ns) -> true ; fail ), !,
     pp_current_file(From),
-    (   ccl_resolve_include(Spec, From, Path) -> pp_dep_note(Path), pp_find_note(Spec, From, Path), pp_spliced_note(Path) ; pp_spec_name(Spec, N), atom_concat('#embed: no such resource: ', N, M), pp_embed_refuse(L, M) ),   % a file of -M and its kin (1.6.183)
-    pp_lex_body(R2, PTs), pp_embed_params(PTs, Params),
-    read_file_to_codes(Path, Codes), pp_bytes(Codes, Bytes0),
-    ( memberchk(limit(K), Params) -> pp_take(K, Bytes0, Bytes) ; Bytes = Bytes0 ),
-    (   Bytes == [] -> ( memberchk(if_empty(E), Params) -> Toks = E ; Toks = [] )
-    ;   pp_embed_ints(Bytes, L, Ints), ( memberchk(prefix(P), Params) -> true ; P = [] ), ( memberchk(suffix(S), Params) -> true ; S = [] ),
-        append(P, Ints, T0), append(T0, S, Toks) ),
-    pp_reline_all(Toks, L, Toks1), append(Toks1, Out, Out0).
-pp_do_embed(_, _, L, _, _) :- pp_embed_refuse(L, '#embed: expected "file" or <file>').
+    (   pp_lex_body(R2, PTs), pp_expand_all(PTs, ETs), pp_embed_lex(ETs, embed, L, [], Params, _), !, pp_embed_whole(Spec, L)
+    ->  (   ccl_resolve_include(embed(Spec), From, Path)
+        ->  pp_dep_note(Path), pp_find_note(embed(Spec), From, Path), pp_spliced_note(Path),   % a file of -M and its kin (1.6.183)
+            read_file_to_codes(Path, Codes), pp_bytes(Codes, Bytes0), pp_embed_part(Params, Bytes0, Bytes),
+            (   Bytes == [] -> ( memberchk(if_empty-E, Params) -> Toks = E ; Toks = [] )
+            ;   pp_embed_ints(Bytes, L, Ints), ( memberchk(prefix-Pr, Params) -> true ; Pr = [] ), ( memberchk(suffix-S, Params) -> true ; S = [] ),
+                append(Pr, Ints, T0), append(T0, S, Toks) ),
+            pp_reline_all(Toks, L, Toks1), append(Toks1, Out, Out0)
+        ;   pp_find_note(embed(Spec), From, none), pp_spec_name(Spec, N), atomic_list_concat(['''', N, ''' file not found'], M), pp_cut(From, L, M, Ns), Out0 = Out )
+    ;   Out0 = Out ).
+pp_do_embed(_, _, _, Out, Out).
+pp_embed_name(R1, L, Spec, R2, Ns) :-
+    (   pp_inc_name(R1, Spec), pp_inc_rest(R1, R2) -> Ns = []
+    ;   pp_computed_codes(R1, ECs), pp_inc_name(ECs, Spec), pp_inc_rest(ECs, R2) -> pp_inc_chain(Ns)
+    ;   pp_ev_fail(L, ['expected "FILENAME" or <FILENAME>']) ).
+pp_embed_whole(Spec, L) :- ( pp_spec_name(Spec, '') -> pp_ev_fail(L, ['empty filename']) ; true ).
+pp_embed_part(Ps, Bs0, Bs) :- ( memberchk('clang::offset'-O, Ps) -> pp_drop(O, Bs0, Bs1) ; Bs1 = Bs0 ), ( memberchk(limit-K, Ps) -> pp_take(K, Bs1, Bs) ; Bs = Bs1 ).
+pp_drop(N, Bs, Bs) :- ( N =< 0 ; Bs == [] ), !.
+pp_drop(N, [_|Bs0], Bs) :- N1 is N - 1, pp_drop(N1, Bs0, Bs).
 %% ... AND CLANG'S EXTENSION WARNING OF THE DIRECTIVE BEFORE C23, AND IN C++ (1.6.196; -Wc23-extensions)
 pp_embed_ext(L) :- ( ccl_lang(cpp) -> K = 'Clang' ; \+ ccl_c_at_least(23), K = 'C23' ), pp_says(F), !, pp_warn(F, L, ['#embed is a ', K, ' extension'], ' [-Wc23-extensions]').
 pp_embed_ext(_).
-pp_embed_refuse(L, M) :- ( nb_current('$pp_own_text', yes) -> pp_current_file(F), pp_own_stop(F), throw(error(refusal(M, here(F, L)), _)) ; throw(pp_error(L, M)) ).   % in an own header's text, at its line (1.6.196)
 pp_spec_name(local(N), N).  pp_spec_name(system(N), N).
 pp_inc_rest([34|R], R2) :- pp_after(R, 34, R2).
 pp_inc_rest([0'<|R], R2) :- pp_after(R, 0'>, R2).
@@ -2912,20 +2924,56 @@ pp_take(_, [], []) :- !.
 pp_take(N, [B|Bs], [B|Rs]) :- N1 is N - 1, pp_take(N1, Bs, Rs).
 pp_embed_ints([B], L, [tok(int, B, L)]) :- !.
 pp_embed_ints([B|Bs], L, [tok(int, B, L), tok(p, ',', L)|Ts]) :- pp_embed_ints(Bs, L, Ts).
-pp_embed_params([], []).
-pp_embed_params([tok(id, W, _), tok(p, '(', _)|Ts], [P|Ps]) :- pp_embed_word(W, K), pp_builtin_args(Ts, Args, Rest), !, pp_embed_param(K, Args, P), pp_embed_params(Rest, Ps).
-pp_embed_params([_|Ts], Ps) :- pp_embed_params(Ts, Ps).
-pp_embed_word(W, K) :- memberchk(W-K, [limit-limit, '__limit__'-limit, prefix-prefix, '__prefix__'-prefix, suffix-suffix, '__suffix__'-suffix, if_empty-if_empty, '__if_empty__'-if_empty]).
-pp_embed_param(limit, Args, limit(N)) :- !, pp_expand_all(Args, Es), pp_normalize(Es, Ns), phrase(ccl_cond_expr(E), Ns, _), ccl_const_eval(E, N).
-pp_embed_param(K, Args, P) :- P =.. [K, Args].
+%% the parameters of #embed (M = embed) and of __has_embed (has, up to its `)'), the last of a name first; an error is said and it fails
+pp_embed_lex([], _, _, Ps, Ps, []) :- !.
+pp_embed_lex([tok(p, ')', Lp)|Ts], has, _, Ps, Ps, [tok(p, ')', Lp)|Ts]) :- !.
+pp_embed_lex(Ts, M, L, Ps0, Ps, Rest) :- pp_embed_word(Ts, L, W, R1), pp_embed_plain(W, K),
+    ( memberchk(K, [limit, 'clang::offset', prefix, suffix, if_empty]), memberchk(K-_, Ps0) -> pp_dir_refuse(L, ['cannot specify parameter \'', K, '\' twice in the same \'#embed\' directive']) ; true ),
+    (   memberchk(K, [limit, 'clang::offset']) -> pp_embed_count(R1, L, V, R2), X = K-V
+    ;   memberchk(K, [prefix, suffix, if_empty]) -> pp_embed_open(R1, L, R0), pp_embed_soup(R0, [], no, L, V, R2), X = K-V
+    ;   ( R1 = [tok(p, '(', _)|R0] -> pp_embed_soup(R0, [], no, L, _, R2) ; R2 = R1 ), ( M == embed -> pp_ev_fail(L, ['unknown embed preprocessor parameter \'', K, '\'']) ; X = unknown-K ) ), !,
+    pp_embed_lex(R2, M, L, [X|Ps0], Ps, Rest).
+%% a name, or a vendor's, `clang::offset', whose `::' C's lexer has as two tokens; `__limit__' is limit
+pp_embed_word([T|Ts], L, W, R) :- pp_embed_ident(T, A), !, ( ( Ts = [tok(p, '::', _)|Ts1] ; Ts = [tok(p, ':', _), tok(p, ':', _)|Ts1] ) -> ( Ts1 = [T2|R], pp_embed_ident(T2, B) -> atomic_list_concat([A, '::', B], W) ; pp_ev_fail(L, ['expected identifier']) ) ; W = A, R = Ts ).
+pp_embed_word(_, L, _, _) :- pp_ev_fail(L, ['expected identifier']).
+pp_embed_ident(tok(K, A, _), A) :- memberchk(K, [id, kw]), atom(A).
+pp_embed_plain(W, K) :- ( atom_concat('__', W1, W), atom_concat(K0, '__', W1), K0 \== '' -> K = K0 ; K = W ).
+pp_embed_open([tok(p, '(', _)|R], _, R) :- !.
+pp_embed_open(_, L, _) :- pp_ev_fail(L, ['expected \'(\'']).
+%% `(N)', an #if's expression, which `defined' may not stand in and which is not negative (C23 6.10.4.2)
+pp_embed_count(Ts, L, N, R) :- pp_embed_open(Ts, L, Ts1), pp_defined_pass(Ts1, Ts2), pp_ev_value(Ts2, L, yes, V0, R0), ( R0 == [] -> V = V0, R1 = [] ; pp_ev_sub(R0, 4, V0, L, yes, V, R1) ),
+    ( R1 = [C|R], pp_ev_tok(C, p, ')') -> true ; pp_ev_fail(L, ['expected \')\'']) ),
+    ( append(In, [tok(p, ')', _)|R], Ts1), member(tok(_, defined, _), In) -> pp_ev_fail(L, ['\'defined\' cannot appear within this context']) ; true ),
+    V = v(X, U, _), ( X >= 0 -> N = X ; U == yes -> N = 0x7fffffffffffffff ; pp_ev_fail(L, ['invalid value \'', X, '\'; must be positive']) ).
+%% ... and `(tokens)', whose brackets are matched up to the first `)' that closes no inner `(' (clang's LexParenthesizedBalancedTokenSoup)
+pp_embed_soup([], _, _, L, _, _) :- !, pp_ev_fail(L, ['expected \')\'']).
+pp_embed_soup([tok(p, ')', _)|R], _, no, _, [], R) :- !.
+pp_embed_soup([T|Ts], St, W, L, [T|Us], R) :- ( T = tok(p, P, _) -> true ; P = none ),
+    (   P == '(' -> St1 = ['('|St], W1 = yes
+    ;   ( P == '{' ; P == '[' ) -> St1 = [P|St], W1 = W
+    ;   memberchk(P-O, [')'-'(', '}'-'{', ']'-'[']) -> ( P == ')' -> W1 = no ; W1 = W ),
+        ( St = [O|St1] -> true ; St = [O1|_] -> memberchk(O1-C1, ['('-')', '{'-'}', '['-']']), atomic_list_concat(['expected \'', C1, '\''], EM), pp_ev_unmatched(L, [EM], O1) ; pp_ev_fail(L, ['expected \')\'']) )
+    ;   St1 = St, W1 = W ),
+    pp_embed_soup(Ts, St1, W1, L, Us, R).
 %% `__has_embed("file")' in an #if: found (1), empty (2), nowhere (0) -- the values __STDC_EMBED_* name
 pp_has_embed(Args0, V) :- pp_has_args(Args0, Args),
     (   Args = [tok(str, S, _)|_] -> atom_codes(N, S), Spec = local(N)
     ;   pp_angle_name(Args, N) -> Spec = system(N)
     ;   fail ),
-    pp_current_file(From),
-    (   ccl_resolve_include(Spec, From, Path) -> pp_dep_note(Path), pp_find_note(Spec, From, Path), pp_spliced_note(Path), ( read_file_to_codes(Path, []) -> V = 2 ; V = 1 ) ; pp_find_note(Spec, From, none), V = 0 ).   % a file of -M and its kin (1.6.183)
+    pp_embed_there(Spec, [], V).
 pp_has_embed(_, 0).
+pp_embed_there(Spec, Ps, V) :- pp_current_file(From),
+    (   ccl_resolve_include(embed(Spec), From, Path) -> pp_dep_note(Path), pp_find_note(embed(Spec), From, Path), pp_spliced_note(Path), read_file_to_codes(Path, Cs), pp_bytes(Cs, Bs0), pp_embed_part(Ps, Bs0, Bs), ( Bs == [] -> V = 2 ; V = 1 )
+    ;   pp_find_note(embed(Spec), From, none), V = 0 ).   % a file of -M and its kin (1.6.183)
+%% THE PROGRAM ENDS AT A FATAL ERROR OF THE RUN (1.6.218; clang stops there and says no word more): at the #include of an own header or inside an
+%% item, and at an #embed, that finds no file the run ends -- each file's lines after the directive are dropped (pp_after_cut/2) --, the words
+%% of what stands before are said, and the error after them ('$pp_cut', the driver's dr_missing_include/2). -E's and a run that
+%% goes on from no error stop as they did
+pp_cut(From, L, M, Ns) :- ( nb_current('$pp_e_top', T), T \== none -> ( Ns == [] -> true ; nb_setval('$pp_inc_macro', im(From, L, Ns)) ), ( From == T -> E = pp_fatal(L, M) ; ( nb_current('$pp_e_fatal', none) -> pp_own_stop(From) ; true ), E = error(pp_fatal(M, here(From, L)), _) ), pp_e_stop(E)
+    ; pp_streaming, ccl_rc_on -> nb_setval('$pp_cut', c(From, L, M, Ns)), nb_setval('$pp_top_lost', yes)
+    ; nb_getval('$pp_top', yes) -> ( nb_current('$pp_own_text', yes) -> pp_own_stop(From) ; true ), throw(error(pp_fatal(M, here(From, L)), _)) ; true ).
+pp_is_cut :- nb_current('$pp_cut', c(_, _, _, _)), nb_getval('$pp_top', yes).
+pp_after_cut(Ls, Ls1) :- ( pp_is_cut -> Ls1 = [] ; Ls1 = Ls ).
 pp_inc_name([34|R], local(N)) :- pp_upto(R, 34, Cs), atom_codes(N, Cs).
 pp_inc_name([0'<|R], system(N)) :- pp_upto(R, 0'>, Cs), atom_codes(N, Cs).
 pp_upto([End|_], End, []) :- !.
@@ -2997,6 +3045,7 @@ pp_else_taken(L) :- pp_current_file(F), ( nb_current('$pp_else_taken', Es) -> tr
 pp_cond_left(closed) :- ( nb_current('$pp_conds', [L|C]) -> nb_setval('$pp_conds', C), pp_else_untaken(L), ( nb_current('$pp_cguards', [_|Gs]) -> nb_setval('$pp_cguards', Gs) ; true ) ; true ).
 pp_cond_left(eof) :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
 pp_else_untaken(L) :- ( nb_current('$pp_else_taken', Es), pp_current_file(F), selectchk(F-L, Es, Es1) -> nb_setval('$pp_else_taken', Es1) ; true ).
+pp_cond_end :- pp_is_cut, !.
 pp_cond_end :- pp_current_file(F), atom_concat('$pp_cmt:', F, KC), nb_current(KC, L), integer(L), !, pp_dir_refuse(L, ['unterminated /* comment']).   % a comment that the file's end leaves open, at its line
 pp_cond_end :- pp_current_file(F), pp_guard_warn(F), fail.
 pp_cond_end :- ( nb_current('$pp_conds', [L|_]) -> pp_dir_refuse(L, ['unterminated conditional directive']) ; true ).
@@ -3227,8 +3276,27 @@ pp_u64_atom(X, A) :- pp_u64_div(X, 10, Q, R), atomic_list_concat([Q, R], A).
 pp_defined_pass([], []).
 pp_defined_pass([tok(id, defined, L), tok(p, '(', _), tok(K, N, _), tok(p, ')', _)|Ts], [tok(int, V, L)|Os]) :- ( K == id ; K == kw ), !, ( nb_current('$pp_marks', [_|_]), pp_says(MF) -> pg_mark_use(N, L, [], MF) ; true ), ( pp_defined(N) -> V = 1 ; V = 0 ), pp_defined_pass(Ts, Os).
 pp_defined_pass([tok(id, defined, L), tok(K, N, _)|Ts], [tok(int, V, L)|Os]) :- ( K == id ; K == kw ), !, ( nb_current('$pp_marks', [_|_]), pp_says(MF) -> pg_mark_use(N, L, [], MF) ; true ), ( pp_defined(N) -> V = 1 ; V = 0 ), pp_defined_pass(Ts, Os).
+pp_defined_pass([tok(id, B, L)|Ts], Os) :- memberchk(B, ['__has_include', '__has_include_next', '__has_embed']), nb_current('$pp_top', yes), pp_says(_), !, once(pp_has_lex(B, Ts, L, R)), ( R = v(V, Rest) -> Os = [tok(int, V, L)|Os1] ; R = Rest, Os = Os1 ), pp_defined_pass(Rest, Os1).
 pp_defined_pass([tok(id, B, L), tok(p, '(', _)|Ts], [tok(int, V, L)|Os]) :- pp_builtin_name(B), pp_builtin_args(Ts, Args, Rest), !, pp_builtin_answer(B, Args, V), pp_defined_pass(Rest, Os).
 pp_defined_pass([T|Ts], [T|Os]) :- pp_defined_pass(Ts, Os).
+%% __has_include AND __has_embed READ THEIR OPERAND AS CLANG DOES (1.6.218; EvaluateHasIncludeCommon and EvaluateHasEmbed): `(', a header's name, for
+%% __has_embed the parameters of #embed, `)', a fault its own error -- `missing ')' after '__has_include'', `expected "FILENAME" or <FILENAME>' --, and the
+%% condition goes on at the token that stopped it, which is its operand then: v(V, Rest) or the tokens Rest. `#if __has_include()' said nothing
+pp_has_lex(B, Ts0, L, R) :- ( B == '__has_include_next' -> pp_next_outside(include_next, L) ; true ), ( Ts0 = [tok(p, '(', _)|Ts1] -> Op = yes ; Ts1 = Ts0, Op = no, pp_dir_refuse(L, ['missing \'(\' after \'', B, '\'']) ),
+    pp_has_front(Ts1, Ts), ( Ts = [T0|Ts2], pp_norm(T0, tok(str, S, _)) -> atom_codes(N, S), Nm = nm(local(N), Ts2) ; Ts = [tok(p, '<', _)|Ts2] -> ( append(As, [tok(p, '>', _)|Ts3], Ts2) -> append(As, [tok(p, '>', 0)], As1), pp_angle_(As1, Cs), atom_codes(N, Cs), Nm = nm(system(N), Ts3) ; Nm = open ) ; Nm = none ),
+    (   Op == no, ( B == '__has_embed' ; Nm == none ) -> R = Ts1
+    ;   Nm == open -> pp_dir_refuse(L, noted('expected \'>\'', 'to match this \'<\'')), R = []
+    ;   Nm == none -> pp_dir_refuse(L, ['expected "FILENAME" or <FILENAME>']), ( B \== '__has_embed', Ts = [tok(p, ')', _)|R1] -> R = v(0, R1) ; R = Ts )
+    ;   Nm = nm(Spec, Af0), pp_expand_all(Af0, Af),
+        (   B == '__has_embed'
+        ->  (   pp_embed_lex(Af, has, L, [], Ps, Af1)
+            ->  ( Af1 = [tok(p, ')', _)|R1] -> ( memberchk(unknown-_, Ps) -> V = 0 ; pp_embed_there(Spec, Ps, V) ), R = v(V, R1) ; pp_has_unclosed(B, L), R = [] )
+            ;   R = [] )
+        ;   Af = [tok(p, ')', _)|R1] -> ( pp_spec_name(Spec, '') -> pp_dir_refuse(L, ['empty filename']), V = 0 ; ( B == '__has_include_next' -> How = next ; How = plain ), pp_has_there(Spec, How, V) ), R = v(V, R1)
+        ;   pp_has_unclosed(B, L), R = Af ) ).
+pp_has_unclosed(B, L) :- atomic_list_concat(['missing \')\' after \'', B, '\''], M), pp_dir_refuse(L, noted(M, 'to match this \'(\'')).
+%% ... the operand as written, or its first tokens macro-replaced where no header's name begins it
+pp_has_front(Ts0, Ts) :- ( Ts0 = [T0|_], pp_norm(T0, T), ( T = tok(str, _, _) ; T = tok(p, '<', _) ) -> Ts = Ts0 ; pp_expand_all(Ts0, Ts) ).
 pp_builtin_args(Ts, Args, Rest) :- pp_builtin_args_(Ts, 1, [], Args, Rest).
 pp_builtin_args_([tok(p, '(', L)|Ts], D, Acc, Args, Rest) :- !, D1 is D + 1, pp_builtin_args_(Ts, D1, [tok(p, '(', L)|Acc], Args, Rest).
 pp_builtin_args_([tok(p, ')', _)|Ts], 1, Acc, Args, Ts) :- !, reverse(Acc, Args).
@@ -3430,9 +3498,11 @@ pp_has_include(Args0, How, V) :- pp_has_args(Args0, Args),
     (   Args = [tok(str, S, _)] -> atom_codes(N, S), Spec0 = local(N)
     ;   pp_angle_name(Args, N) -> Spec0 = system(N)
     ;   fail ),
-    ( How == next -> Spec = next(Spec0) ; Spec = Spec0 ),
-    pp_current_file(From), ( ccl_resolve_include(Spec, From, P) -> V = 1, pp_dep_note(P), pp_find_note(Spec, From, P) ; pp_find_note(Spec, From, none), V = 0 ).   % a file of -M and its kin (1.6.183)
+    pp_has_there(Spec0, How, V).
 pp_has_include(_, _, 0).
+pp_has_there(Spec0, How, V) :-
+    ( How == next, \+ ( pp_current_file(Fr0), pp_primary_file(Fr0) ) -> Spec = next(Spec0) ; Spec = Spec0 ),
+    pp_current_file(From), ( ccl_resolve_include(Spec, From, P) -> V = 1, pp_dep_note(P), pp_find_note(Spec, From, P) ; pp_find_note(Spec, From, none), V = 0 ).   % a file of -M and its kin (1.6.183)
 %% the operand of __has_include and __has_embed as written, or macro-replaced where it begins with no header name (C23
 %% 6.10.1/4's second form, [cpp.cond]/4; 0.211: `__has_include(INC)' was 0)
 pp_has_args(Args0, Args) :- pp_norm_all(Args0, Args1), ( pp_name_first(Args1) -> Args = Args1 ; pp_expand_all(Args0, Es), pp_norm_all(Es, Args) ).

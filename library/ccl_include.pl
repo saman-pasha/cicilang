@@ -264,10 +264,11 @@ ccl_kb_key(Path, key(T, V)) :- atom(Path), ccl_file_stamp(Path, T), ccl_reader_v
 ccl_kb_dirs_key(V1, V) :- ccl_user_dirs(U), ( nb_current('$ccl_quote_dirs', Q) -> true ; Q = [] ), ( nb_current('$ccl_after_dirs', A) -> true ; A = [] ),
     ( nb_current('$ccl_nostd', NS), NS = [_|_] -> NK = [n|NS] ; NK = [] ),   % -nostdinc and its kin, whose reads find other headers (1.6.177)
     ( nb_current('$ccl_preincludes', PIs), PIs = [_|_] -> ( nb_current('$ccl_pre_display', PDs) -> findall(PD, member(_-PD, PDs), PDn) ; PDn = [] ), append([i|PIs], PDn, IK) ; IK = [] ),   % ... and -include's files, which the read holds (1.6.177), by the names that __FILE__ gives (1.6.193)
-    append([U, [q|Q], [a|A], NK, IK], Raw),
+    ( nb_current('$ccl_embed_dirs', EDs), EDs = [_|_] -> EK = [e|EDs] ; EK = [] ),   % --embed-dir='s (1.6.218)
+    append([U, [q|Q], [a|A], NK, IK, EK], Raw),
     (   Raw == [q, a] -> V = V1
     ;   nb_current('$ccl_kb_dirs', c(Raw0, Abs)), Raw0 == Raw -> V = inc(V1, Abs, Raw)
-    ;   findall(X, ( member(D, Raw), ( memberchk(D, [q, a, n, i, all, lib, builtin, cxx]) -> X = D ; D = fw(D0) -> ccl_abs_file(D0, X0), X = fw(X0) ; ccl_abs_file(D, X) ) ), Abs), nb_setval('$ccl_kb_dirs', c(Raw, Abs)), V = inc(V1, Abs, Raw) ).   % -F's and -iframework's, fw(DIR) (1.6.175)
+    ;   findall(X, ( member(D, Raw), ( memberchk(D, [q, a, n, i, e, all, lib, builtin, cxx]) -> X = D ; D = fw(D0) -> ccl_abs_file(D0, X0), X = fw(X0) ; ccl_abs_file(D, X) ) ), Abs), nb_setval('$ccl_kb_dirs', c(Raw, Abs)), V = inc(V1, Abs, Raw) ).   % -F's and -iframework's, fw(DIR) (1.6.175)
 %% ... AND THE MACROS THAT THE READ BEGINS WITH (1.6.161, a report of another program's author): the command line's -D and -U,
 %% the target where it is not the host, -fno-rtti, -fno-exceptions and -O's `__OPTIMIZE__' (ccl_config_key/1), as a C++
 %% summary is keyed (ccl_sum_file/2) -- a read kept with no -D was served through the library's door to a read under
@@ -1705,6 +1706,11 @@ ccl_kb_macros_cached(Path, K) :-
 
 %% ---- the path ----------------------------------------------------------------
 ccl_resolve_include(path(P), _, P) :- !, exists_file(P).                       % a module's interface unit, found by ccl_module_path (0.108)
+ccl_resolve_include(embed(Spec), From, Path) :- !, ( Spec = local(N) ; Spec = system(N) ), !,   % #embed's and __has_embed's own path (1.6.218; clang's LookupEmbedFile): no -I's directory is asked
+    (   sub_atom(N, 0, 1, _, '/') -> Path = N, exists_file(N)
+    ;   Spec = local(_), From \== none, file_directory_name(From, Dir), atomic_list_concat([Dir, '/', N], P0), exists_file(P0) -> Path = P0
+    ;   Spec = local(_), exists_file(N) -> Path = N
+    ;   nb_current('$ccl_embed_dirs', Es), member(D, Es), ccl_dir_join(D, N, P0), exists_file(P0) -> Path = P0 ).
 ccl_resolve_include(Spec, _, N) :- ( Spec = local(N) ; Spec = system(N) ), sub_atom(N, 0, 1, _, '/'), !, exists_file(N).   % AN ABSOLUTE PATH, as it is written (0.260), as clang and gcc take it (the place is the implementation's, C17 6.10.2/2-3): it was joined to the includer's directory and never found
 ccl_resolve_include(local(N), From, Path) :-
     From \== none, file_directory_name(From, Dir), atomic_list_concat([Dir, '/', N], P0), exists_file(P0), !, Path = P0.

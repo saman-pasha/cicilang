@@ -167,7 +167,7 @@ dr_setup(Options0, Flags) :- ( memberchk(target(T0), Options0), sub_atom(T0, 0, 
     findall(Y-P, member(sysprefix(Y, P), Options), SPs), nb_setval('$ccl_sysprefix', SPs), nb_setval('$pp_inc_written', []),   % --system-header-prefix and --no- (1.6.177, ccl_sys_header/1)
     ( findall(W, ( member(wopt(W), Options), memberchk(W, ['system-headers', 'no-system-headers']) ), SWs), last(SWs, 'system-headers') -> nb_setval('$dr_sys_warn', yes) ; nb_setval('$dr_sys_warn', no) ),   % -Wsystem-headers, the last of it and -Wno- (1.6.177, dr_sys_word/2)
     % THIS BUILD'S -I ALONE (1.6.103): the facts are the store's, kept from build to build, and an earlier build's -I a found a/h.h for a later -I b and for none
-    findall(D, member(quote_include(D), Options), QDs), nb_setval('$ccl_quote_dirs', QDs), findall(D, member(after_include(D), Options), ADs), nb_setval('$ccl_after_dirs', ADs),   % -iquote's and -idirafter's (1.6.103, ccl_resolve_include/3, ccl_include_path/1)
+    findall(D, member(quote_include(D), Options), QDs), nb_setval('$ccl_quote_dirs', QDs), findall(D, member(after_include(D), Options), ADs), nb_setval('$ccl_after_dirs', ADs), findall(D, member(embed_dir(D), Options), EDs), nb_setval('$ccl_embed_dirs', EDs),   % --embed-dir='s (1.6.218), -iquote's and -idirafter's (1.6.103, ccl_resolve_include/3, ccl_include_path/1)
     ( memberchk(opt(O), Options) -> Flags0 = [O] ; Flags0 = ['-O0'] ), Flags0 = [OL], nb_setval('$ccl_opt', OL),   % -O's level, which the preprocessor's `__OPTIMIZE__' reads (1.6.161, pp_opt_table/1)
     ( nb_current('$dr_eff_target', Tg1), Tg1 \== none -> dr_llvm_triple(Tg1, Tg2), atom_concat('--target=', Tg2, TF), append(Flags0, [TF], Flags00) ; Flags00 = Flags0 ),   % the embedded LLVM's target
     dr_fflags(Options),   % the -f flags that change the build (1.6.214, ccl_fopt/2), before a header's key is asked
@@ -851,10 +851,12 @@ dr_unread_notes(_, _).
 %% stop's words with the read's notes about them (written once, 1.6.196: the read's own throw, and a stop that the lowering waited for)
 dr_read_stopped(F, E) :- nb_setval('$ccl_goon', no), ( nb_current('$dr_own_due', yes) -> nb_setval('$dr_own_due', no), dr_pp_upto(F, none), dr_own_text(F) ; true ), dr_pp_warnings, dr_soft_say(F, none), nb_setval('$dr_later_said', no),
     ( dr_read_missing(F) -> true ; dr_read_folds(F, E, before), dr_report(F, E), dr_read_folds(F, E, after), dr_stop_then_missing(E) ).
+dr_missing_first(_, _, 1000000000) :- nb_current('$pp_cut', c(_, _, _, _)), !.   % the run ended at a file that no directory holds: every word before it (1.6.218, pp_cut/4)
 dr_missing_first(_, unit(Is), L) :- nb_current('$pp_lib_missing', m(P, _, _)), !, ( catch(dr_top_include_line(P, L0), _, fail) -> true ; L0 = 0 ), ( member(I, Is), dr_missing_in(I, L1, missing(_)) -> L is min(L0, L1) ; L = L0 ).
 dr_missing_first(F, unit(Is), L) :- atom(F), member(I, Is), dr_missing_in(I, L, missing(_)), !.
 %% the errors that the read went on from (1.6.196), said where no lowering says them: before a stop of another kind, up to its line
 dr_soft_say(F, Up) :- ( nb_current('$ccl_soft', Es0), Es0 = [_|_] -> nb_setval('$ccl_soft', []), reverse(Es0, Es), nb_setval('$dr_ut_said', none), forall(( member(E, Es), ( integer(Up) -> E = error(R, W), ( R = said(Ws), memberchk(err(_, L, _, _), Ws) ; R = refusal(_, here(_, L)) ; R = refusal2(_, _, here(_, L)) ; W = here(_, L) ), integer(L), L < Up ; true ) ), dr_report(F, E)) ; true ).
+dr_missing_include(F, _) :- nb_current('$pp_cut', c(P, L, M, Ns)), !, ( catch(( absolute_file_name(P, A), absolute_file_name(F, A) ), _, fail) -> P1 = F ; P1 = P ), dr_fatal(P1, L, [M]), forall(member(t(NF, NL, NT), Ns), dr_note_line(NF, NL, [NT])).
 dr_missing_include(_, unit(Is)) :- nb_current('$pp_lib_missing', m(P, L, N)), ( catch(dr_top_include_line(P, L0), _, fail) -> true ; L0 = 0 ), \+ ( member(I, Is), dr_missing_in(I, L1, missing(_)), L1 < L0 ), !, dr_fatal(P, L, ['''', N, ''' file not found']).   % a library header's own (1.6.196, pp_lib_missing/3)
 dr_missing_include(F, unit(Is)) :- member(I, Is), dr_missing_in(I, L, missing(N)), !,
     (   I = include(_, Spec, _), catch(pp_missing_found(Spec, F, _, W), _, fail) -> dr_error(F, L, [W])   % one that the file's own directory holds (1.6.170, pp_missing_words/4)
@@ -903,6 +905,7 @@ dr_line_holds(F, L) :- catch(dr_file_tokens(F, Ts), _, fail), memberchk(tok(_, _
 %% `int x = ;' a line later were `expected expression', where clang's preprocessor stops at the directive, `fatal error: 'nosuch.h'
 %% file not found'; an angle include that the file's directory holds is an error, after which clang reads on, and the read's error
 %% follows it
+dr_read_missing(F) :- nb_current('$pp_cut', c(_, _, _, _)), !, dr_missing_include(F, none).
 dr_read_missing(F) :- nb_current('$ccl_top_missing', m(L, Spec)), dr_missing_include(F, unit([include(L, Spec, missing)])), \+ dr_missing_beside(F, Spec).
 %% ... AND A READ THAT STOPS BEFORE SUCH AN #include (1.6.188; clang's parser goes on after its error, or asks for the token after
 %% the stop, and its preprocessor stops at the directive): `int a = ;' and `#include <nosuch.h>' a line later is the error, then

@@ -3947,8 +3947,29 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `pp_file_shown/2`), and a header's that it finds beside it by that directory, `./sub/w.h`; it was the absolute path. The names are in
   the read's key. The driver gate's check. (1.6.193)
 - `#embed "f"` and `#embed <f>` (with `limit`, `prefix`, `suffix`, `if_empty`, and their `__x__` spellings) put the
-  bytes as ints where the directive stood, in C and C++, file or header (`pp_do_embed`). The name resolves as an
-  `#include`'s; a code past 255 goes in as UTF-8; a resource nowhere is a `pp_error`. Reader `k89`. (0.93)
+  bytes as ints where the directive stood, in C and C++, file or header (`pp_do_embed`); a code past 255 goes in as UTF-8. Reader
+  `k89`. A NAME IS LOOKED UP AS CLANG DOES IT (1.6.218; Preprocessor::LookupEmbedFile; `ccl_resolve_include/3`'s embed(Spec)): a
+  quoted one beside the including file, then in the working directory, and each in `--embed-dir=`'s directories; `-I`'s were asked,
+  and `--embed-dir=` was refused. The store's key holds those directories. (0.93, 1.6.218)
+- #embed's PARAMETERS AS CLANG READS THEM (1.6.218; C23 6.10.4; Preprocessor::LexEmbedParameters; `pp_embed_lex/6`): macro-expanded,
+  `clang::offset(N)` before the limit, and each fault its own error and no bytes: `unknown embed preprocessor parameter 'foo'`,
+  `cannot specify parameter 'limit' twice in the same '#embed' directive`, `invalid value '-1'; must be positive`, `'defined' cannot
+  appear within this context`, `expected '('`, `expected identifier`, a bracket that does not match, an #if's own words in a limit's
+  expression. `clang::offset(1)` put the whole file in place of its rest with no word, and every fault was taken; the read goes on
+  after each. `__has_embed`'s parameters are the same, one that nothing names being 0 (C23 6.10.2/9), and an offset or a limit that
+  leaves nothing 2. `test/c/group196/A/embed1.c`, `embed2.c`. (1.6.218)
+- __has_include AND __has_embed READ THEIR OPERAND AS CLANG DOES (1.6.218; EvaluateHasIncludeCommon, EvaluateHasEmbed; `pp_has_lex/4`,
+  in the program's own files): `expected "FILENAME" or <FILENAME>`, `missing '(' after '__has_include'` and `missing ')' ...` with its
+  note, `expected '>'`, `empty filename`, and the condition goes on at the token that stopped it: `#if __has_include()` was false with
+  no word, `#if __has_include(foo)` too, and `__has_include "stdio.h"` had another error. `hasinc1.c`. (1.6.218)
+- THE PROGRAM ENDS WHERE A FILE IS NOT FOUND (1.6.218; clang says nothing after a fatal error; `pp_cut/4`, `'$pp_cut'`,
+  `pp_after_cut/2`, `ccl_rc_cut_end/2`): at an #include or an #embed that finds no file, in the program's file or its own header, at
+  file scope or inside an item, the run reads no line more, an open #if and an open comment have no word, and the unit before it is
+  lowered for its words, each file's, before the fatal error with its macro notes. An item that is open there keeps the statements that
+  are whole; the words that wait for its end -- a missing return, an unused local, an undeclared label, a constant that a local does
+  not hold -- are not said (`'$ccl_cut_fn'`), and a list, a parameter list or a class of C++ that is open is left out. An own header's
+  lost every word before it, one inside an item was followed by the words of the rest of the file, and a missing #embed was an error
+  of this compiler's own. `embed3.c`, `cutinc1.c` to `cutinc5.cpp`. (1.6.218)
 
 - `#embed` BEFORE C23 AND IN C++ IS CLANG'S WARNING (1.6.196; `pp_embed_ext/1`): `#embed is a C23 extension [-Wc23-extensions]` at the
   directive, and in C++, C++26 too, `#embed is a Clang extension [-Wc23-extensions]`; nothing was said. `test/c/group196/A/pp2.c`,

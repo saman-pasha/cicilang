@@ -9030,7 +9030,8 @@ ir_warn_mark(N) :- ( nb_current('$ir_warnings', Ws) -> length(Ws, N) ; N = 0 ).
 ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), length(Ws, N), K is N - N0, K >= 0, length(New, K), append(New, Old0, Ws), !, ( ir_knr_taken(Name, Old0, Ks, Old) -> true ; Ks = [], Old = Old0 ),
     reverse(New, Fwd), ir_warn_split(Fwd, Now0, Late0), ( ccl_lang(cpp) -> ir_tdef_cpp(Name, Now0, Now1), ir_dmi_twice(Name, Late0, Late1), ir_ce_fn(Name, Now1, Late1, Now, Late) ; Now = Now0, Late = Late0 ),
     ( nb_current('$ck_return_warns', Rs0), atom(Name), select(Name-R, Rs0, Rs1) -> nb_setval('$ck_return_warns', Rs1), Rs = [R] ; Rs = [] ),
-    append([Now, Ks, Late, Rs], Fwd00), ir_inst_lambdas(Name, Fwd00, Fwd0), ir_inst_marked(Fwd0, Name, Fwd1),
+    ( nb_current('$ccl_cut_fn', Name) -> append([Now, Ks], Fwd00) ; append([Now, Ks, Late, Rs], Fwd00) ),   % the words that wait for an end that the run did not meet are not said (1.6.218, pp_cut/4)
+    ir_inst_lambdas(Name, Fwd00, Fwd0), ir_inst_marked(Fwd0, Name, Fwd1),
     (   ccl_lang(cpp), ir_warn_place(Name, N0, Fwd1, Old) -> true ; reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ).
 ir_warn_order(_, _).
 %% ... the word of an old-style definition of the function, noted before its body, and the word of its earlier declaration with no prototype, which clang

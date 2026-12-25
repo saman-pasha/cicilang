@@ -439,3 +439,14 @@ incnext|r|incnext1.c|-I incd1 -I incd2
 incnext|w|incnext1.c|-I incd1 -I incd2
 emptydef|w|emptydef1.c|
 emptydef|w|emptydef2.c|
+embed|w|embed1.c|
+embed|r|embed2.c|-std=c23 --embed-dir=embd
+embed|w|embed3.c|
+embed|k|embed3.c|
+hasinc|w|hasinc1.c|
+cutinc|w|cutinc1.c|
+cutinc|k|cutinc1.c|
+cutinc|w|cutinc2.cpp|
+cutinc|w|cutinc3.c|
+cutinc|w|cutinc4.cpp|
+cutinc|w|cutinc5.cpp|
