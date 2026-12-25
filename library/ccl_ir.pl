@@ -2863,7 +2863,7 @@ ir_type_aka(T0, Text) :- ( ir_anon_qualified(T0) -> ir_anon_resugar(T0, T) ; T =
 %% ... A LIBRARY FUNCTION THAT CLANG KNOWS HAS CLANG'S OWN TYPE, whatever the header writes (1.6.214; Sema's builtin declarations): `int n = strlen;' names `'__size_t (const char *)' (aka
 %% 'unsigned long (const char *)')'; Star is `(*)' where the designator is a pointer already, a returned one's
 ir_lib_desig(addr(E), _, A) :- !, ir_lib_desig(E, '(*)', A).   % a returned designator's address
-ir_lib_desig(id(N), Star, A) :- ccl_lang(c), atom(N), dr_lib_fn(N, Tx0, _), \+ catch('$ir_defined'(N), _, fail), atom_concat('''', Tx, Tx0), char_code(K, 1),
+ir_lib_desig(id(N), Star, A) :- ccl_lang(c), atom(N), dr_lib_fn(N, Tx0, _), atom_concat('''', Tx, Tx0), char_code(K, 1),
     (   sub_atom(Tx, B, _, 0, R), atom_concat(''' (aka ''', R1, R), !, sub_atom(Tx, 0, B, _, X0), atom_concat(Y0, ''')', R1), ir_desig_star(X0, Star, X), ir_desig_star(Y0, Star, Y), atomic_list_concat([X, ''' (aka ''', Y, K], A)
     ;   atom_concat(X0, '''', Tx), ir_desig_star(X0, Star, A) ).
 ir_desig_star(X, '', X) :- !.

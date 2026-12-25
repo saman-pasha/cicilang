@@ -1064,7 +1064,7 @@ cpp_range_type(T, _, T).
 %% the loop's name of a class, over an array's elements of another type, or by value (1.6.196)
 cpp_range_makes(Ctx, T0, R, NE, ET, T1) :- catch(( cpp_quiet_type(Ctx, R, RX, RT0), cpp_lvalue(RX), ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(NE, ET)), NE \== none,
         cpp_type(T0, T), cpp_range_type(T, ET, T1a), cpp_range_const(T, RX, T1a, T1), ccl_unref(T1, TU),
-        ( cpp_term_calls(R) -> true ; cpp_class_of_type(TU, C), atom(C), TU == T1 -> ( cpp_has_ctors(C) ; cpp_dtor(C, _) ) ; \+ cpp_class_of_type(ET, C), \+ ( cpp_class_of_type(ET, D), cpp_derives(D, C) ) ) ), _, fail), !.
+        ( cpp_term_calls(R) -> true ; cpp_class_of_type(TU, C), atom(C) -> ( TU == T1 -> ( cpp_has_ctors(C) ; cpp_dtor(C, _) ) ; \+ cpp_class_of_type(ET, C), \+ ( cpp_class_of_type(ET, D), cpp_derives(D, C) ) ) ; \+ cpp_class_of_type(ET, _) ) ), _, fail), !.   % (a reference's class asked by its name: 1.6.218)
 cpp_lvalue(id(_)).
 cpp_lvalue(scoped(P, N)) :- cpp_ns_object(P, N, _).   % ... and by a path, `inc(n::v)' (1.6.194)
 cpp_lvalue(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), R = ref(_, _).   % a call returning an lvalue REFERENCE is an lvalue: `cout << a << b' hands the first insertion's result on as one

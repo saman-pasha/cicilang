@@ -58,3 +58,7 @@ convs|r|explicittmpl.cpp|
 arrcompare|w|arrcompare1.cpp|
 arrcompare|w|arrcompare1.cpp|-std=c++20
 commaenum|w|commaenum.c|
+commaenum|w|commaenum2.c|
+libdesig|w|libdesig.c|
+rangeconv|r|rangeconv1.cpp|
+stoitext|r|stoitext.cpp|
