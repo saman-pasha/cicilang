@@ -1111,14 +1111,14 @@ cpp_tparams_defaulted([ttp(_, _)|TPs]) :- !, cpp_tparams_defaulted(TPs).
 cpp_tparams_defaulted([tparam(K, _, D)|TPs]) :- ( cpp_pack_kind(K) -> true ; D \== none ), cpp_tparams_defaulted(TPs).
 %% an implicit destructor: none of its own, a member with one to destroy
 cpp_implicit_dtor_needed(C) :- '$cpp_vbase'(C), cpp_class(C, cls(B, _, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ ( cpp_dtor_def(C) ), B \== none, cpp_dtor(B, _), !.   % over a virtual base: the base's destructor runs on the sub-object where it lies, never on `this' as if at offset 0
-cpp_implicit_dtor_needed(C) :- cpp_class(C, cls(B, Data, Ms, _, _, _)), B \== none, memberchk(member(_, '$vptr', _), Data), \+ '$cpp_vbase'(C), \+ cpp_empty_class(B),
-    \+ memberchk(dtor(_, _, _), Ms), \+ cpp_dtor_def(C), cpp_dtor(B, _), !.   % ... and over a first base that is no longer at offset 0, behind the class's own table pointer (0.135): the base's destructor runs on the base where it lies, never on `this'
-cpp_implicit_dtor_needed(C) :- '$cpp_vb_holder'(C, _), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ ( cpp_dtor_def(C) ), !.   % a diamond's holder destroys its paths and the shared base itself
-cpp_implicit_dtor_needed(C) :- cpp_class(C, cls(_, Data, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ ( cpp_dtor_def(C) ),
+cpp_implicit_dtor_needed(C) :- cpp_class_l(C, cls(B, Data, _, _, _)), B \== none, memberchk(member(_, '$vptr', _), Data), \+ '$cpp_vbase'(C), \+ cpp_empty_class(B),
+    cpp_no_dtor_member(C), \+ cpp_dtor_def(C), cpp_dtor(B, _), !.   % ... and over a first base that is no longer at offset 0, behind the class's own table pointer (0.135): the base's destructor runs on the base where it lies, never on `this'
+cpp_implicit_dtor_needed(C) :- '$cpp_vb_holder'(C, _), cpp_no_dtor_member(C), \+ ( cpp_dtor_def(C) ), !.   % a diamond's holder destroys its paths and the shared base itself
+cpp_implicit_dtor_needed(C) :- cpp_class_l(C, cls(_, Data, _, _, _)), cpp_no_dtor_member(C), \+ ( cpp_dtor_def(C) ),
     member(member(MT, _, _), Data), cpp_elem_class(MT, MC), cpp_dtor(MC, _), !.
-cpp_implicit_dtor_needed(C) :- \+ '$cpp_union'(C), cpp_class(C, cls(_, Data, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ ( cpp_dtor_def(C) ),
+cpp_implicit_dtor_needed(C) :- \+ '$cpp_union'(C), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_no_dtor_member(C), \+ ( cpp_dtor_def(C) ),
     member(member(MT, _, _), Data), cpp_elem_drop(MT), !.   % ... and over a member that holds an instance's object, dropped (1.6.137, cpp_member_dtor/4)
-cpp_implicit_dtor_needed(C) :- cpp_extra_slots(C, ESs), member(E-_, ESs), \+ '$cpp_lvb'(C, E, _), cpp_dtor(E, _), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ memberchk(dtor(_, _, _), Ms), \+ cpp_dtor_def(C), !.   % ... and over a LATER base with a destructor (0.177; [class.dtor]/8): the implicit destructor destroys it where it lies -- `struct T : P, Q {}' over `~Q()' had none, a local T never ran ~Q, a delete through a T * freed the bytes alone, and std::tuple<int, std::string> never destroyed its string (a leaf per element)
+cpp_implicit_dtor_needed(C) :- cpp_extra_slots(C, ESs), member(E-_, ESs), \+ '$cpp_lvb'(C, E, _), cpp_dtor(E, _), cpp_no_dtor_member(C), \+ cpp_dtor_def(C), !.   % ... and over a LATER base with a destructor (0.177; [class.dtor]/8): the implicit destructor destroys it where it lies -- `struct T : P, Q {}' over `~Q()' had none, a local T never ran ~Q, a delete through a T * freed the bytes alone, and std::tuple<int, std::string> never destroyed its string (a leaf per element)
 cpp_implicit_dtor(L, C, Fs) :- cpp_implicit_dtor_(L, C, F), cpp_nv_twin(C, F, cpp_implicit_dtor_(L, C, F2), F2, Fs, []).
 cpp_implicit_dtor_(L, C, function(L, none, base([], [void]), Name, Params, false, Body1)) :-
     atomic_list_concat([C, '.dtor.0'], Name), cpp_this_type(C, [], [dying], ThisT), cpp_vtt_params(C, [param(ThisT, this)], Params),
@@ -1126,8 +1126,8 @@ cpp_implicit_dtor_(L, C, function(L, none, base([], [void]), Name, Params, false
     cpp_with_fsig(fsig(dtor, C, C, none, [], false, [], none), ( cpp_dtor_body(L, C, block([]), Body0), cpp_method_body(C, Params, Body0, Body1) )).
 cpp_dtor(C, Name) :- cpp_own_dtor(C, Name), !.
 cpp_dtor(C, Name) :- cpp_class_l(C, cls(B, _, _, _, _)), B \== none, cpp_dtor(B, Name0), cpp_base_dtor_name(C, Name0, Name).      % none of its own: the base's runs on it (the base at offset 0), the base-object one where the library ships it (0.252)
-cpp_own_dtor(C, Name) :- cpp_class(C, cls(_, _, Ms, _, _, _)), ( memberchk(dtor(_, _, _), Ms) ; cpp_dtor_def(C) ; cpp_implicit_dtor_needed(C) ), !,
-    ( memberchk(dtor(_, _, Body), Ms) -> true ; Body = implicit ), cpp_dtor_name(C, Body, Name), cpp_use_member(C, Name).
+cpp_own_dtor(C, Name) :- cpp_class_l(C, _), ( \+ cpp_no_dtor_member(C) ; cpp_dtor_def(C) ; cpp_implicit_dtor_needed(C) ), !,
+    ( cpp_class(C, cls(_, _, Ms, _, _, _)), memberchk(dtor(_, _, Body), Ms) -> true ; Body = implicit ), cpp_dtor_name(C, Body, Name), cpp_use_member(C, Name).
 cpp_arity_fits(Ps, N) :- length(Ps, Max), Max >= N, cpp_required(Ps, Min), Min =< N.
 cpp_required([], 0).
 cpp_required([param(_, _, _)|_], 0) :- !.
