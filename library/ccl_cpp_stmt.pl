@@ -3391,7 +3391,7 @@ cpp_braced_spec(id(N), typedef(N)) :- atom(N).
 cpp_braced_spec(tmpl(N, As), typedef(tmpl(N, As))).
 cpp_braced_spec(scoped(P, N), typedef(scoped(P, N))).
 %% a braced temporary named by a class template's bare name, and the callee that names its deduced instance
-cpp_braced_ctad(id(N), N, Args, tmpl(N, Args)) :- atom(N), \+ cpp_local(N).
+cpp_braced_ctad(id(N), N, Args, tmpl(N, Args)) :- atom(N), \+ cpp_local(N), cpp_ctad_name(N, N).
 cpp_braced_ctad(scoped(P, N), N, Args, scoped(P, tmpl(N, Args))) :- atom(N), \+ catch(cpp_scope_class(P, _), _, fail).
 %% THE INITIALIZER_LIST CONSTRUCTOR OF A BRACED LIST: a list of items, one that does not come from the class itself or a class derived from it
 %% ([dcl.init.list]/3.2: `std::vector<int>{v}' of a vector copies it), and items the element type takes (cpp_il_class_items_fit)
