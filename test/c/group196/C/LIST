@@ -796,6 +796,8 @@ tdnames|w|tdnames14.cpp|
 placedrop|e|placedrop1.c|
 tdshadow|r|tdshadow3.cpp|
 tdshadow|r|tdshadow4.cpp|
+tdshadow|r|tdshadow5.cpp|
+tdshadow|w|tdshadow6.cpp|-Wno-literal-conversion
 dmirec|r|dmirec1.cpp|
 memover|r|memovl1.cpp|
 memover|r|memovl2.cpp|

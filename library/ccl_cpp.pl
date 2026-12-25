@@ -887,9 +887,12 @@ cpp_dflt_member(Ms, L, T, ctor_list(Is)) :- member(ctor(L, _, _, Ins, _), Ms), i
 %% ... a member's type by the class that its own class defines, not by the file's of that name (1.6.214; [basic.scope.class]/1): `struct A { struct S { double v; } s{ 1.5 }; };' beside `struct S { int v; };' was
 %% `type 'double' cannot be narrowed to 'int''. One with functions of its own, beside another of its name, is not asked
 cpp_dflt_typed(Ms, T, T1) :- cpp_typedef_leaf(T, C), member(M, Ms), cpp_nested_name(M, C, D), D \== none, !, ( M = nested(base(_, [S])), cpp_inner_record(base([], [S]), _, _, _, _) -> cpp_dflt_leaf(T, S, T1) ; \+ catch(ccl_tag(C, _), _, fail), \+ catch(cpp_class_l(C, _), _, fail), T1 = T ).
+cpp_dflt_typed(Ms, T, T1) :- cpp_typedef_leaf(T, C), append(Ms1, [typedef(_, Vs)|Ms2], Ms), is_list(Vs), member(var(C, U, _), Vs), !, cpp_dflt_type(T, U, T2), append(Ms1, Ms2, Ms3), cpp_dflt_typed(Ms3, T2, T1).   % ... and by its class's own typedef: `typedef Out V; V v = { 0.5 };' beside the file's `typedef In V;'
 cpp_dflt_typed(_, T, T).
 cpp_dflt_leaf(arr(N, E), S, arr(N, F)) :- !, cpp_dflt_leaf(E, S, F).
 cpp_dflt_leaf(base(Q, _), S, base(Q, [S])).
+cpp_dflt_type(arr(N, E), U, arr(N, F)) :- !, cpp_dflt_type(E, U, F).
+cpp_dflt_type(base(Q, _), U, T) :- cpp_merge_quals(Q, U, T).
 cpp_dflt_fault(T, ctor_list(Is), W) :- !, cpp_dflt_shape(T, init(Is), W).
 cpp_dflt_fault(T, X, W) :- cpp_dflt_shape(T, X, W), !.
 %% ... AND ONE THAT ITS MEMBER'S TYPE DOES NOT TAKE, whether a constructor uses it or not (1.6.214; [class.mem.general]/10): `int *p = 4;' beside
@@ -907,7 +910,7 @@ cpp_dflt_plain(X) :- X == nullptr, !.
 cpp_dflt_plain(X) :- compound(X), ( functor(X, F, 1), memberchk(F, [int, uint, long, ulong, float, chr, bool, str]) -> true ; X = bin(_, A, B) -> cpp_dflt_plain(A), cpp_dflt_plain(B) ; X = cond(A, B, C) -> cpp_dflt_plain(A), cpp_dflt_plain(B), cpp_dflt_plain(C) ; X =.. [F, A], memberchk(F, [neg, pos, not, bitnot]), cpp_dflt_plain(A) ).
 cpp_dflt_mend(I, I1) :- ( I = declare(L, B), I1 = declare(L, B1) ; I = declaration(L, Sto, B, Vs), I1 = declaration(L, Sto, B1, Vs) ), B = base(Q, [class(K, N, Bs, Ms)]), is_list(Ms),
     findall(T-X, ( cpp_dflt_member(Ms, _, T, X), cpp_dflt_typed(Ms, T, T1), cpp_dflt_fault(T1, X, _) ), Fs), Fs \== [], !, B1 = base(Q, [class(K, N, Bs, Ms1)]), cpp_dflt_drop(Ms, Ms, Fs, Ms1),
-    ( catch(cpp_class_item_name(N, C), _, fail), retract('$cpp_cls'(C, cls(P1, Data, P3, P4, Ds, P6))) -> findall(DN-DX, ( member(DN-DX, Ds), \+ ( member(member(DT, DN, _), Data), member(DT1-_, Fs), DT1 == DT, cpp_dflt_typed(Ms, DT, DT2), cpp_dflt_fault(DT2, DX, _) ) ), Ds1), cpp_class_put(C, cls(P1, Data, P3, P4, Ds1, P6)) ; true ).
+    ( catch(cpp_class_item_name(N, C), _, fail), retract('$cpp_cls'(C, cls(P1, Data, P3, P4, Ds, P6))) -> findall(DN-DX, ( member(DN-DX, Ds), \+ ( member(member(DT, DN, _), Data), member(DT1-DX1, Fs), ( DX1 == DX -> true ; DT1 == DT, cpp_dflt_typed(Ms, DT, DT2), cpp_dflt_fault(DT2, DX, _) ) ) ), Ds1), cpp_class_put(C, cls(P1, Data, P3, P4, Ds1, P6)) ; true ).
 cpp_dflt_mend(I, I).
 cpp_dflt_drop([], _, _, []).
 cpp_dflt_drop([default_init(N, X)|Ms], All, Fs, Ns) :- memberchk(member(T, N, _), All), member(T1-X1, Fs), T1 == T, X1 == X, !, cpp_dflt_drop(Ms, All, Fs, Ns).
