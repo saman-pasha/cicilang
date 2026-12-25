@@ -5264,7 +5264,8 @@ cpp_new_expr(Ctx, G, [], delete_array(X), E) :- !, cpp_expr(Ctx, X, X0), cpp_del
 %% THE PLACEMENT FUNCTION IS <new>'s (1.6.223; [expr.new]/9, [new.delete.placement]): `new (&a) int' in a file that includes no header and declares no `operator new' of its own names a function
 %% that nothing declares, clang++'s error with the header's name, and was built. A file that includes a header is asked nothing: which of them brings <new> is the library's
 cpp_placement_undeclared(Ctx, P, N0) :- nb_current('$ccl_src_file', F), catch(dr_inc_lines(F, []), _, fail), catch(cpp_unevaluated(cpp_expr(Ctx, P, P1)), _, fail), catch(ccl_type_of(P1, T0), _, fail), catch(ccl_resolve_type(T0, T), _, fail), ( T = ptr(_, _) ; T = arr(_, _) ),
-    \+ ( catch(dr_file_tokens(F, Ts), _, fail), append(_, [tok(_, operator, _), tok(_, new, _)|_], Ts) ), \+ ( cpp_nx_new_of(N0, T1, _), catch(cpp_type(T1, T2), _, fail), cpp_class_of_type(T2, C), cpp_nx_method_quals(C, operator(new), [_|_]) ), !.
+    catch(dr_file_tokens(F, Ts), _, fail), once(append(_, [tok(_, new, _), tok(_, '(', _)|_], Ts)), \+ append(_, [tok(_, operator, _), tok(_, new, _)|_], Ts),   % (one that the file writes: the desugaring's own places an object so, 1.6.224)
+    \+ ( cpp_nx_new_of(N0, T1, _), catch(cpp_type(T1, T2), _, fail), cpp_class_of_type(T2, C), cpp_nx_method_quals(C, operator(new), [_|_]) ), !.
 %% the count of an array's new-expression, of which a class's value that no conversion function makes an integer is none (1.6.214; [expr.new]/8): `new int[s]' was
 %% `no viable conversion from 'S' to 'unsigned long''
 cpp_new_count(Ctx, N, N1) :- cpp_expr(Ctx, N, N0), ( nb_getval('$cpp_in_lib', no), catch(( cpp_arg_type(N0, T0), ccl_unref(T0, T1), cpp_rec_tag(T1, C), \+ cpp_lib_class(C) ), _, fail) ->
