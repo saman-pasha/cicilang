@@ -1,0 +1,7 @@
+// 1.6.214: the size of a type of the class, not of the file's of its name: a class's with functions of its own, a nested class, a base's, a template's instance's, a block's
+extern "C" int printf(const char *, ...);
+struct S { double v; }; struct T { char q[3]; }; typedef long double L; enum E9 : char { z };
+struct A { struct S { int v; int f() { return v; } }; struct T { S s; short w; }; typedef char L; struct In { enum { K = sizeof(L), M = sizeof(T), N = sizeof(S) }; char q[sizeof(L)]; }; enum E9 : long { y }; enum { P = sizeof(E9), Q = sizeof(S) + sizeof(S *), R = sizeof(T[2]) }; using S2 = S; static const int u = sizeof(S2); };
+struct B : A { enum { X = sizeof(S), Y = sizeof(L), Z = sizeof(A::S) }; static const int k = sizeof(E9); int g() { struct S { char c; }; enum { E2 = sizeof(S) }; typedef short L; enum { E3 = sizeof(L) }; return E2 * 10 + E3; } int h() { enum { E2 = sizeof(S), E3 = sizeof(L) }; int a[sizeof(S)]; return E2 * 10 + E3 + sizeof a * 1000; } static int w; };
+int B::w = sizeof(S) * 10 + sizeof(L); template <class T> struct G { struct S { T v; }; typedef T L; enum { A1 = sizeof(S), A2 = sizeof(L) }; static const int k = sizeof(S); char p[sizeof(L)]; };
+int main() { B b; printf("%d %d %d %d %d %d %d %d\n", A::In::K, A::In::M, A::In::N, (int)sizeof(A::In), A::P, A::Q, A::R, A::u); printf("%d %d %d %d %d %d %d\n", B::X, B::Y, B::Z, B::k, b.g(), b.h(), B::w); printf("%d %d %d %d\n", G<short>::A1, G<short>::A2, G<short>::k, (int)sizeof(G<short>)); return 0; }

@@ -326,7 +326,7 @@ cpp_static_ref(_, T0, init([item(D, X)]), T, same(X)) :- nb_getval('$cpp_in_lib'
 %% ... and one that a cast to a base's reference names, `B &r = static_cast<B &>(gd);' (1.6.219), is the object's own base
 cpp_static_ref(Ctx, T0, ccast(static, CT, X), T, same(X)) :- nb_getval('$cpp_in_lib', no), nonvar(T0), T0 = ref(_, _), \+ cpp_has_auto(T0), nonvar(CT), CT = ref(_, _), catch(( cpp_type(T0, T), cpp_type(CT, T1), cpp_quiet_type(Ctx, X, I1, XT) ), _, fail), cpp_lvalue(I1),
     ccl_unref(T1, B0), cpp_class_of_type(B0, B), cpp_class_of_type(XT, D), cpp_derives(D, B), !.
-cpp_enumerator_name(id(X)) :- atom(X), ccl_enum_value(X, _), \+ cpp_local(X), \+ catch(ccl_gdeclared(X, _), _, fail).
+cpp_enumerator_name(id(X)) :- atom(X), ccl_enum_value(X, _), \+ cpp_local(X), \+ ( catch(ccl_gdeclared(X, D), _, fail), \+ ( D = base([], [typedef(N)]), catch(ccl_en_find('$t'(X), N1), _, fail), N1 == N ) ).   % one of an enumeration that a typedef names is declared of it (ccl_typedef_enum/2; 1.6.214)
 %% a declaration's type that is a reference as written, or by the name or the decltype that it is written with
 cpp_ref_written(T0, T0) :- nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), !.
 cpp_ref_written(base(Q, [S]), T) :- nonvar(S), ( S = decltype(_) ; S = typedef(_) ), catch(cpp_type(base(Q, [S]), T), _, fail), ( T = ref(_, _) ; T = rref(_, _) ), !.
@@ -978,6 +978,7 @@ cpp_set_value(E, _, E).
 %% undeclared identifier 'g'', and `double (*p)(int) = h;' over `template <class T> T h(T)' `cannot initialize ...'
 cpp_set_ret_other(E, T) :- nb_getval('$cpp_in_lib', no), ( E = addr(id(N)) -> true ; E = id(N) ), cpp_fn_target(T, fn(R, _, V)), catch(ccl_declared(N, fn(R1, _, V1)), _, fail), ( \+ cpp_has_auto(R1), \+ cpp_same_type(R, R1) -> true ; cpp_fn_nx(V), \+ cpp_fn_nx(V1), \+ cpp_nx_source(E) ), !.   % the function that the parameters choose gives another type, or is not noexcept where the target is
 cpp_set_nx_key(N) :- nb_current('$ccl_nxkeys', Ks), catch(ccl_declared(N, fn(_, Ps, _)), _, fail), findall(T, ( member(P, Ps), cpp_param_type_of(P, T) ), Ts), ( catch('$cpp_ita'(F, _, N), _, fail) -> true ; F = N ), cpp_bare_name(F, B), member(k(B, Ts, _), Ks), !.   % one whose prototype said noexcept
+cpp_set_misfit(E, T, _) :- ( E = addr(E1) -> true ; E1 = E ), nonvar(E1), E1 = id(F), atom(F), cpp_fn_target(T, fn(_, Ps1, V1)), cpp_params_key(Ps1, K), cpp_fn_of_target(F, K, V1, Ps, Vt, D), cpp_fn_name_va(F, Ps, Vt, D, F), \+ cpp_set_ret_other(id(F), T), !, fail.   % the file's own function of a set that a using-directive joins (1.6.214): its chosen name is the name written, `int (*g)(int) = h;'
 cpp_set_misfit(E, T, W) :- ( E = addr(E1) -> true ; E1 = E ), nonvar(E1), ( E1 = '$staticfn'(C, N), K = static, cpp_fn_target(T, X) ; E1 = '$memaddr'(C, N), K = member, cpp_type_or_self(T, T1), catch(once(ccl_resolve_type(T1, memptr(_, _, X))), _, fail) ), !,   % a class's static functions or member functions of one name, a template among them (1.6.214)
     ( catch(once(ccl_resolve_type(X, X2)), _, fail) -> true ; X2 = X ), ( catch(ir_desugar(X2, X1), _, fail) -> true ; X1 = X2 ), ir_type_text(X1, TS), findall(L-n(in(C, L), [S]), cpp_class_set_note(C, N, K, X1, L, S), Ns0), keysort(Ns0, Ns1), findall(Nt, member(_-Nt, Ns1), Ns), cpp_noted(overload_address(N, TS), Ns, W).
 cpp_set_misfit(E, T, W) :- nonvar(T), \+ cpp_has_auto(T), catch(once(ccl_resolve_type(T, R)), _, fail), \+ cpp_class_of_type(T, _), \+ R = arr(_, _), \+ R = base(_, [struct(_, _)]), \+ R = base(_, [union(_, _)]),
@@ -1024,7 +1025,10 @@ cpp_set_bare(F, W) :- '$cpp_fn_at'(F, _, _, _, _), \+ cpp_c_any(F), cpp_fn_valse
 %% ... the items of a static data member's list, defined out of its class (1.6.214)
 cpp_set_items(init(Items), T, I) :- nb_getval('$cpp_in_lib', no), cpp_set_in_items(Items), !, nb_setval('$cpp_raw_items', none), cpp_init_convs(T, init(Items), I).
 cpp_set_items(I, _, I).
-cpp_set_in_items(Items) :- member(item(_, V), Items), ( V = init(Is) -> cpp_set_in_items(Is) ; cpp_overload_marker(V) ), !.
+cpp_set_in_items(Items) :- member(item(_, V), Items), ( V = init(Is) -> cpp_set_in_items(Is) ; cpp_overload_marker(V) -> true ; cpp_closure_item(V) ), !.
+%% ... and a closure, which a member that is a pointer to a function takes by its conversion (1.6.214): `new N{ [](void *p) { ... }, k }' was `no viable conversion', and any value of a class
+%% that a conversion function makes a scalar, `new R{ c, c }'
+cpp_closure_item(V) :- compound(V), functor(V, F, _), memberchk(F, [id, compound_lit, stmt_expr, call, member, arrow, deref, index]), catch(cpp_class_of_type_of(V, C), _, fail), atom(C), ( catch('$cpp_closure_made'(C, _), _, fail) -> true ; catch(cpp_conv_any(C, scalar), _, fail) ), !.
 %% ... AND THE ONE VALUE OF A DECLARATION, as it was read (1.6.214; [over.over]/1.1): `FP p{g};', `FP p(g);' and `int (&r)(int) = h;', where the checks of a
 %% pointer's and of a reference's initializer had asked the set's or the template's own type
 cpp_set_vars(Vs0, Vs) :- nb_getval('$cpp_in_lib', no), member(var(_, _, I0), Vs0), cpp_set_one(I0, _, _), !, cpp_set_vars_(Vs0, Vs), Vs \== Vs0.
