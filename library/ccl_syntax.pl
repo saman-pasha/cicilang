@@ -3643,7 +3643,7 @@ ccl_ctext_put(Name, Paste, Q, Hs, Codes, Used) :-
 %% the globals of the item that the reader reads now, which a read inside it changes
 ccl_ctext_keys(['$ccl_item', '$ccl_vec', '$ccl_as', '$ccl_mode', '$ccl_envlog', '$ccl_envlog_n', '$ccl_packed', '$ccl_packn', '$ccl_transparent', '$ccl_galign', '$ccl_abitag', '$ccl_far',
     '$ccl_targ', '$ccl_hidden', '$ccl_hidden_lead', '$ccl_class', '$ccl_nx', '$ccl_nxc', '$ccl_alias_rhs', '$ccl_tt_pending',
-    '$ccl_tt_frames', '$ccl_vhead', '$ccl_tmpl_depth', '$ccl_ptreq', '$ccl_nua', '$ccl_asm']).
+    '$ccl_tt_frames', '$ccl_vhead', '$ccl_thead', '$ccl_tmpl_depth', '$ccl_ptreq', '$ccl_nua', '$ccl_asm']).
 ccl_ctext_save([], []).
 ccl_ctext_save([K|Ks], Saved) :- ( nb_current(K, V) -> Saved = [K-V|S1] ; Saved = S1 ), ccl_ctext_save(Ks, S1).
 ccl_ctext_restore([]).
@@ -4224,7 +4224,7 @@ ccl_vt_scan([T|Ts], _) :- ccl_vt_scan(Ts, T).
 %% inside (a cast, a template argument in a decltype) consult -- and gone after it
 ccl_tparams_enter(G0, Ps, New) :- findall(N, ( member(tparam(K, N, _), Ps), atom(N), ( K == type ; K == pack ; K == template ) ), Ns), ccl_env_since(G0, Added), ccl_new_names(Ns, Added, New),   % added as each was read (ccl_tparam): logged after the mark G0
     findall(V, ( member(tparam(K, V, _), Ps), atom(V), V \== anon, K \== type, K \== pack, K \== template ), Vs),   % ... and a VALUE parameter's name, which hides a typedef of that name for the item (ccl_value_param)
-    ( nb_current('$ccl_vparams', VF) -> true ; VF = [] ), nb_setval('$ccl_vparams', [Vs|VF]), nb_setval('$ccl_vhead', []),
+    ( nb_current('$ccl_vparams', VF) -> true ; VF = [] ), nb_setval('$ccl_vparams', [Vs|VF]), nb_setval('$ccl_vhead', []), nb_setval('$ccl_thead', []),
     nb_getval('$ccl_tmpl_depth', D), D1 is D + 1, nb_setval('$ccl_tmpl_depth', D1), ccl_tpnames_push(Ps),
     nb_getval('$ccl_tt_pending', TT), nb_setval('$ccl_tt_pending', []), nb_getval('$ccl_tt_frames', Fs), nb_setval('$ccl_tt_frames', [TT|Fs]).   % the template template parameters noted while the head was read: this item's, un-noted at its end
 ccl_tparams_leave(New) :- nb_getval('$ccl_tmpl_depth', D), D1 is D - 1, nb_setval('$ccl_tmpl_depth', D1), ccl_tpnames_pop,
@@ -4293,7 +4293,7 @@ ccl_class_base(scoped(_, Last), C) :- ccl_class_base(Last, C).
 ccl_last([X], X) :- !.
 ccl_last([_|Xs], X) :- ccl_last(Xs, X).
 %% template <typename T, int N = 4, class... Ts> -- tparam(type | Type, Name, Default); the names are types in the item
-ccl_tparams(Env0, Ps, Env) --> ccl_line(TL), ccl_p('<'), { nb_setval('$ccl_vhead', []) }, ( ccl_tparam_list(Env0, Ps1, Env), ! ; { Ps1 = [], Env = Env0 } ), ccl_tclose, { ccl_gather_requires(Ps1, Ps), nb_setval('$ccl_tp_line', TL) }.
+ccl_tparams(Env0, Ps, Env) --> ccl_line(TL), ccl_p('<'), { nb_setval('$ccl_vhead', []), nb_setval('$ccl_thead', []) }, ( ccl_tparam_list(Env0, Ps1, Env), ! ; { Ps1 = [], Env = Env0 } ), ccl_tclose, { ccl_gather_requires(Ps1, Ps), nb_setval('$ccl_tp_line', TL) }.
 ccl_tparam_list(Env0, Ps, Env) --> ccl_tparam_c(Env0, P1, Env1), ( ccl_p(','), !, ccl_tparam_list(Env1, Ps2, Env), { append(P1, Ps2, Ps) } ; { Ps = P1, Env = Env1 } ).
 %% C++20: a CONSTRAINED TYPE PARAMETER, `template <__exchangeable _Tp>', `template <Concept<A> T>' ([temp.param]/4): a
 %% type parameter, its concept-id kept as a requires-clause of the head (`requires C<T>', conjoined with a written one
@@ -4337,7 +4337,7 @@ ccl_conj([R], R) :- !.
 ccl_conj([R|Rs], bin('&&', R, R1)) :- ccl_conj(Rs, R1).
 ccl_add_requires(Ps0, R, Ps) :- ( append(A, [requires(R0)|B], Ps0) -> append(A, B, Ps1), append(Ps1, [requires(bin('&&', R0, R))], Ps) ; append(Ps0, [requires(R)], Ps) ).
 ccl_tparam(Env0, tparam(K, N, D), [N|Env0]) --> ( ccl_kw(typename) ; ccl_kw(class) ), ( ccl_p('...'), { K = pack } ; { K = type } ), ( ccl_id(N) ; { N = anon } ), ccl_tparam_end, !,   % `class... Ts' a pack; `template <class>' unnamed
-    { ccl_own_not(N), ccl_add_env(N) }, ( ccl_p('='), !, ccl_type_name([N|Env0], D) ; { D = none } ).                                     % a type from here on: the defaults after it, the item (ccl_tparams_enter)
+    { ccl_own_not(N), ccl_add_env(N), nb_getval('$ccl_thead', TH), nb_setval('$ccl_thead', [N|TH]) }, ( ccl_p('='), !, ccl_type_name([N|Env0], D) ; { D = none } ).                                     % a type from here on: the defaults after it, the item (ccl_tparams_enter)
 ccl_tparam(Env0, tparam(vpack(T), N, none), Env0) --> ccl_decl_specs(Env0, param, _, Base), ccl_pointers(Ptrs), ccl_p('...'), !, ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_apply_pointers(Ptrs, Base, T) }.   % `int... Ns', `int &...': a pack of values
 ccl_tparam(Env0, tparam(T, N, D), Env0) --> ccl_decl_specs(Env0, param, _, Base), ccl_abstract_or_declarator(Env0, Base, N, T), { ccl_vhead_add(N) }, ( ccl_p('='), !, ccl_targ_expr(D) ; { D = none } ).
 ccl_tparam_end(S, S) :- S = [tok(p, V, _)|_], memberchk(V, [',', '>', '>>', '=']).                 % not `typename T::x = 0', a value parameter

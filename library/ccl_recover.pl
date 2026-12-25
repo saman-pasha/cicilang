@@ -2865,7 +2865,7 @@ cpp_nsh_used(U) :- ( cpp_nsh_text -> ( U = namespace(Q) -> ( Q = scoped(P0, N) -
 %% ... the name K's, t or v, that no place around declares, its paths
 cpp_nsh(K, N, Ps) :- atom(N), ccl_lang(cpp), findall(P, ( ( K == v -> member(K1, [v, t, m]) ; K1 = K ), cpp_nsh_tab(K1, T), ccl_nm_get(T, N, Ps0), member(P, Ps0) ), Ps), Ps = [P1|_], ccl_use_here(_), \+ nb_current('$ccl_use_off', o(yes)),
     ( ( K \== s, ccl_nm_get('$ccl_nsh_p', N, _) ; ccl_nm_get('$ccl_nsh_t', N, _) ) -> ccl_nm_get('$ccl_nsh_m', N, _) ; true ), \+ ccl_nm_get('$ccl_nsh_e', N, _), \+ ccl_nm_get('$ccl_prog_names', N, _), cpp_nsh_here(H0), \+ append(P1, _, H0), ccl_ns_open_path(H0, H), nb_getval('$ccl_nsh_used', Us), \+ memberchk(name(N), Us), ( nb_current('$ccl_nsq', d(D)) -> true ; D = [] ),
-    \+ ( member(P, Ps), cpp_nsh_seen(P, H, D, Us) ), \+ ccl_fr_find('$ccl_scope', N, _), \+ ccl_value_param(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), ( memberchk(N, Fs) ; Fs \== [], ccl_nm_get('$ccl_nsh_b', N, _) ) ), \+ ( nb_current('$ccl_use_pending', p(Pd)), memberchk(N, Pd) ), \+ ( nb_current('$ccl_tpnames', Tp), member(Ns, Tp), memberchk(N, Ns) ).
+    \+ ( member(P, Ps), cpp_nsh_seen(P, H, D, Us) ), \+ ccl_fr_find('$ccl_scope', N, _), \+ ccl_value_param(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), ( memberchk(N, Fs) ; Fs \== [], ccl_nm_get('$ccl_nsh_b', N, _) ) ), \+ ( nb_current('$ccl_use_pending', p(Pd)), memberchk(N, Pd) ), \+ ( nb_current('$ccl_tpnames', Tp), member(Ns, Tp), memberchk(N, Ns) ), \+ ( nb_current('$ccl_thead', Th), memberchk(N, Th) ).   % ... nor a parameter of the template's head that is read now, `typename T::V' in it (1.6.219)
 cpp_nsh_seen(P, H, D, Us) :- ccl_ns_open_path(P, Q), ( Q == [] ; append(Q, _, H) ; last(Q, X0), ( X0 = c(X) -> true ; X = X0 ), ( memberchk(ns(X), Us) ; ccl_nsalias_path(D, D1), memberchk(X, D1) ) ), !.
 %% ... clang's correction: the one namespace's, whose qualifiers count as edits
 cpp_nsh_fix(N, Ps, at(W)) :- \+ nb_current('$dr_no_spell', yes), \+ ( member(P, Ps), member(c(C), P), ccl_known_template(C) ), findall(Q, ( member(P, Ps), \+ memberchk(anon, P), ccl_ns_open_path(P, Q) ), Qs0), sort(Qs0, [Q]), cpp_nsh_here(H0), ccl_ns_open_path(H0, H), cpp_nsh_rest(Q, H, R), length(R, K), atom_length(N, NL), ( NL // K >= 3 -> true ; NL =< 2, K =< NL ), !, cpp_nsh_plain(R, R0), append(R0, [N], R1), atomic_list_concat(R1, '::', W).
@@ -2879,7 +2879,7 @@ cpp_nsh_stars([tok(p, '*', _)|S]) :- ( S = [tok(p, ')', _)|_] -> true ; cpp_nsh_
 cpp_nsh_add(K, X, N, L) :- cpp_nsh_use_add(nsh(K, X), N, L).
 cpp_nsh_use_add(K, N, L) :- ccl_use_here(F), ( nb_current('$ccl_uses', u(Us)) -> true ; Us = [] ), ccl_line_code(F, L, C), b_setval('$ccl_uses', u([use(K, N, C)|Us])).
 %% ... a value's that a class's member alone is, corrected to its path; a name that is called keeps the words of the desugaring
-cpp_nsh_member([_|S], N, L, E) :- \+ nb_current('$ccl_in_trail', yes), cpp_nsh_fits(S, N),   % (none in a trailing result's type, whose names may be the parameters, which the read declares for the body: 1.6.219)
+cpp_nsh_member([_|S], N, L, E) :- \+ nb_current('$ccl_in_trail', yes), \+ nb_current('$ccl_minit', yes), cpp_nsh_fits(S, N),   % (none in a trailing result's type and in a mem-initializer, whose names may be the parameters, which the read declares for the body: 1.6.219)
     cpp_nsh(v, N, Ps), \+ ( member(P, Ps), \+ memberchk(c(_), P) ), \+ ccl_tab_find('$ccl_gscope', N, _), \+ nb_current('$ccl_ue_any', yes),
     cpp_nsh_fix(N, Ps, X), ( X = at(_), Ps = [P1|_] -> cpp_nsh_plain(P1, Pp), E = scoped(Pp, N), cpp_nsh_add(value, X, N, L) ; atom_concat(N, '-@late', N1), E = id(N1) ).
 %% ... a value's or a call's
@@ -2890,8 +2890,10 @@ cpp_nsh_adl(As) :- member(A, As), \+ ccl_use_lit_arg(A), \+ ( catch(ccl_type_of(
 %% ... the first name of a path and a template's name before its arguments: a class's or a namespace's of a namespace, `Q::s', and a template's; a variable template's name has no correction
 cpp_nsh_tmpl(I, N) :- cpp_nsh_note(m, N), ( I = declaration(_, _, _, [var(_, T, _)|_]), T \= fn(_, _, _), atom(N), cpp_nsh_text -> ccl_nm_put('$ccl_nsh_x', N, yes) ; true ).
 cpp_nsh_seg(Mode, S0, [tok(_, _, L)|_], S, S) :- ( S0 = tmpl(N, _), cpp_nsh(m, N, Ps) -> ( ccl_nm_get('$ccl_nsh_x', N, _) -> X = none ; cpp_nsh_fix(N, Ps, X) ), ( Mode == type -> K = tmpl ; K = value ), cpp_nsh_add(K, X, N, L)
-    ;   atom(S0), S = [tok(p, '::', _)|_], ( cpp_nsh(t, S0, Ps) -> true ; cpp_nsh(s, S0, Ps) ) -> cpp_nsh_fix(S0, Ps, X), cpp_nsh_add(value, X, S0, L)
+    ;   atom(S0), S = [tok(p, '::', _)|_], ( cpp_nsh(t, S0, Ps) -> \+ cpp_nsh_space(S0) ; cpp_nsh(s, S0, Ps) ) -> cpp_nsh_fix(S0, Ps, X), cpp_nsh_add(value, X, S0, L)
     ;   true ).
+%% ... a type's name before `::' that a namespace around has too, `b::b' in a beside the b of a::b (1.6.219; [basic.lookup.qual.general]/1)
+cpp_nsh_space(N) :- cpp_nsh_tab(s, T), ccl_nm_get(T, N, Ps), cpp_nsh_here(H0), ccl_ns_open_path(H0, H), member(P, Ps), cpp_nsh_seen(P, H, [], []), !.
 %% ... clang++ reads the path of a declarator's name twice
 cpp_nsh_again(scoped([S|_], _)) :- atom(S), nb_current('$ccl_uses', u([U|Us])), U = use(nsh(value, at(_)), S, _), !, b_setval('$ccl_uses', u([U, U|Us])).
 cpp_nsh_again(_).

@@ -70,7 +70,7 @@ cpp_method_hides(C, M) :- nb_getval('$cpp_in_lib', no), ( atom(M) -> true ; M = 
 %% A CLASS'S OWN MEMBER OF THE NAME HIDES ITS BASES' (1.6.214; [class.member.lookup]/4): `a.f(3)' over `struct B { int f(int); }; struct A : B { int f(); };' called B's f, where clang++ has A's alone; a
 %% using-declaration of the class brings the base's
 cpp_hides_base(C, operator('=')) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_cls_use'(C, any), _, fail), !.   % the implicit ones hide a base's
-cpp_hides_base(C, M) :- nb_getval('$cpp_in_lib', no), atom(M), catch('$cpp_acc'(C, M, _), _, fail), \+ catch('$cpp_cls_use'(C, any), _, fail), \+ ( nb_current('$cpp_unhidden', H), H == M ), !.
+cpp_hides_base(C, M) :- nb_getval('$cpp_in_lib', no), atom(M), catch('$cpp_acc'(C, M, _), _, fail), \+ catch('$cpp_cls_use'(C, any), _, fail), \+ ( catch('$cpp_mused'(C, U), _, fail), U == M ), \+ ( nb_current('$cpp_unhidden', H), H == M ), !.
 cpp_hides_base(C, M) :- cpp_method_hides(C, M).
 %% ... a call of a base's member that no argument, count or object fits, asked of the base's part of the object; its words name the object's class
 cpp_home_call(Ctx, C, D, X, M, As, E0) :- ( cpp_obj_const(X, const) -> Q = [const] ; Q = [] ), catch(cpp_call_member_(Ctx, deref(cast(ptr([], base(Q, [typedef(D)])), addr(X))), M, As, E0), E, true), ( var(E) -> true ; E = error(not_lowered(W), Wh), nonvar(W), ( W = const_this(M, D) ; W = const_this_as(M, _) ) -> throw(error(not_lowered(const_this(M, C)), Wh)) ; throw(E) ).
@@ -872,7 +872,6 @@ cpp_arg_fit_(PT, A, 0) :- cpp_ref_array_arg(PT, A, misfit), !.   % a reference t
 %% AN OVERLOAD SET'S NAME FITS A POINTER'S OR A REFERENCE'S FUNCTION TYPE THAT ONE OF ITS FUNCTIONS HAS, AND NO OTHER SCALAR ([over.over]/1, [over.best.ics];
 %% 1.6.214): `s(g)' of `int s(int (&)(long))' was refused by the first function's type, and `f(g)' of `int f(int (*)(char))', which none has, was built
 cpp_arg_fit_(PT, A, 0) :- cpp_category_mismatch(PT, A), !.                                    % an rvalue reference binds no lvalue, a plain one no rvalue
-cpp_arg_fit_(PT, A, 2.9) :- cpp_ref_array_arg(PT, A, quals), !.   % ... and one that adds a qualifier (1.6.214)
 cpp_arg_fit_(PT, A, 0) :- nb_getval('$cpp_in_lib', no), cpp_cref_unmet(PT, A), !.   % ... and a reference to a const number no pointer (1.6.214)
 cpp_arg_fit_(PT, A, 0) :- nb_getval('$cpp_in_lib', no), cpp_scoped_unmet(PT, A), !.   % ... and a number's parameter no scoped enumeration (1.6.214; [conv.integral]/1): `g(EC::A)' over a `g(int)' was called
 cpp_arg_fit_(PT, A, 0) :- nb_getval('$cpp_in_lib', no), ( catch(cpp_rvalue_lref_pair(PT, A), _, fail) ; catch(cpp_lvalue_lref_pair(PT, A), _, fail) ), !.   % ... a non-const lvalue reference no rvalue, and an lvalue reference no lvalue of another type or of more qualifiers (1.6.51): `f(a)' over a `const int a' took `f(int &)' before `f(long)', and `f(0)' `f(int *&)'
