@@ -8177,6 +8177,8 @@ dr_text_kind(M, K) :- dr_text_kind_(P, K0), sub_atom(M, 0, _, _, P), !, ( sub_at
 dr_text_kind_('incompatible ', site).
 dr_text_kind_('cannot initialize a variable of type', init).
 dr_text_kind_('cannot initialize return object of type', retval).
+dr_text_kind_('cannot initialize a member subobject of type', item).
+dr_text_kind_('cannot initialize an array element of type', item).
 dr_text_kind_('cannot initialize a parameter of type', pass).
 dr_text_kind_('assigning to \'', assigned).
 dr_text_kind_('no viable conversion from returned value', retval).
@@ -8223,6 +8225,9 @@ dr_text_kind_('expression is not an integer constant expression', gconst).
 %% ... each token of the kind, T, its ranges and the first token of a hint's place. A range is r(Run, one) for one token, Run the tokens from T to it, and r(_, many)
 %% for more, which clang holds in no argument's expansion
 dr_em_at(k(init, H), Xs, T, [Rg], h(H, E)) :- append(Pre, [T, Eq|R1], Xs), T = tok(id, _, _), Eq = tok(p, '=', _), dr_em_declares(Pre), dr_em_expr(R1, E), dr_em_range([T, Eq], E, Rg).
+dr_em_at(k(init, H), Xs, T, [Rg], h(H, E)) :- ccl_lang(cpp), append(Pre, [N, B|R], Xs), B = tok(p, '{', _), ( N = tok(id, _, _), dr_em_declares(Pre) -> true ; N = tok(p, '=', _) ), dr_em_expr(R, E), E = [T|_], dr_em_range([], E, Rg).   % ... in braces it stands at the value (1.6.214)
+dr_em_at(k(item, H), Xs, T, [Rg], h(H, E)) :- append(Pre, [tok(p, O, _)|R], Xs), memberchk(O, ['=', '{', '(', ',']), \+ ( O == '{', append(_, [tok(kw, K, _), tok(id, _, _)], Pre), memberchk(K, [struct, class, union]) ),
+    dr_em_expr(R, E), E = [T|E0], T \= tok(p, '{', _), \+ dr_em_param(T, E0), dr_em_range([], E, Rg).   % a member's value and an element's, in each place that one may stand (1.6.214)
 dr_em_at(k(assign, H), Xs, T, [Rg], h(H, E)) :- append(Pre, [T|R], Xs), T = tok(p, '=', _), \+ ( append(Pre0, [tok(id, _, _)], Pre), dr_em_declares(Pre0) ), dr_em_expr(R, E), dr_em_range([T], E, Rg).
 dr_em_at(k(assigned, H), Xs, T, [Rg], h(H, E)) :- ccl_lang(cpp), !, dr_em_at(k(assign, H), Xs, _, _, h(H, E)), E = [T|_], dr_em_range([], E, Rg).   % C++'s stands at the value
 dr_em_at(k(assigned, H), Xs, T, Rs, E) :- dr_em_at(k(assign, H), Xs, T, Rs, E).

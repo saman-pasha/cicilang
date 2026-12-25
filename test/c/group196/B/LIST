@@ -495,3 +495,11 @@ atombuiltin|w|atombuiltin1.c|
 faminit|w|faminit1.c|
 asmfault|w|asmfault1.c|
 asmkept|r|asmkept1.c|
+nulldflt|r|nulldflt1.cpp|
+switchord|w|switchord1.c|-ferror-limit=0
+switchord|w|switchord2.c|
+recscalar|w|recscalar2.cpp|
+condecl|w|condecl3.cpp|
+dmiuse|w|dmiuse1.cpp|
+dmiuse|r|dmikept1.cpp|
+nullenum|w|nullenum1.cpp|

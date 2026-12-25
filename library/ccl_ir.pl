@@ -3108,13 +3108,13 @@ ir_conv_said(_, W) :- ( W = const_conv(_, _, _, _, now) -> true ; functor(W, F, 
 %% C++'S NULL AND nullptr FOR A VALUE THAT IS NO POINTER (1.6.214; clang's DiagnoseNullConversion, -Wnull-conversion): `int e = NULL;', `return NULL;' of a double,
 %% `f(NULL)', `if (NULL)' are `implicit conversion of NULL constant to 'int'', a bool's of nullptr `implicit conversion of nullptr constant to 'bool'';
 %% NULL is a long, for which it is converted not
-ir_null_conv_word(E, T, null_conv(K, B)) :- ccl_lang(cpp), ( E == nullptr -> K = nullptr ; ccl_gnu_null(E), K = 'NULL' ), catch(once(ccl_resolve_type(T, base(_, S))), _, fail), S \== [long], ( ir_bool_type(base([], S)) -> true ; K == 'NULL', ccl_is_arith(base([], S)) ), ir_type_aka(T, B).
+ir_null_conv_word(E, T, null_conv(K, B)) :- ccl_lang(cpp), ( E == nullptr -> K = nullptr ; ccl_gnu_null(E), K = 'NULL' ), \+ catch(cpp_enum_type(T), _, fail), catch(once(ccl_resolve_type(T, base(_, S))), _, fail), S \== [long], ( ir_bool_type(base([], S)) -> true ; K == 'NULL', ccl_is_arith(base([], S)) ), ir_type_aka(T, B).
 %% ... AND AN OPERATOR'S OPERAND NULL (Sema's checkArithmeticNull, -Wnull-arithmetic), said at once: `x + NULL', `p + NULL', `1 << NULL' are `use of NULL in
 %% arithmetic operation', and a comparison with what is no pointer `comparison between NULL and non-pointer ('int' and NULL)'
 ir_null_arith(A, B) :- ( ccl_lang(cpp), ( ccl_gnu_null(A) ; ccl_gnu_null(B) ) -> ir_warn(null_arith) ; true ).
 ir_null_compare(A, TA, B, TB) :- ir_null_compared(A, TA, B, TB, W), !, ir_warn(W).
 ir_null_compare(_, _, _, _).
-ir_null_compared(A, TA, B, TB, null_compare(Sd, S)) :- ccl_lang(cpp), ( ccl_gnu_null(A) -> \+ ccl_gnu_null(B), T = TB, Sd = left ; ccl_gnu_null(B), T = TA, Sd = right ), T \== unknown, ccl_unref(T, T1), \+ ( catch(ccl_resolve_type(T1, R), _, fail), ( ccl_is_pointer(R) ; R = memptr(_, _, _) ; R = arr(_, _) ; R = fn(_, _, _) ) ), !, ( ( Sd == left, B == nullptr ; Sd == right, A == nullptr ) -> S = 'std::nullptr_t' ; ir_type_aka(T1, S) ).
+ir_null_compared(A, TA, B, TB, null_compare(Sd, S)) :- ccl_lang(cpp), ( ccl_gnu_null(A) -> \+ ccl_gnu_null(B), T = TB, Sd = left ; ccl_gnu_null(B), T = TA, Sd = right ), T \== unknown, ccl_unref(T, T1), \+ ( catch(ccl_resolve_type(T1, R), _, fail), ( ccl_is_pointer(R) ; R = memptr(_, _, _) ; R = arr(_, _) ; R = fn(_, _, _) ) ), !, ( ( Sd == left, B == nullptr ; Sd == right, A == nullptr ) -> S = 'std::nullptr_t' ; T1 = base(Q, [Se]), compound(Se), Se =.. [K, Tg, _], memberchk(K, [enum, enum_class]), atom(Tg), Tg \== anon -> ir_type_aka(base(Q, [typedef(Tg)]), S) ; ir_type_aka(T1, S) ).
 %% ... a boolean target's shift and conditional of literals, as a condition's: `_Bool d = i ? 1 : 2;', an argument's too (1.6.196, ir_int_bool_warn/1)
 ir_bool_target_warn(E, T) :- compound(E), ( E = bin('<<', _, _) ; E = cond(_, _, _) ), catch(ccl_resolve_type(T, RT), _, fail), ir_bool_type(RT), !, catch(ir_int_bool_warn(E), _, true).
 ir_bool_target_warn(_, _).
@@ -10099,8 +10099,8 @@ ir_asm(ext(Qs, T, Os, Is, Cs, _), _) :-
 %% that only memory holds and is no lvalue; a constant out of its letter's range; and in the template a `%' of no operand, a number or a name that
 %% names none. One is said, the first, before the operands are lowered. Each was built, LLVM's own error at the object or none at all
 ir_asm_check(_, _, _, _, _, _) :- nb_current('$ir_quiet', yes), !.
-ir_asm_check(T, Os, Is, Cs, Ls, L) :- ir_asm_chk_outs(Os), ir_asm_chk_ins(Is, Os), findall(N, ( member(op(N, _, _), Os) ; member(op(N, _, _), Is) ), Ns0), findall(label(L), member(L, Ls), Ls1), append(Ns0, Ls1, Ns),
-    length(Ns, K0), findall(x, ( member(op(_, C, _), Os), sub_atom(C, _, _, _, '+') ), Ps), length(Ps, K1), K is K0 + K1, ir_asm_chk_tpl(T, K, Ns), ir_asm_chk_ties(Is, Os, T, Ns0), ir_asm_chk_clobbers(Os, Is, Cs), ir_asm_chk_names(Ns0, L).
+ir_asm_check(T, Os, Is, Cs, Ls, Ln) :- ir_asm_chk_outs(Os), ir_asm_chk_ins(Is, Os), findall(N, ( member(op(N, _, _), Os) ; member(op(N, _, _), Is) ), Ns0), findall(label(L), member(L, Ls), Ls1), append(Ns0, Ls1, Ns),
+    length(Ns, K0), findall(x, ( member(op(_, C, _), Os), sub_atom(C, _, _, _, '+') ), Ps), length(Ps, K1), K is K0 + K1, ir_asm_chk_tpl(T, K, Ns), ir_asm_chk_ties(Is, Os, T, Ns0), ir_asm_chk_clobbers(Os, Is, Cs), ir_asm_chk_names(Ns0, Ln).
 ir_asm_say(Ws) :- atomic_list_concat(Ws, W), ir_fail(fault([W])).
 ir_asm_chk_outs([]).
 ir_asm_chk_outs([op(_, C, E)|Os]) :- atom_codes(C, Cs), ( ir_asm_out_kind(Cs, _) -> true ; ir_asm_say(['invalid output constraint \'', C, '\' in asm']) ), ir_asm_chk_out(E), ir_asm_chk_outs(Os).

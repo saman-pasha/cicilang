@@ -1,2 +1,4 @@
 struct S { int a; };
-int f() { static S s = 4; return s.a; }
+S s = 4;
+int v = s;
+int f() { return s; }
