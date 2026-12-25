@@ -884,7 +884,10 @@ cpp_decl_record_checks(L, Ms) :- cpp_unknown_members_check(L, Ms), cpp_incomplet
 %% each f(Line, Word, Note, Member)
 cpp_record_faults(L, R, Ms, Fs) :- nb_getval('$cpp_in_lib', no), findall(F, cpp_record_fault(L, R, Ms, F), Fs).
 cpp_record_fault(L, R, Ms, F) :- ( cpp_member_fault(L, R, Ms, _, _, _) -> findall(f(ML, W, Nt, M), ( member(M, Ms), nonvar(M), M = member(_, _, _), findall(X, ( member(X, Ms), ( X \= member(_, _, _) ; X == M ) ), Ms1), cpp_member_fault(L, R, Ms1, ML, W, Nt) ), Fs) ; Fs = [] ), member(F, Fs).
-cpp_record_fault(L, _, Ms, F) :- member(M, Ms), nonvar(M), ( M = member(T, _, _) ; M = nested(T) ), cpp_inner_record(T, _, _, _, Ms1), cpp_record_fault(L, none, Ms1, F).   % ... a plain record's that it holds, `struct K { union { int a; I i; }; };'
+cpp_record_fault(L, _, Ms, F) :- member(M, Ms), nonvar(M), ( M = member(T, _, _) ; M = nested(T) ), cpp_inner_record(T, _, _, _, Ms1), cpp_record_fault(L, none, Ms1, F), \+ cpp_outer_record_name(Ms, F).   % ... a plain record's that it holds, `struct K { union { int a; I i; }; };', of no class that the holder defines
+%% ... `struct O { struct J { J(); int j; }; struct K { J k[2]; }; };', whose J is O's own, was refused, `field has incomplete type 'J''
+cpp_outer_record_name(Ms, f(_, _, _, member(T, _, _))) :- ck_sub_term(X, T), nonvar(X), ( X = typedef(N) ; X =.. [K, N, none], memberchk(K, [struct, union, class]) ), atom(N),
+    member(nested(base(_, [S])), Ms), compound(S), ( S =.. [_, N1, Ms1] ; S = class(_, N1, _, Ms1) ), N1 == N, is_list(Ms1), !.
 cpp_inner_record(base(Q, [S]), Q, F, N, Ms) :- compound(S), S =.. [F, N, Ms], memberchk(F, [struct, union]), is_list(Ms).
 cpp_member_fault(L, R, Ms, ML, W, Nt) :- ( nb_current('$ir_fail_note', Nt0) -> true ; Nt0 = none ), nb_setval('$ir_fail_note', none),
     ( catch(( cpp_incomplete_members_check(L, R, Ms), cpp_abstract_members_check(L, R, Ms) ), error(not_lowered(W0), where(_, line(L0))), true) -> true ; true ), nb_getval('$ir_fail_note', Nt1), nb_setval('$ir_fail_note', Nt0), nonvar(W0), W = W0, ML = L0, Nt = Nt1.
@@ -1130,7 +1133,7 @@ cpp_class_fault_(_, _, _, Ms, Lm, said(Ws), none) :- member(using(Lm, name(scope
 cpp_class_fault_(_, _, _, Ms, Lm, said([W]), none) :- member(friend(Lm, [friend_class(N)]), Ms), nb_current('$ccl_bare_friends', Fs), memberchk(Lm-N, Fs), \+ cpp_rc_known(N), \+ catch('$cpp_ns_names'([N]), _, fail), member(W, ['a type specifier is required for all declarations', 'friends can only be classes or functions']).
 cpp_twice_init(C, Inits, L, said(Ws), gnotes([n(line(L), ['previous initialization is here'])])) :- append(_, [init(N, _)|R], Inits), atom(N), memberchk(init(N, _), R), !, ( catch(cpp_data_member(C, N, _), _, fail) -> Ws = ['multiple initializations given for non-static member \'', N, '\''] ; Ws = ['multiple initializations given for base \'', N, '\''] ).
 cpp_default_misfit(C, Ex, Ps, L, W) :- member(P, Ps), P = param(T, N, D), nonvar(D), D \== none, D \= init(_), \+ cpp_has_auto(T), \+ cpp_tdef_dep(T, Ex), \+ cpp_tdef_dep(D, Ex), \+ ( cpp_rc_free_names(D, Ns, []), member(X, Ns), \+ cpp_rc_known(X) ),
-    catch(( C == none -> cpp_default_word(none, T, N, D, L, W) ; cpp_in_class(C, cpp_default_word(C, T, N, D, L, W)) ), _, fail).
+    catch(( C == none -> cpp_default_word(none, T, N, D, L, W) ; cpp_in_class(C, cpp_default_word(C, T, N, D, L, W)) ), _, fail), ( catch('$cpp_dflt_bad'(D), _, fail) -> true ; assertz('$cpp_dflt_bad'(D)) ).   % (a call that takes it says no more, cpp_dflt_told/3)
 %% ... a reference's to no class, each member's of the class at its line (1.6.214): `S(int &r = 5) {}' and `int f(double &r = gi);' in one class, the first alone was said, its note at the class's line
 cpp_default_word(_, T0, N, D, L, W) :- cpp_type(T0, T), ( T = ref(_, X) ; T = rref(_, X) ), \+ cpp_rec_tag(X, _), !, catch(cpp_at_line(L, cpp_ref_init_check(T, D)), error(not_lowered(W0), _), true), nonvar(W0), cpp_default_noted(L, N, W0, W).
 cpp_default_word(C, T0, N, D, L, W) :- cpp_unevaluated(cpp_expr(C, D, A)), cpp_type(T0, T), \+ cpp_null_to_pointer(T, D),   % (`int *p = NULL' is the null pointer, whose own form the walk folds, 1.6.214)
