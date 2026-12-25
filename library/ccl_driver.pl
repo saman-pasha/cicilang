@@ -4229,6 +4229,8 @@ dr_ir_warnings_([w(alignof_gnu(Sp), P, L)|Ws], F0, Last) :- atom(Sp), ( P == non
     nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, alignof_gnu(Sp), L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(uneval_at(J, Tot, Form, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % ... a word at its sizeof's line (1.6.196, ir_uneval_decay/4)
     ( catch(dr_sizeof_at(F, L, J, Tot, Form, at(_, L1, _)), _, fail) -> true ; L1 = L ), dr_ir_warnings_([w(W, P, L1)|Ws], F0, Last).
+dr_ir_warnings_([w(uneval_side(none, none, none), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(( dr_vp_tokens(F, L, Xs), dr_generic_heads(Xs, LTs), member(LT0, LTs), \+ integer(LT0), dr_vl_next(F, L, generic_effect, K), nth1(K, LTs, LT) ), _, fail), !,   % a _Generic's, none where a macro writes the expression (1.6.218)
+    ( integer(LT) -> dr_ir_warning(F, Last, uneval_side(none, none, none), LT), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(uneval_side(J, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_sizeof_at(F, L, J, Tot, Form, R), _, fail), !,   % an unevaluated operand's word at its sizeof's line, none where a macro writes it (1.6.168)
     ( R = at(_, L1, _) -> dr_ir_warning(F, Last, uneval_side(J, Tot, Form), L1), dr_ir_warnings_(Ws, F0, F) ; dr_ir_warnings_(Ws, F0, Last) ).
 dr_ir_warnings_([w(unseq(Kd, N, K, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_unseq_line(F, L, N, K, Tot, Form, L1, Ns), _, fail), ( L1 \== L ; Ns \== [] ), !,   % an unsequenced word at its modification's line, with its macro's notes (1.6.168)
@@ -4872,6 +4874,12 @@ dr_knr_decl([T|Ts], N, LT) :- T \= tok(p, '{', _), dr_knr_decl(Ts, N, LT).
 dr_knr_proto(F, L, Fn, I, LT) :- dr_tok_file(F, Ts), append(_, [tok(id, Fn, L1), tok(p, '(', _)|R], Ts), L1 >= L, dr_io_close(R, 0, ')', Rest), append(In, Rest, R), dr_ar_parts(In, 0, [], Ps), nth1(I, Ps, P), last(P, tok(_, _, LT)), !.
 %% ... the K-th call of the name in the statement, none of its arguments' own
 dr_nd_place(F, L, id(N), LT) :- dr_vp_tokens(F, L, Xs), dr_nd_calls(Xs, N, LTs), LTs \== [], dr_vl_next(F, L, nd(N), K), nth1(K, LTs, LT).
+%% ... the first token's place of each _Generic's controlling expression that steps, assigns or calls an atomic built-in (1.6.218)
+dr_generic_heads([], []).
+dr_generic_heads([tok(id, '_Generic', _), tok(p, '(', _)|R], LTs) :- !, dr_io_close(R, 0, ',', Rs), append(In, Rs, R), In = [tok(_, _, LT)|_], ( member(tok(K, V, _), In), dr_effect_tok(K, V) -> LTs = [LT|LTs1] ; LTs = LTs1 ), dr_generic_heads(R, LTs1).
+dr_generic_heads([_|Ts], LTs) :- dr_generic_heads(Ts, LTs).
+dr_effect_tok(p, V) :- memberchk(V, ['++', '--', '=', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=']), !.
+dr_effect_tok(id, V) :- atom(V), member(P, ['__atomic_', '__c11_atomic_', '__sync_']), sub_atom(V, 0, _, _, P), !.
 dr_nd_calls([], _, []).
 dr_nd_calls([tok(id, N, LT)|Ts], N, [LT|LTs]) :- !, ( Ts = [tok(p, '(', _)|R0] -> dr_nd_past(R0, 0, R) ; R = Ts ), dr_nd_calls(R, N, LTs).
 dr_nd_calls([_|Ts], N, LTs) :- dr_nd_calls(Ts, N, LTs).
@@ -5596,7 +5604,7 @@ dr_reached_macros(F, Ms) :- ( nb_current('$dr_reached', k(F0, Ms0)), F0 == F -> 
 dr_reach_more(0, _, Ms, Ms) :- !.
 dr_reach_more(_, [], Ms, Ms) :- !.
 dr_reach_more(D, Fr, Ms0, Ms) :- findall(N, ( member(M, Fr), dr_macro_a_body(M, Body), member(tok(id, N, _), Body) ), Ns0), sort(Ns0, Ns), ccl_ord_minus(Ns, Ms0, New), append(New, Ms0, Ms1), sort(Ms1, Ms2), D1 is D - 1, dr_reach_more(D1, New, Ms2, Ms).
-dr_body_has(spec, _, Body) :- member(tok(K, W, _), Body), ( K == kw, memberchk(W, [const, volatile, restrict, static, extern, inline, unsigned, signed, short, register, typedef, struct, union, enum, '_Atomic', '_Thread_local', '__thread', thread_local]) ; K == id, memberchk(W, ['__attribute__', '__attribute']) ), !.
+dr_body_has(spec, _, Body) :- member(tok(K, W, _), Body), ( K == kw, memberchk(W, [const, volatile, restrict, static, extern, inline, unsigned, signed, short, register, typedef, struct, union, enum, '_Atomic', '_Thread_local', '__thread', thread_local]) ; K == id, ( memberchk(W, ['__attribute__', '__attribute']) ; dr_cc_word(W) ) ), !.
 dr_body_has(rel, _, Body) :- dr_chain_scan(Body, none, [none], Cs), ( Cs \== [] -> true ; dr_chain_open(Body, 0) ), !.
 dr_body_has(words(Ns), _, Body) :- member(tok(_, W, _), Body), atom(W), memberchk(W, Ns), !.
 dr_body_has(tiny, _, Body) :- member(tok(num, Cs, _), Body), dr_tiny_num(Cs), !.
@@ -5745,7 +5753,9 @@ dr_ign_scan([], _, []) :- !.
 dr_ign_scan([T|Ts], Prev, Ws) :- dr_stmt_first(Prev), dr_ign_start(T), dr_ign_match([T|Ts], Ws0, After), !, append(Ws0, Ws1, Ws), dr_ign_scan(After, tok(p, ';', 0), Ws1).
 dr_ign_scan([tok(kw, K, _)|Ts], _, Ws) :- memberchk(K, [struct, union, enum, class]), dr_ign_attrs(Ts, [], _, Ts1), ( Ts1 = [tok(id, _, _), tok(p, '{', _)|Ts2] -> true ; Ts1 = [tok(p, '{', _)|Ts2] -> true ; Ts1 = [tok(id, _, _), tok(p, ':', _)|B], dr_uattr_bases(B, Ts2) ), !,   % C++'s class and its bases too (1.6.180)
     dr_skip_braces(Ts2, 1, After), dr_ign_scan(After, tok(p, '}', 0), Ws).
+dr_ign_scan([tok(id, W, L)|Ts], Prev, [w(tokw(M, ' [-Wignored-attributes]'), none, L)|Ws]) :- dr_cc_word(W), !, atomic_list_concat(['\'', W, '\' calling convention is not supported for this target'], M), dr_ign_scan(Ts, Prev, Ws).
 dr_ign_scan([T|Ts], _, Ws) :- dr_ign_scan(Ts, T, Ws).
+dr_cc_word(W) :- memberchk(W, ['__stdcall', '__fastcall', '__thiscall', '__pascal']).   % (1.6.218)
 dr_stmt_first(none).
 dr_stmt_first(tok(p, P, _)) :- memberchk(P, [';', '{', '}']).
 dr_ign_start(tok(id, A, _)) :- memberchk(A, ['__attribute__', '__attribute']), !.

@@ -4175,13 +4175,27 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 ### The user's file and the headers' macros
 
 - `ccl_pp_top/3` (from `ccl_read_file_/3`) runs the user's file in TOP mode (`'$pp_top'`). A `#define` or `#undef` is
-  done AND passed on as `tok(pp, Text, L)` (`pp_pass/4`). An `#include` between items is passed on for the parser (a
+  done AND passed on as `tok(pp, Text, L)` (`pp_pass/5`), where it stands between two items or statements. An `#include` between items is passed on for the parser (a
   cached unit, a `.pl` macro file, or `missing`), and its header joins `'$pp_hdrs'`, the last first; one inside an item
   is its file's text in place (0.310, below). A `#cocolog ... #end` block is one `tok(cocolog, Text, L)` of the raw
   lines, read again from the file (`pp_cocolog_block/5`). The groups are decided, and every macro is expanded. A
   character that begins no token and reaches the reader throws `lexical(L)` at its line (0.210: a line that did not lex
   whole threw it, a character that `#` took among them; the Lexers topic). Reader `k86`, `k71`; `test/c/run/macros.c`,
   `test/c/run/pp.c`. (M5, 0.210, 0.310)
+- A `#define` OR AN `#undef` INSIDE AN ITEM IS NO TOKEN OF IT (1.6.218; C17 6.10/2; `pp_mid_item/1`): `enum { A, B`, then
+  `#define B B`, then `};` -- the idiom of glibc's and libuv's headers -- was `expected '= constant-expression' or end of
+  enumerator definition`, and one between the lines of a parameter list, of a member's declarators or of an expression
+  was `could not read this item`, in every version: the directive's token, which the reader takes between two items, stood
+  inside one. The directive is done as before and leaves no token where the run's depth (`'$pp_depth'`) holds a token since
+  the last `;`, `{` or `}` or an open parenthesis or bracket, and where the next line begins with `else`, a do's `while` or
+  `catch` (`pp_next_word/2`). `test/c/group196/A/dirin1.c`, `dirin2.cpp`, `dirin3.c`. (1.6.218)
+- A COMMENT THAT GOES ON OVER THE LINES IN A DIRECTIVE IS THE DIRECTIVE'S (1.6.218; C17 5.1.1.2/1.3, a comment is one space
+  before the directives run; `pp_dir_comments/2`): `#define TWO 2 /* it's */ + 0 /* don't`, then `do it */ + 1` is TWO's body to
+  the second line's end. The text after the comment was the file's, `could not read this item`, and the raw lexers, which
+  end a directive at its line, read the comment's own words as tokens, so that perl's `gv.h` said the words of a character
+  literal of `so don't try to free what's there`. Each such line is given the backslash that joins it to the next before the
+  run, the reader's lexer and the driver's reads of the file (`dr_file_codes/2`) take it, so the lines keep their numbers; C++'s
+  raw string over lines is passed over. `test/c/group196/A/dircmt1.c`, `dircmt2.c`, `dircmt3.cpp`. (1.6.218)
 - **AN `#include` INSIDE AN ITEM OF THE TOP RUN IS ITS FILE'S TEXT IN PLACE** (0.310; C17 6.10.2/3: the directive is
   "replaced by the entire contents of the source file"; `pp_splice_include/4` from `pp_do_include/6`): where the run's
   output stands inside braces, parentheses or brackets, or right after `=` (`pp_top_inner/0`), the file runs in the run,
@@ -5291,6 +5305,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_unary_`), and before a block's alias declaration it is dropped (C++ only; reader 127, 0.136): libc++ 21's
   linear_congruential_engine writes `__extension__ using __calc_type = unsigned __int128;` in a function body, the read
   of `<random>` stopped there -- silently, a partial read -- and `mt19937` was no type (`stdrandom.cpp` over libc++ 21).
+  Before a static assertion, at file scope and in a block, it is dropped too (`ccl_ext_sa//0`, 1.6.218): Ruby's headers'
+  `__extension__ _Static_assert(...)` was `could not read this item`. `test/c/group196/A/extsa1.c`, `extsa2.cpp`.
+  THE CALLING CONVENTIONS' KEYWORDS are read and dropped as the attributes are (1.6.218; clang's KEYALL words; `ccl_attr_word/1`):
+  `int (__stdcall *fp)(int);`, `int __cdecl f(int);` and a parameter's were syntax errors or `unknown type name '__stdcall'`. No
+  64-bit target has another convention under them, and `__stdcall`, `__fastcall`, `__thiscall` and `__pascal` have clang's
+  `'__stdcall' calling convention is not supported for this target` (`dr_cc_word/1`); `__vectorcall` and `__regcall`, which change
+  the calls on x86-64, are not taken. `test/c/group196/A/cconv1.c`, `cconv2.c`.
 - A nullability word (`_Nonnull`, `_Nullable`, `_Null_unspecified`, `__nonnull` ...) is read bare or with an argument
   list (`ccl_gnu_attr_//0`). `_Nullable` and its kin are dropped; `_Nonnull` on a parameter's or a result's pointer is
   noted in the program's text (1.6.196, the rule of a nonnull parameter). Why the list: `__nonnull(params)` arrives as
@@ -18320,13 +18341,21 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   is its type alone, no place made. Nothing answered the builtin, and every `std::source_location` was refused.
   `srcloc.cpp` (C++20). (0.166)
 - CLANG'S SOURCE-LOCATION BUILTINS (0.201; `cpp_srcloc_builtin/2`, `cpp_srcloc_value/3`, `cpp_srcloc_here/4`; in C
-  the lowering's `ir_call/4`): `__builtin_FILE()`, `__builtin_FILE_NAME()` (the file's base name), `__builtin_LINE()`,
+  the read's `ccl_srcloc_lit/4`, below): `__builtin_FILE()`, `__builtin_FILE_NAME()` (the file's base name), `__builtin_LINE()`,
   `__builtin_COLUMN()` and `__builtin_FUNCTION()` (`__func__`'s text) answer the place a source location has -- in a
   default argument the outermost call's, else their own, the builtin's name found in its line's text -- a file and a
   function as a `const char *` prvalue, a line and a column as an `unsigned int`, as clang types them
   (`ccl_srcloc_builtin_type/2`). glibc's `<assert.h>` writes `assert` on the first two in C++ (`__ASSERT_FILE` and
   `__ASSERT_LINE`, where `__has_builtin(__builtin_FILE)`), and every `assert` of a C++ program was refused,
   `undeclared('__builtin_FILE')`. `srcbuiltins.cpp`, `srcbuiltins.c`, `cwrap.cpp`. (0.201)
+- ... IN A HEADER OF THE PROGRAM'S OWN THE PLACE IS THE HEADER'S, ITS FILE AND ITS LINE (1.6.218; `cpp_srcloc_file/3`): in C++ a
+  line of such a header's text carries its file (`ccl_line_code/3`), and `__builtin_LINE()`, a source location's `line()` and
+  glibc's `assert` in an inline function there gave the carried number, `67108870` for 6, with the name of the file that the
+  compiler was given -- WRONG WITH NO WORD, from 1.6.196 --; in C the file was wrong from 0.201 on. A statement goes on past a line
+  whose last character is no `;` and no `}` (`cpp_srcloc_on/1`). IN C THEY ARE CONSTANTS OF THEIR OWN PLACE (clang's SourceLocExpr;
+  `ccl_srcloc_lit/4`): the read makes `__builtin_LINE()` the number of its token's line, so a file-scope initializer, an
+  enumerator and a bound take it, which were `use of unknown builtin`; in C++, whose default argument's place is its call's, the
+  read does so in a constant expression alone. `test/c/group196/A/srcln1.c` to `srcln5.cpp`. (1.6.218)
 
 ## libc++: how the library is compiled
 
@@ -18863,7 +18892,8 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   - `__builtin_launder`, `__builtin_assume_aligned` and `__builtin_expect` give their operand, and
     `__builtin_addressof(X)` is `addr(X)`;
   - `__builtin_assume`, `__builtin_assume_dereferenceable`, `__builtin_unreachable` and `__builtin_prefetch` are
-    nothing;
+    nothing in a library's body; the program's own `__builtin_assume` is the lowering's (1.6.218), where it was a 0 with the word
+    `expression result unused`;
   - the traps, `__builtin_trap`, `__builtin_verbose_trap` and `__builtin_debugtrap`, are no answer of it: the call goes
     to the lowering as it stands, which lowers it and refuses a misuse in clang's words (1.6.10, the lowering's topic);
   - `__builtin_source_location()` is the place of the call whose default argument it is (0.166, the topic Function
@@ -27134,7 +27164,9 @@ in the first topic (The ccllib gate).
   wrote `ptr 0`, which LLVM refuses, and `test/c/run/valistcopy.c` did not build on the Mac);
   `__builtin_assume_aligned(p, a)` is p, a `void *`;
   `__builtin_assume(e)` in C is `llvm.assume` of e, as C++23's `[[assume(e)]]` is, an operand that calls, assigns or
-  steps dropped, as clang drops it (1.6.84, `ir_assume_effects/1`; it was `call to undeclared function`);
+  steps dropped, as clang drops it (1.6.84, `ir_assume_effects/1`; it was `call to undeclared function`), with clang's word at the
+  macro that writes the operand; a call of a function that a declaration or clang's library builtins mark `const` or `pure` is no
+  effect and a volatile object's read is one (1.6.218; clang's Expr::HasSideEffects; `test/c/group196/A/assume1.c` to `assume3.cpp`);
   `__builtin_frame_address(n)` and `__builtin_return_address(n)` are `llvm.frameaddress` and `llvm.returnaddress`, and
   `__builtin_extract_return_addr(p)` p, code or a frame's address that nothing frees (`ck_static_value/1`);
   `__builtin_unpredictable(e)` is e as a long; `__builtin_readcyclecounter()` `llvm.readcyclecounter`;

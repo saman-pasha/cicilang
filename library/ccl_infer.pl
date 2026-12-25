@@ -668,7 +668,7 @@ ccl_resolve_base([typedef(scoped([global], N))], Q, T) :- atom(N), ccl_lang(cpp)
 ccl_resolve_base([typeof(spelled(_, X))], Q, T) :- !, ccl_resolve_base([typeof(X)], Q, T).   % a void operand's spelling kept for the words (1.6.41, ccl_typeof_here/2)
 ccl_resolve_base([typeof(unqual(X))], Q, T) :- !, ccl_resolve_base([typeof(X)], [], T0), ccl_strip_quals(T0, T1), ccl_add_quals(Q, T1, T).   % C23's typeof_unqual: the top-level qualifiers off
 ccl_resolve_base([typeof(X)], Q, T) :- ccl_type_term(X), !, ccl_resolve_type(X, T0), ccl_add_quals(Q, T0, T).
-ccl_resolve_base([typeof(X)], Q, T) :- ccl_type_of(X, T0), T0 \== unknown, !, ccl_resolve_type(T0, T1), ccl_place_free(T1, T2), ccl_add_quals(Q, T2, T).   % the type alone, where its object lies off (0.203)
+ccl_resolve_base([typeof(X)], Q, T) :- ( ccl_literal_type(X, T0) -> true ; ccl_type_of(X, T0) ), T0 \== unknown, !, ccl_resolve_type(T0, T1), ccl_place_free(T1, T2), ccl_add_quals(Q, T2, T).   % the type alone, where its object lies off (0.203)
 ccl_resolve_base([decltype(E)], Q, base(Q, [unsigned, long])) :- ccl_lang(cpp), ccl_sizeof_expr(E), !.   % C++: libc++ spells size_t `decltype(sizeof(int))', and the type of a sizeof is size_t: the concrete type here, or the chain turns
 ccl_resolve_base([decltype(paren(E))], _, T) :- ccl_lang(cpp), ccl_type_of(E, T0), T0 \== unknown, !,   % `decltype((x))': an lvalue's, a reference (0.197; the desugaring's cpp_decltype_paren/2 decides it in full)
     ( E = id(N), atom(N), ccl_enum_value(N, _) -> T = T0 ; ccl_unref(T0, T1), T = ref([], T1) ).
@@ -1388,7 +1388,7 @@ ccl_type_of(coro_mem, ptr([], base([], [void]))) :- !.
 ccl_type_of(alloc(_, T, _), ptr([], T)) :- !.                                      % an allocation function's block, of the type it is made for (0.202)
 ccl_type_of(dealloc(_, _, _), base([], [void])) :- !.
 ccl_type_of(label_addr(_, _), ptr([], base([], [void]))) :- !.   % GNU's address of a label, a `void *' (1.6.79)
-ccl_type_of(addr(E), T) :- !, ccl_type_of(E, ET), ( ET == unknown -> T = unknown ; T = ptr([], ET) ).
+ccl_type_of(addr(E), T) :- !, ( ccl_literal_type(E, ET) -> true ; ccl_type_of(E, ET) ), ( ET == unknown -> T = unknown ; T = ptr([], ET) ).
 ccl_type_of(neg(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.
 ccl_type_of(pos(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.   % `+z' is the complex itself (6.5.3.3/2; 0.194): <tgmath.h> types its argument by `__typeof__ (+(expr))'
 ccl_type_of(real_part(E), T) :- !, ccl_type_of(E, ET), ( ccl_is_complex(ET) -> ccl_complex_real(ET, T) ; ccl_is_arith(ET) -> T = ET ; T = unknown ).   % GNU's `__real__ z', `__imag__ z' (0.100)
@@ -1535,11 +1535,23 @@ ccl_float_builtin_type('__builtin_flt_rounds', base([], [int])).   % FLT_ROUNDS,
 %% and the NUL, a wide one a code point per element (the body is UTF-8 bytes, ccl_utf8_count), `wchar_t' and
 %% `char32_t' four bytes each, `char16_t' two -- the type stays the pointer it decays to everywhere else
 ccl_literal_bytes(comma(_, B), N) :- !, ccl_lang(cpp), ccl_literal_bytes(B, N).   % C++'s comma is the literal still (1.6.196)
-ccl_literal_bytes(str(S), N) :- length(S, L), N is L + 1.
-ccl_literal_bytes(u8str(S), N) :- length(S, L), N is L + 1.
-ccl_literal_bytes(wstr(S), N) :- ccl_utf8_count(S, K), N is (K + 1) * 4.
-ccl_literal_bytes(u32str(S), N) :- ccl_utf8_count(S, K), N is (K + 1) * 4.
-ccl_literal_bytes(u16str(S), N) :- ccl_utf16_count(S, K), N is (K + 1) * 2.   % UTF-16 units, a code point past U+FFFF two (0.112)
+ccl_literal_bytes(E, N) :- ccl_literal_count(E, C, W), N is C * W.
+%% ... its characters with the null one, and the bytes of each
+ccl_literal_count(str(S), N, 1) :- length(S, L), N is L + 1.
+ccl_literal_count(u8str(S), N, 1) :- length(S, L), N is L + 1.
+ccl_literal_count(wstr(S), N, 4) :- ccl_utf8_count(S, K), N is K + 1.
+ccl_literal_count(u32str(S), N, 4) :- ccl_utf8_count(S, K), N is K + 1.
+ccl_literal_count(u16str(S), N, 2) :- ccl_utf16_count(S, K), N is K + 1.   % UTF-16 units, a code point past U+FFFF two (0.112)
+ccl_literal_count(id(N), C, 1) :- ccl_own_name_codes(N, S), length(S, L), C is L + 1.
+%% ITS ARRAY'S TYPE (1.6.218; C17 6.4.5/6), which the operands of `&' and of `typeof' keep: `&"abc"' is a pointer to an array of
+%% four characters, and `__typeof__("abc") x' an array of four. The first was a pointer to a pointer and refused, the second a
+%% pointer. The function's own name is such an array of const (6.4.2.2): `sizeof __func__' was 8, a pointer's, with no word
+ccl_literal_type(E, arr(int(N), ET)) :- ccl_literal_count(E, N, _), once(ccl_type_of(E, PT)), ( PT = ptr(_, ET) -> true ; PT = arr(_, ET) ).
+%% the text of the own name N of the function that is read or lowered now: C's frame of the body holds what the definition wrote
+%% (ccl_own_name_enter/4), the lowering its own ('$ir_fsig'); C++'s is the desugaring's (cpp_fsig_literal/2)
+ccl_own_name_codes(N, S) :- ccl_lang(cpp), !, atom(N), ccl_func_name(N), catch(cpp_fsig_literal(N, str(S)), _, fail), S \== [].
+ccl_own_name_codes(N, S) :- atom(N), ccl_func_name(N), ( ccl_fr_find('$ccl_scope', '$fnn'(fn), Sig) -> true ; nb_current('$ir_fn', F0), F0 \== file, nb_current('$ir_fsig', Sig) ),
+    ( N == '__PRETTY_FUNCTION__', catch(ir_c_pretty(Sig, T0), _, fail) -> T = T0 ; Sig = c(_, F1, _, _), atom(F1), ccl_ovl_written(F1, F2), ccl_name_shown(F2, T) ), !, ccl_atom_bytes(T, S).
 ccl_coro_builtin_type('__builtin_coro_frame', ptr([], base([], [void]))).
 ccl_coro_builtin_type('__builtin_coro_noop', ptr([], base([], [void]))).
 ccl_coro_builtin_type('__builtin_coro_promise', ptr([], base([], [void]))).
@@ -1598,6 +1610,9 @@ ccl_pow2_at_least(X, P0, P) :- ( P0 >= X -> P = P0 ; P1 is P0 * 2, ccl_pow2_at_l
 %% arrays and functions, the specifiers sorted with `signed' dropped (but on a char), `int' dropped beside short or
 %% long and supplied for a bare `unsigned', so `unsigned' and `unsigned int' are one type as C has them
 ccl_type_canon(T, K) :- ccl_resolve_type(T, T1), ccl_type_canon_(T1, K).
+%% C'S `_Bool' AND C23'S `bool' ARE ONE TYPE (1.6.218; C23 6.7.3.1/5): `_Generic(b, _Bool: 1, default: 0)' of a `bool b' was 0, and so were the values
+%% of the overflow's, the lock's and the compare-and-swap's built-ins in every C, whose type the table has as `bool'
+ccl_type_canon_(base(Q, ['_Bool']), K) :- !, ccl_type_canon_(base(Q, [bool]), K).
 ccl_type_canon_(base(Q, S), base(Q1, K)) :- !, ccl_layout_free(Q, Q0), msort(Q0, Q1), msort(S, S1), ( memberchk(char, S1) -> S2 = S1 ; delete(S1, signed, S2) ),
     ( ( memberchk(short, S2) ; memberchk(long, S2) ) -> delete(S2, int, S3) ; S2 == [unsigned] -> S3 = [int, unsigned] ; S2 == [] -> S3 = [int] ; S3 = S2 ), ccl_canon_specs(S3, K).   % `signed' alone an int (1.6.24)
 ccl_type_canon_(ptr(_, T), ptr(K)) :- !, ccl_type_canon(T, K).
@@ -1663,7 +1678,7 @@ ccl_canon_compat_list([A|As], [B|Bs]) :- ccl_canon_compat(A, B), ccl_canon_compa
 ccl_noproto_compat(P1, V1, P2, V2) :- V1 == V2, !, ( ( P1 == [] ; P2 == [] ) -> true ; ccl_canon_compat_list(P1, P2) ).
 ccl_noproto_compat(P1, V1, P2, V2) :- ( V1 == q(false, [noproto]) -> PK = P1, P = P2, V = V2 ; PK = P2, P = P1, V = V1 ), V \== true,
     ( PK == [] -> forall(member(K, P), ccl_canon_promoted(K)) ; ccl_canon_compat_list(PK, P) ).
-ccl_canon_promoted(base(_, S)) :- !, \+ memberchk(float, S), \+ memberchk(char, S), \+ memberchk(short, S), \+ memberchk('_Bool', S).
+ccl_canon_promoted(base(_, S)) :- !, \+ memberchk(float, S), \+ memberchk(char, S), \+ memberchk(short, S), \+ memberchk('_Bool', S), \+ memberchk(bool, S).
 ccl_canon_promoted(_).
 ccl_enum_compat_specs(Tag, S) :- ccl_tag(Tag, Es), is_list(Es),
     (   memberchk(enum_base(B), Es) -> ccl_type_canon(B, base(_, S0))
