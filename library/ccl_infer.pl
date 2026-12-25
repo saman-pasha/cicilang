@@ -1442,8 +1442,10 @@ ccl_type_of(member(E, N), T) :- !, ccl_type_of(E, ET), ( ccl_member_type(ET, N, 
 ccl_type_of(arrow(X, N), T) :- X == this, atom(N), ccl_cls_member_type(N, T0), !, ccl_unref(T0, T).   % `this->n' in a member's body, for the format macros alone (1.6.73)
 ccl_type_of(arrow(E, N), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1),
     ( ( ET1 = ptr(_, ST) ; ET1 = arr(_, ST) ), ccl_member_type(ST, N, T0) -> ccl_unref(T0, T) ; T = unknown ).
-ccl_type_of(index(A, _), T) :- !, ccl_type_of(A, AT), ccl_resolve_type(AT, AT1), ( ( AT1 = ptr(_, T0) ; AT1 = arr(_, T0) ) -> ccl_unref(T0, T) ; AT1 = base(_, [vec(_, _, T0)]) -> T = T0 ; T = unknown ).   % a vector's element (0.162)
-ccl_type_of(deref(E), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1), ( ( ET1 = ptr(_, T0) ; ET1 = arr(_, T0) ) -> ccl_unref(T0, T) ; T = unknown ).
+%% ... AN OBJECT IS NO OWNER (1.6.231): an element of `own C *p' has C for its type, no `own C', which is the pointer's word. In C++ the desugaring's pointer to `p[0]' was an owner
+%% itself (`p[0] = x;' was `a borrow stored where it cannot be followed'), and the program's own `move', whose result is `typename rmref<T>::type &&', was new memory
+ccl_type_of(index(A, _), T) :- !, ccl_type_of(A, AT), ccl_resolve_type(AT, AT1), ( ( AT1 = ptr(_, T0) ; AT1 = arr(_, T0) ) -> ccl_unref(T0, T1), ccl_own_object(T1, T) ; AT1 = base(_, [vec(_, _, T0)]) -> T = T0 ; T = unknown ).   % a vector's element (0.162)
+ccl_type_of(deref(E), T) :- !, ccl_type_of(E, ET), ccl_resolve_type(ET, ET1), ( ( ET1 = ptr(_, T0) ; ET1 = arr(_, T0) ) -> ccl_unref(T0, T1), ccl_own_object(T1, T) ; T = unknown ).
 %% C++ (M6): a reference is the thing it refers to wherever a value is asked;
 %% a qualified name is its bare name (a namespace flattens); the casts, new
 ccl_type_of(scoped(P, N), T) :- nb_current('$ccl_ns_held', [_|_]), ccl_lang(cpp), catch(ccl_ns_obj_type(scoped(P, N), T0), _, fail), !, ccl_unref(T0, T).
@@ -1653,6 +1655,8 @@ ccl_coro_builtin_type('__builtin_coro_promise', ptr([], base([], [void]))).
 ccl_coro_builtin_type('__builtin_coro_resume', base([], [void])).
 ccl_coro_builtin_type('__builtin_coro_destroy', base([], [void])).
 ccl_coro_builtin_type('__builtin_coro_done', base([], [bool])).
+ccl_own_object(base(Q, S), base(Q1, S)) :- is_list(Q), memberchk(own, Q), !, subtract(Q, [own], Q1).
+ccl_own_object(T, T).
 ccl_unref(ref(_, T), T) :- !.
 ccl_unref(rref(_, T), T) :- !.
 ccl_unref(T, T).

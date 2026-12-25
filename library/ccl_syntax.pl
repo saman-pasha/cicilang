@@ -2211,7 +2211,7 @@ ccl_cpp_ub_vars(_, _, _).
 %% ... a braced list's first item whose evaluation meets an undefined step (1.6.218): `constexpr int a[2] = { 1 / 0, 1 << 40 };' was built, its words two warnings
 ccl_cx_leaf(T, init(Is), L, X) :- is_list(Is), ( catch(ccl_resolve_type(T, arr(_, ET)), _, fail) -> true ; ET = none ), member(item(_, V), Is), ( V = init(_) -> ccl_cx_leaf(ET, V, L, X) ; compound(V), ccl_cx_leaf_bad(ET, V, L), X = V ), !.
 ccl_cx_leaf_bad(_, V, _) :- ccl_cpp_ub(V, _), !.
-ccl_cx_leaf_bad(ET0, V, L) :- ( ET0 == none -> catch(ccl_type_of(V, ET), _, fail) ; ET = ET0 ), catch(ccl_resolve_type(ET, R), _, fail), ( ccl_is_integer(R) -> true ; ccl_is_float(R) ), ccl_nc_why(L, V, F, Ns), ccl_nc_sure(V, F, L, 4, Ns), !.
+ccl_cx_leaf_bad(ET0, V, L) :- ( ET0 == none -> \+ ( ck_sub_term(Y, V), nonvar(Y), Y = id(_) ), catch(ccl_type_of(V, ET), _, fail) ; ET = ET0 ), catch(ccl_resolve_type(ET, R), _, fail), ( ccl_is_integer(R) -> true ; ccl_is_float(R) ), ccl_nc_why(L, V, F, Ns), ccl_nc_sure(V, F, L, 4, Ns), !.
 ccl_cx_value(T, E, X) :- ( E = init(Is) -> Is = [item([], X)] ; E = ctor(As) -> As = [X] ; X = E ), compound(X), X \= init(_), T = base(_, _), catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_integer(R) -> true ; ccl_is_float(R) -> true ; ir_bool_type(R) ),
     \+ ( ccl_cx_name(X, N), ( ccl_declared(N, T0) -> T0 = base(Q, _), memberchk(constexpr, Q), ccl_nc_not(id(N)) ; true ) ).
 ccl_cx_name(X, N) :- ck_sub_term(S, X), compound(S), S = id(N), atom(N).
