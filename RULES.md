@@ -28283,7 +28283,7 @@ in the first topic (The ccllib gate).
   `undeclared_fn`; fixture `test/c/implicitfns.c`): `undeclared_fn(argc)` is `call to undeclared function
   'undeclared_fn'; ISO C99 and later do not support implicit function declarations`, said at once and once in each
   block that calls it and no block around it did (1.6.214: the name is its block's, `{ foo(1); } foo(2);` and the two arms `if (a) { foo(1); } else { foo(2); }` have it twice, a statement expression's braces a
-  block too; it was once in each function; `implblock1.c`), after the name that the call's value is assigned to where nothing declares that one either, `bad = foo(3);` (`implorder1.c`), and the call is lowered as one of `int undeclared_fn(...)`, its arguments promoted, so that
+  block too; it was once in each function; `implblock1.c`; a typedef's name that is called, C++'s cast `size_t(n)`, is `unexpected type name 'size_t': expected expression` each time and no function, `ir_type_called/1`, `typecall1.c`), after the name that the call's value is assigned to where nothing declares that one either, `bad = foo(3);` (`implorder1.c`), and the call is lowered as one of `int undeclared_fn(...)`, its arguments promoted, so that
   the function's later words and the later functions' are said; the build fails at its end. `abs`, `labs` and `llabs`
   with no `<stdlib.h>` go on by clang's own builtins (`ccl_abs_builtin/2`). The error ended the unit's walk, and every
   word after it was lost. At C23 a name that the table has not is `use of undeclared identifier`, which ends the walk.

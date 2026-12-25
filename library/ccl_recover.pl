@@ -477,7 +477,7 @@ ir_rc_rx('$parts'(Ks), bad) :- !, ir_rc_parts(Ks), nb_setval('$ir_rx_poison', ye
 ir_rc_rx('$refused'(K), Q) :- !, ( cpp_rc_kept(K, silent, _, _) -> nb_setval('$ir_rx_poison', yes), Q = bad ; Q = ok ).
 ir_rc_rx(stmt_expr(block(Is)), Q) :- ccl_lang(c), last(Is, expr(_, X)), \+ \+ ( ck_sub_term(Y, X), compound(Y), catch(ir_inc_node(Y, _), _, fail) ), !, ir_rc_rx(X, Q).   % a statement expression's value over a record declared only (1.6.214)
 ir_rc_rx(id(N), Q) :- atom(N), !, ( ir_rc_poisoned(N) -> nb_setval('$ir_rx_poison', yes), Q = bad ; ir_rc_try(id(N), E), nonvar(E), E = error(not_lowered(W), _), memberchk(W, [undeclared_use(_), undeclared_call(_), type_name_value(_)]) -> ( W = type_name_value(_) -> ir_rc_add(e(W, none)) ; ir_rc_add(e(undeclared_use(N), none)) ), Q = bad ; Q = ok ).
-ir_rc_rx(X, Q) :- X = call(id(F), As), atom(F), !, ( ir_rc_poisoned(F) -> nb_setval('$ir_rx_poison', yes), Q0 = bad ; Q0 = ok ), ( catch(ir_implicit_kind(F, _), _, fail) -> ir_rc_add(implicit(F)) ; true ),
+ir_rc_rx(X, Q) :- X = call(id(F), As), atom(F), !, ( ir_rc_poisoned(F) -> nb_setval('$ir_rx_poison', yes), Q0 = bad ; ir_type_called(F) -> ir_rc_add(e(type_name_value(F), none)), Q0 = bad ; Q0 = ok ), ( catch(ir_implicit_kind(F, _), _, fail) -> ir_rc_add(implicit(F)) ; true ),
     ir_rc_rxs(As, Q1), ir_rc_over(X, Q0, Q1, Q).
 ir_rc_rx(X, Q) :- ( X = member(B, M) ; X = arrow(B, M) ), atom(M), nb_getval('$ir_mpoison', Ms), memberchk(M, Ms), !, ir_rc_rx(B, _), nb_setval('$ir_rx_poison', yes), Q = bad.
 %% ... a store into `->' over a record in C says after its member's error that it is not assignable, where the value is refused by nothing (clang's

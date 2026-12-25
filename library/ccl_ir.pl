@@ -7389,6 +7389,7 @@ ir_call(id(N), Args, V, RT) :- ir_implicit_kind(N, lib(B)), !, ir_implicit_note(
 %% error had ended the unit's walk, and every word after it was lost
 ir_call(id(N), _, _, _) :- ccl_lang(c), ir_rc_on, ir_rc_inst_lost(N), !, ir_fail(undeclared_use('$rc')).   % an instance's function that a refused item left out says nothing, nor does the value that it would give (1.6.218)
 ir_call(id(N), Args, V, RT) :- ir_implicit_kind(N, fn), !, ir_implicit_note(N), ir_global_call(N, fn(base([], [int]), [], true), Args, V, RT).
+ir_call(id(N), _, _, _) :- ir_type_called(N), !, ir_fail(type_name_value(N)).   % C++'s functional cast in C, `size_t(n)' (1.6.214): it was a call of an undeclared function
 ir_call(id(N), _, _, _) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), !,   % a call of a name that nothing declares, in clang's words (1.1.2, ir_undeclared/1)
     ( sub_atom(N, 0, _, _, '__builtin_') -> ir_fail(unknown_builtin(N)) ; ccl_c_at_least(23), \+ dr_lib_fn(N, _, _) -> ir_fail(undeclared_use(N)) ; ir_fail(undeclared_call(N)) ).   % a builtin's name that clang does not know, its own words (1.6.96)   % a library function's at C23 too, as clang 23 says it (1.6.73, dr_lib_fn/3)
 %% THE OBJECT OF A VIRTUAL CALL IS EVALUATED ONCE ([expr.call]/7, [expr.ref]/1; 1.6.214): its pointer stands twice in the call that the desugaring writes, for the table and
@@ -7424,9 +7425,10 @@ ir_ovl_why(_, Ps, _, Args, X) :- nth1(I, Ps, P), nth1(I, Args, A), ccl_type_of(A
 ir_ovl_why(_, _, _, _, 'candidate function not viable').
 %% ... a called name's kind, a library function's by its builtin or a name of C17's implicit `int N()', and its word, once (written
 %% once for the call and for a call whose arguments are refused, 1.6.196, ir_rc_rx/2)
-ir_implicit_kind(N, K) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_atomic_name(N), \+ ccl_enum_value(N, _), \+ sub_atom(N, 0, _, _, '__builtin_'),
+ir_implicit_kind(N, K) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ir_type_called(N), \+ ccl_atomic_name(N), \+ ccl_enum_value(N, _), \+ sub_atom(N, 0, _, _, '__builtin_'),
     (   catch(dr_lib_fn(N, _, _), _, fail) -> atom_concat('__builtin_', N, B), ( ccl_lib_builtin(B, _, _) -> true ; ccl_abs_builtin(B, _) ), K = lib(B)   % abs, labs and llabs by clang's own builtins (1.6.173, ccl_abs_builtin/2)
     ;   \+ ccl_c_at_least(23), K = fn ).
+ir_type_called(N) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), catch(ccl_typedef_of(N, _), _, fail), !.
 %% ... an arm of a conditional that calls one, cast to its int (1.6.196)
 ir_arm_implicit(X, X1, I) :- ( compound(X), X \= cast(_, _), catch(ccl_type_of(X, unknown), _, fail), ck_sub_term(Y, X), compound(Y), Y = call(id(N), _), ir_implicit_kind(N, fn) -> X1 = cast(base([], [int]), X), I = yes ; X1 = X, I = no ).
 ir_implicit_note(N) :- ir_rc_on, catch(ir_rc_poisoned(N), _, fail), !.   % a name that the read left out (1.6.196)
