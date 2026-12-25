@@ -2852,6 +2852,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   converts it (`ir_fail_on/2`), so that what stands around it is lowered and says its own; where another error of the
   statement ends its lowering the notes are dropped and the walk of the statement says each in its place
   (`ir_rc_undone/1`). C alone. (`group196/D` wholeerr.)
+- AN ERROR THAT CLANG MAKES OF A WARNING'S GROUP IS THE FLAGS' (1.6.214; clang's DefaultError warnings; `ir_soft/1`, `ir_soft_flag/2`, `dr_soft_state/4`), in C: under
+  `-Wno-int-conversion`, `-Wno-error=int-conversion`, `-Wno-everything` and `#pragma GCC diagnostic ignored "-Wint-conversion"`, the pragma's by the word's own place, the value is
+  converted as a cast converts it and the program is built, with the warning or with no word; each was refused, and so is most old C, whose builds give these flags. The groups are
+  int-conversion, incompatible-pointer-types, incompatible-function-pointer-types, return-mismatch (`return;` in a function of a value ends in `unreachable`), atomic-access,
+  implicit-function-declaration and implicit-int. The lowering keeps the word as `soft(Error, Note)`, one that is off too, so that no IR of such a build is kept for a build without
+  the flags (`dr_ir_warned/0`); the driver says it by the flag's state (`dr_ir_warnings_/3`, `'$dr_soft'`). A call before the declaration of its function, `int r = foo(3);` over a
+  later `int foo(int x)`, is C's implicit one (`ccl_use_soft/2`, `ccl_use_softs/2`), of a function of another result `$implicit`'s with clang's `conflicting types for 'foo'`; a
+  declaration of no type, `static s = 3;`, `main() { }`, `auto z = 5;`, is read again with the type int (`ccl_rc_item_stop/2`, `ccl_soft_group/4`), whose state is in the reads' key
+  (`ccl_config_key/1`). C23 has neither. `softerr1.c` to `softerr5.c`. AND EACH DECLARATION OF NO TYPE IN A BODY has its error where the first alone was said (`dr_implicit_int/4`,
+  `dr_c23_stop/4`), at C23 `a type specifier is required for all declarations`. `implint1.c`.
 - A TYPE'S NAME WHERE A VALUE STANDS, IN C (1.6.196): `return T;` of a typedef T that no object hides, a block's among
   them, is `unexpected type name 'T': expected expression`, and a statement that begins with one, `T = 5;`, `expected
   identifier or '('` (`ir_undeclared/1`, `ir_type_lead/1`), where each was an undeclared identifier. A call of a
@@ -4641,7 +4651,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (1.6.196: it was one on every machine, 16 bytes, its symbol `e` for `11max_align_t`, and an overload over both an
   `invalid redefinition`; `maxalign1.c`, `maxalign2.cpp`), `NULL` as `((void *)0)` in both languages (C++'s `NULL` reads
   as C's cast), `offsetof` over `__builtin_offsetof`;
-  at C23 `nullptr_t` and `unreachable()`. It CLEARS A REQUEST of one piece, glibc's `#define __need_size_t` before `#include
+  at C23 `nullptr_t` and `unreachable()`. IN C A HEADER OF THE LIBRARY THAT ASKS ONE PIECE GETS THAT PIECE (1.6.214), as clang's gives it: `<stdio.h>` and `<string.h>` declared
+  `wchar_t`, `ptrdiff_t`, `max_align_t` and `offsetof` with `size_t`, so that a program that names one with no header of it built and one that defines its own was refused; a request in
+  the program's own file still gets the whole header. `stddefneed1.c` to `stddefneed4.c`. It CLEARS A REQUEST of one piece, glibc's `#define __need_size_t` before `#include
   <stddef.h>` and the others clang's header names, on every inclusion, as clang's header clears it (0.179): left defined, it made
   every later inclusion one more request, which libc++ 18's `<stddef.h>` answers by `#include_next` alone -- so at C++23, whose
   headers include `<cstddef>` after a C header, `::nullptr_t` was never declared, `<cstddef>` stopped at its `#error` and a read
@@ -23993,6 +24005,26 @@ in the first topic (The ccllib gate).
   `alignof(void)` and `sizeof(int(int))` are `invalid application of 'sizeof' to an incomplete type 'void'` and `... to a function type` in C++ (`ccl_sized_void/2`;
   [expr.sizeof]/1), 1 to GNU's C. `voidsize1.cpp`. An element's address out of a file's array, `&a[-1]`, is `array index -1 is before the beginning of the
   array`, as a function's is (`ir_ginit_warns/1`; `fileidx1.c`).
+- A CONSTANT EXPRESSION'S FLOATING COMPARISON, IN C (1.6.214; clang's constant evaluator; `ccl_const_truth/2`, `ccl_const_fp/2`): `_Static_assert(FLT_EPSILON < 1e-5, "m")`, `enum { A = 1.5 > 1 };`,
+  `case 2.0 < 3:` and a bit-field's width were refused, `static assertion expression is not an integral constant expression`; `!`, `&&`, `||` and a conditional's condition take a floating
+  value too, and a string literal is true. A long double past a double's range is an infinity there. The conversion's word of a floating condition, `changes value from 1.5 to true`, is not
+  said in one. `fpconst1.c`, `fpconst2.c`. AND A CONSTANT OF ANOTHER TYPE IS NAMED BY IT (`ccl_nonint_text/2`; 6.6/6): an enumerator's, a case's and a width's pointer, string literal, array and
+  record are `integer constant expression must have integer type, not 'char[2]'`, and the enumeration stands after it (`ccl_rc_enum_said/1`). `enumtype1.c` to `enumtype3.c`. A void call in
+  static storage, `int x = f();`, is `initializing 'int' with an expression of incompatible type 'void'`, where it was no constant. `voidinit1.c`.
+- A SIZE THAT IS NONE (1.6.214): `sizeof(struct U)` and `_Alignof` over a record that nothing has completed there are `invalid application of 'sizeof' to an incomplete type 'struct U'` with
+  the note `forward declaration of 'struct U'` outside a function too, in C (`ccl_size_whole/2`; C17 6.5.3.4/1), an initializer's, an enumerator's and a static assertion's, which were `not lowered yet`
+  or no constant. `sizeinc1.c`, `sizeinc2.c`. A variable length array's size is no constant (`ccl_size_varies/1`; 6.5.3.4/2): it folded to 0, and `sizeof v / sizeof v[0]` said `division by zero is
+  undefined`. `vlasize1.c`.
+- AN _Atomic OBJECT (1.6.214; C17 6.2.5/27, 6.5.2.3/5): a pointer to it and one to its plain type are incompatible, `int *p = &a;` over `_Atomic int a;`, and compared they are distinct
+  (`ir_atomic_apart/2`); a member of an atomic record is `accessing a member of an atomic structure or union is undefined behavior [-Watomic-access]` (`ir_lval_/4`); GCC's `__atomic_` and `__sync_` builtins
+  take none, `address argument to atomic operation must be a pointer to integer, pointer or supported floating point type ('_Atomic(int) *' invalid)`, which C11's hand theirs on to
+  (`ir_atomic_misfit/4`, `'$ir_c11'`). Each built. `atomptr1.c`, `atombuiltin1.c`.
+- A FLEXIBLE ARRAY MEMBER GIVEN ITEMS (1.6.214; clang's CheckFlexibleArrayInit; `ir_fam_check/3`) is GNU's for an object of static storage alone: a local's, a compound literal's, a nested
+  record's and an array's element's are `initialization of flexible array member is not allowed` with the member's note. A local's items were written past the object. `faminit1.c`.
+- WHAT AN ASM STATEMENT MAY NOT HOLD (1.6.214; clang's Sema::ActOnGCCAsmStmt; `ir_asm_fault/6`): an output's constraint with no `=` or `+` or, on x86, of no letter of its, an output that is no lvalue, an
+  input tied to an output that is not there, a memory input that is no lvalue, an operand's name twice, the template's operand that is not there, a register that an operand and the
+  clobbers name -- each in clang's words, at the statement's line; each built, or ended in LLVM's words. A flag output, `=@ccl`, is LLVM's `{@ccl}`, which was refused (`ir_asm_letters/2`).
+  `asmfault1.c`, `asmkept1.c`.
 - **A SWITCH'S LABELS AND A LABEL TWICE** (1.6.77; C17 6.8.1/3, 6.8.4.2/3, [stmt.label]/1, [stmt.switch]/2-/3;
   `ck_form_errors/4`, `ck_jump_unmet/5`, `ck_switch_twice/2`, `ck_label_twice/3`, `ir_case_nonconst/3`), by the
   function's form before the check's walk, the first fault by its line: a `case` or a `default` with no switch around it
@@ -25956,6 +25988,16 @@ in the first topic (The ccllib gate).
   [-Wdeprecated-array-compare]`, a string literal and a reference to an array among them; and in C too, where each side is an array object's name -- in C++ a
   member of `this` as well, a reference none --, `array comparison always evaluates to false [-Wtautological-compare]`, `!=` true, an order `to a constant`. A
   template's instance says neither. `arrcmp1.c`, `arrcmp2.cpp`.
+- **THE MACROS THAT WRITE A WORD'S PLACE ARE NOTED** (1.6.214; clang's DiagnosticRenderer::emitMacroExpansions; `dr_text_mnotes/4`, called where an error and a warning are written):
+  `#define RET(x) return x` and `RET(q);` say the conversion's error with `note: expanded from macro 'RET'`, where most errors stood alone. The word's text gives its kind
+  (`dr_text_kind/2`) and the kind the token that it stands at (`dr_em_at/5`): the variable of an initializer, the `=` of an assignment (C++'s at the value), a returned value's first
+  token, `return` itself, an operator, a member's name, a cast's parenthesis, a called name, a subscript's bracket, a function's closing brace, `break`, the token that begins no
+  expression. The tokens of the statements at the line are read with the macros in place (`dr_xwindow/4`), and the notes are said where every token of the kind there has the
+  same ones: two of a kind on a line that differ say none. Clang leaves out the levels from the outermost argument that holds the word's place and its ranges, each ONE token, in one
+  run that no other macro breaks (`dr_em_keep/3`): `ID(p == l)` says none, `ID(p + 1 == l)` ID's; a word with a hint, `; dereference with *`, whose place is the file's or a body's first
+  token says every level (`dr_em_hinted/3`). A macro called whole in an argument is in place before the argument is, so its level is said first (`dr_em_sorted/4`). `macplace1.c` to
+  `macplace23.cpp`. AND A DEFINITION BEFORE IT THAT A MACRO WRITES, `FN(a)` twice, is looked for in the same tokens where the file's own do not show it (`dr_en_macros/3`): `previous
+  definition is here` was not said. `macdef1.c` to `macdef3.c`.
 - ... THE INDIRECTION OF A POINTER TO VOID (1.6.214; clang's CheckIndirectionOperand; `ir_void_deref/1`): `*p` that no `&` takes back is C's `ISO C does not
   allow indirection on operand of type 'void *' [-Wvoid-ptr-dereference]`, by the type as written, none in an operand that is not evaluated, and
   C++'s error `indirection not permitted on operand of type 'void *'`, which was taken. AND `bzero(p, 0)` is `'size' argument to bzero is '0'
@@ -32112,7 +32154,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   plain pointer that a function returns by value stays new memory to the safe part. (1.6.214)
 - WHAT THE ATTRIBUTES' AND THE CLASSES' ROUND OF 1.6.214 LEAVES: `-Watomic-alignment`; `(unnamed struct at F:L:C)` in the words of a C++ `offsetof`, and an unnamed enumeration's column
   where two stand on a line; the words of `explicit(bool)` and of `using [[...]] A = int` below their level, and of `lifetimebound`, `musttail` and `abi_tag` at a wrong subject;
-  `__builtin_setjmp` and `__builtin_longjmp`; `counted_by` over a name that nothing declares; `artificial` on a function that is not inline; <stddef.h>'s `__need_X` pieces; clang++'s
+  `__builtin_setjmp` and `__builtin_longjmp`; `counted_by` over a name that nothing declares; `artificial` on a function that is not inline; clang++'s
   `-Wdangling` of `char *p = (char[]){"x"};`; a private base's injected name in a class derived further, `'B' is a private member of 'B'`; a class's name in clang++'s words for a function of a
   namespace that has the class's bare name; an error of a member's type found where the class is registered, which names no line; two errors of one statement of C++;
   an array of a class with an `own` member whose element a call makes (`no owner behind: 'arr[]'`); the conversion's warning beside a narrowing's error at file scope; a range-for

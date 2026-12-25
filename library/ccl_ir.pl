@@ -10059,6 +10059,7 @@ ir_asm_clobbers_([], []).
 ir_asm_clobbers_([C|Cs], [K|Ks]) :- ir_asm_clobber(C, N), atomic_list_concat(['~{', N, '}'], K), ir_asm_clobbers_(Cs, Ks).
 ir_asm_implicit(['~{dirflag}', '~{fpsr}', '~{flags}']) :- ir_arch(sysv), !.
 ir_asm_implicit([]).
+ir_asm_letters([0'@|Cs], A) :- !, append([0'{, 0'@|Cs], [0'}], Ds), atom_codes(A, Ds).   % x86's and aarch64's flag output, `=@ccl' (1.6.214): the letters went to LLVM one by one, which refused them
 ir_asm_letters(Cs, A) :- findall(P, ( member(C, Cs), ir_asm_letter(C, P) ), Ps), atomic_list_concat(Ps, A).
 ir_asm_letter(0'g, imr) :- !.
 ir_asm_letter(C, P) :- ir_arch(sysv), ir_asm_x86_reg(C, P), !.
