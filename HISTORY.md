@@ -536,6 +536,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.217 | a stage of the whole Not done list (area E), saved while the work goes on, each change named in its entry | area E's 476 lists' lines held to clang 23, all right but one line of two calls that nothing defines, now asked for its words alone, and 250 old fixtures of a sample, none worse; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.218 | a stage of the whole Not done list (areas A, B, C, D, E, F, G, H, I, J, K, P), saved while the work goes on, each change named in its entry | the lists of areas A to P over the head 08627dcb, each line that differed there mended and asked again; area R's list of 403 lines over the head before the last change, one line apart, which that change mends; the compile gate over an earlier head, GREEN, 746 checks; the 1,131 C++ programs of test/cpp/run over 85d889e6, two of them apart by the probe's own way to read an exit; the lists were not all asked again over this version; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.219 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | the eight programs that the lists of areas A to K and R over 1.6.218 had wrong, each right again over cocolog 5.4.0; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.220 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | item A61's reductions and eight programs of their forms, each clang 23's words; a sample of 70 C lines of the lists; area R's list of 406 lines over 1.6.219 and cocolog 5.4.0, all right; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -45213,3 +45214,19 @@ first, whichever stage brought it to main. This stage holds what area gave:
 What was seen of it: the eight programs that the lists of areas A to K and R over 1.6.218 had wrong, each right again
 over cocolog 5.4.0. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once,
 over the finished list.
+
+## 1.6.220 — the Not done list, a stage
+
+**1.6.220: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. the escapes of a text that # made, an odd backslash at its end, a universal character name of too few digits, a
+   character after a backslash that does not print
+
+What was seen of it: item A61's reductions and eight programs of their forms, each clang 23's words; a sample of 70 C
+lines of the lists; area R's list of 406 lines over 1.6.219 and cocolog 5.4.0, all right. No gate, no broken copy and no
+chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
