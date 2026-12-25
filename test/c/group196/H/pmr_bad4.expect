@@ -1,0 +1,1 @@
+pmr_bad4.cpp:4: error: a borrow consumed: 'p' in call(id('memory_resource.deallocate.void_p.size_t.size_t'),[id(p),bin(*,int(4),sizeof_type(base([],[int]))),alignof_type(base([],[int]))]) (function give)

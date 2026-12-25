@@ -1,0 +1,1 @@
+whole_bad6.c:7: error: use after move of 'h->a' in call(id(free),[arrow(id(h),a)]) (function main)
