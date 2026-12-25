@@ -2697,7 +2697,7 @@ dr_abs_line(P, X, L) :- pp_read_text(P, Cs), split_string(Cs, "\n", "", Ls), nth
 %% until an item declares one or an #include brings it. The name is `N-@late' then in the items before, which nothing declares, and `N' again in each word (ccl_name_shown/2)
 ccl_late_guess(Env, N) :- ( ccl_known_typedef(Env, N) -> true ; nb_current('$ccl_lib_unit', yes) -> true ; \+ atom(N) -> true ; nb_current('$ccl_guess', Gs), \+ memberchk(N, Gs) -> nb_setval('$ccl_guess', [N|Gs]) ; true ).
 %% ... and a name that stands for a value, `sizeof(A)' and `A + 1', is such a one too (ccl_uses_keep/0); a call's in C declares a function
-ccl_late_use(Us) :- ( nb_current('$ccl_guess', _) -> forall(( member(use(K, N, _), Us), ( K == value -> true ; K == call, ccl_lang(cpp) ) ), ccl_late_guess(genv, N)) ; true ).
+ccl_late_use(Us) :- ( nb_current('$ccl_guess', _) -> forall(( member(use(K, N, _), Us), memberchk(K, [value, call]) ), ccl_late_guess(genv, N)) ; true ).
 ccl_late_open(_, Ns) :- nb_current('$ccl_guess', Gs), nb_current('$ccl_pend', Ps0), ( Gs == [], Ps0 == [] ; nb_current('$ccl_lib_unit', yes) ), !, Ns = [].
 ccl_late_open(I, Ns) :- nb_getval('$ccl_guess', Gs), nb_getval('$ccl_pend', Ps0), nb_setval('$ccl_guess', []), append(Gs, Ps0, Ns1), sort(Ns1, Ns2), ( Ns2 == [] -> Is = [] ; ccl_late_named(I, Is) ), include(ccl_late_in(Is, I), Ns2, Ns),
     append(Ns, Ps0, Ps1), sort(Ps1, Ps2), partition(ccl_late_declares(I), Ps2, Ls, Ps), nb_setval('$ccl_pend', Ps), ( Ls == [] -> true ; nb_getval('$ccl_late', Ls0), append(Ls, Ls0, Ls1), nb_setval('$ccl_late', Ls1) ).

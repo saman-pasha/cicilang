@@ -6265,7 +6265,6 @@ ccl_asm_string(Sym) --> ccl_asm_text(Cs), ccl_peek(p, ')'), { atom_codes(Sym, Cs
 %% ... THE PROGRAM'S OWN IN CLANG'S WORDS (1.6.218; clang's ParseSimpleAsm): an empty one, a wide or a Unicode one, what is no string and what stands after it, `asm("" G ".x")' over a
 %% G that nothing defines, were each taken with no word, the label dropped
 ccl_asm_label_of(S0, S) :- nb_getval('$ccl_file', F),
-    \+ ( ccl_in_block, ccl_asm_stmt_ahead(S0) ),
     (   S0 = [tok(p, '(', LO)|S1] -> true ; S0 = [tok(_, _, LN)|_], ccl_refuse_at(F, LN, ['expected \'(\' after \'asm\'']) ),
     (   S1 = [tok(str, _, L)|_], ccl_asm_text(Cs, S1, S2)
     ->  ( Cs == [] -> ccl_refuse_on(F, L, ['cannot use an empty string literal in \'asm\'']) ; true ),
@@ -6273,16 +6272,17 @@ ccl_asm_label_of(S0, S) :- nb_getval('$ccl_file', F),
         ;   S2 = [tok(_, _, L2)|_], ccl_refuse_noted_on(F, L2, ['expected \')\''], [n(F, LO, ['to match this \'(\''])]), ccl_asm_label_skip(S2, S) )
     ;   S1 = [tok(K, _, L)|_], ccl_asm_str_word(K, 'expected string literal in \'asm\'', W),
         ccl_refuse_on(F, L, [W]), ccl_asm_label_skip(S1, S) ).
-%% ... a block's asm statement, by its qualifier or its operands, is no label: its words are the walk's (1.6.218)
-ccl_asm_stmt_ahead([tok(_, W, _)|_]) :- memberchk(W, [volatile, '__volatile__', '__volatile', goto, inline, '__inline__', '__inline']), !.
-ccl_asm_stmt_ahead([tok(p, '(', _)|S1]) :- ccl_asm_text(_, S1, [tok(p, C, _)|_]), memberchk(C, [':', '::']).
 %% ... a token's word where a string must stand
 ccl_asm_str_word(K, W0, W) :- ( K == wstr -> W = 'cannot use wide string literal in \'asm\'' ; memberchk(K, [u8str, u16str, u32str]) -> W = 'cannot use unicode string literal in \'asm\'' ; W = W0 ).
 %% AN ASM STATEMENT'S FAULT (1.6.218; clang's ParseAsmStatement): `asm int x;' in a C function was built with no word, `asm(3);' a call of an undeclared `asm' too, and a fault among the
 %% operands, `asm("nop" : "=r" x);', was `could not read this item' and took the function's other errors. Each has its word at its token, and the statement ends at its `)', or before the next `;'
 ccl_asm_stmt_fault(empty, S0, S) :- ccl_asm_word(S0, S1), ccl_rc_on, ccl_asm_quals(Qs, S1, S2), S2 = [tok(_, _, L)|_], ( memberchk(goto, Qs) -> M = 4 ; M = 3 ),
-    ( S2 = [tok(p, '(', _)|S3] -> ccl_asm_fault(S3, M, S4) ; ccl_asm_say(L, 'expected \'volatile\', \'inline\', \'goto\', or \'(\''), S4 = S2 ), ccl_asm_label_skip(S4, S5), ( S5 = [tok(p, ';', _)|S] -> true ; S = S5 ).
-ccl_asm_say(L, W) :- nb_getval('$ccl_file', F), ccl_refuse_on(F, L, [W]).
+    (   S2 = [tok(p, '(', _)|S3] -> ( ccl_asm_fault(S3, M, S4) -> ccl_asm_label_skip(S4, S5) ; ccl_asm_label_skip(S3, S6), \+ S6 = [tok(p, ';', _)|_], ccl_asm_last(S0, S6, Lz), ccl_asm_say(Lz, 'expected \';\' after asm statement'), ccl_sub_decl_skip(0, S6, S5) )
+    ;   ccl_asm_say(L, 'expected \'volatile\', \'inline\', \'goto\', or \'(\''), ccl_asm_label_skip(S2, S5) ),
+    ( S5 = [tok(p, ';', _)|S] -> true ; S = S5 ).
+%% ... the line of the last token before S
+ccl_asm_last(S0, S, L) :- ( append(Us, S, S0), last(Us, tok(_, _, L)) -> true ; S0 = [tok(_, _, L)|_] ).
+ccl_asm_say(L, W) :- nb_getval('$ccl_file', F), ccl_refuse_on(F, L, [W], eq(asm)).   % (no cause of a later stop of its function, ccl_rc_softs/2)
 ccl_asm_fault(S0, M, S) :- ( ccl_asm_text(_, S0, S1) -> ccl_asm_fault_next(S1, 0-M, S) ; ccl_asm_no_text(S0), S = S0 ).
 ccl_asm_no_text([tok(K, _, L)|_]) :- ( ccl_lang(cpp) -> W0 = 'expected string literal or parenthesized constant expression in \'asm\'' ; W0 = 'expected string literal in \'asm\'' ), ccl_asm_str_word(K, W0, W), ccl_asm_say(L, W).
 %% ... the sections after K of them, M at most: the outputs and the inputs, the clobbers and a goto's labels; a statement with none of these faults is left to the walk
@@ -6299,8 +6299,8 @@ ccl_asm_fault_part(KM, S0, S) :- ( S0 = [tok(p, '[', _), _, _|S1] -> true ; S1 =
     ;   ccl_asm_text(_, S1, S2), ( S2 = [tok(p, '(', _)|S3] -> ccl_expr(_, S3, [tok(p, ')', _)|S4]), ( S4 = [tok(p, ',', _)|S5] -> ccl_asm_fault_part(KM, S5, S) ; ccl_asm_fault_next(S4, KM, S) ) ; S2 = [tok(_, _, L)|_], ccl_asm_say(L, 'expected \'(\' after \'asm operand\''), S = S2 ) ).
 %% ... AND A FILE'S (clang's ParseAsmStatement's other half): a qualifier means nothing there, and its `;' is asked at its last token's line
 ccl_asm_file_fault(S0, S) :- S0 = [tok(_, _, L)|_], ( ccl_asm_qual(Q, S0, S1) -> atomic_list_concat(['meaningless \'', Q, '\' on asm outside function'], W), ccl_asm_say(L, W) ; S1 = S0 ), S1 = [tok(_, _, L1)|_],
-    ( S1 = [tok(p, '(', _)|S3], ccl_asm_text(_, S3, [tok(p, ')', _)|S2]) -> true ; S1 = [tok(p, '(', _)|_] -> ccl_asm_label_of(S1, S2), nb_setval('$ccl_asm', none) ; ccl_asm_say(L1, 'expected \'(\' after \'asm\''), S2 = S1 ),
-    ( S2 = [tok(p, ';', _)|S] -> true ; S = S2, ( S0 == S -> Lz = L ; append(Us, S, S0), last(Us, tok(_, _, Lz)) ), ccl_asm_say(Lz, 'expected \';\' after top-level asm block') ).
+    ( S1 = [tok(p, '(', _)|S3], ccl_asm_text(_, S3, [tok(p, ')', _)|S2]) -> true ; S1 = [tok(p, '(', _)|S3], \+ ccl_asm_text(_, S3, _) -> ccl_asm_no_text(S3), ccl_asm_label_skip(S3, S2) ; S1 = [tok(p, '(', _)|_] -> ccl_asm_label_of(S1, S2), nb_setval('$ccl_asm', none) ; ccl_asm_say(L1, 'expected \'(\' after \'asm\''), S2 = S1 ),
+    ( S2 = [tok(p, ';', _)|S] -> true ; S = S2, ccl_asm_last(S0, S, Lz), ccl_asm_say(Lz, 'expected \';\' after top-level asm block') ).
 ccl_asm_label_skip([], []).
 ccl_asm_label_skip([T|Ts], S) :- ( T = tok(p, ')', _) -> S = Ts ; T = tok(p, ';', _) -> S = [T|Ts] ; T = tok(p, '(', _) -> ccl_asm_label_skip(Ts, S1), ccl_asm_label_skip(S1, S) ; ccl_asm_label_skip(Ts, S) ).
 ccl_skip_attr --> ccl_p(']'), ccl_p(']'), !.

@@ -2172,8 +2172,6 @@ dr_syn_walk([tok(p, '*', _), tok(p, ';', L)|_], s(tok(id, W, _), _, _), _, _, _,
 %% ... in C a `*' before a `)' after an object that the item declares, `sizeof(y *)', `(y *)0' (1.6.214): the name was taken for a type's
 dr_syn_walk([tok(p, '*', _), tok(p, ')', L)|_], s(tok(id, N, _), _, _), St, _, _, L, ['expected expression']) :- \+ ccl_lang(cpp), memberchk(b, St), dr_syn_hidden(N), !.
 dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], s(Prev, _, _), _, _, _, L, ['expected expression']) :- memberchk(Op, ['*', '&', '!', '~']), memberchk(C, [';', '}']), \+ Prev = tok(_, operator, _), !.   % a unary operator, or a `*' or `&' that a declarator's type takes not, before a `;' or a `}' (1.6.87): `r = r *;'
-%% ... an asm statement and no `;' (1.6.218): `asm("nop") }' was `expected ')'' of its operands, or nothing
-dr_syn_walk([V, T|_], P, St, [tok(id, A, _)|_], _, L, ['expected '';'' after asm statement']) :- V = tok(p, ')', L), T \= tok(p, ';', _), St = [p(_), B|_], memberchk(B, [b, do]), ( memberchk(A, ['__asm__', '__asm']) -> true ; A == asm, ccl_asm_keyword ), !.
 dr_syn_walk([tok(kw, return, _), P1, tok(K2, V2, L)|_], _, _, _, _, L, ['expected '';'' after return statement']) :- dr_syn_value(P1), dr_syn_value(tok(K2, V2, L)), !.
 %% A JUMP WITH NO `;' (1.6.196; clang's ExpectAndConsumeSemi): `default: break }', `continue }' and `goto end' before the next statement are `expected ';'
 %% after break statement', `... continue statement' and `... goto statement' at the word's line; each was `could not read this item'
