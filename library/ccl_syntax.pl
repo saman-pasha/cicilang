@@ -8324,7 +8324,10 @@ ccl_init_bound([item(Ds, _)|Is], P0, K0, K) :-
 %% declaration precedes (ccl_use_known/1); the class's names stand while it is read, as while a member function's body is
 ccl_var_init_in(N, T0, Init) --> { N = scoped(_, _), ccl_cls_enter_fn(N, O), O \== keep }, !, ( ccl_var_init_fn(T0, Init) -> { ccl_cls_leave(O) } ; { ccl_cls_leave(O), fail } ).
 ccl_var_init_in(N, T0, Init) --> ccl_cpp, ccl_peek(p, '{'), { ccl_prog_text, atom(N), ccl_auto_written(T0, S) }, ccl_line(L), ccl_initializer(init(Items)), { ccl_auto_braced_fault(Items, N, S, W) }, !, { ccl_here(F, _), ccl_refuse_on(F, L, W), ccl_auto_no_value(L, Init) }.
+ccl_var_init_in(N, _, Init) --> ccl_here_toks(S), { S = [tok(p, O, _)|_], ccl_eq_typo(O), ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes) }, ccl_line(L), ccl_p(O), !,
+    { ccl_here(F, _), ccl_refuse_on(F, L, ['invalid ''', O, ''' at end of declaration; did you mean ''=''?'], eq(N)) }, ccl_brinit_note(eq), ccl_initializer(Init).   % an operator written for the `=' (1.6.214; clang's isTokenEqualOrEqualTypo), in C
 ccl_var_init_in(_, T0, Init) --> ccl_var_init_fn(T0, Init), ccl_init_no_attr(Init).
+ccl_eq_typo(O) :- memberchk(O, ['==', '!=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<=', '>=', '<<=', '>>=']).
 %% ... AN `auto' OF A BRACED LIST WITH NO `=' HAS ONE ITEM, WHICH IS NO LIST ([dcl.type.auto.deduct]/4; 1.6.214): `auto y{1, 2};' and `auto x{{1, 2}};' were an initializer_list, with no word
 ccl_auto_braced_fault([], N, S, ['initializer for variable \'', N, '\' with type \'', S, '\' is empty']).
 ccl_auto_braced_fault([_, _|_], N, S, ['initializer for variable \'', N, '\' with type \'', S, '\' contains multiple expressions']).

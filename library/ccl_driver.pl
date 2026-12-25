@@ -2013,8 +2013,8 @@ dr_syn_walk([V, T|R], s(P, K1, X1), St, H, _, L, [W]) :- H \== [], V = tok(K0, W
 dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], _, _, _, _, L, ['expected expression']) :- dr_syn_binop(Op), \+ ( Op == '<', C == '>' ), \+ ( ccl_lang(cpp), memberchk(Op, ['&&', '...']), memberchk(C, ['>', '...', '=']) ), memberchk(C, ['<', '>', '==', '/', '%', '=', '<=', '>=', '!=', '||', '|', '^', '?', '->', '.', ':', '...']), !.
 dr_syn_walk([tok(p, ')', _), tok(p, ';', L)|_], _, _, _, _, L, ['expected expression']) :- dr_syn_cast_back, !.
 dr_syn_walk([V, T|_], P, St, H, _, L, [Wd]) :- V = tok(p, ')', _), dr_syn_stack(V, P, St, H, _, closed(K)), memberchk(K, [cond, for3]), ( T = tok(p, '}', L) -> Wd = 'expected statement' ; T = tok(kw, else, L), Wd = 'expected expression' ), !.
-dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- dr_syn_type_word(W), !.
-dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [b|_], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- dr_syn_type_word(W), !.
+dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- ccl_lang(cpp), dr_syn_type_word(W), !.
+dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [b|_], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- ccl_lang(cpp), dr_syn_type_word(W), !.
 dr_syn_walk([tok(kw, W, L)|_], _, [], [], _, L, ['expected identifier or ''(''']) :- memberchk(W, [return, if, while, for, do, switch, break, continue, goto, else, case, default]), !.
 dr_syn_walk([tok(p, ')', _), tok(kw, W, L)|_], _, [p(other)], H, _, L, ['expected function body after function declarator']) :- H \== [], memberchk(W, [return, if, while, for, do, switch, break, continue, goto]), !.
 dr_syn_walk([V, tok(kw, W, _)|_], P, St, H, _, L, ['expected '';'' at end of declaration']) :- V = tok(p, '}', L), St = [i(Hi)|_], dr_syn_stack(V, P, St, H, [b|_], _), dr_syn_decl_head(Hi), dr_syn_next_statement(V, tok(kw, W, L), Hi), !.

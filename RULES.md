@@ -25914,6 +25914,13 @@ in the first topic (The ccllib gate).
   `p->m[1] + 1` and `c ? p->a : 0` over a `const struct L *p`, and the same of a const object, a const typedef's and a static table's, are `initializing 'int *' with an expression of type 'const int *' discards qualifiers
   [-Wincompatible-pointer-types-discards-qualifiers]` at each site: the type of such a place has the qualifiers only as its member declares them, and each was built with no word. An array's qualifiers are its element's
   (`ir_elem_quals/2`), and a place read at a site is named by its own, `from 'char *const'`, `incompatible type 'const struct U'` (`ir_site_aka/3`), where an operand's word leaves them out. `partquals1.c` to `partquals4.c`.
+  AND AS AN OPERAND THAT IS REFUSED (1.6.214; clang's InvalidOperands names the operands as they stood before their conversions; `ir_rc_operand/2`, `ir_rc_pair/4`): `2.0 * s->r` over a `const struct s *s` is `invalid operands to
+  binary expression ('double' and 'double *const')`, a member of a member, an array's element, a volatile object's and a typedef'd member's alike. `heldquals1.c`, `heldquals2.c`.
+- AN OPERATOR WRITTEN FOR A DECLARATION'S `=` (1.6.214; clang's Parser::isTokenEqualOrEqualTypo; `ccl_var_init_in//3`, `ccl_eq_typo/1`): `int x == 3;`, `char *s != "a"` and the other assignment and comparison operators are `invalid '==' at end
+  of declaration; did you mean '='?`, and the declaration is read as with the `=`, at file scope, in a block, a `for` and a static. The first of an item stopped the read and the others had no word. A stop of the same declaration has its words too
+  (`ccl_rc_softs/2`). In C; C++'s first one alone is said, by the walk of the stop (`dr_syn_walk/7`). `eqtypo1.c`, `eqtypo2.c`.
+- THE ADDRESS OF THE FUNCTION'S OWN FRAME RETURNED AS ANOTHER TYPE (1.6.214; clang's -Wreturn-stack-address; `ir_ret_stack/2`): `return &k;` of a function whose result is an integer, `return buf;`, `&v.b[1]`, `m[1]`, `b + k`, through a cast, a
+  conditional and a comma, has after the conversion's error `address of stack memory associated with parameter 'k' returned`, a static's and a pointer's none. One of the result's own type is the safe part's `a borrow leaves the function`. `retstack1.c`.
 - ... TWO POINTERS' DIFFERENCE IS NO PART (1.6.218; `ir_part_type/2`): `return b->at - a->at;` over two `const struct s *` was refused,
   `incompatible pointer to integer conversion`, a valid program. `ptrdiffconst.c`. (1.6.218)
 - WHAT A DECLARATION THAT WAS REFUSED LEAVES (1.6.214): a function whose result is of an incomplete type has its body read, each returned value asked against it, `returning 'int' from a function with incompatible result
@@ -27043,7 +27050,8 @@ in the first topic (The ccllib gate).
   says the value thrown away, then CheckCompletedExpr's conversions and comparisons, then the sequence check;
   `ir_unused_dead/1`, `ir_warn_stage/1`, `ir_ca_warn/1`, `ir_stmt_/1`'s first clause): `(3 ? k : *p);`, `(f(i), (2 ? j :
   2));` and `((2 ? k : 0), ++i);` say none, the named arm behind a condition that is never zero -- a constant in C and
-  C++, what the CFG knows in C --, where `(0 ? k : *p);` says its word; each was said. A full expression's conversion
+  C++, what the CFG knows in C --, where `(0 ? k : *p);` says its word; each was said. An address's truth value is one of a full
+  expression's words (1.6.214): `g(!arr, 3);` has its two errors first (`ptrboolerr1.c`). A full expression's conversion
   and comparison words come after its thrown-away value's, `(2 >= (a || b));` and `(c = 300, a);`, where the root's
   order put them before the statement's value was asked; a comma's word comes after its left operand's own, `(a << 33, u
   > 500);` the shift's first, and at the line where the comma's expression began (`ir_dep_at/2` around
@@ -28262,7 +28270,7 @@ in the first topic (The ccllib gate).
   `'$gnu_folds'`, said before its line's words, by the names' places among the statement's tokens (`dr_fold_after/2`,
   `'$dr_dep_pos'`), and none in a deprecated function (`ir_dep_fn_line/1`). A TYPE OF NO NAME (`ccl_dep_split_c/2`,
   `ccl_anon_enum_deps/4`, `ir_dep_shown/2`): the attribute is the type's, `'struct (unnamed at F:L:C)' is deprecated` at the
-  declaration, by its typedef's name where one names it, and an unnamed enumeration's enumerators are deprecated; it was the
+  declaration, by its typedef's name where one names it, whose tag in the tree is the typedef's (1.6.214, `ir_tag_unnamed/1`; the same of `[[nodiscard]]`), and an unnamed enumeration's enumerators are deprecated; it was the
   declarator's, whose every use said its word. A TYPEDEF OF A DEPRECATED TAG, through any typedef of it, is deprecated
   (`ir_dep_td_tag/5`). AN ITEM THAT ELIDES A BRACE (`ir_dep_take/6`, `ir_dep_after/7`; C17 6.7.9/20): the places after it are followed, an
   array's elements and a designator of several steps too, and a compound literal's item and a later declarator's stand at their own

@@ -3143,8 +3143,23 @@ ir_fail_on(What, E) :-
     (   ccl_lang(c), nb_current('$ir_rec', yes), ir_rc_poisoned_in(E), \+ ( E = id(_), catch(( ccl_type_of(E, FT), ccl_resolve_type(FT, fn(_, _, _)) ), _, fail) ) -> true   % a name whose own declaration was refused says nothing more (1.6.214)
     ;   ccl_lang(c), nb_current('$ir_rec', yes) -> nb_setval('$ir_fail_note', none), ir_where(W),
         ( nb_current('$ir_to', to(L)), catch(ir_rc_text(assign('=', L, E), What, What0), _, fail) -> What1 = What0 ; What1 = What ), ir_rc_note(error(not_lowered(What1), W)),
-        ( nb_current('$ir_abs_of', As), select(F-A, As, As1), A == E, ir_rc_abs_word(F, E, What, M) -> nb_setval('$ir_abs_of', As1), ir_warn(tokw(M, ' [-Wabsolute-value]')) ; true )
+        ( nb_current('$ir_abs_of', As), select(F-A, As, As1), A == E, ir_rc_abs_word(F, E, What, M) -> nb_setval('$ir_abs_of', As1), ir_warn(tokw(M, ' [-Wabsolute-value]')) ; true ), ( arg(_, What, S), S == returning, ir_ret_stack(E, N) -> ir_ret_stack_say(N) ; true )
     ;   ir_fail(What) ).
+%% ... a returned value of another type that is an address in the function's own frame has clang's warning after its error (1.6.214; clang's -Wreturn-stack-address): `return &k;' of a function whose
+%% result is an integer. One of the result's type is the safe part's error
+ir_ret_stack(E, _) :- \+ compound(E), !, fail.
+ir_ret_stack(addr(X), N) :- !, ir_ret_frame(X, N).
+ir_ret_stack(cast(_, X), N) :- !, ir_ret_stack(X, N).
+ir_ret_stack(bin(Op, A, B), N) :- memberchk(Op, ['+', '-']), !, ( ir_ret_stack(A, N) -> true ; Op == '+', ir_ret_stack(B, N) ).
+ir_ret_stack(cond(_, A, B), N) :- !, ( ir_ret_stack(A, N) -> true ; ir_ret_stack(B, N) ).
+ir_ret_stack(comma(_, B), N) :- !, ir_ret_stack(B, N).
+ir_ret_stack(E, N) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), ir_ret_frame(E, N).
+ir_ret_frame(id(N), N) :- !, atom(N), ir_local_loc(N, loc(A, _)), atom(A), \+ sub_atom(A, 0, 1, _, '@').
+ir_ret_frame(member(X, _), N) :- !, ir_ret_frame(X, N).
+ir_ret_frame(index(X, _), N) :- !, ir_ret_stack(X, N).
+ir_ret_frame(deref(X), N) :- ir_ret_stack(X, N).
+ir_ret_stack_say(N) :- ( nb_getval('$ir_fn', F), atom(F), ccl_gdeclared(F, FT), ccl_resolve_type(FT, fn(_, Ps, _)), memberchk(param(_, N), Ps) -> K = parameter ; K = 'local variable' ),
+    atomic_list_concat(['address of stack memory associated with ', K, ' \'', N, '\' returned'], M), ir_warn(say(M, ' [-Wreturn-stack-address]', [])).
 %% ... an assignment's place by its own typedef, `assigning to 'np' (aka 'struct node *')': such an error is noted here, and no walk of the
 %% refused statement gives it the place's name (1.6.196); in the build that goes on alone
 ir_int_ptr_check_to(L, E, ET, T0) :- ( catch(( ccl_type_of(L, T9), T9 \== unknown, ir_has_typedef(T9), ccl_type_canon(T9, K9), ccl_type_canon(T0, K9) ), _, fail) -> T = T9 ; T = T0 ),   % the place's type by its own name, `i = 1.5' of a size_t (1.6.214)
@@ -8524,7 +8539,9 @@ ir_nd_temp(compound_lit(T, init(Is)), W) :- ir_type_nodiscard(T, ty(Nm, A)), ( I
 ir_type_nodiscard(R, ty(Nm, A)) :- ccl_lang(cpp), \+ R = ref(_, _), \+ R = rref(_, _), member(A, [nodiscard(_), wur, wur(_)]), ir_cpp_attr(R, tag, A, C), !, ir_nd_class_name(C, Nm).   % C++'s class by its registration (1.6.196)
 ir_type_nodiscard(R, ty(Tag, A)) :- ir_tag_of(R, 40, Tag), Tag \== anon, ir_dep_table(Ds), memberchk('$dn'(Tag)-A, Ds), !.
 ir_type_nodiscard(base(_, [typedef(N)]), W) :- atom(N), ccl_typedef_of(N, T),
-    ( ccl_gattr_of(T, fattr(A)), ir_nodiscard_kind(A), ( A = nodiscard(_) -> ir_tag_of(T, 1, anon) ; true ) -> W = ty(N, A) ; ir_type_nodiscard(T, W) ).
+    ( ccl_gattr_of(T, fattr(A)), ir_nodiscard_kind(A), ( A = nodiscard(_) -> ir_tag_of(T, 1, Tg), ir_tag_unnamed(Tg) ; true ) -> W = ty(N, A) ; ir_type_nodiscard(T, W) ).
+%% ... a record that the program gives no tag, one that its typedef names in the tree too (1.6.214, ccl_td_c_tag/4)
+ir_tag_unnamed(T) :- ( T == anon -> true ; ccl_lang(c), ( ccl_td_tag(T, _) -> true ; ccl_td_c_named(T, '$tp', _) ) ).
 %% ... its own name past its scopes, an instance's with its arguments
 ir_nd_class_name(C, Nm) :- ( catch(ir_type_text(base([], [typedef(C)]), T), _, fail), atom(T) -> true ; T = C ), atom_codes(T, Cs), ir_shown_last(Cs, 0, [], Ws), atom_codes(Nm, Ws).
 %% an attribute of a C++ class, by its registration or, of a plain struct, by its markers
@@ -9910,7 +9927,7 @@ ir_ca_split([], [], []).
 ir_ca_split([W|Ws], N, C) :- ( ir_ca_warn(W) -> C = [W|C1], N = N1 ; N = [W|N1], C = C1 ), ir_ca_split(Ws, N1, C1).
 ir_ca_warn(w(noted(W, _), P, L)) :- !, ir_ca_warn(w(W, P, L)).
 ir_ca_warn(w(mb(_, W), P, L)) :- !, ir_ca_warn(w(W, P, L)).   % C's truth value beside 0 or 1, with its token (1.6.168)
-ir_ca_warn(w(W, _, _)) :- functor(W, F, _), memberchk(F, [null_conv, range_cmp, bool_cmp, const_conv, enum_conv, int_fp_conv, lit_conv, lit_range, bitfield_trunc, bitfield_one]).
+ir_ca_warn(w(W, _, _)) :- functor(W, F, _), memberchk(F, [null_conv, range_cmp, bool_cmp, const_conv, enum_conv, int_fp_conv, lit_conv, lit_range, bitfield_trunc, bitfield_one, ptr_bool]).   % ... an address as a truth value's too (1.6.214): `g(!arr, 3);' has its errors first
 ir_string_cut(S, S0, S1) :- length(S, L), length(S0, L0), L0 < L, !, S1 = S0.   % the characters that the bound held, where C's warning dropped the rest
 ir_string_cut(S, _, S).
 %% AN ARRAY'S DESIGNATOR NAMES ONE OF ITS ELEMENTS (C17 6.7.9/6, a constraint; 0.302): `[K]' is an integer constant expression,
@@ -11253,7 +11270,7 @@ ir_dep_param_list([P|Ps]) :- !, ( ( P = param(PT, _) ; P = param(PT, _, _) ), no
 ir_dep_param_list(_).
 ir_dep_type(T) :- ir_dep_params(T), ( ir_type_base(T, B) -> ir_dep_base(B, typedefs), ir_dep_base(B, tags) ; true ).
 ir_type_base(T, B) :- nonvar(T), ( T = base(_, _) -> B = T ; T = ptr(_, T1) -> ir_type_base(T1, B) ; T = arr(_, T1) -> ir_type_base(T1, B) ; T = fn(R, _, _), ir_type_base(R, B) ).
-ir_dep_base(base(Q, Ss), What) :- is_list(Ss), !, ( What == defined -> ( is_list(Q), member(gattr(tagdep(Tag, L, M)), Q), member(S, Ss), compound(S), S =.. [_, Tag0, Ms], ( Tag0 == Tag ; Tag0 == anon, Tag = anon(_, _) ), is_list(Ms) -> ir_dep_shown(Tag, Nm), ir_warn(deprecated(Nm, M, at(L, Nm, tag))) ; true ) ; ir_dep_specs(Ss, What) ).
+ir_dep_base(base(Q, Ss), What) :- is_list(Ss), !, ( What == defined -> ( is_list(Q), member(gattr(tagdep(Tag, L, M)), Q), member(S, Ss), compound(S), S =.. [_, Tag0, Ms], ( Tag0 == Tag ; Tag = anon(_, _), ir_tag_unnamed(Tag0) ), is_list(Ms) -> ir_dep_shown(Tag, Nm), ir_warn(deprecated(Nm, M, at(L, Nm, tag))) ; true ) ; ir_dep_specs(Ss, What) ).
 ir_dep_base(_, _).
 ir_dep_specs([], _).
 ir_dep_specs([S|Ss], What) :- ir_dep_spec(S, What), ir_dep_specs(Ss, What).
