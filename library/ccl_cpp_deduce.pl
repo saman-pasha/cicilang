@@ -143,13 +143,13 @@ cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
 %% A PARAMETER THAT TWO ARGUMENTS DEDUCE DIFFERENTLY ([temp.deduct.type]/2; 1.6.196, every form of a parameter 1.6.214): `f(1, 2.0)' of the program's `template <class T> void f(T, T)' took the
 %% first argument's type and converted the second, and `o(&y, 2)' over `const int y' and `int o(T *, T)' called it with no word beside another o, where T is `const int' and `int'; clang++ has no such
 %% candidate. Each parameter that names a shared one is deduced alone, as the call deduces it, and the types that two give are the same type, qualifiers too. And a parameter `T *'
-%% over what is no pointer deduces nothing (/8): `o(0, 2)' converted the zero
+%% over what is no pointer deduces nothing (/8): `o(0, 2)' converted the zero -- but a `typename T::type *' deduces no T at all (/5), and takes a null pointer constant (1.6.218)
 cpp_args_agree(F, Ps, As, TPs, B0) :- nb_getval('$cpp_in_lib', no), atom(F), \+ catch('$cpp_lib'(F), _, fail), Ps = [_, _|_], cpp_agree_pairs(Ps, As, Qs), ( member(PT-A, Qs), cpp_agree_no_pointer(PT, A, TPs) ; cpp_agree_differ(Qs, TPs, B0) ), !,
     cpp_trace(sig_failed(F, conflict(Ps))), ( \+ sub_atom(F, _, _, _, '.') -> cpp_refuse_stmt(no_matching_call(F)) ; cpp_refuse(0, arity_mismatch) ).
 cpp_args_agree(_, _, _, _, _).
 cpp_agree_pairs([Q|Ps], [A|As], Qs) :- !, ( ( Q = param(PT, _) ; Q = param(PT, _, _) ) -> Qs = [PT-A|Qs1] ; Qs = Qs1 ), cpp_agree_pairs(Ps, As, Qs1).
 cpp_agree_pairs(_, _, []).
-cpp_agree_no_pointer(ptr(_, X), A, TPs) :- member(tparam(_, P, _), TPs), cpp_term_mentions(X, P), !, catch(cpp_deduce_type(A, AT0), _, fail), ccl_unref(AT0, AT1), catch(ccl_resolve_type(AT1, AT), _, fail), ( AT == base([], [nullptr_t]) -> true ; AT = base(_, _), ccl_ool_plain(AT) ).
+cpp_agree_no_pointer(ptr(_, X), A, TPs) :- member(tparam(_, P, _), TPs), cpp_term_mentions(X, P), !, \+ ( X = base(_, [typedef(scoped(_, Nd))]), atom(Nd) ), \+ ( cpp_tparam_names(TPs, Ns), cpp_elem_nondeduced(X, TPs, Ns) ), catch(cpp_deduce_type(A, AT0), _, fail), ccl_unref(AT0, AT1), catch(ccl_resolve_type(AT1, AT), _, fail), ( AT == base([], [nullptr_t]) -> true ; AT = base(_, _), ccl_ool_plain(AT) ).
 cpp_agree_differ(Qs, TPs, B0) :-
     member(tparam(_, P, _), TPs), findall(PT-A, ( member(PT-A, Qs), cpp_term_mentions(PT, P) ), [Q1, Q2|Qs1]),
     findall(X, ( member(PT-A, [Q1, Q2|Qs1]), catch(cpp_deduce_one(PT, A, TPs, B0, Bs), _, fail), memberchk(P-X, Bs) ), [X1|Xs]), member(X2, Xs), \+ cpp_agree_same(X1, X2), cpp_trace(deduce_conflict(P, X1, X2)), !.

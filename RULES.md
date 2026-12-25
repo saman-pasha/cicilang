@@ -15220,6 +15220,11 @@ is in `test/cpp/run/`.
   now, an array's assignment `from incompatible type 'const int[2]'`. A mutable member and a reference member keep their own.
   A VOLATILE OBJECT'S MEMBERS ARE VOLATILE by the same rule (`cpp_place_cv/2`, `cpp_place_vol/1`), a mutable one too and a reference
   member's referent not. The candidates that a call remembers are kept apart by the place's type (`cpp_shape_const/2`).
+  AN `auto` OVER SUCH A PLACE POINTS TO CONST TOO (1.6.218; `cpp_auto_init_of/3`; the reader leaves it to the desugaring,
+  `ccl_auto_place/1`): `auto *p = &v;` in a const member function and `auto e = &d->x;` over `const S *d` made an `S *` and
+  an `int *`, which the rule above then refused, valid programs. AND THE DIFFERENCE OF TWO SUCH PLACES IS AN INTEGER
+  (`cpp_const_diff/1`): `return b->at - a->at;` was refused as a pointer for a `long`. `test/c/group207/R/autoconst1.cpp`,
+  `autoconst2.cpp`, `constdiff.cpp`.
   `test/c/group196/D/constplace1.cpp` to `constplace9.cpp`, `ovlquals1.cpp`, `ovlquals2.cpp`. (1.6.214)
 - THE operator() OF AN OBJECT THAT A MEMBER, AN ELEMENT OR A CAPTURE IS (1.6.214; [over.call.object]/1,
   [over.match.funcs]/4, [expr.prim.this]/2; `cpp_op_call/6`, `cpp_op_call_method/5`, `cpp_this_quals/2`,
@@ -29265,8 +29270,9 @@ in the first topic (The ccllib gate).
   qualifiers too. 1.6.196 held `T`, `T &` and `T *` over arithmetic types without their qualifiers: `o(&y, 2)` over `const int y`
   and `int o(T *, T)`, where T is `const int` and `int`, called it with no word beside `int o(T, U)`, and so did an array's
   element, `W<T>`'s argument, `T **`, a function's parameter, two classes, and two lists of another bound. A parameter `T *` over
-  what is no pointer deduces nothing (`cpp_agree_no_pointer/4`; /8): `a(0, 2)` converted the zero. A parameter given explicitly
-  is asked nothing. `test/c/group196/D/deduce1.cpp` to `deduce3.cpp`. (1.6.214)
+  what is no pointer deduces nothing (`cpp_agree_no_pointer/4`; /8): `a(0, 2)` converted the zero; a `typename T::type *` deduces no T at
+  all (/5) and takes a null pointer constant (`test/c/group207/R/nullnondeduced.cpp`, refused until 1.6.218). A parameter given
+  explicitly is asked nothing. `test/c/group196/D/deduce1.cpp` to `deduce3.cpp`. (1.6.214)
 - THE TABLE HOLDS A FUNCTION'S TYPE BEFORE THAT OF THE TEMPLATE OF ITS NAME (1.6.214; `ccl_plain_first/3` in
   `ccl_items_note/1`): the table answers one type for a name, the first, and where the template stood first the arguments of a call
   that the plain function takes were passed by the template's own parameters -- `j(w, 2.5)` over `template <class T> int j(W<T>, T
