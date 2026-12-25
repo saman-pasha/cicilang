@@ -635,3 +635,15 @@ litover|e|litover1.c|
 initnull|e|initnull1.c|
 objtemp|e|objtemp1.cpp|
 objtemp|e|objtemp2.cpp|
+placeof|f|placeof_bad1.c|
+placeof|f|placeof_bad2.c|
+placeof|f|placeof_bad3.cpp|
+placeof|f|placeof_bad4.cpp|
+keeptemp|f|keeptemp_bad1.cpp|
+keeptemp|f|keeptemp_bad2.cpp|
+keeptemp|f|keeptemp_bad3.cpp|
+keeptemp|f|keeptemp_bad4.cpp|
+keeptemp|f|keeptemp_bad5.cpp|
+placeof|e|placeof2.c|
+placeof|e|placeof1.cpp|
+keeptemp|e|keeptemp1.cpp|

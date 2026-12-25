@@ -22642,6 +22642,21 @@ in the first topic (The ccllib gate).
   conditional's arm; a pointer read out of a member, `return b->name;`, and an element of what a member points to stay
   as they were. `placeres1.c`, `placeres2.c`, `placeresp1.cpp`; refused, `placeres_bad1.c` to `placeres_bad9.c`,
   `placeresp_bad1.cpp`, `placeresp_bad2.cpp`. (1.6.214)
+- ... AND SO IS AN ADDRESS IN IT THAT EVERY RETURN GIVES (1.6.214; [expr.unary.op]/3, C17 6.5.3.2/3;
+  `ck_param_addr_of/4`, `ck_place_args/3`): `const int *val() const { return &v; }`, `S *me() { return this; }`, `const
+  S *end() const { return this + 1; }` and `static int *w(struct s *p) { return p ? &p->w : NULL; }` gave new memory to
+  their callers, `plain pointer not consumed`, which none may free. The result borrows the one argument whose object
+  each return is in, or is static where that argument is; a null on a road is none. A POINTER PARAMETER RETURNED AS IT
+  IS stays the caller's to give back or the function's to tie, as its memory may be new. `placeof1.cpp`, `placeof2.c`;
+  refused, `placeof_bad1.c` to `placeof_bad4.cpp`. (1.6.214)
+- C++: A REFERENCE THAT KEEPS A CALL'S TEMPORARY IS THE NAME OF ITS OBJECT (1.6.214; [class.temporary]/6;
+  `ck_ref_temporary/1`, `ck_temporary_part/2`): `const S *e; { const S &r = one(3); e = &r; } e->v` read the temporary
+  after its block with NO WORD, in every version, and `return &r;` and `return r;` of a reference result gave it out; it
+  ends with the reference now, `use of a borrow after its owner was consumed`, a range's too. A copy of it, `S y = r;`,
+  was `no owner behind: 'y'`. A pointer read out of it is what the call put there, as an object's is, and a reference to
+  a call's pointer, `int *&&p = nw();`, holds what the call gave. A class with a destructor has a temporary of its own
+  in the desugaring, and ends as a local. `keeptemp1.cpp`; refused, `keeptemp_bad1.cpp` to `keeptemp_bad5.cpp`.
+  (1.6.214)
 - A COMPOUND LITERAL OF A BLOCK IS AN OBJECT OF THE BLOCK (1.6.31; C17 6.5.2.5/5; `ck_borrows_from/3`): its address, and
   an array's value, which decays to its first element's, are a borrow of `a compound literal`, which no owner takes, no
   free consumes and no return gives out, as a local's -- `free(&(int){ 7 })`, `own int *o = (int[]){ 1, 2 }; free(o);`
