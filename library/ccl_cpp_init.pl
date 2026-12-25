@@ -880,15 +880,18 @@ cpp_vars(Ctx, [var(N, T0, I00)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cp
     cpp_vars(Ctx, Vs, Ws).
 %% ... the initializer against the object's type
 cpp_var_fits(_, _, T1, I, I10, _) :- cpp_record_scalar(T1, I, I10, W), !, cpp_refuse_prog(W).
-cpp_var_fits(N, T0, T1, I, I10, I11) :- ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]), \+ cpp_copy_listed(N, item) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_enum_raw_call(I, cpp_init_int_ptr(N, T1, I10s)) )) ),
+cpp_var_fits(N, T0, T1, I, I10, I11) :- cpp_var_item_fits(N, T0, T1, I, I10),
     ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_enum_written_call(T0, cpp_raw_items_call(I, cpp_init_convs(T1, I10, I11))).
+cpp_var_item_fits(N, T0, T1, I, I10) :- ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]), \+ cpp_copy_listed(N, item) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_enum_raw_call(I, cpp_init_int_ptr(N, T1, I10s)) )) ).
 %% ... a scalar for a class that has no constructor of it, `Q w = 3;' at file scope (1.6.214; [dcl.init.general]/16.6.3): it built, the value taken for the first member
 cpp_record_scalar(T, I, I1, W) :- nb_getval('$cpp_in_lib', no), I \== none, I \= init(_), I \= ctor(_), I \= '$raw'(_), catch(cpp_rec_tag(T, C), _, fail), \+ cpp_lib_class(C), \+ catch(cpp_has_ctors(C), _, fail), \+ catch(cpp_class_ctor_any(C), _, fail),
     catch(( cpp_arg_type(I1, IT0), IT0 \== unknown, ccl_unref(IT0, IT), ccl_resolve_type(IT, IR), ( ccl_is_arith(IR) ; IR = ptr(_, _) ; IR = arr(_, _) ), cpp_arg_words(I1, A), ir_type_aka(T, B) ), _, fail), !,
     ( catch(ir_conv_notes(IT, T, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, A, B), Ns, W).
 %% ... AND A STATIC DATA MEMBER'S IS HELD TO ITS TYPE AS A NAMESPACE'S OBJECT'S IS (1.6.214; [class.static.data], [dcl.init]): `int *B::w = 3;' and `static inline int *w = 3;' built with no word
-cpp_static_fits(L, C, Name, T0, T, I, I1) :- nb_getval('$cpp_in_lib', no), I \== none, atom(Name), !, cpp_at_line(L, cpp_in_class(C, ( cpp_scalar_ctor(I1, T, I2), cpp_var_fits(Name, T0, T, I, I2, _) ))).
+cpp_static_fits(L, C, Name, T0, T, I, I1) :- nb_getval('$cpp_in_lib', no), I \== none, atom(Name), !, cpp_at_line(L, cpp_in_class(C, ( cpp_scalar_ctor(I1, T, I2), ( I = init(_) -> cpp_var_item_fits(Name, T0, T, I, I2), cpp_static_items_fit(T, I2) ; cpp_var_fits(Name, T0, T, I, I2, _) ) ))).   % (a list's narrowing is cpp_static_narrows/4's)
 cpp_static_fits(_, _, _, _, _, _, _).
+cpp_static_items_fit(T, I) :- ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), catch(( cpp_init_convs(T, I, _) -> true ; true ), E, true), nb_setval('$cpp_warns', Ws),
+    ( nonvar(E), E = error(not_lowered(W), _), functor(W, F, _), sub_atom(F, _, _, 0, mismatch) -> throw(E) ; nb_setval('$ir_fail_note', Nt) ).   % ... an item that is no value of its place
 %% ... AND AN `auto' UNDER A POINTER IS DEDUCED BEFORE THE INITIALIZER IS HELD TO THE TYPE (1.6.172; [dcl.type.auto.deduct]/4): `auto *p =
 %% &g;', `const auto *p = &g;', `auto **pp = &gp;', `auto *const p = &g;', `auto *p = arr;' and `auto *p = f;' at namespace scope
 %% were `cannot initialize a variable of type 'auto *' with an rvalue of type 'int *'' -- the fit was asked of the written type --
