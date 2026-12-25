@@ -9760,8 +9760,8 @@ ccl_unary_('__alignof', id, A) --> !, ccl_id('__alignof'), ccl_alignof_operand(A
 ccl_unary_('__alignof__', id, A) --> !, ccl_line(L), ccl_comma_here(S0), ccl_id('__alignof__'), ccl_alignof_operand(A), { A = alignof_expr(E) -> ccl_uneval_cpp(E, L, S0) ; true }.
 ccl_unary_(co_yield, kw, co_yield(E)) --> ccl_cpp, !, ccl_kw(co_yield), ccl_assign_expr(E).
 ccl_unary_(throw, kw, throw(E)) --> ccl_cpp, !, ccl_kw(throw), ( ccl_assign_expr(E), ! ; { E = none } ).
-ccl_unary_('++', p, E) --> !, ccl_p('++'), ccl_operand(X), { ccl_iop_step('++', inc, X, preinc(X), E) }.
-ccl_unary_('--', p, E) --> !, ccl_p('--'), ccl_operand(X), { ccl_iop_step('--', dec, X, predec(X), E) }.
+ccl_unary_('++', p, E) --> !, ccl_p('++'), ccl_step_operand(X), { ccl_iop_step('++', inc, X, preinc(X), E) }.
+ccl_unary_('--', p, E) --> !, ccl_p('--'), ccl_step_operand(X), { ccl_iop_step('--', dec, X, predec(X), E) }.
 ccl_unary_('&&', p, label_addr(L, N)) --> !, ccl_line(L), ccl_p('&&'), ccl_id(N).   % GNU'S ADDRESS OF A LABEL, `&&L' (1.6.79): a `void *', its line kept for a label that the function does not declare
 ccl_unary_('&', p, addr(E))    --> !, ccl_p('&'), ccl_cast_expr(E), { ccl_iop_address(E) }.
 ccl_unary_('*', p, D)          --> !, ccl_p('*'), ccl_cast_expr(E), { ccl_iop_deref(E, D) }.
@@ -9793,6 +9793,9 @@ ccl_sized_void(W, T) :- ( ccl_prog_text, \+ ccl_in_block -> ccl_size_whole(W, T)
 %% `++(int){ 3 }' were syntax errors, the type in parentheses read as sizeof's own operand
 ccl_operand(X) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, ccl_peek(p, '{'), !, ccl_cast_rest(Sto, T, X).
 ccl_operand(X) --> ccl_unary(X).
+%% ... a step's a cast in C, as clang reads it (1.6.214): `++(int)x' is its word of an lvalue cast, not a syntax error
+ccl_step_operand(X) --> { ccl_lang(c) }, !, ccl_cast_expr(X).
+ccl_step_operand(X) --> ccl_operand(X).
 %% THE OPERAND OF AN ALIGNMENT OPERATOR (0.205): a parenthesized type-name, `alignof_type(T)', or -- GNU's extension, which gcc and clang
 %% read in C and C++ (`__alignof__(x)', `_Alignof(x)' with a warning) -- an expression as sizeof's, `alignof_expr(E)': the alignment of
 %% the object it names, its `_Alignas' among it, else of its type's (ccl_const_eval/2). It was a call of `__alignof__', undeclared

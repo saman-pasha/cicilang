@@ -532,3 +532,7 @@ rcwords|w|rcwords2.c|-ferror-limit=0
 condorder|w|condorder1.c|
 lateword|w|lateword1.c|
 fmtint|w|fmtint1.c|
+anonapart|w|anonapart1.c|-ferror-limit=0
+anonapart|r|anonkept1.c|
+arrowdot|w|arrowdot1.c|-ferror-limit=0
+opsfirst|w|opsfirst1.c|-ferror-limit=0

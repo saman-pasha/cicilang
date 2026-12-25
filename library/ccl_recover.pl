@@ -331,7 +331,8 @@ ir_rc_drop(sn(_, M)) :- ir_rc_get('$ir_warnings', Ws), length(Ws, N), K is N - M
 ir_rc_redo(declaration(L, Sto, B, Vs), _, Sn) :- Vs = [_, _|_], !, ir_rc_drop(Sn), ir_rc_vars(Vs, L, Sto, B).
 %% ... A `.' OVER A POINTER IS READ AS THE `->' THAT CLANG SUGGESTS (1.6.214; its fix-it recovery): `s.n.a = nosuch;' over a `struct S *s' has the word of
 %% each `.', and the expression's own after it, where the first `.' made the whole of no value
-ir_rc_redo(S, error(not_lowered(member_ref_ptr(_)), _), Sn) :- ir_rc_head_of(S, X, X1, S1), ir_rc_dots(X, X1, Ts, []), Ts \== [], !, ir_rc_drop(Sn), arg(1, S, L), ir_line(L), ir_where(Wh), forall(member(T, Ts), ir_rc_note(error(not_lowered(member_ref_ptr(T)), Wh))), ir_rc_stmt(S1).
+%% ... and a `->' over a record as the `.', whose object clang has made a value (1.6.214): `e = e->nx;' over a `struct entry e' has the member's word, then the assignment's
+ir_rc_redo(S, error(not_lowered(W0), _), Sn) :- ( W0 = member_ref_ptr(_) ; ccl_lang(c), W0 = pointer_operand(arrow(record), _) ), ir_rc_head_of(S, X, X1, S1), ir_rc_dots(X, X1, Ts, []), Ts \== [], !, ir_rc_drop(Sn), arg(1, S, L), ir_line(L), ir_where(Wh), forall(member(T, Ts), ( ( T = to_dot(TT) -> W1 = pointer_operand(arrow(record), TT) ; W1 = member_ref_ptr(T) ), ir_rc_note(error(not_lowered(W1), Wh)) )), ir_rc_stmt(S1).
 ir_rc_redo(declaration(_, Sto, _, [var(N, T, I)]), E0, _) :- !, ir_rc_bounds(T, Bs), ir_rc_inc_site(initializing, I, T, E0, E), ir_rc_head(E, [Bs, I]), ir_rc_declare(N, T, Sto).
 ir_rc_redo(if(L, C, T, F), _, Sn) :- !, ir_rc_drop(Sn),
     ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(if, L, C), ir_unseq_stmt(if(L, C, T, F)) ), [C]), ( T == empty, F == none -> ir_line(L), ir_kw_warn(empty_body(if), L) ; true ),   % clang says it of a refused condition too (1.6.196)
@@ -364,6 +365,8 @@ ir_rc_head_of(do(L, S, X), X, Y, do(L, S, Y)).
 ir_rc_head_of(switch(L, X, S), X, Y, switch(L, Y, S)).
 ir_rc_dots(X, X, Ts, Ts) :- ( \+ compound(X) ; functor(X, stmt_expr, _) ), !.
 ir_rc_dots(member(B, M), X1, Ts0, Ts) :- !, ir_rc_dots(B, B1, Ts0, Ts1), ( catch(( ccl_type_of(B1, T), ccl_resolve_type(T, ptr(_, E)), ccl_resolve_type(E, R), ir_record_type(R), ir_type_aka(T, TT) ), _, fail) -> Ts1 = [TT|Ts], X1 = arrow(B1, M) ; Ts1 = Ts, X1 = member(B1, M) ).
+ir_rc_dots(arrow(B, M), X1, Ts0, Ts) :- ccl_lang(c), !, ir_rc_dots(B, B1, Ts0, Ts1),
+    ( catch(( ccl_type_of(B1, T), T \== unknown, ccl_resolve_type(T, R), ir_record_type(R), ir_has_member(R, M), ir_src_aka(B1, T, TT) ), _, fail) -> Ts1 = [to_dot(TT)|Ts], X1 = member(stmt_expr(block([expr(0, B1)])), M) ; Ts1 = Ts, X1 = arrow(B1, M) ).
 ir_rc_dots(X, X1, Ts0, Ts) :- X =.. [F|As], ir_rc_dots_all(As, Bs, Ts0, Ts), X1 =.. [F|Bs].
 ir_rc_dots_all([], [], Ts, Ts).
 ir_rc_dots_all([A|As], [B|Bs], Ts0, Ts) :- ir_rc_dots(A, B, Ts0, Ts1), ir_rc_dots_all(As, Bs, Ts1, Ts).
@@ -470,7 +473,9 @@ ir_rc_poisoned_in(B) :- ck_sub_term(Y, B), nonvar(Y), ( Y = id(N), atom(N), ir_r
 %% an expression over its operands: silent where one is refused, else its own error where its lowering throws one of its own
 ir_rc_over(_, Q0, Q1, bad) :- ( Q0 == bad ; Q1 == bad ), !.
 ir_rc_over(X, _, _, ok) :- ck_sub_term(Y, X), compound(Y), Y = stmt_expr(_), !.
-ir_rc_over(X, _, _, Q) :- ir_rc_try(X, E0), ( nonvar(E0), E0 = error(not_lowered(struct(_)), Wh), ( X = member(B, _), catch(ccl_type_of(B, T), _, fail) ; X = arrow(B, _), catch(( ccl_type_of(B, T0), ccl_resolve_type(T0, ptr(_, T)) ), _, fail) ), ir_incomplete_type(T, Tx0) -> ( catch(ir_type_aka(T, Tx), _, fail) -> true ; Tx = Tx0 ), E = error(not_lowered(incomplete_member(Tx)), Wh) ; ir_rc_inc(X, E0, E) ), ( var(E) -> Q = ok ; \+ ir_rc_class(E, clang, _), ir_inc_value(X, _) -> Q = ok ; E = error(not_lowered(W), _), ir_rc_own(W), ir_rc_class(E, clang, _) -> ir_rc_the_note(E, Nt), ir_rc_texts(X, W, Wx), ir_rc_add(e(Wx, Nt)), ir_rc_abs(X, W), Q = bad ; Q = bad ).
+ir_rc_over(X, _, _, Q) :- ir_rc_try(X, E0), ( nonvar(E0), E0 = error(not_lowered(struct(_)), Wh), ( X = member(B, _), catch(ccl_type_of(B, T), _, fail) ; X = arrow(B, _), catch(( ccl_type_of(B, T0), ccl_resolve_type(T0, ptr(_, T)) ), _, fail) ), ir_incomplete_type(T, Tx0) -> ( catch(ir_type_aka(T, Tx), _, fail) -> true ; Tx = Tx0 ), E = error(not_lowered(incomplete_member(Tx)), Wh) ; ir_rc_inc(X, E0, E) ), ( var(E) -> Q = ok ; \+ ir_rc_class(E, clang, _), ir_inc_value(X, _) -> Q = ok ; E = error(not_lowered(W), _), ir_rc_own(W), ir_rc_class(E, clang, _) -> ir_rc_the_note(E, Nt), ir_rc_texts(X, W, Wx), ir_rc_operands_first(X, W), ir_rc_add(e(Wx, Nt)), ir_rc_abs(X, W), Q = bad ; Q = bad ).
+%% ... the words of the operands that the lowering of such a form asks not before it refuses it (1.6.214): `a & b == 0 || a = b' has the precedence's word, then the assignment's error
+ir_rc_operands_first(X, W) :- ( ccl_lang(c), ( memberchk(W, [not_assignable, lvalue_cast]) -> true ; W = address_of_rvalue(_) ), \+ ir_rc_rx_seen, ir_rc_kids(X, Ks, _) -> forall(( member(K, Ks), ir_dry_asked(K) ), ir_rc_add(whole(K))) ; true ).
 %% ... THE TYPES OF AN ERROR'S OPERANDS AS THE PROGRAM WRITES THEM (1.6.196; clang's TypedefType in its diagnostics), in C: `'np' (aka 'struct node *')' of an object of the
 %% typedef `np', whose value's type the lowering has resolved, `node *'; a type's second mention has no aka
 ir_rc_texts(X, W, W1) :- ccl_lang(c), catch(ir_rc_text(X, W, W1), _, fail), !.

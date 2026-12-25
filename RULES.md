@@ -25402,6 +25402,13 @@ in the first topic (The ccllib gate).
   literal assigned, stepped or given a member, `"ab" = 0`, `"ab"++`, `"ab".x`, has the array's words (`ir_lit_target/2`; 6.3.2.1/1, 6.5.2.3/1); a parameter's `= 3` is `C does not support default arguments`, a syntax
   error in this reader's words before. An enumerator's member is `member reference base type 'int' is not a structure or union`, no address's fault, and an address of a call that is itself refused says nothing more.
   `fninit1.c`, `litplace1.c`, `memberbase1.c`, `dfltarg1.c`.
+- A SCALAR FOR A UNION AND ONE UNNAMED RECORD FOR ANOTHER ARE REFUSED (1.6.214; C17 6.5.2.2/7, 6.7.9/13, 6.8.6.4/3, 6.2.7/1; `ir_value_apart/3`, `ir_anon_apart/3`): `return 1;` in a function of a `union u`, `fu(2)` of such a
+  parameter, and `x = y;` over `typedef struct { int a; } A;` and `typedef struct { int a; } B;` -- a value, a pointer, an argument, a return, a comparison -- were BUILT, the union's LLVM type having no name and the two records the same
+  members. A record is known by the typedef that its declaration writes, two of one declaration being one type (`ir_anon_note/1`, `'$ir_anon_tds'`, the unit's names that could be mixed alone). `anonapart1.c`, `anonkept1.c`.
+- A `->` OVER A RECORD IS READ AS THE `.` THAT CLANG SUGGESTS (1.6.214; C's; `ir_rc_dots/4`), as a `.` over a pointer is as `->`: `e = e->nx;` over a `struct entry e` has the member's word and then the assignment's. Clang has read
+  the object by then, so that the member is no place: `s->l = 3` is `expression is not assignable`. `arrowdot1.c`.
+- THE WORDS OF THE OPERANDS OF AN ASSIGNMENT, A STEP AND AN ADDRESS THAT ARE REFUSED (1.6.214; `ir_rc_operands_first/2`): `a & b == 0 || a = b` has the precedence's word before the error; the lowering refuses such a form before its
+  operands. A cast of a value is not assignable, and one of a place is `assignment to cast is illegal, lvalue casts are not supported`; a cast may stand under C's `++` (`ccl_step_operand//1`). `opsfirst1.c`.
 - A PART OF A CONST OR A VOLATILE OBJECT HAS THE OBJECT'S QUALIFIERS (1.6.214; C17 6.5.2.3/3 and /4, 6.7.3/9; `ir_part_type/2`, `ir_src_type/2`): `int *a = &p->x;`, `int *c = p->a;`, `struct L **b = &p->next;`,
   `p->m[1] + 1` and `c ? p->a : 0` over a `const struct L *p`, and the same of a const object, a const typedef's and a static table's, are `initializing 'int *' with an expression of type 'const int *' discards qualifiers
   [-Wincompatible-pointer-types-discards-qualifiers]` at each site: the type of such a place has the qualifiers only as its member declares them, and each was built with no word. An array's qualifiers are its element's
@@ -32663,7 +32670,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   column, its count line `N warnings generated.`. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
   statement on its line is no loop of the block's to them. Two braced lists that narrow in one statement say the first one's narrowings and the first of the second,
-  and a mem-initializer's list has no word of the constants that it converts. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
+  and a mem-initializer's list has no word of the constants that it converts. Two records of no tag and no typedef that have the same members are one type, `struct { int a; } x; struct { int a; } y; x = y;`,
+  where clang refuses it, and a word after a designator past its array's bound is not said. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
   its declaration's error, clang's after it, and before a shift's count of its own operand; a static bool member's shift, `static const bool b = 1 << 3;`, and the comma of a class
   template's `static inline const` member say none; a default member initializer's unreached division, `int m = 1 ? 3 : 1 / 0;`, says none until a constructor is made; and the words of a class's member
   functions stand before those of the constants of its later members on other lines. A class's words beside an error of the unit
