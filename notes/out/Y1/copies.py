@@ -37,4 +37,8 @@ COPIES = [
  ('Y1-36', N, "cpp_using_seen('$nsp'(_), _, _) :- !.", "", g('nsbrought.cpp'), "... until a declaration of it"),
  ('Y1-37', N, "\\+ ( append(Pre, _, NP), append(Pre, [S], P3), '$cpp_ns_path'(P3) ) ), Map).", "true ), Map).", g('nsbrought.cpp'), "a block's directive hides the namespace of a scope around it"),
  ('Y1-38', S, "memberchk('$nsp'(S)-P1, M), !,", "memberchk('$nsp'(S)-P1, M), fail, !,", g('nsbrought.cpp'), "a block's path keeps its words"),
+ ('Y1-39', 'library/ccl_recover.pl', "cpp_rc_known(N) :- member(G, [cpp_local(N), ccl_body_constant(N, _),", "cpp_rc_known(N) :- member(G, [cpp_local(N),", g('lamreads4.cpp'), "a lambda's local class knows no constant of the function"),
+ ('Y1-40', L, "cpp_read_into(base(_, [void]), odr) :- !.", "", g('lamreads3.cpp'), "a value cast to void is read"),
+ ('Y1-41', A, "\\+ cpp_class_prvalue_arg(C, Args), \\+ cpp_ctor_copies(C, Args), !,", "\\+ cpp_class_prvalue_arg(C, Args), !,", g('copyconv.cpp'), "a private constructor is chosen for a copy through a conversion function"),
+ ('Y1-42', S, "atom(Tg), Tg \\== anon -> RS = [typedef(Tg)] ; RS = RS0 )", "atom(Tg), Tg \\== anon -> RS = RS0 ; RS = RS0 )", g('lamreads4.cpp'), "a constant's enumeration by its resolved words"),
 ]

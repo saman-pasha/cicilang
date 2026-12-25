@@ -30,4 +30,5 @@ THE DRIVER GATE'S FOURTEEN RED CHECKS OF THE FLAGS, THE TARGETS AND THE ATTRIBUT
 - AND A SECOND ONE, IN THE TRUNK BY THE SAME MERGE (area J's f8c0555b, found by `git archive` of its commits): a function template
   whose pack stands before a parameter with a default, `template <class... Ts, bool F = false>`, took no two written arguments,
   the second held to the bool (`cpp_explicit_misfits/4`); libc++'s `common_comparison_category_t` was no type, so each
-  `std::compare_three_way` over the program's values and `three_way_comparable<int>` were refused: test/cpp/run/stdcompare2.cpp.
+  `std::compare_three_way` over the program's values and `three_way_comparable<int>` were refused: test/cpp/run/stdcompare2.cpp. Area D
+  mended it in the same hours, and its rule, which holds each argument to the pack's own kind, is the one that stands.

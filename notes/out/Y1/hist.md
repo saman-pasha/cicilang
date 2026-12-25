@@ -21,6 +21,15 @@ not in the trunk of 04:20 UTC; two of them (arrayrefmethods, bindpack) were righ
   declares again had the outer constant's type.
 - *A using's object named as an auto's value* (usingnamed.cpp): `auto b = begin;` under `using namespace std::ranges;` was refused as an overload set, std::begin's.
 
-LEFT, met on the way and older than this step (1.6.212 answers the same): `using namespace n2; in::f()` in a block, over `n1::in` and `n2::in`, calls n1's with no word: a
-using-directive brings the names of its namespace, and not the namespaces in it. A program whose template's text has an error said at its definition, and an instance of it, has the
-instance's note under some kinds of error (an access, an initialization) where clang++ says none.
+- *A using-directive and the namespaces in its namespace*, older than this work (1.6.212 answers the same): `using namespace n2; in::f()` over an `n1::in` and an `n2::in`
+  called n1's, with no word. The path that begins with such a name is written whole (`cpp_dir_spaces/3`), at file scope and in a block.
+- *A class that a lambda's body defines, its member's initializer a constant of the function*: `struct M { int q = kc; };` was `use of undeclared identifier 'kc'` by the rule of
+  1.6.214 that reads each initializer (`cpp_rc_known/1`).
+
+- *A copy of an object of a class whose constructors are private* (C's tortcpp16.cpp, wrong in the trunk): beside `operator double() const` the private `explicit M(long)` was the
+  constructor chosen for `M b = a * 3;`'s argument, `calling a private constructor`; the implicit copy constructor is asked first.
+
+LEFT, met on the way. A class that a lambda's body defines whose member's initializer names a static local of the function or, in `sizeof`, a local: `use of undeclared
+identifier`, as in 1.6.212. A program whose template's text has an error said at its definition, and an instance of it, has the instance's note under some kinds of error (an
+access, an initialization) where clang++ says none. Where the first of two namespaces has a template of a call's name that takes the arguments, and the template of the namespace
+that the call names stops at an error of its own body, the words are of the first namespace's.

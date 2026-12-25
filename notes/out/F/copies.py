@@ -730,4 +730,5 @@ COPIES = [
 ('F798', 'library/ccl_cpp_init.pl', "Src \\= '$agg_list'(_), Src \\= init(_), !,", '!,', ['unionini1.cpp'], "an unnamed union member's braces are no copy of its bytes"),
 ('F799', 'library/ccl_cpp_init.pl', "cpp_anon_inits(A, Is, Js) :- ( atom(A), sub_atom(A, 0, _, _, '$anon') -> Js = Is ; Js = [] ).", 'cpp_anon_inits(_, Is, Is).', ['unionini2.cpp'], "a member with a name holds no name that the class's initializers give"),
 ('F800', 'library/ccl_cpp_class.pl', '( N == anon -> cpp_union_class_members(Ms) ; cpp_union_class_decl(Ms) ).', '( N == N, cpp_union_class_members(Ms) ).', ['unionini4.cpp'], 'a nested union with a default member initializer is a class'),
+('F801', 'library/ccl_cpp.pl', 'cpp_record_fault(L, none, Ms1, F), \\+ cpp_outer_record_name(Ms, F).', 'cpp_record_fault(L, none, Ms1, F).', ['nestafter5.cpp'], "a plain record's member of a class that the holder defines"),
 ]

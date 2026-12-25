@@ -911,6 +911,8 @@ COPIES += [('D%d' % (599 + i),) + c for i, c in enumerate(_N8)]
 
 # ---- texts that later work moved (1.6.214, the round after the pause), and the copies whose rule another rule holds now
 _FIX = {
+ 'D21': ('library/ccl_ir.pl', "ir_lit_bool_warn(E) :- ( ( ir_null_conv_word(E, base([], ['_Bool']), W) -> true ; catch(ir_lit_conv(E, base([], ['_Bool']), W), _, fail) )", "ir_lit_bool_warn(E) :- ( ( ir_null_conv_word(E, base([], ['_Bool']), W) -> true ; fail )"),
+ 'D253': ('library/ccl_ir.pl', ";   ccl_lang(c), nb_current('$ir_rec', yes) -> nb_setval('$ir_fail_note', none), ir_where(W),", ";   fail -> nb_setval('$ir_fail_note', none), ir_where(W),"),
  'D107': ('library/ccl_syntax.pl', 'ccl_array_large(N, T) :- compound(N),', 'ccl_array_large(N, T) :- fail, compound(N),'),
  'D5': ('library/ccl_infer.pl', "ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_truth(A, X)", "ccl_const_eval(bin(Op, A, B), V) :- fail, memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_truth(A, X)"),
  'D114': ('library/ccl_ir.pl', "catch(ir_val_text(F, T, B), _, fail), !.   % its value's type, no `const'", "catch(ir_type_aka(T, B), _, fail), !.   % its value's type, no `const'"),
@@ -985,6 +987,7 @@ _N9 = [
  ('library/ccl_cpp_class.pl', 'Virt == yes -> Qs = [forwarded|Qs1] ;', '', ['usingset1.cpp'], '... taken for an overrider'),
  ('library/ccl_cpp_class.pl', "Q == const ; Q == 'volatile' ; Q == 'static' ; Q == noexcept", 'Q == const ; Q == noexcept', ['usingst1.cpp'], "a static function's forwarder a member's"),
  ('library/ccl_cpp_class.pl', "cpp_fwd_arg(T, _, N, id(N)) :- nb_getval('$cpp_in_lib', no),", "cpp_fwd_arg(T, _, N, id(N)) :- fail, nb_getval('$cpp_in_lib', no),", ['ovrsig4.cpp'], "a forwarder's argument of plain data moved"),
+ ('library/ccl_cpp_overload.pl', 'cpp_param_value(PT0, PT), \\+ cpp_null_to_pointer(PT, A), ccl_resolve_type(PT, RT), cpp_arg_type(A, AT)', 'cpp_param_ref(PT0, PT), \\+ cpp_null_to_pointer(PT, A), ccl_resolve_type(PT, RT), cpp_arg_type(A, AT)', ['refvalue4.cpp'], 'an operator and a closure that take a pointer for a const reference'),
  ('library/ccl_ir.pl', 'ET = ptr(_, _) -> \\+ cpp_lref_similar(RT, ET) ;', 'ET = ptr(_, _) -> fail ;', ['refvalue2.cpp'], "... to a derived class's pointer"),
  ('library/ccl_ir.pl', 'ET = ptr(_, _) -> \\+ cpp_lref_similar(RT, ET) ;', 'ET = ptr(_, _) -> true ;', ['refvalue3.cpp', 'refvalue2.cpp'], '... a copy of a pointer of other qualifiers'),
  ('library/ccl_ir.pl', '; ccl_nullptr_type(ET1) -> true ; ccl_is_integer(ET) ), !.', '), !.', ['refvalue1.cpp'], '... a null pointer constant'),
@@ -1264,5 +1267,20 @@ _N9 = [
  ('library/ccl_syntax.pl', 'ccl_cr_exc_said(N, F, L) -> true ;', 'fail -> true ;', ['cfnasm1.cpp'], "a C function's exception specification said twice"),
  ('library/ccl_cpp_deduce.pl', 'cpp_partial_ptr_ok(TsY, TsX), cpp_partial_fixed_ok(TsY, TsX, TPsY),', 'cpp_partial_ptr_ok(TsY, TsX),', ['tmplorder1.cpp'], 'a parameter of a type of its own deduced of any'),
  ('library/ccl_cpp_deduce.pl', 'cpp_rc_unqual_top(P1, P2), cpp_rc_unqual_top(A1, A2), catch(\\+ cpp_same_type(P2, A2), _, fail).', 'P2 = P1, A2 = A1, catch(\\+ cpp_same_type(P2, A2), _, fail).', ['tmplorder1.cpp'], '... with its qualifiers'),
+ ('library/ccl_cpp_overload.pl', 'cpp_param_value(PT0, PT) :- cpp_param_ref(PT0, PT1), ( nb_getval(', 'cpp_param_value(PT0, PT) :- cpp_param_ref(PT0, PT1), ( fail, nb_getval(', ['usingset3.cpp'], "a const reference to a scalar with a pointer's argument no clash"),
+ ('library/ccl_cpp_library.pl', 'Ks = [_, _|_],\n    cpp_fn_of_program(F),\n', "Ks = [_, _|_],\n    forall(member(K-_, Ks), '$cpp_fn'(F, K, _, _, own(_))),\n", ['ambval1.cpp'], 'overloads by value and by reference that are declared only'),
+ ('library/ccl_cpp_deduce.pl', '( C2 == Min -> true ; cpp_fewest_twin(H, H0, Min) )', '( C2 == Min -> true ; fail )', ['ambval2.cpp'], 'a template by value beside one by a const reference'),
+ ('library/ccl_cpp_stmt.pl', 'S0 = declaration(_, _, _, _) ; S0 = bindings(_, _, _, _) ), !,', 'S0 = declaration(_, _, _, _) ), !,', ['bindtemp1.cpp'], "a structured binding's temporaries end its names"),
+ ('library/ccl_cpp_overload.pl', 'cpp_out_shown(C, M, L, Ps, L1, Ps1) :- nb_getval(', 'cpp_out_shown(C, M, L, Ps, L1, Ps1) :- fail, nb_getval(', ['outdecl1.cpp', 'outdecl2.cpp'], "a member's notes at its definition out of the class"),
+ ('library/ccl_cpp_overload.pl', ", At), integer(At), length(Ps, K),\n    findall(LD-Qs, ( catch('$cpp_out'(C, M, LD, Qs), _, fail), LD =< At,", ", At), integer(At), length(Ps, K),\n    findall(LD-Qs, ( catch('$cpp_out'(C, M, LD, Qs), _, fail),", ['outdecl2.cpp', 'outdecl3.cpp'], '... that stands before the error alone'),
+ ('library/ccl_cpp_overload.pl', 'length(Qs, K), \\+ catch(ccl_ool_params_differ(Ps, Qs, _), _, fail) ), [L1-Qs1])', 'length(Qs, K) ), [L1-Qs1|_])', ['outdecl2.cpp', 'outdecl3.cpp'], '... of its own parameters'),
+ ('library/ccl_cpp_overload.pl', "Q = [_|_], atomic_list_concat(Q, '.', C) )", 'Q = [_|_], Q = [C] )', ['outdecl3.cpp'], '... of a nested class'),
+ ('library/ccl_cpp_overload.pl', 'I = namespace(_, _, Js), is_list(Js) -> cpp_outs_in(Js, P, N, L, Ps) ; I = function', 'fail ; I = function', ['outdecl3.cpp'], '... in a namespace'),
+ ('library/ccl_cpp_overload.pl', '( Key0 = k(1, F, 0, _), Cd = cand(in(_, L), _, _, _, _) -> X is L * 1000 + I, Key = k(1, F, 0, X) ; Key = Key0 )', 'Key = Key0', ['outdecl3.cpp'], "bad conversions' notes by their places"),
+ ('library/ccl_cpp_expr.pl', "W0) -> cpp_member_line(C, M, Ls), cpp_noted(W0, [n(in(C, Ls), ['''', M, ''' declared here'])], W) ; cpp_arg_misfit_words(Ps0, As, W)", 'W0) -> W = W0 ; cpp_arg_misfit_words(Ps0, As, W)', ['outdecl2.cpp', 'outdecl1.cpp', 'outdecl3.cpp'], "a qualified member's count words and its note"),
+ ('library/ccl_cpp_expr.pl', 'cpp_misfit_base(Ctx, M, C) :- \\+', 'cpp_misfit_base(Ctx, M, C) :- fail, \\+', ['outdecl2.cpp', 'outdecl1.cpp', 'outdecl3.cpp'], "a base's member called by its name with a wrong count"),
+ ('library/ccl_cpp_expr.pl', 'cpp_const_this_set(M, C) :- nb_getval(', 'cpp_const_this_set(M, C) :- fail, nb_getval(', ['outdecl4.cpp'], "a const object's call over several members"),
+ ('library/ccl_cpp_expr.pl', 'T = base(Q, [typedef(_)]), \\+ cpp_const_this_set(M, C),', 'T = base(Q, [typedef(_)]),', ['outdecl4.cpp'], "... the object's type by its name"),
+ ('library/ccl_recover.pl', 'TN \\== C, ir_type_aka(base([], [typedef(TN)]), S) -> true ; dr_class_spelled', 'TN \\== C, fail -> true ; dr_class_spelled', ['outdecl4.cpp'], "'this' argument has type of a typedef's name"),
 ]
 COPIES += [('D%d' % (841 + i),) + c for i, c in enumerate(_N9)]

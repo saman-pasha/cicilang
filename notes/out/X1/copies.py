@@ -23,4 +23,6 @@ COPIES = [
  ('X1-22', S, "cpp_record_faults(L, none, Ms, Fs), Fs = [f(L1, W, Nt, _)|_], !,", "cpp_record_faults(L, none, Ms, Fs), Fs = [f(L1, W, Nt, _)|_], fail, !,", g('incblock.cpp'), "a block's record with a member's fault"),
  ('X1-23', C, "cpp_record_fault(L, _, Ms, F) :- member(M, Ms), nonvar(M),", "cpp_record_fault(L, _, Ms, F) :- member(M, Ms), nonvar(M), fail,", g('incunion.cpp', 'increc.cpp'), "a member of a record that the record holds"),
  ('X1-24', N, "cpp_copy_init_users(initializing, T, I, GL), cpp_global_class_none(GL, T, C, I) ; true ),", "cpp_copy_init_users(initializing, T, I, GL) ; true ),", g('convnone.cpp'), "a global's value that nothing converts has the constructor's parameter's words"),
+ ('X1-25', C, "( X0 \\= init(_), cpp_record_scalar(T1, X, X1, W) -> true", "( cpp_record_scalar(T1, X, X1, W) -> true", g('dmiagg.cpp'), "a braced value of an aggregate member is a conversion to it"),
+ ('X1-26', C, "cpp_dflt_fault(T, X0, W) :- \\+ cpp_static_type(T, _), (", "cpp_dflt_fault(T, X0, W) :- (", ['test/c/group196/J/staticinit1.cpp'], "a static member's initializer in the words of a default member initializer, the class lost (area J's fixture)"),
 ]

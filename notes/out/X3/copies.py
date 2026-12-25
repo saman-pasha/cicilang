@@ -11,7 +11,6 @@ COPIES = [
  ('X3_10', 'library/ccl_recover.pl', "cpp_rc_unk_scope(scoped(P, _), Ex) :- !,", "cpp_rc_unk_scope(scoped(P, nosuch), Ex) :- !,", ['test/c/group207/R/oolnames1.cpp'], "the class's own names unknown in it"),
  ('X3_11', 'library/ccl_recover.pl', "\\+ ( member(Bs1-_, Ds), member(base(_, Bn), Bs1), \\+ atom(Bn) ), findall(Ms1, member(_-Ms1, Ds), Mss0)", "findall(Ms1, member(_-Ms1, Ds), Mss0)", ['test/c/group207/R/oolnames1.cpp'], "a class with an instance as its base asked by its own names alone"),
  ('X3_12', 'library/ccl_recover.pl', "\\+ ( member(Bs1-_, Ds), member(base(_, Bn), Bs1), \\+ atom(Bn) ), findall(Ms1, member(_-Ms1, Ds), Mss1)", "findall(Ms1, member(_-Ms1, Ds), Mss1)", ['test/c/group207/R/oolnames1.cpp'], "... and a nested one"),
- ('X3_13', 'library/ccl_cpp_template.pl', "cpp_targs_to_pack([tparam(K, _, _)|_], []) :- cpp_pack_kind(K), !.", "cpp_targs_to_pack([tparam(K, _, _)|_], []) :- K == nosuch, cpp_pack_kind(K), !.", ['test/c/group207/R/packval.cpp'], "a parameter after a pack held to a written argument"),
  # held by the driver gate's checks alone, no LIST line has two command lines or a flag's error:
  #   ccl_cmdline_said/2 (case [6] of the command line's names defined again), dr_flag_said/1's -mcpu= (a CPU flag's fault), the clash of
  #   Fl2 in dr_cpu_table/1 (Apple's other systems, x86_64h), dr_arm_exts_net/4's second part (x86-64's feature flags and aarch64's extensions)

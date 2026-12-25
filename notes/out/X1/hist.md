@@ -11,6 +11,8 @@ THE DRIVER GATE'S THIRTEEN CHECKS OF GROUP X1 (C++). Twelve were faults of the t
 - Words: a subscript over a plain struct, a wide string of a verbose trap, clang's word of a string plus an integer where the evaluator had replaced the initializer, a switch's case
   whose name two scopes hold, a static member's bound said twice, a refused default argument said again at its call.
 - `Plain p = Tag{};` at file scope that nothing converts said `no conversion from 'Tag' to 'int *'`, a word that the stages had changed: a local's words now (`cpp_global_class_none/4`).
+- After the merges two valid programs were refused and one error's words lost by area B's rule of a default member initializer that its member does not take: `Q r{8};` over an aggregate was `no viable conversion from
+  'int' to 'Q'`, and a static member's `static const int c = "a";` lost its class (`cpp_dflt_fault/3`).
 - Left as they were, seen on the way: `struct A { Plain p = Tag{}; };` over a Tag that converts to nothing of Plain's builds while no A is made (base 1.6.212 too);
   several refused default arguments of one class say the first alone; the notes `declared here` of a member function's and a
   closure's array parameter under sizeof are not said; two words of one switch line, an enumeration's of another type and a value's of none, stand in the other order.
