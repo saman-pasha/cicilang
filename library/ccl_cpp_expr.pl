@@ -526,7 +526,6 @@ cpp_move_value(X1, E) :-
 %% `std::move(a)[i]' and `static_cast<T (&&)[N]>(a)[i]' (1.6.218): the element of the array itself, moved; the subscript was asked of the cast, `subscripted value is not an array, pointer, or vector'
 cpp_xvalue_array(A, X) :- ( A = ccast(_, rref(_, T), X) ; A = move(X), catch(ccl_type_of(X, T), _, fail), T \== unknown ), catch(ccl_resolve_type(T, arr(_, _)), _, fail), !.
 %% the helpers of the conditional and of && and || (1.6.196, above): a vector operand lane by lane, else as before
-cpp_expr_logic(Ctx, Op, A1, B, bin(Op, A1, B1)) :- nb_current('$ccl_vecs', yes), ( cpp_vector_operand(A1) -> true ; cpp_vector_operand(B) ), !, cpp_expr(Ctx, B, B1).   % ... the lowering's (ir_vec_logic/6), a scalar beside the vector in each lane
 cpp_expr_logic(Ctx, Op, A1, B, E) :- cpp_cond_branch(Ctx, B, B0, Tb), cpp_cond_flag(Tb, B0, B1), cpp_logic_bool(Op, A1, B1, A2, B2), cpp_operator(Op, A1, [B1], bin(Op, A2, B2), E).   % the right operand's temporaries flagged (cpp_cond_branch, 0.201)
 cpp_expr_cond(Ctx, C1, A, B, call(id('__builtin_ccl_select'), [C1, A1, B1])) :- cpp_vector_operand(C1), !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1).
 cpp_expr_cond(Ctx, C1, A, B, cond(C2, A1, B1)) :- cpp_cond_bool(C1, C2), cpp_cond_branch(Ctx, A, A00a, Ta0), cpp_cond_branch(Ctx, B, B00b, Tb0), cpp_cond_set_arm(A00a, B00b), cpp_cond_classes_check(A00a, B00b), cpp_cond_base_arm(A00a, B00b, A0), cpp_cond_base_arm(B00b, A00a, B0), cpp_cond_arms_convert(A0, Ta0, B0, Tb0, A0c, Ta0c, B0c, Tb0c),

@@ -263,3 +263,5 @@ refagg|w|refagg3.cpp|
 aggbase|r|aggbase5.cpp|-Wl,--no-as-needed -lc++abi -std=c++20
 missinc|w|fwnone1.c|-F fwg
 missinc|w|missinc4.c|-F fwg
+orprec|l|orprec1.c|-Wall
+orprec|l|orprec1.cpp|-Wall
