@@ -30089,7 +30089,7 @@ in the first topic (The ccllib gate).
   an incomplete type's. Its uses say nothing. C++'s static bit-field is `static member 'b' cannot be a bit-field`, C's member
   with an initializer or a body `expected ';' at end of declaration list`, and an array of a negative size has one word where
   the reader has said it (`ck_neg_read/1`). Fixtures `J/fieldfault1.c`, `J/fieldfault2.c`, `J/fieldfault1.cpp`. (1.6.214)
-- A DEFAULT ARGUMENT AT FAULT IS SAID WHERE IT STANDS AND BY NO CALL THAT TAKES IT (`cpp_dflt_bad_note/1`, `cpp_dflt_sound/2`),
+- A DEFAULT ARGUMENT AT FAULT IS SAID WHERE IT STANDS AND BY NO CALL THAT TAKES IT (`cpp_dflt_bad_note/1`, `cpp_dflt_told/3`),
   and one that names a parameter of its function or a data member of its class is clang++'s `default argument references
   parameter 'a'` or `invalid use of non-static data member 'm'` ([dcl.fct.default]/9; `cpp_default_named/3`). Fixture
   `J/dfltarg1.cpp`. (1.6.214)
@@ -30116,6 +30116,26 @@ in the first topic (The ccllib gate).
   `int j[zz];` was a variable length array's (`ck_vla_word/3`). Fixtures `J/undecltwice1.c`, `J/undecltwice1.cpp`. (1.6.214)
 - A TYPEDEF OF ITS OWN NAME, `typedef T T;`, IS ONE OF INT, with the name's error (`ccl_typedef_self/3`); it was resolved
   without end, in C and in C++. Fixture `J/selftypedef1.c`, `J/selftypedef1.cpp`. (1.6.214)
+- A TYPE'S NAME THAT IS USED BEFORE ITS DECLARATION IS UNKNOWN THERE, C's and C++'s ([basic.scope.pdecl], C17 6.2.1/7):
+  `typedef A B; typedef int A;`, `struct S { A a; }; typedef int A;`, a parameter's, a cast's, `sizeof(A)`, a value's `A + 1`,
+  C's `typedef struct { int v; N *next; } N;` were built with no word, since the passes know a type's name in the whole file,
+  and `typedef A B; typedef B A;` never ended. The reader notes a name that it takes for a type and does not know
+  (`ccl_late_guess/2`), or a value's name that nothing declares yet (`ccl_late_use/1`); at the item's end those that the item
+  holds and nothing inside it declares wait (`ccl_late_open/2`, `ccl_late_in/2`), and where a later item declares one, or an
+  #include brings it, the name is `N-@late` in the items before (`ccl_late_item/3`), which nothing declares, and `N` in every
+  word (`ccl_name_shown/2`). A class with bases, a member's body outside its class and a library's template by its name are not
+  asked. Fixtures `J/latetype1.c`, `J/latetype1.cpp`, `J/latetype2.cpp`. (1.6.214)
+- A FUNCTION WHOSE SIGNATURE NAMES AN UNKNOWN TYPE KEEPS ITS BODY'S ERRORS, C's too (`ir_rc_sig/2`): the name is an int's there,
+  the parameter's uses say nothing, and its word stands before the body's of its line. `(Q)n + zz` over an unknown Q has Q's
+  word alone, since clang's parser leaves the rest of the statement, the list or the argument out, and `(Q *)n` a second one,
+  `expected expression` (`ir_rc_rx/2`, `cpp_cast_unknown_words/4`). C++'s `sizeof(Q *)` and `alignof(Q *)` were built, in a bound,
+  an enumerator, a member and a template's text too (`ccl_sized_ok/4`). Fixtures `J/sigunk1.c`, `J/castunk1.c`,
+  `J/sizeunk1.cpp`. (1.6.214)
+- THE PARTS OF A TEMPLATE'S DEPENDENT EXPRESSION THAT NAME NOTHING THAT DEPENDS ARE ASKED WITH NO INSTANCE ([temp.res.general]/6):
+  `return n + f("a");` over `int f(int)` was built. `cpp_tdef_parts/4` gives each largest part, an operand's, an argument's, a
+  condition's and an initializer's, as a statement of its own, `'$tdef_part'(L, E)`, whose errors stand and of whose words those
+  of the parse (`cpp_tdef_part_word/1`): clang asks no conversion of an expression that depends. A word that the definition has
+  said so no instance says again (`'$ir_tdef_part'`), a comma's apart. Fixture `J/tmplpart1.cpp`. (1.6.214)
 - `-fno-spell-checking` ACTS: no `did you mean` of a name (`dr_typo_nearest/4`); the last of it and `-fspell-checking` wins.
   (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;

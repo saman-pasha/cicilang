@@ -383,3 +383,10 @@ selftypedef|w|selftypedef1.c|-ferror-limit=0
 selftypedef|w|selftypedef1.cpp|-ferror-limit=0
 dmifault|w|dmifault2.cpp|-ferror-limit=0 -fno-spell-checking
 fieldfault|w|fieldfault2.c|-ferror-limit=0 -fno-spell-checking
+latetype|w|latetype1.c|-ferror-limit=0 -fno-spell-checking
+latetype|w|latetype1.cpp|-ferror-limit=0 -fno-spell-checking
+latetype|r|latetype2.cpp|
+sigunk|w|sigunk1.c|-ferror-limit=0 -fno-spell-checking
+castunk|w|castunk1.c|-ferror-limit=0 -fno-spell-checking
+castunk|w|sizeunk1.cpp|-ferror-limit=0 -fno-spell-checking
+tmplpart|w|tmplpart1.cpp|-ferror-limit=0 -fno-spell-checking

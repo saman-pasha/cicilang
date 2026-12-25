@@ -65,3 +65,9 @@ namespace a { int ga(Tx n) { return zz; } }
 typedef int Tx;
 namespace a { Tx tx; int gb() { return tx + zz; } }
 struct Sx { void f() { Ty a; a = zz; } typedef int Ty; };
+namespace a { int gd(Tw n) { return zz; } }
+namespace b { typedef int Tw; }
+struct Sy { int f() { Tz a = 1; return a + zz; } int g() { Sz s; Ez e; return zz; } typedef int Tz; struct Sz { int k; }; enum Ez { E1z }; };
+typedef long Tz;
+struct Sz { int j; };
+enum Ez { E2z };

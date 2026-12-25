@@ -37,7 +37,7 @@ ir_rc_keep_first(E) :- ( nb_current('$ir_rc_first', none) -> ir_rc_words(W), nb_
 ir_rc_note(E) :- nb_current('$ir_trial', yes), \+ ir_trial_says(E), !.   % ... in an unused function of an own header (ir_rc_again/3)
 ir_rc_note(E) :- ir_rc_macro_dead(E), !.
 ir_rc_note(E) :- E = error(not_lowered(W), _), ir_soft(W), !, ir_rc_the_note(E, Nt), nb_setval('$ir_fail_note', none), ir_rc_place(E, P, L), ir_rc_put(w(soft(E, Nt), P, L)).
-ir_rc_note(error(not_lowered(undeclared_use(Rc)), _)) :- Rc == '$rc', !, nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes).   % an error that says nothing
+ir_rc_note(error(not_lowered(undeclared_use(Rc)), _)) :- atom(Rc), sub_atom(Rc, 0, _, _, '$rc'), !, nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes).   % an error that says nothing
 ir_rc_note(error(not_lowered(typedef(Nm)), Wh)) :- atom(Nm), catch('$cpp_inst_fault'(Nm, _), _, fail), !, ( Wh = where(_, line(L)), integer(L) -> true ; L = 0 ), ir_rc_inst_note(Nm, L).
 ir_rc_note(error(not_lowered(undeclared_use(Q)), P)) :- nb_getval('$ir_rc_tmpl', Ss), Ss \== [], ir_rc_place(error(not_lowered(undeclared_use(Q)), P), F, L), member(L0-Q, Ss), ( ccl_line_plain(L0, F, L) -> true ; L0 == L ), !.   % a template's definition said it (1.6.199, cpp_tmpl_names/1): its instances ask it not again
 ir_rc_note(E) :- ir_rc_class(E, K, T), ( K == clang -> ir_rc_note(E, T) ; ir_rc_keep_first(E) ).
@@ -2351,24 +2351,21 @@ dr_abs_decl(P, L) :- ccl_include_path(Ds), ( member(D, Ds), atom(D), member(N, [
 dr_abs_line(P, X, L) :- read_file_to_codes(P, Cs), split_string(Cs, "\n", "", Ls), nth1(L, Ls, S), string_codes(S, SC), atom_codes(A, SC), sub_atom(A, _, _, _, X), !.
 %% A TYPE'S NAME THAT IS USED BEFORE ANYTHING DECLARES IT AND DECLARED LATER IN THE FILE (1.6.214; C17 6.2.1/7, [basic.scope.pdecl]): `typedef A B; typedef int A;', `struct S { A a; }; typedef int A;', a
 %% parameter's, a cast's, and C's `typedef struct { int v; N *next; } N;' were built with no word -- the passes know a type's name in the whole file --, and `typedef A B; typedef B A;' never
-%% ended. The reader takes a name where a type alone can stand (ccl_typedef_name//3) and notes the one that it does not know then, `'$ccl_guess''; the item's own are pending, each with its namespace's
-%% path, until an item declares one that the first can see, or an #include brings it. The name is `N-@late' then in the items before, which nothing declares, and `N' again in each word (ccl_name_shown/2)
+%% ended. The reader takes a name where a type alone can stand (ccl_typedef_name//3) and notes the one that it does not know then, `'$ccl_guess''; the item's own are pending
+%% until an item declares one or an #include brings it. The name is `N-@late' then in the items before, which nothing declares, and `N' again in each word (ccl_name_shown/2)
 ccl_late_guess(Env, N) :- ( ccl_known_typedef(Env, N) -> true ; nb_current('$ccl_lib_unit', yes) -> true ; \+ atom(N) -> true ; ccl_lang(cpp), ccl_known_template(N) -> true ; nb_current('$ccl_guess', Gs), \+ memberchk(N, Gs) -> nb_setval('$ccl_guess', [N|Gs]) ; true ).
 %% ... and a name that stands for a value, `sizeof(A)' and `A + 1', is such a one too (ccl_uses_keep/0); a call's in C declares a function
 ccl_late_use(Us) :- ( nb_current('$ccl_guess', _) -> forall(( member(use(K, N, _), Us), ( K == value -> true ; K == call, ccl_lang(cpp) ) ), ccl_late_guess(genv, N)) ; true ).
 ccl_late_open(_, Ns) :- nb_current('$ccl_guess', Gs), nb_current('$ccl_pend', Ps0), ( Gs == [], Ps0 == [] ; nb_current('$ccl_lib_unit', yes) ), !, Ns = [].
-ccl_late_open(I, Ns) :- nb_getval('$ccl_guess', Gs), nb_getval('$ccl_pend', Ps0), nb_setval('$ccl_guess', []), findall(N, member(p(N, _), Ps0), Ns0), append(Gs, Ns0, Ns1), sort(Ns1, Ns2), include(ccl_late_in(I), Ns2, Ns),
-    ccl_ns_path_now(P), findall(p(N, P), ( member(N, Ns), \+ memberchk(N, Ns0) ), Ps1), append(Ps1, Ps0, Ps2), partition(ccl_late_told(I, P), Ps2, Ls, Ps), nb_setval('$ccl_pend', Ps),
-    ( Ls == [] -> true ; nb_getval('$ccl_late', Ls0), findall(N, member(p(N, _), Ls), Ls1), append(Ls1, Ls0, Ls2), nb_setval('$ccl_late', Ls2) ).
+ccl_late_open(I, Ns) :- nb_getval('$ccl_guess', Gs), nb_getval('$ccl_pend', Ps0), nb_setval('$ccl_guess', []), append(Gs, Ps0, Ns1), sort(Ns1, Ns2), include(ccl_late_in(I), Ns2, Ns),
+    append(Ns, Ps0, Ps1), sort(Ps1, Ps2), partition(ccl_late_declares(I), Ps2, Ls, Ps), nb_setval('$ccl_pend', Ps), ( Ls == [] -> true ; nb_getval('$ccl_late', Ls0), append(Ls, Ls0, Ls1), nb_setval('$ccl_late', Ls1) ).
 %% ... one that the item holds as a type's name and that nothing inside the item declares: a class's member type, which its functions' bodies see from the class's end, a template's parameter; a class with bases may have it from them
 ccl_late_in(I, N) :- ( X = base(_, [typedef(N)]) ; X = id(N) ), ck_sub_term(X, I), nonvar(X), !, ( ccl_lang(cpp) -> \+ ccl_late_inner(I, N) ; true ).
 ccl_late_inner(I, N) :- ck_sub_term(X, I), compound(X), ccl_late_inner_(X, I, N), !.
 ccl_late_inner_(class(_, N1, Bs, _), _, N) :- ( Bs \== [] -> true ; N1 == N ).
 ccl_late_inner_(function(_, _, _, F, _, _, _), _, _) :- \+ atom(F).
 ccl_late_inner_(typedef(L, Vs), I, N) :- \+ I = typedef(L, Vs), is_list(Vs), member(var(M, _, _), Vs), M == N.
-ccl_late_inner_(X, _, N) :- functor(X, F, _), memberchk(F, [struct, union, enum, enum_class, tparam]), arg(_, X, M), M == N.
-%% ... the item declares it where the use's path sees it
-ccl_late_told(I, P, p(N, P1)) :- append(P, _, P1), ccl_late_declares(I, N), !.
+ccl_late_inner_(X, _, N) :- functor(X, F, _), memberchk(F, [struct, union, enum, enum_class]), arg(1, X, M), M == N.
 ccl_late_declares(typedef(_, Vs), N) :- member(var(M, T, _), Vs), ( M == N -> true ; ccl_late_tag(T, N) ), !.
 ccl_late_declares('$splice'(Is), N) :- member(I, Is), ccl_late_declares(I, N), !.
 ccl_late_declares(declare(_, B), N) :- ccl_late_tag(B, N), !.
@@ -2388,5 +2385,5 @@ ccl_late_marks([], _, []).
 ccl_late_marks([X0|Xs0], Ms, [X|Xs]) :- ccl_late_mark(X0, Ms, X), ccl_late_marks(Xs0, Ms, Xs).
 %% ... the reader's table of a typedef: its own name inside its type is unknown there, `typedef int (*F)(F);', and one whose type is by others the name itself is clang's int, the first of them at fault
 ccl_late_note(N, T0, T) :- atom(N), nb_current('$ccl_guess', Gs), Gs = [_|_], memberchk(N, Gs), !, ccl_late_mark(T0, [N], T).
-ccl_late_note(N, T0, T) :- ( nb_current('$ccl_pend', Ps), Ps = [_|_], memberchk(p(N, _), Ps), ccl_late_reaches(T0, N, 20) -> T = base([], [int]) ; T = T0 ).
+ccl_late_note(N, T0, T) :- ( nb_current('$ccl_pend', Ps), memberchk(N, Ps), ccl_late_reaches(T0, N, 20) -> T = base([], [int]) ; T = T0 ).
 ccl_late_reaches(T, N, K) :- K > 0, X = base(_, [typedef(M)]), ck_sub_term(X, T), atom(M), ( M == N -> true ; catch(ccl_typedef_find(M, T1), _, fail), K1 is K - 1, ccl_late_reaches(T1, N, K1) ), !.
