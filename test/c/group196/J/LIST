@@ -420,3 +420,9 @@ nestedcls|w|nestedcls1.cpp|-ferror-limit=0 -fno-spell-checking
 nestedcls|w|nestedcls2.cpp|-ferror-limit=0 -fno-spell-checking
 localcls|w|localcls1.cpp|-ferror-limit=0 -fno-spell-checking
 localcls|r|localcls2.cpp|
+tmplredef|w|tmplredef1.cpp|-ferror-limit=0 -fno-spell-checking
+tmplredef|w|tmplredef2.cpp|-ferror-limit=0 -fno-spell-checking
+localredef|w|localredef1.cpp|-ferror-limit=0 -fno-spell-checking
+localredef|w|localredef1.c|-ferror-limit=0 -fno-spell-checking
+listassign|w|listassign1.cpp|-ferror-limit=0 -fno-spell-checking
+listassign|r|listassign2.cpp|

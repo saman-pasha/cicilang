@@ -336,12 +336,16 @@ cpp_expr(Ctx, bin(Op, A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1)
 cpp_expr(Ctx, X, E) :- ( X = cond(_, _, _) ; X = comma(_, _) ), cpp_moved_cast(X, X1), !, cpp_expr(Ctx, X1, E).   % the casts that the moves are (1.6.214, cpp_moved_cast/2)
 cpp_expr(Ctx, bind_ref(A, B), bind_ref(A1, B1)) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1).   % a reference member BOUND in a constructor: the slot takes the address
 cpp_expr(Ctx, assign('=', '$init'(id(V)), E0), assign('=', '$init'(id(V)), E)) :- cpp_promoted_object(V), !, cpp_expr(Ctx, E0, E).   % a temporary that the read made of a struct that is a class here (1.6.214, ccl_promoted/2)
+%% A BRACED LIST GIVEN TO A SCALAR BY AN ASSIGNMENT, a compound one too (1.6.214; [expr.assign]/8): `k += {1}' was `not lowered yet: expr(init(...))', valid C++, and so was the word of `k = {1, 2}'.
+%% Its one item has the words of an initialization, each pair of braces past the first its own, and what an error leaves is the item's value
+cpp_expr(Ctx, assign(Op, A, init(Items)), E) :- nb_getval('$cpp_in_lib', no), is_list(Items), \+ ( member(item(D, _), Items), D \== [] ), cpp_quiet_type(Ctx, A, _, TA0), TA0 \== unknown, ccl_unref(TA0, TA), cpp_braced_scalar_type(TA), \+ cpp_class_of_type(TA, _), !, cpp_scalar_list(Ctx, Op, A, TA, Items, E).
 cpp_expr(Ctx, assign(Op, A, B), E) :- Op \== '=', !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1), cpp_place_checked(cpp_assignable_named(A, A1), A1, B1, E2), ( nonvar(E2) -> E = E2 ; cpp_fn_compound(A1, B1), ( Op == '+=' -> cpp_ptr_operands('+', A1, B1) ; Op == '-=' -> cpp_ptr_operands('-', A1, B1), cpp_ptr_minus_assign(A1, B1) ; true ), cpp_operator(Op, A1, [B1], assign(Op, A1, B1), E0), cpp_rhs_first(E0, E) ).
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- \+ ( member(item(D, _), Items), D \== [] ), cpp_expr(Ctx, A, A1), cpp_class_of_type_of(A1, C),   % A BRACED LIST ASSIGNED TO A CLASS ([expr.ass]/9; 0.132): where the class's own operator= takes no list, `x = {a, b}' is `x = C{a, b}', the temporary through the constructors, then the assignment -- libc++'s split_view writes `__next_ = {__cur_, __cur_};' over a subrange, and the list reached the lowering
     ( nb_getval('$cpp_in_lib', no), cpp_own_assigns(C) -> true ; \+ catch(cpp_method(C, operator('='), [init(Items)], _, _), error(not_lowered(_), _), fail) ), !,   % ... and a class whose operators = are its copy and its move takes the temporary by the move (1.6.196)
-    findall(V, member(item(_, V), Items), Vs), ( nb_getval('$cpp_in_lib', no), T9 = base([], [typedef(C)]), ( cpp_aggregate_class(C), cpp_list_excess(T9, Vs) -> true ; Items \== [], cpp_explicit_ctor_of(Ctx, C, Items, _, _) ) -> cpp_list_unfit(C, T9) ; true ),
+    findall(V, member(item(_, V), Items), Vs), ( nb_getval('$cpp_in_lib', no), T9 = base([], [typedef(C)]), ( cpp_aggregate_class(C), \+ cpp_list_based(T9), ( cpp_list_excess(T9, Vs) -> true ; cpp_list_misfit(T9, Vs) ) -> true ; Items \== [], cpp_explicit_ctor_of(Ctx, C, Items, _, _) ) -> cpp_list_unfit(C, T9) ; true ),
     ( Vs == [] -> T = call(id(C), []) ; T = braced_temp(call(id(C), Vs)) ),
-    cpp_expr(Ctx, assign('=', A, T), E).
+    (   nb_getval('$cpp_in_lib', no), cpp_has_ctors(C), \+ ( cpp_class(C, cls(_, _, MsC, _, _, _)), member(method(_, _, _, operator('='), _, _, _), MsC) ) -> catch(cpp_expr(Ctx, assign('=', A, T), E0), Er, true), ( var(Er) -> E = E0 ; Er = error(not_lowered(Wr), _), ck_sub_term(Wn, Wr), compound(Wn), ( Wn = no_constructor(C, _) ; Wn = no_matching_ctor(C) ) -> cpp_list_unfit(C, base([], [typedef(C)])) ; throw(Er) )   % no constructor takes the list: no operator= does ([over.best.ics]; 1.6.214)
+    ;   cpp_expr(Ctx, assign('=', A, T), E) ).
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- ( Items = [item([], _)] ; Items == [] ), cpp_expr(Ctx, A, A1), catch(ccl_type_of(A1, TA0), _, fail), nonvar(TA0), TA0 \== unknown, ccl_unref(TA0, TA),
     cpp_braced_scalar_type(TA), \+ cpp_class_of_type(TA, _), !, ( Items = [item(_, X)] -> X2 = '$narrow_checked'(TA, X) ; cpp_zero_of(TA, X2) ), cpp_expr(Ctx, assign('=', A, X2), E).   % A BRACED LIST ASSIGNED TO A SCALAR is its one item, or its zero ([expr.assign]/8; 1.6.75): `x = {4}' was `not lowered yet: expr(init(...))'
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- cpp_quiet_type(Ctx, A, _, T0), ccl_unref(T0, T1), cpp_list_target(T1, Items), ir_unqual(T1, T), !,   % A BRACED LIST ASSIGNED TO A PLAIN STRUCT OR A UNION, and one with designators to an aggregate class, is a value of it
@@ -598,14 +602,38 @@ cpp_call_expr(Ctx, F, As, E) :- cpp_where(args(F), cpp_exprs(Ctx, As, As1)), cpp
 cpp_paren_value_fault(F, W) :- cpp_value_called_type(F, T), ( catch(once(ccl_resolve_type(T, arr(_, _))), _, fail) -> W = array_value_init ; cpp_default_ctor_fault(T, paren, W) ).
 cpp_value_called_type(id(N), base([], [typedef(N)])) :- atom(N), \+ cpp_local(N), ( catch(ccl_typedef_of(N, _), _, fail) -> true ; catch(cpp_class_l(N, _), _, fail) -> true ; catch(ccl_tag(N, _), _, fail) ), !.   % a plain struct's or union's tag, which C++ names as its type
 cpp_value_called_type(F, base([], [typedef(F)])) :- ( F = scoped(P, N), is_list(P), atom(N) ; F = tmpl(N, _), atom(N), catch(( cpp_class_template(N, _, Item), cpp_template_class_def(Item) ), _, fail) ), cpp_object_class(base([], [typedef(F)]), _, _, _), !.   % ... a class by its qualified name or its template-id (1.6.65): `n::P()', `B<int>()'
+cpp_scalar_list(_, _, _, _, [_, _|_], _) :- !, cpp_refuse_stmt(fault(['excess elements in scalar initializer'])).
+cpp_scalar_list(Ctx, Op, A, TA, Items, E) :- ( Items = [item(_, X0)] -> cpp_brace_strip(X0, X), ( X = init(Is) -> cpp_scalar_list(Ctx, Op, A, TA, Is, E1) ; X2 = '$narrow_checked'(TA, X) ) ; X = none, cpp_zero_of(TA, X2) ),
+    (   nonvar(E1) -> E = E1
+    ;   X \== none, cpp_scalar_from_class(Ctx, X, TA, W) -> cpp_refuse_stmt(W)
+    ;   ( Op == '=' -> X3 = X2 ; X3 = cast(TA, X2), ( X == none -> true ; cpp_expr(Ctx, X, X1), cpp_int_ptr_check(value, TA, X1) ) ), cpp_expr(Ctx, assign(Op, A, X3), E) ).
+%% ... a class's value that no conversion function gives the scalar is an initialization's `no viable conversion', where `k = s' is `assigning to ... from incompatible type'
+cpp_scalar_from_class(Ctx, X, TA, fault(['no viable conversion from \'', SX, '\' to \'', ST, '\''])) :- X \= init(_), cpp_quiet_type(Ctx, X, _, TX0), TX0 \== unknown, ccl_unref(TX0, TX), ( cpp_plain_record(TX) -> true ; cpp_class_of_type(TX, C), \+ cpp_lib_class(C), \+ cpp_has_conversion(C) ), cpp_top_unqual(TX, TX1), ir_type_aka(TX1, SX), ir_type_aka(TA, ST).
 cpp_list_target(T, _) :- cpp_plain_record(T), !.
 cpp_list_target(T, Items) :- member(item([_|_], _), Items), catch(cpp_class_of_type(T, C), _, fail), cpp_aggregate_class(C), !.
 %% ... the value as `T{...}' writes it, whose words of a narrowing are its own; a list that the struct does not take is clang++'s `no viable overloaded '=''
+cpp_list_value(T, [item([], V)], V) :- V \= init(_), catch(( cpp_aggregate_arg_type(V, T0), ccl_unref(T0, T1), cpp_strip_quals(T1, _, T2), cpp_same_type(T2, T) ), _, fail), !.   % `s = {s};' is its copy ([dcl.init.list]/3.2; 1.6.214); it was `no viable overloaded '='', valid C++
 cpp_list_value(T, Items, B) :- cpp_rec_tag(T, N), atom(N), N \== anon, \+ member(item([_|_], _), Items), cpp_value_called_type(id(N), _), !, findall(V, member(item(_, V), Items), Vs),
-    ( nb_getval('$cpp_in_lib', no), Vs = [_|_], ( cpp_list_excess(T, Vs) -> true ; \+ catch(cpp_aggregate_args(Vs, T), _, true) ) -> cpp_list_unfit(N, T) ; true ), ( Vs == [] -> B = call(id(N), []) ; B = braced_temp(call(id(N), Vs)) ).
+    ( nb_getval('$cpp_in_lib', no), Vs = [_|_], ( cpp_list_excess(T, Vs) -> true ; cpp_list_misfit(T, Vs) -> true ; \+ catch(cpp_aggregate_args(Vs, T), _, true) ) -> cpp_list_unfit(N, T) ; true ), ( Vs == [] -> B = call(id(N), []) ; B = braced_temp(call(id(N), Vs)) ).
 cpp_list_value(T, Items, compound_lit(T, init(Items))).
 %% ... more items than an aggregate of scalar members has
 cpp_list_excess(T, Vs) :- catch(( ccl_resolve_type(T, RT), RT = base(_, [struct(_, _)]), ccl_members_of(RT, Ms0), ccl_initialized_members(Ms0, Ms), findall(MT, member(member(MT, _, _), Ms), MTs) ), _, fail), length(MTs, N), length(Vs, K), K > N, \+ ( member(MT, MTs), ( \+ cpp_scalar_member_type(MT) ; catch(ccl_resolve_type(MT, arr(_, _)), _, fail) ) ).   % no member takes several by its elided braces, an array's elements among them
+%% ... or an item that a scalar member takes not (1.6.214): `s = {"a"};' over `int a, b;' stored the address's bits with no word
+%% A list with no inner braces is held to the scalars of the aggregate in their order, those of its arrays and its inner structs too; one of its own type is its copy ([dcl.init.list]/3.2)
+cpp_list_misfit(T, Vs) :- Vs = [_|_], catch(( ccl_resolve_type(T, RT), ccl_members_of(RT, Ms0), ( RT = base(_, [struct(_, _)]) -> ccl_initialized_members(Ms0, Ms) ; RT = base(_, [union(_, _)]), Ms0 = [M1|_], Ms = [M1] ) ), _, fail), \+ cpp_list_based(T),
+    (   \+ member(init(_), Vs), \+ ( member(V, Vs), \+ ( catch(ccl_type_of(V, VT), _, fail), cpp_list_scalar(VT) ) ), findall(MT, member(member(MT, _, _), Ms), MTs), catch(cpp_list_leaves(MTs, Ls, []), _, fail) -> length(Ls, N), length(Vs, K), ( K > N -> true ; nth0(I, Vs, V1), nth0(I, Ls, L1), catch(cpp_int_ptr_words(value, L1, V1, _), _, fail) )
+    ;   cpp_list_misfit_(Ms, Vs) ), !.
+%% ... a class of bases, whose first items are theirs
+cpp_list_based(T) :- cpp_class_of_type(T, C), cpp_class(C, cls(B, _, _, _, _, _)), B \== none, !.
+cpp_list_bound(N0, N) :- ( integer(N0) -> N = N0 ; N0 = int(N), integer(N) ).
+cpp_list_scalar(T) :- ccl_resolve_type(T, R), ( ccl_is_arith(R) -> true ; R = ptr(_, _) -> true ; cpp_enum_type(R, _) -> true ; R = arr(_, E), ccl_resolve_type(E, base(_, [char])) ), !.
+%% ... the scalars of a list of types, none where a class, a union, a reference or an array of characters is among them
+cpp_list_leaves([], R, R).
+cpp_list_leaves([T|Ts], R0, R) :- ccl_resolve_type(T, RT), !, ( RT = arr(N0, E) -> cpp_list_bound(N0, N), N =< 64, \+ ccl_resolve_type(E, base(_, [char])), findall(E, between(1, N, _), Es), cpp_list_leaves(Es, R0, R1)
+    ; cpp_list_scalar(RT) -> R0 = [T|R1] ; \+ cpp_class_of_type(T, _), RT = base(_, [struct(_, _)]), ccl_members_of(RT, Ms0), ccl_initialized_members(Ms0, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), cpp_list_leaves(MTs, R0, R1) ), cpp_list_leaves(Ts, R1, R).
+cpp_list_misfit_([member(MT, _, _)|Ms], [V|Vs]) :- catch(ccl_resolve_type(MT, RT), _, fail), ( RT = arr(N0, _), cpp_list_bound(N0, N), V = init(Is), \+ ( member(item(D, _), Is), D \== [] ), length(Is, K), K > N -> true
+    ; catch(( cpp_scalar_member_type(MT), RT \= arr(_, _) ), _, fail), ( V = init(Is) -> ( Is = [_, _|_] -> true ; Is = [item(_, V1)], cpp_list_misfit_([member(MT, x, none)], [V1]) ) ; catch(cpp_int_ptr_words(value, MT, V, _), _, fail) ) -> true
+    ; ( RT = base(_, _) ; RT = ptr(_, _) ; V = init(_) ), \+ ( V \= init(_), \+ catch(cpp_list_scalar(RT), _, fail) ), cpp_list_misfit_(Ms, Vs) ), !.   % (past an item with elided braces the places are not told)
 cpp_list_unfit(N, T) :- ( ir_type_aka(T, S) -> true ; S = N ), findall(n(class(N), ['candidate function (the implicit ', K, ' assignment operator) not viable: cannot convert initializer list argument to ''', Q, S, '''']), member(K-Q, [copy-'const ', move-'']), Ns),
     cpp_noted(no_viable_assign('='), Ns, W), cpp_refuse_stmt(W).
 cpp_step_null(A) :- A == nullptr, nb_getval('$cpp_in_lib', no).   % `nullptr++' is no step of a place (1.6.214): `cannot increment value of type 'std::nullptr_t''

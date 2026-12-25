@@ -3437,6 +3437,7 @@ dr_value_text(goto_into_vla(_), ['cannot jump from this goto statement to its la
 dr_value_text(igoto_nolabels, ['indirect goto in function with no address-of-label expressions']).   % a computed goto's words (1.6.79)
 dr_value_text(igoto_pass(A), ['passing ''', A, ''' to parameter of incompatible type ''const void *''']).
 dr_value_text(igoto_assign(A), ['assigning to ''const void *'' from incompatible type ''', A, '''']).
+dr_value_text(xtor_list(K, C), [K, S, '\' must not return a value']) :- dr_class_spelled(C, S).
 dr_value_text(xtor_returns(ctor, C), ['constructor ''', S, ''' should not return a value [-Wreturn-mismatch]']) :- dr_class_spelled(C, S).
 dr_value_text(xtor_returns(dtor, C), ['destructor ''~', S, ''' should not return a value [-Wreturn-mismatch]']) :- dr_class_spelled(C, S).
 dr_value_text(register_cpp17, ['ISO C++17 does not allow ''register'' storage class specifier [-Wregister]']).

@@ -3109,7 +3109,7 @@ ccl_redef_fn_check(N, T, F, L) :-
     ;   ( ccl_redef_implicit_at(N, Pv), \+ ccl_redef_obj_compat(fn(base([], [int]), [], q(false, [noproto])), T) -> ccl_refuse_on(F, L, ['conflicting types for \'', N, '\''], Pv) ; true ), ccl_redef_see(ft, N, T) ).
 ccl_redef_obj_compat(T00, T10) :- ccl_lang(c), ( X = T00 ; X = T10 ), ck_sub_term(Y, X), compound(Y), Y = typedef(N), atom(N), \+ catch(ccl_typedef_of(N, _), _, fail), !.   % a type's name that nothing declares has its own word (1.6.196)
 ccl_redef_obj_compat(T00, T10) :- ccl_redef_adjust(T00, T0), ccl_redef_adjust(T10, T), catch(ccl_type_canon(T0, K00), _, fail), catch(ccl_type_canon(T, K10), _, fail), !, ccl_canon_unown(K00, K01), ccl_canon_unown(K10, K1), ccl_canon_conv_off(K01, K0), ccl_canon_conv_off(K1, K),
-    ( ccl_canon_compat(K0, K) -> true ; ccl_redef_enum_int(K0, K) -> true ; ccl_redef_enum_int(K, K0) ),
+    ( ccl_lang(cpp), ( ccl_redef_enum_apart(K0, K) ; ccl_redef_enum_apart(K, K0) ) -> fail ; ccl_canon_compat(K0, K) -> true ; ccl_redef_enum_int(K0, K) -> true ; ccl_redef_enum_int(K, K0) ),
     ccl_redef_ptr_quals(T0, P0), ccl_redef_ptr_quals(T, P), P0 == P.
 ccl_redef_obj_compat(_, _).
 %% ... a function's own calling convention has words of its own over two declarations (1.6.214, the driver's dr_uattr_twice_word/6)
@@ -3147,7 +3147,11 @@ ccl_canon_unown(T, T).
 ccl_canon_cv(X) :- memberchk(X, [const, volatile, restrict, '_Atomic']), !.
 ccl_canon_unown_l([], []).
 ccl_canon_unown_l([A|As], [B|Bs]) :- ccl_canon_unown(A, B), ccl_canon_unown_l(As, Bs).
-ccl_redef_enum_int(base(Q, [enum(_)]), base(Q, S)) :- memberchk(int, S).
+ccl_redef_enum_int(base(Q, [enum(Tg)]), base(Q, S)) :- memberchk(int, S), \+ ( catch(ccl_tag(Tg, Es), _, fail), is_list(Es) ).   % (one whose enumerators the read knows has its own type, ccl_enum_compat_specs/2, 1.6.214)
+%% ... and C++'s is no integer type's ([dcl.enum]/1; 1.6.214): `E e; int e;'
+ccl_redef_enum_apart(ptr(A), ptr(B)) :- !, ccl_redef_enum_apart(A, B).
+ccl_redef_enum_apart(arr(_, A), arr(_, B)) :- !, ccl_redef_enum_apart(A, B).
+ccl_redef_enum_apart(base(_, [enum(_)]), base(_, S)) :- S \= [enum(_)].
 %% ... and a pointer's own qualifiers at each level, an array's elements' too, which the canonical type sets aside: `int
 %% *const x;' then `int *x;'
 ccl_redef_ptr_quals(T, Ps) :- catch(ccl_resolve_type(T, R), _, fail), !,
@@ -3263,12 +3267,14 @@ ccl_scd_item(label(_, _, S), Cx, Sc0, Sc) :- !, ccl_scd_items([S], Cx, Sc0, Sc).
 ccl_scd_item(case(_, _, S), Cx, Sc0, Sc) :- !, ccl_scd_items([S], Cx, Sc0, Sc).
 ccl_scd_item(default(_, S), Cx, Sc0, Sc) :- !, ccl_scd_items([S], Cx, Sc0, Sc).
 ccl_scd_item('$splice'(Js), Cx, Sc0, Sc) :- is_list(Js), !, ccl_scd_items(Js, Cx, Sc0, Sc).
-ccl_scd_item(template(_, _, function(L, _, _, _, Ps, _, Body)), Cx, Sc, Sc) :- !, ( Body = block(_), Cx = cx(F, _) -> ccl_scd_fn(Ps, Body, F, L) ; true ).
-ccl_scd_item(template(_, _, I), Cx, Sc0, Sc) :- !, ( compound(I), ccl_scd_item(I, Cx, Sc0, Sc) -> true ; Sc = Sc0 ).
+ccl_scd_item(template(_, TPs, function(L, _, _, _, Ps, _, Body)), Cx, Sc, Sc) :- !, ( Body = block(_), Cx = cx(F, _) -> ccl_scd_in_tpl(TPs, ccl_scd_fn(Ps, Body, F, L)) ; true ).
+ccl_scd_item(template(_, TPs, I), Cx, Sc0, Sc) :- !, ( compound(I), ccl_scd_in_tpl(TPs, ccl_scd_item(I, Cx, Sc0, Sc)) -> true ; Sc = Sc0 ).
 ccl_scd_item(namespace(_, Nm, Js), cx(F, ns(P)), Sc, Sc) :- is_list(Js), !, append(P, [Nm], P1), nb_setval('$ccl_scd_np', P1), ccl_scd_items(Js, cx(F, ns(P1)), sc([], []), _), nb_setval('$ccl_scd_np', P).
 ccl_scd_item(extern_c(_, Js), Cx, Sc0, Sc) :- is_list(Js), !, ccl_scd_items(Js, Cx, Sc0, Sc).
 ccl_scd_item(include(_, _, file(P, _, U)), cx(_, W), Sc0, Sc) :- !, ( ccl_prog_file(P), ccl_text_header(P), ( U = unit(Js) ; U = partial(unit(Js), _, _) ) -> ccl_scd_items(Js, cx(P, W), Sc0, Sc) ; Sc = Sc0 ).
 ccl_scd_item(S, cx(F, _), Sc, Sc) :- ccl_scd_sub(S, F).
+%% ... in a template, whose parameters are in '$ccl_scd_tps' (1.6.214): a type that names one has no words yet
+ccl_scd_in_tpl(TPs, G) :- ( nb_current('$ccl_scd_tps', Ps0) -> true ; Ps0 = [] ), findall(P, ( is_list(TPs), member(TP, TPs), compound(TP), arg(2, TP, P), atom(P) ), Ps1), append(Ps1, Ps0, Ps), nb_setval('$ccl_scd_tps', Ps), ( call(G) -> R = yes ; R = no ), nb_setval('$ccl_scd_tps', Ps0), R == yes.
 %% ... the scopes inside a statement or an expression: a block's, a for's, a handler's, a lambda's; and C's extern declaration of an object is
 %% held to the file scope's type (1.6.25)
 ccl_scd_sub(X, F) :- (   \+ compound(X) -> true
@@ -3346,7 +3352,7 @@ ccl_scd_member(typedef(L, Vs), _, At, Cx, Sc0, Sc) :- !, ccl_scd_ser(L, Cx, At),
 ccl_scd_member(method(L, _, _, N, Ps, _, Body), _, At, Cx, Sc0, Sc) :- !, ccl_scd_ser(L, Cx, At), ccl_scd_name(N, fn, none, At, none, Cx, Sc0, Sc), At = at(L1, _, F), ( Body = block(_) -> ccl_scd_fn(Ps, Body, F, L1) ; true ).
 ccl_scd_member(ctor(L, _, Ps, _, Body), _, At, Cx, Sc, Sc) :- !, ccl_scd_ser(L, Cx, At), At = at(L1, _, F), ( Body = block(_) -> ccl_scd_fn(Ps, Body, F, L1) ; true ).
 ccl_scd_member(dtor(L, _, Body), _, At, Cx, Sc, Sc) :- !, ccl_scd_ser(L, Cx, At), At = at(L1, _, F), ( Body = block(_) -> ccl_scd_fn([], Body, F, L1) ; true ).
-ccl_scd_member(template(_, _, M), At0, At, Cx, Sc0, Sc) :- !, ( compound(M), ccl_scd_member(M, At0, At, Cx, Sc0, Sc) -> true ; At = At0, Sc = Sc0 ).
+ccl_scd_member(template(_, TPs, M), At0, At, Cx, Sc0, Sc) :- !, ( compound(M), ccl_scd_in_tpl(TPs, ccl_scd_member(M, At0, At, Cx, Sc0, Sc)) -> true ; At = At0, Sc = Sc0 ).
 ccl_scd_member(declare(L, B), _, At, Cx, Sc0, Sc) :- !, ccl_scd_ser(L, Cx, At), ccl_scd_base(B, none, At, Cx, Sc0, Sc).
 ccl_scd_member(_, At, At, _, Sc, Sc).
 %% a tag's second definition: C23 takes one of the same content (6.7.2.3/1); a namespace's is the desugaring's (cpp_redef_walk/3). C++'s tag of
@@ -3384,7 +3390,7 @@ ccl_scd_clash(td, td, T, T0, _, _, N, _, ['typedef redefinition with different t
 ccl_scd_clash(td, td, _, _, _, _, N, Cx, ['redefinition of \'', N, '\''], 'previous definition is here') :- !, Cx = cx(_, class).   % a class's typedef once ([class.mem.general]/5)
 ccl_scd_clash(obj, obj, _, _, at(_, S, _), at(_, S0, _), N, cx(_, W), ['redefinition of \'', N, '\''], 'previous definition is here') :- !, S == S0, W == block, ccl_lang(cpp).
 ccl_scd_clash(bind, _, _, _, _, _, N, _, ['redefinition of \'', N, '\''], 'previous definition is here') :- !.
-ccl_scd_clash(obj, exc, T, T0, _, _, N, _, W, 'previous definition is here') :- !, ( \+ ccl_redef_obj_compat(T0, T) -> ccl_redef_words(T, A), ccl_redef_words(T0, B), W = ['redefinition of \'', N, '\' with a different type: \'', A, '\' vs \'', B, '\''] ; W = ['redefinition of \'', N, '\''] ).
+ccl_scd_clash(obj, exc, T, T0, _, _, N, _, W, 'previous definition is here') :- !, ( \+ ( nb_current('$ccl_scd_tps', Tps), Tps \== [], ( cpp_tdef_dep(T, Tps) ; cpp_tdef_dep(T0, Tps) ) ), \+ ccl_redef_obj_compat(T0, T) -> ccl_redef_words(T, A), ccl_redef_words(T0, B), W = ['redefinition of \'', N, '\' with a different type: \'', A, '\' vs \'', B, '\''] ; W = ['redefinition of \'', N, '\''] ).
 ccl_scd_clash(fn, fn, _, _, _, _, _, _, _, _) :- !, fail.
 ccl_scd_clash(obj, _, T, _, _, _, N, cx(_, class), ['duplicate member \'', N, '\''], 'previous declaration is here') :- \+ ( T = base(Q, _), is_list(Q), memberchk(static, Q) ), !.
 ccl_scd_clash(_, _, _, _, _, _, N, _, ['redefinition of \'', N, '\' as different kind of symbol'], 'previous definition is here').
@@ -9538,13 +9544,14 @@ ccl_assign_rest(E, E) --> [].
 %% the right side of an assignment may be a BRACED LIST in C++ ([expr.ass]/9: `x = {}' value-initializes the left
 %% side, `x = {a, b}' list-initializes it), which is how libc++'s __policy_func move constructor empties the one it
 %% moved from, `__f.__func_ = {};'.
-ccl_assign_right(I) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(I).
+ccl_assign_right(I) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(I0), ( ccl_line(L), ccl_p(Op), { ccl_binop(Op, _) }, ccl_cast_expr(_), !, { ccl_list_operand(L, left, Op, X) }, ccl_binary_rest(1, X, I) ; { I = I0 } ).   % ... nor `k = {1} + k' (1.6.214)
 ccl_assign_right(E) --> ccl_assign_expr(E).
 ccl_assign_op(Op) --> ccl_p(Op), { memberchk(Op, ['=', '*=', '/=', '%=', '+=', '-=', '<<=', '>>=', '&=', '^=', '|=']) }.
 
-ccl_cond_expr(E) --> ccl_lor(C), ( ccl_p('?'), !, ( ccl_p(':'), !, ccl_cond_last(B), { ccl_gnu_cond(C, B, E) } ; ccl_expr(A), ccl_p(':'), ccl_cond_last(B), { ccl_iop_truth(C, C1), E = cond(C1, A, B) } ) ; { E = C } ).
+ccl_cond_expr(E) --> ccl_lor(C), ( ccl_p('?'), !, ( ccl_p(':'), !, ccl_cond_last(B), { ccl_gnu_cond(C, B, E) } ; ( ccl_cond_list('?', A) ; ccl_expr(A) ), ccl_p(':'), ccl_cond_last(B), { ccl_iop_truth(C, C1), E = cond(C1, A, B) } ) ; { E = C } ).
 %% C++'s THIRD OPERAND IS AN ASSIGNMENT-EXPRESSION, C's a conditional one ([expr.cond]; C17 6.5.15; 1.6.214): `up[x] == x ? x : up[x] = find(up[x])', a disjoint set's path
 %% compression, was `(... ? x : up[x]) = find(up[x])', which stored into x and called find without end, with no word; over a value `expression is not assignable'
+ccl_cond_last(B) --> ccl_cond_list(':', B), !.
 ccl_cond_last(B) --> ccl_cpp, !, ccl_assign_expr(B).
 ccl_cond_last(B) --> ccl_cond_expr(B).
 %% A STATEMENT EXPRESSION WHOSE LAST STATEMENT IS A LABELED EXPRESSION, `({ if (n) goto out; n = 3; out: n; })', has its value (1.6.214; clang's ActOnStmtExprResult takes a label's
@@ -9571,9 +9578,13 @@ ccl_gnu_cond_plain(arrow(X, _)) :- ccl_gnu_cond_plain(X).
 ccl_lor(E) --> ccl_binary(1, E).
 ccl_shift(E) --> ccl_binary(8, E).                                                % a template argument: shift and above, so its `>' closes
 ccl_binary(Min, E) --> ccl_cast_expr(A), ccl_binary_rest(Min, A, E).
+%% ... a braced list is no operand (1.6.214; [expr.assign]/8; clang's err_init_list_bin_op): `k + {1}' was `expected ';' after expression'
+ccl_binary_rest(Min, _, E) --> ccl_cpp, ccl_peek(p, Op), ccl_line(L), { ccl_binop(Op, P), P >= Min, ccl_op_open(Op) }, ccl_p(Op), ccl_peek(p, '{'), !, ccl_initializer(_), { ccl_list_operand(L, right, Op, X) }, ccl_binary_rest(Min, X, E).
 ccl_binary_rest(Min, A, E) --> ccl_peek(p, Op), ccl_line(L), ccl_comma_here(S0), { ccl_far(L), ccl_binop(Op, P), P >= Min, ccl_op_open(Op) }, !, ccl_p(Op), { P1 is P + 1, ( Op == '<=>', ccl_lang(c) -> ccl_here(F, _), ccl_refuse_on(F, L, ['expected expression']) ; true ) }, ccl_binary(P1, B), {   % C has no `<=>': its lexer reads `<=' and `>' (1.6.214)
      ccl_chained_cmp(Op, A, B, L, S0), ccl_iop_binary(Op, A, B, X) }, ccl_chained_next(X), ccl_binary_rest(Min, X, E).
 ccl_binary_rest(_, E, E) --> [].
+ccl_cond_list(Op, X) --> ccl_cpp, ccl_peek(p, '{'), ccl_line(L), ccl_initializer(_), !, { ccl_list_operand(L, right, Op, X) }.
+ccl_list_operand(L, Side, Op, id('$rc_val')) :- ccl_here(F, _), ccl_refuse_on(F, L, ['initializer list cannot be used on the ', Side, ' hand side of operator \'', Op, '\'']), ( ccl_rc_on -> ccl_rc_names([tok(id, '$rc_val', L)]) ; true ).
 %% A CHAINED COMPARISON IS CLANG'S ERROR (1.6.196; clang 23's -Wparentheses, an error by default, in C and C++): a relational operator whose left
 %% operand is a comparison in no parentheses, `i < j < 3', `i == j < 3', is `chained comparison 'X < Y < Z' does not behave the same as
 %% a mathematical expression' at the operator's line, in an operand that is not evaluated and in a constant too; `(i < j) < 3' and `i < j == 3' are none, nor

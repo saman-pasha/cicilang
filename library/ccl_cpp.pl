@@ -675,7 +675,7 @@ cpp_object_resolved(T0, R) :- catch(once(ccl_resolve_type(T0, R0)), _, fail), ( 
 %% instance kept, so no later use asked it again (`std::optional<int &> o;', libassert2.cpp); another error fails, no type of the name
 cpp_assert_through(error(E, W)) :- ( E = static_assert_failed(_) ; E == static_assert_unfolded ; E = static_assert_unfolded(_) ), !, throw(error(E, W)).
 cpp_assert_through(error(not_lowered(F), W)) :- nonvar(F), cpp_spec_fault_word(F), !, throw(error(not_lowered(F), W)).   % ... and a member's specifier fault of the program's template's instance (1.6.98)
-cpp_spec_fault_word(F) :- functor(F, N, _), memberchk(N, [final_base, base_flexible, base_union, base_twice, static_const, virtual_place, explicit_place, pure_nonvirtual, override_none, override_nonvirtual, final_nonvirtual, overrides_final, mutable_const, xtor_returns, override_hides]), !.
+cpp_spec_fault_word(F) :- functor(F, N, _), memberchk(N, [final_base, base_flexible, base_union, base_twice, static_const, virtual_place, explicit_place, pure_nonvirtual, override_none, override_nonvirtual, final_nonvirtual, overrides_final, mutable_const, xtor_returns, xtor_list, override_hides]), !.
 cpp_object_dtor_gone(class(C)) :- cpp_dtor_fault(C, _), cpp_del_dtor(C).
 cpp_object_dtor_gone(struct(SN, Ms)) :- cpp_struct_dtor_gone(Ms), cpp_gone_note(use, dtor, SN, SN).
 cpp_object_dtor_gone(union(SN, Ms)) :- cpp_union_dtor_gone(Ms), cpp_gone_note(use, dtor, SN, SN).
@@ -1001,7 +1001,8 @@ cpp_member_spec_fault(_, C, Bs, Ms, Lm, W) :- member(method(Lm, Sp, Ret, M, Ps, 
 cpp_member_spec_fault(_, _, _, Ms, Lm, abstract_param(C)) :- member(method(Lm, _, _, _, Ps, _, Body), Ms), integer(Lm), Body \== none, Body \== pure, is_list(Ps), member(param(T, _), Ps), cpp_abstract_var(T, abstract_var(C)).
 cpp_member_spec_fault(L, _, _, Ms, Lx, mutable_const) :- member(mutable(N), Ms), \+ ( nb_current('$ccl_rc_members', Rm), memberchk(N, Rm) ),   % (the read's own error is said, 1.6.207)
     memberchk(member(T, N, _), Ms), compound(T), T = base(Q, _), memberchk(const, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ).
-cpp_member_spec_fault(_, C, _, Ms, Lr, xtor_returns(K, C)) :- ( member(ctor(_, _, _, _, Body), Ms), K = ctor ; member(dtor(_, _, Body), Ms), K = dtor ), cpp_own_return(Body, return(Lr, E)), integer(Lr), E \== none.
+cpp_member_spec_fault(_, C, _, Ms, Lr, xtor_returns(K, C)) :- ( member(ctor(_, _, _, _, Body), Ms), K = ctor ; member(dtor(_, _, Body), Ms), K = dtor ), cpp_own_return(Body, return(Lr, E)), integer(Lr), E \== none, E \= init(_).
+cpp_member_spec_fault(_, C, _, Ms, Lr, xtor_list(K, C)) :- ( member(ctor(_, _, _, _, Body), Ms), K = 'constructor \'' ; member(dtor(_, _, Body), Ms), K = 'destructor \'~' ), cpp_own_return(Body, return(Lr, E)), integer(Lr), nonvar(E), E = init(_).
 %% WHAT A DECLARATION OF THE PROGRAM'S MAY NOT SAY, IN CLANG++'S WORDS (1.6.214): each form was built with no word. The faults of an item are asked before
 %% it is desugared, in the program's code alone; under the recovery each is said and the item stands (cpp_rc_softs/1), else the first is its refusal.
 %% A using-declaration of a name with no scope ([namespace.udecl]/1), a directive and an alias of no namespace ([namespace.udir]/1, [namespace.alias]/3), an
@@ -1079,7 +1080,7 @@ cpp_item_fault(template(_, _, declaration(L, _, _, [var(tmpl(N, _), T, _)])), L,
 %% depends on no parameter and is not void, a constant for a void one; an instance's says it again
 cpp_item_fault(template(_, TPs, I), L, W, none) :- TPs \== [], ( I = function(_, _, R, N, _, _, B) ; I = declare(_, base(_, [class(_, _, _, Ms)])), is_list(Ms), member(method(_, _, R, N, _, _, B), Ms) ), atom(N), compound(B), nonvar(R),
     \+ ( ck_sub_term(X, R), nonvar(X), ( X == auto ; X = typedef(P), \+ ( atom(P), \+ memberchk(tparam(_, P, _), TPs), catch(ccl_resolve_type(base([], [typedef(P)]), _), _, fail) ) ) ),
-    ( catch(ccl_resolve_type(R, base(_, [void])), _, fail) -> K = void ; K = value ), cpp_return_of(B, L, E), ( K == value -> E == none, W = ret_novalue(N) ; E \== none, compound(E), functor(E, F, _), memberchk(F, [int, long, float, chr, str, bool]), W = ret_value(N) ).
+    ( catch(ccl_resolve_type(R, base(_, [void])), _, fail) -> K = void ; K = value ), cpp_return_of(B, L, E), ( K == value -> E == none, W = ret_novalue(N) ; E \== none, compound(E), functor(E, F, _), ( F == init -> W = fault(['void function \'', N, '\' must not return a value']) ; memberchk(F, [int, long, float, chr, str, bool]), W = ret_value(N) ) ).
 %% A DEFAULT ARGUMENT IS HELD TO ITS PARAMETER WHERE THE FUNCTION DECLARES IT (1.6.214; [dcl.fct.default]/5): `void f(int *k = 3);', `S(int *k = 3)', `template <class T> void f(T t, int k = "a");' and
 %% `void f(int k = nosuch);' built with no word where no call took the default; each is a call's words with clang++'s note at the parameter. What a parameter of the template names is its instance's
 cpp_item_fault(I, L, W, none) :- ( I = function(L, _, _, _, Ps, _, _), Ex = [] ; I = declaration(L, _, _, Vs), member(var(_, fn(_, Ps, _), _), Vs), Ex = [] ; I = template(_, TPs, J), TPs = [_|_], ( J = function(L, _, _, _, Ps, _, _) ; J = declaration(L, _, _, [var(_, fn(_, Ps, _), _)]) ; J = declare(_, base(_, [class(_, Cn, _, Ms)])), is_list(Ms), member(M, Ms), ( M = method(L, _, _, _, Ps, _, _) ; M = ctor(L, _, Ps, _, _) ), cpp_tdef_members(Ms, Mns0), Mns = [Cn|Mns0] ), ( var(Mns) -> Mns = [] ; true ), findall(P, ( member(TP, TPs), compound(TP), arg(2, TP, P), atom(P) ), Ex0), append(Ex0, Mns, Ex) ),
