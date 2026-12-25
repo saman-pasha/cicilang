@@ -445,3 +445,8 @@ mended|e|mm_tiedrec.c|-DCCL
 mended|e|mm_dense17.cpp|-std=c++17 -DCCL
 mended|e|mm_owncls.cpp|-std=c++17 -DCCL
 mended|e|mm_owncont.cpp|-std=c++17 -DCCL
+mended|w|mm_endless.c|
+mended|w|mm_endless.cpp|
+mended|w|mm_endl2.c|
+mended|w|mm_endl2.cpp|
+mended|e|mm_tiedparm.c|-DCCL

@@ -72,7 +72,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `llvm@N`, libc++'s library under the keg's `lib/c++`, the hints are `brew install`, the SDK is a line of its own (the
   first of `ccl_sdk_dirs/1`'s directories with a `stdio.h`, with macOS's version and the SDK's for Apple's clang), and
   the cross gate is a skip line. (0.223, 0.224)
-- THE PINS (0.223). `test/toolchain.pins` holds the neighbours' commits and versions -- cocolog 4.9.0 `16b401b`,
+- THE PINS (0.223). `test/toolchain.pins` holds the neighbours' commits and versions -- cocolog 5.4.0 `85c96d0`,
   Cicili 3.3.0 `3ba2ca4`, ZiguratIP 1.2.4 `0d458ad` -- the embedded LLVM's major version, which is the C gates' clang's
   too (23 since 1.6.21, 18 before), and the libc++ trees the C++ gates read (18, 21, 22 and 23; the third since 0.227,
   the fourth since 1.6.21). A pin moves in the step that runs the chain over it, and since
@@ -6336,6 +6336,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   A conditional's condition in parentheses hides what no constant decides, but not where it is a logical operator, whose operands
   clang walks (`ir_cond_parens/1`): `(a && x * 0) ? 1 << 41 : 0`. The code reads the object still.
   `mm_constdead.c`, `mm_parensdead.c`, each `.cpp` too. (1.6.229)
+- The word of a function's end, `non-void function does not return a value`, asks no edge that a constant condition never takes (1.6.236;
+  `ck_cl_pruned_ends/2`): `if (1) return a;`, `while (one)` of a block's `const int one = 1;`, a switch over a constant from its case on. A dropped branch that
+  holds a label stays; where the branches that returned are gone the word is that of no path. A switch over such an object that no case takes is
+  `no case matching constant switch condition`. `test/c/group207/R/mm_endless.c`, `mm_endl2.c`, each `.cpp` too. (1.6.236)
 - C's `u"..."` and `u'c'` are of `unsigned short`, `U"..."` and `U'c'` of `unsigned int` (1.6.230; C17 7.28/2, `ccl_wide_of/2`): the types
   of `char16_t` and `char32_t` there, which are C++'s own types alone. `_Generic(u'a', unsigned short: 1, default: 2)` gave 2, and
   `const int *p = U"a";` no sign word. `test/c/group207/R/mm_wgen.c`, `mm_wuse.c`, `mm_widesign.c`. (1.6.230)
@@ -25818,6 +25822,10 @@ in the first topic (The ccllib gate).
   literal, in C++ also through the copy that the call makes. And a conditional of two struct parameters is no static storage
   (`ck_return_static/1`): what the result held was read after its owner's free with no word. `test/c/safe/record_cond_param.c`,
   `record_tied_freed.c`; `test/c/group207/R/mm_tiedrec.c`, `mm_dense17.cpp`. (1.6.232)
+- A struct parameter taken by value holds the caller's borrow where the function's result has a tie (1.6.236; `ck_param_owners/2`,
+  `ck_param_places/3`): each plain pointer in it is a borrow of the parameter by its own key, `m.n`, `m.in.n`, so a store into one replaces it alone.
+  `struct L f(struct L l, struct L m) tie l { return m; }` was taken, where the same of two pointers is `value not within its tie`.
+  `test/c/safe/record_tie_other.c`, `record_tie_store.c`; `test/c/group207/R/mm_tiedparm.c`. (1.6.236)
 - OF SEVERAL BORROWS, THE ONE THAT DANGLES FIRST (0.217; `ck_first_to_dangle/3`, `ck_first_of/2`; of a compound
   literal's items too, 1.6.214: `*b = (struct R){ b->q->p, &u };` was the first item's, a parameter's, and u's address
   left the function): of a join's, a holder's, what a library member is handed -- a local's before a parameter's or
@@ -34008,7 +34016,10 @@ in the first topic (The ccllib gate).
   `flow_source_clause/7` is left out by its `catch(..., _, fail)`, with no word. `ccl_pointers([]) --> [].` of `library/ccl_syntax.pl`
   was left out so (four of the file's lines hold such a character), the chart held that no declarator is ever read, and seven false
   findings of free arguments followed. The gate's copies hold ASCII alone (`fg_ascii/2`).
-- cocolog is at 4.9.0 since 1.6.214 (`16b401b`), which a Mac compiles again: `ce_parent_of` of its `embed/embed.cicili` had no `;' at the
+- cocolog is at 5.4.0 since 1.6.235 (`85c96d0`). Findings to raise with its owner: a chart of `library(flow/chart)` analyses each loaded
+  predicate through its clauses, so the seventeen desugaring files are charted apart (`test/flow.sh`), and `nb_delete/1` takes a time that
+  grows with the count of all globals. (1.6.225, 1.6.235)
+- cocolog was at 4.9.0 from 1.6.214 (`16b401b`), which a Mac compiles again: `ce_parent_of` of its `embed/embed.cicili` had no `;' at the
   end of its Mac part from 4.4.0 to 4.8.1, this repository's finding (the mac job over 1.6.213). 4.8.1 keeps a suspended call's place in a
   predicate that another session wrote, and 4.9.0 gives cocolog as a C library (`libcocolog`) and ends the report of a term past counting;
   `parsi/` is the same, so the schema stays, and both modules are built again over the SDK.
@@ -36036,12 +36047,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   seed. `std::any`, `std::function` and their type information cross both ways as clang++'s units do. THE PRICE: the reader
   must keep each library function's ABI tag (`B9nqe230106`, which names the hardening and the version), which no summary
   holds, and each build must spell some 300 symbols for a small program over `<vector>`.
-
-- The end of a function after `while (one)` of a block's `const int one = 1;`: clang's CFG knows that the loop has no end, and this
-  compiler says `non-void function does not return a value`, since the block's names are gone where the end is asked (`ir_ends/1`).
-
-- A struct parameter taken by value that carries a plain pointer is no borrow in its function (found 1.6.232): `struct L f(struct L l, struct
-  L m) tie l { return m; }` is taken, where `const char *f(const char *l, const char *m) tie l { return m; }` is `value not within its tie`.
 
 - arm64e's pointer authentication of a virtual table: an object of a C++ file that has one is refused by name for that target
   (`not lowered yet: arm64e's pointer authentication of a virtual table`); the IR is written, and arm64's object is right.
