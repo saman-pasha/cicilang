@@ -4484,7 +4484,6 @@ ir_expr_(cond(C, A, B), V, T, LL) :- !, ir_warn_mark(M0), ir_scalar_expr(cond, C
     ir_block(LE), ( W == yes -> ir_phi(ptr, [InA, InB], P), ir_places_joined(PA, PB, P, Pl), ir_given(Pl, LL, V) ; ir_phi(LL, [InA, InB], V) ), ir_ca_blocks([M0, M1, M2], rev).
 ir_expr_(comma(A, _), _, _, _) :- ir_vol_disc(A), fail.   % its left operand thrown away (1.6.183)
 ir_expr_(comma(A, B), V, T, LL) :- !, ( nb_current('$ir_line', L0) -> true ; L0 = 0 ), ir_effect(A), ir_warn_mark(M0), ir_dep_at(L0, ir_comma_warn(A)), ir_warn_mark(M1), ir_expr(B, V, T, LL), ir_warn_move(M0, M1).   % the operands' own words, then the comma's, as clang's parse says them (1.6.168, 1.6.196), at the line where the comma's expression began: a statement expression on the left moves the line
-ir_expr_(move(E), V, T, LL) :- ir_hs_moved(E, S), !, ir_expr(S, V, T, LL).   % a struct with own fields out of an element behind a pointer: its fields nulled (1.6.214)
 ir_expr_(move(E), V, T, LL) :- ( ir_own_elem(E) -> true ; ir_hs_field(E) ), !, ir_lval(E, Slot, T, LL), ir_load_slot(Slot, T, LL, V), ir_store_slot(Slot, T, LL, null).   % out of an own array: the slot nulled
 ir_expr_(move(E), V, T, LL) :- ir_lvalue_form(E), ir_lval(E, Slot, T, LL), ccl_resolve_type(T, T1), T1 = base(_, [struct(_, _)]), ( ir_has_own_fields(T1) -> true ; ir_inst_drop(T1) ), !,   % a struct with owners moved: its own fields nulled behind it (C++: its destructor then frees nothing)
     ir_load_slot(Slot, T, LL, V0), ir_kept(V0, T, H), ir_slot_addr(Slot, Addr), ir_moved_behind(Addr, T1, LL), ir_kept_value(H, LL, V).
@@ -6546,15 +6545,6 @@ ir_moved_args_([A|As], Callee, I, [A1|As1]) :-
 ir_hs_slot(cast(T, E), cast(T, M)) :- !, ir_hs_slot(E, M).
 ir_hs_slot(E, move(E)) :- ir_hs_field(E).
 ir_hs_field(E) :- nonvar(E), ( E = arrow(_, _) ; E = member(_, _) ), nb_current('$ck_hs_fns', [G|Gs]), nb_current('$ir_fn', F), memberchk(F, [G|Gs]), ck_hs_typed(E), ck_hs_split(E, _, _, _), !.
-%% ... a struct whole, `struct S t = move(v[i]);': ({ T *p = &v[i]; T n = *p; p->a = 0; n; })
-ir_hs_moved(E, stmt_expr(block([declaration(0, none, Base, [var(P, ptr([], T), addr(E))]), declaration(0, none, Base, [var(N, T, deref(id(P)))])|Is]))) :-
-    nonvar(E), ( E = index(_, _) ; E = deref(_) ; E = arrow(_, _) ; E = member(_, _) ), nb_current('$ck_hs_fns', [G|Gs]), nb_current('$ir_fn', F), memberchk(F, [G|Gs]), catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, T1), _, fail), T1 = base(_, [struct(_, _)]),
-    \+ ck_const_type(T1), ck_owner_in_type(T1), \+ ck_fields_destroyed(T1), ir_hs_behind(E), !, ccl_base_of(T, Base), ccl_gensym(slot, P), ccl_gensym(new, N), ir_hs_nulls(T1, deref(id(P)), Ns), append(Ns, [expr(0, id(N))], Is).
-ir_hs_behind(index(Y, _)) :- ck_pointer_operand(Y), !.
-ir_hs_behind(deref(_)).
-ir_hs_behind(arrow(_, _)).
-ir_hs_behind(member(E, _)) :- ir_hs_behind(E).
-ir_hs_nulls(T, E, Is) :- ccl_members_of(T, Ms), findall(I, ( member(member(MT, F, _), Ms), F \== anon, ( ck_own_type(MT), ck_is_pointer_type(MT) -> I = expr(0, assign('=', member(E, F), int(0))) ; ccl_resolve_type(MT, MT1), MT1 = base(_, [struct(_, _)]), ck_owner_in_type(MT1), ir_hs_nulls(MT1, member(E, F), Js), member(I, Js) ) ), Is).
 %% a[i] = R: ({ T *n = R; T **p = &a[i]; if (*p) { drain(*p); free(*p); } *p = n; }), the right side first (0.197)
 ir_elem_assign(L, R, stmt_expr(block([declaration(0, none, Base, [var(N, ET, R)]),
                                       declaration(0, none, Base, [var(P, ptr([], ET), addr(L))]),

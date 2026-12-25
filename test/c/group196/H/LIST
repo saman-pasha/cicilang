@@ -492,3 +492,5 @@ ownclass|e|ownclass2.cpp|
 ownclass|e|ownclass3.cpp|
 nothrowlib|e|nothrowlib2.cpp|
 nothrowlib|f|nothrowlib_bad4.cpp|
+rvaltemp|r|rvaltemp1.cpp|-std=c++20
+heapslot|e|heapslot6.c|

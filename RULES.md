@@ -10980,6 +10980,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   below. `std::move(x)` names an object, never a temporary to elide ([basic.lval];
   `cpp_decl_pieces`): elided, two unique_ptrs held one pointer. A reference parameter takes the object itself, its
   `move` stripped (`cpp_ref_args_of`). (0.83, 0.86)
+- A TEMPORARY THAT A CONVERSION MAKES OF AN ARGUMENT GOES TO THE RVALUE REFERENCE, A SCALAR'S TOO (1.6.214;
+  [over.ics.rank]/3.2.3, [dcl.init.ref]/5.4.4; `cpp_scalar_temp/3`, `cpp_arg_decays/2`): `f(i)` of an int beside
+  `f(const long &)` and `f(long &&)`, and a `char [4]` for `const char *const &` beside `const char *&&`, took the
+  first declared, and `v.push(b)` over `void push(const T &)` and `void push(T &&)`, T a `char *` and b a `char [4]`,
+  was ambiguous. `rvaltemp1.cpp`, `refarr1.cpp`. (1.6.214)
 - `std::move(x)` OF A SCALAR IS AN XVALUE ([expr.move]; 0.201; `cpp_scalar_xvalue/2` in `cpp_expr(move)`): an lvalue of
   arithmetic, enumeration or pointer type moved is `ccast(static, rref([], T), X)`, `static_cast<T &&>(x)` as libc++'s
   std::move is. It was the value, an lvalue to every rule that reads a category: a forwarding reference deduced `T &`
@@ -22350,7 +22355,7 @@ in the first topic (The ccllib gate).
     (`ck_arr_note/1`, `ck_arr_ptr/1`); each such function was refused before. A struct whose field was freed is not
     handed to one.
   - AN ELEMENT WHOLE: `struct S t = move(v[i]);` and `return move(t->v[n]);` give the struct with its owners and leave the
-    element's own fields null (`ck_hs_object/3`, `ir_hs_moved/2`), so a swap is three moves; with no `move()` it is
+    element's own fields null (`ck_hs_object/3`), so a swap is three moves; with no `move()` it is
     `owner_copied` in a function that frees elements. `v[i] = t;` and `v[i] = make();` move t's fields in
     (`ck_hs_fill/8`): t's were t's still, `owner leaked` or two frees of one block; and `v[n++] = (struct S){ s, 1 };`
     gives the element the literal's items, where it was a borrow stored.

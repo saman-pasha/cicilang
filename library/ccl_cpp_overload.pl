@@ -705,10 +705,12 @@ cpp_best([Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S), ( S > S0 -> cpp
 %% operator's and a constructor's took the first declared, so `v.push_back("abc")' copied the string that it had made
 cpp_tie_better(Ps, Ps0, Args) :- ( cpp_nearer_bases(Ps, Ps0, Args) -> true ; cpp_rref_better(Ps, Ps0, Args, no) ).
 cpp_rref_better([P|Ps], [P0|Ps0], [A|As], K) :- !, arg(1, P, T0), arg(1, P0, U0),
-    (   catch(( cpp_param_ref(T0, T), cpp_param_ref(U0, U) ), _, fail), T = rref(_, T1), U = ref(_, U1), cpp_type_const(U1), cpp_class_of_type(T1, C), cpp_class_of_type(U1, C), \+ cpp_arg_of_class(A, C) -> K1 = yes
+    (   catch(( cpp_param_ref(T0, T), cpp_param_ref(U0, U) ), _, fail), T = rref(_, T1), U = ref(_, U1), ( cpp_type_const(U1), cpp_class_of_type(T1, C) -> cpp_class_of_type(U1, C), \+ cpp_arg_of_class(A, C) ; cpp_scalar_temp(T1, U1, A) ) -> K1 = yes
     ;   cpp_param_core(T0, X), cpp_param_core(U0, Y), X == Y, K1 = K ),
     cpp_rref_better(Ps, Ps0, As, K1).
 cpp_rref_better(_, _, [], yes).
+%% ... a scalar's too (1.6.214): `f(i)' of an int beside `f(const long &)' and `f(long &&)', and a `char [4]' for `const char *const &' beside `const char *&&', each took the first declared
+cpp_scalar_temp(T1, U1, A) :- \+ cpp_class_of_type(T1, _), cpp_param_core(T1, X), cpp_param_core(U1, Y), X == Y, catch(ccl_type_of(A, AT), _, fail), AT \== unknown, ccl_unref(AT, AT1), cpp_param_core(AT1, Z), Z \== X.
 cpp_arg_of_class(A, C) :- catch(cpp_arg_type(A, AT), _, fail), ccl_unref(AT, AT1), cpp_class_of_type(AT1, D), ( D == C -> true ; cpp_derives(D, C) ), !.
 %% OF TWO THAT TIE, THE ONE TAKING A DERIVED CLASS AS A NEARER BASE ([over.ics.rank]/4.4.4; 0.206), the template road's demerit per step
 %% (cpp_base_steps_demerit/2): the steps summed over the arguments, fewer wins -- `f(input_iterator_tag)' beside
