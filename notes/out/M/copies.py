@@ -66,4 +66,7 @@ COPIES = [
  ('M77', 'library/ccl_check.pl', '\\+ E = cond(_, _, _), ck_loaded_value(E) ), _, fail), !.', 'ck_loaded_value(E) ), _, fail), !.', ['test/c/safe/record_cond_param.c'], 'a conditional of struct parameters as static storage'),
  ('M78', 'library/ccl_check.pl', '\\+ ck_local_record(V), \\+ ck_tied_record(V).', '\\+ ck_local_record(V).', ['mm_tiedrec.c'], 'a tied struct result over a literal'),
  ('M79', 'library/ccl_check.pl', 'ck_made_plain(A) -> true ; \\+ ck_fresh_value(A) ), !.', '\\+ ck_fresh_value(A) ), !.', ['mm_dense17.cpp'], "the parameter that C++'s copy constructor makes"),
+ ('M81', 'library/ccl_ir.pl', 'ir_array_loops([X|Ms], Base, How, Loops) :- \\+ X = member(_, _, _), !,', 'ir_array_loops([X|Ms], Base, How, Loops) :- X = none, !,', ['mm_owncls.cpp'], 'the drain of a class with a constructor'),
+ ('M82', 'library/ccl_cpp_expr.pl', '( ( Mode == zeroed ; catch(ck_has_own_array(T), _, fail) ) ->', '( ( Mode == zeroed ) ->', ['mm_owncls.cpp'], "an own array's block not zero at its birth"),
+ ('M83', 'library/ccllib/ccllib.pl', 'memberchk(W-Lit, [wchar_t-wchr(0), char16_t-u16chr(0), char32_t-u32chr(0)])', 'memberchk(W-Lit, [wchar_t-wchr(0)])', ['wide.c'], "a ccllib string of char16_t beside C's u literal"),
 ]

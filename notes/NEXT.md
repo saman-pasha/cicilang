@@ -1,12 +1,7 @@
-# Where the work stands (25 December 2026, 19:35 UTC; version 1.6.218 on main, 5c87027d)
-
-HISTORY.md's entry of 1.6.218 names what is open, at its "What is open after 1.6.218". The trunk (m/trunk.git) and main have one tree.
-The three helpers (branches claude/helper-1..3) run over 5c87027d, by their queues, with no word from the main session:
-  helper 1: gate flow, gate libcxx, gate cross, copies 1/3
-  helper 2: gate cpp, gate reader, gate compile, copies 2/3
-  helper 3: gate ccllib, driver, objects, proof, moves, grow, copies 3/3
-Each answer is out/cN.txt of the helper's branch, a line of it in out/SUM; `bash m/end/got.sh' prints them.
-Kept by the owner in Not done (RULES.md, Target machines), not to be begun without a word: riscv64, mingw, i386 (G158, D29).
-Next: read them, mend what is red, asked by its own gate alone; mend the missed copies; cocolog's latest master with its pins; the chain; the Mac job
-with `only'; then the queues' `end', the helpers' branches deleted, their sessions archived.
-Part N1's list of probed faults: m/scratch/docs; those with an n1_ program in test/c/group207/R are done.
+# Resume note (2026-12-25, 22:55 UTC)
+main is at 1.6.234 (3e7a6fd5). Work tree $M/end/mine is clean over it.
+Gates with cocolog 5.4.0: flow, reader, compile, objects, proof, libcxx GREEN; driver 816 checks right (2 texts mended in 1.6.234); cross 400 with spelling.c mended in 1.6.230; grow forms mended in 1.6.229 and 1.6.233 (new form xchain).
+Running on helpers: v11 gate5 cpp (helper 1), v22 gate5 ccllib (helper 2), runs 2/3, 3/3, gate grow (z7).
+Then: read v11's failures and mend; final chain over the last head; pins of cocolog 5.4.0 (85c96d0) in test/toolchain.pins; Mac job with `only`; end the three helper queues, delete claude/helper-1..3, archive the three sessions.
+Tools: go.sh VERSION TITLE PROBES (push and stage), redu.py (line reducer), callers2.py (walks of calls), tbisx.sh (time bisect of a .cpp).
+Open: about 290 broken copies that no line catches (help/b3/out/c8.txt); x23, sf3, sf5, if2, ea4, io4 (words); struct parameter by value is no borrow; `while (one)` at a function's end.
