@@ -1,0 +1,1 @@
+same_bad1.c:10: error: use of a borrow after a call that may replace its owner: 'b' in borrowed_from('h->a') (function main)

@@ -1598,7 +1598,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_lazy_c'/1), cpp_reset('$cpp_lazy_p'/1), nb_setval('$cpp_eh_used', no), nb_setval('$cpp_hdr_loaded', []), nb_setval('$cpp_budget', 0), nb_setval('$cpp_depth', 0), nb_setval('$cpp_class_ctx', none), ( catch(abolish('$cpp_hdr'/2), _, true) -> true ; true ), dynamic('$cpp_hdr'/2), dynamic('$cpp_hdr_ast'/2),
     cpp_reset('$cpp_lib'/1), cpp_reset('$cpp_libfn'/1), cpp_reset('$cpp_math_decl'/1), cpp_reset('$cpp_nested_tmpl'/3), cpp_reset('$cpp_implicit_copy'/3), cpp_reset('$cpp_cmp_parts'/3), cpp_reset('$cpp_default_temp'/3), cpp_reset('$cpp_anon_bit'/3), nb_setval('$cpp_anon_bits', no), cpp_reset('$cpp_promoted'/1), cpp_reset('$cpp_deferred'/4), cpp_reset('$cpp_base_named'/1), cpp_reset('$cpp_implicit_assign'/3), nb_setval('$cpp_in_lib', no),
     cpp_reset('$cpp_nxdef'/4), cpp_reset('$cpp_nxsrc'/3), cpp_reset('$cpp_nxval'/2), cpp_reset('$cpp_nxmval'/3), nb_setval('$cpp_nx_def', none), nb_setval('$cpp_nx_evaluating', []),   % the conditional noexcepts (0.199)
-    ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
+    ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2), cpp_reset('$cpp_nx_lazy'/4),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_ti_sto'/2), cpp_reset('$cpp_op_ns'/3),   % an operator function's namespace (1.6.196)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
@@ -2448,6 +2448,7 @@ cpp_global_elem_type_(T, E) :- ( T = arr(_, T1) -> true ; catch(ccl_resolve_type
 cpp_global_elem_type_(T, T).
 cpp_global_elem_args(C, X, As) :- compound(X), ( X = call(F, As0), IP = ctor(As0) ; X = braced_temp(call(F, Vs)), findall(item([], V), member(V, Vs), Items), IP = init(Items) ),   % a prvalue of the class is the element ([dcl.init.general]/16.6.1): `K(1)', `K{5}' and `std::string("two")' make no temporary
     ( F = id(TN) -> atom(TN) ; TN = F ), catch(cpp_class_of_type(base([], [typedef(TN)]), C1), _, fail), C1 == C, !, cpp_global_elem_args(C, IP, As).
+cpp_global_elem_args(C, X, As) :- compound(X), cpp_il_arg(C, X, A), !, As = [A].   % (1.6.214, cpp_il_object/2)
 cpp_global_elem_args(C, X, As) :- compound(X), X = init(Items), cpp_il_ctor_for(C, Items, _), !, As = [X].   % a braced list for a class with an initializer_list constructor is one argument
 cpp_global_elem_args(_, X, As) :- compound(X), ( X = init(_) ; X = ctor(_) ), !, cpp_init_args(X, As).
 cpp_global_elem_args(_, X, [X]).

@@ -1,0 +1,1 @@
+handed_bad1.c:9: error: use after move of 'h->a' in call(id(show),[id(h)]) (function main)
