@@ -97,8 +97,8 @@ D615	asm's operands are none of it now
 D626	the clause takes a brace and an open parenthesis too
 D689	two clauses begin alike now: the first, by its own goal
 D699	four clauses begin alike now: OLD goes on to its words
-D782	a call's name is asked by dr_typo_cpp/4 now
-D795	the tags' table is a named one now
+D782	its fixture is test/c/group196/J/typocpp1.cpp now
+D795	its fixture is tagless1.c now
 D804	a for's stands beside it now
 D811	the later walk itself is taken out
 D841	the lowering's clause went out for area E's cpp_held_object/4 of the desugaring (library/ccl_cpp_expr.pl)
