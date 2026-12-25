@@ -1,4 +1,14 @@
 classes|r|twoobjs.cpp|
+attrscope|w|attrscope1.cpp|-ferror-limit=0
+attrscope|w|attrscope2.cpp|-ferror-limit=0
+attrscope|w|attrscope3.cpp|-ferror-limit=0
+cmdfirst|w|cmdfirst.c|-DN=1 -DM=1 -DN=3
+cmdfirst|w|cmdfirst2.cpp|-DN=1 -DM=1 -DN=3
+flagnear|w|flagnear.c|--define-macr=N --asemble -stdlb=x -mappletvos-version-mi=16 -fxyzzy=3 -falign-functons -falign-functons=
+oolnames|r|oolnames1.cpp|
+oolnames|w|oolnames2.cpp|
+packval|r|packval.cpp|
+packval|r|packval2.cpp|-std=c++20
 stops|w|forstops.c|
 constructors|w|parenagg.cpp|-std=c++17
 constructors|w|ctortmpl.cpp|
@@ -71,3 +81,4 @@ fwdlvalue|w|fwdlvalue.cpp|-std=c++17
 mainbool|w|mainbool.cpp|-std=c++20
 arrmove|r|arrmove2.cpp|-std=c++20
 aliasparam|r|aliasparam.cpp|-std=c++20
+dmiagg|r|dmiagg.cpp|
