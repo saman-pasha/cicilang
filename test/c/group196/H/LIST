@@ -619,3 +619,17 @@ ownlink|f|ownlink_bad5.c|
 ownlink|f|ownlink_bad6.c|
 ownlink|f|ownlink_bad7.c|
 ownlink|e|ownlink1.c|
+nullroad|f|nullroad_bad1.c|
+nullroad|f|nullroad_bad2.c|
+nullroad|f|nullroad_bad3.cpp|
+nullroad|e|nullroad1.c|
+litover|f|litover_bad1.c|
+litover|f|litover_bad2.c|
+litover|f|litover_bad3.c|
+litover|f|litover_bad4.cpp|
+initnull|f|initnull_bad1.c|
+initnull|f|initnull_bad2.c|
+initnull|f|initnull_bad3.c|
+initnull|f|initnull_bad4.c|
+litover|e|litover1.c|
+initnull|e|initnull1.c|

@@ -22418,6 +22418,18 @@ in the first topic (The ccllib gate).
   `ck_null_test/3`): `if ((q = malloc(n)) == NULL) return 1;`, `if (!(f = fopen(...))) return 1;` and `if ((r =
   malloc(n))) free(r);` were `plain pointer not consumed` at the return, the new memory of the null path not refined
   (`test/c/run/reallocs.c`). (M3, 0.290, 1.6.18, 1.6.34)
+- ... AND AN OWNER THAT HOLDS A NULL TAKES NO ROAD WHERE ITS TEST FINDS AN OBJECT (1.6.214; C17 6.8.4.1/2;
+  `ck_refine_live/3`): in the first pass of a loop over `own struct sec *l = NULL;`, a list that the loop fills, the
+  branch `else if (l && n) { k->next = move(l->kv); l->kv = move(k); }` was `owner used before it was given anything:
+  'l->kv'`. The pass whose l may hold an object walks it. None of an owner whose address the function takes, as a lambda
+  that captures it by reference does. `nullroad1.c`; refused, `nullroad_bad1.c`, `nullroad_bad2.c`, `nullroad_bad3.cpp`.
+  (1.6.214)
+- A LITERAL OVER A RECORD STORES A NULL IN EACH FIELD THAT IT LEAVES OUT (1.6.214; C17 6.5.2.5/9, 6.7.9/21;
+  `ck_unlisted_over/7`; in C and C++): `m = (struct mat){0};` and `m = mat{};` over a live `m.name` lost its memory with
+  NO WORD, in every version, and are `owner overwritten while live: 'm.name'` now; over fields that were freed they left
+  them `use after move`, where C resets an object so, and they are null. The fields that the literal gives are told by a
+  fill of an object of their own, so `m = (struct mat){.name = move(m.name)};` keeps what it names. `litover1.c`;
+  refused, `litover_bad1.c` to `litover_bad4.cpp`. (1.6.214)
 - A HANDLE'S FAILURE VALUE `(T)-1` IS TESTED AS A NULL IS (1.6.97; `ck_null_test/3`, `ck_minus_one/1`): iconv_open's
   `(iconv_t)-1`, mmap's `MAP_FAILED`, shmat's `(void *)-1` -- a cast of -1 to a pointer type --, `==` and `!=` either
   way round: `if (cd == (iconv_t)-1) return 1;` was `plain pointer not consumed: 'cd'` at the return, the handle live on
@@ -22911,6 +22923,14 @@ in the first topic (The ccllib gate).
   memory that the callee leaves null. Else it is `owner overwritten while live: 'n->next' in call(push)`, and `'argument
   2 of push'` over a value whose fields are not known. The node's other fields go with it, as before. `ownlink1.c`;
   refused, `ownlink_bad1.c` to `ownlink_bad6.c`. (1.6.214)
+- AN INITIALIZER THAT MAY FAIL BEFORE IT GIVES THE FIELDS, OR THAT READS THEM, IS HANDED NULL ONES (1.6.214;
+  `ck_lv_tries/6`'s z(K), `'$ck_null_inits'`, `ck_init_arg/5`): `static int mk(struct mat *m, int n) { own double *a =
+  calloc(n, 8); if (!a) return 0; m->a = move(a); return 1; }` was `owner overwritten while live: 'm->a'`, as a record
+  of no value stays so on its first road. Where the walk with fields of no value does not pass, one with null fields is
+  asked, and then each call hands a record whose fields are null: one of no value is `owner used before it was given
+  anything`, a freed one `use after move`, a live one `owner overwritten while live`. A node that a function links after
+  it reads its tail goes so too, of calloc's or null by the state. `initnull1.c`; refused, `initnull_bad1.c` to
+  `initnull_bad4.c`, `ownlink_bad6.c`. (1.6.214)
 - **A STRUCT WITH OWN FIELDS IS STORED AND READ WHOLE THROUGH A POINTER AS A NAMED ONE IS** (1.6.214; C17 6.5.16.1/2;
   `ck_whole_ptr/4`, `ck_whole_set/6`, `ck_struct_path/3`; in C): `*s = v`, `*h = make()` and `s[0] = (struct S){ .k = 3 }`
   fill an object of their own, as a declaration's initializer does, whose fields are then the pointee's; a live field there
