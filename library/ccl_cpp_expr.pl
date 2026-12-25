@@ -1293,6 +1293,19 @@ cpp_immediate_context :- nb_current('$cpp_fsig', S0), cpp_fsig_unwrap(S0, fsig(_
 cpp_immediate_context :- nb_current('$cpp_in_ifce', yes), !.   % `if consteval''s compile-time branch (0.234, cpp_stmt_/3)
 cpp_immediate_context :- nb_current('$cpp_cur_fn', Cur), atom(Cur), nb_getval('$cpp_making', Ms), memberchk(Cur, Ms), !,
     ( '$cpp_consteval'(Cur) -> true ; assertz('$cpp_consteval'(Cur)), cpp_trace(immediate_escalated(Cur)) ).
+cpp_assign_name(member(X, M), member, X, P) :- cpp_assign_named(M, P).
+cpp_assign_name(arrow(X, M), arrow, X, P) :- cpp_assign_named(M, P).
+cpp_assign_name(id(operator('=')), arrow, id(this), []).
+cpp_assign_name(scoped(P, operator('=')), arrow, id(this), P) :- P \== [global].
+cpp_assign_named(M, _) :- var(M), !, fail.
+cpp_assign_named(operator('='), []).
+cpp_assign_named(scoped(P, operator('=')), P).
+cpp_assign_object(Ctx, K, X0, Path, O) :- cpp_expr(Ctx, X0, X1), ( K == arrow -> cpp_arrow_object(X1, P1), X = deref(P1) ; X = X1 ), ( Path == [] -> O = X ; cpp_qual_object(X, Path, _, O) ).
+%% ... of a record that writes no operator=, or none that copies while the argument is one of the class
+cpp_assigns_itself(O, A) :- cpp_class_of_type_of(O, C), !, ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ),
+    (   \+ member(method(_, _, _, operator('='), _, _, _), Ms), \+ catch('$cpp_mt'(C, operator('='), _, _), _, fail) -> true
+    ;   \+ cpp_written_copy_assign(C), cpp_class_of_type_of(A, D), ( D == C -> true ; cpp_derives(D, C) ) ).
+cpp_assigns_itself(O, _) :- catch(ccl_type_of(O, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), cpp_record_type(T).
 cpp_qual_object(X, Path, C, B) :-
     ( catch(cpp_object_base_class(Path, X, C), _, fail) -> true ; cpp_scope_class(Path, C) -> true ; cpp_refuse(0, qualified_member_scope(Path)) ),
     ( cpp_class_of_type_of(X, D) -> true ; cpp_refuse(0, qualified_member_of_unknown(C)) ),
@@ -1313,7 +1326,7 @@ cpp_qual_call(X, Path, M, As, E) :- cpp_qual_object(X, Path, C, B),
     cpp_fill_defaults(Name, As, As1),
     ( cpp_static_method(C, M, Name) -> P = nullptr ; cpp_hops(B, Hops, B1), P = addr(B1) ),
     cpp_object_arg(Name, P, Obj), E = call(id(Name), [Obj|As1]).
-cpp_qual_name(M) :- ( atom(M) ; M = operator(Op), Op \= conv(_) ), !.
+cpp_qual_name(M) :- ( atom(M) ; M = operator(_) ), !.
 %% `std::move(x).m' IS `std::move(x.m)' ([expr.ref]/6, 0.121): a member of an xvalue is an xvalue, and the move belongs to the member -- on the object it is a move of a
 %% class that holds no owner, which the safe part refuses (libc++ 18's `std::forward<decltype(__rhs_alt)>(__rhs_alt).__value' is the same shape, a call, and needs no rewriting)
 cpp_xvalue_member(member(X, N), move(member(Y, N))) :- X = move(Y), !.
@@ -1781,8 +1794,14 @@ cpp_call(_, id(N), As, _) :- As = [_, _|_], nb_getval('$cpp_in_lib', no), atom(N
 %% `int abs(int)' was called, a negative of a value past INT_MAX, where clang++ refuses the program
 cpp_call(_, F, [A], _) :- ( F = id(abs) ; F = scoped(P, abs), memberchk(P, [[std], [global], [global, std]]) ), nb_getval('$cpp_in_lib', no), \+ cpp_local(abs), cpp_abs_ambiguous(A), !, nb_setval('$ir_fail_note', absover), cpp_refuse_prog(ambiguous_call(abs)).
 cpp_call(Ctx, scoped(Path, N), As, E) :- atom(N), As \== [], \+ cpp_scope_class(Path, _), \+ cpp_class_l(N, _), cpp_ctad_args(N, As, Args), !, cpp_call(Ctx, tmpl(N, Args), As, E).   % `std::pair{a, b}': the namespace-qualified name deduces as the bare one does (0.108; libc++'s ranges __unwrap_range)
+%% THE IMPLICIT ASSIGNMENT CALLED BY ITS NAME IS THE ASSIGNMENT (1.6.214; [class.copy.assign]/8, [over.ass]): `W::operator=(o);' in a derived class's own operator= over a base that writes
+%% none, `w.operator=(v)', `q->operator=(W(9))' and `z.W::operator=(w)' ended in a type error, a valid program refused; a class with none of its own hides its base's
+cpp_call(Ctx, F, [A], E) :- cpp_assign_name(F, K, X0, Path), nb_getval('$cpp_in_lib', no), catch(cpp_unevaluated(cpp_assign_object(Ctx, K, X0, Path, O1)), _, fail), cpp_assigns_itself(O1, A), !,
+    cpp_assign_object(Ctx, K, X0, Path, O), ( A = init(_) -> A1 = A ; A1 = '$cpp_walked'(A) ), cpp_expr(Ctx, assign('=', '$cpp_walked'(O), A1), E).
 cpp_call(Ctx, member(X0, scoped(Path, M)), As, E) :- cpp_qual_name(M), !, cpp_expr(Ctx, X0, X), cpp_qual_call(X, Path, M, As, E).   % `b.A::f()': A's f over b's A sub-object, never virtual (0.112); an operator too, `p->A::operator()(x)' (0.121)
 cpp_call(Ctx, arrow(X0, scoped(Path, M)), As, E) :- cpp_qual_name(M), !, cpp_expr(Ctx, X0, P0), cpp_arrow_object(P0, P), cpp_qual_call(deref(P), Path, M, As, E).
+cpp_call(Ctx, member(X0, scoped(Path, tmpl(M, TAs))), As, E) :- !, cpp_expr(Ctx, X0, X), cpp_qual_object(X, Path, _, B), cpp_call(Ctx, member('$cpp_walked'(B), tmpl(M, TAs)), As, E).   % a base's member template by its path (1.6.214)
+cpp_call(Ctx, arrow(X0, scoped(Path, tmpl(M, TAs))), As, E) :- !, cpp_expr(Ctx, X0, P0), cpp_arrow_object(P0, P), cpp_qual_object(deref(P), Path, _, B), cpp_call(Ctx, member('$cpp_walked'(B), tmpl(M, TAs)), As, E).
 cpp_call(Ctx, member(X0, dtor(N)), [], E) :- !, cpp_expr(Ctx, X0, X), cpp_dtor_call(Ctx, N, X, E).   % x.~T(): the destructor called, nothing for a trivial one
 cpp_call(Ctx, arrow(X0, dtor(N)), [], E) :- !, cpp_expr(Ctx, X0, P0), cpp_arrow_object(P0, P), cpp_dtor_call(Ctx, N, deref(P), E).
 cpp_call(Ctx, member(X0, scoped(Path, dtor(N))), [], E) :- !, cpp_expr(Ctx, X0, X), cpp_dtor_call(Ctx, q(Path, N), X, E).
@@ -2451,7 +2470,8 @@ cpp_named_cast_word(K, T, X, W) :- memberchk(K, [cstyle, functional]), !, X \== 
     ( RT = memptr(_, _, _) -> memberchk(KA, [int, enum, ptr, flt]), \+ cpp_static_null(X), \+ cpp_memptr_const(X), W = cast_to_memptr(SA, B) ; KA == ptr, W = fp_ptr_cast(K, SA, B) ).
 cpp_named_cast_word(static, _, _, _) :- !, fail.
 cpp_named_cast_word(const, T, X, void_cast(const_kind, B)) :- catch(ccl_type_of(X, XT), _, fail), XT \== unknown, once(ccl_resolve_type(T, RT)), \+ RT = ref(_, _), \+ RT = rref(_, _), \+ RT = memptr(_, _, _), \+ ( RT = ptr(_, P), \+ catch(ccl_resolve_type(P, fn(_, _, _)), _, fail) ), !, ( ir_unqual(T, T1) -> true ; T1 = T ), ( cpp_ncast_own_text(T1, B) -> true ; ir_type_aka(T1, B) ).   % (1.6.214; [expr.const.cast]/3)
-cpp_named_cast_word(K, T, X, W) :- once(ccl_resolve_type(T, RT)), ( RT = ref(_, P0) ; RT = rref(_, P0) ), !, cpp_cast_source(X, XT, _), once(ccl_resolve_type(P0, P)), once(ccl_resolve_type(XT, A)), \+ cpp_static_class(A, _),
+cpp_named_cast_word(K, T, X, W) :- once(ccl_resolve_type(T, RT)), ( RT = ref(_, P0) ; RT = rref(_, P0) ), !, cpp_cast_source(X, XT0, _), ( XT0 = ptr(_, _), X \= str(_), ccl_type_of(X, XT1), ccl_unref(XT1, XT2), once(ccl_resolve_type(XT2, arr(NA, EA))) -> ( catch(cpp_obj_const(X, const), _, fail) -> ccl_add_quals([const], EA, EA1) ; EA1 = EA ), XT = arr(NA, EA1) ; XT = XT0 ),   % (a reference's operand is no pointer that its array gives: `const_cast<const int (&)[3]>(b)' was refused)
+    once(ccl_resolve_type(P0, P)), once(ccl_resolve_type(XT, A)), \+ cpp_static_class(A, _),
     (   \+ cpp_arg_lvalue(X), \+ cpp_xvalue_object(X) -> ir_type_aka(T, B), W = named_cast_rvalue(K, B)
     ;   K == const, \+ cpp_cast_similar(P, A) -> ir_type_aka(XT, SA), ir_type_aka(T, B), W = named_cast_not_allowed(K, SA, B) ).
 cpp_named_cast_word(K, T, X, W) :- once(ccl_resolve_type(T, RT)), ( cpp_cast_kind(RT, KT) -> true ; K == reinterpret, KT = other ), cpp_cast_source(X, XT, SA), once(ccl_resolve_type(XT, A)), cpp_cast_kind(A, KA), cpp_named_cast_fault(K, KT, KA, RT, A, F), !, ir_type_aka(T, B),
@@ -2474,7 +2494,7 @@ cpp_named_cast_fault(reinterpret, KT, KA, T, A, F) :- memberchk(KT, [int, enum])
 cpp_named_cast_fault(reinterpret, _, _, _, _, no).
 cpp_named_cast_fault(const, ptr, KA, T, A, no) :- !, \+ ( KA == ptr, cpp_cast_similar(T, A) ).
 %% two types of one text once the qualifiers of each level are off, and a level's qualifier that the target lacks
-cpp_cast_similar(T0, A0) :- once(ccl_resolve_type(T0, T)), once(ccl_resolve_type(A0, A)), ( T = ptr(_, P) -> A = ptr(_, Q), cpp_cast_similar(P, Q) ; T = arr(_, P) -> A = arr(_, Q), cpp_cast_similar(P, Q) ; ir_unqual(T, T1), ir_unqual(A, A1), cpp_same_type(T1, A1) ).
+cpp_cast_similar(T0, A0) :- once(ccl_resolve_type(T0, T)), once(ccl_resolve_type(A0, A)), ( T = ptr(_, P) -> A = ptr(_, Q), cpp_cast_similar(P, Q) ; T = arr(NP, P) -> A = arr(NQ, Q), \+ ( catch(ccl_const_eval(NP, VP), _, fail), catch(ccl_const_eval(NQ, VQ), _, fail), VP =\= VQ ), cpp_cast_similar(P, Q) ; ir_unqual(T, T1), ir_unqual(A, A1), cpp_same_type(T1, A1) ).
 cpp_cast_drops(P0, Q0) :- once(ccl_resolve_type(P0, P)), once(ccl_resolve_type(Q0, Q)), ( cpp_static_cv(P, Q) -> true ; P = ptr(_, P1), Q = ptr(_, Q1), cpp_cast_drops(P1, Q1) ).
 %% the two pointees, resolved, the target's first: no, cv the qualifiers lost on the way down, apart two classes of no inheritance
 cpp_static_pointees(P, A, no) :- ( P = fn(_, _, _) ; A = fn(_, _, _) ), !, \+ ( P = fn(RP, PsP, VP), A = fn(RA, PsA, VA), \+ cpp_fntype_detail(RP, PsP, VP, RA, PsA, VA, _), \+ ( cpp_fn_nx(VP), \+ cpp_fn_nx(VA) ) ).
@@ -4188,23 +4208,18 @@ cpp_builtin_via_conv(A, Bs, Plain, _) :- nb_getval('$cpp_in_lib', no), ( Bs = [B
     member(E, Es), cpp_conv_many(E), !, findall(S, ( member(X, Es), cpp_src_words(cpp_arg_words(X, S)) ), Ss), cpp_refuse_stmt(ambiguous_operator(Op, Ss)).   % (1.6.214)
 cpp_builtin_via_conv(A, [B], assign(Op, _, _), assign(Op, A1, B1)) :- Op \== '=', cpp_place_conv(A, A1), !, ( cpp_scalar_conv(B, B1) -> true ; cpp_pointer_conv(B, B1) -> true ; \+ cpp_op_operand(B), B1 = B ).
 cpp_builtin_via_conv(A, _, Plain, E) :- Plain =.. [F, _], memberchk(F, [preinc, predec, postinc, postdec]), !, cpp_place_conv(A, A1), E =.. [F, A1].
-cpp_builtin_via_conv(A, [I], index(_, _), index(A1, I1)) :- !, ( cpp_class_of_type_of(A, C) -> cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, A1) ; A1 = A ),
-    ( cpp_class_of_type_of(I, IC) -> cpp_arith_conv_result(IC, IT), ccl_is_integer(IT), cpp_conv_to(I, IT, I1) ; \+ cpp_op_operand(I), I1 = I ).
 cpp_builtin_via_conv(A, Args, Plain, E) :- Plain =.. [F, Op, _, _], memberchk(F, [bin, assign]), Args = [B],
     (   cpp_scalar_conv(A, A1) -> true ; cpp_pointer_conv(A, A1) -> true ; \+ cpp_op_operand(A), A1 = A ),
     (   cpp_scalar_conv(B, B1) -> true ; cpp_pointer_conv(B, B1) -> true ; \+ cpp_op_operand(B), B1 = B ),
     ( A1 \== A ; B1 \== B ), ( F == assign -> A1 == A ; true ),
     E =.. [F, Op, A1, B1].
-cpp_builtin_via_conv(A, [B], index(_, _), E) :- !, cpp_sub_operand(A, A1, KA), cpp_sub_operand(B, B1, KB), ( KA == ptr, KB == int -> true ; KA == int, KB == ptr ), ( A1 \== A ; B1 \== B ), !, E = index(A1, B1).   % THE BUILT-IN SUBSCRIPT OVER A CLASS'S CONVERSIONS ([over.built]/13; 1.6.196): `arr[x]' over `operator int()' and `q[1]' over `operator int *()'
+cpp_builtin_via_conv(A, [B], index(_, _), E) :- !, cpp_sub_operand(A, A1, KA), cpp_sub_operand(B, B1, KB), ( KA == ptr, KB == int -> true ; KA == int, KB == ptr ), ( A1 \== A ; B1 \== B ), !, E = index(A1, B1).   % THE BUILT-IN SUBSCRIPT OVER A CLASS'S CONVERSIONS ([over.built]/13; 1.6.196): `arr[x]' over `operator int()', `q[1]' over `operator int *()' and `1[q]' (1.6.214); three clauses more had said a part of it
 cpp_builtin_via_conv(A, [], deref(_), deref(A1)) :- cpp_sub_operand(A, A1, ptr), A1 \== A, !.   % ... `*q' and `q + 2', `q - p', `q == p' over `operator int *()'
 cpp_builtin_via_conv(A, [B], bin(Op, _, _), bin(Op, A1, B1)) :- memberchk(Op, ['+', '-', '==', '!=', '<', '>', '<=', '>=']), cpp_sub_operand(A, A1, KA), cpp_sub_operand(B, B1, KB), ( KA == ptr ; KB == ptr ), ( A1 \== A ; B1 \== B ),
     ( KA \== KB -> true ; Op \== '+' ), !.
 cpp_builtin_via_conv(A, [], Plain, E) :- Plain =.. [F, _], memberchk(F, [neg, pos, bitnot]), cpp_scalar_conv(A, A1), E =.. [F, A1].
 cpp_builtin_via_conv(A, [], deref(_), deref(E)) :- cpp_class_of_type_of(A, C), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % `*p' over an `operator int *()' ([over.built]/6; 1.6.214)
-cpp_builtin_via_conv(A, [I], index(_, _), index(E, I)) :- cpp_class_of_type_of(A, C), \+ cpp_class_of_type_of(I, _), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % ... and `p[1]' ([over.built]/6; 1.6.214)
 cpp_builtin_via_conv(A, [], pos(_), E) :- cpp_class_of_type_of(A, C), cpp_ptr_conv_result(C, PT), cpp_conv_to(A, PT, E), E \== A.   % `T *operator+(T *)' ([over.built]/8; 1.6.1): `+[](int x) { ... }' is the closure's pointer to its function
-cpp_builtin_via_conv(A, [], deref(_), deref(A1)) :- cpp_pointer_conv(A, A1).   % `*r', `r[2]' and `r + 1' over a class that converts to a pointer (1.6.214; [over.built]/7, /13)
-cpp_builtin_via_conv(A, [I], index(_, _), index(A1, I1)) :- cpp_pointer_conv(A, A1), ( cpp_scalar_conv(I, I1) -> true ; \+ cpp_op_operand(I), I1 = I ).
 cpp_place_conv(E, call(id(Name), [Obj])) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), \+ cpp_lib_class(C), cpp_place_conv_of(C, CT0), cpp_method_on(E, C, operator(conv(CT0)), [], Name, Hops), cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj), !.
 cpp_place_conv_of(C, CT0) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, ref(_, X)), ccl_resolve_type(X, RX), \+ cpp_type_const(RX), ( RX = ptr(_, _) -> true ; ccl_is_arith(RX) ).
 cpp_place_conv_of(C, CT0) :- cpp_base_scope(C, B), cpp_place_conv_of(B, CT0).
@@ -4216,7 +4231,7 @@ cpp_builtin_beats(Op, A, [B], Plain, call(id(F), _), E) :- nb_getval('$cpp_in_li
     ccl_unref(Tx, Ty), cpp_class_of_type(Ty, _), cpp_builtin_via_conv(A, [B], Plain, E), cpp_class_of_type_of(X, C),
     ( ccl_unref(Tc, Td), cpp_class_of_type(Td, D), ( D == C ; cpp_derives(C, D) ) -> ccl_type_of(A, TA0), ccl_unref(TA0, TA1), ir_type_aka(TA1, TA), ccl_type_of(B, TB0), ccl_unref(TB0, TB1), ir_type_aka(TB1, TB), cpp_refuse_stmt(ambiguous_operator(Op, TA, TB)) ; true ), !.
 cpp_arith_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), \+ cpp_class_of_type(T1, _), catch(once(ccl_resolve_type(T1, R)), _, fail), ccl_is_arith(R).
-cpp_sub_operand(A, A1, K) :- cpp_class_of_type_of(A, C), !, ( catch(cpp_ptr_conv_result(C, PT), _, fail), \+ PT = ptr(_, fn(_, _, _)), cpp_conv_to(A, PT, A1), A1 \== A -> K = ptr ; cpp_scalar_conv(A, A1), K = int ).
+cpp_sub_operand(A, A1, K) :- cpp_class_of_type_of(A, C), !, ( catch(cpp_ptr_conv_result(C, PT), _, fail), \+ PT = ptr(_, fn(_, _, _)), cpp_conv_to(A, PT, A1), A1 \== A, K = ptr ; cpp_scalar_conv(A, A1), K = int ).   % (a class that converts to both answers both, 1.6.214)
 cpp_sub_operand(nullptr, nullptr, ptr) :- !.
 cpp_sub_operand(A, A, K) :- ccl_type_of(A, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T), ( ( T = ptr(_, _) ; T = arr(_, _) ) -> K = ptr ; ccl_is_integer(T) -> K = int ).
 cpp_scalar_conv(E, E1) :- cpp_class_of_type_of(E, C), cpp_arith_conv_result(C, RCT), cpp_conv_to(E, RCT, E1), E1 \== E.
@@ -4224,7 +4239,7 @@ cpp_arith_conv_result(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(me
     cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT0), ( RCT0 = ref(_, X) -> ccl_resolve_type(X, RCT) ; RCT = RCT0 ), ccl_is_arith(RCT), !.   % ... to a reference too (1.6.196; [over.built]/2): `r + 3' of a std::reference_wrapper<int> was `no_operator(+)'
 cpp_arith_conv_result(C, RCT) :- cpp_base_scope(C, B), cpp_arith_conv_result(B, RCT).
 cpp_ptr_conv_result(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
-    cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT0), ( RCT0 = ref(_, X) -> ccl_resolve_type(X, RCT) ; RCT = RCT0 ), RCT = ptr(_, _), !.   % ... to a reference to one too (1.6.214)
+    cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT0), ( RCT0 = ref(_, X) -> ccl_resolve_type(X, RCT), ( RCT = ptr(_, _) -> true ; RCT = arr(_, _) ) ; RCT = RCT0, RCT = ptr(_, _) ), !.   % ... to a reference to one too, and to an array (1.6.214)
 cpp_ptr_conv_result(C, RCT) :- cpp_base_scope(C, B), cpp_ptr_conv_result(B, RCT).
 %% C++'S `+p' OVER A POINTER, AN ARRAY OR A FUNCTION IS THE POINTER'S VALUE ([expr.unary.op]/7, [conv.array], [conv.func];
 %% 1.6.1): a cast to the pointer's own type, which the check sees through as it sees through any cast -- `int *q = +p;'
