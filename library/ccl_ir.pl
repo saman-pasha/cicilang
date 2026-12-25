@@ -3097,6 +3097,7 @@ ir_ptr_site_check(Site, E, ETv, T) :- ( ir_part_type(E, ETp) -> ET = ETp ; ET = 
 %% ... C's place read at a site by its own qualifiers, `'char *const'', which an operand's word leaves out (1.6.214)
 ir_site_aka(E, ET, A) :- ( ccl_lang(c), ir_c_lvalue(E), ir_src_type(E, T), ccl_resolve_type(T, R), ir_top_quals(R, [_|_]) -> ir_type_aka(T, A) ; ir_src_aka(E, ET, A) ).
 %% ... a parameter's type of a function that clang's builtins hold is clang's own (1.6.214): `malloc("8")' is passed to a `'__size_t' (aka 'unsigned long')'
+ir_to_aka(_, B) :- nb_current('$ir_va_to', ptrdiff), !, ir_type_aka('$ptrdiff_t', B).
 ir_to_aka(T, 'struct __va_list_tag *') :- nb_current('$ir_va_to', yes), ir_va_words(T), !, nb_setval('$ir_va_to', no).   % a parameter `va_list ap' on x86-64 (1.6.214): `logv(f, 3)' passes to a `'struct __va_list_tag *'', whose words are kept as `unsigned long' here
 ir_to_aka(T, B) :- ( T = base(_, [typedef(size_t)]), ccl_lang(c), nb_current('$ir_arg_note', Nt), ( Nt = lib(C, _) ; Nt = a(C, _, _, _) ), atom(C), catch(dr_lib_fn(C, Tx, _), _, fail), sub_atom(Tx, _, _, _, '__size_t'), ir_sugar_64 -> ir_type_aka('$size_t', B)
     ;   T = ptr(Q, base(Q1, [typedef(wchar_t)])), ccl_lang(c), nb_current('$ir_arg_note', lib(C, _)), atom(C), catch(dr_lib_fn(C, Tx, _), _, fail), sub_atom(Tx, _, _, _, 'int *') -> ir_type_aka(ptr(Q, base(Q1, [int])), B)   % ... `wcslen(s)' to a `'const int *'', where fputws's is `'const wchar_t *''
@@ -3497,6 +3498,7 @@ ir_null_ptr_const(E) :- catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_ty
 %% THE FIX OF A CONVERSION, ONE RULE FOR C AND C++ (1.6.214; clang's ConversionFixItGenerator::tryToFixConversion): a pointer whose pointee is the target's type is to be
 %% dereferenced, or its written `&' to go, and an lvalue whose address the target takes is to give it, or its `*' to go. The types are compared with the qualifiers that the
 %% target may add, two pointers by their pointees; no null pointer constant is dereferenced. `p = s;', `q = &q;' and `qq = q;' named none
+ir_fix_hint(E, _, T, none) :- ccl_lang(c), ( ir_atomic_q(T) ; ir_c_lvalue(E), catch(ir_src_type(E, S), _, fail), ir_atomic_q(S) ), !.   % clang's fix-its take no atomic type off (1.6.214)
 ir_fix_hint(E, F, T, H) :- catch(ir_fix_hint_(E, F, T, H), _, fail), !.
 ir_fix_hint(_, _, _, none).
 ir_fix_hint_(E, F, T, H) :- ccl_resolve_type(F, ptr(_, P)), ir_fix_fits(P, T), \+ ir_null_ptr_const(E), !, ( E = addr(_) -> H = remove_amp ; H = deref ).
@@ -6844,6 +6846,8 @@ ir_call(id(B), Args, _, _) :- ccl_builtin_count(B, Lo, Hi, F), length(Args, M), 
     ;   ir_fail(too_many_args_at_most(Hi, M)) ).
 %% ... AND WHAT ITS ARGUMENTS MAY BE (1.6.214; clang's SemaChecking; ir_bt_arg/3): a constant that is to be one, in its range -- `__builtin_prefetch(p, 5)', `__builtin_object_size(p,
 %% 4)' and `__builtin_frame_address(-1)' built --, a power of 2, a probability, an index into two vectors; and the object that an atomic builtin works on
+ir_call(id(B), Args, _, _) :- ccl_lang(c), atom(B), ( sub_atom(B, 0, _, _, '__atomic_') ; sub_atom(B, 0, _, _, '__c11_atomic_') ; sub_atom(B, 0, _, _, '__sync_') ), \+ nb_current('$ir_c11', yes), \+ ir_bt_fault(B, Args, _), ir_atomic_given(B, Args, Gs),
+    forall(member(G, Gs), ir_atomic_arg(G)), fail.   % the values that an atomic builtin is given, each held to its place's type (1.6.214): `atomic_store(&cnt, "x")' and `atomic_compare_exchange_strong(&cnt, v, 3)' built
 ir_call(id(B), Args, _, _) :- atom(B), sub_atom(B, 0, 2, _, '__'), ( nb_current('$ir_c11', yes) -> nb_setval('$ir_c11', no), fail ; true ), ir_bt_fault(B, Args, W), !, ir_fail(W).
 ir_call(id('__builtin_convertvector'), [X, type(T0)], V, T) :- !, ir_expr(X, XV, XT, XL), ccl_resolve_type(T0, T), ir_type(T, TL),
     ( ir_vec_ll(XL), ir_vec_ll(TL) -> ir_vec_elem_convert(XV, XT, XL, T, TL, V) ; ir_fail(vector_conversion(XT, T)) ).
@@ -7110,7 +7114,8 @@ ir_call(id('__atomic_load_n'), [P, MO], V, ET) :- !,
         ;   ir_atomic_lib('__atomic_load', ET, [PV, Tm], [MO], void, _) ),
         ir_fresh(V), ir_ins([V, ' = load ', EL, ', ptr ', Tm]) ).
 ir_call(id('__atomic_store_n'), [P, X, MO], none, base([], [void])) :- !,
-    ir_atomic_place('__atomic_store_n', P, PV, ET, EL), ir_expr(X, XV0, XT, XL), ir_const_conv_warn(X, XT, ET), ir_convert(XV0, XT, XL, ET, EL, XV),
+    ( nb_current('$ir_c11_value', yes) -> nb_setval('$ir_c11_value', no), CW = no ; CW = yes ), ir_atomic_place('__atomic_store_n', P, PV, ET, EL), ir_expr(X, XV0, XT, XL), ( CW == no -> true ; ir_const_conv_warn(X, XT, ET) ),   % C11's builtins say no constant's conversion (1.6.214)
+    ir_convert(XV0, XT, XL, ET, EL, XV),
     ir_atomic_order(store, MO, Ord), ir_atomic_align(ET, A),
     (   ir_atomic_scalar_ll(EL) -> ir_ins(['store atomic ', EL, ' ', XV, ', ptr ', PV, ' ', Ord, ', align ', A])
     ;   ir_fresh(Tm), ir_alloca_typed(Tm, ET), ir_ins(['store ', EL, ' ', XV, ', ptr ', Tm]),   % an object of class type, as its load (0.206)
@@ -7154,7 +7159,7 @@ ir_call(id('__atomic_thread_fence'), [MO], none, base([], [void])) :- !, ir_atom
 %% the lock's release a store of zero, the barrier a fence, and the two compare-and-swaps one cmpxchg, which answers the old
 %% value or whether it held the expected one
 ir_call(id(B), As, V, T) :- ccl_tb_name(B), ccl_tb_row(B, Row), !, ir_tb_call(B, Row, As, V, T).   % clang's builtins of the machine (1.6.214)
-ir_call(id(B), As, V, ET) :- atom(B), ccl_sync_builtin(B, A, O), !, ( sub_atom(B, _, 4, _, nand) -> ir_warn(sync_nand) ; true ), ( As = [SP, SX|_] -> As0 = [SP, SX] ; As0 = As ), append(As0, [int(O)], As1), ir_call(id(A), As1, V, ET).   % GCC's further operands name what the barrier guards, and clang takes them (1.6.214)
+ir_call(id(B), As, V, ET) :- atom(B), ccl_sync_builtin(B, A, O), !, ( sub_atom(B, _, 4, _, nand) -> ir_warn(sync_nand) ; true ), ( As = [SP, SX|_] -> As0 = [SP, SX] ; As0 = As ), append(As0, [int(O)], As1), nb_setval('$ir_c11', yes), ir_call(id(A), As1, V, ET).   % GCC's further operands name what the barrier guards, and clang takes them (1.6.214)
 ir_call(id('__builtin_assume'), [E], none, base([], [void])) :- !,   % CLANG'S `__builtin_assume(e)' (1.6.84), told to LLVM as C++23's [[assume(e)]] is; an operand with an effect -- a call, an assignment, a step -- is dropped, as clang drops it. It was `call to undeclared function'
     ( ir_assume_effects(E) -> ir_warn(assume_effects) ; ir_cond(E, C), ir_note_extern('llvm.assume', raw('declare void @llvm.assume(i1)')), ir_ins(['call void @llvm.assume(i1 ', C, ')']) ).
 ir_call(id('$mv_init'), [], none, base([], [void])) :- !, ( ir_cpu_arch(x86) -> F = '__cpu_indicator_init' ; F = '__init_cpu_features_resolver' ), atomic_list_concat(['declare void @', F, '()'], D), ir_note_extern(F, raw(D)), ir_ins(['call void @', F, '()']).   % a resolver's (1.6.214, library(ccl_mv))
@@ -7182,7 +7187,7 @@ ir_call(id(B), [P, X, MO], V, ET) :- ir_c11_rmw(B, Op0), !,
     ;   ir_cas_ll(EL, _) -> ir_rmw_fp(EL, Op0, Op), ir_atomic_loop(PV, ET, EL, ir_rmw_new(Op, EL, XV), V, _)   % ... and an x86 `long double's fetch_add, a compare-exchange loop (ir_atomic_loop/6)
     ;   ir_fail(atomic_builtin(B)) ).
 ir_call(id('__c11_atomic_load'), [P, MO], V, ET) :- !, nb_setval('$ir_c11', yes), ir_call(id('__atomic_load_n'), [P, MO], V, ET).
-ir_call(id('__c11_atomic_store'), [P, X, MO], V, ET) :- !, nb_setval('$ir_c11', yes), ir_call(id('__atomic_store_n'), [P, X, MO], V, ET).
+ir_call(id('__c11_atomic_store'), [P, X, MO], V, ET) :- !, nb_setval('$ir_c11', yes), nb_setval('$ir_c11_value', yes), ir_call(id('__atomic_store_n'), [P, X, MO], V, ET).
 ir_call(id('__c11_atomic_init'), [P, X], none, base([], [void])) :- !,
     ir_atomic_place('__c11_atomic_init', P, PV, ET, EL), ir_expr(X, XV0, XT, XL), ir_convert(XV0, XT, XL, ET, EL, XV), ir_ins(['store ', EL, ' ', XV, ', ptr ', PV]).
 ir_call(id('__c11_atomic_thread_fence'), [MO], V, ET) :- !, ir_call(id('__atomic_thread_fence'), [MO], V, ET).
@@ -7909,7 +7914,7 @@ ir_atomic_word(_, _, _).
 ir_bt_fault(B, As, W) :- ir_bt_arg(B, I, K), nth1(I, As, A), ir_bt_misfit(K, B, A, W), !.
 ir_bt_fault('__builtin_shufflevector', [X, Y|Is], W) :- catch(( ccl_type_of(X, TX), ccl_vector_parts(TX, _, NX, _), ccl_type_of(Y, TY), ccl_vector_parts(TY, _, NY, _) ), _, fail), integer(NX), integer(NY), member(I, Is),
     ( catch(ccl_const_eval(I, V), _, fail) -> integer(V), N is NX + NY, V >= N, W = shuffle_index(range) ; ccl_lang(c), W = shuffle_index(const) ), !.
-ir_bt_fault(B, [P|_], W) :- ccl_lang(c), ccl_atomic_name(B), \+ ( member(X, [lock_free, fence, synchronize]), sub_atom(B, _, _, 0, X) ), ( sub_atom(B, 0, _, _, '__sync_') -> Op = sync ; ir_atomic_op(B, Op) -> true ; sub_atom(B, _, _, 0, load) -> Op = load ; Op = store ), catch(ccl_type_of(P, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T), _, fail), ir_atomic_misfit(B, Op, T, K), ir_type_aka(T0, A), !, W = atomic_place(K, A).
+ir_bt_fault(B, [P|_], W) :- ccl_lang(c), ccl_atomic_name(B), \+ ( member(X, [lock_free, fence, synchronize]), sub_atom(B, _, _, 0, X) ), ( sub_atom(B, 0, _, _, '__sync_') -> Op = sync ; ir_atomic_op(B, Op) -> true ; sub_atom(B, _, _, 0, load) -> Op = load ; Op = store ), catch(ccl_type_of(P, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T), _, fail), ir_atomic_misfit(B, Op, T, K), ( K == pointer, T = base(_, [_|_]) -> ir_unqual(T, T1), ir_type_aka(T1, A) ; ir_type_aka(T0, A) ), !, W = atomic_place(K, A).   % a value that is no pointer by its own type, `'int'' of an atomic_int
 %% ... the argument I of a builtin: a constant from Lo to Hi, signed or an unsigned int; a power of 2; a probability
 ir_bt_arg('__builtin_prefetch', 2, range(0, 1, s)).
 ir_bt_arg('__builtin_prefetch', 3, range(0, 3, s)).
@@ -7922,10 +7927,32 @@ ir_bt_arg('__builtin_expect_with_probability', 3, prob).
 ir_bt_misfit(range(Lo, Hi, S), B, A, W) :- ( catch(ccl_const_eval(A, V0), _, fail) -> integer(V0), ( S == u, V0 < 0 -> V is V0 + 4294967296 ; V = V0 ), ( V < Lo ; V > Hi ), W = arg_range(V, Lo, Hi) ; ccl_lang(c), W = builtin_const_arg(B) ), !.
 ir_bt_misfit(pow2, B, A, W) :- ( catch(ccl_const_eval(A, V), _, fail) -> integer(V), ( V =< 0 -> true ; V /\ (V - 1) =\= 0 ), W = alloca_align_pow2 ; ccl_lang(c), W = builtin_const_arg(B) ), !.
 ir_bt_misfit(prob, _, A, W) :- ( ( catch(ccl_const_eval(A, V), _, fail) -> true ; catch(ir_fp_value(A, V), _, fail) ), number(V) -> ( V < 0 ; V > 1 ), W = bt_probability(range) ; ccl_lang(c), W = bt_probability(const) ), !.
+%% ... the arguments of an atomic builtin after its object, each with the type that clang's BuildAtomicExpr converts it to: the object's value type, a pointer to it for a
+%% compare's expected value and for GCC's forms by address, ptrdiff_t for the arithmetic over a pointer, int for an order
+ir_atomic_given(B, [P|As], Gs) :- As = [_|_], catch(( ccl_type_of(P, T0), ccl_resolve_type(T0, T) ), _, fail), ( T = ptr(_, E0) ; T = arr(_, E0) ), !,
+    ( atom_concat('__c11_atomic_', N, B) -> K = c11, ccl_resolve_type(E0, E1), ir_unqual(E1, V) ; atom_concat('__sync_', N, B) -> K = sync, ir_unqual(E0, V) ; atom_concat('__atomic_', N, B), K = gnu, ir_unqual(E0, V) ),
+    ir_atomic_types(K, N, V, ptr([], E0), Ts), findall(A-PT, ( nth1(I, Ts, PT), nth1(I, As, A), \+ ( K == c11, ir_is_bool(PT) ) ), Gs).   % C11's say no address's truth value
+ir_atomic_types(sync, N, V, _, Ts) :- !, ( sub_atom(N, _, _, _, compare_and_swap) -> Ts = [V, V] ; sub_atom(N, _, _, _, lock_release) -> Ts = [] ; Ts = [V] ).
+ir_atomic_types(_, init, V, _, [V]) :- !.
+ir_atomic_types(_, N, _, _, [I]) :- memberchk(N, [load, load_n, test_and_set, clear]), N \== load, !, ir_int_type(I).
+ir_atomic_types(c11, load, _, _, [I]) :- !, ir_int_type(I).
+ir_atomic_types(gnu, load, _, P, [P, I]) :- !, ir_int_type(I).
+ir_atomic_types(gnu, store, _, P, [P, I]) :- !, ir_int_type(I).
+ir_atomic_types(gnu, exchange, _, P, [P, P, I]) :- !, ir_int_type(I).
+ir_atomic_types(gnu, compare_exchange, V, P, [ptr([], V), P, base([], ['_Bool']), I, I]) :- !, ir_int_type(I).
+ir_atomic_types(gnu, compare_exchange_n, V, _, [ptr([], V), V, base([], ['_Bool']), I, I]) :- !, ir_int_type(I).
+ir_atomic_types(c11, N, V, _, [ptr([], V), V, I, I]) :- sub_atom(N, 0, _, _, compare_exchange), !, ir_int_type(I).
+ir_atomic_types(_, N, V, _, [T, I]) :- ( memberchk(N, [store, store_n, exchange, exchange_n]) -> T = V ; sub_atom(N, _, _, _, fetch), ( catch(ccl_resolve_type(V, ptr(_, _)), _, fail) -> T = '$ptrdiff_t' ; T = V ) ), ir_int_type(I).
+ir_int_type(base([], [int])).
+ir_atomic_arg(A-T0) :- ( T0 == '$ptrdiff_t' -> T = base([], [long]), Wd = ptrdiff ; T = T0, Wd = no ), catch(ccl_type_of(A, AT), _, fail), AT \== unknown, !, nb_setval('$ir_arg_note', none), nb_setval('$ir_va_to', Wd),
+    ir_void_check(passing, AT, T), ir_ptr_site_check(passing, A, AT, T), nb_setval('$ir_va_to', no),
+    ( ( ir_atomic_whole(AT) ; ir_atomic_whole(T) ), \+ catch(ck_same_type(AT, T), _, fail) -> ir_site(passing, A, ir_no_conversion(AT, T)) ; true ).
+ir_atomic_arg(_).
+ir_atomic_whole(T) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), ( S = struct(_, _) ; S = union(_, _) ).
 %% ... the object's type: a pointer, C11's to an _Atomic type, GCC's to no const one but a load's, to an integer for the operations on bits, to a scalar for the others
 ir_atomic_misfit(_, _, T, pointer) :- \+ T = ptr(_, _), \+ T = arr(_, _), !.
 ir_atomic_misfit(B, Op, T, K) :- ( T = ptr(_, E0) ; T = arr(_, E0) ), !, catch(ccl_resolve_type(E0, E), _, fail), E \= base(_, [void]), ( E = base(Q, _) -> true ; E = ptr(Q, _) -> true ; Q = [] ),
-    (   sub_atom(B, 0, _, _, '__c11_') -> ( \+ ir_atomic_qualified(E0) -> K = c11 ; Op \== load, memberchk(const, Q) -> K = c11_const )
+    (   sub_atom(B, 0, _, _, '__c11_') -> ( \+ ir_atomic_qualified(E0) -> K = c11 ; Op \== load, memberchk(const, Q) -> K = c11_const ; ir_atomic_bits(B), \+ ccl_is_integer(E) -> K = c11_integer ; ir_atomic_sums(B), ( E = base(_, [struct(_, _)]) ; E = base(_, [union(_, _)]) ) -> K = c11_scalar )
     ;   Op == sync -> ( ir_atomic_qualified(E0) -> true ; \+ ccl_is_integer(E), \+ E = ptr(_, _), \+ ir_is_bool(E) ), K = sync
     ;   Op \== load, memberchk(const, Q) -> K = const
     ;   ir_atomic_qualified(E0) -> ( memberchk(B, ['__atomic_load', '__atomic_store', '__atomic_exchange', '__atomic_compare_exchange']) -> K = copyable ; ir_atomic_bits(B) -> K = integer ; Op == cas -> K = cas ; Op \== store, sub_atom(B, _, _, 0, test_and_set) -> fail ; sub_atom(B, _, _, 0, clear) -> fail ; K = scalar )   % (1.6.214) an _Atomic object is C11's builtins', which hand theirs on ('$ir_c11')

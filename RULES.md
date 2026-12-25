@@ -26756,7 +26756,8 @@ in the first topic (The ccllib gate).
   run that no other macro breaks (`dr_em_keep/3`): `ID(p == l)` says none, `ID(p + 1 == l)` ID's; a word with a hint, `; dereference with *`, whose place is the file's or a body's first
   token says every level (`dr_em_hinted/3`). A macro called whole in an argument is in place before the argument is, so its level is said first (`dr_em_sorted/4`). `macplace1.c` to
   `macplace23.cpp`. AND A DEFINITION BEFORE IT THAT A MACRO WRITES, `FN(a)` twice, is looked for in the same tokens where the file's own do not show it (`dr_en_macros/3`): `previous
-  definition is here` was not said. `macdef1.c` to `macdef3.c`.
+  definition is here` was not said. `macdef1.c` to `macdef3.c`. The builtin that a macro calls is the place of `address argument to atomic builtin must be a pointer`, the `?` that of a conditional's mismatch, and a parenthesis
+  that a macro's body leaves with two operands side by side, `LOG(3, 4)` over `fprintf(stderr, fmt "\n", __VA_ARGS__)`, has the macro's note at the error and at `to match this '('` (`dr_em_juxt/2`, `dr_em_open/2`). `unclosedmac1.c`.
 - ... THE INDIRECTION OF A POINTER TO VOID (1.6.214; clang's CheckIndirectionOperand; `ir_void_deref/1`): `*p` that no `&` takes back is C's `ISO C does not
   allow indirection on operand of type 'void *' [-Wvoid-ptr-dereference]`, by the type as written, none in an operand that is not evaluated, and
   C++'s error `indirection not permitted on operand of type 'void *'`, which was taken. AND `bzero(p, 0)` is `'size' argument to bzero is '0'
@@ -28973,6 +28974,12 @@ in the first topic (The ccllib gate).
   an `_Atomic` type, GCC's to no const one but a load's, to an integer for the operations on bits, `address argument to atomic operation must be a pointer to integer
   ('double *' invalid)`; such a call was `call to undeclared function '__atomic_load_n'` or an instruction over the bytes. GCC's `__sync_*` ones take further
   operands, which name what the barrier guards. The lists' topic `btargs`. (1.6.214)
+- ... AND THE VALUES THAT AN ATOMIC BUILTIN IS GIVEN ARE HELD TO THEIR PLACES IN C (1.6.214; clang's BuildAtomicExpr; `ir_atomic_given/3`, `ir_atomic_types/5`, `ir_atomic_arg/1`): the object's value type for a value, a pointer to it for a
+  compare's expected value and for GCC's forms by address, `'__ptrdiff_t'` for the arithmetic over a pointer, int for an order. `atomic_store(&cnt, "x")` is `incompatible pointer to integer conversion passing 'char[2]' to
+  parameter of type 'int'`, `atomic_compare_exchange_strong(&cnt, v, 3)` and `__atomic_store(&gi, 3, 5)` give an int for an `'int *'`, and `atomic_store(&as, 3)` a record's: each BUILT, and the last three read or wrote through
+  the number. A `__sync_*` builtin hands its operands on once held, and C11's say no word of a constant's conversion nor of an address for a bool, as clang's do not. C11's operations on bits ask `a pointer to atomic integer`, its sums
+  no record; a value given for the object is by its own type, `('int' invalid)` of an atomic_int; an atomic pointer is written `'_Atomic(char *)'` (`ck_c_decl_text/4`), and no word over an atomic type has a fix-it.
+  `atomicval1.c`, `atomicval2.c`, `atomickept1.c`.
 - THE SATURATING SUM AND DIFFERENCE, clang's `__builtin_elementwise_add_sat` and `__builtin_elementwise_sub_sat` over
   two integers, ARE `llvm.sadd.sat.iN`, `llvm.uadd.sat.iN`, `llvm.ssub.sat.iN` and `llvm.usub.sat.iN` (0.227;
   `ccl_sat_builtin/2`, one table, which the inference and the lowering's `ir_call/4` read): the result has the first

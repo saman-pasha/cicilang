@@ -6268,6 +6268,7 @@ ck_const_type(T) :- ( T = base(Q, _), memberchk(const, Q) -> true ; catch(ccl_re
 %% or a function was its term in the message
 ck_c_type_text(T, Text) :- ck_c_decl_text(T, '', B, D),
     ( D == '' -> Text = B ; sub_atom(D, 0, 1, _, '[') -> atom_concat(B, D, Text) ; atomic_list_concat([B, ' ', D], Text) ).
+ck_c_decl_text(ptr(Q, T), D, B, D) :- ccl_lang(c), is_list(Q), memberchk('_Atomic', Q), !, ck_c_type_text(ptr([], T), P), findall(W, ( member(W, [const, volatile]), memberchk(W, Q) ), Ws), append(Ws, [''], Ws1), atomic_list_concat(Ws1, ' ', Q1), atomic_list_concat([Q1, '_Atomic(', P, ')'], B).   % `_Atomic(char *)' (1.6.214)
 ck_c_decl_text(T0, D0, B, D) :- ck_c_ptr_glyph(T0, Q, T, G), !, ck_c_ptr_quals(Q, G, P),   % a pointer's `*', Apple's block pointer's `^' (1.6.14)
     ( D0 == '' -> D1 = P ; P \== G, \+ sub_atom(D0, 0, 1, _, '[') -> atomic_list_concat([P, ' ', D0], D1) ; atom_concat(P, D0, D1) ),   % `const char *const[2]', as clang spells it
     ck_c_decl_text(T, D1, B, D).

@@ -556,3 +556,7 @@ absword|w|absimplicit1.c|-ferror-limit=0
 absword|w|absarray1.c|-ferror-limit=0
 sizeofmac|w|sizeofmac1.c|-ferror-limit=0
 valisttag|w|valisttag1.c|-ferror-limit=0
+atomicval|w|atomicval1.c|-ferror-limit=0
+atomicval|w|atomicval2.c|-ferror-limit=0
+atomicval|r|atomickept1.c|
+unclosedmac|w|unclosedmac1.c|-ferror-limit=0
