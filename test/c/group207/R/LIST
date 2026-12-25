@@ -79,3 +79,8 @@ callmember|w|callmember5.cpp|
 nsclass|w|nsclass1.cpp|
 nsclass|r|nsclass2.cpp|
 dmilist|r|dmilist.cpp|
+staticlater|r|staticlater1.cpp|
+staticlater|w|staticlater2.cpp|
+staticscope|r|staticscope1.cpp|
+staticscope|w|staticscope2.cpp|
+virtarg|r|virtarg.cpp|
