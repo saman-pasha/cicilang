@@ -4,4 +4,4 @@ S=/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scra
 c=$T/bin/cicilang; case $f in *.cpp) c=$T/bin/cicilang++;; esac
 CICILANG_GOAL=$D/goal $c -fsyntax-only $f > /dev/null 2>&1; { echo ":- use_module(library(cicilang))."; echo "cp_goal :- $(cat $D/goal)."; } > $D/top.pl
 q="use_module(library(flow/debug)), flow_run_time(cp_goal, [source('$D/top.pl'), timeout(1500000)], RT), flow_run_time_text(RT, T), open('$D/rt.txt', write, S), write(S, T), close(S)"
-(. $T/test/config.sh; cd $D; exec "$C" --local query "$q") < /dev/null > $D/o 2>&1; head -${2:-25} $D/rt.txt || tail -5 $D/o; rm -rf $D
+sh -c '. $1/test/config.sh; cd $2; exec "$C" --local query "$3"' $T/test/prof.sh $T $D "$q" < /dev/null > $D/o 2>&1; head -${2:-25} $D/rt.txt || tail -5 $D/o; rm -rf $D
