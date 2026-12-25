@@ -60,7 +60,7 @@ cpp_exact_ranked(F, As, Cs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_exact_keyed
     (   member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) -> Ps = X
     ;   findall(X1, member(_-X1, Ks), Xs), cpp_refuse_tied(fn([F]), Xs, As) ).
 cpp_exact_keyed([], Ks, Ks).
-cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( ( memberchk(K-_, Ks0) ; member(_-C0, Ks0), length(C0, N0), length(C, N0), \+ catch(ccl_ool_params_differ(C0, C, _), _, fail) ) -> Ks1 = Ks0 ;   % (by their types: `int f(my_int)' and its definition `int f(int)' are one, 1.6.214)
+cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( ( memberchk(K-_, Ks0) ; member(_-C0, Ks0), length(C0, N0), length(C, N0), \+ ( nth1(I, C0, P0), nth1(I, C, P1), ccl_ool_ptype(P0, A0), ccl_ool_ptype(P1, A1), \+ catch(cpp_same_type(A0, A1), _, fail) ) ) -> Ks1 = Ks0 ;   % (by their types: `int f(my_int)' and its definition `int f(int)' are one, 1.6.214; an array's reference and a pointer are two, 1.6.219)
     append(Ks0, [K-C], Ks1) ), cpp_exact_keyed(Cs, Ks1, Ks).
 %% ... an array for a reference to a pointer binds the pointer that it decays to, an rvalue ([dcl.init.ref]/5.4.4; 1.6.214): `v.push(b)' over `void push(const T &)' and `void push(T &&)', T a
 %% `char *' and b a `char [4]', was ambiguous

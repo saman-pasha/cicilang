@@ -10227,7 +10227,7 @@ ir_stmt_(return(L, E)) :- nb_current('$ir_ret_inc', RT), RT \== none, !, ir_line
     ( ( T0 == unknown ; ir_rc_poisoned_in(E) ; ir_incomplete_type(T0, _) ) -> true ; ir_site_from_type(E, T0, T1), ir_type_aka(T1, A), ir_type_aka(RT, B), ir_where(W), ir_rc_note(error(not_lowered(site_conversion(returning, A, B, none)), W)) ), ir_end(['ret void']).
 ir_stmt_(return(L)) :- ccl_lang(c), nb_getval('$ir_ret', RT), \+ catch(ccl_resolve_type(RT, base(_, [void])), _, fail), nb_getval('$ir_fn', F), atom(F), !, ir_line(L), ( ir_soft(ret_novalue(F)) -> ir_where(W), ir_rc_note(error(not_lowered(ret_novalue(F)), W)), ir_run_defers(all), ir_end_zero ; ir_fail(ret_novalue(F)) ).   % A RETURN WITH NO VALUE IN A FUNCTION THAT HAS ONE (1.6.76; C17 6.8.6.4/1): `return;' in `int f(void)' was LLVM's `value doesn't match function result type'
 ir_stmt_(return(L)) :- !, ir_line(L), ir_run_defers(all), ir_end(['ret void']).
-ir_stmt_(return(L, bool(_))) :- nb_getval('$ir_fn', main), ( ccl_lang(cpp) -> '$cpp_bool_ret'(L) ; true ), ir_line(L), ir_warn(say('bool literal returned from ''main''', ' [-Wmain]', [])), fail.   % (1.6.214, C23's and C++'s; C++'s where the program wrote the literal, `return std::is_same_v<T, U>;' folds to one and has no word, 1.6.218)
+ir_stmt_(return(L, bool(_))) :- nb_getval('$ir_fn', main), ( ccl_lang(cpp) -> '$cpp_bool_ret'(L) ; true ), \+ ir_bool_parens(L), ir_line(L), ir_warn(say('bool literal returned from ''main''', ' [-Wmain]', [])), fail.   % (1.6.214, C23's and C++'s; C++'s where the program wrote the literal, `return std::is_same_v<T, U>;' folds to one and has no word, 1.6.218)
 ir_stmt_(return(L, E0)) :- nb_current('$ccl_ovl', [_|_]), nb_getval('$ir_ret', RT), catch(ccl_ovl_target(E0, RT, E), _, fail), E \== E0, !, ir_stmt_(return(L, E)).
 ir_stmt_(return(L, E)) :- nb_current('$ir_nn_ret', yes), ( nb_current('$ir_dbg_cur', Cu) -> true ; Cu = none ), ir_line(L), nb_setval('$ir_dbg_cur', Cu), ir_nn_return(E), fail.   % (the line's cursor stands, so that the statement is found at its own column)
 ir_stmt_(return(L, E)) :- ir_musttail_at(L, E, AL, Sp), !, ir_line(L), ir_musttail(L, E, AL, Sp).   % clang's musttail (1.6.196)
@@ -10274,6 +10274,7 @@ ir_stmt_(case(L, E, S)) :- !, ir_case_here(L, E), ir_stmt(S).
 ir_stmt_(default(L, S)) :- !, ir_case_here(L, default), ir_stmt(S).
 ir_stmt_(gnu_asm(L, A)) :- !, ir_line(L), ir_asm(A, L).       % GNU's asm statement (0.215)
 ir_stmt_(S) :- ir_fail(stmt(S)).
+ir_bool_parens(L) :- ir_text_file(F), catch(dr_tok_file(F, Ts), _, fail), append(_, [tok(_, return, L), tok(p, '(', _)|_], Ts), !.   % `return (false);' is no literal to clang (1.6.219)
 %% A BRANCH OF AN `if' WHOSE CONDITION FOLDS TO THE OTHER ONE, AND THAT HOLDS NO LABEL, IS ONE THAT CLANG'S CODE GENERATION DROPS
 %% (1.6.39; its CodeGenFunction's EmitIfStmt, ConstantFoldsToSimpleInteger and ContainsLabel): a call of a function marked
 %% with GCC's `error' in it is no call that clang names -- `if (0) f();' was refused, where clang builds and runs it -- and

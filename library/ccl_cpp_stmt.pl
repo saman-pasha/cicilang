@@ -1681,7 +1681,7 @@ cpp_nrvo(Ret, block(Is), block(Os)) :- Ret \== none, b_setval('$cpp_nrvo_al', []
 cpp_nrvo(_, B, B).
 cpp_nrvo_stmts(_, [], []) :- !.
 cpp_nrvo_stmts(C, [declaration(L, Sto, B, [var(N, T, I)])|Is], [declaration(L, nrvo, B, [var(N, T, I)])|Os]) :- ( Sto == none ; Sto == auto ), atom(N),
-    \+ ( T = base(Q, _), memberchk(volatile, Q) ), cpp_nrvo_candidate(N, Is), cpp_nrvo_type(T, T1), catch(( cpp_type(T1, T1), cpp_class_of_type(T1, C1), C1 == C ), _, fail), !,   % (a class's own type by its name, `In r; return r;' in its member, 1.6.219)
+    \+ ( T = base(Q, _), memberchk(volatile, Q) ), cpp_nrvo_candidate(N, Is), cpp_nrvo_type(T, T2), catch(( cpp_type(T2, T1), cpp_class_of_type(T1, C1), C1 == C ), _, fail), !,   % (a class's own type by its name, `In r; return r;' in its member, 1.6.219)
     cpp_nrvo_returns(N, Is, Is1), cpp_nrvo_stmts(C, Is1, Os).
 %% (the returned local alone has its type asked, by the block's own aliases, which no scope declares yet, 1.6.214: `using P = std::pair<double, int>; std::vector<P> q;' beside a returned
 %% vector made an instance over the bare P, `not lowered yet: item(function(...))')

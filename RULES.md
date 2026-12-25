@@ -16376,7 +16376,11 @@ is in `test/cpp/run/`.
   `own(V)` keeps the program's ellipsis, so a call falls to `f(...)` (`cpp_fn_origin/4`). (0.56, 0.58, 0.100)
 - `cpp_fn_name/4` names a free function in the table, the emission and the call (`cpp_free_call/5`): a function of
   C linkage keeps it (`cpp_c_keeps/3`); a library declaration with a namespace path takes its Itanium symbol; a definition
-  of an overloaded name is `F.<keys>` (`cpp_fn_overloaded/1`); else the plain name. `freeoverloads.cpp`. A name with
+  of an overloaded name is `F.<keys>` (`cpp_fn_overloaded/1`); else the plain name. `freeoverloads.cpp`. ONE
+  DEFINITION BESIDE ANOTHER DECLARATION OF THE NAME IS SUCH A SET (1.6.219; `cpp_ita_noted/2`, by the keys of the program's
+  own declarations): `int h(T1); int h(T1 t) { ... } int h(double);` defined the symbol `h`, and `int h5(Tm<int> t) { ...
+  }` beside `int h5(int);` the symbol of `h5(int)`, so that another unit's call met nothing, or the other function, with no
+  word; `test/c/group196/E/declsym1.cpp`. A name with
   ONE definition is overloaded too where a declaration of it has SURELY other parameters (0.181;
   `cpp_params_surely_differ/2`): another count, or at one place a reference, a pointer or a builtin type against
   another shape or another builtin type; a name only the tables resolve agrees with anything, so `f(size_t)` declared

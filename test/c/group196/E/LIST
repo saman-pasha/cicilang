@@ -717,3 +717,4 @@ value-part|r|valpart1.cpp|-w
 value-part|w|valpart2.cpp|
 value-part|r|valpart3.cpp|
 targ-part|w|targpart1.cpp|-ferror-limit=0
+decl-sym|r|declsym1.cpp|
