@@ -5919,6 +5919,7 @@ ir_fmt_star_idx(_, N, N, []).
 ir_fmt_rep_words(R, X) :- sub_atom(R, Bf, _, Af, '\' (aka \''), !, Bf1 is Bf - 1, sub_atom(R, 1, Bf1, _, T), sub_atom(R, _, Af, 0, Rest), sub_atom(Rest, 0, _, 2, Ak), char_code(K, 1), atomic_list_concat([T, '\' (aka \'', Ak, K], X).
 ir_fmt_rep_words(R, X) :- sub_atom(R, 1, _, 1, X).
 %% ... AND A GLOBAL'S INITIALIZER'S, which no lowering of an operator folds (ir_gconst/3): its shifts and divisions in their order
+ir_ginit_warns(E) :- ccl_lang(c), nonvar(E), E = addr(P), nonvar(P), P = index(A, I), nb_setval('$ir_in_addr', P), ir_index_warn(A, I), nb_setval('$ir_in_addr', none), fail.   % `int *q = &a[-1];' (1.6.214)
 ir_ginit_warns(Init) :- Init \== none, !,   % ... a global scalar's constant that its type does not hold too (ir_ginit_conv/2)
     nb_setval('$ir_ovf_seen', no), forall(( ir_ginit_sub(Init, live, X, R), ir_ginit_term(X) ), ( R == dead -> ir_new_warns(ir_ginit_term_warn(X), ir_warn_no_cfg) ; ir_ginit_term_warn(X) )), ( nb_getval('$ir_ovf_seen', yes) -> nb_setval('$ir_ovf_seen', no), ir_ovf_full(Init) ; true ), ( nb_current('$ir_gline', L), integer(L), nb_current('$ir_fn', file) -> ir_uneval_file(L, Init) ; true ).
 ir_ginit_warns(_).

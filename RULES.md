@@ -23974,9 +23974,18 @@ in the first topic (The ccllib gate).
   as array of functions of type 'int (void)'`, `'int ()'` in C++; a function that returns an array, `function cannot
   return array type 'int[2]'`, a declaration's, a typedef's and a definition's; a block's `extern` with an initializer,
   `declaration of block scope identifier with linkage cannot have an initializer`; C's address of a `register` variable,
-  `address of register variable requested`, in its block and below but where a block declares the name again; the
+  `address of register variable requested`, in its block and below but where a block declares the name again, since 1.6.214
+  a member's of one and a register array wherever it decays, `a[0]` and `g(a)`, `sizeof a` apart, as clang 23 has it
+  (`ck_register_use/2`, `regarr1.c`); the
   address that GCC's cleanup takes of its variable is the attribute's own, a register's too (`cleanup.c`, which 1.6.80's
   judge found refused). Each built. `decl_*.cpp`, the driver gate's check of 1.6.77. (1.6.77)
+- A RECORD OF STATIC STORAGE GIVEN A VALUE OF ANOTHER TYPE (1.6.214; C17 6.7.9/13; `ir_gitem_type/2`): `struct S s = 4;` at file scope and in a static local, and an
+  item of a list, are `initializing 'struct S' with an expression of incompatible type 'int'`, as a local's was; each built, the object
+  zero. `recinit1.c`. AND A POINTER WHOSE POINTEES DIFFER AT A NESTED LEVEL says so where the first level's qualifiers differ too, `char **w = v;` of a `const char
+  *const *` (`ir_ptr_warn_kind/4`; clang's checkPointerTypesForAssignment asks the types first). `nevernull4.c`.
+- C'S MEMBER WITH AN INITIALIZER AND A TOKEN THAT BEGINS NO ENUMERATOR (1.6.214; `ccl_member_end/4`, `ccl_enumerators_//1`): `struct S { int a = 3; };` is `expected ';' at
+  end of declaration list`, the list going on after the `;`, and `enum { A, 4, B };` `expected identifier`, after the next comma; each was a syntax error
+  of the item. `memberinit1.c`, `enumstray1.c`, `enumstray2.cpp`.
 - **A SWITCH'S LABELS AND A LABEL TWICE** (1.6.77; C17 6.8.1/3, 6.8.4.2/3, [stmt.label]/1, [stmt.switch]/2-/3;
   `ck_form_errors/4`, `ck_jump_unmet/5`, `ck_switch_twice/2`, `ck_label_twice/3`, `ir_case_nonconst/3`), by the
   function's form before the check's walk, the first fault by its line: a `case` or a `default` with no switch around it
@@ -25912,7 +25921,9 @@ in the first topic (The ccllib gate).
   array 'a' equal to a null pointer is always false [-Wtautological-pointer-compare]`, a function's with clang's two
   notes, and as a truth value `address of array 'a' will always evaluate to 'true' [-Wpointer-bool-conversion]`, an
   object's `address of 'w'`, a weak function's or object's none, which may be null, as clang's
-  DiagnoseAlwaysNonNullPointer has it (`ir_never_null_weak/2`); a constant out of the other operand's type's range, in
+  DiagnoseAlwaysNonNullPointer has it (`ir_never_null_weak/2`); since 1.6.214 a member's array and a member's address too, by the
+  expression's text, `comparison of array 's->a' equal to a null pointer`, `address of 's->p'`, `this->a` in a member function
+  (`ir_place_text/2`; `nevernull1.c`, `nevernull2.cpp`), and `&f` of a function none; C++'s `(void *)0` is no null pointer constant beside one; a constant out of the other operand's type's range, in
   the comparison's type, `result of comparison of constant 256 with expression of type 'unsigned char' is always false
   [-Wtautological-constant-out-of-range-compare]`, held to the body's end -- none where a signed operand meets an
   unsigned comparison, whose type holds each of its values, as clang's PromotedRange has it (`i < 4294967295u` was
