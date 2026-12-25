@@ -14629,6 +14629,11 @@ is in `test/cpp/run/`.
 
 ### Constness, value category and reference binding
 
+- AN XVALUE OBJECT CALLS THE FUNCTION FOR RVALUES (1.6.214; [over.match.funcs]/5, [expr.ref]/6; `cpp_obj_cat/2` over
+  `cpp_xvalue_object/1`): `static_cast<B &&>(r).f()`, `static_cast<O &&>(o).b.f()` of a member, a function's `B &&`
+  result and a conditional's prvalue called `f() &` where `f() &&` stands beside it, with no word in every version; a
+  reference member of an xvalue is an lvalue. A virtual one's slot is the chosen function's (`cpp_slot_call/5`). In the
+  program's code. Fixture `refqual1.cpp`. (1.6.214)
 - A const method is another function ([over.match.funcs]): its name takes `.c`, then `.r` or `.rr` for a ref-qualifier
   (`cpp_mangle_q/5`). A shipped member keeps its Itanium symbol (`cpp_shipped_member_q/4`). The out-of-class merge
   matches constness (`cpp_member_const/2`). Why: libc++'s two `find`s shared one name. A definition out of its class
@@ -17380,6 +17385,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `o[1]`, `o = 3`, `-o`, `o == p`, `o->m`, `if (o)` and a conversion function's use, over an `O &o` of a derived object,
   called O's own function, with no word in every version; `o.operator+(1)` and `o(1)` dispatched. A prvalue's and a
   named object's are its own type's. Fixtures `virtop1.cpp`, `virtop2.cpp`. (1.6.214)
+- A VIRTUAL CALL'S REFERENCE IS A PLACE (1.6.214; [basic.lval], [expr.cond]/4; `cpp_lvalue/1` over `cpp_slot_made/1`,
+  `ir_ref_result/2`): `(i ? s << 1 : s) << 2` over an abstract `S &s` was `allocating an object of abstract class type
+  'S'`, and over another class the conditional was a copy, with no word. Fixtures `virtobj5.cpp`, `virtobj6.cpp`.
+  (1.6.214)
 - THE OBJECT OF A VIRTUAL CALL IS EVALUATED ONCE (1.6.214; [expr.call]/8; `cpp_held_object/4`): its pointer stands twice
   in the call, for the table and for `this`, so `tab[i++]->f(1)` stepped i twice and `pp(0)->np()->np()->f(0)` called pp
   twenty times, with no word in every version, and so did a call through a pointer to member over a class with a table,
@@ -17394,6 +17403,15 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   instance's fault the note of the class that takes it for a base first (`cpp_inst_noted/3`). Below C++20 `virtual
   function cannot be constexpr`, of a definition, and `destructor cannot be declared constexpr`. Fixtures `overret1.cpp`
   to `overret3.cpp`, `cxvirt1.cpp`. (1.6.214)
+- AN OBJECT THAT HOLDS A POINTER TO A TABLE IS MADE, OR IS A CONSTANT WITH IT (1.6.214; [basic.start.static]/2,
+  [expr.const]/5; `cpp_holds_table/1`, `cpp_eval_init_term/2`'s clause of `vt(G)`): `Q q{};` at file scope over `struct
+  Q { B b; int z; };` and a B with a virtual destructor had no pointer, and a virtual call through it stopped with a
+  segmentation fault, in every version; it is made before main. A constant aggregate over a class with a virtual
+  function, `constexpr Q r{};`, is written with its table's address and is its value to the evaluator,
+  `static_assert(r.z == 0 && q.b.f() == 3)`; it was made before main and no constant since the stage of 1.6.215, and
+  `Q{{}, 5}` in every version. A member of such a class that a list leaves out or gives `{}` is value-initialized, its
+  bytes zero before its implicit constructor (`cpp_member_from/6`): `O o{1, {}}` had garbage in the member's int, with
+  no word. Fixtures `dyninit1.cpp` to `dyninit5.cpp`. (1.6.214)
 - AN OVERRIDE OF A VIRTUAL BASE'S SLOT DISPATCHES THROUGH THAT BASE (0.139; `cpp_vbase_slot_call/6`, on the three roads: `o.m()`,
   `p->m()`, a bare `m()`): a class over a virtual base has a table of its own for its own NEW virtual functions, and an
   override of the virtual base's is no slot of it, so `p->f()` with `const L *p` to an `M` -- `struct L : virtual V`
@@ -31285,11 +31303,16 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   returns on each road, a nested label's too, says its held words, and `for (;;) { switch (x) { default: return 1; {
   case 2: x++; } } break; }` has not clang's `non-void function does not return a value in all control paths`. (1.6.214)
 - WHAT 1.6.214'S NETS OF ORDINARY C++ LEAVE, each against clang 23: a variable template's explicit specialization that
-  its unit uses not is no definition for the other units (`_Z2vaIiE`); `n::n`
-  after `using namespace n;` over an n in n is not ambiguous; a local enumeration's name used as a value and a member
-  type's bare name in its class are `use of undeclared identifier`; a name that failed is silent in `S::s` too; a read through a constexpr pointer into an array
+  its unit uses not is no definition for the other units (`_Z2vaIiE`); `n::n` after `using namespace n;` over an n in n
+  is not ambiguous; a local enumeration's name used as a value and a member type's bare name in its class are `use of
+  undeclared identifier`; a name that failed is silent in `S::s` too; a read through a constexpr pointer into an array
   that is no constant has no note of the array, `read of non-constexpr variable 'b'`; `U u{};` over a struct with a
-  std::reference_wrapper member is taken. (1.6.214)
+  std::reference_wrapper member is taken; of its last nets: a reference to an array stored by a constructor, `Str(const
+  char (&a)[N]) : p(a)`, is a borrow that the safe part follows into no field, where a pointer parameter's is; an array
+  of a class with a virtual function in a braced local of a constructor's body has clang++'s word of a memset that the
+  program did not write; a second instance's fault at one line of its template is not said again; `(*q).D::who()` of a
+  class that is no base has the words `qualified_member_not_a_base`; and an element of a cast to an rvalue reference to
+  an array, `static_cast<O (&&)[2]>(q)[1]`, is refused. (1.6.214)
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
   (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
   `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build
