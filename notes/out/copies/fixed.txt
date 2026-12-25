@@ -31,7 +31,7 @@ B540	the errors of a text are a list now
 B541	the rule is ir_tdef_twice/3 now, which fails
 B556	pp_pack_say/4 went out for pp_warn/4's own note of a _Pragma's text, which is lost
 B583	ccl_func_outside/2 went out for the clause of ccl_primary_//3, whose word is lost
-B599	the type goes on to another rule under another name
+B599	its fixture is localtag1.c now: incarr3.c has its word from another place
 B603	the goal is a condition now
 B604	the goal is a condition now
 B605	the goal has an argument more
@@ -47,7 +47,7 @@ B716	the next guard is caught now
 B718	another choice follows it now
 B738	the guard stands before B859's
 B739	a name out of its block is asked too
-B754	the clause is one goal of ir_opnd_text/3 now
+B754	the literal text of an operand, which the recovery gives now (library/ccl_recover.pl)
 B772	the rule is ir_c_placed/1 now, with a guard more
 B811	a `char *' is taken before it now
 B831	the rule is ir_c_placed/1 now
@@ -59,7 +59,7 @@ B866	the rule is ir_impl_out/1 now
 B867	the rule is ir_impl_out/1 now
 B874	the rule is ir_impl_in/1 now
 B885	the choice has a second guard now, which says the same for some: both are out
-B889	a guard more stands after it
+B889	two guards hold the line now, ccl_fn_conflicted/2 and the kept names; both are out
 B909	the literal's own type is asked before it now
 D29	the bound has a mark more now
 C273	the member is looked up by another goal now
@@ -75,8 +75,8 @@ C883	the three ways are one choice now
 C947	the class is asked by cpp_class_ctx/1 now
 C1018	the enumeration's base is asked too now
 C1032	the word is kept in the constraint now
-C1044	the member is found by its initializer alone now
-C1116	the fixture's path
+C1044	its fixture is dflt1.cpp: tdshadow6.cpp has the word once by another rule now
+C1116	two guards hold it now; both are out
 C1117	the fixture's path
 C1120	the fixture's path
 D78	pp_pragma_message/5 went out for area A's pp_pragma_run/6, whose clause fails
@@ -89,8 +89,8 @@ D182	the clause takes more tokens now
 D197	C++'s choice stands after it now
 D208	the tags' table is a named one now
 D260	the word's place is asked by ccl_sto_left/4 now
-D309	the predicate has an argument more
-D508	the clause takes an else's return too
+D309	its clause is one of two now, and the first (1.6.219) holds the fixture; the question itself is taken out
+D508	its fixture is walkok3.cpp now
 D557	a for's clause begins alike now: OLD goes on to the word's end
 D613	the clause went out for dr_syn_minits/4, which is asked no more
 D615	asm's operands are none of it now
@@ -100,7 +100,7 @@ D699	four clauses begin alike now: OLD goes on to its words
 D782	a call's name is asked by dr_typo_cpp/4 now
 D795	the tags' table is a named one now
 D804	a for's stands beside it now
-D811	the item is walked by cpp_rc_nested_item/2 now
+D811	the later walk itself is taken out
 D841	the lowering's clause went out for area E's cpp_held_object/4 of the desugaring (library/ccl_cpp_expr.pl)
 D863	the slot is asked by cpp_slot_nearest/5 now
 D866	the slots go on to another rule under another name
@@ -121,10 +121,10 @@ D1187	C++20's choice stands in it now
 D1228	a guard more stands in it
 D1230	the type is asked by cpp_type/2 too now
 D1232	the guard is cpp_written_fn/1 now
-D1271	a clause more follows it
+D1271	two clauses hold it now; both are out
 D1275	area B's guard of the same stands before it: both are out
 D1276	ir_fn_clash/2 went out for area B's ccl_fn_conflicted/2
-D1277	ir_fn_clash/2 went out for area B's ccl_fn_conflicted/2
+D1277	as B889's
 D1060	the desugaring's word went out for area J's ccl_op_form/5 of the reader (library/ccl_syntax.pl)
 D80	taken out: pp_pragma_other/2 went out for area A's pp_pragma_run/6, which D78 breaks; nothing is left of a rule of its own
 D842	taken out: the lowering's ir_held_in/4 went out: area E's cpp_held_object/4 holds the object once for the table and for `this', and D841 breaks it
@@ -135,10 +135,10 @@ E801	a union's member has a note after it now
 E923	the note has an argument more
 E930	'$ccl_thead' went out for '$ccl_tp_open', the open head's names
 H313	the value is asked by cpp_ce_bool/2 now
-H323	the fold stands in cpp_ce_object/2 now
+H323	the question itself: without it at its one place the constructor's fold answers the same
 H327	the lowering's ir_flagless/2 went out for area E's cpp_held_object/4 of the desugaring (library/ccl_cpp_expr.pl)
 H328	taken out: the lowering's ir_same_object/4 went out: area E's cpp_held_object/4 holds the object once, and H327 breaks it
-I167	the cut stands after another guard now
+I167	M13's fixtures catch it, its own does not since the temporaries' clause stands after it
 I171	an overload set as an item and a converted list are asked before it now
 I172	an empty base's item is taken out before it now
 I196	two goals more stand in the choice
@@ -149,7 +149,7 @@ J430	the class is given now
 J528	a declaration alone has a choice of its own now
 J554	a guard more stands after it
 J582	the class is asked by cpp_class_ctx/1 now
-J692	a function that C warns in is asked too now
+J692	the same guard in its present words
 J700	the words end in a quote now
 K22	the choice stands in two clauses now: an extern inline function's
 K94	a goal more stands after it
@@ -158,12 +158,12 @@ M1	the set is asked by cpp_set_c_fits/2 now; the fixtures' paths
 M2	the fixtures' paths
 M3	the fixtures' paths
 M4	the fixture's path
-M5	the fixture's path
+M5	an enumeration is made the class of its own value; the pattern before the type answers right now
 M7	the choice has a road more
 M13	the cut stands after another guard now
 X1-6	every word of the parse is said now: the clause fails
 X1-12	area F's cpp_named_cast_word/4 asks the array now
-X1-14	its clause of cpp_builtin_via_conv/4 went out: cpp_operator/5's own word of a plain record, which is lost
+X1-14	taken out: area F's cpp_sub_operand/3 takes no plain struct; the word is said by cpp_operator/5's clause (J336) and by the lowering
 X1-23	the members before it are kept now
 X1-25	area F's guard of the braces holds it now
 X2-12	a pointer to member stands beside it now
@@ -173,8 +173,8 @@ Y1-48	two guards hold it now, ccl_ns_declares/2 and ccl_ns_scoped/1: both are ou
 Y2-4	an array that converts is taken too now
 Y2-7	a mark more is set in it
 Y2-15	the guard is cpp_lvalue_deep/1 now
-F212	a third road stands after it now
-F213	a pack's dots are taken too now
+F212	three walks find a binding now; the note leaves a binding out
+F213	two walks find a reference now; the note leaves a reference out
 F223	a class's reference is cast now
 F224	a class's reference is cast now
 F54	an unused operator's word is asked before it now
@@ -187,7 +187,7 @@ F531	the rule is a clause of cpp_fold_ctor_value/4 now
 F573	its clause of ir_lval_/4 went out for area A's, of every literal
 F574	the guard is cpp_member_is_ref/2 now
 F582	another clause follows it now
-F608	the templates are ranked with an argument more
+F608	the ranking of the two namespaces' templates itself; the clause that asked it is one of two now
 F609	two clauses hold the goals now: the joined templates'
 F625	the pointer's qualifiers are written before it now
 F658	taken out: cpp_dep_params/2 has no caller now (area J's ccl_op_free/4 of the reader judges a free operator's parameters); F659 breaks the one guard of it that is left
@@ -200,7 +200,7 @@ F800	an unnamed union that defines a class is taken too now
 F817	the clause is area E's now, of every call that a statement expression makes
 F818	the guard before it is out
 F819	the guard before it is out
-F820	the guard before it is out
+F820	the arm that a call makes, held by the fixture of 1.6.152
 F821	a held object's block is taken too now
 F845	the guard is cpp_member_is_ref/2 now
 F859	the program's own struct of the name is asked in it now
@@ -218,7 +218,7 @@ J19	the fixture's path: the run found no file and called the copy caught
 J340	the fixture's path: the run found no file and called the copy caught
 J363	the fixture's path: the run found no file and called the copy caught
 J369	the fixture's path: the run found no file and called the copy caught
-J389	the fixture's path: the run found no file and called the copy caught
+J389	the label asked after what stands under it; the flush before it alone changes no word
 J400	the fixture's path: the run found no file and called the copy caught
 J407	the fixture's path: the run found no file and called the copy caught
 J484	the fixture's path: the run found no file and called the copy caught
@@ -230,10 +230,19 @@ J490	the fixture's path: the run found no file and called the copy caught
 J491	the fixture's path: the run found no file and called the copy caught
 J615	the fixture's path: the run found no file and called the copy caught
 J616	the fixture's path: the run found no file and called the copy caught
-J686	the fixture's path: the run found no file and called the copy caught
-J689	the fixture's path: the run found no file and called the copy caught
+J686	three guards hold the friend now; all are out
+J689	the question of a plain struct of a library template's name, where it is asked now (library/ccl_cpp_stmt.pl)
 J690	the fixture's path: the run found no file and called the copy caught
 J694	the fixture's path: the run found no file and called the copy caught
 J695	the fixture's path: the run found no file and called the copy caught
 J696	the fixture's path: the run found no file and called the copy caught
 J697	the fixture's path: the run found no file and called the copy caught
+F13	the present clause of a division by zero, which asks the left operand first
+F659	the guard X9 = id(_) can not hold, ccl_ool_plain/1 takes no array; what holds the fixture is ccl_ool_plain/1's question
+K208	the word is said at its operator line now; the order after it is broken
+A327	a text that stands before and after area G is merged
+C773	a text that stands before and after area G is merged
+F162	a text that stands before and after area G is merged
+J654	a text that stands before and after area G is merged
+K171	a text that stands before and after area G is merged
+F168	the local's own question of it, a text that stands before and after area G is merged (library/ccl_cpp_stmt.pl)

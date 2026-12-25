@@ -163,7 +163,7 @@ COPIES = [
  ('K168', 'library/ccl_blocks.pl', "( ccl_lang(cpp), blk_class(T) -> blk_own('a block that captures an object of a class') ; true ),", '', ['blockscpp4.cpp'], 'C++: a captured object of a class is copied by its bytes'),
  ('K169', 'library/ccl_blocks.pl', '; ccl_lang(cpp) -> blk_temp(K, Tag, Its, Ob) ;', ';', ['blockscpp1.cpp'], "C++: a literal's record is a temporary"),
  ('K170', 'library/ccl_syntax.pl', "nb_setval('$ccl_blocks_used', yes), ccl_here(F, _),", 'ccl_here(F, _),', ['blocks12.c'], 'without -fblocks a call through a block is an error of its own'),
- ('K171', 'library/ccl_ir.pl', '( ( ccl_lang(cpp) -> true ; catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) ) -> ir_note_extern(S, T) ; true ).', '( catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) -> ir_note_extern(S, T) ; true ).', ['externaddr1.cpp'], 'C++: an extern object that a constant alone names is not declared'),
+ ('K171', 'library/ccl_ir.pl', '( ( ccl_lang(cpp) -> true ; catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) ) -> ir_note_extern(S, T)', '( catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) -> ir_note_extern(S, T)', ['externaddr1.cpp'], 'C++: an extern object that a constant alone names is not declared'),
  ('K173', 'library/ccl_ir.pl', "( RT = arr(_, _) ; RT = fn(_, _, _) ), !.   % a function's name is no pointer yet", "RT = arr(_, _), !.   % a function's name is no pointer yet", ['fndesig1.c'], "a function's name in a site's words is a pointer"),
  ('K174', 'library/ccl_wextra.pl', 'wx_enum_bits(E, P, Ng) :- ccl_lang(cpp),', 'wx_enum_bits(E, P, Ng) :- fail, ccl_lang(cpp),', ['wcxx20.cpp'], "C++'s enumeration is an unsigned int to -Wsign-compare"),
  ('K175', 'library/ccl_wextra.pl', 'wx_cpp_bind(Us, L, Ns) :- wx_cx(', 'wx_cpp_bind(Us, L, Ns) :- fail, wx_cx(', ['wcxx15.cpp', 'wcxx16.cpp'], "a structured binding's names are variables of their own"),
@@ -199,7 +199,7 @@ COPIES = [
  ('K205', 'library/ccl_wextra.pl', "( ( B == default ; ccl_deleted_body(B, _) ) -> H = 'user-declared' ;", "( ( B == none ; ccl_deleted_body(B, _) ) -> H = 'user-declared' ;", ['wdepcopy1.cpp'], 'a defaulted member is user-provided'),
  ('K206', 'library/ccl_wextra.pl', '( Ng =:= 0 -> P > 32, P < 64 ; P + 1 > 32 ; Ng > 32 ), !.   % ... or to a long', 'fail, Ng =:= 0, !.   % ... or to a long', ['wsign4.cpp'], 'an enumeration of 33 bits is an unsigned long'),
  ('K207', 'library/ccl_driver.pl', 'dr_class_spelled(X, XS), sub_atom(XS, 0, _, _, Pre) -> S = L ; S = YS ).', 'dr_class_spelled(X, XS), sub_atom(XS, 0, _, _, Pre) -> S = YS ; S = YS ).', ['basename1.cpp'], "a base's name by its namespace"),
- ('K208', 'library/ccl_wextra.pl', 'ir_warn(W9), wx_last_first(W9).', 'ir_warn(W9).', ['wsign5.c', 'wsign6.cpp'], 'two comparisons of one expression in their written order'),
+ ('K208', 'library/ccl_wextra.pl', "W9 = held(M, ' [-Wsign-compare]'), wx_op_line(Op, A, B, L9), ir_warn_at(L9, W9), wx_last_first(W9).", "W9 = held(M, ' [-Wsign-compare]'), wx_op_line(Op, A, B, L9), ir_warn_at(L9, W9).", ['wsign5.c', 'wsign6.cpp'], 'two comparisons of one expression in their written order'),
  ('K209', 'library/ccl_wextra.pl', 'wx_vla_bound(arr(B, E), X) :- ( wx_vla_bound(E, X) ; B \\== none, \\+ wx_const_val(B, _), X = B ).', 'wx_vla_bound(arr(B, E), X) :- ( B \\== none, \\+ wx_const_val(B, _), X = B ; wx_vla_bound(E, X) ).', ['wvlapp2.cpp'], "an array's outer bound first"),
  ('K210', 'library/ccl_wextra.pl', "nb_setval('$wx_vps', v(Ps, L)), forall", 'forall', ['wvlapp1.cpp'], "a prototype's parameter has no note"),
 ]

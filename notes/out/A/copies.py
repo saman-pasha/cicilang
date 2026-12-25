@@ -286,7 +286,7 @@ COPIES = [
   ('A310', 'library/ccl_ir.pl', '; V = deref(A), A = cast(_, addr(O)), ir_gref_object(O) ), !, ir_gconst(A, ptr([], OT), C).', '; fail ), !, ir_gconst(A, ptr([], OT), C).', ['cxref5.cpp'], '... its lowering'),
   ('A311', 'library/ccl_pp.pl', '( nonvar(Out0), Out0 = [pp_out(K)|_] -> pp_code_key(K, Path)', '( Out0 = [pp_out(K)|_] -> pp_code_key(K, Path)', ['incin1.c', 'incin2.cpp'], 'an #include inside an item of a header that its guard keeps out'),
   ('A326', 'library/ccl_syntax.pl', '( ccl_lang(cpp), member(var(main, _, delete), Ds0), ccl_ns_path_now([]) ->', '( fail ->', ['mainc.cpp'], 'a deleted main'),
-  ('A327', 'library/ccl_ir.pl', '; append([Now, Ks, Late, Rs], Fwd00) )', '; append([Ks, Now, Late, Rs], Fwd00) )', ['knr1.c'], "an old-style definition's word after its body's"),
+  ('A327', 'library/ccl_ir.pl', ' -> append([Now, Ks], Fwd00) ; append([Now, Ks, Late', ' -> append([Now, Ks], Fwd00) ; append([Ks, Now, Late', ['knr1.c'], "an old-style definition's word after its body's"),
   ('A328', 'library/ccl_ir.pl', '-> ir_name_line(Name, FL, NL), ir_warn_file(knr_definition(Name), Name, NL)', '-> NL = FL, ir_warn_file(knr_definition(Name), Name, NL)', ['knr1.c', 'knr2.c'], "... at its name's line"),
   ('A329', 'library/ccl_syntax.pl', '    { ccl_knr_check(NL, Ids, Ds), ccl_apply_pointers(', '    { ccl_knr_check(L, Ids, Ds), ccl_apply_pointers(', ['knr4.c'], "an undeclared parameter's at the name's line"),
   ('A330', 'library/ccl_ir.pl', '    (   Ps == [], V = q(_, Vq), memberchk(noproto, Vq) -> true', '    (   V = q(_, Vq), memberchk(noproto, Vq) -> true', ['knr2.c'], "an old-style main's parameters"),

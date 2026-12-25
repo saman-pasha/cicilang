@@ -667,7 +667,7 @@ COPIES = [
     ('I167', 'library/ccl_check.pl',
      'ck_flag_drop(S, V), ( ck_own_under(St0, V, Fs) -> true ; Fs = [] ),',
      'fail, ck_flag_drop(S, V), ( ck_own_under(St0, V, Fs) -> true ; Fs = [] ),',
-     ['reftemps.cpp'], "a flagged drop is the object's"),
+     ['test/c/group196/I/braceitems.cpp', 'test/c/group196/I/refcalls.cpp'], "a flagged drop is the object's"),
     ('I168', 'library/ccl_check.pl',
      'ck_dropped_value(call(F, _)) :- ck_ref_result(F), !, fail.',
      '',

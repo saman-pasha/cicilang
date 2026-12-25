@@ -13,7 +13,6 @@ COPIES = [
  ('X1-11', N, "( nb_current('$cpp_enum_fixed', yes) -> MW", "( fail -> MW", g('enumlater.cpp'), "an enumeration of a fixed type has the words of one of none"),
  ('X1-12', 'library/ccl_cpp_expr.pl', '( XT0 = ptr(_, _), X \\= str(_), ccl_type_of(X, XT1),', '( fail, XT0 = ptr(_, _), X \\= str(_), ccl_type_of(X, XT1),', g('castarr.cpp', 'castarr2.cpp'), "a const_cast to an array's reference reads the operand's pointer"),
  ('X1-13', X, "\\+ ( catch(( ccl_const_eval(M, VM), ccl_const_eval(N, VN) ), _, fail), VM \\== VN ), cpp_cast_similar(P, Q)", "cpp_cast_similar(P, Q)", g('castarr.cpp'), "arrays of two bounds are similar"),
- ('X1-14', 'library/ccl_cpp_expr.pl', "    ;   Op == '[]', Plain \\== none, nb_getval('$cpp_in_lib', no), cpp_operand_tag(A),", "    ;   fail, Op == '[]', Plain \\== none, nb_getval('$cpp_in_lib', no), cpp_operand_tag(A),", g('subplain.cpp', 'subplain2.cpp'), "a plain struct subscripted is C's word"),
  ('X1-15', X, "\\+ ( X1 = id(PN), ccl_arr_param(PN) ), ", "", g('szparam.cpp'), "sizeof of a parameter with no bound is refused"),
  ('X1-16', X, "nb_current('$cpp_in_lib', no), \\+ cpp_trap_not_char(A),", "nb_current('$cpp_in_lib', no),", g('trapwide.cpp', 'trapu8.cpp'), "a wide string is a trap's"),
  ('X1-17', S, "K1 \\== K, \\+ ( CE = id(N), cpp_enum_lists(K, N) )", "K1 \\== K", g('swscope.cpp'), "a case's enumerator is another scope's of its name"),
