@@ -4726,17 +4726,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   header has one key in the process's unit cache); a driver check. (1.6.166)
 - ANOTHER PROJECT'S HEADER IS READ UNDER THE PROGRAM'S MACROS THAT IT ASKS (1.6.196; C17 6.10.2/3, the header's text
   stands at its #include, under each macro in force; `pp_prog_asked/4`, `pp_std_header/2`, `pp_lib_texts/2`,
-  `ccl_raw_cfg_names/1`; `test/c/group196/G/libcfg1.c` to `libcfg7.cpp`): `#define LIB_WIDTH 8` before `#include
-  <lib1.h>` of `-isystem`, as `PCRE2_CODE_UNIT_WIDTH` before `<pcre2.h>`. The configuration (the next bullet) held the
-  feature-test macros alone, so such a header was read as if the program had defined nothing: the other arm of its
-  conditional, with no word -- a program ran with the wrong value --, its implementation left out, or the raw text's
-  names not expanded. Its names now are those that the file or its own headers define or undefine before the #include,
-  that hold otherwise than the command line's, and that the header's text names, or that of a header that it includes,
-  with the names in such a definition's body; in the run of such a header, its includer's configuration too. Two
-  #includes of one header under two definitions are two reads, as a template of macros needs. The C library's headers,
-  the C++ library's and the compiler's own ask reserved names alone (C17 7.1.3), so none of theirs is searched. A name
-  that the header undefines is undefined after it in the file (`#undone`, `pp_hdr_undone/2`). A raw read whose item
-  names such a macro gives way to the preprocessed read.
+  `ccl_raw_cfg_names/1`; `test/c/group196/G/libcfg8.c` to `libcfg10.c`, headers of a `--sysroot`'s own directory;
+  `libcfg1.c` to `libcfg7.cpp`, `-isystem`'s, read as the program's own are): `#define LIB_WIDTH 8`
+  before `#include <lib1.h>`, as `PCRE2_CODE_UNIT_WIDTH` before `<pcre2.h>` of /usr/include. The configuration (the
+  next bullet) held the feature-test macros alone, so such a header was read as if the program had defined nothing:
+  the other arm of its conditional, with no word -- a program ran with the wrong value --, its implementation left
+  out, or the raw text's names not expanded. Its names now are those that the file or its own headers define or
+  undefine before the #include, that hold otherwise than the command line's, and that the header's text names, or that
+  of a header that it includes, with the names in such a definition's body; in the run of such a header, its
+  includer's configuration too. Two #includes of one header under two definitions are two reads, as a template of
+  macros needs. The C library's headers, the C++ library's and the compiler's own ask reserved names alone (C17
+  7.1.3), so none of theirs is searched. A name that the header undefines is undefined after it in the file
+  (`#undone`, `pp_hdr_undone/2`). A raw read whose item names such a macro gives way to the preprocessed read.
 - A HEADER IS READ UNDER THE CONFIGURATION AT ITS OWN `#include` (0.239; C17 7.1.2/4, `the macros defined at the point
   of the inclusion'; `pp_inc_config/2`), as clang reads a guarded header at its first inclusion: the names of
   `pp_ftm_fixed/1`'s as the file's prologue found them (`'$pp_ftm'`); the `_LIBCPP_*` names that libc++'s `__config`
@@ -10424,13 +10425,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - ... AND A LIBRARY HEADER'S #include THAT NO DIRECTORY HOLDS (1.6.196; C17 6.10.2/2-3, clang's
   Preprocessor::LookupFile; `pp_miss_note/3`, `pp_hdr_missing/3`, the table's row `#missing`;
   `test/c/group196/G/missinc1.c` to `missinc5.c`): the first one that the header's run meets stands in its table with
-  its file, its line and the #include lines down to it, and the top run's #include of the header stops the build there:
-  a header of `-isystem`, a framework's `#include_next` that finds nothing, and `<stdio.h>` with no `<stddef.h>` under
-  `-nobuiltininc`. The header's conditionals are taken under the configuration at the #include, the program's macros
-  that it asks among them (`pp_prog_asked/4`), so a branch that the program's macro skips says nothing. It was passed
-  over with no word, and the file built where nothing used what the lost header declares. ITS #error (C17 6.10.5) IS THE
-  BUILD'S by the same row: it ended the header's run with no word. The stop was held against clang over 213 headers of
-  this box, one at a time, with no false one.
+  its file, its line and the #include lines down to it, and the top run's #include of the header stops the build
+  there: a header of `-isystem`, a framework's `#include_next` that finds nothing, and `<stdio.h>` with no
+  `<stddef.h>` under `-nobuiltininc`. The header's conditionals are taken under the configuration at the #include, the
+  program's macros that it asks among them (`pp_prog_asked/4`), so a branch that the program's macro skips says
+  nothing. It was passed over with no word, and the file built where nothing used what the lost header declares. Its
+  #error is the build's by `pp_lib_error/1`. The note of a framework that holds no such header follows the fatal error
+  here too (`dr_fw_missing_word/3`, `fwnone1.c`), as the program's own #include's, which the cut of 1.6.218 had lost.
+  The stop was held against clang over 213 headers of this box, one at a time, with no false one.
 - ... AND UNDER -E (1.6.179; `pp_do_include/6`'s branch of `'$pp_e_top'`; the driver gate's check over five forms): a header of the
   program's own -- by the file's #include, two levels down, by `-include` and by `-imacros` -- whose #include finds nothing is
   clang's `fatal error: 'X.h' file not found` at the header's line, and an angle #include of a file beside it the angled
@@ -32105,21 +32107,22 @@ in the first topic (The ccllib gate).
   a `ret` after a `noreturn` call); the instructions are the same, their `!dbg` moved. The driver gate holds a program's
   twenty rows to clang's table. Lowering 142. (0.242)
 - WHAT A MACRO WRITES, A CONVERSION, A LIST AND THE C++ FORMS HAVE THEIR PLACES TOO (1.6.196; clang 23's line table).
-  The tokens that a statement is aligned with are the file's with the macros' bodies in place (`ir_xexpand/4`): a token
-  of a body has the place of the macro's name in the file and one of an argument its own (clang's getFileLoc); the
-  file's own `#define` and `#undef` lines are taken as the walk meets them, a header's and the command line's from the
-  run's table (`ir_xmacro_run/3`), an argument over several lines is taken from them (`ir_xmargs/7`), and a directive's
-  line and a skipped group's have no token. A cast that the text spells is at its parenthesis, a conversion that nothing
-  spells at its operand's first token (`ir_xmade/2`, `ir_xconv/2`: the value's register names the operand), a list's
-  stores at its brace and its items at their own places (`ir_xinit/5`, `ir_xplace/2`), an `if`'s branch at its
-  condition's place, and a function that returns from two places has one `ret` at its closing brace (`ir_ret_join/1`).
-  In C++ a call is aligned by the name that its callee has in the source (`ir_xsrc/3`, `ir_xcall/7`): `o.m(...)` at the
+  The tokens that a statement is aligned with are the file's with the macros' bodies in place (`ir_xexpand/4`): a
+  token of a body has the place of the macro's name in the file and one of an argument its own (clang's getFileLoc),
+  but under a sanitizer, whose report names the macro's place for both (getPresumedLoc); the file's own `#define` and
+  `#undef` lines are taken as the walk meets them, a header's and the command line's from the run's table
+  (`ir_xmacro_run/3`), an argument over several lines is taken from them (`ir_xmargs/7`), and a directive's line and a
+  skipped group's have no token. A cast that the text spells is at its parenthesis, a conversion that nothing spells
+  at its operand's first token (`ir_xmade/2`, `ir_xconv/2`: the value's register names the operand), a list's stores
+  at its brace and its items at their own places (`ir_xinit/5`, `ir_xplace/2`), an `if`'s branch at its condition's
+  place, and a function that returns from two places has one `ret` at its closing brace (`ir_ret_join/1`). In C++ a
+  call is aligned by the name that its callee has in the source (`ir_xsrc/3`, `ir_xcall/7`): `o.m(...)` at the
   member's name, an operator at itself, a conversion, `a[i]` and `a(...)` at the first token; a constructor at the
-  object's name or the class's, a member's initializer at the member's, a destructor at the brace that ends its scope, a
-  handler's begin and end at the braces about it (`ir_xcatch/0`), a closure's body at its own lines -- its subprogram
-  had line 0 (`ir_dbg_fn_line/3`) --, and a statement of no line that the desugaring makes stays where the one before it
-  was. The sets of the line tables' rows are clang's own for `test/c/group196/G/gcol1.c`, `gcol2.c` and, one row aside,
-  `gcol1.cpp`.
+  object's name or the class's, a member's initializer at the member's, a destructor at the brace that ends its scope,
+  a handler's begin and end at the braces about it (`ir_xcatch/0`), a closure's body at its own lines -- its
+  subprogram had line 0 (`ir_dbg_fn_line/3`) --, and a statement of no line that the desugaring makes stays where the
+  one before it was. The sets of the line tables' rows are clang's own for `test/c/group196/G/gcol1.c`, `gcol2.c` and,
+  one row aside, `gcol1.cpp`.
 - A CONDITION, A NULL POINTER AND A CONST OBJECT ARE LOWERED AS CLANG'S -O0 CODE HAS THEM (1.6.196). An `if` over `!`,
   `&&` and `||` is its branches (`ir_if_jump/3`, clang's EmitBranchOnBoolExpr); each of the three where a truth value is
   taken is an i1, never widened and compared again (`ir_cond_/2`); an integer constant zero converted to a pointer is
@@ -36180,7 +36183,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   new flags); what is refused by name is -m32's kin, the sanitizers that are passes over the module (address, thread, memory ...: the pipeline
   is the module's, module/ccl_llvm.cicili), -fno-elide-constructors, -fms-compatibility, a precompiled
   header, --coverage, -### and -emit-ast, and -fopenmp and the profile's flags are words alone. `-D` and `-U` define and undefine (0.112), and `-fexperimental-library` turns libc++'s experimental part on (0.138); a
-  run with any of them keeps no C store.
+  run with any of them is over the C store as another is (1.6.196).
 - WHAT CCLLIB'S CONTAINERS OF BORROWS LEAVE (1.6.153; the owner's decision of 2026-12-15 took them, the ccllib topic's
   container of borrows): a result tie names one parameter, so a function that returns a container of two parameters'
   borrows, `vector<const char *> two(const char *a, const char *b)`, is refused, `a borrow leaves the function`, where
