@@ -16428,6 +16428,20 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   template's pack may stand anywhere, and its later parameters need no default. A specialization of a class or a variable template
   that nothing declares is refused where the desugaring meets it (`cpp_item_fault/4`), `explicit specialization of undeclared template
   struct 'F1'`. Fixtures `thead1.cpp` to `thead3.cpp`. (1.6.214)
+- A PARAMETER PACK STANDS IN AN EXPANSION ([temp.variadic]/8; 1.6.214; `ccl_up_item/3`, in the same walk): a use of a pack outside `...`,
+  a fold, `sizeof...` is refused at its statement, a type's, an initializer's, a parameter's, a member's and a base's by clang++'s
+  word of the place, whether an instance is made or not; `return t;` over `T... t` built. A lambda's body is a part of the
+  expression that holds it, as clang has it, and a name that the body declares again is asked nothing. A fold of an operator with
+  no empty value over an empty pack has clang++'s words, the line the call's where the two differ. `packs1.cpp`, `packs2.cpp`,
+  `emptyfold1.cpp`. (1.6.214)
+- A FUNCTION TEMPLATE'S WRITTEN ARGUMENT IS A CONVERTED CONSTANT OF ITS PARAMETER'S TYPE ([temp.arg.nontype]/2; 1.6.214;
+  `cpp_targ_unfit/4` in `cpp_explicit_misfits/4`): `f<1.5>()` over an `int`, `g<300>()` over a `char`, `h<-1>()` over an `unsigned`,
+  `k<2>()` over a `bool`, `p<0>()` over an `int *` and `q<"a">()` make the candidate none, with clang++'s note of it; each was called
+  with the value cut to the type, with no word. A class template's were refused (`cpp_targ_faulty/3`). `targfit1.cpp`,
+  `targfit2.cpp`, `targfit_bad1.cpp`. (1.6.214)
+- C'S FUNCTIONS OF ONE NAME ARE ONE FUNCTION ([dcl.link]/7; 1.6.214; `ccl_cr_cfn/2`), whatever namespace declares them: `extern "C" int
+  f(int); extern "C" int f(long);` built, two functions of one symbol; now `conflicting types for 'f'`. A static one's is no C name.
+  `externc1.cpp`. (1.6.214)
 - A CLASS'S OR A VARIABLE TEMPLATE'S SPECIALIZATION BY ITS NAMESPACE'S NAME IS THAT NAMESPACE'S (1.6.214; `cpp_qual_item/4`,
   `'$cpp_qual_twice'`): `template <> struct n::A<char> { ... };` beside a template `A` of the file's own specialized the file's, with no
   word, in every version. Where a name is a template of two namespaces, the item is moved into its own, as a function's

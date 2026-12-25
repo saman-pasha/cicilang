@@ -755,3 +755,10 @@ thead|w|thead2.cpp|
 thead|r|thead3.cpp|
 nsspec|r|nsspec1.cpp|
 nsspec|r|nsspec2.cpp|
+targfit|w|targfit1.cpp|
+targfit|r|targfit2.cpp|
+targfit|f|targfit_bad1.cpp|
+packs|w|packs1.cpp|
+packs|r|packs2.cpp|
+externc|w|externc1.cpp|
+emptyfold|w|emptyfold1.cpp|

@@ -510,7 +510,7 @@ cpp_redef_vars([_|Vs], Sto, L, S0, S) :- cpp_redef_vars(Vs, Sto, L, S0, S).
 %% a name and parameters that an earlier one has, with another result, is clang++'s `functions that differ only in their
 %% return type cannot be overloaded' at its line; the state's fr(N, Sig, Key) holds the first result's canonical type
 cpp_redef_ret(N, Sig, R, L, S0, S) :- ( catch(( ccl_canon_unown(R, R1), ccl_type_canon(R1, K) ), _, fail) ->   % an attribute's mark of the return type is no part of it (1.6.78, mended after its chain: unavp3.cpp)
-    ( memberchk(fr(N, Sig, K0), S0), K0 \== K -> cpp_redef_throw(ret_only(N), L) ; S = [fr(N, Sig, K)|S0] ) ; S = S0 ).
+    ( memberchk(fr(N, Sig, K0), S0), K0 \== K, \+ ( nb_current('$ccl_cfn_clash', Cl), memberchk(N, Cl) ) -> cpp_redef_throw(ret_only(N), L) ; S = [fr(N, Sig, K)|S0] ) ; S = S0 ).
 %% ... IN A NAMESPACE TOO (1.6.74; [basic.def.odr]/1, [namespace.def]/2): `namespace n { int f() {...} }' twice was LLVM's `invalid
 %% redefinition of function', and `namespace n { int g = 1; }' twice built with the first; a namespace's items are walked with a
 %% state of their own, kept by its name across its bodies -- an inline one's by its name, the unnamed one's as one

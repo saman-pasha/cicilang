@@ -1661,7 +1661,7 @@ ccl_cdep_own([_|S], M) :- ccl_cdep_own(S, M).
 %% is not static `non-static data member defined out-of-line', a destructor that the class does not declare `definition of implicitly declared destructor', and a second definition `redefinition of 'f''. Each was taken. The
 %% program's own items are walked in their order, its headers' in their places (ccl_ool_walk/4): cls(Path, Members, File, Line), ns(Path, Name), def(Path, Name, Key, File, Line). A class that the walk has not met -- a template, a
 %% typedef, a library's -- is asked nothing, and a function's parameters are compared by their count alone
-ccl_ool_check(File, unit(Is)) :- ( ccl_lang(cpp), nb_current('$ccl_reading', []) -> ccl_ool_walk(Is, [], File, [], _), ccl_nm_open('$ccl_crs'), nb_setval('$ccl_cr_tps', []), ccl_cr_items(Is, [], File) ; true ).
+ccl_ool_check(File, unit(Is)) :- ( ccl_lang(cpp), nb_current('$ccl_reading', []) -> ccl_ool_walk(Is, [], File, [], _), ccl_nm_open('$ccl_crs'), nb_setval('$ccl_cfn_clash', []), nb_setval('$ccl_cr_tps', []), ccl_cr_items(Is, [], File) ; true ).
 ccl_ool_walk([], _, _, Db, Db).
 ccl_ool_walk([I|Is], P, F, Db0, Db) :- nb_setval('$ccl_ool_db', Db0), ccl_ool_usings(I, P, F, Db0), ( ccl_ool_item(I, P, F, Db0, Db1) -> true ; Db1 = Db0 ), ccl_ool_item_names(I, P, Db1, Db2), ccl_ool_walk(Is, P, F, Db2, Db).
 %% ... A USING-DECLARATION OF A NAME THAT ITS NAMESPACE HAS NOT (1.6.214; [namespace.udecl]/1), at file scope, in a namespace and in a function's body: `using N::zz;' was taken
@@ -6960,13 +6960,17 @@ ccl_cr_items([], _, _).
 ccl_cr_items([I|Is], P, F) :- ( ccl_cr_item(I, P, F) -> true ; true ), ccl_cr_items(Is, P, F).
 ccl_cr_item(include(_, _, file(F1, raw, unit(Js))), P, _) :- !, ccl_cr_items(Js, P, F1).
 ccl_cr_item('$splice'(Js), P, F) :- !, ccl_cr_items(Js, P, F).
-ccl_cr_item(extern_c(_, Js), P, F) :- !, ccl_cr_items(Js, P, F).
+ccl_cr_item(extern_c(_, Js), P, F) :- !, forall(member(J, Js), ( ccl_cr_cfn(J, F) -> true ; true )), ccl_cr_items(Js, P, F).
 ccl_cr_item(namespace(L, N0, Js), P, F) :- !, ( N0 = inline(N) -> true ; N = N0 ), ( atom(N), N \== anon -> ccl_cr_name(N, ns, P, L, F), P1 = [N|P] ; P1 = ['$anon'|P] ), ccl_cr_items(Js, P1, F).
 ccl_cr_item(function(L, _, _, N, Ps, V, B), P, F) :- !, ccl_bb(L, fn(none, Ps, V)), ( atom(N) -> ccl_cr_name(N, obj, P, L, F), ccl_cr_defaults(N, Ps, P, L, F) ; N = operator(Op) -> ( ccl_op_free(Op, Ps, V, L) -> true ; true ) ; true ), ccl_cr_blocks(B, F).
-ccl_cr_item(template(L, TPs, I), P, F) :- !, ccl_cr_tparams(TPs, L, F), ( ccl_cr_thead(I, K, N0) -> ccl_cr_head(K, N0, TPs, P, L, F) ; true ), ccl_cr_tps_in(TPs, L, O), ( TPs \== [], ccl_cr_tdef(I, TPs, N, K) -> ( ccl_cr_tps(N, TL) -> ccl_cr_shadow(N, F, L, TL) ; ccl_cr_name(N, K, P, L, F) ) ; true ), ( I = function(L1, _, _, _, Ps, _, B) -> ccl_cr_tps_params(Ps, L1, F), ccl_cr_blocks(B, F) ; I = declare(_, base(_, Ss)) -> ccl_cr_bodies(Ss, F) ; I = declaration(L1, _, _, [var(_, fn(_, Ps, _), _)]) -> ccl_cr_tps_params(Ps, L1, F) ; true ), b_setval('$ccl_cr_tps', O).
+ccl_cr_item(template(L, TPs, I), P, F) :- !, ccl_cr_tparams(TPs, L, F), ccl_up_item(I, TPs, F), ( ccl_cr_thead(I, K, N0) -> ccl_cr_head(K, N0, TPs, P, L, F) ; true ), ccl_cr_tps_in(TPs, L, O), ( TPs \== [], ccl_cr_tdef(I, TPs, N, K) -> ( ccl_cr_tps(N, TL) -> ccl_cr_shadow(N, F, L, TL) ; ccl_cr_name(N, K, P, L, F) ) ; true ), ( I = function(L1, _, _, _, Ps, _, B) -> ccl_cr_tps_params(Ps, L1, F), ccl_cr_blocks(B, F) ; I = declare(_, base(_, Ss)) -> ccl_cr_bodies(Ss, F) ; I = declaration(L1, _, _, [var(_, fn(_, Ps, _), _)]) -> ccl_cr_tps_params(Ps, L1, F) ; true ), b_setval('$ccl_cr_tps', O).
 ccl_cr_item(declaration(L, _, _, [var(N, fn(_, Ps, V), _)]), P, F) :- !, ( atom(N) -> ccl_cr_name(N, obj, P, L, F), ccl_cr_defaults(N, Ps, P, L, F) ; N = operator(Op) -> ( ccl_op_free(Op, Ps, V, L) -> true ; true ) ; true ).
 ccl_cr_item(I, P, F) :- ccl_cr_decl(I, L, Es0), ( member(Tg-tag, Es0), ccl_nm_get('$ccl_crs', Tg, Ts), member(e(P0, tag, _, _), Ts), P0 == P -> exclude(ccl_cr_enumerator, Es0, Es) ; Es = Es0 ),   % (a tag defined again gives no enumerator, 1.6.204)
     ( I = declare(_, base(_, [class(_, _, Bs, _)])) -> ccl_cr_bases(Bs, L, F) ; true ), forall(member(N-K, Es), ccl_cr_name(N, K, P, L, F)), ( ( I = declare(_, base(_, Ss)) ; I = declaration(_, _, base(_, Ss), _) ) -> ccl_cr_bodies(Ss, F) ; true ).
+%% C'S FUNCTIONS OF ONE NAME ARE ONE FUNCTION ([dcl.link]/7; 1.6.214), in every namespace: `extern "C" int f(int); extern "C" int f(long);' built, two functions of one symbol
+ccl_cr_cfn(I, F) :- ( I = function(L, Sto, R, N, Ps, V, _) ; I = declaration(L, Sto, _, [var(N, fn(R, Ps, V), _)]) ), Sto \== static, atom(N), is_list(Ps), findall(T, ( member(P, Ps), ( P = param(T0, _) ; P = param(T0, _, _) ), ccl_cr_ptype(T0, T) ), Ts), length(Ps, K), length(Ts, K), ccl_cr_ptype(R, RT),
+    ( ccl_nm_get('$ccl_crs', N, Es) -> true ; Es = [] ), ( member(e(_, cfn(Ts0, RT0, V0), L0, F0), Es) -> ( Ts0-RT0-V0 == Ts-RT-V -> true ; nb_getval('$ccl_cfn_clash', Cl), nb_setval('$ccl_cfn_clash', [N|Cl]), ccl_refuse_noted_on(F, L, ['conflicting types for \'', N, '\''], [n(F0, L0, ['previous declaration is here'])]) ) ; ccl_nm_put('$ccl_crs', N, [e(none, cfn(Ts, RT, V), L, F)|Es]) ).
+ccl_cr_ptype(T0, K) :- catch(( ccl_resolve_type(T0, T1), ( T1 = arr(_, E) -> T2 = ptr([], E) ; T1 = fn(_, _, _) -> T2 = ptr([], T1) ; T1 = base(Q, S) -> subtract(Q, [const, volatile], Q1), T2 = base(Q1, S) ; T1 = ptr(_, E) -> T2 = ptr([], E) ; T2 = T1 ), ccl_type_canon(T2, K) ), _, fail), !.
 %% a direct base twice ([class.mi]/3)
 ccl_cr_bases(Bs, L, F) :- ( is_list(Bs), findall(B, ( member(X, Bs), ccl_cr_base(X, B) ), Ns), append(_, [B|R], Ns), memberchk(B, R) -> ccl_refuse_on(F, L, ['base class \'', B, '\' specified more than once as a direct base class']) ; true ).
 ccl_cr_base(base(_, virtual(B)), B) :- !, atom(B).
@@ -6981,7 +6985,7 @@ ccl_cr_dflts([], [], _, _, []).
 ccl_cr_dflts([Q|Ps], [D0|Ds0], L, F, [D|Ds]) :- ( Q = param(_, _, _) -> ( D0 = at(L0, F0) -> ccl_refuse_noted_on(F, L, ['redefinition of default argument'], [n(F0, L0, ['previous definition is here'])]) ; true ), D = at(L, F) ; D = D0 ), ccl_cr_dflts(Ps, Ds0, L, F, Ds).
 %% the blocks of a class's members' bodies, its nested classes' too
 ccl_cr_bodies([], _).
-ccl_cr_bodies([S|Ss], F) :- ( compound(S), ( S = class(_, _, _, Ms) ; S = struct(_, Ms) ; S = union(_, Ms) ), is_list(Ms) -> forall(member(M, Ms), ( M = template(ML, MPs, M1) -> ccl_cr_member_tmpl(M1, MPs, F), ccl_cr_tps_in(MPs, ML, O), ccl_cr_body(M1, F), b_setval('$ccl_cr_tps', O) ; ccl_cr_body(M, F) )) ; true ), ccl_cr_bodies(Ss, F).
+ccl_cr_bodies([S|Ss], F) :- ( compound(S), ( S = class(_, _, _, Ms) ; S = struct(_, Ms) ; S = union(_, Ms) ), is_list(Ms) -> forall(member(M, Ms), ( M = template(ML, MPs, M1) -> ccl_up_item(M1, MPs, F), ccl_cr_member_tmpl(M1, MPs, F), ccl_cr_tps_in(MPs, ML, O), ccl_cr_body(M1, F), b_setval('$ccl_cr_tps', O) ; ccl_cr_body(M, F) )) ; true ), ccl_cr_bodies(Ss, F).
 ccl_cr_body(M, F) :- ( M = method(L, _, _, _, Ps, _, B) ; M = ctor(L, _, Ps, _, B) ; M = dtor(L, _, B), Ps = [] ), !, ccl_cr_tps_params(Ps, L, F), ccl_cr_blocks(B, F).
 ccl_cr_body(nested(base(_, Ss)), F) :- !, ccl_cr_bodies(Ss, F).
 ccl_cr_body(_, _).
@@ -7021,6 +7025,34 @@ ccl_cr_tp_order([tparam(K, N, _)|Ps], [D|Ds], Pv, L, F) :- ( ( K == pack ; K = v
     ;   true ), ( D == none -> Pv1 = Pv ; Pv1 = D ), ccl_cr_tp_order(Ps, Ds, Pv1, L, F).
 %% a parameter's line, its name's after the template's `<'
 ccl_cr_tp_line(F, L, N, LN) :- ( atom(N), N \== anon, catch(dr_en_toks(F, Ts), _, fail), append(_, [tok(kw, template, L)|R], Ts), member(tok(id, N, LN), R) -> true ; LN = L ).
+%% A PARAMETER PACK STANDS IN AN EXPANSION ([temp.variadic]/8; 1.6.214): `return t;' over `T... t' built, the first element's value or none's, with no word. Each statement's
+%% expression, a declaration's type and initializer, a parameter's, a result's, a member's and a base's type is asked, a lambda's body a part of its expression; a name that the
+%% body declares again is asked nothing
+ccl_up_item(I, TPs, F) :- findall(N, ( member(tparam(K, N, _), TPs), ( K == pack ; K = vpack(_) ), atom(N), N \== anon ), Ns), ( Ns == [] -> true ; ccl_up_decl(I, Ns, F) -> true ; true ).
+ccl_up_decl(function(L, _, R, _, Ps, _, B), Ns, F) :- !, ccl_up_fn(L, R, Ps, B, Ns, F).
+ccl_up_decl(method(L, _, R, _, Ps, _, B), Ns, F) :- !, ccl_up_fn(L, R, Ps, B, Ns, F).
+ccl_up_decl(ctor(L, _, Ps, _, B), Ns, F) :- !, ccl_up_fn(L, none, Ps, B, Ns, F).
+ccl_up_decl(declaration(L, _, _, [var(_, fn(R, Ps, _), _)]), Ns, F) :- !, ccl_up_fn(L, R, Ps, none, Ns, F).
+ccl_up_decl(typedef(L, [var(_, T, _)]), Ns, F) :- !, ccl_up_say(T, 'declaration type', L, Ns, F).
+ccl_up_decl(declare(L, base(_, [S])), Ns, F) :- compound(S), ( S = class(_, _, Bs, Ms) -> true ; ( S = struct(_, Ms) ; S = union(_, Ms) ), Bs = [] ), is_list(Ms), !, forall(( member(base(_, B), Bs), \+ B = pack(_) ), ccl_up_say(base([], [typedef(B)]), 'base type', L, Ns, F)),
+    forall(member(M, Ms), ( M = member(T, N, _) -> ( memberchk(dmi_line(N, ML), Ms) -> true ; ML = L ), ccl_up_say(T, 'data member type', ML, Ns, F), ( memberchk(default_init(N, X), Ms) -> ccl_up_say(X, 'initializer', ML, Ns, F) ; true ) ; true )), forall(( member(M, Ms), compound(M), functor(M, K, _), memberchk(K, [method, ctor]) ), ccl_up_decl(M, Ns, F)).
+ccl_up_fn(L, R, Ps, B, Ns0, F) :- ( R == none -> true ; ccl_up_say(R, 'declaration type', L, Ns0, F) ), forall(( member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ), \+ T = pack(_) ), ccl_up_say(T, 'declaration type', L, Ns0, F)),
+    ( compound(B) -> findall(N, ( member(P, Ps), ( P = param(pack(_), N) ; P = param(pack(_), N, _) ), atom(N), N \== anon ), Ns1), append(Ns0, Ns1, Ns2), ccl_up_free(Ns2, B, Ns), ccl_up_stmt(B, Ns, F) ; true ).
+ccl_up_free(Ns, B, Ns1) :- findall(N, ( member(N, Ns), \+ ( ck_sub_term(X, B), compound(X), ( X = var(N0, _, _) ; X = param(_, N0) ; X = param(_, N0, _) ; X = bindings(_, _, Bs, _), member(N0, Bs) ; X = typedef(_, [var(N0, _, _)|_]) ), N0 == N ) ), Ns1).
+ccl_up_stmt(S, _, _) :- \+ compound(S), !.
+ccl_up_stmt(block(Is), Ns, F) :- !, forall(member(I, Is), ccl_up_stmt(I, Ns, F)).
+ccl_up_stmt(S, Ns, F) :- ( S = return(L, E) ; S = expr(L, E) ), !, ccl_up_say(E, 'expression', L, Ns, F).
+ccl_up_stmt(if(L, C, T, E), Ns, F) :- !, ccl_up_say(C, 'expression', L, Ns, F), ccl_up_stmt(T, Ns, F), ccl_up_stmt(E, Ns, F).
+ccl_up_stmt(S, Ns, F) :- ( S = while(L, C, B) ; S = switch(L, C, B) ; S = do(L, B, C) ), !, ccl_up_say(C, 'expression', L, Ns, F), ccl_up_stmt(B, Ns, F).
+ccl_up_stmt(for(L, I, C, St, B), Ns, F) :- !, ( I = decl(_, Vs) -> ccl_up_vars(Vs, L, Ns, F) ; ccl_up_say(I, 'expression', L, Ns, F) ), ccl_up_say(C, 'expression', L, Ns, F), ccl_up_say(St, 'expression', L, Ns, F), ccl_up_stmt(B, Ns, F).
+ccl_up_stmt(for_each(L, _, R, B), Ns, F) :- !, ccl_up_say(R, 'expression', L, Ns, F), ccl_up_stmt(B, Ns, F).
+ccl_up_stmt(declaration(L, _, _, Vs), Ns, F) :- !, ccl_up_vars(Vs, L, Ns, F).
+ccl_up_stmt(_, _, _).
+ccl_up_vars(Vs, L, Ns, F) :- forall(member(var(_, T, I), Vs), ( ccl_up_say(T, 'declaration type', L, Ns, F), ( I == none -> true ; ccl_up_say(I, 'initializer', L, Ns, F) ) )).
+ccl_up_say(T, W, L, Ns, F) :- findall(N, ccl_up_in(T, Ns, N), Us0), ( Us0 == [] -> true ; ccl_up_once(Us0, Us), ( Us = [N] -> Ps = [W, ' contains unexpanded parameter pack \'', N, '\''] ; Us = [A, B] -> Ps = [W, ' contains unexpanded parameter packs \'', A, '\' and \'', B, '\''] ; Us = [A, B|_], Ps = [W, ' contains unexpanded parameter packs \'', A, '\', \'', B, '\', ...'] ), length(Us0, K), ccl_refuse_on(F, L, Ps, up(T, K)) ).
+ccl_up_once([], []).
+ccl_up_once([N|Ns], [N|Us]) :- findall(M, ( member(M, Ns), M \== N ), Ns1), ccl_up_once(Ns1, Us).
+ccl_up_in(X, Ns, N) :- compound(X), ( ( X = id(N) ; X = typedef(N) ), atom(N) -> memberchk(N, Ns) ; functor(X, K, _), \+ memberchk(K, [pack, fold, sizeof_pack, cap]), ( X = scoped(P, _), is_list(P), member(N, P), atom(N), memberchk(N, Ns) ; X =.. [_|As], member(A, As), ccl_up_in(A, Ns, N) ) ).
 %% ... AND A MEMBER TEMPLATE IS NO VIRTUAL FUNCTION AND NO DESTRUCTOR ([temp.mem]/3, /1)
 ccl_cr_member_tmpl(M, TPs, F) :- (   M = method(L, Qs, _, _, _, _, _), is_list(Qs), memberchk(virtual, Qs) -> ccl_refuse_on(F, L, ['\'virtual\' cannot be specified on member function templates'])
     ;   M = dtor(L, _, _) -> ccl_refuse_on(F, L, ['destructor cannot be declared as a template'])

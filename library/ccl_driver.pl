@@ -3453,6 +3453,7 @@ dr_value_text(auto_own_init(N, S), ['variable ''', N, ''' declared with deduced 
 %% ... an `auto' of a list that deduces nothing, a `decltype(auto)', and a range-for's (1.6.214)
 dr_value_text(auto_of_list(N, T), ['cannot deduce actual type for variable ''', N, ''' with type ''', T, ''' from initializer list']).
 dr_value_text(dauto_of_list, ['cannot deduce ''decltype(auto)'' from initializer list']).
+dr_value_text(empty_fold(Op), ['unary fold expression has empty expansion for operator ''', Op, ''' with no fallback value']).
 dr_value_text(void_range, ['cannot use type ''void'' as a range']).
 dr_value_text(il_conflict(A, B), ['deduced conflicting types (''', A, ''' vs ''', B, ''') for initializer list element type']).
 dr_value_text(auto_member(K), ['''auto'' not allowed in non-static ', K, ' member']).
