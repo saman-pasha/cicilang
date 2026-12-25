@@ -12268,8 +12268,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - WHY A MEMBER IS DELETED (1.6.214): clang++'s notes. A deleted default constructor's name the first base or field that deletes it, `because base class 'A' has no default constructor`,
   `because field 'r' of reference type 'int &' would not be initialized`, `has an inaccessible default constructor`, with what deletes that one in its turn (`cpp_rc_gone/3`); a class whose
   part's default constructor is private has none, and is refused where an object asks it, not at its definition (`cpp_default_hidden/2`); a deleted copy's and assignment's the same (`dr_copy_gone/4`), `because 'Mv' has a user-declared move
-  constructor` and `'Nc' has been explicitly marked deleted here` among them. NOT SAID: -Wdefaulted-function-deleted, a deleted function's own notes. The lists' topics
-  `accnote`, `gonenote`. (1.6.214)
+  constructor` and `'Nc' has been explicitly marked deleted here` among them. One that the class writes `= default` has
+  `explicitly defaulted function was implicitly deleted here` before them, and the class's own move is no reason of it ([class.copy.ctor]/6; `cpp_gone_note/4`). The lists'
+  topics `accnote`, `gonenote`, `dfltgone`. (1.6.214)
 - THE SIZE AND THE ALIGNMENT OF A REFERENCE TYPE ARE THE REFERENCED TYPE'S ([expr.sizeof]/2, [expr.alignof]/3; 1.6.214; `ccl_sized_type/2`): `sizeof(int &)`, `sizeof(SR)` of a typedef and
   `sizeof(T)` of a forwarding parameter bound to `S &` were each 8, a wrong value with no word in every version. The lists' topic `sizeref`. (1.6.214)
 - A NESTED CLASS HOLDS ANOTHER CLASS OF ITS HOLDER ([class.mem.general]/6, [basic.lookup.unqual]/8; 1.6.214; `cpp_holder_complete/2` in `cpp_incomplete_members_check/3`): `struct Map {
@@ -15596,9 +15597,10 @@ is in `test/cpp/run/`.
   T::P was `member access into incomplete type 'P'`, and a nested struct, a typedef and a static of the class were not found. A member that needs an object of the class
   around it is clang++'s `use of non-static data member 'm' of 'S' from nested type 'A'` or `call to non-static member function 'q' of 'S' from nested type 'In'`
   (`cpp_outer_member/4`), where it was undeclared, or a global's of the name with no word. `loccls1.cpp` to `loccls4.cpp` there.
-- A FRIEND DEFINED IN ITS CLASS CALLS THE CLASS'S STATIC MEMBER FUNCTIONS BY THEIR NAMES (1.6.214; [class.friend]/7; the clause of `cpp_call/4` over `cpp_class_ctx/1`): `friend Fx
+- A FRIEND DEFINED IN ITS CLASS CALLS THE CLASS'S STATIC MEMBER FUNCTIONS BY THEIR NAMES (1.6.214; [class.friend]/7; the clause of `cpp_call/4` over `cpp_friend_scope/2`): `friend Fx
   operator+(Fx a, Fx b) { return from(a.r + b.r); }` was `use of undeclared identifier 'from'`; a static member template's id, a base's and one that a lambda made there
-  calls too. `friendst1.cpp` there.
+  calls too. A name that the program qualifies is none of it (`cpp_qualified_hides/1`): `std::iter_swap(a, b)` in the library's own `_IterOps::iter_swap` called itself without an end, and
+  `std::sort` over a class stopped the compiler. `friendst1.cpp` to `friendst3.cpp` there.
 - TWO USING-DECLARATIONS OF ONE NAME ARE A SET WHERE THE NAME IS A VALUE TOO (1.6.214; [over.over]; `cpp_set_takes/2`): `using a::f; using b::f; int (*p)(double) = f;` was refused by
   the first one's type. `usingval1.cpp` there.
 - A TEMPLATE'S DEFAULT GIVEN AGAIN IS ASKED OF ONE SIGNATURE (1.6.214; [temp.over.link]/6; `ccl_cr_head/6`): the head's parameters and the result are of it, so `typename EnIf<C,
@@ -33235,6 +33237,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT THE ATTRIBUTES' AND THE CLASSES' ROUND OF 1.6.214 LEAVES: `-Watomic-alignment`; `(unnamed struct at F:L:C)` in the words of a C++ `offsetof`, and an unnamed enumeration's column
   where two stand on a line; the words of `explicit(bool)` and of `using [[...]] A = int` below their level, and of `lifetimebound`, `musttail` and `abi_tag` at a wrong subject; `counted_by` over a name that nothing declares; `artificial` on a function that is not inline; clang++'s
   `-Wdangling` of `char *p = (char[]){"x"};`; a private base's injected name in a class derived further, `'B' is a private member of 'B'`; a class's name in clang++'s words for a function of a
-  namespace that has the class's bare name; an error of a member's type found where the class is registered, which names no line; two errors of one statement of C++; the conversion's warning beside a narrowing's error at file scope; -Wdefaulted-function-deleted, the notes of a deleted function called; the note of a second definition where `template <>` was extraneous on the first;
+  namespace that has the class's bare name; an error of a member's type found where the class is registered, which names no line; two errors of one statement of C++; the conversion's warning beside a narrowing's error at file scope; the note of a second definition where `template <>` was extraneous on the first;
   and an iterator that holds its container's address, `iterator begin() const { return { this, 0 }; }`, which asks for its `tie this`, as any function whose result borrows a parameter
   does. (1.6.214)

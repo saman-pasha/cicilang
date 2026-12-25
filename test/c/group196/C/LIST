@@ -711,6 +711,7 @@ friendres|r|friendres1.cpp|-std=c++20
 friendres|r|friendres2.cpp|-std=c++20
 autoproto|r|autoproto1.cpp|
 autoproto|r|autoproto2.cpp|
+autoproto|r|autoproto3.cpp|
 autoproto|w|autoproto3.cpp|
 enumpath|r|enumpath1.cpp|
 recmade|r|recmade1.cpp|
@@ -766,5 +767,10 @@ loccls|w|loccls3.cpp|
 loccls|w|loccls4.cpp|
 corotask|r|corotask1.cpp|-std=c++20
 friendst|r|friendst1.cpp|
+friendst|r|friendst2.cpp|
+friendst|r|friendst3.cpp|
+tdnames|r|tdnames15.cpp|
 usingval|r|usingval1.cpp|
 emptydo|r|emptydo1.cpp|
+dfltgone|w|dfltgone1.cpp|
+dfltgone|w|dfltgone2.cpp|

@@ -1765,6 +1765,9 @@ cpp_local(N) :- ccl_fr_find('$ccl_scope', N, _), \+ cpp_qualified_hides(N), !.
 %% a scope of its own (cpp_isolated/1), whose locals the mark does not touch
 cpp_qualified_name(F, G) :- ( nb_current('$cpp_qname', Q0) -> true ; Q0 = none ), nb_getval('$ccl_scope', Sc), nb_setval('$cpp_qname', q(F, Sc)),
     ( catch(G, X, ( nb_setval('$cpp_qname', Q0), throw(X) )) -> nb_setval('$cpp_qname', Q0) ; nb_setval('$cpp_qname', Q0), fail ).
+%% ... and the class whose scope a body walked with no class is in, a friend's that the class defines and a closure's in it (1.6.214); a name that the program qualifies is none of
+%% it: `std::iter_swap(a, b)' in _IterOps's own iter_swap is walked with no class too
+cpp_friend_scope(M, C) :- cpp_class_ctx(C), atom(C), C \== none, \+ cpp_qualified_hides(M).
 cpp_qualified_hides(N) :- nb_current('$cpp_qname', q(N0, Sc)), N0 == N, nb_getval('$ccl_scope', Sc1), Sc1 == Sc.
 %% ... AND ITS CALL NAMES THE FILE'S FUNCTION WHERE A LOCAL OF ITS NAME STANDS (1.6.34; [basic.lookup.qual]): the
 %% desugared call `call(id(k), ...)' was the local's to the lowering, which takes a local that is a function or a pointer to
@@ -1913,8 +1916,8 @@ cpp_call(Ctx, id(M), As, E) :- atom(Ctx), Ctx \== none, \+ cpp_local(M), cpp_enc
     cpp_check_access(Ctx, Enc, M), cpp_fill_defaults(Name, As, As1), cpp_object_arg(Name, nullptr, Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]).
 %% ... AND A FRIEND DEFINED IN ITS CLASS, whose body is in the class's scope with no object ([class.friend]/7; 1.6.214): `friend Fx operator+(Fx a, Fx b) { return from(a.r + b.r); }' over a static
 %% `from' was `use of undeclared identifier 'from'', a valid program refused
-cpp_call(none, id(M), As, E) :- atom(M), \+ cpp_local(M), cpp_class_ctx(Cx), atom(Cx), Cx \== none, cpp_encl_chain(Cx, Cs), member(K, Cs), ( catch(cpp_static_held(K, M, _), _, fail) -> true ; cpp_static_mt_of(K, M, _) ), !, cpp_call(none, scoped([K], M), As, E).
-cpp_call(none, tmpl(M, TA), As, E) :- atom(M), \+ cpp_local(M), cpp_class_ctx(Cx), atom(Cx), Cx \== none, cpp_encl_chain(Cx, Cs), member(K, Cs), cpp_static_mt_of(K, M, O), !, cpp_call(none, scoped([O], tmpl(M, TA)), As, E).
+cpp_call(none, id(M), As, E) :- atom(M), \+ cpp_local(M), cpp_friend_scope(M, Cx), cpp_encl_chain(Cx, Cs), member(K, Cs), ( catch(cpp_static_held(K, M, _), _, fail) -> true ; cpp_static_mt_of(K, M, _) ), !, cpp_call(none, scoped([K], M), As, E).
+cpp_call(none, tmpl(M, TA), As, E) :- atom(M), \+ cpp_local(M), cpp_friend_scope(M, Cx), cpp_encl_chain(Cx, Cs), member(K, Cs), cpp_static_mt_of(K, M, O), !, cpp_call(none, scoped([O], tmpl(M, TA)), As, E).
 cpp_call(Ctx, id(M), As, _) :- atom(M), cpp_closure_uncaptured(Ctx, EC, K), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_unthis_words(K, call, W), cpp_refuse_prog(W).
 cpp_call(Ctx, id(M), _, _) :- atom(M), \+ cpp_local(M), cpp_outer_member(Ctx, M, fn, W), !, cpp_refuse_prog(W).   % (1.6.214)
 cpp_call(Ctx, id(M), As, E) :- nb_current('$cpp_uneval', yes), atom(M), cpp_closure_unthis(Ctx, EC, member), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_null_object(EC, P), cpp_expr(Ctx, call(arrow(P, M), As), E).   % ... unevaluated, typed through a null object, as a member is (1.6.69): a generic lambda's result was `not lowered yet: auto_result(...)'   % ... no `this' captured (1.6.29), below; a static member function, the class's or a base's, is the road above's (1.6.33: its test here held nothing)
