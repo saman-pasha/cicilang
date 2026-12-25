@@ -850,8 +850,9 @@ cpp_dflt_member(Ms, L, T, ctor_list(Is)) :- member(ctor(L, _, _, Ins, _), Ms), i
 cpp_dflt_fault(T, ctor_list(Is), W) :- !, cpp_dflt_shape(T, init(Is), W).
 cpp_dflt_fault(T, X, W) :- cpp_dflt_shape(T, X, W), !.
 %% ... AND ONE THAT ITS MEMBER'S TYPE DOES NOT TAKE, whether a constructor uses it or not (1.6.214; [class.mem.general]/10): `int *p = 4;' beside
-%% `D() : p(nullptr) { }' and `int z = nosuch;' beside `D() : z(1) { }' were built; a value of the program's words alone, none that names a member
-cpp_dflt_fault(T, X0, W) :- ( X0 = init([item([], X)]) -> X \== nullptr ; X = X0 ), nonvar(X), cpp_rc_free_names(X, Ns, []),
+%% `D() : p(nullptr) { }' and `int z = nosuch;' beside `D() : z(1) { }' were built; a value of the program's words alone, none that names a member.
+%% A static member's is held to its type as an object's (cpp_static_fits/7), and `Q r{8};' over an aggregate gives its first member the value ([dcl.init.aggr]/4), no conversion to Q
+cpp_dflt_fault(T, X0, W) :- \+ cpp_static_type(T, _), ( X0 = init([item([], X)]) -> X \== nullptr ; X = X0 ), nonvar(X), cpp_rc_free_names(X, Ns, []),
     (   member(N, Ns), \+ cpp_rc_known(N) -> \+ ( ck_sub_term(Y, X), compound(Y), functor(Y, F, _), sub_atom(F, 0, _, _, lambda) ), W = undeclared_use(N)
     ;   Ns == [], cpp_dflt_plain(X), \+ cpp_has_auto(T), catch(( cpp_type(T, T1), \+ cpp_null_to_pointer(T1, X), cpp_unevaluated(cpp_expr(none, X, X1)), ( X0 \= init(_), cpp_record_scalar(T1, X, X1, W) -> true ; cpp_int_ptr_words(member_init, T1, X1, W) ) ), _, fail) ), !.
 cpp_dflt_fault(T, X, W) :- X = init([_|_]), nb_getval('$cpp_in_lib', no), \+ cpp_has_auto(T), \+ ( ck_sub_term(B, T), compound(B), B = base(Q, _), is_list(Q), memberchk(static, Q) ), \+ ( cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_aggregate_class(C) ), cpp_rc_free_names(X, [], []), catch(cpp_narrows(T, X, 0, _, W, _, _), _, fail), W \== elided, !.   % ... nor one that narrows ([dcl.init.list]/7)
