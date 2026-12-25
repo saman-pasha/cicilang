@@ -219,3 +219,8 @@ template defined outside the class that names the class's typedef was refused, a
 
 **A TYPE'S NAME THAT AN OBJECT HIDES, C++'S.** Found by a collision of two short names in a fixture of the last step, which clang++ refused and cicilang++ built: nine of twelve forms were silent, where C had its words since 1.6.214. The same rule serves both now, and a
 product before an `=', `a * b = 0', is one in both. Fixtures: hidtype1, hidstop1. Copies J548 to J554.
+
+
+**THE CLASS'S LOOKUP, AND THE LAST LINE OF A FILE.** Forty-one programs of a member's definition and initializers and twenty of a name in a class and its base: twenty-nine were built with no word or had another's. The worst are the silent wrong callees -- a bare call of a
+non-const member in a const one called the FILE'S function of the name, and `a.f(3)` a base's function that the class hides --, which are wrong programs built, not words. Beside them the parse's: a file whose last declaration has no semicolon, the commonest slip there is, had `could not
+read this item' in C and in C++ alike, 0 of 35 forms, since each rule of a missing semicolon asks for the token after it. Fixtures: memhide1 and 2, ctorinit1, fileend1 to 6. Copies J555 to J578.
