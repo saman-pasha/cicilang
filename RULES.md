@@ -12687,6 +12687,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - ... AND ITS MEMBER'S TYPE, USED OR NOT (1.6.214; [class.mem.general]/10, [conv.ptr]; `cpp_dflt_fault/3`, `cpp_dflt_plain/1`): `int *p = 4;` of a class whose constructor writes `p(nullptr)`, `int x = "a";` and
   `int z = nosuch;` were built, since the words came with the constructor that uses the initializer: each is clang++'s error at the member's line, once, and the member stands with none. A value of literals alone is
   held to the type; one that names a member or a function is asked by the constructor still. `dmiuse1.cpp`, `dmikept1.cpp`.
+- ... NONE OF THEM A STATIC MEMBER'S, NOR A BRACED VALUE OF AN AGGREGATE MEMBER A CONVERSION (1.6.214; [dcl.init.aggr]/4;
+  `cpp_dflt_fault/3`): `Q r{8};` over `struct Q { int id; };` was `no viable conversion from 'int' to 'Q'`, a valid
+  program refused, and `static const int c = "a";` lost its class. `group207/R` dmiagg, `group196/J` staticinit.
 - A MEMBER ARRAY'S ELIDED BRACES ARE FILLED ([dcl.init.aggr]/16; `cpp_member_from/6` by `ccl_arr_elide/3`): `int m[2][2]
   = {1, 2, 3, 4};` and `P p[2] = {1, 2, 3, 4};` of a class's member were refused, as was an anonymous union's array with
   an initializer; an array of a class's objects takes each item by its constructor as before. (`J/dflt2.cpp`; 1.6.214)
