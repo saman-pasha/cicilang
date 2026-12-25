@@ -1,0 +1,1 @@
+basekept_bad4.c:6: error: use of a borrow after its owner was consumed: 'b' in borrowed_from('x->a') (function g)

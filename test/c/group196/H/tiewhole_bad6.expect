@@ -1,0 +1,1 @@
+tiewhole_bad6.c:5: error: a borrowed struct's own field not whole at the return: 'b->e' in return (function grow)

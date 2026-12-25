@@ -1,1 +1,1 @@
-init_bad8.c:6: error: owner overwritten while live: 's->a' in assign(=,arrow(id(s),a),cast(ptr([],base([],[void])),int(0))) (function init)
+init_bad8.c:7: error: owner used before it was given anything: 's.a' in call(init) (function main)

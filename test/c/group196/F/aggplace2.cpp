@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+int f() { return 7; } struct T { int v; T(int k) : v(k) {} T() : v(-1) {} }; struct N { int p, q = 5; }; struct G { T t; int n = 4; N s; int a[3]; }; struct B { int b = 2; }; struct H : B { T t; int k = 3; };
+G g1 = {.n = 3}; G g2 = {.t = f(), .s = {.p = f()}}; G g3{.n = f(), .a = {1, f()}}; G g4 = {1, 2, 3, f(), 5}; G g5 = {.s = {1}, .a = {[2] = f()}}; H h1 = {{f()}, 4}; H h2{{}, {}, f()}; N n1 = {.p = f()}; static N n2 = {.q = f()}; struct K { static G s; static N m; }; G K::s = {.n = f()}; N K::m{.p = f()}; namespace x { G w = {.t = {9}, .n = f()}; }
+void p(const G &g) { printf("%d %d %d %d %d%d%d|", g.t.v, g.n, g.s.p, g.s.q, g.a[0], g.a[1], g.a[2]); } int main() { p(g1); p(g2); p(g3); p(g4); p(g5); p(K::s); p(x::w); printf("%d %d %d,%d %d %d,", h1.b, h1.t.v, h1.k, h2.b, h2.t.v, h2.k); printf("%d %d %d %d %d %d\n", n1.p, n1.q, n2.p, n2.q, K::m.p, K::m.q); return 0; }

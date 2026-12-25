@@ -1,0 +1,1 @@
+grownull_bad5.c:6: error: owner used before it was given anything: 'g->str' in call(id(free),[arrow(id(g),str)]) (function f)

@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+struct D { int v; int h(int k) const noexcept { return k + v; } int g(int k) const { return k; } int n(int k) noexcept { return k * v; } }; struct E : D {}; typedef int (D::*PC)(int) const; typedef int (D::*PN)(int) const noexcept;
+int f(PC p) { D d{2}; return (d.*p)(1); } int o(PC) { return 1; } int o(PN) { return 2; } int t(int (D::*)(int)) { return 3; } int t(PC) { return 4; } template <class R, class T, class A> int tm(R (T::*)(A) const) { return 5; } template <class R, class T, class A> int tm(R (T::*)(A)) { return 6; }
+template <class T> int only(T t, PC p) { return (t.*p)(3); } struct S { PC p; S(PC q) : p(q) {} }; PC gp = &D::h; PC ga[2] = {&D::h, &D::g}; int de(PC p = &D::h) { return p == &D::h; } PC rt() { return &D::h; } int (E::*eq)(int) const = &D::h;
+int main() { D d{5}; E e; e.v = 1; PN n = &D::h; PC p = n; p = &D::h; printf("%d %d %d %d %d %d\n", f(&D::h), f(n), o(&D::h), o(&D::g), t(&D::h), t(&D::n)); printf("%d %d %d\n", tm(&D::h), tm(&D::n), only(d, &D::h)); S s(&D::h), s2{n}; printf("%d %d %d %d %d %d\n", (d.*s.p)(1), (d.*s2.p)(1), (d.*gp)(1), (d.*ga[0])(1), de(), (d.*rt())(7));
+  printf("%d %d %d\n", (e.*eq)(3), n == p, (d.*(true ? n : p))(2)); PC q = static_cast<PC>(n); auto l = [](PC z) { return z != nullptr; }; printf("%d %d\n", l(n), q == n); return 0; }

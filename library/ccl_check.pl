@@ -144,8 +144,8 @@
 
 :- use_module(library(ccl_infer)).
 
-ccl_check_units(Units0) :- ccl_nm_open('$ck_inits'), ccl_nm_open('$ck_leaves'), ccl_nm_open('$ck_lv_one'), ccl_nm_open('$ck_lv_roads'), ccl_nm_open('$ck_arr_of'), nb_setval('$ck_arr_now', []), nb_setval('$ck_hs_any', no), nb_setval('$ck_ra_any', no), nb_setval('$ck_hs_fns', []), nb_setval('$ck_gv_uses', []), nb_setval('$ck_releasers', []), nb_setval('$ck_lv_names', []), nb_setval('$ck_targets', []), nb_setval('$ck_entry_unset', []), nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units0), ck_note_units(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units2), ck_member_lits(Units2, Units), ck_arr_note(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_arr_note(Units), ck_async_entries(Units), ck_leaves(Units), ck_local_arrays(Units), ck_lj_refine(Units), ck_units(Units).   % no lowering's library functions (0.212)
-ccl_check_noted(Units0) :- ccl_nm_open('$ck_inits'), ccl_nm_open('$ck_leaves'), ccl_nm_open('$ck_lv_one'), ccl_nm_open('$ck_lv_roads'), ccl_nm_open('$ck_arr_of'), nb_setval('$ck_arr_now', []), nb_setval('$ck_hs_any', no), nb_setval('$ck_ra_any', no), nb_setval('$ck_hs_fns', []), nb_setval('$ck_gv_uses', []), nb_setval('$ck_releasers', []), nb_setval('$ck_lv_names', []), nb_setval('$ck_targets', []), nb_setval('$ck_entry_unset', []), nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ck_sys_fns(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units2), ck_member_lits(Units2, Units), ck_arr_note(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_arr_note(Units), ck_async_entries(Units), ck_leaves(Units), ck_local_arrays(Units), ck_note_ctor_nulls(Units), ck_lj_refine(Units), ck_units(Units).   % on the table the caller built
+ccl_check_units(Units0) :- nb_setval('$ck_refs', []), ccl_nm_open('$ck_inits'), ccl_nm_open('$ck_own_inits'), ccl_nm_open('$ck_null_inits'), ccl_nm_open('$ck_leaves'), ccl_nm_open('$ck_ret_nulls'), nb_setval('$ck_arrays', []), ccl_nm_open('$ck_lv_one'), ccl_nm_open('$ck_lv_fill'), ccl_nm_open('$ck_lv_roads'), ccl_nm_open('$ck_arr_of'), nb_setval('$ck_arr_now', []), nb_setval('$ck_hs_any', no), nb_setval('$ck_ra_any', no), nb_setval('$ck_hs_fns', []), nb_setval('$ck_gv_uses', []), nb_setval('$ck_releasers', []), nb_setval('$ck_lv_names', []), nb_setval('$ck_targets', []), nb_setval('$ck_entry_unset', []), nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units0), ck_note_units(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units2), ck_member_lits(Units2, Units), ck_arr_note(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_arr_note(Units), ck_async_entries(Units), ck_leaves(Units), ck_local_arrays(Units), ck_lj_refine(Units), ck_units(Units).   % no lowering's library functions (0.212)
+ccl_check_noted(Units0) :- nb_setval('$ck_refs', []), ccl_nm_open('$ck_inits'), ccl_nm_open('$ck_own_inits'), ccl_nm_open('$ck_null_inits'), ccl_nm_open('$ck_leaves'), ccl_nm_open('$ck_ret_nulls'), nb_setval('$ck_arrays', []), ccl_nm_open('$ck_lv_one'), ccl_nm_open('$ck_lv_fill'), ccl_nm_open('$ck_lv_roads'), ccl_nm_open('$ck_arr_of'), nb_setval('$ck_arr_now', []), nb_setval('$ck_hs_any', no), nb_setval('$ck_ra_any', no), nb_setval('$ck_hs_fns', []), nb_setval('$ck_gv_uses', []), nb_setval('$ck_releasers', []), nb_setval('$ck_lv_names', []), nb_setval('$ck_targets', []), nb_setval('$ck_entry_unset', []), nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ck_sys_fns(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units2), ck_member_lits(Units2, Units), ck_arr_note(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_arr_note(Units), ck_async_entries(Units), ck_leaves(Units), ck_local_arrays(Units), ck_note_ctor_nulls(Units), ck_lj_refine(Units), ck_units(Units).   % on the table the caller built
 %% A CALL THROUGH A POINTER THAT HOLDS ONE FUNCTION FOR GOOD IS A CALL OF THAT FUNCTION (1.6.214; C17 6.5.2.2/1, 6.7.3/6: a const object is
 %% modified by nothing that the program may do): `static void (*const die)(int) = exit; ... die(3);' went on past the call, `use
 %% after free' of what the branch had freed, and `static void (*const rel)(void *) = free; rel(p);' consumed nothing, `plain
@@ -283,10 +283,20 @@ ck_member_lits([], []).
 ck_member_lits([unit(Is)|Us], [unit(Js)|Vs]) :- !, ck_ml_items(Is, Js), ck_member_lits(Us, Vs).
 ck_member_lits([U|Us], [U|Vs]) :- ck_member_lits(Us, Vs).
 ck_ml_items([], []).
-ck_ml_items([I|Is], [J|Js]) :- ( I = function(L, Sto, R, F, Ps, V, B0), nonvar(B0), B0 = block(_), \+ ck_library_fn(F), once(( ck_sub_term(X, B0), nonvar(X), X = assign('=', _, Y), nonvar(Y), ck_member_lit(Y, _) )) -> ck_ml(B0, B), J = function(L, Sto, R, F, Ps, V, B) ; J = I ), ck_ml_items(Is, Js).
+ck_ml_items([I|Is], [J|Js]) :- ( I = function(L, Sto, R, F, Ps, V, B0), nonvar(B0), B0 = block(_), \+ ck_library_fn(F), once(( ck_sub_term(X, B0), nonvar(X), ( X = assign('=', _, Y), nonvar(Y), ck_member_lit(Y, _) ; ck_ml_stored(X, _) ) )) -> ck_ml(B0, B), J = function(L, Sto, R, F, Ps, V, B) ; J = I ), ck_ml_items(Is, Js).
 ck_ml(T, T) :- \+ compound(T), !.
 ck_ml(assign('=', L0, R0), assign('=', L, R)) :- nonvar(R0), ck_member_lit(R0, R1), !, ck_ml(L0, L), ck_ml(R1, R).
-ck_ml(T0, T) :- T0 =.. [F|As0], ck_ml_all(As0, As), T =.. [F|As].
+ck_ml(T0, T) :- ck_ml_stored(T0, T1), !, ck_ml_kids(T1, T).
+ck_ml(T0, T) :- ck_ml_kids(T0, T).
+ck_ml_kids(T0, T) :- T0 =.. [F|As0], ck_ml_all(As0, As), T =.. [F|As].
+%% ... AND A PLAIN POINTER THAT A LITERAL GIVES THE RECORD THAT A POINTER NAMES IS A STORE INTO THAT MEMBER (1.6.214; C17 6.5.2.5/5): `*s = (struct sub){ 1, ctx, move(b->subs) };' over
+%% new memory and a parameter ctx was `a borrow stored where it cannot be followed', where `s->ctx = ctx;' is followed to where the record goes (ck_fl2/1, ck_mh_hold/4)
+ck_ml_stored(expr(L, assign('=', D, compound_lit(T, init(Is0)))), expr(L, E)) :- nonvar(D), D = deref(id(S)), atom(S), \+ sub_atom(S, 0, _, _, '$new'), is_list(Is0), \+ ck_mentions(Is0, S), catch(ccl_members_of(T, Ms), _, fail), ck_ml_named(Is0, Ms, Ms, Is, Fs), Fs \== [], ck_ml_chain(Fs, S, assign('=', D, compound_lit(T, init(Is))), E).
+ck_ml_named([], _, _, [], []).
+ck_ml_named([item(Ds, V)|Is0], Ms, All, [item([field(F)], V1)|Is], Fs) :- nonvar(V), V \= init(_), ( Ds = [field(F)] -> append(_, [member(MT, F, _)|Ms1], All) ; Ds == [], Ms = [member(MT, F, _)|Ms1] ), !,
+    ( \+ ck_null(V), ck_is_pointer_type(MT) -> V1 = cast(ptr([], base([], [void])), int(0)), Fs = [F-V|Fs1] ; V1 = V, Fs = Fs1 ), ck_ml_named(Is0, Ms1, All, Is, Fs1).
+ck_ml_chain([], _, E, E).
+ck_ml_chain([F-V|Fs], S, E0, E) :- ck_ml_chain(Fs, S, comma(E0, assign('=', arrow(id(S), F), V)), E).
 ck_ml_all([], []).
 ck_ml_all([A|As], [B|Bs]) :- ck_ml(A, B), ck_ml_all(As, Bs).
 ck_member_lit(stmt_expr(block([declaration(_, _, _, [var(N, T, none)]), expr(_, E), expr(_, id(M))])), compound_lit(T, init([]))) :- M == N, atom(N), ( E = comma(call(id(memset), _), C) -> true ; C = E ), C = call(id(_), [addr(id(N1))]), N1 == N, !.   % `t_ = {};': made by its constructor of nothing else
@@ -362,7 +372,7 @@ ck_float_ptr(Vs, A, B) :- member(var(N, T, I), Vs), atom(N), I \== none, \+ is_l
 ck_fn_fault_item(function(Ln, _, Ret, Name, _, _, Body), L, W) :- !, \+ ck_library_fn(Name), ( ck_ret_array(Ret, W), L = Ln ; ck_sub_term(D, Body), compound(D), ck_fn_fault_item(D, L, W) ).
 ck_fn_fault_item(declaration(Ln, _, _, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
 ck_fn_fault_item(typedef(Ln, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
-ck_fn_fault_type(N, arr(_, E), W) :- !, ( compound(E), E = fn(_, _, _) -> catch(ir_type_text(E, A), _, fail), atom(A), W = fn_array(N, A) ; ck_fn_fault_type(N, E, W) ).
+ck_fn_fault_type(N, arr(_, E), W) :- !, ( compound(E), catch(ccl_resolve_type(E, fn(_, _, _)), _, fail) -> ( ir_unqual(E, U) -> true ; U = E ), catch(ir_type_aka(U, A), _, fail), atom(A), W = fn_array(N, A) ; ck_fn_fault_type(N, E, W) ).   % ... through a typedef of the function's type too (1.6.214)
 ck_fn_fault_type(N, ptr(_, X), W) :- !, ck_fn_fault_type(N, X, W).
 ck_fn_fault_type(_, fn(R, _, _), W) :- ck_ret_array(R, W).
 ck_ret_array(R, fn_ret_fn(A)) :- compound(R), catch(ccl_resolve_type(R, fn(_, _, _)), _, fail), !, catch(ir_type_aka(R, A), _, fail), atom(A).   % a function that returns a function (1.6.196)
@@ -407,8 +417,8 @@ ck_const_locals(Body, Cs) :- findall(N, ( ck_sub_term(D, Body), compound(D), D =
 %% lowering's alloca of `[3 x void]' met LLVM's parser --, and a block's `int z[];' with no initializer, `definition of variable
 %% with array type needs an explicit size or an initializer' -- `not lowered yet: expr(none)'; a file's `int z[];' is a
 %% tentative definition, which clang takes
-ck_void_fault_item(function(Ln, _, _, Name, Ps, _, Body), L, E) :- !, \+ ck_library_fn(Name), ( member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ), ck_void_arr(T, E), L = Ln ; ck_sub_term(D, Body), compound(D), D \= function(_, _, _, _, _, _, _), ck_void_fault_item(D, L, E) ), !.
-ck_void_fault_item(declaration(Ln, _, Ty, Vs), Ln, E) :- ( member(var(_, T, _), Vs), ck_void_arr(T, E) ; ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E) ), !.
+ck_void_fault_item(function(Ln, _, _, Name, Ps, _, Body), L, E) :- !, \+ ck_library_fn(Name), ( member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ), ck_void_arr(T, E), \+ catch(ccl_resolve_type(E, arr(none, _)), _, fail), L = Ln ; ck_sub_term(D, Body), compound(D), D \= function(_, _, _, _, _, _, _), ck_void_fault_item(D, L, E) ).   % each of the body's (1.6.214)
+ck_void_fault_item(declaration(Ln, _, Ty, Vs), Ln, E) :- ( once(( member(var(_, T, _), Vs), ck_void_arr(T, E) )) ; once(( ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E) )) ).
 ck_void_fault_item(typedef(Ln, Vs), Ln, E) :- member(var(_, T, _), Vs), ck_void_arr(T, E), !.
 ck_void_fault_item(declare(Ln, Ty), Ln, E) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E), !.
 ck_void_arr(arr(_, E), V) :- !, ( catch(ccl_resolve_type(E, base(_, [void])), _, fail) -> V = E ; catch(ccl_resolve_type(E, arr(none, _)), _, fail) -> V = E ; ck_void_arr(E, V) ).   % the element's type as written, `'V' (aka 'void')'
@@ -477,7 +487,7 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     ck_walk_body(Body1, St0, St1),
     (   St1 == dead -> ck_return_type_inferred(Name, Ret, L, Body1)
     ;   NR == yes -> ck_body_end_line(L, Body1, EL), nb_setval('$ck_line', EL), ck_display_name(Name, DN), ck_fail(noreturn_returns, DN, function_end(L))
-    ;   ( ck_cl_covers(Body1, Params) -> true ; catch(ir_cfg_ends(Body1), _, fail) -> true ; ck_return_type_warn(Name, Ret, L) ), nb_setval('$ck_ret_class', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_leave_end(Os), ck_complete_owners(Os, function_end), ck_leaks_all(St1r, function_end) ),
+    ;   ( ck_cl_covers(Body1, Params) -> true ; catch(ir_cfg_ends(Body1), _, fail) -> true ; ck_return_type_warn(Name, Ret, L) ), nb_setval('$ck_ret_class', other), nb_setval('$ck_ret_fields', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_leave_end(Os), ck_complete_owners(Os, function_end), ck_complete_ties(Os, function_end), ck_leaks_all(St1r, function_end) ),
     ck_released_done(Name),
     ccl_scope_pop.
 %% C'S NON-VOID FUNCTION WHOSE END A PATH REACHES (1.6.105; C17 6.9.1/12, undefined where the caller uses the value; clang's CFG
@@ -762,22 +772,37 @@ ck_is_borrowed_field(N) :- nb_getval('$ck_borrowed', Bs), memberchk(N, Bs).
 %% the entry, so it holds for any state of theirs, and where the parameter is not null (ck_lv_given/3): a null one is no struct. A function above another takes the other's
 %% facts, a recursion has none, and one that gives the parameter to another name has none either
 ck_leaves(Units) :- nb_setval('$ck_leave_ends', off),
-    findall(F, ( ck_unit_item(Units, function(_, Sto, _, F, Ps, _, B)), atom(F), B \== none, \+ ck_library_fn(F), \+ ccl_ctext_fn(F, Sto), ck_lv_param(Ps, _, _, _, _, _) ), Fs0), sort(Fs0, Fs1),
+    findall(F, ( ck_unit_item(Units, function(_, Sto, Ret0, F, Ps, _, B)), atom(F), B \== none, \+ ck_library_fn(F), \+ ccl_ctext_fn(F, Sto), ( ck_lv_param(Ps, _, _, _, _, _) -> true ; ck_lv_result(Ret0) -> true ; ck_lv_own_params(Ps, B, [_|_]) ) ), Fs0), sort(Fs0, Fs1),
     (   Fs1 == [] -> true
     ;   nb_getval('$ck_return_warns', Ws), ck_callees_first(Units, Fs1, Fs),
         forall(( member(F, Fs), once(ck_unit_item(Units, function(L, Sto, Ret, F, Ps, _, B))) ), ( ck_lv_note(L, Ret, F, Ps, B, in(Sto, Units)) -> true ; true )), nb_setval('$ck_entry_unset', []),
         nb_setval('$ck_return_warns', Ws), nb_setval('$ck_leave_ends', off) ), nb_setval('$ck_lv_names', []).
 ck_lv_param(Ps, I, P, Ks, Ref, T) :- nth1(I, Ps, param(T0, P)), atom(P), P \== anon, ck_ref_as_ptr(T0, T), ( T == T0 -> Ref = no ; Ref = yes ), \+ ck_own_type(T), catch(ck_pointee_fields(P, T, Ks), _, fail).
 ck_lv_note(L, Ret, F, Ps, B, In) :-
-    ck_param_names(Ps, PNs0), findall(N, ( member(N, PNs0) ; ck_sub_term(V, B), nonvar(V), V = var(N, _, _) ), LNs), nb_setval('$ck_lv_names', LNs), findall(q(I, P, Ks, Ref, Cs), ( ck_lv_param(Ps, I, P, Ks, Ref, T), findall(K, ( member(K, Ks), ck_lv_carries(T, P, K) ), Cs) ), Qs), findall(P, member(q(_, P, _, no, _), Qs), PNs), ck_lv_given(B, PNs, B1),
-    W = w(L, Ret, F, Ps, B1), ck_lv_tries(W, Qs, In, [], U, Es), findall(I, ( member(q(I, _, [K|_], _, _), Qs), memberchk(K, U) ), Is), ( U == [] -> true ; ccl_nm_put('$ck_inits', F, is(Is, U)) ),
-    findall(lv(I, Ss, Ns, Nd), ( member(q(I, P, Ks, Ref, Cs), Qs), findall(X, ck_lv_t(B, r, e(P, Ref), X), Xs0), sort(Xs0, Xs),
+    ck_param_names(Ps, PNs0), findall(N, ( member(N, PNs0) ; ck_sub_term(V, B), nonvar(V), V = var(N, _, _) ), LNs), nb_setval('$ck_lv_names', LNs), findall(q(I, P, Ks, Ref, Cs), ( ck_lv_param(Ps, I, P, Ks, Ref, T), findall(K, ( member(K, Ks), ck_lv_carries(T, P, K) ), Cs) ), Qs), findall(P, member(q(_, P, _, no, _), Qs), PNs), ck_lv_given(B, PNs, B1), ck_lv_uses(F, Ps, B, Qs, UXs),
+    W = w(L, Ret, F, Ps, B1), ck_lv_own_params(Ps, B, OQs), append(Qs, OQs, Qs1), ck_lv_tries(W, Qs1, In, [], U, Es), findall(I-S, ( member(q(I, P, _, own, _), OQs), member(X, U), ( X = z(K) -> S = z(S1) ; X = K, S = S1 ), atom_concat(P, S1, K), sub_atom(S1, 0, 2, _, '->') ), OIs), ( OIs == [] -> true ; ccl_nm_put('$ck_own_inits', F, OIs) ),
+    findall(I-S, ( member(q(I, P, _, Rf, _), Qs), Rf \== own, member(z(K), U), atom_concat(P, S, K), sub_atom(S, 0, 2, _, '->') ), ZIs), ( ZIs == [] -> true ; ccl_nm_put('$ck_null_inits', F, ZIs) ),
+    findall(I, ( member(q(I, _, [K|_], _, _), Qs), memberchk(K, U) ), Is), ( U == [] -> true ; ccl_nm_put('$ck_inits', F, is(Is, U)) ),
+    findall(lv(I, Ss, Ns, Nd), ( member(q(I, P, Ks, _, Cs), Qs), memberchk(P-Xs, UXs),
         findall(S, ( member(K, Ks), atom_concat(P, S, K), \+ ( member(X, Xs), ck_lv_reaches(X, K, S, Cs) ) ), Ss),
-        ( ( Es == [] ; memberchk(alias, Xs) ) -> Ns = [] ; findall(S, ( member(K, Ks), atom_concat(P, S, K), \+ memberchk(S, Ss), \+ ( member(E, Es), \+ memberchk(K-null, E) ) ), Ns) ),
+        ( ( Es == [] ; memberchk(alias, Xs) ; memberchk(walk, Xs) ) -> Ns = [] ; findall(S, ( member(K, Ks), atom_concat(P, S, K), \+ memberchk(S, Ss), \+ ( member(E, Es), \+ memberchk(K-null, E) ) ), Ns) ),
         ( memberchk(I, Is) -> Nd = [] ; ck_arr_param(F, P) -> findall(S, ( member(K, Ks), atom_concat(P, S, K) ), Nd) ; ck_lv_needs(W, U, Ks, 6, NKs), findall(S, ( member(K, NKs), atom_concat(P, S, K) ), Nd) ) ), Ls),
-    ( Ls == [] -> true ; ccl_nm_put('$ck_leaves', F, Ls) ),
+    ( Ls == [] -> true ; ccl_nm_put('$ck_leaves', F, Ls) ), findall(I-N, ( member(lv(I, Ss, _, _), Ls), member(q(I, P, Ks, _, _), Qs), member(K, Ks), atom_concat(P, S, K), \+ memberchk(S, Ss), atom_concat('->', N, S), ck_lv_fills(B, N) ), Gs), ( Gs == [] -> true ; ccl_nm_put('$ck_lv_fill', F, Gs) ),
+    ( ck_lv_result(Ret), Es \== [], findall(X, ( member(E1, Es), ( memberchk('$rf'-X0, E1) -> X = X0 ; X = other ) ), RFs), ck_lv_ret_nulls(RFs, RNs), RNs \== [] -> ccl_nm_put('$ck_ret_nulls', F, RNs) ; true ),
     ck_lv_roads(Qs, Es, Ls, RDs0), ( RDs0 == [], member(E0, Es), memberchk('$rc'-other, E0), \+ ck_is_pointer_type(Ret), ck_split_body(Ps, B1, B2), B2 \== B1, ck_lv_walk(w(L, Ret, F, Ps, B2), U, ends(Es2)) -> ck_lv_roads(Qs, Es2, Ls, RDs) ; RDs = RDs0 ), ( RDs == [] -> true ; ccl_nm_put('$ck_lv_roads', F, RDs) ),   % ... a result that a local keeps, each road to its own return (ck_split_body/3)
-    findall(I, ( member(q(I, P, _, Ref, _), Qs), \+ ( ck_lv_t(B, r, e(P, Ref), X), memberchk(X, [alias, all]) ) ), Os), ccl_nm_put('$ck_lv_one', F, Os).   % the parameters that name one object, no array (1.6.214, ck_one_element/2)
+    findall(I, ( member(q(I, P, _, _, _), Qs), memberchk(P-Xs, UXs), \+ ( member(X, Xs), memberchk(X, [alias, all, walk]) ) ), Os), ccl_nm_put('$ck_lv_one', F, Os).   % the parameters that name one object, no array (1.6.214, ck_one_element/2)
+%% ... and those that it gives a value, by the field's name: an assignment of what is no null, one of a whole record, an allocating function's address of it, or a call of a function
+%% that does so (ck_gv_called/5)
+ck_lv_fills(B, N) :- ck_hs_last(N, M), ck_sub_term(X, B), nonvar(X),
+    ( X = assign('=', L, R), nonvar(L), ( ( L = member(_, M) ; L = arrow(_, M) ) -> \+ ck_null(R) ; ( L = deref(_) ; L = index(_, _) ), \+ ( R = compound_lit(_, init(Is)), \+ ( member(item(_, V), Is), \+ ck_null(V) ) ) )
+    ; X = addr(L), nonvar(L), ( L = member(_, M) ; L = arrow(_, M) ) ; X = call(id(G), _), atom(G), ccl_nm_get('$ck_lv_fill', G, Gs), member(_-N, Gs) ), !.
+%% ... AND THE OWN FIELDS THAT ITS RESULT HOLDS NULL (1.6.214; C17 7.22.3.2): `own struct ent *e = ent_new(k, v); e->next = move(l->head);' over a function that gives a calloc its key and its value was
+%% `owner overwritten while live: 'e->next'', each field of a call's new memory live. A field is null there where it is so at each return that gives an object (a null
+%% result has none), a record given by value too
+ck_lv_result(Ret) :- ( ck_own_type(Ret), ck_pointee_fields('$r', Ret, _) -> true ; catch(ccl_resolve_type(Ret, base(_, [struct(_, _)])), _, fail), ccl_members_of(Ret, Ms), ck_member_fields(Ms, '$r', '.', [_|_]) ), !.
+ck_lv_ret_nulls(RFs, Ns) :- \+ memberchk(other, RFs), findall(L, member(ns(L), RFs), [L1|Ls]), findall(N, ( member(N, L1), \+ ( member(L, Ls), \+ memberchk(N, L) ) ), Ns).
+ck_ret_fields_note(E0, St) :- ( nb_current('$ck_leave_ends', Es), is_list(Es) -> ck_strip_casts(E0, E1), ck_strip_move(E1, E), ( ck_null(E) -> X = null ; E = id(N), atom(N), ck_own_under(St, N, [_|_]) -> ck_under_states(St, N, Ps), findall(Sx, ( member(K-null, Ps), atom_concat(N, Sx, K) ), Ns), X = ns(Ns) ; X = other ), nb_setval('$ck_ret_fields', X) ; true ).
+ck_ret_nulls(R, Key, St0, St) :- ( ck_strip_casts(R, call(id(F), _)), atom(F), ccl_nm_get('$ck_ret_nulls', F, Ns) -> findall(K, ( member(Sx, Ns), atom_concat(Key, Sx, K), ck_state(St0, K, live) ), Ks), ck_set_all(St0, Ks, null, St) ; St = St0 ).
 %% ... AND WITH WHICH RESULTS A FIELD HOLDS MEMORY (1.6.214): `if (!m->tab) return 0; ... return 1;' and `return m->tab != NULL;' say that a zero comes with a null field, so
 %% `if (!init(&m)) return 1;' leaves nothing on that road, where it was `owner leaked: 'm.tab'': rd(I, S, Ls), Ls the classes of the ends that a value may come with (ck_ret_class/2,
 %% ck_out_result_of/3)
@@ -799,9 +824,21 @@ ck_scope_back(D) :- nb_getval('$ccl_scope', S), length(S, N), ( N > D -> ccl_sco
 %% units may call, by its name or through a pointer, is one where the store is of the whole struct alone, since their calls are not seen
 ck_lv_tries(W, Qs, In, U0, U, Es) :- ck_lv_walk(W, U0, R),
     (   R = ends(Es) -> U = U0
-    ;   R = err(error(ownership(owner_overwritten, K, Fm), _)), member(q(_, _, Ks, _, _), Qs), memberchk(K, Ks), \+ memberchk(K, U0), W = w(_, _, F, _, _), ( ck_lv_whole_form(Fm) -> true ; ck_lv_inner(F, In) )
-    ->  append(Ks, U0, U1), ck_lv_tries(W, Qs, In, U1, U2, Es2), ( Es2 == [] -> U = [], Es = [] ; U = U2, Es = Es2 )
+    ;   R = err(error(ownership(owner_overwritten, K, Fm), _)), member(q(_, _, Ks, Rf, _), Qs), memberchk(K, Ks), \+ memberchk(K, U0), \+ memberchk(z(K), U0), W = w(_, _, F, _, _), ( ck_lv_whole_form(Fm) -> true ; ck_lv_inner(F, In) )
+    ->  ( Rf == own -> Ks1 = [K] ; Ks1 = Ks ), append(Ks1, U0, U1), ck_lv_tries(W, Qs, In, U1, U2, Es2),
+        ( Es2 \== [] -> U = U2, Es = Es2 ; findall(z(X), member(X, Ks1), Zs), append(Zs, U0, U3), ck_lv_tries(W, Qs, In, U3, U4, Es4), ( Es4 == [] -> U = [], Es = [] ; U = U4, Es = Es4 ) )
     ;   U = [], Es = [] ).
+%% ... AND A NODE THAT AN OWN PARAMETER TAKES IS HANDED WITH THE FIELD THAT THE FUNCTION WRITES FIRST NULL (1.6.214): `static void push(struct list *l, own struct node *n) { n->next =
+%% move(l->head); l->head = move(n); }' was `owner overwritten while live: 'n->next'', where C has no other way to link a node. Such a field has no value at the entry of a
+%% function that this unit alone calls, '$ck_own_inits' I-Suffix, and each call hands a node whose field holds nothing (ck_own_init/5): `owner overwritten while live' there else
+ck_lv_own_params(Ps, B, OQs) :- findall(q(I, P, Ks, own, []), ( nth1(I, Ps, param(T, P)), atom(P), P \== anon, ck_own_type(T), ck_is_pointer_type(T), catch(ck_pointee_fields(P, T, Ks), _, fail), once(( ck_sub_term(X, B), nonvar(X), X = assign('=', L, _), ck_path(L, K), memberchk(K, Ks) )) ), OQs).
+ck_own_init(Callee, I, A0, St0, St) :- ( Callee = id(F), atom(F), ccl_nm_get('$ck_own_inits', F, L), findall(S, member(I-S, L), Ss), Ss \== [], ck_strip_move(A0, A), \+ ck_null(A) -> ck_own_init_(Ss, F, I, A, St0, St) ; St = St0 ).
+ck_own_init_([], _, _, _, St, St).
+ck_own_init_([S1|Ss], F, I, A, St0, St) :- ( S1 = z(S) -> Md = null ; S = S1, Md = unset ),
+    (   ck_owner_path(St0, A, K) -> atom_concat(K, S, Y), ( ck_state(St0, Y, S0) -> true ; S0 = live ), ( memberchk(S0, [live, partial]), \+ ck_state(St0, K, null) -> ck_fail(owner_overwritten, Y, call(F)) ; Md == unset, memberchk(S0, [unset, moved]) -> ck_set(St0, Y, null, St1) ; St1 = St0 )
+    ;   ck_strip_casts(A, call(id(G), _)), ( ck_allocator(G), ( Md == unset -> true ; memberchk(G, [calloc, '__builtin_calloc']) ) -> true ; ccl_nm_get('$ck_ret_nulls', G, Ns), memberchk(S, Ns) ) -> St1 = St0
+    ;   ck_arg_words(A, id(F), I, N), ck_fail(owner_overwritten, N, call(F)) ),
+    ck_own_init_(Ss, F, I, A, St1, St).
 ck_lv_whole_form(call(id(memset), _)).
 ck_lv_whole_form(assign(_, L, _)) :- nonvar(L), ( L = deref(_) ; L = index(_, _) ).
 ck_lv_inner(F, in(static, Units)) :- \+ ( member(unit(Is), Units), ck_lv_valued(Is, F) ).
@@ -809,7 +846,7 @@ ck_lv_valued(T, F) :- compound(T), ( T = id(G) -> G == F ; T = call(id(G), As), 
 %% the fields that the function reads or frees before it gives them a value: a caller's that holds none is `owner used before it was given anything' (1.6.214)
 ck_lv_needs(_, _, _, 0, []) :- !.
 ck_lv_needs(W, U, Ks, N, Ns) :- append(Ks, U, U1), ck_lv_walk(W, U1, R), ( R = err(error(ownership(owner_unset, K, _), _)), memberchk(K, Ks) -> ck_delete_all(Ks, K, Ks1), N1 is N - 1, ( Ks1 == [] -> Ns = [K] ; ck_lv_needs(W, U, Ks1, N1, Ns1), Ns = [K|Ns1] ) ; Ns = [] ).
-ck_entry_unset(Name, Os0, Os) :- ( nb_getval('$ck_entry_unset', [none|U]) -> true ; ccl_nm_get('$ck_inits', Name, is(_, U)) -> true ; U = [] ), ( U == [] -> Os = Os0 ; findall(K-S, ( member(K-S0, Os0), ( S0 == live, memberchk(K, U) -> S = unset ; S = S0 ) ), Os) ).
+ck_entry_unset(Name, Os0, Os) :- ( nb_getval('$ck_entry_unset', [none|U]) -> true ; ccl_nm_get('$ck_inits', Name, is(_, U)) -> true ; U = [] ), ( U == [] -> Os = Os0 ; findall(K-S, ( member(K-S0, Os0), ( S0 == live, memberchk(K, U) -> S = unset ; S0 == live, memberchk(z(K), U) -> S = null ; S = S0 ) ), Os) ).
 %% the body where the parameters Ps are not null: `if (!s) return;' is no road of it, `s && s->a' is `s->a'
 ck_lv_given(T, _, T) :- \+ compound(T), !.
 ck_lv_given(if(L, C0, A0, B0), Ps, S) :- !, ck_lv_test(C0, Ps, C), ck_lv_given(A0, Ps, A), ck_lv_given(B0, Ps, B), ( C == int(1) -> S = A ; C == int(0) -> ( B == none -> S = block([]) ; S = B ) ; S = if(L, C, A, B) ).
@@ -826,6 +863,7 @@ ck_lv_test(E0, Ps, E) :- ck_lv_given(E0, Ps, E).
 ck_lv_reaches(all, _, _, _).
 ck_lv_reaches(alias, _, _, _).
 ck_lv_reaches(but(Ss), _, S, _) :- \+ memberchk(S, Ss).
+ck_lv_reaches(deep, K, _, Cs) :- memberchk(K, Cs).   % ... and by the pointer that a function gives for the object, `struct rec *r = at(a, 0); free(r->name);' (ck_lv_hands_out/1)
 ck_lv_reaches(in(K), K, _, Cs) :- memberchk(K, Cs).   % a field read whose pointee holds pointers: what they name may be freed through it, `free(s->n->t)', and the caller's borrow of it ends
 ck_lv_reaches(K0, K, _, _) :- atom(K0), ( K0 == K -> true ; atom_concat(K0, '.', K1), sub_atom(K, 0, _, _, K1) ).
 %% the field of that key points to memory that holds pointers
@@ -836,39 +874,98 @@ ck_lv_field([N|Ns], T0, T) :- catch(ccl_members_of(T0, Ms), _, fail), memberchk(
 %% of a function that leaves Ss alone, `all' any field, `alias'. The context is `w' where a place is written or its address is taken, `n' where a value is
 %% tested alone, `r' any other. A field that is moved away or freed is given a value before the end, or the function is refused, so that store is the one that counts
 ck_lv_t(T, _, _, _) :- \+ compound(T), !, fail.
+ck_lv_t(T, C, E, X) :- C \== n, ck_lv_number(T), !, ck_lv_t(T, n, E, X).   % a number that is read or written is no own field and no pointer's
 ck_lv_t(T, C, e(P, Ref), X) :- ck_lv_chain(T, P, Ref, K), !, ( C == w -> X = K ; C == r, X = in(K) ).
 ck_lv_t(id(N), C, e(P, _), alias) :- !, N == P, C \== n.
 ck_lv_t(T, _, _, _) :- functor(T, F, _), memberchk(F, [int, str, sizeof, sizeof_type, alignof_type, alignof_expr, typeof, offsetof, float]), !, fail.
 ck_lv_t(deref(id(N)), C, e(P, _), all) :- N == P, !, C == w.
 ck_lv_t(index(id(N), I), C, e(P, _), all) :- N == P, I == int(0), !, C == w.
-ck_lv_t(index(A, I), C, E, X) :- !, ( E = e(P, Ref), ck_lv_chain(A, P, Ref, K), ck_is_array_key(K), ck_lv_t(A, C, E, X) ; ck_lv_t(A, r, E, X) ; ck_lv_t(I, r, E, X) ).
+ck_lv_t(T, C, E, X) :- ck_lv_elem(T, E, T1, I), !, ( X = walk ; ck_lv_t(T1, C, E, X) ; ck_lv_t(I, n, E, X) ).   % ... an element's place is the object's own, `p[i].a', `(p + i)->a', `p++->a'
+ck_lv_t(index(A, I), C, E, X) :- !, ( E = e(P, Ref), ck_lv_chain(A, P, Ref, K), ck_is_array_key(K), ck_lv_t(A, C, E, X) ; ck_lv_through(C, C1), ck_lv_t(A, C1, E, X) ; ck_lv_t(I, r, E, X) ).
+ck_lv_t(arrow(A, _), C, E, X) :- ck_lv_through(C, t), !, ck_lv_t(A, t, E, X).
+ck_lv_t(deref(A), C, E, X) :- ck_lv_through(C, t), !, ck_lv_t(A, t, E, X).
+ck_lv_t(addr(A), C, E, X) :- ck_lv_through(C, t), A \= id(_), E = e(P, Ref), \+ ck_lv_chain(A, P, Ref, _), !, ( nonvar(A), A = index(Y, I) -> ck_lv_t(bin('+', Y, I), C, E, X) ; ck_lv_t(A, t, E, X) ).   % ... an own field's own address goes on, `return &o->i;'
+ck_lv_t(return(_, A), _, E, X) :- !, ck_lv_t(A, t, E, X).
 ck_lv_t(member(A, _), C, E, X) :- !, ck_lv_t(A, C, E, X).
+ck_lv_t(move(A), _, E, X) :- !, ck_lv_t(A, w, E, X).
 ck_lv_t(cast(_, A), C, E, X) :- !, ck_lv_t(A, C, E, X).
 ck_lv_t(cond(A, B, D), C, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, C, E, X) ; ck_lv_t(D, C, E, X) ).
 ck_lv_t(comma(A, B), C, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, C, E, X) ).
 ck_lv_t(not(A), _, E, X) :- !, ck_lv_t(A, n, E, X).
-ck_lv_t(bin(Op, A, B), _, E, X) :- !, ( memberchk(Op, ['==', '!=', '&&', '||']) -> C = n ; C = r ), ( ck_lv_t(A, C, E, X) ; ck_lv_t(B, C, E, X) ).
+ck_lv_t(bin(Op, A, B), C0, E, X) :- !, ( ( C0 == n ; memberchk(Op, ['==', '!=', '&&', '||']) ) -> C = n ; ck_lv_through(C0, C) ), ( ck_lv_t(A, C, E, X) ; ck_lv_t(B, C, E, X) ).
 ck_lv_t(expr(_, A), _, E, X) :- !, ck_lv_t(A, n, E, X).
 ck_lv_t(if(_, A, B, D), _, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, r, E, X) ; ck_lv_t(D, r, E, X) ).
 ck_lv_t(while(_, A, B), _, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, r, E, X) ).
 ck_lv_t(do(_, B, A), _, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, r, E, X) ).
 ck_lv_t(for(_, I, A, S, B), _, E, X) :- !, ( ck_lv_t(I, n, E, X) ; ck_lv_t(A, n, E, X) ; ck_lv_t(S, n, E, X) ; ck_lv_t(B, r, E, X) ).
-ck_lv_t(assign(_, L, R), _, E, X) :- !, ( ck_lv_t(L, w, E, X) ; ck_lv_t(R, r, E, X) ).
-ck_lv_t(var(_, T, I), _, E, X) :- !, ( ( T = ref(_, _) ; T = rref(_, _) ) -> C = w ; C = r ), ck_lv_t(I, C, E, X).
-ck_lv_t(call(F, As), _, E, X) :- !, ( ck_lv_t(F, r, E, X) ; nth1(I, As, A), ck_lv_arg(F, I, A, E, X) ).
+ck_lv_t(assign(_, L, R), _, E, X) :- E = e(P, no), L == id(P), !, ( X = walk ; ck_lv_walked(R, E) -> ck_lv_t(R, n, E, X) ; ck_lv_taken(R, E, X) ).   % `p += 2', `p = p->next': another element
+ck_lv_t(assign('=', id(Q), R), _, E, X) :- ck_lv_walked(R, E), nb_getval('$ck_lv_body', B), \+ \+ ck_sub_term(var(Q, _, _), B), !, ( ck_lv_t(R, n, E, X) ; ck_lv_by(Q, no, E, X) ).   % ... under another name, `q = p + i' (ck_lv_by/4)
+ck_lv_t(assign(_, L, R), _, E, X) :- !, ( ( ck_lv_named(L, E) -> X = all ; ck_lv_t(L, w, E, X) ) ; ck_lv_taken(R, E, X) ).
+ck_lv_t(var(Q, T, R), _, E, X) :- atom(Q), nonvar(T), ( T = ptr(_, _) -> A = R, Ref = no ; T = ref(_, _), nonvar(R), Ref = yes, ( R = index(A0, I) -> A = bin('+', A0, I) ; R = deref(A) ) ), ck_lv_walked(A, E), !, ( X = walk ; ck_lv_t(A, n, E, X) ; ck_lv_by(Q, Ref, E, X) ).
+ck_lv_t(T, C, E, X) :- C == n, T =.. [F, A], memberchk(F, [postinc, preinc, postdec, predec]), E = e(P, no), A == id(P), !, X = walk.
+ck_lv_t(var(_, T, I), _, E, X) :- nonvar(I), I = call(_, _), catch(ccl_resolve_type(T, ptr(_, PT)), _, fail), ck_const_type(PT), !, ck_lv_t(I, n, E, X).   % what a call gives of the object, kept by a pointer to const, frees nothing
+ck_lv_t(var(_, T, I), _, E, X) :- !, ( ( T = ref(_, _) ; T = rref(_, _) ) -> ck_lv_t(I, w, E, X) ; nonvar(I), I \= move(_), catch(( ccl_resolve_type(T, T1), ccl_is_arith(T1) ), _, fail) -> ck_lv_t(I, t, E, X) ; ck_lv_taken(I, E, X) ).
+ck_lv_t(call(F, As), C, E, X) :- !, ( ck_lv_t(F, r, E, X) ; nth1(I, As, A), ck_lv_arg(F, I, A, E, X) ; C == r, E = e(P, _), \+ \+ ck_sub_term(id(P), As), ck_lv_hands_out(F), X = deep ).
 ck_lv_t(T, _, E, X) :- T =.. [F|As], ( F == addr -> C = w ; C = r ), member(A, As), ck_lv_t(A, C, E, X).
+%% A POINTER THAT WALKS OVER THE ELEMENTS (1.6.214): `for (rec *q = p; q != p + n; q++) c += q->k;', `for (int i = 0; i < n; i++) c += p[i].k;' and `while (p != e) c += p++->k;' took the
+%% parameter for one that gives it another name, so a caller's calloc'ed record whose own field is null was `owner leaked' after a call that counts, and its borrows ended. What
+%% a local does that is made of the parameter's value or of a step from it is asked as the parameter's own uses are, by the parameter's keys; and one that walks names no
+%% single object, `walk': its null fields at the ends are not all the elements' (ck_lv_note/6)
+ck_lv_uses(F, Ps, B, Qs, UXs) :- ccl_scope_push, ( catch(ccl_declare_params(Ps), _, fail) -> true ; true ),
+    findall(N-T, ( ck_sub_term(V, B), nonvar(V), V = var(N, T, _), atom(N) ), Vs0), sort(Vs0, Vs), forall(member(N-T, Vs), ( ( member(N-T1, Vs) ; member(param(T1, N), Ps) ), T1 \== T -> ccl_declare(N, unknown) ; ccl_declare(N, T) )), nb_setval('$ck_lv_body', B), nb_setval('$ck_lv_bys', []),
+    findall(P-Xs, ( member(q(I, P, _, Ref, _), Qs), nb_setval('$ck_lv_self', F-I), findall(X, ck_lv_t(B, r, e(P, Ref), X), Xs0), sort(Xs0, Xs1), ck_lv_kids(Xs1, Xs) ), UXs), ccl_scope_pop.
+ck_lv_elem(T, E, T1, I) :- ( T = member(A, F) -> nonvar(A), ck_lv_elem(A, E, A1, I), T1 = member(A1, F) ; T = index(A, J), ck_lv_walked(A, E), \+ J == int(0) -> E = e(P, _), T1 = deref(id(P)), I = bin('+', A, J)
+    ; ( T = index(A, _) ; T = deref(A) ), ck_lv_walked(A, E), E = e(P, _), A \== id(P) -> T1 = deref(id(P)), I = A ; T = arrow(A, F), ck_lv_walked(A, E), E = e(P, _), A \== id(P) -> T1 = arrow(id(P), F), I = A ).
+ck_lv_walked(A0, e(P, no)) :- ck_strip_casts(A0, A), nonvar(A), ( A == id(P) -> true ; A = bin(Op, B, _), memberchk(Op, ['+', '-']) -> ck_lv_walked(B, e(P, no)) ; A = addr(index(B, _)) -> ck_lv_walked(B, e(P, no)) ; A =.. [F, B], memberchk(F, [postinc, preinc, postdec, predec]) -> B == id(P) ).
+ck_lv_by(Q, Ref, e(P, _), X) :- nb_getval('$ck_lv_body', B), nb_getval('$ck_lv_bys', Ns), ( ( memberchk(Q, Ns) ; Ns = [_, _|_] ) -> X = alias ; nb_setval('$ck_lv_bys', [Q|Ns]), findall(Y, ck_lv_t(B, r, e(Q, Ref), Y), Ys0), nb_setval('$ck_lv_bys', Ns), sort(Ys0, Ys), member(Y, Ys), ck_lv_renamed(Y, Q, P, X) ).
+ck_lv_renamed(X0, Q, P, X) :- compound(X0), X0 =.. [F, K0], memberchk(F, [in, kid]), !, atom_concat(Q, S, K0), atom_concat(P, S, K), X =.. [F, K].
+ck_lv_renamed(K0, Q, P, K) :- atom(K0), \+ memberchk(K0, [alias, all, walk, deep]), !, atom_concat(Q, S, K0), atom_concat(P, S, K).
+ck_lv_renamed(X, _, _, X).
+ck_lv_number(T) :- nonvar(T), functor(T, F, _), memberchk(F, [member, arrow, index, deref, id, bin]), \+ ( ck_sub_term(Y, T), nonvar(Y), Y = cast(_, _) ), catch(ccl_type_of(T, Ty), _, fail), Ty \== unknown, catch(ccl_resolve_type(Ty, Ty1), _, fail), ccl_is_arith(Ty1).
+%% ... C++: the object of a reference parameter by its name, `v = S{};' as `*v = S{};' and `t = move(v);' as `t = move(*v);' (1.6.214): the name was taken for another holder of the
+%% object, so a caller's record that the function left with null fields was `owner leaked' or `owner overwritten while live' after the call
+ck_lv_named(E, e(P, yes)) :- E == id(P).
+ck_lv_taken(R, E, _) :- nonvar(R), R = move(V), ck_lv_named(V, E), !, fail.
+ck_lv_taken(R, E, X) :- ck_lv_t(R, r, E, X).
+%% ... a value that is returned, computed with, compared or read by a function that takes it as const goes to nobody that could free what it points to (1.6.214): context `t',
+%% through an element, a star and an arrow. `T *end() { return v + n; }' over records that hold a pointer ended the caller's borrow of v, so `for (T *p = a.begin(); p != a.end();
+%% ++p)' and a range-based for over the program's own container were `use of a borrow after a call that may replace its owner'
+ck_lv_through(C, C1) :- ( memberchk(C, [n, t]) -> C1 = t ; C1 = r ).
+%% ... but where the function that gets it keeps what a call gives of it, a pointer to what holds pointers that is not const
+ck_lv_hands_out(F) :- nonvar(F), F = id(G), atom(G), catch(ccl_declared(G, T0), _, fail), catch(ccl_resolve_type(T0, fn(R, _, _)), _, fail), !, ( R = ref(_, PT) -> true ; catch(ccl_resolve_type(R, ptr(_, PT)), _, fail) ), \+ ck_const_type(PT), ck_carries_type(PT).
+ck_lv_hands_out(_).
 %% a chain of members from the parameter, by its key in the function's own walk; a C++ reference's is written with a dot
 ck_lv_chain(arrow(E, F), P, no, K) :- E == id(P), atom(F), !, atomic_list_concat([P, '->', F], K).
 ck_lv_chain(member(E, F), P, Ref, K) :- nonvar(E), atom(F), ( ( Ref == yes -> E == id(P) ; E == deref(id(P)) -> true ; E == index(id(P), int(0)) ) -> atomic_list_concat([P, '->', F], K) ; ck_lv_chain(E, P, Ref, K0), atomic_list_concat([K0, '.', F], K) ).
 %% an argument: the parameter itself, by the callee's own facts; a field's address for a pointee that is const; a field for a C++ reference; any other is a value
+ck_lv_arg(F, I, A, E, X) :- catch(ck_consumes(F, I), _, fail), !, ck_lv_t(A, w, E, X).   % what is freed or taken is no value: `free(p[i].name)' leaves the element's slot null (ck_hs_give/5)
+ck_lv_arg(id(G), I, A0, E, X) :- nb_getval('$ck_lv_self', G-I), E = e(P, Ref), \+ ( nb_getval('$ck_lv_names', Ns), memberchk(G, Ns) ), ck_strip_casts(A0, A), ck_lv_again(A, P, Ref, X0), !, X0 \== none, X = X0.
 ck_lv_arg(F, I, A0, e(P, Ref), X) :- ck_strip_casts(A0, A), ( A == id(P) -> true ; Ref == yes, A == addr(id(P)) ), !,
     ( ck_lv_known(F), ck_param_const_pointee(F, I) -> fail ; ck_lv_known(F), F = id(G), ccl_nm_get('$ck_leaves', G, Ls), memberchk(lv(I, Ss, _, _), Ls), Ss \== [] -> X = but(Ss) ; X = all ).
+ck_lv_arg(F, I, A, E, X) :- E = e(P, _), ( ck_lv_walked(A, E) -> B = A ; ck_lv_elem(A, E, deref(_), B), ck_lv_known(F), ck_callee_params(F, Ps), ccl_nth(I, Ps, param(ref(_, _), _)) ), !, ( X = walk ; ck_lv_arg(F, I, id(P), E, X) ; ck_lv_t(B, n, E, X) ).   % ... an element, `clear(p + i)', `clear(p[i])'
 ck_lv_arg(F, I, A0, e(P, Ref), _) :- ck_strip_casts(A0, A), nonvar(A), A = addr(B), ck_lv_chain(B, P, Ref, _), ck_lv_known(F), ck_param_const_pointee(F, I), !, fail.
+ck_lv_arg(F, I, A, E, X) :- ck_lv_known(F), ( ck_param_const_pointee(F, I) -> true ; ck_callee_params(F, Ps), ccl_nth(I, Ps, param(PT, _)) -> catch(( ccl_resolve_type(PT, PT1), ccl_is_arith(PT1) ), _, fail) ; F = id(G), ck_c_library_name(G) ), !, ck_lv_t(A, n, E, X).   % ... of a function that frees nothing through it: a pointer to const, a number, printf's
 ck_lv_arg(F, I, A, E, X) :- ( ccl_lang(cpp), ( \+ ck_lv_known(F) -> true ; ck_callee_params(F, Ps), ccl_nth(I, Ps, param(PT, _)), ( PT = ref(_, _) ; PT = rref(_, _) ) ) -> C = w ; C = r ), ck_lv_t(A, C, E, X).
+%% ... THE FUNCTION ITSELF (1.6.214): `value(s, i, j, depth + 1)' and `size(t->left)' in a function that only reads were calls of who knows what, since a recursion has no facts of its own
+%% yet. What the inner call does to the object is what this one does; and a part of it that is handed so, `kid(K)', is changed where the function changes any (ck_lv_kids/2)
+ck_lv_again(A, P, Ref, none) :- ( A == id(P) ; Ref == yes, A == addr(id(P)) ), !.
+ck_lv_again(A, P, Ref, kid(K)) :- ck_lv_chain(A, P, Ref, K).
+ck_lv_kids(Xs0, Xs) :- ( member(X, Xs0), X \= kid(_), X \== walk -> findall(Y, ( member(Y0, Xs0), ( Y0 = kid(K) -> Y = in(K) ; Y = Y0 ) ), Ys), sort(Ys, Xs) ; findall(Y, ( member(Y, Xs0), Y \= kid(_) ), Xs) ).
 %% a function by its name, which no parameter and no local of the body has taken
 ck_lv_known(F) :- nonvar(F), F = id(G), atom(G), nb_getval('$ck_lv_names', Ns), \+ memberchk(G, Ns), catch(ccl_declared(G, T), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail).
 %% the ends of the walk that is asked: what each finds in the parameters' own fields
-ck_leave_end(Os) :- ( nb_current('$ck_leave_ends', Es), is_list(Es) -> nb_getval('$ck_borrowed', Bs), findall(K-S, ( member(K-S, Os), atom(K), memberchk(K, Bs) ), E), ( nb_current('$ck_ret_class', RC) -> true ; RC = other ), nb_setval('$ck_leave_ends', [['$rc'-RC|E]|Es]) ; true ).   % ... with the class of the result (ck_lv_roads/4)
+ck_leave_end(Os) :- ( nb_current('$ck_leave_ends', Es), is_list(Es) -> nb_getval('$ck_borrowed', Bs), findall(K-S, ( member(K-S, Os), atom(K), memberchk(K, Bs) ), E), ( nb_current('$ck_ret_class', RC) -> true ; RC = other ), ( nb_current('$ck_ret_fields', RF) -> true ; RF = other ), nb_setval('$ck_leave_ends', [['$rc'-RC, '$rf'-RF|E]|Es]) ; true ).   % ... with the class of the result (ck_lv_roads/4)
+%% ... AND A MEMBER THAT IS TIED TO AN OWN FIELD OF THE STRUCT NAMES MEMORY OF THAT FIELD WHERE THE STRUCT LEAVES THE FUNCTION'S SIGHT (1.6.214): `struct buf { own char *d; char *e tie d; };
+%% void grow(struct buf *b) { free(b->d); b->d = malloc(8); }' left b->e in the freed block with no word, and the next function that was handed the struct read it, in every version. At
+%% the function's end it is `not whole', where the field that it is tied to holds memory; so a call that replaces the field gives the member a borrow of the new one, which the caller
+%% may read, and a struct whose member dangles is neither handed on nor given away by value
+ck_complete_ties(Os, Form) :- nb_getval('$ck_ties', Ts), nb_getval('$ck_borrowed', Bs), ( member(K-R, Ts), memberchk(R, Bs), memberchk(K-dangling(_), Os), memberchk(R-live, Os) -> ck_fail(borrow_incomplete, K, Form) ; true ).
+ck_ties_of(Fs, St, K, R) :- nb_getval('$ck_ties', Ts), member(K-R, Ts), memberchk(R, Fs), ck_state(St, K, dangling(_)), ck_state(St, R, live).
+ck_ties_whole(Fs, St) :- ( ck_ties_of(Fs, St, K, R) -> ck_fail_dangling(K, R) ; true ).
+ck_ties_kept(Fs, St0, St) :- findall(K-R, ck_ties_of(Fs, St0, K, R), KRs), ck_ties_kept_(KRs, St0, St).
+ck_ties_kept_([], St, St).
+ck_ties_kept_([K-R|KRs], St0, St) :- ck_set(St0, K, borrow(R), St1), ck_ties_kept_(KRs, St1, St).
+ck_ties_arg(A0, Callee, I, St) :- ( nb_getval('$ck_ties', [_|_]), ck_by_address(A0, Callee, I, A), ck_replaced_base(A, St, K) -> ck_own_under(St, K, Fs), ck_ties_whole(Fs, St) ; true ).
 ck_complete_owners([], _).
 ck_complete_owners([N-S|Os], Form) :-
     ( S = un(freed, UM) -> atom_concat(U, '.$un', N), ck_key_root(N, UR), ( ck_is_param(UR) -> atomic_list_concat([U, '.', UM], UN), ck_fail(borrow_incomplete, UN, Form) ; true ) ; true ),   % (1.6.214)
@@ -1016,6 +1113,11 @@ ck_states([K|Ks], S, [K-S|Ps]) :- ck_states(Ks, S, Ps).
 ck_field_states([], _, []).
 ck_field_states([K|Ks], Mode, [K-S|Ps]) :- ck_field_state(K, Mode, S), ck_field_states(Ks, Mode, Ps).
 ck_field_state(K, Mode, S) :- ( ck_is_array_key(K) -> S = array ; Mode = made(Ns), sub_atom(K, _, 2, A, '->'), sub_atom(K, _, A, 0, N), memberchk(N, Ns) -> S = null ; Mode == garbage -> S = unset ; Mode == zeroed -> S = null ; S = live ).
+%% ... a block that realloc grew out of a place that the state has no key of, `realloc(r->c, n)' over `struct row *r = &t->r[i]', holds what the old one's records did (1.6.214;
+%% C17 7.22.3.5/3), which its new owner takes with it: they were garbage, and `r->c = move(c);' was `owner used before it was given anything: 'c->t''
+ck_alloc_mode_at(E0, St, complete) :- ck_strip_casts(E0, call(id(realloc), [A0|_])), ck_strip_casts(A0, A1), ck_strip_move(A1, A), ck_hs_place(A, St, _), !.
+ck_alloc_mode_at(E0, St, zeroed) :- ck_strip_casts(E0, call(id(realloc), [A0|_])), ck_strip_casts(A0, A1), ck_strip_move(A1, A), ( A = member(_, _) ; A = arrow(_, _) ), ck_path(A, K), ck_state(St, K, null), !.   % ... and a member's buffer that is null in the loop's first pass grows as it does in the next one
+ck_alloc_mode_at(E, _, M) :- ck_alloc_mode(E, M).
 ck_alloc_mode(call(id(F), _), garbage) :- memberchk(F, [malloc, realloc]), !.
 ck_alloc_mode(call(id(calloc), _), zeroed) :- !.
 ck_alloc_mode(cast(_, E), M) :- !, ck_alloc_mode(E, M).                              % C++'s new T is (T *) malloc(sizeof(T))
@@ -1026,9 +1128,13 @@ ck_alloc_mode(stmt_expr(block(Is)), made(Ns)) :- nb_current('$ck_ctor_nulls', L)
 %% ... a new-expression with no constructor to call (1.6.214; [expr.new]/19): `new S', `new S()' and `new S{}' are the allocation's bytes, and `new S{nullptr, 2}' has a null
 %% where the list gives one or gives nothing. Each was complete, its fields live: `own S *h = new S{}; h->a = strdup("x");' was `owner overwritten while live'
 ck_alloc_mode(stmt_expr(block([declaration(_, _, _, [var(P, _, A)])|Is])), M) :- atom(P), sub_atom(P, 0, _, _, '$new'), nonvar(A), A = alloc(_, _, _), append(Mid0, [expr(_, id(P))], Is), findall(I, ( member(I, Mid0), I \= eh_cleanup(_, _) ), Mid),
-    ( Mid == [] -> ck_alloc_mode(A, M) ; Mid = [expr(_, assign('=', deref(id(P)), compound_lit(T, init(Its))))], \+ ( member(I, Its), I \= item([], _) ), catch(ccl_members_of(T, Ms), _, fail),
-      findall(N, ( nth1(K, Ms, member(_, N, _)), ( nth1(K, Its, item(_, V)) -> ck_null(V) ; true ) ), Ns), M = made(Ns) ), !.
+    ( Mid == [] -> ck_alloc_mode(A, M) ; ( Mid = [if(_, id(P), block(Ys), none)] -> findall(Y, ( member(Y, Ys), Y \= eh_cleanup(_, _) ), Mid1) ; Mid1 = Mid ), ck_new_nulls(Mid1, P, Ns), M = made(Ns) ), !.
 ck_alloc_mode(_, complete).
+%% the members that such a list leaves null: by their places; and where each is given its value alone, as the list of an aggregate whose members have initializers of their own is
+%% made ([dcl.init.aggr]/5.1): `struct expr { int k; own expr *l = nullptr; };' and `e = new expr{k}; e->l = move(l);' was `owner overwritten while live'
+ck_new_nulls([expr(_, assign('=', deref(id(P0)), compound_lit(T, init(Its))))], P, Ns) :- P0 == P, !, \+ ( member(I, Its), I \= item([], _) ), catch(ccl_members_of(T, Ms), _, fail),
+    findall(N, ( nth1(K, Ms, member(_, N, _)), ( nth1(K, Its, item(_, V)) -> ck_null(V) ; true ) ), Ns).
+ck_new_nulls(Ys, _, Ns) :- \+ ( member(X, Ys), \+ ( X = expr(_, assign('=', L, _)), nonvar(L), L = member(deref(id(_)), _) ) ), findall(N, ( member(expr(_, assign(_, member(_, N), V)), Ys), ck_null(V) ), Ns).
 ck_set_fields(St0, Key, Mode, Form, St) :-
     ck_under_states(St0, Key, Ps),
     ( Mode == garbage, member(A-_, Ps), ck_is_array_key(A) -> ck_fail(array_unset, A, Form) ; true ),
@@ -1076,17 +1182,22 @@ ck_slot_holder(R0, SK) :- ck_slot_form(R0, R), ck_slot_path(R, P, Root), \+ ck_i
 %% the slots of a place that a store of the whole object replaces
 ck_slots_under(L0, Ks) :- ck_slot_form(L0, L), ck_slot_path(L, P, R), ( ck_is_param(R) -> fail ; ck_is_local(R) -> Ss = [] ; nb_current('$ck_static_slots', Ss) -> true ; Ss = [] ), ( nb_current('$ck_local_slots', Ls) -> true ; Ls = [] ),
     atom_concat(P, '.', Pre), findall(K, ( ( member(K, Ls) ; member(K, Ss) ), atom_concat(Pre, _, K) ), Ks), Ks \== [].
+%% ... but moved whole, which empties its slots (1.6.214): `struct job t = move(a[i]); a[i] = move(a[j]); a[j] = move(t);'
+ck_slots_moved(E, Ks) :- nonvar(E), ck_slot_holder(E, _), catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail), \+ ck_const_type(T), \+ ck_fields_destroyed(T), ck_slots_under(E, Ks).
 %% ... nor is it handed or returned whole (1.6.214): the callee frees the field, `eat(g[1]); g[1].data = strdup("b");', and the store freed it again
 ck_slot_whole(E, Form) :- compound(E), ck_slot_holder(E, SK), !, ck_slot_kind(SK, elem_not_moved, Kd), ck_fail(Kd, SK, Form).
 ck_slot_whole(_, _).
 %% `t->f' over an array t is `t[0].f', and `(t + i)->f' and `(*(t + i)).f' are `t[i].f' (C17 6.5.2.1/2, 6.5.3.2/4)
 ck_slot_form(E, E) :- var(E), !.
 ck_slot_form(member(X, F), member(Y, F)) :- !, ck_slot_form(X, Y).
-ck_slot_form(index(X, I), index(id(N), I)) :- nonvar(X), X = id(P), atom(P), nb_current('$ck_aslot_al', As), memberchk(P-N, As), !.
+ck_slot_form(index(X, I), E) :- nonvar(X), X = id(P), atom(P), nb_current('$ck_aslot_al', As), memberchk(P-N, As), !, ck_slot_at(id(N), I, E).
 ck_slot_form(index(X, I), index(Y, I)) :- !, ck_slot_form(X, Y).
-ck_slot_form(arrow(X, F), member(index(Y, I), F)) :- ck_slot_elem(X, Y, I), !.
-ck_slot_form(deref(X), index(Y, I)) :- ck_slot_elem(X, Y, I), !.
+ck_slot_form(arrow(X, F), member(E, F)) :- ck_slot_elem(X, Y, I), !, ck_slot_at(Y, I, E).
+ck_slot_form(deref(X), E) :- ck_slot_elem(X, Y, I), !, ck_slot_at(Y, I, E).
 ck_slot_form(E, E).
+%% ... a pointer to a record that holds the array names the record, `struct st *p = &s; p->v[1].name = NULL;', whose old value was lost with no word (1.6.214)
+ck_slot_at(id(N), I, id(N)) :- I == int(0), catch(ccl_type_of(id(N), T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail), !.
+ck_slot_at(Y, I, index(Y, I)).
 ck_slot_elem(bin('+', X, I), Y, I) :- !, ck_slot_elem(X, Y, _).
 ck_slot_elem(id(P), id(N), int(0)) :- atom(P), nb_current('$ck_aslot_al', As), memberchk(P-N, As), !.   % a local pointer that walks the array's elements (ck_local_arrays/1)
 ck_slot_elem(X, Y, int(0)) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), ck_slot_form(X, Y).
@@ -1168,6 +1279,8 @@ ck_al(bin(Op, A, B), S) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '-',
 ck_al(not(A), S) :- !, ck_al_test(A, S).
 ck_al(assign('=', L, R), S) :- nonvar(L), L = id(P), atom(P), memberchk(P-p(_), S), !, ( ck_al_ptr(R, S, _, Is) -> ck_al_list(Is, S) ; ck_null(R) ).
 ck_al(call(F, As), S) :- !, ck_al(F, S), ck_al_args(As, F, As, 1, S).
+ck_al(move(E), S) :- nonvar(E), ck_al_place(E, S, T, H, Is), ck_al_whole(T, H), !, ck_al_list(Is, S).   % an element moved whole, which leaves its own fields null, and one stored whole, whose old ones are freed: a swap (1.6.214)
+ck_al(assign('=', L, R), S) :- nonvar(L), nonvar(R), memberchk(R, [move(_), call(_, _), compound_lit(_, _)]), ck_al_place(L, S, T, H, Is), ck_al_whole(T, H), !, ck_al_list(Is, S), ck_al(R, S).
 ck_al(addr(E), S) :- ck_al_place(E, S, T, H, Is), !, \+ ck_al_whole(T, H), \+ ( H == in, ck_own_type(T) ), ck_al_list(Is, S).
 ck_al(E, S) :- ck_al_place(E, S, T, H, Is), !, \+ ck_al_whole(T, H), ck_al_list(Is, S).
 ck_al(E, S) :- E =.. [_|As], ck_al_list(As, S).
@@ -1260,6 +1373,7 @@ ck_static_array_frame(Names, SAs) :- ( nb_current('$ck_static_arrays', Ks) -> tr
 %% AN OWN RESULT IS NO ELEMENT THAT ITS ARRAY HOLDS STILL (0.307): `return slot[0];' from a function whose result is own
 %% gave the caller an owner of what the array frees at its next store, a double free; `return move(slot[0]);' empties
 %% the slot. A result that is no owner is a borrow of the array, as it was
+ck_ret_truth(E) :- ( E = addr(_) ; E = id(_) ; E = member(_, _) ; E = arrow(_, _) ; E = index(_, _) ; E = deref(_) ), nb_getval('$ck_ret', Ret), catch(once(ccl_resolve_type(Ret, base(_, [B]))), _, fail), memberchk(B, ['_Bool', bool]), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), catch(once(ccl_resolve_type(T1, T)), _, fail), ( T = ptr(_, _) ; T = arr(_, _) ), !.
 ck_own_result_elem(E) :- ck_own_elem(E, K0), nb_getval('$ck_ret', Ret), ck_own_type(Ret), !, ck_slot_name(E, EN), ck_slot_kind(K0, elem_not_moved, Kd), ck_fail(Kd, EN, return(E)).
 ck_own_result_elem(_).
 %% A BORROW OF AN OWN ARRAY OF STATIC STORAGE LEAVES A FUNCTION ONLY BY ITS RESULT'S TIE (0.307): the caller takes an
@@ -1565,6 +1679,7 @@ ck_static_value(cast(_, E)) :- !, ck_static_value(E).
 ck_static_value(ccast(_, _, E)) :- !, ck_static_value(E).
 ck_static_value(addr(deref(E))) :- ck_static_value(E), !.   % `&*X' is X: a static compound literal's address (1.6.31)
 ck_static_value(addr(E)) :- ( E = rtti(_) ; E = rtti_dyn(_) ), !.   % `&typeid(X)' (1.6.196; [expr.typeid]/1, /7): the std::type_info lives as long as the program, `const std::type_info *a; { a = &typeid(S); }' was `plain pointer not consumed'
+ck_static_value(addr(E)) :- ( E = id(N) -> atom(N), ccl_func_name(N) ; ccl_literal_type(E, _) ), !.   % a literal's address, `char (*p)[4] = &"abc";', and the function's own name's (1.6.218; C17 6.4.5/6)
 ck_static_value(addr(E)) :- ( E = arrow(P, _) ; E = index(P, _), \+ ck_array_typed(P) ), ck_static_value(P), !.   % `&p->k' and `&p[i]' of a pointer into static storage (1.6.214, ck_static_locals/4)
 ck_static_value(addr(E)) :- !, ck_storage_base(E, N), ck_is_global(N).
 ck_static_value(id(N)) :- atom(N), nb_current('$ck_static_ptrs', L), L \== [], memberchk(N, L), !.   % (1.6.214, ck_static_locals/4)
@@ -1575,19 +1690,26 @@ ck_static_value(index(E, I)) :- !, ck_static_array_place(index(E, I)).   % a row
 ck_static_value(member(id(N), F)) :- atom(N), nb_current('$ck_static_copies', L), memberchk(N, L), catch(ccl_type_of(member(id(N), F), MT), _, fail), catch(ck_is_pointer_type(MT), _, fail), !.   % a pointer member of a local record copied from static storage (1.6.35, ck_note_static_copy/3)   % a function of the program whose every return is static storage (0.294, ck_static_results/1)
 ck_static_value(member(E, F)) :- !, ck_static_array_place(member(E, F)).   % an array member of a static object (0.297)
 ck_static_value(deref(E)) :- !, ck_array_typed(deref(E)), ck_static_value(E).   % `*table', the first row (0.297)
+%% A STEP'S VALUE IS THE POINTER'S (1.6.214; C17 6.5.2.4/2, 6.5.3.1/2): `int *q = p++;', `char *start = ++s + 1;' and `q = (*pp)++;' borrow what the pointer does; each was `plain
+%% pointer not consumed' in every version
+ck_step_of(E, X) :- compound(E), ( E = postinc(X) ; E = postdec(X) ; E = preinc(X) ; E = predec(X) ), !.
+ck_static_value(E) :- ck_step_of(E, X), !, ck_static_value(X).
 ck_static_value(bin('+', A, B)) :- ck_int_plus_ptr(A, B), !, ck_static_value(B).   % `2 + p', the pointer on the right (1.6.80)
 ck_static_value(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), !, ck_static_value(A).
 ck_static_value(cond(_, A, B)) :- !, ck_static_value(A), ck_static_value(B).
 ck_static_value(comma(_, B)) :- !, ck_static_value(B).
+ck_static_value(assign('=', _, R)) :- !, ck_static_value(R).   % `v[0] = v[1] = "x"' (1.6.214; C17 6.5.16/3)
 ck_static_value(call(id(F), _)) :- atom(F), ck_library_static(F), !.   % the C library's own static storage, and a source-location builtin's literal (0.201, ck_library_static/1)
 ck_static_value(call(id(F), As)) :- atom(F), ck_lib_place_arg(F, I, static), ccl_nth(I, As, A), ck_null(A), !.   % the library's own storage where that argument is null (1.6.83, ck_lib_place_arg/3): `strtok(NULL, d)', `tmpnam(NULL)'
 ck_static_value(call(id(F), As)) :- atom(F), ck_library_place(F, As, A), !, ck_static_value(A).   % a place in an argument's object (0.206, 1.6.83, ck_library_place/3): static where that is
 ck_static_value(call(id(F), _)) :- atom(F), nb_current('$ck_static_fns', Fs), Fs \== [], memberchk(F, Fs), !.
+ck_static_value(call(id(F), Args)) :- ck_place_args(F, Args, As), member(A, As), ck_static_value(A), !.   % ... an address in a global object that it is handed
 ck_static_value(call(id(F), As)) :- ccl_lang(cpp), atom(F), ( cpp_library_function(F) -> true ; ck_std_symbol(F) ),   % A POINTER TO CONST THAT A C++ LIBRARY FUNCTION RETURNS FROM NO POINTER ARGUMENT is the library's storage (0.138): libc++'s `locate_zone' answers a zone of the database it keeps for the whole run; a pointer to const cannot be freed, and what the function does is the library's discipline (its functions are not checked)
     catch(ccl_declared(F, fn(R, _, _)), _, fail), catch(ccl_resolve_type(R, ptr(_, base(Q, Sp))), _, fail), ( memberchk(const, Q) -> true ; As == [], ( ck_std_symbol(F) -> true ; Sp = [struct(CN, _)], ck_library_class(CN) ) ),   % ... and one to an object of a library class that a function of no argument answers (1.6.214): `std::pmr::new_delete_resource()'
     ( sub_atom(F, _, _, _, 'type_info.name.') -> true ; \+ ( member(A, As), A \== nullptr, ck_pointer_arg(A) ) ), !.
 ck_static_value(stmt_expr(block(Is))) :- ck_block_static_place(Is), !.   % A STATEMENT EXPRESSION WHOSE VALUE IS A PLACE OF ITS OWN STATIC LOCAL (1.6.36, below)
 ck_static_value(stmt_expr(block(Is))) :- ck_static_complit(Is), !.   % A STATIC COMPOUND LITERAL, the reader's static local of an unnamed object (1.6.31, ck_static_complit/1)
+ck_static_value(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$at', _, N), member(declaration(_, _, _, Vs), Is), memberchk(var(N, _, I), Vs), !, I \== none, ck_static_value(I).   % A PLACEMENT NEW IN STATIC STORAGE (1.6.214): `B *b = new (buf) B;' of a B with a constructor over the file's or a static local's buffer was `plain pointer not consumed'
 ck_static_value(stmt_expr(B)) :- ck_block_value(B, E), !, ck_static_value(E).   % a block of declarations alone, then its value (1.6.22, ck_block_value/2)
 ck_pointer_arg(addr(_)) :- !.
 ck_pointer_arg(A) :- catch(ccl_type_of(A, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, T1), _, fail), ( T1 = ptr(_, _) ; T1 = arr(_, _) ), !.
@@ -1656,7 +1778,23 @@ ck_static_results(_).
 %% arena *a, int n) { return a->buf + n; }' was taken for a read of a slot, whose pointer nothing ends, and `char *q = at(a, 3); free(a); q[0]' was built. The
 %% call's value borrows what the argument does ('$ck_param_places', F-Js)
 ck_param_places(Cs) :- nb_getval('$ck_static_fns', Fs),
-    findall(F-Js, ( member(r(F, Ps, Es, Vs-_), Cs), memberchk(F, Fs), findall(J, ck_param_place_of(Ps, Vs, Es, J), Js0), sort(Js0, Js), Js \== [] ), L), nb_setval('$ck_param_places', L).
+    findall(F-Js, ( member(r(F, Ps, Es, Vs-_), Cs), memberchk(F, Fs), findall(J, ck_param_place_of(Ps, Vs, Es, J), Js0), sort(Js0, Js), Js \== [] ), L0),
+    findall(F-[J], ( member(r(F, Ps, Es, Vs-_), Cs), \+ memberchk(F, Fs), ck_param_addr_of(Ps, Vs, Es, J) ), L1), append(L0, L1, L), nb_setval('$ck_param_places', L).
+%% ... AND A FUNCTION WHOSE EVERY RETURN IS AN ADDRESS IN THE OBJECT OF ONE PARAMETER, OR A NULL, GIVES A BORROW OF IT (1.6.214; [expr.unary.op]/3, C17 6.5.3.2/3): `const cfg *get() const {
+%% return &c; }', `const S *end() const { return this + 1; }' and `static int *val(struct s *p) { return &p->v; }' gave new memory to their callers, `plain pointer not consumed', where no caller
+%% may free it. A pointer parameter returned as it is stays the caller's to give back or the function's to tie, as the memory may be new; `this' is an object's
+ck_param_addr_of(Ps, Vs, Es, J) :- ccl_scope_push, ( catch(ccl_declare_params(Ps), _, fail) -> true ; true ), forall(member(v(N, _, T), Vs), ccl_declare(N, T)),
+    ( catch(( findall(P, ( member(E, Es), ck_param_addr(E, P) ), Qs), length(Es, N1), length(Qs, N1) ), _, fail) -> true ; Qs = [] ), ccl_scope_pop, findall(Q, ( member(Q, Qs), Q \== null ), Rs), sort(Rs, [P1]), nth1(J, Ps, param(_, P1)), \+ memberchk(v(P1, _, _), Vs), !.
+ck_param_addr(E, null) :- ck_null(E), !.
+ck_param_addr(cast(_, E), P) :- !, ck_param_addr(E, P).
+ck_param_addr(ccast(_, _, E), P) :- !, ck_param_addr(E, P).
+ck_param_addr(bin(Op, A, _), P) :- memberchk(Op, ['+', '-']), !, ck_param_addr(A, P).
+ck_param_addr(id(this), this) :- !.
+ck_param_addr(cond(_, A, B), P) :- !, ck_param_addr(A, PA), ck_param_addr(B, PB), ( PA == null -> P = PB ; PB == null -> P = PA ; PA == PB, P = PA ).
+ck_param_addr(addr(X), P) :- nonvar(X), ck_param_part(X, P), !.
+%% the arguments that such a call's result is a place in the object of
+ck_place_args(F, Args, As) :- atom(F), nb_current('$ck_param_places', L), L \== [], memberchk(F-Js, L), catch(ccl_declared(F, fn(_, Ps, _)), _, fail),
+    findall(A, ( member(J, Js), ccl_nth(J, Args, A0), ( ccl_nth(J, Ps, param(PT, _)), ( PT = ref(_, _) ; PT = rref(_, _) ) -> A = addr(A0) ; A = A0 ) ), As).
 ck_param_place_of(Ps, Vs, Es, J) :- ccl_scope_push, ( catch(ccl_declare_params(Ps), _, fail) -> true ; true ), forall(member(v(N, _, T), Vs), ccl_declare(N, T)),
     findall(P, ( member(E, Es), ck_array_part(E, P) ), Qs), ccl_scope_pop, nth1(J, Ps, param(_, P1)), memberchk(P1, Qs), \+ memberchk(v(P1, _, _), Vs).
 ck_array_part(cast(_, E), P) :- !, ck_array_part(E, P).
@@ -1804,6 +1942,7 @@ ck_static_name(E, N) :- ( ck_static_root(E, N0) -> N = N0 ; N = 'a string litera
 ck_static_root(cast(_, E), N) :- !, ck_static_root(E, N).
 ck_static_root(ccast(_, _, E), N) :- !, ck_static_root(E, N).
 ck_static_root(bin(_, A, _), N) :- !, ck_static_root(A, N).
+ck_static_root(E, N) :- ck_step_of(E, X), !, ck_static_root(X, N).
 ck_static_root(cond(_, A, B), N) :- !, ( ck_static_root(A, N) -> true ; ck_static_root(B, N) ).
 ck_static_root(comma(_, B), N) :- !, ck_static_root(B, N).
 ck_static_root(addr(deref(E)), N) :- ck_static_root(E, N), !.
@@ -2121,6 +2260,7 @@ ck_anchor_addrs_list([A|As], St0, St) :- ck_anchor_addrs(A, St0, St1), ck_anchor
 ck_anchor_local(N, St0, St) :- ( ck_state(St0, N, S) -> ( S == none -> ck_set(St0, N, anchor, St) ; St = St0 ) ; ck_is_local(N) -> ck_anchor(St0, N, St) ; St = St0 ).   % A LOCAL THAT HOLDS NOTHING THE CHECK FOLLOWS (none) IS ANCHORED BY ITS ADDRESS, as one with no state is (1.6.18): its copy is null, and getline's memory, given through `&line' after `free(line)', went unfollowed into an own pointer
 ck_storage_base(id(N), N).
 ck_storage_base(member(E, _), N) :- ck_storage_base(E, N).
+ck_storage_base(X, N) :- ck_ref_cast(X, E), ck_storage_base(E, N).
 ck_storage_base(index(E, _), N) :- ccl_type_of(E, T), ccl_resolve_type(T, arr(_, _)), ck_storage_base(E, N).
 ck_storage_base(E, N) :- ck_effect_place(E, P), !, ck_storage_base(P, N).   % C++: the place an effect names (1.6.13)
 %% the tie a variable declares for itself: an owner (or a struct by value with
@@ -2191,10 +2331,14 @@ ck_loaded_value(arrow(E, F)) :- ck_plain_read(arrow(E, F)).
 ck_loaded_value(deref(E)) :- ck_plain_read(deref(E)).
 ck_loaded_value(cast(_, E)) :- ck_loaded_value(E).
 ck_loaded_value(ccast(_, _, E)) :- ck_loaded_value(E).
+ck_loaded_value(E) :- ck_step_of(E, X), !, ck_loaded_value(X).
 ck_loaded_value(bin('+', A, B)) :- ck_int_plus_ptr(A, B), !, ck_loaded_value(B).
 ck_loaded_value(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), ck_loaded_value(A).
+ck_loaded_value(addr(index(A, _))) :- !, ck_loaded_value(A).   % `&E[K]' IS `E + K' (C17 6.5.3.2p3; 1.6.214): `const int *begin() const { return &e[0]; }' over an array member was new memory to `for (int x : m)', `plain pointer not consumed: '$end_2''; `return e;' and `return e + 3;' were right
 ck_loaded_value(comma(_, B)) :- ck_loaded_value(B).
+ck_loaded_value(E) :- ck_stepped(E, L), ck_loaded_value(L).   % `const char *s = ++l->p;' (1.6.214; C17 6.5.2.4/2, 6.5.3.1/2, 6.5.16.2/3): the pointer that the slot holds, moved
 ck_loaded_value(cond(_, A, B)) :- \+ ck_fresh_value(A), \+ ck_fresh_value(B).
+ck_stepped(E, L) :- nonvar(E), ( E = preinc(L) ; E = predec(L) ; E = postinc(L) ; E = postdec(L) ; E = assign(Op, L, _), Op \== '=' ), !, nonvar(L).
 ck_plain_read(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ck_owner_in_type(T).
 %% a type that an owner's pointer is in: an own pointer, an own array, a struct by value with one in a member at any
 %% depth, an array of such
@@ -2219,7 +2363,7 @@ ck_va_value(cast(_, X)) :- ck_va_value(X).
 %% nothing here is to be consumed, so the binding is a plain value, never a loose pointer (0.79)
 ck_ref_rooted(addr(P)) :- ck_path_root(P, R), ck_is_ref(R).
 ck_ref_rooted(addr(E)) :- nonvar(E), ( E = member(X, _) ; E = index(X, _), ck_array_typed(X) ), ck_lib_call_place(X), !, ck_ref_rooted(addr(X)).   % ... and of its member (1.6.214), `&hr().k', `&hr().a[1]', `&hr().q.i'
-ck_ref_rooted(addr(call(id(F), _))) :- atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !.   % THE ADDRESS OF WHAT A RETURNED REFERENCE NAMES (1.6.22): `int *p = &hr();' over `int &hr()' is no new memory; it was `plain pointer not consumed'
+ck_ref_rooted(addr(call(F, _))) :- catch(ck_callee_sig(F, fn(R, _, _)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !.   % THE ADDRESS OF WHAT A RETURNED REFERENCE NAMES (1.6.22): `int *p = &hr();' over `int &hr()' is no new memory; it was `plain pointer not consumed'
 %% ... AND THE CONST TEXT THAT A LIBRARY'S VALUE CLASS ANSWERS OVER NO POINTER OF THE PROGRAM (1.6.214): `std::source_location::current().file_name()'
 %% is a member of a temporary that no destructor ends, made of nothing that the program holds
 ck_ref_rooted(call(id(F), [addr(X)])) :- nonvar(X), X = call(_, As), ccl_lang(cpp), atom(F), cpp_library_function(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), catch(ccl_resolve_type(R, ptr(_, base(Q, _))), _, fail), memberchk(const, Q),
@@ -2310,6 +2454,8 @@ ck_tg_root(arrow(id(P), _), P, no) :- !, atom(P).
 ck_tg_root(member(E, _), P, Ref) :- nonvar(E), ( E = id(P) -> ck_is_ref(P), Ref = yes ; ( E = deref(id(P)) ; E = index(id(P), _) ) -> Ref = no ; ck_tg_root(E, P, Ref) ), !, atom(P).
 ck_tg_key(v(H), S, Y) :- atom_concat(H, S, Y).
 ck_tg_key(s(K), S, Y) :- atom_concat('->', S1, S), atomic_list_concat([K, '.', S1], Y).
+%% ... the one key, where the pointer names one struct on every road here: a free or a move of the field is of that one, `struct node *q = p; own struct node *r = move(q->next);' (1.6.214)
+ck_tg_owner(E, St, Y) :- ck_tg_keys(E, St, [Y]), ck_tg_root(E, P, _), ck_tg_of(P, St, [R]), R \== other, ck_state(St, Y, S), ck_owner_state(S).
 %% a store through it: each of the places may hold the value, and lose what it held
 ck_weak_store(L, R, St0, St) :- ck_tg_keys(L, St0, Ys), Ys \== [], !, ( ck_null(R) -> S = null ; S = live ),
     (   ck_tg_root(L, P, _), ck_tg_of(P, St0, Rs), \+ memberchk(other, Rs)   % ... named structs alone: a field that holds memory would be lost, and where there is one struct the field holds the value
@@ -2350,6 +2496,7 @@ ck_strip_casts(X, X).
 %% pointer and q no copy of it -- and so was `delete (S2 *) p0', whose `$del' copies p0 (test/cpp/run/vslotorder.cpp)
 ck_whole_value(W, V) :- nonvar(W), W = cast(_, X), !, ck_whole_value(X, V).
 ck_whole_value(W, V) :- nonvar(W), W = ccast(_, _, X), !, ck_whole_value(X, V).   % C++'s named casts
+ck_whole_value(W, V) :- nonvar(W), W = stmt_expr(block(Is)), is_list(Is), append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$at', _, N), member(declaration(_, _, _, Vs), Is), memberchk(var(N, _, I), Vs), !, ck_whole_value(I, V).   % a placement new's is the address that it was given (1.6.214): `B *b = new (p) B; b->~B(); ::operator delete(p);'
 ck_whole_value(W, V) :- nonvar(W), W = stmt_expr(block(Is)), is_list(Is), append(_, [expr(_, E)], Is), !, ck_whole_value(E, V).
 ck_whole_value(W, V) :- nonvar(W), W = call(id(F), [A|_]), atom(F), ck_answers_first(F), !, ck_whole_value(A, V).   % `p = strcpy(p, s)' (1.6.214)
 ck_whole_value(W, V) :- nonvar(W), W = call(id(F), [_, _, A]), atom(F), ck_reopens(F), !, ck_whole_value(A, V).   % the stream that it was given (1.6.214)
@@ -2389,11 +2536,13 @@ ck_tied_state(St, R, S) :-
 %% a cast, the address of an element or a member, another borrow
 %% (an anchored plain variable's VALUE borrows nothing -- only its address does,
 %% and a local array's value, which is its address)
+ck_borrows_from(member(E, F), St, _) :- ck_temporary_part(E, St), ck_hs_type(member(E, F), ptr(_, _)), !, fail.   % a pointer read out of the temporary that a reference keeps, `const S &r = one(2); return r.n;', is what the call put there, as an object's is (1.6.214)
 ck_borrows_from(scoped(_, N), St, P) :- !, ck_borrows_from(id(N), St, P).        % C++ (M6): a qualified name is its bare name
 ck_borrows_from(ccast(_, _, E), St, P) :- !, ck_borrows_from(E, St, P).
 ck_borrows_from(call(id(F), _), _, '$alloca') :- memberchk(F, [alloca, alloca_uninitialized, alloca_with_align, '__builtin_alloca', '__builtin_alloca_uninitialized', '__builtin_alloca_with_align']), !.   % THE FRAME'S MEMORY (1.6.54): `__builtin_alloca(n)', `alloca' to the walk (ck_lib_calls/2), is a borrow of no local, the key `$alloca' that no name is (the words' `alloca', ck_unmark/2), which ends with the function -- no owner frees it, and it leaves the function as a local's address would not
 %% A LOCAL THAT HOLDS BORROWS IN ITS STORAGE (0.217, ck_hold_key/6): its value carries what it holds -- a struct with a
 %% pointer member given `&x', a library object handed one --, the borrow that can dangle first; its address is its own
+ck_borrows_from(E, St, P) :- nb_getval('$ck_fl2_held', yes), ck_mh_value(E, St, Ps), !, Ps = [_|_], ck_first_of(Ps, P).   % what a place in new memory holds, `t = s[1].ud' (1.6.214)
 ck_borrows_from(id(N), St, P) :- ck_holder(N), \+ ck_arrlocal(N), ck_held_borrow(St, N, P), !.
 ck_borrows_from(id(N), St, P) :- ck_state(St, N, S), !, \+ ck_plain_null(St, id(N)), ( S == anchor -> ck_local_type(N, T), ccl_resolve_type(T, arr(_, _)), P = N ; ck_borrow_source(N, S, P) ).
 ck_borrows_from(E, St, P) :- ( E = index(_, _) ; E = member(_, _) ), ck_elem_key(E, K), ck_elem_holds(St, K, Ss, Own), findall(P0, ( member(S, Ss), ( S = borrow(P0) ; S = dangling(P0) ) ), Bs), ( Bs \== [] ; Own == yes ), !, Bs = [_|_], ck_first_of(Bs, P).   % one element of a local array (1.6.214, ck_elem_key/2)
@@ -2405,6 +2554,7 @@ ck_borrows_from(arrow(E, F), St, P) :- ck_own_elem(arrow(E, F), K), ck_state(St,
 %% `buf *bp = &b' is `b.data', whose state the check holds, where the pointer's own key holds none -- so it was a borrow of b,
 %% which no call that replaces b's own fields ends, and `growb(bp, &bp->data[0])' was taken
 ck_borrows_from(E, St, P) :- ( E = member(_, _) ; E = arrow(_, _) ), ck_resolved_key(E, St, K), ck_state(St, K, S), !, ck_borrow_source(K, S, P).
+ck_borrows_from(E, St, P) :- ck_step_of(E, X), !, ck_borrows_from(X, St, P).
 ck_borrows_from(bin('+', A, B), St, P) :- ck_int_plus_ptr(A, B), !, ck_borrows_from(B, St, P).   % `2 + p' borrows what p does (1.6.80)
 ck_borrows_from(bin(Op, A, _), St, P) :- memberchk(Op, ['+', '-']), !, ck_borrows_from(A, St, P).
 ck_borrows_from(cast(_, A), St, P) :- !, ck_borrows_from(A, St, P).
@@ -2418,7 +2568,9 @@ ck_borrows_from(dyncast_ref(A, _, _, _), St, P) :- !, ck_borrows_from(A, St, P).
 %% and a pointer whose borrow the check does not trace, keep the clause below. In C++ too (0.272; [expr.sub]/1,
 %% [expr.unary.op]/3): the desugaring leaves `[]' over a pointer alone
 ck_borrows_from(call(id(F), Args), St, P) :- ck_cont_op(F, Args, V, Op), ck_cont_value(Op, E), ck_cont_states(St, V, E, Ss), findall(P0, ( member(S, Ss), ( S = borrow(P0) ; S = dangling(P0) ) ), Bs), Bs = [_|_], !, ck_first_of(Bs, P).
-ck_borrows_from(assign(_, L, R), St, P) :- !, ( ck_borrows_from(R, St, P0) -> P = P0 ; ck_borrows_from(L, St, P) ).   % the value of an assignment is its left operand's (1.6.214; C17 6.5.16/3): `p = q = strdup(s);' made two pointers of new memory of one, so `free(p); free(q);' was built and `free(p);' alone refused
+ck_borrows_from(assign(Op, L, R), St, P) :- !, ( ck_borrows_from(R, St, P0) -> P = P0 ; Op == '=', ck_static_value(R) -> fail ; ck_borrows_from(L, St, P) ).   % the value of an assignment is its left operand's (1.6.214; C17 6.5.16/3): `p = q = strdup(s);' made two pointers of new memory of one, so `free(p); free(q);' was built and `free(p);' alone refused
+ck_borrows_from(E, St, P) :- ck_stepped(E, L), !, ck_borrows_from(L, St, P).   % ... `r = q++': what q borrows
+ck_borrows_from(addr(X), St, P) :- ck_ref_cast(X, E), !, ck_borrows_from(addr(E), St, P).   % `&static_cast<B &>(d).b' (1.6.214)
 ck_borrows_from(addr(E), St, P) :- ck_effect_place(E, X), !, ck_borrows_from(addr(X), St, P).   % C++: the address of the place an effect names (1.6.13): `&(g(), b)', `int &r = (a = 1);'
 ck_borrows_from(addr(index(A, _)), St, P) :- ck_points_into(A), ck_borrows_from(A, St, P0), !, P = P0.
 ck_borrows_from(addr(index(A, _)), St, P) :- !, ck_borrows_from(addr(A), St, P).             % &a[i], &c.f: what &a, &c borrow (an anchor, an owner's slot)
@@ -2476,9 +2628,6 @@ ck_borrows_from(compound_lit(T, _), _, 'a compound literal') :- catch(ccl_resolv
 %% and u's address left the function
 ck_borrows_from(compound_lit(T, init(Items)), St, P) :- findall(P0, ( ck_item_value(Items, V), \+ ck_number_read(V), \+ ck_ref_copied(T, V), once(ck_borrows_from(V, St, P0)) ), Ps), Ps = [_|_], !, ck_first_of(Ps, P).
 ck_borrows_from(compound_lit(T, init(Items)), _, static(N)) :- ck_view_type(T), member(item(_, V), Items), ck_static_value(V), !, ck_static_name(V, N).   % a view of static storage (0.295)
-%% ... a value read through a reference, `st[n] = Nd{v, h};' of a `const int &v', is copied (1.6.214): v was `a borrow stored where it cannot be followed'. A record with a reference member binds it
-ck_ref_copied(T, id(V)) :- ccl_lang(cpp), atom(V), nb_current('$ck_refs', Rs), memberchk(V, Rs), catch(ccl_declared(V, ptr(_, T1)), _, fail), \+ catch(ck_is_pointer_type(T1), _, fail), \+ catch(ck_carries_type(T1), _, fail), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail),
-    \+ ( catch(( cpp_agg_name(T, C), ccl_tag(C, Ms) ), _, fail), is_list(Ms), member(member(MT, _, _), Ms), ( MT = ref(_, _) ; MT = rref(_, _) ) ), !.
 %% a call whose result is tied to a parameter borrows from that argument (an
 %% own result is an owner instead: fresh, checked against the tie where it lands)
 %% A PLAIN POINTER A LIBRARY CLASS'S MEMBER ANSWERS IS A BORROW OF THE OBJECT, never fresh memory:
@@ -2511,8 +2660,10 @@ ck_borrows_from(call(id(F), Args), St, P) :- ccl_lang(cpp), atom(F), cpp_library
 ck_borrows_from(call(id(F), [A0|_]), St, P) :- ck_ccl_borrowing_fn(F, _), ck_ccl_holder(A0, Obj), ck_path_root(Obj, R), !, ( ck_held_borrow(St, R, P0) -> P = P0 ; ck_borrow_of(R, St, P) ).   % an element read out of a ccllib instance of borrows: what it holds (1.6.153, ck_ccl_borrowing_fn/2)
 ck_borrows_from(call(id(F), As), St, P) :- atom(F), ck_library_place(F, As, A), !, ck_borrows_from(A, St, P).   % a place in an argument's object (0.206, 1.6.83, ck_library_place/3)
 ck_borrows_from(call(F, Args), St, P) :- ck_callee_sig(F, fn(R, _, _)), \+ ck_own_type(R), ck_call_tie(call(F, Args), St, P0), !, ck_tied_own(call(F, Args), St, P0, P).
-ck_borrows_from(call(id(F), Args), St, P) :- atom(F), nb_current('$ck_param_places', L), L \== [], memberchk(F-Js, L), member(J, Js), ccl_nth(J, Args, A0), catch(ccl_declared(F, fn(_, Ps, _)), _, fail),
-    ( ccl_nth(J, Ps, param(PT, _)), ( PT = ref(_, _) ; PT = rref(_, _) ) -> A = addr(A0) ; A = A0 ), ck_borrows_from(A, St, P), !.   % (1.6.214, ck_param_places/1)
+ck_borrows_from(call(id(F), Args), St, P) :- ck_place_args(F, Args, As), member(A, As), ck_borrows_from(A, St, P), !.   % (1.6.214, ck_param_places/1)
+%% ... a value read through a reference, `st[n] = Nd{v, h};' of a `const int &v', is copied (1.6.214): v was `a borrow stored where it cannot be followed'. A record with a reference member binds it
+ck_ref_copied(T, id(V)) :- ccl_lang(cpp), atom(V), nb_current('$ck_refs', Rs), memberchk(V, Rs), catch(ccl_declared(V, ptr(_, T1)), _, fail), \+ catch(ck_is_pointer_type(T1), _, fail), \+ catch(ck_carries_type(T1), _, fail), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail),
+    \+ ( catch(( cpp_agg_name(T, C), ccl_tag(C, Ms) ), _, fail), is_list(Ms), member(member(MT, _, _), Ms), ( MT = ref(_, _) ; MT = rref(_, _) ) ), !.
 %% ... a number read out of an object borrows nothing of it (1.6.214): `throw Err{ t.at, "expected )" }' in a member function was `a borrow stored where
 %% it cannot be followed: 'this'', the int member of its member read as a pointer into the object
 ck_number_read(V) :- ( V = member(_, _) ; V = arrow(_, _) ; V = index(_, _) ; V = bin(_, _, _) ), ck_read_type(V, R), !, ccl_is_arith(R).
@@ -2783,8 +2934,10 @@ ck_unqual(arr(N, T), arr(N, U)) :- !, ck_unqual(T, U).
 ck_unqual(T, T).
 %% the variable a place's storage is, and how it is reached: `own', it holds the place by value; `ref', through a pointer
 %% or a reference
+ck_ref_cast(X, E) :- nonvar(X), ( X = ccast(_, T, E) ; X = cast(T, E) ), nonvar(T), T = ref(_, _), !.
 ck_root(id(N), N, V) :- atom(N), !, ( ck_is_ref(N) -> V = ref ; V = own ).
 ck_root(member(E, _), R, V) :- !, ck_root(E, R, V).
+ck_root(X, R, V) :- ck_ref_cast(X, E), !, ck_root(E, R, V).   % `static_cast<B &>(d).b', the object that the cast names (1.6.214; [expr.static.cast]/2)
 ck_root(index(E, _), R, V) :- !, ck_root(E, R, V0), ( ck_lib_obj_type(E, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> V = V0 ; V = ref ).
 ck_root(deref(E), R, ref) :- !, ck_root(E, R, _).
 ck_root(arrow(E, _), R, ref) :- ck_root(E, R, _).
@@ -2906,7 +3059,7 @@ ck_lib_replace(Obj, F, Args, St0, St1, St) :- Args = [_|As], ck_lib_self(Obj, St
 %% parameter's borrow is `borrow_stored' in the function itself, wherever it goes (ck_into_plain/6), and so is one into a
 %% plain pointer member in C++; the flows are what the function accepts -- a library object's store, a library value's,
 %% a slot through a reference
-ck_flows(Units) :- nb_setval('$ck_flows', []), nb_setval('$ck_fl2_any', no), nb_setval('$ck_fl2_forms', []), nb_setval('$ck_fl2_st', []), nb_setval('$ck_fl2_tg', []), nb_setval('$ck_flow_forms', []), nb_setval('$ck_flow_lj', []), nb_setval('$ck_flow_ljs', []),
+ck_flows(Units) :- nb_setval('$ck_flows', []), nb_setval('$ck_fl2_any', no), nb_setval('$ck_fl2_forms', []), nb_setval('$ck_fl2_st', []), nb_setval('$ck_fl2_in', []), nb_setval('$ck_fl2_tg', []), nb_setval('$ck_flow_forms', []), nb_setval('$ck_flow_lj', []), nb_setval('$ck_flow_ljs', []),
     findall(f(F, Ps, B, Ls), ( ck_unit_item(Units, function(_, _, _, F, Ps, _, B)), atom(F), \+ catch(cpp_library_function(F), _, fail),
         ck_body_locals(B, Ls) ), Fns),
     Fns = [_|_], !,
@@ -2915,7 +3068,7 @@ ck_flows(Units) :- nb_setval('$ck_flows', []), nb_setval('$ck_fl2_any', no), nb_
     findall(ff(F, C, J), ( member(f(F, Ps, B, Ls), Fns), ck_flow_in(F), ck_sub_term(C, B), nonvar(C), C = assign('=', _, R), ck_flow_target(C, Ps, Ls, I, _), ck_flow_value(R, Ps, J), J \== I ), FF0),
     sort(FF0, FF), nb_setval('$ck_flow_forms', FF),   % the plain stores that are flows, each with its function and the parameter that it stores (1.6.127, ck_flow_carried/2)
     ck_flows_close(Fns, Fl1, 8, Fl), nb_setval('$ck_flows', Fl), nb_setval('$ck_flow_lj', []),
-    findall(F, member(f(F, _, _, _), Fns), FNs), nb_setval('$ck_fl2_fns', FNs), ck_fl2(Fns).   % ... and of what the parameters' objects hold (1.6.214)
+    findall(F, member(f(F, _, _, _), Fns), FNs), nb_setval('$ck_fl2_fns', FNs), findall(L, ( ck_lib_item(Units, I), ck_proto_item(I, L) ), RLs0), sort(RLs0, RLs), nb_setval('$ck_rd_lib', RLs), ck_fl2(Fns).   % ... and of what the parameters' objects hold (1.6.214)
 ck_flows(_).
 %% A LOCAL THAT HOLDS A PARAMETER'S BORROW AT ITS EVERY WRITE (1.6.127; '$ck_flow_ljs', a function's locals each with its
 %% parameter's place, '$ck_flow_lj' the function's that the scan is in): `char *p = strchr(s, '='); *right = p + 1;' stores
@@ -3055,10 +3208,10 @@ ck_flow_place(_, E, deref(E)) :- nonvar(E).
 %% compound literal's items, a local that two parameters give and one that another function's flow writes (`skip(s, &e)') carry
 %% each of theirs. Where a source or a target is not known the store is no flow, and the walk refuses it as before
 %% (ck_flow_carried/2); a call hands what each source borrows to each target's object (ck_fl2_store/4)
-ck_fl2(Fns) :- ccl_nm_open('$ck_fl2'), ccl_nm_open('$ck_cap_addr'), ( ccl_lang(cpp) -> forall(( member(f(F0, _, B0, _), Fns), atom(F0), sub_atom(F0, _, _, _, '.op.call.') ), ( findall(M, ( ck_sub_term(X, B0), nonvar(X), X = addr(Y), nonvar(Y), Y = arrow(id(this), M) ), Ms), ccl_nm_put('$ck_cap_addr', F0, Ms) )) ; true ), findall(Fx, ( member(f(F, Ps, B, _), Fns), ck_fx_compile(F, Ps, B, Fx) ), Fxs), nb_setval('$ck_fl2_any', yes),
+ck_fl2(Fns) :- ccl_nm_open('$ck_fl2'), ccl_nm_open('$ck_rd'), ck_rd_table(Fns), ccl_nm_open('$ck_cap_addr'), ( ccl_lang(cpp) -> forall(( member(f(F0, _, B0, _), Fns), atom(F0), sub_atom(F0, _, _, _, '.op.call.') ), ( findall(M, ( ck_sub_term(X, B0), nonvar(X), X = addr(Y), nonvar(Y), Y = arrow(id(this), M) ), Ms), ccl_nm_put('$ck_cap_addr', F0, Ms) )) ; true ), findall(Fx, ( member(f(F, Ps, B, _), Fns), ck_fx_compile(F, Ps, B, Fx) ), Fxs), nb_setval('$ck_fl2_any', yes),
     (   ck_fl2_rounds(Fxs, all, 8)
     ->  findall(R, ( member(Fx, Fxs), ck_fx_answer(Fx, R) ), Rs), findall(ff2(F, C, Js), member(ff2(F, C, Js), Rs), Ffs), nb_setval('$ck_fl2_forms', Ffs), findall(tg(F, C, T), member(tg(F, C, T), Rs), Tgs), nb_setval('$ck_fl2_tg', Tgs),
-        findall(st(F, N, K), member(st(F, N, K), Rs), Sts), nb_setval('$ck_fl2_st', Sts)
+        findall(st(F, N, K), member(st(F, N, K), Rs), Sts), nb_setval('$ck_fl2_st', Sts), findall(F, member(in(F), Rs), Ins), nb_setval('$ck_fl2_in', Ins)
     ;   nb_setval('$ck_fl2_any', no) ).   % that do not settle: no flow of these, and each such store refused as before
 ck_fx_data(PT) :- catch(ccl_resolve_type(PT, ptr(_, T)), _, fail), catch(ccl_resolve_type(T, base(_, [W|_])), _, fail), W \== void, W \= struct(_, _), W \= union(_, _), \+ ck_fx_carries(T).
 ck_fx_carries(T) :- \+ catch(ck_plain_type(T), _, fail).
@@ -3077,7 +3230,7 @@ ck_fx_item(var(N, _, I), w(id(N), I, none)) :- atom(N), nonvar(I), I \== none.
 ck_fx_item(assign('=', L, R), w(L, R, assign('=', L, R))) :- nonvar(L), nonvar(R).
 ck_fx_item(call(id(G), As), c(G, As)) :- atom(G).
 ck_fx_item(return(_, E), w('$ret', E, none)) :- nonvar(E), E \== none.
-ck_fx_open(Ps, Ls) :- ccl_declare_params(Ps), forall(( member(l(N, T, _), Ls), \+ ck_param_pos(Ps, N, 1, _) ), ( findall(T1, ( member(l(N, T0, _), Ls), T1 = T0 ), Ts), sort(Ts, [_]) -> ccl_declare(N, T) ; ccl_declare(N, unknown) )).
+ck_fx_open(Ps, Ls) :- findall(N, ( member(l(N, T, _), Ls), catch(ccl_resolve_type(T, arr(_, _)), _, fail) ), As), nb_setval('$ck_fx_arrays', As), ccl_declare_params(Ps), forall(( member(l(N, T, _), Ls), \+ ck_param_pos(Ps, N, 1, _) ), ( findall(T1, ( member(l(N, T0, _), Ls), T1 = T0 ), Ts), sort(Ts, [_]) -> ccl_declare(N, T) ; ccl_declare(N, unknown) )).
 %% a parameter's own value at first, h(J) of a record by value, r(J) a reference's; a local's none; a static's is no local's
 ck_fx_start(Ps, Ls, [s('$mem', [])|Ss]) :- findall(s(N, S), ( nth0(J0, Ps, P), J is J0 + 1, ( P = param(T, N) ; P = param(T, N, _) ), atom(N), ck_fx_param(T, J, S) ), Ss0),
     findall(N, member(l(N, _, static), Ls), Sts), findall(s(N, []), ( member(l(N, _, none), Ls), \+ memberchk(N, Sts), \+ memberchk(s(N, _), Ss0) ), Ss1), append(Ss0, Ss1, Ss2), sort(Ss2, Ss).
@@ -3110,11 +3263,12 @@ ck_fs(E, k([])) :- functor(E, F, 1), memberchk(F, [int, uint, long, ulong, char,
 ck_fs(E, k([])) :- catch(ck_null(E), _, fail), !.
 ck_fs(init(Is), S) :- is_list(Is), !, findall(V, member(item(_, V), Is), Vs), ck_fs_join(Vs, S).
 ck_fs(compound_lit(_, I), S) :- !, ck_fs(I, S).
-ck_fs(E, k([])) :- E \= move(_), catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ck_fx_carries(T), !.   % a number, a pointer to a function
+ck_fs(E, k([])) :- E \= move(_), catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ck_fx_carries(T), \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail), !.   % a number, a pointer to a function; an array is its own address, `char w[4]; s->ud = w;' (1.6.214)
 ck_fs(id(N), S) :- atom(N), !, ck_fa(id(N), S0), ck_fs_read(id(N), S0, S).
 ck_fs(E, S) :- ( E = member(_, _) ; E = arrow(_, _) ; E = deref(_) ; E = index(_, _) ), !, ck_fa(E, S0), ck_fs_read(E, S0, S).
 ck_fs(addr(E), S) :- !, ck_fa(E, S).
 ck_fs(cast(_, E), S) :- !, ck_fs(E, S).
+ck_fs(move(E), mv(S)) :- !, ck_fs(E, S).   % ... memory given away is no borrow of the object that it leaves, m(J), as `z->C[j] = move(y->C[j + 2]);' (1.6.214): the new holder holds what the block does
 ck_fs(ccast(_, _, E), S) :- !, ck_fs(E, S).
 ck_fs(bin(Op, A, B), S) :- memberchk(Op, ['+', '-']), !, ck_fs_join([A, B], S).
 ck_fs(cond(_, A, B), S) :- !, ck_fs_join([A, B], S).
@@ -3127,7 +3281,8 @@ ck_fs(call(id(G), As), S) :- atom(G), !, ck_fx_args(G, As, Xs), ( ck_fx_known(G)
 ck_fs(E, S) :- ck_fs_names(E, S).
 %% ... what a place holds: an array's own address, or the value there, lw(X) where it points to data that holds no pointer, `greek[1]' of a static
 %% `const char *greek[]', which no store of a pointer goes through
-ck_fs_read(E, S0, S) :- ( ck_fx_array(E) -> S = S0 ; catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, ptr(_, PT)), _, fail), \+ ck_fx_carries(PT) -> S = lw(S0) ; S = ld(S0) ).
+ck_fs_read(E, S0, S) :- ( ck_fx_array(E) -> S = S0 ; E = id(N), catch(ccl_type_of(E, unknown), _, fail), nb_getval('$ck_fx_arrays', As), memberchk(N, As) -> S = u([S0, ld(S0)])   % a name that two blocks declare with two types, an array's one, `char w[8]' and `char w[4]': its address or its value
+    ; catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, ptr(_, PT)), _, fail), \+ ck_fx_carries(PT) -> S = lw(S0) ; S = ld(S0) ).
 ck_fs_join(Es, S) :- findall(S1, ( member(E, Es), ck_fs(E, S1), S1 \== k([]) ), Ss), ( Ss == [] -> S = k([]) ; Ss = [S1] -> S = S1 ; S = u(Ss) ).
 ck_fs_names(E, nm(Ns)) :- nb_getval('$ck_fx', Ss), findall(N, ( ck_sub_term(X, E), nonvar(X), X = id(N), atom(N), memberchk(s(N, _), Ss) ), Ns0), sort(Ns0, Ns).
 ck_fx_array(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), \+ ( E = id(N), nb_getval('$ck_fx', Ss), memberchk(s(N, S), Ss), member(v(_), S) ).
@@ -3136,18 +3291,25 @@ ck_fl2_rounds(_, _, 0) :- !, fail.
 ck_fl2_rounds(Fxs, Dirty, K) :-
     findall(F, ( member(Fx, Fxs), Fx = fx(F, _, _, _, Gs), ( Dirty == all -> true ; member(G, Gs), memberchk(G, Dirty) -> true ), ck_fx_flows(Fx, Fl), ( ccl_nm_get('$ck_fl2', F, Fl0) -> true ; Fl0 = [] ), Fl \== Fl0, ccl_nm_put('$ck_fl2', F, Fl) ), New),
     ( New == [] -> true ; K1 is K - 1, ck_fl2_rounds(Fxs, New, K1) ).
-ck_fx_flows(fx(F, Own, Ss, Es, _), Fl) :- ck_fx_fix(Es, Ss, 12, Ss1), findall(S-T, ( member(E, Es), ck_fx_edge(E, Ss1, Ts, Srcs, _, _), ck_fx_whole(Srcs, Ss1, Srcs1), member(T0, Ts), ck_fx_out(T0, T), \+ ( ( T0 = v(D0) ; T0 = h(D0) ), memberchk(d(D0), Own) ), member(S, Srcs1), ck_fx_kept(S, T, Own) ), Fl0),
+ck_fx_flows(fx(F, Own, Ss, Es, _), Fl) :- ck_fx_fix(Es, Ss, 12, Ss1), findall(S-T, ( member(E, Es), ck_fx_edge(E, Ss1, Ts, Srcs, _, _), ck_fx_whole(Srcs, Ss1, Srcs1), member(T0, Ts), ck_fx_out(T0, T), \+ ( ( T0 = v(D0) ; T0 = h(D0) ), memberchk(d(D0), Own) ), member(S9, Srcs1), ( ck_fx_kept(S9, T, Own), S = S9 ; S9 = v(J9), memberchk(J9, Own), S = m(J9) ), \+ ( S = m(J1), ( T == o(J1) ; T == deep(J1) ) ) ), Fl0),
     ( ck_fx_fresh(Es, Ss1) -> findall(v(J)-fresh(M), ( member(E1, Es), ck_fx_edge(E1, Ss1, Ts1, S1, Fm, _), memberchk(a('$mem'), Ts1), ( nonvar(Fm), Fm = assign(_, L, _), nonvar(L), L = arrow(_, M0), atom(M0) -> M = M0 ; M = any ), member(v(J), S1), \+ memberchk(J, Own) ), Fl1) ; Fl1 = [] ), append(Fl0, Fl1, Fl2), sort(Fl2, Fl), atom(F).
 %% ... AND WHAT NEW MEMORY THAT IT RETURNS HOLDS (1.6.214; C17 6.5.16.1): `struct N *n = malloc(sizeof *n); n->next = h; return n;' over a parameter h, the push of a list, was `a borrow stored where it
 %% cannot be followed'. The memory is the caller's through the result alone, no store hands it elsewhere, and a call's result holds what each such argument borrows, under the member that
 %% it was stored in (ck_fl2_result/5): `h = push(&x, 1);' ends with x, and new memory handed so is still the caller's to free
 ck_fx_fresh(Es, Ss) :- memberchk(s('$mem', [_|_]), Ss), findall(T, ( member(E, Es), ck_fx_edge(E, Ss, Ts, Srcs, _, _), memberchk(a('$mem'), Srcs), member(T, Ts) ), Ts1), memberchk('$ret', Ts1), \+ ( member(T, Ts1), T \== '$ret', T \= a(_) ).
+%% ... AND WHAT NEW MEMORY THAT IT LINKS INTO A PARAMETER'S OBJECT HOLDS IS THAT OBJECT'S (1.6.214): `s->f = f; s->ud = ud; s->next = move(b->subs); b->subs = move(s);' over `own struct sub *s =
+%% malloc(sizeof *s)' and a parameter `struct bus *b', a callback's registration, was `a borrow stored where it cannot be followed: 'ud''. The memory goes into the objects of
+%% parameters alone, and a call's argument for each of them holds what the stored one borrows
+ck_fx_linked(Es, Ss) :- memberchk(s('$mem', [_|_]), Ss), findall(T, ( member(E, Es), ck_fx_edge(E, Ss, Ts, Srcs, _, _), memberchk(a('$mem'), Srcs), member(T, Ts), T \= a(_) ), Ts0), sort(Ts0, Ts1), Ts1 \== [],
+    \+ ( member(T1, Ts1), \+ ( ck_fx_param_src(T1), ck_fx_out(T1, _) ) ).
 ck_fx_kept(h(_), _, _).
+ck_fx_kept(m(_), _, _).
 ck_fx_kept(v(J), _, Own) :- \+ memberchk(J, Own).
 ck_fx_kept(S, ret, _) :- ( S = g(_) ; S == unknown ; S == res ; S = a('$mem') ).
 ck_fx_out(v(I), o(I)).
 ck_fx_out(r(I), o(I)).
 ck_fx_out(h(I), deep(I)).
+ck_fx_out(m(I), deep(I)).
 ck_fx_out(g(G), out(G)).
 ck_fx_out('$ret', ret).
 %% each local's sources, to a fixpoint over its writes
@@ -3164,17 +3326,20 @@ ck_fx_flow_of(G, v(J), o(I)) :- ck_lib_flow(G, J, I).
 ck_fx_flow_of(G, S, T) :- ccl_nm_get('$ck_fl2', G, Fl), member(S-T, Fl).
 ck_fx_flow_of(G, v(J), T) :- nb_getval('$ck_flows', Fl), member(flow(G, J, I), Fl), ( I = out(_) -> T = I ; T = o(I) ).
 ck_fx_src(v(J), Xs, Ss, S) :- !, ccl_nth(J, Xs, X), ck_fe(X, Ss, S).
-ck_fx_src(h(J), Xs, Ss, S) :- ccl_nth(J, Xs, X), ck_fe(X, Ss, S0), ck_fx_deep(S0, Ss, S).
+ck_fx_src(h(J), Xs, Ss, S) :- !, ccl_nth(J, Xs, X), ck_fe(X, Ss, S0), ck_fx_deep(S0, Ss, S).
+ck_fx_src(m(J), Xs, Ss, S) :- ck_fx_src(h(J), Xs, Ss, S0), ck_fx_given(S0, S).
 ck_fx_tgt(o(I), Xs, Ss, T) :- !, ccl_nth(I, Xs, X), ck_fe(X, Ss, T).
 ck_fx_tgt(deep(I), Xs, Ss, T) :- !, ccl_nth(I, Xs, X), ck_fe(X, Ss, T0), ck_fx_deep(T0, Ss, T).
 ck_fx_tgt(out(G), _, _, [g(G)]).
 ck_fx_tgt(fresh(_), _, _, [a('$mem')]).
+ck_fx_given(S0, S) :- findall(Y, ( member(Y0, S0), ( Y0 = h(J) -> Y = m(J) ; Y = Y0 ) ), Ys), sort(Ys, S).
 %% a term's set, under the locals' sources
 ck_fe(k(S), _, S).
 ck_fe(ld(X), Ss, S) :- ck_fe(X, Ss, S0), ck_fx_load(S0, Ss, S).
 ck_fe(lw(X), Ss, S) :- ck_fe(ld(X), Ss, S0), findall(Y, ( member(Y0, S0), ( Y0 = g(_) -> Y = g('$data') ; Y = Y0 ) ), Ys), sort(Ys, S).
+ck_fe(mv(X), Ss, S) :- ck_fe(X, Ss, S0), ck_fx_given(S0, S).
 ck_fe(u(Xs), Ss, S) :- findall(Y, ( member(X, Xs), ck_fe(X, Ss, S1), member(Y, S1) ), Ys), sort(Ys, S).
-ck_fe(cl(G, Xs), Ss, S) :- findall(Y, ( ck_fx_flow_of(G, S0, ret), ( ( S0 = v(_) ; S0 = h(_) ) -> ck_fx_src(S0, Xs, Ss, S1), member(Y, S1) ; Y = S0 ) ), Ys), sort(Ys, S).   % the program's function: what its returns give
+ck_fe(cl(G, Xs), Ss, S) :- findall(Y, ( ck_fx_flow_of(G, S0, ret), ( ( S0 = v(_) ; S0 = h(_) ; S0 = m(_) ) -> ck_fx_src(S0, Xs, Ss, S1), member(Y, S1) ; Y = S0 ) ), Ys), sort(Ys, S).   % the program's function: what its returns give
 ck_fe(xt(Xs), Ss, S) :- findall(Y, ( member(X, Xs), ck_fe(X, Ss, S1), ck_fx_deep(S1, Ss, S2), ( member(Y, S1) ; member(Y, S2) ) ), Ys), sort([res|Ys], S).
 ck_fe(nm(Ns), Ss, S) :- ( member(N, Ns), ck_fx_deep([a(N)], Ss, S1), member(Y, S1), ck_fx_param_src(Y) -> S = [unknown] ; S = [res] ).
 %% what is read at each address of a set, and all that is reached from it
@@ -3186,7 +3351,7 @@ ck_fx_load1(X, _, X).
 ck_fx_deep(S0, Ss, S) :- ck_fx_load(S0, Ss, S1), ck_fx_deep_(S1, S1, Ss, 6, S).
 ck_fx_deep_(_, S, _, 0, S) :- !.
 ck_fx_deep_(S0, Acc, Ss, K, S) :- ck_fx_load(S0, Ss, S1), append(Acc, S1, A1), sort(A1, A2), ( A2 == Acc -> S = Acc ; K1 is K - 1, ck_fx_deep_(S1, A2, Ss, K1, S) ).
-ck_fx_param_src(X) :- X == unknown ; X = v(_) ; X = h(_) ; X = r(_).
+ck_fx_param_src(X) :- X == unknown ; X = v(_) ; X = h(_) ; X = m(_) ; X = r(_).
 %% ... what a local's address or new memory holds goes with it
 ck_fx_whole(S0, Ss, S) :- ( ( memberchk(a(_), S0) ; member(r(_), S0) ) -> findall(a(N), member(a(N), S0), As), ck_fx_deep(As, Ss, S1), findall(h(J), member(r(J), S0), Rs), append([S0, S1, Rs], S2), sort(S2, S) ; S = S0 ).
 %% THE STORES OF WHICH EVERY SOURCE AND EVERY TARGET IS KNOWN, ff2(F, Form, the parameters whose borrow it may store); and
@@ -3201,19 +3366,33 @@ ck_fx_whole(S0, Ss, S) :- ( ( memberchk(a(_), S0) ; member(r(_), S0) ) -> findal
 ck_fx_answer(fx(F, _, Ss, Es, Gs), R) :- ck_fx_fix(Es, Ss, 12, Ss1), !,
     (   member(E, Es), ck_fx_edge(E, Ss1, Ts, S0, Form, Far), Form \== none,
         (   Far == far, memberchk(a(_), S0), R = tg(F, Form, Ts)
-        ;   \+ ( member(T, Ts), \+ ck_fx_out(T, _), \+ ( T == a('$mem'), ck_fx_fresh(Es, Ss1) ) ), ck_fx_whole(S0, Ss1, S1), \+ memberchk(unknown, S1), findall(J, ( member(S, S1), ( S = v(J) ; S = h(J) ) ), Js0), sort(Js0, Js), Js \== [], R = ff2(F, Form, Js) )
+        ;   \+ ( member(T, Ts), \+ ck_fx_out(T, _), \+ ( T == a('$mem'), ( ck_fx_fresh(Es, Ss1) -> true ; ck_fx_linked(Es, Ss1) ) ) ), ck_fx_whole(S0, Ss1, S1), \+ memberchk(unknown, S1), findall(J, ( member(S, S1), ( S = v(J) ; S = h(J) ; S = m(J) ) ), Js0), sort(Js0, Js), Js \== [], R = ff2(F, Form, Js) )
+    ;   memberchk(s('$mem', [_|_]), Ss1), \+ ( member(E, Es), ck_fx_edge(E, Ss1, Ts, S0, _, _), memberchk(a('$mem'), S0), member(T, Ts), T \= a(_) ), R = in(F)
     ;   once(( member(G, Gs), ccl_nm_get('$ck_fl2', G, Fl), member(_-T, Fl), ( T = deep(_) ; T = o(_) ) )), member(s(N, S), Ss1), member(X, S), ( X == res -> K = r ; X = g(V), atom(V), catch(ccl_declared(V, VT), _, fail), VT \= fn(_, _, _), ck_fx_carries(VT), K = g ), R = st(F, N, K) ).
 ck_fl2_unknown(P, Form, St0, St) :- ck_short_lived(P), nb_current('$ck_fl2_tg', [_|_]), nb_current('$ck_fn', F), nb_getval('$ck_fl2_tg', Tgs), member(tg(F0, Form0, Ts), Tgs), F0 == F, Form0 == Form, !,
-    (   member(T, Ts), ( T = v(_) ; T = h(_) ; T = r(_) ; T = g(_) ) -> ck_fail(borrow_stored, P, Form)
+    (   member(T, Ts), ( T = v(_) ; T = h(_) ; T = m(_) ; T = r(_) ; T = g(_) ) -> ck_fail(borrow_stored, P, Form)
     ;   findall(id(N), ( member(a(N), Ts), N \== '$mem', N \== P, ck_is_local(N) ), Os0),
-        ( memberchk(a('$mem'), Ts), Form = assign(_, L, _), ck_path(L, K), atom(K), ck_key_root(K, R), ck_is_local(R), R \== P -> Os = [mem(R, K)|Os0] ; Os = Os0 ), ck_fl2_hold(Os, P, St0, St) ).
+        ( memberchk(a('$mem'), Ts), Form = assign(_, L, _), ck_mh_owner(L, St0, B), B \== P -> ck_mh_slot(L, St0, B, O), Os = [O|Os0] ; Os = Os0 ), ck_fl2_hold(Os, P, St0, St) ).
 ck_fl2_unknown(_, _, St, St).
 ck_fl2_hold([], _, St, St).
-ck_fl2_hold([mem(R, K)|Os], P, St0, St) :- !, ( ck_state(St0, K, _) -> ck_set(St0, K, borrow(P), St1) ; ck_declare_under(St0, R, K, borrow(P), St1) ), ck_fl2_hold(Os, P, St1, St).   % the member of the block, by its path
+ck_fl2_hold([mem(R, K)|Os], P, St0, St) :- !, nb_setval('$ck_fl2_held', yes), ( ck_state(St0, K, _) -> ck_set(St0, K, borrow(P), St1) ; ck_declare_under(St0, R, K, borrow(P), St1) ), ck_fl2_hold(Os, P, St1, St).   % the member of the block, by its path
+ck_fl2_hold([blk(B)|Os], P, St0, St) :- !, ck_mh_hold(B, P, St0, St1), ck_fl2_hold(Os, P, St1, St).   % ... under no member's name, `v[i] = w'
 ck_fl2_hold([O|Os], P, St0, St) :- ck_hold_place(O, P, join, St0, St1), ck_fl2_hold(Os, P, St1, St).
 %% ... and such a member given what is no local's borrow holds none
-ck_mem_unhold(assign('=', L, _), St0, St) :- L = arrow(_, _), ck_path(L, K), atom(K), ck_state(St0, K, S), ( S = borrow(_) ; S = dangling(_) ), !, ck_set(St0, K, none, St).
+ck_mem_unhold(assign('=', L, _), St0, St) :- nb_getval('$ck_fl2_held', yes), ck_mh_place_key(L, St0, K), ( ck_state(St0, K, S) -> ( S = borrow(_) ; S = dangling(_) ), ck_set(St0, K, none, St) ; ck_mh_owner(L, St0, B), atom_concat(B, '->$held', HK), ck_state(St0, HK, _), ck_key_root(K, R), ck_declare_under(St0, R, K, none, St) ), !.
 ck_mem_unhold(_, St, St).
+ck_mem_given(assign('=', L, _), P, St0, St) :- nb_getval('$ck_fl2_held', yes), ck_mh_place_key(L, St0, K), ck_state(St0, K, S), ( S = borrow(_) ; S = dangling(_) ), !, ck_set(St0, K, borrow(P), St).   % ... and one given a parameter's borrow that a flow carries, that borrow
+ck_mem_given(_, _, St, St).
+ck_mh_value_of(id(T), St, B) :- !, atom(T), nb_getval('$ck_body0', Bd), findall(W, ( ck_ptr_write(Bd, T, W0), ck_strip_casts(W0, W) ), Ws), Ws \== [], \+ ( member(W, Ws), \+ ck_null(W), \+ ( nonvar(W), W \= id(_), ck_mh_value_of(W, St, B) ) ).   % a local that has such a value alone, a swap's
+ck_mh_value_of(R, St, B) :- memberchk(R, [index(_, _), member(_, _), arrow(_, _), deref(_)]), ck_mh_plain(R), ck_mh_owner(R, St, B).
+%% ... the place's old borrows let go first, a record's each; what the block itself held, `v[0] = v[1];', is no borrow of it
+ck_mh_put(L, B, P, StR, St0, St) :- ( ck_mh_place_key(L, StR, K) -> ( ck_mh_told(L, K, St0, _) -> ck_mh_record_keys(L, K, St0, Ks0), ( ck_state(St0, K, _) -> Ks = [K|Ks0] ; Ks = Ks0 ), ck_set_all(St0, Ks, none, St1) ; St1 = St0 ) ; St1 = St0 ),
+    ( P == B -> St = St1 ; ck_mh_pointer(L) -> ck_mh_slot(L, StR, B, O), ck_fl2_hold([O], P, St1, St) ; ck_mh_hold(B, P, St1, St) ).
+%% ... and a local record given one whose member is dead holds it dead, `struct sub t = s[1];'
+ck_mh_copy(N, R, StR, St0, St) :- ( nb_getval('$ck_fl2_held', yes), atom(N), nonvar(R), memberchk(R, [index(_, _), arrow(_, _), member(_, _), deref(_)]), ck_mh_plain(R), \+ ck_mh_pointer(R), ck_mh_place_key(R, StR, K), ck_mh_told(R, K, StR, Ss), member(S, Ss), S = dangling(_)
+    -> atom_concat(N, '.$held', HK), ck_put_key(N, HK, S, St0, St), ck_note_holder(N) ; St = St0 ).
+ck_mh_pointer(L) :- catch(ccl_type_of(L, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, ptr(_, _)), _, fail).
+ck_mh_slot(L, St, B, O) :- ( ck_mh_pointer(L), ck_mh_place_key(L, St, K), ck_key_root(K, R), ck_is_local(R) -> O = mem(R, K) ; O = blk(B) ).
 %% A CALL HANDS ON WHAT THE FUNCTION STORES (1.6.214): the borrows of each source, read before the call, go to each target's object -- the
 %% one that the argument names and those that its pointers reach (ck_fl2_names/4) --, a borrow of this function's local to no object
 %% that outlives it
@@ -3228,18 +3407,127 @@ ck_fl2_result(_, _, _, St, St).
 ck_fl2_result_([], _, St, St).
 ck_fl2_result_([K-P|KPs], N, St0, St) :- nb_setval('$ck_fl2_held', yes), ( ck_state(St0, K, _) -> ck_set(St0, K, borrow(P), St1) ; ck_declare_under(St0, N, K, borrow(P), St1) ), ck_fl2_result_(KPs, N, St1, St).
 ck_fl2_borrows(v(J), Args, Ps, St, Bs) :- ccl_nth(J, Args, A), ck_param_type(Ps, J, PT), ( ck_flow_borrow(A, PT, St, P), P \= static(_) -> Bs = [P] ; Bs = [] ).
+ck_fl2_borrows(m(J), Args, Ps, St, Bs) :- !, ( ck_fl2_names(J, Args, Ps, St, R, Ns), Ns \== [R] -> Bs = Ns ; Bs = [] ).
 ck_fl2_borrows(h(J), Args, Ps, St, Bs) :- ( ck_fl2_names(J, Args, Ps, St, _, Ns) -> Bs = Ns ; Bs = [] ).
+%% WHAT NEW MEMORY HOLDS GOES WHERE THE MEMORY GOES, AND IS READ WHERE A CALL READS IT (1.6.214; C17 6.2.4/2, 6.5.16.1): `own struct sub *s = malloc(...); { char w[4]; s->ud = w; } show(s);' read
+%% w after its block with no word, and so did each road that the memory takes with a borrow under it, `s->ud': `t->next = move(s);', `t = move(s);', `a[0] = move(s);', a store of it into the
+%% caller's object, `b->subs = move(s);' -- the borrow left with the function --, a call that gives it, `s = mk(w);', and one that links it, `link(&b, move(s));'. The keys under the memory go
+%% with a move to its new name (ck_mh_carry/7), `borrow_stored' where the new holder outlives the local; and a call that is handed memory whose member dangles is refused
+%% where the function, or one that it calls, reads a member of the name (ck_rd_reads/2): `sfree(move(s))', which reads `next' alone, is taken after the block, as C has it
+ck_mh_args(Args, Callee, St) :- ( ( nb_getval('$ck_fl2_held', yes) ; nb_current('$ck_holders', [_|_]) ) -> ck_mh_args_(Args, [Callee|Args], St) ; true ).   % ... or a function that the call names, `qsort(s, n, sizeof *s, cmp)'
+ck_mh_args_([], _, _).
+ck_mh_args_([A|As], Cs, St) :- ( ck_mh_dead(A, St, K, HK, M, P), ck_mh_reads(Cs, M), \+ ( atom_concat(K, '->[', E), sub_atom(HK, 0, _, _, E), Cs = [id(F)|_], ccl_nm_get('$ck_rd', F, _), \+ ( ck_rd_in(Cs, X), memberchk(X, [any, el, step]) ) ) -> ck_held_name(HK, N), ck_fail_dangling(N, P) ; true ), ck_mh_args_(As, Cs, St).   % `say(&s[0])' over a function that steps no pointer reads no other element
+ck_mh_reads(Cs, M) :- ck_rd_in(Cs, X), ( X == any -> true ; M == '$held' -> ( X == el -> true ; X = m(M1), ck_rd_pointer(M1) ) ; sub_atom(M, 0, 1, _, '[') -> X == el ; X == m(M) ), !.
+ck_mh_dead(A0, St, K, HK, M, P) :- ck_mh_place(A0, K0), ( K = K0, How = same ; ck_state(St, K0, borrow(K)), atom(K), ck_mh_second(K0, K, How) ),
+    ( How \== inner, ck_under_states(St, K, Ps), member(HK-dangling(P), Ps), ck_mh_member(HK, M) ; ck_mh_block(St, K), ck_mh_held(K, St, HK, dangling(P)), M = '$held' ).
+ck_mh_block(St, K) :- ck_state(St, K, S), memberchk(S, [live, loose, array]).
+ck_mh_place(A0, K) :- ck_strip_casts(A0, A1), ck_strip_move(A1, A2), ck_strip_casts(A2, A), ( A = addr(B) -> ( B = index(_, I), I \== int(0), ck_mh_key(B, K) -> true ; ck_mh_path(B, K) ) ; \+ ( A = index(_, _), catch(ccl_type_of(A, T), _, fail), \+ ck_own_type(T) ), ck_mh_path(A, K) ).   % an argument's place, by itself or by its address, an element's own where its index is a constant; a plain element is its value, which is read (ck_mh_read/2)
+ck_mh_path(E, K) :- nonvar(E), ( ck_path(E, K0) -> K = K0, atom(K) ; ( E = index(A, _) ; E = member(A, _) ; E = arrow(A, _) ; E = deref(A) ; E = cast(_, A) ; E = bin('+', A, _) ; E = bin('-', A, _) ; E = postinc(A) ; E = preinc(A) ; E = postdec(A) ; E = predec(A) ) -> ck_mh_path(A, K) ).   % ... an element's, its array's
+%% THE KEY OF A PLACE IN NEW MEMORY (1.6.214; C17 6.5.2.1/2): `s->ud', `s->[1].ud' for `s[1].ud', `v->[0]' for `v[0]' and `*v', `s->v.[2]' for `s->v[2]', a constant index alone; a second name of the block is the block's, `*q'
+%% over `q = &s->ud' is no key and is held under the block's one, `s->$held' (ck_mh_owner/3)
+ck_mh_place_key(E, St, K) :- ck_mh_key(E, K0), ck_key_root(K0, R), ( ck_state(St, R, borrow(S)), atom(S), ck_mh_block(St, S) -> ck_mh_second(R, S, same), atom_concat(R, Sfx, K0), atom_concat(S, Sfx, K) ; K = K0 ).
+%% a second name of a block, by what its function gives it: the block's own pointer alone, `same'; places in it alone, `inner'; or one that walks, `any'
+ck_mh_second(Q, S, How) :- nb_getval('$ck_body0', B), findall(W, ( ck_ptr_write(B, Q, W0), ck_strip_casts(W0, W), \+ ck_null(W) ), Ws),
+    ( \+ ( member(W, Ws), \+ ck_path(W, S) ) -> How = same ; \+ ( member(W, Ws), \+ ( W = addr(_) ; W = bin(_, _, _) ) ) -> How = inner ; How = any ).
+ck_mh_key(E, K) :- nonvar(E), ( E = arrow(_, _) ; E = member(_, _) ), ck_path(E, K), !, atom(K), sub_atom(K, _, _, _, '->').
+ck_mh_key(member(E, F), K) :- ( ck_mh_first(E, A) -> ck_mh_key(arrow(A, F), K) ; ck_mh_key(E, K0), atomic_list_concat([K0, '.', F], K) ).
+ck_mh_key(deref(A0), K) :- ck_strip_casts(A0, A), ( A = bin('+', B, I) -> true ; B = A, I = int(0) ), ck_mh_key(index(B, I), K).
+ck_mh_key(index(A, I), K) :- ck_int_const(I, V), integer(V), V >= 0, ( ck_path(A, KA) -> atom(KA) ; ck_mh_key(A, KA) ), catch(ccl_type_of(A, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, T1), _, fail),
+    ( T1 = ptr(_, _) -> atomic_list_concat([KA, '->[', V, ']'], K) ; T1 = arr(_, _), sub_atom(KA, _, _, _, '->'), atomic_list_concat([KA, '.[', V, ']'], K) ).
+ck_mh_first(index(A, I), A) :- I == int(0), catch(ccl_type_of(A, T), _, fail), catch(ccl_resolve_type(T, ptr(_, _)), _, fail).
+%% the block that a place is in
+ck_mh_owner(L, St, B) :- ck_mh_ptr(L, E), ck_mh_path(E, P0), ( ck_state(St, P0, borrow(P1)), atom(P1) -> B = P1 ; B = P0 ), ck_state(St, B, S), memberchk(S, [live, loose]), !.
+%% ... and the pointer that it goes through
+ck_mh_ptr(L, _) :- var(L), !, fail.
+ck_mh_ptr(arrow(E, _), E).
+ck_mh_ptr(deref(E), E).
+ck_mh_ptr(member(E, _), P) :- ck_mh_ptr(E, P).
+ck_mh_ptr(index(A, _), P) :- ( catch(ccl_type_of(A, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> ck_mh_ptr(A, P) ; P = A ).
+%% what the value at a place in new memory borrows, where a key told it: a record's by the keys under it; one by a computed index what each element holds
+ck_mh_value(E, St, Ps) :- nonvar(E), memberchk(E, [index(_, _), member(_, _), arrow(_, _), deref(_)]), ck_mh_plain(E), ck_mh_owner(E, St, B),
+    ( ck_mh_place_key(E, St, K) -> ( ck_mh_told(E, K, St, Ss) -> true ; atom_concat(K, '.', K1), findall(S, ck_mh_held(K1, St, _, S), Ss), Ss \== [] ) ; ck_under_states(St, B, Us), findall(S, ( member(_-S, Us), ( S = borrow(_) ; S = dangling(_) ) ), Ss), Ss \== [] ),
+    findall(P, ( member(S, Ss), ( S = borrow(P) ; S = dangling(P) ), atom(P) ), Ps).
+ck_mh_told(_, K, St, [S]) :- ck_state(St, K, S), !.
+ck_mh_told(E, K, St, Ss) :- ck_mh_record_keys(E, K, St, Ks), Ks \== [], findall(S, ( member(K1, Ks), ck_state(St, K1, S) ), Ss).
+%% ... the keys of a record in the block, `s->[1].ud' of `s[1]' and `s->ud' of `s[0]'
+ck_mh_record_keys(E, K, St, Ks) :- ( ck_mh_first(E, A) -> ck_mh_path(A, B), atom_concat(B, '->', Pre) ; E = deref(A), ck_mh_path(A, B) -> atom_concat(B, '->', Pre) ; atom_concat(K, '.', Pre) ),
+    St = st(Frs), findall(K1, ( member(fr(Os, _), Frs), member(K1-S, Os), atom(K1), atom_concat(Pre, Sfx, K1), \+ sub_atom(Sfx, 0, 1, _, '['), ( Sfx == '$held' -> true ; \+ sub_atom(Sfx, 0, 1, _, '$') ), \+ ck_owner_state(S) ), Ks0), sort(Ks0, Ks).
+ck_mh_plain(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, T1), _, fail), T1 \= arr(_, _), ( T1 = ptr(_, _) -> \+ ck_own_type(T) ; T1 = base(_, Ss), T2 = base([], Ss), ck_fx_carries(T2), \+ ck_owner_in_type(T2) ).   % a pointer that nothing owns, or a record of such; `own struct sub *s' puts own with the record that `s[1]' is
+%% a value read out of new memory: a dead one of its own key, or the block's one where nothing told the place's
+ck_mh_read(E, St) :- ( ( nb_getval('$ck_fl2_held', yes) ; nb_current('$ck_holders', [_|_]) ), ck_mh_plain(E),
+        ( ck_mh_place_key(E, St, K), ck_state(St, K, SK) -> SK = dangling(P), HK = K ; ck_mh_ptr(E, E1), ck_mh_path(E1, Q), ck_state(St, Q, borrow(S)), atom(S), ck_mh_second(Q, S, any), ck_under_states(St, S, Ps), member(HK-dangling(P), Ps), ck_mh_member(HK, M), sub_atom(M, 0, 1, _, '[') ; ck_mh_ptr(E, E1), ck_mh_path(E1, Q), ( ck_state(St, Q, borrow(S)), atom(S) -> true ; S = Q ), ck_mh_block(St, S), atom_concat(S, '.', S1), ck_mh_held(S1, St, HK, dangling(P)) )
+    ->  ck_held_name(HK, N), ck_fail_dangling(N, P) ; true ).
+%% the member at a key's end, one of memory that a pointer names; `$held', what a function's store left under no member's name, `set(s, w)' over `s->ud = u' (ck_mh_hold/4)
+ck_mh_member(HK, M) :- sub_atom(HK, _, _, _, '->'), !, findall(B, ( sub_atom(HK, B, 1, _, '.') ; sub_atom(HK, B0, 2, _, '->'), B is B0 + 1 ), Bs), max_list(Bs, B1), B2 is B1 + 1, sub_atom(HK, B2, _, 0, M).
+%% ... and what the holders of the block hold so, `b.$held' for `b.subs' and `s->$held' for `s->next'
+ck_mh_held(K, St, HK, S) :- ck_mh_base(K, B), member(E, ['.$held', '->$held']), atom_concat(B, E, HK), ck_state(St, HK, S), ( S = borrow(_) ; S = dangling(_) ), \+ ck_held_void(HK, St).
+ck_mh_base(K, B) :- member(Sep, ['.', '->']), sub_atom(K, N, _, _, Sep), sub_atom(K, 0, N, _, B).
+ck_mh_hold(B, P, St, St) :- P == B, !.   % what a block gives itself, `push(vv[0], 9)' over a vector of vectors, is no borrow of its own that ends with a call (found by ccllib's owners.c)
+ck_mh_hold(B, P, St0, St) :- nb_setval('$ck_fl2_held', yes), atom_concat(B, '->$held', K), ( ck_state(St0, K, S0) -> ( S0 == dangling(P) -> S = borrow(P) ; ck_lib_more(S0, P, S) ), ck_set(St0, K, S, St) ; ck_key_root(B, R), ck_declare_under(St0, R, K, borrow(P), St) ).
+%% a record whose every pointer is an own one, each null or given away, holds nothing: `clear(&b)' over a list of dead registrations
+ck_held_void(HK, St) :- atom_concat(B, '->$held', HK), !, ck_state(St, B, S), memberchk(S, [null, moved]).   % a pointer that holds no block
+ck_held_void(HK, St) :- atom_concat(R, '.$held', HK), ck_local_type(R, T), catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail), ccl_members_of(T, Ms), \+ ( member(member(MT, _, _), Ms), \+ ck_own_type(MT), ck_carries_type(MT) ),
+    ck_own_under(St, R, Fs), Fs \== [], \+ ( member(F, Fs), ck_state(St, F, FS), \+ memberchk(FS, [null, moved]) ).
+%% ... from the next statement on, whatever its fields hold then
+ck_held_sweep(St0, St) :- ( nb_getval('$ck_fl2_held', H), ( nb_current('$ck_holders', Hs) -> true ; Hs = [] ), ( H == yes ; Hs \== [] ), St0 = st(Frs) ->
+        findall(HK, ( ( member(R, Hs), atom_concat(R, '.$held', HK) ; H == yes, member(fr(Os, _), Frs), member(HK-_, Os), atom(HK), sub_atom(HK, _, _, 0, '->$held') ), ck_state(St0, HK, S), S \== none, ck_held_void(HK, St0) ), HKs), ( HKs == [] -> St = St0 ; ck_set_all(St0, HKs, none, St) )
+    ; St = St0 ).
+%% ... a member read through the block's own name or a second one, `struct sub *q = s; q->ud'
+ck_mh_alias_read(E, F, St) :- (   ( nb_getval('$ck_fl2_held', yes) ; nb_current('$ck_holders', [_|_]) ), ( E = id(Q), ck_state(St, Q, borrow(S)), atom(S) -> ck_mh_second(Q, S, How) ; ck_mh_path(E, S), How = same ), atomic_list_concat([S, '->', F], K),
+        ( How == same, ck_state(St, K, SK) -> SK = dangling(P), HK = K ; How == any, ck_under_states(St, S, Ps), member(HK-dangling(P), Ps), ck_mh_member(HK, F) ; ck_rd_pointer(F), atom_concat(K, '.', K1), ck_mh_held(K1, St, HK, dangling(P)) )
+    ->  ck_held_name(HK, N), ck_fail_dangling(N, P) ; true ).
+%% the borrows under a value that an owner takes: Src's of the memory P, what P's holders hold, and those that a call's new memory holds
+ck_mh_carry(Src, P, Key, Form, StR, St0, St) :- findall(SK-S, ( member(SK-S, Src), ( S = borrow(X) ; S = dangling(X) ), atom(X), \+ ck_under_root(X, P, P, _) ), Cs0),
+    ( ( nb_getval('$ck_fl2_held', yes) ; nb_current('$ck_holders', [_|_]) ) -> findall(SK-S, ( ck_mh_held(P, StR, _, S), arg(1, S, X), atom(X), atom_concat(P, '->$held', SK) ), Cs1), append(Cs0, Cs1, Cs) ; Cs = Cs0 ),
+    ( Cs == [] -> St = St0 ; nb_setval('$ck_fl2_held', yes), ck_mh_dest(Key, Form, StR, D), ck_mh_carry_(Cs, P, Key, D, Form, St0, St) ).
+ck_mh_dest(none, Form, St, D) :- !, ( Form = assign(_, L, _) -> ck_where(L, St, D) ; D = unknown ).
+ck_mh_dest(Key, _, _, D) :- ck_key_root(Key, R), ( ck_is_local(R), \+ ( ck_is_param(R), \+ ck_param_storage(R), \+ ( ck_local_type(R, T), ck_own_type(T) ) ) -> D = key(R) ; D = out ).
+ck_mh_carry_([], _, _, _, _, St, St).
+ck_mh_carry_([SK-S|Cs], P, Key, D, Form, St0, St) :-
+    (   D == out -> ( ( S = dangling(X) ; S = borrow(X), ck_short_lived(X) ) -> ck_fail(borrow_stored, X, Form) ; St1 = St0 )
+    ;   D = key(R) -> atom_concat(P, Sfx, SK), atom_concat(Key, Sfx, TK), ( ck_state(St0, TK, S0) -> ( S = borrow(X), sub_atom(TK, _, _, 0, '$held') -> ck_lib_more(S0, X, S1) ; S1 = S ), ck_set(St0, TK, S1, St1) ; ck_declare_under(St0, R, TK, S, St1) )
+    ;   D = local(E1), ck_held_key(E1, K, _), ck_root(E1, R, _) -> ( S = borrow(X) -> ck_hold_place(E1, X, join, St0, St1) ; ck_put_key(R, K, S, St0, St1), ck_note_holder(R) )
+    ;   Form = assign(_, L, _), ck_mh_path(L, LK), ck_mh_base(LK, B), ck_mh_block(St0, B), arg(1, S, X) -> ck_mh_hold(B, X, St0, St2), ( S = dangling(_) -> atom_concat(B, '->$held', K), ck_set(St2, K, S, St1) ; St1 = St2 )   % an element of an array in a block
+    ;   St1 = St0 ),
+    ck_mh_carry_(Cs, P, Key, D, Form, St1, St).
+ck_mh_moved(SK, S, TK, P, Key, Form, St0, St) :- ( ck_mh_member(TK, _) -> ck_mh_carry([SK-S], P, Key, Form, St0, St0, St) ; ( S = borrow(_) ; S = dangling(_) ), ck_key_root(Key, R), ck_is_local(R) -> ck_put_key(R, TK, S, St0, St), ck_note_holder(R) ; St = St0 ).   % `struct bus c = b;' over `b.subs->ud', and `struct sub t = *s;', whose member it is
+ck_mh_made(R, St, Cs) :- ( ck_strip_casts(R, call(id(F), Args)), ck_fl2_fresh_args(F, JMs), catch(ccl_declared(F, fn(_, Ps, _)), _, fail) -> findall(SK-borrow(P), ( member(J-M, JMs), M \== any, ck_fl2_borrows(v(J), Args, Ps, St, Bs), member(P, Bs), atom_concat('$mk->', M, SK) ), Cs) ; ck_mh_through(R, St, Cs) -> true ; Cs = [] ).
+ck_mh_through(R, St, Cs) :- nb_getval('$ck_fl2_held', yes), ck_strip_casts(R, call(id(F), Args)), atom(F), ccl_nm_get('$ck_fl2', F, Fl),
+    findall(SK-S, ( member(m(J)-ret, Fl), ccl_nth(J, Args, A), A = move(E), ck_path(E, K), ck_under_states(St, K, Ps), member(HK-S, Ps), ck_mh_member(HK, _), atom_concat(K, Sfx, HK), atom_concat('$mk', Sfx, SK) ), Cs), Cs \== [].   % `t = tail(move(s))': what its block held, the result's may hold
+%% the names of the members that each function reads, m(M), and of what it names and calls, g(G) and c(G); any where it calls through a value
+ck_rd_table(Fns) :- forall(member(f(F, _, B, _), Fns), ( findall(X, ck_rd_item(B, X), Xs0), sort(Xs0, Xs), ccl_nm_put('$ck_rd', F, Xs) )).
+ck_rd_item(T, X) :- compound(T),
+    (   T = assign('=', L, R), nonvar(L), ( L = arrow(E, F) ; L = member(E, F) ), atom(F) -> ( ck_rd_item(E, X) ; ck_rd_item(R, X) )   % a member written is not read
+    ;   ( T = member(E, F), nonvar(E), E = index(A, I) ; T = addr(E), nonvar(E), E = index(A, I), F = none ) -> ( X = step ; F \== none, X = m(F) ; ck_rd_item(A, X) ; ck_rd_item(I, X) )   % a member of an element, an element's address: no element read
+    ;   ( T = arrow(_, F) ; T = member(_, F) ), atom(F), X = m(F)
+    ;   ( T = index(A, I) ; T = deref(A), I = int(0) ) -> ( X = el ; ck_rd_item(A, X) ; ck_rd_item(I, X) )
+    ;   T = id(G) -> atom(G), X = g(G)
+    ;   ( T = postinc(_) ; T = preinc(_) ; T = assign('+=', _, _) ; T = bin('+', _, _) ), X = step
+    ;   T = call(C, _), ( nonvar(C), C = id(G), atom(G) -> X = c(G) ; X = any )
+    ;   T =.. [_|As], member(A, As), nonvar(A), ck_rd_item(A, X) ).
+%% ... and a record of the program's that holds a borrow under no member's name, `b.$held' of `on(&b, w)', handed to a function that reads no member which could give it: `bus_free(&b)', which reads
+%% the own pointers `subs' and `next' alone, after w's block
+ck_rd_spared(F, Args, St, V) :- nb_getval('$ck_unread', none), nb_current('$ck_holders', [_|_]), atom(F), ccl_nm_get('$ck_rd', F, _), member(A, Args), ck_mh_place(A, K), ck_key_root(K, V), ck_holder(V),
+    ck_under_states(St, V, Ps), member(_-dangling(_), Ps), !, \+ ( ck_rd_of(id(F), X1), ( memberchk(X1, [any, el]) -> true ; X1 = m(M), ck_rd_pointer(M) ) ).
+ck_rd_pointer(M) :- ccl_tab_list('$ccl_tags', Ts), member(_-Ms, Ts), is_list(Ms), member(member(T, M0, _), Ms), M0 == M, \+ ck_own_type(T), ck_carries_type(T), !.
+ck_rd_in([C|As], X) :- ck_rd_of(C, X) ; member(A, As), ck_strip_casts(A, B), B = id(G), atom(G), ccl_nm_get('$ck_rd', G, _), ck_rd_of(B, X).
+%% what a function, or one that it calls or names, reads: m(M), and any where it calls through a value or another unit's
+ck_rd_of(id(F), X) :- atom(F), !, ck_rd_of_([F], [], X).
+ck_rd_of(_, any).
+ck_rd_of_([F|Fs], Seen, X) :- memberchk(F, Seen), !, ck_rd_of_(Fs, Seen, X).
+ck_rd_of_([F|Fs], Seen, X) :- ( ccl_nm_get('$ck_rd', F, Xs) -> ( member(X, Xs), ( memberchk(X, [any, el, step]) ; X = m(_) ) ; findall(G, ( member(c(G), Xs) ; member(g(G), Xs), ccl_nm_get('$ck_rd', G, _) ), Gs), append(Gs, Fs, Fs1), ck_rd_of_(Fs1, [F|Seen], X) )
+    ; ( nb_getval('$ck_rd_lib', Ls), memberchk(F, Ls) ; ck_c_library_name(F) ) -> ck_rd_of_(Fs, [F|Seen], X) ; X = any ).
 %% the object that an argument gives, by its name, and the names of what its pointers reach
-ck_fl2_names(I, Args, Ps, St, R, Ns) :- ccl_nth(I, Args, A), ck_param_type(Ps, I, PT), ck_fl2_root(A, PT, St, R), atom(R), ( ck_is_local(R), \+ ( ck_is_param(R), \+ ck_param_storage(R) ) -> ck_fl2_reach([R], [R], St, Ns) ; Ns = [R] ).
+ck_fl2_names(I, Args, Ps, St, R, Ns) :- ccl_nth(I, Args, A0), ck_strip_move(A0, A), ck_param_type(Ps, I, PT), ck_fl2_root(A, PT, St, R), atom(R), ( ck_is_local(R), \+ ( ck_is_param(R), \+ ck_param_storage(R) ) -> ck_fl2_reach([R], [R], St, Ns) ; Ns = [R] ).
 ck_fl2_root(A, PT, St, R) :- catch(ccl_resolve_type(PT, T1), _, fail),
     ( ( T1 = ptr(_, _) ; T1 = arr(_, _) ) -> ck_borrows_from(A, St, R) ; ( T1 = ref(_, _) ; T1 = rref(_, _) ), A \= addr(_) -> ( ck_borrows_from(addr(A), St, R) -> true ; ck_path_root(A, R), atom(R), ck_is_local(R), \+ ck_is_ref(R) ) ; ck_path_root(A, R) ).   % ... a local bound to a reference, whose address nothing took
 ck_fl2_reach([], _, _, []).
 ck_fl2_reach([R|Rs], Seen, St, Ns) :-
-    findall(P, ( ck_local_type(R, RT), \+ catch(ccl_resolve_type(RT, arr(_, _)), _, fail), ck_state(St, R, S), ck_fl2_held(R, S, P) ; ck_under_states(St, R, KSs), member(K-S, KSs), ck_fl2_held(K, S, P) ), Ps0), sort(Ps0, Ps),
+    findall(P, ( ck_local_type(R, RT), \+ catch(ccl_resolve_type(RT, arr(_, _)), _, fail), ck_state(St, R, S), ck_fl2_held(R, S, P, St) ; ck_under_states(St, R, KSs), member(K-S, KSs), ck_fl2_held(K, S, P, St) ), Ps0), sort(Ps0, Ps),
     findall(P, ( member(P, Ps), \+ memberchk(P, Seen) ), New), append(Seen, New, Seen1),
     findall(P, ( member(P, New), ck_is_local(P), \+ ( ck_is_param(P), \+ ck_param_storage(P) ) ), Next), append(Rs, Next, Rs1), ck_fl2_reach(Rs1, Seen1, St, Ns0), append(Ps, Ns0, Ns1), sort(Ns1, Ns).
-ck_fl2_held(_, S, P) :- ( S = borrow(P) ; S = slot(P) ; S = mixed(P) ), atom(P).
-ck_fl2_held(K, dangling(P), _) :- ck_key_root(K, R), \+ nb_getval('$ck_unread', R), ck_held_name(K, N), ck_fail_dangling(N, P).
+ck_fl2_held(_, S, P, _) :- ( S = borrow(P) ; S = slot(P) ; S = mixed(P) ), atom(P).
+ck_fl2_held(K, dangling(P), _, St) :- ck_key_root(K, R), \+ nb_getval('$ck_unread', R), \+ ck_held_void(K, St), ck_held_name(K, N), ck_fail_dangling(N, P).
 ck_fl2_put([], _, _, _, _, St, St).
 ck_fl2_put([T-Bs|TBs], F, Args, Ps, St0, St1, St) :- ck_fl2_static(T, Bs, F, Args, Ps, St0), ck_fl2_objs(T, Args, Ps, St0, Objs), ck_fl2_put_all(Objs, Bs, call(id(F), Args), St1, St2), ck_fl2_put(TBs, F, Args, Ps, St0, St2, St).
 %% ... none of a local where the target may be static storage, or, for a flow that the older scan has not, what a call gave
@@ -3261,7 +3549,9 @@ ck_fl2_put_all([O|Os], Bs, Form, St0, St) :- ck_fl2_put_each(Bs, O, Form, St0, S
 ck_fl2_put_each([], _, _, St, St).
 ck_fl2_put_each([P|Ps], O, Form, St0, St) :-
     (   O = out(_) -> ( ck_short_lived(P) -> ck_fail(borrow_stored, P, Form) ; St1 = St0 )
+    ;   O = id(R), atom(R), ck_mh_block(St0, R), ck_mh_dest(R, none, St0, key(_)) -> ck_mh_hold(R, P, St0, St1)   % a pointer to new memory stands for its block: `set(s, w)' took s's own state (1.6.214)
     ;   ck_where(O, St0, out) -> ( ck_short_lived(P) -> ck_fail(borrow_stored, P, Form) ; St1 = St0 )
+    ;   O = id(R), atom(P), P \== R, ck_key_root(P, R) -> St1 = St0   % an object holds no borrow of its own field: its tied member does, `b->e = b->d + k' (ck_complete_ties/2)
     ;   ck_lib_store_into(O, P, join, Form, St0, St1) ),
     ck_fl2_put_each(Ps, O, Form, St1, St).
 %% THE C LIBRARY'S OUT-PARAMETERS THAT TAKE A PLACE IN AN ARGUMENT (1.6.128; C17 7.22.1.3/5 and 7.22.1.4/5: strtod and strtol store
@@ -3416,7 +3706,7 @@ ck_lib_container_of(id(N), St, Pl) :- atom(N), ( ck_local_type(N, T), catch(ccl_
 ck_hold_place(E1, P, Mode0, St0, St) :- ck_held_key(E1, K, KMode), ck_root(E1, R, _), !, ( Mode0 == default -> Mode = KMode ; Mode = Mode0 ), ck_hold_key(R, K, Mode, P, St0, St).
 ck_hold_place(_, _, _, St, St).
 ck_hold_key(R, K, Mode, P, St0, St) :-
-    (   ck_state(St0, K, S0) -> ( Mode == join -> ck_lib_more(S0, P, S) ; S = borrow(P) ), ck_set(St0, K, S, St)
+    (   ck_state(St0, K, S0) -> ( Mode == join, \+ ck_held_void(K, St0) -> ck_lib_more(S0, P, S) ; S = borrow(P) ), ck_set(St0, K, S, St)
     ;   ck_declare_under(St0, R, K, borrow(P), St) ),
     ( K == R -> true ; ck_note_holder(R) ).
 ck_declare_under(st(Frs), R, K, S, st(Frs1)) :- nb_getval('$ccl_scope', Ls), ( ck_frame_index(Ls, R, 0, I) -> true ; length(Ls, I) ), ck_insert_at(Frs, I, K-S, Frs1).
@@ -3485,7 +3775,7 @@ ck_holder(R) :- nb_current('$ck_holders', Hs), Hs \== [], memberchk(R, Hs).
 ck_held_borrow(St, N, P) :- ck_under_states(St, N, Ps), findall(P0, ( member(_-S, Ps), ( S = borrow(P0) ; S = dangling(P0) ) ), Bs), Bs = [_|_], ck_first_of(Bs, P).
 %% a holder read whole -- copied, handed on, returned, a library member called on it -- reads what it holds: a dangling
 %% borrow under it is `borrow_after_move'; a member read reads what that member holds, not its siblings
-ck_held_read(St, K) :- ( nb_current('$ck_holders', [_|_]), ck_key_root(K, R), ck_holder(R), \+ nb_getval('$ck_unread', R), ck_under_states(St, K, Ps), member(HK-dangling(P), Ps) -> ck_held_name(HK, N), ck_fail_dangling(N, P) ; true ).
+ck_held_read(St, K) :- ( nb_current('$ck_holders', [_|_]), ck_key_root(K, R), ck_holder(R), \+ nb_getval('$ck_unread', R), ck_under_states(St, K, Ps), member(HK-dangling(P), Ps), \+ ( atom_concat(K, Sfx, HK), sub_atom(Sfx, _, _, _, '->') ), \+ ck_held_void(HK, St) -> ck_held_name(HK, N), ck_fail_dangling(N, P) ; true ).   % ... and its own pointer's block is read by its members and by a call (ck_mh_args/3)
 %% ... AND WHAT ITS OBJECT WAS HANDED AT NO MEMBER'S NAME (1.6.127): a flow's store and a library member's are under the object's
 %% `$held' -- `fill(&t, m)' over `void fill(struct tok *t, const char *s) { t->s = s; }' --, so a read of a member that
 %% carries a pointer and has no state of its own reads that key: `fill(&t, m); free(m); puts(t.s);' was built
@@ -3495,7 +3785,7 @@ ck_held_member_read(St, M, K) :-
     ->  ck_fail_dangling(R, P)
     ;   true ).
 ck_held_name(HK, N) :- ( sub_atom(HK, B, _, _, '.[') ; sub_atom(HK, B, _, _, '.$top') ), !, sub_atom(HK, 0, B, _, N).
-ck_held_name(HK, N) :- ( atom_concat(N0, '.$held', HK) -> N = N0 ; N = HK ).   % a holder's `$held' is named by the holder
+ck_held_name(HK, N) :- ( ( atom_concat(N0, '.$held', HK) ; atom_concat(N0, '->$held', HK) ) -> N = N0 ; N = HK ).   % a holder's `$held' is named by the holder
 ck_key_root(K, R) :- atom(K), findall(B, ( sub_atom(K, B, _, _, '.') ; sub_atom(K, B, _, _, '->') ), Bs), ( sort(Bs, [B0|_]) -> sub_atom(K, 0, B0, _, R) ; R = K ).
 ck_call_tie(call(F, Args), St, P) :-
     ck_callee_sig(F, fn(R, Ps, _)), ccl_tie_of(R, Y),
@@ -3511,6 +3801,7 @@ ck_param_index([_|Ps], Y, I0, I) :- I1 is I0 + 1, ck_param_index(Ps, Y, I1, I).
 ck_tie_source(addr(E), St, P) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ck_view_type(T), !,
     ( ck_borrows_from(E, St, P0) -> P = P0 ; ck_static_value(E) -> ck_static_name(E, N), P = static(N) ; P = static(nothing) ).
 ck_tie_source(A, St, P) :- ck_borrows_from(A, St, P), !.
+ck_tie_source(addr(E), St, K) :- ck_path(E, K), ck_own_under(St, K, [_|_]), !.   % C++: an object handed to a reference, `node *r = at(s, 0);' over `node *at(scene &s, int i) tie s', whose address no expression takes (1.6.214): the result was new memory
 ck_tie_source(A, _, static(N)) :- ck_static_value(A), ck_static_name(A, N).
 %% A VIEW (0.295; CCLLIB.md's phase 1a: `string_view', `span'): an instance of a type macro that its macro file names a
 %% view (`view_<N>', ccl_view_macro/1 in library(ccl_syntax)) is to the safe part a borrow, as a pointer is,
@@ -3548,7 +3839,7 @@ ck_no_escape(cond(_, A, B), St) :- !, ck_no_escape(A, St), ck_no_escape(B, St). 
 ck_no_escape(comma(_, B), St) :- !, ck_no_escape(B, St).
 ck_no_escape(call(id(F), Args), St) :- ck_fl2_fresh_args(F, JMs), catch(ccl_declared(F, fn(_, Ps, _)), _, fail), member(J-_, JMs), ck_fl2_borrows(v(J), Args, Ps, St, [P|_]), ck_short_lived(P), !, ck_fail(borrow_escapes, P, call(id(F), Args)).
 %% NEW MEMORY THAT HOLDS A LOCAL'S ADDRESS DOES NOT LEAVE WITH IT (1.6.214): `b->q = &x; return b;' over b's own block or a plain pointer's
-ck_no_escape(E, St) :- ( E = id(N) ; E = move(id(N)) ), atom(N), ( nb_current('$ck_fl2_tg', [_|_]) -> true ; nb_current('$ck_fl2_held', yes) ), ( ck_state(St, N, live) ; ck_state(St, N, loose) ), ck_under_states(St, N, Ps), member(_-S, Ps), ( S = borrow(P) -> ck_short_lived(P) ; S = dangling(P) ), !, ck_fail(borrow_escapes, P, E).
+ck_no_escape(E, St) :- ( E = id(N) ; E = move(id(N)) ), atom(N), ( nb_current('$ck_fl2_tg', [_|_]) -> true ; nb_current('$ck_fl2_held', yes) ), ck_under_states(St, N, Ps), member(HK-S, Ps), ( ( ck_state(St, N, live) ; ck_state(St, N, loose) ) -> true ; ck_mh_member(HK, _) ), ( S = borrow(P) -> ck_short_lived(P) ; S = dangling(P) ), !, ck_fail(borrow_escapes, P, E).
 ck_no_escape(E, St) :-
     nb_getval('$ck_ret_tie', RT),
     (   nb_getval('$ck_ret', Ret), ck_ref_as_ptr(Ret, RP), RP \== Ret                 % C++: a reference result is a pointer out
@@ -3705,8 +3996,8 @@ ck_stmt(if(_, not(id(F)), B, none), St0, St) :- atom(F), sub_atom(F, 0, _, _, '$
 %% THE DROP OF A STATEMENT'S TEMPORARY BY ITS CLEANUP FLAG (1.6.214; library(ccl_cpp)'s cpp_drop_temp/3): the flag is set where the
 %% object is made and says that it stands, so the drop runs where the object's owners are held and is none where nothing made it or a
 %% move emptied it -- both roads of the `if' were followed, and the one with no drop was a leak across a call that may throw
-ck_stmt(if(0, id(F), S, none), St0, St) :- St0 = st(_), atom(F), sub_atom(F, 0, _, _, '$tf'), ck_flag_drop(S, V), !,
-    ( ck_own_under(St0, V, Fs) -> true ; Fs = [] ), ck_set_all(St0, Fs, moved, St1), ck_dangle_all(St1, Fs, St).
+ck_stmt(if(0, id(F), S, none), St0, St) :- St0 = st(_), atom(F), sub_atom(F, 0, _, _, '$tf'), ck_flag_drop(S, V), ( ck_own_under(St0, V, Fs) -> true ; Fs = [] ),
+    \+ ( Fs == [], ck_temp_destroyed(if(0, id(F), S, none), _) ), !, ck_set_all(St0, Fs, moved, St1), ck_dangle_all(St1, Fs, St).   % ... a class with no own field, the library's string, is destroyed by the rule below, which ends what was borrowed of it
 %% -- and before the rule of a class's temporary below, whose block's form took it (1.6.214)
 ck_stmt(if(L, C, B, none), St0, St) :- C = id(_), ck_temp_destroyed(if(L, C, B, none), _), !, ck_stmt(B, St0, St).   % ... and a statement's temporary's asks its own (0.207)
 ck_stmt(if(_, _, T, E), dead, St) :- ck_holds_label(if(T, E)), !, ck_stmt(T, dead, StT), ( E == none -> StE = dead ; ck_stmt(E, dead, StE) ), ck_merge(StT, StE, St).   % a dead if's branch that holds a label (1.6.80), its condition never evaluated
@@ -3753,7 +4044,7 @@ ck_stmt(expr(L, assign('=', id(N), E)), St0, St) :- atom(N), sub_atom(N, 0, 5, _
 ck_stmt(expr(L, E), _, _) :- ck_dropped_value(E), !, ck_line(L), ck_fail(dropped_temporary, temporary, E).   % a call's value that has a drop, thrown away (0.262)
 ck_stmt(expr(L, E), _, _) :- ck_dropped_memory(E, D), !, ck_line(L), ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % new memory thrown away (0.309)
 ck_stmt(expr(L, E), St0, dead) :- ck_noreturn_call(E), !, ( St0 \== dead, \+ ( E = call(id(F), _), nb_current('$ck_noreturn_fns', Fs), memberchk(F, Fs) ) -> nb_setval('$ck_live_return', yes) ; true ), ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, _).   % a call that does not return ends its path (1.6.15)
-ck_stmt(expr(L, E), St0, St) :- !, ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, St).
+ck_stmt(expr(L, E), St00, St) :- !, ck_line(L), ck_held_sweep(St00, St0), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, St).
 ck_stmt(defer(L, ['$autodrop'(V)], _), St0, St) :- !, ck_line(L), ck_defer(St0, '$autodrop'(L, V), St).   % an object's drop (0.262): its mark is the defer
 ck_stmt(defer(L, ['$autodrops'(V)], _), St0, St) :- !, ck_line(L), ck_defer(St0, '$autodrop'(L, V), St).   % an array's elements' drops (1.6.137)
 ck_stmt('$autodrop'(_, V), St0, St) :- !, ck_autodrop(V, St0, St).
@@ -3788,7 +4079,7 @@ ck_stmt(for(L, Init, C, Step, S), St0, St) :- !, ck_line(L),
     ck_loop_ends(C, Ends), ck_loop_with_step(S, Step, C, Ends, St3, St4),
     ck_scope_end(St4, St), ck_bpath_pop, ccl_scope_pop.
 ck_stmt(R, St0, _) :- ( R = return(_) ; R = return(_, _) ), St0 \== dead, nb_setval('$ck_live_return', yes), fail.   % a return that a path reaches (1.6.105, ck_return_type_warn/3)
-ck_stmt(return(L), St0, dead) :- !, ck_line(L), nb_setval('$ck_ret_class', other), ck_released_out(St0, St0r), ck_exit_all(St0r, return).
+ck_stmt(return(L), St0, dead) :- !, ck_line(L), nb_setval('$ck_ret_class', other), nb_setval('$ck_ret_fields', other), ck_released_out(St0, St0r), ck_exit_all(St0r, return).
 %% a coroutine's skeleton (0.108): co_return leaves every scope as a return does; the promise, the frame and the
 %% suspensions are the lowering's, their expressions read as any
 ck_stmt(coro_begin(L, _, _, _), St, St) :- !, ck_line(L).
@@ -3803,9 +4094,11 @@ ck_stmt(return(L, move(E)), St0, St) :- nb_getval('$ck_ret', Ret), ck_ref_as_ptr
 ck_stmt(return(L, E), St0, St) :- ccl_lang(cpp), ck_place_returned(E), nb_getval('$ck_ret', Ret), ck_ref_as_ptr(Ret, RP), RP \== Ret, !, nb_setval('$ck_ret', RP), ck_stmt(return(L, addr(E)), St0, St), nb_setval('$ck_ret', Ret).   % AN OBJECT THAT OWNS RETURNED BY REFERENCE IS ITS ADDRESS (1.6.214; [stmt.return]/2): `Bag &get() { return in; }' was `own field not whole at the return'
 %% A REFERENCE RESULT THAT NAMES WHAT OWNS IS ITS ADDRESS, A BORROW ([expr.prim.id], [dcl.ref]; 1.6.214): `vector<int> &get() { return v; }' of a class's member was
 %% `a borrowed struct's own field not whole at the return', as a value moved out
+%% A POINTER RETURNED AS A TRUTH VALUE LEAVES NOTHING OF ITSELF BEHIND (1.6.214; C17 6.3.1.2, [conv.bool]): `bool f(int n) { return &n; }' and `return ar;' of a local array were `a borrow leaves the function'
+ck_stmt(return(L, E), St0, St) :- ck_ret_truth(E), !, ck_stmt(return(L, bin('!=', E, int(0))), St0, St).
 ck_stmt(return(L, E), St0, St) :- nb_getval('$ck_ret', Ret), ck_ref_as_ptr(Ret, RP), RP \== Ret, ck_path(E, K), ck_by_value(E), ( ck_own_under(St0, K, [_|_]) -> true ; ck_has_array_under(St0, K) ), !, ck_stmt(return(L, addr(E)), St0, St).
 ck_stmt(return(L, E), St0, St) :- nb_getval('$ck_ret', Ret), Ret \== none, ck_truth_of(E, Ret), !, ck_stmt(return(L, not(not(E))), St0, St).   % a pointer returned as a truth value is no borrow (1.6.214): `_Bool f(void) { int k; return &k; }'
-ck_stmt(return(L, E), St0, dead) :- !, ck_line(L), ck_ret_class(E, RC), nb_setval('$ck_ret_class', RC), ck_dropped_assign(E, St0, return(E)), ck_slot_whole(E, return(E)), ck_anchor_addrs(E, St0, St1), ck_no_escape(E, St1), ck_own_result_elem(E), ck_static_borrow_result(E, St1), ck_consume_or_use(E, St1, St2), ck_released_out(St2, St2r), ck_exit_all(St2r, return(E)).
+ck_stmt(return(L, E), St0, dead) :- !, ck_line(L), ck_ret_class(E, RC), nb_setval('$ck_ret_class', RC), ck_ret_fields_note(E, St0), ck_dropped_assign(E, St0, return(E)), ck_slot_whole(E, return(E)), ck_anchor_addrs(E, St0, St1), ck_no_escape(E, St1), ck_own_result_elem(E), ck_static_borrow_result(E, St1), ck_consume_or_use(E, St1, St2), ck_released_out(St2, St2r), ck_exit_all(St2r, return(E)).
 ck_stmt(break(L), St0, dead) :- !, ck_line(L), ck_exit_to_loop(St0, break).
 ck_stmt(continue(L), St0, dead) :- !, ck_line(L), ck_exit_to_loop(St0, continue).
 ck_stmt(goto(Ln, L), St, dead) :- !, ck_line(Ln), ck_goto(L, Ln, St).
@@ -3894,6 +4187,7 @@ ck_initialized_local(Sto, Vs) :- ccl_lang(cpp), \+ memberchk(Sto, [static, exter
 %% not go on (`__builtin_trap()', `__builtin_verbose_trap'), or `__builtin_unreachable()'. Its arguments are walked as any call's;
 %% then no owner is asked, as the program ends there -- or goes on where `longjmp' leads, a jump the check follows no more than
 %% before. The path went on to the block's end, where new memory still live was refused, `plain pointer not consumed'
+ck_noreturn_call(call(id(F), _)) :- nb_current('$ck_hidden', [H|Hs]), memberchk(F, [H|Hs]), !, fail.   % a local's name (ck_hidden_callees/4)
 ck_noreturn_call(call(id(F), _)) :- atom(F), ( F == '__builtin_unreachable' ; F == '__builtin_longjmp' ; ccl_trap_builtin(F, _, _, ends) ; atom_concat('__builtin_', F, B), ccl_lib_builtin(B, _, T), ccl_noreturn_type(T) ), !.   % `__builtin_abort()' too, which ck_lib_calls/2 names abort (1.6.47)
 ck_noreturn_call(call(id(F), _)) :- atom(F), catch(ccl_type_of(id(F), T), _, fail), T \== unknown, ccl_resolve_type(T, R), ccl_noreturn_type(R), !.
 ck_noreturn_call(cast(T, E)) :- ccl_void_typed(T), !, ck_noreturn_call(E).                 % `(void)exit(1);'
@@ -3919,15 +4213,19 @@ ck_noreturn_call(stmt_expr(block(Is))) :- ck_never(block(Is)), !.   % `throw x;'
 %% that returned before it. So the functions that may return are found first, the least set of them ('$ck_may_return'): each function
 %% whose return or end a path reaches with the calls of the others not yet in the set ending their paths; what is left returns never
 ck_noreturn_fns(Units) :- nb_setval('$ck_noreturn_fns', []),
-    findall(F-B, ( ck_unit_item(Units, function(_, _, Ret, F, _, _, B)), atom(F), B \== none, \+ catch(ccl_gattr_of(Ret, weak), _, fail) ), FBs),   % a weak definition may give way to another unit's
+    findall(F-b(Ps, B), ( ck_unit_item(Units, function(_, _, Ret, F, Ps, _, B)), atom(F), B \== none, \+ catch(ccl_gattr_of(Ret, weak), _, fail) ), FBs),   % a weak definition may give way to another unit's
     findall(F, member(F-_, FBs), Fs0), sort(Fs0, Fs),
-    findall(c(F, B, Ks, J), ( member(F-B, FBs), ck_ending_callees(B, Fs, Ks), ( ck_expr_jumps(B) -> J = yes ; J = no ) ), Cs),
-    nb_setval('$ck_noreturn_fns', Fs), ck_noreturn_rounds(Cs, all), nb_setval('$ck_reach_se', yes).
+    findall(c(F, h(B, Hs), Ks, J), ( member(F-b(Ps, B), FBs), ck_ending_callees(B, Fs, Ks1, Ks), ck_hidden_callees(Ks1, Ps, B, Hs), ( ck_expr_jumps(B) -> J = yes ; J = no ) ), Cs),
+    nb_setval('$ck_noreturn_fns', Fs), ck_noreturn_rounds(Cs, all), nb_setval('$ck_reach_se', yes), nb_setval('$ck_hidden', []).
 %% a round: each function left whose callees lost one of theirs in the round before is asked again
-ck_noreturn_rounds(Cs, Lost) :- findall(F, ( member(c(F, B, Ks, J), Cs), ( Lost == all -> true ; ck_sorted_meet(Lost, Ks, [_|_]) ), nb_setval('$ck_reach_se', J), \+ ck_never(B) ), New0), sort(New0, New),
+ck_noreturn_rounds(Cs, Lost) :- findall(F, ( member(c(F, h(B, Hs), Ks, J), Cs), ( Lost == all -> true ; ck_sorted_meet(Lost, Ks, [_|_]) ), nb_setval('$ck_hidden', Hs), nb_setval('$ck_reach_se', J), \+ ck_never(B) ), New0), sort(New0, New),
     (   New == [] -> true
     ;   nb_getval('$ck_noreturn_fns', Fs), ck_sorted_less(Fs, New, Fs1), nb_setval('$ck_noreturn_fns', Fs1), findall(c(F, B, Ks, J), ( member(c(F, B, Ks, J), Cs), \+ memberchk(F, New) ), Cs1), ck_noreturn_rounds(Cs1, New) ).
-ck_ending_callees(B, Fs, Ks) :- findall(K, ( ck_sub_term(X, B), nonvar(X), X = call(id(K), _), atom(K) ), Ks0), sort(Ks0, Ks1), ck_sorted_meet(Ks1, Fs, Ks).
+%% ... and a parameter or a local of a function's name is another function (1.6.214; C17 6.2.1/4): over `static void stop(void) { exit(3); }' the call in `void go(void (*stop)(void)) {
+%% stop(); }' ended every caller's path, so what the callers held was lost with no word; the rounds know no scope
+ck_hidden_callees([], _, _, []) :- !.
+ck_hidden_callees(Ks, Ps, B, Hs) :- findall(N, ( ( member(param(_, N), Ps) ; ck_sub_term(V, B), nonvar(V), V = var(N, _, _) ), atom(N) ), Ns0), sort(Ns0, Ns), ck_sorted_meet(Ks, Ns, Hs).
+ck_ending_callees(B, Fs, Ks1, Ks) :- findall(K, ( ck_sub_term(X, B), nonvar(X), X = call(id(K), _), atom(K) ), Ks0), sort(Ks0, Ks1), ck_sorted_meet(Ks1, Fs, Ks).
 %% two sorted lists: what both hold, and what the first alone holds
 ck_sorted_meet([X|Xs], [Y|Ys], Zs) :- !, compare(O, X, Y), ( O = (=) -> Zs = [X|Zs1], ck_sorted_meet(Xs, Ys, Zs1) ; O = (<) -> ck_sorted_meet(Xs, [Y|Ys], Zs) ; ck_sorted_meet([X|Xs], Ys, Zs) ).
 ck_sorted_meet(_, _, []).
@@ -4104,9 +4402,14 @@ ck_refine_logical(bin('||', A, B), St, St, StF) :- !, ck_refine(A, St, _, St1), 
 ck_refine_logical(not(C), St, StT, StF) :- !, ck_refine(C, St, StF, StT).
 ck_refine_logical(comma(_, B), St, StT, StF) :- ck_refine(B, St, StT, StF).
 ck_refine_null(C, St, StThen, StElse) :-
-    (   ck_null_test(C, E, Sense) -> ( Sense == null -> ck_set_null(E, St, T0), ck_realloc_refine(E, null, T0, StThen), ck_realloc_refine(E, live, St, StElse)
-                                       ; ck_realloc_refine(E, live, St, StThen), ck_set_null(E, St, F0), ck_realloc_refine(E, null, F0, StElse) )   % realloc's old block by its result's test (1.6.34)
+    (   ck_null_test(C, E, Sense) -> ( Sense == null -> ck_set_null(E, St, T0), ck_realloc_refine(E, null, T0, StThen), ck_refine_live(E, St, StElse)
+                                       ; ck_refine_live(E, St, StThen), ck_set_null(E, St, F0), ck_realloc_refine(E, null, F0, StElse) )   % realloc's old block by its result's test (1.6.34)
     ;   StThen = St, StElse = St ).
+%% ... AND AN OWNER THAT HOLDS A NULL TAKES NO ROAD WHERE ITS TEST FINDS AN OBJECT (1.6.214; C17 6.8.4.1/2): in the first pass of a loop over `own struct sec *l = NULL;' the
+%% branch `else if (l && n) { k->next = move(l->kv); l->kv = move(k); }' was `owner used before it was given anything: 'l->kv''; the next pass, whose l may hold one, walks it.
+%% None of an owner whose address the function takes, as a lambda that captures it by reference does
+ck_refine_live(id(N), St, dead) :- atom(N), ck_state(St, N, null), ck_own_under(St, N, [_|_]), nb_getval('$ck_body0', B), \+ ( ck_sub_term(X, B), nonvar(X), X = addr(E), E == id(N) ), !.
+ck_refine_live(E, St, StL) :- ck_realloc_refine(E, live, St, St1), ck_gv_live(E, St1, StL).
 ck_null_test(not(E), E, null) :- !.
 ck_null_test(bin('==', E, N), E, null) :- ck_null(N), !.
 ck_null_test(bin('==', N, E), E, null) :- ck_null(N), !.
@@ -4245,7 +4548,9 @@ ck_decls([var(N, T0, Init0)|Vs], St00, St) :-
     ;   ( Fs \== [] ; Ts \== [] )
     ->  ck_var_tie(N, T, St3, St5), ( Init == none -> St6 = St5 ; ck_fill(N, T, Init, var(N, Init), St5, St6) )
     ;   ck_var_tie(N, T, St3, St5),
-        (   Init == none -> St6 = St5
+        (   Init == none, T \== T0, Init0 \== none, ck_ref_lent(Init0, St5, LP) -> ck_bind_var(N, LP, var(N, Init0), St5, St6)   % C++: A REFERENCE TO WHAT A TIED CALL LENDS (1.6.214): `node &r = at(s, 0); free(s.v); r.k' was read with no word
+        ;   Init == none, T \== T0, Init0 \== none, ck_ref_temporary(Init0) -> ck_declare(St5, N, borrow(N), St6)   % C++: A REFERENCE THAT KEEPS A TEMPORARY IS ITS OBJECT'S NAME (1.6.214; [class.temporary]/6): `const S *e; { const S &r = one(3); e = &r; } e->v' read the temporary after its block
+        ;   Init == none -> St6 = St5
         ;   Init = init(Items), ck_view_type(T) -> ck_view_init(N, Items, var(N, Init), St5, St6)   % A VIEW is the borrow of its source (0.295)
         ;   Init = init(Items) -> ( Slots == yes -> SB = none ; SB = N ), ck_init_slots(Items, T, SB, St5, St6)
         ;   ck_expr(Init, St5, St5a),
@@ -4256,10 +4561,10 @@ ck_decls([var(N, T0, Init0)|Vs], St00, St) :-
             ;   ck_borrowing_type(T), ck_borrows_from(Init, St5a, P0) -> ck_complit_key(St5a, P0, St5b, P), ck_bind_var(N, P, var(N, Init), St5b, St6)   % a closure of a reference capture is a borrow of the captured local (0.100)
             ;   ck_is_pointer_type(T), ck_plain_value(St5a, Init, _) -> ck_declare(St5a, N, null, St6)   % A POINTER only (0.100): `int x = n' had made x an owner in the null state, and a closure capturing x by value borrowed it                 % a COPY OF A NULL, OR OF A LOCAL WITH NO OWNERSHIP STATE, IS NULL TO THE CHECK (0.99): `int *q = p' with p null was a fresh value, and q `not consumed'; and its sum with an integer, and of an anchored pointer (0.299, ck_plain_value/3)
             ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_static_value(Init) -> ck_static_name(Init, SN), ck_bind_var(N, static(SN), var(N, Init), St5a, St6)   % STATIC STORAGE, a borrow that nothing ends (0.294)
-            ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_fresh_value(Init), \+ ck_ref_to_place(N, Init) -> ck_declare(St5a, N, loose, St6), ck_note_realloc(N, Init)
+            ;   ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_fresh_value(Init), \+ ck_ref_to_place(N, Init) -> ck_declare(St5a, N, loose, St6r), ck_note_realloc(N, Init), ck_ra_plain(N, Init, St5, St6r, St6)
             ;   ck_is_pointer_type(T), ck_null(Init), \+ ck_is_static(N) -> ck_declare(St5a, N, none, St6)   % A PLAIN POINTER DECLARED NULL IS A KEY OF ITS FRAME (1.6.20), a static local's kept as it was, one that holds nothing the check follows: in no frame, a label's join took it for a declaration that a goto jumped over
             ;   ck_no_owner_behind(N, T, Init, var(N, Init)), ck_note_static_copy(N, T, Init), St6 = St5a ) ) ),
-    ck_sj_note_result(N, Init0), ck_res_write(id(N), Init0, St6, St7), ( Init0 \== none, ck_is_pointer_type(T) -> ck_far_note(N, Init0, St7, St7a), ( ck_is_ref(N) -> TgI = addr(Init0) ; TgI = Init0 ), ck_tg_note(N, TgI, St7a, St8) ; St8 = St7 ), ck_el_note(N, T, Init0, St8, St9), ck_junk_note(N, T, Init0, St9, St10), ck_fl2_result(N, Init0, St10, St10, St11), ck_decls(Vs, St11, St).
+    ck_sj_note_result(N, Init0), ck_res_write(id(N), Init0, St6, St7), ( Init0 \== none, ck_is_pointer_type(T) -> ck_far_note(N, Init0, St7, St7a), ( ck_is_ref(N) -> TgI = addr(Init0) ; TgI = Init0 ), ck_tg_note(N, TgI, St7a, St8) ; St8 = St7 ), ck_el_note(N, T, Init0, St8, St9), ck_junk_note(N, T, Init0, St9, St10), ck_fl2_result(N, Init0, St10, St10, St11a), ck_mh_copy(N, Init0, St10, St11a, St11), ck_decls(Vs, St11, St).
 %% A PLAIN POINTER THAT NO ROAD GAVE A VALUE IS NOT FREED (1.6.214; C17 6.3.2.1/2, 7.22.3.3/2): `char *p; if (c) p = malloc(4); free(p);' was built, and the run stopped in free. A local declared
 %% with no initializer whose address nothing takes has a key, `p.$junk': junk, no road gave it a value, or mj, one road did and the one beside it did not. A free, a realloc and an own parameter of either are
 %% refused. The program's own test may tell the roads apart, `if (c) free(p);', so an mj is told no more where a test, a loop or a function that may not return stands after the join, and a junk
@@ -4326,12 +4631,24 @@ ck_far_end([N-T|NTs], St0, St) :- ( ck_state(St0, N, borrow(_)) -> ck_set(St0, N
 %% a call that may replace the field reaches the place (ck_hs_end/3). A pointer to const gives none of its fields away
 ck_hs_split(E, _, _, _) :- var(E), !, fail.
 ck_hs_split(arrow(X, F), Y, I, F) :- atom(F), ck_hs_ptr(X, Y, I), !.
-ck_hs_split(member(X, F), Y, I, F) :- atom(F), nonvar(X), ( X = index(Y, I), ck_pointer_operand(Y) -> true ; X = deref(P) -> ck_hs_ptr(P, Y, I) ; X = id(R), ( ck_is_ref(R) -> true ; catch(ccl_type_of(X, XT), _, fail), ( XT = ref(_, _) ; XT = rref(_, _) ) ) -> Y = X, I = none ), !.
+ck_hs_split(member(X, F), Y, I, F) :- atom(F), nonvar(X), ( X = index(Y, I), ( ck_pointer_operand(Y) ; ck_hs_table(Y) ) -> true ; X = deref(P) -> ck_hs_ptr(P, Y, I) ; X = id(R), ( ck_is_ref(R) -> true ; catch(ccl_type_of(X, XT), _, fail), ( XT = ref(_, _) ; XT = rref(_, _) ) ) -> Y = X, I = none ), !.
 ck_hs_split(member(X, F), Y, I, T) :- atom(F), nonvar(X), ( X = member(_, _) ; X = arrow(_, _) ), ck_hs_split(X, Y, I, F0), atomic_list_concat([F0, '.', F], T).
+%% ... an array of records in an object that a pointer reaches, `s->v[i].name'
+ck_hs_table(Y) :- nonvar(Y), ( Y = arrow(_, _) ; Y = member(_, _) ), ck_hs_deep(Y), ck_hs_type(Y, arr(_, _)).   % ... no const one
+ck_place_type(E, T) :- ( E \= id(_), catch(ccl_type_of(E, T), _, fail), T \== unknown -> true ; ck_ref_view(E, V), catch(ccl_type_of(V, T), _, fail), T \== unknown ).
+ck_hs_type(E, T) :- ck_place_type(E, T0), catch(ccl_resolve_type(T0, T), _, fail).   % a C++ reference's object by its type
+ck_hs_deep(E) :- nonvar(E), ( E = arrow(P, _) -> true ; E = member(X, _), nonvar(X), ( X = deref(P) -> true ; X = index(P, _), ck_pointer_operand(P) -> true ; X = id(R), ck_is_ref(R) -> \+ ck_borrowed_place(X, _), P = none ; ( X = index(Z, _) -> true ; Z = X ), ck_hs_deep(Z), P = none ) ),
+    ( P == none -> true ; ck_pointer_operand(P), catch(ccl_type_of(deref(P), T), _, fail), T \== unknown, \+ ck_const_type(T) ).
 ck_hs_ptr(bin('+', Y, I), Y, I) :- ck_pointer_operand(Y), !.
 ck_hs_ptr(Y, Y, none) :- ck_pointer_operand(Y).
 %% such a place, no key of the state's: h(R, I, F)
-ck_hs_place(E, St, h(R, I, F)) :- nonvar(E), ( E = arrow(_, _) ; E = member(_, _) ), ck_hs_typed(E), \+ ( ck_path(E, K), ck_state(St, K, _) ), \+ ck_own_elem(E, _), \+ ( ck_tg_keys(E, St, Ys), Ys = [_|_], ck_tg_root(E, P, _), ck_tg_of(P, St, Rs), \+ memberchk(other, Rs) ), ck_hs_split(E, Y, I0, F), ck_hs_root(Y, St, R), ( I0 == none, ck_path(Y, K), K == R -> I = at0 ; I = I0 ), !.
+ck_hs_place(E, St, h(R, I, F)) :- nonvar(E), ( E = arrow(_, _) ; E = member(_, _) ), ck_hs_typed(E), \+ ( ck_path(E, K), ck_state(St, K, _) ), \+ ck_own_elem(E, _), \+ ( ck_tg_keys(E, St, Ys), Ys = [_|_], ck_tg_root(E, P, _), ck_tg_of(P, St, Rs), \+ memberchk(other, Rs) ), ck_hs_split(E, Y, I0, F), ck_hs_root(Y, St, R), ( I0 == none, ck_path(Y, K), K == R -> I = at0 ; ck_hs_offset(Y, R, J) -> ck_hs_moved_by(J, I0, I) ; I = I0 ), !.
+%% ... BY AN INDEX OF THE POINTER'S OWN (1.6.214): `rec *q = r + 1; char *b = q[0].name; free(r[1].name); puts(b);' read freed memory with no word, q[0] taken for r[0]. A local that
+%% another value than the pointer itself was given names the element that its value and the index say, where both are numbers, and one of no known number else, `off'
+ck_hs_offset(Y0, R, J) :- ck_strip_casts(Y0, id(V)), atom(V), V \== R, nb_getval('$ck_body0', B), findall(W1, ( ck_sub_term(X, B), nonvar(X), ( X = var(V1, _, W), V1 == V, W \== none ; X = assign('=', L, W), L == id(V) ), ck_strip_casts(W, W1) ), Ws), \+ ( Ws = [W0], ck_path(W0, K0), K0 == R ),
+    ( Ws = [W2], ( W2 = bin('+', Y1, int(J)) ; W2 = addr(index(Y1, int(J))) ), ck_strip_casts(Y1, Y2), ck_path(Y2, K), K == R -> true ; J = off ).
+ck_hs_moved_by(off, _, off) :- !.
+ck_hs_moved_by(J, I0, I) :- ( I0 == none -> I = int(J) ; I0 = int(N) -> M is J + N, I = int(M) ; I = off ).
 ck_hs_typed(E) :- ( ck_hs_owned(E) -> true ; ck_ref_view(E, V), V \== E, ck_hs_owned(V) ).   % ... a C++ reference's too, which the check has as a pointer
 ck_hs_owned(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ck_own_type(T), ck_is_pointer_type(T).
 %% the pointer that it is reached from: an owner's path; the source of the borrow of a local pointer that the function gives one value, where that is an object, or such a pointer itself; else the local pointer, `q = q->next', whose places are others' after its next value (ck_hs_moved/3); the text of
@@ -4352,30 +4669,68 @@ ck_hs_drop([], St, St).
 ck_hs_drop([K-Hs|T], St0, St) :- ( Hs == [] -> S = none ; S = hs(Hs) ), ck_set(St0, K, S, St1), ck_hs_drop(T, St1, St).
 %% ... that a free, a move or an own parameter may empty
 ck_hs_taken(E, St, H) :- ck_hs_place(E, St, H), ck_hs_split(E, Y, _, _), \+ ( catch(ccl_type_of(Y, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, T2), _, fail), ( T2 = ptr(_, PT) -> true ; PT = T2 ), ck_const_type(PT) ).
+%% ... NOR WHAT AN OBJECT THAT IS CONST HAS AS ITS OWN, BY AN OWN POINTER OR A PART OF IT, AT ANY DEPTH (1.6.214): `void f(const struct vec *l) { free(l->v[1].a); }' was
+%% taken, and its caller kept what it had read of that field across the call, `char *b = l.v[1].a; f(&l); puts(b);', since a pointer to const says that nothing of the object
+%% is replaced (ck_may_replace/2). A mutable member of C++ is no part of it
+ck_hs_frozen(E0, St) :- ( ck_ref_view(E0, E) -> true ; E = E0 ), ck_hs_frozen1(E, St), !.
+ck_hs_frozen1(E0, St) :- ck_strip_casts(E0, E), nonvar(E), ck_hs_frozen_(E, St).
+ck_hs_frozen_(index(X, _), St) :- ck_hs_frozen1(X, St).
+ck_hs_frozen_(deref(X), St) :- ck_hs_frozen1(X, St).
+ck_hs_frozen_(id(V), St) :- atom(V), ck_borrows_from(id(V), St, P), atom(P), P \== V, ck_key_root(P, R), P \== R, catch(ccl_type_of(deref(id(R)), T), _, fail), T \== unknown, ck_const_type(T).   % `struct it *p = &l->v[1];'
+ck_hs_frozen_(E, St) :- ( E = arrow(X, _) -> O = deref(X) ; E = member(X, _), O = X ), \+ ck_mutable_slot(E), catch(ccl_type_of(E, T), _, fail), T \== unknown, ( ck_is_pointer_type(T) -> ck_own_type(T) ; true ), ( catch(ccl_type_of(O, OT), _, fail), OT \== unknown, ck_const_type(OT) -> true ; ck_hs_frozen1(X, St) ).
+%% ... handed to a function that replaces one of its fields, `reset(&l->v[1])'
+ck_hs_frozen_arg(A0, Callee, I, St) :- ( ck_lv_known(Callee), Callee = id(G), ccl_nm_get('$ck_leaves', G, Ls), memberchk(lv(I, _, _, _), Ls), ck_may_replace(Callee, I), ck_by_address(A0, Callee, I, A1), ck_strip_casts(A1, A), nonvar(A),
+        ( A = addr(X) -> true ; X = deref(A) ), ck_hs_frozen(X, St), ck_hs_type(X, T), T = base(_, [struct(_, _)]), ccl_members_of(T, Ms), ck_member_fields(Ms, '', '', Fs), member(F, Fs), \+ ck_hs_left('$x', h('$x', none, F), Callee, I, St)
+    ->  ck_slot_name(X, N), ck_fail(borrow_consumed, N, call(Callee)) ; true ).
 %% the field given away: the same field by its own key, where the pointer may name that object, holds a value too or the free is of nothing; what was read out of either ends
-ck_hs_give(h(R, I, F), E, Form, St0, St) :- ( ck_hs_source(E, St0, R1), R1 \== R -> Hs = [h(R, I, F), h(R1, none, F)] ; Hs = [h(R, I, F)] ), findall(KS, ( member(H, Hs), ck_hs_keys(H, St0, L), member(KS, L) ), KSs0), ( ck_tg_keys(E, St0, Ys) -> findall(Y-YS, ( member(Y, Ys), ck_state(St0, Y, YS) ), KSs1), append(KSs1, KSs0, KSs2) ; KSs2 = KSs0 ), ( ck_hs_certain(R, St0) -> KSs = KSs2 ; ck_hs_like(F, St0, KSs3), append(KSs2, KSs3, KSs) ),
+ck_hs_give(h(R, I, F), E, Form, St0, St) :- ( ck_hs_frozen(E, St0) -> ck_hs_text(h(R, I, F), CT), ck_fail(borrow_consumed, CT, Form) ; true ), ( ck_hs_source(E, St0, R1), R1 \== R -> Hs = [h(R, I, F), h(R1, none, F)] ; Hs = [h(R, I, F)] ), findall(KS, ( member(H, Hs), ck_hs_keys(H, St0, L), member(KS, L) ), KSs0), ( ck_tg_keys(E, St0, Ys) -> findall(Y-YS, ( member(Y, Ys), ck_state(St0, Y, YS) ), KSs1), append(KSs1, KSs0, KSs2) ; KSs2 = KSs0 ), ( ck_hs_certain(R, St0) -> KSs = KSs2 ; ck_hs_like(F, St0, KSs3), append(KSs2, KSs3, KSs) ),
     ( member(K-S, KSs), memberchk(S, [moved, partial]) -> ck_fail(use_after_move, K, Form) ; member(K-unset, KSs) -> ck_fail(owner_unset, K, Form) ; ck_gv_raw(h(R, I, F), Form, St0), ck_gv_gone(R, Form, St0) ),
-    findall(K, member(K-_, KSs), Ks), ck_dangle_all(St0, Ks, St1), ck_hs_end_all(Hs, St1, St2), ck_gv_put(h(R, I, F), freed, St2, St),
+    findall(K, member(K-_, KSs), Ks), ck_dangle_all(St0, Ks, St1), ck_hs_end_all(Hs, St1, St2a), ck_hs_base_kept(E, St0, St2a, St2), ck_gv_put(h(R, I, F), freed, St2, St),
     nb_getval('$ck_hs_fns', Fs), nb_getval('$ck_fn', Fn), ( memberchk(Fn, Fs) -> true ; nb_setval('$ck_hs_fns', [Fn|Fs]) ).
+%% ... but the pointer that the place is reached through, whose object holds the field and is no part of what the field owned: `own struct item *r = move(slow->next); slow->next = NULL;' (1.6.214)
+ck_hs_base_kept(E, St0, St1, St) :- ( ck_path_root(E, V), atom(V), ck_state(St0, V, S), S = borrow(_), ck_state(St1, V, dangling(_)) -> ck_set(St1, V, S, St) ; St = St1 ).
 %% ... a pointer that is no owner, no new memory and no object of the function may name any of the structs whose field of that name the state holds: `p->in = s; free(s->a); free(p->in->a);'
 ck_hs_certain(R, St) :- ck_state(St, R, S), ( ck_owner_state(S) ; memberchk(S, [loose, anchor, array]) ), !.
-ck_hs_like(F, st(Frs), KSs) :- findall(K-S, ( member(Sep, ['->', '.', '[].']), atom_concat(Sep, F, E), member(fr(Os, _), Frs), member(K-S, Os), atom(K), ( S == array -> true ; ck_owner_state(S) ), atom_concat(_, E, K) ), KSs).
+ck_hs_like(F, st(Frs), KSs) :- findall(K-S, ( member(Sep, ['->', '.', '[].']), atom_concat(Sep, F, E), member(fr(Os, _), Frs), member(K-S, Os), atom(K), ( S == array -> true ; ck_owner_state(S) ), atom_concat(_, E, K), \+ ck_hs_unnamed(K), \+ ( S == unset, ck_key_root(K, R), ( ck_state(st(Frs), R, unset) -> true ; nb_getval('$ck_body0', B), \+ ck_hs_copied(B, R) ) ) ), KSs).   % ... nor one of an owner that has no value yet, `own struct S *r = move(q->next);', or whose value no plain pointer was given
+%% ... but a field of a local whose address the function never takes, `struct S t = move(v[i]);' over a parameter v (1.6.214)
+ck_hs_unnamed(K) :- \+ sub_atom(K, _, _, _, '->'), ck_key_root(K, R), ck_is_local(R), nb_getval('$ck_body0', B),
+    ( ccl_lang(c) -> \+ ( ck_sub_term(X, B), nonvar(X), X = addr(E), ck_mh_path(E, P), ck_key_root(P, R) ) ; \+ ck_hs_bound(B, R) ).
+ck_hs_copied(T, _) :- \+ compound(T), !, fail.
+ck_hs_copied(id(N), R) :- !, N == R.
+ck_hs_copied(T, R) :- ( T = arrow(X, _) ; T = move(X) ; T = not(X) ; T = call(id(free), [X]) ), X == id(R), !, fail.
+ck_hs_copied(assign('=', L, V), R) :- L == id(R), !, ck_hs_copied(V, R).
+ck_hs_copied(T, R) :- ( T = if(_, X, A, B) -> true ; T = while(_, X, A) -> B = none ; T = cond(X, A, B) ), X == id(R), !, ( ck_hs_copied(A, R) -> true ; ck_hs_copied(B, R) ).
+ck_hs_copied(bin(Op, X, Y), R) :- memberchk(Op, ['==', '!=', '&&', '||']), !, member(Z, [X, Y]), Z \== id(R), ck_hs_copied(Z, R).
+ck_hs_copied(T, R) :- T =.. [_|As], member(A, As), ck_hs_copied(A, R).
+%% ... in C++ one that no reference may be bound to: named by its fields that are no records, moved into an object or given a value
+ck_hs_bound(T, _) :- \+ compound(T), !, fail.
+ck_hs_bound(id(N), R) :- !, N == R.
+ck_hs_bound(member(X, F), R) :- X == id(R), !, catch(ccl_type_of(member(X, F), T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail).
+ck_hs_bound(var(_, _, V), R) :- V == move(id(R)), !, fail.
+ck_hs_bound(assign('=', L, V), R) :- !, ( L \== id(R), ck_hs_bound(L, R) ; V \== move(id(R)), ck_hs_bound(V, R) ).
+ck_hs_bound(T, R) :- T =.. [_|As], member(A, As), ck_hs_bound(A, R).
 ck_hs_keys(h(_, int(N), _), _, []) :- N \== 0, !.
 ck_hs_keys(h(R, _, F), St, KSs) :- findall(K-S, ( member(Sep, ['->', '.', '[].']), atomic_list_concat([R, Sep, F], K), ck_state(St, K, S), ( S == array -> true ; ck_owner_state(S) ) ), KSs).
 %% A STRUCT WITH OWN FIELDS TAKEN WHOLE OUT OF SUCH A PLACE IS MOVED BY ITS WORD, `struct S t = move(v[i]);', which leaves its own fields null, and one stored whole into it gives its
 %% own away (1.6.214): `v[1] = t;' left t's fields t's, so `free(t.a)' and `free(v[1].a)' freed one block twice, and a program that freed the element's alone was `owner leaked: 't.a''.
 %% The fields of the object as places
-ck_hs_object(E, St, Hs) :- nonvar(E), E \= deref(id(_)), ck_hs_osplit(E, Y, I, F0), ( F0 == '' -> Pre = '' ; atom_concat(F0, '.', Pre) ),
-    catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T), _, fail), T = base(_, [struct(_, _)]), \+ ck_const_type(T), ck_owner_in_type(T), \+ ck_fields_destroyed(T), \+ ck_struct_path(E, St, _), \+ ( ck_path(E, K), ck_own_under(St, K, [_|_]) ), \+ ck_slot_holder(E, _), ck_hs_root(Y, St, R),
+ck_hs_object(E, St, Hs) :- nonvar(E), \+ ( E = deref(id(A)), \+ ck_arr_ptr(A), \+ ck_elem_ptr(A, St) ), ck_hs_osplit(E, Y, I, F0), ( F0 == '' -> Pre = '' ; atom_concat(F0, '.', Pre) ),
+    ck_hs_type(E, T), T = base(_, [struct(_, _)]), \+ ck_const_type(T), ck_owner_in_type(T), \+ ck_fields_destroyed(T), \+ ck_struct_path(E, St, _), \+ ( ck_path(E, K), ck_own_under(St, K, [_|_]) ), \+ ck_slot_holder(E, _), ck_hs_root(Y, St, R),
     ccl_members_of(T, Ms), ck_member_fields(Ms, '', '', Fs), findall(h(R, I, N), ( member(F, Fs), \+ ck_is_array_key(F), atom_concat(Pre, F, N) ), Hs), Hs \== [].
-ck_hs_osplit(E, Y, I, F) :- ( E = index(Y0, I0), ck_pointer_operand(Y0) -> Y = Y0, I = I0, F = '' ; E = deref(X) -> ck_hs_ptr(X, Y, I), F = '' ; ck_hs_split(E, Y, I, F) ).
+%% ... `struct S *p = &v[i]; struct S t = move(*p);', a local pointer to what no name of the state is
+ck_elem_ptr(A, St) :- atom(A), ck_is_local(A), \+ ( ck_tg_of(A, St, Rs), member(R, Rs), R \== other ).
+ck_hs_osplit(E, Y, I, F) :- ( E = index(Y0, I0), ( ck_pointer_operand(Y0) ; ck_hs_table(Y0) ) -> Y = Y0, I = I0, F = '' ; E = deref(X) -> ck_hs_ptr(X, Y, I), F = '' ; ck_hs_split(E, Y, I, F) ).
 ck_hs_give_all([], _, _, St, St).
 ck_hs_give_all([H|Hs], E, Form, St0, St) :- ck_hs_give(H, E, Form, St0, St1), ck_hs_give_all(Hs, E, Form, St1, St).
 ck_hs_fill(L, R, Hs, _, _, Form, St0, St) :- R = compound_lit(_, _), !, catch(ccl_type_of(L, T), _, fail), ck_var_fields('$whole', T, Fs), ck_states(Fs, unset, FOs), ck_push(St0, St1), ck_declare_all(St1, FOs, St2), ck_fill('$whole', T, R, Form, St2, st([fr(Os, _)|Frs])),   % `d->u[n++] = (struct act){ k, at, s };', whose items are its fields' (ck_whole_ptr/4's way)
     findall(H, ( member(H, Hs), H = h(_, _, N), member(K-live, Os), atom(K), atom_concat('.', N, E), atom_concat(_, E, K) ), Gs), ck_hs_stored_all(Hs, null, Form, st(Frs), St3), ck_hs_stored_all(Gs, fresh, Form, St3, St).
-ck_hs_fill(L, R, Hs, Name, W, Form, St0, St) :- ( ck_borrowed_owner(R, St0) -> ck_fail(owner_copied, Name, Form) ; true ), ( R = move(E), ck_hs_object(E, St0, EHs) -> ck_expr(R, St0, St1), Kd = EHs ; Kd = none, ( ( R = call(_, _) -> true ; catch(ccl_type_of(L, T), _, fail), ck_own_type(T) ) -> ck_into_own(none, R, Form, St0, St1, _) ; ck_into_plain(Name, R, Form, W, St0, St1) ) ),
+ck_hs_fill(L, move(id(N)), Hs, Name, W, Form, St0, St) :- ck_ref_record(N, St0), !, ck_hs_fill(L, move(deref(id(N))), Hs, Name, W, Form, St0, St).   % C++: `v[j] = move(x);' over `S &x'
+ck_hs_fill(L, move(E), Hs, Name, W, Form, St0, St) :- ( ck_struct_path(E, St0, K) -> true ; ck_path(E, K) ), ck_own_under(St0, K, [_|_]), \+ ck_borrowed_owner(E, St0), !, ck_hs_fill(L, E, Hs, Name, W, Form, St0, St).   % `v[j] = move(t);', a local's, as `v[j] = t;'
+ck_hs_fill(L, R, Hs, Name, W, Form, St0, St) :- ( ck_borrowed_owner(R, St0) -> ck_fail(owner_copied, Name, Form) ; true ), ( R = move(E), ( ck_hs_object(E, St0, EHs) ; ck_slots_moved(E, EHs) ) -> ck_expr(R, St0, St1), Kd = EHs ; R = move(E), ck_borrowed_owner(E, St0) -> ck_expr(E, St0, St1), Kd = none ; Kd = none, ( ( R = call(_, _) -> true ; catch(ccl_type_of(L, T), _, fail), ck_own_type(T) ) -> ck_into_own(none, R, Form, St0, St1, _) ; ck_into_plain(Name, R, Form, W, St0, St1) ) ),
     ck_strip_move(R, R1), ( ( ck_struct_path(R1, St0, K) -> true ; ck_path(R1, K) ), ck_own_under(St0, K, Fs0), Fs0 \== [] -> findall(F, ( member(F, Fs0), \+ ck_state(St0, F, null) ), Fs), ck_move_out(St1, Fs, Form, St2) ; K = none, St2 = St1 ),
-    findall(H, ( member(H, Hs), H = h(_, _, N), ( K \== none -> member(S, ['.', '->']), atomic_list_concat([K, S, N], Y), ck_state(St0, Y, live) ; Kd == none, R1 = call(_, _) ) ), Gs), ck_hs_stored_all(Hs, null, Form, St2, St3), ck_hs_stored_all(Gs, fresh, Form, St3, St).
+    findall(H, ( member(H, Hs), H = h(_, _, N), ( K \== none -> member(S, ['.', '->']), atomic_list_concat([K, S, N], Y), ck_state(St0, Y, live) ; K == none, ( Kd == none -> R1 = call(G, _), \+ ( G = id(Fn), ccl_nm_get('$ck_ret_nulls', Fn, RNs), atom_concat('.', N, DN), memberchk(DN, RNs) ) ; Kd = [h(_, _, _)|_] -> \+ ( member(H1, Kd), H1 = h(_, _, N1), ck_hs_last(N, L1), ck_hs_last(N1, L1), ck_hs_empty(H1, St0) ) ; true ) ) ), Gs), ck_hs_stored_all(Hs, null, Form, St2, St3), ck_hs_stored_all(Gs, fresh, Form, St3, St).
+%% a place's own field at its key's end, as the other object names it
+ck_hs_last(N, L) :- ( sub_atom(N, B, 1, _, '.'), B1 is B + 1, sub_atom(N, B1, _, 0, L), \+ sub_atom(L, _, _, _, '.') -> true ; L = N ).
 ck_hs_stored_all([], _, _, St, St).
 ck_hs_stored_all([H|Hs], Kd, Form, St0, St) :- ck_hs_stored_at(H, Kd, Form, St0, St1), ck_hs_stored_all(Hs, Kd, Form, St1, St).
 %% the locals that hold a place's value
@@ -4434,7 +4789,8 @@ ck_hs_alias(Args, Callee, St) :- ( Args = [_, _|_], nth1(J, Args, B0), ck_hs_for
 ck_hs_form(E0) :- ck_strip_casts(E0, E), compound(E), ( E = id(_) -> nb_getval('$ck_hs_any', yes) ; functor(E, F, _), memberchk(F, [arrow, member, addr, bin, cond, comma, assign, call]) ).
 %% a store of a value into such a place: the object's own key, where the pointer may name it, holds one or nothing from there (`v = malloc(...); v[i].a = s;')
 %% ... the value moved out of another slot that no road gave memory is null
-ck_hs_moved_kind(R, St, Kd0, Kd) :- ( nonvar(R), R = move(E), ccl_lang(c), ck_hs_place(E, St, h(P, I, F)), ck_is_owner(St, P), \+ ( atom_concat(P, '.$gv', K), ck_state(St, K, gv(L)), ck_gv_sure(I, N), member(X, L), ( X = given(F, N1, _), ( N == any ; N1 == any ; N1 == N ) ; X == raw ) ) -> Kd = null ; Kd = Kd0 ).
+ck_hs_moved_kind(R, St, Kd0, Kd) :- ( nonvar(R), R = move(E), ck_hs_place(E, St, H), ck_hs_empty(H, St) -> Kd = null ; Kd = Kd0 ).
+ck_hs_empty(h(P, I, F), St) :- ccl_lang(c), ck_is_owner(St, P), \+ ( atom_concat(P, '.$gv', K), ck_state(St, K, gv(L)), ck_gv_sure(I, N), member(X, L), ( X = given(F, N1, _), ( N == any ; N1 == any ; N1 == N ) ; X == raw ) ).
 ck_hs_stored(L, Kind, Form, St0, St) :- ( ck_hs_place(L, St0, H) -> ck_hs_stored_at(H, Kind, Form, St0, St) ; St = St0 ).
 ck_hs_stored_at(H, Kind, Form, St0, St) :- ck_hs_keys(H, St0, KSs), findall(K, member(K-unset, KSs), Ks), ck_set_all(St0, Ks, null, St1), ck_gv_over(H, Form, St1), ( Kind == null -> St = St1 ; ck_gv_put(H, given, St1, St) ).
 %% THE MEMORY THAT THE ELEMENTS OF A HEAP ARRAY WERE GIVEN IS LOST WHERE THE ARRAY IS FREED (1.6.214): `v[1].a = strdup("x"); free(v);' and `p.in->a = strdup("x"); free(p.in);' were built
@@ -4458,19 +4814,39 @@ ck_gv_gone(R, Form, St) :- ( atom_concat(R, '.$gv', K), ck_state(St, K, gv(L)), 
 ck_gv_copied(F, [D, S0|_], St0, St) :- memberchk(F, [memcpy, memmove, memset]), ccl_lang(c), !, ( F == memset -> ck_strip_casts(D, S) ; ck_strip_casts(S0, S) ), ( ck_pointer_operand(S), catch(ccl_type_of(deref(S), T), _, fail), T \== unknown, ck_owner_in_type(T), ck_hs_root(S, St0, R), ck_is_owner(St0, R), ( F == memset -> L = [] ; ck_strip_casts(D, D1), \+ ( ck_hs_root(D1, St0, RD), RD == R ), L = [gone] ) -> atom_concat(R, '.$gv', K), ck_key_root(R, V), ck_put_key(V, K, gv(L), St0, St) ; St = St0 ).
 ck_gv_copied(_, _, St, St).
 ck_gv_moved(P, Key, St0, St) :- ( atom(Key), Key \== none, atom_concat(P, '.$gv', KP), atom_concat(Key, '.$gv', KK), ( ck_state(St0, KP, gv(L0)) -> ( ck_gv_plain(P) -> L = L0 ; L = [] ) ; ck_state(St0, KK, gv(_)), L = [] ) -> ck_key_root(Key, V), ck_put_key(V, KK, gv(L), St0, St) ; St = St0 ).
+%% ... AND OVER A CALL THAT IS HANDED THE ARRAY OR AN ELEMENT OF IT (1.6.214): `r[1].name = strdup("x"); show(r, 2); free(r);' lost the text with no word, where show only reads. What
+%% the callee leaves stays as it is, by its own facts (ck_leaves/1); a field that it may free or give another value is not followed further
+ck_gv_called([], _, _, St, St).
+ck_gv_called([A|As], F, I, St0, St) :- ( ccl_lang(c), F = id(G), ck_gv_handed(A, Y, J0), ck_hs_root(Y, St0, R), ck_is_owner(St0, R), ck_may_replace(F, I), ck_gv_known(F, I) -> ( ck_hs_offset(Y, R, D) -> ck_hs_moved_by(D, J0, J) ; J = J0 ),
+        atom_concat(R, '.$gv', K), ( ck_state(St0, K, gv(L)) -> true ; L = [] ), ( ck_one_element(F, I) -> ck_gv_sure(J, Ix) ; Ix = any ), ( ccl_nm_get('$ck_lv_fill', G, Gs0) -> true ; Gs0 = [] ), findall(N, member(I-N, Gs0), Gs), findall(N, ( member(given(N, _, _), L) ; member(N, Gs) ), Ns0), sort(Ns0, Ns1),
+        findall(N, ( member(N, Ns1), \+ ck_gv_left_by(F, I, N), \+ ( memberchk(J, [none, int(0)]), atomic_list_concat([R, '->', N], RN), ck_state(St0, RN, _) ) ), Ns), ck_gv_changed(Ns, Gs, R, J, Ix, L, L1), ( L1 == L -> St1 = St0 ; sort(L1, L2), ck_key_root(R, V), ck_put_key(V, K, gv(L2), St0, St1) ) ; St1 = St0 ), I1 is I + 1, ck_gv_called(As, F, I1, St1, St).
+%% ... the fields that it changes: one that its body gives a value holds memory after it, `set(&r[1], "x"); free(r);', and one that it only frees holds none
+ck_gv_changed([], _, _, _, _, L, L).
+ck_gv_changed([N|Ns], Gs, R, J, Ix, L0, L) :- ( memberchk(N, Gs) -> ck_hs_text(h(R, J, N), T), ck_gv_step(given, N, Ix, T, L0, L1) ; ck_gv_step(freed, N, Ix, none, L0, L1) ), ck_gv_changed(Ns, Gs, R, J, Ix, L1, L).
+ck_gv_handed(A0, Y, J) :- ck_strip_casts(A0, A), nonvar(A), ( A = addr(index(Y, J)) -> true ; A = bin('+', Y, J) -> true ; Y = A, J = none ), ck_pointer_operand(Y).
+ck_gv_known(F, I) :- ( ck_param_const_pointee(F, I) -> true ; ck_lv_known(F), F = id(G), ccl_nm_get('$ck_leaves', G, Ls), memberchk(lv(I, _, _, _), Ls) ).
+ck_gv_left_by(id(G), I, N) :- ccl_nm_get('$ck_leaves', G, Ls), memberchk(lv(I, Ss, _, _), Ls), atom_concat('->', N, S), memberchk(S, Ss).
 %% a slot found null by a test: no road is known to have given the array's elements memory
+%% ... and one found to hold an object holds memory (1.6.214): `clear(r, 3); if (!r[1].name) r[1].name = strdup("x"); free(r);' was built, since the road where the slot is not null said
+%% nothing
+ck_gv_live(E, St0, St) :- ( ck_hs_place(E, St0, h(R, I, F)), atom_concat(R, '.$gv', K), ck_state(St0, K, gv(_)) -> ck_gv_put(h(R, I, F), given, St0, St) ; St = St0 ).
 ck_gv_null(E, St0, St) :- ( ck_hs_place(E, St0, h(R, I, F)), atom_concat(R, '.$gv', K), ck_state(St0, K, gv(_)) -> ck_gv_put(h(R, I, F), freed, St0, St) ; St = St0 ).
 %% every use of the owner in the function's body, where a value is read (no) and where it is a base, a test, a place that is written or what free takes (yes)
 ck_gv_plain(R) :- nb_getval('$ck_gv_uses', L), ( memberchk(R-A, L) -> true ; nb_getval('$ck_body0', B), ( ck_gv_other(B, no, R) -> A = no ; A = yes ), nb_setval('$ck_gv_uses', [R-A|L]) ), A == yes.
 ck_gv_other(T, _, _) :- \+ compound(T), !, fail.
 ck_gv_other(T, C, R) :- ck_path(T, K), ( K == R -> true ; ck_lv_overlap(K, R), atom_concat(K, _, R) ), !, C == no.
+ck_gv_other(var(Q, T, V0), _, R) :- atom(Q), nonvar(T), T = ptr(_, _), ck_strip_casts(V0, V), nonvar(V), ( V == id(R) -> true ; ( V = bin('+', Y, _) ; V = addr(index(Y, _)) ), ck_strip_casts(Y, id(R)) ), ck_hs_once(Q), !, nb_getval('$ck_body0', B), ck_gv_other(B, no, Q).   % A LOCAL POINTER TO AN ELEMENT (1.6.214): `rec *q = r + 1; q->name = strdup("x"); free(r);' lost the text with no word
 ck_gv_other(member(index(Y, I), _), _, R) :- !, ( ck_gv_other(Y, yes, R) ; ck_gv_other(I, no, R) ).
+ck_gv_other(move(index(Y, I)), _, R) :- !, ( ck_gv_other(Y, yes, R) ; ck_gv_other(I, no, R) ).   % an element whole, given and taken (1.6.214)
+ck_gv_other(assign('=', index(Y, I), V), _, R) :- memberchk(V, [move(_), call(_, _), compound_lit(_, _)]), !, ( ck_gv_other(Y, yes, R) ; ck_gv_other(I, no, R) ; ck_gv_other(V, no, R) ).
 ck_gv_other(arrow(bin('+', Y, I), _), _, R) :- !, ( ck_gv_other(Y, yes, R) ; ck_gv_other(I, no, R) ).
 ck_gv_other(arrow(Y, _), _, R) :- !, ck_gv_other(Y, yes, R).
+ck_gv_other(member(deref(Y), _), _, R) :- !, ck_gv_other(Y, yes, R).
 ck_gv_other(member(Y, _), _, R) :- !, ck_gv_other(Y, yes, R).
 ck_gv_other(addr(X), _, R) :- !, ck_sub_term(Y, X), nonvar(Y), ck_path(Y, K), ( K == R -> true ; ck_lv_overlap(K, R), atom_concat(K, _, R) ), !.
 ck_gv_other(cast(_, X), C, R) :- !, ck_gv_other(X, C, R).
 ck_gv_other(call(F, [A]), _, R) :- F == id(free), !, ck_gv_other(A, yes, R).
+ck_gv_other(call(F, As), _, R) :- F = id(_), is_list(As), !, nth1(I, As, A), ( ck_gv_handed(A, Y, _), ck_gv_known(F, I) -> ck_gv_other(Y, yes, R) ; ck_gv_other(A, no, R) ).
 ck_gv_other(assign(Op, L, V), _, R) :- !, ( Op == '=' -> C = yes ; C = no ), ( ck_gv_other(L, C, R) ; ( ck_hs_owned(L) -> C1 = yes ; C1 = no ), ck_gv_other(V, C1, R) ).
 ck_gv_other(var(_, T, V), _, R) :- nonvar(T), ck_own_type(T), !, ck_gv_other(V, yes, R).   % given to another owner, which has what the elements hold (ck_gv_moved/4)
 ck_gv_other(not(X), _, R) :- !, ck_gv_other(X, yes, R).
@@ -4485,8 +4861,10 @@ ck_gv_other(T, _, R) :- T =.. [_|As], member(A, As), ck_gv_other(A, no, R).
 %% state has no key of the pointer's own fields there, for a local, an own parameter and a plain one, and one that such a parameter of a function of the units takes: each field
 %% is a slot (ck_hs_place/3). Every function where it is so was refused before
 ck_arr_note(Units) :- ccl_nm_open('$ck_arr_of'), findall(f(F, Ps, B), ( ck_unit_item(Units, function(_, _, _, F, Ps, _, B)), atom(F), B \== none, \+ ck_library_fn(F) ), Fns),
+    findall(G-I, ( member(f(G, Ps, B), Fns), nth1(I, Ps, param(_, P)), atom(P), \+ \+ ( ck_sub_term(X, B), nonvar(X), X = call(F1, [A]), F1 == id(free), nonvar(A), A = arrow(P1, _), P1 == id(P) ) ), Fr), nb_setval('$ck_arr_frees', Fr),
     findall(F-Ns, ( member(f(F, _, B), Fns), findall(N, ( ck_sub_term(X, B), nonvar(X), ck_arr_use(X, N) ), Ns0), Ns0 \== [], sort(Ns0, Ns1), ck_arr_copies(B, Ns1, Ns) ), L0), ( L0 == [] -> true ; ck_arr_rounds(5, Fns, L0, L), forall(member(F-Ns, L), ccl_nm_put('$ck_arr_of', F, Ns)) ).
 ck_arr_use(call(C, As), N) :- nonvar(C), is_list(As), C = id(G), atom(G), nth1(I, As, A0), nonvar(A0), ( ck_strip_casts(A0, A1), ck_strip_move(A1, E), ck_arr_elem(E, N), ( G == free -> true ; catch(ck_consumes(C, I), _, fail) ) ; A0 = addr(E), ck_arr_elem(E, N), ck_releases(C, I) ).
+ck_arr_use(call(C, As), N) :- C = id(G), atom(G), is_list(As), nb_getval('$ck_arr_frees', Fr), nth1(I, As, A0), nonvar(A0), memberchk(G-I, Fr), ck_strip_casts(A0, A), ( A = addr(index(Y, _)) ; A = bin('+', Y, _) ), ck_arr_base(Y, N).   % ... an element handed to a function that frees its field, `for (i = 0; i < n; i++) clear(&v[i]);' (1.6.214)
 ck_arr_use(move(E), N) :- nonvar(E), ( ck_arr_elem(E, N) ; ck_arr_whole(E, N) ).
 ck_arr_elem(E, _) :- var(E), !, fail.
 ck_arr_elem(arrow(bin('+', Y, _), _), N) :- ck_arr_base(Y, N), !.
@@ -4661,10 +5039,11 @@ ck_kind(ccast(_, rref(_, T), E), St, K) :- catch(ccl_resolve_type(T, R), _, fail
 ck_kind(id(N), St, borrow(P)) :- atom(N), ck_holder(N), \+ ck_arrlocal(N), ck_held_borrow(St, N, P), !.   % A HOLDER'S VALUE IS WHAT IT HOLDS, before the rule of a plain local with no state (1.6.127): `*out = t;' over a local record t that holds a local's address was built -- t's own key has no state, and the value was a null's
 ck_kind(E, St, null) :- ( E = index(_, _) ; E = member(_, _) ), ck_elem_key(E, K), ck_elem_holds(St, K, Ss, yes), \+ ( member(S, Ss), S \== none ), !.   % an element that was given a null (1.6.214)
 ck_kind(E, St, null) :- ck_plain_value(St, E, null), !.                % a copy of a null pointer, or of a plain local with no state (0.99), and its sum (0.299); an anchored pointer's value is no null: an own slot takes it as new memory
-ck_kind(move(E), St, fresh) :- ( ck_hs_taken(E, St, _) ; ck_hs_object(E, St, _) ), !.             % ... and a slot behind a pointer (1.6.214)
+ck_kind(move(id(N)), St, K) :- ck_ref_record(N, St), !, ck_kind(move(deref(id(N))), St, K).
+ck_kind(move(E), St, K) :- ( ck_hs_taken(E, St, _) ; ck_hs_object(E, St, _) ), !, K = fresh.             % ... and a slot behind a pointer (1.6.214)
 ck_kind(move(E), _, fresh) :- ck_own_elem(E, _), !.                  % an element moved out: an owner, complete
-ck_kind(move(E), St, K) :- ck_path(E, P), ck_by_value(E), ck_own_under(St, P, Fs), Fs \== [], !, ck_kind(E, St, K).   % a struct with owners moved whole: the value's kind, the fields going in ck_expr
-ck_kind(move(E), St, K) :- !, ( ck_owner_path(St, E, P) -> K = owner(P) ; ck_moves_library(E) -> ck_kind(E, St, K) ; ck_name(E, N), ck_fail(move_of_non_owner, N, move(E)) ).   % a library class's value: the kind its own form has (ck_moves_library)
+ck_kind(move(E), St, K) :- ( ck_path(E, P) -> true ; ck_struct_path(E, St, P) ), ck_by_value(E), ck_own_under(St, P, Fs), Fs \== [], !, ck_kind(E, St, K).   % a struct with owners moved whole: the value's kind, the fields going in ck_expr
+ck_kind(move(E), St, K) :- !, ( ( ck_owner_path(St, E, P) ; ck_tg_owner(E, St, P) ) -> K = owner(P) ; ck_moves_library(E) -> ck_kind(E, St, K) ; ck_name(E, N), ck_fail(move_of_non_owner, N, move(E)) ).   % a library class's value: the kind its own form has (ck_moves_library)
 ck_kind(E, St, owner(P)) :- ck_owner_path(St, E, P), !.
 ck_kind(E, St, borrow(P)) :- ck_borrows_from(E, St, P), !.
 ck_kind(E, _, borrow(static(N))) :- ck_static_value(E), !, ck_static_name(E, N).   % STATIC STORAGE, a borrow that nothing ends (0.294, ck_static_name/2)
@@ -4687,6 +5066,7 @@ ck_plain_value(_, id(N), null) :- atom(N), ccl_lang(c), ck_undeclared_name(N), !
 ck_plain_value(_, E, null) :- ck_int_valued(E), \+ catch(ccl_const_eval(E, 0), _, fail), !.   % AN INTEGER FOR A POINTER (1.6.86; in C++, through its cast, since 1.6.97) holds no memory to the check: the lowering's clang words, `incompatible integer to pointer conversion', come -- `char *s = 'a';' and `int *p = 5;' were `plain pointer not consumed'
 ck_plain_value(St, id(P), How) :- !, ck_plain_copy(St, P, How).
 ck_plain_value(St, bin(Op, A, B), How) :- memberchk(Op, ['+', '-']), !, ( ck_pointer_operand(A) -> ck_plain_value(St, A, How) ; Op == '+', ck_pointer_operand(B) -> ck_plain_value(St, B, How) ).
+ck_plain_value(St, E, How) :- ck_stepped(E, L), !, ck_plain_value(St, L, How).   % `k = q++' over a q that holds no memory (1.6.214)
 ck_plain_value(St, cast(_, E), How) :- !, ck_plain_value(St, E, How).
 ck_plain_value(St, ccast(_, _, E), How) :- ck_plain_value(St, E, How).
 ck_plain_value(St, call(id(F), As), How) :- atom(F), ck_library_place(F, As, A), ck_plain_value(St, A, How).   % a place in an argument's object, as plain as that argument (1.6.81, 1.6.83)
@@ -4710,7 +5090,8 @@ ck_int_valued(E) :- compound(E), functor(E, F, 1), memberchk(F, [int, uint, long
 ck_int_valued(E) :- catch(( ccl_type_of(E, T), T \== unknown, ccl_is_integer(T) ), _, fail), !.
 ck_addr_operand(E) :- ck_pointer_operand(E), !.
 ck_addr_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail).   % an array, which decays
-ck_pointer_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ck_is_pointer_type(T).
+ck_pointer_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, !, ck_is_pointer_type(T).
+ck_pointer_operand(E) :- ck_ref_view(E, V), V \== E, catch(ccl_type_of(V, T), _, fail), T \== unknown, ck_is_pointer_type(T).   % C++: `l.items[i]' over `struct value &l', whose object the check has as a pointer's (1.6.214)
 %% an anchored local that is a pointer: its value is a pointer that no rule follows (an anchored array's value is a
 %% borrow of the array, ck_borrows_from/3)
 ck_anchored_pointer(P) :- ck_local_type(P, T), ck_is_pointer_type(T).
@@ -4723,7 +5104,7 @@ ck_name(E, N) :- ( ck_path(E, N) -> true ; N = E ).
 %% rule), a borrow is refused
 ck_into_own(Key, R, Form, St0, St, Kind) :-
     ck_kind(R, St0, Kind),
-    (   Kind = owner(P) -> ck_strip_move(R, E), ck_base_use(E, St0, St1), ck_tie_kept(St1, P, Key, Form), ck_under_states(St1, P, Src), ck_consume(P, move, Form, St1, St2, Prior), New = Prior, ck_transfer(St2, Src, P, Key, St3a), ck_gv_moved(P, Key, St3a, St3b), ck_complete_rest(St3b, Key, Prior, St3)
+    (   Kind = owner(P) -> ck_strip_move(R, E), ck_base_use(E, St0, St1), ck_tie_kept(St1, P, Key, Form), ck_under_states(St1, P, Src), ck_unset_carried(St1, P, Key, Src, Us, St1u), ck_consume(P, move, Form, St1u, St2, Prior), New = Prior, ck_transfer(St2, Src, P, Key, St3c), ck_mh_carry(Src, P, Key, Form, St0, St3c, St3a), ck_gv_moved(P, Key, St3a, St3b), ck_complete_rest(St3b, Key, Prior, St3d), ck_set_all(St3d, Us, unset, St3)
     ;   Kind = null -> ck_expr(R, St0, St3), New = null
     ;   Kind = borrow(P) -> ( ck_state(St0, P, loose) -> ck_expr(R, St0, St3a), ck_set(St3a, P, none, St3b), ( Key == none -> St3 = St3b ; ck_retarget(St3b, P, Key, St3) ), New = live   % the owner takes loose memory over
                               ; ck_own_elem(R, K0) -> ck_slot_name(R, EN), ck_slot_kind(K0, elem_not_moved, Kd0), ck_fail(Kd0, EN, Form)   % an own array's element, its array's still (0.307)
@@ -4731,7 +5112,7 @@ ck_into_own(Key, R, Form, St0, St, Kind) :-
                               ; ck_fail(borrow_stored, P, Form) )
     ;   ck_strip_move(R, E), ( ck_call_tie(E, St0, PR) -> ( Key \== none, ck_within(St0, Key, PR) -> true ; ck_fail(tie_escapes, Key, Form) ) ; true ),
         ck_expr(R, St0, St3a), New = live,
-        ( Key == none -> St3 = St3a ; ck_alloc_mode(E, Mode), ck_set_fields(St3a, Key, Mode, Form, St3g), ck_gv_born(Key, E, St3g, St3h), ck_ra_note(Key, E, St0, St3h, St3) ) ),   % its fields: complete, zeroed, or garbage
+        ( Key == none -> St3m = St3a ; ck_alloc_mode_at(E, St0, Mode), ck_set_fields(St3a, Key, Mode, Form, St3n), ck_ret_nulls(E, Key, St3n, St3g), ck_gv_born(Key, E, St3g, St3h), ck_ra_note(Key, E, St0, St3h, St3m) ), ck_mh_made(E, St0, Cs), ck_mh_carry(Cs, '$mk', Key, Form, St0, St3m, St3) ),   % its fields: complete, zeroed, or garbage
     (   Key == none -> St = St3
     ;   ck_state(St3, Key, Cur) -> ( Cur == live -> ( ck_kept_old(St3, Key, O) -> ck_set(St3, O, loose, St4), ck_set(St4, Key, New, St5) ; ck_fail(owner_overwritten, Key, Form) ) ; ck_set(St3, Key, New, St5) ), ck_io_stored(Key, St5, St)
     ;   St = St3 ).
@@ -4739,9 +5120,20 @@ ck_into_own(Key, R, Form, St0, St, Kind) :-
 %% left incomplete' over b->d, C's own way to grow a buffer. The result keeps the owner's name beside its state, `w.$ra' ra(K), until K is given away again, and its
 %% null test finds K whole; and what the block's own fields held they hold in the new one, `w->a' where `h->a' was live
 ck_ra_note(Key, E0, StP, St0, St) :- atom_concat(Key, '.$ra', KR), ck_strip_casts(E0, E),
-    (   E = call(id(realloc), [A0|_]), ck_strip_casts(A0, A1), ck_strip_move(A1, A), ck_path(A, K), ck_state(StP, K, live) -> ck_under_states(StP, K, Src), ( ck_own_keys(Src, []) -> ck_own_under(St0, Key, Fs), ck_set_all(St0, Fs, live, St1) ; ck_transfer(St0, Src, K, Key, St1) ), ck_gv_moved(K, Key, St1, St2), ( K == Key -> St = St2 ; ck_key_root(Key, V), ck_put_key(V, KR, ra(K), St2, St), nb_setval('$ck_ra_any', yes) )
-    ;   ck_state(St0, KR, ra(_)) -> ck_set(St0, KR, none, St) ; St = St0 ).
-ck_ra_null(T, St0, St) :- ( atom_concat(T, '.$ra', KR), ck_state(St0, KR, ra(K)), ck_state(St0, K, moved) -> ck_own_under(St0, K, Fs), ck_set_all(St0, [K|Fs], live, St1), ck_gv_moved(T, K, St1, St2), ck_set(St2, KR, none, St) ; St = St0 ).
+    (   E = call(id(realloc), [A0|_]), ck_strip_casts(A0, A1), ck_strip_move(A1, A), ck_path(A, K), ck_state(StP, K, live) -> ck_under_states(StP, K, Src), ( ck_own_keys(Src, []) -> ck_own_under(St0, Key, Fs), ck_set_all(St0, Fs, live, St1) ; ck_transfer(St0, Src, K, Key, St1) ), ck_gv_moved(K, Key, St1, St2), ( K == Key -> St = St2 ; ck_key_root(Key, V), ck_put_key(V, KR, ra(K), St2, St3), ck_ra_ties(K, StP, St3, St), nb_setval('$ck_ra_any', yes) )
+    ;   ( ck_state(St0, KR, ra(_)) -> ck_set(St0, KR, none, St1) ; St1 = St0 ), ( E = call(id(realloc), [A0|_]), ck_strip_casts(A0, A1), ck_strip_move(A1, A), ck_path(A, K), K \== Key, ck_state(StP, K, null), ck_state(St1, K, moved) -> ck_set(St1, K, null, St) ; St = St1 ) ).   % ... of a null, `own int *v = NULL; own int *t = realloc(v, n); if (!t) return v;', nothing: v is null still
+%% ... AND A PLAIN POINTER'S RESULT KEEPS THE OWNER TOO (1.6.214): `char *q = realloc(b->data, n); if (!q) return; b->data = q;' and `q = realloc(d, n); if (!q) { free(d); return; }'
+%% of an own d were `a borrowed struct's own field not whole' and `use after move', C's plainest way to grow a buffer, in every version
+ck_ra_plain(N, E0, StP, St0, St) :-
+    (   ck_strip_casts(E0, call(id(realloc), [A0|_])), ck_strip_casts(A0, A1), ck_strip_move(A1, A), ck_path(A, K), K \== N, ck_state(StP, K, live)
+    ->  atom_concat(N, '.$ra', KR), ck_put_key(N, KR, ra(K), St0, St), nb_setval('$ck_ra_any', yes)
+    ;   St = St0 ).
+ck_ra_null(T, St0, St) :- ( atom_concat(T, '.$ra', KR), ck_state(St0, KR, ra(K)), ck_state(St0, K, moved) -> ck_own_under(St0, K, Fs), ck_set_all(St0, [K|Fs], live, St1), ck_gv_moved(T, K, St1, St2), ck_set(St2, KR, none, St3), findall(TK, ( ck_declared_tie_to(K, TK), ck_state(St3, TK, dangling(K)) ), TKs), ck_set_all(St3, TKs, borrow(K), St) ; St = St0 ).
+%% ... with the members that are tied to it, but those that dangled before the call
+ck_ra_ties(K, StP, St0, St) :- findall(TK, ( ck_declared_tie_to(K, TK), ck_state(StP, TK, dangling(_)) ), TKs), ck_ra_ties_(TKs, St0, St).
+ck_ra_ties_([], St, St).
+ck_ra_ties_([TK|TKs], St0, St) :- ck_set(St0, TK, dangling(TK), St1), ck_ra_ties_(TKs, St1, St).
+ck_declared_tie_to(R, K) :- nb_getval('$ck_ties', Ts), member(K-R0, Ts), R0 == R.
 ck_ra_end(K, St0, St) :- ( nb_getval('$ck_ra_any', yes), St0 = st(Frs), findall(KR, ( member(fr(Os, _), Frs), member(KR-ra(K0), Os), K0 == K ), KRs), KRs \== [] -> ck_set_all(St0, KRs, none, St) ; St = St0 ).
 %% ... `char *old = *out; ... *out = q; free(old);' (1.6.214): the block that a parameter's pointee held is the local's that copied its pointer
 %% whole, its one write, and is that local's to free
@@ -4751,6 +5143,11 @@ ck_kept_old(St, Key, O) :- atom(Key), atom_concat('*', P, Key), ck_released(P), 
 %% or a borrow may not be stored there -- but the address of a plain local (a
 %% borrow of its anchor) may, as C has always had it: nothing consumes an
 %% anchor; a fresh value that is not static has no owner behind it, a warning
+%% ... AND A MEMBER OF NEW MEMORY THAT A LOCAL HOLDS IS SUCH A SLOT (1.6.214): `own char *p = strdup("x"); s->ud = p;' over `own struct sub *s = calloc(...)' was `an owner stored in a plain
+%% slot', and over a second name of p `a borrow stored where it cannot be followed'. The key `s->ud' holds the borrow, which goes where the memory goes (ck_mh_carry/7)
+ck_into_plain(_, R, Form, unknown, St0, St) :- Form = assign('=', L, _), ck_mh_owner(L, St0, B), ck_kind(R, St0, Kind), ( Kind = owner(P), R \= move(_) ; Kind = borrow(P), \+ ck_state(St0, P, anchor) ), atom(P), ( P \== B ; ck_mh_value_of(R, St0, B) ),
+    ( ck_short_lived(P) -> true ; ck_is_param(P), nb_current('$ck_fn', F), nb_getval('$ck_fl2_in', Ins), memberchk(F, Ins) ), !,   % ... a parameter's where the memory never leaves the function, `v[i] = argv[i]'
+    ck_expr(R, St0, St1), ck_mh_put(L, B, P, St0, St1, St).
 ck_into_plain(Name, R, Form, W, St0, St) :-
     ck_kind(R, St0, Kind),
     (   Kind = owner(P), R \= move(_), ck_local_slot(W) -> ck_expr(R, St0, St1), ck_anchor_stored(W, P, Form, St1, St)   % a local's slot borrows the owner (1.6.127, ck_local_slot/1)
@@ -4760,7 +5157,7 @@ ck_into_plain(Name, R, Form, W, St0, St) :-
                             ;   ck_local_slot(W) -> ck_expr(R, St0, St1), ck_anchor_stored(W, P, Form, St1, St)   % ... and any other borrow: a parameter's, an owner's, new memory's (1.6.127)
                             ;   ck_state(St0, P, loose) -> ck_fail(untied, Name, Form)             % stored, still nobody's
                             ;   ck_il_slot(Name) -> ck_expr(R, St0, St)   % AN INITIALIZER LIST'S ARRAY hands its items to the library object, which holds the borrow (ck_lib_handed/4, 0.216): `std::vector<int *> v{p}' over a parameter p was borrow_stored
-                            ;   ( W == out ; W == unknown ), ck_flow_carried(P, Form) -> ck_expr(R, St0, St)   % a parameter's borrow stored where the function's flow carries it to the caller (1.6.127, ck_flow_carried/2)
+                            ;   ( W == out ; W == unknown ), ck_flow_carried(P, Form) -> ck_expr(R, St0, St1), ck_mem_given(Form, P, St1, St)   % a parameter's borrow stored where the function's flow carries it to the caller (1.6.127, ck_flow_carried/2)
                             ;   ck_fail(borrow_stored, P, Form) )
     ;   Kind == null -> ck_expr(R, St0, St1a), ck_unhold_at(W, St1a, St1), ck_mem_unhold(Form, St1, St)
     ;   ( ck_static_value(R) -> true ; ck_loaded_value(R) -> true ; ck_plain_value(St0, R, anchor) -> true ; ck_static_record(R) -> true ; ck_class_made(Form) -> true ; ck_fail(untied, Name, Form) ), ck_expr(R, St0, St1a), ck_static_at(W, static(Name), St1a, St1), ck_mem_unhold(Form, St1, St) ).   % what a plain slot held goes into a plain slot (0.290, ck_loaded_value/1), and an anchored pointer's value (0.299, ck_plain_value/3)
@@ -4822,6 +5219,14 @@ ck_complete_rest(St, none, _, St) :- !.
 ck_complete_rest(St0, Key, Prior, St) :- ck_under_states(St0, Key, Ps), ( Prior == null -> S = null ; S = live ), ck_complete_unset(Ps, S, St0, St).
 ck_complete_unset([], _, St, St).
 ck_complete_unset([K-KS|Ps], S, St0, St) :- ( KS == unset -> ( ck_is_array_key(K) -> ck_set(St0, K, array, St1) ; ck_set(St0, K, S, St1) ) ; St1 = St0 ), ck_complete_unset(Ps, S, St1, St).
+%% ... BUT THE FIELDS OF A NEW BLOCK THAT HOLD NO VALUE YET, WHERE THE FUNCTION'S OWN LOCAL TAKES IT (1.6.214; C17 7.22.3.4/2): `own struct S *t = malloc(sizeof *t); if (!t)
+%% return 1; v = move(t); v->a = strdup(s);', and `t = realloc(l.v, n)' over a null l.v, C's way to grow a buffer, were `owner used before it was given anything: 't->a'' at the
+%% move, which reads no field. They hold none under the new name either, and a move out of the function's sight, to a parameter's object, a global or a call, is refused still
+ck_unset_carried(St0, P, Key, Src, Us, St) :-
+    (   atom(Key), Key \== none, ck_key_root(Key, R), ck_is_local(R),
+        findall(SK-TK, ( member(SK-unset, Src), atom_concat(P, Sfx, SK), atom_concat(Key, Sfx, TK), ck_state(St0, TK, _) ), Ps), Ps \== []
+    ->  findall(SK, member(SK-_, Ps), SKs), findall(TK, member(_-TK, Ps), Us), ck_set_all(St0, SKs, null, St)
+    ;   Us = [], St = St0 ).
 %% the fields of an owner moved into another owner: the same states, under the
 %% new base; a field's borrow of a sibling is re-rooted to the sibling's copy
 ck_transfer(St, _, _, none, St) :- !.
@@ -4846,11 +5251,11 @@ ck_fill(Key, T, R, Form, St0, St) :- ck_fill(Key, T, R, Form, new, St0, St).
 ck_fill(Key, T, R, Form, Over, St0, St) :-
     ( Over == new, Form = var(_, init(_)) -> true ; ck_no_array_copy(St0, Key, Form) ), ck_dropped_assign(R, St0, Form),
     (   R = init(Items) -> ck_fill_drop(Over, Key, St0, St0d), ck_init_slots(Items, T, Key, St0d, St0a), ck_unlisted_null(St0a, Key, St)
-    ;   R = compound_lit(_, init(Items)) -> ck_fill_drop(Over, Key, St0, St0d), ck_init_slots(Items, T, Key, St0d, St0a), ck_unlisted_null(St0a, Key, St)
+    ;   R = compound_lit(_, init(Items)) -> ck_fill_drop(Over, Key, St0, St0d), ck_init_slots(Items, T, Key, St0d, St0a), ck_unlisted_over(Items, T, Key, Form, St0d, St0a, St0b), ck_unlisted_null(St0b, Key, St)
     ;   ck_slot_holder(R, SK0) -> ck_fail(slot_not_moved, SK0, Form)   % (1.6.128, 1.6.214), a record whose fields the state holds as slots too: `struct buf u = g;' over a global g was built, the field two owners'
-    ;   ck_struct_path(R, St0, P), ck_under_states(St0, P, Src), Src \== [] -> ck_dropped_copy(St0, [P], Form), ck_expr(R, St0, St1), ck_fill_drop(Over, Key, St1, St1d), ck_move_fields(St1d, Src, P, Key, Form, St)
+    ;   ck_struct_path(R, St0, P), ck_under_states(St0, P, Src), Src \== [], \+ ck_borrowed_owner(R, St0) -> ck_dropped_copy(St0, [P], Form), ck_expr(R, St0, St1), ck_fill_drop(Over, Key, St1, St1d), ck_move_fields(St1d, Src, P, Key, Form, St)
     ;   ck_borrowed_owner(R, St0) -> ck_fail(owner_copied, Key, Form)   % a value that owns, read out of a place that a borrow reaches (1.6.141, ck_borrowed_owner/2)
-    ;   ck_expr(R, St0, St1), ck_fill_drop(Over, Key, St1, St1d), ck_own_under(St1d, Key, Ks), ck_set_live(St1d, Ks, Form, St1e), ck_value_held(R, Key, St0, St1e, St1f), ck_ccl_made(R, Key, St1f, St) ).
+    ;   ck_expr(R, St0, St1), ck_fill_drop(Over, Key, St1, St1d), ck_own_under(St1d, Key, Ks), ck_set_live(St1d, Ks, Form, St1n), ck_ret_nulls(R, Key, St1n, St1e), ck_value_held(R, Key, St0, St1e, St1f), ck_ccl_made(R, Key, St1f, St) ).
 %% ... and an instance that owns a copy of a borrow, `any<> a = p;' (1.6.214): the object holds the source of the pointer that it was made of
 ck_ccl_made(R, Key, St0, St) :- atom(Key), ck_ccl_borrowing_obj(Key), ck_strip_move(R, E), E = call(_, [_|_]), ck_borrows_from(E, St0, P), atom(P), P \== Key, !, atom_concat(Key, '.$held', K), ck_put_key(Key, K, borrow(P), St0, St), ck_note_holder(Key).
 ck_ccl_made(_, _, St, St).
@@ -4860,18 +5265,18 @@ ck_ccl_made(_, _, St, St).
 %% object that the place is in freed them a second time. The place is an element or a field that a tied call's result
 %% reaches, `*index(&vv, 0)', or one through a local pointer that the state holds as a borrow -- a pointer parameter
 %% among them, the caller's object. move() of such a place is refused too: it empties no owner that the check follows
-ck_borrowed_owner(move(E), St) :- !, \+ ck_hs_object(E, St, _), ck_borrowed_owner(E, St).   % ... but of an element behind a pointer, whose own fields the move leaves null (1.6.214)
+ck_borrowed_owner(move(E), St) :- !, \+ ck_hs_object(E, St, _), \+ ( ck_struct_path(E, St, K), ck_own_under(St, K, [_|_]), catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ck_const_type(T) ), \+ ck_slots_moved(E, _), ck_borrowed_owner(E, St).   % ... but of an element behind a pointer, whose own fields the move leaves null (1.6.214)
 %% ... and the value of a statement expression that reads one through its own block's pointer, `({ vector<int> *q = &a; *q; })', which was built and freed twice
 %% in every version (1.6.214)
 ck_borrowed_owner(stmt_expr(block(Is)), St) :- ccl_lang(c), !, append(Js, [expr(_, E)], Is), ck_borrowed_place(E, id(Q)), atom(Q), \+ sub_atom(Q, 0, 1, _, '$'), member(declaration(_, _, _, Vs), Js), member(var(Q, ptr(_, T), I), Vs), I \== none, ck_owner_in_type(T), ck_borrowed_ptr(I, St).
-ck_borrowed_owner(E, St) :- ck_borrowed_place(E, X), ( E = id(_), ck_ref_view(E, EV) -> true ; EV = E ), catch(ccl_type_of(EV, T), _, fail), T \== unknown, \+ ck_is_pointer_type(T), ck_owner_in_type(T), ck_borrowed_ptr(X, St), !.   % an object by value; a pointer's value read out is a borrow
+ck_borrowed_owner(E, St) :- ck_borrowed_place(E, X), ck_place_type(E, T), \+ ck_is_pointer_type(T), ( T = base(Q, Sp) -> ccl_delete_one(Q, own, Q1), T1 = base(Q1, Sp) ; T1 = T ), ck_owner_in_type(T1), ck_borrowed_ptr(X, St), !.   % an object by value; a pointer's value read out is a borrow
 ck_borrowed_words(E, N) :- ( E = deref(id(P)), atom(P) -> atom_concat('*', P, N) ; E = move(X) -> ck_borrowed_words(X, N) ; ck_name(E, N) ).
 %% the argument's name in the words: its path, else its place by the callee's name and its number
 ck_arg_words(A, _, _, N) :- ck_path(A, N), !.
 ck_arg_words(_, Callee, I, N) :- ( Callee = id(F) -> true ; F = 'the call' ), format(atom(N), 'argument ~w of ~w', [I, F]).
 ck_borrowed_place(deref(X), X).
 ck_borrowed_place(id(R), id(R)) :- atom(R), ck_is_ref(R), ck_local_type(R, RT), catch(ccl_resolve_type(RT, ptr(_, PT)), _, fail), ck_const_type(PT).   % C++: what a reference to const names; another's own fields move, and are given a value before the end (1.6.214)
-ck_borrowed_place(index(X, _), X) :- catch(ccl_type_of(X, T), _, fail), catch(ccl_resolve_type(T, ptr(_, _)), _, fail).
+ck_borrowed_place(index(X, _), X) :- ck_hs_type(X, ptr(_, _)).
 ck_borrowed_place(arrow(X, _), X).
 ck_borrowed_place(member(E, _), X) :- ck_borrowed_place(E, X).
 ck_borrowed_ptr(addr(_), _) :- !.   % `*&a' and `(&a)[0]' (1.6.214): a's own bytes, a second owner, built with no word in every version
@@ -4880,6 +5285,10 @@ ck_borrowed_ptr(bin(Op, A, _), St) :- memberchk(Op, ['+', '-']), !, ck_borrowed_
 ck_borrowed_ptr(cast(_, A), St) :- !, ck_borrowed_ptr(A, St).
 ck_borrowed_ptr(id(N), St) :- atom(N), ck_is_local(N), ck_state(St, N, borrow(P)), P \= static(_), !.
 ck_borrowed_ptr(X, St) :- ck_arr_base(X, B), ck_arr_ptr(B), ck_path(X, K), ck_is_owner(St, K), !.   % ... or an array of the function's that gives its elements' fields away: `struct S t = v[0]; free(t.a); free(v[0].a);' (1.6.214)
+ck_borrowed_ptr(X, St) :- ( X = arrow(_, _) ; X = member(_, _) ; X = id(_) ), ck_hs_typed(X), ck_path_root(X, V), atom(V), ( ck_state(St, V, borrow(_)) -> true ; ck_global_name(V) ), \+ ck_count_lowered(V), !.   % ... or an own array in the caller's object or in a global one: `struct S t = l->v[1]; free(t.a);' was built and freed the element's field, which `l' has still (1.6.214)
+%% ... but in a function that lowers a count of that object or a global one, `struct S x = t->v[t->n - 1]; t->n--; return x;', C's way to take the last element out
+ck_count_lowered(V) :- nb_getval('$ck_body0', B), ck_sub_term(D, B), nonvar(D), ( D = predec(P) ; D = postdec(P) ; D = assign('-=', P, _) ; D = assign('=', P, bin('-', _, _)) ), nonvar(P), ck_path_root(P, V1), atom(V1), ( V1 == V, P \= id(_) -> true ; ck_global_name(V1) ),
+    catch(ccl_type_of(P, T), _, fail), T \== unknown, ccl_is_integer(T), !.
 %% A PLACE OF AN INSTANCE'S TYPE THAT THE PROGRAM'S CODE ASSIGNS (1.6.137; library(ccl_ir)'s ir_place_drop/2): through a
 %% pointer, a member or an element, its type with a drop, outside a type macro's C text and outside an initialization
 %% that the desugaring writes as a store: the old value is dropped first, as it is over an object that its scope drops
@@ -4912,12 +5321,21 @@ ck_set_live(St0, [K|Ks], Form, St) :- ( ck_state(St0, K, live) -> ck_fail(owner_
 %% member, so `vector_int v = {0};' in an instance's C text read by cicilang++ is the empty object there as well
 ck_unlisted_null(St0, Key, St) :- ck_own_under(St0, Key, Fs), !, ck_unset_null(Fs, St0, St).
 ck_unlisted_null(St, _, St).
+%% ... AND AN ASSIGNMENT OF A LITERAL THAT LEAVES A FIELD OUT IS A STORE OF A NULL OVER IT (1.6.214; C17 6.5.2.5/9, 6.7.9/21): `m = (struct mat){0};' over a live m.name lost its
+%% memory with no word, in every version, and over freed fields left them `use after move', where C resets an object so. The fields that the literal gives are told by a fill of
+%% an object of their own
+ck_unlisted_over(Items, T, Key, Form, StB, St0, St) :- Form = assign(_, _, _), ck_own_under(St0, Key, Fs), member(F0, Fs), ck_state(St0, F0, S0), memberchk(S0, [live, partial, moved]), !,
+    ck_var_fields('$whole', T, Ws), ck_states(Ws, unset, WOs), ck_push(StB, St1), ck_declare_all(St1, WOs, St2), ( ck_quiet(ck_init_slots(Items, T, '$whole', St2, st([fr(Os, _)|_]))) -> true ; Os = [] ),
+    findall(F, ( member(F, Fs), atom_concat(Key, Sx, F), atom_concat('$whole', Sx, W), memberchk(W-unset, Os) ), Us), ck_unlisted_set(Us, Form, St0, St).
+ck_unlisted_over(_, _, _, _, _, St, St).
+ck_unlisted_set([], _, St, St).
+ck_unlisted_set([F|Fs], Form, St0, St) :- ck_state(St0, F, S), ( memberchk(S, [live, partial]) -> ck_fail(owner_overwritten, F, Form) ; ck_set(St0, F, null, St1) ), ck_unlisted_set(Fs, Form, St1, St).
 ck_unset_null([], St, St).
 ck_unset_null([F|Fs], St0, St) :- ( ck_state(St0, F, unset) -> ck_set(St0, F, null, St1) ; St1 = St0 ), ck_unset_null(Fs, St1, St).
 ck_move_fields(St, [], _, _, _, St).
 ck_move_fields(St0, [SK-SS|Ps], P, Key, Form, St) :- \+ ck_owner_state(SS), !,          % a tied field, an anchor: copied, re-rooted
     ck_field_moved(P, SK, Key, TK), ck_reroot(SS, P, Key, SS1),
-    ( ck_state(St0, TK, _) -> ck_set(St0, TK, SS1, St1) ; ck_held_carried(TK, SS1, Key, St0, St1) ),
+    ( ck_state(St0, TK, _) -> ck_set(St0, TK, SS1, St1) ; ck_mh_member(SK, _) -> ck_mh_moved(SK, SS, TK, P, Key, Form, St0, St1) ; ck_held_carried(TK, SS1, Key, St0, St1) ),
     ck_move_fields(St1, Ps, P, Key, Form, St).
 ck_move_fields(St0, [SK-SS|Ps], P, Key, Form, St) :-
     ( SS == live -> New = live ; SS == null -> New = null ; SS == unset -> ck_fail(owner_unset, SK, Form) ; ck_fail(use_after_move, SK, Form) ),
@@ -4929,8 +5347,9 @@ ck_move_fields(St0, [SK-SS|Ps], P, Key, Form, St) :-
 ck_field_moved(P, SK, Key, TK) :- atom_concat(P, Sx, SK), ( atom_concat('->', N, Sx) -> atomic_list_concat([Key, '.', N], TK) ; atom_concat(Key, Sx, TK) ).
 %% A STRUCT THAT AN OWNER POINTS TO, READ WHOLE, GIVES ITS OWN FIELDS AWAY AS A NAMED ONE DOES (1.6.214; C17 6.5.16.1/2): `struct S t = *h; free(h);' was `owner leaked: 'h->a'', and with
 %% `free(h->a)' before it, a double free, it was built with no word, `print(*h)', `return *h' and `t = *h' alike
+ck_ref_record(N, St) :- atom(N), ck_is_ref(N), ( ck_own_under(St, N, [_|_]), ck_struct_path(deref(id(N)), St, _) -> true ; ck_hs_object(deref(id(N)), St, _) ).
 ck_struct_path(E, _, K) :- ck_path(E, K), !.
-ck_struct_path(E, St, H) :- ( E = deref(id(H)) -> true ; E = index(id(H), I), I == int(0) ), atom(H), ck_is_owner(St, H), ck_own_under(St, H, [_|_]).
+ck_struct_path(E, St, H) :- ( E = deref(id(H)) -> true ; E = index(id(H), I), I == int(0) ), atom(H), ( ck_is_owner(St, H) -> true ; ck_state(St, H, borrow(_)) ), ck_own_under(St, H, [_|_]).   % ... and a parameter's object, `t = move(*a)', whose fields hold a value again before the end
 %% WHAT A HOLDER HOLDS GOES WITH ITS VALUE (1.6.153): a record or a container of borrows copied or moved whole into another
 %% local -- `vector<const char *> w = v;', `struct rec r2 = r1;' -- gives the new one the borrows under its `$held', and
 %% the new one is a holder: `w = v; free(s); puts(w[0]);' was built, and read freed memory
@@ -4961,7 +5380,12 @@ ck_carry_held([SK-SS|Hs], P, Key, St0, St) :- atom_concat(P, Sfx, SK), atom_conc
 
 %% an initializer list against its type: every slot is own, tied, or plain;
 %% under a base (a variable's key) an own or tied slot is that field
-ck_init_slots(Items0, T, Base, St0, St) :- ccl_resolve_type(T, T1), ( T1 = arr(_, E) -> ccl_arr_elide(Items0, E, Items) ; ck_record_elide(T1, Items0, Items) -> true ; Items = Items0 ), ck_init_slots_(Items, T1, Base, 0, St0, St).   % an array's elements braced as the lowering takes them (0.310, ccl_arr_elide/3): `css_prop t[2] = {"color", 0, "margin", 1};' was `no owner behind: 't[]''
+ck_init_slots(Items00, T, Base, St0, St) :- ck_ref_items(Items00, St0, Items0), ccl_resolve_type(T, T1), ( T1 = arr(_, E) -> ccl_arr_elide(Items0, E, Items) ; ck_record_elide(T1, Items0, Items) -> true ; Items = Items0 ), ck_init_slots_(Items, T1, Base, 0, St0, St).   % an array's elements braced as the lowering takes them (0.310, ccl_arr_elide/3): `css_prop t[2] = {"color", 0, "margin", 1};' was `no owner behind: 't[]''
+%% ... C++: a reference's object moved whole into a member, `wrap w = {move(l), 1};' over `vec &l', is that member's item (1.6.214): by the pointer that the check has for the reference
+%% it was the first of the member's own, `a borrow stored'
+ck_ref_items(Is, _, Is) :- \+ ccl_lang(cpp), !.
+ck_ref_items([], _, []).
+ck_ref_items([item(Ds, V0)|Is0], St, [item(Ds, V)|Is]) :- ( V0 = move(id(N)), ck_ref_record(N, St) -> V = move(deref(id(N))) ; V = V0 ), ck_ref_items(Is0, St, Is).
 ck_init_slots_([], _, _, _, St, St).
 ck_init_slots_([item(Ds, V)|Is], T, Base, I, St0, St) :-
     ck_slot(T, Ds, I, SlotT, F, I1),
@@ -5275,7 +5699,7 @@ ck_walk_body(Body, St0, St) :- ck_walk_snapshot(Snap), ck_seeds([]), nb_setval('
 ck_walk_iter(Body, St0, Snap, I, St) :-
     ck_walk_restore(Snap), nb_setval('$ck_bpath', []), nb_setval('$ck_sw', []), ck_edges_open, nb_setval('$ck_setjmps', []), nb_setval('$ck_sj_walking', []), nb_setval('$ck_sj_vol', []), nb_setval('$ck_sj_vals', []), nb_setval('$ck_sj_of', []),
     ck_stmt(Body, St0, St1),
-    ck_undeclared_label(Body), ( ck_fwd_left(g(PL, _, _, PLn)) -> ck_line(PLn), ck_fail(not_checked, goto, goto(PL)) ; true ),
+    ck_undeclared_label(Body), ( ck_fwd_left(g(PL, _, _, PLn)), \+ ( nb_current('$ccl_cut_fn', CN), atom(CN), nb_current('$ck_fn', CN) ) -> ck_line(PLn), ck_fail(not_checked, goto, goto(PL)) ; true ),
     ck_backs(Back), nb_getval('$ck_seed', Seed0), ck_seed_merge(Back, Seed0, Seed1),
     nb_getval('$ck_sj_vol', Vol0), msort(Vol0, Vol), nb_getval('$ck_sj_seed', VS0),   % the jumps' volatile keys, a seed of the next walk as a back edge's state is (1.6.126)
     (   Seed1 == Seed0, Vol == VS0 -> St = St1
@@ -5311,9 +5735,25 @@ ck_register_items([I|Is], R0, Ln) :-
     ;   ( compound(I), arg(1, I, L), integer(L), \+ ck_sub_term(block(_), I), member(N, R2), ck_sub_term(A, I), nonvar(A), ck_register_use(A, N) -> Ln = L ; compound(I), ck_register_addr(I, R2, Ln) )   % (each statement's, 1.6.214)
     ;   ck_register_items(Is, R2, Ln) ).
 %% ... a parameter's too (1.6.214; C17 6.7.6.3/2), `int h(register int a) { return &a != 0; }', taken with no word: the read drops the word of a parameter, the function's own tokens have it
-ck_register_params(F, L, Ps, Rs) :- findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), Ns), Ns \== [], ( ccl_line_plain(L, Fl, L1) -> true ; nb_current('$ccl_src_file', Fl), L1 = L ), catch(dr_en_toks(Fl, Ts), _, fail),
-    append(_, [tok(id, F, LN), tok(p, '(', _)|R], Ts), integer(LN), LN >= L1, !, append(Hd, [tok(p, '{', _)|_], R), !, ( member(tok(_, register, _), Hd) -> true ; fail ), !, findall(N, ( append(_, [tok(_, register, _)|R1], Hd), once(( append(D, [tok(p, X, _)|_], R1), memberchk(X, [',', ')']) )), findall(M, ( member(tok(id, M, _), D), memberchk(M, Ns) ), Ms), Ms \== [], last(Ms, N) ), Rs).
+ck_register_params(F, L, Ps, Rs) :- findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), Ns), Ns \== [], ( ccl_line_plain(L, Fl, L1) -> true ; nb_current('$ccl_src_file', Fl), L1 = L ), catch(ck_register_file(Fl, Ds), _, fail),
+    member(rp(F, LN, Is), Ds), LN >= L1, !, findall(N, ( member(Js, Is), findall(M, ( member(M, Js), memberchk(M, Ns) ), Ms), Ms \== [], last(Ms, N) ), Rs).
 ck_register_params(_, _, _, []).
+%% ... the file's, found in one walk of its tokens (1.6.218): rp(Name, Line, Lists) of each declarator of a function that has a `register' somewhere, a list a `register' of its
+%% parameters, the names between it and the parameter's end. Each function with a
+%% parameter read the whole file again, the square of a C file: 400 functions took 8 s, 1,600 two minutes
+ck_register_file(F, Ds) :- ( nb_current('$ck_regs', F0-D0), F0 == F -> Ds = D0 ; dr_en_toks(F, Ts), ( memberchk(tok(_, register, _), Ts) -> ck_register_walk(Ts, Ds0), findall(N, ( member(rp(N, _, Is), Ds0), Is \== [] ), Ns0), sort(Ns0, Ns), findall(D, ( member(D, Ds0), arg(1, D, N), memberchk(N, Ns) ), Ds) ; Ds = [] ), nb_setval('$ck_regs', F-Ds) ).
+ck_register_walk([], []).
+ck_register_walk([tok(id, N, L), tok(p, '(', _)|Ts], [rp(N, L, Is)|Ds]) :- integer(L), !, ck_register_list(Ts, 1, Is, R), ck_register_walk(R, Ds).
+ck_register_walk([_|Ts], Ds) :- ck_register_walk(Ts, Ds).
+ck_register_list([], _, [], []).
+ck_register_list([tok(p, '(', _)|Ts], D, Is, R) :- !, D1 is D + 1, ck_register_list(Ts, D1, Is, R).
+ck_register_list([tok(p, ')', _)|Ts], D, Is, R) :- !, ( D =:= 1 -> Is = [], R = Ts ; D1 is D - 1, ck_register_list(Ts, D1, Is, R) ).
+ck_register_list([tok(_, register, _)|Ts], D, [Js|Is], R) :- !, ck_register_names(Ts, Js), ck_register_list(Ts, D, Is, R).
+ck_register_list([_|Ts], D, Is, R) :- ck_register_list(Ts, D, Is, R).
+ck_register_names([tok(p, X, _)|_], []) :- memberchk(X, [',', ')']), !.
+ck_register_names([tok(id, N, _)|Ts], [N|Ns]) :- !, ck_register_names(Ts, Ns).
+ck_register_names([_|Ts], Ns) :- !, ck_register_names(Ts, Ns).
+ck_register_names([], []).
 %% ... ANY PLACE OF ONE (1.6.214; clang's CheckAddressOfOperand and its array's decay): `&s.c', and an array that decays, `a[0]' and `g(a)' over `register int a[2]',
 %% whose elements' address C has not (6.3.2.1/3); `sizeof a' asks none, nor does a register struct's array
 ck_register_use(A, array(N)) :- !, ( A = id(N0), N0 == N -> fail ; ck_register_part(A, X), X = id(N0), N0 == N ).
@@ -5327,6 +5767,7 @@ ck_register_part(A, X) :- A =.. [F|As], \+ memberchk(F, [sizeof, alignof_expr, t
 %% walk did not reach, in dead code, stays the check's own `not_checked'
 ck_undeclared_label(Body) :- ck_undeclared_labels(Body, [Ln-PL|_]), !, ck_line(Ln), ck_fail(undeclared_label, PL, goto(PL)).
 ck_undeclared_label(_).
+ck_undeclared_labels(_, Us) :- nb_current('$ccl_cut_fn', N), atom(N), nb_current('$ck_fn', N), !, Us = [].   % a function whose end the run did not meet (1.6.218)
 ck_undeclared_labels(Body, Us) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), ( G = goto(Ln, PL) ; G = label_addr(Ln, PL) ), integer(Ln), atom(PL) ), Gs),   % a label's address too (1.6.79)
     (   Gs == [] -> Us = []
     ;   ccl_nm_open('$ck_lnames'), forall(( ck_sub_term(X, Body), nonvar(X), X = label(_, PL0, _), atom(PL0) ), ccl_nm_put('$ck_lnames', PL0, yes)),   % the body's labels in one walk (1.6.196): it was walked whole at every goto
@@ -5365,6 +5806,10 @@ ck_hand_out([K-S|Os], Frs0, [K-S1|Os1], Frs) :-
     ;   S1 = S, Frs1 = Frs0 ),
     ck_hand_out(Os, Frs1, Os1, Frs).
 ck_hand_copy(N, X, St0, St) :- ck_set(St0, X, borrow(N), St).
+ck_temporary_part(id(R), St) :- atom(R), ck_is_ref(R), \+ ck_is_param(R), ck_state(St, R, borrow(R)), !.
+ck_temporary_part(member(E, _), St) :- ck_temporary_part(E, St).
+ck_ref_lent(E0, St, P) :- ck_strip_casts(E0, E), E = call(F, _), ck_callee_sig(F, fn(R, _, _)), ( R = ref(_, _) ; R = rref(_, _) ), !, ccl_tie_of(R, _), ck_borrows_from(E, St, P).
+ck_ref_temporary(E0) :- ck_strip_casts(E0, E), E = call(_, _), catch(ccl_type_of(E, T), _, fail), T \== unknown, T \= ref(_, _), T \= rref(_, _), catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail).   % a class's: a pointer's holds what the call gave, new memory or not
 ck_shadowed_keys(Os, Frs, Sh) :- findall(K, ( member(K-_, Os), atom(K), member(fr(Os2, _), Frs), memberchk(K-_, Os2) ), Sh0), sort(Sh0, Sh).
 %% THE KEYS WHOSE BORROWS DANGLE AT A FRAME'S END: the frame's own -- but a mask of an outer key (0.297,
 %% ck_shadow_outer/3), and a key of a name that an outer frame holds too, where the frame's state of it is a borrow or
@@ -5390,7 +5835,7 @@ ck_exit_frames(st([]), _) :- !.
 ck_exit_frames(st([fr(Os, Ds)|Frs]), Form) :-
     ck_in_state_scope(st([fr(Os, [])|Frs]), ck_run_defers(Ds, st([fr(Os, [])|Frs]), St1)),
     (   St1 == dead -> true
-    ;   st([fr(Os1, _)|Frs1]) = St1, ( Frs1 == [], Form \== unwind -> ck_leave_end(Os1), ck_complete_owners(Os1, Form) ; true ),   % an unwinding asks the leaks alone (0.237)
+    ;   st([fr(Os1, _)|Frs1]) = St1, ( Frs1 == [], Form \== unwind -> ck_leave_end(Os1), ck_complete_owners(Os1, Form), ck_complete_ties(Os1, Form) ; true ),   % an unwinding asks the leaks alone (0.237)
         ck_leaks(Os1, Form), ck_exit_frames(st(Frs1), Form) ).
 %% AN EXIT RUNS A FRAME'S DEFERS UNDER THAT FRAME'S SYMBOL TABLE (0.201): the state's frames and the symbol table's are
 %% pushed together, and a `return', a `break' or a `goto' closes the state's frames one by one while the symbol table
@@ -5427,7 +5872,7 @@ ck_consume_or_use(E, St0, St) :- ck_owner_path(St0, E, K), !, ck_base_use(E, St0
 ck_consume_or_use(move(E), St0, St) :- !, ck_expr(move(E), St0, St).
 ck_consume_or_use(E, St0, St) :- ck_path(E, K), ck_by_value(E), ck_has_array_under(St0, K), !, ck_fail(own_array_by_value, K, E).
 ck_consume_or_use(E, St0, _) :- ck_borrowed_owner(E, St0), \+ ck_ref_result, !, ck_borrowed_words(E, N), ck_fail(owner_copied, N, return(E)).   % `return *s;' over a parameter s (1.6.214); a reference result copies nothing: `Bag &me() { return *this; }'
-ck_consume_or_use(E, St0, St) :- ck_struct_path(E, St0, K), ck_by_value(E), ck_own_under(St0, K, Fs), Fs \== [], !, ck_expr(E, St0, St1), ck_move_out(St1, Fs, E, St).
+ck_consume_or_use(E, St0, St) :- \+ ck_borrowed_owner(E, St0), ck_struct_path(E, St0, K), ck_by_value(E), ck_own_under(St0, K, Fs), Fs \== [], !, ck_expr(E, St0, St1), ck_move_out(St1, Fs, E, St).
 ck_consume_or_use(E, St0, St) :- ck_given_expr(E, St0, St1), ck_loose_taken(E, St1, St).
 ck_ref_result :- nb_getval('$ck_ret', R), ck_ref_as_ptr(R, P), P \== R.
 %% a struct held by value, not a pointer to one (whose own fields are the struct's, not the pointer's to move)
@@ -5440,7 +5885,7 @@ ck_consume(K, How, Form, St0, St, Prior) :-
     ck_dropped_field(St0, K, Form), ck_state(St0, K, Prior),
     ( Prior == live -> true ; Prior == null -> true ; Prior == unset -> ck_fail(owner_unset, K, Form) ; ck_fail(use_after_move, K, Form) ),
     ck_own_under(St0, K, Fs),
-    ( Prior == null -> true ; ck_fields_consumable(Fs, How, St0, Form), ( How == free -> ck_gv_left(K, Form, St0) ; true ) ),
+    ( Prior == null -> true ; ck_fields_consumable(Fs, How, St0, Form), ( How == free -> ck_gv_left(K, Form, St0) ; ck_ties_whole(Fs, St0) ) ),
     ck_tied_consumed(St0, K, Form),
     ck_ra_end(K, St0, St0e), ck_set(St0e, K, moved, St1), ck_set_all(St1, Fs, moved, St2),
     ck_under(St2, K, All), ck_dangle_all(St2, [K|All], St).
@@ -5457,7 +5902,7 @@ ck_fields_consumable([F|Fs], How, St, Form) :-
     ;   ck_fail(use_after_move, F, Form) ),
     ck_fields_consumable(Fs, How, St, Form).
 %% a struct by value moved out (returned, passed to an own parameter): its fields go, complete
-ck_move_out(St0, Fs, Form, St) :- ck_dropped_copy(St0, Fs, Form), ck_fields_consumable(Fs, move, St0, Form), ck_set_all(St0, Fs, moved, St1), ck_dangle_all(St1, Fs, St).
+ck_move_out(St0, Fs, Form, St) :- ck_ties_whole(Fs, St0), ck_dropped_copy(St0, Fs, Form), ck_fields_consumable(Fs, move, St0, Form), ck_set_all(St0, Fs, moved, St1), ck_dangle_all(St1, Fs, St).
 %% AN AUTODROPPED OBJECT COPIED WHOLE (0.262) is refused, `dropped_copied': the copy and the object would both be
 %% dropped. The reader moves it where it names it by value (ccl_amv_stmt/3), move(v), which leaves it null behind; what
 %% the reader cannot see as a copy -- a statement expression's value -- stays one
@@ -5504,7 +5949,7 @@ ck_expr(E, St, St) :- \+ compound(E), !.                                        
 ck_expr(member(C, F), _, _) :- ck_dropped_value(C), !, ck_fail(dropped_temporary, temporary, member(C, F)).   % a member of a call's value that has a drop (0.262)
 ck_expr(addr(C), _, _) :- nonvar(C), C = compound_lit(T, _), ck_dropped_elem(T), !, ck_fail(dropped_temporary, temporary, addr(C)).   % (1.6.214)
 ck_expr(comma(A, _), _, _) :- ck_dropped_memory(A, D), !, ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % a comma's left operand is thrown away wherever it stands (0.309)
-ck_expr(addr(E), _, _) :- ccl_c_no_lvalue(E), !, ( catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ( ir_sized_text(E, A0) -> true ; catch(ck_c_type_text(T0, A0), _, fail) ) -> A = A0 ; A = '?' ), nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(address_of_rvalue(A)), where(Fn, line(L)))).   % C: THE ADDRESS OF A FORM THAT IS NO LVALUE (1.6.13, ccl_c_no_lvalue/1), in clang's words, before the lowering meets it: `int *p = &(c ? a : b);' was `plain pointer not consumed'
+ck_expr(addr(E), _, _) :- ccl_c_no_lvalue(E), !, ( catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ( ir_sized_text(E, A0) -> true ; catch(ir_type_aka(T0, A0), _, fail) ) -> A = A0 ; A = '?' ), nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(address_of_rvalue(A)), where(Fn, line(L)))).   % C: THE ADDRESS OF A FORM THAT IS NO LVALUE (1.6.13, ccl_c_no_lvalue/1), in clang's words, before the lowering meets it: `int *p = &(c ? a : b);' was `plain pointer not consumed'
 ck_expr(list_lit(L, _, _), _, _) :- !, nb_getval('$ck_fn', Fn), throw(error(not_lowered(list_literal_with_no_type_given), where(Fn, line(L)))).   % a literal where no place gives it a type (0.263)
 %% A UNION'S OWN MEMBER IS FOLLOWED WHERE EVERY USE OF THE UNION IS PLAIN TO SEE (1.6.214; C17 6.5.2.3/3, footnote 97): `union u { own char *o; char
 %% *p; } v;' -- `v.o = strdup("ab"); return 0;' was built, a leak, and `free(v.o); v.p[0]', a read of the freed block through the other
@@ -5542,19 +5987,22 @@ ck_expr(str(_), St, St) :- !.
 ck_expr(label_addr(_, _), St, St) :- !.   % GNU's address of a label (1.6.79)
 ck_expr(member(E, F), St0, St) :- ck_elem_key(member(E, F), K), !, ck_elem_read(St0, member(E, F), K), St = St0.   % (1.6.214)
 ck_expr(member(E, F), St0, St) :- ck_path(member(E, F), K), ck_state(St0, K, S), !, ck_base_read(E, St0, St), ck_read(K, S), ck_held_read(St, K).
-ck_expr(member(E, F), St0, St) :- !, ck_base_read(E, St0, St), ( ck_path(member(E, F), K) -> ck_held_read(St, K), ck_held_member_read(St, member(E, F), K) ; true ).   % a member reads what it holds, not its siblings (0.217)
+ck_expr(member(E, F), St0, St) :- !, ck_base_read(E, St0, St), ( ck_path(member(E, F), K) -> ck_held_read(St, K), ck_held_member_read(St, member(E, F), K) ; ck_mh_read(member(E, F), St0) ).   % a member reads what it holds, not its siblings (0.217)
 ck_expr(arrow(E, F), St0, St) :- ck_path(arrow(E, F), K), ck_state(St0, K, S), !, ck_expr(E, St0, St), ck_read(K, S).
-ck_expr(arrow(E, _), St0, St) :- !, ck_expr(E, St0, St).
+ck_expr(arrow(E, F), St0, St) :- !, ck_expr(E, St0, St), ck_mh_alias_read(E, F, St0).
 ck_expr(index(A, I), St0, St) :- ck_elem_key(index(A, I), K), !, ck_elem_read(St0, index(A, I), K), St = St0.   % (1.6.214)
-ck_expr(index(A, I), St0, St) :- !, ck_expr(A, St0, St1), ck_expr(I, St1, St).
+ck_expr(index(A, I), St0, St) :- !, ck_expr(A, St0, St1), ck_expr(I, St1, St), ck_mh_read(index(A, I), St0).
+ck_expr(deref(A), St0, St) :- ( nb_getval('$ck_fl2_held', yes) ; nb_current('$ck_holders', [_|_]) ), !, ck_expr(A, St0, St), ck_mh_read(deref(A), St0).
 ck_expr(bin(Op, A, B), St0, St) :- Op \== '&&', Op \== '||', !, ck_expr(A, St0, St1), ck_expr(B, St1, St).
 ck_expr(E, St0, St) :- ck_sj_written(E, SjL), ( ck_state(St0, '$sj', sj(_, _)) -> true ; ck_res_local(SjL) ), \+ ck_sj_walking(E), !, ck_sj_walk(E, St0, St).   % A KEY GIVEN A VALUE SINCE A SETJMP (1.6.17): walked by the clauses below, then noted (ck_sj_write/3)
 ck_expr(E, St0, St) :- ck_unary_shape(E, A), !, ck_expr(A, St0, St).           % a wrapper around one expression: its child
 ck_expr(move(E), St0, St) :- ck_hs_object(E, St0, Hs), !, ck_expr(E, St0, St1), ck_hs_give_all(Hs, E, move(E), St1, St).   % a struct whole (1.6.214)
 ck_expr(move(E), St0, St) :- ck_hs_taken(E, St0, H), !, ck_expr(E, St0, St1), ck_hs_give(H, E, move(E), St1, St).   % (1.6.214)
+ck_expr(move(E), St0, St) :- ck_slots_moved(E, Ks), !, ck_expr(E, St0, St1), ck_dangle_all(St1, Ks, St).   % ... of an array whose elements' own fields are slots
 ck_expr(move(E), St0, St) :- ck_own_elem(E, K), !, ck_expr(E, St0, St1), ck_dangle(St1, K, St).   % an element out: the array's borrows dangle
+ck_expr(move(id(N)), St0, St) :- ck_ref_record(N, St0), !, ck_expr(move(deref(id(N))), St0, St).   % C++: `S t = move(x);' over `S &x', the caller's object as `*x' is (1.6.214)
 ck_expr(move(E), St0, St) :- ck_struct_path(E, St0, K), ck_by_value(E), ck_own_under(St0, K, Fs), Fs \== [], !, ck_expr(E, St0, St1), ck_move_out(St1, Fs, move(E), St).   % a struct with owners moved whole: its fields go
-ck_expr(move(E), St0, St) :- !, ( ck_owner_path(St0, E, K) -> ck_base_use(E, St0, St1), ck_consume(K, move, move(E), St1, St, _) ; ck_moves_library(E) -> ck_expr(E, St0, St) ; ck_name(E, N), ck_fail(move_of_non_owner, N, move(E)) ).
+ck_expr(move(E), St0, St) :- !, ( ( ck_owner_path(St0, E, K) ; ck_tg_owner(E, St0, K) ) -> ck_base_use(E, St0, St1), ck_consume(K, move, move(E), St1, St, _) ; ck_moves_library(E) -> ck_expr(E, St0, St) ; ck_name(E, N), ck_fail(move_of_non_owner, N, move(E)) ).
 ck_expr(scoped(_, N), St0, St) :- !, ck_expr(id(N), St0, St).                  % C++ (M6)
 ck_expr(ccast(_, _, E), St0, St) :- !, ck_expr(E, St0, St).
 ck_expr(new(_, Args), St0, St) :- !, ck_exprs(Args, St0, St).
@@ -5628,7 +6076,7 @@ ck_expr(assign('=', L, R), St0, St) :- ck_path(L, K), ck_by_value(L), ck_own_und
     ( ccl_type_of(L, T) -> true ; T = unknown ),
     ( L = id(V), ck_autodropped(St0, V) -> Over = over ; ck_place_over(L, T) -> Over = over ; Over = new ),   % an object that its scope drops, named by its name: its old value is dropped first (0.287); a place of the program's code (1.6.137)
     ck_fill(K, T, R, assign('=', L, R), Over, St0, St1), ck_base_use(L, St1, St).
-ck_expr(assign('=', L, R), St0, St) :- ck_path(L, K), ck_tied_to(K, Root), !,
+ck_expr(assign('=', L, R), St0, St) :- ck_path(L, K), ck_tied_to(K, Root), \+ ( ck_hs_typed(L), \+ ck_declared_tie(K, _) ), !,   % ... but an own field of the object that a tied member names, `q->tail->next = move(m);' over `struct n *tail tie head;', an own slot as any (1.6.214)
     ck_into_tied(K, Root, R, assign('=', L, R), St0, St1), ck_base_use(L, St1, St).
 ck_expr(assign('=', L, R), St0, St) :- ck_own_elem(L, K), !,                 % an element: an own slot; the old one freed by the lowering
     ck_into_own(none, R, assign('=', L, R), St0, St1, _), ck_lval_use(L, St1, St2), ck_dangle(St2, K, St).
@@ -5648,6 +6096,8 @@ ck_expr(assign('=', L, R), St0, St) :- !,
     ( ck_path(R, RK), ck_by_value(R), ck_has_array_under(St0, RK) -> ck_fail(own_array_by_value, RK, assign('=', L, R)) ; true ),
     (   ck_ref_view(L, LV), ccl_type_of(LV, T), T \== unknown   % the place's type with each reference its referent (1.6.22, ck_ref_view/2)
     ->  (   ck_hs_object(L, St0, LHs) -> ck_slot_name(L, Name), ck_where(L, St0, W), ck_hs_fill(L, R, LHs, Name, W, assign('=', L, R), St0, St1)   % a struct with own fields into an element (1.6.214)
+        ;   ck_slots_moved(L, Ks) -> ck_slot_name(L, Name), ck_where(L, St0, W), ck_hs_fill(L, R, [], Name, W, assign('=', L, R), St0, St1a), ck_dangle_all(St1a, Ks, St1)   % ... of an array whose elements' own fields are slots, which frees the old ones' memory
+        ;   ck_own_type(T), ck_mh_plain(L), ck_mh_owner(L, St0, _), ck_kind(R, St0, borrow(_)) -> ck_slot_name(L, Name), ck_into_plain(Name, R, assign('=', L, R), unknown, St0, St1)   % a record of a block given another place's, `s[0] = s[1]' (1.6.214)
         ;   ck_own_type(T), ck_carries_type(T) -> ck_into_own(none, R, assign('=', L, R), St0, St1a, Kd), ck_hs_moved_kind(R, St0, Kd, Kd1), ck_hs_stored(L, Kd1, assign('=', L, R), St1a, St1b), ck_weak_store(L, R, St1b, St1)   % AN ELEMENT OF AN OWN BUFFER THAT CARRIES NO POINTER IS A PLAIN VALUE'S SLOT (0.274): `own int *data' puts own with the pointee (ck_own_type/1), so `b->data[i]' has the type `own int', and `b->data[i] = q[i]' over a parameter q was `borrow_stored', a number taken for a borrow of q
         ;   ck_view_self(L, R, St0) -> ck_expr(R, St0, St1)   % a view given a view of its own source, through its pointer (0.295)
         ;   ck_where(L, St0, local(E1)), ck_record_copied(R, E1, St0, St0, St1) -> true
@@ -5680,7 +6130,7 @@ ck_expr(bin(Op, A, B), St0, St) :- ( Op == '&&' ; Op == '||' ), !, ck_cond_walk(
 %% is an owner (clone's fresh copy leaves this way), else used
 ck_expr(stmt_expr(block(Is)), St0, St) :- append(Init, [expr(L, E)], Is), !,
     ccl_scope_push, ck_bpath_push, ck_push(St0, St1), ck_stmts(Init, St1, St2), ck_line(L),
-    ( St2 == dead -> St3 = dead ; ck_anchor_addrs(E, St2, St2a), ck_consume_or_use(E, St2a, St3) ),
+    ( St2 == dead -> St3 = dead ; ck_anchor_addrs(E, St2, St2a), ( E = id(AN), atom(AN), atom_concat('$at', _, AN) -> ck_expr(E, St2a, St3) ; ck_consume_or_use(E, St2a, St3) ) ),   % a placement new's address is read, its memory the pointer's that it was given still (1.6.214)
     ck_scope_end(St3, St), ck_bpath_pop, ccl_scope_pop.
 ck_expr(stmt_expr(B), St0, St) :- !, ck_stmt(B, St0, St).
 ck_expr(compound_lit(T, init(Items)), St0, St) :- ck_view_type(T), !, ck_view_items(Items, St0, St).   % a view's: its items read, no slot stored (0.295)
@@ -5688,6 +6138,7 @@ ck_expr(compound_lit(T, init(Items)), St0, St) :- ck_dropped_elem(T), !, ck_owne
 ck_expr(compound_lit(T, init(Items)), St0, St) :- !, ( nb_current('$ck_lit_own', yes) -> nb_setval('$ck_lit_own', no), ck_init_slots(Items, T, none, St0, St), nb_setval('$ck_lit_own', yes) ; ck_init_slots(Items, T, none, St0, St) ).
 ck_expr(E, St0, St) :- compound(E), !, E =.. [_|Args], ck_exprs(Args, St0, St).
 ck_expr(_, St, St).
+ck_plain_call(F, Args, St0, St) :- ck_rd_spared(F, Args, St0, V), !, nb_setval('$ck_unread', V), ( catch(ck_plain_call(F, Args, St0, St1), X, ( nb_setval('$ck_unread', none), throw(X) )) -> nb_setval('$ck_unread', none), St = St1 ; nb_setval('$ck_unread', none), fail ).   % `bus_free(&b)' over a dead registration (1.6.214)
 ck_plain_call(F, Args, St0, St) :- ck_cb_args(F, Args, ArgsW), ck_args(ArgsW, id(F), St0, St1b), ck_ccl_clear(F, Args, St1b, St1a), ck_cb_points(F, Args, St1a), ck_throw_point(id(F), Args, St0, St1a), ck_jump_call(F, Args, St1a, St1j), ck_sj_after(F, St1j, St1k), ck_async_arm(F, Args, St1k, St1), ck_lib_store(F, Args, St1, St2), ck_flow_store(F, Args, St2, St3a), ck_fl2_store(F, Args, St3a, St3), ck_lib_free_store(F, Args, St3, St4), ck_el_call(id(F), Args, St4, St5), ck_temp_ended(F, Args, St5, St6), ck_gv_copied(F, Args, St6, St).   % what a library object is handed it holds (0.216), what a function of the program or a free library function stores (0.217)
 ck_pointed(E0, X) :- ck_strip_casts(E0, E), ( E = addr(X) -> true ; E = id(P), atom(P), X = deref(E) ).
 ck_mem_struct(E, St) :- ( E = deref(id(P)) -> ck_own_under(St, P, [_|_]) ; ck_path(E, K), ck_own_under(St, K, [_|_]) ).
@@ -6208,6 +6659,7 @@ ck_exprs([A|As], St0, St) :- ( is_list(A) -> ck_exprs(A, St0, St1) ; ck_expr(A, 
 ck_lval_use(id(_), St, St) :- !.
 ck_lval_use(member(E, _), St0, St) :- !, ck_base_read(E, St0, St).   % a member written: its base read, not what it held (0.217)
 ck_lval_use(index(A, I), St0, St) :- !, ck_base_read(A, St0, St1), ck_expr(I, St1, St).
+ck_lval_use(E, St0, St) :- ( nb_getval('$ck_fl2_held', yes) ; nb_current('$ck_holders', [_|_]) ), E = deref(A), !, ck_expr(A, St0, St).   % ... nor what a member of new memory held (1.6.214)
 ck_lval_use(E, St0, St) :- ck_expr(E, St0, St).
 
 %% arguments: first the callee's ties -- an argument for a parameter tied to
@@ -6216,7 +6668,7 @@ ck_lval_use(E, St0, St) :- ck_expr(E, St0, St).
 %% an own parameter, the callee named or a function type (a pointer's) -- else
 %% used; a borrow is not the callee's to take; a tied owner goes only to a
 %% parameter tied itself
-ck_args(Args, Callee, St0, St) :- nb_setval('$ck_lv_args', Args), ck_arg_ties(Args, Callee, St0), ck_args_alias(Args, Callee, St0), ck_hs_alias(Args, Callee, St0), ck_args_(Args, Callee, 1, St0, St1a), ck_fresh_made(Args, Callee, St1a, St1), nb_setval('$ck_lv_args', Args), ck_replaced_args(Args, Callee, 1, St1, St2), ck_static_replaced(Callee, St2, St).
+ck_args(Args, Callee, St0, St) :- nb_setval('$ck_lv_args', Args), ck_arg_ties(Args, Callee, St0), ck_args_alias(Args, Callee, St0), ck_hs_alias(Args, Callee, St0), ck_args_(Args, Callee, 1, St0, St1b), ck_gv_called(Args, Callee, 1, St1b, St1a), ck_fresh_made(Args, Callee, St1a, St1), nb_setval('$ck_lv_args', Args), ck_replaced_args(Args, Callee, 1, St1, St2), ck_static_replaced(Callee, St2, St), ck_mh_args(Args, Callee, St0).
 %% A CALL THAT MAY REPLACE A STRUCT'S OWN FIELDS ENDS THE CALLER'S BORROWS OF THEM (0.265; CCLLIB.md's phase 0.8, in C):
 %% a struct handed by a plain pointer -- its address, or a pointer that borrows it -- to a parameter whose pointee is not
 %% const may have its own fields freed and replaced by the callee ('$ck_borrowed', ck_complete_owners/2), so after the
@@ -6228,15 +6680,16 @@ ck_args(Args, Callee, St0, St) :- nb_setval('$ck_lv_args', Args), ck_arg_ties(Ar
 %% plain pointer, so `int *p = v.data; v.grow(); *p' is refused as C's `grow(&v)' is, and a const member function and a
 %% reference to const keep the borrows, as a constructor's and a destructor's `this' do
 ck_replaced_args([], _, _, St, St).
-ck_replaced_args([A|As], Callee, I, St0, St) :- ck_replaced_arg(A, Callee, I, St0, St1h), ck_hs_replaced(A, Callee, I, St1h, St1a), ck_weak_arg(A, Callee, I, St1a, St1), I1 is I + 1, ck_replaced_args(As, Callee, I1, St1, St).
+ck_replaced_args([A|As], Callee, I, St0, St) :- ck_hs_frozen_arg(A, Callee, I, St0), ck_ties_arg(A, Callee, I, St0), ck_replaced_arg(A, Callee, I, St0, St1h), ck_hs_replaced(A, Callee, I, St1h, St1a), ck_weak_arg(A, Callee, I, St1a, St1), I1 is I + 1, ck_replaced_args(As, Callee, I1, St1, St).
 ck_replaced_arg(A0, Callee, I, St0, St) :- ck_by_address(A0, Callee, I, A), ck_replaced_base(A, St0, K), ck_may_replace(Callee, I),
-    ck_own_under(St0, K, Fs0), Fs0 \== [], !, ck_init_arg(Callee, I, K, Fs0, St0), ck_lv_split(Callee, I, K, St0, Fs0, Fs, Ns1), ( Fs == [] -> St = St0 ; ck_dangle_all(St0, Fs, St1), ck_note_replaced(Fs), subtract(Fs, Ns1, Fs1), ck_null_filled(Fs1, St1, St2a), ck_unset_filled(Callee, I, Fs1, St2a, St2), ( ck_tg_exact(A0, St0, K) -> ck_set_all(St2, Ns1, null, St) ; St = St2 ) ).
-ck_replaced_arg(A0, Callee, I, St0, St) :- ck_by_address(A0, Callee, I, A), ck_handed_slots(A, St0, Fs), ck_may_replace(Callee, I), !, ck_dangle_all(St0, Fs, St), ck_note_replaced(Fs).   % a local's own slots (1.6.214)
+    ck_own_under(St0, K, Fs0), Fs0 \== [], !, ck_init_arg(Callee, I, K, Fs0, St0), ck_lv_split(Callee, I, K, St0, Fs0, Fs, Ns1), ( Fs == [] -> St = St0 ; ck_dangle_all(St0, Fs, St1), ck_note_replaced(Fs), subtract(Fs, Ns1, Fs1), ck_null_filled(Fs1, St1, St2a), ck_unset_filled(Callee, I, Fs1, St2a, St2), ( ck_tg_exact(A, St0, K) -> ck_set_all(St2, Ns1, null, St3) ; St3 = St2 ), ck_ties_kept(Fs, St3, St) ).   % C++: `drop(c.v)' is `drop(&c.v)'
+ck_replaced_arg(A0, Callee, I, St0, St) :- ck_by_address(A0, Callee, I, A), ck_handed_slots(A, St0, Fs1), ck_may_replace(Callee, I), !, ck_lv_slots(Callee, I, Fs1, Fs), ck_dangle_all(St0, Fs, St), ck_note_replaced(Fs).   % a local's own slots (1.6.214)
 ck_replaced_arg(A0, Callee, I, St0, St) :- ck_by_address(A0, Callee, I, A), nonvar(A), ck_handed_static(A, Callee, I, St0, Fs), ck_may_replace(Callee, I), !, ck_dangle_all(St0, Fs, St), ck_note_replaced(Fs).
 ck_replaced_arg(A0, Callee, I, St0, St) :- ck_far_replaced(A0, Callee, I, St0, St).
 %% ... an initializer's argument holds nothing yet, and a field that the callee reads first holds a value (1.6.214, ck_lv_tries/6, ck_lv_needs/5)
 ck_init_arg(Callee, I, K, Fs, St) :- ck_lv_known(Callee), Callee = id(F), !,
-    (   ck_init_param(Callee, I) -> ( member(Y, Fs), ck_state(St, Y, S), memberchk(S, [live, partial]) -> ck_fail(owner_overwritten, Y, call(F)) ; true )
+    (   ccl_nm_get('$ck_null_inits', F, ZIs), member(I-_, ZIs) -> ( member(I-S, ZIs), member(Y, Fs), ck_lv_key(K, S, Y), ck_state(St, Y, X), ( memberchk(X, [live, partial]) -> Kd = owner_overwritten ; X == unset -> Kd = owner_unset ; X == moved, Kd = use_after_move ) -> ck_fail(Kd, Y, call(F)) ; true )   % ... or null alone
+    ;   ck_init_param(Callee, I) -> ( member(Y, Fs), ck_state(St, Y, S), memberchk(S, [live, partial]) -> ck_fail(owner_overwritten, Y, call(F)) ; true )
     ;   ccl_nm_get('$ck_leaves', F, Ls), memberchk(lv(I, _, _, Nd), Ls), member(S, Nd), member(Y, Fs), ck_lv_key(K, S, Y), ck_state(St, Y, unset) -> ck_fail(owner_unset, Y, call(F))
     ;   true ).
 ck_init_arg(_, _, _, _, _).
@@ -6250,6 +6703,8 @@ ck_lv_split(Callee, I, K, St, Fs0, Fs, Ns) :- ck_lv_known(Callee), Callee = id(F
     nb_getval('$ck_lv_args', As), \+ ( nth1(J, As, B0), J \== I, ck_by_address(B0, Callee, J, B), ck_replaced_base(B, St, KB), ck_lv_overlap(K, KB) ), !,
     findall(Y, ( member(Y, Fs0), \+ ( member(S, Ss), ck_lv_key(K, S, Y) ) ), Fs), findall(Y, ( member(Y, Fs), member(S, Ns0), ck_lv_key(K, S, Y) ), Ns).
 ck_lv_split(_, _, _, _, Fs, Fs, []).
+%% ... the slots of a local array's elements (ck_handed_slots/3) that no element of what it is handed changes (1.6.214)
+ck_lv_slots(Callee, I, Fs0, Fs) :- ( ck_lv_known(Callee), Callee = id(F), ccl_nm_get('$ck_leaves', F, Ls), memberchk(lv(I, Ss, _, _), Ls) -> findall(Y, ( member(Y, Fs0), \+ ( member(S, Ss), atom_concat('->', N, S), atom_concat('[].', N, S1), atom_concat(_, S1, Y) ) ), Fs) ; Fs = Fs0 ).
 ck_lv_key(K, S, Y) :- atom_concat('->', N, S), ( atomic_list_concat([K, '->', N], Y0) ; atomic_list_concat([K, '.', N], Y0) ), Y0 == Y, !.
 ck_lv_overlap(K, KB) :- ( K == KB -> true ; ( A = K, B = KB ; A = KB, B = K ), member(S, ['.', '->']), atom_concat(A, S, P), sub_atom(B, 0, _, _, P) ), !.
 %% A BORROW HANDED TO A CALL THAT MAY REPLACE ITS OWNER (0.293; the finding of a program over 0.284): where an argument
@@ -6261,7 +6716,7 @@ ck_lv_overlap(K, KB) :- ( K == KB -> true ; ( A = K, B = KB ; A = KB, B = K ), m
 %% constness of its own parameter, a variadic one too, before the call's other rules; an element handed by its value
 %% (`push_back(v, v[0])' over C's `vector<int>') borrows nothing and stays
 ck_args_alias(Args, Callee, St) :-
-    findall(I-Fs, ( nth1(I, Args, A0), ck_by_address(A0, Callee, I, A), ( ck_replaced_base(A, St, K), ck_own_under(St, K, Fs0), Fs0 \== [] -> ck_lv_split(Callee, I, K, St, Fs0, Fs, _) ; ck_handed_slots(A, St, Fs) -> true ; nonvar(A), ck_handed_static(A, Callee, I, St, Fs) ), ck_may_replace(Callee, I) ), Rs),
+    findall(I-Fs, ( nth1(I, Args, A0), ck_by_address(A0, Callee, I, A), ( ck_replaced_base(A, St, K), ck_own_under(St, K, Fs0), Fs0 \== [] -> ck_lv_split(Callee, I, K, St, Fs0, Fs, _) ; ck_handed_slots(A, St, Fs1) -> ck_lv_slots(Callee, I, Fs1, Fs) ; nonvar(A), ck_handed_static(A, Callee, I, St, Fs) ), ck_may_replace(Callee, I) ), Rs),
     ( Rs == [] -> true ; ck_args_alias_(Args, 1, Rs, Args, Callee, St) ),
     ( nth1(I, Args, A0), ck_far_handed(A0, Pre), ck_may_replace(Callee, I), nth1(J, Args, B0), J \== I, \+ ck_read_first_param(Callee, J), ck_pointer_arg(B0), ck_far_keys(B0, St, Ks), member(T, Ks), atom_concat(Pre, _, T) -> ( Callee = id(F) -> true ; F = Callee ), ck_fail(borrow_into_call, T, call(F)) ; true ).
 ck_args_alias_([], _, _, _, _, _).
@@ -6301,8 +6756,7 @@ ck_fail_dangling(K, P) :- ( nb_current('$ck_replaced', Rs), memberchk(P, Rs) -> 
 %% malloc(4)' over a `const buf *b', which clang refuses. IN C++ TOO (0.272; [dcl.type.cv]/4, [class.this]/1): a const
 %% member function's `this' points to a const object -- clang's words there, `cannot assign to non-static data member
 %% within const member function 'bad'' -- and a reference to const is spelled as one, 'const Buf &'
-ck_const_owner_slot(L) :- ccl_lang(cpp), ck_path_root(L, R), R == this, catch(cpp_this_path(L, [], Path), _, fail),   % C++: A `mutable' OWN MEMBER IS WRITTEN IN A CONST MEMBER FUNCTION ([dcl.stc]/9; 1.6.129): the reader's mark, as a plain member's (cpp_member_kept/3, 1.6.51) -- it was refused, `cannot assign to non-static data member within const member function'
-    catch(ccl_type_of(id(this), ptr(_, base(_, [TS]))), _, fail), ( TS = typedef(C) ; TS = struct(C, _) ), atom(C), catch(cpp_member_kept(C, Path, K), _, fail), K == mutable, !.
+ck_const_owner_slot(L) :- ck_mutable_slot(L), !.
 ck_const_owner_slot(L) :- ck_const_place(L), ck_path_root(L, N), atom(N), catch(ccl_type_of(id(N), T), _, fail), !,
     nb_getval('$ck_fn', F), nb_getval('$ck_line', Ln),
     (   N == this, ccl_lang(cpp), catch(cpp_dbg_fn(F, member(_, M)), _, fail) -> What = const_method(M)
@@ -6310,6 +6764,8 @@ ck_const_owner_slot(L) :- ck_const_place(L), ck_path_root(L, N), atom(N), catch(
     ;   What = const_type('?') ),
     throw(error(ownership(assign_to_const, N, What), where(F, line(Ln)))).
 ck_const_owner_slot(_).
+ck_mutable_slot(L) :- ccl_lang(cpp), ck_path_root(L, R), R == this, catch(cpp_this_path(L, [], Path), _, fail),   % C++: A `mutable' OWN MEMBER IS WRITTEN IN A CONST MEMBER FUNCTION ([dcl.stc]/9; 1.6.129): the reader's mark, as a plain member's (cpp_member_kept/3, 1.6.51) -- it was refused, `cannot assign to non-static data member within const member function'
+    catch(ccl_type_of(id(this), ptr(_, base(_, [TS]))), _, fail), ( TS = typedef(C) ; TS = struct(C, _) ), atom(C), catch(cpp_member_kept(C, Path, K), _, fail), K == mutable.
 %% the object's type as clang writes it: a C++ reference's -- the pointer that the check sees it as (ck_ref_as_ptr/2) --
 %% is its referent's and `&'
 %% ... with a typedef's own type behind it, `'cbuf *' (aka 'const struct buf *')' (1.6.214, ir_type_aka/2): the lowering's words of the
@@ -6333,11 +6789,11 @@ ck_c_decl_text(T0, D0, B, D) :- ck_c_ptr_glyph(T0, Q, T, G), !, ck_c_ptr_quals(Q
     ck_c_decl_text(T, D1, B, D).
 ck_c_decl_text(ref(_, T), D0, B, D) :- !, atom_concat('&', D0, D1), ck_c_decl_text(T, D1, B, D).   % C++'s `int &', `int *&' (1.6.14)
 ck_c_decl_text(rref(_, T), D0, B, D) :- !, atom_concat('&&', D0, D1), ck_c_decl_text(T, D1, B, D).
-ck_c_decl_text(memptr(C, _, T), D0, B, D) :- !, ( atom(C), catch(ck_cpp_class_text(C, CN), _, fail) -> true ; term_to_atom(C, CN) ), ( T = fn(_, _, _) -> atomic_list_concat(['(', CN, '::*', D0, ')'], D1) ; atomic_list_concat([CN, '::*', D0], D1) ), ck_c_decl_text(T, D1, B, D).   % `int S::*'
+ck_c_decl_text(memptr(C, _, T), D0, B, D) :- !, ( atom(C), catch(ck_cpp_class_text(C, CN), _, fail) -> true ; term_to_atom(C, CN) ), ( ( T = fn(_, _, _) ; T = arr(_, _) ) -> atomic_list_concat(['(', CN, '::*', D0, ')'], D1) ; atomic_list_concat([CN, '::*', D0], D1) ), ck_c_decl_text(T, D1, B, D).   % `int S::*'
 ck_c_decl_text(arr(N, T), D0, B, D) :- !, ck_c_bound_text(N, K),
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')[', K, ']'], D1) ; atomic_list_concat([D0, '[', K, ']'], D1) ),
     ck_c_decl_text(T, D1, B, D).
-ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ck_c_conv_text(R, CX), ( ck_c_nx(V) -> atom_concat(CX, ' noexcept', NX) ; NX = CX ),   % C++'s `void (*)() noexcept' (1.6.66)
+ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ck_c_conv_text(R, CX), ck_c_fn_quals(V, CQ), atom_concat(CX, CQ, NX),   % C++'s `void (*)() noexcept' (1.6.66)
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')(', PT, ')', NX], D1) ; atomic_list_concat([D0, '(', PT, ')', NX], D1) ),
     ck_c_decl_text(R, D1, B, D).
 ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atomic', Q) -> atomic_list_concat(['_Atomic(', B0, ')'], B1a) ; B1a = B0 ), ( ck_c_as_text(Q, AT) -> atomic_list_concat([AT, ' ', B1a], B1) ; B1 = B1a ), ( memberchk(volatile, Q) -> atom_concat('volatile ', B1, B2) ; B2 = B1 ), ( memberchk(const, Q) -> atom_concat('const ', B2, B) ; B = B2 ).   % `_Atomic(int)', as clang spells it (1.6.14)
@@ -6381,7 +6837,9 @@ ck_c_param_type(base(Q, [typedef(N)]), ptr([], E)) :- atom(N), catch(ccl_resolve
 ck_c_param_type(T, T).
 ck_c_variadic(V) :- ( V == true -> true ; nonvar(V), V = q(W, _), W == true ).
 ck_c_noproto(V) :- nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noproto, Ms).
-ck_c_nx(V) :- ccl_lang(cpp), nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noexcept, Ms).
+%% ... a member function type's qualifiers after its parameters, `int (D::*)(int) const & noexcept' (1.6.214), and C++'s noexcept
+ck_c_fn_quals(V, T) :- ccl_lang(cpp), nonvar(V), V = q(_, Ms), is_list(Ms), findall(W, ( member(M, [const, volatile, '&', '&&', noexcept]), memberchk(M, Ms), atom_concat(' ', M, W) ), Ws), Ws \== [], !, atomic_list_concat(Ws, T).
+ck_c_fn_quals(_, '').
 ck_c_spec_text([typedef(K)], N) :- atom(K), ck_blktd_name(K, N), !.   % a C++ block's typedef as the block wrote it (1.6.67, cpp_blktd_named/3)
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_record_name(N), ck_cpp_class_text(N, S0), !, S = S0.
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_member_enum(N, S0), !, S = S0.   % a class's enumeration, `S::E' (1.6.74)
@@ -6496,6 +6954,7 @@ ck_args_([addr(E)|As], Callee, I, St0, St) :- ck_releases(Callee, I), !, Form = 
     I1 is I + 1, ck_args_(As, Callee, I1, St2, St).
 %% AN OBJECT OF STATIC STORAGE THAT OWNS, HANDED TO A REFERENCE PARAMETER, IS HANDED BY ITS ADDRESS ([dcl.ref]/5; 1.6.214): `bag g; void add(bag &b, int x);
 %% add(g, 1)' over a class that holds a vector was `a struct with an own array held by value', as its fields are slots of the program's
+ck_args_([A|As], Callee, I, St0, St) :- ck_own_init(Callee, I, A, St0, St1), St1 \== St0, !, ck_args_([A|As], Callee, I, St1, St).   % a node whose field the callee writes first (1.6.214)
 ck_args_([A|As], Callee, I, St0, St) :- ck_path(A, AK), ck_by_value(A), ck_has_array_under(St0, AK), ck_ref_parameter(Callee, I), !, ck_args_([addr(A)|As], Callee, I, St0, St).
 ck_args_([A|As], Callee, I, St0, St) :-
     ( ck_path(A, AK), ck_by_value(A), ck_has_array_under(St0, AK) -> ck_fail(own_array_by_value, AK, call(Callee, [A|As])) ; true ),
@@ -6507,7 +6966,7 @@ ck_args_([A|As], Callee, I, St0, St) :-
         ( Callee = id(_) -> Form = call(Callee, [A|As]) ; Form = call(pointer, [A|As]) ), ck_release_fits(Callee, A, Form),
         ck_strip_move(A, A1), ck_junk_freed(A1, St0, Form),
         (   ck_plain_null(St0, A1) -> ck_expr(A, St0, St1)   % (1.6.214)
-        ;   ck_owner_path(St0, A1, K)
+        ;   ( ck_owner_path(St0, A1, K) -> true ; ck_strip_casts(A1, A3), ck_tg_owner(A3, St0, K) )
         ->  ( How == move, ck_tied_to(K, _), \+ ck_param_tied(Callee, I) -> ck_fail(tie_escapes, K, Form) ; true ),
             ck_base_use(A1, St0, St1a), ck_consume(K, How, Form, St1a, St1, _)
         ;   ck_strip_casts(A1, id(AN)), atom(AN), ck_state(St0, AN, mixed(_)) -> ck_fail(mixed_freed, AN, Form)   % a borrow may be there (1.6.139)
@@ -6643,7 +7102,7 @@ ck_out_refine([], _, _, St, St).
 ck_out_refine([lv(Y, Ls)|T], Road, St0, St1, St) :- !, ck_out_road(none, 0, Road, Ls, Y, St1, St2), ck_out_refine(T, Road, St0, St2, St).   % an own field of a struct that the call was handed (1.6.214)
 ck_out_refine([F-I-N|T], Road, St0, St1, St) :- ( ck_out_lives(id(F), I, Ls) -> ck_out_road(id(F), I, Road, Ls, N, St1, St2) ; St2 = St1 ), ck_out_refine(T, Road, St0, St2, St).
 %% a plain local's assignment once its value is walked
-ck_plain_assigned(N, R, St0, St1, St) :- ck_plain_assigned_(N, R, St0, St1, St2), ( ck_local_type(N, T) -> true ; T = none ), ( T \== none, ck_is_pointer_type(T) -> ck_far_note(N, R, St2, St2a), ck_tg_note(N, R, St2a, St3) ; St3 = St2 ), ck_el_note(N, T, R, St3, St4), ck_junk_set(N, St4, St5), ck_fl2_result(N, R, St1, St5, St).
+ck_plain_assigned(N, R, St0, St1, St) :- ck_plain_assigned_(N, R, St0, St1, St2), ( ck_local_type(N, T) -> true ; T = none ), ( T \== none, ck_is_pointer_type(T) -> ck_far_note(N, R, St2, St2a), ck_tg_note(N, R, St2a, St3) ; St3 = St2 ), ck_el_note(N, T, R, St3, St4), ck_junk_set(N, St4, St5), ck_fl2_result(N, R, St1, St5, St6), ck_mh_copy(N, R, St1, St6, St).
 ck_plain_assigned_(N, R, St0, St1, St) :-
     (   ck_is_param(N), ck_state(St1, N, borrow(N)) -> ck_rebind(St1, N, none, St2)   % a parameter re-assigned is a plain local from here
     ;   St2 = St1 ),
@@ -6655,13 +7114,14 @@ ck_plain_assigned_(N, R, St0, St1, St) :-
     ;   T \== unknown, ck_borrowing_type(T), ck_borrows_from(R, St1, P0) -> ck_complit_key(St2, P0, St2c, P), ck_rebind(St2c, N, borrow(P), St)   % read before the parameter was unbound; a library object a trivial assignment copies (`sv = s', 0.216) as a pointer
     ;   T \== unknown, ck_is_pointer_type(T), ck_static_value(R) -> ck_static_name(R, SN), ck_rebind(St2, N, borrow(static(SN)), St)   % static storage (0.294)
     ;   T \== unknown, ck_is_pointer_type(T), ck_plain_value(St1, R, _) -> ( ck_state(St2, N, anchor) -> St = St2 ; ck_rebind(St2, N, null, St) )   % a pointer that holds no memory the check follows (0.299, ck_plain_value/3); an anchored local stays one
-    ;   T \== unknown, ck_is_pointer_type(T), ck_fresh_value(R) -> ck_rebind(St2, N, loose, St), ck_note_realloc(N, R)
+    ;   T \== unknown, ck_is_pointer_type(T), ck_fresh_value(R) -> ck_rebind(St2, N, loose, St2r), ck_note_realloc(N, R), ck_ra_plain(N, R, St0, St2r, St)
     ;   ck_state(St2, N, S), ( S = borrow(_) ; S = dangling(_) ; S == loose ; S == freed ; S == realloced ) -> ck_rebind(St2, N, none, St), ( T \== unknown -> ck_no_owner_behind(N, T, R, assign('=', id(N), R)) ; true )   % a freed one given a null or another value of nothing that the check follows (1.6.32)
     ;   T \== unknown, \+ ck_state(St2, N, _) -> ck_no_owner_behind(N, T, R, assign('=', id(N), R)), ck_note_static_copy(N, T, R), St = St2
     ;   St = St2 ).
 %% the pointer that a call's argument hands to an allocator; and freopen's stream, which the call closes where it answers a null (1.6.214; C17
 %% 7.21.5.4/4): `if (!freopen(path, "r", f)) return 1;' held f open on that road, `plain pointer not consumed'
 ck_out_handed(F, I, A, N) :- ck_out_place(A, N), ck_out_allocates(id(F), I, _).
+ck_out_handed(F, I, addr(E), K) :- ( E = member(_, _) ; E = arrow(_, _) ), ck_out_allocates(id(F), I, _), ck_path(E, K).   % an own field, `if (asprintf(&r.name, "%d", k) < 0) r.name = NULL;' (1.6.214): `owner overwritten while live'
 ck_out_handed(F, 3, A, N) :- ck_reopens(F), ck_strip_casts(A, id(N)), atom(N).
 ck_reopens(F) :- memberchk(F, [freopen, freopen64]).
 ck_note_out_results(Body) :-
@@ -6888,7 +7348,7 @@ ck_release_type0(T, R) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), ck_re
 %% (ck_try_note/1). The state is the one after the call's arguments: an owner the call takes is the callee's. The walk
 %% of the defers writes what a walk writes; it is put back after it (ck_walk_snapshot/1)
 ck_throw_point(F, St) :- ccl_lang(cpp), St = st(_), nb_current('$ck_trys', [_|_]), \+ nb_current('$ck_unwinding', yes), !, ( ck_may_throw(F) -> ck_try_note(St) ; true ).   % in a try, its handlers are entered from here
-ck_throw_point(F, St) :- ccl_lang(cpp), nb_current('$cpp_throws', yes), St = st(_), nb_current('$ck_trys', []), \+ nb_current('$ck_unwinding', yes), ck_live_owner(St), ck_may_throw(F), !, ck_unwind(F, St).
+ck_throw_point(F, St) :- ccl_lang(cpp), nb_current('$cpp_throws', yes), St = st(_), nb_current('$ck_trys', []), \+ nb_current('$ck_unwinding', yes), ck_live_owner(St), ck_may_throw(F), \+ ( nb_getval('$ck_fn', Fn), atom(Fn), catch(ir_nothrow_callee(Fn), _, fail) ), !, ck_unwind(F, St).
 ck_throw_point(_, _).   % ... and a defer's own calls on that path make none: a throw out of a destructor while one unwinds is std::terminate
 %% ... where an object the call constructs holds nothing yet: its own fields as they were before the call (a constructor
 %% that throws destroys what it built, [except.ctor]/3; its object's destructor is no defer before it returns)
@@ -6901,6 +7361,7 @@ ck_restore_keys([], _, St, St).
 ck_restore_keys([K|Ks], St0, St1, St) :- ( ck_state(St0, K, S) -> ck_set(St1, K, S, St2) ; St2 = St1 ), ck_restore_keys(Ks, St0, St2, St).
 ck_may_throw(throw) :- !.
 ck_may_throw(id(free)) :- !, fail.   % the check's own spelling of a delete's deallocation
+ck_may_throw(id(N)) :- memberchk(N, ['_ZnwmRKSt9nothrow_t', '_ZnamRKSt9nothrow_t', '_ZnwmSt11align_val_tRKSt9nothrow_t', '_ZnamSt11align_val_tRKSt9nothrow_t']), !, fail.   % `new (std::nothrow) T' (1.6.214; [new.delete.single]/5): two in a row were `owner live where a call may throw'
 ck_may_throw(id(N)) :- atom(N), sub_atom(N, 0, _, _, '__builtin_'), N \== '__builtin_operator_new', !, fail.   % clang's builtins throw nothing (1.6.218): `va_end(ap)' after a vasprintf that stored its string through the function's out-parameter was `owner live where a call may throw'
 ck_may_throw(id(N)) :- atom(N), ( catch(ir_nothrow_callee(N), _, fail) -> true ; ck_c_library_quiet(N) -> true ; catch(cpp_nx_lazy_holds(N), _, fail) -> true ; ck_copy_quiet(N) ), !, fail.
 ck_may_throw(F) :- \+ ( catch(ccl_type_of(F, T), _, fail), ccl_resolve_type(T, RT), ( RT = ptr(_, fn(_, _, Q)) ; RT = fn(_, _, Q) ), nonvar(Q), Q = q(_, Qs), memberchk(noexcept, Qs) ).

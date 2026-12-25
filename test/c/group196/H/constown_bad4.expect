@@ -1,0 +1,1 @@
+constown_bad4.c:7: error: a borrow consumed: 'l->items[]' in call(id(g)) (function f)

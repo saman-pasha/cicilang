@@ -1,12 +1,12 @@
 #!/bin/sh
 # grow.sh -- THE COMPILE TIME GROWS AS THE FILE, NOT AS ITS SQUARE (1.6.196). Each form is a file that awk writes, at N and at 4N
-# lines or names; both are built, and the processor time of the builds is compared, the start-up taken off -- the children's user and
+# lines or names; both are built, each under a cap of its processor time and of its memory (1.6.218), and the processor time of the builds is compared, the start-up taken off -- the children's user and
 # system time by the shell's `times', never the wall clock. A form of linear time gives a ratio near 4 and one of quadratic time one
 # near 16; the bound is 6.5, which a quadratic part passes once it is as large as the linear one at 4N.
 #
 #   sh test/grow.sh                the gate (1.6.218): each form over this checkout, GREEN or RED
 #   sh test/grow.sh ROOT [NAME ...]    ROOT's bin/cicilang and bin/cicilang++, each form or those named: a line a form, `ok' or
-#                                  `BAD'; the exit status 1 where one is BAD
+#                                  `BAD', said as it comes, $GROW_JOBS forms at a time (3); the exit status 1 where one is BAD
 # or from a gate, a file of functions: . grow.sh; GROW_ROOT=$ROOT GROW_DIR=$D GROW_BARE=1 grow_said NAME ... prints `NAME ok' or
 # `NAME BAD x12.3 (...)'
 
@@ -41,6 +41,7 @@ blktag   s  150  c
 ptrs     s  100  c
 attrs    s  400  c
 xattrs   s  400  cpp
+sizeofs  s  400  c
 EOT
 }
 # the text of a form at N
@@ -71,6 +72,7 @@ grow_text() { awk -v f="$1" -v n="$2" 'BEGIN {
   if (f == "switch") { print "int f(enum big e) {\n  switch (e) {"; for (i = 0; i < n; i++) print "  case name_" i ":"; print "    return 1;\n  }\n  return 0;\n}\n" m }
   if (f == "ptrs") { print "int g[10];\nint main(void) { int s = 0;"; for (i = 0; i < n; i++) print "  int *q" i " = &g[" i % 10 "]; s += *q" i ";"; print "  return s & 1; }" }
   if (f == "attrs" || f == "xattrs") { for (i = 0; i < n; i++) print "static inline __attribute__((always_inline)) int f" i "(int a) { return a + " i "; }\nint v" i " __attribute__((aligned(8), unused));"; print m }
+  if (f == "sizeofs") { print "int v0;"; for (i = 1; i < n; i++) print "int v" i " = sizeof(v" i - 1 " + 1);"; print m }
   if (f == "condfn") { for (i = 0; i < n; i++) print "int f" i "(int a, int b) { int c = a == " i " ? b : a; return a > b ? c : " i "; }"; print m }
   if (f == "blktag") { for (i = 0; i < n; i++) print "struct s" i " { int a; };\nint g" i "(struct s" i " *p) { { struct s" i " v = *p; if (v.a) return 1; } return p->a; }"; print m }
   if (f == "xenum") { print "int f(enum big e) { return e == name_2 || e == obj; }\n" m }
@@ -78,7 +80,7 @@ grow_text() { awk -v f="$1" -v n="$2" 'BEGIN {
 }'; }
 # the processor time of a command's processes in thousandths of a second: the children's line of `times', `0m1.23s 0m0.04s'
 grow_took() { awk 'NR == 2 { t = 0; for (i = 1; i <= 2; i++) { split($i, a, "m"); sub("s", "", a[2]); t += a[1] * 60 + a[2] } printf "%d", t * 1000 }'; }
-grow_run() { cd "$GROW_DIR" || exit; ulimit -v 2867200 2>/dev/null; _gr_f=$2; case $1 in c) set -- -c -o /dev/null "$2" ;; *) set -- -fsyntax-only "$2" ;; esac
+grow_run() { cd "$GROW_DIR" || exit; ulimit -v 2867200 2>/dev/null; ulimit -t "${GROW_CAP:-120}" 2>/dev/null; _gr_f=$2; case $1 in c) set -- -c -o /dev/null "$2" ;; *) set -- -fsyntax-only "$2" ;; esac
   case $_gr_f in *.cpp) "$GROW_ROOT/bin/cicilang++" "$@" ;; *) "$GROW_ROOT/bin/cicilang" --no-kb "$@" ;; esac > "$_gr_f.said" 2>&1 < /dev/null || echo "exit $?" >> "$_gr_f.said"; }
 grow_cpu() { ( grow_run "$1" "$2"; times ) | grow_took; }
 # a form's file at N
@@ -106,6 +108,8 @@ case ${0##*/} in grow.sh)
     [ -f "$ROOT/library/cicilang.so" ] || { echo "SKIP (no library/cicilang.so -- sh module/build.sh)"; exit 0; }
     if sh "$HERE/grow.sh" "$ROOT"; then echo "GREEN: growth"; exit 0; else echo "RED: a form's time grows as its square"; exit 1; fi
   fi
+  if [ "$1" = --one ]; then GROW_ROOT=$2; GROW_DIR=$3/$4; mkdir -p "$GROW_DIR"; grow_said "$4"; exit; fi
   GROW_ROOT=$(cd "$1" && pwd) || exit 2; shift; GROW_DIR=$(mktemp -d "${TMPDIR:-/tmp}/cicilang-grow-XXXXXX") || exit 2; trap 'rm -rf "$GROW_DIR"' EXIT
-  grow_said "$@" > "$GROW_DIR/said"; cat "$GROW_DIR/said"; ! grep -q ' BAD' "$GROW_DIR/said" ;;
+  [ $# -gt 0 ] || set -- $(grow_forms | awk '{ print $1 }')
+  printf '%s\n' "$@" | xargs -n 1 -P "${GROW_JOBS:-3}" sh "$0" --one "$GROW_ROOT" "$GROW_DIR" 2>&1 | tee "$GROW_DIR/said"; [ "$(grep -c ' ok' "$GROW_DIR/said")" -eq $# ] ;;
 esac

@@ -1,0 +1,2 @@
+// 1.6.214: a braced return of functions with a trailing result: member functions with qualifiers, templates and one defined out of its class
+struct S { int v; }; template <class T> struct Q { T v; auto a() const -> S { return {v}; } template <class U> auto b() const -> Q<U> { return {(U)v}; } auto c() -> S; }; auto f(int x) -> S { return {x}; } template <class T> auto Q<T>::c() -> S { return {v}; } template <class T> auto g(T t) -> S { return {t}; } int main() { Q<int> q{3}; return q.a().v + q.b<long>().v + f(1).v + g(2).v + q.c().v - 12; }

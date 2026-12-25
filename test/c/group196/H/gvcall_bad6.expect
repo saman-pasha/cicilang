@@ -1,0 +1,1 @@
+gvcall_bad6.c:7: error: owner leaked: 'r[1].name' in call(id(free),[id(r)]) (function main)

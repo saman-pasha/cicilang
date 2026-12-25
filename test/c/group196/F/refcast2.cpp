@@ -1,0 +1,1 @@
+int main() { int a[2][2] = {{1, 2}, {3, 4}}; int (&r)[4] = reinterpret_cast<int (&)[4]>(a); int s = 0; for (int x : reinterpret_cast<int (&)[4]>(a)) s += x; return r[3] + s + (int) sizeof(reinterpret_cast<int (&)[4]>(a)) + static_cast<int (&)[2]>(a[1])[0] + ((int (&)[4]) a)[1]; }

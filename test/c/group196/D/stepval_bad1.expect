@@ -1,0 +1,1 @@
+stepval_bad1.c:2: error: a borrow leaves the function: 'q' in borrowed_from(a) (function leaves)
