@@ -12173,6 +12173,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   lists' topic `convarr`. (1.6.214)
 - A REFERENCE TO AN ARRAY STORED BY ITS NAME CARRIES ITS PARAMETER'S BORROW AS `&s[0]` DOES (1.6.214; `ck_flow_value/3`): `template <size_t N> constexpr str(const char (&s)[N]) : p(s), n(N - 1) {}`
   was `a borrow stored where it cannot be followed`. The lists' topic `arrholder`. (1.6.214)
+- C++'S CONDITIONAL TAKES AN ASSIGNMENT-EXPRESSION AS ITS LAST OPERAND, C'S A CONDITIONAL ONE ([expr.cond]; C17 6.5.15; 1.6.214; `ccl_cond_last//1`): `return up[x] == x ? x : up[x] = find(up[x]);`,
+  a disjoint set's path compression, was `(... ? x : up[x]) = find(up[x])`, which stored into x and called itself without end, with no word; over a value it was `expression is not assignable`,
+  as C has it. The lists' topic `condassign`. (1.6.214)
+- THE EXCESS OF A BRACED TEMPORARY'S LIST IS ASKED WHERE NO MEMBER TAKES SEVERAL ITEMS, AN ARRAY AMONG THOSE THAT DO ([dcl.init.aggr]/15; 1.6.214; `cpp_list_excess/2`): `V{1, 2, 0}` over `struct V {
+  double e[3]; ... };` of a member function was `excess elements in struct initializer` between two steps of this version. The lists' topic `tempelide`. (1.6.214)
+- A RECORD OF THE PROGRAM'S COPIED OUT OF A REFERENCE PARAMETER HANDS ON WHAT IT HOLDS, NOT ITS ADDRESS (1.6.214; `ck_own_record/1`): `int add(const Node &n) { a[used] = n; ... }` over a struct with a
+  pointer, called on a member in a constructor or a member function, was `a borrow stored where it cannot be followed`; a record that holds a borrow of a local is refused there still, by that
+  local's name. The lists' topic `recbyref`. (1.6.214)
 - TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
   `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`

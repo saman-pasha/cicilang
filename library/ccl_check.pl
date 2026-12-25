@@ -2589,7 +2589,7 @@ ck_flow_indirect(Ps, I) :- ck_param_type(Ps, I, T), catch(ccl_resolve_type(T, T1
 ck_flow_value(id(N), _, J) :- atom(N), nb_current('$ck_flow_lj', LJ), memberchk(N-J0, LJ), !, J = J0.   % a local that holds a parameter's borrow at its every write (1.6.127, ck_flow_locals/4)
 ck_flow_value(call(id(G), As), Ps, J) :- atom(G), ck_library_place(G, As, A), !, ck_flow_value(A, Ps, J).   % a place that a C library call answers in its argument (1.6.127): `strchr(s, c)'
 ck_flow_value(id(N), Ps, J) :- !, ck_param_pos(Ps, N, 1, J), ck_param_type(Ps, J, T), catch(ccl_resolve_type(T, T1), _, fail),
-    ( T1 = ptr(_, _) -> \+ ck_own_type(T), \+ ck_own_type(T1) ; T1 = ref(_, RT) -> ( ck_borrowing_type(RT) -> true ; catch(ccl_resolve_type(RT, arr(_, _)), _, fail) ) ; T1 = rref(_, RT) -> ck_borrowing_type(RT) ; ck_borrowing_type(T1) ).   % a reference to an array by its name is its first element's address (1.6.214): `template <int N> str(const char (&s)[N]) : p(s) {}' was `a borrow stored where it cannot be followed'
+    ( T1 = ptr(_, _) -> \+ ck_own_type(T), \+ ck_own_type(T1) ; T1 = ref(_, RT) -> ( ck_borrowing_type(RT) -> \+ ck_own_record(RT) ; catch(ccl_resolve_type(RT, arr(_, _)), _, fail) ) ; T1 = rref(_, RT) -> ck_borrowing_type(RT) ; ck_borrowing_type(T1) ).   % a reference to an array by its name is its first element's address (1.6.214): `template <int N> str(const char (&s)[N]) : p(s) {}' was `a borrow stored where it cannot be followed'
 ck_flow_value(addr(E), Ps, J) :- !, ck_flow_name(E, N), ck_param_pos(Ps, N, 1, J), ck_param_type(Ps, J, T), catch(ccl_resolve_type(T, T1), _, fail), ( T1 = ref(_, _) ; T1 = rref(_, _) ; T1 = ptr(_, _), ck_flow_pointee(E) ), !.
 ck_flow_value(bin(Op, X, Y), Ps, J) :- memberchk(Op, ['+', '-']), !, ( ck_flow_value(X, Ps, J), \+ ck_flow_ptr_operand(Y, Ps) ; Op == '+', ck_flow_value(Y, Ps, J), \+ ck_flow_ptr_operand(X, Ps) ).   % a pointer moved by an INTEGER: `b - a' of two pointers is a number, which borrows nothing (0.221: `n = (int) (b - a)' made a flow of b into *this)
 ck_flow_value(cast(_, X), Ps, J) :- !, ck_flow_value(X, Ps, J).
@@ -2597,6 +2597,9 @@ ck_flow_value(ccast(_, _, X), Ps, J) :- !, ck_flow_value(X, Ps, J).
 ck_flow_value(move(X), Ps, J) :- !, ck_flow_value(X, Ps, J).
 ck_flow_value(call(id(G), [X]), Ps, J) :- atom(G), catch(cpp_library_function(G), _, fail), \+ ck_lib_member(G), !, ck_flow_value(X, Ps, J).
 ck_flow_value(S, Ps, J) :- ck_il_items(S, Items), member(item(_, V), Items), ck_flow_value(V, Ps, J).
+%% ... the program's own record by a reference is copied, and its copy holds what it holds and no address of it (1.6.214): `int add(const Node &n) { items[used] = n; ... }' over a struct
+%% with a pointer, called on a member with a local's record, was `a borrow stored where it cannot be followed'. What the record holds is the later scan's flow, h(J)
+ck_own_record(base(_, [typedef(C)])) :- atom(C), catch(ccl_resolve_type(base([], [typedef(C)]), base(_, [struct(_, _)])), _, fail), \+ catch(cpp_lib_class(C), _, fail).
 %% an operand of pointer type: a parameter's by the parameter list, else as the inference types it
 ck_flow_ptr_operand(id(N), Ps) :- ck_param_pos(Ps, N, 1, J), ck_param_type(Ps, J, T), catch(ccl_resolve_type(T, T1), _, fail), ( T1 = ptr(_, _) ; T1 = arr(_, _) ), !.
 ck_flow_ptr_operand(E, _) :- ck_pointer_arg(E).

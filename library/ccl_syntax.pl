@@ -8937,7 +8937,11 @@ ccl_assign_right(I) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(I).
 ccl_assign_right(E) --> ccl_assign_expr(E).
 ccl_assign_op(Op) --> ccl_p(Op), { memberchk(Op, ['=', '*=', '/=', '%=', '+=', '-=', '<<=', '>>=', '&=', '^=', '|=']) }.
 
-ccl_cond_expr(E) --> ccl_lor(C), ( ccl_p('?'), !, ( ccl_p(':'), !, ccl_cond_expr(B), { ccl_gnu_cond(C, B, E) } ; ccl_expr(A), ccl_p(':'), ccl_cond_expr(B), { ccl_iop_truth(C, C1), E = cond(C1, A, B) } ) ; { E = C } ).
+ccl_cond_expr(E) --> ccl_lor(C), ( ccl_p('?'), !, ( ccl_p(':'), !, ccl_cond_last(B), { ccl_gnu_cond(C, B, E) } ; ccl_expr(A), ccl_p(':'), ccl_cond_last(B), { ccl_iop_truth(C, C1), E = cond(C1, A, B) } ) ; { E = C } ).
+%% C++'s THIRD OPERAND IS AN ASSIGNMENT-EXPRESSION, C's a conditional one ([expr.cond]; C17 6.5.15; 1.6.214): `up[x] == x ? x : up[x] = find(up[x])', a disjoint set's path
+%% compression, was `(... ? x : up[x]) = find(up[x])', which stored into x and called find without end, with no word; over a value `expression is not assignable'
+ccl_cond_last(B) --> ccl_cpp, !, ccl_assign_expr(B).
+ccl_cond_last(B) --> ccl_cond_expr(B).
 %% GNU'S CONDITIONAL WITH NO MIDDLE OPERAND (1.6.22): `x ?: y' is `x ? x : y' with x evaluated once, as clang reads it, in
 %% C and in C++. An operand that no evaluation changes -- a constant, a name, a member of one -- is read twice, which keeps
 %% a constant one a constant (`enum { E = 0 ?: 4 }') and C++'s lvalue of two names (`int &e = (x ?: y);'); any other is

@@ -647,3 +647,10 @@ convarr|r|convarr1.cpp|-std=c++20
 tortcpp|r|tortcpp50.cpp|-std=c++20
 tortcpp|r|tortcpp51.cpp|-std=c++20
 arrholder|r|arrholder1.cpp|-std=c++20
+condassign|r|condassign1.cpp|-std=c++20
+condassign|w|condassign2.c|
+tortcpp|r|tortcpp52.cpp|-std=c++20
+tempelide|r|tempelide1.cpp|-std=c++20
+recbyref|r|recbyref1.cpp|-std=c++20
+tortcpp|r|tortcpp53.cpp|-std=c++20
+tortcpp|r|tortcpp54.cpp|-std=c++20
