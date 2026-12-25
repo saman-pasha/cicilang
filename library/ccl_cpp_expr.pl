@@ -1985,7 +1985,7 @@ cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_a
 cpp_call(Ctx, tname(N), As, E) :- atom(N), !, cpp_call(Ctx, id(N), As, E).   % A TEMPLATE TEMPLATE PARAMETER CALLED, `_Container(std::declval<_Range>())' (0.132): its template's name, the arguments deduced from the call ([over.match.class.deduct]) -- libc++'s `ranges::to<std::vector>(r)' finds its container so, and the call reached the decltype untyped
 cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
-cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, ( member(init([item([], X)]), As), '$cpp_fn'(F, _, Ps, _, _), member(P, Ps), cpp_param_type_of(P, PT), cpp_braced_lvalue(PT, X) -> cpp_refuse_nofn(F, As) ; true ), cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
+cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, ( member(init([item([], X)]), As), '$cpp_fn'(F, _, Ps, _, _), member(P, Ps), cpp_param_type_of(P, PT), ( cpp_braced_lvalue(PT, X) ; cpp_braced_scalar_arg(P, init([item([], X)]), _) ) -> cpp_refuse_nofn(F, As) ; true ), cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), cpp_fn_twin(F, As, Ps, D), !, cpp_free_call(F, Ps, D, As, E).   % a function before a template of the same parameters
 cpp_call(_, id(F), As, E) :- atom(F), \+ cpp_local(F), cpp_std_unseen(F, As), cpp_fn_best(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % the program's own function beside std's template of its name, which no using and no argument brings (1.6.214)
@@ -2162,6 +2162,7 @@ cpp_braced_lvalue(PT0, X) :- nonvar(X), X \= init(_), nb_getval('$cpp_in_lib', n
 cpp_list_misfits(F, As) :- atom(F), \+ catch('$cpp_lib'(F), _, fail), \+ catch('$cpp_tmpl'(F, _, _), _, fail), findall(Ps, catch('$cpp_fn'(F, _, Ps, _, _), _, fail), Pss), Pss = [_|_], \+ ( member(Ps, Pss), \+ cpp_list_misfit(Ps, As, _, _) ).
 %% ... an lvalue of the class in braces for an rvalue reference to it ([dcl.init.list]/3.9; 1.6.214): `k({a})' over `k(A &&)' bound a, with no word
 cpp_list_misfit([P|_], [A|_], PT, A) :- nonvar(A), A = init([item([], X)]), cpp_param_type_of(P, PT), cpp_braced_lvalue(PT, X), !.
+cpp_list_misfit([P|_], [A|_], PT, A) :- cpp_braced_scalar_arg(P, A, X), \+ \+ cpp_braced_scalar_words(P, X, _), !, cpp_param_type_of(P, PT).
 cpp_list_misfit([P|Ps], [A|As], T, A1) :- ( nonvar(A), A = init(Is), ( Is = [_, _|_] ; Is = [item([], X)], nonvar(X), X = init([_|_]) ), cpp_param_type_of(P, PT0), catch(cpp_type(PT0, PT), _, fail), catch(cpp_braced_scalar_type(PT), _, fail), \+ PT = ref(_, _), \+ PT = rref(_, _) -> T = PT, A1 = A ; cpp_list_misfit(Ps, As, T, A1) ).
 %% ... and of the program's template that its arguments deduce not (1.6.196; [temp.deduct.call]): `t(3)' over `template <class T> void t(T *)' was
 %% `not lowered yet: cannot_deduce('T')' at no line
@@ -2939,6 +2940,7 @@ cpp_arg_plain_words([P|Ps], [A|As], W) :- ( cpp_rc_plain_misfit(P, A, param_mism
 cpp_arg_misfit_words([P|Ps], [A|As], W) :- ( cpp_arg_misfit_word(P, A, W0) -> W = W0 ; cpp_arg_misfit_words(Ps, As, W) ).
 cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT), cpp_set_arg_misfit(PT, A), !, cpp_set_misfit(A, PT, W).   % an overload set's name, none of whose functions the parameter takes (1.6.214)
 cpp_arg_misfit_word(P, A, W) :- A == nullptr, !, cpp_param_type_of(P, PT0), catch(ccl_resolve_type(PT0, RT0), _, fail), cpp_null_param_word(PT0, RT0, W).   % `nullptr' for a scalar (1.6.74), below
+cpp_arg_misfit_word(P, A, W) :- cpp_braced_scalar_arg(P, A, X), !, cpp_braced_scalar_words(P, X, W).
 cpp_arg_misfit_word(P, A, W) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), ( catch(cpp_default_ctor_fault(PT, init(Items), W0), error(not_lowered(_), _), fail) -> W = W0 ; cpp_cand_arg(call, fn, PT1, A, V, _), cpp_cand_arg_word(V, PT1, A, W) ).   % ... a braced list, the list's own words (1.6.65)
 cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), cpp_cref_unmet(PT, A), !, cpp_cref_words(PT, A, W).   % a pointer for a const number's reference (1.6.214)
 cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, RT), _, fail), \+ RT = ref(_, _), \+ RT = rref(_, _),
@@ -2968,6 +2970,11 @@ cpp_cand_arg_word(known(AS, _, _), PT, A, W) :- !, ccl_unref(PT, X), ir_type_aka
 cpp_cand_arg_word(rvalue, PT, A, rref_lvalue_bind(XS, AS)) :- ccl_unref(PT, X), ir_type_aka(X, XS), cpp_arg_words(A, AS).
 cpp_cand_arg_word(lvalue, PT, A, ref_temp_bind('non-const', XS, AS)) :- ccl_unref(PT, X), ir_type_aka(X, XS), cpp_arg_words(A, AS).
 cpp_cand_arg_word(lose(_, Q, N), PT, A, ref_drops_bind(XS, AS, Q, N)) :- ccl_unref(PT, X), ir_type_aka(X, XS), cpp_arg_words(A, AS).
+%% ... A LIST OF ONE VALUE FOR A SCALAR PARAMETER CONVERTS AS THE VALUE DOES (1.6.214; [over.ics.list]/10): `h({1})' over `void h(int *)', `s.m({1})', `S s({1})' over `S(int *)' and `h({}, {"a"})' over
+%% `void h(int, char)' were built with no word, the value's bits the parameter's
+cpp_braced_scalar_arg(P, A, X) :- nonvar(A), A = init([item([], X)]), nonvar(X), X \= init(_), nb_getval('$cpp_in_lib', no), cpp_param_type_of(P, PT0),
+    catch(( cpp_type(PT0, PT), ( PT = ref(_, T) -> cpp_type_const(T) ; PT = rref(_, T) -> true ; T = PT ), cpp_braced_scalar_type(T), once(ccl_resolve_type(T, RT)), ( ccl_is_arith(RT) -> true ; RT = ptr(_, _) -> true ; cpp_enum_place(RT, _) ) ), _, fail), !.
+cpp_braced_scalar_words(P, X, W) :- ( catch(cpp_arg_misfit_word(P, X, W0), _, fail) -> true ; catch(cpp_arg_plain_words([P], [X], W0), _, fail) ), !, W = W0.
 %% the note of a one member's argument, `passing argument to parameter 'k' here' (1.6.196; F34 of the list), at the member's line, and the
 %% words of several, each a note
 cpp_passing(C, M, Ps, As, W00, W) :- ( cpp_misfit_nth(Ps, As, 1, I), findall(PsR, ( cpp_class_method(C, M, _, _, PsR, _), length(PsR, NR), length(Ps, NR) ), [PsW]), nth1(I, PsW, PW), cpp_param_type_of(PW, PT), cpp_passing_type(W00, D, D1, W0), cpp_src_shown(PT, C, D, D1) -> true ; W0 = W00 ),   % the parameter's type as the member writes it (1.6.214)

@@ -5531,6 +5531,7 @@ dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), ( memberchk(tok(id, N, L
 dr_class_plain(C0, C) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), atom(C1) -> true ; C1 = C0 ), atomic_list_concat(Ps, '.', C1), last(Ps, C).   % the name that the class's own text has
 %% where the file defines the class X: its key's word, its name, the name's line and the tokens after it; of several of one name the one in X's own scopes (1.6.214),
 %% where a note under `n::A' named the line of the file's `A'
+dr_class_at(F, X, K, C, L, R) :- dr_local_class(X, C, L0), !, dr_file_tokens(F, Ts), dr_class_scan(Ts, C, [], [], Hs), member(h(_, K, L, R), Hs), L >= L0, !.
 dr_class_at(F, X, K, C, L, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), append(Ps0, [C], Ss), !, ( Ps0 == [], \+ catch('$cpp_ns_has'([], C), _, fail), catch('$cpp_own_ns'(C, Ps1), _, fail), is_list(Ps1) -> Ps = Ps1 ; Ps = Ps0 ), dr_file_tokens(F, Ts), dr_class_scan(Ts, C, [], [], Hs), Hs = [H0|Hs1],
     ( Hs1 \== [], findall(Ns, ( member(h(St, _, _, _), Hs), reverse(St, St1), append(St1, Ns) ), Nss), ( nth0(I, Nss, Ps) -> true ; Ps \== [], nth0(I, Nss, Ns1), append(_, Ps, Ns1) ) -> nth0(I, Hs, H) ; H = H0 ), H = h(_, K, L, R).
 dr_class_scan([], _, _, _, []).
@@ -5539,6 +5540,8 @@ dr_class_scan([tok(p, '}', _)|Ts], C, St, _, Hs) :- !, ( St = [_|St1] -> true ; 
 dr_class_scan([tok(p, ';', _)|Ts], C, St, _, Hs) :- !, dr_class_scan(Ts, C, St, [], Hs).
 dr_class_scan([T, tok(id, C, L)|Ts], C, St, It, Hs) :- T = tok(_, K, _), memberchk(K, [struct, class, union]), dr_class_body_next(Ts), !, Hs = [h(St, K, L, Ts)|Hs1], dr_class_scan(Ts, C, St, [tok(id, C, L), T|It], Hs1).
 dr_class_scan([T|Ts], C, St, It, Hs) :- dr_class_scan(Ts, C, St, [T|It], Hs).
+%% ... a block's class by the statement that defines it (1.6.214): `field 'g' has a deleted default constructor' of a class in a function had no note at its line
+dr_local_class(X, N, L) :- atom(X), once(sub_atom(X, _, _, _, '.local_')), catch('$cpp_localcls'(at(L0, _)-class(_, N, _, _), X), _, fail), atom(N), N \== anon, integer(L0), ( ccl_line_plain(L0, _, L) -> true ; L = L0 ), !.
 dr_class_body_next([tok(p, P, _)|Ts]) :- ( P == '{' -> true ; P == ':' ; P == '<', append(_, [tok(p, '{', _)|_], Ts) ), !.
 dr_class_body_next([tok(_, final, _)|Ts]) :- dr_class_body_next(Ts).
 dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(_, [tok(K, P, _), tok(id, N, L0), tok(p, Q, _)|_], Ts), integer(L0), L0 =< L1, memberchk(Q, ['=', ';', ',', '{', '[', ')']), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else]) ; memberchk(P, ['*', '&']) ) ), Ls), last(Ls, L).
@@ -8205,7 +8208,7 @@ dr_lib_names(D, N, C1) :- arg(1, D, C), atom(C), cpp_class_bare(C, B), atom_conc
 dr_lib_wordch(Ch) :- char_code(Ch, K), ( K >= 97, K =< 122 ; K >= 65, K =< 90 ; K >= 48, K =< 57 ; K =:= 95 ), !.
 %% THE NOTES OF WHAT ASKED AN INSTANCE WHOSE BODY HAS AN ERROR (1.6.214; Sema::PrintInstantiationStack), under the error and before its own notes: `in
 %% instantiation of function template specialization 'f<C>' requested here' at the call's line, and each instance whose body asked it
-dr_inst_of(not_lowered(W), Wh) :- ccl_lang(cpp), \+ nb_current('$dr_dry', yes), ( nonvar(Wh), Wh = where(Name, _), atom(Name), catch('$cpp_inst_at'(Name, _, _), _, fail) -> true ; catch('$cpp_inst_err'(W0-L0, Name), _, fail), W0 =@= W, ( Wh = where(_, line(L)), integer(L), integer(L0) -> L == L0 ; true ) ), !, nb_setval('$dr_err_inst', Name), catch(ir_inst_chain(Name, 8, Ns), _, Ns = []), nb_setval('$dr_err_chain', Ns).
+dr_inst_of(not_lowered(W), Wh) :- ccl_lang(cpp), \+ nb_current('$dr_dry', yes), ( nonvar(Wh), Wh = where(Name, _), atom(Name), catch('$cpp_inst_at'(Name, _, _), _, fail) -> true ; catch('$cpp_inst_err'(W0-L0, Name), _, fail), W0 =@= W, ( Wh = where(_, line(L)), integer(L), integer(L0) -> L == L0 ; true ), \+ ( nonvar(Wh), Wh = where(_, line(L2)), cpp_rc_def_said(W, L2) ) ), !, nb_setval('$dr_err_inst', Name), catch(ir_inst_chain(Name, 8, Ns), _, Ns = []), nb_setval('$dr_err_chain', Ns).
 dr_inst_err_say(F0) :- ( nb_current('$dr_inst', [_|_]) -> nb_setval('$dr_err_chain', []), dr_inst_say(F0) ; nb_current('$dr_err_chain', Ns), Ns \== [] -> nb_setval('$dr_err_chain', []), nb_setval('$dr_inst', [Ns]), dr_inst_say(F0), nb_setval('$dr_inst', []) ; nb_setval('$dr_inst_last', []) ), nb_setval('$dr_err_inst', none).
 %% AN ERROR IN A HEADER IS LED BY THE INCLUDES THAT BROUGHT IT, AS CLANG LEADS IT (1.6.37): `In file included from
 %% main.c:1:', the outermost first, a line for each header between -- the chain of each header of the unit, noted after
