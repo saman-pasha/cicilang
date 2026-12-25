@@ -1,0 +1,17 @@
+struct A { A(); const int k; };
+A::A() = default;
+struct R { R(const R &); int &&r; };
+R::R(const R &) = default;
+struct S { S &operator=(const S &); const int k; };
+S &S::operator=(const S &) = default;
+struct D { private: ~D(); };
+struct E { ~E(); D d; };
+E::~E() = default;
+struct F { F(F &&); int &r; };
+F::F(F &&) = default;
+struct G { G(int); int x; };
+G::G(int) = default;
+struct H { void f(); H(int = 3); };
+void H::f() = default;
+H::H(int) = default;
+void g() = default;
