@@ -82,3 +82,5 @@ mainbool|w|mainbool.cpp|-std=c++20
 arrmove|r|arrmove2.cpp|-std=c++20
 aliasparam|r|aliasparam.cpp|-std=c++20
 dmiagg|r|dmiagg.cpp|
+decltypeattrs|r|decltypeattrs.cpp|-std=c++20
+decltypeattrs|r|decltypeattrs2.cpp|-std=c++20
