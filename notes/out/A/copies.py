@@ -104,7 +104,7 @@ COPIES = [
   ('A110', 'library/ccl_syntax.pl', 'memberchk(near(N, L, C), Ns), !,', 'memberchk(near(N, _, C), Ns), !,', ['ne6.cpp'], "each call's own correction"),
   ('A111', 'library/ccl_ir.pl', 'ir_rmw_of(T, _, Op0, Op) :- memberchk(Op0-Op, [max-umax, min-umin]), \\+ ir_signed(T), !.\n', '', ['at1.c'], "an unsigned object's greater one"),
   ('A112', 'library/ccl_ir.pl', 'memberchk(After-CC, [max-sgt, min-slt, umax-ugt, umin-ult])', 'memberchk(After-CC, [max-slt, min-sgt, umax-ult, umin-ugt])', ['at1.c'], 'the greater one after'),
-  ('A113', 'library/ccl_infer.pl', 'ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ccl_atomic_result(B),', 'ccl_type_of(call(id(B), [P|_]), T) :- fail, ccl_atomic_result(B),', ['at3.c'], "the type of an atomic built-in's value"),
+  ('A113', 'library/ccl_infer.pl', 'ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ccl_atomic_expr(B, K), !,', 'ccl_type_of(call(id(B), [P|_]), T) :- fail, ccl_atomic_expr(B, K), !,', ['at3.c', 'at1.c'], "the type of an atomic built-in's value"),
   ('A114', 'library/ccl_syntax.pl', "ccl_log_add('$ccl_undos', K-V) ; true ).", 'true ; true ).', ['hu6.c'], "a name's entry that an unused function made goes after it"),
   ('A115', 'library/ccl_pp.pl', '( P1 == P0 -> true ; P0 = pk(C0, _), P1 = pk(C1, _)', "( P1 == P0 -> true ; nb_getval('$pp_stack', [_, _|_]) -> true ; P0 = pk(C0, _), P1 = pk(C1, _)", ['pn1.c'], 'a cap that a header of a header leaves is said in that header'),
   ('A116', 'library/ccl_driver.pl', "dr_syn_item_types(Tys) :- ( nb_current('$ccl_stuck', Ts), is_list(Ts) ->", "dr_syn_item_types(Tys) :- ( fail, nb_current('$ccl_stuck', Ts), is_list(Ts) ->", ['sy1.c', 'sy2.c', 'sy3.c', 'sy4.cpp'], "the stopped item's typedefs that its own file does not write"),
@@ -288,4 +288,9 @@ COPIES = [
   ('A299', 'library/ccl_cpp_template.pl', 'cpp_decltype_declared(id(N), T) :- atom(N), ccl_func_name(N),', 'cpp_decltype_declared(id(N), T) :- fail, ccl_func_name(N),', ['fnname5.cpp'], 'decltype of the name'),
   ('A300', 'library/ccl_check.pl', 'ck_static_value(addr(E)) :- ( E = id(N) -> atom(N), ccl_func_name(N) ; ccl_literal_type(E, _) ), !.', 'ck_static_value(addr(E)) :- fail, !.', ['littype1.c', 'fnname2.c'], "a literal's address is static storage"),
   ('A301', 'library/ccl_ir.pl', 'ir_sizeof_operand_type(E, T) :- ccl_literal_type(E, arr(_, ET)), !,', 'ir_sizeof_operand_type(E, T) :- functor(E, K, 1), ccl_string_kind(K), ccl_literal_type(E, arr(_, ET)), !,', ['fnname3.c'], "sizeof the name is no pointer's"),
+  ('A302', 'library/ccl_syntax.pl', 'ccl_constexpr_fold(ref(Q, X), ref(Q, X1)) :- !, ccl_drop_constexpr(X, const, X1).', 'ccl_constexpr_fold(ref(Q, X), ref(Q, X1)) :- !, ccl_drop_constexpr(X, none, X1).', ['cxref1.cpp'], "a constexpr reference's object is not const"),
+  ('A303', 'library/ccl_syntax.pl', 'ccl_constexpr_fold(rref(Q, X), rref(Q, X1)) :- !, ccl_drop_constexpr(X, const, X1).', 'ccl_constexpr_fold(rref(Q, X), rref(Q, X1)) :- !, ccl_drop_constexpr(X, none, X1).', ['cxref1.cpp'], "... an rvalue reference's"),
+  ('A304', 'library/ccl_cpp_init.pl', '    ;   cpp_static_reference(L, C, N, Name, T, Ds, D) -> nb_setval', '    ;   fail -> nb_setval', ['statref1.cpp', 'statref3.cpp'], 'a static reference initialized in its class'),
+  ('A305', 'library/ccl_cpp_layout.pl', 'cpp_static_type(rref(Q, T0), rref(Q, T)) :- !,', 'cpp_static_type(rref(Q, T0), rref(Q, T)) :- fail,', ['statref3.cpp', 'statref4.cpp'], 'a static rvalue reference is static'),
+  ('A306', 'library/ccl_cpp.pl', 'member(member(T, N, _), Ms), \\+ cpp_auto_result(T) ), (', 'member(member(T, N, _), Ms) ), (', ['statref1.cpp'], "a static auto reference's initializer is held to no `auto'"),
 ]
