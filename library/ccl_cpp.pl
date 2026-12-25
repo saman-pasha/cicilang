@@ -937,7 +937,7 @@ cpp_base_walk([b(V, B)|Ds], A, Pre, Vs0, Vs, Ps) :- append(Pre, [b(V, B)], P1),
     cpp_base_walk(Ds, A, Pre, Vs1, Vs, Ps1).
 %% the object that a path reaches: from its last virtual base on
 cpp_base_subobject(P, S) :- ( append(Pre, [b(yes, B)|Post], P), \+ memberchk(b(yes, _), Post) -> S = v(B, Post), Pre = Pre ; S = n(P) ).
-cpp_member_spec_fault(L, _, Bs, _, L, final_base(B)) :- member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B), '$cpp_final'(B).
+cpp_member_spec_fault(L0, C, Bs, _, L, final_base(B)) :- member(base(_, B0), Bs), ( atom(B0) -> cpp_base_key(B0, B) ; cpp_base_known(B0, B) ), '$cpp_final'(B), ( atom(C), cpp_enclosing(C, _), nb_getval('$ccl_src_file', F), L0 < 67108864, catch(dr_note_place(class(C), F, L1), _, fail) -> L = L1 ; L = L0 ).   % (a nested class's own line)
 cpp_member_spec_fault(L, _, Bs, _, L, W) :- member(base(_, B0), Bs), atom(B0), T = base([], [typedef(B0)]),   % a base that ends in a flexible array, and a union, of a class with members of its own and of an instance (1.6.214; the others are the read's, ccl_base_unfit/2)
     ( ccl_mf_vs(T) -> cpp_base_key(B0, B), W = base_flexible(B) ; catch(ccl_resolve_type(T, base(_, [R])), _, fail), ( R = union(_, _) ; R = class(union, _, _, _) ) -> W = base_union ).
 cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, _, _, Body), Ms), atom(M), integer(Lm), cpp_method_spec_fault(Bs, Sp, M, Body, W).
@@ -1257,6 +1257,7 @@ cpp_hides_notes(C, Bs, M, Sig, Ns) :- ensure_loaded(library(ccl_wextra)), findal
     findall(n(in(B, L), [T]), ( member(h(B, L, Ps, Qs, Ret), Hs1), integer(L), dr_class_spelled(B, BS), wx_sig_diff(sig(B, Ps, Qs, Ret), Sig, DT), atomic_list_concat(['hidden overloaded virtual function \'', BS, '::', M, '\' declared here', DT], T) ), Ns).
 cpp_overridden_at(C, Bs, M, Qs, Ps, V, B1, L) :- cpp_in_class(C, cpp_slot_key_of(M, Qs, Ps, V, K)), member(B, Bs), atom(B), cpp_overridden(B, M, K, L, B1, _), !.
 cpp_slot_has_quals(M, K, Cq) :- cpp_slot_arity(K, A), '$cpp_slot_sig'(M, A, I, Cq, _), cpp_slot_key_at(A, I, K), !.
+cpp_base_key(B0, B) :- atom(B0), nb_current('$cpp_class_ctx', Cx), atom(Cx), Cx \== none, cpp_encl_chain(Cx, Es), member(E, Es), atomic_list_concat([E, '.', B0], B), catch(cpp_class_l(B, _), _, fail), !.   % one nested beside the class (1.6.214)
 cpp_base_key(B0, B) :- ( catch(cpp_class_item_name(B0, B1), _, fail) -> B = B1 ; B = B0 ).
 %% ... a base's virtual of the name is in its table or in a table of a base of it, a secondary and a virtual base's among them
 %% (1.6.77, mended after its chain: `int c() override' in `struct D : virtual V' over `struct V : P, Q', Q's `c', was refused

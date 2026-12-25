@@ -9073,7 +9073,7 @@ ccl_auto_type(T) :- compound(T), T =.. [_, _, T1], ccl_auto_type(T1).
 ccl_bind_names([], []).
 ccl_bind_names([bind(N)|Ps], [N|Ns]) :- !, ccl_bind_names(Ps, Ns).
 ccl_bind_names([skip|Ps], ['_'|Ns]) :- !, ccl_bind_names(Ps, Ns).
-ccl_bind_names([pack(N)|Ps], [pack(N)|Ns]) :- !, ccl_bind_names(Ps, Ns).   % a binding pack (0.198): its elements named by the desugaring
+ccl_bind_names([pack(N)|Ps], [pack(N)|Ns]) :- !, cpp_nsh_note(v, N), ccl_bind_names(Ps, Ns).   % a binding pack (0.198): its elements named by the desugaring
 ccl_bind_names([_|Ps], Ns) :- ccl_bind_names(Ps, Ns).
 ccl_declare_autos([]).
 ccl_declare_autos([N|Ns]) :- ( N == '_' -> true ; N = pack(_) -> true ; ccl_declare(N, base([], [auto])) ), ccl_declare_autos(Ns).

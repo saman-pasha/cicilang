@@ -114,7 +114,7 @@ ccl_ir_units(Units000, IR) :-
     ccl_log_open('$ir_fdefs'), ccl_log_open('$ir_gdefs'), nb_setval('$ir_vtg', []), ccl_log_open('$ir_tent'), nb_setval('$ir_tent_warns', []),               % a function's text is a global of its own (ccl_log_add/2): a list of every text so far was COPIED at each addition
     ir_drain_functions(Drains), ccl_items_note(Drains),                 % one drain per struct with an own array (below)
     ir_cpp_trace(phase(lowering)),
-    ( ( ir_anon_note(Units), ir_rc_dflts, ir_units(Units), ir_items(Drains) ) -> true ; ir_rc_phase(lowering) ),
+    ( ( ir_anon_note(Units), ir_rc_placed(Units, Units1), ir_rc_dflts, ir_units(Units1), ir_items(Drains) ) -> true ; ir_rc_phase(lowering) ),
     ( ir_rc_on, ccl_lang(cpp), nb_current('$ir_errs', yes) -> ir_ce_file, ir_tdefs ; true ),   % the templates' own text beside another error too (1.6.214)
     ( ir_rc_on -> ir_rc_finish ; true ),                                % the unit's errors, each said (1.6.196)
     ( nb_current('$ir_errs', yes) -> true ; ccl_lang(cpp) -> true ; ir_undef_internals(Units0, Units), ir_wx(wx_unit(Units0)) ),   % the unit's end (1.6.214): after an error clang says none of its words
@@ -11589,6 +11589,7 @@ ir_item(extern_c(_, Is)) :- !, ( nb_current('$ir_in_extern_c', yes) -> ir_items(
 ir_item(namespace(_, _, Is)) :- !, ir_items(Is).                          % a namespace flattens to bare names (the symbol table's view too)
 ir_item(using(_, _)) :- !.
 ir_item(template(_, _, _)) :- !, ir_fail(template).
+ir_item('$refused'(at(_), _)) :- !.   % said at its line (ir_rc_placed/2)
 ir_item('$refused'(_, K)) :- !, ( ir_rc_silent(K) -> true ; ir_rc_narrowed(K) -> true ; ir_rc_refused(K) ).   % an item that the desugaring refused (1.6.196)
 ir_item(gnu_asm_file(_, T)) :- !, ir_module_asm(T).            % GNU's file-scope asm (0.215)
 ir_item(_).

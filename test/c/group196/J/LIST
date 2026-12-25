@@ -409,3 +409,14 @@ fileend|w|fileend3.c|
 fileend|w|fileend4.c|
 fileend|w|fileend5.cpp|
 fileend|w|fileend6.cpp|
+dfltown|w|dfltown1.cpp|-ferror-limit=0 -fno-spell-checking
+dfltown|r|dfltown2.cpp|
+dmiown|w|dmiown1.cpp|-ferror-limit=0 -fno-spell-checking
+xtorspec|w|xtorspec1.cpp|-ferror-limit=0 -fno-spell-checking
+scopedcall|w|scopedcall1.cpp|-ferror-limit=0 -fno-spell-checking
+nestuse|w|nestuse1.cpp|-ferror-limit=0 -fno-spell-checking
+nestuse|w|nestuse2.cpp|-ferror-limit=0
+nestedcls|w|nestedcls1.cpp|-ferror-limit=0 -fno-spell-checking
+nestedcls|w|nestedcls2.cpp|-ferror-limit=0 -fno-spell-checking
+localcls|w|localcls1.cpp|-ferror-limit=0 -fno-spell-checking
+localcls|r|localcls2.cpp|

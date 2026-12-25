@@ -243,10 +243,21 @@ ir_rc_ginit(E, Init) :- ir_rc_undeclared(Init, Ns), ( E = error(not_lowered(unde
 %% A DEFAULT ARGUMENT'S FAULTS THAT THE LOWERING FINDS (1.6.214; [dcl.fct.default]/5), whether a call takes it or none: `int f(int a = A().n);' over a class with no member n was built. The desugaring keeps each that it
 %% walked, '$cpp_dflt_walk'(Line, Expression), and the operands are asked before the items, whose lines the errors wait for
 ir_rc_dflts :- ( ccl_lang(cpp), ir_rc_on -> forall(( catch('$cpp_dflt_walk'(L, E), _, fail), \+ ( ck_sub_term(T, E), T == this ) ), ir_rc_dflt(L, E)) ; true ).
+%% ... AND WHAT A NESTED CLASS'S BODIES ARE LOWERED TO STANDS BEFORE EVERY ITEM, its holder's registration having walked them: in a unit with an error each goes to its line, and a fault of the class
+%% waits for its own
+ir_rc_placed(Us, Vs) :- ( ir_rc_on, member(unit(Is0), Us), member(I0, Is0), nonvar(I0), I0 = '$refused'(_, _) -> ir_rc_placed_units(Us, Vs) ; Vs = Us ).
+ir_rc_placed_units([], []).
+ir_rc_placed_units([unit(Is)|Us], [unit(Js)|Vs]) :- !, forall(( member(I, Is), nonvar(I), I = '$refused'(at(L), K) ), ( catch(ir_rc_refused(K), E, true), ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; E = error(not_lowered(undeclared_use('$rc')), _) -> true
+        ; ( E = error(W, where(_, line(0))) -> E1 = error(W, where(file, line(L))) ; E1 = E ), ir_rc_pend(E1, file) ) )),
+    partition(ir_rc_nested_fn, Is, Ns, Is1), ir_rc_put_nested(Ns, Is1, Js), ir_rc_placed_units(Us, Vs).
+ir_rc_placed_units([U|Us], [U|Vs]) :- ir_rc_placed_units(Us, Vs).
+ir_rc_nested_fn(I) :- nonvar(I), I = function(L, _, _, N, _, _, _), integer(L), L > 0, L < 67108864, atom(N), catch('$cpp_encl'(C, _), _, fail), atom(C), atom_concat(C, '.', P), sub_atom(N, 0, _, _, P), \+ sub_atom(N, _, _, _, '.local_'), \+ sub_atom(N, 0, _, _, 'lambda.'), !.
+ir_rc_put_nested([], Is, Is).
+ir_rc_put_nested([N|Ns], Is, Js) :- arg(1, N, L), ( append(A, [I|B], Is), nonvar(I), I =.. [F, L1|_], F \== '$refused', integer(L1), L1 > L, L1 < 67108864 -> append(A, [N, I|B], Is1) ; append(Is, [N], Is1) ), ir_rc_put_nested(Ns, Is1, Js).
 ir_rc_dflt(L, E) :- nb_getval('$ir_rc_dbad', Bs), ir_dry_names(Ns), findall(K, ( member(K, Ns), nb_current(K, _) ), Ks), ir_dry_values(Ks, Vs), ir_dry_undo(U),
     nb_setval('$ir_line', L), nb_setval('$ir_rx', []), nb_setval('$ir_rx_poison', no), nb_setval('$ir_rc_dbad', []), ( catch(ir_rc_rxs([E], _), _, fail) -> true ; true ), nb_getval('$ir_rx', Rs0),
     ir_dry_undone(U), forall(( member(K2, Ns), nb_current(K2, _), \+ memberchk(K2, Ks) ), nb_delete(K2)), ir_dry_restore(Ks, Vs),   % ... the lowering of the items keeps nothing of it, a type's definition or a string among it
-    findall(R, ( member(R, Rs0), R = e(_, _) ), Rs1), reverse(Rs1, Rs), ( Rs == [] -> nb_setval('$ir_rc_dbad', Bs) ; nb_setval('$ir_rc_dbad', [E|Bs]), nb_setval('$ir_line', L), forall(member(R, Rs), ir_rc_say(R, where(none, line(L)))) ).
+    findall(R, ( member(R, Rs0), R = e(_, _) ), Rs1), reverse(Rs1, Rs), ( Rs == [] -> nb_setval('$ir_rc_dbad', Bs) ; nb_setval('$ir_rc_dbad', [E|Bs]), forall(member(e(X, Nt), Rs), ( nb_setval('$ir_arg_note', none), nb_setval('$ir_fail_note', Nt), ir_rc_pend(error(not_lowered(X), where(file, line(L))), file) )) ).   % (each waits for its line among the items' errors)
 ir_rc_undeclared(X, Ns) :- findall(N, ( ck_sub_term(Y, X), nonvar(Y), Y = id(N), atom(N), catch(ir_ginit_undeclared(Y, _), _, fail) ), Ns).
 %% ... and what its object's type refuses of the value, which clang's Sema asks before the constant: a local's declaration of the type tried over it
 ir_rc_ginit_site(E, T, Init) :- \+ ccl_lang(cpp), E = error(not_lowered(not_constant_init), W), ir_rc_snap(Sn), nb_setval('$ir_quiet', yes), nb_setval('$ir_rec', no), ( catch(\+ \+ ir_stmt_x(declaration(0, none, base([], [int]), [var('$rc_g', T, Init)])), E0, true) -> true ; E0 = none ),
@@ -1254,7 +1265,7 @@ dr_en(error(not_lowered(W), _), pure(C, Cn, Ps), F) :- cpp_pure_word(W, C1), C1 
     ( nb_current('$dr_pure_said', Sd) -> true ; Sd = [] ), \+ memberchk(F-C, Sd), ( nb_current('$dr_dry', yes) -> true ; nb_setval('$dr_pure_said', [F-C|Sd]) ),
     forall(member(p(M, L), Ps), ( ( catch(ccl_line_plain(L, P, L1), _, fail) -> true ; P = F, L1 = L ), dr_note_line(P, L1, ['unimplemented pure virtual method ''', M, ''' in ''', Cn, '''']) )).
 %% ... and a final base's class (1.6.214)
-dr_en(error(not_lowered(final_base(B)), _), _, F) :- !, dr_class_spelled(B, S), atomic_list_concat(Ps, '::', S), last(Ps, N), dr_en_class_line(F, N, L), dr_note_line(F, L, ['\'', S, '\' declared here']).
+dr_en(error(not_lowered(final_base(B)), _), _, F) :- !, dr_class_spelled(B, S), atomic_list_concat(Ps, '::', S), last(Ps, N), dr_en_class_line(F, N, L), dr_note_line(F, L, ['\'', N, '\' declared here']).
 %% ... a member written in a const member function (1.6.196): the function's own place, by its class's scopes
 dr_en(error(ownership(assign_to_const, _, const_method(M)), where(_, line(L))), _, F) :- !, dr_en_method(F, M, L).
 dr_en(error(not_lowered(const_method_member(M)), where(_, line(L))), _, F) :- !, dr_en_method(F, M, L).
@@ -1674,7 +1685,7 @@ cpp_rc_class_item(I, Its) :- cpp_item(I, Its).
 cpp_rc_local_item :- nb_current('$cpp_rc_loose', yes), cpp_rc_on.   % ... whose faults its own walk says then, each
 %% ... AND A CLASS NESTED IN THE PROGRAM'S CLASS (1.6.214): its bodies are walked while its holder is registered, and the first error of them ended the walk, `struct A { int m; struct I { int f() { return m; } int g() { return nosuch; } }; };'
 cpp_rc_nested(C, I, Its) :- nb_getval('$cpp_in_lib', no), cpp_rc_on, !, cpp_rc_loosely(cpp_rc_inst(closure, cpp_in_class(C, cpp_rc_class_item(I, Its0)))),
-    ( nb_current('$cpp_rc_here', Fr), Fr = [_|_] -> nb_setval('$cpp_rc_here', []), findall('$refused'(L, K), member(L-K, Fr), Fs), append(Fs, Its0, Its) ; Its = Its0 ).
+    ( nb_current('$cpp_rc_here', Fr), Fr = [_|_] -> nb_setval('$cpp_rc_here', []), findall('$refused'(at(L), K), member(L-K, Fr), Fs), append(Fs, Its0, Its) ; Its = Its0 ).   % (each waits for its line, ir_rc_placed/2: the holder's registration stands before every item)
 cpp_rc_nested(C, I, Its) :- cpp_in_class(C, cpp_item(I, Its)).
 %% ... its faults where it stands, statements that hold them
 cpp_rc_here(Ts, Ts1) :- nb_current('$cpp_rc_here', Fr), Fr = [_|_], !, nb_setval('$cpp_rc_here', []), findall(expr(L, '$refused'(K)), member(L-K, Fr), Ss), append(Ss, Ts1, Ts).
@@ -2518,6 +2529,7 @@ cpp_nsh_tab(m, '$ccl_nsh_p').
 cpp_nsh_tab(s, '$ccl_nsh_s').
 cpp_nsh_open :- ccl_nm_open('$ccl_nsh_t'), ccl_nm_open('$ccl_nsh_v'), ccl_nm_open('$ccl_nsh_e'), ccl_nm_open('$ccl_nsh_m'), ccl_nm_open('$ccl_nsh_b'), ccl_nm_open('$ccl_nsh_p'), ccl_nm_open('$ccl_nsh_s'), ccl_nm_open('$ccl_nsh_x'), ccl_nm_open('$ccl_nsh_f'), nb_setval('$ccl_nsh_any', []), nb_setval('$ccl_nsh_used', []), nb_setval('$ccl_nsh_dep', []), nb_setval('$ccl_nsq', d([])), nb_setval('$ccl_nsh_ta', a(no)).
 cpp_nsh_text :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_prog_text.
+cpp_nsh_put(_, N, _) :- sub_atom(N, 0, _, _, '$'), !.   % (the read's own, `$rc_num')
 cpp_nsh_put(K, N, P) :- cpp_nsh_tab(K, T), ( ccl_nm_get(T, N, Ps) -> true ; Ps = [] ), ( memberchk(P, Ps) -> true ; ccl_nm_put(T, N, [P|Ps]), nb_getval('$ccl_nsh_any', A), ( memberchk(N, A) -> true ; nb_setval('$ccl_nsh_any', [N|A]) ) ).
 cpp_nsh_else(N) :- ccl_nm_put('$ccl_nsh_e', N, yes).
 %% ... a type's name that the program's text puts among the types, and whether something had it there before

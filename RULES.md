@@ -12446,6 +12446,43 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   ambiguous name lookup` at each, and, of one class that is a base twice, `non-static member 'r' found in multiple base-class subobjects of type 'R':` with its paths. The class's own
   declaration, a using-declaration's too, hides its bases', one in a class hides a virtual base's (`cpp_lookup_kept/2`), and a static member, a type and an enumerator are one in several
   subobjects (`cpp_object_member/2`). A library's base declares none here. The lists' topic `memamb`. (1.6.214)
+- EVERY ERROR OF A CLASS NESTED IN ANOTHER, AND OF A BLOCK'S CLASS (1.6.214; clang++'s Sema goes on). A nested class's functions
+  are walked while its holder is registered, and the first error of them ended the walk, so the class's others were lost, and of
+  a member's faults the first alone was said. The nested class is an item of the recovery now (`cpp_rc_nested/3` over
+  `cpp_rc_class_item/2`: its faults, its members' initializers mended and its bodies), and a block's class says each of its
+  faults in the same walk (`cpp_rc_local_item/0`). In a unit with an error what the nested class is lowered to is put at its
+  lines (`ir_rc_placed/2`; the holder's registration stands before every item), and `'$refused'(at(L), K)` waits for line L. A
+  valid unit's items keep their order. The implicit candidates of a block's class have its line (`dr_note_place/3`), a base that
+  is nested beside the class is that one (`cpp_base_key/2`), and a nested bit-field has its word once. The lists' topics
+  `nestedcls`, `localcls`. (1.6.214)
+- A BLOCK'S CLASS IS IN THE SCOPE OF ITS MEMBER FUNCTION'S CLASS ([class.local]/1; 1.6.214): `struct A { static int s; void g()
+  { struct L { int f() { return s; } }; } };` was `use of undeclared identifier 's'`, and so were an enumerator, a type and a
+  static function, a valid program refused: `cpp_local_class/6` notes the enclosing class as a nested one's (`cpp_encloses/2`).
+  The lists' `localcls2.cpp`. (1.6.214)
+- A MEMBER OF AN ENCLOSING CLASS, WHICH NO OBJECT OF THE NESTED CLASS HAS ([class.nest]/1; 1.6.214): `use of non-static data
+  member 'm' of 'A' from nested type 'I'`, `call to non-static member function 'h' of 'A' from nested type 'I'`, a static
+  function's and a base's own words (`cpp_nested_use/4`); it was undeclared, or the file's object of the name with no word. In
+  an operand that is not evaluated it is typed (`cpp_nested_named/2`), where `sizeof(m)` was refused. Beside another error of
+  the statement it is said at its own line (`cpp_rc_name_line/4`). The lists' topic `nestuse`. (1.6.214)
+- A DEFAULT ARGUMENT'S OWN FAULTS ARE SAID WHERE IT STANDS ([dcl.fct.default]/5, /9; 1.6.214), whether a call takes it or none:
+  `= A::m`, `= A::g()`, `= k(1)`, `= this->k`, `= A().n`, `= 1 % 2.0`, in a member of a class template too where nothing in it
+  depends on a parameter. The desugaring walks each once as a static member function's body (`cpp_default_own/5`), whose words
+  are its fault's, and what the lowering alone finds is asked before the items, with nothing of it kept (`'$cpp_dflt_walk'/2`,
+  `ir_rc_dflts/0`); a call that takes a default at fault says nothing of it. A default that its class declares later, its own
+  among them, is `use of default argument to function 's' that is declared later in class 'B'` (`cpp_dflt_later/2`): `static int
+  s(int a, int b = s(1));` ran without end. A base's static function in a default argument was `use of undeclared identifier
+  'this'` at a call, a valid program refused (`cpp_dflt_unhide/3`). An instance's defaults are its template's text's
+  (`cpp_dflt_instance/1`). The lists' topic `dfltown`. (1.6.214)
+- A DEFAULT MEMBER INITIALIZER'S OWN FAULTS ARE SAID ONCE ([class.mem.general]/10; 1.6.214), whether a constructor uses it or
+  none, and by no constructor again (`cpp_init_own/4`, `cpp_dflt_gone/2`): two constructors said them twice. The lists' topic
+  `dmiown`. (1.6.214)
+- A CONSTRUCTOR'S AND A DESTRUCTOR'S SPECIFIERS ([class.ctor.general]/3, [class.dtor]/1; 1.6.214): `constructor cannot be
+  declared 'virtual'`, `destructor cannot be declared 'static'`, `'const' qualifier is not allowed on a constructor`, an
+  `override`, an `explicit` destructor and a pure one that is not virtual (`ccl_xtor_form/3`, `cpp_member_spec_fault/6`); each
+  was built. `this = 0` and `&this` are a prvalue's (`cpp_assignable/1`). The lists' topic `xtorspec`. (1.6.214)
+- A QUALIFIED CALL OF ANOTHER COUNT HAS ITS FUNCTION'S NOTE (1.6.214): `A::s()` and `n::s()` have `'s' declared here`, and
+  `B::s()` of a base's static function the base's words, where it was `single argument '$t1' was not specified`. The lists'
+  topic `scopedcall`. (1.6.214)
 - An unscoped enum's enumerators have the access of the enum's section (1.6.102, `cpp_access_decl/3`): `A::e1` of a
   private enum was taken, in a return, a call's argument and through a namespace. `driver.sh`'s check. (1.6.102)
 - AN OBJECT MADE OF ONE OF ITS OWN CLASS ASKS NOT THE OTHER CONSTRUCTORS' ACCESS (1.6.214; [dcl.init.general]/16.6.1,
