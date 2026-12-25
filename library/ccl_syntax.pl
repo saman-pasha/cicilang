@@ -3863,9 +3863,9 @@ ccl_external(Env, Env, deduction_guide(L, N, Ps, T)) --> ccl_cpp, ccl_line(L), c
 %% as the class's own. They were `not lowered yet: member_of_class(...)', and the last could not be read
 ccl_external(Env0, Env, Item) --> ccl_cpp, { ccl_prog_text }, ccl_alias_head, !, ccl_external(Env0, Env, Item).
 ccl_external(Env, Env, Item) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), { ccl_prefix_quals(Qs0, Qs2) }, ccl_qname(Env, type, Q), ccl_qdef_kind(Q, K), !, { cpp_nsh_decl(Q, _) },
-    ccl_qdef(K, Env, L, Qs0, Qs2, Q, Item).
+    ccl_qdef(K, Env, L, Qs0, Qs2, Q, Item), { ( K = dtor(_) -> Q1 = scoped([Q], x) ; Q1 = Q ), ccl_ool_words(L, Q1, Qs0) }.
 ccl_external(Env, Env, static_assert(L, E, Msg)) --> ccl_cpp, ccl_line(L), ccl_kw(static_assert), !, ccl_p('('), ccl_cond_expr(E), ( ccl_p(','), ccl_primary(Msg), ! ; { Msg = none } ), ccl_p(')'), ccl_p(';').
-ccl_external(Env0, Env, Item) --> ccl_line(L), { ( ccl_hidden_lead -> nb_setval('$ccl_hidden_lead', no) ; nb_setval('$ccl_hidden', no) ), b_setval('$ccl_gnu_inline', no) }, ccl_decl_specs(Env0, file, Sto0, Base), { ccl_intlink_sto(Sto0, Sto) }, ccl_external_rest(Env0, Env, L, Sto, Base, Item0), { ccl_tn_result(Item0, Base, L), ccl_gnu_inline_item(Base, Item0, Item1), ccl_ovl_item(Item1, Item) }.
+ccl_external(Env0, Env, Item) --> ccl_line(L), { ( ccl_hidden_lead -> nb_setval('$ccl_hidden_lead', no) ; nb_setval('$ccl_hidden', no) ), b_setval('$ccl_gnu_inline', no) }, ccl_decl_specs(Env0, file, Sto0, Base), { ccl_intlink_sto(Sto0, Sto) }, ccl_external_rest(Env0, Env, L, Sto, Base, Item0), { ccl_tn_result(Item0, Base, L), ccl_gnu_inline_item(Base, Item0, Item1), ccl_ovl_item(Item1, Item), ( Item0 = declaration(_, _, _, [var(Nv, _, _)|_]) -> ccl_ool_words(L, Nv, [Sto0]) ; true ) }.
 %% CLANG'S `overloadable' IN C (1.6.196; clang's Attributes in Clang: "allows functions to be overloaded in C"): a declaration that has
 %% it is a function of its own whose name in the unit is its symbol, the Itanium name of the function by its parameters, `_Z1fi',
 %% with gattr(ovl(Name, Line)) on its result; a call by the name written chooses one (ccl_ovl_pick/3). Two such functions were
@@ -4343,7 +4343,11 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, V
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
     { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type) },   % no object of its name before it (0.298)
     ccl_line(BL), ccl_comma_here(BS), { ccl_anon_words(Params, NL, BL, BS) }, ccl_push_scope, { ccl_declare_params(Params), ccl_lit_ret_enter(Ret, ORet), ccl_cls_enter_fn(Name, OC), ccl_gnu_inline_saved(GI0) }, ( ccl_fn_compound(Env, Body0), !, { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), ccl_gnu_inline_put(GI0) } ; { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), fail } ), ccl_pop_scope, !, { ccl_contract_body(Cs, Name, L, Body0, Body1) },
-    { ccl_autodrop_fn(L, Params, Body1, Body), ccl_note_plain_fn(Base, Name, L, Params), ccl_fn_line_note(L, NL), ccl_def_note(Name, Type) }.
+    { ccl_autodrop_fn(L, Params, Body1, Body), ccl_note_plain_fn(Base, Name, L, Params), ccl_fn_line_note(L, NL), ccl_def_note(Name, Type), ccl_ool_words(L, Name, [Sto|MQs]) }.
+%% A WORD THAT STANDS IN A CLASS ALONE, AT A MEMBER DEFINED OUT OF IT (1.6.214; [dcl.fct.spec]/2, [class.static]/1): `virtual void A::f() { }', `static int A::k = 3;', `explicit A::A(int) { }' and `void A::f() override { }' were built
+ccl_ool_words(L, scoped(P, _), Ws) :- ccl_lang(cpp), ccl_prog_text, is_list(P), last(P, C0), ccl_class_base(C0, C), atom(C), catch(ccl_tag(C, _), _, fail), member(W, Ws), ( W = K ; compound(W), ck_sub_term(K, W) ), atom(K), memberchk(K, [static, virtual, explicit, override, final]), !,
+    ccl_here(F, _), ( memberchk(K, [override, final]) -> M = ['\'', K, '\' specifier is not allowed outside a class definition'] ; M = ['\'', K, '\' can only be specified inside the class definition'] ), ccl_refuse_on(F, L, M).
+ccl_ool_words(_, _, _).
 %% AN OLD-STYLE (K&R) DEFINITION, C before C23 (6.9.1/13): `int add(a, b) int a; int b; { ... }' -- an identifier
 %% list, then a declaration per parameter, a name left undeclared an int; read as the prototype it amounts to (0.108),
 %% and marked as no prototype (0.302, ccl_empty_params/1): a call of another count is undefined (C17 6.5.2.2/6), not
@@ -7654,7 +7658,7 @@ ccl_rename_ids([A|As], R, V, [A1|As1]) :- ccl_rename_id(A, R, V, A1), ccl_rename
 %% function's `{ try Body Handlers }', which it is ([except.handle]/16). The parameters are in scope in the handlers. libc++ 21's
 %% flat_map and flat_set write their move constructors so, and the read of <flat_map> stopped there, silently.
 ccl_ctor_rest(Env, Ps, Inits, fntry(Body, Cs)) --> ccl_cpp, ccl_kw(try), !, ccl_ctor_inits(Env, Ps, Inits), ccl_fn_try_body(Env, Ps, Body, Cs).
-ccl_ctor_rest(Env, Ps, Inits, Body) --> ccl_line(IL), ccl_comma_here(S0), ccl_ctor_inits(Env, Ps, Inits), { ccl_unseq_inits(Ps, Inits, IL, S0) }, ccl_fn_body(Env, Ps, Body).
+ccl_ctor_rest(Env, Ps, Inits, Body) --> ccl_line(IL), ccl_comma_here(S0), ccl_ctor_inits(Env, Ps, Inits), { ccl_unseq_inits(Ps, Inits, IL, S0) }, ( { S0 = [tok(p, ':', _)|_], ccl_prog_text } -> ccl_peek(p, '{') ; [] ), ccl_fn_body(Env, Ps, Body).   % (`A() : k(3);' was a declaration, 1.6.214)
 ccl_dtor_body(Env, fntry(Body, Cs)) --> ccl_cpp, ccl_kw(try), !, ccl_fn_try_body(Env, [], Body, Cs).
 ccl_dtor_body(Env, Body) --> ccl_fn_body(Env, [], Body).
 ccl_fn_try_body(Env, Ps, Body, Cs) --> ccl_peek(p, '{'), ccl_push_scope, { ccl_declare_params(Ps) }, ccl_compound(Env, Body0), ccl_catches(Env, Cs0), ccl_pop_scope, { ccl_autodrop_fn(0, Ps, Body0, Body), ccl_autodrop_catches(Cs0, Cs) }.
@@ -7662,7 +7666,9 @@ ccl_autodrop_catches([], []).
 ccl_autodrop_catches([catch(P, B0)|Cs0], [catch(P, B)|Cs]) :- !, ccl_autodrop_fn(0, [], B0, B), ccl_autodrop_catches(Cs0, Cs).
 ccl_autodrop_catches([C|Cs0], [C|Cs]) :- ccl_autodrop_catches(Cs0, Cs).
 ccl_ctor_inits(Env, Ps, Inits) --> ccl_p(':'), { ccl_inst_any }, !, ccl_push_scope, { ccl_declare_params(Ps) }, ccl_init_list(Env, Inits), ccl_pop_scope.   % the parameters are in scope for an instance's calls (1.6.214): `bag(const bag &o) : items(clone(o.items)) {}' was `cannot_clone'
-ccl_ctor_inits(Env, _, Inits) --> ccl_p(':'), !, ccl_init_list(Env, Inits).
+ccl_ctor_inits(Env, _, Inits) --> ccl_p(':'), !, ccl_comma_here(S0), ccl_init_list(Env, Inits), { ccl_deleg_alone(S0, Inits) }.
+%% A DELEGATING CONSTRUCTOR HAS NO OTHER INITIALIZER (1.6.214; [class.base.init]/6): `A(int) : k(3), A() { }' dropped the k's
+ccl_deleg_alone(S0, Is) :- ( ccl_lang(cpp), Is = [_, _|_], ccl_use_here(_), cpp_deleg_class(C), member(init(N, _), Is), ( N = tmpl(N1, _) -> true ; N1 = N ), N1 == C, memberchk(tok(id, C, L), S0) -> cpp_nsh_add(said('an initializer for a delegating constructor must appear alone'), none, C, L) ; true ).
 ccl_ctor_inits(_, _, []) --> [].
 ccl_init_list(Env, [I|Is]) --> ccl_line(NL), ccl_qname(Env, type, N), ( ccl_line(PL), ccl_p('('), !, ccl_args(As), ccl_p(')'), { ccl_einit_note(N, As, PL, paren), ( As = [A1], nonvar(A1), A1 = init(_) -> ccl_item_line_note(A1, NL) ; true ) } ; ccl_designated_list(As) ; ccl_line(BL), ccl_p('{'), ccl_brace_args(As0), ccl_p('}'), { ccl_einit_note(N, As0, BL, brace), ( As0 = [X|Xs] -> As = ['$braced'(X)|Xs] ; As = As0 ) } ), ccl_targ_pack(init(N, As), I),   % `m{x}' marked braced, its narrowing the desugaring's (1.6.79, cpp_norm_inits/2), `m{xs...}' too (1.6.156, cpp_subst_elems/3)   % Base<T>(args)...: a pack of bases
     ( ccl_p(','), !, ccl_init_list(Env, Is) ; { Is = [] } ).
@@ -10098,6 +10104,7 @@ ccl_targs_compare([_|Ts], D) :- ccl_targs_compare(Ts, D).
 ccl_member_qseg(tmpl(N, As)) --> ccl_id(N), ccl_targs_ahead, { Env = genv }, ccl_targs(Env, As), !.
 ccl_member_qseg(N) --> ccl_id(N).
 ccl_member_qrest([A|P], N) --> ccl_member_qseg(A), ccl_p('::'), !, ccl_member_qrest(P, N).
+ccl_member_qrest([], operator(Op)) --> ccl_kw(operator), !, ccl_op_name(Op).   % `a.B::operator=(b)' (1.6.214; [expr.ref]/1): a syntax error
 ccl_member_qrest([], N) --> ccl_id(N).
 ccl_args([A|As]) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(A0), ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args_next(As) ; { As = [] } ).   % C++: f({1, 2}), a braced list as an argument
 ccl_args([A|As]) --> ccl_assign_expr(A0), !, ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args_next(As) ; { As = [] } ).                             % f(args...): the pack expanded

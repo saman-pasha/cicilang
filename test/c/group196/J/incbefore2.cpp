@@ -11,6 +11,8 @@ int take(B);
 template <class T> int g(T *p) { T c = *p; return c.k + (int) sizeof(T); }
 template <class T> struct Q { T *p; int m() { T c = *p; return p->k + c.k; } };
 Q<A> *q;
+int (*fp)(A *) = &g<A>;
+int early(A *a) { return g(a); }
 int h(A *a);
 namespace n { struct A; int past(A *); struct A { int w; }; int past(A *a) { A b = *a; return b.w; } }
 struct N;
@@ -38,7 +40,7 @@ int main() {
     n::A w = { 11 };
     K k;
     set(&k);
-    printf("%d %d %d %d\n", p.get(), bump(&a)->k, take(b), h(&b));
+    printf("%d %d %d %d\n", p.get(), bump(&a)->k, take(b), h(&b) + fp(&b) + early(&b));
     printf("%d %d %d %d\n", C::f(ex), C::f(C::sa), c.g(a).k, m.n.v);
     printf("%d %d\n", n::past(&w), k.get());
     return 0;

@@ -1000,6 +1000,8 @@ ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_
 ccl_rc_at(M, [T|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'brackets are not allowed'), dr_syn_past_bounds(R, [N|R1]), append(Bs, [N|R1], R), !, append(Bs, R1, R2), append(Pre, [T, N|R2], Ts), ccl_rc_past_at(R1).
 ccl_rc_at(M, [_, T|R], Pre, Ts) :- \+ ccl_lang(cpp), sub_atom(M, 0, _, _, 'expected member name'), !, T = tok(_, _, L), ccl_rc_also(L, 'expected \';\' at end of declaration list'), ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_past_semi(R, R1), append(Pre1, R1, Ts), ccl_rc_past_at(R1).
 ccl_rc_at(M, [T|R], Pre, Ts) :- ccl_lang(cpp), sub_atom(M, 0, _, _, 'expected member name'), !, ( R = [tok(p, '}', _)|_] -> ccl_rc_stmt_start(Pre, Pre1, _), append(Pre1, R, Ts), ccl_rc_past_at(R) ; ccl_rc_past_semi([T|R], R1), append(Pre, R1, Ts), ccl_rc_past_at(R1) ).
+ccl_rc_at('expected expression', [V], Pre, Ts) :- \+ ccl_rc_in_body(Pre), memberchk(tok(p, '=', _), [V|Pre]), !, V = tok(_, _, L), ccl_rc_also(L, 'expected \';\' after top level declarator'), append(Pre, [V, tok(int, 0, L), tok(p, ';', L)], Ts), ccl_rc_past_at([]).
+ccl_rc_at(M, [V], Pre, Ts) :- atom(M), ( sub_atom(M, 0, _, _, 'expected \';\' after ') -> true ; M == 'expected function body after function declarator' ), !, V = tok(_, _, L), append(Pre, [V, tok(p, ';', L)], Ts), ccl_rc_past_at([]).   % at the file's end (1.6.214)
 ccl_rc_at(M, [tok(id, _, L), tok(id, N, L1)|R], Pre, Ts) :- \+ ccl_lang(cpp), sub_atom(M, 0, _, _, 'unknown type name'), !, append(Pre, [tok(kw, int, L), tok(id, N, L1)|R], Ts), ccl_rc_past_at(R).   % ... C's before the declarator's name is an int's (1.6.214)
 ccl_rc_at(M, [tok(id, _, _), tok(id, N, L)|R], Pre, Ts) :- ccl_lang(cpp), sub_atom(M, 0, _, _, 'unknown type name'), reverse(Pre, Rs), ccl_rc_innermost(Rs, 0, [tok(p, '{', _)|_]), !, ccl_rc_names([tok(id, N, L)]),
     ( R = [tok(p, '=', _)|_] -> R1 = [tok(kw, auto, L), tok(id, N, L)|R] ; ccl_rc_past_semi(R, R1) ), append(Pre, R1, Ts), ccl_rc_past_at(R).   % `itn y = 0;' in a block before a later stop (1.6.214)
@@ -2410,7 +2412,7 @@ cpp_bef_top(F, _, L) :- catch(dr_top_include_line(F, L), _, fail), integer(L).
 %% ... a type of one, its name and as the program writes it
 cpp_bef_type(base(_, [S]), N, W) :- ( S = typedef(N) -> W = N ; ( S = struct(N, _), K = struct ; S = union(N, _), K = union ), atom(N), atomic_list_concat([K, ' ', N], W) ), cpp_bef_class(N), !.
 cpp_bef_vars(L, Sto, Vs) :- ( nb_current('$cpp_bef_cls', [_|_]), Sto \== extern, Sto \== typedef, is_list(Vs), member(var(_, T0, _), Vs), ( T0 = arr(_, T) -> true ; T = T0 ), cpp_bef_type(T, _, W) -> cpp_refuse(L, incomplete_var(W)) ; true ).
-cpp_bef_sig(L, R, Ps, Body) :- ( nb_current('$cpp_bef_cls', [_|_]), Body \== none, is_list(Ps), ( cpp_bef_type(R, _, W), X = incomplete_result(W) ; member(P, Ps), arg(1, P, T), cpp_bef_type(T, _, W), X = incomplete_var(W) ) -> cpp_refuse(L, X) ; true ).
+cpp_bef_sig(L, R, Ps) :- ( nb_current('$cpp_bef_cls', [_|_]), is_list(Ps), ( cpp_bef_type(R, _, W), X = incomplete_result(W) ; member(P, Ps), arg(1, P, T), cpp_bef_type(T, _, W), X = incomplete_var(W) ) -> cpp_refuse(L, X) ; true ).
 %% ... in the bound of an array, and for a parameter that takes it by value, whether a later line completes it or none
 cpp_inc_bounds(L, Vs) :- ( nb_current('$cpp_in_lib', no), is_list(Vs), member(var(_, arr(B, _), _), Vs), compound(B), ck_sub_term(X, B), compound(X), X = sizeof_type(T0), ( T0 = arr(_, T) -> true ; T = T0 ), catch(cpp_inc_class(T, C), _, fail) -> cpp_at_line(L, cpp_inc_refuse(sizeof, C)) ; true ).
 cpp_args_inc_check(E) :- ( E = call(id(F), As), atom(F), As = [_|_], nb_current('$cpp_in_lib', no), catch(ccl_declared(F, fn(_, Ps, _)), _, fail), is_list(Ps), cpp_args_inc(Ps, As, C) -> cpp_inc_refuse(argument, C) ; true ).
@@ -2488,6 +2490,8 @@ cpp_hid_obj(N) :- ccl_object_hid(N), !.
 cpp_hid_obj(N) :- ccl_nm_get('$ccl_prog_names', N, _), \+ ccl_in_block, nb_getval('$ccl_class', []), ccl_ns_path_now([]), \+ ccl_fr_find('$ccl_scope', N, _).
 cpp_hid_place(F, N, L, K, DL) :- catch(dr_en_toks(F, Ts), _, fail), findall(K0, ( append(_, [tok(kw, K0, L0), tok(id, N, _)|_], Ts), memberchk(K0, [struct, class, union, enum]), integer(L0), L0 =< L ), Ks), last(Ks, K),
     findall(L1, ( append(_, [tok(Kp, Vp, _), tok(id, N, L1), tok(p, O, _)|_], Ts), integer(L1), L1 =< L, memberchk(O, [';', ',', ')', '=', '[', '{', '(', ':']), \+ ( Kp == kw, memberchk(Vp, [struct, class, union, enum, return, sizeof]) ), ( Kp == id ; Kp == kw ; Kp == p, memberchk(Vp, ['*', '&', '&&', ',']) ) ), Ls), last(Ls, DL).
+%% ... the class whose constructor is read, in it or out of it
+cpp_deleg_class(C) :- ( ccl_current_class(C0) -> C = C0 ; nb_current('$ccl_nsq', d(D)), D \== [], last(D, C) ), atom(C), !.
 %% ... said at the file's end
 cpp_nsh_words(Us0, Us) :- partition(cpp_nsh_use, Us0, Vs, Us), cpp_nsh_words_(Vs, []).
 cpp_nsh_words_([], _).
@@ -2496,6 +2500,7 @@ cpp_nsh_use(use(nsh(_, _), _, _)).
 cpp_nsh_word(use(nsh(hid, _), N, C), K0) :- !, ( ccl_line_plain(C, F, L) -> true ; nb_getval('$ccl_use_soft_file', F), L = C ), ( cpp_hid_place(F, N, L, K, DL) -> Ns = [n(F, DL, [K, ' ''', N, ''' is hidden by a non-type declaration of ''', N, ''' here'])] ; K = struct, Ns = [] ),
     atomic_list_concat(['must use ''', K, ''' tag to refer to type ''', N, ''' in this scope'], W), ccl_ref_note(F, L, [W], Ns), ccl_soft(error(refusal(W, here(F, L)), again(K0))).
 cpp_nsh_word(use(nsh(K, X), N, C), K0) :- ( ccl_line_plain(C, F, L) -> true ; nb_getval('$ccl_use_soft_file', F), L = C ), cpp_nsh_say(K, N, W0), ( X = at(Q) -> atomic_list_concat([W0, '; did you mean ''', Q, '''?'], W), ( cpp_nsh_place(F, Q, N, L, DL) -> Ns = [n(F, DL, ['''', Q, ''' declared here'])] ; Ns = [] ) ; W = W0, Ns = [] ), ccl_ref_note(F, L, [W], Ns), ccl_soft(error(refusal(W, here(F, L)), again(K0))).
+cpp_nsh_say(said(W), _, W).
 cpp_nsh_say(type, N, W) :- atomic_list_concat(['unknown type name ''', N, ''''], W).
 cpp_nsh_say(value, N, W) :- atomic_list_concat(['use of undeclared identifier ''', N, ''''], W).
 cpp_nsh_say(tmpl, N, W) :- atomic_list_concat(['no template named ''', N, ''''], W).

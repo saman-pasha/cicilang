@@ -1655,14 +1655,20 @@ cpp_implicit_making(G) :- ( nb_current('$cpp_implicit_ctor', W) -> true ; W = no
 %% -- IN CLANG++'S WORDS IN THE PROGRAM'S CODE (1.6.214; [class.base.init]/2), each a statement of the constructor's where the build goes on, before the initializations (S0 to S): a
 %% name of no member and of no type, a class that is no base of its class, which was taken, and a type that is no class
 cpp_inits_known(_, _, _, [], [], S, S).
-cpp_inits_known(L, C, B, [init(N, _)|Is], Js, S0, S) :- atom(N), cpp_init_fault(C, B, N, W), !, ( sub_atom(C, _, _, _, '.local_') -> Fn = C ; Fn = file ), E = error(not_lowered(W), where(Fn, line(L))), ( nb_current('$cpp_rec', item) -> nb_setval('$ir_fail_note', none), cpp_rc_refused(L, none, E, [], R), S0 = [R|S1] ; cpp_refuse(L, W) ), cpp_inits_known(L, C, B, Is, Js, S1, S).
+cpp_inits_known(L, C, B, [init(N, As)|Is], Js, S0, S) :- atom(N), ( cpp_init_fault(C, B, N, W) -> true ; cpp_init_args_fault(C, N, As, W) ), !, ( sub_atom(C, _, _, _, '.local_') -> Fn = C ; Fn = file ), E = error(not_lowered(W), where(Fn, line(L))), ( nb_current('$cpp_rec', item) -> nb_setval('$ir_fail_note', none), cpp_rc_refused(L, none, E, [], R), S0 = [R|S1] ; cpp_refuse(L, W) ), cpp_inits_known(L, C, B, Is, Js, S1, S).
 cpp_inits_known(L, C, B, [I|Is], [I|Js], S0, S) :- cpp_inits_known(L, C, B, Is, Js, S0, S).
+%% ... a base's own member named by a derived class's initializer (1.6.214; [class.base.init]/2): `struct A : B { A() : k(3) { } };' over B's k gave k the 3
+cpp_init_fault(C, _, N, fault(['member initializer \'', N, '\' does not name a non-static data member or base class'])) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), catch(cpp_data_member(C, N, [H|_]), _, fail), ( H == '$base' -> true ; '$cpp_base_slot'(C, _, H) ), \+ '$cpp_base_slot'(C, N, _), !.
 cpp_init_fault(C, B, N, W) :- nb_getval('$cpp_in_lib', no), N \== B, N \== C, \+ catch(cpp_data_member(C, N, _), _, fail), \+ '$cpp_base_slot'(C, N, _), \+ '$cpp_base_slot'(C, _, N), \+ '$cpp_vb_holder'(C, N), \+ cpp_lib_class(C),
     (   catch(cpp_class_l(N, _), _, fail) -> \+ cpp_derives(C, N), \+ catch(cpp_class_typedef(C, N, _, _), _, fail), dr_class_spelled(N, NS), dr_class_spelled(C, CS), W = fault(['type \'', NS, '\' is not a direct or virtual base of \'', CS, '\''])
     ;   \+ catch(cpp_class_typedef(C, N, _, _), _, fail), catch(ccl_typedef_of(N, T0), _, fail) -> catch(ccl_resolve_type(T0, T), _, fail), ( ccl_is_arith(T) ; T = ptr(_, _) ), !, ir_type_aka(base([], [typedef(N)]), A), atomic_list_concat([A0|As], ' (aka ', A), atomic_list_concat(As, ' (aka ', A1),
         ( As = [] -> Ws = ['\'', A, '\''] ; atom_concat(A2, ')', A1) -> Ws = ['\'', A0, '\' (aka \'', A2, '\')'] ; Ws = ['\'', A, '\''] ), append(['constructor initializer '|Ws], [' does not name a class'], Wf), W = fault(Wf)
     ;   \+ cpp_init_known(C, B, N), W = fault(['member initializer \'', N, '\' does not name a non-static data member or base class']) ), !.
 cpp_init_fault(C, B, N, unknown_initializer(C, N)) :- \+ cpp_init_known(C, B, N).
+%% ... and what a scalar and an array take between the parentheses (1.6.214): `k(a, 3)' took the a, and `a(3)' the first element
+cpp_init_args_fault(C, N, As, fault([W])) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), is_list(As), catch(cpp_class_l(C, cls(_, Data, _, _, _)), _, fail), memberchk(member(T0, N, _), Data), catch(cpp_in_class(C, cpp_type(T0, T1)), _, fail), catch(ccl_resolve_type(T1, T), _, fail),
+    (   As = [A1, _|_], \+ A1 = '$braced'(_), ( ccl_is_arith(T) -> true ; T = ptr(_, _) ) -> W = 'excess elements in scalar initializer'
+    ;   T = arr(_, E), As = [A], compound(A), functor(A, F, _), memberchk(F, [int, float, chr, id, bin, neg, uint, long, ulong, call]), \+ ( A = id(P), catch(ccl_declared(P, PT), _, fail), catch(ccl_resolve_type(PT, arr(_, _)), _, fail) ), ( catch(ccl_resolve_type(E, base(_, [char])), _, fail) -> W = 'array initializer must be an initializer list or string literal' ; W = 'array initializer must be an initializer list' ) ), !.
 cpp_init_known(_, B, N) :- N == B, !.
 cpp_init_known(C, _, N) :- catch(cpp_data_member(C, N, _), _, fail), !.
 cpp_init_known(C, _, N) :- ( '$cpp_base_slot'(C, N, _) ; '$cpp_base_slot'(C, _, N) ), !.

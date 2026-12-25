@@ -30167,6 +30167,23 @@ in the first topic (The ccllib gate).
   declaration in either language. A class's member that hides the class's own type is not asked. An assignment whose place names
   what nothing declares has the name's word, not the place's (`cpp_assignable/1`). Fixtures `J/hidtype1.cpp`, `J/hidstop1.cpp`.
   (1.6.214)
+- A MEMBER FUNCTION'S NAME HIDES THE FILE'S AND THE BASES' ([class.member.lookup], [basic.lookup.unqual]/8): `void g() const { f();
+  }` over the class's `void f();` and a file's `void f();` called the file's, `a.f(3)` over A's `f()` and its base's `f(int)` the
+  base's, `a.k` over A's function k and its base's object k the object, and `a = 3` a base's `operator=(int)`, each with no word.
+  A bare call of a name that the class, or a base that no parameter gives, has as a function is this's (`cpp_bare_member/2`); a
+  class's own name ends the lookup in its bases (`cpp_hides_base/2`), a using-declaration's aside (`'$cpp_cls_use'/2`). A base's
+  function that no argument, count or object fits has its words, asked of the base's part (`cpp_home/3`, `cpp_home_call/7`), where
+  it was `no member named 'f' in 'A'`; a const object's call of a name with one function, which is not const, says so whatever
+  its arguments (`cpp_const_alone/3`), and `B::f()` in a const member too (`cpp_qual_const_check/4`). Fixtures `J/memhide1.cpp`,
+  `J/memhide2.cpp`. (1.6.214)
+- A MEMBER'S WORDS AND INITIALIZERS OUT OF THEIR PLACES: `static`, `virtual`, `explicit`, `override` and `final` at a member
+  defined out of its class (`ccl_ool_words/3`); a static data member initialized in its class and out of it; a constructor's
+  initializer that names a base's member (`cpp_init_fault/4`), that gives a scalar two values or an array one
+  (`cpp_init_args_fault/4`), and one beside a delegation (`ccl_deleg_alone/2`); `A() : k(3);` with no body. Each was built. The
+  parse's stops in such a list have clang++'s words (`dr_syn_minits/4`). Fixtures `J/memhide1.cpp`, `J/ctorinit1.cpp`. (1.6.214)
+- A DECLARATION THAT THE FILE'S END LEAVES OPEN HAS CLANG'S WORDS in both languages: `struct A { int k; }`, `int x = 3` and
+  `int g(int a)` as a file's last text were `syntax error: could not read this item` (`dr_syn_eof/2`, over the item's tokens
+  outside brackets), and the read goes on with the `;` put in. Fixtures `J/fileend1.c` to `J/fileend6.cpp`. (1.6.214)
 - `-fno-spell-checking` ACTS: no `did you mean` of a name (`dr_typo_nearest/4`); the last of it and `-fspell-checking` wins.
   (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;

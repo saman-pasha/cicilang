@@ -400,3 +400,12 @@ nsonly|w|nsonly4.cpp|-ferror-limit=0
 nsonly|r|nsonly5.cpp|
 hidtype|w|hidtype1.cpp|-ferror-limit=0 -fno-spell-checking
 hidtype|w|hidstop1.cpp|-ferror-limit=0
+memhide|w|memhide1.cpp|-ferror-limit=0 -fno-spell-checking
+memhide|w|memhide2.cpp|-w
+ctorinit|w|ctorinit1.cpp|-ferror-limit=0 -fno-spell-checking
+fileend|w|fileend1.c|
+fileend|w|fileend2.c|
+fileend|w|fileend3.c|
+fileend|w|fileend4.c|
+fileend|w|fileend5.cpp|
+fileend|w|fileend6.cpp|
