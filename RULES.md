@@ -9627,6 +9627,47 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`'$cpp_gbind'/2`), a const one's words have no reference, a name declared twice has clang++'s words of a binding, and
   the names of an object that is refused say nothing. `static` below C++20 is clang++'s extension warning. A bit-field's
   name is refused by name. `nsbind1.cpp` to `nsbind5.cpp`. (1.6.214)
+- AN AUTO VARIABLE IS NOT NAMED IN ITS OWN INITIALIZER ([dcl.spec.auto]/7, C23 6.7.10; `ccl_auto_value//3`,
+  `ccl_auto_own/6`): `auto s = sizeof(s);`, `const auto s = f(s);`, `auto &r = r;`, a later declarator's, a block's, a
+  namespace's and a `for`'s, and C's `__auto_type` and C23's `auto`, are clang's `variable 's' declared with deduced
+  type 'auto' cannot appear in its own initializer`, the type as it is written, and the variable has no value from
+  there on. The rule of 1.6.73 asked C++'s after the read, and the merged stages gave the name of an outer object to
+  it; C23's was built. A lambda's own name and a statement expression that declares the name are none of it
+  (`cpp_init_names/2`). C23's later declarators see the earlier ones, `const auto a = v, b = a + 1;`, which was
+  refused, a valid program (`ccl_c_auto_rest/3`). Fixtures `test/c/group207/R/autoself1.cpp` to `autoself8.c`.
+  (1.6.73, 1.6.219)
+- A CLASS'S constexpr MEMBERS WITH NO INITIALIZER ARE EACH SAID, AND THE CLASS IS READ ON ([dcl.constexpr]/1,
+  [class.static.data]/4; `ccl_constexpr_members/4`): `static constexpr int a; static constexpr double c;` stopped the
+  class at the first, and each use of the class was an error more. A dependent member is its instance's, and one of a
+  class's type is made by the class's default constructor, defined in each unit that holds the class
+  (`ccl_class_typed/1`, `ccl_inline_statics/4`): `static constexpr S s;` over `constexpr S() : v(1) {}` was refused, a
+  valid program. Fixtures `test/c/group207/R/cxmember1.cpp` to `cxmember3.cpp`. (1.6.219)
+- AN UNKNOWN NAME BEFORE A TYPE'S WORD IS LEFT OUT (clang's ParseImplicitInt; `ccl_unk_word_ahead/2`,
+  `ccl_unk_word_say/3`): `API int f(int x) { ... }` with no macro API, `nosuch static int x;`, a member's, a local's,
+  a parameter's and a `for`'s are `unknown type name 'API'`, with clang++'s correction, and the declaration stands
+  without it; each was `could not read this item`, and the uses of what it declares were errors more. C's is the
+  recovery's (`ccl_rc_fix/4`). An unnamed parameter of such a type with a default argument is one too, `int f(int,
+  char8_t = u8'a');` at C++17. Fixtures `test/c/group207/R/unkword1.cpp` to `unkword3.cpp`, `paramunk1.cpp`,
+  `paramunk2.cpp`. (1.6.219)
+- C++20'S FORMS BELOW C++20 HAVE CLANG++'S WORDS ([diff.cpp17.lex]): `consteval int f()` and `constinit int k = 5;`
+  are unknown type names, the first with `did you mean 'constexpr'?` (`dr_typo_tname/5`); `int g(auto x)` is `'auto'
+  parameters are a C++20 extension [-Wc++20-extensions]`, a word a parameter and none of a lambda's
+  (`ccl_param_auto//2`); `[]<class T>(T x) { ... }` is `explicit template parameter list for lambdas is a C++20
+  extension` (`ccl_lam_tparams_ext/2`); and the token `<=>` is `<=` and `>`, with `'<=>' is a single token in C++20;
+  add a space to avoid a change in behavior [-Wc++20-compat]` in its line's place (`ccl_level_cmp3/2`,
+  `ccl_level_cmp3_put/2`). The first two were syntax errors, the two extensions had no word, and the token was taken
+  for C++20's operator. Fixtures `test/c/group207/R/ext20a.cpp` to `ext20d.cpp`, `cmp3a.cpp`, `cmp3b.cpp`. (1.6.219)
+- A DELETE OF THE OTHER FORM THAN ITS NEW IS CLANG++'S WARNING ([expr.delete]/2; -Wmismatched-new-delete;
+  `ccl_new_declared/2`, `ccl_new_mismatch/3`): a block's variable whose own initializer is `new T[n]`, in braces or in
+  parentheses too, given to `delete`, and one of `new T` to `delete[]`, whatever is assigned between them, with the
+  note of the allocation's line; the innermost declaration of the name is asked. It had no word. A file's pointer and
+  a class's member that hold new memory with no `own` are the safe part's refusal. Fixtures
+  `test/c/group207/R/newmismatch1.cpp`, `newmismatch2.cpp`. (1.6.219)
+- A TYPE-ID IN PARENTHESES AFTER `new` ([expr.new]/1; `ccl_new_expr//1`): `new (int[2])`, `new (S)`, `new (p) (S)(1)`
+  were `could not read this item`, valid programs. Fixture `test/c/group207/R/newnamed2.cpp`. (1.6.219)
+- A TYPE DECLARED IN AN ANONYMOUS UNION IS SAID AND THE CLASS STANDS (`ccl_member_faults/2`): each such type has its
+  word, and a use of the class was `unknown type name 'W'` beside it. Fixture `test/c/group207/R/anontypes1.cpp`.
+  (1.6.129, 1.6.219)
 
 ## Includes, summaries and the store
 
@@ -14120,6 +14161,50 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   argument (`cpp_tdef_mname/2`); a bound by a namespace's name, `int a[e::t]`, beside a scoped enumeration of that name
   (`ccl_ns_scoped/1`). `friendwait1.cpp`, `friendwait2.cpp`, `friends7.cpp`, `nestpath1.cpp`, `tdefarg1.cpp`,
   `tortcpp57.cpp`, `nsclass2.cpp`.
+- AN INDIRECT VIRTUAL BASE IS THE CONSTRUCTOR'S, THE COPY'S AND THE DESTRUCTOR'S OF EACH CLASS THAT CAN BE A COMPLETE
+  OBJECT ([class.base.init]/13, [class.default.ctor]/2.7, [class.dtor]/7; `cpp_vbase_below/2`): the notes name the
+  class that writes the base (`cpp_vbase_holder/3`), a copy or a destructor of a class over a virtual base whose own
+  is deleted is deleted too, which was built with no word, and an abstract class's asks none. A user's constructor
+  over one says `constructor for 'A' must explicitly initialize the base class 'V' which does not have a default
+  constructor`, where it was `no matching constructor for initialization of 'V'`, and an access's words name the
+  `inherited virtual base class`. EACH PART THAT A CONSTRUCTOR CANNOT MAKE IS SAID (clang's SetCtorInitializers;
+  `cpp_ctor_part_fault/4` a part a solution), the bases first, where the first alone was; the base variant of a class
+  with a virtual base says none (`cpp_rc_parts/5`). Fixtures `test/c/group207/R/vbdefault1.cpp` to `vbdefault7.cpp`.
+  (1.6.62, 1.6.219)
+- THE NOTES OF A VARIANT MEMBER THAT DELETES A UNION'S DEFAULT CONSTRUCTOR OR DESTRUCTOR go through the classes that
+  hold the union (`cpp_gone_variant/4`, `cpp_gone_next/3`), an unnamed union's by its holder's. Fixture
+  `test/c/group207/R/uniongone1.cpp`. (1.6.219)
+- A PLAIN STRUCT WHOSE COPY IS DELETED IS NOT COPIED BY A RETURN OR A throw ([class.copy.ctor]/10;
+  `cpp_value_copied_check/3`, `cpp_plain_uncopy_check/2`): `A h(A &m) { return m; }` and `throw m;` over a member `int
+  &&r` were built with no word. An object whose own initializer was refused is not moved by its return
+  (`cpp_rc_plain_obj/1`). Fixture `test/c/group207/R/rrefplain1.cpp`. (1.6.134, 1.6.219)
+- A PROTECTED STATIC FUNCTION AND AN ENUMERATOR ARE REACHED THROUGH ANY OBJECT ([class.protected]/1;
+  `cpp_check_access_call/4`, `cpp_no_object_member/2`): `b.sf()` and `b.K` over a base's object in a derived class's
+  member were refused, valid programs; the function that the call chose is asked. Another member's note names the
+  class that an object may have, `can only access this member on an object of type 'D'`. Fixtures
+  `test/c/group207/R/protobj1.cpp`, `protobj2.cpp`. (1.6.219)
+- A CLASS'S OWN FAULTS COME BEFORE THE ERRORS OF ITS BODIES (clang's ParseCXXMemberSpecification;
+  `cpp_rc_weave_item/4`): its members' as they stand, then its default arguments', then its default member
+  initializers', each narrowed one's conversion after its error (`dr_narrow_errs/4`). A DEFAULT MEMBER INITIALIZER
+  THAT IS AN ERROR IS SAID ONCE: the class keeps the mark `'$dflt_none'` for the member (`cpp_dflt_mend/2`, in both of
+  its tables), no constructor and no list makes it, and it was `default constructed field 'x' declared here` at each
+  constructor too. A reference member's that binds nothing is one of them (`cpp_dflt_fault/3`): it ended the class,
+  and each other fault of it was lost. Fixtures `test/c/group207/R/dmigone1.cpp`, `dmigone2.cpp`, `classfaults1.cpp`,
+  `classfaults2.cpp`. (1.6.219)
+- AN ARRAY OF ARRAYS OF OBJECTS IN A NEW-EXPRESSION HAS EACH OBJECT CONSTRUCTED ([expr.new]/10, [expr.delete]/6,
+  Itanium 2.7; `cpp_new_nested/3`, `cpp_delete_rows/2`): `new S[3][2]` ran no constructor, `delete[]` of it no
+  destructor, and the program built with no word; the cookie counts the innermost elements, and `new S[2][2]{{1, 2},
+  {3, 4}}` gives each its value. `delete p` of a pointer to an array is `delete[]` with clang++'s word, `'delete'
+  applied to a pointer-to-array type 'S (*)[2]' treated as 'delete[]'`. An array type by its name is an array's new,
+  `new A2`, `new A2{1, 2}`, a template's `new T` over one (`cpp_new_named_array/2`; [expr.new]/6): each was refused, a
+  valid program. A list that leaves a row's braces out is refused by name. Fixtures `test/c/group207/R/newrows1.cpp`,
+  `newrows2.cpp`, `newnamed1.cpp`, `newnamed3.cpp`. (1.6.219)
+- THE WORDS AROUND A NARROWING'S ERROR (`cpp_rc_convs/4`, `cpp_rc_braces/5`, `cpp_rc_list_arg/3`): the braces' `braces
+  around scalar initializer` comes after the error and its note, whether the item in them narrows or not, then the
+  conversion's, for a returned value, an argument, a new-expression, a constructor's initializer and a compound
+  literal; a scalar's functional cast, `U8{300}`, has none. C++'s COMPOUND LITERAL NARROWS TOO ([dcl.init.list]/7):
+  `(unsigned char){300}` and `(P){1, 300}` were built with no word. Fixtures `test/c/group207/R/narrowbraces1.cpp`,
+  `narrowcast1.cpp`, `narrowcomplit1.cpp`, `narrowmem1.cpp`. (1.6.75, 1.6.219)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -18048,6 +18133,23 @@ is in `test/cpp/run/`.
   an array (`cpp_builtin_via_conv/4`'s one clause of `index`, `cpp_sub_operand/3`, `cpp_ptr_conv_result/2`). Four
   clauses said parts of it, the first with a cut, and `2[p]` was refused, `type 'int' does not provide a subscript
   operator`. `idxconv1.cpp`. (1.6.214)
+- EACH DELETED CANDIDATE THAT THE ARGUMENTS FIT SAYS THAT IT IS DELETED (`cpp_del_worded/4`): `candidate function has
+  been explicitly deleted`, beside the others' own notes, and a second call of the name on the line has its own notes
+  (`cpp_del_note/3`, `dr_deleted_noted/4`). Fixture `test/c/group207/R/deletednotes1.cpp`, `deletednotes2.cpp`.
+  (1.6.214, 1.6.219)
+- A CONSTRUCTOR TEMPLATE'S AND A PACK'S LVALUE REFERENCE TAKES NO RVALUE ([dcl.init.ref]/5; `cpp_own_mt_sig/3` in
+  `cpp_ctor_holding`, `cpp_params_accept/3`): `K(3)` over `template <class T> K(T &)` and `v(1)` over `template
+  <class... Ts> void v(Ts &...)` were built with no word. The candidate's note says what the deduction gave,
+  `candidate function [with T = int] not viable: expects an lvalue for 1st argument` (`cpp_rc_tmpl_why/6`), a pack's
+  parameters one an argument (`cpp_rc_unpacked/4`). Fixtures `test/c/group207/R/tmplref1.cpp` to `tmplref5.cpp`.
+  (1.6.219)
+- A CAST TO A NAMESPACE'S PLAIN STRUCT SAYS IT AS IT IS WRITTEN (`cpp_cast_class_words/4`, `cpp_cast_none/6`), `n::M`,
+  with the notes of its implicit constructors. Fixtures `test/c/group207/R/nsagg1.cpp` to `nsagg4.cpp`. (1.6.219)
+- AN ENUMERATOR'S ENUMERATION KEEPS ITS SCOPES IN THE WORDS (`dr_ns_enums/4`; C++'s by its name alone,
+  `ir_type_text/2`): `called object type 'S::E' is not a function or function pointer` lost the class, by a rule of
+  1.6.214 that writes a declared name as the source does. A scoped enumeration's object is no promoted integer in
+  `indirection requires pointer operand ('G' invalid)` (`ir_ind_text/3`). Fixtures `test/c/group207/R/enumscope1.cpp`
+  to `enumscope3.cpp`. (1.6.219)
 
 ## Lambdas
 
@@ -18718,6 +18820,19 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   arithmetic, a dereference and a conditional (`cpp_const_typed/2` in `cpp_deduced_ret/2`): `auto f() const { return e;
   }` over `int e[3]` was `cannot initialize return object of type 'int *' with an lvalue of type 'const int[3]'`,
   REFUSED AND VALID in this version alone. `retconst1.cpp`, `retconst2.cpp`. (1.6.214)
+- A MEMBER OF A BLOCK'S ANONYMOUS UNION IN A LAMBDA (1.6.132; `ccl_anon_uses/5`, `ccl_caps_anon/3`): each name of it
+  in a capture list is `'i' in capture list does not name a variable`, and each use in a body with no default capture
+  `variable '' cannot be implicitly captured in a lambda with no capture-default specified`, with the lambda's place
+  and the notes of the two defaults (`cpp_default_cap_notes/4`), once an object under a default one. The read says
+  them, where the merged stages lost the member's mark; an unevaluated operand's is no use. Fixtures
+  `test/c/group207/R/anoncap1.cpp` to `anoncap3.cpp`. (1.6.132, 1.6.219)
+- A USE OF `this` THAT A LAMBDA DID NOT CAPTURE HAS ITS NOTE, `explicitly capture 'this'` at the lambda
+  (`cpp_unthis_note/1`); a generic lambda's is said once at the body, with no note of an instance, and each call of it
+  is `no matching function for call to object of type '(lambda at ...)'` with `substitution failure [with x:auto =
+  int]` (`cpp_rc_generic_unmade/3`). A LAMBDA'S BODY IS EVALUATED WHEREVER THE LAMBDA STANDS (`cpp_evaluated/1`): made
+  while an outer lambda's result was deduced, `[](int x) { return [] { return m; }(); }` read the member through a
+  null object and was built with no word. Fixtures `test/c/group207/R/lamthis1.cpp` to `lamthis3.cpp`. (1.6.69,
+  1.6.219)
 
 ## Constant evaluation
 
@@ -36204,3 +36319,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   namespace that has the class's bare name; an error of a member's type found where the class is registered, which names no line; two errors of one statement of C++; the conversion's warning beside a narrowing's error at file scope; the note of a second definition where `template <>` was extraneous on the first;
   and an iterator that holds its container's address, `iterator begin() const { return { this, 0 }; }`, which asks for its `tie this`, as any function whose result borrows a parameter
   does. (1.6.214)
+- WHAT THE OLD C++ FIXTURES' WORDS LEAVE (1.6.219): at C++17 a concept whose constraint is a requires-expression, a
+  requires-clause and an abbreviated constraint, whose words clang++'s parser makes of tokens that mean nothing to it
+  (`concept C = true;` has its word); a second syntax error in one statement; the error of a deleted call's result,
+  `cannot initialize return object of type 'int' with an rvalue of type 'void'`, after the call's own; an uncalled
+  generic lambda's and an uncalled template's body that needs an object, said at the instance alone; `'i' in capture
+  list does not name a variable` of a class's member; a braced item before the one that narrows, whose word comes
+  after the error; two words on one line, the read's and the desugaring's, in the desugaring's order;
+  -Wmismatched-new-delete in a template's instance, of a file's pointer and of a member; a class's static `auto`
+  member named in its own initializer; and the notes of a constant evaluation that a delete of the other form ends.

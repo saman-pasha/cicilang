@@ -1132,6 +1132,7 @@ dr_typo_tname(F, L, N0, C, Pl) :- atom(N0), sub_atom(N0, _, 6, 0, '-@late'), !, 
 dr_typo_tname(F, L, N, C, Pl) :- ccl_lang(c), atom(N), integer(L), dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|_], Ts), integer(L1), L1 >= L, !, dr_typo_split(Pre, 0, [], [], Item, Before), ccl_tab_list('$ccl_typedefs', Tds),
     findall(X-K, ( member(X-_, Tds), atom(X), dr_typo_seen(X, Item-Before, K) ), C1), findall(X-keyword, dr_typo_tword(X), C2), append(C1, C2, Cs), dr_typo_nearest(N, Cs, C, K1), !,
     ( K1 \== keyword, dr_typo_place(K1, F, C, L1, Item, Before, Pl) -> true ; Pl = none ).
+dr_typo_tname(_, _, consteval, constexpr, none) :- ccl_lang(cpp), !.   % a keyword's own name below C++20, which no declaration of a header is nearer to (1.6.219)
 dr_typo_tname(F, L, N, C, Pl) :- ccl_lang(cpp), !, atom(N), integer(L), ( dr_typo_tnear(F, L, N, C, Pl) -> true ; dr_typo_qual(F, L, N, t, C, Pl, _) ).
 dr_typo_tnear(F, L, N, C, Pl) :- \+ dr_typo_lib_hdr, dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|_], Ts), integer(L1), L1 >= L, !, dr_typo_split(Pre, 0, [], [], Item, Before), ccl_tab_list('$ccl_typedefs', Tds), ccl_tab_list('$ccl_tags', Tgs),
     findall(X-K, ( ( member(X-_, Tds) ; member(X-_, Tgs) ), atom(X), X \== anon, dr_typo_seen(X, Item-Before, K), dr_typo_cpp_seen(N, X, Item, Before) ), C0), sort(C0, C1), findall(X-keyword, ( dr_typo_tword(X) ; member(X, [bool, class, typename, wchar_t, char16_t, char32_t, constexpr, decltype]) ), C2), append(C1, C2, Cs), dr_typo_nearest(N, Cs, Cn, K1), dr_typo_dist(N, Cn, E0), !, ( dr_typo_qual(F, L, N, t, C1q, Pl1, Rw), Rw < 100 * E0 -> C = C1q, Pl = Pl1 ; C = Cn,   % C++'s, by the same rule (1.6.214)
@@ -3517,7 +3518,7 @@ dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), 
 %% cpp_deleted_ctor_check/2, cpp_deleted_operator/3): the function by its own name, a class as clang spells it
 %% ... and its notes, noted where it was refused (1.6.214, cpp_del_note/3): by the kind, the name that its words hold and the line, else a line's that no other has
 dr_deleted_say(F, K, N, L) :- ( catch(once(dr_deleted_noted(K, N, L, Ns)), _, fail) -> dr_eval_notes(Ns, F) ; true ).
-dr_deleted_noted(K, N, L, Ns) :- '$cpp_del_note'(K, S, L, Ns), dr_deleted_named(K, N, S).
+dr_deleted_noted(K, N, L, Ns) :- '$cpp_del_note'(K, S, L, Ns), dr_deleted_named(K, N, S), ( \+ nb_current('$dr_dry', yes), '$cpp_del_note'(K, S, L, Ns1), Ns1 \== Ns -> retract('$cpp_del_note'(K, S, L, Ns)), assertz('$cpp_del_note'(K, S, L, Ns)) ; true ).   % ... the next call's of the line come next (1.6.219)
 dr_deleted_noted(K, N, _, Ns) :- K \== use, findall(Ns1, ( '$cpp_del_note'(K, S, _, Ns1), dr_deleted_named(K, N, S) ), Xs), sort(Xs, [Ns]).
 dr_deleted_named(ctor, N, S) :- !, atom(N), ( dr_class_spelled(N, T) -> true ; T = N ), sub_atom(T, _, _, _, S), !.
 dr_deleted_named(use, _, _) :- !.
@@ -3842,7 +3843,7 @@ dr_value_text(distinct_ptr_compare(A, B), ['comparison of distinct pointer types
 dr_value_text(void_ptr_arith, ['arithmetic on a pointer to void']).
 dr_value_text(void_ptrs_arith, ['arithmetic on pointers to void']).
 dr_value_text(fn_ptr_arith(F), ['arithmetic on a pointer to the function type ''', F, '''']).
-dr_value_text(part_access(Part, P, A, K), [W, S, ''' has ', A, ' ', K]) :- ( Part = base(_) -> W = 'base class ''' ; W = 'field of type ''' ), dr_class_spelled(P, S).   % a part whose special member its holder cannot reach (1.6.214, cpp_ctor_part_inacc/6)
+dr_value_text(part_access(Part, P, A, K), [W, S, ''' has ', A, ' ', K]) :- ( Part = base(_) -> W = 'base class ''' ; Part = vbase(_) -> W = 'inherited virtual base class ''' ; W = 'field of type ''' ), dr_class_spelled(P, S).   % a part whose special member its holder cannot reach (1.6.214, cpp_ctor_part_inacc/6)
 dr_value_text(defaulted_fn(T), [T]).   % a function defaulted where it is not to be (1.6.214, cpp_ool_default/2)
 dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambiguous']) :- dr_short_name(M, S).   % a member with an ellipsis beside its plain twin (1.6.38, cpp_member_va_ambiguous/3)
 dr_value_text(ambiguous_object(S), ['call to object of type ''', S, ''' is ambiguous']).   % (1.6.196, cpp_refuse_tied/3)
@@ -4752,6 +4753,7 @@ dr_token_warns(As, Bs, Ws) :- append(As, Bs, Cs), findall(L-W, ( member(W, Cs), 
 dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_fold_word(W), !, dr_merge_by_line(Gs, Ws, Out).   % one that is put in its place after this (1.6.214, dr_fold_place/3): the words of the tokens stood before a parameter list's tag's, and so before an earlier function's
+dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- G = w(GX, _, LG), dr_conv_kind(GX), dr_narrow_errs([W|Ws], LG, 0, NE), NE > 0, findall(x, ( member(w(X, _, L), [G|Gs]), L == LG, dr_conv_kind(X) ), Xs), length(Xs, NG), NE >= NG, !, ( dr_narrow_errs([W], LG, 0, 1) -> Out = [G|Out1], dr_merge_by_line(Gs, Ws, Out1) ; dr_merge_by_line([G|Gs], Ws, Out) ).   % a narrowed member's conversion after its own error (1.6.219): `int m{2.5};' of a class said it before the class's first error
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- W = w(err(error(not_lowered(X), _), _), P, _), P == none, G = w(say(_, Fg, _), _, LG), memberchk(Fg, [' [-Wc++20-extensions]', ' [-Wc++23-extensions]']), catch('$cpp_cxfn_ord'(X0, Ls), _, fail), X0 =@= X, memberchk(LG, Ls), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a constexpr function's extensions before its error (1.6.214, cpp_cxfn_warn/4)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG0), ( integer(LG0) -> LG = LG0 ; catch(dr_line_file(LG0, LG), _, LG = LG0) ), integer(LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, G = w(tokw(M, _), _, LG), LG == L, catch(ir_rc_before_tok(E, M, L), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error whose name stands before the word's on their line (1.6.196)
@@ -4762,6 +4764,9 @@ dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(say(_, Fg, NsG), _, LG), Fg =
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- G = w(GX, _, LG), W = w(WX, P, LW), P == none, LW == LG, catch(dr_conv_before(WX, GX, LG), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an object's before a class on its line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = lit_conv(_, _, _, _) ; GW = int_fp_conv(_, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = self_cmp(_) ; GW = ord(_, _) ; GW = noplace(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
+dr_conv_kind(X) :- compound(X), functor(X, F, _), memberchk(F, [lit_conv, const_conv]).
+dr_narrow_errs([], _, N, N).
+dr_narrow_errs([W|Ws], L, N0, N) :- ( W = w(err(error(not_lowered(X), _), _), P, L0), P == none, L0 == L, cpp_rc_narrow_word(X) -> N1 is N0 + 1 ; N1 = N0 ), dr_narrow_errs(Ws, L, N1, N).
 %% ... a line of a class at the top, whose words its members' order gives (dr_co_order/3): the classes' lines are found once a file
 dr_class_at(L) :- nb_current('$dr_tok_file', F-Ts), ( nb_current('$dr_cls_spans', F0-Ss), F0 == F -> true ; dr_cls_spans(Ts, no, Ss), nb_setval('$dr_cls_spans', F-Ss) ), member(A-B, Ss), A =< L, L =< B, !.
 dr_cls_spans([], _, []).

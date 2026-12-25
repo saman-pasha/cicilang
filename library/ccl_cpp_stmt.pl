@@ -430,7 +430,7 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
     catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_has_ctors(B), cpp_agg_member_constructs(C), !,   % ... of an aggregate over a base that constructs: a declaration's own road (1.6.214), its default member initializers run
     cpp_type(Ret, T), ccl_gensym('$tmp', Tmp), cpp_stmt(Ctx, block([declaration(L, none, T, [var(Tmp, T, init(Items))]), expr(L, id(Tmp))]), block(Ss)), cpp_temp_elide(stmt_expr(block(Ss)), E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, !,
-    findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_enum_raw_call(V0r, cpp_return_int_ptr(V1)), cpp_braced_warn(ret, V0r), cpp_item_at(V0r, cpp_narrow_check(Ret, V1)) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
+    findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_enum_raw_call(V0r, cpp_return_int_ptr(V1)), cpp_item_at(V0r, cpp_narrow_check(Ret, V1)), cpp_braced_warn(ret, V0r) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
     (   cpp_class_of_type(Ret, C), cpp_has_ctors(C) -> cpp_list_temporary(Ret, C, Vs, E0)
     ;   cpp_class_of_type(Ret, C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_class_of_type(MT, MC), cpp_has_ctors(MC)   % AN AGGREGATE WHOSE MEMBER CONSTRUCTS is built member by member (cpp_aggregate_inits, 0.41's road for a local): the tree's `return _InsertReturnType{end(), false, _NodeHandle()}' put a `__tree_iterator' into a `__tree_const_iterator' member bitwise, where its converting constructor was meant
     ->  cpp_type(Ret, T), ccl_gensym('$ret', Tmp), ccl_declare(Tmp, T), cpp_aggregate_vals(Data, Vs, id(Tmp), L, Inits),
@@ -2978,6 +2978,7 @@ cpp_agg_dmi_line(Obj, M, _, ML) :- nb_current('$cpp_in_lib', no), catch(( ccl_ty
 cpp_agg_dmi_line(_, _, L, L).
 %% a member with no item takes its DEFAULT MEMBER INITIALIZER ([dcl.init.aggr]/5.1; 0.112): libc++'s `__code_point<char>'
 %% writes `char __data[4] = {' '}', std::format's fill; else it is value-initialized
+cpp_agg_no_item(_, M, Defs, _, _, Inits, Inits) :- memberchk(M-D, Defs), ( D == '$dflt_none' ; D = '$dmi_of'(_, _, D1), D1 == '$dflt_none' ), !.   % an initializer that was an error (cpp_dflt_drop/4)
 cpp_agg_no_item(MT, M, Defs, Obj, L, Inits, Inits1) :-
     (   memberchk(M-D0, Defs) -> ccl_global('$cpp_temps', Tb, none), ( D0 = '$dmi_of'(C, O, D1) -> cpp_agg_dmi(C, O, D1, D) ; D = D0 ), ccl_global('$cpp_temps', Ta, none), cpp_agg_dmi_line(Obj, M, L, L1), cpp_member_from(MT, member(Obj, M), D, L1, Is0, []), ( is_list(Tb), Ta \== Tb -> cpp_dmi_ends(Tb, Ta, Is0, Is) ; Is = Is0 ), append(Is, Inits1, Inits)   % its words at the member's own line (1.6.196)
     ;   MT = base(_, [union(anon, Ns)]), member(default_init(F, D), Ns), cpp_anon_field(MT, F, FT)   % AN ANONYMOUS UNION BY ITS MEMBER'S DEFAULT MEMBER INITIALIZER (1.6.55): `S t{}' zeroed it
@@ -3243,8 +3244,9 @@ cpp_copies_(_, [], []).
 %% `int p = {}' is how libc++'s ranges write a defaulted count or predicate at C++20, and as an argument `init([])'
 %% reached the lowering as an aggregate of nothing -- garbage where C++ has 0
 cpp_copies_([P|Ps], [I|As], Bs) :- nonvar(I), I = init([item(_, _)]), ( P = param(PT, _) ; P = param(PT, _, _) ), ccl_unref(PT, PT1), cpp_own_braces(PT1, I, E), !, cpp_copies_([P|Ps], [E|As], Bs).   % `f({ a })' of the parameter's own aggregate (1.6.196)
-cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_scalar_braced(PT, Items, A1), !, ( Items = [item(_, X)] -> length(Ps, NPs), ( ( PT = ref(_, _) ; PT = rref(_, _) ) -> true ; cpp_braced_warn(arg(NPs), X) ),   % a reference's temporary says none (1.6.196)
-        cpp_item_at(X, cpp_narrow_check(PT, X)) ; true ), cpp_copies_(Ps, As, Bs).   % ... narrowing refused (1.6.75), at its value's line (1.6.122)
+cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_scalar_braced(PT, Items, A1), !, ( Items = [item(_, X)] -> length(Ps, NPs), cpp_item_at(X, cpp_narrow_check(PT, X)),   % (the narrowing before the braces' own word, 1.6.219, cpp_rc_braces/5)
+        ( ( PT = ref(_, _) ; PT = rref(_, _) ) -> true ; cpp_braced_warn(arg(NPs), X) ) ; true ),   % a reference's temporary says none (1.6.196)
+        cpp_copies_(Ps, As, Bs).   % ... narrowing refused (1.6.75), at its value's line (1.6.122)
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_param_takes_class(PT, C), !,   % A BRACED ARGUMENT to a class-typed parameter list-initializes a temporary of the class ([over.ics.list]): `m.insert({4, 40})' builds the pair; an initializer_list<T> the compiler alone can build (not done)
     findall(E, member(item(_, E), Items), Es),
     (   '$cpp_inst'(C, inst(initializer_list, [ET])) -> cpp_init_list(ET, Items, A10)
