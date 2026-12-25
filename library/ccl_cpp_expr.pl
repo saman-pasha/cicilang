@@ -520,7 +520,7 @@ cpp_list_value(T, Items, B) :- cpp_rec_tag(T, N), atom(N), N \== anon, \+ member
     ( nb_getval('$cpp_in_lib', no), Vs = [_|_], ( cpp_list_excess(T, Vs) -> true ; \+ catch(cpp_aggregate_args(Vs, T), _, true) ) -> cpp_list_unfit(N, T) ; true ), ( Vs == [] -> B = call(id(N), []) ; B = braced_temp(call(id(N), Vs)) ).
 cpp_list_value(T, Items, compound_lit(T, init(Items))).
 %% ... more items than an aggregate of scalar members has
-cpp_list_excess(T, Vs) :- catch(( ccl_resolve_type(T, RT), RT = base(_, [struct(_, _)]), ccl_members_of(RT, Ms0), ccl_initialized_members(Ms0, Ms), findall(MT, member(member(MT, _, _), Ms), MTs) ), _, fail), length(MTs, N), length(Vs, K), K > N, \+ ( member(MT, MTs), \+ cpp_scalar_member_type(MT) ).
+cpp_list_excess(T, Vs) :- catch(( ccl_resolve_type(T, RT), RT = base(_, [struct(_, _)]), ccl_members_of(RT, Ms0), ccl_initialized_members(Ms0, Ms), findall(MT, member(member(MT, _, _), Ms), MTs) ), _, fail), length(MTs, N), length(Vs, K), K > N, \+ ( member(MT, MTs), ( \+ cpp_scalar_member_type(MT) -> true ; catch(ccl_resolve_type(MT, arr(_, _)), _, fail) ) ).   % (an array takes several, its braces elided)
 cpp_list_unfit(N, T) :- ( ir_type_aka(T, S) -> true ; S = N ), findall(n(class(N), ['candidate function (the implicit ', K, ' assignment operator) not viable: cannot convert initializer list argument to ''', Q, S, '''']), member(K-Q, [copy-'const ', move-'']), Ns),
     cpp_noted(no_viable_assign('='), Ns, W), cpp_refuse_stmt(W).
 cpp_assignable(A) :- ( cpp_scalar_prvalue_call(A, _) -> cpp_refuse_stmt(not_assignable) ; nb_getval('$cpp_in_lib', no), cpp_no_place(A) -> cpp_refuse_stmt(not_assignable) ; cpp_const_assign(A, W), \+ cpp_record_place(A) -> cpp_refuse_stmt(W) ; true ).

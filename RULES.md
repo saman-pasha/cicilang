@@ -18183,7 +18183,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `cpp_dtor_prvalue/3`'s clause of a statement expression): `(b.*pc)().k`, `(b.*pc)().g()` and, its object held once,
   `mk()->cp().k` made a value that no path destroyed, whatever it held leaked with no word; as an argument it is
   destroyed at the statement's end (`cpp_byval_arg_/3`), a conditional's arm, a new object and a reference's temporary
-  are it and no copy (`cpp_elidable_arm/1`, `cpp_born_value/2`, `cpp_ext_arm/7`), and an operator is called on its
+  are it and no copy (`cpp_born_value/2`, `cpp_ext_arm/7`), and an operator is called on its
   temporary (`cpp_held_root/4`). Fixtures `heldtemp1.cpp`, `heldtemp2.cpp`. (1.6.214)
 - THE LAST EXPRESSION OF GNU'S STATEMENT EXPRESSION IS A FULL-EXPRESSION, AND ITS VALUE THE STATEMENT'S (1.6.214; GCC
   6.1; `cpp_value_once/4`): `int i = ({ X(3).g(); });` over an X with a destructor was `cannot initialize a variable of

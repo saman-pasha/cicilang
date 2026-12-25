@@ -611,7 +611,9 @@ cpp_fv(T, Bs, Ns, R) :- cpp_fv_level(T, Vs, []), append(Vs, Bs, Bs1), T =.. [_|A
 cpp_fv_list([], _, R, R).
 cpp_fv_list([A|As], Bs, Ns, R) :- cpp_fv(A, Bs, Ns, R1), cpp_fv_list(As, Bs, R1, R).
 cpp_fv_block([], _, R, R).
-cpp_fv_block([I|Is], Bs, Ns, R) :- ( I = declaration(_, _, T, Vs) -> cpp_fv(T, Bs, Ns, R0), cpp_fv_vars(Vs, Bs, Bs1, R0, R1) ; cpp_fv(I, Bs, Ns, R1), Bs1 = Bs ), cpp_fv_block(Is, Bs1, R1, R).
+cpp_fv_block([I|Is], Bs0, Ns, R) :- ( cpp_fv_enums(I, Es) -> append(Es, Bs0, Bs) ; Bs = Bs0 ), ( I = declaration(_, _, T, Vs) -> cpp_fv(T, Bs, Ns, R0), cpp_fv_vars(Vs, Bs, Bs1, R0, R1) ; cpp_fv(I, Bs, Ns, R1), Bs1 = Bs ), cpp_fv_block(Is, Bs1, R1, R).
+%% ... an enumeration's enumerators, `[] { enum M : short { R = 3 }; return R; }' beside a local R of the enclosing function (1.6.214)
+cpp_fv_enums(I, Es) :- ( I = declare(_, base(_, Ss)) -> true ; I = declaration(_, _, base(_, Ss), _) ), member(S, Ss), compound(S), functor(S, enum, _), findall(N, ( ck_sub_term(E, S), compound(E), E = enumerator(N, _), atom(N) ), Es), Es \== [], !.
 cpp_fv_vars([], Bs, Bs, R, R).
 cpp_fv_vars([V|Vs], Bs0, Bs, Ns, R) :- ( V = var(N, _, _), atom(N) -> Bs1 = [N|Bs0] ; Bs1 = Bs0 ), cpp_fv(V, Bs1, Ns, R1), cpp_fv_vars(Vs, Bs1, Bs, R1, R).
 %% ... what a statement that is no block declares, a for's and a condition's, for the whole of it
@@ -743,6 +745,7 @@ cpp_first_return_in_([typedef(_, Vs)|Ss], Ctx, E) :- !,   % A BLOCK TYPEDEF OF A
     cpp_first_return_in_(Ss1, Ctx, E).
 cpp_first_return_in_([S|Ss], Ctx, E) :- ( cpp_tag_step(plain, S, Ss, Ss1) -> true ; cpp_tag_step(enum, S, Ss, Ss1) ), !, cpp_first_return_in_(Ss1, Ctx, E).   % a plain class, a union or an enumeration of the body (1.6.196)
 cpp_first_return_in_([S|Ss], Ctx, E) :- S = declare(_, base(_, [E0])), compound(E0), functor(E0, F, _), memberchk(F, [enum, enum_class, struct, union]), !, cpp_enum_note_own(S), cpp_declare_only(Ctx, S), cpp_enum_in_frame(E0), cpp_first_return_in_(Ss, Ctx, E).
+cpp_first_return_in_([S|Ss], Ctx, E) :- S = declaration(_, _, base(_, [E0]), _), compound(E0), E0 = enum(_, Es), is_list(Es), !, cpp_enum_note_own(S), cpp_enum_in_frame(E0), cpp_declare_only(Ctx, S), cpp_first_return_in_(Ss, Ctx, E).   % ... with its objects, `[] { enum { a = 40 } e = a; return a + e; }' (1.6.214)
 cpp_first_return_in_([S|Ss], Ctx, E) :- S = bindings(_, _, Ns, _), memberchk(pack(_), Ns), !,   % A STRUCTURED BINDING PACK (0.198, cpp_binding_names): the statements after it name its elements, as cpp_stmts has them
     nb_setval('$cpp_bindpack', none), cpp_declare_only(Ctx, S), nb_getval('$cpp_bindpack', PB), nb_setval('$cpp_bindpack', none),
     ( PB == none -> Ss1 = Ss ; cpp_subst(Ss, PB, Ss1) ), cpp_first_return_in_(Ss1, Ctx, E).

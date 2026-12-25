@@ -70,7 +70,7 @@ cpp_array_bound_n(arr(B, _), N) :- ( ccl_const_eval(B, N) -> true ; cpp_refuse(0
 cpp_register_class(L, C, Bases, Ms0) :- cpp_register_class(struct, L, C, Bases, Ms0).
 cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_note_cmp_parts(C, Bases, Ms0), nb_setval('$cpp_norm_bases', Bases), cpp_split_friends(Ms0, Ms1, Friends),
     cpp_registering(C, ( ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
-    cpp_register_friends(C, Friends), cpp_declare_later(C) )).
+    cpp_register_friends(C, Friends), ( Friends == [] -> true ; cpp_nested_walk_later ), cpp_declare_later(C) )).
 %% A FRIEND THAT AN INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214): `template <class D> struct Cmp { friend bool
 %% operator!=(const D &a, const D &b) { return !(a == b); } };' with `struct Pt : Cmp<Pt>' whose own friend is the `==' was `not lowered yet: type(unknown)' -- the instance is made as
 %% Pt's base is resolved, before Pt's friends are registered. The classes that are being registered are '$cpp_reg_open'; the bodies wait for the outermost's end
@@ -737,7 +737,7 @@ cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), \+ cpp_
 cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), !, atomic_list_concat([C, '.', N], Name),
     (   cpp_class_l(Name, _) -> true
     ;   ( '$cpp_union'(Name) -> true ; assertz('$cpp_union'(Name)) ), cpp_encloses(Name, C), cpp_trace(nested_union_class(Name)),
-        \+ \+ ( cpp_isolated(( cpp_register_class(L, Name, [], NMs), cpp_item(declare(L, base([], [class(union, Name, [], NMs)])), Items) )),
+        \+ \+ ( cpp_isolated(( cpp_register_class(L, Name, [], NMs), ( nb_getval('$cpp_in_lib', no), \+ cpp_enclosers_ready(C) -> assertz('$cpp_nested_later'(C, L, union, Name, [], NMs)), Items = [] ; cpp_item(declare(L, base([], [class(union, Name, [], NMs)])), Items) ) )),
                 cpp_add_instance_items(Items) ) ).
 cpp_nested_class(L, C, N, NMs, M) :-
     atomic_list_concat([C, '.', N], Name), cpp_trace(nested(Name)),
@@ -750,7 +750,9 @@ cpp_nested_class(L, C, N, NMs, M) :-
 %% ... THE PROGRAM'S, ASKED BY A MEMBER OF ITS TYPE BEFORE ITS HOLDER IS REGISTERED, IS LAID OUT THEN AND ITS BODIES WALKED ONCE THE HOLDER IS
 %% (1.6.214; [class.mem.general]/6: a nested class's member functions are in the holder's complete class too): `struct S { static int g; struct In
 %% { int a() { return g; } } in; };' beside the file's `int g' read the file's, with no word, and beside a function `int g(int)' was refused
-cpp_enclosers_ready(C) :- cpp_class_l(C, _), ( cpp_enclosing(C, E), E \== C -> cpp_enclosers_ready(E) ; true ).
+%% ... AND ONCE THE HOLDER'S FRIENDS ARE THERE: `struct P { int x; friend int norm(P p) { return p.x; } struct Less { bool operator()(P a, P b) const { return norm(a) < norm(b); } }; };'
+%% was `use of undeclared identifier 'norm'' in every version, the nested class's bodies walked before the holder's friends were registered
+cpp_enclosers_ready(C) :- cpp_class_l(C, _), \+ '$cpp_friends_pending'(C), ( cpp_enclosing(C, E), E \== C -> cpp_enclosers_ready(E) ; true ).
 cpp_nested_walk_later :- forall(( '$cpp_nested_later'(C, L, K, Name, Bases, NMs), cpp_enclosers_ready(C), retract('$cpp_nested_later'(C, L, K, Name, Bases, NMs)) ),
     \+ \+ ( cpp_isolated(cpp_in_class(C, cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items))), cpp_add_instance_items(Items) )).
 %% which class holds a nested one: its typedefs are in scope inside, INCLUDING the ones it inherits, so the lookup

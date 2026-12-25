@@ -74,7 +74,6 @@ cpp_items_elide_([item(D, V)|Is], Ms, [item(D, V1)|Js]) :-
     ( MT == none -> V1 = V ; cpp_items_elide(MT, V, V1) ), cpp_items_elide_(Is, Ms1, Js).
 cpp_elidable_arm(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), nb_current('$cpp_temps', Ts), is_list(Ts), memberchk(tmp(N, _, _), Ts), !.
 cpp_elidable_arm(call(_, _)) :- !.
-cpp_elidable_arm(A) :- A = stmt_expr(_), cpp_dtor_prvalue(A, _, _), !.
 cpp_elidable_arm(cond(_, A, B)) :- cpp_elidable_arm(A), cpp_elidable_arm(B).
 cpp_temp_take(N, Ts, T, Ts1) :- cpp_temp_take(N, Ts, T, _, Ts1).
 cpp_temp_take(N, [tmp(N, T, D)|Ts], T, Fl, Ts) :- !, ( nonvar(D), D = flag(F, _) -> Fl = F ; Fl = none ).   % ... and its cleanup flag, `none' where it has none (0.201)
@@ -873,7 +872,7 @@ cpp_fn_valset(F) :- nb_getval('$cpp_in_lib', no), '$cpp_fn'(F, K1, Ps1, no, _), 
 cpp_va_eq(V0, Vt) :- ( V0 == true -> Vt == true ; Vt \== true ).
 %% the keys that two using-declarations of one function's name brought together (cpp_using_sets/4), and the function of them that a target takes (1.6.214)
 cpp_uj_keys(F, Ks) :- atom(F), sub_atom(F, 0, _, _, '$uj'), findall(K, '$cpp_using_join'(F, K), Ks), Ks \== [].
-cpp_uj_pick(Ks, fn(_, Ps1, V1), Name) :- cpp_params_key(Ps1, K), member(F, Ks), cpp_fn_ready(F), cpp_fn_of_target(F, K, V1, Ps, Vt), !, cpp_fn_name_va(F, Ps, Vt, yes, Name), cpp_use_fn(F, Ps, Name).
+cpp_uj_pick(Ks, fn(_, Ps1, V1), Name) :- cpp_params_key(Ps1, K), member(F, Ks), cpp_fn_ready(F), cpp_fn_of_target(F, K, V1, Ps, Vt, D), !, cpp_fn_name_va(F, Ps, Vt, D, Name), cpp_use_fn(F, Ps, Name), ( D == no -> cpp_use_mangled(F, Ps, Name) ; true ).
 cpp_uj_pick(Ks, FnT, Name) :- member(F, Ks), cpp_fn_template(F), cpp_deduce_target(F, FnT, Name), !.
 cpp_ns_set_key(P, N, K) :- nb_getval('$cpp_in_lib', no), cpp_ns_key(P, N, K0), K0 \== N, !, cpp_fn_valset(K0), K = K0.   % a set of the namespace's own beside another scope's of the name, before its walk (1.6.214)
 cpp_ns_set_key(_, N, N) :- \+ cpp_local(N), cpp_fn_valset(N).   % a keyed set reaches the road as id(Key) already (1.6.39's broken copy NS4)
@@ -1343,7 +1342,8 @@ cpp_enum_hides(E0, F, N, Es) :- compound(E0), ( E0 = enum(N, Es), F = enum ; E0 
 %% ... AND A BLOCK'S ENUMERATION THAT HIDES NOTHING IS IN THE TABLES TOO (1.6.196): in a lambda's body, whose frame the reader's tables left, `M r = R;' over
 %% `enum M : short { R = 3 };' beside an outer object M was `unknown type name 'M''; noted once a place and function, so that a second walk of
 %% the body takes it for no enumeration that hides
-cpp_enum_note_own(declare(_, base(_, [E]))) :- compound(E), ( E = enum(N, Es) ; E = enum_class(N, Es) ), atom(N), is_list(Es), nb_getval('$cpp_in_lib', no), \+ '$cpp_localst'(_, N), \+ cpp_enum_own(N, Es), !,
+%% ... WITH ITS OBJECTS TOO (1.6.214): after `[] { enum { a = 40 } e = a; ... }' another lambda's `{ enum K { a = 7 }; return a + 0; }' was 40, with no word, neither enumeration known to the other
+cpp_enum_note_own(S) :- ( S = declare(_, base(_, [E])) -> true ; S = declaration(_, _, base(_, [E]), _) ), compound(E), ( E = enum(N, Es) ; E = enum_class(N, Es) ), atom(N), is_list(Es), nb_getval('$cpp_in_lib', no), \+ '$cpp_localst'(_, N), \+ cpp_enum_own(N, Es), !,
     cpp_local_key(0, K), assertz('$cpp_enum_own'(N, K-Es)), cpp_enum_local_note(E).
 cpp_enum_note_own(_).
 cpp_enum_own(N, Es) :- catch('$cpp_enum_own'(N, K-Es1), _, fail), Es1 == Es, cpp_local_key(0, K1), K1 == K, !.

@@ -559,3 +559,6 @@ gnu-stmt|r|gnustmt2.cpp|
 gnu-stmt|r|gnustmt3.cpp|
 typeof-call|r|typeofcall1.cpp|
 typeof-call|r|typeofcall2.cpp|
+enum-obj|r|enumobj1.cpp|
+enum-obj|r|enumobj2.cpp|
+enum-obj|r|enumobj3.cpp|
