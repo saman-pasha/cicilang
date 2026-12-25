@@ -6327,6 +6327,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ir_left_sides/2`, `'$ir_left_at'`). Each walked the whole again: a class of 400 member functions had its file lexed 400
   times (10.1 s, now 4.1 s), and 720 operands of `&&` took 5.4 s, now 0.4 s. `test/c/group207/R/mm_leftsides.c`, `.cpp`; the
   growth check's `names`, `enum`, `xclass` and `logic`. (1.6.229)
+- A call that the desugaring made, of a function whose result is a value, is its own form (1.6.233; `cpp_value_call/1`): whether it is an
+  lvalue asks no second walk of its arguments. `O(r / "a" / "b" / "c") << "h"` took six times as long with each operator more, 38 s for
+  five, now 1.4 s, and `test/cpp/run/fsrest.cpp`, whose `std::ofstream(root / "a" / "b" / "two.txt")` has the form, 636 s, now 35 s.
+  The growth check's `xchain`. (1.6.233)
 - What clang's CFG knows of a condition counts a block's const integer object by its value, in C as in C++ (1.6.229;
   `ir_note_folds/2`, `ir_cfold/2`): `const int z = 0; if (z) r = 1 << 40;` says no word of the shift, and a volatile one hides it.
   A conditional's condition in parentheses hides what no constant decides, but not where it is a logical operator, whose operands
@@ -26268,6 +26272,10 @@ in the first topic (The ccllib gate).
 - An own array is zeroed at birth: by calloc, an initializer or a call. One from malloc or realloc is `array_unset`, and
   a local own array needs an initializer -- but one of static storage, which is zero at birth (C17 6.7.9/10; 0.307).
   (M3, 0.307)
+- In C++ too an own array is zero at its birth (1.6.233): a new-expression of a class that has one zeroes its block before the
+  constructor runs, `new A()` and `new A[2]` (`cpp_new_block/6`, `cpp_new_objects/7`); the constructor's `b[i] = nullptr;` freed what the
+  block held before. The drain of such a class is written where the class has a constructor or a destructor (`ir_array_loops/4`): `delete p;`
+  was `use of undeclared identifier 'ccl_drain_A'`. `test/c/group207/R/mm_owncls.cpp`, `mm_owncont.cpp`. (1.6.233)
 - `ck_type_rules/3` checks each local and parameter. `ck_bounds_ok/3` refuses `own_unbounded`: an own pointer behind a
   plain pointer, or an own array with no constant bound. An own-array parameter is `own_unbounded` too
   (`ck_param_ties/4`). `ck_array_struct_ok/3` refuses `own_array_untagged`, since the drain is named by the tag;
