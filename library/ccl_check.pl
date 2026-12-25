@@ -1559,6 +1559,9 @@ ck_static_value(index(E, I)) :- !, ck_static_array_place(index(E, I)).   % a row
 ck_static_value(member(id(N), F)) :- atom(N), nb_current('$ck_static_copies', L), memberchk(N, L), catch(ccl_type_of(member(id(N), F), MT), _, fail), catch(ck_is_pointer_type(MT), _, fail), !.   % a pointer member of a local record copied from static storage (1.6.35, ck_note_static_copy/3)   % a function of the program whose every return is static storage (0.294, ck_static_results/1)
 ck_static_value(member(E, F)) :- !, ck_static_array_place(member(E, F)).   % an array member of a static object (0.297)
 ck_static_value(deref(E)) :- !, ck_array_typed(deref(E)), ck_static_value(E).   % `*table', the first row (0.297)
+%% A STEP'S VALUE IS THE POINTER'S (1.6.214; C17 6.5.2.4/2, 6.5.3.1/2): `int *q = p++;', `char *start = ++s + 1;' and `q = (*pp)++;' borrow what the pointer does; each was `plain
+%% pointer not consumed' in every version
+ck_step_of(E, X) :- compound(E), ( E = postinc(X) ; E = postdec(X) ; E = preinc(X) ; E = predec(X) ), !.
 ck_static_value(bin('+', A, B)) :- ck_int_plus_ptr(A, B), !, ck_static_value(B).   % `2 + p', the pointer on the right (1.6.80)
 ck_static_value(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), !, ck_static_value(A).
 ck_static_value(cond(_, A, B)) :- !, ck_static_value(A), ck_static_value(B).
@@ -2211,7 +2214,6 @@ ck_ref_rooted(call(id(F), [addr(X)])) :- nonvar(X), X = call(_, As), ccl_lang(cp
     catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(_, [struct(C, _)])), _, fail), \+ catch(cpp_dtor(C, _), _, fail), \+ ( member(A, As), \+ ck_null(A), \+ ck_static_value(A) ), !.
 ck_path_root(id(R), R).
 ck_path_root(member(X, _), R) :- ck_path_root(X, R).
-ck_path_root(C, R) :- ck_ref_cast(C, X), ck_path_root(X, R).
 ck_path_root(arrow(X, _), R) :- ck_path_root(X, R).
 ck_path_root(index(X, _), R) :- ck_path_root(X, R).
 ck_path_root(deref(X), R) :- ck_path_root(X, R).
@@ -2391,6 +2393,7 @@ ck_borrows_from(arrow(E, F), St, P) :- ck_own_elem(arrow(E, F), K), ck_state(St,
 %% `buf *bp = &b' is `b.data', whose state the check holds, where the pointer's own key holds none -- so it was a borrow of b,
 %% which no call that replaces b's own fields ends, and `growb(bp, &bp->data[0])' was taken
 ck_borrows_from(E, St, P) :- ( E = member(_, _) ; E = arrow(_, _) ), ck_resolved_key(E, St, K), ck_state(St, K, S), !, ck_borrow_source(K, S, P).
+ck_borrows_from(E, St, P) :- ck_step_of(E, X), !, ck_borrows_from(X, St, P).
 ck_borrows_from(bin('+', A, B), St, P) :- ck_int_plus_ptr(A, B), !, ck_borrows_from(B, St, P).   % `2 + p' borrows what p does (1.6.80)
 ck_borrows_from(bin(Op, A, _), St, P) :- memberchk(Op, ['+', '-']), !, ck_borrows_from(A, St, P).
 ck_borrows_from(cast(_, A), St, P) :- !, ck_borrows_from(A, St, P).

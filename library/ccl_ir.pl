@@ -12230,7 +12230,6 @@ ir_memptr_in(From, To, Off) :- ( nonvar(To), ir_memptr_off(From, To, Off0) -> Of
 %% the object is the function's private global, `@f.s.1' (ir_static_locals/1). A name in a constant address is the static
 %% local's symbol where the function that is lowered now has one of that name (ir_static_local_sym/3), else the global's
 ir_gconst(addr(X), _, _) :- ccl_bit_member(X), !, ir_fail(address_of_bitfield).   % a file's `int *p = &s.a;' over a bit-field (1.6.214)
-ir_gconst(addr(X), T, Ref) :- ck_ref_cast(X, E), ( X = ccast(K, RT, _) -> true ; X = cast(RT, _), K = static ), RT = ref(_, OT), !, ir_gconst(ccast(K, ptr([], OT), addr(E)), T, Ref).   % ... whose address is its object's, the base's place in it (1.6.214)
 ir_gconst(addr(id(N)), _, Ref) :- ir_static_local_sym(N, _, Ref), !.
 ir_gconst(addr(id(N)), T0, Ref) :- ccl_lang(cpp), atom(N), ccl_gdeclared(N, T), ( T = ref(_, _) ; T = rref(_, _) ), !, catch('$cpp_rt_ref'(N, E), _, fail), E \== none, ( ( T = ref(_, OT) ; T = rref(_, OT) ), ir_class_pointee(ptr([], OT), _) -> E1 = cast(ptr([], OT), addr(E)) ; E1 = addr(E) ), ir_gconst(E1, T0, Ref).   % a reference's address is its object's (1.6.196; [expr.unary.op]/3): `int *p = &rn;' held the address of the pointer that rn is
 ir_gconst(addr(id(N)), _, Ref) :- ccl_declared(N, T), !, ir_gname(N, T, S), atom_concat('@', S, Ref), ( ( ccl_lang(cpp) -> true ; catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) ) -> ir_note_extern(S, T) ; true ).   % C++: `extern int g; int *q = &g;', whose one use of g is a constant's, had no declaration of it (1.6.214)
