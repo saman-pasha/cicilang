@@ -75,7 +75,7 @@ pp_hash_strays(Ts, Ts).
 pp_hash_strays_([], []).
 pp_hash_strays_([T|Ts], [U|Us]) :- ( T = tok(p, P, L), memberchk(P, ['#', '##']) -> U = tok(other, 0'#, L) ; U = T ), pp_hash_strays_(Ts, Us).
 ccl_pp_run(Path, Top, Tokens, Files) :-
-    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_entered_own', []), ccl_log_open('$pp_skips'), nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), ( nb_current('$ccl_reading', [_|_]) -> true ; nb_setval('$pp_cut', none) ), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
+    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_strs', []), nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_entered_own', []), ccl_log_open('$pp_skips'), nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), ( nb_current('$ccl_reading', [_|_]) -> true ; nb_setval('$pp_cut', none) ), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
     ( once(catch(pp_include_file(Path, Out, []), E, true)) -> true ; E = failed ),
     nb_setval('$ccl_hash', line), nb_setval('$pp_top', no),
@@ -1187,6 +1187,7 @@ pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     ;   T = tok(id, '_Pragma', L), M \== marks, pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( memberchk('$parg'(_), HS) -> A = arg ; A = text ), pp_pragma_run(A, Xs, Ls, L, Out0, Out1), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma; one in a macro's argument is run where the macro's text has the parameter (1.6.218)
     ;   T = tok(id, VK, _), M \== marks, memberchk(VK, [introduced, deprecated, obsoleted]), pp_avail_version(Xs, E, V, Xs2) -> Out0 = [T, E, V|Out1], pp_toks(M, Xs2, Ls, Ls1, Out1, Out)   % an availability attribute's version, no constant (1.6.163, pp_avail_version/4)
     ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), \+ nb_current('$pp_spelled_out', yes), pp_num_fault(Cs, W) -> pp_num_refuse(L, W, n(Cs, HS)), Out0 = [tok(id, '$rc_num', L)|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
+    ;   T = tok(lit, Sa, L), M \== marks, nb_current('$pp_strs', [_|_]), pp_str_said(Sa, HS, L), fail
     ;   T = tok(id, N, L), nb_current('$pp_poison', Pz), Pz \== [], memberchk(N, Pz), pp_name_marks(HS, _, HS0), \+ ( member(Hx, HS0), atom(Hx) ), \+ ( nb_current('$pp_poison_at', PF-L), pp_current_file(PF) ), pp_poison_use(L) -> true   % a poisoned name in the text, clang's words (1.6.84); one that a macro of earlier gives is no use of it, as GCC has it
     ;   T = tok(K, N, L), ( K == id ; K == kw ), \+ memberchk(N, HS), pp_expand(N, L, HS, Xs, Ls, Xs1, Ls2) -> ( nb_current('$pp_marks', [_|_]), pp_says(MF) -> pg_mark_use(N, L, HS, MF) ; true ), pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
     ;   M == marks -> ( T = tok(id, '_Pragma', _) -> ( X = h(_, HSp) -> Y = h(T, ['$parg'(_)|HSp]) ; Y = h(T, ['$parg'(_)]) ) ; Y = X ), Out0 = [Y|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % a _Pragma of an argument, whose words have no note of the scratch space
@@ -1550,7 +1551,20 @@ pp_glued(_, [], []).
 %% of the string made -- the standard's `str(: @\n)' is ": @" and a new-line (0.210) -- and `S(caf\u00e9)' is
 %% "caf\u00e9", whose value is the string café, as clang has both; -E writes the spelling. It was the string's value, spelled
 %% from its characters, and -E wrote `"caf\303\251"'
-pp_stringize(Arg, L, tok(lit, A, L)) :- pp_scratch(1), pp_spell_esc(Arg, E), append([34|E], [34], Q), atom_codes(A, Q).
+pp_stringize(Arg, L, tok(lit, A, L)) :- pp_scratch(1), pp_spell_esc(Arg, E0), ( last(E0, 0'\\), pp_odd_end(E0, E) -> Odd = odd ; E = E0, Odd = no ),
+    append([34|E], [34], Q), atom_codes(A, Q), ( memberchk(0'\\, E0), nb_getval('$pp_top', yes) -> ( nb_current('$pp_strs', Ms) -> true ; Ms = [] ), nb_getval('$pp_scratch', K), nb_setval('$pp_strs', [A-s(K, Odd)|Ms]) ; true ).
+%% ... after the macro whose `#' it is, before those whose argument the use is
+pp_str_place(HS, Ns0, S, Ns) :- member(N, HS), atom(N), \+ sub_atom(N, 0, 1, _, '$'), !, atomic_list_concat(['expanded from macro \'', N, '\''], W), ( append(A, [t(F, L, W)|B], Ns0) -> append(A, [t(F, L, W), S|B], Ns) ; append(Ns0, [S], Ns) ).
+pp_str_place(_, Ns0, S, Ns) :- append(Ns0, [S], Ns).
+%% ... an odd count of `\' at the end: the last would take the quote (1.6.220; [cpp.stringize]/2, clang's StringifyArgument, `invalid string literal, ignoring final '\''')
+pp_odd_end(E0, E) :- append(E, [_], E0), reverse(E0, R), pp_bs_run(R, 0, N), 1 is N mod 2.
+pp_bs_run([0'\\|R], N0, N) :- !, N1 is N0 + 1, pp_bs_run(R, N1, N).
+pp_bs_run(_, N, N).
+%% THE ESCAPES OF A TEXT THAT `#' MADE (1.6.220; C17 6.10.3.2, 6.4.4.4/9): `S(\x)' over `#define S(x) #x' is the literal "\x", whose escape has no digit, and was built with no
+%% word. Each word of the literal is said at the use, with the macros that it came through and the line of clang's scratch space that holds it, once
+pp_str_said(A, HS, L) :- nb_getval('$pp_strs', Ms), member(A0-s(K, Odd), Ms), A0 == A, !, findall(X, ( member(X, Ms), X \== A-s(K, Odd) ), Ms1), nb_setval('$pp_strs', Ms1), ( Odd == odd -> pp_warn_top(L, ['invalid string literal, ignoring final \'\\\''], '') ; true ),
+    ( catch(pp_lit_words(A, Ws), _, fail), Ws \== [] -> pp_macro_chain(HS, Ns0), ( integer(K) -> K1 is K + 1, pp_str_place(HS, Ns0, t('<scratch space>', K1, 'expanded from here'), Ns) ; Ns = Ns0 ), pp_current_file(F),
+        forall(member(lw(M, Fl, _), Ws), pp_warn_note(F, L, [M], Fl, notes(Ns))) ; true ).
 pp_spell_esc([], []).
 pp_spell_esc([X|Xs], Cs) :- pp_unwrap(X, T, HS), pp_spell_as(T, HS, C0), ( pp_lit_kind(T) -> pp_escape(C0, 34, spell, C1) ; C1 = C0 ), pp_spell_esc(Xs, C2),
     ( Xs = [X1|_], pp_unwrap(X1, _, ['$sp'|_]) -> append(C1, [0' |C2], Cs) ; append(C1, C2, Cs) ).
@@ -2195,8 +2209,13 @@ pp_lit_held(A) :- atom(A), ( once(sub_atom(A, _, 1, _, '"')), nb_getval('$pp_sta
 %% ... and a string literal's of a file that holds bytes that are no UTF-8, 0xDC80 to 0xDCFF among its codes (1.6.218), asked once a file
 pp_bad_bytes(F) :- atom_concat('$pp_bad:', F, K), ( nb_current(K, V) -> true ; ( read_file_to_codes(F, Cs), sort(Cs, Us), member(C, Us), C >= 0xDC80, C =< 0xDCFF -> V = yes ; V = no ), nb_setval(K, V) ), V == yes.
 pp_lit_toks([], _).
+pp_lit_toks([X, Y|Xs], F) :- pp_unwrap(X, tok(other, 0'\\, L), _), pp_unwrap(Y, tok(id, U, _), HS), \+ memberchk('$sp', HS), atom_codes(U, [C|Ds]), ( C =:= 0'u -> N = 4 ; C =:= 0'U, N = 8 ), !, pp_hex_run(Ds, 0, K),   % a universal character name that is none (1.6.220; clang's tryReadUCN, -Wunicode): `E(\u12)', `int \u;'
+    ( K >= N -> ( length(Vs, N), append(Vs, _, Ds), pp_esc_value(Vs, 16, V), V >= 0xD800, V =< 0xDFFF -> pp_warn_top(L, ['invalid universal character'], error) ; true ) ; Xs = [Z|_], pp_unwrap(Z, tok(p, '{', _), _), Ds == [] -> true ; char_code(Uc, C), ( K =:= 0 -> atomic_list_concat(['\\', Uc, ' used with no following hex digits; treating as \'\\\' followed by identifier'], M) ; M = 'incomplete universal character name; treating as \'\\\' followed by identifier' ), pp_warn_top(L, [M], ' [-Wunicode]') ),
+    pp_lit_toks(Xs, F).
 pp_lit_toks([X|Xs], F) :- pp_unwrap(X, tok(other, A, L), _), atom(A), !, sub_atom(A, 0, 1, _, Q), ( Q == '"' -> M = 'missing terminating \'"\' character' ; M = 'missing terminating \' character' ), pp_lit_note(L, A, M, ' [-Winvalid-pp-token]'), pp_lit_toks(Xs, F).   % clang's lexer at a literal that no quote ends (1.6.196)
 pp_lit_toks([X|Xs], F) :- pp_unwrap(X, T, _), ( T = tok(lit, A, L), atom(A), catch(pp_lit_words(A, Ws), _, fail) -> forall(member(lw(M, Fl, _), Ws), pp_lit_note(L, A, M, Fl)) ; true ), pp_lit_toks(Xs, F).
+pp_hex_run([C|Cs], K0, K) :- pp_hexdig(C), !, K1 is K0 + 1, pp_hex_run(Cs, K1, K).
+pp_hex_run(_, K, K).
 %% A LITERAL'S WORDS, IN CLANG'S ORDER (1.6.196; clang's CharLiteralParser and StringLiteralParser, over ProcessCharEscape and
 %% ProcessUCNEscape): lw(Words, Flag, Place), the Flag `error' an error's, the Place `esc' where clang's word has the escape's range, which
 %% a macro's argument keeps its notes for, and `lit' where it has the literal's place alone (dr_lit_notes/3).
@@ -2237,7 +2256,9 @@ pp_lw_esc(0'x, R, Bits, V, Ws, R1) :- !, pp_esc_digits(R, pp_hexdig, Ds, R1), ( 
 pp_lw_esc(0'o, [0'{|R], Bits, V, Ws, R1) :- !, pp_lw_delim(R, 8, Bits, octal, V, Ws, R1).
 pp_lw_esc(0'o, R, _, 0, [lw('expected \'{\' after \'\\o\' escape sequence', error, esc)], R) :- !.
 pp_lw_esc(D, R, Bits, V, Ws, R1) :- pp_octal(D), !, pp_esc_take3([D|R], 3, Ds, R1), pp_esc_value(Ds, 8, V), pp_lw_range(V, Bits, octal, Ws).
-pp_lw_esc(C, R, _, V, Ws, R) :- ( pp_esc_known(C) -> Ws = [], ( phrase(ccl_escape(V), [C]) -> true ; V = C ) ; V = C, C > 32, C < 127 -> char_code(Ch, C), atomic_list_concat(['unknown escape sequence \'\\', Ch, '\''], M), Ws = [lw(M, ' [-Wunknown-escape-sequence]', esc)] ; V = C, Ws = [] ).
+pp_lw_esc(C, R, _, V, Ws, R) :- ( pp_esc_known(C) -> Ws = [], ( phrase(ccl_escape(V), [C]) -> true ; V = C ) ; V = C, C > 0 -> pp_esc_shown(C, Ch), atomic_list_concat(['unknown escape sequence \'\\', Ch, '\''], M), Ws = [lw(M, ' [-Wunknown-escape-sequence]', esc)] ; V = C, Ws = [] ).
+%% ... the character as it is where it prints, a space too, and by its byte's hexadecimal digits where it does not (1.6.220; clang's ProcessCharEscape): `"\ "' and a tab after the backslash said nothing
+pp_esc_shown(C, Ch) :- ( C >= 32, C < 127 -> char_code(Ch, C) ; ( C < 128 -> B = C ; C < 0x800 -> B is 0xC0 \/ (C >> 6) ; C < 0x10000 -> B is 0xE0 \/ (C >> 12) ; B is 0xF0 \/ (C >> 18) ), format(atom(H), '~16R', [B]), atom_concat(x, H, Ch) ).
 pp_lw_range(V, Bits, K, Ws) :- ( V >= 1 << Bits -> atomic_list_concat([K, ' escape sequence out of range'], M), Ws = [lw(M, error, esc)] ; Ws = [] ).
 pp_lw_delim(R, B, Bits, K, V, Ws, R1) :- ( once(append(Ds, [0'}|R0], R)) -> R1 = R0, E0 = [] ; Ds = R, R1 = [], E0 = [lw('expected \'}\'', error, esc)] ),
     (   Ds == [], E0 == [] -> V = 0, Ws = [lw('delimited escape sequence cannot be empty', error, esc)]
@@ -2602,10 +2623,12 @@ pp_angle_open(_, L) :- pp_dir_refuse(L, noted('expected \'>\'', 'to match this \
 pp_word_macro(R1, NT, NF, NL) :- pp_word(R1, W, R2), W \== [], pp_ws(R2, []), atom_codes(N, W), catch(pp_macro_place(N, NF, NL), _, fail), atomic_list_concat(['expanded from macro \'', N, '\''], NT).
 %% THE NOTES OF A COMPUTED NAME (1.6.218): the macros that its first token came through, the outermost first -- its hide set, turned
 %% round --, and the line of clang's scratch space that holds a name in `<...>', which clang writes there, or one that `#' made
-pp_inc_chain(Ns) :- nb_current('$pp_inc_first', K0-[h(T, HS)|_]), findall(N, ( member(N, HS), \+ sub_atom(N, 0, 1, _, '$') ), [N1|Ms]), foldl(pp_inc_chain_, Ms, N1-[N1], _-Cs),
-    findall(t(F, L, W), ( member(N, Cs), catch(pp_macro_place(N, F, L), _, fail), atomic_list_concat(['expanded from macro \'', N, '\''], W) ), Ns0), Ns0 \== [], !,
+pp_inc_chain(Ns) :- nb_current('$pp_inc_first', K0-[h(T, HS)|_]), pp_macro_chain(HS, Ns0), Ns0 \== [], !,
     ( T = tok(p, '<', _) -> pp_scratch(1) ; true ), nb_getval('$pp_scratch', K), ( integer(K), integer(K0), K > K0 -> K1 is K + 1, append(Ns0, [t('<scratch space>', K1, 'expanded from here')], Ns) ; Ns = Ns0 ).
 pp_inc_chain([]).
+pp_macro_chain(HS, Ns) :- findall(N, ( member(N, HS), atom(N), \+ sub_atom(N, 0, 1, _, '$') ), [N1|Ms]), foldl(pp_inc_chain_, Ms, N1-[N1], _-Cs),
+    findall(t(F, L, W), ( member(N, Cs), catch(pp_macro_place(N, F, L), _, fail), atomic_list_concat(['expanded from macro \'', N, '\''], W) ), Ns), !.
+pp_macro_chain(_, []).
 pp_inc_chain_(M, I-Cs0, M-Cs) :- ( pp_macro(M, _, B), memberchk(tok(id, I, _), B) -> Cs = [M|Cs0] ; append(Cs0, [M], Cs) ).   % a macro of M's body stands inside M, one of its argument before it
 %% AN #include_next OF THE PROGRAM'S FILE ITSELF IS AN #include (1.6.218; clang's getIncludeNextStart, which gives no place to start
 %% from there): it searches the file's own directory first, `#include_next "own.h"' beside own.h, which was no file to it
