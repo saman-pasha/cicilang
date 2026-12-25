@@ -1018,6 +1018,10 @@ ck_states([K|Ks], S, [K-S|Ps]) :- ck_states(Ks, S, Ps).
 ck_field_states([], _, []).
 ck_field_states([K|Ks], Mode, [K-S|Ps]) :- ck_field_state(K, Mode, S), ck_field_states(Ks, Mode, Ps).
 ck_field_state(K, Mode, S) :- ( ck_is_array_key(K) -> S = array ; Mode = made(Ns), sub_atom(K, _, 2, A, '->'), sub_atom(K, _, A, 0, N), memberchk(N, Ns) -> S = null ; Mode == garbage -> S = unset ; Mode == zeroed -> S = null ; S = live ).
+%% ... a block that realloc grew out of a place that the state has no key of, `realloc(r->c, n)' over `struct row *r = &t->r[i]', holds what the old one's records did (1.6.214;
+%% C17 7.22.3.5/3), which its new owner takes with it: they were garbage, and `r->c = move(c);' was `owner used before it was given anything: 'c->t''
+ck_alloc_mode_at(E0, St, complete) :- ck_strip_casts(E0, call(id(realloc), [A0|_])), ck_strip_casts(A0, A1), ck_strip_move(A1, A), ck_hs_place(A, St, _), !.
+ck_alloc_mode_at(E, _, M) :- ck_alloc_mode(E, M).
 ck_alloc_mode(call(id(F), _), garbage) :- memberchk(F, [malloc, realloc]), !.
 ck_alloc_mode(call(id(calloc), _), zeroed) :- !.
 ck_alloc_mode(cast(_, E), M) :- !, ck_alloc_mode(E, M).                              % C++'s new T is (T *) malloc(sizeof(T))
@@ -4902,7 +4906,7 @@ ck_into_own(Key, R, Form, St0, St, Kind) :-
                               ; ck_fail(borrow_stored, P, Form) )
     ;   ck_strip_move(R, E), ( ck_call_tie(E, St0, PR) -> ( Key \== none, ck_within(St0, Key, PR) -> true ; ck_fail(tie_escapes, Key, Form) ) ; true ),
         ck_expr(R, St0, St3a), New = live,
-        ( Key == none -> St3m = St3a ; ck_alloc_mode(E, Mode), ck_set_fields(St3a, Key, Mode, Form, St3n), ck_ret_nulls(E, Key, St3n, St3g), ck_gv_born(Key, E, St3g, St3h), ck_ra_note(Key, E, St0, St3h, St3m) ), ck_mh_made(E, St0, Cs), ck_mh_carry(Cs, '$mk', Key, Form, St0, St3m, St3) ),   % its fields: complete, zeroed, or garbage
+        ( Key == none -> St3m = St3a ; ck_alloc_mode_at(E, St0, Mode), ck_set_fields(St3a, Key, Mode, Form, St3n), ck_ret_nulls(E, Key, St3n, St3g), ck_gv_born(Key, E, St3g, St3h), ck_ra_note(Key, E, St0, St3h, St3m) ), ck_mh_made(E, St0, Cs), ck_mh_carry(Cs, '$mk', Key, Form, St0, St3m, St3) ),   % its fields: complete, zeroed, or garbage
     (   Key == none -> St = St3
     ;   ck_state(St3, Key, Cur) -> ( Cur == live -> ( ck_kept_old(St3, Key, O) -> ck_set(St3, O, loose, St4), ck_set(St4, Key, New, St5) ; ck_fail(owner_overwritten, Key, Form) ) ; ck_set(St3, Key, New, St5) ), ck_io_stored(Key, St5, St)
     ;   St = St3 ).

@@ -23021,6 +23021,11 @@ in the first topic (The ccllib gate).
     `owner_copied` in a function that frees elements. `v[i] = t;` and `v[i] = make();` move t's fields in
     (`ck_hs_fill/8`): t's were t's still, `owner leaked` or two frees of one block; and `v[n++] = (struct S){ s, 1 };`
     gives the element the literal's items, where it was a borrow stored.
+  - A BLOCK THAT `realloc` GROWS OUT OF SUCH A FIELD HOLDS WHAT THE OLD ONE'S RECORDS DID (C17 7.22.3.5/3; `ck_alloc_mode_at/3`):
+    `struct row *r = &t->r[i]; own struct cell *c = realloc(r->c, n * sizeof *c); if (!c) return -1; r->c = move(c);`, the row
+    of a table that grows, was `owner used before it was given anything: 'c->t'`, and `free(c);` there lost the cells' texts
+    with no word. `realloc(NULL, n)`'s records are garbage still. `growplace1.c`; refused, `growplace_bad1.c` and
+    `growplace_bad2.c`.
   `heapslot1.c` to `heapslot5.c`, `heapslotp1.cpp`; refused, `heapslot_bad5.c` to `heapslot_bad12.c`, `heapslot_bad14.c`,
   `heapslot_bad15.c`, `heapslot_bad18.c` to `heapslot_bad23.c`, `heapslot_bad25.c` to `heapslot_bad30.c`,
   `heapslotp_bad1.cpp` to `heapslotp_bad3.cpp`. (1.6.214)
@@ -23464,8 +23469,8 @@ in the first topic (The ccllib gate).
   new name, a node taken out of a list takes what the list holds, and where the new holder outlives the local the move
   is `a borrow stored where it cannot be followed`. A pointer that is null or given away holds no block, and a record
   whose every pointer is an own one, each null, holds nothing (`ck_held_void/2`, `ck_held_sweep/2`), so a list that was
-  emptied takes new registrations. 720 programs by chance of such lists, blocks, heap arrays and frees, each run under
-  clang's address sanitizer: none that is taken reads what has ended. `memhold1.c`, `memhold2.cpp`; refused,
+  emptied takes new registrations. Programs by chance of such lists, blocks, heap arrays and frees, each run under
+  clang's address sanitizer: none of the 1,778 that are taken reads what has ended. `memhold1.c`, `memhold2.cpp`; refused,
   `memhold_bad1.c` to `memhold_bad40.cpp`. (1.6.214)
 - ... AND A DEAD MEMBER IS READ WHERE THE FUNCTION THAT IS HANDED THE MEMORY READS IT (1.6.214; `ck_mh_args/3`,
   `ck_rd_table/1`, `ck_rd_of/2`, `ck_mh_alias_read/3`, `ck_rd_spared/4`): `show(s)` after w's block is `use of a borrow
@@ -33107,7 +33112,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   in a function that frees no element, leaves both with the owners; a plain local pointer to a new struct that is
   returned, stored, indexed or handed to an own parameter has no own fields in the state; a store through a pointer that
   may name a struct or a place that the check does not know overwrites a live field of the struct with no word, as the
-  end of a list by a walking pointer is written so; and a function of external linkage that fills a struct with zeros or
+  end of a list by a walking pointer is written so, and so does a store over a live element of an array that a parameter
+  holds, `a->v[0] = mk();`; and a function of external linkage that fills a struct with zeros or
   stores it whole is taken for an initializer, whose calls in another unit are not held to it. A pointer rule of one
   value, the fresh struct's, the whole struct's by `free(q->a)` through a second name and what a freed array's elements
   hold are C's alone.
@@ -33116,6 +33122,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   the local's end with no word; a value read out of a block that no store of the function told, `t = s->ud;`, is a
   borrow of the block, so its use after `free(s)` is refused; and a dead registration that a function replaces in a list
   that is not emptied, `set(b.subs, "x");`, stays dead to the check, so the list's next read is refused, the safe side.
+- WHAT THE SAFE PART REFUSES OF RIGHT PROGRAMS BY DESIGN (found at 1.6.214 by programs as C is written): a plain back
+  pointer into an owner's own next node, `l->head->next->prev = l->head;`, the doubly linked list, whose nodes a table
+  or an index holds here; a walking pointer that a function returns with no tie, `for (o = l; o; o = o->next) if (...)
+  return o;`, which `tie` names; a move into `*out` beside a free of `out->name`, where another argument may name the same
+  record; one move through a pointer whose roads name two owners; and in C++ `return *b.ptr();` over a temporary that a
+  reference keeps.
 
 ### Tools and performance
 

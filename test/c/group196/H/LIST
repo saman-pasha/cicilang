@@ -647,3 +647,6 @@ keeptemp|f|keeptemp_bad5.cpp|
 placeof|e|placeof2.c|
 placeof|e|placeof1.cpp|
 keeptemp|e|keeptemp1.cpp|
+growplace|e|growplace1.c|
+growplace|f|growplace_bad1.c|
+growplace|f|growplace_bad2.c|
