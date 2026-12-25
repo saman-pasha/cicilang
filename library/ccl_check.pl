@@ -3028,6 +3028,7 @@ ck_fs(id(N), S) :- atom(N), !, ck_fa(id(N), S0), ck_fs_read(id(N), S0, S).
 ck_fs(E, S) :- ( E = member(_, _) ; E = arrow(_, _) ; E = deref(_) ; E = index(_, _) ), !, ck_fa(E, S0), ck_fs_read(E, S0, S).
 ck_fs(addr(E), S) :- !, ck_fa(E, S).
 ck_fs(cast(_, E), S) :- !, ck_fs(E, S).
+ck_fs(move(E), S) :- !, ck_fs(E, S).
 ck_fs(ccast(_, _, E), S) :- !, ck_fs(E, S).
 ck_fs(bin(Op, A, B), S) :- memberchk(Op, ['+', '-']), !, ck_fs_join([A, B], S).
 ck_fs(cond(_, A, B), S) :- !, ck_fs_join([A, B], S).
@@ -3050,11 +3051,16 @@ ck_fl2_rounds(Fxs, Dirty, K) :-
     findall(F, ( member(Fx, Fxs), Fx = fx(F, _, _, _, Gs), ( Dirty == all -> true ; member(G, Gs), memberchk(G, Dirty) -> true ), ck_fx_flows(Fx, Fl), ( ccl_nm_get('$ck_fl2', F, Fl0) -> true ; Fl0 = [] ), Fl \== Fl0, ccl_nm_put('$ck_fl2', F, Fl) ), New),
     ( New == [] -> true ; K1 is K - 1, ck_fl2_rounds(Fxs, New, K1) ).
 ck_fx_flows(fx(F, Own, Ss, Es, _), Fl) :- ck_fx_fix(Es, Ss, 12, Ss1), findall(S-T, ( member(E, Es), ck_fx_edge(E, Ss1, Ts, Srcs, _, _), ck_fx_whole(Srcs, Ss1, Srcs1), member(T0, Ts), ck_fx_out(T0, T), \+ ( ( T0 = v(D0) ; T0 = h(D0) ), memberchk(d(D0), Own) ), member(S, Srcs1), ck_fx_kept(S, T, Own) ), Fl0),
-    ( ck_fx_fresh(Es, Ss1) -> findall(v(J)-fresh(M), ( member(E1, Es), ck_fx_edge(E1, Ss1, Ts1, S1, Fm, _), memberchk(a('$mem'), Ts1), ( nonvar(Fm), Fm = assign(_, L, _), nonvar(L), L = arrow(_, M0), atom(M0) -> M = M0 ; M = any ), member(v(J), S1), \+ memberchk(J, Own) ), Fl1) ; Fl1 = [] ), append(Fl0, Fl1, Fl2), sort(Fl2, Fl), atom(F).
+    ( ck_fx_fresh(Es, Ss1) -> findall(v(J)-fresh(M), ( member(E1, Es), ck_fx_edge(E1, Ss1, Ts1, S1, Fm, _), memberchk(a('$mem'), Ts1), ( nonvar(Fm), Fm = assign(_, L, _), nonvar(L), L = arrow(_, M0), atom(M0) -> M = M0 ; M = any ), member(v(J), S1), \+ memberchk(J, Own) ), Fl1) ; ck_fx_linked(Es, Ss1, Os) -> findall(S2-O, ( member(E1, Es), ck_fx_edge(E1, Ss1, Ts1, S1, _, _), memberchk(a('$mem'), Ts1), member(S2, S1), ( S2 = v(J) -> \+ memberchk(J, Own) ; S2 = h(_) ), member(O, Os) ), Fl1) ; Fl1 = [] ), append(Fl0, Fl1, Fl2), sort(Fl2, Fl), atom(F).
 %% ... AND WHAT NEW MEMORY THAT IT RETURNS HOLDS (1.6.214; C17 6.5.16.1): `struct N *n = malloc(sizeof *n); n->next = h; return n;' over a parameter h, the push of a list, was `a borrow stored where it
 %% cannot be followed'. The memory is the caller's through the result alone, no store hands it elsewhere, and a call's result holds what each such argument borrows, under the member that
 %% it was stored in (ck_fl2_result/5): `h = push(&x, 1);' ends with x, and new memory handed so is still the caller's to free
 ck_fx_fresh(Es, Ss) :- memberchk(s('$mem', [_|_]), Ss), findall(T, ( member(E, Es), ck_fx_edge(E, Ss, Ts, Srcs, _, _), memberchk(a('$mem'), Srcs), member(T, Ts) ), Ts1), memberchk('$ret', Ts1), \+ ( member(T, Ts1), T \== '$ret', T \= a(_) ).
+%% ... AND WHAT NEW MEMORY THAT IT LINKS INTO A PARAMETER'S OBJECT HOLDS IS THAT OBJECT'S (1.6.214): `s->f = f; s->ud = ud; s->next = move(b->subs); b->subs = move(s);' over `own struct sub *s =
+%% malloc(sizeof *s)' and a parameter `struct bus *b', a callback's registration, was `a borrow stored where it cannot be followed: 'ud''. The memory goes into the objects of
+%% parameters alone, and a call's argument for each of them holds what the stored one borrows
+ck_fx_linked(Es, Ss, Os) :- memberchk(s('$mem', [_|_]), Ss), findall(T, ( member(E, Es), ck_fx_edge(E, Ss, Ts, Srcs, _, _), memberchk(a('$mem'), Srcs), member(T, Ts), T \= a(_) ), Ts0), sort(Ts0, Ts1), Ts1 \== [],
+    findall(O, ( member(T, Ts1), ck_fx_param_src(T), ck_fx_out(T, O) ), Os), length(Ts1, N), length(Os, N).
 ck_fx_kept(h(_), _, _).
 ck_fx_kept(v(J), _, Own) :- \+ memberchk(J, Own).
 ck_fx_kept(S, ret, _) :- ( S = g(_) ; S == unknown ; S == res ; S = a('$mem') ).
@@ -3114,7 +3120,7 @@ ck_fx_whole(S0, Ss, S) :- ( ( memberchk(a(_), S0) ; member(r(_), S0) ) -> findal
 ck_fx_answer(fx(F, _, Ss, Es, Gs), R) :- ck_fx_fix(Es, Ss, 12, Ss1), !,
     (   member(E, Es), ck_fx_edge(E, Ss1, Ts, S0, Form, Far), Form \== none,
         (   Far == far, memberchk(a(_), S0), R = tg(F, Form, Ts)
-        ;   \+ ( member(T, Ts), \+ ck_fx_out(T, _), \+ ( T == a('$mem'), ck_fx_fresh(Es, Ss1) ) ), ck_fx_whole(S0, Ss1, S1), \+ memberchk(unknown, S1), findall(J, ( member(S, S1), ( S = v(J) ; S = h(J) ) ), Js0), sort(Js0, Js), Js \== [], R = ff2(F, Form, Js) )
+        ;   \+ ( member(T, Ts), \+ ck_fx_out(T, _), \+ ( T == a('$mem'), ( ck_fx_fresh(Es, Ss1) -> true ; ck_fx_linked(Es, Ss1, _) ) ) ), ck_fx_whole(S0, Ss1, S1), \+ memberchk(unknown, S1), findall(J, ( member(S, S1), ( S = v(J) ; S = h(J) ) ), Js0), sort(Js0, Js), Js \== [], R = ff2(F, Form, Js) )
     ;   once(( member(G, Gs), ccl_nm_get('$ck_fl2', G, Fl), member(_-T, Fl), ( T = deep(_) ; T = o(_) ) )), member(s(N, S), Ss1), member(X, S), ( X == res -> K = r ; X = g(V), atom(V), catch(ccl_declared(V, VT), _, fail), VT \= fn(_, _, _), ck_fx_carries(VT), K = g ), R = st(F, N, K) ).
 ck_fl2_unknown(P, Form, St0, St) :- ck_short_lived(P), nb_current('$ck_fl2_tg', [_|_]), nb_current('$ck_fn', F), nb_getval('$ck_fl2_tg', Tgs), member(tg(F0, Form0, Ts), Tgs), F0 == F, Form0 == Form, !,
     (   member(T, Ts), ( T = v(_) ; T = h(_) ; T = r(_) ; T = g(_) ) -> ck_fail(borrow_stored, P, Form)
