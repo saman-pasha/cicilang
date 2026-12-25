@@ -19,3 +19,4 @@ int l(long u) {
   switch (u) { case -1: return 1; case 18446744073709551615ul: return 2; }
   return 0;
 }
+int two(int n, long l) { switch (n) { case 1: switch (l) { case 1L << 40: return 1; } break; case 1L << 40: return 2; } return 0; }

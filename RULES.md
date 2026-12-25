@@ -23981,11 +23981,18 @@ in the first topic (The ccllib gate).
   judge found refused). Each built. `decl_*.cpp`, the driver gate's check of 1.6.77. (1.6.77)
 - A RECORD OF STATIC STORAGE GIVEN A VALUE OF ANOTHER TYPE (1.6.214; C17 6.7.9/13; `ir_gitem_type/2`): `struct S s = 4;` at file scope and in a static local, and an
   item of a list, are `initializing 'struct S' with an expression of incompatible type 'int'`, as a local's was; each built, the object
-  zero. `recinit1.c`. AND A POINTER WHOSE POINTEES DIFFER AT A NESTED LEVEL says so where the first level's qualifiers differ too, `char **w = v;` of a `const char
+  zero. `recinit1.c`. IN C++ it is `no viable conversion from 'int' to 'S'` with the notes of the implicit copy and move constructors, a union's, a namespace's object's
+  and a class's static member's too (`ir_gitems/3`, `ir_conv_notes/3`); each built. `recscalar1.cpp`, `recscalar2.cpp`; `recinit2.cpp` holds the lists that elide their braces. AND A POINTER WHOSE POINTEES DIFFER AT A NESTED LEVEL says so where the first level's qualifiers differ too, `char **w = v;` of a `const char
   *const *` (`ir_ptr_warn_kind/4`; clang's checkPointerTypesForAssignment asks the types first). `nevernull4.c`.
 - C'S MEMBER WITH AN INITIALIZER AND A TOKEN THAT BEGINS NO ENUMERATOR (1.6.214; `ccl_member_end/4`, `ccl_enumerators_//1`): `struct S { int a = 3; };` is `expected ';' at
   end of declaration list`, the list going on after the `;`, and `enum { A, 4, B };` `expected identifier`, after the next comma; each was a syntax error
   of the item. `memberinit1.c`, `enumstray1.c`, `enumstray2.cpp`.
+- WHAT C++ REFUSED OF A FILE'S INITIALIZERS (1.6.214): `struct S { char a[3]; }; S t = { { "ab" } };`, a member character array's literal in braces of its own, was an
+  element's conversion (`cpp_init_convs/3`; [dcl.init.string]/1); and `int d = &x - &y;`, `bool b = &x == &y;` and `int k = (int)(long)&x;` were `not lowered yet:
+  global_init(...)`: they are the run time's (`cpp_rt_node/1`, `cpp_rt_pointer/1`; [basic.start.dynamic]/1). `bracechar1.cpp`. AND WHAT IT TOOK: `sizeof(void)`,
+  `alignof(void)` and `sizeof(int(int))` are `invalid application of 'sizeof' to an incomplete type 'void'` and `... to a function type` in C++ (`ccl_sized_void/2`;
+  [expr.sizeof]/1), 1 to GNU's C. `voidsize1.cpp`. An element's address out of a file's array, `&a[-1]`, is `array index -1 is before the beginning of the
+  array`, as a function's is (`ir_ginit_warns/1`; `fileidx1.c`).
 - **A SWITCH'S LABELS AND A LABEL TWICE** (1.6.77; C17 6.8.1/3, 6.8.4.2/3, [stmt.label]/1, [stmt.switch]/2-/3;
   `ck_form_errors/4`, `ck_jump_unmet/5`, `ck_switch_twice/2`, `ck_label_twice/3`, `ir_case_nonconst/3`), by the
   function's form before the check's walk, the first fault by its line: a `case` or a `default` with no switch around it
@@ -24039,13 +24046,23 @@ in the first topic (The ccllib gate).
   `&1.5` and C++'s `&g()` of a scalar result are `cannot take the address of an rvalue of type 'int'`. `retmis_*.cpp`,
   `rvaddr_*.cpp`, the driver gate's check of 1.6.76. (1.6.76)
 - **A CASE VALUE TWICE IN ONE SWITCH** (1.6.76; C17 6.8.4.2/3, [stmt.switch]/2; `ir_case_dups/2`, `ir_case_dup/3`,
-  `cpp_switch_dups/3`) is clang's words at the later label of the least value that two labels share, as Sema's sort of
+  `cpp_switch_dups/4`) is clang's words at the later label of the least value that two labels share, as Sema's sort of
   the labels by value meets them: `duplicate case value 'A'` where both labels name the same thing -- an enumerator or a
   variable by its name, any other value by its number in the promoted condition's type, `'97'` for `'a'`, `'2'` for `1 +
   1`, `'4294967295'` for `-1` over an unsigned condition -- else `duplicate case value: 'A' and '0' both equal '0'`.
   C++'s desugaring asks the labels as written, whose names the words give, and as folded, whose values it compares.
   Until 1.6.76 LLVM's parser met it, `duplicate case value in switch`. `dupcase_*.cpp`, the driver gate's check of
   1.6.76. (1.6.76)
+- ... EVERY DUPLICATE OF C++'S SWITCH HAS ITS WORD (1.6.214; `cpp_rc_redo/4`, `ir_case_dup_list/2`, `cpp_rc_undup/3`), by the values' order and after the words of the
+  body's cases, as C's had: the first alone was said, and the words of the cases before it were lost with the walk that it ended. The labels are off the
+  body then, whose lowering would say them again. And a switch of which a label was refused or stands twice says no enumeration's word, `enumeration value 'q'
+  not handled in switch` (`ir_switch_bad/1`; clang's CaseListIsErroneous). `caseenum1.cpp`.
+- C++'S CASE VALUE THAT THE CONDITION'S PROMOTED TYPE DOES NOT HOLD IS A NARROWING (1.6.214; [stmt.switch]/2, [expr.const]/10; `cpp_case_narrow/2`,
+  `cpp_case_misfit/3`): `case 1L << 40:` of an int, `case -1:` of an unsigned int and `case 18446744073709551615ul:` of a long are `case value evaluates to
+  1099511627776, which cannot be narrowed to type 'int' [-Wc++11-narrowing]`, each bound of GNU's range too, a template's instance's with its note; each built.
+  A value of the type's own width whose source is signed has the conversion's word before it, `implicit conversion from 'long' to 'int' changes value from 3000000000
+  to -1294967296`. The label keeps the value that the type gives it, whose duplicate is said, and its body's words stand (`cpp_rc_in_case/3`). The program's text at
+  C++11 and later. C++98's words, C's, are said nowhere in C++. `casenarrow1.cpp`, `casenarrow2.cpp`.
 - **GNU'S CASE RANGE** (1.6.79; GCC's manual, Case Ranges; clang's Sema ActOnFinishSwitchStmt; the reader's `case(L,
   gnu_range(A, B), S)`, `ir_case_ranges/2`, `ir_case_overlap/5`, `ir_case_range_jumps/4`, `cpp_case_bound/3`): `case 1
   ... 3:` was the reader's `syntax error: could not read this item`, in C and in C++. Its bounds are integer constants
@@ -25923,7 +25940,8 @@ in the first topic (The ccllib gate).
   object's `address of 'w'`, a weak function's or object's none, which may be null, as clang's
   DiagnoseAlwaysNonNullPointer has it (`ir_never_null_weak/2`); since 1.6.214 a member's array and a member's address too, by the
   expression's text, `comparison of array 's->a' equal to a null pointer`, `address of 's->p'`, `this->a` in a member function
-  (`ir_place_text/2`; `nevernull1.c`, `nevernull2.cpp`), and `&f` of a function none; C++'s `(void *)0` is no null pointer constant beside one; a constant out of the other operand's type's range, in
+  (`ir_place_text/2`; `nevernull1.c`, `nevernull2.cpp`), and `&f` of a function none; C++'s function that the unit declares alone by its
+  name, `address of function 'g'`, where the word had its symbol `_Z1gv` (`ir_sym_length/2`; `nevernull5.cpp`); C++'s `(void *)0` is no null pointer constant beside one; a constant out of the other operand's type's range, in
   the comparison's type, `result of comparison of constant 256 with expression of type 'unsigned char' is always false
   [-Wtautological-constant-out-of-range-compare]`, held to the body's end -- none where a signed operand meets an
   unsigned comparison, whose type holds each of its values, as clang's PromotedRange has it (`i < 4294967295u` was
