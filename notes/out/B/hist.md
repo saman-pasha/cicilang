@@ -170,3 +170,9 @@
 - DEFAULT WORDS THAT ORDINARY C MET: a float compared with a literal that it cannot hold (-Wliteral-range), an ordered comparison of a void pointer and another, of a function's pointer, `p + 'c'`, a member whose
   record ends in a flexible array before the end of its struct. An enumerator over one of its list past an int took an int's shift. The words of the file's tokens stood before earlier functions' words where a
   parameter list declares a tag.
+- WRONG PROGRAMS TAKEN, in ordinary C, found by 93 one-line programs of an error each held to clang: an array of an incomplete element, the size, the alignment and the type of a bit-field, a file's address of one,
+  `_Alignas` less than the type's own, a block's `_Thread_local` with no static, main declared inline, with five parameters or of other types, and in C++ `*p` of a void pointer, main static, constexpr or of no int.
+- VALID ONES REFUSED: `static const char *name = __func__;` in a function and at file scope; an enumerator over an unsigned one past an int had a wrong value with no word.
+- DEFAULT WORDS that modern C meets every day and that said nothing: `case 1: int k = 2;`, `_Static_assert(e);` with no message, two arrays compared, main's forms, a void pointer's indirection.
+- A FAULT OF THIS AREA'S FIRST PUSH, mended: a literal widened past 64 bits, `((unsigned __int128)x << 64) | 5`, ended the build in an engine's error; the C net found it, the push's own net of 90 did not. And one of the
+  trunk: beside a member function, a member template that no pointer deduces was `no member named 'g'`.

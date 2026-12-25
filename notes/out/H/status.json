@@ -498,5 +498,13 @@
  "H136": {
   "s": "done",
   "why": "found: a local's own name returned for another class, as an rvalue first (cpp_stmt_'s return)"
+ },
+ "H137": {
+  "s": "done",
+  "why": "found: a library function's noexcept(E) and a class's implicit copy asked where an owner is live (cpp_nx_lazy_holds/1, ck_implicit_quiet/1)"
+ },
+ "H138": {
+  "s": "done",
+  "why": "found: std::move of what an own pointer points to (cpp_pointee_unowned/2)"
  }
 }

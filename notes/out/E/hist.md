@@ -391,3 +391,22 @@ enumeration was `no matching function for call to 'name'' since 1.6.215, a valid
 
 The fourth merge brought main's 1.6.217 and the areas C and I. Area C had written four rules that this area had too -- a member class template's member of the class around, places through any pointer in a constant
 evaluation, the constructors of several bases, a hidden default constructor --, and each is one rule now, by C's text; this area's fixtures of them stand beside C's.
+
+Virtual functions. The last nets of the round, thirty programs of virtual functions, conversions, packs and partial orderings, found answers that no version had right, none of them with a word. `virtual int &at(int)'
+beside `virtual const int &at(int) const' were one slot of the table, and each call of either ran the last one's; `int f(char)' of a derived class, with no `virtual', stood in the slot of the `virtual int f(int)' that it hides; and D over
+A and B, whose f(int) and f(char) had one key, gave each table the one override. A virtual operator in operator notation, `o + 1', `o[1]', `o = 3', `if (o)' over an `O &o', called the static type's own function -- `o.operator+(1)' dispatched
+since 0.34. The object of a virtual call was evaluated for the table and again for `this', at each step of a chain: `tab[i++]->f(1)' stepped i twice, and `pp(0)->np()->np()->f(0)' called pp twenty times. `D *f() override' over `virtual B *f()',
+B a later base of D, gave a D's address for a B's. `Q q{};' at file scope over a member of a class with a virtual destructor had no table and stopped with a segmentation fault, and `O o{1, {}}' garbage in a member's int. Two ways a slot is
+found now, by one key a signature, the qualifiers in it; two slots stand for an override whose result moves, as the Itanium ABI has them.
+
+What was refused: `struct Tri : Cl<Tri>' where the instance's virtual function names a member of Tri, `static_cast from 'const Cl<Tri> *' to 'const Tri *' is not allowed'; and `P *z = pr.ptr();' of a `P *ptr() override' over a `P &'. What was
+taken: `double g()' over `virtual int g()', and a `D *f()' that is no covariant one, by no word at all; a constexpr virtual function below C++20; `g(d)' over `g(long)' and `g(B)' where the class converts to both.
+
+`f<long>(1)' of `template <class... As> int f(As... as)' was f<int>, in every version; `call(s, &S::h, o)' of `R call(C &c, R (C::*f)(As...), As... as)' over an `int (S::*)(int &)' built and stopped with a segmentation fault; `o(Pair<T, T>)' beside
+`o(Pair<T, U>)' called the first declared; and `static_cast<B &&>(r).f()' called `f() &'. The merge's own mends, found by the whole list over the merged tree: `using T::T;' in a class template over its parameter made a constructor that called
+itself, by this area's rule of a nested class's own name, which the last part of an instance's key looked like.
+
+
+A net of ordinary overriding asked one more question, and the answer was no in every version: a member function of a class hid none of its name in the bases. `d.f(1, 2)' over `struct D : A { int f(int); };' and A's `f(int, int)' called A's, `d.g(1)'
+over D's `g(const char *)' too, and `c.m(1)' of a const D called A's const m where clang++ refuses D's, which is not const. A member's overload set is the first class's on the way up that declares the name now, a template and an operator among them,
+and a using-declaration joins its base's; the words of the two refusals are clang++'s but the hint of A's name.

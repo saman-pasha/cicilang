@@ -205,3 +205,6 @@ The area's 72 items were settled before this round (65 done, 4 stale, 3 that sta
   another type of the same width the object itself (refvalue1 to 7). A TRY'S HANDLER was entered from the state before every
   statement of the body and from its end: `try { p = new int[4]; fill(p); delete[] p; } catch (int) { delete[] p; }` was a use
   after free; it is entered from the calls that may throw (trythrow1, 2, trythrow_bad1 to 9).
+- A VIRTUAL OPERATOR CALLED BY ITS SYMBOL THROUGH A REFERENCE WAS THE STATIC CLASS'S, `r + 1`, `r == o`, `r[i]`, `if (r)`, `(int) r`,
+  with no word, in every version: the operators of a class's table were dispatched by operator() alone (ovrop1 to 3). Found by the
+  fixture of the overriders' signatures. clang's `-Winconsistent-missing-override`, on by default, said nothing (missover1).

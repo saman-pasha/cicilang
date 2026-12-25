@@ -182,3 +182,7 @@ borrow of a field that a file's object owns outlived `add(&g, 2)` (`ck_handed_st
 next copy as well. `return *this;` of a class that owns was refused since the merge of the round's afternoon.
 
 **`auto n = std::make_unique<Lit>(a); return n;` for a `unique_ptr<Node>` (found by a program as C++ is written)** was `no viable conversion from returned value`, in main 1.6.217 too: the name was asked as an lvalue before it was moved.
+
+**Classes as C++ is written, with `own` before what they own (found by programs).** A list of the program's over `std::string` was `owner live where a call may throw` at `out = std::move(t->v);`, since a library function's `noexcept(E)` was asked nowhere:
+the check asks it now where an owner is live at the call (`cpp_nx_lazy_holds/1`). A growing array's `e[i] = std::move(d[i]);` over `own T *d` was `move of a non-owner` for an int (`cpp_pointee_unowned/2`). And beside the first stood a leak with no word: an implicit
+copy of a struct that holds a string, an owner live, which leaks it where the copy throws (`ck_implicit_quiet/1`).
