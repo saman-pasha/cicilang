@@ -3092,7 +3092,7 @@ ccl_redef_fn_check(N, T, F, L) :-
     ;   ( ccl_redef_implicit_at(N, Pv), \+ ccl_redef_obj_compat(fn(base([], [int]), [], q(false, [noproto])), T) -> ccl_refuse_on(F, L, ['conflicting types for \'', N, '\''], Pv) ; true ), ccl_redef_see(ft, N, T) ).
 %% ... a declaration of a conflicting type is no redefinition, and the calls after it and in its own body are held to the first declaration's type (1.6.214; clang leaves a declaration that conflicts out of its scope): both
 %% errors were said, and each later call was held to the second's
-ccl_redef_conflicts(N, T0, L) :- ( ccl_lang(c), ccl_rc_on, \+ ccl_redef_seen(bl, N, h(_, _)) -> nb_getval('$ccl_conf_fns', Cs), nb_setval('$ccl_conf_fns', [N-L|Cs]), ccl_declare(N, T0) ; true ).   % (a block's own declaration was none of the file's)
+ccl_redef_conflicts(N, T0, L) :- ( ccl_lang(c), ccl_rc_on -> nb_getval('$ccl_conf_fns', Cs), nb_setval('$ccl_conf_fns', [N-L|Cs]), ccl_declare(N, T0) ; true ).
 ccl_fn_conflicted(N, L) :- nb_current('$ccl_conf_fns', Cs), Cs \== [], memberchk(N-L, Cs).
 ccl_redef_obj_compat(T00, T10) :- ccl_lang(c), ( X = T00 ; X = T10 ), ck_sub_term(Y, X), compound(Y), Y = typedef(N), atom(N), \+ catch(ccl_typedef_of(N, _), _, fail), !.   % a type's name that nothing declares has its own word (1.6.196)
 ccl_redef_obj_compat(T00, T10) :- ccl_redef_adjust(T00, T0), ccl_redef_adjust(T10, T), catch(ccl_type_canon(T0, K00), _, fail), catch(ccl_type_canon(T, K10), _, fail), !, ccl_canon_unown(K00, K01), ccl_canon_unown(K10, K1), ccl_canon_conv_off(K01, K0), ccl_canon_conv_off(K1, K),
