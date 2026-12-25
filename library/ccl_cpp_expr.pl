@@ -1732,6 +1732,7 @@ cpp_nx_throwing(Ctx, call(F0, As)) :- cpp_nx_fn_named(F0, F), cpp_nx_maybe_cond(
 %% member function type's, a pointer to data member never throws, a class its call operator's declarations
 cpp_nx_throwing(_, call(id('__builtin_invoke'), [F|_])) :- !, cpp_nx_invoke_throws(F).
 %% ... a callee in parentheses, `noexcept((g)())', an overload of a name of which another is noexcept, `noexcept(g(1))' beside `void g() noexcept', and a function declared by a typedef of its type (1.6.218): each was true
+cpp_nx_throwing(Ctx, call(member(X, M), As)) :- atom(M), nb_getval('$cpp_in_lib', no), cpp_nx_object_class(X, C), catch('$cpp_mt'(C, _, _, method(_, Qs, _, M, _, _, _)), _, fail), memberchk(noexcept(_), Qs), cpp_nx_callee_value(Ctx, call(member(X, M), As), V), !, V == false.   % ... a member template's by the instance that the call takes (1.6.221): `noexcept(l.m(1))' over `noexcept(sizeof(T) > 4)' was true
 cpp_nx_throwing(Ctx, call(paren_callee(F), As)) :- !, cpp_nx_throwing(Ctx, call(F, As)).
 cpp_nx_throwing(Ctx, call(id(F), As)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), ccl_nothrow(F), nb_current('$ccl_nothrows', Ks), cpp_bare_name(F, B), once(( member(k(B, _, _)-e(_, _, S0), Ks), \+ memberchk(S0, [none, false]) )), length(As, N), findall(Ps, ( '$cpp_fn'(F, _, Ps, _, _), length(Ps, N) ), Pss0), Pss0 \== [], ( Pss0 = [_, _|_], cpp_nx_instance_params(Ctx, call(id(F), As), Ps0) -> Pss = [Ps0] ; Pss = Pss0 ),
     \+ ( member(Ps1, Pss), findall(T, ( member(P, Ps1), cpp_param_type_of(P, T) ), Ts), member(k(B, Ts1+_, _)-e(_, _, S1), Ks), \+ memberchk(S1, [none, false]), Ts1 == Ts ), !.   % (by each declaration's own word, GNU's attribute and a noexcept of a condition too, and no member function's, 1.6.219: `__attribute__((nothrow)) int k(int)' was one that throws)
@@ -1855,6 +1856,7 @@ cpp_nx_note_src(_, _, _).
 %% constant condition (cpp_const_bool/2) -- true or false where it folds, true where it does not, as every condition was
 %% until 0.199 (trace `nx_cond_unknown'), and true where it asks itself again
 cpp_nx_cond_value(_, E, _, true) :- nb_current('$cpp_nx_evaluating', Ev), member(E0, Ev), E0 == E, !.
+cpp_nx_cond_value(Cx, E, _, true) :- cpp_nx_open(Cx, E), !.   % a member template's declaration's, whose parameters no binding gives: it is not settled, and nothing is made for it (1.6.221)
 cpp_nx_cond_value(Cx, E, Ps, V) :- ccl_global('$cpp_nx_evaluating', Ev, []), nb_setval('$cpp_nx_evaluating', [E|Ev]),
     (   catch(cpp_isolated(cpp_nx_in(Cx, cpp_in_frame(( ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = [] ),
                                                         ( catch(ccl_declare_params(Ps1), _, true) -> true ; true ),
@@ -1900,7 +1902,10 @@ cpp_fn_nothrow_def(none, N, N, _) :- nb_current('$cpp_in_lib', yes), ccl_lib_not
 cpp_nx_said_nothrow(_, Qs, _) :- memberchk(noexcept, Qs), !.
 cpp_nx_said_nothrow(C, Qs, Ps) :- nb_getval('$cpp_in_lib', no), !, cpp_qs_nothrow(C, Qs, Ps).
 cpp_nx_said_nothrow(C, Qs, Ps) :- memberchk(noexcept(E), Qs), cpp_nx_traits_only(E), cpp_nx_member_value(C, E, Ps, true).
-cpp_nx_lazy_holds(N) :- '$cpp_nx_lazy'(N, C, E, Ps), !, catch(cpp_isolated(cpp_nx_in(C, cpp_in_frame(( ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = [] ), ( catch(ccl_declare_params(Ps1), _, true) -> true ; true ), cpp_unevaluated(cpp_expr(C, E, E1)), cpp_ce_bool(E1, V) )))), _, fail), V == true.
+%% ... a member template's instance keeps the condition as the template writes it, whose names no binding gives here: it is not settled, and nothing is made for it (1.6.221).
+%% `std::invoke(std::ranges::less{}, a, b)' made `std::forward<_Tp>' with `_Tp' bound to nothing, and five programs over the ranges were refused
+cpp_nx_open(C, E) :- ck_sub_term(X, E), nonvar(X), X = typedef(N), atom(N), \+ catch(cpp_known_type_name(N), _, fail), \+ catch(ccl_typedef_of(N, _), _, fail), \+ ( C \== none, catch(cpp_class_typedef(C, N, _, _), _, fail) ), !.
+cpp_nx_lazy_holds(N) :- '$cpp_nx_lazy'(N, C, E, Ps), !, \+ cpp_nx_open(C, E), catch(cpp_isolated(cpp_nx_in(C, cpp_in_frame(( ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = [] ), ( catch(ccl_declare_params(Ps1), _, true) -> true ; true ), cpp_unevaluated(cpp_expr(C, E, E1)), cpp_ce_bool(E1, V) )))), _, fail), V == true.
 %% ... A LIBRARY FUNCTION'S CONDITION OF TYPE TRAITS ALONE IS EVALUATED (1.6.196): `noexcept(is_nothrow_move_constructible<_Tp>::value &&
 %% ...)' of std::swap asks no call, which a library's binding may not settle; one with a call in it stays an invoke
 cpp_nx_traits_only(E) :- var(E), !, fail.
