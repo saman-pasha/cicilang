@@ -5712,7 +5712,7 @@ ccl_basic_type(K) :- memberchk(K, [void, char, short, int, long, float, double, 
 %% scope, in a parameter list, in a struct, in a cast or sizeof -- everywhere
 %% but a block, where `a * b;' is arithmetic.
 ccl_typedef_name(Env, _, N) --> ccl_comma_here(S0), ccl_id(N0), { ccl_known_typedef(Env, N0), ( \+ ccl_local_variable(N0) -> true ; ccl_cls_type_inner(N0) ), ccl_typedef_ver(N0, N) }, !, { ccl_cdep_type(N0, S0) }.
-ccl_typedef_name(_, _, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_peek(id, M), { \+ ccl_gnu_word(M) }, !.   % name x
+ccl_typedef_name(Env, _, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_peek(id, M), { \+ ccl_gnu_word(M), \+ ccl_typedef_hid(Env, N) }, !.   % name x
 ccl_typedef_name(_, Sc, N) --> { memberchk(Sc, [file, param, member]) }, ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_peek(p, '*'), !.   % name * x
 %% in a C++ parameter list a lone name before `,' or `)' is an UNNAMED PARAMETER of that type -- nothing else can stand there --
 %% unless the name is a declared object, which is the vexing parse `T x(a, b);' reading its arguments (0.93): libc++ 18's
@@ -5723,21 +5723,24 @@ ccl_typedef_name(_, param, N) --> ccl_cpp, ccl_id(N), { \+ ccl_gnu_word(N), \+ c
 %% in a cast or sizeof, `(name *' is a type only when the star is the last
 %% thing before `)' -- or another star, a qualifier or `[' -- because `(x * y)'
 %% is a product, and so is `(x * y[0])'
-ccl_typedef_name(_, typename, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_stars_then_end, !.
+ccl_typedef_name(_, typename, N) --> ccl_id(N), { \+ ccl_gnu_word(N), \+ ccl_object_hid(N) }, ccl_stars_then_end, !.
 %% `(name)' followed by `{' is a compound literal of that type, and `(name)'
 %% followed by a name or a literal is a cast -- neither can be an expression
 %% in parentheses, so the name is a type from a header the reader has not seen
-ccl_typedef_name(_, typename, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_cast_ahead, !.
+ccl_typedef_name(_, typename, N) --> ccl_id(N), { \+ ccl_gnu_word(N), \+ ccl_object_hid(N) }, ccl_cast_ahead, !.
 %% `(name[' with an empty pair, or with the brackets closed and then `) {',
 %% is an array type in a compound literal: an index would need an expression
 ccl_typedef_name(_, typename, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_array_type_ahead, !.
 %% in a block, `name * name' followed by `=' `;' `,' `[' or an attribute is a
 %% declaration of a pointer -- `a * b = c' is no expression -- so the name is
 %% a type; `a * b;' alone stays a product, as a C compiler would read it too
-ccl_typedef_name(_, block, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_ptr_decl_ahead, !.
+ccl_typedef_name(Env, block, N) --> ccl_id(N), { \+ ccl_gnu_word(N), \+ ccl_typedef_hid(Env, N) }, ccl_ptr_decl_ahead, !.
 %% ... and in C++ `name & name =' and `name && name =' are a reference's declaration -- `a & b = c' assigns to no lvalue -- where
 %% the name is no object (1.6.63, reader 225): `U &r = a;' over a `U' that nothing declares was the expression `(U & r) = a'
 ccl_typedef_name(_, block, N) --> ccl_cpp, ccl_id(N), { \+ ccl_gnu_word(N), \+ ccl_local_variable(N), \+ ccl_declared(N, _) }, ccl_ref_decl_ahead, !.
+%% ... in C a typedef's name that a block's object hides is that object, `int T = 3; T x;' (1.6.214; C17 6.2.1/4): the name after it made it a type still
+ccl_typedef_hid(Env, N) :- ccl_known_typedef(Env, N), ccl_object_hid(N).
+ccl_object_hid(N) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), ccl_local_variable(N), \+ ccl_cls_type_inner(N).
 %% C'S TAG WITH NO `struct' BEFORE IT, `item v;' over `struct item { ... };', C++'s habit (1.6.214; C17 6.2.3/1; Sema::ClassifyName's isTagName): `must use 'struct' tag to refer to type 'item'', and the declaration goes on
 %% with that type; it was an undeclared name's, and so was each later use of what it declared
 ccl_tagless(Sc, Env, N, T, S, S) :- ( ccl_lang(c), Sc \== typename, nb_current('$ccl_tag_kinds', Es), Es \== [], atom(N), member(t(_, N, K, _, _), Es), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_known_typedef(Env, N), S = [tok(_, _, L)|_]

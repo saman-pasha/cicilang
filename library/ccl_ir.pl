@@ -2982,7 +2982,7 @@ ir_ptr_site_check(Site, E, ET, T) :-
 %% ... an error that clang makes of a warning's group leaves the expression whole (1.6.196; -Wint-conversion, -Wincompatible-pointer-types): in the build that goes on
 %% the value is converted as a cast converts it, and what stands around it has its words, `strlen(5);' the unused result's, `{ "a", 2, 3 }' the excess item's
 ir_fail_on(What, E) :-
-    (   ccl_lang(c), ( nb_current('$ir_rec', yes) -> true ; ir_soft(What) ) -> nb_setval('$ir_fail_note', none), ir_where(W),
+    (   ccl_lang(c), nb_current('$ir_rec', yes) -> nb_setval('$ir_fail_note', none), ir_where(W),
         ( nb_current('$ir_to', to(L)), catch(ir_rc_text(assign('=', L, E), What, What0), _, fail) -> What1 = What0 ; What1 = What ), ir_rc_note(error(not_lowered(What1), W)),
         ( nb_current('$ir_abs_of', As), select(F-A, As, As1), A == E, ir_rc_abs_word(F, E, What, M) -> nb_setval('$ir_abs_of', As1), ir_warn(tokw(M, ' [-Wabsolute-value]')) ; true )
     ;   ir_fail(What) ).
@@ -9867,7 +9867,7 @@ ir_stmt_(for(L, Init, C, Step, S)) :- !, ir_line(L), ir_pos(P),
     ir_block(LB), ir_loop_push(LE, LS), ir_dead_when(C, zero, ir_stmt(S)), ir_loop_pop, ( Step \== none, SM2 > SM0, catch(ir_ends(S), _, fail), \+ ir_continues(S) -> ir_unseq_unsay(SM0, SM2) ; true ),
     ( Step == none, nb_current('$ir_xcols', on), \+ ccl_lang(cpp) -> ir_pos_set(P) ; true ), ir_block(LS), ir_pos_set(P), ( Step == none -> true ; ir_warn_mark(SM1), ir_vol_disc(Step), ir_effect(Step), ir_warn_move(SM0, SM1) ), ir_end(['br label %', LC]),   % no step: the body's end at the loop's place, as clang's (-g, 0.242)
     ir_wx(wx_loop(L, C, Step, S)), ir_wx(wx_for(Init, L, [expr(L, C), expr(L, Step), S])), ir_block(LE), ir_run_defers(1), ir_env_pop.
-ir_stmt_(return(L)) :- ccl_lang(c), nb_getval('$ir_ret', RT), \+ catch(ccl_resolve_type(RT, base(_, [void])), _, fail), nb_getval('$ir_fn', F), atom(F), !, ir_line(L), ( ir_soft(ret_novalue(F)) -> ir_where(W), ir_rc_note(error(not_lowered(ret_novalue(F)), W)), ir_run_defers(all), ir_end(['unreachable']) ; ir_fail(ret_novalue(F)) ).   % A RETURN WITH NO VALUE IN A FUNCTION THAT HAS ONE (1.6.76; C17 6.8.6.4/1): `return;' in `int f(void)' was LLVM's `value doesn't match function result type'
+ir_stmt_(return(L)) :- ccl_lang(c), nb_getval('$ir_ret', RT), \+ catch(ccl_resolve_type(RT, base(_, [void])), _, fail), nb_getval('$ir_fn', F), atom(F), !, ir_line(L), ( ir_soft(ret_novalue(F)) -> ir_where(W), ir_rc_note(error(not_lowered(ret_novalue(F)), W)), ir_run_defers(all), ir_end_zero ; ir_fail(ret_novalue(F)) ).   % A RETURN WITH NO VALUE IN A FUNCTION THAT HAS ONE (1.6.76; C17 6.8.6.4/1): `return;' in `int f(void)' was LLVM's `value doesn't match function result type'
 ir_stmt_(return(L)) :- !, ir_line(L), ir_run_defers(all), ir_end(['ret void']).
 ir_stmt_(return(L, bool(_))) :- nb_getval('$ir_fn', main), ir_line(L), ir_warn(say('bool literal returned from ''main''', ' [-Wmain]', [])), fail.   % (1.6.214, C23's and C++'s)
 ir_stmt_(return(L, E0)) :- nb_current('$ccl_ovl', [_|_]), nb_getval('$ir_ret', RT), catch(ccl_ovl_target(E0, RT, E), _, fail), E \== E0, !, ir_stmt_(return(L, E)).
@@ -12462,6 +12462,9 @@ ir_musttail(L, E0, AL, Sp) :- ir_musttail_strip(E0, E),
         nb_setval('$ir_musttail', yes), nb_getval('$ir_ret', RT0), ( ( RT0 = ref(_, _) ; RT0 = rref(_, _) ) -> ir_ref_to(E, RT0, V), T = RT0 ; ir_expr(E, V, T) ), nb_setval('$ir_musttail', no), nb_setval('$ir_sret_into', none), ( ir_terminated(yes) -> true ; ir_musttail_ret(L, E0, V, T) ) ).
 ir_musttail_strip(paren(E0), E) :- !, ir_musttail_strip(E0, E).
 ir_musttail_strip(E, E).
+%% ... a return with no value of a function that has one, under a flag that builds it (1.6.214): the path ends there, its value none that a caller may read
+ir_end_zero :- nb_getval('$ir_ret', RT), nb_getval('$ir_ret_abi', A), ( A == scalar -> ir_scalar_abi_ll(RT, RL) ; A = direct(Pcs) -> ir_pieces_type(Pcs, RL) ; RL = void ),
+    ( RL == void -> ir_end(['ret void']) ; ir_zero(RL, Z), ir_end(['ret ', RL, ' ', Z]) ).
 %% ... a builtin's call is no function's: its value is returned as any other
 ir_musttail_ret(_, _, V, T) :- nb_getval('$ir_ret', RT), ( V == none -> ir_run_defers(all), ir_end(['ret void']) ; ir_convert(V, T, RT, V1), ir_type(RT, LL), ir_scalar_abi_ll(RT, AL), ir_to_abi(LL, AL, V1, V2), ir_run_defers(all), ir_end(['ret ', AL, ' ', V2]) ).
 ir_musttail_misfit(id(N), D, Nt) :- ccl_lang(c), atom(N), \+ sub_atom(N, 0, _, _, '__builtin_'), catch(ccl_declared(N, T0), _, fail), catch(ccl_resolve_type(T0, fn(R, Ps, _)), _, fail), nb_current('$ir_fsig', c(Ret, _, Qs, _)), ck_display_name(N, D), ir_musttail_line(N, NL),

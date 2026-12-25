@@ -140,6 +140,16 @@ implint|w|implint1.c|
 implint|w|implint2.c|
 implint|w|implint3.c|
 implint|w|implint4.c|
+implint|w|implint5.c|
+cxbelow|w|cxbelow1.c|
+hidtype|w|hidtype1.c|
+hidtype|w|hidtype2.c|
+hidtype|r|hidtype3.c|
+hidtype|r|hidtype4.c|
+hidtype|w|hidtype5.c|
+hidtype|r|hidtype6.c|
+condecl|w|condecl1.c|
+condecl|w|condecl2.cpp|
 newlines|w|newlines1.cpp|
 newnarrow|w|newnarrow1.cpp|
 newnarrow|r|newnarrow2.cpp|-lc++abi

@@ -533,7 +533,7 @@ ccl_rc_semi_mark(_, _, Ws, Ws).
 %% `use of undeclared identifier 'zq'' and then `expected expression'. The second was not said, the statement left out with its names, and the first came after. pre(Ns), the names before the stop
 ccl_rc_named_stop(M) :- memberchk(M, ['expected identifier', 'expected unqualified-id', 'expected expression', 'expected \')\'', 'expected \']\'', 'expected \':\'']).
 ccl_rc_pre_mark(M, Ts0, Ws0, Ws) :- ccl_rc_named_stop(M), nb_getval('$dr_syn_left', K), ccl_rc_to_fault(K, Ts0, Pre), last(Pre, tok(_, _, L)), findall(X, member(tok(id, X, L), Pre), [X1|Xs]), !, append(Ws0, [pre([X1|Xs])], Ws).   % (the names of its line)
-ccl_rc_pre_mark(M, _, Ws0, Ws) :- ( M == 'a type specifier is required for all declarations' ; sub_atom(M, 0, _, _, 'type specifier missing') ), nb_getval('$dr_syn_left', K), integer(K), !, append(Ws0, [tokat(K)], Ws).   % two of one line are two errors
+ccl_rc_pre_mark(M, _, Ws0, Ws) :- ( M == 'a type specifier is required for all declarations' ; member(Wh, ['type specifier missing', 'unknown type name']), sub_atom(M, 0, _, _, Wh) ), nb_getval('$dr_syn_left', K), integer(K), !, append(Ws0, [tokat(K)], Ws).   % two of one line are two errors
 ccl_rc_pre_mark(_, _, Ws, Ws).
 %% ... the tokens up to the stop: its first one with them, an operator, but no `;'
 ccl_rc_to_fault(K, Ts0, Pre) :- integer(K), length(Ts0, N), P0 is N - K, P0 >= 0, length(Pre0, P0), append(Pre0, [T|_], Ts0), ( T = tok(p, ';', _) -> Pre = Pre0 ; append(Pre0, [T], Pre) ), Pre \== [].
@@ -717,6 +717,7 @@ ccl_rc_at(M, [V, tok(p, C, L)|R], Pre, Ts) :- ( M == 'expected \')\'' -> memberc
 ccl_rc_at(M, [_|R], [], R) :- M == 'expected external declaration', !, nb_setval('$ccl_rc_again', out).
 ccl_rc_at(M, [T|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'while loop outside of a function']), memberchk(Pre, [[], [tok(p, '*', _)]]), dr_syn_no_decl(T, R, _, _), !, ccl_rc_decl_skip([T|R], Ts), nb_setval('$ccl_rc_again', out).
 ccl_rc_at(M, [tok(kw, case, L), T|R], Pre, Ts) :- M == 'expected expression', T = tok(p, '}', L1), !, ccl_rc_also(L, 'expected \':\' after \'case\''), ccl_rc_also(L1, 'expected statement'), append(Pre, [T|R], Ts), ccl_rc_past_at([T|R]).   % `case }', which clang says three times (1.6.214)
+ccl_rc_at(M, [tok(kw, _, L)|R], Pre, Ts) :- M == 'expected expression', \+ ccl_lang(cpp), append(_, [tok(kw, W, _), tok(p, '(', _)], Pre), memberchk(W, [if, while, switch]), ccl_rc_to_paren(R, 0, R1), !, append(Pre, [tok(int, 1, L)|R1], Ts), ccl_rc_past_at(R1).   % C's condition that a declaration begins (1.6.214): the body is read, its name undeclared there
 ccl_rc_at(M, [V|R], Pre, Ts) :- memberchk(M, ['expected expression', 'expected identifier', 'expected identifier or \'{\'']), R = [T|_], \+ T = tok(p, _, _), ( V = tok(p, X, _), memberchk(X, [';', '{', '}']) -> append(Pre, [V], Pre1), St = [] ; ccl_rc_stmt_start(Pre, Pre1, St) ), !, ccl_rc_to_semi(R, R1),
     ( append(D, [tok(p, '=', _)|After], St), \+ memberchk(tok(p, '=', _), After), \+ memberchk(tok(p, ',', _), After), ccl_rc_declares(D) -> append(Pre1, D, P2) ; P2 = Pre1 ), append(P2, R1, Ts), ccl_rc_past_at(R1).   % a word where an expression is wanted: its statement is left out (1.6.214)
 ccl_rc_at(M, [tok(p, ';', L), tok(p, ')', L1)|R], Pre, Ts) :- M == 'expected expression', last(Pre, tok(p, ';', _)), !, nb_getval('$ccl_file', F), ccl_soft(error(refusal('unexpected \';\' before \')\'', here(F, L)), _)), append(Pre, [tok(p, ')', L1)|R], Ts), ccl_rc_past_at(R).
@@ -761,6 +762,7 @@ ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_
 ccl_rc_at(M, [T|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'brackets are not allowed'), dr_syn_past_bounds(R, [N|R1]), append(Bs, [N|R1], R), !, append(Bs, R1, R2), append(Pre, [T, N|R2], Ts), ccl_rc_past_at(R1).
 ccl_rc_at(M, [_, T|R], Pre, Ts) :- \+ ccl_lang(cpp), sub_atom(M, 0, _, _, 'expected member name'), !, T = tok(_, _, L), ccl_rc_also(L, 'expected \';\' at end of declaration list'), ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_past_semi(R, R1), append(Pre1, R1, Ts), ccl_rc_past_at(R1).
 ccl_rc_at(M, [T|R], Pre, Ts) :- ccl_lang(cpp), sub_atom(M, 0, _, _, 'expected member name'), !, ( R = [tok(p, '}', _)|_] -> ccl_rc_stmt_start(Pre, Pre1, _), append(Pre1, R, Ts), ccl_rc_past_at(R) ; ccl_rc_past_semi([T|R], R1), append(Pre, R1, Ts), ccl_rc_past_at(R1) ).
+ccl_rc_at(M, [tok(id, _, L), tok(id, N, L1)|R], Pre, Ts) :- \+ ccl_lang(cpp), sub_atom(M, 0, _, _, 'unknown type name'), !, append(Pre, [tok(kw, int, L), tok(id, N, L1)|R], Ts), ccl_rc_past_at(R).   % ... C's before the declarator's name is an int's (1.6.214)
 ccl_rc_at(M, [tok(id, _, _), tok(id, N, L)|R], Pre, Ts) :- ccl_lang(cpp), sub_atom(M, 0, _, _, 'unknown type name'), reverse(Pre, Rs), ccl_rc_innermost(Rs, 0, [tok(p, '{', _)|_]), !, ccl_rc_names([tok(id, N, L)]),
     ( R = [tok(p, '=', _)|_] -> R1 = [tok(kw, auto, L), tok(id, N, L)|R] ; ccl_rc_past_semi(R, R1) ), append(Pre, R1, Ts), ccl_rc_past_at(R).   % `itn y = 0;' in a block before a later stop (1.6.214)
 ccl_rc_at(M, [tok(id, _, _), tok(id, _, _)|R], Pre, Ts) :- ccl_lang(cpp), sub_atom(M, 0, _, _, 'unknown type name'), last(Pre, tok(p, X, L)), memberchk(X, ['(', ';']), !, ( X == '(', ccl_rc_to_paren(R, 0, R1) -> true ; ccl_rc_to_semi(R, R1) ), append(Pre, [tok(int, 1, L)|R1], Ts), ccl_rc_past_at(R1).
@@ -902,8 +904,8 @@ dr_error_note(F0, E, N) :- E = error(_, W), dr_where_file(F0, W, F), nb_setval('
 %% ... a definition before it that a macro of the file writes, `FN(a)' over `#define FN(name) int name(void) { ... }', is looked for in the tokens with the macros in place (1.6.214):
 %% the note was not said
 dr_en_macros(E, N, F) :- atom(F), dr_en_line(E, L0), integer(L0), catch(dr_xtok_file(F, _, _), _, fail), nb_setval('$dr_en_x', F), ( catch(dr_en(E, N, F), _, fail) -> true ; true ), nb_setval('$dr_en_x', none).
-dr_en(E, param(C, DL, I, PN), F) :- !, dr_en_line(E, L), dr_warn_note(noted(none, param(C, DL, I, PN)), F, L).
-dr_en(E, lib(C, I), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, C, DL), _, fail), !, dr_en_line(E, L), dr_warn_note(noted(none, param_in(P, C, DL, I)), F, L).
+dr_en(E, param(C, DL, I, PN), F) :- !, nb_setval('$dr_en_noted', yes), dr_en_line(E, L), dr_warn_note(noted(none, param(C, DL, I, PN)), F, L).
+dr_en(E, lib(C, I), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, C, DL), _, fail), !, nb_setval('$dr_en_noted', yes), dr_en_line(E, L), dr_warn_note(noted(none, param_in(P, C, DL, I)), F, L).
 dr_en(E, callee(N, block), F) :- !, dr_en_line(E, L), dr_en_any(F, N, L, L0), dr_note_line(F, L0, ['''', N, ''' declared here']).
 dr_en(_, callee(N, DL), F) :- !, \+ dr_lib_fn(N, _, _), ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> PF = P ; PF = F ), ( catch(dr_name_line(PF, DL, N, L1), _, fail) -> true ; L1 = DL ), dr_note_line(PF, L1, ['''', N, ''' declared here']).
 dr_en(_, cands(N, L, CN, Ws), F) :- !, dr_en_cands(F, N, L, CN, Ls), forall(( member(c(I, T), Ws), nth1(I, Ls, L0) ), ( dr_en_cand(T, Tx), dr_note_line(F, L0, Tx) )).
