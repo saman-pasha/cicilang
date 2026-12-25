@@ -63,6 +63,7 @@ cpp_dominating(C, M, D) :- nb_getval('$cpp_in_lib', no), \+ \+ '$cpp_vbase'(_), 
     findall(X, ( cpp_conv_base(C, X), cpp_declares_name(X, M) ), Xs0), sort(Xs0, Xs), Xs = [_, _|_], member(D, Xs), \+ ( member(E, Xs), E \== D, \+ cpp_derives(D, E) ), member(F, Xs), F \== D, memberchk(F, Vs), !.
 cpp_declares_name(C, M) :- cpp_class_method(C, M, _, _, _, _), !.
 cpp_declares_name(C, M) :- catch('$cpp_mt'(C, M, _, _), _, fail), !.
+cpp_declares_name(C, M) :- atom(M), '$cpp_ctype'(C, M, _), !.
 cpp_declares_name(C, M) :- atom(M), cpp_class_l(C, cls(_, Data, Ss, _, _)), ( memberchk(member(_, M, _), Data) ; memberchk(M-_, Ss) ), !.
 cpp_declares_name(C, M) :- atom(M), cpp_class(C, cls(_, _, Ms, _, _, _)), member(X, Ms), nonvar(X), X = nested(base(_, [E])), nonvar(E), E =.. [K, _, Es], memberchk(K, [enum]), is_list(Es), memberchk(enumerator(M, _), Es), !.
 %% A MEMBER TEMPLATE THAT TAKES THE ARGUMENTS WINS OVER THE PLAIN MEMBERS THAT CONVERT ONE (1.6.196; [over.match.best]/2.1, /2.4), as a free function's does (cpp_call/4): `s.m('x')' of `template <class T>

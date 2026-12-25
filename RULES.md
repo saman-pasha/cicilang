@@ -14049,8 +14049,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_dominating/3`): over `struct Bot : Mid, Oth` of one virtual `Base`, whose `cost`, `pl` and `v` Oth declares
   again, `b.cost()`, `b.pl()` and `b.v` took the Base's, found down the first base, with no word, in every version:
   wrong output. The class whose declaration hides every other one's is looked in, for a member function, a template, an
-  operator, a data member and a static one. An enumerator of the two and `&Bot::f` of a virtual function that the later
-  base overrides stay as they were. `hidebase1.cpp`, `hidebase2.cpp`. (1.6.214)
+  operator, a data member and a static one; for an enumerator, a static constant and a type (`cpp_static_const/3`,
+  `cpp_class_typedef/4`), where `Bot::K` and `sizeof(Bot::T)` were the Base's; and for `&Bot::f` and `&Bot::d`
+  (`cpp_method_base/3`, `cpp_data_base/3`). `hidebase1.cpp` to `hidebase4.cpp`. (1.6.214)
 - THE NAMED RETURN VALUE ASKS THE TYPE OF THE RETURNED LOCAL ALONE, BY THE BLOCK'S OWN ALIASES (1.6.214;
   [class.copy.elision]/1; `cpp_nrvo_stmts/3`, `cpp_nrvo_type/2`): `using P = std::pair<double, int>;
   std::priority_queue<P, std::vector<P>, std::greater<P>> q;` in a function that returns a `std::vector<double>` was
@@ -19345,6 +19346,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   lvalue no `&&` member and an rvalue no `&` member -- from C++20 one whose qualifiers are exactly `const` (P0704) --
   else `non_const_member_on_const(pointer_to_member, C)` or `ref_qualified_member(pointer_to_member, C, Q)`, which a
   detection reads: `is_invocable_v<int (A::*)(int), const A &, int>` held. `memfnq.cpp`, `memfnq20.cpp`. (0.181)
+- A POINTER TO A BASE'S DATA MEMBER IS OF THE BASE, AND EVERY CONVERSION KEEPS ITS OFFSET (1.6.214; [expr.unary.op]/3,
+  [conv.mem]/2, [expr.static.cast]/12): `&C::b` of a second base B's `b` was `not lowered yet: phase(desugaring)`, and
+  of the first base's a pointer to C's member, which a template deduced; it is `int B::*` (`cpp_data_base/3`). A
+  constant converted to another class's grows or shrinks by the base's offset, through its casts (`ir_memptr_chain/5` in
+  `ir_gconst/3`): `int (C::*g)() = &C::f;` at file scope over a second base's f ran it on the first base's bytes, with
+  no word, and a file's `int (C::*p)() = 0;` was IR that LLVM refuses. A `static_cast` down to the base's takes the
+  offset away, `static_cast<int (B::*)()>(pc)`, and one of a member function's to a derived class's adds it
+  (`ir_memptr_off/3`): both kept it, wrong output; a `reinterpret_cast` keeps the bits. The constants of x86-64 and
+  aarch64 are clang++'s. Not done: a null member function's adjustment, which clang++ moves (`{ 0, 4 }`) and no
+  comparison reads. `memaddr1.cpp` to `memaddr4.cpp`. (1.6.214)
 - A NULL POINTER TO A DATA MEMBER IS -1, on both machines (0.161; the Itanium ABI's and ARM's: offset 0 is the first
   member's): a null pointer constant converted to one (`ir_convert/6`; the desugaring's own offsets are `long` literals,
   never a null constant's `int`), a global's constant (`ir_gconst`), and the zero-initialization of every type that
