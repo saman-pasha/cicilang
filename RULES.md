@@ -16411,6 +16411,27 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   is said, a template's where it is written), `new auto` one value (`ccl_new_auto/4`), and `auto(x)` is C++23's: before it
   `'auto' not allowed here`. `static constexpr auto k = { 1, 2 };` in a class is its initializer_list (`cpp_static_auto/4`),
   which was `not lowered yet`. Fixtures `autolist1.cpp` to `autolist7.cpp`. (1.6.214)
+- AN ENUMERATOR THAT THE WRITTEN TYPE OF ITS ENUMERATION DOES NOT HOLD ([dcl.enum]/5, C23 6.7.3.3/5; 1.6.214; `ccl_enum_fit/3`) is
+  refused where it is read: a value past the type's bounds, `enum F : int { a = 1ll << 40 };`, is clang++'s `enumerator value
+  evaluates to 1099511627776, which cannot be narrowed to type 'int' [-Wc++11-narrowing]` -- with the conversion's warning before it
+  where the type's bits hold the value as another -- and C's `enumerator value is not representable in the underlying type 'int'`
+  (C takes a negative value that the bits of an unsigned type hold); the one that follows the type's largest is `enumerator value
+  256 is not representable ...` in both; each built, with no word. The next value follows the one that the type wraps. A floating
+  value, a scoped enumeration's and a null pointer convert to no such type (`ccl_enum_conv/2`), and in C one that is no constant in
+  an enumeration of a written type has its words (`dr_syn_enum_body/2`: the item was `could not read this item`). With no written
+  type, the value after the largest integer and a negative one beside one past it are clang's `-Wenum-too-large`, on by default.
+  Fixtures `enumfix1.cpp` to `enumfix5.c` in `test/c/group196/D`. (1.6.214)
+- THE HEAD OF A TEMPLATE ([temp.param]/12, /14, [temp.spec.partial.general]/9, [temp.mem]/3; 1.6.214; `ccl_cr_head/6`, in the walk of the
+  names declared twice): of a class template, an alias and a variable template a parameter with no default after one that has it, as
+  the declarations before it merged them, and a pack that is not the last; a default given again; one in a partial specialization; a
+  redeclaration of another count of parameters; a virtual member template and a destructor's -- each built, with no word. A function
+  template's pack may stand anywhere, and its later parameters need no default. A specialization of a class or a variable template
+  that nothing declares is refused where the desugaring meets it (`cpp_item_fault/4`), `explicit specialization of undeclared template
+  struct 'F1'`. Fixtures `thead1.cpp` to `thead3.cpp`. (1.6.214)
+- A CLASS'S OR A VARIABLE TEMPLATE'S SPECIALIZATION BY ITS NAMESPACE'S NAME IS THAT NAMESPACE'S (1.6.214; `cpp_qual_item/4`,
+  `'$cpp_qual_twice'`): `template <> struct n::A<char> { ... };` beside a template `A` of the file's own specialized the file's, with no
+  word, in every version. Where a name is a template of two namespaces, the item is moved into its own, as a function's
+  definition is. Fixtures `nsspec1.cpp`, `nsspec2.cpp`. (1.6.214)
 - A RANGE-FOR'S BRACED LIST IS AN initializer_list ([stmt.ranged]/1; 1.6.214; `cpp_range_list_fault/2`): with no
   <initializer_list> declared, over items of two types and over none, it is refused in clang++'s words, and its items are const,
   so that `for (auto &x : { 1, 2 }) x = 3;` and a call of the overload that is not const are wrong as clang++ has them; each

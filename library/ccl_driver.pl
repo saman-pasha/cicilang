@@ -2494,7 +2494,9 @@ dr_syn_depth(_, D, D).
 dr_syn_enum_fault(Ts, N, L) :- append(Pre, [tok(kw, enum, _)|R0], Ts), \+ ( member(tok(p, P, _), Pre), memberchk(P, [';', '{', '}']) ), !,
     dr_syn_enum_body(R0, B), dr_syn_enumerators(B, 0, [], L), integer(L), ( integer(N) -> L =< N ; true ).
 dr_syn_enum_body([tok(p, '{', _)|B], B) :- !.
-dr_syn_enum_body([tok(id, _, _), tok(p, '{', _)|B], B).
+dr_syn_enum_body([tok(id, _, _), tok(p, '{', _)|B], B) :- !.
+dr_syn_enum_body([tok(id, _, _), tok(p, ':', L)|R], B) :- !, dr_syn_enum_body([tok(p, ':', L)|R], B).
+dr_syn_enum_body([tok(p, ':', _)|R], B) :- append(T, [tok(p, '{', _)|B], R), \+ ( member(tok(p, P, _), T), memberchk(P, [';', '{', '}']) ), !.   % one of a written type (1.6.214)
 dr_syn_enumerators([tok(id, E, _), tok(p, '=', _)|R], Nx0, So, L) :- !, dr_syn_enum_value(R, 0, [], V, Rest), V \== [],
     catch(phrase(ccl_cond_expr(X), V), _, fail), !,
     (   catch(once(ccl_const_eval_in(X, So, Val)), _, fail) -> ccl_w_add(Val, 1, Nx), Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, Nx, [E-Val|So], L)
