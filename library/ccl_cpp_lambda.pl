@@ -72,7 +72,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
     ;   Ret0 \== none, TPs \== [] -> Ret = base([], [auto]), Trail = [trailing(Ret0)]   % A GENERIC LAMBDA'S WRITTEN RESULT names its own parameters (0.201): its call operator template's trailing type, made at the instance with its bindings (cpp_trailing_rets) and part of its signature -- `[](auto x) -> decltype(x + 1)' was resolved over the invented `$A1', `decltype_unknown', and libc++ 18's parallel algorithms dispatch through `[](auto &&... __args) -> decltype(std::__pstl_sort<_Policy>(...))'
     ;   Ret0 \== none -> cpp_lambda_written_ret(Ret0, RetPs, Ret)
     ;   TPs \== [] -> Ret = base([], [auto])
-    ;   cpp_with_fsig(OpSig, cpp_lambda_ret(Ctx, RetPs, Body, Ret)) ),   % IN THE ENCLOSING CONTEXT: a member named in the body is a call or an access of this, which has a type
+    ;   assertz('$cpp_lam_deduced'(Name)), cpp_with_fsig(OpSig, cpp_lambda_ret(Ctx, RetPs, Body, Ret)) ),   % IN THE ENCLOSING CONTEXT: a member named in the body is a call or an access of this, which has a type
     assertz('$cpp_closure_made'(Name, Ctx)), ( Ret0 == none, TPs == [] -> assertz('$cpp_lam_auto'(Name)) ; true ),
     ( nb_getval('$cpp_in_lib', yes) -> assertz('$cpp_lib_closure'(Name)) ; true ),   % A CLOSURE MADE IN A LIBRARY'S WALK IS THE LIBRARY'S CLASS (0.201, cpp_lib_class/1)
     ( cpp_lambda_scope(Ctx, Enc) -> asserta('$cpp_encl'(Name, Enc)) ; true ),   % A CLOSURE IS ENCLOSED BY THE CLASS IT IS MADE IN, as a nested class is: its types, statics and enumerators are in scope in the body, this captured or not -- a default argument filled inside a string's lambda, `__reset_internal_buffer(__rep __new_rep = __short())', named the nested __short and found nothing
@@ -91,7 +91,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
         Conv = [method(0, [const], FPT, operator(conv(FPT)), [], false, block([return(0, addr(id(Invoker)))]))]
     ;   Conv = [] ),
     append(Ms0, [Op|Conv], Ms),
-    cpp_note_encl_consts(Name), cpp_isolated(( cpp_register_class(0, Name, [], Ms), cpp_item(declare(0, base([], [class(struct, Name, [], Ms)])), Its) )),
+    cpp_note_encl_consts(Name), cpp_isolated(( cpp_register_class(0, Name, [], Ms), cpp_rc_inst(closure, cpp_item(declare(0, base([], [class(struct, Name, [], Ms)])), Its)) )),
     cpp_add_instance_items(Its),
     ( Conv \== [] -> cpp_closure_invoker(Name, Invoker, Ret, Ps, Its) ; true ),
     cpp_closure_value(T, Name, Ms0, Items, E).
@@ -99,9 +99,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
 %% `unknown type name 'none''
 cpp_lambda_caps_check(Ctx, Caps) :- ( nb_getval('$cpp_in_lib', no), cpp_caps_fault(Ctx, Caps, W) -> cpp_refuse_prog(W) ; true ).
 cpp_caps_fault(Ctx, Caps, this_no_capture) :- ( memberchk(cap(this), Caps) ; memberchk(cap(star_this), Caps) ), \+ ( atom(Ctx), Ctx \== none ), !.
-cpp_caps_fault(_, Caps, this_twice) :- findall(x, ( member(C, Caps), ( C == cap(this) ; C == cap(star_this) ) ), [_, _|_]), !.
 cpp_caps_fault(_, Caps, capture_by(D)) :- ( memberchk(cap(default, '='), Caps) -> D = '=', K = val ; memberchk(cap(default, _), Caps), D = '&', K = ref ), member(cap(K1, N), Caps), K1 == K, atom(N), !.
-cpp_caps_fault(_, Caps, capture_twice(N)) :- findall(N1, ( member(C, Caps), ( C = cap(K, N1), memberchk(K, [val, ref]) ; C = cap(_, N1, _) ), atom(N1) ), Ns), append(_, [N|Ns1], Ns), memberchk(N, Ns1), !.
 %% ... a closure whose lambda has a capture-default, which converts to no pointer to a function whatever it captures ([expr.prim.lambda.closure]/8; 1.6.214): `int (*p)(int) =
 %% [&](int x) { return x; };' was taken
 cpp_closure_default(C) :- '$cpp_lambda_cls'(k(_, Caps, _, _, _, _, _), C, _, _, _), !, memberchk(cap(default, _), Caps).
@@ -322,7 +320,10 @@ cpp_self_type(T, _, T).
 %% `const' stays, where a capture by copy decays. Decayed, libc++ 22's `emplace_back' lambda captured its `const char (&)[6]'
 %% argument as a reference to a `const char *', which no address of an array binds: the member was bound to a temporary holding the
 %% address (ir_init_sub/4), and the string was made from the temporary's bytes
-cpp_captures(Ctx, Caps, Ps, Body, Captures) :-
+cpp_captures(Ctx, Caps, Ps, Body, Captures) :- cpp_captures_(Ctx, Caps, Ps, Body, Captures), findall(N-R, ( member(N-ref(_), Captures), ( catch(ccl_declared(N, T), _, fail), ( T = ref(_, _) ; T = rref(_, _) ) -> R = yes ; R = no ) ), Rs), ( nb_current('$cpp_cap_refs', Rs0), is_list(Rs0) -> true ; Rs0 = [] ), ( Rs == [] -> true ; append(Rs, Rs0, Rs1), nb_setval('$cpp_cap_refs', Rs1) ).
+%% ... a captured reference, whose type a word names with its `&' (1.6.214)
+cpp_capture_was_ref(N) :- nb_current('$cpp_cap_refs', Rs), is_list(Rs), memberchk(N-R, Rs), R == yes.
+cpp_captures_(Ctx, Caps, Ps, Body, Captures) :-
     findall(N-How, ( member(cap(K, N), Caps), ( K == val ; K == ref ), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(K, CT, How) ), Explicit0),
     findall(N-How, ( member(cap(K, N, E), Caps), once(cpp_init_capture(Ctx, K, E, How)) ), Inits),   % once: the walk of a call leaves a second answer, and `[s = mk(7)]' was two members, made by two calls (1.6.196)
     append(Explicit0, Inits, Explicit),
@@ -637,7 +638,7 @@ cpp_bound_list([A|As], Ns) :- cpp_bound(A, N1), cpp_bound_list(As, N2), append(N
 %% with no parameter in scope the decltype was untyped, the lambda's result unknown, and the member `not constructed'
 cpp_lambda_written_ret(Ret0, Ps, Ret) :- cpp_in_frame(( ccl_declare_params(Ps), cpp_type(Ret0, Ret) )).
 cpp_lambda_ret(Ps, Body, Ret) :- cpp_lambda_ret(none, Ps, Body, Ret).
-cpp_lambda_auto_ret(Ctx, base(Q, [auto]), Ps, Body, Ret) :- memberchk(decltype_auto, Q), !, cpp_decltype_auto_ret(Ctx, Ps, Body, Ret0), ( Ret0 == none -> cpp_refuse(0, lambda_result_type) ; Ret = Ret0 ).
+cpp_lambda_auto_ret(Ctx, base(Q, [auto]), Ps, Body, Ret) :- memberchk(decltype_auto, Q), !, cpp_decltype_auto_ret(Ctx, Ps, Body, Ret0), ( Ret0 == none -> cpp_rc_no_result(none, Ps, Body, Ret) ; Ret = Ret0 ).
 cpp_lambda_auto_ret(Ctx, base(_, [auto]), Ps, Body, Ret) :- !, cpp_lambda_ret(Ctx, Ps, Body, Ret).
 cpp_lambda_auto_ret(Ctx, Ret0, Ps, Body, Ret) :- Ret0 =.. [K, Q, base(QA, [auto])], cpp_lambda_ret_mode(Ctx, Ps, Body, keep, T0, Lv), ccl_unref(T0, T1), cpp_merge_quals(QA, T1, T), cpp_ref_auto_result(K, Q, T, Lv, Ret).
 %% A `decltype(auto)' RESULT IS THE FIRST RETURN'S decltype ([dcl.type.auto.deduct]/5; 0.132), the return desugared in the
@@ -667,11 +668,12 @@ cpp_decltype_auto_of(E, T) :- cpp_decltype_of(E, T00), T00 \== unknown, !, cpp_s
 cpp_lambda_ret(Ctx, Ps, Body0, Ret) :- cpp_lambda_ret_mode(Ctx, Ps, Body0, decay, Ret).
 %% ... Mode `keep' leaves the type as the return's expression has it: `auto &f() { return g; }' deduces `T &' with T the OBJECT's type, qualifiers and all
 cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret) :- cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, _).
-cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, Lv) :- cpp_in_frame(cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret, Lv, Why)), ( Ret == none -> cpp_ret_fault(Why), cpp_refuse(0, lambda_result_type) ; true ).
-%% ... a return whose expression the walk refused has its words, and one that names nothing `use of undeclared identifier' (1.6.214): `[] { return zz; }' was `not lowered yet: lambda_result_type'
+cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, Lv) :- cpp_in_frame(cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret0, Lv, Why)),
+    ( Ret0 == none -> cpp_rc_no_result(Why, Ps, Body0, Ret) ; nonvar(Why), Why = refused(_, _), Ret0 = base([], S), ir_rc_on, nb_getval('$cpp_in_lib', no) -> Ret = base([noresult], S) ; Ret = Ret0 ).   % ... its return's own fault, at its line (1.6.214): `template <class T> auto f(T k) { return k.x; }' of an int was `not lowered yet: instance_refused('f.int',lambda_result_type)'
+%% ... a return whose expression the walk refused has its words, and one of a member that the class has not (1.6.214); a name that nothing declares is the recovery's (cpp_rc_no_result/4)
 cpp_ret_fault(_) :- \+ nb_getval('$cpp_in_lib', no), !.
+cpp_ret_fault(refused(W, _)) :- W == lambda_result_type, !.
 cpp_ret_fault(refused(W, Wh)) :- nonvar(W), !, throw(error(not_lowered(W), Wh)).
-cpp_ret_fault(E) :- E \= refused(_, _), ck_sub_term(id(N), E), atom(N), \+ sub_atom(N, 0, _, _, '$'), \+ sub_atom(N, _, _, _, '.'), \+ cpp_local(N), cpp_declared_nowhere([], N), !, cpp_refuse_prog(undeclared_use(N)).
 cpp_ret_fault(member(X, M)) :- atom(M), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), ( cpp_class_of_type(T, C) -> \+ cpp_has_member(C, M) ; true ), !, cpp_no_member(M, X, T).
 cpp_ret_fault(_).
 %% ... a friend template's body in its class's words (1.6.214): `template <class P2> friend auto g(Q a, Q<P2> b) { using R = Ra<P2::num>; return Q<R>(b.v); }' was deduced over the alias itself
