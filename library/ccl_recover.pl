@@ -1391,8 +1391,12 @@ dr_en_scoped_tag(Ts, A, L, L0, W) :- atomic_list_concat(Ps, '::', A), append(Pf,
                            append(X, Pf, Sc), append(X, _, Here), length(X, N) ), Cs),
     Cs \== [], keysort(Cs, Cs1), last(Cs1, M-_), member(M-c(L0, Sc0), Cs1), !, append(Sc0, [Tag], Ws), atomic_list_concat(Ws, '::', W).
 %% ... a class's name with the scopes that its declaration at the line stands in, `definition of 'P::Q' is not complete ...' (1.6.214)
-dr_en_qualified(Ts, K, Tag, L0, Q) :- append(Pre, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), memberchk(K, [struct, class, union]), !, reverse(Pre, Rs), ( dr_en_scopes(Rs, Sc) -> append(Sc, [Tag], Ps), atomic_list_concat(Ps, '::', Q) ; Q = Tag ).
+dr_en_qualified(Ts, K, Tag, L0, Q) :- append(Pre, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), memberchk(K, [struct, class, union]), !, reverse(Pre, Rs), ( dr_en_scopes(Rs, Sc0) -> dr_en_elab_scopes(Sc0, Ts, Tag, L0, Sc), append(Sc, [Tag], Ps), atomic_list_concat(Ps, '::', Q) ; Q = Tag ).
 dr_en_qualified(_, _, Tag, _, Tag).
+%% ... `struct B { struct A a; };' declares its A in the namespace around B ([basic.scope.pdecl]/7)
+dr_en_elab_scopes(Sc0, Ts, Tag, L0, Sc) :- ( append(_, [tok(id, Tag, L0), T|_], Ts), \+ ( T = tok(p, P, _), memberchk(P, [';', '{', ':']) ) -> dr_en_no_class(Sc0, Ts, Sc) ; Sc = Sc0 ).
+dr_en_no_class([], _, []).
+dr_en_no_class([N|Ns], Ts, Sc) :- ( append(_, [tok(kw, K, _), tok(id, N, _)|_], Ts), memberchk(K, [struct, class, union]) -> Sc = [] ; Sc = [N|Sc1], dr_en_no_class(Ns, Ts, Sc1) ).
 dr_en_first_scopes(Ts, L, Sc) :- append(Pre, [tok(K, X, L1)|R], Ts), L1 == L, !, append(In, [tok(p, '[', _)|_], [tok(K, X, L1)|R]), reverse(In, In1), reverse(Pre, Rs), append(In1, Rs, Bs), !, dr_en_scopes(Bs, Sc).   % up to the first `[' of the line L
 dr_en_scopes(Rs, Sc) :- dr_en_encl(Rs, 0, Es), \+ member(scope(none), Es), findall(N, member(scope(N), Es), Ns), reverse(Ns, Sc).
 %% the tokens up to the end of the line L, the last first, and the declaration of N before the last one that names it there
@@ -2504,7 +2508,7 @@ ccl_late_inner(I, N) :- ck_sub_term(X, I), compound(X), ccl_late_inner_(X, I, N)
 ccl_late_inner_(class(_, N1, Bs, _), _, N) :- ( Bs \== [] -> true ; N1 == N ).
 ccl_late_inner_(function(_, _, _, F, _, _, _), _, _) :- \+ atom(F).
 ccl_late_inner_(typedef(L, Vs), I, N) :- \+ I = typedef(L, Vs), is_list(Vs), member(var(M, _, _), Vs), M == N.
-ccl_late_inner_(X, _, N) :- functor(X, F, _), memberchk(F, [struct, union, enum, enum_class]), arg(1, X, M), M == N.
+ccl_late_inner_(X, _, N) :- functor(X, F, _), memberchk(F, [struct, union, enum, enum_class]), arg(1, X, M), M == N, \+ ccl_td_tag(M, _).   % (the typedef's own name, which it gives an unnamed record, is none in its braces)
 ccl_late_declares(typedef(_, Vs), N) :- member(var(M, T, _), Vs), ( M == N -> true ; ccl_late_tag(T, N) ), !.
 ccl_late_declares('$splice'(Is), N) :- member(I, Is), ccl_late_declares(I, N), !.
 ccl_late_declares(declare(_, B), N) :- ccl_late_tag(B, N), !.
@@ -2572,7 +2576,7 @@ cpp_nsh_now(K, N) :- ( nb_getval('$ccl_class', []) -> cpp_nsh_note(K, N) ; true 
 cpp_nsh_class(K, N) :- ( cpp_nsh_text, atom(N), \+ ( K == v, ccl_current_class(N) ) -> ( K == v, \+ ccl_nm_get('$ccl_nsh_v', N, _), ccl_tab_find('$ccl_gscope', N, _) -> cpp_nsh_else(N) ; true ), ( cpp_nsh_here(P), \+ memberchk(c(anon), P), \+ ccl_in_block -> cpp_nsh_put(K, N, P) ; cpp_nsh_else(N) ) ; true ).
 cpp_nsh_here(P) :- ccl_ns_path_now(P0), ( nb_current('$ccl_class', Cs) -> true ; Cs = [] ), findall(c(B), ( member(C, Cs), ccl_class_bare(C, B) ), Bs0), reverse(Bs0, Bs), append(P0, Bs, P).
 %% ... from the class's body, Ns the names of its members: a friend is declared in the enclosing namespace, no name of the class ([dcl.meaning.general]/2.1), and a static function has the counts of its arguments, a call's correction
-cpp_nsh_members(Ts, Ns) :- ( cpp_nsh_text -> cpp_nsh_marked(friend, Ts, 0, Fs), forall(member(N-_, Fs), cpp_nsh_else(N)), forall(( member(N, Ns), \+ memberchk(N-_, Fs) ), cpp_nsh_class(v, N)), cpp_nsh_marked(static, Ts, 0, Ss), forall(( member(N-R, Ss), R = [_|_] ), ( ( ccl_nm_get('$ccl_nsh_f', N, Rs) -> true ; Rs = [] ), ccl_nm_put('$ccl_nsh_f', N, [R|Rs]) )) ; true ).
+cpp_nsh_members(Ts, Ns) :- ( cpp_nsh_text -> cpp_nsh_marked(friend, Ts, 0, Fs), forall(member(N-_, Fs), cpp_nsh_else(N)), forall(member(N, Ns), cpp_nsh_class(v, N)), cpp_nsh_marked(static, Ts, 0, Ss), forall(( member(N-R, Ss), R = [_|_] ), ( ( ccl_nm_get('$ccl_nsh_f', N, Rs) -> true ; Rs = [] ), ccl_nm_put('$ccl_nsh_f', N, [R|Rs]) )) ; true ).
 cpp_nsh_marked(_, [], _, []) :- !.
 cpp_nsh_marked(_, [tok(p, '}', _)|_], 0, []) :- !.
 cpp_nsh_marked(W, [tok(p, P, _)|Ts], D, Fs) :- memberchk(P-I, ['{'-1, '}'-(-1)]), !, D1 is D + I, cpp_nsh_marked(W, Ts, D1, Fs).

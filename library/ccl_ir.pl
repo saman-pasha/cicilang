@@ -114,7 +114,7 @@ ccl_ir_units(Units000, IR) :-
     ccl_log_open('$ir_fdefs'), ccl_log_open('$ir_gdefs'), nb_setval('$ir_vtg', []), ccl_log_open('$ir_tent'), nb_setval('$ir_tent_warns', []),               % a function's text is a global of its own (ccl_log_add/2): a list of every text so far was COPIED at each addition
     ir_drain_functions(Drains), ccl_items_note(Drains),                 % one drain per struct with an own array (below)
     ir_cpp_trace(phase(lowering)),
-    ( ( ir_anon_note(Units), ir_rc_placed(Units, Units1), ir_rc_dflts, ir_units(Units1), ir_items(Drains) ) -> true ; ir_rc_phase(lowering) ),
+    ( ( ir_anon_note(Units), ir_rc_placed(Units, UnitsP), ir_rc_dflts, ir_units(UnitsP), ir_items(Drains) ) -> true ; ir_rc_phase(lowering) ),
     ( ir_rc_on, ccl_lang(cpp), nb_current('$ir_errs', yes) -> ir_ce_file, ir_tdefs ; true ),   % the templates' own text beside another error too (1.6.214)
     ( ir_rc_on -> ir_rc_finish ; true ),                                % the unit's errors, each said (1.6.196)
     ( nb_current('$ir_errs', yes) -> true ; ccl_lang(cpp) -> true ; ir_undef_internals(Units0, Units), ir_wx(wx_unit(Units0)) ),   % the unit's end (1.6.214): after an error clang says none of its words
@@ -3603,8 +3603,12 @@ ir_sign_free(S, K) :- is_list(S), subtract(S, [signed, unsigned], K0), ( K0 == [
 %% comma over one and a conditional over one give (ccl_void_typed/1, of the type the lowering answered with the value)
 ir_void_operand(T, LL) :- ( LL == void ; ccl_void_typed(T) ), !.
 ir_void_expr(E) :- catch(ccl_type_of(E, T), _, fail), ccl_void_typed(T).
+%% ... a global's initializer that the run time gives is an initialization's (1.6.214): `int z = vf(3);' was `assigning to 'int' from incompatible type 'void''
+ir_void_site(L, Site) :- ( ccl_lang(cpp), nb_current('$ir_fn', F), F == '$cpp_ginit' -> ( L = index(_, _) -> Site = ginit(element) ; Site = ginit(variable) ) ; Site = assigning ).
 ir_void_check(Site, ET, T) :- ( ccl_void_typed(ET), \+ ccl_void_typed(T) -> ir_type_aka(T, B), ir_void_word(Site, T, S), ir_fail(void_value(S, B)) ; true ).
 ir_void_word(Site, _, Site) :- ccl_lang(c), !.
+ir_void_word(ginit(_), T, conversion) :- ir_record_type(T), !.
+ir_void_word(ginit(K), _, K) :- !.
 ir_void_word(initializing, T, conversion) :- ir_record_type(T), !.
 ir_void_word(initializing, _, K) :- !, ( nb_current('$ir_init_of', K0), K0 \== [] -> K = K0 ; K = variable ).   % an aggregate's item is a member's or an element's (ir_init_slot/5)
 ir_void_word(returning, T, return_conversion) :- ir_record_type(T), !.
@@ -4821,7 +4825,7 @@ ir_void_cast_kind(const, T, R, void_cast(const_kind, B)) :- \+ R = ptr(_, _), \+
 %% `m[next()] = next()' gives the key the second call. The place was taken first, a[0] and the first call's key.
 ir_assign('=', L0, R, Slot, V, LT, LL) :- !, ( L0 = '$init'(L) -> true ; L = L0, ir_void_place(L), ir_lit_target(L, assign), ir_c_assignable(L) ), ir_warn_mark(M0),   % a const object's own initialization is no assignment (1.6.214): `const vector<int> gv = {1, 2, 3};' at file scope in C
     ir_expr(R, V00, RT, RL), ( nb_current('$san', on) -> san_right ; true ), ( ir_taken(V00, H0) -> H = H0 ; H = V00 ), ir_warn_mark(M1), ir_lval(L, Slot, LT, LL), san_last_at(LK), ir_kept_value(H, RL, V0), ir_warn_mark(M2),   % a record's bytes are read after the place is found (1.6.196)
-    ir_arr_target(LT, assign), ir_void_check(assigning, RT, LT), ir_int_ptr_check_to(L, R, RT, LT), ir_site(assigning(L), R, ir_convert(V0, RT, RL, LT, LL, V)), ( nb_current('$san', on) -> nb_setval('$san_rpos', none) ; true ), ir_bf_named(L, ir_bitfield_warn(Slot, LT, R, RT)), ir_ca_assign([M0, M1, M2]), ( nb_current('$san', on) -> san_last(LK, san_place(L, Slot, LT, 1)) ; true ), ir_store_slot(Slot, LT, LL, V).
+    ir_arr_target(LT, assign), ir_void_site(L, Vs), ir_void_check(Vs, RT, LT), ir_int_ptr_check_to(L, R, RT, LT), ir_site(assigning(L), R, ir_convert(V0, RT, RL, LT, LL, V)), ( nb_current('$san', on) -> nb_setval('$san_rpos', none) ; true ), ir_bf_named(L, ir_bitfield_warn(Slot, LT, R, RT)), ir_ca_assign([M0, M1, M2]), ( nb_current('$san', on) -> san_last(LK, san_place(L, Slot, LT, 1)) ; true ), ir_store_slot(Slot, LT, LL, V).
 %% A COMPOUND ASSIGNMENT EVALUATES ITS LEFT OPERAND ONCE ([expr.ass]/6, C 6.5.16.2/3): the place is taken once and the
 %% atomic test asked of it after (0.112). The `_Atomic' road was a clause of its own that took the place to decide,
 %% and a lowering emits as it goes -- backtracking undoes no instruction -- so `slot() += 5' called slot twice. Its

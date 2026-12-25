@@ -56,8 +56,8 @@ cpp_method(C, M, Args, Name, Hops) :-
     ;   B \== none, '$cpp_vprim'(C, B), \+ '$cpp_vprim_ind'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops) ).   % a primary virtual base moved first after the bases written after it (0.176; cpp_base_scope/2)
 %% A CLASS'S OWN MEMBER OF THE NAME HIDES ITS BASES' (1.6.214; [class.member.lookup]/4): `a.f(3)' over `struct B { int f(int); }; struct A : B { int f(); };' called B's f, where clang++ has A's alone; a
 %% using-declaration of the class brings the base's
-cpp_hides_base(C, operator('=')) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_cls_use'(C, operator('=')), _, fail), \+ catch('$cpp_cls_use'(C, any), _, fail), !.   % the implicit ones hide a base's
-cpp_hides_base(C, M) :- nb_getval('$cpp_in_lib', no), atom(M), catch('$cpp_acc'(C, M, _), _, fail), \+ catch('$cpp_cls_use'(C, M), _, fail), \+ catch('$cpp_cls_use'(C, any), _, fail), !.
+cpp_hides_base(C, operator('=')) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_cls_use'(C, any), _, fail), !.   % the implicit ones hide a base's
+cpp_hides_base(C, M) :- nb_getval('$cpp_in_lib', no), atom(M), catch('$cpp_acc'(C, M, _), _, fail), \+ catch('$cpp_cls_use'(C, any), _, fail), !.
 %% ... a call of a base's member that no argument, count or object fits, asked of the base's part of the object; its words name the object's class
 cpp_home_call(Ctx, C, D, X, M, As, E0) :- ( cpp_obj_const(X, const) -> Q = [const] ; Q = [] ), catch(cpp_call_member_(Ctx, deref(cast(ptr([], base(Q, [typedef(D)])), addr(X))), M, As, E0), E, true), ( var(E) -> true ; E = error(not_lowered(W), Wh), nonvar(W), ( W = const_this(M, D) ; W = const_this_as(M, _) ) -> throw(error(not_lowered(const_this(M, C)), Wh)) ; throw(E) ).
 %% A MEMBER TEMPLATE THAT TAKES THE ARGUMENTS WINS OVER THE PLAIN MEMBERS THAT CONVERT ONE (1.6.196; [over.match.best]/2.1, /2.4), as a free function's does (cpp_call/4): `s.m('x')' of `template <class T>

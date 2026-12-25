@@ -12642,6 +12642,45 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A QUALIFIED CALL OF ANOTHER COUNT HAS ITS FUNCTION'S NOTE (1.6.214): `A::s()` and `n::s()` have `'s' declared here`, and
   `B::s()` of a base's static function the base's words, where it was `single argument '$t1' was not specified`. The lists'
   topic `scopedcall`. (1.6.214)
+- A TEMPLATE'S TEXT THAT DECLARES A NAME AGAIN IN ONE SCOPE is refused at its definition (`cpp_tdef_redefs/1` over
+  `ck_redef_items/3`; [basic.scope.scope]/4, [temp.res.general]/6): `T w; double w;`, a local of a parameter's name, a
+  for's, a lambda's, in a function template, a class template's member and a member template. The words name the two types
+  where neither depends -- a type that the body defines depends, a plain typedef of the body is known there --, else
+  `redefinition of 'w'` alone, and an instance says it no second time (`ir_tdef_twice/3`). Each form fault of the text is
+  said (`ir_tdef_forms/1`, `ck_faults/3`), a jump into a scope and an undeclared label at the function's end, and a jump
+  again in each instance, as clang has it. Fixtures `J/tmplredef1.cpp`, `J/tmplredef2.cpp`. (1.6.214)
+- A LOCAL DECLARED AGAIN names THE FIRST of its scope in its note, since a refused declaration is put in no scope
+  (`dr_en_first/4`); `static int s; int s;` is `non-static declaration of 's' follows static declaration`; a declaration
+  that a case or a label leads is its block's; C++'s enumeration is no int (`ccl_redef_enum_apart/2`), C's is the one
+  integer type that its values give; each declarator of a declaration and each of a for's names is asked. A label's words
+  and a jump's are the function's end's, after every other error of it (`ir_rc_label/1`), and an instance's errors stand
+  in its words' group (`ir_rc_inst_open/4`). Fixtures `J/localredef1.c`, `J/localredef1.cpp`. (1.6.214)
+- A BRACED LIST ON THE RIGHT OF AN ASSIGNMENT ([expr.assign]/8): to a scalar it is its one item or its zero, a compound
+  assignment too -- `k += {1}`, valid C++, was `not lowered yet` --, with an initialization's words: `excess elements in
+  scalar initializer`, a narrowing's, `too many braces` for each pair past the first, `no viable conversion` of a class's
+  value (`cpp_scalar_list/6`). To an aggregate, one item of its own type is its copy (`s = {s}` was refused), and an item
+  that a scalar member takes not, or one too many for its scalars in order, is `no viable overloaded '='`
+  (`cpp_list_misfit/2`; `s = {"a"}` stored an address's bits with no word), as is a list that no constructor takes. AS AN
+  OPERAND of another operator a list is refused by its side and the operator (`ccl_list_operand/4`). IN A RETURN of a void
+  function, of a constructor and of a destructor it is `must not return a value`, and a lambda of a void result that
+  returns any value `void lambda should not return a value`, which was built. Fixtures `J/listassign1.cpp`,
+  `J/listassign2.cpp`. (1.6.214)
+- A FRIEND FUNCTION'S NAME IS IN NO SCOPE, its class's neither ([class.friend]/7, /11): a call that no argument's class
+  finds and a value of the name are `use of undeclared identifier` in the class's own members too, before a later
+  definition of the function as well, where they were built; `friend struct G;` gives no `G` to what follows. The class's
+  names leave a friend's out (`ccl_cls_scan/6`), its declaration makes no name known (`ccl_friend_unpend/2`), but one of a
+  global macro's name stays the program's. A friend that an argument's class gives is found from a nested class's body
+  before the friend is read, which was refused. Fixtures `J/friendname1.cpp`, `J/friendadl1.cpp`. (1.6.214)
+- DEFAULT ARGUMENTS WHERE NONE MAY STAND ([dcl.fct.default]/3, /4, [over.oper.general]/10): in a pointer to a function, a
+  typedef and a parameter of such a type (`ccl_scd_dflts_in/2`), of an operator but `()` and, since C++23, `[]`
+  (`ccl_op_dflt/3`), and of a friend's declaration that is no definition; and EACH parameter that lacks one after one that
+  has it is named (`ccl_defaults_form/2`), a lambda's, a block's function's, a call operator's, a friend's and a member
+  template's too. Each was built. Fixture `J/dfltplace1.cpp`. (1.6.214)
+- AN ARRAY BESIDE A FLOATING VALUE OR A POINTER in C++'s `invalid operands` is named by its own type, a parameter's by its
+  pointer (`cpp_ptr_arr_text/3`); a global that the run time initializes with a void call has an initialization's words,
+  `cannot initialize a variable of type`, an element's or `no viable conversion`, where they were an assignment's
+  (`ir_void_site/2`); and a member's elaborated type that nothing defines is declared in the namespace around its class
+  (`dr_en_elab_scopes/5`). Fixture `J/operarr1.cpp`. (1.6.214)
 - An unscoped enum's enumerators have the access of the enum's section (1.6.102, `cpp_access_decl/3`): `A::e1` of a
   private enum was taken, in a return, a call's argument and through a namespace. `driver.sh`'s check. (1.6.102)
 - AN OBJECT MADE OF ONE OF ITS OWN CLASS ASKS NOT THE OTHER CONSTRUCTORS' ACCESS (1.6.214; [dcl.init.general]/16.6.1,

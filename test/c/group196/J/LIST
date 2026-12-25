@@ -426,3 +426,10 @@ localredef|w|localredef1.cpp|-ferror-limit=0 -fno-spell-checking
 localredef|w|localredef1.c|-ferror-limit=0 -fno-spell-checking
 listassign|w|listassign1.cpp|-ferror-limit=0 -fno-spell-checking
 listassign|r|listassign2.cpp|
+friendname|w|friendname1.cpp|-ferror-limit=0 -fno-spell-checking
+friendname|r|friendadl1.cpp|
+dfltplace|w|dfltplace1.cpp|-ferror-limit=0 -fno-spell-checking
+operarr|w|operarr1.cpp|-ferror-limit=0 -fno-spell-checking
+memhide|w|memhide3.cpp|-ferror-limit=0 -fno-spell-checking
+nestedcls|w|nestedcls3.cpp|-ferror-limit=0 -fno-spell-checking
+nsonly|w|nsonly4.cpp|-ferror-limit=0
