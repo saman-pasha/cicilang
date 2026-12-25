@@ -463,9 +463,10 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
 cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr_temps('$switch'(L, Ctx), E, E9, Ts), ( Ts == [] -> E1 = E9 ; cpp_temps_around(L, Ts, E9, value, E1) ),   % a class's value by its conversion ([stmt.switch]/2; 1.6.196), its temporaries ended before the body
     ( nb_current('$cpp_switch_t', T0) -> true ; T0 = none ), ( nb_getval('$cpp_in_lib', no), cpp_arm_text(E1, ST) -> ( cpp_scoped_enum_typed(E1, _) -> SK = scoped ; SK = plain ), ST9 = SK-ST ; ST9 = none ), nb_setval('$cpp_switch_t', ST9),
-    ( catch(cpp_stmt(Ctx, S, S1), Err, ( nb_setval('$cpp_switch_t', T0), throw(Err) )) -> nb_setval('$cpp_switch_t', T0) ; nb_setval('$cpp_switch_t', T0), fail ), cpp_switch_enums(E1, S), cpp_switch_dups(E1, S, S1).   % a case value twice (1.6.76)
-cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A2), cpp_case_bound(Ctx, B, B2), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
-cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1), cpp_case_type_check(L, E1),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
+    ( nb_current('$cpp_switch_pt', P0) -> true ; P0 = none ), cpp_switch_promoted(E1, P9), nb_setval('$cpp_switch_pt', sp(L, P9)),
+    ( catch(cpp_stmt(Ctx, S, S1), Err, ( nb_setval('$cpp_switch_t', T0), nb_setval('$cpp_switch_pt', P0), throw(Err) )) -> nb_setval('$cpp_switch_t', T0), nb_setval('$cpp_switch_pt', P0) ; nb_setval('$cpp_switch_t', T0), nb_setval('$cpp_switch_pt', P0), fail ), cpp_switch_enums(E1, S), cpp_switch_dups(L, S, S1).   % a case value twice (1.6.76)
+cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A1, A2), cpp_case_bound(Ctx, B, B1, B2), cpp_case_narrow(L, [A1, B1]), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
+cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_expr(Ctx, E, E1), cpp_case_type_check(L, E1), cpp_case_narrow(L, [E1]),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
     ( catch(( cpp_watched_value(E1, K) -> true ; cpp_const_int(E1, K) ), _, fail), integer(K) -> E2 = int(K) ; cpp_unfolded_said(E1, L, case_nonconst_cpp) ; E2 = E1 ), cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, default(L, S), default(L, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, igoto(L, E), igoto(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % GNU's computed goto (1.6.79)
@@ -473,6 +474,14 @@ cpp_stmt_(Ctx, static_assert(L, E, M), static_assert(L, E, M)) :- !, cpp_static_
 cpp_stmt_(_, S, S).
 %% ... a label over a scoped enumeration is of its type, and a scoped enumerator labels no other ([stmt.switch]/2, [expr.const]/10; 1.6.214)
 cpp_case_type_check(L, E) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_switch_t', K-T), ( cpp_scoped_enum_typed(E, S) -> ( K == scoped -> S \== T ; true ) ; K == scoped, cpp_arm_text(E, S) ) -> cpp_refuse(L, not_implicitly(S, T)) ; true ).
+%% A CASE'S VALUE THAT THE CONDITION'S PROMOTED TYPE HOLDS NOT IS A NARROWING ([stmt.switch]/2, [expr.const]/10; clang's BuildConvertedConstantExpression;
+%% 1.6.214): `case 1L << 40:' of an int, `case -1:' of an unsigned int and `case 18446744073709551615ul:' of a long are clang++'s `case value evaluates to
+%% 1099511627776, which cannot be narrowed to type 'int'', a range's bounds too, and the label keeps the value that the type gives it, whose duplicate is
+%% said beside; each built. C++98 converts it with C's words, which are said nowhere in C++
+cpp_switch_promoted(E, P) :- ( nb_getval('$cpp_in_lib', no), ccl_std(SL), \+ memberchk(SL, [98, 3]), catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_promote(T1, T2), ccl_resolve_type(T2, P1), ccl_is_integer(P1) ), _, fail) -> P = P1 ; P = none ).
+cpp_case_narrow(L, Es) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_switch_pt', sp(_, PT)), PT \== none, cpp_cxx_strict, findall(W, ( member(E, Es), cpp_case_misfit(E, PT, W) ), Ws), Ws \== [] -> ( Ws = [W1, W2] -> cpp_refuse(L, both(W1, W2)) ; Ws = [W1], cpp_refuse(L, W1) ) ; true ).
+cpp_case_misfit(E, PT, case_narrow(V, PS)) :- catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T), cpp_int_like(T), ir_const_wrapped(E, T, V0), ccl_cast_shape(PT, Bits, Signed), ccl_w_wrap(V0, Bits, Signed, W), ccl_w_cmp(W, V0, O) ), _, fail), O \== (=),
+    ( V0 = big(V) -> true ; V = V0 ), ir_type_aka(PT, PS), !.
 %% THE WORD OF A CAST THAT IS THROWN AWAY WHERE THE DESUGARING LEAVES NONE (1.6.196; clang's Expr::isUnusedResultAWarning, which asks a cast that
 %% calls a constructor for the constructor's attribute alone): `std::move(x);' and `std::forward<T>(x);', which are written as a cast, have their function's
 %% word, `ignoring return value of function declared with 'nodiscard' attribute'; `static_cast<C>(v);' of a class, a C-style cast of a class's prvalue
@@ -517,7 +526,7 @@ cpp_range_const(_, _, T, T).
 %% `no member named 'sum' in 'P'' in the program's words, since the walk of the body knew p by `auto' alone, and `f(x)' of an overloaded
 %% name had no type to choose by. It is the loop by an index that it stands for (cpp_stmt_/3's for_each), each element declared as the program
 %% declares it -- copied and destroyed where its class says so --, a range with a call in it bound once to a reference
-cpp_case_bound(Ctx, E, E2) :- cpp_expr(Ctx, E, E1), ( catch(cpp_const_int(E1, K), _, fail), integer(K) -> E2 = int(K) ; E2 = E1 ).   % a case range's bound, folded as a case label is
+cpp_case_bound(Ctx, E, E1, E2) :- cpp_expr(Ctx, E, E1), ( catch(cpp_const_int(E1, K), _, fail), integer(K) -> E2 = int(K) ; E2 = E1 ).   % a case range's bound, folded as a case label is
 %% A FOR'S DECLARATION AND ITS BODY'S OWN BLOCK ARE ONE SCOPE (1.6.76; [stmt.for]/1 by [stmt.pre]/5): a name of the one
 %% that the other declares again is clang++'s `redefinition of 'i'', at that declaration's line; the desugaring's block
 %% around the loop hides it from the check's ck_form_errors/4
@@ -2462,6 +2471,7 @@ cpp_plain_init(I, _, I).
 %% elision moves the positions), is left as it is, and so is a class with constructors, whose items are its
 %% constructor's arguments. A local (cpp_decl_pieces), a global (cpp_vars), a braced return and a braced argument to a
 %% plain struct or union parameter (cpp_copies_) ask it.
+cpp_init_convs(T, I, I) :- I = init([item([], S)]), catch(ir_char_array_lit(T, S), _, fail), !.   % a character array's literal in braces of its own is no element (1.6.214; [dcl.init.string]/1): `struct S { char a[3]; }; S t = { { "ab" } };' was refused
 cpp_init_convs(T, init(Items0), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, cpp_take_raw(Items0, Rs0), cpp_convs_elided(elems(ET), Items0, Rs0, Items, Rs),   % the written items, a literal's own (1.6.121)
     forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( nth0(K, Items, item(D, V)), once(cpp_raw_sub(K, Rs, cpp_init_conv(ET, V, V1))) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2); a nested list with its own written items (1.6.122, cpp_raw_sub/3)
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),

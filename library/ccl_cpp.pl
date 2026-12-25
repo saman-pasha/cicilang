@@ -851,9 +851,16 @@ cpp_self_alias_target(typedef(TN), Ns, D, C) :- D > 0, nb_current('$cpp_self_tds
 cpp_dflt_member(Ms, L, T, X) :- member(default_init(N, X), Ms), memberchk(member(T, N, _), Ms), memberchk(dmi_line(N, L), Ms), integer(L).
 cpp_dflt_member(Ms, L, T, init(Is)) :- member(ctor(L, _, _, Ins, _), Ms), is_list(Ins), member(init(N, As), Ins), atom(N), is_list(As), memberchk(member(T, N, _), Ms), T = arr(_, _), findall(item([], A), member(A, As), Is).
 cpp_dflt_fault(T, X, W) :- catch(ccl_resolve_type(T, R), _, fail), cpp_dflt_fault_(R, X, W), !.
+%% ... AND ONE THAT ITS MEMBER'S TYPE DOES NOT TAKE, whether a constructor uses it or not (1.6.214; [class.mem.general]/10): `int *p = 4;' beside
+%% `D() : p(nullptr) { }' and `int z = nosuch;' beside `D() : z(1) { }' were built; a value of the program's words alone, none that names a member
+cpp_dflt_fault(T, X0, W) :- ( X0 = init([item([], X)]) -> X \== nullptr ; X = X0 ), nonvar(X), cpp_rc_free_names(X, Ns, []),
+    (   member(N, Ns), \+ cpp_rc_known(N) -> \+ ( ck_sub_term(Y, X), nonvar(Y), functor(Y, F, _), sub_atom(F, 0, _, _, lambda) ), W = undeclared_use(N)
+    ;   Ns == [], cpp_dflt_plain(X), \+ cpp_has_auto(T), catch(( cpp_type(T, T1), \+ cpp_null_to_pointer(T1, X), cpp_unevaluated(cpp_expr(none, X, X1)), ( cpp_record_scalar(T1, X, X1, W) -> true ; cpp_int_ptr_words(member_init, T1, X1, W) ) ), _, fail) ), !.
 cpp_dflt_fault_(arr(NE, E), init(Is), W) :- !, is_list(Is), \+ ( member(item(D, _), Is), D \== [] ), Is \= [item([], str(_))], ( length(Is, N), cpp_dflt_whole(E, Is), catch(ccl_const_eval(NE, K), _, fail), integer(K), N > K -> W = said(['excess elements in array initializer']) ; member(item(_, V), Is), V = init(_), cpp_dflt_fault(E, V, W) ).
 cpp_dflt_fault_(arr(_, E), X, said([W])) :- !, compound(X), functor(X, F, _), memberchk(F, [int, float, chr, id, bin, neg, uint, long, ulong, member, index, addr, deref]), ( catch(ccl_resolve_type(E, base(_, [char])), _, fail) -> W = 'array initializer must be an initializer list or string literal' ; W = 'array initializer must be an initializer list' ).
 cpp_dflt_fault_(R, init([_, _|_]), said(['excess elements in scalar initializer'])) :- ( R = ptr(_, _) -> true ; ccl_is_arith(R) ).
+cpp_dflt_plain(X) :- X == nullptr, !.
+cpp_dflt_plain(X) :- compound(X), ( functor(X, F, 1), memberchk(F, [int, uint, long, ulong, float, chr, bool, str]) -> true ; X = bin(_, A, B) -> cpp_dflt_plain(A), cpp_dflt_plain(B) ; X = cond(A, B, C) -> cpp_dflt_plain(A), cpp_dflt_plain(B), cpp_dflt_plain(C) ; X =.. [F, A], memberchk(F, [neg, pos, not, bitnot]), cpp_dflt_plain(A) ).
 cpp_dflt_mend(I, I1) :- ( I = declare(L, B), I1 = declare(L, B1) ; I = declaration(L, Sto, B, Vs), I1 = declaration(L, Sto, B1, Vs) ), B = base(Q, [class(K, N, Bs, Ms)]), is_list(Ms),
     findall(T-X, ( cpp_dflt_member(Ms, _, T, X), cpp_dflt_fault(T, X, _) ), Fs), Fs \== [], !, B1 = base(Q, [class(K, N, Bs, Ms1)]), cpp_dflt_drop(Ms, Ms, Fs, Ms1),
     ( catch(cpp_class_item_name(N, C), _, fail), retract('$cpp_cls'(C, cls(P1, Data, P3, P4, Ds, P6))) -> findall(DN-DX, ( member(DN-DX, Ds), \+ ( member(member(DT, DN, _), Data), member(DT1-_, Fs), DT1 == DT, cpp_dflt_fault(DT, DX, _) ) ), Ds1), cpp_class_put(C, cls(P1, Data, P3, P4, Ds1, P6)) ; true ).
@@ -1108,7 +1115,8 @@ cpp_default_misfit(C, Ex, Ps, L, W) :- member(P, Ps), P = param(T, N, D), nonvar
     catch(( C == none -> cpp_default_word(none, T, N, D, L, W) ; cpp_in_class(C, cpp_default_word(C, T, N, D, L, W)) ), _, fail).
 %% ... a reference's to no class, each member's of the class at its line (1.6.214): `S(int &r = 5) {}' and `int f(double &r = gi);' in one class, the first alone was said, its note at the class's line
 cpp_default_word(_, T0, N, D, L, W) :- cpp_type(T0, T), ( T = ref(_, X) ; T = rref(_, X) ), \+ cpp_rec_tag(X, _), !, catch(cpp_at_line(L, cpp_ref_init_check(T, D)), error(not_lowered(W0), _), true), nonvar(W0), cpp_default_noted(L, N, W0, W).
-cpp_default_word(C, T0, N, D, L, W) :- cpp_unevaluated(cpp_expr(C, D, A)), cpp_type(T0, T), ( cpp_record_scalar(T, D, A, W0) -> true ; cpp_arg_misfit_word(param(T, N), A, W0) -> true ; cpp_arg_plain_words([param(T, N)], [A], W0) ), cpp_default_noted(L, N, W0, W).
+cpp_default_word(C, T0, N, D, L, W) :- cpp_unevaluated(cpp_expr(C, D, A)), cpp_type(T0, T), \+ cpp_null_to_pointer(T, D),   % (`int *p = NULL' is the null pointer, whose own form the walk folds, 1.6.214)
+    ( cpp_record_scalar(T, D, A, W0) -> true ; cpp_arg_misfit_word(param(T, N), A, W0) -> true ; cpp_arg_plain_words([param(T, N)], [A], W0) ), cpp_default_noted(L, N, W0, W).
 cpp_default_noted(L, N, W0, with_notes(W1, Ns3)) :- cpp_at_line(L, cpp_param_noted(N, W0, with_notes(W1, Ns1))), append(Ns2, [n(_, S)], Ns1), append(Ns2, [n(L, S)], Ns3).
 cpp_default_undeclared(Ps, undeclared_use(N)) :- member(param(_, _, D), Ps), nonvar(D), cpp_rc_free_names(D, Ns, []), member(N, Ns), \+ cpp_rc_known(N), \+ ( member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ) ).
 %% ... an override whose result is neither the overridden function's nor a pointer or a reference to a class
