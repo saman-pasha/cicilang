@@ -107,6 +107,7 @@ cpp_expr(Ctx, id(N), E) :- !,
     ;   Ctx \== none, cpp_data_member(Ctx, N, Hops) -> cpp_check_access(Ctx, Ctx, N), cpp_access(id(this), N, Hops, E)
     ;   Ctx \== none, cpp_static_value(Ctx, N, V) -> E = V                                    % a static const with a constant, named bare inside its class: the constant, as `C::value' already folds
     ;   Ctx \== none, cpp_static_use(Ctx, N, Name) -> E = id(Name)
+    ;   \+ nb_current('$cpp_uneval', yes), cpp_nested_use(Ctx, N, data, W) -> cpp_refuse_prog(W)   % ... an enclosing class's, which no object of the nested class has (1.6.214, below)
     ;   Ctx == none, cpp_class_ctx(Cx), cpp_static_value(Cx, N, V) -> E = V                    % A HIDDEN FRIEND is in the scope of the class it is written in ([class.friend]/7; 0.117): its body is walked with no `this', in the class's words, and a static const named bare there is the class's (libc++'s `__bit_iterator::__bits_per_word' in the friend `operator-')
     ;   Ctx == none, cpp_class_ctx(Cx), cpp_static_use(Cx, N, Name) -> E = id(Name)
     ;   cpp_closure_this(Ctx, EC), cpp_data_member(EC, N, Hops) -> cpp_closure_member(N, Hops, E)   % a lambda's captured this: the enclosing object's member
@@ -1856,7 +1857,7 @@ cpp_call(Ctx, scoped(Path, M), As, E) :- cpp_scope_class(Path, C), cpp_method(C,
     ;   \+ cpp_static_held(C, M, Name), M \= operator(_), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, M, _, _), _, fail), nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(nonstatic_no_object)   % ... and a member function with no object in the program's code, outside its class, clang++'s words (1.6.26): it was called over a null this
     ;   cpp_object_arg(Name, nullptr, Obj) ),
     cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]).
-cpp_call(Ctx, scoped(Path, M), As, _) :- catch(cpp_scope_class(Path, C), _, fail), cpp_member_misfit(Ctx, C, M, As, W), !, cpp_refuse_prog(W).   % ... and none of them fits (1.6.26)
+cpp_call(Ctx, scoped(Path, M), As, _) :- catch(cpp_scope_class(Path, C0), _, fail), ( atom(M), nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C0), cpp_method_at(C0, M, C), \+ cpp_lib_class(C) -> true ; C = C0 ), cpp_member_misfit(Ctx, C, M, As, W), !, cpp_refuse_prog(W).   % ... and none of them fits (1.6.26)
 cpp_call(_, id(N), Args, V) :- ccl_builtin_trait(N), !, cpp_trait(N, Args, V).                 % __is_same(T, U): the compiler's trait, decided here
 cpp_call(_, operator(Op), As, E) :- cpp_operator_new(Op, As, E), !.                           % `::operator new(n)' written out: the allocation the lowering already has
 cpp_call(_, scoped(_, operator(Op)), As, E) :- cpp_operator_new(Op, As, E), !.
@@ -1905,6 +1906,7 @@ cpp_call(Ctx, id(M), As, E) :- Ctx \== none, \+ cpp_local(M), length(As, N), cpp
 cpp_call(Ctx, id(M), As, E) :- nb_getval('$cpp_in_lib', no), atom(Ctx), Ctx \== none, atom(M), \+ cpp_local(M), \+ cpp_static_body_now(Ctx), cpp_bare_member(Ctx, M), !, cpp_call(Ctx, arrow(id(this), M), As, E).   % a member function's name hides the file's (1.6.214)
 %% ... AND A MEMBER'S OWN CALL OF ITS CLASS'S MEMBER THAT AN ARGUMENT MISFITS BY ITS TYPE (1.6.64, cpp_member_type_misfit/5): no
 %% object at hand in a static member function; it was `use of undeclared identifier 'g''
+cpp_call(Ctx, id(F), _, _) :- \+ nb_current('$cpp_uneval', yes), atom(F), \+ cpp_local(F), cpp_nested_use(Ctx, F, call, W), !, cpp_refuse_prog(W).   % ... an enclosing class's (1.6.214, below)
 cpp_call(Ctx, id(M), As, _) :- atom(Ctx), Ctx \== none, atom(M), \+ cpp_local(M), ( cpp_static_body_now(Ctx) -> Obj = no ; Obj = yes ), ( cpp_member_type_misfit(Ctx, M, As, Obj, W) -> true ; cpp_member_tmpl_misfit(Ctx, M, W) ), !, cpp_refuse_prog(W).
 %% A NESTED CLASS CALLS A STATIC MEMBER FUNCTION OF ITS ENCLOSING CLASS BY NAME ([class.nest]/1, [expr.prim.id]/2; 0.117): the
 %% nested class's scope is inside the holder's, so `compute()' in `A::N::get' is `A::compute()' -- with no object, since it is static
@@ -1947,7 +1949,7 @@ cpp_call(_, scoped(Path, F), _, _) :- atom(F), nb_getval('$cpp_in_lib', no), \+ 
 %% call is clang++'s `too few arguments to function call, expected 1, have 0' by its count, its defaults and its ellipsis
 %% (cpp_count_words/5); it was the overloads' `no matching function for call to 'f'', which clang++ says of a bare name
 cpp_call(_, scoped(Path, F), As, _) :- atom(F), nb_getval('$cpp_in_lib', no), \+ catch(cpp_scope_class(Path, _), _, fail), \+ catch(cpp_class_l(F, _), _, fail),
-    ( catch(cpp_ns_key(Path, F, K), _, fail) -> true ; K = F ), cpp_one_function(K, Ps, V), length(As, M), cpp_count_words(callee(K), Ps, V, M, W), !, cpp_refuse_prog(W).
+    ( catch(cpp_ns_key(Path, F, K), _, fail) -> true ; K = F ), cpp_one_function(K, Ps, V), length(As, M), cpp_count_words(callee(K), Ps, V, M, W0), !, ( cpp_fn_cand(K, L, _, _) -> cpp_noted(W0, [n(fn(F, L), ['''', F, ''' declared here'])], W) ; W = W0 ), cpp_refuse_prog(W).
 cpp_call(Ctx, scoped(Path, F), As, E) :- atom(F), is_list(Path), ( Path = [global|P1] -> true ; P1 = Path ), catch('$cpp_using_had'(P1, F, Ks), _, fail), Ks = [_, _|_], !, cpp_uj_name(Ks, F, SN), cpp_call_adl(Ctx, id(SN), As, E).   % `c::f(1)' of two using-declarations of c (1.6.214)
 cpp_call(_, scoped(Path, tmpl(F, TArgs)), As, E) :- \+ cpp_scope_class(Path, _), !, ( atom(F), cpp_ns_key(Path, F, K) -> F1 = K ; F1 = F ), cpp_without_using(F1, cpp_call(none, tmpl(F1, TArgs), As, E)).        % std::swap<int>(a, b): the namespace flattens -- to a deeper namespace's KEY where the name collided (0.112): `__elements::__fn<0>{}', views::keys, is no bare `__fn'
 cpp_call(Ctx, scoped(Path, F), As, E) :- atom(F), Path \== [], cpp_ns_key(Path, F, K), \+ ( catch(cpp_scope_class(Path, SC), _, fail), cpp_has_member(SC, F) ), !,   % A NAMESPACE'S KEY BEFORE A CLASS OF THE SAME NAME (0.109): namespaces flatten here, and libc++ has both `ranges::views::__all', the namespace of `__all::__fn', and a class template `__all' -- taken as that class's member, `views::all' was built as the wrong `__fn'; the key the header indexed is the namespace's own, unless the class truly has such a member
@@ -2924,7 +2926,7 @@ cpp_member_misfit(Ctx, C, M, As, W) :- nb_getval('$cpp_in_lib', no), atom(M), \+
     ( Ctx \== none, ( catch(cpp_base_hops(Ctx, C, _), _, fail) -> true ; cpp_closure_this(Ctx, EC), catch(cpp_base_hops(EC, C, _), _, fail) ) -> Obj = yes ; Obj = no ),
     length(As, K),
     (   St == member, Obj == no -> ( Ctx \== none, cpp_closure_class(Ctx) -> W = this_not_captured ; W = nonstatic_no_object )
-    ;   TQs == [], L = [_-Ps0-V0] -> ( V0 == true -> V = true ; V = false ), ( cpp_count_words(callee(id(M)), Ps0, V, K, W) -> true ; cpp_arg_misfit_words(Ps0, As, W) -> true ; cpp_arg_plain_words(Ps0, As, W) )   % ... and by an argument's type (1.6.64)
+    ;   TQs == [], L = [_-Ps0-V0] -> ( V0 == true -> V = true ; V = false ), ( cpp_count_words(callee(id(M)), Ps0, V, K, W1) -> ( cpp_member_line(C, M, Ls) -> cpp_noted(W1, [n(in(C, Ls), ['''', M, ''' declared here'])], W) ; W = W1 ) ; cpp_arg_misfit_words(Ps0, As, W) -> true ; cpp_arg_plain_words(Ps0, As, W) )   % ... and by an argument's type (1.6.64)
     ;   ( TQs \== [] -> true ; \+ ( member(_-Ps1-V1, L), cpp_count_takes(Ps1, V1, K), \+ cpp_arg_misfit_words(Ps1, As, _) ) ), ( Obj == yes -> W = no_matching_member(M) ; W = no_matching_call(M) ) ).
 %% a member template's qualifiers, its method's: the static road refused the call before this rule, so a set with one has no
 %% candidate that takes it (1.6.27: `S::g()' over a static member template was `not lowered yet: undeclared('S.g')', and a
@@ -3624,6 +3626,16 @@ cpp_name_no_value(Ctx, N, W) :- atom(N), \+ catch(ccl_declared(N, _), _, fail), 
     ;   ( catch('$cpp_tmpl'(N, _, declare(_, _)), _, fail) -> true ; catch('$cpp_tmplh'(N, _, K, _), _, fail), memberchk(K, [class, class_def]) ) -> W = with_notes(fault(['use of class template \'', N, '\' requires template arguments']), [n(class(N), ['template is declared here'])])
     ;   ( catch(cpp_class_l(N, _), _, fail) ; catch(ccl_tag(N, _), _, fail) ), \+ catch(ccl_typedef_of(N, base(_, [typedef(_)])), _, fail) -> cpp_type_no_value(N, W)
     ;   ( catch(ccl_typedef_of(N, _), _, fail) ; atom(Ctx), Ctx \== none, cpp_class_typedef(Ctx, N, T0, D), ( T0 = base(_, [typedef(X)]), atomic_list_concat([D, '.', N], X) -> K1 = tag ; K1 = td ) ) -> ( K1 == tag -> cpp_type_no_value(N, W) ; W = fault(['unexpected type name \'', N, '\': expected expression']) ) ).
+%% ... A MEMBER OF AN ENCLOSING CLASS, which a nested class's object is not (1.6.214; [class.nest]/1, [expr.prim.id.general]/3): the nearest class around that declares the name; `m' and `m()' in `struct A { int m; struct I { ... }; }'
+%% were `use of undeclared identifier 'm''
+cpp_nested_use(Ctx, N, K, W) :- atom(Ctx), Ctx \== none, nb_getval('$cpp_in_lib', no), atom(N), \+ catch(cpp_closure_class(Ctx), _, fail), cpp_nested_outer(Ctx, N, EC), \+ cpp_lib_class(EC),
+    ( K == data -> catch(cpp_data_member(EC, N, _), _, fail), H = 'use of non-static data member \'' ; catch(cpp_method_at(EC, N, D), _, fail), \+ ( cpp_class_method(D, N, Qs, _, _, _), memberchk(static, Qs) ), H = 'call to non-static member function \'' ),
+    (   cpp_static_body_now(Ctx) -> ( K == data -> W = static_member_use(N) ; W = nonstatic_no_object )
+    ;   \+ ( K == data -> cpp_data_member(EC, N, []) ; D == EC ) -> ( K == data -> W = fault(['invalid use of non-static data member \'', N, '\'']) ; W = nonstatic_no_object )   % a base's
+    ;   cpp_class_bare_name(EC, A), cpp_class_bare_name(Ctx, I), W = fault([H, N, '\' of \'', A, '\' from nested type \'', I, '\'']) ).
+cpp_class_bare_name(C, A) :- dr_class_spelled(C, S), ( sub_atom(S, B, 1, _, '<') -> true ; atom_length(S, B) ), findall(K, ( sub_atom(S, K0, 2, _, '::'), K0 < B, K is K0 + 2 ), Ks), ( Ks == [] -> A = S ; max_list(Ks, M), sub_atom(S, M, _, 0, A) ).
+cpp_nested_outer(C, N, EC) :- \+ cpp_nested_names(C, N), cpp_enclosing(C, E), E \== C, atom(E), E \== none, ( cpp_nested_names(E, N) -> EC = E ; cpp_nested_outer(E, N, EC) ).
+cpp_nested_names(C, N) :- catch(( cpp_has_member(C, N) -> true ; cpp_data_member(C, N, _) -> true ; cpp_method_at(C, N, _) ), _, fail), !.
 %% ... one that the file declares after the use alone is undeclared there
 cpp_named_later(N) :- nb_current('$cpp_line', L), integer(L), nb_getval('$ccl_src_file', F), ( sub_atom(N, _, _, _, '.') -> fail ; true ), dr_en_toks(F, Ts), findall(L1, ( append(_, [tok(kw, K, _)|R], Ts), memberchk(K, [struct, class, union, enum, namespace, using]), ( R = [tok(id, N, L1)|_] ; K == enum, R = [tok(kw, _, _), tok(id, N, L1)|_] ), integer(L1) ), Ls),
     Ls \== [], \+ ( member(L2, Ls), L2 =< L ).
