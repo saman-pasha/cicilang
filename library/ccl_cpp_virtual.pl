@@ -156,7 +156,7 @@ cpp_strip_top(T, T).
 cpp_bare_static_class(Ctx, N, Ctx) :- atom(Ctx), Ctx \== none, \+ cpp_data_member(Ctx, N, _), cpp_static_member(Ctx, N, _), !.
 cpp_bare_static_class(none, N, C) :- cpp_class_ctx(C), C \== none, \+ cpp_data_member(C, N, _), cpp_static_member(C, N, _), !.
 cpp_dynamic_cast(T, X, E) :- T = ptr(_, base(_, [void])), !,   % `dynamic_cast<void *>': THE COMPLETE OBJECT, the table's offset-to-top added (0.112; refused by name since 0.108)
-    ( cpp_dynamic_source(T, X, S), cpp_polymorphic(S) -> E = dyncast(X, void, void, T) ; cpp_refuse(0, dynamic_cast_to_void) ).
+    ( cpp_dynamic_source(T, X, S), cpp_not_polymorphic(S), cpp_poly_class(S) -> E = dyncast(X, void, void, T) ; cpp_refuse(0, dynamic_cast_to_void) ).
 cpp_dynamic_cast(T, X, E) :- T = ptr(_, D0), cpp_class_of_type(D0, D), !, cpp_dynamic_source(T, X, S),
     ( ( S == D ; cpp_derives(S, D) ) -> E = cast(T, X) ; cpp_not_polymorphic(S), cpp_rtti_needed(dynamic_cast_requires_rtti), cpp_rtti_chain(S, SC), cpp_rtti_chain(D, DC), E = dyncast(X, SC, DC, T) ).
 cpp_dynamic_cast(T, X, E) :- ( T = ref(_, D0) ; T = rref(_, D0) ), cpp_class_of_type(D0, D), !, cpp_dynamic_glvalue(T, X, S),
@@ -166,7 +166,7 @@ cpp_dynamic_cast(T, X, _) :- ( T = ptr(_, D) ; T = ref(_, D) ; T = rref(_, D) ),
     ;   cpp_type_spelled(D, A), cpp_refuse_prog(not_a_class(A)) ).
 cpp_dynamic_cast(T, _, _) :- cpp_type_spelled(T, B), cpp_refuse_prog(dynamic_target(B)).
 %% ... a downcast and a cross-cast from a class with no virtual function (1.6.214; [expr.dynamic.cast]/6): built, it read the object's first bytes as its table
-cpp_not_polymorphic(S) :- ( nb_getval('$cpp_in_lib', no), \+ cpp_has_table(S), \+ cpp_lib_class(S), dr_class_spelled(S, A) -> cpp_refuse_prog(not_polymorphic(A)) ; true ).
+cpp_not_polymorphic(S) :- ( nb_getval('$cpp_in_lib', no), \+ cpp_poly_class(S), \+ cpp_lib_class(S), dr_class_spelled(S, A) -> cpp_refuse_prog(not_polymorphic(A)) ; true ).
 %% A DYNAMIC_CAST'S OPERAND AND TARGET (1.6.14; [expr.dynamic.cast]/1, /2), in clang++'s words: to a pointer the operand is a
 %% pointer, `cannot use dynamic_cast to convert from 'void' to 'S *'' -- an integer's and a class value's alike --, and a
 %% pointer to a class, `'int' is not a class type'; to a reference a glvalue of a class, a void value to an lvalue reference

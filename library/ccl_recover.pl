@@ -352,7 +352,7 @@ ir_rc_redo(for_each(L, V, R, S), error(X, _), _) :- !, ir_line(L), ir_where(W), 
 ir_rc_redo(switch(L, X, S), _, Sn) :- !, ir_rc_drop(Sn), ( S = block(Is) -> true ; Is = [S] ),
     nb_setval('$ir_rc_pt', none), ir_rc_part(( ir_line(L), ( ccl_lang(c), ir_inc_value(X, n(XA, _, _)), ir_rc_try(X, XE), \+ ( nonvar(XE), ir_rc_class(XE, clang, _) ) -> ir_fail(switch_operand(XA)) ; true ), ir_expr(X, _, T0, L0), ir_switch_literal(X), ir_switch_operand(X, T0, L0), ir_switch_type(T0, PT, _), nb_setval('$ir_rc_pt', PT) ), [X]),
     nb_getval('$ir_rc_pt', PT1),
-    ir_env_push, ir_loop_push(le, none), ir_rc_cases(Is), ir_loop_pop, ir_env_pop,   % its labels' duplicates at its end, as clang's ActOnFinishSwitchStmt says them (1.6.214)
+    ir_impl_in(Im), ir_env_push, ir_loop_push(le, none), ir_rc_cases(Is), ir_loop_pop, ir_env_pop, ir_impl_out(Im),   % its labels' duplicates at its end, as clang's ActOnFinishSwitchStmt says them (1.6.214)
     ( PT1 \== none -> ir_rc_case_dups(Is, PT1), ( ir_rc_cases_fold(Is) -> ir_rc_part(ir_case_ranges(Is, PT1), []) ; true ) ; true ).
 ir_rc_redo(expr(_, X), E, _) :- !, ir_rc_head(E, [X]).
 ir_rc_redo(return(_, X), E0, _) :- !, ( nb_current('$ir_ret', RT), compound(RT) -> ir_rc_inc_site(returning, X, RT, E0, E) ; RT = none, E = E0 ), ir_rc_head(E, [X]),
@@ -390,13 +390,12 @@ ir_rc_vars([], _, _, _).
 ir_rc_vars([V|Vs], L, Sto, B) :- ir_stmt(declaration(L, Sto, B, [V])), ir_rc_vars(Vs, L, Sto, base([], [int])).
 ir_rc_body(S, LE) :- ir_loop_push(LE, lc), ir_stmt(S), ir_loop_pop.
 ir_rc_cases([]).
-ir_rc_cases([case(L, X, S)|Is]) :- !, ir_rc_part(( ir_line(L), ir_rc_case_label(X) ), [X]), ir_rc_cases([S|Is]).
+ir_rc_cases([case(L, X, S)|Is]) :- !, ( X = gnu_range(A, B) -> Xs = [A, B] ; Xs = [X] ), forall(member(Y, Xs), ir_rc_part(( ir_line(L), ir_rc_case_label(Y) ), [Y])), ir_rc_cases([S|Is]).   % each end of a range (1.6.214)
 ir_rc_cases([default(_, S)|Is]) :- !, ir_rc_cases([S|Is]).
 ir_rc_cases([S|Is]) :- ir_stmt(S), ir_rc_cases(Is).
 ir_rc_cases_fold(Is) :- ir_case_range_list(Is, Rs), \+ ( member(_-A-B, Rs), member(X, [A, B]), \+ ir_case_wide(X), \+ catch(ir_const_int(X, _), _, fail) ).
-ir_rc_case_label(gnu_range(A, B)) :- !, ir_rc_case_label(A), ir_rc_case_label(B).
 ir_rc_case_label(X) :- ( ir_case_wide(X) ; catch(ir_const_int(X, _), _, fail) ), !.
-ir_rc_case_label(X) :- ( nb_current('$ir_rc_pt', PT) -> true ; PT = none ), ir_case_nonconst(X, PT, W0), ( W0 = undeclared_call(_) -> ir_where(Wh), ir_rc_note(error(not_lowered(W0), Wh)), W = case_nonconst ; W = W0 ), ir_fail(W).   % clang's words of a value that is no constant, `not lowered yet: case(id(n))' here (1.6.196)
+ir_rc_case_label(X) :- ( nb_current('$ir_rc_pt', PT) -> true ; PT = none ), ir_case_nonconst(X, PT, W0), ( W0 = undeclared_call(_) -> W = case_nonconst ; W = W0 ), ir_fail(W).   % clang's words of a value that is no constant, `not lowered yet: case(id(n))' here (1.6.196)
 %% a part of a statement that is lowered again: its error noted, the walk's state its own again
 ir_rc_part(G, Xs) :- ir_rc_snap(Sn), ( catch(G, E, true) -> true ; E = none ), ( var(E) -> true ; E == none -> ir_rc_restore(Sn) ; ir_rc_through(E) -> throw(E) ; ir_rc_restore(Sn), ir_rc_head(E, Xs) ).
 %% A BLOCK'S DECLARATION THAT NAMES AN UNKNOWN TYPE: one that a storage class, a qualifier or a record leads is a declaration to
@@ -452,8 +451,8 @@ ir_rc_say(word(X), where(_, line(L))) :- ir_rc_put(w(X, none, L)).
 ir_rc_say(implicit(F), Wh) :- nb_getval('$ir_rc_impl', Is), \+ memberchk(F, Is), !, nb_setval('$ir_rc_impl', [F|Is]), forall(( member(K, ['$ir_implicit_fns', '$ir_implicit_lib']), nb_current(K, Fs), memberchk(F, Fs) ), ( exclude(==(F), Fs, Fs1), nb_setval(K, Fs1) )),   % a try's lowering noted it, and said nothing (1.6.214)
     ( Wh = where(_, line(L)), integer(L), L > 0 -> nb_getval('$ir_line', L0), nb_setval('$ir_line', L), ir_implicit_note(F), nb_setval('$ir_line', L0) ; ir_implicit_note(F) ).
 ir_rc_say(implicit(_), _).
-ir_rc_impl_mark :- findall(F, ( member(K, ['$ir_implicit_fns', '$ir_implicit_lib']), nb_current(K, Fs), member(F, Fs) ), Is), nb_setval('$ir_rc_impl', Is).
 ir_rc_say(kept(K), _) :- ir_rc_refused_stmt(K).
+ir_rc_impl_mark :- findall(F, ( member(K, ['$ir_implicit_fns', '$ir_implicit_lib']), nb_current(K, Fs), member(F, Fs) ), Is), nb_setval('$ir_rc_impl', Is).
 %% ... THE WORDS OF AN OPERAND THAT IS WHOLE, AFTER ONE THAT IS NOT (1.6.214): `nope + (p > 1)' said the pointer's comparison nothing, and `ex(nope, p = c)' not the qualifier that it drops; the
 %% lowering ends at the first error, and what stands before it had its words. The greatest whole operands alone, each once
 ir_rc_say(whole(X), where(_, line(L))) :- nb_getval('$ir_line', L0), nb_setval('$ir_line', L), catch(ir_dry(X, Ws, _), _, Ws = []), nb_setval('$ir_line', L0), forall(( member(W, Ws), ir_other_word(W, _), \+ ir_uneval_truth(X, W) ), ir_rc_put(w(W, none, L))).   % none of a full expression's, which an expression with an error has not
