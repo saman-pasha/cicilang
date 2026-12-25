@@ -1644,6 +1644,8 @@ ck_array_part(cast(_, E), P) :- !, ck_array_part(E, P).
 ck_array_part(ccast(_, _, E), P) :- !, ck_array_part(E, P).
 ck_array_part(cond(_, A, B), P) :- !, ( ck_array_part(A, P) ; ck_array_part(B, P) ).
 ck_array_part(bin(Op, A, B), P) :- !, memberchk(Op, ['+', '-']), ( ck_array_part(A, P) ; Op == '+', ck_array_part(B, P) ).
+%% ... and of a class that a constructor or its members make of such a place, a container's own iterator (1.6.214): `It begin() { return It(e); }' was `no owner behind: '$it_3''
+ck_array_part(stmt_expr(block(Is)), P) :- !, member(expr(_, I), Is), ( I = assign('=', _, V) ; I = call(id(_), [_|As]), member(V, As) ), ck_array_part(V, P).
 ck_array_part(E, P) :- ck_param_part(E, P), catch(ccl_type_of(E, T), _, fail), catch(ccl_resolve_type(T, arr(_, _)), _, fail).
 ck_param_part(id(P), P) :- atom(P), catch(ccl_declared(P, T), _, fail), ( T = ref(_, _) ; T = rref(_, _) ), !.   % C++'s reference parameter
 ck_param_part(arrow(id(P), _), P) :- atom(P).
@@ -1732,7 +1734,7 @@ ck_static_items([]).
 ck_static_items([item(_, V)|Is]) :- ( V = init(Js) -> ck_static_items(Js) ; ck_number_read(V) -> true ; ck_static_leaf(V) ), ck_static_items(Is).
 ck_static_part(declaration(_, _, _, [var(N, _, none)]), N).
 ck_static_part(expr(_, assign('=', L, V)), N) :- ck_static_part_of(L, N), ck_static_leaf(V).
-ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), ck_static_part_of(L, N), forall(member(X, As), ( catch(ccl_type_of(X, T), _, fail), ccl_resolve_type(T, R), ccl_is_arith(R) )).
+ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), ck_static_part_of(L, N), forall(member(X, As), ( catch(( ccl_type_of(X, T), ccl_resolve_type(T, R), ccl_is_arith(R) ), _, fail) -> true ; ck_static_leaf(X) )).   % (and static storage, or a place in a parameter's object, 1.6.214)
 ck_static_part_of(id(N), N) :- !.
 ck_static_part_of(member(E, _), N) :- !, ck_static_part_of(E, N).
 ck_static_part_of(deref(E), N) :- ck_strip_casts(E, addr(E1)), ck_static_part_of(E1, N).

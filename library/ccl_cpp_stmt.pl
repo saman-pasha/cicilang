@@ -959,7 +959,7 @@ cpp_generic_invoker(C, R, Ps1, V, Inv) :-
         ( ccl_resolve_type(R, base(_, [void])) -> B0 = block([expr(0, Call)]) ; B0 = block([return(0, Call)]) ),
         cpp_isolated(( ccl_declare(Inv, fn(R, IPs, V)), cpp_method_body(none, R, IPs, B0, B1) )),
         cpp_add_instance_items([function(0, static, R, Inv, IPs, V, B1)]) ).
-cpp_conv_target(T0, T) :- cpp_unref_all(T0, T1), cpp_strip_quals(T1, _, T).
+cpp_conv_target(T0, T) :- cpp_unref_all(T0, T1), cpp_strip_quals(T1, _, T2), ( T2 = base(_, [typedef(scoped(_, _))]) -> cpp_type_or_self(T2, T) ; T = T2 ).   % a name through its scope is what it names (1.6.214): `len(q)' of `len(std::string_view)' over a std::string was `no conversion from 'std::basic_string<char>''
 %% a CAST is direct-initialization: an explicit conversion operator applies, and a cast to bool is the contextual one
 %% (`(bool) cin' is basic_ios's `explicit operator bool()')
 cpp_cast_to(E, T, E1) :- ccl_resolve_type(T, base(_, [bool])), cpp_class_of_type_of(E, _), !, cpp_to_bool(E, E0), ( E0 == E -> E1 = E ; E0 = call(id(N), _), catch(ccl_declared(N, fn(base(_, [bool]), _, _)), _, fail) -> E1 = E0 ; E1 = cast(base([], [bool]), E0) ).

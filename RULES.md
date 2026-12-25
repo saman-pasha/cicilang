@@ -13843,6 +13843,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   conversion functions give other types is one that nothing converts (`cpp_class_unmade/3`). A conversion function to a
   const class's lvalue binds no reference that is not const: `no viable conversion from 'G' to 'S'`, its declaration
   noted (`cpp_conv_const_lref/2`), where it built and wrote through it. `castuser1.cpp` to `castuser4.cpp`. (1.6.214)
+- A CONVERSION FUNCTION'S TARGET BY ITS SCOPED NAME IS WHAT THE NAME NAMES (1.6.214; [over.match.conv]/1;
+  `cpp_conv_target/2`): `len(q)` of `size_t len(std::string_view)` over a `std::string q` was `no conversion from
+  'std::basic_string<char>' to 'std::basic_string_view<char>'`, valid C++ refused in every version, where `using
+  std::string_view;` built. `svconv1.cpp`. (1.6.214)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,

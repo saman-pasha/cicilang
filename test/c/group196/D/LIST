@@ -853,3 +853,10 @@ castuser|r|castuser1.cpp|-std=c++20
 castuser|w|castuser2.cpp|-ferror-limit=0
 castuser|w|castuser3.cpp|
 castuser|w|castuser4.cpp|
+svconv|r|svconv1.cpp|-std=c++20
+iterown|r|iterown1.cpp|
+iterown|r|iterown2.cpp|-std=c++20
+iterown|f|iterown_bad1.cpp|
+iterown|f|iterown_bad2.cpp|
+iterown|f|iterown_bad3.cpp|
+iterown|f|iterown_bad4.cpp|
