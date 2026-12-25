@@ -26114,6 +26114,16 @@ in the first topic (The ccllib gate).
   `std::function<int(int)> ha(); ... ha()(5)` called through a pointer into that slot, and the destructor freed the
   stack (`free(): invalid pointer`, measured over 0.191). No other assignment of a class takes this road: a program's
   `x = f()` may alias x in f, and is copied as clang copies it. `tempsret.cpp`. (0.192)
+- A CLASS THAT A CALL RETURNS IN MEMORY AND THAT IS USED WHERE IT STANDS IS THE OBJECT THAT THE CALL MADE (1.6.214;
+  [class.temporary]/1-2, C17 6.2.4/8; `ir_call_object/4` in `ir_lval_/4` and `ir_ref_of/2`, `ir_cond_object/4`,
+  `ir_temp_call/4` in `ir_effect/1`): `parse(t).value().str()` over a std::map, `const J &r = f();`, `see(f())` for a
+  reference to const, `v.get(1).ok()` of a virtual function and `(c ? f() : g()).h()` loaded the object from the call's
+  own slot and stored it into a second one, a copy by its bytes, in every version: a class that holds its own address, a
+  map's or a list's last node, pointed into the first, and the program read a freed frame or stopped, with NO WORD. The
+  call's slot is the place now; a conditional whose arms both make the class makes it where the arm taken does, which
+  was `not lowered yet: lvalue(cond(...))` under a member; and the desugaring's `$tmp = f()` is given in place inside an
+  expression too, where it was in a statement alone (0.192). `objtemp1.cpp`, `objtemp2.cpp` over the library's map and
+  list. (1.6.214)
 - A CLASS PRVALUE HANDED TO A BY-VALUE PARAMETER IS THE PARAMETER ([class.copy.elision]/1; 0.197; `ir_arg_in_place/4` in
   `ir_args_/5`): where the parameter crosses by invisible reference (the Itanium ABI's `indirect`), the temporary the
   desugaring made (`$tmp...`), the copy it made for an lvalue (`$copy...`) and a call that returns the class through the

@@ -1075,7 +1075,7 @@ ck_slot_holder(R0, SK) :- ck_slot_form(R0, R), ck_slot_path(R, P, Root), \+ ck_i
 ck_slots_under(L0, Ks) :- ck_slot_form(L0, L), ck_slot_path(L, P, R), ( ck_is_param(R) -> fail ; ck_is_local(R) -> Ss = [] ; nb_current('$ck_static_slots', Ss) -> true ; Ss = [] ), ( nb_current('$ck_local_slots', Ls) -> true ; Ls = [] ),
     atom_concat(P, '.', Pre), findall(K, ( ( member(K, Ls) ; member(K, Ss) ), atom_concat(Pre, _, K) ), Ks), Ks \== [].
 %% ... but moved whole, which empties its slots (1.6.214): `struct job t = move(a[i]); a[i] = move(a[j]); a[j] = move(t);'
-ck_slots_moved(E, Ks) :- nonvar(E), ck_slot_holder(E, _), catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail), \+ ck_const_type(T), ck_slots_under(E, Ks).
+ck_slots_moved(E, Ks) :- nonvar(E), ck_slot_holder(E, _), catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail), \+ ck_const_type(T), \+ ck_fields_destroyed(T), ck_slots_under(E, Ks).
 %% ... nor is it handed or returned whole (1.6.214): the callee frees the field, `eat(g[1]); g[1].data = strdup("b");', and the store freed it again
 ck_slot_whole(E, Form) :- compound(E), ck_slot_holder(E, SK), !, ck_slot_kind(SK, elem_not_moved, Kd), ck_fail(Kd, SK, Form).
 ck_slot_whole(_, _).
@@ -4522,7 +4522,7 @@ ck_hs_fill(L, R, Hs, _, _, Form, St0, St) :- R = compound_lit(_, _), !, catch(cc
 ck_hs_fill(L, move(E), Hs, Name, W, Form, St0, St) :- ( ck_struct_path(E, St0, K) -> true ; ck_path(E, K) ), ck_own_under(St0, K, [_|_]), !, ck_hs_fill(L, E, Hs, Name, W, Form, St0, St).   % `v[j] = move(t);', a local's, as `v[j] = t;'
 ck_hs_fill(L, R, Hs, Name, W, Form, St0, St) :- ( ck_borrowed_owner(R, St0) -> ck_fail(owner_copied, Name, Form) ; true ), ( R = move(E), ( ck_hs_object(E, St0, EHs) ; ck_slots_moved(E, EHs) ) -> ck_expr(R, St0, St1), Kd = EHs ; Kd = none, ( ( R = call(_, _) -> true ; catch(ccl_type_of(L, T), _, fail), ck_own_type(T) ) -> ck_into_own(none, R, Form, St0, St1, _) ; ck_into_plain(Name, R, Form, W, St0, St1) ) ),
     ck_strip_move(R, R1), ( ( ck_struct_path(R1, St0, K) -> true ; ck_path(R1, K) ), ck_own_under(St0, K, Fs0), Fs0 \== [] -> findall(F, ( member(F, Fs0), \+ ck_state(St0, F, null) ), Fs), ck_move_out(St1, Fs, Form, St2) ; K = none, St2 = St1 ),
-    findall(H, ( member(H, Hs), H = h(_, _, N), ( K \== none -> member(S, ['.', '->']), atomic_list_concat([K, S, N], Y), ck_state(St0, Y, live) ; K == none, ( Kd == none -> R1 = call(_, _) ; Kd = [h(_, _, _)|_] -> \+ ( member(H1, Kd), H1 = h(_, _, N1), ck_hs_last(N, L1), ck_hs_last(N1, L1), ck_hs_empty(H1, St0) ) ; true ) ) ), Gs), ck_hs_stored_all(Hs, null, Form, St2, St3), ck_hs_stored_all(Gs, fresh, Form, St3, St).
+    findall(H, ( member(H, Hs), H = h(_, _, N), ( K \== none -> member(S, ['.', '->']), atomic_list_concat([K, S, N], Y), ck_state(St0, Y, live) ; K == none, ( Kd == none -> R1 = call(G, _), \+ ( G = id(Fn), ccl_nm_get('$ck_ret_nulls', Fn, RNs), atom_concat('.', N, DN), memberchk(DN, RNs) ) ; Kd = [h(_, _, _)|_] -> \+ ( member(H1, Kd), H1 = h(_, _, N1), ck_hs_last(N, L1), ck_hs_last(N1, L1), ck_hs_empty(H1, St0) ) ; true ) ) ), Gs), ck_hs_stored_all(Hs, null, Form, St2, St3), ck_hs_stored_all(Gs, fresh, Form, St3, St).
 %% a place's own field at its key's end, as the other object names it
 ck_hs_last(N, L) :- ( sub_atom(N, B, 1, _, '.'), B1 is B + 1, sub_atom(N, B1, _, 0, L), \+ sub_atom(L, _, _, _, '.') -> true ; L = N ).
 ck_hs_stored_all([], _, _, St, St).
@@ -5591,7 +5591,7 @@ ck_consume_or_use(E, St0, St) :- ck_owner_path(St0, E, K), !, ck_base_use(E, St0
 ck_consume_or_use(move(E), St0, St) :- !, ck_expr(move(E), St0, St).
 ck_consume_or_use(E, St0, St) :- ck_path(E, K), ck_by_value(E), ck_has_array_under(St0, K), !, ck_fail(own_array_by_value, K, E).
 ck_consume_or_use(E, St0, _) :- ck_borrowed_owner(E, St0), \+ ck_ref_result, !, ck_borrowed_words(E, N), ck_fail(owner_copied, N, return(E)).   % `return *s;' over a parameter s (1.6.214); a reference result copies nothing: `Bag &me() { return *this; }'
-ck_consume_or_use(E, St0, St) :- ck_struct_path(E, St0, K), ck_by_value(E), ck_own_under(St0, K, Fs), Fs \== [], !, ck_expr(E, St0, St1), ck_move_out(St1, Fs, E, St).
+ck_consume_or_use(E, St0, St) :- \+ ck_borrowed_owner(E, St0), ck_struct_path(E, St0, K), ck_by_value(E), ck_own_under(St0, K, Fs), Fs \== [], !, ck_expr(E, St0, St1), ck_move_out(St1, Fs, E, St).
 ck_consume_or_use(E, St0, St) :- ck_given_expr(E, St0, St1), ck_loose_taken(E, St1, St).
 ck_ref_result :- nb_getval('$ck_ret', R), ck_ref_as_ptr(R, P), P \== R.
 %% a struct held by value, not a pointer to one (whose own fields are the struct's, not the pointer's to move)

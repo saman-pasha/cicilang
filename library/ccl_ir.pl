@@ -2181,6 +2181,7 @@ ir_stored(bf(_, _, _, W, _), T, LL, V0, V) :- \+ ir_is_bool(T), ir_bits(LL, K), 
     ( ir_signed(T) -> Op = ' = sext ' ; Op = ' = zext ' ), ir_fresh(V), ir_ins([V, Op, NL, ' ', X, ' to ', LL]).
 ir_stored(Slot, T, LL, V0, V) :- ( nb_current('$ir_held', gone(V0)), atom(Slot) -> ir_wide(T, LL, S), ir_put_align(T, Al), ir_given(at(Slot, S, Al, false, obj), LL, V) ; V = V0 ).
 %% ... an expression whose value nothing reads: a record's load is no line, but a volatile object's, which is read into a temporary
+ir_effect(assign('=', id(N), R)) :- ir_temp_call(N, R, Addr, T), !, ir_init(Addr, T, R).   % a temporary with a destructor, in an expression too: `f().g()' (1.6.214)
 ir_effect(E) :- ir_expr(E, V, T, LL), ( ir_lent(V, at(_, _, _, Vol, _)) -> ( Vol == true -> ir_fresh(P), ir_alloca_typed(P, T), ir_put_new(P, T, LL, V) ; ir_taken(V, _) ) ; true ).
 %% an integer constant as LLVM writes it for iK: two's complement when the top bit is set. A WIDE CONSTANT IS EXACT (0.155):
 %% past 59 bits the value and the test are the wide arithmetic's, since cocolog's integers have 61 bits -- a 63-bit
@@ -8115,6 +8116,7 @@ ir_lval_(E, P, T, LL) :- ir_string_literal(E), ccl_lang(cpp), !, ir_expr(E, P, _
 ir_lval_(id(N), Addr, T, LL) :- !, ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_enum_name(N) -> ir_fail(address_of_rvalue(int)) ; ir_undeclared(N) ), ir_deprecated_use(N, Addr0, T00), ir_tlsw_addr(N, T00, Addr0, Addr1), ir_ref_slot(Addr1, T00, Addr, T0), ccl_resolve_type(T0, T), ir_place_ll(T, LL).
 ir_lval_(scoped(_, N), Addr, T, LL) :- !, ir_lval(id(N), Addr, T, LL).
 ir_lval_(global_fn(N), Addr, T0, ptr) :- !, ccl_gdeclared(N, T0), ir_gname(N, T0, S), atom_concat('@', S, Addr), ir_note_extern(S, T0).   % ... and its address (1.6.34)
+ir_lval_(call(F, Args), Addr, T, LL) :- ir_call_object(call(F, Args), T, LL, Addr), !.
 ir_lval_(call(F, Args), Addr, T, LL) :- !,                                 % C++: a call's reference result is a place
     ir_call_asked(F), ir_call(F, Args, V, RT),
     (   ( RT = ref(_, T0) ; RT = rref(_, T0) ) -> ccl_resolve_type(T0, T), ir_place_ll(T, LL), Addr = V
@@ -8126,6 +8128,7 @@ ir_lval_(deref(E), Addr, T, LL) :- !, ir_ptr_operand(E, Addr, PT0), ( catch(ccl_
 %% the value form phis the values. `std::min' is `return __b < __a ? __b : __a;' in a `const _Tp &'-returning
 %% function, and with no clause here the conditional was a prvalue: `ir_ref_of' materialized a temporary, stored
 %% the STRUCT into it and returned its address, so `std::min(a, b).c_str()' read a dead temporary's bytes.
+ir_lval_(cond(C, A, B), Addr, T, LL) :- ir_cond_object(cond(C, A, B), T, LL, Addr), !.
 ir_lval_(cond(C, A, B), Addr, T, LL) :- ir_cond_arm(A), ir_cond_arm(B), !, ir_word_line(L),
     ir_label(LT), ir_label(LF), ir_label(LE), ir_cond(C, CC), ir_end(['br i1 ', CC, ', label %', LT, ', label %', LF]),
     ir_block(LT), ir_lval(A, SA, T, LL), ir_slot_addr(SA, VA), ir_arm_join(VA, ['br label %', LE], InA),
@@ -8488,6 +8491,8 @@ ir_ref_of(ccast(reinterpret, T, E), P) :- ( T = ref(_, _) ; T = rref(_, _) ), !,
 ir_ref_of(ccast(K, T, E), P) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ir_ref_to(ccast(K, T, E), T, P).
 ir_ref_of(ccast(_, T, E), P) :- !, ir_ref_of(cast(T, E), P).                          % a C++ cast keeps its word to here
 ir_ref_of(cast(T, E), P) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ir_ref_to(cast(T, E), T, P).   % the bind again: no temporary between; from a base to a derived class and back too (1.6.214)
+ir_ref_of(cond(C, A, B), P) :- ir_cond_object(cond(C, A, B), _, _, P), !.
+ir_ref_of(call(F, Args), P) :- ir_call_object(call(F, Args), _, _, P), !.
 ir_ref_of(call(F, Args), P) :- !, ir_call_asked(F), ir_call(F, Args, V, RT),
     (   ( RT = ref(_, _) ; RT = rref(_, _) ) -> P = V                                     % a reference RESULT is the address already
     ;   ccl_resolve_type(RT, T), ir_type(T, LL), ir_put_temp(V, T, LL, P) ).   % a call's VALUE bound to a const reference, `std::min<size_type>(a.max_size(), n)': the temporary C++ materializes for it
@@ -8644,6 +8649,14 @@ ir_init_slice(T, E, deref(cast(ptr([], T), addr(E)))) :- compound(E), \+ E = ini
 %% file scope `item(declaration(y))'
 ir_complex_items([item([], A0), item([], B0)|Xs], A, B, W) :- ir_unbraced(A0, A), ir_unbraced(B0, B), ( Xs == [] -> W = [] ; ir_excess_of(scalar, Xs, W) ).
 ir_unbraced(E0, E) :- ( nonvar(E0), E0 = init([item([], X)]) -> ir_warn(braced_scalar), E = X ; E = E0 ).
+%% A CALL'S VALUE USED AS A PLACE IS THE OBJECT THAT THE CALL MADE (1.6.214; [class.temporary]/2, C17 6.2.4/8): a class that a call returns in memory was loaded and stored into a second
+%% temporary, a copy by its bytes, so an object that holds its own address -- a std::map, whose last node points to it -- was another's: `parse(t).value().str()' over a map read
+%% the freed frame, and stopped, with no word; and so did `const J &r = f();' and an argument for a reference to const
+ir_call_object(call(F, Args), T, LL, P) :- ( F = id(N), atom(N), ccl_declared(N, fn(RT, _, _)) -> true ; catch(ccl_type_of(call(F, Args), RT), _, fail), RT \== unknown ), RT \= ref(_, _), RT \= rref(_, _), ir_ret_abi(RT, Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), !,
+    ir_call_asked(F), ccl_resolve_type(RT, T), ir_type(T, LL), ir_fresh(P), ir_alloca_typed(P, T), nb_setval('$ir_sret_into', P), ir_call(F, Args, _, _), nb_setval('$ir_sret_into', none).
+%% ... and of a conditional whose arms both make one, `(c ? f() : g()).h()', made where the arm taken makes it
+ir_cond_object(E, T, LL, P) :- ccl_lang(cpp), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ccl_resolve_type(T0, T), T = base(_, [struct(_, _)]), ir_init_in_place(T, E), ir_type(T, LL), ir_fresh(P), ir_alloca_typed(P, T), ir_init(P, T, E).
+ir_temp_call(N, R, Addr, T) :- atom(N), sub_atom(N, 0, 4, _, '$tmp'), nonvar(R), ( R = call(_, _) ; R = cond(_, _, _) ), ir_lookup(N, loc(Addr, T0)), T0 \= ref(_, _), T0 \= rref(_, _), ccl_resolve_type(T0, T), ( ir_sret_call(R, T) -> true ; R = cond(_, _, _), ir_init_in_place(T, R) ), !.
 ir_sret_call(call(id(N), _), T) :- atom(N), ccl_declared(N, fn(RT, _, _)), ir_same_object(T, RT), ir_ret_abi(RT, Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), !.
 ir_prvalue_block(stmt_expr(block(Is)), Tmp, TT, Pre) :-
     append(Pre0, [expr(_, id(Tmp))], Is), atom(Tmp), ( sub_atom(Tmp, 0, _, _, '$tmp') ; sub_atom(Tmp, 0, _, _, '$ret') ), ir_take_tmp_decl(Pre0, Tmp, TT, Pre).
@@ -9893,9 +9906,8 @@ ir_stmt_(ifce(_, _, RT)) :- !, ir_stmt(RT).                                     
 %% (0.192): the desugaring declares a temporary of a class with a destructor by the statement and gives it its value
 %% by `$tmp = f()' (cpp_temp_call: `ha()(5)'); copied bitwise from the call's own slot, a class that holds its own
 %% address -- a std::function's small buffer -- pointed into that slot, and its destructor freed the stack.
-ir_stmt_(expr(L, assign('=', id(N), R))) :- atom(N), sub_atom(N, 0, 4, _, '$tmp'), ( sub_atom(N, 4, 1, _, d) -> ir_unused_warn_at(L, assign('=', id(N), R)) ; true ), ir_lookup(N, loc(Addr, T0)), T0 \= ref(_, _), T0 \= rref(_, _),
-    ccl_resolve_type(T0, T), ir_sret_call(R, T), !, ir_line(L),
-    nb_setval('$ir_sret_into', Addr), ir_expr(R, _, _, _), nb_setval('$ir_sret_into', none).
+ir_stmt_(expr(L, assign('=', id(N), R))) :- atom(N), sub_atom(N, 0, 5, _, '$tmpd'), ir_temp_call(N, R, _, _), ir_unused_warn_at(L, assign('=', id(N), R)), fail.
+ir_stmt_(expr(L, assign('=', id(N), R))) :- ir_temp_call(N, R, _, _), !, ir_line(L), ir_effect(assign('=', id(N), R)).
 ir_stmt_(expr(L, born(P, E))) :- !, ir_line(L), ir_lval(P, Slot, T, _), ir_slot_addr(Slot, Addr), ir_init(Addr, T, E).
 ir_stmt_(expr(L, E)) :- !, ir_line(L), ir_warn_mark(M), ir_vol_disc(E), ir_effect(E), ir_unused_warn_at(L, E), ir_warn_stage(M).
 %% AN OBJECT'S BIRTH (1.6.196; [dcl.init.general]/16.6.1): the desugaring's `born(Place, Value)', a prvalue of the class made where the

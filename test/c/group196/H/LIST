@@ -633,3 +633,5 @@ initnull|f|initnull_bad3.c|
 initnull|f|initnull_bad4.c|
 litover|e|litover1.c|
 initnull|e|initnull1.c|
+objtemp|e|objtemp1.cpp|
+objtemp|e|objtemp2.cpp|

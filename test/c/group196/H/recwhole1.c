@@ -9,6 +9,7 @@ struct two { struct job a, b; };
 struct in { struct job j[2]; };
 struct big { struct in g[2]; int n; };
 static struct job g; static struct job tab[3];
+struct pair { own char *a, *b; }; static struct pair half(const char *s) { struct pair p = {strdup(s), NULL}; return move(p); }
 static struct job mk(int p, const char *s) { struct job j = {p, strdup(s)}; return move(j); }
 static void swp(struct job *a, int i, int j) { struct job t = move(a[i]); a[i] = move(a[j]); a[j] = move(t); }
 static void swp2(struct job *a, int i, int j) { struct job t = {0}; t = move(a[i]); a[i] = move(a[j]); a[j] = move(t); }
@@ -63,6 +64,7 @@ int main(void) {
   g = mk(1, "g"); puts(g.name); tab[1] = move(g); { struct job t = move(tab[1]); tab[1] = move(tab[2]); tab[2] = move(t); } printf("%s %d\n", tab[2].name, tab[1].name == NULL); { struct job t = move(tab[2]); free(t.name); }
   { struct job r[2] = {{0}}; r[0] = mk(1, "al"); struct job *z = &r[0]; struct job t = move(*z); *z = move(r[1]); r[1] = move(t); puts(r[1].name); }
   { struct job q[2] = {{0}}; struct job t = mk(1, "cp"); q[0] = t; puts(q[0].name); free(t.name); }
+  own struct pair *u = calloc(2, sizeof *u); if (!u) return 1; u[1] = half("h"); puts(u[1].a); free(u[1].a); free(u);
   own struct job *e = calloc(2, sizeof *e); if (!e) return 1; e[0] = move(e[1]); printf("%d\n", e[0].name == NULL); free(e);
   return 0;
 }
