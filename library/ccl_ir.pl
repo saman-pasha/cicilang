@@ -1606,6 +1606,8 @@ ir_tname_path(N) :- atomic_list_concat([_, _|_], '.', N), \+ sub_atom(N, _, _, _
 ir_tname_text(N, S) :- ( member(X, ['.local_', '.blktd_']), sub_atom(N, B, _, _, X), B > 0 -> sub_atom(N, 0, B, _, N1) ; N1 = N ), atomic_list_concat(Ps, '.', N1), last(Ps, S).   % the name as it was written
 ir_class_member_value(C, M, type_wants_paren) :- catch(cpp_class_typedef(C, M, _), _, fail), !.
 ir_class_member_value(C, M, nonstatic_use(M)) :- catch(cpp_data_member(C, M, _), _, fail), !.
+%% a name that the function uses before the file declares it, whose error the read said (1.6.214, ccl_early_fns/1); a local of the name is none
+ir_early(N) :- nb_current('$ir_early', Es), Es \== [], atom(N), memberchk(N, Es), \+ ir_local_loc(N, _).
 
 
 %% ---- the environment: locals in frames, then the globals, then the table ------------
@@ -3305,7 +3307,7 @@ ir_const_conv_warn(_, _, _).
 %% the comma were asked whole, whose value folds nowhere
 ir_conv_values_for(T, E, ET, [v(E, ET, live)]) :- E = cond(_, _, _), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !.   % a pointer's null constant is the conditional whole, `int *r = 1 ? 0 : 0;'
 ir_conv_values_for(_, E, ET, Vs) :- ir_conv_values(E, ET, live, Vs).
-ir_conv_values(cond(C, A, B), _, Lv, Vs) :- !, ( ir_cfg_op(C, T, F), \+ ir_cond_parens(C) -> true ; T = yes, F = yes ), ( ir_conv_mixed(A, B) -> G = yes ; G = no ),
+ir_conv_values(cond(C, A, B), _, Lv, Vs) :- !, ( ir_cfg_op(C, T0, F0), ( T0 == yes, F0 == yes -> true ; \+ ir_cond_parens(C) ) -> T = T0, F = F0 ; T = yes, F = yes ), ( ir_conv_mixed(A, B) -> G = yes ; G = no ),
     ir_conv_arm_of(G, A, Lv, T, Vs1), ir_conv_arm_of(G, B, Lv, F, Vs2), append(Vs1, Vs2, Vs).
 ir_conv_values(comma(_, B0), T, Lv, Vs) :- B0 = paren(B), !, ir_conv_values(comma(none, B), T, Lv, Vs).
 ir_conv_values(comma(_, B), _, _, []) :- B = cond(_, _, _), !.   % clang asks no word through a conditional under a comma
@@ -4492,6 +4494,7 @@ ir_expr_(u32str(S), Ref, ptr([], base([], [char32_t])), ptr) :- !, ir_wstring(S,
 ir_expr_(wchr(C), C, base([], Ws), i32) :- !, ir_wchar_words(Ws).
 ir_expr_(u16chr(C), C, base([], [char16_t]), i16) :- !.
 ir_expr_(u32chr(C), C, base([], [char32_t]), i32) :- !.
+ir_expr_(id(N), _, _, _) :- ir_early(N), !, ir_fail(undeclared_use('$rc')).
 ir_expr_(id(N), _, _, _) :- \+ ccl_lang(cpp), atom(N), ir_dep_table([_|_]), \+ ir_lookup(N, _), ir_dep_enumerator_use(N), fail.   % a deprecated enumerator (1.6.125)
 ir_expr_(id(N), V, T, LL) :- \+ ir_lookup(N, _), ccl_enum_value(N, V0), !, ( ir_enumerator_typed(N, ET) -> ir_expr(cast(ET, int(V0)), V, T, LL) ; ir_expr(int(V0), V, T, LL) ).          % C's of an enum past an int its enum's type (1.6.110); an enumerator is its value, typed as a literal of it: an int, or a value no int holds the type its literal has (0.160: `i32 18446744073709551600', or a big(A) term in the text) -- unless A LOCAL SHADOWS IT (0.94): libc++'s <format> has a scoped enum with an enumerator `__ptr' (14), every enumerator is a global name here, and `iterator __r(__ptr)' in the tree's node removal built its iterator from 14 where `__ptr' was the parameter (every erase by iterator in a C++20 program over <set> segfaulted)
 ir_expr_(id(N), V, T, LL) :- \+ ir_lookup(N, _), ccl_func_name(N), !, ir_own_name(N, F), ccl_atom_bytes(F, Cs), ir_expr(str(Cs), V, _, LL), T = ptr([], base([const], [char])).   % `__func__' (0.108); C's `__PRETTY_FUNCTION__' as clang spells it, `int main(void)' (0.166, ir_c_pretty)
@@ -7536,7 +7539,7 @@ ir_implicit_kind(N, K) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ir_type_c
     ;   \+ ccl_c_at_least(23), K = fn ).
 ir_type_called(N) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), catch(ccl_typedef_of(N, _), _, fail), !.
 %% ... an arm of a conditional that calls one, cast to its int (1.6.196)
-ir_arm_implicit(X, X1, I) :- ( compound(X), X \= cast(_, _), catch(ccl_type_of(X, unknown), _, fail), ck_sub_term(Y, X), compound(Y), Y = call(id(N), _), ir_implicit_kind(N, fn) -> X1 = cast(base([], [int]), X), I = yes ; X1 = X, I = no ).
+ir_arm_implicit(X, X1, I) :- ( compound(X), X \= cast(_, _), catch(ccl_type_of(X, XT), _, fail), XT == unknown, ck_sub_term(Y, X), compound(Y), Y = call(id(N), _), ir_implicit_kind(N, fn) -> X1 = cast(base([], [int]), X), I = yes ; X1 = X, I = no ).
 %% A FUNCTION THAT NOTHING DECLARES IS DECLARED BY ITS CALL IN THE BLOCK THAT HOLDS IT (1.6.214; clang's ImplicitlyDefineFunction: the nearest compound statement's scope): a call
 %% after the block's end has the words again, `{ g(1); } g(2);', where one of the function was said. The names of a left block stay out(N), whose calls are an int's still
 ir_impl_in(Im) :- ( nb_current('$ir_implicit_fns', Im) -> true ; Im = [] ).
@@ -8475,6 +8478,7 @@ ir_lval(E, Slot, T) :- ir_lval(E, Slot, T, _).
 ir_lval(E, Slot, T, LL) :- nb_current('$ir_xcols', on), !, ir_xenter(E, S), ( ir_lval_(E, Slot, T, LL) -> ir_xleave(S) ; ir_xleave(S), fail ).   % -g: as ir_expr/4 (0.242)
 ir_lval(E, Slot, T, LL) :- ir_lval_(E, Slot, T, LL).
 ir_lval_(E, Addr, T, LL) :- \+ ( E = id(N), ir_lookup(N, _) ), ccl_literal_type(E, T), !, ir_expr(E, Addr, _, _), ir_type(T, LL).   % a literal, and the function's own name, a place: its array (1.6.218; C17 6.5.1/4), `&"abc"' was `cannot take the address of an rvalue'
+ir_lval_(id(N), _, _, _) :- ir_early(N), !, ir_fail(undeclared_use('$rc')).
 ir_lval_(id(N), Addr, T, LL) :- !, ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_enum_name(N) -> ir_fail(address_of_rvalue(int)) ; ir_undeclared(N) ), ir_deprecated_use(N, Addr0, T00), ir_tlsw_addr(N, T00, Addr0, Addr1), ir_ref_slot(Addr1, T00, Addr, T0), ccl_resolve_type(T0, T), ir_place_ll(T, LL).
 ir_lval_(scoped(_, N), Addr, T, LL) :- !, ir_lval(id(N), Addr, T, LL).
 ir_lval_(global_fn(N), Addr, T0, ptr) :- !, ccl_gdeclared(N, T0), ir_gname(N, T0, S), atom_concat('@', S, Addr), ir_note_extern(S, T0).   % ... and its address (1.6.34)
@@ -10265,8 +10269,9 @@ ir_dead_when(_, _, G) :- call(G).
 %% ... BUT A CONDITIONAL'S CONDITION IN PARENTHESES HIDES WHAT NO CONSTANT DECIDES (1.6.196; CFGBuilder::VisitConditionalOperator asks tryEvaluateBool of the
 %% expression as it is written, an if's and a loop's with its parentheses ignored): `(i | 1) ? a : b;' says `expression result unused', `int r = (i |
 %% 1) ? 1 : 1 << 40;' the shift's word. The tree keeps no parentheses, so the file's tokens of the statement are asked: every `?' of it stands after a group that is the
-%% whole condition
-ir_dead_cond(C, Side, G) :- ( ir_cond_parens(C) -> call(G) ; ir_dead_when(C, Side, G) ).
+%% whole condition. THE TOKENS ARE ASKED LAST, where the condition's tree alone would leave the arm out: the statement is looked for from the
+%% file's first token, so a question at each conditional was the square of the file
+ir_dead_cond(C, Side, G) :- ( ir_cfg_never(C, Side), ir_cond_parens(C) -> call(G) ; ir_dead_when(C, Side, G) ).
 %% ... and a head's condition that has parentheses of its own, `if ((i | 1))', the same
 ir_head_parens(C) :- compound(C), C = bin(_, _, _), \+ ir_us_fold(C, _), ir_here_place(F, L), catch(dr_head_group(F, L), _, fail).
 ir_head_parens_at(L, C) :- integer(L), compound(C), C = bin(_, _, _), \+ ir_us_fold(C, _), ( ccl_line_plain(L, F, L1) -> true ; nb_current('$ccl_src_file', F), L1 = L ), catch(dr_head_group(F, L1), _, fail).
@@ -11841,7 +11846,7 @@ ir_item(function(_, _, _, Name, _, _, _)) :- atom(Name), catch('$cpp_thunk_alias
 ir_item(function(_, _, _, Name, _, _, _)) :- atom(Name), catch('$cpp_consteval'(Name), _, fail), !.   % AN IMMEDIATE FUNCTION IS NOT EMITTED (0.234; [dcl.constexpr]/2): every call of it is folded where it stands (cpp_free_call/5, cpp_consteval_fold/2) or refused, as clang emits none -- libc++'s `__buffer_size' and `__determine_arg_t' were dead functions, and libc++ 22's `is_within_lifetime' holds a builtin no run time has
 ir_item(function(FL, Sto, Ret, Name, Ps, Var, none)) :- atom(Name), !, ir_fdecl_note(Name, FL), ir_lib_static(Sto, Name), ir_seen_fn_note(Name, fn(Ret, Ps, Var), FL, declaration).                 % a PROTOTYPE: nothing to define, and its `declare' line comes from the externals a call names (declval and kin, declared and never defined)
 ir_item(function(FL, nxif(_, Sto), Ret, Name, Params0, Var, Body)) :- !, ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)).   % a noexcept condition the desugaring left (0.199): the storage alone
-ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_fn_line', FL), nb_getval('$ir_statics', MvK), nb_setval('$ir_mv_base', MvK), nb_setval('$ir_implicit_fns', []), ir_item_darwin([Ret], FL), ir_fdecl_note(Name, FL), ir_lib_static(Sto, Name), ir_noproto_note(Name, FL, Params0, Var), ir_knr_promoted(Name, FL, Params0, Var), ir_seen_fn_note(Name, fn(Ret, Params0, Var), FL, definition), ir_attr_void_warn(Name, FL, fn(Ret, [], no)), ir_attr_const_pure_warn(Name, FL, fn(Ret, [], no)), ir_attr_cp_void_warn(Name, FL, fn(Ret, [], no)), ir_attr_ignored(Name, Ret), ir_dep_fn(Name, FL, Ret, Params0),
+ir_item(function(FL, Sto, Ret, Name, Params0, Var, Body)) :- !, nb_setval('$ir_fn_line', FL), ( nb_current('$ccl_early', Ea), Ea = [_|_] -> findall(EN, member(FL-EN, Ea), ENs) ; ENs = [] ), nb_setval('$ir_early', ENs), nb_getval('$ir_statics', MvK), nb_setval('$ir_mv_base', MvK), nb_setval('$ir_implicit_fns', []), ir_item_darwin([Ret], FL), ir_fdecl_note(Name, FL), ir_lib_static(Sto, Name), ir_noproto_note(Name, FL, Params0, Var), ir_knr_promoted(Name, FL, Params0, Var), ir_seen_fn_note(Name, fn(Ret, Params0, Var), FL, definition), ir_attr_void_warn(Name, FL, fn(Ret, [], no)), ir_attr_const_pure_warn(Name, FL, fn(Ret, [], no)), ir_attr_cp_void_warn(Name, FL, fn(Ret, [], no)), ir_attr_ignored(Name, Ret), ir_dep_fn(Name, FL, Ret, Params0),
     ( Name == '$cpp_ginit' -> nb_setval('$ir_cpp_ginit', yes) ; atom(Name), atom_concat('$cpp_ginit.', PA, Name), atom_number(PA, P) -> nb_getval('$ir_inits', Es0), append(Es0, [init(ctor, P, Name)], Es1), nb_setval('$ir_inits', Es1) ; true ),   % C++'s dynamic initialization of the unit's globals, run before main (0.112), the last constructor of the unit's list (1.6.8, ir_inits_emit/0); one of an init_priority at its priority (1.6.103, cpp_ginit_put/4)
     (   Params0 = [P0|Params], ( P0 = param(TT, this) ; P0 = param(TT, this, _) ), catch('$cpp_static_abi'(Name), _, fail)   % A STATIC MEMBER FUNCTION of the program is defined with no `this' (0.160), as it is called (ir_call) ...
     ->  ( Body = block(Is), ir_names_this(Is) -> Body1 = block([declaration(FL, none, TT, [var(this, TT, nullptr)])|Is]) ; Body1 = Body )   % ... and a body that still NAMES it -- a lambda made there that captured it, libc++'s variant `__make_fmatrix_impl' -- has the null the desugaring kept, as a local

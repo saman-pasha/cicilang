@@ -1084,19 +1084,23 @@ ccl_scope_pop :- nb_getval('$ccl_scope', S), ( S = [F|S1] -> nb_setval('$ccl_sco
 %% then `union S u;', a parameter `union S *p', a block's `enum S e;' and a definition after a forward declaration of another kind are clang's
 %% `use of 'S' with tag type that does not match previous declaration' with its note; only two definitions were compared
 %% (ccl_redef_tag/8), and each other form was built. The parser notes each tag's definition and lone declaration, t(Depth, Tag, Kind, File,
-%% Line); a block's go with its scope, and one of a road that the read left, on a later line than the tag's, is none. A definition and
+%% Line), under the tag's name in a named table (ccl_nm_put/3: one list of every tag was walked at each use of one and at each block's
+%% end, 2,000 enumerations 4 million steps); a block's, whose names '$ccl_tag_blocks' holds, go with its scope, and one of a road that the read left, on a later line than the tag's, is none
+%% (one of the use's own line is: `{ union T { int b; } u; union T v = u; }' in a line, beside the file's `struct T', was refused by it). A definition and
 %% a declaration alone are held to their own scope's, a use to the innermost's
 ccl_tag_kind(_, N, S, S) :- ccl_lang(cpp), ( N == tuple_size ; S = [tok(p, '::', _), tok(id, tuple_size, _)|_] ), \+ nb_current('$ccl_lib_unit', yes), !, nb_setval('$ccl_own_tuple_size', yes).   % the program's own tuple protocol, asked of a binding over a plain struct (1.6.196, ccl_bindings_decl/5)
 ccl_tag_kind(K, N, S, S) :- nb_setval('$ccl_tag_was', none), ( ccl_lang(c), atom(N), \+ nb_current('$ccl_lib_unit', yes), S = [tok(_, P, L)|_] -> ccl_tag_kind_(K, N, P, L) ; ccl_lang(cpp), atom(N), S = [tok(_, P, _)|_], \+ nb_current('$ccl_lib_unit', yes) -> cpp_bef_tag(N, P), ( memberchk(P, ['{', ':', final]) -> cpp_nsh_now(t, N) ; P == ';', nb_getval('$ccl_class', []), ccl_ns_path_now([]) -> cpp_nsh_else(N) ; true ) ; true ).   % (a declaration alone at file scope is the file's name too, 1.6.214)
-ccl_tag_kind_(K, N, P, L) :- nb_setval('$ccl_tag_line', L), ( nb_current('$ccl_tag_kinds', Es0) -> true ; Es0 = [] ), nb_getval('$ccl_scope', Sc), length(Sc, D), ( memberchk(P, ['{', ';']) -> Own = yes ; Own = no ),
+ccl_tag_kind_(K, N, P, L) :- nb_setval('$ccl_tag_line', L), ( ccl_nm_get('$ccl_tag_kinds', N, Es0) -> true ; Es0 = [] ), nb_getval('$ccl_scope', Sc), length(Sc, D), ( memberchk(P, ['{', ';']) -> Own = yes ; Own = no ),
     (   ccl_tag_innermost(Es0, N, D, Own, none, t(_, _, K0, F0, L0)), K0 \== K -> ccl_here(F, _), ccl_refuse_noted_on(F, L, ['use of \'', N, '\' with tag type that does not match previous declaration'], [n(F0, L0, ['previous use is here'])]), nb_setval('$ccl_tag_was', K0)   % ... the redefinition of a file's second definition is the walk's (ccl_redef_tag/6)
-    ;   Own == yes, \+ ( P == '{', nb_current('$ccl_tag_defs', Df), memberchk(D-N, Df) ) -> ccl_here(F, _), ( select(t(D, N, K, _, _), Es0, Es1) -> true ; Es1 = Es0 ), ( memberchk(t(D, N, _, _, _), Es1) -> true ; nb_setval('$ccl_tag_kinds', [t(D, N, K, F, L)|Es1]) )   % its last declaration's place, clang's `previous use'
-    ;   true ), ( P == '{' -> ( nb_current('$ccl_tag_defs', Df0) -> true ; Df0 = [] ), nb_setval('$ccl_tag_defs', [D-N|Df0]) ; true ).
+    ;   Own == yes, \+ ( P == '{', atomic_list_concat([D, ':', N], DN), ccl_nm_get('$ccl_tag_defs', DN, _) ) -> ccl_here(F, _), ( select(t(D, N, K, _, _), Es0, Es1) -> true ; Es1 = Es0 ), ( memberchk(t(D, N, _, _, _), Es1) -> true ; ccl_nm_put('$ccl_tag_kinds', N, [t(D, N, K, F, L)|Es1]), ( D > 0 -> ( nb_current('$ccl_tag_blocks', Bs) -> true ; Bs = [] ), nb_setval('$ccl_tag_blocks', [D-N|Bs]) ; true ) )   % its last declaration's place, clang's `previous use'
+    ;   true ), ( P == '{' -> atomic_list_concat([D, ':', N], DN1), ccl_nm_put('$ccl_tag_defs', DN1, yes) ; true ).
 ccl_tag_innermost([], _, _, _, B, B) :- B \== none.
-ccl_tag_innermost([E|Es], N, D, Own, B0, B) :- ( E = t(D1, N, _, _, L1), ( D1 =:= 0 -> true ; D1 =< D, nb_getval('$ccl_tag_line', L), L1 < L ), ( Own == yes -> D1 =:= D ; true ), ( B0 == none -> true ; B0 = t(D2, _, _, _, _), D1 > D2 ) -> B1 = E ; B1 = B0 ), ccl_tag_innermost(Es, N, D, Own, B1, B).
+ccl_tag_innermost([E|Es], N, D, Own, B0, B) :- ( E = t(D1, N, _, _, L1), ( D1 =:= 0 -> true ; D1 =< D, nb_getval('$ccl_tag_line', L), L1 =< L ), ( Own == yes -> D1 =:= D ; true ), ( B0 == none -> true ; B0 = t(D2, _, _, _, _), D1 > D2 ) -> B1 = E ; B1 = B0 ), ccl_tag_innermost(Es, N, D, Own, B1, B).
 %% ... and a use that is refused is one of the earlier kind, as clang goes on
 ccl_tag_kind_was(K0, K, S, S) :- ( memberchk(K0, [struct, union]), nb_current('$ccl_tag_was', K1), memberchk(K1, [struct, union]), \+ S = [tok(p, '{', _)|_] -> K = K1 ; K = K0 ).
-ccl_tag_kinds_leave(S1) :- ( nb_current('$ccl_tag_kinds', Es), Es \== [] -> length(S1, D), ccl_tags_within(Es, D, Es1), ( Es1 == Es -> true ; nb_setval('$ccl_tag_kinds', Es1) ) ; true ).
+ccl_tag_kinds_leave(S1) :- ( nb_current('$ccl_tag_blocks', Bs), Bs \== [] -> length(S1, D), ccl_tags_within(Bs, D, Bs1), ( Bs1 == Bs -> true ; nb_setval('$ccl_tag_blocks', Bs1), ccl_tags_drop(Bs, D) ) ; true ).
+ccl_tags_drop([], _).
+ccl_tags_drop([D1-N|Bs], D) :- ( D1 > D, ccl_nm_get('$ccl_tag_kinds', N, Es) -> ccl_tags_within(Es, D, Es1), ccl_nm_put('$ccl_tag_kinds', N, Es1) ; true ), ccl_tags_drop(Bs, D).
 ccl_tags_within([], _, []).
 ccl_tags_within([E|Es], D, Us) :- ( arg(1, E, D1), D1 > D -> Us = Us1 ; Us = [E|Us1] ), ccl_tags_within(Es, D, Us1).
 %% a block's constants leave with it (ccl_note_block_constants/2), and in C its typedefs (ccl_block_typedefs/1, 1.6.2)
@@ -2916,7 +2920,7 @@ ccl_uses_check(File) :- ccl_macro_late_check, nb_setval('$ccl_use_soft_file', Fi
     findall(N-L, ( member(use(dep, N, L), Us), ccl_use_later(call, N) ), DL), nb_setval('$ccl_dep_later', DL),
     ( nb_current('$ccl_seen_all', SA) -> true ; SA = [] ),   % ... and a call that a later overload would take (1.6.72, ccl_call_seen/2)
     findall(N-L-PsL-All, ( member(seen(N, L, PsL), SA), findall(Ps, ( ccl_tab_member('$ccl_gscope', N, T), nonvar(T), T = fn(_, Ps, _) ), All), \+ forall(member(Ps1, All), ( member(P0, PsL), P0 =@= Ps1 )) ), CS0), sort(CS0, CS), nb_setval('$ccl_call_sees', CS),   % ... a template's dependent call that only a later declaration names, for its instance (1.6.71, cpp_dep_unfound/2)
-    (   ccl_uses_first_later(Us, use(K, N, L)) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ( ccl_rc_on -> ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Us, use(K, N, L), File) ; throw(error(refusal(M, here(File, L)), _)) ) ; true ).
+    (   ccl_uses_first_later(Us, use(K, N, L)) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ccl_use_told(K, Us, Pv), ( ccl_rc_on -> ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Us, use(K, N, L), File) ; throw(error(refusal(M, here(File, L)), _)) ) ; true ).
 %% ... AND CLANG'S CORRECTION TO printf (1.6.199; its CorrectTypo, by the edit distance over the names in scope): `println("x")' and
 %% `print("x")' before the program's own println, where <stdio.h> declares printf, say `; did you mean 'printf'?' in C++, where the
 %% function's one named parameter fits the call's count, and in C a note of any count, and the note of printf's declaration. `rint' of
@@ -2925,8 +2929,11 @@ ccl_use_near(N, K, L) :- ( memberchk(N, [print, println]), ( ccl_lang(cpp) -> K 
 ccl_use_nearest(macro, N, L0, M0, M, nearest(C)) :- nb_getval('$ccl_use_nearest', Ns), ( ccl_line_plain(L0, _, L) -> true ; L = L0 ), memberchk(near(N, L, C), Ns), !, ( ccl_lang(cpp) -> atomic_list_concat([M0, '; did you mean ''', C, '''?'], M) ; M = M0 ).
 ccl_use_nearest(_, _, _, M, M, _).
 %% ... each such use where the build goes on (1.6.196): a value's every time, a call's once a name
-ccl_uses_rest(Us, U, File) :- append(_, [U|Rest], Us), !, ( ccl_uses_first_later(Rest, U1), U1 = use(K, N, L) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Rest, U1, File) ; true ).
+ccl_uses_rest(Us, U, File) :- append(_, [U|Rest], Us), !, ( ccl_uses_first_later(Rest, U1), U1 = use(K, N, L) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ccl_use_told(K, Rest, Pv), ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Rest, U1, File) ; true ).
 ccl_uses_rest(_, _, _).
+%% ... in C two values of a name on one line are two errors (1.6.214), `counter = counter + 1;' before `int counter;': one was said a line
+ccl_use_told(value, Us, use(K)) :- ccl_lang(c), !, length(Us, K).
+ccl_use_told(_, _, _).
 ccl_uses_first_later([use(call, N, L)|Us], V) :- ccl_use_soft(N, L), !, ccl_uses_first_later(Us, V).
 ccl_uses_first_later([U|Us], V) :- U = use(K, N, L), ( ( ccl_use_later(K, N) ; memberchk(K, [call, value]), ccl_friend_any(N), \+ ( K == call, \+ ccl_friend_named(N), ccl_adl_seen_at(N, L) ) ), \+ ( K == call, ccl_friend_named(N), ccl_friend_adl(N, L) ), \+ ( K == call, ccl_friend_defined(N, L) ) -> V = U ; ccl_uses_first_later(Us, V) ).
 %% ... a call before the declaration of a function whose result is an int, where the flags take C's implicit declaration (1.6.214): `int r = foo(3);' before `int foo(int x)
@@ -3025,6 +3032,10 @@ ccl_implicit_calls(unit(Is0), unit([declaration(0, extern, base([], [int]), [var
     findall(N, ( member(use(call, N, UL), A), atom(N), ccl_use_later(call, N), \+ ( ccl_use_soft(N, UL), ccl_tab_find('$ccl_gscope', N, fn(R0, _, _)), catch(ccl_resolve_type(R0, base(_, [int])), _, fail) ), \+ catch(dr_lib_fn(N, _, _), _, fail) ), Ns0), sort(Ns0, Ns), Ns \== [], !,
     T = fn(base([], [int]), [], true), ccl_declare('$implicit', T), ccl_implicit_items(Is0, Ns, Is, _).
 ccl_implicit_calls(U, U).
+%% ... AND A VALUE THAT A FUNCTION NAMES BEFORE THE FILE DECLARES IT HAS NO TYPE THERE (1.6.214): the lowering held it to the later line's, so that `if (later) ...' before `int later(void)' said that a function's address is always
+%% true, after its error. Each function's line with the names that it uses so, which the lowering leaves out of its words (ir_early/1)
+ccl_early_fns(unit(Is)) :- ( ccl_lang(c), nb_current('$ccl_reading', []), ccl_rc_on, nb_current('$ccl_uses_all', A), findall(N-L, ( member(use(value, N, L), A), integer(L), ccl_use_later(value, N) ), Us), Us \== []
+    -> findall(FL, ( member(function(FL, _, _, _, _, _, B), Is), integer(FL), B \== none ), Ls0), sort(Ls0, Ls), findall(F-N, ( member(N-L, Us), findall(X, ( member(X, Ls), X =< L ), Xs), Xs = [_|_], last(Xs, F) ), Es0), sort(Es0, Es) ; Es = [] ), nb_setval('$ccl_early', Es).
 ccl_implicit_items([], Ns, [], Ns).
 ccl_implicit_items([I0|Is0], Ns0, [I|Is], Ns) :-
     (   I0 = include(L, S, file(P, H, unit(Js0))) -> ccl_implicit_items(Js0, Ns0, Js, Ns1), I = include(L, S, file(P, H, unit(Js)))
@@ -3946,7 +3957,7 @@ ccl_external(Env0, Env, I) --> [tok(pp, Text, L)], { ccl_include_spec(Text, Spec
       ;   Env = Env1, I = I1 ) }.
 %% name { members }  at file scope is  typedef struct name { members } name;  (owner's rule)
 ccl_external(Env0, [N|Env0], T) --> ccl_line(L), ccl_id(N), ccl_peek(p, '{'), !, { ccl_own_not(N) },
-    ccl_p('{'), ccl_members(Env0, Ms), ccl_p('}'), ( ccl_p(';'), ! ; [] ),
+    ccl_p('{'), ccl_members([N|Env0], Ms), ccl_p('}'), ( ccl_p(';'), ! ; [] ),   % the name is a type inside its own members
     { T = typedef(L, [var(N, base([], [struct(N, Ms)]), none)]), ccl_note_item(T) }.
 %% A STRUCTURED BINDING AT NAMESPACE SCOPE (1.6.214; [dcl.struct.bind]/1, [dcl.pre]/6): `auto [a, b] = f();' outside a function, `const auto &[c, d] = g;' in a namespace and C++20's `static
 %% auto [e, f] = p;' were syntax errors, valid programs. It is the hidden object, a declaration of its own, and a reference for each name, whose member, element or `get' the desugaring finds
@@ -6134,7 +6145,7 @@ ccl_typedef_hid(Env, N) :- ccl_known_typedef(Env, N), ccl_object_hid(N).
 ccl_object_hid(N) :- ( ccl_lang(c) -> \+ nb_current('$ccl_lib_unit', yes) ; ccl_prog_text ), ccl_local_variable(N), \+ ccl_cls_type_inner(N).
 %% C'S TAG WITH NO `struct' BEFORE IT, `item v;' over `struct item { ... };', C++'s habit (1.6.214; C17 6.2.3/1; Sema::ClassifyName's isTagName): `must use 'struct' tag to refer to type 'item'', and the declaration goes on
 %% with that type; it was an undeclared name's, and so was each later use of what it declared
-ccl_tagless(Sc, Env, N, T, S, S) :- ( ccl_lang(c), Sc \== typename, nb_current('$ccl_tag_kinds', Es), Es \== [], atom(N), member(t(_, N, K, _, _), Es), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_known_typedef(Env, N), S = [tok(_, _, L)|_]
+ccl_tagless(Sc, Env, N, T, S, S) :- ( ccl_lang(c), Sc \== typename, atom(N), ccl_nm_get('$ccl_tag_kinds', N, Es), member(t(_, N, K, _, _), Es), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_known_typedef(Env, N), S = [tok(_, _, L)|_]
     -> length(S, J), ccl_here(F, _), ccl_refuse_on(F, L, ['must use \'', K, '\' tag to refer to type \'', N, '\''], left(J)), T =.. [K, N, none] ; T = typedef(N) ).
 %% A NAME DECLARED AS A VARIABLE IN AN OPEN FRAME IS NO TYPE NAME THERE ([basic.scope.hiding], [basic.lookup.unqual]; reader version 112): a
 %% program's `const char *path' hides the filesystem's `path', and `std::ofstream out(path);' was a function declaration
