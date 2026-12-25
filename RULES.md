@@ -13886,6 +13886,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   get() const { return k; } };` was `not lowered yet: auto_result(S)` in every version, the static members declared
   after the functions, and so was one over a member whose type calls, `decltype(r.size()) n;`. `sdecl1.cpp`,
   `mdecl2.cpp`. (1.6.214)
+- A STRUCTURED BINDING AND C++23'S ALIAS AS A for'S INIT-STATEMENT (1.6.214; [stmt.for]/1; `ccl_cleanup_for/6`): `for
+  (auto [i, n] = f(); i < n; ++i)` was `use of undeclared identifier 'i'` in every version, valid C++17: the read puts
+  each before the loop in a block of the two, its names declared again in the body refused as a declaration's are.
+  `forbind1.cpp`, `forbind2.cpp`. (1.6.214)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,
@@ -22820,6 +22824,12 @@ in the first topic (The ccllib gate).
   function is refused, the aggregate's too, which was built. One that holds the container's address, `{ this, 0 }`, asks
   for its `tie this`. `iterown1.cpp`, `iterown2.cpp`, `iterown3.cpp`, `iterown_bad1.cpp` to `iterown_bad5.cpp`.
   (1.6.214)
+- ... AND AN OBJECT PLACED IN SUCH STORAGE (1.6.214; [new.delete.placement]; `ck_return_static/1`,
+  `ck_static_source/1`): `T *make(A... a) { void *p = get(sizeof(T)); return p ? ::new (p) T(a...) : nullptr; }` of an
+  arena whose `get` gives `b + at` was new memory to its caller, `plain pointer not consumed`: the placement is its
+  place, and a local that holds the middle of a buffer another function gives is static storage to the caller. A node
+  that a list's function gives stays new memory, and one placed in `malloc`'s too. `arenaown1.cpp`, `arenaown2.cpp`,
+  `arenaown_bad1.cpp`, `arenaown_bad2.cpp`. (1.6.214)
 - A COMPOUND LITERAL OF A BLOCK IS AN OBJECT OF THE BLOCK (1.6.31; C17 6.5.2.5/5; `ck_borrows_from/3`): its address, and
   an array's value, which decays to its first element's, are a borrow of `a compound literal`, which no owner takes, no
   free consumes and no return gives out, as a local's -- `free(&(int){ 7 })`, `own int *o = (int[]){ 1, 2 }; free(o);`

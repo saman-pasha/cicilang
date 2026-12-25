@@ -1631,7 +1631,7 @@ ck_static_results(Units) :- ck_tie_fields(Units), nb_setval('$ck_static_fns', []
     findall(r(F, Ps, Es, Vs-B), ( ck_unit_item(Units, function(_, _, Ret, F, Ps, _, B)), atom(F), \+ ck_library_fn(F),
         \+ ccl_tie_of(Ret, _), ck_static_result_type(Ret),
         findall(E, ( ck_sub_term(return(L, E), B), integer(L) ), Es), Es \== [], ck_body_vars(B, Vs) ), Cs),
-    Cs = [_|_], !, findall(F, member(r(F, _, _, _), Cs), Fs0), sort(Fs0, Fs), nb_setval('$ck_static_fns', Fs), ck_static_results_close(Cs), ck_param_places(Cs).
+    Cs = [_|_], !, nb_setval('$ck_sr_cs', Cs), findall(F, member(r(F, _, _, _), Cs), Fs0), sort(Fs0, Fs), nb_setval('$ck_static_fns', Fs), ck_static_results_close(Cs), ck_param_places(Cs).
 ck_static_results(_).
 %% ... BUT AN ARRAY MEMBER OF WHAT A PARAMETER POINTS TO IS A PLACE IN THE CALLER'S OBJECT, NO SLOT'S VALUE (1.6.214; C17 6.3.2.1/3): `static char *at(struct
 %% arena *a, int n) { return a->buf + n; }' was taken for a read of a slot, whose pointer nothing ends, and `char *q = at(a, 3); free(a); q[0]' was built. The
@@ -1705,7 +1705,13 @@ ck_static_source(bin('+', A, B)) :- ck_int_plus_ptr(A, B), !, ck_static_source(B
 ck_static_source(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), !, ck_static_source(A).
 ck_static_source(addr(deref(P))) :- !, ck_static_source(P).
 ck_static_source(addr(arrow(P, _))) :- !, ck_static_source(P).
+%% ... AND THE MIDDLE OF A BUFFER THAT ANOTHER FUNCTION GIVES, `void *p = get(sizeof(T)); return p ? new (p) T : nullptr;' over an arena's `return b + at;' (1.6.214): no list's node is one
+ck_static_source(call(id(F), _)) :- atom(F), nb_getval('$ck_static_fns', Fs), memberchk(F, Fs), nb_current('$ck_sr_cs', Cs), member(r(F, _, Es, _), Cs), !, forall(member(E, Es), ck_inner_return(E)).
 ck_static_source(V) :- \+ ck_global_slot(V), ( V = id(_) ; V = addr(_) ; ck_static_array_place(V) ; atom(V) ; V =.. [F|_], memberchk(F, [str, wstr, u8str, u16str, u32str, lstr]) ), !, ck_static_value(V).
+ck_inner_return(E) :- ck_null(E), !.
+ck_inner_return(cast(_, E)) :- !, ck_inner_return(E).
+ck_inner_return(cond(_, A, B)) :- !, ck_inner_return(A), ck_inner_return(B).
+ck_inner_return(bin('+', _, _)).
 ck_static_local_kind(ref(_, _), ref) :- !.
 ck_static_local_kind(rref(_, _), ref) :- !.
 ck_static_local_kind(T, ptr) :- catch(ck_is_pointer_type(T), _, fail), \+ ck_own_type(T), \+ ccl_tie_of(T, _).
@@ -1723,6 +1729,9 @@ ck_return_static(E) :- ( E = compound_lit(_, _) -> true ; ck_strip_casts(E, E1),
 %% ... and a list whose aggregate is made member by member, the desugaring's temporary (1.6.214): each member given static storage, a null or a number, each constructor
 %% of a part numbers alone -- `L mk(int n) { return { n }; }' of `struct L { A z; int *p = nullptr; };' over `A(int)' was `no owner behind: 'a'' at `L a = mk(5);'
 ck_return_static(stmt_expr(block(Is))) :- append(Is0, [expr(_, id(N))], Is), atom(N), once(( sub_atom(N, 0, _, _, '$tmp') ; sub_atom(N, 0, _, _, '$ret') )), forall(member(I, Is0), ck_static_part(I, N)), !.
+%% ... AND AN OBJECT PLACED IN SUCH STORAGE, `return ::new (p) T(a...);' of an arena's member (1.6.214; [new.delete.placement]): the placement is its place, no new memory
+ck_return_static(cond(_, A, B)) :- ck_return_static(A), ck_return_static(B), !.
+ck_return_static(stmt_expr(block([declaration(_, _, _, [var(N, _, P)])|Is]))) :- atom(N), sub_atom(N, 0, _, _, '$at_'), last(Is, expr(_, id(N))), ck_strip_casts(P, P1), !, ck_return_static(P1).
 ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_filled(L, B).
 %% A LOCAL RECORD THAT ITS FUNCTION FILLS WITH STATIC VALUES AND RETURNS (1.6.35): `struct tok t = { "lit", n }; return
 %% t;' answered a value with no owner behind at its caller. The local is declared once, plain, with braces whose every

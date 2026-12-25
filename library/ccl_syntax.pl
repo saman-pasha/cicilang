@@ -9268,6 +9268,9 @@ ccl_cleanup_for(L, sdecl(Sto, Base, Ds), C, Step, S, block([declaration(L, Sto, 
 %% enumerator's scope begins just after it): the initializer's i was `use of undeclared identifier 'i'', a valid program refused, since a
 %% block's enumerators are noted where its declaration is an item. The declaration stands before the loop in a block of the two (6.8.5/5)
 ccl_cleanup_for(L, decl(Base, Ds), C, Step, S, block([declaration(L, none, Base, Ds), for(L, none, C, Step, S)])) :- ccl_lang(c), Base = base(_, Sps), member(Sp, Sps), compound(Sp), Sp = enum(_, Es), is_list(Es), !.
+%% A STRUCTURED BINDING, AND C++23'S ALIAS, AS A for'S INIT-STATEMENT ([stmt.for]/1; 1.6.214): `for (auto [i, n] = f(); i < n; ++i)' was `use of undeclared identifier 'i'', valid C++17:
+%% each stands before the loop in a block of the two
+ccl_cleanup_for(L, Init, C, Step, S, block(Is)) :- ( Init = bindings(_) ; Init = alias(_, _) ), !, ccl_init_stmt(L, Init, I), ccl_init_redef(I, S), ccl_init_stmt_items(I, [for(L, none, C, Step, S)], Is).
 ccl_cleanup_for(L, Init, C, Step, S, for(L, Init, C, Step, S)).
 %% THE RANGE OF A RANGE-FOR MAY BE A BRACED LIST ([stmt.ranged], for-range-initializer: expr-or-braced-init-list; reader version 112, 0.117):
 %% `for (int v : {4, 9, 1, 7})' and `for (auto s : {"a", "b"})' were a syntax error. The list is the backing array of the

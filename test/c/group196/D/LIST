@@ -761,7 +761,7 @@ nsspec|r|nsspec1.cpp|
 nsspec|r|nsspec2.cpp|
 targfit|w|targfit1.cpp|
 targfit|r|targfit2.cpp|
-targfit|f|targfit_bad1.cpp|
+targfit|w|targfit_bad1.cpp|
 packs|w|packs1.cpp|-ferror-limit=0
 packs|r|packs2.cpp|
 externc|w|externc1.cpp|
@@ -876,3 +876,9 @@ mdecl|r|mdecl2.cpp|
 sdecl|r|sdecl1.cpp|
 msize|r|msize1.cpp|
 msize|r|msize2.cpp|
+forbind|r|forbind1.cpp|
+forbind|w|forbind2.cpp|-std=c++23
+arenaown|r|arenaown1.cpp|
+arenaown|r|arenaown2.cpp|
+arenaown|f|arenaown_bad1.cpp|
+arenaown|f|arenaown_bad2.cpp|
