@@ -655,3 +655,5 @@ spec-order|r|specorder1.cpp|
 static-made|r|staticmade1.cpp|
 static-made|r|staticmade2.cpp|
 once-arg|r|oncearg3.cpp|
+local-encl|r|locrecnest1.cpp|
+empty-agg|w|emptyagg1.c|

@@ -8501,6 +8501,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 
 ### Declarations, namespaces and modules
 
+- A TYPEDEF'S NAME THAT IS A REFERENCE DECLARES A REFERENCE ([dcl.typedef]/1, [dcl.ref]; 1.6.219; `ccl_ref_named/2` in
+  `ccl_mk_type/4`, a type's name and a parameter with no name): over `typedef int &IR;` a member `IR r;`,
+  `IR f(IR a) { return a; }`, a file's `IR t = g; t += 1;` and `((IR)k) += 1` were
+  `cannot bind to a value of unrelated type 'IR' (aka 'int &')`, `not_a_pointer(ref(...))` and `lvalue(cast(...))`; its
+  own `const` is nothing, the declaration's words stand on the referent. The words of an error that names such an
+  object's type give the reference, `'const int &'`, where clang++ writes `'CR' (aka 'const int &')`. A reference at
+  file scope that a cast to its object's own type or to a base's binds, `int &&r = std::move(g);`,
+  `B &b = static_cast<B &>(d);`, was `not lowered yet: global_init(ccast(...))` (`cpp_static_ref_named/2`). `reftd1.cpp`
+  to `reftd4.cpp`, `refcast1.cpp` of `test/c/group196/E`. (1.6.219)
 - `extern "C"` keeps its block, `extern_c(L, Items)` (`ccl_linkage_block`). `extern "C++"` is transparent: its items are
   spliced where it stood (`ccl_spliced` -> `'$splice'`). Why: as one item, libc++'s `<math.h>` put `namespace std` under
   the C marker. A DECLARATION DIRECTLY CONTAINED IN ONE IS EXTERN for whether it defines ([dcl.link]/7; 0.215;
@@ -10799,6 +10808,19 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 
 ### Destructors and the lifetime of temporaries
 
+- THE RIGHT VALUE OF A COMMA AND A CONDITIONAL'S ARM ARE THE EXPRESSION'S OWN CLASS VALUE ([expr.comma]/1,
+  [expr.cond]/6, [class.copy.elision]/1; 1.6.219; clauses of `cpp_dtor_prvalue/3` and `cpp_born_value/2`,
+  `cpp_assign_called/3`): `f((g(), T(1)))`, `t = (g(), T(2));` and `t = c ? T(1) : T(2);` over an implicit assignment
+  never destroyed the value, and `throw (g(), T(3));` and `new T((g(), T(4)))` copied it. `commaval1.cpp`,
+  `commaval2.cpp`, `tempdrop1.cpp` of `test/c/group196/E`. (1.6.219)
+- A RECORD OF C'S FORM THAT HOLDS A CLASS'S OBJECT IS A CLASS (1.6.219; [class.default.ctor], [class.dtor]/8;
+  `cpp_sco_holding/2`, `cpp_sco_body/2`, a clause of `cpp_stmts/3`): `typedef struct N { T x; int y; } TD;`,
+  `typedef struct { T x; } TD;` and `struct { T x; } q;`, at file scope, in a class and in a block, made no T, gave no
+  default member initializer and destroyed nothing, with no word, where `struct N { T x; };` did each; a braced list of
+  one was `no viable conversion from 'int' to 'T'`. A member of a class by its name, of a template's instance, of a
+  class that a scope names and of another such record, an array's element too, makes it one; a record of plain data
+  keeps C's form, its layout and its words. A block's typedef of a class with a tag declares the tag too.
+  `test/c/group196/E/objrec1.cpp` to `objrec4.cpp`. (1.6.219)
 - A local of a class with a destructor gets `defer(L, [], block([expr(L, call(id('C.dtor.0'), [addr(id(N))]))]))`
   after its construction (`cpp_decl_pieces`); it runs at every exit of the scope, the last declared first. (0.33)
 - `cpp_dtor_body` builds a destructor's body: the class's own table stores, the written body, each member's destructor
@@ -11711,6 +11733,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 
 ### Static members
 
+- A WRITE OF A CONST STATIC DATA MEMBER ([expr.assign]/1; 1.6.219; `cpp_const_static_write/2`): `S::a = 2` over
+  `static const int a = 1;` was `expression is not assignable`, its constant's words, and one defined out of its class
+  was named by its key, `'S.b'`; it is clang++'s `cannot assign to variable 'a' with const-qualified type 'const int'`,
+  through an object `cannot assign to static data member 'a' ...`, with the note at the declaration, whose braces may be
+  closed at the use, a namespace's object's too (`dr_en_scoped_const/4`). `staticw1.cpp`, `refcx2.cpp`. (1.6.219)
+- THE OBJECT OF A STATIC MEMBER'S ACCESS IS EVALUATED ([expr.ref]/1; 1.6.219; `cpp_static_object_kept/4`):
+  `next().total++`, `p()->k` over a constant and `next().fp(3)` through a static pointer to a function never called
+  `next`, with no word: only the static was read. The program's code, where the object's expression calls or assigns.
+  `oncearg1.cpp` to `oncearg3.cpp` of `test/c/group196/E`. (1.6.219)
 - A static data member is the global `C.N` (`cpp_static_name`), declared with the class (`cpp_static_decls/4`); its
   type is resolved in its class (`cpp_in_class`, `cpp_resolved_type/2`): `static constexpr const type __max`.
   (0.33, 0.58)
@@ -12657,6 +12688,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 
 ### Range-for and structured bindings
 
+- A RANGE THAT A CALL GIVES IS ASKED ONCE, AND AN XVALUE'S ARRAY IS A RANGE ([stmt.ranged]/1: `auto &&range = init`;
+  1.6.219; a case of `cpp_stmt_(for_each)`, `cpp_range_bound/3`): `for (int x : next())` over a `V &next()` called it
+  for `begin` and again for `end`, with no word; and `for (int x : mk(1).e)`, `for (T &t : C(2).d)`,
+  `for (int x : std::move(a))` and a cast to a reference to an array were `cannot bind to a temporary of type 'int[3]'`.
+  The range is bound to a reference, an rvalue's where it is no lvalue, whose temporary lives to the loop's end.
+  `rangeonce1.cpp`, `rangexv1.cpp` to `rangexv3.cpp` of `test/c/group196/E`. (1.6.219)
 - A range-for over an object with `begin()` and `end()` is C++'s ([stmt.ranged]; `cpp_stmt_(for_each)`): `$it` and
   `$end`, the iterator's own `!=`, `++` and `*`; a prvalue range binds to `auto &&` (`$range`); a structured binding
   as the declaration becomes `bindings/4`. It comes before the `size()` and `operator[]` rewrite, which needs an lvalue
@@ -13292,6 +13329,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 
 ### Instance names and type keys
 
+- AN INSTANCE THAT A MEMBER OR A BASE HOLDS GIVES ITS FAULT TO ITS HOLDER (1.6.219; `cpp_inst_held_fault/1`, a clause of
+  `cpp_inst_base_fault/4`): `struct Out { Inc<char> i; };` over an `Inc<char>` whose body is refused was taken where the
+  first use of Inc<char> was only named, and the use of a refused instance is said at its line (`ir_rc_inst_asked/4`). A
+  requirement is a template's where a variable template's or a static data member's initializer holds it
+  (`cpp_vt_open/1`, `cpp_outside_req/2`): `template <class T> constexpr bool h = requires(T t) { t.foo(); };` at a type
+  that has it not is false, no error. `instheld1.cpp`, `instheld2.cpp`, `reqvt1.cpp`, `reqvt2.cpp`. (1.6.219)
 - `cpp_instance_name/4` joins the template's name and a key per named parameter with `.` (`Buf.int.4`). An operator
   member template is `op.<word>` (`cpp_instance_base/2`: `op.call`). A function template name with several candidates
   gives `F.c<K>.<keys>`, K the candidate's position. A library function template's instance with no body anywhere takes
@@ -15554,6 +15597,17 @@ is in `test/cpp/run/`.
 
 ### Constness, value category and reference binding
 
+- A CALL'S VALUE CATEGORY IS THAT OF THE CALL IT IS WRITTEN AS (1.6.219; `cpp_plain_prvalue/1` by `cpp_lvalue_deep/1`):
+  `int &k = o.self().k;` over an `O &self()` was `cannot bind to a temporary of type 'int'`, and
+  `std::forward<S &>(s).v` bound an rvalue reference. A member of a moved object is written as any move is
+  (`cpp_xvalue_member/2`, `cpp_move_form/2`): `int &&k = std::move(s).k;` over a scalar or an array was the check's
+  `move of a non-owner: 's.k'`. `rangexv3.cpp`, `fwdlval1.cpp`, `xvmem1.cpp`, `xvmem2.cpp`. (1.6.219)
+- A MEMBER'S NAME IN A CHECK OF A REFERENCE'S INITIALIZER IS LOOKED UP IN ITS CLASS (1.6.219; [expr.prim.id.general]; a
+  clause of `cpp_ref_init_form/2`): `int &g() { return a; }` over a member `a` beside a file's enumerator `a` was
+  `non-const lvalue reference to type 'int' cannot bind to a value of unrelated type 'F'`, a refusal of a valid program,
+  and `int &n() { return c; }` over a const member, `int &g() const { return a; }`, a base's member and one named with
+  its class built, clang++'s `binding reference of type 'int' to value of type 'const int' drops 'const' qualifier`.
+  `memref1.cpp` to `memref4.cpp` of `test/c/group196/E`. (1.6.219)
 - AN XVALUE OBJECT CALLS THE FUNCTION FOR RVALUES (1.6.214; [over.match.funcs]/5, [expr.ref]/6; `cpp_obj_cat/2` over
   `cpp_xvalue_object/1`): `static_cast<B &&>(r).f()`, `static_cast<O &&>(o).b.f()` of a member, a function's `B &&`
   result and a conditional's prvalue called `f() &` where `f() &&` stands beside it, with no word in every version; a
@@ -19232,6 +19286,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 ### Pointers to members
 
+- A POINTER TO MEMBER IS HELD TO ITS TYPE ([conv.mem], [conv.bool]; 1.6.219; `cpp_memptr_misfit/4`, a case of
+  `cpp_int_ptr_words/4`): `int i = pm;`, `pm = pf;`, `int B::*q = &D::x;`, a const member function for a plain one and
+  an integer other than a null pointer constant for one each built, with no word. They are clang++'s, with why:
+  `different classes ('B' vs 'D')`, `type mismatch at 1st parameter ('int' vs 'double')`,
+  `different qualifiers (unqualified vs 'const')`, `different exception specifications`, in clang's order. A base's
+  member pointer converts to a derived class's, a noexcept function's to a plain one, any to a bool. A const one is no
+  place (`ir_top_const/1`): `q = &S::a` over `int S::*const q` built. The type is spelled `int (S::*const)(int) const`
+  (`ck_c_decl_text/4`). `mptr1.cpp` to `mptr5.cpp` of `test/c/group196/E`. (1.6.219)
 - A pointer to member keeps the type `memptr(C, Q, T)` through the passes (`cpp_is_type`), so deduction and
   `__weak_result_type`'s specializations match it (`cpp_match_one`). (0.88)
 - AN OPERATOR'S ADDRESS IS A POINTER TO MEMBER TOO, `&C::operator()` ([expr.unary.op]/4; 0.201; a `cpp_expr` clause
@@ -22981,6 +23043,12 @@ in the first topic (The ccllib gate).
   local takes it off. `test/c/run/staticrecords.c`, in C and as C++; `test/c/safe/static_record_free.c`,
   `static_filled_free.c`, `static_copy_free.c`, `static_copy_assign_free.c`, `static_copy_copy_free.c` and
   `static_copy_array_out.c`. (0.294, 1.6.35)
+- ... AND AN OBJECT THAT A CONSTRUCTOR MAKES OF STATIC VALUES (1.6.219; `ck_static_made/2`):
+  `M mk() { M a("p"); return a; }` over a class that keeps the pointer, and one of two such locals, was
+  `no owner behind: 'a'` at `M a = mk();`, where a plain struct's `K a = {"p"};` was taken. Each call that is given the
+  object's address gives it numbers, static storage and other such objects alone; an object that is handed on in another
+  place, a parameter's pointer and a passed value's stay refused, as C's are. `staticmade1.cpp`, `staticmade2.cpp`,
+  `specorder1.cpp` of `test/c/group196/E`. (1.6.219)
 - ... AND A RECORD THAT THE FUNCTION RETURNS AS A LITERAL OF STATIC VALUES (1.6.214; `ck_return_static/1` over `ck_static_record/1`): `return (struct R){1, "z"};` and C++'s `return {1, "z"};`
   left their caller's `struct R r = mk();` with `no owner behind`, where the same through a local was taken. The lists' topic `statrec`. (1.6.214)
 - STATIC STORAGE IS A BORROW THAT NOTHING ENDS (0.294; `ck_kind/3` over `ck_static_value/1`, and a plain local given it
@@ -25780,6 +25848,11 @@ in the first topic (The ccllib gate).
   for `constexpr const char *m`, where the reader held it on what the pointer points to, `const const char *`, and `m =
   "y"` built; now it is `cannot assign to variable 'm' with const-qualified type 'const char *const'`, in C23 too. Reader
   212. `test/cpp/run/constexprptrs.cpp`, the driver gate's five bodies. (1.6.24)
+- ... AND A CONSTEXPR REFERENCE MAKES NOTHING CONST, A CONSTEXPR POINTER TO MEMBER A CONST ONE ([dcl.constexpr]/10,
+  [dcl.ref]/1; 1.6.219; `ccl_constexpr_fold/2`): `constexpr int &r = g; r = 5;` was
+  `cannot assign to variable 'r' with const-qualified type 'const int &'`, a class's static one too. Its referent is its
+  object's address to the evaluator where the object is not seen, `static_assert(&r == &g)`, which failed
+  (`cpp_eval_addr/3`). `refcx1.cpp`, `refcx2.cpp`, `cxrefaddr1.cpp` of `test/c/group196/E`. (1.6.219)
 - C++: AN INTEGER AND A POINTER DO NOT CONVERT IMPLICITLY (1.6.24; [conv.ptr]/1; `cpp_int_ptr_check/3`, in the
   desugaring of an assignment, of a scalar's initializer, `cpp_init_int_ptr/3`, and of a return, `cpp_return_int_ptr/1`,
   1.6.25: `cannot initialize return object of type 'long' with an lvalue of type 'int *'`), in the program's own code,
@@ -27229,7 +27302,7 @@ in the first topic (The ccllib gate).
   taken: `'main' is not allowed to be declared inline`, C++'s static and constexpr one, `'main' must return 'int'` in C++, an `auto` with no result
   written too, and under an ISO mode of C, `too many parameters (5) for 'main': must be 0, 2, or 3` (four on a Darwin target are taken) and `second
   parameter of 'main' (argument array) must be of type 'char **'`, a `const` at any of its levels taken. Default words, `[-Wmain]`: C's static one, `_Noreturn`
-  with its note, an ellipsis, one parameter alone, `bool literal returned from 'main'` and C's object of the name; and a GNU mode's result that is no
+  with its note, an ellipsis, one parameter alone, `bool literal returned from 'main'` of a written literal alone (1.6.219; `mainbool1.cpp`) and C's object of the name; and a GNU mode's result that is no
   int, `return type of 'main' is not 'int' [-Wmain-return-type]`. None under -ffreestanding. A template named main is not asked. `mainfn1.c` to
   `mainfn4.c`, `mainfn5.cpp` to `mainfn8.cpp`, `mainobj1.c`, `mainobj2.cpp`, `mainauto1.cpp`, `mainauto2.cpp`, `mainbool1.c`, `mainkept1.c`.
 - ... CASTS, STRINGS, FLOATING CONSTANTS AND SIZEOF (1.6.107; `ir_cast_warn/3`, `ir_str_plus_warn/2`,
@@ -33139,6 +33212,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   Q<int> s; };` over a template whose body is refused at those arguments is refused at the member's line, where clang++
   makes no instance and builds; and an assertion over an instance that holds another false one, `sizeof(K<A<char>>)`,
   is said beside the inner one, where clang++ says the inner one alone.
+- C++: REFERENCES, RECORDS AND POINTERS TO MEMBER, WHAT 1.6.219 LEAVES (the Classes topic, the C++ reader's topic): an
+  array member's list whose item is a braced aggregate of class objects, `C() : arr{{T(2), 2}} {}`, moves each once more
+  than clang++ (a counted move constructor shows it); a pointer to a pointer to
+  member takes any pointer; a constexpr aggregate's reference member to an object that is not const is no constant; a
+  downcast's reference at file scope, `D &d = static_cast<D &>(b);`, and one to a temporary of another type by a cast
+  are `not lowered yet: global_init(...)`; and an error's words of an object of a reference's typedef give the
+  reference, not the typedef's name.
 - THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE (the driver's topic, the Exceptions topic, the
   Classes topic): the lexical stop says `lexical error` where the walk does not know the place (most forms are done in
   1.6.196; a build that goes on has no such stop since 1.6.204).

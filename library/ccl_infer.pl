@@ -991,7 +991,7 @@ ccl_elide_elems(K, E, [item([], V)|Is], [item([], W)|Sub], Rest) :- ccl_elide_on
 %% written, so `T[] = {"color", 0, "margin", 1}' had 4 elements where clang has 2, and the safe part read the items
 %% against the elements, so the list was refused, `no owner behind: 'T[]''. It was the lowering's ir_garr_elide/3
 ccl_arr_elide([], _, []).
-ccl_arr_elide([item([], V)|Is], E, [item([], W)|Out]) :- ccl_elem_elided(E, V), !, ccl_elide_one(E, V, Is, W, Rest), ccl_arr_elide(Rest, E, Out).
+ccl_arr_elide([item([], V)|Is], E, [item([], W)|Out]) :- ccl_elem_elided(E, V), ccl_elide_one(E, V, Is, W, Rest), Rest \== [item([], V)|Is], !, ccl_arr_elide(Rest, E, Out).   % (a record of no member takes no item, 1.6.219: `struct B { }; B a[2] = {1, 2};' read for ever)
 ccl_arr_elide([It|Is], E, [It|Out]) :- ccl_arr_elide(Is, E, Out).
 %% C23'S DECIMAL FLOATING TYPES (6.2.5/11; 0.129): `_Decimal32', `_Decimal64' and `_Decimal128', real floating types of their own,
 %% kept apart from the standard ones (ccl_is_float/1 is false for them): their arithmetic is libgcc's BID routines (the lowering)
