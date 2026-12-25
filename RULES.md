@@ -414,16 +414,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   seventeen files were seventeen jobs, 5 s to 36 s each, where the one file took 69 s in 0.223's baseline: a call from
   one part into another was a box in each part's chart, as a call into another library file always is, and each chart
   worked to its own fixed point (cocolog's `flow_analyse/4`: no budget, a pair widened after 16 changes); the gate took
-  188 s and 191 s over its four lanes at 0.223, where 0.222's tree took 105 s on the same engine. THE SEVENTEEN ARE ONE
-  PROGRAM, ONE JOB, SINCE 0.230: `fg_roots_main/3` joins them, in their order, into `ccl_cpp_all.pl` with one root over
-  their 2301 predicates, and writes `joined.txt`, a line `FILE FIRST LAST` for each part, the lines of the joined text
-  that hold it; the job stubs all seventeen out of the library path, and the gate puts each finding back at its part's
-  own file and line, so the keys are the parts' as before. Four defects seeded in four parts of a copy (an unknown
-  procedure in `ccl_cpp_namespace.pl`, a dead clause in `ccl_cpp_stmt.pl`, a free variable into `is/2` in
-  `ccl_cpp_eval.pl`, a left recursion in `ccl_cpp_concept.pl`) were each named at its part's file, line and column. The
-  joined chart takes 89 s in the pool (66 s and 1713 MB alone), the gate 132 s and 4320 MB over its four lanes, where
-  0.229's took 205 s and 2994 MB on the same box, its seventeen charts 435 s of the lanes' time; the same findings.
-  (0.144, 0.161, 0.223, 0.230)
+  188 s and 191 s over its four lanes at 0.223, where 0.222's tree took 105 s on the same engine. THE SEVENTEEN WERE ONE
+  PROGRAM, one job, from 0.230 to 1.6.224; since 1.6.218 a chart loads the rest of the library in short (`fg_heads/3'),
+  so each part's own chart takes 2 s to 12 s, and the joined one passed the stack's 2 GB and held 2.76 GB under a larger
+  one, at the cap of a run: each is charted alone again. A clause whose argument a caller alone binds says so,
+  `integer(L)' before `L >= L0'. (0.144, 0.161, 0.223, 0.230, 1.6.225)
 - A PREDICATE IN TWO FILES IS RED (0.223, `fg_twice/2` in `test/flow.pl`): cocolog has one namespace, so a predicate
   whose clauses stand in two library files, or in a gate program and the library it is loaded with, is one predicate
   read from two places, and no chart sees it -- a chart reads one file, the rest loaded. With the desugaring in
