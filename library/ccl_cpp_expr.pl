@@ -1547,6 +1547,8 @@ cpp_assigns_itself(O, A) :- cpp_class_of_type_of(O, C), !, ( catch(cpp_class(C, 
     (   \+ member(method(_, _, _, operator('='), _, _, _), Ms), \+ catch('$cpp_mt'(C, operator('='), _, _), _, fail) -> true
     ;   \+ cpp_written_copy_assign(C), cpp_class_of_type_of(A, D), ( D == C -> true ; cpp_derives(D, C) ) ).
 cpp_assigns_itself(O, _) :- catch(ccl_type_of(O, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), cpp_record_type(T).
+%% ... a base's own that a using-declaration brings (1.6.218; [namespace.udecl]/4): `f.operator=(b)' over `struct F : D { using D::operator=; F &operator=(int); }' and a `D b' was a type error
+cpp_assigns_used(O, A, [D]) :- cpp_class_of_type_of(O, C), catch('$cpp_cls_use'(C, operator('=')), _, fail), cpp_class_of_type_of(A, D), D \== C, cpp_derives(C, D), \+ cpp_written_copy_assign(D), !.
 cpp_qual_object(X, Path, C, B) :-
     ( catch(cpp_object_base_class(Path, X, C), _, fail) -> true ; cpp_scope_class(Path, C) -> true ; cpp_refuse(0, qualified_member_scope(Path)) ),
     ( cpp_class_of_type_of(X, D) -> true ; cpp_refuse(0, qualified_member_of_unknown(C)) ),
@@ -2110,7 +2112,7 @@ cpp_call(_, F, [A], _) :- ( F = id(abs) ; F = scoped(P, abs), memberchk(P, [[std
 cpp_call(Ctx, scoped(Path, N), As, E) :- atom(N), As \== [], \+ cpp_scope_class(Path, _), \+ cpp_class_l(N, _), cpp_ctad_args(N, As, Args), !, cpp_call(Ctx, tmpl(N, Args), As, E).   % `std::pair{a, b}': the namespace-qualified name deduces as the bare one does (0.108; libc++'s ranges __unwrap_range)
 %% THE IMPLICIT ASSIGNMENT CALLED BY ITS NAME IS THE ASSIGNMENT (1.6.214; [class.copy.assign]/8, [over.ass]): `W::operator=(o);' in a derived class's own operator= over a base that writes
 %% none, `w.operator=(v)', `q->operator=(W(9))' and `z.W::operator=(w)' ended in a type error, a valid program refused; a class with none of its own hides its base's
-cpp_call(Ctx, F, [A], E) :- cpp_assign_name(F, K, X0, Path), nb_getval('$cpp_in_lib', no), catch(cpp_unevaluated(cpp_assign_object(Ctx, K, X0, Path, O1)), _, fail), cpp_assigns_itself(O1, A), !,
+cpp_call(Ctx, F, [A], E) :- cpp_assign_name(F, K, X0, Path0), nb_getval('$cpp_in_lib', no), catch(cpp_unevaluated(cpp_assign_object(Ctx, K, X0, Path0, O1)), _, fail), ( cpp_assigns_itself(O1, A) -> Path = Path0 ; Path0 == [], cpp_assigns_used(O1, A, Path) ), !,
     cpp_assign_object(Ctx, K, X0, Path, O), ( A = init(_) -> A1 = A ; A1 = '$cpp_walked'(A) ), cpp_expr(Ctx, assign('=', '$cpp_walked'(O), A1), E).
 cpp_call(Ctx, member(X0, scoped(Path, M)), As, E) :- cpp_qual_name(M), !, cpp_expr(Ctx, X0, X), cpp_qual_call(X, Path, M, As, E).   % `b.A::f()': A's f over b's A sub-object, never virtual (0.112); an operator too, `p->A::operator()(x)' (0.121)
 cpp_call(Ctx, arrow(X0, scoped(Path, M)), As, E) :- cpp_qual_name(M), !, cpp_expr(Ctx, X0, P0), cpp_arrow_object(P0, P), cpp_qual_call(deref(P), Path, M, As, E).

@@ -12748,7 +12748,7 @@ ir_gscalar(T1) :- \+ T1 = base(_, [struct(_, _)]), \+ T1 = base(_, [union(_, _)]
 %% decayed, by an element's or a member's address, and by an integer constant added or taken -- its object's symbol and a byte
 %% offset, `getelementptr inbounds (i8, ptr @arr, i64 8)'. `int *p = arr;', `arr + 2', `&arr[3]', `&s[1].m[2]' and `char *q = buf;'
 %% at file scope were refused, `global_init', where only `&x', `&x.m', a literal and a function's address were taken
-ir_gaddr(X, Ref, Off) :- ( X = cast(T, E), W = cstyle ; X = ccast(W, T, E) ), !, ir_gaddr(E, Ref, Off0), ( W \== reinterpret, ir_gclass_move(E, T, K) -> Off is Off0 + K ; Off = Off0 ).
+ir_gaddr(X, Ref, Off) :- ( X = cast(T, E), W = cstyle ; X = ccast(W, T, E) ), !, ir_gaddr(E, Ref, Off0), ( W == reinterpret, ccl_lang(cpp) -> ir_reint_warn(T, E) ; true ), ( W \== reinterpret, ir_gclass_move(E, T, K) -> Off is Off0 + K ; Off = Off0 ).
 %% A CAST BETWEEN A CLASS AND ITS BASE MOVES A CONSTANT ADDRESS TOO ([expr.static.cast]/11, [conv.ptr]/3; 1.6.214): `B *p = static_cast<B *>(&gd);' and `void *v = (B *)&gd;' at
 %% file scope and in a static local over a second base B held gd's own address, with no word; a cast down takes the base's offset away
 ir_gclass_move(E, T, K) :- ccl_lang(cpp), ( ir_gup_offset(E, T, K0) -> K = K0 ; ir_class_pointee(T, D), catch(ccl_type_of(E, ET), _, fail), ir_class_pointee(ET, B), D \== B, ir_down_offset(D, B, K0), K is -K0 ), !.

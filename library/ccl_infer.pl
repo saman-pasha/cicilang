@@ -251,7 +251,8 @@ ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), ccl_const
 %% 2.0 < 3:' were refused, an operand that folds to no integer; a value past a double's own form is left alone (ir_fp_value/2)
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']), ccl_const_fp(A, X), ccl_const_fp(B, Y), ( ccl_fp_holds(Op, X, Y) -> V = 1 ; V = 0 ).
 ccl_const_truth(E, V) :- ccl_const_eval(E, V0), !, V = V0.
-ccl_const_truth(E, V) :- ccl_const_fp(E, F), !, ( F =:= 0.0 -> V = 0 ; V = 1 ).
+ccl_const_truth(E, V) :- E \= not(_), \+ ( E = bin(Op, _, _), memberchk(Op, ['&&', '||']) ), ccl_const_fp(E, F),   % (a logical operator has asked its operands so: a chain of n was 2^n, 1.6.218)
+    !, ( F =:= 0.0 -> V = 0 ; V = 1 ).
 ccl_const_truth(E, V) :- ccl_lang(c), ccl_c_at_least(23), ccl_c_nulls(E, E1), E1 \== E, ccl_const_eval(E1, V0), !, V = V0.
 %% C23'S NULL POINTERS IN A CONSTANT (1.6.219; 6.7.1/5, a constexpr pointer is null): `p == nullptr', `!p', `p ? 0 : 1' and `nullptr == nullptr' over
 %% `constexpr int *p = nullptr;' were `static assertion expression is not an integral constant expression', valid programs
