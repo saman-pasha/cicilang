@@ -701,3 +701,5 @@ elarr|r|elarr2.cpp|
 elarr|f|elarr_bad1.cpp|
 elarr|f|elarr_bad2.cpp|
 elarr|f|elarr_bad3.cpp|
+instnest|r|instnest1.cpp|
+instnest|r|instnest2.cpp|-std=c++20

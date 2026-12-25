@@ -136,13 +136,17 @@ cpp_acc_words(I, A, W) :- ( I == implicitly -> atomic_list_concat(['implicitly d
 %% THE CONSTRUCTOR THAT THE ARGUMENTS CHOOSE IS ASKED ITS ACCESS (1.6.214; [class.access]/4, [class.ctor]): `C c;', `C a[2];', `C();' and `P q = p;' of the
 %% program's class whose chosen constructor is private or protected are clang++'s `calling a private constructor of class 'C''; each built where another (a field's special members are cpp_ctor_part_inacc/6's)
 %% constructor of the class was public. A derived class's own bases are asked by none
-cpp_ctor_access_check(C, Args) :- atom(C), nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_base_ctor', yes), \+ nb_current('$cpp_memberwise', yes), \+ ( nb_current('$cpp_base_ctor', field), ( Args == [] -> true ; Args = [A9], catch(cpp_class_of_type_of(A9, D9), _, fail), cpp_class_fits(D9, C) ) ), catch('$cpp_ctor_acc'(C, _, _, A0, _), _, fail), A0 \== (public), is_list(Args), \+ cpp_class_prvalue_arg(C, Args), !,
+cpp_ctor_access_check(C, Args) :- atom(C), nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_base_ctor', yes), \+ nb_current('$cpp_memberwise', yes), \+ ( nb_current('$cpp_base_ctor', field), ( Args == [] -> true ; Args = [A9], catch(cpp_class_of_type_of(A9, D9), _, fail), cpp_class_fits(D9, C) ) ), catch('$cpp_ctor_acc'(C, _, _, A0, _), _, fail), A0 \== (public), is_list(Args), \+ cpp_class_prvalue_arg(C, Args), \+ cpp_implicitly_copied(C, Args), !,
     length(Args, N), findall(Qs-Ps, ( '$cpp_ctor_acc'(C, L, Ps, A, I), Qs = [q(L, A, I)], cpp_arity_fits(Ps, N) ), All),
     (   catch(cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, All), cpp_args_fit(Ps, Args) ), [C1|Cs]), ( Cs == [] -> C1 = Q1-_ ; cpp_pick_q([C1|Cs], Args, Q1-_) ) )), error(not_lowered(_), _), fail), Q1 = [q(L1, A1, I1)], A1 \== (public),
         cpp_acc_closed(C, A1)
     ->  ( nb_current('$cpp_base_ctor', field) -> cpp_refuse_prog(part_ctor_access(field, A1, C)) ; cpp_refuse_prog(access(A1, C, ctor(L1, I1))) )
     ;   true ).
 cpp_ctor_access_check(_, _).
+%% ... an object of the class, or of one derived from it, whose copy no constructor that the class declares makes, `Money b = a;' over a private `explicit Money(long)' and an
+%% `operator double': the one declared was asked over the conversion, a valid program refused
+cpp_implicitly_copied(C, [A]) :- catch(cpp_class_of_type_of(A, D), _, fail), cpp_class_fits(D, C),
+    \+ ( '$cpp_ctor_acc'(C, _, Ps, _, _), is_list(Ps), Ps = [P|_], compound(P), arg(1, P, T), ( T = ref(_, X) ; T = rref(_, X) ; X = T ), catch(cpp_class_of_type(X, C), _, fail) ), !.
 %% ... whether the code that is walked may not name a member of access A of C, one that '$cpp_acc' holds for N
 cpp_acc_closed(C, N, A) :- atom(C), catch('$cpp_acc'(C, N, A), _, fail), cpp_acc_closed(C, A), !.
 cpp_acc_closed(C, A) :- nb_getval('$cpp_in_lib', no), A \== (public), cpp_body_ctx(BC), \+ cpp_may_access(BC, C, A, '$ctor', none), \+ ( cpp_class_ctx(CC), CC \== BC, cpp_may_access(CC, C, A, '$ctor', none) ).
