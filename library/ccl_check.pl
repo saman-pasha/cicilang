@@ -877,7 +877,6 @@ ck_lv_t(while(_, A, B), _, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, r, E, 
 ck_lv_t(do(_, B, A), _, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, r, E, X) ).
 ck_lv_t(for(_, I, A, S, B), _, E, X) :- !, ( ck_lv_t(I, n, E, X) ; ck_lv_t(A, n, E, X) ; ck_lv_t(S, n, E, X) ; ck_lv_t(B, r, E, X) ).
 ck_lv_t(assign(_, L, R), _, E, X) :- E = e(P, no), L == id(P), !, ( X = walk ; ck_lv_walked(R, E) -> ck_lv_t(R, n, E, X) ; ck_lv_taken(R, E, X) ).   % `p += 2', `p = p->next': another element
-ck_lv_t(assign(_, L, R), _, E, X) :- nonvar(L), L = id(_), ck_lv_number(L), !, ck_lv_t(R, t, E, X).
 ck_lv_t(assign('=', id(Q), R), _, E, X) :- ck_lv_walked(R, E), nb_getval('$ck_lv_body', B), \+ \+ ck_sub_term(var(Q, _, _), B), !, ( X = walk ; ck_lv_t(R, n, E, X) ; ck_lv_by(Q, no, E, X) ).   % ... under another name, `q = p + i' (ck_lv_by/4)
 ck_lv_t(assign(_, L, R), _, E, X) :- !, ( ( ck_lv_named(L, E) -> X = all ; ck_lv_t(L, w, E, X) ) ; ck_lv_taken(R, E, X) ).
 ck_lv_t(var(Q, T, R), _, E, X) :- atom(Q), nonvar(T), ( T = ptr(_, _) -> A = R, Ref = no ; T = ref(_, _), nonvar(R), Ref = yes, ( R = index(A0, I) -> A = bin('+', A0, I) ; R = deref(A) ) ), ck_lv_walked(A, E), !, ( X = walk ; ck_lv_t(A, n, E, X) ; ck_lv_by(Q, Ref, E, X) ).
