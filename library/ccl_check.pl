@@ -3653,6 +3653,12 @@ ck_stmt(if(_, Q, block([declaration(_, none, _, [var(Nv, _, _)]), _|Loop]), none
 %% finds the object whole the destructor runs. `Bag make() { Bag b; b.add(1); return b; }' over a class that holds an instance's object was
 %% `owner live where a call may throw, and no defer frees it'
 ck_stmt(if(_, not(id(F)), B, none), St0, St) :- atom(F), sub_atom(F, 0, _, _, '$nrvo.'), !, ck_stmt(B, St0, St).
+%% THE DROP OF A STATEMENT'S TEMPORARY BY ITS CLEANUP FLAG (1.6.214; library(ccl_cpp)'s cpp_drop_temp/3): the flag is set where the
+%% object is made and says that it stands, so the drop runs where the object's owners are held and is none where nothing made it or a
+%% move emptied it -- both roads of the `if' were followed, and the one with no drop was a leak across a call that may throw; before the rule
+%% after it, which walks the destruction itself: a drop after the move was `use after move of 'a temporary'' (1.6.218)
+ck_stmt(if(0, id(F), S, none), St0, St) :- St0 = st(_), atom(F), sub_atom(F, 0, _, _, '$tf'), ck_flag_drop(S, V), !,
+    ( ck_own_under(St0, V, Fs) -> true ; Fs = [] ), ck_set_all(St0, Fs, moved, St1), ck_dangle_all(St1, Fs, St).
 ck_stmt(if(L, C, B, none), St0, St) :- C = id(_), ck_temp_destroyed(if(L, C, B, none), _), !, ck_stmt(B, St0, St).   % ... and a statement's temporary's asks its own (0.207)
 ck_stmt(if(_, _, T, E), dead, St) :- ck_holds_label(if(T, E)), !, ck_stmt(T, dead, StT), ( E == none -> StE = dead ; ck_stmt(E, dead, StE) ), ck_merge(StT, StE, St).   % a dead if's branch that holds a label (1.6.80), its condition never evaluated
 %% A LOOP WHOSE BODY HOLDS A LABEL IS WALKED IN DEAD CODE (1.6.97): `goto in; while (c) { in: n++; c--; }' was `not_checked', the
@@ -3717,11 +3723,6 @@ ck_stmt(ifce(_, _, RT), St0, St) :- !, ck_stmt(RT, St0, St).                    
 ck_stmt(try(L, Body, Catches), St0, St) :- !, ck_line(L),
     ( Catches = [catch(terminate, _)] -> ck_stmt(Body, St0, StB), StH = St0 ; ck_try_body(Body, St0, StB, StH) ),
     ck_catches(Catches, StH, StB, St).
-%% THE DROP OF A STATEMENT'S TEMPORARY BY ITS CLEANUP FLAG (1.6.214; library(ccl_cpp)'s cpp_drop_temp/3): the flag is set where the
-%% object is made and says that it stands, so the drop runs where the object's owners are held and is none where nothing made it or a
-%% move emptied it -- both roads of the `if' were followed, and the one with no drop was a leak across a call that may throw
-ck_stmt(if(0, id(F), S, none), St0, St) :- St0 = st(_), atom(F), sub_atom(F, 0, _, _, '$tf'), ck_flag_drop(S, V), !,
-    ( ck_own_under(St0, V, Fs) -> true ; Fs = [] ), ck_set_all(St0, Fs, moved, St1), ck_dangle_all(St1, Fs, St).
 ck_stmt(if(L, C, T, E), St0, St) :- !, ck_line(L),
     ( ck_logical(C) -> ck_anchor_addrs(C, St0, St1), ck_cond_walk(C, St1, StThen, StElse) ; ck_cond_expr(C, St0, St1), ck_refine(C, St1, StThen, StElse) ),
     ck_stmt(T, StThen, StT), ( E == none -> StE = StElse ; ck_stmt(E, StElse, StE) ), ck_merge(StT, StE, St).
