@@ -404,8 +404,8 @@ ck_const_locals(Body, Cs) :- findall(N, ( ck_sub_term(D, Body), compound(D), D =
 %% lowering's alloca of `[3 x void]' met LLVM's parser --, and a block's `int z[];' with no initializer, `definition of variable
 %% with array type needs an explicit size or an initializer' -- `not lowered yet: expr(none)'; a file's `int z[];' is a
 %% tentative definition, which clang takes
-ck_void_fault_item(function(Ln, _, _, Name, Ps, _, Body), L, E) :- !, \+ ck_library_fn(Name), ( member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ), ck_void_arr(T, E), L = Ln ; ck_sub_term(D, Body), compound(D), D \= function(_, _, _, _, _, _, _), ck_void_fault_item(D, L, E) ), !.
-ck_void_fault_item(declaration(Ln, _, Ty, Vs), Ln, E) :- ( member(var(_, T, _), Vs), ck_void_arr(T, E) ; ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E) ), !.
+ck_void_fault_item(function(Ln, _, _, Name, Ps, _, Body), L, E) :- !, \+ ck_library_fn(Name), ( member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ), ck_void_arr(T, E), \+ catch(ccl_resolve_type(E, arr(none, _)), _, fail), L = Ln ; ck_sub_term(D, Body), compound(D), D \= function(_, _, _, _, _, _, _), ck_void_fault_item(D, L, E) ).   % each of the body's (1.6.214)
+ck_void_fault_item(declaration(Ln, _, Ty, Vs), Ln, E) :- ( once(( member(var(_, T, _), Vs), ck_void_arr(T, E) )) ; once(( ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E) )) ).
 ck_void_fault_item(typedef(Ln, Vs), Ln, E) :- member(var(_, T, _), Vs), ck_void_arr(T, E), !.
 ck_void_fault_item(declare(Ln, Ty), Ln, E) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, _, _), Ms), ck_void_arr(T, E), !.
 ck_void_arr(arr(_, E), V) :- !, ( catch(ccl_resolve_type(E, base(_, [void])), _, fail) -> V = E ; catch(ccl_resolve_type(E, arr(none, _)), _, fail) -> V = E ; ck_void_arr(E, V) ).   % the element's type as written, `'V' (aka 'void')'
@@ -2105,6 +2105,7 @@ ck_anchor_addrs_list([A|As], St0, St) :- ck_anchor_addrs(A, St0, St1), ck_anchor
 ck_anchor_local(N, St0, St) :- ( ck_state(St0, N, S) -> ( S == none -> ck_set(St0, N, anchor, St) ; St = St0 ) ; ck_is_local(N) -> ck_anchor(St0, N, St) ; St = St0 ).   % A LOCAL THAT HOLDS NOTHING THE CHECK FOLLOWS (none) IS ANCHORED BY ITS ADDRESS, as one with no state is (1.6.18): its copy is null, and getline's memory, given through `&line' after `free(line)', went unfollowed into an own pointer
 ck_storage_base(id(N), N).
 ck_storage_base(member(E, _), N) :- ck_storage_base(E, N).
+ck_storage_base(X, N) :- ck_ref_cast(X, E), ck_storage_base(E, N).
 ck_storage_base(index(E, _), N) :- ccl_type_of(E, T), ccl_resolve_type(T, arr(_, _)), ck_storage_base(E, N).
 ck_storage_base(E, N) :- ck_effect_place(E, P), !, ck_storage_base(P, N).   % C++: the place an effect names (1.6.13)
 %% the tie a variable declares for itself: an owner (or a struct by value with
@@ -2210,6 +2211,7 @@ ck_ref_rooted(call(id(F), [addr(X)])) :- nonvar(X), X = call(_, As), ccl_lang(cp
     catch(ccl_type_of(X, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(_, [struct(C, _)])), _, fail), \+ catch(cpp_dtor(C, _), _, fail), \+ ( member(A, As), \+ ck_null(A), \+ ck_static_value(A) ), !.
 ck_path_root(id(R), R).
 ck_path_root(member(X, _), R) :- ck_path_root(X, R).
+ck_path_root(C, R) :- ck_ref_cast(C, X), ck_path_root(X, R).
 ck_path_root(arrow(X, _), R) :- ck_path_root(X, R).
 ck_path_root(index(X, _), R) :- ck_path_root(X, R).
 ck_path_root(deref(X), R) :- ck_path_root(X, R).
@@ -2403,6 +2405,7 @@ ck_borrows_from(dyncast_ref(A, _, _, _), St, P) :- !, ck_borrows_from(A, St, P).
 %% [expr.unary.op]/3): the desugaring leaves `[]' over a pointer alone
 ck_borrows_from(call(id(F), Args), St, P) :- ck_cont_op(F, Args, V, Op), ck_cont_value(Op, E), ck_cont_states(St, V, E, Ss), findall(P0, ( member(S, Ss), ( S = borrow(P0) ; S = dangling(P0) ) ), Bs), Bs = [_|_], !, ck_first_of(Bs, P).
 ck_borrows_from(assign(_, L, R), St, P) :- !, ( ck_borrows_from(R, St, P0) -> P = P0 ; ck_borrows_from(L, St, P) ).   % the value of an assignment is its left operand's (1.6.214; C17 6.5.16/3): `p = q = strdup(s);' made two pointers of new memory of one, so `free(p); free(q);' was built and `free(p);' alone refused
+ck_borrows_from(addr(X), St, P) :- ck_ref_cast(X, E), !, ck_borrows_from(addr(E), St, P).   % `&static_cast<B &>(d).b' (1.6.214)
 ck_borrows_from(addr(E), St, P) :- ck_effect_place(E, X), !, ck_borrows_from(addr(X), St, P).   % C++: the address of the place an effect names (1.6.13): `&(g(), b)', `int &r = (a = 1);'
 ck_borrows_from(addr(index(A, _)), St, P) :- ck_points_into(A), ck_borrows_from(A, St, P0), !, P = P0.
 ck_borrows_from(addr(index(A, _)), St, P) :- !, ck_borrows_from(addr(A), St, P).             % &a[i], &c.f: what &a, &c borrow (an anchor, an owner's slot)
@@ -2767,8 +2770,10 @@ ck_unqual(arr(N, T), arr(N, U)) :- !, ck_unqual(T, U).
 ck_unqual(T, T).
 %% the variable a place's storage is, and how it is reached: `own', it holds the place by value; `ref', through a pointer
 %% or a reference
+ck_ref_cast(X, E) :- nonvar(X), ( X = ccast(_, T, E) ; X = cast(T, E) ), nonvar(T), T = ref(_, _), !.
 ck_root(id(N), N, V) :- atom(N), !, ( ck_is_ref(N) -> V = ref ; V = own ).
 ck_root(member(E, _), R, V) :- !, ck_root(E, R, V).
+ck_root(X, R, V) :- ck_ref_cast(X, E), !, ck_root(E, R, V).   % `static_cast<B &>(d).b', the object that the cast names (1.6.214; [expr.static.cast]/2)
 ck_root(index(E, _), R, V) :- !, ck_root(E, R, V0), ( ck_lib_obj_type(E, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> V = V0 ; V = ref ).
 ck_root(deref(E), R, ref) :- !, ck_root(E, R, _).
 ck_root(arrow(E, _), R, ref) :- ck_root(E, R, _).

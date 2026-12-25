@@ -900,3 +900,15 @@ polyinh|r|polyinh1.cpp|
 polyinh|w|polyinh_bad1.cpp|
 implblock|w|implblock1.c|
 casecall|w|casecall1.c|
+basecast|r|basecast1.cpp|
+basecast|r|basecast2.cpp|
+basecast|r|basecast3.cpp|
+basecast|r|basecast4.cpp|
+basecast|f|basecast_bad1.cpp|
+basecast|r|basecast5.cpp|
+nobound|w|nobound1.c|
+nobound|w|nobound2.c|
+nobound|w|nobound3.c|
+nobound|w|nobound4.c|
+fnclash|w|fnclash1.c|
+fnclash|w|fnclash2.c|

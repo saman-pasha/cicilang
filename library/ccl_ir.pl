@@ -7530,6 +7530,7 @@ ir_block_declared(N) :- ir_local_loc(N, _).
 %% the latter's: `a function declaration without a prototype is deprecated in all versions of C and is treated as a
 %% zero-parameter prototype in C23, conflicting with a subsequent definition' (`declaration', and `a previous ...' where
 %% the prototype came first), `conflicting prototype is here'; before a K&R definition with parameters there is no note
+ir_seen_fn_note(N, _, FL, _) :- ir_fn_clash(N, FL), !.
 ir_seen_fn_note(Name, T, FL, Kind) :- atom(Name), ccl_lang(c), integer(FL), FL > 0, \+ ck_library_fn(Name), T = fn(_, Ps, V), !,
     ( ccl_nm_get('$ir_seen_fns', Name, Ss) -> true ; Ss = [] ),
     (   append(_, [s(Name, fn(_, P0, V0), L0, K0)|Older], Ss)
@@ -9742,6 +9743,7 @@ ir_dry_fault(error(error(not_lowered(X), _)), X) :- ir_constraint(X).
 ir_sizeof_faults(Vs, GL) :- ccl_lang(cpp), integer(GL), member(var(_, _, I), Vs), compound(I), ck_sub_term(X, I), compound(X), ir_sizeof_like(X), ir_sizeof_fault(X, W), !, nb_setval('$ir_line', GL), ir_fail(W).
 ir_sizeof_faults(_, _).
 %% ... the error of an operand that the read folds away (ccl_sizeof_faults/3)
+ir_sizeof_fault(X, incomplete_sizeof(A)) :- ir_unsized_of(X, T), ir_type_aka(T, A), !.   % an array of no bound (1.6.214; C17 6.5.3.4/1): `int k = sizeof(int[]);' and `extern int a[]; int k = sizeof(a);' were 0, with no word, in every version
 ir_sizeof_fault(X, W) :- ir_sizeof_operand(X, E), ir_dry(E, _, R), ir_dry_fault(R, W).
 %% ... AND AN ARRAY THAT THE OPERAND'S OPERATOR MAKES A POINTER (1.6.196; clang's warnOnSizeofOnArrayDecay): `sizeof(a + 1)' over `int a[3]' is `sizeof on
 %% pointer operation will return size of 'int *' instead of 'int[3]'', a comma's and an assignment's right operand too, where the result has
@@ -10618,7 +10620,7 @@ ir_locals([var(N, T00, Init)|Vs], Sto) :-
     ;   Sto == extern -> ir_lib_objects([var(N, T, Init)], extern, block), ir_note_extern(N, T), ir_local_extern(N, T1)
     ;   ccl_void_typed(T1) -> ir_void_variable(T)   % `void x;', `auto x = f();' (1.6.14): `variable has incomplete type 'void''; a typeof type as written (1.6.41)
     ;   T1 = arr(_, _), ir_has_vla(T1)                                                     % A VARIABLE LENGTH ARRAY (C99, mandatory in C17): allocated HERE, in the body, with the bound's value -- the entry block's allocas are fixed
-    ->  ( Init == none -> true ; Init == init([]) -> true ; ir_fail(vla_initialized(N)) ),   % C23 6.7.10: `{}' is the one initializer a VLA takes (0.117)
+    ->  ( Init == none -> true ; Init == init([]) -> true ; ck_void_arr(T1, V0), ir_type_aka(V0, A0) -> ir_fail(fault(['array has incomplete element type \'', A0, '\''])) ; ir_fail(vla_initialized(N)) ),   % C23 6.7.10: `{}' is the one initializer a VLA takes (0.117); an array of arrays of no bound has its own word (1.6.214, ck_void_arr/2)
         %% THE BOUNDS ARE EVALUATED ONCE, at the declaration ([dcl.array], C 6.7.6.2/5), and kept in the type the
         %% lowering holds for the local, `arr(vla(Reg), E)' (0.99): `sizeof(a)' reads them back where it stands, so
         %% `int v[n]; n = 10; sizeof(v)' is the size v was made with (it re-read n before); and a VLA OF A VLA is ONE
@@ -11727,6 +11729,7 @@ ir_incomplete_poison(Ps, Ps) :- !.
 ir_incomplete_poison(Ps0, Ps) :- forall(( nth1(K, Ps0, P0), nth1(K, Ps, P), P0 \== P, arg(2, P, N), atom(N), N \== anon ), ir_rc_poison(N, base([], [int]))).
 %% ... a size past the engine's integers by its digits (1.6.214): `sizeof(a)' over `extern char a[1ul << 60]' was a type error of a text
 ir_sizeof_text(ET, N) :- ccl_sizeof_value(ET, N0), ( N0 = big(A) -> ir_big_text(A, N) ; N = N0 ).
+ir_unsized_of(X, ET) :- compound(X), ( X = sizeof_type(ET) ; X = sizeof(Y), compound(Y), catch(ccl_type_of(Y, ET), _, fail) ), ET \== unknown, catch(ccl_resolve_type(ET, arr(none, _)), _, fail), !.
 ir_sizeof_refuse(ET) :- ir_incomplete_type(ET, W), !, ( W = undef(N) -> ir_undef_refuse(N, W1, ir_fail(W1)) ; ir_fail(incomplete_sizeof(W)) ).
 ir_sizeof_refuse(ET) :- catch(ccl_resolve_type(ET, arr(none, _)), _, fail), ir_type_aka(ET, W), !, ir_fail(incomplete_sizeof(W)).   % an array of no bound, `'char[]'' (1.6.120)
 ir_sizeof_refuse(ET) :- ir_fail(sizeof_type(ET)).
@@ -12146,6 +12149,7 @@ ir_float_builtin('__builtin_nansl', '0x7FF4000000000000', base([], [long, double
 %% that it chooses is the constant, brought to the conditional's arithmetic type; a comparison, a `!', an `&&' and an `||' over
 %% floating constants is its 0 or 1, in an arithmetic expression too, and the rest is the older folds' (ir_gfold/2)
 ir_gconst(E0, T, C) :- compound(E0), ir_gfold(E0, E), !, ir_gconst(E, T, C).
+ir_gconst(E, _, _) :- compound(E), E \= init(_), ccl_lang(c), nb_getval('$ir_fn', Fn), Fn \== file, ck_sub_term(X, E), ir_unsized_of(X, ET), !, ir_sizeof_refuse(ET).   % a static local's `sizeof(a)' of an array of no bound (1.6.214, ir_sizeof_fault/2)
 ir_gconst(E, T, 1) :- nonvar(T), compound(E), ir_is_bool(T), ir_gaddr_true(E), !.
 ir_gconst(E, T, C) :- nonvar(T), compound(E), E \= init(_), ir_is_bool(T), ir_gtruth_const(E, C), !.   % A TRUTH VALUE'S CONSTANT IS 1 OR 0 (1.6.214; C17 6.3.1.2/1, [conv.bool]): `_Bool b = 5;' and `bool t[2] = {5, 0};' at file scope or static held 5, with no word
 ir_gconst(E, T, C) :- compound(E), nonvar(T), ccl_lang(cpp), ir_gup_offset(E, T, K), ir_gaddr(E, Ref, Off), !, Off1 is Off + K, ir_gaddr_text(Ref, Off1, C).   % A DERIVED CLASS'S ADDRESS FOR A POINTER TO A BASE is the base sub-object's (1.6.214; [conv.ptr]/3): `B2 *p = &d;' at file scope over `struct D : B1, B2' held d's own address, and `p->j' read B1's member, with no word
@@ -12170,7 +12174,7 @@ ir_gconst(E, T, Text) :- E \= init(_), ir_fp_global(T, LL), ir_fp_value(E, V), !
 %% names; a pointer constant cast to another pointer type is that constant, every pointer one `ptr' to LLVM. `int *p = 0;' was
 %% `global ptr 0', which LLVM refused, and `int *p = NULL;' was refused, global_init (a local and a pointer with no initializer
 %% were right, and no fixture held a pointer global given one)
-ir_gconst(cast(T0, E), T, C) :- nonvar(T), ir_gptr_type(T), ir_gptr_type(T0), \+ ir_gint_const(E, _), !, ir_gconst(E, T, C).
+ir_gconst(cast(T0, E), T, C) :- nonvar(T), ir_gptr_type(T), ir_gptr_type(T0), \+ ir_gint_const(E, _), \+ ir_gclass_move(E, T0, _), !, ir_gconst(E, T, C).
 ir_gconst(E, T, C) :- nonvar(T), ir_gptr_type(T), ir_gint_const(E, V), !, ( V =:= 0 -> C = null ; atomic_list_concat(['inttoptr (i64 ', V, ' to ptr)'], C) ).
 ir_gconst(int(big(A)), _, V) :- !, ir_big_text(A, V).
 ir_gconst(uint(big(A)), _, V) :- !, ir_big_text(A, V).
@@ -12220,8 +12224,9 @@ ir_memptr_in(From, To, Off) :- ( nonvar(To), ir_memptr_off(From, To, Off0) -> Of
 %% the object is the function's private global, `@f.s.1' (ir_static_locals/1). A name in a constant address is the static
 %% local's symbol where the function that is lowered now has one of that name (ir_static_local_sym/3), else the global's
 ir_gconst(addr(X), _, _) :- ccl_bit_member(X), !, ir_fail(address_of_bitfield).   % a file's `int *p = &s.a;' over a bit-field (1.6.214)
+ir_gconst(addr(X), T, Ref) :- ck_ref_cast(X, E), ( X = ccast(K, RT, _) -> true ; X = cast(RT, _), K = static ), RT = ref(_, OT), !, ir_gconst(ccast(K, ptr([], OT), addr(E)), T, Ref).   % ... whose address is its object's, the base's place in it (1.6.214)
 ir_gconst(addr(id(N)), _, Ref) :- ir_static_local_sym(N, _, Ref), !.
-ir_gconst(addr(id(N)), T0, Ref) :- ccl_lang(cpp), atom(N), ccl_gdeclared(N, T), ( T = ref(_, _) ; T = rref(_, _) ), !, catch('$cpp_rt_ref'(N, E), _, fail), E \== none, ir_gconst(addr(E), T0, Ref).   % a reference's address is its object's (1.6.196; [expr.unary.op]/3): `int *p = &rn;' held the address of the pointer that rn is
+ir_gconst(addr(id(N)), T0, Ref) :- ccl_lang(cpp), atom(N), ccl_gdeclared(N, T), ( T = ref(_, _) ; T = rref(_, _) ), !, catch('$cpp_rt_ref'(N, E), _, fail), E \== none, ( ( T = ref(_, OT) ; T = rref(_, OT) ), ir_class_pointee(ptr([], OT), _) -> E1 = cast(ptr([], OT), addr(E)) ; E1 = addr(E) ), ir_gconst(E1, T0, Ref).   % a reference's address is its object's (1.6.196; [expr.unary.op]/3): `int *p = &rn;' held the address of the pointer that rn is
 ir_gconst(addr(id(N)), _, Ref) :- ccl_declared(N, T), !, ir_gname(N, T, S), atom_concat('@', S, Ref), ( ( ccl_lang(cpp) -> true ; catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) ) -> ir_note_extern(S, T) ; true ).   % C++: `extern int g; int *q = &g;', whose one use of g is a constant's, had no declaration of it (1.6.214)
 ir_gconst(addr(compound_lit(CT, I)), _, Ref) :- !, ir_complit_global(CT, I, Ref).   % A COMPOUND LITERAL'S ADDRESS AT FILE SCOPE (1.6.94)
 ir_gconst(compound_lit(CT, I), T, Ref) :- ccl_resolve_type(CT, arr(_, _)), nonvar(T), ccl_resolve_type(T, ptr(_, _)), !, ir_complit_global(CT, I, Ref).   % ... and an array's, which decays
@@ -12267,6 +12272,7 @@ ir_gconst(E, T, C) :- E \= init(_), ccl_resolve_type(T, RT), ccl_is_integer(RT),
 %% 3e38;' were spelled as a double's hex, which LLVM refuses for an integer, and `int g = -2.5;' was refused, global_init
 ir_gconst(E, T, C) :- E \= init(_), ccl_resolve_type(T, RT), ccl_is_integer(RT), catch(ir_fp_value(E, F), _, fail), ( number(F) ; F = bv(_, _, _) ; F = big(_) ), ir_int_of_float(T, F, C), !.   % a long double's value truncated exactly (0.154): `unsigned long long g = 18446744073709551615.0L;'
 ir_gconst(E, T, C) :- nonvar(T), ir_gptr_type(T), ir_gaddr(E, Ref, Off), !, ir_gaddr_text(Ref, Off, C).   % an address constant (0.208, ir_gaddr/3)
+ir_gconst(ccast(reinterpret, T0, E), T, C) :- nonvar(T), nonvar(T0), catch(( ccl_resolve_type(T0, R0), ccl_is_integer(R0) ), _, fail), !, ir_gconst(cast(T0, E), T, C).   % `reinterpret_cast<unsigned long>(&x)' (1.6.214)
 ir_gconst(cast(T0, E), T, C) :- nonvar(T), ccl_resolve_type(T, RT), ccl_is_integer(RT), \+ ir_bool_type(RT), ccl_size_of(RT, 8), catch(( ccl_resolve_type(T0, R0), ccl_is_integer(R0), ccl_size_of(R0, 8) ), _, fail), ir_gaddr(E, Ref, Off), !, ir_gaddr_text(Ref, Off, C0), atomic_list_concat(['ptrtoint (ptr ', C0, ' to i64)'], C).   % AN ADDRESS IN AN INTEGER THAT HOLDS IT (1.6.196): `long a = (long) &x;' and `uintptr_t p = (uintptr_t) arr;' at file scope, clang's constants, were `initializer element is not a compile-time constant'
 ir_gconst(E, _, _) :- ir_rc_on, \+ nb_getval('$ir_fn', file), \+ ccl_lang(cpp), ir_rc_undeclared(E, Ns), Ns \== [], forall(member(N, Ns), ( ir_implicit_kind(N, _), ir_rc_called(N, E) )), ir_rc_live_call(E), !,
     forall(member(N, Ns), ir_implicit_note(N)), ir_fail(not_constant_init).   % a static local's: the call declares the name, and is no constant (1.6.204)
@@ -12406,7 +12412,9 @@ ir_trailing_else(for(_, _, _, _, S), L) :- !, ir_trailing_else(S, L).
 %% A PASSED ARGUMENT'S WARNING AND ITS PARAMETER (1.6.106): clang's note `passing argument to parameter 'p' here' at the parameter
 %% of the callee's declaration that the call sees, the last one before it ('$ir_fdecls', the items in their order); the call's
 %% callee and count ('$ir_call_note', a nested call's its own) and the argument's index and parameter name ('$ir_arg_note')
-ir_fdecl_note(Name, FL) :- ( atom(Name), integer(FL), FL > 0 -> ccl_nm_put('$ir_fdecls', Name, FL), ( ccl_nm_get('$ir_fdecl_at', FL, Ns) -> true ; Ns = [] ), ccl_nm_put('$ir_fdecl_at', FL, [Name|Ns]) ; true ).
+%% ... a declaration that conflicts with the name's first one (1.6.214), which no call sees
+ir_fn_clash(N, FL) :- nb_current('$ccl_fn_clash', [C|Cs]), member(c(N, _, FL), [C|Cs]), !.
+ir_fdecl_note(Name, FL) :- ( atom(Name), integer(FL), FL > 0, \+ ir_fn_clash(Name, FL) -> ccl_nm_put('$ir_fdecls', Name, FL), ( ccl_nm_get('$ir_fdecl_at', FL, Ns) -> true ; Ns = [] ), ccl_nm_put('$ir_fdecl_at', FL, [Name|Ns]) ; true ).
 ir_fdecl_vars(Vs, GL, Sto) :- forall(( member(V, Vs), V = var(N, T, _), atom(N), catch(ccl_resolve_type(T, fn(FR, FP, FV)), _, fail) ), ( ir_fdecl_note(N, GL), ir_lib_static(Sto, N), ir_seen_fn_note(N, fn(FR, FP, FV), GL, declaration) )).   % a C prototype is a declaration
 ir_args_noted(Callee, Ps, G) :- ( nb_current('$ir_call_note', O) -> true ; O = none ), length(Ps, NP), ( Callee = nothrow(A), sub_atom(A, 0, _, _, '@llvm.'), nb_current('$ir_math_fn', M), atom(M) -> atom_concat('@', M, C) ; C = Callee ), nb_setval('$ir_call_note', c(C, NP)),   % a math function by its own name (1.6.214)
     ( call(G) -> nb_setval('$ir_call_note', O) ; nb_setval('$ir_call_note', O), fail ).
@@ -12480,8 +12488,10 @@ ir_gscalar(T1) :- \+ T1 = base(_, [struct(_, _)]), \+ T1 = base(_, [union(_, _)]
 %% decayed, by an element's or a member's address, and by an integer constant added or taken -- its object's symbol and a byte
 %% offset, `getelementptr inbounds (i8, ptr @arr, i64 8)'. `int *p = arr;', `arr + 2', `&arr[3]', `&s[1].m[2]' and `char *q = buf;'
 %% at file scope were refused, `global_init', where only `&x', `&x.m', a literal and a function's address were taken
-ir_gaddr(cast(_, E), Ref, Off) :- !, ir_gaddr(E, Ref, Off).
-ir_gaddr(ccast(_, _, E), Ref, Off) :- !, ir_gaddr(E, Ref, Off).
+ir_gaddr(X, Ref, Off) :- ( X = cast(T, E), W = cstyle ; X = ccast(W, T, E) ), !, ir_gaddr(E, Ref, Off0), ( W \== reinterpret, ir_gclass_move(E, T, K) -> Off is Off0 + K ; Off = Off0 ).
+%% A CAST BETWEEN A CLASS AND ITS BASE MOVES A CONSTANT ADDRESS TOO ([expr.static.cast]/11, [conv.ptr]/3; 1.6.214): `B *p = static_cast<B *>(&gd);' and `void *v = (B *)&gd;' at
+%% file scope and in a static local over a second base B held gd's own address, with no word; a cast down takes the base's offset away
+ir_gclass_move(E, T, K) :- ccl_lang(cpp), ( ir_gup_offset(E, T, K0) -> K = K0 ; ir_class_pointee(T, D), catch(ccl_type_of(E, ET), _, fail), ir_class_pointee(ET, B), D \== B, ir_down_offset(D, B, K0), K is -K0 ), !.
 ir_gaddr(addr(L), Ref, Off) :- !, ir_glval(L, Ref, Off, _).
 ir_gaddr(bin(Op, A, K), Ref, Off) :- memberchk(Op, ['+', '-']), ir_gint_const(K, V), !, ir_gaddr_elem(A, Ref, Off0, ES), ( Op == '+' -> Off is Off0 + V * ES ; Off is Off0 - V * ES ).
 ir_gaddr(bin('+', K, A), Ref, Off) :- ir_gint_const(K, V), !, ir_gaddr_elem(A, Ref, Off0, ES), Off is Off0 + V * ES.
@@ -12490,10 +12500,12 @@ ir_gaddr(L, Ref, Off) :- ir_glval(L, Ref, Off, T), ccl_resolve_type(T, arr(_, _)
 ir_gaddr_elem(A, Ref, Off, ES) :- ir_gaddr(A, Ref, Off), catch(ccl_type_of(A, AT), _, fail), ccl_resolve_type(AT, RT), ( RT = ptr(_, ET) ; RT = arr(_, ET) ), ccl_size_of(ET, ES), !.
 %% a static object's lvalue: its symbol, its byte offset, its type
 ir_glval(id(N), Ref, 0, T) :- ir_static_local_sym(N, T, Ref), !.
-ir_glval(id(N), Ref, Off, T) :- ccl_lang(cpp), atom(N), ccl_gdeclared(N, T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), !, catch('$cpp_rt_ref'(N, E), _, fail), E \== none, ir_glval(E, Ref, Off, T).   % ... a reference's object, `&rn + 1' (1.6.196)
+ir_glval(id(N), Ref, Off, T) :- ccl_lang(cpp), atom(N), ccl_gdeclared(N, T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), !, catch('$cpp_rt_ref'(N, E), _, fail), E \== none, ( ( T0 = ref(_, OT) ; T0 = rref(_, OT) ), ir_class_pointee(ptr([], OT), _) -> ir_glval(ccast(static, ref([], OT), E), Ref, Off, T) ; ir_glval(E, Ref, Off, T) ).   % ... a reference's object, `&rn + 1' (1.6.196)
 ir_glval(id(N), Ref, 0, T) :- ccl_declared(N, T), \+ ccl_resolve_type(T, fn(_, _, _)), ir_gname(N, T, S), atom_concat('@', S, Ref), ( ccl_lang(cpp) -> ir_note_extern(S, T) ; true ).   % C++'s declared elsewhere (1.6.214)
 ir_glval(compound_lit(CT, I), Ref, 0, CT) :- ccl_lang(c), I = init(_), !, ir_complit_global(CT, I, Ref).   % ... a compound literal's, `&((int[]){1, 2})[1]', `&(struct P){1}.b' (1.6.214): each was `not lowered yet'
 ir_glval(index(E, I), Ref, Off, ET) :- ir_glval(E, Ref, Off0, AT), ccl_resolve_type(AT, arr(_, ET)), ir_gint_const(I, V), ccl_size_of(ET, ES), Off is Off0 + V * ES.
+ir_glval(X, Ref, Off, OT) :- ck_ref_cast(X, E), ( X = ccast(_, ref(_, OT), _) -> true ; X = cast(ref(_, OT), _) ), ir_glval(E, Ref, Off0, T), ir_class_pointee(ptr([], T), D), ir_class_pointee(ptr([], OT), B),   % a cast to the base's or the derived class's (1.6.214): `int *q = &static_cast<B &>(gd).b;'
+    ( D \== B, ir_down_offset(D, B, O) -> Off is Off0 + O ; D \== B, ir_down_offset(B, D, O) -> Off is Off0 - O ; Off = Off0 ).
 ir_glval(member(E, F), Ref, Off, FT) :- ir_glval(E, Ref, Off0, T), ccl_resolve_type(T, R), ccl_offset_member_of(R, F, FT, MO), Off is Off0 + MO.
 ir_static_local_sym(N, T, Ref) :- atom(N), ir_local_loc(N, loc(Ref, T)), atom(Ref), sub_atom(Ref, 0, 1, _, '@'), !.
 ir_gaddr_text(Ref, 0, Ref) :- !.
@@ -12562,6 +12574,7 @@ ir_ptr_depth(T, D) :- ( catch(ccl_resolve_type(T, ptr(_, E)), _, fail) -> ir_ptr
 %% the object that a reference at namespace scope names: a name, a member of one, an element of one at a constant place
 ir_gref_object(id(N)) :- atom(N), \+ ( ccl_enum_value(N, _), \+ catch(ccl_gdeclared(N, _), _, fail) ).   % an enumerator is no object (1.6.196): `const K &h = q;' at file scope is a temporary's address
 ir_gref_object(member(E, M)) :- atom(M), ir_gref_object(E).
+ir_gref_object(X) :- ck_ref_cast(X, E), ir_gref_object(E).   % `static const B &sr = static_cast<D &>(gd);' (1.6.214)
 ir_gref_object(index(E, I)) :- ir_gref_object(E), catch(once(ccl_const_eval(I, K)), _, fail), integer(K).
 %% A COMPOUND LITERAL AT FILE SCOPE (1.6.94; C17 6.5.2.5/5, static storage): an internal global of its own, its constant the one
 %% a global of its type would have; its name is clang's, `.compoundliteral', with the unit's count of such texts
