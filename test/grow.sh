@@ -27,7 +27,7 @@ defines  s 1500  c
 defuse   s  150  c
 conds    s 1500  c
 web      s   60  c
-logic    s   90  c
+logic    s  180  c
 tern     s   25  c
 header   s 1500  c
 xclass   s  100  cpp

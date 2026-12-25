@@ -889,7 +889,7 @@ ccl_ext_take(N, S0, T0, T) :- ( nonvar(T0), T0 = fn(_, _, _) -> K = function ; K
 %% declaration must precede definition', the driver's word, dr_uattr_twice/3): `int f(void) { return 1; } int f(void) __attribute__((
 %% weak));' was a weak function here and is a strong one by clang, and so a visibility, a section, a deprecation. '$ccl_defd' holds the
 %% names defined, a function of C++ with its parameters and its namespace (ccl_def_key/3)
-ccl_late_take(N, T0, T) :- atom(N), nb_current('$ccl_defd', Ds), Ds \== [], ccl_prog_text, ccl_def_key(N, T0, K), memberchk(K, Ds), !, ccl_late_drop(T0, T).
+ccl_late_take(N, T0, T) :- atom(N), ccl_nm_get('$ccl_defd', N, Ds), ccl_prog_text, ccl_def_key(N, T0, K), memberchk(K, Ds), !, ccl_late_drop(T0, T).
 ccl_late_take(_, T, T).
 ccl_late_drop(base(Q0, B), base(Q, B)) :- !, ccl_late_quals(Q0, Q).
 ccl_late_drop(ptr(Q0, T), ptr(Q, T)) :- !, ccl_late_quals(Q0, Q).
@@ -899,7 +899,7 @@ ccl_late_drop(T, T).
 ccl_late_quals(Q0, Q) :- ( is_list(Q0) -> findall(X, ( member(X, Q0), \+ ( X = gattr(G), ccl_late_attr(G) ) ), Q) ; Q = Q0 ).   % (one that an earlier declaration has too is that one's, ir_gattr_any/3)
 ccl_late_attr(G) :- nonvar(G), ( memberchk(G, [weak, internal_linkage]) ; functor(G, F, _), memberchk(F, [visibility, section, deprecated, fattr]) ), !.
 ccl_def_key(N, T, K) :- ( ccl_lang(cpp), T = fn(_, Ps, _) -> ccl_nothrow_key(N, Ps, K) ; ccl_lang(cpp) -> ccl_nothrow_key(N, [], K0), K = o(K0) ; K = N ).
-ccl_def_note(N, T) :- ( atom(N), ccl_prog_text -> ccl_def_key(N, T, K), ( nb_current('$ccl_defd', Ds) -> true ; Ds = [] ), ( memberchk(K, Ds) -> true ; nb_setval('$ccl_defd', [K|Ds]) ) ; true ).
+ccl_def_note(N, T) :- ( atom(N), ccl_prog_text -> ccl_def_key(N, T, K), ( ccl_nm_get('$ccl_defd', N, Ds) -> true ; Ds = [] ), ( memberchk(K, Ds) -> true ; ccl_nm_put('$ccl_defd', N, [K|Ds]) ) ; true ).
 %% the pragma's text in a raw read, `#pragma weak N' or `#pragma weak N = T' (1.6.96), read by the preprocessor's words (pp_weak_words/2)
 ccl_weak_pp(Text, Wk) :- atom(Text), sub_atom(Text, _, _, _, weak), atom_codes(Text, [0'#|Cs1]), pp_ws(Cs1, Cs2), pp_word(Cs2, W, R), atom_codes(pragma, W), pp_weak_words(R, Wk).
 %% each alias's pragma at its line, w(Alias, Target, Line)
@@ -1801,7 +1801,7 @@ ccl_cdep_own([_|S], M) :- ccl_cdep_own(S, M).
 %% typedef, a library's -- is asked nothing, and a function's parameters are compared by their count alone
 ccl_ool_check(File, unit(Is)) :- ( ccl_lang(cpp), nb_current('$ccl_reading', []) -> ccl_std_bare(File, Is), ccl_ool_walk(Is, [], File, [], _), ccl_nm_open('$ccl_crs'), nb_setval('$ccl_cfn_clash', []), nb_setval('$ccl_cr_tps', []), ccl_cr_items(Is, [], File) ; true ).
 ccl_ool_walk([], _, _, Db, Db).
-ccl_ool_walk([I|Is], P, F, Db0, Db) :- nb_setval('$ccl_ool_db', Db0), ccl_ool_usings(I, P, F, Db0), ( ccl_ool_item(I, P, F, Db0, Db1) -> true ; Db1 = Db0 ), ccl_ool_item_names(I, P, Db1, Db2), ccl_ool_walk(Is, P, F, Db2, Db).
+ccl_ool_walk([I|Is], P, F, Db0, Db) :- b_setval('$ccl_ool_db', Db0), ccl_ool_usings(I, P, F, Db0), ( ccl_ool_item(I, P, F, Db0, Db1) -> true ; Db1 = Db0 ), ccl_ool_item_names(I, P, Db1, Db2), ccl_ool_walk(Is, P, F, Db2, Db).
 %% ... A USING-DECLARATION OF A NAME THAT ITS NAMESPACE HAS NOT (1.6.214; [namespace.udecl]/1), at file scope, in a namespace and in a function's body: `using N::zz;' was taken
 ccl_ool_usings(I, P, F, Db) :- ( ( I = using(_, name(_)), J = I ; I = function(_, _, _, _, _, _, B), compound(B), J = I ; I = template(_, _, function(_, _, _, _, _, _, B1)), compound(B1), J = I
         ; ( I = template(_, _, I1) -> true ; I1 = I ), ( I1 = declare(_, D) ; I1 = declaration(_, _, D, _) ), D = base(_, [class(_, _, _, Ms)]), is_list(Ms), findall(M, ( member(M, Ms), nonvar(M), functor(M, MF, _), memberchk(MF, [method, ctor, dtor]) ), J), J \== [] ) ->   % ... and in the bodies of a class's members
@@ -3027,7 +3027,7 @@ ccl_do_line_note(L, LC) :- ( integer(L), integer(LC), LC =\= L, ccl_use_here(_),
 %% enumerator's, is clang++'s `use of undeclared identifier 'later'', where it built; a class's members are in its complete
 %% class (the frame of its names, ccl_cls_frame), a class's and a typedef's name is known, and a template's body notes a call
 %% of literal arguments alone (ccl_use_tmpl/1), its dependent names looked up where it is made
-ccl_uses_open(File) :- nb_setval('$ccl_nothrows', []), nb_setval('$ccl_defd', []), nb_setval('$ccl_scd_joint', []), nb_setval('$ccl_use_nearest', []), nb_setval('$ccl_ovl', []), nb_setval('$ccl_cdeps', []), nb_setval('$ccl_cdep_files', []), nb_setval('$ccl_ue_any', no), nb_setval('$ccl_ue_file', []), nb_setval('$ccl_ue_defs', []), nb_setval('$ccl_adl_seen', []), nb_setval('$ccl_anon_lines', []), nb_setval('$ccl_use_file', File), nb_setval('$ccl_do_lines', []), nb_setval('$ccl_uses_all', []), nb_setval('$ccl_dep_later', []), nb_setval('$ccl_seen_all', []), nb_setval('$ccl_call_sees', []), b_setval('$ccl_seen', s([])), ccl_nm_open('$ccl_dropped_enums'), ccl_nm_open('$ccl_il'), b_setval('$ccl_uses', u([])), b_setval('$ccl_use_off', o(no)), b_setval('$ccl_use_tmplf', t(no)), b_setval('$ccl_use_pending', p([])).
+ccl_uses_open(File) :- nb_setval('$ccl_nothrows', []), ccl_nm_open('$ccl_defd'), nb_setval('$ccl_scd_joint', []), nb_setval('$ccl_use_nearest', []), nb_setval('$ccl_ovl', []), nb_setval('$ccl_cdeps', []), nb_setval('$ccl_cdep_files', []), nb_setval('$ccl_ue_any', no), nb_setval('$ccl_ue_file', []), nb_setval('$ccl_ue_defs', []), nb_setval('$ccl_adl_seen', []), nb_setval('$ccl_anon_lines', []), nb_setval('$ccl_use_file', File), nb_setval('$ccl_do_lines', []), nb_setval('$ccl_uses_all', []), nb_setval('$ccl_dep_later', []), nb_setval('$ccl_seen_all', []), nb_setval('$ccl_call_sees', []), b_setval('$ccl_seen', s([])), ccl_nm_open('$ccl_dropped_enums'), ccl_nm_open('$ccl_il'), b_setval('$ccl_uses', u([])), b_setval('$ccl_use_off', o(no)), b_setval('$ccl_use_tmplf', t(no)), b_setval('$ccl_use_pending', p([])).
 ccl_uses_check(File) :- ccl_macro_late_check, nb_setval('$ccl_use_soft_file', File), nb_setval('$ccl_use_softs', []),
     nb_setval('$ccl_use_file', none), nb_getval('$ccl_uses_all', A), reverse(A, Us0), cpp_nsh_words(Us0, Us),
     findall(N-L, ( member(use(dep, N, L), Us), ccl_use_later(call, N) ), DL), nb_setval('$ccl_dep_later', DL),
@@ -3597,7 +3597,7 @@ ccl_scd_name(N, K, T, At, Fl, Cx, Sc0, Sc) :-
     ->  Sc = Sc0, ( ccl_scd_clash(K, K0, T, T0, At, At0, N, Cx, W, Nt) -> nb_setval('$ccl_scd_last', dup), ccl_scd_refuse(W, N, At, At0, Cx, Nt, Fl) ; nb_setval('$ccl_scd_last', no) )
     ;   nb_setval('$ccl_scd_last', no), ccl_scd_put(e(N, K, T, At), Cx, Sc0, Sc) ).
 ccl_scd_find(N, cx(_, ns(P)), _, E) :- !, ccl_scd_key(P, N, K), ccl_nm_get('$ccl_scd_ns', K, E).
-ccl_scd_find(N, _, sc(Es, _), E) :- member(E, Es), arg(1, E, N0), N0 == N, !.
+ccl_scd_find(N, _, sc(Es, _), E) :- E = e(N, _, _, _), memberchk(E, Es).   % (one native walk, 1.6.229: 2,000 locals were 2 million steps of it)
 ccl_scd_put(E, cx(_, ns(P)), Sc, Sc) :- !, arg(1, E, N), ccl_scd_key(P, N, K), ccl_nm_put('$ccl_scd_ns', K, E).
 ccl_scd_put(E, _, sc(Es, Ts), sc([E|Es], Ts)).
 ccl_scd_key([], N, N) :- !.
@@ -8310,7 +8310,8 @@ ccl_enumerator(enumerator(N, V)) --> ccl_line(NL), ccl_comma_here(NS), ccl_id(N)
 %% unsigned char { g = 300, h = -1 };' and one that follows the type's largest built, with no word. C++ narrows an int's or a wider value to no such type; C takes a negative
 %% one that the type's bits hold. The next one follows the value as the type wraps it. With no written type, one past the largest integer is warned of
 ccl_enum_fit(_, _, _) :- nb_current('$ccl_lib_unit', yes), !.
-ccl_enum_fit(V, L, S) :- nb_current('$ccl_enum_fit', f(B, K0)), !, ( V == none -> ccl_enum_next(K0, K) ; nb_current('$ccl_enum_vals', Vs), ccl_enum_values(Vs, Ks), catch(ccl_enum_value_at(V, Ks, K), _, fail) -> true ; catch(ccl_const_eval(V, K), _, fail), K = big(_) -> true ; ccl_lang(cpp), V = id(_), ccl_here(F0, _), catch(ccl_nc_known(V, F0, L, 4, K1c), _, fail), ( integer(K1c) -> K = K1c ; K1c = int(K), integer(K) ) -> true ; K = unknown ),
+ccl_enum_fit(V, L, S) :- nb_current('$ccl_enum_fit', f(B, K0)), !, ( V == none -> ccl_enum_next(K0, K) ; nb_current('$ccl_enum_vals', Vs), ( ck_sub_term(X, V), compound(X), X = id(_) -> ccl_enum_values(Vs, Ks) ; Ks = [] ), catch(ccl_enum_value_at(V, Ks, K), _, fail)   % (a value that names nothing asks no other's, 1.6.229: an enumeration of 4,800 was 13 s)
+    -> true ; catch(ccl_const_eval(V, K), _, fail), K = big(_) -> true ; ccl_lang(cpp), V = id(_), ccl_here(F0, _), catch(ccl_nc_known(V, F0, L, 4, K1c), _, fail), ( integer(K1c) -> K = K1c ; K1c = int(K), integer(K) ) -> true ; K = unknown ),
     (   B == none -> ( V == none, K = big(A) -> ccl_here(F, _), atomic_list_concat(['incremented enumerator value ', A, ' is not representable in the largest integer type'], W), ccl_word_put([say(W, ' [-Wenum-too-large]', [])], F, L, S, 4000), K1 = unknown ; K1 = K )
     ;   catch(( ccl_resolve_type(B, R), ccl_enum_range(R, Lo, Hi) ), _, fail), K \== unknown -> ccl_enum_fit_(V, K, B, Lo, Hi, L-S), ( K = big(_) -> ( integer(Hi) -> K1 = unknown ; K1 = K ) ; Hi == 1 -> K1 is min(1, abs(K)) ; integer(Hi) -> K1 is Lo + (K - Lo) mod (Hi - Lo + 1) ; K1 = K )
     ;   K1 = K ), b_setval('$ccl_enum_fit', f(B, K1)).

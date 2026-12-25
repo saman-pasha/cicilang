@@ -3730,7 +3730,7 @@ ir_const_conv_warn(_, _, _).
 %% the comma were asked whole, whose value folds nowhere
 ir_conv_values_for(T, E, ET, [v(E, ET, live)]) :- E = cond(_, _, _), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !.   % a pointer's null constant is the conditional whole, `int *r = 1 ? 0 : 0;'
 ir_conv_values_for(_, E, ET, Vs) :- ir_conv_values(E, ET, live, Vs).
-ir_conv_values(cond(C, A, B), _, Lv, Vs) :- !, ( ir_cfg_op(C, T0, F0), ( T0 == yes, F0 == yes -> true ; \+ ir_cond_parens(C) ) -> T = T0, F = F0 ; T = yes, F = yes ), ( ir_conv_mixed(A, B) -> G = yes ; G = no ),
+ir_conv_values(cond(C0, A, B), _, Lv, Vs) :- !, ( ir_cfold(C0, C), ir_cfg_op(C, T0, F0), ( T0 == yes, F0 == yes -> true ; \+ ir_cond_parens(C) ) -> T = T0, F = F0 ; T = yes, F = yes ), ( ir_conv_mixed(A, B) -> G = yes ; G = no ),
     ir_conv_arm_of(G, A, Lv, T, Vs1), ir_conv_arm_of(G, B, Lv, F, Vs2), append(Vs1, Vs2, Vs).
 ir_conv_values(comma(_, B0), T, Lv, Vs) :- B0 = paren(B), !, ir_conv_values(comma(none, B), T, Lv, Vs).
 ir_conv_values(comma(_, B), _, _, []) :- B = cond(_, _, _), !.   % clang asks no word through a conditional under a comma
@@ -4534,10 +4534,17 @@ ir_not_i1(E, C1) :- ir_scalar_expr(unary, E), ir_cond_here(E, C), ir_fresh(C1), 
 %% ... `!''s operand and the right one of `&&' and `||' compared with zero at the operator (`-g'), as clang's
 ir_cond_here(E, C) :- nb_current('$ir_xcols', on), nb_current('$ir_xroot', in), \+ ir_cmp_op(E, _), E \= not(_), E \= bin('&&', _, _), E \= bin('||', _, _), !, ir_cond_(E, C).
 ir_cond_here(E, C) :- ir_cond(E, C).
-ir_logic_i1('&&', A, B, C) :- ir_label(LB), ir_label(LE), ir_cond(A, CA), ir_arm_join(false, ['br i1 ', CA, ', label %', LB, ', label %', LE], InA),
-    ir_block(LB), ir_dead_when(A, zero, ir_cond_here(B, CB)), ir_arm_join(CB, [none, 'br label %', LE], InB), ir_block(LE), ir_phi(i1, [InA, InB], C).
-ir_logic_i1('||', A, B, C) :- ir_label(LB), ir_label(LE), ir_cond(A, CA), ir_arm_join(true, ['br i1 ', CA, ', label %', LE, ', label %', LB], InA),
-    ir_block(LB), ir_dead_when(A, nonzero, ir_cond_here(B, CB)), ir_arm_join(CB, [none, 'br label %', LE], InB), ir_block(LE), ir_phi(i1, [InA, InB], C).
+ir_logic_i1('&&', A, B, C) :- ir_label(LB), ir_label(LE), ir_cond(A, CA), ir_arm_join(false, ['br i1 ', CA, ', label %', LB, ', label %', LE], InA), ir_left_sides(A, S),
+    ir_block(LB), ir_dead_left(S, A, zero, ir_cond_here(B, CB)), ir_arm_join(CB, [none, 'br label %', LE], InB), ir_block(LE), ir_phi(i1, [InA, InB], C), nb_setval('$ir_left_at', k('&&', B, S)).
+ir_logic_i1('||', A, B, C) :- ir_label(LB), ir_label(LE), ir_cond(A, CA), ir_arm_join(true, ['br i1 ', CA, ', label %', LE, ', label %', LB], InA), ir_left_sides(A, S),
+    ir_block(LB), ir_dead_left(S, A, nonzero, ir_cond_here(B, CB)), ir_arm_join(CB, [none, 'br label %', LE], InB), ir_block(LE), ir_phi(i1, [InA, InB], C), nb_setval('$ir_left_at', k('||', B, S)).
+%% WHAT THE CFG KNOWS OF A LEFT OPERAND IS TAKEN FROM ITS OWN LOWERING (1.6.229): the operand is lowered just before it is asked of, and the last logical operator that
+%% its lowering ends is itself, whose left side is kept in '$ir_left_at' with its operator and its right operand; `a && b && c ...' of N operands was asked whole
+%% N times, 720 of them 5 s. A side that can be true and false makes nothing dead, and no constant is asked of it
+ir_left_sides(A, S) :- nonvar(A), A = bin(Op, P, Q), memberchk(Op, ['&&', '||']), nb_current('$ir_left_at', k(Op, Q1, SP)), SP = s(_, _), Q1 == Q, ir_cfold(Q, QF), catch(ir_cfg_op(QF, T, F), _, fail), !, ir_cfg_join(Op, P, Q, SP, s(T, F), S).
+ir_left_sides(A0, S) :- ir_cfold(A0, A), ( catch(ir_cfg_op(A, T, F), _, fail) -> S = s(T, F) ; S = none ).
+ir_dead_left(s(yes, yes), _, _, G) :- !, call(G).
+ir_dead_left(_, A, Side, G) :- ir_dead_when(A, Side, G).
 %% THE CONDITION OF AN `if' IS ITS BRANCHES (1.6.196; clang's EmitBranchOnBoolExpr): `!e' is the branch over e with its two labels
 %% changed, `a && b' a branch over a to b's test or to the false road and one over b, `a || b' alike; each was one truth value,
 %% made by a phi and an `xor', and a branch over it. Under `-g' each branch is at the condition's place, its operator's
@@ -4551,7 +4558,7 @@ ir_if_parts(not(A), LT, LF, _, _) :- ir_scalar_expr(unary, A), ir_if_jump_(A, LF
 ir_if_parts(bin(Op, A, B), LT, LF, At, S) :- ir_or_prec(Op, A, B), ir_scalar_pair(A, B), ir_logic_const_warn(Op, A, B), ir_label(LB),
     ( S == none -> true ; At = at(L1, C1), nb_setval('$ir_line', L1), nb_setval('$ir_col', C1) ),
     ( Op == '&&' -> ir_if_jump_(A, LB, LF), Z = zero ; ir_if_jump_(A, LT, LB), Z = nonzero ), ir_block(LB),
-    ( S == none -> true ; S = s(L0, C0, _, _, _, _), nb_setval('$ir_line', L0), nb_setval('$ir_col', C0) ), ir_dead_when(A, Z, ir_if_jump_(B, LT, LF)).
+    ( S == none -> true ; S = s(L0, C0, _, _, _, _), nb_setval('$ir_line', L0), nb_setval('$ir_col', C0) ), ir_left_sides(A, SA), ir_dead_left(SA, A, Z, ir_if_jump_(B, LT, LF)), nb_setval('$ir_left_at', k(Op, B, SA)).
 %% the object that a constant read names (ir_expr_/4's first clause for it): a name, or a member of one
 ir_const_read(id(N), N, own) :- atom(N).
 ir_const_read(member(E, F), N, member) :- atom(F), ir_const_read(E, N, _).
@@ -10880,27 +10887,36 @@ ir_gr_args([], _, _, G, G).
 ir_gr_args([A|As], R, In, G0, G) :- ( is_list(A) -> ir_gr_list(A, R, In, _, G0, G1) ; ir_gr_walk(A, R, In, _, G0, G1) ), ir_gr_args(As, R, In, G1, G).
 ir_in_unreached(G) :- ( nb_current('$ir_unreached', U0) -> true ; U0 = no ), nb_setval('$ir_unreached', yes), ( call(G) -> nb_setval('$ir_unreached', U0) ; nb_setval('$ir_unreached', U0), fail ).
 %% G under '$ir_unreached' where C, a constant, is zero (Side zero) or not (nonzero); a statement that holds a label is reached
-ir_dead_when(C, Side, G) :- C \== none, catch(ccl_const_eval(C, V), _, fail), integer(V), ( Side == zero -> V =:= 0 ; V =\= 0 ),
+ir_dead_when(C0, Side, G) :- ir_cfold(C0, C), ir_dead_known(C, Side, G).
+ir_dead_known(C, Side, G) :- C \== none, catch(ccl_const_eval(C, V), _, fail), integer(V), ( Side == zero -> V =:= 0 ; V =\= 0 ),
     \+ ( G = ir_stmt(S), ir_sub_stmt(X, S), ir_labeled(X) ), !, ir_in_unreached(G).
-ir_dead_when(C, Side, G) :- C \== none, ir_cfg_never(C, Side), \+ ir_head_parens(C), \+ ( G = ir_stmt(S), ir_sub_stmt(X, S), ir_labeled(X) ), !, ir_in_unreached(G).   % what clang's CFG knows with no constant, `x * 0' and `x | 1' (1.6.168)
-ir_dead_when(_, _, G) :- call(G).
+ir_dead_known(C, Side, G) :- C \== none, ir_cfg_never(C, Side), \+ ir_head_parens(C), \+ ( G = ir_stmt(S), ir_sub_stmt(X, S), ir_labeled(X) ), !, ir_in_unreached(G).   % what clang's CFG knows with no constant, `x * 0' and `x | 1' (1.6.168)
+ir_dead_known(_, _, G) :- call(G).
+%% ... A BLOCK'S CONST OBJECT BY ITS VALUE THERE (1.6.229; clang's CFG evaluates the name of a const integer object that a constant initializes, C's as C++'s): `const
+%% int z = 0; if (z) r = 1 << 40;' said the shift's word. The value is the entry '$cf'(N) of the frame that declares the name, as the reader keeps C's
+%% (ccl_note_block_folds/2); the code that is written reads the object still
+ir_note_folds(base(Q, _), Vs) :- memberchk(const, Q), \+ memberchk(volatile, Q), !,
+    forall(( member(var(N, T, E0), Vs), atom(N), E0 \== none, T = base(_, S), ccl_is_integer(T), ir_cfold(E0, E), catch(once(ccl_const_eval(cast(T, E), V)), _, fail), integer(V) ), ( ccl_declare('$cf'(N), cast(base([], S), int(V))), nb_setval('$ir_cfolds', yes) )).
+ir_note_folds(_, _).
+ir_cfold(E, F) :- compound(E), nb_current('$ir_cfolds', yes), !, ccl_cf_ids(E, F).
+ir_cfold(E, E).
 %% ... BUT A CONDITIONAL'S CONDITION IN PARENTHESES HIDES WHAT NO CONSTANT DECIDES (1.6.196; CFGBuilder::VisitConditionalOperator asks tryEvaluateBool of the
 %% expression as it is written, an if's and a loop's with its parentheses ignored): `(i | 1) ? a : b;' says `expression result unused', `int r = (i |
 %% 1) ? 1 : 1 << 40;' the shift's word. The tree keeps no parentheses, so the file's tokens of the statement are asked: every `?' of it stands after a group that is the
 %% whole condition. THE TOKENS ARE ASKED LAST, where the condition's tree alone would leave the arm out: the statement is looked for from the
 %% file's first token, so a question at each conditional was the square of the file
-ir_dead_cond(C, Side, G) :- ( ir_cfg_never(C, Side), ir_cond_parens(C) -> call(G) ; ir_dead_when(C, Side, G) ).
+ir_dead_cond(C0, Side, G) :- ir_cfold(C0, C), ( ir_cfg_never(C, Side), ir_cond_parens(C) -> call(G) ; ir_dead_when(C, Side, G) ).
 %% ... and a head's condition that has parentheses of its own, `if ((i | 1))', the same
-ir_head_parens(C) :- compound(C), C = bin(_, _, _), \+ ir_us_fold(C, _), ir_here_place(F, L), catch(dr_head_group(F, L), _, fail).
+ir_head_parens(C0) :- ir_cfold(C0, C), compound(C), C = bin(_, _, _), \+ ir_us_fold(C, _), ir_here_place(F, L), catch(dr_head_group(F, L), _, fail).
 ir_head_parens_at(L, C) :- integer(L), compound(C), C = bin(_, _, _), \+ ir_us_fold(C, _), ( ccl_line_plain(L, F, L1) -> true ; nb_current('$ccl_src_file', F), L1 = L ), catch(dr_head_group(F, L1), _, fail).
-ir_cond_parens(C) :- compound(C), C = bin(_, _, _), \+ ir_us_fold(C, _), ir_here_place(F, L), catch(dr_cond_groups(F, L), _, fail).
+ir_cond_parens(C0) :- ir_cfold(C0, C), compound(C), C = bin(Op, _, _), \+ memberchk(Op, ['&&', '||']), \+ ir_us_fold(C, _), ir_here_place(F, L), catch(dr_cond_groups(F, L), _, fail).
 %% ... C CAN NEVER BE NONZERO (Side zero) OR NEVER ZERO (nonzero) BY WHAT CLANG'S CFG KNOWS (1.6.168; ir_cfg_op/3): the edge
 %% that its builder prunes, so that a warning held to the body's end is not said behind it -- `if (i * 0) { k = k++; }',
 %% `while (0 & i) ...', `(i | 1) || k++', `x > 3 && x < 2 ? k++ + k : 0'. The code is built still: the code generation
 %% drops only what a constant decides (ir_dead_branch/3). IN C++ A CONDITION IS CONVERTED TO bool, and clang's builder meets
 %% that conversion where it asks for the operator: it knows a constant alone there -- `if (i * 0) { k = 1 << 40; }' says its
 %% shift's word in C++ --, but of a comparison and a logical operator, which are bools (1.6.196, ir_cfg_bool_form/1)
-ir_cfg_never(C, Side) :- catch(ir_cfg_op(C, T, F), _, fail), ( Side == zero -> T == no ; F == no ).
+ir_cfg_never(C0, Side) :- ir_cfold(C0, C), catch(ir_cfg_op(C, T, F), _, fail), ( Side == zero -> T == no ; F == no ).
 %% A STATEMENT THAT ENDS ITS PATH BY CLANG'S RULES: a return, a jump, a call of a function declared not to return (the safe part's
 %% own, '$ck_noreturn_fns', aside), an `if' whose branches end so or whose constant condition takes one that does, a block one
 %% of whose statements ends so with no label after it, a loop that never ends and a switch that ends (ck_cl_ends/1)
@@ -10951,7 +10967,7 @@ ir_stmt_(static_assert(L, E, _)) :- ir_uneval_file(L, E), fail.   % 1.6.196
 ir_stmt_(case(L, E, _)) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_case(E)), fail.
 ir_stmt_(declaration(L, Sto, Base, Vs)) :- ccl_lang(c), Base = base(Q, _), is_list(Q), memberchk(constexpr, Q), ( integer(L), L > 0 -> ir_line(L) ; true ), ( Sto == static -> St = static ; St = local ), findall(V, ( member(V, Vs), V = var(_, _, I), I \== none ), Vs1), ir_cx_decl(Base, Vs1, St), fail.   % (1.6.214)
 ir_stmt_(declaration(L, Sto, Base, Vs)) :- !, ( integer(L), L > 0 -> ir_line(L) ; true ), ( Sto == register -> forall(( member(var(N, T, _), Vs), atom(N), ccl_asm_of(T, N, S) ), ir_reg_known(S)) ; true ), ir_decl_lines_note('$ir_ldecl', Vs, L), ir_incomplete_vars(Vs, Sto, local), ( Sto == static -> ir_static_folds(Vs), ir_static_locals(Vs), ir_slk_note(Base) ; Sto == extern, ir_slk_bind(Base, Vs) -> true ; ir_vm_spec(Base, Vs, Vs1), ir_slot_locals(Vs1, Sto, VsB), ir_locals(VsB, Sto), ir_array_defers(Vs, Sto), ir_dep_inits(Vs) ), ir_note_local_traps(Vs), ir_fmt_strs_local(Vs, L), ir_cobj_local(Vs, Sto),   % the line of a declaration too: its initializer's calls are its own (0.128, -g)
-    ccl_note_block_constants(Base, Vs), ir_cx_note(Base, Vs), findall(V, ( member(V, Vs), V = var(_, _, none) ), Vn), ir_cx_decl(Base, Vn, local), ir_local_conflicts(Vs).   % a C23 `constexpr' local is a constant of its block (0.195)
+    ccl_note_block_constants(Base, Vs), ir_note_folds(Base, Vs), ir_cx_note(Base, Vs), findall(V, ( member(V, Vs), V = var(_, _, none) ), Vn), ir_cx_decl(Base, Vn, local), ir_local_conflicts(Vs).   % a C23 `constexpr' local is a constant of its block (0.195)
 ir_stmt_(typedef(_, Vs)) :- ccl_lang(c), \+ \+ ( member(var(_, T, _), Vs), ir_vm_raw(T) ), !, ir_vm_typedefs(Vs, Vs1), ccl_block_typedefs(Vs1).   % a typedef's bounds are evaluated where it stands, once (1.6.196; C17 6.7.8/3)
 ir_stmt_(typedef(_, Vs)) :- !, ( ccl_lang(c) -> ccl_block_typedefs(Vs) ; true ).   % a C block's typedef is its block's (1.6.2)
 ir_stmt_(declare(L, B)) :- !, ( ccl_lang(cpp) -> true ; ir_member_nothing(B) ), ( ir_declares_nothing(B) -> ir_warn_at(L, no_declaration) ; true ).

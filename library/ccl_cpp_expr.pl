@@ -4196,8 +4196,12 @@ cpp_nested_named(Ctx, X) :- nb_getval('$cpp_in_lib', no), ck_sub_term(Y, X), non
 cpp_nested_outer(C, N, EC) :- \+ cpp_nested_names(C, N), cpp_enclosing(C, E), E \== C, atom(E), E \== none, ( cpp_nested_names(E, N) -> EC = E ; cpp_nested_outer(E, N, EC) ).
 cpp_nested_names(C, N) :- catch(( cpp_has_member(C, N) -> true ; cpp_data_member(C, N, _) -> true ; cpp_method_at(C, N, _) ), _, fail), !.
 %% ... one that the file declares after the use alone is undeclared there
-cpp_named_later(N) :- nb_current('$cpp_line', L), integer(L), nb_getval('$ccl_src_file', F), ( sub_atom(N, _, _, _, '.') -> fail ; true ), dr_en_toks(F, Ts), findall(L1, ( append(_, [tok(kw, K, _)|R], Ts), memberchk(K, [struct, class, union, enum, namespace, using]), ( R = [tok(id, N, L1)|_] ; K == enum, R = [tok(kw, _, _), tok(id, N, L1)|_] ), integer(L1) ), Ls),
+cpp_named_later(N) :- nb_current('$cpp_line', L), integer(L), nb_getval('$ccl_src_file', F), ( sub_atom(N, _, _, _, '.') -> fail ; true ), cpp_named_lines(F, Ns), findall(L1, member(N-L1, Ns), Ls),
     Ls \== [], \+ ( member(L2, Ls), L2 =< L ).
+%% ... the names that a file's keywords declare and their lines, found once a file: a class of N member functions had the file lexed N times (1.6.229)
+cpp_named_lines(F, Ns) :- ( nb_current('$dr_en_x', F) -> X = yes ; X = no ), ( nb_current('$cpp_named_lines', k(F, X, Ns0)) -> true ; dr_en_toks(F, Ts), cpp_named_in(Ts, Ns0), nb_setval('$cpp_named_lines', k(F, X, Ns0)) ), Ns = Ns0.
+cpp_named_in([], []).
+cpp_named_in([T|R], Ns) :- ( T = tok(kw, K, _), memberchk(K, [struct, class, union, enum, namespace, using]), ( R = [tok(id, N, L)|_] ; K == enum, R = [tok(kw, _, _), tok(id, N, L)|_] ), integer(L) -> Ns = [N-L|Ns1] ; Ns = Ns1 ), cpp_named_in(R, Ns1).
 %% ... and the word of a statement that such a name begins, which clang++ reads as a declaration
 cpp_type_lead(Ctx, E, W) :- compound(E), functor(E, F, _), ( F == call -> arg(1, E, X), compound(X), functor(X, G, _), memberchk(G, [member, arrow]) ; memberchk(F, [assign, bin]) -> arg(2, E, X) ; memberchk(F, [member, arrow, index, postinc, postdec, cond, comma]) -> arg(1, E, X) ),
     ( X = id(N) -> atom(N), \+ cpp_local(N), cpp_name_no_value(Ctx, N, W0), \+ ( W0 = fault([P|_]), P == 'unexpected namespace name \'' ), \+ ( ( W0 = fault([P1|_]) ; W0 = with_notes(fault([P1|_]), _) ), sub_atom(P1, 0, _, _, 'reference to') ),

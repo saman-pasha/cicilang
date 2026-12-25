@@ -1185,8 +1185,11 @@ cpp_spec_match(T, U, TP, B, B1) :- T =.. [K, _, T1], U =.. [K, _, U1], memberchk
 cpp_spec_match(T, U, TP, B, B1) :- T =.. [K, _, T1], memberchk(K, [ptr, ref, rref]), catch(ccl_resolve_type(U, R), _, fail), \+ R = base(_, [typedef(_)|_]), !, R =.. [K, _, U1], cpp_spec_match(T1, U1, TP, B, B1).   % `int over(T *)' is not the template of `template <> int over(int)' (1.6.214)
 cpp_spec_match(T, U, TP, B, B) :- ( ck_sub_term(X, T), nonvar(X), X = typedef(P), memberchk(tparam(_, P, _), TP) -> throw(unknown) ; catch(( cpp_type(T, T1), ccl_resolve_type(T1, T2) ), _, T2 = T), catch(( cpp_type(U, U1), ccl_resolve_type(U1, U2) ), _, U2 = U), ( cpp_unnamed_tag(T2), cpp_unnamed_tag(U2) -> cpp_same_type(T, U) ; ccl_type_canon(T2, K), ccl_type_canon(U2, K) ) ).
 %% ... the declarations before the item, each by its name, its parameters' types, its storage and the parameters that it gives a default: noted once an item is walked
-cpp_item_seen(I) :- ( nb_getval('$cpp_in_lib', no) -> cpp_spec_key_note(I), findall(d(N, K, S, L, Ds), cpp_item_declares(I, L, S, N, K, Ds), Xs), ( Xs == [] -> true ; ( nb_current('$cpp_decls_seen', Ys), is_list(Ys) -> true ; Ys = [] ), append(Xs, Ys, Zs), nb_setval('$cpp_decls_seen', Zs) ) ; true ).
-cpp_decl_seen(D) :- nb_current('$cpp_decls_seen', Ds), is_list(Ds), member(D, Ds).
+cpp_item_seen(I) :- ( nb_getval('$cpp_in_lib', no) -> cpp_spec_key_note(I), findall(d(N, K, S, L, Ds), cpp_item_declares(I, L, S, N, K, Ds), Xs), reverse(Xs, Rs), cpp_decls_put(Rs) ; true ).   % (a name's own list, 1.6.229: one list of the unit was written whole at each item)
+cpp_decl_seen(D) :- arg(1, D, N), cpp_decls_key(N, K), ccl_nm_get('$cpp_decls_seen', K, Ds), member(D, Ds).
+cpp_decls_put([]).
+cpp_decls_put([D|Ds]) :- arg(1, D, N), cpp_decls_key(N, K), ( ccl_nm_get('$cpp_decls_seen', K, Ys) -> true ; Ys = [] ), ccl_nm_put('$cpp_decls_seen', K, [D|Ys]), cpp_decls_put(Ds).
+cpp_decls_key(N, K) :- ( atom(N) -> K = N ; K = '$other' ).
 cpp_item_declares(declaration(L, S, _, Vs), L, S, N, K, Ds) :- member(var(N, T, _), Vs), ( T = fn(_, Ps, _) -> cpp_decl_key(Ps, K, Ds) ; atom(N), K = object, Ds = [] ).
 cpp_item_declares(function(L, S, _, N0, Ps, _, _), L, S, N, K, Ds) :- ( N0 = scoped([C], M) -> N = C-M ; N = N0 ), cpp_decl_key(Ps, K, Ds).
 cpp_item_declares(declare(_, base(_, [class(_, C, _, Ms)])), L, none, C-M, K, Ds) :- atom(C), is_list(Ms), member(method(L, _, _, M, Ps, _, _), Ms), cpp_decl_key(Ps, K, Ds).
