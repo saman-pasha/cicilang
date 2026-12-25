@@ -1925,10 +1925,11 @@ ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), c
 %% such objects alone; one that hands the object on in another place is none
 ck_static_built(L, B) :-
     findall(T-I, ( ck_sub_term(declaration(_, Sto, _, Ds), B), member(var(L, T, I), Ds), Sto \== static, Sto \== extern ), [T-none]), ccl_lang(cpp), catch(ck_carries_type(T), _, fail),
-    findall(As, ( ck_sub_term(call(id(_), [A|As]), B), ck_strip_casts(A, addr(P)), ck_static_part_of(P, L) ), Ass), Ass \== [],
+    findall(F-As, ( ck_sub_term(call(id(F), [A|As]), B), ck_strip_casts(A, addr(P)), ck_static_part_of(P, L) ), Ass), Ass \== [], \+ ( member(F0-_, Ass), \+ ( atom(F0), atomic_list_concat([C, C1|_], '.', F0), ( C1 == C ; C1 == dtor ) ) ),   % (each call a constructor's or the destructor's)
     \+ ( ck_sub_term(call(_, [A0|As1]), B), is_list(As1), \+ ( As1 = [_], ck_strip_casts(A0, addr(id(R0))), atom(R0), sub_atom(R0, 0, _, _, '$ret') ), member(X, As1),   % (the result's own copy)
          ck_strip_casts(X, X1), ( X1 == id(L) ; X1 = addr(P1), ck_static_part_of(P1, L) ) ),
-    nb_current('$ck_sr_made', Seen), \+ memberchk(L, Seen), nb_setval('$ck_sr_made', [L|Seen]), ( forall(( member(As2, Ass), member(X2, As2) ), ck_static_made_arg(X2)) -> R = yes ; R = no ), nb_setval('$ck_sr_made', Seen), R == yes.
+    \+ ( ck_sub_term(X3, B), nonvar(X3), X3 = call(_, [A3|As3]), \+ ( As3 = [_], ck_strip_casts(A3, addr(id(R3))), atom(R3), sub_atom(R3, 0, _, _, '$ret') ), ck_static_unmade(X3, L, B) ),   % ... nor any that a reference hands a part of it
+    nb_current('$ck_sr_made', Seen), \+ memberchk(L, Seen), nb_setval('$ck_sr_made', [L|Seen]), ( forall(( member(_-As2, Ass), member(X2, As2) ), ck_static_made_arg(X2)) -> R = yes ; R = no ), nb_setval('$ck_sr_made', Seen), R == yes.
 ck_static_made_arg(X) :- catch(( ccl_type_of(X, T), ccl_resolve_type(T, R), ccl_is_arith(R) ), _, fail), !.
 ck_static_made_arg(X) :- ck_static_leaf(X), !.
 ck_static_made_arg(X) :- ck_strip_casts(X, X1), ( X1 = move(id(L)) -> true ; X1 = addr(id(L)) -> true ; X1 = id(L) ), atom(L), nb_current('$ck_sr_body', B), B \== none, ( ck_static_built(L, B) -> true ; ck_static_made(L, B) ).
