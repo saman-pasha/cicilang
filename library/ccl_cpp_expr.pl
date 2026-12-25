@@ -920,13 +920,13 @@ cpp_fn_compound(A, B) :- ( cpp_cxx_strict, catch(ccl_type_of(A, T), _, fail), T 
 cpp_ptr_operands(Op, A, B) :-
     (   memberchk(Op, ['+', '-', '==', '!=', '<', '>', '<=', '>=']), cpp_cxx_strict, cpp_sure_operand(A), cpp_sure_operand(B),
         catch(cpp_ptr_pair_word(Op, A, B, W), _, fail), \+ ( ( cpp_enum_operand(A) ; cpp_enum_operand(B) ), catch(cpp_enum_operator_call(Op, A, [B], _), _, fail) )
-    ->  ( catch(cpp_src_words(cpp_ptr_pair_word(Op, A, B, W1)), _, fail) -> true ; W1 = W ), cpp_refuse_stmt(W1)
+    ->  ( catch(cpp_src_words(cpp_ptr_pair_word(Op, A, B, W1)), _, fail) -> true ; W1 = W ), cpp_literal_operands(W1, A, B, W2), cpp_refuse_stmt(W2)
     ;   true ).
 %% ... AND `nullptr' IN ARITHMETIC, IN A SHIFT, IN A BITWISE OPERATOR, AN ORDERED COMPARISON OF TWO AND A UNARY `-', `+' OR `~' OVER IT
 %% ([expr.add]/1, [expr.rel]/2, [expr.unary.op]/7-10; 1.6.74): `nullptr + 1' was the lowering's `not_a_pointer', `nullptr < nullptr'
 %% built; clang++'s `invalid operands to binary expression ('std::nullptr_t' and 'int')' and `invalid argument type
 %% 'std::nullptr_t' to unary expression'. Its equality with a null pointer constant or a pointer stays
-cpp_null_operands(Op, A, B) :- ( ( A == nullptr ; B == nullptr ), \+ nb_current('$cpp_in_lib', yes), \+ cpp_null_overloadable(Op, A, B), cpp_null_op_bad(Op, A, B), cpp_null_side(A, TA), cpp_null_side(B, TB) -> cpp_refuse_stmt(binary_operands(TA, TB)) ; true ).
+cpp_null_operands(Op, A, B) :- ( ( A == nullptr ; B == nullptr ), \+ nb_current('$cpp_in_lib', yes), \+ cpp_null_overloadable(Op, A, B), cpp_null_op_bad(Op, A, B), cpp_null_side(A, TA), cpp_null_side(B, TB) -> cpp_literal_operands(binary_operands(TA, TB), A, B, W), cpp_refuse_stmt(W) ; true ).
 cpp_null_op_bad(Op, _, _) :- memberchk(Op, ['+', '-', '*', '/', '%', '<<', '>>', '&', '|', '^']), !.
 cpp_null_op_bad(Op, A, B) :- memberchk(Op, ['<', '>', '<=', '>=']), A == nullptr, B == nullptr, !.
 cpp_null_side(X, 'std::nullptr_t') :- X == nullptr, !.
@@ -948,6 +948,10 @@ cpp_null_member_check(Op, A, Args, Name) :-
         \+ catch(cpp_free_operator_call(Op, A, Args, _), _, fail), cpp_builtin_op_words(Op, A, Args, W)
     ->  cpp_refuse_stmt(W)
     ;   true ).
+%% ... a string literal among them is `'const char[2]'', its array's type (1.6.218)
+cpp_literal_operands(binary_operands(TA0, TB0), A, B, binary_operands(TA, TB)) :- !, cpp_literal_operand(A, TA0, TA), cpp_literal_operand(B, TB0, TB).
+cpp_literal_operands(W, _, _, W).
+cpp_literal_operand(X, T0, T) :- ( cpp_string_literal(X, LT), ir_type_aka(LT, T1), atom(T1) -> T = T1 ; T = T0 ).
 cpp_ptr_pair_word(_, A, B, _) :- ( cpp_fn_set_src(A) ; cpp_fn_set_src(B) ), !, fail.   % an overload set's name, whose words are the lowering's (1.6.214, cpp_set_bare/2)
 cpp_ptr_pair_word(Op, A, B, W) :- cpp_ptr_kind(A, KA, TA), cpp_ptr_kind(B, KB, TB), ( KA = ptr(_) ; KB = ptr(_) ), !, cpp_ptr_pair_word_(Op, KA, KB, A, B, TA, TB, W).
 cpp_ptr_pair_word_('+', ptr(_), ptr(_), _, _, TA, TB, binary_operands(TA, TB)) :- !.
@@ -3965,7 +3969,7 @@ cpp_builtin_op_words(Op, A, Args, W) :- \+ nb_current('$cpp_in_lib', yes), cpp_p
                       ; Op == '++' -> W = step_record(add, TA) ; Op == '--' -> W = step_record(sub, TA) )
     ;   memberchk(Op, ['++', '--']), Args = [int(0)] -> ( Op == '++' -> W = step_record(add, TA) ; W = step_record(sub, TA) )   % `++s' over a plain struct (1.6.130) and `k++' over a class (1.6.214): `cannot increment value of type 'S'', which was `no_operator(++)'
     ;   Args = [B], cpp_plain_operand_text(B, TB, RB), ( RA == record ; RB == record ),
-        ( RA == record, Op == '=' -> cpp_assign_words(A, B, W) ; RA == record, cpp_assign_op(Op) -> cpp_compound_words(A, Op, B, W) ; Op == '[]' -> cpp_subscript_words(A, B, TA, W) ; W = binary_operands(TA, TB) ) ), !,
+        ( RA == record, Op == '=' -> cpp_assign_words(A, B, W) ; RA == record, cpp_assign_op(Op) -> cpp_compound_words(A, Op, B, W) ; Op == '[]' -> cpp_subscript_words(A, B, TA, W) ; cpp_literal_operands(binary_operands(TA, TB), A, B, W) ) ), !,
     ( Args == [] -> RA == record ; true ).
 %% ... AND OVER A CLASS (1.6.214; [over.match.oper]): `c + 1', `-c', `c[1]', `c++' and `c == c' over a class whose operators, the free ones
 %% and the built-in ones through its conversions take none are the same words, with a note of each operator of the name that the program
