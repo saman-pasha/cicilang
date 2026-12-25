@@ -779,3 +779,12 @@ walk|f|walk_bad14.c|
 litmem|f|litmem_bad5.c|
 walk|f|walk_bad15.c|
 walk|f|walk_bad16.c|
+again|e|again1.c|
+again|f|again_bad1.c|
+again|f|again_bad2.c|
+again|f|again_bad3.c|
+again|f|again_bad4.c|
+again|f|again_bad5.c|
+again|f|again_bad6.c|
+hidden|f|hidden_bad1.c|
+hidden|f|hidden_bad2.c|

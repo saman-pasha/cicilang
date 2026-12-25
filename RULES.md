@@ -22513,11 +22513,14 @@ in the first topic (The ccllib gate).
   1.6.214 a rule over the body's last statements asked it, and a function that ends through a goto to a label, a loop
   written by hand (`again: if (n-- == 0) exit(3); goto again;`), a try whose handlers end so too, a switch with a label
   in an inner block, and `exit(c); return 0;`, whose return no path reaches, were calls that go on. A RECURSION THAT NO
-  PATH PAST IT RETURNS FROM RETURNS NEVER (1.6.214; `'$ck_may_return'`, `ck_noreturn_rounds/2`, `ck_ending_callees/3`):
+  PATH PAST IT RETURNS FROM RETURNS NEVER (1.6.214; `'$ck_may_return'`, `ck_noreturn_rounds/2`, `ck_ending_callees/4`):
   the functions that may return are found first, the least set of them -- a function whose return or end a path reaches
   with the calls of the others not yet in the set ending their paths --, and what is left returns never: `static void
   run(int n) { if (n == 0) exit(3); run(n - 1); }`, and a ring of two. A weak definition is none, since another may take
-  its place, nor a function whose name a local hides at the call. `test/c/run/noreturnbody.c` (each case in a child of
+  its place, nor a function whose name a local hides at the call, in the body that is asked too, where the rounds know no
+  scope (`ck_hidden_callees/4`): over `static void stop(void) { exit(3); }` the call in `void go(void (*stop)(void)) {
+  stop(); }`, and one of a parameter named `exit`, ended every caller's path, and what the callers held was lost with NO
+  WORD (`hidden_bad1.c`, `hidden_bad2.c`). `test/c/run/noreturnbody.c` (each case in a child of
   its own), `test/c/run/noreturnswitch.c`, as C++ too, `test/c/group196/H/noreturn1.c`, `noreturn2.cpp`,
   `noreturn3.cpp`; refused, `test/c/safe/noreturn_partial.c`, `noreturn_value.c`, `noreturn_switch.c` (a switch with no
   default), `noreturn_switch_break.c`, `noreturn_switch_falls.c`, `noreturn_loopbreak.c` (a `while` and a `for`),
@@ -23268,8 +23271,11 @@ in the first topic (The ccllib gate).
   hold a null at each end of the function's own walk are null after it; and those that the walk reads or frees before it
   gives them a value (`ck_lv_needs/5`, the walk asked again with fields that hold none). The walk finds its fields live at
   the entry, so the second holds for any state, and it is asked of the body where the parameter is not null
-  (`ck_lv_given/3`), as `if (!s) return;` leaves no struct. The functions are asked callees first, and a recursion has no
-  facts; a parameter that the body gives another name has none; and the facts are not used where another argument may name
+  (`ck_lv_given/3`), as `if (!s) return;` leaves no struct. The functions are asked callees first; a call that a function
+  makes of itself does to the object what the function does, and a part that it hands to itself, `size(t->left)`, is
+  changed where the function changes any of the object (`ck_lv_again/4`, `ck_lv_kids/2`), so a function that walks a tree or
+  a table to read it keeps the caller's borrows (`again1.c`; refused, `again_bad1.c` to `again_bad6.c`); a ring of functions
+  has no facts; a parameter that the body gives to who may keep it has none; and the facts are not used where another argument may name
   the struct, and the null one not where the argument may name another struct. A function of a type macro's C text has
   none: each call that may change a container ends its borrows. `leave1.c`, `leavep1.cpp`; refused, `leave_bad1.c` to
   `leave_bad13.c`, `leave_badp1.cpp` to `leave_badp3.cpp`. (1.6.214)

@@ -763,7 +763,7 @@ ck_leaves(Units) :- nb_setval('$ck_leave_ends', off),
         nb_setval('$ck_return_warns', Ws), nb_setval('$ck_leave_ends', off) ), nb_setval('$ck_lv_names', []).
 ck_lv_param(Ps, I, P, Ks, Ref, T) :- nth1(I, Ps, param(T0, P)), atom(P), P \== anon, ck_ref_as_ptr(T0, T), ( T == T0 -> Ref = no ; Ref = yes ), \+ ck_own_type(T), catch(ck_pointee_fields(P, T, Ks), _, fail).
 ck_lv_note(L, Ret, F, Ps, B, In) :-
-    ck_param_names(Ps, PNs0), findall(N, ( member(N, PNs0) ; ck_sub_term(V, B), nonvar(V), V = var(N, _, _) ), LNs), nb_setval('$ck_lv_names', LNs), findall(q(I, P, Ks, Ref, Cs), ( ck_lv_param(Ps, I, P, Ks, Ref, T), findall(K, ( member(K, Ks), ck_lv_carries(T, P, K) ), Cs) ), Qs), findall(P, member(q(_, P, _, no, _), Qs), PNs), ck_lv_given(B, PNs, B1), ck_lv_uses(Ps, B, Qs, UXs),
+    ck_param_names(Ps, PNs0), findall(N, ( member(N, PNs0) ; ck_sub_term(V, B), nonvar(V), V = var(N, _, _) ), LNs), nb_setval('$ck_lv_names', LNs), findall(q(I, P, Ks, Ref, Cs), ( ck_lv_param(Ps, I, P, Ks, Ref, T), findall(K, ( member(K, Ks), ck_lv_carries(T, P, K) ), Cs) ), Qs), findall(P, member(q(_, P, _, no, _), Qs), PNs), ck_lv_given(B, PNs, B1), ck_lv_uses(F, Ps, B, Qs, UXs),
     W = w(L, Ret, F, Ps, B1), ck_lv_own_params(Ps, B, OQs), append(Qs, OQs, Qs1), ck_lv_tries(W, Qs1, In, [], U, Es), findall(I-S, ( member(q(I, P, _, own, _), OQs), member(X, U), ( X = z(K) -> S = z(S1) ; X = K, S = S1 ), atom_concat(P, S1, K), sub_atom(S1, 0, 2, _, '->') ), OIs), ( OIs == [] -> true ; ccl_nm_put('$ck_own_inits', F, OIs) ),
     findall(I-S, ( member(q(I, P, _, Rf, _), Qs), Rf \== own, member(z(K), U), atom_concat(P, S, K), sub_atom(S, 0, 2, _, '->') ), ZIs), ( ZIs == [] -> true ; ccl_nm_put('$ck_null_inits', F, ZIs) ),
     findall(I, ( member(q(I, _, [K|_], _, _), Qs), memberchk(K, U) ), Is), ( U == [] -> true ; ccl_nm_put('$ck_inits', F, is(Is, U)) ),
@@ -853,11 +853,11 @@ ck_lv_field([N|Ns], T0, T) :- catch(ccl_members_of(T0, Ms), _, fail), memberchk(
 %% of a function that leaves Ss alone, `all' any field, `alias'. The context is `w' where a place is written or its address is taken, `n' where a value is
 %% tested alone, `r' any other. A field that is moved away or freed is given a value before the end, or the function is refused, so that store is the one that counts
 ck_lv_t(T, _, _, _) :- \+ compound(T), !, fail.
+ck_lv_t(T, C, E, X) :- C \== n, ck_lv_number(T), !, ck_lv_t(T, n, E, X).   % a number that is read or written is no own field and no pointer's
 ck_lv_t(T, C, e(P, Ref), X) :- ck_lv_chain(T, P, Ref, K), !, ( C == w -> X = K ; C == r, X = in(K) ).
 ck_lv_t(id(N), C, e(P, _), alias) :- !, N == P, C \== n.
 ck_lv_t(T, _, _, _) :- functor(T, F, _), memberchk(F, [int, str, sizeof, sizeof_type, alignof_type, alignof_expr, typeof, offsetof, float]), !, fail.
 ck_lv_t(deref(id(N)), C, e(P, _), all) :- N == P, !, C == w.
-ck_lv_t(T, C, E, X) :- C \== n, ck_lv_number(T), !, ck_lv_t(T, n, E, X).   % a number that is read or written is no own field and no pointer's
 ck_lv_t(index(id(N), I), C, e(P, _), all) :- N == P, I == int(0), !, C == w.
 ck_lv_t(T, C, E, X) :- ck_lv_elem(T, E, T1, I), !, ( X = walk ; ck_lv_t(T1, C, E, X) ; ck_lv_t(I, n, E, X) ).   % ... an element's place is the object's own, `p[i].a', `(p + i)->a', `p++->a'
 ck_lv_t(index(A, I), C, E, X) :- !, ( E = e(P, Ref), ck_lv_chain(A, P, Ref, K), ck_is_array_key(K), ck_lv_t(A, C, E, X) ; ck_lv_through(C, C1), ck_lv_t(A, C1, E, X) ; ck_lv_t(I, r, E, X) ).
@@ -881,6 +881,7 @@ ck_lv_t(assign('=', id(Q), R), _, E, X) :- ck_lv_walked(R, E), nb_getval('$ck_lv
 ck_lv_t(assign(_, L, R), _, E, X) :- !, ( ( ck_lv_named(L, E) -> X = all ; ck_lv_t(L, w, E, X) ) ; ck_lv_taken(R, E, X) ).
 ck_lv_t(var(Q, T, R), _, E, X) :- atom(Q), nonvar(T), ( T = ptr(_, _) -> A = R, Ref = no ; T = ref(_, _), nonvar(R), Ref = yes, ( R = index(A0, I) -> A = bin('+', A0, I) ; R = deref(A) ) ), ck_lv_walked(A, E), !, ( X = walk ; ck_lv_t(A, n, E, X) ; ck_lv_by(Q, Ref, E, X) ).
 ck_lv_t(T, C, E, X) :- C == n, T =.. [F, A], memberchk(F, [postinc, preinc, postdec, predec]), E = e(P, no), A == id(P), !, X = walk.
+ck_lv_t(var(_, T, I), _, E, X) :- nonvar(I), I = call(_, _), catch(ccl_resolve_type(T, ptr(_, PT)), _, fail), ck_const_type(PT), !, ck_lv_t(I, n, E, X).   % what a call gives of the object, kept by a pointer to const, frees nothing
 ck_lv_t(var(_, T, I), _, E, X) :- !, ( ( T = ref(_, _) ; T = rref(_, _) ) -> ck_lv_t(I, w, E, X) ; nonvar(I), I \= move(_), catch(( ccl_resolve_type(T, T1), ccl_is_arith(T1) ), _, fail) -> ck_lv_t(I, t, E, X) ; ck_lv_taken(I, E, X) ).
 ck_lv_t(call(F, As), C, E, X) :- !, ( ck_lv_t(F, r, E, X) ; nth1(I, As, A), ck_lv_arg(F, I, A, E, X) ; C == r, E = e(P, _), \+ \+ ck_sub_term(id(P), As), ck_lv_hands_out(F), X = deep ).
 ck_lv_t(T, _, E, X) :- T =.. [F|As], ( F == addr -> C = w ; C = r ), member(A, As), ck_lv_t(A, C, E, X).
@@ -888,14 +889,14 @@ ck_lv_t(T, _, E, X) :- T =.. [F|As], ( F == addr -> C = w ; C = r ), member(A, A
 %% parameter for one that gives it another name, so a caller's calloc'ed record whose own field is null was `owner leaked' after a call that counts, and its borrows ended. What
 %% a local does that is made of the parameter's value or of a step from it is asked as the parameter's own uses are, by the parameter's keys; and one that walks names no
 %% single object, `walk': its null fields at the ends are not all the elements' (ck_lv_note/6)
-ck_lv_uses(Ps, B, Qs, UXs) :- ccl_scope_push, ( catch(ccl_declare_params(Ps), _, fail) -> true ; true ),
+ck_lv_uses(F, Ps, B, Qs, UXs) :- ccl_scope_push, ( catch(ccl_declare_params(Ps), _, fail) -> true ; true ),
     findall(N-T, ( ck_sub_term(V, B), nonvar(V), V = var(N, T, _), atom(N) ), Vs0), sort(Vs0, Vs), forall(member(N-T, Vs), ( ( member(N-T1, Vs) ; member(param(T1, N), Ps) ), T1 \== T -> ccl_declare(N, unknown) ; ccl_declare(N, T) )), nb_setval('$ck_lv_body', B), nb_setval('$ck_lv_bys', []),
-    findall(P-Xs, ( member(q(_, P, _, Ref, _), Qs), findall(X, ck_lv_t(B, r, e(P, Ref), X), Xs0), sort(Xs0, Xs) ), UXs), ccl_scope_pop.
+    findall(P-Xs, ( member(q(I, P, _, Ref, _), Qs), nb_setval('$ck_lv_self', F-I), findall(X, ck_lv_t(B, r, e(P, Ref), X), Xs0), sort(Xs0, Xs1), ck_lv_kids(Xs1, Xs) ), UXs), ccl_scope_pop.
 ck_lv_elem(T, E, T1, I) :- ( T = member(A, F) -> nonvar(A), ck_lv_elem(A, E, A1, I), T1 = member(A1, F) ; T = index(A, J), ck_lv_walked(A, E), \+ J == int(0) -> E = e(P, _), T1 = deref(id(P)), I = bin('+', A, J)
     ; ( T = index(A, _) ; T = deref(A) ), ck_lv_walked(A, E), E = e(P, _), A \== id(P) -> T1 = deref(id(P)), I = A ; T = arrow(A, F), ck_lv_walked(A, E), E = e(P, _), A \== id(P) -> T1 = arrow(id(P), F), I = A ).
 ck_lv_walked(A0, e(P, no)) :- ck_strip_casts(A0, A), nonvar(A), ( A == id(P) -> true ; A = bin(Op, B, _), memberchk(Op, ['+', '-']) -> ck_lv_walked(B, e(P, no)) ; A = addr(index(B, _)) -> ck_lv_walked(B, e(P, no)) ; A =.. [F, B], memberchk(F, [postinc, preinc, postdec, predec]) -> B == id(P) ).
 ck_lv_by(Q, Ref, e(P, _), X) :- nb_getval('$ck_lv_body', B), nb_getval('$ck_lv_bys', Ns), ( ( memberchk(Q, Ns) ; Ns = [_, _|_] ) -> X = alias ; nb_setval('$ck_lv_bys', [Q|Ns]), findall(Y, ck_lv_t(B, r, e(Q, Ref), Y), Ys0), nb_setval('$ck_lv_bys', Ns), sort(Ys0, Ys), member(Y, Ys), ck_lv_renamed(Y, Q, P, X) ).
-ck_lv_renamed(in(K0), Q, P, in(K)) :- !, atom_concat(Q, S, K0), atom_concat(P, S, K).
+ck_lv_renamed(X0, Q, P, X) :- compound(X0), X0 =.. [F, K0], memberchk(F, [in, kid]), !, atom_concat(Q, S, K0), atom_concat(P, S, K), X =.. [F, K].
 ck_lv_renamed(K0, Q, P, K) :- atom(K0), \+ memberchk(K0, [alias, all, walk, deep]), !, atom_concat(Q, S, K0), atom_concat(P, S, K).
 ck_lv_renamed(X, _, _, X).
 ck_lv_number(T) :- nonvar(T), functor(T, F, _), memberchk(F, [member, arrow, index, deref, id, bin]), \+ ( ck_sub_term(Y, T), nonvar(Y), Y = cast(_, _) ), catch(ccl_type_of(T, Ty), _, fail), Ty \== unknown, catch(ccl_resolve_type(Ty, Ty1), _, fail), ccl_is_arith(Ty1).
@@ -915,12 +916,18 @@ ck_lv_hands_out(_).
 ck_lv_chain(arrow(E, F), P, no, K) :- E == id(P), atom(F), !, atomic_list_concat([P, '->', F], K).
 ck_lv_chain(member(E, F), P, Ref, K) :- nonvar(E), atom(F), ( ( Ref == yes -> E == id(P) ; E == deref(id(P)) -> true ; E == index(id(P), int(0)) ) -> atomic_list_concat([P, '->', F], K) ; ck_lv_chain(E, P, Ref, K0), atomic_list_concat([K0, '.', F], K) ).
 %% an argument: the parameter itself, by the callee's own facts; a field's address for a pointee that is const; a field for a C++ reference; any other is a value
+ck_lv_arg(id(G), I, A0, E, X) :- nb_getval('$ck_lv_self', G-I), E = e(P, Ref), \+ ( nb_getval('$ck_lv_names', Ns), memberchk(G, Ns) ), ck_strip_casts(A0, A), ck_lv_again(A, P, Ref, X0), !, X0 \== none, X = X0.
 ck_lv_arg(F, I, A0, e(P, Ref), X) :- ck_strip_casts(A0, A), ( A == id(P) -> true ; Ref == yes, A == addr(id(P)) ), !,
     ( ck_lv_known(F), ck_param_const_pointee(F, I) -> fail ; ck_lv_known(F), F = id(G), ccl_nm_get('$ck_leaves', G, Ls), memberchk(lv(I, Ss, _, _), Ls), Ss \== [] -> X = but(Ss) ; X = all ).
 ck_lv_arg(F, I, A, E, X) :- E = e(P, _), ( ck_lv_walked(A, E) -> B = A ; ck_lv_elem(A, E, deref(_), B), ck_lv_known(F), ck_callee_params(F, Ps), ccl_nth(I, Ps, param(ref(_, _), _)) ), !, ( X = walk ; ck_lv_arg(F, I, id(P), E, X) ; ck_lv_t(B, n, E, X) ).   % ... an element, `clear(p + i)', `clear(p[i])'
 ck_lv_arg(F, I, A0, e(P, Ref), _) :- ck_strip_casts(A0, A), nonvar(A), A = addr(B), ck_lv_chain(B, P, Ref, _), ck_lv_known(F), ck_param_const_pointee(F, I), !, fail.
 ck_lv_arg(F, I, A, E, X) :- ck_lv_known(F), ( ck_param_const_pointee(F, I) -> true ; ck_callee_params(F, Ps), ccl_nth(I, Ps, param(PT, _)) -> catch(( ccl_resolve_type(PT, PT1), ccl_is_arith(PT1) ), _, fail) ; F = id(G), ck_c_library_name(G) ), !, ck_lv_t(A, n, E, X).   % ... of a function that frees nothing through it: a pointer to const, a number, printf's
 ck_lv_arg(F, I, A, E, X) :- ( ccl_lang(cpp), ( \+ ck_lv_known(F) -> true ; ck_callee_params(F, Ps), ccl_nth(I, Ps, param(PT, _)), ( PT = ref(_, _) ; PT = rref(_, _) ) ) -> C = w ; C = r ), ck_lv_t(A, C, E, X).
+%% ... THE FUNCTION ITSELF (1.6.214): `value(s, i, j, depth + 1)' and `size(t->left)' in a function that only reads were calls of who knows what, since a recursion has no facts of its own
+%% yet. What the inner call does to the object is what this one does; and a part of it that is handed so, `kid(K)', is changed where the function changes any (ck_lv_kids/2)
+ck_lv_again(A, P, Ref, none) :- ( A == id(P) ; Ref == yes, A == addr(id(P)) ), !.
+ck_lv_again(A, P, Ref, kid(K)) :- ck_lv_chain(A, P, Ref, K).
+ck_lv_kids(Xs0, Xs) :- ( member(X, Xs0), X \= kid(_), X \== walk -> findall(Y, ( member(Y0, Xs0), ( Y0 = kid(K) -> Y = in(K) ; Y = Y0 ) ), Ys), sort(Ys, Xs) ; findall(Y, ( member(Y, Xs0), Y \= kid(_) ), Xs) ).
 %% a function by its name, which no parameter and no local of the body has taken
 ck_lv_known(F) :- nonvar(F), F = id(G), atom(G), nb_getval('$ck_lv_names', Ns), \+ memberchk(G, Ns), catch(ccl_declared(G, T), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail).
 %% the ends of the walk that is asked: what each finds in the parameters' own fields
@@ -4117,6 +4124,7 @@ ck_initialized_local(Sto, Vs) :- ccl_lang(cpp), \+ memberchk(Sto, [static, exter
 %% not go on (`__builtin_trap()', `__builtin_verbose_trap'), or `__builtin_unreachable()'. Its arguments are walked as any call's;
 %% then no owner is asked, as the program ends there -- or goes on where `longjmp' leads, a jump the check follows no more than
 %% before. The path went on to the block's end, where new memory still live was refused, `plain pointer not consumed'
+ck_noreturn_call(call(id(F), _)) :- nb_current('$ck_hidden', [H|Hs]), memberchk(F, [H|Hs]), !, fail.   % a local's name (ck_hidden_callees/4)
 ck_noreturn_call(call(id(F), _)) :- atom(F), ( F == '__builtin_unreachable' ; F == '__builtin_longjmp' ; ccl_trap_builtin(F, _, _, ends) ; atom_concat('__builtin_', F, B), ccl_lib_builtin(B, _, T), ccl_noreturn_type(T) ), !.   % `__builtin_abort()' too, which ck_lib_calls/2 names abort (1.6.47)
 ck_noreturn_call(call(id(F), _)) :- atom(F), catch(ccl_type_of(id(F), T), _, fail), T \== unknown, ccl_resolve_type(T, R), ccl_noreturn_type(R), !.
 ck_noreturn_call(cast(T, E)) :- ccl_void_typed(T), !, ck_noreturn_call(E).                 % `(void)exit(1);'
@@ -4142,15 +4150,19 @@ ck_noreturn_call(stmt_expr(block(Is))) :- ck_never(block(Is)), !.   % `throw x;'
 %% that returned before it. So the functions that may return are found first, the least set of them ('$ck_may_return'): each function
 %% whose return or end a path reaches with the calls of the others not yet in the set ending their paths; what is left returns never
 ck_noreturn_fns(Units) :- nb_setval('$ck_noreturn_fns', []),
-    findall(F-B, ( ck_unit_item(Units, function(_, _, Ret, F, _, _, B)), atom(F), B \== none, \+ catch(ccl_gattr_of(Ret, weak), _, fail) ), FBs),   % a weak definition may give way to another unit's
+    findall(F-b(Ps, B), ( ck_unit_item(Units, function(_, _, Ret, F, Ps, _, B)), atom(F), B \== none, \+ catch(ccl_gattr_of(Ret, weak), _, fail) ), FBs),   % a weak definition may give way to another unit's
     findall(F, member(F-_, FBs), Fs0), sort(Fs0, Fs),
-    findall(c(F, B, Ks, J), ( member(F-B, FBs), ck_ending_callees(B, Fs, Ks), ( ck_expr_jumps(B) -> J = yes ; J = no ) ), Cs),
-    nb_setval('$ck_noreturn_fns', Fs), ck_noreturn_rounds(Cs, all), nb_setval('$ck_reach_se', yes).
+    findall(c(F, h(B, Hs), Ks, J), ( member(F-b(Ps, B), FBs), ck_ending_callees(B, Fs, Ks1, Ks), ck_hidden_callees(Ks1, Ps, B, Hs), ( ck_expr_jumps(B) -> J = yes ; J = no ) ), Cs),
+    nb_setval('$ck_noreturn_fns', Fs), ck_noreturn_rounds(Cs, all), nb_setval('$ck_reach_se', yes), nb_setval('$ck_hidden', []).
 %% a round: each function left whose callees lost one of theirs in the round before is asked again
-ck_noreturn_rounds(Cs, Lost) :- findall(F, ( member(c(F, B, Ks, J), Cs), ( Lost == all -> true ; ck_sorted_meet(Lost, Ks, [_|_]) ), nb_setval('$ck_reach_se', J), \+ ck_never(B) ), New0), sort(New0, New),
+ck_noreturn_rounds(Cs, Lost) :- findall(F, ( member(c(F, h(B, Hs), Ks, J), Cs), ( Lost == all -> true ; ck_sorted_meet(Lost, Ks, [_|_]) ), nb_setval('$ck_hidden', Hs), nb_setval('$ck_reach_se', J), \+ ck_never(B) ), New0), sort(New0, New),
     (   New == [] -> true
     ;   nb_getval('$ck_noreturn_fns', Fs), ck_sorted_less(Fs, New, Fs1), nb_setval('$ck_noreturn_fns', Fs1), findall(c(F, B, Ks, J), ( member(c(F, B, Ks, J), Cs), \+ memberchk(F, New) ), Cs1), ck_noreturn_rounds(Cs1, New) ).
-ck_ending_callees(B, Fs, Ks) :- findall(K, ( ck_sub_term(X, B), nonvar(X), X = call(id(K), _), atom(K) ), Ks0), sort(Ks0, Ks1), ck_sorted_meet(Ks1, Fs, Ks).
+%% ... and a parameter or a local of a function's name is another function (1.6.214; C17 6.2.1/4): over `static void stop(void) { exit(3); }' the call in `void go(void (*stop)(void)) {
+%% stop(); }' ended every caller's path, so what the callers held was lost with no word; the rounds know no scope
+ck_hidden_callees([], _, _, []) :- !.
+ck_hidden_callees(Ks, Ps, B, Hs) :- findall(N, ( ( member(param(_, N), Ps) ; ck_sub_term(V, B), nonvar(V), V = var(N, _, _) ), atom(N) ), Ns0), sort(Ns0, Ns), ck_sorted_meet(Ks, Ns, Hs).
+ck_ending_callees(B, Fs, Ks1, Ks) :- findall(K, ( ck_sub_term(X, B), nonvar(X), X = call(id(K), _), atom(K) ), Ks0), sort(Ks0, Ks1), ck_sorted_meet(Ks1, Fs, Ks).
 %% two sorted lists: what both hold, and what the first alone holds
 ck_sorted_meet([X|Xs], [Y|Ys], Zs) :- !, compare(O, X, Y), ( O = (=) -> Zs = [X|Zs1], ck_sorted_meet(Xs, Ys, Zs1) ; O = (<) -> ck_sorted_meet(Xs, [Y|Ys], Zs) ; ck_sorted_meet([X|Xs], Ys, Zs) ).
 ck_sorted_meet(_, _, []).
