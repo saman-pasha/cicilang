@@ -1889,10 +1889,10 @@ cpp_rc_inst_softs([], _).
 cpp_rc_inst_softs([L-(W-_)|Fs], Cs) :- ( W == constexpr_virtual -> W1 = W ; W = with_notes(W0, Ns) -> W1 = with_notes(W0, [Cs|Ns]) ; W1 = with_notes(W, [Cs]) ), E = error(not_lowered(W1), where(file, line(L))), ( nb_current('$cpp_rc_ierrs', Is), member(r(_, E0, _, _), Is), E0 == E -> true ; cpp_rc_inst_say(L, E) ), ( Cs = ci(Cs0), last(Cs0, c(_, _, U)) -> Cs1 = at(U) ; Cs1 = Cs ), cpp_rc_inst_softs(Fs, Cs1).
 %% ... A CLASS'S OWN FAULTS BEFORE THE BODIES OF ITS FUNCTIONS (1.6.219; [class.mem.general]/10, clang's ParseCXXMemberSpecification): its members' as they stand, then its default arguments', then its default member initializers', and a function's body is
 %% read after them: `S3() {} int f() { return zz; } int m{2.5};' said the body's error first, and the constructor's conversion of the member before the member's own
-cpp_rc_weave_item(I, Fr, Js0, Js) :- Fr = [_|_], I = declare(_, base(_, [class(_, _, _, Ms)])), is_list(Ms), nb_current('$cpp_rc_softk', Sk), findall(L-K, ( member(L-K, Fr), memberchk(K, Sk) ), Ss), Ss \== [], !, findall(L-K, ( member(L-K, Fr), \+ memberchk(K, Sk) ), Rs), cpp_rc_weave(Rs, Js0, Js1),
-    findall(O-'$refused'(L, K), ( member(L-K, Ss), cpp_rc_soft_order(Ms, L, O) ), Os0), keysort(Os0, Os), findall(R, member(_-R, Os), Rs1), cpp_rc_soft_split(Js1, Ds, Js2), append([Ds, Rs1, Js2], Js).
+cpp_rc_weave_item(I, Fr, Js0, Js) :- Fr = [_|_], I = declare(_, base(_, [class(_, _, _, Ms)])), is_list(Ms), nb_current('$cpp_rc_softk', Sk), findall(s(O, L, K), ( member(L-K, Fr), memberchk(K, Sk), cpp_rc_soft_order(Ms, L, O), O < 3 ), Ss), Ss \== [], !, findall(L-K, ( member(L-K, Fr), \+ memberchk(s(_, L, K), Ss) ), Rs), cpp_rc_weave(Rs, Js0, Js1),
+    findall(O-'$refused'(L, K), member(s(O, L, K), Ss), Os0), keysort(Os0, Os), findall(R, member(_-R, Os), Rs1), cpp_rc_soft_split(Js1, Ds, Js2), append([Ds, Rs1, Js2], Js).
 cpp_rc_weave_item(_, Fr, Js0, Js) :- cpp_rc_weave(Fr, Js0, Js).
-cpp_rc_soft_order(Ms, L, O) :- ( member(dmi_line(_, L1), Ms), L1 == L -> O = 2 ; member(M, Ms), compound(M), ( M = method(L1, _, _, _, Ps, _, _) ; M = ctor(L1, _, Ps, _, _) ), L1 == L, member(param(_, _, D), Ps), D \== none -> O = 1 ; O = 0 ).
+cpp_rc_soft_order(Ms, L, O) :- ( member(dmi_line(_, L1), Ms), L1 == L -> O = 2 ; member(M, Ms), compound(M), ( M = method(L1, _, _, _, Ps, _, _) ; M = ctor(L1, _, Ps, _, _) ), L1 == L, member(param(_, _, D), Ps), D \== none -> O = 1 ; member(ctor(L, _, _, Ins, _), Ms), is_list(Ins), Ins \== [] -> O = 3 ; O = 0 ).   % (3: a constructor's initializer's, among its body's words)
 cpp_rc_soft_split([J|Js], [J|Ds], Rs) :- compound(J), functor(J, declare, _), !, cpp_rc_soft_split(Js, Ds, Rs).
 cpp_rc_soft_split(Js, [], Js).
 cpp_rc_weave([], Js, Js).
