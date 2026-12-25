@@ -1639,6 +1639,7 @@ cpp_rc_xkids(X, As) :- ( X = braced_temp(call(_, As)) ; X = new(_, As) ; X = con
 cpp_rc_xkids(X, [A]) :- ( X = member(A, _) ; X = arrow(A, _) ; X = cast(_, A) ; X = ccast(_, _, A) ), !.
 cpp_rc_xkids(X, [A, B]) :- ( X = bin(_, A, B) ; X = assign(_, A, B) ; X = comma(A, B) ; X = index(A, B) ), !.
 cpp_rc_xkids(cond(C, A, B), [C, A, B]) :- !.
+cpp_rc_xkids(addr(scoped(_, _)), []) :- !.   % a pointer to member names no object (1.6.214): `g(&S::k) + h(1.5)' said `invalid use of non-static data member' of the k too
 cpp_rc_xkids(X, [A]) :- X =.. [F, A], memberchk(F, [neg, pos, not, bitnot, addr, deref, preinc, predec, postinc, postdec, paren, throw]).
 %% ... a refusal of the compiler's own over names that nothing declares, `auto x = nosuch;', is clang++'s error of each: the type
 %% of the name was asked before the name

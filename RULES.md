@@ -16230,6 +16230,23 @@ is in `test/cpp/run/`.
 - AN OPERATOR TEMPLATE'S DEPENDENT PARAMETER IS ASKED NOTHING at its declaration (`cpp_no_class_param/2`,
   `ccl_op_free/4`): `template <unsigned N> int operator&(const Bits<N> &, int);` before Bits is defined made the class
   `Bits<N>` of the parameter itself, and the build failed without saying why. Fixture `tmplop1.cpp`. (1.6.214)
+- A POINTER RETURNED AS A TRUTH VALUE LEAVES NO BORROW BEHIND (C17 6.3.1.2, [conv.bool]; `ck_ret_truth/1`): `bool
+  f(int n) { return &n; }` and `return ar;` of a local array were refused, `a borrow leaves the function`; new memory
+  returned so is a leak, which built. Fixtures `boolret1.c`, `boolret2.c`. (1.6.214)
+- A MEMBER FUNCTION OF SEVERAL IS CHOSEN BY ITS RESULT TOO ([over.over]/3; `cpp_member_ret_other/3`): `double
+  (S::*p)(int) = &S::m;` of an `int m(int)` built, the result read as another type's; as an argument the set of a
+  class's static or member functions is `no overload of 'm' matching ...` (`cpp_set_takes/2`). A pointer to member in
+  a refused expression names no object: `g(&S::k) + h(1.5)` said a second error of k (`cpp_rc_xkids/2`). Fixtures
+  `mtarget6.cpp`, `mtarget7.cpp`, `mtarget8.cpp`, `memptrpart1.cpp`. (1.6.214)
+- A LAMBDA'S PLACE IS ITS OWN BRACKET'S (`$cpp_closure_seq`, `cpp_closure_place/4`): the reader's line and count of
+  it, where the statement's line and the count of the closures made there named another lambda of the statement, or
+  the same one twice where two walks made it. An init-capture is the declaration that a note names
+  (`dr_local_line/5`). Fixtures `lamcap5.cpp`, `lamcap6.cpp`, `lamret9.cpp`. (1.6.214)
+- A VALUE OF THE CLASS IN BRACES CONVERTS AS THE VALUE ([over.best.ics.general]/4, [dcl.init.list]/3.9;
+  `cpp_arg_fit_/3`): `f({d})` over `f(A &&)` and `f(const D &)` called the first declared, with no word; an lvalue in
+  braces binds no rvalue reference (`cpp_braced_lvalue/2`). `&A::zip` and `decltype(A::zip)` of a member that A has
+  not have clang++'s words (`cpp_no_path_member/1`). Fixtures `listrank2.cpp`, `listrank3.cpp`, `memname1.cpp`.
+  (1.6.214)
 - A BRACED LIST FOR A CLASS IS A USER-DEFINED CONVERSION ([over.ics.list]/7, /8; `cpp_arg_fit_/3`), below a scalar's
   `{7}`: `g({7})` beside `g(A)`
   and `g(double)` called `g(A)`, with no word; a list of one value of the class is the value's own

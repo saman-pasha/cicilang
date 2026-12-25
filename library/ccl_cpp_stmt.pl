@@ -554,6 +554,7 @@ cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(none), nb_cur
 cpp_auto_fn_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(C), C \== none, nb_current('$cpp_fsig', fsig(member, C, M, _, _, _, _, _)), '$cpp_auto_member'(C, M),   % ... and a member's (1.6.78)
     nb_current('$cpp_ret', Ret), Ret \== none, !.
 cpp_lambda_body_now(Ret) :- nb_getval('$cpp_in_lib', no), cpp_body_ctx(C), atom(C), nb_current('$cpp_fsig', fsig(member, C, operator('()'), _, _, _, _, _)), '$cpp_lam_auto'(C), nb_current('$cpp_ret', Ret), Ret \== none, !.
+cpp_ret_spelled(T, A, A) :- cpp_class_of_type(T, C), cpp_closure_spelled(C, A), !.   % a closure by its place, one that two walks of a body made is one (1.6.214)
 cpp_ret_spelled(T, A, RA) :- catch(ir_type_text(T, A), _, fail), atom(A), catch(ccl_resolve_type(T, R), _, fail), catch(ir_type_text(R, RA), _, fail), atom(RA).
 %% the program's free function whose body is walked now, by its plain name, and its result written: no member, closure,
 %% operator or instance, whose words name them otherwise (1.6.76)
@@ -885,7 +886,7 @@ cpp_conv_to(How, addr(scoped(Path, N)), T0, addr(E)) :- atom(N), \+ catch(cpp_sc
 cpp_conv_to(_, '$memaddr'(C, N), T0, E) :- cpp_type_or_self(T0, T1), ccl_resolve_type(T1, memptr(_, _, F0)), ccl_resolve_type(F0, fn(_, Ps1, V1)), cpp_params_key(Ps1, K), cpp_fn_q(V1, Vt, TQs),   % AN OVERLOADED MEMBER'S ADDRESS IS CHOSEN BY ITS TARGET ([over.over]; 0.112): the overload whose parameters are the pointer's
     (   cpp_class_method(C, N, Qs, R0, Ps0, V0), cpp_va_eq(V0, Vt), cpp_method_mfq(Qs, MQs), cpp_mfq_fits(MQs, TQs), cpp_in_class(C, cpp_plain_params(Ps0, PsP)), cpp_params_key(PsP, K) -> true   % ... and whose ellipsis is the target's (1.6.38)
     ;   cpp_class_method(C, N, Qs, R0, Ps0, V0), cpp_method_mfq(Qs, MQs), cpp_mfq_fits(MQs, TQs), cpp_in_class(C, cpp_plain_params(Ps0, PsP)), cpp_params_key(PsP, K) -> true   % ... and whose qualifiers are the target's (0.181): `int (A::*pc)() const = &A::get' is the const `get'
-    ;   cpp_class_method(C, N, Qs, R0, Ps0, V0), cpp_in_class(C, cpp_plain_params(Ps0, PsP)), cpp_params_key(PsP, K) ), !, cpp_method_address(C, N, m(Qs, R0, Ps0, V0), E).
+    ;   cpp_class_method(C, N, Qs, R0, Ps0, V0), cpp_in_class(C, cpp_plain_params(Ps0, PsP)), cpp_params_key(PsP, K) ), \+ cpp_member_ret_other(C, R0, T0), !, cpp_method_address(C, N, m(Qs, R0, Ps0, V0), E).
 cpp_conv_to(_, '$staticfn'(C, N), T0, id(Thunk)) :- cpp_fn_target(T0, fn(_, Ps1, V1)), cpp_params_key(Ps1, K), cpp_fn_q(V1, Vt, _),   % SEVERAL STATIC FUNCTIONS OF ONE NAME NAMED AS A VALUE: the target's parameters choose ([over.over]; 0.126, cpp_static_fn_value)
     cpp_class(C, cls(_, _, Ms, _, _, _)), cpp_static_of_target(C, Ms, N, K, Vt, Qs, Ps0), \+ cpp_method_ret_other(C, Ms, N, Ps0, T0), !,
     cpp_mangle_q(C, N, Qs, Ps0, Name), cpp_static_thunk(C, N, Name, Thunk).
@@ -895,6 +896,7 @@ cpp_conv_to(_, E, T0, addr(id(Inv))) :- cpp_class_of_type_of(E, C), cpp_generic_
 cpp_conv_to(_, E, _, E).
 %% ... whose result is the target's too ([over.over]/3; 1.6.214): `double (*p)(int) = S::s;' of an `int s(int)' built, the result read as another type's
 cpp_method_ret_other(C, Ms, N, Ps0, T0) :- nb_getval('$cpp_in_lib', no), cpp_fn_target(T0, fn(R, _, _)), member(method(_, _, R0, N, Ps1, _, _), Ms), Ps1 == Ps0, !, \+ cpp_has_auto(R0), catch(cpp_in_class(C, cpp_type_or_self(R0, R1)), _, fail), \+ cpp_same_type(R, R1).
+cpp_member_ret_other(C, R0, T0) :- nb_getval('$cpp_in_lib', no), \+ cpp_has_auto(R0), cpp_type_or_self(T0, T1), ccl_resolve_type(T1, memptr(_, _, F0)), ccl_resolve_type(F0, fn(R, _, _)), catch(cpp_in_class(C, cpp_type_or_self(R0, R1)), _, fail), \+ cpp_same_type(R, R1).   % ... a member function's, `double (S::*p)(int) = &S::m;'
 cpp_conv_arm(How, A, T0, A2) :- ccl_global('$cpp_temps', R, none), is_list(R), !, nb_setval('$cpp_temps', []),
     (   catch(cpp_conv_to(How, A, T0, A1), E, ( nb_setval('$cpp_temps', R), throw(E) ))
     ->  nb_getval('$cpp_temps', Tn), nb_setval('$cpp_temps', R), cpp_cond_flag(Tn, A1, A2)   % flagged where the arm builds them, as cpp_cond_branch/4's

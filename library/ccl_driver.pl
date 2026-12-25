@@ -5545,6 +5545,7 @@ dr_local_line([tok(p, P, L2)|Ts], N, L1, [f(D, O, I)|Fs0], L) :- memberchk(P, ['
     ;   D =:= 0 -> Fs = [f(D, O, 0)|Fs0] ; Fs = [f(D, O, I)|Fs0] ), nonvar(L2), dr_local_line(Ts, N, L1, Fs, L).
 dr_local_line([tok(K, P, _), tok(id, N, L0), tok(p, Q, L2)|Ts], N, L1, [f(D, O, I)|Fs], L) :- memberchk(Q, ['=', ';', ',', ')', '{', '[', '(', ':']), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else, goto]) ; memberchk(P, ['*', '&', '&&', '>']), \+ Q == '(' ), integer(L0), L0 =< L1, !,
     ( D > 0 -> F1 = f(D, O, L0) ; F1 = f(D, L0, I) ), dr_local_line([tok(p, Q, L2)|Ts], N, L1, [F1|Fs], L).
+dr_local_line([tok(p, P, _), tok(id, N, L0), tok(p, '=', L2)|Ts], N, L1, [f(D, O, I)|Fs], L) :- memberchk(P, ['[', ',']), integer(L0), L0 =< L1, ( ( P == '[' ; append(H, [tok(p, ']', _)|_], Ts), \+ memberchk(tok(p, ';', _), H) ) -> F1 = f(D, O, L0) ; D =:= 0, F1 = f(D, L0, I) ), !, dr_local_line([tok(p, '=', L2)|Ts], N, L1, [F1|Fs], L).   % an init-capture, its lambda's own, and a second declarator (1.6.214)
 dr_local_line([_|Ts], N, L1, Fs, L) :- dr_local_line(Ts, N, L1, Fs, L).
 dr_local_top([f(_, O, I)|Fs], L) :- ( I > 0 -> L = I ; O > 0 -> L = O ; dr_local_top(Fs, L) ).
 dr_hint(H, HT) :- memberchk(H-W, [deref-'; dereference with *', addr-'; take the address with &', remove_amp-'; remove &', remove_star-'; remove *']), !, HT = [W].   % clang's words of a conversion's fix

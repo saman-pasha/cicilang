@@ -700,3 +700,22 @@ pfargs|r|pfargs2.cpp|-std=c++17
 pfargs|r|pfargs3.cpp|-std=c++17
 nstargs|w|nstargs1.cpp|-ferror-limit=0
 nstargs|w|nstargs2.cpp|-ferror-limit=0
+mtarget|w|mtarget6.cpp|-ferror-limit=0
+mtarget|r|mtarget7.cpp|
+mtarget|r|mtarget8.cpp|
+memptrpart|w|memptrpart1.cpp|
+ooldef|r|ooldef7.cpp|-std=c++20
+ooldef|w|ooldef7.cpp|-std=c++20
+inacc|w|inacc9.cpp|
+boolret|r|boolret1.c|
+boolret|f|boolret2.c|
+plainglob|w|plainglob3.cpp|
+listassign|r|listassign4.cpp|-std=c++20
+lamcap|w|lamcap5.cpp|-std=c++17 -ferror-limit=0
+lamcap|w|lamcap6.cpp|-std=c++17
+lamret|w|lamret9.cpp|-std=c++17
+memname|w|memname1.cpp|-ferror-limit=0
+listrank|r|listrank2.cpp|-std=c++20
+listrank|w|listrank3.cpp|
+nestafter|r|nestafter7.cpp|-std=c++20
+nestafter|r|nestafter8.cpp|

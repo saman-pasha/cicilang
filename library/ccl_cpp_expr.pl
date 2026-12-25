@@ -1156,7 +1156,7 @@ cpp_member_address(C, N, cast(memptr(C, [], MT), long(Off))) :- atom(C), \+ cpp_
 %% THAT BASE ([expr.unary.op]/3: `int (A::*)()'), which converts to C's where a C's is wanted, its adj grown by the base's
 %% offset (ir_convert/6): it was refused, no_member(C, va) (0.161; memptr_main.cpp).
 cpp_member_address(C, N, E) :- atom(C), cpp_method_base(C, N, D), !, cpp_member_address(D, N, E).
-cpp_member_address(C, N, _) :- cpp_refuse(0, no_member(C, N)).
+cpp_member_address(C, N, _) :- cpp_no_member_named(C, N), cpp_refuse(0, no_member(C, N)).
 cpp_data_home(C, N, D) :- cpp_class_l(C, cls(_, Data, _, _, _)), \+ memberchk(member(_, N, _), Data), \+ cpp_anon_path(Data, N, _), cpp_base_scope(C, B), cpp_data_member(B, N, _), !, ( cpp_data_home(B, N, D) -> true ; D = B ).
 cpp_member_mt(C, N) :- atom(C), catch('$cpp_mt'(C, N, _, method(_, Qs, _, _, _, _, _)), _, fail), \+ memberchk(static, Qs), !.
 %% ... AND THE ADDRESS OF A MEMBER FUNCTION MARKED UNAVAILABLE, `&S::g' (1.6.104): any use of its name is clang's refusal
@@ -1293,6 +1293,7 @@ cpp_qual_member(B, C, N, E) :- cpp_data_member(C, N, Hops), !, cpp_hops(B, Hops,
 cpp_qual_member(_, C, N, E) :- cpp_static_through_object(C, N, E), !.
 cpp_qual_member(_, C, N, _) :- cpp_no_member_named(C, N), cpp_refuse(0, no_member(C, N)).
 %% a member that the program's class has not, by a path: clang++'s `no member named 'zip' in 'A'' (1.6.214); `A::zip();' was `not lowered yet: no_member('A', zip, 0)'
+cpp_no_path_member(E) :- ( E = scoped(Path, N), atom(N), catch(cpp_scope_class(Path, C), _, fail) -> cpp_no_member_named(C, N) ; true ).   % ... a decltype's operand
 cpp_no_member_named(C, N) :- ( nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ cpp_has_member(C, N) -> cpp_refuse_prog(no_member_named(C, N)) ; true ).
 cpp_qual_call(X, Path, M, As, E) :- cpp_qual_object(X, Path, C, B),
     ( cpp_method_on(B, C, M, As, Name, Hops) -> true ; cpp_no_member_named(C, M), length(As, K), cpp_refuse(0, no_member(C, M, K)) ),
@@ -1969,7 +1970,7 @@ cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_a
 cpp_call(Ctx, tname(N), As, E) :- atom(N), !, cpp_call(Ctx, id(N), As, E).   % A TEMPLATE TEMPLATE PARAMETER CALLED, `_Container(std::declval<_Range>())' (0.132): its template's name, the arguments deduced from the call ([over.match.class.deduct]) -- libc++'s `ranges::to<std::vector>(r)' finds its container so, and the call reached the decltype untyped
 cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
-cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
+cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, ( member(init([item([], X)]), As), '$cpp_fn'(F, _, Ps, _, _), member(P, Ps), cpp_param_type_of(P, PT), cpp_braced_lvalue(PT, X) -> cpp_refuse_nofn(F, As) ; true ), cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), cpp_fn_twin(F, As, Ps, D), !, cpp_free_call(F, Ps, D, As, E).   % a function before a template of the same parameters
 cpp_call(_, id(F), As, E) :- atom(F), \+ cpp_local(F), cpp_std_unseen(F, As), cpp_fn_best(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % the program's own function beside std's template of its name, which no using and no argument brings (1.6.214)
@@ -2142,7 +2143,10 @@ cpp_instantiate_prog(F, TArgs, As, Name) :- nb_getval('$cpp_in_lib', no), !,
 cpp_instantiate_prog(F, TArgs, As, Name) :- cpp_instantiate_function(F, TArgs, As, Name).
 %% EVERY FUNCTION OF THE PROGRAM'S NAME HAS A SCALAR WHERE THE CALL GIVES A LIST THAT INITIALIZES NONE (1.6.196; [over.ics.list]/10): two items, or a
 %% list in the list -- `h({{2}})' over `void h(int)', `not lowered yet: expr(init(...))'
+cpp_braced_lvalue(PT0, X) :- nonvar(X), X \= init(_), nb_getval('$cpp_in_lib', no), catch(cpp_type(PT0, PT), _, fail), PT = rref(_, T), cpp_class_of_type(T, C), catch(cpp_class_of_type_of(X, C1), _, fail), ( C1 == C -> true ; cpp_derives(C1, C) ), cpp_arg_lvalue(X), !.
 cpp_list_misfits(F, As) :- atom(F), \+ catch('$cpp_lib'(F), _, fail), \+ catch('$cpp_tmpl'(F, _, _), _, fail), findall(Ps, catch('$cpp_fn'(F, _, Ps, _, _), _, fail), Pss), Pss = [_|_], \+ ( member(Ps, Pss), \+ cpp_list_misfit(Ps, As, _, _) ).
+%% ... an lvalue of the class in braces for an rvalue reference to it ([dcl.init.list]/3.9; 1.6.214): `k({a})' over `k(A &&)' bound a, with no word
+cpp_list_misfit([P|_], [A|_], PT, A) :- nonvar(A), A = init([item([], X)]), cpp_param_type_of(P, PT), cpp_braced_lvalue(PT, X), !.
 cpp_list_misfit([P|Ps], [A|As], T, A1) :- ( nonvar(A), A = init(Is), ( Is = [_, _|_] ; Is = [item([], X)], nonvar(X), X = init([_|_]) ), cpp_param_type_of(P, PT0), catch(cpp_type(PT0, PT), _, fail), catch(cpp_braced_scalar_type(PT), _, fail), \+ PT = ref(_, _), \+ PT = rref(_, _) -> T = PT, A1 = A ; cpp_list_misfit(Ps, As, T, A1) ).
 %% ... and of the program's template that its arguments deduce not (1.6.196; [temp.deduct.call]): `t(3)' over `template <class T> void t(T *)' was
 %% `not lowered yet: cannot_deduce('T')' at no line
@@ -2688,7 +2692,9 @@ cpp_object_lref_check(C, Name, As) :-
 %% ... in the program's own header by that file's name and line, and one that a macro writes at the macro's name (1.6.196): they were `(lambda at
 %% f.cpp:67108866:1)' and at the line's first column
 cpp_closure_spelled(C, S) :- cpp_closure_place(C, File, L, Col), ( ccl_presumed(File, L, PF, PL) -> true ; PF = File, PL = L ), atomic_list_concat(['(lambda at ', PF, ':', PL, ':', Col, ')'], S).   % at #line's place (1.6.214)
-cpp_closure_place(C, File, L, Col) :- '$cpp_closure_at'(C, File0, L0), findall(C1, '$cpp_closure_at'(C1, File0, L0), Cs), cpp_nth_of(Cs, C, 1, K), ( ccl_line_plain(L0, File, L1) -> true ; File = File0, L1 = L0 ),
+cpp_closure_place(C, File, L, Col) :- '$cpp_closure_at'(C, File0, L0), findall(C1, '$cpp_closure_at'(C1, File0, L0), Cs),
+    ( catch('$cpp_closure_seq'(C, Q), _, fail) -> findall(Q1, ( member(C1, Cs), '$cpp_closure_seq'(C1, Q1) ), Qs0), sort(Qs0, Qs), cpp_nth_of(Qs, Q, 1, K) ; cpp_nth_of(Cs, C, 1, K) ),   % the reader's own line and count of a lambda, one that two walks made too (1.6.214)
+    ( ccl_line_plain(L0, File, L1) -> true ; File = File0, L1 = L0 ),
     ( cpp_lambda_place(File, L1, K, 0, L, Col) -> true ; cpp_src_line(File, L1, Text), atom_codes(Text, Cz), cpp_introducers(Cz, 0, none, Pz), length(Pz, NP), NP > 0, K1 is (K - 1) mod NP + 1, cpp_lambda_place(File, L1, K1, 0, L, Col) -> true   % (one that a second walk of its statement made, 1.6.214)
     ; L = L1, ( cpp_lambda_macro(File, L1, K, Col) -> true ; Col = 1 ) ), !.
 cpp_lambda_macro(File, L, K, Col) :- catch(dr_tok_file(File, Ts), _, fail), findall(N, ( member(tok(id, N, L), Ts), atom(N), catch(pp_key(N, PK), _, fail), nb_current(PK, V), compound(V), once(( ck_sub_term(X, V), X == '[' )) ), Ns), nth1(K, Ns, M), cpp_src_line(File, L, Text), sub_atom(Text, C0, _, _, M), !, Col is C0 + 1.

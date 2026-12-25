@@ -2685,6 +2685,8 @@ ir_union_tag(T, A) :- nonvar(T), catch(ccl_resolve_type(T, base(_, [S])), _, fai
 %% result --, which is no value of that record's: a record of another type, a scalar, or a pointer (0.291: `f("bob")'
 %% and `f(&t)' over a struct parameter, and `return p;' from a function whose result is a struct, went to LLVM's parser)
 ir_record_mismatch(L0, LL) :- L0 \== LL, ir_named_ll(LL), ( ir_named_ll(L0) ; ir_bits(L0, _) ; ir_fp_ll(L0) ; L0 == ptr ).
+%% ... a closure for the one that another walk of its lambda made, whose body's error is said (1.6.214): `auto l = [] { return [s = 2] { return [] { return s; }; }; };'
+ir_no_conversion(From, To) :- ccl_lang(cpp), ir_rc_on, From = base(_, [typedef(C1)]), To = base(_, [typedef(C2)]), catch(( cpp_closure_spelled(C1, S1), cpp_closure_spelled(C2, S2) ), _, fail), S1 == S2, !, ir_where(Wh), throw(error(not_lowered(undeclared_use('$rc')), Wh)).
 ir_no_conversion(From, To) :- ccl_lang(c), nb_current('$ir_conv_site', site(S0, E)), !, ( S0 = assigning(Lv) -> S = assigning ; S = S0 ), ir_site_from_type(E, From, F1), ir_type_aka(F1, A), ( nonvar(Lv) -> ir_src_aka(Lv, To, B) ; ir_type_aka(To, B) ),   % the place by its own typedef (1.6.196)
     ir_fix_hint(E, F1, To, H),
     ir_fail(site_conversion(S, A, B, H)).
@@ -11744,7 +11746,7 @@ ir_float_builtin('__builtin_nansl', '0x7FF4000000000000', base([], [long, double
 %% floating constants is its 0 or 1, in an arithmetic expression too, and the rest is the older folds' (ir_gfold/2)
 ir_gconst(E0, T, C) :- compound(E0), ir_gfold(E0, E), !, ir_gconst(E, T, C).
 %% A SCALAR FOR A RECORD AT FILE SCOPE (1.6.214; C17 6.7.9/13, [dcl.init.general]/16): `struct N g = 1;' was LLVM's parser's error, and with -fsyntax-only no word
-ir_gconst(E, T, _) :- nonvar(T), compound(E), E \= init(_), once(catch(ccl_resolve_type(T, RT), _, fail)), RT = base(_, [S]), compound(S), ( S = struct(_, _) ; S = union(_, _) ), ( ccl_lang(cpp), E = str(_) -> cpp_int_ptr_source_type(E, ET0) ; catch(ccl_type_of(E, ET0), _, fail) ), ET0 \== unknown, ccl_unref(ET0, ET), once(catch(ccl_resolve_type(ET, R), _, fail)),
+ir_gconst(E, T, _) :- nonvar(T), compound(E), E \= init(_), once(catch(ccl_resolve_type(T, RT), _, fail)), RT = base(_, [S]), compound(S), ( S = struct(_, _) ; S = union(_, _) ), \+ ( ccl_lang(cpp), catch(cpp_class_of_type(T, C9), _, fail), catch(cpp_has_ctors(C9), _, fail) ), ( ccl_lang(cpp), E = str(_) -> cpp_int_ptr_source_type(E, ET0) ; catch(ccl_type_of(E, ET0), _, fail) ), ET0 \== unknown, ccl_unref(ET0, ET), once(catch(ccl_resolve_type(ET, R), _, fail)),
     ( R = ptr(_, _) ; R = arr(_, _) ; ccl_is_arith(R) ), ir_site(initializing, E, ir_no_conversion(ET, T)).
 ir_gconst(E, T, 1) :- nonvar(T), compound(E), ir_is_bool(T), ir_gaddr_true(E), !.
 ir_gconst(E, T, C) :- nonvar(T), compound(E), E \= init(_), ir_is_bool(T), ir_gtruth_const(E, C), !.   % A TRUTH VALUE'S CONSTANT IS 1 OR 0 (1.6.214; C17 6.3.1.2/1, [conv.bool]): `_Bool b = 5;' and `bool t[2] = {5, 0};' at file scope or static held 5, with no word
