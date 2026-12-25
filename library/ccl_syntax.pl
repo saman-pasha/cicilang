@@ -3790,7 +3790,7 @@ ccl_external(Env0, Env0, template(L, PsF, ItemF)) --> ccl_cpp, ccl_line(L), ccl_
     ( ccl_kw(requires), ccl_constraint(R), { ccl_add_requires(Ps0, R, Ps) } ; { Ps = Ps0 } ),        % C++20: a requires-clause on the head, kept with the parameters (conjoined with a constrained parameter's)
     { ccl_tparams_enter(G0, Ps0, New), ccl_use_tmpl(UQ) }, ccl_vartmpl_ahead, ( ccl_external(Env1, _, Item), !, { ccl_tparams_leave(New), b_setval('$ccl_use_tmplf', t(UQ)) } ; { ccl_tparams_leave(New), fail } ),   % a template's body notes a call of literal arguments alone: its dependent names are looked up where it is made (1.6.70, ccl_use_tmpl/1)
     { ccl_template_name(Item, N), ccl_note_template(N), ccl_take_treq(Item, Ps, ItemF, PsF) }.
-ccl_external(Env, Env, concept(L, N, E)) --> ccl_cpp, ccl_line(L), ccl_kw(concept), !, ccl_id(N), { ccl_own_not(N), ccl_note_template(N) }, ccl_p('='), ccl_cond_expr(E), ccl_p(';').   % C++20: concept N = constraint
+ccl_external(Env, Env, concept(L, N, E)) --> ccl_cpp, ccl_line(L), ccl_kw(concept), !, ccl_id(N), { ccl_own_not(N), ccl_note_template(N), ccl_note_value_template(N) }, ccl_p('='), ccl_cond_expr(E), ccl_p(';').   % C++20: concept N = constraint
 ccl_external(Env, Env, D) --> ccl_c_or_cpp, ccl_line(L), ccl_kw(auto), ccl_id(N), ccl_p('='), ccl_assign_expr(E), { ccl_auto_decl(L, N, E, none, D1) }, ccl_auto_more(L, D1, D), ccl_p(';'), !.   % C23: auto deduces, where C17 had a storage class
 ccl_external(Env, Env, D) --> ccl_line(L), ccl_id('__auto_type'), ccl_id(N), ccl_p('='), ccl_assign_expr(E), { ccl_auto_decl(L, N, E, none, D1) }, ccl_auto_more(L, D1, D), ccl_p(';'), !.   % ... and at file scope (1.6.80)
 ccl_external(Env0, Env, D, S0, S) :- ccl_c_auto_ahead(S0, S1), !, ccl_external(Env0, Env, D, S1, S).   % ... beside other specifiers (1.6.214)
@@ -3993,7 +3993,7 @@ ccl_spliced(Is, '$splice'(Is)).
 %% __static_gcd = __static_gcd<_Yp, _Xp % _Yp>;', and the name was noted a template only AFTER its item, so `__static_gcd <' was a less-than and the read of <string> stopped there. The
 %% name -- the identifier before the `=' of a head that has no `(' or `{' before it -- is noted before the item is read.
 ccl_vartmpl_ahead(S, S) :- ( ccl_vt_scan(S, none) -> true ; true ).
-ccl_vt_scan([tok(p, '=', _)|_], tok(id, N, _)) :- !, ccl_note_template(N).
+ccl_vt_scan([tok(p, '=', _)|_], tok(id, N, _)) :- !, ccl_note_template(N), ccl_note_value_template(N).
 ccl_vt_scan([tok(p, P, _)|_], _) :- memberchk(P, [';', '{', '(', '}']), !, fail.
 ccl_vt_scan([tok(kw, K, _)|_], _) :- memberchk(K, [struct, class, union, enum, using, typedef, concept, namespace, operator, template, requires]), !, fail.
 ccl_vt_scan([T|Ts], _) :- ccl_vt_scan(Ts, T).
@@ -4078,7 +4078,7 @@ ccl_tparam_list(Env0, Ps, Env) --> ccl_tparam_c(Env0, P1, Env1), ( ccl_p(','), !
 %% the name was no type in the body. A constrained pack keeps the parameter alone (a fold this compiler does not check).
 ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_cpp, { Env = genv }, ccl_qname(Env, type, Q), { ccl_concept_name(Q, C, As) }, ( ccl_p('...'), { K = pack } ; { K = type } ), ccl_id(N), ccl_tparam_end, !,
     { ccl_own_not(N), ccl_add_env(N) }, ( ccl_p('='), !, ccl_type_name([N|Env0], D) ; { D = none } ),
-    { K == type -> Ts = [tparam(type, N, D), requires(tmpl(C, [base([], [typedef(N)])|As]))] ; Ts = [tparam(pack, N, D)] }.
+    { R = tmpl(C, [base([], [typedef(N)])|As]), ( K == type -> Ts = [tparam(type, N, D), requires(R)] ; nb_current('$ccl_lib_unit', yes) -> Ts = [tparam(pack, N, D)] ; Ts = [tparam(pack, N, D), requires(fold('&&', R, dots))] ) }.   % ... a pack's each element ([temp.param]/11; 1.6.219): `template <Small... Ts>' took any type, with no word
 ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_kw(template), !, ccl_tt_inner(Env0, Inner), ( ccl_kw(class), ! ; ccl_kw(typename) ), ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_add_env(N), ccl_note_tt_param(N) },
     ( ccl_p('='), !, ccl_qname(Env0, type, D) ; { D = none } ), { ccl_ttp_entries(N, D, Inner, Ts) }.                  % template <class...> class F = is_x
 ccl_tparam_c(Env0, [P], Env) --> ccl_tparam(Env0, P, Env).
@@ -8962,6 +8962,7 @@ ccl_statement_(Env, S) --> ccl_gnu_stmt_ahead(_), !, ccl_gnu_stmt_lists(As0), { 
 ccl_statement_(Env, S) --> ccl_p('['), ccl_p('['), { b_setval('$ccl_musttail', mt(none)) }, ccl_skip_attr, { nb_current('$ccl_musttail', mt(X)), X \== none, b_setval('$ccl_musttail', mt(none)) }, !, ccl_line(SL), ccl_statement(Env, S), { ccl_musttail_stmt(X, SL, S) }.   % clang's musttail (1.6.196)
 ccl_statement_(Env, S) --> ccl_p('['), ccl_p('['), !, ccl_skip_attr, ccl_statement(Env, S).               % C++20: [[likely]] on a statement, dropped; and C23's [[fallthrough]] (1.6.82), which was a list literal
 ccl_statement_(_, if(L, not(E), expr(L, contract_violation(assert, none, L)), none)) --> ccl_cpp, ccl_line(L), ccl_id(contract_assert), ccl_p('('), !, ccl_expr(E), ccl_p(')'), ccl_p(';').   % C++26's contract_assert(e); enforced (0.108)
+ccl_statement_(_, return(L)) --> ccl_cpp, [tok(id, co_return, L), tok(p, ';', _)], { ccl_prog_text, \+ ccl_use_known(co_return) }, !, { ccl_here(F, _), ccl_refuse_on(F, L, ['use of undeclared identifier \'co_return\'; did you mean \'return\'?']) }.   % below C++20 a name (1.6.219), which clang's typo correction reads as `return'
 ccl_statement_(_, co_return(L, none)) --> ccl_cpp, ccl_line(L), ccl_kw(co_return), ccl_p(';'), !.                            % coroutines: read, refused later
 ccl_statement_(_, co_return(L, E)) --> ccl_cpp, ccl_line(L), ccl_kw(co_return), !, ccl_expr(E), ccl_p(';').
 ccl_statement_(Env, if_consteval(L, Neg, T, E)) --> ccl_cpp, ccl_line(L), ccl_kw(if), ( ccl_p('!'), { Neg = yes } ; { Neg = no } ), ccl_kw(consteval), !,   % C++23: if consteval, if ! consteval
@@ -9646,8 +9647,14 @@ ccl_binds_own_(sub(Ps)) :- ccl_binds_own(Ps).
 %% a cast needs a type after `(', which an expression in parentheses never
 %% is; the same shape followed by `{' is C99's compound literal, (T){ ... },
 %% which is a postfix expression and may be followed by `.x' and the rest
-ccl_cast_expr(E) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, !, ccl_cast_rest(Sto, T, E).   % the type name tried once, for both -- and no cast to a FUNCTION type, which neither language has: `(T())' is a parenthesized functional cast (0.117), where the cut made the cast `(T ())' and `)' no operand (libc++'s `thread() : __t_((__libcpp_thread_t())) {}' stopped the read of <thread>)
+ccl_cast_expr(E) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, ccl_cast_no_value(T), !, ccl_cast_rest(Sto, T, E).   % the type name tried once, for both -- and no cast to a FUNCTION type, which neither language has: `(T())' is a parenthesized functional cast (0.117), where the cut made the cast `(T ())' and `)' no operand (libc++'s `thread() : __t_((__libcpp_thread_t())) {}' stopped the read of <thread>)
 ccl_cast_expr(E) --> ccl_unary(E).
+%% A TEMPLATE-ID IN PARENTHESES IS A CAST WHERE A CAST-EXPRESSION FOLLOWS IT ([expr.cast]/1, [temp.names]/9; 1.6.219): `static_assert((ok<int>));' over a variable template
+%% and `bool b = (Small<int>);' over a concept were `syntax error: could not read this item', a valid program refused in every version. What no operand begins ends the
+%% question; before a sign, `*', `&' and a parenthesis the file's own variable templates and concepts are values (ccl_note_value_template/1)
+ccl_cast_no_value(base(_, [typedef(Q)]), S, S) :- ccl_lang(cpp), ( Q = tmpl(N, _) -> true ; Q = scoped(_, tmpl(N, _)) ), !, S = [tok(K, V, _)|_], \+ ( K == p, memberchk(V, [')', ';', ',', ']', '}', '?', ':', '=', '==', '!=', '<', '>', '<=', '>=', '<=>', '<<', '>>', '|', '||', '^', '%', '/', '&&', '.', '->', '...']) ), \+ ( atom(N), ccl_set_has('$ccl_vtmpls', N) ).
+ccl_cast_no_value(_, S, S).
+ccl_note_value_template(N) :- ( atom(N), \+ nb_current('$ccl_lib_unit', yes) -> ccl_set_add('$ccl_vtmpls', N) ; true ).
 ccl_cast_rest(Sto, T00, E) --> ccl_peek(p, '{'), !, ccl_line(L), { ccl_complit_fold(L, T00), ccl_cf_type(T00, T), ccl_complit_vla(L, T) }, ccl_initializer(I0), { ccl_open_array(T, I0, T0), ccl_dsg_vars(L, [var(none, T0, I0)], [var(_, _, I1)]), ccl_of_unsized(T0, I1, I), ccl_braced_string(T0, I, IS), ccl_sized_by_init(T0, IS, T1), ccl_complit_stored(Sto, L, T1, I, X) }, ccl_postfix_(X, E).   % `(int[]){1, 2, 3}' sized by its items, as a declaration is (0.108); a bound that folds noted (1.6.185); a string in braces by its characters, as `char a[] = {"abc"}' (1.6.214): `(char[]){"abc"}' was an array of one element
 ccl_cast_rest(_, T, cast(T, E)) --> ccl_cast_expr(E), { E = float(V), T == base([], [float]) -> ( nb_current('$ccl_fcasts', Vs) -> true ; Vs = [] ), nb_setval('$ccl_fcasts', [V|Vs]) ; true }.
 %% A COMPOUND LITERAL'S BOUND THAT FOLDS AND IS NO CONSTANT EXPRESSION (1.6.185; C17 6.5.2.5/1, which takes no variable length
@@ -10596,10 +10603,17 @@ ccl_requirements(Env, [R|Rs]) --> ccl_requirement(Env, R), !, ccl_requirements(E
 ccl_requirements(_, []) --> [].
 ccl_requirement(Env, at(L, R)) --> { ccl_prog_text }, !, ccl_line(L), ccl_requirement_(Env, R).   % the program's with its line, for the words of one that does not hold (1.6.214, cpp_unsat/6)
 ccl_requirement(Env, R) --> ccl_requirement_(Env, R).
-ccl_requirement_(Env, type(T)) --> ccl_peek(kw, typename), !, ccl_type_name(Env, T), ccl_p(';').   % the specifiers read `typename' themselves (0.115; reader 109): eaten here, `typename _Rp::key_type;' with `key_type' declared nowhere yet was no type, and <print>'s `format_kind' stopped the read
-ccl_requirement_(_, compound(E, C)) --> ccl_p('{'), !, ccl_expr(E), ccl_p('}'), ( ccl_kw(noexcept), !, { C = nothrow(C1) } ; { C = C1 } ), ( ccl_p('->'), ccl_cond_expr(C1) ; { C1 = none } ), ccl_p(';').   % (`{ E } noexcept -> C;', 1.6.214; [expr.prim.req.compound]: it was a syntax error)
+ccl_requirement_(Env, type(T)) --> ccl_peek(kw, typename), !, { nb_setval('$ccl_req_type', yes) }, ( ccl_type_name(Env, T), ccl_p(';'), ! ; { nb_setval('$ccl_req_type', no), fail } ), { nb_setval('$ccl_req_type', no) }.   % the specifiers read `typename' themselves (0.115; reader 109): eaten here, `typename _Rp::key_type;' with `key_type' declared nowhere yet was no type, and <print>'s `format_kind' stopped the read
+ccl_requirement_(_, compound(E, C)) --> ccl_p('{'), !, ccl_expr(E), ccl_p('}'), ( ccl_kw(noexcept), !, { C = nothrow(C1) } ; { C = C1 } ), ( ccl_p('->'), ccl_line(CL), ( ccl_req_type(CL, C1), ! ; ccl_cond_expr(C1), { ccl_req_concept(C1, CL) } ) ; { C1 = none } ), ccl_p(';').   % (`{ E } noexcept -> C;', 1.6.214; [expr.prim.req.compound]: it was a syntax error)
 ccl_requirement_(_, nested(E)) --> ccl_kw(requires), !, ccl_cond_expr(E), ccl_p(';').
 ccl_requirement_(_, expr(E)) --> ccl_expr(E), ccl_p(';').
+%% ... WHAT FOLLOWS THE ARROW IS A CONCEPT'S NAME ([expr.prim.req.compound]; 1.6.219): `{ a < b } -> Boolean;' over a name that nothing declares, a class's or a type's was taken, and the requirement held for every type
+ccl_req_concept(C, L) :- ccl_prog_text, ccl_req_concept_name(C, N), \+ ccl_use_known(N), \+ ccl_known_template(N), !, ccl_here(F, _), ccl_refuse_on(F, L, ['expected concept name with optional arguments']).
+ccl_req_concept(C, L) :- ccl_prog_text, ccl_req_concept_name(C, N), ( catch(ccl_tag(N, _), _, fail) ; catch(ccl_typedef_of(N, _), _, fail) ), \+ ccl_set_has('$ccl_vtmpls', N), !, ccl_here(F, _), ccl_refuse_on(F, L, ['expected concept name with optional arguments']).
+ccl_req_concept(_, _).
+ccl_req_type(L, none, [tok(kw, K, L0)|Ts], S) :- ccl_prog_text, \+ memberchk(K, [requires, true, false, sizeof, alignof, noexcept, this, new, typeid]), phrase(ccl_type_name(genv, _), [tok(kw, K, L0)|Ts], S), S = [tok(p, ';', _)|_], ccl_here(F, _), ccl_refuse_on(F, L, ['expected concept name with optional arguments']).
+ccl_req_concept_name(id(N), N) :- atom(N).
+ccl_req_concept_name(tmpl(N, _), N) :- atom(N).
 ccl_cast_kw(static_cast, static). ccl_cast_kw(dynamic_cast, dynamic). ccl_cast_kw(reinterpret_cast, reinterpret). ccl_cast_kw(const_cast, const).
 ccl_lambda_caps([]) --> ccl_peek(p, ']'), !.
 ccl_lambda_caps([C|Cs]) --> ccl_lambda_cap(C), ( ccl_p(','), !, ccl_lambda_caps(Cs) ; { Cs = [] } ).

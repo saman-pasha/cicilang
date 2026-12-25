@@ -5,6 +5,7 @@
    an initializer, designated initializers, [[likely]], and __cplusplus at
    the level asked (an integer literal's suffix is not read yet: hence the casts) */
 #include <stdio.h>
+#include <compare>
 template <typename T> concept Number = requires (T a, T b) { a + b; a * b; };
 template <typename T> requires Number<T> T twice(T x) { return x + x; }
 template <typename T> T sum3(T a, T b, T c) { if constexpr (sizeof(T) == 8) return a + b + c; else return a + b + c + 1; }

@@ -1,3 +1,4 @@
+#include <compare>
 #include <cstdio>
 
 // C++20 (-std=c++20): the defaulted comparisons ([class.compare.default]) and the rewritten
@@ -20,7 +21,7 @@ int main() {
     printf("%d %d %d %d %d %d %d\n", p == r, p != q, p < q, q > p, p <= r, q >= p, (p <=> q) < 0);
     V v{1, 2.5}, w{1, 2.5}, u{0, 9.0};
     printf("%d %d %d %d %d\n", v == w, v != u, u < v, v >= w, (u <=> v) < 0);
-    int c = (3 <=> 5);
+    int c = (3 <=> 5) < 0 ? -1 : 1;
     printf("%d %d\n", c < 0, (5 <=> 5) == 0);
     return 0;
 }
