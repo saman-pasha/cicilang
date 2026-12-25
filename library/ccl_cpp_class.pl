@@ -299,7 +299,10 @@ cpp_may_access(Ctx, Owner, A, N, Obj) :-
 cpp_tdef_may_access(Owner) :- nb_current('$cpp_cur_fn', K), atom(K), sub_atom(K, 0, _, _, 'tdef.'), nb_current('$cpp_tdef_who', Ws), is_list(Ws), member(w(Fn, Cs), Ws),
     ( memberchk(Owner, Cs) ; '$cpp_afriend'(Owner, F), ( F = fn(F1) -> ( F1 == Fn ; cpp_fn_is(F1, Fn) ) ; cpp_friend_match(F, Cs) ) ), !.
 cpp_protected_object(none, _, _, _) :- !.
-cpp_protected_object(obj(C), S, Owner, N) :- ( C == S ; cpp_derives(C, S) ; atom(N), cpp_static_member(Owner, N, _) ), !.
+cpp_protected_object(obj(C), S, Owner, N) :- ( C == S ; cpp_derives(C, S) ; atom(N), cpp_static_member(Owner, N, _) ; cpp_no_object_member(Owner, N) ), !.
+%% ... a static member function and an enumerator are named through any object (1.6.219; [class.protected]/1): `b.sg()' of a Base's own `static int sg()' in Derived's member was `'sg' is a protected
+%% member of 'Base''. Of functions of one name some of which are static the call is taken: which one it chooses is not known here
+cpp_no_object_member(C, N) :- \+ catch(cpp_data_member(C, N, _), _, fail), \+ catch('$cpp_mt'(C, N, _, _), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)), ( member(method(_, Qs, _, N, _, _, _), Ms), memberchk(static, Qs) ; \+ memberchk(method(_, _, _, N, _, _, _), Ms) ), !.
 cpp_friend_match(any, _) :- !.
 cpp_friend_match(class(F), Scopes) :- !, member(S, Scopes), cpp_friend_is(F, S).
 cpp_friend_match(fn(F), _) :- nb_current('$cpp_cur_fn', N), cpp_fn_is(F, N).
