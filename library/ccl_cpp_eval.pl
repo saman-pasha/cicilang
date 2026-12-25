@@ -515,7 +515,7 @@ cpp_eval_reduce(alloc(_, _, E), Env, R) :- !, cpp_eval_reduce(E, Env, R).   % a 
 cpp_eval_reduce(ccast(_, PT, call(id(F), [S])), Env, '$val'(P)) :- cpp_eval_new_fn(F, _), cpp_eval_typed_block(PT, T), !, ( cpp_eval_allocator_body -> true ; cpp_eval_fault(rawnew) ), cpp_eval_expr(S, Env, Size), integer(Size), cpp_eval_new_block(array, T, Size, P, F).
 cpp_eval_reduce(cast(PT, call(id(F), [S])), Env, '$val'(P)) :- cpp_eval_new_fn(F, _), cpp_eval_typed_block(PT, T), !, ( cpp_eval_allocator_body -> true ; cpp_eval_fault(rawnew) ), cpp_eval_expr(S, Env, Size), integer(Size), cpp_eval_new_block(array, T, Size, P, F).
 cpp_eval_reduce(dealloc(D, Free, X), Env, int(0)) :- !, cpp_eval_expr(X, Env, P),
-    ( P == 0 -> true ; P = ptr(cell(Id), _), ( D == none -> true ; cpp_eval_expr(D, Env, _) ), cpp_eval_free_call(Free, Id, P) ).
+    ( P == 0 -> true ; P = ptr(cell(Id), _), ( ( D == none ; D == '$elems' ) -> true ; cpp_eval_expr(D, Env, _) ), cpp_eval_free_call(Free, Id, P) ).
 cpp_eval_reduce(call(id(F), [X|_]), Env, int(0)) :- atom(F), cpp_eval_delete_fn(F), !, cpp_eval_allocator_body, cpp_eval_expr(X, Env, P), ( P == 0 -> true ; P = ptr(cell(Id), _), cpp_eval_free(Id, P, F) ).
 cpp_eval_reduce(call(id(F), _), _, _) :- memberchk(F, ['__builtin_trap', '__builtin_verbose_trap', '__builtin_unreachable']), !, cpp_eval_fault(trap(F)).   % A TRAP REACHED is no constant expression (1.6.22), noted for a constexpr variable's words (cpp_constexpr_folds/4)
 cpp_eval_reduce(call(id(F), Args), Env, _) :- atom(F), cpp_eval_abort_fn(F, How), !, cpp_eval_abort(How, Args, Env), fail.   % a library THROW HELPER, or its abort: no constant expression (0.164), its message kept for the refusal (cpp_ce_check)
@@ -598,9 +598,10 @@ cpp_eval_reduce_list([X|Xs], Env, [Y|Ys]) :- cpp_eval_reduce(X, Env, Y), cpp_eva
 %% the same in every type and is done at once; any other keeps each operand under a cast to the type that its text has
 %% (cpp_eval_stype/3), and the one evaluator's rule converts and wraps (ccl_cv_binary/7)
 cpp_eval_bin(Op, _, int(X), _, int(Y), _, R) :- ccl_cv_small(X), ccl_cv_small(Y), ccl_const_op(Op, X, Y, V), ccl_cv_small(V), \+ ( Y > 31, ( Op == '>>' ; Op == '<<' ) ), !, R = int(V).
-cpp_eval_bin(Op, _, _, _, int(0), _, _) :- ( Op == '/' ; Op == '%' ), !, cpp_eval_fault(div).
+cpp_eval_bin(Op, _, A1, _, int(0), _, _) :- ( Op == '/' ; Op == '%' ), \+ cpp_eval_open(A1), !, cpp_eval_fault(div).   % (the left operand is evaluated first: one that has no value here is the evaluation's end, 1.6.219)
 cpp_eval_bin(Op, A, int(X), B, int(Y), Env, _) :- cpp_eval_past(Op, A, X, B, Y, Env, K), !, cpp_eval_fault(K).
 cpp_eval_bin(Op, A, A1, B, B1, Env, R) :- cpp_eval_bin_rest(Op, A1, B1, R0), ( R0 = bin(_, _, _) -> cpp_eval_leaf(A, A1, Env, A2), cpp_eval_leaf(B, B1, Env, B2), R = bin(Op, A2, B2) ; R = R0 ).
+cpp_eval_open(A) :- ck_sub_term(X, A), nonvar(X), ( X = '$unseen'(_) ; X = id(_) ; X = deref(_) ; X = member(_, _) ; X = arrow(_, _) ; X = index(_, _) ; X = call(_, _) ), !.
 %% ... AND A RESULT THAT ITS SIGNED TYPE DOES NOT HOLD, OR A SHIFT BY A COUNT THAT ITS TYPE HAS NOT, IS NO CONSTANT ([expr.pre]/4, [expr.shift]/1;
 %% 1.6.196). The rule notes the fault alone; an operation of no known type is as it was
 cpp_eval_past(Op, A, X, _, Y, Env, K) :- ( Op == '<<' ; Op == '>>' ), !, cpp_eval_scalar(X), cpp_eval_scalar(Y), cpp_eval_stype(A, Env, TA), catch(ccl_promoted_or_unknown(TA, T), _, fail), cpp_eval_shape_of(T, Bits, _),

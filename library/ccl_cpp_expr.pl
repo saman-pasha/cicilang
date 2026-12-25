@@ -458,7 +458,7 @@ cpp_expr(_, ccast(functional, T0, X), _) :- nb_getval('$cpp_in_lib', no), X \= i
 cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_cast_named_check(K, T0, T, X, X1), ( ( K == static ; K == dynamic ) -> cpp_inc_type(complete, T) ; true ), cpp_cast_set_check(K, T, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_named_cast_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), ( K == reinterpret -> X2 = X1 ; cpp_ambig_cast(K, cpp_cast_to(X1, T, X2)) ), ( cpp_cast_made(T, X1, X2) -> E = X2 ; T = base(_, [void]) -> cpp_dropped(X2, X3), E = ccast(K, T, X3) ; E = ccast(K, T, X2) ).
 cpp_expr(Ctx, paren(X), E) :- !, cpp_expr(Ctx, X, E).   % a returned name's parentheses, which only decltype(auto)'s deduction reads (0.197)
 cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_move_value(X1, E).
-cpp_expr(Ctx, stmt_expr(block(Is0)), stmt_expr(block(Js))) :- !, ( append(Is1, [expr(L, E)], Is0) -> append(Is1, [expr(L, '$value'(E))], Is) ; Is = Is0 ), cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
+cpp_expr(Ctx, stmt_expr(block(Is0)), stmt_expr(block(Js))) :- !, ( append(Is1, [expr(L, E)], Is0) -> append(Is1, [expr(L, '$value'(E))], Is) ; Is = Is0 ), cpp_in_frame(cpp_stmts(Ctx, Is, Js0)), cpp_no_splice(Js0, Js).
 cpp_expr(Ctx, '$dropped'(E), E1) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E1).
 %% THE COMMA OF A CLASS OR AN ENUMERATION OPERAND IS THE PROGRAM'S `operator,' WHERE ONE TAKES THE OPERANDS ([over.match.oper]/2 and /9;
 %% 1.6.196): `(a, b)' over `A operator,(A, B)' was the built-in comma, b's own value, with no word -- a wrong value built. None is
@@ -506,6 +506,11 @@ cpp_expr(Ctx, addr(X), E) :- ( X = member(X0, _) ; X = index(X0, _) ), nb_getval
     ( cpp_no_place(X1), catch(ccl_type_of(X1, T), _, fail) -> ( catch(ir_type_text(T, A), _, fail) -> true ; A = '?' ), cpp_refuse_stmt(address_of_rvalue(A)) ; E = addr(X1) ).
 cpp_expr(Ctx, addr(X), E) :- X = compound_lit(T, _), \+ nb_current('$cpp_in_lib', yes), catch(cpp_complit_addr_words(T, W), _, fail), !, cpp_expr(Ctx, X, X1), cpp_refuse_stmt(W), E = addr(X1).
 cpp_expr(Ctx, E, E1) :- E =.. [F|As], cpp_exprs(Ctx, As, Bs), E1 =.. [F|Bs].
+%% A STATEMENT EXPRESSION'S OBJECT THAT A CONSTRUCTOR MAKES IS DECLARED IN ITS BLOCK (1.6.218): its declaration and the call stood in one '$splice', which the type of the block's value
+%% does not read, and `Len(Len{1}).count()' and `({ Len a(1); a; }).count()' were `no member named 'count' in 'Len''
+cpp_no_splice([], []).
+cpp_no_splice(['$splice'(Js)|Is], Os) :- is_list(Js), member(D, Js), nonvar(D), D = declaration(_, _, _, _), !, append(Js, Is, Is1), cpp_no_splice(Is1, Os).
+cpp_no_splice([I|Is], [I|Os]) :- cpp_no_splice(Is, Os).
 %% the value that std::move makes of a walked place
 cpp_move_value(X1, E) :-
     (   ccl_type_of(X1, T2), T2 \== unknown, cpp_pointee_unowned(T2, T), ( cpp_holds_owners(T) ; ccl_unref(T, T1), cpp_class_of_type(T1, _) ) -> E = move(X1)
@@ -731,7 +736,9 @@ cpp_same_object_type(Ctx, Y, T0) :- catch(( cpp_type(T0, T), cpp_quiet_type(Ctx,
 %% a member, or an element of one, whose object is no name and no pointer's target
 cpp_part_of_value(member(E, _)) :- nonvar(E), ( memberchk(E, [call(_, _), cast(_, _), ccast(_, _, _), comma(_, _), cond(_, _, _), braced_temp(_), compound_lit(_, _)]) -> true ; cpp_part_of_value(E) ).
 cpp_part_of_value(index(E, _)) :- nonvar(E), E = member(_, _), cpp_part_of_value(E).
+cpp_assignable_named(A, _) :- cpp_own_temp_place(A), !.   % the desugaring's own store into a member of its temporary, walked again: `Node root{1, {Node{2, {}}}}' over `struct Node { int v; std::vector<Node> more; }' (1.6.218)
 cpp_assignable_named(A, A1) :- cpp_star_mark(A), ( cpp_const_return_place(A, A1, N), \+ cpp_record_place(A1) -> cpp_refuse_stmt(const_return(N)) ; nb_getval('$cpp_in_lib', no), cpp_value_part_named(A), ( A1 = member(_, _) ; A1 = index(_, _) ), \+ cpp_record_place(A1) -> cpp_refuse_stmt(not_assignable) ; cpp_assignable(A1) ).
+cpp_own_temp_place(A) :- nonvar(A), ( A = member(X, _) ; A = index(X, _) ), nonvar(X), ( X = id(T) -> atom(T), sub_atom(T, 0, _, _, '$tmp_') ; cpp_own_temp_place(X) ).
 %% ... whether the place is written through `(*this)', which clang++ calls `read-only variable is not assignable' in a const member function, where
 %% `v = 1' and `this->v = 1' are `cannot assign to non-static data member within const member function 'f'' (1.6.214)
 cpp_star_mark(A) :- ( cpp_star_written(A) -> nb_setval('$cpp_star_place', yes) ; nb_setval('$cpp_star_place', no) ).
@@ -4827,7 +4834,7 @@ cpp_rewritten_cmp(Op, A, [B], E) :- memberchk(Op, ['<', '>', '<=', '>=']), cpp_o
 cpp_rewritten_cmp(Op, A, [B], E) :- memberchk(Op, ['<', '>', '<=', '>=']), cpp_op_operand(B), cpp_cmp_mirror(Op, Op2),
     cpp_operator('<=>', B, [A], none, E0), E0 \== none, E0 = call(_, _), !,
     ( cpp_class_of_type_of(E0, _), cpp_operator(Op2, E0, [int(0)], none, E1), E1 \== none -> E = E1 ; E = bin(Op2, E0, int(0)) ).
-cpp_rewritten_cmp('!=', A, [B], not(E)) :- ( cpp_op_operand(A) ; cpp_op_operand(B) ), !, cpp_operator('==', A, [B], none, E), E \== none.   % a class on either side (0.115): `8 != b' is `!(b == 8)' reversed
+cpp_rewritten_cmp('!=', A, [B], not(E)) :- \+ ( nb_getval('$cpp_in_lib', no), \+ ccl_std_at_least(20) ), ( cpp_op_operand(A) ; cpp_op_operand(B) ), !, cpp_operator('==', A, [B], none, E), E \== none.   % a class on either side (0.115): `8 != b' is `!(b == 8)' reversed
 %% ... and the REVERSED `==' (C++20, [over.match.oper]/3.4.4; 0.115): `x == y' takes `operator==(y, x)' where no
 %% candidate takes the operands in order, and `x != y' is then `!(y == x)'. Asked once per comparison, never from
 %% inside its own reversal (`'$cpp_reversing'', the pairs being reversed), and only from C++20. Why: libc++ 18 writes `operator==(const _CharT *,

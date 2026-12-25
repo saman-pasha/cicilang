@@ -2835,6 +2835,7 @@ ccl_library_file(F) :- ccl_library_dirs(Ds), member(D, Ds), atom_concat(D, '/', 
 ccl_use_value(N, L, S, S) :- ccl_anon_line_note(N, L), ccl_il_use(N, L, S), ( S = [tok(p, '(', _)|_] -> true ; ( S = [tok(p, '{', _)|_] -> K = braced ; K = value ), cpp_nsh_value(K, N, [], L) -> true ; ccl_use_note(value, N, L) ).   % `(w1)()' is a call's, whose callee the call names (ccl_use_call/4; 1.6.101: a test of its own changed nothing)
 ccl_use_call(id(N), As, C, L) :- C = call(F, _), F == id(N), !, ( ccl_use_in_tmpl, \+ forall(member(A, As), ccl_use_lit_arg(A)) -> ( cpp_nsh(v, N, _) -> cpp_nsh_use_add(dep, N, L), nb_getval('$ccl_nsh_dep', Dn), nb_setval('$ccl_nsh_dep', [N|Dn]) ; ccl_use_note(dep, N, L) ) ; cpp_nsh_value(call, N, As, L) -> true ; ccl_use_note(call, N, L), ccl_call_seen(N, L), ccl_adl_note(N, L, As) ).   % a dependent call's name noted apart (1.6.71, ccl_uses_check/1), and what a call saw (1.6.72)
 ccl_use_call(scoped(Path, N), As, C, L) :- atom(N), is_list(Path), C = call(F, _), F == scoped(Path, N), !, ( ccl_use_in_tmpl, \+ forall(member(A, As), ccl_use_lit_arg(A)) -> true ; ccl_call_seen(N, L) ).   % `::f(x)' and `n::h(x)' saw the declarations before them too (1.6.172): a later overload was called
+ccl_use_call(tmpl(N, _), As, _, L) :- atom(N), !, ( cpp_nsh_tcall(N, As, L) -> true ; true ).   % a template's name with its arguments, `get<2>(t)' (1.6.218)
 ccl_use_call(id(N), As, _, L) :- atom(N), length(As, K), ccl_is_macro(N, K), \+ ccl_use_in_tmpl, !, ccl_use_near(N, K, L), ccl_use_note(macro, N, L).   % a macro's call, refused where the program's own text declares the name further on (1.6.9)
 ccl_use_call(_, _, _, _).
 ccl_use_note(call, N, L) :- ccl_weak_amb(N, L, _), !, ccl_weak_notes(call, N, L, Ns), ccl_here(F, _), ccl_refuse_noted(F, L, ['call to ''', N, ''' is ambiguous'], Ns).   % a weak alias's name that the file named before its pragma (1.6.98, ccl_weak_top/4)
@@ -6048,6 +6049,11 @@ ccl_q_put(Acc) :- ( nb_current('$ccl_tc_alias', [_|_]) -> b_setval('$ccl_q_acc',
 ccl_q_take(Acc) :- ( nb_current('$ccl_tc_alias', [_|_]), catch(b_getval('$ccl_q_acc', A), _, fail), A = [_|_] -> Acc = A, b_setval('$ccl_q_acc', []) ; Acc = [] ).
 ccl_targs_start(N, _) --> ccl_peek(p, '<'), { ccl_known_template(N) }, !.
 ccl_targs_start(_, type) --> ccl_targs_ahead.
+ccl_targs_start(N, expr) --> ccl_targs_adl(N).
+%% ... AND A NAME THAT NOTHING DECLARES IN A TEMPLATE, BEFORE `<...>(', NAMES A TEMPLATE THAT THE CALL'S ARGUMENTS FIND AT THE INSTANCE (1.6.218; C++20's [temp.names]/2, P0846): `return get<2>(q);' of a parameter q
+%% over a later namespace's was `use of undeclared identifier 'get''; clang++ takes it before C++20 with a warning
+ccl_targs_adl(N, S, S) :- S = [tok(p, '<', L)|T], ccl_lang(cpp), ccl_use_in_tmpl, ccl_skip_targs(T, 1, [tok(p, '(', _)|_]), ccl_prog_text, \+ ccl_use_known(N), \+ ccl_value_param(N), \+ ccl_declared(N, _),
+    ( ccl_std_at_least(20) -> true ; ccl_say_note(L, 'use of function template name with no prior declaration in function call with explicit template arguments is a C++20 extension', ' [-Wc++20-extensions]', []) ).
 ccl_targs_ahead(S, S) :- S = [tok(p, '<', _)|T], ccl_skip_targs(T, 1, R), ccl_targs_follow(R).
 ccl_skip_targs([tok(p, '<', _)|T], D, R) :- !, D1 is D + 1, ccl_skip_targs(T, D1, R).
 ccl_skip_targs([tok(p, '>', _)|T], 1, T) :- !.
