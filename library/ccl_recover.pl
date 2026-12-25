@@ -2447,12 +2447,12 @@ cpp_rc_tmpl_why(TPs, Ps, V, As, N, S, T) :- \+ cpp_rc_deduced(TPs, Ps, As, [], _
     ;   atom_concat('candidate function template not viable: ', T0, T) ).
 cpp_rc_pack_text(Es, T) :- findall(S, ( member(E, Es), ir_type_aka(E, S) ), Ss), atomic_list_concat(Ss, ', ', S0), atomic_list_concat(['<', S0, '>'], T).
 cpp_rc_all_bound([], _, _, []) :- !.
+cpp_rc_all_bound(TPs, Ps0, As0, B) :- findall(P-A, ( nth1(I, Ps0, P), nth1(I, As0, A), cpp_rc_names_param_any(P, TPs) ), PAs), findall(P, member(P-_, PAs), Ps), findall(A, member(_-A, PAs), As1), ( cpp_rc_pack_takes(Ps0, As0, K), K > 1 -> length(As2, K), append(_, As2, As0), As2 = [_|As3], append(As1, As3, As) ; As = As1 ), catch(cpp_deduce_args_checked(Ps, As, TPs, [], B0), _, fail),
+    findall(P-A, ( member(tparam(_, P, D), TPs), \+ memberchk(P-_, B0), nonvar(D), D \== none, catch(cpp_subst(D, B0, A), _, fail) ), B1), append(B0, B1, B), \+ ( member(tparam(_, P, _), TPs), \+ memberchk(P-_, B) ), !.   % ... a parameter that nothing deduces by its default (1.6.219)
 %% ... a last pack's parameters, one an argument (1.6.219): `v(i, 2)' over `Ts &...xs' was `requires single argument 'xs', but 2 arguments were provided'
 cpp_rc_pack_takes(Ps, As, K) :- append(Ps1, [param(pack(_), _)], Ps), length(Ps1, K1), length(As, N), N > K1, K is N - K1.
 cpp_rc_unpacked([param(pack(PT), PN)], K, B, Ps) :- !, numlist(1, K, Is), findall(P, ( member(I, Is), findall(X-A, ( member(X-A0, B), ( A0 = pack(L) -> nth1(I, L, A) ; A = A0 ) ), BI), cpp_subst(param(PT, PN), BI, P) ), Ps).
 cpp_rc_unpacked([P0|Ps0], K, B, [P|Ps]) :- cpp_subst(P0, B, P), cpp_rc_unpacked(Ps0, K, B, Ps).
-cpp_rc_all_bound(TPs, Ps0, As0, B) :- findall(P-A, ( nth1(I, Ps0, P), nth1(I, As0, A), cpp_rc_names_param_any(P, TPs) ), PAs), findall(P, member(P-_, PAs), Ps), findall(A, member(_-A, PAs), As1), ( cpp_rc_pack_takes(Ps0, As0, K), K > 1 -> length(As2, K), append(_, As2, As0), As2 = [_|As3], append(As1, As3, As) ; As = As1 ), catch(cpp_deduce_args_checked(Ps, As, TPs, [], B0), _, fail),
-    findall(P-A, ( member(tparam(_, P, D), TPs), \+ memberchk(P-_, B0), nonvar(D), D \== none, catch(cpp_subst(D, B0, A), _, fail) ), B1), append(B0, B1, B), \+ ( member(tparam(_, P, _), TPs), \+ memberchk(P-_, B) ), !.   % ... a parameter that nothing deduces by its default (1.6.219)
 %% what the arguments deduce, by the forms T, T &, const T & and a pointer to a deduced type: the first conflict, the first argument that
 %% is no pointer for one, the first parameter that none names; fails where another form is among them, or where all is deduced
 cpp_rc_deduced(TPs, [], [], B, none(P)) :- member(tparam(_, P, none), TPs), atom(P), \+ memberchk(P-_, B), !.
