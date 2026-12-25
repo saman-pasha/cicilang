@@ -75,7 +75,7 @@ pp_hash_strays(Ts, Ts).
 pp_hash_strays_([], []).
 pp_hash_strays_([T|Ts], [U|Us]) :- ( T = tok(p, P, L), memberchk(P, ['#', '##']) -> U = tok(other, 0'#, L) ; U = T ), pp_hash_strays_(Ts, Us).
 ccl_pp_run(Path, Top, Tokens, Files) :-
-    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_entered_own', []), ccl_log_open('$pp_skips'), nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), ( nb_current('$ccl_reading', [_|_]) -> true ; nb_setval('$pp_cut', none) ), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
+    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_entered_own', []), ccl_log_open('$pp_skips'), nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), ( nb_current('$ccl_reading', [_|_]) -> true ; nb_setval('$pp_cut', none), nb_setval('$pp_cut_past', []) ), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
     ( once(catch(pp_include_file(Path, Out, []), E, true)) -> true ; E = failed ),
     nb_setval('$ccl_hash', line), nb_setval('$pp_top', no),
@@ -1638,8 +1638,8 @@ pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top
 pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_define_warn(Rest, L), pp_redef_warn(Rest, L), pp_place_note(Rest, L), ( pp_do_define(Rest) -> true ; true ), pp_sguard_note(Rest), ( pp_mt_on -> pp_mt_define(Rest, L) ; true ), pp_ftm_note(Rest), pp_dd(define, Rest, L, Out0, Out1), pp_pass(Body, L, Ls, Out1, Out).
 pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top', yes) -> true ; nb_current('$pp_spelled_out', yes), pp_says(_) ), pp_name_fault(Rest, Ws), !, pp_dir_refuse(L, Ws), pp_pass(Body, L, Ls, Out0, Out).
 pp_directive_(undef, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), pp_undef_warn(N, L), pp_undefine(N), ( pp_mt_on -> pp_mt_note(undef(L, N)) ; true ), pp_ftm_note(Rest), pp_dd(undef, Rest, L, Out0, Out1), pp_pass(Body, L, Ls, Out1, Out).
-pp_directive_(include, Rest, Body, L, Ls, Ls1, Out0, Out) :- !, pp_dd(include, Rest, L, Out0, Out1), pp_do_include(Rest, plain, Body, L, Out1, Out), pp_after_cut(Ls, Ls1).
-pp_directive_(include_next, Rest, Body, L, Ls, Ls1, Out0, Out) :- !, pp_dd(include_next, Rest, L, Out0, Out1), pp_do_include(Rest, next, Body, L, Out1, Out), pp_after_cut(Ls, Ls1).
+pp_directive_(include, Rest, Body, L, Ls, Ls1, Out0, Out) :- !, pp_dd(include, Rest, L, Out0, Out1), pp_do_include(Rest, plain, Body, L, Out1, Out), pp_after_cut(L, Ls, Ls1).
+pp_directive_(include_next, Rest, Body, L, Ls, Ls1, Out0, Out) :- !, pp_dd(include_next, Rest, L, Out0, Out1), pp_do_include(Rest, next, Body, L, Out1, Out), pp_after_cut(L, Ls, Ls1).
 pp_directive_(import, Rest, Body, L, Ls, Ls, Out0, Out) :- !, pp_hash_import(Rest, Body, L, Out0, Out).   % #import: an #include of a file not entered yet, once (1.6.176)
 pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes), !, pp_cocolog_block(Ls, L, Ls1, Out0, Out).
 pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( pp_eval(Ts, L) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
@@ -1725,7 +1725,7 @@ pp_directive_(error, Rest, _, L, Ls, Ls1, Out, Out) :- nb_getval('$pp_top', yes)
 
 pp_directive_(warning, Rest, _, L, Ls, Ls, Out, Out) :- ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ), !, pp_current_file(F), pp_ws(Rest, R1), atom_codes(M, R1), nb_getval('$pp_warnings', Ws), nb_setval('$pp_warnings', [warning(F, L, M)|Ws]), pp_e_chain_note(F).   % ... and -E's run's (1.6.184)
 pp_directive_(embed, _, _, _, Ls, Ls, Out, Out) :- nb_current('$pp_own_text', yes), \+ pp_streaming, !.          % an own header's directives in the file's run make no text: its own read embeds
-pp_directive_(embed, Rest, Body, L, Ls, Ls1, Out0, Out) :- !, pp_do_embed(Rest, Body, L, Out0, Out), pp_after_cut(Ls, Ls1).
+pp_directive_(embed, Rest, Body, L, Ls, Ls1, Out0, Out) :- !, pp_do_embed(Rest, Body, L, Out0, Out), pp_after_cut(L, Ls, Ls1).
 pp_directive_(line, Rest, _, L, Ls, Ls, Out, Out) :- !, pp_do_line(Rest, L).
 pp_directive_(D, Rest, _, L, Ls, Ls, Out, Out) :- atom_codes(D, [C|Cs]), C >= 0'0, C =< 0'9, !, pp_do_line(mark, [C|Cs], Rest, L).   % GNU's linemarker, `# 12 "f.c" 1'
 pp_directive_(error, Rest, _, L, _, [], Out, Out) :- !, pp_current_file(F), atom_codes(M, Rest), nb_getval('$pp_errors', Es), nb_setval('$pp_errors', [error(F, L, M)|Es]).   % the file stops here
@@ -2966,14 +2966,14 @@ pp_embed_there(Spec, Ps, V) :- pp_current_file(From),
     (   ccl_resolve_include(embed(Spec), From, Path) -> pp_dep_note(Path), pp_find_note(embed(Spec), From, Path), pp_spliced_note(Path), read_file_to_codes(Path, Cs), pp_bytes(Cs, Bs0), pp_embed_part(Ps, Bs0, Bs), ( Bs == [] -> V = 2 ; V = 1 )
     ;   pp_find_note(embed(Spec), From, none), V = 0 ).   % a file of -M and its kin (1.6.183)
 %% THE PROGRAM ENDS AT A FATAL ERROR OF THE RUN (1.6.218; clang stops there and says no word more): at the #include of an own header or inside an
-%% item, and at an #embed, that finds no file the run ends -- each file's lines after the directive are dropped (pp_after_cut/2) --, the words
+%% item, and at an #embed, that finds no file the run ends -- each file's lines after the directive are dropped (pp_after_cut/3) --, the words
 %% of what stands before are said, and the error after them ('$pp_cut', the driver's dr_missing_include/2). -E's and a run that
 %% goes on from no error stop as they did
 pp_cut(From, L, M, Ns) :- ( nb_current('$pp_e_top', T), T \== none -> ( Ns == [] -> true ; nb_setval('$pp_inc_macro', im(From, L, Ns)) ), ( From == T -> E = pp_fatal(L, M) ; ( nb_current('$pp_e_fatal', none) -> pp_own_stop(From) ; true ), E = error(pp_fatal(M, here(From, L)), _) ), pp_e_stop(E)
-    ; pp_streaming, ccl_rc_on -> nb_setval('$pp_cut', c(From, L, M, Ns)), nb_setval('$pp_top_lost', yes)
+    ; pp_streaming, ccl_rc_on -> nb_setval('$pp_cut', c(From, L, M, Ns)), nb_setval('$pp_cut_past', []), nb_setval('$pp_top_lost', yes)
     ; nb_getval('$pp_top', yes) -> ( nb_current('$pp_own_text', yes) -> pp_own_stop(From) ; true ), throw(error(pp_fatal(M, here(From, L)), _)) ; true ).
 pp_is_cut :- nb_current('$pp_cut', c(_, _, _, _)), nb_getval('$pp_top', yes).
-pp_after_cut(Ls, Ls1) :- ( pp_is_cut -> Ls1 = [] ; Ls1 = Ls ).
+pp_after_cut(L, Ls, Ls1) :- ( pp_is_cut -> pp_skip_note(Ls, []), pp_current_file(F), ( nb_current('$pp_cut_past', Ps) -> true ; Ps = [] ), nb_setval('$pp_cut_past', [F-L|Ps]), Ls1 = [] ; Ls1 = Ls ).   % ... each file's words after its line too (dr_cut_words/0)
 pp_inc_name([34|R], local(N)) :- pp_upto(R, 34, Cs), atom_codes(N, Cs).
 pp_inc_name([0'<|R], system(N)) :- pp_upto(R, 0'>, Cs), atom_codes(N, Cs).
 pp_upto([End|_], End, []) :- !.

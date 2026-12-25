@@ -798,7 +798,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
     nb_setval('$ccl_top_missing', none), nb_setval('$ccl_macro_file', no),
     ccl_rc_begin, ( nb_current('$ccl_why', yes) -> nb_setval('$ccl_goon', no) ; nb_setval('$ccl_goon', yes) ),   % the read goes on after an error of the program's C file (1.6.196, ccl_rc_on/0)
     (   dr_catch(ccl_read_whole(F, AST), E1, (nb_setval('$dr_own_due', yes), dr_read_stopped(F, E1), fail))   % the read's notes about its error (1.6.185); a missing header before it (1.6.186)
-    ->  dr_remember_expansions(AST), dr_note_includes(F, AST), dr_own_text(F), ( dr_pp_now(AST, Options) -> dr_pp_upto(F, AST), ( dr_missing_first(F, AST, ML0), dr_words_due(AST, ML0, _) -> ( nb_current('$pp_warnings', PWs) -> exclude(dr_pp_past_stop, PWs, PWs1), nb_setval('$pp_warnings', PWs1) ; true ) ; dr_pp_warnings ) ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
+    ->  dr_remember_expansions(AST), dr_note_includes(F, AST), dr_own_text(F), dr_cut_words, ( dr_pp_now(AST, Options) -> dr_pp_upto(F, AST), ( dr_missing_first(F, AST, ML0), dr_words_due(AST, ML0, _) -> ( nb_current('$pp_warnings', PWs) -> exclude(dr_pp_past_stop, PWs, PWs1), nb_setval('$pp_warnings', PWs1) ; true ) ; dr_pp_warnings ) ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
         (   nb_setval('$ccl_goon', no), dr_missing_first(F, AST, ML), dr_words_before(F, AST, ML), dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
         ;   dr_own_header_stop(AST) -> Objs = Objs1        % a header of the program's own that no read takes whole stops it (1.6.36)
         ;   memberchk(ast, Options), \+ dr_read_faulty -> ccl_presumed_tree(F, AST, PAST0), ccl_plain_lines(PAST0, PAST), writeq(PAST), nl, Objs = Objs1   % at #line's lines, as the doors' tree (1.6.162); a file with errors has -fsyntax-only's words and no tree (1.6.214, dr_read_faulty/0)
@@ -849,7 +849,7 @@ dr_unread_notes(_, _).
 %% directive is one that the build meets, in no group that a conditional skips
 %% a read that stopped at the error E: what the preprocessor has to say, then the missing #include that comes before the stop, or the
 %% stop's words with the read's notes about them (written once, 1.6.196: the read's own throw, and a stop that the lowering waited for)
-dr_read_stopped(F, E) :- nb_setval('$ccl_goon', no), ( nb_current('$dr_own_due', yes) -> nb_setval('$dr_own_due', no), dr_pp_upto(F, none), dr_own_text(F) ; true ), dr_pp_warnings, dr_soft_say(F, none), nb_setval('$dr_later_said', no),
+dr_read_stopped(F, E) :- nb_setval('$ccl_goon', no), ( nb_current('$dr_own_due', yes) -> nb_setval('$dr_own_due', no), dr_pp_upto(F, none), dr_own_text(F), dr_cut_words ; true ), dr_pp_warnings, dr_soft_say(F, none), nb_setval('$dr_later_said', no),
     ( dr_read_missing(F) -> true ; dr_read_folds(F, E, before), dr_report(F, E), dr_read_folds(F, E, after), dr_stop_then_missing(E) ).
 dr_missing_first(_, _, 1000000000) :- nb_current('$pp_cut', c(_, _, _, _)), !.   % the run ended at a file that no directory holds: every word before it (1.6.218, pp_cut/4)
 dr_missing_first(_, unit(Is), L) :- nb_current('$pp_lib_missing', m(P, _, _)), !, ( catch(dr_top_include_line(P, L0), _, fail) -> true ; L0 = 0 ), ( member(I, Is), dr_missing_in(I, L1, missing(_)) -> L is min(L0, L1) ; L = L0 ).
@@ -3667,6 +3667,9 @@ dr_pp_error(W) :- W =.. [warning, _, _, _, error|_].
 %% each #include that the run ran, less the groups that the run skipped (pp_own_entry/1), its literals where the macros put them
 %% (dr_sp_xtoks/2) -- among the preprocessor's words, after `In file included from'. The words were the file's own alone, and a
 %% header's `"\q"', `'ab'', `1e-400' and `/* /*' said none
+%% ... the words of each file's lines past the one at which the program ended (1.6.218, pp_cut/4): its comments and literals are read with the file
+dr_cut_words :- nb_current('$pp_cut', c(_, _, _, _)), nb_current('$pp_cut_past', Ps), nb_current('$pp_warnings', Ws0), !, findall(W, ( member(W, Ws0), \+ ( arg(1, W, P), arg(2, W, L), integer(L), member(P-L1, Ps), L > L1 ) ), Ws), nb_setval('$pp_warnings', Ws).
+dr_cut_words.
 dr_own_text(F) :- ( catch(dr_own_text_(F), _, fail) -> true ; true ).
 dr_own_text_(F) :- nb_current('$pp_own_ents', Es0), Es0 \== [], nb_getval('$pp_hskipped', Hs), reverse(Es0, Es1), findall(e(P, K, Sk), ( member(o(E, P, _, _), Es1), findall(s(A, B), member(hs(E, A, B), Hs), Sk0), sort(Sk0, Sk), atom_concat('$pp_stoks:', E, K) ), Es), dr_own_again(Es1, [], Chs),
     dr_own_texts(Es, Chs, Os), ( Os \== [] -> true ; member(ch(_, [_|_]), Chs) -> true ), ( nb_current('$pp_warnings', Ws0) -> true ; Ws0 = [] ), reverse(Ws0, Ws1), dr_own_keys(Ws1, F, Es, Chs, [], K1), append(K1, Os, K2), keysort(K2, K3), findall(W, member(_-W, K3), Ws2), reverse(Ws2, Ws3), nb_setval('$pp_warnings', Ws3).
