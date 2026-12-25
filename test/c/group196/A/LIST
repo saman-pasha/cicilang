@@ -474,3 +474,5 @@ thiscap|w|thiscap2.cpp|
 litop|r|litop1.cpp|
 walkok|w|walkok4.cpp|-std=c++23
 thiscap|w|thiscap3.cpp|-std=c++20
+noretattr|w|noretattr1.c|-std=c23
+noretattr|w|noretattr1.c|

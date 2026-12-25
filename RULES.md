@@ -1963,6 +1963,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   operator(literal('_a')))`. Clang++'s words of a suffix after a space, `identifier '_a' preceded by whitespace in a literal
   operator declaration is deprecated` (`dr_literal_ops/3`, by the source's line, the tokens keeping no space), and of a
   cleanup attribute's function that is no plain name, `cleanup(S::bye)` (`dr_cleanup_args/2`), are said. `litop1.cpp`.
+- C'S `[[_Noreturn]]` AND `[[___Noreturn__]]` ARE DEPRECATED (1.6.218; C23 6.7.13.7/4; `dr_uattr_noret/2`): `the
+  '[[_Noreturn]]' attribute spelling is deprecated in C23; use '[[noreturn]]' instead`, at each, with the note of a macro
+  that writes it; the `_Noreturn` that <stdnoreturn.h>'s macro makes of `[[noreturn]]` is excused. `noretattr1.c`.
 - A NUMBER THAT IS NO CONSTANT HAS THE NOTE OF EACH MACRO THAT WRITES IT (1.6.218; `pp_num_writers/3`): `#define Q 0x1.g` and `int
   x = Q;` say `expanded from macro 'Q'` after the error, the outer macro first; a number that the macro is given has none.
   `numnote1.c`, `numnote1.h`.
@@ -16685,6 +16688,10 @@ is in `test/cpp/run/`.
 
 ## Lambdas
 
+A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixture named alone is in `test/cpp/run/`.
+
+### The closure class
+
 - C++20'S IMPLICIT CAPTURE OF `this` UNDER `[=]` IS DEPRECATED (1.6.218; [depr.capture.this], P0806R2;
   `cpp_implicit_this/4`): `[=] { return a; }` in a member function is clang++'s `implicit capture of 'this' with a capture
   default of '=' is deprecated [-Wdeprecated-this-capture]` at the first use of the object, with the note of the capture's
@@ -16692,11 +16699,6 @@ is in `test/cpp/run/`.
   evaluated, `[=, this]`, `[=, *this]` and `[&]` say none. It was built with no word. And before C++20 `[=, this]` is `explicit
   capture of 'this' with a capture default of '=' is a C++20 extension`, said where it is read (`ccl_caps_check/2`).
   `test/c/group196/A/thiscap1.cpp` to `thiscap3.cpp`.
-
-A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixture named alone is in `test/cpp/run/`.
-
-### The closure class
-
 - AN ARRAY CAPTURED BY COPY IS COPIED WHOLE (1.6.196; [expr.prim.lambda.capture]/10, /15; `cpp_capture_how/3`, `cpp_closure_value/5`,
   `cpp_closure_spread/3`, `cpp_closure_arrays/5`): the closure's member has the array's type and takes its elements in their order, a
   list of them where they are 64 or fewer or where their class constructs or destroys, else a copy of the array. `char b[4] = "abc"; auto f =

@@ -6555,7 +6555,10 @@ dr_uattr_warns(F, Sk, Ws) :- dr_tok_file(F, Ts), dr_uattr_any(Ts, F),
     ( dr_uattr_whole(F, Ts), catch(dr_xtok_file(F, Xs0, _), _, fail) -> Local = no ; Xs0 = Ts, Local = yes ), ( dr_uattr_apple(Xs0) -> dr_uattr_apple(Xs0, Xs) ; Xs = Xs0 ),
     ( nb_current('$dr_attrs', yes) -> true ; ensure_loaded(library(ccl_attrs)), nb_setval('$dr_attrs', yes) ),
     ( catch(dr_uattr_decls(Xs, Sk, Marks), _, fail) -> true ; Marks = [] ),
-    dr_uattr_twice(Marks, Local, Tw), dr_uattr_scan(Xs, Local, Marks, Tw, Ws0), Ws0 \== [], exclude(dr_in_skipped(Sk), Ws0, Ws1), dr_said_order(Ws1, 0, Ws).
+    dr_uattr_twice(Marks, Local, Tw), dr_uattr_scan(Xs, Local, Marks, Tw, Wsa), dr_uattr_noret(Xs, Wsb), dr_by_line(Wsa, Wsb, Ws0), Ws0 \== [], exclude(dr_in_skipped(Sk), Ws0, Ws1), dr_said_order(Ws1, 0, Ws).
+%% ... C23's `[[_Noreturn]]' and `[[___Noreturn__]]' (1.6.218; C23 6.7.13.7/4, clang's warn_deprecated_noreturn_spelling, on by default), which said nothing
+dr_uattr_noret(Xs, Ws) :- ( ccl_lang(c) -> findall(W, ( append(_, [tok(p, '[', _), tok(p, '[', _)|R], Xs), dr_uattr_close(R, 0, In, _), append(Pre, [tok(_, N, L)|_], In), memberchk(N, ['_Noreturn', '___Noreturn__']), \+ last(Pre, tok(p, '::', _)), \+ ( \+ integer(L), dr_line_notes(L, Ns), memberchk(n(_, _, noreturn), Ns) ),   % (<stdnoreturn.h>'s macro is excused)
+    dr_uattr_emit('the \'[[_Noreturn]]\' attribute spelling is deprecated in C23; use \'[[noreturn]]\' instead', ' [-Wdeprecated-attributes]', L, W) ), Ws) ; Ws = [] ).
 %% ... IN THE ORDER THAT CLANG SAYS THEM (1.6.196): a declaration of several lines has its parse's word of a later line before the
 %% declaration's of an earlier one, and the words of the file are merged by their lines: such a word stands at the line of the word
 %% before it, w(ord(Line, Word), Place, AtLine), and takes its own back when it is said (dr_said_lines/2)
