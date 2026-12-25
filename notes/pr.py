@@ -70,7 +70,7 @@ def words(o):
     for l in o.split('\n'):
         if not re.search(r'warning:|error:|note:', l): continue
         l = re.sub(r'^(.*?):(\d+):\d+: ((fatal )?error|warning|note): ', r'\1:\2: \3: ', l)
-        l = re.sub(r'^[^ ]*/([^/ ]*:\d+: )', r'\1', l); l = re.sub(r'^\./', '', l); r.append(l)
+        l = re.sub(r'^[^ ]*/([^/ ]*:\d+: )', r'\1', l); l = re.sub(r'^\./', '', l); l = re.sub(r'^cicilang(\+*): ', r'clang\1: ', l); r.append(l)
     return r
 def one(tree, f, o):
     d, b = os.path.split(os.path.abspath(f)); cpp = b.endswith(('.cpp', '.cc', '.cxx', '.cppm')); e = env(tree)

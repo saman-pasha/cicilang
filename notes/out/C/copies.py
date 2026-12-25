@@ -694,4 +694,7 @@ COPIES = [
  ('C803', 'library/ccl_syntax.pl', 'ccl_cond_last(B) --> ccl_cpp, !, ccl_assign_expr(B).', 'ccl_cond_last(B) --> ccl_cpp, { fail }, ccl_assign_expr(B).', ['condassign1.cpp'], "an assignment as a conditional's last operand in C++"),
  ('C804', 'library/ccl_cpp_expr.pl', '( \\+ cpp_scalar_member_type(MT) ; catch(ccl_resolve_type(MT, arr(_, _)), _, fail) ) ).', '\\+ cpp_scalar_member_type(MT) ).', ['tempelide1.cpp'], "an array's items by its elided braces in a braced temporary"),
  ('C805', 'library/ccl_check.pl', '( ck_borrowing_type(RT) -> \\+ ck_own_record(RT) ;', '( ck_borrowing_type(RT) -> true ;', ['recbyref1.cpp', 'tortcpp53.cpp'], 'a record copied out of a reference parameter'),
+ ('C806', 'library/ccl_cpp_expr.pl', "cpp_expr(Ctx, braced_temp(ccast(functional, base([], [typedef(K)]), X)), E) :- nb_getval('$cpp_in_lib', no),", 'cpp_expr(Ctx, braced_temp(ccast(functional, base([], [typedef(K)]), X)), E) :- fail,', ['blkalias1.cpp'], "a braced temporary of one item by a block's alias"),
+ ('C807', 'library/ccl_cpp_expr.pl', "cpp_expr(Ctx, ccast(functional, base([], [typedef(K)]), X), E) :- nb_getval('$cpp_in_lib', no), cpp_blktd_record(K), !,", 'cpp_expr(Ctx, ccast(functional, base([], [typedef(K)]), X), E) :- fail, cpp_blktd_record(K), !,', ['blkalias1.cpp'], '... in parentheses'),
+ ('C808', 'library/ccl_cpp_expr.pl', "cpp_enum_deref(A, E) :- nb_getval('$cpp_in_lib', no),", 'cpp_enum_deref(A, E) :- fail,', ['blkalias1.cpp', 'tortcpp55.cpp'], "an enumeration's own unary *"),
 ]

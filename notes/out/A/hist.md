@@ -196,3 +196,15 @@ undeclared parameter's error at the type's line, the word before the body's (`ir
 of this round were written by areas B, C, E and J at the same time -- `main`'s own rules, `__func__`'s word outside a function, an `auto` reference to a literal and
 a static reference that its class initializes --; the merge kept the trunk's, with what each lacked: two such names on one line and their value in
 `sizeof`, an old-style `main`'s one parameter, a deleted `main` (`fnname7`, `knr2`, `mainc`).
+
+**A source file's text.** The warnings that clang says by default and that no file of the library names were listed from its diagtool, and the lexer's
+among them asked: the fourth probe was a file of Windows. `#include <stdio.h>` with a `\r` at its end had `extra tokens`, a macro's body that a
+backslash and `\r\n` continue was a `lexical error`, a file with a byte order mark was refused at its first line, and the text after a null character
+was no part of the program, with no word: atoms end at one. Each was so in 1.6.195. The text is read by one predicate now (`pp_read_text/2`), by the run, the reader
+and the driver's walks alike. Beside it, the default words of a file's rare characters: Unicode's white space, the characters that look like a
+punctuator or like nothing, null characters, and bytes that are no UTF-8 in a literal, a character constant of which was refused (`pp_rare_char/3`,
+`pp_lit_words/2`; `crlf1` to `crlf3`, `nulch1`, `badenc1`, `badenc2`, `unichr1` to `unichr4`).
+
+**Conditions.** `#define HAVE_FOO defined(FOO)` with `#if HAVE_FOO`, a common form, was refused where FOO has a value, `defined(1)`, and before 1.6.196
+its group was left out with no word (`pp_toks/6`, `pp_def_warns/2`, `defmac1` to `defmac5`); a stray `#elif` left out the lines to an `#endif` and the
+errors among them (`pp_skip_group/3`, `strayelif1`, `badcond1`); and a form feed after a directive was a token (`pp_ws/2`, `formfeed1`).

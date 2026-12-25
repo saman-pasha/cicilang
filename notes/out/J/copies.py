@@ -85,7 +85,7 @@ COPIES = [
  ('J88', 'library/ccl_cpp.pl', 'cpp_params_fault(operator(Op), Ps, L, said(Ws), none) :- cpp_free_o', 'cpp_params_fault(operator(Op), Ps, L, said(Ws), none) :- fail, cpp_free_o', ['decls1.cpp', 'decls2.cpp'], "an operator of too many operands or of no class's"),
  ('J89', 'library/ccl_cpp.pl', 'cpp_params_fault(_, Ps, _, said(Ws), none) :- cpp_defaul', 'cpp_params_fault(_, Ps, _, said(Ws), none) :- fail, cpp_defaul', ['decls1.cpp', 'decls2.cpp'], 'a parameter with no default after one that has'),
  ('J90', 'library/ccl_cpp.pl', 'cpp_class_fault_(_, C, _, Ms, Lc, W, Nt) :- member(cto', 'cpp_class_fault_(_, C, _, Ms, Lc, W, Nt) :- fail, member(cto', ['decls1.cpp'], 'a member initialized twice'),
- ('J91', 'library/ccl_cpp.pl', 'cpp_overridden(B, M, SPs, _, L, B, R) :- catch(cpp_', 'cpp_overridden(B, M, SPs, _, L, B, R) :- fail, catch(cpp_', ['decls1.cpp'], "an override's result of another type"),
+ ('J91', 'library/ccl_cpp.pl', 'cpp_overridden(B, M, K, L, C, R) :- cpp_class(', 'cpp_overridden(B, M, K, L, C, R) :- fail, cpp_class(', ['decls1.cpp'], "an override's result of another type"),
  ('J92', 'library/ccl_cpp.pl', 'cpp_spec_matches([P|Ps], [Q|Qs], TP, B0) :- cpp_spec_t', 'cpp_spec_matches([P|Ps], [Q|Qs], TP, B0) :- fail, cpp_spec_t', ['tspec1.cpp'], 'a specialization that no function template matches'),
  ('J93', 'library/ccl_syntax.pl', 'ccl_ool_usings(I, P, F, Db) :- ( ( I = us', 'ccl_ool_usings(I, P, F, Db) :- fail, ( ( I = us', ['usings1.cpp'], 'a using-declaration of a name that its namespace has not'),
  ('J94', 'library/ccl_cpp_lambda.pl', 'cpp_capture_was_ref(N) :- nb_current', 'cpp_capture_was_ref(N) :- fail, nb_current', ['lamconst1.cpp'], 'a write of a variable captured by copy'),

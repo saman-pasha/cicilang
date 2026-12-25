@@ -1,0 +1,76 @@
+MISSED C C70 libwant1.c | a name that one library header defines and the next asks (test/reader.pl's k184d fails, `rkc.py k184d C70': no LIST line
+MISSED C C157 macnote1.c | the notes of a value in a macro's call
+MISSED C C156 macnote4.c,macnote2.c | a macro's call that is a declaration
+MISSED C C159 macnote2.c,macnote4.c | a value whose declaration stands in the same argument
+MISSED C C147 noerrno1.c | musl and Android set no errno
+MISSED C C198 cppdep8.cpp | a global's list
+MISSED C C240 clink1.cpp,clink4.cpp,clink7.cpp | an overload beside a function of C linkage
+MISSED C C248 enif3.cpp,enif2.cpp | a template of more conditions first
+MISSED C C254 enif3.cpp,enif11.cpp | the conditions in the order written
+MISSED C C239 clink3.cpp,clink5.cpp | the headers' C functions before the symbols
+MISSED C C268 strfold3.cpp | a string builtin over a literal in C++
+MISSED C C266 objsz1.c | a literal's array's size
+MISSED C C281 llfn5.c | the bytes before a patchable entry
+MISSED C C290 friends3.cpp,friends1.cpp | the library's C names for a friend alone
+MISSED C C299 friends6.cpp | the file's own function's type beside a friend
+MISSED C C300 friends6.cpp | another class's friend's type
+MISSED C C326 conststr1.cpp | a block's constexpr pointer
+MISSED C C323 conststr1.cpp,conststr2.cpp | a string's characters in a constant array
+MISSED C C325 conststr1.cpp,conststr2.cpp | a file's constexpr pointer
+MISSED C C328 conststr3.cpp | pointers compared in a constant
+MISSED C C329 conststr1.cpp | a place's read in an assertion
+MISSED C C327 conststr3.cpp,conststr2.cpp | a null constexpr pointer
+MISSED C C332 constaddr2.cpp | a namespace's array by its name
+MISSED C C331 constaddr1.cpp,constaddr2.cpp | a reference's referent and a thread's object
+MISSED C C358 fnconv6.cpp,fnobj5.cpp,incptr4.cpp,fnobj6.cpp | a type's aka closed in a note
+MISSED C C368 newnest1.cpp | new of a nested class in a member defined out of its class
+MISSED C C369 incptr4.cpp | `class K' declared alone, as `struct K' is
+MISSED C C367 incptr1.cpp,incptr2.cpp,incptr3.cpp,fnobj1.cpp,fnobj2.cpp,fnobj3.cpp | a candidate's note of a pointer to an incomplete type
+MISSED C C374 fnobj1.cpp,fnobj2.cpp,fnobj3.cpp,fnobj4.cpp,fnobj5.cpp,fnobj6.cpp,fnconv6.cpp | a candidate's note of a function type
+MISSED C C406 clsref2.cpp,clsref3.cpp | a class's temporary for a non-const reference
+MISSED C C407 clsref2.cpp | another class's object for one
+MISSED C C409 clsref4.cpp,clsref5.cpp | a constructor's misfit argument
+MISSED C C410 clsref7.cpp | ... the class's own object
+MISSED C C413 clsref1.cpp | ... a member named in its class
+MISSED C C412 clsref1.cpp,clsref2.cpp,clsref9.cpp | a reference's misfit in a candidate's note, by the overloads' test
+MISSED C C414 clsref4.cpp,clsref5.cpp | a new-expression's constructor's notes
+MISSED C C420 clsbool2.cpp | a class that converts to nothing as a condition
+MISSED C C418 clsbool1.cpp | a conversion function to a scalar as a truth value
+MISSED C C421 clsbool2.cpp | ... under `!'
+MISSED C C457 clsref9.cpp | a reference's misfit through a pointer to a function
+MISSED C C465 clsref9.cpp | the notes of an object's call
+MISSED C C466 clsref10.cpp | ... a member's note by its object's class
+MISSED C C467 clsarg1.cpp | ... another class's argument
+MISSED C C472 litref2.cpp | candidates that all misfit are no ambiguity
+MISSED C C469 litref2.cpp,litref4.cpp | a string literal for a reference to an array of another bound
+MISSED C C502 enumcall1.cpp,enumcall2.cpp | ... a class's
+MISSED C C513 complitval1.c | ... a literal's address is true
+MISSED C C541 aggbar1.cpp | braces for such a class at file scope
+MISSED C C537 layout2.cpp,aggbar1.cpp | ... no private base
+MISSED C C536 layout1.cpp,aggbar1.cpp | an aggregate has no private member
+MISSED C C543 aggbar2.cpp | ... a temporary
+MISSED C C542 aggbar1.cpp,aggbar2.cpp | ... in a block
+MISSED C C576 defdef1.cpp | the implicit default constructor beside inherited ones
+MISSED C C585 baseref2.cpp | the address of a cast's referent
+MISSED C C598 tmplref2.cpp | a candidate's parameter of a template's instance
+MISSED C C627 memenum1.cpp | an enumeration that a member's declaration defines
+MISSED C C631 nomember1.cpp | a member function that the class has not
+MISSED C C637 specmem2.cpp,specmem3.cpp | the walk's class of a specialization
+MISSED C C653 anonauto1.cpp,anonauto2.cpp | an object given another of its unnamed struct
+MISSED C C663 inhparam1.cpp,inhmulti2.cpp | `using B::B;' over a parameter
+MISSED C C674 gonenote3.cpp | why a copy is deleted
+MISSED C C675 gonenote3.cpp | why an assignment is deleted
+MISSED C C681 gonenote2.cpp | a const field of a class whose default constructor is deleted
+MISSED C C680 gonenote4.cpp,defhid1.cpp | a part whose default constructor is private
+MISSED C C677 ooldef2.cpp,ooldef4.cpp | ... a class template's
+MISSED C C676 ooldef1.cpp,ooldef2.cpp,ooldef3.cpp | a special member defaulted out of its class
+MISSED C C725 convexpl6.cpp,convexpl7.cpp | an index that is a class's value
+MISSED C C735 instbound1.cpp | an instance's late bound
+MISSED C C765 setrank1.cpp | an overload set's name ranked by the parameter
+MISSED C C766 evalbase1.cpp | a plain struct's base sub-object in an evaluation
+MISSED C C778 aggempty2.cpp | an empty base that constructs
+MISSED C C784 aggempty3.cpp | ... of an argument
+MISSED C C785 aggempty3.cpp | ... of a temporary's inner list
+BAD C C791 - | OLD stands 0 times
+BAD C C792 - | OLD stands 0 times
+BAD C C793 - | OLD stands 0 times

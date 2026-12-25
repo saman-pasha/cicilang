@@ -219,3 +219,7 @@ The area's 72 items were settled before this round (65 done, 4 stale, 3 that sta
   were refused, an init-capture with no `=` and a class's `static constexpr auto k = { 1, 2 };` (autolist1 to 7, lamcap1, 2).
 - THE MERGE OF AREA J'S CLASSES' RULES: its const against no const of an `override` is the signature's comparison; the words of an
   overrider's other result ask the slot and its qualifiers, and their note stands at the nearest base's declaration (ovrsig11).
+- A TABLE'S SEARCH BY A MOVING POINTER, `struct ent *find(int k) { struct ent *p; for (p = table; ...) ... return p; return NULL; }`, and C++'s
+  `return &e;` of a range-for over a static array were new memory to the safe part, and every caller `plain pointer not consumed`: a
+  local pointer whose every value is static storage is static storage (statptr1 to 3, statptr_bad1 to 6). Found by a net of ordinary
+  C++, an expression evaluator over a table of operators.

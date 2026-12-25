@@ -418,3 +418,8 @@ more than eight), and it needed one more rule, for the class value of a call tha
 
 The probe of a held call's value asked GNU's statement expressions beside it, and they had been half done in C++: `int i = ({ X(3).g(); });' over a class with a destructor was refused in every version, since the destruction of X(3) stood after the value; `X d = ({ b; });' copied b's bits and called no copy constructor; and
 `__typeof__(X(8).g())' was no type.
+
+
+Six ordinary programs over the merged tree, of expression templates, type lists, visitors, closures and names, gave four more. A nested class's function that calls a friend which its holder defines, a comparison written beside its class, was refused in every version, since the nested class's bodies were walked before the friends were
+registered. `enum class Unit : unsigned char { m = 1000 }' was taken with no word, as was every enumerator past its type in C, in C++ and in an instance. A lambda that defines an enumeration with its object had no result, and after one another lambda's enumerator of the same name had the first one's value, 40 for 7. The merge's list
+showed three faults of the trunk itself, each mended: a virtual function's address as a template's argument, a lambda's own enumerator taken for a name to capture, and `S{1, 2, 3}' over an array member refused as an excess.

@@ -1,0 +1,51 @@
+MISSED B B40 attrns1.cpp | the file's tokens kept in the preprocessor's mode for the words that read the reader's
+MISSED B B78 foldstatic1.c | a block's static array whose bound folds
+MISSED B B138 bforder1.c | the K-th designator of the member on the line
+MISSED B B140 implint4.c | an item of no word but its name
+MISSED B B174 discarded1.cpp | a value that a pointer's call gives destroyed
+MISSED B B176 discarded1.cpp | a value cast to void destroyed
+MISSED B B198 memcand1.cpp,memcand3.cpp | a member function's candidates
+MISSED B B200 memcand1.cpp | a literal for a member function's pointer
+MISSED B B203 tmplcand1.cpp,tmplcand2.cpp | two types deduced for one parameter
+MISSED B B207 memcand1.cpp | C++'s union by its name
+MISSED B B238 tmplstat1.cpp,statinit1.cpp | a const integral static of a floating constant
+MISSED B B275 condprec3.cpp | a conditional whose arms build the object
+MISSED B B375 unusedcast1.cpp | a value-initialized temporary thrown away
+MISSED B B352 deptype3.cpp | an inner declaration that hides a block's using
+BAD B B506 - | OLD stands 0 times
+MISSED B B519 rrefcall1.cpp | an object's call takes an lvalue for an rvalue reference
+MISSED B B564 bitneg1.c | a negative width is laid
+BAD B B595 - | OLD stands 0 times
+BAD B B596 - | OLD stands 0 times
+BAD B B597 - | OLD stands 0 times
+BAD B B598 - | OLD stands 0 times
+BAD B B599 - | OLD stands 0 times
+BAD B B600 - | OLD stands 0 times
+BAD B B601 - | OLD stands 0 times
+BAD B B602 - | OLD stands 0 times
+BAD B B603 - | OLD stands 0 times
+BAD B B604 - | OLD stands 0 times
+BAD B B605 - | OLD stands 0 times
+BAD B B606 - | OLD stands 0 times
+BAD B B607 - | OLD stands 0 times
+BAD B B608 - | OLD stands 0 times
+BAD B B609 - | OLD stands 0 times
+BAD B B610 - | OLD stands 0 times
+BAD B B612 - | OLD stands 0 times
+BAD B B613 - | OLD stands 0 times
+BAD B B614 - | OLD stands 0 times
+BAD B B616 - | OLD stands 0 times
+BAD B B617 - | OLD stands 0 times
+BAD B B618 - | OLD stands 0 times
+BAD B B619 - | OLD stands 0 times
+BAD B B620 - | OLD stands 0 times
+BAD B B621 - | OLD stands 0 times
+BAD B B622 - | OLD stands 0 times
+BAD B B623 - | OLD stands 0 times
+BAD B B624 - | OLD stands 0 times
+BAD B B625 - | OLD stands 0 times
+BAD B B626 - | OLD stands 0 times
+BAD B B627 - | OLD stands 0 times
+BAD B B628 - | OLD stands 0 times
+BAD B B629 - | OLD stands 0 times
+MISSED B B380 errfirst2.cpp | an error of the desugaring's before any line

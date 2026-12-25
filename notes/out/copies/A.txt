@@ -1,0 +1,64 @@
+BAD A A19 - | OLD stands 0 times
+BAD A A22 - | OLD stands 0 times
+BAD A A31 - | OLD stands 0 times
+MISSED A A37 hu3.c | an unused form that is not lowered yet refuses no program (test/reader.pl's k184b fails: the doors)
+MISSED A A46 bc3.c | a bool's address constant
+MISSED A A52 lib1.c | a cap that a library header leaves (test/reader.pl's k184c fails, `rkc.py k184c A52': no LIST line is over a library pat
+MISSED A A53 lib1.c | a guarded header leaves its cap once (test/reader.pl's k184c fails, `rkc.py k184c A53': no LIST line is over a library p
+MISSED A A54 lib1.c | a guarded header gives its macros once (test/reader.pl's k184c fails, `rkc.py k184c A54': no LIST line is over a library
+BAD A A80 - | OLD stands 0 times
+MISSED A A95 lib1.c | the note of the table that gives the value (test/reader.pl's k184c fails, `rkc.py k184c A95': no LIST line is over a lib
+BAD A A113 - | OLD stands 0 times
+MISSED A A200 sc1.c | ... its second word after the `;''s
+BAD A A247 - | OLD stands 0 times
+BAD A A248 - | OLD stands 0 times
+BAD A A249 - | OLD stands 0 times
+BAD A A251 - | OLD stands 0 times
+BAD A A252 - | OLD stands 0 times
+BAD A A253 - | OLD stands 0 times
+BAD A A254 - | OLD stands 0 times
+BAD A A255 - | OLD stands 0 times
+BAD A A256 - | OLD stands 0 times
+BAD A A257 - | OLD stands 0 times
+BAD A A258 - | OLD stands 0 times
+BAD A A259 - | OLD stands 0 times
+BAD A A260 - | OLD stands 0 times
+BAD A A262 - | OLD stands 0 times
+BAD A A263 - | OLD stands 0 times
+BAD A A264 - | OLD stands 0 times
+BAD A A265 - | OLD stands 0 times
+BAD A A266 - | OLD stands 0 times
+BAD A A267 - | OLD stands 0 times
+BAD A A268 - | OLD stands 0 times
+BAD A A269 - | OLD stands 0 times
+BAD A A270 - | OLD stands 0 times
+BAD A A271 - | OLD stands 0 times
+BAD A A272 - | OLD stands 0 times
+BAD A A273 - | OLD stands 0 times
+BAD A A274 - | OLD stands 0 times
+BAD A A276 - | OLD stands 0 times
+BAD A A277 - | OLD stands 0 times
+BAD A A278 - | OLD stands 0 times
+BAD A A279 - | OLD stands 0 times
+BAD A A280 - | OLD stands 0 times
+BAD A A281 - | OLD stands 0 times
+BAD A A282 - | OLD stands 0 times
+BAD A A283 - | OLD stands 0 times
+BAD A A284 - | OLD stands 0 times
+BAD A A285 - | OLD stands 0 times
+BAD A A286 - | OLD stands 0 times
+BAD A A287 - | OLD stands 0 times
+BAD A A288 - | OLD stands 0 times
+BAD A A289 - | OLD stands 0 times
+BAD A A290 - | OLD stands 0 times
+BAD A A291 - | OLD stands 0 times
+BAD A A292 - | OLD stands 0 times
+BAD A A293 - | OLD stands 0 times
+BAD A A294 - | OLD stands 0 times
+BAD A A295 - | OLD stands 0 times
+BAD A A296 - | OLD stands 0 times
+BAD A A297 - | OLD stands 0 times
+BAD A A298 - | OLD stands 0 times
+BAD A A299 - | OLD stands 0 times
+BAD A A300 - | OLD stands 0 times
+BAD A A301 - | OLD stands 0 times

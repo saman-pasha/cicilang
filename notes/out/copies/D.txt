@@ -1,0 +1,72 @@
+MISSED D D36 stnon1.c,stnon2.c | static after a declaration that is not
+MISSED D D80 pragmaop1.c | -E's pragma in the middle of a line (caught by the driver gate, its check of test/c/pragmalines.c, the pragma lines of -
+BAD D D114 - | OLD stands 0 times
+BAD D D119 - | OLD stands 0 times
+BAD D D141 - | OLD stands 0 times
+MISSED D D188 jumpend1.c | clang skips to the next semicolon after a jump
+MISSED D D298 redecl4.cpp | a typedef given again with its type
+MISSED D D401 latebound1.cpp | a member's bound that waits is kept as it is written
+MISSED D D402 latebound1.cpp,latebound5.cpp | the classes that wait are asked before each item
+MISSED D D403 latebound3.cpp,latebound6.cpp | a nested class's struct that was put out
+MISSED D D404 latebound3.cpp | an unnamed record's members among the unfolded
+MISSED D D410 classconst1.cpp,classconst3.cpp | an assertion over a class's object
+MISSED D D411 tdnested3.cpp | a class that the class's typedef defines is complete
+BAD D D447 - | OLD stands 0 times
+MISSED D D459 strayitem9.c | a bound that nothing closes, with such a token
+MISSED D D476 anonredecl1.c | the note of a member that an anonymous record redeclares
+MISSED D D508 stopret1.cpp | a stop of 1.6.214: dr_syn_walk([tok(p, C, L)|_], _, St, [tok(kw, return, _)|_],
+MISSED D D535 stopfile1.c,stopblock1.c,stopblock2.c,stopblock3.c,stopblock4.c,stopmember1.c,stopenum1.c,stopconv1.c,typokw1.c,valuename1.c,stopblock5.c,stopvalue1.c | a stop of 1.6.214: ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected ';' in 
+MISSED D D536 stopfile1.c,stopblock1.c,stopblock2.c,stopblock3.c,stopblock4.c,stopmember1.c,stopenum1.c,stopconv1.c,typokw1.c,valuename1.c,stopblock5.c,stopvalue1.c | a stop of 1.6.214: ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected 
+MISSED D D544 stopfile1.c,stopblock1.c,stopblock2.c,stopblock3.c,stopblock4.c,stopmember1.c,stopenum1.c,stopconv1.c,typokw1.c,valuename1.c,stopblock5.c,stopvalue1.c | a stop of 1.6.214: ccl_rc_at(M, [tok(id, _, _)|R], Pre, Ts) :- atom(M), sub_ato
+MISSED D D546 stopfile1.c,stopblock1.c,stopblock2.c,stopblock3.c,stopblock4.c,stopmember1.c,stopenum1.c,stopconv1.c,typokw1.c,valuename1.c,stopblock5.c,stopvalue1.c | a stop of 1.6.214: ccl_rc_at(M, [tok(p, '[', _), tok(p, ']', _)|R], Pre, Ts) :-
+BAD D D563 - | OLD stands 0 times
+BAD D D564 - | OLD stands 0 times
+BAD D D565 - | OLD stands 0 times
+BAD D D566 - | OLD stands 0 times
+MISSED D D561 unchosen1.c | the controlling expression's side effect after the associations
+MISSED D D556 stopfile1.c,stopblock1.c,stopblock2.c,stopblock3.c,stopblock4.c,stopmember1.c,stopenum1.c,stopconv1.c,typokw1.c,valuename1.c,stopblock5.c,stopvalue1.c | a stop of 1.6.214: ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected ')'', +
+MISSED D D582 stopblock2.c,groupcast1.c | a type in the parentheses before a brace
+MISSED D D597 stopret1.cpp | a stray `]' after a return's value in C++
+BAD D D716 - | OLD stands 2 times
+MISSED D D736 stopcppexpr2.cpp | C++'s call before a `{'
+MISSED D D796 tagless1.c | ... and no typedef's of the name
+MISSED D D795 walkdefer1.c | ... no cast's
+BAD D D811 - | OLD stands 2 times
+MISSED D D807 classconst3.cpp | an instance's bounds over a braced constant of its own
+BAD D D825 - | OLD stands 0 times
+BAD D D830 - | OLD stands 0 times
+BAD D D838 - | OLD stands 0 times
+BAD D D5 - | OLD stands 0 times
+BAD D D121 - | OLD stands 0 times
+MISSED D D151 constnote1.cpp,constnote2.cpp,constnote3.cpp,constnote4.cpp | a call in a constant
+MISSED D D160 typename1.c,typename2.c,typename3.c,typename4.c,typename5.c,typename6.c,typename7.c,typename8.c | a type's second mention has no aka
+BAD D D196 - | OLD stands 0 times
+MISSED D D190 cstop1.c,cstop2.c,cstop3.c,cstop4.c,cstop5.cpp | the read goes on after two values of a list
+MISSED D D230 ooltypes2.cpp | an explicit specialization's arguments are none of its head's
+MISSED D D234 constevalub2.cpp | ... a step's
+BAD D D237 - | OLD stands 0 times
+BAD D D238 - | OLD stands 0 times
+MISSED D D235 constevalub2.cpp | a call that began after the step has no note
+MISSED D D233 constevalub1.cpp,constevalub2.cpp | an undefined step of a constexpr evaluation
+MISSED D D301 redecl5.cpp | C++'s array object of no bound
+MISSED D D302 redecl5.cpp | C++'s enumeration that nothing declares
+MISSED D D303 redecl5.cpp | C99's words in a parameter's bracket in C++
+MISSED D D304 redecl5.cpp | C++'s field of its own class
+MISSED D D305 redecl5.cpp | C++'s flexible array member
+MISSED D D307 ovlrank1.cpp | an array's pointer is an exact match
+MISSED D D308 ovlrank1.cpp | a member that takes the arguments exactly
+BAD D D196 - | OLD stands 0 times
+MISSED D D190 cstop1.c,cstop2.c,cstop3.c,cstop4.c,cstop5.cpp | the read goes on after two values of a list
+MISSED D D230 ooltypes2.cpp | an explicit specialization's arguments are none of its head's
+MISSED D D234 constevalub2.cpp | ... a step's
+BAD D D237 - | OLD stands 0 times
+BAD D D238 - | OLD stands 0 times
+MISSED D D235 constevalub2.cpp | a call that began after the step has no note
+MISSED D D233 constevalub1.cpp,constevalub2.cpp | an undefined step of a constexpr evaluation
+MISSED D D301 redecl5.cpp | C++'s array object of no bound
+MISSED D D302 redecl5.cpp | C++'s enumeration that nothing declares
+MISSED D D303 redecl5.cpp | C99's words in a parameter's bracket in C++
+MISSED D D304 redecl5.cpp | C++'s field of its own class
+MISSED D D305 redecl5.cpp | C++'s flexible array member
+MISSED D D307 ovlrank1.cpp | an array's pointer is an exact match
+MISSED D D308 ovlrank1.cpp | a member that takes the arguments exactly
