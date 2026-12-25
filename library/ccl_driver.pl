@@ -4752,6 +4752,7 @@ dr_token_warns(As, Bs, Ws) :- append(As, Bs, Cs), findall(L-W, ( member(W, Cs), 
 dr_merge_by_line([], Ws, Ws) :- !.
 dr_merge_by_line(Gs, [], Gs) :- !.
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_fold_word(W), !, dr_merge_by_line(Gs, Ws, Out).   % one that is put in its place after this (1.6.214, dr_fold_place/3): the words of the tokens stood before a parameter list's tag's, and so before an earlier function's
+dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- G = w(GX, _, LG), dr_conv_kind(GX), dr_narrow_errs([W|Ws], LG, 0, NE), NE > 0, findall(x, ( member(w(X, _, L), [G|Gs]), L == LG, dr_conv_kind(X) ), Xs), length(Xs, NG), NE >= NG, !, ( dr_narrow_errs([W], LG, 0, 1) -> Out = [G|Out1], dr_merge_by_line(Gs, Ws, Out1) ; dr_merge_by_line([G|Gs], Ws, Out) ).   % a narrowed member's conversion after its own error (1.6.219): `int m{2.5};' of a class said it before the class's first error
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- W = w(err(error(not_lowered(X), _), _), P, _), P == none, G = w(say(_, Fg, _), _, LG), memberchk(Fg, [' [-Wc++20-extensions]', ' [-Wc++23-extensions]']), catch('$cpp_cxfn_ord'(X0, Ls), _, fail), X0 =@= X, memberchk(LG, Ls), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a constexpr function's extensions before its error (1.6.214, cpp_cxfn_warn/4)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- arg(3, G, LG0), ( integer(LG0) -> LG = LG0 ; catch(dr_line_file(LG0, LG), _, LG = LG0) ), integer(LG), W = w(_, P, LW), P == none, integer(LW), LW > LG, !, dr_merge_by_line(Gs, [W|Ws], Out).
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, G = w(tokw(M, _), _, LG), LG == L, catch(ir_rc_before_tok(E, M, L), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error whose name stands before the word's on their line (1.6.196)
@@ -4762,6 +4763,9 @@ dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(say(_, Fg, _), _, LG), Fg == 
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- G = w(GX, _, LG), W = w(WX, P, LW), P == none, LW == LG, catch(dr_conv_before(WX, GX, LG), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an object's before a class on its line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = lit_conv(_, _, _, _) ; GW = int_fp_conv(_, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = self_cmp(_) ; GW = ord(_, _) ; GW = noplace(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
+dr_conv_kind(X) :- compound(X), functor(X, F, _), memberchk(F, [lit_conv, const_conv]).
+dr_narrow_errs([], _, N, N).
+dr_narrow_errs([W|Ws], L, N0, N) :- ( W = w(err(error(not_lowered(X), _), _), P, L0), P == none, L0 == L, cpp_rc_narrow_word(X) -> N1 is N0 + 1 ; N1 = N0 ), dr_narrow_errs(Ws, L, N1, N).
 %% ... a line of a class at the top, whose words its members' order gives (dr_co_order/3): the classes' lines are found once a file
 dr_class_at(L) :- nb_current('$dr_tok_file', F-Ts), ( nb_current('$dr_cls_spans', F0-Ss), F0 == F -> true ; dr_cls_spans(Ts, no, Ss), nb_setval('$dr_cls_spans', F-Ss) ), member(A-B, Ss), A =< L, L =< B, !.
 dr_cls_spans([], _, []).

@@ -944,7 +944,7 @@ cpp_dflt_plain(X) :- X == nullptr, !.
 cpp_dflt_plain(X) :- compound(X), ( functor(X, F, 1), memberchk(F, [int, uint, long, ulong, float, chr, bool, str]) -> true ; X = bin(_, A, B) -> cpp_dflt_plain(A), cpp_dflt_plain(B) ; X = cond(A, B, C) -> cpp_dflt_plain(A), cpp_dflt_plain(B), cpp_dflt_plain(C) ; X =.. [F, A], memberchk(F, [neg, pos, not, bitnot]), cpp_dflt_plain(A) ).
 cpp_dflt_mend(I, I1) :- ( I = declare(L, B), I1 = declare(L, B1) ; I = declaration(L, Sto, B, Vs), I1 = declaration(L, Sto, B1, Vs) ), B = base(Q, [class(K, N, Bs, Ms)]), is_list(Ms),
     findall(T-X, ( cpp_dflt_member(Ms, _, T, X), cpp_dflt_typed(Ms, T, T1), cpp_dflt_gone(T1, X) ), Fs), Fs \== [], !, B1 = base(Q, [class(K, N, Bs, Ms1)]), cpp_dflt_drop(Ms, Ms, Fs, Ms1),
-    ( catch(cpp_class_item_name(N, C), _, fail), retract('$cpp_cls'(C, cls(P1, Data, P3, P4, Ds, P6))) -> findall(DN-DX, ( member(DN-DX, Ds), \+ ( member(member(_, DN, _), Data), member(_-DX1, Fs), DX1 == DX ) ), Ds1), cpp_class_put(C, cls(P1, Data, P3, P4, Ds1, P6)) ; true ).
+    ( catch(cpp_class_item_name(N, C), _, fail), retract('$cpp_cls'(C, cls(P1, Data, P3, P4, Ds, P6))) -> findall(DN-DY, ( member(DN-DX, Ds), ( member(member(_, DN, _), Data), member(_-DX1, Fs), DX1 == DX -> DY = '$dflt_none' ; DY = DX ) ), Ds1), cpp_class_put(C, cls(P1, Data, P3, P4, Ds1, P6)) ; true ).
 cpp_dflt_mend(I, I).
 cpp_dflt_gone(T, X) :- ( cpp_dflt_fault(T, X, _) -> true ; catch('$cpp_dflt_bad'(X1), _, fail), X1 == X ), !.
 %% ... a scalar's braced value that narrows is its value with no braces from there on (1.6.214): the error is said once, at the member, and each constructor's conversion has its warning
@@ -954,7 +954,9 @@ cpp_dflt_unbrace(I, I1) :- ( I = declare(L, B), I1 = declare(L, B1) ; I = declar
     ( catch(cpp_class_item_name(N, C), _, fail), retract('$cpp_cls'(C, cls(P1, Data, P3, P4, Ds, P6))) -> findall(D, ( member(D0, Ds), ( D0 = M2-_, member(M2-V2, Fs) -> D = M2-V2 ; D = D0 ) ), Ds1), cpp_class_put(C, cls(P1, Data, P3, P4, Ds1, P6)) ; true ).
 cpp_dflt_unbrace(I, I).
 cpp_dflt_drop([], _, _, []).
-cpp_dflt_drop([default_init(N, X)|Ms], All, Fs, Ns) :- memberchk(member(T, N, _), All), member(T1-X1, Fs), T1 == T, X1 == X, !, cpp_dflt_drop(Ms, All, Fs, Ns).
+%% ... and has it for what asks whether the member has an initializer (1.6.219): `W() : a(1) {}' of `X x = X();', whose default constructor is deleted, and an object of the class were each a second error, `default constructed field 'x' declared here'. No
+%% constructor and no list makes the member (cpp_member_inits/6, cpp_agg_no_item/7)
+cpp_dflt_drop([default_init(N, X)|Ms], All, Fs, Ns) :- memberchk(member(T, N, _), All), member(T1-X1, Fs), T1 == T, X1 == X, !, ( cpp_static_type(T, _) -> Ns = Ns1 ; Ns = [default_init(N, '$dflt_none')|Ns1] ), cpp_dflt_drop(Ms, All, Fs, Ns1).
 cpp_dflt_drop([M|Ms], All, Fs, [M1|Ns]) :- ( M = ctor(L, E, Ps, Ins, S), is_list(Ins) -> findall(In, ( member(In, Ins), \+ ( In = init(N, As), is_list(As), memberchk(member(T, N, _), All), findall(item([], A), ( member(A0, As), ( A0 = '$braced'(A) -> true ; A = A0 ) ), Is), member(T1-X1, Fs), T1 == T, X1 == ctor_list(Is) ) ), Ins1), M1 = ctor(L, E, Ps, Ins1, S) ; M1 = M ), cpp_dflt_drop(Ms, All, Fs, Ns).
 %% ... each item its element's whole: a list, or a scalar's value
 cpp_dflt_whole(E, Is) :- \+ ( member(item(_, V), Is), V \= init(_), \+ ( catch(ccl_resolve_type(E, R), _, fail), ( R = ptr(_, _) -> true ; ccl_is_arith(R) ) ) ).

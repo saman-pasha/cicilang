@@ -1997,6 +1997,7 @@ cpp_ref_new_temp(bool(_)) :- !.
 cpp_ref_new_temp(ccast(functional, T, _)) :- catch(ccl_resolve_type(T, base(_, S)), _, fail), is_list(S), \+ ( member(E, S), compound(E) ), !.
 cpp_member_inits([], _, _, _, Body, Body).
 cpp_member_inits([member(_, '$vptr', _)|Ds], Inits, Defaults, L, Pre, Body) :- !, cpp_member_inits(Ds, Inits, Defaults, L, Pre, Body).
+cpp_member_inits([member(_, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- Defaults \== [], memberchk(N-D, Defaults), D == '$dflt_none', \+ memberchk(init(N, _), Inits), !, cpp_member_inits(Ds, Inits, Defaults, L, Pre, Body).   % its initializer was an error (cpp_dflt_drop/4)
 %% AN ANONYMOUS UNION'S MEMBER INITIALIZED BY NAME: optional's storage writes `union { char __null_state_; value_type
 %% __val_; }; ... : __val_(std::forward<_Args>(__args)...), __engaged_(true)', and `__val_' named no member of the
 %% class itself, so the initializer was dropped and the value read back was garbage. The place is reached through
