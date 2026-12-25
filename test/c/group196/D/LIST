@@ -814,3 +814,7 @@ fspec|r|fspec1.cpp|
 fspec|r|fspec2.cpp|
 cfnasm|w|cfnasm1.cpp|
 staticauto|w|staticauto1.cpp|
+packargs|w|packargs1.cpp|
+nsarrb|r|nsarrb1.cpp|
+nsarrb|w|nsarrb2.cpp|
+ttargs|w|ttargs1.cpp|
