@@ -877,6 +877,8 @@ cpp_match_packed(How, X, As, TPs, B0, B) :- findall(P, ( member(tparam(K, P, _),
 cpp_match_packed_([], _, _, _, _, B, B, []).
 cpp_match_packed_([A|As], How, X, Ps, TPs, B0, B, [R|Rs]) :- ( How == targs -> cpp_match_targs([X], [A], TPs, B0, B1) ; cpp_match_deducible([X], [A], TPs, B0, B1, []) ), findall(E, ( member(P, Ps), memberchk(P-E, B1) ), R), length(Ps, N), length(R, N),
     findall(Z, ( member(Z, B1), \+ ( Z = P-_, memberchk(P, Ps) ) ), B2), cpp_match_packed_(As, How, X, Ps, TPs, B2, B, Rs).
+cpp_drop_as([_|Xs], [_|As], Bs) :- !, cpp_drop_as(Xs, As, Bs).   % the elements that are given stand
+cpp_drop_as(_, As, As).
 %% A TEMPLATE ARGUMENT THAT NAMES NO PARAMETER OF THE TEMPLATE IS MATCHED EXACTLY ([temp.deduct.type]/1 and /8; 0.221): the `char' of
 %% `basic_ostream<char, _Traits> &' against a `basic_ostream<wchar_t, char_traits<wchar_t>>' fails the deduction. The match took any
 %% type there, so libc++ 18's deleted `operator<<(basic_ostream<char, _Traits> &, const wchar_t *)' deduced `_Traits :=
