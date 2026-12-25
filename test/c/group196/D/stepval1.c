@@ -15,13 +15,13 @@ static int st(void) { static struct S t; t.p = gp--; return *t.p; }
 static int join(int **a) { int *q; if (a) q = *a++; else q = gp++; return *q; }
 static int held(void) { int *const *z; int *q = gp++; z = &q; return **z; }
 static int kept(struct S *t) { static int *k; k = gp--; int *q = 0; q = t->p++; return *k * 10 + (q ? *q : 0); }
-static struct S gs, *gsp = &gs;
+static int more[3] = {7, 8, 9}; static struct S gs = {more}, *gsp = &gs;
 static int loaded(void) { int *q = gsp->p++; return *q; }
 int main(void) {
   int a[5] = {1, 2, 3, 4, 5}, *w = a; struct S s = {a, "xy"}; char line[] = "one two three", *l = line;
   printf("%d %d %d %d %d\n", post(a), plus(a), pre(a), deep(&w), member(&s));
   printf("%d %d %d\n", *leaves(a + 1), *global(), *gp);
-  int *aa[1] = {a}; printf("%d %d %d %d ", st(), join(aa), join(0), held()); printf("%d ", kept(&s)); gs.p = a; printf("%d %d\n", loaded(), loaded());
+  int *aa[1] = {a}; printf("%d %d %d %d ", st(), join(aa), join(0), held()); printf("%d ", kept(&s)); printf("%d %d\n", loaded(), loaded());
   while (*l) printf("%s|", next(&l));
   const char *u = "abc", *v = u++; char c = *v++; printf("%c%c%c\n", c, *u, *v);
   return 0;
