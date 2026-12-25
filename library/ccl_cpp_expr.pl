@@ -705,6 +705,18 @@ cpp_no_place(cond(_, B, C)) :- ( cpp_no_place(B) ; cpp_no_place(C) ), !.
 %% ... whether an object is a class's value, and a member of one, no reference
 cpp_value_object(X) :- ( X = call(id(F), _) -> atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), \+ R = ref(_, _) ; X = compound_lit(_, _) -> true ; X = ccast(_, T, _) -> \+ T = ref(_, _), \+ T = ptr(_, _) ; X = cast(T, _) -> \+ T = ref(_, _), \+ T = ptr(_, _)
     ; X = id(T) -> atom(T), sub_atom(T, 0, _, _, '$tmp_') ; X = stmt_expr(block(Ss)) -> append(_, [expr(_, E)], Ss), E = id(T), cpp_value_object(E) ; X = member(Y, F), atom(F), cpp_value_member(Y, F) ), !.
+%% A CONST PLACE THAT A CALL GIVES (1.6.28; [expr.ass]/1): `c[0] = 7' over a `span<const int>' and `v.at(0) = 7' over a
+%% const reference's result are clang++'s `cannot assign to return value because function 'operator[]' returns a const
+%% value', the function by its name as the program wrote the call, where they were C's `read-only variable is not
+%% assignable'. In a library's body too, and over a call alone: a dereferenced call, `*g() = 3' of `const int *g()', is C's
+%% `read-only variable is not assignable', as clang++'s (1.6.32: the tests of both held nothing, 1.6.28's broken copies)
+cpp_value_object(call(F, As)) :- !, \+ cpp_arg_lvalue(call(F, As)).
+cpp_value_object(compound_lit(_, _)) :- !.
+cpp_value_object(id(T)) :- !, atom(T), sub_atom(T, 0, _, _, '$tmp').   % ... a call's of a class with a destructor (1.6.219): `gv(1).id = 3;' over one was stored into the temporary, with no word
+cpp_value_object(stmt_expr(block(Is))) :- last(Is, expr(_, E)), ( E = id(T) -> atom(T), sub_atom(T, 0, _, _, '$tmp') ; E = call(_, _), \+ cpp_lvalue(stmt_expr(block(Is))), cpp_value_object(E) ), !.   % (a reference's through a pointer to member no value, 1.6.219: `(b.*pn)().id = 60;' was refused)
+cpp_value_object(comma(_, E)) :- !, cpp_value_object(E).
+cpp_value_object(cond(_, A, B)) :- !, ( cpp_value_object(A) ; cpp_value_object(B) ), !.   % one arm a value, the conditional is one ([expr.cond]/4)
+cpp_value_object(E) :- cpp_value_part(E).
 cpp_value_member(X, F) :- cpp_value_object(X), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), cpp_rec_tag(T, C) ), _, fail), ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; catch(ccl_tag(C, Ms), _, fail) ), is_list(Ms), memberchk(member(_, F, _), Ms), !, \+ cpp_member_is_ref(X, F).
 cpp_value_array(X) :- ( X = member(Y, F), atom(F) -> cpp_value_member(Y, F) ; X = index(Y, _) -> cpp_value_array(Y) ), catch(( ccl_type_of(X, T0), ccl_resolve_type(T0, arr(_, _)) ), _, fail), !.
 %% ... OVER A CLASS OR A STRUCT THE OPERATORS DECIDE (1.6.214; [over.match.oper]/2, [class.mfct.non.static.cv]): `p += 4', `++p' and `p = 7' over a const
@@ -719,18 +731,6 @@ cpp_complit_addr_words(T, W) :- once(ccl_resolve_type(T, R)),
     (   ( R = arr(_, _) ; cpp_record_type(R) ) -> ( cpp_written_tag(T) -> ck_c_type_text(T, B) ; ir_type_aka(T, B) ), W = address_of_temporary(B)
     ;   ( catch(ir_type_text(T, A), _, fail) -> true ; A = '?' ), W = address_of_rvalue(A) ).
 cpp_written_tag(base(_, [K])) :- ( K = struct(N, _) ; K = union(N, _) ), atom(N), N \== anon.   % `(struct p){ ... }' as written: `'struct p'', where a class's name is `'p''
-%% A CONST PLACE THAT A CALL GIVES (1.6.28; [expr.ass]/1): `c[0] = 7' over a `span<const int>' and `v.at(0) = 7' over a
-%% const reference's result are clang++'s `cannot assign to return value because function 'operator[]' returns a const
-%% value', the function by its name as the program wrote the call, where they were C's `read-only variable is not
-%% assignable'. In a library's body too, and over a call alone: a dereferenced call, `*g() = 3' of `const int *g()', is C's
-%% `read-only variable is not assignable', as clang++'s (1.6.32: the tests of both held nothing, 1.6.28's broken copies)
-cpp_value_object(call(F, As)) :- !, \+ cpp_arg_lvalue(call(F, As)).
-cpp_value_object(compound_lit(_, _)) :- !.
-cpp_value_object(id(T)) :- !, atom(T), sub_atom(T, 0, _, _, '$tmp').   % ... a call's of a class with a destructor (1.6.219): `gv(1).id = 3;' over one was stored into the temporary, with no word
-cpp_value_object(stmt_expr(block(Is))) :- last(Is, expr(_, E)), ( E = id(T) -> atom(T), sub_atom(T, 0, _, _, '$tmp') ; E = call(_, _), \+ cpp_lvalue(stmt_expr(block(Is))), cpp_value_object(E) ), !.   % (a reference's through a pointer to member no value, 1.6.219: `(b.*pn)().id = 60;' was refused)
-cpp_value_object(comma(_, E)) :- !, cpp_value_object(E).
-cpp_value_object(cond(_, A, B)) :- !, ( cpp_value_object(A) ; cpp_value_object(B) ), !.   % one arm a value, the conditional is one ([expr.cond]/4)
-cpp_value_object(E) :- cpp_value_part(E).
 %% a member of such a value, no reference, and an element of its array member ([expr.sub]/2)
 cpp_value_part(member(E, F)) :- atom(F), cpp_value_object(E), \+ cpp_member_is_ref(E, F), !.
 cpp_value_part(index(A, _)) :- A = member(_, _), cpp_value_part(A), catch(( ccl_type_of(A, T), ccl_resolve_type(T, arr(_, _)) ), _, fail), !.
@@ -2902,12 +2902,6 @@ cpp_cast_value_words(K, Wr, T0, A, W) :- memberchk(K, [functional, static, cstyl
 cpp_cast_value_words(K, Wr, T0, A, W) :- memberchk(K, [functional, static, cstyle]), \+ cpp_written_fn(Wr), catch(( cpp_type(T0, T1), ccl_resolve_type(T1, RT) ), _, fail), RT = base(_, [S]), ( S = struct(_, Ms) ; S = union(_, Ms) ), is_list(Ms), \+ cpp_class_of_type(T1, _),
     ( ccl_std_at_least(20) -> \+ member(member(_, _, _), Ms) ; true ), cpp_operand_typed(A, AT), \+ cpp_rec_tag(AT, _), \+ ccl_void_typed(AT), catch(ccl_resolve_type(AT, RA), _, fail), ( ccl_is_arith(RA) ; RA = ptr(_, _) ; RA = arr(_, _) ; RA == base([], [nullptr_t]) ), !,
     cpp_arg_words(A, AS), cpp_written_class_words(Wr, RT, B), W = class_cast_no_ctor(K, AS, B).
-%% AN ASSIGNMENT WHOSE RIGHT SIDE HAS AN ERROR IS ASKED NOTHING OF ITS PLACE (1.6.214; clang++'s ParseRHSOfBinaryExpression makes no assignment of it): `a = zz' over a const a, an
-%% array, a constant said the place's word and lost the name's. The two sides are what is left, each with its own words
-cpp_place_checked(G, A1, B1, E) :- ( nb_getval('$cpp_in_lib', no), ( cpp_rc_on -> true ; nb_current('$cpp_tdef_now', K), K \== none ) -> catch(G, Er, true) ; call(G) ), ( var(Er) -> true ; cpp_rhs_unsaid(B1) -> nb_setval('$ir_fail_note', none), E = comma(cast(base([], [void]), A1), B1) ; throw(Er) ).
-cpp_rhs_unsaid(B) :- cpp_rc_free_names(B, Ns, []), member(N, Ns), \+ cpp_rc_known(N), !.
-%% (... a member's name and a capture's, whose type the desugared operand has alone)
-cpp_cast_named_check(K, T0, T, X, X1) :- ( X = id(_), X1 \== X, nb_getval('$cpp_in_lib', no), catch(cpp_cast_value_words(K, T0, T, X1, W), _, fail) -> cpp_refuse_stmt(W) ; true ).
 cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), nonvar(AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_record_type(AT),
     ( catch(cpp_type(T0, T1), _, fail) -> T = T1 ; T = T0 ), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(once(ccl_resolve_type(AT, RA)), _, fail),   % a namespace's name through the desugaring's own resolution
     (   memberchk(K, [functional, static, cstyle]), cpp_class_for_plain_class(RT, RA)
@@ -2919,6 +2913,12 @@ cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), no
 %% ... and a scalar, a pointer or an array for a class none of whose constructors takes it, `(Box)s' over a `const char *s' (1.6.214)
 cpp_cast_value_words(K, _, T0, A, W) :- memberchk(K, [static, cstyle]), catch(cpp_type(T0, T), _, fail), T = base(_, [typedef(_)]), catch(once(ccl_resolve_type(T, RT)), _, fail), cpp_class_of_type(RT, CT), \+ catch(cpp_del_cast_word(K, CT, A, _), _, fail), cpp_class_arg_none(T, A, cast), cpp_arg_words(A, AS), ( dr_class_spelled(CT, B) -> true ; B = CT ), cpp_ctor_notes(call, CT, [A], Ns), cpp_noted(class_cast_no_ctor(K, AS, B), Ns, W).
 cpp_cast_value_words(K, _, T, A, W) :- ( ccl_std_at_least(20) -> memberchk(K, [static, cstyle, functional]), cpp_cast_agg(T, A, _), cpp_cast_agg_unfit(T, A) ; memberchk(K, [static, cstyle]) ), cpp_paren_agg_none(K, T, [A], W).
+%% AN ASSIGNMENT WHOSE RIGHT SIDE HAS AN ERROR IS ASKED NOTHING OF ITS PLACE (1.6.214; clang++'s ParseRHSOfBinaryExpression makes no assignment of it): `a = zz' over a const a, an
+%% array, a constant said the place's word and lost the name's. The two sides are what is left, each with its own words
+cpp_place_checked(G, A1, B1, E) :- ( nb_getval('$cpp_in_lib', no), ( cpp_rc_on -> true ; nb_current('$cpp_tdef_now', K), K \== none ) -> catch(G, Er, true) ; call(G) ), ( var(Er) -> true ; cpp_rhs_unsaid(B1) -> nb_setval('$ir_fail_note', none), E = comma(cast(base([], [void]), A1), B1) ; throw(Er) ).
+cpp_rhs_unsaid(B) :- cpp_rc_free_names(B, Ns, []), member(N, Ns), \+ cpp_rc_known(N), !.
+%% (... a member's name and a capture's, whose type the desugared operand has alone)
+cpp_cast_named_check(K, T0, T, X, X1) :- ( X = id(_), X1 \== X, nb_getval('$cpp_in_lib', no), catch(cpp_cast_value_words(K, T0, T, X1, W), _, fail) -> cpp_refuse_stmt(W) ; true ).
 cpp_plain_scoped(Path, N, T) :- last(Path, C0), atom(C0), catch(cpp_agg_name(base([], [typedef(C0)]), C), _, fail), \+ catch(cpp_class_l(C, _), _, fail), catch(ccl_tag(C, Ms), _, fail), is_list(Ms), member(member(T0, N, _), Ms), !, T = T0.
 cpp_cast_agg(T0, X, C) :- catch(( cpp_type(T0, T), cpp_paren_aggregate(T, [X]), cpp_agg_name(T, C) ), _, fail), atom(C).
 cpp_cast_agg20(T0, X, C) :- ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), catch(( cpp_type(T0, T9), cpp_agg_name(T9, _), cpp_arg_type(X, AT0), AT0 \== unknown, ccl_unref(AT0, AT), once(ccl_resolve_type(AT, RA)), cpp_scalar_kind(RA) ), _, fail), cpp_cast_agg(T0, X, C), \+ cpp_cast_agg_unfit(T0, X).   % ... of a scalar
@@ -5231,13 +5231,13 @@ cpp_new_fault(new_default(T0), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, 
 cpp_new_fault(new(T0, []), W) :- cpp_type(T0, T), cpp_default_ctor_fault(T, paren, W).
 cpp_new_fault(new(T0, As), W) :- As = [_|_], nb_getval('$cpp_in_lib', no), \+ ccl_std_at_least(20), cpp_type(T0, T), cpp_rec_tag(T, C), atom(C), \+ catch(cpp_has_ctors(C), _, fail), C \== anon, \+ cpp_lib_class(C), \+ ( As = [A], catch(( cpp_unevaluated(cpp_expr(none, A, A1)), cpp_arg_type(A1, AT0), ccl_unref(AT0, AT), \+ ccl_is_arith(AT), \+ ccl_resolve_type(AT, ptr(_, _)) ), _, true) ), !,
     cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W).   % a plain struct's value of other arguments than one of its own (1.6.214)   % `new T()' value-initializes, `new T{}' list-initializes (1.6.62)
-cpp_new_one_word(Ctx, T, A0, C) :- ( cpp_class_of_type(T, C) -> \+ ccl_std_at_least(20), \+ cpp_lib_class(C), cpp_aggregate_class(C) ; cpp_plain_record(T) ), cpp_quiet_type(Ctx, A0, A, AT0), ccl_unref(AT0, AT), \+ cpp_rec_tag(AT, _),
-    ( nonvar(C) -> catch(cpp_braced_scalar_type(AT), _, fail) ; cpp_cast_value_words(functional, T, T, A, class_cast_no_ctor(_, _, C)) ).
 cpp_new_fault(new_brace(T0, As), W) :- cpp_type(T0, T), findall(item([], V), member(V, As), Items), cpp_default_ctor_fault(T, init(Items), W).
 cpp_new_fault(new_brace(T0, As), W) :- As = [_|_], cpp_type(T0, T), catch(cpp_agg_ref_members(T, Ms), _, fail), cpp_new_ref_item(Ms, As, MT, V0), cpp_ref_init_asked(MT), cpp_ref_init_form(V0, V), ( catch(cpp_ref_init_words(MT, V, W), _, fail) -> true ; catch(cpp_ref_init_called(MT, V, W), _, fail) ), !.   % `new G{mk(1)}' over `struct G { A &r; }' (1.6.196), by the function that the call chooses
 cpp_new_fault(new_array(T0, N), W) :- cpp_type(T0, T), ( N = int(K), integer(K) -> Bd = int(K) ; Bd = none ),
     ( cpp_default_ctor_fault(arr(Bd, T), none, W0) -> W = W0 ; cpp_object_class(T, _, _, Cls), cpp_object_dtor_gone(Cls) -> W = deleted_use ).
 cpp_new_fault(new_array_init(T0, N, []), W) :- cpp_new_fault(new_array(T0, N), W).
+cpp_new_one_word(Ctx, T, A0, C) :- ( cpp_class_of_type(T, C) -> \+ ccl_std_at_least(20), \+ cpp_lib_class(C), cpp_aggregate_class(C) ; cpp_plain_record(T) ), cpp_quiet_type(Ctx, A0, A, AT0), ccl_unref(AT0, AT), \+ cpp_rec_tag(AT, _),
+    ( nonvar(C) -> catch(cpp_braced_scalar_type(AT), _, fail) ; cpp_cast_value_words(functional, T, T, A, class_cast_no_ctor(_, _, C)) ).
 cpp_narrow_list(T, Items, W) :- cpp_object_class(T, _, object, Cls), ( Cls = class(C) -> cpp_aggregate_class(C) ; true ), cpp_agg_parts(Cls, Data, _), \+ ( member(item(D, _), Items), D \== [], D \== none ),
     findall(V, member(item(_, V), Items), Vs), cpp_narrow_walk(Data, Vs, W), !.
 cpp_narrow_walk([member(MT, _, _)|Ds], [V|Vs], W) :- nonvar(V),

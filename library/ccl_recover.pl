@@ -41,8 +41,8 @@ ir_rc_note(error(not_lowered(undeclared_use(Rc)), _)) :- atom(Rc), sub_atom(Rc, 
 ir_rc_note(error(not_lowered(typedef(Nm)), Wh)) :- atom(Nm), catch('$cpp_inst_fault'(Nm, _), _, fail), !, ( Wh = where(_, line(L)), integer(L) -> true ; L = 0 ), ir_rc_inst_note(Nm, L).
 ir_rc_note(error(not_lowered(undeclared_use(Q)), P)) :- nb_getval('$ir_rc_tmpl', Ss), Ss \== [], ir_rc_place(error(not_lowered(undeclared_use(Q)), P), F, L), member(L0-Q, Ss), ( ccl_line_plain(L0, F, L) -> true ; L0 == L ), !.   % a template's definition said it (1.6.199, cpp_tmpl_names/1): its instances ask it not again
 ir_rc_note(error(not_lowered(unknown_type(N)), _)) :- nb_current('$ir_errs', yes), ir_rc_inst_lost(N), !, nb_setval('$ir_fn_err', yes).   % (1.6.218)
-ir_rc_held_of(N, A, E, Nm) :- '$cpp_iname'(N, A1, Nm), A1 == A, catch('$cpp_inst_fault'(Nm, E1), _, fail), E1 == E, !.
 ir_rc_note(E) :- ir_rc_class(E, K, T), ( K == clang -> ir_rc_note(E, T) ; ir_rc_keep_first(E) ).
+ir_rc_held_of(N, A, E, Nm) :- '$cpp_iname'(N, A1, Nm), A1 == A, catch('$cpp_inst_fault'(Nm, E1), _, fail), E1 == E, !.
 %% ... A USE OF AN INSTANCE WHOSE BODY WAS REFUSED says the body's faults, all of them and once, with the notes of what asked it first (1.6.214, cpp_instance_faults/4)
 ir_rc_inst_note(Nm, _) :- catch('$cpp_inst_said'(Nm), _, fail), !, nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes).
 ir_rc_inst_note(Nm, LU) :- '$cpp_inst_fault'(Nm, E0), E0 = error(not_lowered(W0), Wh), ( catch('$cpp_inst_fault_nt'(Nm, Nt0), _, fail) -> ir_rc_inst_asked(Nm, LU, Nt0, Nt) ; Nt = inst(Nm, LU) ), ( Wh = where(Fn, line(L0)) -> true ; Fn = file, L0 = 0 ),

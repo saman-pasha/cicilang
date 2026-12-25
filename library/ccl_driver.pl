@@ -2727,10 +2727,10 @@ dr_syn_stmt_first(tok(p, X, _), K) :- ( memberchk(X, [';', '{', '}', ':']) -> tr
 dr_syn_stmt_first(tok(kw, W, _), _) :- memberchk(W, [else, do]).
 %% ... the words of a declaration that no block has, by its first word: dr_syn_no_block(Word, Line, Rest, L, Message). A function template's body has the word of a function's
 dr_syn_no_block(template, L0, R, L, M) :- !, ccl_lang(cpp), ( R = [tok(p, '<', _)|_] -> ( dr_syn_tpl_body(R, 0, none, L) -> M = 'function definition is not allowed here' ; L = L0, M = 'templates can only be declared in namespace or class scope' ) ; R = [tok(_, _, L)|_], M = 'expected \'<\' after \'template\'' ).
-dr_syn_no_block(W, _, R, L, 'namespaces can only be defined in global or namespace scope') :- memberchk(W, [namespace, inline]), !, ccl_lang(cpp), ( W == inline -> R = [tok(kw, namespace, _)|R1] ; R1 = R ), dr_syn_ns_open(R1, L).
+dr_syn_no_block(W, _, R, L, 'namespaces can only be defined in global or namespace scope') :- memberchk(W, [namespace, inline]), !, ccl_lang(cpp), ( W == inline -> R = [tok(kw, namespace, _)|R1] ; R1 = R ), dr_syn_ns_brace(R1, L).
 dr_syn_no_block(W, L, _, L, 'expected expression') :- memberchk(W, [public, private, protected]), !, ccl_lang(cpp).
-dr_syn_ns_open([tok(p, '{', L)|_], L) :- !.
-dr_syn_ns_open([tok(K, W, _)|R], L) :- ( K == id ; W == '::' ; W == inline ), !, dr_syn_ns_open(R, L).
+dr_syn_ns_brace([tok(p, '{', L)|_], L) :- !.
+dr_syn_ns_brace([tok(K, W, _)|R], L) :- ( K == id ; W == '::' ; W == inline ), !, dr_syn_ns_brace(R, L).
 %% ... the `{' of a template's function: the first at no open parenthesis, after the parameters' `)' or a qualifier
 dr_syn_tpl_body([tok(p, X, L)|R], D, P, Lb) :- !, ( X == '(' -> D1 is D + 1 ; X == ')' -> D1 is D - 1 ; D1 = D ), ( X == '{', D =:= 0 -> memberchk(P, [')', const, noexcept, override, final, volatile]), Lb = L ; X == ';', D =:= 0 -> fail ; dr_syn_tpl_body(R, D1, X, Lb) ).
 dr_syn_tpl_body([tok(_, W, _)|R], D, _, Lb) :- dr_syn_tpl_body(R, D, W, Lb).

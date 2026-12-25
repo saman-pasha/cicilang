@@ -1693,9 +1693,6 @@ ck_static_value(index(E, I)) :- !, ck_static_array_place(index(E, I)).   % a row
 ck_static_value(member(id(N), F)) :- atom(N), nb_current('$ck_static_copies', L), memberchk(N, L), catch(ccl_type_of(member(id(N), F), MT), _, fail), catch(ck_is_pointer_type(MT), _, fail), !.   % a pointer member of a local record copied from static storage (1.6.35, ck_note_static_copy/3)   % a function of the program whose every return is static storage (0.294, ck_static_results/1)
 ck_static_value(member(E, F)) :- !, ck_static_array_place(member(E, F)).   % an array member of a static object (0.297)
 ck_static_value(deref(E)) :- !, ck_array_typed(deref(E)), ck_static_value(E).   % `*table', the first row (0.297)
-%% A STEP'S VALUE IS THE POINTER'S (1.6.214; C17 6.5.2.4/2, 6.5.3.1/2): `int *q = p++;', `char *start = ++s + 1;' and `q = (*pp)++;' borrow what the pointer does; each was `plain
-%% pointer not consumed' in every version
-ck_step_of(E, X) :- compound(E), ( E = postinc(X) ; E = postdec(X) ; E = preinc(X) ; E = predec(X) ), !.
 ck_static_value(E) :- ck_step_of(E, X), !, ck_static_value(X).
 ck_static_value(bin('+', A, B)) :- ck_int_plus_ptr(A, B), !, ck_static_value(B).   % `2 + p', the pointer on the right (1.6.80)
 ck_static_value(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), !, ck_static_value(A).
@@ -1714,6 +1711,9 @@ ck_static_value(stmt_expr(block(Is))) :- ck_block_static_place(Is), !.   % A STA
 ck_static_value(stmt_expr(block(Is))) :- ck_static_complit(Is), !.   % A STATIC COMPOUND LITERAL, the reader's static local of an unnamed object (1.6.31, ck_static_complit/1)
 ck_static_value(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$at', _, N), member(declaration(_, _, _, Vs), Is), memberchk(var(N, _, I), Vs), !, I \== none, ck_static_value(I).   % A PLACEMENT NEW IN STATIC STORAGE (1.6.214): `B *b = new (buf) B;' of a B with a constructor over the file's or a static local's buffer was `plain pointer not consumed'
 ck_static_value(stmt_expr(B)) :- ck_block_value(B, E), !, ck_static_value(E).   % a block of declarations alone, then its value (1.6.22, ck_block_value/2)
+%% A STEP'S VALUE IS THE POINTER'S (1.6.214; C17 6.5.2.4/2, 6.5.3.1/2): `int *q = p++;', `char *start = ++s + 1;' and `q = (*pp)++;' borrow what the pointer does; each was `plain
+%% pointer not consumed' in every version
+ck_step_of(E, X) :- compound(E), ( E = postinc(X) ; E = postdec(X) ; E = preinc(X) ; E = predec(X) ), !.
 ck_given_static(call(id(F), _)) :- atom(F), sub_atom(F, _, _, _, '.$st_'), !.
 ck_given_static(index(E, _)) :- ck_given_static(E).
 ck_given_static(member(E, _)) :- ck_given_static(E).

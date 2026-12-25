@@ -13379,13 +13379,13 @@ ir_gscalar(T1) :- \+ T1 = base(_, [struct(_, _)]), \+ T1 = base(_, [union(_, _)]
 %% offset, `getelementptr inbounds (i8, ptr @arr, i64 8)'. `int *p = arr;', `arr + 2', `&arr[3]', `&s[1].m[2]' and `char *q = buf;'
 %% at file scope were refused, `global_init', where only `&x', `&x.m', a literal and a function's address were taken
 ir_gaddr(X, Ref, Off) :- ( X = cast(T, E), W = cstyle ; X = ccast(W, T, E) ), !, ir_gaddr(E, Ref, Off0), ( W == reinterpret, ccl_lang(cpp) -> ir_reint_warn(T, E) ; true ), ( W \== reinterpret, ir_gclass_move(E, T, K) -> Off is Off0 + K ; Off = Off0 ).
-%% A CAST BETWEEN A CLASS AND ITS BASE MOVES A CONSTANT ADDRESS TOO ([expr.static.cast]/11, [conv.ptr]/3; 1.6.214): `B *p = static_cast<B *>(&gd);' and `void *v = (B *)&gd;' at
-%% file scope and in a static local over a second base B held gd's own address, with no word; a cast down takes the base's offset away
-ir_gclass_move(E, T, K) :- ccl_lang(cpp), ( ir_gup_offset(E, T, K0) -> K = K0 ; ir_class_pointee(T, D), catch(ccl_type_of(E, ET), _, fail), ir_class_pointee(ET, B), D \== B, ir_down_offset(D, B, K0), K is -K0 ), !.
 ir_gaddr(addr(L), Ref, Off) :- !, ir_glval(L, Ref, Off, _).
 ir_gaddr(bin(Op, A, K), Ref, Off) :- memberchk(Op, ['+', '-']), ir_gint_const(K, V), !, ir_gaddr_elem(A, Ref, Off0, ES), ( Op == '+' -> Off is Off0 + V * ES ; Off is Off0 - V * ES ).
 ir_gaddr(bin('+', K, A), Ref, Off) :- ir_gint_const(K, V), !, ir_gaddr_elem(A, Ref, Off0, ES), Off is Off0 + V * ES.
 ir_gaddr(L, Ref, Off) :- ir_glval(L, Ref, Off, T), ccl_resolve_type(T, arr(_, _)).   % an array decayed to its first element's address
+%% A CAST BETWEEN A CLASS AND ITS BASE MOVES A CONSTANT ADDRESS TOO ([expr.static.cast]/11, [conv.ptr]/3; 1.6.214): `B *p = static_cast<B *>(&gd);' and `void *v = (B *)&gd;' at
+%% file scope and in a static local over a second base B held gd's own address, with no word; a cast down takes the base's offset away
+ir_gclass_move(E, T, K) :- ccl_lang(cpp), ( ir_gup_offset(E, T, K0) -> K = K0 ; ir_class_pointee(T, D), catch(ccl_type_of(E, ET), _, fail), ir_class_pointee(ET, B), D \== B, ir_down_offset(D, B, K0), K is -K0 ), !.
 %% an address constant and the size of what it points to
 ir_gaddr_elem(A, Ref, Off, ES) :- ir_gaddr(A, Ref, Off), catch(ccl_type_of(A, AT), _, fail), ccl_resolve_type(AT, RT), ( RT = ptr(_, ET) ; RT = arr(_, ET) ), ccl_size_of(ET, ES), !.
 %% a static object's lvalue: its symbol, its byte offset, its type

@@ -4537,10 +4537,6 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, V
     { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type) },   % no object of its name before it (0.298)
     ccl_line(BL), ccl_comma_here(BS), { ccl_anon_words(Params, NL, BL, BS) }, ccl_push_scope, { ccl_declare_params(Params), ccl_il_enter(Name, L), ccl_own_name_enter(Ret, Name, Params, Var), ccl_lit_ret_enter(Ret, ORet), ccl_cls_enter_fn(Name, OC), ccl_gnu_inline_saved(GI0) }, ( ccl_fn_compound(Env, Body0), !, { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), ccl_gnu_inline_put(GI0) } ; { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), fail } ), ccl_pop_scope, !, { ccl_contract_body(Cs, Name, L, Body0, Body1) },
     { ccl_autodrop_fn(L, Params, Body1, Body), ccl_note_plain_fn(Base, Name, L, Params), ccl_fn_line_note(L, NL), ccl_def_note(Name, Type), ccl_ool_words(L, Name, [Sto|MQs]) }.
-%% A WORD THAT STANDS IN A CLASS ALONE, AT A MEMBER DEFINED OUT OF IT (1.6.214; [dcl.fct.spec]/2, [class.static]/1): `virtual void A::f() { }', `static int A::k = 3;', `explicit A::A(int) { }' and `void A::f() override { }' were built
-ccl_ool_words(L, scoped(P, _), Ws) :- ccl_lang(cpp), ccl_prog_text, is_list(P), last(P, C0), ccl_class_base(C0, C), atom(C), catch(ccl_tag(C, _), _, fail), member(W, Ws), ( W = K ; compound(W), ck_sub_term(K, W) ), atom(K), memberchk(K, [static, virtual, explicit, override, final]), !,
-    ccl_here(F, _), ( memberchk(K, [override, final]) -> M = ['\'', K, '\' specifier is not allowed outside a class definition'] ; M = ['\'', K, '\' can only be specified inside the class definition'] ), ccl_refuse_on(F, L, M).
-ccl_ool_words(_, _, _).
 %% AN OLD-STYLE (K&R) DEFINITION, C before C23 (6.9.1/13): `int add(a, b) int a; int b; { ... }' -- an identifier
 %% list, then a declaration per parameter, a name left undeclared an int; read as the prototype it amounts to (0.108),
 %% and marked as no prototype (0.302, ccl_empty_params/1): a call of another count is undefined (C17 6.5.2.2/6), not
@@ -4563,6 +4559,10 @@ ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { ( ccl_lang(cpp) -> ccl_unsized_vars(Ds, Sto, L) ; true ) }, { Sto == typedef -> ccl_td_linkage(typedef, L, Ds), ccl_typedef_inits(Ds, L), ccl_td_self(Ds, Ds0n), ccl_td_named(Ds0n, Ds1n), ccl_typedef_aligns(Ds1n, Ds1a), ccl_typedef_vers(Ds1a, Ds1), ccl_declared_names(Ds1, Names), append(Names, Env0, Env), Item = typedef(L, Ds1)
     ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item0), ccl_file_tag_split(Item0, Item), ccl_note_plain_decls(Base, Ds), forall(( member(var(DN, DT, DI), Ds), DI \== none ), ccl_def_note(DN, DT)) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
+%% A WORD THAT STANDS IN A CLASS ALONE, AT A MEMBER DEFINED OUT OF IT (1.6.214; [dcl.fct.spec]/2, [class.static]/1): `virtual void A::f() { }', `static int A::k = 3;', `explicit A::A(int) { }' and `void A::f() override { }' were built
+ccl_ool_words(L, scoped(P, _), Ws) :- ccl_lang(cpp), ccl_prog_text, is_list(P), last(P, C0), ccl_class_base(C0, C), atom(C), catch(ccl_tag(C, _), _, fail), member(W, Ws), ( W = K ; compound(W), ck_sub_term(K, W) ), atom(K), memberchk(K, [static, virtual, explicit, override, final]), !,
+    ccl_here(F, _), ( memberchk(K, [override, final]) -> M = ['\'', K, '\' specifier is not allowed outside a class definition'] ; M = ['\'', K, '\' can only be specified inside the class definition'] ), ccl_refuse_on(F, L, M).
+ccl_ool_words(_, _, _).
 %% C++'S ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE (1.6.131; [class.union.anon]/1 and /2; found at 1.6.129): `static union { int i;
 %% float f; };' declares an unnamed object of the union's type, and its members' names are names of the scope, each the member
 %% of that object. The reader declared the type and no name -- `use of undeclared identifier 'i'' --; it makes the object under
@@ -8029,9 +8029,9 @@ ccl_autodrop_catches([catch(P, B0)|Cs0], [catch(P, B)|Cs]) :- !, ccl_autodrop_fn
 ccl_autodrop_catches([C|Cs0], [C|Cs]) :- ccl_autodrop_catches(Cs0, Cs).
 ccl_ctor_inits(Env, Ps, Inits) --> ccl_p(':'), { ccl_inst_any }, !, ccl_push_scope, { ccl_declare_params(Ps) }, ccl_init_list(Env, Inits), ccl_pop_scope.   % the parameters are in scope for an instance's calls (1.6.214): `bag(const bag &o) : items(clone(o.items)) {}' was `cannot_clone'
 ccl_ctor_inits(Env, _, Inits) --> ccl_p(':'), !, ccl_comma_here(S0), { b_setval('$ccl_minit', yes) }, ccl_init_list(Env, Inits), { b_setval('$ccl_minit', no), ccl_deleg_alone(S0, Inits) }.   % in the constructor, whose name `__func__' is there (1.6.218, ccl_name_outside/2)
+ccl_ctor_inits(_, _, []) --> [].
 %% A DELEGATING CONSTRUCTOR HAS NO OTHER INITIALIZER (1.6.214; [class.base.init]/6): `A(int) : k(3), A() { }' dropped the k's
 ccl_deleg_alone(S0, Is) :- ( ccl_lang(cpp), Is = [_, _|_], ccl_use_here(_), cpp_deleg_class(C), member(init(N, _), Is), N == C, memberchk(tok(id, C, L), S0) -> cpp_nsh_add(said('an initializer for a delegating constructor must appear alone'), none, C, L) ; true ).
-ccl_ctor_inits(_, _, []) --> [].
 ccl_init_list(Env, [I|Is]) --> ccl_line(NL), ccl_qname(Env, type, N), ( ccl_line(PL), ccl_p('('), !, ccl_args(As), ccl_p(')'), { ccl_einit_note(N, As, PL, paren), ( As = [A1], nonvar(A1), A1 = init(_) -> ccl_item_line_note(A1, NL) ; true ) } ; ccl_designated_list(As) ; ccl_line(BL), ccl_p('{'), ccl_brace_args(As0), ccl_p('}'), { ccl_einit_note(N, As0, BL, brace), ( As0 = [X|Xs] -> As = ['$braced'(X)|Xs] ; As = As0 ) } ), ccl_targ_pack(init(N, As), I),   % `m{x}' marked braced, its narrowing the desugaring's (1.6.79, cpp_norm_inits/2), `m{xs...}' too (1.6.156, cpp_subst_elems/3)   % Base<T>(args)...: a pack of bases
     ( ccl_p(','), !, ccl_init_list(Env, Is) ; { Is = [] } ).
 %% A MEMBER INITIALIZER'S DESIGNATED BRACED LIST (C++20, [class.base.init]/7, [dcl.init.aggr]/3.1; 0.201): `__containers_{.keys =
@@ -8900,8 +8900,6 @@ ccl_bound_cpp(B, Ws) :- ( B == nullptr -> A = 'std::nullptr_t', K = value ; ir_s
         ( B = scoped(P, Nm), is_list(P), last(P, A), atom(A), ccl_scoped_enum(A), \+ ccl_ns_declares(P, Nm), \+ ccl_ns_scoped(B) -> K = value   % (a namespace's own name, `n::t' beside another namespace's `enum class n', is no enumerator)
         ; catch(( ccl_type_of(B, T), T \== unknown, ccl_resolve_type(T, R) ), _, fail), ( ccl_is_float(R) -> K = conv ; ( R = ptr(_, _) ; R = arr(_, _) ) -> K = value ), ( T = base(_, Ss) -> T1 = base([], Ss) ; T1 = T ), catch(ir_type_aka(T1, A), _, fail) ) ), atom(A), !,
     ( K == conv -> Ws = ['conversion from \'', A, '\' to \'__size_t\' (aka \'unsigned long\') is not allowed in a converted constant expression'] ; Ws = ['value of type \'', A, '\' is not implicitly convertible to \'__size_t\' (aka \'unsigned long\')'] ).
-%% ... a name that a namespace of the program declares, by its path's end
-ccl_ns_declares(P, N) :- nb_current('$ccl_prog_nsdecl', Ds), member(Q-N0, Ds), N0 == N, append(_, P, Q), !.
 ccl_arr_bound(none) --> ccl_p('*'), ccl_peek(p, ']'), !.
 ccl_arr_bound(N) --> ( { ccl_lang(cpp) } -> ccl_cond_expr(N) ; ccl_const_mark(O), { b_setval('$ccl_in_bound', yes) }, ccl_assign_expr(N), { b_setval('$ccl_in_const', O), b_setval('$ccl_in_bound', no) } ).   % C17 6.7.6/1, an assignment expression: `int a[i = 2]', `sizeof(int[i += 2])' (1.6.196); C++'s a constant expression
 %% ... a constant expression's place (1.6.214): what clang says of the paths that run, a shift's count and a division by zero, it says not of an operand that is not evaluated in one (ccl_generic_words/5)
