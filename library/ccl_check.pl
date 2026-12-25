@@ -143,8 +143,8 @@
 
 :- use_module(library(ccl_infer)).
 
-ccl_check_units(Units0) :- nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units0), ck_note_units(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_async_entries(Units), ck_local_arrays(Units), ck_lj_refine(Units), ck_units(Units).   % no lowering's library functions (0.212)
-ccl_check_noted(Units0) :- nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ck_sys_fns(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_async_entries(Units), ck_local_arrays(Units), ck_lj_refine(Units), ck_units(Units).   % on the table the caller built
+ccl_check_units(Units0) :- nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units0), ck_note_units(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units2), ck_member_lits(Units2, Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_async_entries(Units), ck_local_arrays(Units), ck_lj_refine(Units), ck_units(Units).   % no lowering's library functions (0.212)
+ccl_check_noted(Units0) :- nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ck_sys_fns(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units2), ck_member_lits(Units2, Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_async_entries(Units), ck_local_arrays(Units), ck_lj_refine(Units), ck_units(Units).   % on the table the caller built
 %% A CALL THROUGH A POINTER THAT HOLDS ONE FUNCTION FOR GOOD IS A CALL OF THAT FUNCTION (1.6.214; C17 6.5.2.2/1, 6.7.3/6: a const object is
 %% modified by nothing that the program may do): `static void (*const die)(int) = exit; ... die(3);' went on past the call, `use
 %% after free' of what the branch had freed, and `static void (*const rel)(void *) = free; rel(p);' consumed nothing, `plain
@@ -231,6 +231,22 @@ ck_cp_list([], _, []).
 ck_cp_list([A0|As0], Map, [A|As]) :- ck_cp(A0, Map, A), ck_cp_list(As0, Map, As).
 ck_note_units([]).
 ck_note_units([unit(Is)|Us]) :- ccl_items_note_program(Is), ck_note_units(Us).
+%% A STATEMENT EXPRESSION THAT GIVES ITS OWN LOCAL RECORD'S MEMBERS THEIR VALUES AND THEN IS THE RECORD IS THE COMPOUND LITERAL OF THOSE VALUES (1.6.214): `t_ = Tok{p_, 1};' in a
+%% member function over a struct with default member initializers, which the desugaring makes so, and C's `l->t = ({ struct tok t; t.b = s; t; });' were `no owner behind', where
+%% the literal's own store was taken. Written so before the flows are asked, since they and the walk know a store by its form
+ck_member_lits([], []).
+ck_member_lits([unit(Is)|Us], [unit(Js)|Vs]) :- !, ck_ml_items(Is, Js), ck_member_lits(Us, Vs).
+ck_member_lits([U|Us], [U|Vs]) :- ck_member_lits(Us, Vs).
+ck_ml_items([], []).
+ck_ml_items([I|Is], [J|Js]) :- ( I = function(L, Sto, R, F, Ps, V, B0), nonvar(B0), B0 = block(_), \+ ck_library_fn(F), once(( ck_sub_term(X, B0), nonvar(X), X = assign('=', _, Y), nonvar(Y), ck_member_lit(Y, _) )) -> ck_ml(B0, B), J = function(L, Sto, R, F, Ps, V, B) ; J = I ), ck_ml_items(Is, Js).
+ck_ml(T, T) :- \+ compound(T), !.
+ck_ml(assign('=', L0, R0), assign('=', L, R)) :- nonvar(R0), ck_member_lit(R0, R1), !, ck_ml(L0, L), ck_ml(R1, R).
+ck_ml(T0, T) :- T0 =.. [F|As0], ck_ml_all(As0, As), T =.. [F|As].
+ck_ml_all([], []).
+ck_ml_all([A|As], [B|Bs]) :- ck_ml(A, B), ck_ml_all(As, Bs).
+ck_member_lit(stmt_expr(block([declaration(_, _, _, [var(N, T, none)]), expr(_, E), expr(_, id(M))])), compound_lit(T, init([]))) :- M == N, atom(N), ( E = comma(call(id(memset), _), C) -> true ; C = E ), C = call(id(_), [addr(id(N1))]), N1 == N, !.   % `t_ = {};': made by its constructor of nothing else
+ck_member_lit(stmt_expr(block(Is)), compound_lit(T, init(Items))) :- is_list(Is), append([declaration(_, _, _, [var(N, T, none)])|As0], [expr(_, id(M))], Is), M == N, atom(N), ( As0 = [expr(_, call(id(memset), [addr(id(N2)), int(0), _]))|As], N2 == N -> true ; As = As0 ), As \== [],   % its other members zeroed first
+    findall(item([field(F)], V), ( member(I, As), nonvar(I), I = expr(_, assign('=', member(id(N1), F), V)), N1 == N ), Items), length(As, K), length(Items, K), \+ ck_mentions(Items, N).
 ck_units([]).
 ck_units([unit(Is)|Us]) :- ck_items(Is), ck_units(Us).
 ck_trace(T) :- ( nb_current('$cpp_trace', yes) -> print(T), nl ; true ).

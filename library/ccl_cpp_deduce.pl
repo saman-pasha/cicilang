@@ -881,10 +881,11 @@ cpp_instance_name(N0, TPs, B, Name) :- cpp_instance_base(N0, N),
 %% A SCALAR TYPEDEF ARGUMENT NAMES THE INSTANCE BY THE TYPE IT NAMES (0.221; [dcl.typedef]/1: a typedef-name is a synonym): libc++
 %% 21's pstl declares `optional<__iter_diff_t<_ForwardIterator>>', an instance named `optional.ptrdiff_t', and returns the
 %% `optional<_Tp>' that `__transform_reduce' deduces from `_DiffT()', a long -- two instances of one type, and the IR stored the
-%% one into the other (`execpol.cpp'). Each spelling keeps its own '$cpp_iname' entry, and both find the one instance. A class's
-%% name, an instance's, an enum and a template's parameter stay as they are
+%% one into the other (`execpol.cpp'). Each spelling keeps its own '$cpp_iname' entry, and both find the one instance. In a
+%% library's body a class's name, an instance's, an enum and a template's parameter stay as they are
 cpp_targ_canon(base(Q, [typedef(X)]), R) :- atom(X), \+ cpp_class_l(X, _), \+ catch('$cpp_inst'(X, _), _, fail),
     catch(ccl_resolve_type(base(Q, [typedef(X)]), R0), _, fail), R0 = base(_, S), S \== [typedef(X)], S \== [], forall(member(E, S), atom(E)), !, R = R0.
+cpp_targ_canon(A, R) :- cpp_unaliased(A, R), !.   % ... a class's, an enumeration's and a pointer's too in the program's code (1.6.214): `z<T>' and `z<Cx>' over `using T = Cx;' are one function
 cpp_targ_canon(A, A).
 %% AN UNNAMED TEMPLATE PARAMETER HAS NO NAME TO LOOK UP -- libc++ writes its SFINAE guard as one
 %% (`template <class _Up, class... _Args, __enable_if_t<...> = 0>') -- and `memberchk(P-A, B)' with P unbound takes
