@@ -11584,6 +11584,16 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   arrays and `int *lone = &p.y[1];` were made before main, in the unit's order, so that an initializer before them read
   them null, with no word. A const floating object that is not constexpr keeps the run time's road. Fixtures
   `runarr1.cpp`, `runarr2.cpp`, `constaddr1.cpp`. (1.6.214)
+- ... AND SO DOES EVERY CAST BETWEEN A CLASS AND ITS BASE IN A CONSTANT ADDRESS (1.6.214; [expr.static.cast]/2, /11;
+  `ir_gclass_move/3` in `ir_gaddr/3`, `ir_glval/4` over a cast to a reference): over `struct D : A, B` and a static gd,
+  `B *p = static_cast<B *>(&gd);`, `void *v = (B *)&gd;` and `const B &r = static_cast<const B &>(gd);`, at file scope
+  and in a static local, held gd's own address, with no word, in every version: B's members read A's. A cast down takes
+  the offset away, a `reinterpret_cast` keeps the address, and `reinterpret_cast<unsigned long>(&x)` is a constant. A
+  file's reference to a base names the base's place in its object where the next initializer names it
+  (`cpp_static_ref_base/4`): `B &r = gd; int &e = r.arr[1];` was `no member named 'arr' in 'D'`. The safe part sees the
+  object that a cast to a reference names (`ck_ref_cast/2`): `int *q = &static_cast<B &>(d).b;` was `plain pointer not
+  consumed`, and `static_cast<B &>(r).o = &x;` stored a local's address through a parameter with no word.
+  `basecast1.cpp` to `basecast5.cpp`, `basecast_bad1.cpp`. (1.6.214)
 - A GLOBAL POINTER TO A BASE HOLDS THE BASE SUB-OBJECT'S ADDRESS (1.6.214; [conv.ptr]/3; `ir_gup_offset/3` in
   `ir_gconst/3`): `B2 *p = &d;` at file scope or static, in an array and in a record, over `struct D : B1, B2`, held d's
   own address, and `p->j` read B1's member, with no word; a local's was right. A virtual base's is asked of the object's

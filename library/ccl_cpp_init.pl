@@ -353,7 +353,13 @@ cpp_static_ref_named(index(E0, K), index(E, K)) :- !, cpp_static_ref_named(E0, E
 cpp_static_ref_named(deref(addr(E0)), E) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(E, E).
 cpp_static_ref_note(N, T0, I0) :- ( atom(N), I0 \== none, cpp_ref_written(T0, T1), cpp_static_ref_value(I0, X0), X0 \= init(_), catch(cpp_unevaluated(cpp_expr(none, X0, I1)), error(not_lowered(_), _), fail), cpp_lvalue(I1),
-      catch(cpp_type(T1, T), _, fail), ccl_unref(T, TT0), ccl_resolve_type(TT0, TT), ccl_type_of(I1, IT0), IT0 \== unknown, ccl_unref(IT0, IT1), ccl_resolve_type(IT1, IT), cpp_static_ref_binds(TT, IT), cpp_static_ref_named(I1, E) -> assertz('$cpp_rt_ref'(N, E)) ; true ).
+      catch(cpp_type(T1, T), _, fail), ccl_unref(T, TT0), ccl_resolve_type(TT0, TT), ccl_type_of(I1, IT0), IT0 \== unknown, ccl_unref(IT0, IT1), ccl_resolve_type(IT1, IT), cpp_static_ref_binds(TT, IT), cpp_static_ref_named(I1, E0) -> cpp_static_ref_base(TT, IT, E0, E), assertz('$cpp_rt_ref'(N, E)) ; true ).
+%% ... AND ONE TO A BASE NAMES THE BASE'S PLACE IN THE OBJECT (1.6.214; [dcl.init.ref]/5.1): `B &r = gd; int &e = r.arr[1];' at file scope over `struct D : A, B' was
+%% `no member named 'arr' in 'D'', and `D &d = static_cast<D &>(r);' moved from gd's own address
+cpp_static_ref_base(TT, IT, E0, E) :- cpp_class_of_type(TT, B), cpp_class_of_type(IT, D), D \== B, once(cpp_base_hops(D, B, Hops)), !, cpp_static_ref_hops(Hops, E0, E).
+cpp_static_ref_base(_, _, E, E).
+cpp_static_ref_hops([], E, E).
+cpp_static_ref_hops([H|Hs], E0, E) :- cpp_static_ref_hops(Hs, member(E0, H), E).
 %% the reference's binding, in the unit's initialization function
 cpp_static_ref_bind(L, Ctx, Sto, N, T0, I0) :- assertz('$cpp_rt_ref'(N, none)), cpp_static_ref_value(I0, E),
     S0 = expr(L, bind_ref(id(N), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ), cpp_ginit_put(Sto, N, T0, [S]).
