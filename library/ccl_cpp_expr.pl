@@ -801,8 +801,8 @@ cpp_mutable_write(index(O, _)) :- cpp_mutable_write(O).
 cpp_hidden_global(P, N, T) :- \+ nb_current('$cpp_in_lib', yes), cpp_local_object(N), cpp_ns_only(P), \+ cpp_ns_key(P, N, _),
     catch(ccl_gdeclared(N, T0), _, fail), ( T0 = base(Q, [class(_, C, _, _)]), atom(C), C \== anon -> T = base(Q, [typedef(C)]) ; T = T0 ), \+ catch('$cpp_anon_bit'(N, _, _), _, fail), \+ cpp_glob_through(T), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.
 %% ... AND IN A CLASS THAT HAS THE NAME (1.6.214; [basic.lookup.qual.global]/1): `static int N = 3; struct C { static constexpr int N = 4; int g() { return ::N; } };' was the class's 4, with no word, and so was an
-%% enumerator of the class; a type of the name was the class's too, or refused. A base's member and an enclosing class's hide it as well
-cpp_class_hides(N) :- nb_current('$cpp_in_lib', no), cpp_class_ctx(C), atom(C), cpp_encl_chain(C, Cs), member(X, Cs), ( catch(cpp_has_member(X, N), _, fail) ; catch(cpp_class_typedef(X, N, _), _, fail) ), !.
+%% enumerator of the class; a type of the name was the class's too, or refused. A base's member and an enclosing class's hide it as well; an instance's own name is its template's
+cpp_class_hides(N) :- nb_current('$cpp_in_lib', no), cpp_class_ctx(C), atom(C), cpp_encl_chain(C, Cs), member(X, Cs), \+ catch('$cpp_inst'(X, inst(N, _)), _, fail), ( catch(cpp_has_member(X, N), _, fail) ; catch(cpp_class_typedef(X, N, _), _, fail) ), !.
 cpp_class_fn_named(N) :- cpp_class_ctx(C), atom(C), cpp_encl_chain(C, Cs), member(X, Cs), ( catch(cpp_class_method(X, N, _, _, _, _), _, fail) ; catch('$cpp_mt'(X, N, _, _), _, fail) ), !.
 cpp_plain_global(P, N) :- nb_current('$cpp_in_lib', no), \+ cpp_local(N), cpp_ns_only(P), \+ cpp_ns_key(P, N, _), catch(ccl_gdeclared(N, T), _, fail), \+ catch('$cpp_anon_bit'(N, _, _), _, fail), \+ ccl_enum_value(N, _), !.
 %% ... and a function's name, `n::f' and `::f' beside a local f
@@ -2293,7 +2293,7 @@ cpp_call(none, id(N), As, E) :- \+ cpp_local(N), cpp_class_ctx(Cx), cpp_class_ty
 %% makes a temporary of integral_constant<bool, false> by its alias, and `size_t(n)' is the cast it looks like
 cpp_call(_, decltype_expr(X), As, E) :- !, cpp_type(base([], [decltype(X)]), T), cpp_decltype_void_cast(X, T, As), cpp_type_call(T, As, E).   % A FUNCTIONAL CAST TO A decltype TYPE, `decltype(mm)(5)' (1.6.22; [expr.type.conv]): the type's call, as a name's; it was `expr(decltype_expr(...))'
 cpp_call(_, id(N), As, E) :- \+ cpp_local(N), \+ ccl_declared(N, fn(_, _, _)), ccl_typedef_of(N, T0),
-    catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, ( As = [X0], cpp_cxx_strict, catch(cpp_named_cast_word(functional, base([], [typedef(N)]), X0, NW), _, fail), NW = with_notes(_, _) -> cpp_refuse_stmt(NW) ; true ), ( As = [X1] -> cpp_fp_ptr_cast_check(functional, base([], [typedef(N)]), X1) ; true ), cpp_type_call(T, As, E).   % the cast's words name the typedef as written (1.6.26)
+    catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, ( As = [X0], \+ ( nb_current('$cpp_braced_agg', B), cpp_class_of_type(T, B1), B1 == B ), cpp_cxx_strict, catch(cpp_named_cast_word(functional, base([], [typedef(N)]), X0, NW), _, fail), NW = with_notes(_, _) -> cpp_refuse_stmt(NW) ; true ), ( As = [X1] -> cpp_fp_ptr_cast_check(functional, base([], [typedef(N)]), X1) ; true ), cpp_type_call(T, As, E).   % the cast's words name the typedef as written (1.6.26); the braces of an aggregate are no cast (1.6.214)
 cpp_call(_, id(K), As, E) :- atom(K), \+ cpp_local(K), cpp_hdr_keyed_typedef(K, T0),   % ... AND A HEADER'S KEYED ONE (0.201, cpp_ns_typedef_quals/4), its bare uses in its namespace gone to the key: a cast, a temporary or the type's zero
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
 cpp_call(_, id(C), [X], E) :- atom(C), \+ cpp_local(C), ( catch(cpp_class_l(C, _), _, fail) ; catch(ccl_tag(C, _), _, fail) ), \+ catch(cpp_ret_constructs(C), _, fail), cpp_class_of_type_of(X, D),   % A FUNCTIONAL CAST OF AN LVALUE TO A BASE THAT
@@ -2783,7 +2783,7 @@ cpp_plain_paren_cast(T0, A, Tag) :- nonvar(A), A \= init(_), catch(cpp_type(T0, 
     catch(ccl_type_of(A, AT0), _, fail), nonvar(AT0), AT0 \== unknown, ccl_unref(AT0, AT), catch(once(ccl_resolve_type(AT, RA)), _, fail), cpp_scalar_kind(RA), cpp_scalar_for_plain_class(RT, RA), !.
 %% ... A SCALAR'S CAST TO A CLASS THAT HAS NO CONSTRUCTOR (1.6.218; [expr.static.cast]/4, [dcl.init.general]/16.6.3; before C++20's parenthesized aggregates): `T(4)', `(T)i' and `static_cast<T>(5)'
 %% of a plain struct were the lowering's `no conversion', or built with no word
-cpp_cast_value_words(K, Wr, T0, A, W) :- memberchk(K, [functional, static, cstyle]), \+ ccl_std_at_least(20), nonvar(A), \+ ( Wr = id(Nf), atom(Nf), catch(ccl_gdeclared(Nf, _), _, fail) ),   % (a function's or an object's name hides the class's)
+cpp_cast_value_words(K, Wr, T0, A, W) :- memberchk(K, [functional, static, cstyle]), \+ ccl_std_at_least(20), nonvar(A), \+ ( Wr = id(Nf), atom(Nf), catch(ccl_gdeclared(Nf, _), _, fail) ), \+ cpp_written_fn(Wr),   % (a function's or an object's name hides the class's, a path's and a member function's too)
     A \= init(_), catch(ccl_type_of(A, AT0), _, fail), nonvar(AT0), AT0 \== unknown, ccl_unref(AT0, AT),
     catch(once(ccl_resolve_type(AT, RA)), _, fail), cpp_scalar_kind(RA), ( catch(cpp_type(T0, T1), _, fail) -> T = T1 ; T = T0 ), catch(once(ccl_resolve_type(T, RT)), _, fail), cpp_scalar_for_plain_class(RT, RA), !, cpp_arg_words(A, AS), cpp_written_class_words(Wr, RT, B),
     ( RT = base(_, [S]), arg(1, S, Tag), atom(Tag), catch(cpp_ctor_notes(call, Tag, [A], Ns), _, fail) -> true ; Ns = [] ), cpp_noted(class_cast_no_ctor(K, AS, B), Ns, W).

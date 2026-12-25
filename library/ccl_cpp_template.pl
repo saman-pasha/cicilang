@@ -1961,6 +1961,7 @@ cpp_tdef_members(Ms, Ns) :- findall(N, ( member(M, Ms), cpp_tdef_mname(M, N), at
 cpp_tdef_mname(template(_, _, M), N) :- !, cpp_tdef_mname(M, N).
 cpp_tdef_mname(M, N) :- compound(M), ck_sub_term(S, M), compound(S), ( S = union(anon, Ms) ; S = struct(anon, Ms) ; S = class(_, anon, _, Ms) ), is_list(Ms), member(M1, Ms), cpp_tdef_mname(M1, N).   % an anonymous union's are the class's (1.6.214)
 cpp_tdef_mname(typedef(_, Vs), N) :- !, member(var(N, _, _), Vs).
+cpp_tdef_mname(nested(base(_, [S])), N) :- compound(S), !, ( S = class(_, N, _, _) ; S \= class(_, _, _, _), arg(1, S, N) ; S = enum(_, Es), is_list(Es), member(enumerator(N, _), Es) ).   % a nested class, an enumeration and its enumerators (1.6.214): `template <class T> struct A { struct N { T v; }; static int f(int k = sizeof(N)); };' was `sizeof' of an incomplete type
 cpp_tdef_mname(declare(_, base(_, Ss)), N) :- !, member(S, Ss), compound(S), ( arg(2, S, N) ; S = enum(_, Es), is_list(Es), member(E, Es), compound(E), arg(1, E, N) ).
 cpp_tdef_mname(M, N) :- compound(M), functor(M, _, K), ( K >= 2, arg(2, M, N) ; K >= 4, arg(4, M, N) ; K >= 3, arg(3, M, N) ).
 cpp_tdef_params([], Dep, [], Dep).
