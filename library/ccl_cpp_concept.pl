@@ -108,10 +108,11 @@ cpp_prvalue_type(T, T).
 %% of a char deduces nothing (the guide takes an lvalue), and typed as the bare `ref_view' the requirement of libc++'s
 %% `views::all' held for a char
 cpp_bare_template_type(T) :- ccl_unref(T, base(_, [typedef(N)])), atom(N), cpp_bare_template_name(N).
+cpp_uneval_now :- nb_current('$cpp_uneval', yes), ccl_global('$cpp_temps', none, none).   % the walk stands in an unevaluated operand (1.6.214)
 cpp_unevaluated(G) :- ccl_global('$cpp_temps', Ts, none), nb_setval('$cpp_temps', none),
-    ( nb_current('$cpp_uneval', U0) -> true ; U0 = no ), nb_setval('$cpp_uneval', yes),   % ... and the walk marked unevaluated (0.221, cpp_static_assert/4)
-    ( catch(G, Err, ( nb_setval('$cpp_temps', Ts), nb_setval('$cpp_uneval', U0), throw(Err) )) -> nb_setval('$cpp_temps', Ts), nb_setval('$cpp_uneval', U0)
-    ; nb_setval('$cpp_temps', Ts), nb_setval('$cpp_uneval', U0), fail ).
+    ( nb_current('$cpp_uneval', U0) -> true ; U0 = no ), ( nb_current('$cpp_uneval_mk', K0) -> true ; K0 = none ), nb_getval('$cpp_making', K), nb_setval('$cpp_uneval', yes), nb_setval('$cpp_uneval_mk', K),   % ... and the walk marked unevaluated (0.221, cpp_static_assert/4), with the instances in progress around it (1.6.214, cpp_only_typed/1)
+    ( catch(G, Err, ( nb_setval('$cpp_temps', Ts), nb_setval('$cpp_uneval', U0), nb_setval('$cpp_uneval_mk', K0), throw(Err) )) -> nb_setval('$cpp_temps', Ts), nb_setval('$cpp_uneval', U0), nb_setval('$cpp_uneval_mk', K0)
+    ; nb_setval('$cpp_temps', Ts), nb_setval('$cpp_uneval', U0), nb_setval('$cpp_uneval_mk', K0), fail ).
 %% ... AND A FUNCTION'S BODY IS EVALUATED, WHEREVER ITS INSTANCE IS ASKED (1.6.71; [temp.inst]/5, [expr.context]/1): an operand
 %% that is unevaluated asks its callee's instance, whose body is a definition, never an operand -- a generic lambda's
 %% instance that an outer lambda's result deduction made was walked unevaluated and kept, so its member of the class was read
@@ -218,7 +219,7 @@ cpp_dbg_op_spell(W, S) :- atom_concat('operator_', W, S).
 %% written, a template instance's its pattern's -- set around each body's walk (cpp_with_fsig/2) and spelled only where a
 %% name is used. A type is spelled as written; a template's bound argument as clang prints a canonical type, through its
 %% namespaces (an inline one left out) and with its class template's defaulted arguments left out.
-cpp_with_fsig(S, Goal) :- ( nb_current('$cpp_fsig', S0) -> true ; S0 = none ), ( nb_current('$cpp_dflt_site', D0) -> true ; D0 = none ),
+cpp_with_fsig(S, Goal) :- ( S = fsig(_, CS, _, _, PsS, _, _, _) -> cpp_src_note_params(CS, PsS) ; true ), ( nb_current('$cpp_fsig', S0) -> true ; S0 = none ), ( nb_current('$cpp_dflt_site', D0) -> true ; D0 = none ),
     cpp_lconsts_now(LC0), ( nb_current('$cpp_slk_n', SK0) -> true ; SK0 = [] ), nb_setval('$cpp_slk_n', []),   % the walk's static locals, counted from its first (cpp_static_id/4)
     nb_setval('$cpp_fsig', S), nb_setval('$cpp_dflt_site', none),                   % a body's own calls are their own places
     ( catch(Goal, E, ( cpp_fsig_back(S0, D0, LC0, SK0), throw(E) )) -> cpp_fsig_back(S0, D0, LC0, SK0)
