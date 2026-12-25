@@ -1,0 +1,1 @@
+nothrowlib_bad1.cpp:6: error: owner live where a call may throw, and no defer frees it: 't' in call('basic_string.char.char_traits.char.allocator.char.op.assign.const_basic_string.char.char_traits.char.allocator.char_r') (function pop)

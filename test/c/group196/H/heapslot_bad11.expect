@@ -1,0 +1,1 @@
+heapslot_bad11.c:7: error: a value that owns what it points to, copied out of a place that a borrow reaches -- the place's object frees it still: 't' in var(t,index(id(v),int(0))) (function main)

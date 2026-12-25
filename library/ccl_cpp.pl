@@ -510,7 +510,7 @@ cpp_redef_vars([_|Vs], Sto, L, S0, S) :- cpp_redef_vars(Vs, Sto, L, S0, S).
 %% a name and parameters that an earlier one has, with another result, is clang++'s `functions that differ only in their
 %% return type cannot be overloaded' at its line; the state's fr(N, Sig, Key) holds the first result's canonical type
 cpp_redef_ret(N, Sig, R, L, S0, S) :- ( catch(( ccl_canon_unown(R, R1), ccl_type_canon(R1, K) ), _, fail) ->   % an attribute's mark of the return type is no part of it (1.6.78, mended after its chain: unavp3.cpp)
-    ( memberchk(fr(N, Sig, K0), S0), K0 \== K -> cpp_redef_throw(ret_only(N), L) ; S = [fr(N, Sig, K)|S0] ) ; S = S0 ).
+    ( memberchk(fr(N, Sig, K0), S0), K0 \== K, \+ ( nb_current('$ccl_cfn_clash', Cl), memberchk(N, Cl) ) -> cpp_redef_throw(ret_only(N), L) ; S = [fr(N, Sig, K)|S0] ) ; S = S0 ).
 %% ... IN A NAMESPACE TOO (1.6.74; [basic.def.odr]/1, [namespace.def]/2): `namespace n { int f() {...} }' twice was LLVM's `invalid
 %% redefinition of function', and `namespace n { int g = 1; }' twice built with the first; a namespace's items are walked with a
 %% state of their own, kept by its name across its bodies -- an inline one's by its name, the unnamed one's as one
@@ -984,6 +984,10 @@ cpp_item_fault(template(L, [], I), L, said(['no function template matches functi
     findall(t(TPs, L1, R1, Ps1, V1), ( catch('$cpp_tmpl'(N, TPs, I0), _, fail), cpp_fn_item(I0, function(L1, _, R1, _, Ps1, V1, _)) ), Ts),
     ( Ts == [] -> \+ catch(cpp_template(N, _, _), _, fail), Nt = none ; Ts = [t(TP, L2, R2, Ps2, V2)], integer(L2), \+ ( member(X, TP), \+ X = tparam(type, _, _) ), length(As, NA), length(TP, NT), NA =< NT, cpp_bind_explicit(TP, As, B0),
         \+ catch(cpp_spec_matches([R2|Ps2], [R|Ps], TP, B0), _, true), ( NA =:= NT, cpp_subst(fn(R2, Ps2, V2), B0, T2), catch(( ir_type_aka(T2, A2), ir_type_aka(fn(R, Ps, V), A1) ), _, fail) -> W = ['could not match \'', A2, '\' against \'', A1, '\''] ; W = ['failed template argument deduction'] ), Nt = gnotes([n(line(L2), ['candidate template ignored: '|W])]) ), !.
+%% ... AN EXPLICIT OR A PARTIAL SPECIALIZATION OF A CLASS TEMPLATE THAT NOTHING DECLARES ([temp.expl.spec]/2, [temp.spec.partial.general]/1; 1.6.214) built: `template <> struct F1<int> {};'
+cpp_item_fault(template(_, _, declare(L, base(_, [S]))), L, said(['explicit specialization of ', W, ' ', K, ' \'', Nm, '\'']), none) :- compound(S), ( S = class(K, T, _, _) ; S = class(T, _), K = class ; S = struct(T, _), K = struct ; S = union(T, _), K = union ), nonvar(T), T = tmpl(N, _), atom(N), \+ catch('$cpp_lib'(N), _, fail), \+ catch(cpp_class_template(N, _, _), _, fail),
+    ( ( cpp_known_type_name(N) ; catch(ccl_declared(N, _), _, fail) ) -> W = 'non-template' ; W = 'undeclared template' ), atomic_list_concat(Ps, '.', N), last(Ps, Nm), !.
+cpp_item_fault(template(_, _, declaration(L, _, _, [var(tmpl(N, _), T, _)])), L, said(['no variable template matches specialization']), none) :- T \= fn(_, _, _), atom(N), \+ catch('$cpp_lib'(N), _, fail), \+ catch(cpp_class_template(N, _, _), _, fail), !.
 %% ... A RETURN AGAINST ITS TEMPLATE'S RESULT (1.6.214; [stmt.return]/2), at the definition, whether an instance is made or not: no value for a result that
 %% depends on no parameter and is not void, a constant for a void one; an instance's says it again
 cpp_item_fault(template(_, TPs, I), L, W, none) :- TPs \== [], ( I = function(_, _, R, N, _, _, B) ; I = declare(_, base(_, [class(_, _, _, Ms)])), is_list(Ms), member(method(_, _, R, N, _, _, B), Ms) ), atom(N), compound(B), nonvar(R),
@@ -1222,10 +1226,13 @@ cpp_abstract_params_check(L, Ps, Body) :- Body \== none, nb_getval('$cpp_in_lib'
 cpp_abstract_params_check(_, _, _).
 cpp_abstract_var(T, W) :- \+ T = fn(_, _, _), catch(cpp_type(T, T1), E1, cpp_assert_through(E1)), ( T1 = arr(_, ET) -> K = array, T2 = ET ; K = var, T2 = T1 ),   % a static assertion of the instance comes out (cpp_assert_through/1: libassert2.cpp, 1.6.76 mended after its chain)
     catch(ccl_resolve_type(T2, base(_, _)), E2, cpp_assert_through(E2)), catch(cpp_class_of_type(T2, C), E3, cpp_assert_through(E3)), atom(C), cpp_abstract_class(C), ( K == array -> W = abstract_array(C) ; W = abstract_var(C) ).
+cpp_auto_var_fault(_, base(Q, [auto]), init(_), dauto_of_list) :- memberchk(decltype_auto, Q), !.   % (1.6.214)
 cpp_auto_var_fault(N, T, I, W) :- cpp_auto_spelled(T, S), !,
     (   I == none -> W = auto_no_init(N, S)
     ;   cpp_init_names(I, N) -> W = auto_own_init(N, S)
     ;   I = init(Items), T = base(_, [auto]), cpp_il_conflict(Items, A, B) -> W = il_conflict(A, B)
+    ;   I = init(Items), T = ref(_, base(Q, [auto])), \+ memberchk(const, Q), member(item(_, E), Items), catch(ccl_type_of(E, ET0), _, fail), ET0 \== unknown -> cpp_il_elem(ET0, ET), ir_type_aka(ET, ES), atomic_list_concat(['std::initializer_list<', ES, '>'], LS), W = ref_list_temp(LS)
+    ;   I = init(Items), ( T = ptr(_, _) -> true ; \+ T = ref(_, _), \+ ( member(item(_, X), Items), X \= init(_) ) ) -> W = auto_of_list(N, S)
     ;   cpp_auto_set(I) -> W = set_auto(N, S) ).
 %% ... over an overload set's name, a function template's or a class's functions of one name ([dcl.type.auto.deduct]/3, [temp.deduct.call]/6; 1.6.214): `auto q = g;' over
 %% `int g(int); int g(long);' was the first of them, with no word, and the others `not lowered yet: auto(q)'
@@ -1240,6 +1247,8 @@ cpp_init_names(id(N), N) :- !.
 cpp_init_names(I, N) :- compound(I), \+ I = lambda(_, _, _, _), I =.. [_|As], member(A, As), ( is_list(A) -> member(X, A), cpp_init_names(X, N) ; cpp_init_names(A, N) ), !.
 cpp_il_conflict(Items, SA, SB) :- findall(T-K, ( member(item(_, E), Items), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, cpp_il_elem(T0, T), catch(ccl_type_canon(T, K), _, fail) ), [TA-KA|Ts]),
     member(TB-KB, Ts), KB \== KA, catch(ir_type_aka(TA, SA), _, fail), catch(ir_type_aka(TB, SB), _, fail), !.
+%% ... a range-for's list's faults ([stmt.ranged]/1: `auto &&__range = {...};'), in clang++'s order
+cpp_range_list_fault(Items, W) :- ( cpp_il_conflict(Items, A, B) -> W = il_conflict(A, B) ; \+ ( member(item(_, X), Items), X \= init(_) ) -> W = void_range ; cpp_tmpl_nowhere(initializer_list), W = template_without_body(initializer_list) ), !.
 cpp_il_elem(T0, T) :- ccl_unref(T0, T1), ( catch(once(ccl_resolve_type(T1, R)), _, fail), R = arr(_, X) -> T = ptr([], X) ; T1 = base(Q, S) -> subtract(Q, [const, volatile], Q1), T = base(Q1, S) ; T = T1 ).
 cpp_unknown_members_check(L, Ms) :- ( nb_getval('$cpp_in_lib', no), is_list(Ms), cpp_members_own_names(Ms, Ex), member(M, Ms), cpp_member_type(M, T), cpp_type_unknown_(T, Ex, W) -> cpp_unknown_member_line(L, M, ML), cpp_refuse(ML, W) ; true ).   % at the member's line (1.6.92)
 %% the line of a member whose type no declaration names (1.6.92): a data member's as the reader noted it, a member function's and a
@@ -1599,7 +1608,7 @@ cpp_register_units(Units) :-
     cpp_reset('$cpp_lazy_c'/1), cpp_reset('$cpp_lazy_p'/1), nb_setval('$cpp_eh_used', no), nb_setval('$cpp_hdr_loaded', []), nb_setval('$cpp_budget', 0), nb_setval('$cpp_depth', 0), nb_setval('$cpp_class_ctx', none), ( catch(abolish('$cpp_hdr'/2), _, true) -> true ; true ), dynamic('$cpp_hdr'/2), dynamic('$cpp_hdr_ast'/2),
     cpp_reset('$cpp_lib'/1), cpp_reset('$cpp_libfn'/1), cpp_reset('$cpp_math_decl'/1), cpp_reset('$cpp_nested_tmpl'/3), cpp_reset('$cpp_implicit_copy'/3), cpp_reset('$cpp_cmp_parts'/3), cpp_reset('$cpp_default_temp'/3), cpp_reset('$cpp_anon_bit'/3), nb_setval('$cpp_anon_bits', no), cpp_reset('$cpp_promoted'/1), cpp_reset('$cpp_deferred'/4), cpp_reset('$cpp_base_named'/1), cpp_reset('$cpp_implicit_assign'/3), nb_setval('$cpp_in_lib', no),
     cpp_reset('$cpp_nxdef'/4), cpp_reset('$cpp_nxsrc'/3), cpp_reset('$cpp_nxval'/2), cpp_reset('$cpp_nxmval'/3), nb_setval('$cpp_nx_def', none), nb_setval('$cpp_nx_evaluating', []),   % the conditional noexcepts (0.199)
-    ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
+    ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_dtor_nx'/2), cpp_reset('$cpp_nx_lazy'/4),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
     cpp_reset('$cpp_ti_sto'/2), cpp_reset('$cpp_op_ns'/3),   % an operator function's namespace (1.6.196)
     cpp_reset('$cpp_udecl_ctor'/1),   % the classes that declare a constructor, a deleted or a defaulted one among them (1.6.55)
@@ -2449,6 +2458,7 @@ cpp_global_elem_type_(T, E) :- ( T = arr(_, T1) -> true ; catch(ccl_resolve_type
 cpp_global_elem_type_(T, T).
 cpp_global_elem_args(C, X, As) :- compound(X), ( X = call(F, As0), IP = ctor(As0) ; X = braced_temp(call(F, Vs)), findall(item([], V), member(V, Vs), Items), IP = init(Items) ),   % a prvalue of the class is the element ([dcl.init.general]/16.6.1): `K(1)', `K{5}' and `std::string("two")' make no temporary
     ( F = id(TN) -> atom(TN) ; TN = F ), catch(cpp_class_of_type(base([], [typedef(TN)]), C1), _, fail), C1 == C, !, cpp_global_elem_args(C, IP, As).
+cpp_global_elem_args(C, X, As) :- compound(X), cpp_il_arg(C, X, A), !, As = [A].   % (1.6.214, cpp_il_object/2)
 cpp_global_elem_args(C, X, As) :- compound(X), X = init(Items), cpp_il_ctor_for(C, Items, _), !, As = [X].   % a braced list for a class with an initializer_list constructor is one argument
 cpp_global_elem_args(_, X, As) :- compound(X), ( X = init(_) ; X = ctor(_) ), !, cpp_init_args(X, As).
 cpp_global_elem_args(_, X, [X]).
