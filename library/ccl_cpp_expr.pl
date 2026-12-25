@@ -189,6 +189,7 @@ cpp_expr(Ctx, scoped(Path, N), E) :- atom(N), cpp_enumerator(Ctx, Path, N, V), !
 cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_plain_global(P, N), !, cpp_expr(none, id(N), E).
 cpp_expr(_, scoped(Path, N), id(GName)) :- atom(N), ( cpp_ns_key(Path, N, K) -> true ; K = N ), cpp_global_var(K, GName), !.   % ... a deeper namespace's colliding object by its key (0.100)   % `std::cout': a library header's extern GLOBAL, by the symbol the shipped binary exports (a scoped name is flattened in the lowering, so it must be taken here)
 cpp_expr(_, scoped(P, N), global_fn(N)) :- atom(N), cpp_hidden_function(P, N), !.   % `::k' NAMED AS A VALUE beside a local of its name, the file's function (1.6.34, cpp_global_callee/2): it was the local's value
+cpp_expr(_, scoped(Path, N), id(Name)) :- atom(N), nb_getval('$cpp_in_lib', no), ( Path = [std|_] ; Path = [global, std|_] ), cpp_fn_twin_value(N, Name), !.   % `std::uncaught_exceptions' as a value beside the program's own (1.6.218)
 cpp_expr(_, scoped(Path, N), id(Name)) :- atom(N), \+ cpp_scope_class(Path, _), cpp_lazy_fn_value(N, Name), !.   % `std::hex' named as a value: the header's function, emitted (the bare name's road below)
 cpp_expr(_, scoped(Path, tmpl(N, Args0)), E) :- atom(N), cpp_member_vt(Path, N, MN), !, cpp_targ_values(Args0, Args), cpp_instantiate_variable(MN, Args, E).   % a member variable template's (1.6.196)
 cpp_expr(_, scoped(Path, tmpl(N0, Args0)), E) :- atom(N0), \+ cpp_scope_class(Path, _), ( cpp_ns_key(Path, N0, K), cpp_variable_template(K) -> N = K ; cpp_variable_template(N0), N = N0 ), !,   % A NAMESPACE-QUALIFIED VARIABLE TEMPLATE IS ITS VALUE (0.104): `std::is_same_v<A, B>' in an expression had its value put back INSIDE the scoped path, `scoped([std], bool(false))', which the lowering met as a name
@@ -1099,6 +1100,8 @@ cpp_udl_param([P], K) :- ( P = param(PT, _) ; P = param(PT, _, _) ), catch(ccl_r
     ;   RT = base(_, [W|_]), memberchk(W, [unsigned, int, long, short, char, signed, bool]) -> K = int ), !.
 cpp_udl_text(ldbl(A), Cs) :- !, atom(A), atom_codes(A, Cs).
 cpp_udl_text(Lit, Cs) :- arg(1, Lit, N), integer(N), number_codes(N, Cs).
+cpp_fn_twin_value(N, Name) :- catch('$cpp_fn'(N, _, _, _, own(_)), _, fail), \+ catch('$cpp_own_ns'(N, [std|_]), _, fail), cpp_fn_ready(N), findall(f(K, Ps, D), ( '$cpp_fn'(N, K, Ps, D, O), O \= own(_) ), Fs), Fs = [f(K0, Ps0, D0)|_], \+ ( member(f(K1, _, _), Fs), K1 \== K0 ), '$cpp_fn'(N, K0, _, _, own(_)),
+    ( D0 == yes -> cpp_fn_name(N, Ps0, twin, Name), cpp_use_fn(N, Ps0, Name) ; cpp_fn_name(N, Ps0, no, Name), cpp_use_mangled(N, Ps0, Name) ), !.
 cpp_lazy_fn_value(N, Name) :- \+ cpp_local(N), findall(Ps, '$cpp_fn'(N, _, Ps, yes, lazy(_)), [Ps]), cpp_fn_name(N, Ps, yes, Name), cpp_use_fn(N, Ps, Name).   % one definition: the value has one type; an overload set needs its target (not done)
 cpp_lazy_fn_value(N, Name) :- \+ cpp_local(N), \+ '$cpp_fn'(N, _, _, yes, _), findall(Ps, '$cpp_fn'(N, _, Ps, no, decl(_, _)), [Ps]), cpp_fn_name(N, Ps, no, Name), Name \== N, cpp_use_mangled(N, Ps, Name).   % ... and one a header only DECLARES, the shipped library's (0.201): its Itanium symbol, declared -- <barrier> hands `&__destroy_barrier_algorithm_base' to a unique_ptr as its deleter, and the plain name was an undefined symbol at the link
 %% A STATIC MEMBER FUNCTION NAMED BARE AS A VALUE IS ITS THUNK (0.126): `fn = prep;' in a member's body, or `Buf{16, prep}' in a base's initializer,
@@ -1497,7 +1500,7 @@ cpp_nx_cond_value(_, E, _, true) :- nb_current('$cpp_nx_evaluating', Ev), member
 cpp_nx_cond_value(Cx, E, Ps, V) :- ccl_global('$cpp_nx_evaluating', Ev, []), nb_setval('$cpp_nx_evaluating', [E|Ev]),
     (   catch(cpp_isolated(cpp_nx_in(Cx, cpp_in_frame(( ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = [] ),
                                                         ( catch(ccl_declare_params(Ps1), _, true) -> true ; true ),
-                                                        cpp_unevaluated(cpp_expr(Cx, E, E1)), cpp_const_bool(E1, V0) )))), _, fail)
+                                                        cpp_unevaluated(cpp_expr(Cx, E, E1)), cpp_ce_bool(E1, V0) )))), _, fail)
     ->  V1 = V0
     ;   cpp_trace(nx_cond_unknown(E)), V1 = true ),
     nb_setval('$cpp_nx_evaluating', Ev), V = V1.   % the mark taken off BEFORE the answer meets a bound V: the terminate guard asks with `true', and a false condition left its mark on and read true at every later ask
@@ -1537,7 +1540,7 @@ cpp_fn_nothrow_def(def(Cx, E), _, _, Ps) :- !, nb_getval('$cpp_in_lib', no), cpp
 cpp_fn_nothrow_def(none, N, N, _) :- nb_current('$cpp_in_lib', yes), ccl_lib_nothrow(N), \+ '$cpp_nxsrc'(N, _, _), !.   % a library function by its summary's set; the program's definition carries its own (ccl_nx_sto/3)
 cpp_nx_said_nothrow(_, Qs, _) :- memberchk(noexcept, Qs), !.
 cpp_nx_said_nothrow(C, Qs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_qs_nothrow(C, Qs, Ps).
-cpp_nx_lazy_holds(N) :- '$cpp_nx_lazy'(N, C, E, Ps), !, catch(cpp_isolated(cpp_nx_in(C, cpp_in_frame(( ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = [] ), ( catch(ccl_declare_params(Ps1), _, true) -> true ; true ), cpp_unevaluated(cpp_expr(C, E, E1)), cpp_const_bool(E1, V) )))), _, fail), V == true.
+cpp_nx_lazy_holds(N) :- '$cpp_nx_lazy'(N, C, E, Ps), !, catch(cpp_isolated(cpp_nx_in(C, cpp_in_frame(( ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = [] ), ( catch(ccl_declare_params(Ps1), _, true) -> true ; true ), cpp_unevaluated(cpp_expr(C, E, E1)), cpp_ce_bool(E1, V) )))), _, fail), V == true.
 cpp_nx_note_items([]).
 cpp_nx_note_items([F|Fs]) :- ( cpp_nx_item_name(F, N) -> ccl_set_add('$cpp_nxfns', N) ; true ), cpp_nx_note_items(Fs).
 cpp_nx_item_name(function(_, _, _, N, _, _, _), N) :- atom(N).
@@ -3335,7 +3338,7 @@ cpp_builtin_call('__builtin_invoke', [F, O], E) :-        % A POINTER TO A DATA 
     ;   cpp_refuse(0, invoke_object(C)) ).                    % an argument that is no object of the class (or derived) and no pointer to one: not invocable, which a detection reads
 cpp_builtin_call('__builtin_invoke', [F, O|As], E) :- cpp_memptr_call(F, O, As, E), !.   % ... and a POINTER TO MEMBER as the callee is `(obj.*pm)(args...)': std::invoke and std::mem_fn are written on it
 cpp_builtin_call('__builtin_invoke', [F|As], E) :- !, cpp_call(none, F, As, E).   % clang's __builtin_invoke(f, args...) is std::invoke: the callee applied to the arguments (a callable object through its operator(), a function by name); libc++'s __invoke_result asks it under a decltype
-cpp_builtin_call('__builtin_is_constant_evaluated', [], bool(false)).
+cpp_builtin_call('__builtin_is_constant_evaluated', [], E) :- !, ( nb_getval('$cpp_in_lib', no) -> E = call(id('__builtin_is_constant_evaluated'), []) ; E = bool(false) ).   % the program's stays a call (1.6.218): true to the evaluator of a constant (cpp_const_fold/2), false to the lowering
 cpp_builtin_call('__atomic_always_lock_free', [S, P], B) :- cpp_const_value(S, K), !, ( ccl_lock_free_at(K, P) -> B = bool(true) ; B = bool(false) ).   % over the desugared pointer (0.194): libc++ 21's atomic_ref hands it `std::addressof' of an aligned instance
 cpp_builtin_call('__builtin_classify_type', [X], int(K)) :- cpp_arg_type(X, T), ccl_type_class(T, K), !.   % the class of the operand's type, clang's numbers (0.194)
 cpp_builtin_call('__builtin_launder', [P], P).

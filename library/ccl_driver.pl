@@ -5569,6 +5569,7 @@ dr_close_from([tok(p, '{', _)|Ts], D, L) :- !, D1 is D + 1, dr_close_from(Ts, D1
 dr_close_from([tok(p, '}', L1)|Ts], D, L) :- !, ( D =:= 1 -> L = L1 ; D1 is D - 1, dr_close_from(Ts, D1, L) ).
 dr_close_from([_|Ts], D, L) :- dr_close_from(Ts, D, L).
 dr_ir_warning(F, Last, say_at(L1, W, G, Ns), _) :- !, dr_ir_warning(F, Last, say(W, G, Ns), L1).   % a class's words, said among those of the statement that asked its instance (1.6.214)
+dr_ir_warning(F, Last, ice_true(N, K), L) :- !, ( catch(dr_ice_line(F, L, K, N, L1), _, fail) -> true ; L1 = L ), dr_ir_warning(F, Last, ice_true(N), L1), dr_fmt_macro_done.   % (1.6.218)
 dr_ir_warning(F, Last, What, L) :- dr_token_checked(What), !, ( catch(dr_token_line(What, F, L, L1), _, fail) -> dr_ir_warning(F, Last, checked(What), L1), dr_fmt_macro_done ; true ).   % confirmed by the file's tokens (1.6.107)
 dr_ir_warning(F, Last, What, L) :- nb_setval('$dr_word_at', at(F, L)), once(dr_warn_words(What, _, Fl)), dr_warn_off(Fl), !, ( F == Last -> true ; nb_setval('$dr_chain_owed', F) ).   % a warning turned off, with its notes (1.6.119): a header's chain is owed to the next one said
 dr_ir_warning(_, _, noplace(M, Fl), _) :- !, dr_warn_level(Fl, K, Fl1), write(K), write(': '), write(M), write(Fl1), nl.   % a word that clang says with no place (1.6.196, dr_ign_words/3)
@@ -5925,6 +5926,10 @@ dr_toks_coded([tok(K, V, L)|Ts], P, [tok(K, V, C)|As], A) :- ( ccl_line_plain(L,
 %% THE LOWERING'S CANDIDATES THAT THE FILE'S TOKENS CONFIRM (1.6.107, ir_kw_warn/2): the K-th statement of its kind at the line whose
 %% condition holds an `=' at its top, or whose `)' a `;' follows with no else; an assignment wrapped in parentheses and a `;' on a
 %% line of its own say nothing. The file's tokens are read once ('$dr_tok_file')
+%% ... the line of the call itself, in the declaration or the enumerator that begins at L; one that a macro writes keeps L
+dr_ice_line(F, L, K, N, L1) :- dr_tok_file(F, Ts), ( K = enum(M) -> append(_, [tok(id, M, ML), tok(p, '=', _)|R], Ts), ML >= L ; R = Ts ), !, append(_, [tok(K0, X0, L0)|R0], R), L0 >= L, !, R1 = [tok(K0, X0, L0)|R0],
+    ( append(R2, [tok(p, ';', _)|_], R1) -> true ; R2 = R1 ), ( N == 'std::is_constant_evaluated' -> A = is_constant_evaluated ; A = N ), ( K = enum(_), append(R3, [tok(p, ',', _)|_], R2) -> true ; R3 = R2 ),
+    ( K \= enum(_), member(tok(id, A, L), R3) -> L1 = L ; member(tok(id, A, L1), R3) -> true ; dr_xwindow(F, L, Xs, _), dr_xnote(Xs, id, A, L1) -> true ; K = enum(_), L1 = ML ), !.
 dr_token_checked(assign_cond(_, _)).
 dr_token_checked(empty_body(_, _)).
 dr_token_checked(paren_eq(_, _)).
@@ -7951,6 +7956,7 @@ dr_warn_words(label_decl, 'label followed by a declaration is a C23 extension', 
 dr_warn_words(assert_bare, '''_Static_assert'' with no message is a C23 extension', ' [-Wc23-extensions]') :- !.
 dr_warn_words(param_unnamed, 'omitting the parameter name in a function definition is a C23 extension', ' [-Wc23-extensions]') :- !.
 dr_warn_words(chained_cmp(A, B), M, hard(' [-Wparentheses]')) :- !, atomic_list_concat(['chained comparison \'X ', A, ' Y ', B, ' Z\' does not behave the same as a mathematical expression'], M).   % 1.6.196 (ccl_chained_cmp//4)
+dr_warn_words(ice_true(N), M, ' [-Wconstant-evaluated]') :- !, atomic_list_concat(['\'', N, '\' will always evaluate to \'true\' in a manifestly constant-evaluated expression'], M).   % (1.6.218, cpp_ice_said/2)
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3
 dr_warn_words(uchar_mix(K, A, B), M, ' [-Wcharacter-conversion]') :- !, ( K == cmp -> atomic_list_concat(['comparing values of different Unicode code unit types \'', A, '\' and \'', B, '\' may compare different code points'], M) ; memberchk(K-H, [arith-'arithmetic between', bit-'bitwise operation between', cond-'conditional expression between', compound-'compound assignment of']), atomic_list_concat([H, ' different Unicode character types \'', A, '\' and \'', B, '\''], M) ).   % 1.6.182, ir_uchar_mix_warn/3
 dr_warn_words(switch_const(V), M, '') :- !, ( V = big(T) -> true ; T = V ), atomic_list_concat(['no case matching constant switch condition \'', T, '\''], M).   % 1.6.183, ir_switch_const/3

@@ -1346,6 +1346,7 @@ ccl_type_of(call(id(B), [P|_]), T) :- atom(B), ccl_atomic_expr(B, K), !,
 ccl_type_of(call(id('__builtin_classify_type'), [_]), base([], [int])) :- !.   % a type's class (0.194)
 ccl_type_of(call(id(B), _), base([], [void])) :- atom(B), ccl_trap_builtin(B, _, _, _), !.   % the traps, of no value (1.6.10): `c ? (void)0 : __builtin_verbose_trap(...)'
 ccl_type_of(call(id('__builtin_constant_p'), [_]), base([], [int])) :- !.   % clang's hints and sizes (1.6.81), ir_call/4's
+ccl_type_of(call(id('__builtin_is_constant_evaluated'), []), base([], [bool])) :- !.   % (1.6.218)
 ccl_type_of(call(id('__builtin_prefetch'), [_|_]), base([], [void])) :- !.
 ccl_type_of(call(id('__builtin_object_size'), [_, _]), base([], [unsigned, long])) :- !.
 ccl_type_of(call(id('__builtin_assume_aligned'), [_, _|_]), ptr([], base([], [void]))) :- !.
@@ -2061,6 +2062,7 @@ ccl_empty_data_member(T, W) :- W == no_unique_address, catch(ccl_resolve_type(T,
 ccl_bit_width(int(W), W) :- !.
 ccl_bit_width(W, W) :- integer(W), !.
 ccl_bit_width(E, W) :- ccl_const_eval(E, W0), integer(W0), !, W is max(0, W0).   % a negative width, refused at its member, lays nothing (1.6.214): the build ended in an evaluation error, with none of clang's words
+ccl_bit_width(E, W) :- ccl_lang(cpp), compound(E), nb_getval('$cpp_in_lib', no), ck_sub_term(S, E), nonvar(S), S = scoped(_, _), catch(cpp_unevaluated(( cpp_expr(none, E, E1), cpp_const_int(E1, W) )), _, fail), integer(W), !.   % ... a name with its scope among them (1.6.218): `unsigned x : std::is_constant_evaluated() ? 4 : 5;', `int b : n::f(3);'
 ccl_bit_width(E, W) :- ccl_lang(cpp), catch(cpp_const_int(E, W), _, fail), integer(W).   % C++'s of a constexpr function's call (1.6.196): the class is registered before the function is walked, and `struct Y { int bf : f8(3); int dm; };' was `no member named 'dm' in 'Y''
 %% A PACKED UNION (GCC's `packed', 0.203) lays each member at alignment one, or at what its own `aligned' says, and a bitfield in
 %% it takes the bytes its width needs, as clang lays it: `union __attribute__((packed)) { int a : 3; char c; }' is one byte

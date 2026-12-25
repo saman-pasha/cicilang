@@ -431,7 +431,7 @@ cpp_elab_named(enum(N, none), N).   % `enum n::E e' (1.6.89)
 %% none where it does not, kept while it names a parameter not bound yet. It counted as noexcept whatever E was, so `template
 %% <bool B> int callp(void (*f)() noexcept(B))' took no function that may throw for `callp<false>(tf)': no_matching_template
 cpp_fn_nx_cond(V0, V) :- nonvar(V0), V0 = q(W, Qs0), select(nxif(E), Qs0, Qs1), !,
-    (   ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(( cpp_unevaluated(cpp_expr(Cx, E, E1)), cpp_const_bool(E1, B) ), _, fail)
+    (   ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(( cpp_unevaluated(cpp_expr(Cx, E, E1)), cpp_ce_bool(E1, B) ), _, fail)
     ->  ( B == true, \+ memberchk(noexcept, Qs1) -> append(Qs1, [noexcept], Qs) ; Qs = Qs1 ), ( Qs == [] -> V = W ; V = q(W, Qs) )
     ;   V = V0 ).
 cpp_fn_nx_cond(V, V).
