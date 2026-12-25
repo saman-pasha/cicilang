@@ -16422,6 +16422,9 @@ is in `test/cpp/run/`.
   A CLASS WHOSE CONSTRUCTOR TEMPLATES ARE ALL EXPLICIT IS ASKED BY ITS PLAIN CONSTRUCTORS (1.6.218; `cpp_ctor_none/3`), and a string of a wide
   character takes no `char` text (`cpp_uc_text/2`): `std::stoi("1")` was `ambiguous`, a valid call, and `st(L"1")` took the `char` class with no
   word. `test/c/group207/R/explicittmpl.cpp`, `test/c/group196/C/libnd4.cpp`.
+- A STRING OF THE LIBRARY, OR A VIEW OF ONE, CONVERTS FROM NO TEXT OF OTHER CHARACTERS (1.6.218; [over.best.ics]; `cpp_text_apart/2`):
+  `k(L"a")` over `const std::string &` beside `const std::wstring &` took the first declared with no word, in 1.6.195 too, and
+  `std::stoi(L"1234")` was 1, the first byte of the wide text. `stoitext.cpp`, `stroverloads.cpp`. (1.6.218)
 - ... AND AN `auto` NAME WHOSE INITIALIZER IS AN OPERATOR OR AN OVERLOADED NAME'S CALL (1.6.196; `ccl_auto_sure/1`,
   `ccl_auto_sure_parts/2`, `cpp_auto_unsure/1`): `auto r = q + 1;`, `&l[1]`, `*&l`, a conditional, a comma and a step
   over operands whose types the program wrote, and `auto r = g(1);` of an overloaded g, a member, a member template
@@ -25898,6 +25901,8 @@ in the first topic (The ccllib gate).
   `p->m[1] + 1` and `c ? p->a : 0` over a `const struct L *p`, and the same of a const object, a const typedef's and a static table's, are `initializing 'int *' with an expression of type 'const int *' discards qualifiers
   [-Wincompatible-pointer-types-discards-qualifiers]` at each site: the type of such a place has the qualifiers only as its member declares them, and each was built with no word. An array's qualifiers are its element's
   (`ir_elem_quals/2`), and a place read at a site is named by its own, `from 'char *const'`, `incompatible type 'const struct U'` (`ir_site_aka/3`), where an operand's word leaves them out. `partquals1.c` to `partquals4.c`.
+- ... TWO POINTERS' DIFFERENCE IS NO PART (1.6.218; `ir_part_type/2`): `return b->at - a->at;` over two `const struct s *` was refused,
+  `incompatible pointer to integer conversion`, a valid program. `ptrdiffconst.c`. (1.6.218)
 - WHAT A DECLARATION THAT WAS REFUSED LEAVES (1.6.214): a function whose result is of an incomplete type has its body read, each returned value asked against it, `returning 'int' from a function with incompatible result
   type 'struct inc'`, its end and its later calls silent (`ir_function/7`, `'$ir_ret_inc'`); an array of an incomplete element, in a file, a block or a record, says nothing where it is used (the element's mark
   `'$rc_bad'`, `ir_rc_poisoned/1`); an incomplete record's name keeps its qualifiers, `incomplete definition of type 'const struct inc'`. `increturn1.c`, `increfused1.c`.

@@ -72,6 +72,9 @@ commaenum|w|commaenum2.c|
 libdesig|w|libdesig.c|
 rangeconv|r|rangeconv1.cpp|
 stoitext|r|stoitext.cpp|
+stoitext|r|stroverloads.cpp|
+stoitext|r|stroverloads.cpp|-std=c++20
+ptrdiffconst|r|ptrdiffconst.c|
 lambdaenum|w|lambdaenum1.cpp|
 lambdaenum|r|lambdaenum2.cpp|
 arms|r|lambdaarms.cpp|-std=c++20
