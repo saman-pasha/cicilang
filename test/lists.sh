@@ -57,7 +57,7 @@ one() {   # one N AREADIR MODE FILE FLAGS: 0 and no text where cicilang's run is
       if mine "$_t" $_me $_fl "$_f" -lm -lpthread -o "$_w.x" > "$_w.r" 2>&1 < /dev/null; then capped 60 "$_w.x" > "$_w.got" 2>&1 < /dev/null; _s=$?; [ "$_s" -eq 0 ] || echo "exit $_s" >> "$_w.got"
       else { echo "the build failed"; words "$_w.r"; } > "$_w.got"; fi ;;
     (f) _x=${_f%.*}.expect; [ -f "$_x" ] || { echo "     no $_x"; return 1; }
-      { echo "exit 1"; grep . "$_x"; } > "$_w.want"
+      { echo "exit 1"; grep . "$_x" | sed 's/^cicilang\(+*\): /clang\1: /'; } > "$_w.want"
       mine "$_t" $_me $_fl -c "$_f" -o "$_w.x" > "$_w.r" 2>&1 < /dev/null; _s=$?; { echo "exit $_s"; words "$_w.r"; } > "$_w.got" ;;
     (*) echo "     no such mode: $_m"; return 1 ;;
   esac

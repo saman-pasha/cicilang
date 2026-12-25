@@ -16880,7 +16880,7 @@ is in `test/cpp/run/`.
   A CLASS WHOSE CONSTRUCTOR TEMPLATES ARE ALL EXPLICIT IS ASKED BY ITS PLAIN CONSTRUCTORS (1.6.218; `cpp_ctor_none/3`), and a string of a wide
   character takes no `char` text (`cpp_uc_text/2`): `std::stoi("1")` was `ambiguous`, a valid call, and `st(L"1")` took the `char` class with no
   word. `test/c/group207/R/explicittmpl.cpp`, `test/c/group196/C/libnd4.cpp`.
-- A STRING OF THE LIBRARY, OR A VIEW OF ONE, CONVERTS FROM NO TEXT OF OTHER CHARACTERS (1.6.218; [over.best.ics]; `cpp_text_apart/2`):
+- A STRING OF THE LIBRARY, OR A VIEW OF ONE, CONVERTS FROM NO TEXT OF OTHER CHARACTERS (1.6.218; [over.best.ics]; `cpp_text_apart/2`, `cpp_uc_text/2`):
   `k(L"a")` over `const std::string &` beside `const std::wstring &` took the first declared with no word, in 1.6.195 too, and
   `std::stoi(L"1234")` was 1, the first byte of the wide text. `stoitext.cpp`, `stroverloads.cpp`. (1.6.218)
 - ... AND AN `auto` NAME WHOSE INITIALIZER IS AN OPERATOR OR AN OVERLOADED NAME'S CALL (1.6.196; `ccl_auto_sure/1`,
@@ -17240,6 +17240,18 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   be captured because it does not have automatic storage duration`; the capture was dropped, and the program built.
   `test/cpp/run/lambdastaticlocals.cpp`, clang++'s lines; refused, `test/cpp/staticcap_val.cpp` and
   `staticcap_ref.cpp`. Eight copies of the rule broken on purpose are each caught. (1.6.132)
+- A LOCAL CLASS'S INITIALIZERS NAME ITS FUNCTION'S STATICS, AND ITS UNEVALUATED OPERANDS THE FUNCTION'S NAMES (1.6.218;
+  [class.local]/1, [basic.def.odr]; `cpp_local_statics/3`, `cpp_local_init/4`): `static int n; int v[3]; struct L { int a = n; int b =
+  sizeof(v); L(int x) : a(n + x) {} int g() { return sizeof(v); } };` was `use of undeclared identifier 'n'`, a valid program, in a
+  lambda's body too. An initializer holds no declaration, so it calls a static member function that the class is given,
+  `'$st_n'`, whose body begins with the static's declaration and gives the static by reference; a name in `sizeof`,
+  `alignof` or `decltype` is written by its type, as a lambda's body writes it (`cpp_lambda_uneval_names/4`), in a member
+  function, in a default argument and in an initializer. `localstatics1.cpp`, `localstatics2.cpp`. An automatic object
+  that a local class reads is refused as `use of undeclared identifier`, where clang++ says `reference to local variable
+  'x' declared in enclosing function 'main'` with its note. (1.6.218)
+- A RESULT THAT A HANDLER'S RETURN GIVES IS DEDUCED WITH THE HANDLER'S EXCEPTION IN SCOPE (1.6.218;
+  `cpp_first_return_in/3`): `[](int n) { try { f(n); } catch (int e) { return e * 2; } return 0; }` was `not lowered yet:
+  lambda_result_type`, a function's and a member function's `auto` too. `catchreturn1.cpp`. (1.6.218)
 - A LOCAL THAT A LAMBDA WITH NO CAPTURE-DEFAULT NAMES AND CAPTURES NOT IS AN ERROR ([expr.prim.lambda.capture]/7;
   `cpp_uncaptured/6`): `int x = 0; auto l = [] { return x; };` was `use of undeclared identifier 'x'`, and beside a
   file's object of the name it was that object, with no word. Each use is clang++'s `variable 'x' cannot be implicitly
@@ -31403,13 +31415,22 @@ in the first topic (The ccllib gate).
   store. A word beside an attribute is looked for in the attribute's list (`ccl_layout_beside/3`), an attribute's arguments are taken in
   one walk (`ccl_attr_pre/4`), and the place after a comparison is measured in the program's text alone (`ccl_chained_next/3`): 74.6
   million steps at 1.6.195, 88 now. The growth check's `attrs` and `xattrs`. (1.6.218)
-- THE GROWTH CHECK (1.6.196; `test/grow.sh`, a gate of its own since 1.6.218, `sh test/grow.sh` in the chain): 25 forms, each a file that awk writes at N and at 4N lines or
+- WHAT A FILE OF MANY FUNCTIONS WITH ATTRIBUTES ASKS OF ITS TOKENS IS ASKED ONCE (1.6.218): 1,600 functions, each `static inline` with an
+  attribute and beside an object with one, took more than 100 s of processor time, and take 11. The file's braces are paired once
+  (`dr_close_pairs/3`, read by `dr_close_line/3`), its parameters with `register` are found in one walk (`ck_register_file/2`; each
+  function with a parameter read and cut the whole file into tokens again), a declaration's head is what stands before its declarators,
+  which one walk gives (`dr_uattr_upto/3`), a storage word's and a comma's place in the file is counted where a word of it is said
+  (`ccl_sto_left/4`, `ccl_comma_at/4`), and what the attributes' walk tells of each declaration is a named table's entry and a log's
+  (`ccl_nm_put/3`, `ccl_log_add/2`), no list in a global that is copied whole at each declaration. The growth check's `attrs`;
+  `test/c/group207/R/regparam2.c`, a `register` of a later declaration that is not the earlier definition's. (1.6.218)
+- THE GROWTH CHECK (1.6.196; `test/grow.sh`, a gate of its own since 1.6.218, `sh test/grow.sh` in the chain): 28 forms, each a file that awk writes at N and at 4N lines or
   names, built both, the processor time of the builds compared with the start-up taken off -- the children's by the
   shell's `times`, never the wall clock --, the ratio held to 6.5, where a linear form has 4 and a quadratic one 16. A
   mend of a cost that its form does not show is no rule of this check, and `HISTORY.md` names those. A NEW TABLE IS ASKED
   WHAT IT COSTS AT 4N: the count of the engine's steps (`statistics(inferences, N)`) at N and at 2N tells a search in
   clauses, whatever else runs on the box, and tells nothing of a copy or of a native walk (`memberchk/2`, `length/2`),
-  which the processor time alone shows. (1.6.196)
+  which the processor time alone shows. Three forms are built at a time (`$GROW_JOBS`), each build under a cap of 120 s of processor
+  time (`$GROW_CAP`), and a form's line is said when it is known: without the caps a square form held a machine for hours. (1.6.196, 1.6.218)
 - The globals are set once per process (`ccl_ensure_globals/0`) and read bare. `ccl_global/3` calls it first, so code
   that the initialization reaches reads with a bare `nb_current(K, V)` (`ccl_set_has/2`, `ccl_set_new_bucket/2`); else
   the initialization re-enters itself. A global that may be unset is read with `nb_current/2` (cocolog 1.12.0), which

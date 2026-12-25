@@ -128,3 +128,7 @@ copyconv|w|copyconv2.cpp|
 nsagg|r|nsagg.cpp|
 instnest|r|instnest.cpp|-std=c++20
 instnest|w|instbits.cpp|-std=c++20
+regparam|w|regparam2.c|
+localstatics|r|localstatics1.cpp|
+localstatics|r|localstatics2.cpp|
+catchreturn|r|catchreturn1.cpp|
