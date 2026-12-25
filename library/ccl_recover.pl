@@ -527,7 +527,7 @@ ir_rc_text(assign(_, A, B), binary_operands(_, _), binary_operands(TA, TB)) :- i
 ir_rc_text(assign(_, A, _), arr_assign(_), arr_assign(T)) :- \+ ir_str_arr_text(A, _), ir_rc_src(A, T).
 ir_rc_text(assign(_, A, _), c_int_conversion(D, assigning, S, _, H), c_int_conversion(D, assigning, S, T, H)) :- ir_rc_src(A, T).
 ir_rc_text(assign(_, A, _), ptr_conversion(K, assigning, S, T0), ptr_conversion(K, assigning, S, T)) :- ir_rc_src(A, T1), ( T0 = fix(_, H) -> T = fix(T1, H) ; T = T1 ).
-ir_rc_text(X, step_record(Op, _), step_record(Op, T)) :- functor(X, _, 1), arg(1, X, A), \+ ir_str_arr_text(A, _), ir_rc_src(A, T).
+ir_rc_text(X, step_record(Op, _), step_record(Op, T)) :- functor(X, _, 1), arg(1, X, A), \+ ir_str_arr_text(A, _), ir_rc_operand(A, T).
 ir_rc_text(X, unary_operand(_), unary_operand(T)) :- functor(X, _, 1), arg(1, X, A), ir_rc_src(A, T).
 ir_rc_text(X, scalar_required(_), scalar_required(T)) :- X = cond(A, _, _), ir_rc_src(A, T).
 ir_rc_src(E, A) :- ( ir_str_arr_text(E, A) ; ir_sized_text(E, A) ), !.   % a string literal's array, and a size's own name (1.6.214)
@@ -2493,7 +2493,7 @@ cpp_nsh_tab(t, '$ccl_nsh_t').
 cpp_nsh_tab(v, '$ccl_nsh_v').
 cpp_nsh_tab(m, '$ccl_nsh_p').
 cpp_nsh_tab(s, '$ccl_nsh_s').
-cpp_nsh_open :- ccl_nm_open('$ccl_nsh_t'), ccl_nm_open('$ccl_nsh_v'), ccl_nm_open('$ccl_nsh_e'), ccl_nm_open('$ccl_nsh_m'), ccl_nm_open('$ccl_nsh_b'), ccl_nm_open('$ccl_nsh_p'), ccl_nm_open('$ccl_nsh_s'), ccl_nm_open('$ccl_nsh_x'), nb_setval('$ccl_nsh_any', []), nb_setval('$ccl_nsh_used', []), nb_setval('$ccl_nsh_dep', []), nb_setval('$ccl_nsq', d([])), nb_setval('$ccl_nsh_ta', a(no)).
+cpp_nsh_open :- ccl_nm_open('$ccl_nsh_t'), ccl_nm_open('$ccl_nsh_v'), ccl_nm_open('$ccl_nsh_e'), ccl_nm_open('$ccl_nsh_m'), ccl_nm_open('$ccl_nsh_b'), ccl_nm_open('$ccl_nsh_p'), ccl_nm_open('$ccl_nsh_s'), ccl_nm_open('$ccl_nsh_x'), ccl_nm_open('$ccl_nsh_f'), nb_setval('$ccl_nsh_any', []), nb_setval('$ccl_nsh_used', []), nb_setval('$ccl_nsh_dep', []), nb_setval('$ccl_nsq', d([])), nb_setval('$ccl_nsh_ta', a(no)).
 cpp_nsh_text :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_prog_text.
 cpp_nsh_put(K, N, P) :- cpp_nsh_tab(K, T), ( ccl_nm_get(T, N, Ps) -> true ; Ps = [] ), ( memberchk(P, Ps) -> true ; ccl_nm_put(T, N, [P|Ps]), nb_getval('$ccl_nsh_any', A), ( memberchk(N, A) -> true ; nb_setval('$ccl_nsh_any', [N|A]) ) ).
 cpp_nsh_else(N) :- ccl_nm_put('$ccl_nsh_e', N, yes).
@@ -2508,6 +2508,26 @@ cpp_nsh_note(K, N) :- ( atom(N), cpp_nsh_text -> ccl_ns_path_now(P), ( ( P == []
 cpp_nsh_now(K, N) :- ( nb_getval('$ccl_class', []) -> cpp_nsh_note(K, N) ; true ).
 cpp_nsh_class(K, N) :- ( cpp_nsh_text, atom(N), \+ ( K == v, ccl_current_class(N) ) -> ( K == v, \+ ccl_nm_get('$ccl_nsh_v', N, _), ccl_tab_find('$ccl_gscope', N, _) -> cpp_nsh_else(N) ; true ), ( cpp_nsh_here(P), \+ memberchk(c(anon), P), \+ ccl_in_block -> cpp_nsh_put(K, N, P) ; cpp_nsh_else(N) ) ; true ).
 cpp_nsh_here(P) :- ccl_ns_path_now(P0), ( nb_current('$ccl_class', Cs) -> true ; Cs = [] ), findall(c(B), ( member(C, Cs), ccl_class_bare(C, B) ), Bs0), reverse(Bs0, Bs), append(P0, Bs, P).
+%% ... from the class's body, Ns the names of its members: a friend is declared in the enclosing namespace, no name of the class ([dcl.meaning.general]/2.1), and a static function has the counts of its arguments, a call's correction
+cpp_nsh_members(Ts, Ns) :- ( cpp_nsh_text -> cpp_nsh_marked(friend, Ts, 0, Fs), forall(member(N-_, Fs), cpp_nsh_else(N)), forall(( member(N, Ns), \+ memberchk(N-_, Fs) ), cpp_nsh_class(v, N)), cpp_nsh_marked(static, Ts, 0, Ss), forall(( member(N-R, Ss), R = [_|_] ), ( ( ccl_nm_get('$ccl_nsh_f', N, Rs) -> true ; Rs = [] ), ccl_nm_put('$ccl_nsh_f', N, [R|Rs]) )) ; true ).
+cpp_nsh_marked(_, [], _, []) :- !.
+cpp_nsh_marked(_, [tok(p, '}', _)|_], 0, []) :- !.
+cpp_nsh_marked(W, [tok(p, P, _)|Ts], D, Fs) :- memberchk(P-I, ['{'-1, '}'-(-1)]), !, D1 is D + I, cpp_nsh_marked(W, Ts, D1, Fs).
+cpp_nsh_marked(W, [tok(kw, W, _)|Ts], 0, Fs) :- append(Hs, [tok(p, P, _)|R], Ts), memberchk(P, [';', '{', '(']), !, ( last(Hs, tok(id, N, _)) -> ( P == '(' -> cpp_nsh_commas(R, 0, 0, Rs) ; Rs = [] ), Fs = [N-Rs|Fs1] ; Fs = Fs1 ), cpp_nsh_marked(W, [tok(p, P, 0)|R], 0, Fs1).
+cpp_nsh_marked(W, [_|Ts], D, Fs) :- cpp_nsh_marked(W, Ts, D, Fs).
+%% ... the least and the most of a list in parentheses, of parameters or of arguments
+cpp_nsh_commas([tok(p, ')', _)|_], 0, 0, [0, 0]) :- !.
+cpp_nsh_commas([tok(kw, void, _), tok(p, ')', _)|_], 0, 0, [0, 0]) :- !.
+cpp_nsh_commas(Ts, D, K, [Mn, Mx]) :- cpp_nsh_commas_(Ts, D, K, none, Mn, Mx).
+cpp_nsh_commas_([tok(p, ')', _)|_], 0, K, M, Mn, Mx) :- !, Mx is K + 1, ( M == none -> Mn = Mx ; Mn = M ).
+cpp_nsh_commas_([tok(p, ',', _)|Ts], 0, K, M, Mn, Mx) :- !, K1 is K + 1, cpp_nsh_commas_(Ts, 0, K1, M, Mn, Mx).
+cpp_nsh_commas_([tok(p, '=', _)|Ts], 0, K, none, Mn, Mx) :- !, cpp_nsh_commas_(Ts, 0, K, K, Mn, Mx).
+cpp_nsh_commas_([tok(p, P, _)|Ts], D, K, M, Mn, Mx) :- memberchk(P-I, ['('-1, '['-1, '{'-1, ')'-(-1), ']'-(-1), '}'-(-1)]), !, D1 is D + I, cpp_nsh_commas_(Ts, D1, K, M, Mn, Mx).
+cpp_nsh_commas_([_|Ts], D, K, M, Mn, Mx) :- cpp_nsh_commas_(Ts, D, K, M, Mn, Mx).
+%% ... what stands after a value's name: no call, or one of a static function that takes as many
+cpp_nsh_fits([tok(p, '{', _)|_], _) :- !, fail.
+cpp_nsh_fits([tok(p, '(', _)|Ts], N) :- !, ccl_nm_get('$ccl_nsh_f', N, Rs), cpp_nsh_commas(Ts, 0, 0, [_, K]), member([Mn, Mx], Rs), K >= Mn, K =< Mx, !.
+cpp_nsh_fits(_, _).
 %% ... an object's or a function's name that a header declared before
 cpp_nsh_before(N) :- ( atom(N), cpp_nsh_text, ccl_ns_depth_now(D), D > 0, \+ ccl_nm_get('$ccl_nsh_v', N, _), ccl_tab_find('$ccl_gscope', N, _) -> cpp_nsh_else(N) ; true ).
 %% ... and one that a header after it declares: the entries of the tables before and after
@@ -2534,7 +2554,7 @@ cpp_nsh_stars([tok(p, '*', _)|S]) :- ( S = [tok(p, ')', _)|_] -> true ; cpp_nsh_
 cpp_nsh_add(K, X, N, L) :- cpp_nsh_use_add(nsh(K, X), N, L).
 cpp_nsh_use_add(K, N, L) :- ccl_use_here(F), ( nb_current('$ccl_uses', u(Us)) -> true ; Us = [] ), ccl_line_code(F, L, C), b_setval('$ccl_uses', u([use(K, N, C)|Us])).
 %% ... a value's that a class's member alone is, corrected to its path; a name that is called keeps the words of the desugaring
-cpp_nsh_member([_|S], N, L, E) :- \+ ( S = [tok(p, O, _)|_], memberchk(O, ['(', '{']) ), cpp_nsh(v, N, Ps), \+ ( member(P, Ps), \+ memberchk(c(_), P) ), \+ ccl_tab_find('$ccl_gscope', N, _), \+ nb_current('$ccl_ue_any', yes),
+cpp_nsh_member([_|S], N, L, E) :- cpp_nsh_fits(S, N), cpp_nsh(v, N, Ps), \+ ( member(P, Ps), \+ memberchk(c(_), P) ), \+ ccl_tab_find('$ccl_gscope', N, _), \+ nb_current('$ccl_ue_any', yes),
     cpp_nsh_fix(N, Ps, X), ( X = at(_), Ps = [P1|_] -> cpp_nsh_plain(P1, Pp), E = scoped(Pp, N), cpp_nsh_add(value, X, N, L) ; atom_concat(N, '-@late', N1), E = id(N1) ).
 %% ... a value's or a call's
 cpp_nsh_value(K, N, As, L) :- cpp_nsh(v, N, Ps), \+ ( member(Pc, Ps), memberchk(c(_), Pc) ), ( K == call -> \+ cpp_nsh_adl(As) ; true ), ( ( K == braced ; ccl_nm_get('$ccl_nsh_p', N, _), \+ ccl_nm_get('$ccl_nsh_v', N, _) ) -> X = none ; cpp_nsh_fix(N, Ps, X) ), cpp_nsh_add(value, X, N, L).
