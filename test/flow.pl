@@ -75,9 +75,42 @@ fg_root_file(F, Dir, RS, Ps) :-
     ),
     fg_root_calls(Ps, S, first),
     format(S, "~n    ).~n", []),
-    close(S),
+    close(S), fg_heads(F, Ps, Dir),
     length(Ps, K),
     format(RS, "~w ~w ~w~n", [Base, N, K]).
+
+%% A CHART LOADS THE REST OF THE COMPILER IN SHORT (1.6.218): of a file that it does not chart it asks which predicates the file
+%% defines and which tables its clauses declare as they run, and it read the library's ten megabytes for them, twice, and held each
+%% clause at once -- 110 s of a chart's 125, and past the stack's 2 GB for the largest five. Dir/heads/F holds a clause of no body for each
+%% predicate that a file of the library defines; fg_declared_main(+Files, +Out) writes the tables, once, each `'$fg_declares' :- dynamic(N/A).'.
+%% test/flow.sh puts Dir/heads on the library path before the library
+fg_heads(F, Ps, Dir) :-
+    (   sub_atom(F, _, _, _, '/library/ccl_')
+    ->  fg_base_name(F, Base), atomic_list_concat([Dir, '/heads/', Base], Out), open(Out, write, S),
+        forall(( member(N/A, Ps), functor(H, N, A) ), format(S, "~q.~n", [H])),
+        close(S)
+    ;   true ).
+
+%% ... by cocolog's own reading of what a goal declares (library(flow/read)'s flow_goal_declares/2 and its kin), a term at a time, none
+%% kept: the first pass finds the goals that declare a written name and the program's own declarers, the second the declarers' calls
+:- dynamic('$fg_key'/1).
+:- dynamic('$fg_declarer'/4).
+fg_declared_main(Files, Out) :-
+    forall(member(F, Files), fg_declared_pass(one, F)),
+    forall(member(F, Files), fg_declared_pass(two, F)),
+    findall(K, '$fg_key'(K), Ks), msort(Ks, Ks1), open(Out, write, S),
+    forall(member(N/A, Ks1), format(S, "'$fg_declares' :- dynamic(~q/~w).~n", [N, A])),
+    close(S).
+fg_declared_pass(W, F) :- open(F, read, S), fg_declared_terms(S, W), close(S).
+fg_declared_terms(S, W) :- repeat, read_term(S, T, []), ( T == end_of_file -> ! ; fg_declared_term(W, T), fail ).
+fg_declared_term(W, (:- D)) :- !, forall(flow_body_goal(D, G), fg_declared_goal(W, none, G)).
+fg_declared_term(W, T) :- ( flow_scan_clause(T, none, c(_, _, H, B)) -> forall(flow_body_goal(B, G), fg_declared_goal(W, H, G)) ; true ).
+fg_declared_goal(one, H, G) :-
+    forall(( flow_goal_declares(G, Ks), member(K, Ks) ), fg_key(K)),
+    (   H \== none, nonvar(H), flow_goal_declarer(G, H, Sp) -> functor(H, N, A), assertz('$fg_declarer'(N, A, H, Sp)) ; true ).
+fg_declared_goal(two, _, G) :-
+    (   callable(G) -> functor(G, N, A), copy_term(G, G1), forall(( '$fg_declarer'(N, A, G1, Sp), flow_spec_keys(Sp, Ks), member(K, Ks) ), fg_key(K)) ; true ).
+fg_key(K) :- ( '$fg_key'(K) -> true ; assertz('$fg_key'(K)) ).
 
 %% A COPY HOLDS ASCII ALONE (1.6.207), an `x' for each character past it, so each column stays: the chart cuts a clause's text out of
 %% the file by stream_position/2, which counts bytes, and the file's codes are characters, so that after a comment with an accent
