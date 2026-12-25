@@ -75,7 +75,7 @@ cpp_trait_types([A|As], [T|Ts]) :- cpp_trait_type(A, T), cpp_trait_types(As, Ts)
 %% A CLASS OF THE PROGRAM WHOSE DEFAULT CONSTRUCTOR OR DESTRUCTOR IS NOT THERE ([meta.unary.prop]/8: the variable definition `T t(...)' is
 %% ill-formed; 1.6.196): `std::is_default_constructible<H>' over `struct H { NC n; };' and `NC(int)', a reference member's, `~ND() = delete' and
 %% std::is_destructible of it were true, with no word
-cpp_trait_n('__is_constructible', T, Args, false) :- ( Args == [], ( T = ref(_, _) ; T = rref(_, _) ) -> true ; Args == [], catch(cpp_default_ctor_fault(T, paren, _), error(not_lowered(_), _), fail) -> true ; cpp_trait_no_dtor(T) ), !.
+cpp_trait_n('__is_constructible', T, _, false) :- cpp_trait_no_dtor(T), !.
 cpp_trait_n('__is_constructible', T, Args, V) :- !, ( cpp_constructible(T, Args) -> V = true ; V = false ).
 cpp_trait_n('__is_nothrow_constructible', T, Args, V) :- !, ( cpp_constructible(T, Args), cpp_nothrow_q(cpp_nothrow_ctor(T, Args)) -> V = true ; V = false ).
 cpp_trait_n('__is_trivially_constructible', T, Args, V) :- !, ( cpp_constructible(T, Args), cpp_trivially_made(T, Args) -> V = true ; V = false ).

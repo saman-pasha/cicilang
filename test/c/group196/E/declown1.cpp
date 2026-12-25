@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+int a = 100; double b = 1;
+struct Z { int *a; decltype(a) b; decltype(*a) c; const decltype(a) d; decltype(sizeof(a)) e; decltype(b) *f; }; union U { char a[3]; decltype(a) b; decltype(a[0] + 0) *c; }; typedef struct { short a; decltype(a) b; } TD; struct D { decltype(b) x; }; struct W { decltype(a) p; struct I { decltype(b) q; char a; decltype(a) r; } i; short a; decltype(a) s; };
+int f() { struct L { char a; decltype(a) b; decltype(a + 1) c; }; L l{'x', 'y', 5}; return sizeof(L) * 10 + l.c; }
+template<class T> struct V { T a; decltype(a) b; struct N { decltype(a) c; decltype(b) *d; }; auto &g() { return b; } auto *h() { return &a; } }; struct A { int *b(); static int s(); }; struct K { decltype(A().b()) i; decltype(A::s()) j; auto &h() const { return *i; } auto k() const { return j; } };
+int main() { int k = 4; Z z{&k, &k, k, &k, 7, &z.a}; U u{"ab"}; TD t{1, 2}; D d{1.5}; W w{3, {2.5, 'c', 'd'}, 6, 8}; printf("%d %d %d %d %d %d\n", *z.b, z.c, *z.d, (int)z.e, **z.f, u.b[1]); printf("%d %d %d %d %d %d %d\n", (int)sizeof(TD), t.b, (int)sizeof(D), (int)sizeof(w.p), (int)sizeof(w.i.r), (int)sizeof(w.s), (int)sizeof(w.i.q)); printf("%d\n", f()); V<short> v{1, 2}; V<short>::N n{3, &v.b}; v.g() += 4; *v.h() = 9; printf("%d %d %d %d\n", n.c, *n.d, v.a, v.b); K q{&k, 6}; q.h()++; printf("%d %d\n", k, q.k()); }

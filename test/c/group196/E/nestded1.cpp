@@ -1,0 +1,3 @@
+struct Out { template<class T> struct In { T v; }; template<class T, int N> struct Ar { T v[N]; }; template<class T> static In<T> mk(T t) { return In<T>{t}; } }; template<class X> struct TO { template<class T> struct In { T v; X x; }; }; namespace n { struct O { template<class T> struct In { T v; }; }; }
+template<class T> T un(Out::In<T> x) { return x.v; } template<class T, int N> int ar(const Out::Ar<T, N> &x) { return x.v[0] * 10 + N; } template<class T> T to(TO<char>::In<T> x) { return x.v + x.x; } template<class T> T no(n::O::In<T> *x) { return x->v; }
+int main() { Out::Ar<int, 3> a{{1, 2, 3}}; TO<char>::In<int> t{1, 2}; n::O::In<int> q{5}; return un(Out::In<int>{4}) + ar(a) + to(t) + no(&q); }

@@ -1,0 +1,6 @@
+#include <stdio.h>
+struct A { int f(int, int) { return 1; } int g(int) { return 2; } int h() { return 3; } int m(int) const { return 6; } virtual int v(int) { return 7; } static int s(int, int) { return 8; } int operator+(int) { return 9; } };
+struct D : A { int f(int) { return 10; } int g(const char *) { return 20; } template <class T> int h(T) { return 30; } int m(int) { return 60; } int v(const char *) { return 70; } int s(int) { return 80; } using A::operator+; int operator+(const char *) { return 90; } };
+struct U : D { using A::f; using A::g; using D::f; using D::g; int in() { return f(1, 2) * 100 + f(1) + g(3) + g("x") + A::g(1); } }; struct E : D { int mine() { return f(7) + A::f(1, 2) + this->A::m(1) + A::v(1) + A::s(1, 2); } }; struct F : D { using A::v; };
+template <class T> struct Tm : T { using T::f; int f(const char *) { return 100; } int all() { return f(1) + f("q"); } };
+int main() { D d; U u; E e; F f; Tm<D> t; A &a = d; printf("%d %d %d %d\n", u.in(), e.mine(), u.f(1, 2), d.f(3)); printf("%d %d %d %d\n", d.A::f(1, 2), d.A::h(), d.h(1), a.f(1, 2) + a.g(1) + a.v(1)); printf("%d %d %d %d\n", d + 1, d + "x", f.v(1), t.all()); const D c{}; const A &ca = c; printf("%d %d\n", ca.m(1), c.A::m(2)); }

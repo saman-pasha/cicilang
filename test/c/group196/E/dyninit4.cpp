@@ -1,0 +1,1 @@
+struct B { constexpr virtual int f() const { return 3; } }; struct Q { B b; int z; }; constexpr Q q{{}, 5}; static_assert(q.z == 5); static_assert(q.b.f() == 3); int main() { const B *p = &q.b; return p->f() + q.z; }

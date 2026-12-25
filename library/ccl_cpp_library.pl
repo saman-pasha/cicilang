@@ -60,7 +60,7 @@ cpp_exact_ranked(F, As, Cs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_exact_keyed
     (   member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) -> Ps = X
     ;   findall(X1, member(_-X1, Ks), Xs), cpp_refuse_tied(fn([F]), Xs, As) ).
 cpp_exact_keyed([], Ks, Ks).
-cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( ( memberchk(K-_, Ks0) ; member(_-C0, Ks0), length(C0, N0), length(C, N0), \+ catch(ccl_ool_params_differ(C0, C, _), _, fail) ) -> Ks1 = Ks0 ;   % (by their types: `int f(my_int)' and its definition `int f(int)' are one, 1.6.214)
+cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( ( memberchk(K-_, Ks0) ; member(_-C0, Ks0), length(C0, N0), length(C, N0), \+ ( nth1(I, C0, P0), nth1(I, C, P1), ccl_ool_ptype(P0, A0), ccl_ool_ptype(P1, A1), \+ catch(cpp_same_type(A0, A1), _, fail) ) ) -> Ks1 = Ks0 ;   % (by their types: `int f(my_int)' and its definition `int f(int)' are one, 1.6.214; an array's reference and a pointer are two, 1.6.219)
     append(Ks0, [K-C], Ks1) ), cpp_exact_keyed(Cs, Ks1, Ks).
 %% ... an array for a reference to a pointer binds the pointer that it decays to, an rvalue ([dcl.init.ref]/5.4.4; 1.6.214): `v.push(b)' over `void push(const T &)' and `void push(T &&)', T a
 %% `char *' and b a `char [4]', was ambiguous
@@ -75,7 +75,12 @@ cpp_ics_cmp(PT, QT, A, R) :- cpp_ics_ref(PT, KP, RP), cpp_ics_ref(QT, KQ, RQ), !
     ;   KP == KQ, cpp_cv_quals(RP, QP), cpp_cv_quals(RQ, QQ), cpp_cv_fewer(QP, QQ) -> R = better
     ;   KP == KQ, cpp_cv_quals(RP, QP), cpp_cv_quals(RQ, QQ), cpp_cv_fewer(QQ, QP) -> R = worse
     ;   R = same ).
+%% ... AN ARGUMENT OF A CLASS IS BETTER AT ITS NEARER BASE, AND A POINTER AT ANY BUT A POINTER TO void ([over.ics.rank]/4.1, /4.4; 1.6.219): `pt(1, &c)' over `template <class T,
+%% class U> int pt(T, U *)' and `pt(T, void *)' called the second, which is the more specialized but converts, with no word
+cpp_ics_cmp(PT, QT, A, R) :- nb_getval('$cpp_in_lib', no), cpp_class_cmp(PT, QT, A, R), !.
+cpp_ics_cmp(PT, QT, A, R) :- nb_getval('$cpp_in_lib', no), cpp_ics_void(PT, VP), cpp_ics_void(QT, VQ), VP \== VQ, catch(cpp_arg_type(A, AT), _, fail), cpp_ics_void(AT, no), !, ( VQ == yes -> R = better ; R = worse ).
 cpp_ics_cmp(_, _, _, same).
+cpp_ics_void(T0, V) :- ccl_unref(T0, T1), cpp_type_or_self(T1, T2), catch(once(ccl_resolve_type(T2, T)), _, fail), ( T = ptr(_, E) -> true ; T = arr(_, E) ), catch(once(ccl_resolve_type(E, E1)), _, fail), ( E1 = base(_, [void]) -> V = yes ; V = no ).
 cpp_ics_ref(T0, K, R) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T1, T)), _, fail),
     ( T = ref(_, R0) -> K = ref ; T = rref(_, R0) -> K = rref ), catch(once(ccl_resolve_type(R0, R)), _, fail).
 cpp_cv_fewer(Q1, Q2) :- forall(member(Q, Q1), memberchk(Q, Q2)), member(Q, Q2), \+ memberchk(Q, Q1), !.
@@ -162,6 +167,12 @@ cpp_null_rank(T0, A, S) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type
 %% `f(3)' of `f(X)' beside `f(Y)' over `X(int)' and `Y(int)', an inherited constructor's class among them, took the first declared, where clang++
 %% says `call to 'f' is ambiguous'. The argument is of neither class nor of one derived from it, which a standard conversion takes
 cpp_user_convs(PT, QT, A) :- cpp_uc_class(PT, CP), cpp_uc_class(QT, CQ), CP \== CQ, cpp_uc_by(CP, A, B1), cpp_uc_by(CQ, A, B2), B1 \== B2.
+%% ... and a class argument whose conversion functions give a scalar parameter's type, beside another of them or a class's constructor (1.6.214): `f(d)' of `f(long)' beside
+%% `f(B)' over `operator int()' and `B(const A &)', and of `f(int)' beside `f(const char *)' over a conversion function to each, took one with no word
+cpp_user_convs(PT, QT, A) :- \+ cpp_uc_own(PT, A), \+ cpp_uc_own(QT, A), cpp_uc_any(PT, A, B1), cpp_uc_any(QT, A, B2), B1 \== B2.
+cpp_uc_own(T, A) :- cpp_ics_class(T, val, C), catch(cpp_class_of_type_of(A, D), _, fail), atom(D), cpp_ics_std(D, C), !.   % the argument's own class or a base of it, which no function converts it to
+cpp_uc_any(T, A, By) :- ( cpp_uc_class(T, C) -> cpp_uc_by(C, A, By) ; A \= init(_), catch(cpp_class_of_type_of(A, D), _, fail), atom(D), \+ cpp_lib_class(D), cpp_type_or_self(T, T1), \+ T1 = ref([], _), ccl_unref(T1, T2), catch(ccl_resolve_type(T2, RT), _, fail),
+    catch(cpp_conv_member(implicit, D, RT, CT, _), _, fail), By = conv(CT) ).
 cpp_std_over_user(PT, QT, A) :- cpp_uc_class(QT, CQ), cpp_twin_core(PT, KP), ccl_is_arith(KP), cpp_uc_by(CQ, A, _), catch(cpp_arg_type(A, AT0), _, fail), ccl_unref(AT0, AT), ccl_is_arith(AT), cpp_arg_fit(PT, A, S), S > 0.   % ... and a standard conversion is better than one (/2.2)
 cpp_uc_class(T0, C) :- catch(( cpp_type_or_self(T0, T1), once(ccl_resolve_type(T1, T)) ), _, fail), ( T = ref(_, X) -> cpp_type_const(X) ; T = rref(_, X) -> true ; X = T1 ), cpp_class_of_type(X, C), atom(C).
 %% the function that converts the argument to the class: a constructor of the class that is not explicit, or the argument's conversion function
@@ -233,7 +244,7 @@ cpp_exact_params([], []).
 cpp_exact_params([P|Ps], [A|As]) :- ( P = param(T, _) ; P = param(T, _, _) ), cpp_arg_exact(T, A), cpp_exact_params(Ps, As).
 cpp_arg_exact(PT, A) :- cpp_fn_template_ref(A, F), !, cpp_fn_target(PT, FnT), cpp_target_deduces(F, FnT).   % a template's name the target deduces is exact
 cpp_arg_exact(PT, A) :- ccl_type_of(A, AT), ccl_resolve_type(AT, fn(R2, Ps2, V2)), !, ccl_unref(PT, PT1), ccl_resolve_type(PT1, ptr(_, PF)), ccl_resolve_type(PF, fn(R1, Ps1, V1)), cpp_fn_types_agree(fn(R1, Ps1, V1), fn(R2, Ps2, V2)).   % a function DECAYS to the pointer: `std::hex' is exact for `ios_base &(*)(ios_base &)'
-cpp_arg_exact(PT0, A) :- cpp_ref_array_arg(PT0, A, V), !, V == exact, \+ cpp_category_mismatch(PT0, A).   % a reference to an array (1.6.214)
+cpp_arg_exact(PT0, A) :- cpp_ref_array_arg(PT0, A, V), !, V \== misfit, \+ cpp_category_mismatch(PT0, A).   % a reference to an array (1.6.214)
 cpp_arg_exact(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_exact_type(A, AT), AT \== unknown, PT0 \= ref(_, _), PT0 \= rref(_, _), ccl_unref(AT, AT0), ccl_resolve_type(AT0, arr(_, E)), !,   % an array is the pointer to its first element, an exact match ([conv.array], [over.ics.scs]; 1.6.196): `f(char *)' for a char array beside `f(const char *)'
     cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, ptr(_, P)), ccl_resolve_type(P, RP), ccl_resolve_type(E, RE), cpp_type_key(RP, KP), cpp_type_key(RE, KE), KP == KE, cpp_pointee_quals(RP, QP), cpp_pointee_quals(RE, QE), findall(X, ( member(X, [const, volatile]), memberchk(X, QP) ), Xs), findall(X, ( member(X, [const, volatile]), memberchk(X, QE) ), Xs).
 cpp_arg_exact(PT0, A) :- cpp_exact_type(A, AT), AT \== unknown,
@@ -386,7 +397,8 @@ cpp_register_([template(L, TPs0, function(FL, Sto, Ret, N, Ps, V, Body))|Is]) :-
     append(TPs0, ATPs, TPs), cpp_register_([template(L, TPs, function(FL, Sto, Ret, N, Ps1, V, Body))|Is]).
 cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ( nb_getval('$cpp_in_lib', no), cpp_deleted_fn_item(Item0, Item1) -> Item = Item1 ; Item = Item0 ),   % the program's deleted function template or explicit specialization, a candidate (0.258)
-    (   TPs = [_|_], cpp_mct_def(Item, C, L1, K, N0, Bs, NMs) -> cpp_nested_template_put(C, L1, TPs, K, N0, Bs, NMs)   % a MEMBER CLASS TEMPLATE of a PLAIN class, defined out of it (0.201, cpp_mct_def/7)
+    (   cpp_mct_def(Item, C, L1, K, N0, Bs, NMs), ( TPs == [] -> N0 = tmpl(_, _) ; true ) -> cpp_nested_template_put(C, L1, TPs, K, N0, Bs, NMs)   % a MEMBER CLASS TEMPLATE of a PLAIN class, defined out of it (0.201, cpp_mct_def/7)
+    ;   TPs == [], Item = template(_, TPs2, Item2), nb_getval('$cpp_in_lib', no), cpp_mctn_spec(Item2, H, NN, HPat, Pat2, Mm) -> assertz('$cpp_mdefn'(H, NN, [], HPat, TPs2, Pat2, Mm))   % an explicit specialization of an instance's member class template (1.6.219)
     ;   TPs = [_|_], nb_getval('$cpp_in_lib', no), cpp_mdefn_item(Item, H, NN, HPat, TPs2, Pat2, Mm) -> assertz('$cpp_mdefn'(H, NN, TPs, HPat, TPs2, Pat2, Mm))   % a member of a class template's member class template (1.6.214, cpp_mdefn_item/7)
     ;   TPs = [_|_], cpp_mdef_item(Item, C, none, Member) -> cpp_mdef_put(C, [], none, template(L, TPs, Member)), cpp_refresh_mts(C)   % a MEMBER TEMPLATE of a PLAIN class, defined out of it (0.117): `template <class F> T::T(F f, int x) : v(f(x)) {}' -- kept as a member template of the class, its body given to the declaration already registered
     ;   TPs == [], cpp_mfspec_item(Item, C, Pattern, M, MArgs, MI) -> assertz('$cpp_mfspec'(C, M, Pattern, MArgs, MI))   % an explicit specialization of a MEMBER TEMPLATE (1.6.214, cpp_mfspec_for/8)
@@ -403,6 +415,8 @@ cpp_register_([function(L, treq(R, Sto), Ret, N, Ps, V, Body)|Is]) :- atom(N), c
     cpp_template_put(N, TPs, function(L, Sto, Ret, N, Ps1, V, Body)), cpp_register_(Is).
 cpp_register_([function(L, Sto, Ret, N, Ps, V, Body)|Is]) :- atom(N), cpp_auto_params(Ps, 0, Ps1, TPs), TPs \== [], !,    % C++20: an abbreviated function template, a template of invented parameters
     cpp_template_put(N, TPs, function(L, Sto, Ret, N, Ps1, V, Body)), cpp_register_(Is).
+cpp_register_([declaration(L, Sto, B, [var(N, fn(Ret, Ps, V), I)])|Is]) :- atom(N), nb_getval('$cpp_in_lib', no), cpp_auto_params(Ps, 0, Ps1, TPs), TPs \== [], !,    % ... declared alone (1.6.219): `int f(auto x);' and a call of it were `not lowered yet: auto'
+    cpp_template_put(N, TPs, declaration(L, Sto, B, [var(N, fn(Ret, Ps1, V), I)])), cpp_register_(Is).
 cpp_register_([include(_, _, file(P, preprocessed, unit(Js)))|Is]) :- !, ( cpp_read_now_summarized(P, F) -> cpp_load_ast(F) ; cpp_index_header(Js) ), cpp_register_(Is).   % a library header, flattened: indexed by name, each item registered when a name is first asked for -- from the AST its read wrote, where there is one (0.218, below)
 cpp_register_([include(_, _, file(_, summary, summary(F)))|Is]) :- !, cpp_load_ast(F), cpp_register_(Is).              % served from its summary: its items from the AST file beside it (ccl_ast_write)
 cpp_register_([include(_, _, file(_, _, unit(Js)))|Is]) :- !, cpp_register_header(Js), cpp_register_(Is).   % a header read whole (the program's own): its classes and templates
@@ -438,7 +452,7 @@ cpp_register_([extern_c(_, Js)|Is]) :- !, cpp_register_(Js), cpp_register_(Is).
 %% Promoted at registration ('$cpp_promoted', by a member whose type -- or whose array's element type -- names a
 %% class), it goes a class's whole road: the implicit constructor, destructor and copy, the aggregate initialization
 %% member by member. A struct of plain members stays C's, its member types resolved in place (cpp_item's clause).
-cpp_register_([declare(L, base(Q, [struct(N, Ms)]))|Is]) :- atom(N), Ms \== none, \+ '$cpp_promoted'(N), cpp_struct_promotes(N, Ms), !,
+cpp_register_([declare(L, base(Q, [struct(N, Ms)]))|Is]) :- atom(N), Ms \== none, \+ '$cpp_promoted'(N), cpp_members_own([], Ms, Ms1), cpp_struct_promotes(N, Ms1), !,
     assertz('$cpp_promoted'(N)), cpp_trace(promoted(N)), cpp_register_([declare(L, base(Q, [class(struct, N, [], Ms)]))|Is]).
 %% A UNION AT NAMESPACE SCOPE WITH A CONSTRUCTOR, A DESTRUCTOR OR A METHOD IS A UNION CLASS (0.121), as a nested one (cpp_nested_class) and a
 %% union template's instance are: a class's whole road over the storage of a union ('$cpp_union'). The reader keeps it `union(N, Ms)', which the
@@ -472,6 +486,11 @@ cpp_read_now_summarized(P, F) :- atom(P), nb_current('$ccl_read_wrote', L), memb
 %% class template it is (cpp_nested_template_put/7), where the road of a member template defined out of a plain class kept
 %% it as a member's body and `layout_left::mapping<E>' had no template
 cpp_mct_def(declare(L, base(_, [class(K, scoped(Path, N0), Bs, Ms)])), C, L, K, N0, Bs, Ms) :- Ms \== none, cpp_mct_owner(Path, N0, C).
+%% ... of data members alone, which the reader gives as C's struct, and AN EXPLICIT SPECIALIZATION OF ONE (1.6.219; [temp.expl.spec]/2, [temp.class.spec]/5): `template <> struct Sp::Q<int> {
+%% static int v() { return 5; } };' was passed over with no word, and the template's own v ran; `template <class T> struct Sp::R { T t; };' was `implicit instantiation of undefined template'
+cpp_mct_def(declare(L, base(_, [struct(scoped(Path, N0), Ms)])), C, L, struct, N0, [], Ms) :- Ms \== none, cpp_mct_owner(Path, N0, C).
+%% ... of an instance's, `template <> template <> struct Sp<char>::Q<int> { ... };', which the instance takes (cpp_nested_mdefs/3)
+cpp_mctn_spec(declare(L, base(_, [S])), H, N, HPat, Pat, spec(L, K, Bs, Ms)) :- ( S = class(K, scoped(Path, tmpl(N, Pat)), Bs, Ms) ; S = struct(scoped(Path, tmpl(N, Pat)), Ms), K = struct, Bs = [] ), Ms \== none, atom(N), ccl_last(Path, tmpl(H, HPat)), atom(H), !.
 cpp_mct_owner(Path, N0, C) :- cpp_mdef_class(Path, C, none), ( N0 = tmpl(N, _) -> true ; N = N0 ), atom(N), '$cpp_nested_tmpl'(C, N, _), !.
 %% the declaration of a member template of a plain class, registered with the class and bodyless, takes the body of its out-of-class definition
 %% (the same merge an instance of a class template makes: the declaration's default arguments and template-parameter defaults stay)
@@ -706,7 +725,7 @@ cpp_load_member_classes(Items) :-
 cpp_member_class_name(arr(_, T), X) :- !, cpp_member_class_name(T, X).
 cpp_member_class_name(base(_, [typedef(X)]), X) :- atom(X), \+ catch('$cpp_cls'(X, _), _, fail).
 %% ... and so does a type that sizeof or alignof names (cpp_expr/3)
-cpp_load_type_class(T) :- ( cpp_member_class_name(T, X), catch(cpp_class(X, _), _, true) -> true ; true ).
+cpp_load_type_class(T) :- cpp_inst_wanted(T), ( cpp_member_class_name(T, X), catch(cpp_class(X, _), _, true) -> true ; true ).
 cpp_is_lazy(C) :- ( '$cpp_lazy_c'(C) ; '$cpp_lazy_p'(C) ), !.
 cpp_lazy_lib(C, Lib) :- ( cpp_lib_class(C) -> Lib = yes ; Lib = no ).   % what a lazy class's member is emitted as: the library's (unchecked) or the program's (checked)
 %% A LIBRARY TEMPLATE'S INSTANCE IS LAZY. A class instance used to emit every member function it has, so

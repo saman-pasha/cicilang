@@ -361,15 +361,16 @@ cpp_uncaptured(Ctx, Caps, Body, Names, Explicit, Implicit) :- nb_getval('$cpp_in
     ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(U, cpp_uncap_use(Body, unk, L, L-Caps, Ns, U), Us), Us \== [], !, cpp_uncap_say(Us, []), Implicit = Imp.
 cpp_uncaptured(_, _, _, _, _, []).
 cpp_must_capture(Ctx, N, CT) :- cpp_capturable(Ctx, N, CT), CT \== unknown, \+ cpp_block_decl(N, _), \+ ( ccl_enumerator_tag(N, Tag), CT = base(_, [typedef(Tag)]) ), \+ catch(ccl_resolve_type(CT, fn(_, _, _)), _, fail),   % an enumerator by its own type: the table of them has another function's too (1.6.218)
-    \+ ( nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), ( ccl_fr_in(F, '$lagg'(N), _) ; ccl_fr_in(F, '$cvp'(N), _) ; ccl_fr_in(F, '$sl'(N), _) ) ).
+    \+ ( nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), ccl_fr_in(F, '$sl'(N), _) ).
 %% each use: u(Name, Line, the lambda's line and captures); C what its place does with an object (cpp_read_place/4): a constant's name is a use where the place takes
 %% the object for certain, and any other name wherever it stands
 cpp_uncap_use(T, _, _, _, _, _) :- \+ compound(T), !, fail.
-cpp_uncap_use(id(N), C, L, Lm, Ns, u(N, L, Lm)) :- !, atom(N), memberchk(N, Ns), ( cpp_local_constant(N) -> cpp_read_kind(C, N, odr) ; true ).
+cpp_uncap_use(id(N), C, L, Lm, Ns, u(N, L, Lm)) :- !, atom(N), memberchk(N, Ns), ( ( cpp_local_constant(N) ; cpp_local_agg(N) ) -> cpp_read_kind(C, N, odr) ; true ).
 cpp_uncap_use(lambda(Cs, _, _, B), _, L, Lm, Ns0, U) :- !, findall(N, ( member(cap(K, N), Cs), memberchk(K, [val, ref]) ), Es), ( memberchk(cap(default, _), Cs) -> Lm1 = Lm ; Lm1 = L-Cs ),
     (   member(N, Es), memberchk(N, Ns0), U = u(N, L, Lm)
     ;   member(cap(K, _, E), Cs), cpp_init_cap_kind(K, C1), cpp_uncap_use(E, C1, L, Lm, Ns0, U)
     ;   findall(N, ( member(N, Ns0), \+ memberchk(N, Es) ), Ns), cpp_uncap_use(B, unk, L, Lm1, Ns, U) ).
+cpp_uncap_use(catch(P, B), _, L, Lm, Ns0, U) :- !, cpp_fv_params([P], Ps), findall(N, ( member(N, Ns0), \+ memberchk(N, Ps) ), Ns), cpp_uncap_use(B, unk, L, Lm, Ns, U).
 cpp_uncap_use(block(Is), _, L, Lm, Ns, U) :- is_list(Is), !, cpp_uncap_block(Is, L, Lm, Ns, U).   % a name that an earlier statement of the block declares is that one (1.6.218)
 cpp_uncap_use(T, C, L0, Lm, Ns, U) :- functor(T, F, _), F \== class, \+ cpp_uneval_form(F),
     ( arg(1, T, A), integer(A), A > 0, F \== int -> L = A ; L = L0 ), cpp_read_place(T, C, X, C1), cpp_uncap_use(X, C1, L, Lm, Ns, U).
@@ -418,9 +419,33 @@ cpp_static_lvalue(Ctx, index(E, int(_))) :- cpp_static_lvalue(Ctx, E).
 %% struct L { int a = n; int b = sizeof(v); L() : a(n + 1) {} };' was `use of undeclared identifier 'n'', a valid program. An initializer holds no declaration: it calls
 %% a static member function of the class, made for it, whose body begins with the static's declaration and gives the static
 cpp_local_statics(Ms0, Bs, Ms) :- findall(N, ( ck_sub_term(X, Ms0), nonvar(X), X = id(N), atom(N), ( cpp_static_key(N, _) -> true ; cpp_local(N) ) ), Ns0), Ns0 \== [], !, sort(Ns0, Ns),
-    findall(N-x, ( member(N, Ns), ( member(Mb, Ms0), cpp_member_named(Mb, N) -> true ; member(base(_, B), Bs), cpp_local_base_has(B, N) -> true ) ), Hs), cpp_local_statics_(Ms0, Hs, Ms1),
+    cpp_local_hid(Ns, Ms0, Bs, Hs), cpp_local_statics_(Ms0, Hs, Ms1),
     findall(A, ( member(M, Ms1), ( M = default_init(_, I) ; M = ctor(_, _, _, I, _) ; M = template(_, _, ctor(_, _, _, I, _)) ), ck_sub_term(X, I), nonvar(X), X = call(id(F), []), atom(F), atom_concat('$st_', N, F), cpp_static_giver(N, F, A) ), As0), sort(As0, As), append(Ms1, As, Ms).
 cpp_local_statics(Ms, _, Ms).
+%% the names of the list that a member of the class or of a base hides
+cpp_local_hid(Ns, Ms, Bs, Hs) :- findall(N-x, ( member(N, Ns), ( member(Mb, Ms), cpp_member_named(Mb, N) -> true ; member(base(_, B), Bs), cpp_local_base_has(B, N) -> true ) ), Hs).
+%% ... ANY OTHER USE OF AN AUTOMATIC LOCAL OF ITS FUNCTION ([class.local]/1, [basic.def.odr]/2; 1.6.219) is clang++'s `reference to local variable 'x' declared in enclosing function 'f'', with
+%% the note of its declaration; it was `use of undeclared identifier 'x''
+cpp_local_locals(Ms0, Bs, Ms) :- nb_getval('$cpp_in_lib', no), findall(N, ( ck_sub_term(X, Ms0), nonvar(X), X = id(N), atom(N), cpp_local(N) ), Ns0), Ns0 \== [], !, sort(Ns0, Ns), cpp_local_hid(Ns, Ms0, Bs, Hs), cpp_local_locals_(Ms0, Ms0, Hs, Ms).
+cpp_local_locals(Ms, _, Ms).
+cpp_local_locals_([], _, _, []).
+cpp_local_locals_([M0|Ms0], All, Hs, [M|Ms]) :- ( \+ cpp_local_unused(M0, All), cpp_local_local_(M0, Hs, M1) -> M = M1 ; M = M0 ), cpp_local_locals_(Ms0, All, Hs, Ms).
+%% (a default member initializer that each constructor's own initializer stands for is not used)
+cpp_local_unused(default_init(N, _), All) :- memberchk(ctor(_, _, _, _, _), All), \+ ( member(ctor(_, _, _, Is, _), All), \+ ( is_list(Is), memberchk(init(N, _), Is) ) ).
+cpp_local_local_(method(L, Q, R, N, Ps, V, B0), Hs, method(L, Q, R, N, Ps, V, B)) :- compound(B0), cpp_local_names(Ps, B0, Hs, B).
+cpp_local_local_(ctor(L, Q, Ps, Is0, B0), Hs, ctor(L, Q, Ps, Is, B)) :- compound(B0), cpp_local_names(Ps, Is0, Hs, Is), cpp_local_names(Ps, B0, Hs, B).
+cpp_local_local_(dtor(L, Q, B0), Hs, dtor(L, Q, B)) :- compound(B0), cpp_local_names([], B0, Hs, B).
+cpp_local_local_(default_init(N, E0), Hs, default_init(N, E)) :- cpp_local_names([], E0, Hs, E).
+cpp_local_local_(member(T0, N, W), Hs, member(T, N, W)) :- cpp_lambda_uneval_names([], T0, Hs, T1), cpp_local_names([], T1, Hs, T).
+cpp_local_local_(template(L, TPs, M0), Hs, template(L, TPs, M)) :- cpp_local_local_(M0, Hs, M).
+cpp_local_names(Ps, B1, Hs, B) :- cpp_lambda_free(Ps, B1, Ns0), findall(N-CT, ( member(N, Ns0), \+ memberchk(N-_, Hs), cpp_must_capture(none, N, CT) ), NTs), findall(N, member(N-_, NTs), Ns), ( nb_current('$cpp_line', L) -> true ; L = 0 ),
+    findall(u(N, UL), ( Ns \== [], cpp_uncap_use(B1, unk, L, L-[], Ns, u(N, UL, _)) ), Us), ( Us == [] -> B = B1 ; cpp_local_say(Us), findall(N-T, ( member(N-T, NTs), memberchk(u(N, _), Us) ), Rs), cpp_uneval_subst_all(Rs, B1, B2), cpp_local_placed(Rs, B2, B) ).
+%% (a refused use stands as an object at some address: one at none has a word of its own)
+cpp_local_placed([], B, B).
+cpp_local_placed([_-T|Rs], B0, B) :- ccl_unref(T, U), cpp_subst_term(deref(cast(ptr([], U), int(0))), deref(cast(ptr([], U), int(16))), B0, B1), cpp_local_placed(Rs, B1, B).
+cpp_local_say([]).
+cpp_local_say([u(N, L)|Us]) :- cpp_local_encl(N, L, W), T = with_notes(local_ref(N, W), [n(local(N, L), ['''', N, ''' declared here'])]), ( cpp_rc_on -> ir_rc_pend(error(not_lowered(T), where(file, line(L))), file) ; cpp_refuse(L, T) ), cpp_local_say(Us).
+cpp_local_encl(N, L, W) :- ( nb_current('$ccl_src_file', F) -> true ; nb_current('$ccl_file', F) ), ( dr_en_any(F, N, L, DL) -> true ; dr_note_place(local(N, L), F, DL) ), dr_en_toks(F, Ts), append(Pre, [tok(id, N, L)|_], Ts), ccl_encl_of(Pre, N, DL, W), !.
 cpp_local_base_has(B0, N) :- ( catch(cpp_base_name(B0, B), _, fail) -> cpp_has_member(B, N) ; atom(B0), ccl_tag(B0, Ms), member(member(_, N, _), Ms) ), !.
 cpp_local_statics_([], _, []).
 cpp_local_statics_([M0|Ms0], Hs, [M|Ms]) :- cpp_local_static_(M0, Hs, M), !, cpp_local_statics_(Ms0, Hs, Ms).
@@ -494,6 +519,7 @@ cpp_lconst_typed(_, V, int(V)).
 %% argument by value reads the value; an address, a reference's binding and any other use names the object, and captures it
 cpp_constant_reads(N, Body) :- cpp_local_constant(N), cpp_reads_value(Body, N, unk).
 cpp_local_constant(N) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), !, ( ccl_fr_in(F, '$cv'(N), _) -> true ; ccl_fr_in(F, '$cvf'(N), _) ), \+ ccl_fr_in(F, '$sl'(N), _).
+cpp_local_agg(N) :- nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), ccl_fr_in(F, '$lagg'(N), _), !.   % a constexpr array, record or pointer
 cpp_reads_value(T, _, _) :- \+ compound(T), !.
 cpp_reads_value(T, _, _) :- functor(T, F, _), memberchk(F, [sizeof, sizeof_type, alignof, alignof_expr, alignof_type, decltype, noexcept_expr]), !.   % an unevaluated operand reads nothing (1.6.214)
 cpp_reads_value(id(N0), N, C) :- !, ( N0 == N -> cpp_read_kind(C, N, val) ; true ).
@@ -507,11 +533,13 @@ cpp_init_cap_kind(K, C) :- ( K == init_ref -> C = odr ; C = val ).   % `[&r = kc
 %% `variable 'kc' cannot be implicitly captured', and so was a constant's value read beside a use of the object, `kc + use(kc)', at its own place too
 cpp_read_place(T, C, X, C) :- is_list(T), !, member(X, T).
 cpp_read_place(T, C, X, C1) :- cpp_read_parts(T, C, Cs), !, nth1(I, Cs, C1), arg(I, T, X).
-cpp_read_place(call(F, As), _, X, C) :- is_list(As), !, ( X = F, C = unk ; cpp_read_params(F, As, Ks), nth1(I, As, X), ( nth1(I, Ks, K) -> C = K ; C = val ) ).
+cpp_read_place(call(F, As), _, X, C) :- is_list(As), !, ( ( F = member(O, M), atom(M) -> X = O, C = odr ; X = F, C = unk ) ;   % a member function's object is the object (1.6.219): `[] { return x.get(); }' over a constexpr x was `use of undeclared identifier 'x''
+     cpp_read_params(F, As, Ks), nth1(I, As, X), ( nth1(I, Ks, K) -> C = K ; C = val ) ).
 cpp_read_place(T, _, X, unk) :- arg(_, T, X).
 cpp_read_parts(cond(_, _, _), C, [val, C, C]).
 cpp_read_parts(comma(_, _), C, [odr, C]).   % a value thrown away is not read ([expr.context]/2)
 cpp_read_parts(paren(_), C, [C]).
+cpp_read_parts(member(_, _), odr, [odr, unk]).
 cpp_read_parts(item(_, _), C, [unk, C]).
 cpp_read_parts(init(_), C, [C]).
 cpp_read_parts(ctor(_), C, [C]).
@@ -549,6 +577,7 @@ cpp_read_into(T, val) :- ( cpp_plain_written(T) ; T = base(_, [auto]) ; cpp_read
 cpp_read_into(_, unk).
 cpp_read_kind(ref(T), N, K) :- !, ( catch(( ccl_resolve_type(T, R), cpp_read_scalar(T), ccl_type_of(id(N), NT0), ccl_unref(NT0, NT), ccl_resolve_type(NT, RN), ir_unqual(R, R1), ir_unqual(RN, R2), \+ cpp_same_type(R1, R2) ), _, fail) -> K = val ; K = odr ).
 cpp_read_kind(K, _, K).
+cpp_read_kind(val, N, K) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(id(N), T), cpp_class_of_type(T, _) ), _, fail), !, K = odr.   % a class's value is its copy constructor's argument, and `x[1]' its operator's object (1.6.219)
 %% ... a call's arguments', by the parameters of the function where one alone has the name, else by those that every candidate agrees on
 cpp_read_params(F0, As, Ks) :- ( F0 = id(F) ; F0 = scoped([std], F) ), atom(F), catch(ccl_declared(F, fn(_, Ps, _)), _, fail), \+ cpp_fn_valset(F), !, cpp_read_params_of(Ps, As, Ks).
 cpp_read_params(F0, As, Ks) :- findall(Ks1, ( catch(cpp_read_cand(F0, Ps), _, fail), is_list(Ps), length(As, NA), cpp_arity_fits(Ps, NA), cpp_read_params_of(Ps, As, Ks1) ), Kss), Kss = [K1|_], !,
@@ -605,12 +634,13 @@ cpp_lambda_uneval_names(Ps, Body, Captures, Body1) :-
     cpp_lambda_free(Ps, Body, Names), ccl_used_names(Body, [], Used),
     findall(N-CT, ( member(N, Names), \+ memberchk(N, Used), \+ memberchk(N-_, Captures), cpp_local(N), ccl_type_of(id(N), CT), CT \== unknown ), NTs),
     cpp_uneval_subst_all(NTs, Body, Body2),
-    findall(N-CT, ( nb_getval('$cpp_in_lib', no), member(N, Names), memberchk(N, Used), \+ memberchk(N-_, Captures), cpp_local(N), cpp_local_constant(N), ccl_type_of(id(N), CT), CT \== unknown ), Cs), cpp_const_decltype(Cs, Body2, Body1).
+    findall(N-CT, ( nb_getval('$cpp_in_lib', no), member(N, Names), memberchk(N, Used), \+ memberchk(N-_, Captures), cpp_local(N), ( cpp_local_constant(N) -> true ; cpp_local_agg(N) ), ccl_type_of(id(N), CT), CT \== unknown ), Cs), cpp_const_decltype(Cs, Body2, Body1).
 %% ... AND A CONSTANT THAT THE BODY READS TOO HAS ITS TYPE IN `decltype(kc)' AND `decltype((kc))' ([dcl.type.decltype]/1): `[] { return kc + same<decltype(kc),
 %% const int>; }' asked the type of the value that stands for the name, int, with no word. The name alone: under any other form it may be a constant still
 cpp_const_decltype([], B, B) :- !.
 cpp_const_decltype(_, T, T) :- \+ compound(T), !.
 cpp_const_decltype(Cs, base(Q, [decltype(E)]), T) :- ( E = id(N) ; E = paren(id(N)) ), atom(N), memberchk(N-CT, Cs), !, cpp_uneval_subst(base(Q, [decltype(E)]), N, CT, T).
+cpp_const_decltype(Cs, sizeof(X), sizeof(X1)) :- nonvar(X), cpp_encl_root(X, N), memberchk(N-CT, Cs), !, cpp_uneval_subst(X, N, CT, X1).   % ... and a constexpr array's size beside its element, `sizeof u + u[1]' (1.6.219)
 cpp_const_decltype(Cs, T, T1) :- T =.. [F|As], cpp_const_decltype_l(As, Cs, Bs), T1 =.. [F|Bs].
 cpp_const_decltype_l([], _, []).
 cpp_const_decltype_l([A|As], Cs, [B|Bs]) :- cpp_const_decltype(Cs, A, B), cpp_shadow_drop(A, Cs, Cs1), cpp_const_decltype_l(As, Cs1, Bs).
@@ -712,6 +742,7 @@ cpp_fv_params(Ps, Ns) :- findall(N, ( is_list(Ps), member(P, Ps), ( P = param(_,
 cpp_fv(T, _, R, R) :- \+ compound(T), !.
 cpp_fv(id(N), Bs, Ns, R) :- atom(N), !, ( memberchk(N, Bs) -> Ns = R ; Ns = [N|R] ).
 cpp_fv(lambda(Caps, Ps, Ret, B), Bs, Ns, R) :- !, cpp_fv(Caps, Bs, Ns, R1), cpp_fv_params(Ps, Ps1), findall(N, ( member(cap(_, N, _), Caps), atom(N) ), Cs), append(Ps1, Cs, Bs1), append(Bs1, Bs, Bs2), cpp_fv(l(Ps, Ret, B), Bs2, R1, R).
+cpp_fv(catch(P, B), Bs, Ns, R) :- cpp_fv_params([P], Ps), !, append(Ps, Bs, Bs1), cpp_fv(B, Bs1, Ns, R).   % a handler's parameter (1.6.219): `[] { try { ... } catch (int p) { return p; } }' beside an outer p was `variable 'p' cannot be implicitly captured'
 cpp_fv(block(Is), Bs, Ns, R) :- is_list(Is), !, cpp_fv_block(Is, Bs, Ns, R).
 cpp_fv(T, Bs, Ns, R) :- cpp_fv_level(T, Vs, []), append(Vs, Bs, Bs1), T =.. [_|As], cpp_fv_list(As, Bs1, Ns, R).
 cpp_fv_list([], _, R, R).
@@ -754,7 +785,8 @@ cpp_bound_list([A|As], Ns) :- cpp_bound(A, N1), cpp_bound_list(As, N2), append(N
 cpp_lambda_written_ret(Ret0, Ps, Ret) :- cpp_in_frame(( ccl_declare_params(Ps), cpp_type(Ret0, Ret) )).
 cpp_lambda_ret(Ps, Body, Ret) :- cpp_lambda_ret(none, Ps, Body, Ret).
 cpp_lambda_auto_ret(Ctx, base(Q, [auto]), Ps, Body, Ret) :- memberchk(decltype_auto, Q), !, cpp_decltype_auto_ret(Ctx, Ps, Body, Ret0), ( Ret0 == none -> cpp_rc_no_result(none, Ps, Body, Ret) ; Ret = Ret0 ).
-cpp_lambda_auto_ret(Ctx, base(_, [auto]), Ps, Body, Ret) :- !, cpp_lambda_ret(Ctx, Ps, Body, Ret).
+cpp_lambda_auto_ret(Ctx, base(Q, [auto]), Ps, Body, Ret) :- !, cpp_lambda_ret(Ctx, Ps, Body, Ret), cpp_ret_constrained(0, base(Q, [auto]), Ret).
+cpp_lambda_auto_ret(Ctx, ptr(Q, P), Ps, Body, Ret) :- !, cpp_lambda_ret(Ctx, Ps, Body, R), cpp_auto_ptr_ret(ptr(Q, P), R, Ret).
 cpp_lambda_auto_ret(Ctx, Ret0, Ps, Body, Ret) :- Ret0 =.. [K, Q, base(QA, [auto])], cpp_lambda_ret_mode(Ctx, Ps, Body, keep, T0, Lv), ccl_unref(T0, T1), cpp_merge_quals(QA, T1, T), cpp_ref_auto_result(K, Q, T, Lv, Ret).
 %% A `decltype(auto)' RESULT IS THE FIRST RETURN'S decltype ([dcl.type.auto.deduct]/5; 0.132), the return desugared in the
 %% context as an `auto' result's is: an unparenthesized name or member access its DECLARED type, any other expression its
@@ -870,6 +902,7 @@ cpp_first_return_in_([typedef(_, Vs)|Ss], Ctx, E) :- !,   % A BLOCK TYPEDEF OF A
     cpp_first_return_in_(Ss1, Ctx, E).
 cpp_first_return_in_([S|Ss], Ctx, E) :- ( cpp_tag_step(plain, S, Ss, Ss1) -> true ; cpp_tag_step(enum, S, Ss, Ss1) ), !, cpp_first_return_in_(Ss1, Ctx, E).   % a plain class, a union or an enumeration of the body (1.6.196)
 cpp_first_return_in_([S|Ss], Ctx, E) :- S = declare(_, base(_, [E0])), compound(E0), functor(E0, F, _), memberchk(F, [enum, enum_class, struct, union]), !, cpp_enum_note_own(S), cpp_declare_only(Ctx, S), cpp_enum_in_frame(E0), cpp_first_return_in_(Ss, Ctx, E).
+cpp_first_return_in_([S|Ss], Ctx, E) :- S = declaration(_, _, base(_, [E0]), _), compound(E0), E0 = enum(_, Es), is_list(Es), !, cpp_enum_note_own(S), cpp_enum_in_frame(E0), cpp_declare_only(Ctx, S), cpp_first_return_in_(Ss, Ctx, E).   % ... with its objects, `[] { enum { a = 40 } e = a; return a + e; }' (1.6.214)
 cpp_first_return_in_([S|Ss], Ctx, E) :- S = bindings(_, _, Ns, _), memberchk(pack(_), Ns), !,   % A STRUCTURED BINDING PACK (0.198, cpp_binding_names): the statements after it name its elements, as cpp_stmts has them
     nb_setval('$cpp_bindpack', none), cpp_declare_only(Ctx, S), nb_getval('$cpp_bindpack', PB), nb_setval('$cpp_bindpack', none),
     ( PB == none -> Ss1 = Ss ; cpp_subst(Ss, PB, Ss1) ), cpp_first_return_in_(Ss1, Ctx, E).

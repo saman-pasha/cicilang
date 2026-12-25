@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+struct P { struct N { static int z; int k; }; union U { static int w; int i; float f; }; static const int c[3]; struct I { struct J { static int d; }; }; }; int P::N::z = 6; int P::U::w = 7; const int P::c[3] = {1, 2, 3}; int P::I::J::d = 8;
+template<class X> struct A { struct N { static X z; int k; struct M { static X y; int q; }; }; static N n; static N *p; static N mk(); }; template<class X> X A<X>::N::z = 9; template<class X> X A<X>::N::M::y = 10; template<class X> typename A<X>::N A<X>::n = {11}; template<class X> typename A<X>::N *A<X>::p = &A<X>::n; template<class X> typename A<X>::N A<X>::mk() { N r = {12}; return r; }
+namespace q { struct K { static int a; struct L { static int b; int v; }; }; int K::a = 13, K::L::b = 14; } 
+int main() { P::N n{1}; P::U u; u.i = 3; printf("%d %d %d %d %d\n", P::N::z, P::U::w, P::c[2], P::I::J::d, n.k + u.i); A<int>::N an{2}; A<int>::N::M am{3}; printf("%d %d %d %d %d %d\n", an.z, am.y, A<long>::n.k, A<int>::p->k, A<char>::mk().k, an.k + am.q); q::K::L l{4}; printf("%d %d %d\n", q::K::a, l.b, l.v); A<char>::N::z++; printf("%d\n", A<char>::N::z); }

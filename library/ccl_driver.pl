@@ -3369,6 +3369,7 @@ dr_diag(F, not_lowered(unary_operand(T)), where(_, line(L))) :- !, dr_error(F, L
 dr_diag(F, not_lowered(binary_operands(A, B0)), where(_, line(L))) :- !, dr_second_aka(A, B0, B), dr_error(F, L, ['invalid operands to binary expression (''', A, ''' and ''', B, ''')']).   % THE OPERANDS THAT AN OPERATOR DOES NOT TAKE (1.6.1, ir_binary_operands/5), in clang's words
 dr_diag(F, not_lowered(scalar_required(A)), where(_, line(L))) :- !, dr_error(F, L, ['used type ''', A, ''' where arithmetic or pointer type is required']).   % a record as the condition of `?:' (1.6.1, ir_scalar_expr/2)
 dr_diag(F, not_lowered(scalar_statement(A)), where(_, line(L))) :- !, dr_error(F, L, ['statement requires expression of scalar type (''', A, ''' invalid)']).   % a record as the condition of if, while, do or for (1.6.1)
+dr_diag(F, not_lowered(const_static(N, A)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to static data member ''', N, ''' with const-qualified type ''', A, '''']).   % (1.6.219)
 dr_diag(F, not_lowered(const_var(N, A)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to variable ''', N, ''' with const-qualified type ''', A, '''']).   % C: a const place, in clang's words (1.6.22, ir_c_const_place/2)
 dr_diag(F, not_lowered(const_member(M, A, _)), W) :- !, dr_diag(F, not_lowered(const_member(M, A)), W).
 dr_diag(F, not_lowered(const_member(M, A)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to non-static data member ''', M, ''' with const-qualified type ''', A, '''']).
@@ -3577,6 +3578,14 @@ dr_value_text(static_const, ['static member function cannot have ''const'' quali
 dr_value_text(virtual_place, ['''virtual'' can only appear on non-static member functions']).
 dr_value_text(explicit_place, ['''explicit'' can only be applied to a constructor or conversion function']).
 dr_value_text(pure_nonvirtual(M), ['''', M, ''' is not virtual and cannot be declared pure']).
+dr_value_text(constexpr_virtual, ['virtual function cannot be constexpr']).
+dr_value_text(constexpr_dtor, ['destructor cannot be declared constexpr']).
+dr_value_text(override_result(N, result_differs(A, B)), ['virtual function \'', N, '\' has a different return type (\'', A, '\') than the function it overrides (which has return type \'', B, '\')']) :- !.   % (1.6.214, cpp_override_result/7)
+dr_value_text(override_result(_, covariant_access(B, A, D)), ['invalid covariant return for virtual function: \'', B, '\' is a ', A, ' base class of \'', D, '\'']) :- !.
+dr_value_text(override_result(N, K), Ps) :- ( K = covariant_apart(A, B), W = ['\'', A, '\' is not derived from \'', B, '\''] ; K = covariant_incomplete(A), W = ['\'', A, '\' is incomplete']
+    ; K = covariant_quals(A, B), W = ['class type \'', A, '\' does not have the same cv-qualification as or less cv-qualification than class type \'', B, '\'']
+    ; K = covariant_ambiguous(D, B, PTs), findall(T, ( member(P, PTs), atomic_list_concat(['\n    ', P], T) ), Ts), append(['ambiguous conversion from derived class \'', D, '\' to base class \'', B, '\':'], Ts, W) ), !,
+    append(['return type of virtual function \'', N, '\' is not covariant with the return type of the function it overrides ('|W], [')'], Ps).
 dr_value_text(reference_unbound(N), ['declaration of reference variable \'', N, '\' requires an initializer']) :- atom(N), !.   % (1.6.214)
 dr_value_text(override_hides, ['non-virtual member function marked ''override'' hides virtual member function']).
 dr_value_text(override_hides(s), ['non-virtual member function marked ''override'' hides virtual member functions']).
@@ -3646,6 +3655,8 @@ dr_value_text(ret_value(F), ['void function ''', F, ''' should not return a valu
 dr_value_text(paren_init_list(A), ['cannot initialize non-class type ''', A, ''' with a parenthesized initializer list']).   % 1.6.196 (cpp_braced_args/3)
 dr_value_text(narrow_type(A, B), ['type ''', A, ''' cannot be narrowed to ''', B, ''' in initializer list [-Wc++11-narrowing]']).   % a narrowing conversion in a braced list (1.6.75, cpp_narrow_words/3)
 dr_value_text(narrow_nonconst(A, B), ['non-constant-expression cannot be narrowed from type ''', A, ''' to ''', B, ''' in initializer list [-Wc++11-narrowing]']).
+dr_value_text(enum_narrowed(V, B), ['enumerator value evaluates to ', V, ', which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).   % (1.6.214, cpp_enum_fits/3)
+dr_value_text(enum_past(V, B), ['enumerator value ', V, ' is not representable in the underlying type ''', B, '''']).
 dr_value_text(narrow_const(V, B), ['constant expression evaluates to ', V, ' which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).
 dr_value_text(not_callable(B), ['called object type ''', B, ''' is not a function or function pointer']).   % a call of an object that is no function (1.6.74, ir_uncallable/2)
 dr_value_text(void_value(initializing, B), ['initializing ''', B, ''' with an expression of incompatible type ''void''']).
@@ -3742,6 +3753,7 @@ dr_value_text(void_cast(const_kind, B), ['const_cast to ''', B, ''', which is no
 dr_value_text(void_cast(K, B), [S, ' from ''void'' to ''', B, ''' is not allowed']) :- dr_cast_spelled(K, S).
 dr_value_text(void_cast_pointer(B), ['cannot cast from type ''void'' to pointer type ''', B, '''']).
 dr_value_text(no_member_named(C, N), ['no member named ''', N, ''' in ''', S, '''']) :- dr_class_spelled(C, S).   % by a path (1.6.214, cpp_no_member/2)
+dr_value_text(local_ref(N, W), ['reference to local variable ''', N, ''' declared in enclosing ', W]).   % (1.6.219, cpp_local_names/4)
 dr_value_text(uncaptured(N, _), ['variable ''', N, ''' cannot be implicitly captured in a lambda with no capture-default specified']).   % (1.6.214, cpp_uncaptured/6)
 dr_value_text(no_member_in(F, global), ['no member named ''', F, ''' in the global namespace']).   % C++'s qualified name that nothing declares (1.6.27)
 dr_value_text(no_member_but(F, T0, G), ['no member named ''', F, ''' in ', T, '; did you mean '|Ws]) :- ( T0 = ns(T1) -> atomic_list_concat(['namespace ''', T1, ''''], T) ; T = 'the global namespace' ), ( G = simply(N) -> Ws = ['simply ''', N, '''?'] ; Ws = ['''', G, '''?'] ).   % (1.6.214, cpp_ns_lacks/3)
@@ -3766,6 +3778,8 @@ dr_value_text(incomplete_tentative(N), ['tentative definition has type ''', N, '
 dr_value_text(incomplete_new(N), ['allocation of incomplete type ''', N, '''']).   % ... C++'s new of it (1.6.61)
 dr_value_text(qual_def_undeclared(K, N, Ns), ['no ', K, ' named ''', N, ''' in namespace ''', Ns, '''']).
 dr_value_text(qual_def_undeclared_in(K, N, C), ['no ', K, ' named ''', N, ''' in ''', C, '''']).   % ... and `struct A::C { ... };' that A declared not   % C++'s `struct q::I { ... };' that q declared not (1.6.101)
+dr_value_text(constraints_unmet(K, N, B), ['constraints not satisfied for ', K, ' ''', S, ''' [with ', B, ']']) :- dr_short_name(N, S).   % (1.6.214, cpp_constraints_of/4)
+dr_value_text(deduced_unsatisfied(T, C), ['deduced type ''', T, ''' does not satisfy ''', C, '''']).
 dr_value_text(no_type_in_class(N, C), ['no type named ''', N, ''' in ''', C, '''']).   % ... and a class's (1.6.214)
 dr_value_text(no_type_in_ns(N, Ns), ['no type named ''', N, ''' in namespace ''', Ns, '''']).   % C++'s `n::U' of a namespace that declares no U (1.6.63)
 dr_value_text(array_value_init, ['array types cannot be value-initialized']).
@@ -3883,6 +3897,10 @@ dr_value_text(pointer_operand(arrow(record), A), ['member reference type ''', A,
 dr_value_text(pointer_operand(arrow(other), A), ['member reference type ''', A, ''' is not a pointer']).
 dr_value_text(index_operand, ['array subscript is not an integer']).
 dr_value_text(type_name_value(N), ['unexpected type name ''', N, ''': expected expression']).   % (1.6.196)
+dr_value_text(type_no_value(N), ['''', N, ''' does not refer to a value']).   % C++'s (1.6.214, ir_type_no_value/2)
+dr_value_text(template_no_args(N), ['use of class template ''', N, ''' requires template arguments']).
+dr_value_text(type_wants_paren, ['expected ''('' for function-style cast or type construction']).
+dr_value_text(nonstatic_use(M), ['invalid use of non-static data member ''', M, '''']).
 dr_value_text(type_name_lead, ['expected identifier or ''(''']).
 dr_value_text(register_address, ['address of register variable requested']).   % GNU's global register variable's (1.6.196)
 dr_value_text(address_of_bitfield, ['address of bit-field requested']).   % the address of a bit-field (1.6.86; C17 6.5.3.2/1, [expr.unary.op]/5)
@@ -5989,6 +6007,9 @@ dr_note_place(decl(N, L1), F, L) :- dr_name_decl_line(F, N, L1, L).   % the decl
 dr_note_place(near(N, L1), F, L) :- dr_en_any(F, N, L1, L).   % ... a parameter's too, the nearest (1.6.214)
 dr_note_place(local(N, L1), F, L) :- dr_file_tokens(F, Ts), ( dr_local_line(Ts, N, L1, [f(0, 0, 0)], L) -> true ; dr_name_decl_line(F, N, L1, L) ).   % the declaration of a local or a parameter that a line sees (1.6.214, cpp_uncap_say/1)
 dr_note_place(close(L0), F, L) :- dr_close_line(F, L0, L).   % the closing brace of the body that begins at a line or after it
+dr_note_place(tag(T), F, L) :- member(K, [struct, class, union]), catch(dr_tag_line(F, K, T, L), _, fail), !.   % a class's first declaration
+dr_note_place(base(X, Y), F, L) :- dr_base_spec(F, X, Y, L, _).   % a base's place in its class's head
+dr_note_place(member(C0, M), F, L) :- dr_class_spelled(C0, S), atomic_list_concat([K, P], ' (unnamed at ', S), !, atomic_list_concat(Ps, ':', P), append(_, [KA, _], Ps), atom_number(KA, KL), dr_file_tokens(F, Ts), append(_, [tok(_, K, KL), tok(p, '{', _)|R], Ts), dr_name_at(R, 0, M, L), !.   % a block's record of no name, by its key's place (1.6.219)
 dr_note_place(P0, F, L) :- compound(P0), arg(1, P0, C0), atom(C0), ( P0 = class(_), P = class(C) ; P0 = member(_, M), P = member(C, M) ), sub_atom(C0, B, _, _, '.local_'), B > 0, !, sub_atom(C0, 0, B, _, C), dr_note_place(P, F, L).   % ... a block's class by the name that the program writes (1.6.214)
 dr_note_place(member(C, M), F, L) :- dr_member_line(F, C, M, L).
 dr_note_place(class(C0), F, L) :- dr_class_at(F, C0, _, _, L, _), !.
@@ -5996,8 +6017,15 @@ dr_note_place(base(C0, B0), F, L) :- dr_class_plain(B0, B), dr_class_at(F, C0, _
 %% ... and an unnamed one's that a typedef names, at its key (1.6.214, ccl_td_named/2)
 dr_note_place(class(C0), F, L) :- dr_class_plain(C0, C), ccl_td_tag(C, _), dr_file_tokens(F, Ts), append(_, [tok(kw, K, L), tok(p, '{', _)|R0], Ts), memberchk(K, [struct, union]), dr_skip_braces(R0, 1, R), once(append(Ds, [tok(p, ';', _)|_], R)), memberchk(tok(id, C, _), Ds), !.
 dr_note_place(in(C, L), F, L) :- ( atom(C), sub_atom(C, _, _, _, '.local_') -> true ; dr_note_place(class(C), F, _) ).   % a line of a class that the file itself defines, a block's among them
+dr_note_place(ctok(concept(C), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(_, [tok(_, concept, _), tok(id, C, L0)|R], Ts), !, dr_ctok(R, K, N, L0, L).   % a constraint's atom in its concept or in its template's head (1.6.214, cpp_unsat_place/3)
+dr_note_place(ctok(head(tmpl(C)), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(Pre, [tok(_, C, L0)|_], Ts), last(Pre, tok(_, K0, _)), memberchk(K0, [struct, class, union]), !, dr_ctok_head(Pre, R), dr_ctok(R, K, N, L0, L).
+dr_note_place(ctok(head(abbr(L0)), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(_, [tok(A, X, L0)|R], Ts), !, dr_ctok([tok(A, X, L0)|R], K, N, L0, L).
+dr_note_place(ctok(head(line(L0)), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(Pre, [tok(A, X, L0)|R0], Ts), !, ( append(_, [tok(_, template, L0)|R], [tok(A, X, L0)|R0]) -> true ; dr_ctok_head(Pre, R1), append(R1, [tok(A, X, L0)|R0], R) ), dr_ctok(R, K, N, L0, L).
 dr_note_place(fn(operator(_), L), F, L) :- !, dr_file_tokens(F, Ts), memberchk(tok(kw, operator, L), Ts).   % a free operator's (1.6.214)
 dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), ( memberchk(tok(id, N, L), Ts) -> true ; atomic_list_concat(Ns, '.', N), last(Ns, M), memberchk(tok(id, M, L), Ts) -> true ; sub_atom(N, 0, _, _, 'op.'), memberchk(tok(_, operator, L), Ts) ).   % a namespace's, `n.f', by its own word (1.6.214)
+dr_ctok_head(Pre, R) :- ( append(_, [tok(_, template, _)|R1], Pre), \+ memberchk(tok(_, template, _), R1) -> R = R1 ; R = Pre ).
+dr_ctok(Ts, K, N, L0, L) :- ( K \== none, dr_ctok_nth(Ts, K, N, L1) -> L = L1 ; L = L0 ).
+dr_ctok_nth([tok(_, X, L)|Ts], K, N, L1) :- ( X == K -> ( N =:= 0 -> L1 = L ; N1 is N - 1, dr_ctok_nth(Ts, K, N1, L1) ) ; dr_ctok_nth(Ts, K, N, L1) ).
 dr_class_plain(C0, C) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), atom(C1) -> true ; C1 = C0 ), atomic_list_concat(Ps, '.', C1), last(Ps, C).   % the name that the class's own text has
 %% where the file defines the class X: its key's word, its name, the name's line and the tokens after it; of several of one name the one in X's own scopes (1.6.214),
 %% where a note under `n::A' named the line of the file's `A'
@@ -6018,7 +6046,7 @@ dr_past_words(Ts, Ts).
 dr_local_class(X, N, L) :- atom(X), once(sub_atom(X, _, _, _, '.local_')), catch('$cpp_localcls'(at(L0, _)-class(_, N, _, _), X), _, fail), atom(N), N \== anon, integer(L0), ( ccl_line_plain(L0, _, L) -> true ; L = L0 ), !.
 dr_class_body_next([tok(p, P, _)|Ts]) :- ( P == '{' -> true ; P == ':' ; P == '<', append(_, [tok(p, '{', _)|_], Ts) ), !.
 dr_class_body_next([tok(_, final, _)|Ts]) :- dr_class_body_next(Ts).
-dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(_, [tok(K, P, _), tok(id, N, L0), tok(p, Q, _)|_], Ts), integer(L0), L0 =< L1, memberchk(Q, ['=', ';', ',', '{', '[', ')']), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else]) ; memberchk(P, ['*', '&']) ) ), Ls), last(Ls, L).
+dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(_, [tok(K, P, _), tok(id, N, L0), tok(p, Q, _)|_], Ts), integer(L0), L0 =< L1, ( memberchk(Q, ['=', ';', ',', '{', '[', ')']) -> true ; Q == '(', K == id ), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else]) ; memberchk(P, ['*', '&']) ) ), Ls), last(Ls, L).
 %% ... its declarators in the blocks that are open at the line, the innermost's last: a frame a block, f(Depth, Own, In), Own the line of the last one outside
 %% parentheses and In that of a parameter's, which ends with the body or the declaration that follows the list
 dr_local_line([], _, _, Fs, L) :- dr_local_top(Fs, L).
@@ -6816,7 +6844,7 @@ dr_ar_late(A, Old) :- atom(A), dr_attr_name_norm(g, A, N), \+ ( member(B-_, Old)
 %% the declarators after the specifiers, to the `;' or the function's body
 dr_spec_scan([], []) :- !.
 dr_spec_scan([tok(kw, typedef, L)|Ts], Ws) :- dr_typedef_nameless(Ts), \+ dr_typedef_spans_include(L, Ts), !, Ws = [w(tokw('typedef requires a name', ' [-Wmissing-declarations]'), none, L)|Ws1], dr_spec_scan(Ts, Ws1).
-dr_spec_scan([T|Ts], Ws) :- dr_spec_tok(T), !, dr_spec_run([T|Ts], Run, Rest), dr_run_dups(Run, [], Ws, Ws1), dr_spec_scan(Rest, Ws1).
+dr_spec_scan([T|Ts], Ws) :- dr_spec_tok(T), !, dr_spec_run([T|Ts], Run, Rest), dr_run_dups(Run, [], Ws, Ws0), dr_run_refq(Run, Ws0, Ws1), dr_spec_scan(Rest, Ws1).
 dr_spec_scan([_|Ts], Ws) :- dr_spec_scan(Ts, Ws).
 dr_spec_tok(tok(id, _, _)) :- !.
 dr_spec_tok(tok(kw, K, _)) :- dr_spec_word(K).
@@ -6829,6 +6857,15 @@ dr_run_dups([], _, Ws, Ws).
 dr_run_dups([tok(_, W, L)|Ts], Seen, Ws, Ws0) :- dr_dup_word(W), !,
     ( memberchk(W, Seen) -> atomic_list_concat(['duplicate \'', W, '\' declaration specifier'], M), Ws = [w(tokw(M, ' [-Wduplicate-decl-specifier]'), none, L)|Ws1], dr_run_dups(Ts, Seen, Ws1, Ws0) ; dr_run_dups(Ts, [W|Seen], Ws, Ws0) ).
 dr_run_dups([_|Ts], Seen, Ws, Ws0) :- dr_run_dups(Ts, Seen, Ws, Ws0).
+%% ... AND A const OR A volatile OF A TYPEDEF THAT IS A REFERENCE, which the reference takes not ([dcl.ref]/1; 1.6.219): `const IR m = g;' over `typedef int &IR;' is clang++'s `'const' qualifier on
+%% reference type 'IR' (aka 'int &') has no effect', at each place that writes one
+dr_run_refq(Run, Ws, Ws0) :- ccl_lang(cpp), once(append(Pre, [tok(id, N, _)|Post], Run)), \+ ( member(tok(kw, K, _), Run), \+ memberchk(K, [const, volatile, static, extern, inline, typedef, register, constexpr, mutable, thread_local, friend, virtual]) ), !,
+    ( atom(N), catch(ccl_typedef_of(N, T0), _, fail), catch(ccl_resolve_type(T0, R), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), catch(ir_type_aka(base([], [typedef(N)]), S), _, fail) -> dr_run_cvs(Post, Cs), append(Pre, Cs, Qs), dr_run_refqs([const, volatile], Qs, S, Ws, Ws0) ; Ws = Ws0 ).
+dr_run_refq(_, Ws, Ws).
+dr_run_cvs([tok(kw, K, L)|Ts], [tok(kw, K, L)|Cs]) :- !, dr_run_cvs(Ts, Cs).
+dr_run_cvs(_, []).
+dr_run_refqs([], _, _, Ws, Ws).
+dr_run_refqs([Q|Qs], Run, S, Ws, Ws0) :- ( memberchk(tok(kw, Q, L), Run) -> atomic_list_concat(['\'', Q, '\' qualifier on reference type \'', S, '\' has no effect'], M), Ws = [w(tokw(M, ' [-Wignored-reference-qualifiers]'), none, L)|Ws1] ; Ws = Ws1 ), dr_run_refqs(Qs, Run, S, Ws1, Ws0).
 dr_dup_word(W) :- atom(W), memberchk(W, [const, volatile, restrict, static, extern, inline, unsigned, signed, short, register, typedef]).
 dr_typedef_nameless(Ts) :- dr_typedef_body(Ts, 0, Body0), exclude(dr_fn_word, Body0, BodyQ), BodyQ \== [], exclude(dr_cv_word, BodyQ, Body1), ( Body1 == [] -> Body = BodyQ ; Body = Body1 ),   % (`typedef volatile struct S;' too, 1.6.214)
     (   last(Body, tok(p, '}', _)) -> append(Pre, [tok(p, '{', _)|_], Body), !, \+ memberchk(tok(p, '=', _), Pre)   % (an initializer's, `typedef int A[2] = { 1, 2 };', 1.6.214)

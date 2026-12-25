@@ -70,7 +70,15 @@ cpp_primary_entry(L, C, M, K, Ret, Ps, V, id(TN), [Fn]) :- cpp_final_impl(C, M, 
 cpp_primary_entry(L, C, M, K, Ret, Ps, V, id(TN), [Fn]) :- cpp_vprim_far(C, C, [], M, K, _, _), !,   % a nearly empty primary virtual base's own slot where another sub-object holds the base (0.174): through the complete object
     cpp_slot_impl(C, M, K, Impl), cpp_slot_name(M, K, SN), atomic_list_concat([C, '.thunkpv.', SN], TN), cpp_vt_owner(C, Owner), cpp_this_type(Owner, [], ThisT),
     cpp_mk_thunk(L, TN, Impl, Ret, Ps, V, ThisT, cast(ptr([], base([], [typedef(C)])), id(this)), Fn).
-cpp_primary_entry(_, C, M, K, _, _, _, E, []) :- ( cpp_slot_def(C, M, K, Impl) -> E = id(Impl) ; cpp_slot_none(C, M, K, E) ).
+cpp_primary_entry(L, C, M, K, Ret, Ps, V, E, Fs) :- cpp_slot_own_entry(L, [C, '.thunkc.'], C, M, K, Ret, Ps, V, none, E, Fs).
+%% a sub-object's own implementation of a slot: the function, or where its result lies elsewhere than the slot's a thunk that converts it (1.6.214, cpp_slot_covariant/4), or none
+cpp_slot_own_entry(L, Pre, N, M, K, Ret, Ps, V, TT0, E, Fs) :-
+    (   cpp_slot_def(N, M, K, Impl)
+    ->  (   \+ memberchk(M, ['$dtor', '$dtor_del']), catch(cpp_ita_covariant(Impl, Ret, Y, X), _, fail), cpp_ret_moves(Y, X)
+        ->  cpp_slot_name(M, K, SN), append(Pre, [SN], Ns), atomic_list_concat(Ns, TN), ( TT0 == none -> cpp_vt_owner(N, Owner), cpp_this_type(Owner, [], TT) ; TT = TT0 ),
+            cpp_mk_thunk(L, TN, Impl, Ret, Ps, V, TT, cast(ptr([], base([], [typedef(N)])), id(this)), Fn), E = id(TN), Fs = [Fn]
+        ;   E = id(Impl), Fs = [] )
+    ;   cpp_slot_none(N, M, K, E), Fs = [] ).
 cpp_mk_thunk(L, TN, Impl, Ret, Ps, V, TT, Adj, function(L, static, Ret, TN, [param(TT, this)|Ps1], V, Body)) :-
     cpp_thunk_params(Ps, 1, Ps1, Ids), Call = call(id(Impl), [Adj|Ids]),
     ( ccl_resolve_type(Ret, base(_, [void])) -> Body = block([expr(L, Call)]) ; Body = block([return(L, Call)]) ),
@@ -291,7 +299,8 @@ cpp_ct_entry(L, C, P, Hops, M, K, Ret, Ps, Var, ThisT, id(TN), [Fn]) :- \+ membe
 cpp_ct_entry(L, C, P, Hops, M, K, Ret, Ps, Var, ThisT, id(TN), [Fn]) :- cpp_vprim_far(C, P, Hops, M, K, I, IH), !,   % a nearly empty primary virtual base's own slot, the base claimed by another sub-object (0.174): a thunk moving `this' to it
     cpp_slot_impl(P, M, K, Impl), cpp_slot_name(M, K, SN), cpp_ct_j(C, P, Hops, J), atomic_list_concat([C, '.ctthunkv', J, '.', SN], TN),
     cpp_far_adj(C, Hops, I, IH, Adj), cpp_mk_thunk(L, TN, Impl, Ret, Ps, Var, ThisT, Adj, Fn).
-cpp_ct_entry(_, _, P, _, M, K, _, _, _, _, E, []) :- ( memberchk(M, ['$dtor', '$dtor_del']) -> cpp_dtor(P, Impl) ; cpp_slot_def(P, M, K, Impl) ), !, E = id(Impl).
+cpp_ct_entry(_, _, P, _, M, _, _, _, _, _, E, []) :- memberchk(M, ['$dtor', '$dtor_del']), cpp_dtor(P, Impl), !, E = id(Impl).
+cpp_ct_entry(L, C, P, Hops, M, K, Ret, Ps, Var, ThisT, E, Fs) :- cpp_slot_def(P, M, K, _), !, cpp_ct_j(C, P, Hops, J), cpp_slot_own_entry(L, [C, '.ctthunkc', J, '.'], P, M, K, Ret, Ps, Var, ThisT, E, Fs).
 cpp_ct_entry(_, _, _, _, _, _, _, _, _, _, nullptr, []).
 cpp_ctor_vb_table(L, C, P, Hops, V, Items) :- cpp_vb_table_name(C, V, VN), ( VN == '$vp' -> Hops \== [], cpp_vp_class(C, P, V), VDes = [] ; '$cpp_vb_claim'(C, V, CH) -> \+ cpp_vptr_shared(P, Hops, CH), cpp_poly_designator(CH, VDes) ; '$cpp_poly_extra'(C, V, VN), cpp_poly_hops(C, VN, VH), cpp_poly_designator(VH, VDes) ),   % ... at the hops its name joins (0.235)   % a virtual base a sub-object takes as its primary has a table of its own only where it does not share the pointer of the one being built (0.174) -- the ones at the object's own address, the class's primary virtual base and those inside it, one (0.176)
     cpp_ct_j(C, P, Hops, J), cpp_hops_offset(C, Hops, none, POff),
@@ -313,7 +322,7 @@ cpp_ct_vb_entry(L, C, P, V, S, M, K, Ret, Ps, Var, Delta, ThisT, id(TN), [Fn]) :
 cpp_ct_vb_entry(L, C, _, V, S, M, K, Ret, Ps, Var, _, ThisT, id(TN), [Fn]) :- cpp_vbase_loc(C, V, VH), VH \== [], cpp_vprim_far(C, V, VH, M, K, I, IH), !,   % a nearly empty primary virtual base's own slot, the base claimed by another sub-object (0.174)
     cpp_slot_impl(V, M, K, Impl), cpp_slot_name(M, K, SN), cpp_vb_table_name(C, V, VN), atomic_list_concat([C, '.ctthunkv', VN, S, '.', SN], TN),
     cpp_far_adj(C, VH, I, IH, Adj), cpp_mk_thunk(L, TN, Impl, Ret, Ps, Var, ThisT, Adj, Fn).
-cpp_ct_vb_entry(_, _, _, V, _, M, K, _, _, _, _, _, E, []) :- ( cpp_slot_def(V, M, K, Impl) -> E = id(Impl) ; cpp_slot_none(V, M, K, E) ).
+cpp_ct_vb_entry(L, C, _, V, S, M, K, Ret, Ps, Var, _, ThisT, E, Fs) :- cpp_vb_table_name(C, V, VN), cpp_slot_own_entry(L, [C, '.ctthunkc', VN, S, '.'], V, M, K, Ret, Ps, Var, ThisT, E, Fs).
 %% THE SECONDARY CONSTRUCTION TABLE of a sub-object N of X at S, in D's layout (0.172): N's slots with X's final overriders --
 %% a thunk moving `this' from N back to X, a fixed distance in X's non-virtual part --, N's virtual bases' offsets from N where D
 %% lays them, the offset to top -(N's offset in X) and X's type_info, as clang's construction vtable group of X-in-D has it
@@ -343,7 +352,7 @@ cpp_ct_sec_entry(L, X, N, sec(TPre, _, _), M, K, Ret, Ps, Var, Delta, ThisT, id(
 cpp_ct_sec_entry(L, _, N, sec(TPre, C, HopsN), M, K, Ret, Ps, Var, _, ThisT, id(TN), [Fn]) :- cpp_vprim_far(C, N, HopsN, M, K, I, IH), !,   % a nearly empty primary virtual base's own slot, the base claimed by another sub-object (0.174)
     cpp_slot_impl(N, M, K, Impl), cpp_slot_name(M, K, SN), atomic_list_concat([TPre, '.v.', SN], TN),
     cpp_far_adj(C, HopsN, I, IH, Adj), cpp_mk_thunk(L, TN, Impl, Ret, Ps, Var, ThisT, Adj, Fn).
-cpp_ct_sec_entry(_, _, N, _, M, K, _, _, _, _, _, E, []) :- ( cpp_slot_def(N, M, K, Impl) -> E = id(Impl) ; cpp_slot_none(N, M, K, E) ).
+cpp_ct_sec_entry(L, _, N, How, M, K, Ret, Ps, Var, _, ThisT, E, Fs) :- arg(1, How, TPre), cpp_slot_own_entry(L, [TPre, '.c.'], N, M, K, Ret, Ps, Var, ThisT, E, Fs).
 %% THE CONSTRUCTION TABLE OF A BASE N INSIDE A VIRTUAL BASE V of X (1.6.151; the ABI's secondary virtual pointers of a base reached
 %% along a virtual path): N's slots with X's final overriders, each by a thunk that moves `this' from N to its overrider's
 %% sub-object, the offset to top -(N's offset from X) and X's type_info, as clang's construction vtable of X-in-D has it. Until
@@ -518,7 +527,8 @@ cpp_thunk_entry(L, C, N, S, M, K, Ret, Ps, V, Off, ThisT, DyingT, id(TN), [funct
 cpp_thunk_entry(L, C, N, S, M, K, Ret, Ps, V, Off, ThisT, _, id(TN), [Fn]) :- cpp_poly_hops(C, S, NHops), cpp_vprim_far(C, N, NHops, M, K, _, _), !,   % a nearly empty primary virtual base's own slot, the base claimed by another sub-object (0.174): through the complete object, as an override is
     cpp_slot_impl(N, M, K, Impl), cpp_slot_name(M, K, SN), atomic_list_concat([C, '.thunk', S, '.', SN], TN),
     cpp_mk_thunk(L, TN, Impl, Ret, Ps, V, ThisT, cast(ptr([], base([], [typedef(C)])), bin('-', cast(ptr([], base([], [char])), id(this)), Off)), Fn).
-cpp_thunk_entry(_, _, N, _, M, K, _, _, _, _, _, _, E, []) :- ( M == '$dtor' -> cpp_dtor(N, Impl) ; M == '$dtor_del' -> cpp_d0_name(N, Impl) ; cpp_slot_def(N, M, K, Impl) ) -> E = id(Impl) ; cpp_slot_none(N, M, K, E).
+cpp_thunk_entry(_, _, N, _, M, _, _, _, _, _, _, _, id(Impl), []) :- ( M == '$dtor' -> cpp_dtor(N, Impl) ; M == '$dtor_del' -> cpp_d0_name(N, Impl) ), !.
+cpp_thunk_entry(L, C, N, S, M, K, Ret, Ps, V, _, ThisT, _, E, Fs) :- cpp_slot_own_entry(L, [C, '.thunkc', S, '.'], N, M, K, Ret, Ps, V, ThisT, E, Fs).
 %% a thunk's parameters, each named for the call it makes: an unnamed one, or one whose name is no atom, `$t<I>' (0.141: the
 %% instance thunk's copy of this predicate, further down, was joined to it by cocolog and answered second)
 cpp_thunk_params([], _, [], []).

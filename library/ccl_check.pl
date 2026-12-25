@@ -1682,6 +1682,8 @@ ck_static_value(addr(deref(E))) :- ck_static_value(E), !.   % `&*X' is X: a stat
 ck_static_value(addr(E)) :- ( E = rtti(_) ; E = rtti_dyn(_) ), !.   % `&typeid(X)' (1.6.196; [expr.typeid]/1, /7): the std::type_info lives as long as the program, `const std::type_info *a; { a = &typeid(S); }' was `plain pointer not consumed'
 ck_static_value(addr(E)) :- ( E = id(N) -> atom(N), ccl_func_name(N) ; ccl_literal_type(E, _) ), !.   % a literal's address, `char (*p)[4] = &"abc";', and the function's own name's (1.6.218; C17 6.4.5/6)
 ck_static_value(addr(E)) :- ( E = arrow(P, _) ; E = index(P, _), \+ ck_array_typed(P) ), ck_static_value(P), !.   % `&p->k' and `&p[i]' of a pointer into static storage (1.6.214, ck_static_locals/4)
+ck_static_value(addr(E)) :- ck_given_static(E), !.   % `struct L { int *q = &s; };' over its function's static s, which a static member function of the class gives (1.6.219, cpp_static_giver/3): `no owner behind'
+ck_static_value(call(id(F), As)) :- ck_given_static(call(id(F), As)), catch(ccl_declared(F, fn(ref(_, T), _, _)), _, fail), catch(ccl_resolve_type(T, T1), _, fail), ( T1 = arr(_, _) -> true ; T1 = ptr(Q, _), \+ ( is_list(Q), memberchk(own, Q) ) ), !.   % ... an array, and a plain pointer read out of a static one, as out of a global's slot
 ck_static_value(addr(E)) :- !, ck_storage_base(E, N), ck_is_global(N).
 ck_static_value(id(N)) :- atom(N), nb_current('$ck_static_ptrs', L), L \== [], memberchk(N, L), !.   % (1.6.214, ck_static_locals/4)
 ck_static_value(global_fn(_)) :- !.   % the file's function that a qualified name gives beside a local (1.6.34)
@@ -1712,6 +1714,9 @@ ck_static_value(stmt_expr(block(Is))) :- ck_block_static_place(Is), !.   % A STA
 ck_static_value(stmt_expr(block(Is))) :- ck_static_complit(Is), !.   % A STATIC COMPOUND LITERAL, the reader's static local of an unnamed object (1.6.31, ck_static_complit/1)
 ck_static_value(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$at', _, N), member(declaration(_, _, _, Vs), Is), memberchk(var(N, _, I), Vs), !, I \== none, ck_static_value(I).   % A PLACEMENT NEW IN STATIC STORAGE (1.6.214): `B *b = new (buf) B;' of a B with a constructor over the file's or a static local's buffer was `plain pointer not consumed'
 ck_static_value(stmt_expr(B)) :- ck_block_value(B, E), !, ck_static_value(E).   % a block of declarations alone, then its value (1.6.22, ck_block_value/2)
+ck_given_static(call(id(F), _)) :- atom(F), sub_atom(F, _, _, _, '.$st_'), !.
+ck_given_static(index(E, _)) :- ck_given_static(E).
+ck_given_static(member(E, _)) :- ck_given_static(E).
 ck_pointer_arg(addr(_)) :- !.
 ck_pointer_arg(A) :- catch(ccl_type_of(A, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, T1), _, fail), ( T1 = ptr(_, _) ; T1 = arr(_, _) ), !.
 %% A FILL OF AN OBJECT WITH OWNERS WRITES OVER THEM (0.297): `memset(&x, v, n)' over an object that holds an own pointer,
@@ -1886,12 +1891,11 @@ ck_return_static(E) :- catch(( ck_null(E) ; ck_static_value(E) ; ck_loaded_value
 ck_return_static(E) :- ( E = compound_lit(_, _) -> true ; ck_strip_casts(E, E1), E1 = compound_lit(_, _) ), ck_static_record(E), !.   % `return (struct R){1, "z"};' and C++'s `return {1, "z"};' (1.6.214)
 %% ... and a list whose aggregate is made member by member, the desugaring's temporary (1.6.214): each member given static storage, a null or a number, each constructor
 %% of a part numbers alone -- `L mk(int n) { return { n }; }' of `struct L { A z; int *p = nullptr; };' over `A(int)' was `no owner behind: 'a'' at `L a = mk(5);'
-ck_return_static(stmt_expr(block(Is))) :- append(Is0, [expr(_, id(N))], Is), atom(N), once(( sub_atom(N, 0, _, _, '$tmp') ; sub_atom(N, 0, _, _, '$ret') )), forall(member(I, Is0), ck_static_part(I, N)), !.
+ck_return_static(stmt_expr(block(Is))) :- nb_setval('$ck_sr_made', []), append(Is0, [expr(_, id(N))], Is), atom(N), once(( sub_atom(N, 0, _, _, '$tmp') ; sub_atom(N, 0, _, _, '$ret') )), forall(member(I, Is0), ck_static_part(I, N)), !.
 %% ... AND AN OBJECT PLACED IN SUCH STORAGE, `return ::new (p) T(a...);' of an arena's member (1.6.214; [new.delete.placement]): the placement is its place, no new memory
 ck_return_static(cond(_, A, B)) :- ck_return_static(A), ck_return_static(B), !.
 ck_return_static(stmt_expr(block([declaration(_, _, _, [var(N, _, P)])|Is]))) :- atom(N), sub_atom(N, 0, _, _, '$at_'), last(Is, expr(_, id(N))), ck_strip_casts(P, P1), !, ck_return_static(P1).
-ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_filled(L, B).
-ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_made(L, B).
+ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ( ck_static_filled(L, B) -> true ; ck_static_made(L, B) -> true ; nb_setval('$ck_sr_made', []), ck_static_built(L, B) ), !.
 %% A LOCAL RECORD THAT ITS FUNCTION FILLS WITH STATIC VALUES AND RETURNS (1.6.35): `struct tok t = { "lit", n }; return
 %% t;' answered a value with no owner behind at its caller. The local is declared once, plain, with braces whose every
 %% value that carries a pointer is such a return (a literal, a null, a static place). A later store into it is the store
@@ -1916,7 +1920,20 @@ ck_static_items([]).
 ck_static_items([item(_, V)|Is]) :- ( V = init(Js) -> ck_static_items(Js) ; ck_number_read(V) -> true ; ck_static_leaf(V) ), ck_static_items(Is).
 ck_static_part(declaration(_, _, _, [var(N, _, none)]), N).
 ck_static_part(expr(_, assign('=', L, V)), N) :- ck_static_part_of(L, N), ck_static_leaf(V).
-ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), ck_static_part_of(L, N), forall(member(X, As), ( catch(( ccl_type_of(X, T), ccl_resolve_type(T, R), ccl_is_arith(R) ), _, fail) -> true ; ck_static_leaf(X) )).   % (and static storage, or a place in a parameter's object, 1.6.214)
+ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), ck_static_part_of(L, N), forall(member(X, As), ck_static_made_arg(X)).
+%% ... AND ONE THAT A CONSTRUCTOR MAKES OF SUCH VALUES (1.6.219): `M mk() { M a("p"); return a; }' over a class that keeps the pointer was `no owner behind: 'a'' at
+%% `M a = mk();', where a plain struct's `K a = {"p"};' was taken. Each call that is given the object's address gives it numbers, static storage and other
+%% such objects alone; one that hands the object on in another place is none
+ck_static_built(L, B) :-
+    findall(T-I, ( ck_sub_term(declaration(_, Sto, _, Ds), B), member(var(L, T, I), Ds), Sto \== static, Sto \== extern ), [T-none]), ccl_lang(cpp), catch(ck_carries_type(T), _, fail),
+    findall(F-As, ( ck_sub_term(call(id(F), [A|As]), B), ck_strip_casts(A, addr(P)), ck_static_part_of(P, L) ), Ass), Ass \== [], \+ ( member(F0-_, Ass), \+ ( atom(F0), atomic_list_concat([C, C1|_], '.', F0), ( C1 == C ; C1 == dtor ) ) ),   % (each call a constructor's or the destructor's)
+    \+ ( ck_sub_term(call(_, [A0|As1]), B), is_list(As1), \+ ( As1 = [_], ck_strip_casts(A0, addr(id(R0))), atom(R0), sub_atom(R0, 0, _, _, '$ret') ), member(X, As1),   % (the result's own copy)
+         ck_strip_casts(X, X1), ( X1 == id(L) ; X1 = addr(P1), ck_static_part_of(P1, L) ) ),
+    \+ ( ck_sub_term(X3, B), nonvar(X3), X3 = call(_, [A3|As3]), \+ ( As3 = [_], ck_strip_casts(A3, addr(id(R3))), atom(R3), sub_atom(R3, 0, _, _, '$ret') ), ck_static_unmade(X3, L, B) ),   % ... nor any that a reference hands a part of it
+    nb_current('$ck_sr_made', Seen), \+ memberchk(L, Seen), nb_setval('$ck_sr_made', [L|Seen]), ( forall(( member(_-As2, Ass), member(X2, As2) ), ck_static_made_arg(X2)) -> R = yes ; R = no ), nb_setval('$ck_sr_made', Seen), R == yes.
+ck_static_made_arg(X) :- catch(( ccl_type_of(X, T), ccl_resolve_type(T, R), ccl_is_arith(R) ), _, fail), !.
+ck_static_made_arg(X) :- ck_static_leaf(X), !.
+ck_static_made_arg(X) :- ck_strip_casts(X, X1), ( X1 = move(id(L)) -> true ; X1 = addr(id(L)) -> true ; X1 = id(L) ), atom(L), nb_current('$ck_sr_body', B), B \== none, ( ck_static_built(L, B) -> true ; ck_static_made(L, B) ).
 ck_static_part_of(id(N0), N) :- !, N0 == N.
 ck_static_part_of(member(E, _), N) :- !, ck_static_part_of(E, N).
 ck_static_part_of(deref(E), N) :- ck_strip_casts(E, addr(E1)), ck_static_part_of(E1, N).
@@ -1968,7 +1985,7 @@ ck_block_static_base(id(N), Is) :- atom(N), ck_block_static_var(N, Is, _).
 ck_block_static_base(member(P, _), Is) :- ck_block_static_base(P, Is).
 ck_block_static_base(index(id(N), _), Is) :- atom(N), ck_block_static_var(N, Is, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail).
 ck_block_static_base(index(P, _), Is) :- P \= id(_), ck_block_static_base(P, Is).
-ck_block_static_var(N, Is, T) :- member(declaration(_, static, _, Vs), Is), member(var(N, T, _), Vs), !.
+ck_block_static_var(N, Is, T) :- member(declaration(_, Sto, _, Vs), Is), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), !.   % (a local class's of its function, 1.6.219)
 ck_block_static_name(addr(P), N) :- !, ck_block_static_name(P, N).
 ck_block_static_name(member(P, _), N) :- !, ck_block_static_name(P, N).
 ck_block_static_name(index(P, _), N) :- !, ck_block_static_name(P, N).
@@ -2558,6 +2575,7 @@ ck_borrows_from(E, St, P) :- ( E = member(_, _) ; E = arrow(_, _) ), ck_resolved
 ck_borrows_from(E, St, P) :- ck_step_of(E, X), !, ck_borrows_from(X, St, P).
 ck_borrows_from(bin('+', A, B), St, P) :- ck_int_plus_ptr(A, B), !, ck_borrows_from(B, St, P).   % `2 + p' borrows what p does (1.6.80)
 ck_borrows_from(bin(Op, A, _), St, P) :- memberchk(Op, ['+', '-']), !, ck_borrows_from(A, St, P).
+ck_borrows_from(E, St, P) :- ( E = preinc(A) ; E = predec(A) ; E = postinc(A) ; E = postdec(A) ), !, ck_borrows_from(A, St, P).   % a step's value, as `p + 1''s (1.6.219): `if (k) a = ++m;' over a borrow `m' was new memory on one road, a valid program
 ck_borrows_from(cast(_, A), St, P) :- !, ck_borrows_from(A, St, P).
 ck_borrows_from(dyncast(A, _, _, _), St, P) :- !, ck_borrows_from(A, St, P).   % the object a dynamic_cast finds is the one it was given (0.108)
 ck_borrows_from(dyncast_ref(A, _, _, _), St, P) :- !, ck_borrows_from(A, St, P).
@@ -6790,7 +6808,8 @@ ck_c_decl_text(T0, D0, B, D) :- ck_c_ptr_glyph(T0, Q, T, G), !, ck_c_ptr_quals(Q
     ck_c_decl_text(T, D1, B, D).
 ck_c_decl_text(ref(_, T), D0, B, D) :- !, atom_concat('&', D0, D1), ck_c_decl_text(T, D1, B, D).   % C++'s `int &', `int *&' (1.6.14)
 ck_c_decl_text(rref(_, T), D0, B, D) :- !, atom_concat('&&', D0, D1), ck_c_decl_text(T, D1, B, D).
-ck_c_decl_text(memptr(C, _, T), D0, B, D) :- !, ( atom(C), catch(ck_cpp_class_text(C, CN), _, fail) -> true ; term_to_atom(C, CN) ), ( ( T = fn(_, _, _) ; T = arr(_, _) ) -> atomic_list_concat(['(', CN, '::*', D0, ')'], D1) ; atomic_list_concat([CN, '::*', D0], D1) ), ck_c_decl_text(T, D1, B, D).   % `int S::*'
+ck_c_decl_text(memptr(C, Q, T), D0, B, D) :- !, ( atom(C), catch(ck_cpp_class_text(C, CN), _, fail) -> true ; term_to_atom(C, CN) ), ck_c_ptr_quals(Q, '*', P), ( ( D0 == '' ; P == '*' ; sub_atom(D0, 0, 1, _, '[') ) -> atom_concat(P, D0, D01) ; atomic_list_concat([P, ' ', D0], D01) ),
+    ( ( T = fn(_, _, _) ; T = arr(_, _) ) -> atomic_list_concat(['(', CN, '::', D01, ')'], D1) ; atomic_list_concat([CN, '::', D01], D1) ), ck_c_decl_text(T, D1, B, D).   % `int S::*', its own qualifiers after the glyph, `int (S::*const)(int)' (1.6.219)
 ck_c_decl_text(arr(N, T), D0, B, D) :- !, ck_c_bound_text(N, K),
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')[', K, ']'], D1) ; atomic_list_concat([D0, '[', K, ']'], D1) ),
     ck_c_decl_text(T, D1, B, D).
@@ -6879,8 +6898,11 @@ ck_int_spelling(S, T) :- S \== [], subtract(S, [signed, unsigned, short, long, i
 %% A C++ CLASS AS CLANG'S MESSAGES SPELL IT (1.6.14): its namespaces and an instance's arguments, `ns::C', `TT<int>' (the
 %% function's own name's spelling, cpp_pf_class/2), a local class by its own name; a closure keeps its key. A class's key
 %% was its spelling: `TT.int'
-ck_cpp_record_name(N) :- ( catch(cpp_class_l(N, _), _, fail) -> true ; ck_cpp_local_name(N, _) -> true ; catch(ccl_tag(N, _), _, fail), catch('$cpp_own_ns'(N, _), _, fail) ).   % a class, a local plain struct or union (1.6.14), or a plain struct of the program's in a namespace
+ck_cpp_record_name(N) :- ( catch(cpp_class_l(N, _), _, fail) -> true ; catch('$cpp_inst_fault'(N, _), _, fail) -> true ; ck_cpp_local_name(N, _) -> true ; catch('$cpp_localst'(_-_-anon-_, N), _, fail) -> true ; catch(ccl_tag(N, _), _, fail), catch('$cpp_own_ns'(N, _), _, fail) ).   % a class, a local plain struct or union (1.6.14), or a plain struct of the program's in a namespace
 ck_cpp_class_text(C, S) :- ck_cpp_local_name(C, Src), !, S = Src.
+ck_cpp_class_text(C, S) :- atom(C), sub_atom(C, _, _, _, ' (unnamed at '), !, S = C.   % spelled already
+ck_cpp_class_text(C, S) :- atom(C), catch('$cpp_inst_fault'(C, _), _, fail), '$cpp_iname'(N, As, C), findall(T, ( member(A, As), dr_ci_arg(A, T) ), Ts), length(As, K), length(Ts, K), !, dr_ci_name(N, N1), atomic_list_concat(Ts, ', ', TT), atomic_list_concat([N1, '<', TT, '>'], S).   % an instance whose body was refused, no class (1.6.219): `S<Inc.char>' in a note
+ck_cpp_class_text(C, S) :- atom(C), sub_atom(C, 0, _, _, 'local_'), ( catch('$cpp_localst'(_-K-anon-Ms, C), _, fail) ; catch('$cpp_localcls'(_-class(K, anon, _, Ms), C), _, fail) ), !, R =.. [K, anon, Ms], ir_anon_placed(base([], [R]), base(_, [typedef(S)])).   % a block's record of no name, by its key's place (1.6.219): it was the desugaring's name, `'const local_1_...''
 ck_cpp_class_text(C, S) :- \+ catch('$cpp_pf_closure'(C, _, _), _, fail), catch(cpp_pf_class(C, S0), _, fail), atom(S0), !, S = S0.
 %% ... a local class's, struct's or union's source name, as its function's local names hold it (cpp_local_note/3): `L', where
 %% the key `L.local_1_<tag>' was spelled

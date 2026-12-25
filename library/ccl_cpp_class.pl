@@ -82,16 +82,26 @@ cpp_array_bound_n(arr(B, _), N) :- ( ccl_const_eval(B, N) -> true ; cpp_refuse(0
 %% class as a lazy function of the header (noted by its word for an operator, emitted where it is called), a plain
 %% one in the PROGRAM's class declared as a file-scope function is and EMITTED WITH THE CLASS ('$cpp_friends').
 cpp_register_class(L, C, Bases, Ms0) :- cpp_register_class(struct, L, C, Bases, Ms0).
-cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_access_at(K, L, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_note_cmp_parts(C, Bases, Ms0), nb_setval('$cpp_norm_bases', Bases), cpp_split_friends(Ms0, Ms1, Friends),
+cpp_register_class(K, L, C, Bases, Ms9) :- cpp_called_decltypes(Ms9, Ms0), cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_access_at(K, L, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_note_cmp_parts(C, Bases, Ms0), nb_setval('$cpp_norm_bases', Bases), cpp_split_friends(Ms0, Ms1, Friends),
     cpp_registering(C, ( ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
-    cpp_register_friends(C, Friends), cpp_declare_later(C) )).
+    cpp_register_friends(C, Friends), ( Friends == [] -> true ; cpp_nested_walk_later ), cpp_declare_later(C) )).
+%% A DATA MEMBER'S decltype OF A CALL IS ITS TYPE BEFORE THE CLASS'S FUNCTIONS ARE DECLARED (1.6.219): `struct It { decltype(static_cast<const R *>(nullptr)->begin()) i; auto &operator*() const {
+%% return *i; } };', an adaptor's ordinary iterator, deduced the result from a member of no known type, `not lowered yet: auto_result('It')'. An operand that names a member stays as written
+cpp_called_decltypes(Ms, Ns) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, _, _), Ms), cpp_called_decltype(T, _), !, findall(N, ( member(M, Ms), ( M = member(T0, F, W), cpp_called_decltype(T0, E), \+ ( ck_sub_term(id(X), E), member(member(_, X1, _), Ms), X1 == X ), T0 = base(Q, _), catch(cpp_type(base(Q, [decltype(E)]), T1), _, fail) -> N = member(T1, F, W) ; N = M ) ), Ns).
+cpp_called_decltypes(Ms, Ms).
+cpp_called_decltype(base(_, [S]), E) :- nonvar(S), ( S = decltype(E) -> true ; S = typedef(P), atom(P), catch(ccl_typedef_of(P, base(_, [S1])), _, fail), nonvar(S1), S1 = decltype(E) ), ck_sub_term(C, E), nonvar(C), C = call(_, _), !.
 %% A FRIEND THAT AN INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214): `template <class D> struct Cmp { friend bool
 %% operator!=(const D &a, const D &b) { return !(a == b); } };' with `struct Pt : Cmp<Pt>' whose own friend is the `==' was `not lowered yet: type(unknown)' -- the instance is made as
 %% Pt's base is resolved, before Pt's friends are registered. The classes that are being registered are '$cpp_reg_open'; the bodies wait for the outermost's end
 cpp_registering(C, G) :- ( nb_current('$cpp_reg_open', Os) -> true ; Os = [] ), nb_setval('$cpp_reg_open', [C|Os]),
     ( catch(G, E, ( nb_setval('$cpp_reg_open', Os), throw(E) )) -> nb_setval('$cpp_reg_open', Os) ; nb_setval('$cpp_reg_open', Os), fail ), ( Os == [] -> cpp_friends_waited ; true ),
     ( nb_current('$cpp_fns_walked', yes) -> cpp_late_now ; true ).   % an instance that a body asks for, `sizeof(Q<long>)' over a braced constant of its own, has its bounds at once
-cpp_friends_waited :- retract('$cpp_friends_wait'(C, Fs)), !, cpp_in_class(C, cpp_friend_items(Fs, Is)), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.
+%% ... AND SO ARE ITS VIRTUAL FUNCTIONS (1.6.214; [temp.inst]/3, /4): `template <class T> struct Cl : Shape { double area() const override { return static_cast<const T *>(this)->impl(); } };' with
+%% `struct Tri : Cl<Tri>' was `static_cast from 'const Cl<Tri> *' to 'const Tri *' is not allowed', a valid program refused in every version: its table's functions were walked as Tri's base was made
+cpp_slots_wait(C, Base, Defaults, Slots, Ms) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_reg_open', Os), member(D, Os), D \== C, !, catch('$cpp_inst'(C, _), _, fail), \+ cpp_lib_class(C), assertz('$cpp_slots_late'(C, Base, Defaults, Slots, Ms)).
+cpp_friends_waited :- retract('$cpp_slots_late'(C, Base, Defaults, Slots, Ms0)), !, findall(M, ( member(M, Ms0), \+ ( M = method(_, _, _, _, _, _, _), cpp_member_mangled(C, M, N), cpp_instance_done(N) ) ), Ms),
+    ( cpp_isolated(cpp_slot_fns(C, Base, Defaults, Slots, Ms, Is)) -> true ; cpp_refuse(0, instance_not_emitted(C)) ), cpp_own_fns(Is), cpp_add_instance_items(Is), cpp_friends_waited.
+cpp_friends_waited :- retract('$cpp_friends_wait'(C, Fs)), !, cpp_isolated(cpp_in_class(C, cpp_friends_items(C, Fs, Is))), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.   % (outside the scopes of the function whose walk asked for the instance)
 cpp_friends_waited.
 %% A NON-STATIC DATA MEMBER OF `auto' TYPE (1.6.73; [dcl.spec.auto.general]/5): clang++'s `'auto' not allowed in non-static struct
 %% member' at the member's line, the class's key as the program wrote it; `struct S { auto m = 1; };' was `not lowered yet:
@@ -308,6 +318,22 @@ cpp_with_access_scope(C, Goal) :- ( nb_current('$cpp_acc_scope', C0) -> true ; C
     ( catch(Goal, E, (nb_setval('$cpp_acc_scope', C0), throw(E))) -> nb_setval('$cpp_acc_scope', C0) ; nb_setval('$cpp_acc_scope', C0), fail ).
 cpp_with_fn(N, Goal) :- ( nb_current('$cpp_cur_fn', N0) -> true ; N0 = none ), nb_setval('$cpp_cur_fn', N),
     ( catch(Goal, E, (nb_setval('$cpp_cur_fn', N0), throw(E))) -> nb_setval('$cpp_cur_fn', N0) ; nb_setval('$cpp_cur_fn', N0), fail ).
+%% A FRIEND THAT AN INSTANCE DEFINES IS NO DEFINITION WHERE NOTHING CALLS IT (1.6.214; [temp.inst]/3.1, /4): `friend bool operator==(const Vec &a, const Vec &b)' over an
+%% element with no `==' refused each program that makes a Vec of it. The body's error waits, by the function's name, and is the program's where the unit names the function
+%% (cpp_friend_faults/1)
+cpp_friends_items(C, Fs, Is) :- nb_getval('$cpp_in_lib', no), catch('$cpp_inst'(C, _), _, fail), \+ cpp_lib_class(C), !, cpp_friends_tried(Fs, Is).
+cpp_friends_items(_, Fs, Is) :- cpp_friend_items(Fs, Is).
+cpp_friends_tried([], []).
+cpp_friends_tried([F|Fs], Is) :- ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), catch(cpp_isolated(cpp_item(F, Is1)), E, true),
+    ( var(E) -> true ; E = error(not_lowered(_), _), cpp_friend_named(F, N) -> assertz('$cpp_friend_fault'(N, E)), nb_setval('$cpp_warns', Ws), Is1 = [] ; throw(E) ), cpp_friends_tried(Fs, Is2), append(Is1, Is2, Is).
+cpp_friend_named(function(_, _, _, M, Ps, _, _), N) :- ( M = operator(Op) -> cpp_free_operator(Op, Ps, N) ; atom(M), N = M ).
+cpp_friend_faults(_) :- \+ catch('$cpp_friend_fault'(_, _), _, fail), !.
+cpp_friend_faults(Is) :- findall(N, ( member(I, Is), I = function(_, _, _, N, _, _, _) ), Ds), forall('$cpp_friend_fault'(N0, E), ( member(I0, Is), cpp_friend_asked(I0, N0, Ds, L) -> cpp_friend_said(E, N0, L) ; true )).
+%% ... the line of the innermost statement that names it, and clang's note there
+cpp_friend_asked(I, N0, Ds, L) :- atom_concat(N0, '.', P), ck_sub_term(X, I), compound(X), X = id(M), atom(M), ( M == N0 ; sub_atom(M, 0, _, _, P) ), \+ memberchk(M, Ds), !,
+    findall(L1, ( ck_sub_term(S, I), compound(S), functor(S, _, K), K > 1, arg(1, S, L1), integer(L1), L1 > 0, ck_sub_term(Y, S), Y == X ), Ls), ( last(Ls, L) -> true ; L = 0 ).
+cpp_friend_said(error(not_lowered(W), Wh), N0, L) :- ( atomic_list_concat([op, W1, _], '.', N0), cpp_op_word(Op, W1) -> atom_concat(operator, Op, S) ; S = N0 ), ( W = with_notes(W2, Ns) -> true ; W2 = W, Ns = [] ),
+    throw(error(not_lowered(with_notes(W2, [n(L, ['in instantiation of member function \'', S, '\' requested here'])|Ns])), Wh)).
 cpp_friend_items([], []).
 cpp_friend_items([F|Fs], Items) :- cpp_item(F, Is), cpp_friend_items(Fs, Js), append(Is, Js, Items).
 cpp_split_friends(Ms, Ms1, Friends) :- cpp_split_friends_(Ms, Ms, Ms1, Friends).
@@ -555,6 +581,7 @@ cpp_named_params_t([P|Ps], I, [P1|Ps1], [A|As]) :-
 %% FORWARDER of the class: the same name, qualifiers, parameters and result, whose body calls the base's by its qualified
 %% name over the base sub-object (`this->Base::f(args)', never virtual). The overload rules then see one set. One
 %% the class declares itself with the same parameter types and qualifiers hides the base's.
+cpp_inherit_methods(_, C, _, Ms0, _) :- member(using(_, name(Q)), Ms0), cpp_using_last(Q, N), \+ catch('$cpp_mused'(C, N), _, fail), assertz('$cpp_mused'(C, N)), fail.   % the names that the class's using-declarations join to its own (1.6.214, cpp_method_hides/2)
 %% ... AND A DATA MEMBER'S, AND ONE OF A BASE'S BASE (1.6.214; [namespace.udecl]/3): with `struct B : A { int x; };' a `using A::x;' of `struct C : B' is A's x, where every x of C was B's, WITH NO WORD
 cpp_inherit_methods(_, C, Bases, Ms0, _) :- atom(C), nb_getval('$cpp_in_lib', no), member(using(_, name(scoped([Q], N))), Ms0), atom(N), cpp_using_base(Q, Bases, Base), catch(cpp_data_member(Base, N, _), _, fail), \+ '$cpp_data_using'(C, N, _), assertz('$cpp_data_using'(C, N, Base)), fail.
 cpp_inherit_methods(L, C, Bases, Ms0, Ms) :-
@@ -564,7 +591,7 @@ cpp_inherit_methods(L, C, Bases, Ms0, Ms) :-
     append(Ms0, Fs, Ms), length(Fs, K), cpp_trace(inherit_methods(C, K)).
 cpp_inherit_methods(_, _, _, Ms, Ms).
 cpp_fwd_name(N) :- ( atom(N) ; N = operator(Op), Op \= conv(_) ), !.
-cpp_using_base(Q, Bases, Base) :- catch(cpp_base_name(Q, QB), _, fail), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, Base), _, fail), Base == QB, !.
+cpp_using_base(Q, Bases, Base) :- catch(cpp_base_name(Q, QB), _, fail), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, Base), _, fail), ( Base == QB -> true ; cpp_own_name(Base, Q) ), !.
 cpp_using_base(Q, Bases, QB) :- nb_getval('$cpp_in_lib', no), catch(cpp_base_name(Q, QB), _, fail), atom(QB), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, B1), _, fail), atom(B1), catch(cpp_derives(B1, QB), _, fail), !.
 cpp_fwd_member(Base, N, Ms0, L, F) :-
     cpp_class(Base, cls(_, _, BMs, _, _, _)),
@@ -615,6 +642,7 @@ cpp_using_last(N, N) :- atom(N).
 %% `a class named as a base' clause of cpp_init_known and was dropped: every std::function was constructed empty
 cpp_own_name(Base, N) :- Base == N, !.
 cpp_own_name(Base, N) :- '$cpp_inst'(Base, inst(N0, _)), N0 == N.
+cpp_own_name(Base, N) :- nb_getval('$cpp_in_lib', no), atom(Base), atom(N), atomic_list_concat(Ps, '.', Base), Ps = [_, _|_], last(Ps, N), \+ catch('$cpp_inst'(Base, _), _, fail), !.   % a nested class's own name (1.6.214): `struct L : In { using In::In; };' in the class that holds In
 cpp_copy_or_move(Base, [P]) :- ( P = param(T, _) ; P = param(T, _, _) ), ( T = ref(_, base(_, [typedef(Base)])) ; T = rref(_, base(_, [typedef(Base)])) ), !.
 cpp_copy_or_move(Base, [P]) :- cpp_named_self(Base, P, _), !.   % ... or one that names the class otherwise, `S(const S<T> &)' (0.198, cpp_named_self/3)
 cpp_named_params([], _, [], []).
@@ -641,7 +669,11 @@ cpp_nested_names(L, C, Ms) :-
             ( cpp_ctype_put(C, N, base([], [typedef(Name)])),
               cpp_enum_members(Spec, Es), ccl_note_tag(Name, Es), cpp_note_nested_enum(N), ( functor(Spec, enum_class, _) -> cpp_note_nested_enum(scoped(Name)) ; true ) ) ).    % in the tag table AT ONCE: a member's type names it while the class is being declared
 cpp_nested_classes(L, C, Ms) :- forall( ( member(M, Ms), cpp_nested_name(M, N, NMs), NMs \== none ), cpp_nested_try(C, N, cpp_nested_class(L, C, N, NMs, M)) ),
-    forall( ( member(M, Ms), cpp_nested_enum(C, M, _, Name, Spec) ), cpp_nested_enum_item(L, Name, Spec) ).
+    forall( ( member(M, Ms), cpp_nested_enum(C, M, _, Name, Spec) ), ( ( catch('$cpp_inst'(C, _), _, fail) -> arg(2, Spec, Es), cpp_in_class(C, cpp_enum_fits(L, C, Es, all)) ; true ), Spec =.. [F, _, Es0], cpp_enum_own_base(C, Es0, Es1), Spec1 =.. [F, Name, Es1], cpp_nested_enum_item(L, Name, Spec1) ) ).
+%% ... ITS FIXED TYPE A TYPE OF ITS CLASS IS THAT TYPE (1.6.219; [basic.scope.class]/1): `struct S { typedef short sh; enum E : sh { I }; E e; };' was `unknown type name 'sh'', and a member of the
+%% enumeration `no member named 'e' in 'S''; a block's of a member function too, whose size was an int's with no word
+cpp_enum_own_base(C, [enum_base(B)|Es], [enum_base(B1)|Es]) :- nb_getval('$cpp_in_lib', no), catch(cpp_in_class(C, cpp_type(B, B1)), _, fail), !.
+cpp_enum_own_base(_, Es, Es).
 %% A NESTED ENUM is a type of the class that holds it, as a nested class is: `ios_base::seekdir', which libc++'s
 %% basic_streambuf writes in three of its methods and which refused as no_member_type -- only a typedef, a nested
 %% class and a nested union were class-scope types. The enum is ONE TAG at file scope under the mangled name
@@ -665,23 +697,10 @@ cpp_nested_enum_item(L, Name, Spec) :- assertz('$cpp_nested_out'(Name)), cpp_tra
 %% initializer that does not fold is left to the table, which answers as it did. Remembered per enum and name ('$cpp_enumv'). The nested
 %% enums' names are '$cpp_nenum' facts, so that a qualified name which is no enum's costs one failed lookup. `enumscope.cpp'.
 cpp_enumerator(Path, N, V) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_enumerator(Cx, Path, N, V).
-%% ... A PATH'S LAST SEGMENT THAT A NAMESPACE AND ANOTHER NAMESPACE'S ENUMERATION SHARE (1.6.196; [basic.lookup.unqual]/4,
-%% [basic.lookup.qual]/1): `n::t' of `namespace n { enum { t = 11 }; }' beside `namespace m { enum class n { t = 5 }; }' was the scoped
-%% enumeration's 5, with no word, its tag standing flat in the table. The first segment is looked up from the namespace of the use
-%% outwards ('$cpp_ns_at'), and the nearer of the two is the path's
-cpp_enumerator(_, Path, N, V) :- atom(N), cpp_ns_before_enum(Path, N, V), !.
 cpp_enumerator(Ctx, Path, N, V) :- atom(N), cpp_enum_path_tag(Ctx, Path, Tag), ( cpp_enum_value(Tag, N, V) -> true ; cpp_enum_key_name(Path, N, NK), cpp_enum_value(Tag, NK, V) ), !.
 cpp_enumerator(_, Path, N, V) :- atom(N), cpp_ns_enum_tag(Path, N, NK, Tag), cpp_enum_value(Tag, NK, V), !.   % `n::y': an unscoped enum's enumerator named through its namespace (0.198, below)
 cpp_enumerator(_, Path, N, V) :- atom(N), cpp_hdr_enum_tag(Path, N, Tag), cpp_enum_value(Tag, N, V), !.   % ... a HEADER's (0.201, below)
 cpp_enumerator(_, Path, N, V) :- atom(N), cpp_enum_scope(Path), ccl_enum_value(N, V), !.   % the table's answer, where the enum's own list does not fold
-cpp_ns_before_enum(Path, N, V) :- is_list(Path), Path \== [], ccl_last(Path, E), atom(E), ccl_tag(E, Ms), is_list(Ms), ccl_is_enum_tag(Ms), catch('$cpp_ns_names'(NNs), _, fail), memberchk(E, NNs),
-    ( cpp_ns_enum_tag(Path, N, NK, Tag) -> once('$cpp_type_ns'(Tag, TP)), cpp_enum_value(Tag, NK, V)
-    ; '$cpp_own_ns'(N, TP), cpp_ns_named_path(Path, WP0), delete(WP0, global, WP), append(_, WP, TP) -> ( catch(cpp_ns_key(Path, N, K), _, fail) -> true ; K = N ), \+ ccl_scoped_enumerator(K), ccl_enum_value(K, V) ),   % ... an unnamed enumeration's, by the namespace that the resolution noted for the name
-    ( Path = [global|P1] -> Cur = [] ; P1 = Path, ( nb_current('$cpp_ns_at', Cur0) -> cpp_ns_named_path(Cur0, Cur) ; Cur = [] ) ), append(Pf, [E], P1),
-    ( catch('$cpp_type_ns'(E, EP), _, fail) -> true ; EP = [] ),
-    \+ ( cpp_ns_reach(Cur, Pf, EP, KE), \+ ( cpp_ns_reach(Cur, P1, TP, KT), KT > KE ) ).
-%% the depth of the namespace around the use from which the path Q reaches the full path F
-cpp_ns_reach(Cur, Q, F, K) :- append(Pre, _, Cur), append(Pre, Q, F), length(Pre, K).
 cpp_enum_path_tag(Ctx, [E], Tag) :- atom(E), '$cpp_nenum'(E), cpp_enum_class_of(Ctx, C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), !.   % `state::Consonant' in a member of the class that declares `state', or of one derived from it or nested in it
 cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), '$cpp_nenum'(E), ccl_last(Prefix, Q), atom(Q), cpp_class_l(Q, _), cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), !.   % `S::D::X': the class named before the enum
 cpp_enum_path_tag(_, Path, Tag) :- append(Prefix, [E], Path), Prefix = [_|_], atom(E), ccl_last(Prefix, Q), compound(Q), ( nb_getval('$cpp_in_lib', no) -> true ; '$cpp_nenum'(E) ), catch(cpp_scope_class(Prefix, C), _, fail), atom(C), cpp_class_typedef(C, E, base(_, [typedef(Tag)]), _), atom(Tag), ccl_tag(Tag, Ms), is_list(Ms), ccl_is_enum_tag(Ms), !.   % ... a template's instance (1.6.214): `T<3>::E::u' of a scoped enumeration of T was another u of the unit, or 0, with no word
@@ -737,12 +756,10 @@ cpp_enum_walk([], _, Seen, Seen) :- !.
 cpp_enum_walk([enum_base(_)|Es], K, Seen, Pairs) :- !, cpp_enum_walk(Es, K, Seen, Pairs).
 cpp_enum_walk([enumerator(M, E)|Es], K, Seen, Pairs) :-
     (   E == none -> V0 = K
-    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), ( catch(ccl_const_eval(E2, V1), _, fail) -> true ; nb_getval('$cpp_in_lib', no), catch(( cpp_expr(none, E2, E3), cpp_const_int(E3, V1) ), _, fail) ), ( integer(V1) ; V1 = big(_) ) -> V0 = V1
-    ;   cpp_enum_calls(E), cpp_replace_ids(E, Seen, E1), catch(cpp_unevaluated(( cpp_expr(none, E1, E2), cpp_const_value(E2, V1) )), _, fail), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,   % a constexpr call's too (1.6.214): `S::F::u' of a class's `enum class F { u = four() }' was the u of another enumeration
+    ;   cpp_replace_ids(E, Seen, E1), cpp_enum_quals(E1, E2), ( catch(ccl_const_eval(E2, V1), _, fail) -> true ; nb_getval('$cpp_in_lib', no), catch(( cpp_expr(none, E2, E3), cpp_const_int(E3, V1) ), _, fail) ), ( integer(V1) ; V1 = big(_) ) -> V0 = V1 ), !,
       % a value past 2^60 too (1.6.194): the walk failed there, and `E::a' of `a = 1LL << 61' was another a of the unit; and a constexpr call's (1.6.214): `struct S { enum class E { u = f() + 20 }; };' beside another u was that u's, with no word
     ccl_w_add(V0, 1, K1), cpp_enum_walk(Es, K1, [M-int(V0)|Seen], Pairs).
 cpp_enum_walk(_, _, Seen, Seen).   % an initializer that does not fold ends the walk: the enumerators before it stand
-cpp_enum_calls(E) :- nb_getval('$cpp_in_lib', no), compound(E), ( E = call(_, _) -> true ; E =.. [_|As], member(A, As), cpp_enum_calls(A) ), !.
 %% AN INITIALIZER THAT NAMES ANOTHER ENUM'S ENUMERATOR BY ITS QUALIFIED NAME folds it as its own enum gives it (0.198):
 %% libc++ 21's `_PartialOrdResult::__less = static_cast<signed char>(_OrdResult::__less)' ended the walk, and the name was the
 %% table's, right only by the order of <compare>'s two enums
@@ -754,6 +771,7 @@ cpp_enum_quals_list([], []).
 cpp_enum_quals_list([X|Xs], [Y|Ys]) :- cpp_enum_quals(X, Y), cpp_enum_quals_list(Xs, Ys).
 %% ... the size of the class's own type, not of the file's of its name (1.6.214; [basic.scope.class]/1): `struct S { double v; }; template <class T> struct G { struct S { T v; }; enum { A = sizeof(S) }; };'
 %% was the file's S, eight, with no word
+cpp_own_size(sizeof(X), sizeof_type(T)) :- nonvar(X), X = id(N), cpp_enumr_size(N, T), !.
 cpp_own_size(E0, E) :- compound(E0), ( E0 = sizeof_type(T) ; E0 = alignof_type(T) ), nb_getval('$cpp_in_lib', no), cpp_names_own_type(T), catch(cpp_unevaluated(cpp_expr(none, E0, E)), _, fail), !.
 %% a type that names one that the class being walked, or a base or a holder of it, has by the name
 cpp_names_own_type(T) :- cpp_class_ctx(C), atom(C), C \== none, once(( ck_sub_term(X, T), compound(X), ( X = typedef(N) ; X = struct(N, none) ; X = union(N, none) ; X = class(N, none) ), atom(N), catch(cpp_class_typedef(C, N, _, _), _, fail) )).
@@ -808,13 +826,13 @@ cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), \+ cpp_
 cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), !, atomic_list_concat([C, '.', N], Name),
     (   cpp_class_l(Name, _) -> true
     ;   ( '$cpp_union'(Name) -> true ; assertz('$cpp_union'(Name)) ), cpp_encloses(Name, C), cpp_trace(nested_union_class(Name)),
-        \+ \+ ( cpp_isolated(( cpp_register_class(L, Name, [], NMs), cpp_item(declare(L, base([], [class(union, Name, [], NMs)])), Items) )),
+        \+ \+ ( cpp_isolated(( cpp_register_class(L, Name, [], NMs), ( nb_getval('$cpp_in_lib', no), \+ cpp_enclosers_ready(C) -> assertz('$cpp_nested_later'(C, L, union, Name, [], NMs)), Items = [] ; cpp_item(declare(L, base([], [class(union, Name, [], NMs)])), Items) ) )),
                 cpp_add_instance_items(Items) ) ).
 cpp_nested_class(L, C, N, NMs, M) :-
     atomic_list_concat([C, '.', N], Name), cpp_trace(nested(Name)),
     (   cpp_class_l(Name, _) -> true
     ;   cpp_nested_bounds(L, C, NMs),
-        ( M = nested(base(_, [class(K0, _, Bs0, _)])) -> K = K0, Bases = Bs0 ; K = struct, Bases = [] ),
+        ( M = nested(base(_, [class(K0, _, Bs0, _)])) -> K = K0, ( nb_getval('$cpp_in_lib', no) -> cpp_bases_in(C, Bs0, Bases) ; Bases = Bs0 ) ; K = struct, Bases = [] ),
         cpp_encloses(Name, C),
         ( '$cpp_lazy_c'(C) -> cpp_lazy_instance(yes, Name) ; '$cpp_lazy_p'(C) -> cpp_lazy_instance(prog, Name) ; true ),   % A NESTED CLASS OF A LAZY CLASS IS LAZY: its members come as they are used. Registered eagerly, basic_ostream's `sentry' walked its constructor, which calls flush(), whose body declares a sentry -- the class still mid-registration, so the ask failed and the local was initialized as a plain value
         \+ \+ ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, NMs), ( nb_getval('$cpp_in_lib', no), \+ cpp_enclosers_ready(C) -> assertz('$cpp_nested_later'(C, L, K, Name, Bases, NMs)), Items = [] ; cpp_in_class(C, cpp_rc_nested_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items)) ) )),   % in its holder's words, a base's arguments too (1.6.214): `struct Holder { struct In : Eq<In> { ... } in; };' made an Eq<In> of no class; inside `\+ \+', as an instantiation is (0.68): `__tree_deleter''s registration left 148 MB behind
@@ -822,7 +840,9 @@ cpp_nested_class(L, C, N, NMs, M) :-
 %% ... THE PROGRAM'S, ASKED BY A MEMBER OF ITS TYPE BEFORE ITS HOLDER IS REGISTERED, IS LAID OUT THEN AND ITS BODIES WALKED ONCE THE HOLDER IS
 %% (1.6.214; [class.mem.general]/6: a nested class's member functions are in the holder's complete class too): `struct S { static int g; struct In
 %% { int a() { return g; } } in; };' beside the file's `int g' read the file's, with no word, and beside a function `int g(int)' was refused
-cpp_enclosers_ready(C) :- cpp_class_l(C, _), ( cpp_enclosing(C, E), E \== C -> cpp_enclosers_ready(E) ; true ).
+%% ... AND ONCE THE HOLDER'S FRIENDS ARE THERE: `struct P { int x; friend int norm(P p) { return p.x; } struct Less { bool operator()(P a, P b) const { return norm(a) < norm(b); } }; };'
+%% was `use of undeclared identifier 'norm'' in every version, the nested class's bodies walked before the holder's friends were registered
+cpp_enclosers_ready(C) :- cpp_class_l(C, _), \+ '$cpp_friends_pending'(C), ( cpp_enclosing(C, E), E \== C -> cpp_enclosers_ready(E) ; true ).
 cpp_nested_walk_later :- forall(( '$cpp_nested_later'(C, L, K, Name, Bases, NMs), cpp_enclosers_ready(C), retract('$cpp_nested_later'(C, L, K, Name, Bases, NMs)) ),
     \+ \+ ( cpp_isolated(cpp_in_class(C, cpp_rc_nested_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items))), cpp_add_instance_items(Items) )).
 %% which class holds a nested one: its typedefs are in scope inside, INCLUDING the ones it inherits, so the lookup
