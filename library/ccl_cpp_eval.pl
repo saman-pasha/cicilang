@@ -685,6 +685,7 @@ cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_lit(Id, W), W \=
 cpp_eval_init_term(ptr(cell(Id), Path), T) :- atom_concat('$cpp_gcell_of:', Id, OK), nb_current(OK, ON), ( ON = local(N) -> ccl_locals_hold(N) ; N = ON, \+ ccl_locals_hold(N) ), !, ( append(P0, [K], Path), integer(K) -> cpp_eval_path_term(P0, id(N), B), ( K =:= 0 -> T = B ; T = bin('+', B, int(K)) ) ; cpp_eval_path_term(Path, id(N), B), T = addr(B) ).
 cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_get(Id, '$unseen'(id(N))), \+ ccl_locals_hold(N), !, ( K =:= 0 -> T = id(N) ; T = bin('+', id(N), int(K)) ).   % ... within an array of static storage that the evaluation does not see (1.6.214)
 cpp_eval_init_term(fn(F), id(F)) :- !.
+cpp_eval_init_term(vt(G), addr(member(id(G), '$vt'))) :- !.   % a table's address (1.6.214)
 %% every value is spelled, or the whole fails: a value it cannot spell -- a pointer to a local's cell -- had been DROPPED,
 %% and the items after it moved up a member (`{ ptr 4, i64 0 }' for a string_view whose size is 4)
 cpp_eval_init_items([], []).

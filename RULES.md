@@ -11822,6 +11822,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A FRIEND THAT A TEMPLATE'S INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214; `cpp_registering/2`, `'$cpp_friends_wait'`):
   `template <class D> struct Eq { friend bool operator!=(const D &a, const D &b) { return !(a == b); } };` with `struct Pt : Eq<Pt>` whose own friend is the `==` -- the Barton-Nackman
   idiom -- was `not lowered yet: type(unknown)`, since Pt's base is made before Pt's friends are registered. The lists' topic `friendwait`. (1.6.214)
+- ... AND SO ARE ITS VIRTUAL FUNCTIONS (1.6.214; [temp.inst]/3, /4; `cpp_slots_wait/5`): `template <class T> struct Cl :
+  Shape { double area() const override { return static_cast<const T *>(this)->impl(); } };` with `struct Tri : Cl<Tri>`
+  was `static_cast from 'const Cl<Tri> *' to 'const Tri *' is not allowed`, a valid program refused in every version:
+  the functions that the instance's table names were walked as Tri's base was made. They wait for the outermost class's
+  end, in the program's code. Fixtures `crtpvirt1.cpp`, `crtpvirt2.cpp`. (1.6.214)
 - ... AND IT IS NO DEFINITION WHERE NOTHING CALLS IT (1.6.214; [temp.inst]/3.1, /4; `cpp_friends_items/3`,
   `cpp_friend_faults/1`): `template <class T> struct Vec { ... friend bool operator==(const Vec &a, const Vec &b); }`
   over an element with no `==` was refused in each program that makes a Vec of it, by its body's error. The walk of an
@@ -12724,6 +12729,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 
 ### Packs and folds
 
+- A PACK WHOSE FIRST ELEMENTS ARE WRITTEN KEEPS THEM, AND ONE THAT TWO PARAMETERS DEDUCE IS DEDUCED ALIKE (1.6.214;
+  [temp.arg.explicit]/9, [temp.deduct.type]/2; `cpp_pack_joined/4`): `f<long>(1)` of `template <class... As> int f(As...
+  as)` was `f<int>`, with no word in every version, and `h<int, int, long>(a, 1, 2)` no call of h; `R call(C &c, R
+  (C::*f)(As...), As... as)` over an `int (S::*)(int &)` and an int took the arguments' types, and the program stopped
+  with a segmentation fault where clang++ says `deduced conflicting types for parameter 'As' (<int &> vs. <int>)`, or
+  `packs of different lengths` (`cpp_rc_tmpl_why/6`). A call that no template of the program takes, its deduction failed
+  with no refusal, has `no matching function` too (`cpp_prog_undeduced/2`). Fixtures `packexpl1.cpp`, `packtwice1.cpp`,
+  `packtwice2.cpp`. (1.6.214)
 - A pack binding holds a list (`cpp_pack_list`). `cpp_subst_elems` expands `pack(X)` in call and template arguments,
   `base(A, pack(Q))`, `item(D, pack(V))`, a builtin trait's `type(pack(T))` and `param(pack(T), N)`; a parameter pack
   becomes `N$1` .. `N$k`, bound as a `vpack` for the body (`cpp_param_packs`). An expansion handed through an alias's
@@ -13114,6 +13127,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 
 ### Partial ordering of function templates
 
+- A PARAMETER THAT STANDS TWICE INSIDE A TEMPLATE-ID, A FUNCTION'S OR AN ARRAY'S TYPE DEDUCES ONE TYPE
+  ([temp.deduct.partial]/10; 1.6.214; `cpp_bare_parts/4`): `o(Pair<T, T>)` beside `o(Pair<T, U>)` and `o(T (*)(T))`
+  beside `o(T (*)(U))` were no more specialized, and the first declared was called, with no word. Fixture
+  `orderpair1.cpp`. (1.6.214)
 - `cpp_fn_more_special(X, Y)` holds when Y's parameter types deduce from X's, X's parameters opaque (`$opaque.P`,
   `cpp_opaque_bindings`). A template-id over opaque names is an incomplete instance, never instantiated
   (`cpp_opaque_types`: `__pad_and_output`'s ostreambuf overload). (0.45, 0.72)
@@ -15344,6 +15361,11 @@ is in `test/cpp/run/`.
   'W' is ambiguous` with an argument's note of its parameter, and a cast's `ambiguous conversion for C-style cast from
   'int' to 'W'`. A free operator's ambiguity is not asked. Fixtures `ambigconv1.cpp` to `ambigconv6.cpp`,
   `ambigctor1.cpp` to `ambigctor3.cpp`. (1.6.196)
+- ... A CONVERSION FUNCTION TO A SCALAR IS ONE OF THE TWO (1.6.214; [over.ics.rank]/3.3; `cpp_user_convs/3`'s second
+  clause, `cpp_uc_any/3`): `g(d)` over `g(long)` and `g(B)` with `operator int()` and `B(const A &)`, and `f(a)` over
+  `f(int)` and `f(const char *)` with a conversion function to each, called the first or the class's, with no word,
+  where clang++ says `call to 'g' is ambiguous`; a member's, a constructor's and an operator's call too. Fixture
+  `userconv5.cpp`. (1.6.214)
 - ... AND AN `auto` NAME WHOSE INITIALIZER IS AN OPERATOR OR AN OVERLOADED NAME'S CALL (1.6.196; `ccl_auto_sure/1`,
   `ccl_auto_sure_parts/2`, `cpp_auto_unsure/1`): `auto r = q + 1;`, `&l[1]`, `*&l`, a conditional, a comma and a step
   over operands whose types the program wrote, and `auto r = g(1);` of an overloaded g, a member, a member template
@@ -17234,8 +17256,8 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   two slots. Its result type is resolved in its class (`cpp_slot_ret`). `vslotorder.cpp`, `vslotptr.cpp`. (0.72, 0.88,
   0.110, 0.177)
 - TWO VIRTUAL OVERLOADS OF ONE NAME AND ONE ARITY ARE TWO SLOTS (0.134), in declaration order as the Itanium table has
-  them: K is the arity for the first virtual of a name and arity and `A_I` for the I-th (`cpp_slot_key/4`,
-  `cpp_slot_arity/2`). A method overrides the one slot of its name and arity, unless it is marked `virtual` and its
+  them: K is the arity for the first virtual of a name and arity and `A_I` for the I-th (`cpp_slot_key/5`,
+  `cpp_slot_arity/2`; one key a signature since 1.6.214, the next bullet). A method overrides the one slot of its name and arity, unless it is marked `virtual` and its
   parameter types surely differ (a new overload), and where several slots share them, the one whose parameter types are
   its own (`cpp_overridden_slot/3`, `cpp_params_agree/2`; a type that cannot be compared agrees, so only a sure
   difference makes an overload). The implementation a slot names is found the same way (`cpp_slot_method/6` in
@@ -17244,6 +17266,22 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `do_put` of four parameters and `num_get` eleven `do_get` of five; keyed by the arity, the second overload took the
   first's slot, the table had one slot too few, and `std::put_money` of a string dispatched to the `long double` one --
   LLVM refused the `sitofp` of a struct. `virtualoverload.cpp`, `stdmoney.cpp`.
+- A FUNCTION OVERRIDES ONE OF ITS NAME, ITS PARAMETERS AND ITS QUALIFIERS, AND A SLOT'S KEY IS ITS SIGNATURE'S (1.6.214;
+  [class.virtual]/2; `cpp_slot_key/5` over `'$cpp_slot_sig'/5`, `cpp_slot_q/2`): `virtual int &at(int)` beside `virtual
+  const int &at(int) const` were ONE slot, each call of either the last one's; `int f(char)` of a derived class, with no
+  `virtual`, stood in the slot of the base's `virtual int f(int)` that it hides, and `int h(int)` in that of an `h(int)
+  const`; and D over A and B, whose f(int) and f(char) had one key, gave each table the one override. All with no word,
+  in every version. The key holds the qualifiers' letters, `1_1c`, and is one for one signature in every class; a call
+  finds its slot by its `this` too (`cpp_slots_cv/3`), `cpp_slot_method/6` by the signature, and an abstract class is
+  told by the same (`cpp_virtuals_own/4`). The library's functions, marked, are taken by their count as before. Fixtures
+  `virtslot1.cpp` to `virtslot3.cpp`, `virtabs1.cpp`. (1.6.214)
+- AN OVERRIDE WHOSE RESULT LIES ELSEWHERE THAN THE OVERRIDDEN FUNCTION'S HAS A SLOT OF ITS OWN TOO (1.6.214; Itanium
+  2.5.2; `cpp_slot_covariant/4`, `cpp_slot_own_entry/11`): `D *f() override` over `virtual B *f()`, B a later or a
+  virtual base of D: the old slot holds a thunk that converts the result, the new one the function, in each table of the
+  class. The one slot held the function itself, and `p->f()->b` through a pointer to the base class read another base's
+  member, with no word in every version. A call whose chosen function gives a `P *` where the slot gives an `O *` is of
+  the function's type (`cpp_dispatch_as/6`): `pr.ptr()->only()` and `P *z = pr.ptr();` over a `P &pr` were refused.
+  Fixtures `covret1.cpp`, `covret2.cpp`. (1.6.214)
 - A virtual destructor, by `virtual`, by `override` or by a base's virtual destructor (0.177), takes two slots,
   `'$dtor'` and `'$dtor_del'` (`cpp_own_slots`): Itanium's complete and deleting destructors, the second the deleting
   destructor since 0.202 (it held the complete one: the new, delete and placement new topic). A virtual call into an
@@ -17338,6 +17376,24 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   argument out has fewer arguments, and `p->f(3)` over `virtual int f(int a, int b = 2)` found no slot of one parameter
   and called the base's f statically -- and, where several slots share them, the one whose parameter types are the
   method's, as declared under its mangled name. `virtualdefault.cpp`. (0.34, 0.72, 0.88, 0.110, 0.134)
+- A VIRTUAL OPERATOR IN OPERATOR NOTATION DISPATCHES (1.6.214; [over.match.oper]/2; `cpp_op_virtual/6`): `o + 1`,
+  `o[1]`, `o = 3`, `-o`, `o == p`, `o->m`, `if (o)` and a conversion function's use, over an `O &o` of a derived object,
+  called O's own function, with no word in every version; `o.operator+(1)` and `o(1)` dispatched. A prvalue's and a
+  named object's are its own type's. Fixtures `virtop1.cpp`, `virtop2.cpp`. (1.6.214)
+- THE OBJECT OF A VIRTUAL CALL IS EVALUATED ONCE (1.6.214; [expr.call]/8; `cpp_held_object/4`): its pointer stands twice
+  in the call, for the table and for `this`, so `tab[i++]->f(1)` stepped i twice and `pp(0)->np()->np()->f(0)` called pp
+  twenty times, with no word in every version, and so did a call through a pointer to member over a class with a table,
+  `(pick(1).*pm)(5)`. An object with an effect is held by a reference, `$vobj`, in a statement expression; a reference
+  that the call gives is a place still (`cpp_held_call/3`), and one through a pointer to member is one for `O &r =
+  (b.*pn)();`, which bound a copy (`cpp_lvalue/1`). Fixtures `virtobj1.cpp` to `virtobj4.cpp`. (1.6.214)
+- AN OVERRIDE'S RESULT IS THE OVERRIDDEN FUNCTION'S TYPE, OR A POINTER OR A REFERENCE TO A CLASS DERIVED FROM ITS
+  (1.6.214; [class.virtual]/8, clang's CheckOverridingFunctionReturnType; `cpp_override_result/7`): `double g()` over
+  `virtual int g()`, and `D *f()` over `virtual B *f()` of a D that is no B's, incomplete, ambiguous, of a private base
+  or of more qualifiers, built with no word in every version; so did a class template's `D *clone() const override` made
+  as D's own base, `struct Num : Node<Num>`. Each has clang++'s words with the overridden function's place, an
+  instance's fault the note of the class that takes it for a base first (`cpp_inst_noted/3`). Below C++20 `virtual
+  function cannot be constexpr`, of a definition, and `destructor cannot be declared constexpr`. Fixtures `overret1.cpp`
+  to `overret3.cpp`, `cxvirt1.cpp`. (1.6.214)
 - AN OVERRIDE OF A VIRTUAL BASE'S SLOT DISPATCHES THROUGH THAT BASE (0.139; `cpp_vbase_slot_call/6`, on the three roads: `o.m()`,
   `p->m()`, a bare `m()`): a class over a virtual base has a table of its own for its own NEW virtual functions, and an
   override of the virtual base's is no slot of it, so `p->f()` with `const L *p` to an `M` -- `struct L : virtual V`

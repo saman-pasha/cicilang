@@ -8157,6 +8157,8 @@ ir_unused_res(comma(_, B), W) :- !, B \= int(0), ir_unused_res(B, W).
 %% line, a nested one's innermost; the driver says it where the file writes `({' at the statement's line (dr_ir_warnings_/3), so
 %% that a macro's, `#define M ({ g(); 5; })' and `M;', says none. It said none
 ir_unused_res(stmt_expr(block([expr(_, assign('=', id(T), X))|_])), W) :- atom(T), sub_atom(T, 0, _, _, '$tmpv'), !, ir_unused_res(X, W), W = fcall(_, _).   % a call's class value in its temporary, a comma's operand and a conditional's arm (1.6.196, cpp_dropped/2)
+ir_unused_res(deref(stmt_expr(block([declaration(0, _, _, [var(V, _, _)])|_]))), _) :- atom(V), sub_atom(V, 0, _, _, '$vobj'), !, fail.   % a virtual operator's or function's reference over an object held once (1.6.214, cpp_held_call/3)
+ir_unused_res(deref(cast(_, addr(X))), _) :- ( cpp_slot_made(X) ; X = deref(stmt_expr(block([declaration(0, _, _, [var(V, _, _)])|_]))), atom(V), sub_atom(V, 0, _, _, '$vobj') ), !, fail.   % ... nor a covariant one's (cpp_dispatch_typed/4)
 ir_unused_res(stmt_expr(block([declaration(0, _, _, _), expr(0, cond(_, _, B))])), W) :- !, ir_unused_res(B, W).   % GNU's `f() ?: c;', its third operand's (1.6.196)
 ir_unused_res(stmt_expr(block(Is)), se(L2, W)) :- last(Is, expr(L1, X)), !,
     (   X = stmt_expr(_) -> ir_unused_res(X, se(L2, W))
@@ -8217,6 +8219,7 @@ ir_effect_ref(Slot, _, _, P) :- ir_slot_addr(Slot, P).
 ir_ref_result(call(cast(ptr(_, fn(R, _, _)), _), _), _) :- !, ir_ref_type(R).
 ir_ref_result(call(id(F), _), Init) :- member(declaration(_, _, _, Vs), Init), memberchk(var(F, ptr(_, fn(R, _, _)), _), Vs), !, ir_ref_type(R).
 ir_ref_result(call(id(F), _), _) :- atom(F), ccl_declared(F, fn(R, _, _)), !, ir_ref_type(R).
+ir_ref_result(X, _) :- cpp_slot_made(X), catch(cpp_slot_result(X, R), _, fail), ir_ref_type(R).   % a virtual call's (1.6.214)
 ir_ref_type(ref(_, _)).
 ir_ref_type(rref(_, _)).
 ir_lvalue_form(rtti(_)).
