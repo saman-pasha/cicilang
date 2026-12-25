@@ -39,9 +39,13 @@ def out(S):
     return o
 B=out(H); A=out([])
 print(name,'changes',len(H)); 
-if A==B: print('  the same words over both trees'); sys.exit()
+if A==B and not os.environ.get('BLTIME'): print('  the same words over both trees'); sys.exit()
 for l in list(difflib.unified_diff(A.split('\n'),B.split('\n'),lineterm='',n=0))[2:][:8]: print('   ',l[:200])
 isbad=lambda S: out(S)==B
+if os.environ.get('BLTIME'):   # bad: a run past BLTIME processor seconds whose words are none of a broken library
+    LIM=int(os.environ['BLTIME'])
+    def isbad(S):
+        global n; n+=1; write(S); r=subprocess.run(['bash','-c','ulimit -t %d; ulimit -v 2800000; exec "$@"'%LIM,'x',w+'/bin/'+('cicilang' if f.endswith('.c') else 'cicilang++')]+(['--no-kb'] if f.endswith('.c') else [])+SY+fl+[name],cwd=os.path.dirname(f),env=e,capture_output=True,text=True,errors='replace'); return r.returncode in (137,-9,152,-24) or 'Killed' in r.stderr or 'CPU' in r.stderr
 if os.environ.get('BLWORD'): W=os.environ['BLWORD']; isbad=lambda S: ((W in out(S)) == (W in B))
 c=2
 while len(H)>1 and n<int(os.environ.get('BLN',260)):
