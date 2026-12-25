@@ -1212,7 +1212,7 @@ dr_en(error(ownership(assign_to_const, N, const_type(_)), where(_, line(L))), _,
 dr_en(error(not_lowered(W), _), Nt, F) :- ( W = access(A, C, N) ; W = part_ctor_access(_, A, C), N = '$ctor' ), !, dr_en_toks(F, Ts), dr_acc_note(Ts, A, C, N, Nt, F).
 dr_en(error(not_lowered(const_data_member(_, Fs)), where(_, line(L))), _, F) :- is_list(Fs), !, dr_en_toks(F, Ts), forall(( member(f(M, Nd), Fs), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]) ), ( ( Nd == nested -> NW = 'nested ' ; NW = '' ), dr_note_line(F, L1, [NW, 'data member ''', M, ''' declared const here']) )).   % each of them (1.6.214)
 dr_en(error(not_lowered(const_member(M, _)), where(_, line(L))), _, F) :- !, dr_en_toks(F, Ts), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]), dr_note_line(F, L1, ['non-static data member ''', M, ''' declared const here']).
-dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member, incomplete_base]), atom(A), dr_en_tag(A, Key, Tag), !,
+dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_new, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member, incomplete_base]), atom(A), dr_en_tag(A, Key, Tag), !,
     dr_en_toks(F, Ts), ( K == incomplete_field, member(Key1, [struct, class, union]), dr_en_inside(Ts, Key1, Tag, L, L0) -> dr_note_line(F, L0, ['definition of ''', Tag, ''' is not complete until the closing ''}''']) ; true ),
     \+ integer(L0), ( ccl_lang(cpp), dr_en_scoped_tag(Ts, A, L, L0, Tx) -> true ; dr_en_first_tag(Ts, Key, Tag, L, L0) ), ( nonvar(Tx) -> true ; ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
 %% THE PURE VIRTUAL FUNCTIONS THAT MAKE A CLASS ABSTRACT (1.6.214; clang's note_pure_virtual_function, Sema::DiagnoseAbstractType): under a
@@ -1298,6 +1298,7 @@ dr_en_jump_line(_, L, _, L) :- integer(L), L > 0.
 %% the tag that an incomplete type names, by its own name or its typedef's: `struct S', `T' (aka 'struct S''
 dr_en_tag(A, Key, Tag) :- member(Key, [struct, union, class, enum]), atom_concat(Key, ' ', K1), sub_atom(A, B, _, _, K1), atom_length(K1, KL), B1 is B + KL, sub_atom(A, B1, _, 0, R), atom_codes(R, Cs), dr_en_ident(Cs, Is), Is \== [], !, atom_codes(Tag, Is).
 dr_en_tag(A, class, A) :- ccl_lang(cpp), \+ sub_atom(A, _, _, _, ' ').
+dr_en_tag(A, class, Tag) :- ccl_lang(cpp), sub_atom(A, _, _, R, ''' (aka '''), sub_atom(A, _, R, 0, A1), atom_codes(A1, Cs), dr_en_ident(Cs, Is), Is \== [], !, atom_codes(Tag, Is).   % `'B' (aka 'A')' (1.6.214)
 dr_en_ident([C|Cs], [C|Is]) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 0'0, C =< 0'9 ; C =:= 0'_ ), !, dr_en_ident(Cs, Is).
 dr_en_ident(_, []).
 %% the line of a record's key whose braces hold the line L
@@ -2387,3 +2388,24 @@ ccl_late_marks([X0|Xs0], Ms, [X|Xs]) :- ccl_late_mark(X0, Ms, X), ccl_late_marks
 ccl_late_note(N, T0, T) :- atom(N), nb_current('$ccl_guess', Gs), Gs = [_|_], memberchk(N, Gs), !, ccl_late_mark(T0, [N], T).
 ccl_late_note(N, T0, T) :- ( nb_current('$ccl_pend', Ps), memberchk(N, Ps), ccl_late_reaches(T0, N, 20) -> T = base([], [int]) ; T = T0 ).
 ccl_late_reaches(T, N, K) :- K > 0, X = base(_, [typedef(M)]), ck_sub_term(X, T), atom(M), ( M == N -> true ; catch(ccl_typedef_find(M, T1), _, fail), K1 is K - 1, ccl_late_reaches(T1, N, K1) ), !.
+%% C++'S CLASS THAT A LATER LINE COMPLETES IS INCOMPLETE BEFORE IT (1.6.214; [basic.types.general]/5, [basic.def.odr]/12): `struct A; struct B { A a; }; struct A { int k; };', `A x;', `sizeof(A)', a parameter's and a
+%% result's of a definition, `p->k', `p++' and `new A' before the class's body were built with no word -- the desugaring knows each class of the file --, where a class that nothing defines had the words. The reader notes a tag
+%% that is named before its body (cpp_bef_tag/2); the file's own classes of those names have the line of their body, lc(Name, Line), and the item that the desugaring walks its own ('$cpp_item_line'). An instance is
+%% not asked, whose text may stand before the class and whose use after it, nor a namespace's item
+cpp_bef_tag(N, P) :- nb_current('$ccl_tag_early', e(Ds, Es)), !, ( memberchk(P, ['{', ':', final]) -> ( memberchk(N, Ds) -> true ; nb_setval('$ccl_tag_early', e([N|Ds], Es)) ) ; ( memberchk(N, Ds) ; memberchk(N, Es) ) -> true ; nb_setval('$ccl_tag_early', e(Ds, [N|Es])) ).
+cpp_bef_tag(_, _).
+cpp_bef_begin(Units) :- ( nb_current('$ccl_tag_early', e(_, Es)), Es \== [] -> findall(lc(N, L), ( member(unit(Is), Units), cpp_bef_def(Is, N, L), memberchk(N, Es) ), Ls) ; Ls = [] ), nb_setval('$cpp_bef_cls', Ls).
+cpp_bef_def(Is, N, L) :- member(I, Is), ( I = extern_c(_, Js), is_list(Js) -> cpp_bef_def(Js, N, L) ; I = include(_, _, file(_, _, unit(Js))), is_list(Js) -> cpp_bef_def(Js, N, L)
+    ;   ( I = declare(L, base(_, [S])) ; I = declaration(L, _, base(_, [S]), _) ), ( S = class(_, N, _, Ms) ; S = struct(N, Ms) ; S = union(N, Ms) ), is_list(Ms), atom(N), integer(L) ).
+cpp_bef_class(N) :- nb_current('$cpp_bef_cls', Ls), Ls = [_|_], atom(N), memberchk(lc(N, Ld), Ls), nb_current('$cpp_in_lib', no), nb_getval('$cpp_making', []), \+ ( nb_current('$cpp_ns_at', At), At \== [], At \== none ), nb_current('$cpp_item_line', L), integer(L), L > 0, cpp_bef_before(L, Ld), !.
+cpp_bef_before(L, Ld) :- ( ccl_line_plain(L, F, L1) -> true ; F = none, L1 = L ), ( ccl_line_plain(Ld, Fd, L2) -> true ; Fd = none, L2 = Ld ), ( F == Fd -> L1 < L2 ; cpp_bef_top(F, L1, A), cpp_bef_top(Fd, L2, B), A < B ).
+cpp_bef_top(none, L, L) :- !.
+cpp_bef_top(F, _, L) :- catch(dr_top_include_line(F, L), _, fail), integer(L).
+%% ... a type of one, its name and as the program writes it
+cpp_bef_type(base(_, [S]), N, W) :- ( S = typedef(N) -> W = N ; ( S = struct(N, _), K = struct ; S = union(N, _), K = union ), atom(N), atomic_list_concat([K, ' ', N], W) ), cpp_bef_class(N), !.
+cpp_bef_vars(L, Sto, Vs) :- ( nb_current('$cpp_bef_cls', [_|_]), Sto \== extern, Sto \== typedef, is_list(Vs), member(var(_, T0, _), Vs), ( T0 = arr(_, T) -> true ; T = T0 ), cpp_bef_type(T, _, W) -> cpp_refuse(L, incomplete_var(W)) ; true ).
+cpp_bef_sig(L, R, Ps, Body) :- ( nb_current('$cpp_bef_cls', [_|_]), Body \== none, is_list(Ps), ( cpp_bef_type(R, _, W), X = incomplete_result(W) ; member(P, Ps), arg(1, P, T), cpp_bef_type(T, _, W), X = incomplete_var(W) ) -> cpp_refuse(L, X) ; true ).
+%% ... in the bound of an array, and for a parameter that takes it by value, whether a later line completes it or none
+cpp_inc_bounds(L, Vs) :- ( nb_current('$cpp_in_lib', no), is_list(Vs), member(var(_, arr(B, _), _), Vs), compound(B), ck_sub_term(X, B), compound(X), X = sizeof_type(T0), ( T0 = arr(_, T) -> true ; T = T0 ), catch(cpp_inc_class(T, C), _, fail) -> cpp_at_line(L, cpp_inc_refuse(sizeof, C)) ; true ).
+cpp_args_inc_check(E) :- ( E = call(id(F), As), atom(F), As = [_|_], nb_current('$cpp_in_lib', no), catch(ccl_declared(F, fn(_, Ps, _)), _, fail), is_list(Ps), cpp_args_inc(Ps, As, C) -> cpp_inc_refuse(argument, C) ; true ).
+cpp_args_inc([P|Ps], [A|As], C) :- ( arg(1, P, T), T = base(_, [_]), \+ A = '$refused'(_), catch(cpp_inc_class(T, C0), _, fail) -> C = C0 ; cpp_args_inc(Ps, As, C) ).

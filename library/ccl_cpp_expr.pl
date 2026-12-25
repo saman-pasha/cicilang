@@ -383,6 +383,7 @@ cpp_expr(_, construct(base(_, [void]), []), cast(base([], [void]), int(0))) :- !
 cpp_expr(Ctx, construct(T0, As0), E) :- !,                                                   % `typename X::y(args)', the reader's construct/2 (0.44), never desugared until libc++'s string wrote `__self_view(typename __self_view::__assume_valid(), data(), size())': the type resolved, then the type-call road (a class's temporary, a scalar's cast)
     ( T0 = base(Q, [typedef(id(N))]) -> T1 = base(Q, [typedef(N)]) ; T1 = T0 ), cpp_type(T1, T), cpp_exprs(Ctx, As0, As), cpp_type_call(T, As, E).
 cpp_expr(_, alignof_type(T0), alignof_type(T)) :- !, cpp_type(T0, T1), ccl_sized_type(T1, T), cpp_load_type_class(T), cpp_inc_type(alignof, T).   % the type goes through the hook, so `alignof(__max_align_impl<...>)' names its instance
+cpp_expr(_, X, _) :- ( X = sizeof_type(T0), U = sizeof ; X = alignof_type(T0), U = alignof ), nb_current('$cpp_bef_cls', [_|_]), ( T0 = arr(_, T) -> true ; T = T0 ), cpp_bef_type(T, N, _), !, cpp_inc_refuse(U, fwd(N)).   % ... of a class that a later line completes (1.6.214)
 cpp_expr(Ctx, sizeof_type(base([], [typedef(X)])), E) :- ( X = tmpl(N, _) -> atom(N), ( cpp_variable_template(N) ; cpp_nested_template(N, MN), cpp_variable_template(MN) ) ; X = scoped(P, tmpl(N, _)), atom(N), ( cpp_member_vt(P, N, _) ; cpp_ns_key(P, N, K), cpp_variable_template(K) ) ), !, cpp_expr(Ctx, sizeof(X), E).   % `sizeof(ta<char>)' of a variable template's instance, which the read takes for a type (1.6.196)
 cpp_expr(_, sizeof_type(T0), sizeof_type(T)) :- !, cpp_type(T0, T1), ccl_sized_type(T1, T), cpp_load_type_class(T),   % ... and a header's class that nothing else named is loaded (1.6.68): `sizeof(std::runtime_error)' was `not lowered yet'
     ( T = base(_, [typedef(C)]), atom(C), cpp_incomplete_class(C) -> ( catch('$cpp_inst_fault'(C, IE), _, fail) -> throw(IE) ; cpp_inc_class(T, I) -> cpp_inc_refuse(sizeof, I) ; cpp_refuse(0, incomplete_type(C)) ) ; true ).   % sizeof AN INCOMPLETE TYPE IS ILL-FORMED ([expr.sizeof]/1), and in a template argument that is the substitution failure libc++'s `__has_default_three_way_comparator<L, R, sizeof(__default_three_way_comparator<L, R>) >= 0>' detects by; folded to a size it said every pair had a default comparator and the eager road called an operator() of nothing
@@ -569,7 +570,7 @@ cpp_cast_unknown_words(_, _, W, W).
 cpp_cast_unknown_lead(base([], [typedef(_)]), P, P).
 cpp_cast_unknown_lead(ptr(_, T), _, P) :- cpp_cast_unknown_lead(T, yes, P).
 cpp_cast_unknown_lead(arr(_, T), P0, P) :- cpp_cast_unknown_lead(T, P0, P).
-cpp_call_expr(Ctx, F, As, E) :- cpp_where(args(F), cpp_exprs(Ctx, As, As1)), cpp_void_args(F, As1), cpp_undeclared_args(F, As1), cpp_dep_unfound(F, As1), cpp_friend_unfound(F, As1), cpp_where(call(F), cpp_call_adl(Ctx, F, As1, E0)), cpp_copies(E0, E1), cpp_result_dtor_check(E1), cpp_result_inc_check(F, E1), cpp_consteval_fold(E1, E).
+cpp_call_expr(Ctx, F, As, E) :- cpp_where(args(F), cpp_exprs(Ctx, As, As1)), cpp_void_args(F, As1), cpp_undeclared_args(F, As1), cpp_dep_unfound(F, As1), cpp_friend_unfound(F, As1), cpp_where(call(F), cpp_call_adl(Ctx, F, As1, E0)), cpp_copies(E0, E1), cpp_result_dtor_check(E1), cpp_result_inc_check(F, E1), cpp_args_inc_check(E1), cpp_consteval_fold(E1, E).
 %% the fault of a parenthesized `T()' of the program's type T (cpp_default_ctor_fault/3's `paren'), and the type that a callee
 %% names: a plain name that no local hides, a typedef's or a class's
 cpp_paren_value_fault(F, W) :- cpp_value_called_type(F, T), ( catch(once(ccl_resolve_type(T, arr(_, _))), _, fail) -> W = array_value_init ; cpp_default_ctor_fault(T, paren, W) ).
@@ -4376,6 +4377,7 @@ cpp_new_line(L) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_line', L0),
 %% 'Fwd'', where it was the lowering's `sizeof' words of the size it allocates, the class's names noted before the
 %% desugaring (ir_cpp_note_tags/1). A plain aggregate, which the desugaring registers as no class, has its members in the
 %% tag table: the rule's first form refused `new P(7, 8)' of a defined one. The program's code alone
+cpp_new_incomplete(T0) :- cpp_bef_type(T0, _, W), !, cpp_refuse_prog(incomplete_new(W)).
 cpp_new_incomplete(T0) :- nb_getval('$cpp_in_lib', no), T0 = base(_, [typedef(TI)]), compound(TI), catch(cpp_type(T0, T), _, fail), T = base(_, [typedef(N)]), cpp_undef_inst(N), !, cpp_inc_refuse(new, undef(N)).
 cpp_new_incomplete(T0) :- nb_getval('$cpp_in_lib', no), ( catch(cpp_type(T0, T1), _, fail) -> T = T1 ; T = T0 ), T = base(_, [typedef(N)]), atom(N), ir_cpp_class_spelled(N), \+ cpp_class_of_type(T, _), \+ catch(cpp_class_l(N, _), _, fail), \+ catch(ccl_tag(N, _), _, fail), \+ cpp_new_nested(T), !,
     cpp_refuse_prog(incomplete_new(N)).

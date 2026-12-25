@@ -1570,7 +1570,7 @@ cpp_tag_def_spec(S, N) :- compound(S), ( S = class(_, N1, _, Ms) -> true ; S =..
 cpp_decl_stmt(Ctx, L, Sto, B0, Vs, S) :-
     cpp_vexing_names(L, Sto, Vs), cpp_src_note_vars(Ctx, Vs),   % what each writes as its type, for the words (1.6.214)
     cpp_explicit_vars(Ctx, L, Sto, Vs), cpp_static_keyed(Sto, B0, Vs, B),   % a static local's key in its declaration and its frame (1.6.196)
-    cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto, Vs), ( cpp_vexing(L, Sto, Vs) -> true ; true ),   % an object of an abstract class (1.6.76), `register' (1.6.77)
+    cpp_inc_bounds(L, Vs), cpp_bef_vars(L, Sto, Vs), cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto, Vs), ( cpp_vexing(L, Sto, Vs) -> true ; true ),   % an object of an abstract class (1.6.76), `register' (1.6.77)
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, Pieces00), cpp_autos_same(L, Vs), cpp_elided_pieces(Pieces00, L, Pieces0),
     ( Sto == nrvo, Vs = [var(N, _, _)] -> cpp_nrvo_pieces(L, N, Pieces0, Pieces) ; Pieces = Pieces0 ),   % the named return value (0.199, cpp_nrvo/3)
     ( Sto == static, ccl_locals([_|_]) -> forall(( member(var(N, _, _), Vs), atom(N) ), ccl_declare('$sl'(N), static)) ; true ),   % a static local marked in its frame (0.197): no implicitly movable entity
