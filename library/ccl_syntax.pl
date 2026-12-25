@@ -978,7 +978,7 @@ ccl_pack_attr(N, L, [tok(id, '__attribute__', L), tok(p, '(', L), tok(p, '(', L)
 %% read changes are the includer's again after it (ccl_with_file/2), and its items join the includer's scope as every
 %% header's do (ccl_include_scope/1)
 ccl_unit_start(Env) :- ccl_unit_inscope, !, ccl_env_names(Env).
-ccl_unit_start(Env) :- ccl_seed_typedefs(Env), ccl_env_put(Env), nb_setval('$ccl_macros', []), nb_setval('$ccl_td_vers', []), nb_setval('$ccl_td_places', []).
+ccl_unit_start(Env) :- ccl_seed_typedefs(Env), ccl_env_put(Env), nb_setval('$ccl_macros', []), nb_setval('$ccl_conf_fns', []), nb_setval('$ccl_td_vers', []), nb_setval('$ccl_td_places', []).
 ccl_unit_scope :- ccl_unit_inscope, !.
 ccl_unit_scope :- ccl_scope_init.
 ccl_unit_inscope :- nb_current('$ccl_inscope', Ps), Ps \== [], nb_current('$ccl_file', F), memberchk(F, Ps).
@@ -3055,7 +3055,8 @@ ccl_redef_line(declare(L, _), L).
 %% word, and the lowering keeps one of it -- in a process that loaded two macro files of one type macro's predicate
 %% (RULES.md's Not done: two macro files that define one predicate), `hdrinst.c' over `<vector.pl>' after a read over
 %% `tvector.pl' made `vector_int_len' in its own header and again in its file
-ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_weak(N, def, F, L), ccl_redef_storage(fn, N, Sto, F, L), ( ccl_redef_empty_def(N, Ps, V) -> V1 = false ; V1 = V ), ccl_redef_fn_check(N, fn(Ret, Ps, V1), F, L), ccl_redef_see(bl, N, none), ( ccl_mv_marked(function(L, Sto, Ret, N, Ps, V, Body)) -> ccl_mv_key(Ret, N, NK) ; NK = N ), ( ccl_redef_seen(ft, N, FT0), \+ ccl_redef_obj_compat(FT0, fn(Ret, Ps, V1)) -> true ; ccl_redef_name(fn, NK, F, L) ),   % a definition of another type has its `conflicting types' alone, and is none of the name (1.6.214; clang's MergeFunctionDecl)
+ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_weak(N, def, F, L), ccl_redef_storage(fn, N, Sto, F, L), ( ccl_redef_empty_def(N, Ps, V) -> V1 = false ; V1 = V ), ccl_redef_fn_check(N, fn(Ret, Ps, V1), F, L), ccl_redef_see(bl, N, none), ( ccl_mv_marked(function(L, Sto, Ret, N, Ps, V, Body)) -> ccl_mv_key(Ret, N, NK) ; NK = N ),
+    ( ccl_fn_conflicted(N, L) -> true ; ( ccl_redef_seen(ft, N, FT0), \+ ccl_redef_obj_compat(FT0, fn(Ret, Ps, V1)) -> true ; ccl_redef_name(fn, NK, F, L) ),   % a definition of another type has its `conflicting types' alone, and is none of the name (1.6.214; clang's MergeFunctionDecl)
      ccl_scd_fn(Ps, Body, F, L) ; true ).
 ccl_redef_check(declaration(_, Sto, Base, Ds), F, L) :- !, ccl_redef_tags(Base, F, L), ( Sto == linkonce -> true ; ccl_redef_objects(Ds, Sto, F, L) ).
 ccl_redef_check(typedef(_, Ds), F, L) :- !, ( Ds = [var(_, T, _)|_] -> ccl_redef_tags(T, F, L) ; true ), ccl_redef_typedefs(Ds, F, L).
@@ -3074,7 +3075,7 @@ ccl_redef_objects([var(N, _, Init)|Ds], Sto, F, L) :- nonvar(Init), Init = '$bin
 ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L) :-
     ( atom(N), Sto \== typedef, Sto \== linkonce -> ( ccl_redef_fn_type(T) -> SK = fn ; SK = obj ), ( SK == obj, ccl_redef_seen(ot, N, OT), \+ ccl_redef_obj_compat(OT, T) -> true ; ccl_redef_storage(SK, N, Sto, F, L) ) ; true ),   % ... one of another type is told by its type alone
     ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_obj_type(N, T, Sto, Init, F, L), ccl_redef_see(bl, N, none) ; atom(N), Sto \== typedef, Sto \== linkonce -> ccl_redef_fn_check(N, T, F, L), ccl_redef_see(bl, N, none) ; true ),
-    ( atom(N), Init \== none, Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_name(obj, N, F, L) ; atom(N), Sto \== typedef -> ccl_redef_alias(N, T, Sto, F, L) ; true ),
+    ( atom(N), Init \== none, Sto \== typedef, \+ ccl_redef_fn_type(T) -> ( ccl_fn_conflicted(N, L) -> true ; ccl_redef_name(obj, N, F, L) ) ; atom(N), Sto \== typedef -> ccl_redef_alias(N, T, Sto, F, L) ; true ),
     ( atom(N), Sto \== typedef -> ( ccl_redef_fn_type(T) -> K = fn ; Init == none -> K = obj ; K = init ), ccl_redef_weak(N, K, F, L) ; true ),   % a weak pragma's alias (1.6.214)
     ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T), ccl_redef_implicit_at(N, sd(_, P0, S0, _, W0)) -> ccl_refuse_on(F, L, ['redefinition of \'', N, '\' as different kind of symbol'], sd(N, P0, S0, 'previous definition is here', W0)) ; true ),
     ccl_redef_objects(Ds, Sto, F, L).
@@ -3116,7 +3117,7 @@ ccl_redef_obj_type(N, _, _, _, _, _) :- ccl_redef_seen(ot, N, T0), T0 == '$bound
 ccl_redef_obj_type(N, T, Sto, Init, F, L) :-
     (   ccl_redef_seen(ot, N, T0), \+ ccl_redef_obj_compat(T0, T)
     ->  ( Init == none, Sto == extern -> K = redeclaration ; K = redefinition ), ccl_redef_words(T, A), ccl_redef_words(T0, B),
-        ccl_redef_prev(obj, N, prev(any, N, L), Pv), ccl_refuse_on(F, L, [K, ' of \'', N, '\' with a different type: \'', A, '\' vs \'', B, '\''], Pv)
+        ccl_redef_prev(obj, N, prev(any, N, L), Pv), ccl_refuse_on(F, L, [K, ' of \'', N, '\' with a different type: \'', A, '\' vs \'', B, '\''], Pv), ccl_redef_conflicts(N, T0, L)
     ;   ccl_redef_see(ot, N, T) ).
 %% ... and the note's place where the declaration before it is a block's, `int g(void);' or `extern int z;' in a function's body, which C finds from
 %% another function's body and from the file scope (1.6.214; C17 6.2.2/4, 6.2.7/2): the walk of the scopes keeps it (ccl_scd_vars/6); a file's
@@ -3130,7 +3131,7 @@ ccl_main_int(T, Q) :- ( catch(ccl_resolve_type(T, T1), _, fail) -> T1 = base(Q0,
 %% prototype that one side leaves out is compatible (ccl_canon_compat/2). The table ft holds the first
 ccl_redef_fn_check(N, T, F, L) :-
     (   ccl_redef_seen(ft, N, T0) -> ( ccl_redef_obj_compat(T0, T) -> ( ccl_pos_apart(T0, T) -> ccl_ovl_written(N, WN), ccl_refuse_on(F, L, ['conflicting pass_object_size attributes on parameters'], prev(any, WN, L)) ; T0 = fn(_, [], q(false, [noproto])), T = fn(_, _, V), V \== q(false, [noproto]) -> ccl_redef_see(ft, N, T) ; true )   % (a prototype after one that has none is the name's, 1.6.218)
-        ; ccl_ovl_written(N, WN), ccl_redef_prev(fn, N, prev(any, WN, L), Pv0), ccl_redef_keep(N, T0), ( nb_current('$ccl_fn_clash', Cs) -> true ; Cs = [] ), nb_setval('$ccl_fn_clash', [c(N, T0, L)|Cs]), ( ccl_redef_seen(sw, N, L) -> true ; ccl_refuse_on(F, L, ['conflicting types for \'', WN, '\''], Pv0) ) )   % (a static one has its own word alone)
+        ; ccl_ovl_written(N, WN), ccl_redef_prev(fn, N, prev(any, WN, L), Pv0), ccl_redef_keep(N, T0), ( ccl_redef_seen(sw, N, L) -> true ; ccl_refuse_on(F, L, ['conflicting types for \'', WN, '\''], Pv0), ccl_redef_conflicts(N, T0, L) ) )   % (a static one has its own word alone)
     ;   ccl_redef_lib_type(N, T1), \+ ccl_redef_seen(st, N, _), \+ ccl_redef_obj_compat(T1, T) -> ccl_redef_see(ft, N, T1), ccl_redef_keep_lib(N, T1), ccl_refuse_on(F, L, ['conflicting types for \'', N, '\''], prev(library, N, L))
     ;   ( ccl_redef_implicit_at(N, Pv), \+ ccl_redef_obj_compat(fn(base([], [int]), [], q(false, [noproto])), T) -> ccl_refuse_on(F, L, ['conflicting types for \'', N, '\''], Pv) ; true ), ccl_redef_see(ft, N, T) ).
 %% ... A DEFINITION OF AN EMPTY LIST, `int f() { ... }', after a prototype of the name has no parameters, and the prototype's count is its
@@ -3144,6 +3145,10 @@ ccl_redef_kept :- ( nb_current('$ccl_rc_kept', Ks), is_list(Ks), Ks \== [] -> cc
 %% ... A LIBRARY HEADER'S FUNCTION TOO (1.6.218): `int getenv(int);' after <stdlib.h>, at file scope, in a block or a definition, is `conflicting types for 'getenv'' with
 %% the note in the header; each was taken with no word, or with clang's warning of a library builtin that no header declares. '$ccl_prog_over' holds the header's type
 ccl_redef_lib_type(N, T) :- ccl_lang(c), atom(N), ( ccl_nm_get('$ccl_prog_over', N, T0) -> true ; \+ ccl_nm_get('$ccl_prog_names', N, _), catch(ccl_gdeclared(N, T0), _, fail) ), ccl_redef_fn_type(T0), T = T0.
+%% ... a declaration of a conflicting type is no redefinition, and the calls after it and in its own body are held to the first declaration's type (1.6.214; clang leaves a declaration that conflicts out of its scope): both
+%% errors were said, and each later call was held to the second's
+ccl_redef_conflicts(N, T0, L) :- ( ccl_lang(c), ccl_rc_on -> nb_getval('$ccl_conf_fns', Cs), nb_setval('$ccl_conf_fns', [N-L|Cs]), ccl_declare(N, T0) ; true ).
+ccl_fn_conflicted(N, L) :- nb_current('$ccl_conf_fns', Cs), Cs \== [], memberchk(N-L, Cs).
 ccl_redef_obj_compat(T00, T10) :- ccl_lang(c), ( X = T00 ; X = T10 ), ck_sub_term(Y, X), compound(Y), Y = typedef(N), atom(N), \+ catch(ccl_typedef_of(N, _), _, fail), !.   % a type's name that nothing declares has its own word (1.6.196)
 ccl_redef_obj_compat(T00, T10) :- ccl_redef_adjust(T00, T0), ccl_redef_adjust(T10, T), catch(ccl_type_canon(T0, K00), _, fail), catch(ccl_type_canon(T, K10), _, fail), !, ccl_canon_unown(K00, K01), ccl_canon_unown(K10, K1), ccl_canon_conv_off(K01, K0), ccl_canon_conv_off(K1, K),
     ( ccl_lang(cpp), ( ccl_redef_enum_apart(K0, K) ; ccl_redef_enum_apart(K, K0) ) -> fail ; ccl_canon_compat(K0, K) -> true ; ccl_redef_enum_int(K0, K) -> true ; ccl_redef_enum_int(K, K0) ),
@@ -8517,7 +8522,10 @@ ccl_init_bound([item(Ds, _)|Is], P0, K0, K) :-
 %% declaration precedes (ccl_use_known/1); the class's names stand while it is read, as while a member function's body is
 ccl_var_init_in(N, T0, Init) --> { N = scoped(_, _), ccl_cls_enter_fn(N, O), O \== keep }, !, ( ccl_var_init_fn(T0, Init) -> { ccl_cls_leave(O) } ; { ccl_cls_leave(O), fail } ).
 ccl_var_init_in(N, T0, Init) --> ccl_cpp, ccl_peek(p, '{'), { ccl_prog_text, atom(N), ccl_auto_written(T0, S) }, ccl_line(L), ccl_initializer(init(Items)), { ccl_auto_braced_fault(Items, N, S, W) }, !, { ccl_here(F, _), ccl_refuse_on(F, L, W), ccl_auto_no_value(L, Init) }.
+ccl_var_init_in(N, _, Init) --> ccl_here_toks(S), { S = [tok(p, O, _)|_], ccl_eq_typo(O), ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes) }, ccl_line(L), ccl_p(O), !,
+    { ccl_here(F, _), ccl_refuse_on(F, L, ['invalid ''', O, ''' at end of declaration; did you mean ''=''?'], eq(N)) }, ccl_brinit_note(eq), ccl_initializer(Init).   % an operator written for the `=' (1.6.214; clang's isTokenEqualOrEqualTypo), in C
 ccl_var_init_in(_, T0, Init) --> ccl_var_init_fn(T0, Init), ccl_init_no_attr(Init).
+ccl_eq_typo(O) :- memberchk(O, ['==', '!=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<=', '>=', '<<=', '>>=']).
 %% ... AN `auto' OF A BRACED LIST WITH NO `=' HAS ONE ITEM, WHICH IS NO LIST ([dcl.type.auto.deduct]/4; 1.6.214): `auto y{1, 2};' and `auto x{{1, 2}};' were an initializer_list, with no word
 ccl_auto_braced_fault([], N, S, ['initializer for variable \'', N, '\' with type \'', S, '\' is empty']).
 ccl_auto_braced_fault([_, _|_], N, S, ['initializer for variable \'', N, '\' with type \'', S, '\' contains multiple expressions']).
@@ -8788,8 +8796,7 @@ ccl_arr_word(K, M) :- ( nb_current('$ccl_in_param', yes) -> ccl_lang(cpp), nth1(
 %% 'double' to '__size_t' (aka 'unsigned long') is not allowed ...', a pointer, an array, nullptr and a scoped enumeration's `value of type 'int
 %% *' is not implicitly convertible ...'; `int a[1.5];' was built, one element, and the others were a variable length array or took their integer
 ccl_bound_typed(B, L, B1) :- ccl_lang(cpp), !, ( ccl_prog_text, ccl_bound_cpp(B, Ws) -> ccl_here(F, _), ccl_refuse_on(F, L, Ws), B1 = int(1) ; B1 = B ).
-ccl_bound_typed(B, L, B1) :- ( compound(B), ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_type_of(B, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; R = arr(_, _) ; ccl_is_float(R) ; R = base(_, [X]), compound(X), functor(X, K, _), memberchk(K, [struct, union]) ),
-        ( ir_str_arr_text(B, A) -> true ; catch(ir_type_aka(T, A), _, fail) ), atom(A) -> ccl_here(F, _), ccl_refuse_on(F, L, ['size of array has non-integer type \'', A, '\'']), B1 = int(1) ; B1 = B ).
+ccl_bound_typed(B, L, B1) :- ( compound(B), ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_nonint_text(B, A), _, fail) -> ccl_here(F, _), ccl_refuse_on(F, L, ['size of array has non-integer type \'', A, '\'']), B1 = int(65536) ; B1 = B ).   % (a function's and a void call's too, 1.6.214; a bound past what the program's indexes and items ask, which say nothing more)
 ccl_bound_cpp(B, Ws) :- ( B == nullptr -> A = 'std::nullptr_t', K = value ; ir_str_arr_text(B, A0) -> atom_concat('const ', A0, A), K = value ; compound(B), ( ccl_use_in_tmpl -> B = float(_) ; true ),
         ( B = scoped(P, Nm), is_list(P), last(P, A), atom(A), ccl_scoped_enum(A), \+ ( nb_current('$ccl_prog_nsdecl', Ds), member(Q0-Nm0, Ds), Nm0 == Nm, append(_, P, Q0) ) -> K = value   % (a namespace's own name, `n::t' beside another namespace's `enum class n', is no enumerator)
         ; catch(( ccl_type_of(B, T), T \== unknown, ccl_resolve_type(T, R) ), _, fail), ( ccl_is_float(R) -> K = conv ; ( R = ptr(_, _) ; R = arr(_, _) ) -> K = value ), ( T = base(_, Ss) -> T1 = base([], Ss) ; T1 = T ), catch(ir_type_aka(T1, A), _, fail) ) ), atom(A), !,
@@ -10249,7 +10256,7 @@ ccl_sized_void(deref(P), L) :- ccl_lang(cpp), catch(( ccl_type_of(P, T), T \== u
 ccl_sized_void(_, _).
 %% ... the type of a constant expression's value that is no integer, as clang names it: a floating one, a pointer, an array, a string literal's, a record (1.6.214; C17 6.6/6)
 ccl_nonint_text(E, A) :- ir_str_arr_text(E, A), !.
-ccl_nonint_text(E, A) :- ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R), ( ccl_is_float(R) -> true ; R = ptr(_, _) -> true ; R = arr(_, _) -> true ; R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ) ), ir_type_aka(T, A), atom(A), !.
+ccl_nonint_text(E, A) :- ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R), ( ccl_is_float(R) -> true ; R = ptr(_, _) -> true ; R = arr(_, _) -> true ; R = fn(_, _, _) -> true ; R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ; S == void ) ), ir_type_aka(T, A), atom(A), !.   % a function's and a void call's too (1.6.214)
 %% A COMPOUND LITERAL IS A POSTFIX EXPRESSION, so an operand where no cast may stand (1.6.214; C17 6.5.2/1, 6.5.3/1): `sizeof (int[]){1, 2}' and
 %% `++(int){ 3 }' were syntax errors, the type in parentheses read as sizeof's own operand
 ccl_operand(X) --> ccl_peek(p, '('), ccl_p('('), ccl_type_name_sto([], Sto, T), ccl_p(')'), { T \= fn(_, _, _) }, ccl_peek(p, '{'), !, ccl_cast_rest(Sto, T, X).

@@ -372,7 +372,7 @@ ck_float_ptr(Vs, A, B) :- member(var(N, T, I), Vs), atom(N), I \== none, \+ is_l
 ck_fn_fault_item(function(Ln, _, Ret, Name, _, _, Body), L, W) :- !, \+ ck_library_fn(Name), ( ck_ret_array(Ret, W), L = Ln ; ck_sub_term(D, Body), compound(D), ck_fn_fault_item(D, L, W) ).
 ck_fn_fault_item(declaration(Ln, _, _, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
 ck_fn_fault_item(typedef(Ln, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
-ck_fn_fault_type(N, arr(_, E), W) :- !, ( compound(E), E = fn(_, _, _) -> catch(ir_type_text(E, A), _, fail), atom(A), W = fn_array(N, A) ; ck_fn_fault_type(N, E, W) ).
+ck_fn_fault_type(N, arr(_, E), W) :- !, ( compound(E), catch(ccl_resolve_type(E, fn(_, _, _)), _, fail) -> ( ir_unqual(E, U) -> true ; U = E ), catch(ir_type_aka(U, A), _, fail), atom(A), W = fn_array(N, A) ; ck_fn_fault_type(N, E, W) ).   % ... through a typedef of the function's type too (1.6.214)
 ck_fn_fault_type(N, ptr(_, X), W) :- !, ck_fn_fault_type(N, X, W).
 ck_fn_fault_type(_, fn(R, _, _), W) :- ck_ret_array(R, W).
 ck_ret_array(R, fn_ret_fn(A)) :- compound(R), catch(ccl_resolve_type(R, fn(_, _, _)), _, fail), !, catch(ir_type_aka(R, A), _, fail), atom(A).   % a function that returns a function (1.6.196)
@@ -5949,7 +5949,7 @@ ck_expr(E, St, St) :- \+ compound(E), !.                                        
 ck_expr(member(C, F), _, _) :- ck_dropped_value(C), !, ck_fail(dropped_temporary, temporary, member(C, F)).   % a member of a call's value that has a drop (0.262)
 ck_expr(addr(C), _, _) :- nonvar(C), C = compound_lit(T, _), ck_dropped_elem(T), !, ck_fail(dropped_temporary, temporary, addr(C)).   % (1.6.214)
 ck_expr(comma(A, _), _, _) :- ck_dropped_memory(A, D), !, ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % a comma's left operand is thrown away wherever it stands (0.309)
-ck_expr(addr(E), _, _) :- ccl_c_no_lvalue(E), !, ( catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ( ir_sized_text(E, A0) -> true ; catch(ck_c_type_text(T0, A0), _, fail) ) -> A = A0 ; A = '?' ), nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(address_of_rvalue(A)), where(Fn, line(L)))).   % C: THE ADDRESS OF A FORM THAT IS NO LVALUE (1.6.13, ccl_c_no_lvalue/1), in clang's words, before the lowering meets it: `int *p = &(c ? a : b);' was `plain pointer not consumed'
+ck_expr(addr(E), _, _) :- ccl_c_no_lvalue(E), !, ( catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ( ir_sized_text(E, A0) -> true ; catch(ir_type_aka(T0, A0), _, fail) ) -> A = A0 ; A = '?' ), nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(address_of_rvalue(A)), where(Fn, line(L)))).   % C: THE ADDRESS OF A FORM THAT IS NO LVALUE (1.6.13, ccl_c_no_lvalue/1), in clang's words, before the lowering meets it: `int *p = &(c ? a : b);' was `plain pointer not consumed'
 ck_expr(list_lit(L, _, _), _, _) :- !, nb_getval('$ck_fn', Fn), throw(error(not_lowered(list_literal_with_no_type_given), where(Fn, line(L)))).   % a literal where no place gives it a type (0.263)
 %% A UNION'S OWN MEMBER IS FOLLOWED WHERE EVERY USE OF THE UNION IS PLAIN TO SEE (1.6.214; C17 6.5.2.3/3, footnote 97): `union u { own char *o; char
 %% *p; } v;' -- `v.o = strdup("ab"); return 0;' was built, a leak, and `free(v.o); v.p[0]', a read of the freed block through the other

@@ -2151,8 +2151,8 @@ dr_syn_walk([V, T|R], s(P, K1, X1), St, H, _, L, [W]) :- H \== [], V = tok(K0, W
 dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], _, _, _, _, L, ['expected expression']) :- dr_syn_binop(Op), \+ ( Op == '<', C == '>' ), \+ ( ccl_lang(cpp), memberchk(Op, ['&&', '...']), memberchk(C, ['>', '...', '=']) ), memberchk(C, ['<', '>', '==', '/', '%', '=', '<=', '>=', '!=', '||', '|', '^', '?', '->', '.', ':', '...']), !.
 dr_syn_walk([tok(p, ')', _), tok(p, O, L)|_], _, _, _, _, L, ['expected expression']) :- ( O == ';' -> true ; memberchk(O, ['=', '/', '%', '==', '!=']) ), dr_syn_cast_back, !.
 dr_syn_walk([V, T|_], P, St, H, _, L, [Wd]) :- V = tok(p, ')', _), dr_syn_stack(V, P, St, H, _, closed(K)), memberchk(K, [cond, for3]), ( T = tok(p, '}', L) -> ( nb_current('$ccl_rc_eofn', NE), integer(NE), b_getval('$dr_syn_at', At), length(At, NA), NA =:= NE + 1 -> Wd = 'expected expression' ; Wd = 'expected statement' ) ; T = tok(kw, else, L), Wd = 'expected expression' ), !.
-dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- dr_syn_type_word(W), !.
-dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [b|_], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- dr_syn_type_word(W), !.
+dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- ccl_lang(cpp), dr_syn_type_word(W), !.
+dr_syn_walk([tok(id, _, _), tok(p, '==', L)|_], s(tok(kw, W, _), _, _), [b|_], _, _, L, ['invalid ''=='' at end of declaration; did you mean ''=''?']) :- ccl_lang(cpp), dr_syn_type_word(W), !.
 dr_syn_walk([tok(kw, W, L)|_], _, [], [], _, L, ['expected identifier or ''(''']) :- memberchk(W, [return, if, while, for, do, switch, break, continue, goto, else, case, default]), !.
 dr_syn_walk([tok(p, ')', _), tok(kw, W, L)|_], _, [p(other)], H, _, L, ['expected function body after function declarator']) :- H \== [], memberchk(W, [return, if, while, for, do, switch, break, continue, goto]), !.
 dr_syn_walk([V, tok(kw, W, _)|_], P, St, H, _, L, ['expected '';'' at end of declaration']) :- V = tok(p, '}', L), St = [i(Hi)|_], dr_syn_stack(V, P, St, H, [b|_], _), dr_syn_decl_head(Hi), dr_syn_next_statement(V, tok(kw, W, L), Hi), !.
@@ -3606,7 +3606,7 @@ dr_value_text(member_ref_base(T), ['member reference base type ''', T, ''' is no
 dr_value_text(offsetof_kind(record, A), ['offsetof requires struct, union, or class type, ''', A, ''' invalid']).   % C++ (1.6.214, cpp_offset_ask/2); C's are the read's
 dr_value_text(offsetof_kind(array, A), ['offsetof requires array type, ''', A, ''' invalid']).
 dr_value_text(offsetof_bits(N), ['cannot compute offset of bit-field ''', N, '''']).
-dr_value_text(member_ref_none(N, T0), ['no member named ''', N, ''' in ''', T, '''']) :- ( catch(ir_std_sugar(T0, T, _), _, fail) -> true ; T = T0 ).
+dr_value_text(member_ref_none(N, T0), ['no member named ''', N, ''' in ''', T, '''']) :- ( catch(ir_std_sugar(T0, T, _), _, fail) -> true ; ccl_lang(c), catch(dr_anon_scoped(T0, T), _, fail) -> true ; T = T0 ).
 dr_value_text(redef(N), ['redefinition of ''', N, '''']).   % a for's declaration declared again in its body's own block (1.6.76)
 dr_value_text(case_float(A), ['integer constant expression must have integer type, not ''', A, '''']).   % a case value of no constant (1.6.77)
 dr_value_text(case_float_cpp(A, P), ['conversion from ''', A, ''' to ''', P, ''' is not allowed in a converted constant expression']).
@@ -3866,6 +3866,17 @@ dr_value_text(address_of_bitfield, ['address of bit-field requested']).   % the 
 dr_value_text(address_of_vector_element, ['address of vector element requested']).   % ... and of an ext vector's element (1.6.165, ccl_ext_swizzle/4)
 dr_value_text(vector_swizzle_place(N), ['not lowered yet: the swizzle ''', N, ''' of several elements as a place']).   % `v.xy += ...', `&v.xy' (1.6.165)
 dr_value_text(vector_duplicate_components, ['vector is not assignable (contains duplicate components)']).   % `v.xx = w' (1.6.165)
+%% ... A RECORD OF NO NAME IN A RECORD WITH THE NAMES THAT HOLD IT (1.6.214; clang names the declaration here, not the type): `p->pos.z' of a `struct person { struct { int x; } pos; };' has no member named 'z' in
+%% 'struct person::(unnamed at f.c:1:17)'; a typedef's record by the typedef, one with neither `(unnamed struct)'. One in a function's braces, whose words hold its whole head, is left as it was
+dr_anon_scoped(T0, T) :- atom(T0), sub_atom(T0, B, _, A, ' (unnamed at '), sub_atom(T0, 0, B, _, K), memberchk(K, [struct, union]), sub_atom(T0, _, A, 0, R0), nb_current('$ccl_src_file', F), atom_concat(F, R1, R0), atom_concat(R2, ')', R1), atomic_list_concat(['', LA, CA], ':', R2),
+    atom_number(LA, L), atom_number(CA, C), between(0, 40, J), ( ir_anon_open_col(F, L, K, J, C1) -> C1 =:= C ; !, fail ), !, dr_tok_file(F, Ts), dr_anon_path(Ts, [], none, K, L, J, St), \+ memberchk(block, St), St \== [], reverse(St, Path), atomic_list_concat(Path, '::', PA),
+    sub_atom(T0, _, A1, 0, R3), A1 is A + 12, !, atomic_list_concat([K, ' ', PA, '::', R3], T).
+dr_anon_path([tok(kw, K, L), tok(p, '{', _)|R], St, Td, K, L, J, Out) :- !, ( J =:= 0 -> Out = St ; J1 is J - 1, dr_anon_head(K, R, Td, H), dr_anon_path(R, [H|St], none, K, L, J1, Out) ).
+dr_anon_path([tok(kw, K1, _), tok(p, '{', _)|R], St, Td, K, L, J, Out) :- memberchk(K1, [struct, union]), !, dr_anon_head(K1, R, Td, H), dr_anon_path(R, [H|St], none, K, L, J, Out).
+dr_anon_path([tok(kw, K1, _), tok(id, N, _), tok(p, '{', _)|R], St, _, K, L, J, Out) :- memberchk(K1, [struct, union]), !, dr_anon_path(R, [N|St], none, K, L, J, Out).
+dr_anon_path([T|R], St, Td, K, L, J, Out) :- ( T = tok(p, '{', _) -> St1 = [block|St] ; T = tok(p, '}', _), St = [_|St0] -> St1 = St0 ; St1 = St ), ( T = tok(kw, typedef, _) -> Td1 = yes ; T = tok(p, ';', _) -> Td1 = none ; Td1 = Td ), dr_anon_path(R, St1, Td1, K, L, J, Out).
+dr_anon_head(_, R, yes, N) :- ir_anon_body(R, 1, Bs), append(Bs, [tok(p, '}', _), tok(id, N, _)|_], R), !.
+dr_anon_head(K, _, _, H) :- atomic_list_concat(['(unnamed ', K, ')'], H).
 %% the class that declares member N, C or one of its bases: a public member of a private base is the base's to clang++'s words
 dr_decl_class(C, N, C) :- catch('$cpp_acc'(C, N, _), _, fail), !.
 dr_decl_class(C, N, D) :- ( catch(cpp_class_l(C, cls(B, _, _, _, _)), _, fail), atom(B), B \== none -> Bs0 = [B] ; Bs0 = [] ), ( catch('$cpp_extra'(C, Es), _, fail) -> true ; Es = [] ),
