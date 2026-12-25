@@ -3241,7 +3241,7 @@ ir_lit_conv(E, T, W) :- catch(ir_ld_lit(E, Neg, M, X, P), _, fail), !, ccl_resol
 ir_lit_conv(E, T, W) :- ir_float_lit(E, V, S, P), ccl_resolve_type(T, R), ccl_is_integer(R), ir_canon_top_noq(T, TU), ir_type_aka(TU, B),
     (   R = base(_, Sp), ( memberchk('_Bool', Sp) ; memberchk(bool, Sp) )
     ->  V =\= 0, V =\= 1, ir_lit_fp_text(V, P, VT), W = lit_conv(S, B, VT, true)
-    ;   ir_lit_bounds(R, Lo, Hi), ( ( Lo - 1.0 =:= Lo -> V < Lo ; V =< Lo - 1.0 ) ; V >= Hi + 1.0 ) -> ( ccl_lang(cpp), ir_top_const(T) -> atom_concat('const ', B, B1) ; B1 = B ), W = lit_range(S, B1)   % C++'s by a const object's own type (1.6.214): `from 'double' to 'const int' is undefined'; a 64-bit low bound, which `Lo - 1.0' rounds to Lo, holds Lo itself (1.6.120)
+    ;   ir_lit_bounds(R, Lo, Hi), ( ( Lo - 1.0 =:= Lo -> V < Lo ; V =< Lo - 1.0 ) ; V >= Hi + 1.0 ) -> ( ccl_lang(cpp), ir_top_const(T) -> ir_type_aka(T, B1) ; B1 = B ), W = lit_range(S, B1)   % C++'s by a const object's own type (1.6.214): `from 'double' to 'const int' is undefined'; a 64-bit low bound, which `Lo - 1.0' rounds to Lo, holds Lo itself (1.6.120)
     ;   T1 is truncate(V), T1 =\= V, ir_lit_fp_text(V, P, VT), W = lit_conv(S, B, VT, T1) ).
 %% the target's range as floating values: cocolog's integers stop at 64 bits
 ir_lit_bounds(R, Lo, Hi) :- ccl_size_align(R, Sz, _), N is Sz * 8, ( ir_signed(R) -> Lo is -(2.0 ** (N - 1)), Hi is 2.0 ** (N - 1) - 1.0 ; Lo = 0.0, Hi is 2.0 ** N - 1.0 ).
@@ -3423,6 +3423,9 @@ ir_top_quals(ptr(Q, _), Qs) :- !, ir_cv_quals(Q, Qs).
 ir_top_quals(_, []).
 ir_cv_quals(Q, Qs) :- ( is_list(Q) -> findall(X, ( member(X, Q), memberchk(X, [const, volatile]) ), Qs) ; Qs = [] ).
 ir_signs(S, G) :- ( memberchk(unsigned, S) -> G = unsigned ; memberchk(signed, S) -> G = signed ; S == [char] -> G = plain ; G = signed ).
+%% a type less its own qualifiers, as clang's getUnqualifiedType gives it: a typedef whose own type is qualified steps to that type
+%% (1.6.214), `cuc' of `typedef const uc cuc;' to `uc', and `CI' of `typedef const int CI;' to `int', where the typedef's name stood
+ir_canon_top_noq(base(_, [typedef(N)]), T) :- atom(N), catch(( ccl_typedef_of(N, T0), ( T0 = base(_, _) ; T0 = ptr(_, _) ), ccl_resolve_type(T0, R), ir_top_quals(R, [_|_]) ), _, fail), !, ir_canon_top_noq(T0, T).
 ir_canon_top_noq(base(_, S), base([], S)) :- !.
 ir_canon_top_noq(ptr(_, X), ptr([], X)) :- !.
 ir_canon_top_noq(T, T).

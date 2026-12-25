@@ -796,3 +796,8 @@ cxalloc|l|cxalloc3.cpp|-std=c++20
 cxalloc|l|cxalloc4.cpp|-std=c++20
 cxalloc|l|cxalloc6.cpp|
 usingadl|r|usingadl1.cpp|
+tmplhead|r|tmplhead2.cpp|
+constlit|w|constlit2.c|
+constlit|w|constlit3.cpp|
+constlit|w|constlit4.cpp|
+tmplhead|r|tmplhead3.cpp|
