@@ -2125,6 +2125,7 @@ cpp_has_auto(ptr(_, T)) :- !, cpp_has_auto(T).
 %% a string literal under a reference keeps its array ([dcl.type.auto.deduct]/4; 1.6.214): `const auto &t = "abc";' and `auto &&u = "abc";' were references to a pointer,
 %% `sizeof t' 8 for 4
 cpp_auto_init_of(T0, I, IT) :- ( T0 = ref(_, _) ; T0 = rref(_, _) ), cpp_string_literal(I, IT), !.
+cpp_auto_init_of(T0, I, IT) :- \+ T0 = ref(_, _), \+ T0 = rref(_, _), nb_getval('$cpp_in_lib', no), catch(cpp_const_place_type(I, IT), _, fail), !.   % a const object's place is const (1.6.218; [dcl.spec.auto]): `auto *p = &v;' in a const member function made an `S *', which the conversion's own rule then refused
 cpp_auto_init_of(_, I, IT) :- ccl_type_of(I, IT).
 cpp_auto_deduce(base(Q, [auto]), IT, T) :- !, cpp_decayed(IT, T1),                                   % `auto x = e': the decayed type, the qualifiers kept
     ( select(constrained(C, As), Q, Q1) -> cpp_constrained_ok(C, As, T1) ; Q1 = Q ), ccl_add_quals(Q1, T1, T).   % C++20's `Number auto x = e' ([dcl.spec.auto]/2): the type deduced must satisfy the concept

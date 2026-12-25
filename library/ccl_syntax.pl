@@ -4131,11 +4131,21 @@ ccl_auto_decl(L, N, E, R, D) :-
     ;   R \== ref, ccl_lang(cpp), ccl_inst_any, catch(ccl_iop_cpp_type(E, T0), _, fail), ccl_iop_inst_type(T0, _) -> ccl_strip_quals(T0, T), D0a = declaration(L, none, T, [var(N, T, E)])   % (1.6.214, ccl_iop_cpp_type/2)
     ;   ( R == ref -> T = ref([], base([], [auto])) ; T = base([], [auto]) ), D0a = declaration(L, none, base([], [auto]), [var(N, T, E)]) ),
     ccl_note_item(D0a), ccl_lam_named(N, E),
-    ( ccl_lang(cpp), ccl_auto_nested(D0a) -> ( R == ref -> TA = ref([], base([], [auto])) ; TA = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, TA, E)]) ; D = D0a ).
+    ( ccl_lang(cpp), ( ccl_auto_nested(D0a) ; R \== ref, ccl_auto_place(E) ) -> ( R == ref -> TA = ref([], base([], [auto])) ; TA = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, TA, E)]) ; D = D0a ).
 %% ... AND AN OBJECT OF A CLASS'S MEMBER CLASS KEEPS `auto' (1.6.214; [dcl.type.auto.deduct]): `struct Hold { struct In { int z; } in; } hold; auto h =
 %% hold.in;' took In's definition for h's type, a class of the file's beside `Hold::In' (`no viable conversion from 'Hold::In' to 'In''); the
 %% desugaring deduces it, where the member class has its name
 ccl_auto_nested(declaration(_, _, _, [var(_, T, _)])) :- ccl_type_defines(T).
+%% ... AND A MEMBER'S PLACE, whose object may be const, KEEPS `auto' TOO (1.6.218; [expr.ref]/6.2, [dcl.type.auto.deduct]): over `const S *d', `auto e = &d->x;' and `auto e = d->a;' of
+%% an array member made an `int *', which the rule of a const object's place (1.6.214) then refused, valid programs; the desugaring's walk knows the object (cpp_const_place_type/2)
+ccl_auto_place(E) :- \+ nb_current('$ccl_lib_unit', yes), ccl_auto_place_(E), !.
+ccl_auto_place_(addr(X)) :- ccl_auto_path(X).
+ccl_auto_place_(bin(Op, X, _)) :- memberchk(Op, ['+', '-']), ccl_auto_place_(X).
+ccl_auto_place_(cond(_, A, B)) :- ( ccl_auto_place_(A) ; ccl_auto_place_(B) ).
+ccl_auto_place_(X) :- ccl_auto_path(X), catch(ccl_type_of(X, T0), _, fail), catch(ccl_resolve_type(T0, arr(_, _)), _, fail).
+ccl_auto_path(member(_, _)).
+ccl_auto_path(arrow(_, _)).
+ccl_auto_path(index(X, _)) :- ccl_auto_path(X).
 ccl_type_defines(base(_, [S])) :- compound(S), ( S =.. [K, _, Ms], memberchk(K, [struct, union]) -> true ; S = class(_, _, _, Ms) ), is_list(Ms).
 ccl_type_defines(ptr(_, T)) :- ccl_type_defines(T).
 ccl_type_defines(ref(_, T)) :- ccl_type_defines(T).
