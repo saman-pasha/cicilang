@@ -378,3 +378,7 @@ tlsblock|w|tlsblock1.c|
 anonkey|w|anonkey1.c|-w
 stmtfile|w|stmtfile1.c|
 stmtfile|w|stmtfile2.cpp|
+memberinit|w|memberinit1.c|
+typedefinit|w|typedefinit1.c|
+enumstray|w|enumstray1.c|
+enumstray|w|enumstray2.cpp|

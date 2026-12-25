@@ -7177,6 +7177,8 @@ ccl_member_decl(Env, Ms) --> ccl_line(L), { b_setval('$ccl_mnotes', m([])) }, cc
 ccl_member_end(_, _) --> ccl_p(';'), !.
 %% ... with clang's word of it, and an unnamed record that no `;' ends is its error (1.6.196)
 ccl_member_end(L, Ms, S0, S) :- S0 = [tok(p, '}', L1)|_], \+ ccl_lang(cpp), !, S = S0, ( Ms == [] -> ccl_refuse_line(L1, ['expected member name or \';\' after declaration specifiers']) ; ccl_ext_word(member_semi, L, S0, 5000) ).
+%% ... and C's member with an initializer, `struct S { int a = 3; };' (1.6.214): the member stands, and the list goes on after its `;'
+ccl_member_end(_, [_|_], [tok(p, '=', L)|S0], S) :- ccl_lang(c), ccl_prog_text, ccl_rc_on, append(_, [tok(p, ';', _)|S1], S0), !, ccl_here(F, _), ccl_refuse_on(F, L, ['expected \';\' at end of declaration list']), S = S1.
 %% the names of a using-declaration of several, a pack's each `pack(Q)'
 ccl_using_many(Env, L, S0, [U|Us]) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_comma_here(S0), ccl_using_one(Env, U), ccl_peek(p, ','), !, ccl_using_names(Env, Us), ccl_p(';').
 ccl_using_names(Env, [U|Us]) --> ccl_p(','), !, ccl_using_one(Env, U), ccl_using_names(Env, Us).
@@ -7381,14 +7383,18 @@ ccl_scoped_base(T, T).
 ccl_enum_forward(N, S) :- ( atom(N), N \== anon, \+ nb_current('$ccl_lib_unit', yes), \+ catch(ccl_tag(N, _), _, fail), ccl_here(F, L), catch(dr_file_tokens(F, Ts), _, fail),
         \+ ( append(_, [tok(kw, enum, _)|R], Ts), ( R = [tok(id, N, _), tok(p, P, _)|_] ; R = [tok(kw, _, _), tok(id, N, _), tok(p, P, _)|_] ), memberchk(P, ['{', ':']) )
     -> ( S = [tok(_, _, L1)|_], integer(L1) -> true ; L1 = L ), ccl_refuse_on(F, L1, ['ISO C++ forbids forward references to \'enum\' types'], of(N)) ; true ).
-ccl_enum_empty(Es, L) :- ( Es == [], ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes) -> ccl_here(F, _), ccl_refuse_on(F, L, ['use of empty enum']) ; true ).   % C17 6.7.2.2/1's grammar (1.6.196)
+ccl_enum_empty(Es, L) :- ( Es == [], \+ nb_current('$ccl_enum_stray', yes), ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes) -> ccl_here(F, _), ccl_refuse_on(F, L, ['use of empty enum']) ; true ).   % C17 6.7.2.2/1's grammar (1.6.196)
 ccl_enum_members(none, Es, Es) :- !.
 ccl_enum_members(T, Es, [enum_base(T)|Es]).
 %% the enumerators read so far of the list being read: `enum { A = 7, D = A + 1 };' in a block inside the scope of another A means its own (1.6.193)
-ccl_enumerators(Es) --> { b_setval('$ccl_enum_vals', []) }, ccl_enumerators_(Es), { b_setval('$ccl_enum_vals', []) }.
+ccl_enumerators(Es) --> { b_setval('$ccl_enum_vals', []), b_setval('$ccl_enum_stray', no) }, ccl_enumerators_(Es), { b_setval('$ccl_enum_vals', []) }.
 ccl_enumerators_(Es) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_enumerators_(Es).             % a #define among the enumerators; an #include among them stops a raw read (0.310): `enum { #include "ids.def" N };' made N 0, its enumerators dropped
 ccl_enumerators_([E|Es]) --> ccl_enumerator(E), ( ccl_p(','), !, ccl_enumerators_(Es) ; { Es = [] } ).
+%% ... a token that begins no enumerator (1.6.214; clang's ParseEnumBody): `enum { A, 4, B };' is `expected identifier' there, and the list goes on after its next comma
+ccl_enumerators_(Es, S0, S) :- S0 = [tok(K, V, L)|_], K \== id, K \== pp, \+ ( K == p, V == '}' ), ccl_prog_text, ccl_rc_on, ccl_enum_past(S0, 0, S1), !, ccl_here(F, _), ccl_refuse_on(F, L, ['expected identifier']), b_setval('$ccl_enum_stray', yes),
+    ( S1 = [tok(p, ',', _)|S2] -> ccl_enumerators_(Es, S2, S) ; Es = [], S = S1 ).
 ccl_enumerators_([]) --> [].
+ccl_enum_past([T|S0], D, S) :- ( T = tok(p, O, _) -> ( memberchk(O, ['(', '[', '{']) -> D1 is D + 1 ; memberchk(O, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ) ; D1 = D ), ( D =:= 0, T = tok(p, X, _), memberchk(X, [',', '}']) -> S = [T|S0] ; D1 >= 0, ccl_enum_past(S0, D1, S) ).
 ccl_enumerator(enumerator(N, V)) --> ccl_id(N), { ccl_own_not(N), ( nb_current('$ccl_gattrs', G0) -> true ; G0 = [] ) }, ccl_attrs, { ccl_edep_note(N, G0), b_setval('$ccl_gattrs', G0) }, ( ccl_p('='), !, ccl_line(VL), ccl_comma_here(VS), ccl_const_cond(V0), { ccl_comma_at(VL, V0, VS), ccl_dep_at(VL, V0, VS), ccl_enum_asked(V0, V1), ccl_enum_words(Wd), ccl_lref_words(N, VL, V1), ( ccl_cpp_refused(VL, V1, [Wd]) -> V = none ; ccl_cpp_ub_check(VL, V1, [Wd]), ccl_cf(V0, V2), ( ccl_in_block, ccl_c_const_fault(VL, V2) -> V = none ; ccl_undecl_value(V2, V) ) ) } ; { V = none } ), { ( nb_current('$ccl_enum_vals', Vs) -> true ; Vs = [] ), b_setval('$ccl_enum_vals', [N-V|Vs]), ccl_use_pend(N), ( nb_current('$ccl_enum_open', Ons) -> true ; Ons = [] ), b_setval('$ccl_enum_open', [N|Ons]) }.   % IN SCOPE JUST AFTER ITSELF (1.6.14; C17 6.2.1/7, ccl_use_pend/1): `enum e { A, B } v = B;' was `use of undeclared identifier 'B'';  C++17: an ATTRIBUTE on an enumerator, `no_message_available [[deprecated]] = 96'
 %% ... AND A VALUE THAT IS TO BE REFUSED AND NAMES AN ENUMERATOR OF ITS OWN LIST IS ASKED AGAIN WITH THE LIST'S VALUES PUT IN (1.6.211; [basic.scope.pdecl]/4):
 %% `int t = 9; enum class E { t = 5, u = t + 1 };' was refused since 1.6.202 for the outer t, `read of non-const variable 't' is not allowed in a constant

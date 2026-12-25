@@ -6192,7 +6192,7 @@ dr_run_dups([tok(_, W, L)|Ts], Seen, Ws, Ws0) :- dr_dup_word(W), !,
 dr_run_dups([_|Ts], Seen, Ws, Ws0) :- dr_run_dups(Ts, Seen, Ws, Ws0).
 dr_dup_word(W) :- atom(W), memberchk(W, [const, volatile, restrict, static, extern, inline, unsigned, signed, short, register, typedef]).
 dr_typedef_nameless(Ts) :- dr_typedef_body(Ts, 0, Body0), exclude(dr_fn_word, Body0, BodyQ), BodyQ \== [], exclude(dr_cv_word, BodyQ, Body1), ( Body1 == [] -> Body = BodyQ ; Body = Body1 ),   % (`typedef volatile struct S;' too, 1.6.214)
-    (   last(Body, tok(p, '}', _)) -> true
+    (   last(Body, tok(p, '}', _)) -> append(Pre, [tok(p, '{', _)|_], Body), !, \+ memberchk(tok(p, '=', _), Pre)   % (an initializer's, `typedef int A[2] = { 1, 2 };', 1.6.214)
     ;   Body = [tok(kw, K0, _), tok(id, _, _)], memberchk(K0, [struct, union, enum]) -> true   % a tag alone, `typedef struct S;', and a typedef's name alone, `typedef T;' (1.6.124)
     ;   Body = [tok(id, _, _)] -> true
     ;   forall(member(T, Body), ( T = tok(kw, K, _), dr_spec_word(K) )) ).
