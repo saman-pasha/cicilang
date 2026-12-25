@@ -256,7 +256,7 @@ ccl_read_file_(File, AST, Rest) :-
     nb_setval('$ccl_far', F), nb_setval('$ccl_stuck', Rest),   % the tokens where the read stopped, which the driver's words of a stop read (1.6.85, dr_c23_stop/4)
     ( nb_current('$pp_ftm', FT1) -> true ; FT1 = [] ),
     ( Rest == [], FT1 == FT0, \+ ccl_inst_since(IM), \+ ccl_placed_since(PlC), \+ ( nb_current('$pp_warnings', Ws), Ws \== [] ), \+ nb_current('$ccl_unused_at', [_|_]), \+ nb_current('$ccl_weak_amb', [_|_]), \+ ( ccl_rc_on, nb_current('$ccl_soft', [_|_]) ) -> ccl_kb_remember(File, top, AST) ; true ).   % ... NOR ONE WHOSE RUN SAID A #warning (1.6.102): a read that the store serves runs nothing; NOR ONE WITH A WEAK ALIAS'S AMBIGUOUS NAME (1.6.103), whose list the lowering asks (ir_weak_amb_value/1); NOR ONE THAT TOOK AN OWN HEADER IN ITS INCLUDER'S PLACE (1.6.190, ccl_placed_since/1)
-ccl_kb_key(Path, key(T, V)) :- atom(Path), ccl_file_stamp(Path, T), ccl_reader_version(V0), ccl_read_level(L), ( ccl_lang(cpp) -> V1 = cpp(V0, L) ; L == '17' -> V1 = V0 ; V1 = c(V0, L) ), ccl_kb_dirs_key(V1, V2), ccl_kb_macros_key(V2, V3), ( ccl_file_id(Path, at(A, _)) -> V = at(A, V3) ; V = V3 ).   % a C read at -std=c23 is not the C17 read: <stddef.h> declares nullptr_t and unreachable() at that level only, and the store serves a header's macros and items by this key
+ccl_kb_key(Path, key(T, V)) :- atom(Path), ccl_file_stamp(Path, T), ccl_reader_version(V0), ccl_read_level(L), ( ccl_lang(cpp) -> V1 = cpp(V0, L) ; L == '17' -> V1 = V0 ; V1 = c(V0, L) ), ccl_kb_dirs_key(V1, V2), ccl_kb_macros_key(Path, V2, V3), ( ccl_file_id(Path, at(A, _)) -> V = at(A, V3) ; V = V3 ).   % a C read at -std=c23 is not the C17 read: <stddef.h> declares nullptr_t and unreachable() at that level only, and the store serves a header's macros and items by this key
 %% ... AND THE BUILD'S SEARCH DIRECTORIES (1.6.103): -I's, $CICILANG_INCLUDE's, -iquote's and -idirafter's, each absolute, where any is
 %% given -- a read resolves its #include lines by them, and a read kept under -I a was served under -I b, a's header in place of b's,
 %% and under none, where clang finds no file. A build with none keeps the key as it was. ... AND EACH AS IT IS GIVEN (1.6.192): a header
@@ -273,8 +273,34 @@ ccl_kb_dirs_key(V1, V) :- ccl_user_dirs(U), ( nb_current('$ccl_quote_dirs', Q) -
 %% the target where it is not the host, -fno-rtti, -fno-exceptions and -O's `__OPTIMIZE__' (ccl_config_key/1), as a C++
 %% summary is keyed (ccl_sum_file/2) -- a read kept with no -D was served through the library's door to a read under
 %% `-DWITH_FNS', `[main]' where four functions stand, in one process and in the next. A read with none keeps the key as it was
-ccl_kb_macros_key(V1, V) :- ccl_cmdline_key(CK0), ccl_cmdline_said(CK0, CK), ccl_target_key(TK), ccl_config_key(GK),
+ccl_kb_macros_key(Path, V1, V) :- ccl_cmdline_key(Path, CK0), ccl_cmdline_said(CK0, CK), ccl_target_key(TK), ccl_config_key(GK),
     ( CK == '', TK == '', GK == '' -> V = V1 ; atomic_list_concat([CK, TK, GK], A), V = mac(V1, A) ).
+%% ... A LIBRARY HEADER'S KEY HOLDS THOSE NAMES OF THE COMMAND LINE THAT ITS TEXT ASKS (1.6.196): the names that the header, or a header
+%% that its #include lines name at any depth, in any arm of its conditionals, holds as a word, and those that their definitions
+%% name. `-DVERSION="1.2"' and `-DHAVE_CONFIG_H' are asked by no header of the C library, and its reads are those of a build with no
+%% -D; `-D_GNU_SOURCE' is, by <features.h>, and `-Dmalloc=mine' by <stdlib.h>. A text that names a file by a macro
+%% (`#include FT_FREETYPE_H') and a file of the program's own hold every name. A build with a -D had no store at all
+%% (bin/cicilang), so each one read every header again: 97 s for <openssl/ssl.h>, at every build
+ccl_cmdline_key(Path, K) :- ( ccl_lang(c), nb_current('$pp_cmdline', L), L \== [], ccl_cmdline_asked(Path, L, L1) -> ( L1 == [] -> K = '' ; msort(L1, L2), term_to_atom(L2, A), atom_concat('@', A, K) ) ; ccl_cmdline_key(K) ).
+ccl_cmdline_asked(P, L, As) :- atom(P), ir_hdr_lib_path(P), atom_concat('$ccl_ca:', P, G),
+    (   nb_current(G, ca(L0, As0)), L0 == L -> true
+    ;   ( ccl_text_tree([P], L, [], [], Ns0) -> sort(Ns0, Ns), findall(N-D, ( member(N-D, L), memberchk(N, Ns) ), A0), pp_prog_bodies(A0, L, A0, As0) ; As0 = L ), nb_setval(G, ca(L, As0)) ), As = As0.
+%% the names of L in the texts of a file and of those that it includes, each file once; no answer where a line names its file by a macro
+ccl_text_tree([], _, _, Ns, Ns).
+ccl_text_tree([P|Ps], L, Seen, Ns0, Ns) :- memberchk(P, Seen), !, ccl_text_tree(Ps, L, Seen, Ns0, Ns).
+ccl_text_tree([P|Ps], L, Seen, Ns0, Ns) :- atom_concat('$ccl_tt:', P, G),
+    (   nb_current(G, tt(L0, Qs0, Ms0)), L0 == L -> Qs = Qs0, Ms = Ms0
+    ;   catch(read_file_to_codes(P, Cs), _, fail), atom_codes(T, Cs), findall(S, ccl_text_include(T, S), Ss0), sort(Ss0, Ss),
+        ( memberchk(macro, Ss) -> Qs = macro ; findall(Q, ( member(S, Ss), once(catch(ccl_resolve_include(S, P, Q), _, fail)) ), Qs) ),
+        findall(N, ( member(N-_, L), pp_texts_ask([T], N) ), Ms), nb_setval(G, tt(L, Qs, Ms)) ),
+    Qs \== macro, append(Ms, Ns0, Ns1), append(Ps, Qs, Ps1), ccl_text_tree(Ps1, L, [P|Seen], Ns1, Ns).
+%% a line's #include: `<...>', `"..."', #include_next's, or a macro's
+ccl_text_include(T, S) :- sub_atom(T, B, 7, A, include), ccl_text_hash(T, B), B1 is B + 7, ( A > 300 -> K = 300 ; K = A ), sub_atom(T, B1, K, _, R0), ( once(sub_atom(R0, NL, 1, _, '\n')) -> sub_atom(R0, 0, NL, _, R1) ; R1 = R0 ), atom_codes(R1, Rs0),
+    ( append("_next", Rs1, Rs0) -> Nx = yes ; Rs1 = Rs0, Nx = no ), pp_ws(Rs1, Rs),
+    ( Rs = [0'<|R], append(N, [0'>|_], R) -> atom_codes(F, N), S1 = system(F) ; Rs = [0'"|R], append(N, [0'"|_], R) -> atom_codes(F, N), S1 = local(F) ; S1 = none ),
+    ( S1 == none -> S = macro ; Nx == yes -> S = next(S1) ; S = S1 ).
+ccl_text_hash(T, B) :- ccl_text_before(T, B, B1, '#'), ( B1 =:= 0 -> true ; ccl_text_before(T, B1, _, C), C == '\n' -> true ; \+ ccl_text_before(T, B1, _, _) ).   % a directive's: the `#' first on its line
+ccl_text_before(T, B, B2, C) :- B > 0, B1 is B - 1, sub_atom(T, B1, 1, _, C0), ( ( C0 == ' ' ; C0 == '\t' ) -> ccl_text_before(T, B1, B2, C) ; B2 = B1, C = C0 ).
 ccl_std(S) :- ( nb_current('$ccl_std', S0) -> S = S0 ; S = 17 ).   % a C++ read is not the C read; the time asked every time (0.4 ms): the gate touches a file mid-process and expects the miss
 ccl_kb_forget :- ccl_kb_ready, findall(P, '$ccl_ast'(P, _, _), Ps), ccl_kb_forget_each(Ps), retractall('$ccl_ast'(_, _, _)).
 ccl_kb_forget_each([]).
@@ -300,7 +326,7 @@ ccl_kb_remember(Path, What0, Unit) :-
             ccl_kb_forget_level(Path, V)
         )
     ;   true ).
-%% EIGHT SETS OF MACROS A FILE (1.6.214): a read under -D, -U or another option of its macros (ccl_kb_macros_key/2) has rows of its
+%% EIGHT SETS OF MACROS A FILE (1.6.214): a read under -D, -U or another option of its macros (ccl_kb_macros_key/3) has rows of its
 %% own beside the file's other reads, 3.5 MB a set over seven of the C library's headers, and a project that gives each of its files a
 %% -D of its own would write a set at every build, half as slow again as a build with no store. A file that has eight others keeps
 %% no more, but for one build in eight, by the clock, whose set takes the place of the oldest: the sets of a project's flags of last
@@ -900,10 +926,10 @@ ccl_read_unit(Path, How, Unit) :-
     ccl_sum_file(Path, F),
     ( nb_current('$ccl_ast_files', Af0), is_list(Af0) -> true ; Af0 = [] ), ( memberchk(F, Af0) -> true ; nb_setval('$ccl_ast_files', [F|Af0]) ),   % the library headers whose items a class's read may ask (1.6.196, ccl_lib_cls_names/2)
     (   ccl_sum_valid(F) -> How = summary, Unit = summary(F)
-    ;   ccl_lib_unit(ccl_seed_read(ccl_pp_parse(Path, U1, Info1, Files), U1)), How = preprocessed, ccl_partial(U1, Info1, Unit),
+    ;   ccl_lib_unit(ccl_seed_read(ccl_pp_parse(Path, U1, Info1, Files), U1)), How = preprocessed, ccl_partial(U1, Info1, Unit), ccl_sum_file_out(Path, Files, F, FW),
         ccl_sum_dir_ready,   % THE DIRECTORY FIRST (0.106): 0.100 put the AST's write before the summary's, whose mkdir made the directory, so in a fresh or wiped cache the first header's AST met no directory and was lost
-        (   catch(ccl_ast_write(F, U1), E, ( ccl_ast_trace(ast_not_written(Path, E)), fail ))   % NO SUMMARY WITHOUT ITS AST (0.106): the recovery
-        ->  ( catch(ccl_sum_write(F, Path, Files, U1), _, fail) -> ccl_note_read_wrote(Path, F) ; true )   % used to SUCCEED, so an exception read as a written AST
+        (   catch(ccl_ast_write(FW, U1), E, ( ccl_ast_trace(ast_not_written(Path, E)), fail ))   % NO SUMMARY WITHOUT ITS AST (0.106): the recovery
+        ->  ( catch(ccl_sum_write(FW, Path, Files, U1), _, fail) -> ccl_note_read_wrote(Path, FW) ; true )   % used to SUCCEED, so an exception read as a written AST
         ;   ccl_ast_trace(ast_not_written(Path)) ) ).                                              % and a valid summary stood with no template bodies behind it   % THE SUMMARY IS WRITTEN LAST (0.100): it is the validity key, so a run killed while it writes the AST (the slow one) leaves no summary and the next run flattens again -- written first, a killed run left a valid .sum beside no .ast.pl, and every program over that header refused template_without_body
 %% THE PROGRAM'S OWN HEADER IN C++ IS READ AS THE PROGRAM'S FILE IS (0.268): its directives run and its macros expanded,
 %% each #include passed on to the reader, which reads that header apart (a library's from its summary) -- the mode of
@@ -930,6 +956,16 @@ ccl_read_unit(Path, How, Unit) :-
     (   catch(ccl_pp_own_parse(Path, U, Info), _, fail), Info == whole -> true
     ;   nb_setval('$ccl_instances', I0), fail ), !,
     How = preprocessed, Unit = U.
+%% ... AND A LIBRARY HEADER WHOSE RAW READ WOULD NOT BE KEPT (1.6.196; in C): one with an item or an #include in a conditional's arm past its
+%% guard (ccl_raw_lib_arms/2, below), or with a line that is one word alone where a declaration stands, `__BEGIN_DECLS', which
+%% no declaration begins. The raw read of <openssl/ssl.h> read each of its forty headers first, and each of them theirs, every one
+%% of them preprocessed with all that it includes, and was then thrown away for the header's one preprocessed read, which has
+%% them all in its text. Read so first; one that is not whole goes the old way
+ccl_read_unit(Path, How, Unit) :-
+    \+ ccl_lang(cpp), \+ ccl_own_header(Path), ccl_lib_not_raw(Path), ccl_global('$ccl_instances', I0, []),
+    (   ccl_read_try(ccl_pp_parse(Path, U, Info, Files)), Info == whole, \+ ccl_pp_errored -> true
+    ;   nb_setval('$ccl_instances', I0), fail ), !,
+    How = preprocessed, Unit = U, ccl_pp_macros(Ms), ccl_kb_remember_macros(Path, Files, Ms).
 %% THE RAW ATTEMPT'S INSTANCES GO WITH IT (0.261): a type macro's instance made by a raw read that did not read whole
 %% stands in no AST, so the preprocessed read starts from the unit's instances before the attempt, and the raw partial
 %% read that stays keeps its own.
@@ -946,7 +982,7 @@ ccl_read_unit(Path, How, Unit) :-
     ccl_global('$ccl_instances', I0, []), ccl_inst_mark(IM),
     ( ccl_read_try(ccl_parse_file(Path, U0, Info0)) -> true ; U0 = unit([]), Info0 = stopped(1, near(1)) ),   % A RAW READ THAT THROWS GOES ON TO THE PREPROCESSED READ (0.290; below)
     ccl_global('$ccl_instances', I1, []),
-    (   Info0 == whole, \+ ccl_raw_cut_inside(U0), \+ ccl_raw_lib_arms(Path, U0), \+ ccl_raw_lib_names(Path, U0)
+    (   Info0 == whole, \+ ccl_raw_cut_inside(U0), \+ ccl_raw_lib_arms(Path, U0), \+ ccl_raw_lib_names(Path, U0), \+ ccl_raw_cfg_names(U0)
     ->  (   \+ ccl_lang(cpp), ccl_own_header(Path), ( ccl_inst_since(IM) -> true ; nb_current('$ccl_in_place', Path) -> true ; ccl_raw_not_its_text(Path, U0) ), nb_setval('$ccl_instances', I0),   % ... or one read in its includer's scope (1.6.190, ccl_include_in_place/3), whose definitions the lowering takes as they are where a raw read's are the header's read preprocessed alone (ir_hdr_resolve/2)
             ccl_read_try(ccl_pp_own_parse(Path, U2, Info2)), Info2 == whole
         ->  How = preprocessed, Unit = U2
@@ -1038,6 +1074,17 @@ ccl_raw_events([], []).
 ccl_raw_events([directive(_, T)|Is], Es) :- !, ( ccl_raw_directive(T, D) -> Es = [D|Es1] ; Es = Es1 ), ccl_raw_events(Is, Es1).
 ccl_raw_events([_|Is], [item|Es]) :- ccl_raw_events(Is, Es).
 ccl_raw_directive(T, D) :- atom(T), pp_directive_line(d(T), Body), pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(K, W), ccl_hdr_directive(K, Rest, D).
+%% the same known of the header's lines, before a raw read (1.6.196)
+ccl_lib_not_raw(Path) :- catch(pp_source(Path, Lines), _, fail), once(ccl_text_events(Lines, Es0)),
+    ( memberchk(word, Es0) -> true ; ccl_text_guard(Es0, Es) -> ccl_raw_item_in(Es, 0) ; ccl_raw_item_in(Es0, 0) ), !.
+%% what the guard's group holds: the first conditional `#ifndef G' with a `#define G' after it, whose `#endif' is the last one; one walk
+ccl_text_guard([cond(K, G)|Es], Es) :- !, K == ifndef, memberchk(define(G), Es), ccl_text_whole(Es, 1).
+ccl_text_guard([_|Es0], Es) :- ccl_text_guard(Es0, Es).
+ccl_text_whole([cond(K, _)|Es], D) :- !, ( memberchk(K, [if, ifdef, ifndef]) -> D1 is D + 1, ccl_text_whole(Es, D1) ; K \== endif -> ccl_text_whole(Es, D) ; D =:= 1 -> \+ memberchk(cond(_, _), Es) ; D1 is D - 1, ccl_text_whole(Es, D1) ).
+ccl_text_whole([_|Es], D) :- ccl_text_whole(Es, D).
+ccl_text_events([], []).
+ccl_text_events([line(_, A)|Ls], Es) :- compound(A), !, ( pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(K, W) -> ( ccl_hdr_directive(K, Rest, D) -> Es = [D|Es1] ; memberchk(K, [include, include_next]) -> Es = [item|Es1] ; Es = Es1 ) ; Es = Es1 ), ccl_text_events(Ls, Es1).
+ccl_text_events([line(_, A)|Ls], Es) :- !, atom_codes(A, Cs), pp_ws(Cs, C1), ( C1 == [] -> Es = Es1 ; pp_word(C1, W, R), W \== [], pp_ws(R, []) -> Es = [word|Es1] ; Es = [item|Es1] ), ccl_text_events(Ls, Es1).
 %% the include guard's two conditionals taken away, where the group between them is whole
 ccl_raw_unguard(Es, Es1) :- append(Pre, [cond(ifndef, G)|Mid0], Es), \+ memberchk(cond(_, _), Pre), !,
     ( memberchk(define(G), Mid0), append(Mid, [cond(endif, _)|Post], Mid0), \+ memberchk(cond(_, _), Post), ccl_raw_whole_groups(Mid, 0) -> append([Pre, Mid, Post], Es1) ; Es1 = Es ).
@@ -1053,6 +1100,8 @@ ccl_raw_item_in([E|Es], D) :- ( E == item, D > 0 -> true ; E = cond(K, _) -> ( m
 %% shares (`false' under <stdbool.h>) sends the header to its preprocessed read too, which is its text
 ccl_raw_lib_names(Path, unit(Is)) :- \+ ccl_lang(cpp), \+ ccl_own_header(Path), ccl_raw_atoms(Is, As), As \== [],
     ccl_raw_defines(Is, Ds, Ts), member(N, As), ( memberchk(N, Ds) -> true ; catch(pp_predef_macro(N, obj, _), _, fail) -> true ; member(P-Kind, Ts), catch(pp_header_macro_in(Kind, P, N, _, _), _, fail) ), !.
+%% ... AND ONE WHOSE ITEM NAMES A MACRO OF THE PROGRAM'S THAT STANDS AT ITS #include (1.6.196, pp_prog_asked/4): the raw read expands nothing
+ccl_raw_cfg_names(unit(Is)) :- nb_current('$pp_ftm', F), member(N-def(_, _), F), \+ pp_ftm_name(N), ccl_items_name(Is, N), !.
 %% the atoms of the header's own items, each once: no directive's and no included header's
 ccl_raw_atoms(Is, As) :- findall(A, ( member(I, Is), I \= directive(_, _), I \= include(_, _, _), ccl_raw_term_atom(I, A) ), As0), sort(As0, As).
 ccl_raw_term_atom(T, A) :- atom(T), !, T \== [], A = T.
@@ -1169,8 +1218,27 @@ ccl_sum_dir(D) :- ( catch(os_env('HOME', H), _, fail) -> true ; H = '/tmp' ), at
 %% ccl_sum_dirs_key/2 over ccl_kb_dirs_key/2): `-isystem inc' in two directories names two <s.hpp>, and a header's own #include lines
 %% are found by the directories -- <u.hpp> of one was served with another build's <o.hpp>. The toolchain's headers keep one summary
 %% for every -I, whose deps tell a relative directory's file (ccl_deps_hold/1)
-ccl_sum_file(Path, F) :-
-    ccl_sum_dir(D), ccl_sum_dirs_key(Path, DK), ccl_std(Std), ccl_cmdline_key(CK), ccl_target_key(TK), ccl_config_key(GK), ccl_ftm_tag(FK), atomic_list_concat([Path, '@', Std, CK, TK, GK, FK, DK], Keyed), atom_codes(Keyed, Cs), ccl_fold(Cs, 7, 131, S1), ccl_fold(Cs, 13, 137, S2),   % one summary per level, and per set of command-line macros (0.112): a header read under `-DNDEBUG' is another header
+%% ... AND ONE READ FOR EVERY -D THAT IT DOES NOT ASK (1.6.196): a header whose summary under no -D stands holds the files that its read
+%% took in, and where none of their texts holds a name of the command line as a word the read under those -D is that read, line for
+%% line -- `-DNDEBUG' and `-DVERSION=2' each read <vector> again, and each set of them kept summaries of its own. A read made under
+%% them is written as the plain one where that is so (ccl_sum_file_out/4)
+ccl_sum_file(Path, F) :- nb_current('$pp_cmdline', L), L \== [], ir_hdr_lib_path(Path), !, ccl_sum_file_(Path, '', F0),
+    ( ccl_sum_plain(Path, F0, L) -> F = F0 ; ccl_cmdline_key(CK), ccl_sum_file_(Path, CK, F) ).
+ccl_sum_file(Path, F) :- ccl_cmdline_key(CK), ccl_sum_file_(Path, CK, F).
+ccl_sum_plain(Path, _, L) :- atom_concat('$ccl_sp:', Path, G), nb_current(G, sp(L0, R)), L0 == L, !, R == yes.
+ccl_sum_plain(Path, F0, L) :- exists_file(F0), ccl_sum_valid(F0), ccl_file_stamp(F0, St), ccl_cmdline_key(CK), ccl_sum_file_(Path, CK, F1), atom_concat(F1, '.use', U),
+    (   catch(( read_file_to_codes(U, UCs), atom_codes(UA, UCs), term_to_atom(use(St0, R0), UA) ), _, fail), St0 == St -> R = R0   % ... the answer kept beside the summaries, under the plain one's stamp: the texts of <vector>'s 700 files are looked into once
+    ;   ccl_sum_asks(F0, L, R), term_to_atom(use(St, R), RA), atom_codes(RA, RCs), ( catch(( ccl_sum_dir_ready, ccl_tmp_name(U, T), write_file_from_codes(T, RCs), rename_file(T, U) ), _, true) -> true ; true ) ),
+    atom_concat('$ccl_sp:', Path, G), nb_setval(G, sp(L, R)), R == yes.
+ccl_sum_asks(F0, L, R) :- ccl_sum_terms(F0, Terms), findall(P, ( member(dep(P0, _), Terms), ( P0 = at(_, P) -> true ; P = P0 ), atom(P) ), Ps),
+    ( ccl_texts_free(Ps, L) -> R = yes ; R = no ).
+ccl_sum_file_out(Path, Files, _, F) :- nb_current('$pp_cmdline', L), L \== [], ir_hdr_lib_path(Path), findall(P, ( member(P, Files), atom(P) ), Ps), ccl_texts_free([Path|Ps], L), !, ccl_sum_file_(Path, '', F), atom_concat('$ccl_sp:', Path, G), nb_setval(G, sp(L, yes)).
+ccl_sum_file_out(_, _, F, F).
+%% no text of the files holds a name of L as a word, each file looked into once a process
+ccl_texts_free([], _).
+ccl_texts_free([P|Ps], L) :- atom_concat('$ccl_tf:', P, G), ( nb_current(G, tf(L0, R)), L0 == L -> true ; ( read_file_to_codes(P, Cs), atom_codes(T, Cs), \+ ( member(N-_, L), pp_texts_ask([T], N) ) -> R = free ; R = asks ), nb_setval(G, tf(L, R)) ), R == free, ccl_texts_free(Ps, L).
+ccl_sum_file_(Path, CK, F) :-
+    ccl_sum_dir(D), ccl_sum_dirs_key(Path, DK), ccl_std(Std), ccl_target_key(TK), ccl_config_key(GK), ccl_ftm_tag(FK), atomic_list_concat([Path, '@', Std, CK, TK, GK, FK, DK], Keyed), atom_codes(Keyed, Cs), ccl_fold(Cs, 7, 131, S1), ccl_fold(Cs, 13, 137, S2),   % one summary per level, and per set of command-line macros (0.112): a header read under `-DNDEBUG' is another header
     ( sub_atom(Path, B, _, 0, Base), sub_atom(Path, B1, 1, _, '/'), B1 < B, \+ sub_atom(Base, _, _, _, '/') -> true ; Base = Path ),
     atomic_list_concat([D, '/', Base, '-', S1, '-', S2, '.sum'], F).
 ccl_sum_dirs_key(Path, K) :- ccl_user_dirs(U), ( nb_current('$ccl_after_dirs', A) -> true ; A = [] ), ( member(D, U) ; member(D, A) ),
@@ -1480,7 +1548,7 @@ ccl_pp_outer_run_in(Path, G) :- ( nb_current('$pp_own_outer', X0) -> true ; X0 =
 %% the same grammar; Files are every file it pulled, the includer first
 ccl_pp_parse(Path, unit(Is), Info, Files) :-
     catch(ccl_pp_outer_run(Path, ( nb_setval('$pp_spliced', []), ccl_pp_file(Path, Tokens, Files), nb_getval('$pp_spliced', Looks) )), pp_error(PL, PM), throw(error(pp_error(PM), here(Path, PL)))),   % a header's #embed of nothing
-    ( nb_current('$pp_fsegs', Segs) -> true ; Segs = [] ),
+    ( nb_current('$pp_fsegs', FN), integer(FN) -> ccl_log_back('$pp_fsegs', Segs) ; Segs = [] ),
     ( member(RF, Files), ccl_intrin_path(RF) -> ccl_need_tokens(Tokens, TokensN), ccl_lazy_note ; TokensN = Tokens ),   % clang's intrinsics: those that the program names (1.6.214)
     ccl_flat_read(ccl_with_file(Path, ( ccl_unit(TokensN, U0, Rest), ccl_rest_info(Rest, Info) ))), ccl_flat_stop_note(Path, TokensN, Rest, Segs, U0, U1),
     ( ccl_own_header(Path) -> findall(F, ( member(F, Files), F \== Path, ccl_own_header(F) ), Own0) ; Own0 = [] ), append(Own0, Looks, Own), ccl_with_spliced(Own, U1, unit(Is)).   % ... and what it embedded and looked for (1.6.193)
@@ -1725,7 +1793,7 @@ ccl_resolve_include(Spec, From, Path) :- ( Spec = local(N) ; Spec = system(N) ),
 ccl_resolve_include(next(Spec), _, N) :- ( Spec = local(N) ; Spec = system(N) ), sub_atom(N, 0, 1, _, '/'), !, exists_file(N).   % ... #include_next's absolute path, as it is written (1.6.178; clang warns and reads it): it was `file not found'
 ccl_resolve_include(next(Spec), From, Path) :-
     ( Spec = local(N) ; Spec = system(N) ),
-    ccl_include_path(Dirs), ( ccl_dirs_after(Dirs, From, Rest) -> true ; Rest = Dirs ),
+    ccl_include_path(Dirs), ( ccl_dirs_after(Dirs, From, N, Rest) -> true ; Rest = Dirs ),
     member(D, Rest), ccl_dir_file(D, N, P), !, Path = P.
 %% CLANG'S RESOURCE DIRECTORY, LAST OF ALL (1.6.214; the main session's decision for the owner): an #include that no directory of the
 %% path holds is looked for among the installed clang's own headers, `LLVM/lib/clang/N/include' -- <cpuid.h>, <unwind.h>, <immintrin.h>,
@@ -1762,14 +1830,18 @@ ccl_subframework_file(From, N, P) :- sub_atom(From, B, _, _, '.framework/'), sub
 %% ... THE FRAMEWORK THAT HOLDS NO SUCH HEADER, for clang's note under `'Fw/H.h' file not found': `did not find header 'H.h' in
 %% framework 'Fw' (loaded from 'DIR')', the first framework directory of the path that holds Fw.framework
 ccl_framework_missing(N, Fw, H, D) :- sub_atom(N, B, 1, A, '/'), !, sub_atom(N, 0, B, _, Fw), sub_atom(N, _, A, 0, H), Fw \== '', H \== '',
-    ccl_framework_home(Fw, D0), !, D = D0.
+    ccl_framework_home(Fw, D0), !, \+ ccl_dir_file(fw(D0), N, _), D = D0.   % ... no word where the framework holds it: an #include_next that finds none (1.6.196)
 %% an imported module's interface: read earlier in this run, else NAME.cppm (and kin) beside the importer, then on the path
 ccl_module_path(N, Path) :- nb_current('$ccl_modules', M), memberchk(N-Path, M), !.
 ccl_module_path(N, Path) :- atomic_list_concat(Parts, ':', N), atomic_list_concat(Parts, '-', Base), ccl_global('$ccl_file', From, none),
     ( From == none -> Dirs0 = [] ; file_directory_name(From, D0), Dirs0 = [D0] ), ccl_include_path(Ds), append(Dirs0, Ds, Dirs),
     member(D, Dirs), atom(D), member(E, ['.cppm', '.ccm', '.cxxm', '.ixx', '.mpp']), atomic_list_concat([D, '/', Base, E], Path), exists_file(Path), !.
-ccl_dirs_after([D|Ds], From, Ds) :- atom(D), atom_concat(D, '/', DP), atom_concat(DP, Base, From), \+ sub_atom(Base, _, _, _, '/'), !.   % a framework directory, fw(DIR), none (1.6.175)
-ccl_dirs_after([_|Ds], From, Rest) :- ccl_dirs_after(Ds, From, Rest).
+%% THE PATH AFTER THE DIRECTORY THAT GAVE THE HEADER (1.6.196; clang's Preprocessor::getIncludeNextStart, which knows the entry of the path
+%% that the file was found by): the entry whose lookup of the directive's own name is the header, a framework directory's too, else the
+%% first that holds the header, at any depth. A header in a directory of the path's, `compat/sys/types.h' under `-I compat', was
+%% found by none, so its `#include_next <sys/types.h>' was itself again, and nothing of the next one was read; a framework's too
+ccl_dirs_after(Dirs, From, N, Rest) :- append(_, [D|Rest], Dirs), ccl_dir_file(D, N, From), !.
+ccl_dirs_after(Dirs, From, _, Rest) :- append(_, [D|Rest], Dirs), ( D = fw(D0) -> true ; D0 = D ), ccl_dir_join(D0, '', DP), sub_atom(From, 0, _, _, DP), !.
 
 ccl_include_path(Dirs) :-
     (   ccl_global('$ccl_incpath', D0, none), D0 \== none -> Dirs = D0

@@ -1810,7 +1810,7 @@ cpp_braced_agg(N, As) :- nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C
 %% constructor is value-initialized, zero ([dcl.init.general]/8), which left the storage's garbage in it with no word
 cpp_base_agg(L, B, Pl, ['$agg_list'(Items)], _, Ss) :- !, cpp_agg_in_place(base([], [typedef(B)]), Pl, Items, L, Ss, []).
 cpp_base_agg(L, B, Pl, Args, _, Ss) :- Args = [_|_], BT = base([], [typedef(B)]), cpp_paren_aggregate(BT, Args), !,
-    ( ccl_std_at_least(20) -> true ; cpp_paren_agg_early(L, BT, Args) -> true ; true ),
+    ( ccl_std_at_least(20) -> true ; cpp_paren_init_line(B, L, PL), cpp_paren_agg_early(PL, BT, Args) -> true ; true ),
     findall(item([], A), member(A, Args), Items), cpp_member_from(BT, Pl, init(Items), L, Ss, []).
 cpp_base_agg(L, B, Pl, [], Inits, Ss) :- memberchk(init(B, []), Inits), \+ cpp_empty_class(B), cpp_aggregate_class(B), cpp_agg_in_place(base([], [typedef(B)]), Pl, [], L, Ss, []).
 %% ... built where it lies from its raw items: an aggregate that holds an object with a constructor or a destructor is the prvalue `P{...}' itself
@@ -2038,7 +2038,7 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- member
     cpp_agg_in_place(MT, arrow(this, N), Items, L, Pre, Pre1), cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- memberchk(init(N, [init(Items)]), Inits), nb_getval('$cpp_in_lib', no), ( cpp_class_of_type(MT, MC), cpp_aggregate_class(MC) -> true ; cpp_plain_aggregate(MT) ), !,   % `n({S{9}, 1})': the class's object of the list, which its move constructor's parameter is
     cpp_agg_in_place(MT, arrow(this, N), Items, L, Pre, Pre1), cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
-cpp_member_inits([member(MT, N, _)|_], Inits, _, L, _, _) :- \+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), memberchk(init(N, Args), Inits), Args = [_|_], cpp_paren_agg_early(L, MT, Args), !.   % ... and its parentheses below C++20, which take the class's own value alone
+cpp_member_inits([member(MT, N, _)|_], Inits, _, L, _, _) :- \+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), memberchk(init(N, Args), Inits), Args = [_|_], cpp_paren_init_line(N, L, PL), cpp_paren_agg_early(PL, MT, Args), !.   % ... and its parentheses below C++20, which take the class's own value alone
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- memberchk(init(N, Args), Inits), Args = [_|_], ccl_std_at_least(20), cpp_class_of_type(MT, _), cpp_paren_aggregate(MT, Args), !,   % AN AGGREGATE CLASS MEMBER FROM PARENTHESES (C++20; cpp_paren_aggregate/2, 0.197): `: q(3, P(4, 5))', and `: p(6)' of a struct a base clause promoted, which was ASSIGNED its one value (`sext i32 6 to %struct.P')
     findall(item([], A), member(A, Args), Items), cpp_member_from(MT, arrow(this, N), init(Items), L, Pre, Pre1), cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 %% A MEMBER THAT ONLY ITS VALUE'S CONVERSION FUNCTION MAKES ([dcl.init]/17.6.2, [over.match.copy]/1.2; 1.6.114): `N(Conv c) : p(c)',
@@ -2182,9 +2182,13 @@ cpp_paren_agg_early(L, T0, As) :- As = [_|_], \+ As = [init(_)], \+ ccl_std_at_l
 %% constructor takes it; `B b{}' and a list of one value of the class itself are constructors'
 cpp_braces_barred(L, T0, init(Is)) :- Is = [_|_], nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(ccl_resolve_type(T, R), _, fail), cpp_sl_class(R, C), \+ cpp_lib_class(C), ( cpp_class_of_type(R, C) -> cpp_aggregate_class(C) ; true ), cpp_agg_barred(C, R),
     findall(A, member(item([], A), Is), As), length(As, N), length(Is, N), \+ ( As = [A1], ( A1 = init(_) ; cpp_derived_value(As, C) ; \+ cpp_aggregate_args(As, T) ) ), !, cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), ( L == prog -> cpp_refuse_prog(W) ; cpp_refuse(L, W) ).
-cpp_paren_list_vars([var(N, T0, ctor([init(Is)]))|Vs], [var(N, T0, init(Is))|Vs]) :- cpp_paren_list_agg(T0), !.
+%% ... at the line of its parentheses, a mem-initializer's on a later line than its constructor's (1.6.196; the reader's note, ccl_einit_note/4)
+cpp_paren_init_line(N, L, PL) :- integer(L), nb_current('$ccl_minits', Es), findall(X, ( member(m(N, X), Es), X >= L ), Xs), Xs \== [], !, min_list(Xs, PL).
+cpp_paren_init_line(_, L, L).
+cpp_paren_list_vars([var(N, T0, ctor([init(Is)]))|Vs], [var(N, T0, init(Is))|Vs]) :- cpp_paren_list_agg(T0, Is), !.
 cpp_paren_list_vars([V|Vs], [V|Ws]) :- cpp_paren_list_vars(Vs, Ws).
-cpp_paren_list_agg(T0) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_aggregate_class(C), !.
+cpp_paren_list_agg(T0, _) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_aggregate_class(C), !.
+cpp_paren_list_agg(T0, Is) :- cpp_paren_list(T0, Is).   % ... a plain struct's too (1.6.196)
 cpp_agg_name(T, C) :- cpp_class_of_type(T, C0), !, C = C0.   % a class's, or a plain struct's or union's tag
 cpp_agg_name(T, C) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [K, C|_], memberchk(K, [struct, union]), atom(C), C \== anon.
 cpp_paren_agg_vars([], []).

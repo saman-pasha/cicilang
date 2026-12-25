@@ -751,8 +751,12 @@ cpp_defaulted_cmp(Op, L, Qs, Ret0, Ps, V, All, method(L, [constexpr|Qs], Ret, op
     (   Op == '=='
     ->  Ret = base([], [bool]), cpp_eq_conj(Pieces, Cond), Body = block([return(L, Cond)])
     ;   cpp_at_line(L, cpp_defaulted_ordering(Ret0, Pieces, Ret, RetC)),                                               % <compare>'s class where the header is in (0.101), the int of 0.42 without it
-        findall(if(L, bin('!=', assign('=', id('$c'), Sign), int(0)), return(L, RV), none), ( member(pc(A, B, PcT), Pieces), cpp_cmp_sign(RetC, PcT, A, B, Sign), cpp_ordering_ret(RetC, id('$c'), RV) ), Ifs),   % a piece's sign as `>' minus `<': a member of a class with its own `<=>' answers the class, whose `>' and `<' the rewritten candidates take
-        D = declaration(L, none, base([], [int]), [var('$c', base([], [int]), int(0))]), cpp_ordering_ret(RetC, int(0), R0), append([D|Ifs], [return(L, R0)], B1), Body = block(B1) ).
+        cpp_ordering_body(L, Pieces, RetC, Body) ).
+%% ... its body, a friend's too (1.6.196, cpp_friend_item/3): a piece's sign as `>' minus `<' -- a member of a class with its own `<=>' answers
+%% the class, whose `>' and `<' the rewrites make --, the first that is not zero the answer
+cpp_ordering_body(L, Pieces, RetC, block(B1)) :-
+    findall(if(L, bin('!=', assign('=', id('$c'), Sign), int(0)), return(L, RV), none), ( member(pc(A, B, PcT), Pieces), cpp_cmp_sign(RetC, PcT, A, B, Sign), cpp_ordering_ret(RetC, id('$c'), RV) ), Ifs),
+    D = declaration(L, none, base([], [int]), [var('$c', base([], [int]), int(0))]), cpp_ordering_ret(RetC, int(0), R0), append([D|Ifs], [return(L, R0)], B1).
 %% ... EACH BASE, IN THEIR ORDER (1.6.214; [class.compare.default]/6): the first alone was compared, and by a friend none -- `x == w' over two objects that differ in their
 %% second base, or in one that stands after an empty one, was true with no word
 cpp_cmp_base_pieces(Bases, X, Y, Ps) :- ( Bases = [B0], cpp_base_name_of(B0, BN), atom(BN) -> ( cpp_empty_class(BN) -> Ps = [] ; Ps = [pc(member(X, '$base'), member(Y, '$base'), none)] )

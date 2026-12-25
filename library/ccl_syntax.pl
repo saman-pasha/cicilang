@@ -6019,9 +6019,14 @@ ccl_paren_declarator_ahead(S, S) :- S = [tok(p, '(', _), tok(p, V, _)|_], member
 ccl_qname(Env, Mode, Q) --> ccl_p('::'), !, ccl_qseg(Env, Mode, S0), ccl_qrest(Env, Mode, [S0], global, Q).
 ccl_qname(Env, Mode, Q) --> ccl_comma_here(H0), ccl_qseg(Env, Mode, S0), cpp_nsh_seg(Mode, S0, H0), ccl_qrest(Env, Mode, [S0], none, Q).
 ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), ccl_kw(template), !, ccl_id(N), ( ccl_targs(Env, As), !, { Seg = tmpl(N, As) } ; { Seg = N } ), ccl_qrest(Env, Mode, [Seg|Acc], Lead, Q).   % X<T>::template f<U>: a dependent template; `X<T>::template f' alone names the member template (C++20's common_reference hands `__xref<_Tp>::template __apply' as a template template argument)
-ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), { ccl_q_put(Acc) }, ccl_qseg(Env, Mode, S), !, ccl_qrest(Env, Mode, [S|Acc], Lead, Q).
+ccl_qrest(Env, Mode, Acc, Lead, Q) --> ccl_p('::'), { ccl_q_put(Acc) }, ccl_qseg(Env, Mode, S), !, { ccl_std_ns_level(Acc, S) }, ccl_qrest(Env, Mode, [S|Acc], Lead, Q).
 ccl_qrest(_, _, [S], none, S) --> !.
 ccl_qrest(_, _, [Last|Rev], Lead, scoped(Path, Last)) --> { reverse(Rev, P0), ( Lead == global -> Path = [global|P0] ; Path = P0 ) }.
+%% A NAMESPACE OF std THAT THE LEVEL HAS NOT (1.6.196; [ranges.syn], [numbers.syn], C++20's): libc++'s headers declare it under C++20 alone, so
+%% `std::ranges::sort(v)' at C++17 is clang++'s `no member named 'ranges' in namespace 'std''. A qualified name is its last here, and
+%% std::sort was taken for it -- with no word where its arguments fit
+ccl_std_ns_level([std], S) :- memberchk(S, [ranges, views, numbers]), \+ ccl_std_at_least(20), nb_getval('$ccl_file', F), ccl_prog_file(F), !, ccl_refuse(['no member named \'', S, '\' in namespace \'std\'']).
+ccl_std_ns_level(_, _).
 ccl_qseg(_, _, decltype(E)) --> ccl_kw(decltype), !, ccl_line(L), ccl_comma_here(S0), ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')'), { ccl_uneval_cpp(E, L, S0) }.   % decltype(e)::value
 ccl_qseg(_, _, operator(Op)) --> ccl_kw(operator), !, ccl_op_name(Op).                        % ::operator new(n), std::operator+(a, b)
 ccl_qseg(Env, Mode, S) --> { ccl_q_take(Acc) }, ccl_id(N), ( ccl_targs_start(N, Mode), ccl_targs(Env, As), { ccl_q_put(Acc), ( ccl_tc_use(N, As, S0) -> S = S0 ; S = tmpl(N, As) ), ccl_q_put([]) }, ! ; { S = N } ).
@@ -6418,7 +6423,7 @@ ccl_vec_take(T000, T) :- ccl_as_take(T000, T00), ccl_mode_take(T00, T0), ( nb_cu
 ccl_vec_specs(S0, S) :- ( nb_current('$ccl_vec', vec(K, E, L)), \+ ( nb_current('$ccl_mode', M), M \== none ) -> b_setval('$ccl_vec', none), ccl_vec_type(K, E, L, base([], S0), base(_, S)) ; S = S0 ).
 ccl_vec_type(neon, E, L, base(Q, S), T) :- !, ccl_vec_type(size, bin('*', E, sizeof_type(base([], S))), L, base(Q, S), T).   % N elements (1.6.214)
 ccl_vec_type(K, E, L, T0, T) :- ccl_vec_bad(K, E, T0, W), !, T = T0, ( ccl_prog_text -> ccl_here(F, _), ccl_gnu_note(w(F, L, W, error, f(T0, E)-vec)) ; true ).
-ccl_vec_type(K, E, _, base(Q, S), base(Q, [vector(K, E, base([], S))])) :- !.
+ccl_vec_type(K, E, _, base(Q, S), base(Q, [vector(K, E, base([], S))])) :- !, nb_setval('$ccl_vecs', yes).   % a unit that has a vector: its operators ask their operands' types (1.6.196)
 ccl_vec_type(_, _, _, T, T).
 %% ... clang's errors of an element that no vector has and of a count (Sema::BuildVectorType and BuildExtVectorType), the attribute
 %% dropped: each left the type as it was, or was refused by the lowering's own word
@@ -7746,6 +7751,7 @@ ccl_mlines_note(_, _).
 %% AN EMPTY MEM-INITIALIZER'S BRACES OR PARENTHESES (1.6.98): `c{}' and `c()' read as one form, `init(c, [])', and the note keeps
 %% which it was, e(Name, Line, Kind), for the words of a reference member's (cpp_ref_member_lists/3)
 ccl_einit_note(N, [], L, K) :- atom(N), integer(L), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), !, ( nb_current('$ccl_einits', E0) -> true ; E0 = [] ), nb_setval('$ccl_einits', [e(N, L, K)|E0]).
+ccl_einit_note(N, [_|_], L, paren) :- atom(N), integer(L), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_std_at_least(20), !, ( nb_current('$ccl_minits', E0) -> true ; E0 = [] ), nb_setval('$ccl_minits', [m(N, L)|E0]).   % ... and of parentheses below C++20, where they are no aggregate's (1.6.196, cpp_paren_init_line/3)
 ccl_einit_note(_, _, _, _).
 %% ... C's flexible array member, which waits for a member after it in its record ('$ccl_fam': its name, its type's words and its line)
 ccl_mf_fam_note(M, Sp) :- \+ nb_current('$ccl_lib_unit', yes), \+ nb_current('$ccl_fam', union), is_list(M), member(member(T, N, none), M), atom(N), compound(T), T = arr(none, E), \+ ccl_mf_static(E), !,
@@ -7869,7 +7875,7 @@ ccl_member_decl(Env, [method(L, Qs, Ret, Name, Ps, Var, Body)]) --> ccl_cpp, ccl
     ccl_method_quals(Qs11), ccl_tie(TypeA, TypeAt), { ccl_tie_member(TypeAt, TypeA1) }, { ccl_init_take_own(TypeA1, TypeB0), ccl_gattr_take_own(TypeB0, TypeB1), ccl_fmt_named(Name, [Sto|Qs0], TypeB1, TypeB),   % a member function's tie, `tie this' or a parameter's (1.6.129)
       ccl_unavailable_named(Name, TypeB, Type), Type = fn(Ret, Ps, Var), ccl_nx_qual(Qs11, Qs10n), ccl_nothrow_qual(L, Name, Ps, Ret, Qs10n, Qs10), ccl_contracts_apart(Qs10, Qs1, Cs), ccl_trailing_ret(any, Type, Qs11, fn(RetB, _, _)), ccl_lit_ret_put(RetB, ORet) }, ccl_line(LD), ccl_comma_here(SD), ( ccl_fn_body(Env, Ps, Body0), !, { ccl_lit_ret_leave(ORet) } ; { ccl_lit_ret_leave(ORet), fail } ), { ccl_cmp_dflt(Name, Body0, LD, SD), ccl_contract_body(Cs, Name, L, Body0, Body), ( Sto == none -> Qs2 = Qs0 ; Qs2 = [Sto|Qs0] ), append(Qs2, Qs1, Qs3), append(Qs3, AQs, Qs) }.   % a typedef's abominable qualifiers its own (1.6.152)
 ccl_member_decl(Env, Ms) --> ccl_line(L), { b_setval('$ccl_mnotes', m([])) }, ccl_decl_specs(Env, member, Sto, Base0), { ccl_member_base(Sto, Base0, Base), ccl_take_nua(Nua), ccl_sto_words(Ws) }, ccl_member_declarators(Env, Base, Nua, Ms00), { ccl_constexpr_members(L, Ws, Base0, Ms00), ccl_inline_statics(Ws, Ms00, Ms0a), ccl_mutable_marks(Sto, Ms0a, Ms0b), ccl_member_notes(Ms0b, Ms0) }, ccl_member_end(L, Ms0),
-    { Ms0 == [] -> ( \+ ccl_lang(cpp), ccl_anon_aggregate(Base) -> ccl_anon_name(A), Ms = [member(Base, A, none)] ; \+ ccl_lang(cpp), ccl_ms_anon(Base, L, MB) -> ccl_anon_name(A), Ms = [member(MB, A, none)] ; \+ ccl_lang(cpp) -> Ms = [tagdef(L, Base)] ; Ms = [nested(Base)] ) ; Ms = Ms0 }.   % C's `int;' and `struct V { ... };' among the members declare no member (1.6.123; clang takes them with a warning): a mark, tagdef(Line, Base), that no layout reads (ccl_layout_marker/1), the tags of its base the enclosing scope's (ccl_note_members/1). It was C++'s nested(Base), which no walk of C's members knew: `not lowered yet: phase(check)'   % `struct I { ... };' inside a class: a nested type, kept
+    { Ms0 == [] -> ( \+ ccl_lang(cpp), ccl_anon_aggregate(Base) -> ccl_anon_name(A), Ms = [member(Base, A, none)] ; \+ ccl_lang(cpp), ccl_ms_anon(Base, L, MB) -> ccl_anon_name(A), Ms = [member(MB, A, none)] ; \+ ccl_lang(cpp) -> Ms = [tagdef(L, Base)] ; Ms = [nested(Base)], ( Base = base(_, [NS]), ( NS = struct(anon, _) ; NS = class(_, anon, _, _) ), \+ nb_current('$ccl_lib_unit', yes) -> nb_setval('$ccl_anonst', yes) ; true ) ) ; Ms = Ms0 }.   % C's `int;' and `struct V { ... };' among the members declare no member (1.6.123; clang takes them with a warning): a mark, tagdef(Line, Base), that no layout reads (ccl_layout_marker/1), the tags of its base the enclosing scope's (ccl_note_members/1). It was C++'s nested(Base), which no walk of C's members knew: `not lowered yet: phase(check)'   % `struct I { ... };' inside a class: a nested type, kept
 %% ... A COMPARISON OPERATOR DEFAULTED BEFORE C++20 (1.6.214; [class.compare.default], clang++'s ActOnDefaultComparison): `==' and `!=' are its extension's word, a relational one no function
 %% that may be defaulted; each was built with no word
 ccl_cmp_dflt(operator(Op), default, L, S) :- atom(Op), \+ ccl_std_at_least(20), ccl_prog_text, !, ( memberchk(Op, ['==', '!=']) -> ccl_ext_word(say('defaulted comparison operators are a C++20 extension', ' [-Wc++20-extensions]', []), L, S, 5000)
@@ -8630,6 +8636,7 @@ ccl_auto_written(T, S) :- cpp_auto_spelled(T, S).
 ccl_init_no_attr(Init, S, S) :- ( Init \== none, nonvar(S), S = [tok(id, A, L)|_], memberchk(A, ['__attribute__', '__attribute']), ccl_prog_text, \+ catch(ccl_current_class(_), _, fail) -> ( ccl_in_block -> W = 'at end of declaration' ; W = 'after top level declarator' ), ccl_refuse_line(L, ['expected \';\' ', W]) ; true ).
 ccl_var_init_fn(T0, Init) --> ccl_cpp, { T0 = fn(_, _, _) }, ccl_p('='), ( ccl_kw(delete), !, ccl_delete_reason(Init) ; ccl_kw(default), { Init = default } ), !.   % f(...) = delete; f(...) = delete("why");
 ccl_var_init_fn(T0, E) --> ccl_cpp, { ccl_auto_placeholder(T0) ; T0 = base(_, [auto]) }, ccl_peek(p, '{'), ccl_initializer(init([item([], E)])), !.   % `auto x{e}' DEDUCES FROM ITS ONE ITEM ([dcl.type.auto.deduct]/4, C++17; 0.206), read as `auto x = e': it was init(Items), as `auto x = {e}' is, which deduces an initializer_list, and the desugaring could not tell them apart
+ccl_var_init_fn(T0, E) --> ccl_cpp, { ( ccl_auto_placeholder(T0) -> true ; T0 = base(_, [auto]) ) }, ccl_peek(p, '('), ccl_var_init(ctor([E])), { E \= init(_) }, !.   % ... AND `auto x(e)' FROM ITS ONE EXPRESSION (1.6.196; [dcl.type.auto.deduct]/2.2), as `auto x = e': every declaration of the form, `auto e(5);', `auto *p(&g);', `const auto &r(g);', was `not lowered yet: auto(e)'
 ccl_var_init_fn(T0, paren(E)) --> ccl_cpp, { T0 = base(Q, [auto]), memberchk(decltype_auto, Q) }, ccl_p('='), ccl_p('('), ccl_expr(E), ccl_p(')'), ( ccl_peek(p, ';') ; ccl_peek(p, ',') ), { ccl_paren_matters(E) }, !.
 ccl_var_init_fn(_, Init) --> ccl_var_init(Init).
 %% `decltype(auto) d = (o);' IS `decltype((o)) d = o;' (1.6.196; [dcl.type.auto.deduct]/5: the type is that of decltype of the

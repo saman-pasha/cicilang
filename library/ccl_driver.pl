@@ -1681,6 +1681,12 @@ dr_ir_remember(F, Sig, IR) :-
     ->  assertz('$ccl_irmeta'(F, Sig, N))
     ;   dr_ir_forget(F) ).
 dr_ir_forget(F) :- retractall('$ccl_irmeta'(F, _, _)), dr_ir_pred(F, P), T =.. [P, _, _], retractall(T).
+%% THE STORE'S ROWS OF A FILE THAT IS GONE ARE TAKEN OUT (1.6.196): a row names its file by its absolute path (ccl_kb_name/2, 1.6.192), so one
+%% relative name built in many directories, a build system's in a temporary directory each, left 0.11 MB a directory until a version
+%% moved. The command asks this at each 64th run, before its vacuum (`kb_prepare' of bin/cicilang)
+dr_kb_sweep :- dr_ir_ready, findall(N, ( '$ccl_ast'(N, _, _) ; '$ccl_irmeta'(N, _, _) ; '$ccl_hmeta'(N, _, _) ), Ns0), sort(Ns0, Ns),
+    forall(( member(N, Ns), atom(N), dr_kb_gone(N) ), ( ccl_kb_forget_file(N), dr_ir_forget(N) )).
+dr_kb_gone(N) :- ( once(sub_atom(N, B, _, _, '@@')) -> sub_atom(N, 0, B, _, A) ; A = N ), \+ exists_file(A).
 dr_ir_store([], _, N, N).
 dr_ir_store([C|Cs], P, I, N) :- T =.. [P, I, C], assertz(T), I1 is I + 1, dr_ir_store(Cs, P, I1, N).
 dr_chunks([], []) :- !.
@@ -3441,7 +3447,7 @@ dr_diag(F, not_lowered(ptr_conversion(K, Site, A, B0)), where(_, line(L))) :- !,
 dr_diag(F, not_lowered(no_viable_assign(Op)), where(_, line(L))) :- !, dr_error(F, L, ['no viable overloaded ''', Op, '''']).   % C++: an assignment over a class that no operator= takes (1.6.24)
 dr_diag(F, not_lowered(hinted(W, H)), where(Fn, line(L))) :- !, dr_dry(error(not_lowered(W), where(Fn, line(L))), Ps0), dr_hint(H, HT), append(Ps0, HT, Ps), dr_error(F, L, Ps).   % C++'s words of a site with the fix that clang++ names (1.6.214, ir_fix_hint/4)
 dr_diag(F, not_lowered(block_conversion(S, A, B)), where(_, line(L))) :- !, dr_int_conv_site(S, A, B, Ps), dr_error(F, L, ['invalid block pointer conversion '|Ps]).   % C: an integer for a block (1.6.214)
-dr_diag(F, not_lowered(site_conversion(S, A, B, H)), where(_, line(L))) :- !, dr_site_words(S, A, B, Ps0), dr_hint(H, HT), append(Ps0, HT, Ps), dr_error(F, L, Ps).   % C: a value of another type at a site, in clang's words (1.6.26)
+dr_diag(F, not_lowered(site_conversion(S, A, B, H)), where(_, line(L))) :- !, dr_site_words(S, A, B, Ps0), dr_hint(H, HT), append(Ps0, HT, Ps), dr_error(F, L, Ps), ( H == param, nb_current('$ir_arg_note', a(C, DL, I, PN)) -> ignore(dr_warn_note(noted(none, param(C, DL, I, PN)), F, L)) ; true ).   % a vector's argument, with clang's note of the parameter (1.6.196)   % C: a value of another type at a site, in clang's words (1.6.26)
 dr_diag(F, not_lowered(incompatible_ptr_assign(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['incompatible pointer types assigning to ''', A, ''' from ''', B, '''']).   % C++: a pointer to another type (1.6.28)
 dr_diag(F, not_lowered(assign_discards(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' discards qualifiers']).   % C++: a pointer that drops a qualifier (1.6.64)
 dr_diag(F, not_lowered(assign_nested_discards(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' discards qualifiers in nested pointer types']).   % ... at a nested level (1.6.64)
@@ -3680,6 +3686,7 @@ dr_value_text(pm_drops(T, Q, N), ['call to pointer to member function of type ''
 dr_value_text(pm_ref(T, K), ['pointer-to-member function type ''', T, ''' can only be called on an ', K]).
 dr_value_text(ref_drops_bind(R, A, Q, N), ['binding reference of type ''', R, ''' to value of type ''', A, ''' drops ''', Q, ''' ', N]).   % ... of more qualifiers
 dr_value_text(alloca_align_const, ['argument to ''__builtin_alloca_with_align'' must be a constant integer']).   % the frame's memory's alignment (1.6.54, ir_alloca_align/2)
+dr_value_text(align_fault(M), [M]).   % an instance's (1.6.196, cpp_instance_align_check/1)
 dr_value_text(alloca_align_pow2, ['requested alignment is not a power of 2']).
 dr_value_text(alloca_align_min, ['requested alignment must be 8 or greater']).
 dr_value_text(builtin_const_arg(B), ['argument to ''', B, ''' must be a constant integer']).   % clang's builtins' arguments (1.6.81, the lowering's ir_call/4)
@@ -3736,6 +3743,27 @@ dr_value_text(void_vararg_fmt(X), ['cannot pass expression of type ''void'' to v
 dr_value_text(void_vararg_method, ['cannot pass expression of type ''void'' to variadic method']).   % C++: an object's or a member's ellipsis (1.6.58)
 dr_value_text(void_vararg, Ps) :- ( ccl_lang(cpp) -> Ps = ['cannot pass expression of type ''void'' to variadic function'] ; Ps = ['argument type ''void'' is incomplete'] ).
 dr_value_text(void_condition, ['value of type ''void'' is not contextually convertible to ''bool''']).
+%% A VECTOR'S (1.6.196, ir_vec_pair/7 and its kin): its operands', its conditions', its casts' and its components' words
+dr_value_text(vector_condition(A), ['value of type ''', A, ''' is not contextually convertible to ''bool''']).
+dr_value_text(vector_not_integer(A), ['used type ''', A, ''' where integer is required']).
+dr_value_text(vector_pair(non_scalar, A, B), ['cannot convert between vector and non-scalar values (''', A, ''' and ''', B, ''')']).
+dr_value_text(vector_pair(sizes, A, B), ['cannot convert between vector values of different size (''', A, ''' and ''', B, ''')']).
+dr_value_text(vector_pair(lanes, A, B), ['vector operands do not have the same number of elements (''', A, ''' and ''', B, ''')']).
+dr_value_text(vector_pair(truncate(vector), A, B), ['cannot convert between vector type ''', A, ''' and vector type ''', B, ''' as implicit conversion would cause truncation']).
+dr_value_text(vector_pair(truncate(scalar), A, B), ['cannot convert between scalar type ''', A, ''' and vector type ''', B, ''' as implicit conversion would cause truncation']).
+dr_value_text(vector_logic(both, A, B), ['logical expression with vector types ''', A, ''' and ''', B, ''' is only supported in C++']).
+dr_value_text(vector_logic(one, A, B), ['logical expression with vector type ''', A, ''' and non-vector type ''', B, ''' is only supported in C++']).
+dr_value_text(vector_cond(floating, A), ['used type ''', A, ''' where floating point type is not allowed']).
+dr_value_text(vector_cond(lanes, A, B), ['vector condition type ''', A, ''' and result type ''', B, ''' do not have the same number of elements']).
+dr_value_text(vector_cond(scalars(N), A, B), ['vector condition type ''', A, ''' and result type (vector of ', N, ' ''', B, ''' values) do not have elements of the same size']).
+dr_value_text(vector_cond(size, A, B), ['vector condition type ''', A, ''' and result type ''', B, ''' do not have elements of the same size']).
+dr_value_text(vector_cast(size, A, B), ['invalid conversion between vector type ''', A, ''' and ''', B, ''' of different size']).
+dr_value_text(vector_cast(ext, A, B), ['invalid conversion between ext-vector type ''', A, ''' and ''', B, '''']).
+dr_value_text(vector_cast(integer, A, B), ['invalid conversion between vector type ''', A, ''' and integer type ''', B, ''' of different size']).
+dr_value_text(vector_cast(scalar, A, B), ['invalid conversion between vector type ''', A, ''' and scalar type ''', B, '''']).
+dr_value_text(vector_cast_cpp(KA, A, KB, B), ['C-style cast from ', KA, ' ''', A, ''' to ', KB, ' ''', B, ''' of different size']).
+dr_value_text(vector_component(C), ['illegal vector component name ''', C, '''']).
+dr_value_text(vector_component_past(A), ['vector component access exceeds type ''', A, '''']).
 dr_value_text(void_variable, ['variable has incomplete type ''void''']).
 dr_value_text(void_variable_as(W), ['variable has incomplete type ''', W, ''' (aka ''void'')']).   % a typeof or decltype type as written (1.6.41)
 dr_value_text(void_reference, ['cannot form a reference to ''void''']).
@@ -3824,6 +3852,8 @@ dr_value_text(overload_cast(F, T), ['address of overloaded function ''', S, ''' 
 dr_value_text(overload_unresolved, ['reference to overloaded function could not be resolved; did you mean to call it?']).
 dr_value_text(no_matching_member(M), ['no matching member function for call to ''', S, '''']) :- dr_short_name(M, S).
 dr_value_text(auto_no_init(N, S), ['declaration of variable ''', N, ''' with deduced type ''', S, ''' requires an initializer']).   % C++: an `auto' with no initializer (1.6.73)
+dr_value_text(auto_many_init(N, S), ['initializer for variable ''', N, ''' with type ''', S, ''' contains multiple expressions']).   % (1.6.196)
+dr_value_text(auto_paren_list(N, S), ['cannot deduce type for variable ''', N, ''' with type ''', S, ''' from parenthesized initializer list']).
 dr_value_text(auto_own_init(N, S), ['variable ''', N, ''' declared with deduced type ''', S, ''' cannot appear in its own initializer']).
 %% ... an `auto' of a list that deduces nothing, a `decltype(auto)', and a range-for's (1.6.214)
 dr_value_text(auto_of_list(N, T), ['cannot deduce actual type for variable ''', N, ''' with type ''', T, ''' from initializer list']).
@@ -3905,6 +3935,7 @@ dr_value_text(type_name_lead, ['expected identifier or ''(''']).
 dr_value_text(register_address, ['address of register variable requested']).   % GNU's global register variable's (1.6.196)
 dr_value_text(address_of_bitfield, ['address of bit-field requested']).   % the address of a bit-field (1.6.86; C17 6.5.3.2/1, [expr.unary.op]/5)
 dr_value_text(address_of_vector_element, ['address of vector element requested']).   % ... and of an ext vector's element (1.6.165, ccl_ext_swizzle/4)
+dr_value_text(arm64e(K), ['not lowered yet: arm64e''s pointer authentication of ', W]) :- memberchk(K-W, [block-'a block', virtual-'a virtual table', typeinfo-'a type''s information', member_function-'a pointer to a member function', coroutine-'a coroutine']).   % (1.6.196, ir_arm64e_check/1)
 dr_value_text(vector_swizzle_place(N), ['not lowered yet: the swizzle ''', N, ''' of several elements as a place']).   % `v.xy += ...', `&v.xy' (1.6.165)
 dr_value_text(vector_duplicate_components, ['vector is not assignable (contains duplicate components)']).   % `v.xx = w' (1.6.165)
 %% ... A RECORD OF NO NAME IN A RECORD WITH THE NAMES THAT HOLD IT (1.6.214; clang names the declaration here, not the type): `p->pos.z' of a `struct person { struct { int x; } pos; };' has no member named 'z' in
@@ -8254,6 +8285,7 @@ dr_warn_words(visibility(T, _), W, ' [-Wvisibility]') :- !, atomic_list_concat([
 dr_warn_words(knr_promoted(_, _, _, A, B, _), W, ' [-Wknr-promoted-parameter]') :- !, atomic_list_concat(['promoted type \'', A, '\' of K&R function parameter is not compatible with the parameter type \'', B, '\' declared in a previous prototype'], W).   % 1.6.196
 dr_warn_words(eq_sign(Op), M, '') :- !, atomic_list_concat(['use of unary operator that may be intended as compound assignment (', Op, '=)'], M).   % 1.6.196 (ir_eq_sign/1)
 dr_warn_words(knr_definition(_), 'a function definition without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
+dr_warn_words(psabi(K, A, F), M, ' [-Wpsabi]') :- !, atomic_list_concat(['AVX vector ', K, ' of type \'', A, '\' without \'', F, '\' enabled changes the ABI'], M).   % (1.6.196, ir_psabi_call/4)
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(excess_at(K, _, _), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.
@@ -9025,7 +9057,16 @@ dr_write([P|Ps]) :- ( atomic(P) -> write(P) ; writeq(P) ), dr_write(Ps).
 dr_parts_text(Parts, M) :- findall(A, ( member(P, Parts), ( atomic(P) -> A = P ; format(atom(A), '~q', [P]) ) ), As), atomic_list_concat(As, M0), dr_aka_close(M0, M).
 %% ... the second one of two that are one type has none, as clang says a type's once in a diagnostic (1.6.210): `('P' (aka 'struct P') and 'P')', in C++ too
 dr_second_aka(A, B0, B) :- ( B0 == A, atom(A), sub_atom(A, N, _, _, ''' (aka ''') -> sub_atom(A, 0, N, _, B) ; B = B0 ).
-dr_aka_close(M0, M) :- char_code(K, 1), atomic_list_concat([P|Ps], K, M0), dr_aka_join(Ps, Qs), atomic_list_concat([P|Qs], M2), ( sub_atom(M2, _, _, _, '.local_') -> ir_local_off(M2, M1) ; M1 = M2 ), ( catch(dr_unnamed(M1, M3), _, fail) -> true ; M3 = M1 ), ccl_name_shown(M3, M).   % ... a block's tag by the name that the program writes (1.6.218): `no member named 'b' in 'struct w.local_2''
+dr_aka_close(M00, M) :- dr_vec_close(M00, M0), char_code(K, 1), atomic_list_concat([P|Ps], K, M0), dr_aka_join(Ps, Qs), atomic_list_concat([P|Qs], M2), ( sub_atom(M2, _, _, _, '.local_') -> ir_local_off(M2, M1) ; M1 = M2 ), ( catch(dr_unnamed(M1, M3), _, fail) -> true ; M3 = M1 ), ccl_name_shown(M3, M).   % ... a block's tag by the name that the program writes (1.6.218): `no member named 'b' in 'struct w.local_2''
+%% ... and a vector type's lanes (1.6.196, ir_vec_text/2): the mark of code 2 after `'I4' (vector of 4 'int' values)' takes the message's own
+%% quote away, and a type that the message has said is its name alone, `('F4' (vector of 4 'float' values) and 'F4')'
+dr_vec_close(M0, M) :- char_code(K, 2), sub_atom(M0, _, 1, _, K), !, atomic_list_concat(Ps, K, M0), dr_vec_join(Ps, first, [], Qs), atomic_list_concat(Qs, M).
+dr_vec_close(M, M).
+dr_vec_join([P0], At, _, [P]) :- !, dr_vec_unquote(At, P0, P).
+dr_vec_join([P0|Ps], At, Seen, [Q|Qs]) :- dr_vec_unquote(At, P0, P), atomic_list_concat(Xs, ''' (vector of ', P), append(Hs, [D], Xs), Hs = [_|_], atomic_list_concat(Hs, ''' (vector of ', H),
+    atomic_list_concat(Ns, '''', H), last(Ns, N), ( memberchk(N-D, Seen) -> atom_concat(H, '''', Q) ; Q = P ), dr_vec_join(Ps, more, [N-D|Seen], Qs).
+dr_vec_unquote(more, P0, P) :- sub_atom(P0, 0, 1, A, ''''), !, sub_atom(P0, 1, A, 0, P).
+dr_vec_unquote(_, P, P).
 dr_aka_join([], []).
 dr_aka_join([X|Xs], [Y|Ys]) :- ( sub_atom(X, 0, 1, _, '''') -> sub_atom(X, 1, _, 0, R), atom_concat(''')', R, Y) ; atom_concat(')', X, Y) ), dr_aka_join(Xs, Ys).
 %% A RECORD OF NO NAME IN THE WORDS (1.6.218; clang's TypePrinter and its DeclContext): the desugaring's own name of one, a block's `local_1_x' and an

@@ -909,6 +909,10 @@ cpp_inst_member_fault(ctor(_, _, Ps, _, _), _, W) :- cpp_inst_params_fault(Ps, W
 cpp_inst_member_fault(typedef(_, Vs), _, W) :- is_list(Vs), member(var(N, T, _), Vs), ( cpp_inst_type_fault(T, N, W) -> true ; cpp_inst_scoped_fault(T, W) ), !.
 cpp_inst_member_fault(nested(base(_, [E])), _, W) :- compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), member(enumerator(_, X), Es), cpp_inst_expr_fault(X, W), !.
 cpp_inst_member_fault(default_init(N, X), Ms, W) :- memberchk(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), cpp_inst_expr_fault(X, W), !.
+cpp_inst_member_fault(M, _, fault(['requested alignment is not a power of 2'])) :- ( M = align_as(E) ; M = member(T, _, _), cpp_inst_quals(T, Q), member(aligned(E), Q) ), catch(ccl_const_eval(E, V), _, fail), integer(V), ( V < 0 ; V /\ (V - 1) =\= 0 ), !.   % ([dcl.align]/2; 1.6.196): `template <int N> struct T { alignas(N) int a; };' over 5 and `struct alignas(N) T'; a function template's local is the lowering's (ir_align_inst/1)
+cpp_inst_quals(base(Q, _), Q) :- !.
+cpp_inst_quals(ptr(_, T), Q) :- !, cpp_inst_quals(T, Q).
+cpp_inst_quals(arr(_, T), Q) :- cpp_inst_quals(T, Q).
 %% ... and a member of another instance's type whose own body is refused: that instance's fault, `struct Out { Inc<U> in; }; Out<char> o;' over `typename T::type x;' in Inc, which
 %% built (1.6.219), with the notes of both
 cpp_inst_held_fault(T0) :- \+ cpp_inst_own_arg(T0), ( T0 = arr(_, T1) -> true ; T1 = T0 ), T1 = base(_, [typedef(X)]), ( atom(X) -> Nm = X ; cpp_template_id(X, _, _), catch(cpp_type(T1, base(_, [typedef(Nm)])), _, fail), atom(Nm) ), catch('$cpp_inst_fault'(Nm, E), _, fail),
