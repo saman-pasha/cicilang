@@ -1530,7 +1530,8 @@ cpp_del_cands(K, N, C, D, Rs, As) :- partition(cpp_cand_viable(C, As), Rs, Vs, N
 cpp_cand_viable(C, As, Cd) :- \+ catch(cpp_cand_verdict(Cd, 1, call, C, As, _, _), _, fail).
 %% a function's overloads by its name, each at its line ('$cpp_fn_at'/4, the program's file), and a class's member functions of a name
 cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L), 'candidate function', Ps, V, fn), cpp_fn_cand(F, L, Ps, V), Cs), Cs \== [] -> cpp_cand_notes(call, none, Cs, As, Ns) ; Ns = [] ).
-cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), ( nb_current('$cpp_line', At), integer(At), At > 0 -> true ; At = none ), member(K-(L-Ps-V), Ks), \+ ( member(K-(L2-_-_), Ks), cpp_cand_later(At, L, L2) ).
+cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), ( nb_current('$cpp_line', At), integer(At), At > 0 -> true ; At = none ), member(K-(L-Ps1-V), Ks), \+ ( member(K-(L2-_-_), Ks), cpp_cand_later(At, L, L2) ),
+    findall(P, ( nth1(I, Ps1, P1), ( P1 = param(T, N), member(K-(L3-Ps3-_), Ks), L3 \== L, nth1(I, Ps3, param(_, _, D)) -> P = param(T, N, D) ; P = P1 ) ), Ps).   % ... with the default arguments that its other declarations give ([dcl.fct.default]/4; 1.6.214)
 %% ... at the last of its declarations that stands before the error (1.6.214): the definition after it was named
 cpp_cand_later(At, L, L2) :- integer(At), ( L > At, L2 =< At ; L =< At, L2 =< At, L2 > L ; L > At, L2 > L ), !.
 cpp_cand_later(none, L, L2) :- L2 > L.

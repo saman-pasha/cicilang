@@ -821,3 +821,6 @@ ttargs|w|ttargs1.cpp|
 switchby|w|switchby1.cpp|
 constbare|w|constbare1.cpp|
 tmplconf|w|tmplconf1.cpp|
+noplace|w|noplace1.cpp|
+oolimpl|w|oolimpl1.cpp|
+dfltcand|w|dfltcand1.cpp|

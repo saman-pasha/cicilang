@@ -1735,6 +1735,7 @@ ccl_ool_item(declaration(L, _, base(_, Ss), Vs), P, F, Db0, Db) :- !, ccl_ool_cl
 %% ... AN EXPLICIT SPECIALIZATION'S (1.6.214; [temp.expl.spec]/5, /14): `template <> struct V<int> { ... }' is a class of the walk by its name and its arguments, `V<int>', and
 %% `int V<int>::b() { ... }' is asked in it; `template <> int V<long>::c() { ... }' is asked in the primary template
 ccl_ool_item(template(_, [], declare(L, base(_, [class(K, tmpl(C, As), Bs, Ms)]))), P, F, Db0, Db) :- atom(C), is_list(Ms), ccl_ool_spec_name(C, As, N), !, ccl_ool_classes([class(K, N, Bs, Ms)], P, F, L, Db0, Db).
+ccl_ool_item(function(L, _, _, scoped([K], operator('=')), [Q], _, B), P, F, Db, Db) :- compound(B), atom(K), ccl_ool_class(P, [K], Db, cls(_, Ms, _, _)), arg(1, Q, T), ccl_ool_own_ref(T, K, W), \+ ( member(M, Ms), ck_sub_term(X, M), X == operator('=') ), !, ccl_refuse_on(F, L, ['definition of implicitly declared ', W, ' assignment operator']).   % (1.6.214, ccl_ool_implicit/4)
 ccl_ool_item(function(L, S, R, scoped(Q0, N), Ps, V, B), P, F, Db0, Db) :- atom(N), ccl_ool_spec_path(Q0, Q, _, _), compound(B), ccl_ool_class(P, Q, Db0, _), !, ccl_ool_fn(P, Q, N, L, S, R, Ps, V, F, plain, Db0), ccl_ool_twice(P, Q, N, s(S, V)-Ps, F, L, Db0, Db).
 ccl_ool_item(template(_, [], function(L, S, R, scoped(Q0, N), Ps, V, B)), P, F, Db, Db) :- atom(N), ccl_ool_spec_path(Q0, Q1, Q, Tx), compound(B), \+ ccl_ool_class(P, Q1, Db, _), ccl_ool_class(P, Q, Db, _), !, ccl_ool_fn(P, q(Q, Tx), N, L, S, R, Ps, V, F, plain, Db).
 ccl_ool_item(function(L, S, R, scoped(Q, N), Ps, V, B), P, F, Db0, Db) :- !, compound(B), ccl_ool_fn(P, Q, N, L, S, R, Ps, V, F, plain, Db0), ccl_ool_twice(P, Q, N, s(S, V)-Ps, F, L, Db0, Db).
@@ -1746,6 +1747,8 @@ ccl_ool_item(template(_, [], I), P, F, Db, Db) :- ccl_ool_full_member(I, P, Db, 
 ccl_ool_item(template(_, _, function(L, S, R, scoped(Q, N), Ps, V, B)), P, F, Db, Db) :- !, compound(B), ccl_ool_fn(P, Q, N, L, S, R, Ps, V, F, template, Db).
 ccl_ool_item(template(_, _, function(_, _, _, N, _, _, _)), P, _, Db, [name(P, N)|Db]) :- !.
 ccl_ool_item(template(_, _, declaration(_, _, _, Vs)), P, _, Db0, Db) :- !, ccl_ool_names(Vs, P, Db0, Db).
+%% ... of a member that the class declares only implicitly ([class.default.ctor]/1, [class.copy.ctor]/6, [class.copy.assign]/2; clang's err_definition_of_implicitly_declared_member; 1.6.214)
+ccl_ool_item(ctor_def(L, K, _, Ps, _, _), P, F, Db, Db) :- atom(K), ccl_ool_class(P, [K], Db, cls(_, Ms, _, _)), ccl_ool_implicit(Ps, K, Ms, W), !, ccl_refuse_on(F, L, ['definition of implicitly declared ', W, ' constructor']).
 ccl_ool_item(ctor_def(L, K, Qs, Ps, _, _), P, F, Db, Db) :- !, atom(K), ( memberchk(pattern(_), Qs) -> sub_atom(K, _, _, _, '<') ; true ), ccl_ool_class(P, [K], Db, cls(Q, Ms, CF, CL)), findall(N, ( member(M, Ms), ccl_ool_ctor(M, N) ), Ns), \+ memberchk(any, Ns), length(Ps, N0), \+ memberchk(N0, Ns), !, ccl_ool_bare_name(K, KB), ccl_ool_refuse(F, L, Q, KB, CF, CL, []).
 ccl_ool_item(dtor_def(L, K, Qs, _), P, F, Db, Db) :- !, atom(K), ( memberchk(pattern(_), Qs) -> sub_atom(K, _, _, _, '<') ; true ), ccl_ool_class(P, [K], Db, cls(_, Ms, _, _)), \+ ( member(M, Ms), ccl_ool_dtor(M) ), !, ccl_refuse_on(F, L, ['definition of implicitly declared destructor']).
 %% ... A MEMBER OF AN EXPLICIT SPECIALIZATION, WRITTEN WITH NO `template <>' (1.6.214; [temp.expl.spec]/5): the walk holds the class by its
@@ -1779,6 +1782,10 @@ ccl_ool_templ_of(Ms, N) :- member(template(_, _, X), Ms), ck_sub_term(Y, X), Y =
 %% ... whose template has arguments by default: `Q<char *>' of `template <> struct Q<char *, 3>' is asked nothing
 ccl_ool_more_args(N, Db) :- atom_concat(N0, '>', N), atom_concat(N0, ', ', Pre), member(cls(K, _, _, _), Db), last(K, X), sub_atom(X, 0, _, _, Pre), !.
 ccl_ool_bare_name(K, B) :- ( atom(K), sub_atom(K, I, _, _, '<') -> sub_atom(K, 0, I, _, B) ; B = K ).
+ccl_ool_implicit([], _, Ms, default) :- \+ ( member(M, Ms), ccl_ool_ctor(M, _) ).
+ccl_ool_implicit([Q], K, Ms, W) :- arg(1, Q, T), ccl_ool_own_ref(T, K, W), \+ ( member(M, Ms), ( ccl_ool_ctor(M, X), X == any ; M = ctor(_, _, [P|_], _, _), arg(1, P, T1), ccl_ool_own_ref(T1, K, W) ) ).
+ccl_ool_own_ref(ref(_, base(_, [typedef(K)])), K, copy).
+ccl_ool_own_ref(rref(_, base(_, [typedef(K)])), K, move).
 ccl_ool_ctor(ctor(_, _, Ps, _, _), N) :- !, ( member(P, Ps), ccl_ool_pack(P) -> N = any ; length(Ps, N) ).
 ccl_ool_ctor(M, any) :- compound(M), ( M = template(_, _, X), ( X = ctor(_, _, _, _, _) ; X = template(_, _, _) ) ; M = using(_, _) ; ccl_ool_vary(M) ), !.
 ccl_ool_vary(M) :- ck_sub_term(X, M), compound(X), functor(X, ctor, A), A \== 5, !.

@@ -16580,6 +16580,18 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   pointer to one was `no member named`. Fixture `constbare1.cpp`. (1.6.214)
 - A SWITCH'S JUMP PASSES NOTHING THAT STANDS BEFORE THE SWITCH (1.6.214; `ck_gs/2`): the note `jump bypasses variable
   initialization` stood at a variable of the function declared before it too. Fixture `switchby1.cpp`. (1.6.214)
+- A TRUTH VALUE, A NULL POINTER CONSTANT AND A STRING LITERAL ARE NO PLACES IN C++ (1.6.214; [expr.assign]/1,
+  [expr.pre.incr]/1; `cpp_no_place/1`): `true = 1;` built with no word, `nullptr = 0;` was `not lowered yet`;
+  `expression is not assignable`, `cannot increment value of type 'std::nullptr_t'` and a literal's `read-only variable
+  is not assignable`. Fixture `noplace1.cpp`. (1.6.214)
+- THE DEFINITION OUT OF ITS CLASS OF A MEMBER THAT IS DECLARED ONLY IMPLICITLY (1.6.214; [class.default.ctor]/1,
+  [class.copy.ctor]/6, [class.copy.assign]/2; `ccl_ool_implicit/4`) is `definition of implicitly declared default
+  constructor`, `copy constructor`, `move constructor` or `copy assignment operator`, where it was a definition that
+  matches no declaration, an assignment operator's no word, and a plain struct's stopped the desugaring, every word of
+  the unit lost. Fixture `oolimpl1.cpp`. (1.6.214)
+- A CANDIDATE'S COUNT IS OF THE DEFAULT ARGUMENTS OF ALL ITS DECLARATIONS (1.6.214; [dcl.fct.default]/4;
+  `cpp_fn_cand/4`): `int g(int a, int b = 2); int g(int a, int b) { ... }` `requires at least argument 'a'`. Fixture
+  `dfltcand1.cpp`. (1.6.214)
 - A MEMBER OPERATOR'S OPERANDS ARE ITS OBJECT AND ITS PARAMETERS ([over.oper.general]/1; 1.6.214; `cpp_class_fault_`):
   the object is counted once, so an explicit object parameter, C++23's `bool operator==(this const B &a, const B &b)`,
   is a binary operator; it was `overloaded 'operator==' must be a binary operator (has 3 parameters)`. Fixtures
