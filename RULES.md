@@ -6595,7 +6595,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A DEFINITION OF ANOTHER TYPE THAN THE NAME'S IS NONE OF THE NAME (1.6.214; clang's MergeFunctionDecl; `$ccl_fn_clash`
   of `ccl_redef_fn_check/4`): `int f(int x) { ... } int f(double x) { ... }` has `conflicting types for 'f'` alone,
   where `redefinition of 'f'` was said beside it, and a call after it is one of the first declaration's, its note there
-  (`ir_fn_clash/2` in `ir_seen_fn_note/4` and `ir_fdecl_note/2`, `ccl_note_item/1`). `fnclash1.c`, `fnclash2.c`.
+  (`ir_fn_clash/2` in `ir_seen_fn_note/4` and `ir_fdecl_note/2`). `fnclash1.c`, `fnclash2.c`.
   (1.6.214)
 - A FUNCTION THAT NOTHING DECLARES IS DECLARED BY ITS CALL IN THE BLOCK THAT HOLDS IT (1.6.214; clang's
   ImplicitlyDefineFunction, the nearest compound statement; `ir_impl_in/1`, `ir_impl_out/1` at a block, a switch's body
@@ -22503,6 +22503,12 @@ in the first topic (The ccllib gate).
 
 ### The check in the build
 
+- THE VALUE OF A STEP OVER A POINTER IS THE POINTER'S (1.6.214; C17 6.5.2.4/2, 6.5.3.1/2; `ck_step_of/2` in
+  `ck_borrows_from/3`, `ck_static_value/1` and `ck_loaded_value/1`): `int *q = p++;`, `q = ++p + 1`, `&p++[1]`,
+  `(*pp)++`, `s->p++` and a static pointer's `gp++` borrow what the pointer does, may be returned where it may, and are
+  refused where it is. Each was `plain pointer not consumed` in every version, the everyday `char *start = s++;` among
+  them, though `*d++ = *s++` was taken. `stepval1.c`, `stepval_bad1.c` to `stepval_bad3.c`.
+  (1.6.214)
 - `library/ccl_check.pl` checks ownership before anything is lowered. `ccl_ir_units/2` runs `ccl_check_noted/1` over
   the table it built, after the C++ desugaring. `ccl_check_units/1` builds a table of its own. A violation is a
   compile error. Each function is walked inside `\+ \+` (`ck_items/1`). A walk that merely fails says
