@@ -1730,7 +1730,7 @@ ir_type_(block(_, _), ptr) :- !.
 ir_type_(fn(_, _, _), ptr) :- !.
 ir_type_(memptr(_, _, F), '{ ptr, i64 }') :- ccl_resolve_type(F, fn(_, _, _)), !.   % A POINTER TO MEMBER FUNCTION IS `{ ptr, adj }' (0.100), the Itanium ABI's 16 bytes: the function's address, or 1 + the slot's byte offset for a virtual one; the desugaring reads `.ptr' and tests the bit (cpp_memptr_call)                           % A POINTER TO MEMBER FUNCTION IS THE ADDRESS of the function this compiler emits for that method, whose first parameter is the object
 ir_type_(memptr(_, _, _), i64) :- !.                                      % a pointer to a DATA member: its byte offset (0.99)
-ir_type_(arr(NE, E), LL) :- !, ir_type(E, EL), ( ccl_const_eval(NE, N) -> true ; N = 0 ), atomic_list_concat(['[', N, ' x ', EL, ']'], LL).   % a flexible member: [0 x T]
+ir_type_(arr(NE, E), LL) :- !, ir_type(E, EL), ( ccl_const_eval(NE, N0) -> ( N0 = big(N) -> true ; N = N0 ) ; N = 0 ), atomic_list_concat(['[', N, ' x ', EL, ']'], LL).   % a flexible member: [0 x T]
 ir_type_(T, _) :- ir_fail(type(T)).
 ir_base(S, void) :- memberchk(void, S), !.
 ir_base(S, ptr) :- memberchk(nullptr_t, S), !.   % `std::nullptr_t' (0.206): a null `ptr'

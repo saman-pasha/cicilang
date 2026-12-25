@@ -6788,6 +6788,7 @@ ccl_cls_scan([tok(p, Q, _)|Ts], 1, 0, _, Ns0, Ns) :- memberchk(Q, [';', ',']), !
 ccl_cls_scan([tok(p, '=', _)|Ts], 1, 0, _, Ns0, Ns) :- !, ccl_cls_scan(Ts, 1, 0, yes, Ns0, Ns).
 ccl_cls_scan([tok(kw, template, _), tok(p, '<', _)|Ts], 1, 0, K, Ns0, Ns) :- !, ( ccl_scan_close(Ts, 0, R) -> true ; R = Ts ), ccl_cls_scan(R, 1, 0, K, Ns0, Ns).
 ccl_cls_scan([tok(kw, enum, _)|Ts], 1, 0, _, Ns0, Ns) :- ccl_scan_enum(Ts, Es, R), !, ( Ts = [tok(id, W, _)|_] -> Es1 = [W|Es] ; Es1 = Es ), append(Es1, Ns0, Ns1), ccl_cls_scan(R, 1, 0, no, Ns1, Ns).   % an unscoped enumeration's enumerators are the class's names (1.6.74)
+ccl_cls_scan([tok(id, W, _), tok(p, ':', _)|Ts], 1, 0, no, Ns0, Ns) :- \+ ccl_scan_group_word(W), !, ccl_cls_scan(Ts, 1, 0, yes, [W|Ns0], Ns).   % ... nor is a name anywhere in a width, `int a : fn();' (1.6.214)
 ccl_cls_scan([tok(p, ':', _), tok(id, _, _)|Ts], 1, 0, no, Ns0, Ns) :- Ts = [tok(p, Q, _)|_], memberchk(Q, [';', ',', '=']), !, ccl_cls_scan(Ts, 1, 0, no, Ns0, Ns).   % a bit-field's width that is a name, `int a : n;', is no member's (1.6.196)
 ccl_cls_scan([tok(id, W, _)|Ts], 1, 0, no, Ns0, Ns) :- Ts = [tok(p, Q, _)|_], memberchk(Q, ['(', ';', ',', '=', '[', '{', ':']), \+ ccl_scan_group_word(W), !, ccl_cls_scan(Ts, 1, 0, no, [W|Ns0], Ns).
 ccl_cls_scan([_|Ts], 1, P, K, Ns0, Ns) :- ccl_cls_scan(Ts, 1, P, K, Ns0, Ns).
@@ -8541,8 +8542,8 @@ ccl_empty_params(Var) :- ( ccl_lang(cpp) -> Var = false ; ccl_c23_ -> Var = fals
 ccl_param_list(_, [], true) --> ccl_line(L), ccl_p('...'), !, { ccl_dots_alone(L) }.
 %% A PARAMETER WITH NO TYPE IN C (1.6.196; C99 6.7.2/2): `int f(int a, b)', `int f(const x)', `int f(register r, *p)' are clang's `type specifier missing, defaults to 'int'' at the
 %% declarator, each of them, and the list goes on; none before C99, and at C23 the name is an unknown type's
-ccl_param_list(Env, [P|Ps], Var) --> ccl_line(L), ccl_comma_here(S0), ccl_param_or_int(Env, first, P0), ccl_comma_here(S1), { ccl_param_void(P0, L, S0, S1, P) }, ccl_param_more(Env, Ps, Var).
-ccl_param_more(Env, Ps, Var) --> ccl_p(','), !, ( ccl_p('...'), !, { Ps = [], Var = true } ; ccl_line(L), ccl_comma_here(S0), ccl_param_or_int(Env, next, P0), { ccl_param_void(P0, L, S0, more, P), Ps = [P|Ps1] }, ccl_param_more(Env, Ps1, Var) ).
+ccl_param_list(Env, [P|Ps], Var) --> ccl_line(L), ccl_comma_here(S0), ccl_param_or_int(Env, first, P0), ccl_comma_here(S1), { ccl_param_void(P0, L, S0, S1, P), ccl_param_told(P) }, ccl_param_more(Env, Ps, Var).
+ccl_param_more(Env, Ps, Var) --> ccl_p(','), !, ( ccl_p('...'), !, { Ps = [], Var = true } ; ccl_line(L), ccl_comma_here(S0), ccl_param_or_int(Env, next, P0), { ccl_param_void(P0, L, S0, more, P), Ps = [P|Ps1], ccl_param_told(P) }, ccl_param_more(Env, Ps1, Var) ).
 ccl_param_more(_, [], false) --> [].
 ccl_param_or_int(Env, At, P) --> ccl_comma_here(T0), ccl_param_quals(Qs, W), ccl_line(L), ccl_param_intless(Env, At, W), !, ccl_comma_here(T1), { ccl_sto_check(param, T0, T1, [int]) }, ccl_param_rest(Env, base(Qs, [int]), P), ccl_param_closed, { ccl_implicit_int(L, T1, T1) }.   % (said where the parameter ends in the list: `int (*@fp)(void)' is none, 1.6.207)
 ccl_param_or_int(Env, At, param(T, anon)) --> { ccl_lang(c), ccl_c_at_least(23) }, ccl_comma_here(T0), ccl_param_quals(Qs, W), ccl_comma_here(T1), [tok(id, N, L)], { ( At == next ; W == yes ), \+ ccl_known_typedef(Env, N) }, ccl_param_ends, !,
@@ -8556,13 +8557,16 @@ ccl_param_void(P, L, S0, After, P1) :- P =.. [param, T, N|R], compound(T), T = b
     length(S0, K), ccl_here(F, _), ccl_refuse_on(F, L, [M], left(K)), P1 =.. [param, base([], [int]), N|R].
 ccl_param_void(P, _, _, _, P).
 ccl_dots_alone(L) :- ( ccl_lang(c), \+ ccl_c_at_least(23), \+ nb_current('$ccl_lib_unit', yes) -> ccl_here(F, _), ccl_refuse_on(F, L, ['ISO C requires a named parameter before \'...\'']) ; true ).
+%% ... and C++'s `int f(int a, *p)' (1.6.214): the list is a function's where the parameter before is one for certain; after `T()' alone, `T x(T(), *p);', the words are an object's
+%% initializer ([dcl.ambig.res]/1)
+ccl_param_told(P) :- ( ccl_lang(c) -> true ; arg(1, P, T), arg(2, P, N), ( N == anon, T = ptr(_, fn(_, _, _)) -> S = no ; S = yes ), b_setval('$ccl_param_sure', S) ).
 ccl_param_closed(S, S) :- S = [tok(p, O, _)|_], memberchk(O, [',', ')']).
 ccl_param_ends(S, S) :- S = [tok(p, O, _)|_], memberchk(O, [',', ')', '[']).
 ccl_param_unknown(N, L, S, S) :- length(S, K), ccl_here(F, _), ccl_refuse_on(F, L, ['unknown type name \'', N, '\''], left(K)).   % C23's, which has no implicit int: the parameter has no name then, and its uses are undeclared
 %% the qualifiers and the storage words before a parameter's declarator; W, whether any is there
 ccl_param_quals(Qs, yes) --> [T], { ccl_param_word(T, Q), ( memberchk(Q, [const, volatile, restrict]) -> Qs = [Q|Qs0] ; ( Q == register ; ccl_param_sto_word(Q, _) ), Qs = Qs0 ) }, !, ccl_param_quals(Qs0, _).
 ccl_param_quals([], no) --> [].
-ccl_param_intless(Env, At, W, [T|S], [T|S]) :- ( ccl_lang(c), T = tok(id, N, _), ccl_param_ends(S, S) -> \+ ccl_c_at_least(23), ( At == next ; W == yes ), \+ ccl_known_typedef(Env, N) ; T = tok(p, O, _), ( O == '*', ccl_lang(c) ; W == yes, memberchk(O, ['*', '&', ',', ')', '[']) ) ), !.
+ccl_param_intless(Env, At, W, [T|S], [T|S]) :- ( ccl_lang(c), T = tok(id, N, _), ccl_param_ends(S, S) -> \+ ccl_c_at_least(23), ( At == next ; W == yes ), \+ ccl_known_typedef(Env, N) ; T = tok(p, O, _), ( O == '*', ( ccl_lang(c) -> true ; At == next, b_getval('$ccl_param_sure', yes) ) ; W == yes, memberchk(O, ['*', '&', ',', ')', '[']) ) ), !.
 %% A STORAGE WORD OF A PARAMETER (1.6.196; C17 6.7.6.3/2, [dcl.stc]/1, [dcl.inline]/5, [dcl.constexpr]/1): `int f(int a, static int b)' was taken; each is an error at the word and the
 %% parameter goes on without it (ccl_sto_check/4)
 ccl_param_word(tok(K, W, _), W) :- ( K == kw -> true ; K == id, memberchk(W, [constexpr, thread_local]), ccl_lang(c), ccl_c_at_least(23) ).
@@ -8696,13 +8700,15 @@ ccl_apply_pointers([ref(Q)|Ps], T0, T) :- ccl_apply_pointers(Ps, ref(Q, T0), T).
 ccl_apply_pointers([rref(Q)|Ps], T0, T) :- ccl_apply_pointers(Ps, rref(Q, T0), T).
 ccl_apply_suffixes([], T, T).
 ccl_apply_suffixes([S|Ss], T0, T) :- ccl_apply_suffixes(Ss, T0, T1), ccl_wrap_suffix(S, T1, T).
-ccl_wrap_suffix(arr(N), T, arr(N, T)) :- ( ( N == none ; N = int(N1), integer(N1), N1 < 1000000, \+ T = arr(_, _) ) -> true ; ccl_array_large(N, T) -> true ; true ).
+ccl_wrap_suffix(arr(N), T, arr(N2, T)) :- ( ( N == none ; N = int(N1), integer(N1), N1 < 1000000, \+ ccl_array_wide(T) ) -> N2 = N ; ccl_array_large(N, T) -> N2 = int(1) ; N2 = N ).   % (a build that goes on reads the item whole, clang's own type for it an int's)
 ccl_wrap_suffix(fn(Ps, V), T, fn(T, Ps, V)).
 ccl_wrap_suffix(fnto(Ps, V, R), _, fn(R, Ps, V)).   % a trailing result in place of `auto' (1.6.214, ccl_ptr_trailing/3)
 %% C'S ARRAY OF 2^61 BYTES OR MORE (1.6.196; clang's BuildArrayType over ConstantArrayType::getMaxSizeBits, 61 bits of a 64-bit size): `array is too large (4'611'686'018'427'387'904
 %% elements)' in every declarator; a file's was `not lowered yet: item(...,raised(error(type_error(text,big(...` and a member's, a typedef's and a parameter's were taken
-ccl_array_large(N, T) :- ccl_lang(c), compound(N), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_const_eval(N, V0), _, fail), ( V0 = big(_) -> ccl_w_wrap(V0, 64, false, V) ; V = V0 ), ( integer(V) -> V > 1024 ; V = big(_) ), ccl_w_cmp(V, 0, >),   % ... a literal past 64 bits in 64
-    ( catch(ccl_size_of(T, Sz), _, fail), integer(Sz), Sz > 0 -> ccl_w_mul(V, Sz, Tot) ; Tot = V ), \+ ccl_w_cmp(Tot, big('2305843009213693952'), <), !, ir_digit_groups(V, G), ccl_refuse(['array is too large (', G, ' elements)']).
+ccl_array_large(N, T) :- compound(N), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_const_eval(N, V0), _, fail), ( V0 = big(_) -> ccl_w_wrap(V0, 64, false, V) ; V = V0 ), ( integer(V) -> ( V > 1024 -> true ; ccl_array_wide(T) ) ; V = big(_) ), ccl_w_cmp(V, 0, >),   % ... a literal past 64 bits in 64
+    ( catch(ccl_size_of(T, Sz), _, fail), Sz \== 0 -> ccl_w_mul(V, Sz, Tot) ; Tot = V ), \+ ccl_w_cmp(Tot, big('2305843009213693952'), <), !, ir_digit_groups(V, G), ccl_here(F, L), ccl_refuse_on(F, L, ['array is too large (', G, ' elements)']).
+ccl_array_wide(arr(N, T)) :- ( N == none -> fail ; N = int(K), integer(K), K < 1000000 -> ccl_array_wide(T) ; true ).   % `int d[3][1ul << 58]': the rows are few and each is long
+ccl_array_wide(base(_, [typedef(N)])) :- atom(N), ccl_typedef_of(N, T), T = arr(_, _), ccl_array_wide(T).
 
 %% a type name, in casts and sizeof
 ccl_type_name(Env, T) --> ccl_type_name_sto(Env, _, T).

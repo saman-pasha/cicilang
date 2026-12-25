@@ -553,7 +553,10 @@ ccl_rc_parse(Ts0, G) :- ( nb_current('$ccl_rc_deep', yes) ; \+ ccl_rc_on ; Ts0 =
 ccl_rc_parse(Ts0, G) :- ccl_rc_holds_items(Ts0), !, nb_getval('$ccl_rc_ns', N0), N is N0 + 1, nb_setval('$ccl_rc_ns', N), ( catch(G, E, ( nb_setval('$ccl_rc_ns', N0), throw(E) )) -> nb_setval('$ccl_rc_ns', N0) ; nb_setval('$ccl_rc_ns', N0), fail ).   % a namespace's items, each read as the file's are
 ccl_rc_parse(Ts0, G) :- nb_setval('$ccl_rc_deep', yes), ( catch(ccl_rc_parse_(Ts0, G), E, ( nb_setval('$ccl_rc_deep', no), throw(E) )) -> nb_setval('$ccl_rc_deep', no) ; nb_setval('$ccl_rc_deep', no), fail ).
 ccl_rc_parse_(Ts0, G) :- nb_getval('$ccl_soft', Es0), length(Es0, N0), nb_setval('$ccl_rc_n0', N0), ( nb_current('$ccl_gnu_folds', Gf) -> true ; Gf = [] ), nb_setval('$ccl_rc_folds', Gf), nb_setval('$ccl_rc_threw', no), nb_getval('$ccl_scope', S0), length(S0, D),
-        ( catch(G, E, ( ccl_rc_takes(E) -> ( nb_getval('$ccl_rc_again', left) -> true ; ccl_soft(E) ), nb_setval('$ccl_rc_threw', yes), fail ; throw(E) )) -> nb_setval('$ccl_rc_again', no) ; ir_rc_scope_to(D), fail ).
+        ( catch(G, E, ( ccl_rc_takes(E) -> ( nb_getval('$ccl_rc_again', left) -> true ; ccl_soft(E) ), nb_setval('$ccl_rc_threw', yes), fail ; throw(E) )) -> nb_setval('$ccl_rc_again', no) ; ir_rc_scope_to(D), ccl_rc_tmpl_back, fail ).
+%% ... AN ITEM THAT A REFUSAL LEFT INSIDE A TEMPLATE closes the template's head (1.6.214): the names and the depth stood for the rest of the file, and the next template's own `T' was
+%% `declaration of 'T' shadows template parameter'
+ccl_rc_tmpl_back :- nb_setval('$ccl_tmpl_depth', 0), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_tplines', []).
 ccl_rc_takes(error(refusal(_, here(_, _)), _)).
 ccl_rc_takes(error(refusal2(_, _, here(_, _)), _)).
 %% ... C++'s item that holds items, whose own fault ends the read as before: clang's parser goes on inside it

@@ -16529,6 +16529,21 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   an enumeration of a written type has its words (`dr_syn_enum_body/2`: the item was `could not read this item`). With no written
   type, the value after the largest integer and a negative one beside one past it are clang's `-Wenum-too-large`, on by default.
   Fixtures `enumfix1.cpp` to `enumfix5.c` in `test/c/group196/D`. (1.6.214)
+- AN ARRAY OF 2^61 BYTES OR MORE IS REFUSED IN C++ TOO ([dcl.array]; 1.6.214; `ccl_array_large/2`), and the read goes on
+  with its declaration, as clang's does, so the later words of the unit are said: `array is too large
+  (4'611'686'018'427'387'904 elements)`; the rows' bytes count, `int d[3][1ul << 58]` and a typedef's
+  (`ccl_array_wide/1`). An array of 2^60 bytes and more below it is taken: its LLVM type and its size are written past
+  the reader's own integers; each stopped the build with `type_error(text,big(...`. Fixtures `arrlarge1.cpp` to
+  `arrlarge3.c`. (1.6.214)
+- AN ITEM THAT A REFUSAL ENDS INSIDE A TEMPLATE closes the template's head (1.6.214; `ccl_rc_tmpl_back/0`): the
+  parameters' names and the depth stood for the rest of the file, and the next template's `T` was `declaration of 'T'
+  shadows template parameter`. Fixture `tmplback1.cpp`. (1.6.214)
+- A BIT-FIELD'S WIDTH NAMES NO MEMBER (1.6.214; `ccl_cls_scan`): `int a : fn();` made `fn` a member of the class, so the
+  width, which is no constant, was taken with no word. Fixture `bfcall1.cpp`. (1.6.214)
+- C++'S PARAMETER OF NO TYPE BEFORE A STAR, `int f(int a, *p)` ([dcl.ambig.res]/1; 1.6.214; `ccl_param_told/1`): `a type
+  specifier is required for all declarations` where the parameter before it is one for certain; after `T()` alone the
+  words are an object's initializer, `T x(T(), *p);`. It was `could not read this item`. Fixtures `paramstar1.cpp` and
+  `paramstar2.cpp`. (1.6.214)
 - A MEMBER OPERATOR'S OPERANDS ARE ITS OBJECT AND ITS PARAMETERS ([over.oper.general]/1; 1.6.214; `cpp_class_fault_`):
   the object is counted once, so an explicit object parameter, C++23's `bool operator==(this const B &a, const B &b)`,
   is a binary operator; it was `overloaded 'operator==' must be a binary operator (has 3 parameters)`. Fixtures

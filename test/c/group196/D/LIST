@@ -793,3 +793,10 @@ bodydecl|w|bodydecl1.c|
 regparam|w|regparam1.c|
 thisop|r|thisop1.cpp|-std=c++23
 thisop|w|thisop2.cpp|-std=c++23
+arrlarge|w|arrlarge1.cpp|
+arrlarge|w|arrlarge2.c|
+arrlarge|r|arrlarge3.c|
+tmplback|w|tmplback1.cpp|
+bfcall|w|bfcall1.cpp|
+paramstar|w|paramstar1.cpp|
+paramstar|r|paramstar2.cpp|
