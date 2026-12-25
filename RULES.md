@@ -4209,7 +4209,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   #include <vector> }` was `syntax error` so. A namespace's braces are an item's: a file included there is its text in
   place, its names the namespace's, as clang++ has it -- `namespace ns { #include "h.h" }` over h.h's `std::size_t` was
   `not lowered yet: typedef(scoped([std],size_t))`, over 0.309 too, where the `#include` was passed on. A file that a
-  `#pragma once` has run is not put in place again. Each file put in place is the run's (`'$pp_spliced'`), and the read
+  `#pragma once` has run is not put in place again, and one that its guard keeps out gives nothing (1.6.218: `struct s { #include
+  "g.h" int a; };` after `#include "g.h"` was `instantiation_error`, since 1.6.196, `incin1.c`, `incin2.cpp`). Each file put in place is the run's (`'$pp_spliced'`), and the read
   names it among its unit's deps (`'$spliced_files'/1`, the Includes topic). Until 0.310 the `#include` was passed on to
   the reader, which took it for an item: among enumerators, members and a block's items it dropped it with no word --
   `typedef enum { #define CSS_PROP(id, n, i) CSS_##id, #include "props.def" CSS_NPROPS } css_prop_id;` made `CSS_NPROPS`

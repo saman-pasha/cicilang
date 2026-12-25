@@ -665,7 +665,6 @@ cpp_deduce_type_(A, AT) :- \+ cpp_fn_template_ref(A, _), ccl_global('$cpp_temps'
     ;   nb_setval('$cpp_temps', Ts), fail ).
 %% a string literal's own type, the array of its code units and the NUL: `const char[N]', `const wchar_t[N]' ...
 cpp_string_literal(str(Cs), arr(int(N), base([const], [char]))) :- !, length(Cs, K), N is K + 1.
-cpp_string_literal(id(F), arr(int(N), base([const], [char]))) :- !, ccl_own_name_codes(F, Cs), length(Cs, K), N is K + 1.   % the function's own name (1.6.218; [dcl.fct.def.general]/8), before its literal is made: `auto &y = __func__' was a reference to a pointer
 cpp_string_literal(u8str(Cs), arr(int(N), base([const], [char8_t]))) :- !, length(Cs, K), N is K + 1.   % C++20's u8"..." (0.196)
 cpp_string_literal(wstr(Cs), arr(int(N), base([const], [wchar_t]))) :- !, ccl_utf8_count(Cs, K), N is K + 1.
 cpp_string_literal(u32str(Cs), arr(int(N), base([const], [char32_t]))) :- !, ccl_utf8_count(Cs, K), N is K + 1.

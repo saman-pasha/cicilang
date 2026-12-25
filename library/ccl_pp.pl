@@ -2568,7 +2568,7 @@ pp_splice_include(Path, L, Out0, Out) :-
     (   pp_once_in(Path) -> Out0 = Out
     ;   nb_setval('$pp_mt_line', L), pp_current_file(From), ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), nb_setval('$pp_own_chain', [From-L|Ch0]), pp_line_file(Path),
         pp_include_file(Path, Out0, Out), nb_setval('$pp_own_chain', Ch0),
-        ( Out0 = [pp_out(K)|_] -> pp_code_key(K, Path), pp_splice_at(From, L, Path) ; true ),
+        ( nonvar(Out0), Out0 = [pp_out(K)|_] -> pp_code_key(K, Path), pp_splice_at(From, L, Path) ; true ),   % none of a header that its guard keeps out (1.6.218): its #include inside a struct or a body bound the output's open end, `instantiation_error'
         pp_spliced_note(Path) ).
 %% ... AND A FILE THAT AN #embed READS (1.6.193; C23 6.10.4): its bytes are the read's, and a change of it alone was served the old
 %% ones. And WHAT THE RUN LOOKED FOR, find(Spec, From, Path or none), by `__has_include', `__has_embed' and #embed in the program's own

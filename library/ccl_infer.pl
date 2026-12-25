@@ -1545,9 +1545,8 @@ ccl_literal_count(id(N), C, 1) :- ccl_own_name_codes(N, S), length(S, L), C is L
 %% pointer. The function's own name is such an array of const (6.4.2.2): `sizeof __func__' was 8, a pointer's, with no word
 ccl_literal_type(E, arr(int(N), ET)) :- ccl_literal_count(E, N, _), once(ccl_type_of(E, PT)), ( PT = ptr(_, ET) -> true ; PT = arr(_, ET) ).
 %% the text of the own name N of the function that is read or lowered now: C's frame of the body holds what the definition wrote
-%% (ccl_own_name_enter/4), the lowering its own ('$ir_fsig'); C++'s is the desugaring's (cpp_fsig_literal/2)
-ccl_own_name_codes(N, S) :- ccl_lang(cpp), !, atom(N), ccl_func_name(N), catch(cpp_fsig_literal(N, str(S)), _, fail), S \== [].
-ccl_own_name_codes(N, S) :- atom(N), ccl_func_name(N), ( ccl_fr_find('$ccl_scope', '$fnn'(fn), Sig) -> true ; nb_current('$ir_fn', F0), F0 \== file, nb_current('$ir_fsig', Sig) ),
+%% (ccl_own_name_enter/4), the lowering its own ('$ir_fsig'); C++'s name is a literal once the desugaring has walked it (cpp_fsig_literal/2)
+ccl_own_name_codes(N, S) :- ccl_lang(c), atom(N), ccl_func_name(N), ( ccl_fr_find('$ccl_scope', '$fnn'(fn), Sig) -> true ; nb_current('$ir_fn', F0), F0 \== file, nb_current('$ir_fsig', Sig) ),
     ( N == '__PRETTY_FUNCTION__', catch(ir_c_pretty(Sig, T0), _, fail) -> T = T0 ; Sig = c(_, F1, _, _), atom(F1), ccl_ovl_written(F1, F2), ccl_name_shown(F2, T) ), !, ccl_atom_bytes(T, S).
 ccl_coro_builtin_type('__builtin_coro_frame', ptr([], base([], [void]))).
 ccl_coro_builtin_type('__builtin_coro_noop', ptr([], base([], [void]))).
