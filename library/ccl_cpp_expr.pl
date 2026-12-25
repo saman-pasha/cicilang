@@ -1925,7 +1925,7 @@ cpp_alias_record(K, K1) :- atom(K), catch(cpp_alias_end(K, 8, base([], [typedef(
 cpp_enum_deref(A, E) :- nb_getval('$cpp_in_lib', no), catch(cpp_enum_operand_any([A]), _, fail), cpp_operator('*', A, [], none, E), E \== none, !.
 cpp_deref_operand(A) :-
     (   catch(( ccl_type_of(A, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T), ccl_is_arith(T) ), _, fail)
-    ->  ( \+ nb_current('$cpp_in_lib', yes), catch(ir_val_text(A, T, TT), _, fail) -> cpp_refuse_stmt(pointer_operand(indirection, TT)) ; cpp_refuse(0, deref_of_arithmetic(T)) )   % in the program's own code, clang++'s words (1.6.22)
+    ->  ( \+ nb_current('$cpp_in_lib', yes), catch(ir_ind_text(A, T, TT), _, fail) -> cpp_refuse_stmt(pointer_operand(indirection, TT)) ; cpp_refuse(0, deref_of_arithmetic(T)) )   % in the program's own code, clang++'s words (1.6.22)
     ;   true ).
 %% `new T[n]' OF A CLASS THAT CONSTRUCTS OR DESTROYS (0.108; refused by name since 0.86): the Itanium C++ ABI's ARRAY
 %% COOKIE -- where the class has a destructor, or the array deallocation function delete[] takes is a sized one, the count

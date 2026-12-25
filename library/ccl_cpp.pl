@@ -1496,8 +1496,8 @@ cpp_auto_spelled(base(Q, [auto]), S) :- !, ( memberchk(const, Q) -> S = 'const a
 cpp_auto_spelled(ptr(_, base(_, [auto])), 'auto *') :- !.
 cpp_auto_spelled(ref(_, base(Q, [auto])), S) :- !, ( memberchk(const, Q) -> S = 'const auto &' ; S = 'auto &' ).
 cpp_auto_spelled(rref(_, base(_, [auto])), 'auto &&').
-cpp_init_names(id(N), N) :- !.
-cpp_init_names(I, N) :- compound(I), \+ I = lambda(_, _, _, _), I =.. [_|As], member(A, As), ( is_list(A) -> member(X, A), cpp_init_names(X, N) ; cpp_init_names(A, N) ), !.
+cpp_init_names(id(N), N) :- !.   % (a statement expression that declares the name itself names its own, 1.6.219: `auto s = ({ int s = 1; s; });' was refused)
+cpp_init_names(I, N) :- compound(I), \+ I = lambda(_, _, _, _), \+ ( I = stmt_expr(B), ck_sub_term(V, B), compound(V), V = var(N0, _, _), N0 == N ), I =.. [_|As], member(A, As), ( is_list(A) -> member(X, A), cpp_init_names(X, N) ; cpp_init_names(A, N) ), !.
 cpp_il_conflict(Items, SA, SB) :- findall(T-K, ( member(item(_, E), Items), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, cpp_il_elem(T0, T), catch(ccl_type_canon(T, K), _, fail) ), [TA-KA|Ts]),
     member(TB-KB, Ts), KB \== KA, catch(ir_type_aka(TA, SA), _, fail), catch(ir_type_aka(TB, SB), _, fail), !.
 %% ... a range-for's list's faults ([stmt.ranged]/1: `auto &&__range = {...};'), in clang++'s order

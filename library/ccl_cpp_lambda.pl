@@ -386,10 +386,12 @@ cpp_uncap_vars(declaration(L, S, T, [V|Vs]), _, Lm, Ns0, U) :- ( V = var(N, _, _
 cpp_uneval_form(F) :- memberchk(F, [sizeof, sizeof_type, sizeof_pack, alignof, alignof_type, alignof_expr, decltype, decltype_expr, typeof, typeid, noexcept, noexcept_expr, requires]).
 cpp_uncap_say([], _).
 cpp_uncap_say([u(N, L, LL0-Caps)|Us], Vs) :- ( memberchk(at(LL, _), Caps) -> true ; LL = LL0 ), findall(x, ( member(V, Vs), V == N-L-LL ), Xs), length(Xs, J),   % the uses of one line, each its own
-    (   member(cap(K, V), Caps), memberchk(K, [val, ref]), atom(V) -> Ds = []
-    ;   findall(n(LL, ['default capture by ', K]), ( member(K, [value, reference]), \+ ( K == value, memberchk(cap(this), Caps), \+ ccl_std_at_least(20) ) ), Ds) ),
+    cpp_default_cap_notes(Caps, none, LL, Ds),
     Ns = [n(local(N, LL), ['''', N, ''' declared here']), n(LL, ['lambda expression begins here']), n(LL, ['capture ''', N, ''' by value']), n(LL, ['capture ''', N, ''' by reference'])|Ds],
     ( cpp_rc_on -> ir_rc_pend(error(not_lowered(with_notes(uncaptured(N, J), Ns)), where(file, line(L))), file) ; cpp_refuse(L, with_notes(uncaptured(N, J), Ns)) ), cpp_uncap_say(Us, [N-L-LL|Vs]).
+%% ... the notes of a capture-default, none where the list captures a variable by its name (clang's buildLambdaCaptureFixit); in the file F, or by the line alone
+cpp_default_cap_notes(Caps, _, _, []) :- member(cap(K, V), Caps), memberchk(K, [val, ref]), atom(V), !.
+cpp_default_cap_notes(Caps, F, LL, Ds) :- findall(D, ( member(K, [value, reference]), \+ ( K == value, memberchk(cap(this), Caps), \+ ccl_std_at_least(20) ), W = ['default capture by ', K], ( F == none -> D = n(LL, W) ; D = n(F, LL, W) ) ), Ds).
 %% A BLOCK'S DECLARATION OF A FUNCTION OR OF AN EXTERN OBJECT, AND A REFERENCE THAT IT BINDS TO STATIC STORAGE, are reached by a lambda and by a local class with no capture
 %% (1.6.214; [expr.prim.lambda.capture]/7, [basic.def.odr]/5, [class.local]/1): `int h(int); auto b = [] { return h(2); };' of a function that another unit defines and `int &r = g;
 %% [] { return r; }' were `use of undeclared identifier'. The body begins with the declaration again, as with a static's
