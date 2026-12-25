@@ -896,3 +896,11 @@ forbind|w|forbind2.cpp|
 forbind|r|forbind3.cpp|-std=c++23
 bindtemp|r|bindtemp1.cpp|
 listret|r|listret1.cpp|
+aggself|r|aggself1.cpp|
+vptrdom|r|vptrdom1.cpp|
+classcopyf|f|classcopyf1.cpp|
+desginit|r|desginit1.cpp|-std=c++20 -Wno-c99-designator
+listcast|r|listcast1.cpp|
+constobj|r|constobj1.cpp|-std=c++20
+ptragg|r|ptragg1.cpp|
+ovarr|r|ovarr1.cpp|

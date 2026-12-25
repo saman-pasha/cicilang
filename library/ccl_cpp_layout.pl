@@ -1323,7 +1323,7 @@ cpp_class_of_type_of(move(X), C) :- !, cpp_class_of_type_of(X, C).
 cpp_class_of_type_of(X, C) :- ccl_type_of(X, T), T \== unknown, \+ cpp_raw_type(T), ccl_unref(T, T1), cpp_class_of_type(T1, C).   % the class an EXPRESSION has: through a reference, since `declval<C &>()' names C's members (the TYPE-level test keeps its reference, where the value category depends on it)
 cpp_pointee_class_of(X, C) :- ccl_type_of(X, T), T \== unknown, cpp_pointee_class(T, C).
 %% the members: data (own and inherited, with the hops through '$base'), the statics, methods, constructors, the destructor
-cpp_data_member(C, N, Hops) :- atom(N), cpp_dominating(C, N, D), !, cpp_base_hops(C, D, Hops0), cpp_data_member(D, N, Hops1), append(Hops0, Hops1, Hops).   % (1.6.214)
+cpp_data_member(C, N, Hops) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_dominating(C, N, D), !, cpp_base_hops(C, D, Hops0), cpp_data_member(D, N, Hops1), append(Hops0, Hops1, Hops).   % (1.6.214; never the compiler's own `$vptr': `struct D : V, B' over `struct B : virtual V' stored its table's address in B's place)
 cpp_data_member(C, N, []) :- cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data), !.
 cpp_data_member(C, N, Hops) :- cpp_class_l(C, cls(_, Data, _, _, _)), cpp_anon_path(Data, N, Hops), !.   % in an anonymous union, or an anonymous struct inside one (0.112), through each hidden member
 cpp_data_member(C, N, Hops) :- '$cpp_data_using'(C, N, A), \+ ( cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data) ), cpp_base_hops(C, A, H0), cpp_data_member(A, N, H1), append(H0, H1, Hops0), !, Hops = Hops0.   % `using A::x;' (1.6.214)

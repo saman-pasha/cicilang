@@ -350,10 +350,10 @@ cpp_must_capture(Ctx, N, CT) :- cpp_capturable(Ctx, N, CT), CT \== unknown, \+ c
 %% the object for certain, and any other name wherever it stands
 cpp_uncap_use(T, _, _, _, _, _) :- \+ compound(T), !, fail.
 cpp_uncap_use(id(N), C, L, Lm, Ns, u(N, L, Lm)) :- !, atom(N), memberchk(N, Ns), ( cpp_local_constant(N) -> cpp_read_kind(C, N, odr) ; true ).
-cpp_uncap_use(lambda(Cs, _, _, B), _, L, Lm, Ns0, U) :- !, findall(N, ( member(cap(K, N), Cs), memberchk(K, [val, ref]) ), Es), findall(N, member(cap(_, N, _), Cs), Is), ( memberchk(cap(default, _), Cs) -> Lm1 = Lm ; Lm1 = L-Cs ),
+cpp_uncap_use(lambda(Cs, _, _, B), _, L, Lm, Ns0, U) :- !, findall(N, ( member(cap(K, N), Cs), memberchk(K, [val, ref]) ), Es), ( memberchk(cap(default, _), Cs) -> Lm1 = Lm ; Lm1 = L-Cs ),
     (   member(N, Es), memberchk(N, Ns0), U = u(N, L, Lm)
     ;   member(cap(K, _, E), Cs), cpp_init_cap_kind(K, C1), cpp_uncap_use(E, C1, L, Lm, Ns0, U)
-    ;   findall(N, ( member(N, Ns0), \+ memberchk(N, Es), \+ memberchk(N, Is) ), Ns), cpp_uncap_use(B, unk, L, Lm1, Ns, U) ).
+    ;   findall(N, ( member(N, Ns0), \+ memberchk(N, Es) ), Ns), cpp_uncap_use(B, unk, L, Lm1, Ns, U) ).
 cpp_uncap_use(block(Is), _, L, Lm, Ns, U) :- is_list(Is), !, cpp_uncap_block(Is, L, Lm, Ns, U).   % a name that an earlier statement of the block declares is that one (1.6.218)
 cpp_uncap_use(T, C, L0, Lm, Ns, U) :- functor(T, F, _), F \== class, \+ cpp_uneval_form(F),
     ( arg(1, T, A), integer(A), A > 0, F \== int -> L = A ; L = L0 ), cpp_read_place(T, C, X, C1), cpp_uncap_use(X, C1, L, Lm, Ns, U).

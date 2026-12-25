@@ -5773,7 +5773,6 @@ dr_ub_words(shl_discards, ['signed left shift discards bits']).
 dr_ub_num(big(A), A) :- !.
 dr_ub_num(V, V).
 dr_note_line(F0, C, Ws) :- nb_current('$dr_dry', collect), !, ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), nb_getval('$dr_collected', Cs), nb_setval('$dr_collected', [note(F, L, Ws)|Cs]).   % (1.6.196, dr_collect/3)
-dr_note_line(F, L, Ws) :- member(W, Ws), atom(W), char_code(K, 1), sub_atom(W, _, _, _, K), !, atomic_list_concat(Ws, M0), dr_aka_close(M0, M), dr_note_line(F, L, [M]).   % a typedef's (aka ...) closed (1.6.196), as an error's
 dr_note_line(F, _, Ws) :- F == none, !, write('note: '), forall(member(W, Ws), write(W)), nl.   % a note of no place, clang's under #pragma pack's push left (1.6.159)
 dr_note_line(F, L, Ws) :- dr_place(F, L), write(': note: '), ( catch(( atomic_list_concat(Ws, M0), dr_aka_close(M0, M) ), _, fail) -> write(M) ; forall(member(W, Ws), write(W)) ), nl,   % one of clang's notes under a warning (1.6.107)
     ( Ws = ['to match this ''('''], catch(dr_text_mnotes(F, L, 'to match this ''(''', Ns), _, fail) -> dr_mnote_one(Ns) ; true ).   % ... and the macro that writes the parenthesis (1.6.214)
@@ -8050,7 +8049,7 @@ dr_error(F, L, Ps00) :- ( nb_current('$dr_err_hint', HT), HT \== none -> nb_setv
 %% `decltype(lam) g = lam; int x = g;' `from 'decltype(lam)' (aka '(lambda at f.cpp:1:25)')', and an enumeration's `S::Dir x;' in S's own body
 %% `'S::Dir''. The desugared type has lost the words, so they are found in the file's text: the objects that the site names, by the statement of the
 %% error's line, and the last declaration of each name before it. What the text does not show plainly keeps the words as they were
-dr_wr_words(F, L, Ps0, Ps) :- atom(F), integer(L), dr_wr_form(Ps0, K, T, S, T1, S1, Ps), ( K == pass ; K == init ), dr_tok_file(F, Ts), \+ dr_wr_site(Ts, L, init, _, _, _), !, ( dr_wr_pass(Ts, L, S, S1) -> true ; S1 = S ), ( catch(dr_wr_parm(Ts, T, T1), _, fail) -> true ; T1 = T ), \+ ( S1 == S, T1 == T ).   % an argument, where the line initializes nothing
+dr_wr_words(F, L, Ps0, Ps) :- atom(F), integer(L), dr_wr_form(Ps0, K, T, S, T1, S1, Ps), ( K == pass ; K == init ), dr_tok_file(F, Ts), \+ dr_wr_site(Ts, L, init, _, _, _), !, ( dr_wr_pass(Ts, L, S, S1) -> true ; S1 = S ), T1 = T, S1 \== S.   % an argument, where the line initializes nothing
 dr_wr_words(F, L, Ps0, Ps) :- atom(F), integer(L), dr_wr_form(Ps0, K, T, S, T1, S1, Ps), !, dr_tok_file(F, Ts),
     findall(Rk-r(T1, S1), ( dr_wr_site(Ts, L, K, X, Y, Amp), dr_wr_rank(Ts, L, X, T, Rk1), dr_wr_source_rank(Ts, L, Y, Amp, S, Rk2), findall(z, member(sure, [Rk1, Rk2]), Zs), length(Zs, Rk), dr_wr_of(Ts, L, X, no, T, T1), dr_wr_of(Ts, L, Y, Amp, S, S1), dr_wr_keep(Rk1, X, T1), dr_wr_keep(Rk2, Y, S1) ), Rs0),
     ( memberchk(2-_, Rs0) -> findall(R, member(2-R, Rs0), Rs1) ; findall(R, member(_-R, Rs0), Rs1) ), sort(Rs1, [r(T1, S1)]), \+ ( T1 == T, S1 == S ).   % a site whose two declarations the words name, else the line's one site
@@ -8142,9 +8141,7 @@ dr_wr_note(n(P, [W, ' not viable: ', T]), Ts, L, n(P, [W, ' not viable: ', T1]))
 %% an argument's type: the arguments of the line whose declarations the words name, else its one argument, declared by a decltype or a typeof
 dr_wr_pass(Ts, L, S, S1) :- findall(Rk-S2, ( dr_wr_site(Ts, L, pass, none, Y, Amp), dr_wr_source_rank(Ts, L, Y, Amp, S, Rk), dr_wr_of(Ts, L, Y, Amp, S, S2) ), Ss),
     ( memberchk(sure-_, Ss) -> findall(S2, member(sure-S2, Ss), Ss1), sort(Ss1, [S1]) ; Ss = [open-S1], dr_wr_site(Ts, L, pass, none, Y, no), dr_wr_last(Ts, L, Y, R), once(dr_wr_rev(R, _, w(spelled(_, none), _))) ), !.
-%% ... and its parameter's, by the function that the error's note names
-dr_wr_parm(Ts, D, D1) :- nb_current('$dr_wr_place', P), ( P = fn(N, L) -> true ; P = in(_, L), N = _ ), append(_, [tok(id, N, L), tok(p, '(', _)|R], Ts), dr_param_segs(R, 0, [], [], Segs),
-    findall(X, ( member(Seg, Segs), dr_wr_param_fit(Seg, D, X) ), Xs), sort(Xs, [D1]), !.
+%% ... and a note's parameter's, by the function that the note names
 dr_wr_param(P, Ts, Z, D, D1) :- ( P = fn(N, L) -> true ; P = in(_, L) ), nth0(I, ['1st', '2nd', '3rd', '4th', '5th', '6th'], O), atom_concat(O, ' argument', Oa), sub_atom(Z, 0, _, _, Oa), !,
     findall(X, ( append(_, [tok(id, N, L), tok(p, '(', _)|R], Ts), dr_param_segs(R, 0, [], [], Segs), nth0(I, Segs, Seg), dr_wr_param_fit(Seg, D, X) ), Xs), sort(Xs, [D1]).
 dr_wr_param_fit(Seg0, D, D1) :- ( append(Seg, [tok(p, '=', _)|_], Seg0) -> true ; Seg = Seg0 ), ( append(Bf, [tok(id, _, _)], Seg), dr_param_typed(Bf) -> true ; Bf = Seg ), reverse(Bf, Rv), once(dr_wr_rev(Rv, Dc, W)), dr_wr_fit(W, Dc, no, D, D1).

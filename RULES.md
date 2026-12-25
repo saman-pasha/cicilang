@@ -3151,7 +3151,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   class's record was of the run before. The instances that an error's term names are kept, and put back when the runs
   end. Fixture `globcopy2.cpp`. (1.6.196)
 - AN ARGUMENT'S TYPE AND ITS PARAMETER'S ARE SPELLED AS THEIR DECLARATIONS WROTE THEM TOO (1.6.196; `dr_wr_pass/4`,
-  `dr_wr_parm/3`, `dr_wr_notes/4`): `h(p)` over `struct Fo p` is `no viable conversion from 'struct Fo' to 'int *'`,
+  `dr_wr_notes/4`): `h(p)` over `struct Fo p` is `no viable conversion from 'struct Fo' to 'int *'`,
   and a candidate's note `no known conversion from 'struct Fo' to 'struct Fo *' for 1st argument`, the argument by the
   line's calls and the parameter by the function's tokens at the note's place; a local `auto q = p.n;` is what it was
   made of. A closure is named by its place in a note, never by its key, a typedef's `(aka ...)` is closed in every
@@ -11762,6 +11762,25 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   member's and a nested one's, and an aggregate's last items were dropped. `aggexcess1.cpp`. (1.6.214)
 - A REFERENCE AT NAMESPACE SCOPE BOUND BY EMPTY BRACES NAMES A ZERO ([dcl.init.list]/3.11; `cpp_static_ref/5`): `const
   int &r{};` was a null reference, and its first read stopped the program. `refzero1.cpp`. (1.6.214)
+- A DESIGNATED LIST STANDS WHEREVER A BRACED LIST OF AN AGGREGATE DOES ([dcl.init.list]/3.1; `ccl_new_expr//1`,
+  `ccl_dsg_known/2`, `cpp_new_items_/7`, `cpp_agg_in_place/6`, `cpp_raw_items_/3`): `new T{.a = 3}` was a syntax error,
+  `new T[2]{{.b = 4}, {5}}` stored the 4 in the first member and `new int[2][2]{{1, 2}, {[1] = 4}}` the 4 in the first
+  element, each with no word; `D x{{.a = 5}};` over `struct D : T { int q = 3; };` judged the base's list as q's,
+  `initialization of non-aggregate type 'int'`; `A{{.m = 1}}`, the list its first member's, was the class's own, `field
+  designator 'm' does not refer to any field`; and `H() : a{.k = K(5)} {}` and `B a = {.k = K(5)};` moved a temporary
+  into the member that the prvalue is. `desginit1.cpp`. (1.6.214)
+- `T({...})` IS THE OBJECT THAT THE LIST MAKES, ITS TEMPORARIES WALKED ONCE ([expr.type.conv]/1, [dcl.init.list]/3;
+  `cpp_call/4`'s clauses over `[init(Is)]`): `Y({Z{}})` walked the item's temporary again, `no matching constructor for
+  initialization of 'Z'`, a valid program refused; `A0({})` over `struct A0 { char m = 66; };` had 0 in m, with no word;
+  and `C({})` over a class whose default constructor alone takes it was refused. A conditional of `A{'a'}` and `A{}` for
+  a local was `right operand to ? is void` (`cpp_made_arm/2`). `listcast1.cpp`. (1.6.214)
+- ONE ITEM OF THE AGGREGATE ITSELF IS COPIED, WHATEVER ITS MEMBERS NEED ([dcl.init.list]/3.2;
+  `cpp_default_ctor_fault/3`'s first clause): `f(E{e})`, `new E{e}`, `E x = E{e};` and `return {e};` over `struct E {
+  int a; S s; ~E(); };`, whose S has no default constructor, were `no matching constructor for initialization of 'S'`,
+  valid programs refused. `aggself1.cpp`. (1.6.214)
+- A LOCAL MADE OF A TEMPORARY OF ITS CLASS IS THE TEMPORARY FOR THE SAFE PART TOO where a member's construction stands
+  in a block or with its cleanups (`cpp_made_flat/2`, `cpp_elided_block/3`): `A1 x{A1{{3}}};` and `B1 &&r = B1{nullptr,
+  6, {66, {1, 2}, g1}};` over classes with a pointer were `no owner behind: 'x'`. `ptragg1.cpp`. (1.6.214)
 
 ### Conversions through constructors and conversion operators
 
@@ -13100,14 +13119,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   2)` and `: B(3)` are clang++'s `no matching constructor for initialization of 'P'`, which built. Fixtures
   `agginit1.cpp` to `agginit5.cpp`. (1.6.196)
 - BRACES AROUND ONE VALUE OF THE AGGREGATE ITSELF ARE THE VALUE (1.6.196; [dcl.init.list]/3.2, CWG 1467;
-  `cpp_own_brace_vars/3`, `cpp_temp_copy/2`, `ir_own_brace/2`): `P q{p};`, `P q = {mk()};`, `P{p}`, `new P{p}`, `{{p},
+  `cpp_own_brace_vars/3`, `cpp_temp_copy/2`): `P q{p};`, `P q = {mk()};`, `P{p}`, `new P{p}`, `{{p},
   q}` in an array and `: b{x}` over an aggregate class and a plain struct were the first member's item, `assigning to
   'int' from incompatible type 'P'`, for a local, a global, a static, a constexpr object and a member. A declaration
   goes on as `P q = p;`; the lowering reads a nested list of one record's value so in C++ alone. `N q({S{9}, 1});` is
   the object of the list (`cpp_paren_list_agg/1`). Fixtures `ownbrace1.cpp`, `ownbrace2.cpp`, `ownbrace3.cpp`,
   `parenlist1.cpp`. (1.6.196)
 - A TEMPORARY OF AN AGGREGATE WITH A DESTRUCTOR IS DESTROYED, AND NONE THAT NOTHING MADE IS (1.6.196;
-  [class.temporary]/4; `cpp_temporary/4`, `cpp_temps_were/1`, `cpp_agg_dmis/4`): `f(D{1})`, `D{8};`, `D{}` and
+  [class.temporary]/4; `cpp_temporary/4`, `cpp_agg_dmis/4`): `f(D{1})`, `D{8};`, `D{}` and
   `mk(5).v + D{6}.v` over `struct D { int v; ~D(); };` were literals whose destructor never ran. A walk that asks an
   expression's type alone leaves the statement's temporaries as they were, and a default member initializer is walked
   where its member takes no item: `N q{S(1), S(2)};` over `struct N { S a; S b = S(7); };` destroyed at the
@@ -13122,7 +13141,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   b(x)` were `must be initialized by a constant expression`. Fixtures `inhctor1.cpp`, `inhctor2.cpp`, `copycx1.cpp`.
   (1.6.196)
 - A NESTED AGGREGATE'S DEFAULT MEMBER INITIALIZERS ARE ITS MEMBERS' (1.6.196; [dcl.init.aggr]/5,
-  [class.mem.general]/12; `cpp_agg_dmis/4`, `cpp_agg_named/3`, `cpp_array_unnamed/7`, `cpp_has_dmi/1`): over `struct A
+  [class.mem.general]/12; `cpp_agg_dmis/4`, `cpp_agg_named/3`, `cpp_has_dmi/1`): over `struct A
   { int a = 1; int b = a + 1; };`, `B b{{4}, 8};`, `D d{{1, 2}};` and `new A[2]{{5}}` were `use of undeclared
   identifier 'a'`, or 0 in b with no word. A nested list's default is desugared in the member's class with the member
   as its `this`; a constant initializer takes the value of a member before it, `A g{7};`, and the object is made
@@ -15557,6 +15576,12 @@ is in `test/cpp/run/`.
   (`cpp_il_elem_fits/2`): `std::vector<std::string>({"x", "y", "zz"})` has the list conversion though each literal
   becomes a string. Scored 0 for that, the list constructor was no candidate and the arity alone chose `explicit
   vector(const allocator_type &)`, handing the allocator three strings. `tempinitlist.cpp`. (0.117)
+- A REFERENCE TO AN ARRAY RANKS AS ANY OTHER REFERENCE ([over.ics.rank]/3.2.6, [dcl.init.ref]/5; `cpp_ref_array_arg/3`'s
+  `quals`, `cpp_const_ref_to/2`): one of more qualifiers than the array's comes after one of its own, so that `w(const
+  int (&)[2])` declared before `w(int (&)[2])` is not called of an `int[2]`; an array xvalue binds no non-const
+  reference and no reference that drops its const, and a cast to a typedef's reference is read as what it names.
+  `ovarr1.cpp`. (1.6.214)
+
 ### The arity-only last resort
 
 - `cpp_args_no_clash/2` admits a candidate by arity alone, after every fit and template. It refuses an argument where:
@@ -18763,6 +18788,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   are kept by their file across the build's passes (`'$cpp_cxfn_named'`, `cpp_cxfn_name/1`), and the check leaves them.
   A build of such a function that no refused constant calls has the safe part's word. `cxalloc5.cpp`, `cxalloc6.cpp`.
   (1.6.214)
+- A CONSTANT OBJECT WHOSE MEMBER'S CLASS HAS A DESTRUCTOR IS MADE BY THE MEMBER'S CONSTRUCTOR (`cpp_const_obj/3`):
+  `const B g{{3}};` over `struct K { int v; K(int x); ~K(); }; struct B { K k; };` took the 3 for K's data, the
+  constructor never run, and `constexpr H h{{5}, 6};` over a constexpr constructor that doubles had 5 for 10, each with
+  no word. A local constexpr aggregate whose members construct is a value to the evaluator (`cpp_note_const_object/4`,
+  `cpp_const_object/3`): `constexpr H l{{7}, 8}; static_assert(l.d.v == 14);` was `not an integral constant expression`.
+  `constobj1.cpp`. (1.6.214)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,
@@ -19732,6 +19763,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   the size, every unique base's offset, its members read and written, its virtual call. The committed 0.234 laid 349 and
   1,232 of them as clang does; 0.235 lays 381 and 1,423 of the 1,435 (1,804 of the 1,818, from 1,581), refuses 10 by
   name and differs in four (the Not done list).
+- NO NAME OF THE COMPILER'S OWN IS FOUND BY DOMINANCE (`cpp_data_member/3`, `cpp_dominating/3`): over `struct B :
+  virtual V` and `struct D : V, B`, D's `$vptr` is its first base's, where the rule that a derived class's name hides
+  its virtual base's (1.6.214) gave B's: `incompatible pointer types assigning to 'struct B.vt *' from 'struct V.vt *'`,
+  a valid program refused in this version alone. `vptrdom1.cpp`. (1.6.214)
 
 ### Pointers to members
 
@@ -31048,7 +31083,7 @@ in the first topic (The ccllib gate).
   record's named type passed over, so `p = un;` and `int x = un;` were LLVM's parser's `invalid cast opcode`, `un + 1`
   `type(unknown)`, and in C++ `f(un)` and `un = 3` built, the bits taken. The words are clang's of each site, and
   C++'s assignment to a plain struct or union has the notes of its implicit operators (`ir_assign_notes/3`). C++'s
-  words name a union `'Un'` and a pointer to a struct `'St *'` (`ir_records_bare/2`). Fixtures `unionval1.c`,
+  words name a union `'Un'` and a pointer to a struct `'St *'`. Fixtures `unionval1.c`,
   `unionval2.cpp`. (1.6.196)
 - A REFERENCE'S ADDRESS IN A STATIC INITIALIZER IS ITS OBJECT'S (1.6.196; [expr.unary.op]/3, [basic.start.static]/2;
   `ir_gconst/3`, `ir_glval/4`, `cpp_rt_open_ref/1`): `int &rn = n; int *p = &rn;` held the address of the pointer that
