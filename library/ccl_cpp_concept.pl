@@ -34,6 +34,37 @@ cpp_concept_holds(C, Args) :-
         ( cpp_with_req_ctx(none, cpp_isolated(cpp_satisfied(E1))) -> R = yes ; cpp_trace(concept_unsatisfied(C, Args1)), R = no ),   % a concept's body is at namespace scope, never the asking class's -- nor the asking function's (0.182, above)
         ( ground(Args1) -> assertz('$cpp_ccm'(C, Args1, R)) ; true ),
         R == yes ).   % the concept that failed is named under the trace (0.109)
+%% OF TWO TEMPLATES OF ONE SIGNATURE THE MORE CONSTRAINED IS THE BETTER ([temp.constr.order], [temp.func.order]/6.4; 1.6.214): `int pick(auto)', `int pick(Integral auto)' and
+%% `int pick(Signed auto)' over `concept Signed = Integral<T> && ...' answered the first declared, with no word, and so did two partial specializations of one pattern. A
+%% constraint is its normal form ([temp.constr.normal]): the conjunctions and the disjunctions of its atoms, each concept-id its concept's own expression, an atom known by the
+%% concept and the place in it where it stands and by its arguments; the template's parameters are named by their places. One subsumes another where each clause of
+%% its disjunctive form has an atom of each clause of the other's conjunctive one
+cpp_more_constrained(Y, H) :- cpp_constr_nf(y, Y, NY), NY \== none, cpp_constr_nf(h, H, NH), cpp_constr_subsumes(NY, NH), \+ cpp_constr_subsumes(NH, NY).
+cpp_constr_nf(Side, c(TPs, Qs), N) :- findall(R, ( member(requires(R), TPs) ; is_list(Qs), member(requires(R), Qs) ), Rs), ( Rs == [] -> N = none ; findall(T, ( member(T, TPs), T = tparam(_, _, _) ), Ts), cpp_constr_names(Ts, 1, B), cpp_constr_all(Rs, 1, B, Side, N) ).
+cpp_constr_names([], _, []).
+cpp_constr_names([tparam(K, P, _)|Ts], I, [P-A|B]) :- atomic_list_concat(['$cp', I], N), I1 is I + 1,
+    ( K == type -> A = base([], [typedef(N)]) ; K == template -> A = tname(N) ; cpp_pack_kind(K) -> A = pack([base([], [typedef(N)])]) ; A = id(N) ), cpp_constr_names(Ts, I1, B).
+cpp_constr_all([R], I, B, Side, N) :- !, cpp_subst(R, B, R1), cpp_constr_norm(R1, own(Side, I), 0, N).
+cpp_constr_all([R|Rs], I, B, Side, and(N1, N2)) :- cpp_constr_all([R], I, B, Side, N1), I1 is I + 1, cpp_constr_all(Rs, I1, B, Side, N2).
+cpp_constr_norm(bin('&&', A, B), K, D, and(N1, N2)) :- !, cpp_constr_norm(A, l(K), D, N1), cpp_constr_norm(B, r(K), D, N2).
+cpp_constr_norm(bin('||', A, B), K, D, or(N1, N2)) :- !, cpp_constr_norm(A, l(K), D, N1), cpp_constr_norm(B, r(K), D, N2).
+cpp_constr_norm(paren(E), K, D, N) :- !, cpp_constr_norm(E, K, D, N).
+cpp_constr_norm(E, _, D, N) :- ( E = tmpl(C, As) ; E = scoped(_, tmpl(C, As)) ; E = id(C), As = [] ), atom(C), D < 64, catch(cpp_concept_known(C), _, fail), !, once('$cpp_concept'(C, concept(TPs, X))),
+    ( catch(cpp_bind_targs(TPs, As, B), _, fail) -> true ; cpp_constr_bind(TPs, As, B) ), cpp_subst(X, B, X1), D1 is D + 1, cpp_constr_norm(X1, c(C), D1, N).
+cpp_constr_norm(E, K, _, atom(K, E)).
+cpp_constr_bind([tparam(_, P, _)|TPs], [A|As], [P-A|B]) :- !, cpp_constr_bind(TPs, As, B).
+cpp_constr_bind(_, _, []).
+cpp_constr_subsumes(_, none) :- !.
+cpp_constr_subsumes(none, _) :- !, fail.
+cpp_constr_subsumes(P, Q) :- cpp_constr_form(dnf, P, Ds), cpp_constr_form(cnf, Q, Cs), \+ ( member(X, Ds), member(Y, Cs), \+ ( member(A, X), member(A1, Y), A == A1 ) ).
+cpp_constr_form(_, atom(K, E), [[K-E]]) :- !.
+cpp_constr_form(F, N, Cs) :- ( N = and(A, B), F == cnf ; N = or(A, B), F == dnf ), !, cpp_constr_form(F, A, C1), cpp_constr_form(F, B, C2), append(C1, C2, Cs).
+cpp_constr_form(F, N, Cs) :- ( N = and(A, B) ; N = or(A, B) ), !, cpp_constr_form(F, A, C1), cpp_constr_form(F, B, C2), length(C1, L1), length(C2, L2), L1 * L2 =< 4096, findall(C, ( member(X, C1), member(Y, C2), append(X, Y, C) ), Cs).
+%% ... the weight of a member function's own clause among its overloads (cpp_best_q/5): one that subsumes another has more atoms, a disjunction fewer than each of its sides
+cpp_constr_weight(Qs, W) :- ( nb_getval('$cpp_in_lib', no), is_list(Qs), memberchk(requires(_), Qs), catch(cpp_constr_nf(y, c([], Qs), N), _, fail), N \== none -> cpp_constr_atoms(N, W0), W is max(1, min(63, W0 + 1)) ; cpp_constraint_count(Qs, W) ).
+cpp_constr_atoms(atom(_, _), 1).
+cpp_constr_atoms(and(A, B), W) :- cpp_constr_atoms(A, WA), cpp_constr_atoms(B, WB), W is WA + WB.
+cpp_constr_atoms(or(A, B), W) :- cpp_constr_atoms(A, WA), cpp_constr_atoms(B, WB), W is min(WA, WB) - 1.
 %% THE CONTEXT a requirement is walked in: none for a template's head, the CLASS for a member's trailing requires-clause
 %% ([temp.inst]/11: a member function whose constraints are not satisfied is no candidate and is not instantiated) --
 %% `bool empty() const requires requires { ranges::empty(*__range_); }' names a data member, `this->__range_'
