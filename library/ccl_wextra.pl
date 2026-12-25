@@ -885,7 +885,8 @@ wx_closures(S, Cs) :- functor(S, F, _), memberchk(F, [expr, declaration, return]
 wx_lam_of(D, C) :- atom(D), sub_atom(D, 0, _, _, 'lambda.'), sub_atom(D, B, _, _, '.op.'), !, sub_atom(D, 0, B, _, C).
 wx_lam_open(D) :- ( wx_lam_of(D, _), nb_current('$ir_warnings', Ws) -> length(Ws, K), nb_setval('$wx_lam_at', K) ; true ).
 wx_lam_close(D) :- ( wx_lam_of(D, C), nb_current('$wx_lam_at', K), integer(K), nb_getval('$ir_warnings', Ws), length(Ws, N), M is N - K, M > 0 -> length(New, M), append(New, Old, Ws), nb_setval('$ir_warnings', Old), reverse(New, Gs), nb_getval('$wx_lams', Ls), nb_setval('$wx_lams', [C-Gs|Ls]) ; true ), nb_setval('$wx_lam_at', none).
-wx_lam_place :- nb_getval('$ir_warnings', Ws0), nb_getval('$wx_caps', Ks), nb_getval('$wx_lams', Gs), reverse(Ws0, Ws1), wx_lam_put(Ws1, Gs, Ks, Ws2), findall(W, ( member(C-Xs, Gs), \+ ( ( member(w(say('$lam'(C1), _, _), _, _), Ws1) ; member(_-Ys, Gs), member(w(say('$lam'(C1), _, _), _, _), Ys) ), C1 == C ), member(W, Xs) ), Ls), append(Ws2, Ls, Ws3), reverse(Ws3, Ws), nb_setval('$ir_warnings', Ws).
+wx_lam_place :- nb_getval('$ir_warnings', Ws0), ( nb_current('$cpp_warns', Lw0) -> true ; Lw0 = [] ), nb_getval('$wx_caps', Ks), nb_getval('$wx_lams', Gs), reverse(Ws0, Ws1), wx_lam_put(Ws1, Gs, Ks, Ws2), reverse(Lw0, Lw1), wx_lam_put(Lw1, Gs, Ks, Lw2), reverse(Lw2, Lw), nb_setval('$cpp_warns', Lw),   % (a mark that the desugaring's own asking of a global's initializer left, 1.6.218)
+    findall(W, ( member(C-Xs, Gs), \+ ( ( member(w(say('$lam'(C1), _, _), _, _), Ws1) ; member(w(say('$lam'(C1), _, _), _, _), Lw1) ; member(_-Ys, Gs), member(w(say('$lam'(C1), _, _), _, _), Ys) ), C1 == C ), member(W, Xs) ), Ls), append(Ws2, Ls, Ws3), reverse(Ws3, Ws), nb_setval('$ir_warnings', Ws).
 wx_lam_put([], _, _, []).
 wx_lam_put([W|Ws], Gs, Ks, Out) :- ( W = w(say('$lam'(C), _, _), D, _) -> findall(X, ( member(C1-Xs0, Gs), C1 == C, member(X, Xs0) ), Xs), wx_lam_put(Xs, Gs, Ks, Ys), wx_lam_caps(C, D, Ks, Zs), append(Ys, Zs, Us), append(Us, Out1, Out) ; Out = [W|Out1] ), wx_lam_put(Ws, Gs, Ks, Out1).
 wx_lam_caps(C, _, Ks, Zs) :- '$cpp_closure_at'(C, F, L), findall(C1, '$cpp_closure_at'(C1, F, L), Cs), findall(K, member(k(L, K, _), Ks), Is0), sort(Is0, Is), ( length(Cs, N), length(Is, N), nth1(I, Cs, C), nth1(I, Is, K), member(k(L, K, Ws), Ks) -> true ; Is = [K], Cs = [C], member(k(L, K, Ws), Ks) -> true ; Ws = [] ),
@@ -1165,6 +1166,7 @@ wx_cv_vars([var(_, T, I0)|Vs], L) :- ( I0 == none -> true ; ( ccl_lang(cpp) -> T
 wx_cv_vars([_|Vs], L) :- wx_cv_vars(Vs, L).
 wx_cv_class(T) :- ccl_resolve_type(T, base(_, [S])), compound(S), \+ functor(S, enum, _).   % C++'s class: its constructor's call has the conversions
 wx_cv_full(L0, E, T) :- ( integer(L0), L0 =:= 0, nb_current('$ir_line_seen', L1), integer(L1) -> L = L1 ; L = L0 ), nb_setval('$wx_cvl', L), ( catch(wx_cvx(E, T), error(_, _), true) -> true ; true ).
+wx_cv_do(L, C) :- ( nb_current('$ccl_do_lines', Ds), memberchk(L-LC, Ds) -> true ; LC = L ), wx_cv_on, wx_cv_cond_of(LC, C).   % a do's condition, after its body (1.6.218)
 wx_cv_cond_of(L, C) :- ( ccl_lang(cpp) -> wx_cv_full(L, C, base([], [bool])) ; wx_cv_full(L, C, none), wx_cv_bool(C) ).
 %% ... a floating value where C asks a truth value
 wx_cv_bool(C) :- ( ccl_lang(c), wx_cv_type(C, T), wx_cv_fp(T, _), \+ catch(ir_fp_value(C, _), _, fail) -> wx_cv_say('float-conversion', ['implicit conversion turns floating-point number into integer: ', from(C, T), ' to \'_Bool\''], C) ; true ).

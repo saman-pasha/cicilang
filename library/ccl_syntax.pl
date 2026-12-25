@@ -2883,7 +2883,7 @@ ccl_stmt_line_now(L) :- ( catch(b_getval('$ccl_stmt_line', L0), _, fail), intege
 %% A DO'S CONDITION AT ITS OWN LINE (1.6.74): the program's file notes the line of each do's condition by the do's, and the desugaring
 %% walks the condition at it (cpp_do_cond_line/1) -- `} while (later(1) == 1 ...);' called the later overload, its calls noted at
 %% the do's line and walked at the body's last statement's
-ccl_do_line_note(L, LC) :- ( ccl_lang(cpp), integer(L), integer(LC), LC =\= L, ccl_use_here(_), nb_current('$ccl_do_lines', D0) -> ( memberchk(L-LC, D0) -> true ; nb_setval('$ccl_do_lines', [L-LC|D0]) ) ; true ).
+ccl_do_line_note(L, LC) :- ( integer(L), integer(LC), LC =\= L, ccl_use_here(_), nb_current('$ccl_do_lines', D0) -> ( memberchk(L-LC, D0) -> true ; nb_setval('$ccl_do_lines', [L-LC|D0]) ) ; true ).
 %% the program's file, read in C, is watched (ccl_read_file_/3), and its notes are asked at its end, inside its read --
 %% AND IN C++ (1.6.70; [basic.lookup.general]/1, [basic.lookup.unqual]/4): a name that a free function's body, a global's
 %% initializer, a default argument or a lambda's body uses before any declaration of it, a later function's, object's or

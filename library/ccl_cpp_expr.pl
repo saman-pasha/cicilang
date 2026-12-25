@@ -904,7 +904,7 @@ cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
     ->  cpp_int_ptr_term(Site, other, ptr_fp, TA, B, TB, W) ).
 %% A POINTER TO MEMBER TAKES A NULL POINTER CONSTANT, ONE OF ITS OWN TYPE AND ONE OF A BASE'S MEMBER ([conv.mem]/1, /2; 1.6.214): `int A::*p = &B::j;', a member of another
 %% type, a derived class's, one by a virtual base and an integer were built, at each site, and so was a pointer to member for an integer and a pointer
-cpp_memptr_misfit(memptr(C0, _, M0), RB, B, K) :- !, \+ cpp_null_literal(B), \+ cpp_fn_set_src(B),
+cpp_memptr_misfit(memptr(C0, _, M0), RB, B, K) :- !, B \== nullptr, \+ cpp_null_literal(B), \+ RB = base(_, [nullptr_t]), \+ cpp_fn_set_src(B),
     (   RB = memptr(D0, _, N0) -> cpp_mp_class(C0, C), cpp_mp_class(D0, D), once(ccl_resolve_type(M0, M)), once(ccl_resolve_type(N0, N)),
         (   C \== D -> ( cpp_derives(C, D) -> ( cpp_mp_types(M, N, _) -> true ; cpp_vbases_of(C, Vs), memberchk(D, Vs), V = virtual ) ; true ), ( V == virtual -> dr_class_spelled(D, S1), dr_class_spelled(C, S2), K = virtual(S1, S2) ; K = fntype(classes(C, D)) )
         ;   cpp_mp_types(M, N, K) )

@@ -2104,6 +2104,7 @@ pp_dir_tail(line, Rest, T) :- !, pp_ws(Rest, R1), pp_word(R1, W, R2), W \== [], 
 pp_dir_tail(include, Rest, T) :- pp_ws(Rest, R1), ( R1 = [0'"|R2] -> append(_, [0'"|T], R2) ; R1 = [0'<|R2], append(_, [0'>|T], R2) ), !.
 %% ... AN #include_next IN THE FILE ITSELF (1.6.124; clang's -Winclude-next-outside-header): `#include_next in primary source file;
 %% will search from start of include path', before the words of its extra tokens
+pp_next_outside(include_next, L) :- integer(L), ( L =:= 0 ; L >= 67108864 ), !.   % (a condition asked with no place, and a header's line in place, 1.6.218)
 pp_next_outside(include_next, L) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F]), !, pp_warn(F, L, ['#include_next in primary source file; will search from start of include path'], ' [-Winclude-next-outside-header]').
 pp_next_outside(include_next, L) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F, _|_]), atom(F), ccl_include_path(Ds), \+ ccl_dirs_after(Ds, F, _), !,   % ... AND IN A HEADER THAT NO DIRECTORY OF THE PATH GAVE (1.6.175; clang's -Winclude-next-absolute-path): one beside the file, which searches from the path's start
     pp_warn(F, L, ['#include_next in file found relative to primary source file or found by absolute path; will search from start of include path'], ' [-Winclude-next-absolute-path]').

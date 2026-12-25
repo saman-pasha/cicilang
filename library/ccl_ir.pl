@@ -10409,7 +10409,7 @@ ir_stmt_(while(L, C, S)) :- !, ir_line(L), ir_pos(P), ir_scalar_expr(statement, 
     ir_block(LB), ir_loop_push(LE, LC), ir_dead_when(C, zero, ir_stmt(S)), ir_loop_pop, ir_pos_set(P), ir_end(['br label %', LC]), ir_block(LE).
 ir_stmt_(do(L, S, C)) :- !, ir_line(L), ir_scalar_expr(statement, C),
     ir_label(LB), ir_label(LC), ir_label(LE), ir_block(LB), ir_loop_push(LE, LC), ir_stmt(S), ir_loop_pop,
-    ir_block(LC), ir_cond(C, CC), ir_cond_word(do, L, C), ir_unseq_stmt(do(L, S, C)), ir_end(['br i1 ', CC, ', label %', LB, ', label %', LE]), ir_block(LE).
+    ir_block(LC), ir_cond(C, CC), ir_cond_word(do, L, C), ( nb_current('$dr_wextra', yes) -> ir_wx(wx_cv_do(L, C)) ; true ), ir_unseq_stmt(do(L, S, C)), ir_end(['br i1 ', CC, ', label %', LB, ', label %', LE]), ir_block(LE).
 ir_stmt_(for_each(L, D, R, S)) :- !, ( ccl_for_each_as_for(for_each(L, D, R, S), For) -> ir_stmt(For) ; ir_fail(range_for_over_non_array) ).   % C++ (M6)
 ir_stmt_(using(_, _)) :- !.
 ir_stmt_(try(L, Body, Catches)) :- !, ir_try(L, Body, Catches).
