@@ -383,3 +383,5 @@ typedefinit|w|typedefinit1.c|
 enumstray|w|enumstray1.c|
 enumstray|w|enumstray2.cpp|
 enumbig|r|enumbig4.cpp|
+alignless|w|alignless5.c|
+alignless|w|alignless6.cpp|

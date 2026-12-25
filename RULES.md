@@ -5807,8 +5807,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - AN ALIGNMENT LESS THAN THE TYPE'S OWN (1.6.214; C17 6.7.5/5, [dcl.align]/5; clang's CheckAlignasUnderalignment; `ccl_alignas_least/2`): the
   greatest of a declaration's `_Alignas` and `alignas` over an object or a member, a pointer's by the pointer, is `requested alignment is
   less than minimum alignment of 4 for type 'int'` at the last one's line where it is less; it was taken and ignored. GNU's `aligned` may be
-  less, and the two are told apart by the line that the specifier noted (`ccl_alignas_at/2`); a value that is no power of two and zero have
-  their own rules. A class's own `struct alignas(1) S` is not asked yet. `alignless1.c` to `alignless3.c`, `alignless4.cpp`.
+  less (`ccl_alignas_at/2` notes the specifier's alone, with its line); a value that is no power of two and zero have
+  their own rules. A class's own `struct alignas(1) S` is not asked yet. `alignless1.c` to `alignless3.c`, `alignless4.cpp`, `alignless5.c`, `alignless6.cpp`.
 - FOUR FORMS THAT THE READ TOOK OR STOPPED AT (1.6.214): a block's `_Thread_local int k;` with no `static` and no `extern`, and `__thread` in
   C++ too, is `'_Thread_local' variables must have global storage` (`ccl_sto_fault/7`; C17 6.7.1/3), taken before; `struct;` and `union;`
   are `declaration of anonymous union must be a definition` with `declaration does not declare anything`, a syntax error before; GNU's
