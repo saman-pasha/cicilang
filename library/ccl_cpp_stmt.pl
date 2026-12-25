@@ -2408,6 +2408,7 @@ cpp_ref_place(Ctx, deref(bin(Op, X, I)), deref(bin(Op, E, I))) :- cpp_ref_place(
 %% ... as a reference's initializer: its name, or where a class's member has the name the unit's own reference to it (cpp_glob_alias/3)
 cpp_ref_object(Ctx, P, N, id(G)) :- cpp_ns_object(P, N, K), ( Ctx \== none, catch(cpp_data_member(Ctx, K, _), _, fail) -> ccl_gdeclared(K, T), \+ cpp_glob_through(T), cpp_glob_alias(K, T, G) ; G = K ).
 cpp_ref_init_check(T, I) :- nb_getval('$cpp_in_lib', no), compound(I), ( I = ctor([I1]) -> true ; I \= ctor(_), I \= init(_), I1 = I ), \+ cpp_generated_init(I), cpp_cref_unmet(T, I1), !, cpp_cref_words(T, I1, W), cpp_refuse_prog(W).   % `const int &r = p;' (1.6.214)
+cpp_ref_init_check(T, I) :- nb_getval('$cpp_in_lib', no), compound(I), ( I = ctor([I1]) -> true ; I1 = I ), compound(I1), functor(I1, F, _), memberchk(F, [id, member, arrow, deref, index]), \+ cpp_generated_init(I), cpp_cref_volatile(T, I1, W), !, cpp_refuse_prog(W).
 cpp_ref_init_check(T, I) :-
     (   nb_getval('$cpp_in_lib', no), I \== none, cpp_ref_init_asked(T), \+ cpp_generated_init(I)
     ->  ccl_global('$cpp_temps', Ts, none),   % the typing of the initializer makes no temporary of the declaration's (cpp_deduce_type/2 has the same care)
@@ -2415,6 +2416,11 @@ cpp_ref_init_check(T, I) :-
         (   ( catch(cpp_ref_init_words(T, I1, W), _, fail) -> true ; catch(cpp_ref_init_called(T, I1, W), _, fail) ) -> ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), cpp_refuse_prog(W)
         ;   ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ) )
     ;   true ).
+%% ... A CONST LVALUE REFERENCE TO A VOLATILE OBJECT OF ITS TYPE ([dcl.init.ref]/5.1.1, /5.4.1; 1.6.219): `const int &r = v;' over `volatile int v' is clang++'s `binding
+%% reference of type 'const int' to value of type 'volatile int' drops 'volatile' qualifier'; it was bound to the object with no word
+cpp_cref_volatile(T, I, W) :- catch(( ccl_resolve_type(T, ref(_, X0)), cpp_type_const(X0), cpp_cv_quals(X0, Q1), \+ memberchk(volatile, Q1), ccl_type_of(I, AT0), AT0 \== unknown, ccl_unref(AT0, AT1), cpp_cref_through(I, AT1, AT), cpp_cv_quals(AT, Q2), memberchk(volatile, Q2),
+        ccl_resolve_type(X0, X), ccl_resolve_type(AT, U), ( cpp_lref_related(X, U) -> true ; cpp_rec_tag(X, C1), cpp_rec_tag(U, C2), cpp_derives(C2, C1) ) ), _, fail), ir_type_aka(X0, RS), ir_type_aka(AT, AS), cpp_lref_words(drops([volatile]), none, RS, AS, W).
+cpp_cref_through(I, T0, T) :- ( ( I = member(X, _), Y = X ; I = arrow(X, _), Y = deref(X) ), cpp_obj_vol(Y, vol) -> ( cpp_obj_const(Y, const) -> Q = [const, volatile] ; Q = [volatile] ), ccl_add_quals(Q, T0, T) ; T = T0 ).   % a member of a volatile object
 %% AN LVALUE REFERENCE THAT IS NOT CONST IS ASKED, AND AN RVALUE ONE: a const lvalue reference binds a temporary, a const one
 %% through a typedef of an array too (`const A2 &q = A2{7, 8};' -- the net's arrayprvalues.cpp, whose const the resolved
 %% array's element does not show). The typing of the initializer leaves the declaration's list of temporaries as it was: a
@@ -2505,7 +2511,7 @@ cpp_rref_words(X0, X, U0, U, W) :- cpp_cv_quals(X, Q1), cpp_cv_quals(U, Q2), fin
 cpp_forward_xvalue(member(E, _)) :- !, cpp_forward_xvalue(E).
 cpp_forward_xvalue(call(F, [_])) :- ( F = scoped(_, tmpl(forward, [T])) ; F = tmpl(forward, [T]) ), !, \+ catch(ccl_resolve_type(T, ref(_, _)), _, fail).
 %% ... at namespace scope, where a deduced reference's type is not deduced yet, and is not asked
-cpp_global_ref_check(Vs) :- forall(( member(var(N, T, I), Vs), atom(N), nonvar(T), \+ cpp_auto_result(T) ), cpp_ref_init_check(T, I)).
+cpp_global_ref_check(Vs) :- forall(( member(var(N, T0, I), Vs), atom(N), nonvar(T0), \+ cpp_auto_result(T0) ), ( ( catch(cpp_type(T0, T), _, fail) -> true ; T = T0 ), cpp_ref_init_check(T, I) )).
 %% A NON-CONST LVALUE REFERENCE BINDS NO CONST LVALUE ([dcl.init.ref]/5; 0.127): `const int c = 1; int &r = c;' compiled and wrote into the
 %% const, and so did `int &r = x;' over a by-value capture inside a lambda that is not mutable
 cpp_binds_const_lvalue(ref(Q, RT), E) :- \+ memberchk(const, Q), \+ cpp_type_const(RT), \+ ( catch(ccl_resolve_type(RT, R), _, fail), cpp_type_const(R) ),
@@ -2564,6 +2570,9 @@ cpp_elem_values(_, _, _, T, _, [], T).
 cpp_braced_bound(arr(none, E), _, Vs, arr(int(K), E)) :- !, length(Vs, K).
 cpp_braced_bound(_, T, _, T).
 %% ... MORE ITEMS THAN THE ARRAY OF OBJECTS HAS ELEMENTS ([dcl.init.aggr]/19; 1.6.214): `T t[2] = {1, 2, 3};' over a class T made the third object past the array, with no word
+%% (a constructor's own member initializer has its word elsewhere)
+cpp_elems_held(B, Vs0, Vs) :- ( catch(ccl_const_eval(B, N), _, fail), integer(N), length(Vs0, K), K > N, length(Vs1, N), append(Vs1, _, Vs0) -> Vs = Vs1 ; Vs = Vs0 ).
+cpp_place_of_this(P) :- ck_sub_term(X, P), nonvar(X), ( X = id(this) ; X == this ), !.
 cpp_bound_excess(T, Vs) :- nb_getval('$cpp_in_lib', no), catch(( ccl_resolve_type(T, arr(NE, _)), NE \== none, ccl_const_eval(NE, N), integer(N) ), _, fail), length(Vs, K), K > N, !, cpp_refuse_prog(excess_elements(array)).
 cpp_bound_excess(_, _).
 %% ITS INITIALIZER IS MANIFESTLY CONSTANT-EVALUATED ([expr.const]/20; 0.197): a `const' integral local initialized by a
@@ -2761,6 +2770,7 @@ cpp_member_width(Ms, F, W) :- member(member(base(_, [S]), A, _), Ms), atom(A), s
 %% ... and whether the target holds every value of an integer of that width and of the source's sign
 cpp_bits_fit(RX, W, RT) :- ccl_size_of(RX, SX), W < 8 * SX, ccl_size_of(RT, ST), N is 8 * ST, ( ir_signed(RX) -> ir_signed(RT), W =< N ; ir_signed(RT) -> W =< N - 1 ; W =< N ).
 cpp_int_const(X, V) :- catch(ccl_const_eval(X, V0), _, fail), integer(V0), V = V0.
+cpp_int_const(X, V) :- \+ catch(ccl_const_eval(X, _), _, fail), once(( ck_sub_term(Y, X), nonvar(Y), ( Y = call(_, _) ; Y = construct(_, _) ) )), catch(cpp_const_value(X, V0), _, fail), integer(V0), !, V = V0.   % a constexpr function's call and a lambda's, `char c{f(3)}' (1.6.218): refused, a program that clang++ builds
 cpp_int_in(V, RT) :- cpp_bool_res(RT), !, ( V =:= 0 ; V =:= 1 ).
 cpp_int_in(V, RT) :- ccl_size_of(RT, ST), B is 8 * ST, ( B >= 64 -> ( ir_signed(RT) -> true ; V >= 0 ) ; ir_signed(RT) -> Lo is -(2 ** (B - 1)), Hi is 2 ** (B - 1) - 1, V >= Lo, V =< Hi ; Hi is 2 ** B - 1, V >= 0, V =< Hi ).   % a 64-bit type's bounds are cocolog's own, whose integers stop there
 cpp_int_exact_in_float(V, ST) :- ( ST =:= 4 -> M = 24 ; ST =:= 8 -> M = 53 ; M = 64 ), ( M >= 63 -> true ; A is abs(V), cpp_mantissa_fits(A, M) ).
@@ -3046,7 +3056,7 @@ cpp_member_from(MT, Place, E0, L, [expr(L, call(id(memcpy), [addr(Place), compou
     nonvar(E), ccl_string_item(E), catch(ir_char_array_lit(MT, E), _, fail), !.
 cpp_member_from(MT, Place, init(Items00), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(B9, ET)), !, cpp_items_seated(Items00, Items0), ( \+ ( member(item(Ds, _), Items0), Ds \== [] ), \+ cpp_elem_class(ET, _), catch(ccl_arr_elide(Items0, ET, Items1), _, fail) -> Items = Items1 ; Items = Items0 ),   % `int m[2][2] = {1, 2, 3, 4};' of a member, its elements' braces elided (1.6.214): it was refused
     cpp_own_zero(Place),
-    findall(V, member(item(_, V), Items), Vs0), cpp_elems_braced(ET, Vs0, Vs1), ( ( cpp_class_of_type(ET, _) -> true ; cpp_warn_fn(_) ) -> cpp_at_line(L, cpp_bound_excess(arr(B9, ET), Vs1)) ; true ), cpp_elems_filled(MT, ET, Vs1, Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
+    findall(V, member(item(_, V), Items), Vs0), cpp_elems_braced(ET, Vs0, Vs1), ( ( cpp_class_of_type(ET, _) -> true ; cpp_warn_fn(_) -> true ; \+ cpp_place_of_this(Place) ) -> cpp_at_line(L, cpp_bound_excess(arr(B9, ET), Vs1)), Vs2 = Vs1 ; cpp_elems_held(B9, Vs1, Vs2) ), cpp_elems_filled(MT, ET, Vs2, Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
 cpp_member_from(MT, Place, init([item(_, E)]), L, Inits, Rest) :- nonvar(E), E \= init(_), cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_class_of_type_of(E, C1), C1 == MC, !, cpp_member_from(MT, Place, E, L, Inits, Rest).   % ... braces around one value of the class itself (1.6.196)
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_agg_based(MC), !,   % ... one with bases by its own rules, the empty ones among them (1.6.196): `H h{{{2}, 3}, 4};' over `struct H { A a; int h; }' and `struct A : E { int z; }' gave z the 2 of E's braces, with no word
     cpp_class_l(MC, cls(_, Data0, _, Defs0, _)), cpp_agg_with_bases(MC, Data0, Data1), cpp_agg_values(Data0, Items, Vs), ( Defs0 \== [], \+ cpp_raw_place(Place) -> cpp_agg_dmis(MC, Place, Defs0, Defs) ; Defs = Defs0 ), cpp_direct_bases(MC, Bs),
