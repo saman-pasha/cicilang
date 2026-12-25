@@ -2132,11 +2132,12 @@ dr_as_weave_all([X|Xs], [E|Es], [Y|Ys]) :- dr_as_weave(X, E, Y), dr_as_weave_all
 %% ... the operand that failed, of the tree with the parentheses
 dr_as_failed_as(paren(E), X, F) :- !, dr_as_failed_as(E, X, F).
 dr_as_failed_as(E, paren(X), F) :- !, dr_as_failed_as(E, X, F).
-dr_as_failed_as(bin('&&', A, B), bin(_, X, Y), F) :- !, ( once(ccl_const_eval(A, V)), V =:= 0 -> dr_as_failed_as(A, X, F) ; dr_as_failed_as(B, Y, F) ).
+dr_as_failed_as(bin('&&', A, B), bin(_, X, Y), F) :- !, ( dr_as_first(A) -> dr_as_failed_as(A, X, F) ; dr_as_failed_as(B, Y, F) ).
 dr_as_failed_as(_, X, X).
 dr_as_failed(paren(E), F) :- !, dr_as_failed(E, F).
-dr_as_failed(bin('&&', A, B), F) :- !, ( ( once(ccl_const_eval(A, V)) -> V =:= 0 ; ccl_lang(cpp), \+ cpp_unsat_holds(A) ) -> dr_as_failed(A, F) ; dr_as_failed(B, F) ).
+dr_as_failed(bin('&&', A, B), F) :- !, ( dr_as_first(A) -> dr_as_failed(A, F) ; dr_as_failed(B, F) ).
 dr_as_failed(E, E).
+dr_as_first(A) :- ( once(ccl_const_eval(A, V)) -> V =:= 0 ; ccl_lang(cpp), \+ cpp_unsat_holds(A) ).   % the `&&''s first operand is the one that fails
 dr_as_value(bin(Op, A, B), Nt) :- Op \== '||', Op \== ',', ( dr_as_useful(A) -> true ; dr_as_useful(B) ), dr_as_number(A, X), dr_as_number(B, Y), atomic_list_concat([X, ' ', Op, ' ', Y], Nt).
 dr_as_number(E, X) :- ( once(ccl_const_eval(E, X)) -> true ; ccl_lang(cpp), cpp_expr(none, E, E1), cpp_with_ce(cpp_const_value(E1, X)) ), integer(X), once(ccl_type_of(E, T)), once(ccl_resolve_type(T, R)), \+ ( R = base(_, S), ( memberchk(char, S) ; memberchk('_Bool', S) ; memberchk(bool, S) ) ).
 dr_as_useful(paren(E)) :- !, dr_as_useful(E).
