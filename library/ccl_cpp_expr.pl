@@ -307,8 +307,8 @@ cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E), cpp_auto_undef
 %% v of b's A sub-object -- a base's data member the derived class hides -- and `b.A::f()', `p->A::f()' call A's f
 %% over that sub-object and never virtually, which is 0.73's rule for a qualified call inside a class, through an
 %% object. The qualifier names the object's class or a base of it; anything else is refused by name.
-cpp_expr(Ctx, member(X, scoped(Path, N)), E) :- atom(N), !, cpp_expr(Ctx, X, X1), cpp_qual_object(X1, Path, C, B), cpp_qual_member(B, C, N, E).
-cpp_expr(Ctx, arrow(X, scoped(Path, N)), E) :- atom(N), !, cpp_expr(Ctx, X, X0), cpp_arrow_object(X0, X1), cpp_qual_object(deref(X1), Path, C, B), cpp_qual_member(B, C, N, E).
+cpp_expr(Ctx, member(X, scoped(Path, N)), E) :- atom(N), !, cpp_expr(Ctx, X, X1), cpp_qual_object(X1, Path, N, C, B), cpp_qual_member(B, C, N, E).
+cpp_expr(Ctx, arrow(X, scoped(Path, N)), E) :- atom(N), !, cpp_expr(Ctx, X, X0), cpp_arrow_object(X0, X1), cpp_qual_object(deref(X1), Path, N, C, B), cpp_qual_member(B, C, N, E).
 cpp_expr(Ctx, X, E) :- cpp_encl_path(Ctx, X, T, V), cpp_encl_term(T, V, E), !.   % A PART OF A CONSTEXPR OBJECT OF THE ENCLOSING FUNCTION, read in a closure's body or a local class's with no capture (0.258, 1.6.219): its value
 %% A MEMBER OF A CAST TO A REFERENCE TO THE OBJECT'S OWN TYPE IS THE OBJECT'S (1.6.214; [expr.static.cast]/2, [expr.const.cast]/4): `int *m = &static_cast<P &>(p).v;' was
 %% `plain pointer not consumed', and `return &static_cast<P &>(l).v;' of a local l built with no word
@@ -1566,7 +1566,7 @@ cpp_assign_name(scoped(P, operator('=')), arrow, id(this), P) :- P \== [global].
 cpp_assign_named(M, _) :- var(M), !, fail.
 cpp_assign_named(operator('='), []).
 cpp_assign_named(scoped(P, operator('=')), P).
-cpp_assign_object(Ctx, K, X0, Path, O) :- cpp_expr(Ctx, X0, X1), ( K == arrow -> cpp_arrow_object(X1, P1), X = deref(P1) ; X = X1 ), ( Path == [] -> O = X ; cpp_qual_object(X, Path, _, O) ).
+cpp_assign_object(Ctx, K, X0, Path, O) :- cpp_expr(Ctx, X0, X1), ( K == arrow -> cpp_arrow_object(X1, P1), X = deref(P1) ; X = X1 ), ( Path == [] -> O = X ; cpp_qual_object(X, Path, operator('='), _, O) ).
 %% ... of a record that writes no operator=, or none that copies while the argument is one of the class
 cpp_assigns_itself(O, A) :- cpp_class_of_type_of(O, C), !, ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ),
     (   \+ member(method(_, _, _, operator('='), _, _, _), Ms), \+ catch('$cpp_mt'(C, operator('='), _, _), _, fail) -> true
@@ -1574,10 +1574,19 @@ cpp_assigns_itself(O, A) :- cpp_class_of_type_of(O, C), !, ( catch(cpp_class(C, 
 cpp_assigns_itself(O, _) :- catch(ccl_type_of(O, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), cpp_record_type(T).
 %% ... a base's own that a using-declaration brings (1.6.218; [namespace.udecl]/4): `f.operator=(b)' over `struct F : D { using D::operator=; F &operator=(int); }' and a `D b' was a type error
 cpp_assigns_used(O, A, [D]) :- cpp_class_of_type_of(O, C), catch('$cpp_cls_use'(C, operator('=')), _, fail), cpp_class_of_type_of(A, D), D \== C, cpp_derives(C, D), \+ cpp_written_copy_assign(D), !.
-cpp_qual_object(X, Path, C, B) :-
-    ( catch(cpp_object_base_class(Path, X, C), _, fail) -> true ; cpp_scope_class(Path, C) -> true ; cpp_refuse(0, qualified_member_scope(Path)) ),
-    ( cpp_class_of_type_of(X, D) -> true ; cpp_refuse(0, qualified_member_of_unknown(C)) ),
-    ( cpp_base_hops(D, C, Hops) -> cpp_hops(X, Hops, B) ; cpp_refuse(0, qualified_member_not_a_base(C, D)) ).
+cpp_qual_object(X, Path, M, C, B) :-
+    ( catch(cpp_object_base_class(Path, X, C), _, fail) -> true ; cpp_scope_class(Path, C) -> true ; cpp_qual_none(X, Path, M, none), cpp_refuse(0, qualified_member_scope(Path)) ),
+    ( cpp_class_of_type_of(X, D) -> true ; cpp_qual_none(X, Path, M, C), cpp_refuse(0, qualified_member_of_unknown(C)) ),
+    ( cpp_base_hops(D, C, Hops) -> cpp_hops(X, Hops, B) ; cpp_qual_none(X, Path, M, C), cpp_refuse(0, qualified_member_not_a_base(C, D)) ).
+%% ... ONE THAT IS NO BASE OF THE OBJECT'S CLASS (1.6.238; [class.access.base]/6, [basic.lookup.qual]): `q->D::who()' over a `B *q' is clang++'s `'D::who' is
+%% not a member of class 'B'', after `no member named' of a D that has it not, and a path of one name that nothing declares its `use of undeclared identifier'
+cpp_not_base_of(C, X) :- cpp_class_of_type_of(X, D), !, \+ cpp_base_hops(D, C, _).
+cpp_not_base_of(C, X) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), catch(ccl_resolve_type(T1, base(_, [struct(D, _)])), _, fail), atom(D), D \== C.   % a plain struct
+cpp_qual_none(_, _, M, _) :- ( M == none ; nb_getval('$cpp_in_lib', yes) ), !.
+cpp_qual_none(_, [N], _, none) :- atom(N), \+ cpp_known_scope(N), !, cpp_refuse_prog(fault(['use of undeclared identifier \'', N, '\''])).
+cpp_qual_none(_, _, _, none) :- !.
+cpp_qual_none(X, Path, M, C) :- ( atom(M) -> cpp_no_member_named(C, M), M1 = M ; M = operator(Op), atom(Op) -> atom_concat(operator, Op, M1) ; M = dtor(N) -> atom_concat('~', N, M1) ), catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), cpp_record_type(T1), catch(ir_type_text(T1, S), _, fail), ( cpp_path_text(Path, PT) -> true ; ir_type_text(base([], [struct(C, none)]), PT0), atom_concat(PT0, '::', PT) ), !, cpp_refuse_prog(fault(['\'', PT, M1, '\' is not a member of class \'', S, '\''])).
+cpp_qual_none(_, _, _, _).
 %% ... THE NAME FIRST IN THE OBJECT'S CLASS (1.6.196; [basic.lookup.classref]/4, [class.pre]/2): `d.Base::b' over `struct D : Base' of a
 %% namespace names D's own base by its injected-class-name, whatever the file's `struct Base' is; it was refused by name
 cpp_object_base_class([N], X, C) :- atom(N), cpp_class_of_type_of(X, D), cpp_injected_up([D], [], N, Ks), sort(Ks, [C]).
@@ -1589,8 +1598,8 @@ cpp_qual_member(_, C, N, _) :- cpp_no_member_named(C, N), cpp_refuse(0, no_membe
 %% a member that the program's class has not, by a path: clang++'s `no member named 'zip' in 'A'' (1.6.214); `A::zip();' was `not lowered yet: no_member('A', zip, 0)'
 cpp_no_path_member(E) :- ( E = scoped(Path, N), atom(N), catch(cpp_scope_class(Path, C), _, fail) -> cpp_no_member_named(C, N) ; true ).   % ... a decltype's operand
 cpp_no_member_named(C, N) :- ( nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ cpp_has_member(C, N) -> cpp_refuse_prog(no_member_named(C, N)) ; true ).
-cpp_qual_call(X, Path, M, As, E) :- cpp_qual_object(X, Path, C, B), atom(M), \+ cpp_class_method(C, M, _, _, _, _), catch(cpp_data_member(C, M, _), _, fail), !, cpp_qual_member(B, C, M, F), cpp_expr(none, call('$cpp_walked'(F), As), E).   % a member that is called through, `p->N::f(6)' (1.6.214)
-cpp_qual_call(X, Path, M, As, E) :- cpp_qual_object(X, Path, C, B),
+cpp_qual_call(X, Path, M, As, E) :- cpp_qual_object(X, Path, M, C, B), atom(M), \+ cpp_class_method(C, M, _, _, _, _), catch(cpp_data_member(C, M, _), _, fail), !, cpp_qual_member(B, C, M, F), cpp_expr(none, call('$cpp_walked'(F), As), E).   % a member that is called through, `p->N::f(6)' (1.6.214)
+cpp_qual_call(X, Path, M, As, E) :- cpp_qual_object(X, Path, M, C, B),
     ( cpp_method_on(B, C, M, As, Name, Hops) -> true ; cpp_no_member_named(C, M), ( nb_getval('$cpp_in_lib', no), atom(M), \+ cpp_lib_class(C) -> cpp_home_call(none, C, C, B, M, As, _) ; true ), length(As, K), cpp_refuse(0, no_member(C, M, K)) ),
     cpp_fill_defaults(Name, As, As1),
     ( cpp_static_method(C, M, Name) -> P = nullptr ; cpp_hops(B, Hops, B1), P = addr(B1) ),
@@ -2190,8 +2199,8 @@ cpp_call(Ctx, F, [A], E) :- cpp_assign_name(F, K, X0, Path0), nb_getval('$cpp_in
     cpp_assign_object(Ctx, K, X0, Path, O), ( A = init(_) -> A1 = A ; A1 = '$cpp_walked'(A) ), cpp_expr(Ctx, assign('=', '$cpp_walked'(O), A1), E).
 cpp_call(Ctx, member(X0, scoped(Path, M)), As, E) :- cpp_qual_name(M), !, cpp_expr(Ctx, X0, X), cpp_qual_call(X, Path, M, As, E).   % `b.A::f()': A's f over b's A sub-object, never virtual (0.112); an operator too, `p->A::operator()(x)' (0.121)
 cpp_call(Ctx, arrow(X0, scoped(Path, M)), As, E) :- cpp_qual_name(M), !, cpp_expr(Ctx, X0, P0), cpp_arrow_object(P0, P), cpp_qual_call(deref(P), Path, M, As, E).
-cpp_call(Ctx, member(X0, scoped(Path, tmpl(M, TAs))), As, E) :- !, cpp_expr(Ctx, X0, X), cpp_qual_object(X, Path, _, B), cpp_call(Ctx, member('$cpp_walked'(B), tmpl(M, TAs)), As, E).   % a base's member template by its path (1.6.214)
-cpp_call(Ctx, arrow(X0, scoped(Path, tmpl(M, TAs))), As, E) :- !, cpp_expr(Ctx, X0, P0), cpp_arrow_object(P0, P), cpp_qual_object(deref(P), Path, _, B), cpp_call(Ctx, member('$cpp_walked'(B), tmpl(M, TAs)), As, E).
+cpp_call(Ctx, member(X0, scoped(Path, tmpl(M, TAs))), As, E) :- !, cpp_expr(Ctx, X0, X), cpp_qual_object(X, Path, M, _, B), cpp_call(Ctx, member('$cpp_walked'(B), tmpl(M, TAs)), As, E).   % a base's member template by its path (1.6.214)
+cpp_call(Ctx, arrow(X0, scoped(Path, tmpl(M, TAs))), As, E) :- !, cpp_expr(Ctx, X0, P0), cpp_arrow_object(P0, P), cpp_qual_object(deref(P), Path, M, _, B), cpp_call(Ctx, member('$cpp_walked'(B), tmpl(M, TAs)), As, E).
 cpp_call(Ctx, member(X0, dtor(N)), [], E) :- !, cpp_expr(Ctx, X0, X), cpp_dtor_call(Ctx, N, X, E).   % x.~T(): the destructor called, nothing for a trivial one
 cpp_call(Ctx, arrow(X0, dtor(N)), [], E) :- !, cpp_expr(Ctx, X0, P0), cpp_arrow_object(P0, P), cpp_dtor_call(Ctx, N, deref(P), E).
 cpp_call(Ctx, member(X0, scoped(Path, dtor(N))), [], E) :- !, cpp_expr(Ctx, X0, X), cpp_dtor_call(Ctx, q(Path, N), X, E).
@@ -3814,7 +3823,7 @@ cpp_throw_dtor(Ctx, T) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C),
 cpp_throw_dtor(_, _).
 %% AN EXPLICIT DESTRUCTOR CALL ([class.dtor]/14, [expr.prim.id.dtor]; 1.6.214): a virtual destructor's is dispatched as any virtual call, `b->~B()' over a D's object, which called B's
 %% alone, with no word; one by its class's scope, `p->B::~B()', is that class's own, over the base's part. The name is of the object's own type
-cpp_dtor_call(Ctx, q(Path, _), X, E) :- !, ( catch(cpp_qual_object(X, Path, C, B), error(not_lowered(_), _), fail), cpp_dtor(C, D) -> cpp_dtor_there(Ctx, C), E = call(id(D), [addr(B)]) ; cpp_dtor_pseudo(X, E) ).
+cpp_dtor_call(Ctx, q(Path, N), X, E) :- !, ( atom(N), catch(cpp_scope_class(Path, C0), _, fail), atom(C0), cpp_not_base_of(C0, X) -> cpp_qual_none(X, Path, dtor(N), C0) ; true ), ( catch(cpp_qual_object(X, Path, none, C, B), error(not_lowered(_), _), fail), cpp_dtor(C, D) -> cpp_dtor_there(Ctx, C), E = call(id(D), [addr(B)]) ; cpp_dtor_pseudo(X, E) ).
 cpp_dtor_call(Ctx, N, X, E) :- cpp_dtor_named(N, X), ( cpp_class_of_type_of(X, C), cpp_dtor(C, D) -> cpp_dtor_there(Ctx, C), ( X = deref(P) -> true ; P = addr(X) ), ( cpp_static_object(X) -> E = call(id(D), [P]) ; cpp_destroy(P, C, D, E) ) ; cpp_dtor_pseudo(X, E) ).
 cpp_dtor_there(Ctx, C) :- cpp_check_access(Ctx, C, '$dtor'), ( cpp_dtor_fault(C, _) -> cpp_del_dtor(C), cpp_refuse_prog(deleted_use) ; true ).
 cpp_dtor_pseudo(X, E) :- ( X = deref(P) -> cpp_pseudo_dtor(P, E) ; cpp_pseudo_dtor(X, E) ).
