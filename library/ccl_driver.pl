@@ -3616,6 +3616,7 @@ dr_value_text(void_range, ['cannot use type ''void'' as a range']).
 dr_value_text(il_conflict(A, B), ['deduced conflicting types (''', A, ''' vs ''', B, ''') for initializer list element type']).
 dr_value_text(auto_member(K), ['''auto'' not allowed in non-static ', K, ' member']).
 dr_value_text(no_matching_object_call(S), ['no matching function for call to object of type ''', S, '''']).   % an object's operator() that takes not the arguments (1.6.56)
+dr_value_text(dep_unfound(N, _), ['use of undeclared identifier ''', N, '''']) :- nb_current('$ccl_nsh_dep', Ns), memberchk(N, Ns), \+ ccl_nm_get('$ccl_prog_names', N, _), !.   % ... that a namespace not around the template declares (1.6.214)
 dr_value_text(dep_unfound(N, _), ['call to function ''', N, ''' that is neither visible in the template definition nor found by argument-dependent lookup']).   % a template's dependent call that a later declaration alone names (1.6.71), said at its own line (dr_diag/3)
 dr_value_text(no_call_operator(S), ['type ''', S, ''' does not provide a call operator']).   % a local object of a class that has no operator() (1.6.67, cpp_local_object_call/2)
 dr_value_text(ptr_int_compare(A, B), ['comparison between pointer and integer (''', A, ''' and ''', B, ''')']).   % C++'s built-in operators over a pointer (1.6.68, cpp_ptr_operands/3)

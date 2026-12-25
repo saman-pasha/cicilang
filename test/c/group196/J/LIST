@@ -393,3 +393,8 @@ tmplpart|w|tmplpart1.cpp|-ferror-limit=0 -fno-spell-checking
 latetype|w|latetypo1.c|
 incbefore|w|incbefore1.cpp|-ferror-limit=0
 incbefore|r|incbefore2.cpp|
+nsonly|w|nsonly1.cpp|-ferror-limit=0 -fno-spell-checking
+nsonly|w|nsonly2.cpp|-ferror-limit=0
+nsonly|w|nsonly3.cpp|-w
+nsonly|w|nsonly4.cpp|-ferror-limit=0
+nsonly|r|nsonly5.cpp|

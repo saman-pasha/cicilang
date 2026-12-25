@@ -3026,8 +3026,12 @@ cpp_undeclared_args(F, As) :- ( nb_getval('$cpp_in_lib', no), \+ nb_current('$cp
 %% `call to function 'later' that is neither visible in the template definition nor found by argument-dependent lookup', where
 %% the later function was called
 cpp_dep_unfound(id(N), As) :- atom(N), nb_getval('$cpp_in_lib', no), nb_current('$ccl_dep_later', DL), DL \== [], nb_current('$cpp_line', L), memberchk(N-L, DL),
-    \+ ( member(A, As), ( cpp_adl_arg_class(A, _) -> true ; \+ ( catch(ccl_type_of(A, T), _, fail), T \== unknown ) ) ), !, cpp_refuse_prog(dep_unfound(N, L)).   % its line in the words: a candidate's check keeps the refusal and says it at no line
+    \+ ( member(A, As), ( cpp_adl_arg_class(A, _) -> true ; \+ ( catch(ccl_type_of(A, T), _, fail), T \== unknown ) ) ), !, cpp_dep_note(N, As, Ns), cpp_noted(dep_unfound(N, L), Ns, W), cpp_refuse_prog(W).   % its line in the words: a candidate's check keeps the refusal and says it at no line
 cpp_dep_unfound(_, _).
+%% ... with clang++'s note of the later function that the call would take (1.6.214)
+cpp_dep_note(N, As, [n(P, ['''', N, ''' should be declared prior to the call site'])]) :- \+ ( nb_current('$ccl_nsh_dep', Ds), memberchk(N, Ds), \+ ccl_nm_get('$ccl_prog_names', N, _) ),
+    catch(findall(cand(fn(N, L), 'candidate function', Ps, V, fn), cpp_fn_cand(N, L, Ps, V), Cs), _, fail), member(C, Cs), catch(cpp_cand_viable(none, As, C), _, fail), !, arg(1, C, P).
+cpp_dep_note(_, _, []).
 %% A HIDDEN FRIEND THAT NO ARGUMENT'S CLASS FINDS (1.6.196; [basic.lookup.argdep]/4, [class.friend]/7): `one(5)' over `struct A { int k;
 %% friend int one(const A &a) { ... } };' handed 5 as the reference with no word, and through `A(int)' made the A, where no lookup finds
 %% the name -- clang++'s `use of undeclared identifier 'one''. The name is a friend's alone (cpp_note_friend_only/0), and no class that the

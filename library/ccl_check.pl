@@ -545,7 +545,7 @@ ck_cl_covers(B, Ps) :- ck_sub_term(X, B), nonvar(X), X = switch(_, _, _), !, fin
 %% takes them; two parameters of one name, `redefinition of parameter 'a''; a break outside a loop or a switch, a
 %% continue outside a loop (ck_jump_unmet/5), in code that the walk reaches or not. A library's function is not the
 %% program's
-ck_form_errors(Name, _, _, _) :- ck_library_fn(Name), !.
+ck_form_errors(Name, _, _, _) :- ( \+ atom(Name) ; ck_library_fn(Name) ), !.
 ck_form_errors(Name, L, Ps, Body) :-
     findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), PNs),
     findall(E, ( \+ sub_atom(Name, 0, _, _, 'lambda.'), append(_, [N|R], PNs), memberchk(N, R) -> E = L-redef_param(N) ; fail ), E0),

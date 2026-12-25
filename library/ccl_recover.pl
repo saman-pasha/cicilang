@@ -113,6 +113,8 @@ ir_rc_unknown_out(T, Ns) :- ir_ut_outer(T, N), memberchk(N, Ns), !.
 
 %% THE UNIT'S END: the errors that wait still, then every word is the driver's (error(ir_errors, _)); with no error of clang's
 %% the first of the compiler's own is thrown, the words as they stood when it was met
+%% ... a phase that fails with no word of its own says the errors that the read and the phase have found before it (1.6.214): `Q::~Q() { }' over n's Q was `not lowered yet: phase(desugaring)' alone
+ir_rc_phase(P) :- ( ir_rc_on, nb_current('$ir_pend', [_|_]) -> ir_rc_finish ; true ), ir_fail(phase(P)).
 ir_rc_finish :- ir_rc_flush(all, 0), nb_setval('$ir_rc_end', yes), ( nb_current('$ir_rc_cut', yes) -> Tn = [] ; nb_getval('$ir_rc_tents', Tn0), reverse(Tn0, Tn) ),   % a unit that ends at a missing header has no end (dr_words_before/3)
     forall(member(T, Tn), ir_rc_put(T)), nb_setval('$ir_rc_end', no), ( ir_rc_failed -> ( ccl_lang(cpp), nb_current('$wx_caps', _), wx_lam_place -> true ; true ), ( ccl_lang(cpp), nb_current('$dr_wextra', yes), wx_timed_back -> true ; true ),   % the lambdas' words at their places (1.6.214): a mark of one was printed for them
      ( nb_current('$ir_rc_cut', yes) -> true ; catch(ir_flush_tentatives, _, true) ), ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws20), ir_rc_ndst_out(Ws20, Ws21), ir_rc_deduced_out(Ws21, Ws22), ir_rc_ci_out(Ws22, Ws23), ir_rc_safe_out(Ws23, Ws2), ir_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
@@ -1498,7 +1500,8 @@ cpp_rc_item(I, Js) :- cpp_rc_unk(I, [], I1, Fs, Ns), Fs \== [], !, cpp_rc_unk_fn
     cpp_rc_unk_registry(I, I1), nb_getval('$cpp_poison', Ps0), cpp_rc_poison(Ns),
     ( Ns \== [], I1 = function(L1, S1, R1, N1, Pz1, V1, block(Ss1)) -> cpp_rc_err(silent, Ns, K1), I2 = function(L1, S1, R1, N1, Pz1, V1, block([expr(L1, '$refused'(K1))|Ss1])) ; I2 = I1 ),   % (a parameter of one, in its function's body)
     ( Gs \== [], I1 = declaration(_, _, _, [var(Nf, Tf, _)]) -> Js1 = [], ( catch(ccl_gdeclared(Nf, _), _, fail) -> ccl_gdeclare([Nf-Tf]) ; true ) ; cpp_rc_item(I2, Js1) ), nb_getval('$cpp_poison', Ps1), subtract(Ns, Ps0, Nw), subtract(Ps1, Nw, Ps2), nb_setval('$cpp_poison', Ps2), cpp_rc_poison(Gs), append(Rs, Js1, Js).
-cpp_rc_item(I, Js) :- cpp_rc_warns(Ws), catch(( cpp_item_check(I), cpp_item(I, Js0) ), E, true), ( var(E) -> true ; nb_setval('$cpp_warns', Ws) ), cpp_rc_item_(E, I, Js0, Js), cpp_item_seen(I).
+cpp_rc_item(I, Js) :- cpp_rc_warns(Ws), ( catch(( cpp_item_check(I), cpp_item(I, Js0) ), E, true) -> true ; nb_current('$ccl_soft', [_|_]), Js0 = [] ), (   % (an item that fails with no word beside an error of the read's is left out, 1.6.214)
+     var(E) -> true ; nb_setval('$cpp_warns', Ws) ), cpp_rc_item_(E, I, Js0, Js), cpp_item_seen(I).
 %% ... a record whose members are of a class that is not complete, or of an abstract one (1.6.214, cpp_record_faults/4), with each error and the record mended, in its registries too
 cpp_rc_record(declare(L, base(_, [S])), L, R, Ms) :- !, compound(S), ( S = struct(R, Ms) ; S = union(R, Ms) ; S = class(_, R, _, Ms) ), is_list(Ms), !.
 cpp_rc_record(declaration(L, _, B, _), L, none, Ms) :- !, cpp_decl_record_members(B, Ms).
@@ -1525,9 +1528,13 @@ cpp_rc_unk(I, _, I, [], []).
 %% ... a function whose result is one: a call of it says nothing more
 cpp_rc_unk_fn(I, I1, Gs) :- ( ( I = function(_, _, R0, N, _, _, _), I1 = function(_, _, R, _, _, _, _) ; I = declaration(_, _, _, [var(N, fn(R0, _, _), _)]), I1 = declaration(_, _, _, [var(_, fn(R, _, _), _)]) ), atom(N), R \== R0 -> Gs = [N] ; Gs = [] ).
 %% ... the declarations of a template's body, which no instance may walk: the names that the body and the class declare are none of them
-cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), !, cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, Fs).
+cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), cpp_rc_unk_of(N, Ex, Ex0), !, cpp_rc_unk_own(B0, Ex0, Ex1), cpp_rc_unk_text(B0, Ex1, B, Fs).
 cpp_rc_unk_body(declare(L, base(Q, [class(K, C, Bs, Ms0)])), Ex0, declare(L, base(Q, [class(K, C, Bs, Ms)])), Fs) :- is_list(Ms0), \+ ( member(base(_, Bn), Bs), \+ atom(Bn) ), !, cpp_members_own_names(Ms0, Ex1), append([[C], Ex1, Ex0], Ex), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs).
 cpp_rc_unk_body(I, _, I, []).
+%% ... a member's defined out of its class template, whose names the class's are: `template <class T> T V<T>::g(T a) { W w = a; ... }' over the class's `typedef T W;' was `unknown type name 'W'', a valid program refused; a class with
+%% a base that depends, one that no template's text here defines and a nested one are asked nothing
+cpp_rc_unk_of(scoped(P, _), Ex0, Ex) :- !, P = [tmpl(C, _)], atom(C), '$cpp_tmpl'(C, _, I), I = declare(_, base(_, [S])), ( S = class(_, C, Bs, Ms), \+ ( member(base(_, Bn), Bs), \+ atom(Bn) ) ; S = struct(C, Ms) ), is_list(Ms), cpp_members_own_names(Ms, Ex1), append([[C], Ex1, Ex0], Ex), !.
+cpp_rc_unk_of(_, Ex, Ex).
 cpp_rc_unk_bodies([], _, [], []).
 cpp_rc_unk_bodies([M0|Ms0], Ex, [M|Ms], Fs) :- ( M0 = method(L, Qs, R, N, Ps, V, B0), compound(B0) -> cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, F), M = method(L, Qs, R, N, Ps, V, B) ; M = M0, F = [] ), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs1), append(F, Fs1, Fs).
 cpp_rc_unk_text(X, _, X, []) :- \+ compound(X), !.
@@ -2397,7 +2404,7 @@ cpp_bef_tag(_, _).
 cpp_bef_begin(Units) :- ( nb_current('$ccl_tag_early', e(_, Es)), Es \== [] -> findall(lc(N, L), ( member(unit(Is), Units), cpp_bef_def(Is, N, L), memberchk(N, Es) ), Ls) ; Ls = [] ), nb_setval('$cpp_bef_cls', Ls).
 cpp_bef_def(Is, N, L) :- member(I, Is), ( I = extern_c(_, Js), is_list(Js) -> cpp_bef_def(Js, N, L) ; I = include(_, _, file(_, _, unit(Js))), is_list(Js) -> cpp_bef_def(Js, N, L)
     ;   ( I = declare(L, base(_, [S])) ; I = declaration(L, _, base(_, [S]), _) ), ( S = class(_, N, _, Ms) ; S = struct(N, Ms) ; S = union(N, Ms) ), is_list(Ms), atom(N), integer(L) ).
-cpp_bef_class(N) :- nb_current('$cpp_bef_cls', Ls), Ls = [_|_], atom(N), memberchk(lc(N, Ld), Ls), nb_current('$cpp_in_lib', no), nb_getval('$cpp_making', []), \+ ( nb_current('$cpp_ns_at', At), At \== [], At \== none ), nb_current('$cpp_item_line', L), integer(L), L > 0, cpp_bef_before(L, Ld), !.
+cpp_bef_class(N) :- nb_current('$cpp_bef_cls', Ls), Ls = [_|_], atom(N), memberchk(lc(N, Ld), Ls), nb_current('$cpp_in_lib', no), nb_getval('$cpp_making', []), \+ nb_current('$cpp_ci', [_|_]), \+ ( nb_current('$cpp_ns_at', At), At \== [], At \== none ), nb_current('$cpp_item_line', L), integer(L), L > 0, cpp_bef_before(L, Ld), !.
 cpp_bef_before(L, Ld) :- ( ccl_line_plain(L, F, L1) -> true ; F = none, L1 = L ), ( ccl_line_plain(Ld, Fd, L2) -> true ; Fd = none, L2 = Ld ), ( F == Fd -> L1 < L2 ; cpp_bef_top(F, L1, A), cpp_bef_top(Fd, L2, B), A < B ).
 cpp_bef_top(none, L, L) :- !.
 cpp_bef_top(F, _, L) :- catch(dr_top_include_line(F, L), _, fail), integer(L).
@@ -2409,3 +2416,95 @@ cpp_bef_sig(L, R, Ps, Body) :- ( nb_current('$cpp_bef_cls', [_|_]), Body \== non
 cpp_inc_bounds(L, Vs) :- ( nb_current('$cpp_in_lib', no), is_list(Vs), member(var(_, arr(B, _), _), Vs), compound(B), ck_sub_term(X, B), compound(X), X = sizeof_type(T0), ( T0 = arr(_, T) -> true ; T = T0 ), catch(cpp_inc_class(T, C), _, fail) -> cpp_at_line(L, cpp_inc_refuse(sizeof, C)) ; true ).
 cpp_args_inc_check(E) :- ( E = call(id(F), As), atom(F), As = [_|_], nb_current('$cpp_in_lib', no), catch(ccl_declared(F, fn(_, Ps, _)), _, fail), is_list(Ps), cpp_args_inc(Ps, As, C) -> cpp_inc_refuse(argument, C) ; true ).
 cpp_args_inc([P|Ps], [A|As], C) :- ( arg(1, P, T), T = base(_, [_]), \+ A = '$refused'(_), catch(cpp_inc_class(T, C0), _, fail) -> C = C0 ; cpp_args_inc(Ps, As, C) ).
+%% A NAME THAT ONLY A NAMESPACE NOT AROUND THE USE DECLARES (1.6.214; [basic.lookup.unqual]/4, [namespace.udir]/2): `namespace n { struct Q { }; int zz; } Q x; int f() { return zz; }' was built with no word -- the tables of the
+%% types and of the names are flat --, where nothing at file scope declares Q or zz. The reader keeps for each name of a type (t) and of an object or a function (v) that the program's text declares in a namespace the paths
+%% of the namespaces (cpp_nsh_put/3), and the names that something else declares too -- the file, a block, a class, a header -- apart (cpp_nsh_else/1). A use is such a name's (cpp_nsh/3) where no path is around it: the
+%% namespaces of the place, those of the declarator or of the class's head that the place is in (`int n::f(Q a)', cpp_nsh_decl/2), and those that a using of the program names (cpp_nsh_used/1). A call whose argument may bring
+%% its class's namespace is asked nothing (cpp_nsh_adl/1). It is a note of the item, as a name's before its declaration is (ccl_use_note/3), said at the file's end with clang's correction, `; did you mean 'n::Q'?'
+cpp_nsh_tab(t, '$ccl_nsh_t').
+cpp_nsh_tab(v, '$ccl_nsh_v').
+cpp_nsh_tab(m, '$ccl_nsh_p').
+cpp_nsh_tab(s, '$ccl_nsh_s').
+cpp_nsh_open :- ccl_nm_open('$ccl_nsh_t'), ccl_nm_open('$ccl_nsh_v'), ccl_nm_open('$ccl_nsh_e'), ccl_nm_open('$ccl_nsh_m'), ccl_nm_open('$ccl_nsh_b'), ccl_nm_open('$ccl_nsh_p'), ccl_nm_open('$ccl_nsh_s'), ccl_nm_open('$ccl_nsh_x'), nb_setval('$ccl_nsh_any', []), nb_setval('$ccl_nsh_used', []), nb_setval('$ccl_nsh_dep', []), nb_setval('$ccl_nsq', d([])), nb_setval('$ccl_nsh_ta', a(no)).
+cpp_nsh_text :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_prog_text.
+cpp_nsh_put(K, N, P) :- cpp_nsh_tab(K, T), ( ccl_nm_get(T, N, Ps) -> true ; Ps = [] ), ( memberchk(P, Ps) -> true ; ccl_nm_put(T, N, [P|Ps]), nb_getval('$ccl_nsh_any', A), ( memberchk(N, A) -> true ; nb_setval('$ccl_nsh_any', [N|A]) ) ).
+cpp_nsh_else(N) :- ccl_nm_put('$ccl_nsh_e', N, yes).
+%% ... a type's name that the program's text puts among the types, and whether something had it there before
+cpp_nsh_env(N) :- ( cpp_nsh_text -> ccl_nm_put('$ccl_nsh_m', N, yes) ; true ).
+%% ... a template's, whose set the next file of a command finds as the last one left it: the names of the program's text there are the program's again
+cpp_nsh_tenv(N) :- ( cpp_nsh_text -> ccl_nm_put('$ccl_nsh_m', N, yes), ( nb_current('$ccl_nsh_ptm', Ns) -> true ; Ns = [] ), nb_setval('$ccl_nsh_ptm', [N|Ns]) ; true ).
+cpp_nsh_left(N) :- ( cpp_nsh_text, nb_current('$ccl_nsh_ptm', Ns), memberchk(N, Ns) -> ccl_nm_put('$ccl_nsh_m', N, yes) ; true ).
+cpp_nsh_note(K, N) :- ( atom(N), cpp_nsh_text -> ccl_ns_path_now(P), ( ( P == [] ; ccl_in_block ) -> cpp_nsh_else(N) ; cpp_nsh_put(K, N, P) ) ; true ).
+%% ... a class's own names, whose path has the classes after the namespaces, c(Class): a member's type, an enumerator and a static member, `T x;' over `struct A { typedef int T; };'
+%% ... a tag's or a template's at its head, before its body and its objects use it: `enum class F { X } f = F::X;' beside n's F
+cpp_nsh_now(K, N) :- ( nb_getval('$ccl_class', []) -> cpp_nsh_note(K, N) ; true ).
+cpp_nsh_class(K, N) :- ( cpp_nsh_text, atom(N), \+ ( K == v, ccl_current_class(N) ) -> ( K == v, \+ ccl_nm_get('$ccl_nsh_v', N, _), ccl_tab_find('$ccl_gscope', N, _) -> cpp_nsh_else(N) ; true ), ( cpp_nsh_here(P), \+ memberchk(c(anon), P), \+ ccl_in_block -> cpp_nsh_put(K, N, P) ; cpp_nsh_else(N) ) ; true ).
+cpp_nsh_here(P) :- ccl_ns_path_now(P0), ( nb_current('$ccl_class', Cs) -> true ; Cs = [] ), findall(c(B), ( member(C, Cs), ccl_class_bare(C, B) ), Bs0), reverse(Bs0, Bs), append(P0, Bs, P).
+%% ... an object's or a function's name that a header declared before
+cpp_nsh_before(N) :- ( atom(N), cpp_nsh_text, ccl_ns_depth_now(D), D > 0, \+ ccl_nm_get('$ccl_nsh_v', N, _), ccl_tab_find('$ccl_gscope', N, _) -> cpp_nsh_else(N) ; true ).
+%% ... and one that a header after it declares: the entries of the tables before and after
+cpp_nsh_counts(Cs) :- ( ccl_lang(cpp), nb_current('$ccl_nsh_any', [A|As]) -> findall(N-C, ( member(N, [A|As]), cpp_nsh_count(N, C) ), Cs) ; Cs = [] ).
+cpp_nsh_count(N, C) :- findall(x, ( member(T, ['$ccl_gscope', '$ccl_typedefs', '$ccl_tags']), ccl_tab_member(T, N, _) ), Xs), length(Xs, C).
+cpp_nsh_counted(Cs) :- forall(( member(N-C, Cs), cpp_nsh_count(N, C1), C1 =\= C ), cpp_nsh_else(N)).
+%% ... the namespaces of a declarator's or a class's head, and those that a using names
+cpp_nsh_decl(Q, O) :- ( nb_current('$ccl_nsq', O) -> true ; O = d([]) ), ( Q = scoped(P, _), is_list(P), ccl_lang(cpp) -> O = d(P0), findall(X, ( member(X0, P), ccl_class_bare(X0, X) ), Px), append(Px, P0, P1), b_setval('$ccl_nsq', d(P1)) ; true ).
+cpp_nsh_used(U) :- ( cpp_nsh_text -> ( U = namespace(Q) -> ( Q = scoped(P0, N) -> append(P0, [N], P1) ; P1 = [Q] ), ccl_nsalias_path(P1, P2), last(P2, X), W = ns(X) ; U = name(Q), ( Q = scoped(_, N) -> true ; N = Q ), W = name(N) ), nb_getval('$ccl_nsh_used', Us), ( memberchk(W, Us) -> true ; nb_setval('$ccl_nsh_used', [W|Us]) ) ; true ).
+%% ... the name K's, t or v, that no place around declares, its paths
+cpp_nsh(K, N, Ps) :- atom(N), ccl_lang(cpp), findall(P, ( ( K == v -> member(K1, [v, t, m]) ; K1 = K ), cpp_nsh_tab(K1, T), ccl_nm_get(T, N, Ps0), member(P, Ps0) ), Ps), Ps = [P1|_], ccl_use_here(_), \+ nb_current('$ccl_use_off', o(yes)),
+    ( ( K \== s, ccl_nm_get('$ccl_nsh_p', N, _) ; ccl_nm_get('$ccl_nsh_t', N, _) ) -> ccl_nm_get('$ccl_nsh_m', N, _) ; true ), \+ ccl_nm_get('$ccl_nsh_e', N, _), \+ ccl_nm_get('$ccl_prog_names', N, _), cpp_nsh_here(H0), \+ append(P1, _, H0), ccl_ns_open_path(H0, H), nb_getval('$ccl_nsh_used', Us), \+ memberchk(name(N), Us), ( nb_current('$ccl_nsq', d(D)) -> true ; D = [] ),
+    \+ ( member(P, Ps), cpp_nsh_seen(P, H, D, Us) ), \+ ccl_fr_find('$ccl_scope', N, _), \+ ccl_value_param(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), ( memberchk(N, Fs) ; Fs \== [], ccl_nm_get('$ccl_nsh_b', N, _) ) ), \+ ( nb_current('$ccl_use_pending', p(Pd)), memberchk(N, Pd) ), \+ ( nb_current('$ccl_tpnames', Tp), member(Ns, Tp), memberchk(N, Ns) ).
+cpp_nsh_seen(P, H, D, Us) :- ccl_ns_open_path(P, Q), ( Q == [] ; append(Q, _, H) ; last(Q, X0), ( X0 = c(X) -> true ; X = X0 ), ( memberchk(ns(X), Us) ; ccl_nsalias_path(D, D1), memberchk(X, D1) ) ), !.
+%% ... clang's correction: the one namespace's, whose qualifiers count as edits
+cpp_nsh_fix(N, Ps, at(W)) :- \+ nb_current('$dr_no_spell', yes), \+ ( member(P, Ps), member(c(C), P), ccl_known_template(C) ), findall(Q, ( member(P, Ps), \+ memberchk(anon, P), ccl_ns_open_path(P, Q) ), Qs0), sort(Qs0, [Q]), cpp_nsh_here(H0), ccl_ns_open_path(H0, H), cpp_nsh_rest(Q, H, R), length(R, K), atom_length(N, NL), ( NL // K >= 3 -> true ; NL =< 2, K =< NL ), !, cpp_nsh_plain(R, R0), append(R0, [N], R1), atomic_list_concat(R1, '::', W).
+cpp_nsh_fix(_, _, none).
+cpp_nsh_plain(P, Q) :- findall(X, ( member(X0, P), ( X0 = c(X) -> true ; X = X0 ) ), Q).
+cpp_nsh_rest([X|Q], [X|H], R) :- Q \== [], !, cpp_nsh_rest(Q, H, R).
+cpp_nsh_rest(Q, _, Q).
+%% ... a type's name among specifiers: its note, and one that has no correction is a name that nothing declares
+cpp_nsh_spec(Sc, S0, N0, N) :- ( cpp_nsh(t, N0, Ps) -> cpp_nsh_fix(N0, Ps, X), ( ( Sc == typename, S0 = [_|S1], ( cpp_nsh_stars(S1) ; X == none, ( S1 = [tok(p, ')', _)|_] ; nb_current('$ccl_nsh_ta', a(yes)) ) ) ; X == none, member(Pd, Ps), memberchk(c(_), Pd) ) -> atom_concat(N0, '-@late', N) ; ( Ps = [Pc], memberchk(c(_), Pc) -> cpp_nsh_plain(Pc, Pp), N = scoped(Pp, N0) ; N = N0 ), ( S0 = [tok(_, _, L)|_] -> true ; ccl_here(_, L) ), cpp_nsh_add(type, X, N0, L) ) ; N = N0 ).
+cpp_nsh_stars([tok(p, '*', _)|S]) :- ( S = [tok(p, ')', _)|_] -> true ; cpp_nsh_stars(S) ).   % `(Q *) p' and `sizeof(Q *)', an expression to clang, whose name it does not correct
+cpp_nsh_add(K, X, N, L) :- cpp_nsh_use_add(nsh(K, X), N, L).
+cpp_nsh_use_add(K, N, L) :- ccl_use_here(F), ( nb_current('$ccl_uses', u(Us)) -> true ; Us = [] ), ccl_line_code(F, L, C), b_setval('$ccl_uses', u([use(K, N, C)|Us])).
+%% ... a value's that a class's member alone is, corrected to its path; a name that is called keeps the words of the desugaring
+cpp_nsh_member([_|S], N, L, E) :- \+ ( S = [tok(p, O, _)|_], memberchk(O, ['(', '{']) ), cpp_nsh(v, N, Ps), \+ ( member(P, Ps), \+ memberchk(c(_), P) ), \+ ccl_tab_find('$ccl_gscope', N, _), \+ nb_current('$ccl_ue_any', yes),
+    cpp_nsh_fix(N, Ps, X), ( X = at(_), Ps = [P1|_] -> cpp_nsh_plain(P1, Pp), E = scoped(Pp, N), cpp_nsh_add(value, X, N, L) ; atom_concat(N, '-@late', N1), E = id(N1) ).
+%% ... a value's or a call's
+cpp_nsh_value(K, N, As, L) :- cpp_nsh(v, N, Ps), \+ ( member(Pc, Ps), memberchk(c(_), Pc) ), ( K == call -> \+ cpp_nsh_adl(As) ; true ), ( ( K == braced ; ccl_nm_get('$ccl_nsh_p', N, _), \+ ccl_nm_get('$ccl_nsh_v', N, _) ) -> X = none ; cpp_nsh_fix(N, Ps, X) ), cpp_nsh_add(value, X, N, L).
+%% ... a base's name, its own and one that a class inherits from it, `Q' in `struct S : n::R' over `struct R : Q'
+cpp_nsh_base(Q, S0) :- ( cpp_nsh(t, Q, Ps), S0 = [tok(_, _, L)|_] -> cpp_nsh_fix(Q, Ps, X), cpp_nsh_add(base, X, Q, L) ; true ), ( ( Q = scoped(_, N) -> true ; N = Q ), atom(N), cpp_nsh_text -> ccl_nm_put('$ccl_nsh_b', N, yes) ; true ).
+cpp_nsh_adl(As) :- member(A, As), \+ ccl_use_lit_arg(A), \+ ( catch(ccl_type_of(A, T0), _, fail), nonvar(T0), catch(once(ccl_resolve_type(T0, T)), _, fail), ccl_is_arith(T) ), !.
+%% ... the first name of a path and a template's name before its arguments: a class's or a namespace's of a namespace, `Q::s', and a template's; a variable template's name has no correction
+cpp_nsh_tmpl(I, N) :- cpp_nsh_note(m, N), ( I = declaration(_, _, _, [var(_, T, _)|_]), T \= fn(_, _, _), atom(N), cpp_nsh_text -> ccl_nm_put('$ccl_nsh_x', N, yes) ; true ).
+cpp_nsh_seg(Mode, S0, [tok(_, _, L)|_], S, S) :- ( S0 = tmpl(N, _), cpp_nsh(m, N, Ps) -> ( ccl_nm_get('$ccl_nsh_x', N, _) -> X = none ; cpp_nsh_fix(N, Ps, X) ), ( Mode == type -> K = tmpl ; K = value ), cpp_nsh_add(K, X, N, L)
+    ;   atom(S0), S = [tok(p, '::', _)|_], ( cpp_nsh(t, S0, Ps) -> true ; cpp_nsh(s, S0, Ps) ) -> cpp_nsh_fix(S0, Ps, X), cpp_nsh_add(value, X, S0, L)
+    ;   true ).
+%% ... clang++ reads the path of a declarator's name twice
+cpp_nsh_again(scoped([S|_], _)) :- atom(S), nb_current('$ccl_uses', u([U|Us])), U = use(nsh(value, at(_)), S, _), !, b_setval('$ccl_uses', u([U, U|Us])).
+cpp_nsh_again(_).
+%% ... said at the file's end
+cpp_nsh_words(Us0, Us) :- partition(cpp_nsh_use, Us0, Vs, Us), cpp_nsh_words_(Vs, []).
+cpp_nsh_words_([], _).
+cpp_nsh_words_([V|Vs], Bs) :- findall(x, member(V, Bs), Es), length(Es, K), cpp_nsh_word(V, K), cpp_nsh_words_(Vs, [V|Bs]).   % one name twice on a line is two errors
+cpp_nsh_use(use(nsh(_, _), _, _)).
+cpp_nsh_word(use(nsh(K, X), N, C), K0) :- ( ccl_line_plain(C, F, L) -> true ; nb_getval('$ccl_use_soft_file', F), L = C ), cpp_nsh_say(K, N, W0), ( X = at(Q) -> atomic_list_concat([W0, '; did you mean ''', Q, '''?'], W), ( cpp_nsh_place(F, Q, N, L, DL) -> Ns = [n(F, DL, ['''', Q, ''' declared here'])] ; Ns = [] ) ; W = W0, Ns = [] ), ccl_ref_note(F, L, [W], Ns), ccl_soft(error(refusal(W, here(F, L)), again(K0))).
+cpp_nsh_say(type, N, W) :- atomic_list_concat(['unknown type name ''', N, ''''], W).
+cpp_nsh_say(value, N, W) :- atomic_list_concat(['use of undeclared identifier ''', N, ''''], W).
+cpp_nsh_say(tmpl, N, W) :- atomic_list_concat(['no template named ''', N, ''''], W).
+cpp_nsh_say(base, _, 'expected class name') :- nb_current('$dr_no_spell', yes), !.
+cpp_nsh_say(base, N, W) :- atomic_list_concat(['unknown class name ''', N, ''''], W).
+%% ... the last declaration of the name in the file's text before the use, in a namespace's braces alone
+cpp_nsh_place(F, _, N, L, DL) :- catch(dr_en_toks(F, Ts), _, fail), cpp_nsh_scan(Ts, [], N, L, none, DL), integer(DL).
+cpp_nsh_scan([], _, _, _, DL, DL).
+cpp_nsh_scan([T|Ts], St, N, L, D0, DL) :-
+    (   T = tok(kw, namespace, _), cpp_nsh_ns(Ts, Ts1) -> ( Ts = [tok(id, N, L1)|_], integer(L1), L1 =< L -> D1 = L1 ; D1 = D0 ), cpp_nsh_scan(Ts1, [ns|St], N, L, D1, DL)
+    ;   T = tok(kw, K, _), memberchk(K, [struct, class, union, enum]), ( St == [] ; St = [ns|_] ), cpp_nsh_head(Ts, Ts1) -> ( once(member(tok(id, X, L1), Ts)) -> true ; true ), ( X == N, St = [ns|_], integer(L1), L1 =< L -> D1 = L1 ; D1 = D0 ), cpp_nsh_scan(Ts1, [ns|St], N, L, D1, DL)
+    ;   T = tok(p, O, _), memberchk(O, ['{', '(']) -> cpp_nsh_scan(Ts, [O|St], N, L, D0, DL)
+    ;   T = tok(p, O, _), memberchk(O, ['}', ')']) -> ( St = [_|St1] -> true ; St1 = [] ), cpp_nsh_scan(Ts, St1, N, L, D0, DL)
+    ;   T = tok(p, '=', _), St = [ns|_] -> cpp_nsh_scan(Ts, [init|St], N, L, D0, DL)   % an initializer declares nothing
+    ;   T = tok(p, O, _), memberchk(O, [';', ',']), St = [init|St1] -> cpp_nsh_scan(Ts, St1, N, L, D0, DL)
+    ;   T = tok(id, N, L1), integer(L1), L1 =< L, St = [ns|_], Ts = [tok(p, O, _)|_], memberchk(O, [';', '{', ':', '=', ',', '(', '[', '}']) -> cpp_nsh_scan(Ts, St, N, L, L1, DL)
+    ;   cpp_nsh_scan(Ts, St, N, L, D0, DL) ).
+cpp_nsh_head([tok(p, '{', _)|Ts], Ts) :- !.
+cpp_nsh_head([tok(K, V, _)|Ts0], Ts) :- ( K == id -> true ; K == p, memberchk(V, ['::', ':', ',', '<', '>']) ; K == kw, memberchk(V, [public, private, protected, virtual, class, struct, unsigned, signed, char, short, int, long]) ), cpp_nsh_head(Ts0, Ts).
+cpp_nsh_ns([tok(p, '{', _)|Ts], Ts) :- !.
+cpp_nsh_ns([tok(K, V, _)|Ts0], Ts) :- ( K == id -> true ; K == p, V == '::' ; K == kw, V == inline ), cpp_nsh_ns(Ts0, Ts).
