@@ -269,6 +269,7 @@ cpp_xvalue_call(call(id(F), _)) :- atom(F), ccl_declared(F, fn(rref(_, _), _, _)
 cpp_xvalue_call(call(F, _)) :- cpp_indirect_ret(F, rref(_, _)).   % ... through a pointer to a function (1.6.214)
 cpp_xvalue_call(call(global_fn(F), _)) :- atom(F), ccl_gdeclared(F, fn(rref(_, _), _, _)).   % ... the file's function by a path, beside a local of its name (1.6.211; cpp_lvalue/1)
 cpp_indirect_ret(F, R) :- nb_getval('$cpp_in_lib', no), nonvar(F), ( F = id(N) -> atom(N) ; F = arrow(cast(ptr(_, base(_, [struct(VT, none)])), _), _) -> atom(VT) ; F \= global_fn(_), F \= member(_, _), F \= arrow(_, _), F \= scoped(_, _) ), \+ ( F = id(N1), ccl_declared(N1, fn(_, _, _)) ), catch(ccl_type_of(F, T0), _, fail), T0 \== unknown, catch(( ccl_unref(T0, T), ir_callee_fn(T, R0, _) ), _, fail), !, R = R0.
+cpp_indirect_ret(F, R) :- nb_getval('$cpp_in_lib', no), nonvar(F), ( F = member(_, M) ; F = arrow(_, M) ), atom(M), catch(ccl_type_of(F, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, ptr(_, _)), _, fail), catch(ir_callee_fn(T0, R0, _), _, fail), !, R = R0.   % ... that a data member holds, `x.cb().k = 1' (1.6.214): `expression is not assignable'
 %% AN ARITHMETIC ARGUMENT OF ANOTHER ARITHMETIC TYPE IS A CONVERSION, an exact match is not ([over.ics.rank]/3; 0.121): it costs one demerit, the
 %% reference-binding kind, so that of two templates that tie on the class conversions the one that takes the arguments as they are wins.
 %% libc++'s std::variant picks its alternative so (`__overload<int, 0>' and `__overload<double, 1>' called with an int), and the program's
@@ -693,6 +694,7 @@ cpp_deduce_one(PT, A, TPs, B0, B) :- ( cpp_deduce_type(A, AT0) -> cpp_ptr_decay(
 %% 0.201): `template <class R, class... A> int arity(R (*)(A...))' called with a function's name, and libc++'s guide `function(_Rp
 %% (*)(_Ap...)) -> function<_Rp(_Ap...)>' of `std::function f{twice};', deduced nothing from the function type, `cannot_deduce(R)'
 cpp_ptr_decay(ptr(_, _), AT0, AT) :- catch(ccl_resolve_type(AT0, R), _, fail), ( R = fn(_, _, _) -> AT = ptr([], R) ; R = arr(_, E) -> AT = ptr([], E) ), !.
+cpp_ptr_decay(ptr(_, _), AT0, AT) :- cpp_own_pointee_strip(AT0, AT), AT \== AT0, !.   % an owner handed to `T *p' gives T with no word of its own (1.6.214): `pick(v, 1)' over `own int *v' made an own parameter, which took the block
 cpp_ptr_decay(_, AT, AT).
 %% ... judged on the DESUGARED argument where the raw one cannot tell: `std::forward<_That>(__opt).__get()' is a
 %% member call whose instance returns `const value_type &' -- read raw it was no lvalue, `_Args' deduced the plain

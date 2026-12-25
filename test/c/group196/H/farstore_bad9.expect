@@ -1,1 +1,1 @@
-farstore_bad9.c:4: error: a borrow stored where it cannot be followed: 'u' in assign(=,deref(id(w)),compound_lit(base([],[struct('R',none)]),init([item([],arrow(id(b),p)),item([],addr(id(u)))]))) (function f)
+farstore_bad9.c:4: error: a borrow stored where it cannot be followed: 'u' in assign(=,arrow(id(w),q),addr(id(u))) (function f)

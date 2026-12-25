@@ -1,0 +1,1 @@
+recwhole_bad12.c:7: error: owner leaked: 't.name' in scope_end (function f)

@@ -1,0 +1,1 @@
+litover_bad2.c:7: error: owner overwritten while live: 't.y.name' in assign(=,id(t),compound_lit(base([],[struct(two,none)]),init([item([],init([item([field(n)],int(1))]))]))) (function main)

@@ -2074,6 +2074,7 @@ ccl_add_tie(Y, ptr(Q, T), ptr([tie(Y)|Q], T)) :- !.
 ccl_add_tie(Y, block(Q, T), block([tie(Y)|Q], T)) :- !.
 ccl_add_tie(Y, arr(N, T0), arr(N, T)) :- !, ccl_add_tie(Y, T0, T).
 ccl_add_tie(Y, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_tie(Y, R0, R).
+ccl_add_tie(Y, ref(Q, T), ref([tie(Y)|Q], T)) :- !.   % C++: `node &at(scene &s, int i) tie s' (1.6.214): the tie was dropped with no word, so what the reference named was used after its object's memory was freed
 ccl_add_tie(_, T, T).
 %% the field that a tie names, `tie t->a' (1.6.214): the qualifier tie_field(Path) beside tie(t), the path as the check keys it
 ccl_add_tie_field(F, base(Q, S), base([tie_field(F)|Q], S)) :- !.
@@ -2081,13 +2082,15 @@ ccl_add_tie_field(F, ptr(Q, T), ptr([tie_field(F)|Q], T)) :- !.
 ccl_add_tie_field(F, block(Q, T), block([tie_field(F)|Q], T)) :- !.
 ccl_add_tie_field(F, arr(N, T0), arr(N, T)) :- !, ccl_add_tie_field(F, T0, T).
 ccl_add_tie_field(F, fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_add_tie_field(F, R0, R).
+ccl_add_tie_field(F, ref(Q, T), ref([tie_field(F)|Q], T)) :- !.
 ccl_add_tie_field(_, T, T).
 ccl_tie_field_of(fn(R, _, _), F) :- !, ccl_tie_field_of(R, F).
 ccl_tie_field_of(arr(_, T), F) :- !, ccl_tie_field_of(T, F).
-ccl_tie_field_of(T, F) :- ( T = base(Q, _) ; T = ptr(Q, _) ; T = block(Q, _) ), !, memberchk(tie_field(F), Q).
+ccl_tie_field_of(T, F) :- ( T = base(Q, _) ; T = ptr(Q, _) ; T = block(Q, _) ; T = ref(Q, _) ), !, memberchk(tie_field(F), Q).
 ccl_tie_of(base(Q, _), Y) :- memberchk(tie(Y), Q), !.
 ccl_tie_of(ptr(Q, _), Y) :- memberchk(tie(Y), Q), !.
 ccl_tie_of(block(Q, _), Y) :- memberchk(tie(Y), Q), !.
+ccl_tie_of(ref(Q, _), Y) :- memberchk(tie(Y), Q), !.
 ccl_tie_of(arr(_, T), Y) :- !, ccl_tie_of(T, Y).
 ccl_tie_of(fn(R, _, _), Y) :- !, ccl_tie_of(R, Y).
 %% an ASM LABEL, `int f(void) __asm__("g")' (0.194): the declared name's symbol, kept as the qualifier asm(Name, Sym) where a
