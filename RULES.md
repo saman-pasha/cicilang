@@ -16674,6 +16674,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - AN EXPANSION OF A PATTERN AS THE LAST ARGUMENT OF A TEMPLATE-ID ([temp.deduct.type]/9, /10; 1.6.214; `cpp_match_packed/6`), `f(V<D<T,
   int>...>)`, `V<I<N>...>`, `struct S<A<T>...>`: each argument left is matched with the pattern, and each pack takes its element of every
   match. The calls were `no matching function`, the partial specializations THE PRIMARY, WITH NO WORD. `packpat1.cpp`. (1.6.214)
+- A PACK OF WHICH SOME ARGUMENTS ARE WRITTEN IS EXTENDED BY DEDUCTION ([temp.arg.explicit]/9; 1.6.214;
+  `cpp_open_given/3`, `cpp_open_extend/4`): a parameter that names it takes part, `f<int>(v)` over `template <class...
+  T> int f(V<T...>)` and a `V<int, char>`, `pre<int>(v)` over `V<A<T>...>` and a value pack's `sq<4>(s)`, each `no
+  matching function`, valid C++. The written ones stand, so `f<char>(v)` is none, with clang++'s note, `could not match
+  'char' against 'int'`, and an argument of another type is `could not match 'V<int, T...>' against 'int'`
+  (`cpp_rc_opened/4`). A member template's candidates have the notes of the arguments that a call writes too,
+  `s.m<int>()`. `packext1.cpp`, `packext2.cpp`. (1.6.214)
 - A REFERENCE AS AN ARGUMENT OF A PARAMETER'S TEMPLATE-ID, `f(V<const T &>)`, is matched with a reference of its kind ([temp.deduct.type]/8;
   1.6.214): T was bound to the reference itself, `f(V<T *&>)` was `no matching function`, and a `V<int &>` was taken for a `V<const T &>`.
   The notes of a pointer and of a reference are clang++'s, `could not match 'type-parameter-0-0 &' against 'int'` (`cpp_rc_inner/4`).
