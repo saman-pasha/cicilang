@@ -1,0 +1,5 @@
+// a member alias template called, through its class, a base and in a member function
+extern "C" int printf(const char *, ...);
+template <class T> struct O { template <class U> struct In { int a() { return sizeof(U) * 10 + sizeof(T); } }; template <class U> using Al = In<U>; template <class U> using Bl = U; template <int N> using Cl = In<char[N]>; int mine() { return Al<char>().a() + Bl<int>(3.7) + Cl<5>().a(); } };
+struct Q { int v; Q(int a, int b = 1) : v(a * 10 + b) {} }; struct D : O<int> { template <class U> using P = U *; template <class U> using Id = U; int m() { return P<int>() == nullptr; } int n(int x) { return Id<Q>(x, 2).v + Id<Q>(x).v + Id<Q>{ x, 3 }.v + Bl<char>(300) + Id<int>(); } };
+int main(int c, char **) { printf("%d %d %d %d\n", O<short>::Al<int>().a(), O<short>::Bl<int>(), O<short>::Bl<int>(2.5), D::Bl<short>(c + 70000)); printf("%d %d %d %d\n", D::Al<char>{}.a(), (int) O<short>::Bl<char>(c + 64), D::P<int>() == nullptr, D().m()); printf("%d %d %d\n", D().n(4), O<long>().mine(), O<char>::Cl<7>().a()); return 0; }

@@ -3099,7 +3099,7 @@ dr_diag(F, not_lowered(ref_member_temp_at(N, CL)), _) :- integer(CL), dr_value_t
 dr_diag(F, not_lowered(undeclared_star(N)), where(_, line(L))) :- !, ( catch(dr_typo_use(F, L, N, C, Pl), _, fail) -> dr_error(F, L, ['use of undeclared identifier ''', N, '''; did you mean ''', C, '''?']), ( Pl = td(Pl1) -> true ; Pl1 = Pl ), dr_typo_note(Pl1, C) ; dr_error(F, L, ['use of undeclared identifier ''', N, '''']) ), dr_error(F, L, ['expected expression']), catch(dr_alignof_star(F, L, N), _, true).   % `sizeof(N *)' (1.6.183, ir_undeclared_tname/2)
 dr_diag(F, not_lowered(undeclared_use(N)), where(Fn, line(L))) :- catch(dr_typo_use(F, L, N, C, Pl), _, fail), !, ( Pl = td(Pl1) -> Hd = 'unknown type name ''' ; Pl1 = Pl, Hd = 'use of undeclared identifier ''' ), dr_error(F, L, [Hd, N, '''; did you mean ''', C, '''?']), dr_undeclared_notes(F, L, N), dr_typo_note(Pl1, C), ( Fn \== file -> catch(dr_alignof_after(F, L, N, ')'), _, true) ; true ).   % ... and clang's correction of its spelling (1.6.196)
 dr_diag(F, not_lowered(W), where(Fn, line(L))) :- dr_call_text(W, Ps), !, dr_error(F, L, Ps), ( W = undeclared_use(N0) -> dr_undeclared_notes(F, L, N0) ; true ), ( W = undeclared_call(N) -> ( catch(dr_typo_call(F, L, N), _, true) -> true ; true ) ; W = undeclared_use(N), \+ ccl_lang(cpp), Fn \== file -> catch(dr_alignof_after(F, L, N, ')'), _, true) ; true ).   % ... in a function: a file's own is the read's note (1.6.185)
-dr_diag(F, not_lowered(enumerator_not_constant(M)), where(_, line(L))) :- integer(L), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_error(F, L2, ['expression is not an integral constant expression']), dr_refusal_notes('expression is not an integral constant expression', F, L2).
+dr_diag(F, not_lowered(enumerator_not_constant(M0)), where(_, line(L))) :- integer(L), ( M0 = fixed(M) -> true ; M = M0 ), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_value_text(enumerator_not_constant(M0), Ps), Ps = [W], dr_error(F, L2, Ps), dr_refusal_notes(W, F, L2).
 dr_diag(F, not_lowered(targ_not_constant), where(_, line(L))) :- !, dr_value_text(targ_not_constant, Ps), dr_error(F, L, Ps), Ps = [M], dr_refusal_notes(M, F, L).   % a template's argument (1.6.196)
 dr_diag(F, not_lowered(targ_conversion(T, K, P, N)), where(_, line(L))) :- !, dr_value_text(targ_conversion(T, K, P, N), Ps), dr_error(F, L, Ps), ( catch(dr_tparam_line(F, N, P, PL), _, fail) -> dr_note_line(F, PL, ['template parameter is declared here']) ; true ).
 dr_diag(F, not_lowered(case_nonconst), where(_, line(L))) :- !, dr_value_text(case_nonconst, [M]), dr_error(F, L, [M]), dr_refusal_notes(M, F, L).   % C's too (1.6.196, ccl_c_const_note/3)
@@ -3510,6 +3510,7 @@ dr_value_text(ref_list_temp(T), ['non-const lvalue reference to type ''', T, '''
 dr_value_text(targ_conversion(T, K, _, _), ['conversion from ''', T, ''' to ''', K, ''' is not allowed in a converted constant expression']).
 dr_value_text(case_narrow(V, A), ['case value evaluates to ', V, ', which cannot be narrowed to type ''', A, ''' [-Wc++11-narrowing]']).   % (1.6.214, cpp_case_narrow/2)
 dr_value_text(targ_narrowed(V, A), ['non-type template argument evaluates to ', V, ', which cannot be narrowed to type ''', A, ''' [-Wc++11-narrowing]']).
+dr_value_text(enumerator_not_constant(fixed(_)), ['enumerator value is not a constant expression']) :- !.
 dr_value_text(enumerator_not_constant(_), ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant (1.6.94)
 dr_value_text(ref_var_no_init(N), ['declaration of reference variable ''', N, ''' requires an initializer']).   % (1.6.214, cpp_explicit_vars/4)
 dr_value_text(ref_requires_init(A), ['reference to type ''', A, ''' requires an initializer']).   % C++: a reference member's `c()' (1.6.98, cpp_ref_empty_words/5)
@@ -5120,6 +5121,7 @@ dr_word_place_(W, Mode, V, F, L, L1, Ns) :- ( dr_value_place(F, L, Mode, V, Pl) 
 %% with a null pointer in a macro's body say nothing. The words were said at the statement's line with no note, and the three each
 %% time
 dr_op_word(shift_overflow, sh).
+dr_op_word(writable_str(_, S), ws(S)).
 dr_op_word(shift_negative, sn).
 dr_op_word(shift_neg_value, sv).
 dr_op_word(shift_result(_, _, _, _), sr).
@@ -5143,6 +5145,8 @@ dr_op_word(excess_at(_, _, _), ex).
 dr_op_word(ptr_to_int(_, _, _, _), ca).
 dr_op_word(sizeof_arr(_, _, _), sa).
 dr_op_word(int_to_ptr(_, _, _, _), ca).
+%% ... a literal that C++ converts to a `char *' (1.6.214, ir_writable_str/2): its own line, and the macro that writes it
+dr_op_place(writable_str(_, S), F, L, at(L1, Ns)) :- !, S =.. [K, Cs], dr_vp_tokens(F, L, Xs), findall(LT, dr_ws_at(Xs, K, Cs, LT), LTs), dr_vl_next(F, L, opw(ws(S)), I), nth1(I, LTs, LT0), dr_line_file(LT0, L1), dr_line_notes(LT0, Ns).
 dr_op_place(ptr_bool(K, N), F, L, R) :- !, dr_vp_tokens(F, L, Xs), findall(LT, dr_op_addr(Xs, K, N, LT), LTs), dr_vl_next(F, L, opw(pb(K, N)), I), nth1(I, LTs, LT0),
     ( LT0 = b(_, _, _) -> R = drop ; dr_line_file(LT0, L1), dr_line_notes(LT0, Ns), R = at(L1, Ns) ).
 dr_op_place(excess_at(_, d(Shape, X), Rn), F, L, at(L1, Ns)) :- !, dr_vp_tokens(F, L, Xs), dr_ex_lists(Xs, Lists), dr_ex_cands(Lists, Rn, Shape, X, Cs0), ( Cs0 == [], Shape == list, X \== none -> dr_ex_cands(Lists, Rn, scalar, X, Cs) ; Cs = Cs0 ),
@@ -5191,6 +5195,10 @@ dr_op_const(Ts0, V) :- dr_vp_bare(Ts0, Ts), ( dr_split_top(Ts, ',', Ps), Ps = [_
 dr_op_same(A0, B0) :- dr_vp_bare(A0, A), dr_vp_bare(B0, B), findall(K-X, member(tok(K, X, _), A), Xs), findall(K-X, member(tok(K, X, _), B), Ys), Xs == Ys.
 dr_op_names(Ts, N) :- member(tok(id, M, _), Ts), M == N, !.
 dr_op_null(Ts) :- ( dr_op_const(Ts, V) -> V =:= 0 ; append(_, [tok(p, '*', _), tok(p, ')', _)|_], Ts) -> true ; Ts = [tok(kw, nullptr, _)] ).
+%% ... a literal of these characters, in one token or in several beside one another
+dr_ws_at(Xs, K, Cs, LT) :- append(P, [tok(K, C1, LT)|R], Xs), \+ last(P, tok(K, _, _)), dr_ws_rest(R, K, Rs), append([C1|Rs], Cs).
+dr_ws_rest([tok(K, C, _)|R], K, [C|Cs]) :- !, dr_ws_rest(R, K, Cs).
+dr_ws_rest(_, _, []).
 %% an object's address, a function's or an array's name where a truth value is asked, the place of its first token
 dr_op_addr(Xs, address, N, LT) :- append(_, [A, tok(p, '&', LT), tok(id, N, _), B|_], Xs), dr_op_truth(A, B).
 dr_op_addr(Xs, K, N, LT) :- K \== address, append(_, [A, tok(id, N, LT), B|_], Xs), dr_op_truth(A, B).
@@ -7805,6 +7813,7 @@ dr_warn_words(bitfield_trunc(S, V, V1, _), M, ' [-Wbitfield-constant-conversion]
 dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
 dr_warn_words(sizeof_decay(P, A), M, ' [-Wsizeof-array-decay]') :- !, atomic_list_concat(['sizeof on pointer operation will return size of \'', P, '\' instead of \'', A, '\''], M).   % 1.6.196 (ir_uneval_decay/4)
 dr_warn_words(member_semi, 'expected \';\' at end of declaration list', '') :- !.   % 1.6.196 (ccl_ext_word/4)
+dr_warn_words(tn_missing(Q), M, ' [-Wc++20-extensions]') :- !, atomic_list_concat(['missing ''typename'' prior to dependent type name ''', Q, ''' is a C++20 extension'], M).   % 1.6.214, ccl_tn_item/3
 dr_warn_words(range_init, 'range-based for loop initialization statements are a C++20 extension', ' [-Wc++20-extensions]') :- !.   % 1.6.214
 dr_warn_words(label_end, M, Fl) :- !, ( ccl_lang(cpp) -> Std = 'C++23', Fl = ' [-Wc++23-extensions]' ; Std = 'C23', Fl = ' [-Wc23-extensions]' ), atomic_list_concat(['label at end of compound statement is a ', Std, ' extension'], M).
 dr_warn_words(label_decl, 'label followed by a declaration is a C23 extension', ' [-Wc23-extensions]') :- !.   % (1.6.214, ccl_label_body//2)
@@ -7869,6 +7878,7 @@ dr_warn_words(range_cmp(K, S, R), M, ' [-Wtautological-constant-out-of-range-com
 dr_warn_words(defaulted(K, _), W, ' [-Wdefaulted-function-deleted]') :- !, memberchk(K-S, [default-'default constructor', copy-'copy constructor', move-'move constructor', assign-'copy assignment operator', massign-'move assignment operator', dtor-destructor]), atomic_list_concat(['explicitly defaulted ', S, ' is implicitly deleted'], W).   % (1.6.214, cpp_defaulted_check/1)
 dr_warn_words(typeid_effects, 'expression with side effects will be evaluated despite being used as an operand to ''typeid''', ' [-Wpotentially-evaluated-expression]') :- !.   % (1.6.214, cpp_expr/3's typeid)
 dr_warn_words(closure_true, 'address of lambda function pointer conversion operator will always evaluate to ''true''', ' [-Wpointer-bool-conversion]') :- !.   % C++: a closure as a truth value (1.6.196, cpp_conv_to/4)
+dr_warn_words(writable_str(A, _), M, ' [-Wwritable-strings]') :- !, atomic_list_concat(['ISO C++11 does not allow conversion from string literal to \'', A, '\''], M).   % (1.6.214, ir_writable_str/2)
 dr_warn_words(ptr_bool(address, N), M, ' [-Wpointer-bool-conversion]') :- !, atomic_list_concat(['address of \'', N, '\' will always evaluate to \'true\''], M).   % an object's address (1.6.107's mend)
 dr_warn_words(ptr_bool(K, N), M, ' [-Wpointer-bool-conversion]') :- !, dr_never_null_words(K, N, W), atomic_list_concat(['address of ', W, ' will always evaluate to \'true\''], M).   % 1.6.107, ir_ptr_bool_warn/1
 dr_warn_words(abs_unsigned(S, _), M, ' [-Wabsolute-value]') :- !, atomic_list_concat(['taking the absolute value of unsigned type \'', S, '\' has no effect'], M).   % 1.6.123
