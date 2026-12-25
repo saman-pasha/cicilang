@@ -1,4 +1,1 @@
-classcopy_bad3.cpp:5: error: unknown type name 'vector_ptr_own_int'
-classcopy_bad3.cpp:5: note: expanded from macro 'vector' on int *
-classcopy_bad3.cpp:5: error: unknown type name 'vector_ptr_own_int'
-classcopy_bad3.cpp:5: note: expanded from macro 'vector' on int *
+classcopy_bad3.cpp:5: error: not lowered yet: copy_of_a_class_with_destructor('Bag') (function file)

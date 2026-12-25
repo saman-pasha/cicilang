@@ -15291,6 +15291,10 @@ is in `test/cpp/run/`.
   const { return ap(f); } int b() { return ap(f); }` over `template <class X> int ap(X &x) { return x(); }` made
   `ap<const F>` for both, `2 2` where clang++ answers `2 1`, since the candidates of a call of the same words were kept
   by the member's own type. `test/c/group196/H/tdconstlib1.cpp` to `tdconstlib4.cpp`, `shapeconst.cpp`. (1.6.214)
+- AN OBJECT OF STATIC STORAGE MADE OF A BRACED LIST IS ITS INITIALIZER-LIST CONSTRUCTOR'S (1.6.214;
+  [over.match.list]/1.1; `cpp_il_object/2`, `cpp_il_arg/3`): `L g = {5};` and `const L &r = {5};` at file scope over
+  `L(int)` and `L(std::initializer_list<int>)` were made by the first, with no word, where a local's was right, and so
+  was each such element of a file's array. `ilglobal1.cpp`, `ilglobal2.cpp`. (1.6.214)
 - A BRACED MEM-INITIALIZER, AND A REFERENCE BOUND TO A BRACED LIST (1.6.214; [over.match.list]/1.1, [class.base.init]/7,
   [dcl.init.list]/3.9, /3.10; `cpp_braced_args/3`, `cpp_il_inits/3`, `cpp_il_ctor_for/3`, `cpp_ref_braced/3`): `struct A
   { std::vector<int> w; A() : w{3} {} };` made three zeros where clang++ makes one 3, and `v{1, 2}` one 2, a base's and

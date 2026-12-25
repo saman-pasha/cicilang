@@ -2386,6 +2386,7 @@ cpp_global_elem_type_(T, E) :- ( T = arr(_, T1) -> true ; catch(ccl_resolve_type
 cpp_global_elem_type_(T, T).
 cpp_global_elem_args(C, X, As) :- compound(X), ( X = call(F, As0), IP = ctor(As0) ; X = braced_temp(call(F, Vs)), findall(item([], V), member(V, Vs), Items), IP = init(Items) ),   % a prvalue of the class is the element ([dcl.init.general]/16.6.1): `K(1)', `K{5}' and `std::string("two")' make no temporary
     ( F = id(TN) -> atom(TN) ; TN = F ), catch(cpp_class_of_type(base([], [typedef(TN)]), C1), _, fail), C1 == C, !, cpp_global_elem_args(C, IP, As).
+cpp_global_elem_args(C, X, As) :- compound(X), cpp_il_arg(C, X, A), !, As = [A].   % (1.6.214, cpp_il_object/2)
 cpp_global_elem_args(C, X, As) :- compound(X), X = init(Items), cpp_il_ctor_for(C, Items, _), !, As = [X].   % a braced list for a class with an initializer_list constructor is one argument
 cpp_global_elem_args(_, X, As) :- compound(X), ( X = init(_) ; X = ctor(_) ), !, cpp_init_args(X, As).
 cpp_global_elem_args(_, X, [X]).
