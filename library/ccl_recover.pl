@@ -295,8 +295,9 @@ ir_rc_bounds(arr(B, T), init([item([], B)|Bs])) :- !, ir_rc_bounds(T, init(Bs)).
 ir_rc_bounds(_, init([])).
 %% each value that two cases have, by its value, as clang sorts them
 ir_rc_case_dups(Is, PT) :- ir_case_list(Is, Ps0), findall(L-E-E, ( member(L-E, Ps0), catch(ir_const_int(E, V), _, fail), integer(V) ), Es), ( catch(ir_case_named(Es, PT, Cs), _, fail) -> true ; Cs = [] ),
-    findall(V-L-L0-W, ( append(Pre, [L-C-V|_], Cs), reverse(Pre, Rs), memberchk(L0-P-V, Rs), ir_case_words(P, C, V, W) ), Ds0), keysort(Ds0, Ds1), findall(V-(L-L0-W), member(V-L-L0-W, Ds1), Ds2), keysort(Ds2, Ds),
-    forall(member(_-(L-L0-W), Ds), ( ir_line(L), ir_where(Wh), nb_setval('$ir_fail_note', case(L0)), ir_rc_note(error(not_lowered(W), Wh)) )).
+    ir_case_dup_list(Cs, Ds),
+    forall(member(L-L0-W, Ds), ( ir_line(L), ir_where(Wh), nb_setval('$ir_fail_note', case(L0)), ir_rc_note(error(not_lowered(W), Wh)) )).
+ir_case_dup_list(Cs, Ds) :- findall(V-L-L0-W, ( append(Pre, [L-C-V|_], Cs), reverse(Pre, Rs), memberchk(L0-P-V, Rs), ir_case_words(P, C, V, W) ), Ds0), keysort(Ds0, Ds1), findall(V-(L-L0-W), member(V-L-L0-W, Ds1), Ds2), keysort(Ds2, Ds3), findall(D, member(_-D, Ds3), Ds).
 ir_rc_vars([], _, _, _).
 ir_rc_vars([V|Vs], L, Sto, B) :- ir_stmt(declaration(L, Sto, B, [V])), ir_rc_vars(Vs, L, Sto, base([], [int])).
 ir_rc_body(S, LE) :- ir_loop_push(LE, lc), ir_stmt(S), ir_loop_pop.
@@ -1228,11 +1229,38 @@ cpp_rc_redo(return(L, X), _, E, [return(L, R)]) :- !, cpp_rc_refused(L, X, E, []
 cpp_rc_redo(if(L, C, T, F), Ctx, E, Js) :- C \= '$refused'(_), !, cpp_rc_refused(L, C, E, [], expr(_, R)), cpp_rc_again(Ctx, if(L, R, T, F), Js).
 cpp_rc_redo(while(L, C, S), Ctx, E, Js) :- C \= '$refused'(_), !, cpp_rc_refused(L, C, E, [], expr(_, R)), cpp_rc_again(Ctx, while(L, R, S), Js).
 cpp_rc_redo(do(L, S, C), Ctx, E, Js) :- C \= '$refused'(_), !, cpp_rc_refused(L, C, E, [], expr(_, R)), cpp_rc_again(Ctx, do(L, S, R), Js).
+%% ... its duplicate labels each with a word of its own after its body's, by their values, as clang's sort of them meets them (1.6.214): the first alone was said, and
+%% the words of the body's cases were lost with the walk that it ended
+cpp_rc_redo(switch(L, C, S), Ctx, error(not_lowered(W0), Wh), Js) :- ( W0 = dup_case(_) ; W0 = dup_case2(_, _, _) ), \+ nb_current('$cpp_dups_off', L), !,
+    ( nb_current('$cpp_dups_off', D0) -> true ; D0 = none ), nb_setval('$cpp_dups_off', L), nb_setval('$ir_fail_note', none),
+    ( catch(cpp_stmt(Ctx, switch(L, C, S), Sw), X, ( nb_setval('$cpp_dups_off', D0), throw(X) )) -> true ; nb_setval('$cpp_dups_off', D0), fail ), nb_setval('$cpp_dups_off', D0),
+    ( nb_current('$cpp_rc_cases', RLs) -> true ; RLs = [] ), nb_setval('$cpp_rc_cases', [L|RLs]),
+    (   Sw = switch(_, E1, block(Is1)), S = block(Is), cpp_switch_labels(E1, Is, Is1, PT, Es), catch(ir_case_named(Es, PT, Cs), _, fail)
+    ->  ir_case_dup_list(Cs, Ds), Wh = where(Fn, _), findall(R, ( member(L1-L0-W, Ds), nb_setval('$ir_fail_note', case(L0)), cpp_rc_refused(L1, none, error(not_lowered(W), where(Fn, line(L1))), [], R) ), Rs),
+        cpp_rc_undup(Is1, [], Is2), Js = [switch(L, E1, block(Is2))|Rs]
+    ;   Js = [Sw] ).
 cpp_rc_redo(switch(L, C, S), Ctx, E, Js) :- C \= '$refused'(_), !, cpp_rc_refused(L, C, E, [], expr(_, R)), cpp_rc_again(Ctx, switch(L, R, S), Js).
 cpp_rc_redo(try(L, B, Cs), Ctx, E, Js) :- E = error(not_lowered(try_requires_exceptions), _), !,   % a try under -fno-exceptions (1.6.214): its body and its handlers are walked first, as clang++'s Sema acts on the statement at its end
     findall(S, ( S = B ; member(C, Cs), cpp_rc_handler(L, C, S) ), Ss), cpp_stmts(Ctx, Ss, Js1), cpp_rc_refused(L, none, E, [], R), append(Js1, [R], Js2), Js = [block(Js2)].
-cpp_rc_redo(case(L, _, _), _, _, _) :- ( nb_current('$cpp_rc_cases', Ls) -> true ; Ls = [] ), nb_setval('$cpp_rc_cases', [L|Ls]), fail.   % a case whose label is refused: clang says no word of a constant condition that no case matches then (ir_switch_warns_/4)
+%% ... A NARROWED CASE KEEPS ITS LABEL (1.6.214): the error, then the case of the value that the type gives it, its body walked; the word of a signed value
+%% of the type's own width comes with it, `implicit conversion from 'long' to 'int' changes value from 3000000000 to -1294967296'
+cpp_rc_redo(case(L, E0, S), Ctx, E, [C]) :- E = error(not_lowered(W), _), ( W = case_narrow(_, _) ; W = both(case_narrow(_, _), _) ), nb_current('$cpp_switch_pt', sp(_, PT)), !,
+    ( E0 = gnu_range(A, B) -> E1 = gnu_range(cast(PT, A), cast(PT, B)), Xs = [A, B] ; E1 = cast(PT, E0), Xs = [E0] ), forall(member(X, Xs), cpp_rc_case_conv(Ctx, L, X, PT)),
+    cpp_rc_refused(L, none, E, [], R), cpp_stmt(Ctx, case(L, E1, S), C0), cpp_rc_in_case(C0, R, C).
+cpp_rc_redo(case(_, _, _), _, _, _) :- nb_current('$cpp_switch_pt', sp(L, _)), ( nb_current('$cpp_rc_cases', Ls) -> true ; Ls = [] ), nb_setval('$cpp_rc_cases', [L|Ls]), fail.   % a case whose label is refused: clang says no word of a constant condition that no case matches then (ir_switch_warns_/4)
 cpp_rc_redo(S, _, E, [R]) :- ( S =.. [_, L|_], integer(L) -> true ; L = 0 ), findall(N, ( ( S = typedef(_, Vs), member(var(N, _, _), Vs) ; S = declare(_, base(_, [C])), compound(C), ( C =.. [_, _, N, _, _] ; C =.. [_, N, _] ) ), atom(N) ), Ns), cpp_rc_refused(L, S, E, Ns, R).
+cpp_rc_case_conv(Ctx, L, X, PT) :- ( catch(( cpp_unevaluated(cpp_expr(Ctx, X, X1)), ccl_type_of(X1, ET), ir_const_conv_word(X1, ET, PT, W) ), _, fail), W = const_conv(_, _, _, _, now) -> cpp_at_line(L, cpp_warn(W)) ; true ).
+cpp_rc_in_case(case(L, E, S), R, case(L, E, S1)) :- !, cpp_rc_in_case(S, R, S1).
+cpp_rc_in_case(default(L, S), R, default(L, S1)) :- !, cpp_rc_in_case(S, R, S1).
+cpp_rc_in_case(label(L, N, S), R, label(L, N, S1)) :- !, cpp_rc_in_case(S, R, S1).
+cpp_rc_in_case(S, R, '$splice'([R, S])).
+%% ... a duplicate's label off the body, whose lowering would say it again
+cpp_rc_undup([], _, []).
+cpp_rc_undup([S|Ss], Seen, [S1|Ss1]) :- cpp_rc_undup_(S, Seen, Seen1, S1), cpp_rc_undup(Ss, Seen1, Ss1).
+cpp_rc_undup_(case(L, E, S), Seen, Seen1, C) :- E \= gnu_range(_, _), !, ( catch(ir_const_int(E, V), _, fail) -> true ; V = E ), cpp_rc_undup_(S, [V|Seen], Seen1, S1), ( memberchk(V, Seen) -> C = S1 ; C = case(L, E, S1) ).
+cpp_rc_undup_(case(L, E, S), Seen, Seen1, case(L, E, S1)) :- !, cpp_rc_undup_(S, Seen, Seen1, S1).
+cpp_rc_undup_(default(L, S), Seen, Seen1, default(L, S1)) :- !, cpp_rc_undup_(S, Seen, Seen1, S1).
+cpp_rc_undup_(S, Seen, Seen, S).
 %% ... an object of a class that no constructor makes is one of its class still, whose members the later statements name
 cpp_rc_plain_decl(L, error(not_lowered(W), _), N, T, declaration(L, none, base([], [int]), [var(N, T1, none)])) :- functor(W, F, _), F \== undeclared_use, \+ sub_atom(F, _, _, _, incomplete), \+ sub_atom(F, _, _, _, abstract), \+ sub_atom(F, _, _, _, unknown),
     cpp_rc_unconst(T, T0), catch(cpp_type(T0, T1), _, fail), cpp_class_of_type(T1, _), ccl_declare(N, T1).

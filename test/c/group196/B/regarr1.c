@@ -25,3 +25,8 @@ int fr5(void) {
   p[0] = 1; *p = 2;
   return b + sizeof(a) / sizeof(a[0]);
 }
+int fr6(void) {
+  register int a[2];
+  __typeof__(a) b = {1, 2};
+  return b[0] + (int)sizeof(a) + _Alignof(a);
+}

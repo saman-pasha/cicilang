@@ -392,3 +392,12 @@ nevernull|w|nevernull4.c|
 regarr|w|regarr1.c|
 recinit|w|recinit1.c|
 fileidx|w|fileidx1.c|
+voidsize|w|voidsize1.cpp|
+recscalar|w|recscalar1.cpp|
+recscalar|w|recscalar2.cpp|
+recinit|r|recinit2.cpp|
+casenarrow|w|casenarrow1.cpp|
+casenarrow|w|casenarrow2.cpp|
+caseenum|w|caseenum1.cpp|
+bracechar|r|bracechar1.cpp|
+nevernull|w|nevernull5.cpp|
