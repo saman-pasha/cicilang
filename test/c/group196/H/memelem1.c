@@ -30,7 +30,7 @@ int main(int c, char **a) {
   s[1].ud = "r"; all(s, 2);
   { char w[4] = "abc"; s[0].ud = w; } struct sub *q = &s[1]; q->ud = "x"; puts(q->ud); q = &s[2]; q->ud = "v"; puts(q->ud); s[0].ud = "y"; all(s, 2);
   { char w[4] = "def"; const char **r = &s->ud; *r = w; } const char **r = &s->ud; *r = "u"; s->ud = "t"; puts(s->ud);
-  { char w[4] = "ghi"; set(s, w); say(s); } s->ud = "p"; puts(s->ud); free(s);
+  { char w[4] = "ghi"; set(s, w); say(s); } s->ud = "p"; puts(s->ud); { const char *z = s->ud; puts(z); } free(s);
   own struct vec *t = calloc(1, sizeof *t); if (!t) return 1;
   { char w[4] = "mno"; t->v[1] = w; puts(t->v[1]); } t->v[0] = "k"; puts(t->v[0]); t->v[1] = NULL; printf("%d\n", t->n); free(t);
   const char **e = calloc(c + 1, sizeof *e); if (!e) return 1;

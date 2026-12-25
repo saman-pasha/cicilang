@@ -23189,6 +23189,11 @@ in the first topic (The ccllib gate).
   on one side) and `loaded_own_alias.c` (a global owner's pointer through a local into a plain global). Three texts of
   the check broken on purpose -- a read of any slot taken for a plain one, a conditional taken whatever its sides, a
   record never asked for its own fields -- each pass a fixture that must be refused. (M3, 0.290)
+- THE VALUE OF A STEPPED POINTER IS THE POINTER'S, MOVED (1.6.214; C17 6.5.2.4/2, 6.5.3.1/2, 6.5.16.2/3; `ck_stepped/2`
+  in `ck_loaded_value/1`, `ck_borrows_from/3` and `ck_plain_value/3`): `const char *s = ++l->p;` and `s = l->p++;` of a
+  lexer over a parameter l, `r = ++q;` over a plain q and `u = l->p += 2;` were new memory to the check, `plain pointer
+  not consumed: 's'`, where `++l->p; s = l->p;` was taken. The value is what the slot holds, and a borrow where the
+  pointer is one. `stepval1.c`; refused, `stepval_bad1.c` to `stepval_bad3.c`. (1.6.214)
 - `free`, `fclose`, `realloc` and an own parameter consume a loose pointer (`ck_consume_loose/3`), and its borrows
   dangle. A `return` takes it (`ck_loose_taken/3`) -- NOT BY AN ARITHMETIC VALUE (0.238; `ck_carries_none/1`: `return
   p[0] - 1` hands the caller an int, and the block was taken and its leak unseen; `test/c/safe/loose_arith.c`) --, and

@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 struct sub { const char *ud; int n; };
+struct vec1 { const char *v; int n; };
+static void two_types(void) { { const char *t = "x"; puts(t); } own struct vec1 *t = calloc(1, sizeof *t); if (!t) return; { char w[4] = "mno"; t->v = w; puts(t->v); } free(t); }   // one name of two types
 int main(void) {
   const char **v = calloc(4, sizeof *v); if (!v) return 1;
   v[0] = "d"; v[1] = "b"; v[2] = "a"; v[3] = "c";
@@ -17,5 +19,5 @@ int main(void) {
   struct sub z = { "z", 1 }; s[2] = z; s[0] = s[2]; puts(s[0].ud); *s = (struct sub){ "q", 2 }; puts(s->ud);
   { char k[4] = "ijk"; s[1].ud = k; puts(s[1].ud); } struct sub y = s[1]; printf("%d\n", y.n);
   s[1] = s[0]; puts(s[1].ud); free(s);
-  return 0;
+  two_types(); return 0;
 }

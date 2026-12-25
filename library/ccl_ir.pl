@@ -4431,6 +4431,7 @@ ir_expr_(assign('=', L, R), V, LT, LL) :- ir_drop_place(L), ir_place_drop(L, D),
     ir_expr(R, V0, RT, RL), ir_kept(V0, RT, H), ir_lval(L, Slot, LT, LL), ir_void_check(assigning, RT, LT), ir_kept_convert(H, RT, RL, LT, LL, H1),
     ir_slot_addr(Slot, A), ir_fn_sym(D, Sym), ir_ins(['call void @', Sym, '(ptr ', A, ')']), ir_kept_store(H1, RT, RL, Slot, LT, LL, V).
 ir_expr_(assign('=', L, R), V, LT, LL) :- ir_own_elem(L), !, ir_elem_assign(L, R, S), ir_expr(S, V, LT, LL).   % an own array's element: the old one freed
+ir_expr_(assign('=', L, R), V, LT, LL) :- ir_own_whole(L, T), !, ir_whole_assign(L, T, R, S), ir_expr(S, V, LT, LL).   % ... and a record that holds such slots (1.6.214)
 ir_expr_(assign(Op, L, R), V, LT, LL) :- !, ir_assign(Op, L, R, Slot, V0, LT, LL), ir_stored(Slot, LT, LL, V0, V).   % the store and the value stored (ir_assign/7)
 ir_expr_(bin('&&', A, B), V, T, LL) :- !, ir_scalar_pair(A, B), ir_logic_const_warn('&&', A, B),
     ir_label(LB), ir_label(LE), ir_cond(A, CA), ir_arm_join(false, ['br i1 ', CA, ', label %', LB, ', label %', LE], InA),
@@ -6709,6 +6710,11 @@ ir_elem_assign(L, R, stmt_expr(block([declaration(0, none, Base, [var(N, ET, R)]
                                       expr(0, assign('=', deref(id(P)), id(N)))]))) :-
     ( L = index(A, _) -> ccl_type_of(A, AT), ccl_resolve_type(AT, arr(_, ET)) ; ccl_type_of(L, ET) ), ccl_base_of(ET, Base),   % an array's element's type, or the slot's own (1.6.126)
     ccl_gensym(slot, P), ccl_gensym(new, N), ir_release_calls(ET, deref(id(P)), Calls).
+%% ... and a record whole over an element of an array whose elements' own fields are slots, or over one of static storage (1.6.214; the check's ck_slots_moved/2): what the old one's
+%% fields held is freed, `a[i] = move(t);', as each field's own store frees it
+ir_own_whole(L0, T) :- ck_slot_form(L0, L), ( ir_static_place(L) ; ir_aslot_place(L, yes) ), !, catch(ccl_type_of(L, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail), ck_slot_type(T).
+ir_whole_assign(L, ET, R, stmt_expr(block([declaration(0, none, Base, [var(N, ET, R)]), declaration(0, none, Base, [var(P, ptr([], ET), addr(L))])|Is]))) :-
+    ccl_base_of(ET, Base), ccl_gensym(slot, P), ccl_gensym(new, N), ir_slot_drain(ET, deref(id(P)), yes, 1, Ss), append(Ss, [expr(0, assign('=', deref(id(P)), id(N)))], Is).
 %% a local own array: drained at every exit of its scope, as a defer
 %% THE OWN FIELDS OF A LOCAL ARRAY'S ELEMENTS ARE FREED WHERE ITS SCOPE ENDS (1.6.214, the check's ck_local_slots/4), each that holds
 %% memory: a defer registered at the declaration, as an own array's drain is; and an array declared with no initializer is born
