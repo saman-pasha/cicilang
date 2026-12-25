@@ -7557,7 +7557,7 @@ ir_seen_fn_note(Name, T, FL, Kind) :- atom(Name), ccl_lang(c), integer(FL), FL >
         ;   V == q(false, [noproto]), Kind == declaration, V0 \== q(false, [noproto]), P0 \== [] -> ir_warn_file(noproto_conflict(previous, K0, note(L0)), Name, FL)
         ;   true )
     ;   true ),
-    ir_lib_redecl(Name, T, FL, Ss), ccl_nm_put('$ir_seen_fns', Name, [s(Name, T, FL, Kind)|Ss]).
+    ir_lib_redecl(Name, T, FL, Ss), ( ccl_fn_conflicted(Name, FL) -> true ; ccl_nm_put('$ir_seen_fns', Name, [s(Name, T, FL, Kind)|Ss]) ).
 ir_seen_fn_note(_, _, _, _).
 %% ... AND THE PROGRAM'S FIRST DECLARATION OF A LIBRARY FUNCTION OF ANOTHER TYPE (1.6.159; clang's -Wincompatible-library-redeclaration,
 %% C17 6.7.6.3/15's compatible function types): `int printf();', `int malloc(int);', `float sqrtf();' with no header that declares
@@ -10314,7 +10314,7 @@ ir_sub_stmt(X, T) :- compound(T), T =.. [_|As], member(A, As), ir_sub_stmt(X, A)
 ir_switch_literal(E) :- ( E = str(_) ; E = u8str(_) ; E = wstr(_) ; E = u16str(_) ; E = u32str(_) ), ccl_lit_units(E, Us), catch(ccl_type_of(E, ptr(_, ET)), _, fail), !, length(Us, K0), K is K0 + 1, ( ET = base(_, S) -> true ; S = [char] ), ( ccl_lang(cpp) -> CT = base([const], S) ; CT = base([], S) ),
     ir_type_text(CT, T), atomic_list_concat([T, '[', K, ']'], SA), ir_fail(switch_operand(SA)).   % a string literal by its array (1.6.214)
 ir_switch_literal(_).
-ir_switch_operand(E, T, LL) :- ( ir_bits(LL, _), \+ catch(ccl_decimal_kind(T, _), _, fail) -> true ; ir_val_text(E, T, A0), ir_std_aka(A0, A), ir_fail(switch_operand(A)) ).
+ir_switch_operand(E, T, LL) :- ( ir_bits(LL, _), \+ catch(ccl_decimal_kind(T, _), _, fail) -> true ; ( ccl_lang(c), catch(ccl_type_of(E, TF), _, fail), TF \== unknown, catch(ccl_resolve_type(TF, fn(_, _, _)), _, fail) -> ir_type_aka(TF, A0) ; ir_val_text(E, T, A0) ), ir_std_aka(A0, A), ir_fail(switch_operand(A)) ).   % a function's name is no pointer in clang's words (1.6.214)
 %% GNU'S INLINE ASSEMBLY (0.215), lowered as clang lowers it. A file-scope asm is the module's, a `module asm' line for
 %% each of its lines (ir_module_asm/1, '$ir_masm', ir_assemble/1). A statement is a call of an inline asm: basic asm (no
 %% colon after its template) its text with `$' doubled, a side effect; extended asm's template takes `%N' and `%[name]'
@@ -12414,7 +12414,7 @@ ir_trailing_else(for(_, _, _, _, S), L) :- !, ir_trailing_else(S, L).
 %% A PASSED ARGUMENT'S WARNING AND ITS PARAMETER (1.6.106): clang's note `passing argument to parameter 'p' here' at the parameter
 %% of the callee's declaration that the call sees, the last one before it ('$ir_fdecls', the items in their order); the call's
 %% callee and count ('$ir_call_note', a nested call's its own) and the argument's index and parameter name ('$ir_arg_note')
-ir_fdecl_note(Name, FL) :- ( atom(Name), integer(FL), FL > 0 -> ccl_nm_put('$ir_fdecls', Name, FL), ( ccl_nm_get('$ir_fdecl_at', FL, Ns) -> true ; Ns = [] ), ccl_nm_put('$ir_fdecl_at', FL, [Name|Ns]) ; true ).
+ir_fdecl_note(Name, FL) :- ( atom(Name), integer(FL), FL > 0, \+ ccl_fn_conflicted(Name, FL) -> ccl_nm_put('$ir_fdecls', Name, FL), ( ccl_nm_get('$ir_fdecl_at', FL, Ns) -> true ; Ns = [] ), ccl_nm_put('$ir_fdecl_at', FL, [Name|Ns]) ; true ).
 ir_fdecl_vars(Vs, GL, Sto) :- forall(( member(V, Vs), V = var(N, T, _), atom(N), catch(ccl_resolve_type(T, fn(FR, FP, FV)), _, fail) ), ( ir_fdecl_note(N, GL), ir_lib_static(Sto, N), ir_seen_fn_note(N, fn(FR, FP, FV), GL, declaration) )).   % a C prototype is a declaration
 ir_args_noted(Callee, Ps, G) :- ( nb_current('$ir_call_note', O) -> true ; O = none ), length(Ps, NP), ( Callee = nothrow(A), sub_atom(A, 0, _, _, '@llvm.'), nb_current('$ir_math_fn', M), atom(M) -> atom_concat('@', M, C) ; C = Callee ), nb_setval('$ir_call_note', c(C, NP)),   % a math function by its own name (1.6.214)
     ( call(G) -> nb_setval('$ir_call_note', O) ; nb_setval('$ir_call_note', O), fail ).

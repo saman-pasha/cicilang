@@ -5874,7 +5874,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_qual_check/3`, `ccl_atomic_spec/3`; C17 6.7.3/2, 6.7.2.4/3); a function that returns a function
   (`ck_ret_array/2`; 6.7.6.3/1); an array of arrays of no bound, `int a[2][];`, and a parameter's (`ck_void_arr/2`,
   `ccl_param_rows/3`; 6.7.6.2/1); `static` and a qualifier in a bracket of no parameter (`ccl_arr_words//0`;
-  6.7.6.2/1), C99's in a parameter's in C++; a bound that is no integer, `size of array has non-integer type 'double'`
+  6.7.6.2/1), C99's in a parameter's in C++; a bound that is no integer, a function and a void call too (1.6.214, `ccl_nonint_text/2`, `nonint1.c`), `size of array has non-integer type 'double'`
   (`ccl_bound_typed/3`); a parameter of type void beside another, named or qualified (`ccl_param_void/5`; 6.7.6.3/4,
   /10), `int f(...)` before C23; `enum E { }` (`use of empty enum`); a typedef's initializer, in a block and in C++
   too (`ccl_typedef_inits/2`); and an enumeration that nothing completes, an object's of it and a file's tentative one
@@ -6544,6 +6544,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_scd_td_out/2`): `typedef long T; int g(int);` and `typedef int T; int g(T);` in a body, a valid program, was
   `conflicting types for 'g'`, the file's `T` read for the block's. `test/c/group196/C/blkfn1.c`, `blkfn2.c`. (1.6.77,
   1.6.214)
+- ... AND THE DECLARATION THAT CONFLICTS IS NONE OF THE SCOPE'S (1.6.214; clang marks it invalid; `ccl_redef_conflicts/4`, `ccl_fn_conflicted/2`, `/3`): `static int find(int *p, int n) { ... }` and later `int find(void) { ... }` have the one error, where
+  `redefinition of 'find'` followed it, and each later call, one in the second's own body too, is held to the first's type and has its note there. Its own body has its words. One whose first declaration a block wrote is the file's.
+  `conflfn1.c`, `conflfn2.c`.
 - A DECLARATION'S ATTRIBUTE AND ASM LABEL ARE NO PART OF ITS TYPE (1.6.77, mended after its chain; C17 6.7.3/11, GCC's
   manual, Function Attributes, Asm Labels; `ccl_canon_cv/1` in `ccl_canon_unown/2`): the reader keeps them among the
   qualifiers of the declaration's result, `base([unavailable(L, Msg)], [void])`, `base([asm(f, x)], [int])`, so `void
@@ -24938,7 +24941,7 @@ in the first topic (The ccllib gate).
   A'`, `no conversion from 'struct A' to 'long'`. Two instances of one type macro are two types: `a & b` over a
   `bitset<8>` and a `bitset<12>` met it, and `b == 5` over a bitset is refused by the same words. A UNARY `-` OR `~`
   OVER A RECORD (C17 6.5.3.3/1) is `invalid argument type 'struct P' to unary expression`, clang's words
-  (`ir_unary_operand/3` since 1.6.1; it was `sub nsw %struct.P 0, ...`), and over an array it is the pointer's, `'char *'` for `-line` over a `char line[8]` (1.6.214; `ir_unary_text/3`; `unaryarr1.c`). A FLOATING VALUE WHERE A POINTER IS NEEDED, AND
+  (`ir_unary_operand/3` since 1.6.1; it was `sub nsw %struct.P 0, ...`), and over an array it is the pointer's, `'char *'` for `-line` over a `char line[8]` (1.6.214; `ir_unary_text/3`; `unaryarr1.c`), a function too, `'int (*)(int)'` (`unaryarr2.c`). A FLOATING VALUE WHERE A POINTER IS NEEDED, AND
   A POINTER WHERE A FLOATING VALUE IS (0.288; C17 6.5.4/4), by an argument or an assignment, are refused by the same
   words, `no conversion from 'double' to 'const char *'`, and by a cast in clang's, `operand of type 'double' cannot be
   cast to a pointer type` and `pointer cannot be cast to type 'double'` (`ir_c_cast_check/3`, 1.6.14): `fptoui double
