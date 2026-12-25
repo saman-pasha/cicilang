@@ -993,6 +993,8 @@ cpp_ptr_pair_word(Op, A, B, W) :- cpp_ptr_kind(A, KA, TA), cpp_ptr_kind(B, KB, T
 cpp_ptr_pair_word_('+', ptr(_), ptr(_), _, _, TA, TB, binary_operands(TA, TB)) :- !.
 cpp_ptr_pair_word_(Op, ptr(PA), K, _, _, _, _, W) :- memberchk(Op, ['+', '-']), memberchk(K, [int, enum]), cpp_ptr_arith_word(PA, W), !.
 cpp_ptr_pair_word_('+', K, ptr(PB), _, _, _, _, W) :- memberchk(K, [int, enum]), cpp_ptr_arith_word(PB, W), !.
+cpp_ptr_pair_word_(_, ptr(_), fp, _, _, TA, TB, binary_operands(TA, TB)) :- !.   % a floating value beside a pointer, before the site's own words (1.6.214): `return q + 1.5;'
+cpp_ptr_pair_word_(Op, fp, ptr(_), _, _, TA, TB, binary_operands(TA, TB)) :- Op \== '-', !.
 cpp_ptr_pair_word_(Op, ptr(_), null, _, _, TA, TB, binary_operands(TA, TB)) :- memberchk(Op, ['+', '-']), !.
 cpp_ptr_pair_word_('+', null, ptr(_), _, _, TA, TB, binary_operands(TA, TB)) :- !.
 cpp_ptr_pair_word_('-', ptr(void), ptr(void), _, _, _, _, void_ptrs_arith) :- !.

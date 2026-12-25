@@ -6171,6 +6171,35 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   entry of the name, so the one it shadowed answers again). Fixture: `blocktypedef.cpp`. Why: one table holding every
   block's `using _Tp = ...;` made `_Tp` a KNOWN name to every rule that tells a template's own parameter by the tables
   not knowing it; 0.126 had worked round it twice (`cpp_callee_param_type/2`, `cpp_lambda_params/3`). (0.108, 0.127)
+- A C BLOCK'S TYPEDEF OF A NAME THAT AN OUTER ONE HAS IS A TYPE NAME OF ITS OWN (1.6.214; C17 6.2.1/4;
+  `ccl_btd_vers/2`, `ccl_typedef_ver/2`): an object keeps its typedef's name for its type, so `typedef int T; T t; {
+  typedef long T; t += 1; }` gave t the block's type wherever that block named it -- eight bytes stored into four,
+  WITH NO WORD, and an outer record's member `no member named 'a'`. It is `T@b1` in the tree, which the block's uses
+  name and the words show as `T`; a second declaration in the block itself is the block's own, and clashes with it.
+  `tdshadow1.c`, `tdshadow2.c` in `test/c/group196/C`.
+- A TYPEDEF DECLARED AGAIN OF ITSELF IS NOTHING NEW (1.6.214; C17 6.7/3, [dcl.typedef]/3; `ccl_td_same/2`,
+  `ccl_td_self/2`): `typedef T T;`, `using W = W;`, in a namespace, a class and a block too, made the name a typedef
+  of itself, and every look at it had no end, valid C and C++. Over itself as another type, `typedef I *I;`, the
+  earlier type stands in for the name, and the words are the clash's. `tdself1.c`, `tdself2.cpp`, `tdself3.c` there.
+- A RECORD OF NO TAG THAT A C TYPEDEF NAMES IS A TYPE OF ITS OWN (1.6.214; C17 6.7.2.1/8, 6.2.7/1; `ccl_td_named/2`,
+  `ccl_td_c_tag/4`): the tree told two of the same members by nothing, so with `typedef struct { float x, y; } Vec;`
+  beside `typedef struct { float x, y; } Point;` a `_Generic` over both was refused, valid C, and `v = p;`, `take(p)`,
+  `&v == &p` and a function declared over each built with no word. C's tags are a name space of their own, so the tag
+  is one that no program writes: `Vec$td` where a declarator is the record itself, `P$tp` where pointers or arrays
+  alone name it, a count between in a block, and a second definition of the name at file scope by its place
+  (`ccl_td_c_again/2`), which is clang's `typedef redefinition with different types ('struct S' vs 'struct S')`. A
+  library header's stays as it was read. The records of a member's and an object's declaration of no typedef are not
+  told apart yet (Not done). `tdrec1.c` to `tdrec6.c`, `ovltd1.c` there. ITS WORDS (`ir_td_elab/2`,
+  `ccl_tag_shown/2`): a second name's and a pointer's typedef has clang's `'NodePtr' (aka 'struct Node *')`, in C++
+  too, where it was `'Node *'` or another record's name; a pointer's alone `(aka 'struct (unnamed at f.c:1:9) *')`,
+  the key's place counted on its line; the type with no typedef on it `struct Node`; and a member's word names the
+  record, `no member named 'b' in 'Node'`. The place's search SET the statement's line where it meant to read it
+  (`ir_anon_placed/2`), and the report failed after it.
+- A CALL THROUGH A POINTER TO A TYPEDEF'S FUNCTION TYPE HAS ITS RESULT'S TYPE (1.6.214; C17 6.5.2.2/5;
+  `ccl_type_of/2`): `typedef double D(void); D *h;` had no type at `h()`, the pointee being a typedef's name:
+  `_Generic(h(), double: 1, default: 0)` and `__typeof__(h())` took the wrong one with no word, and in C++ each
+  operator over such a call walked its operand five times, so that `g(1) - 1 - 1 - 1 - 1 - 1` never ended.
+  `fnptrtd1.c`, `fnptrtd2.cpp` there.
 - A NAME THAT C'S FILE SCOPE DECLARES AGAIN AS ANOTHER KIND OF SYMBOL IS REFUSED (0.298; C17 6.7/3-4; `ccl_kind_clash/2`
   in `ccl_external_rest//6`'s definitions and over a declaration's declarators, `ccl_kind_clashes/1`;
   `ccl_typedef_clashes/1` over a typedef's): an object and a function of one name in either order, a prototype, an
@@ -7314,7 +7343,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the old value as dropped where it follows the place's owners (`ck_place_over/2`), and where it follows none -- a
   pointer's pointee, an array's element, a global -- it takes a value moved whole, a call's value or a compound literal
   as handed to the place's owner, as an argument by value is handed to its callee; a copy of a place's value keeps the
-  older rules. `test/c/run/structdrops.c`, `test/cpp/run/classdrops.cpp`. (1.6.137)
+  older rules. `test/c/run/structdrops.c`, `test/cpp/run/classdrops.cpp`. A STORE THROUGH A PARAMETER, `*slot = tracked<int>(tag, 9);`, is
+  one too (1.6.214; `ck_ctext_by_name/1`): the walks before the units' own, which ask what a function leaves in its parameters' fields, did not know
+  the program's function from a type macro's, and `put` was refused, `a borrowed struct's own field not whole at the return`.
+  `placedrop1.c` in `test/c/group196/C`. (1.6.137)
 - **A GLOBAL OF AN INSTANCE'S TYPE IS MADE BEFORE `main` AND DROPPED AFTER IT** (1.6.137; the owner's decision of
   2026-12-14, `CCLLIB.md`'s decision 4), as C++'s globals are: a file-scope object that the unit defines, not extern, of
   a type with a drop or an array of such, is zero, the empty object, at the program's start, and is dropped after `main`
@@ -23655,7 +23687,8 @@ in the first topic (The ccllib gate).
   (M3, 0.307)
 - `ck_type_rules/3` checks each local and parameter. `ck_bounds_ok/3` refuses `own_unbounded`: an own pointer behind a
   plain pointer, or an own array with no constant bound. An own-array parameter is `own_unbounded` too
-  (`ck_param_ties/4`). `ck_array_struct_ok/3` refuses `own_array_untagged`, since the drain is named by the tag.
+  (`ck_param_ties/4`). `ck_array_struct_ok/3` refuses `own_array_untagged`, since the drain is named by the tag;
+  a typedef's struct with no tag of its own has one since 1.6.214 (`ccl_td_c_tag/4`), `tdowns1.c` in `test/c/group196/C`.
   `own_array_by_value` refuses such a struct declared, copied (`ck_no_array_copy/3`), passed or returned by value: a
   copy would own the elements twice. (M3)
 - The one other bound is a struct's LAST member `own T *a[n]`, with `n` an earlier integer member (`ck_members_ok/3`).
@@ -24873,6 +24906,12 @@ in the first topic (The ccllib gate).
   operands' bits with no word: `1 << s` over a `const char *` shifted by the pointer, `p * 2` multiplied an address, and
   `cout << "a" << 1 << endl` -- whose first `<<` gives an int -- shifted that int by `endl`. The driver gate holds 31
   forms; `test/c/run/operands.c` the forms that C takes. Lowering 175. (1.6.1)
+- ... AND A FLOATING VALUE BESIDE A POINTER IS THE OPERANDS' WORD BEFORE THE SITE'S (1.6.214; `cpp_ptr_pair_word_/8`):
+  `return q + 1.5;` in a function of an int was `cannot initialize return object of type 'int' with an rvalue of type
+  'int *'`, and is clang++'s `invalid operands to binary expression ('int *' and 'double')`. `ptrfp1.cpp` in
+  `test/c/group196/C`. AN ENUMERATOR IS NO LVALUE ([expr.prim.id.unqual]/3; `cpp_lvalue/1`, `cpp_enumerator_name/1`):
+  `int *p = a1;` says `with an rvalue of type 'X'`, a typedef's enumeration's too. `enumval1.cpp`, `tdnames14.cpp`
+  there. (1.6.214)
 - **A DECLARATOR'S FAULTS** (1.6.77; C17 6.7.6.2/1, 6.7.6.3/1, 6.7.9/5, 6.5.3.2/1, [dcl.array]/1, [dcl.fct]/11;
   `ck_decl_fault/3`, `ck_fn_fault_type/3`, `ck_register_addr/3`), in clang's words: an array of functions, `'f' declared
   as array of functions of type 'int (void)'`, `'int ()'` in C++; a function that returns an array, `function cannot
@@ -26802,8 +26841,8 @@ in the first topic (The ccllib gate).
   value from 2.5E-4 to 0 [-Wliteral-conversion]`, the value in clang's text of the source's precision (a float's eight
   digits, a double's sixteen), and one out of the target's range `implicit conversion of out of range value from
   'double' to 'int' is undefined`, the range in floating numbers, a 64-bit low bound itself in it (1.6.120:
-  `-9223372036854775808.0`, where `Lo - 1.0` rounds to Lo, was past a long long's range); a bool's target and a cast
-  none. A HEXADECIMAL LONG DOUBLE LITERAL WHERE LONG DOUBLE IS A DOUBLE
+  `-9223372036854775808.0`, where `Lo - 1.0` rounds to Lo, was past a long long's range); a bool's target, a cast
+  and an enumeration's (1.6.214; `ir_enum_target/1`, `enumlit1.c`) none. A HEXADECIMAL LONG DOUBLE LITERAL WHERE LONG DOUBLE IS A DOUBLE
   (1.6.160, Apple's arm64; `ir_float_lit/4`): `0x1.9p1L` is read by the long double's value rule, which number_codes was not,
   and its word is clang's, `changes value from 3.125 to 3`, where none was said. A LONG DOUBLE LITERAL BY ITS EXACT VALUE (1.6.120; `ir_ld_lit/5`, `ir_ld_trunc/4`, `ir_lit_mag_bound/3`,
   `ir_ld_text/5`): its value as the long double holds it, the text rounded once (`ir_ld_value/2`, 0.154), its words to
@@ -32700,6 +32739,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   initializer a class, at 1.6.62, which refuses a class's constexpr member with no initializer in the reader, and at
   1.6.157, which names an unnamed record by its typedef and its key's place): an unnamed record of a block in C++ is
   the desugaring's name in the words, `'const local_1_...'`.
+- C: TWO RECORDS OF NO TAG AND NO TYPEDEF THAT HAVE THE SAME MEMBERS ARE ONE TYPE (1.6.214): `struct { int a; } x; struct { int a; } y; x = y;` builds with no word, and a `_Generic` over two such
+  members of a struct takes the first. A typedef's are told apart (`ccl_td_c_tag/4`). In C++ a second name of a namespace's or a class's unnamed enumeration or record has the first's words, `'n::W'`
+  for clang's `'n::X' (aka 'struct W')`, and an enumerator of a block's one is `an lvalue`.
 - C++: WHAT 1.6.55'S DEFAULT CONSTRUCTORS AND DESTRUCTORS LEAVE (the Classes topic; narrowed at 1.6.56, 1.6.62 and
   1.6.65, which asks a qualified name and a template-id, a member's, a static's and a constructor's default argument, a
   default member initializer at its line, a braced list for a parameter and its elided braces, and an inherited
