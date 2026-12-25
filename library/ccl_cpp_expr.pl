@@ -257,7 +257,7 @@ cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([]
     ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; Vs = [X], cpp_braced_scalar_type(T) -> cpp_expr(Ctx, call(decltype_expr(D), ['$narrow_checked'(base([], [decltype(D)]), X)]), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).   % a scalar's one item narrows not (1.6.80)
 %% AN AGGREGATE BY VALUES IN PARENTHESES BELOW C++20 (1.6.214; [dcl.init.general]/16.6.2, P0960): `S(1, 2)', `S(1)', `(S)1', `static_cast<S>(1)' and `new S(1)' make none there;
 %% each was built. Its words are the construction's, a cast's of one value
-cpp_expr(_, call(F, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), cpp_paren_agg_none(functional, T, As, W), !, cpp_refuse_prog(W).
+cpp_expr(_, call(F, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), \+ ( F = id(N), cpp_fn_hides_class(N) ), cpp_value_called_type(F, T), cpp_paren_agg_none(functional, T, As, W), !, cpp_refuse_prog(W).
 cpp_expr(_, ccast(functional, T, A), _) :- \+ ccl_std_at_least(20), A \== none, nb_getval('$cpp_in_lib', no), cpp_paren_agg_none(functional, T, [A], W), !, cpp_refuse_prog(W).   % ... `T(k)' of a template's instance
 cpp_expr(_, new(T, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), cpp_paren_agg_none(new, T, As, W), !, cpp_refuse_prog(W).
 cpp_expr(_, call(F, [init([item(_, _)])]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, ir_type_aka(T, TS), cpp_refuse_prog(scalar_paren_list(TS)).   % `C({5})' over a scalar type (1.6.196)
