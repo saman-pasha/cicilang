@@ -10499,10 +10499,12 @@ ccl_lambda_specs([]) --> [].
 %% the requirements of a requires-expression: typename T; { e } -> C; requires e; e;
 ccl_requirements(Env, [R|Rs]) --> ccl_requirement(Env, R), !, ccl_requirements(Env, Rs).
 ccl_requirements(_, []) --> [].
-ccl_requirement(Env, type(T)) --> ccl_peek(kw, typename), !, ccl_type_name(Env, T), ccl_p(';').   % the specifiers read `typename' themselves (0.115; reader 109): eaten here, `typename _Rp::key_type;' with `key_type' declared nowhere yet was no type, and <print>'s `format_kind' stopped the read
-ccl_requirement(_, compound(E, C)) --> ccl_p('{'), !, ccl_expr(E), ccl_p('}'), ( ccl_p('->'), ccl_cond_expr(C) ; { C = none } ), ccl_p(';').
-ccl_requirement(_, nested(E)) --> ccl_kw(requires), !, ccl_cond_expr(E), ccl_p(';').
-ccl_requirement(_, expr(E)) --> ccl_expr(E), ccl_p(';').
+ccl_requirement(Env, at(L, R)) --> { ccl_prog_text }, !, ccl_line(L), ccl_requirement_(Env, R).   % the program's with its line, for the words of one that does not hold (1.6.214, cpp_unsat/6)
+ccl_requirement(Env, R) --> ccl_requirement_(Env, R).
+ccl_requirement_(Env, type(T)) --> ccl_peek(kw, typename), !, ccl_type_name(Env, T), ccl_p(';').   % the specifiers read `typename' themselves (0.115; reader 109): eaten here, `typename _Rp::key_type;' with `key_type' declared nowhere yet was no type, and <print>'s `format_kind' stopped the read
+ccl_requirement_(_, compound(E, C)) --> ccl_p('{'), !, ccl_expr(E), ccl_p('}'), ( ccl_kw(noexcept), !, { C = nothrow(C1) } ; { C = C1 } ), ( ccl_p('->'), ccl_cond_expr(C1) ; { C1 = none } ), ccl_p(';').   % (`{ E } noexcept -> C;', 1.6.214; [expr.prim.req.compound]: it was a syntax error)
+ccl_requirement_(_, nested(E)) --> ccl_kw(requires), !, ccl_cond_expr(E), ccl_p(';').
+ccl_requirement_(_, expr(E)) --> ccl_expr(E), ccl_p(';').
 ccl_cast_kw(static_cast, static). ccl_cast_kw(dynamic_cast, dynamic). ccl_cast_kw(reinterpret_cast, reinterpret). ccl_cast_kw(const_cast, const).
 ccl_lambda_caps([]) --> ccl_peek(p, ']'), !.
 ccl_lambda_caps([C|Cs]) --> ccl_lambda_cap(C), ( ccl_p(','), !, ccl_lambda_caps(Cs) ; { Cs = [] } ).

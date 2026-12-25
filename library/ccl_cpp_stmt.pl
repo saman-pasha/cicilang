@@ -2165,7 +2165,7 @@ cpp_auto_deduce_or_refuse(L, N, T0, IT, T) :- ( cpp_auto_deduce(T0, IT, T) -> tr
     ; T0 = ptr(_, base(_, [auto])), ccl_unref(IT, IT1), catch(ccl_resolve_type(IT1, base(_, _)), _, fail) -> cpp_strip_quals(IT1, _, IT2), ir_type_text(IT2, W), cpp_refuse(L, auto_misfit(N, 'auto *', W)) ; fail ).   % ... and a value that is no pointer (1.6.214)
 cpp_auto_bind(base(Q, [auto]), IT, T) :- !, ( select(constrained(C, As), Q, Q1) -> cpp_constrained_ok(C, As, IT) ; Q1 = Q ), ccl_add_quals(Q1, IT, T).
 cpp_auto_bind(P, IT, T) :- cpp_auto_deduce(P, IT, T).
-cpp_constrained_ok(C, As, T) :- ( cpp_concept_holds(C, [T|As]) -> true ; cpp_refuse(0, constraint_not_satisfied(C)) ).
+cpp_constrained_ok(C, As, T) :- ( cpp_concept_holds(C, [T|As]) -> true ; nb_getval('$cpp_in_lib', no) -> cpp_unsat_with(tmpl(C, As), T, E), nb_setval('$cpp_unsat', e(E)), ( As == [] -> S = C ; dr_as_text(tmpl(C, As), 0, S) ), ir_type_aka(T, TS), cpp_refuse_stmt(deduced_unsatisfied(TS, S)) ; cpp_refuse(0, constraint_not_satisfied(C)) ).   % `deduced type 'double' does not satisfy 'Small'' (1.6.214)
 %% the template's name, bare or NAMESPACE-qualified (0.112): libc++ 18 writes `__format::__parse_number_result __r = ...'
 cpp_ctad_name(TN, TN) :- atom(TN), !.
 cpp_ctad_name(scoped(Path, TN), TN) :- atom(TN), \+ cpp_scope_class(Path, _).
