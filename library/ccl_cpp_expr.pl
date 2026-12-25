@@ -2458,6 +2458,8 @@ cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), no
     ->  ir_type_aka(AT, AS), ( dr_class_spelled(CT, B) -> true ; B = CT ), W = class_cast_no_ctor(K, AS, B)
     ;   cpp_scalar_kind(RT), \+ ccl_void_typed(T), \+ ( cpp_class_of_type(AT, CA), ( cpp_lib_class(CA) ; cpp_converts_out(CA) ) ),
         cpp_written_words(Wr, T, B), ( cpp_src_type(A, AT2) -> ir_type_aka(AT2, A1) ; ir_cpp_type_words(AT, A1) ), ir_cpp_record_cast_word(K, T, A1, B, W) ).
+%% ... and a scalar, a pointer or an array for a class none of whose constructors takes it, `(Box)s' over a `const char *s' (1.6.214)
+cpp_cast_value_words(K, _, T0, A, W) :- memberchk(K, [static, cstyle]), catch(cpp_type(T0, T), _, fail), T = base(_, [typedef(_)]), catch(once(ccl_resolve_type(T, RT)), _, fail), cpp_class_of_type(RT, CT), cpp_class_arg_none(T, A, cast), cpp_arg_words(A, AS), ( dr_class_spelled(CT, B) -> true ; B = CT ), cpp_ctor_notes(call, CT, [A], Ns), cpp_noted(class_cast_no_ctor(K, AS, B), Ns, W).
 %% ... a type as written, `C::D', `::M', `decltype(d)', and with clang's `(aka ...)' where its typedefs taken away spell it otherwise;
 %% a class by its own name has none
 cpp_written_words(Wr, T, B) :- cpp_written_text(Wr, Text), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(ck_c_type_text(RT, Canon), _, fail), atom(Canon), Text \== Canon,
@@ -2545,10 +2547,18 @@ cpp_scalar_for_plain_class(RT0, RA) :- ( ( RT0 = ref(_, X) ; RT0 = rref(_, X) ) 
 %% one with an ellipsis are asked not
 cpp_class_arg_none(PT0, A) :- cpp_class_arg_none(PT0, A, copy).
 cpp_class_arg_none(PT0, A, How) :- nonvar(A), A \= init(_), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_class_of_type(PT, C), cpp_has_ctors(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT),
-    ( cpp_record_type(AT) -> cpp_other_class(PT, AT) ; catch(ccl_resolve_type(AT, RA), _, fail), ( cpp_scalar_kind(RA) -> true ; RA = arr(_, _) ) ),
-    cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, Qs, Ps, _, _), Ms), \+ ( How == copy, memberchk(explicit, Qs) ), ( cpp_ctor_va_q(Qs) -> true ; Ps = [P|_], cpp_arity_fits(Ps, 1), cpp_param_type_of(P, PT2), \+ cpp_ctor_param_none(PT2, P, A, AT) ) ).
-cpp_ctor_param_none(PT0, P, A, AT) :- ( cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_record_type(PT) -> \+ ( cpp_record_type(AT), \+ cpp_other_class(PT, AT) ) ; cpp_int_ptr_misfit([P], [A]) ).
+    ( cpp_record_type(AT) -> cpp_class_unmade(explicit, PT, AT) ; catch(ccl_resolve_type(AT, RA), _, fail), ( cpp_scalar_kind(RA) -> true ; RA = arr(_, _) ) ),
+    cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, Qs, Ps, _, _), Ms), \+ ( How == copy, memberchk(explicit, Qs) ), ( cpp_ctor_va_q(Qs) -> true ; Ps = [P|_], cpp_arity_fits(Ps, 1), cpp_param_type_of(P, PT2), \+ cpp_ctor_param_none(How, PT2, P, A, AT) ) ).
+%% ... A CAST'S CONSTRUCTOR TAKES A USER'S CONVERSION TOO (1.6.214; [dcl.init.general]/16.6.2: direct-initialization): `Par(s)' of `explicit Par(std::string_view)' over a
+%% `const char *s' was refused, valid C++: a library class's parameter is asked not, and one of the program's as its own copy-initialization
+cpp_ctor_param_none(How, PT0, P, A, AT) :- ( cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_record_type(PT) ->
+        ( catch(( cpp_rvalue_lref_pair(PT0, A) ; cpp_lvalue_lref_kind(PT0, A, _) ), _, fail) -> true
+        ; ( cpp_record_type(AT) -> cpp_class_unmade(implicit, PT, AT) ; true ), \+ ( How == cast, cpp_class_of_type(PT, CP), ( cpp_lib_class(CP) ; cpp_has_ctors(CP), \+ cpp_class_arg_none(PT, A) ) ) )
+    ; cpp_int_ptr_misfit([P], [A]) ).
 cpp_other_class(PT, AT) :- cpp_pointee_kind(PT, class(C)), cpp_pointee_kind(AT, class(D)), D \== C, \+ catch(cpp_derives(D, C), _, fail), \+ cpp_lib_class(D), \+ cpp_converts_out(D).
+%% ... or one whose conversion functions give other types (1.6.214): `Box(g)' of `Box(Id &)' over a `G' of `operator Id()'
+cpp_class_unmade(_, PT, AT) :- cpp_other_class(PT, AT), !.
+cpp_class_unmade(How, PT, AT) :- cpp_pointee_kind(PT, class(C)), cpp_pointee_kind(AT, class(D)), D \== C, \+ catch(cpp_derives(D, C), _, fail), \+ cpp_lib_class(D), \+ cpp_lib_class(C), \+ cpp_conv_by_any_(How, D, PT).
 %% ... AND AN RVALUE FOR A NON-CONST LVALUE REFERENCE (1.6.49; [dcl.init.ref]/5: an lvalue reference to a type that is not const,
 %% or const and volatile, binds an lvalue alone): `r(0)' and `r(g())' of `void r(int &)' over `int g()', `r(std::move(a))', `r(0)'
 %% of `void r(int *&)' and of `void r(int (&)[3])' and of `void r(const volatile int &)' -- a prvalue or an xvalue of a scalar, a
@@ -2587,7 +2597,7 @@ cpp_lvalue_lref_kind(PT0, A, drops(Ds)) :- nb_getval('$cpp_in_lib', no), ccl_res
 %% function wrote into the temporary, or into the other object's bytes
 cpp_lvalue_lref_kind(PT0, A, K) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), cpp_lref_target(T0, T), cpp_record_type(T), \+ cpp_binds_rvalue(T), cpp_static_class(T, CT),
     ( cpp_class_temp_arg(A) -> V = temporary ; cpp_arg_lvalue(A), V = unrelated ), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), cpp_static_class(U, CU),
-    ( ( CT == CU ; catch(cpp_derives(CU, CT), _, fail) ) -> V == temporary, K = V ; \+ cpp_conv_to_lref(CU), K = unrelated ), !.
+    ( ( CT == CU ; catch(cpp_derives(CU, CT), _, fail) ) -> V == temporary, K = V ; \+ cpp_conv_to_lref(CU), ( cpp_conv_const_lref(CU, N) -> K = noconv(N) ; K = unrelated ) ), !.
 %% ... AND A CLASS'S OBJECT FOR A SCALAR'S REFERENCE, `g(s)' of `void g(int &)' and through a pointer to one, where nothing converts it to an lvalue
 cpp_lvalue_lref_kind(PT0, A, unrelated) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), cpp_lref_target(T0, T), \+ cpp_record_type(T), T \= fn(_, _, _), \+ cpp_binds_rvalue(T),
     cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), ( cpp_class_temp_arg(A) -> true ; cpp_arg_lvalue(A) ), cpp_static_class(U, CU), \+ cpp_conv_to_lref(CU), !.
@@ -2650,6 +2660,7 @@ cpp_lit_lref_kind(PT0, A, K, RT, LT) :- nb_getval('$cpp_in_lib', no), cpp_string
     ( W = lose(_, _, _) -> K = drops([const]) ; cpp_binds_rvalue(RR) -> K = lvalue ; K = unrelated ).
 cpp_lref_words(temporary, RT, R, A, ref_temp_bind(V, R, A)) :- cpp_lref_word(RT, V).
 cpp_lref_words(unrelated, RT, R, A, ref_unrelated_bind(V, R, A)) :- cpp_lref_word(RT, V).
+cpp_lref_words(noconv(N), _, R, A, W) :- cpp_noted(no_viable_conversion(A, R), [N], W).
 cpp_lref_words(incompatible, _, R, A, ref_quals_bind(R, A)).
 cpp_lref_words(lvalue, _, R, A, ref_lvalue_bind(R, A)).
 cpp_lref_words(drops(Ds), _, R, A, ref_drops_bind(R, A, Q, N)) :- atomic_list_concat(Ds, ' ', Q), ( Ds = [_] -> N = qualifier ; N = qualifiers ).

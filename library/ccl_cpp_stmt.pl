@@ -2266,15 +2266,17 @@ cpp_ref_class_unrelated(T, I, ref_unrelated_bind('non-const', RS, AS)) :-
     ccl_resolve_type(T, ref(_, X0)), \+ cpp_type_const(X0), ccl_resolve_type(X0, X), cpp_record_type(X), \+ cpp_type_const(X), cpp_ref_class_name(X0, C),
     ccl_lvalue_form(I),   % a name's, a member's, an element's and `*p''s form alone: a call is judged by the function that it chose (cpp_ref_call_value/3)
     ccl_type_of(I, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, U), cpp_record_type(U), cpp_ref_class_name(T1, C1), C1 \== C, \+ cpp_derives(C1, C),
-    \+ cpp_conv_to_lref(C1), !,
+    \+ cpp_conv_to_lref(C1), \+ cpp_conv_const_lref(C1, _), !,
     ir_type_aka(X, RS), ir_type_aka(U, AS).
 %% a class with a conversion function to an lvalue reference, written so or through the class's own alias of a reference type
 %% ... its own, a base's ([class.conv.fct]/1; [class.member.lookup]) or a conversion template of either, which may give one (1.6.214): `S &r = d;' over a D
 %% whose base has `operator S &' was refused, a valid program
 cpp_conv_to_lref(C1) :- catch(cpp_class(C1, cls(_, _, Ms, _, _, _)), _, fail), member(method(_, _, _, operator(conv(CT)), _, _, _), Ms), nonvar(CT),
-    ( CT = ref(_, _) -> true ; catch(cpp_in_class(C1, cpp_type(CT, CT1)), _, fail), catch(ccl_resolve_type(CT1, ref(_, _)), _, fail) ), !.
+    ( CT = ref(_, R) -> true ; catch(cpp_in_class(C1, cpp_type(CT, CT1)), _, fail), catch(ccl_resolve_type(CT1, ref(_, R)), _, fail) ), \+ cpp_type_const(R), !.
 cpp_conv_to_lref(C1) :- catch('$cpp_mt'(C1, operator(conv(CT)), _, _), _, fail), nonvar(CT), \+ CT = ptr(_, _), !.
 cpp_conv_to_lref(C1) :- catch(( cpp_base_scope(C1, B) ; '$cpp_base_slot'(C1, B, _) ), _, fail), B \== C1, cpp_conv_to_lref(B), !.
+%% ... one to a const class's lvalue is none for a reference that is not const, `no viable conversion from 'G' to 'S'', its declaration noted (1.6.214): it built
+cpp_conv_const_lref(C, n(in(C, L), ['candidate function'])) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(L0, ( member(method(L0, _, _, operator(conv(CT)), _, _, _), Ms), nonvar(CT), CT = ref(_, R), cpp_type_const(R) ), [L]), integer(L), L > 0.
 %% A CALL'S VALUE OF A CLASS FOR A NON-CONST LVALUE REFERENCE, BY THE FUNCTION THAT THE CALL CHOSE (1.6.134; [dcl.init.ref]/5.1,
 %% [expr.call]/14): the desugared call names its one function -- an overload's, a member function's, an operator's --, whose
 %% declared result says the value's category, so `S &r = pick(1.5);' over `S &pick(int)' and `S pick(double)', `S &r =
@@ -3296,6 +3298,9 @@ cpp_converting_ctor(C, A) :- '$cpp_mt'(C, ctor, _, ctor(_, Qs, Ps, _, _)), \+ me
 %% an explicit constructor that takes one value of this type, a template's too (1.6.196)
 cpp_explicit_takes(C, A) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs, Ps, _, _), Ms), cpp_is_explicit(C, Qs), cpp_arity_fits(Ps, 1), catch(cpp_in_class(C, cpp_args_fit(Ps, [A])), error(not_lowered(_), _), fail), !.
 cpp_explicit_takes(C, A) :- '$cpp_mt'(C, ctor, _, ctor(_, Qs, Ps, _, _)), memberchk(explicit, Qs), cpp_arity_fits(Ps, 1), !, catch(cpp_member_template_ctor(C, [A], _), error(not_lowered(_), _), fail).
+%% ... and one whose parameter's class a converting constructor or the value's conversion function makes, `static_cast<Par>(q)' of `explicit Par(std::string_view)' over a `const char *q' (1.6.214)
+cpp_explicit_takes(C, A) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, _, _), Ms), cpp_arity_fits(Ps, 1), Ps = [P|_], cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_class_of_type(PT, CP), CP \== C,
+    ( catch(cpp_converting_ctor(CP, A), error(not_lowered(_), _), fail) -> true ; cpp_class_of_type_of(A, CA), cpp_conv_by_any_(implicit, CA, PT) ), !.
 cpp_arg_derives(A, C) :- cpp_class_of_type_of(A, AC), AC \== C, cpp_derives(AC, C), !.
 cpp_own_class_param(C, [P|_]) :- ( P = param(PT0, _) ; P = param(PT0, _, _) ), catch(cpp_in_class(C, cpp_param_ref(PT0, PT1)), error(not_lowered(_), _), fail), ccl_unref(PT1, PT2), cpp_class_of_type(PT2, C), !.
 %% a value of a class made by its copy or its move constructor from an object: the statement's temporary where the class has a destructor, which the

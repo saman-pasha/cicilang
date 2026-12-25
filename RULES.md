@@ -13834,6 +13834,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   object's call over several members is the set's `no matching member function`, never one member's `'this' argument to
   member function` (`cpp_const_this_set/2`), and the note of `'this' argument has type 'CA' (aka 'const A')` keeps the
   object's typedef. `outdecl1.cpp` to `outdecl4.cpp`. (1.6.214)
+- A CAST TO A CLASS IS A DIRECT-INITIALIZATION, ITS CONSTRUCTOR'S PARAMETER MADE BY A USER'S CONVERSION TOO (1.6.214;
+  [dcl.init.general]/16.6.2, [over.best.ics]/4; `cpp_ctor_param_none/5`, `cpp_explicit_takes/2`): `Par(s)`, `(Par)s` and
+  `static_cast<Par>(s)` of `explicit Par(std::string_view)` over a `const char *s` were refused, `no matching conversion
+  for functional-style cast`, valid C++: the rule of an argument that no constructor takes judged a cast as a
+  copy-initialization. A library class's parameter is asked not. A scalar for a class that no constructor makes of it
+  has the words of its cast, `(Box)s` and `static_cast<Box>(s)`, with the candidates' notes, and a class whose
+  conversion functions give other types is one that nothing converts (`cpp_class_unmade/3`). A conversion function to a
+  const class's lvalue binds no reference that is not const: `no viable conversion from 'G' to 'S'`, its declaration
+  noted (`cpp_conv_const_lref/2`), where it built and wrote through it. `castuser1.cpp` to `castuser4.cpp`. (1.6.214)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,
