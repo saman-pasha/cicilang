@@ -2908,7 +2908,7 @@ ccl_use_nearest(_, _, _, M, M, _).
 ccl_uses_rest(Us, U, File) :- append(_, [U|Rest], Us), !, ( ccl_uses_first_later(Rest, U1), U1 = use(K, N, L) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Rest, U1, File) ; true ).
 ccl_uses_rest(_, _, _).
 ccl_uses_first_later([use(call, N, L)|Us], V) :- ccl_use_soft(N, L), !, ccl_uses_first_later(Us, V).
-ccl_uses_first_later([U|Us], V) :- U = use(K, N, L), ( ( ccl_use_later(K, N) ; memberchk(K, [call, value]), ccl_friend_any(N) ), \+ ( K == call, ccl_friend_named(N), ccl_friend_adl(N, L) ), \+ ( K == call, ccl_friend_defined(N, L) ) -> V = U ; ccl_uses_first_later(Us, V) ).
+ccl_uses_first_later([U|Us], V) :- U = use(K, N, L), ( ( ccl_use_later(K, N) ; memberchk(K, [call, value]), ccl_friend_any(N), \+ ( K == call, \+ ccl_friend_named(N), ccl_adl_seen_at(N, L) ) ), \+ ( K == call, ccl_friend_named(N), ccl_friend_adl(N, L) ), \+ ( K == call, ccl_friend_defined(N, L) ) -> V = U ; ccl_uses_first_later(Us, V) ).
 %% ... a call before the declaration of a function whose result is an int, where the flags take C's implicit declaration (1.6.214): `int r = foo(3);' before `int foo(int x)
 %% { ... }' under -Wno-implicit-function-declaration, the word once a name; a declaration of another type is `conflicting types for 'foo'' still (ccl_redef_implicit/0)
 ccl_use_soft(N, L) :- nb_getval('$ccl_use_soft_file', F), ccl_soft_group('implicit-function-declaration', F, L, Fl), \+ ccl_c_at_least(23), ccl_tab_find('$ccl_gscope', N, T), T = fn(_, _, _), !,
@@ -2928,7 +2928,9 @@ ccl_friend_adl(N, L) :- nb_current('$ccl_adl_seen', As), member(N-L-Cs, As), mem
 %% `int h(B<int> b) { return fr(b); }' before `int fr(double)' was `use of undeclared identifier 'fr''. An argument whose class is not read here
 %% leaves the call to the desugaring; one of literals alone finds no friend
 ccl_friend_defined(N, L) :- nb_current('$ccl_friend_fns', f(Fs)), memberchk(def(N)-_, Fs), nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), ( memberchk('$any', Cs) -> true ; member(C, Cs), memberchk(def(N)-C, Fs) ), !.
-ccl_friend_defined(N, L) :- ccl_friend_any(N), nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), memberchk('$any', Cs), !.   % ... nor does one that the class declares alone, `f(*this)' (1.6.214)
+ccl_friend_defined(N, L) :- ccl_friend_named(N), nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), memberchk('$any', Cs), !.   % ... nor does one that the class declares alone, `f(*this)' (1.6.214)
+%% ... a call whose arguments have a class, or a type that is not read here: a friend that a class defines may be a base's, a template's or an enclosing class's, and the desugaring asks it (1.6.218)
+ccl_adl_seen_at(N, L) :- nb_current('$ccl_adl_seen', As), memberchk(N-L-_, As), !.
 ccl_adl_note(N, L, As) :- ( ccl_lang(cpp), atom(N), findall(C, ( member(A, As), ccl_adl_class(A, C) ), Cs0), ( member(A, As), \+ ccl_adl_class(A, _), \+ ( compound(A), functor(A, _, 1), ccl_use_lit_arg(A) ) -> Cs = ['$any'|Cs0] ; Cs = Cs0 ), Cs \== [] -> ( nb_current('$ccl_adl_seen', S0) -> true ; S0 = [] ), nb_setval('$ccl_adl_seen', [N-L-Cs|S0]) ; true ).
 ccl_adl_class(id(V), C) :- atom(V), catch(ccl_declared(V, T), _, fail), ccl_adl_type_class(T, C).
 ccl_adl_class(call(id(C), _), C) :- atom(C), catch(ccl_tab_find('$ccl_tags', C, _), _, fail).
@@ -8824,9 +8826,11 @@ ccl_arr_word(K, M) :- ( nb_current('$ccl_in_param', yes) -> ccl_lang(cpp), nth1(
 ccl_bound_typed(B, L, B1) :- ccl_lang(cpp), !, ( ccl_prog_text, ccl_bound_cpp(B, Ws) -> ccl_here(F, _), ccl_refuse_on(F, L, Ws), B1 = int(1) ; B1 = B ).
 ccl_bound_typed(B, L, B1) :- ( compound(B), ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_nonint_text(B, A), _, fail) -> ccl_here(F, _), ccl_refuse_on(F, L, ['size of array has non-integer type \'', A, '\'']), B1 = int(65536) ; B1 = B ).   % (a function's and a void call's too, 1.6.214; a bound past what the program's indexes and items ask, which say nothing more)
 ccl_bound_cpp(B, Ws) :- ( B == nullptr -> A = 'std::nullptr_t', K = value ; ir_str_arr_text(B, A0) -> atom_concat('const ', A0, A), K = value ; compound(B), ( ccl_use_in_tmpl -> B = float(_) ; true ),
-        ( B = scoped(P, Nm), is_list(P), last(P, A), atom(A), ccl_scoped_enum(A), \+ ( nb_current('$ccl_prog_nsdecl', Ds), member(Q0-Nm0, Ds), Nm0 == Nm, append(_, P, Q0) ) -> K = value   % (a namespace's own name, `n::t' beside another namespace's `enum class n', is no enumerator)
+        ( B = scoped(P, Nm), is_list(P), last(P, A), atom(A), ccl_scoped_enum(A), \+ ccl_ns_declares(P, Nm) -> K = value   % (a namespace's own name, `n::t' beside another namespace's `enum class n', is no enumerator)
         ; catch(( ccl_type_of(B, T), T \== unknown, ccl_resolve_type(T, R) ), _, fail), ( ccl_is_float(R) -> K = conv ; ( R = ptr(_, _) ; R = arr(_, _) ) -> K = value ), ( T = base(_, Ss) -> T1 = base([], Ss) ; T1 = T ), catch(ir_type_aka(T1, A), _, fail) ) ), atom(A), !,
     ( K == conv -> Ws = ['conversion from \'', A, '\' to \'__size_t\' (aka \'unsigned long\') is not allowed in a converted constant expression'] ; Ws = ['value of type \'', A, '\' is not implicitly convertible to \'__size_t\' (aka \'unsigned long\')'] ).
+%% ... a name that a namespace of the program declares, by its path's end
+ccl_ns_declares(P, N) :- nb_current('$ccl_prog_nsdecl', Ds), member(Q-N0, Ds), N0 == N, append(_, P, Q), !.
 ccl_arr_bound(none) --> ccl_p('*'), ccl_peek(p, ']'), !.
 ccl_arr_bound(N) --> ( { ccl_lang(cpp) } -> ccl_cond_expr(N) ; ccl_const_mark(O), { b_setval('$ccl_in_bound', yes) }, ccl_assign_expr(N), { b_setval('$ccl_in_const', O), b_setval('$ccl_in_bound', no) } ).   % C17 6.7.6/1, an assignment expression: `int a[i = 2]', `sizeof(int[i += 2])' (1.6.196); C++'s a constant expression
 %% ... a constant expression's place (1.6.214): what clang says of the paths that run, a shift's count and a division by zero, it says not of an operand that is not evaluated in one (ccl_generic_words/5)
