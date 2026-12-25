@@ -1292,7 +1292,7 @@ cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_tag_step(enum, S0, Ss, Ss1), !, cpp_stmts(Ctx
 cpp_stmts(Ctx, [S0|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_enum_defined(S0, S1, _, Es0, Es), cpp_class_ctx(C), atom(C), C \== none, cpp_own_sizes_(Es0, Es1), cpp_enum_own_base(C, Es1, Es), Es \== Es0, !, cpp_stmts(Ctx, [S1|Ss], Ts).
 %% ... AND ONE WHOSE VALUES THE LOWERING FOLDS NOT, a block's constant's, a constexpr reference's, a pointer's and a call's (1.6.219): `struct S { int f() { constexpr const int &lr = g; enum { C = lr
 %% }; ... } };' alone in its file was 0 for g's 3, with no word, where a second enumeration of the name had it right
-cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_enum_defined(S0, S1, L, Es0, Es), nb_getval('$cpp_in_lib', no), ( cpp_names_local(Es0) -> true ; cpp_enum_unfolded(Es0, 0, []) ), cpp_enum_fixed_note(Es0),
+cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_enum_defined(S0, S1, L, Es0, Es), nb_getval('$cpp_in_lib', no), ( cpp_names_local(Es0) -> true ; cpp_enum_unfolded(Es0, 0, []) ), \+ cpp_block_enum_said(L), cpp_enum_fixed_note(Es0),
     cpp_fold_enumerators_in(Ctx, L, scoped('$none'), Es0, Es), Es \== Es0, !, cpp_stmts(Ctx, [S1|Ss], Ts).
 cpp_stmts(_, [S0|_], _) :- cpp_enum_note_own(S0), fail.
 %% A BLOCK'S `thread_local' OBJECT WITH NO STORAGE CLASS IS STATIC ([dcl.stc]/4: "the thread_local specifier implies static if no
@@ -1344,7 +1344,7 @@ cpp_tag_step(enum, declaration(L, Sto, B, Vs), Ss, Ss2) :- B = base(_, [E0]), co
 %% ... A BLOCK'S ENUMERATOR THAT IS NO CONSTANT BESIDE A constexpr CALL (1.6.218; [dcl.enum]/5): `enum { t = four(), u = t + g(1) };' over a g that is not constexpr, and a
 %% division by zero, were taken in a block, where the file's are refused; the reader leaves an initializer that calls a constexpr function to the desugaring
 cpp_block_enum_check(Ctx, S) :- nb_getval('$cpp_in_lib', no), ( S = declare(L, base(_, [E])) ; S = declaration(L, _, base(_, [E]), _) ), compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), cpp_enum_unfolded(Es, 0, []), \+ cpp_block_enum_said(L), !, cpp_enum_fixed_note(Es), cpp_block_enum_vals(Es, Ctx, L).
-cpp_block_enum_said(L) :- nb_current('$ccl_soft', Es), is_list(Es), member(error(refusal(M, here(_, L)), _), Es), memberchk(M, ['expression is not an integral constant expression', 'enumerator value is not a constant expression']), !.   % the reader's word of it
+cpp_block_enum_said(L) :- nb_current('$ccl_soft', Es), is_list(Es), member(error(refusal(M, here(_, L)), _), Es), ( memberchk(M, ['expression is not an integral constant expression', 'enumerator value is not a constant expression']) -> true ; atom(M), sub_atom(M, 0, _, _, 'reference to local variable') ), !.   % the reader's word of it
 %% ... and a class's, where the call is a namespace's function's: `struct S { enum { B = four() + g(1) }; };' was taken too
 cpp_member_enums_check(L, S) :- nb_getval('$cpp_in_lib', no), compound(S), ( S = class(_, C, _, Ms) ; S = struct(C, Ms) ; S = union(C, Ms) ), atom(C), is_list(Ms), member(nested(base(_, [E])), Ms), compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es),
     ck_sub_term(X, Es), nonvar(X), X = call(id(N), _), atom(N), !, ( catch(cpp_in_class(C, cpp_block_enum_check(C, declare(L, base([], [E])))), Er, true) -> true ; true ), nonvar(Er), Er = error(not_lowered(with_notes(_, [n(_, [W|_])|_])), _), memberchk(W, ['division by zero', 'non-constexpr ']), throw(Er).

@@ -160,7 +160,7 @@ ir_rc_ungrouped([], []).
 ir_rc_ungrouped([W|Ws], Out) :- ( W = w('$inst'(on(_, _)), _, _), Ws = [w('$inst'(off), _, _)|Ws1] -> ir_rc_ungrouped(Ws1, Out) ; Out = [W|Out1], ir_rc_ungrouped(Ws, Out1) ).   % (an instance with no word left)
 ir_rc_safe_beside(Cs, w(err(E, _), P, L)) :- memberchk(P-L, Cs), ir_rc_class(E, safe, _).
 ir_rc_ci_use(w(err(error(W, _), _), _, _), U) :- ( W = not_lowered(with_notes(_, [N|_])) -> ( N = at(U) -> true ; N = ci(Cs), last(Cs, c(_, _, U)) ) ; W = static_assert_of(_, _, _, Cs), Cs = [_|_], last(Cs, c(_, _, U)) ), integer(U), \+ ccl_line_plain(U, _, _), !.
-ir_rc_ci_put(I, Ws0, Ws) :- ir_rc_ci_use(I, U), ( append(Pre, [W|Post], Ws0), W = w(W0, P, L1), ( W0 = '$inst'(on(_, _)) -> true ; W0 \= '$inst'(_), P == none, integer(L1), L1 > U, \+ ( ir_rc_ci_use(W, U1), U1 =< U ), \+ ir_rc_in_group(Post) ) -> append(Pre, [I, W|Post], Ws) ; append(Ws0, [I], Ws) ).
+ir_rc_ci_put(I, Ws0, Ws) :- ir_rc_ci_use(I, U), ( append(Pre, [W|Post], Ws0), W = w(W0, P, L1), ( W0 = '$inst'(on(_, _)) -> true ; W0 = err(error(static_assert_of(_, _, _, Cs), _), _), last(Cs, fi(_)) -> true ; W0 \= '$inst'(_), P == none, integer(L1), L1 > U, \+ ( ir_rc_ci_use(W, U1), U1 =< U ), \+ ir_rc_in_group(Post) ) -> append(Pre, [I, W|Post], Ws) ; append(Ws0, [I], Ws) ).
 ir_rc_failed :- ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_, _), _, _), dr_hard_word(H) ), !.
 
 %% the words of a unit with an error, those of the program's own headers, by their lines, before the file's of a later line than
