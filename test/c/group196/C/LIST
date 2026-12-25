@@ -663,3 +663,13 @@ tortcpp|r|tortcpp56.cpp|-std=c++20
 tortcpp|r|tortcpp57.cpp|-std=c++20
 strtonum|r|strtonum1.cpp|-std=c++20
 tmplbodynames|r|tmplbodynames1.cpp|-std=c++23
+tdnames|r|tdnames1.cpp|-std=c++20
+tdnames|r|tdnames2.cpp|-std=c++20
+tdnames|r|tdnames3.cpp|-std=c++20
+tdnames|r|tdnames4.cpp|-std=c++20
+tdnames|r|tdnames5.cpp|-std=c++20
+tdnames|r|tdnames6.cpp|-std=c++20
+tdnames|r|tdnames7.cpp|-std=c++20
+tdwords|w|tdwords1.cpp|-std=c++20 -w -ferror-limit=0
+tdwords|w|tdwords2.cpp|-std=c++20 -w -ferror-limit=0
+tdnames|r|tdnames8.cpp|-std=c++20

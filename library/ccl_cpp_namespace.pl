@@ -223,7 +223,8 @@ cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- U = name(sco
 cpp_ns_rewrite_items([using(L, U)|Is], P, Qs, [using(L, U)|Is1]) :- cpp_ns_named_path(P, NP), cpp_using_map(U, NP, Qs, Map), Map \== [], !,
     cpp_ns_using_seen(U, NP, Qs), cpp_using_rename(Is, Map, P, Qs, Is0), cpp_ns_rewrite_items(Is0, P, Qs, Is1).   % a using-declaration or -directive at file or namespace scope: the items after it (0.139)
 cpp_ns_rewrite_items([I|Is], P, Qs0, [I3|Is1]) :- cpp_ns_seen_note(I, P), ( I = using(_, U), cpp_ns_named_path(P, UP) -> cpp_ns_using_seen(U, UP, Qs0) ; true ), cpp_ns_not_late(P, Qs0, Qs),
-    (   catch(once(cpp_index_name(I, N)), _, fail), cpp_ns_item_path(P, I, PI), cpp_index_key(Qs, PI, N, K), K \== N, cpp_qualify_item(N, K, I, I1) -> true
+    (   I = typedef(TL0, TVs0), ( cpp_ns_union_name(I, _) -> true ; cpp_ns_enum_name(I, _) ) -> cpp_ns_item_path(P, I, PI), cpp_ns_td_vars(TVs0, Qs, PI, TVs1), I1 = typedef(TL0, TVs1)
+    ;   catch(once(cpp_index_name(I, N)), _, fail), cpp_ns_item_path(P, I, PI), cpp_index_key(Qs, PI, N, K), K \== N, cpp_qualify_item(N, K, I, I1) -> true
     ;   cpp_ns_enum_name(I, _), cpp_ns_item_path(P, I, PI), cpp_qualify_enum(Qs, PI, I, I1) -> true
     ;   cpp_ns_union_name(I, N), cpp_ns_item_path(P, I, PI), cpp_index_key(Qs, PI, N, K), K \== N, cpp_qualify_item(N, K, I, I1) -> true
     ;   I = typedef(TL, [var(TN, TT, TX)]), atom(TN), cpp_index_key(Qs, P, TN, TK), TK \== TN -> I1 = typedef(TL, [var(TK, TT, TX)])
@@ -243,6 +244,16 @@ cpp_ns_unbare_l([A|As], [B|Bs]) :- cpp_ns_unbare(A, B), cpp_ns_unbare_l(As, Bs).
 %% unit's items declared up to this one, itself among them; an enumerator's, an object's or a type's key is left out for an item
 %% before its declaration where an enclosing scope's name is declared already (cpp_ns_not_late/3). A function's name keeps the
 %% road of the calls (1.6.72, cpp_seen_cands/3), and a name that no outer scope has, its key
+%% ... a typedef that defines its tag (1.6.214): the tag and the typedef's name each by its key, `typedef struct { int v; } P;' in two namespaces
+cpp_ns_td_vars([], _, _, []).
+cpp_ns_td_vars([var(N0, T0, X)|Vs0], Qs, P, [var(N, T, X)|Vs]) :- ( atom(N0), cpp_index_key(Qs, P, N0, N1) -> N = N1 ; N = N0 ),
+    cpp_ns_td_tag(T0, Qs, P, T), cpp_ns_td_vars(Vs0, Qs, P, Vs).
+cpp_ns_td_tag(T, _, _, T) :- \+ compound(T), !.
+cpp_ns_td_tag(T0, Qs, P, T) :- T0 =.. [F, N0, B0], memberchk(F, [struct, union, enum]), !, ( atom(N0), N0 \== anon, cpp_index_key(Qs, P, N0, N1) -> N = N1 ; N = N0 ),
+    ( F == enum, is_list(B0) -> findall(X, ( member(X0, B0), cpp_qualify_enumerator(Qs, P, X0, X) ), B) ; cpp_ns_td_tag(B0, Qs, P, B) ), T =.. [F, N, B].
+cpp_ns_td_tag(T0, Qs, P, T) :- T0 =.. [F|As0], cpp_ns_td_tags(As0, Qs, P, As), T =.. [F|As].
+cpp_ns_td_tags([], _, _, []).
+cpp_ns_td_tags([A0|As0], Qs, P, [A|As]) :- cpp_ns_td_tag(A0, Qs, P, A), cpp_ns_td_tags(As0, Qs, P, As).
 cpp_ns_seen_note(I, P) :- cpp_ns_named_path(P, NP), findall(N, cpp_ns_declares_now(I, N), Ns), forall(( member(N, Ns), \+ '$cpp_ns_seen'(N, NP) ), assertz('$cpp_ns_seen'(N, NP))), !.
 cpp_ns_seen_note(_, _).
 cpp_ns_using_seen(U, NP, Qs) :- ( cpp_using_names(U, NP, Qs, Ns) -> forall(( member(N, Ns), \+ '$cpp_ns_seen'(N, NP) ), assertz('$cpp_ns_seen'(N, NP))) ; true ).   % ... and what a using-directive or -declaration brings into its scope (1.6.196)
@@ -392,9 +403,12 @@ cpp_segs_qname(Segs, Q) :- append(P, [X], Segs), !, ( P == [] -> Q = X ; Q = sco
 %% function's or a class's name is (the uses inside the namespace by cpp_qualify_body, a qualified one by cpp_ns_key)
 cpp_ns_enum_name(declare(_, base(_, [E])), N) :- compound(E), ( E = enum(Tag, Es) ; E = enum_class(Tag, Es) ), is_list(Es),
     ( atom(Tag), Tag \== anon, N = Tag ; E = enum(_, _), member(enumerator(N, _), Es), atom(N) ).
+%% ... and those of an enumeration that a typedef defines (1.6.214): `f(b::r)' over `namespace b { typedef enum Col { x, r = 7 } ColT; }' was a's r
+cpp_ns_enum_name(typedef(_, Vs), N) :- is_list(Vs), member(var(_, base(_, [enum(_, Es)]), _), Vs), is_list(Es), !, member(enumerator(N, _), Es), atom(N).
 %% ... and a plain union's tag, a class's and a struct's being index names (1.6.214): `union U { int i; }; namespace n { union U { double d; }; U v = { 1.5 }; }' had
 %% one union U, the file's, `no member named 'd' in 'U''
 cpp_ns_union_name(declare(_, base(_, [union(N, Ms)])), N) :- atom(N), N \== anon, is_list(Ms).
+cpp_ns_union_name(typedef(_, Vs), N) :- is_list(Vs), member(var(_, base(_, [S]), _), Vs), compound(S), S =.. [K, N, Ms], memberchk(K, [struct, union, enum]), atom(N), N \== anon, is_list(Ms), !.   % ... and the tag of a typedef (1.6.214): `f(y)' of an `a::R' over `namespace a { typedef struct R { int v; } R; int f(R); }' beside the file's own f
 cpp_qualify_enum(Qs, PI, declare(L, base(Q, [E0])), declare(L, base(Q, [E]))) :-
     E0 =.. [F, Tag0, Es0], ( atom(Tag0), Tag0 \== anon, cpp_index_key(Qs, PI, Tag0, Tag1) -> true ; Tag1 = Tag0 ),
     ( F == enum -> findall(X, ( member(X0, Es0), cpp_qualify_enumerator(Qs, PI, X0, X) ), Es) ; Es = Es0 ),
