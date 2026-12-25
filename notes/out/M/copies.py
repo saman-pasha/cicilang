@@ -8,4 +8,6 @@ COPIES = [
  ('M7', 'library/ccl_syntax.pl', "( ccl_auto_nested(D0a) ; R \\== ref, ccl_auto_place(E) )", "ccl_auto_nested(D0a)", ['test/c/group207/R/autoconst1.cpp'], "such an auto left to the desugaring by the reader"),
  ('M8', 'library/ccl_cpp_init.pl', "Op == ('-'), \\+ cpp_const_diff(Y) )", "Op == ('-') )", ['test/c/group207/R/constdiff.cpp'], "the difference of two places of a const object"),
  ('M9', 'library/ccl_cpp_deduce.pl', "\\+ ( X = base(_, [typedef(scoped(_, Nd))]), atom(Nd) ),", "", ['test/c/group207/R/nullnondeduced.cpp'], "a null pointer constant for typename T::type *"),
+ ('M10', 'library/ccl_cpp_overload.pl', "\\+ ( Mode == copy, memberchk(explicit, QT) )", "true", ['test/c/group207/R/explicittmpl.cpp'], "a class whose constructor templates are explicit, copied"),
+ ('M11', 'library/ccl_cpp_library.pl', "'$cpp_inst'(C, inst(K, [CT|_])), memberchk(K, [basic_string, basic_string_view]), catch(ccl_resolve_type(CT, base(_, [char])), _, fail),", "'$cpp_inst'(C, inst(K, _)), memberchk(K, [basic_string, basic_string_view]),", ['test/c/group196/C/libnd4.cpp'], "a wide string takes no char text"),
 ]

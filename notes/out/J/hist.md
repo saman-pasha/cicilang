@@ -158,3 +158,8 @@ THE MERGE OF AREAS B, C, D AND F, AND WHAT ITS PROBES FOUND (1.6.214). Three mer
 capture list's, the named casts', the scoped operators'). Of the 363 fixtures that B and F brought, five were wrong over the merged tree and are mended, each by a rule of one side that the other had not met: a comparison in a static
 initializer said a logical not twice, a variable template's comma twice, an enumeration's object lost its key. The probes beside them: `x9 w, v;' said the type's error twice, the second time at the file's NEXT use of `x9'; `x9 z; int z;'
 said no redefinition in a block and `with a different type: 'int' vs 'x9'' in the file; `int m = k + zz;' was said after every later item's error; and `p = m;' of a block's enumeration named `enum M.local_2_1iwhuf'.
+
+DECLARATIONS, BRACKETS AND A FOR'S HEADER THAT ANOTHER TOKEN CUTS (1.6.214). 200 one-line programs in lists, each held to clang 23 in C and in C++: `int a, int b;', `int a-b;', `int b[3, 4];', `for (int i = 0, int j = 1; ...', `int k = foo(n;' and
+`if (c) int y = 2;' were `syntax error: could not read this item' or lost what follows; all but five of them have clang's words now. Beside them: `case (char *)0:' built in both languages, `struct S { ... } s;' had the type `S' in every
+word where clang 23 says `struct S', a typedef of an unnamed struct was `struct <unnamed>', and `_Bool f(void) { int k; int *p = &k; return p; }' was refused by the safe part. Left: the error of `b[1 = 2;' stops its statement's own
+`expected ']'', and `int a<3;' at file scope in C++ is a syntax error.

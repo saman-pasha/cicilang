@@ -185,3 +185,12 @@
   that are not there.
 - THE MACROS' NOTES: `note: expanded from macro 'RET'` under the errors, by clang's own renderer's rule, found by 60 probes of the levels that it leaves out; a definition before a refused one that a macro writes.
 - A FALSE WORD: `sizeof v / sizeof v[0]` of a variable length array said a division by zero.
+- AFTER THE THIRD MERGE (1.6.214): two rules that this area and area J both had written are one, the asm statement's operands and a switch's duplicates (J's, with this area's clobbered register, its note of a name
+  given twice and its word of a switch whose label was refused). A FAULT OF THE MERGE, found by the probe of the switches: one call kept the arity of the rule that went, `cpp_switch_dups/4`, and every C++ switch died on
+  `existence_error`; the undefined-call check looks at names alone, so a check of the arities was written for the merges (scratch/B/py/arity.py) and says nothing new over the trunk's.
+- A MISCOMPILE, C: over `typedef int T;` and `int T = 30;` in a block, `(T) + x`, `(T) - x`, `(T) * *p` and `(T) & y` were casts of `+x`, `-x`, `**p` and `&y`, with no word.
+- `return;` under -Wno-return-mismatch was `unreachable`: the function ran on into the next one's code. It returns a zero.
+- C++: `int *p = a - b;` over two pointers was built, with no word. `&p->a` of the parameter list's own struct named another function's mention of the tag; a label's third definition, a second rvalue's address and
+  va_start's second operand in C++ and C23 said nothing.
+- -Walloc-size, clang 23's: `node *n = malloc(sizeof(node *));` built with no word.
+- THE WORDS OF TYPES: `'__size_t' (aka 'unsigned long')` of a size, `'__ptrdiff_t' (aka 'long')` of a difference, the typedef that an arithmetic operand brings; a compared value has no const.

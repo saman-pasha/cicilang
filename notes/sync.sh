@@ -14,8 +14,7 @@ pull) git fetch -q trunk main || exit 2
       if [ "$(git merge-base HEAD trunk/main)" = "$(git rev-parse trunk/main)" ]; then echo "sync: nothing new in the trunk"; exit 0; fi
       echo "new in the trunk:"; git log --oneline HEAD..trunk/main | cut -c1-110 | head -40
       $G merge --no-edit -q trunk/main && echo "sync: merged" || { echo "sync: CONFLICT in:"; git diff --name-only --diff-filter=U; exit 1; } ;;
-push) exec 9> $M/trunk.lock; flock 9
-      git fetch -q trunk main
+push) git fetch -q trunk main   # the probes run with no lock (25 December): two areas may probe at the same time
       if [ "$(git merge-base HEAD trunk/main)" != "$(git rev-parse trunk/main)" ]; then
         echo "sync: the trunk moved; new in it:"; git log --oneline --no-merges HEAD..trunk/main | cut -c1-110 | head -20
         $G merge --no-edit -q trunk/main > /dev/null 2>&1 || { echo "sync: CONFLICT in:"; git diff --name-only --diff-filter=U; git merge --abort; echo "sync: not pushed: pull, resolve, probe your own lines, push"; exit 1; }
@@ -29,6 +28,12 @@ push) exec 9> $M/trunk.lock; flock 9
       [ -f $M/end/net.json ] && { nk=$(( $(date +%s) / 7 % 10 + 1 )); timeout 1200 python3 /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/help/far.py "$T" net $nk/10 > $M/tmp/net.$(basename "$T") 2>&1   # a tenth of the old fixtures, on the helper computer; here where it gives no answer
         grep -q ' files: ' $M/tmp/net.$(basename "$T") || PR_SLOTS=$M/end/slots PR_N=2 nice -n -5 python3 $M/net.py "$T" -n 90 > $M/tmp/net.$(basename "$T") 2>&1; sed -i '/^$/d' $M/tmp/net.$(basename "$T"); tail -1 $M/tmp/net.$(basename "$T")   # the old fixtures (1.6.213)
         grep -q ': 0 worse' $M/tmp/net.$(basename "$T") || { cut -c1-220 $M/tmp/net.$(basename "$T") | grep -A8 '^WORSE' | head -30; echo "sync: NOT pushed: an old fixture lost clang's words; mend it, then push"; exit 1; }; }
+      exec 9> $M/trunk.lock; flock 9; git fetch -q trunk main
+      if [ "$(git merge-base HEAD trunk/main)" != "$(git rev-parse trunk/main)" ]; then   # it moved while this tree was probed: a merge with no conflict goes in, the main session probes whole lists over the trunk
+        echo "sync: the trunk moved while you probed; new in it:"; git log --oneline --no-merges HEAD..trunk/main | cut -c1-110 | head -12
+        $G merge --no-edit -q trunk/main > /dev/null 2>&1 || { echo "sync: CONFLICT in:"; git diff --name-only --diff-filter=U; git merge --abort; echo "sync: not pushed: pull, resolve, probe your own lines, push"; exit 1; }
+        python3 $M/undef.py "$T" || { echo "sync: NOT pushed: the merge left a call to a predicate that no file defines; mend it, then push"; exit 1; }
+      fi
       git push -q trunk HEAD:main && echo "sync: pushed $(git rev-parse --short HEAD)" ;;
 *) echo "sync.sh TREE pull|push"; exit 2 ;;
 esac
