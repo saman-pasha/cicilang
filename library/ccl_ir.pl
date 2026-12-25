@@ -1974,11 +1974,18 @@ ir_ref_cast(ccast(_, T, E), T, E) :- ( T = ref(_, _) ; T = rref(_, _) ).   % a C
 ir_ref_converts(E, RefT, RT) :-
     (   RefT = rref(_, PT) -> true ; RefT = ref(_, PT) ), ccl_resolve_type(PT, RT), ir_arith_value(RT),
     (   RefT = rref(_, _) -> true ; RT = base(Qs, _), memberchk(const, Qs) ),   % only a reference that may bind a temporary: a `T &&', a `const T &' -- a non-const lvalue reference binds a reference-related lvalue and nothing else, so it keeps the lvalue's address whatever the inference says of its type
-    catch(ccl_type_of(E, ET0), _, fail), ET0 \== unknown, ccl_unref(ET0, ET1), ccl_resolve_type(ET1, ET), ir_arith_value(ET),
+    catch(ccl_type_of(E, ET0), _, fail), ET0 \== unknown, ccl_unref(ET0, ET1), ccl_resolve_type(ET1, ET), ( ir_arith_value(ET) -> true ; ir_is_bool(RT), ( ET = ptr(_, _) ; ET = arr(_, _) ; ET = fn(_, _, _) ) ),   % a pointer's truth for a `const bool &' too (1.6.214): its first byte was read
     ir_type(RT, RL), ir_type(ET, EL),
-    (   RL \== EL -> true ; ir_is_bool(RT), \+ ir_is_bool(ET) -> true ; cpp_bitfield_width(E, _) ).   % A BIT-FIELD HAS NO ADDRESS ([class.bit]/3, [dcl.init.ref]/5.4; 1.6.196): `const unsigned &q = s.a;' binds a temporary of its value, where it was `address of bit-field requested'
+    (   RL \== EL -> true ; ir_is_bool(RT), \+ ir_is_bool(ET) -> true ; cpp_bitfield_width(E, _) -> true ; ccl_lvalue_form(E), \+ cpp_lref_related(RT, ET) ).   % (two types of one width are two: `const unsigned &u = i;' is a copy that `i = 2;' does not change, 1.6.214)   % A BIT-FIELD HAS NO ADDRESS ([class.bit]/3, [dcl.init.ref]/5.4; 1.6.196): `const unsigned &q = s.a;' binds a temporary of its value, where it was `address of bit-field requested'
+%% ... AND A POINTER'S (1.6.214; [dcl.init.ref]/5.4.2, [conv.ptr]): a derived class's pointer for its base's, any pointer for a `void *const &' and a null
+%% pointer constant are a temporary of the converted pointer, as an array and a function are (ir_ref_to/3); one of a type that differs in the
+%% qualifiers alone is the object itself (CWG2352)
+ir_ref_converts(E, RefT, RT) :-
+    ( RefT = rref(_, PT) -> true ; RefT = ref(_, PT) ), ccl_resolve_type(PT, RT), RT = ptr(Qs, _), ( RefT = rref(_, _) -> true ; memberchk(const, Qs), \+ memberchk(volatile, Qs) ),
+    catch(ccl_type_of(E, ET0), _, fail), ET0 \== unknown, ccl_unref(ET0, ET1), ccl_resolve_type(ET1, ET),
+    ( ET = ptr(_, _) -> \+ cpp_lref_similar(RT, ET) ; ccl_nullptr_type(ET1) -> true ; ccl_is_integer(ET) ), !.
 ir_ref_convert(E, RT, P) :-
-    ir_type(RT, RL), ir_expr(E, V0, T0, L0), ir_const_conv_warn(E, T0, RT), ir_convert(V0, T0, L0, RT, RL, V),   % its conversion's words (1.6.116)
+    ir_type(RT, RL), ir_expr(E, V0, T0, L0), ir_int_ptr_check(initializing, E, T0, RT), ir_convert(V0, T0, L0, RT, RL, V),   % its conversion's words (1.6.116)
     ir_fresh(P), ir_alloca_typed(P, RT), ir_ins(['store ', RL, ' ', V, ', ptr ', P]).
 ir_arith_value(T) :- ccl_is_arith(T), \+ ccl_is_complex(T).
 ir_ref_hops(P0, ET, RefT, P) :- ( ET \== unknown, ccl_unref(ET, ET1), ccl_resolve_type(ET1, base(_, [struct(D, _)])), ccl_unref(RefT, RT), ccl_resolve_type(RT, base(_, [struct(A, _)])), D \== A, ir_base_path(D, A) -> ir_base_conv(ET, RefT, D, A), ir_base_hops(P0, D, A, P) ; P = P0 ).
@@ -2707,7 +2714,7 @@ ir_conv_notes(From, To, Ns) :- \+ catch(cpp_rec_tag(To, _), _, fail), catch(cpp_
 ir_conv_notes(From, To, Ns) :- catch(( cpp_rec_tag(To, C), cpp_ctor_notes(copy, C, [ccast(static, From, id('$from'))], Ns) ), _, fail), !.
 ir_conv_notes(_, _, []).
 ir_conv_fn_notes(C, _, [n(L, ['candidate function'])]) :- cpp_closure_class(C), !, \+ cpp_closure_default(C), cpp_class_l(C, cls(_, Data, _, _, _)), \+ member(member(_, _, _), Data), \+ '$cpp_mt'(C, operator('()'), _, _),   % a closure's with no capture, at its place
-    cpp_closure_spelled(C, A), atomic_list_concat(Ps, ':', A), append(_, [L0, _], Ps), atom_number(L0, L), integer(L).
+    cpp_closure_place(C, _, L, _), integer(L).
 ir_conv_fn_notes(C, To, Ns) :- ir_conv_fns(C, Fs), ccl_resolve_type(To, RT0), ir_unqual(RT0, RT),
     findall(n(L, [W]), ( member(f(L, X, CT), Fs), ( X == no -> W = 'candidate function' ; ccl_resolve_type(CT, RC0), ir_unqual(RC0, RC), RC =@= RT, W = 'explicit conversion function is not a candidate' ) ), Ns).   % in the class's order, its bases' after it
 ir_conv_fns(C, Fs) :- \+ cpp_lib_class(C), \+ '$cpp_mt'(C, operator(conv(_)), _, _), cpp_class(C, cls(_, _, Ms, _, _, _)),
@@ -12115,7 +12122,7 @@ ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), ccl_lang(cpp), catch(ccl_resolve_ty
 %% int &lit = 42;' and `const double &d = 2.5;' name an object of the unit's that holds the value, made as a compound literal's
 %% is (ir_ref_temp_global/3); it was `@lit = global ptr 42', which LLVM's parser refused
 ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), ccl_lang(cpp), catch(ccl_resolve_type(T, RT), _, fail), ( RT = ref(_, OT) ; RT = rref(_, OT) ),
-    V \= addr(_), V \= init(_), catch(ccl_resolve_type(OT, OR), _, fail), OR = base(_, _), \+ ir_named_type(OR), !, ir_ref_temp_global(OT, V, C).
+    V \= init(_), catch(ccl_resolve_type(OT, OR), _, fail), ( OR = base(_, _), V \= addr(_), \+ ir_named_type(OR) -> true ; OR = ptr(_, _) ), !, ir_ref_temp_global(OT, V, C).   % a pointer's too (1.6.214): `int *const &p = arr;' was the array's own bytes
 ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), V = init([item([], E)|Xs]), ir_char_list(T, E, Xs), !, ir_gconst(E, T, C).   % a literal in braces is the literal (0.302): its bytes went to the array's first element as an address
 ir_gconst_t(V0, T, LL0, LL, C) :- ( nonvar(V0), V0 = compound_lit(_, V) -> true ; V = V0 ), nonvar(V), V = init(Items0), ccl_resolve_type(T, T1), ir_gconst_aggregate(T1), !,
     ( ccl_lang(c) -> ir_io_ranges(global, Items0, ItemsR), ir_io_deep(T1, ItemsR, Items1) ; Items1 = Items0 ), ir_gconst_agg(T1, Items1, LL0, LL, C).   % a positional item after a deep designator in its place (1.6.115, ir_io_deep/3)

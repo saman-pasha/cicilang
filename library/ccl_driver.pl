@@ -347,7 +347,8 @@ dr_san_read(Fs) :- ensure_loaded(library(ccl_san)), ccl_san_flags(Fs, s(On0, Fat
     findall(K, ( member(K, On), san_ub(K) ), Us), nb_setval('$san_set', Us), nb_setval('$san_fatal', Fatal), nb_setval('$san_trap', Trap), nb_setval('$san_minimal', Min), nb_setval('$san_off', []), nb_setval('$san_marks', On), ( Us == [] -> nb_setval('$san', no) ; nb_setval('$san', on) ),
     findall(L, dr_san_lib(On, Us, Trap, Min, L), Ls), nb_setval('$san_libs', Ls).
 dr_fflag_sanitize(Fs) :-
-    forall(( member(F, Fs), member(O, ['-fsanitize=', '-fno-sanitize=', '-fsanitize-recover=', '-fno-sanitize-recover=', '-fsanitize-trap=', '-fno-sanitize-trap=']), atom_concat(O, V, F), atomic_list_concat(Ns, ',', V), member(S, Ns), ( S == all -> O == '-fsanitize=' ; \+ ccl_sanitizer(S) ) ), dr_report(cicilang, error(unsupported_argument(S, O), cicilang))),
+    reverse(Fs, Rs), Ks = [Fs-['-fsanitize-trap=', '-fno-sanitize-trap='], Rs-['-fsanitize=', '-fno-sanitize='], Fs-['-fsanitize-recover=', '-fno-sanitize-recover=']],   % clang's order (1.6.218): the traps' flags, the sets' from the last one, the recoveries'
+    forall(( member(Gs-Os, Ks), member(F, Gs), member(O, Os), atom_concat(O, V, F), atomic_list_concat(Ns, ',', V), member(S, Ns), ( S == all -> O == '-fsanitize=' ; \+ ccl_sanitizer(S) ) ), dr_report(cicilang, error(unsupported_argument(S, O), cicilang))),
     ( nb_current('$san_bad', Bad), Bad \== [] -> atomic_list_concat(Bad, ',', T), atom_concat('-fsanitize=', T, FT), dr_report(cicilang, error(flag_not_done(FT, 'a check at run time'), cicilang)) ; true ),
     ( nb_current('$ccl_opt', '-O0'), dr_san_named(Fs, 'object-size') -> dr_driver_warn('invalid-command-line-argument', ['the object size sanitizer has no effect at -O0, but is explicitly enabled: -fsanitize=object-size']) ; true ).
 dr_san_named(Fs, K) :- member(F, Fs), atom_concat('-fsanitize=', V, F), atomic_list_concat(Ns, ',', V), memberchk(K, Ns), !.
@@ -3225,6 +3226,7 @@ dr_value_text(explicit_place, ['''explicit'' can only be applied to a constructo
 dr_value_text(pure_nonvirtual(M), ['''', M, ''' is not virtual and cannot be declared pure']).
 dr_value_text(reference_unbound(N), ['declaration of reference variable \'', N, '\' requires an initializer']) :- atom(N), !.   % (1.6.214)
 dr_value_text(override_hides, ['non-virtual member function marked ''override'' hides virtual member function']).
+dr_value_text(override_hides(s), ['non-virtual member function marked ''override'' hides virtual member functions']).
 dr_value_text(override_nonvirtual, ['only virtual member functions can be marked ''override''']).
 dr_value_text(override_none(M), ['''', M, ''' marked ''override'' but does not override any member functions']).
 dr_value_text(final_nonvirtual, ['only virtual member functions can be marked ''final''']).

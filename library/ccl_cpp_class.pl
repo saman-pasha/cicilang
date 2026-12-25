@@ -521,9 +521,8 @@ cpp_named_params_t([P|Ps], I, [P1|Ps1], [A|As]) :-
 %% answers exactly, and libc++'s `__all_overloads<__overload<int, 0>, __overload<double, 1>>' (std::variant's converting
 %% constructor, C++17's `overloaded' idiom) chose by position. Each method and method template of the named base becomes a
 %% FORWARDER of the class: the same name, qualifiers, parameters and result, whose body calls the base's by its qualified
-%% name over the base sub-object (`this->Base::f(args)', never virtual). The overload rules then see one set. A virtual
-%% name is left to the old road (the call must stay virtual), a static one too, and one the class declares itself with the
-%% same parameter types hides the base's ([namespace.udecl]/15).
+%% name over the base sub-object (`this->Base::f(args)', never virtual). The overload rules then see one set. One
+%% the class declares itself with the same parameter types and qualifiers hides the base's.
 cpp_inherit_methods(L, C, Bases, Ms0, Ms) :-
     findall(Base-N, ( member(using(_, name(scoped([Q], N))), Ms0), cpp_fwd_name(N), cpp_using_base(Q, Bases, Base) ), Us0), Us0 \== [], !,
     cpp_dedupe(Us0, Us),
@@ -533,19 +532,26 @@ cpp_inherit_methods(_, _, _, Ms, Ms).
 cpp_fwd_name(N) :- ( atom(N) ; N = operator(Op), Op \= conv(_) ), !.
 cpp_using_base(Q, Bases, Base) :- catch(cpp_base_name(Q, QB), _, fail), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, Base), _, fail), Base == QB, !.
 cpp_fwd_member(Base, N, Ms0, L, F) :-
-    cpp_class(Base, cls(_, _, BMs, _, _, _)), \+ ( cpp_class_l(Base, cls(_, _, _, _, Slots)), member(slot(N, _, _, _, _), Slots) ),
+    cpp_class(Base, cls(_, _, BMs, _, _, _)),
     (   member(method(_, Qs0, Ret, N, Ps0, V, Body0), BMs), TPs = none, TNs = []
     ;   member(template(_, TPs, method(_, Qs0, Ret, N, Ps0, V, Body0)), BMs), cpp_tparam_names(TPs, TNs) ),
-    \+ ccl_deleted_body(Body0, _), Body0 \== default, \+ memberchk(static, Qs0), \+ memberchk(virtual, Qs0), \+ memberchk(pure, Qs0), \+ memberchk(requires(_), Qs0), \+ memberchk(explicit_this(_, _), Qs0),
-    \+ cpp_fwd_hidden(Ms0, N, Ps0),
-    findall(Q, ( member(Q, Qs0), ( Q == const ; Q == noexcept ; Q = noexcept(_) ; Q = refq(_) ; Q = trailing(_) ) ), Qs1),
-    ( memberchk(closure, Qs0), \+ memberchk(const, Qs1) -> Qs = [const|Qs1] ; Qs = Qs1 ),   % a lambda's operator() is const unless mutable, which the closure mark stands for
+    \+ ccl_deleted_body(Body0, _), Body0 \== default, \+ memberchk(requires(_), Qs0), \+ memberchk(explicit_this(_, _), Qs0),
+    \+ cpp_fwd_hidden(Base, Ms0, N, Qs0, V, Ps0), ( TPs == none, cpp_fwd_virtual(Base, N, Qs0, Ps0, V) -> Virt = yes ; Virt = no ),
+    findall(Q, ( member(Q, Qs0), ( Q == const ; Q == 'volatile' ; Q == 'static' ; Q == noexcept ; Q = noexcept(_) ; Q = refq(_) ; Q = trailing(_) ) ), Qs1),
+    ( memberchk(closure, Qs0), \+ memberchk(const, Qs1) -> Qs = [const|Qs1] ; Virt == yes -> Qs = [forwarded|Qs1] ; Qs = Qs1 ),   % a lambda's operator() is const unless mutable, which the closure mark stands for
     cpp_fwd_params(Ps0, TNs, 1, Ps, As),
-    Call = call(arrow(this, scoped([Base], N)), As),
+    ( memberchk(static, Qs) -> Call = call(scoped([Base], N), As) ; Virt == yes -> findall(X, ( member(X, [const, volatile]), memberchk(X, Qs) ), Cv), Call = call(arrow(cast(ptr([], base(Cv, [typedef(Base)])), this), N), As) ; Call = call(arrow(this, scoped([Base], N)), As) ),
     ( Ret = base(_, [void]) -> Stmt = expr(L, Call) ; Stmt = return(L, Call) ),
     M = method(L, Qs, Ret, N, Ps, V, block([Stmt])),
     ( TPs == none -> F = M ; F = template(L, TPs, M) ).
-cpp_fwd_hidden(Ms0, N, Ps0) :- cpp_fwd_ptypes(Ps0, Ts), ( member(method(_, _, _, N, Ps1, _, _), Ms0) ; member(template(_, _, method(_, _, _, N, Ps1, _, _)), Ms0) ), cpp_fwd_ptypes(Ps1, Ts), !.
+%% ... hidden by one of its parameter types, its cv-qualifiers and its ref-qualifier ([namespace.udecl]/14; 1.6.214): `using A::c;' beside
+%% `int c(int) const' brought A's `int c(int)' in no more, and an object that is not const called the const one
+cpp_fwd_hidden(Base, Ms0, N, Qs0, V, Ps0) :- cpp_fwd_ptypes(Ps0, Ts), cpp_slot_quals(Qs0, V, Cq), ( member(method(_, Qs1, _, N, Ps1, V1, _), Ms0), K = plain ; member(template(_, _, method(_, Qs1, _, N, Ps1, V1, _)), Ms0), K = tmpl ),
+    cpp_slot_quals(Qs1, V1, Cq), cpp_fwd_ptypes(Ps1, Ts1), ( Ts1 = Ts -> true ; K == plain, length(Ps0, A), length(Ps1, A), cpp_fwd_same(Base, Ps0, Ps1) ), !.
+cpp_fwd_same(Base, Ps0, Ps1) :- catch(cpp_in_class(Base, cpp_plain_params(Ps0, Qs0)), _, fail), catch(cpp_plain_params(Ps1, Qs1), _, fail), \+ ( nth0(I, Qs0, P), nth0(I, Qs1, Q), cpp_param_t(P, T), cpp_param_t(Q, U), cpp_param_fn_type(T, T1), cpp_param_fn_type(U, U1), \+ catch(cpp_same_type(T1, U1), _, fail) ).
+%% ... and a virtual one, whose forwarder is no function of the class's table and calls through the object's (1.6.214): the set of `using A::f;'
+%% over a virtual `f(double)' and an `f(int)' is one, where each name with a virtual function was asked of the class first and then of the base
+cpp_fwd_virtual(Base, N, Qs, Ps, V) :- cpp_class_l(Base, cls(_, _, _, _, Slots)), memberchk(slot(N, _, _, _, _), Slots), cpp_in_class(Base, cpp_slot_key_of(N, Qs, Ps, V, K)), memberchk(slot(N, K, _, _, _), Slots), !.
 cpp_fwd_ptypes([], []).
 cpp_fwd_ptypes([P|Ps], [T|Ts]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_fwd_ptypes(Ps, Ts).
 %% the parameters named, and each handed on as it came: a forwarding reference (`_Up &&' of a template) by the cast
@@ -559,6 +565,7 @@ cpp_fwd_arg(pack(T), TNs, N, pack(A)) :- !, cpp_fwd_arg(T, TNs, N, A).
 cpp_fwd_arg(rref(Qs, base(Q, [typedef(P)])), TNs, N, ccast(static, rref(Qs, base(Q, [typedef(P)])), id(N))) :- atom(P), memberchk(P, TNs), !.
 cpp_fwd_arg(rref(_, _), _, N, move(id(N))) :- !.
 cpp_fwd_arg(ref(_, _), _, N, id(N)) :- !.
+cpp_fwd_arg(T, _, N, id(N)) :- nb_getval('$cpp_in_lib', no), catch(( cpp_type(T, T1), ccl_resolve_type(T1, RT) ), _, fail), cpp_record_type(RT), catch(cpp_trivially_copyable(RT), _, fail), !.   % the value of a class of plain data is no owner that moves (1.6.214)
 cpp_fwd_arg(_, _, N, move(id(N))).
 cpp_alias_names_base(Ms, N, Base) :- member(typedef(_, Vs), Ms), member(var(N, T0, _), Vs), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, Base), !.
 %% the head of a base clause: the template-id's name, an alias template's included, under any scope

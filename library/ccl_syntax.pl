@@ -4131,11 +4131,21 @@ ccl_auto_decl(L, N, E, R, D) :-
     ;   R \== ref, ccl_lang(cpp), ccl_inst_any, catch(ccl_iop_cpp_type(E, T0), _, fail), ccl_iop_inst_type(T0, _) -> ccl_strip_quals(T0, T), D0a = declaration(L, none, T, [var(N, T, E)])   % (1.6.214, ccl_iop_cpp_type/2)
     ;   ( R == ref -> T = ref([], base([], [auto])) ; T = base([], [auto]) ), D0a = declaration(L, none, base([], [auto]), [var(N, T, E)]) ),
     ccl_note_item(D0a), ccl_lam_named(N, E),
-    ( ccl_lang(cpp), ccl_auto_nested(D0a) -> ( R == ref -> TA = ref([], base([], [auto])) ; TA = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, TA, E)]) ; D = D0a ).
+    ( ccl_lang(cpp), ( ccl_auto_nested(D0a) ; R \== ref, ccl_auto_place(E) ) -> ( R == ref -> TA = ref([], base([], [auto])) ; TA = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, TA, E)]) ; D = D0a ).
 %% ... AND AN OBJECT OF A CLASS'S MEMBER CLASS KEEPS `auto' (1.6.214; [dcl.type.auto.deduct]): `struct Hold { struct In { int z; } in; } hold; auto h =
 %% hold.in;' took In's definition for h's type, a class of the file's beside `Hold::In' (`no viable conversion from 'Hold::In' to 'In''); the
 %% desugaring deduces it, where the member class has its name
 ccl_auto_nested(declaration(_, _, _, [var(_, T, _)])) :- ccl_type_defines(T).
+%% ... AND A MEMBER'S PLACE, whose object may be const, KEEPS `auto' TOO (1.6.218; [expr.ref]/6.2, [dcl.type.auto.deduct]): over `const S *d', `auto e = &d->x;' and `auto e = d->a;' of
+%% an array member made an `int *', which the rule of a const object's place (1.6.214) then refused, valid programs; the desugaring's walk knows the object (cpp_const_place_type/2)
+ccl_auto_place(E) :- \+ nb_current('$ccl_lib_unit', yes), ccl_auto_place_(E), !.
+ccl_auto_place_(addr(X)) :- ccl_auto_path(X).
+ccl_auto_place_(bin(Op, X, _)) :- memberchk(Op, ['+', '-']), ccl_auto_place_(X).
+ccl_auto_place_(cond(_, A, B)) :- ( ccl_auto_place_(A) ; ccl_auto_place_(B) ).
+ccl_auto_place_(X) :- ccl_auto_path(X), catch(ccl_type_of(X, T0), _, fail), catch(ccl_resolve_type(T0, arr(_, _)), _, fail).
+ccl_auto_path(member(_, _)).
+ccl_auto_path(arrow(_, _)).
+ccl_auto_path(index(X, _)) :- ccl_auto_path(X).
 ccl_type_defines(base(_, [S])) :- compound(S), ( S =.. [K, _, Ms], memberchk(K, [struct, union]) -> true ; S = class(_, _, _, Ms) ), is_list(Ms).
 ccl_type_defines(ptr(_, T)) :- ccl_type_defines(T).
 ccl_type_defines(ref(_, T)) :- ccl_type_defines(T).
@@ -4211,7 +4221,7 @@ ccl_auto_same(L, Ds) :- findall(N-K-S, ( member(declaration(_, _, _, [var(N, T0,
 ccl_auto_same(_, _).
 ccl_auto_key(Ds, _, E, lam(LL, I), S) :- ccl_auto_lambda(E, LL, I), !, ccl_here(F, _),   % the closure's rank on its own line among the declaration's
     findall(x, ( member(declaration(_, _, _, [var(_, _, E2)]), Ds), ccl_auto_lambda(E2, LL, I2), I2 < I ), Xs), length(Xs, K0), K is K0 + 1,
-    ( catch(cpp_lambda_place(F, LL, K, 0, Line, Col), _, fail) -> true ; Line = LL, Col = 1 ), atomic_list_concat(['(lambda at ', F, ':', Line, ':', Col, ')'], S).
+    ( catch(cpp_lambda_place(F, LL, K, 0, Line, Col), _, fail) -> true ; Line = LL, Col = 1 ), ( ccl_presumed(F, Line, PF, PL) -> true ; PF = F, PL = Line ), atomic_list_concat(['(lambda at ', PF, ':', PL, ':', Col, ')'], S).
 ccl_auto_key(_, T0, _, ty(K), S) :- ccl_auto_deduced(T0, T), catch(ccl_type_canon(T, K), _, fail), catch(ir_type_aka(T, S), _, fail).
 ccl_auto_lambda(E, LL, I) :- compound(E), E = lambda(Cs, _, _, _), is_list(Cs), memberchk(at(LL, I), Cs).
 ccl_auto_deduced(ref(_, X), T) :- !, ccl_auto_deduced(X, T).
@@ -4522,6 +4532,8 @@ ccl_atomic_bad(T, R, K, A) :- ( R = base(_, [void]) -> K = incomplete ; R = arr(
 ccl_sto_check(_, _, _, _) :- ( nb_current('$ccl_lib_unit', yes) ; catch(b_getval('$ccl_in_ctext', yes), _, fail) ), !.
 %% ... in a type's name, `sizeof(int static)', each kind of word said once; in C a word before the type is no type's name but in a
 %% _Generic's association, `sizeof(static int)' an expression that begins with no operand
+%% ... and C23's compound literal takes one before its type, `&(static int){ 7 }' (N3038, C23 6.5.3.6/6), which clang 23 refuses (1.6.218)
+ccl_sto_check(typename, T0, T1, _) :- T0 = [tok(_, W0, _)|_], ccl_sto_word_of(W0, _), ccl_lang(c), ccl_c_at_least(23), ccl_scan_group(T1, 1, [tok(p, '{', _)|_]), !.
 ccl_sto_check(typename, T0, T1, _) :- ccl_sto_words_of(T0, T1, Ws), Ws \== [], !, ccl_here(F, _),
     ( ccl_lang(c), T0 = [tok(_, W0, L0)|_], ccl_sto_word_of(W0, _), \+ nb_current('$ccl_assoc_type', yes) -> ccl_refuse_line(L0, ['expected expression']) ; true ),
     forall(( member(K, ['storage class', inline, '_Noreturn']), once(( member(w(W, L, N), Ws), ( W == K ; K == 'storage class', \+ memberchk(W, [inline, '_Noreturn', constexpr]) ) )) ),
@@ -9083,7 +9095,11 @@ ccl_assign_right(I) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(I).
 ccl_assign_right(E) --> ccl_assign_expr(E).
 ccl_assign_op(Op) --> ccl_p(Op), { memberchk(Op, ['=', '*=', '/=', '%=', '+=', '-=', '<<=', '>>=', '&=', '^=', '|=']) }.
 
-ccl_cond_expr(E) --> ccl_lor(C), ( ccl_p('?'), !, ( ccl_p(':'), !, ccl_cond_expr(B), { ccl_gnu_cond(C, B, E) } ; ccl_expr(A), ccl_p(':'), ccl_cond_expr(B), { ccl_iop_truth(C, C1), E = cond(C1, A, B) } ) ; { E = C } ).
+ccl_cond_expr(E) --> ccl_lor(C), ( ccl_p('?'), !, ( ccl_p(':'), !, ccl_cond_last(B), { ccl_gnu_cond(C, B, E) } ; ccl_expr(A), ccl_p(':'), ccl_cond_last(B), { ccl_iop_truth(C, C1), E = cond(C1, A, B) } ) ; { E = C } ).
+%% C++'s THIRD OPERAND IS AN ASSIGNMENT-EXPRESSION, C's a conditional one ([expr.cond]; C17 6.5.15; 1.6.214): `up[x] == x ? x : up[x] = find(up[x])', a disjoint set's path
+%% compression, was `(... ? x : up[x]) = find(up[x])', which stored into x and called find without end, with no word; over a value `expression is not assignable'
+ccl_cond_last(B) --> ccl_cpp, !, ccl_assign_expr(B).
+ccl_cond_last(B) --> ccl_cond_expr(B).
 %% GNU'S CONDITIONAL WITH NO MIDDLE OPERAND (1.6.22): `x ?: y' is `x ? x : y' with x evaluated once, as clang reads it, in
 %% C and in C++. An operand that no evaluation changes -- a constant, a name, a member of one -- is read twice, which keeps
 %% a constant one a constant (`enum { E = 0 ?: 4 }') and C++'s lvalue of two names (`int &e = (x ?: y);'); any other is
