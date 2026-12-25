@@ -1,0 +1,1 @@
+iterown_bad3.cpp:4: error: a borrow leaves the function: 'a' in call(id('A.begin.0'),[addr(id(a))]) (function bad)

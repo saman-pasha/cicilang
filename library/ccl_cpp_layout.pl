@@ -34,7 +34,12 @@ cpp_pod_mark(C, D0, D) :- ( '$cpp_nonpod'(C) -> append(D0, ['$nonpod'], D) ; D =
 %% it, the argument stayed the call, keyed by its spelling (`ratio.1.callidpow10idfw'), and `ratio''s `__static_gcd' of
 %% unfolded terms made instances without end: every `std::chrono::hh_mm_ss', and with it `std::format' of a duration. Such
 %% a member is left as written in a first record, resolved, and the record put again (cpp_register_class_).
-cpp_member_types_now(C, Ms, Ns, Later) :- ( member(member(T, _, _), Ms), cpp_type_names_call(C, T) -> Later = yes, Ns = Ms ; cpp_member_types(Ms, Ns0), Later = no, cpp_keep_unfolded(Ms, Ns0, Ns) ).
+cpp_member_types_now(C, Ms0, Ns, Later) :- cpp_calls_now(Ms0, C, Ms), ( member(member(T, _, _), Ms), cpp_type_names_call(C, T) -> Later = yes, Ns = Ms ; cpp_member_types(Ms, Ns0), Later = no, cpp_keep_unfolded(Ms, Ns0, Ns) ).
+%% ... a program's class's member whose type calls no function of the class has it now (1.6.214): `struct S { R r; decltype(r.size()) n; auto get() { return n; } };' deduced get over
+%% the written type, `not lowered yet: auto_result(S)'
+cpp_calls_now([], _, []).
+cpp_calls_now([member(T0, N, W)|Ms], C, [member(T, N, W)|Ns]) :- \+ cpp_lib_class(C), ( cpp_has_call(T0) -> D = T0 ; cpp_mentions_typedef(T0, TN), '$cpp_ctype'(C, TN, D), cpp_has_call(D) ), \+ cpp_own_called(D, C), catch(cpp_type(T0, T), error(not_lowered(_), _), fail), \+ cpp_has_call(T), !, cpp_calls_now(Ms, C, Ns).
+cpp_calls_now([M|Ms], C, [M|Ns]) :- cpp_calls_now(Ms, C, Ns).
 %% ... AND ONE WHOSE BOUND DOES NOT FOLD BEFORE THE FUNCTIONS ARE WALKED (1.6.214): `constexpr int f(int a) { return a + 1; } struct L { static constexpr int k = f(4); int a[k]; int b[f(2)];
 %% };', a static constexpr array's element, a record's member and a class object's conversion as the bound laid the array out with NO element, with no word, and each store went past the
 %% object: every class is registered first, and a constexpr function is evaluated from its walked body. Such a member is left as written, and settled where the class's own item is walked
@@ -172,9 +177,11 @@ cpp_class_typedef(C, N, T) :- cpp_class_typedef(C, N, T, _).
 %% its base's `__pointer<value_type, allocator_type>', value_type and allocator_type the base's
 cpp_class_typedef(C, N, T, C) :- '$cpp_ctype'(C, N, T), !.
 cpp_class_typedef(C, N, base([], [typedef(C)]), C) :- nb_current('$cpp_in_lib', no), atom(C), catch('$cpp_inst'(C, inst(TN, _)), _, fail), cpp_tmpl_short(TN, N), !.   % AN INSTANCE'S INJECTED CLASS NAME ([class.pre]/2, [temp.local]/1; 1.6.214): `Base::count', `Base *' and `Base x(2);' in a class over a `Base<char>' were refused
+cpp_class_typedef(C, N, T, Def) :- atom(N), cpp_dominating(C, N, D), !, cpp_class_typedef(D, N, T, Def).   % the one that hides a virtual base's (1.6.214, cpp_dominating/3)
 cpp_class_typedef(C, N, T, Def) :- cpp_base_scope(C, B), cpp_class_typedef(B, N, T, Def).
 cpp_class_typedef(C, N, T, Def) :- cpp_enclosing(C, Enc), cpp_class_typedef(Enc, N, T, Def).   % a nested class sees the enclosing one's types, its inherited ones with them
 cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_temps_kept(( cpp_own_sizes(C, E, E9), cpp_fold_static(C, N, E9, V1) )), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
+cpp_static_const(C, N, V) :- atom(N), cpp_dominating(C, N, D), !, cpp_static_const(D, N, V).   % (1.6.214)
 cpp_static_const(C, N, V) :- cpp_base_scope(C, B), cpp_static_const(B, N, V).       % inherited: is_move_constructible<T>::value is integral_constant's
 cpp_static_const(C, N, V) :- cpp_enclosing(C, Enc), cpp_static_const(Enc, N, V).   % a NESTED class sees the enclosing one's statics, as it sees its types: libc++'s `basic_string::__long' divides by its holder's `__endian_factor'
 %% ... and the temporaries of the fold are no temporaries of the statement that asks it (1.6.214): `static inline const D d[2] = {two(), D(5)};' read in main had
@@ -583,9 +590,10 @@ cpp_path_class(P, P) :- atom(P), ( '$cpp_inst'(P, _) ; '$cpp_iname'(_, _, P) ), 
 cpp_path_class(P, P) :- atom(P), ccl_tag(P, Ms), Ms \== none, \+ ccl_is_enum_tag(Ms), !.   % a plain struct is a scope too: `NoPtr::pointer' is refused (no_member_type), never a namespace's bare name; an enum's name is not (Color::Green is its enumerator)
 cpp_path_class(decltype(E), C) :- !, ( cpp_class_ctx(Cx) -> true ; Cx = none ),   % `decltype(__test<_Tp>(...))::value': the expression's own class is the scope
     cpp_expr(Cx, E, E1), ccl_type_of(E1, T), T \== unknown, cpp_class_of_type(T, C).
-cpp_path_class(tmpl(N, Args0), C) :- !, cpp_targs_faulty(N, Args0), cpp_targ_values(Args0, Args), cpp_instantiate_type(N, Args, T), cpp_class_of_type(T, C).
+cpp_path_class(tmpl(N, Args0), C) :- !, cpp_targs_faulty(N, Args0), cpp_targ_values(Args0, Args), cpp_instantiate_type(N, Args, T), ( cpp_class_of_type(T, C1) -> C = C1 ; cpp_iname_open(T, C) ).   % ... THE CURRENT INSTANTIATION BY ITS TEMPLATE-ID TOO (1.6.214): `typename Out<T>::template In<char> two;' in Out's own body
 cpp_path_class(P, C) :- atom(P), ccl_typedef_of(P, T0), catch(cpp_type(T0, T), error(not_lowered(_), _), fail), cpp_class_of_type(T, C), !.   % A FILE-SCOPE ALIAS IS THE CLASS IT NAMES: `std::string::npos' is `basic_string<char, ...>::npos', where the path stopped at the alias and the static was flattened to the bare name `npos' (undeclared at the link)
 cpp_path_class(scoped(_, Last), C) :- cpp_path_class(Last, C).
+cpp_iname_open(base(_, [typedef(C)]), C) :- atom(C), '$cpp_iname'(_, _, C), !.
 %% C++23: a method's explicit object parameter (`this Self &self', read as param(this(T), N) first among
 %% the parameters) becomes the qualifier explicit_this(N, T), so the parameters are the ones a caller passes
 cpp_norm_members(Ms, Ms1) :- cpp_norm_members(Ms, [], Ms1).
@@ -1274,6 +1282,18 @@ cpp_object_held(B, stmt_expr(block([expr(0, assign('=', id(Tmp), X)), expr(0, P)
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
 cpp_held_root(member(B, F), X, V, member(P, F)) :- !, cpp_held_root(B, X, V, P).
 cpp_held_root(X, X, V, V) :- ( X = call(_, _) -> true ; X = cond(_, _, _) ).
+%% ... and there each of the program's members of a deduced result that a member's type does not wait for yet, `decltype(st()) k; auto get() { return k; }' (1.6.214): the class's
+%% functions are declared again after its record
+cpp_members_early(Ms, C) :- cpp_lib_class(C), !, cpp_declare_members(Ms, C).
+cpp_members_early(Ms, C) :- findall(M, ( member(M, Ms), \+ cpp_auto_method(M) ), Ps), cpp_declare_members(Ps, C), findall(M, ( member(M, Ms), cpp_auto_method(M) ), As), cpp_autos_early(As, C).
+cpp_auto_method(method(_, _, R, _, _, _, _)) :- cpp_auto_result(R).
+cpp_autos_early([], _).
+cpp_autos_early([M|Ms], C) :- nb_getval('$ccl_scope', S0), ( catch(cpp_declare_members([M], C), error(not_lowered(_), _), fail) -> true ; nb_setval('$ccl_scope', S0) ), cpp_autos_early(Ms, C).
+%% ... a type that calls a function of the class
+cpp_own_called(T, C) :- ck_sub_term(X, T), nonvar(X), X = call(id(F), _), '$cpp_sfn_pre'(C, F), !.
+%% ... THOSE OF THE PROGRAM'S CLASS WITH A TYPE OF THEIR OWN BEFORE THE MEMBERS, whose deduced results read them (1.6.214): `struct S { static int k; auto get() const { return k; } };' was
+%% `not lowered yet: auto_result(S)'
+cpp_statics_early(Ss, C) :- findall(N-T, ( \+ cpp_lib_class(C), member(N-T, Ss), \+ cpp_has_auto(T), \+ cpp_own_called(T, C) ), Es), cpp_declare_statics(Es, C).
 cpp_declare_statics([], _).
 cpp_declare_statics([N-T0|Ss], C) :- atomic_list_concat([C, '.', N], Name), ( cpp_has_auto(T0), catch(cpp_with_gvar(gv(smem(C, N), inline), cpp_static_auto(C, N, T0, T1)), error(not_lowered(_), _), fail) -> T = T1 ; \+ cpp_has_auto(T0), \+ cpp_lib_class(C), catch(cpp_in_class(C, cpp_type(T0, T2)), error(not_lowered(_), _), fail) -> T = T2 ; T = T0 ), ccl_declare(Name, T), cpp_declare_statics(Ss, C).   % ITS TYPE THROUGH THE TEMPLATE ROAD (0.115): `static constexpr std::string_view yes{...}' resolved by the table alone named the instance's struct with no class registered, and `Words::yes.size()' stayed a raw member call (`staticsv.cpp'); the PROGRAM's classes only -- every library class's statics instantiated at its registration took std::format past 3.5 GB   % an `auto' static takes its initializer's type where it can here (cpp_static_auto)
 cpp_class(C, Cls) :- '$cpp_cls'(C, Cls), !.
@@ -1303,12 +1323,14 @@ cpp_class_of_type_of(move(X), C) :- !, cpp_class_of_type_of(X, C).
 cpp_class_of_type_of(X, C) :- ccl_type_of(X, T), T \== unknown, \+ cpp_raw_type(T), ccl_unref(T, T1), cpp_class_of_type(T1, C).   % the class an EXPRESSION has: through a reference, since `declval<C &>()' names C's members (the TYPE-level test keeps its reference, where the value category depends on it)
 cpp_pointee_class_of(X, C) :- ccl_type_of(X, T), T \== unknown, cpp_pointee_class(T, C).
 %% the members: data (own and inherited, with the hops through '$base'), the statics, methods, constructors, the destructor
+cpp_data_member(C, N, Hops) :- atom(N), cpp_dominating(C, N, D), !, cpp_base_hops(C, D, Hops0), cpp_data_member(D, N, Hops1), append(Hops0, Hops1, Hops).   % (1.6.214)
 cpp_data_member(C, N, []) :- cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data), !.
 cpp_data_member(C, N, Hops) :- cpp_class_l(C, cls(_, Data, _, _, _)), cpp_anon_path(Data, N, Hops), !.   % in an anonymous union, or an anonymous struct inside one (0.112), through each hidden member
 cpp_data_member(C, N, Hops) :- '$cpp_data_using'(C, N, A), \+ ( cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data) ), cpp_base_hops(C, A, H0), cpp_data_member(A, N, H1), append(H0, H1, Hops0), !, Hops = Hops0.   % `using A::x;' (1.6.214)
 cpp_data_member(C, N, ['$base'|Hops]) :- cpp_class_l(C, cls(B, _, _, _, _)), B \== none, cpp_data_member(B, N, Hops).
 cpp_data_member(C, N, [Slot|Hops]) :- '$cpp_base_slot'(C, B, Slot), cpp_data_member(B, N, Hops).
 cpp_anon_path(Ms, N, [A|H]) :- member(member(base(_, [U]), A, _), Ms), ( U = union(anon, Ns) ; U = struct(anon, Ns) ), is_list(Ns), ( memberchk(member(_, N, _), Ns) -> H = [] ; cpp_anon_path(Ns, N, H) ), !.
+cpp_static_member(C, N, Name) :- atom(N), cpp_dominating(C, N, D), !, cpp_static_member(D, N, Name).   % (1.6.214)
 cpp_static_member(C, N, Name) :- cpp_class_l(C, cls(_, _, Ss, _, _)), ( memberchk(N-_, Ss) -> cpp_static_name(C, N, Name) ; cpp_base_scope(C, B), cpp_static_member(B, N, Name) ).
 cpp_static_member(C, N, Name) :- cpp_enclosing(C, Enc), cpp_static_member(Enc, N, Name).   % A NESTED CLASS, AND A CLOSURE MADE IN ONE, SEE THE ENCLOSING CLASS'S STATICS BY NAME ([class.nest]/4; 0.112): only a static const had been looked up there (0.63), so `scale' in Outer::Inner's method, or in a lambda inside it, was undeclared
 %% A STATIC DATA MEMBER OF A LAZY CLASS IS DEFINED WHERE IT IS NAMED, as its member functions are ([temp.inst]/3: the
