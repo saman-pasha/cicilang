@@ -21,4 +21,4 @@ A={'member':('A, B','B'),'memberchk':('A, B','B'),'append':('A, B, C','A'),'nth1
 for P in PS:
     if P in A: a,l=A[P]; o.write("zl_%s(I, %s) :- zl_note(I, %s), %s(%s).\n"%(P,a,l,P,a))
 
-o=open(d+"/ccl_infer.pl","a",encoding="utf-8"); o.write("zl_append(_, A, B) :- append(A, B).\n"); o.close()
+o=open(d+"/ccl_infer.pl","a",encoding="utf-8"); o.write("zl_append(_, A, B) :- append(A, B).\nzl_sort(I, K, O, A, B) :- zl_note(I, A), sort(K, O, A, B).\n"); o.close()

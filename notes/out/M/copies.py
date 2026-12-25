@@ -57,5 +57,10 @@ COPIES = [
  ('M68', 'library/ccl_ir.pl', "C = bin(Op, _, _), \\+ memberchk(Op, ['&&', '||']), ", 'C = bin(_, _, _), ', ['mm_parensdead.c'], 'a logical condition in parentheses hides what its operands tell'),
  ('M69', 'library/ccl_ir.pl', 'ir_note_folds(base(Q, _), Vs) :- memberchk(const, Q), \\+ memberchk(volatile, Q), !,', 'ir_note_folds(base(Q, _), Vs) :- memberchk(const, Q), !,', ['mm_constdead.c'], 'a volatile const object is taken for its value'),
  ('M70', 'library/ccl_ir.pl', "ir_cfold(E, F) :- compound(E), nb_current('$ir_cfolds', yes), !, ccl_cf_ids(E, F).", "ir_cfold(E, F) :- compound(E), nb_current('$ir_cfolds', no), !, ccl_cf_ids(E, F).", ['mm_constdead.c'], "a block's const object has no value in the CFG"),
- ('M71', 'library/ccl_syntax.pl', '( ET0 == none -> catch(ccl_type_of(V, ET), _, fail) ; ET = ET0 )', '( ET0 == none -> fail ; ET = ET0 )', ['mm_cxstruct.cpp'], "a struct's first bad item"),
+ ('M71', 'library/ccl_syntax.pl', '( ET0 == none -> \\+ ( ck_sub_term(Y, V), nonvar(Y), Y = id(_) ), catch(ccl_type_of(V, ET), _, fail) ; ET = ET0 )', '( ET0 == none -> fail ; ET = ET0 )', ['mm_cxstruct.cpp'], "a struct's first bad item"),
+ ('M72', 'library/ccl_driver.pl', 'integer(Q), !, ( ( C =:= 34 ; C =:= 92 ) -> Out', 'integer(Q), !, ( C =:= 34 ; C =:= 92 -> Out', ['mm_hashquote.c'], "an escaped quote's text left open"),
+ ('M73', 'library/ccl_infer.pl', 'ccl_type_of(u16chr(_), base([], Ws)) :- !, ccl_wide_of(u16str, Ws).', 'ccl_type_of(u16chr(_), base([], Ws)) :- !, Ws = [char16_t].', ['mm_wgen.c'], "C's u'a' of C++'s type"),
+ ('M74', 'library/ccl_ir.pl', 'ccl_wide_of(u32str, Ws), ir_type_text(arr(int(N1), base([], Ws)), A).', 'fail, ir_type_text(arr(int(N1), base([], Ws)), A).', ['mm_widesign.c'], "a wide literal's array in a sign word"),
+ ('M75', 'library/ccl_infer.pl', 'ccl_own_object(base(Q, S), base(Q1, S)) :- is_list(Q), memberchk(own, Q), !,', 'ccl_own_object(base(Q, S), base(Q1, S)) :- is_list(Q), memberchk(nowhere, Q), !,', ['mm_ownelem.cpp'], "an owner's element is an owner"),
+ ('M76', 'library/ccl_syntax.pl', '\\+ ( ck_sub_term(Y, V), nonvar(Y), Y = id(_) ), catch(ccl_type_of(V, ET), _, fail) ; ET = ET0 )', 'catch(ccl_type_of(V, ET), _, fail) ; ET = ET0 )', ['n1_aggref.cpp'], "a struct's reference member's name as a value"),
 ]
