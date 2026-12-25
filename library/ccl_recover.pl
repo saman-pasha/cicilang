@@ -57,6 +57,7 @@ ir_rc_put(w(err(E, _), _, _)) :- ir_rc_once(E, K), ir_rc_get('$ir_warnings', Ws)
 ir_rc_put(W) :- ir_rc_get('$ir_warnings', Ws), nb_setval('$ir_warnings', [W|Ws]).
 %% an implicit default constructor's fault, which clang says once, where its class first makes one (1.6.196, cpp_default_temp_word/5)
 ir_rc_once(error(not_lowered(with_notes(ref_member_temp_at(N, L), _)), _), N-L).
+ir_rc_once(error(not_lowered(with_notes(uncaptured(N, K), [_, n(LL, _)|Ns])), where(_, line(L))), uc(N, K, L, LL, Ns)).   % a use in a lambda whose body is walked more than once (1.6.214)
 ir_rc_place(error(_, where(_, line(C))), P, L) :- ccl_line_plain(C, P0, L), !, nb_setval('$ir_fail_file', none), ( nb_current('$ccl_src_file', F), F == P0 -> P = none ; P = P0 ).   % a line that carries its file (ccl_line_code/3)
 ir_rc_place(error(R, W), P, L) :- ( R = refusal(_, here(P0, L0)) ; R = refusal2(_, _, here(P0, L0)) ; R = said(Ws), memberchk(err(P0, L0, _, _), Ws) ; W = here(P0, L0) ), !, nb_setval('$ir_fail_file', none),
     ( ( \+ atom(P0) ; nb_current('$ccl_src_file', F), F == P0 ) -> P = none ; P = P0 ), ( integer(L0) -> L = L0 ; L = 0 ).   % the program's file is `none' among the words
@@ -282,7 +283,7 @@ ir_rc_redo(for(L, Init, C, Step, S), _, Sn) :- !, ir_rc_drop(Sn), ir_env_push,
     ( Step == none -> true ; ir_stmt(expr(L, Step)) ), ( S == empty, \+ ( C \== none, ir_rc_undeclared(C, [_|_]) ) -> ir_loop_empty(for, L) ; true ), ir_rc_body(S, le), ir_env_pop.   % (clang's for over a condition of no value is no statement)
 ir_rc_redo(for_each(L, V, R, S), error(X, _), _) :- !, ir_line(L), ir_where(W), ir_rc_head(error(X, W), [R]), ( V = var(N, _, _) -> Ns = [N] ; V = bindings(_, Ns0), is_list(Ns0) -> Ns = Ns0 ; Ns = [] ), ir_env_push, forall(( member(N1, Ns), atom(N1) ), ir_rc_poison(N1, base([], [int]))), ir_rc_body(S, le), ir_env_pop.   % C++'s, over a range that has no type
 ir_rc_redo(switch(L, X, S), _, Sn) :- !, ir_rc_drop(Sn), ( S = block(Is) -> true ; Is = [S] ),
-    nb_setval('$ir_rc_pt', none), ir_rc_part(( ir_line(L), ( ccl_lang(c), ir_inc_value(X, n(XA, _, _)), ir_rc_try(X, XE), \+ ( nonvar(XE), ir_rc_class(XE, clang, _) ) -> ir_fail(switch_operand(XA)) ; true ), ir_expr(X, _, T0, L0), ir_switch_operand(T0, L0), ir_switch_type(T0, PT, _), nb_setval('$ir_rc_pt', PT) ), [X]),
+    nb_setval('$ir_rc_pt', none), ir_rc_part(( ir_line(L), ( ccl_lang(c), ir_inc_value(X, n(XA, _, _)), ir_rc_try(X, XE), \+ ( nonvar(XE), ir_rc_class(XE, clang, _) ) -> ir_fail(switch_operand(XA)) ; true ), ir_expr(X, _, T0, L0), ir_switch_operand(X, T0, L0), ir_switch_type(T0, PT, _), nb_setval('$ir_rc_pt', PT) ), [X]),
     ( nb_getval('$ir_rc_pt', PT1), PT1 \== none -> ir_rc_case_dups(Is, PT1), ( ir_rc_cases_fold(Is) -> ir_rc_part(ir_case_ranges(Is, PT1), []) ; true ) ; true ),
     ir_env_push, ir_loop_push(le, none), ir_rc_cases(Is), ir_loop_pop, ir_env_pop.
 ir_rc_redo(expr(_, X), E, _) :- !, ir_rc_head(E, [X]).
@@ -381,6 +382,7 @@ ir_rc_over(X, _, _, Q) :- ir_rc_try(X, E0), ( nonvar(E0), E0 = error(not_lowered
 ir_rc_texts(X, W, W1) :- ccl_lang(c), catch(ir_rc_text(X, W, W1), _, fail), !.
 ir_rc_texts(_, W, W).
 ir_rc_text(member(B, _), W, W1) :- W =.. [K, _], memberchk(K, [member_ref_ptr, member_ref_base]), ir_rc_src(B, T), W1 =.. [K, T].
+ir_rc_text(member(B, _), both(member_ref_ptr(_), W2), both(member_ref_ptr(T), W2)) :- ir_rc_src(B, T).
 ir_rc_text(bin(_, A, B), binary_operands(_, _), binary_operands(TA, TB)) :- ir_rc_pair(A, B, TA, TB).
 ir_rc_text(assign(_, A, B), binary_operands(_, _), binary_operands(TA, TB)) :- ir_rc_pair(A, B, TA, TB).
 ir_rc_text(assign(_, A, _), arr_assign(_), arr_assign(T)) :- ir_rc_src(A, T).
@@ -427,6 +429,7 @@ ir_rc_kids(compound_lit(_, I), [I], x).
 ir_rc_kids(init(Is), Es, list) :- is_list(Is), findall(E, ( member(item(Ds, V), Is), ( member(at(E), Ds) ; E = V ) ), Es).
 ir_rc_kids(X, [E], x) :- X =.. [F, E], memberchk(F, [neg, pos, bitnot, not, addr, deref, preinc, predec, postinc, postdec, real_part, imag_part, move]).
 %% the errors that an expression has wherever it stands
+ir_rc_own(both(W, _)) :- !, ir_rc_own(W).
 ir_rc_own(W) :- functor(W, F, _), memberchk(F, [type_name_value, undeclared_use, undeclared_call, unknown_builtin, no_member_in, member_ref_base, member_ref_none, member_ref_ptr, binary_operands, unary_operand, pointer_operand, not_callable, too_many_args, too_many_args_one,
     designator_none, too_few_args, too_few_args_one, too_few_args_at_least, too_few_args_at_least_one, knr_arg_count, c_int_conversion, ptr_conversion, site_conversion, const_var, const_member, const_data_member, read_only, not_assignable, lvalue_cast,
     step_record, scalar_required, incompatible_pointers, arr_assign, no_subscript, cast_operand, index_operand, address_of_rvalue, distinct_ptr_compare, ptr_int_compare, incomplete_member, void_ptr_arith, fn_ptr_arith, incomplete_sizeof, incomplete_use, no_conversion, void_value]).
@@ -1025,11 +1028,12 @@ dr_en_after(tok(id, X, _)) :- memberchk(X, ['__attribute__', '__attribute']).
 %% ... D the braces closed on the way back; `same' looks no further than the block, and the parameters of a body's function
 dr_en_decl(Rs, N, D, M, L0) :- dr_en_decl(Rs, none, N, D, M, L0).
 dr_en_decl([T|Rs], Nx, N, D, M, L0) :-
-    (   T = tok(id, N, L1), D =:= 0, dr_en_after(Nx), dr_en_declares(Rs) -> L0 = L1
+    (   T = tok(id, N, L1), D =:= 0, dr_en_after(Nx), \+ dr_en_valued(Rs), dr_en_declares(Rs) -> L0 = L1
     ;   T = tok(p, '}', _) -> D1 is D + 1, dr_en_decl(Rs, T, N, D1, M, L0)
     ;   T = tok(p, '{', _), D > 0 -> D1 is D - 1, dr_en_decl(Rs, T, N, D1, M, L0)
     ;   T = tok(p, '{', _), M == same -> Rs = [tok(p, ')', _)|_], dr_en_params(Rs, 0, Ps), dr_en_decl(Ps, none, N, 0, params, L0)
     ;   dr_en_decl(Rs, T, N, D, M, L0) ).
+dr_en_valued([tok(p, X, _)|Rs]) :- ( X == '=' -> true ; memberchk(X, ['*', '&', '-', '+', '!', '~']), dr_en_valued(Rs) ).   % `= &v;' names a value (1.6.214)
 dr_en_params([T|Rs], D, [T|Ps]) :- ( T = tok(p, ')', _) -> D1 is D + 1 ; T = tok(p, '(', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> Ps = [] ; dr_en_params(Rs, D1, Ps) ).
 %% the name before which Rs stands, the last token first, is a declarator's: its statement or its parameter begins a declaration
 dr_en_declares([P|Rs]) :- ( P = tok(p, X, _) -> memberchk(X, ['*', '&', '&&', ',', '(', '}']) ; P = tok(kw, W, _) -> ( ccl_rc_decl_word(P) -> true ; memberchk(W, [restrict, auto]) ) ; P = tok(id, _, _) ), dr_en_stmt([P|Rs], 0, [], St0), dr_en_noattr(St0, St), ( ccl_rc_declares(St) -> true ; St = [tok(id, _, _)] -> true ; append(_, [tok(p, ',', _)|S1], St), \+ memberchk(tok(p, ',', _), S1), ccl_rc_declares(S1) ), !.
@@ -1214,7 +1218,8 @@ cpp_rc_walk(R, G, E) :- nb_getval('$ccl_scope', Sc), length(Sc, D), nb_getval('$
 cpp_rc_redo(declaration(L, Sto, B, [V, V1|Vs]), Ctx, E, Js) :- !, ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_getval('$cpp_rc_errs', Es0),
     findall(declaration(L, Sto, B, [X]), member(X, [V, V1|Vs]), Ds), cpp_stmts(Ctx, Ds, Js0), nb_getval('$cpp_rc_errs', Es1),
     ( Es1 == Es0, E \== none -> nb_setval('$ir_fail_note', Nt), cpp_rc_refused(L, none, E, [], R), Js = [R|Js0] ; Js = Js0 ).   % (an error of the declaration whole, 1.6.209)
-cpp_rc_redo(declaration(L, _, B, [var(N, T, I)]), Ctx, E, Js) :- !, ( I \== none, atom(N), cpp_rc_unconst(T, T1), nb_setval('$cpp_rec', no), catch(cpp_stmts(Ctx, [declaration(L, none, B, [var(N, T1, none)])], Ds0), _, fail) -> Ds = Ds0, Ns = [] ; atom(N), cpp_rc_plain_decl(L, E, N, T, D) -> Ds = [D], Ns = [] ; Ds = [], Ns = [N] ), nb_setval('$cpp_rec', yes),
+cpp_rc_redo(declaration(L, _, B, [var(N, T, I)]), Ctx, E, Js) :- !, ( I \== none, atom(N), \+ ( nb_current('$ccl_auto_names', AL), memberchk(N-L-_, AL) ), cpp_rc_unconst(T, T1),   % an `auto' of a refused initializer has no type, the reader's guess is none (1.6.214)
+    nb_setval('$cpp_rec', no), catch(cpp_stmts(Ctx, [declaration(L, none, B, [var(N, T1, none)])], Ds0), _, fail) -> Ds = Ds0, Ns = [] ; atom(N), cpp_rc_plain_decl(L, E, N, T, D) -> Ds = [D], Ns = [] ; Ds = [], Ns = [N] ), nb_setval('$cpp_rec', yes),
     cpp_rc_refused(L, var(N, T, I), E, Ns, S), Js = [S|Ds].
 cpp_rc_redo(bindings(L, Q, Ns, X), _, E, [S]) :- !, cpp_rc_refused(L, bindings(L, Q, Ns, X), E, Ns, S).
 cpp_rc_redo(for_each(L, V, R0, S), Ctx, E, Js) :- !, ( V = var(N, _, _) -> Ns = [N] ; V = bindings(_, Ns0), is_list(Ns0) -> Ns = Ns0 ; Ns = [] ), cpp_rc_refused(L, R0, E, Ns, J), cpp_stmts(Ctx, [for(L, none, none, none, S)], Js1), Js = [block([J|Js1])].
@@ -1235,7 +1240,7 @@ cpp_rc_handler(L, catch(P, S), block([declaration(L, none, T, [var(N, T, none)])
 cpp_rc_handler(_, catch(_, S), S).
 cpp_rc_unref(T0, T) :- ( T0 = ref(_, T) ; T0 = rref(_, T) ; T = T0 ), !.
 cpp_rc_again(Ctx, S, [Out]) :- cpp_stmt(Ctx, S, Out).
-cpp_rc_refused(L, X, E, Ns, expr(L, '$refused'(K))) :- nb_getval('$cpp_poison', Ps), ( cpp_rc_mentions(X, Ps) -> E1 = silent ; cpp_rc_undeclared(E, L, X, E1) -> nb_setval('$ir_fail_note', none) ; cpp_rc_narrows(E, L, X, E1) -> true ; cpp_rc_lined(E, L, E1), ( cpp_rc_cands(E, L, X) -> true ; true ) ), cpp_rc_err(E1, Ns, K), cpp_rc_convs(K, E, L, X), cpp_rc_poison(Ns).   % (notes that are not found leave the error alone, 1.6.207)
+cpp_rc_refused(L, X, E, Ns, expr(L, '$refused'(K))) :- nb_getval('$cpp_poison', Ps), ( cpp_rc_mentions(X, Ps) -> E1 = silent ; E = error(not_lowered(both(WA, WB)), PA) -> cpp_rc_lined(error(not_lowered(WA), PA), L, EA), cpp_rc_lined(error(not_lowered(WB), PA), L, EB), E1 = several([EA, EB]) ; cpp_rc_undeclared(E, L, X, E1) -> nb_setval('$ir_fail_note', none) ; cpp_rc_narrows(E, L, X, E1) -> true ; cpp_rc_lined(E, L, E1), ( cpp_rc_cands(E, L, X) -> true ; true ) ), cpp_rc_err(E1, Ns, K), cpp_rc_convs(K, E, L, X), cpp_rc_poison(Ns).   % (notes that are not found leave the error alone, 1.6.207)
 %% ... a refusal of the compiler's own over names that nothing declares, `auto x = nosuch;', is clang++'s error of each: the type
 %% of the name was asked before the name
 cpp_rc_undeclared(E, L, X, several(Es)) :- \+ ir_rc_class(E, clang, _), E = error(_, W0), ( W0 = where(_, line(_)) -> true ; W0 = where(file, line(L)) ), W0 = where(Fn, line(L0)), ( integer(L0), L0 > 0 -> W = W0 ; W = where(Fn, line(L)) ),
@@ -1326,7 +1331,8 @@ cpp_rc_cands(error(not_lowered(W), _), _, X) :- functor(W, WF, _), memberchk(WF,
     ( ( nth0(I, Ps, P), nth0(I, As, A), cpp_rc_arg_misfits(P, A) -> true ; Ps = [P], As = [A], I = 0 ) -> ( ( P = param(_, PN) ; P = param(_, PN, _) ) -> true ; PN = none ), Nt1 = param(M, L, I, PN), ( cpp_rc_made_notes(P, A, C, Ws) -> nb_setval('$ir_fail_note', both(ctors(C, Ws), Nt1)) ; nb_setval('$ir_fail_note', Nt1) ) ; true ).
 %% ... a const object's member that is not const: its declaration (1.6.76's words)
 %% ... why an implicit default constructor is defined as deleted ([class.default.ctor]/2), clang++'s note of the part at its line, and that part's own
-cpp_rc_cands(error(not_lowered(deleted_call(implicit_default, A0, none)), _), _, _) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), cpp_rc_bare_class(A0, A), \+ catch('$cpp_lib'(A), _, fail), cpp_rc_gone(A, 0, Ns), !, nb_setval('$ir_fail_note', gone(Ns)).
+cpp_rc_cands(error(not_lowered(deleted_call(implicit_default, A0, none)), _), _, _) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), \+ cpp_rc_noted(A0), cpp_rc_bare_class(A0, A), \+ catch('$cpp_lib'(A), _, fail), cpp_rc_gone(A, 0, Ns), !, nb_setval('$ir_fail_note', gone(Ns)).
+cpp_rc_cands(error(not_lowered(deleted_call(ctor, A0, _)), _), _, X) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), \+ cpp_rc_noted(A0), cpp_rc_bare_class(A0, A), \+ catch('$cpp_lib'(A), _, fail), \+ ck_sub_term(ctor([_|_]), X), !, nb_setval('$ir_fail_note', gone([del(A, ctor)])).
 %% ... and the one instance of a class template whose body's fault it is, where the statement asked it complete
 cpp_rc_cands(E, L, _) :- \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), integer(L), L > 0, findall(Nm, ( catch('$cpp_inst_fault'(Nm, E1), _, fail), E1 == E ), [Nm]), atom(Nm), \+ catch('$cpp_lib'(Nm), _, fail), !, nb_setval('$ir_fail_note', inst(Nm, L)).
 cpp_rc_cands(error(not_lowered(W), _), _, _) :- ( W = const_this(M, _) ; W = const_this_as(M, _) ; W = vol_this(M, _) ), \+ ( nb_current('$ir_fail_note', Nt), Nt \== none ), atom(M), nb_setval('$cpp_rc_cls', none), cpp_rc_methods(M, [c(L, _, _)]), !, nb_setval('$ir_fail_note', member_at(M, L)).
@@ -1450,6 +1456,7 @@ cpp_rc_gone(C0, K, [n(CN, P, T)|Ns]) :- K < 6, ( catch('$cpp_cls'(C0, _), _, fai
     ;   W = base(B), \+ sub_atom(B, _, _, _, '.') -> P = class, cpp_rc_gone_part(B, K1, X, Ns), atomic_list_concat([H, 'base class \'', B, '\' ', X], T)
     ;   ( W = ref(N), Q = reference ; W = const(N), Q = 'const-qualified' ), memberchk(member(MT, N, _), Data), ir_type_aka(MT, S), P = N, Ns = [], atomic_list_concat([H, 'field \'', N, '\' of ', Q, ' type \'', S, '\' would not be initialized'], T) ).
 %% the class of an object's type as the words have it, `const X[2]'
+cpp_rc_noted(A0) :- atom(A0), ( nb_current('$cpp_line', L) -> true ; L = 0 ), catch('$cpp_del_note'(_, S, L1, _), _, fail), ( S == A0 -> true ; L1 == L ), !.   % ... noted where it is asked (1.6.214, cpp_del_note/3)
 cpp_rc_bare_class(A0, A) :- atom(A0), ( atom_concat('const ', A1, A0) -> true ; A1 = A0 ), ( sub_atom(A1, I, 1, _, '[') -> sub_atom(A1, 0, I, _, A) ; A = A1 ).
 cpp_rc_gone_why(C, W, Data) :- catch('$cpp_cls'(C, _), _, fail), !, cpp_default_fault(C, implicit(W)), cpp_class(C, cls(_, Data, _, _, _, _)).
 cpp_rc_gone_why(C, W, Ms) :- catch(ccl_tag(C, Ms), _, fail), is_list(Ms), member(member(MT, N, _), Ms), atom(N), \+ memberchk(default_init(N, _), Ms), cpp_part_default_gone(MT, N, W), !.

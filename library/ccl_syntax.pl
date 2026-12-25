@@ -986,6 +986,7 @@ ccl_destructure(L, Ps, E, Ds) :-
     ccl_destructure_(L, Ps, Src, T, 1, Ds1).
 %% the bindings as references: each declaration's type wrapped, the name declared again with it
 ccl_bind_refs([], []).
+ccl_bind_refs([declaration(_, _, _, [var(N, T, A)])|Ds], ['$bind_bit'(N, T, A)|Es]) :- A = member(_, _), \+ sub_atom(N, 0, 3, _, tmp), cpp_bitfield_width(A, _), !, ccl_bind_refs(Ds, Es).   % a bit-field has no address: its name is the member (1.6.214): `auto &[p, q] = d; q = 1;' was refused
 ccl_bind_refs([declaration(L, S, B, [var(N, T, A)])|Ds], [declaration(L, S, B, [var(N, ref([], T), A)])|Es]) :- \+ sub_atom(N, 0, 3, _, tmp), !, ccl_declare(N, ref([], T)), ccl_auto_ref_note(N, L), ccl_bind_refs(Ds, Es).
 ccl_bind_refs([D|Ds], [D|Es]) :- ccl_bind_refs(Ds, Es).
 ccl_destructure_(_, [], _, _, _, []).
@@ -1473,6 +1474,8 @@ ccl_cpp_effect(E) :- compound(E), \+ is_list(E), functor(E, K, A), \+ memberchk(
     ;   memberchk(K-A, [assign-3, preinc-1, predec-1, postinc-1, postdec-1]), ( K == assign -> arg(2, E, X) ; arg(1, E, X) ), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_resolve_type(T0, T), ir_us_scalar(T) ), _, fail) -> true
     ;   E =.. [_|As], member(B, As), ( is_list(B) -> member(C, B), ccl_cpp_effect(C) ; ccl_cpp_effect(B) ) ), !.
 ccl_cpp_effect(item(_, V)) :- ccl_cpp_effect(V).
+%% typeid's operand is evaluated where it is a glvalue of a polymorphic class ([expr.typeid]/3): one of a class is the desugaring's to say (1.6.214, cpp_expr/3's typeid)
+ccl_typeid_class(E) :- catch(( ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0), ccl_resolve_type(T0, T) ), _, fail), T \= ptr(_, _), \+ ccl_is_arith(T), !.
 ccl_cpp_unknown_in(E) :- ck_sub_term(X, E), compound(X), X = base(_, _), catch(ccl_dependent_type(X), _, fail), !.   % `sizeof(gi += sizeof(T))' (1.6.214)
 ccl_cpp_unknown_in(E) :- ck_sub_term(X, E), compound(X), X = id(N), atom(N), \+ ( catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, \+ ccl_dependent_type(T0) ), !.
 %% C++'S DEPRECATED TYPEDEF, ALIAS, CLASS, ENUMERATION, ENUMERATOR AND MEMBER (1.6.196; [dcl.attr.deprecated], GCC's `deprecated'): each use is clang++'s `'old_t' is deprecated: use
@@ -4190,7 +4193,7 @@ ccl_free_name(typedef(N)) :- atom(N), \+ ccl_typedef_of(N, _), \+ ccl_tag(N, _),
 ccl_sto_quals(Sto, MQs, Sto2) :- ( memberchk(const, MQs) -> Sto0 = const(Sto) ; Sto0 = Sto ), ( memberchk(volatile, MQs) -> Sto1 = vol(Sto0) ; Sto1 = Sto0 ), ( memberchk(refq(K), MQs) -> Sto2 = refq(K, Sto1) ; Sto2 = Sto1 ).   % ITS VOLATILE (1.6.152): `int A::cv() const volatile { ... }' defines the volatile overload, `vol(Sto)'   % ITS REF-QUALIFIER TOO (1.6.146; [dcl.fct]/6): `int A::lv() & { ... }' defined the member's plain overload, of another name than the class's `lv() &', and a free function's `&' was dropped with no word
 
 ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, Var, Body)) -->
-    ccl_line(NL), ccl_declarator(Env, Base, Name, Type00i), { Type00i = fn(_, _, _), \+ ( Name == anon, ccl_lang(c), ccl_prog_text ), ccl_fn_inner_quals(Type00i, Type00, IQs) }, ccl_attrs, ccl_method_quals(MQs0i), { append(MQs0i, IQs, MQs0a), ccl_nothrow_quals(MQs0a, MQs0), ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_pa_apply(function), ccl_init_take(Type1, Type1a), ccl_nothrow_mark(NL, Name, Type00i, MQs0), ccl_regcall_def(Name, Type1a, Type1b), ccl_gattr_take(Type1b, Type2v), ccl_cc_inherit(Name, Type2v, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead,   % C++'s const/override after the parameters; no cut here, a prototype falls through
+    ccl_line(NL), ccl_declarator(Env, Base, Name, Type00i), { Type00i = fn(_, _, _), \+ ( Name == anon, ccl_lang(c), ccl_prog_text ), ccl_fn_inner_quals(Type00i, Type00, IQs) }, ccl_attrs, ccl_method_quals(MQs0i), { append(MQs0i, IQs, MQs0a), ccl_nothrow_quals(MQs0a, MQs0), ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_pa_apply(function), ccl_init_take(Type1, Type1a), ccl_nothrow_mark(NL, Name, Type00i, MQs0), ccl_regcall_def(Name, Type1a, Type1b), ccl_gattr_take(Type1b, Type2v), ccl_cc_inherit(Name, Type2v, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead(Name),   % C++'s const/override after the parameters; no cut here, a prototype falls through
     { ccl_sto_quals(Sto, MQs, Sto0), ( Name = scoped(_, _), ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name), ccl_nx_sto(Name, Sto10, Sto11),
       ccl_req_sto(Name, MQs, Sto11, Sto1) },   % a template's trailing requires-clause, which its head takes (ccl_take_treq/4, 0.199), or a member's defined out of its class (0.205)                                                                                        % `const' KEPT on a member defined out of its class (0.79): `const(Sto)' in the storage slot, which the desugaring reads (cpp_sto_quals) -- dropped, the const overload's body attached to the non-const declaration
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
@@ -4319,8 +4322,12 @@ ccl_fn_line_note(_, _).
 ccl_fn_key(scoped(_, X), K) :- !, ccl_fn_key(X, K).
 ccl_fn_key(K, K).
 %% a function's body, `{' or a function-try-block's `try {' (0.201, ccl_ctor_rest//4): `{ try Body Handlers }', which it is
-ccl_fn_body_ahead --> ccl_peek(p, '{'), !.
-ccl_fn_body_ahead --> ccl_cpp, ccl_peek(kw, try).
+%% ... AND A MEMBER FUNCTION OR A COMPARISON DEFAULTED OUT OF ITS CLASS IS A DEFINITION (1.6.214; [dcl.fct.def.default]/5), `N &N::operator=(const N &) = default;':
+%% its body is the atom default, as a constructor's is; it was a declaration with that initializer, and no pass took it
+ccl_fn_body_ahead(_) --> ccl_peek(p, '{'), !.
+ccl_fn_body_ahead(_) --> ccl_cpp, ccl_peek(kw, try), !.
+ccl_fn_body_ahead(N, S, S) :- ccl_lang(cpp), S = [tok(p, '=', _), tok(kw, default, _), tok(p, ';', _)|_], ( N = scoped(_, _) -> true ; N = operator(_), nb_getval('$ccl_tmpl_depth', D), D =:= 0 ).
+ccl_fn_compound(_, default) --> ccl_cpp, ccl_p('='), !, ccl_kw(default), ccl_p(';').
 ccl_fn_compound(Env, block([try(L, B, Cs)])) --> ccl_cpp, ccl_line(L), ccl_kw(try), !, ccl_compound(Env, B), ccl_catches(Env, Cs).
 ccl_fn_compound(Env, B) --> ccl_compound(Env, B).
 ccl_knr_ids([N|Ns]) --> ccl_id(N), ( ccl_p(','), !, ccl_knr_ids(Ns) ; { Ns = [] } ).
@@ -8546,6 +8553,7 @@ ccl_bindings_decl(L, v(Qs, R0), Ps, E, Ds) :- !, ccl_own_bound(L, Ps), ccl_bind_
 ccl_bindings_decl(L, Ref0, Ps, E, Ds) :-
     ccl_own_bound(L, Ps), ( Ref0 = c(R1) -> Const = yes ; R1 = Ref0, Const = no ), ( R1 == lref -> Ref = yes ; Ref = R1 ),
     (   R1 == lref, \+ ccl_lvalue_form(E) -> ccl_bind_names(Ps, Ns), Ds = [bindings(L, lref, Ns, E)], ccl_declare_autos(Ns)
+    ;   R1 == yes, ccl_lang(cpp), \+ ccl_lvalue_form(E), \+ memberchk(pack(_), Ps) -> ccl_bind_names(Ps, Ns), ( Const == yes -> RefD = c(yes) ; RefD = yes ), Ds = [bindings(L, RefD, Ns, E)], ccl_declare_autos(Ns)   % `auto &&[a, b] = f();' and `const auto &[...]' over a call: of an `S &f()' the names were a copy's, `a = 1' written nowhere (1.6.214)
     ;   Ref == yes, \+ memberchk(pack(_), Ps), ccl_type_of(E, T0), T0 \== unknown, \+ ccl_dependent_type(T0), \+ ccl_auto_type(T0), \+ ccl_has_ref_member(T0), \+ ( nb_current('$ccl_own_tuple_size', yes), catch(ccl_resolve_type(T0, base(_, _)), _, fail) )   % A BINDING BY VALUE IS THE DESUGARING'S (1.6.186): its names the members of a hidden copy, where the reader's road named a copy each, `&b - &a' not the members' distance
     ->  ccl_destructure(L, Ps, E, Ds0), ( Const == yes -> ccl_bind_consts(Ds0, Ds1) ; Ds1 = Ds0 ),
         ccl_bind_refs(Ds1, Ds2), ccl_bind_names(Ps, BNs), findall(N-T, ( member(declaration(_, _, _, [var(N, T, _)]), Ds1), \+ sub_atom(N, 0, 3, _, tmp) ), RTs), append(Ds2, ['$bind_names'(BNs, RTs)], Ds)   % the names marked a binding's for the desugaring (1.6.134): no reference in clang++'s words of one; each with its referenced type, decltype's (1.6.186)
@@ -8582,7 +8590,8 @@ ccl_bind_consts([D|Ds], [D|Es]) :- ccl_bind_consts(Ds, Es).
 ccl_const_top(base(Q, S), base([const|Q], S)) :- is_list(Q), \+ memberchk(const, Q), !.
 ccl_const_top(ptr(Q, T), ptr([const|Q], T)) :- is_list(Q), \+ memberchk(const, Q), !.
 %% AN `auto &' OVER AN ARRAY IS THE DESUGARING'S TO DEDUCE (1.6.133): the reader's inferred type is decayed: `auto &o = arr;' was `int *&o = arr', refused (ccl_auto_decl/5)
-ccl_auto_ref_deferred(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), !.
+ccl_auto_ref_deferred(E) :- compound(E), functor(E, F, 1), memberchk(F, [str, wstr, u8str, u16str, u32str]), !.   % a string literal's array (1.6.214, cpp_auto_init_of/3)
+ccl_auto_ref_deferred(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(once(ccl_resolve_type(T, R)), _, fail), ( R = arr(_, _) ; R = fn(_, _, _) ), !.   % ... and a function (1.6.214): `auto &r = static_cast<int (&)(int)>(g);' and `auto &v = *&g;' were references to a pointer
 ccl_lvalue_form(E) :- compound(E), functor(E, F, _), memberchk(F, [id, member, arrow, index, deref]), !.
 %% ... AND A NAME THAT `auto &' DECLARES WITH THE READER'S TYPE IS NOTED, '$ccl_auto_ref'(Name, Line), in the program's code: a
 %% place may be const to the desugaring alone -- a value capture in a lambda that is not mutable --, and the desugaring then
@@ -9760,7 +9769,7 @@ ccl_primary_(p, '[', lambda(Caps4, Ps, Ret, Body)) --> ccl_cpp, !, ccl_line(LL),
     { ccl_lambda_reqs([R1, R2], Caps1, Caps2), append(Caps2, Ms, Caps3a), ( LV == true -> append(Caps3a, [lvariadic], Caps3) ; Caps3 = Caps3a ), append(Caps3, [At], Caps4) },               % `mutable' after the captures (0.117), its ellipsis `lvariadic' (1.6.58), its place last (0.236)
     ccl_push_scope, { ccl_declare_params(Ps), ccl_notes_mark(NM), ccl_lam_enter(Ret, LO) }, ccl_compound(Env, Body), ccl_pop_scope, { ccl_lam_leave(LO, Ret, Ps, At), ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body) }.
 ccl_primary_(kw, typeid, typeid(X)) --> ccl_cpp, !, ccl_kw(typeid), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { Env = genv },   % RTTI's operator, which shared_ptr's __get_deleter compares: read as its own node and refused by name where a program writes one (nothing here emits a type_info)
-    ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E, ccl_uneval_cpp(E, L, S0) } ), ccl_p(')').
+    ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E, ( ccl_typeid_class(E) -> true ; ccl_uneval_cpp(E, L, S0) ) } ), ccl_p(')').
 ccl_primary_(id, N, E) --> ccl_typed_call_ahead(N), !, [tok(id, N, L)], { ccl_far(L) },
     ccl_targs(genv, Ts), ccl_macro_args(N, 1, As), { ccl_typed_call(N, Ts, As, L, E) }.
 %% C++'S FUNCTIONAL FORM OF AN INSTANCE'S TYPE (1.6.214; [expr.type.conv]): `vector<int>{1, 2}', `optional<int>(5)' -- the type

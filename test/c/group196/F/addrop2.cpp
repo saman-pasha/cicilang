@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct C { int v; C(int v = 3) : v(v) {} C(const C &o) : v(o.v + 1) {} ~C() { printf("~%d ", v); } int operator&() const { return v * 100; } C operator+(int k) const { return C(v + k); } C &operator=(const C &o) { v = o.v; return *this; } };
+C g(7); C ga[2] = {1, 2}; static C gs; struct H { C c; C d[2]; H() : c(5) {} }; C mk(int i) { return C(i); } int use(const C &c) { return &c; } struct D : C { D() : C(8) {} };
+int main() { C a, b = a; C arr[2]; a = b; printf("%d %d %d %d\n", &a, &b, &arr[1], &g); { H h; H k = h; printf("%d %d\n", &k.c, &h.d[1]); } printf("%d\n", use(mk(4)) + use(a + 1)); D d; printf("%d\n", &d); C *p = new C(6); printf("%d\n", &*p); delete p; for (const C &c : ga) printf("%d ", &c); static C st(9); printf("%d\n", &st); auto l = [a] { return &a; }; printf("%d\n", l()); }
