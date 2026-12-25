@@ -707,6 +707,10 @@ cpp_string_literal(u8str(Cs), arr(int(N), base([const], [char8_t]))) :- !, lengt
 cpp_string_literal(wstr(Cs), arr(int(N), base([const], [wchar_t]))) :- !, ccl_utf8_count(Cs, K), N is K + 1.
 cpp_string_literal(u32str(Cs), arr(int(N), base([const], [char32_t]))) :- !, ccl_utf8_count(Cs, K), N is K + 1.
 cpp_string_literal(u16str(Cs), arr(int(N), base([const], [char16_t]))) :- ccl_utf16_count(Cs, K), N is K + 1.
+%% a string literal for a pointer to its own characters, `char *p = "a"' and `wchar_t *w = L"a"', which clang++ takes with a warning (ir_writable_str/2; 1.6.214): the wide one's was `cannot
+%% initialize a variable of type 'wchar_t *' with an rvalue of type 'const wchar_t *''
+cpp_lit_own(A, _) :- A = str(_), !.
+cpp_lit_own(A, P) :- A = wstr(_), cpp_string_literal(A, arr(_, base(_, S0))), catch(( ccl_resolve_type(base([], S0), base(_, S)), ccl_resolve_type(P, base(_, S)) ), _, fail), !.
 cpp_match(base(_, [typedef(P)]), AT, TPs, B0, B) :- memberchk(tparam(type, P, _), TPs), !, ( memberchk(P-Bound, B0) -> cpp_deduced_agree(P, Bound, AT, B0), B = B0 ; cpp_decayed(AT, AT1), B = [P-AT1|B0] ).
 cpp_match(base(_, [typedef(scoped(Path, _))]), _, TPs, B, B) :- cpp_path_dependent(Path, TPs), !.   % A NAME QUALIFIED BY A PARAMETER IS A NON-DEDUCED CONTEXT, whatever it names: `typename _IterOps<_AlgPolicy>::template __difference_type<_InIter> __n' binds nothing here and resolves once the others bind it (C++'s nested-name-specifier rule; 0.46 had it for a pattern); its last segment taken for a class template refused deduction_failed
 cpp_match(base(_, [typedef(X)]), AT, TPs, B0, B) :- cpp_template_id(X, N, UArgs), \+ memberchk(tparam(template, N, _), TPs), cpp_alias_template(N), !,

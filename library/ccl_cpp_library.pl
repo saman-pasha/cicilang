@@ -235,7 +235,7 @@ cpp_arg_exact(PT0, A) :- cpp_exact_type(A, AT), AT \== unknown,
     cpp_bare_type(R1, B1), cpp_bare_type(R2, B2), ( B1 == B2 -> true ; cpp_memptr_key_same(B1, B2) -> true ; cpp_ptr_top_same(R1, R2) ),
     \+ cpp_category_mismatch(PT, A),                                                          % an rvalue reference takes no lvalue ([dcl.init.ref]/5; 0.122)
     \+ cpp_lref_drops_cv(PT, R1, R2, A).                                                      % ... and a non-const one no object of more qualifiers, a const object's member among them (1.6.51)
-cpp_exact_type(A, T) :- ( nb_getval('$cpp_in_lib', no), cpp_const_place_type(A, T0) -> T = T0 ; ccl_type_of(A, T1), ( T1 == unknown, nb_getval('$cpp_in_lib', no), catch(cpp_deduce_type(A, T2), _, fail) -> T = T2 ; T = T1 ) ).   % an argument that no walk has desugared yet, a base's `B(tag())', by its type as a template deduces it
+cpp_exact_type(A, T) :- ( nb_getval('$cpp_in_lib', no), cpp_const_place_type(A, T0) -> T = T0 ; ccl_type_of(A, T) ).
 %% A REFERENCE TO AN ARRAY TAKES AN ARRAY OF ITS BOUND AND ELEMENT, EXACTLY, AND NOTHING ELSE (1.6.214; [dcl.init.ref]/4, [conv.array]): `c(const int (&)[3])' beside `c(const int
 %% (&)[4])' was `call to 'c' is ambiguous', a valid program, and `cr("abc")' over `cr(const char (&)[4])' and `cr(const char *)' called the second with no word, where
 %% clang++ finds the two exact. The program's code alone; an argument whose type is not known, and a class's, are not told

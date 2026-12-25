@@ -4098,12 +4098,11 @@ ck_try_note(_).
 ck_try_whole(S, St0, St) :- nb_current('$ck_trys', [_|_]), ck_unasked_throw(S), !, ck_try_note(St0), ck_try_note(St).
 ck_try_whole(_, _, _).
 %% a call that the check walks as something else, a class's implicit copy as an assignment: no throw point
-%% (a block's statements are asked by themselves, a statement expression's last one is its value)
+%% (a block's statements are asked by themselves)
 ck_unasked_throw(T) :- \+ compound(T), !, fail.
 ck_unasked_throw(block(_)) :- !, fail.
-ck_unasked_throw(stmt_expr(block(Is))) :- !, append(_, [X], Is), !, ck_unasked_throw(X).
 ck_unasked_throw(dyncast_ref(_, _, _, _)) :- !.
-ck_unasked_throw(call(id(F), _)) :- atom(F), ( ck_implicit_assign_fn(F) ; ck_implicit_copy_fn(F) ), ck_may_throw(id(F)), !.
+ck_unasked_throw(call(id(F), _)) :- atom(F), ck_implicit_assign_fn(F), ck_may_throw(id(F)), !.
 ck_unasked_throw(T) :- arg(_, T, A), ck_unasked_throw(A), !.
 ck_try_note_([], _, _, []).
 ck_try_note_([t(D, R)|Ts], Fs, N, [t(D, R1)|Ts1]) :- K is N - D, ( K >= 0, length(Pre, K), append(Pre, P, Fs) -> R1 = [st(P)|R] ; R1 = R ), ck_try_note_(Ts, Fs, N, Ts1).

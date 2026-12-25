@@ -25841,12 +25841,12 @@ in the first topic (The ccllib gate).
   size_t &r = 3;` alike. `refwiden.cpp`, `stddeque.cpp`, `refvalue1.cpp` to `refvalue3.cpp`, `refvalue6.cpp`. (0.117,
   1.6.214)
 - A REFERENCE THAT BINDS A TEMPORARY OF A SCALAR'S VALUE, `const int &` AND `int &&`, TAKES WHAT A PARAMETER OF THAT TYPE
-  TAKES AND NO MORE ([dcl.init.ref]/5.4.2, [over.best.ics]/6; 1.6.214; `cpp_param_value/2`, `cpp_ref_of_value/3`): `f(p)` of
+  TAKES AND NO MORE ([dcl.init.ref]/5.4.2, [over.best.ics]/6; 1.6.214; `cpp_cref_apart/3`, `cpp_cref_words/3`): `f(p)` of
   `int f(const int &)` over an `int *p` built, the pointer's bytes read as an int's, and so did a member function's, a
   constructor's, an operator's, a lambda's argument, one through a pointer to a function (by value too), `const int &r =
   p;`, a return, a member's initializer and an `int` for a `const char *const &`. The value's misfits are asked of the
   referenced type and clang's words are the site's: `no matching function for call to 'f'`, `reference to type 'const int'
-  could not bind to an lvalue of type 'int *'` (`cpp_ref_value_words/3`). A constructor's `u(x)` whose reference member
+  could not bind to an lvalue of type 'int *'`. A constructor's `u(x)` whose reference member
   binds such a temporary is refused, with the member's place (`cpp_ref_converted/2`). `refvalue4.cpp`, `refvalue5.cpp`,
   `refvalue7.cpp`; a closure's type under `#line` by its presumed line, `lamline1.cpp`. (1.6.214)
 - A call whose result is a reference to an ARRAY is the array's address, which decays (`ir_expr(call)`, 0.117): libc++'s

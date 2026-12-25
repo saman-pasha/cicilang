@@ -800,3 +800,12 @@ tmplback|w|tmplback1.cpp|
 bfcall|w|bfcall1.cpp|
 paramstar|w|paramstar1.cpp|
 paramstar|r|paramstar2.cpp|
+ovrop|r|ovrop3.cpp|
+ovrslot|r|ovrslot1.cpp|
+ovrslot|r|ovrslot2.cpp|
+usingst|r|usingst1.cpp|
+wrstr|w|wrstr1.cpp|
+wrstr|w|wrstr2.cpp|
+wrstr|r|wrstr3.cpp|
+instspell|w|instspell1.cpp|
+wrstr|w|wrstr4.cpp|

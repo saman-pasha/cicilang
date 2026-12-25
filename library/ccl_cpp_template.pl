@@ -1830,8 +1830,14 @@ cpp_tdef_item(declaration(L, _, _, [var(scoped(Path, N), T, E)]), Us, Dep0, t(no
 cpp_tdef_item(declaration(L, S, _, [var(N, T, E)]), _, Dep, t(none), L, [], base([], [void]), block([declaration(L, none, T, [var(N, T, E)])]), Dep, Kd) :- S \== extern, E \== none, atom(N), \+ T = fn(_, _, _), \+ cpp_has_auto(T), \+ cpp_tdef_dep(T, Dep), \+ cpp_tdef_dep(E, Dep),
     ( ccl_init_mode(T, const) -> Kd = const ; catch(ccl_const_eval(E, _), _, fail) -> Kd = folded ; Kd = own ).   % a variable template's (1.6.214), as a file's object's: the comma of a value that folds is the read's word
 cpp_tdef_item(method(L, _, R, M, Ps, _, Body), _, Dep, In, L, Ps, R, Body, Dep, Kd) :- Body = block(_), M \= operator(conv(_)), ( In = c(tmpl) -> Kd = held ; In = t(c(tmpl)) -> Kd = own ; In = t(c(C)), Kd = in(C) ).
+%% ... a constructor's and a destructor's body, a conversion function's and those of the members of a class in the class template (1.6.214)
+cpp_tdef_item(ctor(L, _, Ps, _, Body), Us, Dep0, In, L, Ps, R, Body, Dep, Kd) :- !, cpp_tdef_item(method(L, none, base([], [void]), ctor, Ps, none, Body), Us, Dep0, In, L, Ps, R, Body, Dep, Kd).
+cpp_tdef_item(dtor(L, _, Body), Us, Dep0, In, L, Ps, R, Body, Dep, Kd) :- !, cpp_tdef_item(method(L, none, base([], [void]), dtor, [], none, Body), Us, Dep0, In, L, Ps, R, Body, Dep, Kd).
+cpp_tdef_item(method(L, S, _, operator(conv(T)), Ps, Q, Body), Us, Dep0, In, L, Ps, R, Body, Dep, Kd) :- !, cpp_tdef_item(method(L, S, T, conv, Ps, Q, Body), Us, Dep0, In, L, Ps, R, Body, Dep, Kd).
+cpp_tdef_item(nested(base(_, Ss)), Us, Dep0, c(tmpl), L, Ps, R, Body, Dep, Kd) :- !, member(class(_, C, [], Ms), Ss), is_list(Ms), cpp_tdef_members(Ms, Ns), append(Ns, [C|Dep0], Dep1), member(M, Ms), cpp_tdef_item(M, Us, Dep1, c(tmpl), L, Ps, R, Body, Dep, Kd).
 cpp_tdef_item(declare(_, base(_, Ss)), Us, Dep0, In, L, Ps, R, Body, Dep, Kd) :- member(class(_, C, Bs, Ms), Ss), !,
     ( In == none -> Dep1 = Dep0, In1 = c(C) ; Bs == [], member(default_init(N, E), Ms), memberchk(dmi_line(N, L), Ms), cpp_tdef_dmi(N, E, Ms, Dep0, C, L, Ps, R, Body, Dep, Kd), Now = yes ; Now = no, Bs == [], cpp_tdef_members(Ms, Ns), append(Ns, [C, this|Dep0], Dep1), In1 = c(tmpl) ), ( Now == yes -> true ; member(M, Ms), cpp_tdef_item(M, Us, Dep1, In1, L, Ps, R, Body, Dep, Kd) ).
+cpp_tdef_plain(B) :- B = block(_), \+ ( ck_sub_term(X, B), compound(X), X = return(_, E), E \== none ).
 %% ... a default member initializer, a declaration of its own at its line
 cpp_tdef_dmi(N, E, Ms, Dep0, C, L, [], base([], [void]), block([declaration(L, none, T, [var(N, T, E)])]), Dep, Kd) :- member(member(T, N0, _), Ms), N0 == N, !, cpp_tdef_members(Ms, Ns), append(Ns, [C, this|Dep0], Dep1), exclude(==(N), Dep1, Dep), \+ cpp_tdef_dep(T, Dep), \+ cpp_tdef_dep(E, Dep), ( cpp_tdef_static_const(T) -> Kd = const ; Kd = own ).
 cpp_tdef_static_const(arr(_, T)) :- !, cpp_tdef_static_const(T).

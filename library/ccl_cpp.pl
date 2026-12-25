@@ -728,10 +728,10 @@ cpp_agg_ptr_walk([member(MT, N, _)|Ds], [V|Vs], W) :- atom(N), \+ sub_atom(N, 0,
     (   V = init(Sub) -> ( cpp_agg_ptr_fault(MT, Sub, W) -> true ; cpp_agg_ptr_walk(Ds, Vs, W) )
     ;   cpp_item_ptr_misfit(MT, V, W) -> true
     ;   cpp_agg_ptr_walk(Ds, Vs, W) ).
-cpp_item_ptr_misfit(MT, V, member_init_mismatch(SA, Cat, SB)) :- V \= str(_), catch(once(ccl_resolve_type(MT, ptr(_, P0))), _, fail),
-    catch(cpp_arg_type(V, TB0), _, fail), TB0 \== unknown, ccl_unref(TB0, TB), catch(once(ccl_resolve_type(TB, RB)), _, fail), ( RB = ptr(_, B0) ; RB = arr(_, B0) ),
+cpp_item_ptr_misfit(MT, V, member_init_mismatch(SA, Cat, SB)) :- catch(once(ccl_resolve_type(MT, ptr(_, P0))), _, fail), \+ cpp_lit_own(V, P0),
+    ( cpp_string_literal(V, TB0) -> true ; catch(cpp_arg_type(V, TB0), _, fail) ), TB0 \== unknown, ccl_unref(TB0, TB), catch(once(ccl_resolve_type(TB, RB)), _, fail), ( RB = ptr(_, B0) ; RB = arr(_, B0) ),
     ccl_resolve_type(P0, P), ccl_resolve_type(B0, B), ( cpp_pointees_misfit(P, B) -> true ; cpp_strict_misfit(P, B, _) ),
-    ir_type_aka(MT, SA), ir_type_aka(TB, SB), ( cpp_lvalue(V) -> Cat = lvalue ; Cat = rvalue ).
+    ir_type_aka(MT, SA), ir_type_aka(TB, SB), ( ( cpp_lvalue(V) ; cpp_string_literal(V, _) ) -> Cat = lvalue ; Cat = rvalue ).
 %% C++: A TYPE NAME THAT NOTHING DECLARES, WHEREVER THE PROGRAM WRITES A TYPE (1.6.63; [dcl.type.simple]/2, [basic.lookup]/1,
 %% [namespace.qual]/1, [temp.arg]/1): behind a pointer, a reference or an array, in a function's signature, a class's member, a
 %% typedef or an alias, a cast, a new-expression and a lambda's parameter, as the program wrote it -- `U *p = 0;', `int f(U *p)',
