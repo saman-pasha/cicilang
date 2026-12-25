@@ -332,7 +332,7 @@ ir_rc_redo(declaration(L, Sto, B, Vs), _, Sn) :- Vs = [_, _|_], !, ir_rc_drop(Sn
 %% ... A `.' OVER A POINTER IS READ AS THE `->' THAT CLANG SUGGESTS (1.6.214; its fix-it recovery): `s.n.a = nosuch;' over a `struct S *s' has the word of
 %% each `.', and the expression's own after it, where the first `.' made the whole of no value
 %% ... and a `->' over a record as the `.', whose object clang has made a value (1.6.214): `e = e->nx;' over a `struct entry e' has the member's word, then the assignment's
-ir_rc_redo(S, error(not_lowered(W0), _), Sn) :- ( W0 = member_ref_ptr(_) ; ccl_lang(c), W0 = pointer_operand(arrow(record), _) ), ir_rc_head_of(S, X, X1, S1), ir_rc_dots(X, X1, Ts, []), Ts \== [], !, ir_rc_drop(Sn), arg(1, S, L), ir_line(L), ir_where(Wh), forall(member(T, Ts), ( ( T = to_dot(TT) -> W1 = pointer_operand(arrow(record), TT) ; W1 = member_ref_ptr(T) ), ir_rc_note(error(not_lowered(W1), Wh)) )), ir_rc_stmt(S1).
+ir_rc_redo(S, error(not_lowered(W0), _), Sn) :- ( W0 = member_ref_ptr(_) ; ccl_lang(c), W0 = pointer_operand(arrow(record), _) ), ir_rc_head_of(S, X, X1, S1), ( W0 = member_ref_ptr(_) -> true ; ir_rc_members_there(X) ), ir_rc_dots(X, X1, Ts, []), Ts \== [], !, ir_rc_drop(Sn), arg(1, S, L), ir_line(L), ir_where(Wh), forall(member(T, Ts), ( ( T = to_dot(TT) -> W1 = pointer_operand(arrow(record), TT) ; W1 = member_ref_ptr(T) ), ir_rc_note(error(not_lowered(W1), Wh)) )), ir_rc_stmt(S1).
 ir_rc_redo(declaration(_, Sto, _, [var(N, T, I)]), E0, _) :- !, ir_rc_bounds(T, Bs), ir_rc_inc_site(initializing, I, T, E0, E), ir_rc_head(E, [Bs, I]), ir_rc_declare(N, T, Sto).
 ir_rc_redo(if(L, C, T, F), _, Sn) :- !, ir_rc_drop(Sn),
     ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(if, L, C), ir_unseq_stmt(if(L, C, T, F)) ), [C]), ( T == empty, F == none -> ir_line(L), ir_kw_warn(empty_body(if), L) ; true ),   % clang says it of a refused condition too (1.6.196)
@@ -363,6 +363,8 @@ ir_rc_head_of(if(L, X, T, F), X, Y, if(L, Y, T, F)).
 ir_rc_head_of(while(L, X, S), X, Y, while(L, Y, S)).
 ir_rc_head_of(do(L, S, X), X, Y, do(L, S, Y)).
 ir_rc_head_of(switch(L, X, S), X, Y, switch(L, Y, S)).
+%% ... each member that the expression names is one of its record's: beside one that is not, the walk's order stands
+ir_rc_members_there(X) :- \+ ( ck_sub_term(Y, X), compound(Y), ( Y = member(B, M) ; Y = arrow(B, M) ), catch(( ccl_type_of(B, T), T \== unknown, ccl_resolve_type(T, R), ( R = ptr(_, E0) -> ccl_resolve_type(E0, E) ; E = R ), ir_record_type(E) ), _, fail), \+ ir_has_member(E, M) ).
 ir_rc_dots(X, X, Ts, Ts) :- ( \+ compound(X) ; functor(X, stmt_expr, _) ), !.
 ir_rc_dots(member(B, M), X1, Ts0, Ts) :- !, ir_rc_dots(B, B1, Ts0, Ts1), ( catch(( ccl_type_of(B1, T), ccl_resolve_type(T, ptr(_, E)), ccl_resolve_type(E, R), ir_record_type(R), ir_type_aka(T, TT) ), _, fail) -> Ts1 = [TT|Ts], X1 = arrow(B1, M) ; Ts1 = Ts, X1 = member(B1, M) ).
 ir_rc_dots(arrow(B, M), X1, Ts0, Ts) :- ccl_lang(c), !, ir_rc_dots(B, B1, Ts0, Ts1),

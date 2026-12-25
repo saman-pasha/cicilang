@@ -536,3 +536,5 @@ anonapart|w|anonapart1.c|-ferror-limit=0
 anonapart|r|anonkept1.c|
 arrowdot|w|arrowdot1.c|-ferror-limit=0
 opsfirst|w|opsfirst1.c|-ferror-limit=0
+macplace|w|macplace24.c|
+freenum|w|freenum1.c|

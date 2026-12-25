@@ -25423,7 +25423,9 @@ in the first topic (The ccllib gate).
   for a format is no literal after its error (`ir_fmt_place/1`); and a name that is a statement of its own on the line of a macro's argument, `x; isdigit(x);`, has no note of the macro (`dr_name_thrown/3`).
   `rcwords1.c`, `rcwords2.c`, `implicitty1.c`, `lateword1.c`, `fmtint1.c`.
 - A LIBRARY FUNCTION THAT NO BUILTIN OF CLANG'S IS HAS ITS NOTE (1.6.214; `callee(N, lib)`): `perror();`, `close(1, 2);` and `opendir();` are followed by `stdio.h:878: note: 'perror' declared here`, the header's own line,
-  which none said; a call of another count says no null argument's word. `libcallee1.c`.
+  which none said; a call of another count says no null argument's word. A parameter that points to a function is named, `'__start_routine'` of pthread_create (`dr_param_line/7`), and one of a function that clang's builtins hold has
+  clang's own type, `malloc("8")` passed to a `'__size_t' (aka 'unsigned long')` (`ir_to_aka/2`). A NUMBER GIVEN TO free is `attempt to call free on non-heap object '(void *)3' [-Wfree-nonheap-object]` (`ir_call_words/3`), and
+  `free(3)` has it after its error. `libcallee1.c`, `freenum1.c`.
 - A CONDITIONAL'S MISMATCH IS SAID AFTER ITS CONDITION'S AND ITS ARMS' WORDS (1.6.214; `ir_cond_mismatch_warn/4`), as the parse builds them; it stood before them. `condorder1.c`.
 - WHERE NOTHING IS EVALUATED AN ADDRESS IS NO TRUTH VALUE BUT IN A CONDITIONAL'S CONDITION (1.6.214; `ir_uneval_truth/2`): `sizeof(!s)`, `_Generic(!s, int: 1)` and `sizeof(s && 1)` over an array said `address of array 's'
   will always evaluate to 'true'`, which clang says of `sizeof(s ? 1 : 2)` alone. `unevaltruth1.c`.
@@ -26739,7 +26741,7 @@ in the first topic (The ccllib gate).
   (`dr_text_kind/2`) and the kind the token that it stands at (`dr_em_at/5`): the variable of an initializer, the `=` of an assignment (C++'s at the value), a returned value's first
   token, `return` itself, an operator, a member's name, a cast's parenthesis, a called name, a subscript's bracket, a function's closing brace, `break`, the token that begins no
   expression. The tokens of the statements at the line are read with the macros in place (`dr_xwindow/4`), and the notes are said where every token of the kind there has the
-  same ones: two of a kind on a line that differ say none. Clang leaves out the levels from the outermost argument that holds the word's place and its ranges, each ONE token, in one
+  same ones: two of a kind on a line that differ say none, but one whose value's tokens have another type than the word's, a string, a number, a null pointer or an object's address, is no place of it (`dr_em_typed/2`; `macplace24.c`). Clang leaves out the levels from the outermost argument that holds the word's place and its ranges, each ONE token, in one
   run that no other macro breaks (`dr_em_keep/3`): `ID(p == l)` says none, `ID(p + 1 == l)` ID's; a word with a hint, `; dereference with *`, whose place is the file's or a body's first
   token says every level (`dr_em_hinted/3`). A macro called whole in an argument is in place before the argument is, so its level is said first (`dr_em_sorted/4`). `macplace1.c` to
   `macplace23.cpp`. AND A DEFINITION BEFORE IT THAT A MACRO WRITES, `FN(a)` twice, is looked for in the same tokens where the file's own do not show it (`dr_en_macros/3`): `previous
