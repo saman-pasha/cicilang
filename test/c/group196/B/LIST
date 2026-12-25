@@ -336,3 +336,5 @@ inline|r|inlinedef1.c|inlinedef2.c
 inline|r|inlinedef1.c|-O2 inlinedef2.c
 bitneg|w|bitneg1.c|
 pragmapack|w|pragmapack4.c|-isystem pk4sys
+enumbig|r|enumbig2.c|
+enumbig|r|enumbig3.cpp|

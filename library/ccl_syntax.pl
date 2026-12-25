@@ -2315,8 +2315,14 @@ ccl_retry_enumerators([enumerator(N, Ex)|Es], Next, K, Sofar, New) :-
     ccl_retry_enumerators(Es, Next1, K1, Sofar1, New1).
 %% ONE EVALUATOR (0.128): the enumerators before are put in as their values, and the expression goes to ccl_const_eval/2 -- this
 %% one had an arithmetic of its own, which read `(unsigned char) 300' as 300 and `-1 < 0u' as 1 where the parser's read gave 44 and 0
-ccl_const_eval_in(Ex, Sofar, V) :- ccl_enum_ids_in(Ex, Sofar, Ex1), ccl_const_eval(Ex1, V).
-ccl_enum_ids_in(id(N), Sofar, E) :- atom(N), memberchk(N-V, Sofar), !, ( integer(V) -> E = int(V) ; V == '$ccl_unknown' -> E = id(V) ; E = long(V) ).
+ccl_const_eval_in(Ex, Sofar, V) :- ccl_enum_ids_in(Ex, Sofar, Ex1), ccl_const_eval(Ex1, V), ccl_enum_litkind(Ex1, V).
+%% ... AN ENUMERATOR THAT AN INT DOES NOT HOLD IS OF ITS VALUE'S TYPE IN THE REST OF ITS LIST (1.6.214; C23 6.7.3.3/12, clang's CheckEnumConstant at each level):
+%% `enum { A = 1u << 31, C = A << 1, H = -A };' is C 0 and H 2147483648, an unsigned int's arithmetic, where A stood as a long and C was 4294967296. '$ccl_enum_kinds' has
+%% each such value's literal, V-uint or V-ulong; one with none is a long
+ccl_enum_litkind(E, V) :- (   integer(V), V > 2147483647, E \= int(_), catch(( ccl_type_of(E, T0), ccl_resolve_type(T0, base(_, S)) ), _, fail), memberchk(unsigned, S)
+    ->  ( memberchk(long, S) -> K = ulong ; K = uint ), ( nb_current('$ccl_enum_kinds', Ks) -> true ; Ks = [] ), nb_setval('$ccl_enum_kinds', [V-K|Ks]) ; true ).
+ccl_enum_lit(V, E) :- ( V > 2147483647, nb_current('$ccl_enum_kinds', Ks), memberchk(V-K, Ks) -> E =.. [K, V] ; E = int(V) ).
+ccl_enum_ids_in(id(N), Sofar, E) :- atom(N), memberchk(N-V, Sofar), !, ( integer(V) -> ccl_enum_lit(V, E) ; V == '$ccl_unknown' -> E = id(V) ; E = long(V) ).
 ccl_enum_ids_in(T, _, T) :- \+ compound(T), !.
 ccl_enum_ids_in(T, Sofar, T1) :- T =.. [F|As], ccl_enum_ids_in_l(As, Sofar, As1), T1 =.. [F|As1].
 ccl_enum_ids_in_l([], _, []).
@@ -7387,7 +7393,7 @@ ccl_enum_values([], []).
 ccl_enum_values([N-E|Vs], [N-K|Ks]) :- ccl_enum_values(Vs, Ks), ( catch(ccl_enum_value_at(E, Ks, K0), _, fail) -> K = K0 ; K = unknown ).
 ccl_enum_value_at(none, [], 0) :- !.
 ccl_enum_value_at(none, [_-K0|_], K) :- !, integer(K0), K is K0 + 1.
-ccl_enum_value_at(E0, Ks, K) :- ccl_enum_put(E0, Ks, E), ccl_const_eval(E, K), integer(K).
+ccl_enum_value_at(E0, Ks, K) :- ccl_enum_put(E0, Ks, E), ccl_const_eval(E, K), integer(K), ccl_enum_litkind(E, K).
 %% A VALUE OF A BLOCK'S ENUMERATION THAT NAMES AN AUTOMATIC OBJECT OF THE FUNCTION (1.6.214; [basic.def.odr]/11, [class.local]/1's rule for a scope of its own):
 %% `int k; enum { Q = k };' is clang++'s `reference to local variable 'k' declared in enclosing function 'main'' and `'k' declared here' before the word of the
 %% constant, each use in its order; a static object, a constant one, an unevaluated operand's and a template's body have none
@@ -7417,7 +7423,7 @@ ccl_encl_name([tok(id, N, _)|R], [N|Ns]) :- ( R = [tok(p, '::', _)|R1], ccl_encl
 %% a namespace's or a class's name in the function's
 ccl_encl_scope(H, X) :- append(_, [tok(kw, K, _)|R], H), memberchk(K, [namespace, class, struct, union]), !, findall(I, ( append(P, [tok(id, I, _)|_], R), \+ memberchk(tok(p, ':', _), P) ), Is), ( K == namespace -> reverse(Is, Is1), member(X, Is1) ; Is = [X|_] ).
 ccl_enum_put(T, _, T) :- \+ compound(T), !.
-ccl_enum_put(id(N), Ks, E) :- atom(N), memberchk(N-K, Ks), !, ( integer(K) -> ( K >= -2147483648, K =< 2147483647 -> E = int(K) ; E = long(K) ) ; E = '$enum_val'(N) ).
+ccl_enum_put(id(N), Ks, E) :- atom(N), memberchk(N-K, Ks), !, ( integer(K) -> ccl_enum_lit(K, E) ; E = '$enum_val'(N) ).
 ccl_enum_put(T, Ks, T1) :- T =.. [F|As], ccl_enum_put_all(As, Ks, Bs), T1 =.. [F|Bs].
 ccl_enum_put_all([], _, []).
 ccl_enum_put_all([A|As], Ks, [B|Bs]) :- ccl_enum_put(A, Ks, B), ccl_enum_put_all(As, Ks, Bs).

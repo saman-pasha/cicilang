@@ -238,6 +238,38 @@ ir_il_static(F, T) :- ccl_lang(c), nb_current('$ir_il_at', At), memberchk(F-(P-L
     ir_warn(say('non-constant static local variable in inline function may be different in different files', ' [-Wstatic-local-in-inline]', [n(PF, L, W)])).
 ir_il_static(_, _).
 ir_il_const(T0) :- ccl_resolve_type(T0, T), ( T = arr(_, E) -> ir_il_const(E) ; arg(1, T, Q), is_list(Q), memberchk(const, Q) ).
+%% THE DECLARATION OF main (1.6.214; C17 5.1.2.2.1, [basic.start.main]; clang's Sema::CheckMain), each prototype's and the definition's, at the file's scope
+%% alone: C++'s static, inline and constexpr one, C's inline one, a result that is no int in C++ and under an ISO mode, more than three parameters (four on a Darwin
+%% target) and a parameter of another type than int, char **, char ** are errors, and were taken with no word; C's static one, _Noreturn, a result
+%% that is no int under a GNU mode, one parameter alone and an ellipsis are default words. The specifiers' and the name's lines are the file's tokens'
+ir_main_check(Sto, Ret, Ps, V, FL) :- nb_getval('$ccl_src_file', F),
+    ( ir_main_toks(FL, Sp, NL, _) -> true ; Sp = [], NL = FL ), ( ccl_lang(cpp) -> Cpp = yes ; Cpp = no ),
+    ( ( member(tok(_, static, SL), Sp) ; Sto == static, SL = FL ) -> ( Cpp == yes -> ir_main_say(SL, 'main'' is not allowed to be declared static', error) ; ir_main_say(SL, 'main'' should not be declared static', ' [-Wmain]') ) ; true ),
+    ( ( member(tok(_, inline, IL), Sp) ; Sto == inline, IL = FL ) -> ir_main_say(IL, 'main'' is not allowed to be declared inline', error) ; true ),
+    ( member(tok(_, '_Noreturn', RL), Sp) -> ir_warn_line(RL, say('''main'' is not allowed to be declared _Noreturn', ' [-Wmain]', [n(F, RL, 'remove ''_Noreturn''')])) ; true ),
+    ( member(tok(_, CE, CL), Sp), memberchk(CE, [constexpr, consteval]) -> atomic_list_concat(['main'' is not allowed to be declared ', CE], CW), ir_main_say(CL, CW, error) ; true ),
+    ( member(tok(_, TW, TL), Sp), \+ memberchk(TW, [static, inline, extern, '_Noreturn', constexpr, consteval, const, volatile]) -> true ; TL = FL ),
+    (   Cpp == yes, member(tok(_, auto, AL), Sp), ir_main_toks(FL, _, _, R), \+ ( append(R0, [tok(p, ')', _), tok(p, '->', _)|_], R), \+ memberchk(tok(p, '{', _), R0) ) -> Bad0 = yes, ir_main_say(AL, 'main'' must return ''int''', error)   % a deduced one, an int too
+    ;   ir_main_int(Ret) -> Bad0 = no
+    ;   Cpp == no, dr_gnu_mode -> Bad0 = no, ir_warn_line(TL, say('return type of ''main'' is not ''int''', ' [-Wmain-return-type]', [n(F, TL, 'change return type to ''int''')]))
+    ;   Bad0 = yes, ir_main_say(TL, 'main'' must return ''int''', error) ),
+    (   V = q(_, Vq), memberchk(noproto, Vq) -> true
+    ;   ( ir_variadic(V) -> ir_main_say(NL, 'main'' is not allowed to be declared variadic', ' [-Wmain]') ; true ), length(Ps, N),
+        (   N > 3, \+ ( N =:= 4, catch(pp_os(darwin), _, fail) ) -> Bad1 = yes, atomic_list_concat(['too many parameters (', N, ') for ''main'': must be 0, 2, or 3'], NW), ir_warn_line(NL, say(NW, error, [])), length(Ps1, 3), append(Ps1, _, Ps) ; Bad1 = Bad0, Ps1 = Ps ),
+        findall(K, ( nth1(K, Ps1, P), arg(1, P, PT), \+ ir_main_param(K, PT) ), Ks), forall(member(K, Ks), ir_main_misfit(K, NL)),
+        ( N =:= 1, Bad1 == no, Ks == [] -> ir_warn_line(NL, say('only one parameter on ''main'' declaration', ' [-Wmain]', [])) ; true ) ).
+ir_main_say(L, W0, Fl) :- atom_concat('''', W0, W), ir_warn_line(L, say(W, Fl, [])).
+ir_main_int(T) :- ccl_resolve_type(T, base(_, S)), msort(S, S1), memberchk(S1, [[int], [signed], [int, signed]]).
+ir_main_param(1, T) :- !, ir_main_int(T).
+ir_main_param(_, T0) :- ccl_resolve_type(T0, T), ( T = ptr(_, A0) ; T = arr(_, A0) ), !, ccl_resolve_type(A0, ptr(Q1, B0)), ccl_resolve_type(B0, base(Q2, [char])), \+ ( member(X, [volatile, restrict]), ( memberchk(X, Q1) ; memberchk(X, Q2) ) ).
+ir_main_misfit(K, L) :- nth1(K, [first-'argument count'-int, second-'argument array'-'char **', third-environment-'char **', fourth-'platform-specific data'-'char **'], O-D-T),
+    atomic_list_concat([O, ' parameter of ''main'' (', D, ') must be of type ''', T, ''''], W), ir_warn_line(L, say(W, error, [])).
+%% ... the tokens of its declaration before its name, and its name's line
+ir_main_toks(FL, Sp, NL, R) :- nb_getval('$ccl_src_file', F), catch(dr_tok_file(F, Ts), _, fail), append(Pre, [tok(id, main, NL), tok(p, '(', _)|R], Ts), NL >= FL, !, reverse(Pre, Rs), ir_main_back(Rs, [], Sp).
+ir_main_back([T|Rs], Sp0, Sp) :- T \= tok(pp, _, _), \+ ( T = tok(p, C, _), memberchk(C, [';', '}', '{', ')']) ), !, ir_main_back(Rs, [T|Sp0], Sp).
+ir_main_back(_, Sp, Sp).
+%% ... and an object of its name: C's word where it has external linkage, C++'s error
+ir_main_object(Sto) :- ( ccl_lang(cpp) -> ir_warn(say('main cannot be declared as a variable in the global scope', error, [])) ; Sto \== static, ir_warn(say('variable named ''main'' with external linkage has undefined behavior', ' [-Wmain]', [])) ).
 %% THE DEFINITIONS A C HEADER MAKES ARE THE UNIT'S (C17 6.9/5 and 6.9.2/2: an included header's text is the translation
 %% unit's own; 0.212): its functions and its objects, lowered with the unit's own as clang emits them -- the program's own
 %% header's external definitions always, a `static' function or object where the unit names it, the C library's `static'
@@ -9764,6 +9796,7 @@ ir_stmt_(for(L, Init, C, Step, S)) :- !, ir_line(L), ir_pos(P),
     ir_wx(wx_loop(L, C, Step, S)), ir_wx(wx_for(Init, L, [expr(L, C), expr(L, Step), S])), ir_block(LE), ir_run_defers(1), ir_env_pop.
 ir_stmt_(return(L)) :- ccl_lang(c), nb_getval('$ir_ret', RT), \+ catch(ccl_resolve_type(RT, base(_, [void])), _, fail), nb_getval('$ir_fn', F), atom(F), !, ir_line(L), ir_fail(ret_novalue(F)).   % A RETURN WITH NO VALUE IN A FUNCTION THAT HAS ONE (1.6.76; C17 6.8.6.4/1): `return;' in `int f(void)' was LLVM's `value doesn't match function result type'
 ir_stmt_(return(L)) :- !, ir_line(L), ir_run_defers(all), ir_end(['ret void']).
+ir_stmt_(return(L, bool(_))) :- nb_getval('$ir_fn', main), ir_line(L), ir_warn(say('bool literal returned from ''main''', ' [-Wmain]', [])), fail.   % (1.6.214, C23's and C++'s)
 ir_stmt_(return(L, E0)) :- nb_current('$ccl_ovl', [_|_]), nb_getval('$ir_ret', RT), catch(ccl_ovl_target(E0, RT, E), _, fail), E \== E0, !, ir_stmt_(return(L, E)).
 ir_stmt_(return(L, E)) :- nb_current('$ir_nn_ret', yes), ( nb_current('$ir_dbg_cur', Cu) -> true ; Cu = none ), ir_line(L), nb_setval('$ir_dbg_cur', Cu), ir_nn_return(E), fail.   % (the line's cursor stands, so that the statement is found at its own column)
 ir_stmt_(return(L, E)) :- ir_musttail_at(L, E, AL, Sp), !, ir_line(L), ir_musttail(L, E, AL, Sp).   % clang's musttail (1.6.196)
@@ -10949,6 +10982,8 @@ ir_switch_unreached([S|Is], Cases, D) :- ( ir_reached_label(S) -> ir_switch_body
 ir_case_from([case(E0, L0)|Cs], E, L, R) :- ( E0 == E -> L = L0, R = Cs ; ir_case_from(Cs, E, L, R) ).
 
 %% ---- functions and globals -------------------------------------------------------------------
+ir_item(function(FL, Sto, Ret, main, Ps, Var, _)) :- \+ ccl_fopt(hosted, no), ir_dep_file(FL, ir_main_check(Sto, Ret, Ps, Var, FL)), fail.   % (1.6.214, ir_main_check/5)
+ir_item(declaration(GL, Sto, _, Vs)) :- Sto \== typedef, member(var(main, T, _), Vs), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), ir_dep_file(GL, ir_main_object(Sto)), fail.
 ir_item(function(FL, _, Ret, Name, Ps, _, _)) :- ccl_lang(cpp), ccl_std_at_least(20), atom(Name), \+ ck_library_fn(Name), is_list(Ps), ir_dep_file(FL, ir_vol_sig_warn(Ret, Ps)), fail.   % a volatile parameter and result (1.6.183, ir_vol_sig_warn/2)
 ir_item('$hdr_trial'(I)) :- !, ir_trial_keep(St), nb_setval('$ir_trial', yes), ( catch(\+ \+ ir_item(I), E, true) -> true ; true ), nb_setval('$ir_trial', no), ir_trial_back(St), ( nonvar(E), catch(dr_error_worded(E), _, fail), ( ir_rc_on ; ir_trial_says(E) ) -> ir_item_error(I, E) ; true ).   % an unused definition of the program's own header, lowered into nothing (1.6.196, ir_hdr_trials/4)
 ir_item(I) :- nb_current('$dr_wextra', yes), nb_setval('$ir_fn', file), ir_wx(wx_item(I)), fail.   % the qualifiers of its return types (1.6.214)
