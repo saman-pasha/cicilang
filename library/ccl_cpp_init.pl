@@ -1487,7 +1487,7 @@ cpp_ctor_body(L, C, B, Defaults0, Inits00, block(Body), block(['$inits'(PreX)|Bo
     ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, PEnd) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
 %% a member's braces around a value of its own aggregate class (1.6.196, cpp_own_braces/3)
 cpp_own_braces_in(C, Is0, Ds0, Is, Ds) :- cpp_class_l(C, cls(_, Data, _, _, _)), cpp_own_inits(Is0, Data, Is), cpp_own_defaults(Ds0, Data, Ds).
-cpp_own_inits([I0|Is0], Data, [I|Is]) :- !, ( I0 = init(N, [B]), member(member(T, N, _), Data), cpp_own_braces(T, B, E) -> I = init(N, [E]) ; I = I0 ), cpp_own_inits(Is0, Data, Is).
+cpp_own_inits([I0|Is0], Data, [I|Is]) :- !, ( I0 = init(N, [B]), ( member(member(T, N, _), Data) -> true ; atom(N), T = base([], [typedef(N)]) ), cpp_own_braces(T, B, E) -> I = init(N, [E]) ; I = I0 ), cpp_own_inits(Is0, Data, Is).   % ... a base's too, `B(const V &v) : V({ v }) {}'
 cpp_own_inits(Is, _, Is).
 cpp_own_defaults([N-B|Ds0], Data, [N-D|Ds]) :- !, ( member(member(T, N, _), Data), cpp_own_braces(T, B, E) -> D = E ; D = B ), cpp_own_defaults(Ds0, Data, Ds).
 cpp_own_defaults(Ds, _, Ds).
@@ -1809,6 +1809,7 @@ cpp_braced_agg(N, As) :- nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C
 %% ... a base's list, or its parentheses at C++20: the sub-object built from the items, as a member is; written empty, `S()' over a base with no
 %% constructor is value-initialized, zero ([dcl.init.general]/8), which left the storage's garbage in it with no word
 cpp_base_agg(L, B, Pl, ['$agg_list'(Items)], _, Ss) :- !, cpp_agg_in_place(base([], [typedef(B)]), Pl, Items, L, Ss, []).
+cpp_base_agg(L, B, Pl, [init(Items)], _, Ss) :- nb_getval('$cpp_in_lib', no), cpp_aggregate_class(B), !, cpp_agg_in_place(base([], [typedef(B)]), Pl, Items, L, Ss, []).   % `: V({ "b", 2 })', the copy of the list's object (1.6.196): the list was the first member's, with no word
 cpp_base_agg(L, B, Pl, Args, _, Ss) :- Args = [_|_], BT = base([], [typedef(B)]), cpp_paren_aggregate(BT, Args), !,
     ( ccl_std_at_least(20) -> true ; cpp_paren_init_line(B, L, PL), cpp_paren_agg_early(PL, BT, Args) -> true ; true ),
     findall(item([], A), member(A, Args), Items), cpp_member_from(BT, Pl, init(Items), L, Ss, []).

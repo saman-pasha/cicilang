@@ -824,13 +824,16 @@ dr_ir_run(F, AST, IR) :- ( nb_current('$ccl_why', yes) -> nb_setval('$ir_goon', 
 %% THE WORDS OF THE LINES BEFORE AN #include THAT FINDS NO FILE (1.6.196): clang has said each error and each warning of them when it
 %% meets the directive; the build said the read's alone. The unit is cut at the line and lowered for its words, the read's errors
 %% of the lines before among them; what waits for the unit's end is not said, the end not being met
-dr_words_before(F, U, ML) :- dr_words_due(U, ML, Bs), nb_current('$ccl_goon', no), !,
+dr_words_before(F, U, ML) :- dr_words_due(U, ML, Bs), nb_current('$ccl_goon', no), !, ( nb_current('$ccl_cut_fn', none), dr_last_fn(unit(Bs), LF) -> nb_setval('$ccl_cut_fn', LF) ; true ),
     ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), findall(E, ( member(E, Es0), ir_rc_place(E, P, L), ( P \== none ; L < ML ) ), Es), nb_setval('$ccl_soft', Es),
     ( nb_current('$ccl_rc_own', error(syntax_error(cicilang_ast(_, line(Lo), _)), _)), integer(Lo), Lo >= ML -> nb_setval('$ccl_rc_own', none) ; true ),   % a stop after the directive, which the cut unit has not (1.6.208)
     nb_setval('$ir_rc_cut', yes), ignore(dr_ir_run(F, unit(Bs), _)), nb_setval('$ir_rc_cut', no), ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), exclude(dr_word_at_end, Ws0, Ws), nb_setval('$ir_warnings', Ws), dr_ir_warnings(F), dr_pp_warnings.   % (the preprocessor's among them, 1.6.218)
 dr_words_before(F, _, ML) :- dr_soft_say(F, ML).
+%% ... nor is what clang says at the end of a body whose closing brace the lost #include follows with no token between (1.6.196): the parser takes
+%% the brace by asking for the next token
+dr_last_fn(unit(Is), N) :- reverse(Is, Rs), member(I, Rs), I \= directive(_, _), I \= '$spliced_files'(_), I \= '$gnu_folds'(_), \+ ( I = include(_, _, X), X \= file(_, _, _) ), !, ( I = function(_, _, _, N, _, _, B) -> atom(N), B \== none ; I = include(_, _, file(P, _, U)), catch(ccl_own_header(P), _, fail), dr_last_fn(U, N) ).
 %% ... the unit's items before the directive, one that has words among them
-dr_words_due(unit(Is), ML, Bs) :- integer(ML), ML > 0, \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), \+ X = include(_, _, _), \+ X = '$gnu_folds'(_), !.
+dr_words_due(unit(Is), ML, Bs) :- integer(ML), ML > 0, \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), ( X = include(_, _, Y) -> Y = file(P, _, _), catch(ccl_own_header(P), _, fail) ; true ), \+ X = '$gnu_folds'(_), !.   % an own header's among them (1.6.196)
 dr_item_before(I, ML) :- compound(I), ( arg(1, I, L), integer(L) -> ( ccl_line_plain(L, _, _) -> true ; L < ML ) ; true ).
 dr_word_at_end(w(tent_array, _, _)).
 dr_word_at_end(w(uend(_), _, _)).   % (1.6.214)

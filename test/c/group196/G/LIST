@@ -89,10 +89,10 @@ decnan|e|decnan1.c|-std=c23
 alignenum|k|alignenum1.c
 alignunder|w|alignunder1.c
 alignunder|w|alignunder2.cpp
-aligninst|f|aligninst1.cpp
-aligninst|f|aligninst2.cpp
-aligninst|f|aligninst3.cpp
-aligninst|f|aligninst4.cpp
+aligninst|w|aligninst1.cpp
+aligninst|w|aligninst2.cpp
+aligninst|w|aligninst3.cpp
+aligninst|w|aligninst4.cpp
 cmpnone|w|cmpnone1.cpp|-std=c++20
 cmpnone|w|cmpnone2.cpp|-std=c++20
 cmpnone|w|cmpnone3.cpp|-std=c++20
