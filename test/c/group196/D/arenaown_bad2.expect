@@ -1,0 +1,1 @@
+arenaown_bad2.cpp:4: error: a borrow consumed: 't' in call(id(free),[id(t)]) (function main)

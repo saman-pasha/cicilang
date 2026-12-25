@@ -1634,7 +1634,7 @@ ck_static_results(Units) :- ck_tie_fields(Units), nb_setval('$ck_static_fns', []
     findall(r(F, Ps, Es, Vs-B), ( ck_unit_item(Units, function(_, _, Ret, F, Ps, _, B)), atom(F), \+ ck_library_fn(F),
         \+ ccl_tie_of(Ret, _), ck_static_result_type(Ret),
         findall(E, ( ck_sub_term(return(L, E), B), integer(L) ), Es), Es \== [], ck_body_vars(B, Vs) ), Cs),
-    Cs = [_|_], !, findall(F, member(r(F, _, _, _), Cs), Fs0), sort(Fs0, Fs), nb_setval('$ck_static_fns', Fs), ck_static_results_close(Cs), ck_param_places(Cs).
+    Cs = [_|_], !, nb_setval('$ck_sr_cs', Cs), findall(F, member(r(F, _, _, _), Cs), Fs0), sort(Fs0, Fs), nb_setval('$ck_static_fns', Fs), ck_static_results_close(Cs), ck_param_places(Cs).
 ck_static_results(_).
 %% ... BUT AN ARRAY MEMBER OF WHAT A PARAMETER POINTS TO IS A PLACE IN THE CALLER'S OBJECT, NO SLOT'S VALUE (1.6.214; C17 6.3.2.1/3): `static char *at(struct
 %% arena *a, int n) { return a->buf + n; }' was taken for a read of a slot, whose pointer nothing ends, and `char *q = at(a, 3); free(a); q[0]' was built. The
@@ -1647,6 +1647,10 @@ ck_array_part(cast(_, E), P) :- !, ck_array_part(E, P).
 ck_array_part(ccast(_, _, E), P) :- !, ck_array_part(E, P).
 ck_array_part(cond(_, A, B), P) :- !, ( ck_array_part(A, P) ; ck_array_part(B, P) ).
 ck_array_part(bin(Op, A, B), P) :- !, memberchk(Op, ['+', '-']), ( ck_array_part(A, P) ; Op == '+', ck_array_part(B, P) ).
+%% ... and of a class that a constructor or its members make of such a place, a container's own iterator (1.6.214): `It begin() { return It(e); }' was `no owner behind: '$it_3''
+ck_array_part(stmt_expr(block(Is)), P) :- !, member(expr(_, I), Is), ( I = assign('=', _, V) ; I = call(id(_), [_|As]), member(V, As) ), ck_array_part(V, P).
+ck_array_part(compound_lit(_, I), P) :- !, ck_array_part(I, P).
+ck_array_part(init(Items), P) :- !, member(item(_, V), Items), ck_array_part(V, P).
 ck_array_part(E, P) :- ck_param_part(E, P), catch(ccl_type_of(E, T), _, fail), catch(ccl_resolve_type(T, arr(_, _)), _, fail).
 ck_param_part(id(P), P) :- atom(P), catch(ccl_declared(P, T), _, fail), ( T = ref(_, _) ; T = rref(_, _) ), !.   % C++'s reference parameter
 ck_param_part(arrow(id(P), _), P) :- atom(P).
@@ -1704,7 +1708,13 @@ ck_static_source(bin('+', A, B)) :- ck_int_plus_ptr(A, B), !, ck_static_source(B
 ck_static_source(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), !, ck_static_source(A).
 ck_static_source(addr(deref(P))) :- !, ck_static_source(P).
 ck_static_source(addr(arrow(P, _))) :- !, ck_static_source(P).
+%% ... AND THE MIDDLE OF A BUFFER THAT ANOTHER FUNCTION GIVES, `void *p = get(sizeof(T)); return p ? new (p) T : nullptr;' over an arena's `return b + at;' (1.6.214): no list's node is one
+ck_static_source(call(id(F), _)) :- atom(F), nb_getval('$ck_static_fns', Fs), memberchk(F, Fs), nb_current('$ck_sr_cs', Cs), member(r(F, _, Es, _), Cs), !, forall(member(E, Es), ck_inner_return(E)).
 ck_static_source(V) :- \+ ck_global_slot(V), ( V = id(_) ; V = addr(_) ; ck_static_array_place(V) ; atom(V) ; V =.. [F|_], memberchk(F, [str, wstr, u8str, u16str, u32str, lstr]) ), !, ck_static_value(V).
+ck_inner_return(E) :- ck_null(E), !.
+ck_inner_return(cast(_, E)) :- !, ck_inner_return(E).
+ck_inner_return(cond(_, A, B)) :- !, ck_inner_return(A), ck_inner_return(B).
+ck_inner_return(bin('+', _, _)).
 ck_static_local_kind(ref(_, _), ref) :- !.
 ck_static_local_kind(rref(_, _), ref) :- !.
 ck_static_local_kind(T, ptr) :- catch(ck_is_pointer_type(T), _, fail), \+ ck_own_type(T), \+ ccl_tie_of(T, _).
@@ -1722,6 +1732,9 @@ ck_return_static(E) :- ( E = compound_lit(_, _) -> true ; ck_strip_casts(E, E1),
 %% ... and a list whose aggregate is made member by member, the desugaring's temporary (1.6.214): each member given static storage, a null or a number, each constructor
 %% of a part numbers alone -- `L mk(int n) { return { n }; }' of `struct L { A z; int *p = nullptr; };' over `A(int)' was `no owner behind: 'a'' at `L a = mk(5);'
 ck_return_static(stmt_expr(block(Is))) :- append(Is0, [expr(_, id(N))], Is), atom(N), once(( sub_atom(N, 0, _, _, '$tmp') ; sub_atom(N, 0, _, _, '$ret') )), forall(member(I, Is0), ck_static_part(I, N)), !.
+%% ... AND AN OBJECT PLACED IN SUCH STORAGE, `return ::new (p) T(a...);' of an arena's member (1.6.214; [new.delete.placement]): the placement is its place, no new memory
+ck_return_static(cond(_, A, B)) :- ck_return_static(A), ck_return_static(B), !.
+ck_return_static(stmt_expr(block([declaration(_, _, _, [var(N, _, P)])|Is]))) :- atom(N), sub_atom(N, 0, _, _, '$at_'), last(Is, expr(_, id(N))), ck_strip_casts(P, P1), !, ck_return_static(P1).
 ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_filled(L, B).
 ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_made(L, B).
 %% A LOCAL RECORD THAT ITS FUNCTION FILLS WITH STATIC VALUES AND RETURNS (1.6.35): `struct tok t = { "lit", n }; return
@@ -1748,7 +1761,7 @@ ck_static_items([]).
 ck_static_items([item(_, V)|Is]) :- ( V = init(Js) -> ck_static_items(Js) ; ck_number_read(V) -> true ; ck_static_leaf(V) ), ck_static_items(Is).
 ck_static_part(declaration(_, _, _, [var(N, _, none)]), N).
 ck_static_part(expr(_, assign('=', L, V)), N) :- ck_static_part_of(L, N), ck_static_leaf(V).
-ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), ck_static_part_of(L, N), forall(member(X, As), ( catch(ccl_type_of(X, T), _, fail), ccl_resolve_type(T, R), ccl_is_arith(R) )).
+ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), ck_static_part_of(L, N), forall(member(X, As), ( catch(( ccl_type_of(X, T), ccl_resolve_type(T, R), ccl_is_arith(R) ), _, fail) -> true ; ck_static_leaf(X) )).   % (and static storage, or a place in a parameter's object, 1.6.214)
 ck_static_part_of(id(N0), N) :- !, N0 == N.
 ck_static_part_of(member(E, _), N) :- !, ck_static_part_of(E, N).
 ck_static_part_of(deref(E), N) :- ck_strip_casts(E, addr(E1)), ck_static_part_of(E1, N).
@@ -2445,8 +2458,11 @@ ck_borrows_from(addr(compound_lit(_, _)), _, 'a compound literal') :- !.
 ck_borrows_from(compound_lit(T, _), _, 'a compound literal') :- catch(ccl_resolve_type(T, arr(_, _)), _, fail), !.
 %% ... of several items' borrows the one that dangles first (1.6.214): `*b = (struct R){ b->q->p, &u };' was the first item's, a parameter's,
 %% and u's address left the function
-ck_borrows_from(compound_lit(_, init(Items)), St, P) :- findall(P0, ( ck_item_value(Items, V), \+ ck_number_read(V), once(ck_borrows_from(V, St, P0)) ), Ps), Ps = [_|_], !, ck_first_of(Ps, P).
+ck_borrows_from(compound_lit(T, init(Items)), St, P) :- findall(P0, ( ck_item_value(Items, V), \+ ck_number_read(V), \+ ck_ref_copied(T, V), once(ck_borrows_from(V, St, P0)) ), Ps), Ps = [_|_], !, ck_first_of(Ps, P).
 ck_borrows_from(compound_lit(T, init(Items)), _, static(N)) :- ck_view_type(T), member(item(_, V), Items), ck_static_value(V), !, ck_static_name(V, N).   % a view of static storage (0.295)
+%% ... a value read through a reference, `st[n] = Nd{v, h};' of a `const int &v', is copied (1.6.214): v was `a borrow stored where it cannot be followed'. A record with a reference member binds it
+ck_ref_copied(T, id(V)) :- ccl_lang(cpp), atom(V), nb_current('$ck_refs', Rs), memberchk(V, Rs), catch(ccl_declared(V, ptr(_, T1)), _, fail), \+ catch(ck_is_pointer_type(T1), _, fail), \+ catch(ck_carries_type(T1), _, fail), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail),
+    \+ ( catch(( cpp_agg_name(T, C), ccl_tag(C, Ms) ), _, fail), is_list(Ms), member(member(MT, _, _), Ms), ( MT = ref(_, _) ; MT = rref(_, _) ) ), !.
 %% a call whose result is tied to a parameter borrows from that argument (an
 %% own result is an owner instead: fresh, checked against the tie where it lands)
 %% A PLAIN POINTER A LIBRARY CLASS'S MEMBER ANSWERS IS A BORROW OF THE OBJECT, never fresh memory:
@@ -4738,7 +4754,7 @@ ck_class_made(assign('=', L, _)) :- ccl_lang(cpp), catch(( ccl_type_of(L, T), cp
 %% `*r = (struct R){1, &g}' were `no owner behind', the literal a fresh value that no rule named; each item is a null,
 %% a value of static storage, a value that carries no pointer, or a braced list of such -- the items' rule of a local
 %% record that its function fills with static values (ck_static_items/1, 1.6.35)
-ck_static_record(compound_lit(T, init(Items))) :- \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail), ck_static_items(Items).
+ck_static_record(compound_lit(T, init(Items0))) :- \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail), findall(I, ( member(I, Items0), \+ ( I = item(_, V), nonvar(V), ck_ref_copied(T, V) ) ), Items), ck_static_items(Items).   % (a value read through a reference is copied, 1.6.214)
 ck_il_slot(Name) :- atom(Name), atom_concat('$il', _, Name).
 %% A SLOT OF A LOCAL'S OWN STORAGE HOLDS THE BORROW THAT IT IS GIVEN (1.6.127): a pointer member of a local record, an element of
 %% a local array of pointers. 0.217 held a local's address there (ck_anchor_stored/5); every other borrow was refused --

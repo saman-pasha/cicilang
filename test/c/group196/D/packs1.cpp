@@ -14,4 +14,5 @@ template <class... T> using U = L<T>;
 template <class... T> int a9(T... t) { while (t) ;
   for (auto x : { t }) ; return 0; }
 template <class... T, class... U> int b1(U... u, T... t) { return g(t, u); }
+template <class... T> int b2() { return T::v; }
 struct M { template <class... T> int m(T... t) { return t; } template <class... T> M(T... t) { g(t); } };
