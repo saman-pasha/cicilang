@@ -4087,7 +4087,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, V
     { ccl_sto_quals(Sto, MQs, Sto0), ( Name = scoped(_, _), ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name), ccl_nx_sto(Name, Sto10, Sto11),
       ccl_req_sto(Name, MQs, Sto11, Sto1) },   % a template's trailing requires-clause, which its head takes (ccl_take_treq/4, 0.199), or a member's defined out of its class (0.205)                                                                                        % `const' KEPT on a member defined out of its class (0.79): `const(Sto)' in the storage slot, which the desugaring reads (cpp_sto_quals) -- dropped, the const overload's body attached to the non-const declaration
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
-    { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type) },   % no object of its name before it (0.298)
+    { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type), ccl_of_main(Name, L, NL, Sto, Type) },   % no object of its name before it (0.298)
     ccl_line(BL), ccl_comma_here(BS), { ccl_anon_words(Params, NL, BL, BS) }, ccl_push_scope, { ccl_declare_params(Params), ccl_own_name_enter(Ret, Name, Params, Var), ccl_lit_ret_enter(Ret, ORet), ccl_cls_enter_fn(Name, OC), ccl_gnu_inline_saved(GI0) }, ( ccl_fn_compound(Env, Body0), !, { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), ccl_gnu_inline_put(GI0) } ; { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), fail } ), ccl_pop_scope, !, { ccl_contract_body(Cs, Name, L, Body0, Body1) },
     { ccl_autodrop_fn(L, Params, Body1, Body), ccl_note_plain_fn(Base, Name, L, Params), ccl_fn_line_note(L, NL), ccl_def_note(Name, Type) }.
 %% AN OLD-STYLE (K&R) DEFINITION, C before C23 (6.9.1/13): `int add(a, b) int a; int b; { ... }' -- an identifier
@@ -4102,16 +4102,58 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, V
 %% prototype's type, and it was refused, `conflicting types for 'q''; clang's -Wknr-promoted-parameter is said at each such
 %% parameter (ir_knr_promoted/4)
 ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(false, [noproto]), Body)) -->
-    { \+ ccl_lang(cpp) }, ccl_pointers(Ptrs), ccl_id(Name), ccl_p('('), ccl_knr_ids(Ids), ccl_p(')'), ccl_knr_decls(Env, Ds), ccl_peek(p, '{'), !,
-    { ccl_knr_check(L, Ids, Ds), ccl_apply_pointers(Ptrs, Base, Ret), ccl_knr_proto(Name, Ids, Protos), ccl_knr_params(Ids, Ds, Protos, L, Params, Shown, Pre), Type = fn(Ret, Params, q(false, [noproto])) },
-    { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type) },
+    { \+ ccl_lang(cpp) }, ccl_pointers(Ptrs), ccl_line(NL), ccl_id(Name), ccl_p('('), ccl_knr_ids(Ids), ccl_p(')'), ccl_knr_decls(Env, Ds), ccl_peek(p, '{'), !,
+    { ccl_knr_check(NL, Ids, Ds), ccl_apply_pointers(Ptrs, Base, Ret), ccl_knr_proto(Name, Ids, Protos), ccl_knr_params(Ids, Ds, Protos, L, Params, Shown, Pre), Type = fn(Ret, Params, q(false, [noproto])) },
+    { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type), ccl_of_main(Name, L, NL, Sto, Type) },
     ccl_push_scope, { ccl_declare_params(Shown), ccl_own_name_enter(Ret, Name, Params, q(false, [noproto])) }, ccl_compound(Env, Body00), ccl_pop_scope, !, { ccl_autodrop_fn(L, Shown, Body00, Body0), ( Pre \== [], Body0 = block(Is0) -> append(Pre, Is0, Is), Body = block(Is) ; Body = Body0 ) }.
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { nb_setval('$ccl_ext_sto', Sto) }, ( ccl_init_declarators(Env0, Base, Ds0), { nb_setval('$ccl_ext_sto', off) } ; { nb_setval('$ccl_ext_sto', off), fail } ),   % the storage a prototype's qualifiers ask (1.6.150)
-    ccl_attrs, ccl_p(';'), !, { ( ccl_lang(c) -> forall(member(var(_, UT, _), Ds0), ccl_undecl_file_bounds(UT)) ; true ), ccl_cpp_ub_vars(L, Base, Ds0), ccl_bb_vars(L, Ds0), ccl_cx_vars(L, Base, Ds0), ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ( ccl_uneval_at(L, I0, none), ccl_comma_at(L, I0, none, all) )), ( Sto == typedef -> true ; ccl_unseq_here(declaration(L, none, Base, Ds0), none) ), ccl_sz_inits(Ds0, DsZ0), ccl_init_notes(all, Ds0), ccl_dsg_vars(L, DsZ0, DsZ), ccl_fix_bounds(DsZ, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
+    ccl_attrs, ccl_p(';'), !, { ( Sto \== typedef, member(var(main, MT, MI), Ds0) -> ccl_of_main(main, L, L, Sto, MT), ( MI == delete -> ccl_refuse_line(L, ['\'main\' is not allowed to be deleted']) ; true ) ; true ), ( ccl_lang(c) -> forall(member(var(_, UT, _), Ds0), ccl_undecl_file_bounds(UT)) ; true ), ccl_cpp_ub_vars(L, Base, Ds0), ccl_bb_vars(L, Ds0), ccl_cx_vars(L, Base, Ds0), ccl_fold_notes(L, Ds0), forall(( Sto \== typedef, member(var(_, _, I0), Ds0), I0 \== none, ccl_folded_init(I0) ), ( ccl_uneval_at(L, I0, none), ccl_comma_at(L, I0, none, all) )), ( Sto == typedef -> true ; ccl_unseq_here(declaration(L, none, Base, Ds0), none) ), ccl_sz_inits(Ds0, DsZ0), ccl_init_notes(all, Ds0), ccl_dsg_vars(L, DsZ0, DsZ), ccl_fix_bounds(DsZ, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
     { ( ccl_lang(cpp) -> ccl_unsized_vars(Ds, Sto, L) ; true ) }, { Sto == typedef -> ccl_td_linkage(typedef, L, Ds), ccl_typedef_inits(Ds, L), ccl_typedef_aligns(Ds, Ds1a), ccl_typedef_vers(Ds1a, Ds1), ccl_declared_names(Ds1, Names), append(Names, Env0, Env), Item = typedef(L, Ds1)
     ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item0), ccl_file_tag_split(Item0, Item), ccl_note_plain_decls(Base, Ds), forall(( member(var(DN, DT, DI), Ds), DI \== none ), ccl_def_note(DN, DT)) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
+%% `main' HAS RULES OF ITS OWN (1.6.218; clang's Sema::CheckMain; C17 5.1.2.2.1, 6.7.4/4, [basic.start.main]/2, /3), asked of each declaration of it at
+%% the global scope of a hosted program, the program's own: it returns int -- another type is a warning with its note under C's GNU levels, an
+%% error elsewhere --, it is neither static, inline nor constexpr, it takes none, two or three parameters, an int and `char **'s, and it is no
+%% object. Nothing was said of `void main(void)' or of `int main(int argc, char *argv)', and each built
+ccl_of_main(main, L, NL0, Sto, T) :- \+ ccl_in_block, \+ nb_current('$ccl_lib_unit', yes), ccl_ns_path_now([]), \+ catch(ccl_current_class(_), _, fail), \+ ccl_main_free, ccl_here(F, _), !,
+    ccl_main_specs(F, L, NL0, Ss, NL), ( T = fn(R, Ps, V) -> ( ccl_lang(cpp), append(_, [extern-_, S-_|_], Ss), S == [0'C] -> ccl_main_say(NL, '\'main\' should not be \'extern "C"\'', ' [-Wmain]', []) ; true ), ccl_main_sto(F, L, Sto, Ss), ccl_main_ret(F, L, Ss, R, E0), ccl_main_params(F, NL, Ps, V, E0) ; ccl_main_object(F, L, NL, Sto) ).
+ccl_of_main(_, _, _, _, _).
+ccl_main_free :- nb_current('$ccl_fopts', Fs), is_list(Fs), memberchk(hosted-no, Fs).
+%% ... the tokens before the name in its declaration, the file's own, each with its line, and the name's line
+ccl_main_specs(F, L, NL0, Ss, NL) :- catch(dr_file_tokens(F, Ts), _, fail), append(Pre, [tok(id, main, NL1)|_], Ts), integer(NL1), NL1 >= L, NL1 >= NL0, !, NL = NL1, reverse(Pre, Rs), ccl_main_back(Rs, [], Ss).
+ccl_main_specs(_, _, NL, [], NL).
+ccl_main_back([tok(K, V, L)|Ts], Ss0, Ss) :- integer(L), \+ ( K == p, memberchk(V, [';', '{', '}']) ), K \== pp, !, ccl_main_back(Ts, [V-L|Ss0], Ss).
+ccl_main_back(_, Ss, Ss).
+ccl_main_sto(F, L, Sto, Ss) :-
+    ( ( memberchk(static-SL, Ss) -> true ; Sto == static, SL = L ) -> ( ccl_lang(cpp) -> ccl_refuse_on(F, SL, ['\'main\' is not allowed to be declared static']) ; ccl_main_say(SL, '\'main\' should not be declared static', ' [-Wmain]', []) ) ; true ),
+    ( ( member(IW, [inline, '__inline', '__inline__']), memberchk(IW-IL, Ss) -> true ; Sto == inline, IL = L ) -> ccl_refuse_on(F, IL, ['\'main\' is not allowed to be declared inline']) ; true ),
+    ( ccl_lang(c), ( member(NW, ['_Noreturn', noreturn]), memberchk(NW-RL, Ss) -> true ; Sto == '_Noreturn', RL = L ) -> ccl_main_say(RL, '\'main\' is not allowed to be declared _Noreturn', ' [-Wmain]', [n(RL, 'remove \'_Noreturn\'')]) ; true ),
+    ( member(CW, [constexpr, consteval]), memberchk(CW-CL, Ss) -> ccl_refuse_on(F, CL, ['\'main\' is not allowed to be declared ', CW]) ; true ).
+ccl_main_ret(F, L, Ss, R, E) :-
+    ( ( ccl_lang(cpp) -> true ; catch(pp_defined('__STRICT_ANSI__'), _, fail) ) -> St = strict ; St = gnu ),
+    (   ccl_main_int(R, St) -> E = no
+    ;   ( member(W-RL, Ss), \+ memberchk(W, [static, extern, inline, '__inline', '__inline__', '_Noreturn', noreturn, constexpr, consteval]) -> true ; RL = L ),
+        (   St == gnu -> E = no, ccl_main_say(RL, 'return type of \'main\' is not \'int\'', ' [-Wmain-return-type]', [n(RL, 'change return type to \'int\'')])
+        ;   E = yes, ccl_refuse_on(F, RL, ['\'main\' must return \'int\'']) ) ).
+ccl_main_int(T, St) :- catch(ccl_resolve_type(T, R), _, fail), R \== unknown, !, R = base(Q, S), is_list(S), msort(S, S1), memberchk(S1, [[int], [int, signed], [signed]]), ( St == strict -> \+ ( member(X, Q), memberchk(X, [const, volatile]) ) ; true ).
+ccl_main_int(_, _).
+%% ... its parameters: a count past three, four on Darwin, then each type; and one alone, where nothing before was an error
+ccl_main_params(_, _, [], _, _) :- !.
+ccl_main_params(F, NL, Ps, V, E0) :- length(Ps, N),
+    ( V == true -> ccl_main_say(NL, '\'main\' is not allowed to be declared variadic', ' [-Wmain]', []) ; true ),
+    ( ( N > 4 ; N =:= 4, \+ catch(pp_os(darwin), _, fail) ) -> E1 = yes, K = 3, ccl_refuse_on(F, NL, ['too many parameters (', N, ') for \'main\': must be 0, 2, or 3']) ; E1 = E0, K = N ),
+    findall(I, ( nth1(I, Ps, P), I =< K, arg(1, P, T), \+ ccl_main_param(I, T) ), Is),
+    forall(member(I, Is), ( nth1(I, ['first parameter of \'main\' (argument count) must be of type \'int\'', 'second parameter of \'main\' (argument array) must be of type \'char **\'',
+        'third parameter of \'main\' (environment) must be of type \'char **\'', 'fourth parameter of \'main\' (platform-specific data) must be of type \'char **\''], W), ccl_refuse_on(F, NL, [W]) )),
+    ( N =:= 1, E1 == no, Is == [] -> ccl_main_say(NL, 'only one parameter on \'main\' declaration', ' [-Wmain]', []) ; true ).
+ccl_main_param(1, T) :- !, ccl_main_int(T, gnu).
+ccl_main_param(_, T) :- catch(ccl_resolve_type(T, R), _, fail), R \== unknown, !, ( R = ptr(_, X) ; R = arr(_, X) ), ccl_resolve_type(X, XR), XR = ptr(Q1, Y), ccl_resolve_type(Y, YR), YR = base(Q2, [char]), \+ ( ( member(A, Q1) ; member(A, Q2) ), memberchk(A, [volatile, restrict, '_Atomic']) ), !.
+ccl_main_param(_, _) :- fail.
+%% ... an object of the name: C's of external linkage has a word, C++'s is an error
+ccl_main_object(F, L, _, _) :- ccl_lang(cpp), !, ccl_refuse_on(F, L, ['main cannot be declared as a variable in the global scope']).
+ccl_main_object(_, _, NL, Sto) :- ( Sto == static -> true ; ccl_main_say(NL, 'variable named \'main\' with external linkage has undefined behavior', ' [-Wmain]', []) ).
+ccl_main_say(L, W, G, Ns) :- ( nb_current('$ccl_main_n', N0) -> true ; N0 = 0 ), N is N0 + 1, nb_setval('$ccl_main_n', N), I is 5300 + N, ccl_ext_word(say(W, G, Ns), L, [], I).
 %% C++'S ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE (1.6.131; [class.union.anon]/1 and /2; found at 1.6.129): `static union { int i;
 %% float f; };' declares an unnamed object of the union's type, and its members' names are names of the scope, each the member
 %% of that object. The reader declared the type and no name -- `use of undeclared identifier 'i'' --; it makes the object under

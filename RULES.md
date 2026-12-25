@@ -5422,6 +5422,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   asked its type after the block that declares m, `not lowered yet: specs([typeof(id('__ccl_m'))])`, and a block's
   `__typeof__(b)` took the first b's type through the lowering's cache (the lowering's topic). Reader `k87` holds a
   file-scope `typedef typeof(K) kint` as `typeof` of K's `const int`. `test/c/run/scopedtypes.c`. Reader 203. (1.6.2)
+- `main` HAS RULES OF ITS OWN (1.6.218; clang's Sema::CheckMain; C17 5.1.2.2.1 and 6.7.4/4, [basic.start.main]/2 and /3;
+  `ccl_of_main/5`, asked of each declaration and definition of the name that the program writes at the global scope, and
+  none under `-ffreestanding`). IT RETURNS int: `void main(void)` is `return type of 'main' is not 'int'
+  [-Wmain-return-type]` with the note `change return type to 'int'` at C's GNU levels, a qualified int allowed there,
+  and the error `'main' must return 'int'` at a strict level and in C++, an undeduced `auto` among them
+  (`ccl_main_ret/5`). IT TAKES none, two or three parameters, an `int` and `char **`s, a const inside the pointers
+  allowed: `second parameter of 'main' (argument array) must be of type 'char **'`, `too many parameters (5) for 'main':
+  must be 0, 2, or 3`, a fourth allowed on Darwin, and `only one parameter on 'main' declaration [-Wmain]` and `'main'
+  is not allowed to be declared variadic` are warnings (`ccl_main_params/5`). IT IS NOT static (a warning in C), inline,
+  constexpr, _Noreturn (a warning with its note), `extern "C"` (C++'s warning) or deleted (`ccl_main_sto/4`, by the
+  declaration's own tokens and their lines, `ccl_main_specs/5`), and no object: C's of external linkage has undefined
+  behavior, C++'s is an error (`ccl_main_object/4`). Nothing was said of any of them, and each built. NOT DONE: an
+  `extern "C"` block's `main`, a block's declaration of it, and the order of an error and a warning of `main` on one
+  line, the warning first here. The lists' topic `mainfn`. (1.6.218)
 - A K&R definition (C 6.9.1/13) is read as its prototype (`ccl_knr_ids`, `ccl_knr_decls`, `ccl_knr_params`,
   `ccl_knr_adjust/2`): an undeclared parameter is `int`, an array a pointer, a narrow type's the promoted one (1.6.196, below), and its type is
   marked as no prototype (0.302, below): a call of another count is undefined behaviour (C17 6.5.2.2/6), not a
@@ -23117,8 +23131,10 @@ in the first topic (The ccllib gate).
   as a warning and builds the call with the arguments that it has; arguments for a function whose declarations hold no
   parameter, `int f();`, are `passing arguments to 'f' without a prototype is deprecated in all versions of C and is not
   supported in C23`, through a pointer `... to a function without a prototype ...`, and after its definition `int f() {
-  ... }` `too many arguments in call to 'f'` first; a K&R definition with parameters says at its line `a function
-  definition without a prototype is deprecated in all versions of C and is not supported in C23`. Each was said by
+  ... }` `too many arguments in call to 'f'` first; a K&R definition with parameters says at its name's line `a function
+  definition without a prototype is deprecated in all versions of C and is not supported in C23`, after the words that its body says at
+  once and before those that clang holds to the body's end (1.6.218, `ir_knr_taken/4`, `ir_name_line/3`: GNU's style writes the type on a
+  line of its own, and the word stood at the type's, before the body's; an undeclared parameter's error too; the lists' topic `knrdef`). Each was said by
   nothing, or refused. A CALL READS THE DECLARATIONS THAT STAND BEFORE IT (C17 6.2.1/7, 6.2.7/3: a name's scope begins
   after its declarator, and its type there is the composite of the declarations so far; `'$ir_seen_fns'`, s(Name, Type,
   Line, Kind), the newest first; `ir_seen_fn_type/5`, `ir_seen_fn_note/4`, `ir_file_fn_addr/1`, noted by `ir_item`'s
