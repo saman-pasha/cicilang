@@ -2221,7 +2221,7 @@ cpp_ref_init_check(T, I) :-
 %% class's value is typed with temporaries of its own, which the declaration then destroyed (the net's lifeext.cpp, a second
 %% `drop' of nothing). THE DESUGARING'S OWN DECLARATIONS ARE NOT ASKED: a structured binding over the tuple protocol is `auto
 %% &b = get<0>($bind)' here, bound to what the call gives (the net's bindsubrange.cpp, whose get gives a value)
-cpp_ref_init_asked(T) :- catch(ccl_resolve_type(T, RT), _, fail), ( RT = rref(_, X0) -> true ; RT = ref(_, X0), ( \+ cpp_type_const(X0) -> true ; cpp_ref_of_value(RT, _, _) ) ), \+ cpp_ref_init_unasked(X0), !.
+cpp_ref_init_asked(T) :- catch(ccl_resolve_type(T, RT), _, fail), ( RT = rref(_, X0) -> true ; RT = ref(_, X0), \+ cpp_type_const(X0) ), \+ cpp_ref_init_unasked(X0), !.
 %% ... NOT A REFERENCE TO VOID (1.6.135; [dcl.ref]/1: a reference to void is no type): `auto &r = f();' over a void f had the
 %% words of a temporary, where clang++ says `cannot form a reference to 'void''. A reference to a function is asked, and a
 %% function's name, qualified too, is no rvalue of the misfit's pair (cpp_rvalue_lref_pair/2)
@@ -2229,14 +2229,10 @@ cpp_ref_init_unasked(X0) :- catch(ccl_resolve_type(X0, X), _, fail), X = base(_,
 cpp_generated_init(T) :- compound(T), ( T = id(X), atom(X), sub_atom(X, 0, 1, _, '$') -> true ; T =.. [_|As], member(A, As), cpp_generated_init(A) ), !.   % a name that the desugaring made stands in it
 cpp_ref_init_words(T, I, W) :- cpp_lref_misfit([param(T, '$r')], [I], K, RT, AT), \+ cpp_auto_result(AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), !, cpp_lref_words(K, RT, RS, AS, W).   % an initializer's undeduced `auto' says nothing (1.6.135): `double &l = t5(a);' over an `auto &&t5(A &&)' was `... unrelated type 'auto''
 cpp_ref_init_words(T, I, rref_lvalue_bind(RS, AS)) :- cpp_rref_lvalue(T, I, RS, AS), !.
-cpp_ref_init_words(T, I, W) :- cpp_ref_value_words(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_drops(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_prvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_lvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_unrelated(T, I, W).
-%% ... a value that its scalar does not take (1.6.214, cpp_ref_of_value/3): `const int &r = p;' over a pointer
-cpp_ref_value_words(T, I, W) :- I \= init(_), cpp_param_ref(T, PT), cpp_ref_of_value(PT, X, _), ( catch(cpp_int_ptr_pair(PT, I), _, fail) -> true ; catch(cpp_type_misfit_pair(PT, I), _, fail) ),
-    cpp_arg_type(I, AT0), ccl_unref(AT0, AT), \+ cpp_auto_result(AT), \+ cpp_record_type(AT), ir_type_aka(X, XS), cpp_arg_words(I, AS), ( ( cpp_arg_lvalue(I) ; cpp_string_literal(I, _) ) -> W = ref_lvalue_bind(XS, AS) ; W = ref_rvalue_bind(XS, AS) ).
 %% A CONST LVALUE OF THE REFERENCE'S CLASS, OR OF ONE THAT DERIVES FROM IT, FOR A NON-CONST LVALUE REFERENCE (1.6.196; [dcl.init.ref]/5.1.1):
 %% `S &r() { return n::s; }' over `const S s', `S &r = d;' over a const derived object, a member of a const object and `S &m() const { return
 %% *this; }' are clang++'s `binding reference of type 'S' to value of type 'const S' drops 'const' qualifier', as a scalar's are
