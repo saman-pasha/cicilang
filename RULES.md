@@ -24766,7 +24766,7 @@ in the first topic (The ccllib gate).
   that lends its tail padding is copied by its data size. The padding's bytes may be others than before. Source and
   destination are one object or none of each other's bytes, which C 6.5.16.1/3 demands and `llvm.memcpy` takes.
   `test/c/group196/P/moves1.c`, `moves2.cpp`, `moves3.c`, `moves5.c`, `moves6.c`; `moves4.c`, whose every copy and fill -- alignments,
-  size, volatile -- is clang's on three targets (the driver gate, `moves_said`). (1.6.196)
+  size, volatile -- is clang's on three targets (`test/moves.sh`, a gate of its own since 1.6.218). (1.6.196)
 - A VOLATILE OBJECT IS READ AND WRITTEN AS THE ABSTRACT MACHINE DOES (C 6.7.3/7, [dcl.type.cv]/5; 0.201;
   `ir_volatile_q/1`, `ir_load_op/2` in `ir_load_or_decay/4` and the load of a name, `ir_put/4` for a store): each
   load and each store through a slot of a volatile-qualified type -- a scalar, a pointer's own `volatile`, a struct
@@ -30685,7 +30685,13 @@ in the first topic (The ccllib gate).
   `unsigned`, `long`, `unsigned long`, `double` -- give that type before the other roads are tried, and a logical
   operator's type is asked of no operand: 150 conditionals took 17 million steps and take 1.8. The square is there still
   (Not done). `test/c/group196/P/logic2.cpp`; the growth check's `tern`. (1.6.196)
-- THE GROWTH CHECK (1.6.196; the driver gate, `grow_said`): 23 forms, each a file that awk writes at N and at 4N lines or
+- A COLD READ OF THE LIBRARY'S HEADERS IS MEASURED TOO (1.6.218): a rule of 1.6.214 looked for the word `target` in all the rest of the
+  tokens at each `__always_inline__`, 112 million steps of the 231 million of a cold `<vector>`; the cold build took 24 s of processor
+  time where 1.6.195 took 9, and one over `<iostream>` 81 s for 21. The growth check had no such form, and every net ran over a warm
+  store. A word beside an attribute is looked for in the attribute's list (`ccl_layout_beside/3`), an attribute's arguments are taken in
+  one walk (`ccl_attr_pre/4`), and the place after a comparison is measured in the program's text alone (`ccl_chained_next/3`): 74.6
+  million steps at 1.6.195, 88 now. The growth check's `attrs` and `xattrs`. (1.6.218)
+- THE GROWTH CHECK (1.6.196; `test/grow.sh`, a gate of its own since 1.6.218, `sh test/grow.sh` in the chain): 25 forms, each a file that awk writes at N and at 4N lines or
   names, built both, the processor time of the builds compared with the start-up taken off -- the children's by the
   shell's `times`, never the wall clock --, the ratio held to 6.5, where a linear form has 4 and a quadratic one 16. A
   mend of a cost that its form does not show is no rule of this check, and `HISTORY.md` names those. A NEW TABLE IS ASKED
