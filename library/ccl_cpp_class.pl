@@ -17,7 +17,7 @@ cpp_fn_body_mark(_, yes).
 cpp_union_class_members(Ms) :- is_list(Ms), member(M, Ms), ( M = ctor(_, _, _, _, _) ; M = dtor(_, _, _) ; M = method(_, _, _, _, _, _, _) ; M = member(T, N, _), atom(N), cpp_static_typed(T) ), !.   % ... and one with a static data member (1.6.196; [class.union]/2): `union U { static int arr[2]; int k; };' was C's, its `U::arr' `member_of_class(...)'
 cpp_static_typed(base(Q, _)) :- !, is_list(Q), memberchk(static, Q).
 cpp_static_typed(T) :- ( T = arr(_, X) ; T = ptr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), !, cpp_static_typed(X).
-cpp_union_class_decl(Ms) :- ( cpp_union_class_members(Ms) -> true ; is_list(Ms), memberchk(default_init(_, _), Ms) ).   % ... a union at namespace scope with a default member initializer too (1.6.55)
+cpp_union_class_decl(Ms) :- ( cpp_union_class_members(Ms) -> true ; is_list(Ms), ( memberchk(default_init(_, _), Ms) -> true ; member(M, Ms), ( M = nested(B) ; M = member(B, _, _) ), B = base(_, [class(_, _, [_|_], _)]) ), ! ).   % ... a union at namespace scope with a default member initializer too (1.6.55), and one that defines a class with a base (1.6.214)
 cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_elem_class(T1, C), cpp_class_l(C, _), !.
 %% ... AND A PLAIN STRUCT NAMED AS A BASE IS A CLASS: `struct Tag { }; struct X : Tag { ... }' is
 %% everyday C++ (tag dispatch, and every empty base there is), and the reader keeps a struct of data
@@ -36,7 +36,15 @@ cpp_note_bases_(include(_, _, file(_, _, unit(Js)))) :- !, cpp_note_bases(Js).  
 cpp_note_bases_(declare(_, base(_, [class(_, _, Bases, Ms)]))) :- !,
     forall(( member(base(_, B00), Bases), cpp_note_base_atom(B00, B0) ), ( cpp_note_base_name(B0), ( cpp_alias_class(B0, B1) -> cpp_note_base_name(B1) ; true ) )),   % an alias of a struct names the struct too (0.117)
     ( is_list(Ms) -> cpp_note_bases(Ms) ; true ).                                    % a nested class's bases with them
+%% ... A NESTED CLASS'S, WHATEVER HOLDS IT (1.6.214): `struct B { long k; }; struct P { int k; struct N : B { }; };' was `use of undeclared identifier 'P'', and `not lowered yet: base_not_registered('B','P.N')' before that, in every
+%% version, unless a class of the file had the base too; so was one of a union, and one that a member's, an object's or a typedef's declaration defines
+cpp_note_bases_(declare(_, base(_, [S]))) :- compound(S), ( S = struct(_, Ms) ; S = union(_, Ms) ), is_list(Ms), !, cpp_note_bases(Ms).
+cpp_note_bases_(nested(B)) :- !, cpp_note_bases_(declare(0, B)).
+cpp_note_bases_(member(T, _, _)) :- !, cpp_note_bases_in(T).
+cpp_note_bases_(declaration(_, _, B, Vs)) :- !, cpp_note_bases_in(B), ( is_list(Vs), Vs = [var(_, T, _)|_], T \== B -> cpp_note_bases_in(T) ; true ).
+cpp_note_bases_(typedef(_, [var(_, T, _)|_])) :- !, cpp_note_bases_in(T).
 cpp_note_bases_(_).
+cpp_note_bases_in(T) :- ( compound(T), T = base(_, [S]), compound(S), functor(S, K, _), memberchk(K, [class, struct, union]) -> cpp_note_bases_(declare(0, T)) ; compound(T), T =.. [K, _, T1], memberchk(K, [ptr, arr, ref]) -> cpp_note_bases_in(T1) ; true ).
 cpp_note_base_name(N) :- ( '$cpp_base_named'(N) -> true ; assertz('$cpp_base_named'(N)) ).
 %% ... AND A BASE QUALIFIED BY A NAMESPACE BY ITS NAME IN THE TABLES (0.221): the namespace's key where the name collided, else its
 %% last name -- `struct D : ns::B { };' over `namespace ns { struct B { int n; }; }' promoted nothing, and D refused
@@ -50,6 +58,9 @@ cpp_note_base_atom(scoped(Path, N), K) :- atom(N), is_list(Path), ( catch(cpp_ns
 %% the output already), through an alias of the struct too. `baseparam.cpp'.
 cpp_promote_plain_bases(Bases) :-
     forall(( member(B, Bases), cpp_base_name_of(B, N), atom(N), \+ cpp_class_l(N, _) ), ( cpp_promote_plain_base(N) -> true ; true )).
+%% ... and the bases of the classes that a class's members define (1.6.214): a block's `struct P { int k; struct N : B { }; };'
+cpp_promote_nested_bases(Ms) :- is_list(Ms), !, forall(( member(M, Ms), ( M = nested(T) ; M = member(T, _, _) ), compound(T), T = base(_, [S]), compound(S), ( S = class(_, _, Bs, Ms1) ; ( S = struct(_, Ms1) ; S = union(_, Ms1) ), Bs = [] ) ), ( ( Bs == [] -> true ; cpp_promote_plain_bases(Bs) ), cpp_promote_nested_bases(Ms1) )).
+cpp_promote_nested_bases(_).
 cpp_promote_plain_base(N0) :-
     (   ccl_tag(N0, Ms) -> N = N0 ; once(ccl_resolve_type(base([], [typedef(N0)]), base(_, [struct(N, Ms)]))), atom(N) ),   % ... through an alias of the struct too: `using PA = P; D<PA>'
     \+ '$cpp_promoted'(N), \+ cpp_class_l(N, _), is_list(Ms), \+ ccl_class_shape(Ms), \+ ccl_is_union_tag(Ms), \+ ccl_is_enum_tag(Ms),
@@ -407,7 +418,7 @@ cpp_register_class__(K, L, C, Bases, Ms000) :- cpp_members_own(Bases, Ms000, Ms0
     ( cpp_in_class(C, cpp_register_class_(K, L, C, Bases, MsD)) -> true ; cpp_refuse(L, class_not_registered(C)) ),   % its own typedefs resolve its members' types
     ( DReq == none -> true ; cpp_method_viable(C, DReq, []) -> ( '$cpp_default_ctor'(C) -> true ; assertz('$cpp_default_ctor'(C)) ) ; cpp_trace(default_ctor_unmet(C)) ),
     ( cpp_declares_no_ctor(Ms00), \+ cpp_declares_no_ctor(Ms0), \+ '$cpp_default_ctor'(C), cpp_default_parts(C) -> assertz('$cpp_default_ctor'(C)) ; true ),   % the implicit one beside the inherited (1.6.214)
-    ( '$cpp_inst'(C, _) -> true ; cpp_member_asserts(C, Ms00) ),                                 % its static assertions, in its words (0.205); an instance's once it is complete (cpp_instance_body_/4, 0.221)
+    ( '$cpp_inst'(C, _) -> true ; cpp_rc_class_asserts(C, Ms00) ),                                 % its static assertions, in its words (0.205); an instance's once it is complete (cpp_instance_body_/4, 0.221)
     cpp_nested_classes(L, C, Ms), cpp_nested_walk_later.                                                                % then the nested classes themselves, the enclosing one registered so its own name resolves inside them
 %% A STATIC ASSERTION AMONG A CLASS'S MEMBERS ([class.mem]/1, [dcl.pre]/10; 0.205) is checked once the class is registered, in
 %% its words (its statics and typedefs, cpp_in_class/2): an instance's once its template's arguments are substituted, a template's
@@ -616,7 +627,7 @@ cpp_nested_names(L, C, Ms) :-
     forall( ( member(M, Ms), cpp_nested_enum(C, M, N, Name, Spec) ),
             ( cpp_ctype_put(C, N, base([], [typedef(Name)])),
               cpp_enum_members(Spec, Es), ccl_note_tag(Name, Es), cpp_note_nested_enum(N), ( functor(Spec, enum_class, _) -> cpp_note_nested_enum(scoped(Name)) ; true ) ) ).    % in the tag table AT ONCE: a member's type names it while the class is being declared
-cpp_nested_classes(L, C, Ms) :- forall( ( member(M, Ms), cpp_nested_name(M, N, NMs), NMs \== none ), cpp_nested_class(L, C, N, NMs, M) ),
+cpp_nested_classes(L, C, Ms) :- forall( ( member(M, Ms), cpp_nested_name(M, N, NMs), NMs \== none ), cpp_nested_try(C, N, cpp_nested_class(L, C, N, NMs, M)) ),
     forall( ( member(M, Ms), cpp_nested_enum(C, M, _, Name, Spec) ), cpp_nested_enum_item(L, Name, Spec) ).
 %% A NESTED ENUM is a type of the class that holds it, as a nested class is: `ios_base::seekdir', which libc++'s
 %% basic_streambuf writes in three of its methods and which refused as no_member_type -- only a typedef, a nested
@@ -745,6 +756,24 @@ cpp_nested_ready(Name) :- '$cpp_nested'(Name, L, C, N, M), \+ ( M = nested(base(
     (   catch(cpp_nested_class(L, C, N, NMs, M), E, ( nb_setval('$cpp_nesting', Ns0), throw(E) ))   % IN PROGRESS while it registers, and no longer after: a registration a candidate's check abandons must not leave the name marked, or every later ask fails silently (0.69's rule)
     ->  nb_setval('$cpp_nesting', Ns0)
     ;   nb_setval('$cpp_nesting', Ns0), fail ).
+%% A MEMBER CLASS OF AN INSTANCE IS DECLARED WITH IT AND DEFINED WHERE ITS DEFINITION IS ASKED ([temp.inst]/3; 1.6.214): `template <class T> struct Q { struct I { typename T::type x; }; int k; }; Q<int> q;' is clang++'s program, and so are a
+%% false static assertion of I, a base that T does not make and an array of a negative size, a pointer to I, a function that takes or gives one and a body that nobody calls; the instance made each of its classes and was refused for one that nothing uses.
+%% A class that the arguments make none is kept as its refusal, '$cpp_inst_fault'(Name, Error), which the first use that asks it complete says, as an instance's whose body was refused (1.6.172)
+cpp_nested_try(C, N, G) :- cpp_nested_of_inst(C), !, atomic_list_concat([C, '.', N], Name),
+    (   catch('$cpp_nest_bad'(Name), _, fail) -> true
+    ;   findall(f(X, Y), '$cpp_assert_failed'(X, Y), Fs), ( nb_current('$cpp_nest_try', Tr) -> true ; Tr = no ), nb_setval('$cpp_nest_try', yes), ( catch(G, E, true) -> R = yes ; R = no ), nb_setval('$cpp_nest_try', Tr),
+        (   var(E) -> R == yes
+        ;   ( E = error(not_lowered(_), _) ; E = error(W, here(_, _)), memberchk(W, [static_assert_failed(_), static_assert_unfolded(_), static_assert_unfolded]) ) -> cpp_reset('$cpp_assert_failed'/2), forall(member(f(X1, Y1), Fs), assertz('$cpp_assert_failed'(X1, Y1))), nb_setval('$ir_fail_note', none),
+            retractall('$cpp_cls'(Name, _)), retractall('$cpp_clsl'(Name, _)), retractall('$cpp_nested_out'(Name)), ccl_tab_del('$ccl_tags', Name), ccl_tables_changed, cpp_trace(nested_refused(Name)), ( '$cpp_cls'(C, _) -> ( cpp_nested_tmpl_of(C, TN), catch(cpp_inst_fault_place(TN, E, E1), _, fail) -> true ; E = error(W, here(_, L0)) -> cpp_rc_assert_of(L0, W, none, [], error(W1, _)), E1 = error(not_lowered(W1), where(file, line(L0))) ; E1 = E ), assertz('$cpp_nest_bad'(Name)), assertz('$cpp_inst_fault'(Name, E1)) ; true )   % (asked before its holder is registered it is asked again)
+        ;   throw(E) ) ).
+cpp_nested_try(_, _, G) :- call(G).
+cpp_nested_of_inst(C) :- nb_getval('$cpp_in_lib', no), catch('$cpp_inst'(C, inst(N, _)), _, fail), !, cpp_lib_origin(N, no), \+ cpp_class_spec_own(C).
+cpp_nested_of_inst(C) :- cpp_enclosing(C, E), E \== C, cpp_nested_of_inst(E).
+%% ... a plain union's member of a type that the arguments make none, which its types' walk leaves as written: it was built
+cpp_nested_union_types(C, Ms) :- ( member(member(T, _, _), Ms), \+ \+ ( ck_sub_term(S, T), compound(S), S = typedef(scoped(_, _)) ), cpp_nested_of_inst(C), cpp_type(T, _), fail ; true ).
+cpp_nested_bounds(L, C, Ms) :- ( member(member(T, N, _), Ms), cpp_neg_bound_type(T), cpp_nested_of_inst(C) -> cpp_member_line(L, N, T, ML), throw(error(not_lowered(neg_array(N)), where(file, line(ML)))) ; true ).   % a member array of a negative size
+cpp_nested_tmpl_of(C, N) :- ( '$cpp_inst'(C, inst(N0, _)) -> N = N0 ; cpp_enclosing(C, E), E \== C, cpp_nested_tmpl_of(E, N) ).
+cpp_nested_named(Name) :- ( '$cpp_nested'(Name, _, C, N, _) -> cpp_nested_try(C, N, ( cpp_nested_ready(Name) -> true ; true )) ; true ).   % named, and no more
 %% A NESTED UNION is a nested TYPE and no class of its own: it has no methods and no constructors, and its LAYOUT
 %% must stay a union's. Its name resolves inside the enclosing class as a nested class's does (cpp_nested_names),
 %% and the union itself is emitted once at file scope under the mangled name. libc++'s `basic_string' keeps its
@@ -759,7 +788,7 @@ cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), \+ cpp_
     atomic_list_concat([C, '.', N], Name),
     (   '$cpp_nested_out'(Name) -> true
     ;   assertz('$cpp_nested_out'(Name)), cpp_trace(nested_union(Name)), cpp_encloses(Name, C),
-        cpp_isolated(cpp_in_class(C, ( cpp_member_types(NMs, NMs1), ccl_note_tag(Name, NMs1), cpp_note_late(Name, NMs1),   % in the tag table AT ONCE: a template argument names it before the unit's items are noted
+        cpp_isolated(cpp_in_class(C, ( cpp_member_types(NMs, NMs1), cpp_nested_union_types(C, NMs1), cpp_nested_bounds(L, C, NMs1), ccl_note_tag(Name, NMs1), cpp_note_late(Name, NMs1),   % in the tag table AT ONCE: a template argument names it before the unit's items are noted
                        cpp_item(declare(L, base([], [union(Name, NMs1)])), Items) ))),
         cpp_add_instance_items(Items) ).
 cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), !, atomic_list_concat([C, '.', N], Name),
@@ -770,17 +799,18 @@ cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), !, atom
 cpp_nested_class(L, C, N, NMs, M) :-
     atomic_list_concat([C, '.', N], Name), cpp_trace(nested(Name)),
     (   cpp_class_l(Name, _) -> true
-    ;   ( M = nested(base(_, [class(K0, _, Bs0, _)])) -> K = K0, Bases = Bs0 ; K = struct, Bases = [] ),
+    ;   cpp_nested_bounds(L, C, NMs),
+        ( M = nested(base(_, [class(K0, _, Bs0, _)])) -> K = K0, Bases = Bs0 ; K = struct, Bases = [] ),
         cpp_encloses(Name, C),
         ( '$cpp_lazy_c'(C) -> cpp_lazy_instance(yes, Name) ; '$cpp_lazy_p'(C) -> cpp_lazy_instance(prog, Name) ; true ),   % A NESTED CLASS OF A LAZY CLASS IS LAZY: its members come as they are used. Registered eagerly, basic_ostream's `sentry' walked its constructor, which calls flush(), whose body declares a sentry -- the class still mid-registration, so the ask failed and the local was initialized as a plain value
-        \+ \+ ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, NMs), ( nb_getval('$cpp_in_lib', no), \+ cpp_enclosers_ready(C) -> assertz('$cpp_nested_later'(C, L, K, Name, Bases, NMs)), Items = [] ; cpp_in_class(C, cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items)) ) )),   % in its holder's words, a base's arguments too (1.6.214): `struct Holder { struct In : Eq<In> { ... } in; };' made an Eq<In> of no class; inside `\+ \+', as an instantiation is (0.68): `__tree_deleter''s registration left 148 MB behind
+        \+ \+ ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, NMs), ( nb_getval('$cpp_in_lib', no), \+ cpp_enclosers_ready(C) -> assertz('$cpp_nested_later'(C, L, K, Name, Bases, NMs)), Items = [] ; cpp_in_class(C, cpp_rc_nested_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items)) ) )),   % in its holder's words, a base's arguments too (1.6.214): `struct Holder { struct In : Eq<In> { ... } in; };' made an Eq<In> of no class; inside `\+ \+', as an instantiation is (0.68): `__tree_deleter''s registration left 148 MB behind
                 cpp_add_instance_items(Items) ) ).
 %% ... THE PROGRAM'S, ASKED BY A MEMBER OF ITS TYPE BEFORE ITS HOLDER IS REGISTERED, IS LAID OUT THEN AND ITS BODIES WALKED ONCE THE HOLDER IS
 %% (1.6.214; [class.mem.general]/6: a nested class's member functions are in the holder's complete class too): `struct S { static int g; struct In
 %% { int a() { return g; } } in; };' beside the file's `int g' read the file's, with no word, and beside a function `int g(int)' was refused
 cpp_enclosers_ready(C) :- cpp_class_l(C, _), ( cpp_enclosing(C, E), E \== C -> cpp_enclosers_ready(E) ; true ).
 cpp_nested_walk_later :- forall(( '$cpp_nested_later'(C, L, K, Name, Bases, NMs), cpp_enclosers_ready(C), retract('$cpp_nested_later'(C, L, K, Name, Bases, NMs)) ),
-    \+ \+ ( cpp_isolated(cpp_in_class(C, cpp_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items))), cpp_add_instance_items(Items) )).
+    \+ \+ ( cpp_isolated(cpp_in_class(C, cpp_rc_nested_item(declare(L, base([], [class(K, Name, Bases, NMs)])), Items))), cpp_add_instance_items(Items) )).
 %% which class holds a nested one: its typedefs are in scope inside, INCLUDING the ones it inherits, so the lookup
 %% goes to the enclosing class itself (which walks its own bases) rather than a copy of its direct entries
 cpp_encloses(Nested, C) :- ( '$cpp_encl'(Nested, _) -> true ; asserta('$cpp_encl'(Nested, C)) ).

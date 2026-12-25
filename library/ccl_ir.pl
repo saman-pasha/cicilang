@@ -11707,6 +11707,7 @@ ir_void_variable(T) :- ( ir_typeof_words(T, W) -> ir_fail(void_variable_as(W)) ;
 %% ... AND A FILE'S VARIABLE OF TYPE void (1.6.196; C17 6.2.5/19, 6.7/7, [basic.types.general]/5): `void v;' and `static void sv;' at
 %% file scope were taken with no word, where a local was refused; `extern void ev;' is C's
 ir_incomplete_vars(Vs, Sto, global) :- Sto \== extern, Sto \== typedef, member(var(_, T, _), Vs), catch(( ccl_resolve_type(T, T1), ccl_void_typed(T1) ), _, fail), !, ( nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ir_void_variable(T).
+ir_incomplete_vars(Vs, Sto, _) :- Sto \== extern, ccl_lang(cpp), catch('$cpp_nest_bad'(_), _, fail), member(var(_, T0, _), Vs), ir_array_element(T0, T), T = base(_, [S]), ( S = union(C, _) ; S = typedef(C) ), atom(C), '$cpp_nest_bad'(C), !, ir_type_refuse(typedef(C)).   % a member class of an instance that its arguments make none (1.6.214, cpp_nested_try/3)
 ir_incomplete_vars(Vs, Sto, K) :- Sto \== extern, member(var(_, T0, _), Vs), ( ccl_lang(cpp), Sto \== typedef -> ir_array_element(T0, T) ; T = T0 ), ir_incomplete_type(T, W), !,   % C++'s array of one by its element (1.6.214)
     ( K == global, ccl_lang(c) -> ir_type_refuse(incomplete_tentative(W)) ; ir_type_refuse(incomplete_var(W)) ).
 ir_incomplete_vars(_, _, _).

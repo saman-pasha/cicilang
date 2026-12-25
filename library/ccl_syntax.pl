@@ -6970,7 +6970,7 @@ ccl_fr_in_any(Fs, N) :- member(F, Fs), ccl_fr_in(F, N, _), !.
 %% ('$ccl_cls_types', f(K, Ts)), and are kept by the class's bare name at its end ('$ccl_cls_typed') for a member defined
 %% out of it; `println("{} {}", n, d)' in a member's body, and `this->n', was `macro: cannot_format(id(n))' -- the macro
 %% asks its argument's type, which no scope of the reader's holds (ccl_cls_member_type/2, under the macro's flag alone)
-ccl_cls_types_open(E, K, Bs) :- findall(T, ( member(base(_, Q), Bs), ( ccl_cls_path_of(Q, L), ccl_cls_typed_path(E, L, BT) -> true ; ccl_lib_cls_types(Q, BT) ), member(T, BT) ), Ts0), ( nb_current('$ccl_cls_types', f(_, Es)) -> findall('$ty'(N)-T, member('$ty'(N)-T, Es), Os), append(Ts0, Os, Ts) ; Ts = Ts0 ), nb_setval('$ccl_cls_types', f(K, Ts)).   % (the enclosing class's own types behind them, ccl_cls_own_type/2)
+ccl_cls_types_open(E, K, Bs) :- findall(T, ( member(base(_, Q), Bs), ( ccl_cls_path_of(Q, L), ccl_cls_typed_path(E, L, BT) -> true ; ccl_lib_cls_types(Q, BT) ), member(T, BT) ), Ts0), ( nb_current('$ccl_cls_types', f(_, Es)) -> findall(X-T, ( member(Y-T, Es), ( Y = '$ty'(_) -> X = Y ; Y = '$om'(_) -> X = Y ; atom(Y), X = '$om'(Y) ) ), Os), append(Ts0, Os, Ts) ; Ts = Ts0 ), nb_setval('$ccl_cls_types', f(K, Ts)).   % (the enclosing class's own types behind them, ccl_cls_own_type/2)
 %% ... a library base's data members, a class template's parameters its arguments (1.6.196): `struct P : std::pair<int, int> { void show() const {
 %% println("{} {}", first, second); } };' was `use of undeclared identifier 'first''
 ccl_lib_cls_types(Q0, Ts) :- nb_current('$ccl_ast_files', Fs), Fs \== [], ( Q0 = scoped(_, Q) -> true ; Q = Q0 ), ( Q = tmpl(A, As) -> true ; A = Q, As = [] ), atom(A), ccl_lib_cls_names(A, _),
@@ -7003,7 +7003,7 @@ ccl_cls_ty_puts([A|As], Ts, [B|Bs]) :- ccl_cls_ty_put(A, Ts, B), ccl_cls_ty_puts
 %% `int c[sizeof(x)];' and `sizeof(a) / sizeof(a[0])' name the member with no object: `use of undeclared identifier 'this'', valid C++
 ccl_cls_sizeof(X, sizeof_type(T)) :- ccl_lang(cpp), ccl_prog_text, \+ ccl_in_block, nb_current('$ccl_cls_types', f(_, Ts)), Ts \== [], ccl_cls_sz_type(X, Ts, T), !.
 ccl_cls_sizeof(X, sizeof(X)).
-ccl_cls_sz_type(id(M), Ts, T) :- atom(M), memberchk(M-T0, Ts), nonvar(T0), ( ( T0 = ref(_, T1) ; T0 = rref(_, T1) ) -> T = T1 ; T0 \= fn(_, _, _), T = T0 ).
+ccl_cls_sz_type(id(M), Ts, T) :- atom(M), ( memberchk(M-T0, Ts) -> true ; memberchk('$om'(M)-T0, Ts) ), nonvar(T0), ( ( T0 = ref(_, T1) ; T0 = rref(_, T1) ) -> T = T1 ; T0 \= fn(_, _, _), T = T0 ).
 ccl_cls_sz_type(arrow(this, M), Ts, T) :- ccl_cls_sz_type(id(M), Ts, T).
 ccl_cls_sz_type(index(X, _), Ts, T) :- ccl_cls_sz_type(X, Ts, T0), ( T0 = arr(_, T) ; T0 = ptr(_, T) ), !.
 ccl_cls_sz_type(deref(X), Ts, T) :- ccl_cls_sz_type(X, Ts, T0), ( T0 = arr(_, T) ; T0 = ptr(_, T) ), !.

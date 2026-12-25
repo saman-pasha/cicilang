@@ -352,7 +352,7 @@ cpp_type(base(Q, [E]), T) :- cpp_elab_named(E, N), atom(N), cpp_class_ctx(C), cp
 %% before anything resolves a member of that type or lays its holder out, and a LAZY library instance never runs
 %% the enclosing class's nested registrations. libc++'s `basic_string' names its own `__rep' as a template
 %% argument, and that union's members name `__short' and `__long', two more of its nested types.
-cpp_type(base(Q, [S]), base(Q, [S])) :- cpp_nested_tag(S, N), '$cpp_nested'(N, _, _, _, _), !, ( cpp_nested_ready(N) -> true ; true ).
+cpp_type(base(Q, [S]), base(Q, [S])) :- cpp_nested_tag(S, N), '$cpp_nested'(N, _, _, _, _), !, cpp_nested_named(N).
 %% ... AND A CLASS TYPEDEF THAT ASKS FOR ITSELF WHILE IT IS BEING RESOLVED IS LEFT AS WRITTEN, a guard per
 %% (class, name) as `cpp_fold_static' has one: libc++'s type_info writes `typedef __type_info_implementations::__impl
 %% __impl' over a NAMESPACE, and the namespace flattening makes that `typedef __impl __impl' -- which asked for
@@ -364,7 +364,7 @@ cpp_type(base(Q, [S]), base(Q, [S])) :- cpp_nested_tag(S, N), '$cpp_nested'(N, _
 %% names the class by its short name again -- inside `Gen::promise_type', `std::coroutine_handle<promise_type>' met
 %% the guard, stayed `promise_type' and keyed the instance by that free name
 cpp_type(base(Q, [typedef(N)]), T) :- atom(N), cpp_class_ctx(C), cpp_class_typedef(C, N, T0, _), T0 = base(_, [S]), cpp_nested_tag(S, X), X \== N,
-    '$cpp_nested'(X, _, _, _, _), !, cpp_merge_quals(Q, T0, T), ( cpp_nested_ready(X) -> true ; true ).
+    '$cpp_nested'(X, _, _, _, _), !, cpp_merge_quals(Q, T0, T), cpp_nested_named(X).
 cpp_type(base(Q, [typedef(N)]), T) :- atom(N), cpp_class_ctx(C), cpp_class_typedef(C, N, T0, Def), \+ cpp_self_typedef(N, T0),
     cpp_ctd_key(Def, N, K), \+ nb_current(K, yes), !, nb_setval(K, yes),
     (   catch(cpp_ctype_resolve(Def, T0, T1), E, ( nb_setval(K, no), throw(E) )) -> nb_setval(K, no)
@@ -479,6 +479,7 @@ cpp_decltype_of(E, T) :- ( E = addr(_) -> cpp_exact_type(E, T) ; ccl_type_of(E, 
 cpp_decltype_declared(id(N), T) :- atom(N), ccl_locals(Fs), once(( member(F, Fs), memberchk(N-_, F) )), memberchk('$bn'(N)-rt(T0), F), catch(cpp_type(T0, T1), _, fail), !, cpp_decltype_off(T1, T).   % A STRUCTURED BINDING'S NAME, its referenced type (1.6.186, cpp_binding_rt/4)
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, ccl_fr_find('$ccl_scope', N, T0), !, cpp_decltype_entity(T0, T).
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, cpp_decltype_class(C), catch(cpp_static_owner(C, N, O), _, fail), !, cpp_decltype_static(O, N, T).
+cpp_decltype_declared(id(N), T) :- atom(N), N \== this, cpp_decltype_class(C), cpp_outer_named(C, N, EC, _), !, cpp_member_declared(EC, N, T0), cpp_decltype_off(T0, T).   % a data member of the class around a nested one (1.6.214): it was the file's object of the name
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, \+ ( cpp_decltype_class(C), catch(cpp_has_member(C, N), _, fail) ), ccl_gdeclared(N, T0), !, cpp_decltype_entity(T0, T).
 cpp_decltype_declared(scoped(Path, N), T) :- atom(N), Path \== [], catch(cpp_scope_class(Path, C), _, fail), atom(C), catch(cpp_static_owner(C, N, O), _, fail), !, cpp_decltype_static(O, N, T).
 cpp_decltype_declared(tmpl(N, Args0), T) :- atom(N), cpp_variable_template(N), catch(cpp_vt_declared(N, Args0, T), _, fail), !.   % A VARIABLE TEMPLATE'S ID: its specialization's declared type (0.199), `decltype(w<'b'>)' of `template <auto N> constexpr auto w = N;' `const char'
