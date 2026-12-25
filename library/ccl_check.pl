@@ -547,7 +547,7 @@ ck_form_errors(Name, L, Ps, Body) :-
     findall(Ln-multi_default(L2), ck_switch_twice(Body, Ln, L2), E3),
     findall(Ln-label_twice(N, L4), ck_label_twice(Body, Ln, N, L4), E4),
     findall(Ln-extern_init, ( ck_sub_term(D, Body), nonvar(D), D = declaration(Ln, extern, _, Vs), integer(Ln), member(var(_, T, I), Vs), I \== none, \+ ( compound(T), T = fn(_, _, _) ) ), E5),
-    findall(Ln-register_addr, ( ccl_lang(c), ck_register_addr(Body, [], Ln) ), E6),
+    findall(Ln-register_addr, ( ccl_lang(c), ck_register_params(Name, L, Ps, Rs6), ck_register_addr(Body, Rs6, Ln) ), E6),
     ck_goto_bypasses(Body, E7),   % a jump into an initialization's or a cleanup's scope (1.6.79)
     ( ir_rc_on -> ck_undeclared_labels(Body, Us8), findall(Ln-undeclared_label(N), ( append(Pre, [Ln-N|_], Us8), \+ memberchk(_-N, Pre) ), E8) ; E8 = [] ),   % each label that the function does not have, where the build goes on (1.6.196)
     findall(Ln-W9, ( ck_linkage_clash(Body, Ln, W9) ; ck_param_extern(PTs, L, Body, Ln, W9) ), E90), sort(E90, E9),
@@ -4111,12 +4111,11 @@ ck_try_note(_).
 ck_try_whole(S, St0, St) :- nb_current('$ck_trys', [_|_]), ck_unasked_throw(S), !, ck_try_note(St0), ck_try_note(St).
 ck_try_whole(_, _, _).
 %% a call that the check walks as something else, a class's implicit copy as an assignment: no throw point
-%% (a block's statements are asked by themselves, a statement expression's last one is its value)
+%% (a block's statements are asked by themselves)
 ck_unasked_throw(T) :- \+ compound(T), !, fail.
 ck_unasked_throw(block(_)) :- !, fail.
-ck_unasked_throw(stmt_expr(block(Is))) :- !, append(_, [X], Is), !, ck_unasked_throw(X).
 ck_unasked_throw(dyncast_ref(_, _, _, _)) :- !.
-ck_unasked_throw(call(id(F), _)) :- atom(F), ( ck_implicit_assign_fn(F) ; ck_implicit_copy_fn(F) ), ck_may_throw(id(F)), !.
+ck_unasked_throw(call(id(F), _)) :- atom(F), ck_implicit_assign_fn(F), ck_may_throw(id(F)), !.
 ck_unasked_throw(T) :- arg(_, T, A), ck_unasked_throw(A), !.
 ck_try_note_([], _, _, []).
 ck_try_note_([t(D, R)|Ts], Fs, N, [t(D, R1)|Ts1]) :- K is N - D, ( K >= 0, length(Pre, K), append(Pre, P, Fs) -> R1 = [st(P)|R] ; R1 = R ), ck_try_note_(Ts, Fs, N, Ts1).
@@ -5268,10 +5267,12 @@ ck_register_items([I|Is], R0, Ln) :-
     findall(D, ( I = declaration(_, _, _, Vs), member(var(N, _, _), Vs), atom(N), ( D = N ; D = array(N) ) ), Ds), subtract(R0, Ds, R1),
     ( I = declaration(_, register, _, Vs2) -> findall(D, ( member(var(N, T, _), Vs2), atom(N), ( D = N ; catch(ccl_resolve_type(T, arr(_, _)), _, fail), D = array(N) ) ), Rs), append(Rs, R1, R2) ; R2 = R1 ),
     (   I = defer(_, [T0], _), nonvar(T0), T0 = '$cleanup'(_) -> ck_register_items(Is, R2, Ln)   % GCC's cleanup takes its variable's address itself, a register's too (1.6.77)
-    ;   compound(I), arg(1, I, L), integer(L), member(N, R2), ck_sub_term(A, I), nonvar(A), ck_register_use(A, N), \+ ck_sub_term(block(_), I) -> Ln = L
-    ;   compound(I), I \= block(_), ck_register_addr(I, R2, Ln)
-    ;   I = block(_), ck_register_addr(I, R2, Ln)
+    ;   ( compound(I), arg(1, I, L), integer(L), \+ ck_sub_term(block(_), I), member(N, R2), ck_sub_term(A, I), nonvar(A), ck_register_use(A, N) -> Ln = L ; compound(I), ck_register_addr(I, R2, Ln) )   % (each statement's, 1.6.214)
     ;   ck_register_items(Is, R2, Ln) ).
+%% ... a parameter's too (1.6.214; C17 6.7.6.3/2), `int h(register int a) { return &a != 0; }', taken with no word: the read drops the word of a parameter, the function's own tokens have it
+ck_register_params(F, L, Ps, Rs) :- findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), Ns), Ns \== [], ( ccl_line_plain(L, Fl, L1) -> true ; nb_current('$ccl_src_file', Fl), L1 = L ), catch(dr_en_toks(Fl, Ts), _, fail),
+    append(_, [tok(id, F, LN), tok(p, '(', _)|R], Ts), integer(LN), LN >= L1, !, append(Hd, [tok(p, '{', _)|_], R), !, ( member(tok(_, register, _), Hd) -> true ; fail ), !, findall(N, ( append(_, [tok(_, register, _)|R1], Hd), once(( append(D, [tok(p, X, _)|_], R1), memberchk(X, [',', ')']) )), findall(M, ( member(tok(id, M, _), D), memberchk(M, Ns) ), Ms), Ms \== [], last(Ms, N) ), Rs).
+ck_register_params(_, _, _, []).
 %% ... ANY PLACE OF ONE (1.6.214; clang's CheckAddressOfOperand and its array's decay): `&s.c', and an array that decays, `a[0]' and `g(a)' over `register int a[2]',
 %% whose elements' address C has not (6.3.2.1/3); `sizeof a' asks none, nor does a register struct's array
 ck_register_use(A, array(N)) :- !, ( A = id(N0), N0 == N -> fail ; ck_register_part(A, X), X = id(N0), N0 == N ).
