@@ -538,3 +538,5 @@ arrowdot|w|arrowdot1.c|-ferror-limit=0
 opsfirst|w|opsfirst1.c|-ferror-limit=0
 macplace|w|macplace24.c|
 freenum|w|freenum1.c|
+rangety|w|rangety1.c|
+rangety|w|rangety2.cpp|

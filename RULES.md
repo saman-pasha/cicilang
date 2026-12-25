@@ -26722,7 +26722,7 @@ in the first topic (The ccllib gate).
   the comparison's type, `result of comparison of constant 256 with expression of type 'unsigned char' is always false
   [-Wtautological-constant-out-of-range-compare]`, held to the body's end -- none where a signed operand meets an
   unsigned comparison, whose type holds each of its values, as clang's PromotedRange has it (`i < 4294967295u` was
-  said), an enumerator constant by its name and its value, `constant 'E1' (300)`, and C++'s enum of no fixed type by its
+  said), the operand by the type that its declaration writes, `'uint8_t' (aka 'unsigned char')` (1.6.214; `rangety1.c`, `rangety2.cpp`), an enumerator constant by its name and its value, `constant 'E1' (300)`, and C++'s enum of no fixed type by its
   values' bits ([dcl.enum]/8, clang's IntRange of an enum), `y > 5` of `enum Y { Y0, Y1, Y2 }`, the enum by its name,
   `'Y'` (1.6.111, `ir_range_const_text/3`, `ir_enum_bits/3`); and a constant right operand of `&&` or `||` over an
   integer that is no bool `use of logical '&&' with constant operand [-Wconstant-logical-operand]` with clang's notes --

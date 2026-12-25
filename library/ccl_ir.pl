@@ -5244,11 +5244,14 @@ ir_bool_cmp_warn(Op, A, B) :- \+ ccl_lang(cpp), memberchk(Op, ['==', '!=', '<', 
 ir_bool_cmp_result(Op, K, R) :- ( ir_cfg_rel(Op, 0, K) -> R0 = true ; R0 = false ), ( ir_cfg_rel(Op, 1, K) -> R1 = true ; R1 = false ), R0 == R1, R = R0.
 %% ... a constant that C's const object gives is no constant expression, and clang says no word of its comparison (1.6.196; C17 6.6/6)
 ir_c_object_in(E) :- ccl_lang(c), catch(ccl_nonice(E), _, fail), !.
+%% ... a place whose type its declaration names (1.6.214)
+ir_typed_place(id(N)) :- atom(N), catch(ccl_type_of(id(N), T), _, fail), T \== unknown, ir_has_typedef(T).
+ir_typed_place(comma(_, B)) :- ir_typed_place(B).
 ir_range_cmp_warn(Op, A, TA, B, TB) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']),
     ( ir_int_const(B, K), \+ ir_int_const(A, _) -> E = A, ET = TA, Side = right, Cst = B ; ir_int_const(A, K), \+ ir_int_const(B, _) -> E = B, ET = TB, Side = left, Cst = A ), \+ ir_c_object_in(Cst),
     catch(( ccl_resolve_type(ET, RE), ccl_is_integer(RE), ir_int_range(RE, Lo, Hi), ccl_usual(TA, TB, CT0), ccl_resolve_type(CT0, CT), ccl_is_integer(CT), ir_wrap_to(K, CT, KC) ), _, fail),
     \+ ( Lo < 0, \+ ir_signed(CT) ),   % A SIGNED OPERAND IN AN UNSIGNED COMPARISON holds every value of it, as clang's PromotedRange has it (1.6.111): `i < 4294967295u' said its words
-    ( KC > Hi -> Out = above ; KC < Lo -> Out = below ; ir_bool_type(RE), ir_cmp_bool_fixed(Op, Side, Cst, KC, ET), fail ), !, ir_range_result(Op, Side, Out, R), ( ccl_lang(cpp), RE = base(_, [enum(_, _)]), catch(ccl_type_of(E, ST), _, fail), ST \== unknown -> ir_type_aka(ST, S) ; ir_type_aka(ET, S) ),   % C++'s enum as written, `'Y'' (1.6.111)
+    ( KC > Hi -> Out = above ; KC < Lo -> Out = below ; ir_bool_type(RE), ir_cmp_bool_fixed(Op, Side, Cst, KC, ET), fail ), !, ir_range_result(Op, Side, Out, R), ( ccl_lang(c), catch(ir_src_type(E, ST), _, fail), ir_has_typedef(ST) -> ir_type_aka(ST, S) ; ccl_lang(cpp), ( RE = base(_, [enum(_, _)]) -> true ; ir_typed_place(E) ), catch(ccl_type_of(E, ST), _, fail), ST \== unknown -> ir_type_aka(ST, S) ; ir_type_aka(ET, S) ),   % C++'s enum as written, `'Y'' (1.6.111)
     ir_range_const_text(Cst, K, KT), ir_warn(range_cmp(KT, S, R)).
 %% ... AN OPERAND OF THE BOOLEAN TYPE BESIDE 0 OR 1 (1.6.196; clang's -Wtautological-constant-compare): `b > 1' over a `_Bool' or a `bool', and
 %% C++'s `(i < j) < 0', are `result of comparison of constant 1 with expression of type '_Bool' is always false', `b > true' `comparison of
