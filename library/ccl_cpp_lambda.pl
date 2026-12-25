@@ -27,7 +27,7 @@ cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- cpp_lambda_(Ctx, Caps, Ps0, Ret0, B
 cpp_lambda_uses(Ctx, block(Is), block(Js)) :- Ctx \== none, nb_getval('$ccl_scope', S), S \== [], findall(using(0, name(scoped(P, N))), ( member(F, S), ccl_fr_list(F, Es), member('$use'(N)-P, Es) ), Us), Us \== [], !, append(Us, Is, Js).
 cpp_lambda_uses(_, B, B).
 cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, k(Ctx, Caps, Ps0, Ret0, Body, Ts, F)) :- ( cpp_lambda_names_fn(Caps-Body) -> cpp_fsig_now(F0), cpp_lctx(F0, F) ; cpp_lambda_instance(F) ),   % and THE FUNCTION IT IS MADE IN where its text spells that function's name (0.166, cpp_lambda_names_fn/1), or where it is an instance of the program's template (0.236)
-    cpp_ids(Body, Ids0), sort(Ids0, Ids), findall(N-T, ( member(N, Ids), ( cpp_local(N) -> ( cpp_static_key(N, G) -> T = '$slk'(G) ; ccl_type_of(id(N), T) ) ; atom(Ctx), '$cpp_closure_made'(Ctx, _), cpp_capturable(Ctx, N, T) ) ), Ts).   % a name the lambda can capture: a local, or in a closure's body the closure's member (0.197); a static local is the one object that its key names (1.6.196)
+    cpp_lambda_key_ids(Ps0, Body, Ids), findall(N-T, ( member(N, Ids), ( cpp_local(N) -> ( cpp_static_key(N, G) -> T = '$slk'(G) ; ccl_type_of(id(N), T) ) ; atom(Ctx), '$cpp_closure_made'(Ctx, _), cpp_capturable(Ctx, N, T) ) ), Ts).   % a name the lambda can capture: a local, or in a closure's body the closure's member (0.197); a static local is the one object that its key names (1.6.196)
 cpp_lambda_root_key(Ctx, k(_, Caps, Ps0, Ret0, Body, Ts, F), k(R, Caps, Ps0, Ret0, Body, Ts, F)) :- cpp_lambda_root(Ctx, R).
 cpp_lambda_root(Ctx, R) :- atom(Ctx), '$cpp_closure_made'(Ctx, C0), !, cpp_lambda_root(C0, R).
 cpp_lambda_root(Ctx, Ctx).
@@ -64,7 +64,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
     ( ( memberchk(mutable, Caps) ; SN \== none ) -> OpQs = [closure] ; OpQs = [const, closure] ),   % A NON-MUTABLE LAMBDA'S CALL OPERATOR IS CONST ([expr.prim.lambda.closure]/5; 0.127): its by-value captures are const in the body, so a non-const member of one is no candidate and a non-const reference binds none
     ( memberchk(lvariadic, Caps) -> LV = true ; LV = false ),   % A LAMBDA WITH AN ELLIPSIS (1.6.58; [expr.prim.lambda.closure]/1): its operator() takes the arguments past its named parameters; the reader dropped the mark, and its call was `not lowered yet: call(id(f))'
     OpSig = fsig(member, Name, operator('()'), none, Ps1, LV, OpQs, none),                      % ITS BODY IS ITS CALL OPERATOR'S where its result is deduced too (0.236): a lambda or a local class made there is named in it, `ZZ3ilfvENKUlvE_clEvEUlvE_'
-    nb_setval('$cpp_lam_ret', Ret0), cpp_lambda_caps(Ctx, Caps, SelfPs, Body0, Captures, Ms0, Items, This), cpp_note_cap_refs(Name, Ctx, Captures),
+    cpp_lambda_caps_check(Ctx, Caps), nb_setval('$cpp_lam_ret', Ret0), cpp_lambda_caps(Ctx, Caps, SelfPs, Body0, Captures, Ms0, Items, This), cpp_note_cap_refs(Name, Ctx, Captures),
     cpp_lambda_dep_writes(Caps, Ps1, Captures, Body0, Body), cpp_lambda_const_check(Caps, Captures, Body),
     ( ( This = yes(EC) ; This = star(EC) ) -> cpp_note_closure_this(Name, EC) ; true ),
     findall(param(PT, N), ( member(cap(_, N, _), Caps), memberchk(N-How, Captures), cpp_cap_member_type(How, PT) ), InitPs), append(SelfPs, InitPs, RetPs),   % an init-capture's name is in scope where the result is deduced
@@ -73,7 +73,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
     ;   Ret0 \== none -> cpp_lambda_written_ret(Ret0, RetPs, Ret)
     ;   TPs \== [] -> Ret = base([], [auto])
     ;   cpp_with_fsig(OpSig, cpp_lambda_ret(Ctx, RetPs, Body, Ret)) ),   % IN THE ENCLOSING CONTEXT: a member named in the body is a call or an access of this, which has a type
-    assertz('$cpp_closure_made'(Name, Ctx)),
+    assertz('$cpp_closure_made'(Name, Ctx)), ( Ret0 == none, TPs == [] -> assertz('$cpp_lam_auto'(Name)) ; true ),
     ( nb_getval('$cpp_in_lib', yes) -> assertz('$cpp_lib_closure'(Name)) ; true ),   % A CLOSURE MADE IN A LIBRARY'S WALK IS THE LIBRARY'S CLASS (0.201, cpp_lib_class/1)
     ( cpp_lambda_scope(Ctx, Enc) -> asserta('$cpp_encl'(Name, Enc)) ; true ),   % A CLOSURE IS ENCLOSED BY THE CLASS IT IS MADE IN, as a nested class is: its types, statics and enumerators are in scope in the body, this captured or not -- a default argument filled inside a string's lambda, `__reset_internal_buffer(__rep __new_rep = __short())', named the nested __short and found nothing
     cpp_lambda_nx(Caps, OpQs, OpQsN, FMark),   % ITS NOEXCEPT (0.205, below)
@@ -86,7 +86,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
     %% operator() over a null `this' (nothing captured, nothing read through it) -- 0.100's thunk for a static method.
     %% libc++'s <format> writes its output buffer's flush as `__flush_([](_CharT *__p, size_t __n, void *__o) { ... })'
     %% into a member of function-pointer type; a generic lambda and one with an explicit object parameter have none here.
-    (   Ms0 == [], TPs == [], SN == none, Ret \= base(_, [auto]), LV == false   % ... and none with an ellipsis, which clang++ refuses (`cannot compile this lambda conversion to variadic function yet')
+    (   Ms0 == [], TPs == [], SN == none, Ret \= base(_, [auto]), LV == false, \+ memberchk(cap(default, _), Caps)   % ... nor has one with a capture-default one (1.6.214), and none with an ellipsis, which clang++ refuses (`cannot compile this lambda conversion to variadic function yet')
     ->  atom_concat(Name, '.fn', Invoker), FPT = ptr([], fn(Ret, Ps, FMark)), ccl_declare(Invoker, fn(Ret, Ps, false)),   % a pointer to a NOEXCEPT function where the call operator does not throw ([expr.prim.lambda.closure]/8; 0.205)
         Conv = [method(0, [const], FPT, operator(conv(FPT)), [], false, block([return(0, addr(id(Invoker)))]))]
     ;   Conv = [] ),
@@ -95,6 +95,16 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
     cpp_add_instance_items(Its),
     ( Conv \== [] -> cpp_closure_invoker(Name, Invoker, Ret, Ps, Its) ; true ),
     cpp_closure_value(T, Name, Ms0, Items, E).
+%% A CAPTURE LIST'S FAULTS ([expr.prim.lambda.capture]/2, /5, /8; 1.6.214): `[i, i]', `[&i, i]', `[=, i]' and `[&, &i]' were taken, with no word, and `[this]' where there is none was
+%% `unknown type name 'none''
+cpp_lambda_caps_check(Ctx, Caps) :- ( nb_getval('$cpp_in_lib', no), cpp_caps_fault(Ctx, Caps, W) -> cpp_refuse_prog(W) ; true ).
+cpp_caps_fault(Ctx, Caps, this_no_capture) :- ( memberchk(cap(this), Caps) ; memberchk(cap(star_this), Caps) ), \+ ( atom(Ctx), Ctx \== none ), !.
+cpp_caps_fault(_, Caps, this_twice) :- findall(x, ( member(C, Caps), ( C == cap(this) ; C == cap(star_this) ) ), [_, _|_]), !.
+cpp_caps_fault(_, Caps, capture_by(D)) :- ( memberchk(cap(default, '='), Caps) -> D = '=', K = val ; memberchk(cap(default, _), Caps), D = '&', K = ref ), member(cap(K1, N), Caps), K1 == K, atom(N), !.
+cpp_caps_fault(_, Caps, capture_twice(N)) :- findall(N1, ( member(C, Caps), ( C = cap(K, N1), memberchk(K, [val, ref]) ; C = cap(_, N1, _) ), atom(N1) ), Ns), append(_, [N|Ns1], Ns), memberchk(N, Ns1), !.
+%% ... a closure whose lambda has a capture-default, which converts to no pointer to a function whatever it captures ([expr.prim.lambda.closure]/8; 1.6.214): `int (*p)(int) =
+%% [&](int x) { return x; };' was taken
+cpp_closure_default(C) :- '$cpp_lambda_cls'(k(_, Caps, _, _, _, _, _), C, _, _, _), !, memberchk(cap(default, _), Caps).
 %% A CLOSURE OF A DEFAULT ARGUMENT AND OF A DEFAULT MEMBER INITIALIZER IS NAMED THERE (1.6.196; Itanium 5.1.8, clang's
 %% getCurrentMangleNumberContext), not in the function whose call or constructor evaluates it: `struct S { int a = [] { ... }(); int m(int x =
 %% [] { ... }()); }' has `N1S1aMUlvE_E' and `ZN1S1mEiEd_UlvE_', one closure in every unit that holds the class, and a free function's
@@ -216,7 +226,7 @@ cpp_closure_value(T, Name, Ms, Items, stmt_expr(block(Ss))) :-
     member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_element_type(MT, ME), cpp_class_of_type(ME, MC), cpp_elem_made(MC), !,
     cpp_class_l(Name, cls(_, Data, _, _, _)),
     findall(V, ( member(item(_, V0), Items), cpp_closure_bind_value(V0, V) ), Vs),
-    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), 0, Inits),
+    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_vals(Data, Vs, id(Tmp), 0, Inits),
     (   cpp_dtor(Name, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]), Ss0 = Inits
     ;   Ss0 = [declaration(0, none, T, [var(Tmp, T, none)])|Inits] ),
     append(Ss0, [expr(0, id(Tmp))], Ss), cpp_trace(closure_value(Name, Ss)).
@@ -316,12 +326,49 @@ cpp_captures(Ctx, Caps, Ps, Body, Captures) :-
     findall(N-How, ( member(cap(K, N), Caps), ( K == val ; K == ref ), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(K, CT, How) ), Explicit0),
     findall(N-How, ( member(cap(K, N, E), Caps), once(cpp_init_capture(Ctx, K, E, How)) ), Inits),   % once: the walk of a call leaves a second answer, and `[s = mk(7)]' was two members, made by two calls (1.6.196)
     append(Explicit0, Inits, Explicit),
-    cpp_lambda_free(Ps, Body, Names0), findall(N, ( member(N, Names0), \+ cpp_static_shared(N, Body), \+ cpp_constant_reads(N, Body) ), Names),   % a static local is no capture (cpp_lambda_statics/5), nor a constant whose value alone is read
+    cpp_lambda_free(Ps, Body, Names0), findall(N, ( member(N, Names0), \+ cpp_static_shared(N, Body), \+ cpp_constant_reads(N, Body), \+ ( cpp_block_decl(N, D9), D9 = declaration(_, extern, _, _) ) ), Names),   % a static local is no capture (cpp_lambda_statics/5), nor a constant whose value alone is read
     (   memberchk(cap(default, D), Caps)
     ->  ( D == '=' -> DK = val ; DK = ref ),
         findall(N-How, ( member(N, Names), \+ memberchk(N-_, Explicit), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(DK, CT, How) ), Implicit)
-    ;   Implicit = [] ),
+    ;   cpp_uncaptured(Ctx, Caps, Body, Names, Explicit, Implicit) ),
     append(Explicit, Implicit, Captures).
+%% A LOCAL THAT A LAMBDA WITH NO CAPTURE-DEFAULT NAMES AND CAPTURES NOT IS AN ERROR ([expr.prim.lambda.capture]/7; 1.6.214): `int x = 0; auto l = [] { return x; };' was `use of
+%% undeclared identifier 'x'', and beside a file's object of the name it was that object, with no word. Each use is clang++'s `variable 'x' cannot be implicitly captured in a
+%% lambda with no capture-default specified' at its statement's line, with the notes of the declaration, of the lambda -- the innermost that captures it not -- and of the captures
+%% that would take it. An unevaluated operand is no use; nor is a constant's read by its value, a static's, an extern's, a function's, and a reference's to static storage
+cpp_uncaptured(Ctx, Caps, Body, Names, Explicit, Implicit) :- nb_getval('$cpp_in_lib', no),
+    findall(N-How, ( member(N, Names), \+ memberchk(N-_, Explicit), cpp_must_capture(Ctx, N, CT), cpp_capture_how(ref, CT, How) ), Imp), Imp \== [], findall(N, member(N-_, Imp), Ns),
+    ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(U, cpp_uncap_use(Body, none, L, L-Caps, Ns, U), Us), Us \== [], !, cpp_uncap_say(Us, []), Implicit = Imp.
+cpp_uncaptured(_, _, _, _, _, []).
+cpp_must_capture(Ctx, N, CT) :- cpp_capturable(Ctx, N, CT), CT \== unknown, \+ cpp_block_decl(N, _), \+ ccl_enumerator_tag(N, _), \+ catch(ccl_resolve_type(CT, fn(_, _, _)), _, fail),
+    \+ ( nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), ( ccl_fr_in(F, '$lagg'(N), _) ; ccl_fr_in(F, '$cvp'(N), _) ; ccl_fr_in(F, '$sl'(N), _) ) ).
+%% each use: u(Name, Line, the lambda's line and captures); P the term around it, for a constant's
+cpp_uncap_use(T, _, _, _, _, _) :- \+ compound(T), !, fail.
+cpp_uncap_use(id(N), P, L, Lm, Ns, u(N, L, Lm)) :- !, atom(N), memberchk(N, Ns), \+ cpp_constant_reads(N, P).
+cpp_uncap_use(lambda(Cs, _, _, B), P, L, Lm, Ns0, U) :- !, findall(N, ( member(cap(K, N), Cs), memberchk(K, [val, ref]) ), Es), findall(N, member(cap(_, N, _), Cs), Is), ( memberchk(cap(default, _), Cs) -> Lm1 = Lm ; Lm1 = L-Cs ),
+    (   member(N, Es), memberchk(N, Ns0), U = u(N, L, Lm)
+    ;   member(cap(_, _, E), Cs), cpp_uncap_use(E, P, L, Lm, Ns0, U)
+    ;   findall(N, ( member(N, Ns0), \+ memberchk(N, Es), \+ memberchk(N, Is) ), Ns), cpp_uncap_use(B, none, L, Lm1, Ns, U) ).
+cpp_uncap_use(T, P, L0, Lm, Ns, U) :- T =.. [F|As], \+ memberchk(F, [sizeof, sizeof_type, sizeof_pack, alignof, decltype, typeid, noexcept, requires, class]),
+    ( As = [A|_], integer(A), A > 0, F \== int -> L = A ; L = L0 ), ( is_list(T) -> P1 = P ; P1 = T ), member(X, As), cpp_uncap_use(X, P1, L, Lm, Ns, U).
+cpp_uncap_say([], _).
+cpp_uncap_say([u(N, L, LL0-Caps)|Us], Vs) :- ( memberchk(at(LL, _), Caps) -> true ; LL = LL0 ), findall(x, ( member(V, Vs), V == N-L-LL ), Xs), length(Xs, J),   % the uses of one line, each its own
+    (   member(cap(K, V), Caps), memberchk(K, [val, ref]), atom(V) -> Ds = []
+    ;   findall(n(LL, ['default capture by ', K]), ( member(K, [value, reference]), \+ ( K == value, memberchk(cap(this), Caps), \+ ccl_std_at_least(20) ) ), Ds) ),
+    Ns = [n(local(N, LL), ['''', N, ''' declared here']), n(LL, ['lambda expression begins here']), n(LL, ['capture ''', N, ''' by value']), n(LL, ['capture ''', N, ''' by reference'])|Ds],
+    ( cpp_rc_on -> ir_rc_pend(error(not_lowered(with_notes(uncaptured(N, J), Ns)), where(file, line(L))), file) ; cpp_refuse(L, with_notes(uncaptured(N, J), Ns)) ), cpp_uncap_say(Us, [N-L-LL|Vs]).
+%% A BLOCK'S DECLARATION OF A FUNCTION OR OF AN EXTERN OBJECT, AND A REFERENCE THAT IT BINDS TO STATIC STORAGE, are reached by a lambda and by a local class with no capture
+%% (1.6.214; [expr.prim.lambda.capture]/7, [basic.def.odr]/5, [class.local]/1): `int h(int); auto b = [] { return h(2); };' of a function that another unit defines and `int &r = g;
+%% [] { return r; }' were `use of undeclared identifier'. The body begins with the declaration again, as with a static's
+cpp_block_decl(N, D) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), !, ccl_fr_in(F, '$bdl'(N), D).
+cpp_note_block_decls(Ctx, Sto, B, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(N, T, I), Vs), atom(N), cpp_block_redecl(Ctx, Sto, B, N, T, I, D), ccl_declare('$bdl'(N), D), fail ; true ).
+cpp_block_redecl(_, Sto, B, N, T, _, declaration(0, extern, B, [var(N, T, none)])) :- ( Sto == extern -> true ; T = fn(_, _, _) ), !.
+cpp_block_redecl(Ctx, _, B, N, T, I0, declaration(0, none, B, [var(N, T, I)])) :- T = ref(_, _), ( I0 = ctor([I]) -> true ; I0 = init([item([], I)]) -> true ; I = I0 ), cpp_static_lvalue(Ctx, I).
+cpp_static_lvalue(Ctx, id(G)) :- atom(G), !, ( cpp_local(G) -> ( cpp_static_key(G, _) -> true ; cpp_block_decl(G, _) ) ; \+ ( Ctx \== none, cpp_data_member(Ctx, G, _) ), ( catch(ccl_gdeclared(G, _), _, fail) -> true ; atom(Ctx), Ctx \== none, catch(cpp_static_use(Ctx, G, _), _, fail) ) ).
+cpp_static_lvalue(_, scoped(P, N)) :- !, atom(N), ( catch(cpp_scope_class(P, C), _, fail) -> \+ catch(cpp_data_member(C, N, _), _, fail) ; true ).
+cpp_static_lvalue(Ctx, paren(E)) :- !, cpp_static_lvalue(Ctx, E).
+cpp_static_lvalue(Ctx, member(E, M)) :- !, atom(M), cpp_static_lvalue(Ctx, E).
+cpp_static_lvalue(Ctx, index(E, int(_))) :- cpp_static_lvalue(Ctx, E).
 %% A STATIC LOCAL THAT A LAMBDA'S BODY NAMES IS REACHED WITH NO CAPTURE (1.6.132, 1.6.196; [expr.prim.lambda.capture]/7, [basic.def.odr]/10:
 %% only a variable of automatic storage is captured): `static int n; auto g = [] { return ++n; };' was `use of undeclared identifier
 %% 'n'' -- the closure's call operator is a function of its own, and the static is its function's private global --, and under
@@ -348,8 +395,10 @@ cpp_local_static_(template(L, TPs, M0), Hs, template(L, TPs, M)) :- !, cpp_local
 cpp_local_static_(nested(base(Q, [class(K, N, Bs, Ms0)])), _, nested(base(Q, [class(K, N, Bs, Ms)]))) :- is_list(Ms0), !, cpp_local_statics(Ms0, Bs, Ms).
 cpp_local_static_(M, _, M).
 cpp_lambda_statics(Ps, Body, Captures, B0, B) :- cpp_lambda_free(Ps, Body, Names), ccl_used_names(Body, [], Used),
-    findall(D, ( member(N, Names), memberchk(N, Used), \+ memberchk(N-_, Captures), cpp_static_shared(N, Body), cpp_static_decl(N, D) ), Ds),
+    findall(D, ( member(N, Names), memberchk(N, Used), \+ memberchk(N-_, Captures), ( cpp_block_decl(N, D0) -> cpp_block_decl_all(D0, D) ; cpp_static_shared(N, Body), cpp_static_decl(N, D) ) ), Ds),
     ( Ds == [] -> B = B0 ; B0 = block(Is) -> append(Ds, Is, Js), B = block(Js) ; append(Ds, [B0], Js), B = block(Js) ).
+cpp_block_decl_all(D0, D) :- ( D0 = declaration(_, none, _, [var(_, _, I)]), cpp_ids(I, [G|_]), cpp_local(G), ( cpp_block_decl(G, D1) -> true ; cpp_static_decl(G, D1) ) -> cpp_block_decl_all(D1, D) ; fail ).
+cpp_block_decl_all(D, D).
 cpp_static_decl(N, declaration(0, extern, base(['$slk'(N, G)], [int]), [var(N, T, none)])) :- nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), !, ccl_fr_in(F, '$slk'(N), G), ccl_fr_in(F, N, T), ( '$cpp_slk_used'(G) -> true ; assertz('$cpp_slk_used'(G)) ).
 cpp_static_key(N, G) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), !, ccl_fr_in(F, '$slk'(N), G).
 %% ... a static local's declaration with its key, and the key in its frame; a body's `extern' declaration of one has its static's
@@ -391,6 +440,8 @@ cpp_member_reads_only(T, _) :- \+ compound(T), !.
 cpp_member_reads_only(member(id(N0), _), N) :- N0 == N, !.
 cpp_member_reads_only(id(N0), N) :- !, N0 \== N.
 cpp_member_reads_only(T, N) :- T =.. [_|As], forall(member(A, As), cpp_member_reads_only(A, N)).
+cpp_lconst_typed(N, V, E) :- nb_getval('$cpp_in_lib', no), cpp_lconsts_now(LC), memberchk('$cvt'(N)-T, LC), T \= base(_, [int]), !, E = cast(T, int(V)).
+cpp_lconst_typed(_, V, int(V)).
 %% ... NOR IS A CONSTANT OF THE FUNCTION WHOSE EVERY USE READS ITS VALUE ([basic.def.odr]/5, [expr.prim.lambda.capture]/7; 1.6.196): `const int c = 5;
 %% auto z = [=] { return c + x; };' captures x alone, and `[=] { return c; }' nothing, so its closure is empty; each held a copy of c, and
 %% its size was not clang++'s. A use under an operator, a condition, a cast, an object's initializer that is no reference, a return and an
@@ -424,16 +475,18 @@ cpp_plain_written(ptr(_, _)) :- !.
 cpp_plain_written(base(_, Ss)) :- is_list(Ss), Ss \== [], \+ ( member(S, Ss), \+ ( atom(S), S \== auto ) ).
 cpp_reads_args([], _, _).
 cpp_reads_args([A|As], Ps, N) :- ( Ps = [P|Ps1] -> cpp_param_type_of(P, PT), ( cpp_ref_typed(PT) -> C = odr ; C = val ) ; Ps1 = [], C = val ), cpp_reads_value(A, N, C), cpp_reads_args(As, Ps1, N).
+cpp_ref_typed(T) :- T = base(_, [typedef(_)]), nb_getval('$cpp_in_lib', no), catch(( ccl_resolve_type(T, R), ( ccl_is_arith(R) -> true ; R = ptr(_, _) -> true ; cpp_enum_type(R) ) ), _, fail), !, fail.   % a name of a scalar type (1.6.214): `f(c)' of a const enumeration in a lambda with no capture was refused
 cpp_ref_typed(T) :- ( T = ref(_, _) ; T = rref(_, _) ; T = base(_, [typedef(_)]) ; T = base(_, [decltype(_)]) ), !.
 %% A CAPTURED CONSTANT WHERE A CONSTANT EXPRESSION STANDS ([expr.const]/6, [expr.prim.lambda.capture]/11; 1.6.196): `[c] { int a[c]; }', `case
 %% c:', `static_assert(c == 5)' and `A<c>' over the function's `const int c = 5;' read the constant, no member of the closure; each was
 %% refused, `variable-sized object may not be initialized', `case value is not a constant expression'
 cpp_lambda_const_places(Ps, Body, Captures, B0, B) :- cpp_lambda_free(Ps, Body, Names), nb_getval('$ccl_scope', Fs),
-    findall(N-X, ( member(N, Names), memberchk(N-How, Captures), ( How = val(_) ; How = ref(_) ), ccl_fr_frame(Fs, N, F), ccl_fr_in(F, '$cv'(N), V), integer(V), ccl_fr_in(F, N, T), ( catch(ccl_resolve_type(T, base(_, [int])), _, fail) -> X = int(V) ; X = cast(T, int(V)) ) ), NVs),
+    findall(N-X, ( member(N, Names), ( memberchk(N-How, Captures) -> ( How = val(_) ; How = ref(_) ) ; true ), ccl_fr_frame(Fs, N, F), ccl_fr_in(F, '$cv'(N), V), integer(V), ccl_fr_in(F, N, T), ( catch(ccl_resolve_type(T, base(_, [int])), _, fail) -> X = int(V) ; X = cast(T, int(V)) ) ), NVs),
     ( NVs == [] -> B = B0 ; cpp_const_places(B0, NVs, B) ).
 cpp_const_places(T, _, T) :- \+ compound(T), !.
 cpp_const_places(arr(N, T0), Vs, arr(M, T)) :- !, cpp_const_place(N, Vs, M), cpp_const_places(T0, Vs, T).
 cpp_const_places(case(L, E0, S0), Vs, case(L, E, S)) :- !, cpp_const_place(E0, Vs, E), cpp_const_places(S0, Vs, S).
+cpp_const_places(enumerator(A, E0), Vs, enumerator(A, E)) :- !, cpp_const_place(E0, Vs, E).   % (1.6.214): `[&] { enum { Q = c }; return (int) Q; }' was 0
 cpp_const_places(static_assert(L, E0, M), Vs, static_assert(L, E, M)) :- !, cpp_const_place(E0, Vs, E).
 cpp_const_places(tmpl(N, As0), Vs, tmpl(N, As)) :- !, cpp_const_place(As0, Vs, As).
 cpp_const_places(T0, Vs, T) :- T0 =.. [F|As0], cpp_const_places_l(As0, Vs, As), T =.. [F|As].
@@ -487,9 +540,9 @@ cpp_capturable(Ctx, N, CT) :- atom(Ctx), Ctx \== none, atom(N), \+ sub_atom(N, 0
 %% `[&r = 5]' is clang++'s `non-const lvalue reference to type 'int' cannot bind to a temporary of type 'int''; it was `not
 %% lowered yet: lvalue(int(5))'
 cpp_init_capture(_, K, E, _) :- K \== init, nb_getval('$cpp_in_lib', no), ccl_global('$cpp_temps', Ts, none),
-    catch(( cpp_arg_type(E, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T), \+ cpp_record_type(T), \+ cpp_arg_lvalue(E), ir_type_aka(T, TS) ), _, fail),
+    catch(( \+ cpp_string_literal(E, _), cpp_arg_type(E, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T), \+ cpp_record_type(T), \+ cpp_arg_lvalue(E), ir_type_aka(T, TS) ), _, fail),
     ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), !, cpp_refuse_prog(ref_temp_bind('non-const', TS, TS)).
-cpp_init_capture(Ctx, K, E, How) :- cpp_expr(Ctx, E, E1), cpp_arg_type(E1, T0), T0 \== unknown, ccl_unref(T0, T1), ( K == init -> true ; cpp_ref_call_value_check(ref([], T1), E1) ),   % `[&r = mk(1)]' by the function that the call chose (1.6.196)
+cpp_init_capture(Ctx, K, E, How) :- cpp_expr(Ctx, E, E1), ( K \== init, cpp_string_literal(E1, T0) -> true ; cpp_arg_type(E1, T0) ), T0 \== unknown, ccl_unref(T0, T1), ( K == init -> true ; cpp_ref_call_value_check(ref([], T1), E1) ),   % `[&r = mk(1)]' by the function that the call chose (1.6.196)
     ( K == init -> cpp_decayed(T1, CT), How = val(CT, '$cpp_walked'(E1)) ; How = ref(T1, '$cpp_walked'(E1)) ).
 %% A NON-MUTABLE LAMBDA'S BY-VALUE CAPTURES ARE CONST ([expr.prim.lambda.capture]/11, [expr.prim.lambda.closure]/5, 0.117): its
 %% operator() is a const member, so a write to a member copied into the closure is ill-formed. The closure's operator() here
@@ -541,9 +594,32 @@ cpp_cap_init(N, val(_), id(N)).
 cpp_cap_init(_, val(_, E), E).
 cpp_cap_init(N, ref(_), addr(id(N))).
 cpp_cap_init(_, ref(_, '$cpp_walked'(E)), '$cpp_walked'(addr(E))).
+%% THE NAMES THAT A LAMBDA'S BODY TAKES FROM AROUND IT ARE THOSE THAT NO SCOPE IN IT DECLARES ([basic.scope.block], [expr.prim.lambda.capture]/7; 1.6.214): a name declared
+%% anywhere in the body was none, so `[=] { { int z = 1; f(z); } return z; }' captured no z, `use of undeclared identifier 'z'', and an inner lambda's parameter was one:
+%% `[](int x) { return [=](int y) { return [=](int z) { return x + y + z; }; }; }' beside a local z had two classes for one closure, `no viable conversion from returned value'
+cpp_lambda_free(Ps, Body, Names) :- nb_getval('$cpp_in_lib', no), !, cpp_fv_params(Ps, Bs), cpp_fv(Body, Bs, Ns, []), sort(Ns, Names).
 cpp_lambda_free(Ps, Body, Names) :-
     cpp_ids(Body, Ids0), sort(Ids0, Ids), findall(N, member(param(_, N), Ps), PNs), cpp_bound(Body, Bs0), append(PNs, Bs0, Bound),
     findall(N, ( member(N, Ids), \+ memberchk(N, Bound) ), Names).
+cpp_lambda_key_ids(Ps, Body, Ids) :- ( nb_getval('$cpp_in_lib', no) -> cpp_lambda_free(Ps, Body, Ids) ; cpp_ids(Body, Ids0), sort(Ids0, Ids) ).
+cpp_fv_params(Ps, Ns) :- findall(N, ( is_list(Ps), member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ), atom(N) ), Ns).
+cpp_fv(T, _, R, R) :- \+ compound(T), !.
+cpp_fv(id(N), Bs, Ns, R) :- atom(N), !, ( memberchk(N, Bs) -> Ns = R ; Ns = [N|R] ).
+cpp_fv(lambda(Caps, Ps, Ret, B), Bs, Ns, R) :- !, cpp_fv(Caps, Bs, Ns, R1), cpp_fv_params(Ps, Ps1), findall(N, ( member(cap(_, N, _), Caps), atom(N) ), Cs), append(Ps1, Cs, Bs1), append(Bs1, Bs, Bs2), cpp_fv(l(Ps, Ret, B), Bs2, R1, R).
+cpp_fv(block(Is), Bs, Ns, R) :- is_list(Is), !, cpp_fv_block(Is, Bs, Ns, R).
+cpp_fv(T, Bs, Ns, R) :- cpp_fv_level(T, Vs, []), append(Vs, Bs, Bs1), T =.. [_|As], cpp_fv_list(As, Bs1, Ns, R).
+cpp_fv_list([], _, R, R).
+cpp_fv_list([A|As], Bs, Ns, R) :- cpp_fv(A, Bs, Ns, R1), cpp_fv_list(As, Bs, R1, R).
+cpp_fv_block([], _, R, R).
+cpp_fv_block([I|Is], Bs, Ns, R) :- ( I = declaration(_, _, T, Vs) -> cpp_fv(T, Bs, Ns, R0), cpp_fv_vars(Vs, Bs, Bs1, R0, R1) ; cpp_fv(I, Bs, Ns, R1), Bs1 = Bs ), cpp_fv_block(Is, Bs1, R1, R).
+cpp_fv_vars([], Bs, Bs, R, R).
+cpp_fv_vars([V|Vs], Bs0, Bs, Ns, R) :- ( V = var(N, _, _), atom(N) -> Bs1 = [N|Bs0] ; Bs1 = Bs0 ), cpp_fv(V, Bs1, Ns, R1), cpp_fv_vars(Vs, Bs1, Bs, R1, R).
+%% ... what a statement that is no block declares, a for's and a condition's, for the whole of it
+cpp_fv_level(T, Vs, R) :- ( \+ compound(T) ; T = lambda(_, _, _, _) ; T = block(_) ), !, Vs = R.
+cpp_fv_level(var(N, _, I), Vs, R) :- atom(N), !, Vs = [N|R0], cpp_fv_level(I, R0, R).
+cpp_fv_level(T, Vs, R) :- T =.. [_|As], cpp_fv_levels(As, Vs, R).
+cpp_fv_levels([], R, R).
+cpp_fv_levels([A|As], Vs, R) :- cpp_fv_level(A, Vs, R0), cpp_fv_levels(As, R0, R).
 cpp_ids(id(N), [N]) :- atom(N), !.
 cpp_ids(T, Ns) :- compound(T), !, T =.. [_|As], cpp_ids_list(As, Ns).
 cpp_ids(_, []).
@@ -571,6 +647,7 @@ cpp_lambda_auto_ret(Ctx, Ret0, Ps, Body, Ret) :- Ret0 =.. [K, Q, base(QA, [auto]
 %% `void'; an untyped one: `none', which the caller refuses by its own name. The reader does not keep parentheses, so
 %% `return (x);' is taken as `return x;'.
 cpp_decltype_auto_ret(Ctx, Ps, Body0, Ret) :- cpp_in_frame(cpp_decltype_auto_ret_(Ctx, Ps, Body0, Ret)).
+cpp_decltype_auto_ret_(_, Ps, block(['$in_class'(C, Body)]), Ret) :- !, cpp_in_class(C, cpp_decltype_auto_ret_(C, Ps, Body, Ret)).   % a friend template's (cpp_lambda_ret_mode_/6)
 cpp_decltype_auto_ret_(Ctx, Ps, Body0, Ret) :- ccl_declare_params(Ps), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(Ctx, Body, E00)
     ->  ( E00 = paren(E) -> Paren = yes ; E = E00, Paren = no ),
@@ -590,11 +667,18 @@ cpp_decltype_auto_of(E, T) :- cpp_decltype_of(E, T00), T00 \== unknown, !, cpp_s
 cpp_lambda_ret(Ctx, Ps, Body0, Ret) :- cpp_lambda_ret_mode(Ctx, Ps, Body0, decay, Ret).
 %% ... Mode `keep' leaves the type as the return's expression has it: `auto &f() { return g; }' deduces `T &' with T the OBJECT's type, qualifiers and all
 cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret) :- cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, _).
-cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, Lv) :- nb_setval('$cpp_ret_fault', none), cpp_in_frame(cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret, Lv)),
-    ( Ret == none -> ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_ret_fault', E), E = error(_, _) -> throw(E) ; cpp_refuse(0, lambda_result_type) ) ; true ).   % ... its return's own fault, at its line (1.6.214): `template <class T> auto f(T k) { return k.x; }' of an int was `not lowered yet: instance_refused('f.int',lambda_result_type)'
-cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret, Lv) :- ccl_declare_params(Ps), cpp_body_typedefs(Body0, Body),
+cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, Lv) :- cpp_in_frame(cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret, Lv, Why)), ( Ret == none -> cpp_ret_fault(Why), cpp_refuse(0, lambda_result_type) ; true ).
+%% ... a return whose expression the walk refused has its words, and one that names nothing `use of undeclared identifier' (1.6.214): `[] { return zz; }' was `not lowered yet: lambda_result_type'
+cpp_ret_fault(_) :- \+ nb_getval('$cpp_in_lib', no), !.
+cpp_ret_fault(refused(W, Wh)) :- nonvar(W), !, throw(error(not_lowered(W), Wh)).
+cpp_ret_fault(E) :- E \= refused(_, _), ck_sub_term(id(N), E), atom(N), \+ sub_atom(N, 0, _, _, '$'), \+ sub_atom(N, _, _, _, '.'), \+ cpp_local(N), cpp_declared_nowhere([], N), !, cpp_refuse_prog(undeclared_use(N)).
+cpp_ret_fault(member(X, M)) :- atom(M), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), ( cpp_class_of_type(T, C) -> \+ cpp_has_member(C, M) ; true ), !, cpp_no_member(M, X, T).
+cpp_ret_fault(_).
+%% ... a friend template's body in its class's words (1.6.214): `template <class P2> friend auto g(Q a, Q<P2> b) { using R = Ra<P2::num>; return Q<R>(b.v); }' was deduced over the alias itself
+cpp_lambda_ret_mode_(_, Ps, block(['$in_class'(C, Body)]), Mode, Ret, Lv, Why) :- !, cpp_in_class(C, cpp_lambda_ret_mode_(C, Ps, Body, Mode, Ret, Lv, Why)).
+cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret, Lv, Why) :- ccl_declare_params(Ps), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(Ctx, Body, E)
-    ->  ( catch(cpp_at_return(Body, E, cpp_unevaluated(cpp_expr(Ctx, E, E1))), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; nb_setval('$cpp_ret_fault', error(not_lowered(W), Wh)), cpp_trace(lambda_ret_refused(W)), fail )) -> true ; E1 = E ),   % traced: the refusal behind a `lambda_result_type' is otherwise silent. UNEVALUATED (0.206): a temporary the return's expression makes is no temporary of the statement the deduction runs in -- `c_api_make(std::out_ptr(up))' destroyed, at its end, an `out_ptr_t' slot that only the deduction of out_ptr's `auto' result had registered, never constructed: a segmentation fault
+    ->  ( catch(cpp_at_return(Body, E, cpp_unevaluated(cpp_expr(Ctx, E, E1))), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(lambda_ret_refused(W)), Why = refused(W, Wh) )) -> ( nonvar(Why) -> E1 = E ; Why = E1 ) ; E1 = E, Why = E ),   % traced: the refusal behind a `lambda_result_type' is otherwise silent. UNEVALUATED (0.206): a temporary the return's expression makes is no temporary of the statement the deduction runs in -- `c_api_make(std::out_ptr(up))' destroyed, at its end, an `out_ptr_t' slot that only the deduction of out_ptr's `auto' result had registered, never constructed: a segmentation fault
         ( cpp_lvalue(E1), \+ cpp_xvalue_object(E1) -> Lv = yes ; Lv = no ),   % a member of an xvalue is one (0.121)
         ( cpp_deduced_ret(E1, T), T \== unknown -> ( Mode == keep -> Ret = T ; cpp_decayed(T, Ret) ) ; Ret = none ),   % DECAYED, the top-level qualifiers dropped ([dcl.spec.auto]: `auto' deduces as a by-value parameter; 0.104): `return partial_ordering::equivalent', a static const, made `common_comparison_category_t' a `const partial_ordering' that `is_same_v' told from the plain one
         true

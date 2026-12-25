@@ -1,0 +1,1 @@
+int main() { const int m[2] = { 1, 2 }; int *q = 0; const int *k = 0; q = m; q = k; int *w = m; const int (*p)[2] = &m; int (*p2)[2] = &m; int (*p3)[2] = p; int n[2]; p = &n; p2 = p; const int *const *pp = &k; int **ppp = &k; return 0; }

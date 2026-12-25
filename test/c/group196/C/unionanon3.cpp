@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+struct S { int z; union { int i; struct { short a, b; }; }; S() : z(1), a(3), b(4) {} S(int k) : i(k) {} }; struct T { union { struct { int p = 5, q = 6; }; long l; }; }; struct U { union { long l; struct { int p, q = 6; }; }; U(int x) : p(x) {} U() : l(9) {} };
+union D { int i; struct { short p = 3, q = 4; }; int g() const { return q; } }; union W { struct { float x, y = 8, z; }; float v[3]; W() : x(1), z(3) {} W(int) : v{7, 7, 7} {} };
+struct In { int k; In(int k) : k(k) {} In() : k(77) {} }; struct V { union { struct { In a, b; }; int raw[2]; }; V() : a(5), b(6) {} V(int) : a{1}, b{} {} };
+int more(); int main() { printf("%d\n", more()); S s, t(0x70008); printf("%d %d %d %d %d\n", s.z, s.a, s.b, t.a, t.b); T u; printf("%d %d\n", u.p, u.q); U x(2), y; printf("%d %d %ld\n", x.p, x.q, y.l); D d; printf("%d %d\n", d.p, d.g()); W w, w2(1); printf("%g %g %g %g\n", w.x, w.v[1], w.v[2], w2.y); V v, v2(1); printf("%d %d %d %d\n", v.raw[0], v.b.k, v2.a.k, v2.b.k); }
+struct Z { union { struct { int p = 5, q = 6; }; long l; }; int m = 7; }; int more() { Z a{}, b = Z(); Z *c = new Z; Z d[2]; int r = a.p + b.q * 10 + c->q * 100 + d[1].p * 1000 + d[0].m * 10000; delete c; return r; }
