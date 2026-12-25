@@ -2857,13 +2857,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - AN ERROR THAT CLANG MAKES OF A WARNING'S GROUP IS THE FLAGS' (1.6.214; clang's DefaultError warnings; `ir_soft/1`, `ir_soft_flag/2`, `dr_soft_state/4`), in C: under
   `-Wno-int-conversion`, `-Wno-error=int-conversion`, `-Wno-everything` and `#pragma GCC diagnostic ignored "-Wint-conversion"`, the pragma's by the word's own place, the value is
   converted as a cast converts it and the program is built, with the warning or with no word; each was refused, and so is most old C, whose builds give these flags. The groups are
-  int-conversion, incompatible-pointer-types, incompatible-function-pointer-types, return-mismatch (`return;` in a function of a value ends in `unreachable`), atomic-access,
+  int-conversion, incompatible-pointer-types, incompatible-function-pointer-types, return-mismatch (`return;` in a function of a value returns a zero, `ir_end_zero/0`, where `unreachable` ran on into the next function), atomic-access,
   implicit-function-declaration and implicit-int. The lowering keeps the word as `soft(Error, Note)`, one that is off too, so that no IR of such a build is kept for a build without
   the flags (`dr_ir_warned/0`); the driver says it by the flag's state (`dr_ir_warnings_/3`, `'$dr_soft'`). A call before the declaration of its function, `int r = foo(3);` over a
   later `int foo(int x)`, is C's implicit one (`ccl_use_soft/2`, `ccl_use_softs/2`), of a function of another result `$implicit`'s with clang's `conflicting types for 'foo'`; a
   declaration of no type, `static s = 3;`, `main() { }`, `auto z = 5;`, is read again with the type int (`ccl_rc_item_stop/2`, `ccl_soft_group/4`), whose state is in the reads' key
   (`ccl_config_key/1`). C23 has neither. `softerr1.c` to `softerr5.c`. AND EACH DECLARATION OF NO TYPE IN A BODY has its error where the first alone was said (`dr_implicit_int/4`,
   `dr_c23_stop/4`), at C23 `a type specifier is required for all declarations`. `implint1.c`.
+- C'S `forward declaration of 'struct Q'` NAMES THE MENTION THAT THE PLACE SEES (1.6.214; C17 6.2.1/4, 6.7.2.3/8; `dr_tag_seen/5`): a tag that a parameter list or a block mentions first is declared there alone, `int f(struct Q
+  *p) { return p->a; }` of each function its own; the note named the file's first mention. The walk keeps the open scopes, the file, a parameter list, which its function's body goes on with, and each block.
+  `tagseen1.c`, `tagseen2.c`. AND EACH LABEL AFTER A NAME'S FIRST has its `redefinition of label 'l'`, with the note of its own function's first (`ck_label_twice/4`, `dr_en_label/4`), and each `&(a + 1)` of a
+  function its error: the first alone was said. `everyerr1.c`.
 - A TYPE'S NAME WHERE A VALUE STANDS, IN C (1.6.196): `return T;` of a typedef T that no object hides, a block's among
   them, is `unexpected type name 'T': expected expression`, and a statement that begins with one, `T = 5;`, `expected
   identifier or '('` (`ir_undeclared/1`, `ir_type_lead/1`), where each was an undeclared identifier. A call of a
@@ -6614,6 +6618,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   before a declarator's name that is no typedef's, at an item's start the name alone. The build stops at the first; clang
   takes `int` and goes on. A parameter's name alone after a typed one, `int g(int a, b)`, is not told. C's.
   `test/c/group196/B/implint1.c` to `implint4.c`. (1.6.196)
+- C: A NAME THAT NOTHING DECLARES AMONG THE SPECIFIERS (1.6.214; clang's ParseImplicitInt; `dr_syn_walk/7`): `static foo int K;`, `extern foo struct S a;`, `typedef foo const char *T;` are
+  `unknown type name 'foo'` at the name, where it was taken for the declarator, `expected ';' after top level declarator`; C23's `constexpr` below C23 is such a name, and each
+  declaration of one is told, the read going on with int before the declarator's name (`ccl_rc_at/4`, `ccl_rc_pre_mark/4`). `cxbelow1.c`. AND A CONDITION THAT A DECLARATION BEGINS,
+  C++'s `while (int x = next())`, is C's `expected expression` (C17 6.8.4, 6.8.5), its body read on; it was a syntax error with no word of why. `condecl1.c`, `condecl2.cpp`.
 - A DATA MEMBER DECLARED TWICE IS REFUSED (1.6.85; C17 6.7.2.1/2 by 6.2.1, [class.mem]/5; reader 241;
   `ccl_member_dups/4` in `ccl_members_//3`): `struct S { int a; double b, a; };`, a union's, a bit-field's and a block's
   struct's were taken, one member hiding the other; clang's `duplicate member 'a'` at the line of the second's name
@@ -8136,6 +8144,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   in the first `ccl_typedef_name` clause): a program's `const char *path` hides the filesystem's `path` that `<fstream>`
   brings, and `std::ofstream out(path);` is the variable's initializer, not a function declaration of a parameter of
   type `path`. Reader 112. (0.117)
+- ... IN C TOO (1.6.214; C17 6.2.1/4; `ccl_object_hid/1`, `ccl_typedef_hid/2`): over `typedef int T;` and a block's `int T = 30;`, `(T) + x`, `(T) - x`, `(T) * *p` and `(T) & y` are the object's
+  value and an operator, where each was built as a CAST of `+x`, with no word: a wrong program. A parameter, a for's object, a block's extern and an enumerator hide it as a local does, and a block's own typedef of
+  the name shows it again. `T x;` there is `expected ';' after expression`, `sizeof(T *)` and `(T)1` clang's words, the token walk asking the innermost scope back from the place
+  (`dr_syn_hidden/1`, `dr_sh_back/3`). `hidtype1.c` to `hidtype6.c`.
 - `(T())` and `(T(n))` are PARENTHESIZED FUNCTIONAL CASTS, never a cast to the function type `T ()` (`ccl_cast_expr`
   refuses a type of the shape `fn(_, _, _)`) and never a type-id with a named declarator: a type-id's declarator is
   ABSTRACT (`ccl_type_name//2` demands `N == anon`), so `(std::vector<int>(n))` is the temporary and
@@ -24599,10 +24611,6 @@ in the first topic (The ccllib gate).
   (`ir_atomic_misfit/4`, `'$ir_c11'`). Each built. `atomptr1.c`, `atombuiltin1.c`.
 - A FLEXIBLE ARRAY MEMBER GIVEN ITEMS (1.6.214; clang's CheckFlexibleArrayInit; `ir_fam_check/3`) is GNU's for an object of static storage alone: a local's, a compound literal's, a nested
   record's and an array's element's are `initialization of flexible array member is not allowed` with the member's note. A local's items were written past the object. `faminit1.c`.
-- WHAT AN ASM STATEMENT MAY NOT HOLD (1.6.214; clang's Sema::ActOnGCCAsmStmt; `ir_asm_fault/6`): an output's constraint with no `=` or `+` or, on x86, of no letter of its, an output that is no lvalue, an
-  input tied to an output that is not there, a memory input that is no lvalue, an operand's name twice, the template's operand that is not there, a register that an operand and the
-  clobbers name -- each in clang's words, at the statement's line; each built, or ended in LLVM's words. A flag output, `=@ccl`, is LLVM's `{@ccl}`, which was refused (`ir_asm_letters/2`).
-  `asmfault1.c`, `asmkept1.c`.
 - **A SWITCH'S LABELS AND A LABEL TWICE** (1.6.77; C17 6.8.1/3, 6.8.4.2/3, [stmt.label]/1, [stmt.switch]/2-/3;
   `ck_form_errors/4`, `ck_jump_unmet/5`, `ck_switch_twice/2`, `ck_label_twice/3`, `ir_case_nonconst/3`), by the
   function's form before the check's walk, the first fault by its line: a `case` or a `default` with no switch around it
@@ -24656,17 +24664,17 @@ in the first topic (The ccllib gate).
   `&1.5` and C++'s `&g()` of a scalar result are `cannot take the address of an rvalue of type 'int'`. `retmis_*.cpp`,
   `rvaddr_*.cpp`, the driver gate's check of 1.6.76. (1.6.76)
 - **A CASE VALUE TWICE IN ONE SWITCH** (1.6.76; C17 6.8.4.2/3, [stmt.switch]/2; `ir_case_dups/2`, `ir_case_dup/3`,
-  `cpp_switch_dups/4`) is clang's words at the later label of the least value that two labels share, as Sema's sort of
+  `cpp_switch_dups/3`) is clang's words at the later label of the least value that two labels share, as Sema's sort of
   the labels by value meets them: `duplicate case value 'A'` where both labels name the same thing -- an enumerator or a
   variable by its name, any other value by its number in the promoted condition's type, `'97'` for `'a'`, `'2'` for `1 +
   1`, `'4294967295'` for `-1` over an unsigned condition -- else `duplicate case value: 'A' and '0' both equal '0'`.
-  C++'s desugaring asks the labels as written, whose names the words give, and as folded, whose values it compares.
+  C++'s desugaring keeps each label as written, whose name the words give, beside its folded form (`'$cpp_case_src'/3`),
+  and since 1.6.214 the lowering says EVERY duplicate at the switch's end, after the words of its body, in both languages
+  (`ir_rc_case_dups/2`): C++'s first alone was said, and the words of the cases before it were lost. A switch of which a
+  label was refused or stands twice says no enumeration's word, `enumeration value 'q' not handled in switch`
+  (`ir_switch_bad/1`; clang's CaseListIsErroneous). `caseenum1.cpp`.
   Until 1.6.76 LLVM's parser met it, `duplicate case value in switch`. `dupcase_*.cpp`, the driver gate's check of
   1.6.76. (1.6.76)
-- ... EVERY DUPLICATE OF C++'S SWITCH HAS ITS WORD (1.6.214; `cpp_rc_redo/4`, `ir_case_dup_list/2`, `cpp_rc_undup/3`), by the values' order and after the words of the
-  body's cases, as C's had: the first alone was said, and the words of the cases before it were lost with the walk that it ended. The labels are off the
-  body then, whose lowering would say them again. And a switch of which a label was refused or stands twice says no enumeration's word, `enumeration value 'q'
-  not handled in switch` (`ir_switch_bad/1`; clang's CaseListIsErroneous). `caseenum1.cpp`.
 - C++'S CASE VALUE THAT THE CONDITION'S PROMOTED TYPE DOES NOT HOLD IS A NARROWING (1.6.214; [stmt.switch]/2, [expr.const]/10; `cpp_case_narrow/2`,
   `cpp_case_misfit/3`): `case 1L << 40:` of an int, `case -1:` of an unsigned int and `case 18446744073709551615ul:` of a long are `case value evaluates to
   1099511627776, which cannot be narrowed to type 'int' [-Wc++11-narrowing]`, each bound of GNU's range too, a template's instance's with its note; each built.
@@ -25296,6 +25304,11 @@ in the first topic (The ccllib gate).
   `cannot initialize return object of type 'double' with an lvalue of type 'int *'`; each built, the check's `plain
   pointer not consumed` after it. `test/cpp/ptrfp_*.cpp`. Lowering 230, 232, 233. (1.6.24, 1.6.28, 1.6.29, 1.6.64,
   1.6.66, 1.6.67)
+- THE TYPE THAT CLANG GIVES A VALUE THAT IT MAKES (1.6.214; clang's getSizeType, getPointerDiffType and UsualArithmeticConversions; `ir_sugar/2`), in the words of a conversion, an assignment, a
+  comparison and an operator, C's and C++'s: a size's is `'__size_t' (aka 'unsigned long')`, two pointers' difference's `'__ptrdiff_t' (aka 'long')`, a library builtin's of size_t the same in C, and an
+  arithmetic operator's, a shift's, a unary operator's and a conditional's the type of the operand that has the result's, by its typedef's name, `x * 2` over `typedef long L; L x;` an `'L' (aka 'long')`; of two such
+  names that differ the canonical one. Each named the canonical type. `madetype1.c` to `madetype8.c`. AND C++'s `int *p = a - b;` over two pointers was BUILT (`cpp_ptr_sum_guess/1`): the read's guess of a sum of
+  pointers, which a library header needs, is asked no more where the program's own words give both operands' types.
 - A FUNCTION OF A PARAMETER WHOSE TYPE IS NAMED BY A PATH OR BY A TEMPLATE'S ARGUMENTS, GIVEN TO A TEMPLATE (1.6.214;
   [temp.deduct.call]; a clause of `cpp_fn_type_same/2`): `ap(g, "abc")` over `template <class F, class A> int ap(F f,
   A a)` and `int g(const std::string &)`, `const m::P &` or `G<char>` was `no matching function for call to 'ap'`, in
@@ -26577,7 +26590,7 @@ in the first topic (The ccllib gate).
   object's `address of 'w'`, a weak function's or object's none, which may be null, as clang's
   DiagnoseAlwaysNonNullPointer has it (`ir_never_null_weak/2`); since 1.6.214 a member's array and a member's address too, by the
   expression's text, `comparison of array 's->a' equal to a null pointer`, `address of 's->p'`, `this->a` in a member function
-  (`ir_place_text/2`; `nevernull1.c`, `nevernull2.cpp`), and `&f` of a function none; C++'s function that the unit declares alone by its
+  (`dr_as_text/3`; `nevernull1.c`, `nevernull2.cpp`), and `&f` of a function none; C++'s function that the unit declares alone by its
   name, `address of function 'g'`, where the word had its symbol `_Z1gv` (`ir_sym_length/2`; `nevernull5.cpp`); C++'s `(void *)0` is no null pointer constant beside one; a constant out of the other operand's type's range, in
   the comparison's type, `result of comparison of constant 256 with expression of type 'unsigned char' is always false
   [-Wtautological-constant-out-of-range-compare]`, held to the body's end -- none where a signed operand meets an
@@ -26593,6 +26606,9 @@ in the first topic (The ccllib gate).
   [-Wdeprecated-array-compare]`, a string literal and a reference to an array among them; and in C too, where each side is an array object's name -- in C++ a
   member of `this` as well, a reference none --, `array comparison always evaluates to false [-Wtautological-compare]`, `!=` true, an order `to a constant`. A
   template's instance says neither. `arrcmp1.c`, `arrcmp2.cpp`.
+- ... A COMPARED VALUE'S TYPE HAS NO QUALIFIER OF ITS OBJECT'S (1.6.214; C17 6.3.2.1/2; `ir_cmp_text/3`, `cpp_cmp_unqual/3`): `*s == "a"` over a `const char *s` is a comparison of `'char'` and a pointer, where the words
+  had `'const char'`. `cmpqual1.c`, `cmpqual2.cpp`. AND `->` OVER A RECORD whose member is not there says both of clang's words, `member reference type 'struct point' is not a pointer; did you mean to use '.'?`
+  and `no member named 'z' in 'struct point'` (`ir_arrow_operand/3`). `arrowrec1.c`.
 - **THE MACROS THAT WRITE A WORD'S PLACE ARE NOTED** (1.6.214; clang's DiagnosticRenderer::emitMacroExpansions; `dr_text_mnotes/4`, called where an error and a warning are written):
   `#define RET(x) return x` and `RET(q);` say the conversion's error with `note: expanded from macro 'RET'`, where most errors stood alone. The word's text gives its kind
   (`dr_text_kind/2`) and the kind the token that it stands at (`dr_em_at/5`): the variable of an initializer, the `=` of an assignment (C++'s at the value), a returned value's first
@@ -27650,6 +27666,12 @@ in the first topic (The ccllib gate).
   a label's attributes before a statement. Two comparisons whose constants differ in width are no pair to the CFG
   (`ir_cfg_width/4`). `test/c/group196/B/constinit1.c`, `packedaddr1.c`, `varargs1.c`, `memsize1.c`, `memset1.c`, `nonnull1.c`, `fmtempty1.c`,
   `litindex1.c`, `shlassign1.c`, `rangecmp1.c`, `emptyrange1.c`, `foldstatic1.c`, `labelattr1.c`. (1.6.196)
+- FEWER BYTES THAN THE POINTER'S OBJECT HAS (1.6.214; clang 23's CheckSufficientAllocSize; `ir_alloc_short/2`): `node *n = malloc(sizeof(node *));` is `allocation of insufficient size '8' for type 'node'
+  (aka 'struct node') with size '16' [-Walloc-size]` at the call's line, a common fault that built with no word: malloc, calloc, realloc, aligned_alloc, memalign and a function of GCC's `alloc_size`
+  (`ccl_layout_scan/1`), whose size is a constant, at C's conversion of the `void *` and at a C-style cast, C++'s too; none of zero bytes, of an incomplete type, of a named cast's and in a template's instance.
+  `allocsize1.c` to `allocsize4.cpp`.
+- ... `va_start`'S SECOND OPERAND (1.6.214; `ir_va_start_last/1`): C++'s and, where one is written, C23's is asked as C17's is, `second argument to 'va_start' is not the last non-variadic parameter`; <stdarg.h>
+  dropped it. A name that nothing declares there is `use of undeclared identifier 'x'`, which had that warning. `vastart1.c` to `vastart5.c`.
 - A SPECIFIER WHERE NONE OF ITS KIND MAY STAND IS CLANG'S ERROR IN C (1.6.196; C17 6.7.1/2 and /7, 6.7.2.1, 6.7.3/2, 6.7.4/2, 6.7.6.3/2): the
   storage words and `inline` and `_Noreturn` by the reader (`ccl_sto_check/4`, `ccl_sto_fault/7`) -- a second storage word is `cannot combine
   with previous 'typedef' declaration specifier`, at the later of the two; `inline` on what is no function, a tag's declaration alone among
@@ -29792,10 +29814,12 @@ in the first topic (The ccllib gate).
   allow indirection on operand of type 'void *' [-Wvoid-ptr-dereference]`, and an assignment to it `incomplete type
   'void' is not assignable`; a conditional of two pointers has C's composite type. (`J/voidind1.c`, `J/voidind2.c`;
   1.6.214)
-- AN ASM STATEMENT'S OPERANDS ARE CHECKED AS CLANG'S SEMA CHECKS THEM (`ir_asm_check/4`): an output's and an input's
+- AN ASM STATEMENT'S OPERANDS ARE CHECKED AS CLANG'S SEMA CHECKS THEM (`ir_asm_check/6`): an output's and an input's
   constraint for the target, an output that is no lvalue, an immediate out of its letter's range, a tied operand's type,
-  a template's `%` and its names; each went to LLVM, which stopped the build or took it. (`J/asmops1.c` to
-  `J/asmops3.c`; 1.6.214)
+  a template's `%` and its names, a register that an operand and the clobbers name (`ir_asm_chk_clobbers/3`) and a name
+  given twice, with the note of the first (`ir_asm_chk_names/2`); each went to LLVM, which stopped the build or took it.
+  A flag output, `=@ccl`, is LLVM's `{@ccl}`, which was refused (`ir_asm_letters/2`). (`J/asmops1.c` to `J/asmops3.c`,
+  `B/asmfault1.c`, `B/asmkept1.c`; 1.6.214)
 - A BLOCK'S PROTOTYPE OVER A STRUCT THAT NOTHING DECLARES has clang's -Wvisibility word, each block a scope of its tags
   (`ir_vis_block/3`). (`J/protos1.c`, `J/protos2.cpp`; 1.6.214)
 - TWO ADDRESSES ARE COMPARED IN A STATIC OBJECT'S INITIALIZER (C17 6.6/9; `ir_gaddr_fold/4`): an address beside a null
