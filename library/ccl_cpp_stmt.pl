@@ -1754,7 +1754,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
         ;   Args = [E], cpp_class_of_type_of(E, C), \+ cpp_dtor(C, _) -> Pieces = [declaration(L, Sto, B, [var(N, T, E)])|P1]   % the implicit copy, bitwise
         ;   cpp_no_init_ctor(L, I, T, C, Args, NA) )
     ;   cpp_trace(plain_init(N, T, I)), ( compound(I), atom(N), ck_sub_term(id(N1), I), N1 == N -> ccl_declare(N, T) ; true ),   % in scope in its own initializer (1.6.214; [basic.scope.pdecl]/1): `N b = { &b, sizeof b };' narrowed a size that no type gave
-        cpp_plain_init(I, T, I0), cpp_expr(Ctx, I0, I0wa), ( cpp_sliced(T, I0wa, I0w) -> true ; I0w = I0wa ), cpp_enum_written_call(T0, ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]), \+ cpp_copy_listed(N, L) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_enum_raw_call(I0, cpp_init_int_ptr(N, T, I0w)) )), cpp_braced_narrow(I, T, I0w), cpp_plain_copy_check(T, I0w), cpp_enum_written_call(T0, cpp_raw_items_call(I0, cpp_init_convs(T, I0w, I00))), cpp_init_conv_to(I, N, L, I00, T, I10), cpp_static_value_check(Sto, I, N, L, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
+        cpp_list_sans_empty(keep, T, I, Il), cpp_plain_init(Il, T, I0), cpp_expr(Ctx, I0, I0wa), ( cpp_sliced(T, I0wa, I0w) -> true ; I0w = I0wa ), cpp_enum_written_call(T0, ( cpp_direct_null_bool(I, T) -> true ; cpp_value_init_braces(I) -> true ; I = init([item([], _)]), \+ cpp_copy_listed(N, L) -> cpp_enum_list_call(cpp_init_int_ptr(N, T, I0w)) ; cpp_enum_raw_call(I0, cpp_init_int_ptr(N, T, I0w)) )), cpp_braced_narrow(I, T, I0w), cpp_plain_copy_check(T, I0w), cpp_enum_written_call(T0, cpp_raw_items_call(I0, cpp_init_convs(T, I0w, I00))), cpp_init_conv_to(I, N, L, I00, T, I10), cpp_static_value_check(Sto, I, N, L, T, I10), ccl_declare(N, T), cpp_note_const(B, N, T, I10, I1),   % a scalar from a class value: its conversion operator
         cpp_ref_init_check(T, I0), cpp_ref_call_value_check(T, I0w),
         ( cpp_binds_const_lvalue(T, I1) -> cpp_refuse(L, binds_const(N)) ; true ),
         (   cpp_class_of_type(T, C0), cpp_ret_constructs(C0), ( cpp_lvalue(I1) -> CpX = I1, CpK = ref ; I1 = move(CpX), cpp_lvalue(CpX) -> CpK = rref ; cpp_xvalue_arg(I1, CpX) -> CpK = rref )   % two owners of one buffer, but by the class's own copy or
@@ -2508,6 +2508,29 @@ cpp_agg_skip_bases(_, Es, Es).
 cpp_agg_skip([], Es, Es).
 cpp_agg_skip([_|_], [], []) :- !.
 cpp_agg_skip([B|Bs], [E|Es], Out) :- ( cpp_empty_class(B) -> Out = Out1 ; Out = [E|Out1] ), cpp_agg_skip(Bs, Es, Out1).
+%% ... AT EVERY LEVEL OF A LIST, A GLOBAL'S TOO (1.6.214): `Im g{{}, {1}};' and `M m{{{}, {1}}, 3};' over `struct Im : L0, L1 { };' and an empty L0 were `excess elements in
+%% struct initializer'. An aggregate's member whose braces are elided takes the literals of its elements; any other item with no braces there ends the walk
+cpp_list_sans_empty(Top, T, init(Is0), init(Is)) :- nb_getval('$cpp_in_lib', no), is_list(Is0), Is0 \== [], catch(cpp_lse(Top, T, Is0, Is), _, fail), Is \== Is0, !.
+cpp_list_sans_empty(_, _, I, I).
+%% ... Top is keep where the list's own empty bases are dropped elsewhere (cpp_plain_init/3)
+cpp_lse(Top, T, Is0, Is) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), cpp_direct_bases(C, Bs), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_lse_bases(Bs, Top, Is0, Js, Rest), cpp_lse_members(Data, Rest, Ks), append(Js, Ks, Is).
+cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, arr(_, ET)), !, findall(I, ( member(I0, Is0), cpp_lse_item(ET, I0, I) ), Is).
+cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, base(_, [struct(_, Ms)])), is_list(Ms), findall(M, ( member(M, Ms), M = member(_, _, _) ), Ds), cpp_lse_members(Ds, Is0, Is).
+cpp_lse_item(T, item(D, init(Sub)), item(D, I)) :- !, cpp_list_sans_empty(drop, T, init(Sub), I).
+cpp_lse_item(_, I, I).
+cpp_lse_bases([], _, Is, [], Is).
+cpp_lse_bases([_|_], _, [], [], []) :- !.
+cpp_lse_bases([B|Bs], Top, [I0|Is0], Js, Rest) :- I0 = item(D, _), ( D == [] ; D == none ), !, ( Top == drop, cpp_empty_class(B), \+ cpp_has_ctors(B) -> Js = Js1 ; cpp_lse_item(base([], [typedef(B)]), I0, I1), Js = [I1|Js1] ), cpp_lse_bases(Bs, Top, Is0, Js1, Rest).
+cpp_lse_members([member(T, _, _)|Ms], Is0, Is) :- cpp_lse_take(T, Is0, Js, Rest), !, cpp_lse_members(Ms, Rest, Ks), append(Js, Ks, Is).
+cpp_lse_members(_, Is, Is).
+%% ... a member's own item, or the literals of its elements where its braces are elided
+cpp_lse_take(_, [], [], []) :- !.
+cpp_lse_take(T, [I0|Is], [I], Is) :- I0 = item(D, V), ( D == [] ; D == none ), ( V = init(_) -> true ; \+ cpp_agg_member_type(T) ), !, cpp_lse_item(T, I0, I).
+cpp_lse_take(T, Is0, Js, Rest) :- Is0 = [item(_, int(_))|_], ccl_resolve_type(T, R),
+    ( R = arr(B, ET) -> ccl_const_eval(B, N), N > 0, N =< 256, length(Ts, N), maplist(=(ET), Ts) ; R = base(_, [struct(_, Ms)]), findall(MT, member(member(MT, _, _), Ms), Ts) ), cpp_lse_takes(Ts, Is0, Js, Rest).
+cpp_lse_takes([], Is, [], Is).
+cpp_lse_takes([T|Ts], Is0, Js, Rest) :- cpp_lse_take(T, Is0, Js1, Is1), cpp_lse_takes(Ts, Is1, Js2, Rest), append(Js1, Js2, Js).
+cpp_agg_member_type(T) :- ( catch(cpp_class_of_type(T, C), _, fail) -> cpp_aggregate_class(C) ; catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, _) ; R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ) ), !.
 cpp_direct_bases(C, Bs) :- cpp_class_l(C, cls(B, _, _, _, _)), ( B == none -> Bs0 = [] ; Bs0 = [B] ), ( '$cpp_extra'(C, Ex) -> true ; Ex = [] ), append(Bs0, Ex, Bs).
 cpp_agg_defaults(Obj, Defs) :- catch(( ccl_type_of(Obj, T), cpp_class_of_type(T, C), cpp_class_l(C, cls(_, _, _, Defs, _)) ), _, fail).
 %% AN AGGREGATE'S DEFAULT MEMBER INITIALIZERS ARE DESUGARED IN ITS CLASS, ITS `this' THE OBJECT'S ADDRESS (1.6.56;

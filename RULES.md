@@ -11890,6 +11890,25 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `arrowstar`. (1.6.214)
 - `int(I * I)` IN A TEMPLATE'S ARGUMENTS IS A VALUE WHERE I IS ONE ([temp.arg]/2; 1.6.214; `ccl_targ_value_fn/1`): `Table<int(I * I)...>` was the type of a function of a pointer. The lists' topic
   `targfn`. (1.6.214)
+- A CONSTANT EVALUATION KNOWS HOW DEEP IT IS (1.6.214; `cpp_fold_depth/1`): `cpp_fold_depth(0)` was true at every depth, its value compared before it was read, so that a call in an arm whose
+  condition has no value yet was made inside a call too: `auto conv() const -> Q<Ratio<gcd(P2::num, Per::num)>>` over `constexpr long gcd(long a, long b) { return b ? gcd(b, a % b) : a; }`
+  was a build with no end (`cpp_eval_open_calls/1`, `cpp_const_reduce/2`). The lists' topic `evalopen`. (1.6.214)
+- A FRIEND TEMPLATE'S DEDUCED RESULT IS DEDUCED IN ITS CLASS'S WORDS, ITS BODY'S ALIASES AND LOCALS BEFORE THE RETURN ([dcl.spec.auto]; 1.6.214; `cpp_lambda_ret_mode_/6`,
+  `cpp_decltype_auto_ret_/4`): `template <class P2> friend auto g(Q a, Q<P2> b) { using R = Ra<P2::num>; return Q<R>(b.v); }` was `'auto' in return type deduced as 'Q<Ra<2>>' here but deduced as
+  'Q<R>' in earlier return statement`. The lists' topic `friendauto`. (1.6.214)
+- A CLASS WITH A BASE THAT HAS BYTES IS NOT EMPTY, WHICHEVER BASE THAT IS (the ABI's 2.2; 1.6.214; `cpp_empty_class/1`): `struct Im : L0, L1 {}; struct Tu : Im { int z; };` over an empty L0 laid z
+  over L1's member, with no word: the first base alone was asked. The lists' topic `emptylater`. (1.6.214)
+- AN EMPTY BASE'S ITEM OF A BRACED LIST IS DROPPED AT EVERY LEVEL OF THE LIST, A GLOBAL'S AND A STATIC LOCAL'S TOO ([dcl.init.aggr]/4; 1.6.214; `cpp_list_sans_empty/4`, `cpp_lse/4`): `Im g{{}, {1}};`
+  and `M m{{{}, {1}}, 3};` were `excess elements in struct initializer`. A member whose braces are elided takes its elements' literals; a base that constructs keeps its item. The lists' topic
+  `aggempty`. (1.6.214)
+- AN EMPTY FIRST BASE IS INITIALIZED THROUGH A POINTER OF ITS OWN TYPE (1.6.214; `cpp_first_base_call/5`): `Leaf<0, Empty>{e}` beside `Leaf<1, int>{x}`, each with a member `v`, was `member 'v' found
+  in multiple base classes of different types`. The lists' topic `emptyinit`. (1.6.214)
+- A CONSTANT EVALUATION READS A PLAIN STRUCT'S BASE SUB-OBJECT, OF A FILE'S AND OF A BLOCK'S OBJECT TOO ([expr.const]; 1.6.214; `cpp_eval_class_named/2`, `cpp_eval_type_of/3`): `g(d)` of
+  `constexpr char g(const B &l)` over `struct D : A, B` read A's members, and `constexpr const B &r = k;` was no constant. The lists' topic `evalbase`. (1.6.214)
+- AN OVERLOAD SET'S NAME AS AN ARGUMENT FITS A PARAMETER BY THE ONE FUNCTION THAT THE PARAMETER CHOOSES ([over.over]/1, [over.ics.rank]; 1.6.214; `cpp_arg_fit/3`): `apply(sq, 1.5)` over `int apply(int
+  (*)(int), int)` and `double apply(double (*)(double), double)` called the first with 1, with no word, the set ranked by its first declared `sq`. The lists' topic `setrank`. (1.6.214)
+- A TRAILING RESULT STANDS IN A POINTER'S AND A REFERENCE'S DECLARATOR AND IN A TYPE'S NAME ([dcl.fct]/2; 1.6.214; `ccl_ptr_trailing//3`): `auto (*p)(int) -> int = f;`, `using F = auto(int) -> int;`
+  and `R<auto(char) -> long>` were `expected unqualified-id`. The lists' topic `ptrtrail`. (1.6.214)
 - TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
   `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`

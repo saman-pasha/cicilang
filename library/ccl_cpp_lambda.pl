@@ -571,6 +571,7 @@ cpp_lambda_auto_ret(Ctx, Ret0, Ps, Body, Ret) :- Ret0 =.. [K, Q, base(QA, [auto]
 %% `void'; an untyped one: `none', which the caller refuses by its own name. The reader does not keep parentheses, so
 %% `return (x);' is taken as `return x;'.
 cpp_decltype_auto_ret(Ctx, Ps, Body0, Ret) :- cpp_in_frame(cpp_decltype_auto_ret_(Ctx, Ps, Body0, Ret)).
+cpp_decltype_auto_ret_(_, Ps, block(['$in_class'(C, Body)]), Ret) :- !, cpp_in_class(C, cpp_decltype_auto_ret_(C, Ps, Body, Ret)).   % a friend template's (cpp_lambda_ret_mode_/6)
 cpp_decltype_auto_ret_(Ctx, Ps, Body0, Ret) :- ccl_declare_params(Ps), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(Ctx, Body, E00)
     ->  ( E00 = paren(E) -> Paren = yes ; E = E00, Paren = no ),
@@ -592,6 +593,8 @@ cpp_lambda_ret(Ctx, Ps, Body0, Ret) :- cpp_lambda_ret_mode(Ctx, Ps, Body0, decay
 cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret) :- cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, _).
 cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, Lv) :- nb_setval('$cpp_ret_fault', none), cpp_in_frame(cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret, Lv)),
     ( Ret == none -> ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_ret_fault', E), E = error(_, _) -> throw(E) ; cpp_refuse(0, lambda_result_type) ) ; true ).   % ... its return's own fault, at its line (1.6.214): `template <class T> auto f(T k) { return k.x; }' of an int was `not lowered yet: instance_refused('f.int',lambda_result_type)'
+%% ... a friend template's body in its class's words (1.6.214): `template <class P2> friend auto g(Q a, Q<P2> b) { using R = Ra<P2::num>; return Q<R>(b.v); }' was deduced over the alias itself
+cpp_lambda_ret_mode_(_, Ps, block(['$in_class'(C, Body)]), Mode, Ret, Lv) :- !, cpp_in_class(C, cpp_lambda_ret_mode_(C, Ps, Body, Mode, Ret, Lv)).
 cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret, Lv) :- ccl_declare_params(Ps), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(Ctx, Body, E)
     ->  ( catch(cpp_at_return(Body, E, cpp_unevaluated(cpp_expr(Ctx, E, E1))), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; nb_setval('$cpp_ret_fault', error(not_lowered(W), Wh)), cpp_trace(lambda_ret_refused(W)), fail )) -> true ; E1 = E ),   % traced: the refusal behind a `lambda_result_type' is otherwise silent. UNEVALUATED (0.206): a temporary the return's expression makes is no temporary of the statement the deduction runs in -- `c_api_make(std::out_ptr(up))' destroyed, at its end, an `out_ptr_t' slot that only the deduction of out_ptr's `auto' result had registered, never constructed: a segmentation fault
