@@ -291,6 +291,7 @@ cpp_void_ctor_check(C, Args, At) :- ( member(A, Args), cpp_void_value(A) -> ( At
 %% constructor template is asked not
 cpp_plain_ctor_check(C, Args) :- cpp_plain_ctor_check(C, Args, prog).
 cpp_plain_ctor_check(C, Args, At) :- ( nb_current('$cpp_copy_init', C) -> true ; cpp_plain_ctors_misfit(C, Args) -> cpp_ctor_notes(call, C, Args, Ns), cpp_noted(no_matching_ctor(C), Ns, W), ( At == prog -> cpp_refuse_prog(W) ; cpp_refuse(At, W) ) ; true ).   % a member's at its constructor's line, as a void value's
+cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), catch(cpp_del_ctor_takes(C, Args), _, fail), !, fail.   % ... a deleted one that takes them has its own words (1.6.214)
 cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.
 %% ... AND EACH MISFIT OF A FUNCTION'S ARGUMENT (1.6.214; cpp_int_ptr_misfit/2), a reference that its argument does not bind among them: `K k(cs);' of `K(S &)'
 %% over a `const S cs' and `K g(3);' of `K(int &)' built, the reference bound to the const object or to a temporary. The class's own object, a derived one
@@ -610,6 +611,7 @@ cpp_implicit_temp(T, C, A, E) :- nb_getval('$cpp_in_lib', no), !, cpp_as_copy_in
 cpp_implicit_temp(T, C, A, E) :- cpp_temporary(T, C, [A], E).
 %% ... and where none is left, a copy-initialization's words are of the conversion, `no viable conversion from 'int' to 'A'', a
 %% direct one's `no matching constructor for initialization of 'A'' (1.6.196)
+cpp_no_init_ctor(L, _, _, C, As, _) :- cpp_at_line(L, cpp_deleted_ctor_check(C, As)), fail.   % (1.6.214)
 cpp_no_init_ctor(L, I, T, C, [A], _) :- I \= ctor(_), I \= init(_), I \== none, nb_getval('$cpp_in_lib', no), ( I = str(_), catch(ccl_literal_bytes(I, NB), _, fail) -> atomic_list_concat(['const char[', NB, ']'], AS) ; cpp_arg_words(A, AS) ), !, ir_type_aka(T, TS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse(L, W).
 cpp_no_init_ctor(L, _, _, C, As, NA) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_constructor(C, NA), Ns, W), cpp_refuse(L, W).
 %% an argument's type in clang++'s words: a string literal's is its array, `const char[2]', and a null pointer's `std::nullptr_t'
@@ -1307,6 +1309,7 @@ cpp_cand_arg(_, _, PT, init(Items), list(BS), 9) :- catch(cpp_param_ref(PT, RT),
     ( cpp_ctor_none(call, C, Vs) -> true ; cpp_explicit_ctor_of(none, C, Items, _, _) ), !, ir_type_aka(B, BS).   % ... for a class that no constructor of makes of the items, or an explicit one (1.6.214)
 cpp_cand_arg(_, _, PT, A, set(F, BS), 9) :- compound(A), nb_getval('$cpp_in_lib', no), ( cpp_fn_set_src(A) -> true ; cpp_overload_marker(A) ), !, \+ cpp_set_takes(A, PT), ( A = addr(A1) -> true ; A1 = A ), ( A1 = id(F) -> true ; A1 = scoped(_, F) -> true ; arg(2, A1, F) ), ccl_unref(PT, PT1), ( cpp_class_of_type(PT1, _) -> ir_type_aka(PT1, BS) ; ir_type_aka(PT, BS) ).
 cpp_cand_arg(M, K, PT, init([item([], X)]), W, F) :- cpp_braced_lvalue(PT, X), !, cpp_cand_arg(M, K, PT, X, W, F).
+cpp_cand_arg(M, K, PT, A, W, F) :- cpp_braced_scalar_arg(param(PT, none), A, X), !, cpp_cand_arg(M, K, PT, X, W, F).   % a scalar's one value in braces, as the value (1.6.214)
 cpp_cand_arg(_, _, _, A, _, _) :- A = init(_), !, fail.   % a braced list is not judged here
 %% AN OBJECT THAT ITS SCOPE DROPS, NAMED FOR A REFERENCE, IS THE OBJECT (1.6.214): the read writes the moves of such objects before a
 %% call's function is chosen, `ins(move(v))' for `ins(v)', and `int ins(vector<int> &v)' was `no matching function for call to 'ins''
@@ -1406,7 +1409,8 @@ cpp_ctor_tmpl_explicits(C, As, Ts) :- findall(TPs-M, ( '$cpp_mt'(C, ctor, TPs, M
 %% `Plain(Mid)' and `Mid(Tag)', two conversions, took the constructor of the count, and the value was built wrong with no word. A class
 %% with a constructor template is asked not
 cpp_ctor_none(Mode, C, As) :- nb_getval('$cpp_in_lib', no), atom(C), \+ ( As == [], '$cpp_default_ctor'(C) ), \+ cpp_lib_class(C), \+ cpp_aggregate_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), \+ ( As = [A0], ( A0 = move(A1) -> true ; A1 = A0 ), cpp_class_of_type_of(A1, D), ( D == C ; cpp_derives(D, C) ) ), catch(cpp_ctor_cands(C, Cands), _, fail), Cands \== [],   % the class's own value is its copy's, whose rules are others
-    \+ ( member(Cd, Cands), \+ catch(cpp_cand_verdict(Cd, 1, Mode, C, As, _, _), _, fail) ).
+    \+ ( member(Cd, Cands), \+ catch(cpp_cand_verdict(Cd, 1, Mode, C, As, _, _), _, fail) ), \+ catch(cpp_del_ctor_takes(C, As), _, fail).   % ... nor one declared deleted, whose choice is its own refusal (1.6.214)
+cpp_del_ctor_takes(C, As) :- length(As, N), '$cpp_mem_del'(C, '$ctor', _, Ps, _), cpp_arity_fits(Ps, N), cpp_args_fit(Ps, As), !.
 %% WHAT CLANG++ SAYS UNDER A DELETED FUNCTION'S ERROR (1.6.214; DiagnoseUseOfDecl, OverloadCandidateSet::NoteCandidates): of a constructor, a destructor and
 %% a name of one declaration `'N' has been explicitly marked deleted here', and of a function that a call chose among its overloads `candidate function has
 %% been explicitly deleted' and a note of each other, the viable ones first. No deleted function's error had a note. They are kept by the error's kind,
@@ -1657,5 +1661,6 @@ cpp_ambig_assign(_, _, G) :- call(G).
 cpp_refuse_nofn(F, _) :- atom(F), catch('$cpp_tmpl'(F, _, _), _, fail), \+ catch('$cpp_lib'(F), _, fail), !, cpp_refuse_prog(no_matching_call(F)).   % a set with a template: its notes are the recovery's, which knows both kinds (1.6.214, cpp_rc_cands/3)
 cpp_refuse_nofn(F, As) :- findall(cand(fn(F, L), 'candidate function', Ps, V, fn), cpp_fn_cand(F, L, Ps, V), Cs), cpp_refuse_del_conv(Cs, As), cpp_fn_notes(F, As, Ns), cpp_noted(no_matching_call(F), Ns, W), cpp_refuse_prog(W).
 cpp_refuse_nomember(C, M, As, Obj) :- cpp_member_notes(C, M, As, Ns), ( Obj == no -> W0 = no_matching_call(M) ; W0 = no_matching_member(M) ), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).   % a static one's set named with its class, no object at hand (1.6.214)
+cpp_refuse_noctor(C, As, _) :- cpp_deleted_ctor_check(C, As), fail.   % ... a deleted one that the arguments choose has its own words (1.6.214)
 cpp_refuse_noctor(C, As, _) :- As = [A], nb_current('$cpp_noctor_how', copy(C, T, A1)), A1 == A, nb_getval('$cpp_in_lib', no), cpp_arg_words(A, AS), !, ir_type_aka(T, TS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse_stmt(W).   % a global's `= E' (1.6.196): it had a direct initialization's words, `no matching constructor for initialization of 'A''
 cpp_refuse_noctor(C, As, N) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_constructor(C, N), Ns, W), cpp_refuse_stmt(W).
