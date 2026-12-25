@@ -1072,7 +1072,6 @@ cpp_lvalue(call(global_fn(F), _)) :- atom(F), ccl_gdeclared(F, fn(R, _, _)), R =
 cpp_lvalue(rtti(_)).   % `typeid(X)' is an lvalue ([expr.typeid]/1; 1.6.196): `const std::type_info &r = typeid(d);' made a temporary of it, `not lowered yet: expr(rtti_dyn(id(d)))'
 cpp_lvalue(rtti_dyn(_)).
 cpp_lvalue(member(_, _)).
-cpp_lvalue(ccast(_, rref(_, T), _)) :- cpp_collapses_lref(T).   % ... and one to `T &&' of a T that is an lvalue reference ([dcl.ref]/6): `static_cast<T &&>(t).v' for a `T &&t' of an lvalue was a temporary's
 cpp_lvalue(ccast(_, ref(_, _), _)).                                       % a cast to an lvalue reference is an lvalue (`const_cast<T &>(x)'); to `T &&' an xvalue, which forwards as a temporary does
 cpp_lvalue(cast(ref(_, _), _)).   % ... AND SO IS A C-STYLE CAST TO ONE ([expr.cast]/1; 1.6.6): libc++'s `operator>>(basic_istream<char, _Traits> &, unsigned char &)' is `__is >> (char &)__c', and its operand, taken for an rvalue, misfit the free operator's `char &' (cpp_operands_misfit/2) -- `cin >> uc' read nothing
 cpp_lvalue(arrow(_, _)).
@@ -1088,7 +1087,7 @@ cpp_lvalue(predec(_)).
 cpp_collapses_lref(T) :- ( T = ref(_, _) -> true ; T = base(_, [typedef(_)]), nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T, ref(_, _)), _, fail) ), !.
 cpp_xvalue_object(move(_)).
 cpp_xvalue_object(call(scoped(_, move), _)).
-cpp_xvalue_object(ccast(_, rref(_, T), _)) :- \+ cpp_collapses_lref(T).
+cpp_xvalue_object(ccast(_, rref(_, T), _)) :- \+ cpp_collapses_lref(T).   % one to `T &&' of a T that is an lvalue reference is an lvalue ([dcl.ref]/6): `static_cast<T &&>(t).v' for a `T &&t' of an lvalue was a temporary's
 cpp_xvalue_object(X) :- cpp_xvalue_call(X).
 cpp_xvalue_object(index(X, _)) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(X, XT), ccl_resolve_type(XT, arr(_, _)) ), _, fail), cpp_xvalue_object(X).   % an element of an xvalue's array ([expr.sub]/2)
 cpp_xvalue_object(comma(_, X)) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_object(X).   % ([expr.comma]/1; 1.6.214): `T b = (g(), m());' of a `T &&m()' took the object's bytes, no constructor run, and both destroyed
