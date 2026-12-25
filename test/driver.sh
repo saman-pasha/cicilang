@@ -1942,7 +1942,8 @@ struct S : B { int k() { auto l = [] { return B::m(); }; return l(); } };
 int main() { S s; return s.k() - 1; }' 'struct S { int a = 1; static int k() { auto l = [] { return a; }; return l(); } };
 int main() { return S::k() - 1; }' 'struct S { int m() { return 1; } static int k() { auto l = [] { return m(); }; return l(); } };
 int main() { return S::k() - 1; }' 'struct S { int a = 1; static int k() { auto l = [] { return this->a; }; return l(); } };
-int main() { return S::k() - 1; }'; do n=$((n + 1)); printf "$src\n" > nocap$n.cpp; "$ROOT/bin/cicilang++" -std=c++20 -c nocap$n.cpp -o nocap$n.o 2>&1 | head -1; done)" "nocap9.cpp:1: error: 'this' cannot be implicitly captured in this context
+int main() { return S::k() - 1; }'; do n=$((n + 1)); printf "$src\n" > nocap$n.cpp; "$ROOT/bin/cicilang++" -std=c++20 -c nocap$n.cpp -o nocap$n.o 2>&1 | head -1; done)" "nocap3.cpp:1: warning: implicit capture of 'this' with a capture default of '=' is deprecated [-Wdeprecated-this-capture]
+nocap9.cpp:1: error: 'this' cannot be implicitly captured in this context
 nocap10.cpp:1: error: 'this' cannot be implicitly captured in this context
 nocap11.cpp:1: error: 'this' cannot be implicitly captured in this context
 nocap12.cpp:1: error: 'this' cannot be implicitly captured in this context
