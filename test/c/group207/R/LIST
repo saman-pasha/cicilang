@@ -46,3 +46,4 @@ convcopy|w|convnone.cpp|
 convcopy|r|convglobals.cpp|
 enumlater|w|enumlater3.cpp|
 subplain|w|subplain2.cpp|
+convs|r|explicittmpl.cpp|
