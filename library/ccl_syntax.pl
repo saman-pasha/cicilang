@@ -3034,6 +3034,21 @@ ccl_uses_check(File) :- ccl_macro_late_check, nb_setval('$ccl_use_soft_file', Fi
     ( nb_current('$ccl_seen_all', SA) -> true ; SA = [] ),   % ... and a call that a later overload would take (1.6.72, ccl_call_seen/2)
     findall(N-L-PsL-All, ( member(seen(N, L, PsL), SA), findall(Ps, ( ccl_tab_member('$ccl_gscope', N, T), nonvar(T), T = fn(_, Ps, _) ), All), \+ forall(member(Ps1, All), ( member(P0, PsL), P0 =@= Ps1 )) ), CS0), sort(CS0, CS), nb_setval('$ccl_call_sees', CS),   % ... a template's dependent call that only a later declaration names, for its instance (1.6.71, cpp_dep_unfound/2)
     (   ccl_uses_first_later(Us, use(K, N, L)) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ccl_use_told(K, Us, Pv), ( ccl_rc_on -> ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Us, use(K, N, L), File) ; throw(error(refusal(M, here(File, L)), _)) ) ; true ).
+%% A NAMESPACE THAT HOLDS A NAME OF ITS OWN, AFTER ITS using-DIRECTIVE (1.6.226; [basic.lookup.unqual], [namespace.udir]/6): `namespace n { struct n { int a; }; } using namespace n; ... n::n x;'
+%% finds both for the `n' before the `::', clang++'s `reference to 'n' is ambiguous' with a note each, and was built with the namespace. By the file's own tokens, each such use's line
+ccl_ns_twin_check(File) :- ccl_lang(cpp), ccl_rc_on, nb_current('$ccl_src_file', File), catch(dr_en_toks(File, Ts), _, fail), append(_, [tok(_, using, _), tok(_, namespace, _), tok(id, N, _), tok(p, ';', _)|Us], Ts), ccl_ns_twin(Ts, N, L1, L2), !,
+    findall(L, ( append(Pre, [tok(id, N, L), tok(p, '::', _)|_], Us), \+ ( last(Pre, tok(_, X, _)), memberchk(X, ['::', namespace, '.', '->']) ) ), Ls0), sort(Ls0, Ls), atomic_list_concat([N, '::', N], NN),
+    forall(member(L, Ls), ccl_refuse_noted_on(File, L, ['reference to \'', N, '\' is ambiguous'], [n(File, L1, ['candidate found by name lookup is \'', N, '\'']), n(File, L2, ['candidate found by name lookup is \'', NN, '\''])])).
+ccl_ns_twin_check(_).
+%% ... the namespace at the file's scope and the name in it at its own scope
+ccl_ns_twin(Ts, N, L1, L2) :- append(Pre, [tok(_, namespace, _), tok(id, N, L1), tok(p, '{', _)|Rs], Ts), ccl_ns_depth(Pre, 0), ccl_ns_member(Rs, 0, N, L2), !.
+ccl_ns_depth([], 0).
+ccl_ns_depth([tok(p, P, _)|Ts], D) :- memberchk(P-E, ['{'-1, '}'-(-1)]), !, D1 is D + E, D1 >= 0, ccl_ns_depth(Ts, D1).
+ccl_ns_depth([_|Ts], D) :- ccl_ns_depth(Ts, D).
+ccl_ns_member([tok(p, '}', _)|Ts], D, N, L) :- !, D > 0, D1 is D - 1, ccl_ns_member(Ts, D1, N, L).
+ccl_ns_member([tok(p, '{', _)|Ts], D, N, L) :- !, D1 is D + 1, ccl_ns_member(Ts, D1, N, L).
+ccl_ns_member([tok(_, K, _), tok(id, N, L)|_], 0, N, L) :- memberchk(K, [struct, class, union, enum, namespace]), !.
+ccl_ns_member([_|Ts], D, N, L) :- ccl_ns_member(Ts, D, N, L).
 %% ... AND CLANG'S CORRECTION TO printf (1.6.199; its CorrectTypo, by the edit distance over the names in scope): `println("x")' and
 %% `print("x")' before the program's own println, where <stdio.h> declares printf, say `; did you mean 'printf'?' in C++, where the
 %% function's one named parameter fits the call's count, and in C a note of any count, and the note of printf's declaration. `rint' of
