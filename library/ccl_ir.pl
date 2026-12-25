@@ -9920,11 +9920,11 @@ ir_init_items([item([], V)|Is], Addr, T, I) :- V \= init(_),
 ir_init_items([item(Ds, V)|Is], Addr, T, I) :- V \= init(_),   % ... and a STRUCT OR UNION member given a scalar or a string (0.194): the items its members need (ccl_elide_record/4),
     ccl_resolve_type(T, T1), T1 = base(_, _), ccl_members_of(T1, Ms), ir_elide_at(Ds, T1, I, I0), I1 is I0 + 1,   % its own designator too (6.7.9/17)
     ccl_nth(I1, Ms, member(MT, _, _)), ccl_record_elided(MT, V), !, b_setval('$ir_excess_rest', r([item(Ds, V)|Is])),
-    ccl_elide_record(MT, [item([], V)|Is], Sub, Rest),
+    ccl_elide_record(MT, [item([], V)|Is], Sub, Rest), ir_elided_none(Rest, V, Is),
     ir_elided_walk(Is, ir_init_slot(Addr, T1, I0, [], init(Sub))), ir_init_items(Rest, Addr, T, I1).
 ir_init_items([item(Ds, V)|Is], Addr, T, I) :- V \= init(_),   % ... and an ARRAY's element that is a record or an array (0.194): `int a[2][2] = {1, 2, 3, 4};' (ccl_elem_elided/2)
     ccl_resolve_type(T, T1), T1 = arr(_, El), ir_elide_at(Ds, T1, I, I0), ccl_elem_elided(El, V), !, b_setval('$ir_excess_rest', r([item(Ds, V)|Is])),
-    ccl_elide_one(El, V, Is, W, Rest), ir_elided_walk(Is, ir_init_slot(Addr, T1, I0, [], W)), I1 is I0 + 1, ir_init_items(Rest, Addr, T, I1).
+    ccl_elide_one(El, V, Is, W, Rest), ir_elided_none(Rest, V, Is), ir_elided_walk(Is, ir_init_slot(Addr, T1, I0, [], W)), I1 is I0 + 1, ir_init_items(Rest, Addr, T, I1).
 ir_init_items([item(Ds, V)|Is], Addr, T, I) :-
     ccl_resolve_type(T, T1),
     (   Ds = [at(X)|Rest] -> ir_at_index(T1, X, I0), Ds1 = Rest   % any constant expression, within the bounds (0.302, ir_at_index/3)
@@ -9938,6 +9938,8 @@ ir_init_items([item(Ds, V)|Is], Addr, T, I) :-
 %% with the note of the earlier item, said at once, an outer list's before its item's own list's; C takes any order. It said none
 ir_reorder_warn(T1, F, I0, I) :- ( ccl_lang(cpp), catch(ccl_members_of(T1, Ms), _, fail) -> ir_reorder_warn_(Ms, F, I0, I) ; true ).
 ir_reorder_warn_(Ms, F, I0, I) :- ( ccl_lang(cpp), integer(I0), integer(I), I0 < I - 1, ccl_nth(I, Ms, member(_, Prev, _)), atom(Prev), atom(F) -> ir_warn(reorder_init(Prev, F)) ; true ).
+%% a record of no member takes no item by elision (1.6.219; clang's CheckImplicitInitList): `struct B { }; struct B a[2] = {1, 2};'
+ir_elided_none(Rest, V, Is) :- ( Rest == [item([], V)|Is] -> ir_fail(fault(['initializer for aggregate with no elements requires explicit braces'])) ; true ).
 %% ... a global's list, before it is made positional (ccl_init_norm/3)
 ir_reorder_list(T1, Items) :- ( ccl_lang(cpp), catch(ccl_members_of(T1, Ms), _, fail) -> ir_reorder_walk(Items, Ms, 0) ; true ).
 ir_reorder_walk([], _, _).
@@ -9955,7 +9957,7 @@ ir_init_slot(Addr, arr(NE, El), I, Ds, V) :- !,
 ir_init_slot(Addr, ST, I, Ds, V) :-
     ( ccl_members_of(ST, Ms) -> true ; Ms = [] ), I1 is I + 1,
     (   ccl_nth(I1, Ms, member(_, N, W9)) -> ( ccl_plain_width(W9) -> IP = I ; findall(N9, member(member(_, N9, _), Ms), Ns9), IP = p(I, Ns9) )   % a bit-field's place with the members' names (1.6.196, dr_bf_place/5)
-    ;   Ms \== [] -> ( ccl_resolve_type(ST, base(_, [union(_, _)])) -> RK = union ; RK = struct ), ir_excess_rest_of(RK, W), ir_init_excess(W)   % a member past the last (0.302)
+    ;   ( Ms \== [] -> true ; ccl_resolve_type(ST, base(_, [struct(_, [])])) ) -> ( ccl_resolve_type(ST, base(_, [union(_, _)])) -> RK = union ; RK = struct ), ir_excess_rest_of(RK, W), ir_init_excess(W)   % a member past the last (0.302)
     ;   ir_fail(initializer(I, ST)) ),   % which TYPE has no such member: `initializer(0)' alone named nothing
     ir_member_slot(Addr, ST, N, Slot, MT), ir_with_flag('$ir_bf_name', item(N, IP), ir_init_as(member, ir_init_sub(Slot, MT, Ds, V))).   % the member's name and its place, for a one-bit field's word (1.6.121)   % the SLOT's type (0.203): a packed member's carries the alignment of its place, ualign(K), and a volatile object's member is volatile
 %% A REFERENCE MEMBER OF AN AGGREGATE BINDS ITS ITEM (0.121; [dcl.init.aggr]/4.2, [dcl.init.ref]): the slot holds the item's ADDRESS, as a constructor's member initializer stores it (ir_bind_ref); the item

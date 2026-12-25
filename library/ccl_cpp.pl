@@ -799,6 +799,7 @@ cpp_incomplete_members_check(_, _, _).
 %% ... A CLASS THAT A HOLDER OF THE RECORD NESTS, COMPLETE THERE, IS NONE (1.6.214; [class.mem.general]/6, [basic.lookup.unqual]/8): `struct Map {
 %% struct Entry { int key; }; struct Node { Node *next; Entry e; }; };' was `field has incomplete type 'Entry'', a valid program refused since
 %% 1.6.90; the name is looked up from the record out through its holders and their bases, and one that is declared alone there is incomplete still
+cpp_holder_complete(none, N) :- !, nb_current('$cpp_class_ctx', C), C \== none, cpp_holder_complete(C, N).   % a record of a member function's body, in its class (1.6.219): `struct A { In i; };' in a member of the class of In was refused
 cpp_holder_complete(R, N) :- atom(R), catch(cpp_class_typedef(R, N, T, _), _, fail), ( T = base(_, [typedef(K)]), atom(K), '$cpp_nested'(K, _, _, _, _) -> ( catch(cpp_class_l(K, _), _, fail) -> true ; catch(ccl_tag(K, Ms), _, fail), is_list(Ms) ) ; true ), !.
 %% ... A CLASS'S NESTED CLASS, COMPLETE, IS NONE (1.6.102): `A::B' and `q::A::B' name the class `A.B' of the class that its scope names,
 %% so a member `A::B b;' over `struct A { struct B { int x; }; };' was `field has incomplete type 'A::B'' where clang++ builds it
