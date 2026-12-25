@@ -1972,6 +1972,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `braces around scalar initializer` at the parameter, once, as a call's `{4}` is at the call; a parameter of a template
   parameter's type, a record's and `{}` say none. `defbrace1.cpp`. AND A FRIEND THAT IS ONLY DECLARED GIVES NO DEFAULT
   ARGUMENT ([dcl.fct.default]/4; `ccl_friend_default/2`), a template's too: it was taken with no word. `frienddef1.cpp`.
+- A SCALAR'S CAST TO A CLASS THAT HAS NO CONSTRUCTOR (1.6.218; [expr.static.cast]/4, [dcl.init.general]/16.6;
+  `cpp_cast_value_words/5`): `T(4)`, `(T)i` and `static_cast<T>(5)` of a plain struct are clang++'s `no matching conversion for
+  functional-style cast from 'int' to 'T'`, `C-style cast` and `static_cast`, with the notes of the implicit constructors;
+  they were built with no word or `no conversion from 'int' to 'T'`. In C++20 they are the aggregate's parenthesized
+  initialization (P0960; `cpp_plain_paren_cast/3`), of which C's and the static cast were refused. `plaincast1.cpp`,
+  `plaincast2.cpp`.
 - A NUMBER THAT IS NO CONSTANT HAS THE NOTE OF EACH MACRO THAT WRITES IT (1.6.218; `pp_num_writers/3`): `#define Q 0x1.g` and `int
   x = Q;` say `expanded from macro 'Q'` after the error, the outer macro first; a number that the macro is given has none.
   `numnote1.c`, `numnote1.h`.

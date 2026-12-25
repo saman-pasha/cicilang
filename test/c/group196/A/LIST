@@ -478,3 +478,5 @@ noretattr|w|noretattr1.c|-std=c23
 noretattr|w|noretattr1.c|
 defbrace|w|defbrace1.cpp|
 frienddef|w|frienddef1.cpp|
+plaincast|w|plaincast1.cpp|
+plaincast|r|plaincast2.cpp|-std=c++20
