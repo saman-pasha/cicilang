@@ -20,13 +20,13 @@ cpp_expr(_, X, _) :- cpp_cast_type_of(X, K, T0), nb_getval('$cpp_in_lib', no), c
 %% AN ELEMENT OF A GLOBAL ARRAY OF AGGREGATES FROM ITS BRACES, member by member as a local's (1.6.196; [dcl.init.aggr]; cpp_global_decl/5): `A ga[2] =
 %% {{3}, {4, 5}};' over `struct A { W w; int k = 4; }' and a W with a constructor left the default of k, 0, with no word, and `{"x", 5}' over
 %% `W(const char *)' was LLVM's parser's error
-cpp_expr(Ctx, '$agg_at'(Place, C, Items), stmt_expr(block(Ss))) :- !, cpp_class_l(C, cls(_, Data, _, _, _)), cpp_agg_values(Data, Items, Es), cpp_exprs(Ctx, Es, Es1), cpp_aggregate_inits(Data, Es1, Place, 0, Ss0), append(Ss0, [expr(0, int(0))], Ss).
+cpp_expr(Ctx, '$agg_at'(Place, C, Items), stmt_expr(block(Ss))) :- !, cpp_class_l(C, cls(_, Data, _, _, _)), cpp_agg_values(Data, Items, Es), cpp_exprs(Ctx, Es, Es1), ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ), cpp_aggregate_inits(Data, Es1, Place, L, Ss0), append(Ss0, [expr(0, int(0))], Ss).   % its items' faults at the statement's line (1.6.214)
 cpp_expr(Ctx, ccast(dynamic, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_dynamic_cast(T, X1, E).
 cpp_expr(_, throw(none), eh_rethrow) :- !, cpp_eh_needed(throw_requires_exceptions), nb_setval('$cpp_eh_used', yes).
 cpp_expr(Ctx, throw(E), stmt_expr(block([declaration(0, none, VP, [var(X, VP, eh_alloc(sizeof_type(T)))]), expr(0, NewE), expr(0, eh_throw(id(X), R, D))]))) :- !,
     cpp_eh_needed(throw_requires_exceptions), nb_setval('$cpp_eh_used', yes),
     (   E = call(id(C), As), atom(C), cpp_class_l(C, _), cpp_has_ctors(C)                % `throw E(2)': the object made IN the exception's memory, C++17's guaranteed elision (0.110) -- it had been built in a temporary and copied, and the temporary never destroyed
-    ->  cpp_type(base([], [typedef(C)]), T), cpp_exprs(Ctx, As, Args)
+    ->  cpp_type(base([], [typedef(C)]), T), cpp_exprs(Ctx, As, Args), cpp_functional_del_check(C, Args)
     ;   cpp_expr(Ctx, E, E1), cpp_throw_set_check(E1),
         ( ccl_type_of(E1, T0), T0 \== unknown -> true ; cpp_refuse(0, throw_of_untyped(E)) ), ( T0 = ref(_, T01) -> true ; T0 = rref(_, T01) -> true ; T01 = T0 ), cpp_inc_handler(throw, T01),
         ccl_unref(T0, T1), ccl_resolve_type(T1, T2), ( T2 = arr(_, El) -> T3 = ptr([], El) ; T2 = fn(_, _, _) -> T3 = ptr([], T2) ; T3 = T2 ), cpp_strip_top(T3, T), ( cpp_throw_movable(E) -> H0 = local ; H0 = copy ), cpp_value_copied_check(T, E1, H0), ( cpp_class_of_type(T, EC), \+ cpp_has_ctors(EC), cpp_own_prvalue(E1, EC) -> cpp_temp_elide(E1, E2) ; H0 == local, cpp_class_of_type(T, _), \+ cpp_type_const(T1), cpp_lvalue(E1) -> E2 = move(E1) ; E2 = E1 ), Args = [E2] ),   % a function by its pointer (1.6.214; [except.throw]/3): `throw f;' was `invalid application of 'sizeof' to a function type' ... a local's name is moved into the exception (1.6.214; [class.copy.elision]/3): it was copied, and refused where the copy is deleted
@@ -607,6 +607,9 @@ cpp_raw_callee_name(call(id(F), _), F) :- atom(F).
 %% C++: A CONST-QUALIFIED PLACE IS NO MODIFIABLE LVALUE EITHER ([expr.ass]/1, [expr.pre.incr]/1; 1.6.22), in the program's
 %% own code: C's rule over the desugared place (ir_c_const_place/2) and its words, which are clang++'s too; a
 %% constructor's member initializers are the desugaring's own assignments, which pass no assignment's clause here
+cpp_const_assign(_, _) :- nb_current('$cpp_assign_ask', no), !, fail.   % a constructor's prologue initializes (1.6.214): `struct D : Z { D() : Z{7, 8} {} };' over a const member of Z was `cannot assign to non-static data member 'q''
+cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), cpp_this_rooted(A), cpp_fsig_now(F0), cpp_fsig_unwrap(F0, F), ( F = fsig(ctor, C, _, _, _, _, _, _) ; F = fsig(dtor, C, _, _, _, _, _, _) ), atom(C), !,   % ... and a constructor's or a destructor's body writes no const member (1.6.214): `F() : c(1) { c = 3; }' was built
+    catch(ir_c_const_place(A, W), _, fail), ( W = const_member(_, _) ; W = const_member(_, _, _) ), !.
 cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), \+ cpp_this_rooted(A), \+ cpp_ref_member_write(A), \+ cpp_mutable_write(A), catch(ir_c_const_place(A, W0), _, fail), cpp_const_words(A, W0, W).
 %% ... AND A PLACE THROUGH `this' (1.6.24; [class.this]/1, [dcl.stc]/9): a const member is clang++'s `cannot assign to
 %% non-static data member 'cm' with const-qualified type 'const int'' in any member function, and in a const member
@@ -2575,6 +2578,9 @@ cpp_functional_misfit_check(C, [A]) :- cpp_cxx_strict, catch(cpp_named_cast_word
 cpp_functional_misfit_check(C, [A]) :- ( cpp_plain_ctors_misfit(C, [A]) -> true ; nb_getval('$cpp_in_lib', no), atom(C), cpp_class_arg_none(base([], [typedef(C)]), A, cast) ), !, cpp_arg_words(A, AS), ( dr_class_spelled(C, B) -> true ; B = C ),
     cpp_ctor_notes(call, C, [A], Ns), cpp_noted(class_cast_no_ctor(functional, AS, B), Ns, W), cpp_refuse_prog(W).
 cpp_functional_misfit_check(_, _).
+%% ... a deleted constructor's cast where the object is made in its place and no temporary is (1.6.214): `throw N(1.5)', a member's `n(N(1.5))'
+cpp_functional_del_check(C, [A]) :- nb_getval('$cpp_in_lib', no), catch(cpp_del_cast_word(functional, C, A, W), _, fail), !, cpp_refuse_stmt(W).
+cpp_functional_del_check(_, _).
 cpp_value_for_plain_class(RT, RA) :- cpp_scalar_for_plain_class(RT, RA), !.
 %% ... AND A CLASS OF ANOTHER TAG FOR IT (1.6.60): one that does not derive from it, has no conversion function and is no
 %% library class -- `f(t)' of `int f(S)' over a `T t', clang++'s `no matching function for call to 'f'', where it was the
@@ -2910,7 +2916,7 @@ cpp_member_misfit(Ctx, C, M, As, W) :- nb_getval('$cpp_in_lib', no), atom(M), \+
     ( Ctx \== none, ( catch(cpp_base_hops(Ctx, C, _), _, fail) -> true ; cpp_closure_this(Ctx, EC), catch(cpp_base_hops(EC, C, _), _, fail) ) -> Obj = yes ; Obj = no ),
     length(As, K),
     (   St == member, Obj == no -> ( Ctx \== none, cpp_closure_class(Ctx) -> W = this_not_captured ; W = nonstatic_no_object )
-    ;   TQs == [], L = [_-Ps0-V0] -> ( V0 == true -> V = true ; V = false ), ( cpp_count_words(callee(id(M)), Ps0, V, K, W) -> true ; cpp_arg_misfit_words(Ps0, As, W) -> true ; cpp_arg_plain_words(Ps0, As, W) )   % ... and by an argument's type (1.6.64)
+    ;   TQs == [], L = [_-Ps0-V0] -> ( V0 == true -> V = true ; V = false ), ( cpp_count_words(callee(id(M)), Ps0, V, K, W) -> true ; cpp_arg_misfit_words(Ps0, As, W0) -> cpp_passing(C, M, Ps0, As, W0, W) ; cpp_arg_plain_words(Ps0, As, W) )   % ... and by an argument's type (1.6.64), with its parameter's note, twice of a value in braces (1.6.214)
     ;   ( TQs \== [] -> true ; \+ ( member(_-Ps1-V1, L), cpp_count_takes(Ps1, V1, K), \+ cpp_arg_misfit_words(Ps1, As, _) ) ), ( Obj == yes -> W = no_matching_member(M) ; W = no_matching_call(M) ) ).
 %% a member template's qualifiers, its method's: the static road refused the call before this rule, so a set with one has no
 %% candidate that takes it (1.6.27: `S::g()' over a static member template was `not lowered yet: undeclared('S.g')', and a
@@ -3949,7 +3955,7 @@ cpp_ce_check(Name, T, call(_, [_|As])) :- '$cpp_cecheck'(Name, Twin, C), !,
     nb_setval('$cpp_eval_abort', none), nb_setval('$cpp_eval_ce', on),
     (   catch(cpp_eval_construct(T, Twin, As, _), _, fail) -> nb_setval('$cpp_eval_ce', off), cpp_trace(consteval_ctor_checked(C))
     ;   nb_setval('$cpp_eval_ce', off), nb_current('$cpp_eval_abort', abort(Msg))
-    ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( As = [A|_], catch(cpp_ce_arg_text(A, AT), _, fail) -> true ; AT = none ), nb_setval('$cpp_ce_arg', AT), cpp_refuse(L, consteval_call_not_constant(C, Msg))   % at the statement's line, as clang++ names it
+    ->  ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( As = [A|_], catch(cpp_ce_arg_text(A, AT), _, fail) -> true ; AT = none ), cpp_refuse(L, consteval_call_not_constant(C, Msg, AT))   % at the statement's line, as clang++ names it
     ;   cpp_trace(consteval_ctor_unevaluated(C)) ).
 cpp_ce_check(_, _, _).
 %% ... the constructor template's argument as clang++ deduces it from `const _Tp &', a literal's an array, for the driver's words of the call (1.6.214)

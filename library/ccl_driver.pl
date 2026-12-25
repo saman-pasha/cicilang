@@ -3285,7 +3285,7 @@ dr_value_text(case_float(A), ['integer constant expression must have integer typ
 dr_value_text(case_float_cpp(A, P), ['conversion from ''', A, ''' to ''', P, ''' is not allowed in a converted constant expression']).
 dr_value_text(case_nonconst, ['expression is not an integer constant expression']).
 dr_value_text(targ_not_constant, ['non-type template argument is not a constant expression']).   % 1.6.196, cpp_targ_value/2
-dr_value_text(consteval_call_not_constant(C, _), ['call to consteval function ''', S, '::', B, X, ''' is not a constant expression']) :- atom(C), cpp_lib_class(C), dr_class_spelled(C, S), cpp_class_bare(C, B), ( nb_current('$cpp_ce_arg', A), atom(A), A \== none -> atomic_list_concat(['<', A, '>'], X) ; X = '' ).   % a library class's, std::format's string (1.6.214, cpp_ce_check/3)
+dr_value_text(consteval_call_not_constant(C, _, A), ['call to consteval function ''', S, '::', B, X, ''' is not a constant expression']) :- atom(C), cpp_lib_class(C), dr_class_spelled(C, S), cpp_class_bare(C, B), ( atom(A), A \== none -> atomic_list_concat(['<', A, '>'], X) ; X = '' ).   % a library class's, std::format's string (1.6.214, cpp_ce_check/3)
 dr_value_text(consteval_not_constant(T), ['call to consteval function ''', T, ''' is not a constant expression']).   % 1.6.196, cpp_consteval_refuse/4
 dr_value_text(consteval_address(T), ['cannot take address of consteval function ''', T, ''' outside of an immediate invocation']).   % 1.6.196, cpp_consteval_values/2
 dr_value_text(case_nonconst_cpp, ['case value is not a constant expression']).

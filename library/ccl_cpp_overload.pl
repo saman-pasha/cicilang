@@ -290,7 +290,10 @@ cpp_void_ctor_check(C, Args, At) :- ( member(A, Args), cpp_void_value(A) -> ( At
 %% constructor of a count that takes the arguments misfits them so; it was the lowering's `no conversion from 'int' to 'S''. A
 %% constructor template is asked not
 cpp_plain_ctor_check(C, Args) :- cpp_plain_ctor_check(C, Args, prog).
-cpp_plain_ctor_check(C, Args, At) :- ( nb_current('$cpp_copy_init', C) -> true ; cpp_plain_ctors_misfit(C, Args) -> cpp_ctor_notes(call, C, Args, Ns), cpp_noted(no_matching_ctor(C), Ns, W), ( At == prog -> cpp_refuse_prog(W) ; cpp_refuse(At, W) ) ; true ).   % a member's at its constructor's line, as a void value's
+cpp_plain_ctor_check(C, Args, At) :- ( nb_current('$cpp_copy_init', C) -> true ; cpp_plain_ctors_misfit(C, Args) -> cpp_refuse_ctor_del_conv(C, Args), cpp_ctor_notes(call, C, Args, Ns), cpp_noted(no_matching_ctor(C), Ns, W), ( At == prog -> cpp_refuse_prog(W) ; cpp_refuse(At, W) ) ; true ).   % a member's at its constructor's line, as a void value's
+%% ... the one that would take them were its parameter's class's deleted constructor not (1.6.214): `M m(1.5)' over `M(N)' and `N(double) = delete' is the conversion's fault, as a call's
+cpp_refuse_ctor_del_conv(C, As) :- nb_getval('$cpp_in_lib', no), atom(C), catch(cpp_ctor_cands(C, Cs), _, fail), !, cpp_refuse_del_conv(Cs, As).
+cpp_refuse_ctor_del_conv(_, _).
 cpp_plain_ctors_misfit(C, Args) :- nb_getval('$cpp_in_lib', no), atom(C), catch(cpp_del_ctor_takes(C, Args), _, fail), !, fail.   % ... a deleted one that takes them has its own words (1.6.214)
 cpp_plain_ctors_misfit(C, Args) :- cpp_ctor_none(call, C, Args), !.
 %% ... AND EACH MISFIT OF A FUNCTION'S ARGUMENT (1.6.214; cpp_int_ptr_misfit/2), a reference that its argument does not bind among them: `K k(cs);' of `K(S &)'
@@ -638,8 +641,16 @@ cpp_ctor_va_of(_, _, false).
 %% 'B' from base class 'A' is implicitly deleted' at the object's line, where it was `constructor for 'B' must explicitly
 %% initialize the const member 'c'' at the class's line; such a constructor is made nowhere (cpp_member_fns/5). The program's
 %% classes alone
-cpp_inherited_pick_check(C, Ms, Ps) :- ( member(ctor(_, Qs, Ps1, Inits, _), Ms), Ps1 == Ps, memberchk(inherited, Qs), cpp_inherited_gone(C, Inits, Base, _) -> cpp_refuse_prog(inherited_ctor_deleted(C, Base)) ; true ).
+cpp_inherited_pick_check(C, Ms, Ps) :- ( member(ctor(_, Qs, Ps1, Inits, _), Ms), Ps1 == Ps, memberchk(inherited, Qs), cpp_inherited_gone(C, Inits, Base, _) -> ( catch(cpp_inherited_gone_notes(C, Inits, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(inherited_ctor_deleted(C, Base), Ns, W), cpp_refuse_prog(W) ; true ).
 cpp_inherited_gone(C, Inits, Base, W) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), Inits = [init(Base, _)|_], cpp_class(C, cls(B, _, _, _, _, _)), catch(cpp_ctor_part_fault(C, B, Inits, W), _, fail), !.
+%% ... and why, at the member or the class (1.6.214): the first part that the inherited constructor leaves without a value
+cpp_inherited_gone_notes(C, Inits, [n(At, ['constructor inherited by \'', S, '\' is implicitly deleted because '|Ps])|Ns]) :- dr_class_spelled(C, S), cpp_class(C, cls(B, Data, _, _, Defaults, _)),
+    (   cpp_direct_bases(C, Bs), member(P, Bs), atom(P), cpp_base_named(C, P, B, Inits, Nd), Nd \== args, cpp_default_fault(P, _) -> At = class(C), dr_class_spelled(P, SB), cpp_inherited_part_why(P, Y, Ns), Ps = ['base class \'', SB, '\' ', Y]
+    ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ memberchk(init(N, _), Inits), \+ memberchk(N-_, Defaults), At = member(C, N),
+        (   cpp_part_default_gone(MT, N, W), ( W = ref(_), Q = 'reference type' ; W = const(_), Q = 'const-qualified type' ) -> Ns = [], ir_type_aka(MT, TS), Ps = ['field \'', N, '\' of ', Q, ' \'', TS, '\' would not be initialized']
+        ;   cpp_part_class(MT, MC), cpp_default_fault(MC, _) -> cpp_inherited_part_why(MC, Y, Ns), Ps = ['field \'', N, '\' ', Y]
+        ;   \+ cpp_part_class(MT, _), cpp_part_default_gone(MT, N, member(N)), cpp_object_class(MT, _, _, Cl), arg(1, Cl, SN) -> cpp_gone_next(of(default, SN), 6, Ns), Ps = ['field \'', N, '\' has a deleted corresponding constructor'] ) ), !.
+cpp_inherited_part_why(P, Y, Ns) :- cpp_rc_part_gone(P, Y0, Ns0), ( Ns0 = [n(gone(ctor, P1), _)] -> cpp_gone_next(at(P1, ctor0), 6, Ns) ; Ns = Ns0 ), ( Y0 == 'has a deleted default constructor' -> Y = 'has a deleted corresponding constructor' ; Y = Y0 ).
 %% the class's own value, and its category: read off the raw form where the inference types it, else off the
 %% DESUGARED one (0.66's rule for a member initialized from a call): pair's piecewise constructor hands
 %% `std::forward<_Args2>(std::get<_I2>(__second_args))' -- a `Val &&' -- to Val's member initializer
@@ -1310,6 +1321,7 @@ cpp_cand_arg(_, _, PT, init(Items), list(BS), 9) :- catch(cpp_param_ref(PT, RT),
 cpp_cand_arg(_, _, PT, A, set(F, BS), 9) :- compound(A), nb_getval('$cpp_in_lib', no), ( cpp_fn_set_src(A) -> true ; cpp_overload_marker(A) ), !, \+ cpp_set_takes(A, PT), ( A = addr(A1) -> true ; A1 = A ), ( A1 = id(F) -> true ; A1 = scoped(_, F) -> true ; arg(2, A1, F) ), ccl_unref(PT, PT1), ( cpp_class_of_type(PT1, _) -> ir_type_aka(PT1, BS) ; ir_type_aka(PT, BS) ).
 cpp_cand_arg(M, K, PT, init([item([], X)]), W, F) :- cpp_braced_lvalue(PT, X), !, cpp_cand_arg(M, K, PT, X, W, F).
 cpp_cand_arg(M, K, PT, A, W, F) :- cpp_braced_scalar_arg(param(PT, none), A, X), !, cpp_cand_arg(M, K, PT, X, W, F).   % a scalar's one value in braces, as the value (1.6.214)
+cpp_cand_arg(_, _, PT, A, list(BS), 9) :- A == init([]), nb_getval('$cpp_in_lib', no), ccl_unref(PT, B), catch(cpp_default_ctor_fault(B, A, _), _, fail), !, ir_type_aka(B, BS).   % ... empty braces of a class that they do not make, `h({})' over `struct R { int &r; }' (1.6.214)
 cpp_cand_arg(_, _, _, A, _, _) :- A = init(_), !, fail.   % a braced list is not judged here
 %% AN OBJECT THAT ITS SCOPE DROPS, NAMED FOR A REFERENCE, IS THE OBJECT (1.6.214): the read writes the moves of such objects before a
 %% call's function is chosen, `ins(move(v))' for `ins(v)', and `int ins(vector<int> &v)' was `no matching function for call to 'ins''
@@ -1635,6 +1647,8 @@ cpp_ambig_arg(_, _, _, G) :- call(G).
 cpp_ambig_param(W0, Name, Ps, As, with_notes(W0, [n(Pl, Ws)])) :- W0 = deleted_call(K, C, _), memberchk(K, [implicit_copy, ctor]), !, cpp_uncopied_param(Ps, As, C, N), cpp_callee_place(Name, Pl), ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ).   % (1.6.214, cpp_uncopied_arg/2)
 cpp_ambig_param(with_notes(W0, Ns), Name, Ps, As, with_notes(W0, Ns1)) :- W0 = ambiguous_conversion(_, TS), nth0(I, As, A), nth0(I, Ps, P), \+ \+ cpp_class_of_type_of(A, _), cpp_param_type_of(P, T0), ( catch(cpp_type(T0, T), _, fail) -> true ; T = T0 ), \+ T = ref(_, _), \+ cpp_class_of_type(T, _), ir_type_aka(T, TS), !,   % a scalar parameter's (1.6.214, cpp_conv_tied/5)
     cpp_callee_place(Name, Pl), arg(2, P, N), ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ), append(Ns, [n(Pl, Ws)], Ns1).
+cpp_ambig_param(with_notes(W0, Ns), Name, Ps, As, with_notes(W0, Ns1)) :- ( W0 = no_matching_ctor(C) ; W0 = no_constructor(C, _) ), nth0(I, As, A), nonvar(A), A = init(_), nth0(I, Ps, P), cpp_param_type_of(P, T0), ( catch(cpp_type(T0, T), _, fail) -> true ; T = T0 ), cpp_class_of_type(T, C1), C1 == C, !,   % ... and a list's for a class's parameter (1.6.214): `r.f({"a"})' over `f(Q)' and `Q(int)'
+    cpp_callee_place(Name, Pl), arg(2, P, N), cpp_param_note(N, Ws), append(Ns, [n(Pl, Ws)], Ns1).
 cpp_ambig_param(with_notes(W0, Ns), Name, Ps, As, W) :- ( W0 = ambiguous_conversion(S, _) ; W0 = ambiguous_ctor(C0, S) ), !, cpp_uc_param(Ps, As, PT, N, A), ( PT = ref(_, X) -> true ; PT = rref(_, X) -> true ; X = PT ),
     (   A = init(_) -> C0 = C0, ir_type_aka(PT, TS), W1 = ambiguous_ctor(text(TS), S) ; ir_type_aka(X, TS), W1 = ambiguous_conversion(S, TS) ),
     (   ( X == PT ; A = init(_) ), '$cpp_fn_at'(F, K, Ps0, V0, L), ( F == Name -> true ; atomic_list_concat([F, '.', K], Name) -> true ; catch(cpp_program_ita([], F, Ps0, V0, Name), _, fail) )   % a reference's says none
@@ -1663,4 +1677,4 @@ cpp_refuse_nofn(F, As) :- findall(cand(fn(F, L), 'candidate function', Ps, V, fn
 cpp_refuse_nomember(C, M, As, Obj) :- cpp_member_notes(C, M, As, Ns), ( Obj == no -> W0 = no_matching_call(M) ; W0 = no_matching_member(M) ), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).   % a static one's set named with its class, no object at hand (1.6.214)
 cpp_refuse_noctor(C, As, _) :- cpp_deleted_ctor_check(C, As), fail.   % ... a deleted one that the arguments choose has its own words (1.6.214)
 cpp_refuse_noctor(C, As, _) :- As = [A], nb_current('$cpp_noctor_how', copy(C, T, A1)), A1 == A, nb_getval('$cpp_in_lib', no), cpp_arg_words(A, AS), !, ir_type_aka(T, TS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse_stmt(W).   % a global's `= E' (1.6.196): it had a direct initialization's words, `no matching constructor for initialization of 'A''
-cpp_refuse_noctor(C, As, N) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_constructor(C, N), Ns, W), cpp_refuse_stmt(W).
+cpp_refuse_noctor(C, As, N) :- cpp_refuse_ctor_del_conv(C, As), cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_constructor(C, N), Ns, W), cpp_refuse_stmt(W).

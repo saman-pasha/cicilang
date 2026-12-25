@@ -1579,6 +1579,7 @@ cpp_ctor_part_fault(C, _, Inits, W) :- cpp_class(C, cls(_, Data, _, _, Defaults,
     (   Named == no, cpp_part_default_gone(MT, N, ref(_)) -> cpp_noted(ctor_init_ref(C, N), [n(member(C, N), ['declared here'])], W)
     ;   Named == no, cpp_part_default_gone(MT, N, const(_)) -> cpp_noted(ctor_init_const(C, N), [n(member(C, N), ['declared here'])], W)
     ;   Named \== args, cpp_part_class(MT, MC), cpp_default_fault(MC, F) -> cpp_part_fault_words(F, Named, member(C, N, MC), W)
+    ;   Named \== args, \+ cpp_part_class(MT, _), cpp_part_default_gone(MT, N, member(N)), cpp_object_class(MT, _, _, Cl), arg(1, Cl, MC), atom(MC) -> cpp_part_fault_words(implicit(none), Named, member(C, N, MC), W)   % ... a plain struct's or union's, no class of the registry (1.6.214): `Zr z;' of a reference member was built
     ;   Named == no, cpp_part_class(MT, MC), cpp_lib_default_none(MC) -> cpp_noted(ctor_init_member(C, N), [n(member(C, N), ['member is declared here'])], W)   % ... a library class's that no constructor of it makes with no argument (1.6.157)
     ;   cpp_part_class(MT, MC), cpp_dtor_fault(MC, _) -> cpp_del_dtor(MC), W = deleted_use
     ;   cpp_part_class(MT, MC), cpp_ctor_part_inacc(C, field(N), MC, Named, Inits, W) -> true
@@ -1608,8 +1609,8 @@ cpp_base_named(C, Base, B, Inits, Named) :-
     ;   cpp_alias_base_init(C, Base, Inits, As) -> true
     ;   As = none ),
     ( As == none -> Named = no ; As == [] -> Named = empty ; Named = args ).
-cpp_part_fault_words(deleted(Why), _, Part, deleted_call(ctor, MC, Why)) :- cpp_part_of(Part, MC), cpp_del_default(MC), cpp_del_field(Part).
-cpp_part_fault_words(implicit(_), _, Part, deleted_call(implicit_default, MC, none)) :- cpp_part_of(Part, MC), cpp_gone_note(implicit_default, default, MC, MC), cpp_del_field(Part).
+cpp_part_fault_words(deleted(Why), Nd, Part, deleted_call(ctor, A, Why)) :- cpp_part_of(Part, MC), cpp_part_words(Part, MC, A), cpp_del_default(MC), ( Nd == empty -> true ; cpp_del_field(Part) ).
+cpp_part_fault_words(implicit(_), Nd, Part, deleted_call(implicit_default, A, none)) :- cpp_part_of(Part, MC), cpp_part_words(Part, MC, A), cpp_gone_note(implicit_default, default, A, MC), ( Nd == empty -> true ; cpp_del_field(Part) ).   % (a part that `z()' names has no field's note, and an array's word is the array's, 1.6.214)
 cpp_part_fault_words(none, empty, Part, W) :- cpp_part_of(Part, MC), cpp_ctor_notes(call, MC, [], Ns), cpp_noted(no_matching_ctor(MC), Ns, W).
 cpp_part_fault_words(none, no, base(C, Base), W) :- dr_class_spelled(Base, S), cpp_noted(ctor_init_base(C, Base), [n(class(Base), ['''', S, ''' declared here'])], W).
 cpp_part_fault_words(none, no, member(C, N, MC), W) :- dr_class_spelled(MC, S), cpp_noted(ctor_init_member(C, N), [n(member(C, N), ['member is declared here']), n(class(MC), ['''', S, ''' declared here'])], W).
@@ -1618,6 +1619,8 @@ cpp_del_field(member(C, N, _)) :- nb_current('$cpp_line', L), catch(( '$cpp_del_
 cpp_del_field(_).
 cpp_part_of(base(_, B), B).
 cpp_part_of(member(_, _, MC), MC).
+cpp_part_words(member(C, N, MC), _, A) :- cpp_rc_data(C, N, T), catch(once(ccl_resolve_type(T, R)), _, fail), R = arr(_, _), cpp_object_words(T, R, MC, A), !.
+cpp_part_words(_, MC, MC).
 %% the implicit default constructor's body, made with its class (cpp_implicit_ctor_/5)
 cpp_implicit_making(G) :- ( nb_current('$cpp_implicit_ctor', W) -> true ; W = no ), nb_setval('$cpp_implicit_ctor', yes),
     (   catch(G, X, ( nb_setval('$cpp_implicit_ctor', W), throw(X) )) -> nb_setval('$cpp_implicit_ctor', W) ; nb_setval('$cpp_implicit_ctor', W), fail ).
@@ -1938,7 +1941,7 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- atom(N
     Pre = [expr(L, '$cpp_make'(arrow(this, N), MT, A))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- cpp_class_of_type(MT, MC), ( cpp_has_ctors(MC) -> true ; memberchk(init(N, [IE]), Inits), cpp_cloned_value(MC, IE) ), !,   % a member of a class with constructors: constructed; an aggregate that holds an instance's object from an object of its class too (1.6.214, cpp_cloned_class/1)
     ( memberchk(init(N, Args0), Inits) -> cpp_void_ctor_check(MC, Args0, L), cpp_plain_ctor_check(MC, Args0, L) ; memberchk(N-E, Defaults) -> cpp_copy_init_void(E, MT, [E], L), cpp_dmi_users(MT, E, L), Args0 = [E], How = E ; Args0 = [] ),   % a void value at the constructor's line; `M m = f();' copy-initializes (1.6.14)
-    ( Args0 = [call(id(TN), TArgs)], atom(TN), cpp_class_of_type(base([], [typedef(TN)]), MC) -> Args = TArgs ; Args = Args0 ),   % A PRVALUE OF THE MEMBER'S OWN CLASS INITIALIZES THE MEMBER IN PLACE ([class.copy.elision]/1; 0.122): `H() : m_(S(5))' is `m_(5)', the S constructed once in the member -- no move constructor runs, and a class that holds its own address stays whole
+    ( Args0 = [call(id(TN), TArgs)], atom(TN), cpp_class_of_type(base([], [typedef(TN)]), MC) -> cpp_at_line(L, cpp_functional_del_check(MC, TArgs)), Args = TArgs ; Args = Args0 ),   % A PRVALUE OF THE MEMBER'S OWN CLASS INITIALIZES THE MEMBER IN PLACE ([class.copy.elision]/1; 0.122): `H() : m_(S(5))' is `m_(5)', the S constructed once in the member -- no move constructor runs, and a class that holds its own address stays whole
     length(Args, NA),
     (   cpp_at_line(L, ( nonvar(How), Args = [_] -> cpp_init_ctor(How, MC, Args, CName) ; cpp_field_ctor(MC, Args, CName) )) -> cpp_fill_defaults(CName, Args, Args1),
         ( Args == [], memberchk(init(N, []), Inits), cpp_value_zeroes(MC) -> cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre0) ; Pre = Pre0 ),   % `m()' of a class whose default constructor is not user-provided: zeroed, then constructed (0.127)
