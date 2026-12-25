@@ -412,3 +412,5 @@ mended|w|mm_strz5.c|
 mended|w|mm_strz6.c|
 mended|w|mm_strz2b.cpp|
 mended|w|mm_s2.c|
+mended|r|mm_nxmember.cpp|-std=c++20
+mended|r|mm_rangesless.cpp|-std=c++20
