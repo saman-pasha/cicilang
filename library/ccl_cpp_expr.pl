@@ -1733,8 +1733,8 @@ cpp_nx_throwing(Ctx, call(F0, As)) :- cpp_nx_fn_named(F0, F), cpp_nx_maybe_cond(
 cpp_nx_throwing(_, call(id('__builtin_invoke'), [F|_])) :- !, cpp_nx_invoke_throws(F).
 %% ... a callee in parentheses, `noexcept((g)())', an overload of a name of which another is noexcept, `noexcept(g(1))' beside `void g() noexcept', and a function declared by a typedef of its type (1.6.218): each was true
 cpp_nx_throwing(Ctx, call(paren_callee(F), As)) :- !, cpp_nx_throwing(Ctx, call(F, As)).
-cpp_nx_throwing(Ctx, call(id(F), As)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), ccl_nothrow(F), nb_current('$ccl_nxkeys', Ks), length(As, N), findall(Ps, ( '$cpp_fn'(F, _, Ps, _, _), length(Ps, N) ), Pss0), Pss0 \== [], ( Pss0 = [_, _|_], cpp_nx_instance_params(Ctx, call(id(F), As), Ps0) -> Pss = [Ps0] ; Pss = Pss0 ),
-    \+ ( member(Ps1, Pss), cpp_bare_name(F, B), findall(T, ( member(P, Ps1), cpp_param_type_of(P, T) ), Ts), member(k(B, Ts1, _), Ks), Ts1 == Ts ), !.
+cpp_nx_throwing(Ctx, call(id(F), As)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), ccl_nothrow(F), nb_current('$ccl_nothrows', Ks), cpp_bare_name(F, B), once(( member(k(B, _, _)-e(_, _, S0), Ks), \+ memberchk(S0, [none, false]) )), length(As, N), findall(Ps, ( '$cpp_fn'(F, _, Ps, _, _), length(Ps, N) ), Pss0), Pss0 \== [], ( Pss0 = [_, _|_], cpp_nx_instance_params(Ctx, call(id(F), As), Ps0) -> Pss = [Ps0] ; Pss = Pss0 ),
+    \+ ( member(Ps1, Pss), findall(T, ( member(P, Ps1), cpp_param_type_of(P, T) ), Ts), member(k(B, Ts1+_, _)-e(_, _, S1), Ks), \+ memberchk(S1, [none, false]), Ts1 == Ts ), !.   % (by each declaration's own word, GNU's attribute and a noexcept of a condition too, and no member function's, 1.6.219: `__attribute__((nothrow)) int k(int)' was one that throws)
 cpp_nx_throwing(_, call(id(F), _)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), \+ ccl_nothrow(F), \+ '$cpp_fn'(F, _, _, _, _), catch(ccl_gdeclared(F, T0), _, fail), T0 = base(_, [typedef(_)]), catch(ccl_resolve_type(T0, FT), _, fail), FT = fn(_, _, _), \+ cpp_fn_type_nx(FT), !.
 cpp_nx_throwing(_, call(id(F), _)) :- atom(F), \+ ccl_nothrow(F), '$cpp_fn'(F, _, _, yes, own(_)), \+ ccl_declared(F, ptr(_, _)).
 cpp_nx_throwing(_, call(id(F), _)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), \+ ccl_nothrow(F), \+ ccl_lib_nothrow(F), '$cpp_fn'(F, K, _, no, decl(_, _)), \+ '$cpp_fn'(F, _, _, yes, _), \+ catch('$cpp_hdr_decl'(F, K), _, fail), \+ catch('$cpp_lib'(F), _, fail).   % one of the program that is declared alone (1.6.214): `int g();' and `noexcept(g())' was true, with no word
@@ -2098,7 +2098,7 @@ cpp_new_nested(N0, T, N) :- ( N0 = new_array(T0, Nb) -> As0 = none ; N0 = new_ar
 cpp_new_flat([], _, []).
 cpp_new_flat([init(Is)|As], K, Vs) :- length(Is, K), findall(V, member(item([], V), Is), Vs1), length(Vs1, K), cpp_new_flat(As, K, Vs2), append(Vs1, Vs2, Vs).
 %% ... and a delete-expression of a pointer to an array gives the array's back (1.6.219; [expr.delete]/6), `delete' as `delete[]' with clang's word
-cpp_delete_rows(X, X1) :- catch(cpp_delete_pointee(X, T), _, fail), catch(ccl_resolve_type(T, arr(_, ET)), _, fail), !, ( X = cast(ptr(_, arr(_, _)), Y) -> true ; Y = X ), cpp_delete_rows(cast(ptr([], ET), Y), X1).
+cpp_delete_rows(X, X1) :- catch(cpp_delete_pointee(X, T), _, fail), catch(ccl_resolve_type(T, arr(_, ET)), _, fail), \+ cpp_dropped_elem(T), !, ( X = cast(ptr(_, arr(_, _)), Y) -> true ; Y = X ), cpp_delete_rows(cast(ptr([], ET), Y), X1).
 cpp_delete_rows(X, X).
 cpp_delete_rows_warn(X) :- ( nb_getval('$cpp_in_lib', no), catch(ccl_type_of(X, PT), _, fail), PT \== unknown -> ir_type_aka(PT, A), atomic_list_concat(['''delete'' applied to a pointer-to-array type ''', A, ''' treated as ''delete[]'''], W), cpp_warn(say(W, '', [])) ; true ).
 cpp_incomplete_class(C) :- '$cpp_inst'(C, _), \+ '$cpp_cls'(C, _), \+ cpp_nested_pending(C).   % an instance made of a declared-only primary with no specialization matching

@@ -13959,7 +13959,7 @@ ir_alias_def(N, T, T1, Tg) :- ir_decl_gname(N, T, GS), ir_fn_sym(Tg, TS),   % th
     ir_vis_word(def, N, T1, ' = ', Vis), ( ccl_gattr_of(T1, weak) -> atomic_list_concat([' = weak ', Vis, 'alias '], K) ; atomic_list_concat([' = ', Vis, 'alias '], K) ),   % `#pragma weak A = B' and GCC's weak with alias (1.6.88)
     atomic_list_concat(['@', GS, K, LT, ', ptr @', TS], Def),
     ccl_log_add('$ir_gdefs', Def), ir_note_defined(GS),
-    ( ccl_lang(cpp), TS \== Tg, \+ ccl_asm_label(Tg, _), \+ ir_defined(Tg) -> TA = q(Tg, TS) ; TA = TS ),
+    ( ccl_lang(cpp), TS \== Tg, \+ ccl_asm_label(Tg, _), \+ ( nb_current('$cpp_alias_to', At), memberchk(Tg, At) ), \+ ir_defined(Tg) -> TA = q(Tg, TS) ; TA = TS ),
     nb_getval('$ir_gline', GL), nb_getval('$ir_aliases', As), nb_setval('$ir_aliases', [alias(TA, GL)|As]).
 ir_lls_bare([], []).
 ir_lls_bare([A|As], [B|Bs]) :- ( sub_atom(A, 0, 4, _, 'ptr ') -> B = ptr ; atom_concat(B0, ' signext', A) -> B = B0 ; atom_concat(B0, ' zeroext', A) -> B = B0 ; B = A ), ir_lls_bare(As, Bs).
