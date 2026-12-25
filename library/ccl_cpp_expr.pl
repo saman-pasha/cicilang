@@ -1085,12 +1085,14 @@ cpp_composite_cast(_, C, A, _, cast(ptr([], base([const], [typedef(C)])), A)).
 %% ... a function's name is no pointer there, `g += 1' (1.6.196): `invalid operands to binary expression ('int ()' and 'int')'
 cpp_fn_compound(A, B) :- nb_getval('$cpp_in_lib', no), A = deref(_), cpp_void_place(A, S, V), !, ( cpp_src_words(cpp_arg_words(B, TB)) -> true ; TB = '' ), cpp_refuse_stmt(both(fault(['indirection not permitted on operand of type \'', S, '\'']), binary_operands(V, TB))).   % `*v += 1' (1.6.214)
 cpp_fn_compound(A, B) :- ( cpp_cxx_strict, catch(ccl_type_of(A, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), cpp_plain_operand_text(A, TA, _), cpp_plain_operand_text(B, TB, _) -> cpp_refuse_stmt(binary_operands(TA, TB)) ; true ).
-%% ... WHAT A COMPOUND ASSIGNMENT GIVES BACK TO ITS PLACE (1.6.214; [expr.assign]/6): an integer beside a pointer, `k += "a"', whose sum is a pointer, an unscoped enumeration, `e += 1', whose value is an int,
+%% ... WHAT A COMPOUND ASSIGNMENT GIVES BACK TO ITS PLACE (1.6.218; [expr.assign]/6): an integer beside a pointer, `k += "a"', whose sum is a pointer, an unscoped enumeration, `e += 1', whose value is an int,
 %% and nullptr, each built
 cpp_compound_back(Op, A, B) :- ( nb_getval('$cpp_in_lib', no), cpp_cxx_strict, catch(cpp_compound_word(Op, A, B, W), _, fail) -> cpp_refuse_stmt(W) ; true ).
-cpp_compound_word(Op, A, B, binary_operands(TA, 'std::nullptr_t')) :- B == nullptr, !, Op \== '=', cpp_compound_type(A, R, T), ccl_is_arith(R), ir_type_aka(T, TA).
-cpp_compound_word('+=', A, B, fault(['incompatible pointer to integer conversion assigning to \'', TA, '\' from \'', TB, '\''])) :- cpp_compound_type(A, R, T), ( ccl_is_integer(R), \+ ir_bool_type(R) ; cpp_enum_type(R) ), cpp_ptr_kind(B, ptr(_), TB0), !, ir_type_aka(T, TA), ( cpp_string_literal(B, _) -> TB = 'const char *' ; TB = TB0 ).
-cpp_compound_word(_, A, B, fault(['assigning to \'', TA, '\' from incompatible type \'', TB, '\''])) :- cpp_compound_type(A, R, T), cpp_enum_type(R), cpp_compound_type(B, RB, _), ( ccl_is_arith(RB) ; cpp_enum_type(RB) ), ( ccl_is_float(RB) -> TB0 = RB ; TB0 = base([], [int]) ), ir_type_aka(TB0, TB), ( cpp_src_words(ir_rc_src(A, TA)) -> true ; ir_type_aka(T, TA) ).
+cpp_compound_word(_, A, B, binary_operands(TA, 'std::nullptr_t')) :- B == nullptr, !, cpp_compound_type(A, R, T), ccl_is_arith(R), ir_type_aka(T, TA).
+cpp_compound_word('+=', A, B, W) :- cpp_compound_type(A, R, T), ( ccl_is_integer(R), \+ ir_bool_type(R) ; cpp_enum_type(R) ), cpp_ptr_kind(B, ptr(_), TB0), !, ir_type_aka(T, TA), ( cpp_string_literal(B, _) -> TB = 'const char *' ; TB = TB0 ), cpp_compound_type(B, _, BT0), ir_decayed(BT0, BT),
+    cpp_fix_hinted(B, BT, T, fault(['incompatible pointer to integer conversion assigning to \'', TA, '\' from \'', TB, '\'']), W).
+cpp_compound_word(_, A, B, fault(['assigning to \'', TA, '\' from incompatible type \'', TB, '\''])) :- cpp_compound_type(A, R, T), cpp_enum_type(R), cpp_compound_type(B, RB, _), ( ccl_is_arith(RB) ; cpp_enum_type(RB) ),
+    ( cpp_enum_type(RB) -> TB0 = base([], [int]) ; ccl_is_float(RB) -> TB0 = RB ; ccl_promote(RB, TB0) ), ir_type_aka(TB0, TB), ( cpp_src_words(ir_rc_src(A, TA)) -> true ; ir_type_aka(T, TA) ).
 cpp_compound_type(X, R, T) :- catch(ccl_type_of(X, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, R).
 cpp_ptr_operands(Op, A, B) :-
     (   memberchk(Op, ['+', '-', '==', '!=', '<', '>', '<=', '>=']), cpp_cxx_strict, cpp_sure_operand(A), cpp_sure_operand(B),

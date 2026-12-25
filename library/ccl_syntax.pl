@@ -3056,7 +3056,7 @@ ccl_redef_line(declare(L, _), L).
 %% (RULES.md's Not done: two macro files that define one predicate), `hdrinst.c' over `<vector.pl>' after a read over
 %% `tvector.pl' made `vector_int_len' in its own header and again in its file
 ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_weak(N, def, F, L), ccl_redef_storage(fn, N, Sto, F, L), ( ccl_redef_empty_def(N, Ps, V) -> V1 = false ; V1 = V ), ccl_redef_fn_check(N, fn(Ret, Ps, V1), F, L), ccl_redef_see(bl, N, none), ( ccl_mv_marked(function(L, Sto, Ret, N, Ps, V, Body)) -> ccl_mv_key(Ret, N, NK) ; NK = N ),
-    ( ccl_fn_conflicted(N, L) -> true ; ( ccl_redef_seen(ft, N, FT0), \+ ccl_redef_obj_compat(FT0, fn(Ret, Ps, V1)) -> true ; ccl_redef_name(fn, NK, F, L) ),   % a definition of another type has its `conflicting types' alone, and is none of the name (1.6.214; clang's MergeFunctionDecl)
+    ( ccl_fn_conflicted(N, L) -> true ; ccl_redef_seen(ft, N, FT0), \+ ccl_redef_obj_compat(FT0, fn(Ret, Ps, V1)) -> true ; ccl_redef_name(fn, NK, F, L) ),   % a definition of another type has its `conflicting types' alone, and is none of the name (1.6.214; clang's MergeFunctionDecl)
      ccl_scd_fn(Ps, Body, F, L) ; true ).
 ccl_redef_check(declaration(_, Sto, Base, Ds), F, L) :- !, ccl_redef_tags(Base, F, L), ( Sto == linkonce -> true ; ccl_redef_objects(Ds, Sto, F, L) ).
 ccl_redef_check(typedef(_, Ds), F, L) :- !, ( Ds = [var(_, T, _)|_] -> ccl_redef_tags(T, F, L) ; true ), ccl_redef_typedefs(Ds, F, L).
@@ -3888,7 +3888,7 @@ ccl_line_marker(T) :- sub_atom(T, 0, 2, _, '# '), sub_atom(T, 2, 1, _, D), atom_
 
 %% an #include is resolved and READ as the file is parsed (library(ccl_include)),
 %% so its typedef names are known to the rest of this file
-ccl_external(Env, Env, gnu_asm_file(L, T)) --> ccl_line(L), ccl_asm_word, ccl_p('('), ccl_asm_text(T), ccl_p(')'), ccl_p(';'), !.   % GNU's file-scope asm (0.215), before C++'s leading attributes take it
+ccl_external(Env, Env, gnu_asm_file(L, T)) --> ccl_line(L), ccl_asm_word, ccl_asm_quals(Qs), ccl_p('('), ccl_asm_text(T), ccl_p(')'), ccl_p(';'), !, { ccl_asm_file_quals(L, Qs) }.   % GNU's file-scope asm (0.215), before C++'s leading attributes take it
 ccl_external(Env0, Env, I) --> ccl_cpp, ccl_not_alignas, { ( ccl_hidden_lead -> true ; nb_setval('$ccl_hidden', no) ) }, ccl_gnu_attr, !, { ( ccl_hidden_now -> nb_setval('$ccl_hidden_lead', yes) ; true ), ccl_run_notes_saved(R), b_setval('$ccl_run_lead', R) }, ccl_external(Env0, Env, I), { nb_setval('$ccl_hidden_lead', no), b_setval('$ccl_run_lead', none) }.   % [[noreturn]] before an item, dropped -- the hidden mark it may set carried into the item (`_LIBCPP_HIDE_FROM_ABI void C<T>::f()' after a template head, 0.113)
 %% ---- C++20 MODULES (0.108) ------------------------------------------------------------------------------------
 %% `export module m;' names the unit's module (and records where it was read, for an importer later in the same run);
@@ -6212,6 +6212,8 @@ ccl_asm_quals([]) --> [].
 ccl_asm_qual(volatile) --> ( ccl_kw(volatile) ; ccl_id('__volatile__') ; ccl_id('__volatile') ), !.
 ccl_asm_qual(inline) --> ( ccl_kw(inline) ; ccl_id('__inline__') ; ccl_id('__inline') ), !.
 ccl_asm_qual(goto) --> ccl_kw(goto), !.
+%% ... each word before a file's asm's `(' means nothing there (1.6.218; clang's err_asm_qualifier_ignored)
+ccl_asm_file_quals(L, Qs) :- nb_getval('$ccl_file', F), forall(member(Q, Qs), ccl_refuse_on(F, L, ['meaningless \'', Q, '\' on asm outside function'])).
 ccl_asm_tail(_, T, basic(T)) --> ccl_p(')'), !.
 ccl_asm_tail(Qs, T, ext(Qs, T, Os, Is, Cs, Ls)) --> ccl_asm_sections(0, [], Ss), ccl_p(')'),
     { ccl_asm_section(1, Ss, Os), ccl_asm_section(2, Ss, Is), ccl_asm_section(3, Ss, Cs), ccl_asm_section(4, Ss, Ls) }.
@@ -9203,6 +9205,7 @@ ccl_block_items(Env0, Items) --> ccl_line(L0), { ccl_stmt_line_now(O), b_setval(
 ccl_block_items(_, []) --> [].
 ccl_block_item(Env, Env, directive(L, Text)) --> [tok(pp, Text, L)], { \+ ccl_include_spec(Text, _) }, !.   % an #include in a block is its file's text, which a raw read does not hold: the read stops (0.310), where its statements were dropped
 ccl_block_item(Env, Env, S) --> ccl_gnu_asm_stmt(S), !.   % GNU's asm statement (0.215), before a declaration's attributes take it
+ccl_block_item(_, _, _) --> ccl_asm_word, \+ ccl_peek(p, '('), !, { fail }.   % ... and one with no `(' is no label of a declaration (1.6.218): `asm int x;' in a C function was built with no word, its error lost with the statement; the walk names it (dr_syn_no_block/5)
 ccl_block_item(Env0, Env, I) --> ccl_cpp, ccl_id('__extension__'), ccl_peek(kw, using), !, ccl_block_item(Env0, Env, I).   % `__extension__ using T = ...;' (0.136): the word before a declaration is dropped, as before an expression (libc++ 21's linear_congruential_engine)
 ccl_block_item(Env, Env, '$splice'(Ds)) --> ccl_line(L), ccl_p('{'), ccl_pattern(P), ccl_p('}'), ccl_p(':='), !, ccl_expr(E), ccl_p(';'), { ccl_destructure(L, P, E, Ds) }.
 ccl_block_item(Env, Env, D) --> ccl_line(L), ccl_id(N), ccl_p(':='), !, { ccl_own_not(N) }, ccl_expr(E0), ccl_tie_name(Y), ccl_p(';'), { ccl_lit_resolve(E0, none, E), ccl_infer_decl(L, N, E, Y, D0), ccl_note_item(D0), ccl_autodrop_decl(D0, D) }.
