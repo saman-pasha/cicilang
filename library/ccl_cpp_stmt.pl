@@ -121,8 +121,12 @@ cpp_expr_temps(Ctx, E, E0, Ts) :- nb_getval('$cpp_temps', B), nb_setval('$cpp_te
     ->  nb_getval('$cpp_temps', Ts0), nb_setval('$cpp_temps', B), cpp_temps_named(Ts0, E0, Ts)
     ;   nb_setval('$cpp_temps', B), fail ).
 cpp_expr_or_cond('$cond'(Ctx), E, Eb) :- !, cpp_full_expr(Ctx, E, E0), cpp_cond_bool(E0, Eb).   % a condition's conversion to bool is of its full-expression (1.6.214)
-cpp_expr_or_cond('$switch'(Ctx), E, E1) :- !, cpp_full_expr(Ctx, E, E0), ( cpp_class_of_type_of(E0, _), cpp_scalar_conv(E0, E1) -> true ; E1 = E0 ).   % ... and a switch's to its integer
+cpp_expr_or_cond('$switch'(Ctx), E, E1) :- !, cpp_full_expr(Ctx, E, E0), cpp_switch_tied(E0), ( cpp_class_of_type_of(E0, _), cpp_scalar_conv(E0, E1) -> true ; E1 = E0 ).   % ... and a switch's to its integer
 cpp_expr_or_cond(Ctx, E, E0) :- cpp_full_expr(Ctx, E, E0).
+%% ... of which the class has one alone ([stmt.switch]/2, [conv]/5; 1.6.214): the first declared was taken
+cpp_switch_tied(E) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), \+ cpp_lib_class(C), findall(L-c(K, D, R), ( cpp_conv_fn_at(implicit, C, 0, base([], [int]), R, D, L, _), ( ccl_is_integer(R) -> true ; ir_bool_type(R) ), ir_unqual(R, U), cpp_type_key(U, K) ), Cs0),
+    findall(K, member(_-c(K, _, _), Cs0), Ks0), sort(Ks0, [_, _|_]), !, keysort(Cs0, Cs), findall(n(in(D, L), ['conversion to integral type ''', RS, '''']), ( member(L-c(_, D, R), Cs), ir_type_aka(R, RS) ), Ns), cpp_src_words(cpp_arg_words(E, S)), cpp_refuse_prog(with_notes(switch_conversions(S), Ns)).
+cpp_switch_tied(_).
 cpp_temps_around(L, Ts0, E00, How, stmt_expr(block(Ss))) :-
     cpp_cond_flags(Ts0, E00, E0, Ts1), cpp_temps_built_order(Ts1, E0, Ts), reverse(Ts, Order), cpp_temp_scope_parts(Order, Ts, Ds, Cs),   % ... and on unwinding, as a statement's (1.6.196): `for (;; get(4), boom(i))' whose step threw destroyed nothing
     (   How == value
@@ -293,7 +297,7 @@ cpp_stmt_(Ctx, coro_suspend(L, K, E0), coro_suspend(L, K, E, SK)) :- !, cpp_expr
 %% the exception leaves (ir_landing_pad). A handler binds its parameter to the caught object: by reference as C++
 %% says, and a class caught BY VALUE is bound to the object itself rather than a copy (named, not done).
 cpp_stmt_(Ctx, try(L, Body, Catches), try(L, Body1, Catches1)) :- !, ( Catches = [catch(terminate, _)] -> true ; cpp_eh_needed(try_requires_exceptions) ), nb_setval('$cpp_eh_used', yes),
-    cpp_stmt(Ctx, Body, Body1), cpp_catches(Ctx, Catches, Catches1).
+    cpp_in_frame(( ccl_declare('$sl'('$try'), base([], [int])), cpp_stmt(Ctx, Body, Body1) )), cpp_catches(Ctx, Catches, Catches1).   % the mark that a throw of an outer local meets (cpp_throw_movable/1)
 cpp_stmt_(Ctx, if(L, C, T, E), if(L, C2, T1, E1)) :- !, cpp_if_cond(Ctx, L, C, C2), cpp_stmt(Ctx, T, T1), ( E == none -> E1 = none ; cpp_stmt(Ctx, E, E1) ).
 cpp_stmt_(Ctx, while(L, C, S), while(L, C2, S1)) :- !, cpp_cond_once(Ctx, L, C, C2), cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, do(L, S, C), do(L, S1, C2)) :- !, cpp_stmt(Ctx, S, S1), cpp_do_cond_line(L), cpp_cond_once(Ctx, L, C, C2).
@@ -414,7 +418,7 @@ cpp_stmt_(Ctx, return(L, E), _) :- cpp_lambda_body_now(Ret), catch(cpp_unevaluat
 %% lvalue of type 'int'', as clang++ 23 has each
 cpp_stmt_(_, return(_, E), _) :- nb_getval('$cpp_in_lib', no), nonvar(E), E \== none, nb_getval('$cpp_ret', Ret), Ret \== none, cpp_return_ref_check(Ret, E), fail.
 cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_getval('$cpp_ret', Ret0), Ret0 \== none -> cpp_ref_call_value_check(Ret0, E0) ; true ),   % a call's class value for a reference result (1.6.134)
-    cpp_enum_raw_call(E, cpp_return_int_ptr(E0)), ( nb_getval('$cpp_ret', Ret1), Ret1 \== none, cpp_derived_prvalue(Ret1, E0, _) -> E1 = E0 ; cpp_temp_elide(E0, E1) ),
+    cpp_enum_raw_call(E, cpp_return_int_ptr(E0)), cpp_return_copy_check(E, E0), ( nb_getval('$cpp_ret', Ret1), Ret1 \== none, cpp_derived_prvalue(Ret1, E0, _) -> E1 = E0 ; cpp_temp_elide(E0, E1) ),
     (   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), cpp_copy_init_conv(returning, Ret, C, [E1], [E2a]), E2a \== E1   % A RETURN IS A COPY-INITIALIZATION (1.6.114; [over.match.copy]/1.2):
     ->  E2 = E2a                                                                                   % the value's conversion function to the class where no constructor takes its class as it is (cpp_copy_init_conv/5)
     ;   nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), ccl_type_of(E1, AT), AT \== unknown, \+ cpp_class_of_type_of(E1, C), cpp_converting_ctor(C, E1),
@@ -732,6 +736,7 @@ cpp_catches(Ctx, [catch(P, B)|Cs], [catch(R, T, N, B1)|Cs1]) :-
 %% `operator bool' (explicit or not: these are the contextual conversions C++ allows it), which is how a stream's
 %% sentry says whether the stream is good: `if (__s)'. Compared with zero as a struct, LLVM refused the icmp.
 cpp_to_bool(E, call(id(Name), [Obj])) :- cpp_class_of_type_of(E, C), ( nb_getval('$cpp_in_lib', no) -> cpp_method_on(E, C, operator(conv(base(_, [bool]))), [], Name, Hops) ; cpp_method(C, operator(conv(base(_, [bool]))), [], Name, Hops) ), !, cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj).
+cpp_to_bool(E, _) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), cpp_conv_tied(explicit, E, C, base([], [bool]), base([], [bool])), fail.
 cpp_to_bool(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), ( catch(cpp_arith_conv_result(C, R), _, fail) ; catch(cpp_ptr_conv_result(C, R), _, fail) ), cpp_conv_to(E, R, E1), E1 \== E, !.   % ... and by its conversion to another scalar where it has none to bool (1.6.196; [conv.general]/4): `if (x)' and `while (x)' over `operator int()' reached LLVM's parser, a struct compared with zero
 %% ... AND THROUGH ANOTHER CONVERSION FUNCTION, ITS SCALAR THE TRUTH VALUE (1.6.214; [conv]/4, [over.match.conv]): `if (i)' over a class with `operator int()', `!p' over
 %% one with `operator int *()', an enumeration's and a reference's; one that is not explicit. The condition reached LLVM's parser, and `(bool) p' was refused
@@ -776,7 +781,7 @@ cpp_conv_to(How, cond(C, A, B), T0, cond(C, A1, B1)) :- nb_getval('$cpp_in_lib',
     cpp_conv_arm(How, A, T0, A1), cpp_conv_arm(How, B, T0, B1), !.   % `int n = b ? Tag{4} : Tag{5};' calls the chosen arm's `operator int()'; the operator took the conditional's address, `not lowered yet: lvalue(cond(...))'
 cpp_conv_to(How, E, T0, cast(base([], [bool]), E2)) :- cpp_class_of_type_of(E, C), cpp_closure_class(C), catch(ccl_resolve_type(T0, base(_, [bool])), _, fail),   % A CLOSURE AS A TRUTH VALUE (1.6.196; [conv.bool]): its pointer to a function, never null; LLVM refused the comparison of the closure with 0
     cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator(conv(PT)), _, _, _), Ms), !, cpp_warn(closure_true), cpp_conv_to(How, E, PT, E2).
-cpp_conv_to(How, E, T0, E1) :- cpp_conv_target(T0, T), ( cpp_class_of_type(T, TC) -> cpp_class_of_type_of(E, C), C \== TC ; cpp_class_of_type_of(E, C) ), cpp_conv_op(How, E, C, T, Name, Hops), !, cpp_conv_object(E, E2, Pre), cpp_hops(E2, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_conv_wrap(Pre, call(id(Name), [Obj]), E1).   % a scalar wanted, or ANOTHER class (0.79): the operator's result is the value
+cpp_conv_to(How, E, T0, E1) :- cpp_conv_target(T0, T), ( cpp_class_of_type(T, TC) -> cpp_class_of_type_of(E, C), C \== TC ; cpp_class_of_type_of(E, C) ), cpp_conv_op(How, E, C, T, Name, Hops), !, cpp_conv_tied(How, E, C, T, T0), cpp_conv_object(E, E2, Pre), cpp_hops(E2, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_conv_wrap(Pre, call(id(Name), [Obj]), E1).   % a scalar wanted, or ANOTHER class (0.79): the operator's result is the value
 %% ... AND A REFERENCE TARGET IS LOOKED THROUGH, ITS TOP-LEVEL QUALIFIERS WITH IT ([dcl.init.ref]/5,
 %% [over.ics.user]: the operator makes a PRVALUE and the reference binds to it, so neither the reference
 %% nor the `const' on it is the conversion's business). THE SCORER AND THE EMITTER DISAGREED: `cpp_arg_fit_'
@@ -892,7 +897,7 @@ cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = call(id(_), _), cpp_class_of_type(T,
 cpp_conv_op(How, E, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(T, RT), cpp_obj_const(E, K), member(Mode, [exact, fits]),
     findall(CT0-Qs, cpp_conv_member_(Mode, How, C, RT, CT0, _, Qs), Cs), Cs \== [],
     findall(CT0-Qs, ( member(CT0-Qs, Cs), ( memberchk(const, Qs) -> K == const ; K \== const ) ), Cs1), append(Cs1, Cs, Cs2),
-    member(CT-_, Cs2), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
+    ( Mode == fits -> cpp_conv_ranked(C, RT, Cs2, Cs3) ; Cs3 = Cs2 ), member(CT-_, Cs3), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', yes), ccl_resolve_type(T, RT), cpp_conv_member(How, C, RT, CT0, _), cpp_method(C, operator(conv(CT0)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, []) :- ccl_resolve_type(T, RT), cpp_conv_template(How, C, RT, Name), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- \+ cpp_lib_class(C), ccl_resolve_type(T, RT), cpp_conv_base(C, B), cpp_conv_template(How, B, RT, Name), catch(cpp_base_hops(C, B, Hops), _, fail), !.   % ... AND A BASE'S (1.6.214; [class.conv.fct]/5): `f(d)' of a derived class handed the object's own bytes
@@ -911,6 +916,26 @@ cpp_conv_targs([], _, []).
 cpp_conv_targs([tparam(_, P, _)|TPs], B, [A|As]) :- !, memberchk(P-A, B), cpp_conv_targs(TPs, B, As).
 cpp_conv_targs([_|TPs], B, As) :- cpp_conv_targs(TPs, B, As).   % a requires-clause's entry, which the explicit candidate holds to
 cpp_conv_result(C, T, RCT) :- ccl_resolve_type(T, RT), cpp_conv_member(implicit, C, RT, _, RCT), !.
+%% TWO CONVERSION FUNCTIONS WHOSE RESULTS THE SCALAR TARGET TAKES ALIKE ARE AMBIGUOUS ([over.match.conv], [over.ics.rank]/3.3; 1.6.214): `double d = t;' over a class with
+%% `operator int()' and `operator long()' took the first declared, with no word, and so did a call's argument, a return, a truth value and a cast. A result of the target's
+%% own type is the one, then one that is promoted to it, then any other's
+cpp_conv_tied(How, E, C, T, T0) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), catch(ccl_resolve_type(T, RT), _, fail), ( ccl_is_arith(RT) ; RT = ptr(_, _) ), \+ cpp_conv_member_(exact, How, C, RT, _, _, _),
+    cpp_obj_const(E, K0), findall(Kc-(Rk-c(Ky, D, L)), ( cpp_conv_fn_at(How, C, 0, RT, RCT, D, L, Qs), ( memberchk(const, Qs) -> Kc = const ; Kc = no ), cpp_conv_rank(RT, RCT, Rk), ir_unqual(RCT, U), cpp_type_key(U, Ky) ), KCs),
+    ( ( K0 == const -> Kw = const ; member(no-_, KCs) -> Kw = no ; Kw = const ) -> true ), findall(X, member(Kw-X, KCs), Cs0), keysort(Cs0, Cs),   % the object's own const first
+    Cs = [Rk1-c(K1, _, _)|_], findall(X, member(Rk1-X, Cs), Xs), member(c(K2, _, _), Xs), K2 \== K1, !,
+    findall(L-n(in(D, L), ['candidate function']), member(c(_, D, L), Xs), Ns0), keysort(Ns0, Ns1), findall(N, member(_-N, Ns1), Ns), cpp_src_words(cpp_arg_words(E, S)), ir_type_aka(T0, TS), cpp_refuse_prog(with_notes(ambiguous_conversion(S, TS), Ns)).
+cpp_conv_tied(_, _, _, _, _).
+cpp_conv_fn_at(How, C, _, RT, RCT, C, L, Qs) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, Qs, _, operator(conv(CT0)), [], _, _), Ms), ( How == explicit -> true ; \+ cpp_is_explicit(C, Qs) ), cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, R0), cpp_conv_result_type(R0, RCT), cpp_conv_fits(RT, RCT).
+cpp_conv_fn_at(How, C, K, RT, RCT, D, L, Qs) :- K < 16, K1 is K + 1, cpp_base_scope(C, B), cpp_conv_fn_at(How, B, K1, RT, RCT, D, L, Qs).
+%% ... the functions that fit, the best ranked first in the order that they are declared: `int j = b;' of `operator double()' before `operator char()' is the char's
+cpp_conv_ranked(C, RT, Cs, Ds) :- findall(R-(CT0-Qs), ( member(CT0-Qs, Cs), ( catch(( cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, R0), cpp_conv_result_type(R0, RCT), cpp_conv_rank(RT, RCT, R1) ), _, fail) -> R = R1 ; R = 3 ) ), Ks0), keysort(Ks0, Ks), findall(X, member(_-X, Ks), Ds).
+cpp_conv_rank(RT, RCT, R) :- ccl_is_arith(RCT), \+ ir_bool_type(RT), !, ( cpp_conv_promotes(RT, RCT) -> R = 1 ; R = 2 ).
+cpp_conv_rank(ptr(_, P0), ptr(_, A0), R) :- !, once(ccl_resolve_type(P0, P)), once(ccl_resolve_type(A0, A)), cpp_level_cv(P, Q1), cpp_level_cv(A, Q2), subtract(Q2, Q1, []), ( Q1 == Q2 -> R = 1 ; R = 2 ).
+cpp_conv_rank(_, _, 2).
+cpp_conv_promotes(base(_, [double]), base(_, [float])) :- !.
+cpp_conv_promotes(base(_, S), RCT) :- S == [int], ccl_promote(RCT, T), T = base(_, [int]).
+%% ... AND SO IS THE OPERAND OF A BUILT-IN OPERATOR ([over.built]; 1.6.214): `t + 1', `-t' and `n * t' over a class of two arithmetic conversion functions
+cpp_conv_many(E) :- cpp_class_of_type_of(E, C), \+ cpp_lib_class(C), findall(K, ( cpp_conv_fn_at(implicit, C, 0, base([], [int]), RCT, _, _, _), ir_unqual(RCT, U), cpp_type_key(U, K) ), Ks0), sort(Ks0, [_, _|_]).
 %% THE CONVERSION FUNCTION WHOSE RESULT IS THE TARGET ITSELF comes first ([over.match.conv], [over.ics.rank]/3.3: the identity beats a
 %% standard conversion of the result): a class with `operator int()' and `operator long()' (`operator T()' of S<long>) converts to a
 %% `long' through the second, where the first declared served every arithmetic target (0.117: S<long>'s `long t = s;' gave `operator
@@ -1514,8 +1539,15 @@ cpp_nrvo_defers(N, F, [P|Ps], [P|Qs]) :- cpp_nrvo_defers(N, F, Ps, Qs).
 %% -- of object type or an rvalue reference, never a member, a global, a static or an lvalue reference: `return s;' of a
 %% member was moved out of it, and a later call read an empty string
 cpp_implicitly_movable(id(N)) :- atom(N), ccl_locals(Fs), member(F, Fs), memberchk(N-T, F), !, \+ memberchk('$sl'(N)-_, F), \+ ccl_resolve_type(T, ref(_, _)).
+%% ... AND IN A THROW (1.6.214; [class.copy.elision]/3.2): a local, a parameter or an rvalue reference of the function whose scope the innermost try around the throw
+%% does not end; `throw m;' of a class with a copy and a move constructor called the copy's, and one with a move alone was refused
+cpp_throw_movable(E) :- cpp_implicitly_movable(E), E = id(N), ccl_locals(Fs), append(Is, [F|_], Fs), memberchk(N-_, F), !, \+ ( member(I, Is), memberchk('$sl'('$try')-_, I) ).
 %% ... AN ARM THAT NAMES A LOCAL IS COPIED, NEVER MOVED (1.6.196; [class.copy.elision]/3: the operand alone that is an id-expression is movable): `M x(1), y(2);
 %% return b ? x : y;' took M's move constructor
+%% ... and a class with no copy is returned from no lvalue but one that is moved (1.6.214; [class.copy.ctor]/6): `NC f(NC &d) { return d; }' handed the bytes, with no word
+cpp_return_copy_check(E, E0) :- nb_getval('$cpp_in_lib', no), nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, C), \+ cpp_lib_class(C), cpp_lvalue(E0), cpp_class_of_type_of(E0, C),
+    ( cpp_implicitly_movable(E) -> cpp_sdecl(C, copy_ctor, delete), \+ cpp_sdecl(C, move_ctor, _) ; cpp_sdecl(C, copy_ctor, delete) -> true ; \+ catch(cpp_special_there(C, copy), _, fail) ), cpp_uncopied_arg(C, W), !, cpp_refuse_prog(W).
+cpp_return_copy_check(_, _).
 %% A RETURNED VALUE OF THE RESULT'S CLASS IS CONSTRUCTED through its copy or move constructor where its class has a destructor,
 %% or a copy or a move constructor with a body of its own (0.197: such a class without a destructor was copied as its bytes,
 %% and the constructor's effects were lost); a defaulted one is memberwise, which the bytes are where nothing is destroyed
@@ -2909,6 +2941,8 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ->  ( cpp_copy_ctor(C, rref) -> cpp_move_temp(C, X, A01) ; cpp_copy_temp(C, X, A01) ), cpp_byval_arg(C, A01, A1)
     ;   cpp_class_of_type(PT, C), cpp_ret_constructs(C), cpp_lvalue(A)
     ->  cpp_copies_made(C, copy), ( cpp_copy_ctor(C, ref) -> cpp_copy_temp(C, A, A01), cpp_byval_arg(C, A01, A1) ; cpp_uncopied_arg(C, W) -> cpp_refuse_prog(W) ; cpp_refuse(0, class_with_destructor_by_value(C)) )   % its implicit copy too (1.6.196): `f(p)' over `struct P { int n; std::string s; }' where no copy of P stood before it
+    ;   nb_getval('$cpp_in_lib', no), cpp_class_of_type(PT, C), \+ cpp_lib_class(C), cpp_lvalue(A), cpp_class_of_type_of(A, C), ( cpp_sdecl(C, copy_ctor, delete) -> true ; \+ catch(cpp_special_there(C, copy), _, fail) ), cpp_uncopied_arg(C, W)   % ... and of a class that nothing destroys (1.6.214): `g(d)' of `NC(const NC &) = delete' handed its bytes, with no word
+    ->  cpp_refuse_prog(W)
     ;   cpp_class_of_type(PT, C), cpp_class_of_type_of(A, D), D \== C, cpp_base_hops(D, C, Hops)   % A DERIVED OBJECT WHERE ITS BASE IS TAKEN BY VALUE is SLICED to the base sub-object ([conv.ptr]/[class.copy]): libc++'s `__priority_tag<1>()' handed to the `__priority_tag<0>' fallback of __try_key_extraction_impl
     ->  (   A = compound_lit(_, init([])) -> A1 = compound_lit(base([], [typedef(C)]), init([]))
         ;   Hops == []                                                                        % ... AND WITH NO HOPS every base on the path is EMPTY (0.89's rule: such a base has no sub-object, so the object IS it): the value carries nothing but its TYPE must still be the base's, and the guard `Hops \== []' left `__priority_tag<1>' where `__priority_tag<0>' was wanted -- LLVM refused the store. The evaluation is kept beside the base's own empty aggregate, since A may have effects.

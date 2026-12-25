@@ -3093,6 +3093,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   declarations the words cannot mean falls out (`dr_wr_rank/5`), and where the sites that are left do not agree, a
   template's parameter names the scope or the text does not show the type plainly, the words stay as they were.
   Fixtures `written1.cpp`, `written2.c`. (1.6.196)
+- ... AND IN ITS OWN NAMESPACE AND CLASS BY ITS BARE NAME (`dr_ns_unsaid/4`): `'A'` in `namespace n`, a member's body
+  and a function defined out of its scope, where the words said `'n::A'`; the scopes that are open at the error's line
+  are read from the file's tokens (`dr_ns_walk/7`), a name that the item writes with its scope, `n::A a`, keeps it,
+  and so do the words that name a declaration, `no member named 'x' in 'n::A'` and kin. A candidate's note names the
+  argument's type so too. A NOTE STANDS AT THE CLASS OF ITS OWN SCOPE where several have one name (`dr_class_at/6`), a
+  const member's at the member of its class; an array member's `declared here` at its declaration's begin
+  (`dr_member_begins/4`). Fixtures `nswords1.cpp` to `nswords4.cpp`, `classnotes1.cpp`, `arrnote1.c`. (1.6.214)
 - A TYPEOF'S OPERAND IS SPELLED WITH EACH OPERATOR (1.6.196; clang's StmtPrinter; `ccl_spell_operand/2`,
   `ccl_spell_at/3`): a member, an index, the unary and the binary operators, a cast, a `sizeof` of a type, a
   conditional and a comma, the parentheses those that the precedences ask. And a type's text in the lowering's words
@@ -12196,6 +12203,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   struct took the scalar zero of `cpp_zero_of/2`, an `int' stored into a struct. `placeplain.cpp`. (0.112)
 - The result of a placement new borrows the address it was given (`ck_borrows_from` on the desugaring's `$at`):
   `int *p = new (buf) int(7)' over a local buffer was a loose pointer, `plain pointer not consumed'. (0.112)
+- ... IN STATIC STORAGE IT IS STATIC STORAGE'S, AND OVER A POINTER TO NEW MEMORY IT IS THAT VERY POINTER
+  (`ck_static_value/1`, `ck_whole_value/2`, the walk of a statement expression, which takes no `$at`): `B *b = new
+  (buf) B;` of a class with a constructor over the file's or a static local's buffer, and `B *b = new (p) B; b->~B();
+  ::operator delete(p);`, were `plain pointer not consumed`, valid programs refused; the memory not freed and a use
+  after its free are still said. Fixture `placenew1.cpp`. (1.6.214)
 
 ### Range-for and structured bindings
 
@@ -15863,6 +15875,11 @@ is in `test/cpp/run/`.
   ([expr.pre.incr]/1): `u++` of an unscoped one too is `cannot increment expression of enum type 'U'`, and the
   program's own `operator++(E &, int)` is called by `e++`, where the integer stepped. Fixtures `scopedenum1.cpp` to
   `scopedenum4.cpp`. (1.6.214)
+- A SCALAR FOR A RECORD AT FILE SCOPE IS REFUSED WHERE IT STANDS (C17 6.7.9/13, [dcl.init.general]/16; `ir_gconst/3`):
+  `struct N g = 1;`, a static local's and a static data member's were LLVM's parser's error, and with -fsyntax-only no
+  word, in C and in C++. A static data member's definition is asked as an object's, `int *S::p = 5;` built
+  (`cpp_static_enum_check/6`), and its constructor's words stand at its own line. Fixtures `plainglob1.cpp`,
+  `plainglob2.c`, `statdef1.cpp`. (1.6.214)
 - AN OPERATOR THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/6; `cpp_op_lookup_check/4`): `d + 1`, `d
   == e`, `d(1)` and `d[1]` over `struct D : B1, B2`, each base with one, called the first base's, with no word;
   `member 'operator+' found in multiple base classes of different types`, and then `use of overloaded operator '+' is
@@ -15871,6 +15888,44 @@ is in `test/cpp/run/`.
   ([over.match.best]/2, [over.built]; `cpp_member_op_beaten/5`): `c + 3` over `C operator+(const C &)`, `C(int)` and
   `operator bool()` is ambiguous; the member was called. clang++'s notes of its built-in candidates, some eighty of
   them, are not said. Fixtures `opbases1.cpp`, `opbases2.cpp`, `opbuiltin1.cpp`. (1.6.214)
+- TWO CONVERSION FUNCTIONS THAT A SCALAR TARGET TAKES ALIKE ARE AMBIGUOUS ([over.match.conv], [over.ics.rank]/3.3;
+  `cpp_conv_tied/5` in `cpp_conv_to/4` and `cpp_to_bool/2`, `cpp_conv_rank/3`): `double d = t;` over `operator int()`
+  and `operator long()` took the first declared, with no word, and so did an assignment, an argument, a return, a
+  cast, a truth value and a switch (`cpp_switch_tied/1`); `conversion from 'Two' to 'double' is ambiguous`, a note a
+  function and the parameter's. A result of the target's type is the one, then one that is promoted to it, then any
+  other's, and the functions of the object's own const come before the others; `int j = b;` over `operator double()`
+  declared before `operator char()` calls the char's (`cpp_conv_ranked/4`). A BUILT-IN OPERATOR OVER SUCH A CLASS IS
+  AMBIGUOUS TOO ([over.built]; `cpp_conv_many/1`): `t + 1`, `-t`, `n += t`; clang++'s notes of its built-in candidates
+  are not said. A library's class is asked not. Fixtures `convamb1.cpp`, `convamb2.cpp`, `convrank1.cpp`,
+  `opamb1.cpp`. (1.6.214)
+- A POINTER TO MEMBER TAKES A NULL POINTER CONSTANT, ONE OF ITS OWN TYPE AND ONE OF A BASE'S MEMBER ([conv.mem]/1, /2;
+  `cpp_memptr_misfit/4` in `cpp_int_ptr_words/4`, `cpp_type_misfit_pair/2` and `cpp_memptr_fit/3`): `int A::*p =
+  &B::j;`, a member of another type, a derived class's, one by a virtual base, an integer, and a pointer to member for
+  an integer or a pointer were built at each site; `cannot initialize a variable of type 'int A::*' with an rvalue of
+  type 'int B::*': different classes ('A' vs 'B')`. `&D::b` OF A BASE'S DATA MEMBER IS OF THE BASE ([expr.unary.op]/3;
+  `cpp_data_home/3`), `int B::*`. A pointer to member function is worded `int (A::*)()`. Fixtures `mptrconv1.cpp`,
+  `mptrconv2.cpp`, `mptrbase1.cpp`. (1.6.214)
+- AN EXPLICIT DESTRUCTOR CALL IS DISPATCHED WHERE THE DESTRUCTOR IS VIRTUAL ([class.dtor]/14; `cpp_dtor_call/4`):
+  `b->~B()` over a D's object called B's alone, with no word. One by its class's scope, `p->A::~A()`, which was not
+  read, is that class's own over the base's part. The name is of the object's type (`cpp_dtor_named/2`): `a.~B()` over
+  an A and `i.~L()` over an int were built. Fixtures `dtorcall1.cpp`, `dtorvirt1.cpp`, `dtorname1.cpp`. (1.6.214)
+- A THROWN LOCAL IS MOVED ([class.copy.elision]/3.2; `cpp_throw_movable/1`): `throw m;` of a local, a parameter or an
+  rvalue reference whose scope the innermost try around the throw does not end; the copy constructor was called, with
+  no word, and a class with a move alone was refused. A const one, and one that an inner try leaves, is copied. The
+  exception object's copy and its destructor are there for the throw (`cpp_throw_dtor/2`): a deleted copy, a deleted
+  and a private destructor were thrown, with no word. Fixtures `throwmove1.cpp`, `throwbad1.cpp`. (1.6.214)
+- A CLASS WITH NO COPY THAT NOTHING DESTROYS IS HANDED AND RETURNED BY NO LVALUE EITHER ([class.copy.ctor]/6;
+  `cpp_copies_/3`, `cpp_return_copy_check/2`): `g(d)` and `return d;` of `NC(const NC &) = delete` with no destructor
+  handed the bytes, with no word; one with a destructor was refused already. A SCALAR CAST TO A CLASS THAT DOES NOT
+  TAKE IT is `no matching conversion for static_cast from 'int *' to 'A'` (`cpp_named_cast_word/4`), a C-style and a
+  functional cast's too; the bytes of the value were the object's. From C++20 on an aggregate's is a parenthesized
+  initialization. Fixtures `delcopyarg1.cpp`, `castagg1.cpp`. (1.6.214)
+- THE TEMPLATES OF AN ARGUMENT'S NAMESPACE TIE WITH THE ORDINARY ONES ([basic.lookup.argdep], [temp.func.order];
+  `cpp_tmpls_ranked/4`): `t(a)` of an `n::A` over the file's `template <class T> int t(T)` and n's is ambiguous; the
+  file's was called. A CLASS THAT THE FILE DECLARES OUTSIDE EVERY NAMESPACE IS OF NONE, whatever namespace has one of
+  its name (`cpp_own_class_ns/2`, `cpp_pf_ns_path/5`): `k(a)` of the file's A found `n::k`, and `__PRETTY_FUNCTION__`
+  of its member was `void n::A::m()`, both with no word. Fixtures `adltmpl1.cpp`, `adltmpl2.cpp`, `pfnames1.cpp`.
+  (1.6.214)
 - A BRACED LIST FOR A CLASS IS A USER-DEFINED CONVERSION ([over.ics.list]/7, /8; `cpp_arg_fit_/3`), below a scalar's
   `{7}`: `g({7})` beside `g(A)`
   and `g(double)` called `g(A)`, with no word; a list of one value of the class is the value's own
@@ -31980,7 +32035,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   escapes of a stringized text; two words of one line whose order clang takes from their columns, where one names no
   token of the line; `typeof(a)` of an object whose type nothing declares, which says the type's name again; the notes
   of a constant evaluation in C++ and of a template among a call's candidates.
-- WHAT THE EXPRESSIONS' AND THE LAMBDAS' ROUND OF 1.6.214 LEAVES: a local that a lambda in a template names and
+- WHAT THE EXPRESSIONS' AND THE LAMBDAS' ROUND OF 1.6.214 LEAVES: `a.m = 1` over a member function, `for (auto z : a)`, `static_assert(a)`, an incomplete template's instance and `auto [p, q] = a` of too many names over a plain struct, each refused in other words; a local that a lambda in a template names and
   captures not is said at the instance alone; clang++'s notes of its built-in candidates for an ambiguous operator; of
   several case labels of one value the first pair alone; a placement new with no <new>, which clang++ refuses; `W e;`
   over a class template that deduces nothing says `incomplete type`; `const int &S::cm;` defined out of its class with

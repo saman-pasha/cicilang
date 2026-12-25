@@ -2954,9 +2954,10 @@ dr_diag(F, not_lowered(binary_operands(A, B0)), where(_, line(L))) :- !, dr_seco
 dr_diag(F, not_lowered(scalar_required(A)), where(_, line(L))) :- !, dr_error(F, L, ['used type ''', A, ''' where arithmetic or pointer type is required']).   % a record as the condition of `?:' (1.6.1, ir_scalar_expr/2)
 dr_diag(F, not_lowered(scalar_statement(A)), where(_, line(L))) :- !, dr_error(F, L, ['statement requires expression of scalar type (''', A, ''' invalid)']).   % a record as the condition of if, while, do or for (1.6.1)
 dr_diag(F, not_lowered(const_var(N, A)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to variable ''', N, ''' with const-qualified type ''', A, '''']).   % C: a const place, in clang's words (1.6.22, ir_c_const_place/2)
+dr_diag(F, not_lowered(const_member(M, A, _)), W) :- !, dr_diag(F, not_lowered(const_member(M, A)), W).
 dr_diag(F, not_lowered(const_member(M, A)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to non-static data member ''', M, ''' with const-qualified type ''', A, '''']).
 dr_diag(F, not_lowered(const_method_member(M)), where(_, line(L))) :- !, dr_error(F, L, ['cannot assign to non-static data member within const member function ''', M, '''']).   % C++: a const member function's write of a member (1.6.24)
-dr_diag(F, not_lowered(const_data_member(Pl, [f(M, Nd)|_])), where(_, line(L))) :- !, ( Pl = variable(N) -> Ps = ['variable ''', N, ''''] ; Pl = member(N) -> Ps = ['non-static data member ''', N, ''''] ; Ps = [lvalue] ), ( Nd == nested -> NW = 'nested ' ; NW = '' ),
+dr_diag(F, not_lowered(const_data_member(Pl, [f(M, Nd, _)|_])), where(_, line(L))) :- !, ( Pl = variable(N) -> Ps = ['variable ''', N, ''''] ; Pl = member(N) -> Ps = ['non-static data member ''', N, ''''] ; Ps = [lvalue] ), ( Nd == nested -> NW = 'nested ' ; NW = '' ),
     append(['cannot assign to '|Ps], [' with ', NW, 'const-qualified data member ''', M, ''''], Ws), dr_error(F, L, Ws).
 dr_diag(F, not_lowered(read_only), where(_, line(L))) :- !, dr_error(F, L, ['read-only variable is not assignable']).
 dr_diag(F, not_lowered(member_not_constructed(_, C, _)), where(_, line(L))) :- atom(C), \+ sub_atom(C, _, _, _, '.'), !, dr_error(F, L, ['no matching constructor for initialization of ''', C, '''']).   % C++: a member's initializer that no constructor takes, in clang++'s words (1.6.22); an instance's or a keyed class's name keeps the term
@@ -3393,12 +3394,21 @@ dr_value_text(ambiguous_member(M), ['call to member function ''', S, ''' is ambi
 dr_value_text(ambiguous_object(S), ['call to object of type ''', S, ''' is ambiguous']).   % (1.6.196, cpp_refuse_tied/3)
 dr_value_text(not_implicitly(A, B), ['value of type ''', A, ''' is not implicitly convertible to ''', B, '''']).   % (1.6.214, cpp_case_type_check/2)
 dr_value_text(enum_step(W, A), ['cannot ', W, ' expression of enum type ''', A, '''']).   % (1.6.214, cpp_scoped_op_word/4)
-dr_value_text(ambiguous_operator(Op, [A]), ['use of overloaded operator ''', Op, ''' is ambiguous (with operand type ''', A, ''')']).
+dr_value_text(ambiguous_operator(Op, [A]), ['use of overloaded operator ''', Op, ''' is ambiguous (operand type ''', A, ''')']).
 dr_value_text(ambiguous_operator(Op, [A, B]), ['use of overloaded operator ''', Op, ''' is ambiguous (with operand types ''', A, ''' and ''', B, ''')']).
 dr_value_text(ambiguous_ctor(C, _), ['call to constructor of ''', S, ''' is ambiguous']) :- ( C = text(S) -> true ; dr_class_spelled(C, S) ).
 dr_value_text(ambiguous_conversion(A, S), ['conversion from ''', A, ''' to ''', S, ''' is ambiguous']).
 dr_value_text(ambiguous_cast(K, A, C), ['ambiguous conversion for ', W, ' from ''', A, ''' to ''', S, '''']) :- dr_cast_spelled(K, W), dr_class_spelled(C, S).
 dr_value_text(ref_paren_list(T), ['cannot initialize reference type ''', T, ''' with a parenthesized initializer list']).   % (1.6.92)
+dr_value_text(throw_incomplete(_, S, pointer), ['cannot throw pointer to object of incomplete type ''', S, '''']) :- !.
+dr_value_text(throw_incomplete(_, S, _), ['cannot throw object of incomplete type ''', S, '''']).
+dr_value_text(throw_abstract(C), ['cannot throw an object of abstract type ''', S, '''']) :- dr_class_spelled(C, S).
+dr_value_text(throw_dtor_access(A, C), ['exception object of type ''', S, ''' has ', A, ' destructor']) :- dr_class_spelled(C, S).   % (1.6.214, cpp_throw_dtor/2)
+dr_value_text(switch_conversions(A), ['multiple conversions from switch condition type ''', A, ''' to an integral or enumeration type']).   % (1.6.214, cpp_switch_tied/1)
+dr_value_text(memptr_virtual(A, B), ['conversion from pointer to member of class ''', A, ''' to pointer to member of class ''', B, ''' via virtual base ''', A, ''' is not allowed']).
+dr_value_text(dtor_misnamed(T, A), ['destructor type ''', T, ''' in object destruction expression does not match the type ''', A, ''' of the object being destroyed']).   % (1.6.214, cpp_dtor_misnamed/3)
+dr_value_text(pseudo_misnamed(A, T), ['the type of object expression (''', A, ''') does not match the type being destroyed (''', T, ''') in pseudo-destructor expression']).
+dr_value_text(dtor_unknown(N), ['undeclared identifier ''', N, ''' in destructor name']).
 dr_value_text(scalar_paren_list(T), ['cannot initialize non-class type ''', T, ''' with a parenthesized initializer list']).   % (1.6.196)
 dr_value_text(ref_list_temp(T), ['non-const lvalue reference to type ''', T, ''' cannot bind to an initializer list temporary']).   % (1.6.92)
 dr_value_text(targ_kind(type, _, _), ['template argument for template type parameter must be a type']).
@@ -5352,7 +5362,7 @@ dr_warn_note(noproto_conflict(_, _, note(NL)), F, _) :- !, dr_note_line(F, NL, [
 dr_warn_note(unused_cmp(equality, note), F, L) :- !, dr_place(F, L), write(': note: use \'=\' to turn this equality comparison into an assignment'), nl, dr_mnote_say.
 dr_warn_note(unused_cmp(inequality, note), F, L) :- !, dr_place(F, L), write(': note: use \'|=\' to turn this inequality comparison into an or-assignment'), nl, dr_mnote_say.
 dr_warn_note(W, F, _) :- ( W = index_past(_, _, note(member(Tag, Nm), _)) ; W = index_before(_, note(member(Tag, Nm), _)) ), !,
-    ( catch(dr_member_line(F, Tag, Nm, DL), _, fail) -> write(F), write(':'), write(DL), write(': note: array \''), write(Nm), write('\' declared here'), nl ; true ).
+    ( catch(dr_member_begins(F, Tag, Nm, DL), _, fail) -> write(F), write(':'), write(DL), write(': note: array \''), write(Nm), write('\' declared here'), nl ; true ).
 dr_warn_note(W, F, _) :- ( W = index_past(_, _, note(Nm, DL)) ; W = index_before(_, note(Nm, DL)) ), !, write(F), write(':'), write(DL), write(': note: array \''), write(Nm), write('\' declared here'), nl.
 dr_warn_note(noted(_, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ),
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, PN1), _, fail) -> write(PF), write(':'), write(PL), write(': note: passing argument to parameter '),
@@ -5426,13 +5436,23 @@ dr_note_place(any_decl(N, L1), F, L) :- ( findall(L0, ( catch('$cpp_fn_at'(N, _,
 dr_note_place(decl(N, L1), F, L) :- dr_name_decl_line(F, N, L1, L).   % the declaration of a name before a line
 dr_note_place(local(N, L1), F, L) :- dr_file_tokens(F, Ts), ( dr_local_line(Ts, N, L1, [f(0, 0, 0)], L) -> true ; dr_name_decl_line(F, N, L1, L) ).   % the declaration of a local or a parameter that a line sees (1.6.214, cpp_uncap_say/1)
 dr_note_place(close(L0), F, L) :- dr_close_line(F, L0, L).   % the closing brace of the body that begins at a line or after it
-dr_note_place(member(C0, M), F, L) :- dr_class_plain(C0, C), dr_member_line(F, C, M, L).
-dr_note_place(class(C0), F, L) :- dr_class_plain(C0, C), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, L)|Rest], Ts), memberchk(K, [struct, class, union]), dr_class_body_next(Rest), !.
-dr_note_place(base(C0, B0), F, L) :- dr_class_plain(C0, C), dr_class_plain(B0, B), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, _)|Rest], Ts), memberchk(K, [struct, class]), append(Hd, [tok(p, '{', _)|_], Rest), !, memberchk(tok(id, B, L), Hd).   % a base in its class's head (1.6.214)
+dr_note_place(member(C, M), F, L) :- dr_member_line(F, C, M, L).
+dr_note_place(class(C0), F, L) :- dr_class_at(F, C0, _, _, L, _), !.
+dr_note_place(base(C0, B0), F, L) :- dr_class_plain(B0, B), dr_class_at(F, C0, _, _, _, Rest), append(Hd, [tok(p, '{', _)|_], Rest), !, memberchk(tok(id, B, L), Hd).   % a base in its class's head (1.6.214)
 dr_note_place(in(C, L), F, L) :- dr_note_place(class(C), F, _).   % a line of a class that the file itself defines
 dr_note_place(fn(operator(_), L), F, L) :- !, dr_file_tokens(F, Ts), memberchk(tok(kw, operator, L), Ts).   % a free operator's (1.6.214)
 dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), ( memberchk(tok(id, N, L), Ts) -> true ; atomic_list_concat(Ns, '.', N), last(Ns, M), memberchk(tok(id, M, L), Ts) -> true ; sub_atom(N, 0, _, _, 'op.'), memberchk(tok(_, operator, L), Ts) ).   % a namespace's, `n.f', by its own word (1.6.214)
 dr_class_plain(C0, C) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), atom(C1) -> true ; C1 = C0 ), atomic_list_concat(Ps, '.', C1), last(Ps, C).   % the name that the class's own text has
+%% where the file defines the class X: its key's word, its name, the name's line and the tokens after it; of several of one name the one in X's own scopes (1.6.214),
+%% where a note under `n::A' named the line of the file's `A'
+dr_class_at(F, X, K, C, L, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), append(Ps, [C], Ss), !, dr_file_tokens(F, Ts), dr_class_scan(Ts, C, [], [], Hs), Hs = [H0|Hs1],
+    ( Hs1 \== [], findall(Ns, ( member(h(St, _, _, _), Hs), reverse(St, St1), append(St1, Ns) ), Nss), ( nth0(I, Nss, Ps) -> true ; Ps \== [], nth0(I, Nss, Ns1), append(_, Ps, Ns1) ) -> nth0(I, Hs, H) ; H = H0 ), H = h(_, K, L, R).
+dr_class_scan([], _, _, _, []).
+dr_class_scan([tok(p, '{', _)|Ts], C, St, It, Hs) :- !, ( dr_ns_head(It, Ns) -> true ; Ns = [] ), dr_class_scan(Ts, C, [Ns|St], [], Hs).
+dr_class_scan([tok(p, '}', _)|Ts], C, St, _, Hs) :- !, ( St = [_|St1] -> true ; St1 = [] ), dr_class_scan(Ts, C, St1, [], Hs).
+dr_class_scan([tok(p, ';', _)|Ts], C, St, _, Hs) :- !, dr_class_scan(Ts, C, St, [], Hs).
+dr_class_scan([T, tok(id, C, L)|Ts], C, St, It, Hs) :- T = tok(_, K, _), memberchk(K, [struct, class, union]), dr_class_body_next(Ts), !, Hs = [h(St, K, L, Ts)|Hs1], dr_class_scan(Ts, C, St, [tok(id, C, L), T|It], Hs1).
+dr_class_scan([T|Ts], C, St, It, Hs) :- dr_class_scan(Ts, C, St, [T|It], Hs).
 dr_class_body_next([tok(p, P, _)|Ts]) :- ( P == '{' -> true ; P == ':' ; P == '<', append(_, [tok(p, '{', _)|_], Ts) ), !.
 dr_class_body_next([tok(_, final, _)|Ts]) :- dr_class_body_next(Ts).
 dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(_, [tok(K, P, _), tok(id, N, L0), tok(p, Q, _)|_], Ts), integer(L0), L0 =< L1, memberchk(Q, ['=', ';', ',', '{', '[', ')']), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else]) ; memberchk(P, ['*', '&']) ) ), Ls), last(Ls, L).
@@ -5496,8 +5516,7 @@ dr_special_param(P, K) :- \+ memberchk(tok(p, ',', _), P), ( memberchk(K, [move_
 dr_ctor_deleted_at(R, C, L) :- append(_, [tok(id, C, L), tok(p, '(', _)|R1], R), once(( append(H, [tok(p, '=', _), tok(kw, delete, _)|_], R1), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{', '}']) ) )).
 %% where the class X declares its member N (1.6.214): the name's token in the class's body, at its depth
 dr_member_line(F, X, N, PL) :- dr_class_body(F, X, _, _, R), dr_name_at(R, 0, N, PL).
-dr_class_body(F, X, K, C, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), ccl_last(Ss, C), dr_file_tokens(F, Ts),
-    append(_, [tok(kw, K, _), tok(id, C, _)|R0], Ts), memberchk(K, [class, struct]), append(H, [tok(p, '{', _)|R], R0), \+ memberchk(tok(p, ';', _), H), !.
+dr_class_body(F, X, K, C, R) :- dr_class_at(F, X, K, C, _, R0), append(_, [tok(p, '{', _)|R], R0), !.
 dr_name_at([tok(id, N, L), tok(p, P, _)|_], 0, N, L) :- memberchk(P, [';', '(', ',', '[', '=', ':', '{']), !.
 dr_name_at([tok(p, T, _)|R], D, N, L) :- ( memberchk(T, ['{', '(', '[']) -> D1 is D + 1 ; memberchk(T, ['}', ')', ']']) -> D1 is D - 1 ; D1 = D ), !, D1 >= 0, dr_name_at(R, D1, N, L).
 dr_name_at([_|R], D, N, L) :- dr_name_at(R, D, N, L).
@@ -7434,7 +7453,7 @@ dr_param_segs([tok(p, ')', _)|_], 0, Cur, Acc, Segs) :- !, reverse(Cur, C1), ( C
 dr_param_segs([tok(p, ',', _)|Ts], 0, Cur, Acc, Segs) :- !, reverse(Cur, C1), dr_param_segs(Ts, 0, [], [C1|Acc], Segs).
 dr_param_segs([T|Ts], D, Cur, Acc, Segs) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), dr_param_segs(Ts, D1, [T|Cur], Acc, Segs).
 %% the line where a member's declaration begins in the definition of `struct Tag {' (`union', `class') in the file
-dr_member_line(F, Tag, N, L) :- dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, _), tok(p, '{', _)|Rest], Ts), memberchk(K, [struct, union, class]), !,
+dr_member_begins(F, Tag, N, L) :- dr_class_body(F, Tag, _, _, Rest),
     ( dr_nested_off(Rest, 0, Rest1), dr_member_decl(Rest1, N, none, L) -> true ; dr_member_decl(Rest, N, none, L) ).
 %% ... past the bodies of the classes that it nests by their names (1.6.214): `struct O { struct I { const int k; }; I i; };' ended at I's brace, and i had no line
 dr_nested_off([], _, []).
@@ -7762,7 +7781,7 @@ dr_dup_next([_|Ts], L, N, L1, Rest) :- dr_dup_next(Ts, L, N, L1, Rest).
 %% unused definition of the program's own header, ir_trial_says/1): its words are made and dropped, the counts as they were
 dr_error_worded(error(W, Ctx)) :- findall(K-V, ( member(K, ['$dr_errors', '$dr_file_errors', '$dr_fatal_said', '$dr_e_lead', '$dr_ut_said']), nb_current(K, V) ), St),
     ( catch(with_output_to(atom(T0), dr_diag(none, W, Ctx)), _, T0 = '') -> T = T0 ; T = '' ), forall(member(K-V, St), nb_setval(K, V)), T \== '', \+ sub_atom(T, _, _, _, 'not lowered yet').
-dr_error(F, L, Ps00) :- ( nb_current('$dr_err_hint', HT), HT \== none -> nb_setval('$dr_err_hint', none), append(Ps00, [HT], Ps0) ; Ps0 = Ps00 ), ( catch(dr_wr_words(F, L, Ps0, Ps), _, fail) -> true ; Ps = Ps0 ), dr_error_as(F, L, error, Ps).
+dr_error(F, L, Ps00) :- ( nb_current('$dr_err_hint', HT), HT \== none -> nb_setval('$dr_err_hint', none), append(Ps00, [HT], Ps0) ; Ps0 = Ps00 ), nb_setval('$dr_wr_kept', []), ( catch(dr_wr_words(F, L, Ps0, Ps), _, fail) -> true ; Ps = Ps0 ), dr_error_as(F, L, error, Ps).
 %% A TYPE AS THE DECLARATION WROTE IT IN C++'S WORDS OF A CONVERSION (1.6.196; clang's TypePrinter prints a type as the program wrote it, its canonical type
 %% after `aka' where that is another): `struct Fo f; int *p = f;' is `from 'struct Fo'', `typename C::P p = r;' `to 'typename C::P' (aka 'int *')',
 %% `decltype(lam) g = lam; int x = g;' `from 'decltype(lam)' (aka '(lambda at f.cpp:1:25)')', and an enumeration's `S::Dir x;' in S's own body
@@ -7770,10 +7789,13 @@ dr_error(F, L, Ps00) :- ( nb_current('$dr_err_hint', HT), HT \== none -> nb_setv
 %% error's line, and the last declaration of each name before it. What the text does not show plainly keeps the words as they were
 dr_wr_words(F, L, Ps0, Ps) :- atom(F), integer(L), dr_wr_form(Ps0, K, T, S, T1, S1, Ps), ( K == pass ; K == init ), dr_tok_file(F, Ts), \+ dr_wr_site(Ts, L, init, _, _, _), !, ( dr_wr_pass(Ts, L, S, S1) -> true ; S1 = S ), ( catch(dr_wr_parm(Ts, T, T1), _, fail) -> true ; T1 = T ), \+ ( S1 == S, T1 == T ).   % an argument, where the line initializes nothing
 dr_wr_words(F, L, Ps0, Ps) :- atom(F), integer(L), dr_wr_form(Ps0, K, T, S, T1, S1, Ps), !, dr_tok_file(F, Ts),
-    findall(Rk-r(T1, S1), ( dr_wr_site(Ts, L, K, X, Y, Amp), dr_wr_rank(Ts, L, X, T, Rk1), dr_wr_source_rank(Ts, L, Y, Amp, S, Rk2), findall(z, member(sure, [Rk1, Rk2]), Zs), length(Zs, Rk), dr_wr_of(Ts, L, X, no, T, T1), dr_wr_of(Ts, L, Y, Amp, S, S1) ), Rs0),
+    findall(Rk-r(T1, S1), ( dr_wr_site(Ts, L, K, X, Y, Amp), dr_wr_rank(Ts, L, X, T, Rk1), dr_wr_source_rank(Ts, L, Y, Amp, S, Rk2), findall(z, member(sure, [Rk1, Rk2]), Zs), length(Zs, Rk), dr_wr_of(Ts, L, X, no, T, T1), dr_wr_of(Ts, L, Y, Amp, S, S1), dr_wr_keep(Rk1, X, T1), dr_wr_keep(Rk2, Y, S1) ), Rs0),
     ( memberchk(2-_, Rs0) -> findall(R, member(2-R, Rs0), Rs1) ; findall(R, member(_-R, Rs0), Rs1) ), sort(Rs1, [r(T1, S1)]), \+ ( T1 == T, S1 == S ).   % a site whose two declarations the words name, else the line's one site
 dr_wr_words(F, L, ['cannot assign to variable ''', N, ''' with const-qualified type ''', T, ''''], ['cannot assign to variable ''', N, ''' with const-qualified type ''', T1, '''']) :- atom(F), integer(L), dr_tok_file(F, Ts), dr_tup_name(Ts, L, N, T, T1).
 dr_wr_words(F, L, ['cannot convert ''', S, ''' to ''', T, ''' without a conversion operator'|R], ['cannot convert ''', S, ''' to ''', T1, ''' without a conversion operator'|R]) :- atom(F), integer(L), !, dr_tok_file(F, Ts), dr_wr_cast(Ts, L, T, T1).
+%% ... a text that a declaration was read for is kept as it is written, `O::P::N' in O too (1.6.214, dr_ns_shown/4)
+dr_wr_keep(sure, X, T) :- X \== none, sub_atom(T, _, _, _, '::'), !, nb_getval('$dr_wr_kept', Ks), nb_setval('$dr_wr_kept', [T|Ks]).
+dr_wr_keep(_, _, _).
 %% a cast through `typename C::D', whose word the reader drops: every cast through the name on the line has it
 dr_wr_cast(Ts, L, T, T1) :- findall(Ps, ( append(_, [tok(kw, typename, L0)|R], Ts), L0 == L, dr_wr_fwd(R, Ps, Nx), Nx = [tok(p, X, _)|_], memberchk(X, [')', '>', '(', '{']) ), Cs), Cs = [Ps1|Cs1], last(Ps1, D), Ps1 = [_, _|_],
     (   sub_atom(T, B, _, _, '\' (aka \'') -> forall(member(Ps2, Cs1), last(Ps2, D)), sub_atom(T, 0, B, _, Q), atom_concat('::', D, D1), sub_atom(Q, _, _, 0, D1), \+ sub_atom(Q, 0, _, _, 'typename '), \+ ( append(_, [tok(p, O, L1)|R1], Ts), L1 == L, memberchk(O, ['(', '<']), dr_wr_fwd(R1, Ps3, _), Ps3 = [_, _|_], last(Ps3, D) ), atom_concat('typename ', T, T1)
@@ -7791,6 +7813,43 @@ dr_wr_form([H, 'returning \'', S, '\' from a function with result type \'', T, '
 dr_wr_form(['binding reference of type \'', T, '\' to value of type \'', S, '\' drops \''|R], init, T, S, T1, S1, ['binding reference of type \'', T1, '\' to value of type \'', S1, '\' drops \''|R]).
 dr_wr_form(['cannot initialize a parameter of type \'', T, '\' with an ', C, ' of type \'', S, '\''|R], pass, T, S, T1, S1, ['cannot initialize a parameter of type \'', T1, '\' with an ', C, ' of type \'', S1, '\''|R]).
 dr_wr_form(['passing \'', S, '\' to parameter of incompatible type \'', T, '\''|R], pass, T, S, T1, S1, ['passing \'', S1, '\' to parameter of incompatible type \'', T1, '\''|R]).
+%% A TYPE BY THE NAME THAT THE PROGRAM WRITES IN ITS NAMESPACE AND ITS CLASS (1.6.214; clang's TypePrinter prints a type as it is written): `a = 1' in `namespace n' over an
+%% `A &a' is of `'A'', where the words said `'n::A''. The scopes that are open at the error's line, a member's and a function's that is defined out of its scope too; a name
+%% that the item writes with its scope, `n::A a', keeps it, and so do the words that name a declaration
+dr_ns_unsaid(F, L, M0, M) :- ccl_lang(cpp), atom(F), integer(L), sub_atom(M0, _, _, _, '::'), \+ ( member(X, ['no member named', 'no type named', 'no template named', 'is a private member of', 'is a protected member of', 'undefined template', 'out-of-line definition']), sub_atom(M0, _, _, _, X) ), !,
+    dr_tok_file(F, Ts), ( atom_concat('constructor for ', _, M0), sub_atom(M0, B, _, _, ''' must ') -> sub_atom(M0, 0, B, _, H), sub_atom(M0, B, _, 0, R) ; H = '', R = M0 ), dr_ns_shown(Ts, L, R, R1), atom_concat(H, R1, M).
+dr_ns_shown(Ts, L, T0, T) :- sub_atom(T0, _, _, _, '::'), dr_ns_walk(Ts, L, 0, [], [], [], Qs), findall(N-P, ( member(q(St, It), Qs), reverse(St, St1), dr_ns_outer(It, Ps0), append(St1, [Ps0], St2), append(St2, P), length(P, N), N > 0 ), NPs), NPs \== [], !,
+    keysort(NPs, NPs1), last(NPs1, _-P9), findall(Cs, ( append(P1, _, P9), P1 \== [], atomic_list_concat(P1, '::', A), atom_concat(A, '::', A1), atom_codes(A1, Cs) ), Prs0), reverse(Prs0, Prs),
+    findall(Cs, ( member(q(_, It), Qs), reverse(It, It1), append(_, [tok(id, X, _), tok(p, '::', _)|R], It1), dr_ns_chain(R, Xs), atomic_list_concat([X|Xs], '::', A), atom_codes(A, Cs) ), Ws0), ( nb_current('$dr_wr_kept', Ks0) -> true ; Ks0 = [] ), findall(Cs, ( member(K, Ks0), atom_codes(K, KCs), dr_ns_chains(KCs, 32, Cs) ), Ws1), append(Ws1, Ws0, Ws), atom_codes(T0, Cs0), dr_ns_off(Cs0, 32, Prs, Ws, Cs1), atom_codes(T, Cs1).
+dr_ns_shown(_, _, T, T).
+dr_ns_chains([C|Cs], P, W) :- ( \+ dr_ns_inside(P), dr_ns_inside(C), dr_ns_run([C|Cs], W) ; dr_ns_chains(Cs, C, W) ).
+dr_ns_run([C|Cs], [C|W]) :- dr_ns_inside(C), !, dr_ns_run(Cs, W).
+dr_ns_run(_, []).
+dr_ns_chain([tok(id, X, _)|R], [X|Xs]) :- ( R = [tok(p, '::', _)|R1], dr_ns_chain(R1, Xs) -> true ; Xs = [] ).
+%% ... each item that the line has a token of, with the names of the scopes that it stands in, the innermost first: q(Scopes, Tokens), the last token first
+dr_ns_walk([], _, _, St, It, Qs, [q(St, It)|Qs]).
+dr_ns_walk([tok(_, _, L1)|_], L, _, St, It, Qs, [q(St, It)|Qs]) :- integer(L1), L1 > L, !.
+dr_ns_walk([tok(p, '{', _)|Ts], L, 0, St, It, Qs, R) :- dr_ns_head(It, Ns), !, dr_ns_walk(Ts, L, 0, [Ns|St], [], Qs, R).
+dr_ns_walk([tok(p, '{', L1)|Ts], L, D, St, It, Qs, R) :- !, D1 is D + 1, dr_ns_walk(Ts, L, D1, St, [tok(p, '{', L1)|It], Qs, R).
+dr_ns_walk([tok(p, '}', _)|Ts], L, 0, St, _, Qs, R) :- !, ( St = [_|St1] -> true ; St1 = [] ), dr_ns_walk(Ts, L, 0, St1, [], Qs, R).
+dr_ns_walk([tok(p, '}', L1)|Ts], L, D, St, It, Qs, R) :- !, D1 is D - 1, ( D1 =:= 0, \+ ( Ts = [tok(p, X, _)|_], memberchk(X, [';', ',', ')', '(', '.', '->', '{']) ) -> dr_ns_keep(L1, L, St, It, Qs, Qs1), It1 = [] ; Qs1 = Qs, It1 = [tok(p, '}', L1)|It] ), dr_ns_walk(Ts, L, D1, St, It1, Qs1, R).
+dr_ns_walk([tok(p, ';', L1)|Ts], L, 0, St, It, Qs, R) :- !, dr_ns_keep(L1, L, St, It, Qs, Qs1), dr_ns_walk(Ts, L, 0, St, [], Qs1, R).
+dr_ns_walk([T|Ts], L, D, St, It, Qs, R) :- dr_ns_walk(Ts, L, D, St, [T|It], Qs, R).
+dr_ns_keep(L, L, St, It, Qs, [q(St, It)|Qs]) :- !.
+dr_ns_keep(_, _, _, _, Qs, Qs).
+%% ... the names that a brace opens: a namespace's, a class's, none of `extern "C"'
+dr_ns_head([tok(_, _, _), tok(kw, extern, _)|_], []) :- !.
+dr_ns_head(It, Ns) :- append(Pre, [tok(_, K, _)|_], It), memberchk(K, [namespace, struct, class, union]), !, \+ ( member(tok(p, X, _), Pre), memberchk(X, ['(', ')', '=', ';', '{', '}']) ), reverse(Pre, Pre1),
+    ( K == namespace -> findall(N, member(tok(id, N, _), Pre1), Ns) ; Pre1 = [tok(id, N, _)|_], Ns = [N] ).
+%% ... and the scope that a function's definition writes before its name, `void A::m() {'
+dr_ns_outer(It, Ps) :- reverse(It, It1), ( append(H, [tok(p, '(', _)|_], It1) -> true ; H = [] ), reverse(H, Hr), ( Hr = [tok(id, _, _), tok(p, X, _)|R0], memberchk(X, ['::', '~']), ( X == '::' -> R = R0 ; R0 = [tok(p, '::', _)|R] ) ; append(_, [tok(kw, operator, _), tok(p, '::', _)|R], Hr) ), !, dr_ns_back(R, Ps0), reverse(Ps0, Ps).
+dr_ns_outer(_, []).
+dr_ns_back([tok(id, N, _)|R], [N|Ps]) :- !, ( R = [tok(p, '::', _)|R1] -> dr_ns_back(R1, Ps) ; Ps = [] ).
+dr_ns_back(_, []).
+dr_ns_off([], _, _, _, []).
+dr_ns_off(Cs, P, Prs, Ws, Out) :- \+ dr_ns_inside(P), member(Pr, Prs), append(Pr, R, Cs), R = [C|_], C \== 0'~, \+ ( member(W, Ws), append(Pr, [_|_], W), append(W, R1, Cs), \+ ( R1 = [C1|_], dr_ns_inside(C1) ) ), !, dr_ns_off(R, 58, Prs, Ws, Out).
+dr_ns_off([C|Cs], _, Prs, Ws, [C|Out]) :- dr_ns_off(Cs, C, Prs, Ws, Out).
+dr_ns_inside(C) :- ( C =:= 0':, ! ; C =:= 0'_, ! ; C >= 0'0, C =< 0'9, ! ; C >= 0'a, C =< 0'z, ! ; C >= 0'A, C =< 0'Z, ! ).
 %% a structured binding's name over the tuple protocol, `std::tuple_element<0UL, std::pair<int, int>>::type' (cpp_tuple_named/4), where no later declaration has the name
 dr_tup_name(Ts, L, N, S, T1) :- atom(N), findall(L0-(X-S0), ( catch('$cpp_tup_name'(N, L0, X, S0), _, fail), integer(L0), L0 =< L ), Bs), Bs \== [], msort(Bs, Bs1), last(Bs1, LB-(X1-S)), \+ ( dr_wr_last(Ts, L, N, [tok(_, _, L1)|_]), L1 >= LB ),
     ( sub_atom(X1, _, _, 0, S) -> T1 = S ; char_code(Mk, 1), atomic_list_concat([X1, '\' (aka \'', S, Mk], T1) ).
@@ -7813,7 +7872,7 @@ dr_wr_chain([tok(id, X0, _), tok(p, P, _)|R], X) :- ( memberchk(P, ['.', '->']) 
 %% ... a candidate's note, `no known conversion from 'struct Fo' to 'int *' for 1st argument': the argument by the call, the parameter by its declaration
 dr_wr_notes(Ns0, F, L, Ns) :- integer(L), L > 0, dr_tok_file(F, Ts), findall(N, ( member(N0, Ns0), ( catch(dr_wr_note(N0, Ts, L, N1), _, fail) -> N = N1 ; N = N0 ) ), Ns).
 dr_wr_note(n(P, [W, ' not viable: ', T]), Ts, L, n(P, [W, ' not viable: ', T1])) :- atom(T), atom_concat('no known conversion from \'', R0, T), sub_atom(R0, B, 6, A, '\' to \''), !, sub_atom(R0, 0, B, _, S), sub_atom(R0, _, A, 0, R1), sub_atom(R1, B1, _, A1, '\' for '), !, sub_atom(R1, 0, B1, _, D), sub_atom(R1, _, A1, 0, Z),
-    ( dr_wr_pass(Ts, L, S, S1) -> true ; S1 = S ), ( ( P = in(C, L1), sub_atom(W, 0, _, _, 'candidate constructor') -> dr_class_plain(C, N1), P1 = fn(N1, L1) ; P1 = P ), catch(dr_wr_param(P1, Ts, Z, D, D1), _, fail) -> true ; D1 = D ), \+ ( S1 == S, D1 == D ),
+    ( dr_wr_pass(Ts, L, S, S1) -> true ; ccl_lang(cpp), catch(dr_ns_shown(Ts, L, S, S1), _, fail) -> true ; S1 = S ), ( ( P = in(C, L1), sub_atom(W, 0, _, _, 'candidate constructor') -> dr_class_plain(C, N1), P1 = fn(N1, L1) ; P1 = P ), catch(dr_wr_param(P1, Ts, Z, D, D1), _, fail) -> true ; D1 = D ), \+ ( S1 == S, D1 == D ),
     atomic_list_concat(['no known conversion from \'', S1, '\' to \'', D1, '\' for ', Z], T2), dr_aka_close(T2, T1).
 %% an argument's type: the arguments of the line whose declarations the words name, else its one argument, declared by a decltype or a typeof
 dr_wr_pass(Ts, L, S, S1) :- findall(Rk-S2, ( dr_wr_site(Ts, L, pass, none, Y, Amp), dr_wr_source_rank(Ts, L, Y, Amp, S, Rk), dr_wr_of(Ts, L, Y, Amp, S, S2) ), Ss),
@@ -7848,6 +7907,7 @@ dr_wr_of(_, _, none, _, T, T) :- !.
 dr_wr_of(Ts, L, X, no, T, T1) :- dr_tup_name(Ts, L, X, T, T2), !, T1 = T2.
 dr_wr_of(Ts, L, X, Amp, T, T1) :- ( dr_wr_last(Ts, L, X, R), once(dr_wr_rev(R, D, W)), dr_wr_fit(W, D, Amp, T, T2) -> T1 = T2 ; T1 = T ).
 %% ... read back: its pointers and references, then the type, elab(Text, Tag), path(Text, Last) or spelled(Text), and whether a const stands before it
+dr_wr_rev([tok(p, '*', _), tok(p, '::', _)|_], _, _) :- !, fail.   % a pointer to member (1.6.214)
 dr_wr_rev([tok(p, P, _)|R], [P|D], W) :- memberchk(P, ['*', '&', '&&']), !, dr_wr_rev(R, D, W).
 dr_wr_rev([tok(p, ',', _)|R], [], W) :- !, dr_wr_first(R, W).
 dr_wr_rev([tok(p, '}', _)|R], [], w(elab(W, N), CV)) :- !, dr_wr_open_of(R, '{', '}', 0, [], _, R1), append(H, [tok(kw, K, _)|R2], R1), memberchk(K, [struct, class, union, enum]), !,
@@ -8004,7 +8064,7 @@ dr_error_as(F, _, K, Parts) :- nb_current('$dr_err_at', at(H, EL, Ns, C)), !, nb
 dr_error_as(F0, C, K0, Parts) :- ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), dr_scans_before(F, L), dr_stop_check, dr_error_count, ( dr_fatal_errors -> K = 'fatal error', nb_setval('$dr_fatal_said', yes) ; K = K0 ),
     nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1),
     ( nb_current('$dr_err_last', F1), F1 == F, \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F) ),   % ... the includes of its header not again after a word there (1.6.196)
-    dr_place(F, L), write(': '), write(K), write(': '), dr_parts_text(Parts, M0), dr_bool_named(F, error, L, M0, M), write(M), nl,
+    dr_place(F, L), write(': '), write(K), write(': '), dr_parts_text(Parts, M00), ( catch(dr_ns_unsaid(F, L, M00, M0), _, fail) -> true ; M0 = M00 ), dr_bool_named(F, error, L, M0, M), write(M), nl,
     ( L > 0 -> dr_note_expansion(F, L, M) ; true ),
     dr_inst_err_say(F), dr_why_stop(F, L, Parts).
 %% AN ERROR OF A LIBRARY'S BODY STANDS AT THE HEADER'S LINE, WITH A NOTE OF EACH INSTANCE THAT ASKED IT (1.6.214; '$cpp_lib_err'/5, cpp_lib_frame/4): the file of each

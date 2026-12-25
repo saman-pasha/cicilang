@@ -496,6 +496,9 @@ cpp_pf_ns_name(N, K, S) :- atomic_list_concat(Segs, '.', N), ccl_last(Segs, Shor
 %% an unnamed namespace's segment spelled as clang spells it in a function's description, `(anonymous namespace)' (0.192)
 cpp_pf_anon([], []).
 cpp_pf_anon([S0|Ss0], [S|Ss]) :- ( cpp_anon_seg(S0) -> S = '(anonymous namespace)' ; S = S0 ), cpp_pf_anon(Ss0, Ss).
+%% ... A NAME THAT THE FILE DECLARES OUTSIDE EVERY NAMESPACE TOO: its key is the bare name, the namespaces' have their own (1.6.214):
+%% `__PRETTY_FUNCTION__' of `struct A' beside `namespace n { struct A ...' was `void n::A::m()'
+cpp_pf_ns_path(N, [N], _, _, []) :- catch('$cpp_ns_has'([], N), _, fail), !.
 cpp_pf_ns_path(N, _, _, _, P) :- catch('$cpp_own_ns'(N, P), _, fail), !.
 cpp_pf_ns_path(_, Segs, Short, _, P) :- Segs = [_, _|_], append(Pre, [Short], Segs), catch('$cpp_own_ns'(Short, P), _, fail), append(_, Pre, P), !.
 cpp_pf_ns_path(N, _, _, K, P) :- cpp_pf_lib(K, N), ( catch('$cpp_hdr_ns'(N, P0), _, fail) -> true ; catch('$cpp_hdr_ast_ns'(N, P0), _, fail) ), is_list(P0), !, findall(X, ( member(X, P0), atom(X) ), P).

@@ -1033,6 +1033,7 @@ cpp_static_inst_note(C, N, Name, T0, L) :- nb_getval('$cpp_in_lib', no), cpp_is_
 %% enumeration's: an enumerator, `= Down', is the class's value
 cpp_static_enum_check(L, W, Name, T, E, E1) :- nb_getval('$cpp_in_lib', no), atom(Name), catch(( ccl_resolve_type(T, RT), cpp_enum_type(RT, _) ), _, fail), E \= init(_), !,
     G = cpp_enum_written_call(W, cpp_init_int_ptr(Name, T, E1)), cpp_enum_raw_call(E, ( cpp_enum_raw_literal -> cpp_at_line(L, G) ; true )).
+cpp_static_enum_check(L, _, Name, T, E, E1) :- nb_getval('$cpp_in_lib', no), atom(Name), E \= init(_), E \== none, catch(( ccl_resolve_type(T, RT), ( RT = ptr(_, _) ; ccl_is_arith(RT) ) ), _, fail), !, cpp_at_line(L, cpp_init_int_ptr(Name, T, E1)).   % ... and a value for a scalar's type (1.6.214): `int *S::p = 5;' built
 cpp_static_enum_check(_, _, _, _, _, _).
 %% ... A STATIC DATA MEMBER'S CONSTANT THAT ITS TYPE DOES NOT HOLD (1.6.122; clang's -Wconstant-conversion): `static constexpr
 %% unsigned char m = 303;' in its class is `implicit conversion from 'int' to 'const unsigned char' changes value from 303 to 47' at

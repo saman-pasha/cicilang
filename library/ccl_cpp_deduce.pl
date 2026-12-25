@@ -1021,6 +1021,7 @@ cpp_subst(braced_temp(call(id(P), Args0)), B, compound_lit(T, init(Items))) :- A
     cpp_subst_elems(Args0, B, Args), findall(item([], V), member(V, Args), Items).
 cpp_subst(call(id(P), Args0), B, E) :- memberchk(P-A, B), cpp_is_type(A), cpp_subst_elems(Args0, B, Args), cpp_type_called(A, Args, E), !.
 cpp_subst(id(P), B, V) :- memberchk(P-V0, B), !, ( V0 == '$later' -> V = id(P) ; cpp_pack_list(V0, _) -> cpp_refuse(0, pack_unexpanded(P)) ; V = V0 ).
+cpp_subst(dtor(P), B, dtor(ty(A))) :- atom(P), memberchk(P-A, B), cpp_is_type(A), !.   % `p->~T()' by its type (1.6.214, cpp_dtor_named/2)
 cpp_subst(scoped(Path, N0), B, scoped(Path1, N)) :- !, cpp_subst_path(Path, B, Path1), ( atom(N0) -> N = N0 ; cpp_subst(N0, B, N) ).   % C::value_type with C a parameter: the class it is bound to; std::vector<T> under T
 cpp_subst(str(S), _, str(S)) :- !.
 cpp_subst(u8str(S), _, u8str(S)) :- !.
