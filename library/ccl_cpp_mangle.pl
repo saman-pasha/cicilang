@@ -684,16 +684,71 @@ cpp_local_note(closure(Ps, TPs), Name, Encl) :- ( Encl = var(V) -> Key = gv(V) ;
 cpp_local_note(closure(Ps, TPs), Name, none) :- nb_current('$cpp_gvar_now', gv(V, Sto)), cpp_sto_word(Sto, inline), catch(cpp_lsig(Ps, TPs, [], Sig, _), _, fail), !,   % an inline variable's: `N3lamMUliE_E'
     cpp_lcount(gv(V)-ul(Sig), K), assertz('$cpp_lname'(Name, var(V), ul(Ps, TPs, Sig, K))).
 cpp_local_note(closure(_, _), Name, none) :- !, ( nb_current('$cpp_gvar_now', gv(V, _)) -> W = var(V) ; W = none ), assertz('$cpp_lname'(Name, none, gnum(W))).   % any other at file scope, in its variable's namespaces: `N2ns3$_4E'
-cpp_local_note(closure(_, _), Name, Encl) :- !, cpp_lcount(Encl-anon, K), cpp_lcount(total, _), assertz('$cpp_lname'(Name, Encl, anon(K))).
+cpp_local_note(closure(_, _), Name, Encl) :- !, cpp_lcount(Encl-anon, K0), cpp_lcount(total, _), cpp_lorder_of(Encl, K0, K), assertz('$cpp_lname'(Name, Encl, anon(K))).
 cpp_local_note(named(Src), Name, Encl) :- !, cpp_lcount(Encl-named(Src), D), assertz('$cpp_lname'(Name, Encl, named(Src, D))).
 cpp_local_note(anon, Name, Encl) :- Encl \== none, cpp_lstable(Encl), !, cpp_lcount(Encl-ut, K), assertz('$cpp_lname'(Name, Encl, ut(K))).
-cpp_local_note(anon, Name, Encl) :- cpp_lcount(Encl-anon, K), cpp_lcount(total, _), assertz('$cpp_lname'(Name, Encl, anon(K))).
+cpp_local_note(anon, Name, Encl) :- cpp_lcount(Encl-anon, K0), cpp_lcount(total, _), cpp_lorder_of(Encl, K0, K), assertz('$cpp_lname'(Name, Encl, anon(K))).
 cpp_lcount(Key0, K) :- cpp_lcount_key(Key0, Key), ( retract('$cpp_lcount'(Key, K0)) -> K = K0 ; K = 0 ), K1 is K + 1, assertz('$cpp_lcount'(Key, K1)).
 cpp_lcount_key(F-X, C-X) :- !, cpp_lctx(F, C).
 cpp_lcount_key(K, K).
 %% a closure's call operator is its closure's, whichever walk describes it: the walk that deduces its result, or its body's
 cpp_lctx(fsig(member, C, operator('()'), _, _, _, _, TA), K) :- atom(C), catch('$cpp_pf_closure'(C, _, _), _, fail), !, ( TA = ta(_, B) -> K = cl(C, B) ; K = cl(C) ).
 cpp_lctx(F, F).
+%% THE CLOSURES OF A FUNCTION OF ONE UNIT ARE NUMBERED AS CLANG NAMES THEM (1.6.196): `$_N' is given where clang's code generation
+%% first writes the closure's name -- a call of it, `typeid' of it, an instance over it, its conversion --, not where it stands:
+%% `auto a = [] { ... }; auto b = [] { ... }; b(); a();' has b `$_0'. The numbers were the walk's, so `typeid(a).name()' of two lambdas
+%% used in the other order was the other's. The body is walked before the desugaring in the order in which the code is generated
+%% -- the callee's name before its arguments, a constructor's after them, the right side of an assignment first, a `for's step
+%% after its body --, each variable that holds a closure known by its declaration; those that the body names nowhere follow by
+%% the bodies of the named ones, then as they stand. A lambda is known by its place, at(Line, I), and one that the body does
+%% not show and an unnamed class take the numbers after them (cpp_lorder_of/3)
+cpp_lorder(Sig, Body) :- nb_getval('$cpp_in_lib', no), \+ cpp_lstable(Sig), findall(At, cpp_lo_lambda(Body, At, _, _), Ats0), Ats0 = [_, _|_], sort(Ats0, S0), length(Ats0, N), length(S0, N), !,
+    cpp_lctx(Sig, Key), nb_setval('$cpp_lo', []), nb_setval('$cpp_lo_env', []), nb_setval('$cpp_lo_all', []), ( Sig = fsig(_, _, _, R, _, _, _, _), nonvar(R), cpp_lo_auto(R) -> nb_setval('$cpp_lo_ret', auto) ; nb_setval('$cpp_lo_ret', no) ),
+    cpp_lo(Body), cpp_lo_bodies(Body, []), nb_getval('$cpp_lo', T0), reverse(T0, T1), findall(A, ( member(A, Ats0), \+ memberchk(A, T1) ), T2), append(T1, T2, Ts),
+    retractall('$cpp_lperm'(Key, _, _)), assertz('$cpp_lperm'(Key, N, Ts)).
+cpp_lorder(_, _).
+cpp_lorder_of(Encl, K0, K) :- cpp_lctx(Encl, Key), catch('$cpp_lperm'(Key, N, Ts), _, fail), !, ( nb_current('$cpp_lambda_at', At), At \== none, nth0(I, Ts, At) -> K = I ; K is N + K0 ).
+cpp_lorder_of(_, K, K).
+%% the lambdas of a body, those in a lambda's body left out, which are its call operator's
+cpp_lo_lambda(T, At, Caps, B) :- compound(T), T \= str(_), ( T = lambda(Caps0, _, _, B0) -> ( is_list(Caps0), member(At0, Caps0), At0 = at(_, _), At = At0, Caps = Caps0, B = B0 ; is_list(Caps0), member(cap(init, _, E), Caps0), cpp_lo_lambda(E, At, Caps, B) ) ; T =.. [_|As], member(A, As), cpp_lo_lambda(A, At, Caps, B) ).
+%% ... and the bodies of the named ones, in the order that they were named, for what the function itself does not name
+cpp_lo_bodies(Body, Done) :- nb_getval('$cpp_lo', T0), reverse(T0, T1), member(At, T1), \+ memberchk(At, Done), !,
+    ( cpp_lo_lambda(Body, At, _, B) -> nb_getval('$cpp_lo_all', E), nb_setval('$cpp_lo_env', E), nb_setval('$cpp_lo_ret', auto), cpp_lo(B) ; true ), cpp_lo_bodies(Body, [At|Done]).
+cpp_lo_bodies(_, _).
+cpp_lo(T) :- \+ compound(T), !.
+cpp_lo(T) :- cpp_lo_leaf(T), !.
+cpp_lo(lambda(Caps, _, _, _)) :- !, ( is_list(Caps) -> forall(member(cap(init, _, E), Caps), cpp_lo(E)) ; true ).
+cpp_lo(block(Is)) :- !, nb_getval('$cpp_lo_env', E), cpp_lo_list(Is), nb_setval('$cpp_lo_env', E).
+cpp_lo(declaration(_, _, _, Vs)) :- !, forall(member(V, Vs), cpp_lo_var(V)).
+cpp_lo(for(_, I, C, S, B)) :- !, nb_getval('$cpp_lo_env', E), cpp_lo(I), cpp_lo(C), cpp_lo(B), cpp_lo(S), nb_setval('$cpp_lo_env', E).
+cpp_lo(return(_, E)) :- !, ( nb_getval('$cpp_lo_ret', no) -> cpp_lo_conv(E) ; true ), cpp_lo(E).
+cpp_lo(typeid(E)) :- !, ( E = type(base(_, [decltype(E1)])) -> true ; E1 = E ), cpp_lo_conv(E1), cpp_lo(E1).
+cpp_lo(call(F, As)) :- !, ( F = member(O, _) -> cpp_lo(O), cpp_lo_conv(O) ; cpp_lo(F), cpp_lo_conv(F) ), forall(member(A, As), cpp_lo_conv(A)), cpp_lo_list(As).
+cpp_lo(new(_, As)) :- !, cpp_lo_made(As).
+cpp_lo(assign(_, L, R)) :- !, cpp_lo_conv(R), cpp_lo(R), cpp_lo(L).
+cpp_lo(cast(_, E)) :- !, cpp_lo_conv(E), cpp_lo(E).
+cpp_lo(ccast(_, _, E)) :- !, cpp_lo_conv(E), cpp_lo(E).
+cpp_lo(pos(E)) :- !, cpp_lo_conv(E), cpp_lo(E).
+cpp_lo(T) :- T =.. [_|As], cpp_lo_list(As).
+cpp_lo_list([]) :- !.
+cpp_lo_list([A|As]) :- !, cpp_lo(A), cpp_lo_list(As).
+cpp_lo_list(_).
+%% operands that are not evaluated, and what holds no expression
+cpp_lo_leaf(str(_)). cpp_lo_leaf(id(_)). cpp_lo_leaf(int(_)). cpp_lo_leaf(sizeof(_)). cpp_lo_leaf(alignof(_)). cpp_lo_leaf(noexcept(_)). cpp_lo_leaf(base(_, _)).
+%% a variable: an `auto' one holds the closure that it is made of, any other is made by a constructor or a conversion over it
+cpp_lo_var(var(N, T, I)) :- !, ( cpp_lo_auto(T), cpp_lo_value(I, At) -> cpp_lo(I), cpp_lo_bind(N, At) ; cpp_lo_made([I]), cpp_lo_bind(N, none) ).
+cpp_lo_var(V) :- cpp_lo(V).
+cpp_lo_bind(N, At) :- nb_getval('$cpp_lo_env', E), nb_setval('$cpp_lo_env', [N-At|E]), nb_getval('$cpp_lo_all', E1), ( memberchk(N-_, E1) -> true ; nb_setval('$cpp_lo_all', [N-At|E1]) ).
+%% a constructor's arguments, then its name
+cpp_lo_made([I]) :- ( I = ctor(Es) ; I = init(Is), findall(E, ( member(X, Is), ( X = item(_, E) -> true ; E = X ) ), Es) ), is_list(Es), !, cpp_lo_list(Es), forall(member(E, Es), cpp_lo_conv(E)).
+cpp_lo_made(Es) :- cpp_lo_list(Es), ( is_list(Es) -> forall(member(E, Es), cpp_lo_conv(E)) ; true ).
+cpp_lo_auto(T) :- ck_sub_term(X, T), X == auto, !.
+%% the closure that an expression is or points to; it is named here
+cpp_lo_conv(E) :- ( cpp_lo_value(E, At), At \== none -> nb_getval('$cpp_lo', Ts), ( memberchk(At, Ts) -> true ; nb_setval('$cpp_lo', [At|Ts]) ) ; true ).
+cpp_lo_value(lambda(Caps, _, _, _), At) :- !, is_list(Caps), member(At0, Caps), At0 = at(_, _), !, At = At0.
+cpp_lo_value(id(N), At) :- !, nb_getval('$cpp_lo_env', E), memberchk(N-At0, E), At0 \== none, At = At0.
+cpp_lo_value(addr(E), At) :- !, cpp_lo_value(E, At).
+cpp_lo_value(deref(E), At) :- !, cpp_lo_value(E, At).
 %% a function whose definition other units may hold, so its closures are named alike in each (Itanium 5.1.8)
 cpp_lstable(fsig(free, _, _, _, _, _, Qs, TA)) :- !, ( TA \== none -> true ; memberchk(inline, Qs) ).
 cpp_lstable(fsig(member, C, _, _, _, _, Qs, TA)) :- !,

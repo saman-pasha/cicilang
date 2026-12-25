@@ -736,9 +736,10 @@ ccl_resolve_base([enum(Tag, none)], Q, base(Q, [enum(Tag, Ms)])) :- atom(Tag), c
 %% A VECTOR TYPE (0.162): the reader's `vector(size, Bytes, E)' (GCC's `vector_size') or `vector(ext, N, E)' (clang's `ext_vector_type')
 %% resolves to `vec(K, N, E)', N its element count, where the count folds and the element resolves; over a template's own parameter
 %% (libc++'s `__simd_vector<_Tp, _Np>') it stays as written until the instance binds them
-ccl_resolve_base([vec(K, N, E)], Q, base(Q, [vec(K, N, E)])) :- !.
-ccl_resolve_base([vector(K, X, E0)], Q, base(Q, [vec(K, N, E)])) :- ccl_resolve_type(E0, E), ccl_vec_count(K, X, E, N), !.
+ccl_resolve_base([vec(K, N, E)], Q, base(Q, [vec(K, N, E)])) :- !, nb_setval('$ccl_vecs', yes).
+ccl_resolve_base([vector(K, X, E0)], Q, base(Q, [vec(K, N, E)])) :- ccl_resolve_type(E0, E), ccl_vec_count(K, X, E, N), !, nb_setval('$ccl_vecs', yes).   % a unit that has a vector ('$ccl_vecs'), whose operators ask their operands' types (1.6.196)
 ccl_resolve_base(S, Q, base(Q, S)).
+ccl_vec_count(ext, swizzle(N), _, N) :- !.
 ccl_vec_count(ext, X, _, N) :- catch(ccl_const_eval(X, N), _, fail), integer(N), N > 0, !.
 ccl_vec_count(size, X, E, N) :- catch(ccl_const_eval(X, B), _, fail), integer(B), catch(ccl_size_of(E, S), _, fail), integer(S), S > 0, N is B // S, N > 0, !.
 ccl_vector_type(T) :- nonvar(T), T \== unknown, ccl_resolve_type(T, base(_, [vec(_, _, _)])), !.
@@ -749,7 +750,7 @@ ccl_vector_mask(T, base([], [vec(K, N, M)])) :- ccl_vector_parts(T, K, N, E), cc
 ccl_signed_of_size(1, base([], [signed, char])).
 ccl_signed_of_size(2, base([], [short])).
 ccl_signed_of_size(4, base([], [int])).
-ccl_signed_of_size(8, base([], [long, long])).
+ccl_signed_of_size(8, base([], [long])).   % clang's GetSignedVectorType: a long before a long long (1.6.196)
 ccl_signed_of_size(16, base([], ['__int128'])).
 ccl_vector_bool_elem(E) :- ccl_resolve_type(E, base(_, S)), ( S == [bool] ; S == ['_Bool'] ), !.
 ccl_ext_swizzle(T, N, E, Is) :- nonvar(T), catch(ccl_vector_parts(T, ext, C, E), _, fail), \+ ccl_vector_bool_elem(E), atom(N), atom_codes(N, Cs), ccl_swizzle_ixs(Cs, C, Is), Is \== [], !.
@@ -837,10 +838,15 @@ ccl_members_of_(T, Ms) :- ccl_resolve_type(T, base(_, [class(_, _, _, Ms0)])), !
 ccl_init_norm(_, Items, Out) :- \+ ( member(item(Ds, _), Items), Ds \== [] ), !, Out = Items.
 ccl_init_norm(T, Items, Out) :- ccl_resolve_type(T, T1), ccl_init_place(Items, T1, 0, -1, [], Slots),
     (   T1 = base(_, [union(_, Ms)]) -> ( Slots = [I-V|_] -> ccl_nth0_member(Ms, I, N), Out = [item([field(N)], V)] ; Out = [] )
-    ;   findall(I, member(I-_, Slots), Is), max_list(Is, Max), keysort(Slots, Sorted), ccl_init_fill(0, Max, Sorted, Out) ).
+    ;   findall(I, member(I-_, Slots), Is), max_list(Is, Max), keysort(Slots, Sorted), ccl_init_fill(0, Max, Sorted, Out0), ( T1 = base(_, [struct(_, _)]), ccl_members_of(T1, SMs), memberchk(member(_, anon, _), SMs) -> ccl_init_named(Out0, SMs, Out) ; Out = Out0 ) ).
 ccl_nth0_member(Ms, I, N) :- I1 is I + 1, ccl_nth(I1, Ms, member(_, N, _)).
 ccl_init_fill(I, Max, _, []) :- I > Max, !.
 ccl_init_fill(I, Max, Slots, [item([], V)|Out]) :- ccl_init_take(Slots, I, V, Slots1), I1 is I + 1, ccl_init_fill(I1, Max, Slots1, Out).
+%% ... an unnamed bit-field takes no item, nor a hole of the list (1.6.196; C17 6.7.9/9): `struct { int a; long : 0; int b, d; } g = { 1, 2, .d = 4 };'
+%% at file scope had one item more than its members, `excess elements in struct initializer', and its d the zero
+ccl_init_named([], _, []) :- !.
+ccl_init_named([I|Is], [M|Ms], Out) :- !, ( M = member(_, anon, W), W \== none -> Out = Out1 ; Out = [I|Out1] ), ccl_init_named(Is, Ms, Out1).
+ccl_init_named(Is, _, Is).
 %% the value of the place I and the slots after it: of two slots of one place the later one, which stands first, is its value
 ccl_init_take([], _, init([]), []).
 ccl_init_take([J-V0|Ss], I, V, Ss1) :- ( J < I -> ccl_init_take(Ss, I, V, Ss1) ; J =:= I -> V = V0, Ss1 = Ss ; V = init([]), Ss1 = [J-V0|Ss] ).
@@ -866,7 +872,7 @@ ccl_func_name(N) :- memberchk(N, ['__func__', '__FUNCTION__', '__PRETTY_FUNCTION
 %% of ext_vector_type are its elements by their names -- x, y, z, w or r, g, b, a, the first four, not mixed; s or S and a hex digit
 %% each, any element; lo, hi, even and odd, a half of an even count --, one element its type, several a vector of them. It was
 %% `not lowered yet: no_member(x, ...)' and `__has_feature(attribute_ext_vector_type)' answered 0
-ccl_member_type(T, N, MT) :- atom(N), ccl_ext_swizzle(T, N, E, Is), !, length(Is, K), ( K =:= 1 -> MT = E ; MT = base([], [vec(ext, K, E)]) ).
+ccl_member_type(T, N, MT) :- atom(N), ccl_ext_swizzle(T, N, E, Is), !, length(Is, K), ( K =:= 1 -> MT = E ; MT = base([], [vector(ext, swizzle(K), E)]) ).   % its own form, which names itself by the program's typedef of it (1.6.196, ir_vec_text/2)
 ccl_member_type(T, '$base!', MT) :- !, ccl_member_type(T, '$base', MT).   % the virtual base AT ITS PLACE in the complete object: a constructor's and a destructor's name for it
 ccl_member_type(T, '$base', MT) :- ccl_vbase_ref(T, '$base', MT0, _), !, MT = MT0.   % a nearly empty primary virtual base's pseudo-member (0.174)
 ccl_member_type(T, '$base', MT) :- ccl_vbase_kind(T, nv(MT0)), !, MT = MT0.
@@ -1475,6 +1481,7 @@ ccl_type_of(imag_part(E), T) :- !, ccl_type_of(E, ET), ( ccl_is_complex(ET) -> c
 ccl_type_of(neg(E), T) :- !, ccl_type_of(E, ET), ccl_promoted_or_unknown(ET, T).
 ccl_type_of(pos(E), T) :- !, ccl_type_of(E, ET), ccl_promoted_or_unknown(ET, T).
 ccl_type_of(bitnot(E), T) :- !, ccl_type_of(E, ET), ( ccl_is_complex(ET) -> T = ET ; ccl_promoted_or_unknown(ET, T) ).   % GNU's conjugate of a complex (1.6.196)
+ccl_type_of(not(E), T) :- nb_current('$ccl_vecs', yes), ccl_type_of(E, ET), ET \== unknown, ccl_unref(ET, ET1), ccl_vector_parts(ET1, K, _, _), ( K == ext -> true ; ccl_lang(cpp) ), !, ccl_vector_mask(ET1, T).   % clang's ext vectors in C (1.6.196): `!v', `v && w' and `m ? v : w' lane by lane
 ccl_type_of(not(_), T) :- !, ccl_truth_type(T).
 ccl_type_of(preinc(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(predec(E), T) :- !, ccl_type_of(E, T).
@@ -1507,11 +1514,13 @@ ccl_type_of('$item_set'(_, V), T) :- !, ccl_type_of(V, T).
 ccl_type_of('$init'(E), T) :- !, ccl_type_of(E, T).
 ccl_type_of(assign(_, L, _), T) :- !, ccl_type_of(L, T).
 ccl_type_of(comma(_, B), T) :- !, ccl_type_of(B, T0), ( ccl_lang(c), catch(ccl_resolve_type(T0, arr(_, _)), _, fail) -> ccl_decay(T0, T) ; T = T0 ).   % C's comma is no lvalue, so an array decays there (1.6.196; C17 6.3.2.1/3): `sizeof(i, a)' over `int a[3]' is 8, a pointer's; C++'s is the array's 12
+ccl_type_of(cond(C, A, B), T) :- nb_current('$ccl_vecs', yes), ccl_type_of(C, CT), CT \== unknown, ccl_unref(CT, CT1), ccl_vector_parts(CT1, K, _, _), ( K == ext -> true ; ccl_lang(cpp) ), !, ccl_type_of(call(id('__builtin_ccl_select'), [C, A, B]), T).
 ccl_type_of(cond(_, A, B), T) :- !, ccl_type_of(A, AT), ccl_type_of(B, BT), ( AT == BT, ccl_one_arith(AT) -> T = AT ; ccl_cond_type(A, B, AT, BT, T) ).
 ccl_type_of(stmt_expr(block(Is)), T) :- !,            % its declarations are in scope for its last expression
     ccl_scope_push, ccl_note_items(Is),
     ( append(_, [expr(_, E)], Is) -> ccl_type_of(E, T) ; T = base([], [void]) ),
     ccl_scope_pop.
+ccl_type_of(bin(Op, A, B), T) :- nb_current('$ccl_vecs', yes), memberchk(Op, ['&&', '||']), ( ccl_type_of(A, VT0), VT0 \== unknown, ccl_vector_type(VT0) -> VT = VT0 ; ccl_type_of(B, VT), VT \== unknown, ccl_vector_type(VT) ), ccl_vector_parts(VT, VK, _, _), ( VK == ext -> true ; ccl_lang(cpp) ), !, ccl_vector_mask(VT, T).
 ccl_type_of(bin(Op, _, _), T) :- memberchk(Op, ['&&', '||']), !, ccl_truth_type(T).   % its operands' types say nothing of it (1.6.196)
 ccl_type_of(bin(Op, A, B), T) :- !,
     ccl_type_of(A, AT), ccl_type_of(B, BT),
@@ -1551,6 +1560,7 @@ ccl_cond_type(A, B, AT0, BT0, T) :- ccl_cond_decay(AT0, BT0, AT, BT),
     ;   ccl_void_ptr_quals(BT, QB), ccl_is_pointer(AT) -> ccl_pointee_quals(AT, QA), ccl_cv_union(QA, QB, Q), T = ptr([], base(Q, [void]))
     ;   \+ ccl_lang(cpp), ccl_is_integer(AT), ccl_is_pointer(BT) -> T = BT   % C: AN INTEGER BESIDE A POINTER IS THE POINTER (1.6.114; GNU's, as clang has it, -Wconditional-type-mismatch)
     ;   ccl_cond_pointers(AT, BT, T0) -> T = T0   % C's two object pointers (0.219, below)
+    ;   nb_current('$ccl_vecs', yes), BT \== unknown, ccl_vector_type(BT), \+ ( AT \== unknown, ccl_vector_type(AT) ) -> T = BT   % a value for the lanes beside a vector (1.6.196)
     ;   AT \== unknown -> T = AT ; T = BT ).
 %% clang's `__builtin_LINE()' and `__builtin_COLUMN()' are an `unsigned int', its `__builtin_FILE()', `__builtin_FILE_NAME()' and
 %% `__builtin_FUNCTION()' a `const char *' (0.201; the desugaring's cpp_srcloc_value/3, the lowering's ir_call/4)
@@ -1579,6 +1589,8 @@ ccl_cond_pointers(AT, BT, T) :- \+ ccl_lang(cpp), catch(ccl_resolve_type(AT, ptr
     catch(ccl_resolve_type(PA0, PA), _, fail), catch(ccl_resolve_type(PB0, PB), _, fail), PA \= fn(_, _, _), PB \= fn(_, _, _), PA \== unknown, PB \== unknown,
     ccl_strip_quals(PA, UA), ccl_strip_quals(PB, UB), ccl_type_canon(UA, KA), ccl_type_canon(UB, KB),
     (   KA == KB -> ccl_pointee_quals(AT, QA), ccl_pointee_quals(BT, QB), ccl_cv_union(QA, QB, Q), \+ ( msort(QA, Q1), msort(Q, Q1) ), ccl_add_quals(Q, UA, P), T = ptr([], P)
+    ;   KA = arr(NA, _), KB = arr(_, _), ccl_canon_compat(KA, KB)   % two arrays, one of a bound that is not known or the run time has: the composite type, the known bound's (1.6.196; C17 6.2.7/3)
+    ->  ccl_pointee_quals(AT, QA), ccl_pointee_quals(BT, QB), ccl_cv_union(QA, QB, Q), ( integer(NA) -> UC = UA ; UC = UB ), ccl_add_quals(Q, UC, P), T = ptr([], P)
     ;   T = ptr([], base([], [void])) ).
 %% C's NULL POINTER CONSTANT CAST TO `void *' (6.3.2.3/3; 0.194): `(void *) E' with E an integer constant 0, or such a cast
 %% itself, as clang reads it (the pointee void, unqualified). glibc's <tgmath.h> chooses a type by `__typeof__ (0 ? (T *) 0 :

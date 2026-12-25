@@ -60,7 +60,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
     cpp_lambda_sig(Caps, Ps0, Name, Ps1, TPs, Ps, SN, Self, SelfPs),
     ( nb_getval('$cpp_in_lib', no), ( is_list(Caps), member(at(CL, Q), Caps), integer(CL), CL > 0 -> assertz('$cpp_closure_seq'(Name, Q)) ; cpp_closure_line(CL) ), nb_current('$ccl_src_file', CF), atom(CF) -> assertz('$cpp_closure_at'(Name, CF, CL)) ; true ),   % ITS PLACE, for clang++'s spelling of its type (1.6.56, cpp_closure_spelled/2)
     cpp_fsig_now(Encl), assertz('$cpp_pf_closure'(Name, Encl, Ps1)),                                   % the function it is made in, and its parameters as written: its call operator's own name (0.166)
-    ( memberchk(tparams(ETPs), Caps) -> true ; ETPs = [] ), ( memberchk(dctx(Dc), Caps), cpp_dctx_encl(Dc, EnclN) -> true ; EnclN = Encl ), cpp_local_note(closure(Ps1, ETPs), Name, EnclN),   % and its local name (0.236, cpp_local_note/3), before its body is walked; a default argument's and a default member initializer's the parameter's and the member's (1.6.196)
+    ( memberchk(tparams(ETPs), Caps) -> true ; ETPs = [] ), ( memberchk(dctx(Dc), Caps), cpp_dctx_encl(Dc, EnclN) -> true ; EnclN = Encl ), ( member(LAt, Caps), LAt = at(_, _) -> nb_setval('$cpp_lambda_at', LAt) ; nb_setval('$cpp_lambda_at', none) ), cpp_local_note(closure(Ps1, ETPs), Name, EnclN),   % and its local name (0.236, cpp_local_note/3), before its body is walked; a default argument's and a default member initializer's the parameter's and the member's (1.6.196)
     ( ( memberchk(mutable, Caps) ; SN \== none ) -> OpQs = [closure] ; OpQs = [const, closure] ),   % A NON-MUTABLE LAMBDA'S CALL OPERATOR IS CONST ([expr.prim.lambda.closure]/5; 0.127): its by-value captures are const in the body, so a non-const member of one is no candidate and a non-const reference binds none
     ( memberchk(lvariadic, Caps) -> LV = true ; LV = false ),   % A LAMBDA WITH AN ELLIPSIS (1.6.58; [expr.prim.lambda.closure]/1): its operator() takes the arguments past its named parameters; the reader dropped the mark, and its call was `not lowered yet: call(id(f))'
     OpSig = fsig(member, Name, operator('()'), none, Ps1, LV, OpQs, none),                      % ITS BODY IS ITS CALL OPERATOR'S where its result is deduced too (0.236): a lambda or a local class made there is named in it, `ZZ3ilfvENKUlvE_clEvEUlvE_'
@@ -264,6 +264,7 @@ cpp_element_type(T, T).
 cpp_closure_bind_value(addr(X), X) :- !.                                                 % a reference capture's item is the object's address; the bind takes the object
 cpp_closure_bind_value(id(this), deref(id(this))) :- !.                                 % `[this]': the reference member bound to the object
 cpp_closure_bind_value(V, V).
+cpp_closure_class(C) :- '$cpp_clsn'(C, _, Clo, _), !, Clo == yes.
 cpp_closure_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), cpp_closure_op(M), !.
 cpp_closure_op(template(_, _, M)) :- !, cpp_closure_op(M).                                % a GENERIC lambda's operator() is a member template
 cpp_closure_op(method(_, Qs, _, operator('()'), _, _, _)) :- memberchk(closure, Qs).   % a lambda's class: its operator() carries the mark
@@ -300,6 +301,7 @@ cpp_names_scoped_member(T, C) :- compound(T), T \= scoped(_, _), T =.. [_|As], m
 cpp_has_member(C, N) :- cpp_data_member(C, N, _), !.
 cpp_has_member(C, N) :- cpp_static_member(C, N, _), !.
 cpp_has_member(C, N) :- '$cpp_mt'(C, N, _, _), !.                                        % a MEMBER TEMPLATE, which libc++'s vector names from a lambda inside emplace_back
+cpp_has_member(C, N) :- nonvar(N), '$cpp_clsn'(C, Ns, _, _), !, memberchk(N, Ns).
 cpp_has_member(C, N) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), cpp_member_named(M, N), !.
 cpp_has_member(C, N) :- cpp_base_scope(C, B), cpp_has_member(B, N), !.
 cpp_member_named(template(_, _, M), N) :- !, cpp_member_named(M, N).

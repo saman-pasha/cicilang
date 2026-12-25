@@ -462,7 +462,7 @@ cpp_trivially_made(T0, Args) :- ccl_unref(T0, T), ( catch(ccl_resolve_type(T, ar
     ;   cpp_class_of_type(T, C) -> cpp_special_triv(dtor, T), ( Args == [] -> cpp_special_triv(default, T) ; Args = [A], ccl_unref(A, A1), cpp_class_of_type(A1, D), ( D == C -> true ; cpp_derives(D, C) ), ( A = ref(_, _) -> Op = copy ; A1 = base(Q, _), is_list(Q), memberchk(const, Q) -> Op = copy ; Op = move ), cpp_special_triv(Op, T) )
     ;   cpp_special_triv(dtor, T), ( Args == [] -> true ; Args = [_] -> cpp_special_triv(copy, T) ; true ) ).
 cpp_trivially_put(T0, F) :- ccl_unref(T0, T), ( cpp_class_of_type(T, C) -> ccl_unref(F, F1), cpp_class_of_type(F1, D), ( D == C -> true ; cpp_derives(D, C) ), ( ( F = ref(_, _) ; F1 = base(Q, _), is_list(Q), memberchk(const, Q) ) -> Op = copy_assign ; Op = move_assign ), cpp_special_triv(Op, T) ; cpp_special_triv(copy_assign, T) ).
-cpp_has_dtor(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), ( memberchk(dtor(_, _, _), Ms) -> true ; cpp_implicit_dtor_needed(C) ).
+cpp_has_dtor(C) :- cpp_class_l(C, _), ( \+ cpp_no_dtor_member(C) -> true ; cpp_implicit_dtor_needed(C) ).
 cpp_trait_type(type(T0), T) :- !, cpp_type(T0, T1), cpp_const_td_open(T1, T).
 cpp_trait_type(id(N), T) :- cpp_type(base([], [typedef(N)]), T1), !, cpp_const_td_open(T1, T).
 cpp_trait_type(T0, T) :- cpp_type(T0, T1), cpp_const_td_open(T1, T).

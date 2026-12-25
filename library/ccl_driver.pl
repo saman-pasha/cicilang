@@ -824,13 +824,16 @@ dr_ir_run(F, AST, IR) :- ( nb_current('$ccl_why', yes) -> nb_setval('$ir_goon', 
 %% THE WORDS OF THE LINES BEFORE AN #include THAT FINDS NO FILE (1.6.196): clang has said each error and each warning of them when it
 %% meets the directive; the build said the read's alone. The unit is cut at the line and lowered for its words, the read's errors
 %% of the lines before among them; what waits for the unit's end is not said, the end not being met
-dr_words_before(F, U, ML) :- dr_words_due(U, ML, Bs), nb_current('$ccl_goon', no), !,
+dr_words_before(F, U, ML) :- dr_words_due(U, ML, Bs), nb_current('$ccl_goon', no), !, ( nb_current('$ccl_cut_fn', none), dr_last_fn(unit(Bs), LF) -> nb_setval('$ccl_cut_fn', fn(LF)) ; true ),
     ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), findall(E, ( member(E, Es0), ir_rc_place(E, P, L), ( P \== none ; L < ML ) ), Es), nb_setval('$ccl_soft', Es),
     ( nb_current('$ccl_rc_own', error(syntax_error(cicilang_ast(_, line(Lo), _)), _)), integer(Lo), Lo >= ML -> nb_setval('$ccl_rc_own', none) ; true ),   % a stop after the directive, which the cut unit has not (1.6.208)
     nb_setval('$ir_rc_cut', yes), ignore(dr_ir_run(F, unit(Bs), _)), nb_setval('$ir_rc_cut', no), ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), exclude(dr_word_at_end, Ws0, Ws), nb_setval('$ir_warnings', Ws), dr_ir_warnings(F), dr_pp_warnings.   % (the preprocessor's among them, 1.6.218)
 dr_words_before(F, _, ML) :- dr_soft_say(F, ML).
+%% ... nor is what clang says at the end of a body whose closing brace the lost #include follows with no token between (1.6.196): the parser takes
+%% the brace by asking for the next token
+dr_last_fn(unit(Is), N) :- reverse(Is, Rs), member(I, Rs), I \= directive(_, _), I \= '$spliced_files'(_), I \= '$gnu_folds'(_), \+ ( I = include(_, _, X), X \= file(_, _, _) ), !, ( I = function(_, _, _, N, _, _, B) -> atom(N), B \== none ; I = include(_, _, file(P, _, U)), catch(ccl_own_header(P), _, fail), dr_last_fn(U, N) ).
 %% ... the unit's items before the directive, one that has words among them
-dr_words_due(unit(Is), ML, Bs) :- integer(ML), ML > 0, \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), \+ X = include(_, _, _), \+ X = '$gnu_folds'(_), !.
+dr_words_due(unit(Is), ML, Bs) :- integer(ML), ML > 0, \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), ( X = include(_, _, Y) -> Y = file(P, _, _), catch(ccl_own_header(P), _, fail) ; true ), \+ X = '$gnu_folds'(_), !.   % an own header's among them (1.6.196)
 dr_item_before(I, ML) :- compound(I), ( arg(1, I, L), integer(L) -> ( ccl_line_plain(L, _, _) -> true ; L < ML ) ; true ).
 dr_word_at_end(w(tent_array, _, _)).
 dr_word_at_end(w(uend(_), _, _)).   % (1.6.214)
@@ -859,8 +862,7 @@ dr_missing_first(_, unit(Is), L) :- nb_current('$pp_lib_missing', m(P, _, _)), !
 dr_missing_first(F, unit(Is), L) :- atom(F), member(I, Is), dr_missing_in(I, L, missing(_)), !.
 %% the errors that the read went on from (1.6.196), said where no lowering says them: before a stop of another kind, up to its line
 dr_soft_say(F, Up) :- ( nb_current('$ccl_soft', Es0), Es0 = [_|_] -> nb_setval('$ccl_soft', []), reverse(Es0, Es), nb_setval('$dr_ut_said', none), forall(( member(E, Es), ( integer(Up) -> E = error(R, W), ( R = said(Ws), memberchk(err(_, L, _, _), Ws) ; R = refusal(_, here(_, L)) ; R = refusal2(_, _, here(_, L)) ; W = here(_, L) ), integer(L), L < Up ; true ) ), dr_report(F, E)) ; true ).
-dr_missing_include(F, _) :- nb_current('$pp_cut', c(P, L, M, Ns)), !, ( catch(( absolute_file_name(P, A), absolute_file_name(F, A) ), _, fail) -> P1 = F ; P1 = P ), dr_fatal(P1, L, [M]), forall(member(t(NF, NL, NT), Ns), dr_note_line(NF, NL, [NT])),
-    ( atom(M), atom_concat('''', R, M), atom_concat(N, ''' file not found', R) -> dr_fw_missing_note(P1, L, N) ; true ).   % (the framework's note, 1.6.218)
+dr_missing_include(F, _) :- nb_current('$pp_cut', c(P, L, M, Ns)), !, ( catch(( absolute_file_name(P, A), absolute_file_name(F, A) ), _, fail) -> P1 = F ; P1 = P ), dr_fatal(P1, L, [M]), forall(member(t(NF, NL, NT), Ns), dr_note_line(NF, NL, [NT])), dr_fw_missing_word(P1, L, M).
 dr_missing_include(_, unit(Is)) :- nb_current('$pp_lib_missing', m(P, L, N)), ( catch(dr_top_include_line(P, L0), _, fail) -> true ; L0 = 0 ), \+ ( member(I, Is), dr_missing_in(I, L1, missing(_)), L1 < L0 ), !, dr_fatal(P, L, ['''', N, ''' file not found']).   % a library header's own (1.6.196, pp_lib_missing/3)
 dr_missing_include(F, unit(Is)) :- member(I, Is), dr_missing_in(I, L, missing(N)), !,
     (   I = include(_, Spec, _), catch(pp_missing_found(Spec, F, _, W), _, fail) -> dr_error(F, L, [W])   % one that the file's own directory holds (1.6.170, pp_missing_words/4)
@@ -868,7 +870,8 @@ dr_missing_include(F, unit(Is)) :- member(I, Is), dr_missing_in(I, L, missing(N)
 %% ... AND A FRAMEWORK THAT HOLDS NO SUCH HEADER (1.6.175; clang's Preprocessor::LookupFile): `note: did not find header 'H.h' in
 %% framework 'Fw' (loaded from 'DIR')' at the #include's place, under the file's, an own header's and -E's words alike
 dr_fw_missing_note(F, L, N) :- ( atom(N), catch(ccl_framework_missing(N, Fw, H, D), _, fail) -> dr_note_line(F, L, ['did not find header ''', H, ''' in framework ''', Fw, ''' (loaded from ''', D, ''')']) ; true ).
-dr_fw_missing_note_m(F, L, M) :- dr_inc_macro_note(F, L), ( atom(M), atom_concat('''', R, M), atom_concat(N, ''' file not found', R) -> dr_fw_missing_note(F, L, N) ; true ).
+dr_fw_missing_note_m(F, L, M) :- dr_inc_macro_note(F, L), dr_fw_missing_word(F, L, M).
+dr_fw_missing_word(F, L, M) :- ( atom(M), atom_concat('''', R, M), atom_concat(N, ''' file not found', R) -> dr_fw_missing_note(F, L, N) ; true ).
 dr_inc_macro_note(F, L) :- ( nb_current('$pp_inc_macro', im(F0, L, Ns)), catch(( absolute_file_name(F0, A), absolute_file_name(F, B) ), _, fail), A == B -> forall(member(t(NF, NL, NT), Ns), dr_note_line(NF, NL, [NT])) ; true ).   % `#include NAME', the note of the #define (1.6.218)
 %% A HEADER OF THE PROGRAM'S OWN THAT ITS PREPROCESSED READ TOO STOPS IN STOPS THE BUILD AT THE HEADER'S LINE (1.6.36):
 %% `syntax error: could not read this item', the file's own words, under the header's name -- the read of the header
@@ -1683,6 +1686,12 @@ dr_ir_remember(F, Sig, IR) :-
     ->  assertz('$ccl_irmeta'(F, Sig, N))
     ;   dr_ir_forget(F) ).
 dr_ir_forget(F) :- retractall('$ccl_irmeta'(F, _, _)), dr_ir_pred(F, P), T =.. [P, _, _], retractall(T).
+%% THE STORE'S ROWS OF A FILE THAT IS GONE ARE TAKEN OUT (1.6.196): a row names its file by its absolute path (ccl_kb_name/2, 1.6.192), so one
+%% relative name built in many directories, a build system's in a temporary directory each, left 0.11 MB a directory until a version
+%% moved. The command asks this at each 64th run, before its vacuum (`kb_prepare' of bin/cicilang)
+dr_kb_sweep :- dr_ir_ready, findall(N, ( '$ccl_ast'(N, _, _) ; '$ccl_irmeta'(N, _, _) ; '$ccl_hmeta'(N, _, _) ), Ns0), sort(Ns0, Ns),
+    forall(( member(N, Ns), atom(N), dr_kb_gone(N) ), ( ccl_kb_forget_file(N), dr_ir_forget(N) )).
+dr_kb_gone(N) :- ( once(sub_atom(N, B, _, _, '@@')) -> sub_atom(N, 0, B, _, A) ; A = N ), \+ exists_file(A).
 dr_ir_store([], _, N, N).
 dr_ir_store([C|Cs], P, I, N) :- T =.. [P, I, C], assertz(T), I1 is I + 1, dr_ir_store(Cs, P, I1, N).
 dr_chunks([], []) :- !.
@@ -2720,10 +2729,10 @@ dr_syn_stmt_first(tok(p, X, _), K) :- ( memberchk(X, [';', '{', '}', ':']) -> tr
 dr_syn_stmt_first(tok(kw, W, _), _) :- memberchk(W, [else, do]).
 %% ... the words of a declaration that no block has, by its first word: dr_syn_no_block(Word, Line, Rest, L, Message). A function template's body has the word of a function's
 dr_syn_no_block(template, L0, R, L, M) :- !, ccl_lang(cpp), ( R = [tok(p, '<', _)|_] -> ( dr_syn_tpl_body(R, 0, none, L) -> M = 'function definition is not allowed here' ; L = L0, M = 'templates can only be declared in namespace or class scope' ) ; R = [tok(_, _, L)|_], M = 'expected \'<\' after \'template\'' ).
-dr_syn_no_block(W, _, R, L, 'namespaces can only be defined in global or namespace scope') :- memberchk(W, [namespace, inline]), !, ccl_lang(cpp), ( W == inline -> R = [tok(kw, namespace, _)|R1] ; R1 = R ), dr_syn_ns_open(R1, L).
+dr_syn_no_block(W, _, R, L, 'namespaces can only be defined in global or namespace scope') :- memberchk(W, [namespace, inline]), !, ccl_lang(cpp), ( W == inline -> R = [tok(kw, namespace, _)|R1] ; R1 = R ), dr_syn_ns_brace(R1, L).
 dr_syn_no_block(W, L, _, L, 'expected expression') :- memberchk(W, [public, private, protected]), !, ccl_lang(cpp).
-dr_syn_ns_open([tok(p, '{', L)|_], L) :- !.
-dr_syn_ns_open([tok(K, W, _)|R], L) :- ( K == id ; W == '::' ; W == inline ), !, dr_syn_ns_open(R, L).
+dr_syn_ns_brace([tok(p, '{', L)|_], L) :- !.
+dr_syn_ns_brace([tok(K, W, _)|R], L) :- ( K == id ; W == '::' ; W == inline ), !, dr_syn_ns_brace(R, L).
 %% ... the `{' of a template's function: the first at no open parenthesis, after the parameters' `)' or a qualifier
 dr_syn_tpl_body([tok(p, X, L)|R], D, P, Lb) :- !, ( X == '(' -> D1 is D + 1 ; X == ')' -> D1 is D - 1 ; D1 = D ), ( X == '{', D =:= 0 -> memberchk(P, [')', const, noexcept, override, final, volatile]), Lb = L ; X == ';', D =:= 0 -> fail ; dr_syn_tpl_body(R, D1, X, Lb) ).
 dr_syn_tpl_body([tok(_, W, _)|R], D, _, Lb) :- dr_syn_tpl_body(R, D, W, Lb).
@@ -3443,7 +3452,7 @@ dr_diag(F, not_lowered(ptr_conversion(K, Site, A, B0)), where(_, line(L))) :- !,
 dr_diag(F, not_lowered(no_viable_assign(Op)), where(_, line(L))) :- !, dr_error(F, L, ['no viable overloaded ''', Op, '''']).   % C++: an assignment over a class that no operator= takes (1.6.24)
 dr_diag(F, not_lowered(hinted(W, H)), where(Fn, line(L))) :- !, dr_dry(error(not_lowered(W), where(Fn, line(L))), Ps0), dr_hint(H, HT), append(Ps0, HT, Ps), dr_error(F, L, Ps).   % C++'s words of a site with the fix that clang++ names (1.6.214, ir_fix_hint/4)
 dr_diag(F, not_lowered(block_conversion(S, A, B)), where(_, line(L))) :- !, dr_int_conv_site(S, A, B, Ps), dr_error(F, L, ['invalid block pointer conversion '|Ps]).   % C: an integer for a block (1.6.214)
-dr_diag(F, not_lowered(site_conversion(S, A, B, H)), where(_, line(L))) :- !, dr_site_words(S, A, B, Ps0), dr_hint(H, HT), append(Ps0, HT, Ps), dr_error(F, L, Ps).   % C: a value of another type at a site, in clang's words (1.6.26)
+dr_diag(F, not_lowered(site_conversion(S, A, B, H)), where(_, line(L))) :- !, dr_site_words(S, A, B, Ps0), dr_hint(H, HT), append(Ps0, HT, Ps), dr_error(F, L, Ps), ( H == param, nb_current('$ir_arg_note', a(C, DL, I, PN)) -> ignore(dr_warn_note(noted(none, param(C, DL, I, PN)), F, L)) ; true ).   % a vector's argument, with clang's note of the parameter (1.6.196)   % C: a value of another type at a site, in clang's words (1.6.26)
 dr_diag(F, not_lowered(incompatible_ptr_assign(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['incompatible pointer types assigning to ''', A, ''' from ''', B, '''']).   % C++: a pointer to another type (1.6.28)
 dr_diag(F, not_lowered(assign_discards(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' discards qualifiers']).   % C++: a pointer that drops a qualifier (1.6.64)
 dr_diag(F, not_lowered(assign_nested_discards(A, B)), where(_, line(L))) :- !, dr_error(F, L, ['assigning to ''', A, ''' from ''', B, ''' discards qualifiers in nested pointer types']).   % ... at a nested level (1.6.64)
@@ -3682,6 +3691,7 @@ dr_value_text(pm_drops(T, Q, N), ['call to pointer to member function of type ''
 dr_value_text(pm_ref(T, K), ['pointer-to-member function type ''', T, ''' can only be called on an ', K]).
 dr_value_text(ref_drops_bind(R, A, Q, N), ['binding reference of type ''', R, ''' to value of type ''', A, ''' drops ''', Q, ''' ', N]).   % ... of more qualifiers
 dr_value_text(alloca_align_const, ['argument to ''__builtin_alloca_with_align'' must be a constant integer']).   % the frame's memory's alignment (1.6.54, ir_alloca_align/2)
+dr_value_text(align_fault(M), [M]).   % an instance's (1.6.196, ir_align_inst/1)
 dr_value_text(alloca_align_pow2, ['requested alignment is not a power of 2']).
 dr_value_text(alloca_align_min, ['requested alignment must be 8 or greater']).
 dr_value_text(builtin_const_arg(B), ['argument to ''', B, ''' must be a constant integer']).   % clang's builtins' arguments (1.6.81, the lowering's ir_call/4)
@@ -3738,6 +3748,27 @@ dr_value_text(void_vararg_fmt(X), ['cannot pass expression of type ''void'' to v
 dr_value_text(void_vararg_method, ['cannot pass expression of type ''void'' to variadic method']).   % C++: an object's or a member's ellipsis (1.6.58)
 dr_value_text(void_vararg, Ps) :- ( ccl_lang(cpp) -> Ps = ['cannot pass expression of type ''void'' to variadic function'] ; Ps = ['argument type ''void'' is incomplete'] ).
 dr_value_text(void_condition, ['value of type ''void'' is not contextually convertible to ''bool''']).
+%% A VECTOR'S (1.6.196, ir_vec_pair/7 and its kin): its operands', its conditions', its casts' and its components' words
+dr_value_text(vector_condition(A), ['value of type ''', A, ''' is not contextually convertible to ''bool''']).
+dr_value_text(vector_not_integer(A), ['used type ''', A, ''' where integer is required']).
+dr_value_text(vector_pair(non_scalar, A, B), ['cannot convert between vector and non-scalar values (''', A, ''' and ''', B, ''')']).
+dr_value_text(vector_pair(sizes, A, B), ['cannot convert between vector values of different size (''', A, ''' and ''', B, ''')']).
+dr_value_text(vector_pair(lanes, A, B), ['vector operands do not have the same number of elements (''', A, ''' and ''', B, ''')']).
+dr_value_text(vector_pair(truncate(vector), A, B), ['cannot convert between vector type ''', A, ''' and vector type ''', B, ''' as implicit conversion would cause truncation']).
+dr_value_text(vector_pair(truncate(scalar), A, B), ['cannot convert between scalar type ''', A, ''' and vector type ''', B, ''' as implicit conversion would cause truncation']).
+dr_value_text(vector_logic(both, A, B), ['logical expression with vector types ''', A, ''' and ''', B, ''' is only supported in C++']).
+dr_value_text(vector_logic(one, A, B), ['logical expression with vector type ''', A, ''' and non-vector type ''', B, ''' is only supported in C++']).
+dr_value_text(vector_cond(floating, A), ['used type ''', A, ''' where floating point type is not allowed']).
+dr_value_text(vector_cond(lanes, A, B), ['vector condition type ''', A, ''' and result type ''', B, ''' do not have the same number of elements']).
+dr_value_text(vector_cond(scalars(N), A, B), ['vector condition type ''', A, ''' and result type (vector of ', N, ' ''', B, ''' values) do not have elements of the same size']).
+dr_value_text(vector_cond(size, A, B), ['vector condition type ''', A, ''' and result type ''', B, ''' do not have elements of the same size']).
+dr_value_text(vector_cast(size, A, B), ['invalid conversion between vector type ''', A, ''' and ''', B, ''' of different size']).
+dr_value_text(vector_cast(ext, A, B), ['invalid conversion between ext-vector type ''', A, ''' and ''', B, '''']).
+dr_value_text(vector_cast(integer, A, B), ['invalid conversion between vector type ''', A, ''' and integer type ''', B, ''' of different size']).
+dr_value_text(vector_cast(scalar, A, B), ['invalid conversion between vector type ''', A, ''' and scalar type ''', B, '''']).
+dr_value_text(vector_cast_cpp(KA, A, KB, B), ['C-style cast from ', KA, ' ''', A, ''' to ', KB, ' ''', B, ''' of different size']).
+dr_value_text(vector_component(C), ['illegal vector component name ''', C, '''']).
+dr_value_text(vector_component_past(A), ['vector component access exceeds type ''', A, '''']).
 dr_value_text(void_variable, ['variable has incomplete type ''void''']).
 dr_value_text(void_variable_as(W), ['variable has incomplete type ''', W, ''' (aka ''void'')']).   % a typeof or decltype type as written (1.6.41)
 dr_value_text(void_reference, ['cannot form a reference to ''void''']).
@@ -3826,6 +3857,8 @@ dr_value_text(overload_cast(F, T), ['address of overloaded function ''', S, ''' 
 dr_value_text(overload_unresolved, ['reference to overloaded function could not be resolved; did you mean to call it?']).
 dr_value_text(no_matching_member(M), ['no matching member function for call to ''', S, '''']) :- dr_short_name(M, S).
 dr_value_text(auto_no_init(N, S), ['declaration of variable ''', N, ''' with deduced type ''', S, ''' requires an initializer']).   % C++: an `auto' with no initializer (1.6.73)
+dr_value_text(auto_many_init(N, S), ['initializer for variable ''', N, ''' with type ''', S, ''' contains multiple expressions']).   % (1.6.196)
+dr_value_text(auto_paren_list(N, S), ['cannot deduce type for variable ''', N, ''' with type ''', S, ''' from parenthesized initializer list']).
 dr_value_text(auto_own_init(N, S), ['variable ''', N, ''' declared with deduced type ''', S, ''' cannot appear in its own initializer']).
 %% ... an `auto' of a list that deduces nothing, a `decltype(auto)', and a range-for's (1.6.214)
 dr_value_text(auto_of_list(N, T), ['cannot deduce actual type for variable ''', N, ''' with type ''', T, ''' from initializer list']).
@@ -3907,6 +3940,7 @@ dr_value_text(type_name_lead, ['expected identifier or ''(''']).
 dr_value_text(register_address, ['address of register variable requested']).   % GNU's global register variable's (1.6.196)
 dr_value_text(address_of_bitfield, ['address of bit-field requested']).   % the address of a bit-field (1.6.86; C17 6.5.3.2/1, [expr.unary.op]/5)
 dr_value_text(address_of_vector_element, ['address of vector element requested']).   % ... and of an ext vector's element (1.6.165, ccl_ext_swizzle/4)
+dr_value_text(arm64e(K), ['not lowered yet: arm64e''s pointer authentication of ', W]) :- memberchk(K-W, [block-'a block', virtual-'a virtual table', typeinfo-'a type''s information', member_function-'a pointer to a member function', coroutine-'a coroutine']).   % (1.6.196, ir_arm64e_check/1)
 dr_value_text(vector_swizzle_place(N), ['not lowered yet: the swizzle ''', N, ''' of several elements as a place']).   % `v.xy += ...', `&v.xy' (1.6.165)
 dr_value_text(vector_duplicate_components, ['vector is not assignable (contains duplicate components)']).   % `v.xx = w' (1.6.165)
 %% ... A RECORD OF NO NAME IN A RECORD WITH THE NAMES THAT HOLD IT (1.6.214; clang names the declaration here, not the type): `p->pos.z' of a `struct person { struct { int x; } pos; };' has no member named 'z' in
@@ -8260,6 +8294,7 @@ dr_warn_words(visibility(T, _), W, ' [-Wvisibility]') :- !, atomic_list_concat([
 dr_warn_words(knr_promoted(_, _, _, A, B, _), W, ' [-Wknr-promoted-parameter]') :- !, atomic_list_concat(['promoted type \'', A, '\' of K&R function parameter is not compatible with the parameter type \'', B, '\' declared in a previous prototype'], W).   % 1.6.196
 dr_warn_words(eq_sign(Op), M, '') :- !, atomic_list_concat(['use of unary operator that may be intended as compound assignment (', Op, '=)'], M).   % 1.6.196 (ir_eq_sign/1)
 dr_warn_words(knr_definition(_), 'a function definition without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
+dr_warn_words(psabi(K, A, F, Fl), M, Fl) :- !, atomic_list_concat(['AVX vector ', K, ' of type \'', A, '\' without \'', F, '\' enabled changes the ABI'], M).   % (1.6.196, ir_psabi_def/3, ir_tb_wide_said/6)
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(excess_at(K, _, _), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.
@@ -9036,7 +9071,16 @@ dr_write([P|Ps]) :- ( atomic(P) -> write(P) ; writeq(P) ), dr_write(Ps).
 dr_parts_text(Parts, M) :- findall(A, ( member(P, Parts), ( atomic(P) -> A = P ; format(atom(A), '~q', [P]) ) ), As), atomic_list_concat(As, M0), dr_aka_close(M0, M).
 %% ... the second one of two that are one type has none, as clang says a type's once in a diagnostic (1.6.210): `('P' (aka 'struct P') and 'P')', in C++ too
 dr_second_aka(A, B0, B) :- ( B0 == A, atom(A), sub_atom(A, N, _, _, ''' (aka ''') -> sub_atom(A, 0, N, _, B) ; B = B0 ).
-dr_aka_close(M0, M) :- char_code(K, 1), atomic_list_concat([P|Ps], K, M0), dr_aka_join(Ps, Qs), atomic_list_concat([P|Qs], M2), ( sub_atom(M2, _, _, _, '.local_') -> ir_local_off(M2, M1) ; M1 = M2 ), ( catch(dr_unnamed(M1, M3), _, fail) -> true ; M3 = M1 ), ccl_name_shown(M3, M).   % ... a block's tag by the name that the program writes (1.6.218): `no member named 'b' in 'struct w.local_2''
+dr_aka_close(M00, M) :- dr_vec_close(M00, M0), char_code(K, 1), atomic_list_concat([P|Ps], K, M0), dr_aka_join(Ps, Qs), atomic_list_concat([P|Qs], M2), ( sub_atom(M2, _, _, _, '.local_') -> ir_local_off(M2, M1) ; M1 = M2 ), ( catch(dr_unnamed(M1, M3), _, fail) -> true ; M3 = M1 ), ccl_name_shown(M3, M).   % ... a block's tag by the name that the program writes (1.6.218): `no member named 'b' in 'struct w.local_2''
+%% ... and a vector type's lanes (1.6.196, ir_vec_text/2): the mark of code 2 after `'I4' (vector of 4 'int' values)' takes the message's own
+%% quote away, and a type that the message has said is its name alone, `('F4' (vector of 4 'float' values) and 'F4')'
+dr_vec_close(M0, M) :- char_code(K, 2), sub_atom(M0, _, 1, _, K), !, atomic_list_concat(Ps, K, M0), dr_vec_join(Ps, first, [], Qs), atomic_list_concat(Qs, M).
+dr_vec_close(M, M).
+dr_vec_join([P0], At, _, [P]) :- !, dr_vec_unquote(At, P0, P).
+dr_vec_join([P0|Ps], At, Seen, [Q|Qs]) :- dr_vec_unquote(At, P0, P), atomic_list_concat(Xs, ''' (vector of ', P), append(Hs, [D], Xs), Hs = [_|_], atomic_list_concat(Hs, ''' (vector of ', H),
+    atomic_list_concat(Ns, '''', H), last(Ns, N), ( memberchk(N-D, Seen) -> atom_concat(H, '''', Q) ; Q = P ), dr_vec_join(Ps, more, [N-D|Seen], Qs).
+dr_vec_unquote(more, P0, P) :- sub_atom(P0, 0, 1, A, ''''), !, sub_atom(P0, 1, A, 0, P).
+dr_vec_unquote(_, P, P).
 dr_aka_join([], []).
 dr_aka_join([X|Xs], [Y|Ys]) :- ( sub_atom(X, 0, 1, _, '''') -> sub_atom(X, 1, _, 0, R), atom_concat(''')', R, Y) ; atom_concat(')', X, Y) ), dr_aka_join(Xs, Ys).
 %% A RECORD OF NO NAME IN THE WORDS (1.6.218; clang's TypePrinter and its DeclContext): the desugaring's own name of one, a block's `local_1_x' and an

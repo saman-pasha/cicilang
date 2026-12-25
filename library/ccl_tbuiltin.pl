@@ -97,24 +97,25 @@ ir_tb_needs(B, F) :- ( ir_tb_has(F) -> true ; atomic_list_concat(['\'', B, '\' n
 %% ... the first function with such an error alone (clang's CodeGenerator::HandleTopLevelDecl, which makes no code after it); an ABI word stops nothing
 ir_tb_say(W) :- nb_getval('$ir_fn', F), ( nb_current('$ir_tb_stop', F0), F0 \== none, F0 \== F -> true ; nb_setval('$ir_tb_stop', F), ir_warn(say(W, error, [])) ).
 ir_tb_stopped :- nb_current('$ir_tb_stop', F0), F0 \== none, nb_getval('$ir_fn', F), F0 \== F.
-ir_tb_target_call(N, T, Ps, RT) :- ( ir_gattr_any(N, T, target(S)) -> atomic_list_concat(Ws, ',', S) ; Ws = [] ),
+ir_tb_target_call(N, T, Ps, As, RT) :- ( ir_gattr_any(N, T, target(S)) -> atomic_list_concat(Ws, ',', S) ; Ws = [] ),
     (   Ws \== [], ir_tb_inlined(N, T), member(W, Ws), ir_tb_positive(W), \+ ir_tb_has(W), !, nb_getval('$ir_fn', F), dr_short_name(N, N1), dr_short_name(F, F1),
         atomic_list_concat(['always_inline function \'', N1, '\' requires target feature \'', W, '\', but would be inlined into function \'', F1, '\' that is compiled without support for \'', W, '\''], M), ir_tb_say(M) ; true ),
-    ( member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ir_tb_wide(PT, Fe), ir_tb_wide_said(argument, PT, Fe, Ws, N, T) -> true
+    ( ir_tb_wide_arg(Ps, As, PT), ir_tb_wide(PT, Fe), ir_tb_wide_said(argument, PT, Fe, Ws, N, T) -> true
     ; ir_tb_wide(RT, Fr), ir_tb_wide_said(return, RT, Fr, Ws, N, T) -> true ; true ).
 ir_tb_positive(W) :- \+ ( member(P, ['no-', 'arch=', 'tune=']), sub_atom(W, 0, _, _, P) ), W \== default, W \== ''.
 %% ... AND A VECTOR WIDER THAN 128 BITS CHANGES THE ABI WITH AVX (clang's X86_64TargetCodeGenInfo::checkFunctionCallABI): an argument or a result of
 %% one, where the caller or the callee alone has AVX -- AVX-512 past 256 bits -- is an error, and where neither has and the callee is seen by other
-%% units clang's warning [-Wpsabi]; the first such argument alone, then the result
+%% units clang's warning [-Wpsabi]; the first such argument alone, then the result; an argument past the parameters by its own type
+%% (1.6.196), and clang 23 says `AVX vector' of each width
+ir_tb_wide_arg([P|Ps], As, T) :- ( ( P = param(T, _) ; P = param(T, _, _) ) ; ( As = [_|As1] -> true ; As1 = [] ), ir_tb_wide_arg(Ps, As1, T) ).
+ir_tb_wide_arg([], As, T) :- member(A, As), catch(ccl_type_of(A, T), _, fail), nonvar(T).
 ir_tb_wide(T, F) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [vec(_, _, _)]), catch(ccl_size_of(R, S), _, fail), S > 16, ( S > 32 -> F = avx512f ; F = avx ).
-ir_tb_wide_said(K, T, F, Ws, N, NT) :- \+ ir_tb_stopped, ( ir_tb_has(F) -> A = yes ; A = no ), ( ( findall(X, ( member(W, Ws), ir_tb_positive(W), X = W ), Xs), ir_tb_has_in(F, build, Xs) ) -> B = yes ; B = no ),
+ir_tb_wide_said(K, T, F, Ws, N, NT) :- \+ ir_tb_stopped, \+ ir_codegen_off, ( ir_tb_has(F) -> A = yes ; A = no ), ( ( findall(X, ( member(W, Ws), ir_tb_positive(W), X = W ), Xs), ir_tb_has_in(F, build, Xs) ) -> B = yes ; B = no ),
     (   A == yes, B == yes -> fail
     ;   A == no, B == no -> \+ ir_tb_inlined(N, NT), \+ ir_tb_internal(N), Kd = ' [-Wpsabi]'
     ;   Kd = error ),
-    ( catch(ir_type_aka(T, TT), _, fail) -> true ; TT = '?' ), ( F == avx -> Av = 'AVX' ; Av = 'AVX512' ), ir_tb_vector_words(T, Vw),
-    atomic_list_concat([Av, ' vector ', K, ' of type \'', TT, '\'', Vw, ' without \'', F, '\' enabled changes the ABI'], M), ir_warn(say(M, Kd, [])).
+    ( catch(ir_type_aka(T, TT), _, fail) -> true ; TT = '?' ), ir_warn(psabi(K, TT, F, Kd)).
 ir_tb_internal(N) :- nb_current('$ir_unit_defs', Ds), memberchk(N, Ds), !.
-ir_tb_vector_words(T, W) :- ( ccl_vector_parts(T, size, K, E), catch(ir_type_text(E, ET), _, fail), \+ ( catch(ir_type_text(T, TT), _, fail), sub_atom(TT, _, _, _, vector_size) ) -> atomic_list_concat([' (vector of ', K, ' \'', ET, '\' values)'], W) ; W = '' ).
 %% a feature expression of clang's, `avx512f,avx512vl', `sse4.2|crc32', `(avx512bf16,avx512vl)|avxneconvert', in the function that is lowered
 ir_tb_has(F) :- nb_getval('$ir_fn', Fn), ( nb_current('$ir_feat_memo', m(Fn, Ms)) -> true ; Ms = [] ),
     ( memberchk(F-R, Ms) -> true ; ( ir_tb_has_in(F, fn(Fn), []) -> R = yes ; R = no ), nb_setval('$ir_feat_memo', m(Fn, [F-R|Ms])) ), R == yes.
