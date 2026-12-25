@@ -552,6 +552,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.233 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES 70 list lines with no wrong one, two broken copies caught, the growth check's xchain ok, fsrest.cpp in 35 s; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.234 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the driver gate's two failures over 1.6.225 right (814 of 816 were), one broken copy caught; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.235 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the C++ gate's 16 failures over 1.6.225 right -- 2446 were --, 57 list lines about noexcept and 60 of all with no wrong one, the five growth forms under the bound; the chain runs over this head; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.236 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the compile gate GREEN, 70 ccllib programs read, 50 list lines with no wrong one, five broken copies caught; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -45482,3 +45483,18 @@ first, whichever stage brought it to main. This stage holds what area gave:
 What was seen of it: PROBES the C++ gate's 16 failures over 1.6.225 right -- 2446 were --, 57 list lines about noexcept
 and 60 of all with no wrong one, the five growth forms under the bound; the chain runs over this head. No gate, no
 broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.236 — the Not done list, a stage
+
+**1.6.236: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. A struct parameter holds the caller's borrow under a result's tie; a function's end past a constant condition
+
+What was seen of it: PROBES the compile gate GREEN, 70 ccllib programs read, 50 list lines with no wrong one, five
+broken copies caught. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once,
+over the finished list.
