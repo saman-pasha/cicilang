@@ -788,3 +788,7 @@ again|f|again_bad5.c|
 again|f|again_bad6.c|
 hidden|f|hidden_bad1.c|
 hidden|f|hidden_bad2.c|
+gvcall|e|gvcall1.c|
+gvcall|f|gvcall_bad1.c|
+gvcall|f|gvcall_bad2.c|
+gvcall|f|gvcall_bad3.c|

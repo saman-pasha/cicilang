@@ -877,7 +877,7 @@ ck_lv_t(while(_, A, B), _, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, r, E, 
 ck_lv_t(do(_, B, A), _, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, r, E, X) ).
 ck_lv_t(for(_, I, A, S, B), _, E, X) :- !, ( ck_lv_t(I, n, E, X) ; ck_lv_t(A, n, E, X) ; ck_lv_t(S, n, E, X) ; ck_lv_t(B, r, E, X) ).
 ck_lv_t(assign(_, L, R), _, E, X) :- E = e(P, no), L == id(P), !, ( X = walk ; ck_lv_walked(R, E) -> ck_lv_t(R, n, E, X) ; ck_lv_taken(R, E, X) ).   % `p += 2', `p = p->next': another element
-ck_lv_t(assign('=', id(Q), R), _, E, X) :- ck_lv_walked(R, E), nb_getval('$ck_lv_body', B), \+ \+ ck_sub_term(var(Q, _, _), B), !, ( X = walk ; ck_lv_t(R, n, E, X) ; ck_lv_by(Q, no, E, X) ).   % ... under another name, `q = p + i' (ck_lv_by/4)
+ck_lv_t(assign('=', id(Q), R), _, E, X) :- ck_lv_walked(R, E), nb_getval('$ck_lv_body', B), \+ \+ ck_sub_term(var(Q, _, _), B), !, ( ck_lv_t(R, n, E, X) ; ck_lv_by(Q, no, E, X) ).   % ... under another name, `q = p + i' (ck_lv_by/4)
 ck_lv_t(assign(_, L, R), _, E, X) :- !, ( ( ck_lv_named(L, E) -> X = all ; ck_lv_t(L, w, E, X) ) ; ck_lv_taken(R, E, X) ).
 ck_lv_t(var(Q, T, R), _, E, X) :- atom(Q), nonvar(T), ( T = ptr(_, _) -> A = R, Ref = no ; T = ref(_, _), nonvar(R), Ref = yes, ( R = index(A0, I) -> A = bin('+', A0, I) ; R = deref(A) ) ), ck_lv_walked(A, E), !, ( X = walk ; ck_lv_t(A, n, E, X) ; ck_lv_by(Q, Ref, E, X) ).
 ck_lv_t(T, C, E, X) :- C == n, T =.. [F, A], memberchk(F, [postinc, preinc, postdec, predec]), E = e(P, no), A == id(P), !, X = walk.
@@ -4751,14 +4751,20 @@ ck_gv_gone(R, Form, St) :- ( atom_concat(R, '.$gv', K), ck_state(St, K, gv(L)), 
 ck_gv_copied(F, [D, S0|_], St0, St) :- memberchk(F, [memcpy, memmove, memset]), ccl_lang(c), !, ( F == memset -> ck_strip_casts(D, S) ; ck_strip_casts(S0, S) ), ( ck_pointer_operand(S), catch(ccl_type_of(deref(S), T), _, fail), T \== unknown, ck_owner_in_type(T), ck_hs_root(S, St0, R), ck_is_owner(St0, R), ( F == memset -> L = [] ; ck_strip_casts(D, D1), \+ ( ck_hs_root(D1, St0, RD), RD == R ), L = [gone] ) -> atom_concat(R, '.$gv', K), ck_key_root(R, V), ck_put_key(V, K, gv(L), St0, St) ; St = St0 ).
 ck_gv_copied(_, _, St, St).
 ck_gv_moved(P, Key, St0, St) :- ( atom(Key), Key \== none, atom_concat(P, '.$gv', KP), atom_concat(Key, '.$gv', KK), ( ck_state(St0, KP, gv(L0)) -> ( ck_gv_plain(P) -> L = L0 ; L = [] ) ; ck_state(St0, KK, gv(_)), L = [] ) -> ck_key_root(Key, V), ck_put_key(V, KK, gv(L), St0, St) ; St = St0 ).
+%% ... AND OVER A CALL THAT IS HANDED THE ARRAY OR AN ELEMENT OF IT (1.6.214): `r[1].name = strdup("x"); show(r, 2); free(r);' lost the text with no word, where show only reads. What
+%% the callee leaves stays as it is, by its own facts (ck_leaves/1); a field that it may free or give another value is not followed further
+ck_gv_called([], _, _, St, St).
+ck_gv_called([A|As], F, I, St0, St) :- ( ccl_lang(c), F = id(_), ck_gv_handed(A, Y), ck_hs_root(Y, St0, R), atom_concat(R, '.$gv', K), ck_state(St0, K, gv(L)), ck_may_replace(F, I), ck_gv_known(F, I) -> findall(X, ( member(X0, L), ( X0 = given(N, _, _), \+ ck_gv_left_by(F, I, N) -> X = freed(N) ; X = X0 ) ), L1), sort(L1, L2), ck_key_root(R, V), ck_put_key(V, K, gv(L2), St0, St1) ; St1 = St0 ), I1 is I + 1, ck_gv_called(As, F, I1, St1, St).
+ck_gv_handed(A0, Y) :- ck_strip_casts(A0, A), nonvar(A), ( A = addr(index(Y, _)) -> true ; A = bin('+', Y, _) -> true ; Y = A ), ck_pointer_operand(Y).
+ck_gv_known(F, I) :- ( ck_param_const_pointee(F, I) -> true ; ck_lv_known(F), F = id(G), ccl_nm_get('$ck_leaves', G, Ls), memberchk(lv(I, _, _, _), Ls) ).
+ck_gv_left_by(id(G), I, N) :- ccl_nm_get('$ck_leaves', G, Ls), memberchk(lv(I, Ss, _, _), Ls), atom_concat('->', N, S), memberchk(S, Ss).
 %% a slot found null by a test: no road is known to have given the array's elements memory
 ck_gv_null(E, St0, St) :- ( ck_hs_place(E, St0, h(R, I, F)), atom_concat(R, '.$gv', K), ck_state(St0, K, gv(_)) -> ck_gv_put(h(R, I, F), freed, St0, St) ; St = St0 ).
 %% every use of the owner in the function's body, where a value is read (no) and where it is a base, a test, a place that is written or what free takes (yes)
 ck_gv_plain(R) :- nb_getval('$ck_gv_uses', L), ( memberchk(R-A, L) -> true ; nb_getval('$ck_body0', B), ( ck_gv_other(B, no, R) -> A = no ; A = yes ), nb_setval('$ck_gv_uses', [R-A|L]) ), A == yes.
 ck_gv_other(T, _, _) :- \+ compound(T), !, fail.
 ck_gv_other(T, C, R) :- ck_path(T, K), ( K == R -> true ; ck_lv_overlap(K, R), atom_concat(K, _, R) ), !, C == no.
-ck_gv_other(var(Q, T, V0), _, R) :- atom(Q), nonvar(T), T = ptr(_, _), ck_strip_casts(V0, V), nonvar(V), ( V == id(R) -> I = none ; V = bin('+', Y, I) ; V = addr(index(Y, I)) ), ( I == none -> true ; ck_strip_casts(Y, id(R)) ), ck_hs_once(Q), !,   % A LOCAL POINTER TO AN ELEMENT (1.6.214): `rec *q = r + 1; q->name = strdup("x"); free(r);' lost the text with no word
-    ( ck_gv_other(I, no, R) ; nb_getval('$ck_body0', B), ck_gv_other(B, no, Q) ).
+ck_gv_other(var(Q, T, V0), _, R) :- atom(Q), nonvar(T), T = ptr(_, _), ck_strip_casts(V0, V), nonvar(V), ( V == id(R) -> true ; ( V = bin('+', Y, _) ; V = addr(index(Y, _)) ), ck_strip_casts(Y, id(R)) ), ck_hs_once(Q), !, nb_getval('$ck_body0', B), ck_gv_other(B, no, Q).   % A LOCAL POINTER TO AN ELEMENT (1.6.214): `rec *q = r + 1; q->name = strdup("x"); free(r);' lost the text with no word
 ck_gv_other(member(index(Y, I), _), _, R) :- !, ( ck_gv_other(Y, yes, R) ; ck_gv_other(I, no, R) ).
 ck_gv_other(move(index(Y, I)), _, R) :- !, ( ck_gv_other(Y, yes, R) ; ck_gv_other(I, no, R) ).   % an element whole, given and taken (1.6.214)
 ck_gv_other(assign('=', index(Y, I), V), _, R) :- memberchk(V, [move(_), call(_, _), compound_lit(_, _)]), !, ( ck_gv_other(Y, yes, R) ; ck_gv_other(I, no, R) ; ck_gv_other(V, no, R) ).
@@ -4769,6 +4775,7 @@ ck_gv_other(member(Y, _), _, R) :- !, ck_gv_other(Y, yes, R).
 ck_gv_other(addr(X), _, R) :- !, ck_sub_term(Y, X), nonvar(Y), ck_path(Y, K), ( K == R -> true ; ck_lv_overlap(K, R), atom_concat(K, _, R) ), !.
 ck_gv_other(cast(_, X), C, R) :- !, ck_gv_other(X, C, R).
 ck_gv_other(call(F, [A]), _, R) :- F == id(free), !, ck_gv_other(A, yes, R).
+ck_gv_other(call(F, As), _, R) :- F = id(_), is_list(As), !, nth1(I, As, A), ( ck_gv_handed(A, Y), ck_gv_known(F, I) -> ck_gv_other(Y, yes, R) ; ck_gv_other(A, no, R) ).
 ck_gv_other(assign(Op, L, V), _, R) :- !, ( Op == '=' -> C = yes ; C = no ), ( ck_gv_other(L, C, R) ; ( ck_hs_owned(L) -> C1 = yes ; C1 = no ), ck_gv_other(V, C1, R) ).
 ck_gv_other(var(_, T, V), _, R) :- nonvar(T), ck_own_type(T), !, ck_gv_other(V, yes, R).   % given to another owner, which has what the elements hold (ck_gv_moved/4)
 ck_gv_other(not(X), _, R) :- !, ck_gv_other(X, yes, R).
@@ -6565,7 +6572,7 @@ ck_lval_use(E, St0, St) :- ck_expr(E, St0, St).
 %% an own parameter, the callee named or a function type (a pointer's) -- else
 %% used; a borrow is not the callee's to take; a tied owner goes only to a
 %% parameter tied itself
-ck_args(Args, Callee, St0, St) :- nb_setval('$ck_lv_args', Args), ck_arg_ties(Args, Callee, St0), ck_args_alias(Args, Callee, St0), ck_hs_alias(Args, Callee, St0), ck_args_(Args, Callee, 1, St0, St1a), ck_fresh_made(Args, Callee, St1a, St1), nb_setval('$ck_lv_args', Args), ck_replaced_args(Args, Callee, 1, St1, St2), ck_static_replaced(Callee, St2, St), ck_mh_args(Args, Callee, St0).
+ck_args(Args, Callee, St0, St) :- nb_setval('$ck_lv_args', Args), ck_arg_ties(Args, Callee, St0), ck_args_alias(Args, Callee, St0), ck_hs_alias(Args, Callee, St0), ck_args_(Args, Callee, 1, St0, St1b), ck_gv_called(Args, Callee, 1, St1b, St1a), ck_fresh_made(Args, Callee, St1a, St1), nb_setval('$ck_lv_args', Args), ck_replaced_args(Args, Callee, 1, St1, St2), ck_static_replaced(Callee, St2, St), ck_mh_args(Args, Callee, St0).
 %% A CALL THAT MAY REPLACE A STRUCT'S OWN FIELDS ENDS THE CALLER'S BORROWS OF THEM (0.265; CCLLIB.md's phase 0.8, in C):
 %% a struct handed by a plain pointer -- its address, or a pointer that borrows it -- to a parameter whose pointee is not
 %% const may have its own fields freed and replaced by the callee ('$ck_borrowed', ck_complete_owners/2), so after the

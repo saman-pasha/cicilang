@@ -23424,8 +23424,11 @@ in the first topic (The ccllib gate).
   and one after `memcpy(w, v, n * sizeof *v)`, which gives the elements to the other block, `use after move`. It is asked
   of an owner that the function names only to reach its elements' members, to test it, to give it a value or to another
   owner, and to free it (`ck_gv_plain/1`), or to give a local pointer an element's address, `rec *q = r + 1; q->name =
-  strdup("x"); free(r);`, where q has that one value and is named so too: what a function is handed, or a pointer of
-  several values has, is not followed. `offptr1.c`; refused, `offptr_bad1.c` to `offptr_bad3.c`, `offptr_bad6.c`.
+  strdup("x"); free(r);`, where q has that one value and is named so too, or to hand it to a function whose facts the
+  check has (`ck_gv_called/5`): the fields that the callee leaves are held still, `r[1].name = strdup("x"); show(r, 2);
+  free(r);`, and one that it may free or replace is not followed further, nor what a pointer of several values has.
+  `offptr1.c`, `gvcall1.c`; refused, `offptr_bad1.c` to `offptr_bad3.c`, `offptr_bad6.c`, `gvcall_bad1.c` to
+  `gvcall_bad3.c`.
   `heapslot_bad1.c` to `heapslot_bad4.c`, `heapslot_bad13.c`, `heapslot_bad16.c`, `heapslot_bad17.c`, `heapslot_bad24.c`.
   (1.6.214)
 - **A RECORD THAT OWNS IS MOVED WHOLE OUT OF EACH PLACE THAT C KEEPS ONE IN** (1.6.214; C17 6.5.16.1/2, 6.5.2.1/2;
