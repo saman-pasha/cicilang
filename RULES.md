@@ -16109,7 +16109,8 @@ is in `test/cpp/run/`.
   `cpp_named_cast_check/4`): one between numbers, a `const_cast` to another type and a cast that drops a qualifier have
   clang++'s words. (`J/casts1.cpp` to `J/casts3.cpp`; 1.6.214)
 - ... AND A `const_cast` TO A REFERENCE TAKES THE OBJECT AS IT IS (1.6.214; [expr.const.cast]/4;
-  `cpp_named_cast_word/4`, `cpp_cast_similar/2`): an array's type was its pointer's there, and `const_cast<const int
+  `cpp_named_cast_word/4`, `cpp_cast_similar/2`; a virtual member's pointer, `cf<&S::v>`, whose value is its slot, is no
+  integer cast to one, 1.6.218, `test/c/group207/R/virtarg.cpp`): an array's type was its pointer's there, and `const_cast<const int
   (&)[3]>(b)` of an `int b[3]` was refused, a valid program; and two arrays of different bounds are not similar,
   `const_cast from 'int[3]' to 'int (&)[2]' is not allowed`. `group207/R` castarr. (1.6.214)
 - A CONDITIONAL'S ARMS THAT NOTHING JOINS ([expr.cond]/4, /6; `cpp_cond_no_join/6`) are `incompatible operand types ('A'
@@ -20008,6 +20009,11 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
 - A PATH THAT NAMES A NAMESPACE NAMES NO CLASS OF ITS NAME (`cpp_inc_scope/1`): `n::g(2)` of `namespace n { struct n { int
   k; }; int g(int); }` was `incomplete type 'n' named in nested name specifier`. `test/c/group207/R/nsclass1.cpp`,
   `nsclass2.cpp`. (1.6.218)
+- A STATIC DATA MEMBER'S DEFINITION OUT OF A CLASS TEMPLATE STANDS IN ITS CLASS'S SCOPE ([basic.scope.class]/1;
+  `cpp_tmpl_class_own/2` in `cpp_tmpl_unknown/6`): `template <class T> T Q<T>::o = n;` of a `static const int n` of Q was
+  `use of undeclared identifier 'n'`, and a base's name is asked in the instance. One with no initializer in its class,
+  `static T k[];`, whose definition stands on the class's line has none (`cpp_static_given/1`): it was `must be initialized
+  out of line`. `test/c/group207/R/staticscope1.cpp`, `staticscope2.cpp`, `staticlater1.cpp`, `staticlater2.cpp`. (1.6.218)
 - A USING-DIRECTIVE BRINGS THE NAMESPACES THAT ITS NAMESPACE HOLDS ([namespace.udir]/2; `cpp_dir_spaces/3` in
   `cpp_using_map/4`): `using namespace n2; in::f()` over an n1::in and an n2::in called n1's f, with no word. A path that
   begins with such a name is written whole, at file scope and in a block (`cpp_rename_names/3`, `cpp_hid/3`), where another
