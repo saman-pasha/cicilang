@@ -1902,7 +1902,7 @@ ck_arg_kept(F, K) :- catch(ck_callee_params(F, Ps), _, fail), ( ccl_nth(K, Ps, P
 ck_static_locals_close(Cs, Ss, SNs) :- findall(N, member(N-ref, Cs), Rs), findall(N, member(N-ptr, Cs), Qs), append(SNs, Rs, Ts), nb_setval('$ck_statics', Ts), nb_setval('$ck_static_ptrs', Qs),
     findall(N, ( member(N-K, Cs), member(N-V, Ss), \+ ( K == ref -> catch(ck_static_source(addr(V)), _, fail) ; catch(ck_static_source(V), _, fail) ) ), Out),
     ( Out == [] -> true ; findall(N-K, ( member(N-K, Cs), \+ memberchk(N, Out) ), Cs1), ( Cs1 == [] -> nb_setval('$ck_statics', SNs), nb_setval('$ck_static_ptrs', []), fail ; ck_static_locals_close(Cs1, Ss, SNs) ) ).
-ck_return_static(E) :- catch(( ck_null(E) ; ck_static_value(E) ; ck_loaded_value(E) ), _, fail), !.
+ck_return_static(E) :- catch(( ck_null(E) ; ck_static_value(E) ; \+ E = cond(_, _, _), ck_loaded_value(E) ), _, fail), !.   % a conditional by its arms below (1.6.232): `return k ? l : m;' of two struct parameters was static storage, and what the result held was read after its owner's free
 ck_return_static(E) :- ( E = compound_lit(_, _) -> true ; ck_strip_casts(E, E1), E1 = compound_lit(_, _) ), ck_static_record(E), !.   % `return (struct R){1, "z"};' and C++'s `return {1, "z"};' (1.6.214)
 %% ... and a list whose aggregate is made member by member, the desugaring's temporary (1.6.214): each member given static storage, a null or a number, each constructor
 %% of a part numbers alone -- `L mk(int n) { return { n }; }' of `struct L { A z; int *p = nullptr; };' over `A(int)' was `no owner behind: 'a'' at `L a = mk(5);'
@@ -2334,7 +2334,12 @@ ck_tie_kept(St, P, Key, Form) :- ( ck_tied_to(P, T) -> ( Key \== none, ck_within
 ck_no_owner_behind(N, T, V, Form) :-
     (   ck_carries_type(T), \+ ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_fresh_value(V), \+ ck_type_drop(T, _) -> ck_fail(untied, N, Form)
     ;   true ).
-ck_fresh_value(V) :- V \== none, V \= init(_), V \= assign(_, _, _), \+ ck_null(V), \+ ck_static_value(V), \+ ck_ref_rooted(V), \+ ck_va_value(V), \+ ck_loaded_value(V), \+ ck_void_value(V), \+ ck_local_record(V).
+ck_fresh_value(V) :- V \== none, V \= init(_), V \= assign(_, _, _), \+ ck_null(V), \+ ck_static_value(V), \+ ck_ref_rooted(V), \+ ck_va_value(V), \+ ck_loaded_value(V), \+ ck_void_value(V), \+ ck_local_record(V), \+ ck_tied_record(V).
+%% ... NOR IS WHAT A FUNCTION GIVES BACK OF THEM UNDER ITS TIE (1.6.232): `struct tok w = same(u);' over `struct tok same(struct tok t) tie t' was `no owner behind: 'w'' where u held a literal alone
+ck_tied_record(call(F, Args)) :- ck_callee_sig(F, fn(R, Ps, _)), ccl_tie_of(R, Y), \+ ck_is_pointer_type(R), ck_param_index(Ps, Y, 1, I), ccl_nth(I, Args, A), ( A = compound_lit(_, _) -> ck_static_record(A) ; ck_made_plain(A) -> true ; \+ ck_fresh_value(A) ), !.
+%% ... and of an object that C++'s constructor makes for the parameter out of what is no new memory, `Log c = pass(a);'
+ck_made_plain(stmt_expr(block(Is))) :- append(Is0, [expr(_, id(N))], Is), atom(N), once(( atom_concat('$tmp', _, N) ; atom_concat('$copy_', _, N) )), findall(A, ( ck_sub_term(X, Is0), compound(X), X = call(_, [addr(id(N0))|As]), N0 == N, member(A, As) ), As1), As1 \== [],
+    \+ ( member(A1, As1), \+ A1 = addr(_), \+ ck_local_record(A1), \+ ck_made_plain(A1), ck_fresh_value(A1) ).
 %% A LOCAL RECORD'S VALUE IS NO NEW MEMORY (1.6.127): `struct tok w = u;' was `no owner behind: 'w'' -- a copy holds what its
 %% source holds (ck_borrows_from/3 of a holder), or static storage and nulls. No rule of static storage asks this: a
 %% record that holds a parameter's borrow is no static result (ck_return_static/1)
