@@ -385,6 +385,8 @@ cpp_plain_copy_check(T, E) :-
     ;   cpp_plain_uncopy_check(T, E) ).
 %% ... AND A VALUE THAT A RETURN, AN ARGUMENT BY VALUE OR A throw COPIES (1.6.214; [stmt.return]/5, [expr.call]/5, [except.throw]/3): `S f() { S t; return t; }', `g(s)' over `void g(S)' and `throw s;'
 %% over `S(const S &) = delete' or a private one were built, the bytes copied. A local named in a return or a throw is moved first ([class.copy.elision]/3)
+cpp_value_copied_check(T, E, local) :- cpp_rc_plain_obj(E), !, cpp_value_copied_check(T, E, copy).
+cpp_value_copied_check(T, E, How) :- nb_getval('$cpp_in_lib', no), \+ cpp_class_of_type(T, _), !, ( How == local -> true ; cpp_plain_uncopy_check(T, E) ).   % a plain struct's (1.6.219): `A3 h(A3 &m) { return m; }' and `throw m;' over a member `int &&rr' were built
 cpp_value_copied_check(T, E, How) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), \+ cpp_lib_class(C), ( E = move(X) -> true ; X = E ), cpp_class_of_type_of(X, D), ( D == C -> true ; cpp_derives(D, C) ), !,
     (   ( E = move(_) ; How == local ) -> ( cpp_lvalue(X) -> cpp_move_not_deleted(C), ( cpp_sdecl(C, move_ctor, _) -> A = move(X) ; A = X ), cpp_ctor_access_check(C, [A]) ; true )
     ;   cpp_lvalue(X) -> cpp_copy_not_deleted(C), cpp_ctor_access_check(C, [X]) ; true ).
@@ -1773,7 +1775,7 @@ cpp_named_fn_line(Name, L) :- catch('$cpp_fninst'(Name, F, _, _, _, _, _), _, fa
 cpp_named_fn_line(Name, L) :- '$cpp_fn_at'(F, K, Ps0, V0, L), ( F == Name -> true ; atomic_list_concat([F, '.', K], Name) -> true ; catch(cpp_program_ita([], F, Ps0, V0, Name), _, fail) ), !.
 cpp_named_fn_line(Name, L) :- catch(ccl_declared(Name, fn(_, [P|_], _)), _, fail), arg(1, P, ptr(_, T)), cpp_class_of_type(T, C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(X, Ms), nonvar(X), ( X = method(L, _, _, _, _, _, _) ; X = ctor(L, _, _, _, _) ), integer(L), catch(cpp_member_mangled(C, X, Name), _, fail), !.
 cpp_param_note(N, Ws) :- ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter \'', N, '\' here'] ; Ws = ['passing argument to parameter here'] ).
-cpp_uncopied_param([P|Ps], [A|As], C, N) :- ( cpp_param_type_of(P, T0), ( catch(cpp_type(T0, T), _, fail) -> true ; T = T0 ), cpp_class_of_type(T, C0), C0 == C, cpp_lvalue(A) -> arg(2, P, N) ; cpp_uncopied_param(Ps, As, C, N) ).
+cpp_uncopied_param([P|Ps], [A|As], C, N) :- ( cpp_param_type_of(P, T0), ( catch(cpp_type(T0, T), _, fail) -> true ; T = T0 ), ( cpp_class_of_type(T, C0) -> true ; cpp_plain_tag(T, C0) ), C0 == C, cpp_lvalue(A) -> arg(2, P, N) ; cpp_uncopied_param(Ps, As, C, N) ).
 %% ... where the function that a call names stands: a free function's last declaration, a member function's or a constructor's in its class
 cpp_callee_place(Name, fn(F, L)) :- '$cpp_fn_at'(F, K, Ps0, V0, L), ( F == Name -> true ; atomic_list_concat([F, '.', K], Name) -> true ; catch(cpp_program_ita([], F, Ps0, V0, Name), _, fail) ), !.
 cpp_callee_place(Name, fn(F, L)) :- catch('$cpp_fninst'(Name, F, TPs, _, _, _, _), _, fail), '$cpp_tmpl'(F, TPs, I), I = function(L, _, _, _, _, _, _), integer(L), !.   % a template's instance
