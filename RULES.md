@@ -4355,6 +4355,34 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   literal of `so don't try to free what's there`. Each such line is given the backslash that joins it to the next before the
   run, the reader's lexer and the driver's reads of the file (`dr_file_codes/2`) take it, so the lines keep their numbers; C++'s
   raw string over lines is passed over. `test/c/group196/A/dircmt1.c`, `dircmt2.c`, `dircmt3.cpp`. (1.6.218)
+- A SOURCE FILE'S TEXT IS READ BY ONE PREDICATE (1.6.218; C17 5.1.1.2/1, phase 1; clang's Lexer; `pp_read_text/2`), by
+  the run, the raw reader and the driver's walks of a file's tokens and lines: the byte order mark at its head is no
+  character of it, a line ends at `\r\n` and at a lone `\r` as at `\n` (`pp_line_ends/2`), a null character is a space
+  and in a literal itself (`pp_nuls/3`: an atom ends at one, so that the rest of the text was no part of the program,
+  with no word), and Unicode's white space is a space in the program's own files (`pp_uspaced/2`). Until then a file of
+  Windows had `extra tokens at end of #include directive` and a `lexical error` where a macro's body goes on over a
+  line, and a file with the mark was refused at its first line. A read of a source's text by `read_file_to_codes/2`
+  alone is a fault. ITS RARE CHARACTERS HAVE CLANG'S DEFAULT WORDS, by a walk of the file's own text (`pp_rare_char/3`,
+  among `pp_rawl/6`'s): `treating Unicode character as whitespace [-Wunicode-whitespace]`, `treating Unicode character
+  <U+037E> as an identifier character rather than as ';' symbol [-Wunicode-homoglyph]`, `identifier contains Unicode
+  character <U+200B> that is invisible in some environments [-Wunicode-zero-width]` -- of the characters that an
+  identifier takes at the level, C11's nearly all, C23's and C++'s two --, `null character ignored` and `null
+  character(s) preserved in string literal [-Wnull-character]`. BYTES THAT ARE NO UTF-8, 0xDC80 to 0xDCFF among the
+  codes, are `illegal character encoding in string literal [-Winvalid-source-encoding]`, an error in a prefixed one
+  (`pp_lit_words/2`), and a character constant of one is its value, `'\xe9'`'s, where it was `character too large for
+  enclosing character literal type`. NOT DONE: `source file is not valid UTF-8` of such a byte outside a literal, which
+  is an error here by another name. The lists' topics `crlf`, `nulchar`, `badenc` and `unichar`. (1.6.218)
+- `defined` THAT A MACRO WRITES IN A CONDITION (1.6.218; C17 6.10.1/4, undefined behaviour; clang's EvaluateDefined):
+  its operand is read with the expansion off, whoever writes the word (`pp_toks/6`'s clause under `'$pp_in_if'`,
+  `pp_def_operand/2`): over `#define FOO 1` and `#define HAVE_FOO defined(FOO)` `#if HAVE_FOO` asked `defined(1)`,
+  `macro name must be an identifier`, a valid program refused, and left the group out with no word until 1.6.196; a
+  function-like macro's body alike. Each such word of an object-like macro has clang's `macro expansion producing
+  'defined' has undefined behavior [-Wexpansion-to-defined]` at the condition's line, noted by the macros that write it,
+  the outer one first (`pp_def_warns/2`). A STRAY `#elif` OR `#else` LEAVES NO LINE OUT: with no conditional open the
+  next line is read, so that the `#else without #if` and the `#endif without #if` after it are said (`pp_skip_group/3`).
+  A form feed and a vertical tab are white space in a directive (`pp_ws/2`): `#include <stdio.h>` before a page's end
+  had `extra tokens`, and `#define A` and a tab of either no body. The lists' topics `defmacro`, `strayelif`, `badcond`
+  and `formfeed`. (1.6.218)
 - **AN `#include` INSIDE AN ITEM OF THE TOP RUN IS ITS FILE'S TEXT IN PLACE** (0.310; C17 6.10.2/3: the directive is
   "replaced by the entire contents of the source file"; `pp_splice_include/4` from `pp_do_include/6`): where the run's
   output stands inside braces, parentheses or brackets, or right after `=` (`pp_top_inner/0`), the file runs in the run,

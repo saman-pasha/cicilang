@@ -333,3 +333,11 @@ unichar|w|unichr1.c|
 unichar|w|unichr2.cpp|
 unichar|w|unichr3.c|
 unichar|w|unichr4.c|
+formfeed|r|formfeed1.c|
+strayelif|w|strayelif1.c|
+defmacro|w|defmac1.c|
+badcond|w|badcond1.c|
+defmacro|w|defmac2.c|
+defmacro|w|defmac3.c|
+defmacro|w|defmac4.cpp|
+defmacro|w|defmac5.c|

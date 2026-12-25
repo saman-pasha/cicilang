@@ -1131,6 +1131,10 @@ pp_strip([X|Xs], [T|Ts]) :- pp_unwrap(X, T, _), pp_strip(Xs, Ts).
 %% stream has it, its mark and its hide set, for an argument's substitution
 %% (0.209, 0.210)
 pp_toks(_, [], Ls, Ls, Out, Out).
+%% IN A CONDITION `defined' AND ITS OPERAND ARE NOT EXPANDED WHERE A MACRO WROTE THEM (1.6.218; C17 6.10.1/4; clang's EvaluateDefined, which reads the
+%% operand with the expansion off): over `#define FOO 1' and `#define HAVE_FOO defined(FOO)', `#if HAVE_FOO' asked `defined(1)', `macro name must be an
+%% identifier', and until 1.6.196 the group was left out with no word; a function-like macro's body, `(defined(FOO) && x)', too
+pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :- nb_current('$pp_in_if', yes), pp_unwrap(X, T, _), T = tok(id, defined, _), pp_def_operand(Xs, Xs1), !, append(Os, Xs1, Xs), !, append([X|Os], Out1, Out0), pp_toks(M, Xs1, Ls, Ls1, Out1, Out).
 pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     pp_unwrap(X, T, HS), ( T = tok(id, '_Pragma', PL), nb_current('$dr_wextra', yes), M \== marks, pp_pragma_text(Xs, PCs) -> ( pp_unknown_pragma(PCs, PL, scratch) -> true ; true ) ; true ),
     (   T = tok(id, '_Pragma', L), M \== marks, pp_pragma_bad(Xs, Ls, L, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
@@ -1646,10 +1650,10 @@ pp_directive_(cocolog, _, _, L, Ls, Ls1, Out0, Out) :- nb_getval('$pp_top', yes)
 pp_directive_(if, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_lex_body(Rest, Ts), ( pp_eval(Ts, L) -> ( pp_ndef_cond(Ts, N) -> pp_cond_open(L, N) ; pp_cond_open(L) ), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifdef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_cond_open(L), Ls1 = Ls ; pp_skip_false_at(L, Ls, Ls1) ).
 pp_directive_(ifndef, Rest, _, L, Ls, Ls1, Out, Out) :- !, pp_macro_name_check(Rest, L), pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(N, W), ( pp_defined(N) -> pp_skip_false_at(L, Ls, Ls1) ; pp_cond_open(L, N), Ls1 = Ls ).
-pp_directive_(elif, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elif, L), pp_skip_to_endif(no, Ls, Ls1, K), pp_cond_left(K).          % a taken group ended: the branches left go
-pp_directive_(elifdef, _, _, L, Ls, Ls1, Out, Out) :- !, pp_elifdef_word(elifdef, L), pp_cond_branch(elifdef, L), pp_skip_to_endif(no, Ls, Ls1, K), pp_cond_left(K).       % C++23 (and C23): #elifdef X, #elifndef X
-pp_directive_(elifndef, _, _, L, Ls, Ls1, Out, Out) :- !, pp_elifdef_word(elifndef, L), pp_cond_branch(elifndef, L), pp_skip_to_endif(no, Ls, Ls1, K), pp_cond_left(K).
-pp_directive_(else, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(else, L), pp_skip_to_endif(yes, Ls, Ls1, K), pp_cond_left(K).
+pp_directive_(elif, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(elif, L), pp_skip_group(no, Ls, Ls1).          % a taken group ended: the branches left go
+pp_directive_(elifdef, _, _, L, Ls, Ls1, Out, Out) :- !, pp_elifdef_word(elifdef, L), pp_cond_branch(elifdef, L), pp_skip_group(no, Ls, Ls1).       % C++23 (and C23): #elifdef X, #elifndef X
+pp_directive_(elifndef, _, _, L, Ls, Ls1, Out, Out) :- !, pp_elifdef_word(elifndef, L), pp_cond_branch(elifndef, L), pp_skip_group(no, Ls, Ls1).
+pp_directive_(else, _, _, L, Ls, Ls1, Out, Out) :- !, pp_cond_branch(else, L), pp_skip_group(yes, Ls, Ls1).
 pp_directive_(endif, _, _, L, Ls, Ls, Out, Out) :- !, pp_cond_branch(endif, L), pp_cond_left(closed).
 %% GCC'S `#pragma pack' (1.6.82; GCC's manual, Structure-Layout Pragmas, which clang reads): `pack(N)', `pack()', `pack(push)',
 %% `pack(push, N)' and `pack(pop)' are a token of their own, `tok(pragma, pack(Args), L)', which the reader's pass before its
@@ -2455,7 +2459,7 @@ pp_seg_top(none).
 ccl_linesegs_drop(File) :- nb_current('$pp_linesegs', Ss), Ss \== [], catch(absolute_file_name(File, A), _, fail), !,
     findall(S, ( member(S, Ss), \+ S = _-seg(_, _, _, A) ), Ks), nb_setval('$pp_linesegs', Ks).
 ccl_linesegs_drop(_).
-pp_ws([C|Cs], R) :- ( C =:= 32 ; C =:= 9 ), !, pp_ws(Cs, R).
+pp_ws([C|Cs], R) :- ( C =:= 32 ; C =:= 9 ; C =:= 12 ; C =:= 11 ), !, pp_ws(Cs, R).   % a form feed and a vertical tab too (1.6.218; C17 5.1.1.2/1.3, 6.4/3): `#include <stdio.h>' before a page's end had `extra tokens'
 pp_ws(Cs, Cs).
 %% A UNIVERSAL CHARACTER NAME IN A MACRO'S NAME is the character it names (C17 6.4.3, 6.4.2.1; 0.213), as the lexers read
 %% one in an identifier (ccl_ucn//1): `#define caf\u00e9 1' named `caf' and was `café' nowhere
@@ -2939,6 +2943,9 @@ pp_cond_branch(D, L) :-
     (   nb_current('$pp_conds', [C|_]) -> ( D \== endif, pp_current_file(F), nb_current('$pp_else_taken', Es), memberchk(F-C, Es) -> pp_after_else(D, L) ; true )
     ;   atom_concat('#', D, W), pp_dir_refuse(L, [W, ' without #if']) ).
 pp_after_else(D, L) :- atom_concat('#', D, W), pp_dir_refuse(L, [W, ' after #else']).
+%% ... the lines to the #endif of the conditional that is open; where none is, the next line (1.6.218): after a stray `#elif 1' the lines to an #endif were left out,
+%% and the `#else without #if' and `#endif without #if' among them said nothing
+pp_skip_group(Else, Ls, Ls1) :- ( nb_current('$pp_conds', [_|_]) -> pp_skip_to_endif(Else, Ls, Ls1, K), pp_cond_left(K) ; Ls1 = Ls ).
 %% ... AND `#elifdef' AND `#elifndef' BEFORE C23 AND C++23 ARE CLANG'S WARNING (1.6.189; clang's Lexer, ext_c23_pp_directive and
 %% ext_cxx23_pp_directive): `use of a '#elifdef' directive is a C23 extension [-Wc23-extensions]' at the directive, in a group that
 %% is taken or skipped, at any depth; it took no word
@@ -2970,7 +2977,7 @@ pp_define_fault(_, _) :- fail.
 pp_name_fault(Rest, ['\'defined\' cannot be used as a macro name']) :- pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(defined, W).
 %% ... AND CLANG'S WARNINGS OF THE TEXT (1.6.204): a literal that it leaves open, `missing terminating '"' character', and no white space
 %% between the name and the text, `#define A-1', C99 6.10.3/3's (-Wc99-extensions)
-pp_define_warn(Rest, L) :- pp_ws(Rest, R1), pp_word(R1, W, R2), W \== [], R2 = [C|_], ( C =\= 32, C =\= 9, C =\= 0'( -> Sp = no ; Sp = yes ), ( Sp == no -> true ; memberchk(0'", R2) -> true ; memberchk(0'', R2) ), pp_says(F), !,
+pp_define_warn(Rest, L) :- pp_ws(Rest, R1), pp_word(R1, W, R2), W \== [], R2 = [C|_], ( C =\= 32, C =\= 9, C =\= 12, C =\= 11, C =\= 0'( -> Sp = no ; Sp = yes ), ( Sp == no -> true ; memberchk(0'", R2) -> true ; memberchk(0'', R2) ), pp_says(F), !,
     ( Sp == no -> pp_warn(F, L, ['ISO C99 requires whitespace after the macro name'], ' [-Wc99-extensions]') ; true ), ( pp_open_quote(R2, none, _, Q) -> pp_open_warn(F, L, Q) ; true ).
 pp_define_warn(_, _).
 %% ... an error, and __VA_OPT__'s with its note
@@ -3025,10 +3032,24 @@ pp_dir_refuse(L, Ws) :- ( nb_current('$pp_top', yes) -> pp_current_file(F), ( nb
 pp_eval(Ts, L) :- once(catch(pp_eval_(Ts, L), E, pp_eval_threw(E))).
 pp_eval_threw(E) :- nb_current('$pp_top', yes), ( E = error(refusal(_, _), _) ; E = error(refusal_noted(_, _, _), _) ), !, throw(E).
 pp_eval_(Ts0, L) :-
-    nb_setval('$pp_ev_ts', Ts0),
-    pp_reline_all(Ts0, L, Ts), pp_defined_pass(Ts, T1), pp_expand_all(T1, T2), pp_defined_pass(T2, T3),   % a built-in a macro expanded to is answered too
+    nb_setval('$pp_ev_ts', Ts0), pp_def_warns(Ts0, L),
+    pp_reline_all(Ts0, L, Ts), pp_defined_pass(Ts, T1), nb_setval('$pp_in_if', yes), ( catch(pp_expand_all(T1, T2), Er, ( nb_setval('$pp_in_if', no), throw(Er) )) -> nb_setval('$pp_in_if', no) ; nb_setval('$pp_in_if', no), fail ), pp_defined_pass(T2, T3),   % a built-in a macro expanded to is answered too
     pp_ev_value(T3, L, yes, V0, R0), ( R0 == [] -> V = V0 ; pp_ev_sub(R0, 4, V0, L, yes, V, R), ( R == [] -> true ; pp_ev_fail(L, ['expected end of line in preprocessor expression']) ) ),
     V = v(X, _, _), X =\= 0.
+%% `defined' THAT AN OBJECT-LIKE MACRO WRITES IN A CONDITION (1.6.218; C17 6.10.1/4, undefined behaviour; clang's EvaluateDefined): `#define D
+%% defined(FOO)' then `#if D' has clang's default word at the condition's line for each `defined', noted by the macros that write it, the
+%% outer one first; a function-like macro's has a flag's word alone
+pp_def_warns(Ts, L) :- ( pp_says(F) -> pp_def_walk(Ts, [], Chs), forall(member(Ch, Chs), pp_def_warn(F, L, Ch)) ; true ).
+pp_def_warn(F, L, Ch) :- findall(t(NF, NL, T), ( member(N, Ch), catch(pp_macro_place(N, NF, NL), _, fail), atomic_list_concat(['expanded from macro \'', N, '\''], T) ), Nts),
+    W = ['macro expansion producing \'defined\' has undefined behavior'], Fl = ' [-Wexpansion-to-defined]', ( Nts == [] -> pp_warn(F, L, W, Fl) ; pp_warn_note(F, L, W, Fl, notes(Nts)) ).
+pp_def_walk([], _, []).
+pp_def_walk([X|Ts], Ms, Cs) :- pp_unwrap(X, T, _),
+    (   T = tok(_, defined, _) -> ( Ms == [] -> Cs = Cs1 ; reverse(Ms, Ch), Cs = [Ch|Cs1] ), pp_def_operand(Ts, Ts1), pp_def_walk(Ts1, Ms, Cs1)
+    ;   T = tok(id, N, _), atom(N), \+ memberchk(N, Ms), catch(pp_macro(N, Ps, B), _, fail), Ps == obj -> pp_def_walk(B, [N|Ms], C0), append(C0, Cs1, Cs), ( last(B, X9), pp_unwrap(X9, tok(_, defined, _), _) -> pp_def_operand(Ts, Ts1) ; Ts1 = Ts ), pp_def_walk(Ts1, Ms, Cs1)
+    ;   pp_def_walk(Ts, Ms, Cs) ).
+pp_def_operand([P|Ts], Ts1) :- pp_unwrap(P, tok(p, '(', _), _), !, ( Ts = [_|Ts1] -> true ; Ts1 = Ts ).
+pp_def_operand([_|Ts], Ts) :- !.
+pp_def_operand([], []).
 pp_ev_fail(L, Ws) :- pp_dir_refuse(L, Ws), fail.
 pp_ev_unmatched(L, [M], P) :- nb_current('$pp_top', yes), ccl_rc_on, !, atomic_list_concat(['to match this \'', P, '\''], N), pp_dir_refuse(L, noted(M, N)), fail.   % ... and the read goes on (1.6.196, ccl_rc_on/0)
 pp_ev_unmatched(L, Ws, P) :- catch(pp_dir_refuse(L, Ws), error(refusal(W, At), X), ( atomic_list_concat(['to match this \'', P, '\''], N), throw(error(refusal_noted(W, N, At), X)) )), fail.   % with clang's note of what is not matched
