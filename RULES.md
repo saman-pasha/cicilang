@@ -23852,7 +23852,7 @@ in the first topic (The ccllib gate).
   `test/c/run/outmemory.c`, as C++ too, and `test/c/run/outparam.c` keep what stays; refused,
   `test/c/safe/out_strtol_global.c`, `out_strtol_freed.c`, `out_save_global.c`, `out_save_null_keeps.c`. (1.6.128)
 - ... A RECORD THAT A REFERENCE NAMES IS COPIED, WHAT IT HOLDS AND NEVER ITS ADDRESS (1.6.214; [class.copy.assign]/12;
-  `ck_flow_record/1`, `ck_fl2_root/4`): `static void swap_(S &a, S &b) { S t = a; a = b; b = t; }` over a struct with
+  `ck_own_record/1`, `ck_fl2_root/4`): `static void swap_(S &a, S &b) { S t = a; a = b; b = t; }` over a struct with
   a `const char *` left each object holding the other's address, and `*h = s;` after it was `a borrow stored where it
   cannot be followed: 't'`. What the objects hold is the rule above's, through a local that a reference binds and
   whose address nothing took too. `refswap1.cpp`, `wholep1.cpp`; refused, `refswap_bad1.cpp`. (1.6.214)
