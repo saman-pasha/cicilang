@@ -242,7 +242,7 @@ ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_truth(C, CV), ( CV \== 0 -> ccl
 ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_cv_shift(Op, A, X, Y, V).
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_truth(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
     ( X1 == Z -> V = Z ; ccl_const_truth(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
-ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
+ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V), !.   % one value: the floating comparison below gave `U1 > -1' of an unsigned enumerator a second one, and neither branch of its if was built (1.6.218)
 %% ... `0 && 1 / 0' and `1 || 1 / 0' are the constants 0 and 1, the division by zero never evaluated (1.6.214; C17 6.5.13/4, 6.5.14/4, 6.6/3): an
 %% enumerator, a bound, a case and a static assertion over one were refused, `expression is not an integer constant expression'. An operand that
 %% is no constant but for such a division alone is meant; a call's, `0 && f()', is no integer constant expression as before

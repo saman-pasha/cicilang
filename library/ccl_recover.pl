@@ -300,7 +300,7 @@ ir_rc_item_end_(I, Is, Ws0, Es) :-
     ->  ( memberchk(pe(_, _, _, _, _, safe), Mine0), ir_rc_owns(I) -> nb_setval('$ir_warnings', Ws0), nb_getval('$ir_errs0', Er0), nb_setval('$ir_errs', Er0), nb_setval('$ir_fn_err', no), Mine1 = [] ; Mine1 = Mine0 ),
         ir_rc_get('$ir_warnings', Ws), length(Ws, N1), length(Ws0, N0), K is N1 - N0, ( K >= 0 -> length(New, K), append(New, Old, Ws) ; New = [], Old = Ws ),
         ( ( nb_current('$ir_fn_err', yes) ; nb_getval('$ir_apoison', Ap), Ap \== [], ck_sub_term(Y, I), nonvar(Y), Y = id(An), memberchk(An, Ap) ; memberchk(pe(_, _, _, _, _, clang), Mine1) ; member(H, New), dr_hard_word(H) ) -> exclude(ir_rc_pend_safe, Mine0, Mine) ; Mine = Mine0 ),
-        partition(ir_rc_pe_end, Mine, Ends, MineE), reverse(New, Fwd00), ir_rc_inst_open(Name, Fwd00, Fwd, Grp), ir_rc_after_semi(MineE, [], Afts), exclude(ir_rc_is_after(Afts), MineE, Mine9), partition(ir_rc_of_read, Mine9, Rds, Oths), reverse(Rds, Rds1), partition(ir_rc_of_sig(I), Oths, Sigs, Oths1), append(Oths1, Rds1, Mine8), append(Mine8, Afts, Mine7), partition(ir_rc_of_label, Mine7, Lbs, Mine6), append(Mine6, Lbs, Mine2), ir_rc_insert(Mine2, Fwd, FwdE), ir_rc_insert(Ends, FwdE, Fwd0), ir_rc_sig_first(Sigs, Fwd0, Fwd01), ir_rc_inst_shut(Grp, Fwd01, Fwd1),   % the read's, each before the words of its line, the last of them first
+        partition(ir_rc_pe_end, Mine, Ends, MineE), reverse(New, Fwd00), ir_rc_inst_open(Name, Fwd00, Fwd, Grp), ir_rc_after_semi(MineE, [], Afts), exclude(ir_rc_is_after(Afts), MineE, Mine9), partition(ir_rc_of_read, Mine9, Rds, Oths), reverse(Rds, Rds1), partition(ir_rc_of_sig(I), Oths, Sigs, Oths1), append(Oths1, Rds1, Mine8), append(Mine8, Afts, Mine7), partition(ir_rc_of_label, Mine7, Lbs, Mine6), append(Mine6, Lbs, Mine2), ir_rc_insert(Mine2, Fwd, FwdE), ir_rc_insert(Ends, FwdE, Fwd0), ir_rc_sig_first(Sigs, Fwd0, Fwd01), ir_rc_inst_shut(Grp, Fwd01, Fwd02), ir_rc_value_first(Fwd02, Fwd1),   % the read's, each before the words of its line, the last of them first
         reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1),
         subtract(Es, Mine0, Es1)
     ;   I = declaration(IL0, _, _, _), integer(IL0), ir_rc_get('$ir_warnings', Ws), length(Ws, N1), length(Ws0, N0), K is N1 - N0, K > 0, length(New, K), append(New, Old, Ws), partition(ir_rc_decl_stop(IL0, NL, New), Es, Mine3, Es1), Mine3 \== []
@@ -380,6 +380,10 @@ ir_rc_before(NL, _, pe(_, _, _, _, E, _)) :- ir_rc_file_end(E), !, NL == all.   
 ir_rc_before(NL, IL, pe(P, Fn, L0, _, E, _)) :- ( NL == all -> true ; ccl_lang(cpp), atom(Fn), Fn \== file, catch('$cpp_inst_at'(Fn, _, _), _, fail) -> fail ;   % ... an instance's error waits for the instance (1.6.214)
           integer(NL), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail), integer(L) ), (   % ... a header's at its #include's line
          L < NL -> true ; L =:= NL, IL =:= L, E = error(said(_), _) ) ).   % ... and a stop of the item before the next one of its line
+%% ... C's value of a name before the file declares it stands before a call of the name on its line (1.6.218; clang's ImplicitlyDefineFunction): after the call the name is declared, and its value no error
+ir_rc_value_first(Ws0, Ws) :- ccl_lang(c), append(A, [V|B], Ws0), V = w(err(error(not_lowered(undeclared_use(N)), _), _), P, L), atom(N), atomic_list_concat(['call to undeclared function \'', N, '\';'], H),
+    append(A1, [C|A2], A), C = w(err(error(refusal(M, _), _), _), P1, L1), P1 == P, L1 == L, atom(M), sub_atom(M, 0, _, _, H), !, append(A1, [V, C|A2], A3), append(A3, B, Ws1), ir_rc_value_first(Ws1, Ws).
+ir_rc_value_first(Ws, Ws).
 
 %% ---- a function, statement by statement ---------------------------------------------------------------------------------
 %% a statement's refusal is noted and the walk goes on after it. The state of the walk is the statement's before it: the
@@ -725,7 +729,7 @@ ccl_rc_cut_end(Ts0, Ts) :- reverse(Ts0, Rs0), member(tok(VK, _, LV), Rs0), \+ me
     ccl_rc_cut_walk(Ts0, 0, [], [], [], none, Cut), nb_setval('$ccl_cut_fn', none),
     (   Cut = Rv-Os, \+ last(Os, o(_, list)), \+ ( ccl_lang(cpp), member(o(_, rec(CK)), Os), CK \== enum ) -> reverse(Rv, Ts1), nb_getval('$ccl_file', F), ccl_rc_end_closes(Os, F, LV-LV, error, _, Cs), nb_getval('$ccl_rc_ns', Ns), findall(tok(p, '}', LV), between(1, Ns, _), Bs), append([Ts1, Cs, Bs], Ts),   % (the namespaces' that hold it too)
        
-        ( append(_, [tok(id, N, _), tok(p, '(', _)|_], Ts0), last(Os, o(_, block)) -> nb_setval('$ccl_cut_fn', N) ; true )   % the function whose end clang never meets
+        ( append(_, [tok(id, N, _), tok(p, '(', _)|_], Ts0), last(Os, o(_, block)) -> nb_setval('$ccl_cut_fn', fn(N)) ; true )   % the function whose end clang never meets
     ;   Ts = [] ),
     nb_setval('$ccl_rc_eofd', done), nb_setval('$ccl_rc_again', no).
 %% ... (a class of C++ is left out whole: the bodies of its functions are read after its brace)
