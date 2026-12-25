@@ -606,3 +606,4 @@ fnarrays|w|fnarrays1.cpp|-ferror-limit=0
 typecall|w|typecall1.c|-ferror-limit=0
 typostar|w|typostar1.c|-ferror-limit=0
 addrcall|w|addrcall1.c|-ferror-limit=0
+anonscope|w|anonscope1.c|-ferror-limit=0

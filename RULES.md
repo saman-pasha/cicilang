@@ -25393,6 +25393,8 @@ in the first topic (The ccllib gate).
   union`; a record's, `no member named 'nope' in 'struct S'`, `'S'` in C++. The C++ desugaring's own sites ask the same
   in the program's code, at the statement's line; a library's refusal keeps its term, which a detection catches. Until
   1.6.76 `not lowered yet: no_member(...)`. `memref_*.cpp`, the driver gate's check of 1.6.76. A POINTER TO NO RECORD IS
+  A RECORD OF NO NAME IS NAMED WITH WHAT HOLDS IT in that word (1.6.214; `dr_anon_scoped/2`): `p->pos.z` of a `struct person { struct { int x; } pos; }` has none in `'struct person::(unnamed at f.c:1:17)'`, a typedef's record by the
+  typedef, one with neither `(unnamed struct)`; one in a function is left without its function. `anonscope1.c`.
   THE BASE TYPE'S FAULT, `member reference base type 'int *' is not a structure or union` of `p.z` over an `int *`; one to a
   record that lacks the member has the record's word too, after the first; and an array is its element's pointer there in
   C++, where it may be a parameter's (1.6.214; `ir_member_words/3`, `ir_has_member/2`); C's is an array's, `member reference base type 'struct cn[10]' is not a structure or union` (`arrmember1.c`). `memref1.cpp`, `memref2.c`. (1.6.76, 1.6.214)
