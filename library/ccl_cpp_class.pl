@@ -188,8 +188,11 @@ cpp_base_acc_word(A, _, A).
 cpp_base_access(C, B, A) :- '$cpp_bacc'(C, Q, A0), ( Q == B ; catch(cpp_base_name(Q, B1), _, fail), B1 == B ), !, A = A0.
 cpp_base_access(_, _, public).
 cpp_note_friend(C, friend_class(Q)) :- !, ( cpp_friend_class_name(Q, F) -> cpp_afriend_put(C, class(F)) ; cpp_afriend_put(C, any) ).
-cpp_note_friend(C, F) :- cpp_friend_fn_name(F, N), !, cpp_afriend_put(C, fn(N)).
+cpp_note_friend(C, F) :- cpp_friend_fn_name(F, N), !, ( cpp_friend_fn_key(C, N, K) -> true ; K = N ), cpp_afriend_put(C, fn(K)).
 cpp_note_friend(C, _) :- cpp_afriend_put(C, any).
+%% ... the function of the class's own namespace ([namespace.memdef]/3), by its key where another namespace has the name too: `friend int pn(const G &);' of the
+%% second of two namespaces was no friend, `'g' is a private member of 'p2::G''
+cpp_friend_fn_key(C, N, K) :- atom(N), atom(C), catch(cpp_encl_chain(C, Cs), _, fail), member(E, Cs), catch('$cpp_type_ns'(E, NP), _, fail), !, cpp_ns_key(NP, N, K).
 cpp_friend_fn_name(method(_, _, _, N, _, _, _), N) :- cpp_friend_fn_atom(N).
 cpp_friend_fn_name(function(_, _, _, N, _, _, _), N) :- cpp_friend_fn_atom(N).
 cpp_friend_fn_name(declaration(_, _, _, [var(N, _, _)|_]), N) :- cpp_friend_fn_atom(N).
@@ -264,7 +267,13 @@ cpp_may_access(Ctx, Owner, A, N, Obj) :-
     cpp_access_scopes(Ctx, Scopes),
     (   memberchk(Owner, Scopes) -> true
     ;   A == protected, member(S, Scopes), cpp_derives(S, Owner), cpp_protected_object(Obj, S, Owner, N) -> true
-    ;   '$cpp_afriend'(Owner, F), cpp_friend_match(F, Scopes) -> true ).
+    ;   '$cpp_afriend'(Owner, F), cpp_friend_match(F, Scopes) -> true
+    ;   cpp_tdef_may_access(Owner) ).
+%% ... A TEMPLATE'S OWN TEXT, walked as `tdef.K' (cpp_tdefs/1), IS THE TEMPLATE'S FUNCTION AND ITS CLASSES' ([class.friend], [class.access.nest]): the friends
+%% `template <class T> friend int peekg(T &, const G &);' and `template <class T> friend class W;' and a member of a class template in the class that has the
+%% private member were refused their `x.g', `'g' is a private member of 'G''.
+cpp_tdef_may_access(Owner) :- nb_current('$cpp_cur_fn', K), atom(K), sub_atom(K, 0, _, _, 'tdef.'), nb_current('$cpp_tdef_who', Ws), is_list(Ws), member(w(Fn, Cs), Ws),
+    ( memberchk(Owner, Cs) ; '$cpp_afriend'(Owner, F), ( F = fn(F1) -> ( F1 == Fn ; cpp_fn_is(F1, Fn) ) ; cpp_friend_match(F, Cs) ) ), !.
 cpp_protected_object(none, _, _, _) :- !.
 cpp_protected_object(obj(C), S, Owner, N) :- ( C == S ; cpp_derives(C, S) ; atom(N), cpp_static_member(Owner, N, _) ), !.
 cpp_friend_match(any, _) :- !.
@@ -685,6 +694,7 @@ cpp_enum_class_of(_, C) :- cpp_class_ctx(C).
 cpp_enum_class_tag(Path, N, Tag) :- append(_, [Q], Path), atom(Q), catch(cpp_class_l(Q, _), _, fail), '$cpp_nenum'(E), atom(E),
     catch(cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), _, fail), atom(Tag), \+ '$cpp_nenum'(scoped(Tag)), ccl_tag(Tag, Ms), is_list(Ms), memberchk(enumerator(N, _), Ms), !.   % (no scoped enumeration's, 1.6.214: `S::u' beside `enum class E { u }' was E's)
 cpp_enum_key_name(Path, N, NK) :- append(Prefix, [_], Path), Prefix = [_|_], cpp_ns_key(Prefix, N, NK), NK \== N.   % ... its enumerator renamed with it (cpp_qualify_enum)
+cpp_enum_key_name([E], N, NK) :- atom(E), catch('$cpp_ns_own'(E), _, fail), atomic_list_concat(Segs, '.', E), append(Prefix, [_], Segs), Prefix = [_|_], cpp_ns_key(Prefix, N, NK), NK \== N, !.   % ... and through the tag's own key, `n2.Mode', which the names' resolution wrote for the path: `n2::Mode::Fast' was the other namespace's Fast by the table of all enumerators, with no word
 %% `n::y', AN ENUMERATOR OF AN UNSCOPED ENUM OF THE PROGRAM'S NAMESPACE named through the namespace (0.198; [namespace.qual],
 %% [dcl.enum]/10: an unscoped enum's enumerators are names of the enum's scope): the enum is the one of that namespace -- its tag
 %% recorded with the namespace's named path ('$cpp_type_ns', cpp_ns_resolve) -- whose list holds the name, or its key where two
@@ -803,7 +813,7 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     ;   VPtr = [] ),
     append(VPtr, Data0a, DataA), cpp_class_put(C, cls(Base, DataA, Ms, Statics, Defaults, Slots)),
     (   Later == no -> Data = DataA
-    ;   cpp_declare_members(Ms, C), cpp_declare_statics(Statics, C),   % the class's functions and statics declared first, as a typedef resolved after the registration finds them
+    ;   cpp_statics_early(Statics, C), cpp_members_early(Ms, C), cpp_declare_statics(Statics, C),   % the class's functions and statics declared first, as a typedef resolved after the registration finds them
         ( cpp_member_types(Data0a, Data0) -> true ; cpp_refuse(L, member_types(C)) ), cpp_keep_unfolded(Data0a, Data0, Data0k), append(VPtr, Data0k, Data),
         retractall('$cpp_cls'(C, _)), retractall('$cpp_clsl'(C, _)), retractall('$cpp_sfn'(C, _)), retractall('$cpp_decl'(C, _, _, _)), cpp_class_put(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) ),   % the record REPLACED
     cpp_note_late(C, Data),   % a member's bound that waits for the functions (1.6.214)
@@ -816,7 +826,7 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     cpp_empty_vbases_laid(L, C, Data2),   % an empty virtual base this model cannot move refused by name (0.235)
     ( '$cpp_union'(C) -> Tagged = [union_tag|Data2] ; Tagged = Data2 ), ccl_note_tag(C, Tagged),
     ( cpp_nv_form(C, Data2, NVData) -> cpp_nv_tag(C, NV), ccl_note_tag(NV, NVData) ; true ),   % the struct (or UNION) it becomes, in the table at once: its members have types while its methods are walked
-    cpp_in_class(C, ( cpp_with_sigdecl(C, cpp_declare_members(Ms, C)), cpp_declare_statics(Statics, C) )).   % its signatures name instances of its own template as names only (cpp_sig_waits, 0.136)
+    cpp_in_class(C, ( cpp_statics_early(Statics, C), cpp_with_sigdecl(C, cpp_declare_members(Ms, C)), cpp_declare_statics(Statics, C) )).   % its signatures name instances of its own template as names only (cpp_sig_waits, 0.136)
 %% A MEMBER WITH AN ELLIPSIS BESIDE ONE OF THE SAME PARAMETERS AND QUALIFIERS WITHOUT IT IS AN OVERLOAD OF ITS OWN (1.6.38;
 %% [dcl.fct]/4, [over.load]), as a free function's is (cpp_fn_name_va/5): `int m(int)' and `int m(int, ...)' were both
 %% `T.m.int', LLVM's `invalid redefinition of function'. The one with the ellipsis is marked `ellipsis_twin' among its

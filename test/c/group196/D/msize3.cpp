@@ -1,0 +1,7 @@
+extern "C" int printf(const char *, ...);
+int r[50]; short a = 1; char e[7];
+struct S { int r; using T = decltype(r); T x; typedef decltype(r) *U; U u; static constexpr int k = sizeof(r); static const int j = sizeof(r) + 1; int d = sizeof(r); }; const int S::j;
+template <class X> struct Q { X a; using T = decltype(a); T b; static constexpr int k = sizeof(a); struct N { using W = decltype(a); W w; char z[sizeof(a)]; }; enum { E = sizeof(a) }; }; struct Z { char e[3]; enum K : int { M = sizeof(e) }; static constexpr int s = sizeof(e) * 2; };
+int main() { S s{1, 2, nullptr}; long double a = 1; Q<long> q{1, 2}; printf("%zu %zu %d %d %d\n", sizeof(s.x), sizeof(*s.u), S::k, S::j, s.d); printf("%zu %d %zu %zu %d %d %d %g\n", sizeof(q.b), Q<long>::k, sizeof(Q<long>::N::w), sizeof(Q<long>::N::z), (int)Q<long>::E, (int)Z::M, Z::s, (double)a); }
+struct Ow { long a; short *p; struct In { enum { E = sizeof(a), G = sizeof(*p) }; static constexpr int k = sizeof(a) + sizeof(p[0]); char z[sizeof(*p)]; char y[sizeof(p[0]) * 3]; }; }; template <class X> struct Ot { X a; X *p; struct In { enum { E = sizeof(a), G = sizeof(*p) }; static constexpr int k = sizeof(a) + sizeof(p[0]); char z[sizeof(*p)]; }; };
+char *p; int nested = [] { short a = 0; int *p = nullptr; (void)p; return printf("%d %d %d %zu %d %d %d %zu %d\n", (int)Ow::In::E, (int)Ow::In::G, Ow::In::k, sizeof(Ow::In), (int)Ot<long>::In::E, (int)Ot<long>::In::G, Ot<long>::In::k, sizeof(Ot<long>::In), (int)a); }();

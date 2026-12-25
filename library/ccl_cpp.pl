@@ -105,7 +105,7 @@ cpp_addr_mark(addr(X0), Y) :- !, cpp_addr_mark(X0, X), ( X0 = scoped(_, _) -> Y 
 cpp_addr_mark(X0, X) :- X0 =.. [F|As0], cpp_addr_marks(As0, As), X =.. [F|As].
 cpp_addr_marks([], []).
 cpp_addr_marks([A0|As0], [A|As]) :- cpp_addr_mark(A0, A), cpp_addr_marks(As0, As).
-ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_ool_defaults(Units0s, Units0d), cpp_friend_decls(Units0d, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_outs_note(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_ool_defaults(Units0s, Units0d), cpp_friend_decls(Units0d, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     cpp_td_outer(Units1, Units1o), catch(( cpp_redef_lib_drops(Units1o, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_rc_ndsts(Units2), cpp_units(Units2, Units10), cpp_late_end, cpp_unev_units(Units10, Units10a), cpp_slk_units(Units10a, Units11), cpp_tc_used(Units11, Units8), cpp_rc_defs_in(Units8, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2), nb_setval('$cpp_bef_cls', []), cpp_auto_protos(Units9, Units9a), cpp_tls_units(Units9a, Units).   % ... and each template's own text, for its words (1.6.196)
 %% (a thread's objects through their accessors (1.6.196))
 %% ... and a declaration of a function whose result is deduced is no declaration for the passes after this one, the definition's is
@@ -191,8 +191,12 @@ cpp_spec_bodiless_(class(K, N, Bs, Ms0), class(K, N, Bs, Ms)) :- is_list(Ms0), !
 cpp_spec_bodiless_(S, S).
 cpp_tmpl_unknown(Un, P, T, L0, Q, L) :- \+ ( ck_sub_term(class(_, _, Bs, _), T), member(base(_, B), Bs), \+ ( B = tmpl(_, As), ck_sub_term(typedef(V), As), T = template(_, Ps, _), member(tparam(_, V, _), Ps) ) ),
     ( T = template(_, _, X) -> true ; findall(X0, ( ck_sub_term(template(_, _, X0), T) ), Xs), member(X, Xs) ), findall(L1-N, cpp_tmpl_value(X, L0, N, L1), Vs), findall(N, member(_-N, Vs), Ns0), sort(Ns0, Ns),
-    findall(N, ( member(N, Ns), \+ cpp_tmpl_own(T, N), cpp_declared_nowhere(P, N), \+ cpp_tmpl_own(Un, N), \+ ( Un \== [], atom_concat('.', N, DN), cpp_tmpl_keyed(Un, DN) ) ), Qs), Qs \== [],
+    findall(N, ( member(N, Ns), \+ cpp_tmpl_own(T, N), \+ cpp_tmpl_class_own(T, N), cpp_declared_nowhere(P, N), \+ cpp_tmpl_own(Un, N), \+ ( Un \== [], atom_concat('.', N, DN), cpp_tmpl_keyed(Un, DN) ) ), Qs), Qs \== [],
     member(L-Q, Vs), memberchk(Q, Qs).
+%% ... a static data member's definition stands in its class's scope ([basic.scope.class]/1), whose names are its own, and a base's may be: `template <class T> T Q<T>::o = n;'
+%% of a `static const int n' of Q was `use of undeclared identifier 'n''
+cpp_tmpl_class_own(template(_, _, declaration(_, _, _, [var(scoped(P, _), _, _)])), N) :- is_list(P), last(P, S), ( S = tmpl(C, _) -> true ; C = S ), atom(C), catch(cpp_template(C, _, I), _, fail),
+    ck_sub_term(class(_, C1, Bs, Ms), I), C1 == C, ( Bs \== [] -> true ; cpp_tmpl_own(Ms, N) ), !.
 %% ... the names that stand as values, each with its statement's line
 cpp_tmpl_value(T, L0, N, L) :- compound(T), arg(1, T, A1), ( integer(A1), A1 > 0, T \= int(_) -> L1 = A1 ; L1 = L0 ),
     (   T = id(N0) -> atom(N0), N = N0, L = L0, \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, 0, _, _, '$'), \+ sub_atom(N, _, _, _, '.')
@@ -1273,7 +1277,9 @@ cpp_static_const(T) :- ccl_resolve_type(T, R), ( R = arr(_, E) -> cpp_static_con
 %% ... what an instance has from its template's own text, said there but a floating one's, which each instance says again
 cpp_static_dep_said(C, N, T) :- catch('$cpp_inst'(C, inst(B, _)), _, fail), catch('$cpp_tmpl'(B, _, I), _, fail), cpp_rc_class_of(I, _, Ms), member(member(T0, N, _), Ms), T0 =@= T, \+ ( cpp_static_quals(T, Q), memberchk(const, Q), catch(ccl_resolve_type(T, R), _, fail), ccl_is_float(R) ), !.
 %% ... whose text says no `inline', which the tree of a member with an initializer does not keep
-cpp_static_written(N, Lm) :- ( ccl_line_plain(Lm, F, L) -> true ; L = Lm, ( nb_current('$ccl_src_file', F) -> true ; nb_current('$ccl_file', F) ) ), dr_en_toks(F, Ts), append(Pre, [tok(id, N, L), tok(p, P, _)|_], Ts), memberchk(P, ['=', '{', '[']), reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), memberchk(tok(kw, static, _), St), \+ memberchk(tok(kw, inline, _), St), \+ memberchk(tok(_, constexpr, _), St), ccl_rc_in_record(Pre), !.
+cpp_static_written(N, Lm) :- ( ccl_line_plain(Lm, F, L) -> true ; L = Lm, ( nb_current('$ccl_src_file', F) -> true ; nb_current('$ccl_file', F) ) ), dr_en_toks(F, Ts), append(Pre, [tok(id, N, L)|Is], Ts), cpp_static_given(Is), reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), memberchk(tok(kw, static, _), St), \+ memberchk(tok(kw, inline, _), St), \+ memberchk(tok(_, constexpr, _), St), ccl_rc_in_record(Pre), !.
+%% ... an initializer after the name and its brackets: `static T k[];' whose definition `T R<T>::k[] = {1, 2};' stands on the same line has none in its class
+cpp_static_given([tok(p, P, _)|Is]) :- ( memberchk(P, ['=', '{']) -> true ; P == '[', dr_io_close(Is, 0, ']', Rs), cpp_static_given(Rs) ).
 %% A CLASS'S WORDS WHERE IT IS COMPLETE (1.6.214; clang's CheckCompletedCXXClass), said with no flag: one that is no aggregate and declares no constructor
 %% says each reference member and const scalar member that nothing will initialize, `struct 'A' does not declare any constructor to initialize its
 %% non-modifiable members', and one whose bases' virtual functions some overrides mark `override' and some do not says each that does not,
