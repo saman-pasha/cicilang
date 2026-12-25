@@ -1251,7 +1251,7 @@ cpp_default_own(C, L, Ps/N0, D, W) :- ( C == none -> G = cpp_expr(none, D, E) ; 
 cpp_dflt_walk_note(L, K, E) :- ( catch('$cpp_dflt_walk'(L, K0, E0), _, fail), K0 == K, E0 == E -> true ; assertz('$cpp_dflt_walk'(L, K, E)) ).   % once a parameter or a member K
 cpp_init_own(C, L, N-X, W) :- ( catch(( cpp_unevaluated(( nb_setval('$cpp_uneval', no), cpp_in_class(C, cpp_with_fsig(none, cpp_with_this(C, cpp_expr(C, X, E)))) )) -> cpp_dflt_walk_note(L, C/N, E), W = none ; W = none ), error(not_lowered(W), _), true) -> true ; W = none ), W \== none.
 %% ... as a static member function's body, which has no object and no `this' ([dcl.fct.default]/9, [expr.prim.this]/3)
-cpp_arg_text_fsig(C, fsig(member, C, none, base([], [void]), [], false, [static], none)), ( catch('$cpp_dflt_bad'(D), _, fail) -> true ; assertz('$cpp_dflt_bad'(D)) ).   % (a call that takes it says no more, cpp_dflt_told/3)
+cpp_arg_text_fsig(C, fsig(member, C, none, base([], [void]), [], false, [static], none)).
 %% ... a reference's to no class, each member's of the class at its line (1.6.214): `S(int &r = 5) {}' and `int f(double &r = gi);' in one class, the first alone was said, its note at the class's line
 cpp_default_word(_, T0, N, D, L, W) :- cpp_type(T0, T), ( T = ref(_, X) ; T = rref(_, X) ), \+ cpp_rec_tag(X, _), !, catch(cpp_at_line(L, cpp_ref_init_check(T, D)), error(not_lowered(W0), _), true), nonvar(W0), cpp_default_noted(L, N, W0, W).
 cpp_default_word(C, T0, N, D, L, W) :- cpp_unevaluated(cpp_expr(C, D, A)), cpp_type(T0, T), \+ cpp_null_to_pointer(T, D),   % (`int *p = NULL' is the null pointer, whose own form the walk folds, 1.6.214)
