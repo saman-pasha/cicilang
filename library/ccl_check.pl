@@ -2323,7 +2323,7 @@ ck_va_value(cast(_, X)) :- ck_va_value(X).
 %% nothing here is to be consumed, so the binding is a plain value, never a loose pointer (0.79)
 ck_ref_rooted(addr(P)) :- ck_path_root(P, R), ck_is_ref(R).
 ck_ref_rooted(addr(E)) :- nonvar(E), ( E = member(X, _) ; E = index(X, _), ck_array_typed(X) ), ck_lib_call_place(X), !, ck_ref_rooted(addr(X)).   % ... and of its member (1.6.214), `&hr().k', `&hr().a[1]', `&hr().q.i'
-ck_ref_rooted(addr(call(id(F), _))) :- atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !.   % THE ADDRESS OF WHAT A RETURNED REFERENCE NAMES (1.6.22): `int *p = &hr();' over `int &hr()' is no new memory; it was `plain pointer not consumed'
+ck_ref_rooted(addr(call(F, _))) :- catch(ck_callee_sig(F, fn(R, _, _)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !.   % THE ADDRESS OF WHAT A RETURNED REFERENCE NAMES (1.6.22): `int *p = &hr();' over `int &hr()' is no new memory; it was `plain pointer not consumed'
 %% ... AND THE CONST TEXT THAT A LIBRARY'S VALUE CLASS ANSWERS OVER NO POINTER OF THE PROGRAM (1.6.214): `std::source_location::current().file_name()'
 %% is a member of a temporary that no destructor ends, made of nothing that the program holds
 ck_ref_rooted(call(id(F), [addr(X)])) :- nonvar(X), X = call(_, As), ccl_lang(cpp), atom(F), cpp_library_function(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), catch(ccl_resolve_type(R, ptr(_, base(Q, _))), _, fail), memberchk(const, Q),
