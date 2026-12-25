@@ -778,3 +778,7 @@ typenm|w|typenm1.cpp|
 typenm|w|typenm1.cpp|-std=c++20
 typenm|w|typenm2.cpp|
 typenm|w|typenm2.cpp|-std=c++20
+asreq|w|asreq1.c|
+asreq|w|asreq2.cpp|
+asreq|w|asreq3.cpp|
+constprod|w|constprod1.cpp|
