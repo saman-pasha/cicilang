@@ -4065,8 +4065,10 @@ ccl_tparam_list(Env0, Ps, Env) --> ccl_tparam_c(Env0, P1, Env1), ( ccl_p(','), !
 ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_cpp, { Env = genv }, ccl_qname(Env, type, Q), { ccl_concept_name(Q, C, As) }, ( ccl_p('...'), { K = pack } ; { K = type } ), ccl_id(N), ccl_tparam_end, !,
     { ccl_own_not(N), ccl_add_env(N) }, ( ccl_p('='), !, ccl_type_name([N|Env0], D) ; { D = none } ),
     { K == type -> Ts = [tparam(type, N, D), requires(tmpl(C, [base([], [typedef(N)])|As]))] ; Ts = [tparam(pack, N, D)] }.
-ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_kw(template), !, ccl_tt_inner(Env0, Inner), ( ccl_kw(class), ! ; ccl_kw(typename) ), ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_add_env(N), ccl_note_tt_param(N) },
-    ( ccl_p('='), !, ccl_qname(Env0, type, D) ; { D = none } ), { ccl_ttp_entries(N, D, Inner, Ts) }.                  % template <class...> class F = is_x
+%% ... A PACK OF THEM, `template <template <class> class... Y>' (1.6.214; [temp.param]/17), was no parameter that the read took: `could not read this item', valid C++. It is a pack whose elements are
+%% templates' names, told by its own list's entry, ttp(N, List), which stands beside it whatever the list (cpp_ttp_bind/4)
+ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_kw(template), !, ccl_tt_inner(Env0, Inner), ( ccl_kw(class), ! ; ccl_kw(typename) ), ( ccl_p('...'), ! , { Pk = yes } ; { Pk = no } ), ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_add_env(N), ccl_note_tt_param(N) },
+    ( ccl_p('='), !, ccl_qname(Env0, type, D) ; { D = none } ), { Pk == yes -> ( is_list(Inner) -> In = Inner ; In = [] ), Ts = [tparam(pack, N, none), ttp(N, In)] ; ccl_ttp_entries(N, D, Inner, Ts) }.                  % template <class...> class F = is_x
 ccl_tparam_c(Env0, [P], Env) --> ccl_tparam(Env0, P, Env).
 %% A TEMPLATE TEMPLATE PARAMETER'S OWN LIST IS READ (0.185): its parameters, its names a frame of their own -- types
 %% while the list is read, so a default reads them, and taken out of the env after it, with the template template
