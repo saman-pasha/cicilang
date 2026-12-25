@@ -154,6 +154,10 @@ allocsize|w|allocsize1.c|
 allocsize|w|allocsize2.c|
 allocsize|w|allocsize3.c|
 allocsize|w|allocsize4.cpp|
+sizeofstop|w|sizeofstop1.c|
+cmpqual|w|cmpqual1.c|
+cmpqual|w|cmpqual2.cpp|
+arrowrec|w|arrowrec1.c|
 tagseen|w|tagseen1.c|-ferror-limit=0
 tagseen|w|tagseen2.c|-ferror-limit=0
 everyerr|w|everyerr1.c|-ferror-limit=0

@@ -5022,7 +5022,7 @@ ir_cmp_pair(A, TA, B, TB, W) :-
     ;   catch(ccl_const_eval(I, V), _, fail), V == 0, \+ ccl_nonice(I) -> fail
     ;   W = pair(SA, SB) ).
 %% ... an operand by the typedef that names its type (1.6.196), an array's and a function's by the pointer that they are
-ir_cmp_text(E, T, A) :- ( catch(ccl_type_of(E, T1), _, fail), T1 \== unknown, catch(ccl_resolve_type(T1, R), _, fail), \+ R = arr(_, _), \+ R = fn(_, _, _) -> ir_src_aka(E, T, A) ; ir_type_aka(T, A) ).
+ir_cmp_text(E, T, A) :- ( catch(ccl_type_of(E, T1), _, fail), T1 \== unknown, catch(ccl_resolve_type(T1, R), _, fail), \+ R = arr(_, _), \+ R = fn(_, _, _) -> ( ir_unqual(T, U) -> true ; U = T ), ir_src_aka(E, U, A) ; ir_type_aka(T, A) ).   % (its value's type, no const, 1.6.214)
 ir_cmp_ptrish(T, P) :- ccl_resolve_type(T, R), ( R = ptr(_, _) -> P = T ; R = arr(_, E) -> P = ptr([], E) ; R = fn(_, _, _) -> P = ptr([], T) ).
 ir_cmp_int(T) :- ccl_resolve_type(T, R), \+ R = ptr(_, _), \+ R = arr(_, _), \+ R = fn(_, _, _), ccl_is_integer(R).
 ir_str_operand(E) :- nonvar(E), ( E = str(_) -> true ; E = cast(_, X) -> ir_str_operand(X) ).
@@ -8089,7 +8089,7 @@ ir_lval_(member(E, N), Slot, T, LL) :- !,   % a member of a C value is taken fro
     ir_dep_member_use(ST, N), ir_member_slot(Base, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_type(T, LL).   % a deprecated member (1.6.125)
 ir_lval_(arrow(E, _), _, _, _) :- ccl_lang(c), catch(( ccl_type_of(E, PT), ccl_resolve_type(PT, ptr(_, ET)) ), _, fail), ir_atomic_record(ET), ( ir_soft(atomic_member) -> ir_where(W), ir_rc_note(error(not_lowered(atomic_member), W)), fail ; ir_fail(atomic_member) ).
 ir_lval_(arrow(E, N), Slot, T, LL) :- ir_ext_arrow(E, N), !, ir_lval_(member(deref(E), N), Slot, T, LL).
-ir_lval_(arrow(E, N), Slot, T, LL) :- !, ir_ptr_operand(E, P, PT), ir_arrow_operand(PT, E), ir_elem(PT, ST), ir_arrow_pointee(ST), ( nb_current('$san', on) -> san_member(deref(E), P, ST) ; true ), ir_dep_member_use(ST, N), ir_member_slot(P, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_place_ll(T, LL).
+ir_lval_(arrow(E, N), Slot, T, LL) :- !, ir_ptr_operand(E, P, PT), ir_arrow_operand(PT, E, N), ir_elem(PT, ST), ir_arrow_pointee(ST), ( nb_current('$san', on) -> san_member(deref(E), P, ST) ; true ), ir_dep_member_use(ST, N), ir_member_slot(P, ST, N, Slot0, T0), ir_ref_member(Slot0, T0, Slot, T), ir_place_ll(T, LL).
 ir_lval_(ccast(reinterpret, T, E), P, RT, LL) :- ( T = ref(_, RT0) ; T = rref(_, RT0) ), !, ir_reint_warn(T, E), ir_ref_of(E, P), ccl_resolve_type(RT0, RT), ir_place_ll(RT, LL).
 ir_lval_(ccast(K, T, E), P, RT, LL) :- ( T = ref(_, RT0) ; T = rref(_, RT0) ), !, ir_ref_to(ccast(K, T, E), T, P), ccl_resolve_type(RT0, RT), ir_place_ll(RT, LL).   % ... by its word, whose access a static_cast asks (1.6.214)
 ir_lval_(ccast(_, T, E), S, T1, LL) :- !, ir_lval(cast(T, E), S, T1, LL).
@@ -8484,9 +8484,9 @@ ir_pointer_operand(Ctx, E, PT) :- ( ir_pointer_like(PT) -> true ; ir_val_text(E,
 %% `not lowered yet: not_a_pointer(...)'
 %% ... `p->x' over a pointer to a pointer (1.6.196; C17 6.5.2.3/2) has a scalar's words, no hint of `->'
 ir_arrow_pointee(ST) :- ( catch(ccl_resolve_type(ST, ptr(_, _)), _, fail), catch(ir_type_aka(ST, A), _, fail), atom(A) -> ir_fail(member_ref_base(A)) ; true ).
-ir_arrow_operand(PT, _) :- ir_pointer_like(PT), !.
-ir_arrow_operand(PT, E) :- ( catch(ccl_resolve_type(PT, base(_, [S])), _, fail), compound(S), ( S = struct(_, _) ; S = union(_, _) ; S = class(_, _, _, _) ) -> K = record ; K = other ),
-    ir_src_aka(E, PT, A), ir_fail(pointer_operand(arrow(K), A)).
+ir_arrow_operand(PT, _, _) :- ir_pointer_like(PT), !.
+ir_arrow_operand(PT, E, N) :- ( catch(ccl_resolve_type(PT, base(_, [S])), _, fail), compound(S), ( S = struct(_, _) ; S = union(_, _) ; S = class(_, _, _, _) ) -> K = record ; K = other ),
+    ir_src_aka(E, PT, A), W = pointer_operand(arrow(K), A), ( K == record, \+ ir_has_member(PT, N), catch(ir_member_words(N, PT, W2), _, fail), W2 = member_ref_none(_, _) -> ir_fail(both(W, W2)) ; ir_fail(W) ).   % ... and the record's own word of a member that it has not (1.6.214)
 ir_pointer_like(T) :- ( T = ptr(_, _) ; T = arr(_, _) ), !.
 ir_pointer_like(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; R = arr(_, _) ), !.   % never Apple's block pointer, which clang refuses under `*' and `[]'
 ir_subscript(P0, PT0, IV0, IT0, IL0, P, PT, IV, IT, IL) :-

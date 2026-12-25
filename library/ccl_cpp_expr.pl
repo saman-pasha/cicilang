@@ -895,8 +895,8 @@ cpp_ptr_pair_word_('-', ptr(obj(RA)), ptr(obj(RB)), _, _, TA, TB, incompatible_p
 cpp_ptr_pair_word_(Op, KA, KB, A, B, TA, TB, W) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), cpp_ptr_cmp_word(Op, KA, KB, A, B, TA, TB, W), !.
 cpp_ptr_arith_word(void, void_ptr_arith).
 cpp_ptr_arith_word(fn(F), fn_ptr_arith(F)).
-cpp_ptr_cmp_word(Op, ptr(_), K, _, B, TA, TB, W) :- memberchk(K, [int, enum]), !, cpp_ptr_int_word(Op, B, TA, TB, W).
-cpp_ptr_cmp_word(Op, K, ptr(_), A, _, TA, TB, W) :- memberchk(K, [int, enum]), !, cpp_ptr_int_word(Op, A, TA, TB, W).
+cpp_ptr_cmp_word(Op, ptr(_), K, A, B, TA0, TB0, W) :- memberchk(K, [int, enum]), !, cpp_cmp_unqual(A, TA0, TA), cpp_cmp_unqual(B, TB0, TB), cpp_ptr_int_word(Op, B, TA, TB, W).
+cpp_ptr_cmp_word(Op, K, ptr(_), A, B, TA0, TB0, W) :- memberchk(K, [int, enum]), !, cpp_cmp_unqual(A, TA0, TA), cpp_cmp_unqual(B, TB0, TB), cpp_ptr_int_word(Op, A, TA, TB, W).
 cpp_ptr_cmp_word(_, ptr(_), fp, _, _, TA, TB, binary_operands(TA, TB)) :- !.
 cpp_ptr_cmp_word(_, fp, ptr(_), _, _, TA, TB, binary_operands(TA, TB)) :- !.
 cpp_ptr_cmp_word(_, ptr(obj(RA)), ptr(obj(RB)), _, _, TA, TB, distinct_ptr_compare(TA, TB)) :- cpp_ptr_targets_differ(RA, RB), !.
@@ -904,6 +904,8 @@ cpp_ptr_cmp_word(_, ptr(obj(RA)), ptr(obj(RB)), _, _, TA, TB, distinct_ptr_compa
 cpp_ptr_cmp_word(_, ptr(fn(_)), ptr(fn(_)), A, B, TA, TB, distinct_ptr_compare(TA, TB)) :- \+ cpp_fn_set_src(A), \+ cpp_fn_set_src(B), cpp_fn_operand(A, RA, PA, VA), cpp_fn_operand(B, RB, PB, VB), cpp_fntype_detail(RA, PA, VA, RB, PB, VB, _), !.
 cpp_ptr_cmp_word(Op, ptr(KA), ptr(KB), A, B, TA, TB, distinct_ptr_compare(TA, TB)) :- \+ ( memberchk(Op, ['==', '!=']), ( KA == void ; KB == void ) ), ( KA = fn(_), \+ KB = fn(_), \+ cpp_fn_set_src(A) ; KB = fn(_), \+ KA = fn(_), \+ cpp_fn_set_src(B) ), !.
 cpp_fn_operand(X, R, Ps, V) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), catch(once(ccl_resolve_type(T, T1)), _, fail), ( T1 = ptr(_, P) -> catch(once(ccl_resolve_type(P, F)), _, fail) ; F = T1 ), F = fn(R, Ps, V).
+%% ... a compared operand's value has no qualifier of its object's, `'char' and 'const char *'' of `*s == "a"' over a `const char *s' (1.6.214)
+cpp_cmp_unqual(X, T0, T) :- ( catch(( ccl_type_of(X, Y0), Y0 \== unknown, ccl_unref(Y0, Y), ccl_resolve_type(Y, R), \+ R = arr(_, _), \+ R = fn(_, _, _), ir_unqual(Y, U), U \== Y, ir_type_aka(U, T1), atom(T1) ), _, fail) -> T = T1 ; T = T0 ).
 cpp_ptr_int_word(Op, X, TA, TB, W) :- ( cpp_null_literal(X) -> memberchk(Op, ['<', '>', '<=', '>=']), W = ptr_zero_order(TA, TB) ; W = ptr_int_compare(TA, TB) ).
 %% an operand's kind by its type: a pointer by what it points to (an array is its element's pointer, a function its own), an
 %% integer, an unscoped enumeration, a floating value, nullptr; and its type as clang++ spells it
