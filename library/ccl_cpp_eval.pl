@@ -598,7 +598,7 @@ cpp_eval_reduce_list([X|Xs], Env, [Y|Ys]) :- cpp_eval_reduce(X, Env, Y), cpp_eva
 %% the same in every type and is done at once; any other keeps each operand under a cast to the type that its text has
 %% (cpp_eval_stype/3), and the one evaluator's rule converts and wraps (ccl_cv_binary/7)
 cpp_eval_bin(Op, _, int(X), _, int(Y), _, R) :- ccl_cv_small(X), ccl_cv_small(Y), ccl_const_op(Op, X, Y, V), ccl_cv_small(V), \+ ( Y > 31, ( Op == '>>' ; Op == '<<' ) ), !, R = int(V).
-cpp_eval_bin(Op, _, A1, _, int(0), _, _) :- ( Op == '/' ; Op == '%' ), \+ cpp_eval_open(A1), !, cpp_eval_fault(div).   % (the left operand is evaluated first: one that has no value here is the evaluation's end, 1.6.219)
+cpp_eval_bin(Op, _, A1, _, int(0), _, _) :- ( Op == '/' ; Op == '%' ), \+ cpp_eval_open(A1), A1 \= '$val'(fn(_)), !, cpp_eval_fault(div).   % (the left operand is evaluated first: one that has no value here is the evaluation's end, 1.6.219)
 cpp_eval_bin(Op, A, int(X), B, int(Y), Env, _) :- cpp_eval_past(Op, A, X, B, Y, Env, K), !, cpp_eval_fault(K).
 cpp_eval_bin(Op, A, A1, B, B1, Env, R) :- cpp_eval_bin_rest(Op, A1, B1, R0), ( R0 = bin(_, _, _) -> cpp_eval_leaf(A, A1, Env, A2), cpp_eval_leaf(B, B1, Env, B2), R = bin(Op, A2, B2) ; R = R0 ).
 cpp_eval_open(A) :- ck_sub_term(X, A), nonvar(X), ( X = '$unseen'(_) ; X = id(_) ; X = deref(_) ; X = member(_, _) ; X = arrow(_, _) ; X = index(_, _) ; X = call(_, _) ), !.
