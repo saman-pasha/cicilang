@@ -8914,7 +8914,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   'unsigned long')`; `int a[1.5];` had one element. In a template's text a floating literal alone is asked.
   (`J/bound1.cpp`; 1.6.214)
 - AN OBJECT'S TYPE NAMES THE CLASS OR THE ENUMERATION THAT ITS DECLARATION DEFINES (`ccl_class_by_name/2`): the symbol
-  table holds `T`, not the definition, for `struct T { int a = 4; } a;`, so that `auto c = a;`, `decltype(a)`, a deduced
+  table holds `T`, not the definition, for `struct T { int a = 4; } a;` (`enum E` for an enumeration), so that `auto c = a;`, `decltype(a)`, a deduced
   argument and `enum E { A } e; auto z = e;` have the type; each was refused, a valid program. An elaborated
   enumeration, `enum E g; f(g);`, is that enumeration in an overload's choice (`cpp_arg_untagged/2`), where `f(int)` was called
   with no word. (`J/autotag1.cpp`; 1.6.214)
@@ -29360,6 +29360,26 @@ in the first topic (The ccllib gate).
   destructor's use has the note of its declaration, `typeid` with no `<typeinfo>` clang++'s words, and a `switch` over a
   string literal and a `delete` of one the literal's array. Fixtures `J/copygone1.cpp`, `J/copykept1.cpp`, `J/delconv1.cpp`
   and `J/switchlit1.c`. (1.6.214)
+- C++'S DECLARATION OF A TYPE THAT NOTHING DECLARES GIVES ITS FIRST NAME ALONE (1.6.214; clang's ParseDeclGroup):
+  `x9 w, v;` declares an invalid `w` and no `v`, whose uses are undeclared, and a later name's initializer is `expected
+  ';' at end of declaration`, at file scope `expected ';' after top level declarator`, once (`cpp_rc_redo/4`'s clause of
+  several names, `cpp_rc_item/2`'s `'$cpp_rc_first'`, `cpp_rc_after_comma/2`, `cpp_rc_undeclare/2`); each name said the
+  type's error again, at the file's next use of it. AN INVALID OBJECT IS ONE STILL TO A SECOND DECLARATION: `x9 z; int z;`
+  is `redefinition of 'z'` with no word of the types, in a block (`'$cpp_rc_objs'`, `ck_redef_items/3`, `ck_redef_kind/4`)
+  and in the file (`cpp_redef_no_object/2`), an incomplete class's and a void one's too, and `int b; x9 b;` says the
+  type's error alone; a declaration of no type whose name its scope already has declares nothing (`cpp_rc_in_scope/2`).
+  The note finds `x9 *q;` too (`dr_en_type_like/1`). A member of such a type is a name that no later error asks
+  (`'$cpp_rc_badmem'`, `cpp_rc_mentions/2`). Fixtures `J/typeless1.cpp` to `typeless6.cpp`. (1.6.214)
+- A RUN-TIME INITIALIZER'S ERROR STANDS BEFORE THE LATER ITEMS' (1.6.214; `ir_warn_globals/4`): `int m = k + zz; x9 b;` said
+  b's first, since the initializers are one function at the unit's end. AN INSTANCE WHOSE RESULT IS DEDUCED HAS ITS ERRORS
+  WHERE ITS CALL STANDS (`ir_rc_deduced_out/2`, `ir_inst_deduced/1`; clang makes its body there for the result's type),
+  before the errors of the statements after the call; every other instance's are at the unit's end. A BLOCK'S `extern int
+  &r;` IS A DECLARATION with no initializer to ask. Fixtures `J/typeless4.cpp`, `J/dedplace1.cpp`, `J/dedplace2.cpp`,
+  `J/externref1.cpp`. (1.6.214)
+- AN ENUMERATION THAT ITS OBJECT'S DECLARATION DEFINES IS SAID WITH ITS KEY (1.6.214; `ccl_class_by_name/2`): `enum D { A } d;`
+  is of `'enum D'`, `D e;` of `'D'`, as clang++ 23 spells the two; a block's own is said by the program's name, never the
+  desugaring's `D.local_3` (`ir_type_text/2`, `ir_local_off/2`); and a scoped one's value assigned to a pointer is
+  `assigning to 'int *' from incompatible type 'F'` (`cpp_int_ptr_term/7`). Fixture `J/enumelab1.cpp`. (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;
   [temp.expl.spec]/12; `cpp_fspec_others/5`): over `two(T)` and a later `two(T *)`, each with a `template <> int two(int *)`,
   `two(p)` ran the first template's specialization, a wrong value with no word. Fixture `J/specorder2.cpp`. (1.6.214)
