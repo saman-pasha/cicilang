@@ -4461,7 +4461,10 @@ ccl_anon_base(T, T).
 %% not have automatic storage duration'; the capture was dropped and the program built
 %% A CAPTURE LIST THAT NAMES AN ENTITY TWICE, OR AGAINST ITS DEFAULT, AND A PARAMETER OF A CAPTURE'S NAME (1.6.214; [expr.prim.lambda.capture]/2, /5): each built, `[i, i]' and
 %% `[&, &i]' among them. Clang++ says each where it reads it and goes on, one that its default refuses counting not as named
-ccl_caps_check(Caps, Ts) :- ( Caps = [_, _|_], ccl_prog_text -> ( Caps = [cap(default, D)|Cs] -> true ; D = none, Cs = Caps ), ccl_caps_check_(Cs, D, [], Ts) ; true ).
+ccl_caps_check(Caps, Ts) :- Caps = [cap(default, '=')|_], memberchk(cap(this), Caps), ccl_prog_text, \+ ccl_std_at_least(20), ccl_caps_line(this, 0, Ts, L), !,   % (1.6.218; clang's ext_equals_this_lambda_capture_cxx20)
+    ccl_say_note(L, 'explicit capture of ''this'' with a capture default of ''='' is a C++20 extension', ' [-Wc++20-extensions]', []), ccl_caps_check_1(Caps, Ts).
+ccl_caps_check(Caps, Ts) :- ccl_caps_check_1(Caps, Ts).
+ccl_caps_check_1(Caps, Ts) :- ( Caps = [_, _|_], ccl_prog_text -> ( Caps = [cap(default, D)|Cs] -> true ; D = none, Cs = Caps ), ccl_caps_check_(Cs, D, [], Ts) ; true ).
 ccl_caps_check_([], _, _, _).
 ccl_caps_check_([C|Cs], D, Seen, Ts) :-
     (   ( memberchk(C, [cap(this), cap(star_this)]) -> N = this ; ( C = cap(K, N) ; C = cap(K, N, _) ), memberchk(K, [val, ref, init, init_ref]) )

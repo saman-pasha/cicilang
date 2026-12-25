@@ -1958,6 +1958,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   names the operands before their conversions; `ir_literal_shown/2`, `cpp_literal_operands/4`): `"a" * 2` is `invalid operands
   to binary expression ('char[2]' and 'int')`, C++'s `'const char[2]'`, L"ab"'s `'int[3]'`; they were `'char *'`. Two pointers
   subtracted are named decayed, and a unary operator's operand is C++'s `'const char *'`. `strop1.c`, `strop1.cpp`.
+- A LITERAL OPERATOR CALLED BY ITS NAME (1.6.218; [over.literal]/8): `operator""_a(3)`, `n::operator""_d('a')`, and one as a
+  value, `int (*p)(char) = n::operator""_d;`, are the function's; each stopped with cocolog's `type_error(atomic,
+  operator(literal('_a')))`. Clang++'s words of a suffix after a space, `identifier '_a' preceded by whitespace in a literal
+  operator declaration is deprecated` (`dr_literal_ops/3`, by the source's line, the tokens keeping no space), and of a
+  cleanup attribute's function that is no plain name, `cleanup(S::bye)` (`dr_cleanup_args/2`), are said. `litop1.cpp`.
 - A NUMBER THAT IS NO CONSTANT HAS THE NOTE OF EACH MACRO THAT WRITES IT (1.6.218; `pp_num_writers/3`): `#define Q 0x1.g` and `int
   x = Q;` say `expanded from macro 'Q'` after the error, the outer macro first; a number that the macro is given has none.
   `numnote1.c`, `numnote1.h`.
@@ -16679,6 +16684,14 @@ is in `test/cpp/run/`.
   the objects'); it was the object's address, with no word. Fixtures `addrop1.cpp`, `addrop2.cpp`. (1.6.214)
 
 ## Lambdas
+
+- C++20'S IMPLICIT CAPTURE OF `this` UNDER `[=]` IS DEPRECATED (1.6.218; [depr.capture.this], P0806R2;
+  `cpp_implicit_this/4`): `[=] { return a; }` in a member function is clang++'s `implicit capture of 'this' with a capture
+  default of '=' is deprecated [-Wdeprecated-this-capture]` at the first use of the object, with the note of the capture's
+  default, in each lambda of a nest and in each instance; a static member, a name of the lambda's own, an operand that is not
+  evaluated, `[=, this]`, `[=, *this]` and `[&]` say none. It was built with no word. And before C++20 `[=, this]` is `explicit
+  capture of 'this' with a capture default of '=' is a C++20 extension`, said where it is read (`ccl_caps_check/2`).
+  `test/c/group196/A/thiscap1.cpp` to `thiscap3.cpp`.
 
 A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixture named alone is in `test/cpp/run/`.
 

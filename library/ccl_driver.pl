@@ -2235,6 +2235,7 @@ dr_tok_undeclared(W) :- atom(W), \+ ( catch(ccl_declared(W, _), _, fail) ; catch
 %% TWO VALUES SIDE BY SIDE IN A PARENTHESIS (1.6.93): two literals, a name and a literal, a postfix step and a value, and in C a literal
 %% and a name, and two names in a condition's or a group's; two strings are one, as C joins them, and C++'s literal before a name
 %% is a user-defined literal's
+dr_syn_pair(_, tok(kw, this, _), _) :- !, fail.   % C++23's `[](this auto self, int n)'
 dr_syn_pair(_, tok(K1, _, _), tok(K2, _, _)) :- dr_syn_lit(K1), dr_syn_lit(K2), \+ ( ccl_string_kind(K1), ccl_string_kind(K2) ), !.
 dr_syn_pair(K, V, tok(kw, W, _)) :- memberchk(K, [cond, dowhile, grp, other]), ( dr_syn_stmt_word(W) -> true ; dr_syn_type_word(W) ), W \== default, \+ ( K == other, V = tok(id, _, _) ), V \= tok(p, ')', _), !.   % ... a call's or a condition's last value before a statement's or a declaration's word (1.6.214)
 dr_syn_pair(_, tok(id, W, _), tok(K2, _, _)) :- dr_syn_lit(K2), K2 \== str, \+ dr_syn_attr_name(W), !.
@@ -6397,7 +6398,16 @@ dr_ign_w(W, L, w(tokw(M, ' [-Wmissing-declarations]'), none, L)) :- ( ccl_lang(c
 %% `declaration does not declare anything' where its body is empty. And A CLASS'S MEMBER DECLARATION THAT DECLARES NOTHING, `int;',
 %% `const;', and the file's. `class { int a; };' and `union { int a; private: int b; };' in a class were
 %% taken with no word, and the first such struct ended the read
-dr_anon_records(F, Ws) :- ccl_lang(cpp), dr_tok_file(F, Ts), dr_an_scan(Ts, none, [file], Ws), Ws \== [].
+dr_anon_records(F, Ws) :- ccl_lang(cpp), dr_tok_file(F, Ts), dr_an_scan(Ts, none, [file], Ws1), dr_literal_ops(F, Ts, Ws2), dr_cleanup_args(Ts, Ws3), dr_by_line(Ws1, Ws2, Ws4), dr_by_line(Ws4, Ws3, Ws), Ws \== [].
+%% ... A LITERAL OPERATOR'S SUFFIX AFTER A SPACE, `operator"" _km' (1.6.218; CWG 2521, clang's warn_deprecated_literal_operator_id, on by default), a declaration's, a call's
+%% and a using's: the tokens keep no space, so the source's line is asked. It said nothing
+dr_literal_ops(F, Ts, Ws) :- findall(w(tokw(M, ' [-Wdeprecated-literal-operator]'), none, L), ( append(Pre, [tok(kw, operator, _), tok(str, [], L0), tok(id, N, L)|_], Ts), integer(L), findall(x, append(_, [tok(str, [], L), tok(id, N, L)|_], Pre), Js), length(Js, J), dr_op_spaced(F, L0, L, N, J),
+    atomic_list_concat(['identifier \'', N, '\' preceded by whitespace in a literal operator declaration is deprecated'], M) ), Ws).
+%% ... and a cleanup attribute's function that is no plain name, `cleanup(S::bye)', which GCC takes not (1.6.218; clang's warn_cleanup_ext)
+dr_cleanup_args(Ts, Ws) :- findall(w(tokw('GCC does not allow the \'cleanup\' attribute argument to be anything other than a simple identifier', ' [-Wgcc-compat]'), none, L), ( append(Pre, [tok(id, A, _), tok(p, '(', _), tok(_, X, L), T|_], Ts), memberchk(A, [cleanup, '__cleanup__']),
+    last(Pre, tok(p, C, _)), memberchk(C, ['(', ',', '::']), ( X == '::' -> true ; atom(X), T = tok(p, Y, _), memberchk(Y, ['::', '<']) ) ), Ws).
+dr_op_spaced(_, L0, L, _, _) :- L0 \== L, !.
+dr_op_spaced(F, _, L, N, J) :- dr_src_line(F, L, Cs), atom_codes(N, NC), findall(S, ( append(_, [0'", 0'"|R], Cs), pp_ws(R, R1), append(NC, R2, R1), \+ ( R2 = [C|_], ccl_alnum(C) ), ( R1 == R -> S = no ; S = yes ) ), Ss), nth0(J, Ss, yes), !.   % the J-th of its line
 dr_an_scan([], _, _, []).
 dr_an_scan([T|Ts], P, [C|Cs], Ws) :-
     ( T = tok(kw, K, L), memberchk(K, [struct, union, class]), Ts = [tok(p, '{', _)|B], dr_an_start(P), dr_group_braces(B, 0, In, Af), Af = [tok(p, ';', _)|_] -> dr_an_words(K, L, P, C, In, W0)
@@ -7763,6 +7773,7 @@ dr_member_decl([tok(id, N, _)|_], N, S, L) :- !, S = at(L).
 dr_member_decl([tok(_, _, L0)|Ts], N, none, L) :- !, dr_member_decl(Ts, N, at(L0), L).
 dr_member_decl([_|Ts], N, S, L) :- dr_member_decl(Ts, N, S, L).
 %% the first line at L or after it where the file's tokens name N (1.6.183: a declarator's name, a record's member's)
+dr_this_line(F, L, N, L1) :- dr_file_tokens(F, Ts), member(tok(K, N, L1), Ts), memberchk(K, [id, kw]), integer(L1), L1 >= L, !.
 dr_name_line(F, L, N, L1) :- dr_file_tokens(F, Ts), member(tok(id, N, L1), Ts), integer(L1), L1 >= L, !.
 %% ... the next such token that no word of the walk's names said yet (1.6.188, dr_diag/3's `unknown_types'): each of one line's
 %% names at its own token
