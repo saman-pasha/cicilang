@@ -2,8 +2,8 @@
    coroutines (read, refused), using enum, a range-for with an initializer, designated
    initializers, an abbreviated function template, a template lambda, if constexpr */
 #include <stdio.h>
-template <typename T> concept Number = requires (T a, T b) { a + b; a * b; { a < b } -> Boolean; };
 template <typename T> concept Boolean = requires (T x) { !x; };
+template <typename T> concept Number = requires (T a, T b) { a + b; a * b; { a < b } -> Boolean; };
 template <typename T> requires Number<T> T twice(T x) { return x + x; }
 template <typename T> struct Box { T v; };
 constexpr int square(int x) { return x * x; }

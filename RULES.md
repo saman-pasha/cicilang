@@ -36046,6 +36046,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - arm64e's pointer authentication of a virtual table: an object of a C++ file that has one is refused by name for that target
   (`not lowered yet: arm64e's pointer authentication of a virtual table`); the IR is written, and arm64's object is right.
 
+- The cleanups of a full expression with N temporaries that have destructors: each call that may throw writes its own landing pad with the
+  destructors of the temporaries made before it, so N operators of a chain write N x N calls (24 of them 18,000 lines of IR), where clang++
+  has one chain of cleanup blocks that the pads share. The time of such a chain grows as the square of its length (found 1.6.235).
+
 ### Target machines
 
 THE OWNER KEEPS THREE NEW MACHINES HERE (2026-12-25): riscv64, mingw and i386, items G158 and D29 of the list, each a

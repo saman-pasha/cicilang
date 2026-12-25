@@ -147,8 +147,8 @@ c21 :- check('Color::Green, static_cast<long>(t), unsigned(k)',
 
 c22 :- check('template <typename T> concept Number = requires (T a, T b) { a + b; { a < b } -> Boolean; }: a concept item under its template, its requires-expression',
     ( unit('cxx20.cpp', unit(Is)), member(template(_, [tparam(type, 'T', none)], concept(_, 'Number', requires_expr([param(_, a), param(_, b)], Rs))), Is),
-      member(expr(bin('+', id(a), id(b))), Rs), member(compound(bin('<', id(a), id(b)), id('Boolean')), Rs),
-      member(template(_, _, concept(_, 'Boolean', requires_expr([param(_, x)], [expr(not(id(x)))]))), Is) )).
+      member(at(_, expr(bin('+', id(a), id(b)))), Rs), member(at(_, compound(bin('<', id(a), id(b)), id('Boolean'))), Rs),   % each requirement at its line
+      member(template(_, _, concept(_, 'Boolean', requires_expr([param(_, x)], [at(_, expr(not(id(x))))]))), Is) )).
 c23 :- check('template <typename T> requires Number<T> T twice(T x): the requires-clause kept with the parameters',
     ( unit('cxx20.cpp', unit(Is)), member(template(_, [tparam(type, 'T', none), requires(tmpl('Number', [base([], [typedef('T')])]))], function(_, _, _, twice, _, _, _)), Is) )).
 c24 :- check('(a <=> b) < 0: the three-way comparison, below the relational; consteval, constinit and char8_t are specifiers',
