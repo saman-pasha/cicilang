@@ -1480,7 +1480,7 @@ cpp_rc_lined(error(not_lowered(faults(Xs)), Wh), _, several(Es)) :- !, ( Wh = wh
 cpp_rc_lined(error(W, where(Fn, line(0))), L, error(W, where(Fn, line(L)))) :- integer(L), L > 0, !.
 cpp_rc_lined(E, _, E).
 %% an object whose initializer is refused is one of its type still
-cpp_rc_bare_item(declaration(L, _, B, [var(N, T, I)]), Js) :- I \== none, atom(N), cpp_rc_unconst(T, T1), \+ ( T1 = base(_, [typedef(TN0)]), cpp_ctad_name(TN0, TN), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _), \+ catch(ccl_tag(TN, _), _, fail) ), catch(cpp_item(declaration(L, none, B, [var(N, T1, none)]), Js), _, fail), !.   % (a class template's name that nothing deduced is no type, 1.6.214)
+cpp_rc_bare_item(declaration(L, _, B, [var(N, T, I)]), Js) :- I \== none, atom(N), cpp_rc_unconst(T, T1), \+ ( T1 = base(_, [typedef(TN0)]), cpp_ctad_name(TN0, TN), \+ cpp_class_l(TN, _), \+ ccl_typedef_of(TN, _), \+ ( catch(ccl_tag(TN, _), _, fail), \+ catch('$cpp_tmplh'(TN, _, _, _), _, fail) ) ), catch(cpp_item(declaration(L, none, B, [var(N, T1, none)]), Js), _, fail), !.   % (a class template's name that nothing deduced is no type, 1.6.214)
 cpp_rc_items([], []).
 cpp_rc_items([I|Is], Js) :- cpp_rc_item(I, Js0), cpp_rc_items(Is, Js1), append(Js0, Js1, Js).
 cpp_rc_item_names(template(_, _, J), Ns) :- !, cpp_rc_item_names(J, Ns).
