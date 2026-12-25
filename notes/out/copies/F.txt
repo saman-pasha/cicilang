@@ -1,0 +1,98 @@
+MISSED F F106 basetwice3.cpp | ... a virtual base that every path shares
+MISSED F F120 aggarr4.cpp | a global one
+MISSED F F123 aggarr6.cpp | an element's elided braces
+MISSED F F124 aggarr6.cpp | the bound that they give
+MISSED F F126 aggconv1.cpp | a member by its value's conversion function
+MISSED F F127 aggarr1.cpp | a new array of aggregates
+MISSED F F108 ambigconv5.cpp | ... an argument of the parameter's class is none
+MISSED F F141 ownbind2.cpp | a const head's element is const
+MISSED F F142 tmplplain1.cpp | a plain struct for another's parameter
+MISSED F F145 autosure1.cpp | another function's name
+MISSED F F147 anonenum1.cpp | a class's unnamed enumeration for another
+MISSED F F150 anonenum1.cpp | of two enumerations of no name the class's
+MISSED F F155 unionval2.cpp | a pointer to a struct in C++'s words
+BAD F F158 - | OLD stands 0 times
+MISSED F F164 ownbrace1.cpp | a nested list of the record's own value
+MISSED F F165 ownbrace1.cpp,ownbrace2.cpp | braces around the aggregate's own value
+MISSED F F166 ownbrace3.cpp | ... in a temporary
+MISSED F F167 ownbrace3.cpp | a global aggregate's braces run none of its constructors
+MISSED F F169 aggtemp1.cpp | a type's ask leaves no temporary
+MISSED F F170 aggtemp3.cpp | an aggregate's temporary is destroyed
+MISSED F F121 aggarr5.cpp | ... a designated element
+MISSED F F173 copycx1.cpp | a memberwise copy in a constant
+MISSED F F174 dmiagg5.cpp | a nested list's defaults in the member's class
+MISSED F F122 aggarr9.cpp | a global's designated list
+MISSED F F176 dmiagg3.cpp | the elements that an array's list leaves
+MISSED F F178 dmiagg4.cpp | a temporary over a member with a default member initializer
+MISSED F F180 layempty3.cpp | ... past a primary virtual base
+MISSED F F182 libva1.cpp | a library class's static member with an ellipsis as a value
+MISSED F F185 constev4.cpp | a const parameter in a constant
+MISSED F F187 constev3.cpp | a member's initializer by one
+MISSED F F203 written5.cpp | a parameter's written type in the error
+MISSED F F204 written5.cpp | a typedef's aka closed in a note
+MISSED F F206 written7.cpp | an auto by what it was made of
+MISSED F F233 vblay9.cpp,vblay10.cpp,vblay18.cpp | a member of no storage for an empty virtual base further in
+MISSED F F242 embase5.cpp | ... in a member that is an aggregate
+MISSED F F245 vbempty1.cpp | ... a held one's
+MISSED F F249 vblay20.cpp | the class's own primary taken from another
+BAD F F26 - | OLD stands 0 times
+MISSED F F27 cxfault17.cpp,cxfault27.cpp | a constexpr scalar whose initializer the fold took
+MISSED F F35 cxlib1.cpp | a library header's free function that is not constexpr
+MISSED F F250 ctorvt1.cpp,vblay6.cpp,vblay20.cpp,vblay17.cpp | a taker inside a held virtual base
+MISSED F F52 cxvalue7.cpp | a character array made of a literal
+MISSED F F53 cxvalue7.cpp | a size of what no local holds
+MISSED F F60 discard1.cpp | a call through a pointer or a table
+MISSED F F64 rrefconv1.cpp | ... a template's
+MISSED F F73 convop1.cpp,convop2.cpp | the built-in subscript over a conversion
+MISSED F F85 commaop1.cpp,commaop2.cpp | a chain of commas groups from the left
+MISSED F F86 arrowstar1.cpp,arrowstar2.cpp | a class's own operator->*
+MISSED F F262 overset1.cpp,overset2.cpp | a template that the target deduces is no misfit
+MISSED F F287 reflist1.cpp | a list for a reference to a class at file scope
+MISSED F F291 reflist5.cpp | a local reference that a list makes the object of
+MISSED F F304 nslack3.cpp | a path through an inline namespace's name
+MISSED F F370 inhdef3.cpp,inhdef4.cpp | the implicit default constructor beside inherited ones
+MISSED F F371 inhdef1.cpp,inhdef3.cpp | a defaulted default constructor that no candidate names
+MISSED F F382 deftrait1.cpp | a default constructor's constraint, asked by the traits
+MISSED F F312 enumcycle1.cpp | an enumeration's underlying type that resolves to an enumeration
+BAD F F385 - | OLD stands 0 times
+MISSED F F397 setdef5.cpp,setdecl8.cpp | a set as an argument
+MISSED F F402 setmisfit6.cpp | a set as a conditional's arm
+MISSED F F399 setmisfit2.cpp,setmisfit5.cpp,setmisfit6.cpp | a set that a function's parameter does not take
+MISSED F F443 libword7.cpp | a deleted function's notes under a library's body
+MISSED F F453 delnote12.cpp | a member's line past a nested class
+MISSED F F457 mtarget4.cpp | a class's function of another result
+MISSED F F467 ooldef6.cpp | a union's constexpr copy
+MISSED F F466 ooldef1.cpp | a union's bytes assigned with no word
+MISSED F F472 inacc3.cpp | a destructor's parts
+MISSED F F481 nestafter4.cpp | it is registered after its class
+BAD F F487 - | OLD stands 0 times
+MISSED F F490 refrank3.cpp | a reference to an array of const elements
+MISSED F F497 listassign3.cpp | one with designators to an aggregate class
+MISSED F F501 lamcap1.cpp | a constant's address, each use its own
+MISSED F F502 lamcap1.cpp | the innermost lambda that captures it not
+MISSED F F503 lamcap1.cpp | an init-capture of the name in an inner lambda
+MISSED F F515 lamret1.cpp | a member that the class has not, by a path
+MISSED F F556 listrank1.cpp | a braced value of the class is the class's
+MISSED F F58 discard1.cpp | a for's step
+MISSED F F54 discard1.cpp,discard2.cpp | a call's class value thrown away by a statement
+BAD F F385 - | OLD stands 0 times
+MISSED F F397 setdef5.cpp,setdecl8.cpp | a set as an argument
+MISSED F F402 setmisfit6.cpp | a set as a conditional's arm
+MISSED F F399 setmisfit2.cpp,setmisfit5.cpp,setmisfit6.cpp | a set that a function's parameter does not take
+MISSED F F443 libword7.cpp | a deleted function's notes under a library's body
+MISSED F F453 delnote12.cpp | a member's line past a nested class
+MISSED F F457 mtarget4.cpp | a class's function of another result
+MISSED F F467 ooldef6.cpp | a union's constexpr copy
+MISSED F F466 ooldef1.cpp | a union's bytes assigned with no word
+MISSED F F472 inacc3.cpp | a destructor's parts
+MISSED F F481 nestafter4.cpp | it is registered after its class
+BAD F F487 - | OLD stands 0 times
+MISSED F F490 refrank3.cpp | a reference to an array of const elements
+MISSED F F497 listassign3.cpp | one with designators to an aggregate class
+MISSED F F501 lamcap1.cpp | a constant's address, each use its own
+MISSED F F502 lamcap1.cpp | the innermost lambda that captures it not
+MISSED F F503 lamcap1.cpp | an init-capture of the name in an inner lambda
+MISSED F F515 lamret1.cpp | a member that the class has not, by a path
+MISSED F F556 listrank1.cpp | a braced value of the class is the class's
+MISSED F F58 discard1.cpp | a for's step
+MISSED F F54 discard1.cpp,discard2.cpp | a call's class value thrown away by a statement

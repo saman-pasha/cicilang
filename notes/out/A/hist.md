@@ -212,3 +212,12 @@ errors among them (`pp_skip_group/3`, `strayelif1`, `badcond1`); and a form feed
 **A corpus of a neighbour, read.** The C++ sources of ZiguratIP (a copy, `-fsyntax-only` alone) found one regression of 1.6.214's: the types that a template's
 body names were asked in a member function defined out of its class too, where `word_t` is the class's own typedef, and nine good files were `unknown
 type name`. Such a body is not asked (`cpp_rc_unk_body/4`; `oolnames1`, `oolnames2`).
+
+**Declarations in blocks, a header's functions, static by an earlier declaration.** The probe of `-Wstatic-in-inline`, a default word that a header of the
+program's own never had, held a file whose `static int f7(void);` stands before `inline int f7(void) { ... }`, and the link failed: a definition with no `static`
+after a static declaration was a strong symbol, in C and in C++, so that two units with one helper of a name did not link (`stfirst1` to `stfirst7`). Its words
+under `-Wall` led to `{ extern int k(); k(3); }` and from there to a wrong value with hardly a word: `{ double sqrt(); printf("%g", sqrt(4)); }` after <math.h>
+printed 1.73205, the argument an int, since a block's declaration, and a file's after a header, took no prototype from the one before it (`blkproto1` to `blkproto8`);
+and `int getenv(int);` after <stdlib.h> was taken with no word (`libtype1` to `libtype3`). That rule was held to every declaration of 47 C headers written again,
+4903 in two modes: none is refused. A look-alike of a semicolon in a directive said a word that clang does not, and a number's suffix past ASCII was
+spelled by its bytes (`unichr5`, `unichr6`).

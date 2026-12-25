@@ -223,3 +223,15 @@ The area's 72 items were settled before this round (65 done, 4 stale, 3 that sta
   `return &e;` of a range-for over a static array were new memory to the safe part, and every caller `plain pointer not consumed`: a
   local pointer whose every value is static storage is static storage (statptr1 to 3, statptr_bad1 to 6). Found by a net of ordinary
   C++, an expression evaluator over a table of operators.
+- TWENTY ONE-LINE FAULTS OF TEMPLATES' DECLARATIONS, each a file of its own beside clang++: eighteen differed, eleven of them built with no
+  word. Now a head's defaults and packs, a redeclaration's count, a member template that is virtual, a specialization of nothing
+  (thead1 to 3), an enumerator that its enumeration's written type does not hold, in C23 too (enumfix1 to 5). THE FIXTURE OF WHAT THE
+  RULES KEEP FOUND A MISCOMPILE OF EVERY VERSION: `template <> struct n::A<char>` beside the file's own A specialized the file's (nsspec1, 2).
+- AN ARRAY'S ELEMENT OF A CLASS THAT OWNS, given what a function returns of a parameter, was `no owner behind` (oarr1).
+- IN THE TRUNK SINCE AREA J'S MERGE a C file's later objects had no words after one that is no constant: `'$ir_quiet'`, never set before the
+  first such object was tried as a local, stayed set (afterinit1; area C's complitw3 met it in this area's push).
+- ... AND THE REST OF THE TWENTY: a pack outside an expansion, a function template's written argument that its parameter's type does not hold
+  (`g<300>()` over a `char` called with 44), and C functions of one name with other types were built with no word (packs1, 2, targfit1, 2,
+  targfit_bad1, externc1); an empty fold has its words (emptyfold1). Left of them: `s.q<int>()` of a dependent s with no `template`,
+  `T::x y;` with no `typename`, the words of a class template argument deduction that fails, a pack of template template
+  parameters (refused, valid), a pointer parameter's `nullptr` under a `*` in a dead arm (refused, valid).

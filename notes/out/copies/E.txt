@@ -1,0 +1,217 @@
+MISSED E E57 libmacro1.cpp | a library class's member is the global macro's
+MISSED E E55 ginit9.c,ginit10.c | an address is no truth value of a static object
+MISSED E E75 assertbool1.cpp | an assertion's condition is no contextual bool
+MISSED E E77 lamtype1.cpp | a lambda's own enumeration is no type name beside an outer object
+BAD E E92 - | OLD stands 0 times
+MISSED E E83 tdname1.cpp,tdname2.cpp | a file's typedef and a namespace's function of one name are one
+MISSED E E96 refconst1.cpp | a const object of a class binds a non-const reference
+MISSED E E97 refconst1.cpp | ... `*this' of a const member function
+MISSED E E98 refconst1.cpp | ... as a call's argument
+MISSED E E99 refconst1.cpp | the candidate's note says nothing of the lost const
+MISSED E E104 adlenum3.cpp,adlenum4.cpp | an ambiguous call names no candidate
+MISSED E E112 privagg3.cpp | ... and one with a private base
+MISSED E E117 globline1.cpp | ... and no candidates' notes
+MISSED E E114 privagg1.cpp | `P c{p}' of such a class is its first member's
+MISSED E E123 privagg3.cpp | a braced argument's candidate has no note
+MISSED E E131 dtortrait1.cpp | a class with no default constructor is default-constructible to the trait
+MISSED E E133 dtortrait1.cpp | a reference is default-constructible
+MISSED E E137 dtorbody1.cpp | a destructor's body over a part with none has no word
+MISSED E E138 dtorbody1.cpp | ... one that is defined out of its class
+MISSED E E140 gonenotes1.cpp | ... an array's
+MISSED E E141 gonenotes1.cpp | ... a plain struct's
+BAD E E143 - | OLD stands 0 times
+BAD E E144 - | OLD stands 0 times
+MISSED E E164 unnplace9.c | a typedef's unnamed record is named by its place
+BAD E E195 - | OLD stands 0 times
+MISSED E E191 usingfn2.cpp | ... and isnan(double), an overload under enable_if, is refused
+MISSED E E202 constobj1.cpp | an array of arrays with its braces elided is no value
+MISSED E E203 constobj1.cpp | an array of characters of a string literal is no value
+MISSED E E205 constobj1.cpp | a static assertion over an element or what a pointer points to is not evaluated
+MISSED E E206 constobj1.cpp | a constexpr pointer of the file is no value
+MISSED E E139 gonenotes1.cpp,gonenotes2.cpp | an implicitly deleted default constructor has no note
+MISSED E E207 constobj1.cpp | ... and a local one
+MISSED E E209 constobj1.cpp | a constexpr reference to a scalar is no value
+MISSED E E211 constobj1.cpp | a constexpr pointer beside nullptr is not compared
+MISSED E E210 constobj1.cpp,constobj4.cpp | a constexpr pointer is no truth value
+MISSED E E212 constobj1.cpp | ... a member's pointer
+BAD E E218 - | OLD stands 0 times
+BAD E E225 - | OLD stands 0 times
+MISSED E E228 opcand1.cpp | a class for another class's parameter is no reason
+MISSED E E229 opcand2.cpp | ... for a reference to one
+BAD E E241 - | OLD stands 0 times
+MISSED E E248 tmplrec1.cpp | a template's parameter of a plain struct takes any argument
+MISSED E E270 newnest1.cpp | a class template's nested struct is incomplete at its new-expression
+MISSED E E292 friendlater1.cpp,cppnet1.cpp | a class template's friend over its derived class is walked before the class is complete
+MISSED E E301 onetemp1.cpp | a question of an argument's type leaves its temporary to be destroyed
+MISSED E E304 aggcopy1.cpp,aggcopy2.cpp | ... as a member in a constructor
+MISSED E E306 aggcopy1.cpp,aggcopy2.cpp | ... as an item of a braced list
+MISSED E E305 aggcopy1.cpp,aggcopy2.cpp | ... by a new-expression
+BAD E E311 - | OLD stands 0 times
+MISSED E E309 aggcopy3.cpp | ... by a throw
+MISSED E E313 aggcopy1.cpp | ... a local's initializer
+MISSED E E315 dropval1.cpp | a call's class value through a file's pointer to a function is never destroyed
+MISSED E E312 lifenet1.cpp,lifenet2.cpp | a new array's item that is a temporary of its class is moved into its element
+MISSED E E338 enumcall2.cpp | a class's enumerator of a call's value is another's
+BAD E E343 - | OLD stands 0 times
+MISSED E E340 enumcall3.cpp,enumcall2.cpp | a template's instance's scoped enumeration is another's
+BAD E E346 - | OLD stands 0 times
+MISSED E E345 defctor1.cpp | `C() = default' beside another constructor is no default constructor
+BAD E E349 - | OLD stands 0 times
+MISSED E E364 birth10.cpp | ... an element's
+MISSED E E370 aggtemp1.cpp | an aggregate's temporary is destroyed by nothing
+MISSED E E377 aggtemp3.cpp | `new Q(Q{14})' is a copy
+MISSED E E378 aggtemp3.cpp | a member made of an aggregate's temporary is a copy
+MISSED E E380 aggtemp3.cpp | an aggregate member given a call's value is a copy
+MISSED E E383 aggtemp3.cpp | an aggregate local's item that is a temporary is a copy
+MISSED E E374 aggtemp3.cpp,aggtemp2.cpp | `T{k}' of an aggregate through a type's name is no temporary
+MISSED E E407 rangearr2.cpp | a range with a call in it is made in each pass
+BAD E E429 - | OLD stands 0 times
+MISSED E E428 inhctor1.cpp | `using T::T;' over a parameter inherits no constructor
+MISSED E E431 expspec8.cpp | a member that an explicit specialization declares not is taken
+MISSED E E432 expspec8.cpp | a specialization of a member that the template declares not is taken
+MISSED E E440 staticdyn1.cpp,staticarr2.cpp | a static's fold leaves its temporaries to the statement that asks it
+MISSED E E451 aggdflt1.cpp | a default that names a member before it is no constant
+MISSED E E454 aggdflt3.cpp | an array member's elements past the items take no defaults
+MISSED E E453 aggdflt3.cpp,aggdflt4.cpp | a nested aggregate's default that names a member is walked in no class
+MISSED E E456 aggdflt8.cpp | a default's temporary is declared nowhere
+BAD E E458 - | OLD stands 0 times
+MISSED E E65 unnamed2.cpp | an unnamed type is named by the instance over it, for ever
+MISSED E E455 aggdflt5.cpp,aggdflt6.cpp | a default's call of a member's function has no object
+MISSED E E463 constobj5.cpp | a constexpr object of a call's value is no constant
+MISSED E E466 globarg1.cpp | a global's argument that is a temporary is walked twice
+MISSED E E465 constobj6.cpp,constobj7.cpp | an implicit copy is no constexpr function
+MISSED E E468 unaryops1.cpp | an operator over a class that converts to a pointer is not found
+MISSED E E469 unaryops1.cpp,unaryops2.cpp | a class's own `->*' is not asked
+BAD E E480 - | OLD stands 0 times
+MISSED E E488 opcand1.cpp,opcand2.cpp | a candidate whose reason has notes of its own is left out
+BAD E E529 - | OLD stands 0 times
+BAD E E545 - | OLD stands 0 times
+MISSED E E510 listlist2.cpp,ilstatic1.cpp | an element's implicit bitwise copy is refused
+BAD E E563 - | OLD stands 0 times
+BAD E E570 - | OLD stands 0 times
+BAD E E571 - | OLD stands 0 times
+BAD E E572 - | OLD stands 0 times
+BAD E E573 - | OLD stands 0 times
+BAD E E574 - | OLD stands 0 times
+BAD E E575 - | OLD stands 0 times
+BAD E E576 - | OLD stands 0 times
+BAD E E577 - | OLD stands 0 times
+BAD E E578 - | OLD stands 0 times
+BAD E E579 - | OLD stands 0 times
+BAD E E581 - | OLD stands 0 times
+BAD E E582 - | OLD stands 0 times
+BAD E E583 - | OLD stands 0 times
+BAD E E584 - | OLD stands 0 times
+BAD E E585 - | OLD stands 0 times
+BAD E E586 - | OLD stands 0 times
+BAD E E587 - | OLD stands 0 times
+BAD E E589 - | OLD stands 0 times
+BAD E E590 - | OLD stands 0 times
+BAD E E591 - | OLD stands 0 times
+BAD E E592 - | OLD stands 0 times
+BAD E E593 - | OLD stands 0 times
+BAD E E594 - | OLD stands 0 times
+BAD E E595 - | OLD stands 0 times
+BAD E E596 - | OLD stands 0 times
+BAD E E597 - | OLD stands 0 times
+BAD E E598 - | OLD stands 0 times
+BAD E E599 - | OLD stands 0 times
+BAD E E600 - | OLD stands 0 times
+BAD E E601 - | OLD stands 0 times
+BAD E E602 - | OLD stands 0 times
+BAD E E603 - | OLD stands 0 times
+BAD E E605 - | OLD stands 0 times
+BAD E E606 - | OLD stands 0 times
+BAD E E607 - | OLD stands 0 times
+BAD E E608 - | OLD stands 0 times
+BAD E E609 - | OLD stands 0 times
+BAD E E611 - | OLD stands 0 times
+BAD E E612 - | OLD stands 0 times
+BAD E E613 - | OLD stands 0 times
+BAD E E604 - | OLD stands 0 times
+BAD E E614 - | OLD stands 0 times
+BAD E E615 - | OLD stands 0 times
+BAD E E616 - | OLD stands 0 times
+BAD E E617 - | OLD stands 0 times
+BAD E E618 - | OLD stands 0 times
+BAD E E619 - | OLD stands 0 times
+BAD E E620 - | OLD stands 0 times
+BAD E E621 - | OLD stands 0 times
+BAD E E624 - | OLD stands 0 times
+BAD E E625 - | OLD stands 0 times
+BAD E E626 - | OLD stands 0 times
+BAD E E628 - | OLD stands 0 times
+BAD E E631 - | OLD stands 0 times
+BAD E E632 - | OLD stands 0 times
+BAD E E633 - | OLD stands 0 times
+BAD E E634 - | OLD stands 0 times
+BAD E E635 - | OLD stands 0 times
+BAD E E636 - | OLD stands 0 times
+BAD E E637 - | OLD stands 0 times
+BAD E E638 - | OLD stands 0 times
+BAD E E639 - | OLD stands 0 times
+BAD E E640 - | OLD stands 0 times
+BAD E E641 - | OLD stands 0 times
+BAD E E642 - | OLD stands 0 times
+BAD E E643 - | OLD stands 0 times
+BAD E E644 - | OLD stands 0 times
+BAD E E645 - | OLD stands 0 times
+BAD E E647 - | OLD stands 0 times
+BAD E E648 - | OLD stands 0 times
+BAD E E649 - | OLD stands 0 times
+BAD E E650 - | OLD stands 0 times
+BAD E E651 - | OLD stands 0 times
+BAD E E652 - | OLD stands 0 times
+BAD E E653 - | OLD stands 0 times
+BAD E E655 - | OLD stands 0 times
+BAD E E656 - | OLD stands 0 times
+BAD E E657 - | OLD stands 0 times
+BAD E E658 - | OLD stands 0 times
+BAD E E659 - | OLD stands 0 times
+BAD E E660 - | OLD stands 0 times
+BAD E E661 - | OLD stands 0 times
+BAD E E662 - | OLD stands 0 times
+BAD E E663 - | OLD stands 0 times
+BAD E E664 - | OLD stands 0 times
+BAD E E665 - | OLD stands 0 times
+BAD E E666 - | OLD stands 0 times
+BAD E E667 - | OLD stands 0 times
+BAD E E668 - | OLD stands 0 times
+BAD E E669 - | OLD stands 0 times
+BAD E E670 - | OLD stands 0 times
+BAD E E672 - | OLD stands 0 times
+BAD E E673 - | OLD stands 0 times
+BAD E E674 - | OLD stands 0 times
+BAD E E675 - | OLD stands 0 times
+BAD E E676 - | OLD stands 0 times
+BAD E E680 - | OLD stands 0 times
+BAD E E681 - | OLD stands 0 times
+BAD E E682 - | OLD stands 0 times
+BAD E E683 - | OLD stands 0 times
+BAD E E684 - | OLD stands 0 times
+BAD E E685 - | OLD stands 0 times
+MISSED E E519 cxaddr1.cpp,ilstatic1.cpp | a pointer into a static array is made by the run time
+MISSED E E14 gref1.cpp | a reference to a reference names its slot
+MISSED E E23 birth6.cpp | a static local's run-time items are a constant
+MISSED E E33 path3.cpp,path4.cpp | decltype((::o)) is the object's own type
+MISSED E E38 uenum3.cpp | a local is renamed over a using enum's names
+MISSED E E41 nsenum1.cpp | a path's namespace is another namespace's enumeration
+MISSED E E42 nsenum1.cpp | ... and the nearer enumeration is the namespace
+MISSED E E22 birth3.cpp | a constructor's member is copied from the call's value
+MISSED E E116 globline1.cpp | a global's construction has no line
+MISSED E E233 dropval2.cpp | ... under a cast to void
+MISSED E E237 dropval1.cpp | ... at a comma's right
+MISSED E E238 dropval1.cpp | ... in a for's step
+MISSED E E246 commaop3.cpp | ... over an enumeration
+MISSED E E14 gref1.cpp | a reference to a reference names its slot
+MISSED E E23 birth6.cpp | a static local's run-time items are a constant
+MISSED E E33 path3.cpp,path4.cpp | decltype((::o)) is the object's own type
+MISSED E E38 uenum3.cpp | a local is renamed over a using enum's names
+MISSED E E41 nsenum1.cpp | a path's namespace is another namespace's enumeration
+MISSED E E42 nsenum1.cpp | ... and the nearer enumeration is the namespace
+MISSED E E22 birth3.cpp | a constructor's member is copied from the call's value
+MISSED E E116 globline1.cpp | a global's construction has no line
+MISSED E E233 dropval2.cpp | ... under a cast to void
+MISSED E E237 dropval1.cpp | ... at a comma's right
+MISSED E E238 dropval1.cpp | ... in a for's step
+MISSED E E246 commaop3.cpp | ... over an enumeration
