@@ -1765,7 +1765,7 @@ dr_nt_specs([tok(_, W, _)|Ts], K0, K, R) :- memberchk(W, [const, volatile, stati
 dr_nt_specs([tok(_, auto, _)|Ts], K0, K, R) :- \+ ccl_lang(cpp), \+ ccl_c_at_least(23), !, K1 is K0 + 1, dr_nt_specs(Ts, K1, K, R).
 dr_nt_specs(R, K, K, R).
 dr_nt_name([tok(p, O, _)|Ts], Sc) :- memberchk(O, ['*', '&', '&&']), !, dr_nt_name(Ts, Sc).
-dr_nt_name([tok(id, X, _), tok(p, P, _)|R], Sc) :- Sc \== r(X), \+ dr_syn_type_operand(X), \+ dr_syn_type_name(X), \+ dr_syn_attr_name(X), \+ catch(ccl_is_macro(X, _), _, fail),
+dr_nt_name([tok(id, X, _), tok(p, P, _)|R], Sc) :- Sc \== r(X), \+ dr_syn_type_name(X), \+ dr_syn_attr_name(X), \+ catch(ccl_is_macro(X, _), _, fail),
     ( memberchk(P, ['=', ';', ',', '[']) -> true ; P == '(', R = [T1|R1], ( T1 = tok(p, ')', _) ; T1 = tok(kw, _, _) ; T1 = tok(K, _, _), dr_syn_lit(K) ; T1 = tok(p, O1, _), memberchk(O1, ['-', '+', '!', '~']) ; T1 = tok(id, _, _), R1 = [T2|_], ( \+ ccl_lang(cpp), T2 = tok(p, O2, _), memberchk(O2, [')', ',']) ; T2 = tok(id, _, _) ; T2 = tok(p, O, _), memberchk(O, ['&', '*', '&&', '::', '<']) ) ) ), !.
 %% A FUNCTION DEFINED IN A BLOCK (1.6.85; C17 6.9.1/1 and 6.8, [dcl.fct.def.general]/2): GNU C's nested function, which clang
 %% refuses, was a syntax error with no word of why; clang's `function definition is not allowed here' at its `{', in C and in
@@ -2038,7 +2038,7 @@ dr_syn_walk([tok(kw, W, _), tok(p, '}', L)|_], _, _, _, _, L, ['expected stateme
 %% `expected expression' at the type's word, C++'s own forms; each was `syntax error: could not read this item'
 dr_syn_walk([V, tok(kw, W, L)|_], P, St, H, _, L, ['expected expression']) :- \+ ccl_lang(cpp), ( dr_syn_type_word(W) -> true ; memberchk(W, [const, volatile, struct, union, enum, static, extern, register, typedef]) ),
     (   dr_syn_body_next(V, P, St, H) -> true
-    ;   V = tok(p, Op, _), memberchk(b, St), \+ ( St = [p(Kp)|_], memberchk(Kp, [attr, gen]) ), ( dr_syn_binop(Op) -> true ; memberchk(Op, ['!', '~']) -> true ; Op == '(', P = s(tok(id, N, _), _, _), \+ dr_syn_decl_head(H), \+ sub_atom(N, 0, 2, _, '__'), \+ dr_syn_type_operand(N), \+ dr_syn_type_name(N) ) ), !.
+    ;   V = tok(p, Op, _), memberchk(b, St), ( dr_syn_binop(Op) -> true ; memberchk(Op, ['!', '~']) -> true ; Op == '(', P = s(tok(id, N, _), _, _), \+ dr_syn_decl_head(H), \+ sub_atom(N, 0, 2, _, '__'), \+ dr_syn_type_operand(N), \+ dr_syn_type_name(N) ) ), !.
 dr_syn_walk([V, tok(id, N, L), tok(id, _, _)|_], P, St, H, _, L, ['expected expression']) :- \+ ccl_lang(cpp), dr_syn_type_name(N), dr_syn_body_next(V, P, St, H), !.
 dr_syn_walk([tok(kw, return, _), tok(kw, W, L)|_], _, _, _, _, L, ['expected expression']) :- ( dr_syn_type_word(W) -> W \== auto, ( ccl_lang(cpp) -> \+ b_getval('$dr_syn_at', [_, _, tok(p, '(', _)|_]), \+ b_getval('$dr_syn_at', [_, _, tok(p, '{', _)|_]), \+ b_getval('$dr_syn_at', [_, _, tok(kw, _, _)|_]) ; true ) ; memberchk(W, [const, volatile]) ; \+ ccl_lang(cpp), memberchk(W, [struct, union, enum]) ), !.
 dr_syn_walk([tok(p, C, L)|_], _, St, [tok(kw, return, _)|_], _, L, ['expected '';'' after return statement']) :- ( C == ')' ; C == ']', St = [b|_] ), dr_syn_open_none(St), !.

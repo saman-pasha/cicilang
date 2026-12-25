@@ -5,6 +5,7 @@ struct P { int a, b; };
 #define KIND(x) _Generic((x), int: 1, unsigned int: 2, double: 3, default: 9)
 int f1(int x) { if (x) (void)x; else x = 2; while (x--) (void)0; return 1 }
 int f2(void) { int n = _Alignof(struct P) + (int)alignof(double); return n }
+int f8(void) { return (int)alignof(double) }
 int f3(void) { return KIND(1) + KIND(1.5) + _Generic(1u, unsigned: 3, int: 4) }
 int f4(void) { return (int)sizeof(U"\x10ffff" "a") + (int)sizeof(u"b" "a") }
 int f5(void) { _BitInt(7) a = 3; unsigned _BitInt(12) b = 95; return (int)a + (int)b }

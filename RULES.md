@@ -1930,6 +1930,37 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   program's own begins in another's block has its word after the end's. A namespace that closes on the file's last line is no such
   item: a program of one line was refused. `test/c/group196/A/synend1.c` to `synend13.c`, `synend14.cpp`.
   (1.6.218)
+- A FUNCTION WHOSE LAST `;` IS LOST SAYS THAT WORD ALONE (1.6.218; `dr_syn_walk/7`, `dr_syn_end/2`, `dr_syn_type_paren/1`,
+  `dr_syn_brace_kind/4`, `dr_syn_paren_kind/2`): the walk of a stopped item stands at valid text first, and each form that it
+  took for a stop gave a second error, or lost the item's own. No stop is: a cast after a condition's `)` or after an
+  operator `>`, `if (x) (void)x;`; a type in `_Alignof(T)` and `_Generic`, whose `)` ends a value; two literals of two kinds
+  side by side; `_BitInt(7) a`; C23's `constexpr` and `thread_local`, whose tokens are names in C (`dr_syn_spec_id/1`); a
+  typedef of `__typeof__(m)`; a block's asm by its qualifier or its operands, which the reader took for a declarator's label
+  (`ccl_asm_stmt_ahead/1`), and C++'s `:::` in it; a call's `()` in a for's first part; a range-for after a for with an `=`;
+  `T{9}`, `int{7}` and a list after an attribute (`E c __attribute__((cleanup(f))) {3};`); `sizeof...(Ts)`; a result type after
+  `mutable`; `p->d, E{2}` in a call; a template's unnamed `class` parameter; and the body of `extern "C" int f(int x) {`. An
+  attribute before a statement leaves it its own head, `out: __attribute__((unused)) return n * 2 }`, `else [[unlikely]]
+  return 0 }` (`dr_syn_attr_head/4`). They were found by a net of a new kind: every program of `test/c/run` and of
+  `test/cpp/run` over few headers, the last `;` of each of its functions gone, against clang. `test/c/group196/A/walkok1.c`
+  to `walkok3.c`, `walkok1.cpp` to `walkok3.cpp`.
+- THE `;` THAT IS MISSING AFTER A `)`, A `}` AND A LAMBDA'S BODY (1.6.218; clang's ExpectAndConsumeSemi): before a keyword on
+  the same line after a group's or a call's `)`, `int x = SQ(5) return x;`, the word is the statement's head's
+  (`dr_syn_paren_value/2`) -- at file scope and in a class where an `=` stands before, since a function's parameters end so --,
+  and in a parenthesis or a list of an open statement `expected ')'` or `'}'`; a cast's type before a statement's word is
+  `expected expression`; `return (struct s){1, 2} }`, C++'s `return {1, 2} }`, `P p{1, 2} }`; a lambda's body, whose braces are a
+  block's to the walk, by its captures, parameters and result type behind them (`dr_syn_lambda_end/2`,
+  `dr_syn_lambda_head/1`), `auto f = [n](int k) { return k; }` and `return f(1);` on the next line; `true`, `nullptr` and `this`
+  end a value; `S::p(1) }` is an expression and `S::T t }` a declaration (`dr_syn_qual_value/0`); `asm("nop") }` is `expected
+  ';' after asm statement`; and `for ()` and `for (g())` have clang's two and one words. Each was `syntax error: could not
+  read this item`, or nothing beside another error. And a group's `)` takes no literal's suffix: `x = (3) y;` asked for
+  `operator""_y`. `semipar1.c`, `semipar1.cpp`, `braceend1.c`, `braceend1.cpp`, `walkok2.cpp`.
+- A STRING LITERAL AND `__func__` UNDER AN OPERATOR ARE NAMED BY THEIR ARRAY'S TYPE (1.6.218; clang's Sema::InvalidOperands
+  names the operands before their conversions; `ir_literal_shown/2`, `cpp_literal_operands/4`): `"a" * 2` is `invalid operands
+  to binary expression ('char[2]' and 'int')`, C++'s `'const char[2]'`, L"ab"'s `'int[3]'`; they were `'char *'`. Two pointers
+  subtracted are named decayed, and a unary operator's operand is C++'s `'const char *'`. `strop1.c`, `strop1.cpp`.
+- A NUMBER THAT IS NO CONSTANT HAS THE NOTE OF EACH MACRO THAT WRITES IT (1.6.218; `pp_num_writers/3`): `#define Q 0x1.g` and `int
+  x = Q;` say `expanded from macro 'Q'` after the error, the outer macro first; a number that the macro is given has none.
+  `numnote1.c`, `numnote1.h`.
 - C'S DECLARATION WHERE A STATEMENT OR AN OPERAND STANDS (1.6.218; C17 6.8.4, 6.8.5; a clause of `dr_syn_walk/7`): `if
   (a) int x;`, an `else`'s, a `do`'s, a loop's and a switch's, one that begins with a typedef's name, `a = 1 + int;`,
   `f(int x)` in a call and `(int) = a;` are `expected expression`, the body left out up to its `;` and its name not
