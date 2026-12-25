@@ -1,0 +1,7 @@
+id foo
+op =
+num 12
+op +
+id bar7
+op *
+num 3

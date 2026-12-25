@@ -143,7 +143,14 @@ cpp_targs_fault_(N, TPs0, Args, Kd, AL, W, gnotes([n(At, Ps)])) :- \+ ( member(A
 %% ... and a function template's written ones, which make the candidate none ([temp.arg.explicit]/2, [temp.deduct.general]/2): more than it takes, or one of another kind
 cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ), cpp_targs_params(TPs0, TPs), length(Args, NA), length(TPs, NP),
     (   \+ ( member(tparam(K, _, _), TPs), cpp_pack_kind(K) ), NA > NP -> How = many, P = none
-    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P, _)), ( cpp_targ_misfits(K2, A1, [W]) -> true ; compound(K2), \+ cpp_pack_kind(K2), A1 = id(V), atom(V), cpp_local(V), \+ ( catch(cpp_targ_bound(K2, A1, A2), _, fail), A2 \= id(_) ), W = 'non-type template argument is not a constant expression' ) -> How = kind(W) ).
+    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P, _)), ( cpp_targ_misfits(K2, A1, [W]) -> true ; compound(K2), \+ cpp_pack_kind(K2), A1 = id(V), atom(V), cpp_local(V), \+ ( catch(cpp_targ_bound(K2, A1, A2), _, fail), A2 \= id(_) ), W = 'non-type template argument is not a constant expression' ; compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), cpp_targ_unfit(RT, KT, A1, W) )), _, fail) ) -> How = kind(W) ).
+%% ... or whose value its parameter's type does not take, a converted constant ([temp.arg.nontype]/2; 1.6.214): `f<1.5>()', `g<300>()' of a `char' and `h<0>()' of an `int *' were
+%% called with the value cut to the type, with no word; the read's faulty arguments are asked (ccl_targ_const/2)
+cpp_targ_unfit(ptr(_, _), KT, A, W) :- ( A = int(_) -> ir_type_aka(KT, T), atomic_list_concat(['conversion from \'int\' to \'', T, '\' is not allowed in a converted constant expression'], W) ; A = str(_), W = 'pointer to subobject of string literal is not allowed in a template argument' ), !.
+cpp_targ_unfit(RT, KT, A, W) :- ccl_is_integer(RT), ( nb_current('$ccl_targ_faults', Fs), member(f(E, V), Fs), E == A -> true ; cpp_targ_value(A, AV), ccl_const_eval(AV, V), integer(V) ), !, ir_type_aka(KT, T),
+    (   V == none -> W = 'non-type template argument is not a constant expression'
+    ;   V = fp(FA) -> atomic_list_concat(['conversion from \'', FA, '\' to \'', T, '\' is not allowed in a converted constant expression'], W)
+    ;   ( ccl_is_bool_type(RT) -> \+ memberchk(V, [0, 1]) ; ccl_cv_wrapped(RT, V, V1), V1 \== V ), atomic_list_concat(['non-type template argument evaluates to ', V, ', which cannot be narrowed to type \'', T, '\''], W) ).
 cpp_targs_params(TPs0, TPs) :- findall(tparam(K, P, D), member(tparam(K, P, D), TPs0), TPs).
 cpp_targ_misfits(type, A, ['template argument for template type parameter must be a type']) :- !, cpp_targ_kind(A, value).
 cpp_targ_misfits(K, A, ['template argument for non-type template parameter must be an expression']) :- compound(K), \+ cpp_pack_kind(K), cpp_targ_kind(A, type).
@@ -1527,6 +1534,8 @@ cpp_enif_holding(Hs, _, Hs).
 cpp_enif_none(F, NC, Hs0, As) :- Hs0 \== [], length(Hs0, N), ( N =:= NC -> findall(c(L, disabled(M)), ( member(h(_, _, F1, B, _), Hs0), arg(1, F1, L), arg(5, F1, Ps), cpp_enif_bound(Ps, B, Ps1), ccl_enif_of(Ps1, Es), ccl_enif_miss(Es, Ps1, As, M) ), Ws), nb_setval('$ir_fail_note', mcands(Ws)) ; true ), cpp_refuse_prog(no_matching_call(F)).
 cpp_enif_bound(Ps0, B, Ps) :- ccl_enif_of(Ps0, Cs0), findall(c(E, M, L), ( member(c(E0, M, L), Cs0), cpp_subst(E0, B, E) ), Cs), ccl_enif_off(Ps0, Ps1), findall(P, ( member(P0, Ps1), P0 =.. [K, T0|Xs], cpp_subst(T0, B, T), P =.. [K, T|Xs] ), Ps2),
     append(Ps3, [Pz], Ps2), Pz =.. [K1, Tz|Ys], Tz =.. [F, Q|Zs], T1 =.. [F, [gattr(enif(Cs))|Q]|Zs], Py =.. [K1, T1|Ys], append(Ps3, [Py], Ps).
+%% the line of the body's statement that holds a fold of the operator over a pack alone, whose empty expansion has no value (1.6.214)
+cpp_fold_line(B, Op, L) :- ck_sub_term(S, B), compound(S), ( S = return(L, E) ; S = expr(L, E) ; S = declaration(L, _, _, E) ; S = if(L, E, _, _) ; S = while(L, E, _) ), integer(L), ck_sub_term(X, E), compound(X), ( X = fold(Op, _, D), D == dots ; X = fold(Op, D, _), D == dots ), !.
 cpp_instantiate_function(F, Explicit, As, Name) :- cpp_where(fn(F), cpp_instantiate_function__(F, Explicit, As, Name)).
 cpp_instantiate_function__(F, Explicit, As, Name) :-
     ( nb_getval('$cpp_trace', yes) -> findall(A-T, ( member(A, As), ( ccl_type_of(A, T0), T0 \== unknown -> T = T0 ; T = unknown ) ), ATs), cpp_trace(call_types(F, ATs)) ; true ),
@@ -1543,7 +1552,7 @@ cpp_instantiate_function__(F, Explicit, As, Name) :-
         (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name0) -> Name = Name0   % declared here, DEFINED in the shipped library: its own C++ symbol
         ;   cpp_instance_name(FN, TPs, B, Name) ),
         catch(cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), error(not_lowered(W), H),
-              ( ( W = instance_refused(_, _) ; W = deleted_call(_, _, _) ) -> throw(error(not_lowered(W), H)) ; throw(error(not_lowered(instance_refused(Name, W)), H)) )) ).   % A CANDIDATE HELD, and its body refused: the refusal is THAT, named -- a deleted specialization chosen is the call's own (0.258)
+              ( W = empty_fold(Op), cpp_fold_line(Body, Op, FL) -> assertz('$cpp_inst_err'(W-FL, Name)), throw(error(not_lowered(W), where(file, line(FL)))) ; ( W = instance_refused(_, _) ; W = deleted_call(_, _, _) ) -> throw(error(not_lowered(W), H)) ; throw(error(not_lowered(instance_refused(Name, W)), H)) )) ).   % A CANDIDATE HELD, and its body refused: the refusal is THAT, named -- a deleted specialization chosen is the call's own (0.258)
 %% ... TWO THAT NOTHING ORDERS ARE AN AMBIGUOUS CALL ([over.match.best]/2, [temp.func.order]; 1.6.214): `q(a)' over `template <class T> int q(T)' and
 %% `q(const T &)', `r(x)' over `r(T &)' and `r(T)' and `u(1, 2)' over `u(T, int)' and `u(int, T)' called the first declared, with no word. Asked of the program's
 %% templates of type parameters alone, with no default and no constraint, whose parameters for these arguments are of the same types, one a reference or not

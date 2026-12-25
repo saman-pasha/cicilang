@@ -1,0 +1,1 @@
+init_bad4.c:6: error: owner overwritten while live: 's->a' in assign(=,arrow(id(s),a),call(id(strdup),[str([105])])) (function init)
