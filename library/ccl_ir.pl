@@ -9028,8 +9028,8 @@ ir_inst_last([0':, 0':|Cs], 0, _, Ms) :- !, ir_inst_last(Cs, 0, Cs, Ms).
 ir_inst_last([C|Cs], D, Ms0, Ms) :- ( C =:= 0'< -> D1 is D + 1 ; C =:= 0'> -> D1 is D - 1 ; D1 = D ), ir_inst_last(Cs, D1, Ms0, Ms).
 %% ... a free function template's name with its namespaces, read off the instance's symbol, `_ZN2n12n21fIiE...' of n1::n2::f, and an
 %% operator's as the program writes it: `op.lt.2' is `operator<'
-ir_inst_fname(Name, F, Fn) :- ( sub_atom(F, 0, 3, _, 'op.'), sub_atom(F, 3, _, 0, W0), sub_atom(W0, B, 1, _, '.'), sub_atom(W0, 0, B, _, W), cpp_word_op(W, Op) -> atom_concat(operator, Op, F1) ; F1 = F ),
-    ( '$cpp_ita_sym'(Name, S), atom_concat('_ZN', R, S), atom_codes(R, Cs), ir_inst_segs(Cs, Ss0), ( F1 == F -> append(Ss, [_], Ss0) ; Ss = Ss0 ), Ss \== [] -> append(Ss, [F1], Ss1), atomic_list_concat(Ss1, '::', Fn) ; Fn = F1 ).
+ir_inst_fname(Name, F, Fn) :- ( sub_atom(F, 0, 3, _, 'op.'), sub_atom(F, 3, _, 0, W0), sub_atom(W0, B, 1, _, '.'), sub_atom(W0, 0, B, _, W), cpp_word_op(W, Op) -> atom_concat(operator, Op, F1), K = op ; K = name, ( catch('$cpp_ns_own'(F), _, fail) -> cpp_bare_name(F, F1) ; F1 = F ) ),
+    ( '$cpp_ita_sym'(Name, S), atom_concat('_ZN', R, S), atom_codes(R, Cs), ir_inst_segs(Cs, Ss0), ( K == name -> append(Ss, [_], Ss0) ; Ss = Ss0 ), Ss \== [] -> append(Ss, [F1], Ss1), atomic_list_concat(Ss1, '::', Fn) ; Fn = F1 ).
 ir_inst_segs([C|Cs], [S|Ss]) :- C >= 0'0, C =< 0'9, !, ir_inst_num([C|Cs], 0, N, Cs1), length(H, N), append(H, Cs2, Cs1), atom_codes(S0, H), ( sub_atom(S0, 0, _, _, '_GLOBAL__N_') -> S = '(anonymous namespace)' ; S = S0 ), ir_inst_segs(Cs2, Ss).
 ir_inst_segs(_, []).
 ir_inst_num([C|Cs], N0, N, Rs) :- C >= 0'0, C =< 0'9, !, N1 is N0 * 10 + C - 0'0, ir_inst_num(Cs, N1, N, Rs).

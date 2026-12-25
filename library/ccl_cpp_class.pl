@@ -183,8 +183,11 @@ cpp_base_acc_word(A, _, A).
 cpp_base_access(C, B, A) :- '$cpp_bacc'(C, Q, A0), ( Q == B ; catch(cpp_base_name(Q, B1), _, fail), B1 == B ), !, A = A0.
 cpp_base_access(_, _, public).
 cpp_note_friend(C, friend_class(Q)) :- !, ( cpp_friend_class_name(Q, F) -> cpp_afriend_put(C, class(F)) ; cpp_afriend_put(C, any) ).
-cpp_note_friend(C, F) :- cpp_friend_fn_name(F, N), !, cpp_afriend_put(C, fn(N)).
+cpp_note_friend(C, F) :- cpp_friend_fn_name(F, N), !, ( cpp_friend_fn_key(C, N, K) -> true ; K = N ), cpp_afriend_put(C, fn(K)).
 cpp_note_friend(C, _) :- cpp_afriend_put(C, any).
+%% ... the function of the class's own namespace ([namespace.memdef]/3), by its key where another namespace has the name too: `friend int pn(const G &);' of the
+%% second of two namespaces was no friend, `'g' is a private member of 'p2::G''
+cpp_friend_fn_key(C, N, K) :- atom(N), atom(C), catch(cpp_encl_chain(C, Cs), _, fail), member(E, Cs), catch('$cpp_type_ns'(E, NP), _, fail), !, cpp_ns_key(NP, N, K).
 cpp_friend_fn_name(method(_, _, _, N, _, _, _), N) :- cpp_friend_fn_atom(N).
 cpp_friend_fn_name(function(_, _, _, N, _, _, _), N) :- cpp_friend_fn_atom(N).
 cpp_friend_fn_name(declaration(_, _, _, [var(N, _, _)|_]), N) :- cpp_friend_fn_atom(N).

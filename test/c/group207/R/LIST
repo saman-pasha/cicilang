@@ -55,3 +55,16 @@ notes|w|parendecl.c|
 deprecated|w|depdesig.c|
 deprecated|w|depsteps.c|
 convs|r|explicittmpl.cpp|
+tmplaccess|r|tmplaccess1.cpp|
+tmplaccess|w|tmplaccess2.cpp|
+nskeyenum|r|nskeyenum.cpp|
+nskeyenum|r|nskeyenum2.cpp|
+callmember|r|callmember.cpp|
+callmember|r|callmember2.cpp|
+callmember|w|callmember3.cpp|
+explicitcond|r|explicitcond.cpp|
+explicitcond|w|explicitcond2.cpp|
+lamreads|r|lamreads1.cpp|
+lamreads|w|lamreads2.cpp|
+tmplaccess|r|tmplaccess3.cpp|
+tmplaccess|w|tmplaccess4.cpp|
