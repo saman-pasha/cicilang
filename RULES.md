@@ -30077,7 +30077,7 @@ in the first topic (The ccllib gate).
   at its own line. Fixture `J/staticinit2.cpp`. (1.6.214)
 - A VALUE THAT A RETURN, AN ARGUMENT BY VALUE OR A `throw` COPIES ASKS ITS COPY CONSTRUCTOR (1.6.214; [stmt.return]/5,
   [expr.call]/5, [except.throw]/3; `cpp_value_copied_check/3`, `cpp_arg_copied_check/2`): one that is deleted, implicitly
-  too, or private is clang++'s error, an argument's with the note at the parameter; each was built, the bytes copied. A
+  too, or private is clang++'s error, a deleted one of an argument with the note at the parameter; each was built. A
   local's name is moved first ([class.copy.elision]/3), the named return value too, and a `throw` of one moves it into the
   exception: it was copied, and refused where the copy is deleted, a valid program. A copy-initialization that a deleted
   constructor would convert, `S h = 3;`, says `conversion function from 'int' to 'S' invokes a deleted function`, a deleted
