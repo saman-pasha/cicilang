@@ -4719,10 +4719,10 @@ ir_expr_(compound_lit(base(_, [typedef(N)]), _), _, _, _) :- ccl_lang(c), atom(N
 ir_expr_(compound_lit(T, I), _, _, _) :- \+ ccl_lang(cpp), ir_dep_any, ir_dep_type_use(T), ir_dep_lit(T, I), fail.   % a compound literal's type and its members (1.6.125)
 ir_expr_(compound_lit(T, Init0), V, T1, LL) :- !,
     ir_fresh(Addr), ir_alloca_typed(Addr, T), ir_fam_check(inner, T, Init0), ir_io_check('$complit', T, Init0, Init), ir_init(Addr, T, Init), ir_load_or_decay(Addr, T, V), ccl_resolve_type(T, RT), ( RT = arr(_, E) -> T1 = ptr([], E), LL = ptr ; T1 = T, ir_type(T, LL) ).
-ir_expr_(stmt_expr(block(Is)), V, T, LL) :- !, nb_getval('$ir_implicit_fns', Im),
+ir_expr_(stmt_expr(block(Is)), V, T, LL) :- !, ( nb_current('$ir_implicit_fns', Im) -> true ; Im = [] ),
     ir_env_push, ( append(Init, [expr(LE, E)], Is) -> ir_stmts(Init), ( integer(LE), LE > 0 -> ir_line(LE) ; true ), ir_expr(E, V0, T, LL) ; ir_stmts(Is), V0 = none, T = base([], [void]), LL = void ), ir_wx(wx_block(Is)),   % the last expression at its own line (1.6.114): its comma's and comparison's words took the line of the statement before it
     ( nb_getval('$ir_defers', [F|_]), ccl_fr_list(F, []) -> V = V0 ; ir_kept(V0, T, H) ),   % a record's value kept from what the scope's end runs (1.6.196)
-    ir_run_defers(1), ir_env_pop, ( var(H) -> true ; ir_kept_value(H, LL, V) ), ( Is = [I|_], compound(I), arg(1, I, LI), integer(LI), LI > 0 -> nb_setval('$ir_implicit_fns', Im) ; true ).   % ... the program's own braces, its undeclared calls' names (1.6.214)
+    ir_run_defers(1), ir_env_pop, ( var(H) -> true ; ir_kept_value(H, LL, V) ), nb_setval('$ir_implicit_fns', Im).   % ... its undeclared calls' names are its braces' (1.6.214)
 ir_expr_(generic(C, _), _, _, _) :- !, catch(( ccl_type_of(C, T0), ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ir_type_aka(T2, S) ), _, fail), ir_fail(generic_none(S)).   % _GENERIC WHOSE TYPE NO ASSOCIATION TAKES (1.6.112; C17 6.5.1.1/2), in clang's words: it was `not lowered yet: expr(generic(...))'
 ir_expr_(generic_dup(T2, T1), _, _, _) :- !, ir_type_aka(T2, S2), ir_type_aka(T1, S1), ir_fail(generic_dup(S2, S1)).   % ... AND TWO ASSOCIATIONS OF COMPATIBLE TYPES (ccl_generic_dup/3)
 ir_expr_(E, _, _, _) :- ir_fail(expr(E)).
@@ -10092,7 +10092,7 @@ ir_stmt_(S) :- \+ ccl_lang(cpp), ir_uneval_stmt(S), fail.   % clang's -Wunevalua
 ir_stmt_(S) :- ccl_lang(cpp), nb_current('$dr_wextra', yes), ir_wx(wx_lam_mark(S)), ir_wx(wx_inst_caps(S)), fail.   % (1.6.214)
 ir_stmt_(S) :- ( nb_current('$wx_mis', [_|_]) -> true ; ccl_lang(cpp), nb_current('$dr_wextra', yes) ), ir_wx(wx_at_stmt(S)), fail.   % (1.6.214)
 ir_stmt_(S) :- nb_current('$dr_wextra', yes), ir_wx(wx_cv_at(S)), fail.   % the implicit conversions of its full expressions (1.6.214)
-ir_stmt_(block(Is)) :- !, nb_getval('$ir_implicit_fns', Im), ir_dbg_block_enter(Is), ir_env_push, ir_xblock_begin(K), ir_eb_open(Eb), ir_stmts(Is), ir_wx(wx_block(Is)), ir_eb_close(Eb), ir_xblock_end(K, Is), ir_run_defers(1), ir_env_pop, ir_dbg_block_leave,
+ir_stmt_(block(Is)) :- !, ( nb_current('$ir_implicit_fns', Im) -> true ; Im = [] ), ir_dbg_block_enter(Is), ir_env_push, ir_xblock_begin(K), ir_eb_open(Eb), ir_stmts(Is), ir_wx(wx_block(Is)), ir_eb_close(Eb), ir_xblock_end(K, Is), ir_run_defers(1), ir_env_pop, ir_dbg_block_leave,
     nb_setval('$ir_implicit_fns', Im).   % a name that an undeclared call declared is its block's (1.6.214; clang's ImplicitlyDefineFunction): `if (a) { foo(1); } else { foo(2); }' has the error twice
 ir_stmt_('$splice'(Is)) :- !, ir_stmts(Is).
 ir_stmt_(declaration(_, _, Base, _)) :- \+ ccl_lang(cpp), ir_member_nothing(Base), fail.   % C's members that declare nothing (1.6.123)
