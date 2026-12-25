@@ -4423,7 +4423,7 @@ dr_top_qual(TT) :- ( append(_, [tok(p, '*', _)|After], TT), \+ memberchk(tok(p, 
 %% preprocessor's word is said before the first word of a later place; a header's after `In file included from', which it
 %% lacked. All were said before every word of the lowering. A build that lowers not -- -ast, a missing #include, an own
 %% header's stop -- and a read that stops say them first, as before
-dr_pp_now(AST, Options) :- ( memberchk(ast, Options) -> true ; AST = unit(Is), member(I, Is), ( dr_missing_in(I, _, missing(_)) ; \+ ccl_lang(cpp), dr_own_stop_in(I, _, _, _) ) ), !.
+dr_pp_now(AST, Options) :- ( memberchk(ast, Options) -> true ; nb_current('$pp_cut', c(_, _, _, _)) -> true ; AST = unit(Is), member(I, Is), ( dr_missing_in(I, _, missing(_)) ; \+ ccl_lang(cpp), dr_own_stop_in(I, _, _, _) ) ), !.
 dr_pp_pending(F, PWs) :- ( nb_current('$pp_warnings', Ws0), Ws0 \== [] -> nb_setval('$pp_warnings', []), reverse(Ws0, Ws1),
     findall(w(PW, P, L), ( member(W, Ws1), \+ W = warning(_, _, _, _, lex(_)), ( W = warning(Q, L, M) -> PW = ppw(M, ' [-W#warnings]') ; W = warning(Q, L, M, Fl) -> PW = ppw(M, Fl) ; W = warning(Q, L, M, Fl, own(Ns)) -> ( Ns == [] -> PW = lexw(M, Fl) ; PW = mnoted(lexw(M, Fl), Ns) ) ; W = warning(Q, L, M, Fl, pown(Ns)) -> PW = mnoted(ppw(M, Fl), Ns) ; W = warning(Q, L, M, Fl, Nt), PW = ppw(M, Fl, Nt) ), ( Q == F -> P = none ; P = Q ) ), PWs) ; PWs = [] ).   % ... one with its note (1.6.123, pp_warn_note/5)
 %% ... THE WORDS OF THE FILE'S TEXT (1.6.124, the preprocessor's pp_warn_lex/4) are no directive's: clang's lexer and its literal
@@ -4759,7 +4759,7 @@ dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, 
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- ( G = w(GX, _, LG), ( GX = lexw(_, _) ; GX = mnoted(lexw(_, _), _) ; GX = tokw(_, _) ; GX = mnoted(tokw(_, _), _) ) ), W = w(_, P, LW), P == none, integer(LW), ( LW =:= LG -> true ; dr_late_in_body(W, LG) ), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a word of the text (1.6.124, dr_pp_lex/2)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(_, _, LG), W = w(_, P, LW), P == none, integer(LW), catch(ir_warn_at_once(G), _, fail), dr_late_in_body(W, LG), \+ dr_class_at(LG), !, dr_merge_by_line(Gs, [W|Ws], Out).   % the desugaring's word that clang says at once, before those of its body's end (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(error(X, _), _), P, L), P == none, G = w(GX, _, LG), LG == L, dr_err_first(X, L, GX), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error of the desugaring's before a word that it says later of its line (1.6.196)
-dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(say(_, Fg, _), _, LG), Fg == ' [-Wvexing-parse]', W = w(_, P, LW), P == none, LW == LG, \+ catch(dr_vex_after(G, W), _, fail), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a declaration's own word before the errors of its name's uses on its line (1.6.219)
+dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(say(_, Fg, NsG), _, LG), Fg == ' [-Wvexing-parse]', member(of(_), NsG), W = w(_, P, LW), P == none, LW == LG, \+ catch(dr_vex_after(G, W), _, fail), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a declaration's own word before the errors of its name's uses on its line (1.6.219)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- G = w(GX, _, LG), W = w(WX, P, LW), P == none, LW == LG, catch(dr_conv_before(WX, GX, LG), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an object's before a class on its line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = lit_conv(_, _, _, _) ; GW = int_fp_conv(_, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = self_cmp(_) ; GW = ord(_, _) ; GW = noplace(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
@@ -4777,8 +4777,8 @@ dr_cls_spans([tok(K, V, L)|Ts], In, Ss) :-
     ;   In == no, ( V == namespace ; V == extern ) -> dr_cls_spans(Ts, ns, Ss)
     ;   dr_cls_spans(Ts, In, Ss) ).
 %% ... unless the name that the error quotes stands once on the line, before the declaration's parenthesis
-dr_vex_after(w(say(_, _, Ns), _, L), w(err(E, _), _, _)) :- member(of(K0), Ns), integer(K0), dr_dry(E, Ps), dr_parts_text(Ps, M), atomic_list_concat([_, N|_], '\'', M), nb_current('$ccl_src_file', F), dr_file_tokens(F, Ts), length(Ts, T),
-    findall(I, nth1(I, Ts, tok(_, N, L)), [I1]), I1 < T - K0.
+dr_vex_after(w(say(_, _, Ns), _, L), w(err(E, _), _, _)) :- member(of(K0), Ns), dr_dry(E, Ps), dr_parts_text(Ps, M), member(Pre, ['no member named \'', 'unknown type name \'', 'use of undeclared identifier \'']), atom_concat(Pre, M1, M), atomic_list_concat([N|_], '\'', M1),
+    nb_current('$ccl_src_file', F), dr_file_tokens(F, Ts), ( integer(K0) -> length(Ts, T), J is T - K0 ; findall(I, nth1(I, Ts, tok(id, K0, L)), [J|_]) ), findall(I, nth1(I, Ts, tok(id, N, L)), [I1]), I1 < J, !.
 dr_err_first(X, L, GX) :- nb_current('$cpp_rc_said', Ss), member(s(X0, L0, Ws), Ss), X0 =@= X, ( L0 == L ; dr_line_file(L0, L1), L1 == L ), !, \+ ( member(W, Ws), W == GX ).
 %% A CLASS'S WORDS IN THE ORDER THAT CLANG READS THE CLASS (1.6.196; [class.mem.general]/7, the complete-class contexts; Parser::ParseLexedMethodDeclarations,
 %% ParseLexedMemberInitializers and ParseLexedMethodDefs): the declarations as they stand, and at the outermost class's end the default

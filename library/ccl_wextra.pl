@@ -38,6 +38,18 @@ wx_attr_at(L, L1) :- nb_current('$ccl_unused_at', U), U \== [], member(_-A, U), 
 %% ---- a name's own line: the first token of it from its declaration's line on
 wx_line(L, N, L1) :- wx_toks(Ts), member(tok(id, N, L0), Ts), integer(L0), L0 >= L, !, L1 = L0.
 wx_line(L, _, L).
+%% THE LINE OF A BINARY OPERATOR IN A STATEMENT OF SEVERAL LINES (1.6.219; clang's getExprLoc of a BinaryOperator): `if (a < b &&' and `c < u)' a line later is said at
+%% the second line. Among the file's names and the operator's tokens it is the one between the left operand's last name and the right one's first, an operand of no name
+%% asking the other's alone; one that a macro writes stays at the statement's line
+wx_op_line(Op, A, B, L) :- ir_word_line(L0), ( wx_op_from(L0, Op, A, B, L1) -> L = L1 ; L = L0 ).
+wx_op_from(L0, Op, A, B, L) :- integer(L0), L0 > 0, ( wx_name_end(A, last, NA) -> true ; NA = '' ), ( wx_name_end(B, first, NB) -> true ; NB = '' ), \+ ( NA == '', NB == '' ), wx_op_toks(Op, Ts), wx_op_find(Ts, L0, NA, NB, '', L), L =< L0 + 40.
+wx_op_find([tok(id, N, _)|Ts], L0, NA, NB, _, L) :- !, wx_op_find(Ts, L0, NA, NB, N, L).
+wx_op_find([tok(p, _, LO)|Ts], L0, NA, NB, P, L) :- ( LO >= L0, ( NA == '' -> true ; NA == P ), ( NB == '' -> true ; Ts = [tok(id, NB, _)|_] ) -> L = LO ; wx_op_find(Ts, L0, NA, NB, '', L) ).
+%% ... the file's names and one operator's tokens, kept for the next word of the operator
+wx_op_toks(Op, Ts) :- wx_src(Q), ( nb_current('$wx_optoks', t(Q, Op, Ts0)) -> Ts = Ts0 ; catch(dr_file_tokens(Q, Ts0), _, fail), findall(T, ( member(T, Ts0), ( T = tok(id, _, _) ; T = tok(p, Op, L), integer(L) ) ), Ts), nb_setval('$wx_optoks', t(Q, Op, Ts)) ).
+%% ... the first or the last name of an expression, in the text's order
+wx_name_end(id(N), _, N) :- !, atom(N).
+wx_name_end(E, W, N) :- compound(E), E =.. [_|As0], ( W == last -> reverse(As0, As) ; As = As0 ), member(A, As), wx_name_end(A, W, N), !.
 wx_src(Q) :- nb_current('$ccl_src_file', F), ( nb_current('$wx_in', P0), P0 \== none -> Q = P0 ; nb_current('$ir_fn', D), D \== file, catch('$ir_hfile'(D, P), _, fail), atom(P) -> Q = P ; Q = F ).   % the function's file, or the item's at the unit's end
 wx_toks(Ts) :- wx_src(Q),
     ( nb_current('$wx_toks', t(Q, Ts0)) -> Ts = Ts0 ; catch(dr_file_tokens(Q, Ts0), _, Ts0 = []), findall(tok(id, N, L), member(tok(id, N, L), Ts0), Ts), nb_setval('$wx_toks', t(Q, Ts)) ).
@@ -167,7 +179,7 @@ wx_typedef_word(B, L, N) :- ck_sub_term(block(Is), B), append(_, [typedef(DL, Vs
 wx_sign_cmp(Op, A, TA, B, TB) :- wx_on('sign-compare'), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), wx_int(A, TA, SA, WA), wx_int(B, TB, SB, WB), SA \== SB,
     \+ ( wx_const_val(A, _), wx_const_val(B, _) ), ( SA == s -> S = A, WS = WA, WU = WB, U = B ; S = B, WS = WB, WU = WA, U = A ), W is max(WS, 32), WU >= W,   % the usual conversions end at the unsigned type
     wx_range(S, r(_, neg)), ( memberchk(Op, ['==', '!=']) -> wx_range(U, r(UW, _)), UW >= WU ; \+ wx_decided(Op, A, S, U, WU), \+ wx_decided(Op, A, U, S, WU) ),
-    wx_type_text(A, TA, TxA), wx_type_text(B, TB, TxB), atomic_list_concat(['comparison of integers of different signs: \'', TxA, '\' and \'', TxB, '\''], M), W9 = held(M, ' [-Wsign-compare]'), ir_warn(W9), wx_last_first(W9).
+    wx_type_text(A, TA, TxA), wx_type_text(B, TB, TxB), atomic_list_concat(['comparison of integers of different signs: \'', TxA, '\' and \'', TxB, '\''], M), W9 = held(M, ' [-Wsign-compare]'), wx_op_line(Op, A, B, L9), ir_warn_at(L9, W9), wx_last_first(W9).
 %% ... the words of one full expression, the last operand's first, as clang's worklist comes to them; over a conditional, whose arms it walks in order, as they stand
 wx_last_first(W) :- ( nb_current('$ir_warnings', [N|Ws]), N = w(W0, _, _), W0 == W -> ( nb_current('$wx_fx', on(P)), P \== none, append(A, [Q|R], Ws), Q == P -> append(A, [Q, N|R], Ws1), nb_setval('$ir_warnings', Ws1) ; true ), ( nb_current('$wx_fx', on(_)) -> nb_setval('$wx_fx', on(N)) ; true ) ; true ).
 wx_fx(S) :- ( compound(S), functor(S, F, _), memberchk(F, [expr, return, if, while, switch, declaration, for, do]), ( F == if -> arg(2, S, E) ; F == while -> arg(2, S, E) ; F == for -> S = for(_, A, B, C, _), E = f(A, B, C) ; E = S ), \+ ( ck_sub_term(X, E), compound(X), functor(X, cond, 3) ) -> nb_setval('$wx_fx', on(none)) ; nb_setval('$wx_fx', off) ).
@@ -1289,7 +1301,7 @@ wx_cop('%', r(WA, KA), r(WB, KB), r(W, KA)) :- !, ( KA == nn -> VA = WA ; VA is 
 wx_cop(_, A, B, R) :- wx_cjoin(A, B, R).
 %% ---- the words: the types in clang's, at the line of the value's name in its statement
 wx_cv_say(G, _, _) :- \+ wx_on(G), !.
-wx_cv_say(G, Ps0, E) :- wx_cv_parts(Ps0, Ps), atomic_list_concat(Ps, W), atomic_list_concat([' [-W', G, ']'], Fl), nb_getval('$wx_cvl', L0), ( wx_cv_name(E, N) -> wx_line(L0, N, L) ; L = L0 ), ir_warn_at(L, say(W, Fl, [])).
+wx_cv_say(G, Ps0, E) :- wx_cv_parts(Ps0, Ps), atomic_list_concat(Ps, W), atomic_list_concat([' [-W', G, ']'], Fl), nb_getval('$wx_cvl', L0), ( E = bin(Op, A, B), wx_op_from(L0, Op, A, B, L) -> true ; wx_cv_name(E, N) -> wx_line(L0, N, L) ; L = L0 ), ir_warn_at(L, say(W, Fl, [])).
 wx_cv_parts([], []).
 wx_cv_parts([P|Ps], Qs) :- ( P = from(E, T) -> ( wx_cv_made(E, T, A) -> true ; ccl_lang(cpp), wx_written_of(E, M) -> ir_fmt_tx('$mty'(M, T), A) ; E = bin(_, _, _), \+ catch(ir_sugar(E, _), _, fail) -> ir_type_aka(T, A) ; ir_src_aka(E, T, A) ), Qs = ['\'', A, '\''|Qs1] ; P = ty(T) -> ir_type_aka(T, A), Qs = ['\'', A, '\''|Qs1] ; P = to(T) -> ( nb_current('$wx_cvto', Lv), Lv \== none -> ( Lv == lib -> ir_fmt_tx('$size_t', A) ; Lv == keep -> ir_type_aka(T, A) ; wx_cv_unqual(T, U), ir_type_aka(U, A) ) ; ( ir_unqual(T, U) -> true ; U = T ), ir_type_aka(U, A) ), Qs = ['\'', A, '\''|Qs1] ; P = to(Lv, T) -> ir_src_aka(Lv, T, A), Qs = ['\'', A, '\''|Qs1] ; Qs = [P|Qs1] ), wx_cv_parts(Ps, Qs1).
 %% ... sizeof's and a pointer difference's type by clang's own names, through the arithmetic
