@@ -1488,6 +1488,7 @@ cpp_hid(enum(N, none), M, enum(K, none)) :- atom(N), cpp_hid_tag(N, M, K), !.
 cpp_hid(enum_class(N, none), M, enum_class(K, none)) :- atom(N), cpp_hid_tag(N, M, K), !.
 cpp_hid(S, M, S1) :- functor(S, F, 2), memberchk(F, [struct, union, class]), arg(2, S, none), arg(1, S, N), atom(N), cpp_hid_tag(N, M, K), !, S1 =.. [F, K, none].   % a class's (1.6.214)
 cpp_hid(base(Acc, N), M, base(Acc, K)) :- cpp_base_access(Acc), atom(N), cpp_hid_tag(N, M, K), !.   % ... in a base clause
+cpp_hid(scoped([S|P0], X0), M, scoped(P, X)) :- atom(S), memberchk('$nsp'(S)-P1, M), !, append(P1, P0, P2), cpp_hid_segs(P2, M, P), cpp_hid_seg(X0, M, X).   % a namespace that a using-directive brings (cpp_dir_spaces/3)
 cpp_hid(scoped([E], A), M, X) :- atom(E), cpp_hid_tag(E, M, K), !, ( atom(A), memberchk(A-A1, M) -> X = id(A1) ; X = scoped([K], A) ).
 cpp_hid(scoped(P0, X0), M, scoped(P, X)) :- is_list(P0), !, ( P0 = [E|P1], atom(E), cpp_hid_tag(E, M, K) -> P2 = [K|P1] ; P0 = [tmpl(E, As)|P1], atom(E), memberchk(utag(E)-K, M) -> P2 = [tmpl(K, As)|P1] ; P2 = P0 ), cpp_hid_segs(P2, M, P), cpp_hid_seg(X0, M, X).   % a longer path's first class, and the arguments in a path (1.6.214)
 cpp_hid(scoped(P, X), _, scoped(P, X)) :- !.

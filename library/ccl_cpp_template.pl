@@ -1796,7 +1796,6 @@ cpp_tdefs(_).
 %% those of an out-of-class definition's path too
 cpp_tdef_who(Is, Cs, W) :- member(I, Is), cpp_tdef_who_(I, Cs, W).
 cpp_tdef_who_(namespace(_, _, Js), Cs, W) :- is_list(Js), cpp_tdef_who(Js, Cs, W).
-cpp_tdef_who_(extern_c(_, Js), Cs, W) :- is_list(Js), cpp_tdef_who(Js, Cs, W).
 cpp_tdef_who_(template(_, _, I), Cs, W) :- cpp_tdef_who_(I, Cs, W).
 cpp_tdef_who_(function(L, _, _, N, _, _, block(_)), Cs, L-w(F, Cs1)) :- cpp_tdef_who_path(N, Cs, F, Cs1).
 cpp_tdef_who_(declaration(L, _, _, [var(N, _, _)]), Cs, L-w(F, Cs1)) :- cpp_tdef_who_path(N, Cs, F, Cs1).

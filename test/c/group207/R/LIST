@@ -62,9 +62,11 @@ nskeyenum|r|nskeyenum2.cpp|
 callmember|r|callmember.cpp|
 callmember|r|callmember2.cpp|
 callmember|w|callmember3.cpp|
-explicitcond|r|explicitcond.cpp|
-explicitcond|w|explicitcond2.cpp|
+explicitcond|r|explicitcond.cpp|-std=c++20
+explicitcond|w|explicitcond2.cpp|-std=c++20
 lamreads|r|lamreads1.cpp|
 lamreads|w|lamreads2.cpp|
 tmplaccess|r|tmplaccess3.cpp|
 tmplaccess|w|tmplaccess4.cpp|
+tmplaccess|r|tmplaccess5.cpp|
+nsbrought|r|nsbrought.cpp|

@@ -266,9 +266,9 @@ cpp_may_access(Ctx, Owner, A, N, Obj) :-
     ;   cpp_tdef_may_access(Owner) ).
 %% ... A TEMPLATE'S OWN TEXT, walked as `tdef.K' (cpp_tdefs/1), IS THE TEMPLATE'S FUNCTION AND ITS CLASSES' ([class.friend], [class.access.nest]): the friends
 %% `template <class T> friend int peekg(T &, const G &);' and `template <class T> friend class W;' and a member of a class template in the class that has the
-%% private member were refused their `x.g', `'g' is a private member of 'G''. An instance of the text's own template depends on the arguments
+%% private member were refused their `x.g', `'g' is a private member of 'G''.
 cpp_tdef_may_access(Owner) :- nb_current('$cpp_cur_fn', K), atom(K), sub_atom(K, 0, _, _, 'tdef.'), nb_current('$cpp_tdef_who', Ws), is_list(Ws), member(w(Fn, Cs), Ws),
-    ( memberchk(Owner, Cs) ; '$cpp_inst'(Owner, inst(T, _)), memberchk(T, Cs) ; '$cpp_afriend'(Owner, F), ( F = fn(F1) -> ( F1 == Fn ; cpp_fn_is(F1, Fn) ) ; cpp_friend_match(F, Cs) ) ), !.
+    ( memberchk(Owner, Cs) ; '$cpp_afriend'(Owner, F), ( F = fn(F1) -> ( F1 == Fn ; cpp_fn_is(F1, Fn) ) ; cpp_friend_match(F, Cs) ) ), !.
 cpp_protected_object(none, _, _, _) :- !.
 cpp_protected_object(obj(C), S, Owner, N) :- ( C == S ; cpp_derives(C, S) ; atom(N), cpp_static_member(Owner, N, _) ), !.
 cpp_friend_match(any, _) :- !.
