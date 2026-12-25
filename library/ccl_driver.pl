@@ -2431,7 +2431,8 @@ dr_syn_depth(_, D, D).
 dr_syn_enum_fault(Ts, N, L) :- append(Pre, [tok(kw, enum, _)|R0], Ts), \+ ( member(tok(p, P, _), Pre), memberchk(P, [';', '{', '}']) ), !,
     dr_syn_enum_body(R0, B), dr_syn_enumerators(B, 0, [], L), integer(L), ( integer(N) -> L =< N ; true ).
 dr_syn_enum_body([tok(p, '{', _)|B], B) :- !.
-dr_syn_enum_body([tok(id, _, _), tok(p, '{', _)|B], B).
+dr_syn_enum_body([tok(id, _, _), tok(p, '{', _)|B], B) :- !.
+dr_syn_enum_body(R0, B) :- ( R0 = [tok(id, _, _), tok(p, ':', _)|R] -> true ; R0 = [tok(p, ':', _)|R] ), append(Pre, [tok(p, '{', _)|B], R), \+ ( member(tok(p, P, _), Pre), memberchk(P, [';', '}']) ), !.   % C23's fixed type (1.6.214)
 dr_syn_enumerators([tok(id, E, _), tok(p, '=', _)|R], Nx0, So, L) :- !, dr_syn_enum_value(R, 0, [], V, Rest), V \== [],
     catch(phrase(ccl_cond_expr(X), V), _, fail), !,
     (   catch(once(ccl_const_eval_in(X, So, Val)), _, fail) -> ccl_w_add(Val, 1, Nx), Rest = [tok(p, ',', _)|R2], dr_syn_enumerators(R2, Nx, [E-Val|So], L)
@@ -3233,6 +3234,8 @@ dr_value_text(ret_value(F), ['void function ''', F, ''' should not return a valu
 dr_value_text(paren_init_list(A), ['cannot initialize non-class type ''', A, ''' with a parenthesized initializer list']).   % 1.6.196 (cpp_braced_args/3)
 dr_value_text(narrow_type(A, B), ['type ''', A, ''' cannot be narrowed to ''', B, ''' in initializer list [-Wc++11-narrowing]']).   % a narrowing conversion in a braced list (1.6.75, cpp_narrow_words/3)
 dr_value_text(narrow_nonconst(A, B), ['non-constant-expression cannot be narrowed from type ''', A, ''' to ''', B, ''' in initializer list [-Wc++11-narrowing]']).
+dr_value_text(enum_narrowed(V, B), ['enumerator value evaluates to ', V, ', which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).   % (1.6.214, cpp_enum_fits/3)
+dr_value_text(enum_past(V, B), ['enumerator value ', V, ' is not representable in the underlying type ''', B, '''']).
 dr_value_text(narrow_const(V, B), ['constant expression evaluates to ', V, ' which cannot be narrowed to type ''', B, ''' [-Wc++11-narrowing]']).
 dr_value_text(not_callable(B), ['called object type ''', B, ''' is not a function or function pointer']).   % a call of an object that is no function (1.6.74, ir_uncallable/2)
 dr_value_text(void_value(initializing, B), ['initializing ''', B, ''' with an expression of incompatible type ''void''']).

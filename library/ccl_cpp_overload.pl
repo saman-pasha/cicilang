@@ -1231,7 +1231,7 @@ cpp_cand_bad([P|Ps], [A|As], I, Mode, C, K, T, F) :- cpp_param_type_of(P, PT0), 
     ;   I1 is I + 1, cpp_cand_bad(Ps, As, I1, Mode, C, K, T, F) ).
 cpp_cand_words(known(A, B, Fix), O, T) :- !, atomic_list_concat(['no known conversion from ''', A, ''' to ''', B, ''' for ', O, ' argument', Fix], T).
 cpp_cand_words(incomplete(A, B, Fix), O, T) :- !, atomic_list_concat(['cannot convert argument of incomplete type ''', A, ''' to ''', B, ''' for ', O, ' argument', Fix], T).
-cpp_cand_words(set(F, B), O, T) :- !, atomic_list_concat(['no overload of ''', F, ''' matching ''', B, ''' for ', O, ' argument'], T).
+cpp_cand_words(set(F0, B), O, T) :- !, ( cpp_uj_keys(F0, _) -> cpp_bare_name(F0, F) ; F = F0 ), atomic_list_concat(['no overload of ''', F, ''' matching ''', B, ''' for ', O, ' argument'], T).
 cpp_cand_words(lvalue, O, T) :- atomic_list_concat(['expects an lvalue for ', O, ' argument'], T).
 cpp_cand_words(list(B), _, T) :- atomic_list_concat(['cannot convert initializer list argument to ''', B, ''''], T).
 cpp_cand_words(rvalue, O, T) :- atomic_list_concat(['expects an rvalue for ', O, ' argument'], T).

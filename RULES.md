@@ -2241,6 +2241,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   NOT FOLD (1.6.188; `dr_syn_value_comma/2`, `'$dr_commas_said'`): `A = (1, 2) + f()` and `A = f() + (1, 2)` say clang's `left
   operand of comma operator has no effect` before the value's error, once a line, as the read notes a comma where it folds
   the value alone. `test/c/laterwords/en1.c` to `en4.c`. (1.6.188)
+- AN ENUMERATOR'S VALUE IS ONE OF THE FIXED UNDERLYING TYPE (1.6.214; [dcl.enum]/5, [expr.const]/10, C23 6.7.3.3/6;
+  `ccl_enum_fit/4`): `enum class U : unsigned char { m = 1000 };`, `enum F : unsigned { c = -1 };` and `enum G : short {
+  d = 32767, e };` built with no word, in every version. A written value is `enumerator value evaluates to 1000, which
+  cannot be narrowed to type 'unsigned char'` in C++ and `enumerator value is not representable in the underlying type
+  'unsigned char'` in C, where a negative one is asked by its bits; one more than the type's last `enumerator value
+  32768 is not representable in the underlying type 'short'`, once, the next one counted from the wrapped value. A value
+  of the type's width whose sign goes has the conversion's word before it (`ccl_enum_sign_word/8`), a floating one
+  `conversion from 'double' to 'int' is not allowed in a converted constant expression` (`ccl_enum_misfit/2`), and an
+  underlying type that is no integral one, an enumeration among them, `non-integral type 'A' is an invalid underlying
+  type` (`ccl_enum_base_check/2`). A constexpr call's value and a class template's instance's are held where the
+  desugaring folds them (`cpp_enum_fits/4`), the instance's at the enumerator's line with the note of the instance where
+  a block asked it. Left: the conversion's word of an instance's value, clang's note at an instance that a file's object
+  asks, a scoped enumeration of an instance whose enumerator alone is named, and `-Wenum-too-large`. Fixtures
+  `enumfit1.cpp` to `enumfit6.cpp`. (1.6.214)
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,
   `dr_unread_in/3`): the include layer goes on over a file that it does not find (`missing`), over a header that no read
   takes (`unreadable`) and over one whose read stopped (`partial`), with no message (the topic of includes), and the
@@ -11939,6 +11953,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   class were `no_member(f, ...)`; the typedef's record is a class of the typedef's name (`cpp_sco_items/2`,
   `cpp_sco_local/2`), and an anonymous union's such class is the enclosing class's (`cpp_sco_members/2`). clang++'s
   `-Wnon-c-typedef-for-linkage` is not said. Fixture: `test/c/group196/E/tdunnamed1.cpp`.
+- A NESTED CLASS'S BODIES ARE WALKED ONCE ITS HOLDER'S FRIENDS ARE KNOWN (1.6.214; [class.mem.general]/6,
+  [basic.lookup.argdep]; `cpp_enclosers_ready/1` over `'$cpp_friends_pending'/1`, `cpp_nested_walk_later/0`): `struct P
+  { int x; friend int norm(P p) { return p.x; } struct Less { bool operator()(P a, P b) const { return norm(a) <
+  norm(b); } }; };` was `use of undeclared identifier 'norm'` at each use, the class around lost with it, in every
+  version; a class of a nested one, a nested union and a class template's instance too. Fixture `nestfriend1.cpp`.
+  (1.6.214)
 
 ### Friends
 
@@ -16220,6 +16240,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - A LAMBDA MADE IN A MEMBER FUNCTION OF A NESTED CLASS is enclosed by that class (0.132; `cpp_lambda_scope/2`): it went
   to the holder, and join_view's iterator's `[this]() -> auto && { if constexpr (__ref_is_glvalue) ... }` neither folded
   its class's static nor kept one branch. `lambdaglv.cpp`.
+- A LAMBDA'S BODY THAT DEFINES AN ENUMERATION WITH ITS OBJECT (1.6.214; [dcl.enum]/11, [basic.scope.block]): `[] { enum
+  { a = 40 } e = a; return a + e; }` was `use of undeclared identifier 'a'`, its result deduced with no enumeration
+  (`cpp_first_return_in_/3`'s clause of one), and after `[] { enum M { a = 40 } e = a; ... }` another lambda's `{ enum K
+  { a = 7 }; return a; }` was 40, with no word, in every version: each such enumeration is noted, so that the next of
+  its enumerators' names has names of its own (`cpp_enum_note_own/1`). An enumerator of the body is no name of the
+  enclosing function to capture (`cpp_fv_enums/2`). Fixtures `enumobj1.cpp` to `enumobj3.cpp`, `leaves11.cpp`. (1.6.214)
 
 ### Captures
 
@@ -18183,7 +18209,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `cpp_dtor_prvalue/3`'s clause of a statement expression): `(b.*pc)().k`, `(b.*pc)().g()` and, its object held once,
   `mk()->cp().k` made a value that no path destroyed, whatever it held leaked with no word; as an argument it is
   destroyed at the statement's end (`cpp_byval_arg_/3`), a conditional's arm, a new object and a reference's temporary
-  are it and no copy (`cpp_elidable_arm/1`, `cpp_born_value/2`, `cpp_ext_arm/7`), and an operator is called on its
+  are it and no copy (`cpp_born_value/2`, `cpp_ext_arm/7`), and an operator is called on its
   temporary (`cpp_held_root/4`). Fixtures `heldtemp1.cpp`, `heldtemp2.cpp`. (1.6.214)
 - THE LAST EXPRESSION OF GNU'S STATEMENT EXPRESSION IS A FULL-EXPRESSION, AND ITS VALUE THE STATEMENT'S (1.6.214; GCC
   6.1; `cpp_value_once/4`): `int i = ({ X(3).g(); });` over an X with a destructor was `cannot initialize a variable of

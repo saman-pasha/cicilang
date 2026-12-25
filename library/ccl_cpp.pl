@@ -621,7 +621,7 @@ cpp_object_resolved(T0, R) :- catch(once(ccl_resolve_type(T0, R0)), _, fail), ( 
 %% instance kept, so no later use asked it again (`std::optional<int &> o;', libassert2.cpp); another error fails, no type of the name
 cpp_assert_through(error(E, W)) :- ( E = static_assert_failed(_) ; E == static_assert_unfolded ; E = static_assert_unfolded(_) ), !, throw(error(E, W)).
 cpp_assert_through(error(not_lowered(F), W)) :- nonvar(F), cpp_spec_fault_word(F), !, throw(error(not_lowered(F), W)).   % ... and a member's specifier fault of the program's template's instance (1.6.98)
-cpp_spec_fault_word(F) :- functor(F, N, _), memberchk(N, [final_base, base_flexible, base_union, base_twice, static_const, virtual_place, explicit_place, pure_nonvirtual, override_none, override_nonvirtual, final_nonvirtual, overrides_final, mutable_const, xtor_returns, override_hides, constexpr_virtual, constexpr_dtor]), !.
+cpp_spec_fault_word(F) :- functor(F, N, _), memberchk(N, [final_base, base_flexible, base_union, base_twice, static_const, virtual_place, explicit_place, pure_nonvirtual, override_none, override_nonvirtual, final_nonvirtual, overrides_final, mutable_const, xtor_returns, override_hides, constexpr_virtual, constexpr_dtor, enum_narrowed, enum_past]), !.
 cpp_spec_fault_word(with_notes(W, _)) :- ( W = override_result(_, _) -> true ; cpp_spec_fault_word(W) ).
 cpp_object_dtor_gone(class(C)) :- cpp_dtor_fault(C, _), cpp_del_dtor(C).
 cpp_object_dtor_gone(struct(SN, Ms)) :- cpp_struct_dtor_gone(Ms), cpp_gone_note(use, dtor, SN, SN).
@@ -2005,7 +2005,7 @@ cpp_item(declare(L, base(Q, [E0])), Out) :- compound(E0), ( E0 = enum(Tag, Es0) 
     Es0 = [enum_base(B0)|Rest], B0 = base(_, [typedef(scoped(_, _))]), catch(cpp_type(B0, B), error(not_lowered(_), _), fail), B \== B0, !,
     functor(E0, F, 2), Es1 = [enum_base(B)|Rest], E1 =.. [F, Tag, Es1], ( atom(Tag) -> ccl_note_tag(Tag, Es1) ; true ), cpp_item(declare(L, base(Q, [E1])), Out).
 cpp_item(declare(L, base(Q, [E0])), [declare(L, base(Q, [E]))]) :- compound(E0), ( E0 = enum(Tag, Es0) ; E0 = enum_class(Tag, Es0) ), is_list(Es0),
-    cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), ( F == enum_class -> W = scoped(Tag) ; W = bare ), cpp_fold_enumerators(L, W, Es0, 0, [], Es), E =.. [F, Tag, Es], cpp_enum_values_own(Tag, Es).
+    cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), ( F == enum_class -> W = scoped(Tag) ; W = bare ), cpp_fold_enumerators(L, W, Es0, 0, [], Es), findall(M, ( member(enumerator(M, X0), Es0), memberchk(enumerator(M, X1), Es), X1 \== X0 ), Fd), cpp_enum_fits(L, none, Es, Fd), E =.. [F, Tag, Es], cpp_enum_values_own(Tag, Es).
 cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_assert(none, L, E, M).   % checked (0.198, cpp_static_assert/4)
 cpp_item(I, [I]).
 %% THE MEMBERS OF A TYPEDEF'S STRUCT OF DATA ALONE NAME THEIR TYPES IN THEIR SCOPES (1.6.214; [basic.lookup.qual]): `typedef struct nd { int k; n::P val; } nd;' kept

@@ -858,6 +858,12 @@ cpp_fold_enumerators(L, W, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|E
     ( W = scoped(Tag), \+ ( ccl_en_find('$t'(M), Tag0), Tag0 == Tag ) -> true ; ccl_en_add([M-V]) ),   % a scoped enumeration's name is no other's (1.6.214): `enum class K { u = f() + 7 };' in a namespace gave the file's u its value
     ( nonvar(X1) -> ccl_enum_litkind(X1, V) ; true ), ( integer(V) -> ccl_enum_lit(V, VE) ; VE = int(V) ), ccl_w_add(V, 1, K1), cpp_fold_enumerators(L, W, Es0, K1, [M-VE|Seen], Es).
 cpp_fold_enumerators(L, W, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, W, Es0, K, Seen, Es).
+%% ... held to the enumeration's fixed type where the read could not (1.6.214, ccl_enum_fit/4): a constexpr function's value, `enum A : unsigned char { a = f() };', and an instance's, `enum E : unsigned char { v = N };'
+cpp_enum_fits(L, C, Es, Ns) :- nb_getval('$cpp_in_lib', no), Es = [enum_base(T)|_], catch(once(ccl_resolve_type(T, R)), _, fail), catch(ir_int_range(R, Lo, Hi), _, fail), catch(cpp_enum_walk(Es, 0, [], Ps), _, fail),
+    member(enumerator(M, X), Es), ( Ns == all -> true ; memberchk(M, Ns) ), memberchk(M-V0, Ps), ( compound(V0), catch(ccl_const_eval(V0, V), _, fail) -> true ; V = V0 ), integer(V), ( V > Hi -> true ; V < Lo ), !, ir_type_aka(T, S), cpp_enum_line(M, L, L1), ( X == none -> W0 = enum_past(V, S) ; W0 = enum_narrowed(V, S) ), ( C \== none, cpp_inst_noted(C, W0, W) -> true ; W = W0 ), cpp_refuse(L1, W).
+cpp_enum_fits(_, _, _, _).
+%% (the enumerator's own line, by the file's tokens)
+cpp_enum_line(M, L, L1) :- ( nb_current('$ccl_src_file', F), catch(dr_file_tokens(F, Ts), _, fail), append(_, [tok(kw, enum, _)|R], Ts), once(( append(H, [tok(p, P, _)|B], R), memberchk(P, ['{', ';', '(']) )), P == '{', once(append(Bd, [tok(p, '}', _)|_], B)), append(_, [tok(id, M, L1)|N], Bd), ( N == [] -> true ; N = [tok(p, X, _)|_], memberchk(X, ['=', ',']) ), L1 >= L -> true ; L1 = L ).
 %% ... each value the enumeration's own (1.6.214): `enum class H { u = four() }; enum class M { u = four() + 1 };' had the last one's u for both, with no word, the
 %% values of an enumeration that a walk had asked before standing as the table's
 cpp_enum_values_own(Tag, Es) :- ( atom(Tag), Tag \== anon, catch(cpp_enum_walk(Es, 0, [], Pairs), _, fail) -> retractall('$cpp_enumv'(Tag, _, _)), cpp_enum_remember(Pairs, Tag), assertz('$cpp_enumv'(Tag, '$walked', 0)) ; true ).
@@ -926,6 +932,7 @@ cpp_set_misfit(E, T, W) :- nonvar(T), \+ cpp_has_auto(T), catch(once(ccl_resolve
     ( cpp_fn_target(T, X) -> true ; R = ptr(_, X) -> true ; R = ref(_, X) -> true ; R = rref(_, X) -> true ; X = R ), ( E = addr(E1) -> true ; E1 = E ), ( E1 = id(F) ; E1 = scoped(P, F0), ( cpp_ns_key(P, F0, F) -> true ; F = F0 ) ), !,
     ( catch(once(ccl_resolve_type(X, X2)), _, fail) -> true ; X2 = X ), \+ cpp_set_c_fits(F, X2), ( catch(ir_desugar(X2, X1), _, fail) -> true ; X1 = X2 ), ir_type_text(X1, TS), cpp_set_notes(F, X1, Ns), cpp_noted(overload_address(F, TS), Ns, W).   % the wanted type is clang's canonical one, with no typedef's name
 %% whether a set, named bare, by its address or by a path, has a function of a target's type, asked of an argument before one is chosen (1.6.214)
+cpp_set_takes(E, T) :- cpp_set_name(E, F), cpp_uj_keys(F, Ks), !, once(( member(K, Ks), cpp_set_takes(id(K), T) )).   % two using-declarations' functions (1.6.214)
 cpp_set_takes(E, T) :- cpp_set_name(E, F), cpp_fn_target(T, FnT), ( cpp_fn_template(F), cpp_target_deduces(F, FnT) -> true ; FnT = fn(R, Ps, V), cpp_params_key(Ps, K), cpp_fn_of_target(F, K, V, Ps1, Vt, D), \+ ( cpp_fn_name_va(F, Ps1, Vt, D, N), ( '$cpp_fn'(F, _, Ps1, D, decl(R1, _)) -> true ; catch(ccl_declared(N, fn(R1, _, _)), _, fail) ), \+ cpp_has_auto(R1), \+ cpp_same_type(R, R1) ) -> true ; cpp_set_c_fits(F, FnT) ), !.
 cpp_set_arg_misfit(PT, A) :- compound(A), nb_getval('$cpp_in_lib', no), cpp_fn_set_src(A), ccl_unref(PT, PT1), \+ cpp_class_of_type(PT1, _), \+ cpp_set_takes(A, PT), !.
 cpp_set_name(addr(E), F) :- !, cpp_set_name(E, F).

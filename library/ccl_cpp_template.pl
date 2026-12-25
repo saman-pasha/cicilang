@@ -650,7 +650,7 @@ cpp_inst_fault_at(N, Args, E0, E) :- ( cpp_inst_fault_placed(E0) -> E = E0 ; cpp
     ( '$cpp_iname'(N, A, Inm), A == Args, \+ catch('$cpp_inst_fault_at'(Inm), _, fail) -> assertz('$cpp_inst_fault_at'(Inm)) ; true ).   % each instance on the way out is marked: its kept fault has its place
 cpp_inst_fault_at(_, _, E, E).
 cpp_inst_fault_placed(E) :- nb_current('$cpp_inst_fault_fixed', Fx), Fx == E, !.
-cpp_inst_fault_placed(error(not_lowered(neg_array(_)), where(_, line(L)))) :- integer(L), L > 0.   % a member array's own line (cpp_instance_bounds_check/1)
+cpp_inst_fault_placed(error(not_lowered(W), where(_, line(L)))) :- nonvar(W), ( W = neg_array(_) -> true ; cpp_spec_fault_word(W) ), integer(L), L > 0.   % a member array's own line (cpp_instance_bounds_check/1), a specifier's and an enumerator's past its type (1.6.214)
 cpp_inst_fault_place(N, error(not_lowered(W), where(F, line(_))), error(not_lowered(W), where(F, line(ML)))) :- W = no_member_type(T, Nm), T = base(_, Sp), Sp \= [typedef(_)], atom(Nm), nb_getval('$cpp_in_lib', no),
     cpp_template_member_asks(N, Nm, ML).
 cpp_template_member_asks(N, Nm, ML) :- catch(cpp_template(N, _, Item), _, fail), Item =.. [_, L|_], integer(L), nb_current('$ccl_mlines', Ls),
