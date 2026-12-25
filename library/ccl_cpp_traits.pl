@@ -584,7 +584,6 @@ cpp_unique_repr(R) :- \+ R = ref(_, _), \+ R = rref(_, _), cpp_trivially_copyabl
     ;   cpp_members_bits(Ms, 0, Bits) ).
 cpp_members_bits([], B, B).
 cpp_members_bits([M|Ms], B0, B) :- cpp_member_bits(M, MB), B1 is B0 + MB, cpp_members_bits(Ms, B1, B).
-cpp_member_bits(member(T, _, _), B) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ccl_size_of(ptr([], base([], [void])), N), B is N * 8.
 cpp_member_bits(member(T, _, W), B) :- ( ccl_plain_width(W) -> catch(ccl_size_of(T, N), _, fail), B is N * 8 ; integer(W) -> B = W ; catch(ccl_const_eval(W, B), _, fail) ).   % a bit-field by its width
 %% AN IMPLICIT-LIFETIME TYPE ([basic.types.general]/9, [class.prop]/9; C++23's `is_implicit_lifetime', which libc++ 21 asks the
 %% compiler; 0.206): a scalar, an array of any type, an aggregate class whose destructor is not user-provided, a class trivial in
