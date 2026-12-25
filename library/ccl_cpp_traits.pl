@@ -42,7 +42,7 @@ cpp_offset_path(X, _) :- cpp_refuse(0, offsetof_path(X)).
 cpp_offsetof(_, [], Off, Off) :- !.
 cpp_offsetof(T, [i(E)|Ns], Acc, Off) :- !, ccl_resolve_type(T, arr(_, ET)), catch(cpp_const_value(E, V), _, fail), integer(V), ccl_size_of(ET, Sz), Acc1 is Acc + V * Sz, cpp_offsetof(ET, Ns, Acc1, Off).   % an element's (1.6.110)
 cpp_offsetof(T, [N|Ns], Acc, Off) :-
-    ccl_members_of(T, Ms1), ( ccl_members_of_(T, Ms) -> true ; Ms = Ms1 ), ccl_members_layout(Ms, Lays, _, _), memberchk(lay(N, MT, MOff, _), Lays), !,   % the layout over the tag's own list, its markers in (0.199: an empty base's place)
+    ccl_members_of(T, Ms1), ( ccl_members_of_(T, Ms) -> true ; Ms = Ms1 ), ccl_members_layout(Ms, Lays, _, _), memberchk(lay(N, MT, MOff0, _), Lays), !, ( catch(ccl_resolve_type(T, base(_, [union(_, _)])), _, fail) -> MOff = 0 ; MOff = MOff0 ),   % a union's member at its start (1.6.214): `&V::hi' of a struct in a union was past the members before it; the layout over the tag's own list, its markers in (0.199: an empty base's place)
     Acc1 is Acc + MOff, cpp_offsetof(MT, Ns, Acc1, Off).
 cpp_offsetof(T, [N|Ns], Acc, Off) :- cpp_offset_in(T, N, MT, MOff), !, Acc1 is Acc + MOff, cpp_offsetof(MT, Ns, Acc1, Off).   % an anonymous union's member, a base's (1.6.214)
 cpp_offsetof(T, [N|_], _, _) :- cpp_refuse(0, no_member(N, T)).
