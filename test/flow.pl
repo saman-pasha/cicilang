@@ -259,7 +259,7 @@ fg_findings(graph(_, Src, Panels, Ids, Docs), Fs) :-
     fg_discontiguous(Own, Src, KFsD),
     append([KFs0, KFsR, KFs1, KFs2, KFsD], KFs3),
     keysort(KFs3, KFs),
-    flow_number_findings(KFs, 1, Fs).
+    flow_number_findings(KFs, 1, Fs0), fg_called_all(Fs0, Panels, Fs).
 fg_panels([], _, []).
 fg_panels([P|Ps], K, Out) :- ( fg_panel(K, P) -> Out = [P|Out1] ; Out = Out1 ), fg_panels(Ps, K, Out1).
 fg_panel(own, panel(I, _, K, _, _, rows(_), _, _)) :- I > 0, memberchk(K, [user, dynamic]).
@@ -285,6 +285,16 @@ fg_splits([], _, _, _, []).
 fg_splits([K-I|KIs], Ix, Decl, Own, KFs) :-
     (   get_assoc(K, Ix, Cls), flow_disc_runs(K, Cls, Runs), Runs = [_, _|_], ( flow_twice_finding(K, I, Own, Cls, Runs, J, F) -> true ; \+ memberchk(K, Decl), flow_disc_finding(K, I, Own, Runs, J, F) )
     ->  KFs = [k(I, J, 0)-F|KFs1] ; KFs = KFs1 ), fg_splits(KIs, Ix, Decl, Own, KFs1).
+%% A DEAD CLAUSE IS DEAD FOR A CALL PATTERN, SO THE FINDING NAMES A CALL OF THAT PATTERN (1.6.218): its caller, the root where no other is
+fg_called_all([], _, []).
+fg_called_all([F0|Fs0], Panels, [F|Fs]) :-
+    (   F0 = finding(N, unreachable_clause, S, At, In, W, Text0, See), atom_concat(P0, _, At), member(panel(I, K, _, CM, _, _, _, _), Panels), flow_panel_id(I, PId), atom_concat(PId, '.c', P0),
+        fg_caller(Panels, K, CM, By)
+    ->  atomic_list_concat([Text0, ' -- called so in ', By], Text), F = finding(N, unreachable_clause, S, At, In, W, Text, See)
+    ;   F = F0 ),
+    fg_called_all(Fs0, Panels, Fs).
+fg_caller(Panels, K, CM, By) :- member(panel(_, K1, _, _, _, rows(Rows), _, _), Panels), K1 \== K, member(row(C, _, _, _, Nodes, _), Rows), fg_calls_so(Nodes, K, CM), !, ( catch(flow_pred_atom(K1, A), _, fail) -> true ; A = K1 ), format(atom(By), '~w, clause ~w', [A, C]).
+fg_calls_so(T, K, CM) :- compound(T), ( T = g(_, _, CM1, _, K1, _), K1 == K, CM1 == CM -> true ; T =.. [_|As], member(A, As), fg_calls_so(A, K, CM) ), !.
 fg_goal_findings([], []).
 fg_goal_findings([P|Ps], KFs) :- findall(Key-F, flow_goal_findings(P, Key, F), New), append(New, KFs1, KFs), fg_goal_findings(Ps, KFs1).
 
