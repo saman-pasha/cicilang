@@ -363,8 +363,8 @@ dr_flag_known(F, F, Form) :- catch(ccl_clang_flag(F, Fms), _, fail), !, ( member
 dr_flag_known(F, N, joined) :- atom_length(F, L), K0 is L - 1, dr_flag_prefix(F, K0, N).
 dr_flag_prefix(F, K, N) :- K >= 2, ( sub_atom(F, 0, K, _, P), catch(ccl_clang_flag(P, Fms), _, fail), memberchk(joined, Fms) -> N = P ; K1 is K - 1, dr_flag_prefix(F, K1, N) ).
 dr_flag_system(S) :- ( nb_current('$ccl_target', target(A, O, _)) -> true ; ccl_host_arch(A), ccl_host_os(O) ), atomic_list_concat([A, '_', O], S).
-%% ... said already by the words of its own kind: a feature flag of the other machine, a Darwin version's, -moutline-atomics
-dr_flag_said(F) :- ( catch(ccl_cpu_flag_other(x86_64, F, _), _, fail) ; dr_vmin_kind(P, _, _), atom_concat(P, _, F) ; atom_concat('-mtargetos=', _, F) ; memberchk(F, ['-mno-fmv', '-moutline-atomics', '-mno-outline-atomics']) ), !.
+%% ... said already by the words of its own kind: a feature flag of the other machine, a Darwin version's, -mcpu= on x86-64 (1.6.218; said twice), -moutline-atomics
+dr_flag_said(F) :- ( catch(ccl_cpu_flag_other(x86_64, F, _), _, fail) ; dr_vmin_kind(P, _, _), atom_concat(P, _, F) ; atom_concat('-mtargetos=', _, F) ; atom_concat('-mcpu=', _, F) ; memberchk(F, ['-mno-fmv', '-moutline-atomics', '-mno-outline-atomics']) ), !.
 %% the name of clang's one edit away (its OptTable::findNearest), the first in the list
 dr_flag_near(F, N) :- atom_codes(F, Fc), length(Fc, L), catch(ccl_clang_flag(N, Fms), _, fail), ( memberchk(flag, Fms) ; memberchk(sep, Fms) ), atom_length(N, Ln), D is Ln - L, D >= -1, D =< 1, atom_codes(N, Nc), dr_edit_one(Fc, Nc), !.
 dr_edit_one([C|A], [C|B]) :- !, dr_edit_one(A, B).
@@ -404,7 +404,7 @@ dr_cpu_table(Options) :- findall(X, member(cpu(X), Options), Xs),
     ;   dr_apple_cpu(A2, Fl2, C2), dr_cpu_known(A2, Fl2, C2) -> Tab = cpu(A2, Fl2, C2)
     ;   Tab = none ),
     ( Tab = cpu(_, _, _) -> catch(ensure_loaded(library(ccl_cpumacros)), _, true) ; true ), nb_setval('$ccl_cpu_tab', Tab),
-    (   dr_cpu_x86 -> ( dr_cpu_last('-march=', Xs, native), dr_native_flags(Fl0) -> true ; Fl0 = [] ), findall(x86(X), ( member(X, Xs), dr_x86_flag(X, _) ), Fl1), append(Fl0, Fl1, Fl2), dr_x86_net(Fl2, Fl)   % ... and the feature flags' and the extensions' macros, in their order (1.6.164), after the host's (1.6.165)
+    (   dr_cpu_x86 -> ( dr_cpu_last('-march=', Xs, native), dr_native_flags(Fl0) -> true ; Fl0 = [] ), findall(x86(X), ( member(X, Xs), dr_x86_flag(X, _) ), Fl1), append(Fl0, Fl1, Flx), dr_x86_net(Flx, Fl)   % ... and the feature flags' and the extensions' macros, in their order (1.6.164), after the host's (1.6.165)
     ;   dr_cpu_last('-march=', Xs, A3), dr_arm_exts(A3, A30, Es3), dr_arm_march_ok(A3) -> dr_arm_exts_net(Es3, A30, none, Fl)
     ;   \+ dr_cpu_last('-march=', Xs, _), dr_cpu_last('-mcpu=', Xs, C3), dr_cpu_mcpu_exts(C3, C30, A30, Es3), dr_arm_mcpu_ok(C3) -> dr_arm_exts_net(Es3, A30, C30, Fl)   % -mcpu=CPU+EXT's over the CPU's (1.6.165)
     ;   Fl = [] ),
@@ -475,13 +475,14 @@ dr_arm_ext_ok(A0, E) :- catch(ensure_loaded(library(ccl_cpuflags)), _, fail), ca
 %% `__ARM_FP' and no SVE. Each extension's change alone stood, the last one's of a name. Dr_arm_exts_net/4 gives the macros of the set,
 %% `mac(Name, Body)', in the order of their lines: those that go with an extension of the base's that is off, but one that an extension
 %% that is on gives, then those of the extensions that are on, one that others need before them, but one that a base's extension
-%% that is off has a part in (bf16's of `__ARM_FEATURE_SVE_BF16')
+%% that is off has a part in (bf16's of `__ARM_FEATURE_SVE_BF16'), or one that the list turned on by another's name and took away:
+%% `armv8.4-a+crypto+nosha3', whose crypto has SHA3 and SM4, kept `__ARM_FEATURE_SHA3' (1.6.218)
 dr_arm_exts_net([E], A, C, Fl) :- !, ( C == none -> Fl = [arm(A, E)] ; Fl = [armc(C, A, E)] ).
 dr_arm_exts_net(Es, A, C, Fl) :- catch(ensure_loaded(library(ccl_armdeps)), _, fail), !, findall(E, ( ccl_arm_deps(E, _), dr_arm_ext_base(A, C, E) ), B0),
     dr_arm_exts_on(Es, B0, On), findall(X, ( member(X, B0), \+ memberchk(X, On) ), Off), ( C == none -> F = arm(A, E0) ; F = armc(C, A, E0) ),
     findall(K-X, ( member(X, Off), ccl_arm_deps(X, D), length(D, K) ), Offs0), keysort(Offs0, Offs), findall(K-E, ( member(E, On), \+ memberchk(E, B0), ccl_arm_deps(E, D), length(D, K0), K is -K0 ), Ons0), keysort(Ons0, Ons),
     findall(mac(N, T), ( member(_-X, Offs), atom_concat(no, X, E0), pp_cpu_flag_line(F, N, T), \+ ( member(E, On), once(ccl_arm_ext_macro('armv8-a', E, N, _)) ) ), M1),
-    findall(mac(N, T), ( member(_-E0, Ons), pp_cpu_flag_line(F, N, T), \+ ( member(X, Off), \+ once(ccl_arm_ext_macro('armv8-a', E0, N, _)), atom_concat(no, X, NX), once(ccl_arm_ext_macro(_, NX, N, '$undef')) ) ), M2), append(M1, M2, Fl).
+    findall(mac(N, T), ( member(_-E0, Ons), pp_cpu_flag_line(F, N, T), \+ ( ( member(X, Off) ; append(Es0, [NX0|_], Es), atom_concat(no, X, NX0), \+ memberchk(X, On), dr_arm_exts_on(Es0, B0, On0), memberchk(E0, On0) ), \+ once(ccl_arm_ext_macro('armv8-a', E0, N, _)), atom_concat(no, X, NX), once(ccl_arm_ext_macro(_, NX, N, '$undef')) ) ), M2), append(M1, M2, Fl).
 dr_arm_exts_net(Es, A, C, Fl) :- findall(X, ( member(E, Es), ( C == none -> X = arm(A, E) ; X = armc(C, A, E) ) ), Fl).
 dr_arm_ext_base(A, C, E) :- ( ccl_arm_ext(A, E, '') -> true ; C \== none, catch(ensure_loaded(library(ccl_cpumacros)), _, fail), once(ccl_arm_ext_macro(A, E, _, _)), \+ ( ccl_arm_ext_macro(A, E, N, T), \+ ccl_cpu_macro(aarch64, mcpu, C, N, T) ) ), !.
 dr_arm_exts_on([], On, On).
