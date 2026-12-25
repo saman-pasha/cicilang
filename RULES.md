@@ -17993,6 +17993,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   2 + 1;`, `constexpr bool c = !f(2) == 1;` and `constexpr bool d = f(0) || f(3);` said nothing, since the value alone reached the lowering;
   the initializer is lowered for its words, at file scope, in a block and in a static object. A logical operator's constant is a
   constexpr function's call too (`ir_logic_const/2`), `use of logical '||' with constant operand`. `foldwords1.cpp`, `foldwords2.cpp`.
+- ONE VALUE OF THE RECORD ITSELF IN THE BRACES IS THE RECORD'S VALUE, TO THE EVALUATOR TOO (1.6.218; [dcl.init.list]/3.2; the clause of
+  `cpp_eval_agg_init/5` over one item): a class template's `static constexpr A r{make()};` gave `constexpr int k = P::r.v[3];` 0, with no
+  word, the call taken for the first member's item. `cxwhole1.cpp` of `test/c/group196/A`, `staticaggcall.cpp`.
 - A BIT-FIELD'S WIDTH THAT NAMES SOMETHING WITH ITS SCOPE (1.6.218; the clause of `ccl_bit_width/2` over a `scoped` name, desugared first):
   `struct Y { int bf : n::f(3); int dm; };` was refused, `no member named 'bf' in 'Y'`. `bitscope1.cpp`.
 - A file-scope `const` initialized by a CALL is folded TWICE at its declaration (`cpp_fold_const_inits_`): the first

@@ -497,3 +497,5 @@ ownstd|r|ownstd1.cpp|-std=c++20
 ownstd|r|ownstd2.cpp|
 enumagain|r|enumagain1.c|
 enumagain|w|enumagain2.c|
+statinit|r|statinit3.cpp|
+cxwhole|r|cxwhole1.cpp|

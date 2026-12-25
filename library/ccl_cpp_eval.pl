@@ -788,6 +788,9 @@ cpp_eval_agg_init(obj(Ms), Init, Env, Env, obj(Ps)) :- ( Init == none ; Init == 
 cpp_eval_agg_init(uni(Ms), Init, Env, Env, uni(none, Ms)) :- ( Init == none ; Init == init([]) ), !.   % A UNION'S VALUE IS ITS ACTIVE MEMBER (0.234; [class.union]/2): none until one is written,
 cpp_eval_agg_init(uni(Ms), init([item([], E)]), Env0, Env, uni(F-V, Ms)) :- Ms = [member(MT, F, _)|_], !, cpp_eval_init(MT, E, Env0, Env, V).   % ... a braced item the first member's
 cpp_eval_agg_init(uni(Ms), init([item([field(F)], E)]), Env0, Env, uni(F-V, Ms)) :- !, memberchk(member(MT, F, _), Ms), cpp_eval_init(MT, E, Env0, Env, V).   % ... a designated one the member it names (0.257; [dcl.init.aggr]/3.1: `UU u{.i = 3}')
+%% ONE ITEM OF THE RECORD ITSELF IN THE BRACES IS THE RECORD'S VALUE ([dcl.init.list]/3.2; 1.6.218): `static constexpr A r{make()};' in a class template gave `r.v[3]' 0, where the call was the first member's item
+cpp_eval_agg_init(obj(Ms), init([item([], E)]), Env0, Env, V) :- compound(E), memberchk(E, [call(_, _), id(_), member(_, _), index(_, _), deref(_), cond(_, _, _)]), catch(( ( E = call(id(F), _), atom(F), cpp_eval_ret_type(F, ET) -> true ; cpp_eval_type_of(E, Env0, ET) ), ET \== unknown, ccl_unref(ET, ET1), cpp_eval_agg_kind(ET1, obj(Ms1)), Ms1 == Ms ), _, fail),
+    cpp_eval_effect(E, Env0, Env, V0), ( V0 = obj(_) -> V = V0 ; V0 = ptr(_, _), cpp_eval_load(V0, V), V = obj(_) ), !.
 cpp_eval_agg_init(obj(Ms), init(Items), Env0, Env, obj(Ps)) :- !, cpp_eval_members_zero(Ms, Ps0), cpp_eval_fields(Items, Ms, 0, Ps0, Env0, Env, Ps).
 cpp_eval_agg_init(obj(Ms), compound_lit(_, I), Env0, Env, V) :- !, cpp_eval_agg_init(obj(Ms), I, Env0, Env, V).
 cpp_eval_agg_init(obj(_), E, Env0, Env, V) :- cpp_eval_effect(E, Env0, Env, V), V = obj(_).
