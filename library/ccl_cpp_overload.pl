@@ -616,10 +616,16 @@ cpp_arg_words(A, S) :- ( cpp_string_literal(A, T) -> true ; cpp_src_asked(A, T) 
 %% `new Q{303}' over `Q(signed char)' were taken, with a warning, where clang++ says `constant expression evaluates to 303 which
 %% cannot be narrowed to type 'signed char''. The caller names the class of the list that it hands to the constructor
 %% ('$cpp_list_ctor', cpp_list_ctor/2), and the constructor that the arguments choose asks each item, once
-cpp_list_ctor(I, C) :- ( nb_getval('$cpp_in_lib', no), nonvar(I), I = init([_|_]) -> nb_setval('$cpp_list_ctor', C) ; nb_setval('$cpp_list_ctor', none) ).
+cpp_list_ctor(I, C) :- ( nb_getval('$cpp_in_lib', no), nonvar(I), ( I = init([_|_]) -> true ; I = braced_temp(call(_, [_|_])) ) -> nb_setval('$cpp_list_ctor', C) ; nb_setval('$cpp_list_ctor', none) ).
 cpp_list_ctor_narrow(C, Ps, Args) :- nb_current('$cpp_list_ctor', C0), C0 == C, C0 \== none, !, nb_setval('$cpp_list_ctor', none),
     forall(( nth0(K, Args, A), nth0(K, Ps, P), arg(1, P, PT) ), ( ccl_unref(PT, PT1), cpp_item_at(A, cpp_narrow_item(PT1, A)) )).
 cpp_list_ctor_narrow(_, _, _).
+%% ... AND ONE OF A LIST THAT IS NO DECLARATION'S (1.6.214): `return Q{n, 'a'};', `g({n, 'a'})', `a = {n, 'a'}', an array's element and a value thrown away were built,
+%% each a constructor's call that the narrowing makes ill-formed; the constructor that the arguments choose asks each item
+cpp_braced_ctor_narrow(C, Args) :- ( catch(cpp_braced_pick(C, Args, Ps), _, fail) -> nb_setval('$cpp_list_ctor', C), cpp_list_ctor_narrow(C, Ps, Args) ; true ).
+cpp_braced_pick(C, Args, Ps) :- cpp_has_ctors(C), \+ cpp_aggregate_class(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
+    cpp_as_callee(C, findall(Ps0, ( member(ctor(_, Qs, Ps0, _, _), Ms), cpp_ctor_takes(Qs, Ps0, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps0), cpp_args_fit(Ps0, Args) ), Cands)), Cands \== [], cpp_as_callee(C, cpp_ctor_pick(C, direct, Cands, Args, Ps)), !.
+cpp_list_temporary(T, C, Es, E) :- ( Es \== [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C) -> cpp_braced_ctor_narrow(C, Es) ; true ), cpp_temporary(T, C, Es, E).
 %% A CONSTRUCTOR WITH AN ELLIPSIS ([dcl.fct]/3, [over.match.viable]/2.2; 1.6.155): `W(...)' and `X(int c, ...)' take as
 %% many arguments as their named parameters ask and more; its function is variadic, `va_start' reads its arguments, and its
 %% symbol is clang++'s, `_ZN1XC1Eiz'. `W b(1, 2.0);' was `no matching constructor for initialization of 'W''
