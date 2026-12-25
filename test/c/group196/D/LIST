@@ -784,3 +784,6 @@ asreq|w|asreq3.cpp|
 constprod|w|constprod1.cpp|
 ginitdiv|w|ginitdiv1.c|
 boundtype|w|boundtype1.c|
+packs|r|packs3.cpp|-std=c++26
+tdefbind|w|tdefbind1.cpp|
+tdefbind|w|tdefbind2.cpp|-std=c++26

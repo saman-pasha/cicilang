@@ -16475,6 +16475,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   expression that holds it, as clang has it, and a name that the body declares again is asked nothing. A fold of an operator with
   no empty value over an empty pack has clang++'s words, the line the call's where the two differ. `packs1.cpp`, `packs2.cpp`,
   `emptyfold1.cpp`. (1.6.214)
+- ... A STRUCTURED BINDING OVER A DEPENDENT VALUE GIVES NAMES THAT DEPEND (1.6.214; `cpp_tdef_s/7`), a binding pack too: the walk of a
+  template's definition took `auto [...xs] = t; return mul(xs...);` for a call of one argument, `no matching function`, valid C++26; and a
+  pack's element, `ts...[0]`, is no unexpanded pack (`ccl_up_in/3`). `tdefbind1.cpp`, `tdefbind2.cpp`, `packs3.cpp`. (1.6.214)
 - A FUNCTION TEMPLATE'S WRITTEN ARGUMENT IS A CONVERTED CONSTANT OF ITS PARAMETER'S TYPE ([temp.arg.nontype]/2; 1.6.214;
   `cpp_targ_unfit/4` in `cpp_explicit_misfits/4`): `f<1.5>()` over an `int`, `g<300>()` over a `char`, `h<-1>()` over an `unsigned`,
   `k<2>()` over a `bool`, `p<0>()` over an `int *` and `q<"a">()` make the candidate none, with clang++'s note of it; each was called

@@ -1875,6 +1875,7 @@ cpp_tdef_s(typedef(L, Vs), _, Dep0, S, Dep, X, X) :- !, ( cpp_tdef_dep(Vs, Dep0)
 cpp_tdef_s(try(L, A, Cs), K, Dep, try(L, A1, Cs1), Dep, X0, X) :- !, cpp_tdef_s(A, K, Dep, A1, _, X0, X1), cpp_tdef_catches(Cs, K, Dep, Cs1, X1, X).
 cpp_tdef_s(S, _, Dep, S1, Dep, X, X) :- memberchk(S, [empty, return(_), break(_), continue(_), goto(_, _)]), !, ( S == empty -> S1 = S ; arg(1, S, L), cpp_tdef_goes(L, S, S1) ).
 cpp_tdef_s(declare(_, base(_, Ss)), _, Dep0, empty, Dep, X, X) :- !, findall(N, ( member(S, Ss), compound(S), arg(_, S, N), atom(N) ), Ns), append(Ns, Dep0, Dep).
+cpp_tdef_s(bindings(L, Q, Ns0, E), _, Dep0, S, Dep, X, X) :- is_list(Ns0), !, ( cpp_tdef_dep(E, Dep0) -> S = empty, findall(N, ( member(N0, Ns0), ( N0 = pack(N) -> true ; N = N0 ), atom(N) ), Ns), append(Ns, Dep0, Dep) ; S = bindings(L, Q, Ns0, E), Dep = Dep0 ).   % a structured binding over a dependent value gives names that depend (1.6.214): `auto [...xs] = t; return mul(xs...);' was a call of one argument, `no matching function', valid C++
 cpp_tdef_s(_, _, Dep, empty, Dep, X, X).   % ... another form is not walked
 cpp_tdef_catches([], _, _, [], X, X).
 cpp_tdef_catches([catch(P, A)|Cs], K, Dep, [catch(P, A1)|Cs1], X0, X) :- ( P = param(T, N) -> \+ cpp_tdef_dep(T, Dep), cpp_tdef_less(Dep, N, Dep1) ; Dep1 = Dep ), cpp_tdef_s(A, K, Dep1, A1, _, X0, X1), cpp_tdef_catches(Cs, K, Dep, Cs1, X1, X).
