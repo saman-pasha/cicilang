@@ -1130,7 +1130,7 @@ cpp_stmts(Ctx, [typedef(L, Vs)|Ss], Ts) :- !,
     ( nb_getval('$cpp_in_lib', no), member(var(N, T0, _), Vs), atom(N), cpp_type_unknown(T0, W) -> cpp_refuse(L, W) ; true ),   % A BLOCK'S TYPEDEF AND ALIAS OF A NAME THAT NAMES NO TYPE (1.6.64): `using A = x;' was substituted away unasked
     cpp_where(stmt(typedef, L), cpp_vars(none, Vs, Vs1)),
     cpp_block_typedefs(Vs1, B0), cpp_blktd_named(L, B0, B), ( B == [] -> Ss1 = Ss ; cpp_td_subst(Ss, B, Ss1) ),
-    cpp_scoped_typedefs(Vs1, cpp_stmts(Ctx, Ss1, Ts)).
+    cpp_td_shadows(Vs1, B, Vs2), cpp_scoped_typedefs(Vs2, cpp_stmts(Ctx, Ss1, Ts)).
 %% A USING-DECLARATION IN A BLOCK that names a class of a namespace whose items were indexed apart (cpp_ns_key) is that class under the short name for the
 %% statements that follow (0.121), as a block typedef is: libc++ 18's std::visit opens with `using __variant_detail::__visitation::__variant;' and calls
 %% `__variant::__visit_value(...)', where the bare name is `__access::__variant', another class.
@@ -1272,6 +1272,10 @@ cpp_td_subst_parts([], _, []).
 cpp_td_subst_parts([A|As], B, [C|Cs]) :- cpp_td_subst_part(A, B, C), cpp_td_subst_parts(As, B, Cs).
 cpp_td_hides(X, B) :- compound(X), ck_sub_term(typedef(_, Vs), X), is_list(Vs), member(var(N, _, _), Vs), atom(N), memberchk(N-_, B), !.
 cpp_td_unbind(B, Vs, B1) :- findall(N-T, ( member(N-T, B), \+ memberchk(var(N, _, _), Vs) ), B1).
+%% ... A NAME THAT AN OUTER TYPE HAS IS NOT NOTED, SINCE THE STATEMENTS HAVE ITS TARGET (1.6.214; [basic.scope.block]/1): an object of the outer type keeps its name for its type, so with
+%% `typedef vector<int> V; V v; { typedef string V; v.push_back(1); }' the call was string's over v, WITH NO WORD, and with `U u; { typedef U *U; U q = &u; }' the look at u had no end
+cpp_td_shadows([], _, []).
+cpp_td_shadows([V|Vs], B, Ws) :- ( V = var(N, _, _), atom(N), memberchk(N-_, B), ( catch(ccl_typedef_of(N, _), _, fail) ; catch(ccl_tag(N, _), _, fail) ; catch(cpp_class(N, _), _, fail) ) -> Ws = Ws1 ; Ws = [V|Ws1] ), cpp_td_shadows(Vs, B, Ws1).
 %% ... NOTED FOR THE STATEMENTS OF ITS BLOCK AND TAKEN BACK AT ITS END (0.127): the note was the unit's for the rest of the walk, and
 %% every later function met `_Tp' as a known type
 cpp_scoped_typedefs(Vs, Goal) :- ccl_note_typedefs(Vs), findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns),

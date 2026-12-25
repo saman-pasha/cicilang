@@ -6177,6 +6177,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   WITH NO WORD, and an outer record's member `no member named 'a'`. It is `T@b1` in the tree, which the block's uses
   name and the words show as `T`; a second declaration in the block itself is the block's own, and clashes with it.
   `tdshadow1.c`, `tdshadow2.c` in `test/c/group196/C`.
+- ... AND SO IT IS IN C++, IN A BLOCK AND IN A CLASS (1.6.214; [basic.scope.block]/1, [basic.scope.class]/1;
+  `cpp_td_shadows/3`, `cpp_td_outer/2`, `ccl_auto_shadow/1`): `typedef std::vector<int> V; V v; { typedef std::string
+  V; v.push_back(1); }` called the string's `push_back` over the vector, WITH NO WORD, since the block's name was
+  noted while its statements were walked; the statements have its target, so an outer type's name stays the outer
+  one's. A file's typedef that a class of the program has a type of its own beside is written out in the file's
+  objects, its functions' types and the other classes' members before a class is walked, and an `auto` over such a
+  type is the desugaring's to deduce: in `struct A { typedef Out V; int m() { auto x = gv; } }` over a file's `typedef
+  In V; V gv;` x was an Out. `tdshadow3.cpp`, `tdshadow4.cpp` there.
 - A TYPEDEF DECLARED AGAIN OF ITSELF IS NOTHING NEW (1.6.214; C17 6.7/3, [dcl.typedef]/3; `ccl_td_same/2`,
   `ccl_td_self/2`): `typedef T T;`, `using W = W;`, in a namespace, a class and a block too, made the name a typedef
   of itself, and every look at it had no end, valid C and C++. Over itself as another type, `typedef I *I;`, the
@@ -12746,7 +12754,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`J/dflt1.cpp`; 1.6.214)
 - ... AND ITS MEMBER'S TYPE, USED OR NOT (1.6.214; [class.mem.general]/10, [conv.ptr]; `cpp_dflt_fault/3`, `cpp_dflt_plain/1`): `int *p = 4;` of a class whose constructor writes `p(nullptr)`, `int x = "a";` and
   `int z = nosuch;` were built, since the words came with the constructor that uses the initializer: each is clang++'s error at the member's line, once, and the member stands with none. A value of literals alone is
-  held to the type; one that names a member or a function is asked by the constructor still. `dmiuse1.cpp`, `dmikept1.cpp`.
+  held to the type; one that names a member or a function is asked by the constructor still. A record's braces are its items, `V2 w{ 3 };`, which was `no viable conversion from 'int' to 'V2'`, valid C++ (`dmirec1.cpp` in `test/c/group196/C`). `dmiuse1.cpp`, `dmikept1.cpp`.
 - A MEMBER ARRAY'S ELIDED BRACES ARE FILLED ([dcl.init.aggr]/16; `cpp_member_from/6` by `ccl_arr_elide/3`): `int m[2][2]
   = {1, 2, 3, 4};` and `P p[2] = {1, 2, 3, 4};` of a class's member were refused, as was an anonymous union's array with
   an initializer; an array of a class's objects takes each item by its constructor as before. (`J/dflt2.cpp`; 1.6.214)

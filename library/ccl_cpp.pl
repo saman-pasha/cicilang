@@ -106,7 +106,7 @@ cpp_addr_mark(X0, X) :- X0 =.. [F|As0], cpp_addr_marks(As0, As), X =.. [F|As].
 cpp_addr_marks([], []).
 cpp_addr_marks([A0|As0], [A|As]) :- cpp_addr_mark(A0, A), cpp_addr_marks(As0, As).
 ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_ool_defaults(Units0s, Units0d), cpp_friend_decls(Units0d, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
-    catch(( cpp_redef_lib_drops(Units1, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_rc_ndsts(Units2), cpp_units(Units2, Units10), cpp_late_end, cpp_unev_units(Units10, Units10a), cpp_slk_units(Units10a, Units11), cpp_tc_used(Units11, Units8), cpp_rc_defs_in(Units8, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2), cpp_auto_protos(Units9, Units9a), cpp_tls_units(Units9a, Units).   % ... and each template's own text, for its words (1.6.196)
+    cpp_td_outer(Units1, Units1o), catch(( cpp_redef_lib_drops(Units1o, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_rc_ndsts(Units2), cpp_units(Units2, Units10), cpp_late_end, cpp_unev_units(Units10, Units10a), cpp_slk_units(Units10a, Units11), cpp_tc_used(Units11, Units8), cpp_rc_defs_in(Units8, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2), cpp_auto_protos(Units9, Units9a), cpp_tls_units(Units9a, Units).   % ... and each template's own text, for its words (1.6.196)
 %% (a thread's objects through their accessors (1.6.196))
 %% ... and a declaration of a function whose result is deduced is no declaration for the passes after this one, the definition's is
 cpp_auto_protos([], []).
@@ -127,6 +127,32 @@ cpp_tc_used(Us0, Us) :- nb_getval('$ccl_tc_made', Ds), ( nb_current('$ccl_tc_exp
         forall(( member(unit(Is1), Us0), cpp_tc_item(Is1, I1), \+ ( I1 = function(_, _, _, N2, _, _, _), atom(N2), ccl_nm_get('$cpp_tcu', N2, _) ) ), cpp_tc_mark(I1, Cs)),
         findall(unit(Js), ( member(unit(Is2), Us0), cpp_tc_kept(Is2, Js) ), Us) ).
 cpp_tc_item(Is, I) :- member(I0, Is), ( cpp_tc_block(I0, _, Js) -> cpp_tc_item(Js, I) ; I = I0 ).
+%% A FILE'S TYPEDEF THAT A CLASS OF THE PROGRAM HAS A TYPE OF ITS OWN BESIDE (1.6.214; [basic.scope.class]/1): a type is its typedef's name in the tree, so with `typedef In V; V gv;' and
+%% `struct A { typedef Out V; int m() { auto x = gv; } };' x was an Out in m, valid C++ refused, or the wrong object's bytes read. The file's objects, its functions' types and the members of the classes
+%% that have no such type of their own are given what the name means there, before any class is walked
+cpp_td_outer(Us0, Us) :- cpp_td_file_names(Us0, B0), B0 \== [], findall(N-T, ( member(N-T, B0), cpp_td_in_class(Us0, N) ), B1), B1 \== [], !, cpp_td_close(B1, B1, B), cpp_td_outer_units(Us0, B, Us).
+cpp_td_outer(Us, Us).
+cpp_td_file_names(Us, B) :- findall(N-T, ( member(unit(Is), Us), cpp_td_file_item(Is, typedef(_, Vs)), is_list(Vs), member(var(N, T, _), Vs), atom(N), \+ ( ck_sub_term(S, T), compound(S), functor(S, F, 2), memberchk(F, [struct, union, enum, enum_class]), arg(1, S, M), M == N ) ), B).
+cpp_td_file_item(Is, J) :- member(I, Is), nonvar(I), ( cpp_tc_block(I, H, Bs), \+ functor(H, namespace, _) -> cpp_td_file_item(Bs, J) ; J = I ).
+cpp_td_in_class(Us, N) :- member(unit(Is), Us), member(I, Is), ck_sub_term(C, I), compound(C), cpp_td_class_types(C, Vs), member(var(M, _, _), Vs), M == N, !.
+cpp_td_class_types(class(_, _, _, Ms), Vs) :- !, is_list(Ms), member(typedef(_, Vs), Ms), is_list(Vs).
+cpp_td_class_types(C, Vs) :- C =.. [K, _, Ms], memberchk(K, [struct, union]), is_list(Ms), member(typedef(_, Vs), Ms), is_list(Vs).
+%% ... each target with no such name left in it
+cpp_td_close(_, [], []).
+cpp_td_close(B, [N-T0|Bs], [N-T|Cs]) :- cpp_td_close_(6, B, T0, T), cpp_td_close(B, Bs, Cs).
+cpp_td_close_(0, _, T, T) :- !.
+cpp_td_close_(K, B, T0, T) :- cpp_subst(T0, B, T1), ( T1 == T0 -> T = T0 ; K1 is K - 1, cpp_td_close_(K1, B, T1, T) ).
+cpp_td_outer_units([], _, []).
+cpp_td_outer_units([unit(Is)|Us], B, [unit(Js)|Vs]) :- !, cpp_td_outer_items(Is, B, Js), cpp_td_outer_units(Us, B, Vs).
+cpp_td_outer_units([U|Us], B, [U|Vs]) :- cpp_td_outer_units(Us, B, Vs).
+cpp_td_outer_items([], _, []).
+cpp_td_outer_items([I|Is], B, [J|Js]) :- ( cpp_td_outer_item(I, B, J) -> true ; J = I ), cpp_td_outer_items(Is, B, Js).
+cpp_td_outer_item(I, B, J) :- cpp_tc_block(I, H, Bs), !, H =.. HL, cpp_td_outer_items(Bs, B, Cs), append(HL, [Cs], JL), J =.. JL.
+cpp_td_outer_item(declaration(L, S, T0, Vs0), B, declaration(L, S, T, Vs)) :- cpp_subst(T0, B, T), findall(var(N, U, X), ( member(var(N, U0, X), Vs0), cpp_subst(U0, B, U) ), Vs), length(Vs0, K), length(Vs, K), forall(( member(var(N, U, _), Vs), atom(N), \+ memberchk(var(N, U, _), Vs0) ), ccl_gdeclare([N-U])).
+cpp_td_outer_item(function(L, S, R0, N, Ps0, V, Bd), B, function(L, S, R, N, Ps, V, Bd)) :- atom(N), cpp_subst(R0, B, R), cpp_td_outer_params(Ps0, B, Ps), ( R == R0, Ps == Ps0 -> true ; ccl_gdeclare([N-fn(R, Ps, V)]) ).
+cpp_td_outer_item(declare(L, base(Q, [C0])), B0, declare(L, base(Q, [C]))) :- compound(C0), ( C0 = class(K, N, Bs, Ms0) -> C = class(K, N, Bs, Ms) ; C0 =.. [K, N, Ms0], memberchk(K, [struct, union]), C =.. [K, N, Ms], Bs = [] ), is_list(Ms0),
+    findall(M-T, ( member(M-T, B0), \+ ( ck_sub_term(X, Ms0), nonvar(X), X = typedef(_, Vs), is_list(Vs), memberchk(var(M, _, _), Vs) ) ), B), B \== [], Bs == [], findall(J, ( member(I, Ms0), ( I = member(T0, N1, X1) -> cpp_subst(T0, B, T1), J = member(T1, N1, X1) ; J = I ) ), Ms).
+cpp_td_outer_params(Ps0, B, Ps) :- findall(P, ( member(P0, Ps0), ( P0 = param(T0, N) -> cpp_subst(T0, B, T), P = param(T, N) ; P0 = param(T0, N, D) -> cpp_subst(T0, B, T), P = param(T, N, D) ; P = P0 ) ), Ps).
 cpp_tc_block('$splice'(Js), '$splice', Js) :- is_list(Js).
 cpp_tc_block(namespace(L, N, Js), namespace(L, N), Js) :- is_list(Js).
 cpp_tc_block(extern_c(L, Js), extern_c(L), Js) :- is_list(Js).
@@ -864,7 +890,7 @@ cpp_dflt_fault(T, X, W) :- catch(ccl_resolve_type(T, R), _, fail), cpp_dflt_faul
 %% `D() : p(nullptr) { }' and `int z = nosuch;' beside `D() : z(1) { }' were built; a value of the program's words alone, none that names a member
 cpp_dflt_fault(T, X0, W) :- ( X0 = init([item([], X)]) -> X \== nullptr ; X = X0 ), nonvar(X), cpp_rc_free_names(X, Ns, []),
     (   member(N, Ns), \+ cpp_rc_known(N) -> \+ ( ck_sub_term(Y, X), nonvar(Y), functor(Y, F, _), atom(F), F \== [], sub_atom(F, 0, _, _, lambda) ), W = undeclared_use(N)
-    ;   Ns == [], cpp_dflt_plain(X), \+ cpp_has_auto(T), catch(( cpp_type(T, T1), \+ cpp_null_to_pointer(T1, X), cpp_unevaluated(cpp_expr(none, X, X1)), ( cpp_record_scalar(T1, X, X1, W) -> true ; cpp_int_ptr_words(member_init, T1, X1, W) ) ), _, fail) ), !.
+    ;   Ns == [], cpp_dflt_plain(X), \+ cpp_has_auto(T), catch(( cpp_type(T, T1), \+ ( X0 = init(_), cpp_rec_tag(T1, _) ), \+ cpp_null_to_pointer(T1, X), cpp_unevaluated(cpp_expr(none, X, X1)), ( cpp_record_scalar(T1, X, X1, W) -> true ; cpp_int_ptr_words(member_init, T1, X1, W) ) ), _, fail) ), !.
 cpp_dflt_fault_(arr(NE, E), init(Is), W) :- !, is_list(Is), \+ ( member(item(D, _), Is), D \== [] ), Is \= [item([], str(_))], ( length(Is, N), cpp_dflt_whole(E, Is), catch(ccl_const_eval(NE, K), _, fail), integer(K), N > K -> W = said(['excess elements in array initializer']) ; member(item(_, V), Is), V = init(_), cpp_dflt_fault(E, V, W) ).
 cpp_dflt_fault_(arr(_, E), X, said([W])) :- !, compound(X), functor(X, F, _), memberchk(F, [int, float, chr, id, bin, neg, uint, long, ulong, member, index, addr, deref]), ( catch(ccl_resolve_type(E, base(_, [char])), _, fail) -> W = 'array initializer must be an initializer list or string literal' ; W = 'array initializer must be an initializer list' ).
 cpp_dflt_fault_(R, init([_, _|_]), said(['excess elements in scalar initializer'])) :- ( R = ptr(_, _) -> true ; ccl_is_arith(R) ).

@@ -794,3 +794,6 @@ ptrfp|w|ptrfp1.cpp|
 enumval|r|enumval1.cpp|
 tdnames|w|tdnames14.cpp|
 placedrop|e|placedrop1.c|
+tdshadow|r|tdshadow3.cpp|
+tdshadow|r|tdshadow4.cpp|
+dmirec|r|dmirec1.cpp|

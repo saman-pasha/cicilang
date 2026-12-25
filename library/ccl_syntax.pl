@@ -2418,7 +2418,7 @@ ccl_enum_tag_entries([_|Es], Tag, E0, E) :- ccl_enum_tag_entries(Es, Tag, E0, E)
 ccl_note_item(declaration(L, S, Base, Ds)) :- !, ccl_note_tags(Base),
     ( ccl_lang(c), \+ ccl_in_block -> ccl_kind_clashes(Ds), ccl_note_own_constant(declaration(L, S, Base, Ds)), ccl_declare_vars(Ds)   % a FILE-SCOPE one: a block's would stay in the table after its block
     ; ccl_declare_vars(Ds), ( ccl_in_block -> ccl_note_block_constants(Base, Ds), ccl_note_block_folds(Base, Ds), ccl_note_static_locals(S, Ds) ; true ) ).
-ccl_note_item(typedef(_, Ds)) :- !, ( ccl_in_block -> forall(member(var(N, _, _), Ds), ccl_type_shows(N)), ccl_note_block_typedefs(Ds), ( ccl_lang(c) -> ccl_block_typedefs(Ds) ; ccl_note_typedefs(Ds) ) ; ccl_typedef_clashes(Ds), ccl_note_typedefs(Ds) ).
+ccl_note_item(typedef(_, Ds)) :- !, ( ccl_in_block -> forall(member(var(N, _, _), Ds), ccl_type_shows(N)), ccl_note_block_typedefs(Ds), ( ccl_lang(c) -> ccl_block_typedefs(Ds) ; ccl_td_self_ds(Ds, Ds1), ccl_note_typedefs(Ds1) ) ; ccl_typedef_clashes(Ds), ccl_note_typedefs(Ds) ).
 ccl_note_item(declare(_, Base)) :- !, ccl_note_tags(Base), ( ccl_lang(cpp), ccl_in_block, Base = base(_, Ss) -> forall(( member(S, Ss), compound(S), ( S = class(_, N, _, _) -> true ; S =.. [K, N, _], memberchk(K, [struct, union, class, enum, enum_class]) ) ), ccl_type_shows(N)) ; true ).
 ccl_note_item(function(_, _, _, Name, _, _, _)) :- \+ atom(Name), !.
 ccl_note_item(function(_, _, Ret, Name, Ps, V, _)) :- !, ccl_note_tags(Ret), ccl_note_params(Ps), ccl_declare(Name, fn(Ret, Ps, V)).
@@ -4232,11 +4232,14 @@ ccl_auto_decl(L, N, E, R, D) :-
     ;   R \== ref, ccl_lang(cpp), ccl_inst_any, catch(ccl_iop_cpp_type(E, T0), _, fail), ccl_iop_inst_type(T0, _) -> ccl_strip_quals(T0, T), D0a = declaration(L, none, T, [var(N, T, E)])   % (1.6.214, ccl_iop_cpp_type/2)
     ;   ( R == ref -> T = ref([], base([], [auto])) ; T = base([], [auto]) ), D0a = declaration(L, none, base([], [auto]), [var(N, T, E)]) ),
     ccl_note_item(D0a), ccl_lam_named(N, E),
-    ( ccl_lang(cpp), ( ccl_auto_nested(D0a) ; R \== ref, ccl_auto_place(E) ) -> ( R == ref -> TA = ref([], base([], [auto])) ; TA = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, TA, E)]) ; D = D0a ).
+    ( ccl_lang(cpp), ( ccl_auto_nested(D0a) ; ccl_auto_shadow(D0a) ; R \== ref, ccl_auto_place(E) ) -> ( R == ref -> TA = ref([], base([], [auto])) ; TA = base([], [auto]) ), D = declaration(L, none, base([], [auto]), [var(N, TA, E)]) ; D = D0a ).
 %% ... AND AN OBJECT OF A CLASS'S MEMBER CLASS KEEPS `auto' (1.6.214; [dcl.type.auto.deduct]): `struct Hold { struct In { int z; } in; } hold; auto h =
 %% hold.in;' took In's definition for h's type, a class of the file's beside `Hold::In' (`no viable conversion from 'Hold::In' to 'In''); the
 %% desugaring deduces it, where the member class has its name
 ccl_auto_nested(declaration(_, _, _, [var(_, T, _)])) :- ccl_type_defines(T).
+%% ... AND ONE WHOSE TYPE IS A TYPEDEF'S NAME THAT AN OPEN CLASS OR A BLOCK HAS A TYPE OF ITS OWN BY (1.6.214; [basic.scope.class]/1): `typedef In V; V gv; struct A { typedef Out V; int m() { auto x = gv; } };'
+%% declared x an Out
+ccl_auto_shadow(declaration(_, _, _, [var(_, T, _)])) :- ccl_prog_text, ck_sub_term(X, T), nonvar(X), X = typedef(N), atom(N), ( ccl_set_has('$ccl_btds', N) -> true ; ccl_set_has('$ccl_ctds', N) ), !.
 %% ... AND A MEMBER'S PLACE, whose object may be const, KEEPS `auto' TOO (1.6.218; [expr.ref]/6.2, [dcl.type.auto.deduct]): over `const S *d', `auto e = &d->x;' and `auto e = d->a;' of
 %% an array member made an `int *', which the rule of a const object's place (1.6.214) then refused, valid programs; the desugaring's walk knows the object (cpp_const_place_type/2)
 ccl_auto_place(E) :- \+ nb_current('$ccl_lib_unit', yes), ccl_auto_place_(E), !.
@@ -6939,7 +6942,7 @@ ccl_cls_leave(old(F0, TF0)) :- ccl_cls_tns_close, nb_setval('$ccl_cls_frame', f(
 %% name of an inner frame, a member's own parameter or local, hides them again
 ccl_cls_tns_push(X) :- ( nb_current('$ccl_cls_tns', L) -> true ; L = [] ), nb_setval('$ccl_cls_tns', [X|L]).
 ccl_cls_tns_close :- ( nb_current('$ccl_cls_tns', [_|L]) -> nb_setval('$ccl_cls_tns', L) ; true ).
-ccl_cls_tns_open(Ts) :- ( nb_getval('$ccl_scope', Fs), is_list(Fs), Fs \== [], nb_current('$ccl_cls_tns', [_|L]), ccl_cls_tns(Ts, 1, Ns), Ns \== [] -> length(Fs, D), nb_setval('$ccl_cls_tns', [tn(D, Ns)|L]) ; true ).
+ccl_cls_tns_open(Ts) :- ( ccl_prog_text, ccl_cls_tns(Ts, 1, Ns0), Ns0 \== [] -> ccl_set_adds('$ccl_ctds', Ns0) ; true ), ( nb_getval('$ccl_scope', Fs), is_list(Fs), Fs \== [], nb_current('$ccl_cls_tns', [_|L]), ccl_cls_tns(Ts, 1, Ns), Ns \== [] -> length(Fs, D), nb_setval('$ccl_cls_tns', [tn(D, Ns)|L]) ; true ).
 ccl_cls_tns([tok(p, '}', _)|_], 1, []) :- !.
 ccl_cls_tns([tok(p, '{', _)|Ts], D, Ns) :- !, D1 is D + 1, ccl_cls_tns(Ts, D1, Ns).
 ccl_cls_tns([tok(p, '}', _)|Ts], D, Ns) :- !, D1 is D - 1, ccl_cls_tns(Ts, D1, Ns).
