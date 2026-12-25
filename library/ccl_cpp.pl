@@ -939,7 +939,7 @@ cpp_block_fault(S, L, W, none) :- S = declaration(_, _, _, [_|_]), cpp_item_faul
 cpp_block_fault(declare(L, base(_, [class(_, C, Bs, _)])), L1, W, Nt) :- is_list(Bs), Bs \== [], cpp_class_fault_(L, C, Bs, [], L1, W, Nt).   % ... and a class's bases
 cpp_block_fault(S, L, incomplete_field(W), none) :- S = declare(_, base(_, [K])), compound(K), memberchk(K, [struct(_, _), union(_, _)]), cpp_item_fault(S, L, incomplete_field(W), none).
 cpp_block_fault(S, ML, W, none) :- ( S = declare(_, B) ; S = declaration(_, _, B, _) ), cpp_decl_record_members(B, Ms), cpp_dflt_member(Ms, ML, T, X), cpp_dflt_fault(T, X, W).
-cpp_block_fault(declare(L, base(_, [class(K, C, Bs, Ms)])), Lx, W, Nt) :- is_list(Bs), is_list(Ms), atom(C), member(member(base(Q, _), N, _), Ms), atom(N), is_list(Q), memberchk(static, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ), Nt = none, W = said(['static data member \'', N, '\' not allowed in local ', K, ' \'', C, '\'']).
+cpp_block_fault(declare(L, base(_, [class(K, C, Bs, Ms)])), Lx, W, Nt) :- nb_getval('$cpp_making', []), is_list(Bs), is_list(Ms), atom(C), member(member(base(Q, _), N, _), Ms), atom(N), is_list(Q), memberchk(static, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ), Nt = none, W = said(['static data member \'', N, '\' not allowed in local ', K, ' \'', C, '\'']).   % (a template's text says it, cpp_static_places/1, and no instance again)
 %% A BLOCK'S `T x();' DECLARES A FUNCTION (1.6.214; [dcl.ambig.res]/1; clang's -Wvexing-parse): the warning, with the note of what makes it a variable -- the
 %% parentheses gone where the class is empty or its default constructor is the user's, else an initializer in their place. None of a void function, an
 %% extern one or one with noexcept; a template's is said once, at its definition
@@ -1112,7 +1112,7 @@ cpp_override_result(C, Bs, M, Sp, Ps, V, R, said(['virtual function \'', M, '\' 
     catch(cpp_in_class(C, cpp_slot_key_of(M, Sp, Ps, V, K0)), _, fail), member(base(_, B0), Bs), cpp_base_known(B0, B), cpp_overridden(B, M, K0, LB, B1, R1),
     catch(( cpp_in_class(C, cpp_type(R, T0)), ccl_resolve_type(T0, T) ), _, fail), catch(( cpp_in_class(B1, cpp_type(R1, T10)), ccl_resolve_type(T10, T1) ), _, fail), \+ ( cpp_class_pointee(T), cpp_class_pointee(T1) ),
     ccl_type_canon(T, K), ccl_type_canon(T1, K1), K \== K1, \+ ( member(X, [T, T1]), ck_sub_term(A, X), A == auto ), ir_type_aka(T0, TA), ir_type_aka(T10, TB), TA \== TB, !.   % (GCC's `unavailable' on one of them is no part of its type)
-cpp_class_pointee(T) :- ( T = ptr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), cpp_record_type(X), !.
+cpp_class_pointee(T) :- ( T = ptr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), ( cpp_record_type(X) -> true ; cpp_result_tag(X, Y), catch(ir_cpp_incomplete_name(Y), _, fail) ), !.   % (one declared alone too)
 %% ... the function that it overrides, by its slot: of the nearest class that declares one
 cpp_overridden(B, M, K, L, C, R) :- cpp_class(B, cls(_, _, Ms, _, _, Slots)), cpp_slot_arity(K, A),
     (   memberchk(slot(M, K, _, _, _), Slots), member(method(L0, Qs, R0, M, Ps, V, _), Ms), integer(L0), length(Ps, A), \+ memberchk(forwarded, Qs), cpp_slot_fits(B, M, A, Qs, Ps, V, K) -> L = L0, C = B, R = R0
@@ -1150,7 +1150,7 @@ cpp_static_const(T) :- ccl_resolve_type(T, R), ( R = arr(_, E) -> cpp_static_con
 %% ... what an instance has from its template's own text, said there but a floating one's, which each instance says again
 cpp_static_dep_said(C, N, T) :- catch('$cpp_inst'(C, inst(B, _)), _, fail), catch('$cpp_tmpl'(B, _, I), _, fail), cpp_rc_class_of(I, _, Ms), member(member(T0, N, _), Ms), T0 =@= T, \+ ( cpp_static_quals(T, Q), memberchk(const, Q), catch(ccl_resolve_type(T, R), _, fail), ccl_is_float(R) ), !.
 %% ... whose text says no `inline', which the tree of a member with an initializer does not keep
-cpp_static_written(N, Lm) :- ( ccl_line_plain(Lm, F, L) -> true ; L = Lm, ( nb_current('$ccl_src_file', F) -> true ; nb_current('$ccl_file', F) ) ), dr_en_toks(F, Ts), append(Pre, [tok(id, N, L), tok(p, P, _)|_], Ts), memberchk(P, ['=', '{', '[']), reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), memberchk(tok(kw, static, _), St), \+ memberchk(tok(kw, inline, _), St), \+ memberchk(tok(_, constexpr, _), St), ccl_rc_in_record(Pre), !.
+cpp_static_written(N, Lm) :- ( ccl_line_plain(Lm, F, L) -> true ; L = Lm, ( nb_current('$ccl_src_file', F) -> true ; nb_current('$ccl_file', F) ) ), dr_en_toks(F, Ts), append(Pre, [tok(id, N, L), tok(p, P, _)|R0], Ts), ( P == '[' -> append(_, [tok(p, ']', _), tok(p, P1, _)|_], R0), P1 \== '[', ! ; P1 = P ), memberchk(P1, ['=', '{']), reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), memberchk(tok(kw, static, _), St), \+ memberchk(tok(kw, inline, _), St), \+ memberchk(tok(_, constexpr, _), St), ccl_rc_in_record(Pre), !.
 %% A CLASS'S WORDS WHERE IT IS COMPLETE (1.6.214; clang's CheckCompletedCXXClass), said with no flag: one that is no aggregate and declares no constructor
 %% says each reference member and const scalar member that nothing will initialize, `struct 'A' does not declare any constructor to initialize its
 %% non-modifiable members', and one whose bases' virtual functions some overrides mark `override' and some do not says each that does not,
@@ -1311,7 +1311,7 @@ cpp_tid_arg(base([], [typedef(scoped(P, X))]), [W], go) :- atom(X), ( cpp_qual_f
 cpp_tid_arg(T, Ws, St) :- T = base([], [typedef(scoped(_, tmpl(_, _)))]), cpp_tid_expr(T, stmt, Ws, St), !.
 cpp_tid_arg(_, [], go).
 %% ... a template's name that neither the program, one of its classes nor a header declares
-cpp_tmpl_nowhere(N) :- atom(N), cpp_names_nothing(N), \+ cpp_known_scope(N), \+ cpp_lib_declares(N), \+ catch('$cpp_tmplh'(N, _, _, _), _, fail), \+ catch('$cpp_nested_tmpl'(_, N, _), _, fail),
+cpp_tmpl_nowhere(N) :- atom(N), \+ ( nb_current('$cpp_poison', Pn), is_list(Pn), memberchk(N, Pn) ), cpp_names_nothing(N), \+ cpp_known_scope(N), \+ cpp_lib_declares(N), \+ catch('$cpp_tmplh'(N, _, _, _), _, fail), \+ catch('$cpp_nested_tmpl'(_, N, _), _, fail),
     \+ ( catch('$cpp_cls'(_, cls(_, _, Ms, _, _, _)), _, fail), is_list(Ms), member(M, Ms), nonvar(M), cpp_member_own_name(M, N1), N1 == N ).
 cpp_targ_unknown(id(N), Ex, N) :- atom(N), \+ memberchk(N, Ex), cpp_names_nothing(N), \+ catch('$cpp_sinit'(_, N, _), _, fail), !.   % a class's own constant is a name of it, `static constexpr int k = 3; T<k> t;', a base's and an enclosing class's (1.6.214: `use of undeclared identifier 'k'')
 cpp_targ_unknown(T, Ex, N) :- compound(T), cpp_type_unknown_(T, Ex, unknown_type(N)), !.
@@ -2265,7 +2265,7 @@ cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(scoped(Path, _), _, _),
     findall(V1, ( member(V, Vs0), ( V = var(scoped(P, N), T, I), cpp_member_path_class(P, C) -> V1 = var(scoped([C], N), T, I) ; V1 = V ) ), Vs), cpp_item(declaration(L, Sto, B, Vs), Out).
 cpp_item(declaration(L, Sto, B, Vs), Out) :- Vs = [_, _|_], member(var(scoped([C], _), _, _), Vs), cpp_class_l(C, _), !,
     findall(declaration(L, Sto, B, [V]), member(V, Vs), Ds), cpp_items(Ds, Out).
-cpp_item(declaration(L, _, _, [var(scoped([C], N), T, I0)]), _) :- nb_getval('$cpp_in_lib', no), atom(N), I0 \== none, ( T = ref(_, _) ; T = rref(_, _) ), cpp_class_l(C, _), cpp_at_line(L, cpp_in_class(C, cpp_ref_init_check(T, I0))), fail.   % what its reference binds (1.6.214, as a namespace's object's)
+cpp_item(declaration(L, _, _, [var(scoped([C], N), T, I0)]), _) :- nb_getval('$cpp_in_lib', no), atom(N), I0 \== none, ( T = ref(_, _) ; T = rref(_, _) ), cpp_class_l(C, _), \+ ( I0 = call(id(F), _), atom(F), cpp_class_method(C, F, _, _, _, _) ), cpp_at_line(L, cpp_in_class(C, cpp_ref_init_check(T, I0))), fail.   % what its reference binds (1.6.214, as a namespace's object's)
 cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T00, I0)]), Out) :- cpp_class_l(C, _), I0 \== none, catch(cpp_in_class(C, cpp_ref_written(T00, T0)), _, fail),   % A STATIC DATA MEMBER THAT IS A REFERENCE THE RUN TIME BINDS (1.6.196, cpp_static_ref/5)
     atomic_list_concat([C, '.', N], Name), cpp_in_class(C, cpp_global_ref_decls(L, C, Sto, B, Name, T0, I0, Out)), !.
 cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), Out) :- cpp_class_l(C, _), nb_getval('$cpp_in_lib', no), Init = init(_), atomic_list_concat([C, '.', N], Name),   % AN ARRAY OF OBJECTS THAT CONSTRUCT IS MADE AS A NAMESPACE'S IS (1.6.214; [dcl.init.aggr]/5): `const S H::u[2] = {8, 9};' was data of no class, LLVM's error

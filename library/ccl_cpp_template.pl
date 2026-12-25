@@ -722,7 +722,7 @@ cpp_instantiate_class_(N, Args, Name) :-
     ( member(A, Args), cpp_unexpanded_pack(A) -> cpp_refuse(0, pack_unexpanded_argument(N)) ; true ),   % nor over a pack expansion that no binding expanded (0.205, cpp_unexpanded_pack/1)
     ( cpp_class_template(N, Args, TPs, Item) -> true ; cpp_refuse(0, template_without_body(N)) ),
     ( cpp_bind_targs(TPs, Args, B) -> true ; cpp_trace(bind_failed(N)), fail ),
-    cpp_constraints_hold(N, TPs, B),
+    cpp_constraints_of('class template', N, TPs, B),
     ( cpp_instance_name(N, TPs, B, Name) -> ( nb_current('$cpp_where', W1) -> true ; W1 = top ), cpp_trace(want(Name, in(W1))) ; cpp_trace(name_failed(N)), fail ),
     assertz('$cpp_iname'(N, Args, Name)),
     ( '$cpp_nested_tmpl'(EC, _, N) -> cpp_encloses(Name, EC) ; true ),   % an instance of a MEMBER class template is enclosed by the class that holds the template
@@ -767,9 +767,10 @@ cpp_inc_handler(U, T) :- ( T = ref(_, T1) ; T = rref(_, T1) ), !, cpp_inc_type(U
 cpp_inc_handler(U, T) :- catch(ccl_resolve_type(T, ptr(_, T1)), _, fail), !, cpp_inc_type(U-pointer, T1).
 cpp_inc_handler(U, T) :- cpp_inc_type(U-object, T).
 %% ... and a scope's name, `I::z' and `TF<int>::z'
-cpp_inc_scope(P) :- is_list(P), nb_getval('$cpp_in_lib', no), last(P, N), ( atom(N) -> ir_cpp_class_spelled(N) ; N = tmpl(_, _) ), ( P = [N] -> S = N ; append(P0, [N], P), S = scoped(P0, N) ), cpp_inc_type(scope, base([], [typedef(S)])).
+cpp_inc_scope(P) :- is_list(P), nb_getval('$cpp_in_lib', no), last(P, N), ( atom(N) -> ir_cpp_class_spelled(N), \+ ( catch('$cpp_ns_names'(NsL), _, fail), memberchk(N, NsL) ) ; N = tmpl(_, _) ), ( P = [N] -> S = N ; append(P0, [N], P), S = scoped(P0, N) ), cpp_inc_type(scope, base([], [typedef(S)])).
 cpp_inc_use_of(V, X, C) :- ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T1), ( V == pointee -> ccl_resolve_type(T1, R), ( R = ptr(_, T) ; R = arr(_, T) ) ; T = T1 ), !, cpp_inc_class(T, C).
-cpp_inc_class(T0, C) :- ( T0 = base(_, [typedef(_)]) -> T = T0 ; catch(ccl_resolve_type(T0, T), _, fail) ), T = base(_, [S]), ( S = typedef(N) ; S = struct(N, none) ; S = union(N, none) ; S = class(N, none) ), atom(N), N \== anon,
+cpp_inc_class(T0, C) :- ( T0 = base(_, [typedef(_)]) -> T = T0 ; catch(ccl_resolve_type(T0, T), _, fail) ), T = base(_, [S]), ( S = typedef(N) ; S = struct(N, none) ; S = union(N, none) ; S = class(N, none) ), atom(N), N \== anon, cpp_rc_pend_say(N),   % (its words that waited for a use that asks it complete)
+   
     ( catch('$cpp_inst_fault'(N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail) -> C = faulty(N) ; cpp_undef_inst(N) -> C = undef(N) ; ir_cpp_incomplete_name(N), \+ catch(ccl_tag(N, _), _, fail), \+ cpp_new_nested(T), C = fwd(N) ), !.
 cpp_inc_operands(A, B) :- ( nb_getval('$cpp_in_lib', no), ( catch(cpp_inc_use_of(value, A, C), _, fail) ; catch(cpp_inc_use_of(value, B, C), _, fail) ) -> ( C = fwd(_), catch(( ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_unref(TA0, TA), ccl_unref(TB0, TB), ir_type_aka(TA, WA), ir_type_aka(TB, WB) ), _, fail) -> cpp_refuse_stmt(binary_operands(WA, WB)) ; cpp_inc_refuse(operand, C) ) ; true ).
 cpp_inc_refuse(_, undef(C)) :- !, cpp_undef_words(C, W), cpp_refuse_stmt(W).

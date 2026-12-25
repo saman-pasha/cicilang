@@ -87,10 +87,62 @@ cpp_member_req_holds(C, Qs, Ps, R) :- cpp_this_type(C, Qs, ThisT), cpp_plain_par
     ;   nb_setval('$cpp_req_ctx', X0), cpp_trace(member_req_unmet(C, R)), fail ).
 cpp_requirements_hold([]).
 cpp_requirements_hold([R|Rs]) :- ( cpp_requirement_holds(R) -> true ; cpp_trace(requirement_unmet(R)), fail ), cpp_requirements_hold(Rs).
+cpp_requirement_holds(at(_, R)) :- !, cpp_requirement_holds(R).
+cpp_requirement_holds(compound(E, nothrow(C))) :- !, cpp_requirement_holds(compound(E, none)), cpp_satisfied(noexcept_expr(E)), cpp_requirement_holds(compound(E, C)).   % (1.6.214; [expr.prim.req.compound]/1)
 cpp_requirement_holds(expr(E)) :- cpp_req_ctx(X), cpp_unevaluated(cpp_expr(X, E, E1)), ccl_type_of(E1, T), T \== unknown, \+ cpp_bare_template_type(T).
 cpp_requirement_holds(type(T0)) :- cpp_type(T0, T), ccl_resolve_type(T, R), \+ R = base(_, [typedef(_)]).
 cpp_requirement_holds(compound(E, C)) :- cpp_req_ctx(X), cpp_unevaluated(cpp_expr(X, E, E1)), ccl_type_of(E1, T0), T0 \== unknown, \+ cpp_bare_template_type(T0), ( C == none -> true ; cpp_decltype_paren_src(E, E1, T), cpp_concept_of(C, T) ).
 cpp_requirement_holds(nested(E)) :- cpp_satisfied(E).
+%% WHY A CONSTRAINT DOES NOT HOLD (1.6.214; clang's DiagnoseUnsatisfiedConstraint): a call of a constrained template, a class template's name, a constrained `auto' and a
+%% static assertion of a concept were `not lowered yet: constraint_not_satisfied(f)', or the error alone. Of a conjunction the first part that fails is told, of a disjunction
+%% each, `because' and then `and'; a concept-id with its own expression after it, `because 'S' does not satisfy 'Number'', of several arguments `because 'Same<char, int>'
+%% evaluated to false'; a requires-expression's first requirement that fails; and an atom as it stands under the arguments, a comparison of integers with its two values.
+%% Each note stands at its token: At is at(From, Keys), the head of the template or the concept that holds the clause, and the first word of each of its atoms in order
+cpp_unsat_notes(TPs, B, From, Ns) :- findall(R, member(requires(R), TPs), Rs), findall(K, ( member(R, Rs), cpp_unsat_keys(R, Ks0), member(K, Ks0) ), Ks), cpp_unsat_clauses(Rs, B, at(From, Ks), 0, Ns).
+cpp_unsat_clauses([R|Rs], B, At, I, Ns) :- cpp_subst(R, B, R1), ( cpp_unsat_holds(R1) -> cpp_unsat_keys(R, Ks), length(Ks, K), I1 is I + K, cpp_unsat_clauses(Rs, B, At, I1, Ns) ; cpp_unsat(R, R1, At, I, because, Ns) ).
+cpp_unsat_holds(E) :- catch(cpp_with_req_ctx(none, cpp_isolated(cpp_satisfied(E))), error(not_lowered(_), _), fail), !.
+cpp_unsat_keys(paren(E), Ks) :- !, cpp_unsat_keys(E, Ks).
+cpp_unsat_keys(bin(Op, A, B), Ks) :- memberchk(Op, ['&&', '||']), !, cpp_unsat_keys(A, K1), cpp_unsat_keys(B, K2), append(K1, K2, Ks).
+cpp_unsat_keys(E, [K]) :- ( cpp_unsat_key(E, K) -> true ; K = none ).
+cpp_unsat_key(E, K) :- ( E = tmpl(K, _) ; E = id(K) ), !, atom(K).
+cpp_unsat_key(scoped(_, X), K) :- !, ( atom(X) -> K = X ; cpp_unsat_key(X, K) ).
+cpp_unsat_key(E, K) :- functor(E, F, _), member(F-K, [requires_expr-requires, sizeof_type-sizeof, sizeof-sizeof, noexcept_expr-noexcept, alignof_type-alignof]), !.
+cpp_unsat_key(fold(_, X, _), K) :- !, cpp_unsat_key(X, K).
+cpp_unsat_key(bin(_, X, _), K) :- !, cpp_unsat_key(X, K).
+cpp_unsat_key(E, K) :- compound(E), arg(1, E, X), cpp_unsat_key(X, K).
+cpp_unsat_place(at(line(L), _), _, line(L)) :- !.
+cpp_unsat_place(at(From, Ks), I, ctok(From, K, N)) :- length(Pre, I), append(Pre, [K|_], Ks), !, findall(x, ( member(K1, Pre), K1 == K ), Xs), length(Xs, N).
+cpp_unsat_place(at(From, _), _, ctok(From, none, 0)).
+cpp_unsat(E0, paren(E), At, I, F, Ns) :- !, ( E0 = paren(E1) -> true ; E1 = E0 ), cpp_unsat(E1, E, At, I, F, Ns).
+cpp_unsat(E0, bin(Op, A, B), At, I, F, Ns) :- memberchk(Op, ['&&', '||']), !, ( E0 = bin(Op, A0, B0) -> cpp_unsat_keys(A0, Ks), length(Ks, K), I1 is I + K ; A0 = E0, B0 = E0, I1 = I ),
+    ( Op == '||' -> cpp_unsat(A0, A, At, I, F, N1), cpp_unsat(B0, B, At, I1, and, N2), append(N1, N2, Ns) ; cpp_unsat_holds(A) -> cpp_unsat(B0, B, At, I1, F, Ns) ; cpp_unsat(A0, A, At, I, F, Ns) ).
+cpp_unsat(_, E, At, I, F, Ns) :- cpp_unsat_id(E, C, As), !, cpp_unsat_place(At, I, P), cpp_types(As, As1), Ns = [n(P, [F|Ps])|Ns1],
+    findall(S, ( member(A, As1), dr_ci_arg(A, S) ), Ss), ( Ss = [S1] -> Ps = [' ''', S1, ''' does not satisfy ''', C, ''''] ; atomic_list_concat(Ss, ', ', S2), Ps = [' ''', C, '<', S2, '>'' evaluated to false'] ),
+    once('$cpp_concept'(C, concept(TPs, X))), cpp_bind_targs(TPs, As1, B), cpp_subst(X, B, X1), cpp_unsat_keys(X, Ks), cpp_unsat(X, X1, at(concept(C), Ks), 0, because, Ns1).
+cpp_unsat(E0, requires_expr(Ps0, Rs), At, I, F, Ns) :- !, ( E0 = requires_expr(_, Rs0) -> true ; Rs0 = Rs ), cpp_unsat_place(At, I, P), cpp_plain_params(Ps0, Ps), cpp_in_frame(( ccl_declare_params(Ps), cpp_unsat_reqs(Rs0, Rs, P, F, Ns) )).
+cpp_unsat(_, E, At, I, F, [n(P, [F|Ps])]) :- cpp_unsat_place(At, I, P),
+    (   catch(cpp_satisfied(E), error(not_lowered(_), _), true), \+ catch(cpp_satisfied(E), error(not_lowered(_), _), fail), cpp_unsat_msg(E, M) -> Ps = [' substituted constraint expression is ill-formed: ', M]
+    ;   dr_as_text(E, 0, T), ( E = bin(Op, A, B), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), cpp_unsat_int(A, X), cpp_unsat_int(B, Y) -> Ps = [' ''', T, ''' (', X, ' ', Op, ' ', Y, ') evaluated to false'] ; Ps = [' ''', T, ''' evaluated to false'] ) ).
+cpp_unsat_id(scoped(_, X), C, As) :- !, cpp_unsat_id(X, C, As).
+cpp_unsat_id(tmpl(C, As), C, As) :- cpp_concept_known(C).
+cpp_unsat_int(E, X) :- ( once(ccl_const_eval(E, X)) -> true ; catch(( cpp_expr(none, E, E1), cpp_with_ce(cpp_const_value(E1, X)) ), _, fail) ), integer(X).
+cpp_unsat_reqs([R0|Rs0], [R|Rs], P, F, Ns) :- ( catch(cpp_requirement_holds(R), error(not_lowered(_), _), fail) -> cpp_unsat_reqs(Rs0, Rs, P, F, Ns) ; ( R = at(L, R1) -> R0 = at(_, R2), P1 = line(L) ; R1 = R, R2 = R0, P1 = P ), cpp_unsat_req(R2, R1, P1, F, Ns) ).
+cpp_unsat_req(type(T0), type(T), P, F, [n(P, [F, ' ''typename ', S, ''' would be invalid: ', M])]) :- cpp_unsat_type_text(T0, S), cpp_unsat_type_msg(T, M).
+cpp_unsat_req(expr(E0), expr(E), P, F, [n(P, [F, ' ''', S, ''' would be invalid: ', M])]) :- dr_as_text(E0, 0, S), cpp_unsat_msg(E, M).
+cpp_unsat_req(nested(E0), nested(E), P, F, Ns) :- cpp_unsat(E0, E, at(P, []), 0, F, Ns).
+cpp_unsat_req(compound(E0, C0), compound(E, C), P, F, Ns) :-
+    (   \+ catch(cpp_requirement_holds(compound(E, none)), error(not_lowered(_), _), fail) -> cpp_unsat_req(expr(E0), expr(E), P, F, Ns)
+    ;   C = nothrow(C1) -> ( cpp_unsat_holds(noexcept_expr(E)) -> C0 = nothrow(C2), cpp_unsat_req(compound(E0, C2), compound(E, C1), P, F, Ns) ; dr_as_text(E, 0, S), Ns = [n(P, [F, ' ''', S, ''' may throw an exception'])] )
+    ;   cpp_req_ctx(X), cpp_unevaluated(cpp_expr(X, E, E1)), cpp_decltype_paren_src(E, E1, T), cpp_unsat_with(C, T, C3), cpp_unsat(C3, C3, at(P, []), 0, F, Ns) ).
+cpp_unsat_with(scoped(_, X), T, E) :- !, cpp_unsat_with(X, T, E).
+cpp_unsat_with(id(C), T, tmpl(C, [T])).
+cpp_unsat_with(tmpl(C, As), T, tmpl(C, [T|As])).
+cpp_unsat_type_text(T, S) :- ir_type_aka(T, S0), ( atom_concat('typename ', S, S0) -> true ; S = S0 ).
+cpp_unsat_type_msg(T, M) :- catch(( cpp_type(T, _), fail ), error(not_lowered(W), _), true), cpp_unsat_words(W, M).
+%% ... an expression's error, by the words that the refusal has, else by its operands' types
+cpp_unsat_msg(E, M) :- cpp_req_ctx(X), catch(( cpp_unevaluated(cpp_expr(X, E, _)), fail ), error(not_lowered(W), _), true), !, cpp_unsat_words(W, M).
+cpp_unsat_msg(bin(Op, A, B), M) :- ccl_type_of(A, TA), ccl_type_of(B, TB), TA \== unknown, TB \== unknown, Op \== ',', !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), atomic_list_concat(['invalid operands to binary expression (\'', SA, '\' and \'', SB, '\')'], M).
+cpp_unsat_words(W, M) :- dr_dry(error(not_lowered(W), where(file, line(1))), Ps), dr_parts_text(Ps, M), \+ sub_atom(M, 0, _, _, 'not lowered yet').
 %% A COMPOUND REQUIREMENT'S TYPE IS decltype((e)) ([expr.prim.req.compound]; 0.109): an lvalue is `T &', a call its
 %% declared reference -- `{ __lhs = std::forward<_Rhs>(__rhs) } -> same_as<_Lhs>' is assignable_from's, with _Lhs a
 %% reference, and read as the plain type no iterator was weakly_incrementable, no vector a range
@@ -331,7 +383,7 @@ cpp_pf_fn_pairs(TPs, B, Ps, Prs) :-
     findall(P, ( member(tparam(K, X, _), TPs), memberchk(X-A, B), cpp_pf_tparam_name(X, Ps, XN), cpp_pf_arg(K, A, yes, AS), atomic_list_concat([XN, ' = ', AS], P) ), Prs).
 %% an `auto' parameter's invented template parameter `$A<k>' is named by the parameter, `x:auto', as clang names it
 cpp_pf_tparam_name(X, Ps, XN) :- atom_concat('$A', KA, X), atom_number(KA, K), !,
-    findall(N, ( member(P, Ps), arg(1, P, T), cpp_pf_has_auto(T), arg(2, P, N) ), Ns),
+    findall(N, ( member(P, Ps), arg(1, P, T), ( cpp_pf_has_auto(T) -> true ; ck_sub_term(X1, T), X1 == X -> true ), arg(2, P, N) ), Ns),
     ( nth1(K, Ns, N), atom(N), N \== anon -> atom_concat(N, ':auto', XN) ; atomic_list_concat(['auto:', K], XN) ).
 cpp_pf_tparam_name(X, _, XN) :- \+ sub_atom(X, 0, 1, _, '$'), XN = X.
 cpp_pf_has_auto(base(_, [auto])) :- !.

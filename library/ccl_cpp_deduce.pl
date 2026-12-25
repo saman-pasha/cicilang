@@ -144,8 +144,11 @@ cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
     cpp_args_agree(F, PsD, As, TPs, B0), ( cpp_deduce_args_checked(PsD, As, TPs, B0, B1) -> true ; cpp_trace(sig_failed(F, deduce(B0))), fail ),
     ( cpp_bind_defaults(TPs, B1, B2) -> true ; cpp_trace(sig_failed(F, defaults(B1))), fail ), cpp_vbinds_typed(TPs, B2, B),   % a value parameter's argument of its type, whatever bound it: given, deduced, a default (0.199)
     ( cpp_all_bound(TPs, Ps, B) -> true ; cpp_trace(sig_failed(F, unbound(B))), fail ),   % A PARAMETER TYPE STILL NAMING A TEMPLATE PARAMETER after deduction and the defaults is no candidate ([temp.deduct]: deduction failed): an argument the deduction could not type left `reverse_iterator<_Up>' free, and the acceptance step instantiated it on the free name -- 147,000 flattens to the cap (the C++23 optional probe)
-    ( cpp_constraints_hold(F, TPs, B) -> true ; cpp_trace(sig_failed(F, constraints(B))), fail ),
+    ( catch(cpp_constraints_hold(F, TPs, B), error(not_lowered(constraint_not_satisfied(F)), Wh), cpp_constraint_refused(F, Wh)) -> true ; cpp_trace(sig_failed(F, constraints(B))), fail ),
     ( cpp_own_accept(F, cpp_params_accept(Ps, As, B)) -> true ; cpp_trace(sig_failed(F, accept(B))), fail ).
+%% ... the program's template whose constraint does not hold is no candidate, `no matching function for call to 'f'' (1.6.214; cpp_unsat_notes/4)
+cpp_constraint_refused(F, _) :- nb_getval('$cpp_in_lib', no), atom(F), \+ sub_atom(F, _, _, _, '.'), !, cpp_refuse_stmt(no_matching_call(F)).
+cpp_constraint_refused(F, Wh) :- throw(error(not_lowered(constraint_not_satisfied(F)), Wh)).
 %% A PARAMETER THAT TWO ARGUMENTS DEDUCE DIFFERENTLY ([temp.deduct.type]/2; 1.6.196, every form of a parameter 1.6.214): `f(1, 2.0)' of the program's `template <class T> void f(T, T)' took the
 %% first argument's type and converted the second, and `o(&y, 2)' over `const int y' and `int o(T *, T)' called it with no word beside another o, where T is `const int' and `int'; clang++ has no such
 %% candidate. Each parameter that names a shared one is deduced alone, as the call deduces it, and the types that two give are the same type, qualifiers too. And a parameter `T *'
@@ -582,6 +585,10 @@ cpp_constraints_hold(N, TPs, B) :- ( memberchk(requires(_), TPs) -> cpp_isolated
 cpp_constraints_hold_([], _, _).
 cpp_constraints_hold_([requires(R)|TPs], N, B) :- !, cpp_subst(R, B, R1), ( cpp_satisfied(R1) -> true ; cpp_refuse(0, constraint_not_satisfied(N)) ), cpp_constraints_hold_(TPs, N, B).
 cpp_constraints_hold_([_|TPs], N, B) :- cpp_constraints_hold_(TPs, N, B).
+%% ... a class template's, `constraints not satisfied for class template 'Box' [with T = double]' in the program's code (1.6.214; [temp.names]/8); its notes are made where the error is said
+cpp_constraints_of(K, N, TPs, B) :- catch(cpp_constraints_hold(N, TPs, B), error(not_lowered(constraint_not_satisfied(N)), Wh), cpp_constraints_refused(K, N, TPs, B, Wh)).
+cpp_constraints_refused(K, N, TPs, B, _) :- nb_getval('$cpp_in_lib', no), atom(N), catch(cpp_pf_fn_pairs(TPs, B, [], Prs), _, fail), !, nb_setval('$cpp_unsat', u(N, TPs, B)), atomic_list_concat(Prs, ', ', BT), cpp_refuse_stmt(constraints_unmet(K, N, BT)).
+cpp_constraints_refused(_, _, _, _, Wh) :- throw(error(not_lowered(constraint_not_satisfied(none)), Wh)).
 cpp_bind_explicit(TPs, As0, B) :- cpp_targ_sets(TPs, As0, As), cpp_bind_explicit_(TPs, As, B).
 cpp_bind_explicit_([], _, []) :- !.
 cpp_bind_explicit_(_, [], []) :- !.

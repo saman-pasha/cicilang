@@ -6581,7 +6581,7 @@ ccl_class_twin(_, _, Ms, Ms, S, S).
 %% that a header or a namespace's using may give, a path's and a template-id's are asked nothing here
 ccl_bases_check(Bs0, N, L, Bs) :- ( ccl_prog_text -> ccl_bases_ok(Bs0, N, L, Bs) ; Bs = Bs0 ).
 ccl_bases_ok([], _, _, []).
-ccl_bases_ok([base(_, scoped([P|_], X))|Bs0], N, L, Bs) :- atom(P), atom(X), \+ memberchk(P, [std, global]), \+ ccl_dep_base(P), \+ ccl_use_known(P), \+ ( nb_current('$ccl_prog_nsdecl', Ds), member(Q0-_, Ds), memberchk(P, Q0) ), ccl_here(F, _), dr_en_toks(F, Ts), \+ ( member(tok(kw, namespace, _), Ts), append(_, [tok(id, P, _), tok(p, NP, _)|_], Ts), memberchk(NP, ['{', '=']) ), !,
+ccl_bases_ok([base(_, scoped([P|_], X))|Bs0], N, L, Bs) :- atom(P), atom(X), \+ ccl_use_known(X), \+ memberchk(P, [std, global]), \+ ccl_dep_base(P), \+ ccl_use_known(P), \+ ( nb_current('$ccl_prog_nsdecl', Ds), member(Q0-_, Ds), memberchk(P, Q0) ), ccl_here(F, _), dr_en_toks(F, Ts), \+ ( member(tok(kw, namespace, _), Ts), append(_, [tok(id, P, _), tok(p, NP, _)|_], Ts), memberchk(NP, ['{', '=']) ), !,
     ccl_refuse_on(F, L, ['use of undeclared identifier \'', P, '\'']), ccl_refuse_on(F, L, ['expected class name']), ccl_bases_ok(Bs0, N, L, Bs).
 ccl_bases_ok([B|Bs0], N, L, Bs) :- B = base(_, Q), ( atom(Q), \+ ccl_dep_base(Q), ccl_here(F, _), ccl_base_fault(Q, N, F, L, W, Ns) -> ccl_refuse_noted_on(F, L, [W], Ns), Bs = Bs1 ; Bs = [B|Bs1] ), ccl_bases_ok(Bs0, N, L, Bs1).
 ccl_base_fault(Q, _, _, _, 'expected class name', []) :- \+ ccl_use_known(Q), !.
@@ -8278,7 +8278,7 @@ ccl_bound_typed(B, L, B1) :- ccl_lang(cpp), !, ( ccl_prog_text, ccl_bound_cpp(B,
 ccl_bound_typed(B, L, B1) :- ( compound(B), ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_type_of(B, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; R = arr(_, _) ; ccl_is_float(R) ; R = base(_, [X]), compound(X), functor(X, K, _), memberchk(K, [struct, union]) ),
         catch(ir_type_aka(T, A), _, fail), atom(A) -> ccl_here(F, _), ccl_refuse_on(F, L, ['size of array has non-integer type \'', A, '\'']), B1 = int(1) ; B1 = B ).
 ccl_bound_cpp(B, Ws) :- ( B == nullptr -> A = 'std::nullptr_t', K = value ; ir_str_arr_text(B, A0) -> atom_concat('const ', A0, A), K = value ; compound(B), ( ccl_use_in_tmpl -> B = float(_) ; true ),
-        ( B = scoped(P, _), is_list(P), last(P, A), atom(A), ccl_scoped_enum(A) -> K = value
+        ( B = scoped(P, Ev), is_list(P), last(P, A), atom(A), ccl_scoped_enum(A), \+ ( nb_current('$ccl_prog_nsdecl', Dn), memberchk(P-Ev, Dn) ) -> K = value
         ; catch(( ccl_type_of(B, T), T \== unknown, ccl_resolve_type(T, R) ), _, fail), ( ccl_is_float(R) -> K = conv ; ( R = ptr(_, _) ; R = arr(_, _) ) -> K = value ), ( T = base(_, Ss) -> T1 = base([], Ss) ; T1 = T ), catch(ir_type_aka(T1, A), _, fail) ) ), atom(A), !,
     ( K == conv -> Ws = ['conversion from \'', A, '\' to \'__size_t\' (aka \'unsigned long\') is not allowed in a converted constant expression'] ; Ws = ['value of type \'', A, '\' is not implicitly convertible to \'__size_t\' (aka \'unsigned long\')'] ).
 ccl_arr_bound(none) --> ccl_p('*'), ccl_peek(p, ']'), !.
@@ -10499,10 +10499,12 @@ ccl_lambda_specs([]) --> [].
 %% the requirements of a requires-expression: typename T; { e } -> C; requires e; e;
 ccl_requirements(Env, [R|Rs]) --> ccl_requirement(Env, R), !, ccl_requirements(Env, Rs).
 ccl_requirements(_, []) --> [].
-ccl_requirement(Env, type(T)) --> ccl_peek(kw, typename), !, ccl_type_name(Env, T), ccl_p(';').   % the specifiers read `typename' themselves (0.115; reader 109): eaten here, `typename _Rp::key_type;' with `key_type' declared nowhere yet was no type, and <print>'s `format_kind' stopped the read
-ccl_requirement(_, compound(E, C)) --> ccl_p('{'), !, ccl_expr(E), ccl_p('}'), ( ccl_p('->'), ccl_cond_expr(C) ; { C = none } ), ccl_p(';').
-ccl_requirement(_, nested(E)) --> ccl_kw(requires), !, ccl_cond_expr(E), ccl_p(';').
-ccl_requirement(_, expr(E)) --> ccl_expr(E), ccl_p(';').
+ccl_requirement(Env, at(L, R)) --> { ccl_prog_text }, !, ccl_line(L), ccl_requirement_(Env, R).   % the program's with its line, for the words of one that does not hold (1.6.214, cpp_unsat/6)
+ccl_requirement(Env, R) --> ccl_requirement_(Env, R).
+ccl_requirement_(Env, type(T)) --> ccl_peek(kw, typename), !, ccl_type_name(Env, T), ccl_p(';').   % the specifiers read `typename' themselves (0.115; reader 109): eaten here, `typename _Rp::key_type;' with `key_type' declared nowhere yet was no type, and <print>'s `format_kind' stopped the read
+ccl_requirement_(_, compound(E, C)) --> ccl_p('{'), !, ccl_expr(E), ccl_p('}'), ( ccl_kw(noexcept), !, { C = nothrow(C1) } ; { C = C1 } ), ( ccl_p('->'), ccl_cond_expr(C1) ; { C1 = none } ), ccl_p(';').   % (`{ E } noexcept -> C;', 1.6.214; [expr.prim.req.compound]: it was a syntax error)
+ccl_requirement_(_, nested(E)) --> ccl_kw(requires), !, ccl_cond_expr(E), ccl_p(';').
+ccl_requirement_(_, expr(E)) --> ccl_expr(E), ccl_p(';').
 ccl_cast_kw(static_cast, static). ccl_cast_kw(dynamic_cast, dynamic). ccl_cast_kw(reinterpret_cast, reinterpret). ccl_cast_kw(const_cast, const).
 ccl_lambda_caps([]) --> ccl_peek(p, ']'), !.
 ccl_lambda_caps([C|Cs]) --> ccl_lambda_cap(C), ( ccl_p(','), !, ccl_lambda_caps(Cs) ; { Cs = [] } ).

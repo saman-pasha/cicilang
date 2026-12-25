@@ -3413,6 +3413,8 @@ dr_value_text(incomplete_tentative(N), ['tentative definition has type ''', N, '
 dr_value_text(incomplete_new(N), ['allocation of incomplete type ''', N, '''']).   % ... C++'s new of it (1.6.61)
 dr_value_text(qual_def_undeclared(K, N, Ns), ['no ', K, ' named ''', N, ''' in namespace ''', Ns, '''']).
 dr_value_text(qual_def_undeclared_in(K, N, C), ['no ', K, ' named ''', N, ''' in ''', C, '''']).   % ... and `struct A::C { ... };' that A declared not   % C++'s `struct q::I { ... };' that q declared not (1.6.101)
+dr_value_text(constraints_unmet(K, N, B), ['constraints not satisfied for ', K, ' ''', S, ''' [with ', B, ']']) :- dr_short_name(N, S).   % (1.6.214, cpp_constraints_of/4)
+dr_value_text(deduced_unsatisfied(T, C), ['deduced type ''', T, ''' does not satisfy ''', C, '''']).
 dr_value_text(no_type_in_class(N, C), ['no type named ''', N, ''' in ''', C, '''']).   % ... and a class's (1.6.214)
 dr_value_text(no_type_in_ns(N, Ns), ['no type named ''', N, ''' in namespace ''', Ns, '''']).   % C++'s `n::U' of a namespace that declares no U (1.6.63)
 dr_value_text(array_value_init, ['array types cannot be value-initialized']).
@@ -5529,8 +5531,15 @@ dr_note_place(member(C0, M), F, L) :- dr_class_plain(C0, C), dr_member_line(F, C
 dr_note_place(class(C0), F, L) :- dr_class_plain(C0, C), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, L)|Rest], Ts), memberchk(K, [struct, class, union, enum]), dr_class_body_next(Rest), !.   % (an enumeration's name too, `enum E {' and `enum class E {'; 1.6.214)
 dr_note_place(base(C0, B0), F, L) :- dr_class_plain(C0, C), dr_class_plain(B0, B), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, _)|Rest], Ts), memberchk(K, [struct, class]), append(Hd, [tok(p, '{', _)|_], Rest), !, ( memberchk(tok(id, B, L), Hd) -> true ; append(_, [tok(p, ':', L)|_], Hd) ).   % a base in its class's head, a template's parameter among them (1.6.214)
 dr_note_place(in(C, L), F, L) :- ( atom(C), sub_atom(C, _, _, _, '.local_') -> true ; dr_note_place(class(C), F, _) ).   % a line of a class that the file itself defines, a block's among them
+dr_note_place(ctok(concept(C), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(_, [tok(_, concept, _), tok(id, C, L0)|R], Ts), !, dr_ctok(R, K, N, L0, L).   % a constraint's atom in its concept or in its template's head (1.6.214, cpp_unsat_place/3)
+dr_note_place(ctok(head(tmpl(C)), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(Pre, [tok(_, C, L0)|_], Ts), last(Pre, tok(_, K0, _)), memberchk(K0, [struct, class, union]), !, dr_ctok_head(Pre, R), dr_ctok(R, K, N, L0, L).
+dr_note_place(ctok(head(abbr(L0)), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(_, [tok(A, X, L0)|R], Ts), !, dr_ctok([tok(A, X, L0)|R], K, N, L0, L).
+dr_note_place(ctok(head(line(L0)), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(Pre, [tok(A, X, L0)|R0], Ts), !, dr_ctok_head(Pre, R1), append(R1, [tok(A, X, L0)|R0], R), dr_ctok(R, K, N, L0, L).
 dr_note_place(fn(operator(_), L), F, L) :- !, dr_file_tokens(F, Ts), memberchk(tok(kw, operator, L), Ts).   % a free operator's (1.6.214)
 dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), ( memberchk(tok(id, N, L), Ts) -> true ; atomic_list_concat(Ns, '.', N), last(Ns, M), memberchk(tok(id, M, L), Ts) -> true ; sub_atom(N, 0, _, _, 'op.'), memberchk(tok(_, operator, L), Ts) ).   % a namespace's, `n.f', by its own word (1.6.214)
+dr_ctok_head(Pre, R) :- ( append(_, [tok(_, template, _)|R1], Pre), \+ memberchk(tok(_, template, _), R1) -> R = R1 ; R = Pre ).
+dr_ctok(Ts, K, N, L0, L) :- ( K \== none, dr_ctok_nth(Ts, K, N, L1) -> L = L1 ; L = L0 ).
+dr_ctok_nth([tok(_, X, L)|Ts], K, N, L1) :- ( X == K -> ( N =:= 0 -> L1 = L ; N1 is N - 1, dr_ctok_nth(Ts, K, N1, L1) ) ; dr_ctok_nth(Ts, K, N, L1) ).
 dr_class_plain(C0, C) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), atom(C1) -> true ; C1 = C0 ), atomic_list_concat(Ps, '.', C1), last(Ps, C).   % the name that the class's own text has
 dr_class_scoped(C0, F, L, R) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), atom(C1) -> true ; atom(C0), C1 = C0 ), atomic_list_concat(Ps, '.', C1), append(Pf, [C], Ps), Pf \== [], dr_file_tokens(F, Ts),
     append(Pre, [tok(_, K, _), tok(id, C, L)|Rest], Ts), memberchk(K, [struct, class, union]), dr_class_body_next(Rest), reverse(Pre, Rs), dr_en_scopes(Rs, Sc), Sc == Pf, append(_, [tok(p, '{', _)|R], Rest), !.
