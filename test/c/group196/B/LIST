@@ -544,3 +544,15 @@ anonptr|w|anonptr1.c|-ferror-limit=0
 anonplace|w|anonplace1.c|-ferror-limit=0
 libcallee|w|libcallee2.c|-ferror-limit=0
 elideanon|w|elideanon1.c|
+listorder|w|listorder1.c|
+litline|w|litline1.c|
+libnested|w|libnested1.c|-ferror-limit=0
+libnested|w|libnested2.c|-ferror-limit=0
+libnested|w|libnested3.c|-ferror-limit=0
+castmacro|w|castmacro1.c|-ferror-limit=0
+fmtvalue|w|fmtvalue1.c|-ferror-limit=0
+fmtvalue|w|fmtvalue2.cpp|-ferror-limit=0
+absword|w|absimplicit1.c|-ferror-limit=0
+absword|w|absarray1.c|-ferror-limit=0
+sizeofmac|w|sizeofmac1.c|-ferror-limit=0
+valisttag|w|valisttag1.c|-ferror-limit=0

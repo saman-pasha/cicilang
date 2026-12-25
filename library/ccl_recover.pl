@@ -513,7 +513,7 @@ ir_rc_inc_site(_, _, _, E, E).
 ir_rc_abs(call(id(F), [A]), W) :- ir_rc_abs_word(F, A, W, M), !, ir_rc_add(word(tokw(M, ' [-Wabsolute-value]'))).
 ir_rc_abs(_, _).
 ir_rc_abs_word(F, A, W, M) :- memberchk(F, [abs, labs, llabs, imaxabs, '__builtin_abs', '__builtin_labs', '__builtin_llabs']), W = c_int_conversion(_, passing, T, _, _), catch(ccl_type_of(A, T0), _, fail), catch(ccl_resolve_type(T0, R), _, fail),
-    ( R = arr(_, _) -> K = array ; R = fn(_, _, _) -> K = function ; R = ptr(_, _) -> K = pointer ), !, atomic_list_concat(['taking the absolute value of ', K, ' type \'', T, '\' is suspicious'], M).
+    ( ( R = arr(_, _) ; catch(ir_string_literal(A), _, fail) ) -> K = array ; R = fn(_, _, _) -> K = function ; R = ptr(_, _) -> K = pointer ), !, atomic_list_concat(['taking the absolute value of ', K, ' type \'', T, '\' is suspicious'], M).
 %% the lowering of an expression asked for its error alone: no word, no state left
 ir_rc_try(X, E) :- nb_setval('$ir_fail_note', none), ir_rc_snap(Sn), ir_dry_undo(U), nb_setval('$ir_quiet', yes), nb_setval('$ir_rec', no), ( catch(\+ \+ ir_expr(X, _, _, _), E0, true) -> true ; E0 = none ),   % (the words that it counts are counted once more where they are said, 1.6.214)
     ir_dry_undone(U), ir_rc_restore(Sn), ( nonvar(E0), ir_rc_through(E0), E0 \== none -> throw(E0) ; true ), E = E0.
@@ -1066,9 +1066,9 @@ dr_error_note(F0, E, N0) :- E = error(_, W), ( E = error(not_lowered(access(A, C
 %% the note was not said
 dr_en_macros(E, N, F) :- atom(F), dr_en_line(E, L0), integer(L0), catch(dr_xtok_file(F, _, _), _, fail), nb_setval('$dr_en_x', F), ( catch(dr_en(E, N, F), _, fail) -> true ; true ), nb_setval('$dr_en_x', none).
 dr_en(E, param(C, DL, I, PN), F) :- !, dr_en_line(E, L), dr_warn_note(noted(none, param(C, DL, I, PN)), F, L).
-dr_en(E, lib(C, I), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, C, DL), _, fail), !, dr_en_line(E, L), dr_warn_note(noted(none, param_in(P, C, DL, I)), F, L).
+dr_en(E, lib(C, I), F) :- !, dr_lib_decl(F, C, P, DL), !, dr_en_line(E, L), dr_warn_note(noted(none, param_in(P, C, DL, I)), F, L).
 dr_en(E, callee(N, block), F) :- !, dr_en_line(E, L), dr_en_any(F, N, L, L0), dr_note_line(F, L0, ['''', N, ''' declared here']).
-dr_en(_, callee(N, lib), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, N, _), _, fail), catch(dr_en_lib_fn(P, N, DL), _, fail), !, dr_note_line(P, DL, ['''', N, ''' declared here']).   % a library function's, which no builtin of clang's is (1.6.214): `perror();' named its declaration nowhere
+dr_en(_, callee(N, lib), F) :- !, dr_lib_decl(F, N, P, _), catch(dr_en_lib_fn(P, N, DL), _, fail), !, dr_note_line(P, DL, ['''', N, ''' declared here']).   % a library function's, which no builtin of clang's is (1.6.214): `perror();' named its declaration nowhere
 dr_en(_, callee(N, DL), F) :- !, \+ dr_lib_fn(N, _, _), ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> PF = P ; PF = F ), ( catch(dr_name_line(PF, DL, N, L1), _, fail) -> true ; L1 = DL ), dr_note_line(PF, L1, ['''', N, ''' declared here']).
 dr_en(_, cands(N, L, CN, Ws), F) :- !, dr_en_cands(F, N, L, CN, Ls), forall(( member(c(I, T), Ws), nth1(I, Ls, L0) ), ( dr_en_cand(T, Tx), dr_note_line(F, L0, Tx) )).
 dr_en(E, both(N1, N2), F) :- !, ignore(dr_en(E, N1, F)), ignore(dr_en(E, N2, F)).
@@ -1183,10 +1183,26 @@ dr_en_bind_head([tok(p, ',', _), tok(id, _, _)|R]) :- dr_en_bind_head(R).
 %% the line where the header P declares the function C
 dr_en_holds(S, A) :- string_codes(S, Cs), atom_codes(L, Cs), sub_atom(L, _, _, _, A), !.
 %% ... the line where the header declares the function, none of a comment's
-dr_en_lib_fn(P, C, DL) :- dr_file_tokens(P, Ts), append(_, [T0, tok(id, C, DL), tok(p, '(', _)|_], Ts), ( T0 = tok(id, _, _) ; T0 = tok(kw, _, _) ; T0 = tok(p, '*', _) ), integer(DL), !.
+dr_en_lib_fn(P, C, DL) :- dr_file_tokens(P, Ts), dr_file_lines(P, Ss), append(_, [T0, tok(id, C, DL), tok(p, '(', _)|_], Ts), ( T0 = tok(id, _, _) ; T0 = tok(kw, K, _), K \== return ; T0 = tok(p, '*', _) ), integer(DL), \+ dr_cpp_only(P, Ss, DL), !.
+%% ... IN THE HEADERS THAT THE FILE'S OWN #include LINES NAME, THEN IN THOSE THAT THEY INCLUDE (1.6.214): `sqrt(s)' is <bits/mathcalls.h>'s, `strcasecmp(3, s)' <strings.h>'s and `htons(s)'
+%% <netinet/in.h>'s, which <math.h>, <string.h> and <arpa/inet.h> include, and the note was not said; each function's place is looked for once
+dr_lib_decl(F, C, P, DL) :- ( nb_current('$dr_lib_decls', Ds), is_list(Ds) -> true ; Ds = [] ), memberchk(d(F, C, X), Ds), !, X = at(P, DL).
+dr_lib_decl(F, C, P, DL) :- ( nb_current('$dr_lib_decls', Ds), is_list(Ds) -> true ; Ds = [] ), ( dr_lib_decl_(F, C, P0, DL0) -> X = at(P0, DL0) ; X = none ), nb_setval('$dr_lib_decls', [d(F, C, X)|Ds]), X = at(P, DL).
+dr_lib_decl_(F, C, P, DL) :- nb_current('$dr_inc_chains', Cs), findall(H, ( member(H-_, Cs), atom(H), H \== F ), Hs), dr_hdrs_in(Hs, P), catch(dr_en_lib(P, C, DL), _, fail), !.
+%% ... none of an `extern "C++" { ... }' block's nor of an `extern "C++" T f(...);' in C: <string.h> and <strings.h> declare strchr, strstr and index so for C++ first
+dr_cpp_only(P, Ss, DL) :- ccl_lang(c), atom_concat('$dr_cpp_only:', P, K), ( nb_current(K, Rs) -> true ; dr_cpp_blocks(Ss, 1, Rs), nb_setval(K, Rs) ), member(A-B, Rs), DL >= A, DL =< B, !.
+dr_cpp_blocks([], _, []).
+dr_cpp_blocks([S|Ss], N, Rs) :- N1 is N + 1,
+    (   string_codes(S, Cs), atom_codes(A, Cs), sub_atom(A, 0, _, _, 'extern "C++"') -> dr_cpp_block_end([S|Ss], N, 0, B, Rest), Rs = [N-B|Rs1], N2 is B + 1, dr_cpp_blocks(Rest, N2, Rs1)
+    ;   dr_cpp_blocks(Ss, N1, Rs) ).
+dr_cpp_block_end([], N, _, N, []).
+dr_cpp_block_end([S|Ss], N, D, B, Rest) :- string_codes(S, Cs), findall(x, member(0'{, Cs), Os), findall(x, member(0'}, Cs), Es), length(Os, O), length(Es, E), D1 is D + O - E,
+    ( D1 =:= 0, ( E > 0 ; memberchk(0';, Cs) ) -> B = N, Rest = Ss ; N1 is N + 1, dr_cpp_block_end(Ss, N1, D1, B, Rest) ).
 %% ... the builtins of clang's whose type asks the header's own, FILE's and jmp_buf's, which have no note either
 dr_lib_untyped(F) :- memberchk(F, [fopen, fread, fwrite, fprintf, vfprintf, fscanf, vfscanf, setjmp, '_setjmp', sigsetjmp, longjmp, '_longjmp', siglongjmp, vfork, getcontext]).
-dr_en_lib(P, C, DL) :- dr_file_lines(P, Ss), nth1(DL, Ss, S), string_codes(S, Cs), atom_codes(A, Cs), sub_atom(A, B, _, Af, C), Af > 0, sub_atom(A, _, Af, 0, R0), ( sub_atom(R0, 0, 2, _, ' (') ; sub_atom(R0, 0, 1, _, '(') ), ( B =:= 0 -> true ; B1 is B - 1, sub_atom(A, B1, 1, _, Ch), memberchk(Ch, [' ', '*', '\t']) ), \+ sub_atom(A, 0, _, _, '#'), !.
+dr_en_lib(P, C, DL) :- dr_redirect_name(C, _), dr_file_tokens(P, Ts), dr_macro_decl(P, C, Ts, 1, [tok(_, _, DL)|_]), !.   % (1.6.214)
+dr_en_lib(P, C, DL) :- catch(read_file_to_codes(P, Cs), _, fail), atom_codes(A, Cs), once(sub_atom(A, _, _, _, C)), dr_en_lib_fn(P, C, DL), !.
+dr_en_lib(P, C, DL) :- atom_concat(_, '/mathcalls.h', P), dr_file_tokens(P, Ts), dr_macro_decl(P, C, Ts, 1, [tok(_, _, DL)|_]).   % (1.6.214)
 dr_en_many(F) :- nb_current('$dr_inc_chains', Cs), append(_, [F0-_|R], Cs), F0 == F, memberchk(F-_, R), !.
 dr_en_line(error(_, where(_, line(L))), L) :- !.
 dr_en_line(_, 0).

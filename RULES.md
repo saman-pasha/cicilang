@@ -25430,6 +25430,11 @@ in the first topic (The ccllib gate).
   which none said; a call of another count says no null argument's word. A parameter that points to a function is named, `'__start_routine'` of pthread_create (`dr_param_line/7`), and one of a function that clang's builtins hold has
   clang's own type, `malloc("8")` passed to a `'__size_t' (aka 'unsigned long')` (`ir_to_aka/2`). A NUMBER GIVEN TO free is `attempt to call free on non-heap object '(void *)3' [-Wfree-nonheap-object]` (`ir_call_words/3`), and
   `free(3)` has it after its error. The builtins whose type asks a type of the header's own, fopen's FILE and longjmp's jmp_buf, have no note (`dr_lib_untyped/1`). `libcallee1.c`, `libcallee2.c`, `freenum1.c`.
+- ... A LIBRARY FUNCTION IS LOOKED FOR IN THE HEADERS THAT THE FILE NAMES, THEN IN THOSE THAT THEY INCLUDE (1.6.214; `dr_lib_decl/4`, `dr_en_lib/3`), each function once: `strcasecmp(3, s)` names <strings.h>'s `__s1`, `htons(s)`
+  <netinet/in.h>'s. A declaration is one by the file's tokens, no comment's, and in C none that `extern "C++"` holds, a block or one declaration (`dr_cpp_only/3`): `strchr(3, 'a')` named C++'s line of <string.h>. The names that
+  glibc's macros write are found too (`dr_macro_decl/5`): `__MATHCALL (sqrt,, (_Mdouble_ __x));` for sqrt, sqrtf and sqrtl, an intrinsic's call by its own name (`'$ir_math_fn'`), and `__REDIRECT (scanf, (...), __isoc99_scanf)`,
+  the C99 form and not C23's. A wide builtin's parameter is clang's own type, `wcslen(s)`'s a `'const int *'`, and a `va_list` parameter on x86-64 a `'struct __va_list_tag *'` (`ir_to_aka/2`, `ir_va_to/1`); `va_arg(f, int)` over
+  a pointer that is no list is refused, `first argument to 'va_arg' is of type 'const char *' and not 'va_list'`. `libnested1.c`, `libnested2.c`, `libnested3.c`, `valisttag1.c`.
 - A CONDITIONAL'S MISMATCH IS SAID AFTER ITS CONDITION'S AND ITS ARMS' WORDS (1.6.214; `ir_cond_mismatch_warn/4`), as the parse builds them; it stood before them. `condorder1.c`.
 - WHERE NOTHING IS EVALUATED AN ADDRESS IS NO TRUTH VALUE BUT IN A CONDITIONAL'S CONDITION (1.6.214; `ir_uneval_truth/2`): `sizeof(!s)`, `_Generic(!s, int: 1)` and `sizeof(s && 1)` over an array said `address of array 's'
   will always evaluate to 'true'`, which clang says of `sizeof(s ? 1 : 2)` alone. `unevaltruth1.c`.
@@ -26626,10 +26631,12 @@ in the first topic (The ccllib gate).
   `ir_lit_fp_text/3`, `ir_lit_bounds/3`, `ir_bitfield_warn/4`, `ir_bf_width/4`, `ir_bitfield_source/3`,
   `ir_scoped_enum_type/1`): a floating constant for an integer is `implicit conversion from 'double' to 'int' changes
   value from 2.5E-4 to 0 [-Wliteral-conversion]`, the value in clang's text of the source's precision (a float's eight
-  digits, a double's sixteen), and one out of the target's range `implicit conversion of out of range value from
+  digits of the float's own value, `0.7f` 0.69999999 since 1.6.214 (`ir_single/2`), a double's sixteen), and one out of the target's range `implicit conversion of out of range value from
   'double' to 'int' is undefined`, the range in floating numbers, a 64-bit low bound itself in it (1.6.120:
   `-9223372036854775808.0`, where `Lo - 1.0` rounds to Lo, was past a long long's range); a bool's target and a cast
-  none. A HEXADECIMAL LONG DOUBLE LITERAL WHERE LONG DOUBLE IS A DOUBLE
+  none. A FILE'S LIST SAYS WHAT CLANG'S PARSE SAYS FIRST (1.6.214; `ir_now_first/1`): `u8 v[] = { 256, 5.5, 300 };` says 5.5's word, then 300's and 256's, which clang
+  holds to the initializer's end, each run from the right; and a literal with a suffix or out of range on a later line of its statement is said at that line (`dr_value_tok/2`, `dr_valued/2`). `listorder1.c`,
+  `litline1.c`. A HEXADECIMAL LONG DOUBLE LITERAL WHERE LONG DOUBLE IS A DOUBLE
   (1.6.160, Apple's arm64; `ir_float_lit/4`): `0x1.9p1L` is read by the long double's value rule, which number_codes was not,
   and its word is clang's, `changes value from 3.125 to 3`, where none was said. A LONG DOUBLE LITERAL BY ITS EXACT VALUE (1.6.120; `ir_ld_lit/5`, `ir_ld_trunc/4`, `ir_lit_mag_bound/3`,
   `ir_ld_text/5`): its value as the long double holds it, the text rounded once (`ir_ld_value/2`, 0.154), its words to
@@ -26767,7 +26774,8 @@ in the first topic (The ccllib gate).
   than a pointer, no constant, no bool and no enumeration, cast to a pointer is `cast to 'void *' from smaller integer
   type 'int' [-Wint-to-void-pointer-cast]` or `[-Wint-to-pointer-cast]`, and in C a pointer cast to a narrower integer
   `cast to smaller integer type 'int' from 'int *' [-Wpointer-to-int-cast]`, `[-Wvoid-pointer-to-int-cast]` from a
-  void pointer, `[-Wpointer-to-enum-cast]` to an enumeration, a void pointer's `[-Wvoid-pointer-to-enum-cast]` since 1.6.214; a string literal plus any integer, a constant in the
+  void pointer, `[-Wpointer-to-enum-cast]` to an enumeration, a void pointer's `[-Wvoid-pointer-to-enum-cast]` since 1.6.214, each with the notes of the macros that write the
+  cast, `isalpha(s)`'s and `__isctype`'s (1.6.214, `dr_cast_at/4`: the casts to the word's type among the statement's tokens whose operand is the name that the word has, or no name alone; `castmacro1.c`); a string literal plus any integer, a constant in the
   literal's bound too (1.6.109: clang 18 and 23 say it of `"abc" + 1`, where 1.6.107 said none), `adding 'int' to a
   string does not append to the string [-Wstring-plus-int]` with clang's note, a verbose trap's argument too (1.6.110,
   `ir_trap_string/2`), a wide, a UTF-16, a UTF-32 and a UTF-8 literal's and in a global's initializer too (1.6.111,
@@ -26784,7 +26792,8 @@ in the first topic (The ccllib gate).
   `magnitude of floating-point constant too small for type 'double'; minimum is 4.9406564584124654E-324`, among the words by
   its line, where the macros put it -- `1e-400`, `2e-324` and `0x1p-2000`, 1.6.196, say it, `4e-324`, `0.0` and one that a macro
   drops none); and sizeof of a parameter declared as an array `sizeof on array function parameter
-  will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note `declared here`.
+  will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note `declared here`, after those of the macros that write it, `ARR_LEN(a)`
+  (1.6.214, `sizeofmac1.c`).
   (1.6.107, 1.6.109, 1.6.110, 1.6.111, 1.6.115, 1.6.122)
 - ... AN ASSIGNMENT AS A CONDITION AND AN EMPTY BODY, CONFIRMED BY THE FILE'S TOKENS (1.6.107; `ir_cond_word/3`,
   `ir_kw_warn/2`, the driver's `dr_token_line/4`, `dr_kw_cond/4`, `dr_top_assign/2`, `dr_empty_kw/4`): an if's, a
@@ -26903,7 +26912,8 @@ in the first topic (The ccllib gate).
   argument's very type before it (clang's `getBestAbsFunction`), none where none holds it (`labs` of an `__int128`); a
   second note names the header where nothing declares the function, `include the header <math.h> or explicitly provide a
   declaration for 'fabs'`, and a name that is an object's has no note. The driver
-  gate's two checks of 1.6.123. IN C++ since 1.6.196 (`ir_abs_named/3`): a call of the function of C linkage or of its builtin, by the name
+  gate's two checks of 1.6.123. A FUNCTION THAT NO DECLARATION NAMES HAS THEM AFTER ITS ERROR, `abs(a - b) < 1e-6` with no <stdlib.h>, and a string's is an array's (1.6.214; `absimplicit1.c`,
+  `absarray1.c`). IN C++ since 1.6.196 (`ir_abs_named/3`): a call of the function of C linkage or of its builtin, by the name
   that the program wrote; the note names `std::abs` for every kind but a complex one, its header `<cstdlib>` or `<cmath>` where none that
   declares it is read (`ir_abs_note/4`); the program's own function of the name is no builtin (`ir_lib_name_own/1`), nor an overload of the
   library's. AND a constant's conversion to a builtin's parameter is said in C++ too (`ir_builtin_param/3`). `test/c/group196/B/absolute1.cpp`
@@ -27937,6 +27947,8 @@ in the first topic (The ccllib gate).
   'int'`, where the compiler wrote `'*' specified precision` and `precision should have type`. `test/c/fmtdarwin.c`,
   `test/c/fmtamount.c`, `test/cpp/fmtdarwin.cpp` and `test/cpp/fmtamount.cpp`, held to clang's on arm64 macOS, x86-64
   macOS, x86-64 Linux and aarch64 Linux by a driver check. (1.6.166)
+- A FORMAT'S ARGUMENT IS A VALUE, WHICH HAS NO QUALIFIER OF ITS OWN (1.6.214; `ir_fmt_value_type/2`; C17 6.3.2.1/2): `printf("%s", k)` of a `const int k` says `type 'int'`, an element of a `const char *const names[]`
+  `'const char *'`, an object of `typedef const int CI;` `'int'`. Each was said with its place's `const`. `fmtvalue1.c`, `fmtvalue2.cpp`.
 - A FORMAT NAMED BY A CONST OBJECT, A CONST PARAMETER AND A C++ MEMBER'S FORMAT ATTRIBUTE (1.6.111; clang's
   `checkFormatStringExpr` of a DeclRefExpr and `getFormatStringInfo`; `ir_fmt_const_str/3`, `ir_fmt_strs_local/2`,
   `ir_fmt_defined/2`, `ir_fmt_member/6`, the reader's `ccl_gattr_take_own/2` and `ccl_fmt_named/4`, the driver's
@@ -32677,8 +32689,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
   statement on its line is no loop of the block's to them. Two braced lists that narrow in one statement say the first one's narrowings and the first of the second,
   and a mem-initializer's list has no word of the constants that it converts. Two records of no tag and no typedef that have the same members are one type, `struct { int a; } x; struct { int a; } y; x = y;`,
-  where clang refuses it, and a word after a designator past its array's bound is not said; a call after a declaration of another type is held to the later one, clang's to the first; and a parameter of type va_list is `'unsigned long
-  *'` in the words, clang's `'struct __va_list_tag *'`. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
+  where clang refuses it, and a word after a designator past its array's bound is not said; a call after a declaration of another type is held to the later one, clang's to the first; and a va_list that is given for another type is an `'unsigned long
+  *'` in the words, clang's a `'struct __va_list_tag *'`. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
   its declaration's error, clang's after it, and before a shift's count of its own operand; a static bool member's shift, `static const bool b = 1 << 3;`, and the comma of a class
   template's `static inline const` member say none; a default member initializer's unreached division, `int m = 1 ? 3 : 1 / 0;`, says none until a constructor is made; and the words of a class's member
   functions stand before those of the constants of its later members on other lines. A class's words beside an error of the unit

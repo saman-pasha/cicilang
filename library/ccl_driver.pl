@@ -4954,8 +4954,9 @@ dr_type_body([tok(p, X, _)|_], _) :- memberchk(X, [';', '=', '(', ')', ',']), !,
 dr_type_body([_|Ts], B) :- dr_type_body(Ts, B).
 dr_skip_braces(Ts, 0, Ts) :- !.
 dr_skip_braces([T|Ts], D, R) :- dr_tok_depth(T, D, D1), dr_skip_braces(Ts, D1, R).
-dr_value_tok(tok(K, X, _), V) :- memberchk(K, [int, float]), number(X), dr_value_num(V, V0), ( X =:= V0 -> true ; V0 < 0, X =:= -V0 ), !.
+dr_value_tok(tok(K, X0, _), V) :- memberchk(K, [int, float, uint, long, ulong, llong, ullong, floatf, floatl]), dr_value_num(X0, X), dr_value_num(V, V0), ( dr_value_near(K, X, V0) -> true ; V0 < 0, dr_value_near(K, X, -V0) ), !.   % a literal with a suffix too, `6.5L', `300L' (1.6.214)
 dr_value_tok(tok(id, M, _), V) :- catch(pp_macro(M, obj, _), _, fail), catch(dr_macro_value(M, V), _, fail).
+dr_value_near(K, X, V) :- ( X =:= V -> true ; K == floatf -> abs(X - V) =< abs(V) * 1.0e-6 ; K == floatl, abs(X - V) =< abs(V) * 1.0e-14 ).   % a float's text has the digits that its type holds
 %% how a number of the value V is spelled on a line of a file, a macro's body in place: decimal, or radix -- hexadecimal, octal or binary (1.6.196,
 %% ir_radix_literal/2)
 %% the columns of a line's `=' before a sign, each with its kind -- `spaced' for `=+' or `=-' with white space behind it --, whose left side ends in
@@ -5139,10 +5140,17 @@ dr_op_word(ptr_null_char, zc).
 dr_op_word(logic_const(Op), lc(Op)).
 dr_op_word(ptr_bool(K, N), pb(K, N)).
 dr_op_word(excess_at(_, _, _), ex).
+dr_op_word(ptr_to_int(_, _, _, _), ca).
+dr_op_word(sizeof_arr(_, _, _), sa).
+dr_op_word(int_to_ptr(_, _, _, _), ca).
 dr_op_place(ptr_bool(K, N), F, L, R) :- !, dr_vp_tokens(F, L, Xs), findall(LT, dr_op_addr(Xs, K, N, LT), LTs), dr_vl_next(F, L, opw(pb(K, N)), I), nth1(I, LTs, LT0),
     ( LT0 = b(_, _, _) -> R = drop ; dr_line_file(LT0, L1), dr_line_notes(LT0, Ns), R = at(L1, Ns) ).
 dr_op_place(excess_at(_, d(Shape, X), Rn), F, L, at(L1, Ns)) :- !, dr_vp_tokens(F, L, Xs), dr_ex_lists(Xs, Lists), dr_ex_cands(Lists, Rn, Shape, X, Cs0), ( Cs0 == [], Shape == list, X \== none -> dr_ex_cands(Lists, Rn, scalar, X, Cs) ; Cs = Cs0 ),
     ( X == none -> Cs = [c(LT, _)] ; Cs = [c(LT, _)|_] ), \+ integer(LT), dr_line_file(LT, L1), dr_arg_notes(LT, plain, Ns).   % an excess item that a macro writes
+dr_op_place(W, F, L, at(L1, Ns)) :- ( W = ptr_to_int(_, S, _, O) ; W = int_to_ptr(_, S, _, O) ), !, dr_vp_tokens(F, L, Xs), findall(LT, dr_cast_at(Xs, S, O, LT), LTs), dr_vl_next(F, L, opw(ca(S, O)), I), nth1(I, LTs, LT0),
+    dr_line_file(LT0, L1), ( integer(LT0) -> Ns = [] ; dr_arg_notes(LT0, plain, Ns) ).
+dr_op_place(sizeof_arr(_, _, param(_, _, _, N)), F, L, at(L1, Ns)) :- !, dr_vp_tokens(F, L, Xs), findall(LT, ( append(_, [tok(kw, sizeof, LT)|R], Xs), dr_cast_operand(R, id(N)) ), LTs), dr_vl_next(F, L, opw(sa(N)), I), nth1(I, LTs, LT0),
+    dr_line_file(LT0, L1), ( integer(LT0) -> Ns = [] ; dr_arg_notes(LT0, plain, Ns) ).   % `ARR_LEN(a)' over an array parameter (1.6.214)
 dr_op_place(W, F, L, R) :- dr_op_word(W, Key), dr_vp_tokens(F, L, Xs), findall(o(LT, A, B), ( dr_op_all(Xs, [], none, o(X, LT, A, B)), dr_op_fits(Key, X, A, B) ), Os), Os \== [], length(Os, N),
     ( Key == only -> N =:= 1, K = 1 ; dr_vl_next(F, L, opw(Key), K), K =< N ), nth1(K, Os, o(LT0, A0, B0)), dr_op_answer(Key, LT0, A0, B0, R), !.
 dr_op_answer(lc(_), LT, _, _, drop) :- \+ integer(LT), !.
@@ -5151,6 +5159,16 @@ dr_op_answer(sc, _, [tok(_, _, LA)|_], _, drop) :- \+ integer(LA), !.
 dr_op_answer(nc(N), LT, A, B, R) :- !, ( dr_op_names(A, N) -> A = [tok(_, _, LA)|_] ; B = [tok(_, _, LA)|_] ),
     ( LA = b(_, _, _) -> R = drop ; dr_line_file(LA, L1), ( LA = a(_, M, BL), LT = a(_, M, BL) -> dr_arg_notes(LA, plain, Ns) ; dr_line_notes(LA, Ns) ), R = at(L1, Ns) ).
 dr_op_answer(_, LT, _, _, at(L1, Ns)) :- dr_line_file(LT, L1), ( integer(LT) -> Ns = [] ; dr_arg_notes(LT, plain, Ns) ).
+%% ... A CAST BETWEEN A POINTER AND A NARROWER INTEGER, AT ITS PARENTHESIS (1.6.214): `#define TI(c) ((int) (c))' and `isalpha(s)', whose <ctype.h> writes `(int) (c)', have the macros' notes. The
+%% casts to the word's type S, whose operand is the name N or no name alone
+dr_cast_at(Xs, S, O, LT) :- ( sub_atom(S, B, _, _, '''') -> sub_atom(S, 0, B, _, S1) ; S1 = S ), atomic_list_concat(Ws, ' ', S1), atomic_list_concat(Ws, S2),
+    append(_, [tok(p, '(', LT)|R], Xs), dr_cast_words(R, Ty, Op), Ty = [_|_], findall(W, ( member(T, Ty), arg(2, T, W) ), Tws), atomic_list_concat(Tws, S2), dr_cast_operand(Op, O).
+dr_cast_words([tok(p, ')', _)|Op], [], Op) :- !.
+dr_cast_words([T|R], [T|Ty], Op) :- T = tok(K, P, _), ( K == p -> P == '*' ; memberchk(K, [id, kw]) ), dr_cast_words(R, Ty, Op).
+dr_cast_operand([tok(p, '(', _)|R], O) :- !, dr_unseq_paren(R, 1, In1, Rest), dr_vp_bare(In1, In), ( In = [tok(id, N, _)], \+ dr_cast_postfix(Rest) -> O = id(N) ; O = other ).
+dr_cast_operand([tok(id, N, _)|R], O) :- !, ( dr_cast_postfix(R) -> O = other ; O = id(N) ).
+dr_cast_operand(_, other).
+dr_cast_postfix([tok(p, X, _)|_]) :- memberchk(X, ['(', '[', '.', '->', '++', '--']).
 dr_op_fits(sh, X, _, B) :- dr_op_shift(X), dr_op_const(B, V), V >= 8.
 dr_op_fits(sn, X, _, B) :- dr_op_shift(X), dr_op_const(B, V), V < 0.
 dr_op_fits(sv, X, A, _) :- memberchk(X, ['<<', '<<=']), dr_op_const(A, V), V < 0.
@@ -5301,6 +5319,7 @@ dr_op_ends(tok(p, X, _), Pre, P, Side) :- ( memberchk(X, [';', ':']) -> true ; P
 dr_valued(const_conv(_, _, V, _, _), V).
 dr_valued(int_fp_conv(_, _, V, _), V).
 dr_valued(lit_conv(_, _, V, _), V).
+dr_valued(lit_range(_, _, V), V).   % (1.6.214)
 dr_valued(bitfield_trunc(_, V, _, Nm), V) :- \+ Nm = at(_).
 dr_valued(bitfield_one(_, V, _, Nm), V) :- \+ Nm = at(_).
 dr_valued(bfi(X), V) :- dr_valued(X, V).
@@ -5501,7 +5520,7 @@ dr_warn_note(W, F, _) :- ( W = index_past(_, _, note(Nm, DL)) ; W = index_before
 dr_warn_note(noted(_, param(C, DL, I, PN)), F, _) :- !, ( catch('$ir_hfile'(C, P), _, fail), atom(P) -> PF = P ; PF = F ),
     ( catch(dr_param_line(PF, C, DL, I, PN, PL, PN1), _, fail) -> write(PF), write(':'), write(PL), write(': note: passing argument to parameter '),
       ( PN1 \== none -> write('\''), write(PN1), write('\' ') ; true ), write(here), nl ; true ).
-dr_warn_note(noted(_, lib(C, I)), F, L) :- !, ( nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, C, DL), _, fail) -> dr_warn_note(noted(none, param_in(P, C, DL, I)), F, L) ; true ).   % a library function's parameter, in its header (1.6.196)
+dr_warn_note(noted(_, lib(C, I)), F, L) :- !, ( dr_lib_decl(F, C, P, DL) -> dr_warn_note(noted(none, param_in(P, C, DL, I)), F, L) ; true ).   % a library function's parameter, in its header (1.6.196)
 dr_warn_note(noted(_, param_in(P, C, DL, I)), F, _) :- !, ( catch(dr_param_line(P, C, DL, I, none, PL, PN), _, fail) -> dr_place(P, PL), write(': note: passing argument to parameter '), ( PN \== none -> write('\''), write(PN), write('\' ') ; true ), write(here), nl, ( P == F -> true ; nb_setval('$dr_chain_owed', F) ) ; true ).   % a library header's function's (1.6.196)
 dr_warn_note(logic_const(Op), F, L) :- !, ( Op == '&&' -> B = '&' ; B = '|' ), dr_note_line(F, L, ['use \'', B, '\' for a bitwise operation']), ( Op == '&&' -> dr_note_line(F, L, ['remove constant to silence this warning']) ; true ).
 dr_warn_note(null_cmp(function, N, _, _), F, L) :- !, dr_note_line(F, L, ['prefix with the address-of operator to silence this warning']), dr_mnote_say, ( catch(dr_fn_called(N, cmp), _, fail) -> dr_note_line(F, L, ['suffix with parentheses to turn this into a function call']), dr_mnote_say ; true ).
@@ -5740,12 +5759,20 @@ dr_lit_mag_type(ldbl(double), 'long double', '1.7976931348623157E+308', '4.94065
 %% parameter's name where it has one -- the declaration's own, the one the call's type gives where it stands there, else the last
 %% name before `[' or the segment's end --, else its first token
 dr_param_line(F, N0, DL, I, PN, PL, PN1) :- ( ccl_lang(c), nb_current('$ccl_ovl', Os), member(o(N, N0, _), Os) -> true ; N = N0 ), dr_file_tokens(F, Ts),   % clang's overloadable by its name (1.6.214)
-    append(_, [tok(id, N, L1), tok(p, '(', _)|Rest], Ts), integer(L1), L1 >= DL, !,
+    ( dr_redirect_name(N, _), dr_macro_decl(F, N, Ts, DL, Rest) -> true ; append(_, [tok(id, N, L1), tok(p, '(', _)|Rest], Ts), integer(L1), L1 >= DL -> true ; dr_macro_decl(F, N, Ts, DL, Rest) ), !,
     dr_param_segs(Rest, 0, [], [], Segs), nth0(I, Segs, Seg), Seg = [tok(_, _, L0)|_],
     (   atom(PN), member(tok(id, PN, L2), Seg) -> PL = L2, PN1 = PN
     ;   Seg = [_, _|_], findall(X-LX, ( append(Bf, [tok(id, X, LX)|After], Seg), ( After == [] ; After = [tok(p, '[', _)|_] ), dr_param_typed(Bf) ), Ns), last(Ns, PN1-PL) -> true
     ;   append(_, [tok(p, '(', _), tok(p, '*', _), tok(id, PN1, PL), tok(p, ')', _)|_], Seg) -> true   % a pointer to a function's, `void *(*__start_routine)(void *)' (1.6.214)
     ;   PL = L0, PN1 = none ).
+%% ... THE MATH LIBRARY'S FUNCTIONS (1.6.214): glibc's <bits/mathcalls.h> writes each one's name as a macro's argument, `__MATHCALL (sqrt,, (_Mdouble_ __x));', for
+%% the double, the float and the long double alike: `sqrt("4")' and `sqrtf(s)' name that line's `__x'. What stands after the name's `(' is Rest. And glibc's scanf family, whose C99
+%% form `extern int __REDIRECT (scanf, (const char *__restrict __format, ...), __isoc99_scanf);' declares
+dr_macro_decl(F, N, Ts, DL, Rest) :- atom_concat(_, '/mathcalls.h', F), dr_math_base(N, N1), append(_, [tok(id, N1, L1), tok(p, ',', _), tok(p, ',', _), tok(p, '(', _)|Rest], Ts), integer(L1), L1 >= DL, !.
+dr_macro_decl(_, N, Ts, DL, Rest) :- dr_redirect_name(N, N1), append(_, [tok(id, R, _), tok(p, '(', _), tok(id, N1, L1), tok(p, ',', _), tok(p, '(', _)|Rest], Ts), sub_atom(R, 0, _, _, '__REDIRECT'), integer(L1), L1 >= DL, once(append(Decl, [tok(p, ';', _)|_], Rest)), memberchk(tok(id, N, _), Decl), !.
+dr_redirect_name(N, N1) :- ( atom_concat('__isoc99_', N1, N) -> true ; atom_concat('__isoc23_', N1, N) ).
+dr_math_base(N, N).
+dr_math_base(N, N1) :- atom_concat(N1, f, N) ; atom_concat(N1, l, N).
 %% ... a name after a type: the last word of `struct Fo' and of `const Fo' is the type's own, the parameter none (1.6.196)
 dr_param_typed(Bf) :- last(Bf, Z), \+ ( Z = tok(kw, K, _), memberchk(K, [struct, union, enum, class, typename]) ), \+ Z = tok(p, '::', _), member(T, Bf), ( T = tok(id, _, _) ; T = tok(kw, W, _), \+ memberchk(W, [const, volatile, register, typename]) ), !.
 dr_file_tokens(F, Ts) :- dr_file_codes(F, Cs0), dr_spliced(Cs0, Cs), dr_lex_codes(Cs, Ts0), exclude(dr_lex_directive, Ts0, Ts1), ( nb_current('$pp_splice_at', As), findall(L-P, member(sa(F, L, P), As), Ls0), Ls0 \== [] -> sort(Ls0, Ls), dr_splice_toks(Ls, Ts1, Ts) ; Ts = Ts1 ).
@@ -7771,7 +7798,7 @@ dr_warn_words(noted(W, _), M, Fl) :- !, dr_warn_words(W, M, Fl).   % a warning w
 dr_warn_words(int_fp_conv(S, B, V, T1), M, ' [-Wimplicit-const-int-float-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', S, '\' to \'', B, '\' changes value from ', V, ' to ', T1], M).   % an integer constant for a floating type (1.6.196, ir_int_fp_conv/4)
 dr_warn_words(alloc_short(N, S, Z), M, ' [-Walloc-size]') :- !, atomic_list_concat(['allocation of insufficient size \'', N, '\' for type \'', S, '\' with size \'', Z, '\''], M).   % (1.6.214, ir_alloc_short/2)
 dr_warn_words(lit_conv(S, B, V, T1), M, ' [-Wliteral-conversion]') :- !, atomic_list_concat(['implicit conversion from \'', S, '\' to \'', B, '\' changes value from ', V, ' to ', T1], M).   % a floating literal for an integer (1.6.106, ir_lit_conv/3)
-dr_warn_words(lit_range(S, B), M, ' [-Wliteral-conversion]') :- !, atomic_list_concat(['implicit conversion of out of range value from \'', S, '\' to \'', B, '\' is undefined'], M).
+dr_warn_words(lit_range(S, B, _), M, ' [-Wliteral-conversion]') :- !, atomic_list_concat(['implicit conversion of out of range value from \'', S, '\' to \'', B, '\' is undefined'], M).
 dr_warn_words(bfi(W), M, Fl) :- !, dr_warn_words(W, M, Fl).   % an initializer's, said at once (1.6.119)
 dr_warn_words(bitfield_trunc(S, V, V1, _), M, ' [-Wbitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to bit-field changes value from ', V, ' to ', V1], M).   % a bit-field's truncation (1.6.106, ir_bitfield_warn/4)
 dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
@@ -7862,8 +7889,8 @@ dr_warn_words(reorder_init(Prev, Cur), M, ' [-Wreorder-init-list]') :- !, atomic
 dr_warn_words(init_over_at(overrides, _, _, _), 'initializer overrides prior initialization of this subobject', ' [-Winitializer-overrides]') :- !.   % 1.6.115, ir_io_check/4
 dr_warn_words(init_over_at(partially, _, _, _), 'initializer partially overrides prior initialization of this subobject', ' [-Winitializer-overrides]') :- !.
 dr_warn_words(str_plus(S), W, ' [-Wstring-plus-int]') :- !, atomic_list_concat(['adding \'', S, '\' to a string does not append to the string'], W).   % 1.6.107, ir_str_plus_warn/2
-dr_warn_words(int_to_ptr(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to \'', S, '\' from smaller integer type \'', S0, '\''], W), ( K == void -> Fl = ' [-Wint-to-void-pointer-cast]' ; Fl = ' [-Wint-to-pointer-cast]' ).   % 1.6.107
-dr_warn_words(ptr_to_int(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to smaller integer type \'', S, '\' from \'', S0, '\''], W), memberchk(K-Fl, [enum-' [-Wpointer-to-enum-cast]', void_enum-' [-Wvoid-pointer-to-enum-cast]', void-' [-Wvoid-pointer-to-int-cast]', plain-' [-Wpointer-to-int-cast]']).   % 1.6.107
+dr_warn_words(int_to_ptr(K, S, S0, _), W, Fl) :- !, atomic_list_concat(['cast to \'', S, '\' from smaller integer type \'', S0, '\''], W), ( K == void -> Fl = ' [-Wint-to-void-pointer-cast]' ; Fl = ' [-Wint-to-pointer-cast]' ).   % 1.6.107
+dr_warn_words(ptr_to_int(K, S, S0, _), W, Fl) :- !, atomic_list_concat(['cast to smaller integer type \'', S, '\' from \'', S0, '\''], W), memberchk(K-Fl, [enum-' [-Wpointer-to-enum-cast]', void_enum-' [-Wvoid-pointer-to-enum-cast]', void-' [-Wvoid-pointer-to-int-cast]', plain-' [-Wpointer-to-int-cast]']).   % 1.6.107
 dr_warn_words(fmt(_, _, W), M, Fl) :- !, dr_fmt_words(W, M, Fl).   % a format's warning (1.6.109)
 dr_warn_words(checked(W), M, Fl) :- !, dr_warn_words(W, M, Fl).
 dr_warn_words(assign_cond(_, _), 'using the result of an assignment as a condition without parentheses', ' [-Wparentheses]') :- !.   % 1.6.107, dr_token_line/4
