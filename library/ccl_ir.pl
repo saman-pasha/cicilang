@@ -6220,7 +6220,7 @@ ir_gitems_arr([item(D, X)|Is], E, Ps) :-
 ir_gitem_type(X, T) :- ( X = id(N) ; X = addr(id(N)) ), ir_weak_amb_value(N), !, ir_site(initializing, X, ir_convert(_, _, _, T, _, _)).   % a weak alias's ambiguous name in a file's initializer: it was built with no word (1.6.214)
 %% ... a value of another type for a struct or a union of static storage (1.6.214; C17 6.7.9/13): `struct S s = 4;' was built, the object zero, where a local's was refused
 ir_gitem_type(X, T) :- ccl_lang(c), X \= init(_), catch(ccl_type_of(X, XT), _, fail), XT \== unknown, ccl_void_typed(XT), !, ir_type_aka(T, B), ir_fail(void_value(initializing, B)).   % (1.6.214) `int x = f();' of a void f was no constant
-ir_gitem_type(X, T) :- ccl_lang(c), X \= init(_), catch(ccl_resolve_type(T, base(_, [R])), _, fail), ( R = struct(_, _) ; R = union(_, _) ), catch(ccl_type_of(X, XT), _, fail), XT \== unknown, \+ ir_same_record(T, XT), !, ir_type_aka(XT, A), ir_type_aka(T, B), ir_fail(site_conversion(initializing, A, B, none)).
+ir_gitem_type(X, T) :- ccl_lang(c), X \= init(_), catch(ccl_resolve_type(T, base(_, [R])), _, fail), ( R = struct(_, _) ; R = union(_, _) ), catch(ccl_type_of(X, XT), _, fail), XT \== unknown, \+ ir_same_record(T, XT), !, ( ir_str_arr_text(X, A) -> true ; ir_type_aka(XT, A) ), ir_type_aka(T, B), ir_fail(site_conversion(initializing, A, B, none)).
 %% ... and in C++ clang++'s `no viable conversion from 'int' to 'S'' with the implicit copy and move constructors' notes, a namespace's, a
 %% static member's and a static local's too (1.6.214); each built, the number stored into the record's first member
 ir_gitem_type(X, T) :- ccl_lang(cpp), X \= init(_), ir_record_type(T), catch(ccl_type_of(X, XT), _, fail), XT \== unknown, catch(ccl_resolve_type(XT, XR), _, fail), ( ccl_is_arith(XR) -> true ; XR = ptr(_, _) ), !,
@@ -12376,7 +12376,7 @@ ir_gnat_padded([E-L-K|Ts], Idx, Map, Cur, Out) :-
 ir_gelem_size_align(E, Idx, Map, S, A) :-
     findall(M, ( member(M, Map), M = m(_, Idx, _, _) ), Here),
     (   Here = [m(_, _, MT, none)], \+ sub_atom(E, 0, 2, _, '<{') -> ccl_resolve_type(MT, T1), ccl_size_align(T1, S, _), ir_type_ll_align(MT, A)
-    ;   Here = [m(_, _, MT, none)] -> ccl_resolve_type(MT, T1), ccl_data_size(T1, S), A = 1
+    ;   Here = [m(_, _, MT, none)] -> ccl_resolve_type(MT, T1), ccl_part_size(T1, S), A = 1
     ;   ir_array_count(E, S), A = 1 ), !.
 %% BRACE ELISION in a GLOBAL's constant too (0.91's rule for a local and the desugaring, 0.110): `static constexpr
 %% std::array<K, 2> ks{K::a, K::c}' -- the array member takes as many of the items that follow as it has elements
@@ -12412,7 +12412,7 @@ ir_gelems([LL|Ls], Idx, Map, Vals, [LL-L-C|Ps]) :-
         ir_le_bytes(Packed, K, Bytes), ir_escape(Bytes, Esc), atomic_list_concat(['c"', Esc, '"'], C), L = LL ),
     Idx1 is Idx + 1, ir_gelems(Ls, Idx1, Map, Vals, Ps).
 %% ... a packed shape keeps its offsets whatever types of one size its elements' constants have
-ir_gpacked(V0, MT, LL, C) :- ccl_resolve_type(MT, T1), ccl_data_size(T1, DS), ir_packed_shape(T1, DS, Elems, Map),
+ir_gpacked(V0, MT, LL, C) :- ccl_resolve_type(MT, T1), ccl_part_size(T1, DS), ir_packed_shape(T1, DS, Elems, Map),
     ( V0 = compound_lit(_, V) -> true ; V = V0 ), ( V = init(Items0) -> true ; ir_fail(global_init(V0)) ),
     ccl_init_norm(T1, Items0, Items1), ccl_members_of(T1, Ms), ir_gelide(Items1, Ms, 0, Items), ir_gvalues(Items, Ms, 0, Vals),
     ir_gelems(Elems, 0, Map, Vals, Ts), ir_gtyped_body(Ts, Body), ir_gtypes(Ts, Types), atomic_list_concat(['<{ ', Body, ' }>'], C), atomic_list_concat(['<{ ', Types, ' }>'], LL).

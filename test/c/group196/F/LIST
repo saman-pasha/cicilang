@@ -21,7 +21,7 @@ cxfault|w|cxfault9.cpp|-std=c++20
 cxfault|w|cxfault10.cpp|-std=c++20
 cxfault|w|cxfault11.cpp|-std=c++20
 cxfault|w|cxfault12.cpp|-std=c++20
-cxfault|f|cxfault13.cpp|-std=c++20
+cxfault|w|cxfault13.cpp|-std=c++20
 cxfault|w|cxfault14.cpp|-std=c++20
 cxfault|w|cxfault15.cpp|-std=c++20
 cxfault|w|cxfault16.cpp|-std=c++20
@@ -802,3 +802,17 @@ constlit|w|constlit3.cpp|
 constlit|w|constlit4.cpp|
 tmplhead|r|tmplhead3.cpp|
 complitsto|w|complitsto1.cpp|
+nvtail|r|nvtail1.cpp|
+nvtail|r|nvtail2.cpp|
+idxconv|r|idxconv1.cpp|
+discard|r|discard4.cpp|
+vblay|r|vblay21.cpp|
+aggmix|r|aggmix1.cpp|-std=c++20
+aggmix|r|aggmix2.cpp|-std=c++20
+nvtail|r|nvtail3.cpp|
+pathop|r|pathop1.cpp|
+pathop|r|pathop2.cpp|
+pathop|r|pathop3.cpp|
+pathop|r|pathop4.cpp|
+nvtail|r|nvtail4.cpp|
+nvtail|r|nvtail5.cpp|

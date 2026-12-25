@@ -981,9 +981,9 @@ cpp_abi_make(C, Data0, abi(Size, Al, NV, NVA, Prim, NBs, VBs, FSubs), Lays) :- c
     ;   Prim = P2-plain -> once(( member(P2-plain-I2, Ids) )), cpp_abi_lay_nv(I2, S, l(0, 0, 1, [], [], []), L1), Vis = [], Ind1 = Ind, Skip = I2
     ;   Vis = [], Ind1 = Ind, Skip = none, ( Dyn == yes -> L1 = l(8, 8, 8, [], [], []) ; L1 = l(0, 0, 1, [], [], []) ) ),
     findall(I, ( member(_-plain-I, Ids), I \== Skip ), Ns), cpp_abi_lay_nvs(Ns, S, L1, l(D2, S2, A2, Seen2, NB2, VB2)),
-    cpp_abi_fields(Data0, Fs), D2b is D2 * 8, ccl_members_layout_(Fs, D2b, A2, acc(Seen2, S2, natural, Fs), Lays, Bits, NVA, EE), D3 is (Bits + 7) // 8, S3 is max(D3, EE),
+    cpp_abi_fields(Data0, Fs), D2b is D2 * 8, ccl_members_layout_(Fs, D2b, A2, acc(Seen2, S2, natural, Fs), Lays, Bits, NVA, EE), D3 is (Bits + 7) // 8, findall(X, ( member(lay(_, XT, XO, empty), Lays), catch(ccl_size_of(XT, XS), _, fail), X is XO + XS ), Xs), max_list([D3, S2|Xs], S3),   % (a `[[no_unique_address]]' member's own tail padding is the class's size's, EE, not its non-virtual one's, 1.6.214)
     findall(Tg-R1, ( member(lay(_, MT, O, K), Lays), K \= bits(_, _, _), catch(ccl_resolve_type(MT, MT1), _, fail), ( ccl_empty_layout(MT1) -> ccl_empty_subs(MT1, Ss) ; ccl_class_empty_subs(MT1, Ss) ), member(Tg-R, Ss), R1 is O + R ), FSubs),
-    append(FSubs, Seen2, Seen3), cpp_abi_lay_vbs(Bs, Prim, S, Ind1, Vis, _, l(D3, S3, NVA, Seen3, NB2, VB2), l(_, S4, Al, _, NBs, VBs)), S5 is max(S4, 1), ccl_round_up(S5, Al, Size),
+    append(FSubs, Seen2, Seen3), cpp_abi_lay_vbs(Bs, Prim, S, Ind1, Vis, _, l(D3, S3, NVA, Seen3, NB2, VB2), l(_, S4, Al, _, NBs, VBs)), S5 is max(max(S4, EE), 1), ccl_round_up(S5, Al, Size),
     ( cpp_abi_pod(C) -> NV = Size ; NV = S3 ).
 cpp_abi_pod(C) :- \+ '$cpp_nonpod'(C), \+ cpp_abi_dyn(C).
 cpp_abi_fields(Data, Fs) :- findall(member(T, N, W), ( member(member(T, N, W), Data), \+ cpp_abi_base_name(N) ), Fs), \+ ( member(M, Data), ( M = align_as(_) ; M = packed(_) ; M = pack(_) ; M = ms_struct(_) ) ).

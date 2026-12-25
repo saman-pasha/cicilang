@@ -10043,6 +10043,9 @@ ccl_member_qseg(tmpl(N, As)) --> ccl_id(N), ccl_targs_ahead, { Env = genv }, ccl
 ccl_member_qseg(N) --> ccl_id(N).
 ccl_member_qrest([A|P], N) --> ccl_member_qseg(A), ccl_p('::'), !, ccl_member_qrest(P, N).
 ccl_member_qrest([], dtor(T)) --> ccl_p('~'), !, ccl_id(T), ccl_dtor_targs.   % `p->A::~A()', a destructor by its class's scope (1.6.214; [expr.prim.id.dtor])
+ccl_member_qrest([], operator(Op)) --> ccl_kw(operator), !, ccl_op_name(Op).   % `this->B::operator=(o)', `d.B::operator()(2)' (1.6.214; [expr.prim.id.qual]): a valid program was a syntax error
+ccl_member_qrest([], tmpl(N, As)) --> ccl_kw(template), !, ccl_id(N), { Env = genv }, ccl_targs(Env, As).   % `d.B::template f<int>(1)' and `d.B::f<int>(2)', a base's member template (1.6.214)
+ccl_member_qrest([], tmpl(N, As)) --> ccl_id(N), ccl_targs_ahead, ccl_member_targs_likely(N), { Env = genv }, ccl_targs(Env, As), !.
 ccl_member_qrest([], N) --> ccl_id(N).
 ccl_args([A|As]) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(A0), ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args_next(As) ; { As = [] } ).   % C++: f({1, 2}), a braced list as an argument
 ccl_args([A|As]) --> ccl_assign_expr(A0), !, ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args_next(As) ; { As = [] } ).                             % f(args...): the pack expanded
