@@ -4423,7 +4423,7 @@ dr_top_qual(TT) :- ( append(_, [tok(p, '*', _)|After], TT), \+ memberchk(tok(p, 
 %% preprocessor's word is said before the first word of a later place; a header's after `In file included from', which it
 %% lacked. All were said before every word of the lowering. A build that lowers not -- -ast, a missing #include, an own
 %% header's stop -- and a read that stops say them first, as before
-dr_pp_now(AST, Options) :- ( memberchk(ast, Options) -> true ; AST = unit(Is), member(I, Is), ( dr_missing_in(I, _, missing(_)) ; \+ ccl_lang(cpp), dr_own_stop_in(I, _, _, _) ) ), !.
+dr_pp_now(AST, Options) :- ( memberchk(ast, Options) -> true ; nb_current('$pp_cut', c(_, _, _, _)) -> true ; AST = unit(Is), member(I, Is), ( dr_missing_in(I, _, missing(_)) ; \+ ccl_lang(cpp), dr_own_stop_in(I, _, _, _) ) ), !.
 dr_pp_pending(F, PWs) :- ( nb_current('$pp_warnings', Ws0), Ws0 \== [] -> nb_setval('$pp_warnings', []), reverse(Ws0, Ws1),
     findall(w(PW, P, L), ( member(W, Ws1), \+ W = warning(_, _, _, _, lex(_)), ( W = warning(Q, L, M) -> PW = ppw(M, ' [-W#warnings]') ; W = warning(Q, L, M, Fl) -> PW = ppw(M, Fl) ; W = warning(Q, L, M, Fl, own(Ns)) -> ( Ns == [] -> PW = lexw(M, Fl) ; PW = mnoted(lexw(M, Fl), Ns) ) ; W = warning(Q, L, M, Fl, pown(Ns)) -> PW = mnoted(ppw(M, Fl), Ns) ; W = warning(Q, L, M, Fl, Nt), PW = ppw(M, Fl, Nt) ), ( Q == F -> P = none ; P = Q ) ), PWs) ; PWs = [] ).   % ... one with its note (1.6.123, pp_warn_note/5)
 %% ... THE WORDS OF THE FILE'S TEXT (1.6.124, the preprocessor's pp_warn_lex/4) are no directive's: clang's lexer and its literal
