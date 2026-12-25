@@ -481,3 +481,4 @@ frienddef|w|frienddef1.cpp|
 plaincast|w|plaincast1.cpp|
 plaincast|r|plaincast2.cpp|-std=c++20
 enumsame|r|enumsame1.cpp|
+plaincast|r|plaincast3.cpp|
