@@ -1,0 +1,1 @@
+nothrow_bad1.cpp:6: error: owner live where a call may throw, and no defer frees it: 'p' in call('bad.bad.0') (function h)

@@ -1,0 +1,1 @@
+memhold_bad2.c:9: error: use of a borrow after its owner was consumed: 's->ud' in borrowed_from(w) (function main)

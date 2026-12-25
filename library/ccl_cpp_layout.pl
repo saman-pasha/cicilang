@@ -259,12 +259,12 @@ cpp_own_sizes_(T0, T) :- T0 =.. [F|As], cpp_own_sizes_l(As, Bs), T =.. [F|Bs].
 cpp_own_sizes_l([], []).
 cpp_own_sizes_l([A|As], [B|Bs]) :- cpp_own_sizes_(A, B), cpp_own_sizes_l(As, Bs).
 cpp_fold_static(_, _, E, E) :- E = bool(_), !.
-cpp_fold_static(C, _, E, int(K)) :- \+ cpp_shadowing_static(C, E), cpp_const_value(E, K), !.
+cpp_fold_static(C, _, E, int(K)) :- \+ cpp_shadowing_static(C, E), cpp_ce_value(E, K), !.
 cpp_fold_static(C, N, E, V) :-
     atomic_list_concat(['$cpp_folding:', C, '.', N], K), \+ nb_current(K, yes), nb_setval(K, yes),
     ( catch(cpp_in_class(C, cpp_expr(C, E, E1)), error(not_lowered(_), _), fail) -> true ; E1 = '$none' ),
     nb_setval(K, no), E1 \== '$none',
-    ( E1 = bool(_) -> V = E1 ; cpp_const_value(E1, K2) -> V = int(K2) ; cpp_static_fp_shape(C, N, E1, FT), catch(ccl_const_eval(cast(FT, E1), K3), _, fail), integer(K3) -> V = int(K3) ; fail ).   % a constexpr function's call among them (cpp_const_value)
+    ( E1 = bool(_) -> V = E1 ; cpp_ce_value(E1, K2) -> V = int(K2) ; cpp_static_fp_shape(C, N, E1, FT), catch(ccl_const_eval(cast(FT, E1), K3), _, fail), integer(K3) -> V = int(K3) ; fail ).   % a constexpr function's call among them (cpp_const_value)
 %% ... an integral static's floating constant, `static const int k = 2.5;', is its value converted (1.6.196): the member was made at run time
 cpp_static_fp_shape(C, N, E, T) :- catch(( ccl_type_of(E, ET), ir_fp_global(ET, _), cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T0, Ss), cpp_in_class(C, cpp_type(T0, T)), ccl_resolve_type(T, RT), ccl_is_arith(RT), \+ ir_fp_global(RT, _) ), _, fail), !.
 %% ... BUT THE CLASS'S OWN STATIC SHADOWS A GLOBAL ENUMERATOR OF THE SAME NAME ([basic.lookup.unqual]: class scope
@@ -889,6 +889,10 @@ cpp_vbase_slot_call(C, M, N, Name, V, Slot) :- \+ cpp_slot_call(C, M, N, Name, _
 %% ... and the slot of a method named by its address, `&C::f' (cpp_method_address)
 cpp_method_slot_key(C, M, Qs, V, Ps, K) :- cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot(M, _, _, _, _), Slots), cpp_in_class(C, cpp_slot_key_of(M, Qs, Ps, V, K)), memberchk(slot(M, K, _, _, _), Slots), !.
 cpp_polymorphic(C) :- C \== none, cpp_class_l(C, cls(_, _, _, _, Slots)), Slots \== [].
+%% ... AS THE LANGUAGE HAS IT, a class that declares or inherits a virtual function ([class.virtual]/1; 1.6.214), one whose own first table holds none too: `struct T2 : M2, O2'
+%% over a virtual B2 with a virtual f that O2 overrides had no `__is_polymorphic', a static typeid, no dynamic_cast<void *>, and a call through `int (T2::*)()' jumped to address 1
+cpp_poly_class(C) :- cpp_polymorphic(C), !.
+cpp_poly_class(C) :- atom(C), C \== none, cpp_class_l(C, _), cpp_conv_base(C, B), cpp_polymorphic(B), !.
 %% A CLASS WITH A TABLE (0.160): one with slots, or one whose primary chain holds a virtual base reached through a table -- the
 %% Itanium ABI's DYNAMIC class. Every class with a virtual base has its own table pointer now, whose table carries the base's
 %% offset, so a diamond's paths reach the one shared base wherever the complete object lays it; the tables, their stores and the
@@ -998,9 +1002,9 @@ cpp_abi_make(C, Data0, abi(Size, Al, NV, NVA, Prim, NBs, VBs, FSubs), Lays) :- c
     ;   Prim = P2-plain -> once(( member(P2-plain-I2, Ids) )), cpp_abi_lay_nv(I2, S, l(0, 0, 1, [], [], []), L1), Vis = [], Ind1 = Ind, Skip = I2
     ;   Vis = [], Ind1 = Ind, Skip = none, ( Dyn == yes -> L1 = l(8, 8, 8, [], [], []) ; L1 = l(0, 0, 1, [], [], []) ) ),
     findall(I, ( member(_-plain-I, Ids), I \== Skip ), Ns), cpp_abi_lay_nvs(Ns, S, L1, l(D2, S2, A2, Seen2, NB2, VB2)),
-    cpp_abi_fields(Data0, Fs), D2b is D2 * 8, ccl_members_layout_(Fs, D2b, A2, acc(Seen2, S2, natural, Fs), Lays, Bits, NVA, EE), D3 is (Bits + 7) // 8, S3 is max(D3, EE),
+    cpp_abi_fields(Data0, Fs), D2b is D2 * 8, ccl_members_layout_(Fs, D2b, A2, acc(Seen2, S2, natural, Fs), Lays, Bits, NVA, EE), D3 is (Bits + 7) // 8, findall(X, ( member(lay(_, XT, XO, empty), Lays), catch(ccl_size_of(XT, XS), _, fail), X is XO + XS ), Xs), max_list([D3, S2|Xs], S3),   % (a `[[no_unique_address]]' member's own tail padding is the class's size's, EE, not its non-virtual one's, 1.6.214)
     findall(Tg-R1, ( member(lay(_, MT, O, K), Lays), K \= bits(_, _, _), catch(ccl_resolve_type(MT, MT1), _, fail), ( ccl_empty_layout(MT1) -> ccl_empty_subs(MT1, Ss) ; ccl_class_empty_subs(MT1, Ss) ), member(Tg-R, Ss), R1 is O + R ), FSubs),
-    append(FSubs, Seen2, Seen3), cpp_abi_lay_vbs(Bs, Prim, S, Ind1, Vis, _, l(D3, S3, NVA, Seen3, NB2, VB2), l(_, S4, Al, _, NBs, VBs)), S5 is max(S4, 1), ccl_round_up(S5, Al, Size),
+    append(FSubs, Seen2, Seen3), cpp_abi_lay_vbs(Bs, Prim, S, Ind1, Vis, _, l(D3, S3, NVA, Seen3, NB2, VB2), l(_, S4, Al, _, NBs, VBs)), S5 is max(max(S4, EE), 1), ccl_round_up(S5, Al, Size),
     ( cpp_abi_pod(C) -> NV = Size ; NV = S3 ).
 cpp_abi_pod(C) :- \+ '$cpp_nonpod'(C), \+ cpp_abi_dyn(C).
 cpp_abi_fields(Data, Fs) :- findall(member(T, N, W), ( member(member(T, N, W), Data), \+ cpp_abi_base_name(N) ), Fs), \+ ( member(M, Data), ( M = align_as(_) ; M = packed(_) ; M = pack(_) ; M = ms_struct(_) ) ).
@@ -1282,7 +1286,7 @@ cpp_object_arg(_, Addr, Addr).
 cpp_object_held(B, stmt_expr(block([expr(0, assign('=', id(Tmp), X)), expr(0, P)]))) :- cpp_held_root(B, X, id(Tmp), P), ccl_global('$cpp_temps', Ts, none), is_list(Ts), catch(cpp_member_prvalue(X, T, Dtor), error(not_lowered(_), _), fail), !,
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
 cpp_held_root(member(B, F), X, V, member(P, F)) :- !, cpp_held_root(B, X, V, P).
-cpp_held_root(X, X, V, V) :- ( X = call(_, _) -> true ; X = cond(_, _, _) ).
+cpp_held_root(X, X, V, V) :- ( cpp_called_value(X) -> true ; X = cond(_, _, _) ).
 %% ... and there each of the program's members of a deduced result that a member's type does not wait for yet, `decltype(st()) k; auto get() { return k; }' (1.6.214): the class's
 %% functions are declared again after its record
 cpp_members_early(Ms, C) :- cpp_lib_class(C), !, cpp_declare_members(Ms, C).
@@ -1325,10 +1329,11 @@ cpp_class_of_type_of(move(X), C) :- !, cpp_class_of_type_of(X, C).
 cpp_class_of_type_of(X, C) :- ccl_type_of(X, T), T \== unknown, \+ cpp_raw_type(T), ccl_unref(T, T1), cpp_class_of_type(T1, C).   % the class an EXPRESSION has: through a reference, since `declval<C &>()' names C's members (the TYPE-level test keeps its reference, where the value category depends on it)
 cpp_pointee_class_of(X, C) :- ccl_type_of(X, T), T \== unknown, cpp_pointee_class(T, C).
 %% the members: data (own and inherited, with the hops through '$base'), the statics, methods, constructors, the destructor
-cpp_data_member(C, N, Hops) :- atom(N), cpp_dominating(C, N, D), !, cpp_base_hops(C, D, Hops0), cpp_data_member(D, N, Hops1), append(Hops0, Hops1, Hops).   % (1.6.214)
+cpp_data_member(C, N, Hops) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_dominating(C, N, D), !, cpp_base_hops(C, D, Hops0), cpp_data_member(D, N, Hops1), append(Hops0, Hops1, Hops).   % (1.6.214; never the compiler's own `$vptr': `struct D : V, B' over `struct B : virtual V' stored its table's address in B's place)
 cpp_data_member(C, N, []) :- cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data), !.
 cpp_data_member(C, N, Hops) :- cpp_class_l(C, cls(_, Data, _, _, _)), cpp_anon_path(Data, N, Hops), !.   % in an anonymous union, or an anonymous struct inside one (0.112), through each hidden member
 cpp_data_member(C, N, Hops) :- '$cpp_data_using'(C, N, A), \+ ( cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data) ), cpp_base_hops(C, A, H0), cpp_data_member(A, N, H1), append(H0, H1, Hops0), !, Hops = Hops0.   % `using A::x;' (1.6.214)
+cpp_data_member(C, N, _) :- cpp_hides_base(C, N), !, fail.   % a member function's name hides a base's object (1.6.214)
 cpp_data_member(C, N, ['$base'|Hops]) :- cpp_class_l(C, cls(B, _, _, _, _)), B \== none, cpp_data_member(B, N, Hops).
 cpp_data_member(C, N, [Slot|Hops]) :- '$cpp_base_slot'(C, B, Slot), cpp_data_member(B, N, Hops).
 cpp_anon_path(Ms, N, [A|H]) :- member(member(base(_, [U]), A, _), Ms), ( U = union(anon, Ns) ; U = struct(anon, Ns) ), is_list(Ns), ( memberchk(member(_, N, _), Ns) -> H = [] ; cpp_anon_path(Ns, N, H) ), !.

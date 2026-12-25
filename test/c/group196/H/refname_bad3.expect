@@ -1,0 +1,1 @@
+refname_bad3.cpp:5: error: owner overwritten while live: 'x.str' in call(lose) (function main)

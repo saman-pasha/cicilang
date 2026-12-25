@@ -1,0 +1,1 @@
+unsigned main = 3;

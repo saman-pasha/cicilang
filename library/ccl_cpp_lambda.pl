@@ -58,7 +58,7 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
     nb_getval('$cpp_lambdas', K0), K is K0 + 1, nb_setval('$cpp_lambdas', K), cpp_unit_tag(UT), ( UT == '' -> atomic_list_concat(['lambda.', K], Name) ; atomic_list_concat(['lambda.', K, '_', UT], Name) ),   % THE UNIT'S TAG in the name (0.192, cpp_unit_tag/1)
     T = base([], [typedef(Name)]),
     cpp_lambda_sig(Caps, Ps0, Name, Ps1, TPs, Ps, SN, Self, SelfPs),
-    ( nb_getval('$cpp_in_lib', no), cpp_closure_line(CL), nb_current('$ccl_src_file', CF), atom(CF) -> assertz('$cpp_closure_at'(Name, CF, CL)) ; true ),   % ITS PLACE, for clang++'s spelling of its type (1.6.56, cpp_closure_spelled/2)
+    ( nb_getval('$cpp_in_lib', no), ( is_list(Caps), member(at(CL, Q), Caps), integer(CL), CL > 0 -> assertz('$cpp_closure_seq'(Name, Q)) ; cpp_closure_line(CL) ), nb_current('$ccl_src_file', CF), atom(CF) -> assertz('$cpp_closure_at'(Name, CF, CL)) ; true ),   % ITS PLACE, for clang++'s spelling of its type (1.6.56, cpp_closure_spelled/2)
     cpp_fsig_now(Encl), assertz('$cpp_pf_closure'(Name, Encl, Ps1)),                                   % the function it is made in, and its parameters as written: its call operator's own name (0.166)
     ( memberchk(tparams(ETPs), Caps) -> true ; ETPs = [] ), ( memberchk(dctx(Dc), Caps), cpp_dctx_encl(Dc, EnclN) -> true ; EnclN = Encl ), cpp_local_note(closure(Ps1, ETPs), Name, EnclN),   % and its local name (0.236, cpp_local_note/3), before its body is walked; a default argument's and a default member initializer's the parameter's and the member's (1.6.196)
     ( ( memberchk(mutable, Caps) ; SN \== none ) -> OpQs = [closure] ; OpQs = [const, closure] ),   % A NON-MUTABLE LAMBDA'S CALL OPERATOR IS CONST ([expr.prim.lambda.closure]/5; 0.127): its by-value captures are const in the body, so a non-const member of one is no candidate and a non-const reference binds none
@@ -156,8 +156,23 @@ cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This) :-
     (   cpp_captures_this(Ctx, Caps, Body, EC)                                                   % `[this]', and a default capture where the body names the enclosing class
     ->  ( memberchk(cap(star_this), Caps) -> This0 = star(EC) ; This0 = yes(EC) )
     ;   This0 = no ),
+    ( This0 = yes(EC1) -> cpp_implicit_this(Caps, SelfPs, Body, EC1) ; true ),
     cpp_lambda_this_held(Caps, This0, This),
     cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items).
+%% C++20'S IMPLICIT CAPTURE OF this UNDER `[=]' IS DEPRECATED (1.6.218; [depr.capture.this], P0806R2; clang's warn_deprecated_this_capture, on by default): `[=] { return a; }' in a member
+%% function is `implicit capture of 'this' with a capture default of '=' is deprecated', at the first use of the object, with the note of the capture's default; a static member, a name of the
+%% lambda's own and an operand that is not evaluated are no use of it, and `[=, this]', `[=, *this]' and `[&]' say none. It was built with no word
+cpp_implicit_this(Caps, Ps, Body, EC) :- nb_getval('$cpp_in_lib', no), ccl_std_at_least(20), \+ cpp_closure_class(EC), memberchk(cap(default, '='), Caps), \+ memberchk(cap(this), Caps),
+    cpp_lambda_free(Ps, Body, Fr), ( nb_current('$cpp_line', L) -> true ; L = 0 ), once(cpp_this_use(Body, Fr, EC, L, N, L0)), !,
+    ( memberchk(at(LL, _), Caps) -> true ; LL = L ), ( L0 =\= LL, nb_current('$ccl_src_file', F), catch(dr_this_line(F, L0, N, L1), _, fail) -> true ; L1 = L0 ),
+    cpp_at_line(L1, cpp_warn(say('implicit capture of ''this'' with a capture default of ''='' is deprecated', ' [-Wdeprecated-this-capture]', [n(LL, 'add an explicit capture of ''this'' to capture ''*this'' by reference')]))).
+cpp_implicit_this(_, _, _, _).
+cpp_this_use(this, _, _, L, this, L) :- !.
+cpp_this_use(id(N), Fr, C, L, N, L) :- !, ( N == this -> true ; atom(N), memberchk(N, Fr), \+ cpp_local(N), cpp_this_member(C, N) ).
+cpp_this_use(T, Fr, C, L0, N, LN) :- compound(T), T =.. [F|As], \+ memberchk(F, [sizeof, sizeof_type, sizeof_pack, alignof, decltype, typeid, noexcept, requires, class]),
+    ( As = [A|_], integer(A), A > 0, F \== int -> L = A ; L = L0 ), member(X, As), cpp_this_use(X, Fr, C, L, N, LN).
+cpp_this_member(C, N) :- cpp_data_member(C, N, _), !.
+cpp_this_member(C, N) :- cpp_has_member(C, N), \+ cpp_static_member(C, N, _), \+ cpp_static_method_class(C, N, _).
 %% ... the captures of a reference, whose object clang's fortify check knows not (1.6.196, ir_fort_place/3)
 cpp_note_cap_refs(Name, Ctx, Captures) :- forall(( member(N-How, Captures), atom(N), ( How = ref(_) ; How = val(_) ), ( cpp_local(N) -> ccl_declared(N, T), ( T = ref(_, _) ; T = rref(_, _) ) ; atom(Ctx), '$cpp_cap_ref'(Ctx, N) ) ), assertz('$cpp_cap_ref'(Name, N))).
 cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items) :-
@@ -334,7 +349,8 @@ cpp_captures_(Ctx, Caps, Ps, Body, Captures) :-
     (   memberchk(cap(default, D), Caps)
     ->  ( D == '=' -> DK = val ; DK = ref ),
         findall(N-How, ( member(N, Names), \+ memberchk(N-_, Explicit), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(DK, CT, How) ), Implicit)
-    ;   cpp_uncaptured(Ctx, Caps, Body, Names, Explicit, Implicit) ),
+    ;   findall(N-How, ( member(N, Names), sub_atom(N, 0, _, _, '$vtd'), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(val, CT, How) ), Im0),   % a variably modified typedef's bound is taken unasked (1.6.214, cpp_td_bounds/5)
+        findall(N, ( member(N, Names), \+ memberchk(N-_, Im0) ), Names1), cpp_uncaptured(Ctx, Caps, Body, Names1, Explicit, Im1), append(Im0, Im1, Implicit) ),
     append(Explicit, Implicit, Captures).
 %% A LOCAL THAT A LAMBDA WITH NO CAPTURE-DEFAULT NAMES AND CAPTURES NOT IS AN ERROR ([expr.prim.lambda.capture]/7; 1.6.214): `int x = 0; auto l = [] { return x; };' was `use of
 %% undeclared identifier 'x'', and beside a file's object of the name it was that object, with no word. Each use is clang++'s `variable 'x' cannot be implicitly captured in a
@@ -350,10 +366,10 @@ cpp_must_capture(Ctx, N, CT) :- cpp_capturable(Ctx, N, CT), CT \== unknown, \+ c
 %% the object for certain, and any other name wherever it stands
 cpp_uncap_use(T, _, _, _, _, _) :- \+ compound(T), !, fail.
 cpp_uncap_use(id(N), C, L, Lm, Ns, u(N, L, Lm)) :- !, atom(N), memberchk(N, Ns), ( cpp_local_constant(N) -> cpp_read_kind(C, N, odr) ; true ).
-cpp_uncap_use(lambda(Cs, _, _, B), _, L, Lm, Ns0, U) :- !, findall(N, ( member(cap(K, N), Cs), memberchk(K, [val, ref]) ), Es), findall(N, member(cap(_, N, _), Cs), Is), ( memberchk(cap(default, _), Cs) -> Lm1 = Lm ; Lm1 = L-Cs ),
+cpp_uncap_use(lambda(Cs, _, _, B), _, L, Lm, Ns0, U) :- !, findall(N, ( member(cap(K, N), Cs), memberchk(K, [val, ref]) ), Es), ( memberchk(cap(default, _), Cs) -> Lm1 = Lm ; Lm1 = L-Cs ),
     (   member(N, Es), memberchk(N, Ns0), U = u(N, L, Lm)
     ;   member(cap(K, _, E), Cs), cpp_init_cap_kind(K, C1), cpp_uncap_use(E, C1, L, Lm, Ns0, U)
-    ;   findall(N, ( member(N, Ns0), \+ memberchk(N, Es), \+ memberchk(N, Is) ), Ns), cpp_uncap_use(B, unk, L, Lm1, Ns, U) ).
+    ;   findall(N, ( member(N, Ns0), \+ memberchk(N, Es) ), Ns), cpp_uncap_use(B, unk, L, Lm1, Ns, U) ).
 cpp_uncap_use(block(Is), _, L, Lm, Ns, U) :- is_list(Is), !, cpp_uncap_block(Is, L, Lm, Ns, U).   % a name that an earlier statement of the block declares is that one (1.6.218)
 cpp_uncap_use(T, C, L0, Lm, Ns, U) :- functor(T, F, _), F \== class, \+ cpp_uneval_form(F),
     ( arg(1, T, A), integer(A), A > 0, F \== int -> L = A ; L = L0 ), cpp_read_place(T, C, X, C1), cpp_uncap_use(X, C1, L, Lm, Ns, U).
@@ -479,6 +495,7 @@ cpp_lconst_typed(_, V, int(V)).
 cpp_constant_reads(N, Body) :- cpp_local_constant(N), cpp_reads_value(Body, N, unk).
 cpp_local_constant(N) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), !, ( ccl_fr_in(F, '$cv'(N), _) -> true ; ccl_fr_in(F, '$cvf'(N), _) ), \+ ccl_fr_in(F, '$sl'(N), _).
 cpp_reads_value(T, _, _) :- \+ compound(T), !.
+cpp_reads_value(T, _, _) :- functor(T, F, _), memberchk(F, [sizeof, sizeof_type, alignof, alignof_expr, alignof_type, decltype, noexcept_expr]), !.   % an unevaluated operand reads nothing (1.6.214)
 cpp_reads_value(id(N0), N, C) :- !, ( N0 == N -> cpp_read_kind(C, N, val) ; true ).
 cpp_reads_value(lambda(Caps, _, _, B), N, _) :- !, \+ ( is_list(Caps), member(Cp, Caps), ( Cp = cap(_, N0) ; Cp = cap(_, N0, _) ), N0 == N ), \+ ( member(cap(K, _, E), Caps), cpp_init_cap_kind(K, C1), \+ cpp_reads_value(E, N, C1) ), cpp_reads_value(B, N, unk).
 cpp_reads_value(T, _, _) :- functor(T, F, _), cpp_uneval_form(F), !.
@@ -766,8 +783,9 @@ cpp_decltype_auto_of(E, T) :- cpp_decltype_of(E, T00), T00 \== unknown, !, cpp_d
 cpp_lambda_ret(Ctx, Ps, Body0, Ret) :- cpp_lambda_ret_mode(Ctx, Ps, Body0, decay, Ret).
 %% ... Mode `keep' leaves the type as the return's expression has it: `auto &f() { return g; }' deduces `T &' with T the OBJECT's type, qualifiers and all
 cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret) :- cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, _).
+%% ... an access that the walk here may not have is the body's own to ask, as the friend that it is (1.6.214): `friend auto operator-(Q a, Q b) { return a.v_ - b.v_; }' gave 0
 cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, Lv) :- cpp_in_frame(cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret0, Lv, Why)),
-    ( Ret0 == none -> cpp_rc_no_result(Why, Ps, Body0, Ret) ; nonvar(Why), Why = refused(_, _), Ret0 = base([], S), ir_rc_on, nb_getval('$cpp_in_lib', no) -> Ret = base([noresult], S) ; Ret = Ret0 ).   % ... its return's own fault, at its line (1.6.214): `template <class T> auto f(T k) { return k.x; }' of an int was `not lowered yet: instance_refused('f.int',lambda_result_type)'
+    ( Ret0 == none -> cpp_rc_no_result(Why, Ps, Body0, Ret) ; nonvar(Why), Why = refused(Wf, _), \+ ( ( Wf = access(_, _, _) ; Wf = with_notes(access(_, _, _), _) ) ), Ret0 = base([], S), ir_rc_on, nb_getval('$cpp_in_lib', no) -> Ret = base([noresult], S) ; Ret = Ret0 ).   % ... its return's own fault, at its line (1.6.214): `template <class T> auto f(T k) { return k.x; }' of an int was `not lowered yet: instance_refused('f.int',lambda_result_type)'
 %% ... a return whose expression the walk refused has its words, and one of a member that the class has not (1.6.214); a name that nothing declares is the recovery's (cpp_rc_no_result/4)
 cpp_ret_fault(_) :- \+ nb_getval('$cpp_in_lib', no), !.
 cpp_ret_fault(refused(W, _)) :- W == lambda_result_type, !.
@@ -802,8 +820,15 @@ cpp_body_typedefs_([S|Ss], [S|Ss1]) :- cpp_body_typedefs_(Ss, Ss1).
 cpp_deduced_ret(cond(_, A, B), T) :- ccl_type_of(A, TA), TA \== unknown, ccl_type_of(B, TB), TB \== unknown, TA \== TB,
     (   cpp_class_of_type(TA, CA), \+ cpp_class_of_type_of(B, CA), catch(cpp_converting_ctor(CA, B), error(not_lowered(_), _), fail) -> T = TA
     ;   cpp_class_of_type(TB, CB), \+ cpp_class_of_type_of(A, CB), catch(cpp_converting_ctor(CB, A), error(not_lowered(_), _), fail) -> T = TB ), !.
-cpp_deduced_ret(E, T) :- ( E = member(_, _) ; E = arrow(_, _) ), ccl_type_of(E, T0), T0 \== unknown, \+ cpp_type_const(T0), cpp_obj_const(E, const), !, ccl_add_quals([const], T0, T).   % A MEMBER OF A CONST OBJECT IS CONST (0.121; [expr.ref]/6, [dcl.type.cv]): the type of `std::forward<const V &>(v).__head' under `auto &&' is `const T &' -- libc++'s variant `__get_alt' deduced `T &', the copy constructor of a variant forwarded a non-const alternative and moved the source's string out
+cpp_deduced_ret(E, T) :- cpp_const_typed(E, T), !.   % A MEMBER OF A CONST OBJECT IS CONST (0.121; [expr.ref]/6, [dcl.type.cv]): the type of `std::forward<const V &>(v).__head' under `auto &&' is `const T &' -- libc++'s variant `__get_alt' deduced `T &', the copy constructor of a variant forwarded a non-const alternative and moved the source's string out
 cpp_deduced_ret(E, T) :- ccl_type_of(E, T).
+%% ... AND WHAT AN ARRAY MEMBER OF A CONST OBJECT GIVES (1.6.214; [dcl.type.cv], [conv.array]): in a const member function `return e;' over an `int e[3]', `&d[0]', `*d' and `e + 1' are of const
+%% elements. The deduced result had none, and the function's own return was refused, `cannot initialize return object of type 'int *' with an lvalue of type 'const int[3]''
+cpp_const_typed(addr(X), ptr([], T)) :- !, cpp_const_typed(X, T).
+cpp_const_typed(bin(Op, A, _), ptr([], T)) :- !, memberchk(Op, ['+', '-']), cpp_array_place(A), cpp_const_typed(A, T0), ccl_resolve_type(T0, arr(_, T)).
+cpp_const_typed(cond(_, A, B), T) :- !, ( cpp_const_typed(A, T) -> true ; cpp_const_typed(B, T) ).
+cpp_const_typed(deref(X), T) :- !, cpp_array_place(X), cpp_const_typed(X, T0), ccl_resolve_type(T0, arr(_, T)).
+cpp_const_typed(X, T) :- ( X = member(_, _) ; X = arrow(_, _) ; X = index(_, _) ), ccl_type_of(X, T0), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), \+ cpp_type_const(T0), cpp_obj_const(X, const), cpp_cv_top([const], T0, T).
 cpp_first_return(return(_, E), E) :- !.
 cpp_first_return(lambda(_, _, _, _), _) :- !, fail.                                              % A LAMBDA'S RETURN IS THE LAMBDA'S, never the enclosing function's (0.100): `auto make(int n) { int x = n; auto f = [&x](int k) { return x + k; }; return f; }' took `x + k' for make's first return, and with the lambda's `k' undeclared there refused lambda_result_type
 cpp_first_return(declare(_, _), _) :- !, fail.                                                   % nor a local class's method's
@@ -818,7 +843,7 @@ cpp_first_return(T, E) :- compound(T), T =.. [_|As], member(A, As), cpp_first_re
 %% `if constexpr (__cat == _None) return void();', and the first return taken textually made every
 %% `common_comparison_category_t' void; a condition that does not fold leaves both branches, as the walk does.
 cpp_first_return_in(Ctx, block(Ss), E) :- !, cpp_first_return_in_(Ss, Ctx, E).
-cpp_first_return_in(Ctx, if_constexpr(_, C, T, Else), E) :- catch(( cpp_expr(Ctx, C, C1), cpp_const_bool(C1, V) ), _, fail), !,
+cpp_first_return_in(Ctx, if_constexpr(_, C, T, Else), E) :- catch(( cpp_expr(Ctx, C, C1), cpp_ce_bool(C1, V) ), _, fail), !,
     ( V == true -> cpp_first_return_in(Ctx, T, E) ; cpp_first_return_in(Ctx, Else, E) ).
 cpp_first_return_in(Ctx, if_constexpr(_, _, T, Else), E) :- !, ( cpp_first_return_in(Ctx, T, E) -> true ; cpp_first_return_in(Ctx, Else, E) ).
 cpp_first_return_in(Ctx, if(_, _, T, Else), E) :- !, ( cpp_first_return_in(Ctx, T, E) -> true ; cpp_first_return_in(Ctx, Else, E) ).

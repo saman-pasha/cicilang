@@ -1,0 +1,1 @@
+plainrealloc_bad1.c:3: error: owner overwritten while live: 'b->data' in assign(=,arrow(id(b),data),cast(ptr([],base([],[void])),int(0))) (function f)

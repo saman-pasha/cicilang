@@ -1,0 +1,1 @@
+struct M { int d[2][3]; int e[3]; auto a() const { return &d[0]; } auto b() const { return &e[0]; } auto c() const { return d[0]; } auto f() const { return e; } auto g() const { return &e; } auto h() const { return d; } }; int main() { M m{}; return 0 * (int) (m.a() != 0) + 0 * *m.b(); }

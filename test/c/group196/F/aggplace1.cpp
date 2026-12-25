@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+int f() { return 7; } struct E { int a = 1, b = 2; }; struct T { int v; T(int k) : v(k) {} T() : v(-1) {} }; struct G { T t; int n = 4; }; struct C { int x, y; int z = f(); };
+E e1[] = {{.b = f()}, {.a = 5}}; E e2[3] = {{.a = f(), .b = 9}, {}}; G g1[2] = {{.n = 3}, {.t = T(5)}}; G g2[] = {{.t = 8, .n = f()}, {T(2)}}; C c1[2] = {{.y = 3}, {1}}; static C c2[2] = {[1] = {.x = 6}}; E e3[2][2] = {{{.b = f()}}, {{.a = 3}, {.b = 4}}};
+int main() { for (E &e : e1) printf("%d %d,", e.a, e.b); for (E &e : e2) printf("%d %d,", e.a, e.b); for (G &g : g1) printf("%d %d,", g.t.v, g.n); for (G &g : g2) printf("%d %d,", g.t.v, g.n); for (C &c : c1) printf("%d %d %d,", c.x, c.y, c.z); for (C &c : c2) printf("%d %d %d,", c.x, c.y, c.z); for (auto &r : e3) for (E &e : r) printf("%d %d,", e.a, e.b); printf("%zu\n", sizeof e1 / sizeof *e1); return 0; }

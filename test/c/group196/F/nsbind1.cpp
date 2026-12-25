@@ -1,0 +1,9 @@
+extern "C" int printf(const char *, ...);
+template <class A, class B> constexpr bool same = false; template <class A> constexpr bool same<A, A> = true;
+struct P { int x; long y; }; struct C { int v; C(int k) : v(k) { printf("C%d ", k); } C(const C &o) : v(o.v) { printf("cp%d ", v); } ~C() { printf("~%d ", v); } }; struct Q { C a, b; }; struct D : P { }; struct R { int &r; const int c; int d[2]; };
+int arr[3] = {7, 8, 9}; int m2[2][2] = {{1, 2}, {3, 4}}; P gp{1, 2}; int gi = 5;
+auto [a0, a1, a2] = arr; auto &[b0, b1, b2] = arr; const auto [c0, c1] = m2; auto &&[d0, d1] = gp; const auto &[e0, e1] = gp; auto [q0, q1] = Q{1, 2}; static auto [s0, s1] = D{{5, 6}}; auto [r0, r1, r2] = R{gi, 3, {4, 5}};
+static_assert(same<decltype(a0), int> && same<decltype(b0), int> && same<decltype(c0), const int[2]> && same<decltype(d1), long> && same<decltype(e1), const long> && same<decltype(q0), C> && same<decltype(r0), int &> && same<decltype(r1), const int> && same<decltype(r2), int[2]> && same<decltype((d0)), int &>);
+namespace n { auto [x, y] = P{11, 12}; namespace k { const auto &[z, w] = gp; } int a0 = 100; int f() { return x + a0; } } namespace { auto [u, v](P{21, 22}); } auto [w0, w1]{gp};
+struct S { int g() { return a0 + n::x; } int t = q1.v; }; template <class T> int tf(T t) { a1 += t; return a1 + n::k::z; } inline auto lam = [] { return b2 + u; };
+int main() { printf("\n%d %d %d\n", a0, a1, a2); arr[1] = 80; printf("%d %d %d\n", a1, b1, c1[1]); b0 = 70; d0 = 30; r0 = 50; r2[1] = 6; n::x++; w0 = 99; printf("%d %d %d %d %d\n", arr[0], gp.x, e0, gi, r2[1]); printf("%d %d %d %d %d\n", q0.v, q1.v, s0, (int) s1, r1); S s; printf("%d %d %d %d %d\n", s.g(), s.t, tf(1), n::f(), lam()); printf("%d %d %d %ld %d\n", n::k::z, w0, gp.x, v, n::k::w == 2); int k = 0; for (int i : arr) k += i; auto l = [&] { return k + a2 + n::y; }; printf("%ld\n", l()); return 0; }

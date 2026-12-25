@@ -521,7 +521,7 @@ cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_destructible', '__has_tri
 cpp_trait_of(N, T, false) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']), ( T = base(_, S), memberchk(void, S) -> true ; T = fn(_, _, _) -> true ; T = arr(none, _) -> true ; cpp_trait_no_dtor(T) ), !.   % (1.6.196)
 cpp_trait_of(N, _, true) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']).
 cpp_trait_of('__has_virtual_destructor', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot('$dtor', _, _, _, _), Slots) -> V = true ; V = false ).
-cpp_trait_of('__is_polymorphic', R, V) :- ( cpp_class_of_type(R, C), cpp_polymorphic(C) -> V = true ; V = false ).
+cpp_trait_of('__is_polymorphic', R, V) :- ( cpp_class_of_type(R, C), cpp_poly_class(C) -> V = true ; V = false ).
 cpp_trait_of('__is_empty', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cls(B, Data, _, _, _)) -> ( cpp_empty_data(Data), ( B == none ; cpp_trait_of('__is_empty', base([], [typedef(B)]), true) ) -> V = true ; V = false )   % its data members, if any, empty data members (0.198, cpp_empty_data/1)
     ;   catch(ccl_resolve_type(R, base(_, [struct(_, Ms)])), _, fail), Ms \== none, ccl_no_data_members(Ms) -> V = true   % ... and a plain struct, no registered class, by the layout's test (0.198)
     ;   V = false ).

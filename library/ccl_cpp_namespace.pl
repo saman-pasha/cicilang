@@ -335,7 +335,7 @@ cpp_ns_own_name(M, NP, Js, Qs) :- member(using(_, U), Js), cpp_using_names(U, NP
 cpp_using_names(name(scoped(_, N)), _, _, [N]) :- atom(N), !.
 cpp_using_names(namespace(Q), NP, Qs, Ns) :- cpp_using_ns_segs(Q, Segs), Segs \== [], cpp_using_cand(Segs, NP, Qs, Cand), cpp_dir_closure([Cand], [], Cs), findall(N, ( member(C, Cs), member(q(_, N, C), Qs) ), Ns).
 cpp_using_cand([global|Abs], _, _, Abs) :- !.
-cpp_using_cand(Segs, NP, Qs, Cand) :- length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( ( memberchk(q(_, _, Cand0), Qs) -> true ; catch('$cpp_ns_dir'(Cand0, _), _, fail) -> true ; '$cpp_ns_path'(Cand0) ) -> Cand = Cand0 ; cpp_ns_canon(Cand0, Cand1), memberchk(q(_, _, Cand1), Qs) -> Cand = Cand1 ; cpp_anon_in(Cand0, _, Qs, Cand) ), !.   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
+cpp_using_cand(Segs, NP, Qs, Cand) :- length(NP, Len), between(0, Len, J), K0 is Len - J, length(Pre, K0), append(Pre, _, NP), append(Pre, Segs, Cand0), ( ( memberchk(q(_, _, Cand0), Qs) -> true ; '$cpp_ns_path'(Cand0) ) -> Cand = Cand0 ; cpp_ns_canon(Cand0, Cand1), memberchk(q(_, _, Cand1), Qs) -> Cand = Cand1 ; cpp_anon_in(Cand0, _, Qs, Cand) ), !.   % ... a namespace in an unnamed one too (1.6.172, cpp_anon_in/4)
 %% A USING-DIRECTIVE IS TRANSITIVE ([namespace.udir]/4; 1.6.204): the directives that the nominated namespace holds, an unnamed namespace's own
 %% among them ([namespace.unnamed]/1), are in force too: `namespace q { namespace { int qh; } } namespace o { using namespace q; } using
 %% namespace o;' brings qh, and `namespace { namespace deep { int dd; } using namespace deep; }' dd, each refused `use of undeclared
@@ -701,9 +701,10 @@ cpp_qualify_name(N, K, tmpl(N, As), tmpl(K, As)) :- !.
 %% '$cpp_ns_open'(Path) where a using-directive or a form that names nothing here stands. A name by a path of a namespace that has it not was looked for by its bare
 %% name in the unit's one table: `n::f(3)' beside two functions ::f called one of them, `n::v' read ::v and `n::w' m's w, with no word, where clang++ says `no
 %% member named 'f' in namespace 'n'; did you mean simply 'f'?'. A header's namespace is not of the unit's own, and a path that ends in no namespace noted here is let pass
-cpp_ns_members_note(Flat) :- cpp_reset('$cpp_ns_has'/2), cpp_reset('$cpp_ns_open'/1), cpp_reset('$cpp_ns_ty'/2), cpp_reset('$cpp_ns_inl'/1), cpp_reset('$cpp_ns_use'/3),
+cpp_ns_members_note(Flat) :- cpp_reset('$cpp_ns_has'/2), cpp_reset('$cpp_file_has'/1), cpp_reset('$cpp_ns_open'/1), cpp_reset('$cpp_ns_ty'/2), cpp_reset('$cpp_ns_inl'/1), cpp_reset('$cpp_ns_use'/3),
     forall(( member(in(P1, _), Flat), P1 \== c, member(inline(S), P1), \+ '$cpp_ns_inl'(S) ), assertz('$cpp_ns_inl'(S))),
     forall(( member(in(P, I), Flat), ( P == c -> Q = [] ; cpp_ns_plain_segs(P, Q) ) ), ( ( cpp_ns_item_open(I) -> ( '$cpp_ns_open'(Q) -> true ; assertz('$cpp_ns_open'(Q)) ) ; true ), forall(( cpp_ns_item_name(I, N), atom(N), \+ '$cpp_ns_has'(Q, N) ), assertz('$cpp_ns_has'(Q, N))),
+        ( Q == [], I \= using(_, _) -> forall(( cpp_ns_item_name(I, N2), atom(N2), \+ '$cpp_file_has'(N2) ), assertz('$cpp_file_has'(N2))) ; true ),   % (the file's own declarations, no using-declaration's name, 1.6.214)
         ( I = using(_, name(scoped(PU, NU))), atom(NU), Q \== [] -> assertz('$cpp_ns_use'(Q, NU, PU)) ; true ),
         forall(( Q \== [], cpp_ns_item_type(I, N1), atom(N1), \+ '$cpp_ns_ty'(Q, N1) ), assertz('$cpp_ns_ty'(Q, N1))) )).
 cpp_ns_item_type(typedef(_, Vs), N) :- !, member(var(N, _, _), Vs).

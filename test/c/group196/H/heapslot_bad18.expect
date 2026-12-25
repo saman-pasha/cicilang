@@ -1,1 +1,1 @@
-heapslot_bad18.c:7: error: use of a borrow after a call that may replace its owner: 'b' in borrowed_from('g->a') (function main)
+heapslot_bad18.c:7: error: use of a borrow after a call that may replace its owner: 'b' in borrowed_from('g[1].a') (function main)

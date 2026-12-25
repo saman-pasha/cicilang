@@ -1,0 +1,1 @@
+placeof_bad3.cpp:4: error: a borrow leaves the function: 'l' in call(id('S.val.0.c'),[addr(id(l))]) (function f)

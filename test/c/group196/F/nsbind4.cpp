@@ -1,0 +1,1 @@
+struct P { int x, y; }; P g{1, 2}; int arr[2] = {3, 4}; int h(); int f() { static auto [a, b] = g; static const auto &[c, d] = P{h(), 6}; static auto [e, k] = arr; e++; static_assert(sizeof(a) == 4); return ++a + d + e; } int h() { return 5; } int main() { f(); return f() - 3; }

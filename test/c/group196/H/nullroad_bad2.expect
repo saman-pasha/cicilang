@@ -1,0 +1,1 @@
+nullroad_bad2.c:7: error: owner leaked: 'l->kv' in call(id(free),[id(l)]) (function main)

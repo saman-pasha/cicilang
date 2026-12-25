@@ -41,6 +41,7 @@ blktag   s  150  c
 ptrs     s  100  c
 attrs    s  400  c
 xattrs   s  400  cpp
+sizeofs  s  400  c
 EOT
 }
 # the text of a form at N
@@ -71,6 +72,7 @@ grow_text() { awk -v f="$1" -v n="$2" 'BEGIN {
   if (f == "switch") { print "int f(enum big e) {\n  switch (e) {"; for (i = 0; i < n; i++) print "  case name_" i ":"; print "    return 1;\n  }\n  return 0;\n}\n" m }
   if (f == "ptrs") { print "int g[10];\nint main(void) { int s = 0;"; for (i = 0; i < n; i++) print "  int *q" i " = &g[" i % 10 "]; s += *q" i ";"; print "  return s & 1; }" }
   if (f == "attrs" || f == "xattrs") { for (i = 0; i < n; i++) print "static inline __attribute__((always_inline)) int f" i "(int a) { return a + " i "; }\nint v" i " __attribute__((aligned(8), unused));"; print m }
+  if (f == "sizeofs") { print "int v0;"; for (i = 1; i < n; i++) print "int v" i " = sizeof(v" i - 1 " + 1);"; print m }
   if (f == "condfn") { for (i = 0; i < n; i++) print "int f" i "(int a, int b) { int c = a == " i " ? b : a; return a > b ? c : " i "; }"; print m }
   if (f == "blktag") { for (i = 0; i < n; i++) print "struct s" i " { int a; };\nint g" i "(struct s" i " *p) { { struct s" i " v = *p; if (v.a) return 1; } return p->a; }"; print m }
   if (f == "xenum") { print "int f(enum big e) { return e == name_2 || e == obj; }\n" m }
