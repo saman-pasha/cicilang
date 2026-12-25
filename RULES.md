@@ -12291,6 +12291,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A FUNCTION THAT A LIBRARY HEADER ONLY DECLARES IS NOT THE PROGRAM'S WHERE A TIE IS ASKED (1.6.214; `cpp_fn_of_program/1`,
   `cpp_note_hdr_decl/1`, `'$cpp_hdr_decl'/2`): `std::stoi("1")', whose two prototypes take a string and a wstring, was `call to
   'stoi' is ambiguous' since the overloads that the program only declares are ranked too. Fixture `strtonum1.cpp`.
+- THE NAMES THAT A TEMPLATE'S BODY DECLARES ARE KNOWN IN A TEMPLATE-ID OF THE BODY (1.6.214; [basic.scope.block];
+  `cpp_rc_unk_own/3`): the walk that says an unknown type at the template asked the body's own names of a bare type name
+  alone, so `using T = decltype(a * 1); Mat<T> r;` and `constexpr int k = 3; Mat<int, k> r;` in a function template were `use of
+  undeclared identifier 'T'`. Every type, value, parameter, tag and enumerator of the body is one of them, wherever it stands.
+  Fixtures `tmplbodynames1.cpp`, `tortcpp47.cpp`.
 - TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
   `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`

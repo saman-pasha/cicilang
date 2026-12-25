@@ -662,3 +662,4 @@ evaltempbase|r|evaltempbase1.cpp|-std=c++20
 tortcpp|r|tortcpp56.cpp|-std=c++20
 tortcpp|r|tortcpp57.cpp|-std=c++20
 strtonum|r|strtonum1.cpp|-std=c++20
+tmplbodynames|r|tmplbodynames1.cpp|-std=c++23
