@@ -273,7 +273,7 @@ ccl_kb_dirs_key(V1, V) :- ccl_user_dirs(U), ( nb_current('$ccl_quote_dirs', Q) -
 %% the target where it is not the host, -fno-rtti, -fno-exceptions and -O's `__OPTIMIZE__' (ccl_config_key/1), as a C++
 %% summary is keyed (ccl_sum_file/2) -- a read kept with no -D was served through the library's door to a read under
 %% `-DWITH_FNS', `[main]' where four functions stand, in one process and in the next. A read with none keeps the key as it was
-ccl_kb_macros_key(V1, V) :- ccl_cmdline_key(CK), ccl_target_key(TK), ccl_config_key(GK),
+ccl_kb_macros_key(V1, V) :- ccl_cmdline_key(CK0), ccl_cmdline_said(CK0, CK), ccl_target_key(TK), ccl_config_key(GK),
     ( CK == '', TK == '', GK == '' -> V = V1 ; atomic_list_concat([CK, TK, GK], A), V = mac(V1, A) ).
 ccl_std(S) :- ( nb_current('$ccl_std', S0) -> S = S0 ; S = 17 ).   % a C++ read is not the C read; the time asked every time (0.4 ms): the gate touches a file mid-process and expects the miss
 ccl_kb_forget :- ccl_kb_ready, findall(P, '$ccl_ast'(P, _, _), Ps), ccl_kb_forget_each(Ps), retractall('$ccl_ast'(_, _, _)).
@@ -1177,6 +1177,9 @@ ccl_sum_dirs_key(Path, K) :- ccl_user_dirs(U), ( nb_current('$ccl_after_dirs', A
     ( D = fw(D0) -> true ; D0 = D ), ccl_dir_trim(D0, D1), atom_concat(D1, '/', D2), sub_atom(Path, 0, _, _, D2), !, ccl_kb_dirs_key(dirs, V), term_to_atom(V, K0), atom_concat('@', K0, K).
 ccl_sum_dirs_key(_, '').
 ccl_cmdline_key(K) :- ( nb_current('$pp_cmdline', L), L \== [] -> msort(L, L1), term_to_atom(L1, A), atom_concat('@', A, K) ; K = '' ).
+%% ... AND A COMMAND LINE THAT HAS WORDS OF ITS OWN IS NO OTHER'S (1.6.218): `-DN(x)=1 -DN=2 -DM=1' was served the unit that `-DN=1 -UN -DN=2 -DM'
+%% had kept, the same macros in the end, and its `'N' macro redefined' was not said; a read that says one is never kept
+ccl_cmdline_said(K, K1) :- ( nb_current('$pp_cmdline_ops', Os), Os = [_, _|_], catch(pp_cmdline_walk(Os, [], [_|_]), _, fail) -> atom_concat(K, '@said', K1) ; K1 = K ).
 %% ... AND PER MACHINE (0.161): a header read for another machine (`--target=') is read under its macros -- `__aarch64__',
 %% `__CHAR_UNSIGNED__', the quad's `__LDBL_*' -- and this compiler's own `<limits.h>' and `<float.h>' have one path for every
 %% machine, so a host's summary of one was VALID for a target's read (its deps unchanged) and served it the host's limits

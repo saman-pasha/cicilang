@@ -1533,9 +1533,9 @@ cpp_rc_unk(I, _, I, [], []).
 %% ... a function whose result is one: a call of it says nothing more
 cpp_rc_unk_fn(I, I1, Gs) :- ( ( I = function(_, _, R0, N, _, _, _), I1 = function(_, _, R, _, _, _, _) ; I = declaration(_, _, _, [var(N, fn(R0, _, _), _)]), I1 = declaration(_, _, _, [var(_, fn(R, _, _), _)]) ), atom(N), R \== R0 -> Gs = [N] ; Gs = [] ).
 %% ... the declarations of a template's body, which no instance may walk: the names that the body and the class declare are none of them
-cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), \+ N = scoped(_, _), !, cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, Fs).
+cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex0, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), cpp_rc_unk_scope(N, Ex00), !, append(Ex00, Ex0, Ex), cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, Fs).
 cpp_rc_unk_body(declare(L, base(Q, [class(K, C, Bs, Ms0)])), Ex0, declare(L, base(Q, [class(K, C, Bs, Ms)])), Fs) :- is_list(Ms0), \+ ( member(base(_, Bn), Bs), \+ atom(Bn) ), !, cpp_members_own_names(Ms0, Ex1), append([[C], Ex1, Ex0], Ex), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs).
-cpp_rc_unk_body(I, _, I, []).   % ... a member's defined out of its class is not asked (1.6.218): its class's names, `word_t a[n];' of `typedef T word_t;', were `unknown type name'
+cpp_rc_unk_body(I, _, I, []).
 cpp_rc_unk_bodies([], _, [], []).
 cpp_rc_unk_bodies([M0|Ms0], Ex, [M|Ms], Fs) :- ( M0 = method(L, Qs, R, N, Ps, V, B0), compound(B0) -> cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, F), M = method(L, Qs, R, N, Ps, V, B) ; M = M0, F = [] ), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs1), append(F, Fs1, Fs).
 cpp_rc_unk_text(X, _, X, []) :- \+ compound(X), !.
@@ -1543,6 +1543,17 @@ cpp_rc_unk_text(declaration(L, Sto, B0, Vs0), Ex, declaration(L, Sto, B, Vs), [F
     findall(var(N2, T2, I2), ( member(var(N2, T0, I2), Vs0), cpp_rc_unk_t(T0, Ex, L, T2, _) ), Vs).
 cpp_rc_unk_text([X0|Xs0], Ex, [X|Xs], Fs) :- !, cpp_rc_unk_text(X0, Ex, X, F), cpp_rc_unk_text(Xs0, Ex, Xs, Fs1), append(F, Fs1, Fs).
 cpp_rc_unk_text(X0, Ex, X, Fs) :- X0 =.. [G|As0], cpp_rc_unk_text(As0, Ex, As, Fs), X =.. [G|As].
+%% ... AND A MEMBER DEFINED OUT OF ITS CLASS TEMPLATE LOOKS ITS NAMES UP IN THE CLASS (1.6.218; [basic.lookup.unqual]/8): `template <class T> int Q<T>::o(int j) { vt v; ... }'
+%% over `typedef T vt;' of Q was `unknown type name 'vt'', a valid program refused. The names are those of each class of the path, its
+%% partial and full specializations' too; a class that is not found, or that has a template's instance as its base, has no word of its bodies
+cpp_rc_unk_scope(scoped(P, _), Ex) :- !, cpp_rc_unk_path(P, Mss), Mss \== [], findall(E, ( member(Ms, Mss), cpp_members_own_names(Ms, Es), member(E, Es) ), Ex).
+cpp_rc_unk_scope(_, []).
+cpp_rc_unk_path(P, Mss) :- append(_, [X|Rest], P), ( X = tmpl(C, _) -> true ; X = C, atom(C) ), atom(C), findall(Bs-Ms, ( ( catch('$cpp_tmpl'(C, _, I), _, fail) ; catch('$cpp_spec'(C, _, _, I), _, fail) ), cpp_rc_unk_class(I, C, Bs, Ms) ), Ds), Ds \== [], !,
+    \+ ( member(Bs1-_, Ds), member(base(_, Bn), Bs1), \+ atom(Bn) ), findall(Ms1, member(_-Ms1, Ds), Mss0), cpp_rc_unk_inner(Rest, Mss0, Mss).
+cpp_rc_unk_class(declare(_, base(_, [S])), C, Bs, Ms) :- ( S = class(_, C0, Bs, Ms) ; S = struct(C0, Ms), Bs = [] ), ( C0 = tmpl(C, _) -> true ; C0 == C ), is_list(Ms), !.
+cpp_rc_unk_inner([], Mss, Mss).
+cpp_rc_unk_inner([X|Xs], Mss0, Mss) :- ( X = tmpl(C, _) -> true ; X = C ), atom(C), findall(Bs-Ms, ( member(Ms0, Mss0), member(M0, Ms0), ( M0 = nested(B) ; M0 = template(_, _, M1), ( M1 = [nested(B)|_] ; M1 = nested(B) ) ), cpp_rc_unk_class(declare(0, B), C, Bs, Ms) ), Ds), Ds \== [],
+    \+ ( member(Bs1-_, Ds), member(base(_, Bn), Bs1), \+ atom(Bn) ), findall(Ms1, member(_-Ms1, Ds), Mss1), cpp_rc_unk_inner(Xs, Mss1, Mss2), append(Mss0, Mss2, Mss).
 %% ... the names that the body declares, a type's and a value's, a template's argument among their uses: `using T = decltype(a * 1); Mat<T> r;' and `constexpr int k = 2;
 %% Mat<int, k> r;' in a function template were `use of undeclared identifier 'T''
 cpp_rc_unk_own(B, Ex, Ex1) :- findall(N, ( ck_sub_term(Y, B), compound(Y), cpp_rc_unk_names(Y, N), atom(N) ), Ns0), sort(Ns0, Ns), append(Ns, Ex, Ex1).
