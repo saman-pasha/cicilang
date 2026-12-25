@@ -22,3 +22,12 @@ autoconst|r|autoconst1.cpp|
 autoconst|w|autoconst2.cpp|
 autoconst|r|constdiff.cpp|
 nullarg|r|nullnondeduced.cpp|
+weak|w|weakdefs.c|
+weak|r|weakown.c|
+weak|w|weakvalue.c|
+packs|w|packafter.c|
+blocks|w|constblock.c|-fblocks
+notes|w|parendecl.c|
+deprecated|w|depdesig.c|
+deprecated|w|depsteps.c|
+convs|r|explicittmpl.cpp|

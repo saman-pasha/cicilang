@@ -147,12 +147,12 @@ cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param
 %% took the nearer base's, where clang++ says `call to 'adv' is ambiguous'. Two bases of which neither is the other's rank alike,
 %% and the class itself or a base is better than a class that a constructor or a conversion function gives (/2.2)
 cpp_class_cmp(PT, QT, A, R) :- cpp_ics_class(PT, W, CP), cpp_ics_class(QT, W, CQ), CP \== CQ, catch(cpp_arg_type(A, AT), _, fail), cpp_ics_class(AT, W, D),
-    ( cpp_ics_std(D, CP) -> ( cpp_ics_std(D, CQ) -> ( cpp_ics_nearer(D, CP, CQ) -> R = better ; cpp_ics_nearer(D, CQ, CP) -> R = worse ; R = same ) ; cpp_uc_by(CQ, A, _), R = better ) ; cpp_ics_std(D, CQ), cpp_uc_by(CP, A, _), R = worse ).
+    ( cpp_ics_std(D, CP) -> ( cpp_ics_std(D, CQ) -> ( cpp_ics_nearer(CP, CQ) -> R = better ; cpp_ics_nearer(CQ, CP) -> R = worse ; R = same ) ; cpp_uc_by(CQ, A, _), R = better ) ; cpp_ics_std(D, CQ), cpp_uc_by(CP, A, _), R = worse ).
 %% a class by value or by a reference, `val', and one that a pointer names, `ptr'
 cpp_ics_class(T0, W, C) :- ccl_unref(T0, T1), cpp_type_or_self(T1, T2), catch(once(ccl_resolve_type(T2, T)), _, fail),
     ( T = ptr(_, B) -> W = ptr, catch(once(ccl_resolve_type(B, B1)), _, fail), ( B1 = base(_, [void]) -> C = void ; catch(cpp_class_of_type(B, C), _, fail) ) ; W = val, catch(cpp_class_of_type(T1, C), _, fail) ).
 cpp_ics_std(D, C) :- ( C == D ; C == void ; cpp_derives(D, C) ), !.
-cpp_ics_nearer(D, C1, C2) :- ( C1 == D ; C2 == void ; cpp_derives(C1, C2) ), !.
+cpp_ics_nearer(C1, C2) :- ( C2 == void ; cpp_derives(C1, C2) ), !.
 %% ... A NULL POINTER CONSTANT'S CONVERSION TO A POINTER IS OF THE RANK OF AN INTEGER'S CONVERSIONS ([over.ics.scs], [conv.ptr]/1; 1.6.214): `f(0)' of `f(long)' beside
 %% `f(char *)', of two pointers' and `f(NULL)' of `f(int)' beside `f(char *)' took the first declared, where clang++ says `call to 'f' is ambiguous'
 cpp_null_rank(T0, A, S) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T1, T2)), _, fail), ( T2 = ref(_, X) -> cpp_type_const(X), catch(once(ccl_resolve_type(X, T)), _, fail) ; T = T2 ),
@@ -168,8 +168,8 @@ cpp_uc_by(C, A, By) :- ( A = init([item([], X)]) -> X \= init(_), \+ cpp_aggrega
     ( catch(cpp_class_of_type(XT, D), _, fail) -> D \== C, \+ cpp_derives(D, C) ; D = none ),
     (   D \== none, catch(cpp_conv_result(D, base([], [typedef(C)]), R), _, fail) -> By = conv(R)
     ;   ( cpp_lib_class(C) -> cpp_uc_text(C, XT) ; cpp_converting_ctor(C, X), \+ cpp_ctor_none(copy, C, [X]) ), By = ctor(C) ).
-%% ... the library's classes that are asked, a string and a string's view of a character pointer
-cpp_uc_text(C, XT) :- '$cpp_inst'(C, inst(K, _)), memberchk(K, [basic_string, basic_string_view]), catch(ccl_resolve_type(XT, R), _, fail), ( R = ptr(_, B) ; R = arr(_, B) ), catch(ccl_resolve_type(B, base(_, [char])), _, fail), !.
+%% ... the library's classes that are asked, a string and a string's view of a character pointer, of char alone: a wide one's made `std::stoi("1")' ambiguous, a valid call (1.6.218)
+cpp_uc_text(C, XT) :- '$cpp_inst'(C, inst(K, [CT|_])), memberchk(K, [basic_string, basic_string_view]), catch(ccl_resolve_type(CT, base(_, [char])), _, fail), catch(ccl_resolve_type(XT, R), _, fail), ( R = ptr(_, B) ; R = arr(_, B) ), catch(ccl_resolve_type(B, base(_, [char])), _, fail), !.
 %% an arithmetic argument, or A CLASS'S OF ONE CONVERSION FUNCTION TO AN ARITHMETIC TYPE as that type (1.6.69; [over.ics.rank]/3.3:
 %% two user-defined conversions of one function rank by their second standard conversions): `f(c)' of `f(long)' beside `f(unsigned
 %% long)' over a class with `operator int()' took the first declared, where clang++ says `call to 'f' is ambiguous'
