@@ -575,8 +575,8 @@ dr_cpu_x86 :- ( nb_current('$ccl_target', target(A, _, _)) -> true ; catch(ccl_h
 %% process of its own
 ccl_drive_header(Spec, From, Options) :- once(dr_header(Spec, From, Options)).
 dr_header(Spec, From, Options) :-
-    dr_setup(Options, _), nb_setval('$ccl_children', none), ccl_set_lang(From),
-    ( catch(ccl_header_macros_ready(Spec, From), _, fail) -> true ; true ).
+    dr_setup(Options, _), nb_setval('$ccl_children', none), ccl_set_lang(From), nb_setval('$ccl_src_file', From), ccl_read_tables(From),
+    ( catch(ccl_header_macros_ready(Spec, From), E, true) -> ( var(E) -> true ; ccl_ast_trace(header_not_read(Spec, E)) ) ; true ).
 dr_no_link(O) :- ( memberchk(compile_only, O) ; memberchk(assembly, O) ; memberchk(emit_llvm, O) ; memberchk(syntax_only, O) ; memberchk(ast, O) ; memberchk(preprocess, O) ), !.
 
 %% ANOTHER MACHINE (0.131): clang's `--target=TRIPLE' names the arch and the OS -- `aarch64-linux-gnu', `arm64-apple-darwin',

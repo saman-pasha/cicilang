@@ -1180,7 +1180,7 @@ pp_toks(_, [], Ls, Ls, Out, Out).
 %% IN A CONDITION `defined' AND ITS OPERAND ARE NOT EXPANDED WHERE A MACRO WROTE THEM (1.6.218; C17 6.10.1/4; clang's EvaluateDefined, which reads the
 %% operand with the expansion off): over `#define FOO 1' and `#define HAVE_FOO defined(FOO)', `#if HAVE_FOO' asked `defined(1)', `macro name must be an
 %% identifier', and until 1.6.196 the group was left out with no word; a function-like macro's body, `(defined(FOO) && x)', too
-pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :- nb_current('$pp_in_if', yes), pp_unwrap(X, T, _), T = tok(id, defined, _), pp_def_operand(Xs, Xs1), !, append(Os, Xs1, Xs), !, append([X|Os], Out1, Out0), pp_toks(M, Xs1, Ls, Ls1, Out1, Out).
+pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :- ( X = tok(id, defined, _) -> true ; X = h(_, _), pp_unwrap(X, tok(id, defined, _), _) ), nb_current('$pp_in_if', yes), pp_def_operand(Xs, Xs1), !, append(Os, Xs1, Xs), !, append([X|Os], Out1, Out0), pp_toks(M, Xs1, Ls, Ls1, Out1, Out).
 pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     pp_unwrap(X, T, HS),
     (   T = tok(id, '_Pragma', L), M \== marks, pp_pragma_bad(Xs, Ls, L, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
