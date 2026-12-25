@@ -3535,6 +3535,7 @@ dr_value_text(switch_multiple(A), ['multiple conversions from switch condition t
 dr_value_text(new_size_type(A), ['converting ''', A, ''' to incompatible type ''__size_t'' (aka ''unsigned long'')']).   % C++ (1.6.214, cpp_new_count/3)
 dr_value_text(switch_operand(A), ['statement requires expression of integer type (''', A, ''' invalid)']).
 dr_value_text(pointer_operand(indirection, A), ['indirection requires pointer operand (''', A, ''' invalid)']).
+dr_value_text(fn_subscript(A), ['subscript of pointer to function type ''', A, '''']).   % (1.6.214, ir_fn_subscript/4)
 dr_value_text(pointer_operand(subscript, _), ['subscripted value is not an array, pointer, or vector']).
 dr_value_text(pointer_operand(arrow(record), A), ['member reference type ''', A, ''' is not a pointer; did you mean to use ''.''?']).   % `->' over a struct (1.6.22, ir_arrow_operand/1)
 dr_value_text(pointer_operand(arrow(other), A), ['member reference type ''', A, ''' is not a pointer']).
@@ -4506,7 +4507,7 @@ dr_ir_warnings_([w(mb(Tok, bool_cmp(K, R, In)), P, L)|Ws], F0, Last) :- !, ( P =
 dr_ir_warnings_([w(mb(Tok, W), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % a value thrown away that a macro's body writes says nothing (1.6.115)
     (   ( W = comma_left ; W = pc(_, cmp(comma_left)) ), catch(dr_comma_place(F, L, Tok, W, LT), _, fail) -> true ; LT = none ),   % a comma's left operand, by the operator's own (1.6.196)
     (   ( LT = b(_, _, _) -> true ; LT == none, catch(dr_macro_body_word(F, L, Tok), _, fail) ) -> dr_ir_warnings_(Ws, F0, Last)
-    ;   ( LT \== none, \+ integer(LT), dr_one_range(Tok), catch(dr_arg_notes(LT, fix, N), _, fail), N \== [] -> true ; W \= pc(_, paren), catch(dr_macro_arg_note(F, L, Tok, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),   % ... and a macro's argument's, clang's note (dr_mnote_say/0)
+    ;   ( LT \== none, \+ integer(LT), dr_one_range(Tok), catch(dr_arg_notes(LT, fix, N), _, fail), N \== [] -> true ; W \= pc(_, paren), \+ catch(dr_name_thrown(F, L, Tok), _, fail), catch(dr_macro_arg_note(F, L, Tok, N), _, fail) -> true ; N = none ), nb_setval('$dr_mnote', N),   % ... and a macro's argument's, clang's note (dr_mnote_say/0)
         ( LT \== none, catch(dr_line_file(LT, L1), _, fail), integer(L1) -> true ; L1 = L ),   % a comma's left operand on a later line of its statement (1.6.196)
         dr_ir_warnings_([w(W, P, L1)], F0, Last), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F) ).
 dr_ir_warnings_([w(ctor_use(N), P, L)|Ws], F0, Last) :- !, ( P == none -> F = F0 ; F = P ),   % an implicit default constructor's words at its first use (1.6.196)
@@ -4827,6 +4828,8 @@ dr_macro_arg_x(F, L, Tok, Ns) :- integer(L), catch(dr_xwindow(F, L, Xs, _), _, f
     findall(LT, ( member(T, Xs), T = tok(_, _, LT), LT = a(_, _, _), dr_line_file(LT, L0), L0 == L, dr_tok_is(Tok, T) ), LTs), LTs = [_|_],
     ( nb_current('$dr_argx', k(F1, L1, Tok1, K0)), F1 == F, L1 == L, Tok1 == Tok -> K is K0 + 1 ; K = 1 ), nb_setval('$dr_argx', k(F, L, Tok, K)),   % the K-th word of the line's token is the K-th place of it: a macro that uses its parameter twice, `strcpy((n, d), s)'
     ( nth1(K, LTs, LTk) -> true ; last(LTs, LTk) ), dr_line_notes(LTk, Ns), Ns \== [].
+%% ... a name that is a statement of the line itself, `x; isdigit(x);', is no macro's argument (1.6.214)
+dr_name_thrown(F, L, id(N)) :- dr_tok_file(F, Ts), append(_, [T0, tok(id, N, L), tok(p, ';', _)|_], Ts), T0 = tok(K, W, _), ( K == p -> memberchk(W, [';', '{', '}', ')', ':']) ; K == kw, memberchk(W, [else, do]) ), !.
 dr_macro_param(I, Ps, P) :- nth0(I, Ps, P0), P0 \= va(_), !, P = P0.   % the I-th argument's parameter, or the variadic one past the named (1.6.119)
 dr_macro_param(I, Ps, P) :- last(Ps, va(P)), length(Ps, NP), I >= NP - 1.
 dr_one_range(id(_)) :- !.
@@ -5602,7 +5605,7 @@ dr_ts_own([f(none, V)|Fs], L, [f(none, V)|Fs1]) :- !, dr_ts_own(Fs, L, Fs1).
 dr_ts_own([f(K, V)|Fs], L, [f(K, V1)|Fs]) :- ( integer(V) -> V1 = V ; V1 = L ).
 dr_ts_put(Fs, L, Fs1) :- dr_ts_own(Fs, L, Fs1).
 %% the notes of the reader's refusal (1.6.196, ccl_refuse_noted/4), each at its own file and line
-dr_refusal_notes(M, H, L) :- dr_offset_text(M), catch(dr_word_notes(H, L, '__builtin_offsetof', Ns), _, fail), forall(member(Nt, Ns), dr_mnote_one(Nt)), fail.   % the macro that writes the offsetof (1.6.214)
+dr_refusal_notes(M, H, L) :- dr_offset_text(M), \+ ( nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, Ns0), Rs), memberchk(at_step, Ns0), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M) ), catch(dr_word_notes(H, L, '__builtin_offsetof', Ns), _, fail), forall(member(Nt, Ns), dr_mnote_one(Nt)), fail.   % the macro that writes the offsetof (1.6.214)
 dr_refusal_notes(M, _, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, Ns), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
 dr_refusal_notes(M, H, L) :- sub_atom(M, 0, _, _, 'restrict requires a pointer'), catch(dr_word_notes(H, L, restrict, Ns), _, fail), Ns \== [], !, forall(member(Nt, Ns), dr_mnote_one(Nt)).   % a qualifier that a macro writes (1.6.196)
 dr_refusal_notes(_, _, _).
@@ -7851,7 +7854,7 @@ dr_warn_words(prec_in(Op, C, _, _), M, ' [-Wbitwise-op-parentheses]') :- !, atom
 dr_warn_words(prec_shift(Op, C, _, _), M, ' [-Wshift-op-parentheses]') :- !, atomic_list_concat(['operator \'', Op, '\' has lower precedence than \'', C, '\'; \'', C, '\' will be evaluated first'], M).
 dr_warn_words(paren_eq(_, _), 'equality comparison with extraneous parentheses', ' [-Wparentheses-equality]') :- !.   % 1.6.196, ir_cond_word/3
 dr_warn_words(empty_body(K, _), M, ' [-Wempty-body]') :- !, ( K == range_for -> M = 'range-based for loop has empty body' ; memberchk(K, [for, while]) -> atomic_list_concat([K, ' loop has empty body'], M) ; atomic_list_concat([K, ' statement has empty body'], M) ).   % 1.6.107
-dr_warn_words(ptr_null_char, 'comparing a pointer to a null character constant; did you mean to compare to (void *)0?', ' [-Wpointer-compare]') :- !.
+dr_warn_words(ptr_null_char, W, ' [-Wpointer-compare]') :- !, ( catch(pp_macro('NULL', _, _), _, fail) -> N = 'NULL' ; N = '(void *)0' ), atomic_list_concat(['comparing a pointer to a null character constant; did you mean to compare to ', N, '?'], W).   % the macro where the unit has it (1.6.214)
 dr_warn_words(null_conv(K, B), M, ' [-Wnull-conversion]') :- !, atomic_list_concat(['implicit conversion of ', K, ' constant to \'', B, '\''], M).   % (1.6.214, ir_null_conv_word/3)
 dr_warn_words(null_arith, 'use of NULL in arithmetic operation', ' [-Wnull-arithmetic]') :- !.
 dr_warn_words(null_compare(Sd, A), M, ' [-Wnull-arithmetic]') :- !, ( Sd == left -> Ps = ['(NULL and \'', A, '\')'] ; Ps = ['(\'', A, '\' and NULL)'] ), atomic_list_concat(['comparison between NULL and non-pointer '|Ps], M).

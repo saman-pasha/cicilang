@@ -1393,6 +1393,7 @@ ccl_type_of(call(id('__builtin_ccl_select'), [C, A, B]), T) :- !, ccl_type_of(A,
 ccl_type_of(call(id('__builtin_shufflevector'), [A, _|Is]), T) :- ccl_type_of(A, AT), ccl_vector_parts(AT, K, _, E), !, length(Is, N), T = base([], [vec(K, N, E)]).
 ccl_type_of(call(id(B), [A]), T) :- ccl_vec_reduce(B, _), !, ( ccl_type_of(A, AT), ccl_vector_parts(AT, _, _, E) -> T = E ; T = unknown ).
 ccl_type_of(braced_temp(E), T) :- !, ccl_type_of(E, T).   % `T{a, b}' (reader version 113): the call it was before
+ccl_type_of(call(id(F), _), T) :- atom(F), nb_current('$ir_implicit_fns', Ns), Ns \== [], memberchk(F, Ns), ccl_lang(c), !, T = base([], [int]).   % a function that nothing declares, after its error (1.6.214): `printf("%g\n", nosuch(1))' said its format nothing
 ccl_type_of(call(F, _), T) :- !,
     (   F = id(N), ccl_declared(N, fn(R, _, _)) -> ccl_unref(R, T)
     ;   ccl_type_of(F, FT), ccl_resolve_type(FT, FT1),
@@ -1429,6 +1430,7 @@ ccl_type_of(coro_mem, ptr([], base([], [void]))) :- !.
 ccl_type_of(alloc(_, T, _), ptr([], T)) :- !.                                      % an allocation function's block, of the type it is made for (0.202)
 ccl_type_of(dealloc(_, _, _), base([], [void])) :- !.
 ccl_type_of(label_addr(_, _), ptr([], base([], [void]))) :- !.   % GNU's address of a label, a `void *' (1.6.79)
+ccl_type_of('$narrow_checked'(_, E), T) :- !, ccl_type_of(E, T).   % a braced item as the desugaring marks it (1.6.214)
 ccl_type_of(addr(E), T) :- !, ccl_type_of(E, ET), ( ET == unknown -> T = unknown ; T = ptr([], ET) ).
 ccl_type_of(neg(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.
 ccl_type_of(pos(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.   % `+z' is the complex itself (6.5.3.3/2; 0.194): <tgmath.h> types its argument by `__typeof__ (+(expr))'

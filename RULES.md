@@ -16507,7 +16507,8 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   evaluates to 1099511627776, which cannot be narrowed to type 'int' [-Wc++11-narrowing]` -- with the conversion's warning before it
   where the type's bits hold the value as another -- and C's `enumerator value is not representable in the underlying type 'int'`
   (C takes a negative value that the bits of an unsigned type hold); the one that follows the type's largest is `enumerator value
-  256 is not representable ...` in both; each built, with no word. The next value follows the one that the type wraps. A floating
+  256 is not representable ...` in both; each built, with no word. The next value follows the one that the type wraps. In its own list an enumerator is of that type ([dcl.enum]/5; `ccl_enum_put/3`): `enum class S : unsigned
+  { a = 0xffffffff, c = a + 1 };` is valid, c zero, and was refused as 4294967296 (`enumwritten1.cpp`, `enumbig3.cpp`). A floating
   value, a scoped enumeration's and a null pointer convert to no such type (`ccl_enum_conv/2`), and in C one that is no constant in
   an enumeration of a written type has its words (`dr_syn_enum_body/2`: the item was `could not read this item`). With no written
   type, the value after the largest integer and a negative one beside one past it are clang's `-Wenum-too-large`, on by default.
@@ -25374,6 +25375,36 @@ in the first topic (The ccllib gate).
   arithmetic operator's, a shift's, a unary operator's and a conditional's the type of the operand that has the result's, by its typedef's name, `x * 2` over `typedef long L; L x;` an `'L' (aka 'long')`; of two such
   names that differ the canonical one. Each named the canonical type. `madetype1.c` to `madetype8.c`. AND C++'s `int *p = a - b;` over two pointers was BUILT (`cpp_ptr_sum_guess/1`): the read's guess of a sum of
   pointers, which a library header needs, is asked no more where the program's own words give both operands' types.
+- ... AND AN OPERAND'S OWN (1.6.214; `ir_ind_text/3`, `ir_opnd_text/3`, `ir_lib_desig/3`): the operand of `*` is promoted, so `*c` of a char is `indirection requires pointer operand ('int' invalid)`; a string
+  literal beside an operator is its array, `invalid operands to binary expression ('const char *' and 'char[4]')`; a function that clang's builtins hold has clang's own type whatever its header writes, `int n = strlen;`
+  names `'__size_t (const char *)' (aka 'unsigned long (const char *)')`, from the table of the undeclared ones (`dr_lib_fn/3`); and an assignment's place goes by its own typedef in a constant's conversion, `i = 1.5` of a
+  size_t. A name whose own declaration was refused says nothing more in a conversion (`ir_fail_on/2`). `opndtext1.c`.
+- C THAT WAS BUILT AND IS WRONG (1.6.214): `add[0]` over a function is `subscript of pointer to function type 'int (int, int)'` (`ir_fn_subscript/4`; C17 6.5.2.1/1); a cast to an enumeration that nothing defines,
+  `(enum color)3`, is `cast to incomplete type 'enum color'` with its note (`ir_c_cast_check/4`). `opndtext1.c`.
+- ... AND MORE OF IT (1.6.214): a function's initializer, `int f(void) = 3;` at file scope and in a block, is `illegal initializer (only variables can be initialized)` (`ccl_array_init/5`; C17 6.7.9/3); a string
+  literal assigned, stepped or given a member, `"ab" = 0`, `"ab"++`, `"ab".x`, has the array's words (`ir_lit_target/2`; 6.3.2.1/1, 6.5.2.3/1); a parameter's `= 3` is `C does not support default arguments`, a syntax
+  error in this reader's words before. An enumerator's member is `member reference base type 'int' is not a structure or union`, no address's fault, and an address of a call that is itself refused says nothing more.
+  `fninit1.c`, `litplace1.c`, `memberbase1.c`, `dfltarg1.c`.
+- A PART OF A CONST OR A VOLATILE OBJECT HAS THE OBJECT'S QUALIFIERS (1.6.214; C17 6.5.2.3/3 and /4, 6.7.3/9; `ir_part_type/2`, `ir_src_type/2`): `int *a = &p->x;`, `int *c = p->a;`, `struct L **b = &p->next;`,
+  `p->m[1] + 1` and `c ? p->a : 0` over a `const struct L *p`, and the same of a const object, a const typedef's and a static table's, are `initializing 'int *' with an expression of type 'const int *' discards qualifiers
+  [-Wincompatible-pointer-types-discards-qualifiers]` at each site: the type of such a place has the qualifiers only as its member declares them, and each was built with no word. An array's qualifiers are its element's
+  (`ir_elem_quals/2`), and a place read at a site is named by its own, `from 'char *const'`, `incompatible type 'const struct U'` (`ir_site_aka/3`), where an operand's word leaves them out. `partquals1.c` to `partquals4.c`.
+- WHAT A DECLARATION THAT WAS REFUSED LEAVES (1.6.214): a function whose result is of an incomplete type has its body read, each returned value asked against it, `returning 'int' from a function with incompatible result
+  type 'struct inc'`, its end and its later calls silent (`ir_function/7`, `'$ir_ret_inc'`); an array of an incomplete element, in a file, a block or a record, says nothing where it is used (the element's mark
+  `'$rc_bad'`, `ir_rc_poisoned/1`); an incomplete record's name keeps its qualifiers, `incomplete definition of type 'const struct inc'`. `increturn1.c`, `increfused1.c`.
+- THE WORDS OF AN OPERAND THAT IS WHOLE, AFTER ONE THAT IS REFUSED (1.6.214; C's; `whole/1` of `ir_rc_say/2`): `nope + (p > 1)`, `ex(nope, p = c)` and `nope + (a & 1 == 2)` said the later operand's words nothing, since the
+  lowering ends at the first error; the greatest whole operands after it are walked once more for the words that a parse says. A FULL EXPRESSION'S WORDS ARE NONE OF A REFUSED ONE (`ir_ca_refused/2`): a constant's
+  conversion, an array's bound and an address as a truth value before the error, `(c = 300) + nope`, had a word that clang has not. A call of an undeclared function after the error is noted too, and such a call is an int's
+  from there on, so that `printf("%g", nosuch(1))` says its format (`ccl_type_of/2`). A refused initializer's word stands beside its error, `int z = 1 / 0;`'s division, not at the unit's end (`ir_rc_late/0`); an integer given
+  for a format is no literal after its error (`ir_fmt_place/1`); and a name that is a statement of its own on the line of a macro's argument, `x; isdigit(x);`, has no note of the macro (`dr_name_thrown/3`).
+  `rcwords1.c`, `rcwords2.c`, `implicitty1.c`, `lateword1.c`, `fmtint1.c`.
+- A LIBRARY FUNCTION THAT NO BUILTIN OF CLANG'S IS HAS ITS NOTE (1.6.214; `callee(N, lib)`): `perror();`, `close(1, 2);` and `opendir();` are followed by `stdio.h:878: note: 'perror' declared here`, the header's own line,
+  which none said; a call of another count says no null argument's word. `libcallee1.c`.
+- A CONDITIONAL'S MISMATCH IS SAID AFTER ITS CONDITION'S AND ITS ARMS' WORDS (1.6.214; `ir_cond_mismatch_warn/4`), as the parse builds them; it stood before them. `condorder1.c`.
+- WHERE NOTHING IS EVALUATED AN ADDRESS IS NO TRUTH VALUE BUT IN A CONDITIONAL'S CONDITION (1.6.214; `ir_uneval_truth/2`): `sizeof(!s)`, `_Generic(!s, int: 1)` and `sizeof(s && 1)` over an array said `address of array 's'
+  will always evaluate to 'true'`, which clang says of `sizeof(s ? 1 : 2)` alone. `unevaltruth1.c`.
+- A FILE'S WORDS DO NOT DEPEND ON THE FILES BEFORE IT IN THE COMMAND (1.6.214): the counts of a call's place on its line, by which the driver finds a format's and a size's word among the tokens (`'$ir_fmt_seen'`,
+  `'$ir_kw_seen'`), were kept from one unit to the next, so that `cicilang a.c b.c` with a function of one name at one line in both lost the second's words. `twounits1.c`.
 - A FUNCTION OF A PARAMETER WHOSE TYPE IS NAMED BY A PATH OR BY A TEMPLATE'S ARGUMENTS, GIVEN TO A TEMPLATE (1.6.214;
   [temp.deduct.call]; a clause of `cpp_fn_type_same/2`): `ap(g, "abc")` over `template <class F, class A> int ap(F f,
   A a)` and `int g(const std::string &)`, `const m::P &` or `G<char>` was `no matching function for call to 'ap'`, in
@@ -25620,6 +25651,11 @@ in the first topic (The ccllib gate).
   and so an array's item's checks of 1.6.100 were. A mem-initializer's braced value on a later line is said at the
   initializer's line, and a new-expression's braces are read as its parentheses (Not done). The driver gate's checks.
   (1.6.122)
+- ... AT EVERY SITE OF A LIST THAT A CONSTRUCTOR OR A MEMBER TAKES (1.6.214; [dcl.init.list]/3.7 and /7; `cpp_braced_ctor_narrow/2`, `cpp_listed_narrow/4`, `cpp_narrow_marked/3`): `return Q{ n, 'a' };`, `return { n, 'a' };`,
+  `g({ n, 'a' })`, `new Q{ n, 'a' }`, `a = { n, 'a' }`, an array's element, a value thrown away, a mem-initializer's list of a member, of a base, of an array and of an aggregate, and an aggregate's default member
+  initializer over `Q(char, char)` and an int n were BUILT, the value cut; each asks the constructor that the arguments choose. The later narrowings of a returned, an argument's and an allocated list are said too
+  (`cpp_rc_list_of/3`), which only a declaration's were. A CONSTRUCTOR'S LIST FOR AN ARRAY MEMBER NAMES ITS PARAMETERS (`cpp_dflt_shape/3`): `struct A { int a[2]; A(int k) : a{ k, 1 } {} };` was refused by the rule of
+  the default member initializers, `use of undeclared identifier 'k'`; its shape alone is asked. `narrowctor1.cpp`, `narrowctor2.cpp`, `narroweach1.cpp`, `narrowkept2.cpp`, `ctorarrkept1.cpp`, `ctorarr2.cpp`.
 - C++: A BIT-FIELD WHOSE WIDTH THE TARGET HOLDS NARROWS NOT (1.6.97; [dcl.init.list]/7.4; `cpp_bitfield_width/2`,
   `cpp_bits_fit/3` in `cpp_narrow_kind/4`): a source that is a bit-field, named through an object or a pointer, whose
   width is less than its type's and whose every value the target holds -- a signed one of w bits in a signed target of w
@@ -26193,7 +26229,7 @@ in the first topic (The ccllib gate).
   char's in its own words; the source is named by its typedef's name and a string literal by its array's type,
   `'char[4]'`. A null pointer constant is C17 6.3.2.3/3's, an integer constant expression of 0 or one cast to `void *`
   with no qualifier, so `(const char *)0` warns. A pointer compared with an integer is `comparison between pointer and
-  integer ('int *' and 'long') [-Wpointer-integer-compare]`, the ordered one's words with no flag, and a null character
+  integer ('int *' and 'long') [-Wpointer-integer-compare]`, the ordered one's words with no flag, and, under `==` and `!=`, a null character
   constant `[-Wpointer-compare]`. Each built with no word. `test/c/run/warnkept.c`; the driver gate's checks of 1.6.105.
   (1.6.105)
 - ... SHIFTS, OVERFLOW, DIVISION, CONVERSIONS AND BOUNDS (1.6.105; `ir_arith_warn/5`, `ir_neg_warn/2`,
@@ -26215,7 +26251,7 @@ in the first topic (The ccllib gate).
 - ... A BODY'S END AND A VALUE THROWN AWAY (1.6.105; the check's `ck_return_type_warn/3` and `ck_return_type_inferred/4`
   into `'$ck_return_warns'`, `ir_unused_warn/1`, `ir_comma_warn/1`, `ir_cmp_note/3`): a non-void function whose end a
   path reaches is `non-void function does not return a value [-Wreturn-type]`, `... in all control paths` where a path
-  returns, at the body's closing brace (`dr_close_line/3`), `main` none -- also where the safe part's path ends at a
+  returns or, since 1.6.214, ends at a call that is declared not to return (`if (a) exit(1); }`; `nullchar1.c`), at the body's closing brace (`dr_close_line/3`), `main` none -- also where the safe part's path ends at a
   call of a function whose body returns never, which clang knows not, the end found by clang's rules (`ck_cl_ends/1`; a
   switch's statements by the paths that reach them, `ck_cl_scan/3`); a comparison thrown away is `equality comparison
   result unused [-Wunused-comparison]` with clang's note `use '=' to turn this equality comparison into an assignment`
@@ -27724,7 +27760,7 @@ in the first topic (The ccllib gate).
   than the record has (`ir_packed_addr/4`); `va_start` over a name that is not the last parameter or that the default promotions
   change, `va_arg` of a promotable type and, since 1.6.214, of an array, and in C the errors of the list and of the type -- `first argument to 'va_arg' is of type 'int' and
   not 'va_list'`, an incomplete one, `'va_start' used in function with fixed args`, an integer for va_end's (`ir_va_arg_fault/3`, `ir_va_fault/3`, topic `vafault`), which built -- (`ir_va_start_words/1`; `<stdarg.h>`'s `va_start` hands its second argument on below C23);
-  `memset(p, v, 0)`, a comparison as the size of memcmp and its kin, and a null pointer for a parameter of GCC's nonnull, the C
+  `memset(p, v, 0)`, a comparison as the size of memcmp and its kin, memset's too, and a null pointer for a parameter of GCC's nonnull, the C
   library's header's too (`ir_call_words/3`; the reader notes nonnull(Is) on the function's result, `ccl_layout_scan/1`); an empty format
   with arguments; an index past a string literal; a compound shift by its left operand's own width; a _Bool beside 0 or 1; an empty
   case range; a static array of a block whose bound folds; an assumption with side effects; GCC's nand; an unknown CPU feature; and
@@ -32602,8 +32638,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   later functions' do; a note of what asked a generic lambda's instance stands at its statement's first line; clang's
   column, its count line `N warnings generated.`. The warnings that the file's tokens confirm (1.6.107 to 1.6.109) count the candidates of a statement, so
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
-  statement on its line is no loop of the block's to them. A braced list's narrowings after the first are said in a declaration alone, not in a call's, a new's or a
-  return's list. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
+  statement on its line is no loop of the block's to them. Two braced lists that narrow in one statement say the first one's narrowings and the first of the second,
+  and a mem-initializer's list has no word of the constants that it converts. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
   its declaration's error, clang's after it, and before a shift's count of its own operand; a static bool member's shift, `static const bool b = 1 << 3;`, and the comma of a class
   template's `static inline const` member say none; a default member initializer's unreached division, `int m = 1 ? 3 : 1 / 0;`, says none until a constructor is made; and the words of a class's member
   functions stand before those of the constants of its later members on other lines. A class's words beside an error of the unit
