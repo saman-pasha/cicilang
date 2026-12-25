@@ -941,7 +941,7 @@ dr_macro_trace(F, Options) :-
 %% the file through the preprocessor standalone -- its includes pulled in, every macro
 %% expanded -- spelled back as text (ccl_pp_spell/2): to -o FILE, else the answer itself
 dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alternative tokens as written (0.228, pp_norm_toks/2)
-    ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []), nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_warnings', []), nb_setval('$pp_e_chains', []), ( memberchk(hier, Options) -> dr_hier_begin ; true ),
+    ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []), nb_setval('$pp_diags', []), nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_warnings', []), nb_setval('$pp_e_chains', []), ( memberchk(hier, Options) -> dr_hier_begin ; true ),
     ( memberchk(deps(_, print), Options) -> dr_deps_begin(F, Options) ; nb_setval('$pp_deps', none) ),   % -M and -MM: the files that the run reads (1.6.183)
     dr_dd_set(Options),   % -dD and -dI (1.6.214, pp_dd/5)
     (   catch(ccl_pp_file(F, Tokens, _), E, ( nb_setval('$pp_spelled_out', no), nb_setval('$pp_dd', []), dr_deps_end(_), dr_pp_thrown(F, E) ))
@@ -991,7 +991,7 @@ dr_deps_after(_, _).
 dr_deps_pass(F, Options, Deps) :- dr_pp_pass(F, Options, _, Deps).
 dr_pp_pass(F, Options, Tokens, Deps) :-
     ( nb_current('$pp_warnings', W0) -> true ; W0 = [] ), ( nb_current('$pp_e_top', T0) -> true ; T0 = none ),
-    ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []),
+    ccl_ensure_globals, ccl_set_lang(F), nb_setval('$pp_spelled_out', yes), nb_setval('$pp_e_top', F), nb_setval('$pp_e_fatal', none), nb_setval('$pp_own_chain', []), nb_setval('$pp_diags', []),
     dr_deps_begin(F, Options),
     ( catch(ccl_pp_file(F, Tokens, _), E, true) -> true ; E = failed ),
     dr_deps_end(Deps), nb_getval('$pp_e_fatal', Stop),

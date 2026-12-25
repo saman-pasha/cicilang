@@ -3595,6 +3595,21 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `test/c/group196/A`).
   `test/c/run/packheaders.c` over `packheaders1.h` to `packheaders4.h`, `test/cpp/run/packheaderscpp.cpp`; the driver
   gate's checks of 1.6.104. (1.6.104, 1.6.196)
+- `#pragma options align=KIND` AND `#pragma align=KIND` (1.6.218; clang's ActOnPragmaOptionsAlign; `pp_align_pragma/2`):
+  `packed` pushes a cap of 1 on #pragma pack's stack, `natural`, `native` and `power` no cap, and `reset` pops, or takes
+  a cap away where nothing was pushed, or is `#pragma options align=reset failed: stack empty`. Each was dropped, and a
+  struct under `#pragma options align=packed` had its natural layout, an ABI against clang-built code with no word.
+  `mac68k` is an error on every target here. `test/c/group196/A/pgfx1.c`. (1.6.218)
+- `#pragma redefine_extname A B` (1.6.218; Solaris's, which GCC and clang take): A's symbol is B, before A's declaration
+  or after it, a token of the weak pragmas' kind (`ccl_weak_walk/3`) that gives the declarator an asm label
+  (`ccl_ext_take/4`). It was dropped, and a call of A met the link. A static name keeps its own with clang's `#pragma
+  redefine_extname is applicable to external C declarations only; not applied to function 'f'`, as does one of C++
+  linkage; a local of the name is none. `pgfx2.c`, `pgfx4.cpp`. (1.6.218)
+- `#pragma clang section bss="A" data="B" rodata="C" relro="D" text="E"` (1.6.218; clang's Language Extensions,
+  Specifying section names for global objects): a state of the declarations after it (`ccl_dst_pass/3`, `csec(Ks)`), an
+  empty name taking its kind's away. A function's is its section; an object's, a static local's too, are the attributes
+  `"data-section"="B"` and its kin, of which LLVM takes the one of the object's kind (`ir_clang_secs/2`); one with a
+  section of its own takes none. It was dropped, and each object stayed in its own section. `pgfx3.c`. (1.6.218)
 - `#pragma clang diagnostic` AND `#pragma GCC diagnostic` (1.6.196; clang's PragmaDiagnosticHandler and its DiagStateMap;
   `pp_diag_pragma/2`, `'$pp_diags'`, `dr_diag_acts/2`): `ignored`, `warning`, `error` and `fatal` with a flag's name set that
   group's words from there on, `push` keeps the state and `pop` takes it back, over the program's own headers and their
@@ -3914,13 +3929,40 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   '#elifdef' directive is a C23 extension [-Wc23-extensions]`, in C++ `C++23` and `[-Wc++23-extensions]`, at the directive, in a
   group that is taken or skipped, at any depth (`pp_elifdef_word/2`). It said nothing. `test/c/condfiles/ed1.c` to `ed4.c`,
   `ed1.cpp`. (1.6.189)
-- `_Pragma("message(...)")` AND `_Pragma("GCC warning ...")` (1.6.196; C17 6.10.9): the string is destringized and run
-  as the directive is (`pp_pragma_message/5`, `pp_destringize/3`), and the word has clang's note `<scratch space>:N:1:
-  note: expanded from here`: N counts the lines of clang's scratch buffer, two for each `_Pragma`, one for each `#`,
-  `##`, `__LINE__`, `__DATE__`, `__TIME__`, `__COUNTER__` and `__INCLUDE_LEVEL__` that the file expanded before it
-  (`pp_scratch/1`). After a library header, whose expansions its kept read does not hold, the warning is said and not
-  the note. -E keeps such a pragma on a line of its own, in the middle of a line too, as clang does. (`group196/D`
-  pragmaop.)
+- `_Pragma("X")` IS `#pragma X` (1.6.218; C17 6.10.9, [cpp.pragma.op]; `pp_pragma_run/6`): the operand is expanded,
+  destringized (`pp_destringize/3`) and run by the directive's own clauses, and each word that they say has clang's note
+  `<scratch space>:N: note: expanded from here` (`'$pp_prag_at'`, `pp_warn/4`): N counts the lines of clang's scratch
+  buffer, two for each `_Pragma`, one for each `#`, `##`, `__LINE__`, `__DATE__`, `__TIME__`, `__COUNTER__` and
+  `__INCLUDE_LEVEL__` that the file expanded before it and for the name that `push_macro` and `pop_macro` read
+  (`pp_scratch/1`). After a library header, whose expansions its kept read does not hold, the word is said and not the
+  note. Until then seven kinds of pragma had a road of their own from the operator (1.6.82 to 1.6.204) and every other
+  did nothing: a header of `_Pragma("once")` included twice was `redefinition of 'w'`, a valid program, and
+  `_Pragma("GCC poison X")`, `push_macro` and `GCC system_header` were lost with no word. ONE IN A MACRO'S ARGUMENT
+  stays among the argument's tokens as the argument is expanded and runs where the macro's text has the parameter
+  (`'$parg'` in its hide set, whose words have no such note, as clang's): `ID(_Pragma("pack(1)") struct s { ... };)`
+  laid the struct with no cap, wrong with no word. -E keeps such a pragma on a line of its own. The lists' topics
+  `pragop`, `pragmaop`, `ppragma`. (1.6.196, 1.6.218)
+- THE WORDS OF A PRAGMA THAT IS NOT WELL FORMED (1.6.218; library(ccl_pragma), `pg_words/3`, `pg_fault/4`; clang's
+  PragmaHandlers): `unused`, `ms_struct`, `options align`, `align`, `weak`, `redefine_extname`, `float_control`,
+  `message`, `GCC warning`, `GCC error`, `clang optimize`, `clang loop`, `clang fp`, `clang section`, `clang __debug`,
+  `clang max_tokens_here`, the STDC pragmas, `once` and `system_header` with words after them: 346 forms were asked of
+  clang, in C and in C++, and 335 have its words; each was taken with no word, some thirty of them errors. The
+  preprocessor's handlers read the line as it is written, the parser's with its macros expanded, and -E has the first
+  ones' alone (`pg_early/1`, `pg_late/1`). A floating pragma in the middle of a block is `can only appear at file scope
+  or at the start of a compound statement` (`pg_place/3`). A LOOP'S PRAGMA (`clang loop`, `unroll`, `nounroll` and their
+  kin) is held until the text's next token, which is `for`, `while` or `do`, or clang's `expected a for, while, or
+  do-while loop to follow '#pragma clang loop'`; two of one kind are `duplicate directives`, a count beside a disable
+  `incompatible directives` (`pg_hint/3`, `pg_hint_next/2`). Not said: an argument that is an expression, a name that
+  `unused` gives and no variable is. The topic `pragma`. (1.6.218)
+- CLANG'S MARKS OF A MACRO, ITS REGIONS AND GCC'S DEPENDENCY (1.6.218; clang's Language Extensions;
+  library(ccl_pragma)): `#pragma clang deprecated(X, "why")` says `macro 'X' has been marked as deprecated: why
+  [-Wdeprecated-pragma]` at each use, a #ifdef's and `defined`'s among them, with the macros that wrote the name and
+  `macro marked 'deprecated' here`; `restrict_expansion` the same at a use out of the file that the command names;
+  `final` at a #define or an #undef of the name (`'$pp_marks'`, `pg_mark_use/4`, `pg_mark_dir/4`). `assume_nonnull`,
+  `arc_cf_code_audited` and `unsafe_buffer_usage` have `begin` and `end` in one file, one at a time, and no #include
+  between them (`pg_region/4`). `#pragma GCC dependency "F" WORDS` is `current file is older than dependency WORDS`
+  where F is newer, and a missing #include's fatal error where F is not there (`pg_dependency/5`). Each was dropped. The
+  topic `pragma`, `pgwd3.c` to `pgwd5.c`; the times of files, which a checkout sets, are in no fixture. (1.6.218)
 
 ### Macro expansion and `#if`
 
