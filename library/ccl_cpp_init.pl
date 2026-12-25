@@ -1103,6 +1103,9 @@ cpp_static_default_init(_, Name, T) :- cpp_static_dtor_reg(Name, T).
 %% A STATIC MEMBER DECLARED `auto' TAKES THE TYPE OF ITS INITIALIZER ([dcl.spec.auto]), desugared in its class's words:
 %% libc++'s `_IterOps<_RangeAlgPolicy>' writes `static constexpr auto __iter_move = ranges::iter_move;', a customization
 %% point object, and every ranges algorithm calls through it.
+cpp_static_auto(C, N, base(Q, [auto]), T) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, init(Items)), Items = [item(_, E0)|_], !,   % ... of a list too, `static constexpr auto k = {1, 2};' (1.6.214), which was `not lowered yet: auto_static'
+    ( cpp_auto_var_fault(N, base(Q, [auto]), init(Items), W) -> cpp_refuse(0, W) ; true ),
+    cpp_in_class(C, ( cpp_init_expr(E0, E1), ccl_type_of(E1, IT) )), cpp_il_elem(IT, ET), cpp_instantiate_type(initializer_list, [ET], ILT), ccl_add_quals(Q, ILT, T), cpp_static_name(C, N, Name), ccl_gdeclare([Name-T]), ccl_tables_changed.
 cpp_static_auto(C, N, T0, T) :- cpp_has_auto(T0), cpp_sinit(C, N, E), !,
     (   once(catch(cpp_in_class(C, ( cpp_init_expr(E, E1), cpp_auto_init_of(T0, E1, IT), IT \== unknown, cpp_auto_deduce(T0, IT, T) )), error(not_lowered(_), _), fail)) -> cpp_static_name(C, N, Name), ccl_gdeclare([Name-T]), ccl_tables_changed
     ;   cpp_refuse(0, auto_static(C, N)) ).

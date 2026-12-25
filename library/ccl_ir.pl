@@ -2809,6 +2809,7 @@ ir_unary_bad(_, _, ptr) :- !.
 ir_unary_bad(bitnot, T0, L0) :- ( ir_fp_ll(L0) -> true ; catch(ccl_decimal_kind(T0, _), _, fail) ), !.
 %% a type in the message: C's spelling (ck_c_type_text/2), a struct that a typedef of its own tag names by that name --
 %% an instance's `bitset_12', which `typedef struct bitset_12 { ... } bitset_12;' declares
+ir_type_text(base([], [nullptr_t]), 'std::nullptr_t') :- ccl_lang(cpp), !.   % as clang++ spells `decltype(nullptr)' (1.6.214)
 ir_type_text(T, Text) :- compound(T), ck_sub_term(X, T), compound(X), X = typeof(_), !, ir_untypeof(T, T1), T1 \== T, ir_type_text(T1, Text).   % a typeof of an operand by its type (1.6.196): the term was printed
 ir_type_text(base(Q, [struct(Tag, _)]), Text) :- atom(Tag), catch(ccl_resolve_type(base([], [typedef(Tag)]), base(_, [struct(Tag1, _)])), _, fail), Tag1 == Tag, !,
     ir_type_text(base(Q, [typedef(Tag)]), Text).
@@ -12224,7 +12225,7 @@ ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), ccl_lang(cpp), catch(ccl_resolve_ty
 %% int &lit = 42;' and `const double &d = 2.5;' name an object of the unit's that holds the value, made as a compound literal's
 %% is (ir_ref_temp_global/3); it was `@lit = global ptr 42', which LLVM's parser refused
 ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), ccl_lang(cpp), catch(ccl_resolve_type(T, RT), _, fail), ( RT = ref(_, OT) ; RT = rref(_, OT) ),
-    V \= init(_), catch(ccl_resolve_type(OT, OR), _, fail), ( OR = base(_, _), V \= addr(_), \+ ir_named_type(OR) -> true ; OR = ptr(_, _) ), !, ir_ref_temp_global(OT, V, C).   % a pointer's too (1.6.214): `int *const &p = arr;' was the array's own bytes
+    V \= init(_), catch(ccl_resolve_type(OT, OR), _, fail), OR = base(_, _), V \= addr(_), \+ ir_named_type(OR), !, ir_ref_temp_global(OT, V, C).
 ir_gconst_t(V, T, LL0, LL0, C) :- nonvar(V), V = init([item([], E)|Xs]), ir_char_list(T, E, Xs), !, ir_gconst(E, T, C).   % a literal in braces is the literal (0.302): its bytes went to the array's first element as an address
 ir_gconst_t(V0, T, LL0, LL, C) :- ( nonvar(V0), V0 = compound_lit(_, V) -> true ; V = V0 ), nonvar(V), V = init(Items0), ccl_resolve_type(T, T1), ir_gconst_aggregate(T1), !,
     ( ccl_lang(c) -> ir_io_ranges(global, Items0, ItemsR), ir_io_deep(T1, ItemsR, Items1) ; Items1 = Items0 ), ir_gconst_agg(T1, Items1, LL0, LL, C).   % a positional item after a deep designator in its place (1.6.115, ir_io_deep/3)

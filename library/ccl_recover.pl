@@ -305,7 +305,8 @@ ir_rc_stmt(S) :- ir_rc_snap(Sn), ( catch(ir_stmt_x(S), E, true) -> true ; ir_whe
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_restore(Sn), ir_rc_undone(Sn), ir_rc_redo(S, E, Sn) ).
 ir_rc_keys(['$ir_env', '$ir_defers', '$ccl_scope', '$ir_bpath', '$ir_loops', '$ir_tries', '$ir_xroot', '$ir_ca_nest', '$ir_quiet', '$ir_dead', '$ir_unreached', '$ir_unwinding', '$ir_sret_into', '$us_again',
     '$ir_in_addr', '$ir_conv_site', '$ir_call_note', '$ir_init_of', '$ir_lit_inner', '$ir_vol_disc', '$ir_vcall', '$ir_szdiv', '$ir_fmt_unc', '$ir_line', '$ir_rec']).
-ir_rc_snap(sn(KVs, M)) :- ir_rc_keys(Ks), findall(K-V, ( member(K, Ks), nb_current(K, V) ), KVs), ir_warn_mark(M).
+%% ... '$ir_quiet' has its value kept where nothing set it yet (1.6.214): it stayed `yes' after a file's object that was tried so, and no later object had its words
+ir_rc_snap(sn(KVs, M)) :- ( nb_current('$ir_quiet', _) -> true ; nb_setval('$ir_quiet', no) ), ir_rc_keys(Ks), findall(K-V, ( member(K, Ks), nb_current(K, V) ), KVs), ir_warn_mark(M).
 ir_rc_restore(sn(KVs, _)) :- memberchk('$ccl_scope'-S0, KVs), length(S0, D), ir_rc_scope_to(D), forall(( member(K-V, KVs), K \== '$ccl_scope' ), nb_setval(K, V)).
 %% ... the errors that left their expression whole (ir_fail_on/1), which the walk of a refused statement says again in their places
 ir_rc_undone(sn(_, M)) :- ir_rc_get('$ir_warnings', Ws), length(Ws, N), K is N - M, ( K > 0 -> length(New, K), append(New, Old, Ws), exclude(ir_rc_whole_err, New, New1), ( New1 == New -> true ; append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ) ; true ).
@@ -870,6 +871,11 @@ ccl_rc_at(M, [V, tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \'}\'', !, append
 %% ... A LIST OF TWO VALUES WITH NO COMMA, `struct P p = { { 1 2 }, 3 };', IS NO INITIALIZER (1.6.196; clang's ParseBraceInitializer gives an invalid
 %% one, and its object stays): the whole list is left out with its `=', so that nothing of its items is said; an argument's leaves its
 %% statement out; an array's of no bound, and C++'s auto, const and reference, keep the list's first value, their declaration being none without it
+%% ... AN `auto' AND A RANGE-FOR'S VARIABLE OF SUCH A LIST ARE NONE, with no word of their deduction and none at their uses (1.6.214): `auto x = { 1 2 };' said, with no <initializer_list>,
+%% that its type is not deduced beside the list's word
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \'}\'', reverse(Pre, Rs), ccl_rc_list_open(Rs, 0, 0, K, By, Rs1), memberchk(By, ['=', ':']), reverse(Rs1, P1), ccl_rc_stmt_start(P1, P0, St),
+    ( By == ':' -> St = [tok(kw, for, L)|_] ; memberchk(tok(kw, auto, _), St) ), ( V = tok(p, '}', _) -> K1 is K - 1 ; K1 = K ), ccl_rc_block([T|R], K1, R1), R1 = [tok(p, X, L1)|R2], ( By == ':' -> X = ')', Mid = [tok(kw, while, L), tok(p, '(', L), tok(int, 0, L), tok(p, ')', L1)] ; X = ';', Mid = [tok(p, ';', L1)] ), !,
+    ccl_rc_names(St), ( P0 == [], By == '=' -> Ts = R2 ; append(P0, Mid, P2), append(P2, R2, Ts) ).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \'}\'', reverse(Pre, Rs0), ( V = tok(p, '}', _) -> Rs = [V|Rs0] ; Rs = Rs0 ), ccl_rc_list_open(Rs, 0, 0, K, By, Rs1), reverse(Rs1, P1), ccl_rc_stmt_start(P1, P0, St),
     (   By == '=' -> \+ ( append(_, [tok(p, '[', _), tok(p, ']', _)|_], St) ; ccl_lang(cpp), member(X, [tok(kw, auto, _), tok(kw, const, _), tok(kw, constexpr, _), tok(p, '&', _), tok(p, '&&', _)]), memberchk(X, St) ), ccl_rc_block([T|R], K, R1), append(P1, R1, Ts)
     ;   St = [T0|_], \+ ccl_rc_declares(St), ccl_rc_block([T|R], K, R1), ccl_rc_to_semi(R1, [tok(p, ';', L)|R2]), ( T0 = tok(kw, return, _) -> S = [tok(id, '__builtin_unreachable', L), tok(p, '(', L), tok(p, ')', L), tok(p, ';', L)|R2] ; S = [tok(p, ';', L)|R2] ), append(P0, S, Ts) ), !.
@@ -932,9 +938,10 @@ ccl_rc_jump_end(R, L, R2) :- ccl_rc_to_semi(R, R1), ( R1 = [tok(p, ';', _)|_] ->
 ccl_rc_undeclared([T|Ts], Pv, Pre1) :- ( T = tok(id, N, _), \+ memberchk(Pv, [tok(p, '.', _), tok(p, '->', _), tok(kw, goto, _)]), \+ Ts = [tok(p, '(', _)|_], \+ memberchk(tok(id, N, _), Pre1), \+ ( catch(ccl_type_of(id(N), Ty), _, fail), Ty \== unknown ) -> true ; ccl_rc_undeclared(Ts, T, Pre1) ).
 ccl_rc_to_brace([T|Ts], R) :- ( T = tok(p, '}', _) -> R = [T|Ts] ; T = tok(p, X, _), memberchk(X, [';', '{']) -> fail ; ccl_rc_to_brace(Ts, R) ).
 %% the outermost list that holds the fault: its braces, what opens it -- a `=' or a call's `(' -- and the tokens before
-ccl_rc_list_open([T|Ts], D, K0, K, By, R) :- T = tok(p, X, _), memberchk(X, ['{', '(', '[', ')', ']', '}', ';', '=']), !,
+ccl_rc_list_open([T|Ts], D, K0, K, By, R) :- T = tok(p, X, _), ( memberchk(X, ['{', '(', '[', ')', ']', '}', ';', '=']) -> true ; X == ':', D =:= 0, K0 > 0 ), !,
     (   memberchk(X, [')', ']', '}']) -> D1 is D + 1, ccl_rc_list_open(Ts, D1, K0, K, By, R)
     ;   X == '=', D =:= 0, K0 > 0 -> K = K0, By = '=', R = Ts
+    ;   X == ':' -> D =:= 0, K0 > 0, K = K0, By = ':', R = Ts
     ;   memberchk(X, [';', '=']) -> D > 0, ccl_rc_list_open(Ts, D, K0, K, By, R)
     ;   D > 0 -> D1 is D - 1, ccl_rc_list_open(Ts, D1, K0, K, By, R)
     ;   X == '{' -> K1 is K0 + 1, ccl_rc_list_open(Ts, 0, K1, K, By, R)
