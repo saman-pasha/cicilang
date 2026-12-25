@@ -16570,6 +16570,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - A STATIC DATA MEMBER OF `auto` IS HELD TO ITS INITIALIZER'S TYPE (1.6.214; [class.static.data]/4;
   `cpp_static_deduced/3`): `static const auto u = 7u;` was `in-class initializer for static data member of type 'const
   auto' requires 'constexpr' specifier`, valid C++. Fixture `staticauto1.cpp`. (1.6.214)
+- A TEMPLATE'S CONFLICT OF TWO DEDUCED TYPES IS SAID OF POINTERS AND CLASSES TOO (1.6.214; `cpp_rc_deduce1/6`,
+  `cpp_rc_disp/3`): `mx("a", 3)` of `T mx(T, T)` had no note, or another candidate's words. The two are compared by what
+  they mean and written as the program wrote them, `('SP' (aka 'S *') vs. 'const S *')`, and a pointee's `const` is the
+  parameter's, `('const char' vs. 'int')`. Fixture `tmplconf1.cpp`. (1.6.214)
+- A BARE CALL OF A MEMBER THAT IS NOT CONST IN A CONST MEMBER FUNCTION IS THE CALL THROUGH `this` (1.6.214;
+  [class.mfct.non.static]/3; `cpp_method_at/3`): `int g() const { return f(); }` was `use of undeclared identifier 'f'`,
+  and a base's member called the file's function of its name, with no word; a base's through a const object and a
+  pointer to one was `no member named`. Fixture `constbare1.cpp`. (1.6.214)
+- A SWITCH'S JUMP PASSES NOTHING THAT STANDS BEFORE THE SWITCH (1.6.214; `ck_gs/2`): the note `jump bypasses variable
+  initialization` stood at a variable of the function declared before it too. Fixture `switchby1.cpp`. (1.6.214)
 - A MEMBER OPERATOR'S OPERANDS ARE ITS OBJECT AND ITS PARAMETERS ([over.oper.general]/1; 1.6.214; `cpp_class_fault_`):
   the object is counted once, so an explicit object parameter, C++23's `bool operator==(this const B &a, const B &b)`,
   is a binary operator; it was `overloaded 'operator==' must be a binary operator (has 3 parameters)`. Fixtures

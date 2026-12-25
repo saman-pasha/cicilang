@@ -630,7 +630,8 @@ ck_gs(igoto(Ln, _), P) :- !, ck_gs_note(igoto(P, Ln)).
 ck_gs(declaration(L, Sto, _, Vs), P) :- !, ( ck_initialized_local(Sto, Vs) -> forall(( member(V, Vs), ck_initialized_local(Sto, [V]) ), ck_gs_decl(P, n(L, init))) ; true ).
 ck_gs(defer(L, Tag, _), P) :- !, ( ck_jumpless_defer(Tag) -> ( Tag == [] -> K = dtor ; K = cleanup ), ck_gs_decl(P, n(L, K)) ; true ).
 ck_gs(expr(L, E), P) :- !, ( integer(L), L > 0 -> nb_setval('$ck_gs_line', L) ; true ), ck_gs(E, P).
-ck_gs(switch(_, E, S), P) :- !, ck_gs(E, P), nb_getval('$ck_gs_sw', Sw0), nb_getval('$ck_gs', KS), nb_setval('$ck_gs_sw', sw(P, KS)), ck_gs(S, P), nb_setval('$ck_gs_sw', Sw0).
+ck_gs(switch(_, E, S), P) :- !, ck_gs(E, P), nb_getval('$ck_gs_sw', Sw0), nb_getval('$ck_gs', KS0), KS is KS0 + 1, nb_setval('$ck_gs_sw', sw(P, KS)),   % (its place is after what is noted: `int x = 1; switch (x) {' passed x, 1.6.214)
+    ck_gs(S, P), nb_setval('$ck_gs_sw', Sw0).
 ck_gs(case(L, _, S), P) :- !, ck_gs_case(L, P), ck_gs(S, P).
 ck_gs(default(L, S), P) :- !, ck_gs_case(L, P), ck_gs(S, P).
 ck_gs(for(L, decl(_, Vs), _, _, S), P) :- !, ck_gs_into(( ck_initialized_local(none, Vs) -> true ; fail ), n(L, init), S, P).

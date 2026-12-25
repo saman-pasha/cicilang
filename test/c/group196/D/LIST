@@ -818,3 +818,6 @@ packargs|w|packargs1.cpp|
 nsarrb|r|nsarrb1.cpp|
 nsarrb|w|nsarrb2.cpp|
 ttargs|w|ttargs1.cpp|
+switchby|w|switchby1.cpp|
+constbare|w|constbare1.cpp|
+tmplconf|w|tmplconf1.cpp|
