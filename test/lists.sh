@@ -26,8 +26,8 @@ CC="$ROOT/bin/cicilang"
 RUNLIB=""; [ -n "${LLVM:-}" ] && [ -f "$LLVM/lib/libc++.so.1" ] && RUNLIB="-Wl,-rpath,$LLVM/lib -L$LLVM/lib -lc++abi"
 
 # the words of a run as the driver gate's fmtf has them: no column, no snippet, no directory. A substitution a kind: a Mac's
-# sed has no \| in a basic expression
-words() { grep 'warning:\|error:\|note:' "$1" | sed 's/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: warning: /\1:\2: warning: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: error: /\1:\2: error: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: note: /\1:\2: note: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: fatal error: /\1:\2: fatal error: /; s/^[^ ]*\/\([^\/ ]*:[0-9][0-9]*: \)/\1/; s/^\.\///'; }
+# sed has no \| in a basic expression. A word of a flag begins with the compiler's own name, clang's in both (1.6.218)
+words() { grep 'warning:\|error:\|note:' "$1" | sed 's/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: warning: /\1:\2: warning: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: error: /\1:\2: error: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: note: /\1:\2: note: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: fatal error: /\1:\2: fatal error: /; s/^[^ ]*\/\([^\/ ]*:[0-9][0-9]*: \)/\1/; s/^\.\///; s/^cicilang\(+*\): /clang\1: /'; }
 
 # ONE RUN UNDER ITS CAPS: the compiler 2800 MB of address space and a time, clang a time alone (it reserves more than it uses)
 capped() {   # capped SECS CMD...: past the time its process group is killed, and the status is 124 or 137
