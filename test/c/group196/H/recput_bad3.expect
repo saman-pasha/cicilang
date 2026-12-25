@@ -1,0 +1,1 @@
+recput_bad3.c:4: error: use after move of 'v->str' in assign(=,index(arrow(id(l),items),postinc(arrow(id(l),n))),move(deref(id(v)))) (function push)

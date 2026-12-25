@@ -4611,7 +4611,7 @@ cpp_global_placement(N0, P) :- cpp_new_node_type(N0, K, T0), cpp_free_operator(K
 %% id(P)) under a cleanup that gives the block back where they throw ([expr.new]/26), P its value; under a non-throwing allocation
 %% function the initialization runs only where there is a block ([expr.new]/20)
 cpp_new_block(Spec, T, Mode, P, Inits, stmt_expr(block(Ss))) :-
-    PT = ptr([], T), S = sizeof_type(T), cpp_alloc_call(Spec, T, S, P, Call, Undo, NT),
+    ( Inits = [expr(_, assign('=', deref(id(P0)), compound_lit(_, _)))], P0 == P, catch(ck_owner_in_type(T), _, fail), cpp_own_pointer(ptr([], T), PT) -> true ; PT = ptr([], T) ),   % a plain record that owns, `new msg{strdup(s), 1}' (1.6.214): the block is an owner's from its birth, and its item was `no owner behind: '*$new'' S = sizeof_type(T), cpp_alloc_call(Spec, T, S, P, Call, Undo, NT),
     ( Mode == zeroed -> ( NT == yes -> M = nzeroed(S) ; M = zeroed(S) ) ; M = garbage ),
     Decl = declaration(0, none, T, [var(P, PT, alloc(M, T, Call))]),
     ( Undo \== none, Inits \== [] -> Body = [eh_cleanup(0, block([expr(0, Undo)]))|Inits] ; Body = Inits ),

@@ -1,0 +1,1 @@
+refname_bad2.cpp:5: error: owner leaked: 'x.str' in return(int(0)) (function main)
