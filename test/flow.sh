@@ -31,6 +31,7 @@
 # acknowledgement where it stands (`% cocolint: ID -- why'), and an acknowledgement that excuses nothing is a WARN.
 #
 #   sh test/flow.sh                      # the gate
+#   FLOW_ONLY='ccl_ir|cocolint' sh test/flow.sh   # those files' charts alone, by their names; no verdict on the others
 #   FLOW_UPDATE=1 sh test/flow.sh        # the expect file written from this run (after reading every new line)
 #   FLOW_KEEP=DIR sh test/flow.sh        # the copies, the logs and each file's findings kept in DIR
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -85,6 +86,14 @@ if [ -s "$D/src/twice.txt" ]; then
 fi
 echo "-- no predicate defined in two files: the $(echo $FILES | wc -w | tr -d ' ') of the library, and none of them in a gate program"
 
+# THE GENERATED TABLES STAND SHORT WHERE A CHART LOADS THEM (1.6.218): a chart asks of them what predicates they define, and their
+# seven megabytes of facts took a chart's first minute and a half and a third of its memory -- the largest five passed the stack's 2 GB --, so
+# that each file of facts alone is written with the first three clauses of each name
+mkdir -p "$D/stub/tables"
+for f in "$ROOT"/library/ccl_*.pl; do
+  [ "$(wc -c < "$f")" -gt 40000 ] && ! grep -Eq '^[^%]*(:-|-->)' "$f" || continue
+  awk '/^[a-z][A-Za-z0-9_]*[(.]/ { n = $0; sub(/[(.].*/, "", n); k = (++c[n] <= 3) } k { print }' "$f" > "$D/stub/tables/$(basename "$f")"
+done
 # one job a file, the heaviest first
 loads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_san), library(ccl_ia32), library(ccl_ia32x), library(ccl_neon), library(ccl_armdeps), library(ccl_tbuiltin), library(ccl_mv), library(ccl_blocks), library(ccl_wextra), library(ccl_format)]"   # the generated tables loaded, not charted (ccl_xid: 0.221; ccl_wgroups: 1.6.119; ccl_cpuflags: 1.6.164; ccl_cpuexts: 1.6.165; ccl_libattrs: 1.6.166; ccl_predeforder: 1.6.179; the builtins of x86-64 and of aarch64: 1.6.214)
 tloads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_san), library(ccl_ia32), library(ccl_ia32x), library(ccl_neon), library(ccl_armdeps), library(ccl_tbuiltin), library(ccl_mv), library(ccl_blocks), library(ccl_wextra), library(ccl_format), library(os), library(process), library(stream), library(flow/debug)]"
@@ -92,18 +101,19 @@ mods="['$ROOT/module/cicilang.cicili', '$ROOT/module/ccl_llvm.cicili']"
 for f in $ALONE; do
   n=$(awk -v b="$f.pl" '$1 == b { print $2 }' "$D/src/roots.txt")
   mkdir -p "$D/stub/$f"; : > "$D/stub/$f/$f.pl"
-  echo "$f COCOLOG_LIBRARY='$D/stub/$f:$COCOLOG_LIBRARY' fg_job $f $n"
+  echo "$f COCOLOG_LIBRARY='$D/stub/$f:$D/stub/tables:$COCOLOG_LIBRARY' fg_job $f $n"
 done > "$D/jobs0"
 n=$(awk -v b="$JOINED.pl" '$1 == b { print $2 }' "$D/src/roots.txt")   # the joined parts: each of the seventeen stubbed, so each is read once
 mkdir -p "$D/stub/$JOINED"; for p in $PARTS; do : > "$D/stub/$JOINED/$p.pl"; done
-echo "$JOINED COCOLOG_LIBRARY='$D/stub/$JOINED:$COCOLOG_LIBRARY' fg_job $JOINED $n" >> "$D/jobs0"
+echo "$JOINED COCOLOG_LIBRARY='$D/stub/$JOINED:$D/stub/tables:$COCOLOG_LIBRARY' fg_job $JOINED $n" >> "$D/jobs0"
 for f in $TFILES $CFILES; do   # a gate program is no library file: nothing to stub, and the flow library its own two load beside the rest; ccllib's macro file likewise, over the library's loads
   n=$(awk -v b="$f.pl" '$1 == b { print $2 }' "$D/src/roots.txt")
-  echo "$f fg_job $f $n"
+  echo "$f COCOLOG_LIBRARY='$D/stub/tables:$COCOLOG_LIBRARY' fg_job $f $n"
 done >> "$D/jobs0"
 # EVERY PROLOG FILE OF THE REPOSITORY, for cocolint (1.6.12): module/'s three .pl files are Perl, the generators
 LFILES=$(cd "$ROOT" && ls library/*.pl library/ccllib/*.pl test/*.pl tutorials/*.pl test/c/*.pl test/c/run/*.pl test/c/safe/*.pl test/ccllib/*.pl 2>/dev/null)
 echo "cocolint fg_lint" >> "$D/jobs0"
+[ -n "${FLOW_ONLY:-}" ] && { grep -E "^($FLOW_ONLY) " "$D/jobs0" > "$D/jobs1"; mv "$D/jobs1" "$D/jobs0"; }   # the named charts alone (1.6.218)
 ccl_lpt_order "$FLOW_TIMES" < "$D/jobs0" | sed 's/^[^ ]* //' > "$D/jobs"
 fg_job() {   # fg_job FILE ARITY: chart the copy, write the verdict line; its own variable names (sh has no locals, 0.107)
   _fj_s=$(date +%s)
@@ -128,16 +138,21 @@ ccl_pool "$FLOW_JOBS" "$FLOW_LAUNCH_MB" "$FLOW_HARD_MB" < "$D/jobs"; pooled=$?
 [ "$pooled" -eq 0 ] || { echo "RED: the pool was killed at its hard cap ($FLOW_HARD_MB MB)"; exit 1; }
 
 # the verdicts, then every finding keyed as the expect file keys it
+fg_out() { [ -n "${FLOW_ONLY:-}" ] && ! printf '%s\n' "$1" | grep -Eqx "$FLOW_ONLY"; }   # a file that FLOW_ONLY names not
 bad=0
 for f in $ALONE $JOINED $TFILES $CFILES; do
+  fg_out "$f" && continue
   r=$(cat "$D/res/$f" 2>/dev/null || echo "FAIL $f: no verdict")
   if [ "$f" = "$JOINED" ]; then w="library/ccl_cpp.pl and its sixteen parts, one program,"; else w=$(fg_path $f); fi
   case "$r" in
     ok*) set -- $r; echo "ok   $w charted in $3 s: $(wc -l < "$D/out/$f.txt" | tr -d ' ') findings" ;;
-    *) echo "$r"; tail -5 "$D/out/$f.log" 2>/dev/null | sed 's/^/     /'; bad=1 ;;
+    *) echo "$r"; { grep -a 'ERROR' "$D/out/$f.log" | head -3; tail -2 "$D/out/$f.log"; } 2>/dev/null | cut -c1-400 | sed 's/^/     /'; bad=1 ;;
   esac
 done
 [ "$bad" -eq 0 ] || { echo "RED: a file was not charted"; exit 1; }
+if [ -n "${FLOW_ONLY:-}" ]; then   # the findings of the named files, a line each, and no verdict of the gate
+  for f in $ALONE $JOINED $TFILES $CFILES; do fg_out "$f" || cut -f1-6 "$D/out/$f.txt"; done; echo "-- the charts of $FLOW_ONLY alone: no verdict of the gate"; exit 0
+fi
 # COCOLINT'S VERDICT (1.6.12): its run finished over every file given, with no finding, HARD or WARN; each finding
 # printed at its file, line and column
 r=$(cat "$D/res/cocolint" 2>/dev/null || echo "FAIL cocolint: no verdict")
