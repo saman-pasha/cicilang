@@ -485,7 +485,8 @@ cpp_extra_bases_([base(Q, B0)|Bs], K, [N|Ns], Slots, LVBs) :- cpp_base_name(B0, 
     (   cpp_empty_class(N) -> Slots = Slots1, ( Q = virtual(_) -> LVBs = [N-none|LVBs1] ; LVBs = LVBs1 )   % EMPTY: no sub-object, C++'s empty base optimization (0.71) -- a virtual one still a virtual base, at the object's own address (0.172)
     ;   atomic_list_concat(['$base$', K], Slot), Slots = [N-Slot|Slots1], ( Q = virtual(_) -> LVBs = [N-Slot|LVBs1] ; LVBs = LVBs1 ) ),   % a later VIRTUAL base's slot is reached through the table (0.172; cpp_lvb_holders)
     K1 is K + 1, cpp_extra_bases_(Bs, K1, Ns, Slots1, LVBs1).
-cpp_empty_class(N) :- cpp_class_l(N, cls(B, Data, _, _, Slots)), Slots == [], ( B == none -> true ; cpp_empty_class(B) ), cpp_empty_data(Data).
+cpp_empty_class(N) :- cpp_class_l(N, cls(B, Data, _, _, Slots)), Slots == [], ( B == none -> true ; cpp_empty_class(B) ), cpp_empty_data(Data),
+    \+ ( catch('$cpp_base_slot'(N, B2, _), _, fail), B2 \== N, \+ cpp_empty_class(B2) ).   % ... NOR HAS IT A LATER BASE WITH BYTES (1.6.214): `struct Im : L0, L1 { };' over an empty L0 was an empty base, and `struct Tu : Im { int z; };' laid z over L1's member, with no word
 %% ... ITS DATA MEMBERS, IF ANY, ARE EMPTY DATA MEMBERS (0.198), `[[no_unique_address]]' members of empty class type, as the layout has
 %% them (ccl_no_data_members/1): `struct S : H { int x; }' over `struct H { [[no_unique_address]] E e; }' is four bytes, H an empty
 %% base, and no zero-fill of such a member writes its byte over the member that shares its address

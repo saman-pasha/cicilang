@@ -865,6 +865,7 @@ cpp_eval_type_of(index(E, _), Env, ET) :- cpp_eval_type_of(E, Env, T), ( ccl_res
 cpp_eval_type_of(deref(E), Env, ET) :- cpp_eval_type_of(E, Env, T), ( ccl_resolve_type(T, ptr(_, ET)) ; ccl_resolve_type(T, arr(_, ET)) ), !.
 cpp_eval_type_of(member(E, F), Env, MT) :- cpp_eval_type_of(E, Env, T0), ( cpp_eval_ref_type(T0) -> T0 =.. [_, _, T] ; T = T0 ), cpp_eval_agg_kind(T, K), arg(1, K, Ms), is_list(Ms), memberchk(member(MT, F, _), Ms), !.   % a reference's member is its referent's (0.168)
 cpp_eval_type_of(arrow(E, F), Env, MT) :- cpp_eval_type_of(E, Env, T), ccl_resolve_type(T, ptr(_, PT)), cpp_eval_agg_kind(PT, K), arg(1, K, Ms), is_list(Ms), memberchk(member(MT, F, _), Ms), !.
+cpp_eval_type_of(id(N), Env, T) :- atom(N), nb_getval('$cpp_in_lib', no), \+ memberchk(N-_, Env), ( nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, N, F), ccl_fr_in(F, '$lagg'(N), agg(T0, _)) -> T = T0 ; atom_concat('$cpp_gagg:', N, K), nb_current(K, G), arg(1, G, T0) -> T = T0 ; ccl_type_of(id(N), T), T \== unknown ), !.   % the file's or the block's own object (1.6.214), whose base's part a reference binds
 cpp_eval_place(P, Env, V) :- cpp_eval_addr(P, Env, A), cpp_eval_load(A, V).
 %% A REFERENCE MEMBER NAMES ITS REFERENT (0.168): its slot holds the address it was bound to -- a closure's `$this' and its
 %% captures by reference, built as a compound literal of addresses -- so the place `x.r' is that address; the tuple
@@ -873,8 +874,8 @@ cpp_eval_ref_through(E, Env, A0, A) :- cpp_eval_load(A0, V), V = ptr(_, _), cpp_
 cpp_eval_ref_through(_, _, A, A).
 %% the hops from an object's class down to a base's sub-object, as the desugaring names them (cpp_base_hops/3: `$base',
 %% `$base$K'), where the cast's class is a base of the operand's
-cpp_eval_base_path(T, E, Env, Hops) :- T =.. [_, _, BT], catch(cpp_class_of_type(BT, B), _, fail), cpp_eval_type_of(E, Env, ET0),
-    ( cpp_eval_ref_type(ET0) -> ET0 =.. [_, _, ET] ; ET = ET0 ), catch(cpp_class_of_type(ET, D), _, fail), D \== B,
+cpp_eval_base_path(T, E, Env, Hops) :- T =.. [_, _, BT], cpp_eval_class_named(BT, B), cpp_eval_type_of(E, Env, ET0),
+    ( cpp_eval_ref_type(ET0) -> ET0 =.. [_, _, ET] ; ET = ET0 ), cpp_eval_class_named(ET, D), D \== B,
     catch(once(cpp_base_hops(D, B, Hops)), _, fail), Hops \== [].
 %% A POINTER OR A REFERENCE TO A CLASS CONVERTED TO ITS BASE'S OR ITS DERIVED CLASS'S, as the lowering converts it (0.258, ir_convert/6):
 %% up, the base sub-object's path added; down, taken off. A first base's step is dropped where it ends a path: its sub-object is
@@ -900,11 +901,13 @@ cpp_eval_ret_type(F, Ret) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, 
 %% the hops with the first bases' steps that end them dropped
 cpp_eval_trim_base(Hops0, Hops) :- append(Hops, Tail, Hops0), \+ ( member(H, Tail), H \== '$base' ), !.
 %% the class a pointer type or a reference type names, or a class type's own
-cpp_eval_target_class(T0, C) :- cpp_eval_unref(T0, T1), ( catch(ccl_resolve_type(T1, ptr(_, T)), _, fail) -> true ; T = T1 ), catch(cpp_class_of_type(T, C), _, fail).
+cpp_eval_target_class(T0, C) :- cpp_eval_unref(T0, T1), ( catch(ccl_resolve_type(T1, ptr(_, T)), _, fail) -> true ; T = T1 ), cpp_eval_class_named(T, C).
+%% ... a plain struct too, a base that is no class of the desugaring's (1.6.214): `g(d)' of a `const B &' over `struct D : A, B' read A's members
+cpp_eval_class_named(T, C) :- ( catch(cpp_class_of_type(T, C), _, fail) -> true ; nb_getval('$cpp_in_lib', no), catch(cpp_rec_tag(T, C), _, fail) ).
 cpp_eval_unref(T0, T) :- ( cpp_eval_ref_type(T0) -> T0 =.. [_, _, T] ; T = T0 ).
 %% THE STATIC CLASS OF AN EXPRESSION (0.258): what its pointer or its reference names, or an object's class -- a local's or a
 %% parameter's declared type, an address's operand, a cast's target
-cpp_eval_static_class(addr(X), Env, C) :- !, cpp_eval_type_of(X, Env, T0), cpp_eval_unref(T0, T), catch(cpp_class_of_type(T, C), _, fail).
+cpp_eval_static_class(addr(X), Env, C) :- !, cpp_eval_type_of(X, Env, T0), cpp_eval_unref(T0, T), cpp_eval_class_named(T, C).
 cpp_eval_static_class(cast(T, _), _, C) :- !, cpp_eval_target_class(T, C).
 cpp_eval_static_class(ccast(_, T, _), _, C) :- !, cpp_eval_target_class(T, C).
 cpp_eval_static_class(dyncast(_, _, _, T), _, C) :- !, cpp_eval_target_class(T, C).
@@ -1076,7 +1079,7 @@ cpp_has_float_cmp(not(E)) :- cpp_float_typed(E), !.
 cpp_has_float_cmp(E) :- compound(E), E =.. [_|As], member(A, As), compound(A), cpp_has_float_cmp(A), !.
 cpp_float_operand_in(E) :- ( cpp_float_typed(E) -> true ; E = bin(Op, A, B), memberchk(Op, ['+', '-', '*', '/']) -> ( cpp_float_operand_in(A) -> true ; cpp_float_operand_in(B) ) ; ( E = neg(A) ; E = pos(A) ; E = paren(A) ), cpp_float_operand_in(A) ).
 cpp_float_typed(E) :- ( ccl_float_shaped(E) -> true ; ( E = call(_, _) ; E = id(_) ; E = member(_, _) ; E = index(_, _) ; E = arrow(_, _) ) -> catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_is_float(T) ).
-cpp_fold_depth(D) :- ( nb_current('$cpp_fold_depth', D) -> true ; D = 0 ).
+cpp_fold_depth(D) :- ( nb_current('$cpp_fold_depth', D0) -> true ; D0 = 0 ), D = D0.   % its value read before it is compared (1.6.214): cpp_fold_depth(0) was true at every depth
 cpp_param_binds([], _, []) :- !.
 cpp_param_binds(_, [], []) :- !.
 cpp_param_binds([param(T, N)|Ps], [A|As], [N-A1|B]) :- !, cpp_param_conv(T, A, A1), cpp_param_binds(Ps, As, B).
