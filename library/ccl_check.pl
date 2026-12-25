@@ -858,7 +858,7 @@ ck_lv_t(index(id(N), I), C, e(P, _), all) :- N == P, I == int(0), !, C == w.
 ck_lv_t(index(A, I), C, E, X) :- !, ( E = e(P, Ref), ck_lv_chain(A, P, Ref, K), ck_is_array_key(K), ck_lv_t(A, C, E, X) ; ck_lv_through(C, C1), ck_lv_t(A, C1, E, X) ; ck_lv_t(I, r, E, X) ).
 ck_lv_t(arrow(A, _), C, E, X) :- ck_lv_through(C, t), !, ck_lv_t(A, t, E, X).
 ck_lv_t(deref(A), C, E, X) :- ck_lv_through(C, t), !, ck_lv_t(A, t, E, X).
-ck_lv_t(addr(A), C, E, X) :- ck_lv_through(C, t), E = e(P, Ref), A \= id(_), \+ ck_lv_chain(A, P, Ref, _), !, ck_lv_t(A, t, E, X).
+ck_lv_t(addr(A), C, E, X) :- ck_lv_through(C, t), A \= id(_), !, ck_lv_t(A, t, E, X).
 ck_lv_t(return(_, A), _, E, X) :- !, ck_lv_t(A, t, E, X).
 ck_lv_t(member(A, _), C, E, X) :- !, ck_lv_t(A, C, E, X).
 ck_lv_t(cast(_, A), C, E, X) :- !, ck_lv_t(A, C, E, X).
