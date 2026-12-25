@@ -118,8 +118,11 @@ cpp_tc_used(Us0, Us) :- nb_getval('$ccl_tc_made', Ds), ( nb_current('$ccl_tc_exp
     findall(N-I, ( member(unit(Is), Us0), cpp_tc_item(Is, I), I = function(_, _, _, N, _, _, _), atom(N), cpp_tc_member(N, Ps) ), Cs),
     (   Cs == [] -> Us = Us0
     ;   forall(member(N1-_, Cs), ccl_nm_put('$cpp_tcu', N1, no)),
-        forall(( member(unit(Is1), Us0), cpp_tc_item(Is1, I1), \+ ( I1 = function(_, _, _, N2, _, _, _), atom(N2), ccl_nm_get('$cpp_tcu', N2, _) ) ), cpp_tc_mark(I1, Cs)),
+        forall(( member(unit(Is1), Us0), cpp_tc_item(Is1, I1), \+ ( cpp_tc_names(I1, N2), ccl_nm_get('$cpp_tcu', N2, _) ) ), cpp_tc_mark(I1, Cs)),
         findall(unit(Js), ( member(unit(Is2), Us0), cpp_tc_kept(Is2, Js) ), Us) ).
+%% the function that an item defines, or declares alone: the prototype of a member that is defined out of its class is no use of it (1.6.218)
+cpp_tc_names(function(_, _, _, N, _, _, _), N) :- atom(N).
+cpp_tc_names(declaration(_, _, _, [var(N, fn(_, _, _), _)]), N) :- atom(N).
 cpp_tc_item(Is, I) :- member(I0, Is), ( cpp_tc_block(I0, _, Js) -> cpp_tc_item(Js, I) ; I = I0 ).
 cpp_tc_block('$splice'(Js), '$splice', Js) :- is_list(Js).
 cpp_tc_block(namespace(L, N, Js), namespace(L, N), Js) :- is_list(Js).

@@ -7775,6 +7775,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ck_flag_drop/2`). A struct's drop is made before the next function's body, whether the read asks for it or not (`ccl_drops_due/0`), since the
   desugaring makes no function. The items of a list for a reference to such a struct are made by the members' types, as a value's are: `f({row(1,
   2), "text"})` was `a borrow stored where it cannot be followed`, and so was `nest{mk(5), "text"}` (`ccl_braced_temp/4`). `reftemps.cpp`. (1.6.214)
+- **THE FLAGGED DROP'S OWN RULE STANDS BEFORE THE WALK OF A TEMPORARY'S DESTRUCTION** (1.6.218; `ck_stmt/3`): the second, for a class that holds an
+  instance's object, took the first's statements too, and a drop after the list moved the object in was `use after move of 'a temporary''.
+  `braceitems.cpp`, `refcalls.cpp`. (1.6.218)
 - **A REFERENCE'S INITIALIZER THAT IS A VALUE WITH A DROP LIVES AS LONG AS THE REFERENCE** (1.6.214; [class.temporary]/6; `ccl_autodrop_decl/2`,
   `ccl_drop_value/2`): `const two &r = mk(2);`, `vector<int> &&q = row(1, 5);` and `const two &e = two{5, row(6, 7)};` leaked the object with no word; it is an object of
   its own now, dropped where the reference's scope ends. A value that is made an instance of the reference's type is one
@@ -7934,7 +7937,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - **A MEMBER FUNCTION OF SUCH A CLASS THAT NOTHING USES IS NOT MADE** ([temp.inst]/11; 1.6.214): `T last() const { return v[len(v) -
   1]; }` of a `box<string>` that no code calls refused the program by the rule of an element that owns. After the desugaring, a
   member function that no kept item names is taken out (`cpp_tc_used/2`, `cpp_tc_mark/2`); an explicit instantiation keeps each.
-  `nstmpl.cpp`, `explno.cpp`. (1.6.214)
+  The declaration in the class of a member that is defined out of it is no use (1.6.218, `cpp_tc_names/2`). `nstmpl.cpp`, `explno.cpp`. (1.6.214, 1.6.218)
+- **WHAT A CONST REFERENCE NAMES IS PUSHED BY ITS COPY** (1.6.218): `void put(const T &x) { push(v, x); }` over an element that owns is
+  refused, `a value that owns what it points to, copied out of a place that a borrow reaches`; it was built until 1.6.217 and freed the
+  memory twice. `push(v, clone(x))` is the right form. `pushref_bad.cpp`, `pushref.cpp`. (1.6.218)
 - A TYPEDEF'S STRUCT WHOSE MEMBER'S TYPE A NAMESPACE HAS (1.6.214; [basic.lookup.qual]; `cpp_td_members/2`): `typedef struct nd { int k; n::P val; } nd;`
   kept `n::P` as it was written, and each use of the member was `no member named 'val' in 'nd'`, in every version; a type macro's
   instance over a namespace's type is such a struct. `tdscoped.cpp`. (1.6.214)
@@ -25619,6 +25625,9 @@ in the first topic (The ccllib gate).
 - WHAT A DECLARATION THAT WAS REFUSED LEAVES (1.6.214): a function whose result is of an incomplete type has its body read, each returned value asked against it, `returning 'int' from a function with incompatible result
   type 'struct inc'`, its end and its later calls silent (`ir_function/7`, `'$ir_ret_inc'`); an array of an incomplete element, in a file, a block or a record, says nothing where it is used (the element's mark
   `'$rc_bad'`, `ir_rc_poisoned/1`); an incomplete record's name keeps its qualifiers, `incomplete definition of type 'const struct inc'`. `increturn1.c`, `increfused1.c`.
+- AFTER AN ERROR A NAME THAT ONLY AN INSTANCE'S TEXT HAS SAYS NOTHING (1.6.218; `ir_rc_inst_lost/1`): an item that is refused leaves out the instance or
+  the function of it that the item would make, `basic_string_char_of_ptr_const_char`, `vector_int`, names that the program did not write.
+  A function that the type macro has not is the program's fault and is said. `dangling.c`, `unknowncall.cpp`; `test/c/lazy_nofn.c`. (1.6.218)
 - THE WORDS OF AN OPERAND THAT IS WHOLE, AFTER ONE THAT IS REFUSED (1.6.214; C's; `whole/1` of `ir_rc_say/2`): `nope + (p > 1)`, `ex(nope, p = c)` and `nope + (a & 1 == 2)` said the later operand's words nothing, since the
   lowering ends at the first error; the greatest whole operands after it are walked once more for the words that a parse says. A FULL EXPRESSION'S WORDS ARE NONE OF A REFUSED ONE (`ir_ca_refused/2`): a constant's
   conversion, an array's bound and an address as a truth value before the error, `(c = 300) + nope`, had a word that clang has not. A call of an undeclared function after the error is noted too, and such a call is an int's
@@ -26943,6 +26952,9 @@ in the first topic (The ccllib gate).
   [-Wdeprecated-array-compare]`, a string literal and a reference to an array among them; and in C too, where each side is an array object's name -- in C++ a
   member of `this` as well, a reference none --, `array comparison always evaluates to false [-Wtautological-compare]`, `!=` true, an order `to a constant`. A
   template's instance says neither. `arrcmp1.c`, `arrcmp2.cpp`.
+- ... AN OPERAND IS AN ARRAY BY ITS TYPE (1.6.218; `ir_array_compared/1`): a conditional of two arrays of one type is one, and of two types it
+  is a pointer, of which clang++ says nothing. The rule shared the name `ir_array_operand/1` with a reference's binding, each with the
+  other's clauses. `arrcompare1.cpp`. (1.6.218)
 - ... A COMPARED VALUE'S TYPE HAS NO QUALIFIER OF ITS OBJECT'S (1.6.214; C17 6.3.2.1/2; `ir_cmp_text/3`, `cpp_cmp_unqual/3`): `*s == "a"` over a `const char *s` is a comparison of `'char'` and a pointer, where the words
   had `'const char'`. `cmpqual1.c`, `cmpqual2.cpp`. AND `->` OVER A RECORD whose member is not there says both of clang's words, `member reference type 'struct point' is not a pointer; did you mean to use '.'?`
   and `no member named 'z' in 'struct point'` (`ir_arrow_operand/3`). `arrowrec1.c`.
