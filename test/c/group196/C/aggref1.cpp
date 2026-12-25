@@ -1,0 +1,4 @@
+// a reference to an aggregate class over a braced list of one value of no class: the list makes the aggregate, no constructor is asked ([dcl.init.list]/3.10; 1.6.214)
+struct A { int a; int b = 4; }; struct N { A x; int k = 6; }; int x = 3; const A &g{x}; const A &h = {x}; int f(const A &p) { return p.a + p.b; } int m(A &&p) { return p.a * p.b; }
+template <class T> struct Base { struct Item { T k; T l; }; }; struct D : Base<char> { struct M { Item i; Item two[2]; }; M n; }; struct Out { class In; struct User { In *p; }; class In { public: int v = 4; }; struct After { In v; int z; }; After a; };
+int main() { const A &l{x}; static const A &s{x}; A &&r{x}; const N &n{ { x } }; const N &e{x}; D d = { { }, { { 1, 2 }, { { 3, 4 }, { 5, 6 } } } }; Out o; if (sizeof(D) != 6 || d.n.two[1].l != 6 || o.a.v.v != 4) return 1; return !(g.a + g.b == 7 && h.b == 4 && l.b == 4 && s.a == 3 && r.b == 4 && n.x.b == 4 && n.k == 6 && e.k == 6 && f({x}) == 7 && m({x}) == 12); }

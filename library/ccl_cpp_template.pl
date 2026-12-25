@@ -140,6 +140,7 @@ cpp_targs_fault_at(N, TPs0, Args, Kd, AL, W, At, Ps) :- \+ ( member(A, Args), co
     cpp_targs_params(TPs0, TPs), ( sub_atom(N, _, 1, _, '.'), atomic_list_concat(Ss, '.', N), last(Ss, B) -> true ; B = N ), length(Args, NA), length(TPs, NP),
     (   \+ ( last(TPs, tparam(K, _, _)), cpp_pack_kind(K) ), NA > NP -> W = ['too many template arguments for ', Kd, ' template \'', B, '\''], ( AL > 0 -> At = line(AL) ; At = tmpl(B) ), Ps = ['template is declared here']
     ;   nth0(I, TPs, tparam(K1, _, none)), \+ cpp_pack_kind(K1), I >= NA, \+ ( '$cpp_tmpl'(N, TPs1, _), cpp_targs_params(TPs1, TPs2), nth0(I, TPs2, tparam(_, _, D)), D \== none ) -> W = ['too few template arguments for ', Kd, ' template \'', B, '\''], ( AL > 0 -> At = line(AL) ; At = tmpl(B) ), Ps = ['template is declared here']
+    ;   nth0(J, TPs, tparam(pack, P2, _)), memberchk(ttp(P2, _), TPs0), nth0(J1, Args, A1), J1 >= J, cpp_targ_misfits(template, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), Ps = []   % a pack of templates
     ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P2, _)), cpp_targ_misfits(K2, A1, W) -> ( AL > 0 -> At = line(AL) ; At = tparam(B, P2) ), ( K2 == template -> Ps = [] ; Ps = ['template parameter is declared here'] ) ).
 %% ... and a function template's written ones, which make the candidate none ([temp.arg.explicit]/2, [temp.deduct.general]/2): more than it takes, or one of another kind
 cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ), cpp_targs_params(TPs0, TPs), length(Args, NA), length(TPs, NP),
@@ -160,7 +161,7 @@ cpp_targ_misfits(K, A, ['template argument for non-type template parameter must 
 cpp_targ_kind(A, value) :- ( number(A) ; compound(A), functor(A, F, _), memberchk(F, [int, uint, long, ulong, llong, ullong, bool, chr, float, bin, neg, not, sizeof, sizeof_type, addr, str, cond]) ), !.
 cpp_targ_kind(id(N), value) :- atom(N), !, ( cpp_local(N) -> true ; catch(ccl_enum_value(N, _), _, fail) -> true ; catch(ccl_gdeclared(N, _), _, fail) ), \+ catch(cpp_class_l(N, _), _, fail), !.
 cpp_targ_kind(A, type) :- compound(A), functor(A, F, _), memberchk(F, [ptr, ref, rref, arr]), !.
-cpp_targ_kind(base(_, Ss), type) :- is_list(Ss), ( Ss = [typedef(X)] -> atom(X), ( catch(cpp_class_l(X, _), _, fail) -> true ; catch(ccl_typedef_of(X, _), _, fail) ) ; forall(member(S, Ss), atom(S)) ), !.
+cpp_targ_kind(base(_, Ss), type) :- is_list(Ss), ( Ss = [typedef(X)] -> atom(X), ( catch(cpp_class_l(X, _), _, fail) -> true ; catch(ccl_typedef_of(X, _), _, fail) -> true ; catch(ccl_tag(X, _), _, fail) ) ; forall(member(S, Ss), atom(S)) ), !.
 cpp_instantiate_type_ns('__make_integer_seq', [A1, TA, NA], T) :- !,                          % CLANG'S BUILTIN TEMPLATE `__make_integer_seq<S, T, N>' IS `S<T, 0, 1, ..., N-1>': libc++'s index sequences, which the piecewise pair behind map::operator[] is built on
     ( A1 = tname(B) -> true ; A1 = base(_, [typedef(B)]), atom(B) ),
     ( cpp_targ_value(NA, NV) -> true ; NV = NA ), ( ccl_const_eval(NV, N) -> true ; cpp_refuse(0, integer_seq_size(NA)) ),
@@ -712,8 +713,8 @@ cpp_unaliased(rref(Q, T0), rref(Q, T)) :- cpp_unaliased(T0, T).
 cpp_unaliased(arr(B, T0), arr(B, T)) :- cpp_unaliased(T0, T).
 cpp_unaliased(pack(L0), pack(L)) :- is_list(L0), cpp_unaliased_all(L0, L).
 cpp_alias_end(X, K, T) :- K > 0, ( nb_getval('$cpp_in_lib', no) -> true ; sub_atom(X, _, _, _, '.blktd_') ), \+ catch('$cpp_inst'(X, _), _, fail), \+ catch(cpp_class_l(X, _), _, fail), catch(ccl_typedef_of(X, T0), _, fail), cpp_alias_step(T0, X, K, T).
-cpp_alias_step(base(Q, [typedef(Y)]), X, K, T) :- atom(Y), Y \== X, !, K1 is K - 1, ( cpp_alias_end(Y, K1, T1) -> ( Q == [] -> T = T1 ; T1 = base(Q0, S), append(Q0, Q, Q1), sort(Q1, Q2), T = base(Q2, S) ) ; ( catch('$cpp_inst'(Y, _), _, fail) ; catch(cpp_class_l(Y, _), _, fail) ; catch(ccl_tag(Y, _), _, fail) ), T = base(Q, [typedef(Y)]) ), !.
-cpp_alias_step(base(Q, [S]), X, _, base(Q, [typedef(Y)])) :- compound(S), S =.. [F, Y, _], memberchk(F, [struct, union, enum, enum_class]), atom(Y), Y \== X, \+ sub_atom(Y, 0, _, _, anon), catch(ccl_typedef_of(Y, _), _, fail), !.
+cpp_alias_step(base(Q, [typedef(Y)]), X, K, T) :- atom(Y), Y \== X, !, K1 is K - 1, ( cpp_alias_end(Y, K1, T1) -> ( Q == [] -> T = T1 ; T1 = base(Q0, S), append(Q0, Q, Q1), sort(Q1, Q2), T = base(Q2, S) ) ; ( catch('$cpp_inst'(Y, _), _, fail) ; catch(cpp_class_l(Y, _), _, fail) ; catch(ccl_tag(Y, _), _, fail) ; catch(ccl_typedef_of(Y, UT), _, fail), cpp_unnamed_tag(UT) ), T = base(Q, [typedef(Y)]) ), !.
+cpp_alias_step(base(Q, [S]), X, _, base(Q, [typedef(Y)])) :- compound(S), S =.. [F, Y, _], memberchk(F, [struct, union, enum, enum_class]), atom(Y), Y \== X, \+ sub_atom(Y, 0, _, _, anon), ( catch(ccl_typedef_of(Y, _), _, fail) -> true ; catch(ccl_tag(Y, _), _, fail) ), !.
 cpp_alias_step(ptr(Q, P0), _, _, ptr(Q, P)) :- ( cpp_unaliased(P0, P1) -> P = P1 ; P = P0 ).
 %% A CLASS OF THE PROGRAM THAT HAS NO MEMBER TYPE OF THE NAME, IN THE PROGRAM'S CODE (1.6.214; [basic.lookup.qual.general]/1): `S::kk v;' and a parameter, a result,
 %% a member and a local of it are clang++'s `no type named 'kk' in 'S'' at their line, where the unit's one word was `not lowered yet: no_member_type(S, kk)' at no line
@@ -807,10 +808,17 @@ cpp_instance_body(N, Name, FullArgs, Item1) :-
 %% clang++'s at the member's line with `in instantiation of template class 'A<void>' requested here', and most of them built or were a word of another rule at the asking line. The
 %% faults of what depends on no argument are the template's own. Asked before the instance is registered, all of them, the notes with the first
 cpp_instance_faults(N, Item0, B, Item1) :- nb_getval('$cpp_in_lib', no), cpp_lib_origin(N, no), cpp_instance_class(Item0, L, _, Bs0, Ms0), cpp_instance_class(Item1, _, _, Bs1, Ms1),
-    findall(f(ML, W), ( nth1(I, Bs0, B0), nth1(I, Bs1, B1), cpp_inst_base_fault(B0, B, B1, W), ML = L ; length(Ms0, K), length(Ms1, K), nth1(I, Ms1, M1), nth1(I, Ms0, M0), M0 \=@= M1, ( cpp_inst_mutable(M0, Ms0, M1, W) -> true ; cpp_inst_member_fault(M1, Ms1, W) ), cpp_inst_member_line(L, M0, Ms0, ML) ), Fs), Fs = [f(ML1, W1)|_], !,
+    findall(f(ML, W), ( nth1(I, Bs0, B0), nth1(I, Bs1, B1), cpp_inst_base_fault(B0, B, B1, W), ML = L ; length(Ms0, K), length(Ms1, K), nth1(I, Ms1, M1), nth1(I, Ms0, M0), M0 \=@= M1, ( cpp_inst_mutable(M0, Ms0, M1, W) -> true ; cpp_inst_member_fault(M1, Ms1, W) ), cpp_inst_member_line(L, M0, Ms0, ML)
+        ; cpp_inst_override_fault(Bs0, Bs1, Ms1, ML, W) ), Fs), Fs = [f(ML1, W1)|_], !,
     ( nb_current('$cpp_ci', Cs), is_list(Cs) -> true ; Cs = [] ), ( W1 = undef(C) -> cpp_undef_words(C, W2), nb_current('$ir_fail_note', Nt) ; W2 = W1, Nt = none ),
     ( Fs = [_] -> W3 = W2 ; findall(ML2-W4, ( member(f(ML2, W0), Fs), ( W0 = undef(C1) -> cpp_undef_words(C1, W4) ; W4 = W0 ) ), Xs), W3 = faults(Xs) ), E = error(not_lowered(W3), where(file, line(ML1))), nb_setval('$cpp_inst_fault_fixed', E), nb_setval('$ir_fail_note', insts(Cs, Nt, W3)), throw(E).
 cpp_instance_faults(_, _, _, _).
+%% ... of an instance that a pointer or a reference alone names, a member marked override or final whose base, which an argument gives, has no virtual function of the name
+%% (1.6.214): `D<NV> *p = nullptr;' over `template <class X> struct D : X { int f() override; };' is clang++'s program, whose body is never made; the class's own walk refused it
+cpp_inst_override_fault(Bs0, Bs1, Ms1, ML, W) :- nb_current('$cpp_named_only', yes), Bs0 \=@= Bs1, member(method(ML, Sp, _, M, _, _, _), Ms1), atom(M), integer(ML), is_list(Sp),
+    ( member(base(_, B0), Bs1), cpp_base_known(B0, B1), '$cpp_final_fn'(A, M), cpp_derives(B1, A) -> W = overrides_final(M) ; \+ ( member(B, Bs1), \+ cpp_inst_base_lacks(B, M) ) ),
+    ( nonvar(W) -> true ; memberchk(override, Sp) -> ( memberchk(virtual, Sp) -> W = override_none(M) ; W = override_nonvirtual ) ; memberchk(final, Sp), \+ memberchk(virtual, Sp), W = final_nonvirtual ).
+cpp_inst_base_lacks(base(_, B0), M) :- ( cpp_base_known(B0, B) -> \+ cpp_virtual_slot(B, M, _, _, []) ; atom(B0), catch(ccl_tag(B0, Ms), _, fail), is_list(Ms), \+ ( member(X, Ms), \+ X = member(_, _, _) ) ).   % a plain struct, no class until a base makes it one
 cpp_inst_member_line(L, member(T, N, _), _, ML) :- !, cpp_member_line(L, N, T, ML).
 cpp_inst_member_line(L, default_init(N, _), Ms, ML) :- memberchk(member(T, N, _), Ms), !, cpp_member_line(L, N, T, ML).
 cpp_inst_member_line(L, M, _, ML) :- M =.. [F, L1|_], ( memberchk(F, [method, ctor, typedef]), integer(L1), L1 > 0 -> ML = L1 ; ML = L ).
@@ -833,14 +841,14 @@ cpp_inst_member_fault(member(T0, N, Bits), Ms, W) :- atom(N), ( T0 = base(Q, _),
     ;   cpp_inst_type_fault(T0, N, W0) -> W = W0
     ;   T0 = arr(X0, _), cpp_inst_expr_fault(X0, W0) -> W = W0
     ;   cpp_inst_scoped_fault(T0, W0) -> W = W0
-    ;   \+ T0 = ptr(_, _), \+ T0 = ref(_, _), \+ T0 = rref(_, _), cpp_inst_made(T0, T, W0), ( nonvar(W0) -> W = W0 ; \+ cpp_inst_own_nested(T0, Ms), cpp_inst_no_field(K, T, N, Bits, W) ) ), !.   % `struct Node { K k; }; Node ns[N];': a class that the template defines itself is complete there, though the instance is not registered yet
+    ;   \+ T0 = ptr(_, _), \+ T0 = ref(_, _), \+ T0 = rref(_, _), cpp_inst_made(T0, T, W0), ( nonvar(W0) -> W = W0 ; cpp_inst_no_field(K, T, N, Bits, W), \+ ( W = incomplete_field(X), cpp_inst_nests(Ms, X) ) ) ), !.
 cpp_inst_member_fault(method(_, _, R, _, Ps, _, _), _, W) :- ( cpp_inst_result_fault(R, W) -> true ; cpp_inst_params_fault(Ps, W) ), !.
 cpp_inst_member_fault(ctor(_, _, Ps, _, _), _, W) :- cpp_inst_params_fault(Ps, W), !.
 cpp_inst_member_fault(typedef(_, Vs), _, W) :- is_list(Vs), member(var(N, T, _), Vs), ( cpp_inst_type_fault(T, N, W) -> true ; cpp_inst_scoped_fault(T, W) ), !.
 cpp_inst_member_fault(nested(base(_, [E])), _, W) :- compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), member(enumerator(_, X), Es), cpp_inst_expr_fault(X, W), !.
 cpp_inst_member_fault(default_init(N, X), Ms, W) :- memberchk(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), cpp_inst_expr_fault(X, W), !.
-cpp_inst_own_nested(arr(_, T), Ms) :- !, cpp_inst_own_nested(T, Ms).
-cpp_inst_own_nested(base(_, [typedef(N)]), Ms) :- atom(N), member(nested(base(_, [S])), Ms), ( S = class(_, N0, _, Ns) ; S = struct(N0, Ns) ; S = union(N0, Ns) ), N0 == N, is_list(Ns), !.
+%% ... a class that the instance itself defines, `struct Node { K k; }; Node ns[N];', which is registered after this is asked
+cpp_inst_nests(Ms, X) :- member(nested(base(_, [E])), Ms), compound(E), E =.. [_, X0|As], X0 == X, last(As, B), is_list(B), !.
 %% ... a type that an argument's member names, `typename T::x *p;'
 cpp_inst_scoped_fault(T, W) :- ck_sub_term(S, T), compound(S), S = typedef(scoped(P, X)), cpp_inst_made(base([], [S]), _, W), nonvar(W), \+ cpp_inst_member_tmpl(P, X), !.
 cpp_inst_member_tmpl(P, X) :- atom(X), catch(cpp_scope_class(P, C), _, fail), ( cpp_member_alias_of(C, X, _, _, _) -> true ; cpp_member_class_tmpl(P, X, _) ).   % a template's name for a template template parameter is no type: `use<T1::Apply, I>' (1.6.214)
@@ -1056,7 +1064,7 @@ cpp_bodiless(M, M).
 %% declaration's guard over `value_type' and the definition's over `_Tp', one type under two spellings. A definition
 %% that agrees with none still falls to the key alone, as before.
 cpp_mdef_match(Mode, N, Name, Args, Where, M0, Ps, Ps1, M1) :-
-    cpp_member_shape(M0, K, Ps, B0), cpp_mdef_key(Where, K, Key), ( B0 == none -> true ; '$cpp_mdef'(N, Key, [], [_|_], _) -> true ), cpp_params_key(Ps, PK), cpp_mdef_lookup(N, K, Key, TPs, Pat, Item0), ( B0 == none, Mode \== special -> true ; TPs == [], Pat = [_|_] ),   % ... AN EXPLICIT SPECIALIZATION OF A MEMBER THAT HAS ITS BODY IN THE CLASS IS THE MEMBER OF ITS INSTANCE ([temp.expl.spec]/1; 1.6.214): `template <> int Name<long>::id() { return 7; }' was passed over with no word and the generic body ran
+    cpp_member_shape(M0, K, Ps, B0), cpp_mdef_key(Where, K, Key), ( B0 == none -> true ; '$cpp_mdef'(N, Key, [], [_|_], _) -> true ), cpp_params_own(tmpl, Ps, PsO), cpp_params_key(PsO, PK), cpp_mdef_lookup(N, K, Key, TPs, Pat, Item0), ( B0 == none, Mode \== special -> true ; TPs == [], Pat = [_|_] ),   % ... AN EXPLICIT SPECIALIZATION OF A MEMBER THAT HAS ITS BODY IN THE CLASS IS THE MEMBER OF ITS INSTANCE ([temp.expl.spec]/1; 1.6.214): `template <> int Name<long>::id() { return 7; }' was passed over with no word and the generic body ran
     cpp_mdef_inner(Item0, Item1), cpp_align_tparams(M0, Item1, Item), cpp_mdef_bind(Pat, Args, TPs, B),
     cpp_subst(Item, [N-base([], [typedef(Name)])|B], M1a), cpp_member_shape(M1a, K1, Ps1, B1), cpp_same_member_key(Name, K, K1, M1a, M1), B1 \== none, ( Mode == types -> cpp_same_tptypes(N, Name, Args, Ps, Ps1) ; cpp_params_key(Ps1, PK) ), cpp_member_const(M0, CK), cpp_member_const(M1, CK),   % ... of the same constness: `find(const _Key &)' and `find(const _Key &) const' are two members, each with its own body out of class
     cpp_member_req(M0, RQ), cpp_member_req(M1, RQ),                      % ... and the same trailing requires-clause (0.205, below)
@@ -1429,13 +1437,19 @@ cpp_fill_pattern_([tparam(_, P, D)|Ts], [], K, B, [E|Fs]) :- D \== none, cpp_sub
 cpp_match_fparams([], [], _, B, B).
 cpp_match_fparams([param(pack(base(_, [typedef(P)])), _)], As, TPs, B0, [P-pack(Ts)|B0]) :-
     memberchk(tparam(pack, P, _), TPs), !, cpp_param_types(As, Ts).
+cpp_match_fparams([param(pack(Pat), _)], As, TPs, B0, B) :- cpp_param_types(As, Ts), catch(cpp_match_packed(targs, Pat, Ts, TPs, B0, B), error(not_lowered(_), _), fail), !.   % `R(Bx<A>...)' (1.6.214)
 cpp_match_fparams([param(P, _)|Ps], [param(A, _)|As], TPs, B0, B) :- cpp_match_one(P, A, TPs, B0, B1), cpp_match_fparams(Ps, As, TPs, B1, B).
 %% an argument that is an instance of N: its arguments as they were bound
 cpp_instance_of(base(_, [S]), N, Args) :- cpp_tag_name(S, Name), atom(Name), '$cpp_inst'(Name, inst(N, Args)), !.   % AN INSTANCE RESOLVED TO ITS STRUCT SPEC IS THE INSTANCE STILL (0.93): libc++ 18's `__make_tuple_types' asks `__make_tuple_types_flat<__remove_cv_t<__libcpp_remove_reference_t<_Tp>>, ...>', and the builtin hands the tuple's instance back as `struct('tuple.int_r', Ms)' -- against which the pattern `_Tuple<_Types...>' matched nothing, so the instance was incomplete and `__apply_quals' a template without a body
 cpp_instance_of(base(_, [typedef(Name)]), N, Args) :- atom(Name), '$cpp_inst'(Name, inst(N, Args)), !.
 cpp_instance_of(base(_, [typedef(X)]), N, Args) :- cpp_template_id(X, N, Args0), cpp_targ_values(Args0, Args).
 cpp_instance_of(base(_, [typedef(X)]), N, Args) :- atom(X), \+ '$cpp_inst'(X, _), catch(ccl_typedef_of(X, T), _, fail), \+ T = base(_, [typedef(X)]), cpp_instance_of(T, N, Args).   % ... AND AN ALIAS OF ONE IS IT (1.6.68): `using VS = std::variant<int, long>;' at file scope, and `std::variant_size<VS>::value' matched no specialization, `use of undeclared identifier 'value''
-cpp_same_type(A, B) :- cpp_type(A, A1), cpp_type(B, B1), ccl_resolve_type(A1, A2), ccl_resolve_type(B1, B2), ( cpp_class_of_type(A2, C1), cpp_class_of_type(B2, C2) -> C1 == C2, cpp_same_quals(A2, B2) ; A2 == B2 -> true ; cpp_type_key(A2, K), cpp_type_key(B2, K2), K == K2 -> true ; cpp_same_compound(A2, B2) ).   % ... and two other types by the KEY an instance is named by (0.109): `is_same_v<common_reference_t<int &, const int &>, const int &>' was false where `same<...>' took one instance   % two class types are the same by CLASS: a struct spec resolved by one road carries its members one way and by another another, and `is_same<__remove_const_ref_t<const piecewise_construct_t &>, piecewise_construct_t>' was false
+cpp_same_type(A, B) :- cpp_type(A, A1), cpp_type(B, B1), ccl_resolve_type(A1, A2), ccl_resolve_type(B1, B2), ( cpp_unnamed_tag(A2), cpp_unnamed_tag(B2) -> cpp_unnamed_name(A1, U1), cpp_unnamed_name(B1, U2), U1 == U2, cpp_same_quals(A2, B2) ; cpp_class_of_type(A2, C1), cpp_class_of_type(B2, C2) -> C1 == C2, cpp_same_quals(A2, B2) ; A2 == B2 -> true ; cpp_type_key(A2, K), cpp_type_key(B2, K2), K == K2 -> true ; cpp_same_compound(A2, B2) ).   % ... and two other types by the KEY an instance is named by (0.109): `is_same_v<common_reference_t<int &, const int &>, const int &>' was false where `same<...>' took one instance   % two class types are the same by CLASS: a struct spec resolved by one road carries its members one way and by another another, and `is_same<__remove_const_ref_t<const piecewise_construct_t &>, piecewise_construct_t>' was false
+%% ... and two tags of no name are told apart by the typedefs that name them ([dcl.typedef]/4; 1.6.214): `template <> struct Tr<P2>' over `typedef struct { int a, b; } P2;' was `Tr<Lvl>',
+%% Lvl another such typedef's, an enumeration's even, and `is_same' of two such structs was true, with no word
+cpp_unnamed_tag(base(_, [S])) :- compound(S), S =.. [F, Tag|_], memberchk(F, [struct, union, enum, enum_class]), atom(Tag), sub_atom(Tag, 0, _, _, anon), !.
+cpp_unnamed_name(T, N) :- T = base(_, [typedef(X)]), atom(X), catch(ccl_typedef_of(X, T1), _, fail), !, ( T1 = base(_, [typedef(Y)]), Y \== X -> cpp_unnamed_name(T1, N) ; N = X ).
+cpp_unnamed_name(T, T).
 %% ... and a reference, a pointer or an array is the same as one of its shape whose referent is the same type
 %% (0.112): the resolution does not reach under a reference, so `const uint32_t &' and `const unsigned &' keyed apart and
 %% `is_same_v<common_reference_t<const unsigned &, uint32_t &>, const unsigned &>' was false
@@ -1718,6 +1732,8 @@ cpp_target_candidate([TPs-Fn|Cs], K, F, R, Ps, V, K1, TPs1, H) :-
 %% ... A TRAILING FUNCTION PARAMETER PACK TAKES THE REST (1.6.172; [temp.deduct.type]/10): `template int cnt(int, char, long);' over
 %% `template <class... Ts> int cnt(Ts...)' binds Ts to the three types, each matched against the pack's pattern; the declarator's
 %% list and the template's were asked the same length, and the explicit instantiation was refused
+cpp_match_target_all(Ps0, Ps, TPs, B0, B) :- append(Pre, [param(pack(T), _)], Ps0), member(ttp(P, _), TPs), cpp_names_outside(T, P), !, length(Pre, K), length(PsPre, K), append(PsPre, Rest, Ps),   % a pack of templates (1.6.214)
+    cpp_match_target_params(Pre, PsPre, TPs, B0, B1), findall(QT, ( member(Q, Rest), cpp_param_type_of(Q, QT) ), QTs), cpp_match_packed(targs, T, QTs, TPs, B1, B).
 cpp_match_target_all(Ps0, Ps, TPs, B0, B) :- append(Pre, [param(pack(T), _)], Ps0), cpp_pack_param_in(T, TPs, P), !, length(Pre, K), length(PsPre, K), append(PsPre, Rest, Ps),
     cpp_match_target_params(Pre, PsPre, TPs, B0, B1), \+ memberchk(P-_, B1),
     findall(X, ( member(Q, Rest), cpp_param_type_of(Q, QT), cpp_match_target(T, QT, [tparam(type, P, none)], [], Bq), memberchk(P-X, Bq) ), Xs), length(Rest, NR), length(Xs, NR), B = [P-pack(Xs)|B1].
