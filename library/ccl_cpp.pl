@@ -854,16 +854,18 @@ cpp_self_alias_target(typedef(TN), Ns, D, C) :- D > 0, nb_current('$cpp_self_tds
 %% list are clang++'s errors at the member's line; `struct R { int a[2] = {1, 2, 3}; };' was built and wrote past the array. A list whose braces are
 %% elided is not counted, nor one with a designator. The error said, the member stands with no initializer (cpp_dflt_mend/2)
 cpp_dflt_member(Ms, L, T, X) :- member(default_init(N, X), Ms), memberchk(member(T, N, _), Ms), memberchk(dmi_line(N, L), Ms), integer(L).
-cpp_dflt_member(Ms, L, T, init(Is)) :- member(ctor(L, _, _, Ins, _), Ms), is_list(Ins), member(init(N, As), Ins), atom(N), is_list(As), memberchk(member(T, N, _), Ms), T = arr(_, _), findall(item([], A), member(A, As), Is).
-cpp_dflt_fault(T, X, W) :- catch(ccl_resolve_type(T, R), _, fail), cpp_dflt_fault_(R, X, W), !.
+cpp_dflt_member(Ms, L, T, ctor_list(Is)) :- member(ctor(L, _, _, Ins, _), Ms), is_list(Ins), member(init(N, As), Ins), atom(N), is_list(As), memberchk(member(T, N, _), Ms), T = arr(_, _), findall(item([], A), ( member(A0, As), ( A0 = '$braced'(A) -> true ; A = A0 ) ), Is).   % its values name the constructor's parameters: its shape alone is asked
+cpp_dflt_fault(T, ctor_list(Is), W) :- !, cpp_dflt_shape(T, init(Is), W).
+cpp_dflt_fault(T, X, W) :- cpp_dflt_shape(T, X, W), !.
 %% ... AND ONE THAT ITS MEMBER'S TYPE DOES NOT TAKE, whether a constructor uses it or not (1.6.214; [class.mem.general]/10): `int *p = 4;' beside
 %% `D() : p(nullptr) { }' and `int z = nosuch;' beside `D() : z(1) { }' were built; a value of the program's words alone, none that names a member
-cpp_dflt_fault(T, X0, W) :- \+ ( X0 = init(_), catch(ccl_resolve_type(T, arr(_, _)), _, fail) ), ( X0 = init([item([], X)]) -> X \== nullptr ; X = X0 ), nonvar(X),   % (an array's items are none of it, a constructor's braces that name its parameter among them)
-    cpp_rc_free_names(X, Ns, []),
-    (   member(N, Ns), \+ cpp_rc_known(N) -> \+ ( ck_sub_term(Y, X), nonvar(Y), functor(Y, F, _), atom(F), sub_atom(F, 0, _, _, lambda) ), W = undeclared_use(N)
+cpp_dflt_fault(T, X0, W) :- ( X0 = init([item([], X)]) -> X \== nullptr ; X = X0 ), nonvar(X), cpp_rc_free_names(X, Ns, []),
+    (   member(N, Ns), \+ cpp_rc_known(N) -> \+ ( ck_sub_term(Y, X), compound(Y), functor(Y, F, _), sub_atom(F, 0, _, _, lambda) ), W = undeclared_use(N)
     ;   Ns == [], cpp_dflt_plain(X), \+ cpp_has_auto(T), catch(( cpp_type(T, T1), \+ cpp_null_to_pointer(T1, X), ( X0 = init(_) -> cpp_braced_scalar_type(T1), ccl_resolve_type(T1, R1), \+ cpp_enum_place(R1, _) ; true ), cpp_unevaluated(cpp_expr(none, X, X1)),   % (a record's braces give its first member, `Z z{1};', and an enumeration's a value of its own type, `C q{5};')
         ( cpp_record_scalar(T1, X, X1, W) -> true ; cpp_int_ptr_words(member_init, T1, X1, W) ) ), _, fail) ), !.
-cpp_dflt_fault_(arr(NE, E), init(Is), W) :- !, is_list(Is), \+ ( member(item(D, _), Is), D \== [] ), Is \= [item([], str(_))], ( length(Is, N), cpp_dflt_whole(E, Is), catch(ccl_const_eval(NE, K), _, fail), integer(K), N > K -> W = said(['excess elements in array initializer']) ; member(item(_, V), Is), V = init(_), cpp_dflt_fault(E, V, W) ).
+cpp_dflt_fault(T, X, W) :- X = init([_|_]), nb_getval('$cpp_in_lib', no), \+ cpp_has_auto(T), \+ ( ck_sub_term(B, T), compound(B), B = base(Q, _), is_list(Q), memberchk(static, Q) ), \+ ( cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_aggregate_class(C) ), cpp_rc_free_names(X, [], []), catch(cpp_narrows(T, X, 0, _, W, _, _), _, fail), W \== elided, !.   % ... nor one that narrows ([dcl.init.list]/7)
+cpp_dflt_shape(T, X, W) :- catch(ccl_resolve_type(T, R), _, fail), cpp_dflt_fault_(R, X, W), !.
+cpp_dflt_fault_(arr(NE, E), init(Is), W) :- !, is_list(Is), \+ ( member(item(D, _), Is), D \== [] ), Is \= [item([], str(_))], ( length(Is, N), cpp_dflt_whole(E, Is), catch(ccl_const_eval(NE, K), _, fail), integer(K), N > K -> W = said(['excess elements in array initializer']) ; member(item(_, V), Is), V = init(_), cpp_dflt_shape(E, V, W) ).
 cpp_dflt_fault_(arr(_, E), X, said([W])) :- !, compound(X), functor(X, F, _), memberchk(F, [int, float, chr, id, bin, neg, uint, long, ulong, member, index, addr, deref]), ( catch(ccl_resolve_type(E, base(_, [char])), _, fail) -> W = 'array initializer must be an initializer list or string literal' ; W = 'array initializer must be an initializer list' ).
 cpp_dflt_fault_(R, init([_, _|_]), said(['excess elements in scalar initializer'])) :- ( R = ptr(_, _) -> true ; ccl_is_arith(R) ).
 cpp_dflt_plain(X) :- X == nullptr, !.
@@ -874,7 +876,7 @@ cpp_dflt_mend(I, I1) :- ( I = declare(L, B), I1 = declare(L, B1) ; I = declarati
 cpp_dflt_mend(I, I).
 cpp_dflt_drop([], _, _, []).
 cpp_dflt_drop([default_init(N, X)|Ms], All, Fs, Ns) :- memberchk(member(T, N, _), All), member(T1-X1, Fs), T1 == T, X1 == X, !, cpp_dflt_drop(Ms, All, Fs, Ns).
-cpp_dflt_drop([M|Ms], All, Fs, [M1|Ns]) :- ( M = ctor(L, E, Ps, Ins, S), is_list(Ins) -> findall(In, ( member(In, Ins), \+ ( In = init(N, As), is_list(As), memberchk(member(T, N, _), All), findall(item([], A), member(A, As), Is), member(T1-X1, Fs), T1 == T, X1 == init(Is) ) ), Ins1), M1 = ctor(L, E, Ps, Ins1, S) ; M1 = M ), cpp_dflt_drop(Ms, All, Fs, Ns).
+cpp_dflt_drop([M|Ms], All, Fs, [M1|Ns]) :- ( M = ctor(L, E, Ps, Ins, S), is_list(Ins) -> findall(In, ( member(In, Ins), \+ ( In = init(N, As), is_list(As), memberchk(member(T, N, _), All), findall(item([], A), ( member(A0, As), ( A0 = '$braced'(A) -> true ; A = A0 ) ), Is), member(T1-X1, Fs), T1 == T, X1 == ctor_list(Is) ) ), Ins1), M1 = ctor(L, E, Ps, Ins1, S) ; M1 = M ), cpp_dflt_drop(Ms, All, Fs, Ns).
 %% ... each item its element's whole: a list, or a scalar's value
 cpp_dflt_whole(E, Is) :- \+ ( member(item(_, V), Is), V \= init(_), \+ ( catch(ccl_resolve_type(E, R), _, fail), ( R = ptr(_, _) -> true ; ccl_is_arith(R) ) ) ).
 cpp_decl_record_members(base(_, [R]), Ms) :- compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ; R = class(_, _, _, Ms) ), is_list(Ms), !.
@@ -2310,6 +2312,7 @@ cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), [declaration(L
 %% `int O::h() { N n{1}; }' over O's nested `struct N' was 1.6.60's `variable has incomplete type 'N'', `I i = 3;' over its
 %% alias `unknown type name 'I'', and `O::N O::make()' `not lowered yet: typedef(scoped(['O'],'N'))'
 cpp_item(function(L, Sto, R, scoped([C], M), Ps, V, B), Out) :- B \== none, atom(C), cpp_class_l(C, _), cpp_ool_written(C, method(M), Ps, Ps1), !, cpp_item(function(L, Sto, R, scoped([C], M), Ps1, V, B), Out).
+cpp_item(I, []) :- ( I = ctor_def(_, C, _, _, _, _) ; I = dtor_def(_, C, _, _) ), atom(C), nb_getval('$cpp_in_lib', no), \+ catch(cpp_class_l(C, _), _, fail), catch(ccl_tag(C, _), _, fail), !.   % one of a plain struct, which declares none: the read's word (1.6.214, ccl_ool_implicit/4)
 cpp_item(ctor_def(L, C0, Qs, Ps, Is, B), Out) :- B \== none, catch(cpp_class_item_name(C0, C), _, fail), cpp_class_l(C, _), cpp_ool_written(C, ctor, Ps, Ps1), !, cpp_item(ctor_def(L, C0, Qs, Ps1, Is, B), Out).
 cpp_item(function(L, Sto, Ret0, scoped([C], M), Ps, V, Body), [function(L, Sto0, Ret, Name, [param(ThisT, this)|Ps1], V, Body1)|Extra]) :- cpp_class_l(C, _), !,
     cpp_sto_quals(Sto, Qs1, Sto0), cpp_member_va_quals(C, M, Ps, V, Qs1, Qs),
