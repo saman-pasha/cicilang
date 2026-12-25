@@ -2496,7 +2496,8 @@ cpp_memptr_const(X) :- ( X = addr(id(F)) ; X = id(F) ), atom(F), catch(ccl_decla
 cpp_named_cast_word(static, T, X, named_cast_not_allowed(static, 'std::nullptr_t', B)) :- X == nullptr, once(ccl_resolve_type(T, RT)), cpp_cast_kind(RT, K), memberchk(K, [int, enum, flt]), \+ ir_bool_type(RT), ir_type_aka(T, B).
 %% ... a C-style cast to a pointer to member of what is none, and of a pointer to a scoped enumeration ([expr.cast]/4)
 cpp_named_cast_word(K, T, X, W) :- memberchk(K, [cstyle, functional]), !, X \== nullptr, once(ccl_resolve_type(T, RT)), ( RT = memptr(_, _, _) -> true ; RT = base(_, Ss), member(enum_class(_, _), Ss) -> true ; cpp_enum_type(RT, ET0), ccl_scoped_enum(ET0) ), cpp_cast_source(X, XT, SA), once(ccl_resolve_type(XT, A)), cpp_cast_kind(A, KA), ir_type_aka(T, B),
-    ( RT = memptr(_, _, _) -> memberchk(KA, [int, enum, ptr, flt]), \+ cpp_static_null(X), \+ cpp_memptr_const(X), W = cast_to_memptr(SA, B) ; KA == ptr, W = fp_ptr_cast(K, SA, B) ).
+    ( RT = memptr(_, MQ, _) -> \+ memberchk(mname(_), MQ), memberchk(KA, [int, enum, ptr, flt]),   % (a virtual member's pointer, `cf<&S::v>', whose value is its slot, bears the member's name)
+      \+ cpp_static_null(X), \+ cpp_memptr_const(X), W = cast_to_memptr(SA, B) ; KA == ptr, W = fp_ptr_cast(K, SA, B) ).
 cpp_named_cast_word(static, _, _, _) :- !, fail.
 cpp_named_cast_word(const, T, X, void_cast(const_kind, B)) :- catch(ccl_type_of(X, XT), _, fail), XT \== unknown, once(ccl_resolve_type(T, RT)), \+ RT = ref(_, _), \+ RT = rref(_, _), \+ RT = memptr(_, _, _), \+ ( RT = ptr(_, P), \+ catch(ccl_resolve_type(P, fn(_, _, _)), _, fail) ), !, ( ir_unqual(T, T1) -> true ; T1 = T ), ( cpp_ncast_own_text(T1, B) -> true ; ir_type_aka(T1, B) ).   % (1.6.214; [expr.const.cast]/3)
 cpp_named_cast_word(K, T, X, W) :- once(ccl_resolve_type(T, RT)), ( RT = ref(_, P0) ; RT = rref(_, P0) ), !, cpp_cast_source(X, XT, _), once(ccl_resolve_type(P0, P)), once(ccl_resolve_type(XT, A)), \+ cpp_static_class(A, _),
@@ -2888,7 +2889,7 @@ cpp_top_unqual(T, T).
 %% an overload set named as the source, bare, qualified or by its address ([over.over]): the target chooses among its members,
 %% and the type of its first declaration is none of the conversion's (nsvalues.cpp, overloadset.cpp, varoverload.cpp)
 cpp_fn_set_src(B) :- ( compound(B), B = addr(B1) -> true ; B1 = B ), compound(B1), ( B1 = id(F) ; B1 = scoped(P0, F0), atom(F0), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(P0, F0, F) -> true ; F = F0 ) ), atom(F), \+ cpp_local(F), \+ ( B1 = id(_), cpp_member_hides(F) ),
-    ( cpp_fn_valset(F) -> true ; cpp_using_key(F, KF), cpp_fn_valset(KF) ), !.
+    \+ ( B1 = id(_), cpp_using_object(F) ), ( cpp_fn_valset(F) -> true ; cpp_using_key(F, KF), cpp_fn_valset(KF) ), !.
 %% ... a class's member hides the file's functions of its name in the bodies of its members and their lambdas ([basic.lookup.unqual]/8; 1.6.214)
 cpp_member_hides(F) :- cpp_class_ctx(C), ( cpp_has_member(C, F) -> true ; cpp_closure_this(C, EC), cpp_has_member(EC, F) ), !.
 cpp_fn_var_of(V, X) :- ( V == true -> X = true ; nonvar(V), V = q(W, _), W == true -> X = true ; X = false ).

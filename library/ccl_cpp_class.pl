@@ -201,8 +201,11 @@ cpp_base_acc_word(A, _, A).
 cpp_base_access(C, B, A) :- '$cpp_bacc'(C, Q, A0), ( Q == B ; catch(cpp_base_name(Q, B1), _, fail), B1 == B ), !, A = A0.
 cpp_base_access(_, _, public).
 cpp_note_friend(C, friend_class(Q)) :- !, ( cpp_friend_class_name(Q, F) -> cpp_afriend_put(C, class(F)) ; cpp_afriend_put(C, any) ).
-cpp_note_friend(C, F) :- cpp_friend_fn_name(F, N), !, cpp_afriend_put(C, fn(N)).
+cpp_note_friend(C, F) :- cpp_friend_fn_name(F, N), !, ( cpp_friend_fn_key(C, N, K) -> true ; K = N ), cpp_afriend_put(C, fn(K)).
 cpp_note_friend(C, _) :- cpp_afriend_put(C, any).
+%% ... the function of the class's own namespace ([namespace.memdef]/3), by its key where another namespace has the name too: `friend int pn(const G &);' of the
+%% second of two namespaces was no friend, `'g' is a private member of 'p2::G''
+cpp_friend_fn_key(C, N, K) :- atom(N), atom(C), catch(cpp_encl_chain(C, Cs), _, fail), member(E, Cs), catch('$cpp_type_ns'(E, NP), _, fail), !, cpp_ns_key(NP, N, K).
 cpp_friend_fn_name(method(_, _, _, N, _, _, _), N) :- cpp_friend_fn_atom(N).
 cpp_friend_fn_name(function(_, _, _, N, _, _, _), N) :- cpp_friend_fn_atom(N).
 cpp_friend_fn_name(declaration(_, _, _, [var(N, _, _)|_]), N) :- cpp_friend_fn_atom(N).
@@ -277,7 +280,13 @@ cpp_may_access(Ctx, Owner, A, N, Obj) :-
     cpp_access_scopes(Ctx, Scopes),
     (   memberchk(Owner, Scopes) -> true
     ;   A == protected, member(S, Scopes), cpp_derives(S, Owner), cpp_protected_object(Obj, S, Owner, N) -> true
-    ;   '$cpp_afriend'(Owner, F), cpp_friend_match(F, Scopes) -> true ).
+    ;   '$cpp_afriend'(Owner, F), cpp_friend_match(F, Scopes) -> true
+    ;   cpp_tdef_may_access(Owner) ).
+%% ... A TEMPLATE'S OWN TEXT, walked as `tdef.K' (cpp_tdefs/1), IS THE TEMPLATE'S FUNCTION AND ITS CLASSES' ([class.friend], [class.access.nest]): the friends
+%% `template <class T> friend int peekg(T &, const G &);' and `template <class T> friend class W;' and a member of a class template in the class that has the
+%% private member were refused their `x.g', `'g' is a private member of 'G''.
+cpp_tdef_may_access(Owner) :- nb_current('$cpp_cur_fn', K), atom(K), sub_atom(K, 0, _, _, 'tdef.'), nb_current('$cpp_tdef_who', Ws), is_list(Ws), member(w(Fn, Cs), Ws),
+    ( memberchk(Owner, Cs) ; '$cpp_afriend'(Owner, F), ( F = fn(F1) -> ( F1 == Fn ; cpp_fn_is(F1, Fn) ) ; cpp_friend_match(F, Cs) ) ), !.
 cpp_protected_object(none, _, _, _) :- !.
 cpp_protected_object(obj(C), S, Owner, N) :- ( C == S ; cpp_derives(C, S) ; atom(N), cpp_static_member(Owner, N, _) ), !.
 cpp_friend_match(any, _) :- !.
@@ -698,6 +707,7 @@ cpp_enum_class_of(_, C) :- cpp_class_ctx(C).
 cpp_enum_class_tag(Path, N, Tag) :- append(_, [Q], Path), atom(Q), catch(cpp_class_l(Q, _), _, fail), '$cpp_nenum'(E), atom(E),
     catch(cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), _, fail), atom(Tag), \+ '$cpp_nenum'(scoped(Tag)), ccl_tag(Tag, Ms), is_list(Ms), memberchk(enumerator(N, _), Ms), !.   % (no scoped enumeration's, 1.6.214: `S::u' beside `enum class E { u }' was E's)
 cpp_enum_key_name(Path, N, NK) :- append(Prefix, [_], Path), Prefix = [_|_], cpp_ns_key(Prefix, N, NK), NK \== N.   % ... its enumerator renamed with it (cpp_qualify_enum)
+cpp_enum_key_name([E], N, NK) :- atom(E), catch('$cpp_ns_own'(E), _, fail), atomic_list_concat(Segs, '.', E), append(Prefix, [_], Segs), Prefix = [_|_], cpp_ns_key(Prefix, N, NK), NK \== N, !.   % ... and through the tag's own key, `n2.Mode', which the names' resolution wrote for the path: `n2::Mode::Fast' was the other namespace's Fast by the table of all enumerators, with no word
 %% `n::y', AN ENUMERATOR OF AN UNSCOPED ENUM OF THE PROGRAM'S NAMESPACE named through the namespace (0.198; [namespace.qual],
 %% [dcl.enum]/10: an unscoped enum's enumerators are names of the enum's scope): the enum is the one of that namespace -- its tag
 %% recorded with the namespace's named path ('$cpp_type_ns', cpp_ns_resolve) -- whose list holds the name, or its key where two
