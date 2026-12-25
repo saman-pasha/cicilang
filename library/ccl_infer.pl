@@ -183,7 +183,7 @@ ccl_const_eval(id(N), V) :- !, nb_getval('$ccl_scope', Ls),   % a name is a cons
 ccl_const_eval(neg(E), V) :- !, ccl_const_eval(E, V0), ccl_w_neg(V0, V1), ccl_cv_unary(E, V1, V).
 ccl_const_eval(pos(E), V) :- !, ccl_const_eval(E, V).
 ccl_const_eval(bitnot(E), V) :- !, ccl_const_eval(E, V0), ccl_w_sub(-1, V0, V1), ccl_cv_unary(E, V1, V).
-ccl_const_eval(not(E), V) :- !, ccl_const_eval(E, V0), ( V0 == 0 -> V = 1 ; V = 0 ).
+ccl_const_eval(not(E), V) :- !, ccl_const_truth(E, V0), ( V0 == 0 -> V = 1 ; V = 0 ).
 %% A FLOATING CONSTANT THAT IS THE OPERAND OF A CAST TO AN INTEGER TYPE is part of an integer constant expression (C 6.6/6,
 %% [expr.const]; 0.129): `(int) 2.5', `(__int128) 1e30' and `(long) -3.75' fold, truncated toward zero and wrapped; a
 %% floating literal alone still folds nowhere (a folded floating static would become an integer)
@@ -223,7 +223,7 @@ ccl_const_eval(member(O, F), V) :- atom(F), ccl_agg_member(O, F, MT, E), !, ( E 
 ccl_const_eval(alignof_type(T), V) :- !, once(( ccl_resolve_type(T, T1), ccl_size_align(T1, _, V) )).   % `alignof(T)' ([expr.alignof]): the alignment the layout already computes
 ccl_const_eval(alignof_expr(E), V) :- !, once(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, T1), ccl_size_align(T1, _, V) )).   % GNU's `__alignof__(e)' (0.205): the alignment of the object it names, its declared `_Alignas' with it, else its type's
 ccl_const_eval(sizeof(E), V) :- !, ( ccl_literal_bytes(E, V) -> true ; once(ccl_type_of(E, T)), \+ ccl_size_varies(T), ccl_sizeof_value(T, V) ).   % a string literal's bytes (0.103); a variable length array's size is no constant (1.6.214): it was 0, and `sizeof v / sizeof v[0]' had the word of a division by zero
-ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_eval(C, CV), ( CV \== 0 -> ccl_const_eval(A, V) ; ccl_const_eval(B, V) ).
+ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_truth(C, CV), ( CV \== 0 -> ccl_const_eval(A, V) ; ccl_const_eval(B, V) ).
 %% A LEFT SHIFT WRAPS IN THE PROMOTED TYPE OF ITS LEFT OPERAND ([expr.shift]/1, [expr.const]; 0.117): `intmax_t(1) << 63' is -2^63, which clang folds so,
 %% and libc++'s `-((intmax_t(1) << (sizeof(intmax_t) * CHAR_BIT - 1)) + 1)' is INTMAX_MAX -- it was +2^63 here, the sum 2^63 + 1, the negation
 %% -2^63 - 1, and every `__no_overflow<...>::value' of <chrono> false, so no duration converted to another. An operand with no type
@@ -233,9 +233,24 @@ ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_eval(C, CV), ( CV \== 0 -> ccl_
 %% the shift by 31, the type's least value -- the word of the shift was said and the value was the mathematical one's: `2 + (1 << 40)' was
 %% 2 for clang's -2147483646, `1u << 35' 0 for 2147483648, and `int e = 1 << -1;' was `not lowered yet' (ccl_cv_shift/5)
 ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_cv_shift(Op, A, X, Y, V).
-ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
-    ( X1 == Z -> V = Z ; ccl_const_eval(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
+ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_truth(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
+    ( X1 == Z -> V = Z ; ccl_const_truth(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
+%% ... AND C'S COMPARISON OF FLOATING CONSTANTS AND THEIR TRUTH VALUE (1.6.214; clang's constant evaluator): `_Static_assert(FLT_EPSILON < 1e-5, "m")', `enum { A = 1.5 > 1 };' and `case
+%% 2.0 < 3:' were refused, an operand that folds to no integer; a value past a double's own form is left alone (ir_fp_value/2)
+ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']), ccl_const_fp(A, X), ccl_const_fp(B, Y), ( ccl_fp_holds(Op, X, Y) -> V = 1 ; V = 0 ).
+ccl_const_truth(E, V) :- ccl_const_eval(E, V0), !, V = V0.
+ccl_const_truth(E, V) :- ccl_const_fp(E, F), ( F =:= 0.0 -> V = 0 ; V = 1 ).
+ccl_const_fp(neg(E), F) :- !, ccl_const_fp(E, F0), F is -F0.
+ccl_const_fp(cast(T, X), F) :- X = ldbl(_), T = base(_, S), memberchk(long, S), memberchk(double, S), !, ccl_const_fp(X, F).
+ccl_const_fp(ldbl(A), F) :- ccl_lang(c), atom(A), ( catch(atom_number(A, F0), _, fail), number(F0) -> F is float(F0) ; F is inf ), !.   % a long double by its double, one past it an infinity
+ccl_const_fp(E, F) :- ccl_lang(c), \+ E = str(_), catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R), ( ccl_is_float(R) ; ccl_is_integer(R) ), \+ ccl_decimal_kind(R, _), ir_fp_value(E, F) ), _, fail), number(F), !.
+ccl_fp_holds('<', X, Y) :- X < Y.
+ccl_fp_holds('>', X, Y) :- X > Y.
+ccl_fp_holds('<=', X, Y) :- X =< Y.
+ccl_fp_holds('>=', X, Y) :- X >= Y.
+ccl_fp_holds('==', X, Y) :- X =:= Y.
+ccl_fp_holds('!=', X, Y) :- X =\= Y.
 %% a class's enumerations that are not scoped, as its members have them or, once the desugaring has split them out, by their tags, `K.E' and `K.anon' (1.6.214)
 ccl_path_tag(P, C, Ms) :- \+ ( member(S, P), \+ atom(S) ), ( P = [global|P1] -> true ; P1 = P ), P1 \== [], ( P1 = [_, _|_], atomic_list_concat(P1, '.', C), ccl_tag(C, Ms) -> true ; P1 = [K|R], ccl_tag(K, Ms0), ccl_path_in(R, Ms0, Ms) -> atomic_list_concat(P1, '.', C) ; last(P1, C), ccl_tag(C, Ms) ), is_list(Ms), !.
 ccl_path_in([], Ms, Ms).

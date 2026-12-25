@@ -1925,7 +1925,7 @@ ccl_cpp_sure(L, E, Ws) :- \+ ( ck_sub_term(Y, E), compound(Y), Y = call(Fn, _), 
 %% take too -- `enum { A = p };' over a parameter was `use of undeclared identifier 'A'' at its first use, and `int x : k;' over a variable was taken
 ccl_c_const_fault(L, E) :- ccl_lang(c), compound(E), integer(L), \+ nb_current('$ccl_lib_unit', yes), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), \+ catch(ccl_undecl_in(E), _, fail), ccl_nc_not(E),
     \+ ( nb_current('$ccl_enum_open', Ons), is_list(Ons), ccl_id_in(E, X), memberchk(X, Ons) ),   % ... an enumerator of the same enumeration, whose value is not told yet
-    (   catch(( ccl_type_of(E, T), ccl_is_float(T), ir_type_text(T, A) ), _, fail) -> Ws = ['integer constant expression must have integer type, not \'', A, '\'']
+    (   catch(ccl_nonint_text(E, A), _, fail) -> Ws = ['integer constant expression must have integer type, not \'', A, '\'']
     ;   catch(ck_runtime_term(E, []), _, fail) -> Ws = ['expression is not an integer constant expression'], ccl_c_const_note(L, E, Ws) ), !, ccl_refuse_on(F, L, Ws).
 ccl_c_const_note(L, E, Ws) :- ccl_lang(c), compound(E), integer(L), ccl_nc_not(E), nb_current('$ccl_file', F), catch(ccl_nc(E, F, L, Ns), _, fail), Ns = [n(_, _, [W|_])|_], sub_atom(W, 0, _, _, 'initializer of'), !, ccl_ref_note(F, L, Ws, Ns).
 ccl_c_const_note(_, _, _).
@@ -7916,10 +7916,11 @@ ccl_static_assert(L, E, M) --> ccl_p('('), ccl_const_mark(O), ccl_assign_expr(E0
 %% nothing here says it was -- the constants a C23 `constexpr' declares fold, and so do the enumerators.
 %% ... AND IN C ONE THAT DOES NOT FOLD IS REFUSED (0.257; C17 6.7.10/2: the expression is an integer constant expression), in
 %% clang's words: `int n = 1; _Static_assert(n == 1, "")' was taken, where clang refuses it.
-ccl_assert_holds(L, E, M) :- ccl_lang(c), once(ccl_const_eval(E, V)), V =:= 0, !, ccl_here(F, _), ccl_assert_text(M, Text), dr_assert_note(E, L, Text), ccl_rc_throw(error(static_assert_failed(Text), here(F, L))).   % IN C ONLY: a C++ template may write `static_assert(false, ...)' in a branch no instantiation takes, which C++23 allows and this reader would refuse at the read
+ccl_assert_holds(L, E, M) :- ccl_lang(c), once(ccl_const_truth(E, V)), V =:= 0, !, ccl_here(F, _), ccl_assert_text(M, Text), dr_assert_note(E, L, Text), ccl_rc_throw(error(static_assert_failed(Text), here(F, L))).   % IN C ONLY: a C++ template may write `static_assert(false, ...)' in a branch no instantiation takes, which C++23 allows and this reader would refuse at the read
 ccl_assert_holds(L, E, _) :- nb_setval('$ccl_undecl_line', L), ( catch(( ccl_prog_text -> ccl_undecl_attr(E) ; ccl_undecl_operand(E) ), X, ( nb_setval('$ccl_undecl_line', none), throw(X) )) -> true ; true ), nb_setval('$ccl_undecl_line', none), fail.   % an undeclared name in an operand's type (1.6.183, ccl_undecl_operand/1)
 ccl_assert_holds(_, E, _) :- ccl_sz_bad(E), !.
-ccl_assert_holds(L, E, _) :- ccl_lang(c), \+ once(ccl_const_eval(E, _)), !, ccl_here(F, LE), ( ccl_rc_on, nb_getval('$ccl_soft', Sf), member(error(refusal(_, here(F0, L0)), _), Sf), F0 == F, integer(L0), L0 >= L, L0 =< LE -> true ; ccl_rc_throw(error(static_assert_unfolded, here(F, L))) ).   % ... an undeclared name's error of its lines said already (1.6.196)
+ccl_assert_holds(_, E, _) :- ccl_lang(c), E = str(_), !.   % (1.6.214) a string literal's address is true
+ccl_assert_holds(L, E, _) :- ccl_lang(c), \+ once(ccl_const_truth(E, _)), !, ccl_here(F, LE), ( ccl_rc_on, nb_getval('$ccl_soft', Sf), member(error(refusal(_, here(F0, L0)), _), Sf), F0 == F, integer(L0), L0 >= L, L0 =< LE -> true ; ccl_rc_throw(error(static_assert_unfolded, here(F, L))) ).   % ... an undeclared name's error of its lines said already (1.6.196)
 ccl_assert_holds(_, _, _).
 ccl_assert_text(none, '') :- !.
 ccl_assert_text(str([]), '$empty') :- !.   % a message of no character, clang's `: ' and nothing (1.6.196)
@@ -8107,7 +8108,7 @@ ccl_arr_words(S, S) :- ( S = [tok(kw, W, L)|_], ( W == static -> K = 1 ; ccl_qua
 ccl_arr_word(K, M) :- ( nb_current('$ccl_in_param', yes) -> ccl_lang(cpp), nth1(K, ['static array size is a C99 feature, not permitted in C++', 'qualifier in array size is a C99 feature, not permitted in C++'], M)
     ; nth1(K, ['\'static\' used in array declarator outside of function prototype', 'type qualifier used in array declarator outside of function prototype'], M) ).
 ccl_bound_typed(B, L, B1) :- ( compound(B), ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_type_of(B, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; R = arr(_, _) ; ccl_is_float(R) ; R = base(_, [X]), compound(X), functor(X, K, _), memberchk(K, [struct, union]) ),
-        catch(ir_type_aka(T, A), _, fail), atom(A) -> ccl_here(F, _), ccl_refuse_on(F, L, ['size of array has non-integer type \'', A, '\'']), B1 = int(1) ; B1 = B ).
+        ( ir_str_arr_text(B, A) -> true ; catch(ir_type_aka(T, A), _, fail) ), atom(A) -> ccl_here(F, _), ccl_refuse_on(F, L, ['size of array has non-integer type \'', A, '\'']), B1 = int(1) ; B1 = B ).
 ccl_arr_bound(none) --> ccl_p('*'), ccl_peek(p, ']'), !.
 ccl_arr_bound(N) --> ( { ccl_lang(cpp) } -> ccl_cond_expr(N) ; ccl_const_mark(O), ccl_assign_expr(N), { b_setval('$ccl_in_const', O) } ).   % C17 6.7.6/1, an assignment expression: `int a[i = 2]', `sizeof(int[i += 2])' (1.6.196); C++'s a constant expression
 %% ... a constant expression's place (1.6.214): what clang says of the paths that run, a shift's count and a division by zero, it says not of an operand that is not evaluated in one (ccl_generic_words/5)
@@ -9453,6 +9454,9 @@ ccl_sized_type(T, T).
 ccl_size_whole(W, T) :- ( ccl_lang(c), catch(ccl_mf_incomplete(T), _, fail), T = base(_, [S]), compound(S), S =.. [K, Tag|_] ->
     ccl_here(F, L), ( catch(dr_tag_line(F, K, Tag, L0), _, fail) -> true ; L0 = L ), atomic_list_concat([K, ' ', Tag], A),
     ccl_refuse_noted(F, L, ['invalid application of \'', W, '\' to an incomplete type \'', A, '\''], [n(F, L0, ['forward declaration of \'', A, '\''])]) ; true ).
+%% ... the type of a constant expression's value that is no integer, as clang names it: a floating one, a pointer, an array, a string literal's, a record (1.6.214; C17 6.6/6)
+ccl_nonint_text(E, A) :- ir_str_arr_text(E, A), !.
+ccl_nonint_text(E, A) :- ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R), ( ccl_is_float(R) -> true ; R = ptr(_, _) -> true ; R = arr(_, _) -> true ; R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ) ), ir_type_aka(T, A), atom(A), !.
 %% C++'s size and alignment of void and of a function's type are errors where they are written (1.6.214; [expr.sizeof]/1), 1 to GNU's C: a file's `int a = sizeof(void);' was taken
 ccl_sized_void(W, T) :- ( ccl_prog_text, \+ ccl_in_block -> ccl_size_whole(W, T) ; true ), (   ccl_lang(cpp), ccl_prog_text, nonvar(T), ( T = base(_, [void]) -> A = 'an incomplete type \'void\'' ; T = fn(_, _, _), A = 'a function type' )
     ->  ccl_here(F, L), ccl_refuse_on(F, L, ['invalid application of \'', W, '\' to ', A]) ; true ).

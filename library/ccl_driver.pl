@@ -2465,7 +2465,7 @@ dr_syn_enum_group([tok(p, ')', _)|_], 1, Cur, G) :- !, reverse(Cur, G).
 dr_syn_enum_group([T|Ts], D0, Cur, G) :- dr_syn_depth(T, D0, D), D >= 1, dr_syn_enum_group(Ts, D, [T|Cur], G).
 %% ... a floating value's by its type (1.6.196): `enum { A = 1.5 };' in C
 dr_syn_enum_words(V, ['integer constant expression must have integer type, not \'', A, '\'']) :- ccl_lang(c), ( nb_current('$ccl_gnu_folds', G0) -> true ; G0 = [] ),
-    ( catch(( phrase(ccl_cond_expr(X), V), ccl_type_of(X, T), ccl_is_float(T), ir_type_text(T, A0) ), _, fail) -> true ; A0 = none ), nb_setval('$ccl_gnu_folds', G0), A0 \== none, !, A = A0.   % the read's notes of it are the first read's
+    ( catch(( phrase(ccl_cond_expr(X), V), ccl_nonint_text(X, A0) ), _, fail) -> true ; A0 = none ), nb_setval('$ccl_gnu_folds', G0), A0 \== none, !, A = A0.   % the read's notes of it are the first read's
 dr_syn_enum_words(_, ['expression is not an integer constant expression']).
 dr_syn_enum_more([tok(p, ',', _)|R], Nx, So, F) :- !, dr_syn_enum_next(R, Nx, So, F).
 dr_syn_enum_more([tok(p, '}', _)|R], _, So, F) :- !, dr_syn_enum_later(R, So, F).

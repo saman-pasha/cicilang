@@ -449,3 +449,9 @@ stddefneed|r|stddefneed1.c|
 stddefneed|w|stddefneed2.c|
 stddefneed|w|stddefneed3.c|
 stddefneed|r|stddefneed4.c|
+fpconst|w|fpconst1.c|
+fpconst|r|fpconst2.c|
+enumtype|w|enumtype1.c|
+enumtype|w|enumtype2.c|
+enumtype|w|enumtype3.c|
+voidinit|w|voidinit1.c|
