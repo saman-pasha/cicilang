@@ -3154,7 +3154,7 @@ cpp_dep_note(_, _, []).
 %% the name -- clang++'s `use of undeclared identifier 'one''. The name is a friend's alone (cpp_note_friend_only/0), and no class that the
 %% arguments bring (cpp_adl_arg_class/2), nor the class that holds one, defines the friend
 cpp_friend_unfound(id(F), As) :- atom(F), nb_getval('$cpp_in_lib', no), '$cpp_friend_only'(F), \+ cpp_local(F),
-    \+ ( member(A, As), A \= init(_), ( \+ ( catch(ccl_type_of(A, T), _, fail), T \== unknown ) ; cpp_adl_arg_class(A, C1), ( sub_atom(C1, _, _, _, '.') ; '$cpp_friend_inst'(C1, Fs), memberchk(function(_, _, _, F, _, _, _), Fs) ) ) ),   % a statement expression of a class has no type here
+    \+ ( member(A, As), A \= init(_), ( \+ ( catch(ccl_type_of(A, T), _, fail), T \== unknown ) ; cpp_adl_arg_class(A, C1), ( sub_atom(C1, _, _, _, '.') ; '$cpp_afriend'(C1, fn(F)) ; '$cpp_friend_inst'(C1, Fs), memberchk(function(_, _, _, F, _, _, _), Fs) ) ) ),   % a statement expression of a class has no type here
     \+ catch(cpp_template(F, _, _), _, fail), \+ catch('$cpp_lib'(F), _, fail), \+ ( '$cpp_cls'(Cx, cls(_, _, Ms, _, _, _)), ( memberchk(method(_, _, _, F, _, _, _), Ms) ; catch(cpp_data_member(Cx, F, _), _, fail) ) ), !, cpp_refuse_prog(undeclared_use(F)).
 cpp_friend_unfound(_, _).
 %% ... AND WHERE AN ARGUMENT BRINGS A NAMESPACE, THE CALL IS THAT NAMESPACE'S FUNCTION ALONE (1.6.196; [temp.dep.candidate]/1, the
