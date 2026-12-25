@@ -483,3 +483,12 @@ statfieldp|f|statfieldp_bad1.cpp|
 refswap|e|refswap1.cpp|
 statfield|e|statfield1.c|
 retmove|r|retmove1.cpp|-std=c++17
+nothrowlib|f|nothrowlib_bad1.cpp|
+nothrowlib|e|nothrowlib1.cpp|
+ownclass|e|ownclass1.cpp|
+nothrowlib|f|nothrowlib_bad2.cpp|
+nothrowlib|f|nothrowlib_bad3.cpp|
+ownclass|e|ownclass2.cpp|
+ownclass|e|ownclass3.cpp|
+nothrowlib|e|nothrowlib2.cpp|
+nothrowlib|f|nothrowlib_bad4.cpp|

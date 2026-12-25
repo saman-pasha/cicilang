@@ -389,7 +389,7 @@ cpp_expr(_, ccast(K, T0, X), _) :- memberchk(K, [static, reinterpret, const]), n
 cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_cast_set_check(K, T, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_named_cast_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), ( K == reinterpret -> X2 = X1 ; cpp_ambig_cast(K, cpp_cast_to(X1, T, X2)) ), ( cpp_cast_made(T, X1, X2) -> E = X2 ; T = base(_, [void]) -> cpp_dropped(X2, X3), E = ccast(K, T, X3) ; E = ccast(K, T, X2) ).
 cpp_expr(Ctx, paren(X), E) :- !, cpp_expr(Ctx, X, E).   % a returned name's parentheses, which only decltype(auto)'s deduction reads (0.197)
 cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1),
-    (   ccl_type_of(X1, T), T \== unknown, ( cpp_holds_owners(T) ; ccl_unref(T, T1), cpp_class_of_type(T1, _) ) -> E = move(X1)
+    (   ccl_type_of(X1, T2), T2 \== unknown, cpp_pointee_unowned(T2, T), ( cpp_holds_owners(T) ; ccl_unref(T, T1), cpp_class_of_type(T1, _) ) -> E = move(X1)
     ;   cpp_plain_xvalue(X1, RT) -> E = ccast(static, RT, X1)                                                  % THE MOVE OF A PLAIN STRUCT (a C struct: no constructor, destructor or owner) IS AN XVALUE TOO (0.122): `static_cast<S &&>(s)', so `f(const S &)' beside `f(S &&)' chooses the second for `f(std::move(s))' as it does for a class; it was the value, an lvalue, and the first declared won
     ;   cpp_scalar_xvalue(X1, RT) -> E = ccast(static, RT, X1)                                                 % THE MOVE OF A SCALAR IS AN XVALUE (0.201): `static_cast<int &&>(x)', as libc++'s std::move is -- it was the value, an lvalue to every rule that reads a category, so a forwarding reference deduced `int &' (`kind(std::move(x))' an lvalue's answer, libc++ 18's `__reduce(..., std::move(__init), ...)' an `optional<long &>') and `f(int &&)' beside `f(int &)' took the second
     ;   E = X1 ).   % move of an int is the int (a template's T); OF A CLASS VALUE IT STAYS ([expr.xvalue]): the value category is what overload resolution reads, and dropped here `t.insert(std::move(nh))' found no `insert(node_type &&)' and took `insert(const value_type &)' through the handle's `operator bool'
@@ -1432,16 +1432,23 @@ cpp_nx_member_value(C, E, Ps, V) :- cpp_nx_cond_value(C, E, Ps, V0), assertz('$c
 %% function is noted by a plain noexcept, or its definition's own `bool(true)'. Only where exceptions are on: elsewhere
 %% no call is an invoke
 cpp_nx_note_member(C, Qs, Ps, Fs) :- nb_current('$cpp_throws', yes), cpp_nx_said_nothrow(C, Qs, Ps), !, cpp_nx_note_items(Fs).
+%% ... A LIBRARY FUNCTION'S CONDITION IS KEPT FOR THE SAFE PART (1.6.214; '$cpp_nx_lazy', cpp_nx_lazy_holds/1): `out = std::move(t->v);' of a std::string in a
+%% member function that holds an owner was `owner live where a call may throw', where basic_string's move assignment is `noexcept(__noexcept_move_assign_container<A, Traits>::value)'. The
+%% check asks it where an owner is live at the call, and a condition that is not settled may throw
+cpp_nx_note_member(C, Qs, Ps, Fs) :- nb_current('$cpp_throws', yes), nb_current('$cpp_in_lib', yes), memberchk(noexcept(E), Qs), !,
+    forall(( member(F, Fs), cpp_nx_item_name(F, N) ), assertz('$cpp_nx_lazy'(N, C, E, Ps))).
 cpp_nx_note_member(_, _, _, _).
 cpp_nx_note_dtor(C, Fs) :- nb_current('$cpp_throws', yes), cpp_dtor_nothrow(C), !, cpp_nx_note_items(Fs).
 cpp_nx_note_dtor(_, _).
 cpp_nx_note_fn(NxD, N, Name, Ps) :- nb_current('$cpp_throws', yes), cpp_fn_nothrow_def(NxD, N, Name, Ps), !, ccl_set_add('$cpp_nxfns', Name).
+cpp_nx_note_fn(def(Cx, E), _, Name, Ps) :- nb_current('$cpp_throws', yes), nb_current('$cpp_in_lib', yes), !, assertz('$cpp_nx_lazy'(Name, Cx, E, Ps)).   % (1.6.214, cpp_nx_lazy_holds/1)
 cpp_nx_note_fn(_, _, _, _).
 cpp_fn_nothrow_def(def(_, E), _, _, _) :- E == bool(true), !.
 cpp_fn_nothrow_def(def(Cx, E), _, _, Ps) :- !, nb_getval('$cpp_in_lib', no), cpp_nx_cond_value(Cx, E, Ps, true).
 cpp_fn_nothrow_def(none, N, N, _) :- nb_current('$cpp_in_lib', yes), ccl_lib_nothrow(N), \+ '$cpp_nxsrc'(N, _, _), !.   % a library function by its summary's set; the program's definition carries its own (ccl_nx_sto/3)
 cpp_nx_said_nothrow(_, Qs, _) :- memberchk(noexcept, Qs), !.
 cpp_nx_said_nothrow(C, Qs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_qs_nothrow(C, Qs, Ps).
+cpp_nx_lazy_holds(N) :- '$cpp_nx_lazy'(N, C, E, Ps), !, catch(cpp_isolated(cpp_nx_in(C, cpp_in_frame(( ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = [] ), ( catch(ccl_declare_params(Ps1), _, true) -> true ; true ), cpp_unevaluated(cpp_expr(C, E, E1)), cpp_const_bool(E1, V) )))), _, fail), V == true.
 cpp_nx_note_items([]).
 cpp_nx_note_items([F|Fs]) :- ( cpp_nx_item_name(F, N) -> ccl_set_add('$cpp_nxfns', N) ; true ), cpp_nx_note_items(Fs).
 cpp_nx_item_name(function(_, _, _, N, _, _, _), N) :- atom(N).

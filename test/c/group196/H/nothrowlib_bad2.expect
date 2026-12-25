@@ -1,0 +1,1 @@
+nothrowlib_bad2.cpp:7: error: owner live where a call may throw, and no defer frees it: 't' in call('R.R.R_r') (function pop)

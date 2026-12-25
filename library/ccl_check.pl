@@ -5397,8 +5397,8 @@ ck_expr(call(id(memset), [P0, V, N]), St0, St) :- ck_strip_casts(P0, X), nonvar(
     ck_expr(V, St0, St1), ck_expr(N, St1, St2), ( ck_null(V) -> S = null ; S = unset ), ck_fill_over(Ks, St2, S, call(id(memset), [P0, V, N]), St).
 ck_expr(call(id(memset), [addr(P), V, N]), St0, St) :- ck_path(P, K), ck_fill_keys(St0, K, Ks), Ks \== [], !,   % a fill of an object with owners (0.297, ck_fill_over/5)
     ck_expr(V, St0, St1), ck_expr(N, St1, St2), ( ck_null(V) -> S = null ; S = unset ), ck_fill_over(Ks, St2, S, call(id(memset), [addr(P), V, N]), St).
-ck_expr(call(id(F), [A0, B]), St0, St) :- ccl_lang(cpp), ck_implicit_assign_fn(F), !, ( A0 = addr(A) -> true ; A = deref(A0) ), ( ck_cloned_members(F, Ns) -> ck_plain_call(F, [A0, B], St0, St1), ck_members_assigned(Ns, A, B, St1, St) ; ck_expr(assign('=', A, B), St0, St) ).   % A CLASS'S IMPLICIT ASSIGNMENT IS THE ASSIGNMENT OF THE WHOLE OBJECT (1.6.196): what it holds follows it as a struct's does
-ck_expr(call(id(F), [addr(id(N)), B]), St0, St) :- ccl_lang(cpp), ck_implicit_copy_fn(F), ck_is_local(N), !, ( ck_cloned_members(F, Ns) -> ck_strip_move(B, E), ck_plain_call(F, [addr(id(N)), B], St0, St1), ( ck_path(E, _) -> ck_members_assigned(Ns, id(N), E, St1, St) ; St = St1 ) ; ck_expr(assign('=', id(N), B), St0, St) ).   % ... and its implicit copy constructor a declaration's initialization of a local by the whole object (1.6.196)
+ck_expr(call(id(F), [A0, B]), St0, St) :- ccl_lang(cpp), ck_implicit_assign_fn(F), !, ck_throw_point(id(F), St0), ( A0 = addr(A) -> true ; A = deref(A0) ), ( ck_cloned_members(F, Ns) -> ck_plain_call(F, [A0, B], St0, St1), ck_members_assigned(Ns, A, B, St1, St) ; ck_expr(assign('=', A, B), St0, St) ).   % A CLASS'S IMPLICIT ASSIGNMENT IS THE ASSIGNMENT OF THE WHOLE OBJECT (1.6.196): what it holds follows it as a struct's does
+ck_expr(call(id(F), [addr(id(N)), B]), St0, St) :- ccl_lang(cpp), ck_implicit_copy_fn(F), ck_is_local(N), !, ck_throw_point(id(F), St0), ( ck_cloned_members(F, Ns) -> ck_strip_move(B, E), ck_plain_call(F, [addr(id(N)), B], St0, St1), ( ck_path(E, _) -> ck_members_assigned(Ns, id(N), E, St1, St) ; St = St1 ) ; ck_expr(assign('=', id(N), B), St0, St) ).   % ... and its implicit copy constructor a declaration's initialization of a local by the whole object (1.6.196)
 ck_expr(call(id(F), [D, B]), St0, _) :- ccl_lang(cpp), ck_implicit_copy_fn(F), ck_strip_move(B, E), ck_path(E, P), ck_under_states(St0, P, Ps), member(_-borrow(X), Ps), ck_short_lived(X), !,   % ... elsewhere, in new memory, a member's or an element's place, what a local's end would leave dangling is not stored
     ck_fail(borrow_stored, X, call(id(F), [D, B])).
 ck_expr(call(id(F), [addr(E)]), St0, St) :- ck_lib_dtor(F), !, ck_temp_ended(F, [addr(E)], St0, St).   % a library object's destructor reads nothing it holds (0.216)
@@ -6720,8 +6720,11 @@ ck_restore_keys([], _, St, St).
 ck_restore_keys([K|Ks], St0, St1, St) :- ( ck_state(St0, K, S) -> ck_set(St1, K, S, St2) ; St2 = St1 ), ck_restore_keys(Ks, St0, St2, St).
 ck_may_throw(throw) :- !.
 ck_may_throw(id(free)) :- !, fail.   % the check's own spelling of a delete's deallocation
-ck_may_throw(id(N)) :- atom(N), ( catch(ir_nothrow_callee(N), _, fail) -> true ; ck_c_library_quiet(N) ), !, fail.
+ck_may_throw(id(N)) :- atom(N), ( catch(ir_nothrow_callee(N), _, fail) -> true ; ck_c_library_quiet(N) -> true ; catch(cpp_nx_lazy_holds(N), _, fail) -> true ; ck_implicit_quiet(N) ), !, fail.
 ck_may_throw(F) :- \+ ( catch(ccl_type_of(F, T), _, fail), ccl_resolve_type(T, RT), ( RT = ptr(_, fn(_, _, Q)) ; RT = fn(_, _, Q) ), nonvar(Q), Q = q(_, Qs), memberchk(noexcept, Qs) ).
+%% a class's implicit copy, move and assignment throw where a part's does ([except.spec]/7; 1.6.214): `R x = t->r;' over a struct that holds a std::string, an owner t live, leaked t where
+%% the copy throws, with no word, and `R x = std::move(t->r);' leaks none
+ck_implicit_quiet(N) :- ( catch('$cpp_implicit_assign'(C, K, N), _, fail) -> Op = assign ; catch('$cpp_implicit_copy'(C, K, N), _, fail), Op = copy ), ( K == copy -> R = ref ; R = rref ), ( Op == assign -> catch(cpp_nothrow_assign_c(C, R), _, fail) ; catch(cpp_nothrow_copy(C, R), _, fail) ), !.
 ck_c_library_quiet(N) :- catch(cpp_header_c_name(N), _, fail), \+ memberchk(N, [qsort, bsearch]).
 ck_unwind(F, StA) :- ck_temps_unwound(StA, St), nb_getval('$ck_line', L), ck_walk_snapshot(Snap), nb_getval('$ck_loops', Lps), nb_setval('$ck_unwinding', yes),
     ( nb_current('$ck_replaced', Rs) -> true ; Rs = [] ),   % the unwinding path's destructors end keys that a call's note names (ck_note_replaced/1): the path that goes on keeps its notes (0.272)

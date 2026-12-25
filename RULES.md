@@ -10987,7 +10987,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   std::move(__last), std::move(__init), ...)` returned `optional<long &>`, which LLVM refused under every `std::reduce` of
   an execution policy), and `f(int &&)` beside `f(int &)` lost to the second. The check takes such a cast as the object
   it names (`ck_kind/3`, `ck_static_value/1`), and the lowering takes its value as the scalar's (the References topic of
-  the lowering). `scalarmove.cpp` (C++20), `execpol.cpp`.
+  the lowering). `scalarmove.cpp` (C++20), `execpol.cpp`. WHAT AN OWN POINTER POINTS TO MOVES AS ITS OWN TYPE DOES (1.6.214;
+  `cpp_pointee_unowned/2`): the pointee's type holds the pointer's own word, so `d[i] = std::move(e[i]);` in a class template
+  over `own T *d`, T an int or a plain struct, was `move of a non-owner`. `ownclass2.cpp`, `ownclass3.cpp`.
 - Copy-initialization from `std::move(x)` or from an xvalue cast, `static_cast<T &&>(x)`, keeps the move among the
   constructor's arguments ([dcl.init]/17.6.2; `cpp_ctor_args`, `cpp_xvalue_move/2`), so `cpp_ctor` chooses the MOVE
   constructor, written or implicit. Why: `M b = std::move(a)` chose the copy constructor, and the cast form was elided
@@ -23641,6 +23643,15 @@ in the first topic (The ccllib gate).
   nowhere but before a member, so that no other function is handed the object. `Node(int x) : v(x), next(nullptr) {}`
   and `k = new Node(1); k->next = move(head);` was `owner overwritten while live: 'k->next'`, each own field live after
   any constructor. `ctornull1.cpp`, `ctornull2.cpp`; refused, `ctornull_bad1.cpp` to `ctornull_bad3.cpp`. (1.6.214)
+- A LIBRARY FUNCTION'S `noexcept(E)` AND A CLASS'S IMPLICIT COPY, MOVE AND ASSIGNMENT ARE ASKED WHERE AN OWNER IS LIVE
+  AT THE CALL (1.6.214; [except.spec]/7; `cpp_nx_lazy_holds/1` over `'$cpp_nx_lazy'`, `ck_implicit_quiet/1`): `out =
+  std::move(t->v); delete t;` of a `std::string` in a member function that holds t was `owner live where a call may
+  throw, and no defer frees it`, where basic_string's move assignment is noexcept by its allocator, and so was
+  `std::swap(a, b)` of two strings. The condition is evaluated in an isolated frame at that call alone, and one that
+  does not settle may throw. A class's implicit copy throws where a part's does: `R x = t->r;` and `out = t->r;` over
+  a struct that holds a string leaked t where the copy threw, with no word; the implicit move of the same struct
+  throws nothing. `nothrowlib1.cpp`, `nothrowlib2.cpp`, `ownclass1.cpp`; refused, `nothrowlib_bad1.cpp` to
+  `nothrowlib_bad4.cpp`. (1.6.214)
 - A STATIC LOCAL OF A CLASS THAT OWNS LIVES UNTIL THE PROGRAM'S END (1.6.214; [basic.start.term]/1;
   `ck_static_object/2`): its own fields are nobody's to free in the function and are whole where it returns, as a
   borrowed struct's are, and a call that may replace one ends its borrows. `static Bag b; b.add(1);` was `owner live
@@ -32052,7 +32063,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - A call of a callee that does not throw is a plain call since 0.232 (the Exceptions topic). What is left: an implicit
   special member is not noted (clang++ knows it noexcept by what it calls), nor a library function declared and not
   defined (its summary's set names it, the emission does not), nor a library function whose noexcept is a condition (the
-  Exceptions topic: evaluated at its emission it met calls no binding settles); and a call through a pointer to a
+  Exceptions topic: evaluated at its emission it met calls no binding settles; the safe part asks both since 1.6.214); and a call through a pointer to a
   noexcept function type is an invoke.
 - A WARM BUILD'S TIME IS ITS DESUGARING (0.241: 133.8 s of twelve fixtures' 172.7 s, the lowering 29.5 s, the summaries'
   reads 9.1 s, the check 0.26 s); its next leaders spread over the copies of globals and the retries of `cpp_type/2` (in
