@@ -37,4 +37,8 @@ COPIES = [
  ('M48', 'library/ccl_cpp_expr.pl', 'arr(_, ET)), _, fail), \\+ cpp_dropped_elem(T), !,', 'arr(_, ET)), _, fail), !,', ['test/c/group196/I/newtrack.cpp'], 'rows of dropped elements'),
  ('M49', 'library/ccl_cpp.pl', 'cpp_oda_params(Ps0, Ps1, Ps), \\+ ( member(param(_, _, D1), Ps1), cpp_oda_wrong(D1) )', 'cpp_oda_params(Ps0, Ps1, Ps)', ['test/c/group196/C/outdflt1.cpp'], 'a wrong default stays at the definition'),
  ('M50', 'library/ccl_ir.pl', "\\+ ( nb_current('$cpp_alias_to', At), memberchk(Tg, At) ), ", '', ['test/c/group196/K/aliasovl1.cpp'], 'a target that the desugaring mapped'),
+ ('M51', 'library/ccl_cpp_expr.pl', 'cpp_nx_cond_value(Cx, E, _, true) :- cpp_nx_open(Cx, E), !.', '', ['test/c/group207/R/mm_rangesless.cpp'], 'an open condition makes nothing'),
+ ('M52', 'library/ccl_cpp_expr.pl', "cpp_nx_callee_value(Ctx, call(member(X, M), As), V), !, V == false.   % ... a member template's", "fail.   % ... a member template's", ['test/c/group207/R/mm_nxmember.cpp'], "a member template's noexcept by the call's instance"),
+ ('M53', 'library/ccl_recover.pl', "( cpp_rc_body_word(W) -> true ; ( nb_current('$cpp_rc_softk', Sk)", "( fail -> true ; ( nb_current('$cpp_rc_softk', Sk)", ['test/c/group196/J/listassign1.cpp'], "a constructor's return is its body's word"),
+ ('M54', 'library/ccl_driver.pl', 'atomic_list_concat([V], VA), once(sub_atom(S, B1, _, _, VA))', 'fail, B1 = 0', ['test/c/group196/J/dmifault1.cpp'], "two members' words of one line"),
 ]
