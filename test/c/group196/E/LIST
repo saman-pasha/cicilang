@@ -87,6 +87,7 @@ lib-macro|e|libmacro3.cpp|
 lib-macro|r|libmacro4.cpp|
 lib-macro|r|libmacro5.cpp|
 lib-macro|r|libmacro6.cpp|
+lib-macro|r|libmacro7.cpp|
 adl-macro|r|adlmacro1.cpp|
 unit-types|r|unnamed1.cpp|unnamed1b.cpp
 key-dtor|r|keyd0a.cpp|keyd0b.cpp keyd0c.cpp -lc++abi
@@ -601,9 +602,12 @@ inst-named|w|instnamed3.cpp|
 inst-named|w|instnamed4.cpp|
 inst-named|r|instnamed5.cpp|
 inst-named|w|instnamed6.cpp|
+inst-named|w|instnamed7.cpp|
 ns-base|r|nsbase1.cpp|
 unn-local|w|unnlocal1.cpp|
 pack-after|r|packafter1.cpp|
 guide-conv|r|guideconv1.cpp|
 guide-conv|r|guideconv2.cpp|
 guide-conv|r|guideconv3.cpp|
+nest-vec|r|nestvec1.cpp|-std=c++20
+nest-vec|r|nestvec2.cpp|-std=c++20

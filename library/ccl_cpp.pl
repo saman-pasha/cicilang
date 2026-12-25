@@ -765,12 +765,15 @@ cpp_abstract_members_check(_, _, _).
 %% ... one of a class that the record or a holder of it nests, by the name as it is written (1.6.214): `struct Shp { struct A { virtual void f() = 0; };
 %% struct B { A a; }; A b; };' was `allocating an object of abstract class type 'A'' at the record's line
 cpp_abstract_member(R, T, W) :- atom(R), T = base(_, [typedef(N)]), atom(N), catch(cpp_class_typedef(R, N, base(_, [typedef(K)]), _), _, fail), atom(K), K \== N, !, catch(cpp_class_l(K, _), _, fail), cpp_abstract_class(K), W = abstract_var(N, K).
-cpp_abstract_member(_, T, W) :- cpp_abstract_var(T, W).
+cpp_abstract_member(R, T, W) :- cpp_in_holder(R, cpp_abstract_var(T, W)).
+%% ... a member's type in the class that holds it (1.6.219; [basic.lookup.unqual]/8): `std::vector<Node> ns;' over the class's own Node was asked in no class, and an instance over a Node
+%% that nothing declares was made beside the member's own: `arithmetic on a pointer to an incomplete type 'Node'' at the library's line, a valid program refused at C++20
+cpp_in_holder(R, G) :- ( atom(R), R \== none, catch(cpp_class_l(R, _), _, fail) -> cpp_in_class(R, G) ; call(G) ).
 %% ... AND A MEMBER OF A CLASS THAT IS NOT COMPLETE THERE (1.6.90; [class.mem]/7, [basic.types]/5): a class that the program
 %% declares and has not defined yet, its own record's among them (ir_cpp_incomplete_name/1), is clang++'s `field has incomplete
 %% type 'I'' at the member's line, an array of one too; a static member is no field, nor a class that the record nests. It was taken
-cpp_incomplete_members_check(L, _, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),   % ... an instance of a class template that nothing defines (1.6.214)
-    ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(TI)]), \+ memberchk(static, Q), compound(TI), catch(cpp_type(base([], [typedef(TI)]), base(_, [typedef(C)])), _, fail), cpp_undef_inst(C), !, cpp_member_line(L, N, T, ML), cpp_undef_words(C, W), cpp_refuse(ML, W).
+cpp_incomplete_members_check(L, R, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),   % ... an instance of a class template that nothing defines (1.6.214)
+    ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [typedef(TI)]), \+ memberchk(static, Q), compound(TI), catch(cpp_in_holder(R, cpp_type(base([], [typedef(TI)]), base(_, [typedef(C)]))), _, fail), cpp_undef_inst(C), !, cpp_member_line(L, N, T, ML), cpp_undef_words(C, W), cpp_refuse(ML, W).
 cpp_incomplete_members_check(L, R, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), \+ sub_atom(N, 0, _, _, '$'),
     ( T = arr(_, E) -> true ; E = T ), compound(E), E = base(Q, [X]), ( X = typedef(C) ; X = struct(C, none) ; X = union(C, none) ), \+ memberchk(static, Q), \+ cpp_nests_class(Ms, C), catch(ir_cpp_incomplete_name(C), _, fail), \+ cpp_holder_complete(R, C), !,   % ... by its elaborated name too (1.6.214)
     ( X = typedef(_) -> ( catch(ir_type_aka(base([], [X]), A), _, fail) -> true ; A = C ) ; functor(X, Ky, _), atomic_list_concat([Ky, ' ', C], A) ), cpp_member_line(L, N, T, ML),

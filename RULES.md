@@ -14473,6 +14473,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   member's line, refused where the body is made so that an instance that only a pointer names is never asked. Fixtures
   `test/cpp/run/lazyinst.cpp` and `test/cpp/ instfault_arrow.cpp`, `instfault_value.cpp`, `instfault_nested.cpp`,
   `instfault_array.cpp`; `sizeof(*p)` over such an instance says them too since 1.6.214.
+- A MEMBER'S TYPE IS ASKED COMPLETE IN THE CLASS THAT HOLDS IT (1.6.219; [basic.lookup.unqual]/8; `cpp_in_holder/2` in
+  `cpp_incomplete_members_check/3` and `cpp_abstract_member/3`): `std::vector<Node> ns;` of a class with its own nested
+  Node was asked in no class, and an instance over a Node that nothing declares stood beside the member's own; at C++20
+  it was refused at the library's line, `arithmetic on a pointer to an incomplete type 'Node'`, for a valid program.
+  `test/c/group196/E/nestvec1.cpp`, `nestvec2.cpp`. (1.6.219)
 - ... NOR ONE THAT A TEMPLATE'S ARGUMENT, AN ALIAS, A TYPEDEF, A PROTOTYPE OR AN `extern` OBJECT NAMES (1.6.219;
   [temp.inst]/2, [dcl.typedef]/1, [dcl.fct]/12, [basic.def]/2; `cpp_targ_value/2`, `cpp_named_vars/3`): `R<Q<int>> r;`
   over `T *q;`, `using U = Q<int>;`, `Q<int> mk(Q<char>);` and `extern Q<int> e;` made the instance and were refused by
@@ -32946,6 +32951,12 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   Classes topic): a C++ bound that names nothing is said where the file writes the name nowhere else and no directive
   could declare it alone. (The rest of the record, an unnamed record's bit-field in a header, a bound that names nothing
   and a member of an incomplete class, is done in 1.6.196.)
+- C++: CONSTRAINTS AND `<=>`, WHAT 1.6.219 LEAVES (the topic of concepts and constraints, the Classes topic): a generic
+  lambda's constrained result that a call does not meet is said at the call's line, where clang++ says it at the
+  lambda's; a requirement of a template's own text that depends on no parameter is not refused at the definition; below
+  C++20 the words after the first of `concept N = requires (T a) { ... };` differ; a friend's defaulted `<=>` that
+  nothing uses has no word where the file has no `<compare>`; and a constrained template's symbol has not clang++'s
+  `Tk` of a parameter's concept, `_Z1fITk5SmalliEvT_`.
 - C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS, WHAT 1.6.219 LEAVES (the Templates topic): a member function's
   declaration and a static data member's name their types' instances whole, so `struct S { Q<int> m(Q<char>); static
   Q<int> s; };` over a template whose body is refused at those arguments is refused at the member's line, where clang++
