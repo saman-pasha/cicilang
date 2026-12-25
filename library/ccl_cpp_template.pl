@@ -837,7 +837,8 @@ cpp_inst_member_fault(typedef(_, Vs), _, W) :- is_list(Vs), member(var(N, T, _),
 cpp_inst_member_fault(nested(base(_, [E])), _, W) :- compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), member(enumerator(_, X), Es), cpp_inst_expr_fault(X, W), !.
 cpp_inst_member_fault(default_init(N, X), Ms, W) :- memberchk(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), cpp_inst_expr_fault(X, W), !.
 %% ... a type that an argument's member names, `typename T::x *p;'
-cpp_inst_scoped_fault(T, W) :- ck_sub_term(S, T), compound(S), S = typedef(scoped(_, _)), cpp_inst_made(base([], [S]), _, W), nonvar(W), !.
+cpp_inst_scoped_fault(T, W) :- ck_sub_term(S, T), compound(S), S = typedef(scoped(P, X)), cpp_inst_made(base([], [S]), _, W), nonvar(W), \+ cpp_inst_member_tmpl(P, X), !.
+cpp_inst_member_tmpl(P, X) :- atom(X), catch(cpp_scope_class(P, C), _, fail), ( cpp_member_alias_of(C, X, _, _, _) -> true ; cpp_member_class_tmpl(P, X, _) ).   % a template's name for a template template parameter is no type: `use<T1::Apply, I>' (1.6.214)
 %% ... a type that no declarator makes, the innermost first
 cpp_inst_type_fault(T, _, _) :- var(T), !, fail.
 cpp_inst_type_fault(ptr(_, T), N, W) :- !, ( cpp_inst_type_fault(T, N, W) -> true ; ( T = ref(_, _) ; T = rref(_, _) ), cpp_inst_declared(N, ' declared as a pointer to a reference of type \'', T, W) ).

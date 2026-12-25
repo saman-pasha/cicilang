@@ -521,9 +521,12 @@ cpp_fspec_for(F, LT, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, none)) :
     catch(( cpp_fspec_args_match(Args, TPs, B), cpp_fspec_params_match(Ps1, Ps), cpp_fspec_ret_match(Ret1, Ret) ), _, fail), !.
 %% ... A SPECIALIZATION IS OF ONE TEMPLATE, OF THOSE OF THE NAME DECLARED BEFORE IT THE MOST SPECIALIZED THAT IT FITS ([temp.expl.spec]/12, [temp.deduct.decl]; 1.6.214): `template <class T>
 %% int two(T); template <> int two(int *) { return 2; } template <class T> int two(T *); template <> int two(int *) { return 4; }' -- `two(p)' is the second template's, and took the first's body
-cpp_fspec_others(F, LT, LS, R, Ps) :- cpp_lib_origin(F, no), integer(LT), integer(LS), findall(t(TPs, L, I), ( '$cpp_tmpl'(F, TPs, I0), cpp_fn_item(I0, I), arg(1, I, L), integer(L) ), Ts), Ts = [_, _|_], member(t(TP2, L2, I2), Ts), L2 =\= LT, L2 < LS,
-    I2 = function(_, _, R2, _, Ps2, _, _), length(Ps, N), length(Ps2, N), catch(cpp_spec_matches([R2|Ps2], [R|Ps], TP2, []), _, true),
-    ( LT > LS -> true ; member(t(TPT, LT, IT), Ts), catch(cpp_fn_more_special(h(L2, TP2, I2, [], []), h(LT, TPT, IT, [], [])), _, fail) ), !.
+cpp_fspec_others(F, LT, LS, R, Ps) :- cpp_lib_origin(F, no), integer(LT), integer(LS), findall(t(TPs, L, I, K), ( '$cpp_tmpl'(F, TPs, I0), cpp_fn_item(I0, I), arg(1, I, L), integer(L), cpp_fspec_key(TPs, I, K) ), Ts), Ts = [_, _|_], memberchk(t(TPT, LT, IT, KT), Ts),
+    member(t(TP2, L2, I2, K2), Ts), K2 \== KT, L2 < LS, I2 = function(_, _, R2, _, Ps2, _, _), length(Ps, N), length(Ps2, N), cpp_fspec_types(Ps2, Us2), cpp_fspec_types(Ps, Us), catch(cpp_spec_matches([R2|Us2], [R|Us], TP2, []), _, true),
+    ( \+ ( member(t(_, L0, _, K0), Ts), K0 == KT, L0 < LS ) -> true ; catch(cpp_fn_more_special(h(L2, TP2, I2, [], []), h(LT, TPT, IT, [], [])), _, fail) ), !.
+cpp_fspec_types(Ps, Us) :- findall(U, ( member(P, Ps), arg(1, P, U) ), Us).
+%% ... a template declared alone and defined later is one, by its head's kinds and its types: `template <> int h<int>(int x) { ... }' before the definition took its body
+cpp_fspec_key(TPs0, function(_, _, R, _, Ps, _, _), K) :- findall(X, ( member(X, TPs0), X = tparam(_, _, _) ), TPs), cpp_fspec_types(Ps, Us), ccl_cr_head_key(fn([R|Us]), TPs, K).
 cpp_fspec_args_match(none, _, _) :- !.
 cpp_fspec_args_match(Args, TPs, B) :- findall(P, member(tparam(_, P, _), TPs), Names), cpp_fspec_args_(Args, Names, B), length(Args, NA), cpp_fspec_rest(TPs, NA, B).
 %% ... AND A PARAMETER THAT THE SPECIALIZATION'S LIST LEAVES IS ITS DEFAULT, where no parameter of the function deduces it (1.6.214): `template <> int f<int>()'

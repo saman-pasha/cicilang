@@ -809,3 +809,8 @@ wrstr|w|wrstr2.cpp|
 wrstr|r|wrstr3.cpp|
 instspell|w|instspell1.cpp|
 wrstr|w|wrstr4.cpp|
+memttp|w|memttp1.cpp|-ferror-limit=0
+fspec|r|fspec1.cpp|
+fspec|r|fspec2.cpp|
+cfnasm|w|cfnasm1.cpp|
+staticauto|w|staticauto1.cpp|

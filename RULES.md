@@ -16557,6 +16557,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   parameter was an instance's alone. The note of a member function's instance spells its class as clang does, `'V<char
   *>::m'` and `'V<const Q *>::m'`, where it had the symbol's own text, `V<char*>` and `V<Q const*>`
   (`ir_inst_member/3`). Fixture `instspell1.cpp`. (1.6.214)
+- A MEMBER TEMPLATE'S NAME AMONG AN INSTANCE'S TYPES IS NO TYPE (1.6.214; `cpp_inst_scoped_fault/2`,
+  `cpp_inst_member_tmpl/2`): `using type = typename use<T1::Apply, I>::type;` in a class template hands an alias
+  template to a template template parameter; it was asked as a type of `T1`, and the instance was a fault with no word,
+  its `type` unresolved. Fixture `memttp1.cpp`. (1.6.214)
+- A STATIC DATA MEMBER OF `auto` IS HELD TO ITS INITIALIZER'S TYPE (1.6.214; [class.static.data]/4;
+  `cpp_static_deduced/3`): `static const auto u = 7u;` was `in-class initializer for static data member of type 'const
+  auto' requires 'constexpr' specifier`, valid C++. Fixture `staticauto1.cpp`. (1.6.214)
 - A MEMBER OPERATOR'S OPERANDS ARE ITS OBJECT AND ITS PARAMETERS ([over.oper.general]/1; 1.6.214; `cpp_class_fault_`):
   the object is counted once, so an explicit object parameter, C++23's `bool operator==(this const B &a, const B &b)`,
   is a binary operator; it was `overloaded 'operator==' must be a binary operator (has 3 parameters)`. Fixtures
@@ -16621,9 +16628,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   f(std::vector<T>)` is `_Z1fIiEiNSt3__16vectorIT_NS0_9allocatorIS2_EEEE`, with the arguments that its parameters default, and had this
   compiler's own name; a pack of templates is `J ... E`, its list declared before it, `TpTtTyE`, where it has no argument or one of
   another list; and a class's member template's name is nested, `N1OIiE2InE`. `ttpsym1.cpp`. (1.6.214)
-- C'S FUNCTIONS OF ONE NAME ARE ONE FUNCTION ([dcl.link]/7; 1.6.214; `ccl_cr_cfn/2`), whatever namespace declares them: `extern "C" int
-  f(int); extern "C" int f(long);` built, two functions of one symbol; now `conflicting types for 'f'`. A static one's is no C name.
-  `externc1.cpp`. (1.6.214)
+- C'S FUNCTIONS OF ONE NAME ARE ONE FUNCTION ([dcl.link]/7; 1.6.214; `ccl_cr_cfn/2`), whatever namespace declares them:
+  `extern "C" int f(int); extern "C" int f(long);` built, two functions of one symbol; now `conflicting types for 'f'`.
+  A static one's is no C name. `externc1.cpp`. A declaration's `asm("name")` and its `noexcept` are no part of the type
+  that is compared (`ccl_cr_noasm/2`): a definition after a labeled declaration, valid C++, was `conflicting types`.
+  `cfnasm1.cpp`. (1.6.214)
 - A CLASS'S OR A VARIABLE TEMPLATE'S SPECIALIZATION BY ITS NAMESPACE'S NAME IS THAT NAMESPACE'S (1.6.214; `cpp_qual_item/4`,
   `'$cpp_qual_twice'`): `template <> struct n::A<char> { ... };` beside a template `A` of the file's own specialized the file's, with no
   word, in every version. Where a name is a template of two namespaces, the item is moved into its own, as a function's
@@ -29864,8 +29873,11 @@ in the first topic (The ccllib gate).
   desugaring's `D.local_3` (`ir_type_text/2`, `ir_local_off/2`); and a scoped one's value assigned to a pointer is
   `assigning to 'int *' from incompatible type 'F'` (`cpp_int_ptr_term/7`). Fixture `J/enumelab1.cpp`. (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;
-  [temp.expl.spec]/12; `cpp_fspec_others/5`): over `two(T)` and a later `two(T *)`, each with a `template <> int two(int *)`,
-  `two(p)` ran the first template's specialization, a wrong value with no word. Fixture `J/specorder2.cpp`. (1.6.214)
+  [temp.expl.spec]/12; `cpp_fspec_others/5`): over `two(T)` and a later `two(T *)`, each with a `template <> int two(int
+  *)`, `two(p)` ran the first template's specialization, a wrong value with no word. A template declared alone and
+  defined after its specialization is one (`cpp_fspec_key/3`: its head's kinds and its types), and a pointer's template
+  is no candidate of `template <> int over(int)`: `test/cpp/run/fnspec.cpp` ran the templates' own bodies. Fixtures
+  `J/specorder2.cpp`, `D/fspec1.cpp`, `D/fspec2.cpp`. (1.6.214)
 - A NAME DECLARED AGAIN WHERE C++ HAS SCOPES OF ITS OWN (1.6.214; [basic.scope.block]/2, [stmt.pre]/5,
   [dcl.struct.bind]/1; `ccl_scd_binds/5`, `ccl_scd_clash/10`, `ccl_cond_redef/4`): a structured binding's names, `auto
   [h, h] = p;` and `int q; auto [q, r] = p;`, and `int s;` after one, `redefinition of 's' as different kind of
