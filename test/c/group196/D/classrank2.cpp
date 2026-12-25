@@ -32,4 +32,7 @@ int p(P2 r) { return uv(r, 1); }
 int uw(P1, long) { return 1; }
 int uw(V, int) { return 2; }
 int q(P2 r) { return uw(r, 1); }
+int uz(V, int, int, int) { return 1; }
+int uz(P1, long, long, long) { return 2; }
+int t(P2 r) { return uz(r, 1, 1, 1); }
 int main() { return 0; }

@@ -186,6 +186,8 @@ cpp_stmt_(_, '$in_class'(C, B), B1) :- !, cpp_in_class(C, cpp_stmt(C, B, B1)).  
 %% THE READ'S DROP OF AN OBJECT WHOSE STRUCT IS A CLASS HERE IS THE CLASS'S DESTRUCTOR'S (1.6.214, library(ccl_syntax)'s ccl_promoted/2): a struct that a class
 %% names as its base after the function that declares the object, and one with a member of a library's class
 cpp_stmt_(_, defer(_, [M], _), '$splice'([])) :- ( M = '$autodrop'(V) ; M = '$autodrops'(V) ), cpp_promoted_object(V), !.
+%% a range-for's list of the program's own is the list again (1.6.214), whose faults and whose const the reader's array lost (cpp_range_list_fault/2): `for (auto &x : {1, 2}) x = 3;' built
+cpp_stmt_(Ctx, block([declaration(L, none, _, [var(Rg, _, init(Items))]), for_each(L, D, id(Rg), S)]), Out) :- nb_getval('$cpp_in_lib', no), atom(Rg), sub_atom(Rg, 0, _, _, '$rg'), !, cpp_stmt_(Ctx, for_each(L, D, init(Items), S), Out).
 cpp_stmt_(Ctx, block(Is), block(Js)) :- !, cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
 cpp_stmt_(Ctx, '$splice'(Is), '$splice'(Js)) :- !, cpp_stmts(Ctx, Is, Js).
 cpp_stmt_(Ctx, '$inits'(Is), '$splice'(Js)) :- !, cpp_assign_ask(no, cpp_stmts(Ctx, Is, Js)).   % A CONSTRUCTOR'S PROLOGUE (0.258, cpp_ctor_body/7): its block's statements, which initialize and assign nothing the program wrote
@@ -323,8 +325,10 @@ cpp_stmt_(Ctx, for_each(L, V, R0, S), Out) :- cpp_ref_place(Ctx, R0, R), !, cpp_
 %% A RANGE-FOR OVER A BRACED LIST OF WHAT THE READER CANNOT TYPE (1.6.196; [stmt.ranged]/1): `for (const T &e : {T(1), T(2)})' over a
 %% class's temporaries is an array of the first item's type made ahead of the loop, as the reader's list of ints is
 %% (ccl_range_stmt/5); it was the check's `not_checked 'range_for''
+%% ... the program's items of one type, not none, with <initializer_list> there, and const, as the list's are ([dcl.init.list]/5; 1.6.214)
+cpp_stmt_(_, for_each(L, _, init(Items), _), _) :- nb_getval('$cpp_in_lib', no), cpp_range_list_fault(Items, W), !, cpp_refuse(L, W).
 cpp_stmt_(Ctx, for_each(L, D, init(Items), S), Out) :- Items = [item(_, E0)|_], length(Items, K), cpp_quiet_type(Ctx, E0, _, T0), !,
-    ccl_unref(T0, TU), ccl_decay(TU, T1), ccl_strip_quals(T1, ET), ccl_gensym('$rg', Rg), AT = arr(int(K), ET),
+    ccl_unref(T0, TU), ccl_decay(TU, T1), ccl_strip_quals(T1, ET0), ( nb_getval('$cpp_in_lib', no) -> ccl_add_quals([const], ET0, ET) ; ET = ET0 ), ccl_gensym('$ri', Rg), AT = arr(int(K), ET),
     cpp_stmt(Ctx, block([declaration(L, none, ET, [var(Rg, AT, init(Items))]), for_each(L, D, id(Rg), S)]), Out).
 cpp_stmt_(Ctx, for_each(L, Decl, R, S), Out) :-
     cpp_expr(Ctx, R, R0), cpp_range_class(R0, C), cpp_range_ends(C, How),
@@ -1647,6 +1651,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :- atom(N), nonvar(T
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), ( cpp_ref_place(Ctx, I, I1) ; cpp_ref_braced(T, I, I1) ), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `int &w = n::v;' (1.6.194): the object by its own name
 %% ... A LIST TO A REFERENCE TO AN initializer_list, `const std::initializer_list<int> &l = {1, 2};' and `auto &&l = {1, 2};' ([dcl.type.auto.deduct]/4;
 %% 1.6.214): the list is a local of its own, whose backing array lives as long
+cpp_decl_pieces(_, L, _, _, [var(N, T, init(Items))|_], _) :- nb_getval('$cpp_in_lib', no), atom(N), nonvar(T), T = ref(_, base(_, [auto])), cpp_auto_var_fault(N, T, init(Items), W), !, cpp_refuse(L, W).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, init(Items))|Vs], Pieces) :- Sto \== static, Sto \== extern, atom(N), nonvar(T), Items = [item(_, E0)|_], E0 \= init(_), ( T = ref(_, X) -> Ref = id(LN) ; T = rref(_, X), Ref = move(id(LN)) ),
     ( X = base(_, [auto]) -> LT = base([], [auto]) ; cpp_il_written(X), LT = X ), !, ccl_gensym('$ill', LN),
     cpp_decl_pieces(Ctx, L, Sto, LT, [var(LN, LT, init(Items))], P0), cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, Ref)|Vs], P1), append(P0, P1, Pieces).
