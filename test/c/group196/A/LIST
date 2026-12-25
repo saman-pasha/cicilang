@@ -341,3 +341,5 @@ defmacro|w|defmac2.c|
 defmacro|w|defmac3.c|
 defmacro|w|defmac4.cpp|
 defmacro|w|defmac5.c|
+oolnames|r|oolnames1.cpp|
+oolnames|r|oolnames2.cpp|
