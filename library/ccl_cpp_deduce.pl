@@ -193,7 +193,7 @@ cpp_arity([_|Ps], Min, Max) :- cpp_arity(Ps, Min, Max).
 %% has a conversion operator; an argument the inference cannot type passes
 cpp_params_accept([], _, _).
 cpp_params_accept(Ps, [], B) :- !, cpp_params_resolve(Ps, B).
-cpp_params_accept([param(pack(_), _)|_], _, _) :- !.
+cpp_params_accept([param(pack(PT), _)|_], As, _) :- !, ( PT = ref(_, base(Q, [typedef(_)])), \+ memberchk(const, Q), nb_current('$cpp_own_sig', yes), member(A, As), catch(cpp_arg_type(A, AT), _, fail), AT \== unknown, cpp_lref_misfit_prog(ref([], AT), A) -> cpp_refuse(0, argument_mismatch) ; true ).   % a pack of references takes no rvalue in any element (1.6.219): `v(1)' of `template <class... Ts> int v(Ts &...)' was built
 cpp_params_accept([P|Ps], [A|As], B) :- ( P = param(PT0, _) ; P = param(PT0, _, _) ), !,
     cpp_subst(PT0, B, PT0a), ( cpp_param_ref(PT0a, PT) -> true ; PT = PT0a ),   % RESOLVED IN ITS CLASS before it is judged (0.66's rule, in the road that never took it): `const deleter_type &' is unique_ptr's own typedef of `__destruct_n &', which the INFERENCE cannot resolve -- so the reference was never seen, the class test (which must not unref, 0.51) met one, and `(pointer, const deleter_type &)' was refused `argument_mismatch'
     ( cpp_param_accepts(PT, A), \+ cpp_lref_misfit_prog(PT, A), \+ cpp_ptr_misfit_prog(PT, A) -> true ; cpp_refuse(0, argument_mismatch) ), cpp_params_accept(Ps, As, B).
@@ -1534,7 +1534,7 @@ cpp_ctor_holding([], _, _, []).
 cpp_ctor_holding([_-ctor(_, Qs, _, _, _)|Cs], C, As, Hs) :- nb_current('$cpp_copy_init', C), memberchk(explicit, Qs), !, cpp_ctor_holding(Cs, C, As, Hs).   % `explicit(E)' is asked under the deduced parameters (cpp_try_ctor/6): over the unbound ones `explicit(!is_convertible_v<U, T>)' held, and `W<long> w = 5;' had no constructor
 cpp_ctor_holding([TPs-ctor(L, Qs, Ps, Inits, Body)|Cs], C, As, Hs) :-
     length(Ps, NP), cpp_trace(ctor_candidate(C, NP, As)), cpp_conv_enter(Saved),
-    (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, ( cpp_signature_holds(C, TPs, Ps, [], As, B), cpp_member_tmpl_req(C, Qs, Ps, B) ))), E, ( ( E = error(not_lowered(W), _) -> cpp_trace(member_refused(C, ctor, W)) ; cpp_trace(member_error(C, ctor, E)) ), fail ), B, ground(As))   % IN ITS OWN CLASS, as a member template's is (0.51)
+    (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, ( cpp_own_mt_sig(C, C, cpp_signature_holds(C, TPs, Ps, [], As, B)), cpp_member_tmpl_req(C, Qs, Ps, B) ))), E, ( ( E = error(not_lowered(W), _) -> cpp_trace(member_refused(C, ctor, W)) ; cpp_trace(member_error(C, ctor, E)) ), fail ), B, ground(As))   % IN ITS OWN CLASS, as a member template's is (0.51)
     ->  cpp_conversions(Conv), cpp_conv_leave(Saved), Hs = [h(0, TPs, ctor(L, Qs, Ps, Inits, Body), B, Conv)|Hs1]
     ;   cpp_conv_leave(Saved), cpp_trace(ctor_no(C, NP)), Hs = Hs1 ),
     cpp_ctor_holding(Cs, C, As, Hs1).
