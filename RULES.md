@@ -33171,6 +33171,17 @@ in the first topic (The ccllib gate).
   (`ccl_alike_doubled/2`, of the pass that is off since 1.6.211, and `ccl_ord_minus/3`): an enumeration of 4,000 names
   and a switch over it took 83 million steps in C and take 35, and in C++ an enumeration alone 33 and 17.
   `test/c/group196/P/switch1.c`, `switch2.c`, `enumname1.cpp`; the growth check's `switch` and `xenum`. (1.6.196)
+- A QUESTION THAT WALKS THE FILE'S TOKENS, THE FILE'S TAGS OR A FUNCTION'S BODY IS ASKED LAST, OR ONCE FOR ALL (1.6.196; four squares
+  that the scan of every form at N and 2N found in one day's texts): whether a conditional's condition stands in parentheses looks for
+  the statement from the file's first token, so it is asked only where the condition's tree alone would leave an arm out
+  (`ir_dead_cond/3`: 300 one-line functions with a conditional each took more than 290 s of a build, and take 11 million steps, a
+  few seconds); a conditional's arms are searched for a name that nothing declares only where their type is unknown -- `ccl_type_of(A,
+  unknown)`, the answer given, is true of every operand, by the predicate's last clause: ASK FOR A TYPE WITH A VARIABLE AND COMPARE IT --; a
+  tag's kinds stand under its name (`'$ccl_tag_kinds'`) and the open blocks' tags in a list of their own, where every use of a tag and
+  every block's end walked the file's (`ccl_tag_kind_/4`, `ccl_tag_kinds_leave/1`); and the pointers that name one slot are counted
+  together in one walk of the body (`ck_place_alias_counts/2`: 500 of them took 157 million steps and take 11). The place of a comma,
+  the count of the tokens after it, is counted where there is a comma (`ccl_comma_at/4`). The growth check's `condfn`, `tern`,
+  `blktag`, `enums`, `ptrs` and `enum`; `test/c/group196/P/tags1.c`. (1.6.196)
 - A CHAIN'S TYPE IS ASKED AT EACH OF ITS LEVELS, SO WHAT IT ASKS AT ONE IS SHORT (1.6.196; `ccl_type_of/2`,
   `ccl_one_arith/1`): the check and the lowering ask the type of `a ? 1 : b ? 2 : ...` and of `a + b + c + ...` at each
   operator, and the answer walks what is below it. Two operands of one plain type that promotes to itself -- `int`,
@@ -35889,6 +35900,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 ### Tools and performance
 
+- WHAT THE COPIES OF A RECORD LEAVE (1.6.196, the lowering's topic): an object in an x86-64 segment and an `_Atomic` record past the
+  lock-free widths are one load and one store of the whole value still, which LLVM takes apart; an argument that is an object is
+  copied to a temporary first, where clang hands the object itself to a `byval` parameter (LLVM drops the copy from -O1 on); a list
+  within a list zeroes its own place again after the whole object's zeros; and a long list of constants is a store an item, where clang
+  copies a private constant. (1.6.196)
 - WHAT STAYS THE SQUARE OF A FORM'S LENGTH (1.6.196, the growth check's rule in Time and memory; each with a small
   constant, under the linear part at the sizes named): the type of a chain of operators or of conditionals, asked at each
   of its levels by the check and the lowering (`ccl_type_of/2`; 150 levels 1.8 million steps); blocks nested in blocks,

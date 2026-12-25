@@ -3306,7 +3306,7 @@ ir_const_conv_warn(_, _, _).
 %% the comma were asked whole, whose value folds nowhere
 ir_conv_values_for(T, E, ET, [v(E, ET, live)]) :- E = cond(_, _, _), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), !.   % a pointer's null constant is the conditional whole, `int *r = 1 ? 0 : 0;'
 ir_conv_values_for(_, E, ET, Vs) :- ir_conv_values(E, ET, live, Vs).
-ir_conv_values(cond(C, A, B), _, Lv, Vs) :- !, ( ir_cfg_op(C, T, F), \+ ir_cond_parens(C) -> true ; T = yes, F = yes ), ( ir_conv_mixed(A, B) -> G = yes ; G = no ),
+ir_conv_values(cond(C, A, B), _, Lv, Vs) :- !, ( ir_cfg_op(C, T0, F0), ( T0 == yes, F0 == yes -> true ; \+ ir_cond_parens(C) ) -> T = T0, F = F0 ; T = yes, F = yes ), ( ir_conv_mixed(A, B) -> G = yes ; G = no ),
     ir_conv_arm_of(G, A, Lv, T, Vs1), ir_conv_arm_of(G, B, Lv, F, Vs2), append(Vs1, Vs2, Vs).
 ir_conv_values(comma(_, B0), T, Lv, Vs) :- B0 = paren(B), !, ir_conv_values(comma(none, B), T, Lv, Vs).
 ir_conv_values(comma(_, B), _, _, []) :- B = cond(_, _, _), !.   % clang asks no word through a conditional under a comma
@@ -7538,7 +7538,7 @@ ir_implicit_kind(N, K) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ir_type_c
     ;   \+ ccl_c_at_least(23), K = fn ).
 ir_type_called(N) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), catch(ccl_typedef_of(N, _), _, fail), !.
 %% ... an arm of a conditional that calls one, cast to its int (1.6.196)
-ir_arm_implicit(X, X1, I) :- ( compound(X), X \= cast(_, _), catch(ccl_type_of(X, unknown), _, fail), ck_sub_term(Y, X), compound(Y), Y = call(id(N), _), ir_implicit_kind(N, fn) -> X1 = cast(base([], [int]), X), I = yes ; X1 = X, I = no ).
+ir_arm_implicit(X, X1, I) :- ( compound(X), X \= cast(_, _), catch(ccl_type_of(X, XT), _, fail), XT == unknown, ck_sub_term(Y, X), compound(Y), Y = call(id(N), _), ir_implicit_kind(N, fn) -> X1 = cast(base([], [int]), X), I = yes ; X1 = X, I = no ).
 %% A FUNCTION THAT NOTHING DECLARES IS DECLARED BY ITS CALL IN THE BLOCK THAT HOLDS IT (1.6.214; clang's ImplicitlyDefineFunction: the nearest compound statement's scope): a call
 %% after the block's end has the words again, `{ g(1); } g(2);', where one of the function was said. The names of a left block stay out(N), whose calls are an int's still
 ir_impl_in(Im) :- ( nb_current('$ir_implicit_fns', Im) -> true ; Im = [] ).
@@ -10268,8 +10268,9 @@ ir_dead_when(_, _, G) :- call(G).
 %% ... BUT A CONDITIONAL'S CONDITION IN PARENTHESES HIDES WHAT NO CONSTANT DECIDES (1.6.196; CFGBuilder::VisitConditionalOperator asks tryEvaluateBool of the
 %% expression as it is written, an if's and a loop's with its parentheses ignored): `(i | 1) ? a : b;' says `expression result unused', `int r = (i |
 %% 1) ? 1 : 1 << 40;' the shift's word. The tree keeps no parentheses, so the file's tokens of the statement are asked: every `?' of it stands after a group that is the
-%% whole condition
-ir_dead_cond(C, Side, G) :- ( ir_cond_parens(C) -> call(G) ; ir_dead_when(C, Side, G) ).
+%% whole condition. THE TOKENS ARE ASKED LAST, where the condition's tree alone would leave the arm out: the statement is looked for from the
+%% file's first token, so a question at each conditional was the square of the file
+ir_dead_cond(C, Side, G) :- ( ir_cfg_never(C, Side), ir_cond_parens(C) -> call(G) ; ir_dead_when(C, Side, G) ).
 %% ... and a head's condition that has parentheses of its own, `if ((i | 1))', the same
 ir_head_parens(C) :- compound(C), C = bin(_, _, _), \+ ir_us_fold(C, _), ir_here_place(F, L), catch(dr_head_group(F, L), _, fail).
 ir_head_parens_at(L, C) :- integer(L), compound(C), C = bin(_, _, _), \+ ir_us_fold(C, _), ( ccl_line_plain(L, F, L1) -> true ; nb_current('$ccl_src_file', F), L1 = L ), catch(dr_head_group(F, L1), _, fail).
