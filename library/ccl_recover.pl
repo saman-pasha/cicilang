@@ -2879,7 +2879,8 @@ cpp_nsh_stars([tok(p, '*', _)|S]) :- ( S = [tok(p, ')', _)|_] -> true ; cpp_nsh_
 cpp_nsh_add(K, X, N, L) :- cpp_nsh_use_add(nsh(K, X), N, L).
 cpp_nsh_use_add(K, N, L) :- ccl_use_here(F), ( nb_current('$ccl_uses', u(Us)) -> true ; Us = [] ), ccl_line_code(F, L, C), b_setval('$ccl_uses', u([use(K, N, C)|Us])).
 %% ... a value's that a class's member alone is, corrected to its path; a name that is called keeps the words of the desugaring
-cpp_nsh_member([_|S], N, L, E) :- cpp_nsh_fits(S, N), cpp_nsh(v, N, Ps), \+ ( member(P, Ps), \+ memberchk(c(_), P) ), \+ ccl_tab_find('$ccl_gscope', N, _), \+ nb_current('$ccl_ue_any', yes),
+cpp_nsh_member([_|S], N, L, E) :- \+ nb_current('$ccl_in_trail', yes), cpp_nsh_fits(S, N),   % (none in a trailing result's type, whose names may be the parameters, which the read declares for the body: 1.6.219)
+    cpp_nsh(v, N, Ps), \+ ( member(P, Ps), \+ memberchk(c(_), P) ), \+ ccl_tab_find('$ccl_gscope', N, _), \+ nb_current('$ccl_ue_any', yes),
     cpp_nsh_fix(N, Ps, X), ( X = at(_), Ps = [P1|_] -> cpp_nsh_plain(P1, Pp), E = scoped(Pp, N), cpp_nsh_add(value, X, N, L) ; atom_concat(N, '-@late', N1), E = id(N1) ).
 %% ... a value's or a call's
 cpp_nsh_value(K, N, As, L) :- cpp_nsh(v, N, Ps), \+ ( member(Pc, Ps), memberchk(c(_), Pc) ), ( K == call -> \+ cpp_nsh_adl(As) ; true ), ( ( K == braced ; ccl_nm_get('$ccl_nsh_p', N, _), \+ ccl_nm_get('$ccl_nsh_v', N, _) ) -> X = none ; cpp_nsh_fix(N, Ps, X) ), cpp_nsh_add(value, X, N, L).

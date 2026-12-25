@@ -1681,6 +1681,8 @@ ck_static_value(addr(deref(E))) :- ck_static_value(E), !.   % `&*X' is X: a stat
 ck_static_value(addr(E)) :- ( E = rtti(_) ; E = rtti_dyn(_) ), !.   % `&typeid(X)' (1.6.196; [expr.typeid]/1, /7): the std::type_info lives as long as the program, `const std::type_info *a; { a = &typeid(S); }' was `plain pointer not consumed'
 ck_static_value(addr(E)) :- ( E = id(N) -> atom(N), ccl_func_name(N) ; ccl_literal_type(E, _) ), !.   % a literal's address, `char (*p)[4] = &"abc";', and the function's own name's (1.6.218; C17 6.4.5/6)
 ck_static_value(addr(E)) :- ( E = arrow(P, _) ; E = index(P, _), \+ ck_array_typed(P) ), ck_static_value(P), !.   % `&p->k' and `&p[i]' of a pointer into static storage (1.6.214, ck_static_locals/4)
+ck_static_value(addr(E)) :- ck_given_static(E), !.   % `struct L { int *q = &s; };' over its function's static s, which a static member function of the class gives (1.6.219, cpp_static_giver/3): `no owner behind'
+ck_static_value(call(id(F), As)) :- ck_given_static(call(id(F), As)), catch(ccl_declared(F, fn(ref(_, T), _, _)), _, fail), catch(ccl_resolve_type(T, T1), _, fail), ( T1 = arr(_, _) -> true ; T1 = ptr(Q, _), \+ ( is_list(Q), memberchk(own, Q) ) ), !.   % ... an array, and a plain pointer read out of a static one, as out of a global's slot
 ck_static_value(addr(E)) :- !, ck_storage_base(E, N), ck_is_global(N).
 ck_static_value(id(N)) :- atom(N), nb_current('$ck_static_ptrs', L), L \== [], memberchk(N, L), !.   % (1.6.214, ck_static_locals/4)
 ck_static_value(global_fn(_)) :- !.   % the file's function that a qualified name gives beside a local (1.6.34)
@@ -1711,6 +1713,9 @@ ck_static_value(stmt_expr(block(Is))) :- ck_block_static_place(Is), !.   % A STA
 ck_static_value(stmt_expr(block(Is))) :- ck_static_complit(Is), !.   % A STATIC COMPOUND LITERAL, the reader's static local of an unnamed object (1.6.31, ck_static_complit/1)
 ck_static_value(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), atom_concat('$at', _, N), member(declaration(_, _, _, Vs), Is), memberchk(var(N, _, I), Vs), !, I \== none, ck_static_value(I).   % A PLACEMENT NEW IN STATIC STORAGE (1.6.214): `B *b = new (buf) B;' of a B with a constructor over the file's or a static local's buffer was `plain pointer not consumed'
 ck_static_value(stmt_expr(B)) :- ck_block_value(B, E), !, ck_static_value(E).   % a block of declarations alone, then its value (1.6.22, ck_block_value/2)
+ck_given_static(call(id(F), _)) :- atom(F), sub_atom(F, _, _, _, '.$st_'), !.
+ck_given_static(index(E, _)) :- ck_given_static(E).
+ck_given_static(member(E, _)) :- ck_given_static(E).
 ck_pointer_arg(addr(_)) :- !.
 ck_pointer_arg(A) :- catch(ccl_type_of(A, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, T1), _, fail), ( T1 = ptr(_, _) ; T1 = arr(_, _) ), !.
 %% A FILL OF AN OBJECT WITH OWNERS WRITES OVER THEM (0.297): `memset(&x, v, n)' over an object that holds an own pointer,

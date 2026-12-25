@@ -7919,7 +7919,7 @@ ccl_method_quals(Qs) --> ccl_kw(noexcept), !, ( ccl_p('('), ccl_nx_arg(Y), ccl_p
 ccl_method_quals(Qs) --> ccl_kw(throw), !, ccl_p('('), ( ccl_peek(p, ')'), { Qs = [noexcept|Qs1] } ; { Qs = Qs1 } ), ccl_balanced, ccl_p(')'), ccl_method_quals(Qs1).
 ccl_method_quals(Qs) --> ( ccl_p('&'), ! ; ccl_p('&&') ), !, ccl_method_quals(Qs).
 ccl_method_quals(Qs) --> ccl_gnu_attr, !, ccl_method_quals(Qs).
-ccl_method_quals([trailing(T)|Qs]) --> ccl_p('->'), !, { Env = genv }, ccl_type_name(Env, T), ccl_method_quals(Qs).
+ccl_method_quals([trailing(T)|Qs]) --> ccl_p('->'), !, { Env = genv, b_setval('$ccl_in_trail', yes) }, ccl_type_name(Env, T), { b_setval('$ccl_in_trail', no) }, ccl_method_quals(Qs).
 ccl_method_quals([requires(R)|Qs]) --> ccl_kw(requires), !, ccl_constraint(R), ccl_method_quals(Qs).   % C++20: a TRAILING requires-clause, `void f(T) requires C<T>' (a member's, a definition's, a prototype's alike)
 ccl_method_quals([]) --> [].
 ccl_nx_qual(Qs, Qs) :- ( memberchk(noexcept, Qs) ; memberchk(noexcept(_), Qs) ), !.

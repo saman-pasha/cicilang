@@ -734,3 +734,5 @@ lref-use|r|lrefuse3.cpp|
 catch-name|r|catchname1.cpp|
 gnu-stmt|r|gnustmt4.cpp|
 friend-base|r|friendbase1.cpp|
+encl-const|r|staticgiven1.cpp|
+trail-pack|r|trailpack1.cpp|
