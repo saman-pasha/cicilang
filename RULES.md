@@ -22944,6 +22944,11 @@ in the first topic (The ccllib gate).
   the struct, and the null one not where the argument may name another struct. A function of a type macro's C text has
   none: each call that may change a container ends its borrows. `leave1.c`, `leavep1.cpp`; refused, `leave_bad1.c` to
   `leave_bad13.c`, `leave_badp1.cpp` to `leave_badp3.cpp`. (1.6.214)
+- ... AND OF THE OBJECT THAT A C++ REFERENCE NAMES (1.6.214; [dcl.ref]/5; `ck_lv_named/2`, `ck_lv_taken/3`): `void clear(S &s) { free(s.a);
+  s = S{}; }` and `t = move(s);` name the object itself, as `*s` does over a pointer: the name was taken for another holder of
+  the object, so the caller's record was `owner leaked` or `owner overwritten while live` after the call. And a member handed
+  to a reference, `clear(c.v)`, is handed by its address, `clear(&c.v)`, so what the function leaves null is null there too.
+  `refname1.cpp`, `refslot1.cpp`; refused, `refname_bad1.cpp` to `refname_bad4.c`, `refslot_bad5.cpp`, `refslot_bad6.cpp`. (1.6.214)
 - THE OWN FIELDS THAT A CALL'S RESULT HOLDS NULL ARE NULL (1.6.214; C17 7.22.3.2/2; `ck_lv_result/1`,
   `ck_ret_fields_note/2`, `ck_lv_ret_nulls/2`, `ck_ret_nulls/4`): `own struct ent *e = ent_new(k, v); e->next =
   move(l->head);` over a function that gives a calloc its key and its value was `owner overwritten while live:
@@ -23026,6 +23031,26 @@ in the first topic (The ccllib gate).
     of a table that grows, was `owner used before it was given anything: 'c->t'`, and `free(c);` there lost the cells' texts
     with no word. `realloc(NULL, n)`'s records are garbage still. `growplace1.c`; refused, `growplace_bad1.c` and
     `growplace_bad2.c`.
+  - A RECORD MOVED INTO AN ELEMENT OUT OF THE CALLER'S OBJECT, `l->v[l->n++] = move(*r);` over `struct S *r`, and `move(r)` over a
+    C++ `S &r`, gives r's fields away as a declaration's `struct S t = move(*r);` does, and they are given a value before the
+    end; it was `owner_copied`, and `a borrow stored` through a reference. `recput1.c`, `recput2.cpp`; refused, `recput_bad1.c`
+    to `recput_bad5.c`.
+  - BEHIND A C++ REFERENCE THE ELEMENTS ARE THE SAME SLOTS ([dcl.ref]/5; `ck_pointer_operand/1`, `ck_ref_view/2`): `void set(vec &l,
+    int i) { free(l.v[i].a); l.v[i].a = strdup("x"); }` was `a borrow consumed: 'l->v'`, and a move out of `l.v[i]` a move of a
+    non-owner, since the check has a reference as a pointer and typed `l.v` by it. `refslot1.cpp`; refused, `refslot_bad1.cpp` to
+    `refslot_bad4.cpp`.
+  - A RECORD COPIED OUT OF THE CALLER'S ARRAY OR OF A GLOBAL ONE WITH NO `move()` IS `owner_copied` (`ck_borrowed_ptr/2`): `struct S t =
+    l->v[1]; free(t.a);`, `g(l->v[1]);` by value, `t = l->v[1];`, a return of such a t and `st[1]` over a global own st were
+    built and freed one block twice; one that is only read was `owner leaked: 't.a'`. A function that lowers a count of that
+    object or a global one, `struct S t = l->v[l->n - 1]; l->n--; return t;`, takes the last element out, as C writes a pop
+    (`ck_count_lowered/1`). `elemcopy1.c`, `elemcopy2.c`; refused, `elemcopy_bad1.c` to `elemcopy_bad9.c`.
+  - A POINTER TO A CONST OBJECT GIVES NOTHING AWAY OF WHAT THE OBJECT OWNS, AT ANY DEPTH (`ck_hs_frozen/2`, `ck_hs_frozen_arg/4`):
+    `void f(const struct vec *l) { free(l->v[1].a); }` was taken, and its caller kept what it had read, `char *b = l.v[1].a;
+    f(&l); puts(b);`, a read of freed memory with no word, since a parameter to const says that nothing of the object is
+    replaced. A free, a move, a realloc and a call of a function that replaces a field of the element are `a borrow consumed`,
+    through a local pointer to the element too; what the object holds by a plain pointer and a C++ mutable member are no part
+    of it, and a number of an element is written as before. `constown1.c`, `constown2.cpp`; refused, `constown_bad1.c` to
+    `constown_bad9.c`.
   `heapslot1.c` to `heapslot5.c`, `heapslotp1.cpp`; refused, `heapslot_bad5.c` to `heapslot_bad12.c`, `heapslot_bad14.c`,
   `heapslot_bad15.c`, `heapslot_bad18.c` to `heapslot_bad23.c`, `heapslot_bad25.c` to `heapslot_bad30.c`,
   `heapslotp_bad1.cpp` to `heapslotp_bad3.cpp`. (1.6.214)
@@ -23073,6 +23098,12 @@ in the first topic (The ccllib gate).
   `owner leaked`. The fields of the new block are those that the old one had, `w->a` live where `h->a` was: they held
   nothing, so `h`'s memory was lost with no word where `w` was freed. `ownrealloc1.c`; refused, `ownrealloc_bad1.c` to
   `ownrealloc_bad6.c`. (1.6.214)
+- A BUFFER THAT GROWS FROM NULL (1.6.214; C17 7.22.3.5/3; `ck_ra_note/5`, `ck_unset_carried/6`, `ck_alloc_mode_at/3`): `own struct str
+  *v = NULL; for (...) { own struct str *t = realloc(v, n * sizeof *t); if (!t) return v; v = move(t); v[n++].s = strdup(w); }`
+  was refused twice: v is null still where realloc fails, not given away, and a new block's fields that hold no value yet
+  are carried under the local's name that takes it, where the move was `owner used before it was given anything: 't->s'`. A
+  move out of the function's sight -- to a parameter's object, a global, a call or a return -- is refused as before. A member's buffer that is null, `realloc(l.v, n)` over `struct list l = {0};`, holds null fields, as the
+  buffer that it grows in the next pass. `grownull1.c`; refused, `grownull_bad1.c` to `grownull_bad6.c`. (1.6.214)
 - A NULL GIVEN THROUGH A CHAIN IS A NULL (1.6.214; C17 6.5.16/3; `ck_chained_null/1` in `ck_kind/3`): `r->name = r->note = NULL;`
   over two own fields was `a borrow stored where it cannot be followed: 'r->note'`, and `p = q = NULL;` left the own p live,
   so its next value was `owner overwritten while live`. `nullchain1.c`. (1.6.214)
@@ -23306,7 +23337,23 @@ in the first topic (The ccllib gate).
   (M3)
 - A slot under a tied base is tied to the base's root (`ck_tied_to/2`, `ck_base_path/2`). `ck_into_tied/6` gives it a
   borrow within the root, a null or a fresh value; anything else is `tie_mismatch` (`ck_within/3`). A member tied to
-  an earlier member is the one place a borrow may be stored. (M3)
+  an earlier member is the one place a borrow may be stored. An own field of the object that a tied slot names is no tied
+  slot: `q->tail->next = move(m);` over `struct msg *tail tie head;` was `owner_stored`. (M3, 1.6.214)
+- **A MEMBER THAT IS TIED TO AN OWN FIELD NAMES MEMORY OF THAT FIELD WHERE THE STRUCT LEAVES THE FUNCTION'S SIGHT** (1.6.214;
+  `ck_complete_ties/2`, `ck_ties_whole/2`, `ck_ties_kept/3`): `struct buf { own char *d; char *e tie d; }; void grow(struct
+  buf *b) { free(b->d); b->d = malloc(8); }` left b->e in the freed block, and the next function that was handed the struct
+  read it, in every version. At the function's end the member is `not whole`, as an own field is, where the field that it is
+  tied to holds memory -- a null field has no member to name --; and a struct whose member dangles so is neither handed to
+  a function nor given away, by value or by its pointer. So a call that replaces the field leaves the member a borrow of the new one: it dangled in the caller, and no
+  struct with such a member could be used after two calls. A realloc that fails keeps the field's memory and the members
+  that named it before the call (`ck_ra_ties/4`). An object holds no borrow of its own field by a call's flow. `tiewhole1.c`,
+  `tiewhole2.c`, `tiewhole3.cpp`, `tiewhole4.c`, `tiewhole5.cpp`; refused, `tiewhole_bad1.c` to `tiewhole_bad9.cpp`. (1.6.214)
+- A PLAIN RECORD THAT OWNS, MADE BY A NEW-EXPRESSION, IS AN OWNER'S FROM ITS BIRTH (1.6.214; [expr.new]/24, [dcl.init.aggr]/5;
+  `cpp_new_block/6`, `ck_alloc_mode/2`): `own msg *m = new msg{strdup(s), 1, nullptr};`, `new (std::nothrow)` too, was `no owner
+  behind: '*$new'`, as the block stood under a plain pointer of the desugaring's; the fields that its items leave null are
+  null. And an own member deleted by its name, `if (m) free(m->body); delete m;` in a member function, is given back by that
+  name (`cpp_own_member_place/1`): under another one its record's freed field was `owner leaked`. `newown1.cpp`; refused,
+  `newown_bad1.cpp` to `newown_bad3.cpp`. (1.6.214)
 - Direction: a slot tied to y takes a value whose root outlives y. An owner tied to y moves only into a slot within y.
   A value rooted at a field counts as rooted at its holder. Nothing ends loose memory or static storage. (M3)
 - A result tie (`'$ck_ret_tie'`) binds both sides. The callee's returns must lie within it, and the caller's variable
@@ -23465,8 +23512,8 @@ in the first topic (The ccllib gate).
   into the caller's object or static storage, `b->subs = move(s);`, a call that gives it, `s = mk(w);`, one that is
   given it, `link(&b, move(s));`, and one that writes it, `set(s, w);`. The key under the memory, `s->ud`, holds the
   borrow of a local's address, an array's too, and of an owner -- `s->ud = p;` over an own p was `an owner stored in a
-  plain slot` --, and `s->$held` one that a function's store left under no member's name; a move takes the keys to the
-  new name, a node taken out of a list takes what the list holds, and where the new holder outlives the local the move
+  plain slot` --, and `s->$held` one that a function's store left under no member's name; what a block gives itself, `push(vv[0], 9)` over a vector of
+  vectors, is no borrow (`selfhold1.c`); a move takes the keys to the new name, a node taken out of a list takes what the list holds, and where the new holder outlives the local the move
   is `a borrow stored where it cannot be followed`. A pointer that is null or given away holds no block, and a record
   whose every pointer is an own one, each null, holds nothing (`ck_held_void/2`, `ck_held_sweep/2`), so a list that was
   emptied takes new registrations. Programs by chance of such lists, blocks, heap arrays and frees, each run under
@@ -33108,8 +33155,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   pointer and of a heap array's elements): memory that an element holds is lost with no word where a loop overwrites it,
   `v[i].a = s;` twice by a variable index, and where the array was handed to a function, copied or had an element's
   address taken before it is freed; a memmove inside one array and a qsort leave the check's word of its elements as it
-  was, so an element that the move doubled may be freed twice; a struct whole copied out of an element with no `move()`,
-  in a function that frees no element, leaves both with the owners; a plain local pointer to a new struct that is
+  was, so an element that the move doubled may be freed twice; a struct whole copied with no `move()` out of an element of
+  the function's own array, where it frees no element, or in a function that lowers a count of the array's object, leaves
+  both with the owners; a plain local pointer to a new struct that is
   returned, stored, indexed or handed to an own parameter has no own fields in the state; a store through a pointer that
   may name a struct or a place that the check does not know overwrites a live field of the struct with no word, as the
   end of a list by a walking pointer is written so, and so does a store over a live element of an array that a parameter
@@ -33124,7 +33172,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   that is not emptied, `set(b.subs, "x");`, stays dead to the check, so the list's next read is refused, the safe side.
 - WHAT THE SAFE PART REFUSES OF RIGHT PROGRAMS BY DESIGN (found at 1.6.214 by programs as C is written): a plain back
   pointer into an owner's own next node, `l->head->next->prev = l->head;`, the doubly linked list, whose nodes a table
-  or an index holds here; a walking pointer that a function returns with no tie, `for (o = l; o; o = o->next) if (...)
+  or an index holds here; a queue's tail pointer with no tie, and one tied to the head after a pop, since the check does not
+  know that the last node stays; a struct with an own array, `own struct node *slot[8];`, held by value; a walking pointer that a function returns with no tie, `for (o = l; o; o = o->next) if (...)
   return o;`, which `tie` names; a move into `*out` beside a free of `out->name`, where another argument may name the same
   record; one move through a pointer whose roads name two owners; and in C++ `return *b.ptr();` over a temporary that a
   reference keeps.

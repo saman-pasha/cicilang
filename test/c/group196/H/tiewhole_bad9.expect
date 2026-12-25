@@ -1,0 +1,1 @@
+tiewhole_bad9.cpp:4: error: a borrowed struct's own field not whole at the return: 'this->e' in function_end (function buf.set.const_char_p)
