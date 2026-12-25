@@ -820,7 +820,7 @@ ccl_rc_fix(M, _, [tok(id, _, _), T|Ts], [T|Ts]) :- atom(M), sub_atom(M, 0, _, _,
 %% definition has its error, and the end of the file with the block open its own
 ccl_rc_fix(M, _, Ts0, Ts) :- M == 'function definition is not allowed here', ccl_rc_fndef(Ts0, [], [], Ts), !, nb_setval('$ccl_rc_last', none).
 %% ... a type in a call's place whose `)' an operand follows, `k = 3' and `(void) q;' on the next line: the call is left out, its `;' is an error too, and the operand's statement stands (1.6.214)
-ccl_rc_fix(M, K, Ts0, Ts) :- M == 'expected expression', integer(K), ccl_lang(c), length(Ts0, N), P is N - K, P > 0, length(Pre, P), append(Pre, Ft0, Ts0), ( Ft0 = [tok(p, '(', _)|Ft] -> true ; Ft = Ft0, last(Pre, tok(p, '(', _)) ), Ft = [tok(kw, _, _)|_], ccl_rc_to_close(Ft, ')', 0, [tok(p, ')', Lc), T|R]), ( T = tok(id, _, _) ; T = tok(Kt, _, _), dr_syn_lit(Kt) ),
+ccl_rc_fix(M, K, Ts0, Ts) :- M == 'expected expression', integer(K), ccl_lang(c), length(Ts0, N), P is N - K, P > 0, length(Pre, P), append(Pre, Ft0, Ts0), ( Ft0 = [tok(p, '(', _)|Ft] -> Prh = Pre ; Ft = Ft0, append(Prh, [tok(p, '(', _)], Pre) ), \+ ( last(Prh, tok(kw, Wh0, _)), memberchk(Wh0, [if, while, switch, for]) ), Ft = [tok(kw, _, _)|_], ccl_rc_to_close(Ft, ')', 0, [tok(p, ')', Lc), T|R]), ( T = tok(id, _, _) ; T = tok(Kt, _, _), dr_syn_lit(Kt) ),
     ccl_rc_stray_start(Pre, Pre1, _), nb_getval('$ccl_soft', [error(said(Ws), Wh)|Es]), memberchk(err(F, _, Kd, _), Ws), !, append(Ws, [err(F, Lc, Kd, ['expected \';\' after expression'])], Ws1), nb_setval('$ccl_soft', [error(said(Ws1), Wh)|Es]), append(Pre1, [T|R], Ts).
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), nb_current('$dr_stray', K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, [_|R], Ts0), ccl_rc_stray(M, R, Pre, Ts), !.
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, Fault, Ts0), ccl_rc_at(M, Fault, Pre, Ts), !.
@@ -885,6 +885,14 @@ ccl_rc_stray_start(Pre, Pre1, St) :- ccl_rc_stmt_start(Pre, P1, S1), ( append(P2
     ;   append(P2, [tok(p, '{', L)], P1), last(P2, tok(p, X, _)), memberchk(X, ['=', '{', ',']), ccl_rc_stray_start(P2, P3, S3), memberchk(tok(p, '=', _), S3) -> Pre1 = P3, append(S3, [tok(p, '{', L)|S1], St)
     ;   Pre1 = P1, St = S1 ).
 ccl_rc_to_close([T|Ts], C, D, R) :- ( T = tok(p, C, _), D =:= 0 -> R = [T|Ts] ; T = tok(p, X, _), memberchk(X, [';', '{', '}']) -> fail ; ccl_rc_depth([T], D, D1), ccl_rc_to_close(Ts, C, D1, R) ).
+ccl_rc_no_block('templates can only be declared in namespace or class scope', template).
+ccl_rc_no_block('function definition is not allowed here', template).
+ccl_rc_no_block('expected \'<\' after \'template\'', template).
+ccl_rc_no_block('namespaces can only be defined in global or namespace scope', W) :- memberchk(W, [namespace, inline]).
+ccl_rc_no_block('expected \'volatile\', \'inline\', \'goto\', or \'(\'', _).
+ccl_rc_no_block('expected expression', W) :- memberchk(W, [public, private, protected]).
+%% ... past the first braces
+ccl_rc_past_body(R, R1) :- append(_, [tok(p, '{', _)|R0], R), !, ( ccl_rc_block(R0, 1, R1) -> true ; R1 = [] ).
 ccl_rc_past_semi(R, R1) :- ccl_rc_to_semi(R, R0), ( R0 = [tok(p, ';', _)|R1] -> true ; R1 = R0 ).
 %% a `;' that is missing: put in before the next statement; what follows a declarator that begins no declaration is left out
 %% ... A JUMP'S: clang skips to the next `;' or `}' (ParseStatementOrDeclaration's SkipUntil), so that the next statement is no statement (1.6.196)
@@ -898,6 +906,9 @@ ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stray
     ;   append(Pre, [tok(p, ')', L), tok(p, ';', L)|R], Ts) ), ccl_rc_past_at(R).
 %% ... A FOR'S SECOND TYPE (1.6.214; clang's ParseForStatement): after a comma its declaration ends, what follows is the condition, and the condition the step, so that the step stands
 %% after the loop: `for (int i = 0, int j = 1; i < 2; i++) { ... }' leaves `i++' out of i's scope, and the statement's body goes with the rest up to the next `;'
+%% ... a declaration that no block has is left out whole (1.6.214; clang's SkipUntil), a function's and a namespace's to the end of its braces, and a name with a scope is none that the block knows
+ccl_rc_at(M, [T|R], Pre, Ts) :- T = tok(_, W, _), ccl_rc_no_block(M, W), !, ( M == 'function definition is not allowed here' -> ccl_rc_past_body(R, R1), nb_setval('$ccl_rc_last', none) ; memberchk(W, [namespace, inline]) -> ccl_rc_past_body(R, R1) ; ccl_rc_past_semi(R, R1) ), append(Pre, R1, Ts).
+ccl_rc_at(M, [T|R], Pre, Ts) :- T = tok(id, _, _), sub_atom(M, 0, _, _, 'definition or redeclaration of \''), !, ccl_rc_past_semi(R, R1), ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R2), append(Rn, R2, R), ccl_rc_names(Rn), append(Pre1, R1, Ts).
 ccl_rc_at(M, [tok(p, ',', _), T|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected unqualified-id']), reverse(Pre, Rs), ccl_rc_innermost(Rs, 0, [tok(p, '(', LO), tok(kw, for, _)|Rp]), T = tok(_, _, L),
     ccl_rc_part(R, ';', B, [_|R1]), ccl_rc_part(R1, ';', C, [tok(p, ';', L2)|R2]), ccl_rc_part(R2, ')', D, [tok(p, ')', L3)|R3]), !, reverse(Rp, P1), length(P1, N1), length(P2, N1), append(P2, [_, _|A], Pre), nb_getval('$ccl_file', F),
     ccl_rc_also(L, 'expected \';\' in \'for\' statement specifier'), ( ccl_lang(cpp) -> true ; ccl_rc_also(L, 'expected expression') ), ccl_rc_also_later(L2, 'expected \')\'', [note(F, LO, ['to match this ''(''' ])]),

@@ -2807,7 +2807,7 @@ ir_sugar_named(S, S).
 ir_val_text(E, T, A) :- ( ir_sized_text(E, A) -> true ;  ir_val_sugar(E, T, S), ( ir_unqual(S, U) -> true ; U = S ), ir_type_aka(U, A) -> true ; ir_rvalue_text(T, A) ).
 %% ... the operand of `*' is promoted, so a char's word is `'int' invalid' (1.6.214; C17 6.3.1.1/2, clang's UsualUnaryConversions)
 ir_ind_text(E, T, A) :- ( catch(( ccl_resolve_type(T, R), ccl_is_integer(R), ccl_promote(R, P), ccl_type_canon(R, KR), ccl_type_canon(P, KP), KR \== KP ), _, fail) -> ir_type_aka(P, A) ; ir_val_text(E, T, A) ).
-ir_opnd_text(E, _, A) :- ccl_lang(c), nonvar(E), ir_str_arr_text(E, A), !.   % a string literal is its array (1.6.214)
+ir_opnd_text(E, _, A) :- nonvar(E), ir_str_arr_text(E, A0), !, ( ccl_lang(cpp) -> atom_concat('const ', A0, A) ; A = A0 ).   % a string literal is its array (1.6.214)
 ir_opnd_text(E, T, A) :- ( ir_sized_text(E, A) -> true ;  ir_val_sugar(E, T, S), ir_type_aka(S, A) -> true ; ir_type_text(T, A) ).
 ir_val_sugar(E, _, S) :- E \== none, catch(ir_sugar(E, S), _, fail), !.
 ir_val_sugar(E, _, S) :- E \== none, cpp_src_type(E, S), !.
@@ -4836,7 +4836,7 @@ ir_assign('=', L0, R, Slot, V, LT, LL) :- !, ( L0 = '$init'(L) -> true ; L = L0,
 %% RIGHT operand comes first, then the place and the load of the left (0.197, as `='): `n += next()' over a next() that
 %% increments n read the n it left, where the load came before the call.
 ir_assign(Op, L, R, Slot, V, LT, LL) :-
-    atom_concat(BinOp, '=', Op), ir_void_place(L), ir_c_placed(L), ir_expr(R, RV0, RT, RL), ir_lit_target(L, operands(RT)), ir_lval(L, Slot, LT, LL), san_last_at(LK), ir_arr_target(LT, operands(RT)), ir_binary_operands(BinOp, L, LT, LT, LL, R, RT, RT, RL), ir_c_unconst(L), ir_compound_back(BinOp, L, LT, LL, R, RT, RL), ir_compound_warn(BinOp, L, LT, R, RT), ( ccl_is_float(LT) -> ir_int_fp_operands(BinOp, L, LT, R, RT) ; true ), ir_uchar_mix_warn(compound(BinOp), LT, RT), ( nb_current('$san', on) -> san_last(LK, san_place(L, Slot, LT, 1)) ; true ),   % the pair, before the atomic roads too (1.6.14), and C's warnings of a shift and a division (1.6.105)
+    atom_concat(BinOp, '=', Op), ir_void_place(L), ir_c_placed(L), ir_expr(R, RV0, RT, RL), ir_lit_target(L, operands(RT)), ir_lval(L, Slot, LT, LL), san_last_at(LK), ir_arr_target(LT, operands(RT)), ( ccl_lang(cpp) -> ir_operand_shown(R, RT, SR) ; SR = RT ), ir_binary_operands(BinOp, L, LT, LT, LL, R, SR, RT, RL), ir_c_unconst(L), ir_compound_back(BinOp, L, LT, LL, R, RT, RL), ir_compound_warn(BinOp, L, LT, R, RT), ( ccl_is_float(LT) -> ir_int_fp_operands(BinOp, L, LT, R, RT) ; true ), ir_uchar_mix_warn(compound(BinOp), LT, RT), ( nb_current('$san', on) -> san_last(LK, san_place(L, Slot, LT, 1)) ; true ),   % the pair, before the atomic roads too (1.6.14), and C's warnings of a shift and a division (1.6.105)
     (   ir_atomic_binop(BinOp, RmwOp0), atom(Slot), ir_atomic_q(LT), ( ir_int_ll(LL) ; memberchk(LL, [float, double, half, fp128]), memberchk(RmwOp0, [add, sub]) )   % `x += n' on an `_Atomic' object: one atomicrmw (0.99), a float's `fadd' or `fsub' (0.206; C17 6.5.16.2/3)
     ->  ir_rmw_fp(LL, RmwOp0, RmwOp), ir_convert(RV0, RT, RL, LT, LL, RV), ir_fresh(Old), ir_ins([Old, ' = atomicrmw ', RmwOp, ' ptr ', Slot, ', ', LL, ' ', RV, ' seq_cst']),
         ir_fresh(V), ir_ins([V, ' = ', RmwOp, ' ', LL, ' ', Old, ', ', RV])
