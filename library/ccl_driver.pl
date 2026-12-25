@@ -5440,6 +5440,8 @@ dr_warn_note(undeclared_lib(N), F, L) :- !, dr_lib_fn(N, _, H), dr_note_line(F, 
 dr_warn_note(knr_promoted(_, _, _, _, _, at(none)), _, _) :- !.
 dr_warn_note(knr_promoted(_, _, _, _, _, at(L)), F, _) :- !, dr_note_line(F, L, ['previous declaration is here']).   % 1.6.196
 dr_warn_note(lib_redecl(N, W, L), F, _) :- !, dr_note_line(F, L, ['\'', N, '\' is a builtin with type ', W]).   % 1.6.159 (ir_lib_redecl/4)
+dr_warn_note(noproto_conflict(_, _, at(P, NL)), F, _) :- !, ( P == none -> nb_getval('$ccl_src_file', NF) ; NF = P ), dr_note_line(NF, NL, ['conflicting prototype is here']).   % (1.6.218, ir_block_composite/4)
+dr_warn_note(noproto_conflict(_, _, lib(N)), F, _) :- !, ( catch(dr_typo_place(header, F, N, 0, [], [], at(P, NL)), _, fail) -> dr_note_line(P, NL, ['conflicting prototype is here']) ; true ).
 dr_warn_note(noproto_conflict(_, _, note(NL)), F, _) :- !, dr_note_line(F, NL, ['conflicting prototype is here']).   % 1.6.126 (ir_seen_fn_note/4)
 dr_warn_note(unused_cmp(equality, note), F, L) :- !, dr_place(F, L), write(': note: use \'=\' to turn this equality comparison into an assignment'), nl, dr_mnote_say.
 dr_warn_note(unused_cmp(inequality, note), F, L) :- !, dr_place(F, L), write(': note: use \'|=\' to turn this inequality comparison into an or-assignment'), nl, dr_mnote_say.

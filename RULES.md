@@ -5504,6 +5504,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   64-bit target has another convention under them, and `__stdcall`, `__fastcall`, `__thiscall` and `__pascal` have clang's
   `'__stdcall' calling convention is not supported for this target` (`dr_cc_word/1`); `__vectorcall` and `__regcall`, which change
   the calls on x86-64, are not taken. `test/c/group196/A/cconv1.c`, `cconv2.c`.
+- CLANG'S -Wstatic-in-inline (1.6.218; C17 6.7.4/3; clang's diagnoseUseOfInternalDeclInInlineFunction; `ccl_il_item/1`,
+  `ccl_il_enter/2`, `ccl_il_use/3`): a static function or object that an inline function of external linkage names, in a
+  header of the program's own, is `using static function 'hid' in an inline function with external linkage is a C2y
+  extension` at each name, with `use 'static' to give inline function 'f' internal linkage` where the function's first
+  declaration writes no storage class, `'hid' declared here`, and the macros that write the name and the word inline.
+  The main file's functions say none, nor does an inline callee, one of `__attribute__((const))` or a local of the name;
+  C++ has no such word. NOT DONE: `-pedantic`'s word in the main file. The lists' topic `statinl`. (1.6.218)
+- A LIBRARY HEADER'S FUNCTION DECLARED AGAIN WITH ANOTHER TYPE IS REFUSED IN C (1.6.218; C17 6.7/4;
+  `ccl_redef_lib_type/2`): `int getenv(int);` after <stdlib.h>, at file scope, in a block or a definition, is
+  `conflicting types for 'getenv'` with `previous declaration is here` in the header. It was taken with no word, or with
+  -Wincompatible-library-redeclaration, which is the word of a builtin that no header declares. `'$ccl_prog_over'` holds
+  the header's type, which the table's later entry hides. Each declaration of 47 C headers written again by the
+  preprocessor, 4903 of them in two modes, is taken. `int rand;` after the header has its note there too. The lists'
+  topic `libtype`. (1.6.218)
 - A nullability word (`_Nonnull`, `_Nullable`, `_Null_unspecified`, `__nonnull` ...) is read bare or with an argument
   list (`ccl_gnu_attr_//0`). `_Nullable` and its kin are dropped; `_Nonnull` on a parameter's or a result's pointer is
   noted in the program's text (1.6.196, the rule of a nonnull parameter). Why the list: `__nonnull(params)` arrives as
@@ -24265,6 +24279,25 @@ in the first topic (The ccllib gate).
   C23, conflicting with a subsequent definition` (`declaration`, and `a previous ...` where the prototype came first),
   `conflicting prototype is here`; before a K&R definition with parameters there is no note. `test/c/run/protoorder.c`;
   the driver gate's check of 1.6.126. (1.6.126, 1.6.127)
+- A BLOCK'S DECLARATION HAS THE COMPOSITE TYPE OF THE VISIBLE ONE BEFORE IT (1.6.218; C17 6.2.7/4;
+  `ir_block_composite/4`, `ir_block_prior/5`, `ir_block_seen/2`, `ir_seen_fn_type/5`): `double half(double);` and `{
+  double half(); half(3); }` convert the argument by the prototype, and so do `{ double sqrt(); sqrt(4); }` and a file's
+  `double sqrt();` after <math.h>, and a library builtin declared so with no header, whose prototype is clang's implicit
+  one (`ir_lib_noproto/4`). Until then the call was handed an int in its place: sqrt(4) was 1.73205 and labs(-3)
+  4294967293, with no word but `passing arguments to 'sqrt' without a prototype`. The words are clang's: `...
+  conflicting with a previous declaration` at the block's or the file's line, with `conflicting prototype is here` at
+  the earlier one, a header's too, and none for a library builtin; `conflicting with a subsequent definition` where the
+  prototype comes after a block's declaration (`'$ir_blk_fns'`); one that a nested block repeats says none. `{ extern
+  int arr[]; sizeof arr; }` has the bound of the file's `int arr[4];`, which was refused, and a parameter `int (*p)[]`
+  is lowered. An old-style definition's word stands before its earlier declaration's. The lists' topics `blkproto` and
+  `ptrarr`. (1.6.218)
+- A FUNCTION THAT AN EARLIER DECLARATION MAKES static IS OF INTERNAL LINKAGE WHERE IT IS DEFINED WITH NO static
+  (1.6.218; C17 6.2.2/5, [dcl.stc]/5; `ir_static_first/2`): `static int help(int);` and then `int help(int a) { ... }`,
+  or `inline int help(int a) { ... }`. It was a strong symbol, so two units with such a function were `multiple
+  definition of 'help'` at the link, and an inline one was an undefined reference. The definition's storage is written
+  static in the lowering's units, not in the tree that the doors answer: in C by the name, in C++ by the scope, the name
+  and the parameters' types, a template's parameters by their places. The declaration stands before the definition, or
+  in another file. The lists' topic `stfirst`, its programs of two units. (1.6.218)
 - THE LANGUAGE'S OWN QUALIFIERS ARE NONE OF C'S IN A POINTER CONVERSION'S WORDS (1.6.126; `ir_canon_c_quals/2`,
   `ir_c_quals/2`, `ir_own_qual/1`): `own` and a tie at a nested level made `&o` of an `own char *o` for a `char **`
   parameter `passing 'char **' to parameter of type 'char **' discards qualifiers in nested pointer types`; the two are
