@@ -135,6 +135,7 @@ cpp_nested_template(N, MN) :- nb_getval('$cpp_class_ctx', C), atom(C), C \== non
 cpp_nested_template_of(C, N, MN) :- '$cpp_nested_tmpl'(C, N, MN), !.
 cpp_nested_template_of(C, N, MN) :- cpp_enclosing(C, EC), !, cpp_nested_template_of(EC, N, MN).
 cpp_nested_template_of(C, N, MN) :- cpp_base_scope(C, B), cpp_nested_template_of(B, N, MN), !.
+cpp_member_class_tmpl(Path, N, MN) :- Path \== [], catch(cpp_scope_class(Path, C), _, fail), atom(C), cpp_nested_template_of(C, N, MN), \+ cpp_variable_template(MN).   % a member class template named through its class (1.6.214)
 %% A CLASS-SCOPE ENUMERATOR is a constant OF THE CLASS, as a static const is -- libc++'s `basic_string' writes its
 %% short-string capacity as `enum { __min_cap = (sizeof(__long) - 1) / sizeof(value_type) > 2 ? ... : 2 }' and names
 %% it bare in its members and in an array's bound. The value stays RAW, since it is written in the class's own words,

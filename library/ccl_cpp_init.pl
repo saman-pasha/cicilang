@@ -2132,7 +2132,8 @@ cpp_param_classes(Ps) :- forall(( member(P, Ps), ( P = param(T, N) ; P = param(T
 %% [dcl.init.ref]/5; cpp_ref_init_check/2): `int f(int &x = 5)' built, the reference bound to a temporary at each call that
 %% gave no argument; clang++'s `non-const lvalue reference to type 'int' cannot bind to a temporary of type 'int''. A function
 %% of the program's at file or namespace scope is asked, a definition and a declaration, at its line (cpp_item/2)
-cpp_param_default_refs(Ps) :- ( nb_getval('$cpp_in_lib', no) -> forall(( member(param(T, N, D), Ps), N \== this, nonvar(D), D \== none ), ( catch(cpp_ref_init_check(T, D), error(not_lowered(W), Wh), ( cpp_param_noted(N, W, W1), throw(error(not_lowered(W1), Wh)) )), cpp_dep_default(D) )) ; true ).
+cpp_param_default_refs(Ps) :- ( nb_getval('$cpp_in_lib', no) -> forall(( member(param(T, N, D), Ps), N \== this, nonvar(D), D \== none ), ( catch(cpp_ref_init_check(T, D), error(not_lowered(W), Wh), ( cpp_param_noted(N, W, W1), throw(error(not_lowered(W1), Wh)) )), cpp_dep_default(D), cpp_dflt_str(T, D) )) ; true ).
+cpp_dflt_str(T, D) :- ( \+ cpp_c_built_as_cpp, ir_writable_lit(D, T, A) -> cpp_warn(writable_str(A, D)) ; true ).   % (1.6.214, ir_writable_str/2)
 %% ... with clang++'s note at the parameter (1.6.196)
 cpp_param_noted(N, W, W1) :- ( W = with_notes(W0, Ns) -> true ; W0 = W, Ns = [] ), ( cpp_closure_line(L) -> true ; L = 0 ), ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> S = ['passing argument to parameter ''', N, ''' here'] ; S = ['passing argument to parameter here'] ),
     append(Ns, [n(L, S)], Ns1), W1 = with_notes(W0, Ns1).
