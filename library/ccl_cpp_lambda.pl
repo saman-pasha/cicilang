@@ -162,7 +162,7 @@ cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This) :-
 %% C++20'S IMPLICIT CAPTURE OF this UNDER `[=]' IS DEPRECATED (1.6.218; [depr.capture.this], P0806R2; clang's warn_deprecated_this_capture, on by default): `[=] { return a; }' in a member
 %% function is `implicit capture of 'this' with a capture default of '=' is deprecated', at the first use of the object, with the note of the capture's default; a static member, a name of the
 %% lambda's own and an operand that is not evaluated are no use of it, and `[=, this]', `[=, *this]' and `[&]' say none. It was built with no word
-cpp_implicit_this(Caps, Ps, Body, EC) :- nb_getval('$cpp_in_lib', no), ccl_std_at_least(20), memberchk(cap(default, '='), Caps), \+ memberchk(cap(this), Caps),
+cpp_implicit_this(Caps, Ps, Body, EC) :- nb_getval('$cpp_in_lib', no), ccl_std_at_least(20), \+ cpp_closure_class(EC), memberchk(cap(default, '='), Caps), \+ memberchk(cap(this), Caps),
     cpp_lambda_free(Ps, Body, Fr), ( nb_current('$cpp_line', L) -> true ; L = 0 ), once(cpp_this_use(Body, Fr, EC, L, N, L0)), !,
     ( memberchk(at(LL, _), Caps) -> true ; LL = L ), ( L0 =\= LL, nb_current('$ccl_src_file', F), catch(dr_this_line(F, L0, N, L1), _, fail) -> true ; L1 = L0 ),
     cpp_at_line(L1, cpp_warn(say('implicit capture of ''this'' with a capture default of ''='' is deprecated', ' [-Wdeprecated-this-capture]', [n(LL, 'add an explicit capture of ''this'' to capture ''*this'' by reference')]))).

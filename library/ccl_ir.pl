@@ -3328,7 +3328,7 @@ ir_null_expr(E, ET, T) :- nonvar(E), \+ ccl_gnu_null(E), E \= cast(base([], [_, 
 %% for a place of `enum E' is `implicit conversion from enumeration type 'enum F' to different enumeration type 'enum E''
 ir_enum_enum(E, ET, T0, SA, SB) :- ir_enum_linked(T0, TB, T),   % (a typedef's enumeration of no tag too, 1.6.214)
     ( ir_enum_linked(ET, TA, ST) -> true ; E = id(N), atom(N), ( ccl_enumerator_tag(N, TA), atom(TA), TA \== anon -> ST = base([], [enum(TA, none)]) ; ccl_en_find('$ta'(N), TD), ST = base([], [typedef(TD)]), ir_enum_linked(ST, TA, _) ) ), TA \== TB, !,
-    ir_unqual(ST, ST1), ir_type_aka(ST1, SA), ir_canon_top_noq(T, TU), ir_to_aka(TU, SB).
+    ir_unqual(ST, ST1), ir_type_aka(ST1, SA), ir_canon_top_noq(T, TU), ir_to_aka(TU, SB), \+ ( E = id(_), SA == SB ).   % ... an enumerator's own enumeration, whose tag another block gives again (1.6.218)
 ir_lit_past64(E) :- nonvar(E), E =.. [K, big(A)], memberchk(K, [int, uint, long, ulong]), catch(pp_big_past64(A), _, fail), !.
 %% ... AN ARGUMENT'S AT ITS OWN LINE (1.6.117; clang says the conversion at the argument, and no note of a parameter): the word given
 %% the declared callee and the argument's index ('$ir_arg_note', ir_arg_note/2), the driver's to place (dr_arg_line/5); `g(1, 2),

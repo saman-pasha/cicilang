@@ -6561,6 +6561,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   clang++'s `use of 'a' with tag type that does not match previous declaration` or `enumeration previously declared as
   unscoped` with the note at the first, the first of them with its `redefinition of 'a'`, a class's own key beside a
   struct's none. `test/c/group196/A/tagkey1.cpp`. (1.6.218)
+- C: AN ENUMERATION THAT TWO STATEMENTS OR TWO BLOCKS OF A FUNCTION DEFINE AGAIN (1.6.218; C17 6.2.1/4, 6.8.4/3, 6.8.5/5; `ccl_lift_scope/1`
+  around an if's, a loop's, a switch's and a for's lifted tags; `'$ccl_dropped_enums'`, whose name a new enumerator takes out). `if (x ==
+  (enum K { L = 2 })2) ...` twice was `cast to incomplete type 'enum K'` at the second, and `{ enum K { L = 2 } k = L; }` in a
+  second block, or a second `for` of that head, `use of undeclared identifier 'L'`: the enumerator that the first block's end
+  dropped was asked before the declaration was whole. An enumerator is never a conversion to its own enumeration
+  (`ir_enum_enum/5`). `enumagain1.c`, `enumagain2.c` of `test/c/group196/A`.
 - A TYPE'S NAME IN AN EXPRESSION THAT DEFINES A TYPE (1.6.204; C17 6.2.1/4 and /7, 6.8.4/3, 6.8.5/5; [dcl.type.general]/3, [dcl.fct]/11, a
   constraint each). In C, `int k = sizeof(struct s { char c[3]; }); struct s l;` was `variable has incomplete type 'struct s'`, a valid
   program refused, and a second `struct s { ... };` after it was built. The read's tree declares the tag before the statement, an
