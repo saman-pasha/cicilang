@@ -13,6 +13,9 @@
 cpp_args_fit([], _) :- !.
 cpp_args_fit(_, []) :- !.
 cpp_args_fit([P|Ps], [A|As]) :- ( ( P = param(PT, _) ; P = param(PT, _, _) ) -> cpp_arg_fit(PT, A, S), S > 0 ; true ), cpp_args_fit(Ps, As).
+%% a const reference to a scalar and an rvalue one are held to the value that they bind (1.6.214): `f(&i, 2)' over `f(const int &, int)' beside a base's `f(int *, int)' that a
+%% using-declaration names was `no matching member function'
+cpp_param_value(PT0, PT) :- cpp_param_ref(PT0, PT1), ( nb_getval('$cpp_in_lib', no), ( PT1 = ref(_, X) ; PT1 = rref(_, X) ), catch(ccl_resolve_type(X, RX), _, fail), ( RX = ptr(_, _) ; RX = base(_, _), \+ cpp_record_type(RX) ), ( PT1 = rref(_, _) -> true ; cpp_binds_rvalue(RX) ) -> PT = RX ; PT = PT1 ).
 %% THE ARITY ALONE IS THE LAST RESORT, but never a CLASS-typed parameter for an argument of ANOTHER known class:
 %% that is no conversion this compiler makes, and libc++'s copy constructor writes `__rep_(__str.__rep_)', whose
 %% `__rep' argument took `__rep(__short)' by arity and stored a union into a byte.
@@ -29,7 +32,7 @@ cpp_args_no_clash([P|Ps], [A|As]) :-
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_ref(PT0, PT), \+ cpp_class_of_type(PT, _), ccl_resolve_type(PT, RT), ( ccl_is_arith(RT) ; RT = ptr(_, _) ),
          cpp_init_arg_class(A, AC), \+ cpp_method(AC, operator(conv(_)), [], _, _), \+ cpp_generic_takes(AC, PT) ),
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_scalar_param_plain_arg(PT0, A) ),   % ... nor for a PLAIN struct or union argument, which has no conversion at all (0.127): `requires(F &&f, P &p, char &c) { f(p, c); }' held for `bool operator()(char, char)'   % and NEVER A SCALAR PARAMETER FOR A CLASS ARGUMENT without a conversion operator: `__s = std::copy(...)' on an ostreambuf_iterator took its `operator=(char)' by 
-    \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_ref(PT0, PT), \+ cpp_null_to_pointer(PT, A), ccl_resolve_type(PT, RT), cpp_arg_type(A, AT), ccl_unref(AT, AT1), cpp_scalar_mismatch(RT, AT1) ),
+    \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_value(PT0, PT), \+ cpp_null_to_pointer(PT, A), ccl_resolve_type(PT, RT), cpp_arg_type(A, AT), ccl_unref(AT, AT1), cpp_scalar_mismatch(RT, AT1) ),
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_ref(PT0, PT), cpp_param_takes_class(PT, C), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), \+ cpp_class_of_type(AT1, _),
          ( \+ cpp_converting_ctor(C, A) ; cpp_ctor_none(copy, C, [A]) ) ),   % (... nor one whose plain constructors none takes it, its templates explicit, 1.6.218)   % and NEVER A CLASS PARAMETER FOR A SCALAR ARGUMENT without a converting constructor: a program's friend `operator<<(ostream &, const P &)' took every `cout << x' the members were not exact for   % and NO POINTER FOR AN ARITHMETIC PARAMETER, nor the reverse (0.73's rule, here too): `__str.append(__first, __last)' took `append(const char *, size_type)' by arity, the pointer as the SIZE, and the library asked for a string the size of an address -- C++ takes the member template `append(_InputIterator, _InputIterator)'arity, and the struct was sign-extended to a byte
     cpp_args_no_clash(Ps, As).

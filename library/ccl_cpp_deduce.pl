@@ -11,7 +11,11 @@ cpp_sfinae_result(rref(_, T)) :- cpp_sfinae_result(T).
 cpp_note_refusal(W) :- nb_setval('$cpp_last_refusal', W), nb_getval('$cpp_first_refusal', W0), ( W0 == none -> nb_setval('$cpp_first_refusal', W) ; true ), fail.
 %% an exact match beats one that converts (a derived object to a base's reference, a value to a class through a
 %% constructor): the candidates with the fewest conversions, then the most specialized of those
-cpp_fewest_conversions(Hs, Best) :- findall(C, member(h(_, _, _, _, C), Hs), [C0|Cs]), cpp_min_of(Cs, C0, Min), findall(H, ( member(H, Hs), H = h(_, _, _, _, Min) ), Best).
+cpp_fewest_conversions(Hs, Best) :- findall(C, member(h(_, _, _, _, C), Hs), [C0|Cs]), cpp_min_of(Cs, C0, Min), ( once(( member(H0, Hs), H0 = h(_, _, _, _, Min) )) -> true ; true ), findall(H, ( member(H, Hs), H = h(_, _, _, _, C2), ( C2 == Min -> true ; cpp_fewest_twin(H, H0, Min) ) ), Best).
+%% ... and one that takes by a const reference what another takes by value, or the other way, which no rule of a reference's binding tells apart ([over.ics.rank]/3.2.3; 1.6.214): the more specialized
+%% of the two is called, `n(T *, const S &)' beside `n(T, S)', where the value's was
+cpp_fewest_twin(h(_, _, F1, B1, Cv-_), h(_, _, F0, B0, _), Cv-_) :- nb_getval('$cpp_in_lib', no), cpp_twin_params(F1, B1, K), cpp_twin_params(F0, B0, K0), K == K0.
+cpp_twin_params(F, B, K) :- cpp_tie_ps(F, Ps0), catch(( cpp_subst(Ps0, B, Ps), cpp_twin_cores(Ps, K) ), _, fail).
 %% ... AND OF THOSE THE ONES THAT NO OTHER'S REFERENCES BIND BETTER ([over.ics.rank]/3.2.3, before the partial ordering; 1.6.214): `s(1)' over `s(T &&)' and `s(const T &)' is the first's
 cpp_refs_better(Hs, As, Bs) :- Hs = [_, _|_], nb_getval('$cpp_in_lib', no), findall(H-Ps, ( member(H, Hs), arg(3, H, F), cpp_tie_ps(F, Ps0), arg(4, H, B), cpp_subst(Ps0, B, Ps) ), HPs), length(Hs, N), length(HPs, N),
     findall(H, ( member(H-Ps, HPs), \+ ( member(G-Qs, HPs), G \== H, cpp_exact_better(Qs, Ps, As) ) ), Bs), Bs \== [], !.
@@ -59,7 +63,7 @@ cpp_fn_constr(h(_, TPs, function(_, Qs, _, _, _, _, _), _, _), c(TPs, Qs)).
 cpp_fn_more_special(h(_, TPsX, function(_, _, _, _, PsX, _, _), _, _), h(_, TPsY, function(_, _, _, _, PsY, _, _), _, _)) :-
     \+ ( cpp_has_pack_param(PsX), \+ cpp_has_pack_param(PsY) ),   % A FUNCTION PARAMETER PACK IS LESS SPECIALIZED than a parameter that is none ([temp.deduct.partial]/8; 0.99): `f(F &&, A0 &&)' beats `f(F &&, Args &&...)' for two arguments, where the pack's overload had won libc++'s `__invoke' for a pointer to data member
     once(( cpp_opaque_bindings(TPsX, BX), cpp_subst(PsX, BX, PsX1), cpp_param_types(PsX1, TsX0), cpp_opaque_types(TsX0, TsX1), cpp_param_types(PsY, TsY1) )), cpp_partial_packs(TPsY, TsX1, TsY1, TsX, TsY),   % ONE way of spelling the opaque types: a comparison that FAILS is asked under `\+', which exhausts every alternative of what came before -- 127,000 deductions for one choice among four candidates (0.99, the sort probe: 484 s of a 570 s build)
-    length(TsX, N), length(TsY, N), cpp_param_types(PsX, TsXr0), length(TsXr, N), append(TsXr, _, TsXr0), cpp_partial_cv_ok(TsXr, TsY, TPsX), cpp_partial_ptr_ok(TsY, TsX),   % X's types as WRITTEN, the parameters still named
+    length(TsX, N), length(TsY, N), cpp_param_types(PsX, TsXr0), length(TsXr, N), append(TsXr, _, TsXr0), cpp_partial_cv_ok(TsXr, TsY, TPsX), cpp_partial_ptr_ok(TsY, TsX), cpp_partial_fixed_ok(TsY, TsX, TPsY),   % X's types as WRITTEN, the parameters still named
     once(catch(cpp_deduce_types(TsY, TsX, TPsY, [], B), error(not_lowered(_), _), fail)), cpp_all_bound(TPsY, TsY, B),
     cpp_params_consistent(TsY, TsX, TPsY).   % A PARAMETER THAT STANDS TWICE deduces ONE type ([temp.deduct.partial]/10; 0.122): `f(I1, I1, I2, I2)' is more special than `f(I1, I1, I2, P)' -- cpp_match took the second occurrence unseen, both directions deduced, and the first declared won (`std::mismatch(a, a + 3, b, b + 3)' called the predicate overload with an int *)
 %% ... AND THE REFERENCE TIE-BREAK ([temp.deduct.partial]/9; 0.99): where two reference parameters deduce each other
@@ -88,6 +92,11 @@ cpp_partial_ptr_ok_(ptr(_, P), ptr(_, A)) :- !, cpp_pointee_quals(P, QP), cpp_po
     \+ ( member(Q, [const, volatile]), memberchk(Q, QP), \+ memberchk(Q, QA) ), cpp_partial_ptr_ok_(P, A).
 cpp_partial_ptr_ok_(ptr(_, _), A) :- nb_getval('$cpp_in_lib', no), \+ A = ref(_, _), \+ A = rref(_, _), catch(ccl_resolve_type(A, R), _, fail), \+ memberchk(R, [ptr(_, _), arr(_, _), fn(_, _, _)]), !, fail.   % ... and no pointer is deduced of a type that is none (1.6.214): `o(T *, T)' beside `o(T, U)' was no more specialized than it is less, and `o(&x, 1)' `ambiguous'
 cpp_partial_ptr_ok_(_, _).
+%% ... A PARAMETER THAT NAMES NO TEMPLATE PARAMETER IS DEDUCED OF ITS OWN TYPE ALONE ([temp.deduct.partial]/4, [temp.deduct.type]/4; 1.6.214): `g(T, int)' beside `g(T, U)' was deduced of the U,
+%% each of the other, and `g('a', 1)' called the first declared with no word, then was `call to 'g' is ambiguous'. The program's code
+cpp_partial_fixed_ok([], [], _).
+cpp_partial_fixed_ok([P|Ps], [A|As], TPs) :- \+ cpp_partial_fixed_differs(P, A, TPs), cpp_partial_fixed_ok(Ps, As, TPs).
+cpp_partial_fixed_differs(P, A, TPs) :- nb_getval('$cpp_in_lib', no), cpp_is_type(P), \+ ( member(tparam(_, N, _), TPs), cpp_names_in(P, N) ), ccl_unref(P, P1), ccl_unref(A, A1), cpp_rc_unqual_top(P1, P2), cpp_rc_unqual_top(A1, A2), catch(\+ cpp_same_type(P2, A2), _, fail).
 cpp_params_consistent(TsY, TsX, TPs) :- findall(P-T, ( nth1(I, TsY, PY0), nth1(I, TsX, TX0), cpp_partial_unref(PY0, TX0, PY, TX), cpp_bare_param(PY, TX, TPs, P, T) ), Bs), \+ ( member(P-T1, Bs), member(P-T2, Bs), \+ catch(cpp_same_type(T1, T2), _, fail) ).
 %% ... a reference beside a type that is none is the type it refers to, its own qualifiers off ([temp.deduct.partial]/5, /7; 1.6.214): `k(const T &, const T &)' beside `k(const T &, U)' deduced
 %% each from the other, and `k(1, 2)' was `call to 'k' is ambiguous'

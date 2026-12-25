@@ -56,7 +56,7 @@ cpp_rvalue_binds(_, _, 0).
 %% rvalue reference, where clang++ says `call to 'f' is ambiguous'. A key noted twice, a prototype and its definition, is
 %% one function; a set whose every key the program defines is asked, the library's sets as they were
 cpp_exact_ranked(F, As, Cs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_exact_keyed(Cs, [], Ks), Ks = [_, _|_],
-    forall(member(K-_, Ks), '$cpp_fn'(F, K, _, _, own(_))),
+    cpp_fn_of_program(F),
     (   member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) -> Ps = X
     ;   findall(X1, member(_-X1, Ks), Xs), cpp_refuse_tied(fn([F]), Xs, As) ).
 cpp_exact_keyed([], Ks, Ks).

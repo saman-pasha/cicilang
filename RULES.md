@@ -13801,6 +13801,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   TYPE THAT IS NO POINTER (1.6.214; [temp.deduct.partial]/5 and /7; `cpp_partial_unref/4`, `cpp_partial_ptr_ok_/2`, the program's
   code): `k(1, 2)` over `k(const T &, const T &)` and `k(const T &, U)`, and `o(&x, 1)` over `o(T *, T)` and `o(T, U)`, were `call to
   'k' is ambiguous`, valid programs refused. `partord1.cpp`. (1.6.214)
+- A PARAMETER THAT NAMES NO TEMPLATE PARAMETER IS DEDUCED OF ITS OWN TYPE ALONE IN THE PARTIAL ORDERING
+  ([temp.deduct.partial]/4, [temp.deduct.type]/4; 1.6.214; `cpp_partial_fixed_ok/3`, the program's code): `g(T, int)`
+  beside `g(T, U)` was deduced of the U, each of the other, and `g('a', 1)` called the first declared with no word, in
+  every version until this one, then was `call to 'g' is ambiguous`. AND TWO TEMPLATES OF WHICH ONE TAKES BY VALUE WHAT
+  THE OTHER TAKES BY A CONST REFERENCE are both asked ([over.ics.rank]/3.2.3 compares two references alone;
+  `cpp_fewest_twin/3`): `n(T *, const S &)` beside `n(T, S)` is called over a pointer, where the value's was, and `f(T)`
+  beside `f(const T &)` is ambiguous, as clang++ says, as the overloads of a name that the program declares and defines
+  not are (`cpp_exact_ranked/4`). `tmplorder1.cpp`, `ambval1.cpp`, `ambval2.cpp`. (1.6.214)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,

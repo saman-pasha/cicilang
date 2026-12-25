@@ -839,3 +839,7 @@ tmplreq|w|tmplreq1.cpp|-ferror-limit=0
 tmplreq|w|tmplreq2.cpp|-ferror-limit=0
 tmplreq|w|tmplreq3.cpp|
 forredef|w|forredef1.cpp|
+wrstr|w|wrstr5.cpp|
+tmplorder|r|tmplorder1.cpp|
+ambval|w|ambval1.cpp|
+ambval|w|ambval2.cpp|
