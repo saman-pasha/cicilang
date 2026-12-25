@@ -13008,6 +13008,34 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   conversions never destroyed the call's value, and whatever it held leaked, with no word. A condition's conversion to
   bool and a switch's to its integer are of the condition's full-expression (`cpp_expr_or_cond/3`), so its temporaries
   end before the branch, the body and the next pass. Fixtures `optemp1.cpp` to `optemp5.cpp`. (1.6.214)
+- A MEMBER'S DEFAULT ARGUMENT FOR A REFERENCE IS JUDGED AT THE MEMBER'S LINE, each member's of the class
+  ([dcl.fct.default]/5, [dcl.init.ref]/5): `S(int &r = 5) {}` and `int f(double &r = gi);` in one class are two errors
+  of clang++, each with its parameter's note, where the first alone was said and its note stood at the class's line
+  (`cpp_default_word/6`, `cpp_default_noted/4`). A class template's instance and a function template's are not judged
+  there but where a call takes the default (the topic Templates). `dfltref1.cpp`, `dfltnest1.cpp`, `dfltcls1.cpp`.
+  (1.6.214)
+- A PART THAT IS A PLAIN STRUCT OR UNION AND THAT NOTHING INITIALIZES IS ASKED FOR ITS DEFAULT CONSTRUCTOR
+  ([class.base.init]/9.3, [class.default.ctor]/2): `struct Zr { int &q; }; struct K { Zr z; K() {} };` is `call to
+  implicitly-deleted default constructor of 'Zr'` with the field's note and the reason's. A plain struct is no class of
+  the registry, and the constructor was built with no word (`cpp_ctor_part_fault/4`'s clause,
+  `cpp_part_default_gone/3`). An array's part is named by the array's type, `'Z[2]'` (`cpp_part_words/3`), and a part
+  that `z()` names has no `default constructed field` note. `partgone1.cpp`, `partgone2.cpp`, and what the rule keeps,
+  `partgone3.cpp`. (1.6.214)
+- AN INHERITED CONSTRUCTOR THAT IS DELETED SAYS WHY ([class.inhctor.init]/1): under `constructor inherited by 'B' from
+  base class 'A' is implicitly deleted` stands the first base or member that it leaves without a value, `because field
+  'c' of const-qualified type 'const int' would not be initialized`, `has no default constructor` or `has a deleted
+  corresponding constructor`, the last with the note of the deleted one (`cpp_inherited_gone_notes/3`,
+  `cpp_inherited_part_why/3`). `inhgone1.cpp`. (1.6.214)
+- A CONSTRUCTOR'S PROLOGUE INITIALIZES, AND ITS BODY WRITES NO CONST MEMBER ([dcl.type.cv]/4, [class.ctor]/5): `struct D
+  : Z { D() : Z{7, 8} {} };` over a const member of the aggregate Z was refused, `cannot assign to non-static data
+  member 'q'`, a valid program, since the prologue's own store stood as the program's assignment; `F() : c(1) { c = 3;
+  }`, `this->c = 4;`, `z.q = 5;` and a destructor's `c = 5;` were built. `cpp_const_assign/2` says nothing while the
+  prologue is walked (`'$cpp_assign_ask'`, the flag of `'$inits'(Pre)`), and it asks a constructor's and a destructor's
+  body by their signature, `fsig(ctor, C, ...)`. `ctorconst1.cpp`, `ctorconst2.cpp`. (1.6.214)
+- A BLOCK'S CLASS STANDS AT ITS OWN LINE IN A NOTE: its key is `W.local_N`, which no declaration of the file spells, so
+  `candidate constructor` and `field 'g'` of a class of a function's block had no line and the note was dropped. The
+  key's class and line are the reader's (`dr_local_class/3`, asked by `dr_class_at/6`, `dr_en_class_line/3` and
+  `dr_en_class_body/3`). `localcls1.cpp`, `localcls2.cpp`. (1.6.214)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -14426,6 +14454,28 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   nothing. The lists' topic `foldempty`. (1.6.214)
 - AN OBJECT GIVEN ANOTHER OF ITS UNNAMED STRUCT DEFINES NO STRUCT (1.6.214; `cpp_unnamed_copied/2`): `auto y = t;` and `for (auto e : tests)` in a body over a file's `static const struct
   { ... } tests[]` were `no viable conversion from 'struct <unnamed>' to 'local_1'`, valid programs refused. The lists' topic `anonauto`. (1.6.214)
+- A DEFAULT ARGUMENT OF AN INSTANCE IS JUDGED WHERE A CALL TAKES IT ([temp.inst]/14, [dcl.fct.default]/5): `template
+  <class T> struct U { int f(T &r = 5) { return r; } };` is right as long as each call gives the argument, and `U<int>
+  u; u.f(i);` was refused at the class. The check of a class's defaults leaves an instance's (`cpp_class_is_inst/1`),
+  and a function template's; the call that fills one asks the reference (`cpp_dflt_inst_refs/4` in
+  `cpp_fill_defaults/3`), with clang++'s note `in instantiation of default function argument expression for 'k<int>'
+  required here` at the call. `dfltinst1.cpp`, `dfltinst2.cpp`. (1.6.214)
+- THE WORD OF A TEMPLATE'S OWN TEXT IS THE DEFINITION'S, said once with no note of an instance ([temp.res.general]/6): a
+  call of a non-const member of an object whose type does not depend, `const S c{1}; return c.f();` in a function
+  template, is judged by clang++ at the definition, and each instance said it again. `cpp_rc_def_mark/3` moves such an
+  error to the definition's (`'$cpp_ndst'`, the statements and member accesses that depend on nothing),
+  `cpp_rc_ndst_local/3` follows the locals whose type or initializer depends -- an `auto`, a typedef, a range's
+  variable, a structured binding --, and `cpp_rc_def_said/2` keeps the driver's instance note from an error that the
+  definition has. `tmplconst1.cpp`, `tmplnull1.cpp` to `tmplnull3.cpp`, `tmpllocal1.cpp`. (1.6.214)
+- A CONSTRUCTOR TEMPLATE'S `explicit(E)` OVER ITS OWN PARAMETERS WAITS FOR THEIR DEDUCTION ([dcl.fct.spec]/3): libc++'s
+  `template <class U = T> explicit(!is_convertible_v<U, T>) optional(U &&)` was asked with U unbound, held to be
+  explicit, and `Opt<long> g(int k) { return k; }` was refused (`cpp_ctor_holding/4`, then `cpp_try_ctor/6`).
+  `tmplctor1.cpp`, `tmplctor3.cpp`. (1.6.214)
+- A DELETED SPECIALIZATION'S NOTE IS ITS CANDIDATE'S WITH THE ARGUMENTS ([dcl.fct.def.delete]/2): `template <> int
+  p<int>(int) = delete;` and `p(1)` have `candidate function [with T = int] has been explicitly deleted` at the
+  specialization's line, with no note of an instance, a member template's and its specialization's too, and a deleted
+  constructor template's `'N<int>' has been explicitly marked deleted here` (`'$cpp_del_spec'`, `cpp_del_mtmpl/8`,
+  `cpp_del_ctmpl/7`, `cpp_del_chosen/5`). `delspecm1.cpp`, `delconv1.cpp`. (1.6.214)
 
 ## Concepts and constraints
 
@@ -16413,6 +16463,29 @@ is in `test/cpp/run/`.
 - A CLASS'S OWN UNARY `&` ([over.unary]/1) is called by `&s`, a member's or a free one's (`cpp_addr_ops/2`, the topic
   of classes: each `&x` that the text writes is marked before the walk, so the addresses that the desugaring takes are
   the objects'); it was the object's address, with no word. Fixtures `addrop1.cpp`, `addrop2.cpp`. (1.6.214)
+- A SCALAR'S VALUE IN BRACES CONVERTS AS THE VALUE DOES ([over.ics.list]/10, [dcl.init.list]/3.9): `h({1})` over `void
+  h(int *)`, `s.m({1})`, `S s({1})` and `h3({}, {"a"})` were built, the value's bits taken for the pointer's; each is
+  refused in clang++'s words of the value (`cpp_braced_scalar_arg/3`, `cpp_braced_scalar_words/3`, asked by
+  `cpp_list_misfit/4`, `cpp_args_no_clash/2`, `cpp_arg_misfit_word/3` and the candidates' notes, `cpp_cand_arg/6`). A
+  member's note `passing argument to parameter 'p' here` stands twice, as clang++ has it of a value in braces, a static
+  member's by its qualified name too, and a list for a class's parameter that no constructor takes has it once
+  (`cpp_ambig_param/5`). Empty braces of a class that they do not make have the candidate's `cannot convert initializer
+  list argument to 'R'`. `brscalar1.cpp`, `brscalar3.cpp` to `brscalar5.cpp`, and what the rule keeps, `brscalar2.cpp`.
+  (1.6.214)
+- A CONVERSION THAT CHOOSES A DELETED CONSTRUCTOR IS THE CONSTRUCTOR'S FAULT, not a missing conversion
+  ([over.best.ics]/4, [dcl.fct.def.delete]/2): over `struct N { N(double) = delete; N(int, int); };` the argument
+  `f(1.5)`, `N y = 1.5;`, a return, an aggregate's item and a constructor's argument are `conversion function from
+  'double' to 'N' invokes a deleted function` (`cpp_del_conv/4`, `cpp_refuse_del_conv/2`, `cpp_refuse_ctor_del_conv/2`),
+  a reference's `attempt to use a deleted function`, and a cast `functional-style cast from 'double' to 'N' uses deleted
+  function` with the constructor's candidate and the class's copy and move (`cpp_del_cast_word/4`), a thrown object's
+  and a member's `n(N(1.5))` too, which are made in their place (`cpp_functional_del_check/2`). In braces, `N{1.5}`, the
+  words are a declaration's, `call to deleted constructor of 'N'`. An explicit constructor converts nothing and is not
+  asked. `delconv1.cpp` to `delconv8.cpp`. (1.6.214)
+- A SET OF FUNCTIONS NAMED BY ITS NAMESPACE'S PATH IS THE NAMESPACE'S WHERE A MEMBER OF THE CLASS HAS THE NAME
+  ([basic.lookup.qual]/1): `M(int) : k(n::k) {}` and `k = ::k;` in a member function of a class whose member is `k`
+  named the member (`cpp_expr/3`'s clause of `scoped(P, N)`, `cpp_fn_valset/1`). A function with an ellipsis is a
+  candidate of its own beside the one with the same parameters and none (`cpp_fn_cand/4`), where one of the two had no
+  note. `setdecl1.cpp`, `setpath1.cpp`, `varcand1.cpp`. (1.6.214)
 
 ## Lambdas
 
@@ -17902,6 +17975,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   walk declared declared again by a second, in 1.6.212 too. Fixtures `globtemp1.cpp`, `globtemp2.cpp`. (1.6.214)
 - GNU'S CASE RANGE IN A CONSTANT EVALUATION (`cpp_eval_case/3`): `case 3 ... 5:` was never the value's label, and
   `sw(4)` went to the default, with no word. Fixture `caserange1.cpp`. (1.6.214)
+- A GLOBAL WHOSE CONSTANT INITIALIZATION IS REFUSED LEAVES NO WORD OF THE SAFE PART: `constexpr S s1(0);` whose
+  constructor divides by its argument has clang++'s error, and `$cpp_ginit`, which would have made it, said `plain
+  pointer not consumed: '$at_1'` of the address of an object that is gone. The check asks nothing of that function in a
+  unit that the desugaring refused (`ck_fn_checked/5`). `cxfault20.cpp`, `cxrest1.cpp`. (1.6.214)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,

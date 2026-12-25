@@ -5052,7 +5052,7 @@ ir_expr_i1(bin(Op, A, B), C) :-
 %% `ordered comparison between pointer and integer (...)', which no group names; a character constant zero is `comparing a pointer
 %% to a null character constant; did you mean to compare to (void *)0? [-Wpointer-compare]'. Each was compared with no word
 %% TWO ARRAYS COMPARED AT C++26 ARE AN ERROR (P2865; 1.6.214)
-ir_cmp_warn(Op, A, _, B, _) :- ccl_lang(cpp), ccl_std_at_least(26), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ir_array_operand(A), ir_array_operand(B),
+ir_cmp_warn(Op, A, _, B, _) :- ccl_lang(cpp), ccl_std_at_least(26), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ir_array_compared(A), ir_array_compared(B),
     ir_fail(fault(['comparison between two arrays is ill-formed in C++26; to compare array addresses, use unary ''+'' to decay operands to pointers [-Warray-compare-cxx26]'])).
 ir_cmp_warn(_, A, TA, B, TB) :- ir_null_compare(A, TA, B, TB), fail.
 ir_cmp_warn(Op, A, _, B, _) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ir_lnot_warn(Op, A, B), ir_array_cmp_warn(A, B), fail.   % a logical not on its left (1.6.123), said first, as clang's CheckCompareOperands says it
@@ -5146,10 +5146,10 @@ ir_uchar_unit(char16_t, V) :- V >= 0, V < 65536.
 ir_uchar_unit(char32_t, V) :- V >= 0, V =< 1114111, \+ ( V >= 55296, V =< 57343 ).
 %% TWO ARRAYS COMPARED (1.6.214; clang's diagnoseTautologicalComparison), `if (a == b)' over two arrays, which are their addresses: in C++ the word of the form, deprecated from
 %% C++20; and in C too, where each is an object's name -- in C++ a member of `this' as well --, no weak one, `array comparison always evaluates to false', `!=' true and an order a constant
-ir_array_cmp_warn(A, B) :- ( ccl_lang(cpp), ir_array_operand(A), ir_array_operand(B) -> ( ccl_std_at_least(20) -> W = 'comparison between two arrays is deprecated; to compare array addresses, use unary ''+'' to decay operands to pointers', Fl = ' [-Wdeprecated-array-compare]'
+ir_array_cmp_warn(A, B) :- ( ccl_lang(cpp), ir_array_compared(A), ir_array_compared(B) -> ( ccl_std_at_least(20) -> W = 'comparison between two arrays is deprecated; to compare array addresses, use unary ''+'' to decay operands to pointers', Fl = ' [-Wdeprecated-array-compare]'
     ; W = 'comparison between two arrays compare their addresses and will be deprecated in c++20; to compare array addresses, use unary ''+'' to decay operands to pointers', Fl = ' [-Warray-compare]' ), ir_warn(array_cmp(W, Fl)) ; true ).
-ir_array_operand(str(_)) :- !.
-ir_array_operand(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_unref(T, T1), ccl_resolve_type(T1, arr(_, _)).
+ir_array_compared(str(_)) :- !.
+ir_array_compared(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_unref(T, T1), ccl_resolve_type(T1, arr(_, _)).
 ir_array_cmp_always(Op, A, B) :- ir_array_object(A), ir_array_object(B), memberchk(Op-R, ['=='-false, '!='-true, '<'-'a constant', '>'-'a constant', '<='-'a constant', '>='-'a constant']), ir_warn(array_always(R)).
 ir_array_object(E) :- ( E = id(N), atom(N) -> \+ ( ccl_declared(N, D), nonvar(D), ( D = ref(_, _) ; D = rref(_, _) ) ) ; ccl_lang(cpp), ( E = arrow(this, _) ; E = arrow(id(this), _) ) ), catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_resolve_type(T, arr(_, _)), \+ ccl_gattr_of(T, weak).
 ir_self_cmp_warn(Op, A, TA, B) :- memberchk(Op-R, ['=='-true, '<='-true, '>='-true, '!='-false, '<'-false, '>'-false]), ir_same_operand(A, B),
