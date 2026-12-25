@@ -2546,8 +2546,8 @@ dr_syn_enum_zero(F) :- ( nb_current('$dr_enum_zv', V-So), is_list(V) -> dr_syn_d
 dr_syn_div_note(F, V, So) :- append(_, [tok(p, Op, L), Nx|R], V), memberchk(Op, ['/', '%']), dr_syn_zero_operand(Nx, R, So), !, dr_note_line(F, L, ['division by zero']).
 dr_syn_div_note(_, _, _).
 %% ... AND THE COMMA OF A VALUE THAT DOES NOT FOLD (1.6.188): `A = (1, 2) + f()' says `left operand of comma operator has no effect'
-%% before its error, as clang's -- the read notes a comma where it folds the value alone (ccl_comma_walk/2 over the value's tokens)
-dr_syn_value_comma(F, V) :- memberchk(tok(p, ',', LC), V), \+ ( nb_current('$dr_commas_said', Said), is_list(Said), memberchk(LC, Said) ), catch(phrase(ccl_cond_expr(X), V), _, fail), catch(ccl_comma_walk(X, pure), _, fail), !,
+%% before its error, as clang's -- the read notes a comma where it folds the value alone (ccl_comma_walk/3 over the value's tokens)
+dr_syn_value_comma(F, V) :- memberchk(tok(p, ',', LC), V), \+ ( nb_current('$dr_commas_said', Said), is_list(Said), memberchk(LC, Said) ), catch(phrase(ccl_cond_expr(X), V), _, fail), catch(once(ccl_comma_walk(X, live, pure)), _, fail), !,
     dr_say_folds(F, [c(F, LC, none, file)]).   % ... once: a line whose comma the read's notes said says none again ('$dr_commas_said', dr_syn_folds_before/2)
 dr_syn_value_comma(_, _).
 dr_syn_zero_operand(tok(int, Z, _), _, _) :- Z == 0, !.

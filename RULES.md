@@ -477,6 +477,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   each kind on purpose gives the findings that `flow_findings/2` gives. The walk is asked once (1.6.210): the chart of
   `test/flow.pl` loads the gate's copy of that file beside the file, each clause stands twice there, and the walk's recursion
   answered twice a panel, 2^n answers. (1.6.208, 1.6.210)
+- THE REST OF THE COMPILER STANDS SHORT IN A CHART (1.6.218; `fg_heads/3` and `fg_declared_main/2` in `test/flow.pl`): a chart
+  analyses every predicate that is loaded, through its clauses, so each of the 60 charts read the whole compiler again, and at
+  1.6.217 five of them passed the stack limit of 2 GB. For each library file `src/heads` holds a file that declares its predicates
+  dynamic, a line each, first on the library path; a chart then takes a call into another file as a call that is answered, whose
+  arguments may be anything after it. The tables that the library declares as it runs are found once, `src/declared.pl`, by
+  cocolog's own helpers (`flow_goal_declares/2`), and a generated table stands with the first three clauses of each name.
+  What is lost: a wrong use of a result that another file binds; an unknown procedure, a second definition, a dead clause, a split
+  predicate and a left recursion are found as before. (1.6.218)
+- `FLOW_ONLY='ccl_ir|vector' sh test/flow.sh` charts the named files alone and prints their findings, with no verdict of the gate:
+  what an edit of one file asks. A file that was not charted shows the first lines of its log that name an error. (1.6.218)
+- A CONTAINER'S CHART LOADS `library/ccllib/reverse_iterator.pl` (1.6.218; `cloads`): its rbegin asks `ccllib_reverse_fn/5`, which a
+  program gets by the module's C header, `#include <reverse_iterator.pl>`, and by no directive. That file is charted too.
+  (1.6.218)
 
 ### cocolint: the dialect linter, in the flow gate
 
@@ -7878,6 +7891,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ck_flag_drop/2`). A struct's drop is made before the next function's body, whether the read asks for it or not (`ccl_drops_due/0`), since the
   desugaring makes no function. The items of a list for a reference to such a struct are made by the members' types, as a value's are: `f({row(1,
   2), "text"})` was `a borrow stored where it cannot be followed`, and so was `nest{mk(5), "text"}` (`ccl_braced_temp/4`). `reftemps.cpp`. (1.6.214)
+- **THE FLAGGED DROP'S OWN RULE STANDS BEFORE THE WALK OF A TEMPORARY'S DESTRUCTION** (1.6.218; `ck_stmt/3`): the second, for a class that holds an
+  instance's object, took the first's statements too, and a drop after the list moved the object in was `use after move of 'a temporary''.
+  `braceitems.cpp`, `refcalls.cpp`. (1.6.218)
 - **A REFERENCE'S INITIALIZER THAT IS A VALUE WITH A DROP LIVES AS LONG AS THE REFERENCE** (1.6.214; [class.temporary]/6; `ccl_autodrop_decl/2`,
   `ccl_drop_value/2`): `const two &r = mk(2);`, `vector<int> &&q = row(1, 5);` and `const two &e = two{5, row(6, 7)};` leaked the object with no word; it is an object of
   its own now, dropped where the reference's scope ends. A value that is made an instance of the reference's type is one
@@ -8037,7 +8053,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - **A MEMBER FUNCTION OF SUCH A CLASS THAT NOTHING USES IS NOT MADE** ([temp.inst]/11; 1.6.214): `T last() const { return v[len(v) -
   1]; }` of a `box<string>` that no code calls refused the program by the rule of an element that owns. After the desugaring, a
   member function that no kept item names is taken out (`cpp_tc_used/2`, `cpp_tc_mark/2`); an explicit instantiation keeps each.
-  `nstmpl.cpp`, `explno.cpp`. (1.6.214)
+  The declaration in the class of a member that is defined out of it is no use (1.6.218, `cpp_tc_names/2`). `nstmpl.cpp`, `explno.cpp`. (1.6.214, 1.6.218)
+- **WHAT A CONST REFERENCE NAMES IS PUSHED BY ITS COPY** (1.6.218): `void put(const T &x) { push(v, x); }` over an element that owns is
+  refused, `a value that owns what it points to, copied out of a place that a borrow reaches`; it was built until 1.6.217 and freed the
+  memory twice. `push(v, clone(x))` is the right form. `pushref_bad.cpp`, `pushref.cpp`. (1.6.218)
 - A TYPEDEF'S STRUCT WHOSE MEMBER'S TYPE A NAMESPACE HAS (1.6.214; [basic.lookup.qual]; `cpp_td_members/2`): `typedef struct nd { int k; n::P val; } nd;`
   kept `n::P` as it was written, and each use of the member was `no member named 'val' in 'nd'`, in every version; a type macro's
   instance over a namespace's type is such a struct. `tdscoped.cpp`. (1.6.214)
@@ -16494,6 +16513,9 @@ is in `test/cpp/run/`.
   A CLASS WHOSE CONSTRUCTOR TEMPLATES ARE ALL EXPLICIT IS ASKED BY ITS PLAIN CONSTRUCTORS (1.6.218; `cpp_ctor_none/3`), and a string of a wide
   character takes no `char` text (`cpp_uc_text/2`): `std::stoi("1")` was `ambiguous`, a valid call, and `st(L"1")` took the `char` class with no
   word. `test/c/group207/R/explicittmpl.cpp`, `test/c/group196/C/libnd4.cpp`.
+- A STRING OF THE LIBRARY, OR A VIEW OF ONE, CONVERTS FROM NO TEXT OF OTHER CHARACTERS (1.6.218; [over.best.ics]; `cpp_text_apart/2`):
+  `k(L"a")` over `const std::string &` beside `const std::wstring &` took the first declared with no word, in 1.6.195 too, and
+  `std::stoi(L"1234")` was 1, the first byte of the wide text. `stoitext.cpp`, `stroverloads.cpp`. (1.6.218)
 - ... AND AN `auto` NAME WHOSE INITIALIZER IS AN OPERATOR OR AN OVERLOADED NAME'S CALL (1.6.196; `ccl_auto_sure/1`,
   `ccl_auto_sure_parts/2`, `cpp_auto_unsure/1`): `auto r = q + 1;`, `&l[1]`, `*&l`, a conditional, a comma and a step
   over operands whose types the program wrote, and `auto r = g(1);` of an overloaded g, a member, a member template
@@ -16847,6 +16869,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   by its value, a static's, a block's extern's, a function's, and a reference's to static storage. The build goes on
   with the local captured by reference, so that its uses say no more; a use met in two walks of one body is said once
   (`ir_rc_once/2`). In a template it is said at the instance alone. Fixture `lamcap1.cpp`. (1.6.214)
+- ... A NAME THAT THE LAMBDA'S BODY DECLARES HIDES THE OUTER LOCAL, AN ENUMERATOR'S TOO (1.6.218; [basic.scope.block]/1; `cpp_fv_enumerators/2`,
+  `cpp_uncap_block/5`): `double R = 0.5; auto l = [] { enum M : short { R = 3 }; M r = R; ... };` was `variable 'R' cannot be implicitly
+  captured`, and under `[=]` the outer R was a member of the closure. An enclosing enumerator is told by its own type, since the table of the
+  enumerators has other functions' too. `lambdaenum1.cpp`, `lambdaenum2.cpp`. (1.6.218)
 - A BLOCK'S DECLARATION OF A FUNCTION OR OF AN EXTERN OBJECT, AND A REFERENCE THAT IT BINDS TO STATIC STORAGE, are
   reached by a lambda and by a local class with no capture ([expr.prim.lambda.capture]/7, [basic.def.odr]/5,
   [class.local]/1; `cpp_note_block_decls/4`, `cpp_block_decl/2`): `int h(int); auto b = [] { return h(2); };` of a
@@ -24894,7 +24920,7 @@ in the first topic (The ccllib gate).
   that lends its tail padding is copied by its data size. The padding's bytes may be others than before. Source and
   destination are one object or none of each other's bytes, which C 6.5.16.1/3 demands and `llvm.memcpy` takes.
   `test/c/group196/P/moves1.c`, `moves2.cpp`, `moves3.c`, `moves5.c`, `moves6.c`; `moves4.c`, whose every copy and fill -- alignments,
-  size, volatile -- is clang's on three targets (the driver gate, `moves_said`). (1.6.196)
+  size, volatile -- is clang's on three targets (`test/moves.sh`, a gate of its own since 1.6.218). (1.6.196)
 - A VOLATILE OBJECT IS READ AND WRITTEN AS THE ABSTRACT MACHINE DOES (C 6.7.3/7, [dcl.type.cv]/5; 0.201;
   `ir_volatile_q/1`, `ir_load_op/2` in `ir_load_or_decay/4` and the load of a name, `ir_put/4` for a store): each
   load and each store through a slot of a volatile-qualified type -- a scalar, a pointer's own `volatile`, a struct
@@ -25993,9 +26019,14 @@ in the first topic (The ccllib gate).
   `p->m[1] + 1` and `c ? p->a : 0` over a `const struct L *p`, and the same of a const object, a const typedef's and a static table's, are `initializing 'int *' with an expression of type 'const int *' discards qualifiers
   [-Wincompatible-pointer-types-discards-qualifiers]` at each site: the type of such a place has the qualifiers only as its member declares them, and each was built with no word. An array's qualifiers are its element's
   (`ir_elem_quals/2`), and a place read at a site is named by its own, `from 'char *const'`, `incompatible type 'const struct U'` (`ir_site_aka/3`), where an operand's word leaves them out. `partquals1.c` to `partquals4.c`.
+- ... TWO POINTERS' DIFFERENCE IS NO PART (1.6.218; `ir_part_type/2`): `return b->at - a->at;` over two `const struct s *` was refused,
+  `incompatible pointer to integer conversion`, a valid program. `ptrdiffconst.c`. (1.6.218)
 - WHAT A DECLARATION THAT WAS REFUSED LEAVES (1.6.214): a function whose result is of an incomplete type has its body read, each returned value asked against it, `returning 'int' from a function with incompatible result
   type 'struct inc'`, its end and its later calls silent (`ir_function/7`, `'$ir_ret_inc'`); an array of an incomplete element, in a file, a block or a record, says nothing where it is used (the element's mark
   `'$rc_bad'`, `ir_rc_poisoned/1`); an incomplete record's name keeps its qualifiers, `incomplete definition of type 'const struct inc'`. `increturn1.c`, `increfused1.c`.
+- AFTER AN ERROR A NAME THAT ONLY AN INSTANCE'S TEXT HAS SAYS NOTHING (1.6.218; `ir_rc_inst_lost/1`): an item that is refused leaves out the instance or
+  the function of it that the item would make, `basic_string_char_of_ptr_const_char`, `vector_int`, names that the program did not write.
+  A function that the type macro has not is the program's fault and is said. `dangling.c`, `unknowncall.cpp`; `test/c/lazy_nofn.c`. (1.6.218)
 - THE WORDS OF AN OPERAND THAT IS WHOLE, AFTER ONE THAT IS REFUSED (1.6.214; C's; `whole/1` of `ir_rc_say/2`): `nope + (p > 1)`, `ex(nope, p = c)` and `nope + (a & 1 == 2)` said the later operand's words nothing, since the
   lowering ends at the first error; the greatest whole operands after it are walked once more for the words that a parse says. A FULL EXPRESSION'S WORDS ARE NONE OF A REFUSED ONE (`ir_ca_refused/2`): a constant's
   conversion, an array's bound and an address as a truth value before the error, `(c = 300) + nope`, had a word that clang has not. A call of an undeclared function after the error is noted too, and such a call is an int's
@@ -27320,6 +27351,9 @@ in the first topic (The ccllib gate).
   [-Wdeprecated-array-compare]`, a string literal and a reference to an array among them; and in C too, where each side is an array object's name -- in C++ a
   member of `this` as well, a reference none --, `array comparison always evaluates to false [-Wtautological-compare]`, `!=` true, an order `to a constant`. A
   template's instance says neither. `arrcmp1.c`, `arrcmp2.cpp`.
+- ... AN OPERAND IS AN ARRAY BY ITS TYPE (1.6.218; `ir_array_compared/1`): a conditional of two arrays of one type is one, and of two types it
+  is a pointer, of which clang++ says nothing. The rule shared the name `ir_array_operand/1` with a reference's binding, each with the
+  other's clauses. `arrcompare1.cpp`. (1.6.218)
 - ... A COMPARED VALUE'S TYPE HAS NO QUALIFIER OF ITS OBJECT'S (1.6.214; C17 6.3.2.1/2; `ir_cmp_text/3`, `cpp_cmp_unqual/3`): `*s == "a"` over a `const char *s` is a comparison of `'char'` and a pointer, where the words
   had `'const char'`. `cmpqual1.c`, `cmpqual2.cpp`. AND `->` OVER A RECORD whose member is not there says both of clang's words, `member reference type 'struct point' is not a pointer; did you mean to use '.'?`
   and `no member named 'z' in 'struct point'` (`ir_arrow_operand/3`). `arrowrec1.c`.
@@ -30822,7 +30856,13 @@ in the first topic (The ccllib gate).
   `unsigned`, `long`, `unsigned long`, `double` -- give that type before the other roads are tried, and a logical
   operator's type is asked of no operand: 150 conditionals took 17 million steps and take 1.8. The square is there still
   (Not done). `test/c/group196/P/logic2.cpp`; the growth check's `tern`. (1.6.196)
-- THE GROWTH CHECK (1.6.196; the driver gate, `grow_said`): 23 forms, each a file that awk writes at N and at 4N lines or
+- A COLD READ OF THE LIBRARY'S HEADERS IS MEASURED TOO (1.6.218): a rule of 1.6.214 looked for the word `target` in all the rest of the
+  tokens at each `__always_inline__`, 112 million steps of the 231 million of a cold `<vector>`; the cold build took 24 s of processor
+  time where 1.6.195 took 9, and one over `<iostream>` 81 s for 21. The growth check had no such form, and every net ran over a warm
+  store. A word beside an attribute is looked for in the attribute's list (`ccl_layout_beside/3`), an attribute's arguments are taken in
+  one walk (`ccl_attr_pre/4`), and the place after a comparison is measured in the program's text alone (`ccl_chained_next/3`): 74.6
+  million steps at 1.6.195, 88 now. The growth check's `attrs` and `xattrs`. (1.6.218)
+- THE GROWTH CHECK (1.6.196; `test/grow.sh`, a gate of its own since 1.6.218, `sh test/grow.sh` in the chain): 25 forms, each a file that awk writes at N and at 4N lines or
   names, built both, the processor time of the builds compared with the start-up taken off -- the children's by the
   shell's `times`, never the wall clock --, the ratio held to 6.5, where a linear form has 4 and a quadratic one 16. A
   mend of a cost that its form does not show is no rule of this check, and `HISTORY.md` names those. A NEW TABLE IS ASKED
