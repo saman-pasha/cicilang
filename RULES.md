@@ -30952,7 +30952,12 @@ in the first topic (The ccllib gate).
   (`ccl_sto_left/4`, `ccl_comma_at/4`), and what the attributes' walk tells of each declaration is a named table's entry and a log's
   (`ccl_nm_put/3`, `ccl_log_add/2`), no list in a global that is copied whole at each declaration. The growth check's `attrs`;
   `test/c/group207/R/regparam2.c`, a `register` of a later declaration that is not the earlier definition's. (1.6.218)
-- THE GROWTH CHECK (1.6.196; `test/grow.sh`, a gate of its own since 1.6.218, `sh test/grow.sh` in the chain): 28 forms, each a file that awk writes at N and at 4N lines or
+- A WALK OF AN OPERAND THAT IS NOT EVALUATED TAKES NO GLOBAL AWAY BEFORE THE LOWERING (1.6.218; `ir_dry/3`, `ir_dry_open/0`): the words of a
+  `sizeof`'s operand are asked by a lowering that leaves no text, and each of the 90 globals that the lowering's reset had made
+  for it was deleted after it. cocolog's `nb_delete/1` puts the hash of every global back, so one deletion costs the count of the
+  globals: SWI-Prolog's `pl-thread.c` had 91,418 of them, 4 ms each, 43 % of its time. The globals stay as the reset makes them;
+  `'$ir_fn'`, by which a clause knows that a function is lowered, is taken away alone. The growth check's `sizeofs`. (1.6.218)
+- THE GROWTH CHECK (1.6.196; `test/grow.sh`, a gate of its own since 1.6.218, `sh test/grow.sh` in the chain): 29 forms, each a file that awk writes at N and at 4N lines or
   names, built both, the processor time of the builds compared with the start-up taken off -- the children's by the
   shell's `times`, never the wall clock --, the ratio held to 6.5, where a linear form has 4 and a quadratic one 16. A
   mend of a cost that its form does not show is no rule of this check, and `HISTORY.md` names those. A NEW TABLE IS ASKED

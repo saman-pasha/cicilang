@@ -2573,11 +2573,6 @@ dr_syn_nonconst_line([tok(_, _, L)|_], _, L).
 dr_syn_enum_zero(F) :- ( nb_current('$dr_enum_zv', V-So), is_list(V) -> dr_syn_div_note(F, V, So) ; true ), nb_setval('$dr_enum_zv', none).
 dr_syn_div_note(F, V, So) :- append(_, [tok(p, Op, L), Nx|R], V), memberchk(Op, ['/', '%']), dr_syn_zero_operand(Nx, R, So), !, dr_note_line(F, L, ['division by zero']).
 dr_syn_div_note(_, _, _).
-%% ... AND THE COMMA OF A VALUE THAT DOES NOT FOLD (1.6.188): `A = (1, 2) + f()' says `left operand of comma operator has no effect'
-%% before its error, as clang's -- the read notes a comma where it folds the value alone (ccl_comma_walk/3 over the value's tokens)
-dr_syn_value_comma(F, V) :- memberchk(tok(p, ',', LC), V), \+ ( nb_current('$dr_commas_said', Said), is_list(Said), memberchk(LC, Said) ), catch(phrase(ccl_cond_expr(X), V), _, fail), catch(once(ccl_comma_walk(X, live, pure)), _, fail), !,
-    dr_say_folds(F, [c(F, LC, none, file)]).   % ... once: a line whose comma the read's notes said says none again ('$dr_commas_said', dr_syn_folds_before/2)
-dr_syn_value_comma(_, _).
 dr_syn_zero_operand(tok(int, Z, _), _, _) :- Z == 0, !.
 dr_syn_zero_operand(tok(p, '(', _), R, So) :- dr_syn_enum_group(R, 1, [], G), G \== [], catch(phrase(ccl_cond_expr(X), G), _, fail), catch(once(ccl_const_eval_in(X, So, 0)), _, fail).
 dr_syn_enum_group([tok(p, ')', _)|_], 1, Cur, G) :- !, reverse(Cur, G).
@@ -2593,7 +2588,7 @@ dr_syn_enum_next([tok(id, E, _), tok(p, '=', _)|R], Nx0, So, F) :- !, dr_syn_enu
     (   V \== [], catch(phrase(ccl_cond_expr(X), V), _, fail), catch(once(ccl_const_eval_in(X, So, Val0)), _, fail) -> Val = Val0
     ;   V \== [], catch(phrase(ccl_cond_expr(X1), V), _, fail), dr_syn_value_undeclared(X1, So) -> Val = Nx0
     ;   dr_syn_layout_only(V, So) -> Val = 0
-    ;   V \== [], dr_syn_nonconst_line(V, So, L) -> dr_syn_folds_before(F, L), dr_syn_value_comma(F, V), dr_syn_enum_words(V, Ws), dr_error(F, L, Ws), dr_syn_div_note(F, V, So), Val = 0
+    ;   V \== [], dr_syn_nonconst_line(V, So, L) -> dr_syn_folds_before(F, L), dr_syn_enum_words(V, Ws), dr_error(F, L, Ws), dr_syn_div_note(F, V, So), Val = 0
     ;   Val = 0 ),
     ccl_w_add(Val, 1, Nx), dr_syn_enum_more(Rest, Nx, [E-Val|So], F).
 dr_syn_enum_next([tok(id, E, _)|R], Nx0, So, F) :- !, ccl_w_add(Nx0, 1, Nx), dr_syn_enum_more(R, Nx, [E-Nx0|So], F).
@@ -2980,7 +2975,7 @@ dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(_))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_fn_body(File, Ts, L), _, fail), !, dr_error(File, L, ['expected function body after function declarator']).   % A FUNCTION'S DECLARATOR BEFORE A VALUE (1.6.92, dr_syn_fn_body/3)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), catch(dr_syn_decl_fault(File, Ts, N, L, Ps), _, fail), !, dr_error(File, L, Ps).   % A DECLARATOR BEFORE A VALUE AT FILE SCOPE (1.6.93, dr_syn_decl_fault/5)
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- \+ ccl_lang(cpp), nb_current('$ccl_stuck', Ts), is_list(Ts), dr_enum_names_note(File), nb_setval('$dr_enum_fault', none), nb_setval('$dr_enum_more', none), nb_setval('$dr_syn_fault_file', File), catch(dr_syn_enum_fault(Ts, N, L), _, fail), !,   % A C ENUMERATOR THAT IS NO CONSTANT (1.6.94, dr_syn_enum_fault/3)
-    ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_syn_folds_before(File, L), ( nb_current('$dr_enum_zv', V0-_), is_list(V0) -> dr_syn_value_comma(File, V0), dr_syn_enum_words(V0, Ws) ; Ws = ['expression is not an integer constant expression'] ), dr_error(File, L, Ws), dr_syn_enum_zero(File) ),   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
+    ( nb_current('$dr_enum_fault', W), W \== none -> dr_diag(File, not_lowered(W), where(none, line(L))) ; dr_syn_folds_before(File, L), ( nb_current('$dr_enum_zv', V0-_), is_list(V0) -> dr_syn_enum_words(V0, Ws) ; Ws = ['expression is not an integer constant expression'] ), dr_error(File, L, Ws), dr_syn_enum_zero(File) ),   % ... a bit builtin's operand in its words (1.6.103, dr_syn_bit_fault/2)
     ( nb_current('$dr_enum_more', more(R1, So1)) -> nb_setval('$dr_enum_more', none), catch(dr_syn_enum_more(R1, 1, So1, File), _, true) ; true ).
 dr_diag(_, syntax_error(cicilang_ast(File, line(_), near(N))), _) :- nb_current('$ccl_stuck', Ts), is_list(Ts), dr_syn_types_note(File), nb_setval('$dr_syn_more', []), dr_syn_stop(Ts, N, L0, Ps), !, dr_syn_eof_line(File, L0, L), dr_error(File, L, Ps), ignore(dr_match_note(File, Ts, L, Ps)), nb_getval('$dr_syn_more', Ms), forall(member(L1-P1, Ms), dr_error(File, L1, P1)).   % AN EXPRESSION MISSING, A PARENTHESIS UNBALANCED, TWO VALUES AFTER return (1.6.86, dr_syn_stop/4)
 dr_diag(_, syntax_error(cicilang_ast(File, _, near(N))), _) :- dr_later_missing(File, N, LI, Spec), dr_no_tokens_between(File, N, LI), !, nb_setval('$dr_later_said', yes), dr_missing_include(File, unit([include(LI, Spec, missing)])).   % the stop that asks for the token after a missing #include: clang's fatal error alone (1.6.188, dr_stop_then_missing/1)

@@ -9774,9 +9774,9 @@ ir_dry_words(_, []).
 ir_dry_asked(E) :- compound(E), \+ \+ ( ck_sub_term(X, E), compound(X), functor(X, K, _), memberchk(K, [bin, cast, cond, call, float, ldbl, not, neg, bitnot, assign, comma, preinc, predec, postinc, postdec, addr, deref, index, member, arrow, stmt_expr]) ).
 ir_dry(E, Ws, R) :-
     ir_dry_names(Ns), findall(K1, ( member(K1, Ns), nb_current(K1, _) ), Ks0), ( nb_current('$ccl_scope', _) -> Ks = ['$ccl_scope'|Ks0] ; Ks = Ks0 ), ir_dry_values(Ks, Vs), ir_dry_undo(U),
-    ( nb_current('$ir_fn', _) -> true ; ir_reset, forall(( ir_dry_first(K0, V0), \+ nb_current(K0, _) ), nb_setval(K0, V0)), ( nb_current('$ccl_ovl', Os), Os = [_|_], nb_current('$ccl_scope', _) -> ccl_scope_push, forall(member(o(_, ON, OT), Os), ccl_declare(ON, OT)) ; true ), ( nb_current('$ccl_dry_line', DL) -> nb_setval('$ir_line', DL) ; true ) ), nb_setval('$ir_warnings', []), nb_setval('$ir_dead', no), nb_setval('$ir_unreached', no),
+    ( nb_current('$ir_fn', _) -> Made = [] ; ir_dry_open, findall(K3, ( member(K3, Ns), nb_current(K3, _), \+ memberchk(K3, Ks) ), Made), ( nb_current('$ccl_ovl', Os), Os = [_|_], nb_current('$ccl_scope', _) -> ccl_scope_push, forall(member(o(_, ON, OT), Os), ccl_declare(ON, OT)) ; true ), ( nb_current('$ccl_dry_line', DL) -> nb_setval('$ir_line', DL) ; true ) ), nb_setval('$ir_warnings', []), nb_setval('$ir_dead', no), nb_setval('$ir_unreached', no),
     catch(( ir_expr(E, _, T, _) -> R = type(T) ; R = none ), Er, R = error(Er)), nb_getval('$ir_warnings', Ws0),
-    ir_dry_undone(U), forall(( member(K2, Ns), nb_current(K2, _), \+ memberchk(K2, Ks) ), nb_delete(K2)), ir_dry_restore(Ks, Vs),
+    ir_dry_undone(U), forall(( member(K2, Ns), nb_current(K2, _), \+ memberchk(K2, Ks), \+ memberchk(K2, Made) ), nb_delete(K2)), ( Made == [] -> true ; ir_dry_open, nb_delete('$ir_fn') ), ir_dry_restore(Ks, Vs),
     findall(W, member(w(W, _, _), Ws0), Ws1), reverse(Ws1, Ws).
 %% ... an address as a truth value is said of a conditional's condition alone where nothing is evaluated (1.6.214): `sizeof(!s)', `_Generic(!s, ...)' and `sizeof(s && 1)' over an
 %% array had a word that clang has not
@@ -9785,6 +9785,10 @@ ir_uneval_truth(E, W0) :- ir_word_core(W0, ptr_bool(K, N)), \+ ( ck_sub_term(X, 
 ir_dry_undo(u(Ps, N)) :- ( nb_current('$ccl_undo', Ps) -> true ; Ps = [] ), ( Ps == [] -> ccl_log_open('$ccl_undos') ; true ), nb_getval('$ccl_undos', N), ir_dry_tables(Ts), append(Ts, Ps, Ps1), nb_setval('$ccl_undo', Ps1).
 ir_dry_undone(u(Ps, N)) :- nb_setval('$ccl_undo', []), nb_getval('$ccl_undos', M), ir_dry_undone_(M, N), nb_setval('$ccl_undos', N), nb_setval('$ccl_undo', Ps).
 ir_dry_undone_(M, N) :- ( M =< N -> true ; ccl_log_item('$ccl_undos', M, K-V), nb_setval(K, V), M1 is M - 1, ir_dry_undone_(M1, N) ).
+%% ... A WALK BEFORE THE LOWERING LEAVES THE GLOBALS THAT IT MADE AS THE RESET MAKES THEM (1.6.218), `$ir_fn', by which a clause knows that a function is lowered, taken away:
+%% cocolog's nb_delete/1 puts the hash of every global back, 4 ms over SWI-Prolog's pl-thread.c, and 90 were taken away at each `sizeof' and each `_Generic' of
+%% the program, 393 s of the 900 that the file took
+ir_dry_open :- ir_reset, forall(( ir_dry_first(K, V), \+ nb_current(K, _) ), nb_setval(K, V)), nb_setval('$ir_warnings', []), nb_setval('$ir_unreached', no).
 %% ... what the units' lowering sets before its first item, which the read has not (ccl_ir_units/2)
 ir_dry_first('$ir_musttail', no).
 ir_dry_first('$ir_musttails', []).
