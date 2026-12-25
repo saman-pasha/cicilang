@@ -1720,12 +1720,18 @@ cpp_nx_throwing(Ctx, call(id(F), As)) :- As \== [], atom(F), \+ cpp_local(F), \+
     findall(K, ( '$cpp_fn'(F, K, Ps, _, _), length(Ps, N) ), Ks), sort(Ks, [_, _|_]),
     cpp_nx_instance_params(Ctx, call(id(F), As), Ps0), cpp_nx_args_init_throw(Ps0, As), !.
 cpp_nx_throwing(_, call(id(C), As)) :- cpp_nx_class_named(C, T), cpp_nx_arg_values(As, ATs), \+ cpp_nothrow_q(cpp_nothrow_ctor(T, ATs)), !.
+cpp_nx_throwing(_, call(id(C), [])) :- atom(C), nb_getval('$cpp_in_lib', no), \+ cpp_local(C), catch('$cpp_clsl'(C, _), _, fail), \+ '$cpp_fn'(C, _, _, _, _), cpp_aggregate_class(C), \+ cpp_nothrow_q(cpp_nothrow_ctor(base([], [typedef(C)]), [])), !.   % ... an aggregate's temporary by its members' constructors (1.6.218): `noexcept(T())' over `struct T { M m; }' was true where M() may throw
 cpp_nx_throwing(_, call(F, As)) :- ( F = scoped(_, _) -> N = F ; F = id(N) ), cpp_nx_scoped_type(N, T), cpp_class_of_type(T, C), ( As == [] ; \+ cpp_aggregate_class(C) ), cpp_nx_arg_values(As, ATs), \+ cpp_nothrow_q(cpp_nothrow_ctor(T, ATs)), !.
 cpp_nx_throwing(Ctx, call(F0, As)) :- cpp_nx_fn_named(F0, F), cpp_nx_maybe_cond(F), cpp_nx_callee_value(Ctx, call(F0, As), V), V == false, !.   % a condition that holds says the callee does not throw, and the clauses below still ask its arguments' initialization (0.232: the program's plain noexcept is a condition too, `noexcept(dt(1, 2))' over `void dt(T, TH) noexcept' false)
 %% ... and `__builtin_invoke(f, args...)' (0.199; libc++ 21's `is_nothrow_invocable' asks `noexcept(__builtin_invoke(...))'): the
 %% callable's own type says -- a pointer or a reference to a function its noexcept mark, a pointer to member function its
 %% member function type's, a pointer to data member never throws, a class its call operator's declarations
 cpp_nx_throwing(_, call(id('__builtin_invoke'), [F|_])) :- !, cpp_nx_invoke_throws(F).
+%% ... a callee in parentheses, `noexcept((g)())', an overload of a name of which another is noexcept, `noexcept(g(1))' beside `void g() noexcept', and a function declared by a typedef of its type (1.6.218): each was true
+cpp_nx_throwing(Ctx, call(paren_callee(F), As)) :- !, cpp_nx_throwing(Ctx, call(F, As)).
+cpp_nx_throwing(Ctx, call(id(F), As)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), ccl_nothrow(F), nb_current('$ccl_nxkeys', Ks), length(As, N), findall(Ps, ( '$cpp_fn'(F, _, Ps, _, _), length(Ps, N) ), Pss0), Pss0 \== [], ( Pss0 = [_, _|_], cpp_nx_instance_params(Ctx, call(id(F), As), Ps0) -> Pss = [Ps0] ; Pss = Pss0 ),
+    \+ ( member(Ps1, Pss), cpp_bare_name(F, B), findall(T, ( member(P, Ps1), cpp_param_type_of(P, T) ), Ts), member(k(B, Ts1, _), Ks), Ts1 == Ts ), !.
+cpp_nx_throwing(_, call(id(F), _)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), \+ ccl_nothrow(F), \+ '$cpp_fn'(F, _, _, _, _), catch(ccl_gdeclared(F, T0), _, fail), T0 = base(_, [typedef(_)]), catch(ccl_resolve_type(T0, FT), _, fail), FT = fn(_, _, _), \+ cpp_fn_type_nx(FT), !.
 cpp_nx_throwing(_, call(id(F), _)) :- atom(F), \+ ccl_nothrow(F), '$cpp_fn'(F, _, _, yes, own(_)), \+ ccl_declared(F, ptr(_, _)).
 cpp_nx_throwing(_, call(id(F), _)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), \+ ccl_nothrow(F), \+ ccl_lib_nothrow(F), '$cpp_fn'(F, K, _, no, decl(_, _)), \+ '$cpp_fn'(F, _, _, yes, _), \+ catch('$cpp_hdr_decl'(F, K), _, fail), \+ catch('$cpp_lib'(F), _, fail).   % one of the program that is declared alone (1.6.214): `int g();' and `noexcept(g())' was true, with no word
 cpp_nx_throwing(_, call(id(F), _)) :- atom(F), \+ '$cpp_fn'(F, _, _, yes, own(_)), \+ cpp_local(F), \+ ccl_lib_nothrow(F), \+ ccl_nothrow(F), cpp_nx_lib_fn(F).
@@ -1799,7 +1805,7 @@ cpp_nx_class_named(N, T) :- atom(N), \+ cpp_local(N), \+ '$cpp_fn'(N, _, _, _, _
 cpp_nx_scoped_type(N, T) :- nb_getval('$cpp_in_lib', no), ( atom(N) -> cpp_class_ctx(_), \+ cpp_local(N) ; N = scoped(P, M), is_list(P), atom(M) ), \+ catch(cpp_class_l(N, _), _, fail), catch(cpp_type(base([], [typedef(N)]), T), _, fail), T = base(_, [typedef(C)]), C \== N, atom(C), catch('$cpp_clsl'(C, _), _, fail), !.
 %% a function template of the program, declared or defined without a noexcept-specifier, a condition aside
 cpp_nx_prog_fn_template(F) :- '$cpp_tmpl'(F, _, I), \+ '$cpp_lib'(F), cpp_nx_fn_item(I), \+ cpp_nx_item_cond(I), !.
-cpp_nx_pointer_callee(id(N), FT) :- atom(N), !, ( cpp_local(N) -> true ; ccl_declared(N, T0), ccl_resolve_type(T0, ptr(_, _)) ), ccl_declared(N, T), cpp_nx_fn_of(T, FT).
+cpp_nx_pointer_callee(id(N), FT) :- atom(N), !, ( cpp_local(N) -> true ; ccl_declared(N, T0), ( T0 = ref(_, T1), catch(ccl_resolve_type(T1, R1), _, fail), ( R1 = fn(_, _, _) ; R1 = ptr(_, _) ) -> true ; ccl_resolve_type(T0, ptr(_, _)) ) ), ccl_declared(N, T), cpp_nx_fn_of(T, FT).
 cpp_nx_pointer_callee(F, FT) :- \+ F = scoped(_, _), \+ F = member(_, _), \+ F = arrow(_, _), \+ F = tmpl(_, _), catch(ccl_type_of(F, T), _, fail), T \== unknown, cpp_nx_fn_of(T, FT).
 cpp_nx_fn_of(T, FT) :- ccl_resolve_type(T, T0), cpp_unref_all(T0, T1), ( ccl_resolve_type(T1, ptr(_, F0)) -> true ; F0 = T1 ), ccl_resolve_type(F0, FT), FT = fn(_, _, _).   % a reference to a pointer too: libc++'s `static_cast<_Fp &&>(__f)(...)'; every reference layer, `_Fp &&' over a function reference before it collapses (0.199)
 cpp_fn_type_nx(fn(_, _, V)) :- nonvar(V), V = q(_, Qs), ( memberchk(noexcept, Qs) -> true ; memberchk(nxif(E), Qs), \+ cpp_fn_nx_cond(q(false, [nxif(E)]), false) ).   % a condition left to the desugaring too (0.205): false where it folds so, else it holds (0.199's rule)
