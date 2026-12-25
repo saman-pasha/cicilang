@@ -861,7 +861,7 @@ cpp_instance_body__(N, Name, FullArgs, Item1) :-
     ( cpp_instance_class(Item1, L, K, Bases, Ms0) -> true ; cpp_refuse(0, instance_without_body(N)) ), cpp_lib_origin(N, Lib),
     ( K == union -> ( '$cpp_union'(Name) -> true ; assertz('$cpp_union'(Name)) ) ; true ),                          % A UNION TEMPLATE'S INSTANCE is a union class: its members share storage (0.121)
     cpp_promote_plain_bases(Bases),                                                       % a plain struct bound to a base-clause parameter is a class from here (below)
-    ( Lib == no -> cpp_member_specs_check(L, Name, Bases, Ms0) ; true ),   % the program's template's instance: its members' specifiers over its bases, as a class's (1.6.98)
+    ( Lib == no -> ( nb_current('$cpp_ci', Cs), Cs = [_|_], \+ '$cpp_ci_of'(Name, _) -> assertz('$cpp_ci_of'(Name, Cs)) ; true ), cpp_member_specs_check(L, Name, Bases, Ms0) ; true ),   % the program's template's instance: its members' specifiers over its bases, as a class's (1.6.98)
     ( cpp_nonabi_bases(Bases) -> nb_setval('$cpp_nonabi', yes) ; nb_setval('$cpp_nonabi', no) ),   % the layout is not the ABI's (below): no member of it is the shipped library's
     cpp_member_defs(N, Name, FullArgs, Ms0, Ms),                                          % the members DEFINED out of the class: their bodies, substituted with this instance's arguments
     nb_setval('$cpp_nonabi', no),

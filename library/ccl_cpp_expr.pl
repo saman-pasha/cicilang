@@ -3971,7 +3971,6 @@ cpp_assign_notes(C, B, Ns) :- \+ cpp_lib_class(C), ( catch(cpp_class(C, cls(_, _
     cpp_arg_type(B, BT0), BT0 \== unknown, ccl_unref(BT0, BT), ( cpp_string_literal(B, BT1) -> true ; BT1 = BT ), ir_type_aka(BT1, S), ir_assign_notes(B, BT, S, base([], [typedef(C)]), Ns).
 %% ... an assignment's value that is no object of the class, of one derived from it nor of a class with a conversion function (1.6.214)
 cpp_assign_apart(C, B) :- cpp_arg_type(B, BT), BT \== unknown, \+ ( cpp_class_of_type_of(B, D), ( D == C ; cpp_derives(D, C) ; cpp_converts_out(D) ) ), \+ B = init(_), \+ catch(cpp_converting_ctor(C, B), _, fail).
-    ;   Args = [B], ( Op == '=' -> cpp_assign_words(A, B, W) ; cpp_assign_op(Op) -> cpp_compound_words(A, Op, B, W) ; Op == '[]', cpp_subscript_words(A, B, T, W) ) ), !.
 %% ... A SUBSCRIPT'S IS ITS LEFT OPERAND'S (1.6.26): `type 'S' does not provide a subscript operator', and over a pointer or an
 %% array `no viable overloaded operator[] for type 'int *''; they were named as a binary operator's operands, `invalid
 %% operands to binary expression ('set_int' and 'int')', which 1.6.25's net found in the ccllib gate

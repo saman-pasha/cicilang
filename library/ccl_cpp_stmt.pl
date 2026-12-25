@@ -540,9 +540,8 @@ cpp_switch_enums(E, block(Is)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is,
 cpp_switch_enums(_, _).
 %% A CASE VALUE TWICE (1.6.76): the lowering's ir_case_dups/2 over the labels as written, whose names the words give, and
 %% as folded, whose values it compares; the folding replaced an enumerator with its number
-cpp_switch_dups(E1, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_case_list(Is1, Fs), length(Rs, N), length(Fs, N), !,
-    ( catch(( ccl_type_of(E1, T0), ccl_promote(T0, P1), ccl_resolve_type(P1, PT) ), _, fail), ccl_is_integer(PT) -> true ; PT = none ),
-    cpp_case_zip(Rs, Fs, Es), ( catch(ir_case_named(Es, PT, Cs), _, fail), ir_case_dup(Cs, L, V, W) -> memberchk(L0-_-V, Cs), nb_setval('$ir_fail_note', case(L0)), cpp_refuse(L, W) ; true ).   % a label of no constant the lowering names (1.6.77)
+cpp_switch_dups(_, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ck_case_flat(Is, Is8), ck_case_flat(Is1, Is9), ir_case_list(Is8, Rs), ir_case_list(Is9, Fs), length(Rs, N), length(Fs, N), !,
+    cpp_case_zip(Rs, Fs, Es), forall(member(L-R-F, Es), assertz('$cpp_case_src'(L, F, R))).   % ... said by the lowering at the switch's end, after its body's errors (1.6.214)
 cpp_switch_dups(_, _, _).
 cpp_case_zip([], [], []).
 cpp_case_zip([L-R|Rs], [_-F|Fs], [L-R-F|Es]) :- cpp_case_zip(Rs, Fs, Es).

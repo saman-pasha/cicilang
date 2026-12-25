@@ -1296,7 +1296,8 @@ ir_load_at(PL, Addr, 0, V) :- !, ir_fresh(V), ir_ins([V, ' = load ', PL, ', ptr 
 ir_load_at(PL, Addr, Off, V) :- ir_fresh(G), ir_ins([G, ' = getelementptr inbounds i8, ptr ', Addr, ', i64 ', Off]), ir_fresh(V), ir_ins([V, ' = load ', PL, ', ptr ', G]).
 ir_callable_type(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = fn(_, _, _) -> true ; ( R = ptr(_, X) ; R = ref(_, X) ; R = rref(_, X) ), catch(ccl_resolve_type(X, fn(_, _, _)), _, fail) ), !.
 ir_where(where(F, line(L))) :- nb_getval('$ir_fn', F), nb_getval('$ir_line', L0),
-    ( L0 == 0, nb_current('$ir_line_seen', L1) -> L = L1 ; L = L0 ).   % a statement the desugaring made, of line 0, refuses at the last line seen (1.6.14): `new int(f())' was refused at no line
+    ( F == file, nb_current('$ir_gline', GL), integer(GL), GL > 0, integer(L0), L0 < GL -> L = GL   % a file's object's, never the line of a function before it (1.6.214)
+    ; L0 == 0, nb_current('$ir_line_seen', L1) -> L = L1 ; L = L0 ).   % a statement the desugaring made, of line 0, refuses at the last line seen (1.6.14): `new int(f())' was refused at no line
 ir_fail(What) :- nb_setval('$ir_fail_note', none), ir_where(W), throw(error(not_lowered(What), W)).
 %% A TYPE NAME THAT NOTHING DECLARES IS REFUSED AT ITS DECLARATION'S LINE (1.6.36; C17 6.7.2/2, 6.7.8/3: a typedef name is
 %% one that a typedef declares), in clang's words, `unknown type name 'foo'': in a declaration of the file or of a header
@@ -8998,6 +8999,9 @@ ir_tdef_only(prec_shift(_, _, _, _)).
 ir_tdef_only(prec_in(_, _, _, _)).
 ir_tdef_only(braced_scalar).
 ir_tdef_const(W, L, F) :- ( W = div_zero(_) -> Os = ['/', '%'] ; W == shift_overflow, Os = ['<<', '>>'] ), ck_sub_term(S, F), compound(S), arg(1, S, L), ck_sub_term(bin(Op, int(_), int(_)), S), memberchk(Op, Os), !.
+ir_class_words(C) :- atom_concat(C, '.', C1), findall(w(P, C2, Ws2), ( catch('$cpp_cw'(C2, Ws2), _, fail), ( C2 == C -> P = 1 ; sub_atom(C2, 0, _, _, C1), P = 0 ) ), Cs), Cs \== [], forall(member(w(_, C3, _), Cs), retractall('$cpp_cw'(C3, _))), msort(Cs, Cs1), findall(W, ( member(w(_, _, Ws3), Cs1), reverse(Ws3, Ws4), member(W, Ws4) ), Ws5), reverse(Ws5, Ws),   % with those of the classes in it, whose items follow the unit's
+    ( nb_current('$ir_pend', [_|_]), findall(L, ( member(w(_, _, L), Ws), integer(L) ), Ls), max_list(Ls, L1) -> L2 is L1 + 1, ir_rc_flush(L2, L1) ; true ),   % (the class's errors first)
+    ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), append(Ws, Ws0, Ws1), nb_setval('$ir_warnings', Ws1), !.
 ir_tdef_strip([], _, _, []).
 ir_tdef_strip([W|Ws], D, Ds, Out) :- ( W = w('$inst'(X), _, _) -> ( X == off -> D1 is D - 1 ; D1 is D + 1 ), Out = [W|Out1] ; D1 = D, ( D > 0, W = w(W0, P, L), member(w(W1, P1, L1), Ds), W1 == W0, P1 == P, L1 == L -> Out = Out1 ; Out = [W|Out1] ) ), ir_tdef_strip(Ws, D1, Ds, Out1).
 %% C++'S LAMBDA AND A GLOBAL'S INITIALIZER HAVE THEIR WORDS WHERE THEY STAND (1.6.196; clang's parse says a word where it reads the
@@ -11040,7 +11044,10 @@ ir_switch_cases([_|Is], Cs, D) :- ir_switch_cases(Is, Cs, D).
 %% `'2'' for `1 + 1'' -- else `duplicate case value: 'P' and 'C' both equal 'V''. LLVM's parser met it, `duplicate case
 %% value in switch'. The labels of the switch's own statements, as ir_switch_cases/3 walks them; the C++ desugaring asks
 %% the same of the labels as written and as folded (cpp_switch_dups/4), the value converted to the promoted condition's type
-ir_case_dups(Is, PT) :- ir_case_list(Is, Ps), findall(L-E-E, member(L-E, Ps), Es), ir_case_named(Es, PT, Cs), ( ir_case_dup(Cs, L, V, W) -> ir_line(L), memberchk(L0-_-V, Cs), ir_fail_noted(W, case(L0)) ; true ).
+ir_case_srcs(Ps, Es) :- ( ccl_lang(cpp), catch(once('$cpp_case_src'(_, _, _)), _, fail) -> ir_case_srcs(Ps, [], Es) ; findall(L-E-E, member(L-E, Ps), Es) ).   % C++'s labels as the program writes them, the K-th of one line and value the K-th written
+ir_case_srcs([], _, []).
+ir_case_srcs([L-E|Ps], Seen, [L-R-E|Es]) :- findall(x, ( member(Y, Seen), Y == L-E ), Xs), length(Xs, K), findall(R0, '$cpp_case_src'(L, E, R0), Rs), ( nth0(K, Rs, R) -> true ; R = E ), ir_case_srcs(Ps, [L-E|Seen], Es).
+ir_case_dups(Is, PT) :- ir_case_list(Is, Ps), ir_case_srcs(Ps, Es), ir_case_named(Es, PT, Cs), ( ir_case_dup(Cs, L, V, W) -> ir_line(L), memberchk(L0-_-V, Cs), ir_fail_noted(W, case(L0)) ; true ).
 ir_case_list([], []).
 ir_case_list([case(_, gnu_range(_, _), St)|Is], Ps) :- !, ir_case_list([St|Is], Ps).   % a range, ir_case_ranges/2's
 ir_case_list([case(L, E, St)|Is], [L-E|Ps]) :- !, ir_case_list([St|Is], Ps).
@@ -11151,6 +11158,7 @@ ir_item(function(FL, Sto, Ret, main, Ps, Var, _)) :- \+ ccl_fopt(hosted, no), ir
 ir_item(declaration(GL, Sto, _, Vs)) :- Sto \== typedef, member(var(main, T, _), Vs), \+ ccl_fopt(hosted, no), ( catch(ccl_resolve_type(T, fn(Ret, Ps, Var)), _, fail) -> G = ir_main_check(Sto, Ret, Ps, Var, GL) ; G = ir_main_object(Sto) ), ir_dep_file(GL, G), fail.
 ir_item(function(FL, _, Ret, Name, Ps, _, _)) :- ccl_lang(cpp), ccl_std_at_least(20), atom(Name), \+ ck_library_fn(Name), is_list(Ps), ir_dep_file(FL, ir_vol_sig_warn(Ret, Ps)), fail.   % a volatile parameter and result (1.6.183, ir_vol_sig_warn/2)
 ir_item('$hdr_trial'(I)) :- !, ir_trial_keep(St), nb_setval('$ir_trial', yes), ( catch(\+ \+ ir_item(I), E, true) -> true ; true ), nb_setval('$ir_trial', no), ir_trial_back(St), ( nonvar(E), catch(dr_error_worded(E), _, fail), ( ir_rc_on ; ir_trial_says(E) ) -> ir_item_error(I, E) ; true ).   % an unused definition of the program's own header, lowered into nothing (1.6.196, ir_hdr_trials/4)
+ir_item(declare(_, base(_, [S]))) :- compound(S), S =.. [_, C, Ms], atom(C), is_list(Ms), ccl_lang(cpp), ir_class_words(C), fail.   % C++'s class where it is complete (1.6.214)
 ir_item(I) :- nb_current('$dr_wextra', yes), nb_setval('$ir_fn', file), ir_wx(wx_item(I)), fail.   % the qualifiers of its return types (1.6.214)
 ir_item(declaration(L, _, _, Vs)) :- nb_current('$dr_wextra', yes), nb_setval('$ir_fn', file), ( integer(L) -> nb_setval('$ir_gline', L) ; true ), ir_wx(wx_decl(L, Vs)), ir_wx(wx_cv_at(declaration(L, none, none, Vs))), fail.   % the lists of its initializers (1.6.214)
 ir_item(declaration(L, register, _, Vs)) :- member(var(N0, T0, _), Vs), atom(N0), ccl_asm_of(T0, N0, _), !, ir_dep_file(L, forall(member(var(N, T, _), Vs), ir_greg_note(L, N, T))).

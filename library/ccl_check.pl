@@ -282,6 +282,8 @@ ck_decl_fault(typedef(Ln, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), V
 ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, W) :- ccl_lang(c), \+ ck_library_fn(Name), ck_const_locals(Body, Cs), ck_sub_term(D, Body), compound(D),
     D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs),
     ( ck_bound_unnamed(B, Ps, Body, N1) -> W = undeclared_use(N1) ; W = vla_storage(Sto) ).   % (a bound that names nothing has the name's error alone, 1.6.209)
+ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, vla_storage(Sto)) :- ccl_lang(cpp), \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D),   % C++'s, over an object that is not const (1.6.214)
+    D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_cpp_varying(B, Ps, Body).
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, Sto, _, Vs), integer(Ln), \+ memberchk(Sto, [extern, typedef]),
     member(var(N, T0, _), Vs), atom(N), compound(T0), ccl_open_array(T0, sized, T), T = arr(B, _), B == none.   % (a typedef's array too, 1.6.214) one with an initializer has its items' bound here already (1.6.131)
 %% ... A FLOATING VALUE FOR A POINTER (1.6.191; C17 6.5.16.1/1, 6.7.9/11): C's `char *p = 0.5;' at file scope and in a block is clang's
@@ -290,6 +292,8 @@ ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ c
 ck_decl_fault(declaration(Ln, _, _, Vs), Ln, float_ptr(A, B)) :- ccl_lang(c), ck_float_ptr(Vs, A, B).
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, float_ptr(A, B)) :- ccl_lang(c), \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, _, _, Vs), integer(Ln),
     findall(var(N, T, I), ( member(var(N, T, I), Vs), ck_no_names(I) ), Vs1), ck_float_ptr(Vs1, A, B).   % a block's initializer of no name alone: this walk runs outside the function's scope, where a name is the global's (1.6.191)
+ck_cpp_varying(id(N), Ps, Body) :- atom(N), \+ catch(ccl_enum_value(N, _), _, fail), once(( member(param(T, N), Ps) ; ck_sub_term(V, Body), compound(V), V = var(N, T, _) ; catch(ccl_gdeclared(N, T), _, fail) )), catch(ccl_resolve_type(T, R), _, fail), ( R = ref(_, R1) -> true ; R1 = R ), R1 = base(Q, _), \+ memberchk(const, Q), \+ memberchk(constexpr, Q).
+ck_cpp_varying(bin(Op, A, B), Ps, Body) :- memberchk(Op, ['+', '-', '*', '/']), ( ck_cpp_varying(A, Ps, Body) -> true ; ck_cpp_varying(B, Ps, Body) ).
 ck_no_names(E) :- \+ ( ck_sub_term(X, E), compound(X), X = id(_) ).
 ck_float_ptr(Vs, A, B) :- member(var(N, T, I), Vs), atom(N), I \== none, \+ is_list(I), catch(ccl_resolve_type(T, ptr(_, _)), _, fail),
     catch(ccl_type_of(I, IT), _, fail), IT \== unknown, catch(ccl_is_float(IT), _, fail), !, ir_type_aka(IT, A), ir_type_aka(T, B).
