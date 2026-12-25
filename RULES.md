@@ -1927,7 +1927,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   said the brace alone, the others `syntax error: could not read this item`. `-Wreturn-type` is not said of such a
   body (`dr_close_line/3`). NOT DONE: an open parenthesis, whose words are a `}`'s after it; the word of a `typedef
   struct {` with no name; a `do` whose `while` is lost says nothing of its body; and a function that a header of the
-  program's own begins in another's block has its word after the end's. `test/c/group196/A/synend1.c` to `synend13.c`.
+  program's own begins in another's block has its word after the end's. A namespace that closes on the file's last line is no such
+  item: a program of one line was refused. `test/c/group196/A/synend1.c` to `synend13.c`, `synend14.cpp`.
   (1.6.218)
 - C'S DECLARATION WHERE A STATEMENT OR AN OPERAND STANDS (1.6.218; C17 6.8.4, 6.8.5; a clause of `dr_syn_walk/7`): `if
   (a) int x;`, an `else`'s, a `do`'s, a loop's and a switch's, one that begins with a typedef's name, `a = 1 + int;`,
