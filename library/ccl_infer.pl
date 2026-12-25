@@ -793,6 +793,7 @@ ccl_layout_marker(vbase_ref(_, _, _)).                           % A LATER VIRTU
 ccl_layout_marker(empty_sub(_, _)).                                % AN EMPTY BASE (0.199): no storage, an empty subobject in the way of a member of its type -- laid after the base member it names, or first (0.235; ccl_empty_bases_at/11)
 ccl_layout_marker(abi_at(_)).                                      % THE ABI'S PLACES of a class's bases and members (1.6.196; cpp_abi_mark/5, ccl_members_layout/5)
 ccl_layout_marker(empty_vsub(_, _)).                               % ... and an EMPTY VIRTUAL BASE the class does not hold (0.235): laid after the non-virtual part -- a plain base takes offset 0 before it -- and no route of the lowering stops at a class that names it
+ccl_layout_marker(twin(_)).                                        % C'S SECOND RECORD OF NO TAG OF THE SAME MEMBERS (1.6.218): a type of its own (ccl_class_twin//4)
 ccl_layout_marker(transparent).                                    % GCC'S `transparent_union' (1.6.83): a call's argument of a member's type builds the union (ir_args_/5)
 ccl_layout_marker(pack(_)).                                        % GCC'S `#pragma pack(N)' (1.6.82): each member's alignment capped at N (ccl_member_align/4)
 ccl_layout_marker(packed(_)).                                      % GCC'S `packed' ON A STRUCT OR A UNION (0.203): its members aligned at one, a bitfield at the next bit (ccl_member_align/4)

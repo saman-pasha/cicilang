@@ -2208,9 +2208,10 @@ cpp_direct_null_bool(I, T) :- compound(I), ( I = ctor([X]) ; I = init([item([], 
 cpp_self_path(scoped(P, N0), N) :- N0 == N, !, cpp_ns_only(P).
 cpp_self_path(X, N) :- compound(X), arg(_, X, A), cpp_self_path(A, N), !.
 %% ... OR WITH THE NAME DECLARED FIRST, AS THE LANGUAGE HAS IT (1.6.214; [basic.scope.pdecl]/1): `int f = u::f(3);' over a using-declaration in u and
-%% `long f = u::f(sizeof f);' were `not lowered yet: call(global_fn(f))'; the path's call chooses among the functions beside a local of the name
+%% `long f = u::f(sizeof f);' were `not lowered yet: call(global_fn(f))'; the path's call chooses among the functions beside a local of the name, a reference's
+%% as an object's (1.6.218): `const int &f = u::f(3);'
 cpp_self_declared(I, Ctx, N, T0, I1) :- once(( ck_sub_term(C, I), compound(C), C = call(scoped(P, N0), _), N0 == N, cpp_ns_only(P) )), ( I = ctor([X]) -> true ; I = init([item([], X)]) -> true ; I \= ctor(_), I \= init(_), X = I ), X \= init(_),
-    \+ cpp_has_auto(T0), \+ T0 = ref(_, _), \+ T0 = rref(_, _), ( catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), ( cpp_fn_template(K) -> true ; cpp_plain_fns(K, several) ), \+ ( catch(ccl_gdeclared(K, KT), _, fail), \+ catch(ccl_resolve_type(KT, fn(_, _, _)), _, fail) ),
+    \+ cpp_has_auto(T0), ( catch(cpp_ns_key(P, N, K), _, fail) -> true ; K = N ), ( cpp_fn_template(K) -> true ; cpp_plain_fns(K, several) ), \+ ( catch(ccl_gdeclared(K, KT), _, fail), \+ catch(ccl_resolve_type(KT, fn(_, _, _)), _, fail) ),
     catch(cpp_type(T0, T), _, fail), ccl_declare(N, T), catch(cpp_expr(Ctx, X, Y), error(not_lowered(W), H), ( cpp_ambig_word(W), throw(error(not_lowered(W), H)) )), \+ ( ck_sub_term(G, Y), G == global_fn(N) ),
     ( I = ctor(_) -> I1 = ctor(['$cpp_walked'(Y)]) ; I = init(_) -> I1 = init([item([], '$cpp_walked'(Y))]) ; I1 = '$cpp_walked'(Y) ).
 cpp_ambig_word(W) :- compound(W), ( W = with_notes(W1, _) -> cpp_ambig_word(W1) ; functor(W, F, _), sub_atom(F, 0, _, _, ambiguous) ), !.
