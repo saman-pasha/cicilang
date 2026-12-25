@@ -188,7 +188,7 @@ cpp_access_decl(method(_, _, _, _, _, _, _), _, _) :- !.
 cpp_access_decl(ctor(L, _, Ps, _, B), C, A) :- !, cpp_acc_put(C, '$ctor', A), cpp_sacc_put(C, ctors, Ps, L, A, B), ( Ps = [P|Ps1], cpp_params_no_args(Ps1) -> cpp_sacc_put(C, ctor, P, L, A, B) ; true ), ( A \== (public), nb_getval('$cpp_in_lib', no) -> assertz('$cpp_ctor_acc'(C, Ps, A)) ; true ).
 cpp_access_decl(dtor(L, _, B), C, A) :- !, cpp_acc_put(C, '$dtor', A), cpp_sacc_put(C, dtor, none, L, A, B).
 cpp_access_decl(template(_, _, M), C, A) :- !, cpp_access_decl(M, C, A).
-cpp_access_decl(using(_, name(Q)), C, A) :- !, cpp_using_last(Q, N), ( ( atom(N), N \== C ; nonvar(N), N = operator(_) ) -> cpp_acc_put(C, N, A) ; true ).
+cpp_access_decl(using(_, name(Q)), C, A) :- !, cpp_using_last(Q, N), ( ( atom(N), N \== C ; nonvar(N), N = operator(_) ) -> cpp_acc_put(C, N, A), assertz('$cpp_cls_use'(C, N)) ; true ).
 cpp_access_decl(using(_, pack(_)), C, _) :- !, assertz('$cpp_cls_use'(C, any)).
 cpp_access_decl(friend(_, Fs), C, _) :- !, ( Fs == [] -> cpp_afriend_put(C, any) ; forall(member(F, Fs), cpp_note_friend(C, F)) ).
 cpp_access_decl(_, _, _).

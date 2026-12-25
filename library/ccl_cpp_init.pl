@@ -373,7 +373,7 @@ cpp_static_ref_member(E, M) :- catch(( ccl_type_of(E, T0), ccl_unref(T0, T), ccl
 cpp_static_ref_named(member(E0, F), member(E, F)) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(index(E0, K), index(E, K)) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(deref(addr(E0)), E) :- !, cpp_static_ref_named(E0, E).
-cpp_static_ref_named(X, E) :- ( X = ccast(_, T, E0) ; X = cast(T, E0) ), nonvar(T), ( T = ref(_, T1) ; T = rref(_, T1) ), catch(ccl_type_of(E0, IT0), _, fail), IT0 \== unknown, ccl_unref(IT0, IT), ccl_resolve_type(T1, A0), ccl_resolve_type(IT, B0), ccl_strip_quals(A0, A), ccl_strip_quals(B0, B), ( A == B -> true ; cpp_class_of_type(A, C), cpp_class_of_type(B, D), cpp_derives(D, C) ), !, cpp_static_ref_named(E0, E).   % a cast to a reference to its own type or to a base's (1.6.218; [expr.static.cast]/3): `int &&rr = static_cast<int &&>(g);' was `not lowered yet: global_init(ccast(...))'
+cpp_static_ref_named(X, E) :- ( X = ccast(_, T, E0) ; X = cast(T, E0) ), nonvar(T), ( T = ref(_, T1) ; T = rref(_, T1) ), catch(ccl_type_of(E0, IT0), _, fail), IT0 \== unknown, ccl_unref(IT0, IT), ccl_resolve_type(T1, A0), ccl_resolve_type(IT, B0), ccl_strip_quals(A0, A), ccl_strip_quals(B0, B), ( A == B -> true ; cpp_class_of_type(A, C), cpp_class_of_type(B, D), cpp_derives(D, C) ), !, cpp_static_ref_named(E0, E1), cpp_static_ref_base(A, B, E1, E).   % a cast to a reference to its own type or to a base's (1.6.218; [expr.static.cast]/3): `int &&rr = static_cast<int &&>(g);' was `not lowered yet: global_init(ccast(...))'
 cpp_static_ref_named(X, deref(cast(ptr([], T1), addr(E)))) :- ( X = ccast(reinterpret, T, E0) ; X = cast(T, E0) ), nonvar(T), ( T = ref(_, T1) ; T = rref(_, T1) ), cpp_lvalue(E0), \+ cpp_class_of_type(T1, _), !, cpp_static_ref_named(E0, E).   % ... to another type, the same address ([expr.reinterpret.cast]/11)
 cpp_static_ref_named(move(E0), E) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(E, E).
@@ -1738,7 +1738,7 @@ cpp_init_fault(C, B, N, unknown_initializer(C, N)) :- \+ cpp_init_known(C, B, N)
 %% ... and what a scalar and an array take between the parentheses (1.6.214): `k(a, 3)' took the a, and `a(3)' the first element
 cpp_init_args_fault(C, N, As, fault([W])) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), is_list(As), catch(cpp_class_l(C, cls(_, Data, _, _, _)), _, fail), memberchk(member(T0, N, _), Data), catch(cpp_in_class(C, cpp_type(T0, T1)), _, fail), catch(ccl_resolve_type(T1, T), _, fail),
     (   As = [A1, _|_], \+ A1 = '$braced'(_), ( ccl_is_arith(T) -> true ; T = ptr(_, _) ) -> W = 'excess elements in scalar initializer'
-    ;   T = arr(_, E), As = [A], compound(A), functor(A, F, _), memberchk(F, [int, float, chr, id, bin, neg, uint, long, ulong, call]), \+ ( A = id(P), catch(ccl_declared(P, PT), _, fail), catch(ccl_resolve_type(PT, arr(_, _)), _, fail) ), ( catch(ccl_resolve_type(E, base(_, [char])), _, fail) -> W = 'array initializer must be an initializer list or string literal' ; W = 'array initializer must be an initializer list' ) ), !.
+    ;   T = arr(_, E), As = [A], \+ ( nb_current('$cpp_listed', Lst), ck_sub_term(Nl, Lst), Nl == N ), compound(A), functor(A, F, _), memberchk(F, [int, float, chr, id, bin, neg, uint, long, ulong, call]), \+ ( A = id(P), catch(ccl_declared(P, PT), _, fail), catch(ccl_resolve_type(PT, arr(_, _)), _, fail) ), ( catch(ccl_resolve_type(E, base(_, [char])), _, fail) -> W = 'array initializer must be an initializer list or string literal' ; W = 'array initializer must be an initializer list' ) ), !.
 cpp_init_known(_, B, N) :- N == B, !.
 cpp_init_known(C, _, N) :- catch(cpp_data_member(C, N, _), _, fail), !.
 cpp_init_known(C, _, N) :- ( '$cpp_base_slot'(C, N, _) ; '$cpp_base_slot'(C, _, N) ), !.
@@ -2073,7 +2073,7 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- ccl_re
     ( memberchk(init(N, Es), Inits) -> ( Es = [E] -> cpp_array_item(E, E1) ; Es = [_, _|_], cpp_array_items(Es, Is), E1 = init(Is) ) ; memberchk(N-E1, Defaults) ), nonvar(E1), E1 = init([_|_]), !,
     Pre = [expr(L, '$cpp_fill'(arrow(this, N), MT, E1))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- ccl_resolve_type(MT, arr(_, ET)), !,
-    (   memberchk(init(N, [E]), Inits) -> cpp_array_item(E, E10), cpp_raw_items(MT, E10, E1), cpp_member_from(MT, arrow(this, N), E1, L, Pre, Pre1)
+    (   memberchk(init(N, [E]), Inits) -> ( nb_getval('$cpp_in_lib', no), E \= init(_), cpp_class_of_type(ET, EC1), ( E = call(id(EC2), _), EC2 == EC1 -> true ; catch(cpp_own_prvalue(E, EC1), _, fail) -> true ; catch(( ccl_type_of(E, T1), T1 \== unknown, ccl_unref(T1, T2), cpp_class_of_type(T2, EC3) ), _, fail), EC1 == EC3 ) -> E10 = init([item([], E)]) ; cpp_array_item(E, E10) ), cpp_raw_items(MT, E10, E1), cpp_member_from(MT, arrow(this, N), E1, L, Pre, Pre1)
     ;   memberchk(init(N, Es), Inits), Es = [_, _|_] -> cpp_array_items(Es, Is), cpp_raw_items(MT, init(Is), I1), cpp_member_from(MT, arrow(this, N), I1, L, Pre, Pre1)   % `n_{5, 6}': several items, the elements in order (0.117)
     ;   memberchk(init(N, []), Inits) -> cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1)
     ;   memberchk(N-D, Defaults) -> cpp_raw_items(MT, D, D1), cpp_member_from(MT, arrow(this, N), D1, L, Pre, Pre1)

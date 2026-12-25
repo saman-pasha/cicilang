@@ -8970,6 +8970,7 @@ ir_laid_tag(base(_, [enum(_, [enum_base(base(BQ, _))|_])])) :- memberchk(aligned
 
 %% ---- initializers -------------------------------------------------------------------------
 ir_init(_, _, none) :- !.
+ir_init(Slot, T, init([item([], E)])) :- ir_own_brace(T, E), !, ir_init(Slot, T, E).   % C++'s braces around one value of the record itself, `P q{p};' (1.6.196; [dcl.init.list]/3.2, CWG 1467): its copy, where the value was the first member's item
 ir_init(Slot, T, init(Items)) :- once(ccl_resolve_type(T, T1)), T1 = base(_, [vec(_, _, _)]), !, ir_vec_init_value(Items, T1, V), ir_type(T1, LL), ir_store_slot(Slot, T1, LL, V).   % a vector's braced list, lane by lane (0.162)
 %% A BRACED LIST ON A SCALAR is its one value, or the type's zero when empty ([dcl.init.list]/3: `int b{2}', `int n{}',
 %% and C++20's brace-designated `.b{2}' inside an aggregate, which libc++ 18's <format> writes; 0.93): walked as an
@@ -9010,6 +9011,7 @@ ir_init(Slot, T, E) :-
     ;   T1 = arr(_, El), ( E = wstr(S) ; E = u16str(S) ; E = u32str(S) ) -> ir_slot_addr(Slot, Addr), ir_type(El, EL), ir_init_zero(Addr, T),   % `wchar_t a[6] = L"..."' (0.99): the code points, one element each, the rest zero
         ir_utf8_decode(S, Us0), ir_wide_units(EL, Us0, Us), ir_string_bound(T1, Us, Us1), ir_init_chars(Us1, EL, Addr, 0)
     ;   ir_expr(E, V0, ET, EL), ir_void_check(initializing, ET, T), ir_type(T, TL), ir_int_ptr_check(initializing, E, ET, T), ( ccl_lang(cpp) -> nb_setval('$ir_init_slot', Slot) ; true ), ir_site(initializing, E, ir_convert(V0, ET, EL, T, TL, V)), ir_with_flag('$ir_bf_init', yes, ir_bitfield_warn(Slot, T, E, ET)), ir_store_slot(Slot, T, TL, V) ).
+ir_own_brace(T, E) :- ccl_lang(cpp), nonvar(E), E \= init(_), E \= int(_), E \= str(_), ccl_record_type(T), ccl_record_tag(T, A), catch(( ccl_type_of(E, T1), T1 \== unknown, ccl_unref(T1, T2), ccl_record_tag(T2, B) ), _, fail), A == B, !.
 ir_init_slice(T, E, deref(cast(ptr([], T), addr(E)))) :- compound(E), \+ E = init(_), catch(( cpp_class_of_type(T, C), \+ cpp_has_ctors(C), cpp_class_of_type_of(E, D) ), _, fail), D \== C, cpp_class_fits(D, C), !.
 %% CLANG'S LIST OF A COMPLEX'S TWO PARTS (1.6.196; its extension -- `float _Complex q = {3, 4}' --, `complex numbers'
 %% initialization' in its manual): two items are the real and the imaginary part, each converted to the component's type, a third

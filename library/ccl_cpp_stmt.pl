@@ -561,7 +561,7 @@ cpp_case_bound(Ctx, E, E1, E2) :- cpp_expr(Ctx, E, E1), ( catch(cpp_const_int(E1
 %% A FOR'S DECLARATION AND ITS BODY'S OWN BLOCK ARE ONE SCOPE (1.6.76; [stmt.for]/1 by [stmt.pre]/5): a name of the one
 %% that the other declares again is clang++'s `redefinition of 'i'', at that declaration's line; the desugaring's block
 %% around the loop hides it from the check's ck_form_errors/4
-cpp_for_redef(L, Vs, block(Is)) :- nb_getval('$cpp_in_lib', no), findall(Ln-r(N, T, T0), ( member(declaration(Ln, Sto, _, Ws), Is), Sto \== extern, member(var(N, T, _), Ws), atom(N), memberchk(var(N, T0, _), Vs) ), Rs), Rs \== [], !, cpp_for_redefs(Rs, L).
+cpp_for_redef(L, Vs, block(Is)) :- nb_getval('$cpp_in_lib', no), findall(Ln-r(N, T, T0), ( member(declaration(Ln, Sto, _, Ws), Is), Sto \== extern, member(var(N, T, _), Ws), atom(N), memberchk(var(N, T0, _), Vs) ), Rs), Rs \== [], !, ( Rs = [L1-r(N1, T1, T01)] -> ck_redef_kind(N1, T1, T01, W0), ( W0 = redef_type(_, A, B) -> W = redef_type(redefinition, N1, A, B) ; W = W0 ), nb_setval('$ir_fail_note', gnotes([n(line(L), ['previous definition is here'])])), cpp_refuse(L1, W) ; cpp_for_redefs(Rs, L) ).   % (one stands at its place, before the body's errors, 1.6.218)
 cpp_for_redef(_, _, _).
 %% ... each of them, in the types' words where the two differ (1.6.214); the body's own hides the for's where the build goes on
 cpp_for_redefs([], _).
