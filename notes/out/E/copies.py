@@ -619,4 +619,8 @@ COPIES = [
 ('E663', 'library/ccl_cpp.pl', 'constexpr_dtor) :- member(dtor(Lm, Sp, _), Ms),', 'constexpr_dtor) :- fail, member(dtor(Lm, Sp, _), Ms),', ['cxvirt1.cpp'], 'a constexpr destructor builds below C++20'),
 ('E664', 'library/ccl_cpp_class.pl', '\\+ catch(cpp_has_member(C, N), _, fail), \\+ catch(cpp_class_typedef(C, N, _), _, fail), dr_class_spelled(C, S).', '\\+ catch(cpp_has_member(C, N), _, fail), dr_class_spelled(C, S).', ['typevalue1.cpp'], 'a member type as a value is no member'),
 ('E665', 'library/ccl_ir.pl', "atom(V), sub_atom(V, 0, _, _, '$vobj'), !, fail.", "fail, atom(V), sub_atom(V, 0, _, _, '$vobj'), !, fail.", ['virtop2.cpp'], "a virtual operator's reference thrown away is unused"),
+('E666', 'library/ccl_cpp_class.pl', 'cpp_slots_wait(C, Base, Defaults, Slots, Ms) :- nb_getval(', 'cpp_slots_wait(C, Base, Defaults, Slots, Ms) :- fail, nb_getval(', ['crtpvirt1.cpp', 'crtpvirt2.cpp'], "an instance's virtual functions are walked before the class that asked for it is whole"),
+('E667', 'library/ccl_cpp_deduce.pl', 'cpp_bare_parts(PY, TX, As, Bs), !, nth1(I, As, A),', 'cpp_bare_parts(PY, TX, As, Bs), fail, !, nth1(I, As, A),', ['orderpair1.cpp'], 'a parameter that stands twice inside a template-id orders nothing'),
+('E668', 'library/ccl_cpp_deduce.pl', 'cpp_bare_parts(arr(_, A), arr(_, B), [A], [B]).\n', '', ['orderpair1.cpp'], "... nor inside an array's type"),
+('E669', 'library/ccl_cpp_overload.pl', 'Q2 == Q, ( is_list(Pk) -> true ; is_list(Pk2) ) ), [K1|Ks]),', 'nonvar(Q2), nonvar(Pk), nonvar(Pk2) ), [K1|Ks]),', ['virtabs1.cpp'], 'a function of another type overrides a pure one of its name'),
 ]

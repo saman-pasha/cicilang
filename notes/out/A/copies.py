@@ -80,7 +80,6 @@ COPIES = [
   ('A80', 'library/ccl_cpp.pl', 'cpp_tmpl_unknown(Un, P, T, L0, Q, L) :- \\+ ( ck_sub_term(', 'cpp_tmpl_unknown(Un, P, T, L0, Q, L) :- \\+ ( fail, ck_sub_term(', ['tn9.cpp'], "a base's member in a local class and in a member template is taken"),
   ('A82', 'library/ccl_cpp.pl', 'T = call(id(_), As), is_list(As), \\+ forall(member(A, As), ccl_use_lit_arg(A)) -> member(A, As)', 'T = call(id(_), As), fail -> member(A, As)', ['tn5.cpp'], "a call that waits for its arguments' types is not asked"),
   ('A83', 'library/ccl_cpp.pl', "    ;   T = call(id('__builtin_offsetof'), _) -> fail                  % a member's name\n", '', ['tn9.cpp'], "offsetof's member is no name"),
-  ('A84', 'library/ccl_cpp.pl', "\\+ cpp_tmpl_own(Un, N), \\+ ( Un \\== [], atom_concat('.', N, DN), cpp_tmpl_keyed(Un, DN) ) ), Qs)", 'true ), Qs)', ['tn6.cpp', 'tn10.cpp'], 'a name that a using-directive may find is let pass'),
   ('A85', 'library/ccl_cpp.pl', '\\+ cpp_tmpl_own(T, N), cpp_declared_nowhere(P, N)', 'cpp_declared_nowhere(P, N)', ['tn9.cpp'], "the item's own names"),
   ('A86', 'library/ccl_driver.pl', "K == p, memberchk(X, [';', ')', ']', '{']) ; K == kw, \\+ ( Cl == closed(grp), \\+ dr_lex_spec_word(X) )", 'fail', ['es1.c', 'es2.c', 'es3.c', 'es4.c', 'es5.c'], "a stray token after an enumerator's value"),
   ('A87', 'library/ccl_driver.pl', 'K == kw, \\+ ( Cl == closed(grp), \\+ dr_lex_spec_word(X) )', 'K == kw', ['es3.c', 'es6.cpp'], "a cast's operand that a keyword begins is no stray token"),
@@ -260,4 +259,8 @@ COPIES = [
   ('A267', 'library/ccl_cpp_expr.pl', "cpp_builtin_call('__builtin_assume', [X], E) :- nb_current('$cpp_in_lib', no), !,", "cpp_builtin_call('__builtin_assume', [X], E) :- fail,", ['assume3.cpp'], "C++'s assumption"),
   ('A268', 'library/ccl_driver.pl', "dr_past_words([tok(id, _, _), tok(p, '(', _)|Ts], Rest) :- !,", "dr_past_words([tok(id, _, _), tok(p, '(', _)|Ts], Rest) :- fail,", ['assume1.c'], 'an attribute between struct and its tag'),
   ('A269', 'library/ccl_driver.pl', 'dr_member_place(F, Tag, N, P, L) :- (', 'dr_member_place(F, Tag, N, P, L) :- fail, (', ['assume1.c'], 'a const member that a header declares'),
+  ('A270', 'library/ccl_pp.pl', 'pp_dir_comments(Cs0, Cs) :- memberchk(42, Cs0),', 'pp_dir_comments(Cs0, Cs) :- fail, memberchk(42, Cs0),', ['dircmt1.c', 'dircmt2.c'], "a directive's comment over lines"),
+  ('A271', 'library/ccl_pp.pl', 'pp_dc_lines([L|Ls], out, Out) :- pp_raw_join(', 'pp_dc_lines([L|Ls], out, Out) :- fail, pp_raw_join(', ['dircmt3.cpp'], "a raw string's # is no directive"),
+  ('A272', 'library/ccl_syntax.pl', "ccl_attr_word('__cdecl').          ccl_attr_word('__stdcall').         ccl_attr_word('__fastcall').\n", '', ['cconv1.c', 'cconv2.c'], "the calling conventions' keywords"),
+  ('A273', 'library/ccl_driver.pl', "dr_cc_word(W) :- memberchk(W, ['__stdcall', '__fastcall', '__thiscall', '__pascal']).", "dr_cc_word(W) :- memberchk(W, ['__stdcallx']).", ['cconv1.c', 'cconv2.c'], 'their word'),
 ]

@@ -293,4 +293,13 @@ COPIES = [
  ('H298', C, "ck_array_part(ccast(_, _, E), P) :- !, ck_array_part(E, P).", "", g('placeresp_bad2.cpp'), "C++'s cast's value is none"),
  ('H299', C, "( ck_array_part(A, P) ; Op == '+', ck_array_part(B, P) ).", "( ck_array_part(A, P) ).", g('placeres_bad9.c'), "a sum's right operand is none"),
  ('H300', C, "ck_array_part(E, P) :- ck_param_part(E, P), catch(ccl_type_of(E, T), _, fail), catch(ccl_resolve_type(T, arr(_, _)), _, fail).", "ck_array_part(E, P) :- ck_param_part(E, P).", g('placeres2.c'), "a pointer read out of a member is a place in the object"),
+ ('H301', 'library/ccl_cpp_stmt.pl', "( cpp_implicitly_movable(E), cpp_class_of_type_of(E1, _), cpp_converting_ctor(C, move(E1)) -> E1a = move(E1) ;", "(", g('retmove1.cpp'), "a local's name returned for another class is an lvalue"),
+ ('H303', C, "ck_handed_slots(A, St, Fs) -> true ; nonvar(A), ck_handed_static(A, Callee, I, St, Fs) )", "ck_handed_slots(A, St, Fs) )", g('statfield_bad2.c'), "an element of a file's object handed beside it"),
+ ('H304', C, "nonvar(A), ck_handed_static(A, Callee, I, St0, Fs), ck_may_replace(Callee, I), !,", "nonvar(A), fail, ck_handed_static(A, Callee, I, St0, Fs), ck_may_replace(Callee, I), !,", g('statfield_bad1.c', 'statfieldp_bad1.cpp', 'staticobj_bad1.cpp'), "a call given a file's object ends no borrow of its fields"),
+ ('H305', C, "Fs \\== [] -> true ; nonvar(A), ck_static_under(A, K, Fs) )", "Fs \\== [] )", g('statfield_bad1.c'), "a result tied to a file's object borrows the object"),
+ ('H306', C, "ck_static_under(A, K, Fs0), ck_lv_split(Callee, I, K, St, Fs0, Fs, _), Fs \\== [].", "ck_static_under(A, _, Fs).", g('statfield1.c'), "a call that leaves the field ends its borrow"),
+ ('H307', C, "( ck_is_static(R) -> nb_current('$ck_local_slots', Ks) ; \\+ ck_is_local(R), \\+ ck_is_param(R), nb_current('$ck_static_arrays', Ks) )", "( \\+ ck_is_local(R), \\+ ck_is_param(R), nb_current('$ck_static_arrays', Ks) )", g('staticobj_bad1.cpp'), "a static local's fields are followed no more"),
+ ('H308', C, "-> ck_borrowing_type(RT), \\+ ck_flow_record(RT) ;", "-> ck_borrowing_type(RT) ;", g('refswap1.cpp', 'wholep1.cpp'), "a record that a reference names is stored by its address"),
+ ('H309', C, "( ck_borrows_from(addr(A), St, R) -> true ; ck_path_root(A, R), atom(R), ck_is_local(R), \\+ ck_is_ref(R) )", "ck_borrows_from(addr(A), St, R)", g('refswap_bad1.cpp'), "a local bound to a reference hands nothing that it holds"),
+ ('H310', 'library/ccl_ir.pl', "ir_array_operand(cond(_, A, B)) :- ( ir_array_arm(A)", "ir_array_operand(cond(_, A, B)) :- fail, ( ir_array_arm(A)", g('refarr1.cpp'), "a conditional of arrays for a reference to a pointer binds an array's bytes"),
 ]

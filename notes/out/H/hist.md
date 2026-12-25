@@ -180,3 +180,5 @@ delete(p); } };` under a `std::vector` was `a borrow consumed: 'p'`, and so was 
 **Three reads of freed memory with no word, in main 1.6.212 too (found beside it).** `static char *at(struct arena *a, int n) { return a->buf + n; }` was read as a slot's value, so `char *q = at(a, 3); free(a); q[0]` was built (`ck_param_places/1`); a
 borrow of a field that a file's object owns outlived `add(&g, 2)` (`ck_handed_static/5`); and a swap of two structs through references left each holding the other's address and not what it held (`ck_flow_record/1`), which refused the
 next copy as well. `return *this;` of a class that owns was refused since the merge of the round's afternoon.
+
+**`auto n = std::make_unique<Lit>(a); return n;` for a `unique_ptr<Node>` (found by a program as C++ is written)** was `no viable conversion from returned value`, in main 1.6.217 too: the name was asked as an lvalue before it was moved.

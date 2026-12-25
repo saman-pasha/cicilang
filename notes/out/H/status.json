@@ -494,5 +494,9 @@
  "H135": {
   "s": "done",
   "why": "found: a reference result of *this, an element and a conditional of what owns (ck_ref_result/0)"
+ },
+ "H136": {
+  "s": "done",
+  "why": "found: a local's own name returned for another class, as an rvalue first (cpp_stmt_'s return)"
  }
 }
