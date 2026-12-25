@@ -2731,6 +2731,7 @@ ir_site(S, E, G) :- ( nb_current('$ir_conv_site', S0) -> true ; S0 = none ), nb_
 ir_weak_amb_value(N) :- ccl_lang(c), atom(N), nb_current('$ccl_weak_amb', As), As \== [], memberchk(N-Lp, As), nb_getval('$ir_line', L), integer(L), L > Lp,
     catch(ccl_type_of(id(N), T), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.
 ir_site_from_type(str(Cs), _, arr(int(N), base([], [char]))) :- is_list(Cs), !, length(Cs, K), N is K + 1.
+ir_site_from_type(E, _, T) :- catch(ir_sugar(E, T), _, fail), !.
 ir_site_from_type(E, _, T) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, arr(_, _)), _, fail), !.
 ir_site_from_type(E, _, T) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, RT), _, fail), ( RT = arr(_, _) ; RT = fn(_, _, _) ), !.   % a function's name is no pointer yet in clang's words (1.6.214)
 ir_site_from_type(E, F, T) :- catch(ccl_type_of(E, T), _, fail), ir_has_typedef(T), catch(ccl_type_canon(T, K1), _, fail), catch(ccl_type_canon(F, K2), _, fail), K1 == K2, !.   % the value's type as written, its typedef's name
@@ -2747,10 +2748,26 @@ ir_site_from_type(_, T, T).
 %% reaches the lowering over a class or a pointer -- the desugaring makes `+x' over a class its operator's call or its
 %% conversion's value, and `+p' over a pointer, an array or a function a cast to the pointer's type, its value (cpp_expr/3)
 ir_unary_operand(Op, E, T0, L0) :- ( ir_unary_bad(Op, T0, L0) -> ir_val_text(E, T0, A), ir_fail(unary_operand(A)) ; true ).
+%% THE TYPE THAT CLANG GIVES A VALUE THAT IT MAKES (1.6.214; Clang's getSizeType, getPointerDiffType, UsualArithmeticConversions): sizeof's and _Alignof's `'__size_t' (aka 'unsigned
+%% long')', two pointers' difference `'__ptrdiff_t' (aka 'long')', and an arithmetic operator's the type of the operand that is as wide as the result, its typedef kept, `x * 2'
+%% over `typedef long L; L x;' an L; where both are and their names differ the canonical type. A shift, a unary operator and a conditional likewise. Each named the canonical type
+ir_sugar(E, '$size_t') :- compound(E), functor(E, F, _), memberchk(F, [sizeof, sizeof_type, alignof_type, alignof_expr, offsetof]), !, ir_sugar_64.
+ir_sugar(call(id(N), _), '$size_t') :- atom(N), ( N == '__builtin_strlen' -> true ; ccl_lang(c), ( memberchk(N, [fread, fwrite]) -> true ; dr_lib_fn(N, Tx, _), sub_atom(Tx, 0, _, _, '\'__size_t (') ) ), !, ir_sugar_64.   % clang's own type of the library's builtins, strlen's and fread's; C++ calls the header's
+ir_sugar(bin('-', P, Q), '$ptrdiff_t') :- forall(member(X, [P, Q]), ( ccl_type_of(X, T0), ccl_decay(T0, T1), ccl_resolve_type(T1, ptr(_, _)) )), !, ir_sugar_64.
+ir_sugar(bin(Op, A, B), S) :- memberchk(Op, ['+', '-', '*', '/', '%', '&', '|', '^']), !, ccl_type_of(bin(Op, A, B), T), T \== unknown, ccl_is_arith(T), ir_sugar_canon(T, K), ir_sugar_of(A, SA, KA), ir_sugar_of(B, SB, KB),
+    ( KA == K, KB == K, SA \== SB -> ccl_resolve_type(T, R0), ir_unqual(R0, S) ; KA == K -> S = SA ; KB == K, S = SB ).
+ir_sugar(cond(_, A, B), S) :- !, ccl_type_of(cond(int(1), A, B), T), T \== unknown, ccl_is_arith(T), ir_sugar(bin('+', A, B), S).
+ir_sugar(E, S) :- ( E = bin(Op, A, _), memberchk(Op, ['<<', '>>']) ; E = neg(A) ; E = pos(A) ; E = bitnot(A) ), !, ccl_type_of(E, T), T \== unknown, ccl_is_arith(T), ir_sugar_canon(T, K), ir_sugar_of(A, S, KA), KA == K.
+ir_sugar_64 :- pp_arch(Ar), memberchk(Ar, [x86_64, aarch64, arm64]).
+ir_sugar_of(E, S, K) :- ( ir_sugar(E, S0) -> S = S0, ( S0 == '$size_t' -> T = base([], [unsigned, long]) ; S0 == '$ptrdiff_t' -> T = base([], [long]) ; T = S0 ) ; ccl_type_of(E, S1), S1 \== unknown, ccl_unref(S1, S2), ir_unqual(S2, S3), ir_sugar_named(S3, S), T = S ), ir_sugar_canon(T, K).
+ir_sugar_canon(T, K) :- ccl_resolve_type(T, R0), ir_unqual(R0, R), ccl_type_canon(R, K).
+ir_sugar_named(base([], [typedef(N)]), S) :- atom(N), ccl_typedef_of(N, base(Q, [typedef(M)])), Q \== [], !, ir_sugar_named(base([], [typedef(M)]), S).   % a const typedef's value is its unqualified type's
+ir_sugar_named(S, S).
 %% ... AN OPERAND'S TYPE BY THE TYPEDEF THAT NAMES IT (1.6.214): `'L' (aka 'long')' of `*n', `-f', `n % 2.0', `switch (x)' and `(int *)x', and in C++ a class's
 %% own, `'vt' (aka 'long')' of `*q.n' (cpp_src_type/2); each word named the canonical type. A binary operator's keeps its qualifiers
 ir_val_text(E, T, A) :- ( ir_val_sugar(E, T, S), ( ir_unqual(S, U) -> true ; U = S ), ir_type_aka(U, A) -> true ; ir_rvalue_text(T, A) ).
 ir_opnd_text(E, T, A) :- ( ir_val_sugar(E, T, S), ir_type_aka(S, A) -> true ; ir_type_text(T, A) ).
+ir_val_sugar(E, _, S) :- E \== none, catch(ir_sugar(E, S), _, fail), !.
 ir_val_sugar(E, _, S) :- E \== none, cpp_src_type(E, S), !.
 ir_val_sugar(E, T, S) :- E \== none, catch(( ccl_type_of(E, S0), S0 \== unknown, ccl_unref(S0, S), ir_has_typedef(S), ccl_type_canon(S, K1), ccl_type_canon(T, K2) ), _, fail), K1 == K2, !.
 ir_unary_bad(_, T0, L0) :- ir_void_operand(T0, L0), !.   % a void operand (1.6.14)
@@ -2795,6 +2812,7 @@ ir_untypeof(ref(Q, T0), ref(Q, T)) :- !, ir_untypeof(T0, T).
 ir_untypeof(rref(Q, T0), rref(Q, T)) :- !, ir_untypeof(T0, T).
 ir_untypeof(arr(N, T0), arr(N, T)) :- !, ir_untypeof(T0, T).
 ir_untypeof(T, T).
+ir_type_aka(S, Text) :- atom(S), !, ir_fmt_tx(S, Text).   % clang's own type of a size (ir_sugar/2)
 ir_type_aka(T0, Text) :- ( ir_anon_qualified(T0) -> ir_anon_resugar(T0, T) ; T = T0 ), ir_type_text(T, Text0),
     (   atom(Text0), catch(ir_aka_text(T, Text0, A0), _, fail) -> ( catch(ir_std_sugar(A0, _, A), _, fail) -> true ; A = A0 ), char_code(K, 1), atomic_list_concat([Text0, ''' (aka ''', A, K], Text)   % the driver closes it at the mark, code 1 (dr_aka_close/2)
     ;   atom(Text0), catch(ir_std_sugar(Text0, S, A), _, fail) -> char_code(K, 1), atomic_list_concat([S, ''' (aka ''', A, K], Text)
@@ -2990,7 +3008,7 @@ ir_fail_on(What, E) :-
 %% refused statement gives it the place's name (1.6.196); in the build that goes on alone
 ir_int_ptr_check_to(L, E, ET, T) :- ( ccl_lang(c), ( nb_current('$ir_rec', yes) -> true ; ir_soft_asked ) -> nb_setval('$ir_to', to(L)), ir_int_ptr_check(assigning, E, ET, T), nb_setval('$ir_to', none) ; ir_int_ptr_check(assigning, E, ET, T) ).
 %% ... the source's type by the typedef that names it, `'ip' (aka 'int *')' (1.6.196)
-ir_src_aka(E, _, A) :- ( E = sizeof_type(_) ; E = sizeof(_) ), pp_arch(Ar), memberchk(Ar, [x86_64, aarch64, arm64]), !, ir_fmt_tx('$size_t', A).   % `'__size_t' (aka 'unsigned long')'
+ir_src_aka(E, _, A) :- catch(ir_sugar(E, S), _, fail), !, ( ir_unqual(S, U) -> true ; U = S ), ir_type_aka(U, A).   % `'__size_t' (aka 'unsigned long')', `'L' (aka 'long')' of `x * 2' (1.6.214)
 ir_src_aka(E, _, A) :- cpp_src_type(E, T), !, ir_type_aka(T, A).   % C++: by the class's typedef that its declaration writes (1.6.214)
 ir_src_aka(E, _, A) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, ir_has_typedef(T), !, ( ir_unqual(T, U) -> true ; U = T ), ir_type_aka(U, A).
 ir_src_aka(_, T, A) :- ir_type_aka(T, A).
@@ -5792,6 +5810,7 @@ ir_fmt_lit_char(chr(V), LM) :- ccl_lang(c), integer(V), V >= 0, V =< 255, LM \= 
 ir_fmt_lit_char(wchr(V), LM) :- ccl_lang(c), \+ ccl_wchar_unsigned, integer(V), V >= 0, V =< 255, LM \= lm(hh, _).   % a wide one whose type is an int (1.6.110)
 ir_fmt_words(want(_, Rep), T, Under, type(Rep, Tx, Under)) :- ir_fmt_tx(T, Tx).
 ir_fmt_tx('$size_t', Tx) :- !, char_code(K, 1), atomic_list_concat(['__size_t'' (aka ''unsigned long', K], Tx).
+ir_fmt_tx('$ptrdiff_t', Tx) :- !, char_code(K, 1), atomic_list_concat(['__ptrdiff_t'' (aka ''long', K], Tx).
 ir_fmt_tx('$mty'(M, T), Tx) :- !, ( catch(ccl_resolve_type(T, R), _, fail), R = base(_, _) -> true ; R = T ), ir_type_text(R, Tx0), char_code(K, 1), atomic_list_concat([M, ''' (aka ''', Tx0, K], Tx).
 ir_fmt_tx(T, Tx) :- ir_type_aka(T, Tx).
 %% ... the decision: the promoted type first, then, where an integer promotion made it, the type before
@@ -5830,7 +5849,7 @@ ir_fmt_wchar(P) :- ( ccl_lang(cpp) -> P == wchar ; ir_fmt_wchar_t(K, _), P == K 
 ir_fmt_shown(wchr(_), _, T) :- ccl_lang(c), !, ir_fmt_wint(T).   % C's wide literals, the target's integer (1.6.110)
 ir_fmt_shown(wstr(_), _, ptr([], T)) :- ccl_lang(c), !, ir_fmt_wint(T).
 ir_fmt_shown(str(_), _, T) :- !, ( ccl_lang(cpp) -> T = ptr([], base([const], [char])) ; T = ptr([], base([], [char])) ).
-ir_fmt_shown(X, _, '$size_t') :- compound(X), functor(X, F, 1), memberchk(F, [sizeof, sizeof_type, alignof_type, alignof_expr]), !.   % clang 23's sizeof, `'__size_t' (aka 'unsigned long')'
+ir_fmt_shown(X, _, T) :- compound(X), catch(ir_sugar(X, T), _, fail), !.   % clang 23's sizeof, `'__size_t' (aka 'unsigned long')', two pointers' difference and an arithmetic operator's value (1.6.214)
 ir_fmt_shown(E, T0, '$mty'(M, T0)) :- ir_member_written(E, M), !.   % `v.size()', `'size_type' (aka 'unsigned long')' (1.6.214)
 ir_fmt_shown(_, T0, T) :- ( T0 = arr(_, E) -> T = ptr([], E) ; catch(ccl_resolve_type(T0, R), _, fail), ( R = arr(_, E) -> T = ptr([], E) ; R = fn(_, _, _) -> T = ptr([], T0) ; ( R = ref(_, X) ; R = rref(_, X) ) -> T = X ; T = T0 ) ), !.
 ir_fmt_shown(_, T, T).
@@ -5841,6 +5860,7 @@ ir_fmt_wint(T) :- ( ccl_wchar_unsigned -> T = base([], [unsigned, int]) ; T = ba
 %% const or none), other for a record; unknown for a _BitInt, a decimal, a vector, a complex and __float128, which no word
 %% here names
 ir_fmt_kind('$size_t', ulong) :- !.
+ir_fmt_kind('$ptrdiff_t', long) :- !.
 ir_fmt_kind('$mty'(_, T), K) :- !, ir_fmt_kind(T, K).
 ir_fmt_kind(T, K) :- catch(ccl_resolve_type(T, R), _, fail), ( ir_fmt_kind_(R, K0) -> K = K0 ; K = unknown ), !.
 ir_fmt_kind(_, unknown).

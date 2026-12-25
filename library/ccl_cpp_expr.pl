@@ -769,7 +769,8 @@ cpp_nullptr_misfit(R) :- ( R = base(_, S), is_list(S), ( ccl_is_integer(R) ; ccl
 cpp_nullptr_words(assigning, TA, incompatible_assign(SA, 'std::nullptr_t')) :- !, ir_type_aka(TA, SA).
 cpp_nullptr_words(Site, TA, W) :- memberchk(Site-W, [initializing-init_mismatch(SA, rvalue, 'std::nullptr_t'), returning-return_mismatch(SA, rvalue, 'std::nullptr_t'), member_init-member_init_mismatch(SA, rvalue, 'std::nullptr_t'), element-elem_mismatch(SA, rvalue, 'std::nullptr_t')]), !, ir_type_aka(TA, SA).
 %% ... the words: an lvalue's address that would be the place's type is named, `; take the address with &', as clang++ does
-cpp_int_ptr_term(Site, K, Dir, TA, B, TB, W) :- cpp_src_type(B, TB1), TB1 \== TB, !, cpp_int_ptr_term(Site, K, Dir, TA, B, TB1, W).   % ... the source's type, and an assignment's place's, as their declarations write them (1.6.214)
+cpp_int_ptr_term(Site, K, Dir, TA, B, TB, W) :- \+ atom(TB), catch(ir_sugar(B, S), _, fail), S \== TB, !, cpp_int_ptr_term(Site, K, Dir, TA, B, S, W).   % the type that clang gives a size, a difference, an arithmetic operator's value (1.6.214, ir_sugar/2)
+cpp_int_ptr_term(Site, K, Dir, TA, B, TB, W) :- \+ atom(TB), cpp_src_type(B, TB1), TB1 \== TB, !, cpp_int_ptr_term(Site, K, Dir, TA, B, TB1, W).   % ... the source's type, and an assignment's place's, as their declarations write them (1.6.214)
 cpp_int_ptr_term(assigning, K, Dir, TA, B, TB, W) :- nb_current('$cpp_assign_to', A), cpp_src_type(A, TA1), TA1 \== TA, !, cpp_int_ptr_term(assigning, K, Dir, TA1, B, TB, W).
 cpp_int_ptr_term(initializing, K, Dir, TA, B, TB, W) :- nb_current('$cpp_init_var', N), N \== none, cpp_src_var_type(N, TA, TA1), !, nb_setval('$cpp_init_var', none), cpp_int_ptr_term(initializing, K, Dir, TA1, B, TB, W).   % ... a variable by its class's own typedef, `Q a = r;' in a member
 cpp_int_ptr_term(returning, K, Dir, TA, B, TB, W) :- cpp_fsig_now(fsig(_, C, _, R0, _, _, _, _)), nonvar(R0), cpp_src_unref(R0, R), cpp_src_walk(R, C, TA1, [_|_]), TA1 \== TA, catch(( ccl_type_canon(TA, K1), ccl_type_canon(TA1, K2) ), _, fail), K1 == K2, !, cpp_int_ptr_term(returning, K, Dir, TA1, B, TB, W).   % ... and a function's result
@@ -812,7 +813,7 @@ cpp_null_literal(cast(base(_, S), X)) :- is_list(S), memberchk(long, S), compoun
 %% types as the pointer, since the call's `auto' result is not known where it reads -- the AST keeps no `auto', and 1.6.24
 %% refused the declaration, `cannot initialize a variable of type 'char *' with an rvalue of type 'long''. A pointer that
 %% a written difference initializes, `char *d = l - f;', which clang++ refuses, builds so, as it did before 1.6.24
-cpp_ptr_sum_guess(bin(Op, X, Y)) :- memberchk(Op, [+, -]), catch(ccl_type_of(X, TX), _, fail), catch(ccl_type_of(Y, TY), _, fail), ccl_is_pointer(TX), ccl_is_pointer(TY).
+cpp_ptr_sum_guess(bin(Op, X, Y)) :- memberchk(Op, [+, -]), catch(ccl_type_of(X, TX), _, fail), catch(ccl_type_of(Y, TY), _, fail), ccl_is_pointer(TX), ccl_is_pointer(TY), \+ ( Op == '-', nb_getval('$cpp_in_lib', no), cpp_sure_operand(X), cpp_sure_operand(Y) ).   % ... but one of two operands whose types are the program's words (1.6.214): `int *p = a - b;' built
 cpp_this_rooted(id(this)) :- !.
 cpp_this_rooted(E) :- ( E = member(X, _) ; E = arrow(X, _) ; E = index(X, _) ; E = deref(X) ), !, cpp_this_rooted(X).
 %% ... a static data member by its bare or its class's name is its object
@@ -3767,7 +3768,7 @@ cpp_subscript_words(A, TA, W) :- ( catch(ccl_type_of(A, T), _, fail), ccl_is_poi
 cpp_assign_op(Op) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=']).
 cpp_plain_operand_text(X, Text, K) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), \+ catch(cpp_class_of_type(T, _), _, fail),
     catch(ccl_resolve_type(T, R), _, fail), ( R = base(_, [S]), compound(S), ( S = struct(_, _) ; S = union(_, _) ) -> K = record ; K = scalar ),
-    ( cpp_src_asked(X, T1), catch(ir_type_aka(T1, Text), _, fail), atom(Text) -> true ; K == record, ( \+ cpp_type_const(T), catch(cpp_obj_const(X, const), _, fail) -> catch(ccl_add_quals([const], T, T2), _, fail) ; T2 = T ), catch(ir_type_aka(T2, Text), _, fail), atom(Text) -> true ; catch(ir_type_text(T, Text), _, fail) ).   % ... a record's with its typedef's `(aka 'struct pt')' (1.6.196)
+    ( cpp_src_asked(X, T1), catch(ir_type_aka(T1, Text), _, fail), atom(Text) -> true ; K == record, ( \+ cpp_type_const(T), catch(cpp_obj_const(X, const), _, fail) -> catch(ccl_add_quals([const], T, T2), _, fail) ; T2 = T ), catch(ir_type_aka(T2, Text), _, fail), atom(Text) -> true ; K == scalar, catch(ir_type_aka(T, Text), _, fail), atom(Text) -> true ; catch(ir_type_text(T, Text), _, fail) ).   % ... a record's with its typedef's `(aka 'struct pt')' (1.6.196)
 %% A VALUE'S TYPE AS ITS DECLARATION WRITES IT, FOR THE WORDS ALONE (1.6.214): a member function's result and a data member's type by the
 %% class's own typedef, `'value_type *' (aka 'long *')' of `v.data()', `'pointer' (aka 'long *')' of `q.get()' and `'size_type' (aka
 %% 'unsigned long')' of `v.size()', and a nested class as the member writes it, `'In'', where the words had the type that the desugaring
@@ -3778,7 +3779,7 @@ cpp_src_type(E, T) :- compound(E), ccl_lang(cpp), nb_current('$cpp_in_lib', no),
     ( cpp_record_type(ET), \+ cpp_type_const(T1), catch(cpp_obj_const(E, const), _, fail) -> catch(ccl_add_quals([const], T1, T), _, fail) ; T = T1 ), !.
 %% ... asked where a word is said, never of an operand that is right: the words are made a second time under the mark
 cpp_src_words(G) :- ( nb_current('$cpp_src_on', yes) -> call(G) ; nb_setval('$cpp_src_on', yes), ( catch(G, X, ( nb_setval('$cpp_src_on', no), throw(X) )) -> nb_setval('$cpp_src_on', no) ; nb_setval('$cpp_src_on', no), fail ) ).
-cpp_src_asked(E, T) :- nb_current('$cpp_src_on', yes), cpp_src_type(E, T).
+cpp_src_asked(E, T) :- nb_current('$cpp_src_on', yes), ( catch(ir_sugar(E, T0), _, fail) -> T = T0 ; cpp_src_type(E, T) ).
 %% ... the type of an expression as written, and the class in whose words it stands
 cpp_src_raw(call(id(N), _), C, R) :- atom(N), ( F = N ; catch('$cpp_ita'(F, _, N), _, fail) ), catch('$cpp_src_var'(fn(F), _, C, R0), _, fail), cpp_src_unref(R0, R).   % the program's function, whose result names a class's typedef, `S::pointer f()'
 cpp_src_raw(call(id(N), As), C, R) :- !, atom(N), cpp_src_class(N, As, C), cpp_class(C, cls(_, _, Ms, _, _, _)),

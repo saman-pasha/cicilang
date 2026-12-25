@@ -404,8 +404,10 @@ ir_rc_text(assign(_, A, _), ptr_conversion(K, assigning, S, T0), ptr_conversion(
 ir_rc_text(X, step_record(Op, _), step_record(Op, T)) :- functor(X, _, 1), arg(1, X, A), ir_rc_src(A, T).
 ir_rc_text(X, unary_operand(_), unary_operand(T)) :- functor(X, _, 1), arg(1, X, A), ir_rc_src(A, T).
 ir_rc_text(X, scalar_required(_), scalar_required(T)) :- X = cond(A, _, _), ir_rc_src(A, T).
+ir_rc_src(E, A) :- catch(ir_sugar(E, S), _, fail), !, ( ir_unqual(S, U) -> true ; U = S ), ir_type_aka(U, A), atom(A).   % a value that clang types itself (1.6.214)
 ir_rc_src(E, A) :- ccl_type_of(E, T0), T0 \== unknown, ( ir_unqual(T0, T) -> true ; T = T0 ), ( ir_has_typedef(T) -> ir_type_aka(T, A) ; \+ ir_anon_in(T), ck_c_type_text(T, A) ), atom(A).
 ir_rc_pair(A, B, TA, TB) :- ir_rc_operand(A, TA), ir_rc_operand(B, TB0), ( TB0 == TA, ccl_type_of(B, T), ir_has_typedef(T) -> ir_type_text(T, TB) ; TB = TB0 ).
+ir_rc_operand(E, A) :- catch(ir_sugar(E, S), _, fail), !, ir_type_aka(S, A), atom(A).
 ir_rc_operand(E, A) :- ccl_type_of(E, T), T \== unknown, ( ir_has_typedef(T) -> ir_type_aka(T, A) ; \+ ir_anon_in(T), ck_c_type_text(T, A) ), atom(A).
 ir_anon_in(T) :- ck_sub_term(X, T), X == anon, !.
 %% ... a record that is declared only, where the expression wants it whole, by the form that wants it (1.6.196, ir_inc_node/2)

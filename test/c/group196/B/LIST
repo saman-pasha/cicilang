@@ -150,6 +150,14 @@ hidtype|w|hidtype5.c|
 hidtype|r|hidtype6.c|
 condecl|w|condecl1.c|
 condecl|w|condecl2.cpp|
+madetype|w|madetype1.c|-ferror-limit=0
+madetype|w|madetype2.c|-ferror-limit=0 -Wno-unused-value
+madetype|w|madetype3.c|
+madetype|w|madetype4.cpp|-ferror-limit=0
+madetype|w|madetype5.cpp|-ferror-limit=0 -Wno-unused-value
+madetype|w|madetype6.cpp|-ferror-limit=0
+madetype|w|madetype7.cpp|
+madetype|w|madetype8.c|-D_GNU_SOURCE -ferror-limit=0
 newlines|w|newlines1.cpp|
 newnarrow|w|newnarrow1.cpp|
 newnarrow|r|newnarrow2.cpp|-lc++abi
