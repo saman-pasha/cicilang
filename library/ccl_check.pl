@@ -638,7 +638,8 @@ ck_gs(declaration(L, Sto, _, Vs), P) :- !, ( ck_initialized_local(Sto, Vs) -> fo
 ck_gs(typedef(L, Vs), P) :- is_list(Vs), !, ck_gs_vms(L, Vs, vla_typedef, P).
 ck_gs(defer(L, Tag, _), P) :- !, ( ck_jumpless_defer(Tag) -> ( Tag == [] -> K = dtor ; K = cleanup ), ck_gs_decl(P, n(L, K)) ; true ).
 ck_gs(expr(L, E), P) :- !, ( integer(L), L > 0 -> nb_setval('$ck_gs_line', L) ; true ), ck_gs(E, P).
-ck_gs(switch(_, E, S), P) :- !, ck_gs(E, P), nb_getval('$ck_gs_sw', Sw0), nb_getval('$ck_gs', KS), nb_setval('$ck_gs_sw', sw(P, KS)), ck_gs(S, P), nb_setval('$ck_gs_sw', Sw0).
+ck_gs(switch(_, E, S), P) :- !, ck_gs(E, P), nb_getval('$ck_gs_sw', Sw0), nb_getval('$ck_gs', KS0), KS is KS0 + 1, nb_setval('$ck_gs_sw', sw(P, KS)),   % (its place is after what is noted: `int x = 1; switch (x) {' passed x, 1.6.214)
+    ck_gs(S, P), nb_setval('$ck_gs_sw', Sw0).
 ck_gs(case(L, _, S), P) :- !, ck_gs_case(L, P), ck_gs(S, P).
 ck_gs(default(L, S), P) :- !, ck_gs_case(L, P), ck_gs(S, P).
 ck_gs(for(L, decl(_, Vs), _, _, S), P) :- !, ck_gs_into(( ck_initialized_local(none, Vs) -> true ; fail ), n(L, init), S, P).
@@ -1697,9 +1698,8 @@ ck_returns_static(Ps, Es, Vs, B) :-
 %% the caller, `plain pointer not consumed'. A name by its every declaration, none a parameter's; one whose address is taken, or which a reference binds, may be written
 %% elsewhere and is none; the names are taken together, each that has another value taken away until none is
 ck_static_locals(Ps, Vs, B, SNs) :- \+ ( ccl_lang(cpp), nb_current('$ck_sr_fn', F), catch(cpp_library_function(F), _, fail) ),
-    findall(v(N, Sto, T), ( member(v(N, Sto, T), Vs) ; ck_sub_term(for_each(_, var(N, T, _), _, _), B), Sto = none ), Ws),
-    findall(N-K, ( member(v(N, _, _), Ws), atom(N), \+ ( member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ) ), forall(member(v(N, Sto1, T1), Ws), ( \+ memberchk(Sto1, [static, extern]), ck_static_local_kind(T1, K1), nb_setval('$ck_slk', K1) )), nb_getval('$ck_slk', K),
-                   \+ ( K == ptr, ck_ptr_written_elsewhere(N, Ws, B) ) ), Cs0), sort(Cs0, Cs), Cs \== [],
+    findall(N-K, ( member(v(N, _, _), Vs), atom(N), \+ ( member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ) ), forall(member(v(N, Sto1, T1), Vs), ( \+ memberchk(Sto1, [static, extern]), ck_static_local_kind(T1, K1), nb_setval('$ck_slk', K1) )), nb_getval('$ck_slk', K),
+                   \+ ( K == ptr, ck_ptr_written_elsewhere(N, Vs, B) ) ), Cs0), sort(Cs0, Cs), Cs \== [],
     findall(N-V, ( member(N-_, Cs), ck_static_local_source(N, B, V) ), Ss), ck_static_locals_close(Cs, Ss, SNs).
 %% ... a place in a static object, a literal, a function or a null: a pointer read out of a slot is none, since the function may take what the slot held out of it,
 %% `n = head; head = n->next; return n;', whose result is the caller's to free
@@ -1712,13 +1712,12 @@ ck_static_source(bin('+', A, B)) :- ck_int_plus_ptr(A, B), !, ck_static_source(B
 ck_static_source(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), !, ck_static_source(A).
 ck_static_source(addr(deref(P))) :- !, ck_static_source(P).
 ck_static_source(addr(arrow(P, _))) :- !, ck_static_source(P).
-ck_static_source(addr(index(P, _))) :- \+ ck_array_typed(P), !, ck_static_source(P).
 ck_static_source(V) :- \+ ck_global_slot(V), ( V = id(_) ; V = addr(_) ; ck_static_array_place(V) ; atom(V) ; V =.. [F|_], memberchk(F, [str, wstr, u8str, u16str, u32str, lstr]) ), !, ck_static_value(V).
 ck_static_local_kind(ref(_, _), ref) :- !.
 ck_static_local_kind(rref(_, _), ref) :- !.
 ck_static_local_kind(T, ptr) :- catch(ck_is_pointer_type(T), _, fail), \+ ck_own_type(T), \+ ccl_tie_of(T, _).
-%% ... the values that a name is given: a declaration's, an assignment's, a range's elements; a step and `+= n' stay in the object
-ck_static_local_source(N, B, V) :- ck_sub_term(X, B), nonvar(X), ( X = var(N0, _, I), N0 == N, I \== none, ( I = init([item(_, V)]) -> true ; V = I ) ; X = for_each(_, var(N0, _, _), R, _), N0 == N, V = index(R, int(0)) ; X = assign(Op, id(N0), V0), N0 == N, ( memberchk(Op, ['+=', '-=']) -> fail ; Op == '=' -> V = V0 ; V = none ) ).
+%% ... the values that a name is given: a declaration's, an assignment's; a step and `+= n' stay in the object
+ck_static_local_source(N, B, V) :- ck_sub_term(X, B), nonvar(X), ( X = var(N0, _, I), N0 == N, I \== none, ( I = init([item(_, V)]) -> true ; V = I ) ; X = assign(Op, id(N0), V0), N0 == N, ( memberchk(Op, ['+=', '-=']) -> fail ; Op == '=' -> V = V0 ; V = none ) ).
 ck_ptr_written_elsewhere(N, Ws, B) :- ck_sub_term(X, B), nonvar(X),
     (   X = addr(id(N0)), N0 == N ; functor(X, gnu_asm, _), ck_sub_term(id(N0), X), N0 == N
     ;   ccl_lang(cpp), ( X = var(M, _, I), I == id(N), member(v(M, _, T), Ws), ( T = ref(_, _) ; T = rref(_, _) ) ; X = call(F, As), is_list(As), nth0(K0, As, A), A == id(N), K is K0 + 1, \+ ck_arg_kept(F, K) ) ), !.
@@ -3710,7 +3709,7 @@ ck_stmt(empty, St, St) :- !.
 ck_stmt(expr(L, assign('=', id(N), E)), St0, St) :- atom(N), sub_atom(N, 0, 5, _, '$tmpv'), \+ ( catch(ccl_declared(N, T), _, fail), ccl_holds_instance(T) ), !, ck_stmt(expr(L, E), St0, St).   % a call's class value thrown away, in the temporary that the desugaring gives it (cpp_dropped/2, 1.6.196): the call, as a statement of it is -- but one that holds an instance is given its value, which its flagged destructor drops (1.6.214)
 ck_stmt(expr(L, E), _, _) :- ck_dropped_value(E), !, ck_line(L), ck_fail(dropped_temporary, temporary, E).   % a call's value that has a drop, thrown away (0.262)
 ck_stmt(expr(L, E), _, _) :- ck_dropped_memory(E, D), !, ck_line(L), ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % new memory thrown away (0.309)
-ck_stmt(expr(L, E), St0, dead) :- ck_noreturn_call(E), !, ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, _).   % a call that does not return ends its path (1.6.15)
+ck_stmt(expr(L, E), St0, dead) :- ck_noreturn_call(E), !, ( St0 \== dead, \+ ( E = call(id(F), _), nb_current('$ck_noreturn_fns', Fs), memberchk(F, Fs) ) -> nb_setval('$ck_live_return', yes) ; true ), ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, _).   % a call that does not return ends its path (1.6.15)
 ck_stmt(expr(L, E), St0, St) :- !, ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, St).
 ck_stmt(defer(L, ['$autodrop'(V)], _), St0, St) :- !, ck_line(L), ck_defer(St0, '$autodrop'(L, V), St).   % an object's drop (0.262): its mark is the defer
 ck_stmt(defer(L, ['$autodrops'(V)], _), St0, St) :- !, ck_line(L), ck_defer(St0, '$autodrop'(L, V), St).   % an array's elements' drops (1.6.137)
@@ -6286,6 +6285,7 @@ ck_const_type(T) :- ( T = base(Q, _), memberchk(const, Q) -> true ; catch(ccl_re
 %% or a function was its term in the message
 ck_c_type_text(T, Text) :- ck_c_decl_text(T, '', B, D),
     ( D == '' -> Text = B ; sub_atom(D, 0, 1, _, '[') -> atom_concat(B, D, Text) ; atomic_list_concat([B, ' ', D], Text) ).
+ck_c_decl_text(ptr(Q, T), D, B, D) :- ccl_lang(c), is_list(Q), memberchk('_Atomic', Q), !, ck_c_type_text(ptr([], T), P), findall(W, ( member(W, [const, volatile]), memberchk(W, Q) ), Ws), append(Ws, [''], Ws1), atomic_list_concat(Ws1, ' ', Q1), atomic_list_concat([Q1, '_Atomic(', P, ')'], B).   % `_Atomic(char *)' (1.6.214)
 ck_c_decl_text(T0, D0, B, D) :- ck_c_ptr_glyph(T0, Q, T, G), !, ck_c_ptr_quals(Q, G, P),   % a pointer's `*', Apple's block pointer's `^' (1.6.14)
     ( D0 == '' -> D1 = P ; P \== G, \+ sub_atom(D0, 0, 1, _, '[') -> atomic_list_concat([P, ' ', D0], D1) ; atom_concat(P, D0, D1) ),   % `const char *const[2]', as clang spells it
     ck_c_decl_text(T, D1, B, D).

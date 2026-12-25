@@ -948,7 +948,7 @@ ccl_record_elided(MT, V) :- V \= init(_), ccl_record_type(MT), \+ ccl_built_clas
 ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT),   % ... AND IN C++ A CLASS'S VALUE THAT NO CONVERSION MAKES A VALUE OF THE PLAIN RECORD (1.6.156; [dcl.init.aggr]/16): `O o = { X(), 2 };' over
     catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), cpp_class_of_type(T, XC), ( cpp_class_of_type(MT, C) -> XC \== C, \+ ccl_built_class(MT), \+ cpp_derives(XC, C) ; true ), \+ cpp_conv_op(implicit, V, XC, MT, _, _) ), _, fail), !.   % `struct O { I i; int b; }' gives `i.a' X's `operator int()', where it was `no viable conversion from 'X' to 'I''
 ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT), \+ ccl_built_class(MT), ccl_read_class(V, XC, XR), ccl_resolve_type(MT, base(_, [R])), ccl_tag_name(R, C), XC \== C, \+ ccl_read_converts(V, XR, XC, C, MT), !.   % ... at the read, where no class is registered yet, by the class's own words: `W w[] = {1, 2, Q{6}, 7};' (1.6.196); never a class of constructors, whose own the item is (1.6.214): `S s[2] = {Circle{1}, Rect{2, 3}};' over `S(Circle)' and `S(Rect)'
-ccl_record_elided(MT, V) :- V \= init(_), \+ ccl_lang(cpp), ccl_record_type(MT), catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), ccl_record_tag(T, A), ccl_record_tag(MT, B) ), _, fail), A \== B, !.   % ... AND A RECORD'S VALUE THAT IS NONE OF THE MEMBER'S IS ITS FIRST MEMBER'S (1.6.196; C17 6.7.9/13, /20): `struct W ws[2] = {a, r, {{l, l, 6}, l}};' over `struct W { struct V v; enum Dir e; }' and a V `a'
+ccl_record_elided(MT, V) :- V \= init(_), \+ ccl_lang(cpp), ccl_record_type(MT), catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), ( ccl_record_tag(T, A), ccl_record_tag(MT, B) -> true ; ccl_record_type(T), ccl_type_canon(T, A), ccl_type_canon(MT, B) ) ), _, fail), A \== B, !.   % ... AND A RECORD'S VALUE THAT IS NONE OF THE MEMBER'S IS ITS FIRST MEMBER'S (1.6.196; C17 6.7.9/13, /20): `struct W ws[2] = {a, r, {{l, l, 6}, l}};' over `struct W { struct V v; enum Dir e; }' and a V `a'
 ccl_record_tag(T, A) :- ccl_resolve_type(T, base(_, [S])), ( S = struct(A, _) ; S = union(A, _) ), atom(A), A \== anon.
 %% the class of an item as the reader has it, `Q{6}', `E(3)', a name or a call of the type, and its term
 ccl_read_class(V, C, R) :- ( ( V = braced_temp(call(id(N), _)) ; V = call(id(N), _) ), atom(N), catch(ccl_resolve_type(base([], [typedef(N)]), T), _, fail), T = base(_, [R]), ccl_tag_name(R, C) -> true ; catch(( ccl_type_of(V, T0), ccl_unref(T0, T1), ccl_resolve_type(T1, T) ), _, fail), T = base(_, [R]), ccl_tag_name(R, C) ).
@@ -1401,6 +1401,7 @@ ccl_type_of(call(id('__builtin_ccl_select'), [C, A, B]), T) :- !, ccl_type_of(A,
 ccl_type_of(call(id('__builtin_shufflevector'), [A, _|Is]), T) :- ccl_type_of(A, AT), ccl_vector_parts(AT, K, _, E), !, length(Is, N), T = base([], [vec(K, N, E)]).
 ccl_type_of(call(id(B), [A]), T) :- ccl_vec_reduce(B, _), !, ( ccl_type_of(A, AT), ccl_vector_parts(AT, _, _, E) -> T = E ; T = unknown ).
 ccl_type_of(braced_temp(E), T) :- !, ccl_type_of(E, T).   % `T{a, b}' (reader version 113): the call it was before
+ccl_type_of(call(id(F), _), T) :- atom(F), nb_current('$ir_implicit_fns', Ns), Ns \== [], memberchk(F, Ns), ccl_lang(c), !, T = base([], [int]).   % a function that nothing declares, after its error (1.6.214): `printf("%g\n", nosuch(1))' said its format nothing
 ccl_type_of(call(F, _), T) :- !,
     (   F = id(N), ccl_declared(N, fn(R, _, _)) -> ccl_unref(R, T)
     ;   ccl_type_of(F, FT), ccl_resolve_type(FT, FT1),
@@ -1437,6 +1438,7 @@ ccl_type_of(coro_mem, ptr([], base([], [void]))) :- !.
 ccl_type_of(alloc(_, T, _), ptr([], T)) :- !.                                      % an allocation function's block, of the type it is made for (0.202)
 ccl_type_of(dealloc(_, _, _), base([], [void])) :- !.
 ccl_type_of(label_addr(_, _), ptr([], base([], [void]))) :- !.   % GNU's address of a label, a `void *' (1.6.79)
+ccl_type_of('$narrow_checked'(_, E), T) :- !, ccl_type_of(E, T).   % a braced item as the desugaring marks it (1.6.214)
 ccl_type_of(addr(E), T) :- !, ccl_type_of(E, ET), ( ET == unknown -> T = unknown ; T = ptr([], ET) ).
 ccl_type_of(neg(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.
 ccl_type_of(pos(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.   % `+z' is the complex itself (6.5.3.3/2; 0.194): <tgmath.h> types its argument by `__typeof__ (+(expr))'
@@ -1691,7 +1693,8 @@ ccl_place_free(T, T).
 ccl_place_free_q([], []).
 ccl_place_free_q([X|Xs], Ys) :- ( ( X == packed ; X = aligned(_) ; X = ualign(_) ) -> Ys = Ys1 ; Ys = [X|Ys1] ), ccl_place_free_q(Xs, Ys1).
 ccl_canon_specs([], []).
-ccl_canon_specs([S|Ss], [K|Ks]) :- ( S = struct(Tag, _) -> K = struct(Tag) ; S = union(Tag, _) -> K = union(Tag) ; S = enum(Tag, _) -> K = enum(Tag) ; K = S ), ccl_canon_specs(Ss, Ks).
+ccl_canon_specs([S|Ss], [K|Ks]) :- ( S =.. [F, anon, Ms], is_list(Ms), memberchk(F, [struct, union]), ccl_lang(c) -> K =.. [F, anon(Ms)] ; S = struct(Tag, _) -> K = struct(Tag) ; S = union(Tag, _) -> K = union(Tag) ;   % C's unnamed record by its members (1.6.214): `A *p = b;' over `typedef struct { int k; } A;' and a B of others was built
+     S = enum(Tag, _) -> K = enum(Tag) ; K = S ), ccl_canon_specs(Ss, Ks).
 %% GCC'S __builtin_types_compatible_p(T1, T2) IN C (0.258; GCC's manual, Other Builtins; C17 6.2.7): 1 where the two types, their top
 %% qualifiers set aside, are compatible, else 0 -- an integer constant, which `_Static_assert' and an array's bound take. Two types are
 %% where their canonical forms (ccl_type_canon/2, `_Generic''s) are one, arrays where their elements are and a bound is unknown or both
@@ -2214,6 +2217,7 @@ ccl_c_rvalue_form(not(_)).
 ccl_c_rvalue_form(bitnot(_)).
 ccl_c_rvalue_form(cast(_, _)).
 ccl_c_rvalue_form(addr(_)).
+ccl_c_rvalue_form(member(stmt_expr(block([expr(0, _)])), _)).   % `s->m' over a record, whose object clang reads (1.6.214, ir_rc_dots/4)
 ccl_c_rvalue_form(member(E, _)) :- ccl_c_rvalue_form(E).
 ccl_c_rvalue_form(X) :- compound(X), functor(X, F, 1), memberchk(F, [sizeof, sizeof_type, alignof_expr, alignof_type]).   % nor a sizeof's value (1.6.214): `sizeof(int) = 3' was `not lowered yet'
 ccl_c_rvalue_form(X) :- compound(X), X =.. [F, V], memberchk(F, [int, uint, long, ulong, llong, ullong, float, ldbl, chr]), atomic(V).   % A LITERAL IS NO LVALUE (1.6.76; C17 6.5.1/4, 6.4.4): `&5' was the safe part's `plain pointer not consumed', a string literal aside, which is one
