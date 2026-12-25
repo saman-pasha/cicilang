@@ -1348,13 +1348,13 @@ ccl_type_of(chr(_), base([], [char])) :- ccl_lang(cpp), !.   % C++: a character 
 ccl_type_of(chr(_), base([], [int])) :- !.
 ccl_type_of(str(_), ptr([], base(Q, [char]))) :- !, ccl_literal_quals(Q).   % the pointer a literal decays to: `const char *' in C++, whose literal is `const char[N]' ([lex.string]/10; 0.167), `char *' in C, whose is `char[N]' (6.4.5/6)
 ccl_type_of(wstr(_), ptr([], base(Q, Ws))) :- !, ccl_literal_quals(Q), ir_wchar_words(Ws).   % C's wchar_t is the target's __WCHAR_TYPE__, an int or an unsigned int (1.6.181)                          % L"...": wchar_t's, u"..." char16_t's, U"..." char32_t's
-ccl_type_of(u16str(_), ptr([], base(Q, [char16_t]))) :- !, ccl_literal_quals(Q).
-ccl_type_of(u32str(_), ptr([], base(Q, [char32_t]))) :- !, ccl_literal_quals(Q).
+ccl_type_of(u16str(_), ptr([], base(Q, Ws))) :- !, ccl_literal_quals(Q), ccl_wide_of(u16str, Ws).   % C's char16_t and char32_t are typedefs of unsigned short and unsigned int (1.6.230; C17 7.28/2): `_Generic(u'a', unsigned short: 1, default: 2)' was 2
+ccl_type_of(u32str(_), ptr([], base(Q, Ws))) :- !, ccl_literal_quals(Q), ccl_wide_of(u32str, Ws).
 ccl_type_of(u8str(_), ptr([], base(Q, [char8_t]))) :- ccl_lang(cpp), !, ccl_literal_quals(Q).   % u8"...": C++20's `const char8_t[N]', C23's `char8_t[N]', the typedef of unsigned char (0.196; the node is C23's and C++20's alone, ccl_string_node/3)
 ccl_type_of(u8str(_), ptr([], base([], [unsigned, char]))) :- !.
 ccl_type_of(wchr(_), base([], Ws)) :- !, ir_wchar_words(Ws).
-ccl_type_of(u16chr(_), base([], [char16_t])) :- !.
-ccl_type_of(u32chr(_), base([], [char32_t])) :- !.
+ccl_type_of(u16chr(_), base([], Ws)) :- !, ccl_wide_of(u16str, Ws).
+ccl_type_of(u32chr(_), base([], Ws)) :- !, ccl_wide_of(u32str, Ws).
 ccl_type_of(global_fn(N), T) :- !, ( ccl_gdeclared(N, T0) -> T = T0 ; T = unknown ).   % the file's function that a qualified call names beside a local of its name (1.6.34, cpp_global_callee/2)
 ccl_type_of(id(N), T) :- nb_current('$ccl_ns_held', [_|_]), ccl_lang(cpp), catch(ccl_ns_obj_type(id(N), T0), _, fail), !, ccl_unref(T0, T).   % a namespace's object, by its path (1.6.214)
 ccl_type_of(id(N), unknown) :- nb_current('$ccl_vparams', [_|_]), atom(N), ccl_value_param(N), !.   % a template's value parameter, whatever the file declares by its name (1.6.214): `template <class T, unsigned N> struct R { T a[N]; };' beside `enum class D { N };' was `value of type 'D' is not implicitly convertible to '__size_t'', and beside `double N;' a floating bound

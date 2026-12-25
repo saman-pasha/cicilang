@@ -6446,9 +6446,9 @@ dr_paste(A, B, LT, Ps) :- pp_spell(A, C1), pp_spell(B, C2), append(C1, C2, Cs), 
 dr_paste_lex(Cs, Ts) :- dr_lex_punct(Cs, Ts0), ( nb_current('$dr_sp', yes) -> Ts = Ts0 ; dr_norm_toks(Ts0, Ts) ).
 dr_toks_spell([], []).
 dr_toks_spell([T|Ts], Cs) :- pp_spell(T, C0), ( Ts == [] -> Cs = C0 ; append(C0, [0' |C1], Cs), dr_toks_spell(Ts, C1) ).   % the white space is not the file's: the words of a literal ask none
-dr_hash_string(Cs0, T) :- dr_hash_esc(Cs0, no, Cs), ( nb_current('$dr_sp', yes) -> findall(C, ( member(C, Cs), C =\= 0'\\ ), Cs9), append([34|Cs9], [34], C1), atom_codes(A, C1), T = tok(lit, A, 0) ; T = tok(str, Cs0, 0) ).   % (its escapes are the preprocessor's words, 1.6.220, pp_str_said/3)
+dr_hash_string(Cs0, T) :- dr_hash_esc(Cs0, no, Cs), ( nb_current('$dr_sp', yes) -> findall(C, ( member(C, Cs), C =\= 0'\\, C =\= 0'" ), Cs9), append([34|Cs9], [34], C1), atom_codes(A, C1), T = tok(lit, A, 0) ; T = tok(str, Cs0, 0) ).   % (its escapes are the preprocessor's words, 1.6.220, pp_str_said/3; nor is a quote of the text kept, 1.6.230)
 dr_hash_esc([], _, []).
-dr_hash_esc([92, C|Cs], Q, Out) :- integer(Q), !, ( C =:= 34 ; C =:= 92 -> Out = [92, 92, 92, C|Out1] ; Out = [92, 92, C|Out1] ), dr_hash_esc(Cs, Q, Out1).
+dr_hash_esc([92, C|Cs], Q, Out) :- integer(Q), !, ( ( C =:= 34 ; C =:= 92 ) -> Out = [92, 92, 92, C|Out1] ; Out = [92, 92, C|Out1] ), dr_hash_esc(Cs, Q, Out1).
 dr_hash_esc([C|Cs], Q, Out) :- ( C =:= 34 ; C =:= 39 ), !, ( Q == no -> Q1 = C ; Q == C -> Q1 = no ; Q1 = Q ), ( C =:= 34 -> Out = [92, 34|Out1] ; Out = [C|Out1] ), dr_hash_esc(Cs, Q1, Out1).
 dr_hash_esc([C|Cs], Q, [C|Out]) :- dr_hash_esc(Cs, Q, Out).
 dr_macro_bind([], [], []) :- !.

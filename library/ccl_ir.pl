@@ -3706,6 +3706,7 @@ ir_sized_below(E, K) :- ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R)
 ir_ptr_warn(passing, _, _, ptr(_, base(Q, _))) :- memberchk(dying, Q), !.   % the drop of a const object at its scope's end, a call that the program did not write (1.6.214): `const vector<int> u = row(7, 1);' was `passing 'const vector_int *' ... discards qualifiers' in C, twice
 ir_ptr_warn(Site, E, ET, T) :- ET \== unknown, catch(ir_ptr_warn_kind(E, ET, T, K), _, fail), !,
     (   E = str(_), ccl_literal_bytes(E, NB) -> format(atom(A), 'char[~w]', [NB])   % a string literal by its array's type, `'char[4]''
+    ;   ir_str_arr_text(E, A) -> true   % ... and a wide one, `'unsigned int[2]'' (1.6.230)
     ;   catch(ir_src_type(E, ET0), _, fail), catch(ccl_resolve_type(ET0, arr(_, _)), _, fail) -> ir_type_aka(ET0, A)
     ;   ( cpp_src_type(E, ET1) -> true ; catch(ir_src_type(E, ET1), _, fail), ET1 \== unknown, ir_has_typedef(ET1) ) -> ir_type_aka(ET1, A)   % the source by its typedef's name: `'ctext' (aka 'const char *')' (1.6.105)
     ;   ir_type_aka(ET, A) ), ir_type_aka(T, B),
@@ -4087,6 +4088,8 @@ ir_fix_quals(X, Y, X1, Y1) :- ccl_resolve_type(X, RX), ccl_resolve_type(Y, RY), 
 %% ... a string literal by its array's type, `'char[4]'' for "str", as clang names it (1.6.86): it was `'char *''
 ir_str_arr_text(str(Cs), A) :- is_list(Cs), length(Cs, N), N1 is N + 1, atomic_list_concat(['char[', N1, ']'], A).
 ir_str_arr_text(wstr(S), A) :- ccl_lang(c), catch(ccl_utf8_count(S, N), _, fail), N1 is N + 1, ir_wchar_words(Ws), ir_type_text(arr(int(N1), base([], Ws)), A).   % a wide one's (1.6.214)
+ir_str_arr_text(u16str(S), A) :- ccl_lang(c), catch(ccl_utf16_count(S, N), _, fail), N1 is N + 1, ccl_wide_of(u16str, Ws), ir_type_text(arr(int(N1), base([], Ws)), A).   % (1.6.230)
+ir_str_arr_text(u32str(S), A) :- ccl_lang(c), catch(ccl_utf8_count(S, N), _, fail), N1 is N + 1, ccl_wide_of(u32str, Ws), ir_type_text(arr(int(N1), base([], Ws)), A).
 ir_c_lvalue(id(N)) :- atom(N), \+ catch(ccl_enum_value(N, _), _, fail), catch(ccl_type_of(id(N), T), _, fail), nonvar(T), \+ ( compound(T), T = fn(_, _, _) ), !.
 ir_c_lvalue(deref(_)).
 ir_c_lvalue(member(X, _)) :- \+ X = stmt_expr(_).
@@ -4954,11 +4957,11 @@ ir_expr_(u8str(S), Ref, T, ptr) :- !, ir_string(S, Ref), ( ccl_lang(cpp) -> T = 
 %% the WIDE LITERALS: the UTF-8 bytes both lexers keep, decoded into code points, one element each (i32 for wchar_t
 %% and char32_t, i16 for char16_t), a private constant like a plain string's
 ir_expr_(wstr(S), Ref, ptr([], base([], Ws)), ptr) :- !, ir_wstring(S, i32, Ref), ir_wchar_words(Ws).   % C's by __WCHAR_TYPE__ (1.6.181)
-ir_expr_(u16str(S), Ref, ptr([], base([], [char16_t])), ptr) :- !, ir_wstring(S, i16, Ref).
-ir_expr_(u32str(S), Ref, ptr([], base([], [char32_t])), ptr) :- !, ir_wstring(S, i32, Ref).
+ir_expr_(u16str(S), Ref, ptr([], base([], Ws)), ptr) :- !, ir_wstring(S, i16, Ref), ccl_wide_of(u16str, Ws).
+ir_expr_(u32str(S), Ref, ptr([], base([], Ws)), ptr) :- !, ir_wstring(S, i32, Ref), ccl_wide_of(u32str, Ws).
 ir_expr_(wchr(C), C, base([], Ws), i32) :- !, ir_wchar_words(Ws).
-ir_expr_(u16chr(C), C, base([], [char16_t]), i16) :- !.
-ir_expr_(u32chr(C), C, base([], [char32_t]), i32) :- !.
+ir_expr_(u16chr(C), C, base([], Ws), i16) :- !, ccl_wide_of(u16str, Ws).
+ir_expr_(u32chr(C), C, base([], Ws), i32) :- !, ccl_wide_of(u32str, Ws).
 ir_expr_(id(N), _, _, _) :- ir_early(N), !, ir_fail(undeclared_use('$rc')).
 %% A CONST OBJECT OF STATIC STORAGE WHOSE VALUE THE FILE GIVES IS READ AS THE VALUE (1.6.196; clang's tryEmitAsConstant, C alone):
 %% `static const int K = 5; return K;' is `ret i32 5' and `k.b' of a const structure its item, where this lowering loaded each -- one

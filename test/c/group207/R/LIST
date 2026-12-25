@@ -434,3 +434,8 @@ mended|w|mm_parensdead.cpp|
 mended|w|mm_constdead.c|
 mended|w|mm_constdead.cpp|
 mended|w|mm_cxstruct.cpp|
+mended|w|mm_widesign.c|
+mended|w|mm_hashquote.c|
+mended|w|mm_hashquote.cpp|
+mended|r|mm_wgen.c|
+mended|r|mm_wuse.c|
