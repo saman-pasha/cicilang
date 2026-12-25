@@ -236,6 +236,10 @@ ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_ev
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_truth(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
     ( X1 == Z -> V = Z ; ccl_const_truth(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
+%% ... `0 && 1 / 0' and `1 || 1 / 0' are the constants 0 and 1, the division by zero never evaluated (1.6.214; C17 6.5.13/4, 6.5.14/4, 6.6/3): an
+%% enumerator, a bound, a case and a static assertion over one were refused, `expression is not an integer constant expression'. An operand that
+%% is no constant but for such a division alone is meant; a call's, `0 && f()', is no integer constant expression as before
+ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ), X1 =:= Z, ccl_cv_undivided(B, B1), B1 \== B, catch(ccl_const_eval(B1, _), _, fail), !, V = Z.
 %% ... AND C'S COMPARISON OF FLOATING CONSTANTS AND THEIR TRUTH VALUE (1.6.214; clang's constant evaluator): `_Static_assert(FLT_EPSILON < 1e-5, "m")', `enum { A = 1.5 > 1 };' and `case
 %% 2.0 < 3:' were refused, an operand that folds to no integer; a value past a double's own form is left alone (ir_fp_value/2)
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op, ['<', '>', '<=', '>=', '==', '!=']), ccl_const_fp(A, X), ccl_const_fp(B, Y), ( ccl_fp_holds(Op, X, Y) -> V = 1 ; V = 0 ).
@@ -251,6 +255,12 @@ ccl_fp_holds('<=', X, Y) :- X =< Y.
 ccl_fp_holds('>=', X, Y) :- X >= Y.
 ccl_fp_holds('==', X, Y) :- X =:= Y.
 ccl_fp_holds('!=', X, Y) :- X =\= Y.
+%% ... a term with each division by a constant zero in it made a 1 (1.6.214)
+ccl_cv_undivided(bin(Op, _, B), int(1)) :- memberchk(Op, ['/', '%']), catch(ccl_const_eval(B, V), _, fail), V =:= 0, !.
+ccl_cv_undivided(X, Y) :- compound(X), \+ is_list(X), X =.. [F|As], !, ccl_cv_undivided_(As, Bs), Y =.. [F|Bs].
+ccl_cv_undivided(X, X).
+ccl_cv_undivided_([], []).
+ccl_cv_undivided_([A|As], [B|Bs]) :- ccl_cv_undivided(A, B), ccl_cv_undivided_(As, Bs).
 %% a class's enumerations that are not scoped, as its members have them or, once the desugaring has split them out, by their tags, `K.E' and `K.anon' (1.6.214)
 ccl_path_tag(P, C, Ms) :- \+ ( member(S, P), \+ atom(S) ), ( P = [global|P1] -> true ; P1 = P ), P1 \== [], ( P1 = [_, _|_], atomic_list_concat(P1, '.', C), ccl_tag(C, Ms) -> true ; P1 = [K|R], ccl_tag(K, Ms0), ccl_path_in(R, Ms0, Ms) -> atomic_list_concat(P1, '.', C) ; last(P1, C), ccl_tag(C, Ms) ), is_list(Ms), !.
 ccl_path_in([], Ms, Ms).
@@ -929,7 +939,7 @@ ccl_aligned_for(PT, K) :- ccl_resolve_type(PT, ptr(_, E)), once(( ccl_resolve_ty
 ccl_record_elided(MT, V) :- V \= init(_), ccl_record_type(MT), \+ ccl_built_class(MT), ( ccl_string_item(V) -> true ; catch(ccl_type_of(V, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), ( ccl_scalar_value_type(T) -> true ; catch(once(ccl_resolve_type(T, T1)), _, fail), ( T1 = fn(_, _, _) ; T1 = arr(_, _) ) ) ), !.
 ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT),   % ... AND IN C++ A CLASS'S VALUE THAT NO CONVERSION MAKES A VALUE OF THE PLAIN RECORD (1.6.156; [dcl.init.aggr]/16): `O o = { X(), 2 };' over
     catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), cpp_class_of_type(T, XC), ( cpp_class_of_type(MT, C) -> XC \== C, \+ ccl_built_class(MT), \+ cpp_derives(XC, C) ; true ), \+ cpp_conv_op(implicit, V, XC, MT, _, _) ), _, fail), !.   % `struct O { I i; int b; }' gives `i.a' X's `operator int()', where it was `no viable conversion from 'X' to 'I''
-ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT), ccl_read_class(V, XC, XR), ccl_resolve_type(MT, base(_, [R])), ccl_tag_name(R, C), XC \== C, \+ ccl_read_converts(V, XR, XC, C, MT), !.   % ... at the read, where no class is registered yet, by the class's own words: `W w[] = {1, 2, Q{6}, 7};' (1.6.196)
+ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT), \+ ccl_built_class(MT), ccl_read_class(V, XC, XR), ccl_resolve_type(MT, base(_, [R])), ccl_tag_name(R, C), XC \== C, \+ ccl_read_converts(V, XR, XC, C, MT), !.   % ... at the read, where no class is registered yet, by the class's own words: `W w[] = {1, 2, Q{6}, 7};' (1.6.196); never a class of constructors, whose own the item is (1.6.214): `S s[2] = {Circle{1}, Rect{2, 3}};' over `S(Circle)' and `S(Rect)'
 ccl_record_elided(MT, V) :- V \= init(_), \+ ccl_lang(cpp), ccl_record_type(MT), catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), ccl_record_tag(T, A), ccl_record_tag(MT, B) ), _, fail), A \== B, !.   % ... AND A RECORD'S VALUE THAT IS NONE OF THE MEMBER'S IS ITS FIRST MEMBER'S (1.6.196; C17 6.7.9/13, /20): `struct W ws[2] = {a, r, {{l, l, 6}, l}};' over `struct W { struct V v; enum Dir e; }' and a V `a'
 ccl_record_tag(T, A) :- ccl_resolve_type(T, base(_, [S])), ( S = struct(A, _) ; S = union(A, _) ), atom(A), A \== anon.
 %% the class of an item as the reader has it, `Q{6}', `E(3)', a name or a call of the type, and its term
@@ -1637,7 +1647,7 @@ ccl_type_canon_(base(Q, S), base(Q1, K)) :- !, ccl_layout_free(Q, Q0), msort(Q0,
     ( ( memberchk(short, S2) ; memberchk(long, S2) ) -> delete(S2, int, S3) ; S2 == [unsigned] -> S3 = [int, unsigned] ; S2 == [] -> S3 = [int] ; S3 = S2 ), ccl_canon_specs(S3, K).   % `signed' alone an int (1.6.24)
 ccl_type_canon_(ptr(_, T), ptr(K)) :- !, ccl_type_canon(T, K).
 ccl_type_canon_(arr(N, T), arr(V, K)) :- !, ( ccl_const_eval(N, V) -> true ; V = N ), ccl_type_canon(T, K).
-ccl_type_canon_(fn(R, Ps, V), fn(RK, PKs, V)) :- !, ccl_type_canon(R, RK0), ( ccl_fn_convs(R, Ks) -> RK = conv(Ks, RK0) ; RK = RK0 ), findall(PK, ( member(param(PT, _), Ps), ccl_type_canon(PT, PK0), ccl_canon_param(PK0, PK) ), PKs).
+ccl_type_canon_(fn(R, Ps, V), fn(RK, PKs, V)) :- !, ccl_type_canon(R, RK0), ( ccl_fn_convs(R, Ks) -> RK = conv(Ks, RK0) ; RK = RK0 ), findall(PK, ( member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ccl_type_canon(PT, PK0), ccl_canon_param(PK0, PK) ), PKs).   % ... C++'s parameter with a default argument among them, which was no parameter of the type (1.6.214)
 ccl_type_canon_(T, T).
 %% A FUNCTION TYPE'S PARAMETER OF ARRAY TYPE IS A POINTER, ITS OWN QUALIFIERS NO PART OF THE TYPE (1.6.214; C17 6.7.6.3/7, /8 and /15,
 %% [dcl.fct]/5): `int (*p)(int *) = f;' over `int f(int x[3])', a member's, an argument's and an array of functions' item too, was

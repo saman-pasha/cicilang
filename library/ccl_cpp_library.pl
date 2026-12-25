@@ -61,13 +61,16 @@ cpp_exact_ranked(F, As, Cs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_exact_keyed
     ;   findall(X1, member(_-X1, Ks), Xs), cpp_refuse_tied(fn([F]), Xs, As) ).
 cpp_exact_keyed([], Ks, Ks).
 cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( memberchk(K-_, Ks0) -> Ks1 = Ks0 ; append(Ks0, [K-C], Ks1) ), cpp_exact_keyed(Cs, Ks1, Ks).
+%% ... an array for a reference to a pointer binds the pointer that it decays to, an rvalue ([dcl.init.ref]/5.4.4; 1.6.214): `v.push(b)' over `void push(const T &)' and `void push(T &&)', T a
+%% `char *' and b a `char [4]', was ambiguous
+cpp_arg_decays(R, A) :- catch(ccl_resolve_type(R, ptr(_, _)), _, fail), catch(ccl_type_of(A, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, arr(_, _)), _, fail).
 cpp_exact_better(X, Y, As) :- cpp_ics_cmps(X, Y, As, Rs), \+ memberchk(worse, Rs), memberchk(better, Rs), !.
 cpp_ics_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- !, ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( Q = param(QT, _) ; Q = param(QT, _, _) ), !,
     cpp_ics_cmp(PT, QT, A, R), cpp_ics_cmps(Ps, Qs, As, Rs).
 cpp_ics_cmps(_, _, _, []).
 cpp_ics_cmp(PT, QT, A, R) :- cpp_ics_ref(PT, KP, RP), cpp_ics_ref(QT, KQ, RQ), !,
-    (   KP == rref, KQ == ref, \+ cpp_arg_lvalue(A) -> R = better
-    ;   KP == ref, KQ == rref, \+ cpp_arg_lvalue(A) -> R = worse
+    (   KP == rref, KQ == ref, ( \+ cpp_arg_lvalue(A) -> true ; cpp_arg_decays(RP, A) ) -> R = better
+    ;   KP == ref, KQ == rref, ( \+ cpp_arg_lvalue(A) -> true ; cpp_arg_decays(RQ, A) ) -> R = worse
     ;   KP == KQ, cpp_cv_quals(RP, QP), cpp_cv_quals(RQ, QQ), cpp_cv_fewer(QP, QQ) -> R = better
     ;   KP == KQ, cpp_cv_quals(RP, QP), cpp_cv_quals(RQ, QQ), cpp_cv_fewer(QQ, QP) -> R = worse
     ;   R = same ).
@@ -106,11 +109,11 @@ cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', C
 %% `int i' took the first declared, where clang++ says `call to 'f' is ambiguous'. Asked where the best one has such a twin
 %% of its score; each overload of the name the program's, the program's code alone
 cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_twin_cores(Ps, Ks),
-    cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_twin_cores(Q, Ks1), Ks1 == Ks,
+    cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, \+ cpp_same_params(Ps, Q), cpp_twin_cores(Q, Ks1), Ks1 == Ks,   % one declared again through a typedef is one function (1.6.214): `int mine(size_t n);' beside `int mine(unsigned long n) { ... }'
     cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_refuse_tied(fn([F]), Cands, As).
 cpp_twin_ambiguous(_, _, _, _).
 %% ... each overload of the name the program's, one that it only declares too (1.6.214): `int f(long); int f(unsigned long);' and `f(3)' took the first
-cpp_fn_of_program(F) :- forall('$cpp_fn'(F, K, _, _, O), ( O = own(_) ; O = decl(_, _), once('$cpp_fn_at'(F, K, _, _, _)) )).
+cpp_fn_of_program(F) :- forall('$cpp_fn'(F, K, _, _, O), ( O = own(_) ; O = decl(_, _), once('$cpp_fn_at'(F, K, _, _, _)), \+ '$cpp_hdr_decl'(F, K) )).
 cpp_twin_cores([], []).
 cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_twin_core(T, K), cpp_twin_cores(Ps, Ks).
 cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail),   % a class's own typedef that hides a file's of the name: `typedef int N; struct A { typedef long N; int a(N); int a(int); }' called a(1L) was `ambiguous' (1.6.214)
@@ -125,12 +128,13 @@ cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, 
 %% reference, or arithmetic in both over an arithmetic argument; the best one is to be better at one and worse at none.
 %% Each overload of the name the program's, the program's code alone
 cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_params_key(Ps, K0),
-    member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
+    member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, \+ cpp_same_params(Ps, Q), cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
     cpp_refuse_tied(fn([F]), Cands, As).
 cpp_rank_ambiguous(_, _, _, _).
 cpp_arith_cmps(_, _, [], []) :- !.
 cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( Q = param(QT, _) ; Q = param(QT, _, _) ), !,
-    (   cpp_user_convs(PT, QT, A) -> R = same
+    (   cpp_class_cmp(PT, QT, A, R0) -> R = R0
+    ;   cpp_user_convs(PT, QT, A) -> R = same
     ;   cpp_std_over_user(PT, QT, A) -> R = better
     ;   cpp_std_over_user(QT, PT, A) -> R = worse
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), KP == KQ -> R = same
@@ -138,6 +142,17 @@ cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), cpp_arg_fit(PT, A1, SP), cpp_arg_fit(QT, A1, SQ), SP > 0, SQ > 0
     ->  ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same ) ),
     cpp_arith_cmps(Ps, Qs, As, Rs).
+%% ... AN ARGUMENT OF A CLASS FOR TWO OF ITS BASES, OR FOR ITSELF AND A BASE, IS BETTER AT THE NEARER ([over.ics.rank]/4.4; 1.6.214), by value, by a reference and by a
+%% pointer, a pointer to void the last: `adv(r, 1)' of `adv(in_t, int)' beside `adv(fw_t, long)' over an object of a class derived from fw_t, itself derived from in_t,
+%% took the nearer base's, where clang++ says `call to 'adv' is ambiguous'. Two bases of which neither is the other's rank alike,
+%% and the class itself or a base is better than a class that a constructor or a conversion function gives (/2.2)
+cpp_class_cmp(PT, QT, A, R) :- cpp_ics_class(PT, W, CP), cpp_ics_class(QT, W, CQ), CP \== CQ, catch(cpp_arg_type(A, AT), _, fail), cpp_ics_class(AT, W, D),
+    ( cpp_ics_std(D, CP) -> ( cpp_ics_std(D, CQ) -> ( cpp_ics_nearer(D, CP, CQ) -> R = better ; cpp_ics_nearer(D, CQ, CP) -> R = worse ; R = same ) ; cpp_uc_by(CQ, A, _), R = better ) ; cpp_ics_std(D, CQ), cpp_uc_by(CP, A, _), R = worse ).
+%% a class by value or by a reference, `val', and one that a pointer names, `ptr'
+cpp_ics_class(T0, W, C) :- ccl_unref(T0, T1), cpp_type_or_self(T1, T2), catch(once(ccl_resolve_type(T2, T)), _, fail),
+    ( T = ptr(_, B) -> W = ptr, catch(once(ccl_resolve_type(B, B1)), _, fail), ( B1 = base(_, [void]) -> C = void ; catch(cpp_class_of_type(B, C), _, fail) ) ; W = val, catch(cpp_class_of_type(T1, C), _, fail) ).
+cpp_ics_std(D, C) :- ( C == D ; C == void ; cpp_derives(D, C) ), !.
+cpp_ics_nearer(D, C1, C2) :- ( C1 == D ; C2 == void ; cpp_derives(C1, C2) ), !.
 %% ... A NULL POINTER CONSTANT'S CONVERSION TO A POINTER IS OF THE RANK OF AN INTEGER'S CONVERSIONS ([over.ics.scs], [conv.ptr]/1; 1.6.214): `f(0)' of `f(long)' beside
 %% `f(char *)', of two pointers' and `f(NULL)' of `f(int)' beside `f(char *)' took the first declared, where clang++ says `call to 'f' is ambiguous'
 cpp_null_rank(T0, A, S) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T1, T2)), _, fail), ( T2 = ref(_, X) -> cpp_type_const(X), catch(once(ccl_resolve_type(X, T)), _, fail) ; T = T2 ),
@@ -372,7 +387,7 @@ cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ;   cpp_mdef_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member), ( Member = static_def(SDN, _), nb_getval('$cpp_in_lib', no), arg(1, Item, SDL), integer(SDL) -> assertz('$cpp_sdef_line'(C, SDN, SDL)) ; true )                                           % a member DEFINED out of its class, by the class's name
     ;   TPs = [_|_], nb_getval('$cpp_in_lib', no), cpp_static_noinit_item(Item, C, Pattern, Member) -> cpp_mdef_put(C, TPs, Pattern, Member)   % the PROGRAM's static data member of a class template defined out of it with no initializer (0.218, cpp_static_noinit_item/4)
     ;   TPs == [], cpp_fspec_item(Item, FN, FArgs) -> assertz('$cpp_fspec'(FN, FArgs, Item))                                      % an EXPLICIT SPECIALIZATION of a function template (0.129): no candidate, the body of the instance it matches (cpp_fspec_for)
-    ;   cpp_spec_name(Item, N, Pattern) -> cpp_spec_put(N, TPs, Pattern, Item)                                                     % a partial or full specialization, by its pattern
+    ;   cpp_spec_name(Item, N, Pattern) -> ( TPs == [], catch('$cpp_spec'(N, [], Pattern, Item1), _, fail), Item1 == Item -> true ; cpp_spec_put(N, TPs, Pattern, Item) )                                                     % a partial or full specialization, by its pattern
     ;   cpp_template_name(Item, N) -> cpp_template_put(N, TPs, Item)
     ;   true ),
     cpp_register_(Is).
@@ -386,9 +401,9 @@ cpp_register_(I) :- \+ ( I == [] ; I = [_|_] ), !, cpp_register_([I]).
 cpp_register_([]).
 cpp_register_([extern_template(_, I)|Is]) :- !, cpp_note_extern(I), cpp_register_(Is).
 cpp_register_([declare(L, base(_, [class(K, C0, Bases, Ms)]))|Is]) :- !,
-    ( cpp_class_item_name(C0, C) -> cpp_class_encloses(C0, C), cpp_register_class(K, L, C, Bases, Ms) ; true ), cpp_register_(Is).
-cpp_register_([function(_, _, Ret0, operator(Op), Ps, V, Body)|Is]) :- !,
-    cpp_free_operator(Op, Ps, N), cpp_fn_put(N, Ps, Body, own(false)), cpp_fn_name(N, Ps, yes, Name),   % A FREE OPERATOR IS AN OVERLOAD SET like a function's (0.56): noted by its word, named by its parameters where two definitions share the word -- two classes' friend inserters are both `operator<<(ostream &, ...)', and the first took the second's argument
+    ( cpp_class_item_name(C0, C) -> cpp_class_encloses(C0, C), cpp_at_line(L, cpp_register_class(K, L, C, Bases, Ms)) ; true ), cpp_register_(Is).
+cpp_register_([function(L, _, Ret0, operator(Op), Ps, V, Body)|Is]) :- !,
+    cpp_free_operator(Op, Ps, N), cpp_fn_put(N, Ps, Body, own(false)), cpp_at_line(L, cpp_fn_name(N, Ps, yes, Name)),   % A FREE OPERATOR IS AN OVERLOAD SET like a function's (0.56): noted by its word, named by its parameters where two definitions share the word -- two classes' friend inserters are both `operator<<(ostream &, ...)', and the first took the second's argument
     cpp_plain_params(Ps, Ps1), cpp_type_or_self(Ret0, Ret), ccl_declare(Name, fn(Ret, Ps1, V)), cpp_note_defaults(Name, Ps),
     cpp_register_(Is).
 %% ... AND ONE THAT THE UNIT DECLARES AND ANOTHER DEFINES (1.6.147; [over.match.oper]/3.2): `Q operator-(const Q &, const Q &);'
@@ -399,8 +414,8 @@ cpp_register_([declaration(_, _, _, Vs)|Is]) :- is_list(Vs), member(var(operator
            ( cpp_fn_put(N, Ps, none, decl(Ret0, V)), cpp_fn_name(N, Ps, no, Name), cpp_plain_params(Ps, Ps1), cpp_type_or_self(Ret0, Ret),
              ( catch(ccl_declared(Name, _), _, fail) -> true ; ccl_declare(Name, fn(Ret, Ps1, V)) ), cpp_note_defaults(Name, Ps) )),
     cpp_register_(Is).
-cpp_register_([function(_, _, Ret, N, Ps, V, Body)|Is]) :- atom(N), !,
-    cpp_fn_body_mark(Body, D), cpp_fn_name_va(N, Ps, V, D, Name), cpp_note_join_defaults(N, Ps, Name),
+cpp_register_([function(L, _, Ret, N, Ps, V, Body)|Is]) :- atom(N), !,
+    cpp_fn_body_mark(Body, D), cpp_at_line(L, cpp_fn_name_va(N, Ps, V, D, Name)), cpp_note_join_defaults(N, Ps, Name),
     ( Name == N -> true ; ccl_declare(Name, fn(Ret, Ps, V)) ),                                     % an overload's own name is not in the table the reader built
     cpp_register_(Is).
 cpp_register_([declaration(_, _, _, Vs)|Is]) :- is_list(Vs), member(var(N0, fn(_, Ps0, _), _), Vs), atom(N0), member(param(_, _, _), Ps0), !,   % a function's declaration with default arguments (1.6.196, cpp_note_join_defaults/3)
@@ -493,17 +508,22 @@ cpp_fspec_item(declaration(_, _, _, [var(tmpl(N, Args), fn(_, _, _), none)]), N,
 %% resolved, by-value top-level cv dropped ([dcl.fct]/5), whose explicit arguments are the instance's bindings, and whose result
 %% is the instance's unless either is deduced ([temp.deduct.decl]: a specialization's own arguments are deduced from its function
 %% type, the result included). A specialization declared and not defined here leaves the primary's body, as before.
-cpp_fspec_for(F, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, Body)) :-
+cpp_fspec_for(F, LT, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, Body)) :-
     \+ \+ '$cpp_fspec'(F, _, _), length(Ps1, NP),
-    '$cpp_fspec'(F, Args, function(L, Sto, Ret, N, Ps, V, Body)), Body \== none, length(Ps, NP),
+    '$cpp_fspec'(F, Args, function(L, Sto, Ret, N, Ps, V, Body)), Body \== none, length(Ps, NP), \+ cpp_fspec_others(F, LT, L, Ret, Ps),
     catch(cpp_fspec_args_match(Args, TPs, B), _, fail),
     catch(cpp_fspec_params_match(Ps1, Ps), _, fail),
     catch(cpp_fspec_ret_match(Ret1, Ret), _, fail), !.
 %% ... AND ONE THAT THE PROGRAM DECLARES ALONE, `template <> int f<int>(int);', is another unit's ([temp.expl.spec]/14; 1.6.214): the instance
 %% is declared, and a call names its symbol; the template's own body ran
-cpp_fspec_for(F, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, none)) :- cpp_lib_origin(F, no), length(Ps1, NP),
-    '$cpp_fspec'(F, Args, declaration(L, Sto, _, [var(N, fn(Ret, Ps, V), none)])), length(Ps, NP),
+cpp_fspec_for(F, LT, TPs, B, Ret1, Ps1, function(L, Sto, Ret, N, Ps, V, none)) :- cpp_lib_origin(F, no), length(Ps1, NP),
+    '$cpp_fspec'(F, Args, declaration(L, Sto, _, [var(N, fn(Ret, Ps, V), none)])), length(Ps, NP), \+ cpp_fspec_others(F, LT, L, Ret, Ps),
     catch(( cpp_fspec_args_match(Args, TPs, B), cpp_fspec_params_match(Ps1, Ps), cpp_fspec_ret_match(Ret1, Ret) ), _, fail), !.
+%% ... A SPECIALIZATION IS OF ONE TEMPLATE, OF THOSE OF THE NAME DECLARED BEFORE IT THE MOST SPECIALIZED THAT IT FITS ([temp.expl.spec]/12, [temp.deduct.decl]; 1.6.214): `template <class T>
+%% int two(T); template <> int two(int *) { return 2; } template <class T> int two(T *); template <> int two(int *) { return 4; }' -- `two(p)' is the second template's, and took the first's body
+cpp_fspec_others(F, LT, LS, R, Ps) :- cpp_lib_origin(F, no), integer(LT), integer(LS), findall(t(TPs, L, I), ( '$cpp_tmpl'(F, TPs, I0), cpp_fn_item(I0, I), arg(1, I, L), integer(L) ), Ts), Ts = [_, _|_], member(t(TP2, L2, I2), Ts), L2 =\= LT, L2 < LS,
+    I2 = function(_, _, R2, _, Ps2, _, _), length(Ps, N), length(Ps2, N), catch(cpp_spec_matches([R2|Ps2], [R|Ps], TP2, []), _, true),
+    ( LT > LS -> true ; member(t(TPT, LT, IT), Ts), catch(cpp_fn_more_special(h(L2, TP2, I2, [], []), h(LT, TPT, IT, [], [])), _, fail) ), !.
 cpp_fspec_args_match(none, _, _) :- !.
 cpp_fspec_args_match(Args, TPs, B) :- findall(P, member(tparam(_, P, _), TPs), Names), cpp_fspec_args_(Args, Names, B), length(Args, NA), cpp_fspec_rest(TPs, NA, B).
 %% ... AND A PARAMETER THAT THE SPECIALIZATION'S LIST LEAVES IS ITS DEFAULT, where no parameter of the function deduces it (1.6.214): `template <> int f<int>()'
@@ -700,9 +720,9 @@ cpp_use_member(C, Name) :- cpp_unev_off(Name),
 %% `std::vector<std::string>' lost `basic_string''s move constructor exactly so.
 cpp_make_lazy(Name, C, Base, Defaults, M) :-
     cpp_trace(make_lazy(Name)),                                                                             % which member, for the loop: what a program pulls in is read off these
-    nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]), arg(1, M, ML), ( M = method(_, _, _, MN, _, _, _) -> MK = MN ; functor(M, MK, _) ), cpp_lib_enter(Name, m(C, MK), ML, AL),
+    nb_getval('$cpp_making', M0), ( cpp_class_spec_own(C) -> nb_setval('$cpp_spec_own', yes) ; true ), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]), arg(1, M, ML), ( M = method(_, _, _, MN, _, _, _) -> MK = MN ; functor(M, MK, _) ), cpp_lib_enter(Name, m(C, MK), ML, AL),
     cpp_lazy_lib(C, Lib),
-    (   catch(\+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_member_fns([M], C, Base, Defaults, Fns))), cpp_add_instance_items(Fns) )),   % inside `\+ \+': the member's items go to the facts, its walk is reclaimed
+    (   catch(\+ \+ cpp_rc_inst(lib(Lib), cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_member_fns([M], C, Base, Defaults, Fns))), cpp_add_instance_items(Fns) ))),   % inside `\+ \+': the member's items go to the facts, its walk is reclaimed
               E, ( nb_setval('$cpp_making', M0), ( cpp_lazy_typed(Name, M0, M, E) -> true ; cpp_lib_frame(E, m(C, MK), ML, AL), throw(E) ) ))
     ->  nb_setval('$cpp_making', M0), ( nonvar(E) -> true ; cpp_instance_note(Name, C), cpp_note_unev(Lib, Name) )
     ;   nb_setval('$cpp_making', M0), cpp_refuse(0, member_not_emitted(Name)) ).

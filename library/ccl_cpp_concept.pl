@@ -34,6 +34,37 @@ cpp_concept_holds(C, Args) :-
         ( cpp_with_req_ctx(none, cpp_isolated(cpp_satisfied(E1))) -> R = yes ; cpp_trace(concept_unsatisfied(C, Args1)), R = no ),   % a concept's body is at namespace scope, never the asking class's -- nor the asking function's (0.182, above)
         ( ground(Args1) -> assertz('$cpp_ccm'(C, Args1, R)) ; true ),
         R == yes ).   % the concept that failed is named under the trace (0.109)
+%% OF TWO TEMPLATES OF ONE SIGNATURE THE MORE CONSTRAINED IS THE BETTER ([temp.constr.order], [temp.func.order]/6.4; 1.6.214): `int pick(auto)', `int pick(Integral auto)' and
+%% `int pick(Signed auto)' over `concept Signed = Integral<T> && ...' answered the first declared, with no word, and so did two partial specializations of one pattern. A
+%% constraint is its normal form ([temp.constr.normal]): the conjunctions and the disjunctions of its atoms, each concept-id its concept's own expression, an atom known by the
+%% concept and the place in it where it stands and by its arguments; the template's parameters are named by their places. One subsumes another where each clause of
+%% its disjunctive form has an atom of each clause of the other's conjunctive one
+cpp_more_constrained(Y, H) :- cpp_constr_nf(y, Y, NY), NY \== none, cpp_constr_nf(h, H, NH), cpp_constr_subsumes(NY, NH), \+ cpp_constr_subsumes(NH, NY).
+cpp_constr_nf(Side, c(TPs, Qs), N) :- findall(R, ( member(requires(R), TPs) ; is_list(Qs), member(requires(R), Qs) ), Rs), ( Rs == [] -> N = none ; findall(T, ( member(T, TPs), T = tparam(_, _, _) ), Ts), cpp_constr_names(Ts, 1, B), cpp_constr_all(Rs, 1, B, Side, N) ).
+cpp_constr_names([], _, []).
+cpp_constr_names([tparam(K, P, _)|Ts], I, [P-A|B]) :- atomic_list_concat(['$cp', I], N), I1 is I + 1,
+    ( K == type -> A = base([], [typedef(N)]) ; K == template -> A = tname(N) ; cpp_pack_kind(K) -> A = pack([base([], [typedef(N)])]) ; A = id(N) ), cpp_constr_names(Ts, I1, B).
+cpp_constr_all([R], I, B, Side, N) :- !, cpp_subst(R, B, R1), cpp_constr_norm(R1, own(Side, I), 0, N).
+cpp_constr_all([R|Rs], I, B, Side, and(N1, N2)) :- cpp_constr_all([R], I, B, Side, N1), I1 is I + 1, cpp_constr_all(Rs, I1, B, Side, N2).
+cpp_constr_norm(bin('&&', A, B), K, D, and(N1, N2)) :- !, cpp_constr_norm(A, l(K), D, N1), cpp_constr_norm(B, r(K), D, N2).
+cpp_constr_norm(bin('||', A, B), K, D, or(N1, N2)) :- !, cpp_constr_norm(A, l(K), D, N1), cpp_constr_norm(B, r(K), D, N2).
+cpp_constr_norm(paren(E), K, D, N) :- !, cpp_constr_norm(E, K, D, N).
+cpp_constr_norm(E, _, D, N) :- ( E = tmpl(C, As) ; E = scoped(_, tmpl(C, As)) ; E = id(C), As = [] ), atom(C), D < 64, catch(cpp_concept_known(C), _, fail), !, once('$cpp_concept'(C, concept(TPs, X))),
+    ( catch(cpp_bind_targs(TPs, As, B), _, fail) -> true ; cpp_constr_bind(TPs, As, B) ), cpp_subst(X, B, X1), D1 is D + 1, cpp_constr_norm(X1, c(C), D1, N).
+cpp_constr_norm(E, K, _, atom(K, E)).
+cpp_constr_bind([tparam(_, P, _)|TPs], [A|As], [P-A|B]) :- !, cpp_constr_bind(TPs, As, B).
+cpp_constr_bind(_, _, []).
+cpp_constr_subsumes(_, none) :- !.
+cpp_constr_subsumes(none, _) :- !, fail.
+cpp_constr_subsumes(P, Q) :- cpp_constr_form(dnf, P, Ds), cpp_constr_form(cnf, Q, Cs), \+ ( member(X, Ds), member(Y, Cs), \+ ( member(A, X), member(A1, Y), A == A1 ) ).
+cpp_constr_form(_, atom(K, E), [[K-E]]) :- !.
+cpp_constr_form(F, N, Cs) :- ( N = and(A, B), F == cnf ; N = or(A, B), F == dnf ), !, cpp_constr_form(F, A, C1), cpp_constr_form(F, B, C2), append(C1, C2, Cs).
+cpp_constr_form(F, N, Cs) :- ( N = and(A, B) ; N = or(A, B) ), !, cpp_constr_form(F, A, C1), cpp_constr_form(F, B, C2), length(C1, L1), length(C2, L2), L1 * L2 =< 4096, findall(C, ( member(X, C1), member(Y, C2), append(X, Y, C) ), Cs).
+%% ... the weight of a member function's own clause among its overloads (cpp_best_q/5): one that subsumes another has more atoms, a disjunction fewer than each of its sides
+cpp_constr_weight(Qs, W) :- ( nb_getval('$cpp_in_lib', no), is_list(Qs), memberchk(requires(_), Qs), catch(cpp_constr_nf(y, c([], Qs), N), _, fail), N \== none -> cpp_constr_atoms(N, W0), W is max(1, min(63, W0 + 1)) ; cpp_constraint_count(Qs, W) ).
+cpp_constr_atoms(atom(_, _), 1).
+cpp_constr_atoms(and(A, B), W) :- cpp_constr_atoms(A, WA), cpp_constr_atoms(B, WB), W is WA + WB.
+cpp_constr_atoms(or(A, B), W) :- cpp_constr_atoms(A, WA), cpp_constr_atoms(B, WB), W is min(WA, WB) - 1.
 %% THE CONTEXT a requirement is walked in: none for a template's head, the CLASS for a member's trailing requires-clause
 %% ([temp.inst]/11: a member function whose constraints are not satisfied is no candidate and is not instantiated) --
 %% `bool empty() const requires requires { ranges::empty(*__range_); }' names a data member, `this->__range_'
@@ -138,8 +169,12 @@ cpp_reads_member(T) :- compound(T), T =.. [_|As], member(A, As), cpp_reads_membe
 %% ... AND A PLACE THAT AN INDEX, A `*' OR AN ARROW NAMES (1.6.196): `static_assert(arr[1] == 'b')' over `constexpr char arr[] = "abc";' was no constant
 cpp_reads_place(E) :- compound(E), ( cpp_const_ptrs(E) ; E = index(_, _) ; E = deref(_) ; E = arrow(_, _) ; E = id(N), atom(N), cpp_eval_ptr_const(N, _, _) ; E =.. [_|As], member(A, As), cpp_reads_place(A) ), !.
 %% a plain struct or union (no registered class) value that an lvalue names: the type of `std::move(x)'s cast, `S &&'
-cpp_plain_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, R), R = base(RQ, [Tag]), \+ memberchk(const, RQ), T = base(TQ, _), \+ memberchk(const, TQ), ( Tag = struct(_, _) ; Tag = union(_, _) ), \+ cpp_class_of_type(T, _), \+ cpp_holds_owners(T).
+cpp_plain_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T1), cpp_pointee_unowned(T1, T), ccl_resolve_type(T, R), R = base(RQ, [Tag]), \+ memberchk(const, RQ), T = base(TQ, _), \+ memberchk(const, TQ), ( Tag = struct(_, _) ; Tag = union(_, _) ), \+ cpp_class_of_type(T, _), \+ cpp_holds_owners(T).
 cpp_scalar_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; ccl_is_arith(R) ), !.   % an lvalue of arithmetic, enumeration or pointer type (0.201)
+%% ... and what an own pointer points to, whose type holds the pointer's own word (1.6.214): `d[i] = std::move(e[i]);' in a class template over `own T *d', T an int or a
+%% plain struct, was `move of a non-owner'
+cpp_pointee_unowned(base(Q, S), base(Q1, S)) :- memberchk(own, Q), catch(ccl_resolve_type(base(Q, S), R), _, fail), R \= ptr(_, _), !, delete(Q, own, Q1).
+cpp_pointee_unowned(T, T).
 %% -g'S NAMES AND SCOPES (0.130): what the lowering's debug information says of a C++ function, class or global, as the
 %% source spells it; this compiler's own names (`Counter.bump.int') stay the symbols. A class is its namespaces and its chain
 %% of classes (cpp_dbg_class_path/3: `ns::Outer::Inner', a template's instance `Buf<int, 4>'; the program's own namespaces from

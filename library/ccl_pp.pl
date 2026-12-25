@@ -2223,7 +2223,7 @@ pp_xor_sp(T, [], T).
 pp_text_col(Phys, L, S, C) :- ( integer(L), nth1(L, Phys, Line), sub_atom(Line, B, Len, _, S) -> C is B + Len ; C = 0 ).
 pp_big_warns(Tokens, Phys, Es) :- memberchk(tok(_, big(_), _), Tokens), !,
     findall(e(L, lit(C), M, Fl),
-            ( member(tok(K, big(A), L), Tokens), integer(L),
+            ( append(_, [tok(K, big(A), L)|TR], Tokens), integer(L), \+ ( TR = [tok(id, Sx, L)|_], nb_current('$ccl_lang', cpp), sub_atom(Sx, 0, 1, _, '_') ),   % a user-defined literal's is its operator's to say (1.6.214)
               (   memberchk(K, [int, long, llong]), pp_big_unsigned(A) -> M = 'integer literal is too large to be represented in a signed integer type, interpreting as unsigned', Fl = ' [-Wimplicitly-unsigned-literal]'
               ;   memberchk(K, [int, uint, long, ulong, llong, ullong]), pp_big_past64(A) -> M = 'integer literal is too large to be represented in any integer type', Fl = error ),
               nth1(L, Phys, Line), pp_big_col(Line, A, C) ), Es).   % ... and one past 64 bits, clang's error (1.6.188, pp_big_past64/1)
