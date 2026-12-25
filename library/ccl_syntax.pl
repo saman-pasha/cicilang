@@ -1243,13 +1243,17 @@ ccl_forget_named([P|Ps]) :- ccl_nm_open(P), ccl_forget_named(Ps).
 ccl_items_note(Is) :-
     nb_setval('$ccl_eretry', []), nb_setval('$ccl_blk_enums_acc', []), nb_setval('$ccl_scoped_acc', []),
     ccl_own_first(Is, Own, Incs), append(Own, Incs, Ordered),                              % THE UNIT'S OWN ITEMS FIRST, its includes' after: a name the unit DEFINES shadows a header's declaration of it (the lookup takes the first), and the C++ desugaring emits a header's inline function with its types resolved where the summary declares it raw
-    ccl_collect_items(Ordered, D, [], T, [], G, [], E, []),
-    ccl_scope_add(D),
+    ccl_collect_items(Ordered, D, [], T, [], G, [], E, []), ccl_plain_first(Own, D, D1),
+    ccl_scope_add(D1),
     ccl_tab_add('$ccl_typedefs', T),
     ccl_tab_add('$ccl_tags', G), ccl_tables_changed,
     nb_getval('$ccl_blk_enums_acc', Bl), nb_setval('$ccl_blk_enums_acc', []), append(E, Bl, EBl), ( nb_current('$ccl_eretry', ER), memberchk(blk(_), ER) -> findall(N, ( member(N-_, E), atom(N) ), EFs), nb_setval('$ccl_efile', EFs) ; true ),   % a C block's enumerators after the file's (1.6.30)
     ccl_en_add(EBl), nb_getval('$ccl_scoped_acc', Sc), nb_setval('$ccl_scoped_acc', []), ( Sc == [] -> true ; ccl_scoped_kept(Sc, Sc1), ccl_tab_add_last('$ccl_enums', Sc1) ),   % a scoped enumeration's after all of them (1.6.194, ccl_collect_spec/5)
     ccl_enum_retries.
+%% ... A FUNCTION BEFORE THE TEMPLATE OF ITS NAME (1.6.214): the table answers one type for a name, the first, and a call of `int j(W<int>, double)'
+%% written after `template <class T> int j(W<T>, T *)' had its arguments passed by the template's own parameters: `unknown type name 'T'', a program refused
+ccl_plain_first(Own, D, D1) :- ( ccl_lang(cpp), findall(N, ccl_own_fn(Own, yes, N-_), Ns), Ns \== [] -> findall(N-T, ( ccl_own_fn(Own, no, N-T), memberchk(N, Ns) ), Fs), append(Fs, D, D1) ; D1 = D ).
+ccl_own_fn(Is, K, N-fn(R, Ps, V)) :- member(I, Is), ( I = namespace(_, _, Js) -> ccl_own_fn(Js, K, N-fn(R, Ps, V)) ; I = extern_c(_, Js) -> ccl_own_fn(Js, K, N-fn(R, Ps, V)) ; K == yes -> I = template(_, _, function(_, _, R, N, Ps, V, _)), atom(N) ; I = function(_, _, R, N, Ps, V, _), atom(N) ).
 %% ... A UNIT OF THE PROGRAM, its named constants with it (0.195, ccl_note_own_constants/1): the passes' table (ccl_ir_units,
 %% the check's own, the desugaring's after a namespace collision), never an included unit's scope, which a library header's is;
 %% and the enums that name one folded again (ccl_enum_retries/0)
@@ -1766,7 +1770,7 @@ ccl_ool_known(base(_, [S])) :- ccl_ool_class_word(S), !.
 ccl_ool_known(T) :- ( T = ptr(_, T1) ; T = ref(_, T1) ; T = rref(_, T1) ), !, ccl_ool_known(T1).
 ccl_ool_known(T) :- ccl_ool_plain(T).
 ccl_ool_class_word(S) :- ( S = typedef(N) ; S = struct(N, none) ; S = class(_, N, _, none) ), !, atom(N), nb_current('$ccl_ool_db', Db), findall(K, ( member(cls(K, _, _, _), Db), last(K, N) ), [_]),
-    \+ member(name(_, N), Db), \+ member(opaque(_), Db), \+ ( member(cls(_, Ms, _, _), Db), member(typedef(_, Vs), Ms), member(var(N, _, _), Vs) ), \+ ( member(tmplname(N), Db) ).
+    \+ ( member(name(P, N), Db), append(P, [N], K1), \+ member(cls(K1, _, _, _), Db) ), \+ member(opaque(_), Db), \+ ( member(cls(_, Ms, _, _), Db), member(typedef(_, Vs), Ms), member(var(N, _, _), Vs) ), \+ ( member(tmplname(N), Db) ).
 ccl_ool_ptype(P, T) :- ( P = param(T0, _) ; P = param(T0, _, _) ), !, ( T0 = arr(_, E) -> T = ptr([], E) ; T0 = base(Q, S) -> subtract(Q, [const, volatile], Q1), T = base(Q1, S) ; T0 = ptr(_, E) -> T = ptr([], E) ; T = T0 ).
 ccl_ool_params_differ(Ps0, Ps1, d(I, A, B)) :- nth1(I, Ps0, P0), nth1(I, Ps1, P1), ccl_ool_ptype(P0, A), ccl_ool_ptype(P1, B), ccl_ool_diff(A, B), !.
 ccl_ool_same_params([], []).
@@ -4667,7 +4671,7 @@ ccl_specs_fast(st, K, Env, Sc, St0, Q0, S0, St, Q, S, T0, T) :- ccl_specs(Env, S
 ccl_specs_fast(q, K, Env, Sc, St0, Q0, S0, St, Q, S, T0, T) :- ccl_specs(Env, Sc, St0, [K|Q0], S0, St, Q, S, T0, T).
 ccl_specs_type(Env, Sc, St0, Q0, St, Q, S) --> ccl_tmacro_spec(Env, T), !, ccl_specs(Env, Sc, St0, Q0, [T], St, Q, S).
 ccl_specs_type(Env, Sc, St0, Q0, St, Q, S) --> ccl_cpp, ccl_cpp_type(Env, Sc, T), !, ccl_specs(Env, Sc, St0, Q0, [T], St, Q, S).
-ccl_specs_type(Env, Sc, St0, Q0, St, Q, S) --> ccl_typedef_name(Env, Sc, N), !, ccl_specs(Env, Sc, St0, Q0, [typedef(N)], St, Q, S).
+ccl_specs_type(Env, Sc, St0, Q0, St, Q, S) --> ccl_typedef_name(Env, Sc, N), !, ccl_tagless(Sc, Env, N, T), ccl_specs(Env, Sc, St0, Q0, [T], St, Q, S).
 ccl_specs_type(_, _, St, Q0, St, Q, []) --> [], { reverse(Q0, Q) }.
 %% A TYPE MACRO (0.261; CCLLIB.md's phases 0.2 and 0.4): in C, `vector<int>' -- a name N that a macro file's type_N/3
 %% makes types of, then its arguments as C++ writes a template's: types and constant expressions, `>>' closing two lists
@@ -5760,6 +5764,10 @@ ccl_typedef_name(_, block, N) --> ccl_id(N), { \+ ccl_gnu_word(N) }, ccl_ptr_dec
 %% ... and in C++ `name & name =' and `name && name =' are a reference's declaration -- `a & b = c' assigns to no lvalue -- where
 %% the name is no object (1.6.63, reader 225): `U &r = a;' over a `U' that nothing declares was the expression `(U & r) = a'
 ccl_typedef_name(_, block, N) --> ccl_cpp, ccl_id(N), { \+ ccl_gnu_word(N), \+ ccl_local_variable(N), \+ ccl_declared(N, _) }, ccl_ref_decl_ahead, !.
+%% C'S TAG WITH NO `struct' BEFORE IT, `item v;' over `struct item { ... };', C++'s habit (1.6.214; C17 6.2.3/1; Sema::ClassifyName's isTagName): `must use 'struct' tag to refer to type 'item'', and the declaration goes on
+%% with that type; it was an undeclared name's, and so was each later use of what it declared
+ccl_tagless(Sc, Env, N, T, S, S) :- ( ccl_lang(c), Sc \== typename, nb_current('$ccl_tag_kinds', Es), Es \== [], atom(N), member(t(_, N, K, _, _), Es), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_known_typedef(Env, N), S = [tok(_, _, L)|_]
+    -> length(S, J), ccl_here(F, _), ccl_refuse_on(F, L, ['must use \'', K, '\' tag to refer to type \'', N, '\''], left(J)), T =.. [K, N, none] ; T = typedef(N) ).
 %% A NAME DECLARED AS A VARIABLE IN AN OPEN FRAME IS NO TYPE NAME THERE ([basic.scope.hiding], [basic.lookup.unqual]; reader version 112): a
 %% program's `const char *path' hides the filesystem's `path', and `std::ofstream out(path);' was a function declaration
 %% of a parameter of type `path' -- the vexing parse -- where the variable's initializer was meant (0.117).
@@ -6498,9 +6506,18 @@ ccl_base_fault(Q, _, F, _, 'base class has incomplete type', [n(F, L1, ['forward
 ccl_base_place(Q, F, L) :- ccl_here(_, L0), catch(dr_en_toks(F, Ts), _, fail), findall(L1, ( append(_, [tok(kw, K, L1), tok(id, Q, _), tok(p, P, _)|_], Ts), memberchk(K, [struct, class]), memberchk(P, [';', '{', ':']), integer(L1), L1 =< L0 ), Ls), last(Ls, L).
 ccl_base_virtual(virtual) --> ccl_kw(virtual), !.
 ccl_base_virtual(none) --> [].
+%% A BASE THAT NO CLASS IS (1.6.214; [class.derived]/1; clang's ParseBaseSpecifier): `struct C : D { ... };' where nothing declares D, or an object is it, is `expected class name', and `D<int>'
+%% of no template `no template named 'D'', at the name's line; clang goes on with the bases that are left. It was `not lowered yet: base_not_registered('D','C')', and a second base,
+%% `struct C : A, D', and a class template's were TAKEN WITH NO WORD. Asked at file scope alone: in a class or a block the name may be a type of a base's, which this read does not know
+ccl_bases(Env, Bs) --> ccl_cpp, { ccl_prog_text, nb_getval('$ccl_scope', []), nb_getval('$ccl_class', []) }, ccl_base_virtual(_), ccl_base_access, ccl_base_virtual(_), ccl_line(L), ccl_cpp_unknown_type(type, N),
+    { \+ ccl_known_typedef(Env, N), \+ ccl_known_template(N) }, ccl_base_none(N, W), !, { ccl_here(F, _), ccl_refuse_on(F, L, W) }, ( ccl_p(','), !, ccl_bases(Env, Bs) ; { Bs = [] } ).
 ccl_bases(Env, [base(A1, Q)|Bs]) --> ccl_base_virtual(V1), ( ccl_kw(A), { memberchk(A, [public, private, protected]) }, ! ; { A = none } ), ccl_base_virtual(V2), ccl_comma_here(S0), ccl_qname(Env, type, Q0), { atom(Q0) -> ccl_cdep_type(Q0, S0) ; ccl_cdep_path(Q0, S0) }, ccl_targ_pack(Q0, Q),
     { ( ( V1 == virtual ; V2 == virtual ) -> A1 = virtual(A) ; A1 = A ) },   % a VIRTUAL base is marked, `virtual(Access)': libc++'s basic_ostream shares its basic_ios so, and the desugaring lays it out as the ABI does
     ( ccl_p(','), !, ccl_bases(Env, Bs) ; { Bs = [] } ).
+ccl_base_access --> ccl_kw(A), { memberchk(A, [public, private, protected]) }, !.
+ccl_base_access --> [].
+ccl_base_none(N, ['no template named \'', N, '\'']) --> ccl_peek(p, '<'), !, ccl_targs(genv, _).
+ccl_base_none(_, ['expected class name'], S, S) :- S = [tok(p, O, _)|_], memberchk(O, [',', '{']).
 ccl_class_members(Env, N, Bs, Ms) --> { ccl_class_push(N) }, ccl_member_templates_ahead, ccl_cls_names_ahead(N, Bs, O),
     ( ccl_members(Env, Ms), { ccl_cr_ctor_data(Ms), ccl_class_pop, ccl_cls_leave(O) }, ! ; { ccl_class_pop, ccl_cls_leave(O) }, { fail } ).
 %% A MEMBER TEMPLATE IS A TEMPLATE THROUGHOUT ITS CLASS'S BODY ([class.mem]: a member function's body is a
@@ -8050,7 +8067,7 @@ ccl_quals(Qs) --> { ccl_as_take(ptr([], base([], [void])), ptr(Qs, _)) }.   % ..
 ccl_direct(Env, name(N)) --> ccl_cpp, ccl_kw(operator), !, ccl_op_name(Op), ( ccl_peek(p, '<'), ccl_targs(Env, As), { N = tmpl(operator(Op), As) } ; { N = operator(Op) } ).   % operator+, operator+<char, ...> (an explicit instantiation)
 ccl_direct(Env, name(Q)) --> ccl_cpp, { \+ ccl_in_block }, ccl_qname(Env, type, Q), { compound(Q) }, ccl_declarator_id_end, !.   % Shape::area defined out of its class, vector<T>::vector, a specialization f<int>, v<T, U>
 ccl_direct(_, _, [tok(id, own, L)|_], _) :- !, ccl_own_named(L).   % `int x, own = 2': the declarator's name (0.306)
-ccl_direct(_, name(N)) --> ccl_id(N), !.
+ccl_direct(_, name(N)) --> ccl_id(N), { N \== '$rc_num' }, !.
 %% A QUALIFIED NAME IN A PARENTHESIZED DECLARATOR, AFTER ITS POINTERS (1.6.57; [dcl.meaning]/1, [class.static.data]/3):
 %% `int (*M::pick)(int) = f;' defines the static data member that its class declared, a pointer to a function, and
 %% `int (*N::T::getp())(int, ...) { ... }' the member function whose result is one; the qualified name ends at the
@@ -8196,7 +8213,7 @@ ccl_param_or_int(Env, _, P) --> ccl_param(Env, P).
 %% specified', `int f(void x)' `argument may not have 'void' type', `int f(const void)' `'void' as parameter must not have type qualifiers'; and before C23 `int f(...)' is C's `ISO C requires
 %% a named parameter before '...''. Each was taken; the parameter is an int in the build that goes on
 ccl_param_void(P, L, S0, After, P1) :- P =.. [param, T, N|R], compound(T), T = base(Q, Ss), \+ nb_current('$ccl_lib_unit', yes), ( Ss == [void] -> true ; Ss = [typedef(_)], catch(ccl_resolve_type(T, base(_, [void])), _, fail) ),
-    ( After = [tok(p, ')', _)|_] -> ( N \== anon -> M = 'argument may not have \'void\' type' ; Q \== [] -> M = '\'void\' as parameter must not have type qualifiers' ) ; M = '\'void\' must be the first and only parameter if specified' ), !,
+    ( After = [tok(p, ')', _)|_] -> ( N \== anon -> M = 'argument may not have \'void\' type' ; Q \== [] -> M = '\'void\' as parameter must not have type qualifiers' ) ; \+ After = [tok(p, '{', _)|_], M = '\'void\' must be the first and only parameter if specified' ), !,
     length(S0, K), ccl_here(F, _), ccl_refuse_on(F, L, [M], left(K)), P1 =.. [param, base([], [int]), N|R].
 ccl_param_void(P, _, _, _, P).
 ccl_dots_alone(L) :- ( ccl_lang(c), \+ ccl_c_at_least(23), \+ nb_current('$ccl_lib_unit', yes) -> ccl_here(F, _), ccl_refuse_on(F, L, ['ISO C requires a named parameter before \'...\'']) ; true ).
@@ -9718,7 +9735,7 @@ ccl_primary_(ullong, N, cast(base([], [unsigned, long, long]), ulong(N))) --> !,
 ccl_primary_(bitint, N, wb(N)) --> !, [_].                                 % C23: 9wb, a _BitInt of the width the value needs
 ccl_primary_(ubitint, N, uwb(N)) --> !, [_].                               % 9uwb
 ccl_primary_(float, F, float(F)) --> !, [_].                                 % past the largest double an infinity, as clang reads it (0.143)
-ccl_primary_(floatf, F, cast(base([], [float]), float(F))) --> !, [_].            % `1.5f' IS A FLOAT (0.108): typed as the cast it amounts to, so sizeof, _Generic and a template deduce float
+ccl_primary_(floatf, F, cast(base([], [float]), float(F))) --> !, [_], { ( nb_current('$ccl_fcasts', Vs0), memberchk(F, Vs0) -> findall(V, ( member(V, Vs0), V \== F ), Vs), nb_setval('$ccl_fcasts', Vs) ; true ) }.            % `1.5f' IS A FLOAT (0.108): typed as the cast it amounts to, so sizeof, _Generic and a template deduce float
 ccl_primary_(floatl, A, cast(base([], [long, double]), ldbl(A))) --> !, [_].     % `1.5L' a long double, its text kept (0.154)
 ccl_primary_(floatq, A, quad(A)) --> !, [_].                                    % GNU's `1.5Q' a __float128, its text kept (1.6.96)
 ccl_primary_(floatudl, fs(A, Sfx), udl(Sfx, ldbl(A))) --> !, [_].              % `0.1_v': a user-defined floating literal, its text kept (0.160), which the literal operator takes as a long double

@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+template <class T> auto mk(T v) { auto f = [v](auto x) { T y = v; return [=](int z) { return x + y + z; }; }; return f; }
+int main() { int x = 100, y = 200, z = 300, v = 400; auto nest = [](int x) { return [=](int y) { return [=](int z) { return x * 100 + y * 10 + z; }; }; }; printf("%d %d\n", nest(1)(2)(3), x + y + z + v); auto loc = [&](int k) { int z = k; return [=] { int x = z + 1; return [=] { return x * y; }; }; }; printf("%d\n", loc(3)()()); printf("%d %g\n", mk(1)(2)(3), mk(1.5)(2)(3)); { double z = 2.5; auto a = [=] { return [=] { return z; }; }; printf("%g\n", a()()); } { long z = 7; auto a = [=] { return [=] { return z; }; }; printf("%ld\n", a()()); } return 0; }

@@ -104,7 +104,13 @@ cpp_member_exact_ranked(_, _, _, _, Best, Best).
 cpp_member_rank_ambiguous(C, M, Cands, Args, Q0-P0) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ memberchk(ellipsis_twin, Q0), cpp_mq(Q0, MQ0), cpp_params_key(P0, K0),
     member(Q-P, Cands), \+ memberchk(ellipsis_twin, Q), cpp_mq(Q, MQ0), cpp_params_key(P, K1), K1 \== K0, cpp_arith_cmps(P0, P, Args, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
     findall(Z, member(_-Z, Cands), Zs), cpp_refuse_tied(member(C, M, Q0), Zs, Args).
+%% ... AND OF TWO QUALIFICATIONS, ONE BETTER FOR THE OBJECT AND THE OTHER AT AN ARGUMENT (1.6.214; [over.match.best]/2, [over.ics.rank]/3.2.6): `s.f(1L)' of `f(int)' beside `f(long) const'
+%% over an S that is not const took the const one, where clang++ says `call to member function 'f' is ambiguous'
+cpp_member_rank_ambiguous(C, M, Cands, Args, Q0-P0) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ memberchk(static, Q0),
+    findall(P, ( member(Q-P, Cands), \+ memberchk(static, Q), cpp_member_cross(Q0-P0, Q-P, Args) ), Ts), Ts \== [], !, cpp_refuse_tied(member(C, M, Q0), these([P0|Ts]), Args).
 cpp_member_rank_ambiguous(_, _, _, _, _).
+cpp_member_cross(Q0-P0, Q-P, Args) :- cpp_cv_set(Q0, S0), cpp_cv_set(Q, S), S \== S0, ( subtract(S0, S, []) -> O = better ; subtract(S, S0, []), O = worse ), cpp_params_key(P0, K0), cpp_params_key(P, K), K \== K0,
+    cpp_arith_cmps(P0, P, Args, Rs), \+ ( \+ memberchk(worse, [O|Rs]), memberchk(better, [O|Rs]) ).
 cpp_mq(Q, MQ) :- findall(X, ( member(X, Q), ( X == const ; X == 'volatile' ; X == 'static' ; X = refq(_) ) ), MQ0), msort(MQ0, MQ).
 cpp_mexact_keyed([], Ks, Ks).
 cpp_mexact_keyed([K-QP|Cs], Ks0, Ks) :- ( memberchk(K-_, Ks0) -> Ks1 = Ks0 ; append(Ks0, [K-QP], Ks1) ), cpp_mexact_keyed(Cs, Ks1, Ks).
@@ -545,8 +551,8 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_own_value(E, C
     ;   ( ( E0 = move(_) ; Cat == rvalue ) -> cpp_implicit_rvalue_kind(C, Kind) ; Kind = copy ), cpp_implicit_copy_ctor(C, Kind, Name) ).
 cpp_ctor(C, Args, Name) :- nb_getval('$cpp_in_lib', no), Args = [_|_], \+ \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), \+ cpp_lib_class(C), \+ ( Args = [E], cpp_class_of_type_of(E, C) ), \+ ( member(call(id(Tn), _), Args), atom(Tn), \+ cpp_local(Tn), ( catch(cpp_class_l(Tn, _), _, fail) ; catch(ccl_tag(Tn, _), _, fail) ), \+ cpp_names_function(Tn) ),   % (an argument as it is read, `E(vtag())', whose type is none yet, matched the template: a valid program refused)
     length(Args, N),   % A CONSTRUCTOR TEMPLATE WHOSE INSTANCE TAKES THE ARGUMENTS EXACTLY IS BETTER THAN A CONSTRUCTOR THAT CONVERTS THEM (1.6.214; [over.match.best]/2.1): `Bx<double> d = b;' of a Bx<int> over `Bx(T)' and `template <class U> Bx(const Bx<U> &)' was made of b's conversion to int, with no word
-    cpp_class(C, cls(_, _, Ms, _, _, _)), once(( member(ctor(_, Qs0, Ps0, _, _), Ms), cpp_ctor_takes(Qs0, Ps0, N) )), \+ ( member(ctor(_, Qs1, Ps1, _, _), Ms), cpp_ctor_open(C, Qs1), cpp_exact_count(Ps1, N, none, Ps2), cpp_exact_params(Ps2, Args) ),
-    catch(cpp_member_template_ctor(C, Args, Name), error(not_lowered(_), _), fail), ccl_declared(Name, fn(_, [_|Ps3], _)), length(Ps4, N), append(Ps4, _, Ps3), cpp_exact_params(Ps4, Args), !.
+    cpp_class(C, cls(_, _, Ms, _, _, _)), once(( member(ctor(_, Qs0, Ps0, _, _), Ms), cpp_ctor_takes(Qs0, Ps0, N) )), \+ ( member(ctor(_, Qs1, Ps1, _, _), Ms), cpp_ctor_open(C, Qs1), cpp_exact_count(Ps1, N, none, Ps2), cpp_as_callee(C, cpp_exact_params(Ps2, Args)) ),
+    catch(cpp_member_template_ctor(C, Args, exact, Name), error(not_lowered(_), _), fail), !.
 cpp_ctor(C, Args, Name) :-
     cpp_not_abstract(C), cpp_class(C, cls(_, _, Ms, _, _, _)), length(Args, N),
     cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps), cpp_args_fit(Ps, Args) ), Cands)), Cands \== [], !, ( nb_current('$cpp_copy_init', C) -> How = copy ; How = direct ), nb_setval('$cpp_copy_init', none),   % in its own class, as above; a constructor whose trailing requires-clause is unmet is no candidate (0.112, 0.110's rule for a method)
@@ -557,7 +563,7 @@ cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> cpp_implicit_rvalue_kind(C, Kind) ;
 %% ... AND A DERIVED OBJECT COPIES ITS BASE SUB-OBJECT through it ([dcl.init]/17.6.2, the reference binding to the base;
 %% 0.135): `B b = d;' over a D derived from B, where B writes no copy constructor (a written one takes it above, by the fit),
 %% was `no_constructor(B, 1)' -- the implicit copy asked the argument to be of the class itself. The copy stores B's own table.
-cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_class_of_type_of(E, D), D \== C, cpp_derives(D, C),
+cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), ( cpp_class_of_type_of(E, D) -> true ; cpp_init_arg_class(E, D) ), D \== C, cpp_derives(D, C),   % (as written too, 1.6.214: `struct D { V m = U(); };')
     \+ ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, _, _), Ms), cpp_copy_or_move(C, Ps) ), !,
     cpp_not_abstract(C), ( E0 = move(_) -> cpp_implicit_rvalue_kind(C, Kind) ; cpp_arg_lvalue(E) -> Kind = copy ; cpp_implicit_rvalue_kind(C, Kind) ), cpp_implicit_copy_ctor(C, Kind, Name).
 cpp_ctor(C, Args, Name) :-                                                                      % nothing fitted, no template held: the arity alone, as it always was
@@ -636,6 +642,7 @@ cpp_with_obj_cat(K, Goal) :- cpp_obj_cat_now(K0), nb_setval('$cpp_obj_cat', K),
     ( catch(Goal, E, ( nb_setval('$cpp_obj_cat', K0), throw(E) )) -> nb_setval('$cpp_obj_cat', K0) ; nb_setval('$cpp_obj_cat', K0), fail ).
 cpp_obj_cat(move(_), rvalue) :- !.
 cpp_obj_cat(call(scoped(_, move), _), rvalue) :- !.
+cpp_obj_cat(Obj, rvalue) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_object(Obj), !.   % (1.6.214): `static_cast<S &&>(s).g()' called `g() &' beside `g() &&'
 cpp_obj_cat(Obj, lvalue) :- cpp_lvalue(Obj), !.
 cpp_obj_cat(stmt_expr(_), rvalue) :- !.
 cpp_obj_cat(compound_lit(_, _), rvalue) :- !.
@@ -724,10 +731,12 @@ cpp_nearer_bases(Ps, Ps0, Args) :- cpp_base_steps_sum(Ps, Args, 0, K), cpp_base_
 cpp_base_steps_sum([], _, K, K) :- !.
 cpp_base_steps_sum(_, [], K, K) :- !.
 cpp_base_steps_sum([P|Ps], [A|As], K0, K) :-
-    (   ( P = param(PT, _) ; P = param(PT, _, _) ), catch(cpp_param_ref(PT, PT1), _, fail), ccl_unref(PT1, PT2), cpp_class_of_type(PT2, C),
-        catch(cpp_arg_type(A, AT), _, fail), ccl_unref(AT, AT1), cpp_class_of_type(AT1, D), D \== C, cpp_base_steps(D, C, 0, N)
+    (   ( P = param(PT, _) ; P = param(PT, _, _) ), catch(cpp_param_ref(PT, PT1), _, fail), ccl_unref(PT1, PT2), cpp_step_class(PT2, K1a, C),
+        catch(cpp_arg_type(A, AT), _, fail), ccl_unref(AT, AT1), cpp_step_class(AT1, K1a, D), D \== C, cpp_base_steps(D, C, 0, N)
     ->  K1 is K0 + N ; K1 = K0 ),
     cpp_base_steps_sum(Ps, As, K1, K).
+cpp_step_class(T, object, C) :- cpp_class_of_type(T, C), !.
+cpp_step_class(T, pointer, C) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(T, ptr(_, P)), cpp_class_of_type(P, C).   % a pointer to a derived class too (1.6.214; [over.ics.rank]/4.4.1): `f(&d2)' beside `f(Base *)' and `f(Der *)' called the first declared
 cpp_score([], _, 0) :- !.
 cpp_score(_, [], 0) :- !.
 cpp_score([P|Ps], [A|As], S) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_arg_fit(PT, A, S1), cpp_score(Ps, As, S2), S is S1 + S2.
@@ -836,6 +845,7 @@ cpp_ptr_quals_fit(PT, AT, S) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(P
     ( X == Y -> S = 2.9 ; X = base([], [void]) -> ( cpp_void_for_class(PT, AT) -> S = 0.95 ; S = 1.95 ) ).
 cpp_ptr_top(base(Q, Sp), Q, B) :- cpp_bare_type(base(Q, Sp), B).
 cpp_ptr_top(ptr(Q, X), Q, ptr([], X)).
+cpp_ptr_top(arr(K, E), Q, arr(K, X)) :- ccl_resolve_type(E, R), cpp_ptr_top(R, Q, X).   % (1.6.214): `f(&s)' of `char s[4]' calls f(void *) beside f(const void *)
 cpp_pointer_fit(P, A) :- ccl_resolve_type(P, ptr(_, PE)), ccl_resolve_type(A, AR), ( AR = ptr(_, AE) ; AR = arr(_, AE) ; AR = fn(_, _, _), AE = AR ), !, cpp_pointee_fit(PE, AE).
 cpp_pointer_fit(_, _).
 cpp_pointee_fit(PE, AE) :- ccl_resolve_type(AE, fn(_, _, _)), !, ccl_resolve_type(PE, fn(R1, Ps1, V1)), ccl_resolve_type(AE, fn(R2, Ps2, V2)), cpp_fn_types_agree(fn(R1, Ps1, V1), fn(R2, Ps2, V2)).   % A FUNCTION FITS ONLY A FUNCTION POINTER: `cout << std::hex' went to the character-string inserter and printed the manipulator's code bytes; `cin >> std::noskipws' to the char extractor, writing into code
@@ -916,6 +926,9 @@ cpp_elem_or_self_class(MT, MC) :- ( catch(ccl_resolve_type(MT, arr(_, ET)), _, f
 %% `f(l)' over `[c] {...}' copied the bytes, and over a std::string were refused, `copy_of_a_class_with_destructor'. One that holds an owner is moved whole, never copied, as the safe part has it. A class that writes its copy or its move constructor has its own
 cpp_deep_copied(C) :- atom(C), '$cpp_deepc'(C, V), !, V == yes.
 cpp_deep_copied(C) :- atom(C), \+ cpp_lib_class(C), \+ '$cpp_union'(C), cpp_class(C, cls(_, Data, _, _, _, _)), ( cpp_deep_copied_(C, Data), \+ catch(cpp_holds_owners(base([], [typedef(C)])), _, fail) -> V = yes ; V = no ), assertz('$cpp_deepc'(C, V)), V == yes.
+%% ... AND ONE WITH A TABLE ([class.copy.ctor]/11.1, /14; 1.6.214): its copy is an object of the class, whatever the class of the object that it is copied from, and the bits
+%% hold the derived class's table -- `int f(V v) { return v.a(); }' of a U, or of a `V &' to one, called U's a, with no word, and so did a returned, a cast and a thrown copy
+cpp_deep_copied_(C, _) :- \+ ( member(K, [copy_ctor, move_ctor]), catch(cpp_sdecl(C, K, B), _, fail), B \== default ), cpp_polymorphic(C), !.
 cpp_deep_copied_(C, Data) :- \+ catch(cpp_sdecl(C, copy_ctor, _), _, fail), \+ catch(cpp_sdecl(C, move_ctor, _), _, fail),
     ( cpp_direct_bases(C, Bs), member(MC, Bs), atom(MC) ; member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 2, _, '$v'), MT \= ref(_, _), MT \= rref(_, _), catch(cpp_elem_or_self_class(MT, MC), _, fail) ), MC \== C, cpp_ret_constructs(MC), !.
 %% AN AGGREGATE ([dcl.init.aggr]): no constructor WRITTEN OUT -- the defaulted copy and move (memberwise markers)
@@ -1334,6 +1347,7 @@ cpp_member_notes(C, M, As, Ns) :- ( nb_getval('$cpp_in_lib', no), atom(C), \+ cp
 %% constructor's words are of the site: `call to constructor of 'W' is ambiguous', a copy-initialization's `conversion from 'int' to 'W' is
 %% ambiguous', a cast's `ambiguous conversion for C-style cast from 'int' to 'W''. Who is fn(Names), member(Class, Name, Qualifiers) or ctor(Class, How)
 %% ... and where each of them misfits, the call has none (1.6.214): `m.k("abc")' over `k(const char (&)[2])' and `k(const char (&)[3])' was ambiguous
+cpp_refuse_tied(Who, these(Ts), As) :- !, ( catch(cpp_tied_notes(Who, these(Ts), As, Ns), _, fail) -> true ; Ns = [] ), cpp_tied_word(Who, As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).   % the tied ones known (1.6.214)
 cpp_refuse_tied(Who, Cands, As) :- nb_getval('$cpp_in_lib', no), \+ ( member(X, Cands), \+ cpp_cand_misfits(As, X) ), cpp_untied_word(Who, As, W), !, cpp_refuse_prog(W).
 cpp_refuse_tied(Who, Cands, As) :- ( nb_getval('$cpp_in_lib', no), catch(cpp_tied_notes(Who, Cands, As, Ns), _, fail) -> true ; Ns = [] ), cpp_tied_word(Who, As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).
 cpp_untied_word(fn([F|_]), As, W) :- cpp_fn_notes(F, As, Ns), cpp_noted(no_matching_call(F), Ns, W).
@@ -1359,6 +1373,7 @@ cpp_tied_ctor(C, L, _, _, _, L, [n(in(C, L), ['candidate constructor'])]).
 cpp_tied_ranks([P|Ps], [A|As], [R|Rs]) :- !, cpp_param_type_of(P, T), ( cpp_uc_class(T, C), catch(cpp_uc_by(C, A, _), _, fail) -> R = 3 ; cpp_arg_fit(T, A, S), ( S >= 3 -> R = 0 ; S > 2 -> R = 1 ; R = 2 ) ), cpp_tied_ranks(Ps, As, Rs).   % a namespace's own type by its bare name fits nothing where the call stands: `n::f(S)' lost its note (1.6.214)
 cpp_tied_ranks(_, _, []).
 %% the best one and what is tied with it, with each tied one's own
+cpp_tied(these(Ts), _, Ts) :- !.
 cpp_tied(Cs, As, Ts) :- ( member(X, Cs), \+ ( member(Y, Cs), Y \== X, cpp_beats(Y, X, As) ) -> true ; Cs = [X|_] ), cpp_tied_from([X], Cs, As, [X], Ts).
 cpp_tied_from([], _, _, Ts, Ts).
 cpp_tied_from([X|Xs], Cs, As, T0, Ts) :- findall(Y, ( member(Y, Cs), \+ ( member(Z, T0), Z == Y ), \+ cpp_beats(X, Y, As) ), Ys), append(T0, Ys, T1), append(Xs, Ys, Xs1), cpp_tied_from(Xs1, Cs, As, T1, Ts).
