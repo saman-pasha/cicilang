@@ -303,7 +303,7 @@ ir_rc_item_end_(I, Is, Ws0, Es) :-
     ;   Es1 = Es ),
     nb_setval('$ir_pend', Es1), ( I =.. [_, IL|_], integer(IL) -> true ; IL = 1000000000 ), ir_rc_flush(NL, IL).
 %% ... the line after the function's `}': an error of the read past it comes after the function's words, its -Wreturn-type among them (1.6.214)
-ir_rc_fn_past(L0, NL, NL1) :- ( integer(L0), L0 > 0, L0 < 67108864, nb_current('$ccl_src_file', F), catch(dr_close_line(F, L0, C), _, fail), integer(C), C >= L0, NL \== C -> NL1 is C + 1 ; NL1 = NL ).   % (an item that the desugaring adds may stand on a line of the body, a block's typedef's, 1.6.214)
+ir_rc_fn_past(L0, NL, NL1) :- ( integer(L0), L0 > 0, L0 < 67108864, nb_current('$ccl_src_file', F), catch(dr_close_line(F, L0, C), _, fail), integer(C), C >= L0, ( ccl_lang(cpp) -> NL \== C ; \+ ( integer(NL), NL =< C ) ) -> NL1 is C + 1 ; NL1 = NL ).   % (an item that the desugaring adds may stand on a line of the body, a block's typedef's, 1.6.214)
 ir_rc_pend_of(Name, header(P, L0, NH), _, pe(P1, Fn, L, _, _, _)) :- !, ( Fn == Name -> true ; Fn == file, atom(P), P1 == P, L >= L0, ( integer(NH) -> L < NH ; true ) ).   % ... and the read's of its lines, a header's too (1.6.208)
 ir_rc_pend_of(Name, FL, NL, pe(P, Fn, L, _, _, _)) :- L >= FL, ( Fn == Name -> true ; Fn == file, P == none, ( integer(NL) -> L < NL ; true ) ).   % ... and the read's of its lines
 ir_rc_decl_stop(L0, NL, New, pe(none, file, L, _, error(said(Ws), _), _)) :- integer(L), L >= L0, ( integer(NL) -> L < NL ; true ), \+ memberchk(semi(_, _), Ws), member(w(_, _, L1), New), integer(L1), L1 >= L, !.
