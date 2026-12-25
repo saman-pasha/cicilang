@@ -670,7 +670,7 @@ ccl_rc_on :- nb_current('$ccl_goon', yes), nb_current('$ccl_reading', Rd), ( Rd 
 ccl_rc_all_in([], _).
 ccl_rc_all_in([X|Xs], Ps) :- memberchk(X, Ps), ccl_rc_all_in(Xs, Ps).
 ccl_rc_begin :- nb_setval('$ccl_rc_calls', []), nb_setval('$ccl_cut_fn', none), nb_setval('$ccl_rc_kept', []), nb_setval('$ccl_rc_kept_lib', []), nb_setval('$ccl_rc_eofd', none), nb_setval('$ccl_rc_eofn', none), nb_setval('$ccl_bare_friends', []), nb_setval('$pp_lib_missing', none), nb_setval('$dr_assert_notes', []), nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_ns', 0), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
-ccl_soft(E) :- nb_getval('$ccl_soft', Es), ( member(E0, Es), E0 =@= E -> true ; nb_setval('$ccl_soft', [E|Es]) ).
+ccl_soft(E) :- nb_getval('$ccl_soft', Es), ( member(E0, Es), ( E0 =@= E ; E0 = error(R0, P0), nonvar(P0), P0 = unk(_, _), E = error(R, P), ( var(P), R0 == R ; R = said([err(F, L, _, [M])|_]), R0 == refusal(M, here(F, L)) ) ) -> true ; nb_setval('$ccl_soft', [E|Es]) ).   % (an unknown name before a type's word, which the walk over the tokens finds too, 1.6.219)
 %% an error that the read goes on from, or its throw
 ccl_rc_throw(E) :- ( ccl_rc_on -> ccl_soft(E) ; throw(E) ).
 ccl_refuse_on(F, L, Parts) :- ccl_refuse_on(F, L, Parts, _).
@@ -690,7 +690,7 @@ ccl_rc_parse(Ts0, G) :- nb_setval('$ccl_rc_deep', yes), ( catch(ccl_rc_parse_(Ts
 ccl_rc_parse_(Ts0, G) :- nb_getval('$ccl_soft', Es0), ccl_rc_softs(Es0, N0), nb_setval('$ccl_rc_n0', N0), ( nb_current('$ccl_gnu_folds', Gf) -> true ; Gf = [] ), nb_setval('$ccl_rc_folds', Gf), nb_setval('$ccl_rc_threw', no), nb_getval('$ccl_scope', S0), length(S0, D),
         ( catch(G, E, ( ccl_rc_takes(E) -> ( nb_getval('$ccl_rc_again', left) -> true ; ccl_soft(E) ), nb_setval('$ccl_rc_threw', yes), fail ; throw(E) )) -> nb_setval('$ccl_rc_again', no) ; ir_rc_scope_to(D), ccl_rc_tmpl_back, fail ).
 %% ... the errors that may be a stop's cause: an operator written for a declaration's `=' is none (1.6.214, ccl_var_init//1), `int v == ;' has the stop's words too
-ccl_rc_softs(Es, N) :- findall(x, ( member(E, Es), \+ ( E = error(refusal(_, _), P), nonvar(P), P = eq(_) ) ), Xs), length(Xs, N).
+ccl_rc_softs(Es, N) :- findall(x, ( member(E, Es), \+ ( E = error(refusal(_, _), P), nonvar(P), ( P = eq(_) ; P = unk(_, _) ) ) ), Xs), length(Xs, N).
 %% ... AN ITEM THAT A REFUSAL LEFT INSIDE A TEMPLATE closes the template's head (1.6.214): the names and the depth stood for the rest of the file, and the next template's own `T' was
 %% `declaration of 'T' shadows template parameter'
 ccl_rc_tmpl_back :- nb_setval('$ccl_tmpl_depth', 0), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_tplines', []).
@@ -2033,7 +2033,7 @@ cpp_rc_member_init(M, Inits, L, G, Pre, Pre1) :- ( nb_current('$cpp_rec', item) 
 %% ... the constructor's parts that no initializer names (cpp_ctor_parts_check/4), an error where none of its own initializers has one, as clang's
 %% SetCtorInitializers: asked after them, by a statement that ends them
 cpp_rc_parts(L, C, B, Inits, End) :- nb_current('$cpp_rec', item), !, nb_setval('$ir_fail_note', none), catch(cpp_ctor_parts_check(L, C, B, Inits), E, true),
-    ( var(E) -> nb_setval('$cpp_rc_parts', none), End = [] ; ir_rc_through(E) -> throw(E) ; nb_setval('$cpp_rc_parts', p), ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_getval('$cpp_rc_errs', Es), findall(A, ( member(init(_, As), Inits), member(A, As) ), Xs), End = [expr(L, '$rc_parts'(E, Nt, Es, Xs))] ).
+    ( var(E) -> nb_setval('$cpp_rc_parts', none), End = [] ; ir_rc_through(E) -> throw(E) ; nb_setval('$cpp_rc_parts', p), ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_getval('$cpp_rc_errs', Es), findall(A, ( member(init(_, As), Inits), member(A, As) ), Xs), ( cpp_nv_body(C) -> End = [] ; End = [expr(L, '$rc_parts'(E, Nt, Es, Xs))] ) ).   % (once, for the complete object, 1.6.219)
 cpp_rc_parts(L, C, B, Inits, []) :- cpp_ctor_parts_check(L, C, B, Inits).
 %% ... a class's member function whose refusal no statement of its body holds (1.6.214): it is its declaration, and the class's others are walked
 cpp_rc_member_fn(M, C, B, Ds, Fs) :- nb_getval('$ccl_scope', Sc), length(Sc, D), nb_getval('$cpp_rc_errs', Es0), nb_setval('$cpp_rc_mfn', yes), ( catch(cpp_member_fns([M], C, B, Ds, Fs0), E, true) -> true ; E = none ), nb_setval('$cpp_rc_mfn', no),

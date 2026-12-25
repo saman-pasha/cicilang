@@ -2900,7 +2900,7 @@ ir_sugar_named(S, S).
 ir_val_text(E, _, A) :- ir_literal_shown(E, arr(_, El)), !, ir_type_text(ptr([], El), A).   % C++'s `'const char *'' (1.6.218)
 ir_val_text(E, T, A) :- ( ir_sized_text(E, A) -> true ;  ir_val_sugar(E, T, S), ( ir_unqual(S, U) -> true ; U = S ), ir_type_aka(U, A) -> true ; ir_rvalue_text(T, A) ).
 %% ... the operand of `*' is promoted, so a char's word is `'int' invalid' (1.6.214; C17 6.3.1.1/2, clang's UsualUnaryConversions)
-ir_ind_text(E, T, A) :- ( catch(( ccl_resolve_type(T, R), ccl_is_integer(R), ccl_promote(R, P), ccl_type_canon(R, KR), ccl_type_canon(P, KP), KR \== KP ), _, fail) -> ir_type_aka(P, A) ; ir_val_text(E, T, A) ).
+ir_ind_text(E, T, A) :- ( catch(( ccl_resolve_type(T, R), \+ ir_scoped_enum_type(R), ccl_is_integer(R), ccl_promote(R, P), ccl_type_canon(R, KR), ccl_type_canon(P, KP), KR \== KP ), _, fail) -> ir_type_aka(P, A) ; ir_val_text(E, T, A) ).
 ir_opnd_text(E, T, A) :- ( ir_sized_text(E, A) -> true ;  ir_val_sugar(E, T, S), ir_type_aka(S, A) -> true ; ir_type_text(T, A) ).
 ir_val_sugar(E, arr(int(_), _), _) :- E \== none, catch(ccl_literal_count(E, _, _), _, fail), !, fail.   % a literal by its array's type (1.6.218, ir_operand_shown/3)
 ir_val_sugar(E, _, S) :- E \== none, catch(ir_sugar(E, S), _, fail), !.
