@@ -1529,7 +1529,7 @@ ir_undeclared(N) :- ir_fail(undeclared(N)).
 %% value' with the note of its declaration, of a typedef or an alias `unexpected type name 'I': expected expression', of a class template `use of class
 %% template 'Q' requires template arguments'; `C::V' and `Q<int>' ask the `(' of a cast, and `C::m' of a data member is no use of one. They were `use of
 %% undeclared identifier' or `not lowered yet: undeclared('C.V')'
-ir_type_no_value(N, W) :- atom(N), ( ir_type_no_value_(N, W0) -> W = W0 ; atomic_list_concat(Ps, '.', N), append(Cs, [M], Ps), Cs \== [], atomic_list_concat(Cs, '.', C), ir_class_member_value(C, M, W) ), !.
+ir_type_no_value(N, W) :- atom(N), \+ ( nb_current('$ir_line', L), nb_setval('$cpp_line', L), catch(cpp_named_later(N), _, fail) ), ( ir_type_no_value_(N, W0) -> W = W0 ; atomic_list_concat(Ps, '.', N), append(Cs, [M], Ps), Cs \== [], atomic_list_concat(Cs, '.', C), ir_class_member_value(C, M, W) ), !.
 ir_type_no_value_(N, type_wants_paren) :- ir_tname_path(N), catch(cpp_class_l(N, _), _, fail), !.   % `C::N', named by its path
 ir_type_no_value_(N, W) :- catch(cpp_class_l(N, _), _, fail), !, ir_tname_text(N, S), W = with_notes(type_no_value(S), [n(class(S), ['declared here'])]).
 ir_type_no_value_(N, type_name_value(S)) :- catch(ccl_typedef_of(N, _), _, fail), !, ir_tname_text(N, S).
