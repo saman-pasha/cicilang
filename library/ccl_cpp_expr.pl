@@ -618,7 +618,7 @@ cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp
 %% captured reference's const object, `[=] { s->c = 4; }', `[&] { k = 3; }' over a const int k: each built with no word, the closure's own rules
 %% (cpp_capture_written/5) asking a by-copy capture alone
 cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), cpp_this_rooted(A), cpp_fsig_now(fsig(member, C, _, _, _, _, FQs, _)), atom(C), memberchk(closure, FQs), \+ cpp_mutable_write(A),
-    catch(ir_c_const_place(A, W0), _, fail), ( W0 = const_member(_, _) -> W = W0 ; cpp_closure_root(A, N), cpp_rc_data(C, N, MT), MT = ref(_, X), cpp_type_const(X), ( cpp_capture_was_ref(N) -> T = MT ; T = X ), catch(ir_type_aka(T, TS), _, fail), W = const_var(N, TS) ).
+    catch(ir_c_const_place(A, W0), _, fail), ( ( W0 = const_member(_, _) ; W0 = const_member(_, _, _) ) -> W = W0 ; cpp_closure_root(A, N), cpp_rc_data(C, N, MT), MT = ref(_, X), cpp_type_const(X), ( cpp_capture_was_ref(N) -> T = MT ; T = X ), catch(ir_type_aka(T, TS), _, fail), W = const_var(N, TS) ).
 %% ... AND THROUGH A LAMBDA'S CAPTURED OBJECT (1.6.214; [expr.prim.this]/2, cpp_this_quals/2): `[this] { k = 5; }' in a const member
 %% function is the same words, the member function's name in them, and in a lambda that is not mutable `[*this]''s copy is const,
 %% `read-only variable is not assignable'; each built
@@ -688,6 +688,7 @@ cpp_const_words(A, read_only, const_member(M, T)) :- ( A = member(O, M) ; A = ar
 cpp_const_words(_, const_data_member(_, _), _) :- !, fail.   % a class with a const member: its copy assignment is deleted, the deleted assignment's words (cpp_deleted_assign_check/2, 1.6.24)
 cpp_const_words(_, W, W).
 cpp_this_const_words(_, _, _, _, const_member(F, T), const_member(F, T)) :- !.
+cpp_this_const_words(_, _, _, _, const_member(F, T, C), const_member(F, T, C)) :- !.
 cpp_this_const_words(A, C, M, FQs, W0, const_method_member(M)) :- memberchk(const, FQs), atom(M), ( W0 = const_var(this, _) ; W0 == read_only ), cpp_this_path(A, [], Path),
     cpp_member_kept(C, Path, K), K == plain.
 %% the members that a place through `this' names, from `this' out: `this->m' [m], `this->a[i]' over an array member
