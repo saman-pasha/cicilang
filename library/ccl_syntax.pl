@@ -2575,7 +2575,7 @@ ccl_declare_params([param(this(T), N)|Ps]) :- !, ccl_declare_params([param(T, N)
 ccl_declare_params([param(T, N)|Ps]) :- ( N == anon -> true ; ccl_declare(N, T), ccl_note_arr_param(T, N) ), ccl_declare_params(Ps).
 ccl_declare_params([param(T, N, _)|Ps]) :- ( N == anon -> true ; ccl_declare(N, T), ccl_note_arr_param(T, N) ), ccl_declare_params(Ps).
 %% a parameter declared as an array, whose type in the scope is the array's: in C++ a mark beside it says that the object is a pointer (1.6.196, ccl_arr_param/1: a closure that captures it by value holds the pointer, a local array's copy)
-ccl_note_arr_param(T, N) :- ( T = arr(_, _), ccl_lang(cpp), ccl_in_block -> ccl_fr_add('$ccl_scope', '$parr'(N)-yes) ; true ).
+ccl_note_arr_param(T, N) :- ( ccl_lang(cpp), ccl_in_block, ( T = arr(_, _) -> true ; T = base(_, [typedef(_)]), catch(ccl_resolve_type(T, arr(_, _)), _, fail) ) -> ccl_fr_add('$ccl_scope', '$parr'(N)-yes) ; true ).
 ccl_arr_param(N) :- nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), ccl_fr_in(F, '$parr'(N), _), !.
 ccl_note_tags(base(Q, Specs)) :- !, ccl_note_specs(Specs), ( ccl_lang(c), is_list(Q), Q \== [], ccl_collect_deps(Q, Ds, []), Ds \== [] -> ccl_en_add(Ds) ; true ).   % ... a deprecated tag's and enumerator's marks too (1.6.196, ccl_dep_name/2)
 ccl_note_tags(ptr(_, T)) :- !, ccl_note_tags(T).
@@ -6270,7 +6270,7 @@ ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [weak, '__weak__']), \+ R = [
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R0]) :- memberchk(W, [no_sanitize, '__no_sanitize__']), nb_current('$san', on), ccl_mv_strings(R0, Ss, R), Ss \== [], !, ccl_gattr_note(no_san(Ss)), ccl_layout_scan(R).   % the checks that a function is built without (1.6.214, library(ccl_san))
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R0]) :- memberchk(W, [target_clones, '__target_clones__']), ccl_prog_text, ccl_mv_strings(R0, Ss, R), Ss \== [], !, ccl_gattr_note(target_clones(Ss)), ccl_layout_scan(R).   % the versions of one definition (1.6.214, library(ccl_mv))
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _), tok(str, Cs, _), tok(p, ')', _)|R]) :- ccl_gattr_word(W, K), ccl_sym_here(K), !, atom_codes(A, Cs), G =.. [K, A], ccl_gattr_note(G), ccl_layout_scan(R).
-ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [always_inline, '__always_inline__']), ( nb_current('$ccl_gattrs', Gs), memberchk(target(_), Gs) -> true ; member(tok(id, W2, _), R), memberchk(W2, [target, '__target__']) -> true ), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(always_inline), ccl_layout_scan(R).   % beside a target attribute (1.6.214, ir_tb_target_call/4)
+ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [always_inline, '__always_inline__']), ( nb_current('$ccl_gattrs', Gs), memberchk(target(_), Gs) -> true ; ccl_layout_beside(R, 0, [target, '__target__']) ), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(always_inline), ccl_layout_scan(R).   % beside a target attribute (1.6.214, ir_tb_target_call/4)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W-K, [no_destroy-no, '__no_destroy__'-no, always_destroy-always, '__always_destroy__'-always]), ccl_lang(cpp), ccl_prog_text, \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(destroy(K)), ccl_layout_scan(R).   % clang's no_destroy and always_destroy (1.6.196, cpp_no_destroy/2)
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [nothrow, '__nothrow__']), ccl_lang(cpp), ccl_prog_text, \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(nothrow), ccl_layout_scan(R).   % GCC's nothrow (1.6.196, ccl_nothrow_mark/3)
 ccl_layout_scan([tok(id, W, _)|R]) :- ccl_cc_word(W, K), ccl_sym_here(K), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(cc(K)), ccl_layout_scan(R).   % a calling convention (1.6.196, ccl_cc_word/2)
@@ -6282,6 +6282,14 @@ ccl_layout_scan([tok(id, W, L), tok(p, '(', _), tok(id, M0, _), tok(p, ')', _)|R
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_mode_word(W), ccl_mode_here, !, ( R = [tok(p, '(', _)|_] -> ccl_mode_refuse(W, L) ; ccl_refuse_line(L, ['\'', W, '\' attribute takes one argument']) ).   % GCC's mode (1.6.8, ccl_mode_refuse/2)
 ccl_layout_scan(R0) :- ccl_attr_skip(R0, R), R \== R0, !, ccl_layout_scan(R).
 ccl_layout_scan(_).
+%% a word further on in the same list of attributes (1.6.218): to the list's end alone. The rest of the file's tokens were asked at each `__always_inline__', the square of a header's
+%% length: a cold read of libc++'s <iostream> took 81 s where 1.6.195 took 21
+ccl_layout_beside([tok(K, W, _)|R], D, Ws) :-
+    (   K == p, W == '(' -> D1 is D + 1, ccl_layout_beside(R, D1, Ws)
+    ;   K == p, W == ')' -> D > 0, D1 is D - 1, ccl_layout_beside(R, D1, Ws)
+    ;   K == p, memberchk(W, [']', ';', '{', '}']) -> fail
+    ;   K == id, D =:= 0, memberchk(W, Ws) -> true
+    ;   ccl_layout_beside(R, D, Ws) ).
 %% `deprecated' alone, with an empty list, or with one or two strings is clang's attribute; `deprecated(1)' and `deprecated("s", 1)'
 %% are `expected string literal as argument of 'deprecated' attribute', said of the tokens (the driver's dr_uattr_arg_words/6), and
 %% the attribute is dropped: the name was deprecated here, and a use of it said so
@@ -6314,7 +6322,11 @@ ccl_attr_group([tok(p, ')', _)|R0], D, R) :- !, D1 is D - 1, ccl_attr_group(R0, 
 ccl_attr_group([tok(p, '(', _)|R0], D, R) :- !, D1 is D + 1, ccl_attr_group(R0, D1, R).
 ccl_attr_group([_|R0], D, R) :- ccl_attr_group(R0, D, R).
 %% the tokens of an attribute's arguments, up to the `)' that closes them, and what follows that `)' (1.6.8)
-ccl_attr_inner(Ts, S0, S) :- ccl_attr_group(S0, 0, S1), length(S0, N0), length(S1, N1), K is N0 - N1 - 1, K >= 0, length(Ts, K), append(Ts, S, S0).
+ccl_attr_inner(Ts, S0, S) :- ccl_attr_pre(S0, 0, Ts0, S1), !, Ts = Ts0, S = S1.
+ccl_attr_inner(Ts, S0, [T]) :- append(Ts, [T], S0), !.   % a list that nothing closes ends with the file
+ccl_attr_pre([T|R], D, Ts, S) :-   % ... in one walk of them (1.6.218): the file's rest was measured twice at each attribute with arguments
+    (   T = tok(p, ')', _), D =:= 0 -> Ts = [], S = [T|R]
+    ;   ( T = tok(p, ')', _) -> D1 is D - 1 ; T = tok(p, '(', _) -> D1 is D + 1 ; D1 = D ), Ts = [T|Ts1], ccl_attr_pre(R, D1, Ts1, S) ).
 ccl_attr_args(S0, Ts, R) :- ccl_attr_inner(Ts, S0, [_|R]).
 %% GCC'S `cleanup' AND `constructor', `destructor' (1.6.8; GCC's manual, Common Variable Attributes and Common Function
 %% Attributes), with or without the underscores
@@ -9514,7 +9526,7 @@ ccl_chained_cmp(Op, A, B, L, S) :- ( ccl_lang(cpp) -> true ; nb_current('$ccl_ma
     ccl_word_put([chained_cmp(Op0, Op)], F, L, S, 4000).
 ccl_chained_cmp(_, _, _, _, _).
 %% ... a comparison that the operators before made stands with no parentheses: the place after it is noted where a relational operator follows
-ccl_chained_next(X, S, S) :- ( nonvar(X), X = bin(Op, _, _), ccl_comma_cmp(Op, _), S = [tok(p, P, _)|_], memberchk(P, ['<', '>', '<=', '>=']) -> length(S, N), b_setval('$ccl_chain', N) ; true ).
+ccl_chained_next(X, S, S) :- ( nonvar(X), X = bin(Op, _, _), ccl_comma_cmp(Op, _), S = [tok(p, P, _)|_], memberchk(P, ['<', '>', '<=', '>=']), \+ nb_current('$ccl_lib_unit', yes) -> length(S, N), b_setval('$ccl_chain', N) ; true ).   % none of a library header, whose rest is long (1.6.218)
 %% inside a template argument (`'$ccl_targ' > 0) a `>' or `>>' closes it and is no operator; parentheses open the operators again
 ccl_op_open(Op) :- ( Op == '>' ; Op == '>>' ), !, nb_getval('$ccl_targ', 0).
 ccl_op_open(_).

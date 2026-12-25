@@ -40,6 +40,7 @@ ir_rc_note(E) :- E = error(not_lowered(W), _), ir_soft(W), !, ir_rc_the_note(E, 
 ir_rc_note(error(not_lowered(undeclared_use(Rc)), _)) :- Rc == '$rc', !, nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes).   % an error that says nothing
 ir_rc_note(error(not_lowered(typedef(Nm)), Wh)) :- atom(Nm), catch('$cpp_inst_fault'(Nm, _), _, fail), !, ( Wh = where(_, line(L)), integer(L) -> true ; L = 0 ), ir_rc_inst_note(Nm, L).
 ir_rc_note(error(not_lowered(undeclared_use(Q)), P)) :- nb_getval('$ir_rc_tmpl', Ss), Ss \== [], ir_rc_place(error(not_lowered(undeclared_use(Q)), P), F, L), member(L0-Q, Ss), ( ccl_line_plain(L0, F, L) -> true ; L0 == L ), !.   % a template's definition said it (1.6.199, cpp_tmpl_names/1): its instances ask it not again
+ir_rc_note(error(not_lowered(unknown_type(N)), _)) :- nb_current('$ir_errs', yes), ir_rc_inst_lost(N), !, nb_setval('$ir_fn_err', yes).   % (1.6.218)
 ir_rc_note(E) :- ir_rc_class(E, K, T), ( K == clang -> ir_rc_note(E, T) ; ir_rc_keep_first(E) ).
 %% ... A USE OF AN INSTANCE WHOSE BODY WAS REFUSED says the body's faults, all of them and once, with the notes of what asked it first (1.6.214, cpp_instance_faults/4)
 ir_rc_inst_note(Nm, _) :- catch('$cpp_inst_said'(Nm), _, fail), !, nb_setval('$ir_errs', yes), nb_setval('$ir_fn_err', yes).
@@ -429,7 +430,12 @@ ir_rc_poison(N, T) :- ( catch(ccl_resolve_type(T, R), _, fail), \+ ( R = base(_,
 ir_rc_poisoned(N) :- nb_getval('$ir_apoison', Ps), Ps \== [], memberchk(N, Ps), !.   % a name that the read left out with its declaration (ccl_rc_names/1)
 ir_rc_poisoned(N) :- ccl_lang(c), catch(ccl_type_of(id(N), T), _, fail), ck_sub_term(X, T), X == '$rc_bad', !.   % an array of a refused element (1.6.214, ccl_rows_open/3)
 ir_rc_poisoned(N) :- catch(ir_lookup(N, loc(A, _)), _, fail), !, ( A == poison -> true ; atom(A), sub_atom(A, 0, 1, _, '@'), nb_getval('$ir_gpoison', Ps), memberchk(N, Ps) ).
-ir_rc_poisoned(N) :- nb_getval('$ir_gpoison', Ps), memberchk(N, Ps).
+ir_rc_poisoned(N) :- nb_getval('$ir_gpoison', Ps), memberchk(N, Ps), !.
+ir_rc_poisoned(N) :- ir_rc_inst_lost(N).
+%% ... A TYPE MACRO'S INSTANCE, OR A FUNCTION OF ONE, THAT THE READ LEFT OUT WITH A REFUSED ITEM (1.6.218): the program did not write the name. `const char *p = c_str(a + "z");' over
+%% two strings said `call to undeclared function 'basic_string_char_of_ptr_const_char'' after its own error. One that the type macro has not, `nofn', is the program's fault, said
+ir_rc_inst_lost(N) :- ir_rc_on, atom(N), nb_current('$ccl_instances', Is), Is = [_|_], \+ memberchk(nofn(N), Is), member(inst(_, _, T, _), Is), ccl_inst_type_name(T, TN),
+    ( N == TN -> true ; atom_concat(TN, '_', P), sub_atom(N, 0, _, _, P) ), \+ catch(ir_lookup(N, _), _, fail), \+ catch(ccl_gdeclared(N, _), _, fail), !.
 
 %% ---- an expression's errors -----------------------------------------------------------------------------------------------
 %% THE ERRORS OF A STATEMENT'S EXPRESSIONS Xs, whose lowering threw E: each operand is asked on its own, from the leaves up, and one
@@ -1753,7 +1759,7 @@ cpp_rc_root(X, X) :- cpp_rc_xkids(X, _).
 cpp_rc_parts_of(_, _, X, [], ok) :- \+ compound(X), !.
 cpp_rc_parts_of(_, _, id(N), Ks, Q) :- atom(N), !, nb_getval('$cpp_poison', Ps), ( memberchk(N, Ps) -> Ks = [], Q = bad ; cpp_rc_known(N) -> Ks = [], Q = ok ; Ks = [id(N)], Q = bad ).
 cpp_rc_parts_of(Ctx, L, X, Ks, Q) :- ( cpp_rc_xkids(X, Xs) -> true ; Xs = [] ), cpp_rc_parts_all(Xs, Ctx, L, Ks0, Q0),
-    (   X = call(F, _), compound(F), F = scoped(_, _), catch(cpp_expr(Ctx, call(F, []), _), Ec, true), nonvar(Ec), Ec = error(not_lowered(We), _), compound(We), functor(We, Wf, _), memberchk(Wf, [no_member_in, undeclared_use, with_notes]) -> cpp_rc_refused(L, F, Ec, [], expr(_, Rc)), Ks = ['$over'([], Rc)|Ks0], Q = bad   % a qualified callee that its scope has not, before the arguments (1.6.214)
+    (   X = call(F, _), compound(F), F = scoped(_, _), catch(cpp_expr(Ctx, call(F, []), _), Ec, true), nonvar(Ec), Ec = error(not_lowered(We), _), compound(We), functor(We, Wf, _), memberchk(Wf, [no_member_in, undeclared_use, with_notes]), \+ ( We = with_notes(Wn, _), compound(Wn), functor(Wn, Wnf, _), memberchk(Wnf, [no_matching_ctor, no_matching_call, ambiguous_call, deleted_call]) ) -> cpp_rc_refused(L, F, Ec, [], expr(_, Rc)), Ks = ['$over'([], Rc)|Ks0], Q = bad   % a qualified callee that its scope has not, before the arguments (1.6.214), and no class or function that takes no empty list (1.6.218): `O::N(f())' over a void f was `no matching constructor'
     ;   Q0 == bad -> Ks = Ks0, Q = bad
     ;   ( functor(X, '$args', _) ; functor(X, init, _) ) -> Ks = Ks0, Q = ok
     ;   nb_setval('$cpp_temps', []), nb_setval('$ir_fail_note', none), catch(( cpp_expr(Ctx, X, X1) -> true ; X1 = none ), E, true),
