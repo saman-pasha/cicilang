@@ -3099,7 +3099,7 @@ dr_diag(F, not_lowered(ref_member_temp_at(N, CL)), _) :- integer(CL), dr_value_t
 dr_diag(F, not_lowered(undeclared_star(N)), where(_, line(L))) :- !, ( catch(dr_typo_use(F, L, N, C, Pl), _, fail) -> dr_error(F, L, ['use of undeclared identifier ''', N, '''; did you mean ''', C, '''?']), ( Pl = td(Pl1) -> true ; Pl1 = Pl ), dr_typo_note(Pl1, C) ; dr_error(F, L, ['use of undeclared identifier ''', N, '''']) ), dr_error(F, L, ['expected expression']), catch(dr_alignof_star(F, L, N), _, true).   % `sizeof(N *)' (1.6.183, ir_undeclared_tname/2)
 dr_diag(F, not_lowered(undeclared_use(N)), where(Fn, line(L))) :- catch(dr_typo_use(F, L, N, C, Pl), _, fail), !, ( Pl = td(Pl1) -> Hd = 'unknown type name ''' ; Pl1 = Pl, Hd = 'use of undeclared identifier ''' ), dr_error(F, L, [Hd, N, '''; did you mean ''', C, '''?']), dr_undeclared_notes(F, L, N), dr_typo_note(Pl1, C), ( Fn \== file -> catch(dr_alignof_after(F, L, N, ')'), _, true) ; true ).   % ... and clang's correction of its spelling (1.6.196)
 dr_diag(F, not_lowered(W), where(Fn, line(L))) :- dr_call_text(W, Ps), !, dr_error(F, L, Ps), ( W = undeclared_use(N0) -> dr_undeclared_notes(F, L, N0) ; true ), ( W = undeclared_call(N) -> ( catch(dr_typo_call(F, L, N), _, true) -> true ; true ) ; W = undeclared_use(N), \+ ccl_lang(cpp), Fn \== file -> catch(dr_alignof_after(F, L, N, ')'), _, true) ; true ).   % ... in a function: a file's own is the read's note (1.6.185)
-dr_diag(F, not_lowered(enumerator_not_constant(M)), where(_, line(L))) :- integer(L), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_error(F, L2, ['expression is not an integral constant expression']), dr_refusal_notes('expression is not an integral constant expression', F, L2).
+dr_diag(F, not_lowered(enumerator_not_constant(M0)), where(_, line(L))) :- integer(L), ( M0 = fixed(M) -> true ; M = M0 ), catch(dr_enum_value_line(F, M, L, L2), _, fail), !, dr_value_text(enumerator_not_constant(M0), Ps), Ps = [W], dr_error(F, L2, Ps), dr_refusal_notes(W, F, L2).
 dr_diag(F, not_lowered(targ_not_constant), where(_, line(L))) :- !, dr_value_text(targ_not_constant, Ps), dr_error(F, L, Ps), Ps = [M], dr_refusal_notes(M, F, L).   % a template's argument (1.6.196)
 dr_diag(F, not_lowered(targ_conversion(T, K, P, N)), where(_, line(L))) :- !, dr_value_text(targ_conversion(T, K, P, N), Ps), dr_error(F, L, Ps), ( catch(dr_tparam_line(F, N, P, PL), _, fail) -> dr_note_line(F, PL, ['template parameter is declared here']) ; true ).
 dr_diag(F, not_lowered(case_nonconst), where(_, line(L))) :- !, dr_value_text(case_nonconst, [M]), dr_error(F, L, [M]), dr_refusal_notes(M, F, L).   % C's too (1.6.196, ccl_c_const_note/3)
@@ -3510,6 +3510,7 @@ dr_value_text(ref_list_temp(T), ['non-const lvalue reference to type ''', T, '''
 dr_value_text(targ_conversion(T, K, _, _), ['conversion from ''', T, ''' to ''', K, ''' is not allowed in a converted constant expression']).
 dr_value_text(case_narrow(V, A), ['case value evaluates to ', V, ', which cannot be narrowed to type ''', A, ''' [-Wc++11-narrowing]']).   % (1.6.214, cpp_case_narrow/2)
 dr_value_text(targ_narrowed(V, A), ['non-type template argument evaluates to ', V, ', which cannot be narrowed to type ''', A, ''' [-Wc++11-narrowing]']).
+dr_value_text(enumerator_not_constant(fixed(_)), ['enumerator value is not a constant expression']) :- !.
 dr_value_text(enumerator_not_constant(_), ['expression is not an integral constant expression']).   % C++'s enumerator that is no constant (1.6.94)
 dr_value_text(ref_var_no_init(N), ['declaration of reference variable ''', N, ''' requires an initializer']).   % (1.6.214, cpp_explicit_vars/4)
 dr_value_text(ref_requires_init(A), ['reference to type ''', A, ''' requires an initializer']).   % C++: a reference member's `c()' (1.6.98, cpp_ref_empty_words/5)
@@ -4153,12 +4154,13 @@ dr_deprecated_place_([w(deprecated(cpp(Sh, N), M, DL), P, L)|Ws0], F, Seen, Out)
     ( P == none -> FW = F ; FW = P ), append(Os, Out1, Out), dr_deprecated_place_(Ws0, F, [k(FW, L, N)|Seen], Out1).
 dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- X = at(DL, NN, pos(Path)), !, ( catch(dr_deprecated_file(F, NN, DL, member, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),   % a member given a value by its place: the item's own line
     ( catch(dr_dep_item_line(FW, L, Path, L0), _, fail) -> L1 = L0 ; L1 = L ), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1], dr_deprecated_place_(Ws0, F, Seen, Out1).
+dr_deprecated_place_([w(deprecated(_, _, at(DL, NN, tag)), P, L)|Ws0], F, Seen, Out) :- dr_dep_early(F, P, NN, DL, L), !, dr_deprecated_place_(Ws0, F, Seen, Out).
 dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- !, ( X = at(DL, NN, K) -> true ; DL = X, NN = N, K = top ),
     ( catch(dr_deprecated_file(F, NN, DL, K, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),
     findall(x, member(k(FW, L, N), Seen), Xs), length(Xs, K0), Kth is K0 + 1,
     ( catch(dr_dep_occs(FW, L, N, Occs), _, fail) -> true ; Occs = [] ), length(Occs, NO),
     (   NO =:= 0 -> ( catch(dr_dep_macro(FW, L, N, Kth, ML, Note), _, fail) -> Out = [w(deprecated(N, M, X, mac(NF, Note)), P, ML)|Out1] ; Out = [w(deprecated(N, M, X, NF), P, L)|Out1] )
-    ;   Kth =< NO -> nth1(Kth, Occs, I1-L1), dr_dep_said(L1, N, M, X, NF, P, W1), ( nb_current('$dr_dep_pos', Ps0) -> true ; Ps0 = [] ), nb_setval('$dr_dep_pos', [p(W1, s(FW, L), I1)|Ps0]), Out = [W1|Out1]
+    ;   Kth =< NO -> nth1(Kth, Occs, I1-L1), dr_dep_said(L1, N, M, X, NF, P, W1), ( nb_current('$dr_dep_pos', Ps0) -> true ; Ps0 = [] ), ( K == member, ccl_lang(c), catch(dr_dep_desig(FW, L, I1, I2), _, fail) -> true ; I2 = I1 ), nb_setval('$dr_dep_pos', [p(W1, s(FW, L), I2)|Ps0]), Out = [W1|Out1]
     ;   K == typedef -> Out = Out1
     ;   last(Occs, _-L1), dr_dep_said(L1, N, M, X, NF, P, W1), Out = [W1|Out1] ),
     dr_deprecated_place_(Ws0, F, [k(FW, L, N)|Seen], Out1).
@@ -4185,6 +4187,9 @@ dr_dep_pre_([d(N, M, L, LN)|Us], F, Ws0, Ws) :- ( catch(ir_dep_named(N), _, fail
 dr_dep_pre_([_|Us], F, Ws0, Ws) :- dr_dep_pre_(Us, F, Ws0, Ws).
 dr_dep_in([W|Ws], L, X, [W|Rs]) :- W = w(_, _, LW), integer(LW), LW > L, !, dr_dep_in(Ws, L, X, Rs).
 dr_dep_in(Ws, _, X, [X|Ws]).
+%% ... a tag's use before the declaration that has the attribute, in the file that has it, is none of it (1.6.214): `struct S; void f(struct S *); struct
+%% __attribute__((deprecated)) S { int a; };'; a tag of a header, whose lines are its own, is held to the header's uses alone
+dr_dep_early(F, P, N, DL, L) :- ccl_lang(c), atom(N), integer(L), integer(DL), L > 0, L < DL, ( P == none -> FW = F ; FW = P ), catch(dr_deprecated_file(F, N, DL, tag, NF), _, fail), NF == FW, !.
 dr_dep_unwritten(N, P, F, L) :- atom(N), catch('$cpp_dep_base'(N), _, fail), ( P == none -> FW = F ; FW = P ), catch(dr_dep_occs(FW, L, N, []), _, fail), dr_dep_stmt(FW, L, Span), \+ ( member(tok(id, Mc, _), Span), ( catch(pp_macro(Mc, _, _), _, fail) ; catch(dr_fn_macro(Mc, _, _), _, fail) ) ).
 dr_deprecated_file(F, N, DL, K, NF) :- member(Word, [yes, no]),
     (   NF = F, dr_tok_file(F, Ts)
@@ -4225,6 +4230,21 @@ dr_top_id([tok(id, N, LN)|_], 0, N, DL) :- abs(LN - DL) =< 3, !.
 dr_top_id([tok(_, extern, _), tok(str, _, _), tok(p, '{', _)|Ts], D, N, DL) :- !, dr_top_id(Ts, D, N, DL).   % a linkage specification's brace is no scope (1.6.170): a header's `extern "C" {' put every name of it in a brace, and its notes were said in the file that used the name
 dr_top_id([T|Ts], D, N, DL) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is max(0, D - 1) ; D1 = D ), dr_top_id(Ts, D1, N, DL).
 dr_dep_occs(F, L, N, Occs) :- dr_dep_stmt(F, L, Span), nb_setval('$dr_xfile', F), ( catch(dr_xtoks(Span, [], Xs), _, fail) -> true ; Xs = Span ), findall(I-LT, nth1(I, Xs, tok(id, N, LT)), Occs).
+%% ... A DESIGNATED MEMBER'S WORD IS SAID WHERE ITS LIST ENDS (1.6.214; clang's InitListChecker, which walks the whole list once it is read): `struct S t = { .a = 1,
+%% .b = E2 };' is E2's word and then b's. The place is the end of the outermost list that holds the designator, a compound literal's its own
+dr_dep_desig(F, L, I, J) :- dr_dep_stmt(F, L, Span), ( catch(dr_xtoks(Span, [], Xs), _, fail) -> true ; Xs = Span ), I0 is I - 1, length(Pre, I0), append(Pre, _, Xs), reverse(Pre, Rev), dr_dep_desig_at(Rev), dr_dep_openers(Pre, 1, none, [], [o('{', B, Pv)|Os]), dr_dep_list_open(Os, B, Pv, B1), append(P1, R, Xs), length(P1, B1), !, dr_dep_list_close(R, B1, 0, J).
+%% ... `.b' after a `{', a `,', another designator's name or its bracket
+dr_dep_desig_at([tok(p, '.', _), T|R]) :- ( T = tok(p, X, _), memberchk(X, ['{', ',']) -> true ; T = tok(id, _, _) -> dr_dep_desig_at(R) ; T = tok(p, ']', _), dr_dep_index(R, 0, R1), ( R1 = [tok(p, X1, _)|_], memberchk(X1, ['{', ',']) -> true ; R1 = [tok(p, ']', _)|_] -> dr_dep_desig_at([tok(p, '.', 0)|R1]) ; R1 = [tok(id, _, _)|R2] -> dr_dep_desig_at(R2) ) ), !.
+dr_dep_index([tok(p, '[', _)|R], 0, R) :- !.
+dr_dep_index([tok(p, X, _)|R0], D, R) :- memberchk(X, [']', '[']), !, ( X == ']' -> D1 is D + 1 ; D1 is D - 1 ), dr_dep_index(R0, D1, R).
+dr_dep_index([_|R0], D, R) :- dr_dep_index(R0, D, R).
+%% ... the brackets that are open there, the innermost first, o(Bracket, Place, the token before it)
+dr_dep_openers([], _, _, Os, Os).
+dr_dep_openers([T|Ts], I, Pv, Os0, Os) :- ( T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> Os1 = [o(X, I, Pv)|Os0] ; T = tok(p, X, _), memberchk(X, [')', ']', '}']), Os0 = [_|Os2] -> Os1 = Os2 ; Os1 = Os0 ), I1 is I + 1, dr_dep_openers(Ts, I1, T, Os1, Os).
+dr_dep_list_open(_, B, tok(p, ')', _), B) :- !.
+dr_dep_list_open([o('{', B1, Pv1)|Os], _, Pv, B) :- Pv = tok(p, X, _), memberchk(X, ['{', ',', '=']), !, dr_dep_list_open(Os, B1, Pv1, B).
+dr_dep_list_open(_, B, _, B).
+dr_dep_list_close([T|Ts], I, D, J) :- I1 is I + 1, ( T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> D1 is D + 1 ; T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), ( D1 < 0 -> J = I1 ; dr_dep_list_close(Ts, I1, D1, J) ).
 %% ... A NAME THAT A MACRO WRITES BESIDE THE SAME NAME (1.6.196): the statement's tokens have the macros' bodies in place, and a name in a
 %% body has the macro's note, `CALL + f()' over `#define CALL f()' at its first; the note was said only where no token of the
 %% statement wrote the name
@@ -5097,6 +5117,7 @@ dr_word_place_(W, Mode, V, F, L, L1, Ns) :- ( dr_value_place(F, L, Mode, V, Pl) 
 %% with a null pointer in a macro's body say nothing. The words were said at the statement's line with no note, and the three each
 %% time
 dr_op_word(shift_overflow, sh).
+dr_op_word(writable_str(_, S), ws(S)).
 dr_op_word(shift_negative, sn).
 dr_op_word(shift_neg_value, sv).
 dr_op_word(shift_result(_, _, _, _), sr).
@@ -5117,6 +5138,8 @@ dr_op_word(ptr_null_char, zc).
 dr_op_word(logic_const(Op), lc(Op)).
 dr_op_word(ptr_bool(K, N), pb(K, N)).
 dr_op_word(excess_at(_, _, _), ex).
+%% ... a literal that C++ converts to a `char *' (1.6.214, ir_writable_str/2): its own line, and the macro that writes it
+dr_op_place(writable_str(_, S), F, L, at(L1, Ns)) :- !, S =.. [K, Cs], dr_vp_tokens(F, L, Xs), findall(LT, dr_ws_at(Xs, K, Cs, LT), LTs), dr_vl_next(F, L, opw(ws(S)), I), nth1(I, LTs, LT0), dr_line_file(LT0, L1), dr_line_notes(LT0, Ns).
 dr_op_place(ptr_bool(K, N), F, L, R) :- !, dr_vp_tokens(F, L, Xs), findall(LT, dr_op_addr(Xs, K, N, LT), LTs), dr_vl_next(F, L, opw(pb(K, N)), I), nth1(I, LTs, LT0),
     ( LT0 = b(_, _, _) -> R = drop ; dr_line_file(LT0, L1), dr_line_notes(LT0, Ns), R = at(L1, Ns) ).
 dr_op_place(excess_at(_, d(Shape, X), Rn), F, L, at(L1, Ns)) :- !, dr_vp_tokens(F, L, Xs), dr_ex_lists(Xs, Lists), dr_ex_cands(Lists, Rn, Shape, X, Cs0), ( Cs0 == [], Shape == list, X \== none -> dr_ex_cands(Lists, Rn, scalar, X, Cs) ; Cs = Cs0 ),
@@ -5151,6 +5174,10 @@ dr_op_const(Ts0, V) :- dr_vp_bare(Ts0, Ts), ( dr_split_top(Ts, ',', Ps), Ps = [_
 dr_op_same(A0, B0) :- dr_vp_bare(A0, A), dr_vp_bare(B0, B), findall(K-X, member(tok(K, X, _), A), Xs), findall(K-X, member(tok(K, X, _), B), Ys), Xs == Ys.
 dr_op_names(Ts, N) :- member(tok(id, M, _), Ts), M == N, !.
 dr_op_null(Ts) :- ( dr_op_const(Ts, V) -> V =:= 0 ; append(_, [tok(p, '*', _), tok(p, ')', _)|_], Ts) -> true ; Ts = [tok(kw, nullptr, _)] ).
+%% ... a literal of these characters, in one token or in several beside one another
+dr_ws_at(Xs, K, Cs, LT) :- append(P, [tok(K, C1, LT)|R], Xs), \+ last(P, tok(K, _, _)), dr_ws_rest(R, K, Rs), append([C1|Rs], Cs).
+dr_ws_rest([tok(K, C, _)|R], K, [C|Cs]) :- !, dr_ws_rest(R, K, Cs).
+dr_ws_rest(_, _, []).
 %% an object's address, a function's or an array's name where a truth value is asked, the place of its first token
 dr_op_addr(Xs, address, N, LT) :- append(_, [A, tok(p, '&', LT), tok(id, N, _), B|_], Xs), dr_op_truth(A, B).
 dr_op_addr(Xs, K, N, LT) :- K \== address, append(_, [A, tok(id, N, LT), B|_], Xs), dr_op_truth(A, B).
@@ -6429,7 +6456,7 @@ dr_uattr_scan_([], _, _, _, []) :- !.
 dr_uattr_scan_([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Local, Marks, Kept0, [ws(Id, K, I, Tagged)|Es]) :- memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(Ts, 0, In, Rest), !,
     ( Marks = [In0-m(Sub0, Id0, K0, I0, G0)|Marks1], In0 == In -> Sub = Sub0, Id = Id0, K = K0, I = I0, G = G0 ; Sub = none, Id = none, K = 1, I = 0, G = no, Marks1 = Marks ),   % the list of a declaration whose subject the walk told
     dr_uattr_kept_in(Kept0, Id, I, Ks0),                                                                                                                                   % ... and the attributes that its earlier lists gave it
-    dr_uattr_cur(Sub, Id, I), ( Rest = [_|Rest1], dr_uattr_lists(Rest1, _, Rest2), dr_uattr_alone(Rest2) -> nb_setval('$dr_uattr_alone', yes) ; nb_setval('$dr_uattr_alone', no) ),
+    dr_uattr_cur(Sub, Id, I), ( Rest = [_|Rest1], dr_uattr_lists(Rest1, _, Rest2), ( dr_uattr_alone(Rest2) -> true ; Rest2 = [tok(p, ';', _)|_], nb_current('$dr_uattr_after', spec) ) -> nb_setval('$dr_uattr_alone', yes) ; nb_setval('$dr_uattr_alone', no) ),
     dr_uattr_inner(Local, In, XIn), dr_uattr_gitems(XIn, Items), dr_uattr_subj_words(Sub, dr_uattr_item_words(Items, G), Ks0, Ks, Tagged),
     dr_uattr_kept_out(Kept0, Id, I, Ks, Kept), dr_uattr_scan_(Rest, Local, Marks1, Kept, Es).
 dr_uattr_scan_([tok(p, '[', _), tok(p, '[', _)|Ts], Local, Marks, Kept0, [ws(Id, K, I, Ws0)|Es]) :- dr_uattr_close(Ts, 0, In, Rest), !,
@@ -6440,7 +6467,7 @@ dr_uattr_scan_([tok(p, '[', _), tok(p, '[', _)|Ts], Local, Marks, Kept0, [ws(Id,
     ;   memberchk(Sub-Mw, [misplaced-'misplaced attributes; expected attributes here', noplace-'an attribute list cannot appear here']), In = [tok(_, _, LT)|_] -> dr_uattr_emit(Mw, error, LT, X0), Ws0 = [s(X0)], Ks = Ks0
     ;   ( dr_uattr_blist(XIn, Is) -> true ; Is = [] ), dr_uattr_subj_words(Sub, dr_uattr_bwords(Is), Ks0, Ks, Ws0) ),
     ( Id == none -> Kept = Kept0 ; dr_uattr_kept_out(Kept0, Id, I, Ks, Kept) ), dr_uattr_scan_(Rest, Local, Marks1, Kept, Es).
-dr_uattr_scan_([T|Ts], Local, Marks, Kept, Es) :- ( ( T = tok(p, '}', _) ; T = tok(kw, KW, _), memberchk(KW, [struct, union, enum, class]) ) -> nb_setval('$dr_uattr_after', yes) ; nb_current('$dr_uattr_after', yes) -> nb_setval('$dr_uattr_after', no) ; true ), dr_uattr_brace_note(T), dr_uattr_scan_(Ts, Local, Marks, Kept, Es).
+dr_uattr_scan_([T|Ts], Local, Marks, Kept, Es) :- ( ( T = tok(p, '}', _) ; T = tok(kw, KW, _), memberchk(KW, [struct, union, enum, class]) ) -> nb_setval('$dr_uattr_after', yes) ; nb_current('$dr_uattr_after', Af), Af \== no -> ( T = tok(_, SW, _), memberchk(SW, [const, volatile, static, extern, register, '_Thread_local', '__thread']) -> nb_setval('$dr_uattr_after', spec) ; nb_setval('$dr_uattr_after', no) ) ; true ), dr_uattr_brace_note(T), dr_uattr_scan_(Ts, Local, Marks, Kept, Es).
 %% ... by the subject; a list before declarators of two subjects, `__attribute__((packed)) int f(int), v;', has each one's words
 %% (1.6.196, mix(Subjects))
 dr_uattr_subj_words(mix(Subs), G, Ks0, Ks, Ts) :- !, findall(Ks1-Ts1, ( nth1(J, Subs, Sub), dr_uattr_mix_fi(J), dr_uattr_subj_words(Sub, G, Ks0, Ks1, Ts0), findall(T, ( member(T0, Ts0), ( T0 = p(_) -> J =:= 1, T = T0 ; T0 = d(_, _) -> T = T0 ; T0 =.. [_, X], T = d(J, X) ) ), Ts1) ), KTs),
@@ -6828,7 +6855,8 @@ dr_target_feature(F) :- memberchk(F, [sse4, egpr, ndd, zu, nf, ppx, push2pop2, c
 dr_target_feature(F) :- F \== '', \+ memberchk(F, ['apx-inline-asm-use-gpr32', 'lvi-cfi', 'lvi-hardening', retpoline, 'retpoline-external-thunk', seses, 'speculative-load-hardening', vzeroupper]), ensure_loaded(library(ccl_cpuflags)), atom_concat('-m', F, Fl), catch(ccl_cpu_flag(x86_64, Fl, _), _, fail), !.
 %% ... GNU'S `packed' WHERE IT PACKS NOTHING (1.6.124; clang's handlePackedAttr): `'packed' attribute ignored' of each declarator of
 %% objects, functions, typedefs and parameters, and of a member of a character's type `... ignored for field of type 'char''; a
-%% list whose subject is not told says it once, but after a body or a key and in a record, whose it is or whose member's
+%% list whose subject is not told says it once, but after a body, its own specifiers too (1.6.214, `struct Y { char c; } const
+%% __attribute__((packed));'), or a key and in a record, whose it is or whose member's
 %% ('$dr_uattr_after', '$dr_uattr_depth'). It was one walk's of its own that knew no declarators (dr_ign_scan/3)
 dr_uattr_packed(Sub, W, b, LT, Ts) :- atom(W), dr_attr_name_norm(g, W, packed), \+ sub_atom(W, 0, _, _, 'gnu::'),
     (   Sub = fptr(member, _) -> Ts = []
@@ -7753,6 +7781,7 @@ dr_warn_words(bitfield_trunc(S, V, V1, _), M, ' [-Wbitfield-constant-conversion]
 dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-conversion]') :- !, atomic_list_concat(['implicit truncation from \'', S, '\' to a one-bit wide bit-field changes value from ', V, ' to ', V1], M).
 dr_warn_words(sizeof_decay(P, A), M, ' [-Wsizeof-array-decay]') :- !, atomic_list_concat(['sizeof on pointer operation will return size of \'', P, '\' instead of \'', A, '\''], M).   % 1.6.196 (ir_uneval_decay/4)
 dr_warn_words(member_semi, 'expected \';\' at end of declaration list', '') :- !.   % 1.6.196 (ccl_ext_word/4)
+dr_warn_words(tn_missing(Q), M, ' [-Wc++20-extensions]') :- !, atomic_list_concat(['missing ''typename'' prior to dependent type name ''', Q, ''' is a C++20 extension'], M).   % 1.6.214, ccl_tn_item/3
 dr_warn_words(range_init, 'range-based for loop initialization statements are a C++20 extension', ' [-Wc++20-extensions]') :- !.   % 1.6.214
 dr_warn_words(label_end, M, Fl) :- !, ( ccl_lang(cpp) -> Std = 'C++23', Fl = ' [-Wc++23-extensions]' ; Std = 'C23', Fl = ' [-Wc23-extensions]' ), atomic_list_concat(['label at end of compound statement is a ', Std, ' extension'], M).
 dr_warn_words(label_decl, 'label followed by a declaration is a C23 extension', ' [-Wc23-extensions]') :- !.   % (1.6.214, ccl_label_body//2)
@@ -7817,6 +7846,7 @@ dr_warn_words(range_cmp(K, S, R), M, ' [-Wtautological-constant-out-of-range-com
 dr_warn_words(defaulted(K, _), W, ' [-Wdefaulted-function-deleted]') :- !, memberchk(K-S, [default-'default constructor', copy-'copy constructor', move-'move constructor', assign-'copy assignment operator', massign-'move assignment operator', dtor-destructor]), atomic_list_concat(['explicitly defaulted ', S, ' is implicitly deleted'], W).   % (1.6.214, cpp_defaulted_check/1)
 dr_warn_words(typeid_effects, 'expression with side effects will be evaluated despite being used as an operand to ''typeid''', ' [-Wpotentially-evaluated-expression]') :- !.   % (1.6.214, cpp_expr/3's typeid)
 dr_warn_words(closure_true, 'address of lambda function pointer conversion operator will always evaluate to ''true''', ' [-Wpointer-bool-conversion]') :- !.   % C++: a closure as a truth value (1.6.196, cpp_conv_to/4)
+dr_warn_words(writable_str(A, _), M, ' [-Wwritable-strings]') :- !, atomic_list_concat(['ISO C++11 does not allow conversion from string literal to \'', A, '\''], M).   % (1.6.214, ir_writable_str/2)
 dr_warn_words(ptr_bool(address, N), M, ' [-Wpointer-bool-conversion]') :- !, atomic_list_concat(['address of \'', N, '\' will always evaluate to \'true\''], M).   % an object's address (1.6.107's mend)
 dr_warn_words(ptr_bool(K, N), M, ' [-Wpointer-bool-conversion]') :- !, dr_never_null_words(K, N, W), atomic_list_concat(['address of ', W, ' will always evaluate to \'true\''], M).   % 1.6.107, ir_ptr_bool_warn/1
 dr_warn_words(abs_unsigned(S, _), M, ' [-Wabsolute-value]') :- !, atomic_list_concat(['taking the absolute value of unsigned type \'', S, '\' has no effect'], M).   % 1.6.123

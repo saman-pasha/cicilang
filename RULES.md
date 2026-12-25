@@ -3142,7 +3142,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - THE NOTE OF WHAT A REFUSED WRITE FINDS CONST (1.6.196; `dr_en_const/3`, `dr_en_method/3`): a reference's and a
   structured binding's name has `variable 'c' declared const here`, as a plain object has, and a member that a const
   member function writes `member function 'n::S::f' is declared const here`, with the scopes around the function; a
-  template's class says none. Fixture `constnote1.cpp`. (1.6.196)
+  template's class says none. Fixture `constnote1.cpp`. (1.6.196) THE NAME OF A DECLARATOR IN PARENTHESES HAS ITS NOTES (1.6.214;
+  `dr_en_ptr_paren/3` in `dr_en_declares/1`, `dr_en_const_member/4`): `int (*const pf)(void)`, a block's `void (^const b)(void)` and a
+  member's, `previous definition is here` of `int (*pg)(void)` too, where the statement read back from the name ended at the `(`; the type
+  stands before it, a word of one or a typedef's name. `test/c/group207/R/parendecl.c`.
 
 ## The lexers
 
@@ -3661,7 +3664,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   parameter and a member are none; a declaration after the pragma alone, a use before it and a local of the name build,
   as clang builds them -- a member's and a parameter's name before the pragma, and a local object and a local pointer to
   a function after it, which the depth of the tokens' brackets and the frames of the scope tell apart, the 1.6.101
-  check. C alone. A function's name taken as a value is not refused (Not done). `driver.sh`'s checks. (1.6.98)
+  check. C alone. A function's name taken as a value is 1.6.103's rule, below. `driver.sh`'s checks. (1.6.98)
 - ... AND IN THE PROGRAM'S OWN HEADER BESIDE THE ALIAS'S DECLARATION, AND GCC'S `alias` ON A DECLARATION THERE (1.6.102;
   lowering 265; `ir_hdr_item/7`, `ir_hdr_alias/2`): a header's declaration of a name that `#pragma weak A = B` or
   `__attribute__((alias("B")))` makes an alias -- by the declarator's type or by the specifiers' -- is the alias of its
@@ -3677,6 +3680,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   incompatible result type ...` --, where it built; a local of the name and a use before the pragma build as before. A
   read that holds such a name is not kept in the store (`ccl_read_file_/3`), which would serve it with no list of the
   names. The driver gate's checks of 1.6.103. (1.6.103)
+- ... AND THE ALIAS IS THERE ONCE ITS TARGET IS DECLARED (1.6.214; clang's DeclApplyPragmaWeak; `ccl_weak_decls/5` and `'$ccl_weak_occ'` of
+  `ccl_weak_pass/3`, kept with a read by `ccl_weak_saved/1`): of a pragma before its target, a declaration of the alias's name between
+  the two is the file's own, and one after both is the alias's. A name used after both has clang's notes of the two that the lookup finds
+  (`ccl_weak_notes/4`), the function's by value too, in a file's initializer (`ir_gitem_type/2`, where it was built with no word) and
+  under `&`. A DECLARATION AFTER THE ALIAS (`ccl_redef_weak/4`): a function's prototype is the alias's and its definition `redefinition
+  of 'w1'` with the note at the pragma, an object's is the alias's where the file did not name it before, and `redefinition of 'v1' as
+  different kind of symbol` where it did; the alias's own mark made each prototype a definition, and `int w1(void);` after the pragma
+  was refused. A NAME THAT THE FILE DEFINES BEFORE THE ALIAS IS THERE IS THE FILE'S OWN (`ccl_weak_own/2`): `int v1; int g(void) { return
+  v1; }` reads v1's zero, where it read the alias's target. The error of the first ambiguous name ends its statement: a second one of
+  the same statement is not said (Not done). `test/c/group207/R/weakdefs.c`, `weakown.c`, `weakvalue.c`. (1.6.214)
 - ... AN ALIAS OF A TARGET THAT NOTHING DECLARES IS NONE (1.6.196; clang's ActOnPragmaWeakAlias): `int h2(void) { ...
   }` then `#pragma weak h2 = g2` leaves h2 as it is, where its call was `ambiguous` (`ccl_weak_dead/1`: no token of
   the file names the target at file scope and no header declares it). THE IDENTIFIER THAT WAITS, a plain pragma's name
@@ -5288,8 +5301,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   first, where the lowering meets an assignment's right operand before its left one, but in a declaration at file scope, which says its
   parameters' types before its result's and an object's initializer before its type, `Td g(Td2 x);`, `Td a = sizeof(Td2);`
   (`dr_dep_opens/2`, `ir_dep_vars/4`, `deptd2.c`, `deptd3.c`), and `_Alignof(old)` old's word before its own GNU word
-  (`dr_dep_aligned/3`, `alignord1.c`). A USE OF A TAG BEFORE THE DECLARATION THAT HAS THE ATTRIBUTE says none (1.6.214, `ir_dep_later/2`,
-  `depearly1.c`): `struct S; void f(struct S *);` before `struct __attribute__((deprecated)) S { int a; };`. C++'s members, enumerators,
+  (`dr_dep_aligned/3`, `alignord1.c`). A USE OF A TAG BEFORE THE DECLARATION THAT HAS THE ATTRIBUTE says none (1.6.214, the driver's `dr_dep_early/5`,
+  `depearly1.c`): `struct S; void f(struct S *);` before `struct __attribute__((deprecated)) S { int a; };`, where one file holds both; the
+  lowering asked the lines alone, and a header's tag, its attribute on line 11, was not said on line 9 of the file that includes it. C++'s members, enumerators,
   typedefs and classes are the file tokens' and the read's (below). `unavail1.c`, `unavail2.cpp`.
 - A VECTOR'S ATTRIBUTE AMONG THE SPECIFIERS IS THEIR TYPE'S (1.6.196; GCC's manual, Attribute Syntax; clang's
   distributeTypeAttrs; `ccl_vec_specs/2`): `int __attribute__((vector_size(16))) *p` is a pointer to a vector and `int
@@ -6732,6 +6746,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   now as a record's own declaration is, an unknown type, an incomplete class, an abstract one, at the member's line. AND
   AN UNKNOWN TYPE'S MEMBER AT ITS OWN LINE (`cpp_unknown_member_line/3`): `unknown type name 'Q'` of a data member, a
   member function and a constructor was said at the record's first line. (1.6.92)
+- ... AND THE RECORD STANDS, EACH SUCH MEMBER SAID (1.6.214; `cpp_record_faults/4`, `cpp_record_mended/3`, clauses of
+  `cpp_rc_item/2` and of `cpp_stmts/3`): a refused record was none to the declarations after it, so that `struct M {
+  int a; I i; } m;` said `variable has incomplete type 'struct M'` too; each member of an incomplete or of an abstract
+  class is said at its line and is an int to what follows. A plain union's own declaration, `union U { int a; I i;
+  };`, an anonymous union's member and, in a block, an unnamed record's and a typedef's were asked nothing and built.
+  `group207/R` increc. (1.6.214)
 - A RECORD'S OR AN ENUMERATION'S DEFINITION THAT NO `;` ENDS IS REFUSED (1.6.87; C17 6.7/1, [dcl.dcl]/1, clang's
   `Parser::isValidAfterTypeSpecifier`; reader 243; `ccl_after_def/4` in `ccl_specs//8`): a basic type's word after its
   `}`, or a qualifier's, a storage class's or a function specifier's word and then one, is the next declaration's --
@@ -11403,11 +11423,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   own address, and `p->j` read B1's member, with no word; a local's was right. A virtual base's is asked of the object's
   table before main (`cpp_vbase_items/2`). Fixtures `ptrbase1.cpp`, `ptrbase2.cpp`. (1.6.214)
 - AN ARRAY'S BOUND BY ITS DEFINITION AND BY ITS ELEMENTS (1.6.214; [dcl.array]/8, [dcl.init.aggr]/13;
-  `cpp_array_completed/2`, `cpp_static_sized/5`, `ccl_sized_by_init/3`): `extern int w[]; int w[] = {1, 2, 3};` and
-  `int H::w[] = {1, 2, 3};` had `sizeof` 0 in C++, with no word, and each use has the bound of its place (the rule of
-  C++'s arrays of no bound, above); an instance's `T R<T>::k[] = {1, 2};` too. An array of a template's type has its count from the instantiation:
-  `T a[] = {1, 2, 3, 4};` over a T of two members had four elements for two. Fixtures `arrbound1.cpp`, `arrbound2.cpp`,
-  `deparr1.cpp`, `deparr2.cpp`. (1.6.214)
+  `cpp_array_completed/2`, `cpp_static_sized/5`, `ccl_sized_by_init/3`): `extern int w[]; int w[] = {1, 2, 3};` and `int
+  H::w[] = {1, 2, 3};` had `sizeof` 0 in C++, with no word, and each use has the bound of its place (the rule of C++'s
+  arrays of no bound, above); an instance's `T R<T>::k[] = {1, 2};` too. An array of a template's type has its count
+  from the instantiation: `T a[] = {1, 2, 3, 4};` over a T of two members had four elements for two; outside a template
+  a namespace's type has it at the read, its class's elided braces counted: `constexpr n::E k[] = {n::a, n::b};` had no
+  bound, `sizeof k` was no constant and a template over it was deduced nothing. Fixtures `arrbound1.cpp`,
+  `arrbound2.cpp`, `D/nsarrb1.cpp`, `D/nsarrb2.cpp`, `deparr1.cpp`, `deparr2.cpp`. (1.6.214)
 - A TRUTH VALUE'S CONSTANT IS 1 OR 0 (1.6.214; C17 6.3.1.2/1, [conv.bool]; `ir_gtruth/2` in `ir_gconst/3`,
   `ir_gpack/4`): `_Bool b = 5;` at file scope or static, an array's element, a member and a bit-field of a `_Bool` held
   the number written, so that `printf("%d", b)` gave 5, with no word, in C and in C++; a local's was right. Fixtures
@@ -12670,6 +12692,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   direct initialization (`cpp_builtin_via_conv/4`, `cpp_scalar_conv/2`, `cpp_direct_conv/4`), and each function that
   makes no value of the target is noted, `candidate function` (`ir_conv_fn_notes/3`). (`J/convfn1.cpp`, `J/convfn2.cpp`,
   `J/classvalue1.cpp`, `J/classvalue2.cpp`; 1.6.214)
+- THE BUILT-IN SUBSCRIPT IS OF A CONVERSION ALONE (1.6.214; [over.built]/12; `cpp_builtin_via_conv/4`): over a plain
+  struct, which converts to nothing, `s[1]` was C's `subscripted value is not an array, pointer, or vector` where
+  clang++ says `type 'S' does not provide a subscript operator`. `group207/R` subplain. (1.6.214)
 - A REFERENCE TO A CLASS OVER A VALUE OF NO CLASS BINDS THE TEMPORARY THAT A CONVERTING CONSTRUCTOR MAKES
   ([dcl.init.ref]/5.4.1; `cpp_ref_made/4`): `const K &k = x;` over a `K(int)` read K's members out of the int's bytes,
   with no word; where no constructor takes it, `reference to type 'const K' could not bind to an lvalue of type 'int'`
@@ -14375,7 +14400,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A TEMPLATE'S ARGUMENTS ARE HELD TO ITS PARAMETERS ([temp.arg]/1; `cpp_targs_check/2`, `cpp_explicit_misfits/4`): too
   many or too few of a class template, a value for a type parameter and a type for a value's, with the note `template is
   declared here`; and a call's explicit arguments that no function template takes, `no matching function for call to`
-  with why. They took what stood or were `not lowered yet`. (`J/targs1.cpp`, `J/targs2.cpp`; 1.6.214)
+  with why. They took what stood or were `not lowered yet`. A pack takes every argument from its place on, each of its
+  kind: `g<int, long>()` of `template <class... Ts, bool F = false>` was held to `F`, and std::compare_three_way,
+  stdcompare2 and the variant's comparison with it were refused. What is no template for a template template parameter
+  is refused, with no note in a class template's list (`cpp_targ_misfits/3`). (`J/targs1.cpp`, `J/targs2.cpp`,
+  `D/packargs1.cpp`, `D/ttargs1.cpp`; 1.6.214)
 - A PLAIN STRUCT TAKES NO OTHER PLAIN STRUCT'S PARAMETER, NOR A SCALAR'S, IN A TEMPLATE'S CANDIDATE (1.6.196;
   [over.best.ics]/7; `cpp_scalar_mismatch/2`, `cpp_plain_rec/2`): `get<0>(m)` of `template <int I> int &get(U &)`
   beside `template <int I> K get(const M &)` over an M took the first declared, whose body read the M's bytes as a U;
@@ -14768,6 +14797,17 @@ is in `test/cpp/run/`.
   p(Conv{});` where no converting constructor takes the value at all, and a global so written, take `Conv::operator
   Plain()` (`cpp_copy_init_conv/5`), where the constructor of the int was chosen and refused, `no conversion from 'Conv'
   to 'int'`. The driver gate's checks of 1.6.113. (1.6.113)
+- A COPY-INITIALIZATION BEFORE `main` AND A DEFAULT MEMBER INITIALIZER'S ASK THE CONVERSION FUNCTION TO THE CLASS
+  (1.6.214; [over.match.copy]/1, [dcl.init.general]/16.6.3; `cpp_new_at/5`, whose `'$copied'(T)` a `= E` of a member
+  and an element gives): `Plain g = Both{8};` and `struct M { Plain p = Both{4}; };` over `Plain(int)` and a `Both` of
+  `operator int()` and `operator Plain()` were made by `Plain(int)` of the int, 8 and 4 for clang++'s 108 and 104,
+  with no word, since the placement asked as a direct initialization does, `Plain g(Both{8});`, whose constructors
+  come first. And the notes of a copy-initialization that no conversion makes have a `candidate function` a conversion
+  function of the value's class (`cpp_conv_all_notes/3`). `group207/R` convcopy. A default argument that its
+  declaration was refused for says nothing again at a call that fills it (`'$cpp_dflt_bad'/1`, `cpp_dflt_told/3`).
+  A global's value
+  that nothing converts has a local's words (`cpp_global_class_none/4`), `no viable conversion from 'Tag' to 'Plain'`.
+  (1.6.214)
 - ... AT EVERY SITE (1.6.114; [over.best.ics]/4, [dcl.init.ref]/5.4.1, [dcl.fct.default], [class.mem.general]/11): an
   argument for a class parameter, by value or by a const reference, `h(Tag{6})` and `m(t)` over `Plain(int)` and
   `Tag::operator int()`, is no candidate (`cpp_two_conv_misfit/2` in `cpp_no_overload_fits/2`, and
@@ -16043,6 +16083,10 @@ is in `test/cpp/run/`.
 - A reinterpret_cast AND A const_cast CONVERT WHAT THEIR KIND CONVERTS ([expr.reinterpret.cast], [expr.const.cast];
   `cpp_named_cast_check/4`): one between numbers, a `const_cast` to another type and a cast that drops a qualifier have
   clang++'s words. (`J/casts1.cpp` to `J/casts3.cpp`; 1.6.214)
+- ... AND A `const_cast` TO A REFERENCE TAKES THE OBJECT AS IT IS (1.6.214; [expr.const.cast]/4;
+  `cpp_named_cast_word/4`, `cpp_cast_similar/2`): an array's type was its pointer's there, and `const_cast<const int
+  (&)[3]>(b)` of an `int b[3]` was refused, a valid program; and two arrays of different bounds are not similar,
+  `const_cast from 'int[3]' to 'int (&)[2]' is not allowed`. `group207/R` castarr. (1.6.214)
 - A CONDITIONAL'S ARMS THAT NOTHING JOINS ([expr.cond]/4, /6; `cpp_cond_no_join/6`) are `incompatible operand types ('A'
   and 'B')`; one whose class derives from the other's is its base part (`cpp_cond_base_arm/3`). (`J/condtypes1.cpp`,
   `J/condtypes2.cpp`; 1.6.214)
@@ -16496,15 +16540,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `[&y{ i }]` are read as `[x = 5]` and `[&x = i]` are (`ccl_cap_direct//2`); each was `expected ',' or ']' in lambda capture
   list`, a valid program refused. Two values and none are clang++'s `initializer for lambda capture 'x' contains multiple
   expressions` and `initializer missing for lambda capture 'x'`. `lamcap1.cpp`, `lamcap2.cpp`. (1.6.214)
-- AN `auto` OF A BRACED LIST ([dcl.type.auto.deduct]/4, [dcl.init.list]; 1.6.214). With no `=` it has one item, which is no
-  list: `auto y{ 1, 2 }`, `auto y{ }` and `auto y{ { 1 } }` are refused in clang++'s words where the declaration is read
-  (`ccl_auto_braced_fault/4`), a static member's, a condition's, a reference's and `decltype(auto)`'s among them; each was an
-  initializer_list, with no word. The name says nothing more at its uses (`ccl_auto_no_value/2`). With `=`, a list of nothing or of
-  lists alone deduces none, a pointer's never, `decltype(auto)` never, and `auto &q = { 1, 2 }` binds no temporary
-  (`cpp_auto_var_fault/4`). A deduced result takes no list (`ccl_return_list/2`: a function's and a lambda's first such return
-  is said, a template's where it is written), `new auto` one value (`ccl_new_auto/4`), and `auto(x)` is C++23's: before it
-  `'auto' not allowed here`. `static constexpr auto k = { 1, 2 };` in a class is its initializer_list (`cpp_static_auto/4`),
-  which was `not lowered yet`. Fixtures `autolist1.cpp` to `autolist7.cpp`. (1.6.214)
+- AN `auto` OF A BRACED LIST ([dcl.type.auto.deduct]/4, [dcl.init.list]; 1.6.214). With no `=` it has one item, which is
+  no list: `auto y{ 1, 2 }`, `auto y{ }` and `auto y{ { 1 } }` are refused in clang++'s words where the declaration is
+  read (`ccl_auto_braced_fault/4`), a static member's, a condition's, a reference's and `decltype(auto)`'s among them;
+  each was an initializer_list, with no word. The name says nothing more at its uses (`ccl_auto_no_value/2`). With `=`,
+  a list of nothing or of lists alone deduces none, a pointer's never, `decltype(auto)` never, and `auto &q = { 1, 2 }`
+  binds no temporary (`cpp_auto_var_fault/4`). A deduced result takes no list (`ccl_return_list/2`: a function's and a
+  lambda's first such return is said, a template's where it is written), `new auto` one value (`ccl_new_auto/4`), and
+  `auto(x)` is C++23's: before it `'auto' not allowed here`. `static constexpr auto k = { 1, 2 };` in a class is its
+  initializer_list (`cpp_static_auto/4`), which was `not lowered yet`. A member function's returned list has its word
+  too, and a lambda's whose result is written the lambda's. Fixtures `autolist1.cpp` to `autolist8.cpp`. (1.6.214)
 - AN ENUMERATOR THAT THE WRITTEN TYPE OF ITS ENUMERATION DOES NOT HOLD ([dcl.enum]/5, C23 6.7.3.3/5; 1.6.214; `ccl_enum_fit/3`) is
   refused where it is read: a value past the type's bounds, `enum F : int { a = 1ll << 40 };`, is clang++'s `enumerator value
   evaluates to 1099511627776, which cannot be narrowed to type 'int' [-Wc++11-narrowing]` -- with the conversion's warning before it
@@ -16515,27 +16560,151 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   an enumeration of a written type has its words (`dr_syn_enum_body/2`: the item was `could not read this item`). With no written
   type, the value after the largest integer and a negative one beside one past it are clang's `-Wenum-too-large`, on by default.
   Fixtures `enumfix1.cpp` to `enumfix5.c` in `test/c/group196/D`. (1.6.214)
-- THE HEAD OF A TEMPLATE ([temp.param]/12, /14, [temp.spec.partial.general]/9, [temp.mem]/3; 1.6.214; `ccl_cr_head/6`, in the walk of the
-  names declared twice): of a class template, an alias and a variable template a parameter with no default after one that has it, as
-  the declarations before it merged them, and a pack that is not the last; a default given again; one in a partial specialization; a
-  redeclaration of another count of parameters; a virtual member template and a destructor's -- each built, with no word. A function
-  template's pack may stand anywhere, and its later parameters need no default. A specialization of a class or a variable template
-  that nothing declares is refused where the desugaring meets it (`cpp_item_fault/4`), `explicit specialization of undeclared template
-  struct 'F1'`. Fixtures `thead1.cpp` to `thead3.cpp`. (1.6.214)
+- AN ARRAY OF 2^61 BYTES OR MORE IS REFUSED IN C++ TOO ([dcl.array]; 1.6.214; `ccl_array_large/2`), and the read goes on
+  with its declaration, as clang's does, so the later words of the unit are said: `array is too large
+  (4'611'686'018'427'387'904 elements)`; the rows' bytes count, `int d[3][1ul << 58]` and a typedef's
+  (`ccl_array_wide/1`). An array of 2^60 bytes and more below it is taken: its LLVM type and its size are written past
+  the reader's own integers; each stopped the build with `type_error(text,big(...`. Fixtures `arrlarge1.cpp` to
+  `arrlarge3.c`. (1.6.214)
+- AN ITEM THAT A REFUSAL ENDS INSIDE A TEMPLATE closes the template's head (1.6.214; `ccl_rc_tmpl_back/0`): the
+  parameters' names and the depth stood for the rest of the file, and the next template's `T` was `declaration of 'T'
+  shadows template parameter`. Fixture `tmplback1.cpp`. (1.6.214)
+- A BIT-FIELD'S WIDTH NAMES NO MEMBER (1.6.214; `ccl_cls_scan`): `int a : fn();` made `fn` a member of the class, so the
+  width, which is no constant, was taken with no word. Fixture `bfcall1.cpp`. (1.6.214)
+- C++'S PARAMETER OF NO TYPE BEFORE A STAR, `int f(int a, *p)` ([dcl.ambig.res]/1; 1.6.214; `ccl_param_told/1`): `a type
+  specifier is required for all declarations` where the parameter before it is one for certain; after `T()` alone the
+  words are an object's initializer, `T x(T(), *p);`. It was `could not read this item`. Fixtures `paramstar1.cpp` and
+  `paramstar2.cpp`. (1.6.214)
+- A STRING LITERAL FOR A POINTER TO ITS OWN CHARACTERS IS C++'S WARNING ([conv.qual], gone since C++11; 1.6.214;
+  `ir_writable_str/2`): `char *s = "abc";` is clang++'s `ISO C++11 does not allow conversion from string literal to
+  'char *' [-Wwritable-strings]`, on by default, at each conversion -- a variable's, a file's object's, an assignment's,
+  an argument's, a return's, a member's and an element's, at the literal's own line with the macro that writes it
+  (`dr_op_place/4`) --, a default argument's once, where it is declared (`cpp_dflt_str/2`; the call's own is cast,
+  `cpp_defaults_of/2`). It was taken with no word. A wide literal for a `wchar_t *` was refused, valid C++
+  (`cpp_lit_own/2`); one of `char16_t`, `char32_t` and `char8_t` converts to no pointer to them, and the words name its
+  array, `an lvalue of type 'const char16_t[2]'`. Fixtures `wrstr1.cpp` to `wrstr4.cpp`. (1.6.214)
+- A CLASS TEMPLATE'S CONSTRUCTORS, DESTRUCTOR AND CONVERSION FUNCTIONS, AND THE MEMBERS OF A CLASS IN IT, are walked at
+  the definition as its member functions are (1.6.214; `cpp_tdef_item/10`): a word of their text that depends on no
+  parameter was an instance's alone. The note of a member function's instance spells its class as clang does, `'V<char
+  *>::m'` and `'V<const Q *>::m'`, where it had the symbol's own text, `V<char*>` and `V<Q const*>`
+  (`ir_inst_member/3`). Fixture `instspell1.cpp`. (1.6.214)
+- A MEMBER TEMPLATE'S NAME AMONG AN INSTANCE'S TYPES IS NO TYPE (1.6.214; `cpp_inst_scoped_fault/2`,
+  `cpp_inst_member_tmpl/2`): `using type = typename use<T1::Apply, I>::type;` in a class template hands an alias
+  template to a template template parameter; it was asked as a type of `T1`, and the instance was a fault with no word,
+  its `type` unresolved. Fixture `memttp1.cpp`. (1.6.214)
+- A STATIC DATA MEMBER OF `auto` IS HELD TO ITS INITIALIZER'S TYPE (1.6.214; [class.static.data]/4;
+  `cpp_static_deduced/3`): `static const auto u = 7u;` was `in-class initializer for static data member of type 'const
+  auto' requires 'constexpr' specifier`, valid C++. Fixture `staticauto1.cpp`. (1.6.214)
+- A TEMPLATE'S CONFLICT OF TWO DEDUCED TYPES IS SAID OF POINTERS AND CLASSES TOO (1.6.214; `cpp_rc_deduce1/6`,
+  `cpp_rc_disp/3`): `mx("a", 3)` of `T mx(T, T)` had no note, or another candidate's words. The two are compared by what
+  they mean and written as the program wrote them, `('SP' (aka 'S *') vs. 'const S *')`, and a pointee's `const` is the
+  parameter's, `('const char' vs. 'int')`. Fixture `tmplconf1.cpp`. (1.6.214)
+- A BARE CALL OF A MEMBER THAT IS NOT CONST IN A CONST MEMBER FUNCTION IS THE CALL THROUGH `this` (1.6.214;
+  [class.mfct.non.static]/3; `cpp_method_at/3`): `int g() const { return f(); }` was `use of undeclared identifier 'f'`,
+  and a base's member called the file's function of its name, with no word; a base's through a const object and a
+  pointer to one was `no member named`. Fixture `constbare1.cpp`. (1.6.214)
+- A SWITCH'S JUMP PASSES NOTHING THAT STANDS BEFORE THE SWITCH (1.6.214; `ck_gs/2`): the note `jump bypasses variable
+  initialization` stood at a variable of the function declared before it too. Fixture `switchby1.cpp`. (1.6.214)
+- A TRUTH VALUE, A NULL POINTER CONSTANT AND A STRING LITERAL ARE NO PLACES IN C++ (1.6.214; [expr.assign]/1,
+  [expr.pre.incr]/1; `cpp_no_place/1`): `true = 1;` built with no word, `nullptr = 0;` was `not lowered yet`;
+  `expression is not assignable`, `cannot increment value of type 'std::nullptr_t'` and a literal's `read-only variable
+  is not assignable`. Fixture `noplace1.cpp`. (1.6.214)
+- THE DEFINITION OUT OF ITS CLASS OF A MEMBER THAT IS DECLARED ONLY IMPLICITLY (1.6.214; [class.default.ctor]/1,
+  [class.copy.ctor]/6, [class.copy.assign]/2; `ccl_ool_implicit/4`) is `definition of implicitly declared default
+  constructor`, `copy constructor`, `move constructor` or `copy assignment operator`, where it was a definition that
+  matches no declaration, an assignment operator's no word, and a plain struct's stopped the desugaring, every word of
+  the unit lost. Fixture `oolimpl1.cpp`. (1.6.214)
+- A NAME OF std WRITTEN BARE IN A FILE THAT BRINGS NONE IS SAID (1.6.214; [basic.lookup.unqual]; `ccl_std_bare/2`,
+  `library/ccl_recover.pl`): `string s = "a"; cout << s << endl;` with no `using` built, the desugaring's names of std
+  being the bare ones; it is `unknown type name 'string'; did you mean 'std::string'?` now, `no template named 'vector';
+  did you mean 'std::vector'?` for a class template and `use of undeclared identifier 'cout'; did you mean 'std::cout'?`
+  for an object, for a call's or a scope's type and for what a template's argument names, each with the note of the
+  declaration in libc++, found by its text. 61 names are asked (`ccl_std_home/4`, clang 23's answers), each at each use,
+  in a file whose text and headers write no using, where the unit read the name's header (its guard is defined) and
+  where every place of the name in the file is a use: a name that the program declares anywhere, a member's or a
+  local's, or that one of its headers or macros writes, is asked nothing. A namespace std's braces, the bases that a
+  class names, whose injected names its members have bare, a macro's arguments and a skipped group are no uses.
+  `make_unique<T>(s)` is asked nothing, since the argument's namespace may find it. Fixtures `stdbare1.cpp` to
+  `stdbare5.cpp`. (1.6.214)
+- A CANDIDATE'S COUNT IS OF THE DEFAULT ARGUMENTS OF ALL ITS DECLARATIONS (1.6.214; [dcl.fct.default]/4;
+  `cpp_fn_cand/4`): `int g(int a, int b = 2); int g(int a, int b) { ... }` `requires at least argument 'a'`. Fixture
+  `dfltcand1.cpp`. (1.6.214)
+- A MEMBER OPERATOR'S OPERANDS ARE ITS OBJECT AND ITS PARAMETERS ([over.oper.general]/1; 1.6.214; `cpp_class_fault_`):
+  the object is counted once, so an explicit object parameter, C++23's `bool operator==(this const B &a, const B &b)`,
+  is a binary operator; it was `overloaded 'operator==' must be a binary operator (has 3 parameters)`. Fixtures
+  `thisop1.cpp` and `thisop2.cpp`. (1.6.214)
+- THE HEAD OF A TEMPLATE ([temp.param]/12, /14, [temp.spec.partial.general]/9, [temp.mem]/3; 1.6.214; `ccl_cr_head/6`,
+  in the walk of the names declared twice): of a class template, an alias and a variable template a parameter with no
+  default after one that has it, as the declarations before it merged them, and a pack that is not the last; a default
+  given again; one in a partial specialization; a redeclaration of another count of parameters; a virtual member
+  template and a destructor's -- each built, with no word. A function template's pack may stand anywhere, and its later
+  parameters need no default. A specialization of a class or a variable template that nothing declares is refused where
+  the desugaring meets it (`cpp_item_fault/4`), `explicit specialization of undeclared template struct 'F1'`. Two
+  function templates are one where their heads' kinds and their parameters' types are, the heads' names by their places
+  (`ccl_cr_head_key/3`): `template <class T, typename EnIf<C1>::type = 0> int kind(T)` beside the one of `EnIf<C2>` was
+  a default given again, and that program was refused. Fixtures `thead1.cpp` to `thead5.cpp`. (1.6.214)
 - A PARAMETER PACK STANDS IN AN EXPANSION ([temp.variadic]/8; 1.6.214; `ccl_up_item/3`, in the same walk): a use of a pack outside `...`,
   a fold, `sizeof...` is refused at its statement, a type's, an initializer's, a parameter's, a member's and a base's by clang++'s
   word of the place, whether an instance is made or not; `return t;` over `T... t` built. A lambda's body is a part of the
   expression that holds it, as clang has it, and a name that the body declares again is asked nothing. A fold of an operator with
   no empty value over an empty pack has clang++'s words, the line the call's where the two differ. `packs1.cpp`, `packs2.cpp`,
   `emptyfold1.cpp`. (1.6.214)
+- ... A STRUCTURED BINDING OVER A DEPENDENT VALUE GIVES NAMES THAT DEPEND (1.6.214; `cpp_tdef_s/7`), a binding pack too: the walk of a
+  template's definition took `auto [...xs] = t; return mul(xs...);` for a call of one argument, `no matching function`, valid C++26; and a
+  pack's element, `ts...[0]`, is no unexpanded pack (`ccl_up_in/3`). `tdefbind1.cpp`, `tdefbind2.cpp`, `packs3.cpp`. (1.6.214)
 - A FUNCTION TEMPLATE'S WRITTEN ARGUMENT IS A CONVERTED CONSTANT OF ITS PARAMETER'S TYPE ([temp.arg.nontype]/2; 1.6.214;
   `cpp_targ_unfit/4` in `cpp_explicit_misfits/4`): `f<1.5>()` over an `int`, `g<300>()` over a `char`, `h<-1>()` over an `unsigned`,
   `k<2>()` over a `bool`, `p<0>()` over an `int *` and `q<"a">()` make the candidate none, with clang++'s note of it; each was called
   with the value cut to the type, with no word. A class template's were refused (`cpp_targ_faulty/3`). `targfit1.cpp`,
   `targfit2.cpp`, `targfit_bad1.cpp`. (1.6.214)
-- C'S FUNCTIONS OF ONE NAME ARE ONE FUNCTION ([dcl.link]/7; 1.6.214; `ccl_cr_cfn/2`), whatever namespace declares them: `extern "C" int
-  f(int); extern "C" int f(long);` built, two functions of one symbol; now `conflicting types for 'f'`. A static one's is no C name.
-  `externc1.cpp`. (1.6.214)
+- A DEPENDENT NAME IS NO TYPE WITHOUT `typename` ([temp.res.general]/4; 1.6.214; `ccl_tn_item/3`): `T::x y;` in a function of a template
+  was read as the declaration that it would be, with no word; it is clang++'s error, `missing 'typename' prior to dependent type
+  name 'T::x'`, and where a type alone can stand -- a result, a member, a class's member function's parameter, an alias, a cast, a new, a
+  template parameter's default -- the warning of C++20's extension before C++20, none after it. The tree keeps no `typename`, so the
+  template's own tokens are walked, a frame a brace; the walk's warnings join the read's (`ccl_tn_notes/2`). `V<T>::x y;`, which clang++
+  reads as an expression, and `s.q<int>()` with no `template` are left. `typenm1.cpp`, `typenm2.cpp`. (1.6.214)
+- A PACK OF TEMPLATE TEMPLATE PARAMETERS, `template <template <class> class... Y>` ([temp.param]/17; 1.6.214; `ccl_tparam_c/5`,
+  `cpp_ttp_bind/4`), is a pack whose elements are templates' names: the head has `tparam(pack, Y, none)` and beside it `ttp(Y, List)`,
+  by which every binder maps its arguments (`cpp_tname_args/3`); `could not read this item` before it. A template-id's own name is a
+  name that an expansion's pattern has, `struct W : Y<T>...` (`cpp_names_outside/2`). `ttpack1.cpp`. (1.6.214)
+- A MEMBER CLASS TEMPLATE IS A TEMPLATE TEMPLATE ARGUMENT, `One<O<int>::In>`, `g<O<int>::In>()`, by the name that its class registered
+  (`cpp_targ_tmpl_name/2`, `cpp_member_class_tmpl/3`), and in its class by its bare name; `no type named 'In' in 'O<int>'` before. A
+  template template parameter as an argument of a parameter's template-id, `f(W<T, Y> &)` ([temp.deduct.type]/8), is deduced
+  (`cpp_match_targs/5`). `ttparg1.cpp`. (1.6.214)
+- AN EXPANSION OF A PATTERN AS THE LAST ARGUMENT OF A TEMPLATE-ID ([temp.deduct.type]/9, /10; 1.6.214; `cpp_match_packed/6`), `f(V<D<T,
+  int>...>)`, `V<I<N>...>`, `struct S<A<T>...>`: each argument left is matched with the pattern, and each pack takes its element of every
+  match. The calls were `no matching function`, the partial specializations THE PRIMARY, WITH NO WORD. `packpat1.cpp`. (1.6.214)
+- A PACK OF WHICH SOME ARGUMENTS ARE WRITTEN IS EXTENDED BY DEDUCTION ([temp.arg.explicit]/9; 1.6.214;
+  `cpp_open_given/3`, `cpp_open_extend/4`): a parameter that names it takes part, `f<int>(v)` over `template <class...
+  T> int f(V<T...>)` and a `V<int, char>`, `pre<int>(v)` over `V<A<T>...>` and a value pack's `sq<4>(s)`, each `no
+  matching function`, valid C++. The written ones stand, so `f<char>(v)` is none, with clang++'s note, `could not match
+  'char' against 'int'`, and an argument of another type is `could not match 'V<int, T...>' against 'int'`
+  (`cpp_rc_opened/4`). A member template's candidates have the notes of the arguments that a call writes too,
+  `s.m<int>()`. `packext1.cpp`, `packext2.cpp`. (1.6.214)
+- A REFERENCE AS AN ARGUMENT OF A PARAMETER'S TEMPLATE-ID, `f(V<const T &>)`, is matched with a reference of its kind ([temp.deduct.type]/8;
+  1.6.214): T was bound to the reference itself, `f(V<T *&>)` was `no matching function`, and a `V<int &>` was taken for a `V<const T &>`.
+  The notes of a pointer and of a reference are clang++'s, `could not match 'type-parameter-0-0 &' against 'int'` (`cpp_rc_inner/4`).
+  `reftarg1.cpp`, `reftarg2.cpp`. (1.6.214)
+- A MEMBER ALIAS TEMPLATE CALLED ([expr.type.conv]; 1.6.214), `O<int>::Al<char>()`, `D::P<int>()` through a base, `Id<Q>(x, 2)` in a member
+  function, is the type that it names; it was `not lowered yet: no_member_template('Al')`. `memalias1.cpp`. (1.6.214)
+- A NAME THAT A SCOPE OF THE BODY DECLARES AGAIN HIDES THE FUNCTION'S PARAMETER PACK ([basic.scope.block]/1; 1.6.214; `cpp_subst_scope/3`,
+  `cpp_item_hides/3`): a block's object, typedef, tag and enumerator, a for's, a condition's, a catch's, a lambda's and a local class's
+  member function's parameter, a structured binding's name and a local class's member. The inner name was taken for the pack, and the
+  instance refused, `pack_unexpanded(t)`, valid C++. `packhide1.cpp`. (1.6.214)
+- A VARIABLE TEMPLATE OVER A NAME THAT NOTHING DECLARES YET MAKES NO OBJECT (1.6.214; `cpp_instantiate_variable/3`): the rules of a class
+  template's definition ask `int m[sz<pointer>];` over the class's own `using pointer = typename Traits<T>::type;` before any instance,
+  and a value that is no constant there became an object of the program, whose initializer the lowering refused, valid C++. Its value is
+  asked with no word kept and none remembered. `varttdef1.cpp`, `varttdef2.cpp`. (1.6.214)
+- THE SYMBOLS OF A PACK'S ARGUMENTS IN A PATTERN AND OF A LIBRARY'S TEMPLATE-ID (1.6.214; `cpp_ita_dep_split/4`, `cpp_ita_nstype/3`,
+  `cpp_ita_lib_args/3`): `int f(V<T...>)` is `_Z1fIJicEEi1VIJDpT_EE`, its pack one argument in the pattern as in an instance; `int
+  f(std::vector<T>)` is `_Z1fIiEiNSt3__16vectorIT_NS0_9allocatorIS2_EEEE`, with the arguments that its parameters default, and had this
+  compiler's own name; a pack of templates is `J ... E`, its list declared before it, `TpTtTyE`, where it has no argument or one of
+  another list; and a class's member template's name is nested, `N1OIiE2InE`. `ttpsym1.cpp`. (1.6.214)
+- C'S FUNCTIONS OF ONE NAME ARE ONE FUNCTION ([dcl.link]/7; 1.6.214; `ccl_cr_cfn/2`), whatever namespace declares them:
+  `extern "C" int f(int); extern "C" int f(long);` built, two functions of one symbol; now `conflicting types for 'f'`.
+  A static one's is no C name. `externc1.cpp`. A declaration's `asm("name")` and its `noexcept` are no part of the type
+  that is compared (`ccl_cr_noasm/2`): a definition after a labeled declaration, valid C++, was `conflicting types`.
+  `cfnasm1.cpp`. (1.6.214)
 - A CLASS'S OR A VARIABLE TEMPLATE'S SPECIALIZATION BY ITS NAMESPACE'S NAME IS THAT NAMESPACE'S (1.6.214; `cpp_qual_item/4`,
   `'$cpp_qual_twice'`): `template <> struct n::A<char> { ... };` beside a template `A` of the file's own specialized the file's, with no
   word, in every version. Where a name is a template of two namespaces, the item is moved into its own, as a function's
@@ -16937,6 +17106,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   constexpr, and a reference parameter, have the notes of a variable's read (`ccl_nc/4`, `ccl_nc_root/2`). Fixtures
   `enumouter1.cpp` to `enumouter5.cpp`, `lrefword1.cpp` to `lrefword4.cpp` of `test/c/group196/E`. Two such errors of
   one line and one sentence are said once. (1.6.214)
+- ... AND WHAT THE READ LEAVES IS ASKED IN A BLOCK AND IN A CLASS TOO (1.6.214; [dcl.enum]/5; `cpp_enum_deferred/1`,
+  `cpp_enum_deferred_in/3`, `cpp_member_enums_deferred/3`): a value that names an enumerator before it whose own value
+  the read has not, a constexpr call's, is the desugaring's to fold or to refuse (`cpp_fold_enumerators/6`), and a
+  file's enumeration alone was asked: `enum { t = four(), u = t + g(1) };` over a `g` that is not constexpr and `u = 8
+  / (t - 4)` were built in a block and in a class, u the value after t's, with no word. The enumeration stands after
+  its error (a clause of `cpp_rc_redo/4`), and one of a fixed type has its own words. `group207/R` enumlater,
+  `test/c/group211` sh6 and sh7. (1.6.214)
 - C++'S OTHER CONSTANTS THAT ARE NONE (1.6.196; [class.bit]/1, [dcl.enum]/5, [dcl.pre]/10): a bit-field's width that
   is no constant, `int b : n;`, is `expression is not an integral constant expression` with clang++'s note of why, a
   negative one, a zero of a named member and one that is no integer their own errors, and one past its type the
@@ -17760,6 +17936,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   double b = std::sqrt(4.0);`, `= std::atoi("12")` and `= plain3(4)` over an -isystem header were taken. The library's
   own bodies call any, as before: the evaluator takes libc++'s run-time branches. Fixtures `cxplain*.cpp`,
   `cxlib*.cpp`, `cxstatic1.cpp`, `cxfold1.cpp`.
+- A VALUE THAT THE EVALUATOR MAKES OF AN INITIALIZER IS A CONSTANT WHERE IT POINTS INTO A LITERAL, AND THE
+  INITIALIZER'S OWN WORDS ARE SAID (1.6.214; [lex.string]/9; `cpp_rt_array_place/1`,
+  `cpp_folded_words/2`): `V v{"hello" + 1};` over a constexpr `V(const char *q)` that counts the characters is
+  `{&"hello"[1], 4}`, which was taken for the run time's and made before main of the braces as they stand, the count
+  0, with no word; `static constexpr V w{"hello" + 1};` in a block was refused, `no owner behind: 'w.p'`; `&L"xy"[1]`
+  at file scope was `not lowered yet`; and clang's `adding 'int' to a string does not append to the string` of such an
+  initializer, a static member's, an array's item's and a verbose trap's argument's was lost, since the value that is
+  lowered has no sum. `group207/R` strfold. (1.6.214)
 - A CONSTEXPR POINTER, REFERENCE, UNION, POINTER TO MEMBER AND OBJECT OF ANY VALUE IS A CONSTANT (1.6.196;
   [expr.const]/4, /10; `cpp_cx_pointer/3`, `cpp_global_ref/2`, `cpp_const_value/2`'s last clause, `cpp_eval_truth/2`):
   the evaluator's value of it is kept beside the constant aggregates', a reference's as its referent's address, and a
@@ -22491,12 +22675,12 @@ in the first topic (The ccllib gate).
   the caller's to give back, or the function's to tie, `tie s`), new memory, or a static pointer on one road and new
   memory on another answers new memory still, and one that returns a local's address is refused in itself.
   A LOCAL POINTER THAT EVERY DECLARATION AND ASSIGNMENT GIVES STATIC STORAGE IS SUCH A VALUE TOO, AND SO IS A REFERENCE'S
-  OBJECT AND A RANGE-FOR'S ELEMENT (1.6.214; `ck_static_locals/4`): `struct ent *p; for (p = table; p < table + 3; p++) if (p->k
+  OBJECT (1.6.214; `ck_static_locals/4`): `struct ent *p; for (p = table; p < table + 3; p++) if (p->k
   == k) return p; return NULL;` and C++'s `for (const Ent &e : table) if (e.k == k) return &e;` were new memory to the caller. The
   names are taken together, each that has another value taken away until none is; a value is a place in a static object, a
   literal, a function, a null, or a sum, a conditional or a part of such (`ck_static_source/1`), never a pointer read out of a
   slot, which the function may take out of it (`n = head; head = n->next; return n;`: the caller's to free, as before); one whose
-  address is taken, or that a reference binds, is none (`ck_ptr_written_elsewhere/3`). `statptr1.c` to `statptr3.c` and
+  address is taken, or that a reference binds, is none (`ck_ptr_written_elsewhere/3`). `statptr1.c` to `statptr4.c` and
   `statptr_bad1.c` to `statptr_bad6.cpp` in `test/c/group196/D`.
   `test/c/run/statret.c` (thirteen functions, in C and as C++), `test/c/safe/statret_param.c` and `statret_mixed.c`. A
   RECORD THAT CARRIES A POINTER IS SUCH A RESULT TOO (1.6.35; `ck_static_result_type/1`), and a return of a local record
@@ -24649,6 +24833,9 @@ in the first topic (The ccllib gate).
   (`ck_register_use/2`, `regarr1.c`); the
   address that GCC's cleanup takes of its variable is the attribute's own, a register's too (`cleanup.c`, which 1.6.80's
   judge found refused). Each built. `decl_*.cpp`, the driver gate's check of 1.6.77. (1.6.77)
+- THE ADDRESS OF A REGISTER PARAMETER (C17 6.7.6.3/2; 1.6.214; `ck_register_params/4`), `int h(register int a) { int *p = &a; ... }`, was
+  taken with no word: the read drops a parameter's `register`, which the function's own tokens have. Each statement that takes such
+  an address has the word, not the function's first alone. `regparam1.c`. (1.6.214)
 - A RECORD OF STATIC STORAGE GIVEN A VALUE OF ANOTHER TYPE (1.6.214; C17 6.7.9/13; `ir_gitem_type/2`): `struct S s = 4;` at file scope and in a static local, and an
   item of a list, are `initializing 'struct S' with an expression of incompatible type 'int'`, as a local's was; each built, the object
   zero. `recinit1.c`. IN C++ it is `no viable conversion from 'int' to 'S'` with the notes of the implicit copy and move constructors, a union's, a namespace's object's
@@ -24817,6 +25004,9 @@ in the first topic (The ccllib gate).
   cannot make constexpr ([dcl.constexpr]/1; `ccl_note_plain_decls/2`, `'$ccl_plainfn'(decl, K)`; 1.6.100: it was taken),
   in a block's class and as a second declarator's too. `boundkept.cpp` holds the bounds that C++ takes: a const's, a
   constexpr's, an enumerator's, a static member's, a template's argument and sizeof.
+- C++: A STATIC MEMBER'S BOUND IS SAID ONCE (1.6.214; `ck_static_vla_said/1`): the desugaring declares the member at
+  its class's line with its definition's type, and `int S::a[n];` after `struct S { static int a[]; };` had the error
+  at both lines, `static int a[n];` in the class twice. `group207/R` staticvla. (1.6.214)
 - C++: A NULL POINTER IN ARITHMETIC, IN A SHIFT, IN A BITWISE OPERATOR, IN AN ORDERED COMPARISON OF TWO AND UNDER A
   UNARY `-`, `+` OR `~` (1.6.74; [expr.add]/1, [expr.rel]/2, [expr.unary.op]/7-10; `cpp_null_operands/3`,
   `cpp_null_unary/1`): `nullptr + 1` was the lowering's `not_a_pointer`, `nullptr < nullptr` built, and `-nullptr` was
@@ -25762,14 +25952,14 @@ in the first topic (The ccllib gate).
   bytes read as eight; `std::deque` asked for a map of 8589934593 pointers and crashed at its first growth. `const
   size_t &r = 3;` alike. `refwiden.cpp`, `stddeque.cpp`, `refvalue1.cpp` to `refvalue3.cpp`, `refvalue6.cpp`. (0.117,
   1.6.214)
-- A REFERENCE THAT BINDS A TEMPORARY OF A SCALAR'S VALUE, `const int &` AND `int &&`, TAKES WHAT A PARAMETER OF THAT TYPE
-  TAKES AND NO MORE ([dcl.init.ref]/5.4.2, [over.best.ics]/6; 1.6.214; `cpp_param_value/2`, `cpp_ref_of_value/3`): `f(p)` of
-  `int f(const int &)` over an `int *p` built, the pointer's bytes read as an int's, and so did a member function's, a
-  constructor's, an operator's, a lambda's argument, one through a pointer to a function (by value too), `const int &r =
-  p;`, a return, a member's initializer and an `int` for a `const char *const &`. The value's misfits are asked of the
-  referenced type and clang's words are the site's: `no matching function for call to 'f'`, `reference to type 'const int'
-  could not bind to an lvalue of type 'int *'` (`cpp_ref_value_words/3`). A constructor's `u(x)` whose reference member
-  binds such a temporary is refused, with the member's place (`cpp_ref_converted/2`). `refvalue4.cpp`, `refvalue5.cpp`,
+- A REFERENCE THAT BINDS A TEMPORARY OF A SCALAR'S VALUE, `const int &` AND `int &&`, TAKES WHAT A PARAMETER OF THAT
+  TYPE TAKES AND NO MORE ([dcl.init.ref]/5.4.2, [over.best.ics]/6; 1.6.214; `cpp_cref_apart/3`, `cpp_cref_words/3`):
+  `f(p)` of `int f(const int &)` over an `int *p` built, the pointer's bytes read as an int's, and so did a member
+  function's, a constructor's, an operator's, a lambda's argument, one through a pointer to a function (by value too),
+  `const int &r = p;`, a return, a member's initializer and an `int` for a `const char *const &`. The value's misfits
+  are asked of the referenced type and clang's words are the site's: `no matching function for call to 'f'`, `reference
+  to type 'const int' could not bind to an lvalue of type 'int *'`. A constructor's `u(x)` whose reference member binds
+  such a temporary is refused, with the member's place (`cpp_ref_converted/2`). `refvalue4.cpp`, `refvalue5.cpp`,
   `refvalue7.cpp`; a closure's type under `#line` by its presumed line, `lamline1.cpp`. (1.6.214)
 - A call whose result is a reference to an ARRAY is the array's address, which decays (`ir_expr(call)`, 0.117): libc++'s
   `static auto &__pow() { return __table<>::__pow10_32; }` is added to (`__pow() + 1`), and the whole `[10 x i32]` had
@@ -26723,6 +26913,9 @@ in the first topic (The ccllib gate).
   drops none); and sizeof of a parameter declared as an array `sizeof on array function parameter
   will return size of 'int *' instead of 'int[4]' [-Wsizeof-array-argument]` with clang's note `declared here`.
   (1.6.107, 1.6.109, 1.6.110, 1.6.111, 1.6.115, 1.6.122)
+- C++'S PARAMETER `int w[]` IS A POINTER TO `sizeof` (1.6.214; [dcl.fct]/5; `ccl_arr_param/1` in `cpp_expr/3`): the
+  rule of an array of no bound refused it, `invalid application of 'sizeof' to an incomplete type 'int[]'`.
+  `group207/R` szparam. (1.6.214)
 - ... AN ASSIGNMENT AS A CONDITION AND AN EMPTY BODY, CONFIRMED BY THE FILE'S TOKENS (1.6.107; `ir_cond_word/3`,
   `ir_kw_warn/2`, the driver's `dr_token_line/4`, `dr_kw_cond/4`, `dr_top_assign/2`, `dr_empty_kw/4`): an if's, a
   while's, a do's or a for's condition that is an assignment is `using the result of an assignment as a condition
@@ -27293,7 +27486,8 @@ in the first topic (The ccllib gate).
   typedef of another type than a pointer to a record or to void, and `... may be put on a typedef only; attribute is
   ignored` of any other declaration, at the declarator's name. `subj3.c` to `subj7.cpp`. Before a declaration of a tag
   alone, `__attribute__((packed)) struct B { char c; };`, or of a type and nothing, it has the declaration's own word
-  alone, the declaration's other lists read past, where it had both (`dr_uattr_alone/1`, 1.6.214; `group196/D` packedlead,
+  alone, the declaration's other lists read past, where it had both (`dr_uattr_alone/1`, 1.6.214; a list after a body's own specifiers is
+  the record's, `struct Y { char c; } const __attribute__((packed));`, `test/c/group207/R/packafter.c`; `group196/D` packedlead,
   `group196/C` packlone).
 - ... CLANG'S ERRORS OF AN ATTRIBUTE'S ARGUMENTS (1.6.169; clang's `checkAttributeNumArgs` and its parse of a string
   argument; `dr_uattr_gitems/2`, `dr_uattr_form/4`, `dr_uattr_iwords/6`, `dr_uattr_arg_words/6`, `ccl_attr_args/6`,
@@ -27658,6 +27852,11 @@ in the first topic (The ccllib gate).
   apart both named the name, and the file was taken; a member's and an enumerator's name stand in braces, a tag's far
   above an attribute after its body. They were said at the statement's first line. The driver gate's checks of 1.6.125.
   (1.6.125)
+- ... A DESIGNATED MEMBER'S WORD STANDS WHERE ITS LIST ENDS (1.6.214; clang's InitListChecker, which walks a list once it is read;
+  `dr_dep_desig/4`): `struct S t = { .b = E2 };` is E2's word and then b's, the end that of the outermost list and a compound literal's its
+  own; the order of one statement's words put b first. AND AN ARRAY'S ITEM BY A DESIGNATOR OF SEVERAL STEPS (`ir_dep_steps/5`,
+  `ir_dep_init_elems/4`): `[1].d = 4` names d, and `[1].p = { .b = 4 }` the members of its braced list; both said nothing.
+  `test/c/group207/R/depdesig.c`, `depsteps.c`. (1.6.214)
 - ... WHAT 1.6.125 LEFT OF A DEPRECATED NAME IN C (1.6.196; clang's DiagnoseUseOfDecl, getAvailabilityFromDecl). IN AN OPERAND THAT THE
   READ FOLDS OR DROPS (the reader's `ccl_dep_at/3`, `ccl_dep_bound/3`, `ccl_dep_generic/5`, `ccl_dep_in/2`): an array's bound, a bit-field's
   width, an enumerator's value, an alignment's argument, a static assertion among members, `typeof`'s operand, `_Generic`'s controlling
@@ -27893,6 +28092,11 @@ in the first topic (The ccllib gate).
   stopped the driver. C's conversion to another enumeration takes a typedef's too, `implicit conversion from enumeration type 'enum D' to different
   enumeration type 'C'`. A CASE OF ANOTHER ENUMERATION THAN C++'S SWITCH is `comparison of different enumeration types in switch statement ('C' and
   'D')` [-Wenum-compare-switch] (`cpp_switch_enums/2`). `test/c/group196/B/enumlink1.c`, `enumlink2.cpp`. (1.6.214)
+- ... BY THE ENUMERATION'S OWN LIST WHERE TWO SCOPES HOLD AN ENUMERATOR'S NAME (1.6.214; `cpp_enum_lists/2`,
+  `ir_enum_bits/3`): the unit's table has one enumeration a name, so that `switch (e) { case P: }` in a member
+  function over the class's `enum E { P = 30, Q };` was a comparison of 'S1::E' and 'Plain' beside a namespace's `enum
+  Plain { P = 3, Q };`, and `e == P` was `always false`, E's bits those of the other's values. `group207/R` swscope.
+  (1.6.214)
 - C++: AN UNNAMED ENUM THAT A TYPEDEF NAMES IS OF THAT NAME (1.6.111; [dcl.enum]/5, [dcl.typedef]/9;
   `ccl_typedef_enum/2`, `ccl_collect_typedef_enum/3`, `ccl_enumerator_type/2`): each enumerator of `typedef enum { A0,
   A1 } AT;` is an `AT`, its enum's name beside it (`'$t'(A0)-'AT'`) in the read's table and in the passes' rebuild, the
@@ -28961,6 +29165,10 @@ in the first topic (The ccllib gate).
   the trap's signal leaves with a status of its own; on aarch64 too, the cross gate), `test/cpp/run/hardening.cpp` (the
   fast mode over libc++ 18, 21 and 22: an access in bounds works, nine out of bounds stop), `trapscpp.cpp`; the driver
   gate's checks of the refusals, of the block's end and of `-g`. (1.6.10)
+- C++'S EVALUATED ARGUMENT OF A VERBOSE TRAP IS A CHARACTER'S STRING (1.6.214; `cpp_trap_text/2`,
+  `cpp_trap_not_char/1`): the evaluator's string of `L"x"`, `u8"x"` and `L"ab" + 1` was taken for the trap's, which
+  built with no word, where the parameter's type refuses each, `cannot initialize a parameter of type 'const char *'
+  with an lvalue of type 'const wchar_t[2]'`. `group207/R` trapwords. (1.6.214)
 - `__builtin_expect(e, c)` and `__builtin_expect_with_probability(e, c, p)` answer e's value as a `long`, through LLVM's
   `llvm.expect.i64` over c, as clang has them (the probability dropped). Apple's `<assert.h>` writes `assert` over
   `__builtin_expect`, so every program of a Mac that asserted met `undeclared(__builtin_expect)`; glibc's does not. In
@@ -29767,8 +29975,11 @@ in the first topic (The ccllib gate).
   desugaring's `D.local_3` (`ir_type_text/2`, `ir_local_off/2`); and a scoped one's value assigned to a pointer is
   `assigning to 'int *' from incompatible type 'F'` (`cpp_int_ptr_term/7`). Fixture `J/enumelab1.cpp`. (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;
-  [temp.expl.spec]/12; `cpp_fspec_others/5`): over `two(T)` and a later `two(T *)`, each with a `template <> int two(int *)`,
-  `two(p)` ran the first template's specialization, a wrong value with no word. Fixture `J/specorder2.cpp`. (1.6.214)
+  [temp.expl.spec]/12; `cpp_fspec_others/5`): over `two(T)` and a later `two(T *)`, each with a `template <> int two(int
+  *)`, `two(p)` ran the first template's specialization, a wrong value with no word. A template declared alone and
+  defined after its specialization is one (`cpp_fspec_key/3`: its head's kinds and its types), and a pointer's template
+  is no candidate of `template <> int over(int)`: `test/cpp/run/fnspec.cpp` ran the templates' own bodies. Fixtures
+  `J/specorder2.cpp`, `D/fspec1.cpp`, `D/fspec2.cpp`. (1.6.214)
 - A NAME DECLARED AGAIN WHERE C++ HAS SCOPES OF ITS OWN (1.6.214; [basic.scope.block]/2, [stmt.pre]/5,
   [dcl.struct.bind]/1; `ccl_scd_binds/5`, `ccl_scd_clash/10`, `ccl_cond_redef/4`): a structured binding's names, `auto
   [h, h] = p;` and `int q; auto [q, r] = p;`, and `int s;` after one, `redefinition of 's' as different kind of
@@ -29830,6 +30041,19 @@ in the first topic (The ccllib gate).
   note `expression evaluates to '4 == 8'` where an operand of a comparison or of an arithmetic operator is more than a
   constant. A condition that is a constant has its message alone, and one whose tree holds what the writer has no form
   for says the words as before. `sassert1.c`, `sassert2.cpp`. (1.6.196)
+- A DECLARATION AS THE BODY OF A STATEMENT IN C (C17 6.8.4/1, 6.8.5/1; 1.6.214; `ccl_substmt//2`), `if (a) int c = 2;`, `for (...) int b
+  = 1;`, an `else`'s, a `do`'s, a `switch`'s, `if (a) _Static_assert(1, "");`, is clang's `expected expression` at its first word, and the
+  read goes on after its `;`; it was `could not read this item`, after which nothing of the file was read. C++ has the declaration as a
+  statement. `bodydecl1.c`. (1.6.214)
+- ... AND ITS PARENTHESES ARE THE PROGRAM'S (1.6.214; `dr_as_keep/3`, `dr_as_weave/3`): clang's tree has each, so `sizeof c == 32`,
+  `sizeof (c) == 32`, `(a * b) == 7` and `((K)) == 5` are written as they stand; the reader's tree has none, and every `sizeof` of an
+  expression was `sizeof(c)`. Where the read meets an assertion with a parenthesis or a `sizeof`, the condition's tokens, a macro's
+  written out, are read once more with `'$ccl_keep_parens'` set, and the failing condition, a template's instance's too, takes the
+  parentheses where the two trees are one but for them. The note `expanded from macro 'N'` of an assertion that a macro writes is not
+  said. `asreq1.c`, `asreq2.cpp`, `asreq3.cpp`. (1.6.214)
+- A NAME BEFORE A `*` IS NO TYPE WHERE IT IS AN OBJECT (1.6.214; `dr_en_type_like/1`): the search of a name's declaration in the file's
+  tokens took the `* b` of `static_assert((a * b) == 6);` for a parameter's, and the next assertion of the constexpr `b`, valid C++,
+  was refused, `function parameter 'b' with unknown value`. `constprod1.cpp`. (1.6.214)
 - A BLOCK'S EXTERN OBJECT BESIDE ANOTHER OF ITS NAME IN THE BLOCK (1.6.196; C17 6.7/3, 6.2.2/6, [basic.link]/8;
   `ck_linkage_clash/3`): `extern int q; double q;` built with no word. Clang's words by the pair: `non-extern
   declaration of 'q' follows extern declaration`, `extern declaration of 'q' follows non-extern declaration`, `static
@@ -30006,7 +30230,8 @@ in the first topic (The ccllib gate).
   its own with a pointer to where it lives, which a scope's end hands to `_Block_object_dispose` as a defer does; the descriptor holds the size, the
   signature in Objective-C's encoding (`ccl_block_encoding/2`) and, where a captured value is a block or a __block variable, the functions that copy and
   release it. A static local that a literal names is the file's. A block converts to `void *` and to a block of its type alone (`blk_misfit/4`), it has no
-  arithmetic, no ordered comparison, no `*` and no `[]` (`blk_op_bad/2`), an array is not captured, a captured copy is not assigned, and a literal that
+  arithmetic, no ordered comparison, no `*` and no `[]` (`blk_op_bad/2`, the operand by its unqualified type, `blk_rvalue/2`), a const one is not
+  assigned, by a typedef's const too (`ir_top_const/1`, `ccl_add_quals/3`; `test/c/group207/R/constblock.c`), an array is not captured, a captured copy is not assigned, and a literal that
   captures is not returned, each in clang's words. In C++ a member that a literal names, an object of a class captured, a lambda in a literal and a literal
   in a template are refused by name. The program links with the blocks runtime, as clang's does. Fixture topic `blocks`. (1.6.214)
 - AN OBJECT DECLARED ELSEWHERE WHOSE ONE USE IS A CONSTANT'S ADDRESS IS DECLARED IN C++ TOO (1.6.214; `ir_gconst/3`, `ir_glval/4`): `extern int g; int *q = &g;`
@@ -32914,6 +33139,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT FUNCTION MULTIVERSIONING LEAVES (1.6.214, library(ccl_mv)): a member function's and a namespace's versions are a redefinition; the old alias
   `f.ifunc` of a function of clones; GCC's cpu_dispatch and cpu_specific; a versioned function's address in C, which clang refuses; aarch64's word of
   a list whose entries change no code; and SVE's types, so that a version of aarch64 cannot use <arm_sve.h>.
+- AN AMBIGUOUS NAME OF A `#pragma weak` ALIAS ENDS ITS STATEMENT (1.6.214): `return l1() + o1;` of two such names has the first one's error
+  alone, where clang says both (`ccl_use_note/3`, a refusal of the read).
 - WHAT BLOCKS LEAVE (1.6.214, library(ccl_blocks)): in C++, a literal that names a member of its class or `this`, captures an object of a class, holds a
   lambda, stands in a template or whose result type only the classes give, each refused by name; an error of a `^` without -fblocks is said once a line;
   and the names of the helper functions are not clang's, which no other unit asks.
