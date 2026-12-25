@@ -1792,7 +1792,9 @@ ccl_dir_same(D, A) :- ( atom(D), catch(absolute_file_name(D, A0), _, fail) -> A 
 %% `#include <vector.pl>' finds library/ccllib/vector.pl -- behind the user's directories and before the toolchain's
 ccl_ccllib_dirs(Ls, Cs) :- findall(D, ( member(L, Ls), atom_concat(L, '/ccllib', D), exists_directory(D) ), Cs).
 ccl_library_dirs(Ds) :-
-    ( once(catch(os_env('COCOLOG_LIBRARY', V), _, fail)), V \== '' -> atom_codes(V, Cs), ccl_split(Cs, 0':, Parts), ccl_atoms(Parts, Ds) ; Ds = [] ).
+    ( once(catch(os_env('COCOLOG_LIBRARY', V), _, fail)), V \== '' -> ccl_path_dirs(V, Ds) ; Ds = [] ).
+%% ... a path's directories, cut once for the same text (1.6.218): each question of a header's place cut it by its characters, 7 million steps over SWI-Prolog's pl-thread.c
+ccl_path_dirs(V, Ds) :- ( nb_current('$ccl_path_dirs', V0-Ds0), V0 == V -> Ds = Ds0 ; atom_codes(V, Cs), ccl_split(Cs, 0':, Parts), ccl_atoms(Parts, Ds), nb_setval('$ccl_path_dirs', V-Ds) ).
 ccl_include_path_reset :- nb_setval('$ccl_incpath', none).
 ccl_user_dirs(Ds) :-
     findall(D, ccl_include_dir(D), Ds0),
