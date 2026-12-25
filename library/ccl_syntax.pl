@@ -5710,6 +5710,8 @@ ccl_attr_word('__nonnull').        ccl_attr_word('__nullable').        ccl_attr_
 ccl_attr_word('__extension__').    ccl_attr_word('__inline__').        ccl_attr_word('__inline').
 ccl_attr_word('__restrict').       ccl_attr_word('__restrict__').      ccl_attr_word('__volatile__').
 ccl_attr_word('__const').
+ccl_attr_word('__cdecl').          ccl_attr_word('__stdcall').         ccl_attr_word('__fastcall').
+ccl_attr_word('__thiscall').       ccl_attr_word('__pascal').
 ccl_attr_word(asm) :- ccl_asm_keyword.
 %% `asm' IS GNU'S KEYWORD IN C AND C++'S IN EVERY MODE (0.214), `__asm__' as clang reads it: `int f(void) asm("g");' is the
 %% label under -std=gnu17, no -std and -std=c++20; under -std=c17 and -std=c23 `asm' is a name of the program's. It was a
@@ -5772,6 +5774,10 @@ ccl_gnu_attr_ --> ccl_id(A), { memberchk(A, ['_Nonnull', '_Nullable', '_Null_uns
 ccl_gnu_attr_ --> [tok(id, A, L)], { memberchk(A, ['_Nonnull', '__nonnull']) }, !, { ccl_nul_seen }, ( { ccl_prog_text }, \+ ccl_peek(p, '*') -> { ccl_gattr_note(nnq(L)) } ; [] ).   % clang's nullability of a pointer, a parameter's and a result's (1.6.196)
 ccl_gnu_attr_ --> ccl_id(A), { ccl_nul_word(A, _) }, !, { ccl_nul_seen }.
 ccl_gnu_attr_ --> ccl_id(A), { memberchk(A, ['__extension__', '__inline__', '__inline', '__restrict', '__restrict__', '__volatile__', '__const']) }.
+%% THE CALLING CONVENTIONS' KEYWORDS (1.6.218; clang's KEYALL words): `int (__stdcall *fp)(int);' and `int __cdecl f(int);' were syntax errors. No 64-bit
+%% target has another convention under them: `__cdecl' is C's, and each other is clang's `'__stdcall' calling convention is not supported for
+%% this target', a warning (the driver's dr_ign_scan/3)
+ccl_gnu_attr_ --> ccl_id(A), { memberchk(A, ['__cdecl', '__stdcall', '__fastcall', '__thiscall', '__pascal']) }.
 %% an ASM LABEL is string literals alone, joined: glibc's `__asm__ ("" "__isoc23_strtol")' (__ASMNAME over an empty
 %% __USER_LABEL_PREFIX__)
 ccl_asm_string(Sym) --> ccl_asm_text(Cs), ccl_peek(p, ')'), { atom_codes(Sym, Cs) }.
