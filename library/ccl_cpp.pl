@@ -942,7 +942,7 @@ cpp_dflt_fault(T, X0, W) :- \+ cpp_static_type(T, _), ( X0 = init([item([], X)])
     ;   Ns == [], cpp_dflt_plain(X), \+ cpp_has_auto(T), catch(( cpp_type(T, T1), \+ cpp_null_to_pointer(T1, X), ( X0 = init(_) -> cpp_braced_scalar_type(T1), ccl_resolve_type(T1, R1), \+ cpp_enum_place(R1, _) ; true ), cpp_unevaluated(cpp_expr(none, X, X1)),   % (a record's braces give its first member, `Z z{1};', and an enumeration's a value of its own type, `C q{5};')
         ( cpp_record_scalar(T1, X, X1, W) -> true ; cpp_int_ptr_words(member_init, T1, X1, W) ) ), _, fail) ), !.   % (`Q r{8};' is an aggregate's item, 1.6.219)
 cpp_dflt_fault(T, X, W) :- X = init([_|_]), nb_getval('$cpp_in_lib', no), \+ cpp_has_auto(T), \+ ( ck_sub_term(B, T), compound(B), B = base(Q, _), is_list(Q), memberchk(static, Q) ), \+ ( catch(cpp_class_of_type(T, C), _, fail), cpp_has_ctors(C), \+ cpp_aggregate_class(C) ), cpp_rc_free_names(X, [], []), catch(cpp_narrows(T, X, 0, _, W, _, _), _, fail), W \== elided, !.   % ... nor one that narrows ([dcl.init.list]/7)
-cpp_dflt_fault(T, X, W) :- ( T = ref(_, _) ; T = rref(_, _) ), nb_getval('$cpp_in_lib', no), cpp_rc_free_names(X, [], []), cpp_dflt_plain(X), nb_setval('$ir_fail_note', none), catch(( cpp_ref_init_check(T, X), fail ), error(not_lowered(W), _), true), nb_current('$ir_fail_note', none), !.   % ... nor a reference's that binds none (1.6.219): `int &q = 5;' lost the class, and each other fault of it
+cpp_dflt_fault(T, X, W) :- ( T = ref(_, _) ; T = rref(_, _) ), \+ cpp_has_auto(T), nb_getval('$cpp_in_lib', no), cpp_rc_free_names(X, [], []), cpp_dflt_plain(X), nb_setval('$ir_fail_note', none), catch(( cpp_ref_init_check(T, X), fail ), error(not_lowered(W), _), true), nb_current('$ir_fail_note', none), !.   % ... nor a reference's that binds none (1.6.219): `int &q = 5;' lost the class, and each other fault of it
 cpp_dflt_shape(T, X, W) :- catch(ccl_resolve_type(T, R), _, fail), cpp_dflt_fault_(R, X, W), !.
 cpp_dflt_fault_(arr(NE, E), init(Is), W) :- !, is_list(Is), \+ ( member(item(D, _), Is), D \== [] ), Is \= [item([], str(_))], ( length(Is, N), cpp_dflt_whole(E, Is), catch(ccl_const_eval(NE, K), _, fail), integer(K), N > K -> W = said(['excess elements in array initializer']) ; member(item(_, V), Is), V = init(_), cpp_dflt_shape(E, V, W) ).
 cpp_dflt_fault_(arr(_, E), X, said([W])) :- !, compound(X), functor(X, F, _), memberchk(F, [int, float, chr, id, bin, neg, uint, long, ulong, member, index, addr, deref]), ( catch(ccl_resolve_type(E, base(_, [char])), _, fail) -> W = 'array initializer must be an initializer list or string literal' ; W = 'array initializer must be an initializer list' ).
@@ -1627,7 +1627,7 @@ cpp_redef_deep_(T, T).
 %% headers' classes and variables, whose statics' initializations and destructors join the first unit's lists
 cpp_ginit_reset :- nb_setval('$cpp_ginit', []), nb_setval('$cpp_ginit_pre', []), nb_setval('$cpp_ginit_fns', []), nb_setval('$cpp_ginit_prio', []).
 cpp_units([], []).
-cpp_units([unit(Is0)|Us0], [unit(Is)|Us]) :- nb_setval('$cpp_relops', none), nb_setval('$cpp_cplxlit', none), nb_setval('$cpp_usings', []), nb_setval('$cpp_using_skip', []), nb_setval('$cpp_alias_late', no), cpp_items(Is0, Is1a), cpp_ginit_items(Is1a, Is1), cpp_flush_instances(Is1, Is2b), cpp_spec_placed(Is2b, Is2a), cpp_alias_late(Is2a, Is2), cpp_name_anon_items(Is2, Is3), cpp_table_links(Is3, Is), cpp_friend_faults(Is), cpp_units(Us0, Us).
+cpp_units([unit(Is0)|Us0], [unit(Is)|Us]) :- nb_setval('$cpp_relops', none), nb_setval('$cpp_cplxlit', none), nb_setval('$cpp_usings', []), nb_setval('$cpp_using_skip', []), nb_setval('$cpp_alias_late', no), nb_setval('$cpp_alias_to', []), cpp_items(Is0, Is1a), cpp_ginit_items(Is1a, Is1), cpp_flush_instances(Is1, Is2b), cpp_spec_placed(Is2b, Is2a), cpp_alias_late(Is2a, Is2), cpp_name_anon_items(Is2, Is3), cpp_table_links(Is3, Is), cpp_friend_faults(Is), cpp_units(Us0, Us).
 %% THE PROGRAM'S TABLE BY ITS ITANIUM NAME, BY THE KEY FUNCTION'S RULE (1.6.149; Itanium 5.2.3, the owner's decision 1 of
 %% 2026-12-14): a class of one table -- no secondary table, no virtual base -- whose key function, the first virtual function that
 %% it declares and does not define in its body, nor pure nor inline, this unit defines, holds its table as `_ZTV1B', the unit's
@@ -2180,7 +2180,7 @@ cpp_fn_same_ellipsis(O1, O2) :- ( cpp_fn_variadic(O1) -> cpp_fn_variadic(O2) ; \
 cpp_alias_targets([], []).
 cpp_alias_targets([var(N, T0, I)|Vs0], [var(N, T, I)|Vs]) :-
     (   ccl_gattr_of(T0, alias(Tg)), atom(Tg), sub_atom(Tg, 0, 2, _, '_Z')
-    ->  ( cpp_own_itanium_target(T0, Tg, Name) -> cpp_gattr_swap(T0, gattr(alias(Tg)), gattr(alias(Name)), T) ; T = T0, nb_setval('$cpp_alias_late', yes) )
+    ->  ( cpp_own_itanium_target(T0, Tg, Name) -> cpp_gattr_swap(T0, gattr(alias(Tg)), gattr(alias(Name)), T), ( nb_current('$cpp_alias_to', At0) -> true ; At0 = [] ), nb_setval('$cpp_alias_to', [Name|At0]) ; T = T0, nb_setval('$cpp_alias_late', yes) )
     ;   T = T0 ),
     cpp_alias_targets(Vs0, Vs).
 %% AN ALIAS OF WHAT THE UNIT MAKES AFTER IT (1.6.132): `alias("_Z5twiceIiET_S0_")' above the first use of `twice<int>' named
@@ -2428,9 +2428,11 @@ cpp_oda_units([], _, []).
 cpp_oda_units([U|Us], Os, [V|Vs]) :- ( U = unit(Is) -> cpp_oda_items(Is, [], Os, Js), V = unit(Js) ; V = U ), cpp_oda_units(Us, Os, Vs).
 cpp_oda_items([], _, _, []).
 cpp_oda_items([I|Is], P, Os, [J|Js]) :- ( cpp_tc_block(I, H, Bs) -> ( H = namespace(_, N), atom(N), N \== anon -> append(P, [N], P1) ; P1 = P ), cpp_oda_items(Bs, P1, Os, Cs), H =.. HL, append(HL, [Cs], IL), J =.. IL
-    ; I = declare(L, base(Q, [class(K, A, Ss, Ms)])), atom(A), is_list(Ms), append(P, [A], PA), member(o(PO, _, _), Os), append(_, PO, PA) -> cpp_oda_members(Ms, PA, Os, Ns), J = declare(L, base(Q, [class(K, A, Ss, Ns)])) ; J = I ), cpp_oda_items(Is, P, Os, Js).
+    ; I = declare(L, base(Q, [class(K, A, Ss, Ms)])), atom(A), is_list(Ms), append(P, [A], PA), member(o(PO, _, _), Os), append(_, PO, PA) -> nb_setval('$cpp_oda_ms', Ss-Ms), cpp_oda_members(Ms, PA, Os, Ns), J = declare(L, base(Q, [class(K, A, Ss, Ns)])) ; J = I ), cpp_oda_items(Is, P, Os, Js).
 cpp_oda_members([], _, _, []).
-cpp_oda_members([M|Ms], P, Os, [N|Ns]) :- ( ( M = method(L, Q, R, F, Ps0, V, none), N = method(L, Q, R, F, Ps, V, none) ; M = ctor(L, Q, Ps0, I, none), N = ctor(L, Q, Ps, I, none), F = '$ctor' ), member(o(PO, F0, Ps1), Os), F0 == F, append(_, PO, P), cpp_oda_params(Ps0, Ps1, Ps) -> nb_getval('$cpp_oda_done', Ds), nb_setval('$cpp_oda_done', [o(PO, F0, Ps1)|Ds]) ; N = M ), cpp_oda_members(Ms, P, Os, Ns).
+cpp_oda_members([M|Ms], P, Os, [N|Ns]) :- ( ( M = method(L, Q, R, F, Ps0, V, none), N = method(L, Q, R, F, Ps, V, none) ; M = ctor(L, Q, Ps0, I, none), N = ctor(L, Q, Ps, I, none), F = '$ctor' ), member(o(PO, F0, Ps1), Os), F0 == F, append(_, PO, P), cpp_oda_params(Ps0, Ps1, Ps), \+ ( member(param(_, _, D1), Ps1), cpp_oda_wrong(D1) ) -> nb_getval('$cpp_oda_done', Ds), nb_setval('$cpp_oda_done', [o(PO, F0, Ps1)|Ds]) ; N = M ), cpp_oda_members(Ms, P, Os, Ns).
+%% ... a default whose name is a non-static data member of the class or is nowhere in the program stays at the definition, whose line its error says (1.6.219)
+cpp_oda_wrong(D) :- nb_getval('$cpp_oda_ms', Ss-Ms), cpp_rc_free_names(D, Ns, []), member(N, Ns), atom(N), ( member(member(T, N, _), Ms), \+ cpp_static_type(T, _) -> true ; Ss == [], dr_tok_undeclared(N), \+ ( ck_sub_term(X, Ms), X == N ) ), !.
 cpp_oda_params([], [], []).
 cpp_oda_params([A|As], [B|Bs], [C|Cs]) :- arg(1, A, T0), arg(1, B, T1), T0 =@= T1, arg(2, A, N), ( B = param(_, _, D) -> A = param(_, _), C = param(T0, N, D) ; C = A ), cpp_oda_params(As, Bs, Cs).   % (none where the class has one there already, `redefinition of default argument')
 %% A FRIEND DECLARED ONLY IN ITS CLASS IS A FUNCTION OF THE CLASS'S NAMESPACE (1.6.148; [class.friend]/7, [namespace.memdef]/3): `struct H {

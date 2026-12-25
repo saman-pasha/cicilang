@@ -301,7 +301,7 @@ cpp_names_scoped_member(T, C) :- compound(T), T \= scoped(_, _), T =.. [_|As], m
 cpp_has_member(C, N) :- cpp_data_member(C, N, _), !.
 cpp_has_member(C, N) :- cpp_static_member(C, N, _), !.
 cpp_has_member(C, N) :- '$cpp_mt'(C, N, _, _), !.                                        % a MEMBER TEMPLATE, which libc++'s vector names from a lambda inside emplace_back
-cpp_has_member(C, N) :- nonvar(N), '$cpp_clsn'(C, Ns, _, _), !, memberchk(N, Ns).
+cpp_has_member(C, N) :- nonvar(N), '$cpp_clsn'(C, Ns, _, _), !, ( memberchk(N, Ns) -> true ; cpp_base_scope(C, B), cpp_has_member(B, N) ), !.   % (a base's too, 1.6.219: `d(4)' of an operator() that the base has was refused)
 cpp_has_member(C, N) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), cpp_member_named(M, N), !.
 cpp_has_member(C, N) :- cpp_base_scope(C, B), cpp_has_member(B, N), !.
 cpp_member_named(template(_, _, M), N) :- !, cpp_member_named(M, N).
