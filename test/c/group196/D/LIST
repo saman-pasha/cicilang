@@ -743,3 +743,4 @@ statptr|f|statptr_bad3.cpp|
 statptr|f|statptr_bad4.cpp|
 statptr|f|statptr_bad5.c|
 statptr|f|statptr_bad6.cpp|
+afterinit|w|afterinit1.c|

@@ -304,7 +304,8 @@ ir_rc_stmt(S) :- ir_rc_snap(Sn), ( catch(ir_stmt_x(S), E, true) -> true ; ir_whe
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_restore(Sn), ir_rc_undone(Sn), ir_rc_redo(S, E, Sn) ).
 ir_rc_keys(['$ir_env', '$ir_defers', '$ccl_scope', '$ir_bpath', '$ir_loops', '$ir_tries', '$ir_xroot', '$ir_ca_nest', '$ir_quiet', '$ir_dead', '$ir_unreached', '$ir_unwinding', '$ir_sret_into', '$us_again',
     '$ir_in_addr', '$ir_conv_site', '$ir_call_note', '$ir_init_of', '$ir_lit_inner', '$ir_vol_disc', '$ir_vcall', '$ir_szdiv', '$ir_fmt_unc', '$ir_line', '$ir_rec']).
-ir_rc_snap(sn(KVs, M)) :- ir_rc_keys(Ks), findall(K-V, ( member(K, Ks), nb_current(K, V) ), KVs), ir_warn_mark(M).
+%% ... '$ir_quiet' has its value kept where nothing set it yet (1.6.214): it stayed `yes' after a file's object that was tried so, and no later object had its words
+ir_rc_snap(sn(KVs, M)) :- ( nb_current('$ir_quiet', _) -> true ; nb_setval('$ir_quiet', no) ), ir_rc_keys(Ks), findall(K-V, ( member(K, Ks), nb_current(K, V) ), KVs), ir_warn_mark(M).
 ir_rc_restore(sn(KVs, _)) :- memberchk('$ccl_scope'-S0, KVs), length(S0, D), ir_rc_scope_to(D), forall(( member(K-V, KVs), K \== '$ccl_scope' ), nb_setval(K, V)).
 %% ... the errors that left their expression whole (ir_fail_on/1), which the walk of a refused statement says again in their places
 ir_rc_undone(sn(_, M)) :- ir_rc_get('$ir_warnings', Ws), length(Ws, N), K is N - M, ( K > 0 -> length(New, K), append(New, Old, Ws), exclude(ir_rc_whole_err, New, New1), ( New1 == New -> true ; append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ) ; true ).
