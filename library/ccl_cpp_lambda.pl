@@ -504,9 +504,9 @@ cpp_read_table('$narrow_checked', 2, [unk, val]).
 %% ... a declared type's: a reference's, a scalar's and an `auto''s value, a name's by what it is
 cpp_read_into(T, ref(X)) :- ( T = ref(_, X) ; T = rref(_, X) ), !.
 cpp_read_into(base(_, [void]), odr) :- !.   % `(void)kc' reads no value
-cpp_read_into(T, val) :- ( cpp_plain_written(T) ; T = base(_, [auto]) ; cpp_ref_scalar(T) ), !.
+cpp_read_into(T, val) :- ( cpp_plain_written(T) ; T = base(_, [auto]) ; cpp_read_scalar(T) ), !.
 cpp_read_into(_, unk).
-cpp_read_kind(ref(T), N, K) :- !, ( catch(( ccl_resolve_type(T, R), cpp_ref_scalar(T), ccl_type_of(id(N), NT0), ccl_unref(NT0, NT), ccl_resolve_type(NT, RN), ir_unqual(R, R1), ir_unqual(RN, R2), \+ cpp_same_type(R1, R2) ), _, fail) -> K = val ; K = odr ).
+cpp_read_kind(ref(T), N, K) :- !, ( catch(( ccl_resolve_type(T, R), cpp_read_scalar(T), ccl_type_of(id(N), NT0), ccl_unref(NT0, NT), ccl_resolve_type(NT, RN), ir_unqual(R, R1), ir_unqual(RN, R2), \+ cpp_same_type(R1, R2) ), _, fail) -> K = val ; K = odr ).
 cpp_read_kind(K, _, K).
 %% ... a call's arguments', by the parameters of the function where one alone has the name, else by those that every candidate agrees on
 cpp_read_params(F0, As, Ks) :- ( F0 = id(F) ; F0 = scoped([std], F) ), atom(F), catch(ccl_declared(F, fn(_, Ps, _)), _, fail), \+ cpp_fn_valset(F), !, cpp_read_params_of(Ps, As, Ks).
@@ -524,8 +524,8 @@ cpp_plain_written(arr(_, T)) :- !, cpp_plain_written(T).
 cpp_plain_written(ptr(_, _)) :- !.
 cpp_plain_written(base(_, Ss)) :- is_list(Ss), Ss \== [], \+ ( member(S, Ss), \+ ( atom(S), S \== auto ) ).
 %% ... or by a name of one (1.6.214): `f(c)' of a const enumeration in a lambda with no capture was refused
-cpp_ref_scalar(T) :- nonvar(T), T = base(_, [_|_]), nb_getval('$cpp_in_lib', no), catch(( ccl_resolve_type(T, R), ( ccl_is_arith(R) -> true ; R = ptr(_, _) -> true ; cpp_enum_type(R) ) ), _, fail), !.
-cpp_ref_scalar(ptr(_, _)).
+cpp_read_scalar(T) :- nonvar(T), T = base(_, [_|_]), nb_getval('$cpp_in_lib', no), catch(( ccl_resolve_type(T, R), ( ccl_is_arith(R) -> true ; R = ptr(_, _) -> true ; cpp_enum_type(R) ) ), _, fail), !.
+cpp_read_scalar(ptr(_, _)).
 %% A CAPTURED CONSTANT WHERE A CONSTANT EXPRESSION STANDS ([expr.const]/6, [expr.prim.lambda.capture]/11; 1.6.196): `[c] { int a[c]; }', `case
 %% c:', `static_assert(c == 5)' and `A<c>' over the function's `const int c = 5;' read the constant, no member of the closure; each was
 %% refused, `variable-sized object may not be initialized', `case value is not a constant expression'

@@ -16306,7 +16306,7 @@ is in `test/cpp/run/`.
 - A CONSTANT OF THE FUNCTION THAT A LAMBDA READS WITH NO CAPTURE KEEPS ITS TYPE ([expr.prim.lambda.capture]/7;
   `cpp_lconst_typed/3`): `f(c)` in a lambda over a `const long c = 5;` called `f(int)`, with no word, and a const
   enumeration's was refused, `no matching function`; an argument by value of a named scalar type is a read of the
-  value and no use (`cpp_ref_scalar/1`); an enumeration's type is by its name (1.6.218: `ke == C::h` of a namespace's
+  value and no use (`cpp_read_scalar/1`); an enumeration's type is by its name (1.6.218: `ke == C::h` of a namespace's
   scoped enumeration was refused). AN OBJECT HIDES THE ENUMERATOR OF ITS NAME in -Wenum-compare
   (`ir_enum_side/3`): a parameter x of an `E` beside `enum class F { x };` was `comparison of different enumeration
   types ('F' and 'E')`. Fixtures `lamtyped1.cpp`, `scopedenum5.cpp`. (1.6.214)
