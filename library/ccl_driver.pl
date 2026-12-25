@@ -3015,13 +3015,13 @@ dr_own_words(P, Sk, Os) :- dr_file_lines(P, Ss), findall(A, ( member(S, Ss), ato
     ( nb_current('$ccl_trigraphs', yes) -> Tri = yes ; Tri = no ), pp_rawl(Phys, 1, out, Tri, Sk, E3), findall(k(L, C)-warning(P, L, M, Fl, own([])), member(e(L, C, M, Fl), E3), O1),
     nb_setval('$dr_sp', yes), ( catch(dr_own_lits(P, Sk, O2), _, fail) -> true ; O2 = [] ), nb_setval('$dr_sp', no), ( catch(dr_own_chains(P, Sk, O4), _, fail) -> true ; O4 = [] ), ( catch(dr_own_specs(P, Sk, O5), _, fail) -> true ; O5 = [] ), append([O1, O2, O4, O5], O3), keysort(O3, Os).
 %% ... and the words of its specifiers and of a C++ member that declares nothing (dr_spec_scan/2, dr_ign_scan/3, dr_an_scan/4)
-dr_own_specs(P, Sk, Os) :- dr_file_tokens(P, Ts0), exclude(dr_skipped_tok(Sk), Ts0, Ts), nb_setval('$dr_xfile', P), dr_spec_scan(Ts, A), dr_ign_scan(Ts, none, B), ( ccl_lang(cpp) -> dr_an_scan(Ts, none, [file], C) ; C = [] ), append([A, B, C], Ws),
+dr_own_specs(P, Sk, Os) :- dr_file_tokens(P, Ts0), dr_toks_reached(Sk, Ts0, Ts), nb_setval('$dr_xfile', P), dr_spec_scan(Ts, A), dr_ign_scan(Ts, none, B), ( ccl_lang(cpp) -> dr_an_scan(Ts, none, [file], C) ; C = [] ), append([A, B, C], Ws),
     findall(k(L, 0)-warning(P, L, M, Fl, own([])), ( member(w(tokw(M, Fl), none, L), Ws), Fl \== error ), Os).
 %% ... and C's chained comparisons, which the tokens tell (dr_chain_words/2)
-dr_own_chains(P, Sk, Os) :- \+ ccl_lang(cpp), \+ nb_current('$ccl_macro_file', yes), dr_file_tokens(P, Ts0), exclude(dr_skipped_tok(Sk), Ts0, Ts), nb_setval('$dr_xfile', P), dr_chain_scan(Ts, none, [none], C0),
+dr_own_chains(P, Sk, Os) :- \+ ccl_lang(cpp), \+ nb_current('$ccl_macro_file', yes), dr_file_tokens(P, Ts0), dr_toks_reached(Sk, Ts0, Ts), nb_setval('$dr_xfile', P), dr_chain_scan(Ts, none, [none], C0),
     ( C0 \== [] -> true ; dr_names_hold(Ts, [rel]) -> true ), !, dr_xtoks(Ts, [], Xs), dr_chain_scan(Xs, none, [none], Cs),
     findall(k(L, 0)-warning(P, L, T, err(' [-Wparentheses]'), own(Ns)), ( member(c(A, B, LT), Cs), dr_line_file(LT, L), dr_chain_text(A, B, T), dr_lit_notes(LT, lit, Ns) ), Os).
-dr_own_lits(P, Sk, Os) :- dr_file_tokens(P, Ts0), exclude(dr_skipped_tok(Sk), Ts0, Ts), nb_setval('$dr_xfile', P),
+dr_own_lits(P, Sk, Os) :- dr_file_tokens(P, Ts0), dr_toks_reached(Sk, Ts0, Ts), nb_setval('$dr_xfile', P),
     ( member(T, Ts), dr_lit_or_tiny(T, _) -> true ; dr_names_hold(Ts, [lit, tiny]) -> true ), !,
     dr_xtoks(Ts, [], Xs), findall(k(L, C)-warning(P, L, M, Fl, own(Ns)), ( member(X, Xs), dr_lit_or_tiny(X, Ls), X = tok(_, _, LT), member(lw(M, Fl, Pl), Ls), dr_lit_place(P, X, M, Pl, L, C), dr_lit_notes(LT, Pl, Ns) ), Os).
 dr_lit_or_tiny(T, Ls) :- dr_lit_token_words(T, Ls), Ls \== [], !.
@@ -6075,9 +6075,16 @@ dr_typo_walk([C|Cs], Tc, TL, Max, BD0, B0, BD, B) :- atom_length(C, CL), Mn is a
     dr_typo_walk(Cs, Tc, TL, Max, BD1, B1, BD, B).
 dr_tok_file(F, Ts) :- ( nb_current('$dr_tok_file', F0-Ts0), F0 == F -> Ts = Ts0 ; ( nb_current('$dr_sp', yes) -> nb_setval('$dr_sp', no), dr_file_tokens(F, Ts1), nb_setval('$dr_sp', yes) ; dr_file_tokens(F, Ts1) ), dr_live_toks(F, Ts1, Ts), nb_setval('$dr_tok_file', F-Ts) ).
 %% ... less those of the groups that the preprocessor skipped (1.6.196): `#if 0' with a call in it was one more call of the statement
-dr_live_toks(F, Ts0, Ts) :- nb_current('$pp_skipped_of', SF), SF == F, nb_current('$pp_skipped', Sk), Sk \== [], !, exclude(dr_skipped_tok(Sk), Ts0, Ts).
+dr_live_toks(F, Ts0, Ts) :- nb_current('$pp_skipped_of', SF), SF == F, nb_current('$pp_skipped', Sk), Sk \== [], !, dr_toks_reached(Sk, Ts0, Ts).
 dr_live_toks(_, Ts, Ts).
 dr_skipped_tok(Sk, tok(_, _, L)) :- integer(L), member(s(A, B), Sk), L >= A, L < B, !.
+%% ... a file's tokens that no skipped group holds, the two walked beside each other in the lines' order (1.6.196): each token was held to
+%% every group, 14 million steps for 3,000 groups
+dr_toks_reached(Sk0, Ts0, Ts) :- msort(Sk0, Sk), dr_toks_reached_(Ts0, Sk, Ts).
+dr_toks_reached_([], _, []).
+dr_toks_reached_([T|Ts], Sk, Us) :- ( T = tok(_, _, L), integer(L) -> dr_skips_from(Sk, L, Sk1) ; Sk1 = Sk ), ( T = tok(_, _, L1), integer(L1), Sk1 = [s(A, _)|_], L1 >= A -> Us = Us1 ; Us = [T|Us1] ), dr_toks_reached_(Ts, Sk1, Us1).
+dr_skips_from([s(_, B)|Sk], L, R) :- L >= B, !, dr_skips_from(Sk, L, R).
+dr_skips_from(Sk, _, Sk).
 dr_assign_kw(Ts, K, L, R) :- dr_kw_cond(Ts, K, L, Cond), ( dr_wrapped(Cond, In) -> dr_top_assign(In, _), R = paren ; dr_top_assign(Cond, LA), R = at(LA) ).
 dr_paren_eq_kw(Ts, K, L, R) :- dr_kw_cond(Ts, K, L, Cond), dr_vp_bare(Cond, In), dr_vp_top(In, Op, LO), Op == '==', ( In \== Cond, Cond = [tok(_, _, LP)|_], integer(LP) -> R = at(LO) ; R = none ).   % the K-th condition whose top is an `==', and whether parentheses of its own hold it (1.6.196)
 dr_empty_kw(Ts, F, K0, L, R) :- ( K0 == range_for -> K = for ; K = K0 ), append(Pre, [tok(kw, K, L), tok(p, '(', _)|Rest], Ts), dr_group(Rest, 0, [], In, LC, After),
