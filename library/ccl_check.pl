@@ -866,6 +866,7 @@ ck_lv_t(deref(A), C, E, X) :- ck_lv_through(C, t), !, ck_lv_t(A, t, E, X).
 ck_lv_t(addr(A), C, E, X) :- ck_lv_through(C, t), A \= id(_), E = e(P, Ref), \+ ck_lv_chain(A, P, Ref, _), !, ( nonvar(A), A = index(Y, I) -> ck_lv_t(bin('+', Y, I), C, E, X) ; ck_lv_t(A, t, E, X) ).   % ... an own field's own address goes on, `return &o->i;'
 ck_lv_t(return(_, A), _, E, X) :- !, ck_lv_t(A, t, E, X).
 ck_lv_t(member(A, _), C, E, X) :- !, ck_lv_t(A, C, E, X).
+ck_lv_t(move(A), _, E, X) :- !, ck_lv_t(A, w, E, X).
 ck_lv_t(cast(_, A), C, E, X) :- !, ck_lv_t(A, C, E, X).
 ck_lv_t(cond(A, B, D), C, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, C, E, X) ; ck_lv_t(D, C, E, X) ).
 ck_lv_t(comma(A, B), C, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, C, E, X) ).
@@ -916,6 +917,7 @@ ck_lv_hands_out(_).
 ck_lv_chain(arrow(E, F), P, no, K) :- E == id(P), atom(F), !, atomic_list_concat([P, '->', F], K).
 ck_lv_chain(member(E, F), P, Ref, K) :- nonvar(E), atom(F), ( ( Ref == yes -> E == id(P) ; E == deref(id(P)) -> true ; E == index(id(P), int(0)) ) -> atomic_list_concat([P, '->', F], K) ; ck_lv_chain(E, P, Ref, K0), atomic_list_concat([K0, '.', F], K) ).
 %% an argument: the parameter itself, by the callee's own facts; a field's address for a pointee that is const; a field for a C++ reference; any other is a value
+ck_lv_arg(F, I, A, E, X) :- catch(ck_consumes(F, I), _, fail), !, ck_lv_t(A, w, E, X).   % what is freed or taken is no value: `free(p[i].name)' leaves the element's slot null (ck_hs_give/5)
 ck_lv_arg(id(G), I, A0, E, X) :- nb_getval('$ck_lv_self', G-I), E = e(P, Ref), \+ ( nb_getval('$ck_lv_names', Ns), memberchk(G, Ns) ), ck_strip_casts(A0, A), ck_lv_again(A, P, Ref, X0), !, X0 \== none, X = X0.
 ck_lv_arg(F, I, A0, e(P, Ref), X) :- ck_strip_casts(A0, A), ( A == id(P) -> true ; Ref == yes, A == addr(id(P)) ), !,
     ( ck_lv_known(F), ck_param_const_pointee(F, I) -> fail ; ck_lv_known(F), F = id(G), ccl_nm_get('$ck_leaves', G, Ls), memberchk(lv(I, Ss, _, _), Ls), Ss \== [] -> X = but(Ss) ; X = all ).

@@ -23320,7 +23320,7 @@ in the first topic (The ccllib gate).
   facts. A parameter that walks names no single object, so what is null at the function's ends is not null after the call,
   nor is the caller's element told by its index. The slots of a local array of records are kept so too (`ck_lv_slots/4`).
   An address of a struct with own fields that a function returns, `return &o->i;`, may be written through. `walk1.c`;
-  refused, `walk_bad1.c` to `walk_bad16.c`, `lend_bad7.c`. (1.6.214)
+  refused, `walk_bad1.c` to `walk_bad19.c`, `lend_bad7.c`. (1.6.214)
 - ... AND OF THE OBJECT THAT A C++ REFERENCE NAMES (1.6.214; [dcl.ref]/5; `ck_lv_named/2`, `ck_lv_taken/3`): `void clear(S &s) { free(s.a);
   s = S{}; }` and `t = move(s);` name the object itself, as `*s` does over a pointer: the name was taken for another holder of
   the object, so the caller's record was `owner leaked` or `owner overwritten while live` after the call. And a member handed
