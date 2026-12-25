@@ -91,7 +91,8 @@ cpp_lambda_(Ctx, Caps, Ps0, Ret0, Body0, E, Name, T, Captures, This) :-
         Conv = [method(0, [const], FPT, operator(conv(FPT)), [], false, block([return(0, addr(id(Invoker)))]))]
     ;   Conv = [] ),
     append(Ms0, [Op|Conv], Ms),
-    cpp_note_encl_consts(Name), cpp_isolated(( cpp_register_class(0, Name, [], Ms), cpp_rc_inst(closure, cpp_item(declare(0, base([], [class(struct, Name, [], Ms)])), Its)) )),
+    G = cpp_item(declare(0, base([], [class(struct, Name, [], Ms)])), Its),
+    cpp_note_encl_consts(Name), cpp_isolated(( cpp_register_class(0, Name, [], Ms), cpp_rc_inst(closure, ( nb_current('$cpp_in_lib', no) -> cpp_evaluated(G) ; call(G) )) )),   % its call operator's body evaluated, wherever the lambda stands (1.6.219): made while an outer lambda's result was deduced, `[] { return m; }()' was typed through a null object of the class, kept so and built with no word
     cpp_add_instance_items(Its),
     ( Conv \== [] -> cpp_closure_invoker(Name, Invoker, Ret, Ps, Its) ; true ),
     cpp_closure_value(T, Name, Ms0, Items, E).
@@ -316,7 +317,7 @@ cpp_note_closure_this(Name, C) :- nb_getval('$cpp_closure_this', L), nb_setval('
 cpp_lambda_this_held(_, no, no) :- !.
 cpp_lambda_this_held(Caps, This0, This) :-
     (   nb_getval('$cpp_in_lib', no), cpp_fsig_now(F), cpp_lambda_this_kind(F, K)   % in an unevaluated operand too (1.6.70): C++20's `sizeof([this] { ... })'
-    ->  (   K == member -> cpp_refuse_prog(this_not_captured)
+    ->  (   K == member -> ( ( memberchk(cap(this), Caps) ; memberchk(cap(star_this), Caps) ) -> true ; F = fsig(member, C0, _, _, _, _, _, _), cpp_unthis_note(C0) ), cpp_refuse_prog(this_not_captured)
         ;   ( memberchk(cap(this), Caps) ; memberchk(cap(star_this), Caps) ) -> cpp_refuse_prog(this_cannot_capture)
         ;   This = no )
     ;   This = This0 ).

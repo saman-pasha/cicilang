@@ -4658,7 +4658,7 @@ ccl_caps_anon(Cs0, Ts, Cs) :- ( member(C0, Cs0), ccl_cap_anon(C0, _) -> ccl_here
 ccl_cap_anon(cap(K, N), N) :- memberchk(K, [val, ref]), ccl_anon_union_name(N).
 ccl_anon_uses(L, Caps, Ps, B0, B) :- nb_current('$ccl_anon_lines', As), As \== [], findall(N, member(N-_, As), Ns0), sort(Ns0, Ns1),
     findall(N, ( member(N, Ns1), ccl_anon_union_name(N), \+ ccl_anon_outer(N), \+ ( member(C, Caps), compound(C), ( C = cap(init, N, _) ; C = cap(init_ref, N, _) ) ), \+ ( member(P, Ps), compound(P), functor(P, param, A), A >= 2, arg(2, P, N2), N2 == N ) ), Ns), Ns \== [],
-    findall(U, cpp_uncap_use(B0, unk, L, L-Caps, Ns, U), Us), Us \== [], !, ccl_anon_says(Us, [], []), ccl_auto_no_value(L, V), findall(N-V, member(N, Ns), Map), ck_subst_ids(B0, Map, B).
+    ( nb_current('$cpp_in_lib', _) -> true ; nb_setval('$cpp_in_lib', no) ), findall(U, cpp_uncap_use(B0, unk, L, L-Caps, Ns, U), Us), Us \== [], !, ccl_anon_says(Us, [], []), ccl_auto_no_value(L, V), findall(N-V, member(N, Ns), Map), ck_subst_ids(B0, Map, B).
 ccl_anon_uses(_, _, _, B, B).
 %% ... a name that is declared outside of the lambda around this one too, which asks its uses
 ccl_anon_outer(N) :- nb_current('$ccl_lam_in', [D|_]), nb_getval('$ccl_scope', Fs), append(_, [F|Fr], Fs), ccl_fr_in(F, N, _), !, length([F|Fr], D0), D0 =< D.
