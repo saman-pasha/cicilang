@@ -3261,7 +3261,7 @@ ck_mh_value_of(id(T), St, B) :- !, atom(T), nb_getval('$ck_body0', Bd), findall(
 ck_mh_value_of(R, St, B) :- memberchk(R, [index(_, _), member(_, _), arrow(_, _), deref(_)]), ck_mh_plain(R), ck_mh_owner(R, St, B).
 %% ... the place's old borrows let go first, a record's each; what the block itself held, `v[0] = v[1];', is no borrow of it
 ck_mh_put(L, B, P, StR, St0, St) :- ( ck_mh_place_key(L, StR, K) -> ( ck_mh_told(L, K, St0, _) -> ck_mh_record_keys(L, K, St0, Ks0), ( ck_state(St0, K, _) -> Ks = [K|Ks0] ; Ks = Ks0 ), ck_set_all(St0, Ks, none, St1) ; St1 = St0 ) ; St1 = St0 ),
-    ( ck_mh_pointer(L) -> ck_mh_slot(L, StR, B, O), ck_fl2_hold([O], P, St1, St) ; ck_mh_hold(B, P, St1, St) ).
+    ( P == B -> St = St1 ; ck_mh_pointer(L) -> ck_mh_slot(L, StR, B, O), ck_fl2_hold([O], P, St1, St) ; ck_mh_hold(B, P, St1, St) ).
 %% ... and a local record given one whose member is dead holds it dead, `struct sub t = s[1];'
 ck_mh_copy(N, R, StR, St0, St) :- ( nb_getval('$ck_fl2_held', yes), atom(N), nonvar(R), memberchk(R, [index(_, _), arrow(_, _), member(_, _), deref(_)]), ck_mh_plain(R), \+ ck_mh_pointer(R), ck_mh_place_key(R, StR, K), ck_mh_told(R, K, StR, Ss), member(S, Ss), S = dangling(_)
     -> atom_concat(N, '.$held', HK), ck_put_key(N, HK, S, St0, St), ck_note_holder(N) ; St = St0 ).
@@ -4497,7 +4497,8 @@ ck_hs_split(member(X, F), Y, I, F) :- atom(F), nonvar(X), ( X = index(Y, I), ( c
 ck_hs_split(member(X, F), Y, I, T) :- atom(F), nonvar(X), ( X = member(_, _) ; X = arrow(_, _) ), ck_hs_split(X, Y, I, F0), atomic_list_concat([F0, '.', F], T).
 %% ... an array of records in an object that a pointer reaches, `s->v[i].name'
 ck_hs_table(Y) :- nonvar(Y), ( Y = arrow(_, _) ; Y = member(_, _) ), ck_hs_deep(Y), ck_hs_type(Y, arr(_, _)).   % ... no const one
-ck_hs_type(E, T) :- ( ck_ref_view(E, V) -> true ; V = E ), catch(ccl_type_of(V, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T), _, fail).   % a C++ reference's object by its type
+ck_place_type(E, T) :- ( E \= id(_), catch(ccl_type_of(E, T), _, fail), T \== unknown -> true ; ck_ref_view(E, V), catch(ccl_type_of(V, T), _, fail), T \== unknown ).
+ck_hs_type(E, T) :- ck_place_type(E, T0), catch(ccl_resolve_type(T0, T), _, fail).   % a C++ reference's object by its type
 ck_hs_deep(E) :- nonvar(E), ( E = arrow(P, _) -> true ; E = member(X, _), nonvar(X), ( X = deref(P) -> true ; X = index(P, _), ck_pointer_operand(P) -> true ; X = id(R), ck_is_ref(R) -> \+ ck_borrowed_place(X, _), P = none ; ( X = index(Z, _) -> true ; Z = X ), ck_hs_deep(Z), P = none ) ),
     ( P == none -> true ; ck_pointer_operand(P), catch(ccl_type_of(deref(P), T), _, fail), T \== unknown, \+ ck_const_type(T) ).
 ck_hs_ptr(bin('+', Y, I), Y, I) :- ck_pointer_operand(Y), !.
@@ -4569,9 +4570,11 @@ ck_hs_keys(h(R, _, F), St, KSs) :- findall(K-S, ( member(Sep, ['->', '.', '[].']
 %% A STRUCT WITH OWN FIELDS TAKEN WHOLE OUT OF SUCH A PLACE IS MOVED BY ITS WORD, `struct S t = move(v[i]);', which leaves its own fields null, and one stored whole into it gives its
 %% own away (1.6.214): `v[1] = t;' left t's fields t's, so `free(t.a)' and `free(v[1].a)' freed one block twice, and a program that freed the element's alone was `owner leaked: 't.a''.
 %% The fields of the object as places
-ck_hs_object(E, St, Hs) :- nonvar(E), \+ ( E = deref(id(A)), \+ ck_arr_ptr(A) ), ck_hs_osplit(E, Y, I, F0), ( F0 == '' -> Pre = '' ; atom_concat(F0, '.', Pre) ),
+ck_hs_object(E, St, Hs) :- nonvar(E), \+ ( E = deref(id(A)), \+ ck_arr_ptr(A), \+ ck_elem_ptr(A, St) ), ck_hs_osplit(E, Y, I, F0), ( F0 == '' -> Pre = '' ; atom_concat(F0, '.', Pre) ),
     ck_hs_type(E, T), T = base(_, [struct(_, _)]), \+ ck_const_type(T), ck_owner_in_type(T), \+ ck_fields_destroyed(T), \+ ck_struct_path(E, St, _), \+ ( ck_path(E, K), ck_own_under(St, K, [_|_]) ), \+ ck_slot_holder(E, _), ck_hs_root(Y, St, R),
     ccl_members_of(T, Ms), ck_member_fields(Ms, '', '', Fs), findall(h(R, I, N), ( member(F, Fs), \+ ck_is_array_key(F), atom_concat(Pre, F, N) ), Hs), Hs \== [].
+%% ... `struct S *p = &v[i]; struct S t = move(*p);', a local pointer to what no name of the state is
+ck_elem_ptr(A, St) :- atom(A), ck_is_local(A), \+ ( ck_tg_of(A, St, Rs), member(R, Rs), R \== other ).
 ck_hs_osplit(E, Y, I, F) :- ( E = index(Y0, I0), ( ck_pointer_operand(Y0) ; ck_hs_table(Y0) ) -> Y = Y0, I = I0, F = '' ; E = deref(X) -> ck_hs_ptr(X, Y, I), F = '' ; ck_hs_split(E, Y, I, F) ).
 ck_hs_give_all([], _, _, St, St).
 ck_hs_give_all([H|Hs], E, Form, St0, St) :- ck_hs_give(H, E, Form, St0, St1), ck_hs_give_all(Hs, E, Form, St1, St).
@@ -4868,7 +4871,8 @@ ck_kind(ccast(_, rref(_, T), E), St, K) :- catch(ccl_resolve_type(T, R), _, fail
 ck_kind(id(N), St, borrow(P)) :- atom(N), ck_holder(N), \+ ck_arrlocal(N), ck_held_borrow(St, N, P), !.   % A HOLDER'S VALUE IS WHAT IT HOLDS, before the rule of a plain local with no state (1.6.127): `*out = t;' over a local record t that holds a local's address was built -- t's own key has no state, and the value was a null's
 ck_kind(E, St, null) :- ( E = index(_, _) ; E = member(_, _) ), ck_elem_key(E, K), ck_elem_holds(St, K, Ss, yes), \+ ( member(S, Ss), S \== none ), !.   % an element that was given a null (1.6.214)
 ck_kind(E, St, null) :- ck_plain_value(St, E, null), !.                % a copy of a null pointer, or of a plain local with no state (0.99), and its sum (0.299); an anchored pointer's value is no null: an own slot takes it as new memory
-ck_kind(move(E), St, fresh) :- ( ck_hs_taken(E, St, _) ; ck_hs_object(E, St, _) ), !.             % ... and a slot behind a pointer (1.6.214)
+ck_kind(move(id(N)), St, K) :- ck_ref_record(N, St), !, ck_kind(move(deref(id(N))), St, K).
+ck_kind(move(E), St, K) :- ( ck_hs_taken(E, St, _) ; ck_hs_object(E, St, _) ), !, K = fresh.             % ... and a slot behind a pointer (1.6.214)
 ck_kind(move(E), _, fresh) :- ck_own_elem(E, _), !.                  % an element moved out: an owner, complete
 ck_kind(move(E), St, K) :- ( ck_path(E, P) -> true ; ck_struct_path(E, St, P) ), ck_by_value(E), ck_own_under(St, P, Fs), Fs \== [], !, ck_kind(E, St, K).   % a struct with owners moved whole: the value's kind, the fields going in ck_expr
 ck_kind(move(E), St, K) :- !, ( ( ck_owner_path(St, E, P) ; ck_tg_owner(E, St, P) ) -> K = owner(P) ; ck_moves_library(E) -> ck_kind(E, St, K) ; ck_name(E, N), ck_fail(move_of_non_owner, N, move(E)) ).   % a library class's value: the kind its own form has (ck_moves_library)
@@ -5091,7 +5095,7 @@ ck_borrowed_owner(move(E), St) :- !, \+ ck_hs_object(E, St, _), \+ ( ck_struct_p
 %% ... and the value of a statement expression that reads one through its own block's pointer, `({ vector<int> *q = &a; *q; })', which was built and freed twice
 %% in every version (1.6.214)
 ck_borrowed_owner(stmt_expr(block(Is)), St) :- ccl_lang(c), !, append(Js, [expr(_, E)], Is), ck_borrowed_place(E, id(Q)), atom(Q), \+ sub_atom(Q, 0, 1, _, '$'), member(declaration(_, _, _, Vs), Js), member(var(Q, ptr(_, T), I), Vs), I \== none, ck_owner_in_type(T), ck_borrowed_ptr(I, St).
-ck_borrowed_owner(E, St) :- ck_borrowed_place(E, X), ( E \= id(_), catch(ccl_type_of(E, T), _, fail), T \== unknown -> true ; ck_ref_view(E, EV), catch(ccl_type_of(EV, T), _, fail), T \== unknown ), \+ ck_is_pointer_type(T), ( T = base(Q, Sp) -> ccl_delete_one(Q, own, Q1), T1 = base(Q1, Sp) ; T1 = T ), ck_owner_in_type(T1), ck_borrowed_ptr(X, St), !.   % an object by value; a pointer's value read out is a borrow
+ck_borrowed_owner(E, St) :- ck_borrowed_place(E, X), ck_place_type(E, T), \+ ck_is_pointer_type(T), ( T = base(Q, Sp) -> ccl_delete_one(Q, own, Q1), T1 = base(Q1, Sp) ; T1 = T ), ck_owner_in_type(T1), ck_borrowed_ptr(X, St), !.   % an object by value; a pointer's value read out is a borrow
 ck_borrowed_words(E, N) :- ( E = deref(id(P)), atom(P) -> atom_concat('*', P, N) ; E = move(X) -> ck_borrowed_words(X, N) ; ck_name(E, N) ).
 %% the argument's name in the words: its path, else its place by the callee's name and its number
 ck_arg_words(A, _, _, N) :- ck_path(A, N), !.
@@ -5169,7 +5173,7 @@ ck_move_fields(St0, [SK-SS|Ps], P, Key, Form, St) :-
 ck_field_moved(P, SK, Key, TK) :- atom_concat(P, Sx, SK), ( atom_concat('->', N, Sx) -> atomic_list_concat([Key, '.', N], TK) ; atom_concat(Key, Sx, TK) ).
 %% A STRUCT THAT AN OWNER POINTS TO, READ WHOLE, GIVES ITS OWN FIELDS AWAY AS A NAMED ONE DOES (1.6.214; C17 6.5.16.1/2): `struct S t = *h; free(h);' was `owner leaked: 'h->a'', and with
 %% `free(h->a)' before it, a double free, it was built with no word, `print(*h)', `return *h' and `t = *h' alike
-ck_ref_record(N, St) :- atom(N), ck_is_ref(N), ck_own_under(St, N, [_|_]), ck_struct_path(deref(id(N)), St, _).
+ck_ref_record(N, St) :- atom(N), ck_is_ref(N), ( ck_own_under(St, N, [_|_]), ck_struct_path(deref(id(N)), St, _) -> true ; ck_hs_object(deref(id(N)), St, _) ).
 ck_struct_path(E, _, K) :- ck_path(E, K), !.
 ck_struct_path(E, St, H) :- ( E = deref(id(H)) -> true ; E = index(id(H), I), I == int(0) ), atom(H), ( ck_is_owner(St, H) -> true ; ck_state(St, H, borrow(_)) ), ck_own_under(St, H, [_|_]).   % ... and a parameter's object, `t = move(*a)', whose fields hold a value again before the end
 %% WHAT A HOLDER HOLDS GOES WITH ITS VALUE (1.6.153): a record or a container of borrows copied or moved whole into another
@@ -5202,7 +5206,12 @@ ck_carry_held([SK-SS|Hs], P, Key, St0, St) :- atom_concat(P, Sfx, SK), atom_conc
 
 %% an initializer list against its type: every slot is own, tied, or plain;
 %% under a base (a variable's key) an own or tied slot is that field
-ck_init_slots(Items0, T, Base, St0, St) :- ccl_resolve_type(T, T1), ( T1 = arr(_, E) -> ccl_arr_elide(Items0, E, Items) ; ck_record_elide(T1, Items0, Items) -> true ; Items = Items0 ), ck_init_slots_(Items, T1, Base, 0, St0, St).   % an array's elements braced as the lowering takes them (0.310, ccl_arr_elide/3): `css_prop t[2] = {"color", 0, "margin", 1};' was `no owner behind: 't[]''
+ck_init_slots(Items00, T, Base, St0, St) :- ck_ref_items(Items00, St0, Items0), ccl_resolve_type(T, T1), ( T1 = arr(_, E) -> ccl_arr_elide(Items0, E, Items) ; ck_record_elide(T1, Items0, Items) -> true ; Items = Items0 ), ck_init_slots_(Items, T1, Base, 0, St0, St).   % an array's elements braced as the lowering takes them (0.310, ccl_arr_elide/3): `css_prop t[2] = {"color", 0, "margin", 1};' was `no owner behind: 't[]''
+%% ... C++: a reference's object moved whole into a member, `wrap w = {move(l), 1};' over `vec &l', is that member's item (1.6.214): by the pointer that the check has for the reference
+%% it was the first of the member's own, `a borrow stored'
+ck_ref_items(Is, _, Is) :- \+ ccl_lang(cpp), !.
+ck_ref_items([], _, []).
+ck_ref_items([item(Ds, V0)|Is0], St, [item(Ds, V)|Is]) :- ( V0 = move(id(N)), ck_ref_record(N, St) -> V = move(deref(id(N))) ; V = V0 ), ck_ref_items(Is0, St, Is).
 ck_init_slots_([], _, _, _, St, St).
 ck_init_slots_([item(Ds, V)|Is], T, Base, I, St0, St) :-
     ck_slot(T, Ds, I, SlotT, F, I1),

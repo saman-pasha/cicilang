@@ -23039,6 +23039,11 @@ in the first topic (The ccllib gate).
     int i) { free(l.v[i].a); l.v[i].a = strdup("x"); }` was `a borrow consumed: 'l->v'`, and a move out of `l.v[i]` a move of a
     non-owner, since the check has a reference as a pointer and typed `l.v` by it. `refslot1.cpp`; refused, `refslot_bad1.cpp` to
     `refslot_bad4.cpp`.
+  - ... AND A LOCAL POINTER OR A LOCAL REFERENCE TO AN ELEMENT NAMES IT WHOLE (`ck_elem_ptr/2`): `struct S *x = &l->v[1], *y =
+    &l->v[2]; struct S t = move(*x); *x = move(*y); *y = move(t);` was `owner_copied` at the first move, and `S &x = l.v[1]; S t
+    = move(x);` a move of a non-owner. A pointer to a struct that has a name, `&a`, is refused as before, whose fields the
+    state has by that name. A reference's object moved into a braced list, `wrap w = {move(l), 1};`, is that member's item (`ck_ref_items/3`). `elemptr1.c`, `elemptr2.cpp`;
+    refused, `elemptr_bad1.c` to `elemptr_bad6.cpp`.
   - A RECORD COPIED OUT OF THE CALLER'S ARRAY OR OF A GLOBAL ONE WITH NO `move()` IS `owner_copied` (`ck_borrowed_ptr/2`): `struct S t =
     l->v[1]; free(t.a);`, `g(l->v[1]);` by value, `t = l->v[1];`, a return of such a t and `st[1]` over a global own st were
     built and freed one block twice; one that is only read was `owner leaked: 't.a'`. A function that lowers a count of that

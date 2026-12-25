@@ -718,3 +718,11 @@ newown|f|newown_bad2.cpp|
 newown|f|newown_bad3.cpp|
 tiewhole|e|tiewhole4.c|
 tiewhole|e|tiewhole5.cpp|
+elemptr|e|elemptr1.c|
+elemptr|e|elemptr2.cpp|
+elemptr|f|elemptr_bad1.c|
+elemptr|f|elemptr_bad2.c|
+elemptr|f|elemptr_bad3.c|
+elemptr|f|elemptr_bad4.c|
+elemptr|f|elemptr_bad5.c|
+elemptr|f|elemptr_bad6.cpp|
