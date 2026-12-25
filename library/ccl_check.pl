@@ -301,7 +301,8 @@ ck_ml_all([], []).
 ck_ml_all([A|As], [B|Bs]) :- ck_ml(A, B), ck_ml_all(As, Bs).
 ck_member_lit(stmt_expr(block([declaration(_, _, _, [var(N, T, none)]), expr(_, E), expr(_, id(M))])), compound_lit(T, init([]))) :- M == N, atom(N), ( E = comma(call(id(memset), _), C) -> true ; C = E ), C = call(id(_), [addr(id(N1))]), N1 == N, !.   % `t_ = {};': made by its constructor of nothing else
 ck_member_lit(stmt_expr(block(Is)), compound_lit(T, init(Items))) :- is_list(Is), append([declaration(_, _, _, [var(N, T, none)])|As0], [expr(_, id(M))], Is), M == N, atom(N), ( As0 = [expr(_, call(id(memset), [addr(id(N2)), int(0), _]))|As], N2 == N -> true ; As = As0 ), As \== [],   % its other members zeroed first
-    findall(item([field(F)], V), ( member(I, As), nonvar(I), I = expr(_, assign('=', member(id(N1), F), V)), N1 == N ), Items), length(As, K), length(Items, K), \+ ck_mentions(Items, N).
+    findall(item(Ds, V), ( member(I, As), nonvar(I), I = expr(_, assign('=', Pl, V)), ck_ml_path(Pl, N, [], Ds) ), Items), length(As, K), length(Items, K), \+ ck_mentions(Items, N).
+ck_ml_path(Pl, N, Ds0, Ds) :- nonvar(Pl), Pl = member(X, F), nonvar(X), ( X == id(N) -> Ds = [field(F)|Ds0] ; ck_ml_path(X, N, [field(F)|Ds0], Ds) ).   % a member's own member, `Node{6, {}}' over a member with a default member initializer (1.6.218)
 ck_units([]).
 ck_units([unit(Is)|Us]) :- ck_items(Is), ck_units(Us).
 ck_trace(T) :- ( nb_current('$cpp_trace', yes) -> print(T), nl ; true ).
