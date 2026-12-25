@@ -1445,6 +1445,7 @@ _MV = {   # ID: file, OLD, NEW, fixtures (none: as they are), what
     'D1276': ('library/ccl_ir.pl', 'ir_seen_fn_note(N, T, FL, _) :- ccl_fn_conflicted(N, FL),', 'ir_seen_fn_note(N, T, FL, _) :- fail, ccl_fn_conflicted(N, FL),', None, None),
     'D1277': ('library/ccl_ir.pl', "integer(FL), FL > 0, \\+ ccl_fn_conflicted(Name, FL), \\+ ( nb_current('$ccl_rc_kept', Ks)", "integer(FL), FL > 0, \\+ ( nb_current('$ccl_rc_kept', Ks)", None, None),
     'D1060': ('library/ccl_syntax.pl', '( member(P1, Ps), P1 = param(this(_), _) -> N = N0 ; N is N0 + K )', 'N is N0 + K', None, None),
+    'D1168': ('library/ccl_cpp_expr.pl', "V, K, W1) -> ( cpp_member_line(C, M, Ls) -> cpp_noted(W1, [n(in(C, Ls), ['''', M, ''' declared here'])], W) ; W = W1 ) ;", 'V, K, W1) -> W = W1 ;', None, None),
 }
 _GN = ['D80', 'D842']
 COPIES = [(c[0], _MV[c[0]][0], _MV[c[0]][1], _MV[c[0]][2], _MV[c[0]][3] or c[4], _MV[c[0]][4] or c[5]) if c[0] in _MV else c for c in COPIES if c[0] not in _GN]

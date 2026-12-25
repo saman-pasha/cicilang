@@ -128,3 +128,81 @@ D1277	ir_fn_clash/2 went out for area B's ccl_fn_conflicted/2
 D1060	the desugaring's word went out for area J's ccl_op_form/5 of the reader (library/ccl_syntax.pl)
 D80	taken out: pp_pragma_other/2 went out for area A's pp_pragma_run/6, which D78 breaks; nothing is left of a rule of its own
 D842	taken out: the lowering's ir_held_in/4 went out: area E's cpp_held_object/4 holds the object once for the table and for `this', and D841 breaks it
+D1168	the misfit's words have a note after it now, and the member's line a choice
+E332	a second list of typedefs is joined after it now
+E663	its clause of cpp_member_spec_fault/6 went out for the evaluator's cpp_cxfn_member/5, whose word is lost (library/ccl_cpp_eval.pl)
+E801	a union's member has a note after it now
+E923	the note has an argument more
+E930	'$ccl_thead' went out for '$ccl_tp_open', the open head's names
+H313	the value is asked by cpp_ce_bool/2 now
+H323	the fold stands in cpp_ce_object/2 now
+H327	the lowering's ir_flagless/2 went out for area E's cpp_held_object/4 of the desugaring (library/ccl_cpp_expr.pl)
+H328	taken out: the lowering's ir_same_object/4 went out: area E's cpp_held_object/4 holds the object once, and H327 breaks it
+I167	the cut stands after another guard now
+I171	an overload set as an item and a converted list are asked before it now
+I172	an empty base's item is taken out before it now
+I196	two goals more stand in the choice
+J180	the clause takes a name with its class too
+J279	the class is given now
+J383	a three-way comparison is asked before it now
+J430	the class is given now
+J528	a declaration alone has a choice of its own now
+J554	a guard more stands after it
+J582	the class is asked by cpp_class_ctx/1 now
+J692	a function that C warns in is asked too now
+J700	the words end in a quote now
+K22	the choice stands in two clauses now: an extern inline function's
+K94	a goal more stands after it
+K207	the rule is dr_base_spelled/3 now
+M1	the set is asked by cpp_set_c_fits/2 now; the fixtures' paths
+M2	the fixtures' paths
+M3	the fixtures' paths
+M4	the fixture's path
+M5	the fixture's path
+M7	the choice has a road more
+M13	the cut stands after another guard now
+X1-6	every word of the parse is said now: the clause fails
+X1-12	area F's cpp_named_cast_word/4 asks the array now
+X1-14	its clause went out for area F's cpp_sub_operand/3, which takes a plain struct for a pointer
+X1-23	the members before it are kept now
+X1-25	area F's guard of the braces holds it now
+X2-12	a pointer to member stands beside it now
+Y1-18	a constant aggregate is asked too now
+Y1-39	the constant is asked by cpp_walk_constant/1 now
+Y1-48	the guard is ccl_ns_declares/2 now
+Y2-4	an array that converts is taken too now
+Y2-7	a mark more is set in it
+Y2-15	the rule is the deep form that cpp_plain_prvalue/1 asks now
+F212	a third road stands after it now
+F213	a pack's dots are taken too now
+F223	a class's reference is cast now
+F224	a class's reference is cast now
+F54	an unused operator's word is asked before it now
+F81	another walk of the members follows it now
+F334	a literal's own type is asked before it now
+F419	the rule is area E's cpp_pack_joined/4 now
+F463	the token's line is kept now
+F526	the object's class is an argument now
+F531	the rule is a clause of cpp_fold_ctor_value/4 now
+F573	its clause of ir_lval_/4 went out for area A's, of every literal
+F574	the guard is cpp_member_is_ref/2 now
+F582	another clause follows it now
+F608	the templates are ranked with an argument more
+F609	two clauses hold the goals now: the joined templates'
+F625	the pointer's qualifiers are written before it now
+F658	cpp_dep_params/2 lost its caller to area J's ccl_op_free/4 of the reader, whose guard of a dependent bound is taken out (library/ccl_syntax.pl)
+F661	the guard of cpp_tdef_sure/1 went out for area C's cpp_tdef_may_access/1 (library/ccl_cpp_class.pl)
+F666	the text is ir_type_text/2 now
+F667	the const functions are ranked first now
+F756	a virtual function's own word is area E's now: an overrider's
+F783	the path's variable is another now
+F800	an unnamed union that defines a class is taken too now
+F817	the clause is area E's now, of every call that a statement expression makes
+F818	the guard before it is out
+F819	the guard before it is out
+F820	the guard before it is out
+F821	a held object's block is taken too now
+F845	the guard is cpp_member_is_ref/2 now
+F859	the program's own struct of the name is asked in it now
+F893	the object's class is an argument now
+P62	the two choices are one now
