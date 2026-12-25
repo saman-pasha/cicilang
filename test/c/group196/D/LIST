@@ -895,3 +895,8 @@ hidebase|r|hidebase3.cpp|
 hidebase|r|hidebase4.cpp|
 memaddr|r|memaddr3.cpp|
 memaddr|r|memaddr4.cpp|
+memaddr|r|memaddr5.cpp|
+polyinh|r|polyinh1.cpp|
+polyinh|w|polyinh_bad1.cpp|
+implblock|w|implblock1.c|
+casecall|w|casecall1.c|

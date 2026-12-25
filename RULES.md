@@ -6577,6 +6577,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the loop's `int m` stayed in the reader's scope, so `println("{}", m)` printed the double by `%d` and `x := m` was an
   `int`; the lowering had its own scope and lowered the rest right. Reader `k131`; `test/c/run/unread.c`. (0.264)
 
+- A FUNCTION THAT NOTHING DECLARES IS DECLARED BY ITS CALL IN THE BLOCK THAT HOLDS IT (1.6.214; clang's
+  ImplicitlyDefineFunction, the nearest compound statement; `ir_impl_in/1`, `ir_impl_out/1` at a block, a switch's body
+  and a statement expression): `{ g(1); } g(2);` has `call to undeclared function 'g'` twice, `g(1); { g(2); }` once,
+  where one word a function was said. A `case` whose value calls one says the call's word once and then that it is no
+  constant (it had the word twice), in an operator too, `case k(1) + 2:`, which was `use of undeclared identifier 'k'`,
+  and each end of GNU's range (`ir_rc_cases/1`, `ir_case_nonconst/3`). Not done: a library function's call that clang
+  folds there, `case abs(1):`. `implblock1.c`, `casecall1.c`, `caseconst2.c`, `casename1.c`. (1.6.214)
 - **A NAME USED BEFORE ANY DECLARATION OF IT IS REFUSED IN C** (1.1.2; the Ambitious session's finding 43; C17 6.5.1/2,
   whose footnote says that an undeclared identifier is a violation of the syntax, and C99's foreword, which took away
   the implicit declaration of a function; `ccl_use_value//2`, `ccl_use_call/4`, `ccl_use_note/3`, `ccl_uses_keep/0`,
@@ -19025,10 +19032,18 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   virtual destructor makes the class's virtual, its slots where the class declares it or, implicit, last (0.177; they
   went first, `cpp_vbase_dtor_slots`); with none written the class gets the implicit one (`cpp_implicit_dtor_needed`).
   `basic_ostream : virtual basic_ios`; `virtualbase.cpp`. (0.72, 0.174, 0.177)
+- A CLASS IS POLYMORPHIC WHERE IT INHERITS A VIRTUAL FUNCTION, WHATEVER ITS OWN FIRST TABLE HOLDS (1.6.214;
+  [class.virtual]/1; `cpp_poly_class/1` beside `cpp_polymorphic/1`, which the tables' layout asks): `struct T2 : M2, O2`
+  over a virtual base whose virtual function O2 overrides has no slot of its own, and a call through `int (T2::*)()`
+  jumped to address 1, `__is_polymorphic(T2)` was false, `typeid` of a T2 the static type's, `dynamic_cast<void *>` a
+  refusal; and a `dynamic_cast` down from a class with a virtual base and no virtual function was built, clang++'s
+  `'A' is not polymorphic`. A call through a pointer to member tests the virtual mark in a class with no virtual
+  function too where a polymorphic class of the program derives from it (`cpp_memptr_virtual/1`), since a static_cast
+  brings its member's pointer down. `polyinh1.cpp`, `polyinh_bad1.cpp`, `memaddr5.cpp`. (1.6.214)
 - EVERY CLASS WITH A VIRTUAL BASE HAS A TABLE OF ITS OWN (0.160; the Itanium ABI's dynamic class, `cpp_has_table/1`: one
   with slots, or one whose primary chain holds a virtual base, `cpp_primary_vbase/2`), a class with no virtual function
-  among them -- the tables, their stores and the primary base are decided by that test, a virtual call, `typeid` and
-  `dynamic_cast` by `cpp_polymorphic/1` as before -- and it reaches the base through the table (`cpp_vbase_dynamic`):
+  among them -- the tables, their stores and the primary base are decided by that test, a virtual call by
+  `cpp_polymorphic/1`, `typeid` and `dynamic_cast` by `cpp_poly_class/1` -- and it reaches the base through the table (`cpp_vbase_dynamic`):
   until 0.160 such a class had no table, the base stayed where the class laid it, and a diamond over it was refused by
   name. Its struct carries `virtual_base`, or `virtual_base_of(T)` in its `.nv` form (`ccl_vbase_kind/2`);
   `ir_member_slot` adds the offset at `vptr[-3]` (-24), and `cpp_vbase_offset` writes it into every table. The complete
