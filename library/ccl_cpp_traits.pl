@@ -298,7 +298,7 @@ cpp_sdecl_param(assign, P, C, ref) :- ( P = param(T0, _) ; P = param(T0, _, _) )
 %% and a reference always, an array as its element, a class by its own copy or move; remembered once the class is registered
 cpp_parts_copyable(C, K) :- '$cpp_cpok'(C, K, V), !, V == yes.
 cpp_parts_copyable(C, K) :- cpp_class_l(C, cls(_, Data, _, _, _)), !, ( cpp_direct_bases(C, Bs) -> true ; Bs = [] ),
-    (   forall(member(B, Bs), cpp_special_there(B, K)), forall(( member(member(MT, N, _), Data), \+ sub_atom(N, 0, 1, _, '$') ), cpp_part_copyable(MT, K)),
+    (   forall(member(B, Bs), cpp_special_there(B, K)), \+ ( \+ cpp_lib_class(C), cpp_vbase_below(C, V0), \+ cpp_special_there(V0, K) ), forall(( member(member(MT, N, _), Data), \+ sub_atom(N, 0, 1, _, '$') ), cpp_part_copyable(MT, K)),
         \+ cpp_union_untrivial(C, Data), \+ cpp_inacc_copies(C, K)
     ->  V = yes ; V = no ), assertz('$cpp_cpok'(C, K, V)), V == yes.
 cpp_parts_copyable(_, _).

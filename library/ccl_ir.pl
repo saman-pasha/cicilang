@@ -3325,6 +3325,7 @@ ir_type_text(T, Text) :- compound(T), catch(ck_sub_term(N, T), _, fail), atom(N)
 ir_type_text(T, Text) :- compound(T), catch(ck_sub_term(N, T), _, fail), atom(N), sub_atom(N, B, _, _, '.local_'), B > 0, !, catch(ck_c_type_text(T, T0), _, fail), atom(T0), ir_local_off(T0, Text).   % a block's enumeration by the name that the program writes (1.6.214)
 ir_type_text(T, Text) :- T = base(_, [S]), ( S = typedef(_) ; S = vec(_, _, _) ; S = vector(_, _, _) ), ir_vec_text(T, Text0), !, Text = Text0.
 ir_type_text(base(Q, [union(Tag, Ms)]), Text) :- ccl_lang(cpp), atom(Tag), Tag \== anon, catch(ck_c_type_text(base(Q, [union(Tag, Ms)]), T0), _, fail), sub_atom(T0, B, 6, A, 'union '), !, sub_atom(T0, 0, B, _, H), sub_atom(T0, _, A, 0, R), atom_concat(H, R, Text).   % C++'s name alone, as a class's (1.6.196)
+ir_type_text(base(Q, [E]), Text) :- ccl_lang(cpp), compound(E), E =.. [K, Tag, Es], memberchk(K, [enum, enum_class]), atom(Tag), Tag \== anon, is_list(Es), !, ir_type_text(base(Q, [typedef(Tag)]), Text).   % C++'s enumeration by its name alone, where a resolved type's was `'enum E'' (1.6.219); `enum E x;' as it is written has no list
 ir_type_text(base(Q, [S]), Text) :- compound(S), arg(1, S, anon), functor(S, K, 2), memberchk(K, [struct, union]), ccl_lang(cpp), catch(ccl_tab_list('$ccl_typedefs', L), _, fail), member(N-T0, L), atom(N), nonvar(T0), T0 = base([], [S1]), S1 == S, !, ( is_list(Q), memberchk(const, Q) -> atom_concat('const ', N, Text) ; Text = N ).   % by the typedef that names it (1.6.218)
 ir_type_text(base(_, [struct(anon, _)]), 'struct <unnamed>') :- !.   % a struct with no tag, which a typedef names (0.288: the term was printed)
 ir_type_text(base(_, [union(anon, _)]), 'union <unnamed>') :- !.
@@ -9988,8 +9989,10 @@ ir_lambda_name(N) :- atom(N), sub_atom(N, 0, _, _, 'lambda.').
 %% CheckTautologicalComparison, diagnoseTautologicalComparison and CheckLogicalOperands): `t == 400' over a signed char is what the arguments
 %% make of it, and a plain one's word is the definition's
 ir_inst_never(w(W, _, _)) :- compound(W), functor(W, F, _), memberchk(F, [range_cmp, bool_cmp, self_cmp, array_cmp, array_always, logic_const, empty_body]).
-ir_inst_marked(Ws0, Name, Us) :- Ws0 = [_|_], ccl_lang(cpp), atom(Name), ir_inst_chain(Name, 8, Ns), Ns \== [], !, exclude(ir_inst_never, Ws0, Ws1), partition(ir_inst_indep, Ws1, Is, Ws), ( Is == [] -> true ; ( nb_current('$ir_inst_own', Os) -> true ; Os = [] ), append(Os, Is, Os1), nb_setval('$ir_inst_own', Os1) ), ( ir_inst_at_once(Name) -> ( nb_current('$ir_inst_now', Ks) -> true ; Ks = [] ), nb_setval('$ir_inst_now', [Ns|Ks]) ; true ), ir_inst_marked_(Ws, Name, Ns, Us).
+ir_inst_marked(Ws0, Name, Us) :- Ws0 = [_|_], ccl_lang(cpp), atom(Name), ir_inst_chain(Name, 8, Ns), Ns \== [], !, exclude(ir_inst_never, Ws0, Ws1), partition(ir_inst_indep, Ws1, Is, Ws), ( Is == [] -> true ; ( nb_current('$ir_inst_own', Os) -> true ; Os = [] ), append(Os, Is, Os1), nb_setval('$ir_inst_own', Os1) ), ( ir_inst_at_once(Name) -> ( nb_current('$ir_inst_now', Ks) -> true ; Ks = [] ), nb_setval('$ir_inst_now', [Ns|Ks]) ; true ), partition(ir_inst_defined, Ws, Ds, Ws2), ir_inst_marked_(Ws2, Name, Ns, Us0), append(Ds, Us0, Us).
 ir_inst_marked(Ws, _, Ws).
+%% ... an error that clang finds where the template stands, before any argument (1.6.219): a generic lambda's body that names a member with no `this' captured
+ir_inst_defined(w(err(error(not_lowered(with_notes(this_not_captured, _)), _), _), _, _)).
 %% ... A DEPRECATED FUNCTION'S CALL THAT NO PARAMETER REACHES IS THE TEMPLATE'S OWN (1.6.214; [temp.nondep]/1): `f(1)' in a template's body, whose
 %% arguments name nothing, is looked up where the template is defined, and clang says its word there once, with no note of an instance; each
 %% instance said it with one

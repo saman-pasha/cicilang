@@ -233,6 +233,7 @@ cpp_acc_rank(private, 2).
 cpp_check_access(Ctx, C, N) :- cpp_check_access(Ctx, C, N, none).
 %% ... and named through an OBJECT of class C (`x.m', `p->m'), where a protected non-static member asks the object's class too
 cpp_check_access_obj(Ctx, C, N) :- cpp_check_access(Ctx, C, N, obj(C)).
+cpp_check_access_call(Ctx, C, N, F) :- ( nb_getval('$cpp_in_lib', no), cpp_acc_owner(C, N, O, protected), catch(ccl_declared(F, fn(_, [_|Ps], _)), _, fail), catch(cpp_params_key(Ps, K), _, fail), cpp_class(O, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, N, Ps1, _, _), Ms), memberchk(static, Qs), catch(cpp_params_key(Ps1, K1), _, fail), K1 == K -> cpp_check_access(Ctx, C, N, none) ; cpp_check_access_obj(Ctx, C, N) ).   % ... a call of the function F, of no object where it is static (1.6.219)
 %% A NAME THAT SEVERAL BASES DECLARE IS AMBIGUOUS ([class.member.lookup]/2 to /6; 1.6.214): `c.x' and `c->f()' of `struct C : A, B {}' where each of A and B has an x and an f took A's
 %% with no word; clang++'s `member 'x' found in multiple base classes of different types', and `non-static member 'r' found in multiple base-class subobjects of type 'R':' where one class
 %% is a base twice, with each path. The class's own declaration hides its bases', a using-declaration's among them, and one in a class hides a virtual base's; a static member, a
@@ -299,7 +300,10 @@ cpp_may_access(Ctx, Owner, A, N, Obj) :-
 cpp_tdef_may_access(Owner) :- nb_current('$cpp_cur_fn', K), atom(K), sub_atom(K, 0, _, _, 'tdef.'), nb_current('$cpp_tdef_who', Ws), is_list(Ws), member(w(Fn, Cs), Ws),
     ( memberchk(Owner, Cs) ; '$cpp_afriend'(Owner, F), ( F = fn(F1) -> ( F1 == Fn ; cpp_fn_is(F1, Fn) ) ; cpp_friend_match(F, Cs) ) ), !.
 cpp_protected_object(none, _, _, _) :- !.
-cpp_protected_object(obj(C), S, Owner, N) :- ( C == S ; cpp_derives(C, S) ; atom(N), cpp_static_member(Owner, N, _) ), !.
+cpp_protected_object(obj(C), S, Owner, N) :- ( C == S ; cpp_derives(C, S) ; atom(N), cpp_static_member(Owner, N, _) ; cpp_no_object_member(Owner, N) ), !.
+%% ... a static member function and an enumerator are named through any object (1.6.219; [class.protected]/1): `b.sg()' of a Base's own `static int sg()' in Derived's member was `'sg' is a protected
+%% member of 'Base''. A call asks by the function that it chose (cpp_check_access_call/4), any other use by the name, none of whose functions is an object's
+cpp_no_object_member(C, N) :- \+ catch(cpp_data_member(C, N, _), _, fail), \+ catch('$cpp_mt'(C, N, _, _), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(method(_, Qs, _, N, _, _, _), Ms), \+ memberchk(static, Qs) ).
 cpp_friend_match(any, _) :- !.
 cpp_friend_match(class(F), Scopes) :- !, member(S, Scopes), cpp_friend_is(F, S).
 cpp_friend_match(fn(F), _) :- nb_current('$cpp_cur_fn', N), cpp_fn_is(F, N).
