@@ -1369,7 +1369,8 @@ cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, Fs, Ns) :- cpp_rc_unk_t(R0, Ex, L, R, Fr),
 cpp_rc_unk_ps([], _, _, [], [], []).
 cpp_rc_unk_ps([P0|Ps0], Ex, L, [P|Ps], Fs, Ns) :- ( compound(P0), P0 =.. [param, T0, N|As] -> cpp_rc_unk_t(T0, Ex, L, T, F), P =.. [param, T, N|As] ; P = P0, F = [], N = anon ), cpp_rc_unk_ps(Ps0, Ex, L, Ps, Fs1, Ns1), append(F, Fs1, Fs), ( F \== [], atom(N), N \== anon -> Ns = [N|Ns1] ; Ns = Ns1 ).
 cpp_rc_unk_ms([], _, _, [], []).
-cpp_rc_unk_ms([M0|Ms0], L, Ex, [M|Ms], Fs) :- ( compound(M0), cpp_unknown_member_line(L, M0, ML), cpp_rc_unk_m(M0, ML, Ex, M, F) -> true ; M = M0, F = [] ), cpp_rc_unk_ms(Ms0, L, Ex, Ms, Fs1), append(F, Fs1, Fs).
+cpp_rc_unk_ms([M0|Ms0], L, Ex, [M|Ms], Fs) :- ( compound(M0), cpp_unknown_member_line(L, M0, ML), cpp_rc_unk_m(M0, ML, Ex, M, F0) -> true ; M = M0, F0 = [] ),
+    ( F0 = [_-_], M0 = member(_, N, _), atom(N), F0 = [Lf-_], cpp_rc_after_comma(Lf, N) -> F = [] ; F = F0 ), cpp_rc_unk_ms(Ms0, L, Ex, Ms, Fs1), append(F, Fs1, Fs).   % (a member's declaration of several names says its type once, 1.6.214)
 cpp_rc_unk_m(member(T0, N, W), L, Ex, member(T, N, W), F) :- cpp_rc_unk_t(T0, Ex, L, T, F).
 cpp_rc_unk_m(method(ML, Qs, R0, N, Ps0, V, B), L, Ex, method(ML, Qs, R, N, Ps, V, B), F) :- cpp_rc_unk_sig(L, Ex, R0, Ps0, R, Ps, F, _).
 cpp_rc_unk_m(ctor(ML, Qs, Ps0, Is, B), L, Ex, ctor(ML, Qs, Ps, Is, B), F) :- cpp_rc_unk_ps(Ps0, Ex, L, Ps, F, _).

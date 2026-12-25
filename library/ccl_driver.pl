@@ -1900,6 +1900,10 @@ dr_syn_walk([tok(id, N, L), tok(p, C, _)|_], s(tok(p, X, _), _, _), [r(_)|_], _,
 dr_syn_walk([tok(kw, W, _), T|R], _, _, _, _, L, [Wd]) :- memberchk(W, [static_cast, dynamic_cast, reinterpret_cast, const_cast]),
     ( T \= tok(p, '<', _) -> T = tok(_, _, L), K = '<' ; dr_syn_angle_end(R, 0, 0, T1), T1 \= tok(p, '(', _), T1 = tok(_, _, L), K = '(' ), !, atomic_list_concat(['expected \'', K, '\' after \'', W, '\''], Wd).
 dr_syn_walk([T, tok(p, '{', L)|_], _, _, [tok(kw, W, _)|_], _, L, ['expected class name']) :- ccl_lang(cpp), memberchk(W, [struct, class]), ( T = tok(p, ':', _) ; T = tok(p, ',', _) ; T = tok(kw, A, _), memberchk(A, [public, private, protected, virtual]) ), !.
+%% ... and a base that begins with no name, `struct B : union U {', `struct B : int {' (1.6.214)
+dr_syn_walk([T, tok(K, Y, L)|_], _, _, H, _, L, ['expected class name']) :- ccl_lang(cpp), H = [tok(kw, W, _), tok(id, _, _)], memberchk(W, [struct, class, union]),
+    ( T = tok(p, C, _) -> memberchk(C, [':', ',']) ; T = tok(kw, A, _), memberchk(A, [public, private, protected, virtual]) ),
+    ( K == kw -> \+ memberchk(Y, [public, private, protected, virtual, decltype, typename, template]) ; K == p -> \+ memberchk(Y, ['::', '{', '[', '...']) ; K \== id ), !.
 dr_syn_walk([tok(kw, new, _), tok(p, C, L)|_], s(P, _, _), _, _, _, L, ['expected a type']) :- memberchk(C, [';', ')', ']', '}', ',']), P \= tok(kw, operator, _), !.
 dr_syn_walk([tok(kw, delete, _), tok(p, C, L)|_], s(P, _, _), St, _, _, L, ['expected expression']) :- memberchk(C, [';', ')', ']', '}', ',']), memberchk(b, St), P \= tok(kw, operator, _), P \= tok(p, '=', _), !.
 dr_syn_walk([tok(id, _, _), T|_], s(tok(kw, namespace, _), _, _), St, H, _, L, ['expected ''{''']) :- dr_syn_open_none(St), H = [tok(kw, namespace, _)|_], dr_syn_ns_bare(T), T = tok(_, _, L), !.
@@ -5412,7 +5416,7 @@ dr_warn_note(held(W, Fl), F, L) :- !, dr_warn_note(say(W, Fl, []), F, L).
 dr_warn_note(uend(X), F, L) :- !, dr_warn_note(X, F, L).
 dr_warn_note(held(X), F, L) :- !, dr_warn_note(X, F, L).
 dr_warn_note(defaulted(_, Ns), F, L) :- !, dr_eval_notes(Ns, F), dr_note_line(F, L, ['replace ''default'' with ''delete''']).   % (1.6.214)
-dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(Nt, Ns), ( Nt = of(_) -> true ; Nt = tag(Tg) -> ( catch(dr_tag_line(F, class_key, Tg, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', Tg, '\'']) ; true ) ; Nt = n(NL, W) -> dr_note_line(F, NL, [W]), ( sub_atom(W, 0, _, _, 'from \'diagnose_if\''), catch(dr_diagif_macro(F, NL, MN), _, fail) -> dr_mnote_one(MN) ; true ) ; Nt = n(NF, NL, W), dr_note_line(NF, NL, [W]) )).   % 1.6.196 (ir_say/2)
+dr_warn_note(say(_, _, Ns), F, _) :- !, forall(member(Nt, Ns), ( Nt = of(_) -> true ; Nt = ci(Cs) -> dr_ci_notes(Cs, F) ; Nt = tag(Tg) -> ( catch(dr_tag_line(F, class_key, Tg, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', Tg, '\'']) ; true ) ; Nt = n(NL, W) -> dr_note_line(F, NL, [W]), ( sub_atom(W, 0, _, _, 'from \'diagnose_if\''), catch(dr_diagif_macro(F, NL, MN), _, fail) -> dr_mnote_one(MN) ; true ) ; Nt = n(NF, NL, W), dr_note_line(NF, NL, [W]) )).   % 1.6.196 (ir_say/2)
 dr_warn_note(undeclared_lib(N), F, L) :- !, dr_lib_fn(N, _, H), dr_note_line(F, L, ['include the header <', H, '> or explicitly provide a declaration for \'', N, '\'']).   % 1.6.170
 dr_warn_note(knr_promoted(_, _, _, _, _, at(none)), _, _) :- !.
 dr_warn_note(knr_promoted(_, _, _, _, _, at(L)), F, _) :- !, dr_note_line(F, L, ['previous declaration is here']).   % 1.6.196
