@@ -1,10 +1,10 @@
 A120	the clause has a rule more between the two goals: the walk alone is taken out
 A149	the clause's first goal is another now
-A150	the template's parameters have a name now
+A150	a function template has a clause of its own now, which is broken
 A245	two clauses begin alike now: the first, by its second goal
 A308	the named object's variable is another now
 A416	the rule is ccl_sub_id_ahead//0 now: its clause of ccl_substmt//2 fails
-A469	the file's end has a guard more now
+A469	the file's lines are asked by dr_close_near/4 first now: its road to the file's end is out
 A476	the type goes on to another rule under another name
 A526	area F's guard of the braces holds it now: a list goes on for a record too
 A560	its rule went out for area J's ccl_asm_stmt_fault//1: the clause that asks it fails
@@ -36,7 +36,7 @@ B603	the goal is a condition now
 B604	the goal is a condition now
 B605	the goal has an argument more
 B606	the place is asked by ccl_bf_place/1 now
-B630	the rule takes a reference to a function too
+B630	three roads name it now, by the symbol's table, by its scope and by its length: all are out
 B643	ccl_sized_void/2 went out for ccl_sized_ok/4, where it is broken
 B659	ccl_size_whole/2 went out for ccl_sized_ok/4, whose clause of a record fails
 B660	a guard more stands before it

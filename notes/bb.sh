@@ -4,4 +4,4 @@ one() { set -- "$1"; f=$1; g=none; n=; for t in ${CH:-A C D F} mine; do case $t 
   if python3 $M/pr.py $T -q ${MODE:+-$MODE} $PWD/$f -- $FL 2>/dev/null | grep -q "^0 of"; then g=$T; n=; else [ -z "$n" ] && [ "$g" != none ] && n=$T; fi; done
   if [ $g = none ]; then echo "right over none" > $M/scratch/me/bl/$f.txt; return; fi; [ -z "$n" ] && { echo "right over mine" > $M/scratch/me/bl/$f.txt; return; }
   echo "$(basename $g) -> $(basename $n)" > $M/scratch/me/bl/$f.txt; BLRUN=${MODE:+1}; export BLRUN; [ -z "$BLRUN" ] && unset BLRUN; timeout 1500 python3 $M/end/blame.py $g $n $f $FL >> $M/scratch/me/bl/$f.txt 2>&1; }
-if [ "$1" = -1 ]; then one $2; else printf '%s\n' "$@" | xargs -P 3 -I{} sh $0 -1 {}; fi
+if [ "$1" = -1 ]; then one $2; else printf '%s\n' "$@" | xargs -P 3 -I{} bash $0 -1 {}; fi
