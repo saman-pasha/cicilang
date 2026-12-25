@@ -1528,9 +1528,9 @@ cpp_class_own_name(C, S) :- dr_class_spelled(C, S0), ( sub_atom(S0, B, _, _, '<'
 %% ... the default constructor, whose parameters are none or have defaults
 cpp_del_default(C) :- ( atom(C), '$cpp_del_line'(C, '$ctor', Ps, _), cpp_arity_fits(Ps, 0) -> cpp_del_mark(ctor, C, '$ctor', Ps) ; true ).
 cpp_del_special(C, Ref) :- ( '$cpp_del_line'(C, '$ctor', [P], _), cpp_sdecl_param(ctor, P, C, Ref) -> cpp_del_mark(ctor, C, '$ctor', [P]) ; true ).
-cpp_del_fn(F, Ps, As) :- ( nb_getval('$cpp_in_lib', no), cpp_params_key(Ps, K), findall(cand(fn(F, L), 'candidate function', Ps1, V, fn), cpp_fn_cand(F, L, Ps1, V), Cs), cpp_del_split(Cs, K, D, Rs) -> cpp_del_cands(function, F, none, D, Rs, As) ; true ).
+cpp_del_fn(F, Ps, As) :- ( nb_getval('$cpp_in_lib', no), cpp_params_key(Ps, K), findall(cand(fn(F, L), 'candidate function', Ps1, V, fn), cpp_fn_cand(F, L, Ps1, V), Cs), cpp_del_split(Cs, K, D, Rs0) -> findall(R, ( member(R0, Rs0), R0 = cand(_, _, Ps2, _, _), ( cpp_params_key(Ps2, K2), catch('$cpp_fn_del'(F, K2, _), _, fail) -> cpp_del_worded(none, As, R0, R) ; R = R0 ) ), Rs), cpp_del_cands(function, F, none, D, Rs, As) ; true ).
 cpp_del_member(K, C, M, Ps, As) :- ( nb_getval('$cpp_in_lib', no), atom(C), '$cpp_del_line'(C, M, Ps1, L), Ps1 =@= Ps, cpp_class(C, cls(_, _, Ms, _, _, _))
-    ->  findall(cand(in(C, L2), 'candidate function', Ps2, V, fn), ( member(method(L2, _, _, M, Ps2, V0, _), Ms), integer(L2), L2 > 0, ( V0 == true -> V = true ; V = false ) ), Cs), findall(cand(in(C, L3), 'candidate function has been explicitly deleted', Ps3, false, fn), ( '$cpp_del_line'(C, M, Ps3, L3), L3 \== L ), Ds),
+    ->  findall(cand(in(C, L2), 'candidate function', Ps2, V, fn), ( member(method(L2, _, _, M, Ps2, V0, _), Ms), integer(L2), L2 > 0, ( V0 == true -> V = true ; V = false ) ), Cs), findall(D, ( '$cpp_del_line'(C, M, Ps3, L3), \+ ( L3 == L, Ps3 =@= Ps ), cpp_del_worded(C, As, cand(in(C, L3), 'candidate function', Ps3, false, fn), D) ), Ds),
         append(Ds, Cs, Rs), cpp_del_cands(K, M, C, in(C, L), Rs, As)
     ;   true ).
 %% ... a deleted template that the call chose, with its arguments, `candidate function [with T = double] has been explicitly deleted'
@@ -1662,6 +1662,8 @@ cpp_gone_line(massign, P, L, 'operator=') :- '$cpp_del_line'(P, operator('='), [
 cpp_gone_line(dtor, P, L, S) :- '$cpp_del_line'(P, '$dtor', _, L), !, cpp_class_bare(P, S0), atom_concat('~', S0, S).
 cpp_del_split(Cs, K, D, Rs) :- append(A, [cand(D, _, Ps, _, _)|B], Cs), cpp_params_key(Ps, K1), K1 == K, !, append(A, B, Rs).
 cpp_del_cands(K, N, C, D, Rs, As) :- partition(cpp_cand_viable(C, As), Rs, Vs, Ns), findall(n(P, [W]), member(cand(P, W, _, _, _), Vs), N1), cpp_cand_notes(call, C, Ns, As, N2), append(N1, N2, N3), cpp_del_note(K, N, [n(D, ['candidate function has been explicitly deleted'])|N3]).
+%% ... another one that is deleted too, at its line or the same (1.6.219): `candidate function has been explicitly deleted' where the arguments fit it, its reason where they do not
+cpp_del_worded(C, As, Cd, Cd1) :- ( cpp_cand_viable(C, As, Cd) -> Cd = cand(P, W, Ps, V, K), atom_concat(W, ' has been explicitly deleted', W1), Cd1 = cand(P, W1, Ps, V, K) ; Cd1 = Cd ).
 cpp_cand_viable(C, As, Cd) :- \+ catch(cpp_cand_verdict(Cd, 1, call, C, As, _, _), _, fail).
 %% a function's overloads by its name, each at its line ('$cpp_fn_at'/4, the program's file), and a class's member functions of a name
 cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L), 'candidate function', Ps, V, fn), cpp_fn_cand(F, L, Ps, V), Cs), Cs \== [] -> cpp_cand_notes(call, none, Cs, As, Ns) ; Ns = [] ).
