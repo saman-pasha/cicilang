@@ -775,5 +775,5 @@ COPIES = [
 ('B835', 'library/ccl_recover.pl', 'ir_rc_mended(X, Xm), ir_rc_mend(Xm, W, X1) ->', 'fail, ir_rc_mended(X, Xm), ir_rc_mend(Xm, W, X1) ->', ['groupargs1.c', 'groupargs2.c'], "an error of a warning's group ends its call"),
 ('B841', 'library/ccl_recover.pl', 'ir_rc_mend(assign(_, L, _), W, L) :- ir_rc_group_err(W),', 'ir_rc_mend(assign(_, L, _), W, L) :- fail, ir_rc_group_err(W),', ['groupargs3.c'], "an assignment of such a value ends the statement's words"),
 ('B842', 'library/ccl_recover.pl', "( Q == ok, ccl_lang(c), \\+ member(kept(_), Rs) -> nb_setval('$ir_arg_note', none)", "( fail -> nb_setval('$ir_arg_note', none)", ['groupargs2.c'], "the site's own error is lost after its operand's"),
-('B843', 'library/ccl_ir.pl', '(   R = arr(Bd, _), \\+ ( ccl_lang(cpp), Bd == none ) -> W = member_ref_base(TT1)', '(   fail -> W = member_ref_base(TT1)', ['arrmember1.c'], "an array's member is a pointer's"),
+('B843', 'library/ccl_ir.pl', '(   R = arr(_, _), ccl_lang(c) -> W = member_ref_base(TT1)', '(   fail -> W = member_ref_base(TT1)', ['arrmember1.c'], "an array's member is a pointer's"),
 ]

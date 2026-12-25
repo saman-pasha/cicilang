@@ -216,3 +216,5 @@
   26 lines of 40 of the first probe had clang's error and none of ours. The macros of an unclosed parenthesis, of a conditional and of an atomic builtin's call are noted.
 - C23's nullptr and constexpr given wrong: `int a = nullptr;`, `nullptr == 3`, `constexpr int k = 2.0;`, `constexpr unsigned char u = 300;`, `constexpr int *q = &n;` and a volatile constexpr object BUILT, 45 of clang's errors in two probe files of
   60 lines; each is said now, and a program of every form that C23 takes prints what clang's does.
+- A server's mistakes: in a statement that a record's misfit refuses, a call's second bad argument, the assignment and the initializer around a call with a bad argument had no error; the walk goes on after an error of a warning's
+  group as clang does. A `.` on an array offered a `->`.

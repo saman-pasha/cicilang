@@ -186,3 +186,9 @@ bytes of the converted temporary. Three valid ones refused: a statement expressi
 variable-length array's scope, a lambda that names a typedef of a variable bound. And `a = zz` over a const object, an array or a constant said the
 place's word alone in C++, where clang++ says the undeclared name's: the value is walked first now, and an assignment whose value has an error asks
 nothing of its place. Fixtures: gotovla1, selabel1, vmtypedef1, rhserr1, delassign1, semitop2. Copies J408 to J418; J360's guard is gone.
+
+**A MEMBER'S FAULT TAKES NOT ITS CLASS, AND A MISSING `;` NOT THE NEXT LINE'S NAMES.** 90 programs of one member's fault and one use of the record, 60 of a missing semicolon
+before a typedef's name, each held to clang 23 in C and in C++. `struct S { struct Q b; int c; };` over a Q that is declared only lost S in C++, and every use of it had a word of its own; so did
+`S b;` in S, `auto b = 3;`, `typedef struct S { Unk a; } T;`. `struct S { int *c = 3; int d = 2.5; };` was no IR and `the check or the lowering failed without saying why`; `struct S { int b{2.5};
+};` was built. `typedef int *T` with no `;` before `T y;` made T no type of the file in C++, `struct S { ... }` with none before `U y;` declared a second U, and `int x` before `T w;` lost w. AN ARRAY
+MEMBER OF A NEGATIVE SIZE WAS SAID TWICE in C++, in the trunk since the check asks it too. Fixtures: fieldfault1, dfltarg1, dmifault1, unktypedef1, semitag1 and 2.

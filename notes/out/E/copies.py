@@ -51,7 +51,7 @@ COPIES = [
 ('E54', 'library/ccl_infer.pl', '\\+ ccl_literal_of(E1, V) ), !.', '\\+ ccl_string_item(V) ), !.', ['elidestr1.c'], "a string is a row of pointers' whole value"),
 ('E55', 'library/ccl_ir.pl', '( E = str(_) ; ir_gaddr(E, _, _) ; catch((', '( fail ; catch((', ['ginit9.c', 'ginit10.c'], 'an address is no truth value of a static object'),
 ('E56', 'library/ccl_ir.pl', "ir_gaddr_text(Ref, Off, C0), atomic_list_concat(['ptrtoint (ptr ', C0, ' to i64)'], C).", "fail, ir_gaddr_text(Ref, Off, C0), atomic_list_concat(['ptrtoint (ptr ', C0, ' to i64)'], C).", ['ginit11.c'], 'an address in a long is no constant'),
-('E57', 'library/ccl_syntax.pl', 'ccl_lib_cls_names(Q, Ms), Ms \\== [] -> append(Ms, Ns0, Ns1)', 'fail -> append(Ms, Ns0, Ns1)', ['libmacro1.cpp'], "a library class's member is the global macro's"),
+('E57', 'library/ccl_syntax.pl', 'ccl_lib_cls_names(Q, Ms), Ms \\== [] -> append(Ms, Ns0, Ns1)', 'fail -> append(Ms, Ns0, Ns1)', ['libmacro7.cpp'], "a library class's member is the global macro's"),
 ('E58', 'library/ccl_syntax.pl', 'ccl_cls_member_alias(Q, B), ( ccl_cls_known', 'fail, ccl_cls_member_alias(Q, B), ( ccl_cls_known', ['libmacro2.cpp', 'libmacro1.cpp'], "a base that a class's own typedef names brings no member"),
 ('E59', 'library/ccl_syntax.pl', 'ccl_adl_type_path(T, D, P) :- D < 6, ccl_sub_typedef(T, N), catch(', 'ccl_adl_type_path(T, D, P) :- fail, D < 6, ccl_sub_typedef(T, N), catch(', ['adlmacro1.cpp'], "a typedef's class has no namespace"),
 ('E60', 'library/ccl_syntax.pl', 'ccl_adl_type_path(T, _, P) :- ccl_sub_typedef(T, N), nb_current', 'ccl_adl_type_path(T, _, P) :- fail, ccl_sub_typedef(T, N), nb_current', ['adlmacro1.cpp'], "a call's result has no namespace"),
@@ -675,7 +675,7 @@ COPIES = [
 ('E746', 'library/ccl_cpp.pl', 'cpp_named_vars(typedef, Vs, Vs0), cpp_vars(none, Vs0, Vs1)', 'Vs0 = Vs, cpp_vars(none, Vs0, Vs1)', ['instnamed1.cpp'], 'an alias makes its type whole'),
 ('E747', 'library/ccl_cpp.pl', 'cpp_at_line(L, cpp_named_vars(Sto, Vs0, Vs)), Vs \\== Vs0, !,', 'fail, Vs = Vs0, !,', ['instnamed1.cpp'], 'a prototype and an extern object make their types whole'),
 ('E748', 'library/ccl_cpp.pl', "( nb_getval('$cpp_in_lib', no) -> cpp_named_params(Ps, Ps0) ; Ps0 = Ps ), cpp_plain_params(Ps0, Ps1), cpp_params_key", 'Ps0 = Ps, cpp_plain_params(Ps0, Ps1), cpp_params_key', ['instnamed1.cpp'], "a prototype's note makes its parameters' types whole"),
-('E749', 'library/ccl_cpp_stmt.pl', '( Sto == extern -> true ; cpp_inst_wanted_vars(Vs) ), cpp_decl_stmt', 'cpp_decl_stmt', ['instnamed2.cpp'], "a local of a named instance's type asks nothing"),
+('E749', 'library/ccl_cpp_stmt.pl', '( Sto == extern -> true ; cpp_inst_wanted_vars(Vs) ), cpp_decl_stmt', 'cpp_decl_stmt', ['instnamed7.cpp'], "a local of a named instance's type asks nothing"),
 ('E750', 'library/ccl_cpp_library.pl', 'cpp_load_type_class(T) :- cpp_inst_wanted(T),', 'cpp_load_type_class(T) :-', ['instnamed2.cpp', 'instnamed6.cpp'], 'sizeof asks a named instance nothing'),
 ('E751', 'library/ccl_cpp_template.pl', 'cpp_ci_over([], [fi(P)]) :- nb_current(', 'cpp_ci_over([], [fi(P)]) :- fail, nb_current(', ['instnamed2.cpp'], "no note of the function's instance after a class's"),
 ('E752', 'library/ccl_recover.pl', "( nb_current('$cpp_named_only', yes) -> cpp_rc_pend_held(C) ;", "( nb_current('$cpp_named_only', yes) -> true ;", ['instnamed3.cpp'], 'an instance that holds a waiting one is not refused'),
@@ -695,4 +695,5 @@ COPIES = [
 ('E766', 'library/ccl_recover.pl', "catch(ccl_tag(TN, _), _, fail), \\+ catch('$cpp_tmplh'(TN, _, _, _), _, fail) )", 'catch(ccl_tag(TN, _), _, fail) )', ['ctadone1.cpp'], "an object of a class template's bare name stands after its error"),
 ('E767', 'library/ccl_cpp_expr.pl', '    ;   member(TPs-Ps-RT, Gs), TPs \\== [], cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args), catch(cpp_types(Args, _)', '    ;   member(TPs-Ps-RT, Gs), cpp_ctad_guide_args(N, TPs, Ps, RT, As, Args), catch(cpp_types(Args, _)', ['guideconv2.cpp'], 'a guide that is no template takes any argument'),
 ('E768', 'library/ccl_cpp_expr.pl', '\\+ ( member(P, Rest), P \\= param(_, _, _) ), catch(cpp_args_fit(Pre, As)', '\\+ ( member(P, Rest), P \\= param(_, _, _) ), fail, catch(cpp_args_fit(Pre, As)', ['guideconv3.cpp'], 'a guide that is no template takes no argument through a conversion'),
+('E769', 'library/ccl_cpp.pl', '( atom(R), R \\== none, catch(cpp_class_l(R, _), _, fail) -> cpp_in_class(R, G) ; call(G) )', 'call(G)', ['nestvec1.cpp'], "a member's type is asked complete in no class"),
 ]

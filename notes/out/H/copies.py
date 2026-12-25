@@ -492,4 +492,11 @@ COPIES = [
  ('H502', 'library/ccl_ir.pl', '-> true ; R = cond(_, _, _), ir_init_in_place(T, R) ), !.', '-> true ; fail ), !.', g('objtemp1.cpp'), "... a conditional's"),
  ('H503', 'library/ccl_ir.pl', '; catch(ccl_type_of(call(F, Args), RT), _, fail), RT \\== unknown ), RT', '; fail ), RT', g('objtemp1.cpp'), "a virtual function's and a pointer's object is copied by its bytes"),
  ('H504', C, 'Kd == none -> R1 = call(G, _), \\+ (', 'Kd == none -> R1 = call(G, _), \\+ ( fail,', g('recwhole1.c'), "a call's record gives an element memory in each field"),
+ ('H505', C, 'ck_param_addr_of(Ps, Vs, Es, J) ), L1),', 'fail ), L1),', g('placeof2.c', 'placeof1.cpp'), "an address in a parameter's object is new memory to the caller"),
+ ('H506', C, 'ck_param_addr(cond(_, A, B), P) :- !,', 'ck_param_addr(cond(_, A, B), P) :- fail, !,', g('placeof2.c'), "... a conditional's"),
+ ('H507', C, 'ck_param_addr(id(this), this) :- !.\n', '', g('placeof1.cpp'), "a member function that gives its object's address gives new memory"),
+ ('H508', C, 'ck_static_value(call(id(F), Args)) :- ck_place_args(', 'ck_static_value(call(id(F), Args)) :- fail, ck_place_args(', g('placeof2.c'), 'an address in a global object is new memory'),
+ ('H509', C, '(   Init == none, T \\== T0, Init0 \\== none, ck_ref_temporary(Init0) ->', '(   fail ->', g('keeptemp_bad3.cpp', 'keeptemp_bad4.cpp'), "a reference that keeps a temporary is no object's name"),
+ ('H510', C, 'ck_borrows_from(member(E, F), St, _) :- ck_temporary_part(', 'ck_borrows_from(member(E, F), St, _) :- fail, ck_temporary_part(', g('keeptemp1.cpp'), 'a pointer read out of the temporary is a borrow of it'),
+ ('H511', C, ", catch(ccl_resolve_type(T, base(_, [struct(_, _)])), _, fail).   % a class's:", ".   % a class's:", g('keeptemp1.cpp'), "a reference to a call's pointer is a borrow of the reference"),
 ]

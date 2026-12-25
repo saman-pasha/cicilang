@@ -234,3 +234,6 @@ where the one with fields of no value does not pass, and each call answers for t
 
 **A class that a call returns, used where it stands (found by a JSON parser as C++ is written, which stopped with a segmentation fault and no word, in main 1.6.212 too).** `Parser(t).value().str()` walked a std::map whose last node pointed into another temporary: the call's result was loaded and stored into a second object, a
 copy by its bytes. `const J &r = f();`, `see(f())`, a virtual function's result, one through a pointer, and a temporary with a destructor in an expression did the same, and `(c ? f() : g()).h()` was `not lowered yet` (`ir_call_object/4`, `ir_cond_object/4`).
+
+**An address in the object that a function is handed (found by the probes of a call's object).** `for (const S &x : one(3))` over `const S *end() const { return this + 1; }`, `S *me() { return this; }` and `const int *val() const { return &v; }` gave new memory to their callers, `plain pointer not consumed`,
+in main 1.6.212 too: the result borrows the object (`ck_param_addr_of/4`). Beside it stood a read of ended storage WITH NO WORD, in every version: `const S *e; { const S &r = one(3); e = &r; } e->v`, the temporary that a reference keeps, and `return &r;` of one (`ck_ref_temporary/1`).

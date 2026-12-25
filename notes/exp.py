@@ -16,7 +16,7 @@ def one(f):
     s, w = pr.run(c + fl + [b, '-lm', '-lpthread', '-o', t + '/x'], d, e, 400 if cpp else 120)
     if s != 0: r = 'BUILD %s %s' % (s, ' / '.join(w.strip().split('\n')[-3:])[:300])
     else:
-        s, o = pr.run([t + '/x'] + ([] if cpp else ['arg1', 'arg2']), d, e, 60); x = open(p + '.expect').read() if os.path.exists(p + '.expect') else None
+        inp = p + '.stdin'; s, o = pr.run(['sh', '-c', '"$0" "$@"' + (' < ' + inp if os.path.exists(inp) else '') + ' 2>&1', t + '/x'] + ([] if cpp else ['arg1', 'arg2']), d, e, 60); x = open(p + '.expect').read() if os.path.exists(p + '.expect') else None
         r = 'ok' if x is not None and (o.rstrip('\n') == x.rstrip('\n') or (o + 'exit %s' % s).rstrip('\n') == x.rstrip('\n')) else 'OUTPUT exit %s %r' % (s, o[-150:])
     shutil.rmtree(t, ignore_errors=True); return f, r
 n = 0
