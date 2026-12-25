@@ -226,7 +226,7 @@ cpp_exact_params([], []).
 cpp_exact_params([P|Ps], [A|As]) :- ( P = param(T, _) ; P = param(T, _, _) ), cpp_arg_exact(T, A), cpp_exact_params(Ps, As).
 cpp_arg_exact(PT, A) :- cpp_fn_template_ref(A, F), !, cpp_fn_target(PT, FnT), cpp_target_deduces(F, FnT).   % a template's name the target deduces is exact
 cpp_arg_exact(PT, A) :- ccl_type_of(A, AT), ccl_resolve_type(AT, fn(R2, Ps2, V2)), !, ccl_unref(PT, PT1), ccl_resolve_type(PT1, ptr(_, PF)), ccl_resolve_type(PF, fn(R1, Ps1, V1)), cpp_fn_types_agree(fn(R1, Ps1, V1), fn(R2, Ps2, V2)).   % a function DECAYS to the pointer: `std::hex' is exact for `ios_base &(*)(ios_base &)'
-cpp_arg_exact(PT0, A) :- cpp_ref_array_arg(PT0, A, V), !, V == exact.   % a reference to an array (1.6.214)
+cpp_arg_exact(PT0, A) :- cpp_ref_array_arg(PT0, A, V), !, V == exact, \+ cpp_category_mismatch(PT0, A).   % a reference to an array (1.6.214)
 cpp_arg_exact(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_exact_type(A, AT), AT \== unknown, PT0 \= ref(_, _), PT0 \= rref(_, _), ccl_unref(AT, AT0), ccl_resolve_type(AT0, arr(_, E)), !,   % an array is the pointer to its first element, an exact match ([conv.array], [over.ics.scs]; 1.6.196): `f(char *)' for a char array beside `f(const char *)'
     cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, ptr(_, P)), ccl_resolve_type(P, RP), ccl_resolve_type(E, RE), cpp_type_key(RP, KP), cpp_type_key(RE, KE), KP == KE, cpp_pointee_quals(RP, QP), cpp_pointee_quals(RE, QE), findall(X, ( member(X, [const, volatile]), memberchk(X, QP) ), Xs), findall(X, ( member(X, [const, volatile]), memberchk(X, QE) ), Xs).
 cpp_arg_exact(PT0, A) :- cpp_exact_type(A, AT), AT \== unknown,
