@@ -18257,6 +18257,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   with no word, in every version. One that has an effect (`cpp_term_calls/1`) is lowered first and its value, `'$val'(V, T, LL)`,
   stands at both places; a call through a pointer to member function holds its object by a reference (`cpp_obj_held/4`).
   `test/c/group196/D/vcallonce1.cpp`, `vcallonce2.cpp`. (1.6.214)
+  The object of a call's value that has a destructor sets the temporary's cleanup flag in one of the two places
+  (`ir_same_object/4`), which is the one that is lowered: `mk(8)->v()` over a `std::unique_ptr<Node>` was `not lowered
+  yet`. `vcallobj1.cpp`. (1.6.214)
 - A TEMPORARY MADE WHERE IT STANDS IS A STATIC OBJECT (1.6.214; `cpp_static_object/1`): `X(5).c()` of a virtual c made the object
   twice, for the table and as `this`, and destroyed one. `tmpvirt1.cpp`. (1.6.214)
 - A VIRTUAL FUNCTION'S REFERENCE RESULT IS AN LVALUE (1.6.214; [expr.call]/14; `cpp_indirect_ret/2`): `X &r = p->self();` was bound to

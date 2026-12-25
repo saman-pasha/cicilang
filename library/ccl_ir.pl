@@ -7115,7 +7115,7 @@ ir_call(id(N), _, _, _) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum
 %% THE OBJECT OF A VIRTUAL CALL IS EVALUATED ONCE ([expr.call]/7, [expr.ref]/1; 1.6.214): its pointer stands twice in the call that the desugaring writes, for the table and
 %% as `this' (cpp_dispatch/5), so `next()->f()', `tab[i++]->f()', `(*it++).f()' and `(p = q())->f()' of a virtual f ran next() twice, one object's function on another, with
 %% no word, in every version. One that has an effect is lowered first, and its value stands at both places
-ir_call(arrow(cast(CT, Vp), S), [P|As], V, RT) :- ccl_lang(cpp), CT = ptr(_, base(_, [struct(VT, none)])), atom(VT), sub_atom(VT, _, 3, 0, '.vt'), cpp_term_calls(P), !, ir_expr(P, PV, PT, LL), X = '$val'(PV, PT, LL), ir_held_in(Vp, P, X, Vp1),
+ir_call(arrow(cast(CT, Vp), S), [P|As], V, RT) :- ccl_lang(cpp), CT = ptr(_, base(_, [struct(VT, none)])), atom(VT), sub_atom(VT, _, 3, 0, '.vt'), cpp_term_calls(P), !, ir_same_object(Vp, P, Q, Q0), ir_expr(Q0, PV, PT, LL), X = '$val'(PV, PT, LL), ir_held_in(Vp, Q, X, Vp1),
     ir_call(arrow(cast(CT, Vp1), S), [X|As], V, RT).
 ir_call(F, Args, V, RT) :-
     ir_expr(F, FV, FT), ccl_resolve_type(FT, FT1),
@@ -7125,6 +7125,15 @@ ir_call(F, _, _, _) :- ir_uncallable(F, B), !, ir_fail(not_callable(B)).   % ...
 ir_call(F, _, _, _) :- ir_fail(call(F)).
 ir_held_in(E, P, X, X) :- E == P, !.
 ir_held_in(E, P, X, E1) :- E =.. [F, A|As], ir_held_in(A, P, X, A1), E1 =.. [F, A1|As].
+%% ... the object of a call's value that has a destructor sets the temporary's cleanup flag in one of the two (1.6.214): `mk(8)->v()' over a std::unique_ptr<Node> that mk gives was `not
+%% lowered yet: item(function(main,block/1))'. The one that sets it is the one that is lowered
+ir_same_object(E, P, Q, Q0) :- ir_flagless(E, E1), ir_flagless(P, P1), E1 == P1, !, Q = E, ( E == E1 -> Q0 = P ; Q0 = E ).
+ir_same_object(E, P, Q, Q0) :- E =.. [_, A|_], ir_same_object(A, P, Q, Q0).
+ir_flagless(T, T) :- \+ compound(T), !.
+ir_flagless([expr(_, assign('=', id(F), int(1)))|Is], Js) :- atom(F), sub_atom(F, 0, _, _, '$tf'), !, ir_flagless(Is, Js).
+ir_flagless(T, T1) :- T =.. [F|As], ir_flagless_l(As, Bs), T1 =.. [F|Bs].
+ir_flagless_l([], []).
+ir_flagless_l([A|As], [B|Bs]) :- ir_flagless(A, B), ir_flagless_l(As, Bs).
 ir_ovl_args([A0|As0], [T|Ts], [A|As]) :- !, ( catch(ccl_ovl_target(A0, T, A1), _, fail) -> A = A1 ; A = A0 ), ir_ovl_args(As0, Ts, As).
 ir_ovl_args(As, _, As).
 ir_ovl_why(ambiguous, _, _, _, 'candidate function') :- !.

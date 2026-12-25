@@ -496,3 +496,4 @@ rvaltemp|r|rvaltemp1.cpp|-std=c++20
 heapslot|e|heapslot6.c|
 ilglobal|r|ilglobal1.cpp|-std=c++20
 ilglobal|r|ilglobal2.cpp|
+vcallobj|r|vcallobj1.cpp|
