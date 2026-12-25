@@ -763,7 +763,7 @@ cpp_note_nested_enum(N) :- ( '$cpp_nenum'(N) -> true ; assertz('$cpp_nenum'(N)) 
 %% instantiate templates, whose bodies call vector's members, whose bodies name `_ConstructTransaction' -- all before
 %% cpp_nested_classes, which comes last so a nested class's own members see the enclosing one registered. So the name
 %% is recorded when the TYPE is (cpp_nested_names) and the class is registered on the first ask, once ('$cpp_nesting').
-cpp_nested_ready(Name) :- '$cpp_nested'(Name, L, C, N, M), \+ ( M = nested(base(Q0, _)), memberchk('$after', Q0), \+ '$cpp_cls'(C, _) ), \+ ( nb_getval('$cpp_nesting', Ns), memberchk(Name, Ns) ), !,
+cpp_nested_ready(Name) :- '$cpp_nested'(Name, L, C, N, M), \+ ( nb_getval('$cpp_nesting', Ns), memberchk(Name, Ns) ), !,
     nb_getval('$cpp_nesting', Ns0), nb_setval('$cpp_nesting', [Name|Ns0]),
     cpp_nested_name(M, N, NMs), NMs \== none,
     (   catch(cpp_nested_class(L, C, N, NMs, M), E, ( nb_setval('$cpp_nesting', Ns0), throw(E) ))   % IN PROGRESS while it registers, and no longer after: a registration a candidate's check abandons must not leave the name marked, or every later ask fails silently (0.69's rule)
@@ -796,7 +796,7 @@ cpp_nested_named(Name) :- ( '$cpp_nested'(Name, _, C, N, _) -> cpp_nested_try(C,
 %% `basic_string::__rep' has four constructors and is how a string is short or long -- so it goes the class's whole
 %% road ('$cpp_union' spells its tag and its declaration a union's; ccl_is_union_tag is the one test). One with
 %% only data members is a plain union: a type of the enclosing class and nothing more, emitted once.
-cpp_nested_union_class(nested(base(_, [union(_, Ms)]))) :- ( cpp_union_class_members(Ms) -> true ; nb_getval('$cpp_in_lib', no), cpp_union_defines(Ms) ).
+cpp_nested_union_class(nested(base(_, [union(N, Ms)]))) :- ( N == anon -> ( cpp_union_class_members(Ms) -> true ; nb_getval('$cpp_in_lib', no), cpp_union_defines(Ms) ) ; cpp_union_class_decl(Ms) ).   % one with a default member initializer too (1.6.214), as at namespace scope: `struct E { union Un { int x = 7; char c; } un; };' left x with no value, WRONG WITH NO WORD
 cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), \+ cpp_nested_union_class(M), !,
     atomic_list_concat([C, '.', N], Name),
     (   '$cpp_nested_out'(Name) -> true

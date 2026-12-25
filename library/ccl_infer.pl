@@ -793,7 +793,9 @@ ccl_add_quals([], T, T) :- !.
 ccl_add_quals(Q, base(Q0, S), base(Q1, S)) :- !, append(Q, Q0, Q1).
 ccl_add_quals(Q, ptr(Q0, T), ptr(Q1, T)) :- !, append(Q, Q0, Q1).
 ccl_add_quals(Q, block(Q0, T), block(Q1, T)) :- !, append(Q, Q0, Q1).   % `const B b' of a block's typedef: its const was lost, and `b = 0' was built (1.6.214)
+ccl_add_quals(Q, arr(N, E), arr(N, E1)) :- !, ccl_add_quals_cv(Q, Q1), ccl_add_quals(Q1, E, E1).   % an array typedef's const is its elements' (1.6.214; [basic.type.qualifier]/3, C17 6.7.3/9): `typedef int A3[3]; const A3 a;' lost it, `a[0] = 1' built and `const T &' deduced none
 ccl_add_quals(_, T, T).
+ccl_add_quals_cv(Q, Q1) :- findall(X, ( member(X, Q), memberchk(X, [const, volatile]) ), Q1).
 %% the one door for a struct's members, so the LAYOUT MARKERS a tag carries beside them (`align_as')
 %% are taken out here: the check's field walks and the lowering's member roads read this, and a marker
 %% where a member/3 is expected fails a walk without a word (`phase(check)')
@@ -1035,7 +1037,7 @@ ccl_enum_under(E, U) :- ccl_enum_memo(under, E, U, ( ccl_enum_spec_members(E, Ms
 ccl_enum_long(E, S) :- ccl_enum_memo(long, E, S0, ( ccl_enum_spec_members(E, Ms), ccl_enum_best(Ms, base(_, S1)), memberchk(long, S1) -> S0 = S1 ; S0 = no )), S0 \== no, S = S0.
 ccl_enum_spec_members(enum(Tag, Ms0), Ms) :- ccl_enum_tag_members(Tag, Ms0, Ms).
 ccl_enum_spec_members(enum_class(Tag, Ms0), Ms) :- ccl_enum_tag_members(Tag, Ms0, Ms).
-ccl_enum_underlying(Ms, U) :- ( is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_enum_base_plain(B, U0), ( ccl_resolve_type(U0, base(_, [E0])), compound(E0), ccl_enum_spec(E0) -> U = base([], [int]) ; U = U0 ) ; \+ ccl_lang(cpp), ccl_enum_best(Ms, U0) -> U = U0 ; ccl_enum_wide(Ms), ccl_enum_best(Ms, U0) -> U = U0 ; U = base([], [int]) ).   % C++'s with a value that an int holds not too (1.6.109)
+ccl_enum_underlying(Ms, U) :- ( is_list(Ms), memberchk(enum_base(B), Ms) -> ccl_enum_base_plain(B, U0), U = U0 ; \+ ccl_lang(cpp), ccl_enum_best(Ms, U0) -> U = U0 ; ccl_enum_wide(Ms), ccl_enum_best(Ms, U0) -> U = U0 ; U = base([], [int]) ).   % C++'s with a value that an int holds not too (1.6.109)
 %% AN ENUM'S MEMBERS BY ITS TAG (1.6.106): C's `enum U x' names the enum by its tag alone, `enum(U, none)', and the members
 %% that its type and its sign ask are the tag's
 ccl_enum_tag_members(Tag, Ms0, Ms) :- ( Ms0 == none, atom(Tag), catch(ccl_tag(Tag, Ms1), _, fail), is_list(Ms1) -> Ms = Ms1 ; Ms = Ms0 ).
@@ -1780,7 +1782,7 @@ ccl_size_align(base(_, S), N, A) :- memberchk('_Complex', S), !, ccl_complex_rea
 ccl_size_align(base(_, S), N, A) :- ccl_basic_size(S, N), !, A = N.
 ccl_size_align(base(_, [vec(K, C, E)]), N, A) :- !, ( K == ext, ccl_vector_bool_elem(E) -> Raw is (C + 7) // 8 ; ccl_size_of(E, ES), Raw is C * ES ), ccl_pow2_at_least(Raw, 1, N), ccl_vector_align(N, A).   % a vector (0.162): its elements' bytes (a bool vector's bits packed) rounded up to a power of two, aligned at its size, as clang lays it
 ccl_size_align(base(_, [struct(_, Ms)]), N, A) :- Ms \== none, memberchk(virtual_base_of(_), Ms), !, ccl_members_layout(Ms, Lays, _, A),   % A BASE-SUBOBJECT FORM takes its DATA size (the Itanium ABI's dsize, 0.110): what follows it in the complete object may lie in its tail padding, as clang lays `int d' of `struct D : B, C' at 28, inside C's 16 bytes
-    findall(E, ( member(lay(_, T, Off, _), Lays), ccl_resolve_type(T, T1), ccl_size_align(T1, S, _), E is Off + S ), Es), ( Es == [] -> N = 0 ; max_list(Es, N) ).
+    findall(E, ( member(lay(Mn, T, Off, K), Lays), ( K = bits(BO, W, _) -> E is Off + (BO + W + 7) // 8 ; ccl_resolve_type(T, T1), ccl_size_align(T1, S, _), ( ( member(member(_, Mn, W0), Ms) -> true ; W0 = none ), ccl_overlapping(Mn, W0), ccl_overlap_size(T1, S, DS) -> E is Off + DS ; E is Off + S ) ) ), Es), ( Es == [] -> N = 0 ; max_list(Es, N) ).   % a bit-field its own bits, a base and a `[[no_unique_address]]' member its own data (1.6.214): `struct K : virtual V { int k : 3; }; struct L : K { int l : 7; char m; };' laid m at 13, where clang has it at 10, WRONG WITH NO WORD
 ccl_size_align(base(_, [struct(_, Ms)]), N, A) :- Ms \== none, !, ccl_struct_layout(Ms, 0, 1, N0, A0), ccl_tag_size(Ms, N0, A0, N, A).
 ccl_size_align(base(_, [union(_, Ms)]), N, A) :- Ms \== none, !, ccl_union_layout(Ms, 0, 1, N0, A0), ccl_tag_size(Ms, N0, A0, N, A).
 ccl_size_align(base(_, [enum(_, [enum_base(T)|_])]), N, A) :- !, ( ccl_size_align(T, N, A) -> true ; ccl_resolve_type(T, T1), ccl_size_align(T1, N, A) ).   % `enum E : size_t' is eight bytes; a typedef'd underlying type is RESOLVED first (0.112): `enum class __alignment : uint8_t' had no size, so libc++ 18's format-spec parser lost its bitfields from the layout
@@ -2038,7 +2040,13 @@ ccl_plain_width(no_unique_address).                                             
 ccl_overlapping(_, no_unique_address) :- !.
 ccl_overlapping(N, _) :- atom(N), ( N == '$base' -> true ; sub_atom(N, 0, 6, _, '$base$') ), !.
 ccl_overlapping(N, _) :- atom(N), ( N == '$vb' -> true ; sub_atom(N, 0, 4, _, '$vb$') ), !.   % ... and a VIRTUAL base the class holds (0.235): the next one lies in its tail padding, as clang lays it
-ccl_overlap_size(T1, S, DS) :- once(ccl_data_size(T1, DS)), DS > 0, DS < S.
+ccl_overlap_size(T1, S, DS) :- once(ccl_part_size(T1, DS)), DS > 0, DS < S.
+ccl_part_size(T1, DS) :- ccl_data_size(T1, DS0), ccl_empties_end(T1, EE), DS is max(DS0, EE).
+%% ... its NON-VIRTUAL SIZE, which covers its empty members and bases (1.6.214; clang's getNonVirtualSize, max(it, the data size) for a marked
+%% member): `struct W { W(); char c; [[no_unique_address]] E a, b; }; struct Z : W { char m; };' lays m at 2, past b, where it lay at 1, WRONG WITH NO WORD
+ccl_empties_end(T1, EE) :- T1 = base(_, [struct(_, Ms)]), is_list(Ms), memberchk('$nonpod', Ms), !, ccl_members_layout(Ms, Lays, _, _),
+    findall(X, ( member(lay(N, T, O, empty), Lays), N \= '$vempty'(_), catch(ccl_size_of(T, S), _, fail), X is O + S ), Xs), max_list([0|Xs], EE).
+ccl_empties_end(_, 0).
 %% ... AND A BASE'S EXTENT IN THE CLASS'S SIZE IS ITS NON-VIRTUAL SIZE (0.235; the Itanium ABI 2.4 II.2): the empty virtual bases a
 %% base laid whole holds at its end are none of it -- the 0.110 model's virtual first base `C2' over `C2 : C0, C1' and `C1 : virtual
 %% C0' holds its virtual C0 at 16, past the plain one at 0, and `C3 : virtual C2' was 40 bytes for clang's 32

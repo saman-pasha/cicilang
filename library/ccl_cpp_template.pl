@@ -325,7 +325,7 @@ cpp_type(base(Q, [decltype(paren(E))]), T) :- !, ( cpp_class_ctx(Cx) -> true ; C
     ( cpp_decltype_paren_src(E, E1, T01) -> cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_refuse(0, decltype_unknown) ).
 cpp_type(base(Q, [decltype(E)]), T) :- cpp_decltype_declared(E, T0), !, cpp_merge_quals(Q, T0, T).   % AN UNPARENTHESIZED NAME'S DECLARED TYPE, before the desugaring folds a constant (0.199; cpp_decltype_declared/2)
 cpp_type(base(Q, [decltype(E)]), T) :- !, ( cpp_class_ctx(Cx) -> true ; Cx = none ), ( cpp_std_move_call(E, X) -> cpp_quiet_walk(Cx, X, X1), E1 = move(X1) ; cpp_quiet_walk(Cx, E, E1) ),   % `decltype(std::move(x))' typed before the desugaring drops the move of a value without owners (0.112)   % IN THE CLASS whose member the decltype is, where C++ looks its names up: `using type = decltype(__find_base(static_cast<_Tp *>(nullptr)))' names a static member of that class, and walked with no context the call stayed as written and had no type
-    cpp_uneval_members(E1), ( cpp_decltype_of(E1, T0) -> cpp_dep_uneval(E1), cpp_decltype_off(T0, T01), cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_refuse(0, decltype_unknown) ).   % an object's alignment or place is never its type's (0.206, cpp_storage_off/2)
+    cpp_uneval_members(E1), ( cpp_decltype_of(E1, T0) -> cpp_dep_uneval(E1), cpp_decltype_off(T0, T01), cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_no_path_member(E), cpp_refuse(0, decltype_unknown) ).   % an object's alignment or place is never its type's (0.206, cpp_storage_off/2)
 cpp_type(base(Q, [builtin_type(N, Args)]), T) :- !, cpp_builtin_type(N, Args, T0), cpp_merge_quals(Q, T0, T).
 cpp_type(base(_, [typedef(scoped(Path, N))]), _) :- memberchk(nonclass(A), Path), !, cpp_refuse(0, no_member_type(A, N)).   % a type has no member types (cpp_subst_path)
 %% ... NOR HAS AN ENUMERATION (1.6.214; [temp.deduct.general]/8): `op::h(E1)' over `template <class X, class = typename X::type> int h(X)' beside `int h(int)' took
@@ -476,6 +476,7 @@ cpp_decltype_of(E, T) :- ( E = addr(_) -> cpp_exact_type(E, T) ; ccl_type_of(E, 
 %% class being walked (its bases' and its enclosing classes' included) or one named through its class, then a variable at
 %% namespace scope that no member of the class hides. A function, `this', a name still `auto', a storage word (`static',
 %% `extern', `thread_local') and an object's own alignment (`aligned(E)', the entity's, never the type's) are left out.
+cpp_decltype_declared(id(N), T) :- atom(N), catch('$cpp_gbind'(N, T0), _, fail), \+ cpp_local(N), catch(cpp_type(T0, T1), _, fail), !, cpp_storage_off(T1, T).   % ... at namespace scope (1.6.214)
 cpp_decltype_declared(id(N), T) :- atom(N), ccl_locals(Fs), once(( member(F, Fs), memberchk(N-_, F) )), memberchk('$bn'(N)-rt(T0), F), catch(cpp_type(T0, T1), _, fail), !, cpp_decltype_off(T1, T).   % A STRUCTURED BINDING'S NAME, its referenced type (1.6.186, cpp_binding_rt/4)
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, ccl_fr_find('$ccl_scope', N, T0), !, cpp_decltype_entity(T0, T).
 cpp_decltype_declared(id(N), T) :- atom(N), ccl_func_name(N), cpp_fsig_literal(N, S), cpp_string_literal(S, T), !.   % THE FUNCTION'S OWN NAME, a variable of an array type (1.6.218; [dcl.fct.def.general]/8): `decltype(__func__)' is `const char[5]', where the literal's was `const char (&)[5]'
@@ -1608,7 +1609,7 @@ cpp_instantiate_function__(F, Explicit, As, Name) :-
         (   Body == none, cpp_ita_fn_instance(F, TPs, B, Ret, Ps, V, Name0) -> Name = Name0   % declared here, DEFINED in the shipped library: its own C++ symbol
         ;   cpp_instance_name(FN, TPs, B, Name) ),
         catch(cpp_instantiate_function_(F, TPs, B, L, Sto, Ret, Ps, V, Body, Name), error(not_lowered(W), H),
-              ( W = empty_fold(Op), cpp_fold_line(Body, Op, FL) -> assertz('$cpp_inst_err'(W-FL, Name)), throw(error(not_lowered(W), where(file, line(FL)))) ; ( W = instance_refused(_, _) ; W = deleted_call(_, _, _) ) -> throw(error(not_lowered(W), H)) ; throw(error(not_lowered(instance_refused(Name, W)), H)) )) ).   % A CANDIDATE HELD, and its body refused: the refusal is THAT, named -- a deleted specialization chosen is the call's own (0.258)
+              ( W = empty_fold(Op), cpp_fold_line(Body, Op, FL) -> assertz('$cpp_inst_err'(W-FL, Name)), throw(error(not_lowered(W), where(file, line(FL)))) ; ( W = instance_refused(_, _) ; W = deleted_call(_, _, _) ) -> ( nb_current('$cpp_del_spec', sp(Name, SL)) -> nb_setval('$cpp_del_spec', none), cpp_del_tmpl(F, SL, TPs, B, As) ; true ), throw(error(not_lowered(W), H)) ; throw(error(not_lowered(instance_refused(Name, W)), H)) )) ).   % A CANDIDATE HELD, and its body refused: the refusal is THAT, named -- a deleted specialization chosen is the call's own (0.258)
 %% ... TWO THAT NOTHING ORDERS ARE AN AMBIGUOUS CALL ([over.match.best]/2, [temp.func.order]; 1.6.214): `q(a)' over `template <class T> int q(T)' and
 %% `q(const T &)', `r(x)' over `r(T &)' and `r(T)' and `u(1, 2)' over `u(T, int)' and `u(int, T)' called the first declared, with no word. Asked of the program's
 %% templates of type parameters alone, with no default and no constraint, whose parameters for these arguments are of the same types, one a reference or not
@@ -1616,8 +1617,8 @@ cpp_tmpl_tied(F, H, Hs) :- ( atom(F), \+ catch('$cpp_lib'(F), _, fail) -> cpp_tm
 %% ... a class's member and its constructor by the same rule, of one list of qualifiers
 cpp_tmpl_tied(Who, As, H0, Hs0) :-
     (   Hs0 = [_, _|_], nb_getval('$cpp_in_lib', no), cpp_tie_fn(H0, H), cpp_tie_plain(H, _), H = h(_, _, _, _, Cv-_), findall(X, ( member(X0, Hs0), cpp_tie_fn(X0, X), X = h(_, _, _, _, Cv-_) ), Hs1), cpp_defined_first(Hs1, Hs), member(Y, Hs), Y \== H, cpp_tie_plain(Y, _), cpp_tie_types(H, Y), \+ cpp_tie_orders(H, Y)
-    ->  ( Who = fn([F]) -> Pl = fn(F, L), Wd = function ; arg(1, Who, C), Pl = in(C, L), ( Who = ctor(_, _) -> Wd = constructor ; Wd = function ) ),
-        findall(n(Pl, Ws), ( member(X, Hs), ( X == H -> true ; cpp_tie_plain(X, _), cpp_tie_types(H, X), once(( ( Z = H ; member(Z, Hs), Z \== H, Z \== X, cpp_tie_types(H, Z), \+ cpp_tie_orders(H, Z) ), \+ cpp_tie_orders(Z, X) )) ), X = h(_, TPs, function(L, _, _, _, _, _, _), B, _),
+    ->  ( Who = fn([F]) -> Pl = fn(F, L), Wd = function ; Who = joined(_, NHs) -> Pl = fn(G, L), Wd = function ; arg(1, Who, C), Pl = in(C, L), ( Who = ctor(_, _) -> Wd = constructor ; Wd = function ) ),
+        findall(n(Pl, Ws), ( member(X, Hs), ( X == H -> true ; cpp_tie_plain(X, _), cpp_tie_types(H, X), once(( ( Z = H ; member(Z, Hs), Z \== H, Z \== X, cpp_tie_types(H, Z), \+ cpp_tie_orders(H, Z) ), \+ cpp_tie_orders(Z, X) )) ), X = h(_, TPs, function(L, _, _, _, _, _, _), B, _), ( Who = joined(_, _) -> once(( member(G-X1, NHs), X1 == X )) ; true ),
             findall(W, ( member(tparam(_, P, _), TPs), memberchk(P-T, B), ( cpp_is_type(T) -> ir_type_text(T, S) ; ccl_const_eval(T, S) ), atomic_list_concat([P, ' = ', S], W) ), Bs), atomic_list_concat(Bs, ', ', BS), Ws = ['candidate ', Wd, ' [with ', BS, ']'] ), Ns),
         cpp_tied_word(Who, As, W1), cpp_noted(W1, Ns, W0), cpp_refuse_prog(W0)
     ;   true ).
@@ -1668,17 +1669,20 @@ cpp_unlined_list([A|As], [U|Us]) :- cpp_unlined(A, U), cpp_unlined_list(As, Us).
 cpp_line_functor(F) :- memberchk(F, [assume, break, case, continue, declaration, declare, default, defer, do, expr, for, for_each, goto, if, ifce, label, return, static_assert, switch, try, typedef, using, while, if_constexpr, if_consteval, co_return, bindings, function, method, ctor, dtor, template, include, directive, extern_c, namespace]).
 cpp_fn_merge_defaults(F, Cands, Merged) :-
     findall(k(K, TPs, Fn), ( member(TPs-Fn, Cands), Fn = function(_, _, _, _, Ps, _, _), cpp_params_key(Ps, K) ), Keyed),   % each key once
-    findall(TPs1-Fn, ( member(k(K, TPs0, Fn0), Keyed), cpp_fn_lend_defaults(F, K, TPs0, Keyed, TPs1), cpp_fn_lend_params(TPs0, Fn0, Keyed, Fn) ), Merged).
+    findall(TPs1-Fn, ( member(k(K, TPs0, Fn0), Keyed), cpp_fn_lend_defaults(F, K, TPs0, Fn0, Keyed, TPs1), cpp_fn_lend_params(TPs0, Fn0, Keyed, Fn) ), Merged).
 %% ... AND THE DEFAULTS OF ITS FUNCTION PARAMETERS ([dcl.fct.default]/4; 1.6.196): `template <class T> T f(T a, T b = 5); template <class T> T f(T a, T b) { ... }' called `f(1)' took the declaration, which
 %% has no body, and the link had no `int f<int>(int, int)'; the declaration's template parameters renamed to the definition's (`template <class U> U f(U x, U y) { ... }')
 cpp_fn_lend_params(TPs0, function(L, S, R, N, Ps0, V, B), Keyed, function(L, S, R, N, Ps, V, B)) :- B \== none, is_list(Ps0), length(Ps0, NP), length(TPs0, NT),
-    member(k(_, TPs2, function(_, _, _, _, Ps2, V2, none)), Keyed), is_list(Ps2), member(param(_, _, _), Ps2), length(Ps2, NP), length(TPs2, NT), V2 == V,
-    catch(( cpp_rename_params(TPs2, TPs0, Rn), ( Rn == [] -> Ps3 = Ps2 ; cpp_subst(Ps2, Rn, Ps3) ) ), _, fail), cpp_params_alike(Ps3, Ps0), !, cpp_params_join(Ps0, Ps3, Ps).
+    member(Own, [yes, no]), member(k(_, TPs2, function(_, _, R2, _, Ps2, V2, none)), Keyed), is_list(Ps2), member(param(_, _, _), Ps2), length(Ps2, NP), length(TPs2, NT), V2 == V,   % (the declaration of its own result first, 1.6.214)
+    catch(( cpp_rename_params(TPs2, TPs0, Rn), ( Rn == [] -> Ps3 = Ps2, R3 = R2 ; cpp_subst(Ps2, Rn, Ps3), cpp_subst(R2, Rn, R3) ) ), _, fail), ( Own == no -> true ; R3 == R ), cpp_params_alike(Ps3, Ps0), !, cpp_params_join(Ps0, Ps3, Ps).
 cpp_fn_lend_params(_, Fn, _, Fn).
 cpp_params_alike([], []).
 cpp_params_alike([P|Ps], [Q|Qs]) :- cpp_param_t(P, T1), cpp_param_t(Q, T2), T1 == T2, cpp_params_alike(Ps, Qs).
-cpp_fn_lend_defaults(F, K, TPs0, Keyed, TPs) :-
-    findall(F-tmpl(TPs2, x), ( member(k(K, TPs2, _), Keyed), TPs2 \== TPs0, cpp_same_tparams(TPs0, TPs2) ), Ts),
+%% (1.6.214: two templates that differ in their result alone, `typename EnIf<(sizeof(T) > 4), int>::type f(T)' and its opposite, are two: a definition takes the defaults of the declaration of its own
+%% result where one stands, and the first declared lent its own to both, WRONG WITH NO WORD; [temp.over.link]/6)
+cpp_fn_lend_defaults(F, K, TPs0, Fn0, Keyed, TPs) :- Fn0 = function(_, _, R0, _, _, _, _),
+    findall(r(R, F-tmpl(TPs2, x)), ( member(k(K, TPs2, function(_, _, R, _, _, _, _)), Keyed), TPs2 \== TPs0, cpp_same_tparams(TPs0, TPs2) ), Rs), findall(T, member(r(R0, T), Rs), Ts0),
+    ( Ts0 == [] -> findall(T, member(r(_, T), Rs), Ts) ; Ts = Ts0 ),
     ( Ts == [] -> TPs = TPs0 ; cpp_merge_defaults(F, TPs0, Ts, TPs) ).
 %% ... a REDECLARATION only: the same template parameters, kind for kind and name for name (another overload over
 %% the same value parameters lends nothing -- its defaults mean something else)
@@ -1868,7 +1872,8 @@ cpp_tdef_fault(d(_, FL, _, _, Body, _, _), E0) :- cpp_tdef_sure(E0), \+ ( ck_sub
     ( ck_sub_term(S, Body), compound(S), S =.. [F, L1|_], L1 == L, F \== block, F \== '[|]', cpp_tdef_simple(S) -> ( catch(cpp_rc_cands(E, L, S), _, fail) -> true ; true ) ; true ),
     ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$ir_fail_note', none), nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [e(E, Nt, L)|Fs]).
 cpp_tdef_simple(S) :- functor(S, F, _), memberchk(F, [expr, return, declaration]).
-cpp_tdef_sure(error(not_lowered(W0), where(_, _))) :- ( W0 = with_notes(W, _) -> true ; W = W0 ), compound(W), functor(W, F, _),
+cpp_tdef_sure(error(not_lowered(W0), where(_, _))) :- ( W0 = with_notes(W, _) -> true ; W = W0 ), compound(W), functor(W, F, _), \+ ( W = access(_, C, _), '$cpp_afriend'(C, Fr), Fr \= class(_) ),   % (a friend function template may be the one that is walked, 1.6.214)
+   
     memberchk(F, [init_mismatch, value_mismatch, return_mismatch, incompatible_assign, incompatible_ptr_assign, param_mismatch, cpp_no_conversion, no_matching_call, no_matching_member, no_matching_ctor,
         member_ref_none, member_ref_ptr, too_many_args, too_few_args, too_few_args_at_least, const_var, const_this, const_this_as, access, deleted_call, pointer_operand, not_contextually_bool, binary_operands, ref_temp_bind,
         ref_lvalue_bind, rref_lvalue_bind, ref_drops_bind, no_call_operator, dup_case, delete_nonptr, excess_at, not_callable, narrow_type, narrow_const, narrow_nonconst, case_narrow]).

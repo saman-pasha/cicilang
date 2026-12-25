@@ -166,7 +166,7 @@ cpp_std_over_user(PT, QT, A) :- cpp_uc_class(QT, CQ), cpp_twin_core(PT, KP), ccl
 cpp_uc_class(T0, C) :- catch(( cpp_type_or_self(T0, T1), once(ccl_resolve_type(T1, T)) ), _, fail), ( T = ref(_, X) -> cpp_type_const(X) ; T = rref(_, X) -> true ; X = T1 ), cpp_class_of_type(X, C), atom(C).
 %% the function that converts the argument to the class: a constructor of the class that is not explicit, or the argument's conversion function
 cpp_uc_by(C, A, By) :- ( A = init([item([], X)]) -> X \= init(_), \+ cpp_aggregate_class(C) ; A \= init(_), X = A ), catch(cpp_arg_type(X, XT0), _, fail), XT0 \== unknown, ccl_unref(XT0, XT),
-    ( catch(cpp_class_of_type(XT, D), _, fail) -> D \== C, \+ cpp_derives(D, C) ; D = none ),
+    ( catch(cpp_class_of_type(XT, D), _, fail) -> true ; D = none ),
     (   D \== none, catch(cpp_conv_result(D, base([], [typedef(C)]), R), _, fail) -> By = conv(R)
     ;   ( cpp_lib_class(C) -> cpp_uc_text(C, XT) ; cpp_converting_ctor(C, X), \+ cpp_ctor_none(copy, C, [X]) ), By = ctor(C) ).
 %% ... the library's classes that are asked, a string and a string's view of a character pointer, of char alone: a wide one's made `std::stoi("1")' ambiguous, a valid call (1.6.218)
@@ -247,9 +247,9 @@ cpp_exact_type(A, T) :- ( nb_getval('$cpp_in_lib', no), cpp_const_place_type(A, 
 %% (&)[4])' was `call to 'c' is ambiguous', a valid program, and `cr("abc")' over `cr(const char (&)[4])' and `cr(const char *)' called the second with no word, where
 %% clang++ finds the two exact. The program's code alone; an argument whose type is not known, and a class's, are not told
 cpp_ref_array_arg(PT0, A, V) :- nb_getval('$cpp_in_lib', no), ( PT0 = ref(_, X) ; PT0 = rref(_, X) ), cpp_type_or_self(X, X1), catch(ccl_resolve_type(X1, arr(B, E)), _, fail), !,
-    ( cpp_string_literal(A, AT) -> true ; catch(cpp_exact_type(A, AT0), _, fail), AT0 \== unknown, ccl_unref(AT0, AT) ), \+ cpp_class_of_type(AT, _),
+    ( cpp_string_literal(A, AT) -> true ; catch(cpp_exact_type(A, AT0), _, fail), AT0 \== unknown, cpp_unref_all(AT0, AT) ), \+ cpp_class_of_type(AT, _),
     (   catch(ccl_resolve_type(AT, arr(B2, E2)), _, fail), ( B == none -> true ; catch(( ccl_const_eval(B, K), ccl_const_eval(B2, K2) ), _, fail) -> K == K2 ; true ),
-        ccl_resolve_type(E, RE), ccl_resolve_type(E2, RE2), cpp_strip_quals(RE, Q, RE0), cpp_strip_quals(RE2, Q2, RE20), cpp_type_key(RE0, KE), cpp_type_key(RE20, KE2), KE == KE2, \+ ( member(W, [const, volatile]), memberchk(W, Q2), \+ memberchk(W, Q) ) -> V = exact ; V = misfit ).
+        ccl_resolve_type(E, RE), ccl_resolve_type(E2, RE2), cpp_strip_quals(RE, Q, RE0), cpp_strip_quals(RE2, Q2, RE20), cpp_type_key(RE0, KE), cpp_type_key(RE20, KE2), KE == KE2, \+ ( member(W, [const, volatile]), memberchk(W, Q2), \+ memberchk(W, Q) ) -> ( member(W1, [const, volatile]), memberchk(W1, Q), \+ memberchk(W1, Q2) -> V = quals ; V = exact ) ; V = misfit ).   % one of more qualifiers after the array's own ([over.ics.rank]/3.2.6): `w(const int (&)[2])' declared before `w(int (&)[2])' took an `int[2]'
 %% A NON-CONST LVALUE REFERENCE IS NO EXACT MATCH FOR AN OBJECT OF MORE QUALIFIERS (1.6.51; [dcl.init.ref]/5): `r(a)' of
 %% `void r(int &)' over a `const int a' took the exact road, the bare types alike, and built, and so did `const int &' over a
 %% `volatile int'; the general road's misfit
