@@ -1,0 +1,43 @@
+// ... and the values: a letter's range, a void one, a cast, a tie, a name
+void v(void); struct B { char a[64]; }; struct R { int x; }; extern int arr[]; 
+void f(int p, const int c, double d, struct B b, struct R r, int *q, void *w) {
+  asm("nop" : "=r"(p) : "n"(p));
+  asm("nop" :: "i"(p));
+  asm("nop" :: "I"(77));
+  asm("nop" :: "I"(p));
+  asm("nop" :: "ri"(p));
+  asm("nop" : "=r"(c));
+  asm("nop" : "=r"(b));
+  asm("nop" : "=r"(r));
+  asm("nop" : "=a"(d));
+  asm("nop" : "=x"(d));
+  asm("nop" :: "r"(v()));
+  asm("nop" :: "r"(b));
+  asm("nop" :: "a"(b));
+  asm("nop" : "=r"(*w));
+  asm("nop" : "=r"((long)p));
+  asm("nop" : "=r"(p) : "0"(d));
+  asm("nop" : "=r"(p) : "0"(q));
+  asm("nop" : "=r"(q) : "0"(p));
+  asm("nop" : "=r"(d) : "0"(p));
+  asm("nop" : "=r"(p), "=r"(d) : "0,1"(p));
+  asm("nop %3" : "=r"(p) : "r"(p));
+  asm("nop %[zz" : [a] "=r"(p));
+  asm("nop %[]" : [a] "=r"(p));
+  asm("nop %[zz]" : [a] "=r"(p));
+  asm("nop %l0" : "=r"(p));
+  asm("nop %z0" : "=r"(p));
+  asm("nop %b0 %w0 %k0 %q0" : "=r"(p));
+  asm("nop %" : "=r"(p));
+  asm("nop %b" : "=r"(p));
+  asm("nop %%0 %= {a|b}" : "=r"(p));
+  asm("nop" :: "rm"(p + 1));
+  asm("nop" :: "g"(3));
+  asm("nop" :: "m"(v));
+  asm("nop" :: "m"(q[1]));
+  asm("nop" : "=r"(arr));
+  asm("nop" : "+r"(p) : "0"(p));
+  asm("nop" : "=m"(b) : "0"(b));
+  asm("nop" : "=&r"(p), "=@ccz"(p));
+  asm("nop" : "=&m"(p), "+&m"(p));
+}

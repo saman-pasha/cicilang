@@ -140,9 +140,6 @@ cpp_eval_ref_fn(F) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, _, _)) 
 %% trap. A constexpr variable of such an initializer was made at run time with no word (cpp_constexpr_folds/5), and 0.72's road folded an overflow
 cpp_eval_fault(K) :- nb_setval('$cpp_eval_faulted', yes),
     ( nb_current('$cpp_eval_why', none) -> ( nb_current('$cpp_eval_line', L) -> true ; L = 0 ), ( nb_current('$cpp_eval_callers', Fs) -> true ; Fs = [] ), nb_setval('$cpp_eval_why', why(K, L, Fs)) ; true ), fail.
-%% ... AND A CALL IN AN ARM THAT A CONDITION WITH NO VALUE LEAVES IS NOT MADE INSIDE A CALL (1.6.214): the program's `b ? gcd(b, a % b) : a' over values that a template's walk
-%% does not know yet called itself to the evaluation's depth, 512 calls of terms that double, a build with no end. The whole is no constant, whatever the arm gives
-cpp_eval_open_calls(E) :- nb_current('$cpp_in_lib', no), \+ cpp_fold_depth(0), cpp_term_calls(E), !.
 %% a goal whose faults are none of the evaluation's: an arm that an unknown condition leaves
 cpp_eval_unfaulted(G) :- ( nb_current('$cpp_eval_why', W) -> true ; W = none ), ( nb_current('$cpp_eval_faulted', Q) -> true ; Q = no ), nb_setval('$cpp_eval_why', off),
     ( catch(G, X, ( cpp_eval_why_back(W, Q), throw(X) )) -> cpp_eval_why_back(W, Q) ; cpp_eval_why_back(W, Q), fail ).
@@ -439,13 +436,13 @@ cpp_eval_reduce(cast(base(_, [void]), E), Env, int(0)) :- !, ( E = id(_) -> true
 cpp_eval_reduce(E, Env, R) :- cpp_eval_effect_place(E, P), cpp_eval_placeish(P), !, cpp_eval_effect(E, Env, _, V), cpp_eval_lit(V, R).
 cpp_eval_reduce(cond(C, A, B), Env, R) :- !, cpp_eval_reduce(C, Env, C1),   % THE CONDITION REDUCED ONCE (0.165): one that did not fold went down the generic road and was reduced again, 2^n down a chain of n
     (   cpp_eval_value(C1, CV) -> ( \+ cpp_eval_false(CV) -> cpp_eval_reduce(A, Env, R) ; cpp_eval_reduce(B, Env, R) )
-    ;   \+ cpp_eval_open_calls(A), \+ cpp_eval_open_calls(B), cpp_eval_unfaulted(( cpp_eval_reduce(A, Env, A1), cpp_eval_reduce(B, Env, B1) )), R = cond(C1, A1, B1) ).
+    ;   cpp_eval_unfaulted(( cpp_eval_reduce(A, Env, A1), cpp_eval_reduce(B, Env, B1) )), R = cond(C1, A1, B1) ).
 cpp_eval_reduce(bin('&&', A, B), Env, R) :- !, cpp_eval_reduce(A, Env, A1),
     (   cpp_eval_value(A1, AV) -> ( cpp_eval_false(AV) -> R = int(0) ; cpp_eval_expr(B, Env, BV), ( cpp_eval_false(BV) -> R = int(0) ; R = int(1) ) )
-    ;   \+ cpp_eval_open_calls(B), cpp_eval_unfaulted(cpp_eval_reduce(B, Env, B1)), cpp_eval_bin_rest('&&', A1, B1, R) ).
+    ;   cpp_eval_unfaulted(cpp_eval_reduce(B, Env, B1)), cpp_eval_bin_rest('&&', A1, B1, R) ).
 cpp_eval_reduce(bin('||', A, B), Env, R) :- !, cpp_eval_reduce(A, Env, A1),
     (   cpp_eval_value(A1, AV) -> ( \+ cpp_eval_false(AV) -> R = int(1) ; cpp_eval_expr(B, Env, BV), ( cpp_eval_false(BV) -> R = int(0) ; R = int(1) ) )
-    ;   \+ cpp_eval_open_calls(B), cpp_eval_unfaulted(cpp_eval_reduce(B, Env, B1)), cpp_eval_bin_rest('||', A1, B1, R) ).
+    ;   cpp_eval_unfaulted(cpp_eval_reduce(B, Env, B1)), cpp_eval_bin_rest('||', A1, B1, R) ).
 cpp_eval_reduce(compound_lit(T, I), Env, R) :- cpp_eval_init(T, I, Env, _, V), !, cpp_eval_lit(V, R).
 cpp_eval_reduce(stmt_expr(block(Ss)), Env, R) :- append(Ss0, [expr(_, Last)], Ss), append(Ss0, ['$value'(Last)], Ss1), cpp_eval_stmts(Ss1, Env, _, ret(V)), !, cpp_eval_lit(V, R).   % its last expression's value, taken before its block's defers run (0.257)
 %% TRANSIENT ALLOCATION ([expr.const]/5.18, /5.19; C++20's P0784; 0.257): a new-expression's block from a replaceable global
@@ -877,8 +874,8 @@ cpp_eval_ref_through(E, Env, A0, A) :- cpp_eval_load(A0, V), V = ptr(_, _), cpp_
 cpp_eval_ref_through(_, _, A, A).
 %% the hops from an object's class down to a base's sub-object, as the desugaring names them (cpp_base_hops/3: `$base',
 %% `$base$K'), where the cast's class is a base of the operand's
-cpp_eval_base_path(T, E, Env, Hops) :- T =.. [_, _, BT], cpp_eval_class_named(BT, B), cpp_eval_type_of(E, Env, ET0),
-    ( cpp_eval_ref_type(ET0) -> ET0 =.. [_, _, ET] ; ET = ET0 ), cpp_eval_class_named(ET, D), D \== B,
+cpp_eval_base_path(T, E, Env, Hops) :- T =.. [_, _, BT], catch(cpp_class_of_type(BT, B), _, fail), cpp_eval_type_of(E, Env, ET0),
+    ( cpp_eval_ref_type(ET0) -> ET0 =.. [_, _, ET] ; ET = ET0 ), catch(cpp_class_of_type(ET, D), _, fail), D \== B,
     catch(once(cpp_base_hops(D, B, Hops)), _, fail), Hops \== [].
 %% A POINTER OR A REFERENCE TO A CLASS CONVERTED TO ITS BASE'S OR ITS DERIVED CLASS'S, as the lowering converts it (0.258, ir_convert/6):
 %% up, the base sub-object's path added; down, taken off. A first base's step is dropped where it ends a path: its sub-object is
@@ -907,13 +904,11 @@ cpp_eval_ret_type(F, Ret) :- atom(F), ( '$cpp_out'(F, function(_, _, Ret, F, _, 
 %% the hops with the first bases' steps that end them dropped
 cpp_eval_trim_base(Hops0, Hops) :- append(Hops, Tail, Hops0), \+ ( member(H, Tail), H \== '$base' ), !.
 %% the class a pointer type or a reference type names, or a class type's own
-cpp_eval_target_class(T0, C) :- cpp_eval_unref(T0, T1), ( catch(ccl_resolve_type(T1, ptr(_, T)), _, fail) -> true ; T = T1 ), cpp_eval_class_named(T, C).
-%% ... a plain struct too, a base that is no class of the desugaring's (1.6.214): `g(d)' of a `const B &' over `struct D : A, B' read A's members
-cpp_eval_class_named(T, C) :- ( catch(cpp_class_of_type(T, C), _, fail) -> true ; nb_getval('$cpp_in_lib', no), catch(cpp_rec_tag(T, C), _, fail) ).
+cpp_eval_target_class(T0, C) :- cpp_eval_unref(T0, T1), ( catch(ccl_resolve_type(T1, ptr(_, T)), _, fail) -> true ; T = T1 ), catch(cpp_class_of_type(T, C), _, fail).
 cpp_eval_unref(T0, T) :- ( cpp_eval_ref_type(T0) -> T0 =.. [_, _, T] ; T = T0 ).
 %% THE STATIC CLASS OF AN EXPRESSION (0.258): what its pointer or its reference names, or an object's class -- a local's or a
 %% parameter's declared type, an address's operand, a cast's target
-cpp_eval_static_class(addr(X), Env, C) :- !, cpp_eval_type_of(X, Env, T0), cpp_eval_unref(T0, T), cpp_eval_class_named(T, C).
+cpp_eval_static_class(addr(X), Env, C) :- !, cpp_eval_type_of(X, Env, T0), cpp_eval_unref(T0, T), catch(cpp_class_of_type(T, C), _, fail).
 cpp_eval_static_class(cast(T, _), _, C) :- !, cpp_eval_target_class(T, C).
 cpp_eval_static_class(ccast(_, T, _), _, C) :- !, cpp_eval_target_class(T, C).
 cpp_eval_static_class(dyncast(_, _, _, T), _, C) :- !, cpp_eval_target_class(T, C).

@@ -1,0 +1,8 @@
+extern "C" int printf(const char *, ...);
+struct A { int a = 1; virtual int f(double) { return 10; } int f(int) { return 11; } virtual int f(const char *) const { return 12; } virtual int g(int) = 0; int g(double) { return 14; } virtual ~A() {} static int s(int) { return 15; } int s(double) { return 16; } };
+struct B : A { using A::f; using A::g; using A::s; int f(char *) { return 20; } int g(int) override { return 21; } int s(char *) { return 22; } };
+struct C : B { int f(double) override { return 30; } using B::f; int f(const char *) const override { return 32; } int g(int) override { return 33; } };
+template <class T> struct T1 : T { using T::f; int f(T *) { return 40; } int f(const char *) const override { return 42; } };
+struct AA { virtual int h(int) { return 50; } virtual int h(int) const { return 51; } int h(int, int) { return 52; } virtual ~AA() {} }; struct BB : AA { using AA::h; int h(int) const override { return 61; } };
+int main() { B b; C c; char q[] = "x"; B &rc = c; A &ra = c; const C &cc = c; printf("%d %d %d %d\n", b.f(2.5), b.f(1), b.f("x"), b.f(q)); printf("%d %d %d %d\n", rc.f(2.5), rc.f(1), rc.f("x"), rc.f(q)); printf("%d %d %d %d\n", c.f(2.5), c.f(1), c.f("x"), c.f(q)); printf("%d %d %d\n", ra.f(2.5), ra.f(1), cc.f("x")); printf("%d %d %d %d %d\n", b.g(1), b.g(2.5), rc.g(1), ra.g(1), ra.g(2.5)); printf("%d %d %d\n", b.s(1), b.s(2.5), b.s(q));
+  T1<B> t; B &rt = t; printf("%d %d %d %d %d\n", t.f(1), t.f(2.5), t.f("x"), t.f((B *) 0), rt.f("y")); BB bb; const BB &cb = bb; AA &ab = bb; const AA &ac = bb; printf("%d %d %d %d %d %d\n", bb.h(1), cb.h(1), ab.h(1), ac.h(1), bb.h(1, 2), ab.h(1, 2)); return 0; }
