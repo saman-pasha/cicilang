@@ -283,10 +283,20 @@ ck_member_lits([], []).
 ck_member_lits([unit(Is)|Us], [unit(Js)|Vs]) :- !, ck_ml_items(Is, Js), ck_member_lits(Us, Vs).
 ck_member_lits([U|Us], [U|Vs]) :- ck_member_lits(Us, Vs).
 ck_ml_items([], []).
-ck_ml_items([I|Is], [J|Js]) :- ( I = function(L, Sto, R, F, Ps, V, B0), nonvar(B0), B0 = block(_), \+ ck_library_fn(F), once(( ck_sub_term(X, B0), nonvar(X), X = assign('=', _, Y), nonvar(Y), ck_member_lit(Y, _) )) -> ck_ml(B0, B), J = function(L, Sto, R, F, Ps, V, B) ; J = I ), ck_ml_items(Is, Js).
+ck_ml_items([I|Is], [J|Js]) :- ( I = function(L, Sto, R, F, Ps, V, B0), nonvar(B0), B0 = block(_), \+ ck_library_fn(F), once(( ck_sub_term(X, B0), nonvar(X), ( X = assign('=', _, Y), nonvar(Y), ck_member_lit(Y, _) ; ck_ml_stored(X, _) ) )) -> ck_ml(B0, B), J = function(L, Sto, R, F, Ps, V, B) ; J = I ), ck_ml_items(Is, Js).
 ck_ml(T, T) :- \+ compound(T), !.
 ck_ml(assign('=', L0, R0), assign('=', L, R)) :- nonvar(R0), ck_member_lit(R0, R1), !, ck_ml(L0, L), ck_ml(R1, R).
-ck_ml(T0, T) :- T0 =.. [F|As0], ck_ml_all(As0, As), T =.. [F|As].
+ck_ml(T0, T) :- ck_ml_stored(T0, T1), !, ck_ml_kids(T1, T).
+ck_ml(T0, T) :- ck_ml_kids(T0, T).
+ck_ml_kids(T0, T) :- T0 =.. [F|As0], ck_ml_all(As0, As), T =.. [F|As].
+%% ... AND A PLAIN POINTER THAT A LITERAL GIVES THE RECORD THAT A POINTER NAMES IS A STORE INTO THAT MEMBER (1.6.214; C17 6.5.2.5/5): `*s = (struct sub){ 1, ctx, move(b->subs) };' over
+%% new memory and a parameter ctx was `a borrow stored where it cannot be followed', where `s->ctx = ctx;' is followed to where the record goes (ck_fl2/1, ck_mh_hold/4)
+ck_ml_stored(expr(L, assign('=', D, compound_lit(T, init(Is0)))), expr(L, E)) :- nonvar(D), D = deref(id(S)), atom(S), is_list(Is0), \+ ck_mentions(Is0, S), catch(ccl_members_of(T, Ms), _, fail), ck_ml_named(Is0, Ms, Ms, Is, Fs), Fs \== [], ck_ml_chain(Fs, S, assign('=', D, compound_lit(T, init(Is))), E).
+ck_ml_named([], _, _, [], []).
+ck_ml_named([item(Ds, V)|Is0], Ms, All, [item([field(F)], V1)|Is], Fs) :- nonvar(V), V \= init(_), ( Ds = [field(F)] -> append(_, [member(MT, F, _)|Ms1], All) ; Ds == [], Ms = [member(MT, F, _)|Ms1] ), !,
+    ( \+ ck_null(V), ck_is_pointer_type(MT), \+ ck_own_type(MT), \+ ccl_tie_of(MT, _) -> V1 = cast(ptr([], base([], [void])), int(0)), Fs = [F-V|Fs1] ; V1 = V, Fs = Fs1 ), ck_ml_named(Is0, Ms1, All, Is, Fs1).
+ck_ml_chain([], _, E, E).
+ck_ml_chain([F-V|Fs], S, E0, E) :- ck_ml_chain(Fs, S, comma(E0, assign('=', arrow(id(S), F), V)), E).
 ck_ml_all([], []).
 ck_ml_all([A|As], [B|Bs]) :- ck_ml(A, B), ck_ml_all(As, Bs).
 ck_member_lit(stmt_expr(block([declaration(_, _, _, [var(N, T, none)]), expr(_, E), expr(_, id(M))])), compound_lit(T, init([]))) :- M == N, atom(N), ( E = comma(call(id(memset), _), C) -> true ; C = E ), C = call(id(_), [addr(id(N1))]), N1 == N, !.   % `t_ = {};': made by its constructor of nothing else
@@ -829,6 +839,7 @@ ck_lv_test(E0, Ps, E) :- ck_lv_given(E0, Ps, E).
 ck_lv_reaches(all, _, _, _).
 ck_lv_reaches(alias, _, _, _).
 ck_lv_reaches(but(Ss), _, S, _) :- \+ memberchk(S, Ss).
+ck_lv_reaches(deep, K, _, Cs) :- memberchk(K, Cs).   % ... and by the pointer that a function gives for the object, `struct rec *r = at(a, 0); free(r->name);' (ck_lv_hands_out/1)
 ck_lv_reaches(in(K), K, _, Cs) :- memberchk(K, Cs).   % a field read whose pointee holds pointers: what they name may be freed through it, `free(s->n->t)', and the caller's borrow of it ends
 ck_lv_reaches(K0, K, _, _) :- atom(K0), ( K0 == K -> true ; atom_concat(K0, '.', K1), sub_atom(K, 0, _, _, K1) ).
 %% the field of that key points to memory that holds pointers
@@ -844,27 +855,38 @@ ck_lv_t(id(N), C, e(P, _), alias) :- !, N == P, C \== n.
 ck_lv_t(T, _, _, _) :- functor(T, F, _), memberchk(F, [int, str, sizeof, sizeof_type, alignof_type, alignof_expr, typeof, offsetof, float]), !, fail.
 ck_lv_t(deref(id(N)), C, e(P, _), all) :- N == P, !, C == w.
 ck_lv_t(index(id(N), I), C, e(P, _), all) :- N == P, I == int(0), !, C == w.
-ck_lv_t(index(A, I), C, E, X) :- !, ( E = e(P, Ref), ck_lv_chain(A, P, Ref, K), ck_is_array_key(K), ck_lv_t(A, C, E, X) ; ck_lv_t(A, r, E, X) ; ck_lv_t(I, r, E, X) ).
+ck_lv_t(index(A, I), C, E, X) :- !, ( E = e(P, Ref), ck_lv_chain(A, P, Ref, K), ck_is_array_key(K), ck_lv_t(A, C, E, X) ; ck_lv_through(C, C1), ck_lv_t(A, C1, E, X) ; ck_lv_t(I, r, E, X) ).
+ck_lv_t(arrow(A, _), C, E, X) :- ck_lv_through(C, t), !, ck_lv_t(A, t, E, X).
+ck_lv_t(deref(A), C, E, X) :- ck_lv_through(C, t), !, ck_lv_t(A, t, E, X).
+ck_lv_t(addr(A), C, E, X) :- ck_lv_through(C, t), E = e(P, Ref), A \= id(_), \+ ck_lv_chain(A, P, Ref, _), !, ck_lv_t(A, t, E, X).
+ck_lv_t(return(_, A), _, E, X) :- !, ck_lv_t(A, t, E, X).
 ck_lv_t(member(A, _), C, E, X) :- !, ck_lv_t(A, C, E, X).
 ck_lv_t(cast(_, A), C, E, X) :- !, ck_lv_t(A, C, E, X).
 ck_lv_t(cond(A, B, D), C, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, C, E, X) ; ck_lv_t(D, C, E, X) ).
 ck_lv_t(comma(A, B), C, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, C, E, X) ).
 ck_lv_t(not(A), _, E, X) :- !, ck_lv_t(A, n, E, X).
-ck_lv_t(bin(Op, A, B), _, E, X) :- !, ( memberchk(Op, ['==', '!=', '&&', '||']) -> C = n ; C = r ), ( ck_lv_t(A, C, E, X) ; ck_lv_t(B, C, E, X) ).
+ck_lv_t(bin(Op, A, B), C0, E, X) :- !, ( memberchk(Op, ['==', '!=', '&&', '||']) -> C = n ; ck_lv_through(C0, C) ), ( ck_lv_t(A, C, E, X) ; ck_lv_t(B, C, E, X) ).
 ck_lv_t(expr(_, A), _, E, X) :- !, ck_lv_t(A, n, E, X).
 ck_lv_t(if(_, A, B, D), _, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, r, E, X) ; ck_lv_t(D, r, E, X) ).
 ck_lv_t(while(_, A, B), _, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, r, E, X) ).
 ck_lv_t(do(_, B, A), _, E, X) :- !, ( ck_lv_t(A, n, E, X) ; ck_lv_t(B, r, E, X) ).
 ck_lv_t(for(_, I, A, S, B), _, E, X) :- !, ( ck_lv_t(I, n, E, X) ; ck_lv_t(A, n, E, X) ; ck_lv_t(S, n, E, X) ; ck_lv_t(B, r, E, X) ).
 ck_lv_t(assign(_, L, R), _, E, X) :- !, ( ( ck_lv_named(L, E) -> X = all ; ck_lv_t(L, w, E, X) ) ; ck_lv_taken(R, E, X) ).
-ck_lv_t(var(_, T, I), _, E, X) :- !, ( ( T = ref(_, _) ; T = rref(_, _) ) -> ck_lv_t(I, w, E, X) ; ck_lv_taken(I, E, X) ).
-ck_lv_t(call(F, As), _, E, X) :- !, ( ck_lv_t(F, r, E, X) ; nth1(I, As, A), ck_lv_arg(F, I, A, E, X) ).
+ck_lv_t(var(_, T, I), _, E, X) :- !, ( ( T = ref(_, _) ; T = rref(_, _) ) -> ck_lv_t(I, w, E, X) ; nonvar(I), I \= move(_), catch(( ccl_resolve_type(T, T1), ccl_is_arith(T1) ), _, fail) -> ck_lv_t(I, t, E, X) ; ck_lv_taken(I, E, X) ).
+ck_lv_t(call(F, As), C, E, X) :- !, ( ck_lv_t(F, r, E, X) ; nth1(I, As, A), ck_lv_arg(F, I, A, E, X) ; C == r, E = e(P, _), \+ \+ ck_sub_term(id(P), As), ck_lv_hands_out(F), X = deep ).
 ck_lv_t(T, _, E, X) :- T =.. [F|As], ( F == addr -> C = w ; C = r ), member(A, As), ck_lv_t(A, C, E, X).
 %% ... C++: the object of a reference parameter by its name, `v = S{};' as `*v = S{};' and `t = move(v);' as `t = move(*v);' (1.6.214): the name was taken for another holder of the
 %% object, so a caller's record that the function left with null fields was `owner leaked' or `owner overwritten while live' after the call
 ck_lv_named(E, e(P, yes)) :- E == id(P).
 ck_lv_taken(R, E, _) :- nonvar(R), R = move(V), ck_lv_named(V, E), !, fail.
 ck_lv_taken(R, E, X) :- ck_lv_t(R, r, E, X).
+%% ... a value that is returned, computed with, compared or read by a function that takes it as const goes to nobody that could free what it points to (1.6.214): context `t',
+%% through an element, a star and an arrow. `T *end() { return v + n; }' over records that hold a pointer ended the caller's borrow of v, so `for (T *p = a.begin(); p != a.end();
+%% ++p)' and a range-based for over the program's own container were `use of a borrow after a call that may replace its owner'
+ck_lv_through(C, C1) :- ( memberchk(C, [n, t]) -> C1 = t ; C1 = r ).
+%% ... but where the function that gets it keeps what a call gives of it, a pointer to what holds pointers that is not const
+ck_lv_hands_out(F) :- nonvar(F), F = id(G), atom(G), catch(ccl_declared(G, T0), _, fail), catch(ccl_resolve_type(T0, fn(R, _, _)), _, fail), !, ( R = ref(_, PT) -> true ; catch(ccl_resolve_type(R, ptr(_, PT)), _, fail) ), \+ ck_const_type(PT), ck_carries_type(PT).
+ck_lv_hands_out(_).
 %% a chain of members from the parameter, by its key in the function's own walk; a C++ reference's is written with a dot
 ck_lv_chain(arrow(E, F), P, no, K) :- E == id(P), atom(F), !, atomic_list_concat([P, '->', F], K).
 ck_lv_chain(member(E, F), P, Ref, K) :- nonvar(E), atom(F), ( ( Ref == yes -> E == id(P) ; E == deref(id(P)) -> true ; E == index(id(P), int(0)) ) -> atomic_list_concat([P, '->', F], K) ; ck_lv_chain(E, P, Ref, K0), atomic_list_concat([K0, '.', F], K) ).
@@ -872,6 +894,7 @@ ck_lv_chain(member(E, F), P, Ref, K) :- nonvar(E), atom(F), ( ( Ref == yes -> E 
 ck_lv_arg(F, I, A0, e(P, Ref), X) :- ck_strip_casts(A0, A), ( A == id(P) -> true ; Ref == yes, A == addr(id(P)) ), !,
     ( ck_lv_known(F), ck_param_const_pointee(F, I) -> fail ; ck_lv_known(F), F = id(G), ccl_nm_get('$ck_leaves', G, Ls), memberchk(lv(I, Ss, _, _), Ls), Ss \== [] -> X = but(Ss) ; X = all ).
 ck_lv_arg(F, I, A0, e(P, Ref), _) :- ck_strip_casts(A0, A), nonvar(A), A = addr(B), ck_lv_chain(B, P, Ref, _), ck_lv_known(F), ck_param_const_pointee(F, I), !, fail.
+ck_lv_arg(F, I, A, E, X) :- ck_lv_known(F), ( ck_param_const_pointee(F, I) -> true ; ck_callee_params(F, Ps), ccl_nth(I, Ps, param(PT, _)) -> catch(( ccl_resolve_type(PT, PT1), ccl_is_arith(PT1) ), _, fail) ; F = id(G), ck_c_library_name(G) ), !, ck_lv_t(A, t, E, X).   % ... of a function that frees nothing through it: a pointer to const, a number, printf's
 ck_lv_arg(F, I, A, E, X) :- ( ccl_lang(cpp), ( \+ ck_lv_known(F) -> true ; ck_callee_params(F, Ps), ccl_nth(I, Ps, param(PT, _)), ( PT = ref(_, _) ; PT = rref(_, _) ) ) -> C = w ; C = r ), ck_lv_t(A, C, E, X).
 %% a function by its name, which no parameter and no local of the body has taken
 ck_lv_known(F) :- nonvar(F), F = id(G), atom(G), nb_getval('$ck_lv_names', Ns), \+ memberchk(G, Ns), catch(ccl_declared(G, T), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail).

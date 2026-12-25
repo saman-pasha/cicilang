@@ -726,3 +726,17 @@ elemptr|f|elemptr_bad3.c|
 elemptr|f|elemptr_bad4.c|
 elemptr|f|elemptr_bad5.c|
 elemptr|f|elemptr_bad6.cpp|
+lend|e|lend1.c|
+lend|e|lend2.cpp|
+lend|f|lend_bad1.c|
+lend|f|lend_bad2.c|
+lend|f|lend_bad3.c|
+lend|f|lend_bad4.c|
+lend|f|lend_bad5.c|
+lend|f|lend_bad6.c|
+litmem|e|litmem1.c|
+litmem|f|litmem_bad1.c|
+litmem|f|litmem_bad2.c|
+litmem|f|litmem_bad3.c|
+litmem|f|litmem_bad4.c|
+litmem|e|litmem2.c|

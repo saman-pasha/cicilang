@@ -12374,6 +12374,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   topic `anonbrace`. (1.6.214)
 - A FUNCTION DECLARED AGAIN THROUGH A TYPEDEF IS ONE FUNCTION TO THE RANKS OF ITS CALL ([dcl.fct]/5; 1.6.214; `cpp_twin_ambiguous/4`, `cpp_rank_ambiguous/4`): `int mine(size_t n);` and `int
   mine(unsigned long n) { ... }` were `call to 'mine' is ambiguous` since overloads that are only declared are asked too. The lists' topics `typedefdup`, `clink`, `cppdep`. (1.6.214)
+- A PLAIN POINTER THAT A LITERAL GIVES THE RECORD THAT A POINTER NAMES IS A STORE INTO THAT MEMBER TO THE SAFE PART (1.6.214;
+  C17 6.5.2.5/5; `ck_ml_stored/2`): `*s = (struct sub){ 1, ctx, move(b->subs) };` over new memory and a parameter ctx, and
+  `*l = (struct it){ 1, s };` over the caller's object, were `a borrow stored where it cannot be followed`, where `s->ctx = ctx;`
+  is followed to where the record goes, and the caller's record holds what it was given. Own and tied items stay the
+  literal's, and a literal that reads the record itself stays whole. `litmem1.c`, `litmem2.c`; refused, `litmem_bad1.c` to
+  `litmem_bad4.c`. (1.6.214)
 - A RECORD MADE BY A STATEMENT EXPRESSION FROM ITS MEMBERS' VALUES IS THEIR COMPOUND LITERAL TO THE SAFE PART (1.6.214; `ck_member_lits/2`): `t_ = Tok{'s', s, n};` and `t_ = {};` in a member function
   over a struct with default member initializers, which the desugaring makes a statement expression, and C's `l->t = ({ struct tok t; t.b = s; t; });` were `no owner behind`, where the same store
   over a struct with none was taken. The lists' topic `toklit`. (1.6.214)
@@ -23017,6 +23023,15 @@ in the first topic (The ccllib gate).
   the struct, and the null one not where the argument may name another struct. A function of a type macro's C text has
   none: each call that may change a container ends its borrows. `leave1.c`, `leavep1.cpp`; refused, `leave_bad1.c` to
   `leave_bad13.c`, `leave_badp1.cpp` to `leave_badp3.cpp`. (1.6.214)
+- ... AND WHAT A FUNCTION ONLY READS OF THE STRUCT'S RECORDS THE CALLER KEEPS (1.6.214; `ck_lv_through/2`, `ck_lv_hands_out/1`): a field
+  whose block holds pointers ended the caller's borrows where the body read it at all, as `free(s->n->t)` ends one of the
+  node's text, so `struct rec *end(struct recs *a) tie a { return a->v + a->n; }` over records that own a name made `for (r =
+  begin(&a); r != end(&a); ++r)` and C++'s range-based for over the program's own container `use of a borrow after a call that
+  may replace its owner`. A value that is returned, compared, computed with, printed, converted to a number or handed to a
+  parameter that is a pointer to const or a number goes to nobody that frees through it: an element, a star, an arrow and an
+  element's address on the way. A pointer that a call gives for the object and that the function keeps, `struct rec *r =
+  at(a, 0); free(r->name);`, reaches every such field, but one to const or to what holds no pointer. `lend1.c`, `lend2.cpp`;
+  refused, `lend_bad1.c` to `lend_bad6.c`. (1.6.214)
 - ... AND OF THE OBJECT THAT A C++ REFERENCE NAMES (1.6.214; [dcl.ref]/5; `ck_lv_named/2`, `ck_lv_taken/3`): `void clear(S &s) { free(s.a);
   s = S{}; }` and `t = move(s);` name the object itself, as `*s` does over a pointer: the name was taken for another holder of
   the object, so the caller's record was `owner leaked` or `owner overwritten while live` after the call. And a member handed
