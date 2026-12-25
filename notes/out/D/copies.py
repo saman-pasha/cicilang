@@ -1282,5 +1282,15 @@ _N9 = [
  ('library/ccl_cpp_expr.pl', 'cpp_const_this_set(M, C) :- nb_getval(', 'cpp_const_this_set(M, C) :- fail, nb_getval(', ['outdecl4.cpp'], "a const object's call over several members"),
  ('library/ccl_cpp_expr.pl', 'T = base(Q, [typedef(_)]), \\+ cpp_const_this_set(M, C),', 'T = base(Q, [typedef(_)]),', ['outdecl4.cpp'], "... the object's type by its name"),
  ('library/ccl_recover.pl', 'TN \\== C, ir_type_aka(base([], [typedef(TN)]), S) -> true ; dr_class_spelled', 'TN \\== C, fail -> true ; dr_class_spelled', ['outdecl4.cpp'], "'this' argument has type of a typedef's name"),
+ ('library/ccl_cpp_expr.pl', '\\+ ( How == cast, cpp_class_of_type(PT, CP), (', '\\+ ( fail, cpp_class_of_type(PT, CP), (', ['castuser1.cpp'], "a cast's constructor that takes a user's conversion"),
+ ('library/ccl_cpp_expr.pl', '( cpp_lib_class(CP) ; cpp_has_ctors(CP), \\+ cpp_class_arg_none(PT, A) ) ) )', '( cpp_lib_class(CP) ; fail ) ) )', ['castuser1.cpp'], "... to a class of the program's"),
+ ('library/ccl_cpp_stmt.pl', '( catch(cpp_converting_ctor(CP, A), error(not_lowered(_), _), fail) -> true ; cpp_class_of_type_of(A, CA), cpp_conv_by_any_(implicit, CA, PT) ), !.', 'fail, !.', ['castuser1.cpp'], "static_cast through a constructor whose parameter a user's conversion makes"),
+ ('library/ccl_cpp_expr.pl', 'cpp_cast_value_words(K, _, T0, A, W) :- memberchk(K, [static, cstyle]), catch(', 'cpp_cast_value_words(K, _, T0, A, W) :- fail, memberchk(K, [static, cstyle]), catch(', ['castuser2.cpp'], 'a scalar cast to a class that no constructor makes of it'),
+ ('library/ccl_cpp_expr.pl', 'cpp_class_unmade(How, PT, AT) :- cpp_pointee_kind(PT, class(C)),', 'cpp_class_unmade(How, PT, AT) :- fail, cpp_pointee_kind(PT, class(C)),', ['castuser3.cpp'], 'a class whose conversion functions give another type'),
+ ('library/ccl_cpp_expr.pl', '        ( catch(( cpp_rvalue_lref_pair(PT0, A) ; cpp_lvalue_lref_kind(PT0, A, _) ), _, fail) -> true\n', '        ( fail -> true\n', ['castuser3.cpp', 'castuser2.cpp'], "... for a constructor's non-const reference"),
+ ('library/ccl_cpp_expr.pl', '( cpp_conv_const_lref(CU, N) -> K = noconv(N) ; K = unrelated )', 'K = unrelated', ['castuser4.cpp'], "a conversion to a const class's lvalue, for an argument"),
+ ('library/ccl_cpp_stmt.pl', '\\+ cpp_conv_to_lref(C1), \\+ cpp_conv_const_lref(C1, _), !,', '\\+ cpp_conv_to_lref(C1), !,', ['castuser4.cpp'], "... for an object's initializer"),
+ ('library/ccl_cpp_stmt.pl', 'catch(ccl_resolve_type(CT1, ref(_, R)), _, fail) ), \\+ cpp_type_const(R), !.', 'catch(ccl_resolve_type(CT1, ref(_, R)), _, fail) ), !.', ['castuser4.cpp'], '... gives no lvalue that a non-const reference binds'),
+ ('library/ccl_cpp_overload.pl', '\\+ ( RP = ref(_, B2), cpp_ref_keeps(B2), \\+ cpp_conv_to_lref(AC) ), ', '', ['castuser4.cpp', 'castuser3.cpp'], "... and its candidate's note"),
 ]
 COPIES += [('D%d' % (841 + i),) + c for i, c in enumerate(_N9)]

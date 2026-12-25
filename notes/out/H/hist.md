@@ -240,3 +240,13 @@ in main 1.6.212 too: the result borrows the object (`ck_param_addr_of/4`). Besid
 
 **A block that realloc grows out of a row's own field (found by a text table as C is written).** `own struct cell *c = realloc(r->c, n); r->c = move(c);` with `r = &t->r[i]` was `owner used before it was given anything: 'c->t'`, since the new block of a place with no key was held
 to be malloc's garbage; `free(c);` there lost the texts with no word. It holds what the old block's records did (`ck_alloc_mode_at/3`).
+
+**Five faults of programs with C++ references and of small functions over an array of records (found by programs as C and C++ are written).** (1) `l->v[l->n++] = move(*r); *r = (struct S){0};` was `owner copied` (`ck_hs_fill/8`). (2) Behind a C++ reference an array of records had
+no slots, `void set(vec &l, int i) { free(l.v[i].a); ... }` was `a borrow consumed` in every version, a function that says `s = S{};` over its `S &s` left the caller's record live, and `clear(c.v)` too. (3) A DOUBLE FREE WITH NO WORD, of this version's own slots of the elements, whose every free 1.6.212 refused: `struct S t = l->v[1];
+free(t.a);`, by value to a function, by an assignment, by a return, and out of a global's array; one that is only read was refused as a leak. A first form of the rule refused `int x = v->data[i];`, since the element of an `own int *` has the pointer's own word in its type; the
+net of 1,229 C files showed it in 18, and the pop, `t = v[n - 1]; n--; return t;`, in one. (4) A READ OF FREED MEMORY WITH NO WORD, of the same slots: a function of a `const struct vec *l` freed `l->v[1].a`, and its caller kept what it had read (`ck_hs_frozen/2`). (5) A buffer that
+grows from null in a loop, `own struct str *v = NULL; ... t = realloc(v, n); if (!t) return v; v = move(t);`, was refused twice (`ck_ra_note/5`, `ck_unset_carried/6`).
+
+**A fault of this round's own, which ccllib's gate would have shown.** `test/ccllib/owners.c` and `owners4.c` were `borrow after call: 'vv.data'` since the flows of 06:05: `push(vv[0], 9)` gave the block of vv a borrow of itself, which ended at `at(vv, 1)` (`ck_mh_hold/4`). The nets of
+the round read the C fixtures and not ccllib's programs; they read all 315 now.
+

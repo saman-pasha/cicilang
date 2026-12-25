@@ -192,3 +192,13 @@ before a typedef's name, each held to clang 23 in C and in C++. `struct S { stru
 `S b;` in S, `auto b = 3;`, `typedef struct S { Unk a; } T;`. `struct S { int *c = 3; int d = 2.5; };` was no IR and `the check or the lowering failed without saying why`; `struct S { int b{2.5};
 };` was built. `typedef int *T` with no `;` before `T y;` made T no type of the file in C++, `struct S { ... }` with none before `U y;` declared a second U, and `int x` before `T w;` lost w. AN ARRAY
 MEMBER OF A NEGATIVE SIZE WAS SAID TWICE in C++, in the trunk since the check asks it too. Fixtures: fieldfault1, dfltarg1, dmifault1, unktypedef1, semitag1 and 2.
+
+**A TYPE'S NAME BEFORE ITS DECLARATION, C'S AND C++'S, AND THE TEXT OF A TEMPLATE THAT NOBODY INSTANTIATES.** The mechanism's largest hole of this round: `typedef A B; typedef int A;`, `A x;
+typedef int A;`, `struct S { A a; }; typedef int A;`, `int g(A x) { ... } typedef int A;`, `(A)n`, `sizeof(A)`, `A + 1` and C's own habit `typedef struct { int v; N *next; } N;` were each built with
+no word, or had `unexpected type name 'A'`, a word of a later line's knowledge, and `typedef A B; typedef B A;` ran without end. The reader notes the names that it guesses to be types and marks them in
+the items before their declaration. Beside it: a C function with one parameter of an unknown type lost every error of its body, `(Q *)n + zz` said zz's error and not Q's, C++'s `sizeof(Q *)` was the
+size of a pointer to nothing, in a function, a bound, a member and an enumerator, and `template <class T> int g(T n) { return n + f("a"); }` was taken: a dependent expression was walked not at all, and
+its parts are walked now. THE MERGE OF THE TRUNK (its 1.6.217) had two rules for one form five times -- the size of an incomplete type, a bit-field's size, a string
+literal for a `char *`, a default argument's one word, a size's own type name --, and the areas' lists over the merged tree found what neither side's fixtures had: `P p{1}` of a plain record as a default
+member initializer refused (a valid program), a pointer to a member behind a const reference refused (another), `_Generic` over an undeclared name without end, and eleven orders and words. One rule is left
+of each pair. Fixtures: latetype1 and 2, sigunk1, castunk1, sizeunk1, tmplpart1.

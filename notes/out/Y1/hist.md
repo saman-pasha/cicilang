@@ -29,6 +29,11 @@ not in the trunk of 04:20 UTC; two of them (arrayrefmethods, bindpack) were righ
 - *A copy of an object of a class whose constructors are private* (C's tortcpp16.cpp, wrong in the trunk): beside `operator double() const` the private `explicit M(long)` was the
   constructor chosen for `M b = a * 3;`'s argument, `calling a private constructor`; the implicit copy constructor is asked first.
 
+- *Lines of E's list that the trunk had lost, of the same causes*: leaves11 (an enumerator that a lambda's body declares beside an outer local of the name, and a structured binding's
+  names: `cpp_fv_names/2`), gref5 (`int &M::g = f();` judged by the file's f: `cpp_ref_init_form/2` in the class's scope), nsenum1 (`int a[n::t]` beside `enum class n`: `ccl_bound_cpp/2`)
+  nsownname1 (`n::g(2)` of a namespace n that holds a `struct n`: `cpp_inc_scope/1`), and agginit1,
+  aggtemp2 and aggtemp3 (`Tr t{6};` of an aggregate Tr was `no viable conversion from 'int' to 'Tr'`: `cpp_dflt_fault/3`).
+
 LEFT, met on the way. A class that a lambda's body defines whose member's initializer names a static local of the function or, in `sizeof`, a local: `use of undeclared
 identifier`, as in 1.6.212. A program whose template's text has an error said at its definition, and an instance of it, has the instance's note under some kinds of error (an
 access, an initialization) where clang++ says none. Where the first of two namespaces has a template of a call's name that takes the arguments, and the template of the namespace
