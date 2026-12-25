@@ -2613,7 +2613,7 @@ cpp_plain_class_words(RT, A, W) :- cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_
     ;   ir_type_aka(RT, RS), W = cpp_no_conversion(initializing, AS, RS) ).
 %% ... A CALL THROUGH A POINTER OR A REFERENCE TO A FUNCTION (1.6.214; [dcl.init.ref]/5.1): `fp(3)' and `fp(ci)' of `void (*fp)(int &)' and `fs(cs)' of
 %% `void (*fs)(S &)', a member's, a typedef's and a pointer to a member's, built and the function wrote into the temporary or the const object
-cpp_ptr_lref_misfit(F, As, W) :- nb_getval('$cpp_in_lib', no), \+ ( F = id(N), catch(ccl_declared(N, fn(_, _, _)), _, fail) ), catch(cpp_callee_params(F, Ps), _, fail), ( cpp_params_lref_misfit(Ps, As, W) -> true ; catch(cpp_arg_misfit_words(Ps, As, W), _, fail) -> true ; catch(cpp_arg_plain_words(Ps, As, W), _, fail) ), !.   % ... and one that no conversion takes (1.6.214): `fp(p)' of `int (*fp)(int)' over a pointer built
+cpp_ptr_lref_misfit(F, As, W) :- nb_getval('$cpp_in_lib', no), \+ ( F = id(N), catch(ccl_declared(N, fn(_, _, _)), _, fail) ), catch(cpp_callee_params(F, Ps), _, fail), cpp_params_lref_misfit(Ps, As, W), !.
 cpp_params_lref_misfit(Ps, As, W) :- nb_getval('$cpp_in_lib', no), catch(cpp_lref_misfit(Ps, As, K, RT, AT), _, fail),
     ir_type_aka(RT, RS), cpp_null_aka(AT, AS), cpp_lref_words(K, RT, RS, AS, W), !.
 cpp_lref_misfit([P|_], [A|_], K, RT, AT) :- cpp_param_type_of(P, PT0), cpp_lit_lref_kind(PT0, A, K, RT, AT), !.

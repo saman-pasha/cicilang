@@ -7462,8 +7462,11 @@ ccl_member_declarators(_, _, _, []) --> [].
 %% C++: a default member initializer, `int limit = 100;', kept beside the member, and in the program's code its line beside it,
 %% `dmi_line(N, L)' (1.6.65, reader 227): a refusal of the initializer names the member's line, as clang++ does (cpp_dmi_at/4)
 ccl_member_default(member(MT, N, Bits), Base, Ds) --> ccl_cpp, ccl_line(L), ccl_p('='), !, { ccl_member_static(Base, St) }, ( ccl_peek(p, '{') -> ccl_line(LB), { ccl_brinit_put(N, LB, eq) } ; [] ), ccl_initializer(E), { ccl_member_notes(St, L, E), ( St == no, ccl_gnu_null(E), Bits == none, catch(ccl_resolve_type(MT, R), _, fail), ccl_is_arith(R) -> E1 = cast(MT, E) ; E1 = E ), ccl_dmi_items(N, E1, L, Ds) }.      % = e, = { ... }; NULL's conversion in a default member initializer has no word, its place the macro's (1.6.214)
-ccl_member_default(member(_, N, _), Base, Ds) --> ccl_cpp, ccl_line(L), ccl_peek(p, '{'), !, { ccl_member_static(Base, St), ccl_brinit_put(N, L, dir) }, ccl_initializer(I), { ccl_member_notes(St, L, I), ccl_dmi_items(N, I, L, Ds) }.
+ccl_member_default(member(MT, N, _), Base, Ds) --> ccl_cpp, ccl_line(L), ccl_peek(p, '{'), !, { ccl_member_static(Base, St), ccl_brinit_put(N, L, dir) }, ccl_initializer(I0), { ccl_member_auto_list(MT, N, I0, L, I) }, { ccl_member_notes(St, L, I), ccl_dmi_items(N, I, L, Ds) }.
 ccl_member_default(_, _, []) --> [].
+%% ... a static member's `auto' of a list with no `=', as a declaration's (1.6.214, ccl_auto_braced_fault/4); its one item was an initializer_list of it
+ccl_member_auto_list(T, N, init(Items), L, E) :- ccl_auto_placeholder(T), ccl_prog_text, !, ( Items = [item([], E)], E \= init(_) -> true ; ccl_auto_written(T, S), ccl_auto_braced_fault(Items, N, S, W), ccl_here(F, _), ccl_refuse_on(F, L, W), ccl_auto_no_value(L, E) ).
+ccl_member_auto_list(_, _, I, _, I).
 %% ... a static member's initializer says its words as a file's object's does (1.6.196, ccl_init_words/3, ccl_init_leaf/3), and of a comma's left operand
 %% none where it is not inline (ccl_comma_reach/2); a member's own is its constructor's
 ccl_member_static(Base, St) :- ( nb_current('$ccl_sto_words', Ws), is_list(Ws), memberchk(static, Ws), \+ ccl_use_in_tmpl -> ( memberchk(inline, Ws) -> ccl_init_mode(Base, St) ; St = const ) ; St = no ),
@@ -7965,13 +7968,22 @@ ccl_init_bound([item(Ds, _)|Is], P0, K0, K) :-
 %% f();' over M's static f, before the file's `int f(int)', was `use of undeclared identifier 'f'', the use noted as one that no
 %% declaration precedes (ccl_use_known/1); the class's names stand while it is read, as while a member function's body is
 ccl_var_init_in(N, T0, Init) --> { N = scoped(_, _), ccl_cls_enter_fn(N, O), O \== keep }, !, ( ccl_var_init_fn(T0, Init) -> { ccl_cls_leave(O) } ; { ccl_cls_leave(O), fail } ).
+ccl_var_init_in(N, T0, Init) --> ccl_cpp, ccl_peek(p, '{'), { ccl_prog_text, atom(N), ccl_auto_written(T0, S) }, ccl_line(L), ccl_initializer(init(Items)), { ccl_auto_braced_fault(Items, N, S, W) }, !, { ccl_here(F, _), ccl_refuse_on(F, L, W), ccl_auto_no_value(L, Init) }.
 ccl_var_init_in(_, T0, Init) --> ccl_var_init_fn(T0, Init), ccl_init_no_attr(Init).
+%% ... AN `auto' OF A BRACED LIST WITH NO `=' HAS ONE ITEM, WHICH IS NO LIST ([dcl.type.auto.deduct]/4; 1.6.214): `auto y{1, 2};' and `auto x{{1, 2}};' were an initializer_list, with no word
+ccl_auto_braced_fault([], N, S, ['initializer for variable \'', N, '\' with type \'', S, '\' is empty']).
+ccl_auto_braced_fault([_, _|_], N, S, ['initializer for variable \'', N, '\' with type \'', S, '\' contains multiple expressions']).
+ccl_auto_braced_fault([item(_, init(_))], N, S, ['cannot deduce type for variable \'', N, '\' with type \'', S, '\' from nested initializer list']).
+%% ... whose value is none to the uses of its name, as clang++'s invalid object is
+ccl_auto_no_value(L, id('$rc_val')) :- ( ccl_rc_on -> ccl_rc_names([tok(id, '$rc_val', L)]) ; true ).
+ccl_auto_written(base(Q, [auto]), S) :- memberchk(decltype_auto, Q), !, S = 'decltype(auto)'.
+ccl_auto_written(T, S) :- cpp_auto_spelled(T, S).
 %% ... AND NO ATTRIBUTE STANDS AFTER A VALUE (1.6.196; GCC's manual, Attribute Syntax: before the `='): `int a = 3
 %% __attribute__((cold));' and C++'s `int x(3) __attribute__((cold));' are clang's `expected ';' after top level declarator', in a
 %% block `... at end of declaration'; each built
 ccl_init_no_attr(Init, S, S) :- ( Init \== none, nonvar(S), S = [tok(id, A, L)|_], memberchk(A, ['__attribute__', '__attribute']), ccl_prog_text, \+ catch(ccl_current_class(_), _, fail) -> ( ccl_in_block -> W = 'at end of declaration' ; W = 'after top level declarator' ), ccl_refuse_line(L, ['expected \';\' ', W]) ; true ).
 ccl_var_init_fn(T0, Init) --> ccl_cpp, { T0 = fn(_, _, _) }, ccl_p('='), ( ccl_kw(delete), !, ccl_delete_reason(Init) ; ccl_kw(default), { Init = default } ), !.   % f(...) = delete; f(...) = delete("why");
-ccl_var_init_fn(T0, E) --> ccl_cpp, { ccl_auto_placeholder(T0) }, ccl_peek(p, '{'), ccl_initializer(init([item([], E)])), !.   % `auto x{e}' DEDUCES FROM ITS ONE ITEM ([dcl.type.auto.deduct]/4, C++17; 0.206), read as `auto x = e': it was init(Items), as `auto x = {e}' is, which deduces an initializer_list, and the desugaring could not tell them apart
+ccl_var_init_fn(T0, E) --> ccl_cpp, { ccl_auto_placeholder(T0) ; T0 = base(_, [auto]) }, ccl_peek(p, '{'), ccl_initializer(init([item([], E)])), !.   % `auto x{e}' DEDUCES FROM ITS ONE ITEM ([dcl.type.auto.deduct]/4, C++17; 0.206), read as `auto x = e': it was init(Items), as `auto x = {e}' is, which deduces an initializer_list, and the desugaring could not tell them apart
 ccl_var_init_fn(T0, paren(E)) --> ccl_cpp, { T0 = base(Q, [auto]), memberchk(decltype_auto, Q) }, ccl_p('='), ccl_p('('), ccl_expr(E), ccl_p(')'), ( ccl_peek(p, ';') ; ccl_peek(p, ',') ), { ccl_paren_matters(E) }, !.
 ccl_var_init_fn(_, Init) --> ccl_var_init(Init).
 %% `decltype(auto) d = (o);' IS `decltype((o)) d = o;' (1.6.196; [dcl.type.auto.deduct]/5: the type is that of decltype of the
@@ -8852,7 +8864,7 @@ ccl_statement_(Env, do(L, S, C)) --> ccl_line(L), ccl_kw(do), !, ccl_substmt(Env
 %% `double m = 0.5; for (int m = 0; ...) ...; println("{}", m);' printed the double by `%d', the loop's int still in scope
 ccl_statement_(Env, S) --> ccl_line(L), ccl_kw(for), !, ccl_p('('), ccl_push_scope, ccl_for_rest(Env, L, S), ccl_pop_scope.
 ccl_statement_(Env, try(L, Body, Catches)) --> ccl_cpp, ccl_line(L), ccl_kw(try), !, ccl_compound(Env, Body), ccl_catches(Env, Catches).
-ccl_statement_(_, return(L, I)) --> ccl_cpp, ccl_line(L), ccl_kw(return), ccl_peek(p, '{'), !, ccl_initializer(I0), ccl_p(';'), { ccl_lit_return(I0, I) }.   % return { a, b };
+ccl_statement_(_, return(L, I)) --> ccl_cpp, ccl_line(L), ccl_kw(return), ccl_peek(p, '{'), !, ccl_initializer(I0), ccl_p(';'), { ccl_return_list(L, I) -> true ; ccl_lit_return(I0, I) }.   % return { a, b };
 ccl_statement_(_, return(L, paren(E))) --> ccl_cpp, ccl_line(L), ccl_kw(return), ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_peek(p, ';'), { ccl_paren_matters(E) }, !, ccl_p(';').   % `return (x);' (0.197): a parenthesized name's parentheses kept, which decltype(auto) makes a reference to it ([dcl.type.auto.deduct]/5)
 ccl_statement_(_, return(L, E)) --> ccl_line(L), ccl_kw(return), ccl_expr(E0), !, ccl_p(';'), { ccl_lit_return(E0, E), ccl_block_ret(E) }.
 ccl_statement_(_, return(L)) --> ccl_line(L), ccl_kw(return), !, ccl_p(';'), { ccl_block_ret(none) }.
@@ -9578,9 +9590,11 @@ ccl_alignof_mark(_, _, _, _).
 ccl_new_expr(E) --> { Env = genv }, ( ccl_p('('), ccl_args(Ps), ccl_p(')'), ! ; { Ps = [] } ), ccl_new_specs(Env, Base), ccl_pointers(Ptrs), { ccl_apply_pointers(Ptrs, Base, T) },
     ( ccl_p('['), !, ccl_expr(N), ccl_p(']'), ccl_new_dims(T, ET), ccl_new_array_init(I),   % C++: `new _Up[__n]()' value-initializes its elements, which libc++'s make_unique writes
         { ( I == none -> A = new_array(ET, N) ; A = new_array_init(ET, N, I) ), ccl_new_node(Ps, A, E) }
-    ; ccl_p('('), !, ccl_args(As), ccl_p(')'), { ccl_new_node(Ps, new(T, As), E) }
-    ; ccl_p('{'), !, ccl_brace_args(As), ccl_p('}'), { ccl_new_node(Ps, new_brace(T, As), E) }   % `new T{args}' list-initializes, the reader's `new_brace(T, As)' (reader 224), where `new T(args)' value-initializes or is a call of a constructor
-    ; { ccl_new_node(Ps, new_default(T), E) } ).   % `new T' with NO initializer is default-initialized, `new T()' value-initialized (0.127)
+    ; ccl_line(L), ccl_p('('), !, ccl_args(As0), ccl_p(')'), { ccl_new_auto(T, As0, L, As), ccl_new_node(Ps, new(T, As), E) }
+    ; ccl_line(L), ccl_p('{'), !, ccl_brace_args(As0), ccl_p('}'), { ccl_new_auto(T, As0, L, As), ccl_new_node(Ps, new_brace(T, As), E) }   % `new T{args}' list-initializes, the reader's `new_brace(T, As)' (reader 224), where `new T(args)' value-initializes or is a call of a constructor
+    ; ccl_line(L), { ccl_new_auto(T, [], L, As), ( As == [] -> N1 = new_default(T) ; N1 = new(T, As) ), ccl_new_node(Ps, N1, E) } ).   % `new T' with NO initializer is default-initialized, `new T()' value-initialized (0.127)
+%% ... `new auto(e)' of one value ([expr.new]/2; 1.6.214): two, `new auto{1, 2}', gave the first with no word
+ccl_new_auto(T, As, L, As1) :- ( ( As == [] ; As = [_, _|_] ), ccl_auto_placeholder(T), ccl_prog_text -> ccl_auto_written(T, S), ( As = [A|_] -> As1 = [A], W = '\' contains multiple constructor arguments' ; As1 = [int(0)], W = '\' requires a constructor argument' ), ccl_here(F, _), ccl_refuse_on(F, L, ['new expression for type \'', S, W]) ; As1 = As ).
 %% AN ARRAY OF ARRAYS, `new T[n][c]...' (1.6.132; [expr.new]/9: each bound after the first is a constant): the element is the
 %% array of those bounds, `new int[n][2]' an `int (*)[2]' to n arrays of two; the second `[' ended the read of the item
 ccl_new_dims(T, ET) --> ccl_p('['), !, ccl_cond_expr(C), ccl_p(']'), ccl_new_dims(T, ET0), { ET = arr(C, ET0) }.
@@ -9902,7 +9916,8 @@ ccl_primary_(kw, nullptr, nullptr) --> ccl_cpp, !, ccl_kw(nullptr).
 ccl_primary_(kw, KW, ccast(K, T, E)) --> ccl_cpp, { ccl_cast_kw(KW, K) }, !, ccl_kw(KW), ccl_p('<'), { Env = genv }, ccl_cast_type(Env, T), ccl_tclose, ccl_p('('), ccl_expr(E), ccl_p(')').
 ccl_primary_(kw, K, ccast(functional, base([], [K]), E)) --> ccl_cpp, { ccl_basic_type(K) }, !, ccl_kw(K),
     ( ccl_p('('), ccl_p(')'), !, { E = none } ; ccl_p('('), !, ccl_expr(E), ccl_p(')') ; ccl_initializer(init(Is)), { Is = [] -> E = none ; Is = [item(_, X)], E = '$narrow_checked'(base([], [K]), X) } ).   % int(x), void(), int{}; `int{x}' a list-initialization, its narrowing asked (1.6.79)
-ccl_primary_(kw, auto, decay_copy(E)) --> ccl_cpp, !, ccl_kw(auto), ( ccl_p('('), !, ccl_expr(E), ccl_p(')') ; ccl_p('{'), ccl_expr(E), ccl_p('}') ).   % C++23: auto(x), auto{x}: a decayed copy
+ccl_primary_(kw, auto, decay_copy(E)) --> ccl_cpp, !, ccl_line(L), ccl_kw(auto), ( ccl_p('('), !, ccl_expr(E), ccl_p(')') ; ccl_p('{'), ccl_expr(E), ccl_p('}') ), ccl_comma_here(S0),   % C++23: auto(x), auto{x}: a decayed copy
+    { ccl_prog_text, \+ ccl_std_at_least(23) -> length(S0, K), ccl_here(F, _), ccl_refuse_on(F, L, ['\'auto\' not allowed here'], auto(K)) ; true }.   % ... refused before it (1.6.214)
 ccl_primary_(kw, decltype, E) --> ccl_cpp, !, { Env = genv }, ccl_qname(Env, expr, Q), { ( Q = decltype(X) -> E = decltype_expr(X) ; E = Q ) }.   % decltype(e)::value, a scoped name
 ccl_primary_(kw, typename, construct(T, As)) --> ccl_cpp, !, { Env = genv }, ccl_conv_type(Env, T),                    % typename X<T>::tag(): a temporary of a dependent type (`()' is the arguments, not a function type)
     ( ccl_p('('), !, ccl_args(As), ccl_p(')') ; ccl_initializer(init(Is)), { ccl_item_values(Is, As) } ).
@@ -10145,6 +10160,11 @@ ccl_of_at(T, cond(C, A0, B0), cond(C, A, B)) :- ccl_iop_inst_type(T, N), ccl_of_
 ccl_of_at(T, B0, B) :- ccl_iop_inst_type(T, N), ccl_of_try(N, B0, B).
 %% a value of the instance N that a reference binds: made of another type's, or a call's of N itself
 ccl_of_new(N, X, V) :- X \= init(_), ( ccl_of_try(N, X, V) -> true ; ccl_iop_inst(X, N1), N1 == N, X = call(_, _), V = X ).
+%% A LIST GIVES A DEDUCED RESULT NO TYPE ([dcl.type.auto.deduct]/2, [dcl.spec.auto.general]/11; 1.6.214): `auto g() { return { 1, 2 }; }' and a lambda's built, with no word; the first such return is said
+ccl_return_list(L, int(0)) :- nb_current('$ccl_lit_ret', T), ( T == '$lam' -> W = 'cannot deduce lambda return type from initializer list' ; ccl_auto_base(T, Q), ( memberchk(listed, Q) -> W = none ; W = 'cannot deduce return type from initializer list' ) ), ccl_prog_text,
+    ( W == none -> true ; ( T == '$lam' -> b_setval('$ccl_lit_ret', base([listed], [auto])) ; nb_setval('$ccl_lit_ret', base([listed], [auto])) ), ccl_here(F, _), ccl_refuse_on(F, L, [W]) ).
+ccl_auto_base(base(Q, [auto]), Q) :- !.
+ccl_auto_base(T, Q) :- ( T = ref(_, X) ; T = rref(_, X) ; T = ptr(_, X) ), ccl_auto_base(X, Q).
 ccl_lit_return(E0, E) :- ( nb_current('$ccl_lit_ret', T0), T0 \== [] -> true ; T0 = none ), ( T0 == '$lam' -> T = none, ccl_lam_result(E0) ; T = T0 ),
     ( ccl_lit_held(E0) -> ccl_lit_resolve(E0, T, E1) ; E1 = E0 ), ( T \== none, ccl_inst_any, T \= ref(_, _), T \= rref(_, _), ccl_of_at(T, E1, E2) -> E = E2 ; E = E1 ).   % `return x;' of an optional<int> function over an int (1.6.214)
 %% the result type of the function whose body is read, for its returns' literals: kept around the body, put back after
@@ -10447,13 +10467,20 @@ ccl_lambda_cap(cap(default, '=')) --> ccl_p('='), !.
 ccl_lambda_cap(cap(init_pack, N, E)) --> ccl_p('...'), ccl_id(N), ccl_p('='), !, { ccl_own_not(N), ccl_use_pend(N) }, ccl_assign_expr(E).   % C++20's INIT-CAPTURE PACK, `[...xs = std::move(ts)]' (P0780; reader 150): one init-capture an element of the pack its initializer expands over (cpp_subst_caps)
 ccl_lambda_cap(cap(init_ref_pack, N, E)) --> ccl_p('&'), ccl_p('...'), ccl_id(N), ccl_p('='), !, { ccl_own_not(N), ccl_use_pend(N) }, ccl_assign_expr(E).   % ... and `[&...xs = ts]', each a reference
 ccl_lambda_cap(cap(init_ref, N, E)) --> ccl_p('&'), ccl_id(N), ccl_p('='), !, { ccl_own_not(N), ccl_use_pend(N) }, ccl_assign_expr(E).   % `[&r = e]': the member a REFERENCE bound to e (0.112: it read as `[r = e]')
+%% ... AND ONE WHOSE INITIALIZER HAS NO `=', `[x(5)]', `[x{5}]' and `[&x(e)]' ([expr.prim.lambda.capture]/6; 1.6.214): valid programs, refused
+ccl_lambda_cap(cap(init_ref, N, E)) --> ccl_p('&'), ccl_id(N), ccl_cap_direct(N, E), !.
 ccl_lambda_cap(cap(ref_pack, N)) --> ccl_p('&'), ccl_id(N), ccl_p('...'), !.   % `[&xs...]', each element by reference (1.6.214; [expr.prim.lambda.capture]/1): a valid program that no item was read of
 ccl_lambda_cap(C) --> ccl_p('&'), !, ( ccl_id(N), !, { C = cap(ref, N) } ; { C = cap(default, '&') } ).
 ccl_lambda_cap(cap(this)) --> ccl_kw(this), !.
 ccl_lambda_cap(cap(star_this)) --> ccl_p('*'), ccl_kw(this), !.                          % C++17's `[*this]': the object captured BY VALUE (0.99)
 ccl_lambda_cap(cap(pack, N)) --> ccl_id(N), ccl_p('...'), !.                             % a pack captured, `[xs...]': expanded with the enclosing template's bindings (cpp_subst)
 ccl_lambda_cap(cap(init, N, E)) --> ccl_id(N), ccl_p('='), !, { ccl_own_not(N), ccl_use_pend(N) }, ccl_assign_expr(E).
+ccl_lambda_cap(cap(init, N, E)) --> ccl_id(N), ccl_cap_direct(N, E), !.
 ccl_lambda_cap(cap(val, N)) --> ccl_id(N).
+ccl_cap_direct(N, E) --> ccl_peek(p, '('), !, ccl_line(L), ccl_p('('), { ccl_own_not(N), ccl_use_pend(N) }, ccl_args(Es), ccl_p(')'), { ccl_cap_one(Es, N, L, E) }.
+ccl_cap_direct(N, E) --> ccl_peek(p, '{'), ccl_line(L), { ccl_own_not(N), ccl_use_pend(N) }, ccl_initializer(init(Items)), { findall(X, member(item(_, X), Items), Es), ccl_cap_one(Es, N, L, E) }.
+ccl_cap_one([E], _, _, E) :- !.
+ccl_cap_one(Es, N, L, E) :- ( Es = [E|_] -> W = ['initializer for lambda capture \'', N, '\' contains multiple expressions'] ; E = int(0), W = ['initializer missing for lambda capture \'', N, '\''] ), ccl_here(F, _), ccl_refuse_on(F, L, W), ( ccl_rc_on -> ccl_rc_names([tok(id, N, L)]) ; true ).
 %% (... op E) is fold(Op, dots, E); (E op ...) fold(Op, E, dots); (A op ... op B) fold(Op, A, dots, B): the desugaring finds the pack's side
 ccl_fold(fold(Op, dots, E)) --> ccl_p('...'), !, ccl_fold_op(Op), ccl_cast_expr(E).
 ccl_fold(F) --> ccl_cast_expr(A), ccl_fold_op(Op), ccl_p('...'), ( ccl_fold_op(Op), !, ccl_cast_expr(B), { F = fold(Op, A, dots, B) } ; { F = fold(Op, A, dots) } ).

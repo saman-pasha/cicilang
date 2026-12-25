@@ -916,11 +916,10 @@ cpp_ref_args_([_|Ps], [A|As], [A|Bs]) :- cpp_ref_args_(Ps, As, Bs).
 %% ... and of a temporary that the read made of the value, `gt(row(3, 4))' over a vector<int>, the temporary, not what a move takes out of it (1.6.214): the reference bound a copy that nothing dropped
 cpp_unmoved(move(X), X) :- !.
 cpp_unmoved(comma(P, move(X)), comma(P, X)) :- P = assign('=', '$init'(id(V)), _), X == id(V).
-%% A REFERENCE TO A CONST POINTER BINDS THE POINTER THAT AN ARRAY BECOMES, AND ONE TO A CONST BOOL A POINTER'S TRUTH VALUE (1.6.214; [dcl.init.ref]/5.4.2, [conv.array], [conv.bool]): the
-%% temporary is the converted value's; `f(arr)' over a `const int *const &' handed the array's own address as the pointer's, a segmentation fault, and `f(p)' over a `const bool &'
-%% read the pointer's first byte, with no word
-cpp_ref_made(PT, A, cast(X1, A)) :- catch(( ( PT = ref(_, X0) ; PT = rref(_, X0) ), ccl_strip_quals(X0, X1), ccl_resolve_type(X1, X), ( X = ptr(_, _) -> \+ cpp_string_literal(A, _), W = arr ; ir_bool_type(X), W = any ),
-    ( cpp_string_literal(A, RA) -> true ; A \= init(_), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), ccl_resolve_type(AT, RA) ), ( RA = arr(_, _) ; W == any, ( RA = ptr(_, _) ; RA = fn(_, _, _) ) ) ), _, fail), !.
+%% A REFERENCE TO A CONST POINTER BINDS THE POINTER THAT AN ARRAY BECOMES (1.6.214; [dcl.init.ref]/5.4.2, [conv.array]): the temporary is the converted value's; `f(arr)' over a
+%% `const int *const &' handed the array's own address as the pointer's, a segmentation fault. A bool's is the lowering's, with its conversion's words (ir_ref_converts/3)
+cpp_ref_made(PT, A, cast(X1, A)) :- catch(( ( PT = ref(_, X0) ; PT = rref(_, X0) ), ccl_strip_quals(X0, X1), ccl_resolve_type(X1, X), X = ptr(_, _), \+ cpp_string_literal(A, _),
+    A \= init(_), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), ccl_resolve_type(AT, arr(_, _)) ), _, fail), !.
 %% THE PARAMETERS OF A CALL'S CALLEE WHERE IT IS NO NAME OF A FUNCTION BUT AN EXPRESSION OF FUNCTION TYPE (0.117): a pointer to function, a
 %% reference to one (libc++'s `__invoke' writes `static_cast<_Fp &&>(__f)(static_cast<_Args &&>(__args)...)' with `_Fp' a function
 %% reference), a function pointer member or element. Its arguments take the passes a call by name gives them -- the reference

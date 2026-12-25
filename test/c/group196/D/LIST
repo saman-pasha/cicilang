@@ -721,3 +721,16 @@ classrank|r|classrank1.cpp|
 classrank|w|classrank2.cpp|
 slicetag|r|slicetag1.cpp|
 ovrsig|w|ovrsig11.cpp|
+autolist|w|autolist1.cpp|
+autolist|w|autolist2.cpp|
+autolist|w|autolist3.cpp|
+autolist|w|autolist4.cpp|
+autolist|w|autolist5.cpp|
+autolist|r|autolist6.cpp|
+autolist|w|autolist7.cpp|
+lamcap|r|lamcap1.cpp|
+lamcap|w|lamcap2.cpp|
+ovrsig|r|ovrsig12.cpp|
+refvalue|w|refvalue9.cpp|
+refvalue|r|refvalue10.cpp|
+refvalue|w|refvalue11.cpp|
