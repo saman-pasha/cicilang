@@ -1356,11 +1356,15 @@ dr_en_kind(own, T, Rs, After, W) :- !, member(K, [any, typedef, use]), dr_en_kin
 dr_en_kind(tag, _, [tok(kw, W, _)|_], [tok(p, '{', _)|_], 'previous definition is here') :- !, memberchk(W, [struct, union, enum]).
 dr_en_kind(use, _, [tok(kw, W, _)|_], _, 'previous use is here') :- !, memberchk(W, [struct, union, enum]).
 dr_en_kind(incompatible, _, _, _, _) :- !, fail.
-dr_en_kind(K, _, Rs, After, W) :- \+ ( Rs = [tok(kw, X, _)|_], memberchk(X, [struct, union, enum]) ), After = [A|_], dr_en_after(A), dr_en_declares(Rs), dr_en_stmt(Rs, 0, [], St),
+dr_en_kind(K, tok(_, N, _), Rs, After, W) :- \+ ( Rs = [tok(kw, X, _)|_], memberchk(X, [struct, union, enum]) ), After = [A|_], dr_en_after(A), dr_en_declares(Rs), dr_en_stmt(Rs, 0, [], St),
     ( append(Pal, [tok(p, ';', _)|_], After), member(tok(id, Al, _), Pal), memberchk(Al, [alias, '__alias__']) -> ( A = tok(p, '(', _) -> Df = body ; Df = init )   % GCC's alias defines (1.6.214)
-    ; append(Pre, [tok(p, '{', _)|_], After), \+ memberchk(tok(p, ';', _), Pre), A = tok(p, '(', _) -> Df = body ; memberchk(tok(kw, extern, _), St), A \= tok(p, '=', _) -> Df = no ; A = tok(p, '(', _) -> Df = no ; A = tok(p, '=', _) -> Df = init ; Df = tentative ),
+    ; append(Pre, [tok(p, '{', _)|_], After), \+ memberchk(tok(p, ';', _), Pre), A = tok(p, '(', _) -> Df = body ; dr_en_knr(After) -> Df = body ; memberchk(tok(kw, extern, _), St), A \= tok(p, '=', _) -> Df = no ; A = tok(p, '(', _) -> Df = no ; A = tok(p, '=', _) -> Df = init
+    ; ccl_lang(c), atom(N), catch(( ccl_gdeclared(N, DT), ccl_resolve_type(DT, fn(_, _, _)) ), _, fail) -> Df = no ; Df = tentative ),   % `fn f;', a function's typedef (1.6.218)
     ( K == fn -> Df == body ; K == obj -> Df == init ; K == typedef -> memberchk(tok(kw, typedef, _), St) ; memberchk(K, [any, kind, static]) ),   % ... `static' after a definition is after a definition (1.6.196)
     ( Df == no, \+ memberchk(tok(kw, typedef, _), St), K \== typedef -> W = 'previous declaration is here' ; W = 'previous definition is here' ).
+%% ... an old-style definition's parameters stand between its `)' and its body (1.6.218)
+dr_en_knr([tok(p, '(', _)|Ts]) :- ccl_lang(c), dr_en_past(Ts, 1, [T|_]), ( T = tok(kw, K, _) ; T = tok(id, K, _) ), \+ memberchk(K, ['__attribute__', '__attribute', asm, '__asm__', '__asm']), !.
+dr_en_past([T|Ts], D, R) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> R = Ts ; dr_en_past(Ts, D1, R) ).
 
 %% ---- the C++ desugaring --------------------------------------------------------------------------------------------------
 %% THE DESUGARING OF C++ GOES ON AFTER AN ERROR as the lowering does (1.6.196): an item of the program that it refuses is

@@ -7394,8 +7394,9 @@ ir_block_declared(N) :- ir_local_loc(N, _).
 ir_seen_fn_note(Name, T, FL, Kind) :- atom(Name), ccl_lang(c), integer(FL), FL > 0, \+ ck_library_fn(Name), T = fn(_, Ps, V), !,
     ( ccl_nm_get('$ir_seen_fns', Name, Ss) -> true ; Ss = [] ),
     (   append(_, [s(Name, fn(_, P0, V0), L0, K0)|Older], Ss)
-    ->  (   V \== q(false, [noproto]), Ps \== [], V0 == q(false, [noproto]), K0 == declaration
-        ->  ( member(s(Name, fn(_, PP, VV), _, _), Older), VV \== q(false, [noproto]), PP \== [] -> W = noproto_decl(note(FL)) ; W = noproto_conflict(subsequent, Kind, note(FL)) ),   % a prototype stood before it too: clang's shorter words
+    ->  (   V \== q(false, [noproto]), Ps \== [], V0 == q(false, [noproto])
+        ->  ( K0 == definition, P0 \== [] -> W = noproto_decl(note(FL)) ;   % an old-style definition's own parameters: the shorter words (1.6.218)
+              member(s(Name, fn(_, PP, VV), _, _), Older), VV \== q(false, [noproto]), PP \== [] -> W = noproto_decl(note(FL)) ; W = noproto_conflict(subsequent, Kind, note(FL)) ),   % a prototype stood before it too: clang's shorter words
             ir_warn_file(W, Name, L0)
         ;   V == q(false, [noproto]), Kind == definition, Ps \== [], V0 == q(false, [noproto]), K0 == declaration -> ir_warn_file(noproto_conflict(subsequent, Kind, none), Name, L0)
         ;   V == q(false, [noproto]), Kind == declaration, V0 \== q(false, [noproto]), P0 \== [] -> ir_warn_file(noproto_conflict(previous, declaration, note(L0)), Name, FL)
@@ -9034,7 +9035,8 @@ ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),
 ir_warn_order(_, _).
 %% ... the word of an old-style definition of the function, noted before its body, and the word of its earlier declaration with no prototype, which clang
 %% says after it
-ir_knr_taken(N, Ws0, Ks, Ws) :- atom(N), nb_current('$ir_noproto_defs', [N|_]), append(New, [w(knr_definition(N), P, L)|Old], Ws0), !,
+ir_knr_taken(N, Ws0, Ks, Ws) :- atom(N), nb_current('$ir_noproto_defs', [N|_]), \+ ( ccl_nm_get('$ir_seen_fns', N, Ss), member(s(_, fn(_, _, V), _, _), Ss), V \== q(false, [noproto]) ),   % after a prototype it stands before the body's (1.6.218)
+    append(New, [w(knr_definition(N), P, L)|Old], Ws0), !,
     ( select(w(noproto_conflict(subsequent, definition, none), P1, L1), New, New1) -> Ks = [w(knr_definition(N), P, L), w(noproto_conflict(subsequent, definition, none), P1, L1)] ; Ks = [w(knr_definition(N), P, L)], New1 = New ), append(New1, Old, Ws).
 %% AN INSTANCE'S FIRST WORD HAS CLANG'S NOTE OF WHAT ASKED IT (1.6.196; Sema::PrintInstantiationStack, where the stack is not the last
 %% word's): `in instantiation of function template specialization 'f<int>' requested here' at the call's line, a member template's

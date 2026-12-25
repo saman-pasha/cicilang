@@ -2977,7 +2977,7 @@ ccl_redef_line(declare(L, _), L).
 %% word, and the lowering keeps one of it -- in a process that loaded two macro files of one type macro's predicate
 %% (RULES.md's Not done: two macro files that define one predicate), `hdrinst.c' over `<vector.pl>' after a read over
 %% `tvector.pl' made `vector_int_len' in its own header and again in its file
-ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_weak(N, def, F, L), ccl_redef_storage(fn, N, Sto, F, L), ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L), ccl_redef_see(bl, N, none), ( ccl_mv_marked(function(L, Sto, Ret, N, Ps, V, Body)) -> ccl_mv_key(Ret, N, NK) ; NK = N ), ccl_redef_name(fn, NK, F, L), ccl_scd_fn(Ps, Body, F, L) ; true ).
+ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_weak(N, def, F, L), ccl_redef_storage(fn, N, Sto, F, L), ( ccl_redef_empty_def(N, Ps, V) -> V1 = false ; V1 = V ), ccl_redef_fn_check(N, fn(Ret, Ps, V1), F, L), ccl_redef_see(bl, N, none), ( ccl_mv_marked(function(L, Sto, Ret, N, Ps, V, Body)) -> ccl_mv_key(Ret, N, NK) ; NK = N ), ccl_redef_name(fn, NK, F, L), ccl_scd_fn(Ps, Body, F, L) ; true ).
 ccl_redef_check(declaration(_, Sto, Base, Ds), F, L) :- !, ccl_redef_tags(Base, F, L), ( Sto == linkonce -> true ; ccl_redef_objects(Ds, Sto, F, L) ).
 ccl_redef_check(typedef(_, Ds), F, L) :- !, ( Ds = [var(_, T, _)|_] -> ccl_redef_tags(T, F, L) ; true ), ccl_redef_typedefs(Ds, F, L).
 ccl_redef_check(declare(_, Base), F, L) :- ccl_redef_tags(Base, F, L).
@@ -3047,9 +3047,13 @@ ccl_main_int(T, Q) :- ( catch(ccl_resolve_type(T, T1), _, fail) -> T1 = base(Q0,
 %% later declaration or definition's line: another result, another count of parameters, an ellipsis on one side; a
 %% prototype that one side leaves out is compatible (ccl_canon_compat/2). The table ft holds the first
 ccl_redef_fn_check(N, T, F, L) :-
-    (   ccl_redef_seen(ft, N, T0) -> ( ccl_redef_obj_compat(T0, T) -> ( ccl_pos_apart(T0, T) -> ccl_ovl_written(N, WN), ccl_refuse_on(F, L, ['conflicting pass_object_size attributes on parameters'], prev(any, WN, L)) ; true ) ; ccl_ovl_written(N, WN), ccl_redef_prev(fn, N, prev(any, WN, L), Pv0), ccl_redef_keep(N, T0), ( ccl_redef_seen(sw, N, L) -> true ; ccl_refuse_on(F, L, ['conflicting types for \'', WN, '\''], Pv0) ) )   % (a static one has its own word alone)
+    (   ccl_redef_seen(ft, N, T0) -> ( ccl_redef_obj_compat(T0, T) -> ( ccl_pos_apart(T0, T) -> ccl_ovl_written(N, WN), ccl_refuse_on(F, L, ['conflicting pass_object_size attributes on parameters'], prev(any, WN, L)) ; T0 = fn(_, [], q(false, [noproto])), T = fn(_, _, V), V \== q(false, [noproto]) -> ccl_redef_see(ft, N, T) ; true )   % (a prototype after one that has none is the name's, 1.6.218)
+        ; ccl_ovl_written(N, WN), ccl_redef_prev(fn, N, prev(any, WN, L), Pv0), ccl_redef_keep(N, T0), ( ccl_redef_seen(sw, N, L) -> true ; ccl_refuse_on(F, L, ['conflicting types for \'', WN, '\''], Pv0) ) )   % (a static one has its own word alone)
     ;   ccl_redef_lib_type(N, T1), \+ ccl_redef_seen(st, N, _), \+ ccl_redef_obj_compat(T1, T) -> ccl_redef_see(ft, N, T1), ccl_redef_keep_lib(N, T1), ccl_refuse_on(F, L, ['conflicting types for \'', N, '\''], prev(library, N, L))
     ;   ( ccl_redef_implicit_at(N, Pv), \+ ccl_redef_obj_compat(fn(base([], [int]), [], q(false, [noproto])), T) -> ccl_refuse_on(F, L, ['conflicting types for \'', N, '\''], Pv) ; true ), ccl_redef_see(ft, N, T) ).
+%% ... A DEFINITION OF AN EMPTY LIST, `int f() { ... }', after a prototype of the name has no parameters, and the prototype's count is its
+%% own (1.6.218; C17 6.7.6.3/15): `int f(int); int f() { return 1; }' is `conflicting types for 'f'', which was built
+ccl_redef_empty_def(N, [], q(false, [noproto])) :- ( ccl_redef_seen(ft, N, _) -> true ; ccl_redef_lib_type(N, _), \+ ccl_redef_seen(st, N, _) ).
 %% ... and the declaration before it stays the name's (1.6.218; clang enters no declaration that clashes): `int g(int, int); int g(int a) { ... } int f(void) { return g(1); }' has
 %% `too few arguments' at the call too; the later type was the name's
 ccl_redef_keep(N, T) :- ( ccl_rc_on, ccl_lang(c), atom(N) -> ( nb_current('$ccl_rc_kept', Ks) -> true ; Ks = [] ), nb_setval('$ccl_rc_kept', [N-T|Ks]) ; true ).

@@ -5766,6 +5766,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `__PRETTY_FUNCTION__` reads the mark for `()` against `(void)`, where the definition's line was read for it
   (`ir_c_pretty/1`). C23 and C++ read `()` as `(void)`. `test/c/run/noproto.c`, `prettyfn.c`, `cforms.c`. Reader 194.
   (0.302)
+- ... AND A DEFINITION OF AN EMPTY LIST HAS NO PARAMETERS (1.6.218; C17 6.7.6.3/15; `ccl_redef_empty_def/3`): `int f(int); int f()
+  { return 1; }` is `conflicting types for 'f'`, a library header's prototype before it too (`int abs() { ... }` after <stdlib.h>), and
+  so is one after `int f(); int f(int);`, whose prototype is the name's: each was built. The note is `previous definition is here`
+  after an old-style definition (`dr_en_knr/1`) and `previous declaration is here` after `fn f;` of a function's typedef. A
+  definition with no prototype before a declaration that has one has `-Wdeprecated-non-prototype`'s words and note, an old-style
+  definition's shorter ones, and after a prototype an old-style definition's own word stands before its body's
+  (`ir_knr_taken/4`). `test/c/group196/A/emptydef1.c`, `emptydef2.c`. (1.6.218)
 - `a[static 3]`, `a[const static 3]` and `a[*]` parameters are the pointer they decay to. `_Bool` is a byte with C's
   conversion rules. (0.108)
 - A NAME `anon` OF THE PROGRAM IS A NAME (1.6.214; `ccl_anon_toks/2`): the tree has `anon` for a declarator, a tag and a parameter with no name, so `int anon = 1;`, `struct anon { ... }`,

@@ -437,3 +437,5 @@ inctypo|w|inctypo3.c|
 inctypo|w|inctypo4.c|
 incnext|r|incnext1.c|-I incd1 -I incd2
 incnext|w|incnext1.c|-I incd1 -I incd2
+emptydef|w|emptydef1.c|
+emptydef|w|emptydef2.c|
