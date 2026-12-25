@@ -343,3 +343,7 @@ defmacro|w|defmac4.cpp|
 defmacro|w|defmac5.c|
 oolnames|r|oolnames1.cpp|
 oolnames|r|oolnames2.cpp|
+statinl|w|statinl1.c|
+statinl|w|statinl1.c|-Wno-static-in-inline
+statinl|w|statinl2.c|
+statinl|k|statinl2.c|

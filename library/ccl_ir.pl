@@ -101,7 +101,7 @@ ccl_ir_units(Units000, IR) :-
     ir_reset, ( ir_rc_on -> ir_rc_begin ; true ),
     ( ccl_blocks_needed(Units000) -> nb_setval('$ir_blocks', yes), ccl_scope_init, ir_note_units(Units000), ccl_blocks_units(Units000, Units00) ; nb_setval('$ir_blocks', no), Units00 = Units000 ),   % clang's blocks as the ABI's records (1.6.214)
     findall(G, ( member(unit(Is0), Units00), memberchk('$gnu_folds'(G0), Is0), member(G, G0) ), AllF), ( ir_rc_on -> forall(member(l(_, _, undeclared_fn(IN), _, file), AllF), ( nb_getval('$ir_gimplicit', IGs), nb_setval('$ir_gimplicit', [IN|IGs]) )) ; true ), nb_setval('$ir_unit_folds', AllF), findall(m(ML, MK, MA, MS), member(mt(_, ML, MA, MS, MK), AllF), MTs), nb_setval('$ir_musttails', MTs), nb_setval('$ir_musttail', no), ( memberchk(seg(_, yes), AllF) -> nb_setval('$ir_seg', yes) ; memberchk(seg(_, _), AllF) -> nb_setval('$ir_seg', as) ; nb_setval('$ir_seg', no) ), ( ccl_lang(c) -> findall(O, ( member(unit(Is1), Units00), ir_ovl_notes(Is1, O) ), Ov0), ccl_ovl_last(Ov0, Ov) ; Ov = [] ), nb_setval('$ccl_ovl', Ov),   % the read's notes, for an error of the check before the lowering says them (1.6.185, dr_folds_upto/2)
-    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_inst_own', []), nb_setval('$ir_dmi_made', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_inst_now', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ( ccl_lang(cpp) -> Units01 = Units00 ; ir_composite_arrays(Units00, Units01) ), ir_note_units(Units01), ir_mv_units(Units01, Units0), ir_inst_syms(Units0), ir_wx(wx_note_globals(Units0)),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
+    nb_setval('$ir_darwin_pre', no), nb_setval('$ir_word_file', none), nb_setval('$ir_wblocks', []), nb_setval('$ir_inst_own', []), nb_setval('$ir_dmi_made', []), nb_setval('$ir_wowners', []), nb_setval('$ir_wheld', []), nb_setval('$ir_inst_now', []), nb_setval('$ir_dep_litn', none), ccl_scope_init, ( ccl_lang(cpp) -> Units01 = Units00 ; ir_composite_arrays(Units00, Units01) ), ir_note_units(Units01), ir_mv_units(Units01, Units02), ir_static_first(Units02, Units0), ir_inst_syms(Units0), ir_wx(wx_note_globals(Units0)),                    % the symbol table, once; C's arrays of no bound by their composite type (1.6.120)
     ir_dup_params(Units0), ir_tls_target(Units0),
     (   ccl_lang(cpp)                                                    % C++ (M6): classes and kin desugared to the C below, over that table,
     ->  ( cpp_rc_units(Units0, UnitsD) -> ir_composite_arrays(UnitsD, Units) ; ir_fail(phase(desugaring)) ),   % each phase says its own name when it merely FAILS, or the driver can only say `without saying why'
@@ -223,6 +223,38 @@ ir_btag_stmts([S0|Ss0], Dups, Map0, [S|Ss], Map) :-
     ->  ir_btag_stmts(Is0, Dups, Map0, Is, Map1), S = '$splice'(Is)
     ;   Map1 = Map0, ir_btag_term(S0, Dups, Map0, S) ),
     ir_btag_stmts(Ss0, Dups, Map1, Ss, Map).
+%% A FUNCTION THAT AN EARLIER DECLARATION MAKES static (1.6.218; C17 6.2.2/5, [dcl.stc]/5): `static int f(int);' and then `int f(int a) { ... }', or
+%% `inline int f(int a) { ... }', defines a function of internal linkage; it was a strong symbol, and two units with a function of that name were `multiple
+%% definition of 'f'' at the link, and an inline one an undefined reference. The definition's own storage is written static before the check: in C by the
+%% name, in C++ by the scope, the name and the parameters' types, a template's by its parameters' places too. The declaration stands before the definition or in another file
+ir_static_first(Us0, Us) :- findall(s(K, F, L), ( member(unit(Is), Us0), ir_sf_decl(Is, none, [], K, F, L) ), Ss), Ss \== [], !, findall(unit(Js), ( member(unit(Is), Us0), ir_sf_items(Is, none, [], Ss, Js) ), Us).
+ir_static_first(Us, Us).
+ir_sf_decl(Is, F, P, K, F1, L1) :- member(I, Is), ir_sf_decl_(I, F, P, K, F1, L1).
+ir_sf_decl_(include(_, _, file(H, _, unit(Js))), _, P, K, F, L) :- !, catch(ccl_own_header(H), _, fail), ir_sf_decl(Js, H, P, K, F, L).
+ir_sf_decl_('$splice'(Js), F0, P, K, F, L) :- !, ir_sf_decl(Js, F0, P, K, F, L).
+ir_sf_decl_(extern_c(_, Js), F0, P, K, F, L) :- !, is_list(Js), ir_sf_decl(Js, F0, P, K, F, L).
+ir_sf_decl_(namespace(_, N, Js), F0, P, K, F, L) :- !, is_list(Js), ir_sf_decl(Js, F0, [N|P], K, F, L).
+ir_sf_decl_(template(_, TPs, declaration(L, static, _, Vs)), F, P, K, F, L) :- !, member(var(N, fn(_, Ps, V), _), Vs), ir_sf_key(P, N, TPs, Ps, V, K).
+ir_sf_decl_(declaration(L, static, _, Vs), F, P, K, F, L) :- member(var(N, fn(_, Ps, V), _), Vs), ir_sf_key(P, N, [], Ps, V, K).
+ir_sf_key(_, N, _, _, _, k([], N, c)) :- ccl_lang(c), !, atom(N).
+ir_sf_key(P, scoped(Q, N), TPs, Ps, V, K) :- !, is_list(Q), atom(N), reverse(Q, RQ), append(RQ, P, P1), ir_sf_key(P1, N, TPs, Ps, V, K).
+ir_sf_key(P0, N, TPs, Ps, V, k(P, N, t(T, Sig))) :- atom(N), findall(S, ( member(S0, P0), ( S0 = inline(S) -> true ; S = S0 ) ), P), length(TPs, T), ir_sf_renamed(TPs, 0, Ps, Ps1), catch(cpp_redef_sig(Ps1, V, Sig), _, fail).
+ir_sf_renamed([], _, Ps, Ps).
+ir_sf_renamed([TP|TPs], I, Ps0, Ps) :- I1 is I + 1, ( compound(TP), TP =.. [_|As], member(A, As), atom(A), \+ memberchk(A, [none, typename, class]) -> atom_concat('$tp', I, X), ir_sf_subst(Ps0, A, X, Ps1) ; Ps1 = Ps0 ), ir_sf_renamed(TPs, I1, Ps1, Ps).
+ir_sf_subst(T, A, X, X) :- T == A, !.
+ir_sf_subst(T0, A, X, T) :- compound(T0), !, T0 =.. [F|As0], ir_sf_substs(As0, A, X, As), T =.. [F|As].
+ir_sf_subst(T, _, _, T).
+ir_sf_substs([], _, _, []).
+ir_sf_substs([T0|Ts0], A, X, [T|Ts]) :- ir_sf_subst(T0, A, X, T), ir_sf_substs(Ts0, A, X, Ts).
+ir_sf_items([], _, _, _, []).
+ir_sf_items([I0|Is0], F, P, Ss, [I|Is]) :- ( ir_sf_item(I0, F, P, Ss, I) -> true ; I = I0 ), ir_sf_items(Is0, F, P, Ss, Is).
+ir_sf_item(include(A, B, file(H, C, unit(Js0))), _, P, Ss, include(A, B, file(H, C, unit(Js)))) :- catch(ccl_own_header(H), _, fail), ir_sf_items(Js0, H, P, Ss, Js).
+ir_sf_item('$splice'(Js0), F, P, Ss, '$splice'(Js)) :- ir_sf_items(Js0, F, P, Ss, Js).
+ir_sf_item(extern_c(L, Js0), F, P, Ss, extern_c(L, Js)) :- is_list(Js0), ir_sf_items(Js0, F, P, Ss, Js).
+ir_sf_item(namespace(L, N, Js0), F, P, Ss, namespace(L, N, Js)) :- is_list(Js0), ir_sf_items(Js0, F, [N|P], Ss, Js).
+ir_sf_item(template(L, TPs, I0), F, P, Ss, template(L, TPs, I)) :- ir_sf_fn(I0, TPs, F, P, Ss, I).
+ir_sf_item(I0, F, P, Ss, I) :- ir_sf_fn(I0, [], F, P, Ss, I).
+ir_sf_fn(function(L, Sto, R, N, Ps, V, B), TPs, F, P, Ss, function(L, static, R, N, Ps, V, B)) :- B \== none, memberchk(Sto, [none, extern, inline]), ir_sf_key(P, N, TPs, Ps, V, K), member(s(K0, F0, L0), Ss), K0 == K, ( F0 \== F -> true ; L0 =< L ), !.
 %% C99'S INLINE DEFINITION IN THE FILE (1.6.214; C17 6.7.4/7): `inline int f(int x) { ... }' where each declaration of f in the unit, its headers' among them, is
 %% `inline' with no `extern' is no external definition -- another unit has it --, so it is `available_externally', as clang emits it: it was the unit's own strong symbol, and a
 %% program whose second unit defines f was `multiple definition of 'f'' at the link. '$ir_il_avail' holds those names, '$ir_il_at' each definition that was one where it
@@ -8847,14 +8879,16 @@ ir_warn_held_dead(_).
 %% operand, a shift, a division by zero, a constant's conversion, an index out of the bound), then the check's word of the
 %% body's end ('$ck_return_warns', ck_return_type_warn/3). The lowering notes them in its walk's order, and the check before it
 ir_warn_mark(N) :- ( nb_current('$ir_warnings', Ws) -> length(Ws, N) ; N = 0 ).
-ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), length(Ws, N), K is N - N0, K >= 0, length(New, K), append(New, Old0, Ws), !, ( ir_knr_taken(Name, Old0, KW, Old) -> Ks = [KW] ; Ks = [], Old = Old0 ),
+ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), length(Ws, N), K is N - N0, K >= 0, length(New, K), append(New, Old0, Ws), !, ( ir_knr_taken(Name, Old0, Ks, Old) -> true ; Ks = [], Old = Old0 ),
     reverse(New, Fwd), ir_warn_split(Fwd, Now0, Late0), ( ccl_lang(cpp) -> ir_tdef_cpp(Name, Now0, Now1), ir_dmi_twice(Name, Late0, Late1), ir_ce_fn(Name, Now1, Late1, Now, Late) ; Now = Now0, Late = Late0 ),
     ( nb_current('$ck_return_warns', Rs0), atom(Name), select(Name-R, Rs0, Rs1) -> nb_setval('$ck_return_warns', Rs1), Rs = [R] ; Rs = [] ),
     append([Now, Ks, Late, Rs], Fwd00), ir_inst_lambdas(Name, Fwd00, Fwd0), ir_inst_marked(Fwd0, Name, Fwd1),
     (   ccl_lang(cpp), ir_warn_place(Name, N0, Fwd1, Old) -> true ; reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ).
 ir_warn_order(_, _).
-%% ... the word of an old-style definition of the function, noted before its body
-ir_knr_taken(N, Ws0, w(knr_definition(N), P, L), Ws) :- atom(N), nb_current('$ir_noproto_defs', [N|_]), select(w(knr_definition(N), P, L), Ws0, Ws), !.
+%% ... the word of an old-style definition of the function, noted before its body, and the word of its earlier declaration with no prototype, which clang
+%% says after it
+ir_knr_taken(N, Ws0, Ks, Ws) :- atom(N), nb_current('$ir_noproto_defs', [N|_]), append(New, [w(knr_definition(N), P, L)|Old], Ws0), !,
+    ( select(w(noproto_conflict(subsequent, definition, none), P1, L1), New, New1) -> Ks = [w(knr_definition(N), P, L), w(noproto_conflict(subsequent, definition, none), P1, L1)] ; Ks = [w(knr_definition(N), P, L)], New1 = New ), append(New1, Old, Ws).
 %% AN INSTANCE'S FIRST WORD HAS CLANG'S NOTE OF WHAT ASKED IT (1.6.196; Sema::PrintInstantiationStack, where the stack is not the last
 %% word's): `in instantiation of function template specialization 'f<int>' requested here' at the call's line, a member template's
 %% `'S::m<int>'', a generic lambda's `'main()::(lambda)::operator()<int>'', and each instance whose body asked it after. The words stand
