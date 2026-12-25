@@ -1142,9 +1142,10 @@ cpp_lvalue(comma(_, B)) :- cpp_lvalue(B).   % A COMMA IS OF ITS RIGHT OPERAND'S 
 cpp_lvalue(assign(_, _, _)).   % ... AN ASSIGNMENT IS AN LVALUE, its left operand ([expr.ass]/1), a compound one too; a class's written operator= is a call by here, its result's category the call's
 cpp_lvalue(preinc(_)).         % ... AND SO IS A PREFIX ++ OR -- ([expr.pre.incr]/1); a postfix one is a prvalue
 cpp_lvalue(predec(_)).
+cpp_collapses_lref(T) :- ( T = ref(_, _) -> true ; T = base(_, [typedef(_)]), nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(T, ref(_, _)), _, fail) ), !.
 cpp_xvalue_object(move(_)).
 cpp_xvalue_object(call(scoped(_, move), _)).
-cpp_xvalue_object(ccast(_, rref(_, _), _)).
+cpp_xvalue_object(ccast(_, rref(_, T), _)) :- \+ cpp_collapses_lref(T).   % one to `T &&' of a T that is an lvalue reference is an lvalue ([dcl.ref]/6): `static_cast<T &&>(t).v' for a `T &&t' of an lvalue was a temporary's
 cpp_xvalue_object(X) :- cpp_xvalue_call(X).
 cpp_xvalue_object(index(X, _)) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(X, XT), ccl_resolve_type(XT, arr(_, _)) ), _, fail), cpp_xvalue_object(X).   % an element of an xvalue's array ([expr.sub]/2)
 cpp_xvalue_object(comma(_, X)) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_object(X).   % ([expr.comma]/1; 1.6.214): `T b = (g(), m());' of a `T &&m()' took the object's bytes, no constructor run, and both destroyed
@@ -1155,10 +1156,11 @@ cpp_xvalue_object(member(X, F)) :- ( X = id(N) -> true ; X = stmt_expr(block(Is)
 cpp_xvalue_object(member(X, _)) :- cpp_class_prvalue_form(X).   % A MEMBER OF A CLASS PRVALUE IS AN XVALUE (1.6.152; [expr.ref]/6.2, the temporary
 %% materialized): `int &&y = Q(13).v;', `lit(13).v' and `(c ? Q(1) : Q(2)).v' bind, where `rvalue reference to type 'int' cannot bind
 %% to lvalue of type 'int'' refused them
-cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.
+cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; \+ ( nb_getval('$cpp_in_lib', no), cpp_fn_valset(F) ), ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.   % one of several functions of its name is cpp_plain_prvalue/1's: `od(1).v' of `C od(double)' and `C &od(int)' was a temporary's by the first of them
 cpp_class_prvalue_form(cond(_, A, B)) :- cpp_class_prvalue_form(A), cpp_class_prvalue_form(B).
 %% ... and of a plain struct's (1.6.214): `int &&m = mk(5).a;' over `P mk(int)' was refused, and `over(mk(1).a)' called `over(const int &)' beside `over(int &&)', with no word
-cpp_plain_prvalue(X) :- nb_getval('$cpp_in_lib', no), ( X = call(_, _) ; X = compound_lit(_, _) ; X = braced_temp(_) ), catch(( cpp_arg_type(X, T), T \== unknown, T \= ref(_, _), T \= rref(_, _), ccl_resolve_type(T, R), cpp_record_type(R) ), _, fail), \+ cpp_lvalue(X), \+ ( catch(cpp_deep_form(X, X1), _, fail), X1 \== X, cpp_lvalue(X1) ), !.   % (nor a call that its desugared form alone shows an lvalue, 1.6.218: `double &&r = std::forward<alt &>(a).val;' built)
+cpp_plain_prvalue(X) :- nb_getval('$cpp_in_lib', no), ( X = call(_, _) ; X = compound_lit(_, _) ; X = braced_temp(_) ), ( cpp_deep_form(X, X1) -> true ; X1 = X ),   % by the function that the call chooses, which the written call shows not: `std::forward<alt &>(a)' is an lvalue ([forward]/2), and its member was an xvalue; `ov(p, 1.0)' of `P &ov(P &, int)' and `P ov(P &, double)' a prvalue
+    catch(( cpp_arg_type(X1, T), T \== unknown, T \= ref(_, _), T \= rref(_, _), ccl_resolve_type(T, R), cpp_record_type(R) ), _, fail), \+ cpp_lvalue(X1), !.
 cpp_member_refers(X, N) :- catch(( cpp_arg_type(X, T), ccl_resolve_type(T, R), ccl_member_type(R, N, MT) ), _, fail), ( MT = ref(_, _) ; MT = rref(_, _) ), !.
 cpp_stmts(_, [], []).
 cpp_stmts(Ctx, ['$memberwise_assign'(S, K)|Ss], Ts) :- !, cpp_class_l(Ctx, cls(B, Data, _, _, _)), cpp_assign_part_stmts(Ctx, B, Data, K, S, As), append(As, Ss, Ss1), cpp_stmts(Ctx, Ss1, Ts).   % an assignment defaulted out of its class (1.6.214, cpp_ool_defaults/2)
@@ -1375,6 +1377,9 @@ cpp_key_names_type(K) :- ( once(( cpp_hdr_item(K, I), cpp_key_type_item(I, _) ))
 %% ... and its OBJECT or its one FUNCTION named as a value (0.161): `auto b = begin;' under `using namespace std::ranges;' is ranges::begin
 cpp_using_value(K, id(G)) :- cpp_global_var(K, G), !.
 cpp_using_value(K, id(Name)) :- cpp_lazy_fn_value(K, Name), !.
+%% ... the object, which a using of its namespace gives for the bare name: no set of the outer namespace's functions of the name -- `auto b = begin;' under
+%% `using namespace std::ranges;' was `incompatible initializer of type '<overloaded function type>'', std::begin's
+cpp_using_object(N) :- cpp_using_key(N, K), cpp_global_var(K, _), !.
 %% the bare name's own road, the key's having refused: the name is no more redirected while it is walked
 cpp_without_using(F, Goal) :- ( nb_current('$cpp_using_skip', S0) -> true ; S0 = [] ), nb_setval('$cpp_using_skip', [F|S0]),
     ( catch(Goal, E, ( nb_setval('$cpp_using_skip', S0), throw(E) )) -> nb_setval('$cpp_using_skip', S0) ; nb_setval('$cpp_using_skip', S0), fail ).
@@ -1549,6 +1554,7 @@ cpp_hid(enum(N, none), M, enum(K, none)) :- atom(N), cpp_hid_tag(N, M, K), !.
 cpp_hid(enum_class(N, none), M, enum_class(K, none)) :- atom(N), cpp_hid_tag(N, M, K), !.
 cpp_hid(S, M, S1) :- functor(S, F, 2), memberchk(F, [struct, union, class]), arg(2, S, none), arg(1, S, N), atom(N), cpp_hid_tag(N, M, K), !, S1 =.. [F, K, none].   % a class's (1.6.214)
 cpp_hid(base(Acc, N), M, base(Acc, K)) :- cpp_base_access(Acc), atom(N), cpp_hid_tag(N, M, K), !.   % ... in a base clause
+cpp_hid(scoped([S|P0], X0), M, scoped(P, X)) :- atom(S), memberchk('$nsp'(S)-P1, M), !, append(P1, P0, P2), cpp_hid_segs(P2, M, P), cpp_hid_seg(X0, M, X).   % a namespace that a using-directive brings (cpp_dir_spaces/3)
 cpp_hid(scoped([E], A), M, X) :- atom(E), cpp_hid_tag(E, M, K), !, ( atom(A), memberchk(A-A1, M) -> X = id(A1) ; X = scoped([K], A) ).
 cpp_hid(scoped(P0, X0), M, scoped(P, X)) :- is_list(P0), !, ( P0 = [E|P1], atom(E), cpp_hid_tag(E, M, K) -> P2 = [K|P1] ; P0 = [tmpl(E, As)|P1], atom(E), memberchk(utag(E)-K, M) -> P2 = [tmpl(K, As)|P1] ; P2 = P0 ), cpp_hid_segs(P2, M, P), cpp_hid_seg(X0, M, X).   % a longer path's first class, and the arguments in a path (1.6.214)
 cpp_hid(scoped(P, X), _, scoped(P, X)) :- !.
@@ -2268,7 +2274,7 @@ cpp_return_movable(id(N), T) :- atom(N), ccl_locals(Fs), member(F, Fs), memberch
 %% class's reference is, `S &r = x;' over an int, clang++'s `... cannot bind to a value of unrelated type 'int''
 %% ... A CALL OF ONE OF SEVERAL FUNCTIONS OF ITS NAME IS JUDGED BY THE ONE THAT IT CHOSE (1.6.193; cpp_ref_init_form/2): `double &r = h('c');' over
 %% `int &h(int)' and `double &h(char)' was refused by the first one's result, `cannot bind to a value of unrelated type 'int''
-cpp_ref_init_form(I, I1) :- I = call(id(F), _), atom(F), \+ cpp_local(F), catch(cpp_unevaluated(cpp_expr(none, I, I0)), _, fail), I0 = call(id(G), _), G \== F, !, I1 = I0.
+cpp_ref_init_form(I, I1) :- I = call(id(F), _), atom(F), \+ cpp_local(F), ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, I, I0)), _, fail), I0 = call(id(G), _), G \== F, !, I1 = I0.   % in its class ([basic.lookup.unqual]/8): `int &M::g = f();' of M's `static int &f()' was judged by the file's `int f()'
 %% ... AND A NAME THAT A LAMBDA CAPTURED IS ITS CLOSURE'S MEMBER (1.6.214): `int &&r = p;' and `S &r = q;' in a lambda's body built, the name of no type there
 cpp_ref_init_form(id(N), arrow(id(this), N)) :- atom(N), \+ cpp_local(N), cpp_fsig_now(fsig(member, C, _, _, _, _, FQs, _)), atom(C), memberchk(closure, FQs), catch(cpp_data_member(C, N, _), _, fail), !.
 cpp_ref_init_form(I, I).
@@ -2461,7 +2467,7 @@ cpp_note_const(B, N, T, I, I1) :- ccl_resolve_type(T, R), R = base(Q, _), member
     ;   ( B = base(BQ, _), memberchk(constexpr, BQ) -> BU = yes ; BU = no ), cpp_init_folds(BU, T, I, Ic), cpp_ub_watched(B, 0, [var(N, T, I)], catch(cpp_with_ce(cpp_const_value(Ic, V0)), _, fail)) -> ( V0 = bool(B) -> ( B == true -> V = 1 ; V = 0 ) ; V = V0 ),   % a CONSTEXPR CALL folds through the evaluator (0.104): libc++'s `constexpr _CCC __cat = __compute_comp_type(__type_kinds);'
         ( integer(V) -> I1 = int(V) ; V = big(_) -> I1 = int(V) ; I1 = I )
     ;   cpp_trace(const_not_folded(N, I)), cpp_constexpr_folds(0, B, N, I, T), fail ), !,   % a constexpr local over a call that is not constexpr, refused (1.6.22)
-    ccl_declare('$cv'(N), V), ( R = base(_, RS) -> cpp_lconst_push('$cvt'(N)-base([], RS)) ; true ), cpp_lconst_push(N-V).   % ... with its type (1.6.214): `f(c)' in a lambda over a `const long c = 5;' called f(int)
+    ccl_declare('$cv'(N), V), ( R = base(_, RS0) -> ( RS0 = [En], ( En = enum(Tg, _) ; En = enum_class(Tg, _) ), atom(Tg), Tg \== anon -> RS = [typedef(Tg)] ; RS = RS0 ), cpp_lconst_push('$cvt'(N)-base([], RS)) ; true ), cpp_lconst_push(N-V).   % ... with its type (1.6.214): `f(c)' in a lambda over a `const long c = 5;' called f(int); an enumeration's by its name: `ke == C::h' of a namespace's `enum class C' was `invalid operands to binary expression ('enum C' and 'l13::C')'
 %% A `const' LOCAL AGGREGATE WITH A CONSTANT INITIALIZER IS A VALUE TO THE CONSTEXPR EVALUATOR (0.104), as a file-scope
 %% one has been since 0.97 (cpp_note_local_agg/3): libc++'s `__get_comp_type' writes `constexpr _CCC __type_kinds[] =
 %% {_StrongOrd, __type_to_enum<_Ts>()...};' and hands it to a constexpr function by reference

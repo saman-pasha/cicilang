@@ -785,8 +785,9 @@ cpp_inc_type(U, T0) :- ( nb_getval('$cpp_in_lib', no), ( T0 = base(_, _) -> true
 cpp_inc_handler(U, T) :- ( T = ref(_, T1) ; T = rref(_, T1) ), !, cpp_inc_type(U-reference, T1).
 cpp_inc_handler(U, T) :- catch(ccl_resolve_type(T, ptr(_, T1)), _, fail), !, cpp_inc_type(U-pointer, T1).
 cpp_inc_handler(U, T) :- cpp_inc_type(U-object, T).
-%% ... and a scope's name, `I::z' and `TF<int>::z'; a namespace of a class's name is a namespace there, `n::s' over `namespace n { struct n { int k; }; n s; }' (1.6.214)
-cpp_inc_scope(P) :- is_list(P), nb_getval('$cpp_in_lib', no), \+ cpp_ns_only(P), last(P, N), ( atom(N) -> ir_cpp_class_spelled(N) ; N = tmpl(_, _) ), ( P = [N] -> S = N ; append(P0, [N], P), S = scoped(P0, N) ), cpp_inc_type(scope, base([], [typedef(S)])).
+%% ... and a scope's name, `I::z' and `TF<int>::z'
+%% ... a path that names a namespace names no class ([basic.lookup.qual]/1): `n::g(2)' of `namespace n { struct n { int k; }; int g(int); }' was `incomplete type 'n''
+cpp_inc_scope(P) :- is_list(P), nb_getval('$cpp_in_lib', no), \+ ( delete(P, global, P1), catch('$cpp_ns_path'(Q), _, fail), append(_, P1, Q) ), last(P, N), ( atom(N) -> ir_cpp_class_spelled(N) ; N = tmpl(_, _) ), ( P = [N] -> S = N ; append(P0, [N], P), S = scoped(P0, N) ), cpp_inc_type(scope, base([], [typedef(S)])).
 cpp_inc_use_of(V, X, C) :- ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T1), ( V == pointee -> ccl_resolve_type(T1, R), ( R = ptr(_, T) ; R = arr(_, T) ) ; T = T1 ), !, cpp_inc_class(T, C).
 cpp_inc_class(T0, C) :- ( T0 = base(_, [typedef(_)]) -> T = T0 ; catch(ccl_resolve_type(T0, T), _, fail) ), T = base(_, [S]), ( S = typedef(N) ; S = struct(N, none) ; S = union(N, none) ; S = class(N, none) ), atom(N), N \== anon,
     ( catch('$cpp_inst_fault'(N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail) -> C = faulty(N) ; cpp_undef_inst(N) -> C = undef(N) ; ir_cpp_incomplete_name(N), \+ catch(ccl_tag(N, _), _, fail), \+ cpp_new_nested(T), C = fwd(N) ), !.
@@ -851,7 +852,6 @@ cpp_inst_member_fault(member(T0, N, Bits), Ms, W) :- atom(N), ( T0 = base(Q, _),
 cpp_inst_member_fault(method(_, _, R, _, Ps, _, _), _, W) :- ( cpp_inst_result_fault(R, W) -> true ; cpp_inst_params_fault(Ps, W) ), !.
 cpp_inst_member_fault(ctor(_, _, Ps, _, _), _, W) :- cpp_inst_params_fault(Ps, W), !.
 cpp_inst_member_fault(typedef(_, Vs), _, W) :- is_list(Vs), member(var(N, T, _), Vs), ( cpp_inst_type_fault(T, N, W) -> true ; cpp_inst_scoped_fault(T, W) ), !.
-
 cpp_inst_member_fault(nested(base(_, [E])), _, W) :- compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), member(enumerator(_, X), Es), cpp_inst_expr_fault(X, W), !.
 cpp_inst_member_fault(default_init(N, X), Ms, W) :- memberchk(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), cpp_inst_expr_fault(X, W), !.
 %% ... a class that the instance itself defines, `struct Node { K k; }; Node ns[N];', which is registered after this is asked
@@ -876,7 +876,7 @@ cpp_inst_no_field(K, T, _, _, W) :- T = base(_, [void]), !, ir_type_aka(T, A), (
 cpp_inst_no_field(field, T, _, _, fault(['data member instantiated with function type \'', A, '\''])) :- T = fn(_, _, _), !, ir_type_aka(T, A).
 cpp_inst_no_field(field, T0, _, _, W) :- ( T0 = arr(_, T) -> true ; T = T0 ), catch(cpp_inc_class(T, C), _, fail), !, ( C = undef(_) -> W = C ; C = fwd(X), W = incomplete_field(X) ).
 cpp_inst_no_field(field, T, _, _, abstract_field(C)) :- cpp_abstract_var(T, abstract_var(C)), !.
-cpp_inst_no_field(field, T, N, Bits, fault(['bit-field \'', N, '\' has non-integral type \'', A, '\''])) :- Bits \== none, Bits \== no_unique_address, catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R) ; R = ptr(_, _) ; R = ref(_, _) ; cpp_class_of_type(T, _) ), !, ir_type_aka(T, A).
+cpp_inst_no_field(field, T, N, Bits, fault(['bit-field \'', N, '\' has non-integral type \'', A, '\''])) :- \+ atom(Bits), catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R) ; R = ptr(_, _) ; R = ref(_, _) ; cpp_class_of_type(T, _) ; cpp_record_type(T) ), !, ir_type_aka(T, A).
 %% ... and an expression that names a member of an argument which has none
 cpp_inst_expr_fault(X, W) :- ck_sub_term(S, X), compound(S), S = scoped(P, V), atom(V), is_list(P), ( P = [nonclass(T)] -> cpp_inst_prior(T, W) ; catch(cpp_scope_class(P, C), _, fail), cpp_scoped_none(C, V, Ws), W = fault(Ws) ), !.
 cpp_neg_bound_type(arr(B, E)) :- ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; cpp_neg_bound_type(E) ).
@@ -1690,7 +1690,7 @@ cpp_fn_item(declaration(L, Sto, _, [var(operator(Op), fn(Ret, Ps, V), none)]), f
 %% reference for reference, then its result, the defaults and the constraints; the first candidate of the name that
 %% holds) and scores it exact; any other parameter takes it not at all; and where the candidate is chosen
 %% (cpp_ref_args_) the argument becomes the instance's name, emitted as any instance is (cpp_deduce_target).
-cpp_fn_template_ref(id(F), F) :- atom(F), \+ cpp_local(F), cpp_fn_template(F), \+ cpp_member_hides(F), !.
+cpp_fn_template_ref(id(F), F) :- atom(F), \+ cpp_local(F), cpp_fn_template(F), \+ cpp_member_hides(F), \+ cpp_using_object(F), !.
 cpp_fn_template_ref(scoped(Path, F), K) :- atom(F), \+ cpp_scope_class(Path, _), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(Path, F, K0) -> K = K0 ; K = F ), cpp_fn_template(K), !.
 cpp_fn_template(F) :- \+ \+ ( cpp_template(F, _, Item), cpp_fn_item(Item, _) ).
 cpp_fn_target(PT0, FnT) :- cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, R), ( R = ptr(_, T) ; R = ref(_, T) ; R = rref(_, T) ; ( R = ref(_, X) ; R = rref(_, X) ), ccl_resolve_type(X, ptr(_, T)) ; R = fn(_, _, _), T = R ),   % ... a reference to a pointer to one too, `int (*const &f)(long)' (1.6.214)
@@ -1828,8 +1828,24 @@ cpp_with_params(Ps, B, Goal) :-
 %% x(Line, How, Expression): an operator's precedence and an assignment as a condition. A lambda, a static local and a
 %% local class are not walked
 cpp_tdefs(Units) :- nb_setval('$cpp_tdefs', []), nb_setval('$cpp_tdef_now', none), findall(d(Ns, L, Ps, R, Body, Dep, Kd), ( member(unit(Is), Units), cpp_tdef_in(Is, [], Units, Ns, L, Ps, R, Body, Dep, Kd) ), Ds), Ds \== [], !,
+    findall(W, ( member(unit(Is1), Units), cpp_tdef_who(Is1, [], W) ), Ws), nb_setval('$cpp_tdef_whos', Ws),
     ( nb_current('$ir_goon', Go) -> true ; Go = no ), nb_setval('$ir_goon', no), ( catch(cpp_tdefs_(Ds, 1), _, fail) -> true ; true ), nb_setval('$ir_goon', Go), nb_setval('$cpp_tdef_now', none), nb_getval('$cpp_tdefs', Fs), reverse(Fs, Fs1), findall(I, '$cpp_out'(_, I), Os), cpp_reset('$cpp_out'/2), nb_setval('$cpp_tdefs', Fs1), nb_setval('$cpp_tdef_items', Os).   % what their bodies made new is declared for them alone
 cpp_tdefs(_).
+%% whose text stands at a line, L-w(Function, Classes), for the access that the text has (cpp_tdef_may_access/1): the function's own name and the classes around it,
+%% those of an out-of-class definition's path too
+cpp_tdef_who(Is, Cs, W) :- member(I, Is), cpp_tdef_who_(I, Cs, W).
+cpp_tdef_who_(namespace(_, _, Js), Cs, W) :- is_list(Js), cpp_tdef_who(Js, Cs, W).
+cpp_tdef_who_(template(_, _, I), Cs, W) :- cpp_tdef_who_(I, Cs, W).
+cpp_tdef_who_(function(L, _, _, N, _, _, block(_)), Cs, L-w(F, Cs1)) :- cpp_tdef_who_path(N, Cs, F, Cs1).
+cpp_tdef_who_(declaration(L, _, _, [var(N, _, _)]), Cs, L-w(F, Cs1)) :- cpp_tdef_who_path(N, Cs, F, Cs1).
+cpp_tdef_who_(method(L, _, _, M, _, _, block(_)), Cs, L-w(M, Cs)).
+cpp_tdef_who_(ctor(L, _, _, _, block(_)), Cs, L-w(none, Cs)).
+cpp_tdef_who_(dtor(L, _, block(_)), Cs, L-w(none, Cs)).
+cpp_tdef_who_(dmi_line(_, L), Cs, L-w(none, Cs)).
+cpp_tdef_who_(nested(base(_, Ss)), Cs, W) :- member(S, Ss), ( S = class(_, C, _, Ms) ; S = struct(C, Ms) ), is_list(Ms), cpp_tdef_who(Ms, [C|Cs], W).
+cpp_tdef_who_(declare(_, B), Cs, W) :- cpp_tdef_who_(nested(B), Cs, W).
+cpp_tdef_who_path(scoped(P, F), Cs, F, Cs1) :- !, findall(C, ( member(S, P), ( S = tmpl(C, _) -> true ; C = S ), atom(C) ), Cs0), append(Cs0, Cs, Cs1).
+cpp_tdef_who_path(N, Cs, N, Cs).
 cpp_tdefs_([], _).
 cpp_tdefs_([D|Ds], K) :- ( nb_current('$cpp_warns', Ws0) -> true ; Ws0 = [] ), ( catch(cpp_tdef_one(D, K), E, ( nb_setval('$cpp_warns', Ws0), cpp_tdef_fault(D, E) )) -> true ; nb_setval('$cpp_warns', Ws0) ), K1 is K + 1, cpp_tdefs_(Ds, K1).
 %% ... AN ERROR OF THE TEXT THAT NO TEMPLATE PARAMETER TOUCHES IS THE PROGRAM'S, whether an instance is made or not (1.6.214; [temp.res.general]/6.1): `template <class T> void f(T)
@@ -1846,7 +1862,7 @@ cpp_tdef_sure(error(not_lowered(W0), where(_, _))) :- ( W0 = with_notes(W, _) ->
         ref_lvalue_bind, rref_lvalue_bind, ref_drops_bind, no_call_operator, dup_case, delete_nonptr, excess_at, not_callable, narrow_type, narrow_const, narrow_nonconst, case_narrow]).
 cpp_tdef_one(d(Ns, L, Ps0, R0, Body, Dep0, Kd), K) :- cpp_tdef_params(Ps0, Dep0, Ps1, Dep1), ( ( cpp_tdef_dep(R0, Dep1) ; ck_sub_term(auto, R0) ) -> R = base([], [void]), W = void ; R = R0, W = own ),
     cpp_tdef_s(Body, k(W), Dep1, B1, _, Xs0, []), cpp_tdef_selfs(Xs0, Dep0, Ps0, Body, Xs), atom_concat('tdef.', K, N), append(Ps1, [param(base([], [bool]), '__tdef_b'), param(base([], [int]), '__tdef_i')], Ps),
-    ( Kd = in(C) -> Nm = scoped([C], N) ; Nm = N ), cpp_tdef_in_ns(Ns, function(L, none, R, Nm, Ps, false, B1), I), nb_setval('$cpp_line', L), nb_setval('$cpp_tdef_now', N), cpp_isolated(cpp_items([I], Js)), cpp_tdef_out(Js, N, F), !, nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [t(Kd, F, Xs)|Fs]).
+    ( Kd = in(C) -> Nm = scoped([C], N) ; Nm = N ), cpp_tdef_in_ns(Ns, function(L, none, R, Nm, Ps, false, B1), I), nb_setval('$cpp_line', L), nb_setval('$cpp_tdef_now', N), nb_getval('$cpp_tdef_whos', Whos), findall(W1, member(L-W1, Whos), Ws1), nb_setval('$cpp_tdef_who', Ws1), cpp_isolated(cpp_items([I], Js)), cpp_tdef_out(Js, N, F), !, nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [t(Kd, F, Xs)|Fs]).
 %% ... a member that the text assigns to itself (ir_self_field/2), a name of the class that no parameter and no local hides
 cpp_tdef_selfs(Xs, Dep, Ps, B, Ys) :- findall(N, ( member(P, Ps), arg(2, P, N) ; ck_sub_term(var(N, _, _), B) ), Ls),
     findall(Y, ( member(X, Xs), ( Y = X ; X = x(L, _, E), ck_sub_term(assign('=', A, C), E), cpp_tdef_own(A, Dep, Ls, N1), cpp_tdef_own(C, Dep, Ls, N2), N1 == N2, Y = x(L, self, N1) ) ), Ys).
