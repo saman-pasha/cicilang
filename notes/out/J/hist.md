@@ -215,3 +215,7 @@ class's own forms after them (`struct A { enum E { X1 }; }; int f() { return X1;
 hides or shows a name is asked at the use alone. The valid forms were the work: thirty-two programs of the scopes' rules (a definition outside its namespace, a class's head by its path, an argument's namespace, an inline namespace, an alias, a base's base, a
 header's own name before and after) and the 396 light run fixtures, which found three -- a range-for's `auto &p` that no table had, an instance that only a pointer names, an enumeration's enumerator in its own declaration. BESIDE IT, IN THE TRUNK: a member of a class
 template defined outside the class that names the class's typedef was refused, a valid program, and a destructor of an unknown class took every other error of the file away. Fixtures: nsonly1 to 5. Copies J513 to J547.
+
+
+**A TYPE'S NAME THAT AN OBJECT HIDES, C++'S.** Found by a collision of two short names in a fixture of the last step, which clang++ refused and cicilang++ built: nine of twelve forms were silent, where C had its words since 1.6.214. The same rule serves both now, and a
+product before an `=', `a * b = 0', is one in both. Fixtures: hidtype1, hidstop1. Copies J548 to J554.

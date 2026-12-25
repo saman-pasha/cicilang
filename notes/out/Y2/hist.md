@@ -15,3 +15,5 @@ lambda_const, fmtindex, fmttype, dpcnortti, vectorcopy and vectorcopy2 are clang
 `int h(const A3 &)` of `typedef int A3[3];` is `redefinition of 'h'` (main's 1.6.212 too).
 (10) An alias of its own parameter in a specialization's pattern matched nothing (`cpp_alias_to_param/3`): `tuple_size_v<const std::tuple<int, int>>`, which std::apply over a const tuple and
 views::zip ask, since the specialization `tuple<_Tp...>` takes no const tuple (viewsmore.cpp).
+(11) A class by its path given a void value, `O::N(f())`, had the words of a constructor of no argument: the recovery asks a qualified callee with no arguments, and took any refusal with notes for a
+name that its scope has not (`cpp_rc_parts_of/5`); the C++ gate's void values hold it.

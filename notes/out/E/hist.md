@@ -464,3 +464,9 @@ an array member of a call's value as a range; `int &&k = std::move(s).k;'; a wri
 class that keeps the pointer; and, after the sixth merge, a member function's own record that holds a class of its class. Faults taken: a const member returned by a plain reference, a pointer to member given any
 value, a write of a const pointer to member. And an array of records of no member, given a number, was read for ever. The probe of the held instance showed that a refused class gave no fault to the class that held it,
 and the requirement of a variable template, which area C's list had refused since this area's rule, is a template's again.
+
+The guards that no broken copy's check caught (1.6.219). Of the area's copies the helper had named each one whose fixtures pass with it. Two roads led to that: a guard of 1.6.196 or 1.6.214 whose case a later rule, of this area or of
+another, takes before it, and a fixture that shows less than its guard. Thirty-seven of the first kind are out of the library with the twelve predicates that only they called; for the others programs were written that fail without them. TWO GUARDS CAN STAND
+FOR ONE ANOTHER: a scoped enumeration of a class template's instance was found by its path's class and again by the walk of its enumerators, so each one's copy passed, and with both out `T<3>::G::u' was 0 with no word; one of the two is back, and
+`enuminst1.cpp' catches it now. The programs written for this found three faults more: `Agg x = A(1);' over another class made the A in x's bytes, a file's object had an assignment's words, and `struct D : S<300> { };' built over an instance whose
+enumerator its type does not hold.

@@ -1242,7 +1242,7 @@ _N9 = [
  ('library/ccl_syntax.pl', 'ccl_contracts_apart(Qs10, Qs1, Cs), ccl_lit_ret_put(Ret, ORet) }', 'ccl_contracts_apart(Qs10, Qs1, Cs), ccl_lit_ret_put([], ORet) }', ['autolist8.cpp'], "a member function's returned list"),
  ('library/ccl_syntax.pl', "nb_current('$ccl_lam_ret', written) ->", 'fail ->', ['autolist8.cpp'], "a lambda's whose result is written"),
  ('library/ccl_syntax.pl', '( ( T = ref(_, _) ; T = base([_, listed_ref], _) ) -> V =', '( fail -> V =', ['autolist8.cpp'], "a reference's, no value's"),
- ('library/ccl_cpp_deduce.pl', '( \\+ memberchk(N2-_, B0) ; cpp_open_given(N2, TPs, B0) ), cpp_term_mentions(PT, N2) )', '\\+ memberchk(N2-_, B0), cpp_term_mentions(PT, N2) )', ['packext1.cpp'], 'a pack of which some arguments are given taken for given whole'),
+ ('library/ccl_cpp_deduce.pl', '( \\+ memberchk(N2-_, B0) ; cpp_open_given(N2, TPs, B0), \\+ (', '( \\+ memberchk(N2-_, B0) ; fail, \\+ (', ['packext1.cpp'], 'a pack of which some arguments are given taken for given whole'),
  ('library/ccl_cpp_deduce.pl', 'cpp_open_extend(P, As, B0, B) :- nb_current(', 'cpp_open_extend(P, As, B0, B) :- fail, nb_current(', ['packext1.cpp'], "... a bare pack's not extended"),
  ('library/ccl_recover.pl', 'cpp_subst(Ps0, B, Ps1), cpp_rc_opened(Ps1, P, [E|Es], Ps) ), _, fail),', 'cpp_subst(Ps0, B, Ps1), Ps = Ps1 ), _, fail),', ['packext2.cpp'], "... its note's type"),
  ('library/ccl_recover.pl', '( C1 = tm(L, TPs, Ps, V) -> ( cpp_rc_targs_why(X, M, TPs, T) -> S = k(0, 5, 0) ;', '( C1 = tm(L, TPs, Ps, V) -> ( fail -> S = k(0, 5, 0) ;', ['packext2.cpp'], "a member template's note of an argument written"),
@@ -1312,5 +1312,10 @@ _N9 = [
  ('library/ccl_cpp_overload.pl', '( Mode == copy -> true ; cpp_ref_keeps(B1) ) ; Mode == copy, RP = rref(_, _) ),', 'cpp_ref_keeps(B1) ),', ['basenote1.cpp'], '... in a copy-initialization'),
  ('library/ccl_check.pl', 'ck_array_part(compound_lit(_, I), P) :- !, ck_array_part(I, P).', 'ck_array_part(compound_lit(_, I), P) :- fail, ck_array_part(I, P).', ['iterown_bad4.cpp'], "... by an aggregate's members"),
  ('library/ccl_check.pl', "( I = assign('=', _, V) ; I = call(id(_), [_|As])", '( fail, V = none ; I = call(id(_), [_|As])', ['iterown_bad5.cpp'], '... made member by member'),
+ ('library/ccl_infer.pl', '( ccl_const_eval(NE, K) -> ccl_w_mul(K, EN, N) ; N = 0 )', '( ccl_const_eval(NE, K) -> N is K * EN ; N = 0 )', ['bigsize1.c', 'bigarray5.c'], "an array's size past the engine's integers"),
+ ('library/ccl_ir.pl', '( N0 = big(A) -> ir_big_text(A, N) ; N = N0 ).\nir_sizeof_refuse', 'N = N0.\nir_sizeof_refuse', ['bigsize1.c'], "... in sizeof's value"),
+ ('library/ccl_syntax.pl', 'ccl_array_large(N, T) -> N2 = int(1) ; N2 = N ).', 'ccl_array_large(N, T) -> N2 = N ; N2 = N ).', ['bigarray5.c'], 'an array too large is of one element after its error'),
+ ('library/ccl_cpp_library.pl', '( memberchk(K-_, Ks0) ; member(_-C0, Ks0), length(C0, N0)', '( memberchk(K-_, Ks0) ; fail, member(_-C0, Ks0), length(C0, N0)', ['externc1.cpp', 'ooltypedef1.cpp'], 'two declarations of one function by a typedef are one'),
+ ('library/ccl_cpp_deduce.pl', '\\+ ( nonvar(A), catch(cpp_fn_set_src(A), _, fail) ) )', 'true )', ['test/c/group196/F/packexpl1.cpp'], 'an overload set beside a pack partially written'),
 ]
 COPIES += [('D%d' % (841 + i),) + c for i, c in enumerate(_N9)]

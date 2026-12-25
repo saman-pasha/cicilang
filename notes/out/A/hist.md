@@ -310,3 +310,6 @@ file with one missing `;' had three errors, or lost the one that it has -- `if (
 operator's suffix after a space, a cleanup attribute's qualified function; and a probe of the third met a valid program that stopped with cocolog's `type_error', a literal operator called by its name.
 The run fixtures themselves, unchanged, are the net's third form (`errnet.py -m none'): a default argument's braces and C's `[[_Noreturn]]' said nothing, and the probes beside the first met a friend's default argument that
 clang++ refuses.
+A qualified call's probe, `S::T(3) }', showed that a scalar's cast to a plain struct built with no word before C++20, and that C++20's own `static_cast<T>(5)' was refused (`plaincast1', `plaincast2').
+The lists of the other areas, asked over this tree for every topic that the walk's words reach (254 lines), named one valid program that the tree refused, two lambdas with an `enum class' of one name, and the reduction beside
+it one that the trunk refused: `auto z = Y::q;' after another scoped enumeration with a q (`enumsame1').

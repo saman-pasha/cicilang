@@ -259,3 +259,6 @@ is written with a tie (`ck_complete_ties/2`, `ck_ties_kept/3`, `ck_ra_ties/4`).
 **A swap through two local pointers to elements (found by twelve small functions over references).** `struct S t = move(*x); *x = move(*y); *y = move(t);` with `x = &l->v[1]` was `owner copied`, and in C++ `S &x = l.v[1];` a move of a non-owner (`ck_elem_ptr/2`, `ck_place_type/2`); `wrap w = {move(l), 1};` over a reference was `a borrow stored`, the check's
 own reading of the elided braces (`ck_ref_items/3`).
 
+**Two more of ordinary programs (found by a bus of subscribers and by a C++ container written by hand).** `for (rec &x : a)` over a class with `begin()` and `end()` whose records own a name was `use of a borrow after a call that may replace its owner`, since `end()` reads the array's pointer (`ck_lv_through/2`). A first form of the rule took a
+double use with no word, `struct rec *r = at(a, 0); free(r->name);` in a function that is handed a, whose caller had read the name; the programs written beside it showed it (`ck_lv_hands_out/1`). And `*s = (struct sub){ 1, ctx, move(b->subs) };` was `a borrow stored` where `s->ctx = ctx;` was taken (`ck_ml_stored/2`).
+
