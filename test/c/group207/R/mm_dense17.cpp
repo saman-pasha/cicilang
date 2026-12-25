@@ -1,0 +1,34 @@
+#ifdef CCL
+#define TIEL tie l
+#else
+#define TIEL
+#endif
+extern "C" int printf(const char *, ...); extern "C" int strcmp(const char *, const char *); extern "C" unsigned long strlen(const char *);
+struct Log { const char *n; Log(const char *n) : n(n) { printf("%s+ ", n); } Log(const Log &o) : n(o.n) { printf("%sc ", n); } Log(Log &&o) : n(o.n) { printf("%sm ", n); } ~Log() { printf("%s- ", n); } Log &operator=(const Log &o) { n = o.n; printf("%s= ", n); return *this; } };
+struct Va { Log a{ "Va" }; int id; Va(int i = 1) : id(i) { printf("Va%d ", i); } virtual ~Va() { printf("~Va "); } virtual const char *who() const { return "Va"; } };
+struct Vb : virtual Va { Log b{ "Vb" }; Vb() : Va(2) { printf("%s ", who()); } const char *who() const override { return "Vb"; } }; struct Vc : virtual Va { Log c{ "Vc" }; Vc() : Va(3) {} };
+struct Vd : Vb, Vc { Log d{ "Vd" }; Vd() : Va(4) { printf("%s%d ", who(), id); } const char *who() const final { return "Vd"; } ~Vd() override { printf("~%s ", who()); } };
+Log make(bool b) { Log x("x"); if (b) return x; return Log("y"); }
+Log pass(Log l) TIEL { return l; }
+template <class T, class U = int> struct Tr { static const char *n() { return "gen"; } }; template <class T> struct Tr<T *> { static const char *n() { return "ptr"; } }; template <class T> struct Tr<const T *, int> { static const char *n() { return "cptr"; } }; template <class T, unsigned long N> struct Tr<T[N]> { static const char *n() { return "arr"; } }; template <class R, class... A> struct Tr<R(A...)> { static const char *n() { return "fn"; } }; template <class C, class T> struct Tr<T C::*> { static const char *n() { return "mem"; } }; template <> struct Tr<bool> { static const char *n() { return "bool"; } };
+template <class T> struct Tup0 {}; template <class... T> struct Tup; template <> struct Tup<> { static constexpr int size = 0; }; template <class H, class... T> struct Tup<H, T...> : Tup<T...> { H h; static constexpr int size = 1 + Tup<T...>::size; constexpr Tup(H h, T... t) : Tup<T...>(t...), h(h) {} };
+template <int I, class H, class... T> constexpr auto &get(Tup<H, T...> &t) { if constexpr (I == 0) return t.h; else return get<I - 1>(static_cast<Tup<T...> &>(t)); }
+struct Num { int v; Num(int v) : v(v) {} operator double() const { return v + .5; } friend Num operator+(Num a, Num b) { return Num(a.v + b.v); } Num operator-() const { return Num(-v); } Num &operator+=(int k) { v += k; return *this; } bool operator==(const Num &o) const { return v == o.v; } bool operator!() const { return v == 0; } int operator[](int i) const { return v * i; } Num *operator->() { return this; } int &operator*() { return v; } Num &operator++() { ++v; return *this; } Num operator++(int) { Num t = *this; ++v; return t; } Num operator,(int k) const { return Num(k * 10); } };
+class Str { char b[32]; int n = 0; public: Str(const char *s = "") { while (*s) b[n++] = *s++; b[n] = 0; } Str &operator<<(const char *s) { while (*s) b[n++] = *s++; b[n] = 0; return *this; } Str &operator<<(int k) { char t[12]; int i = 0; bool g = k < 0; if (g) k = -k; do t[i++] = char('0' + k % 10); while (k /= 10); if (g) b[n++] = '-'; while (i) b[n++] = t[--i]; b[n] = 0; return *this; } const char *c() const { return b; } operator bool() const { return n > 0; } };
+struct Base { int pub = 1; protected: int prot = 2; private: int priv = 3; friend struct Peek; public: static int count; Base() { ++count; } Base(const Base &) { ++count; } virtual ~Base() { --count; } virtual Base *clone() const { return new Base(*this); } virtual int val() const { return priv; } }; int Base::count = 0;
+struct Der : private Base { using Base::pub; int k; explicit Der(int k) : k(k) { prot += k; } Der *clone() const override { return new Der(*this); } int val() const override { return prot * k + Base::val(); } const Base &base() const { return *this; } }; struct Peek { static int priv(const Base &b) { return b.priv; } };
+int f(char, ...) { return 1; } int f(long) { return 2; } int f(const int &, int = 0) { return 3; } template <class T> int g(T) { return 1; } template <class T> int g(T *) { return 2; } template <> int g(int *) { return 3; } int g(double) { return 4; }
+int h(int &) { return 1; } int h(const int &) { return 2; } int h(int &&) { return 3; } struct M { int m() & { return 1; } int m() const & { return 2; } int m() && { return 3; } };
+struct Ex { int code; Ex(int c) : code(c) {} virtual ~Ex() {} virtual int c() const { return code; } }; struct Ex2 : Ex { using Ex::Ex; int c() const override { return code * 2; } };
+int risky(int k) { Log l("r"); try { if (k == 1) throw Ex2{ 21 }; if (k == 2) throw "txt"; if (k == 3) throw 3.5; return k; } catch (const char *s) { printf("[%s] ", s); throw; } }
+int tryit(int k) try { return risky(k); } catch (const Ex &e) { return e.c(); } catch (const char *) { return -1; } catch (...) { return -2; }
+constexpr int primes(int n) { int c = 0; for (int i = 2; i <= n; ++i) { bool p = true; for (int j = 2; j * j <= i; ++j) if (i % j == 0) { p = false; break; } c += p; } return c; }
+int main() {
+  { Vd d; Va &r = d; printf("%s %d|", r.who(), r.id); } printf("\n"); { Log a = make(true); Log b = make(false); Log c = pass(a); c = b; const Log &e = Log("t"); printf("|"); (void)e; } printf("\n");
+  printf("%s %s %s %s %s %s %s\n", Tr<int>::n(), Tr<int *>::n(), Tr<const char *>::n(), Tr<int[3]>::n(), Tr<int(char)>::n(), Tr<int M::*>::n(), Tr<bool>::n());
+  Tup<int, double, const char *> t(1, 2.5, "s"); get<1>(t) *= 2; printf("%d %d %g %s\n", t.size, get<0>(t), get<1>(t), get<2>(t));
+  Num n(3); Num m = n + Num(4); m += 2; printf("%d %g %d %d %d %d %d ", m.v, (double)-m, n == Num(3), !n, n[4], n->v, *n); printf("%d %d %d\n", (n++).v, (++n).v, (n, 5).v);
+  Str s("a"); s << -120 << "/" << 7; printf("%s %d\n", s.c(), s ? 1 : 0); { Der d(5); Base *p = d.base().clone(); printf("%d %d %d %d\n", p->val(), Base::count, d.pub, Peek::priv(d.base())); delete p; } printf("%d\n", Base::count);
+  int i = 0; const int ci = 0; short sh = 0; printf("%d%d%d%d %d%d%d%d%d %d%d%d%d\n", f(1), f(1L), f(1, 2.0), f(i, 2), g(1), g(&i), g(&ci), g(1.f), g(2.0), h(i), h(ci), h(5), h((int &&)i)); M mm; const M cm{}; printf("%d%d%d %d\n", mm.m(), cm.m(), M().m(), f(sh, 1));
+  for (int k = 0; k < 4; k++) printf("%d\n", tryit(k)); static_assert(primes(100) == 25); int (*pf)(int) = [](int x) { return x * x; }; int cap = 2; auto add = [cap, &i](int x) mutable { cap += x; i = cap; return cap; }; add(3); printf("%d %d %d %d\n", pf(7), add(1), cap, i);
+  int arr[] = { 4, 2, 7 }; auto &[a0, a1, a2] = arr; a1 = 9; printf("%d %d\n", arr[1], a0 + a2); for (int x = 0, y = 10; x < y; ++x, --y) if (x * y == 21) printf("(%d,%d)\n", x, y); printf("%s\n", [](auto... x) { return sizeof...(x) == 3 ? "three" : "?"; }(1, 'a', 2.0)); unsigned char uc = 200; uc += 100; printf("%d %d\n", uc, -7 / 2 * 2 + -7 % 2); return 0; }

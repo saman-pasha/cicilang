@@ -25809,6 +25809,11 @@ in the first topic (The ccllib gate).
   hands v, as a local pointer's do (`ck_points_to/3`): the call is `a borrow handed to a call that may replace its
   owner`, and a borrow of the field read after the call `use of a borrow after a call`. `test/c/run/recordlits.c`;
   refused, `test/c/safe/record_ptr_into_call.c`, `record_ptr_after_call.c`. (1.6.127)
+- What a function gives back of a struct under its tie is no new memory where the argument holds none (1.6.232; `ck_tied_record/1`,
+  `ck_made_plain/1`): `struct tok w = same(u);` over `struct tok same(struct tok t) tie t` was `no owner behind: 'w'` where u held a
+  literal, in C++ also through the copy that the call makes. And a conditional of two struct parameters is no static storage
+  (`ck_return_static/1`): what the result held was read after its owner's free with no word. `test/c/safe/record_cond_param.c`,
+  `record_tied_freed.c`; `test/c/group207/R/mm_tiedrec.c`, `mm_dense17.cpp`. (1.6.232)
 - OF SEVERAL BORROWS, THE ONE THAT DANGLES FIRST (0.217; `ck_first_to_dangle/3`, `ck_first_of/2`; of a compound
   literal's items too, 1.6.214: `*b = (struct R){ b->q->p, &u };` was the first item's, a parameter's, and u's address
   left the function): of a join's, a holder's, what a library member is handed -- a local's before a parameter's or
@@ -36026,6 +36031,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 - The end of a function after `while (one)` of a block's `const int one = 1;`: clang's CFG knows that the loop has no end, and this
   compiler says `non-void function does not return a value`, since the block's names are gone where the end is asked (`ir_ends/1`).
+
+- A struct parameter taken by value that carries a plain pointer is no borrow in its function (found 1.6.232): `struct L f(struct L l, struct
+  L m) tie l { return m; }` is taken, where `const char *f(const char *l, const char *m) tie l { return m; }` is `value not within its tie`.
 
 ### Target machines
 
