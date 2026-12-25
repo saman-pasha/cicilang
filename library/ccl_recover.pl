@@ -356,10 +356,12 @@ ir_rc_dots_all([A|As], [B|Bs], Ts0, Ts) :- ir_rc_dots(A, B, Ts0, Ts1), ir_rc_dot
 ir_rc_bounds(arr(B, T), init([item([], B)|Bs])) :- !, ir_rc_bounds(T, init(Bs)).
 ir_rc_bounds(_, init([])).
 %% each value that two cases have, by its value, as clang sorts them
-ir_rc_case_dups(Is0, PT) :- ck_case_flat(Is0, Is), ir_case_list(Is, Ps0), findall(L-E, ( member(L-E, Ps0), catch(ir_const_int(E, V), _, fail), integer(V) ), Ps), ir_case_srcs(Ps, Es), findall(L9, member(L9-_, Ps0), Ls), ( Ls \== [], max_list(Ls, L8) -> L7 is L8 + 1, ir_rc_flush(L7, L8) ; true ),   % (a second default's word first)
-    ( catch(ir_case_named(Es, PT, Cs), _, fail) -> true ; Cs = [] ),
-    findall(V-L-L0-W, ( append(Pre, [L-C-V|_], Cs), reverse(Pre, Rs), memberchk(L0-P-V, Rs), ir_case_words(P, C, V, W) ), Ds0), keysort(Ds0, Ds1), findall(V-(L-L0-W), member(V-L-L0-W, Ds1), Ds2), keysort(Ds2, Ds),
+ir_rc_case_dups(Is0, PT) :- ck_case_flat(Is0, Is), ir_case_list(Is, Ps0), findall(L-E, ( member(L-E, Ps0), catch(ir_const_int(E, V), _, fail), integer(V) ), Ps), ir_case_srcs(Ps, Es), ( catch(ir_case_named(Es, PT, Cs), _, fail) -> true ; Cs = [] ),
+    findall(V-L-L0-W, ( append(Pre, [L-C-V|_], Cs), reverse(Pre, Rs), memberchk(L0-P-V, Rs), ir_case_words(P, C, V, W) ), Ds0), keysort(Ds0, Ds1), findall(V-(L-L0-W), member(V-L-L0-W, Ds1), Ds2), keysort(Ds2, Ds), findall(L9, member(L9-_, Ps0), Ls), ( Ds == [] -> true ; ir_rc_case_pend(Ls) ),
     forall(member(_-(L-L0-W), Ds), ( ir_line(L), ir_where(Wh), nb_setval('$ir_fail_note', case(L0)), ir_rc_note(error(not_lowered(W), Wh)) )).
+%% ... the read's errors at the switch's own lines first, a second default's among them; one of a line before its first label is put in its place at the function's end (ir_rc_item_end/3): flushed here it stood after the
+%% label's own error, `enum H { h1 = k % z }; switch (k) { case k / z: break; }' (1.6.214)
+ir_rc_case_pend(Ls) :- min_list(Ls, L6), max_list(Ls, L8), L7 is L8 + 1, nb_getval('$ir_pend', Pe), partition(ir_rc_before(L6, 0), Pe, Held, Rest), nb_setval('$ir_pend', Rest), ir_rc_flush(L7, L8), nb_getval('$ir_pend', R2), append(Held, R2, P2), nb_setval('$ir_pend', P2).
 ir_rc_vars([], _, _, _).
 ir_rc_vars([V|Vs], L, Sto, B) :- ir_stmt(declaration(L, Sto, B, [V])), ir_rc_vars(Vs, L, Sto, base([], [int])).
 ir_rc_body(S, LE) :- ir_loop_push(LE, lc), ir_stmt(S), ir_loop_pop.
@@ -1865,14 +1867,20 @@ cpp_rc_deduce_inst(C, Sub, PT, AT, TPs, B0, B, R) :-
 cpp_rc_inner(TPs, P, A, shape(S1, S2)) :- \+ cpp_rc_names_param_any(P, TPs), !, cpp_targ_fixed_differs(P, A, TPs), ir_type_text(P, S1), ir_type_aka(A, S2).
 cpp_rc_inner(TPs, base(_, [typedef(tmpl(C, Sub))]), A, shape(S1, S2)) :- !, \+ ( cpp_instance_of(A, C1, _), C1 == C ), findall(N-id(M), ( nth0(I, TPs, tparam(_, N, _)), atom_concat('type-parameter-0-', I, M) ), Ms),
     findall(X1, ( member(X, Sub), ( X = base(_, [typedef(N1)]) -> true ; X = id(N1) ), ( memberchk(N1-M1, Ms) -> X1 = M1 ; X1 = X ) ), Sub1), length(Sub, K), length(Sub1, K), cpp_rc_pattern_text(base([], [typedef(tmpl(C, Sub1))]), S1), ir_type_aka(A, S2).
-cpp_rc_inner(TPs, ptr(_, P), A, R) :- !, catch(ccl_resolve_type(A, ptr(_, A1)), _, fail), cpp_rc_inner(TPs, P, A1, R).
+cpp_rc_inner(TPs, P, A, R) :- ( P = ptr(_, X), Y = ptr(_, A1) ; P = ref(_, X), Y = ref(_, A1) ; P = rref(_, X), Y = rref(_, A1) ), !,   % a pointer, a reference: of its kind alone (1.6.214)
+    ( catch(ccl_resolve_type(A, Y), _, fail) -> cpp_rc_inner(TPs, X, A1, R) ; cpp_rc_placed(P, TPs, P1), cpp_rc_pattern_text(P1, S1), ir_type_aka(A, S2), R = shape(S1, S2) ).
 cpp_rc_inner(TPs, base(Q, [typedef(N)]), A, quals(N, S1, S2)) :- is_list(Q), memberchk(const, Q), memberchk(tparam(type, N, _), TPs), \+ cpp_type_const(A), atom_concat('const ', N, S1), ir_type_aka(A, S2).
+%% ... a type's words with the parameters by their places
+cpp_rc_placed(typedef(N), TPs, typedef(M)) :- atom(N), nth0(I, TPs, tparam(_, N1, _)), N1 == N, !, atom_concat('type-parameter-0-', I, M).
+cpp_rc_placed(T, TPs, T1) :- compound(T), !, T =.. [F|As], findall(B, ( member(A, As), cpp_rc_placed(A, TPs, B) ), Bs), T1 =.. [F|Bs].
+cpp_rc_placed(T, _, T).
 cpp_rc_binds_join([], B, B, _).
 cpp_rc_binds_join([P-X|Bs], B0, B, R) :- ( cpp_is_type(X) -> cpp_rc_plain_text(X, S) ; catch(ccl_const_eval(X, V), _, fail), integer(V) -> S = V ; S = X ), ( memberchk(P-S0, B0) -> ( S0 == S -> cpp_rc_binds_join(Bs, B0, B, R) ; atom(S), atom(S0), R = conflict(P, S0, S), B = B0 ; integer(S), integer(S0), R = values(P, S0, S), B = B0 ) ; cpp_rc_binds_join(Bs, [P-S|B0], B, R) ).
 cpp_rc_bare(C, S) :- ( atom(C), findall(K, sub_atom(C, K, 1, _, '.'), Ks), Ks \== [] -> last(Ks, K1), K2 is K1 + 1, sub_atom(C, K2, _, 0, S) ; S = C ).
 cpp_rc_names_param_any(T, TPs) :- ck_sub_term(X, T), nonvar(X), ( X = typedef(P) ; X = id(P) ), memberchk(tparam(_, P, _), TPs), !.
 cpp_rc_pattern_text(base(Q, [typedef(tmpl(C, As))]), T) :- !, findall(S, ( member(A, As), cpp_rc_targ_text(A, S) ), Ss), atomic_list_concat(Ss, ', ', S0), ( is_list(Q), memberchk(const, Q) -> K = 'const ' ; K = '' ), atomic_list_concat([K, C, '<', S0, '>'], T).
 cpp_rc_pattern_text(ptr(Q, X), T) :- cpp_rc_pattern_text(X, S), ( sub_atom(S, _, 1, 0, '*') -> atom_concat(S, '*', T0) ; atom_concat(S, ' *', T0) ), ( is_list(Q), memberchk(const, Q) -> atom_concat(T0, 'const', T) ; T = T0 ), !.
+cpp_rc_pattern_text(P, T) :- ( P = ref(_, X), S = '&' ; P = rref(_, X), S = '&&' ), !, cpp_rc_pattern_text(X, S0), ( ( sub_atom(S0, _, 1, 0, '*') ; sub_atom(S0, _, 1, 0, ']') ) -> atom_concat(S0, S, T) ; atomic_list_concat([S0, ' ', S], T) ).
 cpp_rc_pattern_text(PT, T) :- ir_type_text(PT, T).
 cpp_rc_targ_text(pack(A), T) :- !, cpp_rc_targ_text(A, T0), atom_concat(T0, '...', T).
 cpp_rc_targ_text(id(N), N) :- !.
