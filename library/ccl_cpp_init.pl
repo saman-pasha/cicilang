@@ -637,8 +637,13 @@ cpp_rt_node(stmt_expr(_)) :- !.
 %% ... A DIVISION BY ZERO IS NO CONSTANT (1.6.214; [expr.mul]/4, [expr.const]/5): `int d = 1 / 0;' was `not lowered yet: global_init(bin(...))', where clang++
 %% makes the object before main with its word; and a conditional of a constant condition is its arm's alone, `int m = 1 ? 3 : 1 / 0;' ([basic.start.static]/2)
 cpp_rt_node(bin(Op, A, B)) :- memberchk(Op, [/, '%']), catch(ccl_const_eval(B, V), _, fail), integer(V), V =:= 0, catch(ccl_const_eval(A, W), _, fail), integer(W), !.
+%% ... AND TWO ADDRESSES' DIFFERENCE AND COMPARISON, AND AN ADDRESS IN AN INTEGER THAT DOES NOT HOLD IT (1.6.214; [basic.start.dynamic]/1): `int d = &x - &y;' and `int k = (int)(long)&x;' at
+%% file scope are the run time's in C++, and were `not lowered yet: global_init(...)'
+cpp_rt_node(bin(Op, A, B)) :- memberchk(Op, ['-', '==', '!=', '<', '>', '<=', '>=']), cpp_rt_pointer(A), cpp_rt_pointer(B), \+ catch(ccl_const_eval(bin(Op, A, B), _), _, fail), !.
+cpp_rt_node(cast(T, E)) :- catch(( ccl_is_integer(T), ccl_size_of(T, N), N < 8 ), _, fail), ck_sub_term(X, E), nonvar(X), X = addr(_), \+ catch(ccl_const_eval(E, _), _, fail), !.
 cpp_rt_node(cond(C, A, B)) :- catch(ccl_const_eval(C, V), _, fail), number(V), !, ( V =:= 0 -> cpp_runtime_init(B) ; cpp_runtime_init(A) ).
 cpp_rt_node(T) :- T =.. [_|As], member(A, As), compound(A), ( A = [_|_] -> member(X, A), cpp_runtime_init(X) ; cpp_runtime_init(A) ), !.
+cpp_rt_pointer(E) :- catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_resolve_type(T0, T) ), _, fail), ( T = ptr(_, _) ; T = arr(_, _) ), !.
 %% the unit's initialization function, at its end: its statements walked as a body's are (temporaries, copies)
 cpp_ginit_items(Is0, Is) :- ( nb_current('$cpp_ginit', Ss1) -> true ; Ss1 = [] ),
     ( nb_current('$cpp_ginit_pre', Ss0) -> true ; Ss0 = [] ), append(Ss0, Ss1, Ss),   % the guarded ones first (0.192, cpp_ginit_add/3)

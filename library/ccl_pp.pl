@@ -1959,8 +1959,7 @@ pp_pack_seen(As, L) :- pp_current_file(F), ( nb_getval('$pp_top', yes) -> pp_pac
 %% header is guarded. clang's warning of a changed value is said at the #include, its note at the header's line
 pp_cfg_cap(N) :- nb_current('$pp_ftm', F), memberchk('#pack'-cap(N), F).
 pp_pack_net([], St, St).
-pp_pack_net(Ps, [], St) :- member(p([pop, _|_], _, _), Ps), !, reverse(Ps, St).   % a pop of a name or with a number: each stands (1.6.214)
-pp_pack_net([p([pop|_], _, _)|Ps], St0, St) :- append(_, [p([push|_], _, _)|St1], St0), !, pp_pack_net(Ps, St1, St).
+pp_pack_net([p([pop], _, _)|Ps], St0, St) :- append(_, [p([push|_], _, _)|St1], St0), !, pp_pack_net(Ps, St1, St).
 pp_pack_net([p([show], _, _)|Ps], St0, St) :- !, pp_pack_net(Ps, St0, St).
 pp_pack_net([P|Ps], St0, St) :- pp_pack_net(Ps, [P|St0], St).
 pp_lib_pack(Path, HP, HK, L, Out0, Out) :-

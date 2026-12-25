@@ -1,0 +1,3 @@
+union;
+struct;
+int k;
