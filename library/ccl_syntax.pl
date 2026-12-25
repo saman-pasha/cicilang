@@ -775,7 +775,7 @@ ccl_pack_defines([tok(id, _, _), tok(id, final, _)|_]).
 ccl_dst_pass(Ts0, Outer, Ts) :- ( nb_current('$ccl_dst', Outer) -> true ; Outer = dst([]) ), nb_setval('$ccl_dst', dst([])),
     ( ccl_dst_any(Ts0) -> ccl_dst_walk(Ts0, s(dst([]), [], start, [], no), Ts, _) ; Ts = Ts0 ).
 ccl_dst_any(Ts) :- member(tok(K, V, _), Ts), ( K == pragma, ( V = own(_, _) -> nb_current('$pp_dsts', yes) ; ccl_dst_word(V) ) ; K == pp, ccl_dst_pp(V, _) ), !.
-ccl_dst_word(V) :- compound(V), ( functor(V, F, 1), memberchk(F, [vis, dst, ms]) -> true ; V = ca(_, _) ).
+ccl_dst_word(V) :- compound(V), ( functor(V, F, 1), memberchk(F, [vis, dst, ms, csec]) -> true ; V = ca(_, _) ).
 ccl_dst_pp(Text, P) :- atom(Text), ( sub_atom(Text, _, _, _, visibility) -> true ; sub_atom(Text, _, _, _, ms_struct) ), atom_codes(Text, [0'#|Cs1]), pp_ws(Cs1, Cs2), pp_word(Cs2, W, R), atom_codes(pragma, W), pp_decl_pragma(R, P).
 ccl_dst_next(dst(Vs), _, dst(Vs)) :- !.
 ccl_dst_next(vis(push(K)), dst(Vs), dst([vis(K)|Vs])) :- !.
@@ -783,6 +783,7 @@ ccl_dst_next(ca(L, push(NS, As)), dst(Vs), dst([at(NS, L, As)|Vs])) :- !.   % cl
 ccl_dst_next(ca(_, add(As)), dst(Vs0), dst(Vs)) :- !, ( append(Bs, [at(NS, L, As0)|Vs1], Vs0) -> append(As0, As, As1), append(Bs, [at(NS, L, As1)|Vs1], Vs) ; Vs = Vs0 ).
 ccl_dst_next(ca(_, pop(NS)), dst(Vs0), dst(Vs)) :- !, ( append(Bs, [at(NS, _, _)|Vs1], Vs0) -> append(Bs, Vs1, Vs) ; Vs = Vs0 ).
 ccl_dst_next(ms(K), dst(Vs0), dst(Vs)) :- !, findall(V, ( member(V, Vs0), V \== ms ), Vs1), ( K == on -> Vs = [ms|Vs1] ; Vs = Vs1 ).   % #pragma ms_struct on, off and reset
+ccl_dst_next(csec(Ks), dst(Vs0), dst(Vs)) :- !, ( select(csec(Ks0), Vs0, Vs1) -> true ; Ks0 = [], Vs1 = Vs0 ), findall(K-N, ( member(K-N, Ks0), \+ memberchk(K-_, Ks) ; member(K-N, Ks), N \== '' ), Ks1), ( Ks1 == [] -> Vs = Vs1 ; Vs = [csec(Ks1)|Vs1] ).   % #pragma clang section (1.6.218)
 ccl_dst_next(vis(pop), dst(Vs0), dst(Vs)) :- ( select(vis(_), Vs0, Vs1) -> Vs = Vs1 ; Vs = Vs0 ).
 %% ... the walk: the state, the braces open (ns for a namespace's or a linkage specification's, in for any other), the token
 %% before (start where an item can begin), the item's first tokens, and whether a state waits for the item's end
@@ -824,8 +825,14 @@ ccl_pa_ended(dst(Vs), L) :- nb_current('$ccl_dst', dst(Vs0)), Vs0 \== [], ccl_pr
         ( atomic_list_concat(['unused attribute \'', N, '\' in \'#pragma clang attribute push\' region'], W), ccl_say_note(AL, W, ' [-Wpragma-clang-attribute]', [n(L, '\'#pragma clang attribute push\' regions ends here')]) )).
 ccl_pa_ended(_, _).
 %% a file-scope declarator's visibility by the state where no attribute of its own says one
-ccl_dst_gattrs(T, Gs0, Gs) :- nb_current('$ccl_dst', dst(Vs)), Vs = [_|_], \+ ccl_in_block, memberchk(vis(K), Vs), \+ memberchk(visibility(_), Gs0), nonvar(T), !, append(Gs0, [visibility(K)], Gs).
+ccl_dst_gattrs(T, Gs0, Gs) :- nb_current('$ccl_dst', dst(Vs)), Vs = [_|_], memberchk(csec(Ks), Vs), nonvar(T), !, ccl_dst_vis(T, Vs, Gs0, Gs1),   % #pragma clang section's: a function's section, an object's names by its kind (ir_clang_secs/2)
+    (   ( memberchk(section(_), Gs0) ; ccl_in_block, \+ nb_current('$ccl_blocksto', static) ) -> Gs = Gs1
+    ;   T = fn(_, _, _) -> ( memberchk(text-S, Ks) -> append(Gs1, [section(S)], Gs) ; Gs = Gs1 )
+    ;   findall(K-N, ( member(K-N, Ks), K \== text ), Ks1), ( Ks1 == [] -> Gs = Gs1 ; append(Gs1, [csec(Ks1)], Gs) ) ).
+ccl_dst_gattrs(T, Gs0, Gs) :- nb_current('$ccl_dst', dst(Vs)), Vs = [_|_], !, ccl_dst_vis(T, Vs, Gs0, Gs).
 ccl_dst_gattrs(_, Gs, Gs).
+ccl_dst_vis(T, Vs, Gs0, Gs) :- \+ ccl_in_block, memberchk(vis(K), Vs), \+ memberchk(visibility(_), Gs0), nonvar(T), !, append(Gs0, [visibility(K)], Gs).
+ccl_dst_vis(_, _, Gs, Gs).
 %% GCC'S `#pragma weak NAME' (1.6.84; GCC's manual, Weak Pragmas, which clang reads): each such token taken out before the read,
 %% its names the unit's, whose declarators the read marks weak (ccl_weak_take/3) -- before the name's declaration or after it, as
 %% GCC has it: `extern_weak' where the unit does not define the name, `define weak' where it does. The pragma was dropped, and a
@@ -844,15 +851,22 @@ ccl_weak_ids([_|Ts], Is) :- ccl_weak_ids(Ts, Is).
 ccl_weak_never(Is) :- ( nb_current('$ccl_weak_ids', Ids), Ids \== [], ccl_prog_text -> ccl_here(F, _), forall(( member(i(X, L), Ids), ccl_weak_undeclared(Is, X, L) ), ( atomic_list_concat(['weak identifier \'', X, '\' never declared'], W), ccl_gnu_note(w(F, L, W, '', L-X)) )) ; true ).
 ccl_weak_undeclared(Is, X, L) :- member(I, Is), ( I = function(L2, static, _, X, _, _, _) ; I = declaration(L2, static, _, Vs), memberchk(var(X, _, _), Vs) ), !, integer(L2), L2 > L.
 ccl_weak_undeclared(_, X, _) :- ( \+ catch(ccl_gdeclared(X, _), _, fail) -> true ; ccl_lang(cpp), ccl_use_ns_only(X) ).
-ccl_weak_any(Ts) :- member(tok(K, V, _), Ts), ( K == pragma, compound(V), ( functor(V, weak, _) ; V = own(E, _), nb_current('$pp_weaks', yes), ccl_stream_toks(E, _, Es), ccl_weak_any(Es) ) ; K == pp, ccl_weak_pp(V, _) ), !.   % ... or one of the program's own header (1.6.196)
+ccl_weak_any(Ts) :- member(tok(K, V, _), Ts), ( K == pragma, compound(V), ( functor(V, weak, _) ; functor(V, ext, _) ; V = own(E, _), nb_current('$pp_weaks', yes), ccl_stream_toks(E, _, Es), ccl_weak_any(Es) ) ; K == pp, ccl_weak_pp(V, _) ), !.   % ... or one of the program's own header (1.6.196)
 ccl_weak_walk([], [], []).
 ccl_weak_walk([tok(pp, Text, L)|Ts0], [tok(pp, Text, L)|Ts], Ns) :- ccl_weak_pp(Text, Wk), !, ( Wk = weak(N, Tg) -> Ns = [N=Tg|Ns1] ; Wk = weak(N), Ns = [N|Ns1] ), ccl_weak_walk(Ts0, Ts, Ns1).   % the program's own header, read raw (1.6.96)
 ccl_weak_walk([tok(pragma, weak(N), _)|Ts0], Ts, [N|Ns]) :- !, ccl_weak_walk(Ts0, Ts, Ns).
+ccl_weak_walk([tok(pragma, ext(N, S), _)|Ts0], Ts, [ext(N, S)|Ns]) :- !, ccl_weak_walk(Ts0, Ts, Ns).   % #pragma redefine_extname (1.6.218)
 ccl_weak_walk([tok(pragma, weak(N, Tg), _)|Ts0], Ts, [N=Tg|Ns]) :- !, ccl_weak_walk(Ts0, Ts, Ns).   % a weak alias of the target (1.6.88)
 ccl_weak_walk([tok(pragma, own(E, P), L)|Ts0], [tok(pragma, own(E, P), L)|Ts], Ns) :- !, ccl_stream_toks(E, K, Es0), ccl_weak_walk(Es0, Es, N1), ( N1 == [] -> true ; nb_setval(K, Es) ), append(N1, Ns1, Ns), ccl_weak_walk(Ts0, Ts, Ns1).   % the own header's names are the unit's (1.6.196)
 ccl_weak_walk([T|Ts0], [T|Ts], Ns) :- ccl_weak_walk(Ts0, Ts, Ns).
+ccl_weak_take(N, T0, T) :- atom(N), nb_current('$ccl_weak_names', Ns), memberchk(ext(N, S0), Ns), !, ccl_ext_take(N, S0, T0, T).   % the symbol of #pragma redefine_extname (1.6.218)
 ccl_weak_take(N, T0, T) :- atom(N), nb_current('$ccl_weak_names', Ns), Ns \== [], ( memberchk(N=Tg, Ns), \+ ccl_weak_dead(Tg) -> Gs = [weak, alias(Tg), pweak] ; memberchk(N, Ns) -> Gs = [weak] ), \+ ccl_gattr_of(T0, weak), !, ccl_add_gattrs(Gs, T0, T).
 ccl_weak_take(_, T, T).
+%% ... of a name of external linkage, a function's anywhere and an object's of a file; clang's word of a static one, whose symbol stays
+ccl_ext_take(N, S0, T0, T) :- ( nonvar(T0), T0 = fn(_, _, _) -> K = function ; K = variable ), ( ccl_in_block -> ( nb_current('$ccl_blocksto', Sto) -> true ; Sto = none ) ; nb_current('$ccl_ext_sto', Sto), Sto \== off -> true ; Sto = none ),
+    (   ( Sto == typedef ; K == variable, ccl_in_block, Sto \== extern ) -> T = T0
+    ;   Sto == static -> T = T0, ( nb_current('$ccl_dline', L) -> true ; ccl_here(_, L) ), atomic_list_concat(['#pragma redefine_extname is applicable to external C declarations only; not applied to ', K, ' \'', N, '\''], W), ccl_say_note(L, W, ' [-Wpragmas]', [])
+    ;   ( catch(pp_os(darwin), _, fail) -> atom_concat('_', S0, S) ; S = S0 ), ccl_add_asm(N, S, T0, T) ).
 %% ... AND AN ATTRIBUTE OF A DECLARATION AFTER THE NAME'S DEFINITION IS NONE (1.6.196; clang's checkNewAttributesAfterDef, `attribute
 %% declaration must precede definition', the driver's word, dr_uattr_twice/3): `int f(void) { return 1; } int f(void) __attribute__((
 %% weak));' was a weak function here and is a strong one by clang, and so a visibility, a section, a deprecation. '$ccl_defd' holds the

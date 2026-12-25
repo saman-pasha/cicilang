@@ -371,3 +371,8 @@ blkproto|r|blkarr1.c|
 ptrarr|r|ptrarr1.c|
 blkproto|w|knrord1.c|-Wall
 stfirst|r|stfirst7.cpp|stfirst7b.cpp
+strcon|r|strcon1.c|
+strcon|r|strcon2.c|
+strcon|r|strcon3.cpp|
+strcon|w|strcon4.c|
+stray|w|sc17.c|

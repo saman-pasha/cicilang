@@ -68,7 +68,7 @@ pp_mt_quoted([C|Cs], Q, [C|Out], R) :- pp_mt_quoted(Cs, Q, Out, R).
 %% directive item; a `#cocolog ... #end' block is the reader's, one token of
 %% its raw lines; a `.pl' include is the reader's macro file. A line that
 %% does not lex whole is the lexical error it always was.
-ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), catch(ccl_pp_top_run(Path, [], Tokens0, Files), PE, ( pp_text_warns_to(Path, PE), throw(PE) )), pp_text_warns(Path, Tokens0), ( catch(pp_xor_warns(Path), _, fail) -> true ; true ), pp_header_warns, pp_cmdline_warns, pp_pack_end, pp_dst_end(Path), ( ccl_rc_on -> pp_hash_strays(Tokens0, Tokens) ; Tokens = Tokens0 ), ( \+ ccl_rc_on, memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
+ccl_pp_top(Path, Tokens, Files) :- nb_setval('$pp_warnings', []), ccl_pp_prescan(Path), catch(ccl_pp_top_run(Path, [], Tokens0, Files), PE, ( pp_text_warns_to(Path, PE), throw(PE) )), pp_text_warns(Path, Tokens0), ( catch(pp_xor_warns(Path), _, fail) -> true ; true ), pp_header_warns, pp_cmdline_warns, pp_pack_end, pp_dst_end(Path), pp_regions_end(Path), ( ccl_rc_on -> pp_hash_strays(Tokens0, Tokens) ; Tokens = Tokens0 ), ( \+ ccl_rc_on, memberchk(tok(other, C, L), Tokens) -> ( integer(C), C >= 128 -> throw(lexical_char(L, C)) ; throw(lexical(L)) ) ; true ).   % the warnings are the run's, read by the driver after the read (pp_reset leaves them: a nested header's run must not wipe the file's)
 %% ... a `#' or a `##' of the text, which no place takes (1.6.204, pp_stray/4)
 pp_hash_strays(Ts0, Ts) :- ( memberchk(tok(p, '#', _), Ts0) ; memberchk(tok(p, '##', _), Ts0) ), !, pp_hash_strays_(Ts0, Ts).
 pp_hash_strays(Ts, Ts).
@@ -388,7 +388,7 @@ pp_macro_terms([N|Ns], G, Ms) :-
 %% one from an earlier run is simply not this run's -- no walk undefines them
 pp_reset :-
     ( nb_current('$pp_gen', G0) -> G is G0 + 1 ; G = 1 ), nb_setval('$pp_gen', G),
-    ccl_log_open('$pp_names'), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_poison_at', none), nb_setval('$pp_hg_said', []), nb_setval('$pp_lm_open', []), nb_setval('$pp_arg_macro', none), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_hpacks', []), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_dst', dst([])), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
+    ccl_log_open('$pp_names'), nb_setval('$pp_files', []), nb_setval('$pp_once', []), nb_setval('$pp_poison', []), nb_setval('$pp_poison_at', none), nb_setval('$pp_hg_said', []), nb_setval('$pp_lm_open', []), nb_setval('$pp_arg_macro', none), nb_setval('$pp_prag_at', off), nb_setval('$pp_marks', []), nb_setval('$pp_regions', []), nb_setval('$pp_packst', pk(none, [])), nb_setval('$pp_hpacks', []), nb_setval('$pp_pack_at', none), nb_setval('$pp_pack_ats', []), nb_setval('$pp_dst', dst([])), nb_setval('$pp_stack', []), nb_setval('$pp_linemap', []),
     nb_setval('$pp_counter', 0), nb_setval('$pp_outs', 0), nb_setval('$pp_errors', []), nb_setval('$pp_paste', no), nb_setval('$pp_top', no), nb_setval('$pp_hdrs', []), nb_setval('$pp_ninc', 0), nb_setval('$pp_late', []),
     nb_setval('$pp_ftm_defs', []), nb_setval('$pp_hdr_names', []), ccl_log_open('$pp_yield'), ccl_nm_open('$pp_yields'), nb_setval('$pp_own_text', no), nb_setval('$pp_own_chain', []), nb_setval('$pp_cguards', []), nb_setval('$pp_sguard', []), ccl_log_open('$pp_sguard_no'),
     nb_setval('$pp_lerr_seen', []), nb_setval('$pp_else_taken', []).   % the open conditionals whose #else a false group took, File-Line (1.6.189, pp_else_taken/1)   % (and the names of the open groups of #ifndef N, the names that each #define of defined under them and the names defined out of them, pp_sguard_note/1, 1.6.163) the file's own definitions of pp_ftm_each/1's names (0.215), the names its headers gave it (0.239), the names that yield to a later table and no own header's text running (0.298)
@@ -1136,14 +1136,14 @@ pp_toks(_, [], Ls, Ls, Out, Out).
 %% identifier', and until 1.6.196 the group was left out with no word; a function-like macro's body, `(defined(FOO) && x)', too
 pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :- nb_current('$pp_in_if', yes), pp_unwrap(X, T, _), T = tok(id, defined, _), pp_def_operand(Xs, Xs1), !, append(Os, Xs1, Xs), !, append([X|Os], Out1, Out0), pp_toks(M, Xs1, Ls, Ls1, Out1, Out).
 pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
-    pp_unwrap(X, T, HS), ( T = tok(id, '_Pragma', PL), nb_current('$dr_wextra', yes), M \== marks, pp_pragma_text(Xs, PCs) -> ( pp_unknown_pragma(PCs, PL, scratch) -> true ; true ) ; true ),
+    pp_unwrap(X, T, HS),
     (   T = tok(id, '_Pragma', L), M \== marks, pp_pragma_bad(Xs, Ls, L, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
-    ;   T = tok(id, '_Pragma', L), pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( M \== marks, pp_pragma_message(Xs, Ls, L, Out0, Out1) -> true ; pp_scratch(2), M \== marks, \+ nb_current('$pp_spelled_out', yes), pp_pragma_pack_str(Xs, R) -> nb_getval('$pp_scratch', NS), pp_pack_put(R, L, NS, Out0, Out1) ; M \== marks, pp_pragma_weak_str(Xs, Wk) -> nb_setval('$pp_weaks', yes), Out0 = [tok(pragma, Wk, L)|Out1] ; M \== marks, \+ nb_current('$pp_spelled_out', yes), pp_pragma_decl_str(Xs, DP) -> pp_dst_note(DP), Out0 = [tok(pragma, DP, L)|Out1] ; M \== marks, nb_current('$pp_spelled_out', yes), pp_pragma_other(Xs, A) -> Out0 = [tok(pragma, raw(A), L)|Out1] ; ( M \== marks, pp_pragma_diag_str(Xs, Ds) -> pp_diag_pragma(Ds, L) ; true ), Out1 = Out0 ), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma: nothing, but GCC's pack's token (1.6.82)
+    ;   T = tok(id, '_Pragma', L), M \== marks, pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( memberchk('$parg'(_), HS) -> A = arg ; A = text ), pp_pragma_run(A, Xs, Ls, L, Out0, Out1), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma; one in a macro's argument is run where the macro's text has the parameter (1.6.218)
     ;   T = tok(id, VK, _), M \== marks, memberchk(VK, [introduced, deprecated, obsoleted]), pp_avail_version(Xs, E, V, Xs2) -> Out0 = [T, E, V|Out1], pp_toks(M, Xs2, Ls, Ls1, Out1, Out)   % an availability attribute's version, no constant (1.6.163, pp_avail_version/4)
     ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), \+ nb_current('$pp_spelled_out', yes), pp_num_fault(Cs, W) -> pp_num_refuse(L, W), Out0 = [tok(id, '$rc_num', L)|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
     ;   T = tok(id, N, L), nb_current('$pp_poison', Pz), Pz \== [], memberchk(N, Pz), pp_name_marks(HS, _, HS0), \+ ( member(Hx, HS0), atom(Hx) ), \+ ( nb_current('$pp_poison_at', PF-L), pp_current_file(PF) ), pp_poison_use(L) -> true   % a poisoned name in the text, clang's words (1.6.84); one that a macro of earlier gives is no use of it, as GCC has it
-    ;   T = tok(K, N, L), ( K == id ; K == kw ), \+ memberchk(N, HS), pp_expand(N, L, HS, Xs, Ls, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
-    ;   M == marks -> Out0 = [X|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)
+    ;   T = tok(K, N, L), ( K == id ; K == kw ), \+ memberchk(N, HS), pp_expand(N, L, HS, Xs, Ls, Xs1, Ls2) -> ( nb_current('$pp_marks', [_|_]), pp_says(MF) -> pg_mark_use(N, L, HS, MF) ; true ), pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
+    ;   M == marks -> ( T = tok(id, '_Pragma', _) -> ( X = h(_, HSp) -> Y = h(T, ['$parg'(_)|HSp]) ; Y = h(T, ['$parg'(_)]) ) ; Y = X ), Out0 = [Y|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % a _Pragma of an argument, whose words have no note of the scratch space
     ;   Out0 = [T|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out) ).
 %% AN AVAILABILITY ATTRIBUTE'S VERSION IS NO CONSTANT (1.6.162; clang's ParseAvailabilityAttribute and its version tuple):
 %% `introduced=10.15.4', `deprecated=10.15.2' and `obsoleted=' take a version of one to three numbers, dots or underscores
@@ -1155,18 +1155,17 @@ pp_avail_version([X1, X2|Xs], E, V, Xs) :- pp_unwrap(X1, E, _), E = tok(p, '=', 
 pp_version_codes(Cs) :- Cs = [C|_], code_type(C, digit), forall(member(D, Cs), ( code_type(D, digit) ; D =:= 0'. ; D =:= 0'_ )), once(( member(D, Cs), ( D =:= 0'. ; D =:= 0'_ ) )).   % digits and a dot or an underscore between them: a plain integer, or a number of another shape, after the key keeps 1.6.85's check and words -- `s.deprecated = 08' is `invalid digit '8' in octal constant' still
 %% its operand, the parenthesized group as it stands -- a macro's #x is still unexpanded there
 pp_pragma_op(Xs, Ls, Rest, Ls1) :- pp_paren_next(Xs, Ls, Xs0, Ls0), pp_collect_args(none, Xs0, Ls0, _, _, _, Rest, Ls1).
-%% `_Pragma("message(...)")' AND `_Pragma("GCC warning ...")' (1.6.196; C17 6.10.9, the operator is the directive): the text is a warning as the directive's, with
-%% clang's note `<scratch space>:N: note: expanded from here', whose line counts what the run put in its scratch space -- two lines at its start, two for each
-%% `_Pragma', one for each `#', `##' and builtin macro, two for the first of __DATE__ and __TIME__ --; after a library header, whose expansions this run does
-%% not make as clang does, the warning alone. They said nothing. The operand is expanded first, `_Pragma(STR(message(x)))'
+%% `_Pragma("X")' IS `#pragma X' (1.6.218; C17 6.10.9, [cpp.pragma.op]): the directive's own clauses take it, with each word that they say noted `<scratch
+%% space>:N: note: expanded from here', as clang's -- N counts what the run put in its scratch space: two lines at its start, two for each `_Pragma', one for
+%% each `#', `##' and builtin macro, two for the first of __DATE__ and __TIME__; after a library header, whose expansions this run does not make as clang does,
+%% the word has no such note --. Seven kinds of pragma had a road of their own from the operator, 1.6.82 to 1.6.204, and every other did nothing: a header of
+%% `_Pragma("once")' included twice was `redefinition of', and `_Pragma("GCC poison X")', `push_macro' and `GCC system_header' were lost. The operand is
+%% expanded first, `_Pragma(STR(message(x)))'. AND ONE IN A MACRO'S ARGUMENT was dropped as the argument was expanded, `ID(_Pragma("pack(1)") struct s {...};)'
+%% laying the struct with no cap and no word: it stays among the argument's tokens (C17 6.10.3.1), and runs once where the macro's text has the parameter
 pp_scratch(K) :- ( nb_current('$pp_scratch', N), integer(N) -> N1 is N + K, nb_setval('$pp_scratch', N1) ; true ).
-pp_pragma_message(Xs, Ls, L, Out0, Out1) :- pp_paren_next(Xs, Ls, Xs0, Ls0), pp_collect_args(none, Xs0, Ls0, [A0], _, _, _, _), ( nb_current('$pp_scratch', N0) -> true ; N0 = none ),
-    (   pp_toks(marks, A0, [], _, A1, []), pp_strip(A1, [S]), pp_pragma_str_codes(S, C0), pp_destringize(S, C0, Cs), pp_msg_pragma(Cs, Kd, M) -> true ; nb_setval('$pp_scratch', N0), fail ), pp_scratch(2),
-    ( ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ) -> pp_current_file(F), ( nb_current('$pp_scratch', N) -> true ; N = none ), ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, ' [-W#pragma-messages]', scratch(N))|Ws]), pp_e_chain_note(F) ; true ),
-    ( nb_current('$pp_spelled_out', yes) -> Out0 = [tok(pragma, msg(Kd, M), L)|Out1] ; Out0 = Out1 ).
-%% ... another pragma's line under -E, as the directive's
-pp_pragma_other([X1, X2, X3|_], A) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, C0), pp_destringize(S, C0, Cs), pp_ws(Cs, R1), pp_word(R1, W, _), atom_codes(PW, W),
-    \+ memberchk(PW, [once, mark, region, endregion]), pp_pragma_raw(R1, T), T \== [], atom_codes(A, T).
+pp_pragma_run(A, Xs, Ls, L, Out0, Out1) :- pp_paren_next(Xs, Ls, Xs0, Ls0), pp_collect_args(none, Xs0, Ls0, [A0], _, _, _, _), pp_toks(marks, A0, [], _, A1, []), pp_strip(A1, [S]), pp_pragma_str_codes(S, C0), !, pp_destringize(S, C0, Cs), pp_scratch(2),
+    ( A == text, nb_current('$pp_scratch', N) -> true ; N = none ), nb_setval('$pp_prag_at', N), ( pp_directive_(pragma, [32|Cs], [], L, [], _, Out0, Out1) -> true ; Out1 = Out0 ), nb_setval('$pp_prag_at', off).
+pp_pragma_run(_, _, _, _, Out, Out).
 pp_destringize(tok(str, _, _), Cs, Cs) :- !.
 pp_destringize(_, [], []) :- !.
 pp_destringize(S, [0'\\, C|Cs], [C|Ds]) :- ( C =:= 0'" ; C =:= 0'\\ ), !, pp_destringize(S, Cs, Ds).
@@ -1247,14 +1246,6 @@ pp_sfx_piece(C, R, _, Sz, U, no, R, s(Sz, U, yes)) :- memberchk(C, [0'i, 0'I, 0'
 pp_sfx_piece(C, [B|R], int, no, U, I, R, s(yes, U, I)) :- \+ ccl_lang(cpp), ( C == 0'w, B == 0'b ; C == 0'W, B == 0'B ), !.
 %% ... a ud-suffix of C++ ([lex.ext]/1, [over.literal]/1; clang's isValidUDSuffix)
 pp_ud_suffix(S) :- ccl_lang(cpp), ( S = [0'_|T], \+ T = [0'_|_] -> true ; atom_codes(A, S), ( memberchk(A, [h, min, s, ms, us, ns, il, i, if]) -> true ; memberchk(A, [d, y]), ccl_std_at_least(20) ) ), !.
-pp_pragma_pack_str([X1, X2, X3|_], Rd) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs), pp_ws(Cs, C1), pp_word(C1, W, R), atom_codes(pack, W), pp_pack_read(yes, R, Rd).
-pp_pragma_diag_str([X1, X2, X3|_], R) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs0), pp_pragma_unescape(Cs0, Cs), pp_diag_words(Cs, R).
-%% the operator's string with its `\"' and `\\' read (C17 6.10.9/1)
-pp_pragma_unescape([92, C|Cs], [C|Ds]) :- memberchk(C, [0'", 92]), !, pp_pragma_unescape(Cs, Ds).
-pp_pragma_unescape([C|Cs], [C|Ds]) :- pp_pragma_unescape(Cs, Ds).
-pp_pragma_unescape([], []).
-pp_pragma_text([X1, X2, X3|_], Cs) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs0), pp_pragma_unescape(Cs0, Cs).
-pp_pragma_weak_str([X1, X2, X3|_], Wk) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs), pp_weak_words(Cs, Wk).   % `_Pragma("weak X")', GCC's weak pragma's token (1.6.88), where it was dropped
 pp_pragma_str_codes(tok(str, Cs, _), Cs) :- !.
 pp_pragma_str_codes(tok(lit, A, _), Cs) :- atom(A), atom_codes(A, [0'"|Cs0]), append(Cs, [0'"], Cs0).   % a text line's literal as written
 %% a name that is a macro: its expansion, hidden from itself, pushed back for the rescan; the name's mark of white space
@@ -1634,7 +1625,7 @@ pp_norm_all([T|Ts], [U|Us]) :- pp_norm(T, U), pp_norm_all(Ts, Us).
 %% ---- directives -------------------------------------------------------------
 pp_directive(Body, L, Ls, Ls1, Out0, Out) :-
     pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(D, W),
-    pp_dir_poison(D, Rest, L), pp_next_outside(D, L), pp_dir_extra(D, Rest, L),
+    pp_dir_poison(D, Rest, L), ( nb_current('$pp_marks', [_|_]), memberchk(D, [define, undef, ifdef, ifndef, elifdef, elifndef, if, elif]), pp_says(MF) -> pg_mark_dir(D, Rest, L, MF) ; true ), pp_next_outside(D, L), pp_dir_extra(D, Rest, L),
     pp_directive_(D, Rest, Body, L, Ls, Ls1, Out0, Out).
 %% A POISONED NAME IN A LIVE DIRECTIVE (1.6.103): a #define's name, parameters or body, an #undef's, an #ifdef's, an #ifndef's
 %% and a condition's -- each is clang's `attempt to use a poisoned identifier' at the line, where it passed; a #pragma's line
@@ -1661,8 +1652,28 @@ pp_directive_(endif, _, _, L, Ls, Ls, Out, Out) :- !, pp_cond_branch(endif, L), 
 %% GCC'S `#pragma pack' (1.6.82; GCC's manual, Structure-Layout Pragmas, which clang reads): `pack(N)', `pack()', `pack(push)',
 %% `pack(push, N)' and `pack(pop)' are a token of their own, `tok(pragma, pack(Args), L)', which the reader's pass before its
 %% parse turns into the struct's mark (ccl_pack_pass/2) and -E spells back as the directive; it was dropped with every pragma
-pp_directive_(pragma, Rest, _, L, _, _, _, _) :- nb_current('$dr_wextra', yes), pp_unknown_pragma(Rest, L, no), fail.   % (1.6.214)
-pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- \+ nb_current('$pp_spelled_out', yes), pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(pack, W), pp_pack_read(yes, R2, R), !, pp_pack_put(R, L, none, Out0, Out).   % (under -E the line as it is written, 1.6.214)
+pp_directive_(pragma, Rest, _, L, _, _, _, _) :- nb_current('$dr_wextra', yes), pp_unknown_pragma(Rest, L), fail.   % (1.6.214)
+%% A PRAGMA'S WORDS (1.6.218; library(ccl_pragma), the rules of clang's handlers): one that is not well formed, `#pragma weak 3', `#pragma message(foo)', `#pragma
+%% clang loop nope', was taken with no word, some twenty of them errors; `#pragma GCC dependency', and clang's marks of a macro and its regions, did nothing
+pp_directive_(pragma, Rest, _, L, _, _, _, _) :- pp_says(F), pp_prag_rare(Rest), ensure_loaded(library(ccl_pragma)), pg_words(Rest, L, F), fail.
+pp_directive_(pragma, Rest, _, L, _, _, _, _) :- pp_says(F), pp_words(Rest, [clang], R1), pp_ws(R1, R2), pp_word(R2, W, R3), atom_codes(K, W), ( memberchk(K, [deprecated, restrict_expansion, final]) -> ensure_loaded(library(ccl_pragma)), pg_mark(K, R3, L, F) ; memberchk(K, [assume_nonnull, arc_cf_code_audited, unsafe_buffer_usage]), ensure_loaded(library(ccl_pragma)), pg_region(K, R3, L, F) ), fail.
+pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- ( pp_words(Rest, ['GCC', dependency], R1) ; pp_words(Rest, [clang, dependency], R1) ), pp_says(F), !, ensure_loaded(library(ccl_pragma)), pg_dependency(R1, L, F, Out0, Out).
+%% `#pragma options align=KIND' AND `#pragma align=KIND' (1.6.218; clang's ActOnPragmaOptionsAlign): `packed' pushes a cap of 1 on #pragma pack's stack,
+%% `natural', `native' and `power' no cap, and `reset' pops, or takes the cap away where nothing was pushed. Each was dropped, and a struct under `#pragma
+%% options align=packed' was laid as if none stood there, with no word
+pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- \+ nb_current('$pp_spelled_out', yes), pp_align_pragma(Rest, K), !,
+    (   K == packed -> As = [push, 1]
+    ;   K \== reset -> As = [push, 0]
+    ;   nb_getval('$pp_top', yes), nb_current('$pp_packst', pk(Cur, [])) -> ( Cur == none -> As = none, pp_current_file(F), pp_warn(F, L, ['#pragma options align=reset failed: stack empty'], ' [-Wignored-pragmas]') ; As = [] )
+    ;   As = [pop] ),
+    ( As == none -> Out0 = Out ; pp_pack_put(ok(As), L, Out0, Out) ).
+%% `#pragma redefine_extname A B' (1.6.218; Solaris's, which GCC and clang take): A's symbol is B, a token of the weak pragmas' kind (ccl_weak_walk/3); it was
+%% dropped, and a call of A met the link
+pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- \+ nb_current('$pp_spelled_out', yes), pp_words(Rest, [redefine_extname], R1), pp_pragma_names(R1, [A, B]), !, nb_setval('$pp_weaks', yes), Out0 = [tok(pragma, ext(A, B), L)|Out].
+%% `#pragma clang section bss="A" data="B" rodata="C" relro="D" text="E"' (1.6.218; clang's Language Extensions, Specifying section names for global objects): a
+%% state of the declarations after it (ccl_dst_pass/3), an empty name taking the kind's away; it was dropped, and each object stayed in its own section
+pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- \+ nb_current('$pp_spelled_out', yes), pp_words(Rest, [clang, section], R1), pp_lex_body(R1, Ts), Ts = [_|_], pp_clang_secs(Ts, Ks), !, pp_dst_note(csec(Ks)), Out0 = [tok(pragma, csec(Ks), L)|Out].
+pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- \+ nb_current('$pp_spelled_out', yes), pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(pack, W), pp_pack_read(yes, R2, R), !, pp_pack_put(R, L, Out0, Out).   % (under -E the line as it is written, 1.6.214)
 %% ... clang's `#pragma push_macro("N")' and `#pragma pop_macro("N")' (1.6.82; GCC's manual, Push/Pop Macro Pragmas): the first
 %% keeps N's definition, or that it has none, on a stack of the run's, and the second puts the last one kept back, defined or
 %% undefined; they were dropped, and a macro redefined between them kept its new body. `#pragma GCC error "text"' is an
@@ -1671,14 +1682,13 @@ pp_directive_(pragma, Rest, _, L, Ls, Ls, Out, Out) :- pp_ws(Rest, R1), pp_word(
     ( N == '' -> pp_warn_top(L, ['\'#pragma ', K, '\' expected a non-empty string'], ' [-Wignored-pragmas]') ; K == push_macro -> pp_push_macro(N) ; nb_current('$pp_pushed', P0), memberchk(N-_, P0) -> pp_pop_macro(N)
     ; pp_warn_top(L, ['pragma pop_macro could not pop \'', N, '\', no matching push_macro'], ' [-Wignored-pragmas]') ).   % ... and clang's words of one that keeps nothing (1.6.204)
 pp_directive_(pragma, Rest, _, L, Ls, Ls, Out, Out) :- pp_ws(Rest, R1), pp_word(R1, W, _), atom_codes(K, W), memberchk(K, [push_macro, pop_macro]), !, pp_dir_refuse(L, ['pragma ', K, ' requires a parenthesized string']).
-pp_directive_(pragma, Rest, B, L, Ls, Ls1, Out0, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes('GCC', W), pp_ws(R2, R3), pp_word(R3, W2, R4), atom_codes(error, W2), pp_ws(R4, R5), R5 = [0'"|_], pp_pragma_quoted(R5, Cs), !,
-    pp_directive_(error, Cs, B, L, Ls, Ls1, Out0, Out).
+pp_directive_(pragma, Rest, B, L, Ls, Ls1, Out0, Out) :- pp_words(Rest, ['GCC', error], R1), pp_pragma_texts(R1, Raw), pp_msg_text(Raw, Cs), !, pp_directive_(error, Cs, B, L, Ls, Ls1, Out0, Out).   % its strings, in parentheses or not (1.6.218)
 %% ... `#pragma message' AND `#pragma GCC warning' (1.6.184; clang's PragmaMessageHandler): `"text"' or `("text")', strings in a row
 %% one text, its escapes their values, are a warning of the text at the pragma's line, `[-W#pragma-messages]', in the program's own
 %% run as #warning's, and -E writes the pragma as clang's printer writes it, `#pragma message("text")' and `#pragma GCC warning
 %% "text"', a quote, a backslash and a control octal (ccl_pp_spell_tok/4); they were passed over with no word and no line
 pp_directive_(pragma, Rest, _, L, Ls, Ls, Out0, Out) :- pp_msg_pragma(Rest, Kd, M), !,
-    ( ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ) -> pp_current_file(F), nb_getval('$pp_warnings', Ws), nb_setval('$pp_warnings', [warning(F, L, M, ' [-W#pragma-messages]')|Ws]), pp_e_chain_note(F) ; true ),
+    ( ( nb_getval('$pp_top', yes) ; nb_current('$pp_spelled_out', yes) ) -> pp_current_file(F), pp_warn(F, L, [M], ' [-W#pragma-messages]'), pp_e_chain_note(F) ; true ),
     ( nb_current('$pp_spelled_out', yes) -> Out0 = [tok(pragma, msg(Kd, M), L)|Out] ; Out0 = Out ).
 pp_directive_(pragma, Rest, _, L, Ls, Ls, Out, Out) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes('GCC', W), pp_ws(R2, R3), pp_word(R3, W2, R4), atom_codes(poison, W2), !, pp_poison_words(R4, L),   % GCC'S `#pragma GCC poison' (1.6.84): its names, which a later line of the text may not use (pp_toks/6)
     pp_poison_names(R4, Ns), nb_getval('$pp_poison', P0), append(P0, Ns, P), nb_setval('$pp_poison', P).
@@ -1723,10 +1733,9 @@ pp_directive_(D, _, _, L, Ls, Ls, Out, Out) :- ( atom(D), D \== '', \+ memberchk
 %% clang's warnings of the switch that is none of ON, OFF and DEFAULT, of the rounding mode and of another name; each was taken with no word
 %% -Wunknown-pragmas (1.6.214; clang's PragmaHandler): a #pragma or a _Pragma of a name that clang has no handler of, `unknown pragma ignored' where a flag
 %% asks for it (library(ccl_wextra), wx_known_pragma/1)
-pp_unknown_pragma(Rest, L, Sc) :- pp_says(F), pp_ws(Rest, R1), pp_word(R1, W1, R2), atom_codes(A1, W1), pp_ws(R2, R3), pp_word(R3, W2, _), atom_codes(A2, W2), ( memberchk(A1, ['GCC', clang]) -> Ws = [A1, A2] ; Ws = [A1] ),
+pp_unknown_pragma(Rest, L) :- pp_says(F), pp_ws(Rest, R1), pp_word(R1, W1, R2), atom_codes(A1, W1), pp_ws(R2, R3), pp_word(R3, W2, _), atom_codes(A2, W2), ( memberchk(A1, ['GCC', clang]) -> Ws = [A1, A2] ; Ws = [A1] ),
     \+ wx_known_pragma(Ws), wx_on('unknown-pragmas'),
-    ( Sc == scratch -> ( nb_current('$pp_scratch', N0), integer(N0) -> N is N0 + 2 ; N = none ), ( nb_current('$pp_warnings', PWs) -> true ; PWs = [] ), nb_setval('$pp_warnings', [warning(F, L, 'unknown pragma ignored', ' [-Wunknown-pragmas]', scratch(N))|PWs]), pp_e_chain_note(F)
-    ; pp_warn(F, L, ['unknown pragma ignored'], ' [-Wunknown-pragmas]') ).
+    pp_warn(F, L, ['unknown pragma ignored'], ' [-Wunknown-pragmas]').
 pp_stdc_fault(R0, M, Fl) :- pp_ws(R0, R1), pp_word(R1, W, R2), atom_codes(N, W), pp_ws(R2, R3), pp_word(R3, S, _), atom_codes(Sw, S),
     (   memberchk(N, ['FP_CONTRACT', 'FENV_ACCESS', 'CX_LIMITED_RANGE']) -> \+ memberchk(Sw, ['ON', 'OFF', 'DEFAULT']), M = 'expected \'ON\' or \'OFF\' or \'DEFAULT\' in pragma', Fl = ' [-Wunknown-pragmas]'
     ;   N == 'FENV_ROUND' -> \+ memberchk(Sw, ['FE_DOWNWARD', 'FE_TONEAREST', 'FE_TOWARDZERO', 'FE_UPWARD', 'FE_TONEARESTFROMZERO', 'FE_DYNAMIC']), S \== [], M = 'invalid or unsupported rounding mode in \'#pragma STDC FENV_ROUND\' - ignored', Fl = ' [-Wignored-pragmas]'
@@ -1758,6 +1767,14 @@ pp_diag_group(G) :- ( G == everything -> true ; ensure_loaded(library(ccl_wgroup
 pp_diag_string([0'"|Cs0], Cs, R) :- append(A, [0'"|R0], Cs0), !, pp_ws(R0, R1), ( R1 = [0'"|_] -> pp_diag_string(R1, B, R), append(A, B, Cs) ; Cs = A, R = R1 ).
 pp_weak_words(Cs, Wk) :- pp_ws(Cs, C1), pp_word(C1, W, R), atom_codes(weak, W), pp_ws(R, R3), pp_word(R3, NW, R4), NW \== [], pp_ws(R4, R5), atom_codes(N, NW),
     ( R5 == [] -> Wk = weak(N) ; R5 = [0'=|R6], pp_ws(R6, R7), pp_word(R7, TW, R8), TW \== [], pp_ws(R8, []), atom_codes(Tg, TW), Wk = weak(N, Tg) ).
+%% ... a pragma that library(ccl_pragma) is asked about: none of those whose clauses here say their own words, and #pragma once alone
+pp_prag_rare(Rest) :- pp_ws(Rest, R1), pp_word(R1, W, R2), atom_codes(K, W), \+ memberchk(K, ['', pack, push_macro, pop_macro, mark, region, endregion, comment, warning, omp]),
+    ( K == once -> pp_ws(R2, [_|_]) ; memberchk(K, ['GCC', clang]) -> pp_ws(R2, R3), pp_word(R3, W2, _), atom_codes(K2, W2), \+ memberchk(K2, [diagnostic, poison, visibility, attribute, dependency]) ; true ).
+pp_align_pragma(Cs, K) :- ( pp_words(Cs, [options, align], R1) -> true ; pp_words(Cs, [align], R1) ), pp_ws(R1, [0'=|R2]), pp_pragma_names(R2, [K]), memberchk(K, [native, natural, packed, power, reset]).
+%% the names of a pragma's line, its macros expanded, and nothing else on it
+pp_pragma_names(Cs0, Ns) :- once(pp_computed_codes(Cs0, Cs)), pp_lex_body(Cs, Ts), findall(N, member(tok(id, N, _), Ts), Ns), length(Ts, K), length(Ns, K).
+pp_clang_secs([], []).
+pp_clang_secs([tok(id, K, _), tok(p, '=', _), T|Ts], [K-N|Ks]) :- memberchk(K, [bss, data, rodata, relro, text]), pp_pragma_str_codes(T, Cs), atom_codes(N, Cs), pp_clang_secs(Ts, Ks).
 %% A PRAGMA THAT THE DECLARATIONS AFTER IT TAKE (1.6.196): `#pragma GCC visibility push(hidden)' and `pop' (GCC's manual, Visibility
 %% Pragmas), a token of its own, vis(push(K)) or vis(pop), which the reader's pass makes the state of each item (ccl_dst_pass/2);
 %% it was passed over, and a library exported every name between them.
@@ -1857,10 +1874,8 @@ pp_ap_kinds([variable, field], [nonstring]).
 pp_ap_kinds(all, [annotate, const, visibility, availability, external_source_symbol, swift_attr]).
 pp_ap_other(N) :- \+ memberchk(N, [aligned, packed, unused, used, deprecated, unavailable, mode, vector_size, ext_vector_type, format, format_arg, nonnull, sentinel, alloc_size, alloc_align, noreturn, may_alias, transparent_union, address_space, retain, regparm, cdecl, stdcall, fastcall, thiscall, ms_abi, sysv_abi, regcall, vectorcall, artificial, fallthrough, maybe_unused, nodiscard, musttail, assume, counted_by, abi_tag]), catch(ccl_attr_known_here(g, N), _, fail).
 pp_dst_note(P) :- ( nb_current('$pp_dst', S0) -> true ; S0 = dst([]) ), ccl_dst_next(P, S0, S), nb_setval('$pp_dst', S), nb_setval('$pp_dsts', yes).
-pp_pragma_decl_str([X1, X2, X3|_], P) :- pp_unwrap(X1, tok(p, '(', _), _), pp_unwrap(X2, S, _), pp_unwrap(X3, tok(p, ')', _), _), pp_pragma_str_codes(S, Cs), pp_decl_pragma(Cs, P).
 %% a pragma's operand `("N")' and a quoted text's codes, and the stack of push_macro: N-def(Ps, Cs) or N-undef, the last first
 pp_pragma_string(Cs0, Cs) :- pp_ws(Cs0, [0'(|Cs1]), pp_ws(Cs1, [0'"|Cs2]), append(Cs, [0'"|Cs3], Cs2), !, pp_ws(Cs3, [0')|_]).
-pp_pragma_quoted([0'"|Cs0], Cs) :- append(Cs, [0'"|_], Cs0), \+ memberchk(0'", Cs), !.
 %% ... another pragma's line under -E (1.6.184; clang's PrintPreprocessedOutput): its words as written, a run of white space one
 %% space; clang's -E keeps `#pragma clang diagnostic', `STDC', `GCC visibility', an unknown pragma, and drops `once', `mark' and
 %% `region'. They were dropped
@@ -1908,9 +1923,8 @@ pp_pack_close([tok(p, ')', _), _|_], _, _, bad('extra tokens at end of \'#pragma
 pp_pack_close(_, _, _, bad('missing \')\' after \'#pragma pack\' - ignoring')).
 pp_pack_num(N, N) :- integer(N), !.
 pp_pack_num(V, N) :- compound(V), arg(1, V, N), integer(N).
-%% ... its token, or its word; NS is the line of clang's scratch space for a _Pragma's, whose words have the note of it
-pp_pack_put(R, L, NS, Out0, Out) :- nb_setval('$pp_pack_scr', NS), ( R = ok(As) -> pp_pack_seen(As, L), Out0 = [tok(pragma, pack(As), L)|Out] ; R = bad(W), ( pp_says(F) -> pp_pack_say(F, L, [W], ' [-Wignored-pragmas]') ; true ), Out0 = Out ), nb_setval('$pp_pack_scr', none).
-pp_pack_say(F, L, Ws, Fl) :- ( nb_current('$pp_pack_scr', NS), integer(NS), nb_current('$pp_warnings', Ws0) -> atomic_list_concat(Ws, W), nb_setval('$pp_warnings', [warning(F, L, W, Fl, scratch(NS))|Ws0]) ; pp_warn(F, L, Ws, Fl) ).
+%% ... its token, or its word
+pp_pack_put(R, L, Out0, Out) :- ( R = ok(As) -> pp_pack_seen(As, L), Out0 = [tok(pragma, pack(As), L)|Out] ; R = bad(W), ( pp_says(F) -> pp_warn(F, L, [W], ' [-Wignored-pragmas]') ; true ), Out0 = Out ).
 %% THE STATE AFTER ONE, the cap and the stack of the pushes, each `p(Cap, Name, E)' with its place E (clang's PragmaStack::Act): a pop of a
 %% name takes the last push of the name and those after it, or none where no push has it, one of no name the last push, and a number is the
 %% cap after either; 0 is no cap
@@ -1928,8 +1942,8 @@ pp_pack_act(As, E, Cur, St, Cur1, St1) :-
 %% clang's; they said nothing. The structs' caps are the reader's pass's (ccl_pack_pass/2)
 pp_pack_note(As, F, L) :-
     ( nb_current('$pp_packst', pk(Cur, St)) -> true ; Cur = none, St = [] ),
-    (   As == [show] -> ( Cur == none -> V = 8 ; V = Cur ), pp_pack_say(F, L, ['value of #pragma pack(show) == ', V], '')
-    ;   As = [pop|R] -> ( R = [_, _] -> pp_pack_say(F, L, ['specifying both a name and alignment to \'pop\' is undefined'], '') ; true ), ( St == [] -> pp_pack_say(F, L, ['#pragma pack(pop, ...) failed: stack empty'], ' [-Wignored-pragmas]') ; true )
+    (   As == [show] -> ( Cur == none -> V = 8 ; V = Cur ), pp_warn(F, L, ['value of #pragma pack(show) == ', V], '')
+    ;   As = [pop|R] -> ( R = [_, _] -> pp_warn(F, L, ['specifying both a name and alignment to \'pop\' is undefined'], '') ; true ), ( St == [] -> pp_warn(F, L, ['#pragma pack(pop, ...) failed: stack empty'], ' [-Wignored-pragmas]') ; true )
     ;   true ),
     pp_pack_act(As, F-L, Cur, St, C1, St1), nb_setval('$pp_packst', pk(C1, St1)), pp_pack_at_note(As, F, L).
 pp_pack_seen(As, L) :- pp_current_file(F), ( nb_getval('$pp_top', yes) -> pp_pack_note(As, F, L), nb_setval('$pp_packs', yes) ; nb_getval('$pp_hpacks', Ps), nb_setval('$pp_hpacks', [p(As, F, L)|Ps]) ).
@@ -1963,6 +1977,7 @@ pp_pack_at_note(As, F, L) :- ( nb_current('$pp_pack_at', A0) -> true ; A0 = none
 %% of '#pragma pack()'?' at the directive that set it, or with no place where none did (`#pragma pack(push)' alone)
 %% ... an attribute pragma's push left at the run's end, an error (1.6.196)
 pp_dst_end(F) :- ( nb_current('$pp_dst', dst(Vs)), member(at(_, L, _), Vs) -> pp_warn(F, L, ['unterminated \'#pragma clang attribute push\' at end of file'], error) ; true ).   % the innermost alone
+pp_regions_end(F) :- ( nb_current('$pp_regions', [_|_]) -> pg_regions_end(F) ; true ).   % (1.6.218, library(ccl_pragma))
 pp_pack_end :- ( nb_current('$pp_packst', pk(Cur, St)) -> forall(nth1(I, St, p(_, _, F-L)), pp_pack_end_say(I, Cur, F, L)) ; true ).
 pp_pack_end_say(1, none, F, L) :- !, ( nb_current('$pp_pack_at', at(NF, NL)) -> true ; NF = none, NL = none ),
     pp_warn_note(F, L, ['unterminated \'#pragma pack (push, ...)\' at end of file'], ' [-Wpragma-pack]', note(NF, NL, 'did you intend to use \'#pragma pack (pop)\' instead of \'#pragma pack()\'?')).
@@ -2092,7 +2107,7 @@ pp_next_outside(_, _).
 pp_warn_note(F, L, Parts, Flag, Note0) :- atomic_list_concat(Parts, M), ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), ( pp_in_args(L, KL) -> Note = at(KL, Note0) ; Note = Note0 ), nb_setval('$pp_warnings', [warning(F, L, M, Flag, Note)|Ws]).
 pp_in_args(L, KL) :- nb_current('$pp_arg_macro', _-KL), integer(KL), KL < L.
 pp_warn(F, L, Parts, Flag) :- pp_in_args(L, _), !, pp_warn_note(F, L, Parts, Flag, none).
-pp_warn(F, L, Parts, Flag) :- atomic_list_concat(Parts, M), ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), nb_setval('$pp_warnings', [warning(F, L, M, Flag)|Ws]).
+pp_warn(F, L, Parts, Flag) :- atomic_list_concat(Parts, M), ( nb_current('$pp_warnings', Ws) -> true ; Ws = [] ), ( nb_current('$pp_prag_at', N), N \== off -> W = warning(F, L, M, Flag, scratch(N)) ; W = warning(F, L, M, Flag) ), nb_setval('$pp_warnings', [W|Ws]).   % ... one of a _Pragma's text with its place (pp_pragma_run/5)
 %% CLANG'S WARNINGS OF THE FILE'S TEXT (1.6.124; clang's Lexer, its CharLiteralParser, StringLiteralParser and NumericLiteralParser):
 %% a character constant of two, three or more than four characters, `multi-character character constant' (-Wmultichar; of four,
 %% none), and past four `character constant too long for its type' after it; a backslash before a character that begins no escape,
@@ -2447,7 +2462,7 @@ pp_line_flags(_, []).
 %% [-Wpragma-system-header-outside-header]'. The pragma was taken with no word, and the header's warnings after it said
 pp_system_header_pragma(L) :- pp_current_file(F), atom(F),
     ( pp_seg_top(T), T \== none, catch(absolute_file_name(F, A), _, fail), A == T -> pp_warn(F, L, ['#pragma system_header ignored in main file'], ' [-Wpragma-system-header-outside-header]')
-    ; From is L + 1, pp_sys_seg(F, From, yes) ).
+    ; ( nb_current('$pp_prag_at', N), N \== off -> From = L ; From is L + 1 ), pp_sys_seg(F, From, yes) ).   % a _Pragma's from its own line on
 pp_sys_seg(F, From, Sys) :- pp_seg_top(Top), ( nb_current('$pp_syssegs', S0) -> true ; S0 = [] ), nb_setval('$pp_syssegs', [F-sseg(From, Sys, Top)|S0]).
 %% A PLACE AS #line GIVES IT (1.6.161; C17 6.10.4, clang's presumed location): the file and line that the last `#line N "F"',
 %% `#line N' or GNU linemarker `# N "F"' above line L of file F gives -- `orig.c', 40 for the second line after `#line 40
@@ -2718,7 +2733,7 @@ pp_stream_include(Path, L, Text, Out0, Out) :-
     ( nb_current('$pp_snum', E0) -> true ; E0 = 0 ), E is E0 + 1, nb_setval('$pp_snum', E), nb_getval('$pp_sents', Es), nb_setval('$pp_sents', [E|Es]),
     atom_concat('$pp_stoks:', E, K), nb_setval(K, []), atom_concat('$pp_spath:', E, KP), nb_setval(KP, Path), nb_getval('$pp_sent', Up), nb_setval('$pp_sent', E),
     nb_getval('$pp_depth', D0), D0 = d(O0, _, _), nb_setval('$pp_depth', d([b(outer)|O0], [], ';')),
-    pp_own_text(Path), nb_setval('$pp_sent', Up), nb_setval('$pp_own_chain', Ch0),
+    pp_own_text(Path), pp_regions_end(Path), nb_setval('$pp_sent', Up), nb_setval('$pp_own_chain', Ch0),
     pp_pack_left(P0, L),
     (   nb_getval('$pp_depth', d([b(outer)|O1], [], _)), O1 == O0
     ->  nb_setval('$pp_depth', D0), Out0 = [tok(pp, Text, L), tok(pragma, own(E, Path), L)|Out]
