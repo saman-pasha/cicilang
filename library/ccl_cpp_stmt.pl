@@ -477,8 +477,8 @@ cpp_stmt_(Ctx, return(L, E), return(L, E2)) :- !, cpp_expr(Ctx, E, E0), ( nb_get
     ;   E2 = E1 ).
 cpp_stmt_(Ctx, label(L, N, S), label(L, N, S1)) :- !, cpp_stmt(Ctx, S, S1).
 cpp_stmt_(Ctx, switch(L, E, S), switch(L, E1, S1)) :- !, cpp_expr_temps('$switch'(L, Ctx), E, E9, Ts), ( Ts == [] -> E1 = E9 ; cpp_temps_around(L, Ts, E9, value, E1) ),   % a class's value by its conversion ([stmt.switch]/2; 1.6.196), its temporaries ended before the body
-    ( nb_current('$cpp_switch_t', T0) -> true ; T0 = none ), ( nb_getval('$cpp_in_lib', no), cpp_arm_text(E1, ST) -> ( cpp_scoped_enum_typed(E1, _) -> SK = scoped ; SK = plain ), ST9 = SK-ST ; ST9 = none ), nb_setval('$cpp_switch_t', ST9),
-    ( nb_current('$cpp_switch_pt', P0) -> true ; P0 = none ), cpp_switch_promoted(E1, P9), nb_setval('$cpp_switch_pt', sp(L, P9)),
+    ( nb_current('$cpp_switch_t', T0) -> true ; T0 = none ), ( nb_getval('$cpp_in_lib', no), E \== id('__tdef_i'), cpp_arm_text(E1, ST) -> ( cpp_scoped_enum_typed(E1, _) -> SK = scoped ; SK = plain ), ST9 = SK-ST ; ST9 = none ), nb_setval('$cpp_switch_t', ST9),   % (none of a template's text whose condition depends, cpp_tdef_s/7: `switch (s.op) { case Op::a: ... }' was `value of type 'Op' is not implicitly convertible to 'int'', 1.6.214)
+    ( nb_current('$cpp_switch_pt', P0) -> true ; P0 = none ), ( E == id('__tdef_i') -> P9 = none ; cpp_switch_promoted(E1, P9) ), nb_setval('$cpp_switch_pt', sp(L, P9)),
     ( catch(cpp_stmt(Ctx, S, S1), Err, ( nb_setval('$cpp_switch_t', T0), nb_setval('$cpp_switch_pt', P0), throw(Err) )) -> nb_setval('$cpp_switch_t', T0), nb_setval('$cpp_switch_pt', P0) ; nb_setval('$cpp_switch_t', T0), nb_setval('$cpp_switch_pt', P0), fail ), cpp_switch_enums(E1, S), cpp_switch_dups(L, S, S1).   % a case value twice (1.6.76)
 cpp_stmt_(Ctx, case(L, gnu_range(A, B), S), case(L, gnu_range(A2, B2), S1)) :- !, cpp_case_bound(Ctx, A, A1, A2), cpp_case_bound(Ctx, B, B1, B2), cpp_case_narrow(L, [A1, B1]), cpp_stmt(Ctx, S, S1).   % GNU's case range (1.6.79), each bound folded
 cpp_stmt_(Ctx, case(L, E, S), case(L, E2, S1)) :- !, cpp_ice_said(L, E), cpp_expr(Ctx, E, E1), cpp_case_type_check(L, E1), cpp_case_narrow(L, [E1]),   % A CASE LABEL IS A CONSTANT EXPRESSION, desugared and folded as any (0.112): libc++ 18's `case __format_spec::__type::__default:' reached the lowering raw
@@ -1036,8 +1036,8 @@ cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = call(id(_), _), cpp_class_of_type(T,
 %% conversion is compared before the result's): `long l = x;' over `operator int()' and `operator long() const' is the first's
 cpp_conv_op(How, E, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(T, RT), cpp_obj_const(E, K),
     findall(CT0-Qs, ( member(Mode, [exact, fits]), cpp_conv_member_(Mode, How, C, RT, CT0, _, Qs) ), Cs), Cs \== [],
-    findall(CT0-Qs, ( member(CT0-Qs, Cs), ( memberchk(const, Qs) -> K == const ; K \== const ) ), Cs1), append(Cs1, Cs, Cs2),
-    cpp_conv_ranked(C, RT, Cs2, Cs3), member(CT-_, Cs3), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
+    findall(CT0-Qs, ( member(CT0-Qs, Cs), ( memberchk(const, Qs) -> K == const ; K \== const ) ), Cs1), cpp_conv_ranked(C, RT, Cs1, Ds1), cpp_conv_ranked(C, RT, Cs, Ds2), append(Ds1, Ds2, Cs3),   % (the result's rank among those of one const)
+    member(CT-_, Cs3), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', yes), ccl_resolve_type(T, RT), cpp_conv_member(How, C, RT, CT0, _), cpp_method(C, operator(conv(CT0)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, []) :- ccl_resolve_type(T, RT), cpp_conv_template(How, C, RT, Name), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- \+ cpp_lib_class(C), ccl_resolve_type(T, RT), cpp_conv_base(C, B), cpp_conv_template(How, B, RT, Name), catch(cpp_base_hops(C, B, Hops), _, fail), !.   % ... AND A BASE'S (1.6.214; [class.conv.fct]/5): `f(d)' of a derived class handed the object's own bytes
@@ -2769,6 +2769,7 @@ cpp_dmi_ends_([S|Ss], Xs, Js) :- findall(X, ( member(X, Xs), X = tmp(N, _, _), c
 %% ... an EMPTY BASE of the program that constructs is made from its item (1.6.196; [dcl.init.aggr]/4.2), or from none, at its place in the object, the bases in
 %% their order: `A a{{3}, {}, 2};' over `struct A : M, E { int z; };' and an empty E with a constructor dropped the item, and the destructor alone ran
 cpp_agg_empty_made(C) :- atom(C), \+ '$cpp_union'(C), \+ '$cpp_vbase'(C), cpp_direct_bases(C, Bs), member(B, Bs), cpp_empty_class(B), \+ cpp_lib_class(B), \+ '$cpp_lvb'(C, B, _), cpp_has_ctors(B), \+ cpp_closure_class(B), !.
+cpp_agg_based(C) :- \+ '$cpp_union'(C), \+ '$cpp_vbase'(C), cpp_direct_bases(C, Bs), Bs \== [], \+ ( member(B, Bs), '$cpp_lvb'(C, B, _) ), !.
 cpp_agg_base_inits([], _, Es, Data, _, _, _, Data, Es, []).
 cpp_agg_base_inits([B|Bs], C, Es0, Data0, Defs, Obj, L, Data, Es, Inits) :- ( Es0 = [E|Es1] -> true ; E = '$no_item', Es1 = [] ),
     (   cpp_empty_class(B) -> Data1 = Data0, ( cpp_has_ctors(B), \+ cpp_lib_class(B) -> cpp_agg_empty_init(C, B, E, Obj, L, Is1) ; Is1 = [] )
@@ -2990,6 +2991,9 @@ cpp_member_from(MT, Place, init(Items00), L, [expr(L, call(id(memset), [addr(Pla
     cpp_own_zero(Place),
     findall(V, member(item(_, V), Items), Vs0), cpp_elems_braced(ET, Vs0, Vs1), ( cpp_class_of_type(ET, _) -> cpp_bound_excess(arr(B9, ET), Vs1) ; true ), cpp_elems_filled(MT, ET, Vs1, Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
 cpp_member_from(MT, Place, init([item(_, E)]), L, Inits, Rest) :- nonvar(E), E \= init(_), cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_class_of_type_of(E, C1), C1 == MC, !, cpp_member_from(MT, Place, E, L, Inits, Rest).   % ... braces around one value of the class itself (1.6.196)
+cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_agg_based(MC), !,   % ... one with bases by its own rules, the empty ones among them (1.6.196): `H h{{{2}, 3}, 4};' over `struct H { A a; int h; }' and `struct A : E { int z; }' gave z the 2 of E's braces, with no word
+    cpp_class_l(MC, cls(_, Data0, _, Defs0, _)), cpp_agg_with_bases(MC, Data0, Data1), cpp_agg_values(Data0, Items, Vs), ( Defs0 \== [], \+ cpp_raw_place(Place) -> cpp_agg_dmis(MC, Place, Defs0, Defs) ; Defs = Defs0 ), cpp_direct_bases(MC, Bs),
+    cpp_agg_base_inits(Bs, MC, Vs, Data1, Defs, Place, L, Data, Es, Sub0), cpp_agg_inits(Data, Es, Defs, Place, L, Sub1), append(Sub0, Sub1, Sub), append(Sub, Rest, Inits).
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_sub_agg(MC, Data), !, cpp_agg_values(Data, Items, Vs), cpp_aggregate_inits(Data, Vs, Place, L, Sub), append(Sub, Rest, Inits).   % a program's class of a base or of defaults, as an object of it (1.6.214)
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,
     cpp_class_l(MC, cls(_, Data0, _, Defs, _)), cpp_agg_values(Data0, Items, Vs0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)

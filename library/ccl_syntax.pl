@@ -1087,7 +1087,7 @@ ccl_scope_pop :- nb_getval('$ccl_scope', S), ( S = [F|S1] -> nb_setval('$ccl_sco
 %% Line); a block's go with its scope, and one of a road that the read left, on a later line than the tag's, is none. A definition and
 %% a declaration alone are held to their own scope's, a use to the innermost's
 ccl_tag_kind(_, N, S, S) :- ccl_lang(cpp), ( N == tuple_size ; S = [tok(p, '::', _), tok(id, tuple_size, _)|_] ), \+ nb_current('$ccl_lib_unit', yes), !, nb_setval('$ccl_own_tuple_size', yes).   % the program's own tuple protocol, asked of a binding over a plain struct (1.6.196, ccl_bindings_decl/5)
-ccl_tag_kind(K, N, S, S) :- nb_setval('$ccl_tag_was', none), ( ccl_lang(c), atom(N), \+ nb_current('$ccl_lib_unit', yes), S = [tok(_, P, L)|_] -> ccl_tag_kind_(K, N, P, L) ; ccl_lang(cpp), atom(N), S = [tok(_, P, _)|_], \+ nb_current('$ccl_lib_unit', yes) -> cpp_bef_tag(N, P), ( memberchk(P, ['{', ':', final]) -> cpp_nsh_now(t, N) ; true ) ; true ).
+ccl_tag_kind(K, N, S, S) :- nb_setval('$ccl_tag_was', none), ( ccl_lang(c), atom(N), \+ nb_current('$ccl_lib_unit', yes), S = [tok(_, P, L)|_] -> ccl_tag_kind_(K, N, P, L) ; ccl_lang(cpp), atom(N), S = [tok(_, P, _)|_], \+ nb_current('$ccl_lib_unit', yes) -> cpp_bef_tag(N, P), ( memberchk(P, ['{', ':', final]) -> cpp_nsh_now(t, N) ; P == ';', nb_getval('$ccl_class', []), ccl_ns_path_now([]) -> cpp_nsh_else(N) ; true ) ; true ).   % (a declaration alone at file scope is the file's name too, 1.6.214)
 ccl_tag_kind_(K, N, P, L) :- nb_setval('$ccl_tag_line', L), ( nb_current('$ccl_tag_kinds', Es0) -> true ; Es0 = [] ), nb_getval('$ccl_scope', Sc), length(Sc, D), ( memberchk(P, ['{', ';']) -> Own = yes ; Own = no ),
     (   ccl_tag_innermost(Es0, N, D, Own, none, t(_, _, K0, F0, L0)), K0 \== K -> ccl_here(F, _), ccl_refuse_noted_on(F, L, ['use of \'', N, '\' with tag type that does not match previous declaration'], [n(F0, L0, ['previous use is here'])]), nb_setval('$ccl_tag_was', K0)   % ... the redefinition of a file's second definition is the walk's (ccl_redef_tag/6)
     ;   Own == yes, \+ ( P == '{', nb_current('$ccl_tag_defs', Df), memberchk(D-N, Df) ) -> ccl_here(F, _), ( select(t(D, N, K, _, _), Es0, Es1) -> true ; Es1 = Es0 ), ( memberchk(t(D, N, _, _, _), Es1) -> true ; nb_setval('$ccl_tag_kinds', [t(D, N, K, F, L)|Es1]) )   % its last declaration's place, clang's `previous use'
@@ -2095,7 +2095,7 @@ ccl_bb_vars(L, Ds) :- ( ccl_lang(cpp), is_list(Ds), member(var(_, T, _), Ds), cc
 ccl_bb(L, T) :- ( ccl_lang(cpp), findall(W, ccl_bb_word(L, T, W), Ws), Ws \== [] -> ccl_here(F, _), forall(member(W, Ws), ccl_refuse_on(F, L, W)) ; true ).
 ccl_bb_word(L, T, W) :- integer(L), ccl_bb_bad(T, B), ccl_prog_text, ir_fmt_tx('$size_t', TT), catch(once(ccl_bb_words(B, TT, W)), _, fail).
 ccl_bb_bad(T, B) :- compound(T), ( T = arr(B0, E) -> ( \+ B0 = int(_), B0 \== none, B = B0 ; ccl_bb_bad(E, B) ) ; ( T = ptr(_, E) ; T = ref(_, E) ; T = rref(_, E) ) -> ccl_bb_bad(E, B) ; T = fn(_, Ps, _), is_list(Ps), member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ccl_bb_bad(PT, B) ).
-ccl_bb_words(B, TT, W) :- ( B == nullptr -> A = 'std::nullptr_t', K = value ; B = str(Cs) -> length(Cs, N0), N is N0 + 1, atomic_list_concat(['const char[', N, ']'], A), K = value ; ccl_type_of(B, T0), T0 \== unknown, ccl_unref(T0, T1), ( T1 = base(Q1, S1) -> subtract(Q1, [const, constexpr, static], Q2), T = base(Q2, S1) ; T = T1 ), ccl_resolve_type(T, R), ccl_bb_kind(R, K), ir_type_aka(T, A) ),
+ccl_bb_words(B, TT, W) :- \+ ccl_ns_scoped(B), ( B == nullptr -> A = 'std::nullptr_t', K = value ; B = str(Cs) -> length(Cs, N0), N is N0 + 1, atomic_list_concat(['const char[', N, ']'], A), K = value ; ccl_type_of(B, T0), T0 \== unknown, ccl_unref(T0, T1), ( T1 = base(Q1, S1) -> subtract(Q1, [const, constexpr, static], Q2), T = base(Q2, S1) ; T = T1 ), ccl_resolve_type(T, R), ccl_bb_kind(R, K), ir_type_aka(T, A) ),
     ( K == conv -> W = ['conversion from \'', A, '\' to \'', TT, '\' is not allowed in a converted constant expression'] ; W = ['value of type \'', A, '\' is not implicitly convertible to \'', TT, '\''] ).
 %% ... and of an enumerator whose enumeration has a written type, or is a scoped one ([dcl.enum]/5)
 ccl_enum_conv(L, E) :- ccl_lang(cpp), nb_current('$ccl_enum_fit', f(B, _)), B \== none, E \= int(_), ccl_prog_text, \+ ccl_use_in_tmpl, catch(( ir_type_aka(B, TT), once(ccl_bb_words(E, TT, W)) ), _, fail), ccl_here(F, _), ccl_enum_nth(Q), ccl_refuse_on(F, L, W, Q).
@@ -2929,11 +2929,14 @@ ccl_friend_adl(N, L) :- nb_current('$ccl_adl_seen', As), member(N-L-Cs, As), mem
 %% leaves the call to the desugaring; one of literals alone finds no friend
 ccl_friend_defined(N, L) :- nb_current('$ccl_friend_fns', f(Fs)), memberchk(def(N)-_, Fs), nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), ( memberchk('$any', Cs) -> true ; member(C, Cs), memberchk(def(N)-C, Fs) ), !.
 ccl_friend_defined(N, L) :- ccl_friend_named(N), nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), memberchk('$any', Cs), !.   % ... nor does one that the class declares alone, `f(*this)' (1.6.214)
-ccl_adl_note(N, L, As) :- ( ccl_lang(cpp), atom(N), findall(C, ( member(A, As), ccl_adl_class(A, C) ), Cs0), ( member(A, As), \+ ccl_adl_class(A, _), \+ ( compound(A), functor(A, _, 1), ccl_use_lit_arg(A) ) -> Cs = ['$any'|Cs0] ; Cs = Cs0 ), Cs \== [] -> ( nb_current('$ccl_adl_seen', S0) -> true ; S0 = [] ), nb_setval('$ccl_adl_seen', [N-L-Cs|S0]) ; true ).
+%% ... an argument of a class with a base, whose friends are found too, and of one that its name alone does not find leave the call to the desugaring (1.6.214): `twice(b)' over
+%% `struct Pt : Eq<Pt>' and a friend that Eq defines was `use of undeclared identifier 'twice''
+ccl_adl_note(N, L, As) :- ( ccl_lang(cpp), atom(N), findall(C, ( member(A, As), ccl_adl_class(A, C) ), Cs0), ( member(A, As), \+ ccl_adl_class(A, _), \+ ( compound(A), functor(A, _, 1), ccl_use_lit_arg(A) ) -> Cs = ['$any'|Cs0] ; member(C1, Cs0), ( nb_current('$ccl_based', Bd), memberchk(C1, Bd) ; \+ catch(ccl_tab_find('$ccl_tags', C1, _), _, fail) ) -> Cs = ['$any'|Cs0] ; Cs = Cs0 ), Cs \== [] -> ( nb_current('$ccl_adl_seen', S0) -> true ; S0 = [] ), nb_setval('$ccl_adl_seen', [N-L-Cs|S0]) ; true ).
 ccl_adl_class(id(V), C) :- atom(V), catch(ccl_declared(V, T), _, fail), ccl_adl_type_class(T, C).
 ccl_adl_class(call(id(C), _), C) :- atom(C), catch(ccl_tab_find('$ccl_tags', C, _), _, fail).
 ccl_adl_class(addr(E), C) :- ccl_adl_class(E, C).
 ccl_adl_type_class(T, _) :- var(T), !, fail.
+ccl_adl_type_class(base(_, [typedef(X)]), C) :- ( X = tmpl(_, As) ; X = scoped(_, tmpl(_, As)) ), is_list(As), member(A, As), ccl_adl_type_class(A, C).   % ... an instance's arguments' classes ([basic.lookup.argdep]/3.3; 1.6.214): `vv(v)' of a `std::vector<A> v'
 ccl_adl_type_class(base(_, [typedef(C)]), C) :- atom(C), !.
 ccl_adl_type_class(base(_, [typedef(scoped(_, C))]), C) :- atom(C), !.   % a class of a namespace, `geo::G g' (itadecls.cpp)
 ccl_adl_type_class(base(_, [typedef(tmpl(C, _))]), C) :- atom(C), !.   % a class template's instance (1.6.214)
@@ -4271,7 +4274,9 @@ ccl_class_base(scoped(_, Last), C) :- ccl_class_base(Last, C).
 ccl_last([X], X) :- !.
 ccl_last([_|Xs], X) :- ccl_last(Xs, X).
 %% template <typename T, int N = 4, class... Ts> -- tparam(type | Type, Name, Default); the names are types in the item
-ccl_tparams(Env0, Ps, Env) --> ccl_line(TL), ccl_p('<'), { nb_setval('$ccl_vhead', []) }, ( ccl_tparam_list(Env0, Ps1, Env), ! ; { Ps1 = [], Env = Env0 } ), ccl_tclose, { ccl_gather_requires(Ps1, Ps), nb_setval('$ccl_tp_line', TL) }.
+ccl_tparams(Env0, Ps, Env) --> ccl_line(TL), ccl_p('<'), { nb_setval('$ccl_vhead', []), ( nb_current('$ccl_tp_open', To) -> true ; To = o([]) ) }, ( ccl_tparam_list(Env0, Ps1, Env), ! ; { Ps1 = [], Env = Env0 } ), ccl_tclose, { ccl_gather_requires(Ps1, Ps), nb_setval('$ccl_tp_line', TL), b_setval('$ccl_tp_open', To) }.
+%% ... a lambda's own names stand until its body's end (1.6.214): `get<I>(t)...' in `[&]<int... I>(Seq<I...>) { ... }' beside a class template that names an I was `use of undeclared identifier 'I''
+ccl_tp_open(TPs, To) :- ( nb_current('$ccl_tp_open', To) -> true ; To = o([]) ), To = o(Ns0), findall(N, ( member(P, TPs), compound(P), arg(2, P, N), atom(N) ), Ns), append(Ns, Ns0, Ns1), b_setval('$ccl_tp_open', o(Ns1)).
 ccl_tparam_list(Env0, Ps, Env) --> ccl_tparam_c(Env0, P1, Env1), ( ccl_p(','), !, ccl_tparam_list(Env1, Ps2, Env), { append(P1, Ps2, Ps) } ; { Ps = P1, Env = Env1 } ).
 %% C++20: a CONSTRAINED TYPE PARAMETER, `template <__exchangeable _Tp>', `template <Concept<A> T>' ([temp.param]/4): a
 %% type parameter, its concept-id kept as a requires-clause of the head (`requires C<T>', conjoined with a written one
@@ -4315,7 +4320,7 @@ ccl_conj([R], R) :- !.
 ccl_conj([R|Rs], bin('&&', R, R1)) :- ccl_conj(Rs, R1).
 ccl_add_requires(Ps0, R, Ps) :- ( append(A, [requires(R0)|B], Ps0) -> append(A, B, Ps1), append(Ps1, [requires(bin('&&', R0, R))], Ps) ; append(Ps0, [requires(R)], Ps) ).
 ccl_tparam(Env0, tparam(K, N, D), [N|Env0]) --> ( ccl_kw(typename) ; ccl_kw(class) ), ( ccl_p('...'), { K = pack } ; { K = type } ), ( ccl_id(N) ; { N = anon } ), ccl_tparam_end, !,   % `class... Ts' a pack; `template <class>' unnamed
-    { ccl_own_not(N), ccl_add_env(N) }, ( ccl_p('='), !, ccl_type_name([N|Env0], D) ; { D = none } ).                                     % a type from here on: the defaults after it, the item (ccl_tparams_enter)
+    { ccl_own_not(N), ccl_add_env(N), ( nb_current('$ccl_tp_open', o(To)) -> true ; To = [] ), b_setval('$ccl_tp_open', o([N|To])) }, ( ccl_p('='), !, ccl_type_name([N|Env0], D) ; { D = none } ).                                     % a type from here on: the defaults after it, the item (ccl_tparams_enter)
 ccl_tparam(Env0, tparam(vpack(T), N, none), Env0) --> ccl_decl_specs(Env0, param, _, Base), ccl_pointers(Ptrs), ccl_p('...'), !, ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_apply_pointers(Ptrs, Base, T) }.   % `int... Ns', `int &...': a pack of values
 ccl_tparam(Env0, tparam(T, N, D), Env0) --> ccl_decl_specs(Env0, param, _, Base), ccl_abstract_or_declarator(Env0, Base, N, T), { ccl_vhead_add(N) }, ( ccl_p('='), !, ccl_targ_expr(D) ; { D = none } ).
 ccl_tparam_end(S, S) :- S = [tok(p, V, _)|_], memberchk(V, [',', '>', '>>', '=']).                 % not `typename T::x = 0', a value parameter
@@ -6864,6 +6869,8 @@ ccl_class_twin(_, _, Ms, Ms, S, S).
 %% A BASE THAT NAMES NO COMPLETE CLASS (1.6.214; [class.derived.general]/2): `struct A : nosuch', `: I' of a class declared only or of the class itself, `: T1' of a typedef of an int and
 %% an enumeration were `not lowered yet: base_not_registered(...)' with no line, the unit's one error; each is clang++'s and the class stands without the base. A name
 %% that a header or a namespace's using may give, a path's and a template-id's are asked nothing here
+%% ... a name by the path of a namespace, which is no enumerator of a scoped enumeration of the namespace's name (1.6.214): `int a[e::t]' beside `namespace m { enum class e { t = 5 }; }'
+ccl_ns_scoped(scoped(P, _)) :- is_list(P), last(P, A), nb_current('$ccl_ns_seen', Sn), memberchk(A, Sn).
 %% ... the namespaces that the unit's text has opened or named, a header's of the program's own and a macro's among them (1.6.218): `struct A : lk::s' of a
 %% header's `namespace lk { struct s { ... }; }' was `use of undeclared identifier 'lk'', a valid program, the file's own tokens alone being asked
 ccl_ns_seen_note(N) :- ( nb_current('$ccl_ns_seen', Ns), is_list(Ns) -> true ; Ns = [] ), ( memberchk(N, Ns) -> true ; nb_setval('$ccl_ns_seen', [N|Ns]) ).
@@ -8800,7 +8807,7 @@ ccl_arr_word(K, M) :- ( nb_current('$ccl_in_param', yes) -> ccl_lang(cpp), nth1(
 ccl_bound_typed(B, L, B1) :- ccl_lang(cpp), !, ( ccl_prog_text, ccl_bound_cpp(B, Ws) -> ccl_here(F, _), ccl_refuse_on(F, L, Ws), B1 = int(1) ; B1 = B ).
 ccl_bound_typed(B, L, B1) :- ( compound(B), ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_nonint_text(B, A), _, fail) -> ccl_here(F, _), ccl_refuse_on(F, L, ['size of array has non-integer type \'', A, '\'']), B1 = int(65536) ; B1 = B ).   % (a function's and a void call's too, 1.6.214; a bound past what the program's indexes and items ask, which say nothing more)
 ccl_bound_cpp(B, Ws) :- ( B == nullptr -> A = 'std::nullptr_t', K = value ; ir_str_arr_text(B, A0) -> atom_concat('const ', A0, A), K = value ; compound(B), ( ccl_use_in_tmpl -> B = float(_) ; true ),
-        ( B = scoped(P, Nm), is_list(P), last(P, A), atom(A), ccl_scoped_enum(A), \+ ( nb_current('$ccl_prog_nsdecl', Ds), member(Q0-Nm0, Ds), Nm0 == Nm, append(_, P, Q0) ) -> K = value   % (a namespace's own name, `n::t' beside another namespace's `enum class n', is no enumerator)
+        ( B = scoped(P, Nm), is_list(P), last(P, A), atom(A), ccl_scoped_enum(A), \+ ( nb_current('$ccl_prog_nsdecl', Ds), member(Q0-Nm0, Ds), Nm0 == Nm, append(_, P, Q0) ), \+ ccl_ns_scoped(B) -> K = value   % (a namespace's own name, `n::t' beside another namespace's `enum class n', is no enumerator)
         ; catch(( ccl_type_of(B, T), T \== unknown, ccl_resolve_type(T, R) ), _, fail), ( ccl_is_float(R) -> K = conv ; ( R = ptr(_, _) ; R = arr(_, _) ) -> K = value ), ( T = base(_, Ss) -> T1 = base([], Ss) ; T1 = T ), catch(ir_type_aka(T1, A), _, fail) ) ), atom(A), !,
     ( K == conv -> Ws = ['conversion from \'', A, '\' to \'__size_t\' (aka \'unsigned long\') is not allowed in a converted constant expression'] ; Ws = ['value of type \'', A, '\' is not implicitly convertible to \'__size_t\' (aka \'unsigned long\')'] ).
 ccl_arr_bound(none) --> ccl_p('*'), ccl_peek(p, ']'), !.
@@ -10420,9 +10427,11 @@ ccl_offset_checked(_, T, D, offsetof(T, D)).
 ccl_offset_fault([m(N)|Ss], T, Nm, W, Ns) :- ccl_resolve_type(T, R), nonvar(R), R \== unknown,
     (   R = base(_, [S]), compound(S), S =.. [_, Tg, _], ( S = struct(_, _) ; S = union(_, _) )
     ->  ccl_members_of(R, _), ( ccl_offset_member_of(R, N, MT, _) -> ( ccl_offset_bits(R, N) -> W = ['cannot compute offset of bit-field \'', N, '\''], ccl_offset_bit_note(Tg, N, Ns) ; ccl_offset_fault(Ss, MT, N, W, Ns) )
-        ; ( ccl_tag_shown(S, A0) -> A = A0 ; atom(Tg), Tg \== anon -> A = Tg ; ccl_dsg_text(T, Nm, A) ), W = ['no member named \'', N, '\' in \'', A, '\''], Ns = [] )
+        ; ( ccl_tag_shown(S, A0) -> A = A0 ; atom(Tg), Tg \== anon -> A = Tg ; ccl_dsg_text(T, Nm, A0), ccl_offset_unnamed(A0, A) ), W = ['no member named \'', N, '\' in \'', A, '\''], Ns = [] )
     ;   ir_type_aka(T, A), W = ['offsetof requires struct, union, or class type, \'', A, '\' invalid'], ( Nm == none -> Ns = [] ; Ns = [at_step] ) ).   % a step's fault is said at the step, which the macro does not write (dr_refusal_notes/3)
 ccl_offset_fault([i(_)|Ss], T, Nm, W, Ns) :- ccl_resolve_type(T, R), nonvar(R), R \== unknown, ( R = arr(_, E) -> ccl_offset_fault(Ss, E, Nm, W, Ns) ; ir_type_aka(T, A), W = ['offsetof requires array type, \'', A, '\' invalid'], Ns = [at_step] ).
+%% ... a record of no name by its place alone, with no scope (a mark that dr_unnamed/2 takes away)
+ccl_offset_unnamed(A0, A) :- char_code(K, 3), ( ccl_lang(cpp), sub_atom(A0, B, _, R, ' (unnamed at ') -> sub_atom(A0, 0, B, _, W), sub_atom(A0, _, R, 0, At), atomic_list_concat([K, '(unnamed ', W, ' at ', At], A) ; atom_concat(K, A0, A) ).
 ccl_offset_bits(R, N) :- ccl_members_of(R, Ms), ( ccl_members_of_(R, Ms0) -> true ; Ms0 = Ms ), ccl_members_layout(Ms0, Ls, _, _), ( member(lay(N, _, _, B), Ls) -> B = bits(_, _, _) ; member(lay(A, AT, _, _), Ls), ccl_anon_member(A), ccl_resolve_type(AT, AR), ccl_offset_member_of(AR, N, _, _) -> ccl_offset_bits(AR, N) ).
 ccl_offset_bit_note(Tg, N, Ns) :- ccl_here(F, L9), dr_tok_file(F, Ts0), ( atom(Tg), Tg \== anon, \+ ccl_td_tag(Tg, _), append(_, [tok(id, Tg, _), tok(p, '{', _)|Ts1], Ts0) -> Ts = Ts1 ; Ts = Ts0 ), append(_, [tok(id, N, L), tok(p, ':', _)|_], Ts), integer(L), L =< L9, !, Ns = [n(F, L, ['bit-field is declared here'])].
 ccl_offset_bit_note(_, _, []).
@@ -10637,11 +10646,11 @@ ccl_primary_(kw, requires, requires_expr(Ps, Reqs)) --> ccl_cpp, !, ccl_kw(requi
 %% `[' is a lambda's), and `[[' stays an attribute's ([dcl.attr.grammar]/7). The literal is C's (the clause below)
 ccl_primary_(p, '[', E) --> ccl_cpp, ccl_cpp_list_ahead, !, ccl_list_literal(E).
 ccl_primary_(p, '[', lambda(Caps4, Ps, Ret, Body)) --> ccl_cpp, !, ccl_line(LL), ccl_p('['), { ccl_lambda_at(LL, At) }, ccl_comma_here(Sc), ccl_lambda_caps(Caps), ccl_p(']'), { Env0 = genv, ccl_caps_check(Caps, Sc) },
-    ( ccl_tparams(Env0, TPs, Env), { Caps1 = [tparams(TPs)|Caps] }, ( ccl_kw(requires), ccl_constraint(R1), ! ; { R1 = none } ) ; { Env = Env0, Caps1 = Caps, R1 = none } ),   % C++20: a template lambda, its parameters kept with the captures, and a requires-clause after them KEPT (0.112) as `lreq(R)'
+    ( ccl_tparams(Env0, TPs, Env), { Caps1 = [tparams(TPs)|Caps], ccl_tp_open(TPs, To) }, ( ccl_kw(requires), ccl_constraint(R1), ! ; { R1 = none } ) ; { Env = Env0, Caps1 = Caps, R1 = none, To = none } ),   % C++20: a template lambda, its parameters kept with the captures, and a requires-clause after them KEPT (0.112) as `lreq(R)'
     ccl_attrs, ( ccl_comma_here(Sp), ccl_p('('), !, ccl_params(Env, Ps, LV), ccl_p(')'), { ccl_caps_shadow(Ps, Caps, Sc, Sp) } ; { Ps = [] } ), ccl_lambda_specs(Ms), ( ccl_p('->'), !, ccl_type_name(Env, Ret) ; { Ret = none } ),
     ( ccl_kw(requires), ccl_constraint(R2), ! ; { R2 = none } ),                                                       % C++20: a TRAILING requires-clause on a lambda (libc++'s __synth_three_way), kept too: the desugaring checks both as the operator template's constraint
     { ccl_lambda_reqs([R1, R2], Caps1, Caps2), append(Caps2, Ms, Caps3a), ( LV == true -> append(Caps3a, [lvariadic], Caps3) ; Caps3 = Caps3a ), append(Caps3, [At], Caps4) },               % `mutable' after the captures (0.117), its ellipsis `lvariadic' (1.6.58), its place last (0.236)
-    ccl_push_scope, { ccl_defaults_form(Ps, LL), ccl_declare_params(Ps), ccl_notes_mark(NM), ccl_lam_enter(Ret, LO) }, ccl_compound(Env, Body), ccl_pop_scope, { ccl_lam_leave(LO, Ret, Ps, At), ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body) }.
+    ccl_push_scope, { ccl_defaults_form(Ps, LL), ccl_declare_params(Ps), ccl_notes_mark(NM), ccl_lam_enter(Ret, LO) }, ccl_compound(Env, Body), ccl_pop_scope, { ccl_lam_leave(LO, Ret, Ps, At), ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body), ( To == none -> true ; b_setval('$ccl_tp_open', To) ) }.
 ccl_primary_(kw, typeid, typeid(X)) --> ccl_cpp, !, ccl_kw(typeid), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { Env = genv },   % RTTI's operator, which shared_ptr's __get_deleter compares: read as its own node and refused by name where a program writes one (nothing here emits a type_info)
     ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E, ( ccl_typeid_class(E) -> true ; ccl_uneval_cpp(E, L, S0) ) } ), ccl_p(')').
 ccl_primary_(id, N, E) --> ccl_typed_call_ahead(N), !, [tok(id, N, L)], { ccl_far(L) },
