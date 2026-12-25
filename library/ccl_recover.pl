@@ -1750,7 +1750,7 @@ cpp_rc_root(X, X) :- cpp_rc_xkids(X, _).
 cpp_rc_parts_of(_, _, X, [], ok) :- \+ compound(X), !.
 cpp_rc_parts_of(_, _, id(N), Ks, Q) :- atom(N), !, nb_getval('$cpp_poison', Ps), ( memberchk(N, Ps) -> Ks = [], Q = bad ; cpp_rc_known(N) -> Ks = [], Q = ok ; Ks = [id(N)], Q = bad ).
 cpp_rc_parts_of(Ctx, L, X, Ks, Q) :- ( cpp_rc_xkids(X, Xs) -> true ; Xs = [] ), cpp_rc_parts_all(Xs, Ctx, L, Ks0, Q0),
-    (   X = call(F, _), compound(F), F = scoped(_, _), catch(cpp_expr(Ctx, call(F, []), _), Ec, true), nonvar(Ec), Ec = error(not_lowered(We), _), compound(We), functor(We, Wf, _), memberchk(Wf, [no_member_in, undeclared_use, with_notes]) -> cpp_rc_refused(L, F, Ec, [], expr(_, Rc)), Ks = ['$over'([], Rc)|Ks0], Q = bad   % a qualified callee that its scope has not, before the arguments (1.6.214)
+    (   X = call(F, _), compound(F), F = scoped(_, _), catch(cpp_expr(Ctx, call(F, []), _), Ec, true), nonvar(Ec), Ec = error(not_lowered(We), _), compound(We), functor(We, Wf, _), memberchk(Wf, [no_member_in, undeclared_use, with_notes]), \+ ( We = with_notes(Wn, _), compound(Wn), functor(Wn, Wnf, _), memberchk(Wnf, [no_matching_ctor, no_matching_call, ambiguous_call, deleted_call]) ) -> cpp_rc_refused(L, F, Ec, [], expr(_, Rc)), Ks = ['$over'([], Rc)|Ks0], Q = bad   % a qualified callee that its scope has not, before the arguments (1.6.214), and no class or function that takes no empty list (1.6.218): `O::N(f())' over a void f was `no matching constructor'
     ;   Q0 == bad -> Ks = Ks0, Q = bad
     ;   ( functor(X, '$args', _) ; functor(X, init, _) ) -> Ks = Ks0, Q = ok
     ;   nb_setval('$cpp_temps', []), nb_setval('$ir_fail_note', none), catch(( cpp_expr(Ctx, X, X1) -> true ; X1 = none ), E, true),
