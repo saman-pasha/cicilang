@@ -552,3 +552,5 @@ virt-obj|r|virtobj5.cpp|
 virt-obj|r|virtobj6.cpp|
 member-hide|r|memberhide1.cpp|
 member-hide|w|memberhide2.cpp|
+held-temp|r|heldtemp1.cpp|
+held-temp|r|heldtemp2.cpp|
