@@ -685,3 +685,4 @@ nested-static|r|nestedstat1.cpp|
 nest-arg|r|nestarg1.cpp|
 nest-dmi|r|nestdmi1.cpp|
 nest-ded|r|nestded1.cpp|
+nest-mix|r|nestmix1.cpp|
