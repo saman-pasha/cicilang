@@ -1,4 +1,14 @@
 classes|r|twoobjs.cpp|
+attrscope|w|attrscope1.cpp|-ferror-limit=0
+attrscope|w|attrscope2.cpp|-ferror-limit=0
+attrscope|w|attrscope3.cpp|-ferror-limit=0
+cmdfirst|w|cmdfirst.c|-DN=1 -DM=1 -DN=3
+cmdfirst|w|cmdfirst2.cpp|-DN=1 -DM=1 -DN=3
+flagnear|w|flagnear.c|--define-macr=N --asemble -stdlb=x -mappletvos-version-mi=16 -fxyzzy=3 -falign-functons -falign-functons=
+oolnames|r|oolnames1.cpp|
+oolnames|w|oolnames2.cpp|
+packval|r|packval.cpp|
+packval|r|packval2.cpp|-std=c++20
 stops|w|forstops.c|
 constructors|w|parenagg.cpp|-std=c++17
 constructors|w|ctortmpl.cpp|
@@ -55,6 +65,7 @@ notes|w|parendecl.c|
 deprecated|w|depdesig.c|
 deprecated|w|depsteps.c|
 convs|r|explicittmpl.cpp|
+dmiagg|r|dmiagg.cpp|
 tmplaccess|r|tmplaccess1.cpp|
 tmplaccess|w|tmplaccess2.cpp|
 nskeyenum|r|nskeyenum.cpp|
@@ -78,7 +89,6 @@ callmember|r|callmember4.cpp|
 callmember|w|callmember5.cpp|
 nsclass|w|nsclass1.cpp|
 nsclass|r|nsclass2.cpp|
-dmilist|r|dmilist.cpp|
 staticlater|r|staticlater1.cpp|
 staticlater|w|staticlater2.cpp|
 staticscope|r|staticscope1.cpp|
