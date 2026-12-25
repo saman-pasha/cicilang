@@ -3088,9 +3088,15 @@ cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), \+ cpp_membe
 cpp_call_adl(_, id(F), As, _) :- atom(F), sub_atom(F, 0, _, _, '$uj'), !, cpp_bare_name(F, N), findall(cand(fn(K, L), 'candidate function', Ps, V, fn), ( '$cpp_using_join'(F, K), cpp_fn_cand(K, L, Ps, V) ), Cs),   % none of a block's using-declarations' functions (1.6.214)
     ( catch(cpp_cand_notes(call, none, Cs, As, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(no_matching_call(N), Ns, W), cpp_refuse_prog(W).
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), cpp_adl_own_key(Ctx, F, As, K), cpp_adl_call(K, As, E0), !, E = E0.
+%% A CALL BY A PATH OF THE ONE FUNCTION OF ITS NAME RESOLVES NO OVERLOAD (1.6.218; [over.call.func]/2 finds one function, and clang++ initializes its parameters): `::tm(f())' of `void tm(M)' and a void f is
+%% `no viable conversion from 'void' to 'M'' with the parameter's note, where an unqualified call is `no matching function for call to 'tm'' with the candidate's
+cpp_call_adl(Ctx, F, As, E) :- F = scoped(_, N0), atom(N0), nb_getval('$cpp_in_lib', no), !,
+    catch(cpp_call(Ctx, F, As, E), error(not_lowered(W), Wh), ( W = with_notes(no_matching_call(_), [n(fn(N, L), _)]), catch(cpp_one_called(N, L, As, W1), _, fail) -> throw(error(not_lowered(W1), Wh)) ; throw(error(not_lowered(W), Wh)) )).
 cpp_call_adl(Ctx, F, As, E) :- cpp_call(Ctx, F, As, E).
 cpp_adl_own_key(Ctx, F, As, K) :- cpp_bare_name(F, N), catch('$cpp_ns_libkeyed'(N), _, fail), \+ cpp_member_scope(Ctx, N),
     member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_ns(C, P), cpp_ns_key(P, N, K), K \== F, !.
+cpp_one_called(N, L, As, W) :- '$cpp_fn_at'(N, _, Ps, _, L), \+ '$cpp_tmpl'(N, _, _), length(Ps, K), length(As, K), cpp_arg_misfit_words(Ps, As, W0), ( cpp_misfit_param(Ps, As, P, _) -> P =.. [param, _, PN|_] ; PN = none ),
+    cpp_param_note(PN, Ws), ( W0 = with_notes(W2, Ns) -> true ; W2 = W0, Ns = [] ), append(Ns, [n(fn(N, L), Ws)], Ns1), W = with_notes(W2, Ns1), !.
 %% THE ARGUMENT'S ASSOCIATED CLASSES ([basic.lookup.argdep]/3): its class, a plain struct or union, or an enumeration, each of the
 %% namespace it is declared in -- a pointer's pointee's (0.221) -- and, for an instance of a class template, the classes of its
 %% template's arguments too (0.221): `count(&s)' over the program's `ns::S *' and `size(v)' over a `std::vector<ns::S>' find
