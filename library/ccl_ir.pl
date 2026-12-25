@@ -3054,6 +3054,7 @@ ir_pk_add(X, S0, S) :- S is S0 + X.
 ir_packed_chain(arrow(X, F), Ls0, [l(R, F)|Ls0], Root) :- !, ccl_type_of(X, T), ccl_resolve_type(T, ptr(_, P)), ccl_resolve_type(P, R), Root = X.
 ir_packed_chain(member(X, F), Ls0, Ls, Root) :- ccl_type_of(X, T), ccl_resolve_type(T, R), Ls1 = [l(R, F)|Ls0], ( ( X = member(_, _) ; X = arrow(_, _) ) -> ir_packed_chain(X, Ls1, Ls, Root) ; Ls = Ls1, Root = X ).
 ir_packed_record(T) :- T = base(_, [S]), ( S = struct(Tag, Ms0) ; S = union(Tag, Ms0) ), ( is_list(Ms0) -> Ms = Ms0 ; ccl_tag(Tag, Ms) ), is_list(Ms), memberchk(packed(_), Ms).
+ir_packed_tag(_, base(_, [S]), Tag) :- ccl_tag_shown(S, Tag), !.
 ir_packed_tag(_, base(_, [S]), Tag) :- arg(1, S, Tag), atom(Tag), Tag \== anon, !.
 ir_packed_tag(M, _, Tag) :- ( M = arrow(X, _) -> ccl_type_of(X, T0), ccl_resolve_type(T0, _), ( T0 = ptr(_, T) -> true ; T = T0 ) ; M = member(X, _), ccl_type_of(X, T) ), T = base(_, [typedef(Tag)]), atom(Tag).   % a record of no tag by its typedef
 ir_packed_taken(T, Al) :- catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, P) -> catch(ccl_resolve_type(P, RP), _, fail), ( RP = base(_, [void]) -> true ; RP = fn(_, _, _) -> true ; catch(ccl_size_align(RP, _, PA), _, fail) -> PA =< Al ; true ) ; true ).

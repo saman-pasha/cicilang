@@ -797,3 +797,16 @@ placedrop|e|placedrop1.c|
 tdshadow|r|tdshadow3.cpp|
 tdshadow|r|tdshadow4.cpp|
 dmirec|r|dmirec1.cpp|
+memover|r|memovl1.cpp|
+memover|r|memovl2.cpp|
+memtd|r|memtd1.cpp|
+memsize|r|memsize1.cpp|
+bracens|r|bracens1.cpp|
+usdir|r|usdir1.cpp|
+memdt|r|memdt1.cpp|
+usdata|r|usdata1.cpp|
+scopes|r|scopes1.cpp|
+statinit|w|statinit1.cpp|
+vparam|r|vparam1.cpp|
+ujown|r|ujown1.cpp|
+aggref|r|aggref1.cpp|

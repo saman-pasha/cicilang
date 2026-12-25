@@ -977,6 +977,7 @@ cpp_memptr_class_key(C0, K) :- cpp_type_key(base([], [typedef(C0)]), K).
 cpp_fn_q(q(V, Qs), V, Qs) :- !.
 cpp_fn_q(V, V, []).
 cpp_spec_key(typedef(X), X) :- atom(X), !.
+cpp_spec_key(typedef(scoped(P, X)), K) :- atom(X), is_list(P), cpp_member_type_key(P, X, 6, K0), !, K = K0.   % a class's member type by its class (1.6.214)
 cpp_spec_key(typedef(scoped(_, X)), K) :- !, cpp_spec_key(typedef(X), K).                                  % a namespace path keys nothing (the names flatten)
 cpp_spec_key(typedef(tmpl(N, Args)), K) :- atom(N), !, findall(AK, ( member(A, Args), cpp_type_key(A, AK) ), AKs), atomic_list_concat([N|AKs], '.', K).   % `initializer_list<std::string>' is `initializer_list.string', where the term spelled letter by letter was `typedefscopedstdtmpl...'
 cpp_spec_key(struct(T, _), K) :- !, ( atom(T) -> K = T ; cpp_spec_key(typedef(T), K) ).   % an elaborated name with a scope, `struct n::S', keys as `n::S' does (1.6.89): a parameter's threw a type error
@@ -987,6 +988,22 @@ cpp_spec_key(enum_class(T, _), T) :- !.
 cpp_spec_key(vec(K, N, E), Key) :- !, cpp_type_key(E, EK), ( K == ext -> C = e ; C = s ), atomic_list_concat([vec, N, C, '_', EK], Key).   % a vector (0.162): `vec4e_int' for an ext_vector_type(4) of int, `vec4s_int' for vector_size(16)
 cpp_spec_key(X, X) :- atom(X), !.
 cpp_spec_key(X, K) :- cpp_type_key(X, K).
+%% `int f(A::S);' BESIDE `int f(B::S);' WERE ONE OVERLOAD (1.6.214; [over.load]): the key had the last name alone, so the second definition took the first one's name, `no conversion from 'A::S' to
+%% 'B::S'' or a function defined twice, valid C++. The program's class is read from its tag, since the functions' keys are asked before any class is registered; an alias is its target
+cpp_member_type_key(P, X, _, K) :- last(P, C0), atom(C0), \+ catch('$cpp_lib'(C0), _, fail), ( catch(cpp_scope_class(P, C), _, fail), atom(C) -> true ; C = C0 ), \+ catch('$cpp_lib'(C), _, fail),   % once the class is registered
+    atomic_list_concat([C, X], '.', K1), ( catch(ccl_tag(K1, _), _, fail) -> K = K1 ; catch(cpp_class(K1, _), _, fail) -> K = K1 ; catch(cpp_class_typedef(C, X, T, _), _, fail), nonvar(T), T \= base(_, [typedef(scoped(_, _))]) -> cpp_type_key(T, K) ), !.
+cpp_member_type_key(P, X, D, K) :- D > 0, last(P, C), atom(C), catch(ccl_tag(C, Ms), _, fail), is_list(Ms), \+ catch('$cpp_lib'(C), _, fail), member(M, Ms), nonvar(M),
+    (   cpp_member_tag(M, X) -> cpp_spec_key(typedef(C), CK), atomic_list_concat([CK, X], '.', K)
+    ;   M = typedef(_, Vs), is_list(Vs), member(var(X0, T0, _), Vs), X0 == X, D1 is D - 1, cpp_member_type_in(T0, P, Ms, T), cpp_type_key_at(D1, T, K) ), !.
+cpp_type_key_at(D, T, K) :- D > 0, cpp_type_key(T, K).
+%% ... a member class or enumeration, defined alone, in a member's declaration or in a typedef's
+cpp_member_tag(M, X) :- ( M = nested(T) -> true ; M = member(T, _, _) -> true ; M = typedef(_, Vs), is_list(Vs), member(var(_, T, _), Vs) ), cpp_member_tag_of(T, S), ( S = class(_, X0, _, Ms) -> true ; S =.. [K, X0, Ms], memberchk(K, [struct, union, enum, enum_class]) ), X0 == X, is_list(Ms), !.
+cpp_member_tag_of(base(_, [S]), S) :- !, compound(S).
+cpp_member_tag_of(T, S) :- compound(T), T =.. [F, _, U|_], memberchk(F, [ptr, ref, rref, arr]), cpp_member_tag_of(U, S).
+%% ... a type of a class's text whose names are the class's own types, by the path
+cpp_member_type_in(typedef(N), P, Ms, typedef(scoped(P, N))) :- atom(N), member(M, Ms), nonvar(M), ( cpp_member_tag(M, N) -> true ; M = typedef(_, Vs), is_list(Vs), member(var(N0, _, _), Vs), N0 == N ), !.
+cpp_member_type_in(T, P, Ms, T1) :- compound(T), T \= typedef(_), !, T =.. [F|As], findall(B, ( member(A, As), cpp_member_type_in(A, P, Ms, B) ), Bs), T1 =.. [F|Bs].
+cpp_member_type_in(T, _, _, T).
 %% the parameters substituted through the item: a type parameter's typedef becomes the
 %% argument (its qualifiers kept), a non-type parameter's name the value
 cpp_subst(T, _, T) :- \+ compound(T), !.
@@ -1235,9 +1252,17 @@ cpp_params_own(K, Ps, Qs) :- Ps = [_, _|_], cpp_term_mentions_functor(Ps, declty
 cpp_params_own(_, Ps, Ps).
 %% ... AND A MEMBER FUNCTION'S PARAMETERS AND RESULT NAME THE CLASS'S DATA MEMBERS ([basic.scope.class]/1): `int h(char c, decltype(m) x)' was `decltype_unknown', since the class is
 %% registered over its member functions' types; a base's too
-cpp_members_own(Bs, Ms, Qs) :- member(M, Ms), ( M = method(_, _, R, _, Ps, _, _), T = R-Ps ; M = ctor(_, _, Ps, _, _), T = Ps ), cpp_term_mentions_functor(T, decltype), !,
+cpp_members_own(Bs, Ms0, Qs) :- nb_getval('$cpp_in_lib', no), member(M, Ms0), ( M = member(T, _, _) ; M = typedef(_, Vs), is_list(Vs), member(var(_, T, _), Vs) ), cpp_term_mentions_functor(T, decltype), !,   % ... and a data member's type and an alias, by the members before it (1.6.214): `int x; decltype(x) y;'
+    findall(B, ( is_list(Bs), member(base(_, B0), Bs), catch(cpp_base_name(B0, B), _, fail) ), Cs), cpp_data_own(Ms0, Cs, [], Ms), cpp_members_own_fns(Bs, Ms, Qs).
+cpp_members_own(Bs, Ms, Qs) :- cpp_members_own_fns(Bs, Ms, Qs).
+cpp_data_own([], _, _, []).
+cpp_data_own([M|Ms], Cs, S0, [Q|Qs]) :-
+    (   M = member(T, N, W) -> ( cpp_term_mentions_functor(T, decltype) -> cpp_own_seeds(T, Cs, S0, S), cpp_own_dt(T, plain, S, T1) ; T1 = T ), Q = member(T1, N, W), ( atom(N) -> S1 = [N-T1|S0] ; S1 = S0 )
+    ;   M = typedef(L, Vs), is_list(Vs), cpp_term_mentions_functor(Vs, decltype) -> findall(var(N, T1, I), ( member(var(N, T, I), Vs), cpp_own_seeds(T, Cs, S0, S), cpp_own_dt(T, plain, S, T1) ), Vs1), Q = typedef(L, Vs1), S1 = S0
+    ;   Q = M, S1 = S0 ), cpp_data_own(Ms, Cs, S1, Qs).
+cpp_members_own_fns(Bs, Ms, Qs) :- member(M, Ms), ( M = method(_, _, R, _, Ps, _, _), T = R-Ps ; M = ctor(_, _, Ps, _, _), T = Ps ), cpp_term_mentions_functor(T, decltype), !,
     findall(N-MT, ( member(member(MT, N, _), Ms), atom(N) ), S0), findall(B, ( is_list(Bs), member(base(_, B0), Bs), catch(cpp_base_name(B0, B), _, fail) ), Cs), cpp_members_own_(Ms, Cs, S0, Qs).
-cpp_members_own(_, Ms, Ms).
+cpp_members_own_fns(_, Ms, Ms).
 cpp_members_own_([], _, _, []).
 cpp_members_own_([M|Ms], Cs, S0, [Q|Qs]) :-
     (   M = method(L, A, R, N, Ps, V, B), cpp_term_mentions_functor(R-Ps, decltype) -> cpp_own_seeds(R-Ps, Cs, S0, S), cpp_own_dt(R, plain, S, R1), cpp_params_own_(Ps, plain, S, Ps1), Q = method(L, A, R1, N, Ps1, V, B)
