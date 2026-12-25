@@ -55,6 +55,24 @@ rules of the code by topic; `HISTORY.md` is the record of every step.
   sets, C11's and C99's Annex D), the Unicode white space clang takes is
   blank, and `__has_attribute` answers the GNU attributes the compiler
   keeps.
+* **What clang adds to C.** The intrinsics headers, `<immintrin.h>` and
+  `<arm_neon.h>`, over clang's builtins of x86-64 and aarch64: a call whose
+  function has not the feature that it needs is clang's error. A function of
+  several versions, by `target("avx2")`, `target_clones` and aarch64's
+  `target_version`. Clang's blocks under `-fblocks`, `^(int x) { ... }` and
+  `__block`; in C++ a literal that captures an object of a class or names a
+  member is refused by name. `-fsanitize=undefined` and its parts: a signed
+  overflow, a shift, an index past its array, a null or misaligned pointer and
+  the rest are checked at run time, with clang's own runtime and its words.
+  (1.6.214)
+* **Every error of a unit, in clang's words.** A build goes on after an error,
+  as clang's does, and says each error of the unit, `file:line: error: what`,
+  with its notes: the candidates of a call, the macro that wrote a word, `did
+  you mean 'x'?`. clang's default warnings are said too. `-Wall`, `-Wextra`,
+  `-Wshadow`, `-Wconversion` and the other groups ask the words that clang
+  keeps off, and `-Werror` and `-Wno-NAME` act on each. The words are held to
+  clang 23's by some 6,500 lines of programs (`test/lists.sh`). A word names a
+  line and no column. (1.6.196, 1.6.214)
 * **C++17, C++20, C++23 and C++26.** Classes, virtual dispatch, multiple
   and virtual inheritance, templates with partial specialization, SFINAE,
   concepts and `requires`, lambdas (generic, capturing `this` and `*this`),
@@ -121,30 +139,31 @@ rules of the code by topic; `HISTORY.md` is the record of every step.
   `#cocolog ... #end` block, is a set of macros that run at parse time over
   the syntax tree, with the symbol table open to them. `format`, `print`,
   `println` and `clone` are such macros.
-* **ccllib, C++'s standard library for C.** `#include <vector.pl>` gives a
-  C program `vector<int>`: twenty modules -- the containers, `string`,
-  `string_view`, `span`, `bitset`, `optional`, `pair`, `tuple`, `variant`
-  and `unique_ptr` -- written as macro files. An instance is made where the
-  program uses it, each of its functions at its first call, and the safe
-  part checks its memory. The same file builds as C and as C++, and prints
-  what its twin over `std::` prints.
+* **ccllib, C++'s standard library for C.** `#include <vector.pl>` gives a C
+  program `vector<int>`: the containers, the strings and the views, `optional`,
+  `tuple`, `variant` and `any`, the smart pointers, the algorithms, the
+  streams, the numbers, the atomics and the mutexes, written as macro files. An
+  instance is made where the program uses it, each of its functions at its
+  first call, and the safe part checks its memory. The same file builds as C
+  and as C++, and prints what its twin over `std::` prints.
 * **The small additions.** `name := expr;` declares by inference, its left
   side a pattern; `name { members }` declares a struct type; `defer(a, b)
   { body }` is a scope-bound cleanup with no runtime.
 * **clang's arguments.** `cicilang` and `cicilang++` take what `clang` and
   `clang++` take: `-c -S -E -P -dM -emit-llvm -fsyntax-only -o -O0..-Oz -I
   -isystem -D -U -l -L -shared -std= -march= -mcpu= -W... -Werror -fno-rtti
-  --target= -isysroot --sysroot -mmacos-version-min= -mtargetos= -F -iframework
-  -iwithsysroot -iframeworkwithsysroot -iprefix -iwithprefix -iwithprefixbefore
-  -idirafter -cxx-isystem -nostdinc -nostdlibinc -nobuiltininc -nostdinc++
-  -include -imacros --system-header-prefix -Wsystem-headers -x -M -MM -MD -MMD
-  -MF -MT -MQ -MP -MG -MV -MJ -rtlib= -Xclang -arch --driver-mode=
-  --version`, their long
-  spellings, and `$CPATH`, `$C_INCLUDE_PATH` and `$CPLUS_INCLUDE_PATH`.
-  Diagnostics are `file:line: error: what`.
-  The default level is `-O0`, as clang's: a program over ccllib, whose
-  functions are small and many, wants `-O2`. Where a build fails, a note
-  names each header that was not found or not read to its end.
+  -fno-exceptions -f... -m... -fsanitize= -fblocks --target= -isysroot
+  --sysroot -mmacos-version-min= -mtargetos= -F -iframework -iwithsysroot
+  -iframeworkwithsysroot -iprefix -iwithprefix -iwithprefixbefore -idirafter
+  -cxx-isystem -nostdinc -nostdlibinc -nobuiltininc -nostdinc++ -include
+  -imacros --system-header-prefix -Wsystem-headers -x -M -MM -MD -MMD -MF -MT
+  -MQ -MP -MG -MV -MJ -rtlib= -Xclang -arch --driver-mode= --version`, their
+  long spellings, and `$CPATH`, `$C_INCLUDE_PATH` and `$CPLUS_INCLUDE_PATH`. A
+  flag that changes what is built is acted on or refused by its name, one that
+  changes nothing is accepted, and one that clang does not know is clang's
+  `unknown argument`. The default level is `-O0`, as clang's: a program over
+  ccllib, whose functions are small and many, wants `-O2`. Where a build fails,
+  a note names each header that was not found or not read to its end.
 * **Fast, once warm.** The C headers a program includes are read once into
   the user's knowledge base, `~/.cicilang/KB`, and served from it in every
   later run; a C++ library header is flattened once and summarized to
@@ -180,10 +199,11 @@ LLVM=/usr/local/opt/llvm sh module/build-llvm.sh                                
 sh test/toolchain.sh                                                                 # each tool beside the pins
 sh test/flow.sh                                                                      # the flow gate: the library charted, nothing run (two minutes)  
 sh test/reader.sh; sh test/compile.sh; sh test/driver.sh; sh test/objects.sh         # the C gates
+sh test/lists.sh; sh test/moves.sh; sh test/grow.sh                                  # programs held to clang's own run; a record's copies; the compile time's growth
 sh proof/run.sh; sh test/cross.sh                                                    # the proof, and aarch64 Linux under qemu
 sh test/libcxx.sh; sh test/cpp.sh                                                    # the C++ gates: the library read warms the cache first
 sh test/ccllib.sh                                                                    # ccllib's programs in their three runs, and what each costs
-sh test/gates.sh                                                                     # the check, then the ten gates
+sh test/gates.sh                                                                     # the check, then the thirteen gates
 sh test/why.sh prog.cpp                                                              # a failed build: the call where it gave up
 sh test/prof.sh prog.cpp                                                             # where a build's inferences and time go: windows along its run
 ```
@@ -504,20 +524,22 @@ and `"abb" < s` is `<name>_gt_ptr_const_char(&s, "abb")`, and another
 operator is `<name>_r<op>_<word>`, so `"<" + s` is
 `<name>_radd_ptr_const_char("<", &s)`. `test/c/run/mirror.c` is the example.
 
-An object of an instance's type that is declared with no initializer is
-given zero (0.285), with a drop or with none, as C++'s `bitset` and `pair`
-are born empty; since 0.297 so is a struct, an array or a class that holds
-one, and a class's member that no constructor names. `T a = x;` and
-`a = x`, where `x` has another type, are the type macro's `<name>_of(x)`,
-the name with the word of x's type first: `mask<12> c = "1010";` is
-`mask_12_of_ptr_char("1010")`. `test/c/run/born.c` is the example.
+An object of an instance's type that is declared with no initializer is given
+zero (0.285), with a drop or with none, as C++'s `bitset` and `pair` are born
+empty; since 0.297 so is a struct, an array or a class that holds one, and a
+class's member that no constructor names. `T a = x;` and `a = x`, where `x` has
+another type, are the type macro's `<name>_of(x)`, the name with the word of
+x's type first: `mask<12> c = "1010";` is `mask_12_of_ptr_char("1010")`. So are
+an argument, a `return` and a record's member (1.6.214): `push(v, "abc")` over
+a `vector<string>`. `test/c/run/born.c` is the example.
 
 An assignment over an object that its scope drops, named by its name, drops
-what the object held (0.287), as C++'s assignment frees the old value:
-`v = [1, 2];`, `v = clone(w);` and `v = w;`, which moves `w`. The right
-side is made first, so `v = clone(v)` is good. The value of such an
-assignment is not taken again: `b = a = make()` is refused.
-`test/c/run/dropassign.c` is the example.
+what the object held (0.287), as C++'s assignment frees the old value: `v = [1,
+2];`, `v = clone(w);` and `v = w;`, which moves `w`. The right side is made
+first, so `v = clone(v)` is good. The value of such an assignment is a copy, by
+the type macro's `_clone`, so `b = a = make()` gives both the value (1.6.214);
+a type macro that defines no `_clone` has no such value, and the form is
+refused. `test/c/run/dropassign.c` is the example.
 
 A call by name is told by the type of an argument too (0.288): the reader
 asks the function named with the word of an argument's type before the
@@ -530,14 +552,14 @@ arguments than its function takes, and a number, a C text or an object of
 another type where the function takes its own object.
 `test/c/run/typednames.c` is the example.
 
-A struct of one type where a struct of another is needed is refused by name
-(0.286), at its line: `no conversion from 'struct B' to 'struct A'`, in an
-assignment, an initializer, an argument and a `return`, and so are a number
-where a struct is needed and a unary `-` or `~` over a struct. So is a
-pointer where a struct is needed (0.291): `f("bob")` and `f(&t)` over a
-struct parameter, and `return p;` from a function whose result is a struct.
-Two instances of one type macro are two types: `bitset<8>` and `bitset<12>`
-do not mix.
+A struct of one type where a struct of another is needed is refused in clang's
+words (0.286), at its line: `assigning to 'struct A' from incompatible type
+'struct B'`, in an assignment, an initializer, an argument and a `return`, and
+so are a number where a struct is needed and a unary `-` or `~` over a struct.
+So is a pointer where a struct is needed (0.291): `f("bob")` and `f(&t)` over a
+struct parameter, and `return p;` from a function whose result is a struct. Two
+instances of one type macro are two types: `bitset<8>` and `bitset<12>` do not
+mix.
 
 cicilang++ reads the same macro files (0.267): `vector<int>` over a type
 macro, `max<double>(a, b)`, a macro's C text, whose functions are noexcept in
@@ -647,6 +669,7 @@ the end of `main`.
 | `<iomanip.pl>` | `setw`, `setfill`, `setprecision`, `hex`, `fixed` | the stream's format, as functions of it |
 | `<charconv.pl>` | `to_chars`, `from_chars` | numbers to text and back, with a base or a floating format |
 | `<atomic.pl>` | `atomic`, `atomic_flag` | atomics with C++'s names |
+| `<mutex.pl>` | `mutex`, `lock_guard`, `unique_lock`, `latch`, `barrier` | pthreads by C++'s names |
 
 What every module does:
 
@@ -675,6 +698,11 @@ What every module does:
   that holds a vector is an element too since 1.6.145, with no copy, and no
   key; and the algorithms sort, reverse, count and find such elements in
   place, and refuse by name those that read each element by value.
+* A value that has no name stands to the end of its statement, as a
+  temporary of C++'s: `"<" + s + ">"`, `len(make())`, `stoi(to_string(42))`
+  (1.6.214).
+* `rbegin(v)` and `rend(v)` give a reverse iterator (1.6.214): `for (r :=
+  rbegin(v); r != rend(v); ++r) printf("%d ", *r);`.
 * A borrow of a container's memory -- `data(v)`, `begin(v)`, `&v[i]`,
   `c_str(s)`, a view, a span, `get(p)` -- ends where a call may replace that
   memory, and a use after it is refused at compile time: C++'s iterator
@@ -916,52 +944,55 @@ chars_fixed, 2)` writes `3.14`; and `from_chars` reads the pattern of its
 format.
 
 Phase 2 continues with `<atomic.pl>` (1.5.0): `atomic<int> a; store(a, 5)`,
-`load(a)`, `exchange(a, 7)`, `fetch_add(a, 3)`, `compare_exchange_strong(a, &e, 9)`,
-and `atomic_flag<> f; test_and_set(f); clear(f)` over clang's atomic builtins. Every
-operation is seq_cst, and a struct or a pointer-holding object is refused.
-`test/ccllib/atomic.c` is the example. `CCLLIB.md` gives the phases after them,
-Phase 2 has `<mutex.pl>` too (1.6.0): `mutex<> m; lock(m);` a `lock_guard<mutex<> >` and a `unique_lock<mutex<> >`
-over pthreads, with `latch<>` and `barrier<int>`; one thread initializes each at its first use (1.6.5), and its C, C++
-and C++23 runs, threads among them, print what its `std::` twin prints.
-to C++26.
+`load(a)`, `exchange(a, 7)`, `fetch_add(a, 3)`, `compare_exchange_strong(a, &e,
+9)`, and `atomic_flag<> f; test_and_set(f); clear(f)` over clang's atomic
+builtins. Every operation is seq_cst, and a struct or a pointer-holding object
+is refused. `test/ccllib/atomic.c` is the example.
+
+Phase 2 has `<mutex.pl>` too (1.6.0): `mutex<> m; lock(m);`, a
+`lock_guard<mutex<> >` and a `unique_lock<mutex<> >` over pthreads, with
+`latch<>` and `barrier<int>`. One thread initializes each at its first use
+(1.6.5). Its C, C++ and C++23 runs, threads among them, print what its
+`std::` twin prints. `CCLLIB.md` gives the phases after them, to C++26.
 
 ## C++: the levels and the library
 
-`cicilang++` compiles against libc++ as the system ships it. **C++17 is
-the baseline**; `-std=c++20`, `-std=c++23` and `-std=c++26` set the
-level, whose predefined macros the preprocessor answers first, so a header
-flattens as clang would flatten it for that level. libc++ is built with
-RTTI, as clang++ builds it (`std::any::type()`, `std::function::target`,
-`std::get_deleter`), and `-fno-rtti` gives libc++'s no-RTTI configuration
-and refuses `typeid`, as clang++ `-fno-rtti` does. libc++'s hardening
-modes run (`-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST`, and the
-extensive and the debug mode): an access out of bounds stops the program
-as clang++'s build stops it, at a trap in the fast and the extensive mode
-and with the library's message in the debug mode. The compiler runs no
-exceptions inside libc++, which compiles its own configuration for that
-(`-fno-exceptions`), and libc++ 21's vectorized algorithms over vector
-types as clang builds them; the program's own `throw`, `try`, `typeid`
-and `dynamic_cast` run over libc++abi, which `-lc++` links. Where several
-libc++ are installed side by side (Debian's and
-Ubuntu's `/usr/lib/llvm-18` and `/usr/lib/llvm-21`, say), `$LLVM` names the tree
-whose headers are read and whose library is linked; without it the newest is read.
+`cicilang++` compiles against libc++ as the system ships it. **C++17 is the
+baseline**; `-std=c++20`, `-std=c++23` and `-std=c++26` set the level, whose
+predefined macros the preprocessor answers first, so a header flattens as clang
+would flatten it for that level. libc++ is built with RTTI, as clang++ builds
+it (`std::any::type()`, `std::function::target`, `std::get_deleter`), and
+`-fno-rtti` gives libc++'s no-RTTI configuration and refuses `typeid`, as
+clang++ `-fno-rtti` does. libc++'s hardening modes run
+(`-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST`, and the extensive and
+the debug mode): an access out of bounds stops the program as clang++'s build
+stops it, at a trap in the fast and the extensive mode and with the library's
+message in the debug mode. libc++ runs its exceptions configuration (0.193):
+what `v.at(9)` throws, the program catches, and `-fno-exceptions` gives the
+library's own configuration for that. libc++ 21's vectorized algorithms run
+over vector types as clang builds them, and `throw`, `try`, `typeid` and
+`dynamic_cast` run over libc++abi, which `-lc++` links. Where several libc++
+are installed side by side (Debian's and Ubuntu's `/usr/lib/llvm-18` and
+`/usr/lib/llvm-21`, say), `$LLVM` names the tree whose headers are read and
+whose library is linked; without it the newest is read.
 
 Every C++ form is a rewrite to the C the check and the lowering have
-(`library/ccl_cpp.pl` and its parts): a class a struct with its methods
-over `this`, a virtual call a load through the table the constructor
-stored, a template an instance made on use and named by its arguments, a
-lambda a class of its captures, a temporary destroyed at the end of its
-statement, a `constexpr` call folded by an evaluator with cells for its
-locals. A member a library header declares and the shipped library
-defines is called by its Itanium symbol, and a class that is not
-trivially copyable crosses a call as the ABI has it, the caller
-destroying it at the end of its full-expression, so cicilang's code
-calls libc++'s and clang's, and theirs call cicilang's. The program's own
-free functions, its namespaces' functions and its classes' methods take
-clang++'s Itanium names too (1.6.140), so a unit that clang++ built calls
-them with no `extern "C"`; `main` and an `extern "C"` function keep their
-own. Constructors, destructors, operators, templates' instances and
-lambdas keep the desugaring's names still.
+(`library/ccl_cpp.pl` and its parts): a class a struct with its methods over
+`this`, a virtual call a load through the table the constructor stored, a
+template an instance made on use and named by its arguments, a lambda a class
+of its captures, a temporary destroyed at the end of its statement, a
+`constexpr` call folded by an evaluator with cells for its locals. A member a
+library header declares and the shipped library defines is called by its
+Itanium symbol, and a class that is not trivially copyable crosses a call as
+the ABI has it, the caller destroying it at the end of its full-expression, so
+cicilang's code calls libc++'s and clang's, and theirs call cicilang's. The
+program's own free functions, its namespaces' functions and its classes'
+methods take clang++'s Itanium names too (1.6.140), so a unit that clang++
+built calls them with no `extern "C"`; `main` and an `extern "C"` function keep
+their own. So do constructors, destructors, operators, conversion functions,
+templates' instances, tables, thunks and an inline function's lambdas and
+static locals (1.6.147 to 1.6.155), and unnamed namespaces' names. The
+library's inline functions keep this compiler's names.
 
 What runs, each fixture matching clang++ line for line (`test/cpp/run/*.cpp`):
 the standard streams (`cout`, `cin`, `getline`, the extractors and inserters
@@ -1091,8 +1122,9 @@ module/cicilang.cicili         the module: registration, the native lexer (C, in
                                the objects-and-modules layer
 module/ccl_llvm.cicili         the embedded LLVM, a cocolog module over llvm-c (module/build-llvm.sh)
 library/ccl_syntax.pl          the lexer (the DCG the native one follows) and the parser; the symbol table
+library/ccl_recover.pl         the build that goes on after an error, as clang's does
 library/ccl_alike.pl           forms that the language says by others, written as those before the words are parsed (off since 1.6.211)
-library/ccl_pp.pl              the preprocessor, in cocolog
+library/ccl_pp.pl, ccl_pragma.pl   the preprocessor, in cocolog, and the words of a pragma
 library/ccl_include.pl         #include: the inclusion path, the knowledge base, the C++ summaries
 library/ccl_infer.pl           what a macro can ask: type inference, sizes, lookups
 library/ccl_format.pl          format, print, println, clone
@@ -1101,13 +1133,19 @@ library/ccl_cpp.pl             the C++ desugaring to that C, and its sixteen par
                                the mangler, the library's functions, classes and their layout, overloads, RTTI,
                                initialization, statements, expressions, the constant evaluator, templates,
                                deduction, traits, lambdas, concepts
-library/ccl_ir.pl              the lowering to LLVM IR text
+library/ccl_ir.pl              the lowering to LLVM IR text; beside it ccl_tbuiltin.pl, the machines' builtins by their
+                               tables, ccl_mv.pl, a function of several versions, ccl_blocks.pl, clang's blocks,
+                               ccl_san.pl, -fsanitize's checks, and ccl_wextra.pl, the warnings that clang keeps off
 library/ccl_build.pl           cicilang_compile and cicilang_link
-library/ccl_driver.pl          what the command does: the steps, the diagnostics, the IR cache
+library/ccl_driver.pl          what the command does: the steps, the diagnostics, the IR cache; ccl_fflags.pl, the
+                               flags that change what is built
+library/ccl_ia32.pl and kin    the generated tables: builtins, flags, attributes, warning groups, CPUs, characters (module/gen-*)
 library/include/               the compiler's own freestanding C headers
 library/ccllib/                ccllib: a macro file and its C header for each module; tree.pl, table.pl and
                                ccllib.pl, which the modules load
 test/reader.sh, compile.sh, driver.sh, objects.sh, proof/run.sh   the C gates
+test/lists.sh, test/c/group196 a program a line, held to clang's own words, exit status and output, an area a directory
+test/moves.sh, grow.sh         a record's copies beside clang's; the compile time that grows as the file
 test/cpp.sh, libcxx.sh, readhdr.pl, census.sh                     the C++ gates and their tools
 test/gates.sh, parlib.sh       every gate in one chain; the memory-gated parallel pool the C++ gates run on
 test/toolchain.sh, .pins       the toolchain check, first in the chain; the neighbours' pinned commits
@@ -1140,16 +1178,18 @@ HISTORY.md                     the record of every step: what it did, what it fo
   cocolog's and the back end is the embedded LLVM.
 * **Nothing of the standard library is the compiler's own.** The C
   freestanding headers are the one exception; libc++ compiles as it is.
-* **Nothing is claimed before its GREEN line.** A rule is a check in a
-  gate; every commit raises the version's patch -- 1.1.0 is the first
-  of the major 1, since programs use cicilang, and of the minor 1,
-  ccllib's --, and the ten gates run over each finished task.
+* **Nothing is claimed before its GREEN line.** A rule is a check in a gate;
+  every commit raises the version's patch -- 1.1.0 is the first of the major 1,
+  since programs use cicilang, and of the minor 1, ccllib's --, and the
+  thirteen gates run over each finished task.
 
 ## Not done
 
-a format string whose compile-time check the evaluator cannot take (the
-library's own run-time parser checks it); the range adaptors not named;
-a `\N{...}` abbreviation
-alias (`\N{NUL}`, which clang refuses too); the arm64 ABI on Apple's machines
-(Linux on aarch64 is proven under qemu, C and C++); a missing `#include`, which
-the read passes over with no message where clang stops. Each is named in `RULES.md`'s Not done with where it stops.
+A form that is not done is refused by name, or stands in `RULES.md`'s Not done
+with where it stops. The largest are these: a 32-bit target, riscv64 and
+Windows; the sanitizers that are passes over the module (address, thread,
+memory); SVE's types and AMX's tile products among the intrinsics; the notes of
+a library's candidates in C++, and the evaluator's inside libc++; a
+diagnostic's column; precompiled headers and module maps. C and C++ on Apple
+silicon are built and compared there by the CI's mac job, and their gates are
+proven on Linux.
