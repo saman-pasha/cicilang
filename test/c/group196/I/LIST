@@ -79,6 +79,8 @@ nspace|e|nsctor.cpp|
 nspace|e|nested.cpp|
 refresult|e|refresult.cpp|
 nstmpl|e|nstmpl.cpp|
+nstmpl|e|pushref.cpp|
+nstmpl|f|pushref_bad.cpp|
 nstmpl|e|partial.cpp|
 nstmpl|f|explno.cpp|
 nstmpl|e|twotmpl.cpp|
