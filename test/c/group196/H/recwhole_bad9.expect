@@ -1,0 +1,1 @@
+recwhole_bad9.c:7: error: owner overwritten while live: 'a[0].name' in assign(=,index(id(a),int(0)),move(index(id(a),int(1)))) (function main)

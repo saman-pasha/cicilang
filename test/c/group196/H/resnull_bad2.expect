@@ -1,0 +1,1 @@
+resnull_bad2.c:11: error: owner overwritten while live: 'e->next' in assign(=,arrow(id(e),next),call(id(mk),[str([98])])) (function main)

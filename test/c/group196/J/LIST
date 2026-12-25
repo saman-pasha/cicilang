@@ -301,3 +301,139 @@ switchdup|w|switchdup1.c|-ferror-limit=0
 staticvla|w|staticvla1.cpp|
 assertline|w|assertline1.cpp|
 staticmem|w|staticmem3.cpp|-ferror-limit=0
+badargs|w|badargs1.cpp|-ferror-limit=0
+basec|w|basec1.c|
+boundcut|w|boundcut1.c|-ferror-limit=0
+boundcut|w|boundcut1.cpp|-ferror-limit=0
+declcomma|w|declcomma1.c|-ferror-limit=0
+declcomma|w|declcomma1.cpp|-ferror-limit=0
+declop|w|declop1.c|-ferror-limit=0
+declop|w|declop1.cpp|-ferror-limit=0
+forsecond|w|forsecond1.c|-ferror-limit=0
+forsecond|w|forsecond2.c|-ferror-limit=0
+forsecond|w|forsecond2.cpp|-ferror-limit=0
+openparen|w|openparen1.c|-ferror-limit=0
+openparen|w|openparen1.cpp|-ferror-limit=0
+tmploverride|w|tmploverride1.cpp|
+tmplplace|w|tmplplace1.cpp|
+typokw|w|typokw4.cpp|
+elabkey|w|elabkey1.cpp|-ferror-limit=0
+caseptr|w|caseptr1.c|-ferror-limit=0
+retbool|r|retbool1.c|
+tmpltext|w|tmpltext1.cpp|-ferror-limit=0
+tmpltext|w|tmpltext2.cpp|-ferror-limit=0
+writable|w|writable1.cpp|-ferror-limit=0
+prvalplace|w|prvalplace1.cpp|-ferror-limit=0
+crefclass|w|crefclass1.cpp|-ferror-limit=0
+memptrfit|w|memptrfit1.cpp|-ferror-limit=0
+voidplace|w|voidplace1.cpp|-ferror-limit=0
+lamfndef|w|lamfndef1.cpp|-ferror-limit=0
+pastunary|w|pastunary1.c|-ferror-limit=0
+pastunary|w|pastunary1.cpp|-ferror-limit=0
+sizefault|w|sizefault1.c|-ferror-limit=0
+sizefault|w|sizefault1.cpp|-ferror-limit=0
+vlajump|w|vlajump1.c|-ferror-limit=0
+vlajump|w|vlajump1.cpp|-ferror-limit=0
+rangeforc|w|rangeforc1.c|-ferror-limit=0
+groupval|w|groupval1.c|-ferror-limit=0
+recstep|w|recstep1.c|-ferror-limit=0
+dfltcmp|w|dfltcmp1.cpp|-ferror-limit=0
+uninit|w|uninit2.cpp|-ferror-limit=0
+unusedop|w|unusedop1.cpp|-ferror-limit=0
+blkfnrec|w|blkfnrec1.c|-ferror-limit=0
+castagg|r|castagg1.cpp|-std=c++20
+recokept|r|recokept1.cpp|
+recokept|r|recokept1.c|
+semitop|w|semitop1.c|-ferror-limit=0
+semitop|w|semitop1.cpp|-ferror-limit=0
+subdecl|r|subdecl1.cpp|
+nodeclr|w|nodeclr1.c|-ferror-limit=0
+nodeclr|w|nodeclr1.cpp|-ferror-limit=0
+typeoperand|w|typeoperand1.c|-ferror-limit=0
+typeoperand|w|typeoperand1.cpp|-ferror-limit=0
+typeoperand|w|typeoperand2.c|-ferror-limit=0
+typeoperand|w|typeoperand2.cpp|-ferror-limit=0
+ptrconst|w|ptrconst1.cpp|-ferror-limit=0
+ptrconst|r|ptrconst2.cpp|
+safebeside|w|safebeside1.cpp|-ferror-limit=0
+forcut|w|forcut1.c|-ferror-limit=0
+forcut|w|forcut1.cpp|-ferror-limit=0
+castcls|w|castcls1.cpp|-ferror-limit=0
+gotovla|w|gotovla1.c|-ferror-limit=0
+gotovla|w|gotovla1.cpp|-ferror-limit=0
+rhserr|w|rhserr1.c|-ferror-limit=0
+rhserr|w|rhserr1.cpp|-ferror-limit=0
+delassign|w|delassign1.cpp|-ferror-limit=0
+vmtypedef|r|vmtypedef1.cpp|
+selabel|r|selabel1.c|
+semitop2|w|semitop2.c|-ferror-limit=0
+semitop2|w|semitop2.cpp|-ferror-limit=0
+fieldfault|w|fieldfault1.c|-ferror-limit=0 -fno-spell-checking
+fieldfault|w|fieldfault1.cpp|-ferror-limit=0 -fno-spell-checking
+dfltarg|w|dfltarg1.cpp|-ferror-limit=0
+dmifault|w|dmifault1.cpp|-ferror-limit=0 -fno-spell-checking
+unktypedef|w|unktypedef1.c|-ferror-limit=0
+semitag|w|semitag1.c|-ferror-limit=0 -fno-spell-checking
+semitag|w|semitag1.cpp|-ferror-limit=0 -fno-spell-checking
+semitag|w|semitag2.c|-ferror-limit=0 -fno-spell-checking
+semitag|w|semitag2.cpp|-ferror-limit=0 -fno-spell-checking
+undecltwice|w|undecltwice1.c|-ferror-limit=0 -fno-spell-checking
+undecltwice|w|undecltwice1.cpp|-ferror-limit=0 -fno-spell-checking
+selftypedef|w|selftypedef1.c|-ferror-limit=0
+selftypedef|w|selftypedef1.cpp|-ferror-limit=0
+dmifault|w|dmifault2.cpp|-ferror-limit=0 -fno-spell-checking
+fieldfault|w|fieldfault2.c|-ferror-limit=0 -fno-spell-checking
+latetype|w|latetype1.c|-ferror-limit=0 -fno-spell-checking
+latetype|w|latetype1.cpp|-ferror-limit=0 -fno-spell-checking
+latetype|r|latetype2.cpp|
+sigunk|w|sigunk1.c|-ferror-limit=0 -fno-spell-checking
+castunk|w|castunk1.c|-ferror-limit=0 -fno-spell-checking
+castunk|w|sizeunk1.cpp|-ferror-limit=0 -fno-spell-checking
+tmplpart|w|tmplpart1.cpp|-ferror-limit=0 -fno-spell-checking
+latetype|w|latetypo1.c|
+incbefore|w|incbefore1.cpp|-ferror-limit=0
+incbefore|r|incbefore2.cpp|
+nsonly|w|nsonly1.cpp|-ferror-limit=0 -fno-spell-checking
+nsonly|w|nsonly2.cpp|-ferror-limit=0
+nsonly|w|nsonly3.cpp|-w
+nsonly|w|nsonly4.cpp|-ferror-limit=0
+nsonly|r|nsonly5.cpp|
+hidtype|w|hidtype1.cpp|-ferror-limit=0 -fno-spell-checking
+hidtype|w|hidstop1.cpp|-ferror-limit=0
+memhide|w|memhide1.cpp|-ferror-limit=0 -fno-spell-checking
+memhide|w|memhide2.cpp|-w
+ctorinit|w|ctorinit1.cpp|-ferror-limit=0 -fno-spell-checking
+fileend|w|fileend1.c|
+fileend|w|fileend2.c|
+fileend|w|fileend3.c|
+fileend|w|fileend4.c|
+fileend|w|fileend5.cpp|
+fileend|w|fileend6.cpp|
+dfltown|w|dfltown1.cpp|-ferror-limit=0 -fno-spell-checking
+dfltown|r|dfltown2.cpp|
+dmiown|w|dmiown1.cpp|-ferror-limit=0 -fno-spell-checking
+xtorspec|w|xtorspec1.cpp|-ferror-limit=0 -fno-spell-checking
+scopedcall|w|scopedcall1.cpp|-ferror-limit=0 -fno-spell-checking
+nestuse|w|nestuse1.cpp|-ferror-limit=0 -fno-spell-checking
+nestuse|w|nestuse2.cpp|-ferror-limit=0
+nestedcls|w|nestedcls1.cpp|-ferror-limit=0 -fno-spell-checking
+nestedcls|w|nestedcls2.cpp|-ferror-limit=0 -fno-spell-checking
+localcls|w|localcls1.cpp|-ferror-limit=0 -fno-spell-checking
+localcls|r|localcls2.cpp|
+tmplredef|w|tmplredef1.cpp|-ferror-limit=0 -fno-spell-checking
+tmplredef|w|tmplredef2.cpp|-ferror-limit=0 -fno-spell-checking
+localredef|w|localredef1.cpp|-ferror-limit=0 -fno-spell-checking
+localredef|w|localredef1.c|-ferror-limit=0 -fno-spell-checking
+listassign|w|listassign1.cpp|-ferror-limit=0 -fno-spell-checking
+listassign|r|listassign2.cpp|
+listassign|r|listassign3.cpp|
+friendname|w|friendname1.cpp|-ferror-limit=0 -fno-spell-checking
+friendname|r|friendadl1.cpp|
+dfltplace|w|dfltplace1.cpp|-ferror-limit=0 -fno-spell-checking
+operarr|w|operarr1.cpp|-ferror-limit=0 -fno-spell-checking
+memhide|w|memhide3.cpp|-ferror-limit=0 -fno-spell-checking
+nestedcls|w|nestedcls3.cpp|-ferror-limit=0 -fno-spell-checking
+nsonly|w|nsonly4.cpp|-ferror-limit=0
+typocpp|w|typocpp1.cpp|-ferror-limit=0
+typocpp|w|typocpp2.cpp|-ferror-limit=0
+typocpp|w|typocpp3.cpp|-ferror-limit=0

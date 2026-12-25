@@ -1,0 +1,7 @@
+// a constant global whose base has empty members after its data, read through a pointer (1.6.214)
+extern "C" int printf(const char *, ...);
+struct E {}; struct W { constexpr W(char k) : i(k * 100), c(k) {} int i; char c; [[no_unique_address]] E a; [[no_unique_address]] E b; [[no_unique_address]] E d; };
+struct Z : W { char m; constexpr Z(char k, char n) : W(k), m(n) {} }; struct Z2 { [[no_unique_address]] W w; char m; constexpr Z2(char k, char n) : w(k), m(n) {} }; struct U { union { int i; Z z; }; int e; constexpr U(char k) : z(k, k + 1), e(9) {} };
+constexpr Z gz(1, 2); constexpr Z ga[2] = {Z(3, 4), Z(5, 6)}; constexpr Z2 g2(7, 8); constexpr U gu(10); struct Q { short s; Z z; union { short sh; char ch; } un; Z2 y; long l; }; constexpr Q gq = {1, Z(12, 13), {77}, Z2(14, 15), 16};
+struct Lw : W { char m; union { char ch; short sh[3]; } un; char t; constexpr Lw(char k) : W(k), m(k + 1), un{(char) (k + 2)}, t(k + 3) {} }; constexpr Lw gl(20);
+int main() { const Lw *volatile w = &gl; printf("%d %d %d %d %d\n", w->i, w->c, w->m, w->un.ch, w->t); const Z *volatile p = &gz, *volatile q = ga; const Z2 *volatile r = &g2; const U *volatile u = &gu; const Q *volatile v = &gq; printf("%d %d %d %d %d %d %d %d\n", p->c, p->m, q[0].c, q[0].m, q[1].c, q[1].m, r->w.c, r->m); printf("%d %d %d %d %d %d %zu\n", u->z.c, u->z.m, u->e, q[1].i, r->w.i, v->un.sh, sizeof(Q)); printf("%d %d %d %d %d %ld\n", v->s, v->z.c, v->z.m, v->y.w.c, v->y.m, v->l); return 0; }

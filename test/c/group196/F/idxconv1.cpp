@@ -1,0 +1,5 @@
+// the built-in subscript over a class's conversions, on either side ([over.built]/13; 1.6.214)
+extern "C" int printf(const char *, ...);
+int ga[4] = {1, 2, 3, 4};
+struct CI { int k; operator int() const { return k; } }; struct CP { int *p; operator int *() const { return p; } }; enum E { e1 = 1 }; struct CE { operator E() const { return e1; } }; typedef int I4[4]; struct CA { I4 &r; operator I4 &() { return r; } }; struct C2 { int *p; int k; operator int *() const { return p; } operator int() const { return k; } }; struct CB { operator bool() const { return true; } }; struct CF { const char *s; operator const char *() const { return s; } };
+int main() { CI c{2}; CP p{ga}; printf("%d\n", ga[c]); printf("%d\n", p[1]); printf("%d\n", 2[p]); printf("%d\n", p[c]); printf("%d\n", c[p]); printf("%d\n", c[ga]); CE e; printf("%d %d\n", ga[e], p[e]); CB b; printf("%d %d\n", ga[b], b[ga]); CF f{"abc"}; printf("%c %c %c\n", f[1], 1[f], "xyz"[c]); p[c] = 9; 1[p] += 5; printf("%d %d %d\n", ga[2], ga[1], *&2[p]); C2 t{ga, 3}; CA h{ga}; printf("%d %d %d\n", ga[t], h[c], 1[h]); return 0; }

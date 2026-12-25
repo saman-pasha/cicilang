@@ -1,0 +1,1 @@
+basekept_bad3.c:6: error: use after move of 'x->a' in call(id(free),[arrow(id(x),a)]) (function g)

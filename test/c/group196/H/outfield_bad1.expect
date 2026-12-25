@@ -1,0 +1,1 @@
+outfield_bad1.c:6: error: owner leaked: 'r.name' in return(int(1)) (function main)

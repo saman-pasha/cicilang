@@ -239,6 +239,7 @@ while [ $# -gt 0 ]; do
     --system-header-prefix=*) opts="$opts sysprefix(yes, $(q "${1#--system-header-prefix=}"))," ;;   # --system-header-prefix and --no-system-header-prefix,
     --no-system-header-prefix) need "$@"; shift; opts="$opts sysprefix(no, $(q "$1"))," ;;   # the longest prefix of the #include's name deciding)
     --no-system-header-prefix=*) opts="$opts sysprefix(no, $(q "${1#--no-system-header-prefix=}"))," ;;
+    --embed-dir=*) opts="$opts embed_dir($(q "${1#--embed-dir=}"))," ;;   # a directory for #embed's and __has_embed's names alone (1.6.218; clang's LookupEmbedFile)
     -iquote) need "$@"; shift; opts="$opts quote_include($(q "$1"))," ;;   # a directory for a quoted name alone, and one searched after every other, as clang searches them (1.6.103)
     -iquote?*) opts="$opts quote_include($(q "${1#-iquote}"))," ;;
     -idirafter) need "$@"; shift; aft="$aft after_include($(q "$1")), sysdir($(q "$1"))," ;;   # a system directory, as clang's After group (1.6.176)
@@ -351,6 +352,8 @@ while [ $# -gt 0 ]; do
     -fvisibility=default|-fvisibility=hidden|-fvisibility=internal|-fvisibility=protected) opts="$opts visibility(${1#-fvisibility=})," ;;   # a definition's visibility where nothing says one (1.6.196)
     -fno-c++-static-destructors) opts="$opts static_dtors(no)," ;;   # no object of static storage is destroyed but one of always_destroy (1.6.196)
     -fc++-static-destructors) opts="$opts static_dtors(yes)," ;;
+    -fno-spell-checking) opts="$opts spelling(no)," ;;   # no `did you mean' of a name (1.6.214); the last of the two wins
+    -fspell-checking) opts="$opts spelling(yes)," ;;
     -fno-math-errno|-ffast-math|-ffp-model=fast) opts="$opts math_errno(no)," ;;   # the math functions set no errno: const calls (1.6.196, ir_no_math_errno/0); the last of these wins
     -fmath-errno|-ffp-model=strict|-ffp-model=aggressive) opts="$opts math_errno(yes)," ;;   # (clang 23's answers of the models)
     -fno-fast-math|-ffp-model=precise) opts="$opts math_errno(def)," ;;

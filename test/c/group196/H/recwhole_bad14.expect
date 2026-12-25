@@ -1,0 +1,1 @@
+recwhole_bad14.c:8: error: use after move of 'p->a' in call(id(free),[arrow(member(id(r),cur),a)]) (function main)

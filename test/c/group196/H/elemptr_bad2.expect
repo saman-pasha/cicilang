@@ -1,0 +1,1 @@
+elemptr_bad2.c:6: error: use of a borrow after a call that may replace its owner: 'b' in borrowed_from('v[1].str') (function main)
