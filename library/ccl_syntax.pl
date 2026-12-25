@@ -4012,7 +4012,7 @@ ccl_note_if_template(N) :- ( atom(N), nb_getval('$ccl_tmpl_depth', D), D > 0 -> 
 %% a FUNCTION template's name is a template (`move<int>(x)' reads as a template-id) but no type: `_Tp __t(std::move(__x))'
 %% declares no function taking a std::move -- the vexing parse C++ resolves by knowing what std::move is
 ccl_note_if_fn_template(N) :- ( atom(N), nb_getval('$ccl_tmpl_depth', D), D > 0 -> ccl_note_fn_template(N) ; true ).
-ccl_note_fn_template(N) :- atom(N), N \== none, ccl_set_add('$ccl_ftmpls', N).
+ccl_note_fn_template(N) :- atom(N), ccl_set_add('$ccl_ftmpls', N).
 ccl_note_fn_template(_).
 ccl_fn_template(N) :- ccl_set_has('$ccl_ftmpls', N).
 %% AN ALIAS DECLARATION'S RIGHT SIDE IS A TYPE (0.138): read as any type-id first; where that fails, read again with a
@@ -4119,7 +4119,7 @@ ccl_template_name(declare(_, base(_, [class(_, N, _, _)])), N) :- !.
 ccl_template_name(declare(_, base(_, [struct(N, _)])), N) :- !.
 ccl_template_name(declare(_, base(_, [class(N, _)])), N) :- atom(N), !.   % `template <class T> class ctype;' alone, whose every use is a specialization (1.6.214): a header's summary kept no such name, and `std::ctype<char>::classic_table()' was a syntax error
 ccl_template_name(typedef(_, [var(N, _, _)|_]), N) :- !.
-ccl_template_name(_, none).
+ccl_template_name(_, 0).   % none: no atom, since `none' is a name that a program may write (1.6.214): `template <class T> bool none()' was `syntax error: could not read this item'
 %% `auto x = e': the type inferred as `:=' infers it, or auto when it cannot be
 %% `auto x = e': the type is taken here when the reader can already see it, and left as `auto' for the desugaring
 %% otherwise. A type that still carries a DEPENDENT name (`typename T::pointer', from a template's raw signature --
@@ -5778,7 +5778,7 @@ ccl_targ_end(S, S) :- S = [tok(p, V, _)|_], memberchk(V, [',', '>', '>>']).
 ccl_tclose(S0, S) :- S0 = [tok(p, '>', _)|S], !.
 ccl_tclose([tok(p, '>>', L)|T], [tok(p, '>', L)|T]).
 ccl_known_template(N) :- ccl_set_has('$ccl_tmpls', N), \+ ccl_value_param(N).   % ... unless a VALUE PARAMETER of the item has the name (0.117): `template <size_t __count, __enable_if_t<__count < _Dt, int> = 0>' of <random> read `__count <' as the algorithm's template-id
-ccl_note_template(N) :- atom(N), N \== none, ccl_set_add('$ccl_tmpls', N).
+ccl_note_template(N) :- atom(N), ccl_set_add('$ccl_tmpls', N).
 ccl_note_template(_).
 %% a class or enum name is a type name from its declaration on, for the unit
 ccl_add_env(N) :- atom(N), ( ccl_set_add_new('$ccl_envs', N) -> ccl_env_log([N]) ; true ).
