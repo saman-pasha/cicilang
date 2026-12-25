@@ -1163,10 +1163,13 @@ cpp_abstract_params_check(L, Ps, Body) :- Body \== none, nb_getval('$cpp_in_lib'
 cpp_abstract_params_check(_, _, _).
 cpp_abstract_var(T, W) :- \+ T = fn(_, _, _), catch(cpp_type(T, T1), E1, cpp_assert_through(E1)), ( T1 = arr(_, ET) -> K = array, T2 = ET ; K = var, T2 = T1 ),   % a static assertion of the instance comes out (cpp_assert_through/1: libassert2.cpp, 1.6.76 mended after its chain)
     catch(ccl_resolve_type(T2, base(_, _)), E2, cpp_assert_through(E2)), catch(cpp_class_of_type(T2, C), E3, cpp_assert_through(E3)), atom(C), cpp_abstract_class(C), ( K == array -> W = abstract_array(C) ; W = abstract_var(C) ).
+cpp_auto_var_fault(_, base(Q, [auto]), init(_), dauto_of_list) :- memberchk(decltype_auto, Q), !.   % (1.6.214)
 cpp_auto_var_fault(N, T, I, W) :- cpp_auto_spelled(T, S), !,
     (   I == none -> W = auto_no_init(N, S)
     ;   cpp_init_names(I, N) -> W = auto_own_init(N, S)
     ;   I = init(Items), T = base(_, [auto]), cpp_il_conflict(Items, A, B) -> W = il_conflict(A, B)
+    ;   I = init(Items), T = ref(_, base(Q, [auto])), \+ memberchk(const, Q), member(item(_, E), Items), catch(ccl_type_of(E, ET0), _, fail), ET0 \== unknown -> cpp_il_elem(ET0, ET), ir_type_aka(ET, ES), atomic_list_concat(['std::initializer_list<', ES, '>'], LS), W = ref_list_temp(LS)
+    ;   I = init(Items), ( T = ptr(_, _) -> true ; \+ T = ref(_, _), \+ ( member(item(_, X), Items), X \= init(_) ) ) -> W = auto_of_list(N, S)
     ;   cpp_auto_set(I) -> W = set_auto(N, S) ).
 %% ... over an overload set's name, a function template's or a class's functions of one name ([dcl.type.auto.deduct]/3, [temp.deduct.call]/6; 1.6.214): `auto q = g;' over
 %% `int g(int); int g(long);' was the first of them, with no word, and the others `not lowered yet: auto(q)'
@@ -1181,6 +1184,8 @@ cpp_init_names(id(N), N) :- !.
 cpp_init_names(I, N) :- compound(I), \+ I = lambda(_, _, _, _), I =.. [_|As], member(A, As), ( is_list(A) -> member(X, A), cpp_init_names(X, N) ; cpp_init_names(A, N) ), !.
 cpp_il_conflict(Items, SA, SB) :- findall(T-K, ( member(item(_, E), Items), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, cpp_il_elem(T0, T), catch(ccl_type_canon(T, K), _, fail) ), [TA-KA|Ts]),
     member(TB-KB, Ts), KB \== KA, catch(ir_type_aka(TA, SA), _, fail), catch(ir_type_aka(TB, SB), _, fail), !.
+%% ... a range-for's list's faults ([stmt.ranged]/1: `auto &&__range = {...};'), in clang++'s order
+cpp_range_list_fault(Items, W) :- ( cpp_il_conflict(Items, A, B) -> W = il_conflict(A, B) ; \+ ( member(item(_, X), Items), X \= init(_) ) -> W = void_range ; cpp_tmpl_nowhere(initializer_list), W = template_without_body(initializer_list) ), !.
 cpp_il_elem(T0, T) :- ccl_unref(T0, T1), ( catch(once(ccl_resolve_type(T1, R)), _, fail), R = arr(_, X) -> T = ptr([], X) ; T1 = base(Q, S) -> subtract(Q, [const, volatile], Q1), T = base(Q1, S) ; T = T1 ).
 cpp_unknown_members_check(L, Ms) :- ( nb_getval('$cpp_in_lib', no), is_list(Ms), cpp_members_own_names(Ms, Ex), member(M, Ms), cpp_member_type(M, T), cpp_type_unknown_(T, Ex, W) -> cpp_unknown_member_line(L, M, ML), cpp_refuse(ML, W) ; true ).   % at the member's line (1.6.92)
 %% the line of a member whose type no declaration names (1.6.92): a data member's as the reader noted it, a member function's and a

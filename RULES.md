@@ -16343,6 +16343,23 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   1; f(z); } return z; }` was `use of undeclared identifier 'z'`, and an inner lambda's parameter was one, in the closure's key too
   (`cpp_lambda_key_ids/3`): `[](int x) { return [=](int y) { return [=](int z) { return x + y + z; }; }; }` beside a local z of the
   function was two classes for one closure, `no viable conversion from returned value`. `lamfree1.cpp`, `lamfree2.cpp`, `lamfree3.cpp`. (1.6.214)
+- AN INIT-CAPTURE'S INITIALIZER NEEDS NO `=` ([expr.prim.lambda.capture]/6; 1.6.214): `[x(5)]`, `[x{ 5 }]`, `[&x(i)]` and
+  `[&y{ i }]` are read as `[x = 5]` and `[&x = i]` are (`ccl_cap_direct//2`); each was `expected ',' or ']' in lambda capture
+  list`, a valid program refused. Two values and none are clang++'s `initializer for lambda capture 'x' contains multiple
+  expressions` and `initializer missing for lambda capture 'x'`. `lamcap1.cpp`, `lamcap2.cpp`. (1.6.214)
+- AN `auto` OF A BRACED LIST ([dcl.type.auto.deduct]/4, [dcl.init.list]; 1.6.214). With no `=` it has one item, which is no
+  list: `auto y{ 1, 2 }`, `auto y{ }` and `auto y{ { 1 } }` are refused in clang++'s words where the declaration is read
+  (`ccl_auto_braced_fault/4`), a static member's, a condition's, a reference's and `decltype(auto)`'s among them; each was an
+  initializer_list, with no word. The name says nothing more at its uses (`ccl_rc_names/1`). With `=`, a list of nothing or of
+  lists alone deduces none, a pointer's never, `decltype(auto)` never, and `auto &q = { 1, 2 }` binds no temporary
+  (`cpp_auto_var_fault/4`). A deduced result takes no list (`ccl_return_list/2`: a function's and a lambda's first such return
+  is said, a template's where it is written), `new auto` one value (`ccl_new_auto/4`), and `auto(x)` is C++23's: before it
+  `'auto' not allowed here`. `static constexpr auto k = { 1, 2 };` in a class is its initializer_list (`cpp_static_auto/4`),
+  which was `not lowered yet`. Fixtures `autolist1.cpp` to `autolist7.cpp`. (1.6.214)
+- A RANGE-FOR'S BRACED LIST IS AN initializer_list ([stmt.ranged]/1; 1.6.214; `cpp_range_list_fault/2`): with no
+  <initializer_list> declared, over items of two types and over none, it is refused in clang++'s words, and its items are const,
+  so that `for (auto &x : { 1, 2 }) x = 3;` and a call of the overload that is not const are wrong as clang++ has them; each
+  built. The reader's array of the program's own list is made the list again first. (1.6.214)
 - An init-capture is a member named by the capture ([expr.prim.lambda.capture]/6; `cpp_init_capture/4`): `[n = e]`
   (`cap(init, N, E)`) of `e`'s type decayed, `[&r = e]` (`cap(init_ref, N, E)`) a reference bound to `e`. `e` is walked
   once in the enclosing scope (`'$cpp_walked'`, `cpp_cap_init/3`); the name is in scope for the result.
