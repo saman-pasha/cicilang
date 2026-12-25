@@ -2291,6 +2291,7 @@ cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), [declaration(L
 %% `int O::h() { N n{1}; }' over O's nested `struct N' was 1.6.60's `variable has incomplete type 'N'', `I i = 3;' over its
 %% alias `unknown type name 'I'', and `O::N O::make()' `not lowered yet: typedef(scoped(['O'],'N'))'
 cpp_item(function(L, Sto, R, scoped([C], M), Ps, V, B), Out) :- B \== none, atom(C), cpp_class_l(C, _), cpp_ool_written(C, method(M), Ps, Ps1), !, cpp_item(function(L, Sto, R, scoped([C], M), Ps1, V, B), Out).
+cpp_item(I, []) :- ( I = ctor_def(_, C, _, _, _, _) ; I = dtor_def(_, C, _, _) ), atom(C), nb_getval('$cpp_in_lib', no), \+ catch(cpp_class_l(C, _), _, fail), catch(ccl_tag(C, _), _, fail), !.   % one of a plain struct, which declares none: the read's word (1.6.214, ccl_ool_implicit/4)
 cpp_item(ctor_def(L, C0, Qs, Ps, Is, B), Out) :- B \== none, catch(cpp_class_item_name(C0, C), _, fail), cpp_class_l(C, _), cpp_ool_written(C, ctor, Ps, Ps1), !, cpp_item(ctor_def(L, C0, Qs, Ps1, Is, B), Out).
 cpp_item(function(L, Sto, Ret0, scoped([C], M), Ps, V, Body), [function(L, Sto0, Ret, Name, [param(ThisT, this)|Ps1], V, Body1)|Extra]) :- cpp_class_l(C, _), !,
     cpp_sto_quals(Sto, Qs1, Sto0), cpp_member_va_quals(C, M, Ps, V, Qs1, Qs),

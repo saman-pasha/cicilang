@@ -135,7 +135,7 @@ cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
     cpp_arity_holds(F, Ps, Var, As),
     \+ ( Explicit \== [], nb_getval('$cpp_in_lib', no), catch(cpp_explicit_misfits(TPs, Explicit, _, _), _, fail) ), ( cpp_bind_explicit(TPs, Explicit, B0) -> true ; cpp_trace(sig_failed(F, explicit)), fail ),          % each step names itself when it FAILS (a refusal says why; a failure said nothing, and looked like no candidate at all)
     cpp_explicit_skip(Ps, TPs, B0, PsD),   % A PARAMETER WHOSE TEMPLATE PARAMETERS ARE ALL GIVEN EXPLICITLY TAKES NO PART IN DEDUCTION ([temp.deduct.call]/4; 0.115): its argument converts, as libc++ 18's `__vformat_to_n<format_context>(..., make_format_args(...))' hands an arg store to `basic_format_args<_Context>'
-    cpp_args_agree(F, PsD, As, TPs, B0), ( cpp_deduce_args_checked(PsD, As, TPs, B0, B1) -> true ; cpp_trace(sig_failed(F, deduce(B0))), fail ),
+    cpp_open_packs(TPs, B0, Os0), cpp_args_agree(F, PsD, As, TPs, B0), ( cpp_deduce_args_checked(PsD, As, TPs, B0, B1) -> b_setval('$cpp_open_packs', Os0) ; b_setval('$cpp_open_packs', Os0), cpp_trace(sig_failed(F, deduce(B0))), fail ),
     ( cpp_bind_defaults(TPs, B1, B2) -> true ; cpp_trace(sig_failed(F, defaults(B1))), fail ), cpp_vbinds_typed(TPs, B2, B),   % a value parameter's argument of its type, whatever bound it: given, deduced, a default (0.199)
     ( cpp_all_bound(TPs, Ps, B) -> true ; cpp_trace(sig_failed(F, unbound(B))), fail ),   % A PARAMETER TYPE STILL NAMING A TEMPLATE PARAMETER after deduction and the defaults is no candidate ([temp.deduct]: deduction failed): an argument the deduction could not type left `reverse_iterator<_Up>' free, and the acceptance step instantiated it on the free name -- 147,000 flattens to the cap (the C++23 optional probe)
     ( cpp_constraints_hold(F, TPs, B) -> true ; cpp_trace(sig_failed(F, constraints(B))), fail ),
@@ -553,7 +553,6 @@ cpp_tname_arg(tname(N), _, tname(N)) :- !.
 cpp_tname_arg(mt(C, N), _, tname(mt(C, N))) :- !.   % a member alias template passed on (0.109)
 cpp_tname_arg(base(_, [typedef(X)]), B, A) :- !, cpp_tname_arg(X, B, A).
 cpp_tname_arg(scoped(Path, X), _, tname(mt(C, X))) :- atom(X), Path \== [], catch(cpp_scope_class(Path, C0), _, fail), cpp_member_alias_of(C0, X, C, _, _), !.   % (the declaring class: a base's alias is found through the derived one) A MEMBER ALIAS TEMPLATE as a template template argument keeps its class ([temp.arg.template]; 0.109): libc++'s `_IsValidExpansion<_Tester::template _Apply, _Iter>', three testers each with an `_Apply'
-cpp_tname_arg(scoped(Path, X), _, tname(MN)) :- atom(X), cpp_member_class_tmpl(Path, X, MN), !.   % ... a member CLASS template is the name that its class registered (1.6.214): `One<A<char>::All>'
 cpp_tname_arg(scoped(_, X), B, A) :- !, cpp_tname_arg(X, B, A).
 %% A CLASS INSTANCE GIVEN TO A TEMPLATE TEMPLATE PARAMETER IS THE INJECTED CLASS NAME, which there names the class template
 %% itself ([temp.local]/1; 0.182): no type is a template template argument, and inside an instance's body its template's name
@@ -577,13 +576,12 @@ cpp_constraints_hold(N, TPs, B) :- ( memberchk(requires(_), TPs) -> cpp_isolated
 cpp_constraints_hold_([], _, _).
 cpp_constraints_hold_([requires(R)|TPs], N, B) :- !, cpp_subst(R, B, R1), ( cpp_satisfied(R1) -> true ; cpp_refuse(0, constraint_not_satisfied(N)) ), cpp_constraints_hold_(TPs, N, B).
 cpp_constraints_hold_([_|TPs], N, B) :- cpp_constraints_hold_(TPs, N, B).
-cpp_bind_explicit(TPs, As0, _) :- As0 \== [], nb_getval('$cpp_in_lib', no), catch(cpp_explicit_misfits(TPs, As0, kind(_), P), _, fail), !, cpp_refuse(0, kind_mismatch(P)).   % a member template's written arguments too (1.6.214)
 cpp_bind_explicit(TPs, As0, B) :- cpp_targ_sets(TPs, As0, As), cpp_bind_explicit_(TPs, As, B).
 cpp_bind_explicit_([], _, []) :- !.
 cpp_bind_explicit_(_, [], []) :- !.
 cpp_bind_explicit_([requires(_)|TPs], As, B) :- !, cpp_bind_explicit_(TPs, As, B).
 cpp_bind_explicit_([ttp(_, _)|TPs], As, B) :- !, cpp_bind_explicit_(TPs, As, B).
-cpp_bind_explicit_([tparam(K, P, _)|TPs], As, [P-pack(As1)]) :- cpp_pack_kind(K), !, ( memberchk(ttp(P, _), TPs) -> cpp_tname_args(As, [], As1) ; As1 = As ).
+cpp_bind_explicit_([tparam(K, P, _)|TPs], As, [P-pack(As)]) :- cpp_pack_kind(K), !.
 cpp_bind_explicit_([tparam(template, P, _)|TPs], [A0|As], [P-A|B]) :- !, cpp_tname_arg(A0, [], A), cpp_bind_explicit_(TPs, As, B).
 cpp_bind_explicit_([tparam(K, P, _)|TPs], [A0|As], [P-A|B]) :- ( cpp_targ_bound(K, A0, A1) -> true ; cpp_trace(targ_raw(P, A0)), A1 = A0 ),   % EVALUATED where it binds, as the class path's arguments are
     ( K == type -> ( cpp_is_type(A1), \+ ( A1 = base(_, [typedef(TN)]), cpp_bare_template_name(TN) ) -> true ; cpp_refuse(0, kind_mismatch(P)) )   % ... and A TEMPLATE'S BARE NAME IS NO TYPE (0.132): `ranges::to<std::vector>(r)' bound `vector' to the overload whose `_Container' is a type, and the result was the bare name, no class   % A TYPE PARAMETER TAKES A TYPE and a value parameter a value ([temp.arg]): `get<0>(tup)' is no candidate of the by-TYPE get, whose `_T1' bound to 0 instantiated __find_exactly_one_t<0, ...> without end
@@ -637,9 +635,15 @@ cpp_pack_param_in(T, TPs, P) :- member(tparam(pack, P, _), TPs), cpp_names_in(T,
 cpp_explicit_skip([], _, _, []).
 cpp_explicit_skip([P|Ps], TPs, B0, [Q|Qs]) :-
     ( ( P = param(PT, _) ; P = param(PT, _, _) ), PT \= pack(_), cpp_tparam_names(TPs, Ns),
-      once(( member(N1, Ns), cpp_term_mentions(PT, N1) )), \+ ( member(N2, Ns), \+ memberchk(N2-_, B0), cpp_term_mentions(PT, N2) )
+      once(( member(N1, Ns), cpp_term_mentions(PT, N1) )), \+ ( member(N2, Ns), ( \+ memberchk(N2-_, B0) ; cpp_open_given(N2, TPs, B0) ), cpp_term_mentions(PT, N2) )
     ->  Q = skip ; Q = P ),
     cpp_explicit_skip(Ps, TPs, B0, Qs).
+%% ... AND A PACK OF WHICH SOME ARGUMENTS ARE GIVEN TAKES PART, AND DEDUCTION EXTENDS IT ([temp.arg.explicit]/9; 1.6.214): `pre<int>(v)' of `template <class... T> int pre(V<A<T>...>)' over a
+%% `V<A<int>, A<char>>', and `f<int>(v)' of `f(V<T...>)', were `no matching function', valid C++; of the program's code
+cpp_open_given(P, TPs, B0) :- nb_getval('$cpp_in_lib', no), member(tparam(K, P, _), TPs), cpp_pack_kind(K), memberchk(P-pack([_|_]), B0), !.
+cpp_open_packs(TPs, B0, Os0) :- ( nb_current('$cpp_open_packs', Os0) -> true ; Os0 = [] ), findall(P, ( member(tparam(_, P, _), TPs), cpp_open_given(P, TPs, B0) ), Ps), b_setval('$cpp_open_packs', Ps).
+cpp_open_extend(P, As, B0, B) :- nb_current('$cpp_open_packs', Os), memberchk(P, Os), select(P-pack(Xs), B0, B1), length(Xs, N), length(As, M), M > N, !, cpp_drop_as(Xs, As, As1), append(Xs, As1, Es), B = [P-pack(Es)|B1].
+cpp_open_extend(_, _, B, B).
 %% ... A PARAMETER NAMING A GIVEN AND A DEDUCED ONE TAKES PART (0.208): the two tests shared one variable, so the name the first
 %% found stood for the second, and `T (&&)[N]' with T given was skipped -- `std::to_array<std::string>({"x", "yy"})' could not
 %% deduce N
@@ -834,8 +838,8 @@ cpp_match_bound(id(P), K1, TPs, B0, B) :- cpp_value_param(P, TPs), \+ memberchk(
 cpp_match_bound(_, _, _, B, B).
 cpp_value_param(P, TPs) :- atom(P), memberchk(tparam(K, P, _), TPs), cpp_value_param_type(K, _).
 cpp_match_targs([], _, _, B, B) :- !.
-cpp_match_targs([pack(base(_, [typedef(P)]))], As, TPs, B0, B) :- memberchk(tparam(K, P, _), TPs), cpp_pack_kind(K), !, ( memberchk(P-_, B0) -> B = B0 ; B = [P-pack(As)|B0] ).   % a PACK as the last argument of a template-id takes every argument left: `tuple<_Args1...>' against tuple<int &&>, which pair's piecewise constructor deduces from
-cpp_match_targs([pack(id(P))], As, TPs, B0, B) :- memberchk(tparam(vpack(_), P, _), TPs), !, ( memberchk(P-_, B0) -> B = B0 ; B = [P-pack(As)|B0] ).
+cpp_match_targs([pack(base(_, [typedef(P)]))], As, TPs, B0, B) :- memberchk(tparam(K, P, _), TPs), cpp_pack_kind(K), !, ( memberchk(P-_, B0) -> cpp_open_extend(P, As, B0, B) ; B = [P-pack(As)|B0] ).   % a PACK as the last argument of a template-id takes every argument left: `tuple<_Args1...>' against tuple<int &&>, which pair's piecewise constructor deduces from
+cpp_match_targs([pack(id(P))], As, TPs, B0, B) :- memberchk(tparam(vpack(_), P, _), TPs), !, ( memberchk(P-_, B0) -> cpp_open_extend(P, As, B0, B) ; B = [P-pack(As)|B0] ).
 cpp_match_targs([pack(X)], As, TPs, B0, B) :- cpp_match_packed(targs, X, As, TPs, B0, B), !.
 cpp_match_targs(_, [], _, B, B) :- !.
 cpp_match_targs([P|Ps], [A|As], TPs, B0, B) :-
@@ -1208,7 +1212,6 @@ cpp_names_in(id(P), P) :- !.
 cpp_names_in(typedef(P), P) :- !.
 cpp_names_in(scoped(Path, Last), P) :- ( member(S, Path), S == P ; cpp_names_in(Last, P) ), !.   % a parameter as a PATH SEGMENT, or inside the last segment's template arguments (0.99): `__enable_if_t<_Pred::value>...' names the pack _Pred, and unseen the expansion stayed folded -- libc++'s _And held for every predicate
 cpp_names_in(init(P0, _), P) :- atom(P0), P0 == P, !.
-cpp_names_in(tmpl(P0, _), P) :- atom(P0), P0 == P, !.   % a template template parameter's name (1.6.214): `struct W : Y<T>...' over a pack of templates
 cpp_names_in(sizeof_pack(P), P) :- !.
 cpp_names_in(T, P) :- compound(T), T =.. [_|As], member(A, As), cpp_names_in(A, P), !.
 cpp_dedupe([], []).
