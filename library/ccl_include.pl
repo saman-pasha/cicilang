@@ -226,7 +226,7 @@ ccl_kb_items_goal(Path, K, I, It, T) :- ccl_kb_items(Path, F), T =.. [F, K, I, I
 ccl_kb_forget_items(Path) :- ccl_kb_items_goal(Path, _, _, _, T), retractall(T).
 ccl_kb_forget_file(Path) :- ccl_kb_ready, ccl_kb_name(Path, N), retractall('$ccl_ast'(N, _, _)), ccl_kb_forget_items(Path), retractall('$ccl_hmeta'(N, _, _)), ccl_kb_hm(Path, F), T =.. [F, _, _, _], retractall(T).
 
-ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> ccl_lazy_forget, nb_setval('$ccl_src_file', File), nb_setval('$ccl_tag_kinds', []), nb_setval('$ccl_tag_defs', []), nb_setval('$ccl_own_tuple_size', no), ccl_linesegs_drop(File), ccl_nm_open('$ccl_prog_names'), ccl_nm_open('$ccl_prog_over'), nb_setval('$ccl_sz_bad', []), nb_setval('$ccl_targ_faults', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), ccl_nm_open('$ccl_prog_nsnames'), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_op_using', no), nb_setval('$ccl_ue_mlines', []), nb_setval('$ccl_nxkeys', []), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_tplines', []), nb_setval('$ccl_tp_line', 0), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_sorder', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), dynamic('$ccl_fnword'/4), retractall('$ccl_fnword'(_, _, _, _)), dynamic('$ccl_brinit'/3), retractall('$ccl_brinit'(_, _, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
+ccl_read_file(File, AST, Rest) :- ccl_ensure_globals, ccl_set_lang(File), ( nb_current('$ccl_reading', []) -> ccl_lazy_forget, nb_setval('$ccl_src_file', File), nb_setval('$ccl_tag_kinds', []), nb_setval('$ccl_td_tags', []), nb_setval('$ccl_tag_defs', []), nb_setval('$ccl_own_tuple_size', no), ccl_linesegs_drop(File), ccl_nm_open('$ccl_prog_names'), ccl_nm_open('$ccl_prog_over'), nb_setval('$ccl_sz_bad', []), nb_setval('$ccl_targ_faults', []), nb_setval('$ccl_cls_names', []), nb_setval('$ccl_cls_frame', f([])), nb_setval('$ccl_cls_types', none), nb_setval('$ccl_cls_typed', []), nb_setval('$ccl_cls_body', []), nb_setval('$ccl_cls_keys', []), nb_setval('$ccl_cls_late', no), ccl_nm_open('$ccl_prog_nsnames'), nb_setval('$ccl_prog_using', no), nb_setval('$ccl_op_using', no), nb_setval('$ccl_ue_mlines', []), nb_setval('$ccl_nxkeys', []), nb_setval('$ccl_ns_depth', 0), nb_setval('$ccl_ns_path', []), nb_setval('$ccl_prog_nsdecl', []), nb_setval('$ccl_tpnames', []), nb_setval('$ccl_tplines', []), nb_setval('$ccl_tp_line', 0), nb_setval('$ccl_path_cfgs', []), nb_setval('$pp_inc_cfgs', []), nb_setval('$ccl_sorder', []), nb_setval('$ccl_ctext_fns', []), pp_ftm_find(File), dynamic('$ccl_plainfn'/2), retractall('$ccl_plainfn'(_, _)), dynamic('$ccl_fnword'/4), retractall('$ccl_fnword'(_, _, _, _)), dynamic('$ccl_brinit'/3), retractall('$ccl_brinit'(_, _, _)), retractall('$ccl_item_line'(_, _, _)), ccl_inst_reset, ccl_set_clear('$ccl_btds'), ccl_set_clear('$ccl_ctds'), ccl_set_clear('$ccl_cxfns'), ccl_set_clear('$ccl_nxconds') ; true ), ccl_read_file_(File, AST, Rest), ccl_lm_note(File, AST).   % the file as the compiler was given it: a source location's, and C's `__PRETTY_FUNCTION__' reads its text (0.166)
 %% a unit's type macro instances (0.261): none at its start, each made once in it (ccl_tmacro_instance/5)
 ccl_inst_reset :- nb_setval('$ccl_tts', []), nb_setval('$ccl_tt_made', []), nb_setval('$ccl_tcs', []), nb_setval('$ccl_drops_due', []), nb_setval('$ccl_promoted', []), nb_setval('$ccl_ns_held', []), nb_setval('$ccl_ns_types', []), nb_setval('$ccl_tc_alias', []), nb_setval('$ccl_tc_ps', []), nb_setval('$ccl_tc_expl', []), nb_setval('$ccl_tc_ns', []), nb_setval('$ccl_hoist_top', []), nb_setval('$ccl_tc_made', []), nb_setval('$ccl_instances', []), nb_setval('$ccl_inst_making', []), nb_setval('$ccl_hoist', []).
 %% the language of the file read: C++ by its extension (or forced, cicilang++), C by .c
@@ -272,7 +272,7 @@ ccl_kb_dirs_key(V1, V) :- ccl_user_dirs(U), ( nb_current('$ccl_quote_dirs', Q) -
 %% the target where it is not the host, -fno-rtti, -fno-exceptions and -O's `__OPTIMIZE__' (ccl_config_key/1), as a C++
 %% summary is keyed (ccl_sum_file/2) -- a read kept with no -D was served through the library's door to a read under
 %% `-DWITH_FNS', `[main]' where four functions stand, in one process and in the next. A read with none keeps the key as it was
-ccl_kb_macros_key(V1, V) :- ccl_cmdline_key(CK), ccl_target_key(TK), ccl_config_key(GK),
+ccl_kb_macros_key(V1, V) :- ccl_cmdline_key(CK0), ccl_cmdline_said(CK0, CK), ccl_target_key(TK), ccl_config_key(GK),
     ( CK == '', TK == '', GK == '' -> V = V1 ; atomic_list_concat([CK, TK, GK], A), V = mac(V1, A) ).
 ccl_std(S) :- ( nb_current('$ccl_std', S0) -> S = S0 ; S = 17 ).   % a C++ read is not the C read; the time asked every time (0.4 ms): the gate touches a file mid-process and expects the miss
 ccl_kb_forget :- ccl_kb_ready, findall(P, '$ccl_ast'(P, _, _), Ps), ccl_kb_forget_each(Ps), retractall('$ccl_ast'(_, _, _)).
@@ -1176,6 +1176,9 @@ ccl_sum_dirs_key(Path, K) :- ccl_user_dirs(U), ( nb_current('$ccl_after_dirs', A
     ( D = fw(D0) -> true ; D0 = D ), ccl_dir_trim(D0, D1), atom_concat(D1, '/', D2), sub_atom(Path, 0, _, _, D2), !, ccl_kb_dirs_key(dirs, V), term_to_atom(V, K0), atom_concat('@', K0, K).
 ccl_sum_dirs_key(_, '').
 ccl_cmdline_key(K) :- ( nb_current('$pp_cmdline', L), L \== [] -> msort(L, L1), term_to_atom(L1, A), atom_concat('@', A, K) ; K = '' ).
+%% ... AND A COMMAND LINE THAT HAS WORDS OF ITS OWN IS NO OTHER'S (1.6.218): `-DN(x)=1 -DN=2 -DM=1' was served the unit that `-DN=1 -UN -DN=2 -DM'
+%% had kept, the same macros in the end, and its `'N' macro redefined' was not said; a read that says one is never kept
+ccl_cmdline_said(K, K1) :- ( nb_current('$pp_cmdline_ops', Os), Os = [_, _|_], catch(pp_cmdline_walk(Os, [], [_|_]), _, fail) -> atom_concat(K, '@said', K1) ; K1 = K ).
 %% ... AND PER MACHINE (0.161): a header read for another machine (`--target=') is read under its macros -- `__aarch64__',
 %% `__CHAR_UNSIGNED__', the quad's `__LDBL_*' -- and this compiler's own `<limits.h>' and `<float.h>' have one path for every
 %% machine, so a host's summary of one was VALID for a target's read (its deps unchanged) and served it the host's limits
@@ -1195,7 +1198,7 @@ ccl_sum_dir_ready :- ccl_sum_dir(D), atomic_list_concat(['mkdir -p \'', D, '\'']
 ccl_sum_write(F, Path, Files, unit(Is)) :-
     ccl_sum_dir_ready,
     ( memberchk(Path, Files) -> Fs = Files ; Fs = [Path|Files] ), ccl_dep_times(Fs, Deps), ccl_reader_version(V),
-    ccl_collect_items(Is, Ds, [], Ts, [], Gs, [], Es, []),
+    nb_setval('$ccl_ntag_acc', []), ccl_collect_items(Is, Ds, [], Ts, [], Gs0, [], Es, []), nb_getval('$ccl_ntag_acc', NG), nb_setval('$ccl_ntag_acc', []), append(Gs0, NG, Gs),   % the records' own tags after the file's (1.6.214, ccl_collect_holder/5)
     ccl_items_typedefs(Is, Names0), ccl_tag_names(Gs, TagNames), append(Names0, TagNames, Names),
     ccl_items_templates(Is, Tmpls),
     ccl_std(S), ccl_sum_deps(Deps, T1), ccl_sum_decls(Ds, T2), ccl_sum_typedefs(Ts, T3), ccl_sum_tags(Gs, T4),   % a term per dep, per declaration ...: a line stays short
@@ -1299,7 +1302,7 @@ ccl_ast_lines([in(Path, I)|Is], Qs, Out) :-
     ccl_ast_lines(Is, Qs, O2).
 ccl_ast_clause(T, [A, '.\n'|O], O) :- term_to_atom(T, A).
 ccl_plain_item(template(_, _, I), N, L, F) :- !, ccl_plain_item(I, N, L, F).
-ccl_plain_item(function(L, _, _, N, _, _, _), N, L, F) :- atom(N), '$ccl_fnword'(L, N, lib(F), plain), !.
+ccl_plain_item(function(L, _, _, N, _, _, _), N, L, F) :- atom(N), catch('$ccl_fnword'(L, N, lib(F), plain), _, fail), !.   % (a process that read no function yet has no table: <cstring> read alone wrote no summary, 1.6.218)
 ccl_sum_mnames([], []) :- !.
 ccl_sum_mnames(Ms, [mnames(Ns)|Out]) :- ccl_sum_mnames_(Ms, 100, Ns, Rest), ccl_sum_mnames(Rest, Out).
 ccl_sum_mnames_([], _, [], []) :- !.
@@ -1880,6 +1883,7 @@ ccl_items_typedefs([include(_, _, R)|T], Ns) :- !, ccl_include_typedefs(R, [], N
 ccl_items_typedefs([declare(_, base(_, [S]))|T], [N|Ns]) :- ccl_lang(cpp), ccl_cpp_type_name(S, N), !, ccl_items_typedefs(T, Ns).   % C++: a class's, a struct's, an enum class's name is a type name
 ccl_items_typedefs([template(_, _, declare(_, base(_, [S])))|T], [N|Ns]) :- ccl_lang(cpp), ccl_cpp_type_name(S, N), !, ccl_items_typedefs(T, Ns).
 ccl_items_typedefs([namespace(_, _, Js)|T], Ns) :- ccl_lang(cpp), !, ccl_items_typedefs(Js, N1), ccl_items_typedefs(T, N2), append(N1, N2, Ns).
+ccl_items_typedefs([extern_c(_, Js)|T], Ns) :- is_list(Js), !, ccl_items_typedefs(Js, N1), ccl_items_typedefs(T, N2), append(N1, N2, Ns).   % those of an `extern "C"' block (1.6.214): `Tr<div_t>' over <stdlib.h>'s was `unexpected type name 'div_t''
 ccl_items_typedefs([_|T], Ns) :- ccl_items_typedefs(T, Ns).
 ccl_cpp_type_name(class(_, N, _, _), N) :- atom(N), N \== anon.
 ccl_cpp_type_name(struct(N, _), N) :- atom(N), N \== anon.

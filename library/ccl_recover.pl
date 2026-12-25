@@ -1142,8 +1142,8 @@ dr_en(error(not_lowered(W), _), Nt, F) :- ( W = access(A, C, N) ; W = part_ctor_
 dr_en(error(not_lowered(const_data_member(_, Fs)), where(_, line(L))), _, F) :- is_list(Fs), !, dr_en_toks(F, Ts), forall(( member(f(M, Nd), Fs), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]) ), ( ( Nd == nested -> NW = 'nested ' ; NW = '' ), dr_note_line(F, L1, [NW, 'data member ''', M, ''' declared const here']) )).   % each of them (1.6.214)
 dr_en(error(not_lowered(const_member(M, _)), where(_, line(L))), _, F) :- !, dr_en_toks(F, Ts), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]), dr_note_line(F, L1, ['non-static data member ''', M, ''' declared const here']).
 dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member, incomplete_base]), atom(A), dr_en_tag(A, Key, Tag), !,
-    dr_en_toks(F, Ts), ( K == incomplete_field, member(Key1, [struct, class, union]), dr_en_inside(Ts, Key1, Tag, L, L0) -> dr_note_line(F, L0, ['definition of ''', Tag, ''' is not complete until the closing ''}''']) ; true ),
-    \+ integer(L0), ( ccl_lang(cpp), dr_en_scoped_tag(Ts, A, L, L0, Tx) -> true ; dr_en_first_tag(Ts, Key, Tag, L, L0) ), ( nonvar(Tx) -> true ; ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
+    dr_en_toks(F, Ts), ( K == incomplete_field, member(Key1, [struct, class, union]), dr_en_inside(Ts, Key1, Tag, L, L0) -> dr_en_qualified(Ts, Key1, Tag, L0, Tq), dr_note_line(F, L0, ['definition of ''', Tq, ''' is not complete until the closing ''}''']) ; true ),
+    \+ integer(L0), ( ccl_lang(cpp), dr_en_scoped_tag(Ts, A, L, L0, Tx) -> true ; dr_en_first_tag(Ts, Key, Tag, L, L0) ), ( nonvar(Tx) -> true ; ccl_lang(cpp) -> dr_en_qualified(Ts, _, Tag, L0, Tx) ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
 %% THE PURE VIRTUAL FUNCTIONS THAT MAKE A CLASS ABSTRACT (1.6.214; clang's note_pure_virtual_function, Sema::DiagnoseAbstractType): under a
 %% class's first such error one note a function that has no overrider that is not pure, at its declaration, the bases' first: `note:
 %% unimplemented pure virtual method 'f' in 'A'', the class the one that the error names. None had one
@@ -1259,6 +1259,9 @@ dr_en_scoped_tag(Ts, A, L, L0, W) :- atomic_list_concat(Ps, '::', A), append(Pf,
     findall(N-c(L1, Sc), ( append(Pre, [tok(kw, K, _), tok(id, Tag, L1), tok(p, ';', _)|_], Ts), memberchk(K, [struct, class, union]), integer(L1), L1 =< L, reverse(Pre, Rs), dr_en_scopes(Rs, Sc),
                            append(X, Pf, Sc), append(X, _, Here), length(X, N) ), Cs),
     Cs \== [], keysort(Cs, Cs1), last(Cs1, M-_), member(M-c(L0, Sc0), Cs1), !, append(Sc0, [Tag], Ws), atomic_list_concat(Ws, '::', W).
+%% ... a class's name with the scopes that its declaration at the line stands in, `definition of 'P::Q' is not complete ...' (1.6.214)
+dr_en_qualified(Ts, K, Tag, L0, Q) :- append(Pre, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), memberchk(K, [struct, class, union]), !, reverse(Pre, Rs), ( dr_en_scopes(Rs, Sc) -> append(Sc, [Tag], Ps), atomic_list_concat(Ps, '::', Q) ; Q = Tag ).
+dr_en_qualified(_, _, Tag, _, Tag).
 dr_en_first_scopes(Ts, L, Sc) :- append(Pre, [tok(K, X, L1)|R], Ts), L1 == L, !, append(In, [tok(p, '[', _)|_], [tok(K, X, L1)|R]), reverse(In, In1), reverse(Pre, Rs), append(In1, Rs, Bs), !, dr_en_scopes(Bs, Sc).   % up to the first `[' of the line L
 dr_en_scopes(Rs, Sc) :- dr_en_encl(Rs, 0, Es), \+ member(scope(none), Es), findall(N, member(scope(N), Es), Ns), reverse(Ns, Sc).
 %% the tokens up to the end of the line L, the last first, and the declaration of N before the last one that names it there
@@ -1470,7 +1473,7 @@ cpp_rc_unk(I, _, I, [], []).
 %% ... a function whose result is one: a call of it says nothing more
 cpp_rc_unk_fn(I, I1, Gs) :- ( ( I = function(_, _, R0, N, _, _, _), I1 = function(_, _, R, _, _, _, _) ; I = declaration(_, _, _, [var(N, fn(R0, _, _), _)]), I1 = declaration(_, _, _, [var(_, fn(R, _, _), _)]) ), atom(N), R \== R0 -> Gs = [N] ; Gs = [] ).
 %% ... the declarations of a template's body, which no instance may walk: the names that the body and the class declare are none of them
-cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), !, cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, Fs).
+cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex0, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), cpp_rc_unk_scope(N, Ex00), !, append(Ex00, Ex0, Ex), cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, Fs).
 cpp_rc_unk_body(declare(L, base(Q, [class(K, C, Bs, Ms0)])), Ex0, declare(L, base(Q, [class(K, C, Bs, Ms)])), Fs) :- is_list(Ms0), \+ ( member(base(_, Bn), Bs), \+ atom(Bn) ), !, cpp_members_own_names(Ms0, Ex1), append([[C], Ex1, Ex0], Ex), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs).
 cpp_rc_unk_body(I, _, I, []).
 cpp_rc_unk_bodies([], _, [], []).
@@ -1480,6 +1483,17 @@ cpp_rc_unk_text(declaration(L, Sto, B0, Vs0), Ex, declaration(L, Sto, B, Vs), [F
     findall(var(N2, T2, I2), ( member(var(N2, T0, I2), Vs0), cpp_rc_unk_t(T0, Ex, L, T2, _) ), Vs).
 cpp_rc_unk_text([X0|Xs0], Ex, [X|Xs], Fs) :- !, cpp_rc_unk_text(X0, Ex, X, F), cpp_rc_unk_text(Xs0, Ex, Xs, Fs1), append(F, Fs1, Fs).
 cpp_rc_unk_text(X0, Ex, X, Fs) :- X0 =.. [G|As0], cpp_rc_unk_text(As0, Ex, As, Fs), X =.. [G|As].
+%% ... AND A MEMBER DEFINED OUT OF ITS CLASS TEMPLATE LOOKS ITS NAMES UP IN THE CLASS (1.6.218; [basic.lookup.unqual]/8): `template <class T> int Q<T>::o(int j) { vt v; ... }'
+%% over `typedef T vt;' of Q was `unknown type name 'vt'', a valid program refused. The names are those of each class of the path, its
+%% partial and full specializations' too; a class that is not found, or that has a template's instance as its base, has no word of its bodies
+cpp_rc_unk_scope(scoped(P, _), Ex) :- !, cpp_rc_unk_path(P, Mss), Mss \== [], findall(E, ( member(Ms, Mss), cpp_members_own_names(Ms, Es), member(E, Es) ), Ex).
+cpp_rc_unk_scope(_, []).
+cpp_rc_unk_path(P, Mss) :- append(_, [X|Rest], P), ( X = tmpl(C, _) -> true ; X = C, atom(C) ), atom(C), findall(Bs-Ms, ( ( catch('$cpp_tmpl'(C, _, I), _, fail) ; catch('$cpp_spec'(C, _, _, I), _, fail) ), cpp_rc_unk_class(I, C, Bs, Ms) ), Ds), Ds \== [], !,
+    \+ ( member(Bs1-_, Ds), member(base(_, Bn), Bs1), \+ atom(Bn) ), findall(Ms1, member(_-Ms1, Ds), Mss0), cpp_rc_unk_inner(Rest, Mss0, Mss).
+cpp_rc_unk_class(declare(_, base(_, [S])), C, Bs, Ms) :- ( S = class(_, C0, Bs, Ms) ; S = struct(C0, Ms), Bs = [] ), ( C0 = tmpl(C, _) -> true ; C0 == C ), is_list(Ms), !.
+cpp_rc_unk_inner([], Mss, Mss).
+cpp_rc_unk_inner([X|Xs], Mss0, Mss) :- ( X = tmpl(C, _) -> true ; X = C ), atom(C), findall(Bs-Ms, ( member(Ms0, Mss0), member(M0, Ms0), ( M0 = nested(B) ; M0 = template(_, _, M1), ( M1 = [nested(B)|_] ; M1 = nested(B) ) ), cpp_rc_unk_class(declare(0, B), C, Bs, Ms) ), Ds), Ds \== [],
+    \+ ( member(Bs1-_, Ds), member(base(_, Bn), Bs1), \+ atom(Bn) ), findall(Ms1, member(_-Ms1, Ds), Mss1), cpp_rc_unk_inner(Xs, Mss1, Mss2), append(Mss0, Mss2, Mss).
 %% ... the names that the body declares, a type's and a value's, a template's argument among their uses: `using T = decltype(a * 1); Mat<T> r;' and `constexpr int k = 2;
 %% Mat<int, k> r;' in a function template were `use of undeclared identifier 'T''
 cpp_rc_unk_own(B, Ex, Ex1) :- findall(N, ( ck_sub_term(Y, B), compound(Y), cpp_rc_unk_names(Y, N), atom(N) ), Ns0), sort(Ns0, Ns), append(Ns, Ex, Ex1).
@@ -1763,7 +1777,7 @@ cpp_rc_root(X, X) :- cpp_rc_xkids(X, _).
 cpp_rc_parts_of(_, _, X, [], ok) :- \+ compound(X), !.
 cpp_rc_parts_of(_, _, id(N), Ks, Q) :- atom(N), !, nb_getval('$cpp_poison', Ps), ( memberchk(N, Ps) -> Ks = [], Q = bad ; cpp_rc_known(N) -> Ks = [], Q = ok ; Ks = [id(N)], Q = bad ).
 cpp_rc_parts_of(Ctx, L, X, Ks, Q) :- ( cpp_rc_xkids(X, Xs) -> true ; Xs = [] ), cpp_rc_parts_all(Xs, Ctx, L, Ks0, Q0),
-    (   X = call(F, _), compound(F), F = scoped(_, _), catch(cpp_expr(Ctx, call(F, []), _), Ec, true), nonvar(Ec), Ec = error(not_lowered(We), _), compound(We), functor(We, Wf, _), memberchk(Wf, [no_member_in, undeclared_use, with_notes]) -> cpp_rc_refused(L, F, Ec, [], expr(_, Rc)), Ks = ['$over'([], Rc)|Ks0], Q = bad   % a qualified callee that its scope has not, before the arguments (1.6.214)
+    (   X = call(F, _), compound(F), F = scoped(_, _), catch(cpp_expr(Ctx, call(F, []), _), Ec, true), nonvar(Ec), Ec = error(not_lowered(We), _), compound(We), functor(We, Wf, _), memberchk(Wf, [no_member_in, undeclared_use, with_notes]), \+ ( We = with_notes(Wn, _), compound(Wn), functor(Wn, Wnf, _), memberchk(Wnf, [no_matching_ctor, no_matching_call, ambiguous_call, deleted_call]) ) -> cpp_rc_refused(L, F, Ec, [], expr(_, Rc)), Ks = ['$over'([], Rc)|Ks0], Q = bad   % a qualified callee that its scope has not, before the arguments (1.6.214), and no class or function that takes no empty list (1.6.218): `O::N(f())' over a void f was `no matching constructor'
     ;   Q0 == bad -> Ks = Ks0, Q = bad
     ;   ( functor(X, '$args', _) ; functor(X, init, _) ) -> Ks = Ks0, Q = ok
     ;   nb_setval('$cpp_temps', []), nb_setval('$ir_fail_note', none), catch(( cpp_expr(Ctx, X, X1) -> true ; X1 = none ), E, true),
@@ -2011,6 +2025,8 @@ cpp_rc_deduce1(TPs, PT, AT, B0, B, R) :-
 %% another template's instance by the two names alone, `could not match 'Leaf' against 'Box'', and two bases that fit, `failed template argument deduction'
 cpp_rc_deduce_inst(C, Sub, PT, AT, TPs, B0, B, R) :-
     (   cpp_instance_of(AT, C1, As1), C1 == C, nth1(I, Sub, P1), nth1(I, As1, A1), cpp_is_type(P1), cpp_is_type(A1), cpp_rc_inner(TPs, P1, A1, R1) -> R = R1, B = B0
+    ;   cpp_instance_of(AT, C1, As1), C1 == C, nth1(I, Sub, P1), nth1(I, As1, A1), cpp_is_type(P1), cpp_is_type(A1), P1 = ptr(_, _), cpp_rc_inner(TPs, P1, A1, R1) -> R = R1, B = B0
+    ;   append(Fr, [pack(P1)], Sub), cpp_is_type(P1), cpp_instance_of(AT, C1, As1), C1 == C, length(Fr, K), length(Fr1, K), append(Fr1, As2, As1), member(A1, As2), cpp_is_type(A1), cpp_rc_inner(TPs, P1, A1, R1) -> R = R1, B = B0   % an expansion of a pattern (1.6.214)
     ;   catch(cpp_match(PT, AT, TPs, [], B1), _, fail) -> cpp_rc_binds_join(B1, B0, B, R)
     ;   B = B0, catch(cpp_base_twice(AT, C, none, none, Sub, TPs, []), _, fail) -> R = ambiguous
     ;   B = B0, ( cpp_instance_of(AT, C2, _), C2 \== C -> cpp_rc_bare(C, S1), cpp_rc_bare(C2, S2), R = shape(S1, S2) ; cpp_rc_pattern_text(PT, TP), ir_type_aka(AT, TA0), cpp_ctx_short(TA0, TA), R = shape(TP, TA) ) ).
@@ -2021,7 +2037,7 @@ cpp_rc_inner(TPs, base(_, [typedef(tmpl(C, Sub))]), A, shape(S1, S2)) :- !, \+ (
     findall(X1, ( member(X, Sub), ( X = base(_, [typedef(N1)]) -> true ; X = id(N1) ), ( memberchk(N1-M1, Ms) -> X1 = M1 ; X1 = X ) ), Sub1), length(Sub, K), length(Sub1, K), cpp_rc_pattern_text(base([], [typedef(tmpl(C, Sub1))]), S1), ir_type_aka(A, S2).
 cpp_rc_inner(TPs, P, A, R) :- ( P = ptr(_, X), Y = ptr(_, A1) ; P = ref(_, X), Y = ref(_, A1) ; P = rref(_, X), Y = rref(_, A1) ), !,   % a pointer, a reference: of its kind alone (1.6.214)
     ( catch(ccl_resolve_type(A, Y), _, fail) -> cpp_rc_inner(TPs, X, A1, R) ; cpp_rc_placed(P, TPs, P1), cpp_rc_pattern_text(P1, S1), ir_type_aka(A, S2), R = shape(S1, S2) ).
-cpp_rc_inner(TPs, base(Q, [typedef(N)]), A, quals(N, S1, S2)) :- is_list(Q), memberchk(const, Q), memberchk(tparam(type, N, _), TPs), \+ cpp_type_const(A), atom_concat('const ', N, S1), ir_type_aka(A, S2).
+cpp_rc_inner(TPs, base(Q, [typedef(N)]), A, quals(N, S1, S2)) :- is_list(Q), memberchk(const, Q), memberchk(tparam(K, N, _), TPs), memberchk(K, [type, pack]), \+ cpp_type_const(A), atom_concat('const ', N, S1), ir_type_aka(A, S2).
 %% ... a type's words with the parameters by their places
 cpp_rc_placed(typedef(N), TPs, typedef(M)) :- atom(N), nth0(I, TPs, tparam(_, N1, _)), N1 == N, !, atom_concat('type-parameter-0-', I, M).
 cpp_rc_placed(T, TPs, T1) :- compound(T), !, T =.. [F|As], findall(B, ( member(A, As), cpp_rc_placed(A, TPs, B) ), Bs), T1 =.. [F|Bs].
