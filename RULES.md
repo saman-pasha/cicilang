@@ -11440,11 +11440,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   own address, and `p->j` read B1's member, with no word; a local's was right. A virtual base's is asked of the object's
   table before main (`cpp_vbase_items/2`). Fixtures `ptrbase1.cpp`, `ptrbase2.cpp`. (1.6.214)
 - AN ARRAY'S BOUND BY ITS DEFINITION AND BY ITS ELEMENTS (1.6.214; [dcl.array]/8, [dcl.init.aggr]/13;
-  `cpp_array_completed/2`, `cpp_static_sized/5`, `ccl_sized_by_init/3`): `extern int w[]; int w[] = {1, 2, 3};` and
-  `int H::w[] = {1, 2, 3};` had `sizeof` 0 in C++, with no word, and each use has the bound of its place (the rule of
-  C++'s arrays of no bound, above); an instance's `T R<T>::k[] = {1, 2};` too. An array of a template's type has its count from the instantiation:
-  `T a[] = {1, 2, 3, 4};` over a T of two members had four elements for two. Fixtures `arrbound1.cpp`, `arrbound2.cpp`,
-  `deparr1.cpp`, `deparr2.cpp`. (1.6.214)
+  `cpp_array_completed/2`, `cpp_static_sized/5`, `ccl_sized_by_init/3`): `extern int w[]; int w[] = {1, 2, 3};` and `int
+  H::w[] = {1, 2, 3};` had `sizeof` 0 in C++, with no word, and each use has the bound of its place (the rule of C++'s
+  arrays of no bound, above); an instance's `T R<T>::k[] = {1, 2};` too. An array of a template's type has its count
+  from the instantiation: `T a[] = {1, 2, 3, 4};` over a T of two members had four elements for two; outside a template
+  a namespace's type has it at the read, its class's elided braces counted: `constexpr n::E k[] = {n::a, n::b};` had no
+  bound, `sizeof k` was no constant and a template over it was deduced nothing. Fixtures `arrbound1.cpp`,
+  `arrbound2.cpp`, `D/nsarrb1.cpp`, `D/nsarrb2.cpp`, `deparr1.cpp`, `deparr2.cpp`. (1.6.214)
 - A TRUTH VALUE'S CONSTANT IS 1 OR 0 (1.6.214; C17 6.3.1.2/1, [conv.bool]; `ir_gtruth/2` in `ir_gconst/3`,
   `ir_gpack/4`): `_Bool b = 5;` at file scope or static, an array's element, a member and a bit-field of a `_Bool` held
   the number written, so that `printf("%d", b)` gave 5, with no word, in C and in C++; a local's was right. Fixtures
@@ -14415,7 +14417,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A TEMPLATE'S ARGUMENTS ARE HELD TO ITS PARAMETERS ([temp.arg]/1; `cpp_targs_check/2`, `cpp_explicit_misfits/4`): too
   many or too few of a class template, a value for a type parameter and a type for a value's, with the note `template is
   declared here`; and a call's explicit arguments that no function template takes, `no matching function for call to`
-  with why. They took what stood or were `not lowered yet`. (`J/targs1.cpp`, `J/targs2.cpp`; 1.6.214)
+  with why. They took what stood or were `not lowered yet`. A pack takes every argument from its place on, each of its
+  kind: `g<int, long>()` of `template <class... Ts, bool F = false>` was held to `F`, and std::compare_three_way,
+  stdcompare2 and the variant's comparison with it were refused. What is no template for a template template parameter
+  is refused, with no note in a class template's list (`cpp_targ_misfits/3`). (`J/targs1.cpp`, `J/targs2.cpp`,
+  `D/packargs1.cpp`, `D/ttargs1.cpp`; 1.6.214)
 - A PLAIN STRUCT TAKES NO OTHER PLAIN STRUCT'S PARAMETER, NOR A SCALAR'S, IN A TEMPLATE'S CANDIDATE (1.6.196;
   [over.best.ics]/7; `cpp_scalar_mismatch/2`, `cpp_plain_rec/2`): `get<0>(m)` of `template <int I> int &get(U &)`
   beside `template <int I> K get(const M &)` over an M took the first declared, whose body read the M's bytes as a U;
@@ -16551,15 +16557,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `[&y{ i }]` are read as `[x = 5]` and `[&x = i]` are (`ccl_cap_direct//2`); each was `expected ',' or ']' in lambda capture
   list`, a valid program refused. Two values and none are clang++'s `initializer for lambda capture 'x' contains multiple
   expressions` and `initializer missing for lambda capture 'x'`. `lamcap1.cpp`, `lamcap2.cpp`. (1.6.214)
-- AN `auto` OF A BRACED LIST ([dcl.type.auto.deduct]/4, [dcl.init.list]; 1.6.214). With no `=` it has one item, which is no
-  list: `auto y{ 1, 2 }`, `auto y{ }` and `auto y{ { 1 } }` are refused in clang++'s words where the declaration is read
-  (`ccl_auto_braced_fault/4`), a static member's, a condition's, a reference's and `decltype(auto)`'s among them; each was an
-  initializer_list, with no word. The name says nothing more at its uses (`ccl_auto_no_value/2`). With `=`, a list of nothing or of
-  lists alone deduces none, a pointer's never, `decltype(auto)` never, and `auto &q = { 1, 2 }` binds no temporary
-  (`cpp_auto_var_fault/4`). A deduced result takes no list (`ccl_return_list/2`: a function's and a lambda's first such return
-  is said, a template's where it is written), `new auto` one value (`ccl_new_auto/4`), and `auto(x)` is C++23's: before it
-  `'auto' not allowed here`. `static constexpr auto k = { 1, 2 };` in a class is its initializer_list (`cpp_static_auto/4`),
-  which was `not lowered yet`. Fixtures `autolist1.cpp` to `autolist7.cpp`. (1.6.214)
+- AN `auto` OF A BRACED LIST ([dcl.type.auto.deduct]/4, [dcl.init.list]; 1.6.214). With no `=` it has one item, which is
+  no list: `auto y{ 1, 2 }`, `auto y{ }` and `auto y{ { 1 } }` are refused in clang++'s words where the declaration is
+  read (`ccl_auto_braced_fault/4`), a static member's, a condition's, a reference's and `decltype(auto)`'s among them;
+  each was an initializer_list, with no word. The name says nothing more at its uses (`ccl_auto_no_value/2`). With `=`,
+  a list of nothing or of lists alone deduces none, a pointer's never, `decltype(auto)` never, and `auto &q = { 1, 2 }`
+  binds no temporary (`cpp_auto_var_fault/4`). A deduced result takes no list (`ccl_return_list/2`: a function's and a
+  lambda's first such return is said, a template's where it is written), `new auto` one value (`ccl_new_auto/4`), and
+  `auto(x)` is C++23's: before it `'auto' not allowed here`. `static constexpr auto k = { 1, 2 };` in a class is its
+  initializer_list (`cpp_static_auto/4`), which was `not lowered yet`. A member function's returned list has its word
+  too, and a lambda's whose result is written the lambda's. Fixtures `autolist1.cpp` to `autolist8.cpp`. (1.6.214)
 - AN ENUMERATOR THAT THE WRITTEN TYPE OF ITS ENUMERATION DOES NOT HOLD ([dcl.enum]/5, C23 6.7.3.3/5; 1.6.214; `ccl_enum_fit/3`) is
   refused where it is read: a value past the type's bounds, `enum F : int { a = 1ll << 40 };`, is clang++'s `enumerator value
   evaluates to 1099511627776, which cannot be narrowed to type 'int' [-Wc++11-narrowing]` -- with the conversion's warning before it
@@ -16606,6 +16613,40 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - A STATIC DATA MEMBER OF `auto` IS HELD TO ITS INITIALIZER'S TYPE (1.6.214; [class.static.data]/4;
   `cpp_static_deduced/3`): `static const auto u = 7u;` was `in-class initializer for static data member of type 'const
   auto' requires 'constexpr' specifier`, valid C++. Fixture `staticauto1.cpp`. (1.6.214)
+- A TEMPLATE'S CONFLICT OF TWO DEDUCED TYPES IS SAID OF POINTERS AND CLASSES TOO (1.6.214; `cpp_rc_deduce1/6`,
+  `cpp_rc_disp/3`): `mx("a", 3)` of `T mx(T, T)` had no note, or another candidate's words. The two are compared by what
+  they mean and written as the program wrote them, `('SP' (aka 'S *') vs. 'const S *')`, and a pointee's `const` is the
+  parameter's, `('const char' vs. 'int')`. Fixture `tmplconf1.cpp`. (1.6.214)
+- A BARE CALL OF A MEMBER THAT IS NOT CONST IN A CONST MEMBER FUNCTION IS THE CALL THROUGH `this` (1.6.214;
+  [class.mfct.non.static]/3; `cpp_method_at/3`): `int g() const { return f(); }` was `use of undeclared identifier 'f'`,
+  and a base's member called the file's function of its name, with no word; a base's through a const object and a
+  pointer to one was `no member named`. Fixture `constbare1.cpp`. (1.6.214)
+- A SWITCH'S JUMP PASSES NOTHING THAT STANDS BEFORE THE SWITCH (1.6.214; `ck_gs/2`): the note `jump bypasses variable
+  initialization` stood at a variable of the function declared before it too. Fixture `switchby1.cpp`. (1.6.214)
+- A TRUTH VALUE, A NULL POINTER CONSTANT AND A STRING LITERAL ARE NO PLACES IN C++ (1.6.214; [expr.assign]/1,
+  [expr.pre.incr]/1; `cpp_no_place/1`): `true = 1;` built with no word, `nullptr = 0;` was `not lowered yet`;
+  `expression is not assignable`, `cannot increment value of type 'std::nullptr_t'` and a literal's `read-only variable
+  is not assignable`. Fixture `noplace1.cpp`. (1.6.214)
+- THE DEFINITION OUT OF ITS CLASS OF A MEMBER THAT IS DECLARED ONLY IMPLICITLY (1.6.214; [class.default.ctor]/1,
+  [class.copy.ctor]/6, [class.copy.assign]/2; `ccl_ool_implicit/4`) is `definition of implicitly declared default
+  constructor`, `copy constructor`, `move constructor` or `copy assignment operator`, where it was a definition that
+  matches no declaration, an assignment operator's no word, and a plain struct's stopped the desugaring, every word of
+  the unit lost. Fixture `oolimpl1.cpp`. (1.6.214)
+- A NAME OF std WRITTEN BARE IN A FILE THAT BRINGS NONE IS SAID (1.6.214; [basic.lookup.unqual]; `ccl_std_bare/2`,
+  `library/ccl_recover.pl`): `string s = "a"; cout << s << endl;` with no `using` built, the desugaring's names of std
+  being the bare ones; it is `unknown type name 'string'; did you mean 'std::string'?` now, `no template named 'vector';
+  did you mean 'std::vector'?` for a class template and `use of undeclared identifier 'cout'; did you mean 'std::cout'?`
+  for an object, for a call's or a scope's type and for what a template's argument names, each with the note of the
+  declaration in libc++, found by its text. 61 names are asked (`ccl_std_home/4`, clang 23's answers), each at each use,
+  in a file whose text and headers write no using, where the unit read the name's header (its guard is defined) and
+  where every place of the name in the file is a use: a name that the program declares anywhere, a member's or a
+  local's, or that one of its headers or macros writes, is asked nothing. A namespace std's braces, the bases that a
+  class names, whose injected names its members have bare, a macro's arguments and a skipped group are no uses.
+  `make_unique<T>(s)` is asked nothing, since the argument's namespace may find it. Fixtures `stdbare1.cpp` to
+  `stdbare5.cpp`. (1.6.214)
+- A CANDIDATE'S COUNT IS OF THE DEFAULT ARGUMENTS OF ALL ITS DECLARATIONS (1.6.214; [dcl.fct.default]/4;
+  `cpp_fn_cand/4`): `int g(int a, int b = 2); int g(int a, int b) { ... }` `requires at least argument 'a'`. Fixture
+  `dfltcand1.cpp`. (1.6.214)
 - A MEMBER OPERATOR'S OPERANDS ARE ITS OBJECT AND ITS PARAMETERS ([over.oper.general]/1; 1.6.214; `cpp_class_fault_`):
   the object is counted once, so an explicit object parameter, C++23's `bool operator==(this const B &a, const B &b)`,
   is a binary operator; it was `overloaded 'operator==' must be a binary operator (has 3 parameters)`. Fixtures
@@ -16651,6 +16692,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - AN EXPANSION OF A PATTERN AS THE LAST ARGUMENT OF A TEMPLATE-ID ([temp.deduct.type]/9, /10; 1.6.214; `cpp_match_packed/6`), `f(V<D<T,
   int>...>)`, `V<I<N>...>`, `struct S<A<T>...>`: each argument left is matched with the pattern, and each pack takes its element of every
   match. The calls were `no matching function`, the partial specializations THE PRIMARY, WITH NO WORD. `packpat1.cpp`. (1.6.214)
+- A PACK OF WHICH SOME ARGUMENTS ARE WRITTEN IS EXTENDED BY DEDUCTION ([temp.arg.explicit]/9; 1.6.214;
+  `cpp_open_given/3`, `cpp_open_extend/4`): a parameter that names it takes part, `f<int>(v)` over `template <class...
+  T> int f(V<T...>)` and a `V<int, char>`, `pre<int>(v)` over `V<A<T>...>` and a value pack's `sq<4>(s)`, each `no
+  matching function`, valid C++. The written ones stand, so `f<char>(v)` is none, with clang++'s note, `could not match
+  'char' against 'int'`, and an argument of another type is `could not match 'V<int, T...>' against 'int'`
+  (`cpp_rc_opened/4`). A member template's candidates have the notes of the arguments that a call writes too,
+  `s.m<int>()`. `packext1.cpp`, `packext2.cpp`. (1.6.214)
 - A REFERENCE AS AN ARGUMENT OF A PARAMETER'S TEMPLATE-ID, `f(V<const T &>)`, is matched with a reference of its kind ([temp.deduct.type]/8;
   1.6.214): T was bound to the reference itself, `f(V<T *&>)` was `no matching function`, and a `V<int &>` was taken for a `V<const T &>`.
   The notes of a pointer and of a reference are clang++'s, `could not match 'type-parameter-0-0 &' against 'int'` (`cpp_rc_inner/4`).
@@ -22645,12 +22693,12 @@ in the first topic (The ccllib gate).
   the caller's to give back, or the function's to tie, `tie s`), new memory, or a static pointer on one road and new
   memory on another answers new memory still, and one that returns a local's address is refused in itself.
   A LOCAL POINTER THAT EVERY DECLARATION AND ASSIGNMENT GIVES STATIC STORAGE IS SUCH A VALUE TOO, AND SO IS A REFERENCE'S
-  OBJECT AND A RANGE-FOR'S ELEMENT (1.6.214; `ck_static_locals/4`): `struct ent *p; for (p = table; p < table + 3; p++) if (p->k
+  OBJECT (1.6.214; `ck_static_locals/4`): `struct ent *p; for (p = table; p < table + 3; p++) if (p->k
   == k) return p; return NULL;` and C++'s `for (const Ent &e : table) if (e.k == k) return &e;` were new memory to the caller. The
   names are taken together, each that has another value taken away until none is; a value is a place in a static object, a
   literal, a function, a null, or a sum, a conditional or a part of such (`ck_static_source/1`), never a pointer read out of a
   slot, which the function may take out of it (`n = head; head = n->next; return n;`: the caller's to free, as before); one whose
-  address is taken, or that a reference binds, is none (`ck_ptr_written_elsewhere/3`). `statptr1.c` to `statptr3.c` and
+  address is taken, or that a reference binds, is none (`ck_ptr_written_elsewhere/3`). `statptr1.c` to `statptr4.c` and
   `statptr_bad1.c` to `statptr_bad6.cpp` in `test/c/group196/D`.
   `test/c/run/statret.c` (thirteen functions, in C and as C++), `test/c/safe/statret_param.c` and `statret_mixed.c`. A
   RECORD THAT CARRIES A POINTER IS SUCH A RESULT TOO (1.6.35; `ck_static_result_type/1`), and a return of a local record
