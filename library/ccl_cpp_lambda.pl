@@ -358,7 +358,8 @@ cpp_uncaptured(Ctx, Caps, Body, Names, Explicit, Implicit) :- nb_getval('$cpp_in
     findall(N-How, ( member(N, Names), \+ memberchk(N-_, Explicit), cpp_must_capture(Ctx, N, CT), cpp_capture_how(ref, CT, How) ), Imp), Imp \== [], findall(N, member(N-_, Imp), Ns),
     ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(U, cpp_uncap_use(Body, none, L, L-Caps, Ns, U), Us), Us \== [], !, cpp_uncap_say(Us, []), Implicit = Imp.
 cpp_uncaptured(_, _, _, _, _, []).
-cpp_must_capture(Ctx, N, CT) :- cpp_capturable(Ctx, N, CT), CT \== unknown, \+ cpp_block_decl(N, _), \+ ccl_enumerator_tag(N, _), \+ catch(ccl_resolve_type(CT, fn(_, _, _)), _, fail),
+cpp_must_capture(Ctx, N, CT) :- cpp_capturable(Ctx, N, CT), CT \== unknown, \+ cpp_block_decl(N, _), \+ ( ccl_enumerator_tag(N, Tag), CT = base(_, [typedef(Tag)]) ), \+ catch(ccl_resolve_type(CT, fn(_, _, _)), _, fail),   % an enumerator by its own type: the table of them has another function's too (1.6.218)
+   
     \+ ( nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), ( ccl_fr_in(F, '$lagg'(N), _) ; ccl_fr_in(F, '$cvp'(N), _) ; ccl_fr_in(F, '$sl'(N), _) ) ).
 %% each use: u(Name, Line, the lambda's line and captures); P the term around it, for a constant's
 cpp_uncap_use(T, _, _, _, _, _) :- \+ compound(T), !, fail.
@@ -367,8 +368,16 @@ cpp_uncap_use(lambda(Cs, _, _, B), P, L, Lm, Ns0, U) :- !, findall(N, ( member(c
     (   member(N, Es), memberchk(N, Ns0), U = u(N, L, Lm)
     ;   member(cap(_, _, E), Cs), cpp_uncap_use(E, P, L, Lm, Ns0, U)
     ;   findall(N, ( member(N, Ns0), \+ memberchk(N, Es), \+ memberchk(N, Is) ), Ns), cpp_uncap_use(B, none, L, Lm1, Ns, U) ).
+cpp_uncap_use(block(Is), _, L, Lm, Ns, U) :- is_list(Is), !, cpp_uncap_block(Is, L, Lm, Ns, U).   % a name that an earlier statement of the block declares is that one (1.6.218)
 cpp_uncap_use(T, P, L0, Lm, Ns, U) :- T =.. [F|As], \+ memberchk(F, [sizeof, sizeof_type, sizeof_pack, alignof, decltype, typeid, noexcept, requires, class]),
     ( As = [A|_], integer(A), A > 0, F \== int -> L = A ; L = L0 ), ( is_list(T) -> P1 = P ; P1 = T ), member(X, As), cpp_uncap_use(X, P1, L, Lm, Ns, U).
+cpp_uncap_block([I|Is], L, Lm, Ns0, U) :- cpp_fv_enumerators(I, Es), ( I = declaration(_, _, _, Vs), is_list(Vs) -> findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ds) ; Ds = [] ),
+    findall(N, ( member(N, Ns0), \+ memberchk(N, Es), \+ memberchk(N, Ds) ), Ns), ( Ds \== [], Ns \== Ns0 -> cpp_uncap_vars(I, L, Lm, Ns0, U) ; cpp_uncap_use(I, none, L, Lm, Ns, U) ).
+cpp_uncap_block([I|Is], L, Lm, Ns0, U) :- cpp_fv_enumerators(I, Es), ( I = declaration(_, _, _, Vs), is_list(Vs) -> findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ds) ; Ds = [] ),
+    findall(N, ( member(N, Ns0), \+ memberchk(N, Es), \+ memberchk(N, Ds) ), Ns), Ns \== [], cpp_uncap_block(Is, L, Lm, Ns, U).
+%% ... each declarator's initializer after its own name, before the next one's
+cpp_uncap_vars(declaration(L, S, T, [V|Vs]), _, Lm, Ns0, U) :- ( V = var(N, _, _), atom(N) -> findall(X, ( member(X, Ns0), X \== N ), Ns) ; Ns = Ns0 ),
+    (   cpp_uncap_use(declaration(L, S, T, [V]), none, L, Lm, Ns, U) ; Vs \== [], cpp_uncap_vars(declaration(L, S, base([], []), Vs), L, Lm, Ns, U) ).
 cpp_uncap_say([], _).
 cpp_uncap_say([u(N, L, LL0-Caps)|Us], Vs) :- ( memberchk(at(LL, _), Caps) -> true ; LL = LL0 ), findall(x, ( member(V, Vs), V == N-L-LL ), Xs), length(Xs, J),   % the uses of one line, each its own
     (   member(cap(K, V), Caps), memberchk(K, [val, ref]), atom(V) -> Ds = []
@@ -629,10 +638,16 @@ cpp_fv(T, Bs, Ns, R) :- cpp_fv_level(T, Vs, []), append(Vs, Bs, Bs1), T =.. [_|A
 cpp_fv_list([], _, R, R).
 cpp_fv_list([A|As], Bs, Ns, R) :- cpp_fv(A, Bs, Ns, R1), cpp_fv_list(As, Bs, R1, R).
 cpp_fv_block([], _, R, R).
-cpp_fv_block([I|Is], Bs, Ns, R) :- ( I = declaration(_, _, T, Vs) -> cpp_fv(T, Bs, Ns, R0), cpp_fv_vars(Vs, Bs, Bs1, R0, R1) ; cpp_fv(I, Bs, Ns, R1), Bs1 = Bs ), cpp_fv_block(Is, Bs1, R1, R).
+cpp_fv_block([I|Is], Bs0, Ns, R) :- cpp_fv_enumerators(I, Es), append(Es, Bs0, Bs),
+    ( I = declaration(_, _, T, Vs) -> cpp_fv(T, Bs, Ns, R0), cpp_fv_vars(Vs, Bs, Bs1, R0, R1) ; cpp_fv(I, Bs, Ns, R1), Bs1 = Bs ), cpp_fv_block(Is, Bs1, R1, R).
 cpp_fv_vars([], Bs, Bs, R, R).
 cpp_fv_vars([V|Vs], Bs0, Bs, Ns, R) :- ( V = var(N, _, _), atom(N) -> Bs1 = [N|Bs0] ; Bs1 = Bs0 ), cpp_fv(V, Bs1, Ns, R1), cpp_fv_vars(Vs, Bs1, Bs, R1, R).
 %% ... what a statement that is no block declares, a for's and a condition's, for the whole of it
+%% ... AND THE ENUMERATORS THAT A STATEMENT DECLARES HIDE AN OUTER LOCAL'S NAME (1.6.218; [basic.scope.block]/1): `double R = 0.5; auto l = [] { enum M : short { R = 3 }; M r = R;
+%% ... };' was `variable 'R' cannot be implicitly captured', and under a default the outer R was a member of the closure
+cpp_fv_enumerators(I, Ns) :- ( I = declaration(_, _, T, _) -> true ; I = declare(_, T) -> true ; I = typedef(_, [var(_, T, _)|_]) ), T = base(_, Ss), is_list(Ss), !,
+    findall(N, ( member(enum(_, Es), Ss), is_list(Es), member(E, Es), compound(E), functor(E, enumerator, _), arg(1, E, N), atom(N) ), Ns).
+cpp_fv_enumerators(_, []).
 cpp_fv_level(T, Vs, R) :- ( \+ compound(T) ; T = lambda(_, _, _, _) ; T = block(_) ), !, Vs = R.
 cpp_fv_level(var(N, _, I), Vs, R) :- atom(N), !, Vs = [N|R0], cpp_fv_level(I, R0, R).
 cpp_fv_level(T, Vs, R) :- T =.. [_|As], cpp_fv_levels(As, Vs, R).
