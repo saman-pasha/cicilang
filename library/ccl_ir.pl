@@ -2752,8 +2752,8 @@ ir_cpp_type_words(T, W) :- ir_type_aka(T, W).   % a typedef's name with its (aka
 %% the desugaring's. The site is the lowering's, set around its conversion with the value's expression (ir_site/3): a
 %% literal or an array is named by its array's type, `'char[4]'', a value whose type a typedef names by that name, `'U''
 %% for a struct with no tag, `'I' (aka 'int')', and `&a' for a parameter of a's type takes clang's `; remove &'
-ir_site(S0, id(N), G) :- ir_weak_amb_value(N), ( S0 = assigning(_) -> S = assigning ; S = S0 ), ( G = ir_convert(_, _, _, To, _, _) ; G = ir_no_conversion(_, To) ), !, ir_type_aka(To, B),   % A WEAK ALIAS'S AMBIGUOUS NAME AS A VALUE (1.6.103)
-    ir_fail(site_conversion(S, '<overloaded function type>', B, none)).
+ir_site(S0, E, G) :- ( E = id(N) ; E = addr(id(N)) ), ir_weak_amb_value(N), ( S0 = assigning(_) -> S = assigning ; S = S0 ), ( G = ir_convert(_, _, _, To, _, _) ; G = ir_no_conversion(_, To) ), !, ( S0 = assigning(Lv), nonvar(Lv) -> ir_src_aka(Lv, To, B) ; ir_type_aka(To, B) ),   % A WEAK ALIAS'S AMBIGUOUS NAME AS A VALUE (1.6.103)
+    nb_getval('$ir_line', L), ccl_weak_notes(call, N, L, Ns0), findall(n(P, W), member(n(_, P, W), Ns0), Ns1), reverse(Ns1, Ns), W0 = site_conversion(S, '<overloaded function type>', B, none), ( ( Ns == [] ; memberchk(S, [passing, returning]) ) -> ir_fail(W0) ; ir_fail(with_notes(W0, Ns)) ).   % its address too, with clang's notes of the two (1.6.214)
 ir_site(S, E, G) :- ( nb_current('$ir_conv_site', S0) -> true ; S0 = none ), nb_setval('$ir_conv_site', site(S, E)),
     ( catch(G, X, ( nb_setval('$ir_conv_site', S0), throw(X) )) -> nb_setval('$ir_conv_site', S0) ; nb_setval('$ir_conv_site', S0), fail ).
 %% ... A FUNCTION'S NAME THAT A WEAK ALIAS MAKES AMBIGUOUS (1.6.98's `ccl_weak_top/4'), TAKEN AS A VALUE after its pragma's line,
@@ -4774,7 +4774,7 @@ ir_void_indirect(X, T) :- X = deref(E), ccl_lang(c), catch(ccl_resolve_type(T, b
 ir_void_indirect(_, _).
 ir_void_place(L) :- ( ir_void_deref(L, T) -> ir_void_indirect(L, T) ; true ).
 ir_void_deref(E, VT) :- ccl_lang(c), E = deref(E1), catch(ccl_type_of(E1, PT), _, fail), PT \== unknown, catch(ccl_resolve_type(PT, ptr(_, VT)), _, fail), catch(ccl_resolve_type(VT, base(_, [void])), _, fail).
-ir_top_const(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = base(Q, _) -> memberchk(const, Q) ; R = ptr(Q, _) -> memberchk(const, Q) ; R = arr(_, E) -> ir_top_const(E) ), !.
+ir_top_const(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = base(Q, _) -> memberchk(const, Q) ; ( R = ptr(Q, _) ; R = block(Q, _) ) -> memberchk(const, Q) ; R = arr(_, E) -> ir_top_const(E) ), !.
 ir_pointee_const(P) :- catch(ccl_type_of(P, PT), _, fail), PT \== unknown, catch(ccl_resolve_type(PT, R), _, fail), ( R = ptr(_, E) ; R = arr(_, E) ), ir_top_const(E), !.
 ir_member_decl_type(X, F, MT) :- catch(ccl_type_of(X, XT), _, fail), XT \== unknown, catch(ccl_members_of(XT, Ms), _, fail), memberchk(member(MT, F, _), Ms).
 %% ... THE CONST MEMBERS OF A RECORD THAT IS ASSIGNED WHOLE (1.6.214; clang's DiagnoseRecursiveRecordFieldsConst), breadth first, f(Name, Nested) each: a
@@ -6221,6 +6221,7 @@ ir_gitems_arr([item(D, X)|Is], E, Ps) :-
     ;   X \= init(_), D == [], ccl_record_elided(E, X) -> ccl_elide_record(E, [item([], X)|Is], Sub, Rest), ir_gitems(E, init(Sub), Qs)
     ;   Rest = Is, ( D = [_, _|_] -> Qs = [] ; ir_gitems(E, X, Qs) ) ),
     ir_gitems_arr(Rest, E, Rs), append(Qs, Rs, Ps).
+ir_gitem_type(X, T) :- ( X = id(N) ; X = addr(id(N)) ), ir_weak_amb_value(N), !, ir_site(initializing, X, ir_convert(_, _, _, T, _, _)).   % a weak alias's ambiguous name in a file's initializer: it was built with no word (1.6.214)
 %% ... a value of another type for a struct or a union of static storage (1.6.214; C17 6.7.9/13): `struct S s = 4;' was built, the object zero, where a local's was refused
 ir_gitem_type(X, T) :- ccl_lang(c), X \= init(_), catch(ccl_type_of(X, XT), _, fail), XT \== unknown, ccl_void_typed(XT), !, ir_type_aka(T, B), ir_fail(void_value(initializing, B)).   % (1.6.214) `int x = f();' of a void f was no constant
 ir_gitem_type(X, T) :- ccl_lang(c), X \= init(_), catch(ccl_resolve_type(T, base(_, [R])), _, fail), ( R = struct(_, _) ; R = union(_, _) ), catch(ccl_type_of(X, XT), _, fail), XT \== unknown, \+ ir_same_record(T, XT), !, ir_type_aka(XT, A), ir_type_aka(T, B), ir_fail(site_conversion(initializing, A, B, none)).
@@ -8550,7 +8551,7 @@ ir_pointer_operand(Ctx, E, PT) :- ( ir_pointer_like(PT) -> true ; ir_val_text(E,
 ir_arrow_pointee(ST) :- ( catch(ccl_resolve_type(ST, ptr(_, _)), _, fail), catch(ir_type_aka(ST, A), _, fail), atom(A) -> ir_fail(member_ref_base(A)) ; true ).
 ir_arrow_operand(PT, _, _) :- ir_pointer_like(PT), !.
 ir_arrow_operand(PT, E, N) :- ( catch(ccl_resolve_type(PT, base(_, [S])), _, fail), compound(S), ( S = struct(_, _) ; S = union(_, _) ; S = class(_, _, _, _) ) -> K = record ; K = other ),
-    ir_src_aka(E, PT, A), W = pointer_operand(arrow(K), A), ( K == record, \+ ir_has_member(PT, N), catch(ir_member_words(N, PT, W2), _, fail), W2 = member_ref_none(_, _) -> ir_fail(both(W, W2)) ; ir_fail(W) ).   % ... and the record's own word of a member that it has not (1.6.214)
+    ir_unqual(PT, UT), ir_src_aka(E, UT, A), W = pointer_operand(arrow(K), A), ( K == record, \+ ir_has_member(PT, N), catch(ir_member_words(N, PT, W2), _, fail), W2 = member_ref_none(_, _) -> ir_fail(both(W, W2)) ; ir_fail(W) ).   % ... and the record's own word of a member that it has not (1.6.214); the operand is a value, by its unqualified type (C17 6.3.2.1/2)
 ir_pointer_like(T) :- ( T = ptr(_, _) ; T = arr(_, _) ), !.
 ir_pointer_like(T) :- catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; R = arr(_, _) ), !.   % never Apple's block pointer, which clang refuses under `*' and `[]'
 ir_subscript(P0, PT0, IV0, IT0, IL0, P, PT, IV, IT, IL) :-
@@ -10982,11 +10983,8 @@ ir_dep_base(_, _).
 ir_dep_specs([], _).
 ir_dep_specs([S|Ss], What) :- ir_dep_spec(S, What), ir_dep_specs(Ss, What).
 ir_dep_spec(typedef(N), typedefs) :- atom(N), \+ ir_dep_plain(N), catch(ccl_typedef_of(N, TT), _, fail), nonvar(TT), ( ccl_gattr_of(TT, deprecated(L, M)) -> NN = N, K = typedef ; ir_dep_td_tag(TT, 40, L, M, NN), K = tag ), !, ir_warn(deprecated(N, M, at(L, NN, K))).
-ir_dep_spec(S, tags) :- compound(S), S =.. [K, Tag, Ms], Ms == none, memberchk(K, [struct, union, enum]), ir_dep_tag(Tag, L, M), !, ( ir_dep_later(Tag, L) -> true ; ir_warn(deprecated(Tag, M, at(L, Tag, tag))) ).   % a tag named, not defined: the lowering's own casts hold the definition
+ir_dep_spec(S, tags) :- compound(S), S =.. [K, Tag, Ms], Ms == none, memberchk(K, [struct, union, enum]), ir_dep_tag(Tag, L, M), !, ir_warn(deprecated(Tag, M, at(L, Tag, tag))).   % a tag named, not defined: the lowering's own casts hold the definition; a use before the attribute is the driver's to drop (dr_dep_early/6)
 ir_dep_spec(_, _).
-%% ... a use before the declaration that has the attribute is none of it (1.6.214): `struct S; void f(struct S *); struct __attribute__((deprecated)) S { int a; };'
-ir_dep_later(Tag, L) :- ccl_lang(c), \+ ( catch('$ir_hfile'(Tag, P), _, fail), P \== none ), ( nb_current('$ir_word_file', WF) -> WF == none ; true ),
-    ( nb_current('$ir_fn', file), nb_current('$ir_gline', L0), integer(L0), L0 > 0 -> true ; nb_current('$ir_line', L0), integer(L0) ), L0 > 0, L0 < L, !.
 %% A TYPEDEF OF A DEPRECATED TAG IS DEPRECATED (1.6.196; clang's getAvailabilityFromDecl asks a typedef's tag, through any typedef of it):
 %% `typedef struct Old Td; Td x;' is `'Td' is deprecated' with the note at Old's attribute. It said nothing
 ir_dep_td_tag(base(Q, Ss), D, L, M, NN) :- D > 0, is_list(Ss), (   Ss = [typedef(N)] -> atom(N), ccl_typedef_of(N, T), nonvar(T), D1 is D - 1, ir_dep_td_tag(T, D1, L, M, NN)
@@ -11034,6 +11032,7 @@ ir_dep_init_(_, _, _).
 ir_dep_record(T1, K, Ms) :- T1 = base(_, [S]), compound(S), S =.. [K, _, _], memberchk(K, [struct, union]), catch(ccl_members_of(T1, Ms0), _, fail),
     findall(M, ( member(M, Ms0), M = member(MT, N, _), ( N \== anon -> true ; nonvar(MT), ir_dep_aggregate(MT) ) ), Ms).
 ir_dep_init_elems([], _, _, _).
+ir_dep_init_elems([item([_|Deep], V)|Is], ET, X, P) :- Deep = [_|_], !, ir_dep_steps(Deep, ET, V, X, P), X0 is X + 1, ir_dep_after(Deep, ET, Is, X0, P, Is1, X1), ir_dep_init_elems(Is1, ET, X1, P).   % `[1].d = 4' said nothing of d (1.6.214)
 ir_dep_init_elems([item(D, V)|Is], ET, X, P) :- ( D == [] -> ir_dep_take(ET, [item([], V)|Is], X, P, Is1, X1) ; ( nonvar(V), V = init(Sub) -> ir_dep_init_(ET, Sub, [X|P]) ; true ), Is1 = Is, X1 is X + 1 ), ir_dep_init_elems(Is1, ET, X1, P).
 ir_dep_items([], _, _, _, _, _).
 ir_dep_items([item(D, V)|Is], Rest0, All, K, X, P) :-
@@ -11041,7 +11040,7 @@ ir_dep_items([item(D, V)|Is], Rest0, All, K, X, P) :-
     ;   D == [], Rest0 = [member(MT, F, _)|After] -> Deep = [], reverse([X|P], Path), Kd = pos(Path)
     ;   fail ), !,
     ir_dep_member_at(F, MT, Kd),
-    (   Deep \== [] -> ir_dep_deep(Deep, MT), X0 is X + 1, ir_dep_after(Deep, MT, Is, X0, P, Is1, X1) ; ir_dep_take(MT, [item([], V)|Is], X, P, Is1, X1) ),
+    (   Deep \== [] -> ir_dep_steps(Deep, MT, V, X, P), X0 is X + 1, ir_dep_after(Deep, MT, Is, X0, P, Is1, X1) ; ir_dep_take(MT, [item([], V)|Is], X, P, Is1, X1) ),
     ( K == union -> ir_dep_items(Is1, [], All, K, X1, P) ; ir_dep_items(Is1, After, All, K, X1, P) ).
 ir_dep_items(_, _, _, _, _, _).
 ir_dep_member_at(F, MT, Kd) :- ( nonvar(MT), ccl_gattr_of(MT, deprecated(L, Msg)) -> ir_warn(deprecated(F, Msg, at(L, F, Kd))) ; true ).
@@ -11063,6 +11062,11 @@ ir_dep_take_ms([member(MT, F, _)|Ms], Is, X, P, Is1, X1) :- reverse([X|P], Path)
 ir_dep_after([field(F)|D], T, Is, X, P, Is1, X1) :- ccl_resolve_type(T, T1), ir_dep_record(T1, K, Ms), append(_, [member(MT, F, _)|After], Ms), !,
     ( D == [] -> Is2 = Is, X2 = X ; ir_dep_after(D, MT, Is, X, P, Is2, X2) ), ( K == union -> Is1 = Is2, X1 = X2 ; ir_dep_take_ms(After, Is2, X2, P, Is1, X1) ).
 ir_dep_after(_, _, Is, X, _, Is, X).
+%% ... each member that a designator of several steps names, and the braced list that it is given (1.6.214), `[1].p = { .b = 4 }'
+ir_dep_steps(Deep, T, V, X, P) :- ir_dep_deep(Deep, T), ( nonvar(V), V = init(Sub), ir_dep_step_type(Deep, T, T1) -> ir_dep_init_(T1, Sub, [X|P]) ; true ).
+ir_dep_step_type([], T, T).
+ir_dep_step_type([field(F)|D], T, T1) :- !, catch(ccl_member_type(T, F, MT), _, fail), nonvar(MT), ir_dep_step_type(D, MT, T1).
+ir_dep_step_type([_|D], T, T1) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), ir_dep_step_type(D, ET, T1).
 ir_dep_deep([], _) :- !.   % a designator's later steps, `.in.c = 1': each member that it names
 ir_dep_deep([field(F)|D], T) :- catch(ccl_member_type(T, F, MT), _, fail), nonvar(MT), !, ir_dep_member_at(F, MT, member), ir_dep_deep(D, MT).
 ir_dep_deep([at(_)|D], T) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), !, ir_dep_deep(D, ET).

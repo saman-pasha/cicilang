@@ -876,8 +876,8 @@ ccl_user_macro_files :- nb_current('$ccl_macros', Ms), Ms \== [],
 %% serves: read under another configuration than the prescan's, in its includer's scope, under a #pragma pack cap -- left its own,
 %% none, for the rest of the includer: `#pragma weak alias = fn' after `#define __STDC_WANT_LIB_EXT2__ 1' and an #include of the
 %% program's own header was `call to undeclared function 'alias'', and a weak declaration after it no weak symbol
-ccl_weak_saved(w(Ns, At, Amb)) :- ( nb_current('$ccl_weak_names', Ns) -> true ; Ns = [] ), ( nb_current('$ccl_weak_at', At) -> true ; At = [] ), ( nb_current('$ccl_weak_amb', Amb) -> true ; Amb = [] ).
-ccl_weak_put(w(Ns, At, Amb)) :- nb_setval('$ccl_weak_names', Ns), nb_setval('$ccl_weak_at', At), nb_setval('$ccl_weak_amb', Amb).
+ccl_weak_saved(w(Ns, At, Amb, Occ)) :- ( nb_current('$ccl_weak_occ', Occ) -> true ; Occ = [] ), ( nb_current('$ccl_weak_names', Ns) -> true ; Ns = [] ), ( nb_current('$ccl_weak_at', At) -> true ; At = [] ), ( nb_current('$ccl_weak_amb', Amb) -> true ; Amb = [] ).
+ccl_weak_put(w(Ns, At, Amb, Occ)) :- nb_setval('$ccl_weak_occ', Occ), nb_setval('$ccl_weak_names', Ns), nb_setval('$ccl_weak_at', At), nb_setval('$ccl_weak_amb', Amb).
 ccl_inscope_push(P) :- ( nb_current('$ccl_inscope', Ps) -> true ; Ps = [] ), nb_setval('$ccl_inscope', [P|Ps]).
 ccl_inscope_pop(P) :- ( nb_current('$ccl_inscope', Ps), selectchk(P, Ps, Ps1) -> nb_setval('$ccl_inscope', Ps1) ; true ).
 %% a preprocessed C++ header stays in the process: <cstdio> alone is 2700
