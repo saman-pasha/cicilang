@@ -10189,7 +10189,7 @@ ccl_braced_temp(Spec, _, Is, compound_lit(T, I)) :- ccl_inst_any, ccl_inst_any_d
 ccl_braced_temp(_, F, Is, braced_temp(call(F, Vs))) :- ccl_item_values(Is, Vs).   % BRACED, to tell it from `T(args)' (reader version 113): a class with an initializer_list constructor takes `T{a, b}' through it FIRST ([over.match.list]); the desugaring decides. The EMPTY list too (reader 224): `T{}' list-initializes, an aggregate by its members, where `T()' value-initializes ([dcl.init.list]/3.4, [dcl.init]/9)
 
 %% a primary is chosen by its token's kind and value: one look, one clause
-ccl_primary(E) --> ccl_peek(K, V), ccl_primary_(K, V, E0), ccl_udl(E0, E).
+ccl_primary(E) --> ccl_peek(K, V), ccl_primary_(K, V, E0), ( { K == p } -> { E = E0 } ; ccl_udl(E0, E) ).   % a group's `)' takes no suffix, `x = (3) y;' (1.6.218)
 %% A USER-DEFINED LITERAL ([lex.ext], C++11; reader version 113): a literal followed by an identifier, `5_km', `1500ms', `"text"s', `'a'_up'.
 %% No valid program has a literal and an identifier side by side (the tokens carry no column, so `5 _km' reads alike, as it spells
 %% back from `-E'), and the lexers stay as they were. The node is udl(Suffix, Literal); the desugaring calls the literal operator
