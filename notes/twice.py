@@ -10,7 +10,7 @@ for L in glob.glob(t+'/test/c/group*/*/LIST'):
         p=l.rstrip('\n').split('|')
         if l.startswith('#') or len(p)<4 or not p[2].endswith('.c') or ' ' in p[2]: continue
         jobs[(os.path.dirname(L),p[2],p[3])]=1
-js=sorted(jobs); f=open(out,'w'); print(len(js),'jobs',file=f,flush=True)
+js=sorted(jobs); js=[j for k,j in enumerate(js) if k%3==1]; f=open(out,'w'); print(len(js),'jobs',file=f,flush=True)
 def one(j,h):
     d,x,fl=j; e=dict(env); e['HOME']=h; r=[]
     for k in range(2):

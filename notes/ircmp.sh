@@ -1,0 +1,3 @@
+# ircmp.sh A B FILE... [-- FLAGS] : the same IR by two trees, and the user time of each
+S=/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad; M=$S/m; A=$1; B=$2; shift 2; F=; while [ $# -gt 0 ]; do [ "$1" = -- ] && { shift; break; }; F="$F $1"; shift; done; d=$M/scratch/me/irc; mkdir -p $d
+for f in $F; do o="$(basename $f)"; for t in $A $B; do (. $M/env.sh $t; . $S/ci/exports.sh; export HOME=$M/scratch/me/tm/hw.mine; { time timeout 600 $t/bin/cicilang++ "$@" -S -emit-llvm $f -o $d/$(basename $t).ll > $d/$(basename $t).out 2>&1 < /dev/null; } 2>&1 | grep user | tr '\n' ' '); done; cmp -s $d/$(basename $A).ll $d/$(basename $B).ll && echo "$o same" || echo "$o DIFFERENT"; done
