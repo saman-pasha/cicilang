@@ -6720,7 +6720,7 @@ ck_restore_keys([], _, St, St).
 ck_restore_keys([K|Ks], St0, St1, St) :- ( ck_state(St0, K, S) -> ck_set(St1, K, S, St2) ; St2 = St1 ), ck_restore_keys(Ks, St0, St2, St).
 ck_may_throw(throw) :- !.
 ck_may_throw(id(free)) :- !, fail.   % the check's own spelling of a delete's deallocation
-ck_may_throw(id(N)) :- atom(N), ( catch(ir_nothrow_callee(N), _, fail) -> true ; ck_c_library_quiet(N) ), !, fail.
+ck_may_throw(id(N)) :- atom(N), ( catch(ir_nothrow_callee(N), _, fail) -> true ; ck_c_library_quiet(N) -> true ; catch(cpp_nx_lazy_holds(N), _, fail) ), !, fail.
 ck_may_throw(F) :- \+ ( catch(ccl_type_of(F, T), _, fail), ccl_resolve_type(T, RT), ( RT = ptr(_, fn(_, _, Q)) ; RT = fn(_, _, Q) ), nonvar(Q), Q = q(_, Qs), memberchk(noexcept, Qs) ).
 ck_c_library_quiet(N) :- catch(cpp_header_c_name(N), _, fail), \+ memberchk(N, [qsort, bsearch]).
 ck_unwind(F, StA) :- ck_temps_unwound(StA, St), nb_getval('$ck_line', L), ck_walk_snapshot(Snap), nb_getval('$ck_loops', Lps), nb_setval('$ck_unwinding', yes),

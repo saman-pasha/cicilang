@@ -1432,16 +1432,23 @@ cpp_nx_member_value(C, E, Ps, V) :- cpp_nx_cond_value(C, E, Ps, V0), assertz('$c
 %% function is noted by a plain noexcept, or its definition's own `bool(true)'. Only where exceptions are on: elsewhere
 %% no call is an invoke
 cpp_nx_note_member(C, Qs, Ps, Fs) :- nb_current('$cpp_throws', yes), cpp_nx_said_nothrow(C, Qs, Ps), !, cpp_nx_note_items(Fs).
+%% ... A LIBRARY FUNCTION'S CONDITION IS KEPT FOR THE SAFE PART (1.6.214; '$cpp_nx_lazy', cpp_nx_lazy_holds/1): `out = std::move(t->v);' of a std::string in a
+%% member function that holds an owner was `owner live where a call may throw', where basic_string's move assignment is `noexcept(__noexcept_move_assign_container<A, Traits>::value)'. The
+%% check asks it where an owner is live at the call, and a condition that is not settled may throw
+cpp_nx_note_member(C, Qs, Ps, Fs) :- nb_current('$cpp_throws', yes), nb_current('$cpp_in_lib', yes), memberchk(noexcept(E), Qs), !,
+    forall(( member(F, Fs), cpp_nx_item_name(F, N) ), assertz('$cpp_nx_lazy'(N, C, E, Ps))).
 cpp_nx_note_member(_, _, _, _).
 cpp_nx_note_dtor(C, Fs) :- nb_current('$cpp_throws', yes), cpp_dtor_nothrow(C), !, cpp_nx_note_items(Fs).
 cpp_nx_note_dtor(_, _).
 cpp_nx_note_fn(NxD, N, Name, Ps) :- nb_current('$cpp_throws', yes), cpp_fn_nothrow_def(NxD, N, Name, Ps), !, ccl_set_add('$cpp_nxfns', Name).
+cpp_nx_note_fn(def(Cx, E), _, Name, Ps) :- nb_current('$cpp_throws', yes), nb_current('$cpp_in_lib', yes), !, assertz('$cpp_nx_lazy'(Name, Cx, E, Ps)).   % (1.6.214, cpp_nx_lazy_holds/1)
 cpp_nx_note_fn(_, _, _, _).
 cpp_fn_nothrow_def(def(_, E), _, _, _) :- E == bool(true), !.
 cpp_fn_nothrow_def(def(Cx, E), _, _, Ps) :- !, nb_getval('$cpp_in_lib', no), cpp_nx_cond_value(Cx, E, Ps, true).
 cpp_fn_nothrow_def(none, N, N, _) :- nb_current('$cpp_in_lib', yes), ccl_lib_nothrow(N), \+ '$cpp_nxsrc'(N, _, _), !.   % a library function by its summary's set; the program's definition carries its own (ccl_nx_sto/3)
 cpp_nx_said_nothrow(_, Qs, _) :- memberchk(noexcept, Qs), !.
 cpp_nx_said_nothrow(C, Qs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_qs_nothrow(C, Qs, Ps).
+cpp_nx_lazy_holds(N) :- '$cpp_nx_lazy'(N, C, E, Ps), !, catch(cpp_isolated(cpp_nx_in(C, cpp_in_frame(( ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = [] ), ( catch(ccl_declare_params(Ps1), _, true) -> true ; true ), cpp_unevaluated(cpp_expr(C, E, E1)), cpp_const_bool(E1, V) )))), _, fail), V == true.
 cpp_nx_note_items([]).
 cpp_nx_note_items([F|Fs]) :- ( cpp_nx_item_name(F, N) -> ccl_set_add('$cpp_nxfns', N) ; true ), cpp_nx_note_items(Fs).
 cpp_nx_item_name(function(_, _, _, N, _, _, _), N) :- atom(N).
