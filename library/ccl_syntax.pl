@@ -1935,7 +1935,7 @@ ccl_fold_folds(B) :- \+ catch(ck_runtime_term(B, []), _, fail).
 %% A WORD THAT THE READ SAYS OF A DECLARATION (1.6.196), w(File, Line, Words, Flag, Notes), among the folds' notes: the lowering says
 %% it (ir_item/1) as ir_say/2's
 ccl_say_note(L, W, K, Ns) :- ccl_here(F, _), ccl_gnu_note(w(F, L, W, K, Ns)).
-ccl_gnu_note(X) :- ( nb_current('$ccl_gnu_folds', Fs0) -> true ; Fs0 = [] ), ( X = l(_, _, undeclared_fn(N), _, _), memberchk(l(_, _, undeclared_fn(N), _, file), Fs0) -> true ; X = g(_, _, G, _), G \== '', memberchk(X, Fs0) -> true ;  ( X = w(_, _, _, _, _-_) ; X = w(_, _, _, ' [-Wgnu-variable-sized-type-not-at-end]', _) ; X = w(_, _, _, ' [-Wpredefined-identifier-outside-function]', _) ), memberchk(X, Fs0) -> true ; nb_setval('$ccl_gnu_folds', [X|Fs0]) ).   % a list that the read meets twice says its words once (1.6.196), a block's struct's member's bound that folds too (1.6.214)
+ccl_gnu_note(X) :- ( nb_current('$ccl_gnu_folds', Fs0) -> true ; Fs0 = [] ), ( X = l(_, _, undeclared_fn(N), _, _), memberchk(l(_, _, undeclared_fn(N), _, file), Fs0) -> true ; X = g(_, _, G, _), G \== '', memberchk(X, Fs0) -> true ;  ( X = w(_, _, _, _, _-_) ; X = w(_, _, _, ' [-Wgnu-variable-sized-type-not-at-end]', _) ; X = w(_, _, _, ' [-Wpredefined-identifier-outside-function]', _) ; X = w(_, _, _, ' [-Wbitfield-width]', _) ), memberchk(X, Fs0) -> true ; nb_setval('$ccl_gnu_folds', [X|Fs0]) ).   % a list that the read meets twice says its words once (1.6.196), a block's struct's member's bound that folds too (1.6.214)
 %% A COMMA IN A CONSTANT THAT THE READ FOLDS (1.6.184; clang's DiagnoseCommaOperator, `left operand of comma operator has no effect'
 %% [-Wunused-value]), in C and in C++: an array's bound in every declarator and type's name, a bit-field's width, a case's value,
 %% an alignment's argument, an enumerator's value, a static assertion's condition and a file's object's initializer -- the read
@@ -6730,6 +6730,7 @@ ccl_scan_mts([tok(kw, typedef, _)|Ts], 1) :- !, ( ccl_scan_semi(Ts, none, Last, 
 %% template). libc++ 18's stop_callback delegates `: stop_callback(__private_tag{}, ...)' in its public constructors and
 %% declares `struct __private_tag {};' under `private:' after them, and read in order the braced temporary of an unknown
 %% name stopped the read of <stop_token> at its first constructor: `std::stop_source' was no type.
+ccl_scan_mts([tok(kw, friend, _), tok(kw, K, _), tok(id, N, _), T|Ts], 1) :- memberchk(K, [struct, class, union]), T = tok(p, ';', _), !, ( ccl_known_template(N) -> true ; ccl_add_env(N) ), ccl_scan_mts(Ts, 1).   % a friend is no name of the class (1.6.214)
 ccl_scan_mts([tok(kw, K, _), tok(id, N, _), T|Ts], 1) :- memberchk(K, [struct, class, union]), ccl_scan_type_head(T), !,
     ( ccl_known_template(N) -> true ; ccl_add_env(N) ), cpp_nsh_class(t, N), ccl_scan_mts([T|Ts], 1).
 ccl_scan_mts([tok(kw, enum, _)|Ts0], 1) :- ( Ts0 = [tok(kw, K, _)|Ts1], memberchk(K, [class, struct]) -> true ; Ts1 = Ts0 ), Ts1 = [tok(id, N, _), T|Ts], ccl_scan_type_head(T), !,
@@ -6798,7 +6799,7 @@ ccl_class_bare(N, N).
 %% of a member that is defined out of its class is (ccl_cls_enter/2). C++ and the program's own text alone: a library
 %% header's read calls no macro (ccl_lib_unit/1), and C's members are no names in a scope
 ccl_cls_names_ahead(N, Bs, O, S, S) :- ccl_lang(cpp), ccl_prog_text, !,
-    ( S = [tok(p, '{', _)|R] -> true ; R = S ), ccl_cls_scan(R, 1, 0, no, [], Ns0), forall(member(Nx, Ns0), cpp_nsh_class(v, Nx)), ccl_cls_bases(Bs, Ns0, Ns),
+    ( S = [tok(p, '{', _)|R] -> true ; R = S ), ccl_cls_scan(R, 1, 0, no, [], Ns0), cpp_nsh_members(R, Ns0), ccl_cls_bases(Bs, Ns0, Ns),
     ccl_cls_key_enc(E), ( ccl_class_base(N, K), K \== anon -> ccl_cls_key_now(E, K, QK), ccl_cls_record(K, QK, Ns) ; K = anon, QK = anon ), ccl_cls_push(Ns, O), ccl_cls_tns_open(R), ccl_cls_types_open(E, QK, Bs), ccl_cls_key_top(QK), ccl_cls_body_top(R).
 ccl_cls_names_ahead(_, _, keep, S, S).
 %% the names that a class's members declare, from its body's tokens: an identifier at the body's own depth and outside
@@ -7292,7 +7293,15 @@ ccl_cr_ctor_data(Ms) :- ( ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), is
     nb_current('$ccl_mlines', Ls), member(m(N, _, L), Ls) -> ccl_here(F, _), ccl_cr_own_words(N, W), ccl_refuse_on(F, L, W) ; true ).
 %% ... the form of one member: an operator's count, a default that is missing
 ccl_cr_member_form(method(_, Qs, _, N, Ps, V, _), Sp) :- ( N = operator(Op) -> Sp = s(L, _, _), ( memberchk(static, Qs) -> K = 0 ; K = 1 ), ccl_op_form(Op, Ps, V, K, L) ; Sp = s(L, _, _), ccl_defaults_form(Ps, L) ).
-ccl_cr_member_form(ctor(_, _, Ps, _, _), s(L, _, _)) :- ccl_defaults_form(Ps, L).
+ccl_cr_member_form(ctor(_, Qs, Ps, _, _), s(L, _, _)) :- ccl_xtor_form(constructor, Qs, L), ccl_defaults_form(Ps, L).
+ccl_cr_member_form(dtor(_, Qs, _), s(L, _, _)) :- ccl_xtor_form(destructor, Qs, L).
+%% A CONSTRUCTOR'S AND A DESTRUCTOR'S SPECIFIERS (1.6.214; [class.ctor.general]/3, [class.dtor]/1, [dcl.fct.spec]/3): `virtual S();', `static ~S();', `S(long) const;', `S(float) override;' and `explicit ~S();' were built
+ccl_xtor_form(K, Qs, L) :- ccl_here(F, _), forall(( member(Q, Qs), ccl_xtor_word(K, Q, W) ), ccl_refuse_on(F, L, W)).
+ccl_xtor_word(K, Q, [K, ' cannot be declared \'', Q, '\'']) :- ( Q == static -> true ; Q == virtual, K == constructor ).
+ccl_xtor_word(K, Q, ['\'', Q, '\' qualifier is not allowed on a ', K]) :- memberchk(Q, [const, volatile]).
+ccl_xtor_word(K, refq(R), ['ref-qualifier \'', P, '\' is not allowed on a ', K]) :- memberchk(R-P, [lvalue-'&', rvalue-'&&']).
+ccl_xtor_word(constructor, Q, ['only virtual member functions can be marked \'', Q, '\'']) :- memberchk(Q, [override, final]).
+ccl_xtor_word(destructor, explicit, ['\'explicit\' can only be applied to a constructor or conversion function']).
 %% AN OPERATOR'S PARAMETERS (1.6.196; [over.oper.general]/7, [over.binary], [over.unary]): their count, a member's object among them, and of a function that is no member one of a class or an
 %% enumeration; `=', `[]', `->' and `()' are members. K is 1 for a member of an object, 0 for a static one and a free function
 ccl_op_form(Op, Ps, V, K, L) :- \+ ( member(P, Ps), ( ccl_ool_pack(P) ; P = param(this(_), _) ) ), V == false, ccl_op_arity(Op, Ns, Wd), length(Ps, N0), N is N0 + K, \+ memberchk(N, Ns), !,

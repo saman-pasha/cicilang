@@ -5769,6 +5769,7 @@ dr_note_place(decl(N, L1), F, L) :- dr_name_decl_line(F, N, L1, L).   % the decl
 dr_note_place(near(N, L1), F, L) :- dr_en_any(F, N, L1, L).   % ... a parameter's too, the nearest (1.6.214)
 dr_note_place(local(N, L1), F, L) :- dr_file_tokens(F, Ts), ( dr_local_line(Ts, N, L1, [f(0, 0, 0)], L) -> true ; dr_name_decl_line(F, N, L1, L) ).   % the declaration of a local or a parameter that a line sees (1.6.214, cpp_uncap_say/1)
 dr_note_place(close(L0), F, L) :- dr_close_line(F, L0, L).   % the closing brace of the body that begins at a line or after it
+dr_note_place(P0, F, L) :- compound(P0), arg(1, P0, C0), atom(C0), ( P0 = class(_), P = class(C) ; P0 = member(_, M), P = member(C, M) ), sub_atom(C0, B, _, _, '.local_'), B > 0, !, sub_atom(C0, 0, B, _, C), dr_note_place(P, F, L).   % ... a block's class by the name that the program writes (1.6.214)
 dr_note_place(member(C0, M), F, L) :- dr_class_scoped(C0, F, _, R), dr_name_at(R, 0, M, L), !.   % ... of two classes of one name in two scopes the one that the word names (1.6.214)
 dr_note_place(class(C0), F, L) :- dr_class_scoped(C0, F, L, _), !.
 dr_note_place(member(C0, M), F, L) :- dr_class_plain(C0, C), dr_member_line(F, C, M, L).
