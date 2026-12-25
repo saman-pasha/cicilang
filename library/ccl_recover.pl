@@ -69,7 +69,15 @@ ir_rc_typo_scope(_, _).
 %% an undeclared name of a statement of several lines is said at its own: its first token from the statement's line on, before the
 %% statement's `;' or a brace, no member's
 ir_rc_name_line(error(not_lowered(W), _), P, L0, L) :- ( W = undeclared_use(N) ; W = undeclared_call(N) ; W = undeclared_gcall(N) ), atom(N), integer(L0), L0 > 0, ( P == none -> nb_current('$ccl_src_file', F) ; F = P ), atom(F), catch(dr_en_toks(F, Ts), _, fail), ir_rc_name_at(Ts, L0, N, none, L), !.
+%% ... a call of what is no function at the parenthesis that calls it (1.6.214): `k = 3' with no `;' before `(*p)++;' on the next line
+ir_rc_name_line(error(not_lowered(not_callable(_)), _), P, L0, L) :- ccl_lang(c), integer(L0), L0 > 0, ( P == none -> nb_current('$ccl_src_file', F) ; F = P ), atom(F), catch(dr_vp_tokens(F, L0, Xs), _, fail),
+    findall(LT, ( append(Pre, [A, tok(p, '(', LT)|_], Xs), reverse(Pre, Rs), ir_rc_object_called(A, Rs) ), LTs), ( nb_current('$ir_rc_called', F-L0-K0) -> K is K0 + 1 ; K = 1 ), nth1(K, LTs, LT1), !, nb_setval('$ir_rc_called', F-L0-K), dr_line_file(LT1, L).
 ir_rc_name_line(_, _, L, L).
+ir_rc_object_called(tok(id, N, _), [tok(p, D, _)|_]) :- memberchk(D, ['.', '->']), !, nb_current('$ccl_src_file', F), catch(dr_file_tokens(F, Ts), _, fail), \+ append(_, [tok(p, '*', _), tok(id, N, _), tok(p, ')', _), tok(p, '(', _)|_], Ts).   % a member that the file declares no pointer to a function
+ir_rc_object_called(tok(id, N, _), _) :- !, atom(N), catch(ccl_type_of(id(N), T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), R \= fn(_, _, _), \+ ( R = ptr(_, X), catch(ccl_resolve_type(X, fn(_, _, _)), _, fail) ).
+ir_rc_object_called(tok(p, ']', _), _) :- !.
+ir_rc_object_called(tok(p, ')', _), Rs) :- !, dr_syn_past_open(Rs, 0, [B|Bs]), append(In, [tok(p, '(', _), B|Bs], Rs), last(In, I), \+ ( I = tok(kw, W, _), ( dr_syn_type_word(W) ; memberchk(W, [struct, union, enum, const, volatile]) ) ), \+ ( I = tok(id, W, _), dr_syn_typedef(W) ), \+ ( B = tok(kw, W, _), memberchk(W, [if, while, for, switch, sizeof]) ).
+ir_rc_object_called(tok(K, _, _), _) :- dr_syn_lit(K).
 ir_rc_name_at([tok(_, _, L)|Ts], L0, N, Pv, L1) :- integer(L), L < L0, !, ir_rc_name_at(Ts, L0, N, Pv, L1).
 ir_rc_name_at([tok(K, V, L)|Ts], L0, N, Pv, L1) :- ( K == id, V == N, \+ memberchk(Pv, ['.', '->']) -> L1 = L ; K == p, memberchk(V, [';', '{', '}']), L > L0 -> fail ; ir_rc_name_at(Ts, L0, N, V, L1) ).
 ir_rc_put(w(err(E, N), P, L)) :- E = error(not_lowered(incomplete_tentative(_)), _), \+ nb_current('$ir_rc_end', yes), !, nb_getval('$ir_rc_tents', Ts), nb_setval('$ir_rc_tents', [w(err(E, N), P, L)|Ts]).   % a tentative definition's at the unit's end, as clang says it
@@ -720,6 +728,9 @@ ccl_rc_fix(M, _, [tok(id, _, _), T|Ts], [T|Ts]) :- atom(M), sub_atom(M, 0, _, _,
 %% ... a function defined in a block is its declaration and the block goes on (1.6.199; clang's SkipMalformedDecl after it): each such
 %% definition has its error, and the end of the file with the block open its own
 ccl_rc_fix(M, _, Ts0, Ts) :- M == 'function definition is not allowed here', ccl_rc_fndef(Ts0, [], [], Ts), !, nb_setval('$ccl_rc_last', none).
+%% ... a type in a call's place whose `)' an operand follows, `k = 3' and `(void) q;' on the next line: the call is left out, its `;' is an error too, and the operand's statement stands (1.6.214)
+ccl_rc_fix(M, K, Ts0, Ts) :- M == 'expected expression', integer(K), ccl_lang(c), length(Ts0, N), P is N - K, P > 0, length(Pre, P), append(Pre, Ft0, Ts0), ( Ft0 = [tok(p, '(', _)|Ft] -> true ; Ft = Ft0, last(Pre, tok(p, '(', _)) ), Ft = [tok(kw, _, _)|_], ccl_rc_to_close(Ft, ')', 0, [tok(p, ')', Lc), T|R]), ( T = tok(id, _, _) ; T = tok(Kt, _, _), dr_syn_lit(Kt) ),
+    ccl_rc_stray_start(Pre, Pre1, _), nb_getval('$ccl_soft', [error(said(Ws), Wh)|Es]), memberchk(err(F, _, Kd, _), Ws), !, append(Ws, [err(F, Lc, Kd, ['expected \';\' after expression'])], Ws1), nb_setval('$ccl_soft', [error(said(Ws1), Wh)|Es]), append(Pre1, [T|R], Ts).
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), nb_current('$dr_stray', K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, [_|R], Ts0), ccl_rc_stray(M, R, Pre, Ts), !.
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, Fault, Ts0), ccl_rc_at(M, Fault, Pre, Ts), !.
 %% ... A STATEMENT OF A BLOCK THAT NO FORM PUTS RIGHT IS LEFT OUT ALONE (1.6.214; clang's parser skips an invalid statement up to its `;'), at the stop's token, or, where the reader
@@ -749,7 +760,7 @@ ccl_rc_open_brace([tok(p, P, _)|Rs], D, Bs) :- memberchk(P, ['{', '}']), !, ( P 
 ccl_rc_open_brace([_|Rs], D, Bs) :- ccl_rc_open_brace(Rs, D, Bs).
 ccl_rc_fndef([T|Ts], St, Hd, [T|Out]) :- T = tok(p, P, _), memberchk(P, [';', '{', '}']), !,
     ( P == '{' -> ( dr_fd_nonblock(Hd) -> St1 = [o|St] ; St1 = [b|St] ) ; P == '}' -> ( St = [_|St1] -> true ; St1 = [] ) ; St1 = St ),
-    ( St1 = [b|_], dr_fd_head(Ts, _) -> append(H, [tok(p, '{', L0)|R], Ts), !, ( ccl_rc_block(R, 1, R1) -> true ; R1 = [] ), ( append(B, R1, R), last(B, tok(_, _, L)) -> true ; L = L0 ), append(H, [tok(p, ';', L)|R1], Out) ; ccl_rc_fndef(Ts, St1, [], Out) ).
+    ( St1 = [b|_], dr_fd_head(Ts, _) -> append(H, [tok(p, '{', L0)|R], Ts), !, ( ccl_rc_block(R, 1, R1) -> true ; R1 = [] ), ( append(B, R1, R), last(B, tok(_, _, L)) -> true ; L = L0 ), findall(X, ( member(X, H), \+ X = tok(kw, static, _) ), H1), append(H1, [tok(p, ';', L)|R1], Out) ; ccl_rc_fndef(Ts, St1, [], Out) ).   % a static one's word is none of the block's declaration (1.6.214)
 ccl_rc_fndef([T|Ts], St, Hd, [T|Out]) :- ccl_rc_fndef(Ts, St, [T|Hd], Out).
 %% A TOKEN THAT FITS NO PLACE (1.6.204, dr_stray_stop/5), left out as clang's parser skips it: to the `)' or the `]' that closes what
 %% it stands in; after an expression a `;' is put in and the token begins the next statement, `expected expression'; a declaration

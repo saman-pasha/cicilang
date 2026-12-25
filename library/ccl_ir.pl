@@ -2710,7 +2710,7 @@ ir_anon_number([], _, []).
 ir_anon_number([d(Ms, Ns)|Ds], G, [g(G, Ms, Ns)|L]) :- G1 is G + 1, ir_anon_number(Ds, G1, L).
 ir_anon_decl(Is, Ms, Ns) :- member(I, Is), ( I = typedef(_, Vs) -> is_list(Vs), once(( member(var(_, T, _), Vs), ir_anon_record(T, Ms) )), findall(N, ( member(var(N, T1, _), Vs), ir_anon_record(T1, _) ), Ns) ; I = include(_, _, file(_, _, unit(Js))) -> ir_anon_decl(Js, Ms, Ns) ; I = '$splice'(Js), ir_anon_decl(Js, Ms, Ns) ).
 ir_record_mismatch(L0, LL) :- L0 \== LL, ir_named_ll(LL), ( ir_named_ll(L0) ; ir_bits(L0, _) ; ir_fp_ll(L0) ; L0 == ptr ).
-ir_no_conversion(From, To) :- ccl_lang(c), nb_current('$ir_conv_site', site(S0, E)), !, ( S0 = assigning(Lv) -> S = assigning ; S = S0 ), ir_site_from_type(E, From, F1), ir_type_aka(F1, A), ( nonvar(Lv) -> ir_src_aka(Lv, To, B) ; ir_type_aka(To, B) ),   % the place by its own typedef (1.6.196)
+ir_no_conversion(From, To0) :- ccl_lang(c), nb_current('$ir_conv_site', site(S0, E)), !, ( S0 = assigning(Lv) -> S = assigning ; S = S0 ), ( S == passing -> ir_value_type(To0, To) ; To = To0 ), ir_site_from_type(E, From, F1), ir_type_aka(F1, A), ( nonvar(Lv) -> ir_src_aka(Lv, To, B) ; ir_type_aka(To, B) ),   % the place by its own typedef (1.6.196)
     ir_fix_hint(E, F1, To, H),
     ir_fail(site_conversion(S, A, B, H)).
 %% ... AND IN C++, clang++'s words of the site (1.6.59): an initialization's `no viable conversion from 'S' to 'int *'', an
@@ -3114,6 +3114,8 @@ ir_nullptr_operands(Op, EA, TA, EB, TB) :- ccl_lang(c), ( ccl_nullptr_type(TA), 
     \+ ( memberchk(Op, ['==', '!=']), ( ccl_nullptr_type(T) ; catch(ccl_resolve_type(T, ptr(_, _)), _, fail) ; catch(ir_null_ptr_const(E), _, fail) ) ).
 ir_va_to(PT) :- ( ccl_lang(c), ir_arch(sysv), ir_va_list_named(PT, 8) -> V = yes ; V = no ), nb_setval('$ir_va_to', V).
 ir_va_words(T) :- catch(ccl_resolve_type(T, ptr(_, E)), _, fail), catch(ccl_resolve_type(E, base(_, S)), _, fail), msort(S, [long, unsigned]).
+%% ... a value's type has no qualifier of its own, nor a typedef's that gives one (1.6.214): a parameter `const S s' takes an `'S'', an argument of a format that is a `CI' of `typedef const int CI;' is an `'int''
+ir_value_type(T, V) :- ir_unqual(T, U), ( U = base(_, [typedef(N)]), atom(N), catch(ccl_resolve_type(U, R), _, fail), ir_top_quals(R, [_|_]), catch(ccl_typedef_of(N, D), _, fail) -> ir_value_type(D, V) ; V = U ).
 %% ... an error that clang makes of a warning's group leaves the expression whole (1.6.196; -Wint-conversion, -Wincompatible-pointer-types): in the build that goes on
 %% the value is converted as a cast converts it, and what stands around it has its words, `strlen(5);' the unused result's, `{ "a", 2, 3 }' the excess item's
 ir_fail_on(What, E) :-
@@ -5960,7 +5962,7 @@ ir_fmt_arg(K, Ch, LM, Tx, A, C, J) :- ir_fmt_want(K, Ch, LM, Want), Want \== non
     ;   ir_fmt_lit_char(A, LM) -> ( Want = want(E, _), ir_fmt_m(E, int, match) -> true ; ir_fmt_words(Want, base([], [char]), no, W), ir_warn(fmt(C, arg(J), W)) )
     ;   U = enum(_, _), Want = want(WE, _), ir_fmt_enum_promo(T1, PE), ir_fmt_m(WE, PE, match) -> true
     ;   \+ ( ir_fmt_scoped_ptr(T1), Want \= want(voidp, _) ), ir_fmt_ok(Want, U) -> true
-    ;   ( U = enum(_, UT) -> ir_fmt_words(Want, UT, yes, W) ; ( cpp_src_type(A, T2), \+ catch(ccl_resolve_type(T2, arr(_, _)), _, fail) -> true ; T2 = T1 ), ir_fmt_value_type(T2, T3), ir_fmt_words(Want, T3, no, W) ), ir_warn(fmt(C, arg(J), W)) ).   % a value has no qualifier of its own (1.6.214): `const int k' was a `'const int''
+    ;   ( U = enum(_, UT) -> ir_fmt_words(Want, UT, yes, W) ; ( cpp_src_type(A, T2), \+ catch(ccl_resolve_type(T2, arr(_, _)), _, fail) -> true ; T2 = T1 ), ir_value_type(T2, T3), ir_fmt_words(Want, T3, no, W) ), ir_warn(fmt(C, arg(J), W)) ).   % a value has no qualifier of its own (1.6.214): `const int k' was a `'const int''
 %% A C++ UNSCOPED ENUMERATION OF NO WRITTEN TYPE IS HELD FIRST AT THE TYPE THAT IT PROMOTES TO (1.6.170; [conv.prom]/3, clang's
 %% checkFormatExpr over the promoted argument): `enum E { E0, E1 }', an unsigned int whose values an int holds, promotes to an int, and
 %% `%lc' on a Darwin target, whose wint_t is an int, takes it with no word, where C's, which promotes to its unsigned int, is told
@@ -5976,7 +5978,6 @@ ir_fmt_scoped_ptr(T) :- catch(ccl_resolve_type(T, ptr(_, P)), _, fail), catch(cc
 ir_fmt_lit_char(chr(V), LM) :- ccl_lang(c), integer(V), V >= 0, V =< 255, LM \= lm(hh, _).
 ir_fmt_lit_char(wchr(V), LM) :- ccl_lang(c), \+ ccl_wchar_unsigned, integer(V), V >= 0, V =< 255, LM \= lm(hh, _).   % a wide one whose type is an int (1.6.110)
 ir_fmt_words(want(_, Rep), T, Under, type(Rep, Tx, Under)) :- ir_fmt_tx(T, Tx).
-ir_fmt_value_type(T, V) :- ir_unqual(T, U), ( U = base(_, [typedef(_)]), catch(ccl_resolve_type(U, R), _, fail), ir_top_quals(R, [_|_]) -> ir_unqual(R, V) ; V = U ).   % a typedef of a const type is none of the value's
 ir_fmt_tx('$size_t', Tx) :- !, char_code(K, 1), atomic_list_concat(['__size_t'' (aka ''unsigned long', K], Tx).
 ir_fmt_tx('$ptrdiff_t', Tx) :- !, char_code(K, 1), atomic_list_concat(['__ptrdiff_t'' (aka ''long', K], Tx).
 ir_fmt_tx('$mty'(M, T), Tx) :- !, ( catch(ccl_resolve_type(T, R), _, fail), R = base(_, _) -> true ; R = T ), ir_type_text(R, Tx0), char_code(K, 1), atomic_list_concat([M, ''' (aka ''', Tx0, K], Tx).
@@ -8221,7 +8222,7 @@ ir_args_([A|As], [param(PT0, _)|Ps], R0, Parts, PLLs) :- ir_va_list_copied(PT0),
     atomic_list_concat(['ptr ', Tmp], P1), ir_args_(As, Ps, R1, P2, L2), Parts = [P1|P2], PLLs = [ptr|L2].
 ir_args_([A|As], [param(PT0, PN0)|Ps], R0, Parts, PLLs) :- !,
     ir_param_abi(PT0, PT, Abi, R0, R1), ir_expr(A, V0, T0, L0), ( ccl_void_typed(T0) -> ir_arg_note(Ps, _) ; true ), ir_void_check(passing, T0, PT),
-    (   ( Abi == scalar ; ir_abi_converts(PT) ) -> ir_type(PT, PL), ir_arg_note(Ps, PN0), ir_va_to(PT0), ir_int_ptr_check(passing, A, T0, PT), nb_setval('$ir_va_to', no), ( PN0 == this -> CF = yes ; CF = no ), ir_base_freed(CF, ir_site(passing, A, ir_convert(V0, T0, L0, PT, PL, V)))   % ... and a _BitInt that crosses in pieces or in memory (1.6.57): `h48(x / 7, 7)' stored the i64 as its i48
+    (   ( Abi == scalar ; ir_abi_converts(PT) ) -> ir_type(PT, PL), ir_arg_note(Ps, PN0), ir_va_to(PT0), ( ccl_lang(c) -> ir_value_type(PT, PTv) ; PTv = PT ), ir_int_ptr_check(passing, A, T0, PTv), nb_setval('$ir_va_to', no), ( PN0 == this -> CF = yes ; CF = no ), ir_base_freed(CF, ir_site(passing, A, ir_convert(V0, T0, L0, PT, PL, V)))   % ... and a _BitInt that crosses in pieces or in memory (1.6.57): `h48(x / 7, 7)' stored the i64 as its i48
     ;   ir_transparent_union(PT), ir_type(PT, PL), L0 \== PL -> ir_tmp(PL, Tmp), ir_ins(['store ', L0, ' ', V0, ', ptr ', Tmp]), ir_fresh(V), ir_ins([V, ' = load ', PL, ', ptr ', Tmp])   % GCC'S TRANSPARENT UNION (1.6.83): an argument of a member's type is the union of it, passed as the first member, as its bytes lie
     ;   ir_ref_value_type(T0, RV) -> ir_type(PT, PL), ir_convert(V0, RV, L0, PT, PL, V)   % A REFERENCE HANDED TO A BY-VALUE AGGREGATE PARAMETER IS READ THROUGH (0.112): its value is the address, and `std::invoke' of a generic lambda forwards `_Args &&' to an `auto' parameter -- stored as the struct, LLVM refused `store %struct.monostate ptr'
     ;   ir_type(PT, PL), ( ir_record_mismatch(L0, PL) ; ir_value_apart(A, T0, PT0) ) -> ir_arg_note(Ps, PN0), ir_site(passing, A, ir_no_conversion(T0, PT))   % a value of another type handed to a record parameter (0.286): it was stored as the parameter's type, and LLVM refused the text
@@ -8946,6 +8947,7 @@ ir_own_lists_of([], []).
 ir_own_lists_of([item(_, V)|Is], Ls) :- ( nonvar(V), V = init(L) -> Ls = [L|Ls1] ; Ls = Ls1 ), ir_own_lists_of(Is, Ls1).
 ir_own_list(L) :- catch(b_getval('$ir_own_lists', Ls), _, fail), is_list(Ls), member(X, Ls), same_term(X, L), !.
 ir_with_flag(K, V, G) :- ( nb_current(K, O) -> true ; O = no ), nb_setval(K, V), ( catch(G, X, ( nb_setval(K, O), throw(X) )) -> nb_setval(K, O) ; nb_setval(K, O), fail ).
+ir_excess_warn(_) :- ccl_lang(c), nb_current('$ir_mpoison', [_|_]), !.   % a record with a member that is refused is initialized with no word (1.6.214)
 ir_excess_warn(What) :- ir_warn(What).
 %% AN ITEM THAT OVERRIDES AN EARLIER ONE OF THE SAME SUBOBJECT (1.6.115; C17 6.7.9/19, clang's diagnoseInitOverride, its
 %% -Winitializer-overrides): `{ .a = 1, .b = 2, .a = 3 }', `{ [1] = 4, [1] = 5 }', `{ .x = { 1, 2 }, .x.a = 7 }', a union's second
@@ -11642,8 +11644,8 @@ ir_void_variable(T) :- ( ir_typeof_words(T, W) -> ir_fail(void_variable_as(W)) ;
 %% ... AND A FILE'S VARIABLE OF TYPE void (1.6.196; C17 6.2.5/19, 6.7/7, [basic.types.general]/5): `void v;' and `static void sv;' at
 %% file scope were taken with no word, where a local was refused; `extern void ev;' is C's
 ir_incomplete_vars(Vs, Sto, global) :- Sto \== extern, Sto \== typedef, member(var(_, T, _), Vs), catch(( ccl_resolve_type(T, T1), ccl_void_typed(T1) ), _, fail), !, ( nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ir_void_variable(T).
-ir_incomplete_vars(Vs, Sto, K) :- Sto \== extern, member(var(_, T0, _), Vs), ( ccl_lang(cpp), Sto \== typedef -> ir_array_element(T0, T) ; T = T0 ), ir_incomplete_type(T, W), !,   % C++'s array of one by its element (1.6.214)
-    ( K == global, ccl_lang(c) -> ir_type_refuse(incomplete_tentative(W)) ; ir_type_refuse(incomplete_var(W)) ).
+ir_incomplete_vars(Vs, Sto, K) :- Sto \== extern, member(var(_, T0, I0), Vs), ( ccl_lang(cpp), Sto \== typedef -> ir_array_element(T0, T) ; T = T0 ), ir_incomplete_type(T, W), !,   % C++'s array of one by its element (1.6.214)
+    ( K == global, ccl_lang(c), I0 == none -> ir_type_refuse(incomplete_tentative(W)) ; ir_type_refuse(incomplete_var(W)) ).
 ir_incomplete_vars(_, _, _).
 ir_array_element(T0, T) :- ( compound(T0), T0 = arr(_, E) -> ir_array_element(E, T) ; T = T0 ).
 ir_incomplete_sig(Ret, _, _) :- ir_incomplete_type(Ret, W), !, ir_type_refuse(incomplete_result(W)).

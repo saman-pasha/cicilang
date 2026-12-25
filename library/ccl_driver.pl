@@ -1953,6 +1953,9 @@ dr_syn_walk([tok(p, ',', _), tok(p, '=', L)|_], _, St, H, _, L, [W]) :- dr_syn_o
 %% ... a declaration in the parentheses of a name that nothing declares, `fro (int j = 0; ...)' (1.6.214)
 dr_syn_walk([tok(p, '(', _), tok(kw, W, L1), T|_], s(P, _, _), St, _, _, L, [Wd]) :- memberchk(b, St), dr_syn_type_word(W), ( T = tok(id, _, L2) -> true ; T = tok(p, '*', L2) ), ( P = tok(id, _, _) -> dr_syn_nodecl(P) ; ccl_lang(cpp), P = tok(kw, while, _), St = [do|_] ), !,
     ( ccl_lang(cpp) -> L = L2, Wd = 'expected \'(\' for function-style cast or type construction' ; L = L1, Wd = 'expected expression' ).
+%% ... A TYPE WHERE A CALL'S ARGUMENT STANDS (1.6.214), C's: `k = foo(int a);', and a cast that begins the line after a statement with no `;', `k = 3' and `(void) q;', which clang reads as a call too
+dr_syn_walk([tok(p, '(', Lp), tok(kw, W, L)|R], s(P, _, _), St, H, _, L, ['expected expression']) :- \+ ccl_lang(cpp), memberchk(b, St), ( dr_syn_type_word(W) -> true ; memberchk(W, [struct, union, enum, const, volatile]) ),
+    dr_syn_before([tok(p, '(', Lp), tok(kw, W, L)|R], Rs), dr_syn_calls(P, Rs), ( dr_syn_decl_head(H) -> memberchk(tok(p, '=', _), H), \+ Rs = [_, tok(p, ',', _)|_] ; true ), !.
 %% ... C++'s `using X = int' with no `;' before the next declaration, `using namespace;', `using X = ;' and a named cast with no `<' or no `(' (1.6.214)
 dr_syn_walk([V, tok(kw, Wt, _)|_], _, _, [tok(kw, using, _)|_], _, L, ['expected '';'' after alias declaration']) :- memberchk(Wt, [using, namespace, template, typedef, struct, class, union, enum, static, extern, return]), b_getval('$dr_syn_at', At), \+ dr_syn_no_init(At),
     ( V = tok(id, _, L) -> true ; V = tok(p, Vp, L), memberchk(Vp, ['>', '*', '&', '&&', ')', ']']) -> true ; V = tok(kw, Vw, L), dr_syn_type_word(Vw) ), !.
@@ -2406,6 +2409,13 @@ dr_syn_next_statement(tok(K, _, L1), tok(id, _, L2), _) :- K \== id, integer(L1)
 dr_syn_next_statement(_, tok(p, '}', _), _).
 %% a statement's head that names a type (1.6.93): a type's word, a tag's, or a type's name of the file's
 dr_syn_has_type(H) :- member(tok(K, W, _), H), ( K == kw -> ( dr_syn_type_word(W) ; memberchk(W, [struct, union, enum]) ) ; K == id, dr_syn_type_name(W) ), !.
+%% ... an operand that a `(' after it calls: a name of no type and of no form that takes one, a literal, a subscript, a call
+dr_syn_calls(tok(id, W, _), _) :- !, atom(W), \+ sub_atom(W, 0, 1, _, '_'), \+ memberchk(W, [offsetof, va_arg, typeof, typeof_unqual, alignas, alignof, defer]), \+ dr_syn_type_name(W).
+dr_syn_calls(tok(p, ']', _), _) :- !.
+dr_syn_calls(tok(p, ')', _), [_|Rs]) :- !, dr_syn_past_open(Rs, 0, [A|As]), dr_syn_calls(A, [A|As]).
+dr_syn_calls(tok(K, _, _), _) :- dr_syn_lit(K).
+dr_syn_past_open([tok(p, C, _)|Rs], D, R) :- memberchk(C, [')', '(']), !, ( C == ')' -> D1 is D + 1, dr_syn_past_open(Rs, D1, R) ; D =:= 0 -> R = Rs ; D1 is D - 1, dr_syn_past_open(Rs, D1, R) ).
+dr_syn_past_open([_|Rs], D, R) :- dr_syn_past_open(Rs, D, R).
 dr_syn_type_name(W) :- nb_current('$dr_syn_types', Tys), memberchk(W, Tys), \+ dr_syn_hidden(W), !.   % ... but one that an object of the item hides, C's (1.6.214)
 dr_syn_type_name(W) :- ccl_lang(cpp), nb_current('$dr_syn_item', Ts), is_list(Ts), append(_, [tok(kw, K, _), tok(id, W, _)|_], Ts), memberchk(K, [class, typename, struct, union, enum]), !.   % a template's parameter, a class of the item's
 dr_syn_end_words([tok(kw, W, _), T|H], Ps) :- memberchk(W, [else, do]), !, dr_syn_end_words([T|H], Ps).   % `else return 2 }' (1.6.196)
@@ -8283,6 +8293,7 @@ dr_text_kind_('array subscript is not an integer', subscript).
 dr_text_kind_('subscripted value is not', subscript).
 dr_text_kind_('expected expression', noexpr).
 dr_text_kind_('address argument to atomic', atomic).
+dr_text_kind_('cannot combine with previous', respec).
 dr_text_kind_('expected \')\'', unclosed(at)).
 dr_text_kind_('to match this \'(\'', unclosed(open)).
 dr_text_kind_('pointer/integer type mismatch in conditional', word(p, '?')).
@@ -8316,11 +8327,13 @@ dr_em_at(k(assigned, H), Xs, T, Rs, E) :- dr_em_at(k(assign, H), Xs, T, Rs, E).
 dr_em_at(k(changed(N), H), Xs, T, [RA, RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), T = tok(p, O, _), memberchk(O, ['=', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=', '++', '--']), Pre = [_|_], ( O == '=' -> \+ ( append(Pre0, [tok(id, _, _)], Pre), dr_em_declares(Pre0) ) ; true ),
     reverse(Pre, [A|RP]), ( N == none -> true ; A = tok(id, N, _) ), dr_em_sides(A, RP, T, B, R, RA, RB).
 dr_em_at(k(callname(N), H), Xs, T, [r([T], one)], h(H, [T])) :- append(_, [T, tok(p, '(', _)|_], Xs), T = tok(id, N, _).
+dr_em_at(k(respec, H), Xs, T, [], h(H, [T])) :- append(_, [tok(kw, A, _), T|_], Xs), T = tok(kw, B, _), dr_syn_type_word(A), dr_syn_type_word(B).   % `int bool f(void)' over <stdbool.h>
 dr_em_at(k(atomic, H), Xs, T, [], h(H, [T])) :- append(_, [T, tok(p, '(', _)|_], Xs), T = tok(id, N, _), member(P, ['__c11_atomic_', '__atomic_', '__sync_']), atom_concat(P, _, N).   % the builtin that <stdatomic.h>'s macro calls (1.6.214)
 dr_em_at(k(word(K, V), H), Xs, T, [], h(H, [T])) :- T = tok(K, V, _), member(T, Xs).
 dr_em_at(k(many(N, M), H), Xs, T, [Rg], h(H, E)) :- append(Pre, [tok(p, '(', _)|R], Xs), append(_, [C], Pre), dr_operand_end(C), dr_em_args(R, Es), length(Es, M), length(P0, N), append(P0, [E|Rs], Es), E = [T|E0], \+ dr_em_param(T, E0), ( Rs == [] -> dr_em_range([], E, Rg) ; Rg = r([T], many) ).   % the first argument past them
 dr_em_at(k(few(_, M), H), Xs, T, [], h(H, [T])) :- append(Pre, [tok(p, '(', _)|R], Xs), append(_, [C], Pre), dr_operand_end(C), dr_em_args(R, Es), ( Es = [[]] -> M =:= 0 ; length(Es, M) ), R = [T0|R0], ( T0 = tok(p, ')', _) -> T = T0 ; \+ dr_em_param(T0, R0), dr_call_args(R, 0, [], [], _), dr_em_closes(R, 0, T) ).
 dr_em_at(k(callee, H), Xs, T, [RA], h(H, [T])) :- append(Pre, [T, U|R], Xs), T = tok(p, '(', _), \+ dr_em_param(U, R), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, T, [], RA, _).
+dr_em_at(k(callee, H), [T|_], T, [], h(H, [T])) :- T = tok(p, '(', _).   % the parenthesis that begins the line after a statement with no `;' (1.6.214)
 dr_em_at(k(subscript, H), Xs, T, [RA], h(H, [T])) :- append(Pre, [T|_], Xs), T = tok(p, '[', _), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, T, [], RA, _).
 dr_em_at(k(retval, H), Xs, T, [Rg], h(H, E)) :- append(_, [tok(kw, return, _)|R], Xs), dr_em_expr(R, E), E = [T|_], dr_em_range([], E, Rg).
 dr_em_at(k(noexpr, H), Xs, T, [], h(H, [T])) :- append(Pre, [A, T|_], Xs), dr_em_no_begin(T), dr_em_wants(A, T, Pre).

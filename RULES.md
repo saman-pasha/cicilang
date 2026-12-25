@@ -2029,7 +2029,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `unknown type name 'x'`; an enumerator with no name `expected identifier`, and an enumeration that nothing closes
   what clang says at the file's end. IN A PARAMETER LIST `int f(a, int b)` and a `(` that nothing closes before the
   body. A FUNCTION WHOSE `}` IS MISSING before the next one has `function definition is not allowed here` where its
-  parameters name a struct too, whose braces were taken for the tag's. WHAT FOLLOWS a `;` that is put in is a
+  parameters name a struct too, whose braces were taken for the tag's; a static one too, whose `static` was
+  `function declared in block scope cannot have 'static' storage class` at each read of the block (1.6.214; `ccl_sto_defines/1`; `nobrace1.c`, `nobrace2.c`). WHAT FOLLOWS a `;` that is put in is a
   statement of its own and its error is said, in the parse's order, the words of one line too, after a conversion's
   error, which leaves the statement whole (`ir_rc_after_semi/3`); but an expression of a NAME THAT NOTHING DECLARES is
   none to clang, which asks no `;` after it and leaves out what follows up to the next, `nn = 1 a;`
@@ -5790,7 +5791,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `cannot combine with previous 'int' declaration specifier`, `unsigned double` is `'double' cannot be signed or
   unsigned`, `short double` `'short double' is invalid`, in C and C++, by a walk of the words in their order over the
   state of one type, one width and one sign. Each was taken, one of the words deciding the type. A library's text is
-  asked nothing. (`group196/D` speccombo.)
+  asked nothing. (`group196/D` speccombo.) A `bool` of <stdbool.h> is said by that name, with the macro's note (1.6.214, `respec1.c`), and a record with a refused member is initialized with no word of excess items.
 - THE STORAGE WORDS OF A DECLARATION (1.6.196; C17 6.7.1/2 and /7, 6.7.2.1/1, 6.7.4/2, 6.7.6.3/2, 6.8.5/3, 6.9/2,
   [dcl.stc]/1, [dcl.inline]/5, [dcl.constexpr]/1; clang's DeclSpec::SetStorageClassSpec and Finish;
   `ccl_sto_check/3`): `static extern int x;` is `cannot combine with previous 'static' declaration specifier`,
@@ -6103,7 +6104,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   [dcl.fct.def.general]/2, [expr.sizeof]/1, [expr.new]/1; `ir_incomplete_type/2` of the outermost type, which no alias
   can be, in `ir_incomplete_vars/3`, `ir_incomplete_sig/2` and `ir_sizeof_refuse/1`; `cpp_new_incomplete/1` in the
   desugaring's `cpp_new_expr/5`, a plain aggregate's tag in the table not one): a local `variable has incomplete type
-  'Fwd'`, in C and for an elaborated name `'struct Fwd'`; a global the same in C++, and in C, static or not, `tentative
+  'Fwd'`, in C and for an elaborated name `'struct Fwd'`; a global the same in C++, one with an initializer in C too (1.6.214), and in C, static or not, `tentative
   definition has type 'struct Fwd' that is never completed`; a parameter of a function's definition `variable has
   incomplete type`, and its result `incomplete result type 'Fwd' in function definition`, at the function's line;
   `sizeof` of one `invalid application of 'sizeof' to an incomplete type`; and C++'s `new` of one `allocation of
@@ -25212,7 +25213,11 @@ in the first topic (The ccllib gate).
   (`ck_cpp_member_enum/2`, where its key `S.E` was spelled). A record's call is C++'s operator's and keeps its words. A
   DATA MEMBER CALLED BY ITS BARE NAME IN A MEMBER, its own or a base's, of a type that is no function, no pointer to one
   and no class, is the same words (the desugaring's `cpp_call/4`): `m(1)` of `int m` was `use of undeclared identifier
-  'm'`, read as a free function. `test/cpp/callobj_*.cpp`, the driver gate's check of 1.6.74. (1.6.74)
+  'm'`, read as a free function. `test/cpp/callobj_*.cpp`, the driver gate's check of 1.6.74. (1.6.74) IN C EACH IS SAID AT THE PARENTHESIS THAT CALLS (1.6.214; `ir_rc_name_line/5`, `ir_rc_object_called/2`), the statement's K-th
+  such call at its own line, with the macro that writes it: `k = 3` with no `;` before `(*p)++;` is a call of 3 on the second line. It was said at the first. `nosemi1.c`, `nosemi2.c`.
+- A TYPE WHERE A CALL'S ARGUMENT STANDS (1.6.214; C's; `dr_syn_calls/2` in `dr_syn_walk/7`): `k = foo(int a);` is `expected expression` at the type, and so is a cast that begins the line after a statement with no `;`, `k = 3` and
+  `(void) q;`, which clang reads as a call too: the call is left out, `expected ';' after expression` follows, and the operand's statement stands (`ccl_rc_fix/4`). It was `syntax error: could not read this item`, and the rest
+  of the file had no word. `typearg1.c`.
 - A GLOBAL'S INITIALIZER THAT NAMES WHAT NOTHING DECLARES IS CLANG'S WORDS AT THE DECLARATION'S LINE, IN C AND IN C++
   (1.6.74; C17 6.5.1/2, [basic.lookup]/1; `ir_ginit_undeclared/2`, `ir_gconst/3`'s last clauses): `int g =
   undeclared_thing;`, `int g = undeclared_thing + 1;` and an array's item of it were `not lowered yet:
@@ -28091,8 +28096,9 @@ in the first topic (The ccllib gate).
   'int'`, where the compiler wrote `'*' specified precision` and `precision should have type`. `test/c/fmtdarwin.c`,
   `test/c/fmtamount.c`, `test/cpp/fmtdarwin.cpp` and `test/cpp/fmtamount.cpp`, held to clang's on arm64 macOS, x86-64
   macOS, x86-64 Linux and aarch64 Linux by a driver check. (1.6.166)
-- A FORMAT'S ARGUMENT IS A VALUE, WHICH HAS NO QUALIFIER OF ITS OWN (1.6.214; `ir_fmt_value_type/2`; C17 6.3.2.1/2): `printf("%s", k)` of a `const int k` says `type 'int'`, an element of a `const char *const names[]`
-  `'const char *'`, an object of `typedef const int CI;` `'int'`. Each was said with its place's `const`. `fmtvalue1.c`, `fmtvalue2.cpp`.
+- A FORMAT'S ARGUMENT IS A VALUE, WHICH HAS NO QUALIFIER OF ITS OWN (1.6.214; `ir_value_type/2`; C17 6.3.2.1/2): `printf("%s", k)` of a `const int k` says `type 'int'`, an element of a `const char *const names[]`
+  `'const char *'`, an object of `typedef const int CI;` `'int'`. Each was said with its place's `const`. `fmtvalue1.c`, `fmtvalue2.cpp`. AND A PARAMETER THAT IS PASSED BY VALUE IS NAMED SO IN C (C17 6.7.6.3/15): `int f(const S s)` given an `S *` passes it to a `'S'`, a
+  `char *const p` takes a `'char *'`. `constparam1.c`.
 - A FORMAT NAMED BY A CONST OBJECT, A CONST PARAMETER AND A C++ MEMBER'S FORMAT ATTRIBUTE (1.6.111; clang's
   `checkFormatStringExpr` of a DeclRefExpr and `getFormatStringInfo`; `ir_fmt_const_str/3`, `ir_fmt_strs_local/2`,
   `ir_fmt_defined/2`, `ir_fmt_member/6`, the reader's `ccl_gattr_take_own/2` and `ccl_fmt_named/4`, the driver's
