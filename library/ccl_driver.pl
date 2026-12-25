@@ -7599,6 +7599,8 @@ dr_warn_words(sizeof_decay(P, A), M, ' [-Wsizeof-array-decay]') :- !, atomic_lis
 dr_warn_words(member_semi, 'expected \';\' at end of declaration list', '') :- !.   % 1.6.196 (ccl_ext_word/4)
 dr_warn_words(range_init, 'range-based for loop initialization statements are a C++20 extension', ' [-Wc++20-extensions]') :- !.   % 1.6.214
 dr_warn_words(label_end, M, Fl) :- !, ( ccl_lang(cpp) -> Std = 'C++23', Fl = ' [-Wc++23-extensions]' ; Std = 'C23', Fl = ' [-Wc23-extensions]' ), atomic_list_concat(['label at end of compound statement is a ', Std, ' extension'], M).
+dr_warn_words(label_decl, 'label followed by a declaration is a C23 extension', ' [-Wc23-extensions]') :- !.   % (1.6.214, ccl_label_body//2)
+dr_warn_words(assert_bare, '''_Static_assert'' with no message is a C23 extension', ' [-Wc23-extensions]') :- !.
 dr_warn_words(param_unnamed, 'omitting the parameter name in a function definition is a C23 extension', ' [-Wc23-extensions]') :- !.
 dr_warn_words(chained_cmp(A, B), M, hard(' [-Wparentheses]')) :- !, atomic_list_concat(['chained comparison \'X ', A, ' Y ', B, ' Z\' does not behave the same as a mathematical expression'], M).   % 1.6.196 (ccl_chained_cmp//4)
 dr_warn_words(logic_const(Op), M, ' [-Wconstant-logical-operand]') :- !, atomic_list_concat(['use of logical \'', Op, '\' with constant operand'], M).   % 1.6.107, ir_logic_const_warn/3

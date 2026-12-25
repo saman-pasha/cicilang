@@ -11169,9 +11169,10 @@ ir_void_variable(T) :- ( ir_typeof_words(T, W) -> ir_fail(void_variable_as(W)) ;
 %% ... AND A FILE'S VARIABLE OF TYPE void (1.6.196; C17 6.2.5/19, 6.7/7, [basic.types.general]/5): `void v;' and `static void sv;' at
 %% file scope were taken with no word, where a local was refused; `extern void ev;' is C's
 ir_incomplete_vars(Vs, Sto, global) :- Sto \== extern, Sto \== typedef, member(var(_, T, _), Vs), catch(( ccl_resolve_type(T, T1), ccl_void_typed(T1) ), _, fail), !, ( nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ir_void_variable(T).
-ir_incomplete_vars(Vs, Sto, K) :- Sto \== extern, member(var(_, T, _), Vs), ir_incomplete_type(T, W), !,
+ir_incomplete_vars(Vs, Sto, K) :- Sto \== extern, member(var(_, T0, _), Vs), ( ccl_lang(cpp), Sto \== typedef -> ir_array_element(T0, T) ; T = T0 ), ir_incomplete_type(T, W), !,   % C++'s array of one by its element (1.6.214)
     ( K == global, ccl_lang(c) -> ir_type_refuse(incomplete_tentative(W)) ; ir_type_refuse(incomplete_var(W)) ).
 ir_incomplete_vars(_, _, _).
+ir_array_element(T0, T) :- ( compound(T0), T0 = arr(_, E) -> ir_array_element(E, T) ; T = T0 ).
 ir_incomplete_sig(Ret, _, _) :- ir_incomplete_type(Ret, W), !, ir_type_refuse(incomplete_result(W)).
 ir_incomplete_sig(_, Ps, Ps1) :- \+ \+ ( member(P, Ps), arg(1, P, T), ir_incomplete_type(T, _) ), !, ir_incomplete_params(Ps, Ps1).
 ir_incomplete_sig(_, Ps, Ps).
@@ -11653,6 +11654,7 @@ ir_gconst(cast(T, E), _, Text) :- ccl_resolve_type(T, memptr(_, _, F)), ccl_reso
 %% static int *p = &s.b;' in a function named `@s', a symbol that nothing defines -- LLVM's parser refused the unit --, where
 %% the object is the function's private global, `@f.s.1' (ir_static_locals/1). A name in a constant address is the static
 %% local's symbol where the function that is lowered now has one of that name (ir_static_local_sym/3), else the global's
+ir_gconst(addr(X), _, _) :- ccl_bit_member(X), !, ir_fail(address_of_bitfield).   % a file's `int *p = &s.a;' over a bit-field (1.6.214)
 ir_gconst(addr(id(N)), _, Ref) :- ir_static_local_sym(N, _, Ref), !.
 ir_gconst(addr(id(N)), T0, Ref) :- ccl_lang(cpp), atom(N), ccl_gdeclared(N, T), ( T = ref(_, _) ; T = rref(_, _) ), !, catch('$cpp_rt_ref'(N, E), _, fail), E \== none, ir_gconst(addr(E), T0, Ref).   % a reference's address is its object's (1.6.196; [expr.unary.op]/3): `int *p = &rn;' held the address of the pointer that rn is
 ir_gconst(addr(id(N)), _, Ref) :- ccl_declared(N, T), !, ir_gname(N, T, S), atom_concat('@', S, Ref), ( ( ccl_lang(cpp) -> true ; catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) ) -> ir_note_extern(S, T) ; true ).   % C++: `extern int g; int *q = &g;', whose one use of g is a constant's, had no declaration of it (1.6.214)
