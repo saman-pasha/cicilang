@@ -1570,18 +1570,18 @@ cpp_nx_throws(Ctx, E) :- cpp_nx_call(E, C), cpp_nx_throwing(Ctx, C), !.
 cpp_nx_throws(Ctx, E) :- nb_getval('$cpp_in_lib', no), cpp_nx_operates(E), catch(cpp_unevaluated(cpp_expr(Ctx, E, D)), _, fail), ck_sub_term(X, D), compound(X), X = call(id(F), _), atom(F), cpp_nx_op_throws(F), !.
 %% ... AND BY A NEW-EXPRESSION, A `dynamic_cast' TO A REFERENCE, A `typeid' OF WHAT A POINTER NAMES, A TEMPORARY'S DESTRUCTOR AND A `delete' (1.6.214; [expr.unary.noexcept]/3, clang's canThrow): `noexcept(new int)'
 %% was true. A placement at an address, and one of `std::nothrow', throw as their constructor does
-cpp_nx_throws(_, E) :- nb_getval('$cpp_in_lib', no), cpp_nx_part(E, X), cpp_nx_part_throws(X), !.
+cpp_nx_throws(Ctx, E) :- nb_getval('$cpp_in_lib', no), cpp_nx_part(E, X), cpp_nx_part_throws(Ctx, X), !.
 cpp_nx_part(T, _) :- ( \+ compound(T) ; T = noexcept_expr(_) ; T = lambda(_, _, _, _) ; functor(T, F, _), memberchk(F, [sizeof, sizeof_type, alignof_type, alignof_expr, decltype, base, ptr, ref, rref, arr, fn]) ), !, fail.
 cpp_nx_part(new_at(As, N), X) :- !, ( X = new_at(As, N) ; member(A, As), cpp_nx_part(A, X) ; N =.. [_, _|Es], member(E, Es), cpp_nx_part(E, X) ).
 cpp_nx_part([Y|Ys], X) :- !, member(A, [Y|Ys]), cpp_nx_part(A, X).
 cpp_nx_part(T, T).
 cpp_nx_part(T, X) :- T =.. [_|As], member(A, As), cpp_nx_part(A, X).
-cpp_nx_part_throws(new_at(As, N)) :- !, As = [A], cpp_nx_new_of(N, T, Is), ( A = scoped([std], nothrow) ; A = id(nothrow) ; catch(cpp_arg_type(A, AT), _, fail), AT \== unknown, ccl_unref(AT, AT1), catch(ccl_resolve_type(AT1, AT2), _, fail), ( AT2 = ptr(_, _) ; AT2 = arr(_, _) ) ), !, cpp_nx_make_throws(T, Is).
-cpp_nx_part_throws(N) :- cpp_nx_new_of(N, T, Is), !, ( catch(cpp_type(T, T1), _, fail), cpp_class_of_type(T1, C), cpp_nx_method_quals(C, operator(new), [_|_]) -> ( cpp_nx_method_throws(C, operator(new)) -> true ; cpp_nx_make_throws(T, Is) ) ; true ).
-cpp_nx_part_throws(ccast(dynamic, T, _)) :- ( T = ref(_, _) ; T = rref(_, _) ).
-cpp_nx_part_throws(typeid(E)) :- ( E = deref(_) ; E = index(_, _) ), catch(cpp_arg_type(E, T), _, fail), T \== unknown, ccl_unref(T, T1), cpp_class_of_type(T1, C), cpp_polymorphic(C).
-cpp_nx_part_throws(call(F, _)) :- ( F = id(N) ; F = scoped(_, _), N = F ), ( cpp_nx_scoped_type(N, T) -> true ; atom(N), \+ cpp_local(N), catch('$cpp_clsl'(N, _), _, fail), T = base([], [typedef(N)]) ), cpp_class_of_type(T, C), \+ cpp_dtor_nothrow(C).
-cpp_nx_part_throws(D) :- ( D = delete(E) ; D = delete_array(E) ), catch(cpp_arg_type(E, T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), catch(ccl_resolve_type(T1, ptr(_, T)), _, fail), cpp_class_of_type(T, C), \+ cpp_dtor_nothrow(C).
+cpp_nx_part_throws(Ctx, new_at(As, N)) :- !, As = [A], cpp_nx_new_of(N, T, Is), ( A = scoped([std], nothrow) ; A = id(nothrow) ; cpp_quiet_type(Ctx, A, _, AT), AT \== unknown, ccl_unref(AT, AT1), catch(ccl_resolve_type(AT1, AT2), _, fail), ( AT2 = ptr(_, _) ; AT2 = arr(_, _) ) ), !, cpp_nx_make_throws(T, Is).
+cpp_nx_part_throws(_, N) :- cpp_nx_new_of(N, T, Is), !, ( catch(cpp_type(T, T1), _, fail), cpp_class_of_type(T1, C), cpp_nx_method_quals(C, operator(new), [_|_]) -> ( cpp_nx_method_throws(C, operator(new)) -> true ; cpp_nx_make_throws(T, Is) ) ; true ).
+cpp_nx_part_throws(_, ccast(dynamic, T, _)) :- ( T = ref(_, _) ; T = rref(_, _) ).
+cpp_nx_part_throws(Ctx, typeid(E)) :- ( E = deref(_) ; E = index(_, _) ), cpp_quiet_type(Ctx, E, _, T), T \== unknown, ccl_unref(T, T1), cpp_class_of_type(T1, C), cpp_polymorphic(C).
+cpp_nx_part_throws(_, call(F, _)) :- ( F = id(N) ; F = scoped(_, _), N = F ), ( cpp_nx_scoped_type(N, T) -> true ; atom(N), \+ cpp_local(N), catch('$cpp_clsl'(N, _), _, fail), T = base([], [typedef(N)]) ), cpp_class_of_type(T, C), \+ cpp_dtor_nothrow(C).
+cpp_nx_part_throws(Ctx, D) :- ( D = delete(E) ; D = delete_array(E) ), cpp_quiet_type(Ctx, E, _, T0), T0 \== unknown, ccl_unref(T0, T1), catch(ccl_resolve_type(T1, ptr(_, T)), _, fail), cpp_class_of_type(T, C), \+ cpp_dtor_nothrow(C).
 cpp_nx_new_of(global(N), T, Is) :- cpp_nx_new_of(N, T, Is).
 cpp_nx_new_of(new_default(T), T, []).
 cpp_nx_new_of(new(T, Is), T, Is).
