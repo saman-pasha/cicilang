@@ -2534,7 +2534,7 @@ cpp_down_ref(T, X, P, A, XT, CP, CA) :- ccl_resolve_type(T, R0), ( R0 = ref(_, P
     once(ccl_resolve_type(XT, A)), cpp_static_class(A, CA), CA \== CP, catch(cpp_derives(CP, CA), _, fail), cpp_arg_lvalue(X), !.
 %% ... A SCALAR CAST TO A PLAIN RECORD, WHICH NO CONSTRUCTOR OF IT TAKES (1.6.214; [expr.type.conv]/2, [expr.static.cast]/4): `Al(1)' and `static_cast<Al>(1)' over `struct Al { int k; };' were its braces, taken with
 %% no word, and a template's `decltype(T(1))' chose the candidate. C++20's parentheses are an aggregate's ([dcl.init.general]/16.6.2.2), a record with a member's
-cpp_cast_value_words(K, Wr, T0, A, W) :- memberchk(K, [functional, static, cstyle]), catch(( cpp_type(T0, T1), ccl_resolve_type(T1, RT) ), _, fail), RT = base(_, [S]), ( S = struct(_, Ms) ; S = union(_, Ms) ), is_list(Ms), \+ cpp_class_of_type(T1, _),
+cpp_cast_value_words(K, Wr, T0, A, W) :- memberchk(K, [functional, static, cstyle]), \+ cpp_written_fn(Wr), catch(( cpp_type(T0, T1), ccl_resolve_type(T1, RT) ), _, fail), RT = base(_, [S]), ( S = struct(_, Ms) ; S = union(_, Ms) ), is_list(Ms), \+ cpp_class_of_type(T1, _),
     ( ccl_std_at_least(20) -> \+ member(member(_, _, _), Ms) ; true ), cpp_operand_typed(A, AT), \+ cpp_rec_tag(AT, _), \+ ccl_void_typed(AT), catch(ccl_resolve_type(AT, RA), _, fail), ( ccl_is_arith(RA) ; RA = ptr(_, _) ; RA = arr(_, _) ; RA == base([], [nullptr_t]) ), !,
     cpp_arg_words(A, AS), cpp_written_class_words(Wr, RT, B), W = class_cast_no_ctor(K, AS, B).
 cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), nonvar(AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_record_type(AT),
@@ -2545,6 +2545,8 @@ cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), no
     ->  ir_type_aka(AT, AS), ( dr_class_spelled(CT, B) -> true ; B = CT ), W = class_cast_no_ctor(K, AS, B)
     ;   cpp_scalar_kind(RT), \+ ccl_void_typed(T), \+ ( cpp_class_of_type(AT, CA), ( cpp_lib_class(CA) ; cpp_converts_out(CA) ) ),
         cpp_written_words(Wr, T, B), ( cpp_src_type(A, AT2) -> ir_type_aka(AT2, A1) ; ir_cpp_type_words(AT, A1) ), ir_cpp_record_cast_word(K, T, A1, B, W) ).
+%% ... a function that hides the class of its name ([basic.scope.hiding]/2; 1.6.214): `::S(4)' of `struct S { int a, b; }; int S(int x);'
+cpp_written_fn(F) :- ( F = id(N) ; F = scoped(_, N) ; F = base(_, [typedef(X)]), ( X = N ; X = scoped(_, N) ) ), atom(N), catch(ccl_gdeclared(N, T), _, fail), nonvar(T), T = fn(_, _, _), !.
 %% ... a type as written, `C::D', `::M', `decltype(d)', and with clang's `(aka ...)' where its typedefs taken away spell it otherwise;
 %% a class by its own name has none
 cpp_written_words(Wr, T, B) :- cpp_written_text(Wr, Text), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(ck_c_type_text(RT, Canon), _, fail), atom(Canon), Text \== Canon,

@@ -17,7 +17,10 @@ cpp_fn_body_mark(_, yes).
 cpp_union_class_members(Ms) :- is_list(Ms), member(M, Ms), ( M = ctor(_, _, _, _, _) ; M = dtor(_, _, _) ; M = method(_, _, _, _, _, _, _) ; M = member(T, N, _), atom(N), cpp_static_typed(T) ), !.   % ... and one with a static data member (1.6.196; [class.union]/2): `union U { static int arr[2]; int k; };' was C's, its `U::arr' `member_of_class(...)'
 cpp_static_typed(base(Q, _)) :- !, is_list(Q), memberchk(static, Q).
 cpp_static_typed(T) :- ( T = arr(_, X) ; T = ptr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), !, cpp_static_typed(X).
-cpp_union_class_decl(Ms) :- ( cpp_union_class_members(Ms) -> true ; is_list(Ms), ( memberchk(default_init(_, _), Ms) -> true ; member(M, Ms), ( M = nested(B) ; M = member(B, _, _) ), B = base(_, [class(_, _, [_|_], _)]) ), ! ).   % ... a union at namespace scope with a default member initializer too (1.6.55), and one that defines a class with a base (1.6.214)
+cpp_union_class_decl(Ms) :- ( cpp_union_class_members(Ms) -> true ; is_list(Ms), ( memberchk(default_init(_, _), Ms) -> true ; cpp_union_defines(Ms) ) ).   % ... a union at namespace scope with a default member initializer too (1.6.55), and one that defines a class (1.6.214)
+cpp_union_defines(Ms) :- is_list(Ms), member(M, Ms), ( M = nested(B) ; M = member(B, _, _) ), cpp_defines_class(B), !.
+cpp_defines_class(base(_, [S])) :- compound(S), ( S = class(_, N, _, Is) ; S = struct(N, Is) ; S = union(N, Is) ), atom(N), N \== anon, is_list(Is), !.
+cpp_defines_class(T) :- compound(T), ( T = arr(_, E) ; T = ptr(_, E) ), cpp_defines_class(E).
 cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_elem_class(T1, C), cpp_class_l(C, _), !.
 %% ... AND A PLAIN STRUCT NAMED AS A BASE IS A CLASS: `struct Tag { }; struct X : Tag { ... }' is
 %% everyday C++ (tag dispatch, and every empty base there is), and the reader keeps a struct of data
@@ -783,7 +786,7 @@ cpp_nested_named(Name) :- ( '$cpp_nested'(Name, _, C, N, _) -> cpp_nested_try(C,
 %% `basic_string::__rep' has four constructors and is how a string is short or long -- so it goes the class's whole
 %% road ('$cpp_union' spells its tag and its declaration a union's; ccl_is_union_tag is the one test). One with
 %% only data members is a plain union: a type of the enclosing class and nothing more, emitted once.
-cpp_nested_union_class(nested(base(_, [union(_, Ms)]))) :- cpp_union_class_members(Ms).
+cpp_nested_union_class(nested(base(_, [union(_, Ms)]))) :- ( cpp_union_class_members(Ms) -> true ; nb_getval('$cpp_in_lib', no), cpp_union_defines(Ms) ).
 cpp_nested_class(L, C, N, NMs, M) :- M = nested(base(_, [union(_, _)])), \+ cpp_nested_union_class(M), !,
     atomic_list_concat([C, '.', N], Name),
     (   '$cpp_nested_out'(Name) -> true

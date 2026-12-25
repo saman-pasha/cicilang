@@ -801,6 +801,7 @@ tdshadow|w|tdshadow6.cpp|-Wno-literal-conversion
 dmirec|r|dmirec1.cpp|
 memover|r|memovl1.cpp|
 memover|r|memovl2.cpp|
+memover|r|memovl3.cpp|
 memtd|r|memtd1.cpp|
 memsize|r|memsize1.cpp|
 bracens|r|bracens1.cpp|
@@ -848,3 +849,4 @@ nestlazy|w|nestlazy2.cpp|-DK4
 nestlazy|w|nestlazy2.cpp|-DK5
 nestorder|w|nestorder1.cpp|
 localassert|w|localassert1.cpp|
+uniondef|r|uniondef1.cpp|
