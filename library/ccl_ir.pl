@@ -178,11 +178,26 @@ ir_note_units([unit(Is)|Us]) :- ccl_items_note_program(Is), ir_note_units(Us).  
 %% `no_member'. A tag defined once keeps its name, and so does a block's definition of a tag the unit defines alike.
 %% C++'s are the desugaring's (cpp_stmts/3, a plain local struct).
 ir_block_tags(Units0, Units) :-
-    findall(N-Ms, ( member(U, Units0), ir_btag_item(U, I), I = function(_, _, _, _, _, _, B), compound(B), ir_btag_def_in(B, N, Ms) ), Ds),
-    findall(N, ( member(N-Ms, Ds), ( member(N-Ms2, Ds), Ms2 \== Ms ; ccl_tab_member('$ccl_tags', N, Ms2), is_list(Ms2), Ms2 \== Ms ) ), Dups0),
+    findall(N-Ms, ( member(U, Units0), ir_btag_item(U, I), I = function(_, _, _, _, _, _, B), compound(B), ir_btag_def_in(B, N, Ms) ), Ds0),
+    findall(N-Ms, ( ccl_lang(c), member(unit(Is), Units0), member(I, Is), ir_btag_param_def(I, N, Ms) ), Ds1), append(Ds0, Ds1, Ds),
+    findall(N, ( member(N-Ms, Ds), ( member(N-Ms2, Ds), Ms2 \== Ms ; ccl_tab_member('$ccl_tags', N, Ms2), is_list(Ms2), Ms2 \== Ms ; ir_btag_escapes(Units0, N) ) ), Dups0),
     (   Dups0 == []
     ->  Units = Units0
-    ;   sort(Dups0, Dups), nb_setval('$ir_btag_n', 0), ir_btag_units(Units0, Dups, Units), ccl_scope_init, ir_note_units(Units) ).
+    ;   sort(Dups0, Dups), nb_setval('$ir_btag_n', 0), findall(N, ( member(N, Dups), ir_btag_at_file(Units0, N) ), FNs), nb_setval('$ir_btag_file', FNs), ir_btag_units(Units0, Dups, Units), ccl_scope_init, ir_note_units(Units) ).
+%% ... AND ONE WHOSE NAME IS USED OUT OF ITS BLOCK (1.6.218; C17 6.2.1/4): `{ struct s { int a; } x; } struct s y;' and `sizeof(struct s)' in another function took
+%% the block's definition, invalid programs built; the name is another type there, which nothing completes. A block that defines the tag holds it whole,
+%% a mention before the definition too (6.7.2.3/4)
+ir_btag_escapes(Us, N) :- ccl_lang(c), member(unit(Is), Us), member(I, Is), ir_btag_esc(I, N), !.
+ir_btag_esc(T, N) :- compound(T),
+    (   T = include(_, _, file(H, _, U0)) -> ( catch(ccl_own_header(H), _, fail) -> ir_btag_esc(U0, N) ; fail )
+    ;   T = block(Is), is_list(Is), ir_btag_defs(Is, N) -> fail
+    ;   ir_btag_param_def(T, N1, _), N1 == N -> fail
+    ;   T =.. [K, N1, X], N1 == N, X == none, ir_btag_kind(K) -> true
+    ;   T =.. [_|As], member(A, As), ir_btag_esc(A, N) ), !.
+%% ... a tag that a function's parameters define is its prototype's or its body's
+ir_btag_param_def(I, N, Ms) :- ( I = function(_, _, _, _, Ps, _, _) ; I = declaration(_, _, _, Vs), is_list(Vs), member(var(_, FT, _), Vs), nonvar(FT), FT = fn(_, Ps, _) ), is_list(Ps), member(P, Ps), compound(P), ck_sub_term(S, P), compound(S), ir_btag_spec(S, _, N, Ms).
+ir_btag_param_map(I, Dups, Map) :- findall(N-Ms, ( ir_btag_param_def(I, N, Ms), memberchk(N, Dups) ), Ds0), list_to_set(Ds0, Ds), findall(N-Name-Ms, ( member(N-Ms, Ds), ir_btag_name(N, Name) ), Map).
+ir_btag_defs(Is, N) :- member(I, Is), ( I = '$splice'(Js) -> is_list(Js), ir_btag_defs(Js, N) ; ir_btag_def(I, _, N1, _), N1 == N ), !.
 ir_btag_item(unit(Is), I) :- member(I0, Is), ir_btag_item(I0, I).
 ir_btag_item(include(_, _, file(_, _, U0)), I) :- ( U0 = partial(U, _, _) -> true ; U = U0 ), U = unit(_), ir_btag_item(U, I).
 ir_btag_item('$splice'(Is), I) :- member(I0, Is), ir_btag_item(I0, I).
@@ -201,24 +216,29 @@ ir_btag_items([I0|Is0], Dups, [I|Is]) :- ir_btag_item_r(I0, Dups, I), ir_btag_it
 ir_btag_item_r(include(L, Sp, file(P, K, U0)), Dups, include(L, Sp, file(P, K, U))) :- !,
     ( U0 = partial(U1, A, B) -> ir_btag_unit(U1, Dups, U2), U = partial(U2, A, B) ; ir_btag_unit(U0, Dups, U) ).
 ir_btag_item_r('$splice'(Is0), Dups, '$splice'(Is)) :- !, ir_btag_items(Is0, Dups, Is).
-ir_btag_item_r(function(L, Sto, R, N, Ps, V, B0), Dups, function(L, Sto, R, N, Ps, V, B)) :- compound(B0), !, ir_btag_term(B0, Dups, [], B).
+ir_btag_item_r(function(L, Sto, R, N, Ps0, V, B0), Dups, function(L, Sto, R, N, Ps, V, B)) :- compound(B0), !, ( ccl_lang(c) -> ir_btag_param_map(function(L, Sto, R, N, Ps0, V, B0), Dups, Map) ; Map = [] ), ( Map == [] -> Ps = Ps0 ; ir_btag_term(Ps0, Dups, Map, Ps) ), ir_btag_term(B0, Dups, Map, B).
+ir_btag_item_r(declaration(L, Sto, R, Vs0), Dups, declaration(L, Sto, R, Vs)) :- ccl_lang(c), ir_btag_param_map(declaration(L, Sto, R, Vs0), Dups, Map), Map \== [], !, ir_btag_term(Vs0, Dups, Map, Vs).
 ir_btag_item_r(I, _, I).
 %% the walk: a block's statements in order, a definition of a tag of Dups renaming it for the statements after it and
 %% for itself (its own members' `struct N *' too), a nested block's definitions ending with the block; a use renamed where
 %% the innermost definition in force is the one it names, by the elaborated name alone (`struct(N, none)') or by the
 %% definition's own members
 ir_btag_term(T, _, _, T) :- \+ compound(T), !.
-ir_btag_term(block(Is0), Dups, Map, block(Is)) :- is_list(Is0), !, ir_btag_stmts(Is0, Dups, Map, Is, _).
+ir_btag_term(block(Is0), Dups, Map, block(Is)) :- is_list(Is0), !, findall(N-Name-Ms, ( ir_btag_later(Is0, Dups, N, Ms), \+ memberchk(N-_-_, Map), \+ ( nb_getval('$ir_btag_file', FNs), memberchk(N, FNs) ), ir_btag_name(N, Name) ), Ls),
+    append(Ls, Map, Map1), ir_btag_stmts(Is0, Dups, Map1, Is, _).   % ... a tag that a statement of the block mentions before it defines it, and that nothing around defines, is the block's from there (1.6.218; C17 6.7.2.3/8): `struct n *h; struct n { ... } a; h = &a;' was refused where another function has its own n
 ir_btag_term(S0, Dups, Map, S) :- S0 =.. [K, N, X0], ir_btag_kind(K), atom(N), memberchk(N-Name-Ms, Map), ( X0 == none ; X0 == Ms ), !,
     ( X0 == none -> X = none ; ir_btag_term(X0, Dups, Map, X) ), S =.. [K, Name, X].
 ir_btag_term(T0, Dups, Map, T) :- T0 =.. [F|As0], ir_btag_args(As0, Dups, Map, As), T =.. [F|As].
+ir_btag_name(N, Name) :- nb_getval('$ir_btag_n', K0), K is K0 + 1, nb_setval('$ir_btag_n', K), atomic_list_concat([N, '.local_', K], Name).
+ir_btag_later([I|Is], Dups, N, Ms) :- ( I = '$splice'(Js), is_list(Js) -> append(Js, Is, Is1), ir_btag_later(Is1, Dups, N, Ms) ; ir_btag_def(I, _, N1, Ms1), memberchk(N1, Dups) -> ( N = N1, Ms = Ms1 ; ir_btag_later(Is, Dups, N, Ms), N \== N1 ) ; ir_btag_later(Is, Dups, N, Ms) ).
+ir_btag_at_file(Us, N) :- member(unit(Is), Us), ir_btag_file_def(Is, N), !.
+ir_btag_file_def(Is, N) :- member(I, Is), ( I = include(_, _, file(_, _, U0)) -> ( U0 = partial(unit(Js), _, _) -> true ; U0 = unit(Js) ), ir_btag_file_def(Js, N) ; I = '$splice'(Js) -> ir_btag_file_def(Js, N) ; I \= function(_, _, _, _, _, _, _), ck_sub_term(S, I), compound(S), ir_btag_spec(S, _, N1, _), N1 == N ), !.
 ir_btag_args([], _, _, []).
 ir_btag_args([A0|As0], Dups, Map, [A|As]) :- ir_btag_term(A0, Dups, Map, A), ir_btag_args(As0, Dups, Map, As).
 ir_btag_stmts([], _, Map, [], Map).
 ir_btag_stmts([S0|Ss0], Dups, Map0, [S|Ss], Map) :-
     (   ir_btag_def(S0, _, N, Ms), memberchk(N, Dups)
-    ->  nb_getval('$ir_btag_n', K0), K is K0 + 1, nb_setval('$ir_btag_n', K), atomic_list_concat([N, '.local_', K], Name),
-        Map1 = [N-Name-Ms|Map0], ir_btag_term(S0, Dups, Map1, S)
+    ->  ( member(N-Name-Ms1, Map0), Ms1 == Ms -> Map1 = Map0 ; ir_btag_name(N, Name), Map1 = [N-Name-Ms|Map0] ), ir_btag_term(S0, Dups, Map1, S)
     ;   S0 = '$splice'(Is0)
     ->  ir_btag_stmts(Is0, Dups, Map0, Is, Map1), S = '$splice'(Is)
     ;   Map1 = Map0, ir_btag_term(S0, Dups, Map0, S) ),

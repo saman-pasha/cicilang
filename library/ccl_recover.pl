@@ -661,6 +661,9 @@ ccl_rc_fix(M, _, [tok(id, _, _), T|Ts], [T|Ts]) :- atom(M), sub_atom(M, 0, _, _,
 %% ... a function defined in a block is its declaration and the block goes on (1.6.199; clang's SkipMalformedDecl after it): each such
 %% definition has its error, and the end of the file with the block open its own
 ccl_rc_fix(M, _, Ts0, Ts) :- M == 'function definition is not allowed here', ccl_rc_fndef(Ts0, [], [], Ts), !, nb_setval('$ccl_rc_last', none).
+%% ... A BODY THAT THE FILE'S END LEAVES OPEN is closed there, each of its braces (1.6.218; clang's ParseCompoundStatementBody, whose statements stand): what the function's
+%% statements name and do was not said, `int f(void) { zz = 1;' the missing brace alone
+ccl_rc_fix(M, 0, Ts0, Ts) :- M == 'expected \'}\'', last(Ts0, tok(p, X, L)), memberchk(X, [';', '{', '}']), ccl_rc_in_body(Ts0), ccl_rc_open_braces(Ts0, 0, D), !, findall(tok(p, '}', L), between(1, D, _), Cs), append(Ts0, Cs, Ts).
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), nb_current('$dr_stray', K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, [_|R], Ts0), ccl_rc_stray(M, R, Pre, Ts), !.
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, Fault, Ts0), ccl_rc_at(M, Fault, Pre, Ts), !.
 %% ... A STATEMENT OF A BLOCK THAT NO FORM PUTS RIGHT IS LEFT OUT ALONE (1.6.214; clang's parser skips an invalid statement up to its `;'), at the stop's token, or, where the reader
@@ -690,7 +693,7 @@ ccl_rc_open_brace([tok(p, P, _)|Rs], D, Bs) :- memberchk(P, ['{', '}']), !, ( P 
 ccl_rc_open_brace([_|Rs], D, Bs) :- ccl_rc_open_brace(Rs, D, Bs).
 ccl_rc_fndef([T|Ts], St, Hd, [T|Out]) :- T = tok(p, P, _), memberchk(P, [';', '{', '}']), !,
     ( P == '{' -> ( dr_fd_nonblock(Hd) -> St1 = [o|St] ; St1 = [b|St] ) ; P == '}' -> ( St = [_|St1] -> true ; St1 = [] ) ; St1 = St ),
-    ( St1 = [b|_], dr_fd_head(Ts, _) -> append(H, [tok(p, '{', L0)|R], Ts), !, ( ccl_rc_block(R, 1, R1) -> true ; R1 = [] ), ( append(B, R1, R), last(B, tok(_, _, L)) -> true ; L = L0 ), append(H, [tok(p, ';', L)|R1], Out) ; ccl_rc_fndef(Ts, St1, [], Out) ).
+    ( St1 = [b|_], dr_fd_head(Ts, _) -> append(H, [tok(p, '{', L0)|R], Ts), !, ( ccl_rc_block(R, 1, R1) -> true ; R1 = [] ), ( append(B, R1, R), last(B, tok(_, _, L)) -> true ; L = L0 ), ( select(tok(kw, static, _), H, H1) -> true ; H1 = H ), append(H1, [tok(p, ';', L)|R1], Out) ; ccl_rc_fndef(Ts, St1, [], Out) ).
 ccl_rc_fndef([T|Ts], St, Hd, [T|Out]) :- ccl_rc_fndef(Ts, St, [T|Hd], Out).
 %% A TOKEN THAT FITS NO PLACE (1.6.204, dr_stray_stop/5), left out as clang's parser skips it: to the `)' or the `]' that closes what
 %% it stands in; after an expression a `;' is put in and the token begins the next statement, `expected expression'; a declaration
@@ -920,6 +923,8 @@ ccl_rc_fn_head(Head) :- append(_, [tok(p, ')', _)], Head), \+ Head = [tok(kw, ty
 ccl_rc_block([tok(p, '{', _)|Ts], D, R) :- !, D1 is D + 1, ccl_rc_block(Ts, D1, R).
 ccl_rc_block([tok(p, '}', _)|Ts], D, R) :- !, ( D =:= 1 -> R = Ts ; D1 is D - 1, ccl_rc_block(Ts, D1, R) ).
 ccl_rc_block([_|Ts], D, R) :- ccl_rc_block(Ts, D, R).
+ccl_rc_open_braces([], D, D).
+ccl_rc_open_braces([T|Ts], D0, D) :- ( T = tok(p, X, _), memberchk(X, ['{', '}']) -> ( X == '{' -> D1 is D0 + 1 ; D1 is D0 - 1 ) ; D1 = D0 ), ccl_rc_open_braces(Ts, D1, D).
 %% a declaration's end: its `;' outside every brace, or the end of the file
 ccl_rc_item_end([], _, [], []).
 ccl_rc_item_end([T|Ts], D, [T|Ls], R) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is max(0, D - 1) ; D1 = D ), ( D1 =:= 0, T = tok(p, ';', _) -> Ls = [], R = Ts ; ccl_rc_item_end(Ts, D1, Ls, R) ).
@@ -1152,7 +1157,29 @@ dr_en_ident([C|Cs], [C|Is]) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 
 dr_en_ident(_, []).
 %% the line of a record's key whose braces hold the line L
 dr_en_inside(Ts, K, Tg, L, L1) :- append(_, [tok(kw, K, _), tok(id, Tg, L1), tok(p, '{', _)|R], Ts), L1 =< L, ccl_scan_group(R, 1, R1), ( R1 = [tok(_, _, L2)|_] -> L2 >= L ; true ), !.
+dr_en_first_tag(Ts, Key, Tag, L, L0) :- \+ ccl_lang(cpp), !, dr_en_tag_scope(Ts, Key, Tag, L, none, [none], none, L0).
 dr_en_first_tag(Ts, Key, Tag, L, L0) :- append(_, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), ( K == Key ; ccl_lang(cpp), memberchk(K, [struct, class, union]) ), integer(L0), ( L0 =< L -> true ; ! , fail ), !.
+%% ... C's, in the scopes that are open at the line L, the innermost first (1.6.218; C17 6.2.1/4): a frame a brace, a function's parameters, whose
+%% scope its body's is, and a statement's header, whose scope its body is in; a record's or an enumeration's braces are no scope, so that what they mention is the scope's around. A mention declares the
+%% tag where no open scope has it, and `struct T;' and `struct T {' always do
+dr_en_tag_scope([T|Ts], Key, Tag, L, Pv, Fs, C0, L0) :- \+ ( T = tok(_, _, TL), integer(TL), TL > L ), !,
+    (   Fs = [par(D, V)|Fs2], T = tok(p, X, _), memberchk(X, ['(', ')']) -> ( X == ')', D =:= 0 -> ( Ts = [tok(p, '{', _)|_] -> P1 = body(V), Fs1 = Fs2 ; P1 = none, ( Fs2 = [_] -> Fs1 = Fs2 ; Fs1 = [one(V)|Fs2] ) ) ; ( X == '(' -> D1 is D + 1 ; D1 is D - 1 ), Fs1 = [par(D1, V)|Fs2], P1 = none )
+    ;   T = tok(p, '{', _) -> ( Pv = tag(_) -> F = rec ; Pv = body(F) -> true ; F = none ), P1 = none, Fs1 = [F|Fs]
+    ;   T = tok(p, '(', _), ( Pv == name -> Fs = [_] ; Pv == head ) -> P1 = none, Fs1 = [par(0, none)|Fs]
+    ;   T = tok(p, '}', _), Fs = [F|Fs2], Fs2 = [G|Gs] -> P1 = none, ( F = rec(M) -> dr_en_tag_frame(G, M, G1), Fs1 = [G1|Gs] ; Fs1 = Fs2 )
+    ;   T = tok(p, ';', _), Fs = [one(_)|Fs2] -> P1 = none, dr_en_tag_ones(Fs2, Fs1)
+    ;   T = tok(kw, W, _), memberchk(W, [for, if, while, switch]) -> P1 = head, Fs1 = Fs
+    ;   T = tok(kw, K, _), memberchk(K, [struct, union, enum]) -> P1 = tag(K), Fs1 = Fs
+    ;   Pv = tag(K), T = tok(id, N, NL) -> P1 = Pv, ( N == Tag, K == Key, integer(NL), dr_en_tag_declares(Ts, Fs) -> Fs = [F|Fs2], dr_en_tag_frame(F, NL, F1), Fs1 = [F1|Fs2] ; Fs1 = Fs )
+    ;   ( T = tok(id, _, _) -> P1 = name ; P1 = none ), Fs1 = Fs ),
+    ( T = tok(p, X1, L), Fs = [E|_], ( X1 == '}', integer(E), C1 = E ; X1 == ';', E = one(C1), integer(C1) ) -> true ; C1 = C0 ),   % a scope that ends on the line itself: the mention's that the line may ask
+    dr_en_tag_scope(Ts, Key, Tag, L, P1, Fs1, C1, L0).
+dr_en_tag_scope(_, _, _, _, _, Fs, C, L0) :- ( member(F, Fs), dr_en_tag_held(F, L0) -> true ; integer(C), L0 = C ), !.
+dr_en_tag_declares(Ts, Fs) :- ( Ts = [tok(p, X, _)|_], memberchk(X, [';', '{']) -> true ; \+ ( member(F, Fs), dr_en_tag_held(F, _) ) ).
+dr_en_tag_held(F, L) :- ( integer(F) -> L = F ; F = rec(L) -> true ; ( F = par(_, L) ; F = one(L) ), integer(L) ).
+%% ... a frame with the mention that it keeps, its first
+dr_en_tag_frame(F, L, F1) :- ( F == none -> F1 = L ; F == rec -> F1 = rec(L) ; F = par(D, none) -> F1 = par(D, L) ; F == one(none) -> F1 = one(L) ; F1 = F ).
+dr_en_tag_ones(Fs, Fs1) :- ( Fs = [one(_)|Fs2] -> dr_en_tag_ones(Fs2, Fs1) ; Fs1 = Fs ).
 %% ... in C++ the declaration alone that the name finds from the line L, the innermost of the scopes around it, by its whole name (1.6.214):
 %% `note: forward declaration of 'Out::In'' of a member `In v;' in a class that Out nests, and of `R::S s;'; it was `'In'', or none
 dr_en_scoped_tag(Ts, A, L, L0, W) :- atomic_list_concat(Ps, '::', A), append(Pf, [Tag], Ps), dr_en_upto(Ts, L, [], Bs), dr_en_scopes(Bs, Here),
@@ -1241,6 +1268,8 @@ dr_en_file([T|Rs], After, K, N, L0, W, R) :-
 dr_en_braces([T|Rs], D, In, R) :- ( T = tok(p, '}', _) -> D1 is D + 1 ; T = tok(p, '{', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> In = [], R = Rs ; In = [T|In1], dr_en_braces(Rs, D1, In1, R) ).
 %% ... an enumerator stands in its enumeration's braces, the last token first
 dr_en_in(K, In, Rs, N, L0, 'previous definition is here', _) :- memberchk(K, [enumerator, any, kind, own]), ( Rs = [tok(kw, enum, _)|_] ; Rs = [tok(id, _, _), tok(kw, enum, _)|_] ), append(Pre, [tok(id, N, L0)|Po], In), ( Pre == [] ; last(Pre, tok(p, X, _)), memberchk(X, [',', '=']) ), ( Po == [] ; Po = [tok(p, ',', _)|_] ), !.
+%% ... and so does a tag that a member's bound, an enumerator's value or a member's type defines, C's of the scope around (1.6.218; C17 6.2.1/4)
+dr_en_in(tag, In, Rs, N, L0, 'previous definition is here', _) :- \+ ccl_lang(cpp), ( Rs = [tok(kw, K, _)|_] ; Rs = [tok(id, _, _), tok(kw, K, _)|_] ), memberchk(K, [enum, struct, union]), append(_, [tok(p, '{', _), tok(id, N, L0), tok(kw, W, _)|_], In), memberchk(W, [struct, union, enum]), !.
 dr_en_in(_, _, Rs, _, _, _, Rs).
 %% ... a declaration's kind by what follows its name: a body or an initializer defines, `extern' and a prototype declare
 dr_en_kind(own, T, Rs, After, W) :- !, member(K, [any, typedef, use]), dr_en_kind(K, T, Rs, After, W), !.

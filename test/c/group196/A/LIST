@@ -390,3 +390,12 @@ pragma|w|pgwd3.c|
 pragma|w|pgwd4.c|
 pragma|w|pgwd5.c|
 fmttmpl|r|nsagg1.cpp|
+tagscope|w|tagscope1.c|
+tagscope|r|tagscope2.c|
+tagscope|r|tagscope3.c|
+tagscope|w|tagscope4.c|
+subdecl|r|subdecl1.cpp|
+subdecl|w|subdecl2.cpp|
+incmac|w|im1.c|
+incmac|w|im2.c|
+tagkey|w|tagkey1.cpp|
