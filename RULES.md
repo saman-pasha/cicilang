@@ -24559,6 +24559,13 @@ in the first topic (The ccllib gate).
   one on the statement's line. A CLOSURE'S PLACE (`cpp_closure_spelled/2`) is its header's in a header, and the
   macro's name where a macro writes the lambda; they were `(lambda at f.cpp:67108866:1)` and the line's first column.
   `test/c/group196/E/unnplace1.c` to `unnplace9.c`, `closplace1.cpp`. (1.6.196)
+- A RECORD OF NO NAME HAS NO INTERNAL NAME IN THE WORDS (1.6.218; clang's TypePrinter; `dr_unnamed/2` where a word's text is closed,
+  `dr_unnamed_scope/3`): the desugaring's names of one, a block's `local_1_x` and an object's `__anon_cfg`, were said. It is `struct
+  (unnamed at f.cpp:1:12)` where a type stands, by the key that a brace follows, and after `no member named` C++'s `'s::(unnamed
+  struct at f.cpp:1:12)'` and C's `'struct s::(unnamed at f.c:1:12)'`, with the namespaces and the records that hold it, one of no
+  name `(unnamed struct)::`, a function's own with none; one that C++'s typedef names is `T`, not `struct <unnamed>`. Two records of
+  the same members in one unit are one term here, and the words may have the other's place. `test/c/group196/A/unnamed1.cpp`,
+  `unnamed2.c`. (1.6.218)
 - A DEFINITION THAT NOTHING OF THE UNIT NAMES AND THAT NO OTHER UNIT CAN ASK IS NOT EMITTED (1.6.196; clang's
   CodeGenModule, which defers an internal or a linkonce definition until a use asks it; `ir_live_defs/8` in
   `ir_assemble/1`): an unused `static int z = 5;`, `namespace { int q; }`, a constexpr constant that folded away, the

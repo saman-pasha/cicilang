@@ -8460,7 +8460,30 @@ dr_write([P|Ps]) :- ( atomic(P) -> write(P) ; writeq(P) ), dr_write(Ps).
 dr_parts_text(Parts, M) :- findall(A, ( member(P, Parts), ( atomic(P) -> A = P ; format(atom(A), '~q', [P]) ) ), As), atomic_list_concat(As, M0), dr_aka_close(M0, M).
 %% ... the second one of two that are one type has none, as clang says a type's once in a diagnostic (1.6.210): `('P' (aka 'struct P') and 'P')', in C++ too
 dr_second_aka(A, B0, B) :- ( B0 == A, atom(A), sub_atom(A, N, _, _, ''' (aka ''') -> sub_atom(A, 0, N, _, B) ; B = B0 ).
-dr_aka_close(M0, M) :- char_code(K, 1), atomic_list_concat([P|Ps], K, M0), dr_aka_join(Ps, Qs), atomic_list_concat([P|Qs], M2), ( sub_atom(M2, _, _, _, '.local_') -> ir_local_off(M2, M1) ; M1 = M2 ), ccl_name_shown(M1, M).   % ... a block's tag by the name that the program writes (1.6.218): `no member named 'b' in 'struct w.local_2''
+dr_aka_close(M0, M) :- char_code(K, 1), atomic_list_concat([P|Ps], K, M0), dr_aka_join(Ps, Qs), atomic_list_concat([P|Qs], M2), ( sub_atom(M2, _, _, _, '.local_') -> ir_local_off(M2, M1) ; M1 = M2 ), ( catch(dr_unnamed(M1, M3), _, fail) -> true ; M3 = M1 ), ccl_name_shown(M3, M).   % ... a block's tag by the name that the program writes (1.6.218): `no member named 'b' in 'struct w.local_2''
 dr_aka_join([], []).
 dr_aka_join([X|Xs], [Y|Ys]) :- ( sub_atom(X, 0, 1, _, '''') -> sub_atom(X, 1, _, 0, R), atom_concat(''')', R, Y) ; atom_concat(')', X, Y) ), dr_aka_join(Xs, Ys).
+%% A RECORD OF NO NAME IN THE WORDS (1.6.218; clang's TypePrinter and its DeclContext): the desugaring's own name of one, a block's `local_1_x' and an
+%% object's `__anon_cfg', is `struct (unnamed at f.cpp:1:12)' where a type stands, and in `no member named' C++'s `s::(unnamed struct at f.cpp:1:12)' and C's
+%% `struct s::(unnamed at f.c:1:12)', with the scopes that hold it. The internal names were said
+dr_unnamed(M0, M) :- atom(M0), ( sub_atom(M0, _, _, _, 'local_') ; sub_atom(M0, _, _, _, '__anon_') ), ccl_lang(cpp), dr_unnamed_name(M0, B, N, K, F, L), catch(ir_anon_brace_col(F, L, K, C), _, fail), !,
+    sub_atom(M0, 0, B, _, H), atom_length(N, NL), B1 is B + NL, sub_atom(M0, B1, _, 0, R), atomic_list_concat([H, K, ' (unnamed at ', F, ':', L, ':', C, ')', R], M1), dr_unnamed(M1, M).
+dr_unnamed(M0, M) :- sub_atom(M0, B, _, _, ' (unnamed at '), sub_atom(M0, 0, B, _, H), member(K, [struct, union, class]), atom_concat(H1, K, H), atom_concat(_, '\' in \'', H1), sub_atom(M0, 0, _, _, 'no member named \''), !,
+    B1 is B + 13, sub_atom(M0, B1, _, 0, R0), sub_atom(R0, B2, 1, A2, ')'), !, sub_atom(R0, 0, B2, _, At), sub_atom(R0, _, A2, 0, R), dr_unnamed_scope(At, K, Sc),
+    ( ccl_lang(cpp) -> atomic_list_concat([H1, Sc, '(unnamed ', K, ' at ', At, ')', R], M) ; Sc == '' -> M = M0 ; atomic_list_concat([H, ' ', Sc, '(unnamed at ', At, ')', R], M) ).
+dr_unnamed(M, M).
+%% ... which name stands at B, its key and its place
+dr_unnamed_name(M, B, N, K, F, L) :- nb_getval('$ccl_src_file', F), '$cpp_localst'(at(L0, _)-K-anon-_, N), atom(N), sub_atom(M, B, _, A, N), \+ ( A > 0, atom_length(N, NL), B2 is B + NL, sub_atom(M, B2, 1, _, X), char_code(X, XC), code_type(XC, csym) ), ( ccl_line_plain(L0, F, L) -> true ; L = L0 ), !.
+dr_unnamed_name(M, B, N, K, F, L) :- nb_getval('$ccl_src_file', F), sub_atom(M, B, _, A0, '__anon_'), B1 is B + 7, sub_atom(M, B1, A0, 0, R), atom_codes(R, Cs), dr_unnamed_word(Cs, Ws), atom_codes(V, Ws), atom_concat('__anon_', V, N),
+    dr_tok_file(F, Ts), append(_, [tok(kw, K, L), tok(p, '{', _)|Rs], Ts), memberchk(K, [struct, union, class]), dr_unnamed_past(Rs, 1, Ds), append(Vs, [tok(p, ';', _)|_], Ds), \+ memberchk(tok(p, ';', _), Vs), memberchk(tok(id, V, _), Vs), !.
+dr_unnamed_word([C|Cs], [C|Ws]) :- code_type(C, csym), !, dr_unnamed_word(Cs, Ws).
+dr_unnamed_word(_, []).
+dr_unnamed_past([T|Ts], D, R) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> R = Ts ; dr_unnamed_past(Ts, D1, R) ).
+%% ... the namespaces and the records that hold it, a function's own with none
+dr_unnamed_scope(At, K, Sc) :- atomic_list_concat(Ps0, ':', At), append(Fs, [LA, CA], Ps0), atomic_list_concat(Fs, ':', F), atom_number(LA, L), atom_number(CA, C), findall(C1, ir_anon_cols(F, L, K, C1), Cs0), include(dr_unnamed_brace(F, L, K), Cs0, Cs), nth1(I, Cs, C),
+    dr_tok_file(F, Ts), findall(S, dr_unnamed_in(Ts, [], none, K, L, S), Ss), nth1(I, Ss, S1), !, ir_anon_enum_path(S1, [], Ps), findall(X, ( member(P, Ps), atom_concat(P, '::', X) ), Xs), atomic_list_concat(Xs, Sc).
+dr_unnamed_scope(_, _, '').
+dr_unnamed_brace(F, L, K, C) :- dr_src_line(F, L, Line), atom_codes(K, KC), C1 is C - 1, length(Pre, C1), append(Pre, Suf, Line), append(KC, R, Suf), pp_ws(R, [0'{|_]).
+dr_unnamed_in([tok(kw, K, L), tok(p, '{', _)|_], Sc, _, K, L, Sc).
+dr_unnamed_in([T|R], Sc, Prev, K, L, Sc1) :- ( T = tok(p, '{', _) -> Sc2 = [Prev|Sc] ; T = tok(p, '}', _) -> ( Sc = [_|Sc2] -> true ; Sc2 = [] ) ; Sc2 = Sc ), ir_anon_enum_prev(T, R, Prev, P1), dr_unnamed_in(R, Sc2, P1, K, L, Sc1).
 dr_say(Parts) :- ( nb_getval('$dr_verbose', yes) -> write('cicilang: '), dr_write(Parts), nl ; true ).
