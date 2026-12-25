@@ -46,4 +46,12 @@ convcopy|w|convnone.cpp|
 convcopy|r|convglobals.cpp|
 enumlater|w|enumlater3.cpp|
 subplain|w|subplain2.cpp|
+weak|w|weakdefs.c|
+weak|r|weakown.c|
+weak|w|weakvalue.c|
+packs|w|packafter.c|
+blocks|w|constblock.c|-fblocks
+notes|w|parendecl.c|
+deprecated|w|depdesig.c|
+deprecated|w|depsteps.c|
 convs|r|explicittmpl.cpp|
