@@ -1732,6 +1732,11 @@ cpp_nx_throwing(_, call(id(F), As)) :- As \== [], atom(F), \+ cpp_local(F), \+ '
 cpp_nx_throwing(Ctx, call(id(F), As)) :- As \== [], atom(F), \+ cpp_local(F), \+ '$cpp_tmplh'(F, _, _, _), \+ ccl_fn_template(F), length(As, N),   % ... AND OF THE OVERLOAD THE CALL RESOLVES TO where several take as many (0.205): `noexcept(ov3(1))' over `void ov3(TH) noexcept;' and `void ov3(const char *) noexcept;' was 1
     findall(K, ( '$cpp_fn'(F, K, Ps, _, _), length(Ps, N) ), Ks), sort(Ks, [_, _|_]),
     cpp_nx_instance_params(Ctx, call(id(F), As), Ps0), cpp_nx_args_init_throw(Ps0, As), !.
+%% ... OF THE OVERLOAD THAT THE CALL TAKES, where the declarations of a constructor's count and of a member function's name differ (1.6.238; [expr.unary.noexcept]/3):
+%% `noexcept(v.a(1))' over `void a() noexcept; void a(int);' was true, and `noexcept(A(1))' over `A(int) noexcept; A(double);' false
+cpp_nx_throwing(Ctx, call(F, As)) :- As \== [], nb_getval('$cpp_in_lib', no), ( F = scoped(_, _) -> cpp_nx_scoped_type(F, T) ; F = id(N), cpp_nx_class_named(N, T) ), cpp_class_of_type(T, C), cpp_nx_ctor_mixed(C, As), cpp_nx_taken(Ctx, call(F, As), V), !, V == throws.
+cpp_nx_throwing(Ctx, call(F, As)) :- nb_getval('$cpp_in_lib', no), cpp_nx_callee_class(Ctx, F, C, M),
+    cpp_nx_method_quals(C, M, QL), cpp_nx_mixed(QL), cpp_nx_taken(Ctx, call(F, As), V), !, V == throws.
 cpp_nx_throwing(_, call(id(C), As)) :- cpp_nx_class_named(C, T), cpp_nx_arg_values(As, ATs), \+ cpp_nothrow_q(cpp_nothrow_ctor(T, ATs)), !.
 cpp_nx_throwing(_, call(id(C), [])) :- atom(C), nb_getval('$cpp_in_lib', no), \+ cpp_local(C), catch('$cpp_clsl'(C, _), _, fail), \+ '$cpp_fn'(C, _, _, _, _), cpp_aggregate_class(C), \+ cpp_nothrow_q(cpp_nothrow_ctor(base([], [typedef(C)]), [])), !.   % ... an aggregate's temporary by its members' constructors (1.6.218): `noexcept(T())' over `struct T { M m; }' was true where M() may throw
 cpp_nx_throwing(_, call(F, As)) :- ( F = scoped(_, _) -> N = F ; F = id(N) ), cpp_nx_scoped_type(N, T), cpp_class_of_type(T, C), ( As == [] ; \+ cpp_aggregate_class(C) ), cpp_nx_arg_values(As, ATs), \+ cpp_nothrow_q(cpp_nothrow_ctor(T, ATs)), !.
@@ -1769,8 +1774,19 @@ cpp_nx_own_method(Ctx0, M, C) :- atom(M), nb_getval('$cpp_in_lib', no), \+ cpp_l
 cpp_nx_class_now(Ctx0, Ctx) :- ( atom(Ctx0), Ctx0 \== none -> Ctx1 = Ctx0 ; cpp_class_ctx(Ctx1) ), ( catch('$cpp_closure_made'(Ctx1, _), _, fail) -> cpp_closure_this(Ctx1, Ctx) ; Ctx = Ctx1 ).
 cpp_nx_own_throws(Ctx, C, M, F, As) :- cpp_nx_method_quals(C, M, QL), ( member(q(K, Qs, Ps), QL), cpp_qs_nothrow(K, Qs, Ps) -> ( member(q(K1, Qs1, Ps1), QL), \+ cpp_qs_nothrow(K1, Qs1, Ps1) -> cpp_nx_taken_throws(Ctx, call(F, As)) ; cpp_nx_method_call_throws(C, M, As) ) ; true ), !.
 %% ... the member function that a call resolves to, found by its symbol among its class's
-cpp_nx_taken_throws(Ctx, Call) :- catch(cpp_unevaluated(cpp_expr(Ctx, Call, D)), _, fail), cpp_nx_call(D, call(id(F), _)), atom(F), atomic_list_concat(Ns, '.', F), append(Cs, [_|_], Ns), Cs \== [], atomic_list_concat(Cs, '.', C), catch('$cpp_clsl'(C, _), _, fail),
-    cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), M = method(_, Qs, _, _, Ps, _, _), catch(cpp_member_mangled(C, M, F0), _, fail), F0 == F, !, \+ cpp_qs_nothrow(C, Qs, Ps).
+cpp_nx_taken_throws(Ctx, Call) :- cpp_nx_taken(Ctx, Call, throws).
+%% ... whether the member function or the constructor that the call takes may throw, or an initialization of its parameters
+cpp_nx_taken(Ctx, Call, V) :- ( catch(cpp_unevaluated(cpp_expr(Ctx, Call, D)), _, fail), cpp_nx_call(D, call(id(F), _)), cpp_nx_member_symbol(F, C) -> true
+    ; Call = call(G, As0), ( G = id(M0) -> cpp_nx_own_method(Ctx, M0, C1) ; cpp_nx_callee_class(Ctx, G, C1, M0) ), catch(cpp_unevaluated(cpp_method(C1, M0, As0, F, _)), _, fail), cpp_nx_member_symbol(F, C) ),   % (a virtual one's call names its slot)
+    cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), ( M = method(_, Qs, _, _, Ps, _, _) ; M = ctor(_, Qs, Ps, _, _) ), catch(cpp_member_mangled(C, M, F0), _, fail), F0 == F, !,
+    Call = call(_, As), ( cpp_qs_nothrow(C, Qs, Ps), \+ ( As \== [], catch(cpp_in_class(C, cpp_nx_params_typed(Ps, Ps1)), _, fail), cpp_nx_args_init_throw(Ps1, As) ) -> V = nothrow ; V = throws ).
+cpp_nx_member_symbol(F, C) :- atom(F), atomic_list_concat(Ns, '.', F), append(Cs, [_|_], Ns), Cs \== [], atomic_list_concat(Cs, '.', C), catch('$cpp_clsl'(C, _), _, fail), !.
+%% the class and the name of a member function's callee, `o.f' and `p->f'
+cpp_nx_callee_class(_, member(O, M), C, M) :- atom(M), ( cpp_class_of_type_of(O, C) -> true ; cpp_nx_value_class(O, C) ).
+cpp_nx_callee_class(Ctx, arrow(O, M), C, M) :- atom(M), ( ( O == this ; O == id(this) ) -> cpp_nx_class_now(Ctx, C), atom(C) ; ccl_type_of(O, T), ccl_unref(T, ptr(_, PT)), cpp_class_of_type(PT, C) ).
+cpp_nx_mixed(QL) :- member(q(K, Qs, Ps), QL), cpp_qs_nothrow(K, Qs, Ps), !, member(q(K1, Qs1, Ps1), QL), \+ cpp_qs_nothrow(K1, Qs1, Ps1), !.
+cpp_nx_ctor_mixed(C, As) :- length(As, N), cpp_class(C, cls(_, _, Ms, _, _, _)),
+    findall(q(C, Qs, Ps), ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any -> true ; N =< Max ) ), QL), cpp_nx_mixed(QL).
 %% the class of an object a call is made on: a local's, a data member's (`o.f' with no member function f), a cast's or a call's
 %% value -- `static_cast<_Fp &&>(__f)(...)' of libc++'s `__invoke', `std::declval<F>()(...)' -- never a name the clauses above take
 cpp_nx_object_class(id(F), C) :- !, atom(F), cpp_local(F), cpp_nx_value_class(id(F), C).
@@ -3577,7 +3593,7 @@ cpp_ns_words(Path, ns(T)) :- findall(S, ( member(S, Path), atom(S), S \== global
 cpp_one_function(K, Ps, V) :- \+ catch(cpp_template(K, _, _), _, fail),
     ( catch(cpp_seen_later(K, Later), _, fail) -> true ; Later = [] ),   % ... of the declarations that the call saw (1.6.172, ccl_call_seen/2): `::f(x)' between `int f(int, int)' and a later `int f(int)' is the count's words
     findall(Key-Vk, ( catch('$cpp_fn'(K, Key, _, _, Ok), _, fail), \+ memberchk(Key, Later), ( cpp_fn_variadic(Ok) -> Vk = true ; Vk = false ) ), Ks0), sort(Ks0, Ks),
-    (   Ks = [Key-V] -> once(catch('$cpp_fn'(K, Key, Ps, _, _), _, fail))
+    (   Ks = [Key-V] -> findall(Qs, catch('$cpp_fn'(K, Key, Qs, _, _), _, fail), [Ps0|Qss]), cpp_join_all(Qss, Ps0, Ps)   % the defaults of every declaration (1.6.238; [dcl.fct.default]/4): `n::r(5)' over `int r(int a, int b); int r(int a, int b = 4) { ... }' was refused, `expected 2, have 1'
     ;   Ks == [], catch(ccl_declared(K, fn(_, Ps, V0)), _, fail), ( ( V0 == true ; nonvar(V0), V0 = q(V1, _), V1 == true ) -> V = true ; V = false ) ).
 %% A HEADER'S DELETED FUNCTION CALLED, and no overload that fits (0.219): libc++'s poison pill, `void strong_order() =
 %% delete;' inside std::__strong_order (libc++ 21; and weak_order, partial_order, iter_move kin), stands where ordinary lookup

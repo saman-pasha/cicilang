@@ -18680,6 +18680,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - A CANDIDATE'S COUNT IS OF THE DEFAULT ARGUMENTS OF ALL ITS DECLARATIONS (1.6.214; [dcl.fct.default]/4;
   `cpp_fn_cand/4`): `int g(int a, int b = 2); int g(int a, int b) { ... }` `requires at least argument 'a'`. Fixture
   `dfltcand1.cpp`. (1.6.214)
+- ... AND SO IS THE COUNT OF A CALL BY A PATH (1.6.239; `cpp_one_function/3`): `n::r(5)` over `int r(int a, int b); int
+  r(int a, int b = 4) { ... }` of a namespace, and `n::r()` over a default that a third declaration adds, were `too few
+  arguments to function call`, right programs refused. mm_dfltjoin.cpp, mm_dfltjoin2.cpp. (1.6.239)
 - A MEMBER OPERATOR'S OPERANDS ARE ITS OBJECT AND ITS PARAMETERS ([over.oper.general]/1; 1.6.214; `cpp_class_fault_`):
   the object is counted once, so an explicit object parameter, C++23's `bool operator==(this const B &a, const B &b)`,
   is a binary operator; it was `overloaded 'operator==' must be a binary operator (has 3 parameters)`. Fixtures
@@ -20180,6 +20183,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   d[1];` were built, their values made at run time, and a case, an assertion and a template's argument of `d[1]` were
   taken: clang++ says that the object is no constexpr one, with its declaration. The pointer's own declaration alone
   tells whether it is constexpr. mm_cxread1.cpp to mm_cxread4.cpp, mm_cxkept.cpp. (1.6.238)
+- A CONSTEXPR RECORD'S REFERENCE TO AN OBJECT THAT IS NOT CONST IS A CONSTANT (1.6.239; [expr.const]/10; `cpp_eval_arg/4`):
+  the object is bound and not read, so `struct R { int &r; int k; }; constexpr R r = {gi, 4}; constexpr int k = r.k;` is
+  a right program; it was refused, the value of `gi` asked. mm_cxrefm.cpp, mm_cxrefm2.cpp. (1.6.239)
+- `noexcept(...)` IS OF THE OVERLOAD THAT THE CALL TAKES (1.6.239; [expr.unary.noexcept]/3; `cpp_nx_taken/3`,
+  `cpp_nx_mixed/1`): `noexcept(v.a(1))` over `void a() noexcept; void a(int);` was true, a virtual overload's too, and
+  `noexcept(A(1))` over `A(int) noexcept; A(double);` false, each with no word. A declaration's condition that is false,
+  `int f(int) noexcept(sizeof(int) == 8);` and `noexcept(b)` over a constexpr b, says nothing (`ccl_note_nx/1`).
+  mm_nxtaken.cpp to mm_nxtaken4.cpp, mm_nxfalse.cpp. (1.6.239)
 - THE CONDITION OF `if constexpr` AND A noexcept SPECIFIER'S ARGUMENT ARE CONSTANTS (1.6.238; [stmt.if]/2,
   [except.spec]/2; `ccl_ifc_check/2`, `ccl_nx_arg//1`): `if constexpr (n)` over an `int n` and `noexcept(n)` were
   taken; clang++'s `constexpr if condition is not a constant expression` and `noexcept specifier argument is not a
@@ -32976,6 +32987,9 @@ in the first topic (The ccllib gate).
   constexpr, whose class gives the initializer, a specialization's and an out-of-class definition's is clang++'s `static
   data member 'k' already has an initializer` with the first one's place (`cpp_item_fault/4`, `ccl_inline_at/3`).
   mm_statspec.cpp, mm_statspec1.cpp, mm_statspec2.cpp. (1.6.238)
+- A FILE'S REFERENCE BOUND TO A CAST'S VALUE (1.6.239; [dcl.init.ref]/5.4; `cpp_static_ref_cast/1`): `const long &b =
+  (long)gi;` at file scope, in a namespace, in a class and in a static local is a temporary of static storage that the
+  run time makes; it was `not lowered yet: global_init(cast(...))`. mm_gref1.cpp, mm_gref4.cpp, mm_gref5.cpp. (1.6.239)
 - A STATIC DATA MEMBER'S INITIALIZER IN ITS CLASS (1.6.214; [class.static.data]/4; clang's Sema::AddInitializerToDecl): one that
   is not const `must be initialized out of line`, a floating one an extension's warning, one of another type an error, a class
   template's at its definition and an instance's by its own type. Fixtures `J/staticmem1.cpp` to `staticmem3.cpp`. (1.6.214)
@@ -36152,40 +36166,11 @@ gate's do.
   'std::string'` lists in clang++ and has none of here.
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a library's body keeps the
   terms its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
-- C++: WHAT 1.6.214'S NEEDED INITIALIZERS AND ITS `noexcept` LEAVE (the Classes topic and the exceptions'): a default
-  argument that a member function's definition gives out of its class, `int A::g(int k = 4) { ... }`, is no default of a
-  later call, `too few arguments to function call`, a valid program refused in every version. An object that a lambda's
+- C++: WHAT 1.6.214'S NEEDED INITIALIZERS AND ITS `noexcept` LEAVE (the Classes topic and the exceptions'): an object that a lambda's
   body in a default argument makes, and a record of no name in the nested class, are not asked for the initializers that
-  are needed too early. A static member's constexpr initializer that calls a member function of the class or a nested
-  class's constructor, `static constexpr int z = f();`, builds, where clang++ says that the function is undefined there.
-  `noexcept` holds still, WITH NO WORD, of a call of the throwing one of several free overloads of which one is noexcept,
-  of a name in parentheses, `(g)()`, of a reference to a function, of a function declared by a typedef of its type and
-  of `T()` whose implicit constructor calls a member's that may throw; and it is false of a class's constructor or
-  conversion that is noexcept beside one that is not.
-- C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads'
-  topic): a nested class's name is shortened by the class whose member the call stands in alone, so a class two levels
-  in, `O::P::N` in O's member, is `P::N`, as clang++ says it, only where the program wrote it so.
-- A LIBRARY HEADER'S `__FILE__` IS ITS PATH UNDER `$LLVM` (found at 1.6.10): clang++ finds libc++'s headers through its
-  binary's directory and names them so, `/usr/lib/llvm-22/bin/../include/c++/v1/__vector/vector.h`, where this
-  compiler names `/usr/lib/llvm-22/include/c++/v1/__vector/vector.h`; the two name one file, and a message that prints
-  the name differs, the debug hardening mode's of a failed assertion among them.
-- WHAT A LONGJMP LEAVES (found at 1.6.17, narrowed at 1.6.214; the safe part's topic): `default` of a switch over a
-  setjmp's value with no `case 0` holds both returns' states, the first return's and a jump's of a value that no label
-  names; a buffer through a pointer that the function gives more than one value, or an element by an index that is no
-  constant, is any buffer, and a jump to it is held to each setjmp of the path; a jump of a signal's handler in the
-  middle of a statement, between a call that gives memory and the store of it, is seen by no rule; a function that may
-  longjmp is refused as a value that is no call's, no callback's that the callee only calls, no handler's and no
-  constant pointer's.
-- A RECORD'S MEMBERS AND THE ARRAYS OF NO CONSTANT BOUND, WHAT 1.6.90 AND 1.6.95 LEAVE (the C reader's topic and the
-  Classes topic): a C++ bound that names nothing is said where the file writes the name nowhere else and no directive
-  could declare it alone. (The rest of the record, an unnamed record's bit-field in a header, a bound that names nothing
-  and a member of an incomplete class, is done in 1.6.196.)
-- C++: CONSTRAINTS AND `<=>`, WHAT 1.6.219 LEAVES (the topic of concepts and constraints, the Classes topic): a generic
-  lambda's constrained result that a call does not meet is said at the call's line, where clang++ says it at the
-  lambda's; a requirement of a template's own text that depends on no parameter is not refused at the definition; below
-  C++20 the words after the first of `concept N = requires (T a) { ... };` differ; a friend's defaulted `<=>` that
-  nothing uses has no word where the file has no `<compare>`; and a constrained template's symbol has not clang++'s
-  `Tk` of a parameter's concept, `_Z1fITk5SmalliEvT_`.
+  are needed too early.`noexcept`
+  holds, with no word, of a call of a function template that is declared alone with a condition, `template <class T> T
+  t(T) noexcept(sizeof(T) == 4);`.
 - C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS, WHAT 1.6.219 LEAVES (the Templates topic): a member function's
   declaration and a static data member's name their types' instances whole, so `struct S { Q<int> m(Q<char>); static
   Q<int> s; };` over a template whose body is refused at those arguments is refused at the member's line, where clang++
@@ -36194,9 +36179,8 @@ gate's do.
 - C++: REFERENCES, RECORDS AND POINTERS TO MEMBER, WHAT 1.6.219 LEAVES (the Classes topic, the C++ reader's topic): an
   array member's list whose item is a braced aggregate of class objects, `C() : arr{{T(2), 2}} {}`, moves each once more
   than clang++ (a counted move constructor shows it); a pointer to a pointer to
-  member takes any pointer; a constexpr aggregate's reference member to an object that is not const is no constant; a
-  downcast's reference at file scope, `D &d = static_cast<D &>(b);`, and one to a temporary of another type by a cast
-  are `not lowered yet: global_init(...)`; and an error's words of an object of a reference's typedef give the
+  member takes any pointer; a constant's read through a constexpr record's reference member, `constexpr int k = r.r;`
+  over an `int gi`, and a constexpr record's reference to a local object are taken with no word; and an error's words of an object of a reference's typedef give the
   reference, not the typedef's name.
 - THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE (the driver's topic, the Exceptions topic, the
   Classes topic): the lexical stop says `lexical error` where the walk does not know the place (most forms are done in
@@ -36574,9 +36558,7 @@ gate's do.
   namespace in a reference's words, `'const n::S'` for clang++'s `'const S'`. (1.6.194)
 - C++: AN OVERLOADED NAME AS A VALUE, WHAT 1.6.214 LEAVES (the overloads' topic; [over.over]): the notes of a template that
   the target does not deduce are said for a count of parameters, a result that names no parameter and one parameter that
-  two types give; a call by a path through a using-declaration that
-  initializes a reference of the function's name, `const T &f = u::f(3);`, is `not lowered yet: call(global_fn(f))`;
-  `template <class T> auto g(T) -> typename T::type` beside `template <class T> int g(T, ...)` is taken over a class
+  two types give;   `template <class T> auto g(T) -> typename T::type` beside `template <class T> int g(T, ...)` is taken over a class
   with a type, where clang++ says that the call is ambiguous; and a local of the name beside a path that has it not
   has the first error alone, not `called object type 'int' is not a function or function pointer`. (1.6.214)
 - WHAT 1.6.214'S NETS OF ORDINARY C++ LEAVE, each against clang 23: a variable template's explicit specialization that

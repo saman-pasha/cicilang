@@ -328,7 +328,7 @@ cpp_static_ref(Ctx, T0, I0, T, How) :- nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(
     ;   cpp_prvalue_member(I1), \+ cpp_record_type(TT) -> ccl_strip_quals(TT0, XT), How = temp(XT)   % a member of a call's value: its value kept, `const int &m = mp().y;'
     ;   ( cpp_lvalue(I1) ; IT0 = rref(_, _) ; IT0 = ref(_, _) ; cpp_xvalue_object(I1) ), cpp_static_ref_binds(TT, IT) -> ( cpp_static_ref_moves(I1) -> How = place ; cpp_static_ref_named(I1, I2), I2 \== I1 -> How = static(I2) )
     ;   cpp_class_of_type(IT, C), cpp_static_ref_binds(TT, IT) -> How = temp(base([], [typedef(C)]))
-    ;   ( cpp_record_type(TT) ; IT = arr(_, _) ; cpp_lvalue(I1) ; cpp_static_ref_moves(I1) ) -> ccl_strip_quals(TT0, XT), How = temp(XT) ), !.
+    ;   ( cpp_record_type(TT) ; IT = arr(_, _) ; cpp_lvalue(I1) ; cpp_static_ref_moves(I1) ; cpp_static_ref_cast(I1) ) -> ccl_strip_quals(TT0, XT), How = temp(XT) ), !.
 %% ... AND A BRACED LIST FOR A REFERENCE TO A CLASS IS A TEMPORARY THAT THE LIST MAKES (1.6.214; [dcl.init.list]/3.10), unless its one item is of the class
 %% or of one derived from it (/3.9): `const T &r{x};' at file scope over `T(int)' was refused, `not lowered yet: global_init(id(x))'
 cpp_static_ref(Ctx, T0, init(Items), T, How) :- nb_getval('$cpp_in_lib', no), nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), \+ cpp_has_auto(T0), catch(cpp_type(T0, T1), _, fail), ccl_unref(T1, TT0), ccl_resolve_type(TT0, TT), cpp_record_type(TT),
@@ -340,6 +340,8 @@ cpp_static_ref(_, T0, init([item(D, X)]), T, same(X)) :- nb_getval('$cpp_in_lib'
 %% ... and one that a cast to a base's reference names, `B &r = static_cast<B &>(gd);' (1.6.219), is the object's own base
 cpp_static_ref(Ctx, T0, ccast(static, CT, X), T, same(X)) :- nb_getval('$cpp_in_lib', no), nonvar(T0), T0 = ref(_, _), \+ cpp_has_auto(T0), nonvar(CT), CT = ref(_, _), catch(( cpp_type(T0, T), cpp_type(CT, T1), cpp_quiet_type(Ctx, X, I1, XT) ), _, fail), cpp_lvalue(I1),
     ccl_unref(T1, B0), cpp_class_of_type(B0, B), cpp_class_of_type(XT, D), cpp_derives(D, B), !.
+%% ... a cast's value over what is no constant (1.6.238): `const long &b = (long)gi;' at file scope was `not lowered yet: global_init(cast(...))'
+cpp_static_ref_cast(E) :- ( E = cast(T, X) ; E = ccast(_, T, X) ), nonvar(T), \+ T = ref(_, _), \+ T = rref(_, _), \+ catch(ccl_const_eval(X, _), _, fail).
 cpp_enumerator_name(id(X)) :- atom(X), ccl_enum_value(X, _), \+ cpp_local(X), \+ ( catch(ccl_gdeclared(X, D), _, fail), \+ ( D = base([], [typedef(N)]), catch(ccl_en_find('$t'(X), N1), _, fail), N1 == N ) ).   % one of an enumeration that a typedef names is declared of it (ccl_typedef_enum/2; 1.6.214)
 %% a declaration's type that is a reference as written, or by the name or the decltype that it is written with
 cpp_ref_written(T0, T0) :- nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), !.

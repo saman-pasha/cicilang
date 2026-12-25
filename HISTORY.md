@@ -555,6 +555,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.236 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the compile gate GREEN, 70 ccllib programs read, 50 list lines with no wrong one, five broken copies caught; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.237 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES 104 random programs, each with a throw at every call, as clang++'s; 50 fixtures that throw right; 60 list lines with no wrong one; two broken copies caught; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.238 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES each form against clang++ 23, the seven broken copies M91 to M99 caught, samples of 60, 90 and 60 list lines with none wrong, 100 constant fixtures read with no error; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.239 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES each form against clang++ 23, the eight broken copies M100 to M107 caught, a sample of 45 list lines with none wrong, 158 C++ fixtures read with no error; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -45530,3 +45531,19 @@ first, whichever stage brought it to main. This stage holds what area gave:
 What was seen of it: PROBES each form against clang++ 23, the seven broken copies M91 to M99 caught, samples of 60, 90
 and 60 list lines with none wrong, 100 constant fixtures read with no error. No gate, no broken copy and no chain ran
 over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.239 — the Not done list, a stage
+
+**1.6.239: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. a namespace function's defaults over its declarations, noexcept of the overload that a call takes, a file's reference
+   to a cast's value, a constexpr record's reference member
+
+What was seen of it: PROBES each form against clang++ 23, the eight broken copies M100 to M107 caught, a sample of 45
+list lines with none wrong, 158 C++ fixtures read with no error. No gate, no broken copy and no chain ran over it, so
+nothing here is claimed GREEN; they run once, over the finished list.
