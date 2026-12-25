@@ -13949,6 +13949,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A DEFAULT ARGUMENT THAT A MEMBER FUNCTION'S DEFINITION GIVES OUT OF ITS CLASS IS READ IN THE CLASS'S WORDS
   ([basic.lookup.unqual]/7; `cpp_default_in/2`): `int A::g(int k = s()) { ... }` was `use of undeclared identifier 's'`;
   a data member there is `invalid use of non-static data member`. `outdflt1.cpp`. (1.6.214)
+- WHAT THE READ'S AND THE TEMPLATES' NAME RULES LEAVE TO THE DESUGARING, valid programs that they had refused (1.6.214): a
+  call whose argument's class has a base, `twice(b)` over `struct Pt : Eq<Pt>` and a friend that Eq defines, is of a
+  nested class, or is an instance of an argument of the friend's class, `vv(v)` of a `std::vector<A>`
+  (`ccl_adl_note/3`, `ccl_adl_type_class/2`); a template's own name in its head and a lambda template's until its
+  body's end, `template <class T, T V>` beside a class's enumeration T (`ccl_tp_open/2`); a `switch` of a template's
+  text whose condition depends, `case Op::b:` over `s.op`; the size of a class template's nested class in a default
+  argument (`cpp_tdef_mname/2`); a bound by a namespace's name, `int a[e::t]`, beside a scoped enumeration of that name
+  (`ccl_ns_scoped/1`). `friendwait1.cpp`, `friendwait2.cpp`, `friends7.cpp`, `nestpath1.cpp`, `tdefarg1.cpp`,
+  `tortcpp57.cpp`, `nsclass2.cpp`.
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -35115,6 +35124,16 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   'std::string'` lists in clang++ and has none of here.
 - C++: A BUILT-IN OPERATOR'S OPERAND THAT C REFUSES, WHAT 1.6.26 LEAVES (found at 1.6.14): a library's body keeps the
   terms its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
+- C++: WHAT 1.6.214'S NEEDED INITIALIZERS AND ITS `noexcept` LEAVE (the Classes topic and the exceptions'): a default
+  argument that a member function's definition gives out of its class, `int A::g(int k = 4) { ... }`, is no default of a
+  later call, `too few arguments to function call`, a valid program refused in every version. An object that a lambda's
+  body in a default argument makes, and a record of no name in the nested class, are not asked for the initializers that
+  are needed too early. A static member's constexpr initializer that calls a member function of the class or a nested
+  class's constructor, `static constexpr int z = f();`, builds, where clang++ says that the function is undefined there.
+  `noexcept` holds still, WITH NO WORD, of a call of the throwing one of several free overloads of which one is noexcept,
+  of a name in parentheses, `(g)()`, of a reference to a function, of a function declared by a typedef of its type and
+  of `T()` whose implicit constructor calls a member's that may throw; and it is false of a class's constructor or
+  conversion that is noexcept beside one that is not.
 - C++: WHAT 1.6.64'S POINTER CONVERSIONS LEAVE (the lowering's topic of an integer and a pointer, the overloads'
   topic): a nested class's name is shortened by the class whose member the call stands in alone, so a class two levels
   in, `O::P::N` in O's member, is `P::N`, as clang++ says it, only where the program wrote it so.
