@@ -264,6 +264,7 @@ cpp_element_type(T, T).
 cpp_closure_bind_value(addr(X), X) :- !.                                                 % a reference capture's item is the object's address; the bind takes the object
 cpp_closure_bind_value(id(this), deref(id(this))) :- !.                                 % `[this]': the reference member bound to the object
 cpp_closure_bind_value(V, V).
+cpp_closure_class(C) :- '$cpp_clsn'(C, _, Clo, _), !, Clo == yes.
 cpp_closure_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), cpp_closure_op(M), !.
 cpp_closure_op(template(_, _, M)) :- !, cpp_closure_op(M).                                % a GENERIC lambda's operator() is a member template
 cpp_closure_op(method(_, Qs, _, operator('()'), _, _, _)) :- memberchk(closure, Qs).   % a lambda's class: its operator() carries the mark
@@ -300,6 +301,7 @@ cpp_names_scoped_member(T, C) :- compound(T), T \= scoped(_, _), T =.. [_|As], m
 cpp_has_member(C, N) :- cpp_data_member(C, N, _), !.
 cpp_has_member(C, N) :- cpp_static_member(C, N, _), !.
 cpp_has_member(C, N) :- '$cpp_mt'(C, N, _, _), !.                                        % a MEMBER TEMPLATE, which libc++'s vector names from a lambda inside emplace_back
+cpp_has_member(C, N) :- nonvar(N), '$cpp_clsn'(C, Ns, _, _), !, memberchk(N, Ns).
 cpp_has_member(C, N) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), cpp_member_named(M, N), !.
 cpp_has_member(C, N) :- cpp_base_scope(C, B), cpp_has_member(B, N), !.
 cpp_member_named(template(_, _, M), N) :- !, cpp_member_named(M, N).
