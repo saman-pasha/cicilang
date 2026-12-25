@@ -398,18 +398,32 @@ cpp_static_lvalue(Ctx, index(E, int(_))) :- cpp_static_lvalue(Ctx, E).
 %% `'$lagg'(N)' where the body reads its members alone)
 %% ... AND A LOCAL CLASS'S MEMBER FUNCTIONS NAME THE STATICS OF THEIR FUNCTION SO TOO ([class.local]/1; 1.6.196): `static int n; struct L { int g()
 %% { return ++n; } };' was `use of undeclared identifier 'n''. A member's name of the class or of a base hides one
-cpp_local_statics(Ms0, Bs, Ms) :- findall(N, ( ck_sub_term(X, Ms0), nonvar(X), X = id(N), atom(N), cpp_static_key(N, _) ), Ns0), Ns0 \== [], !, sort(Ns0, Ns),
-    findall(N-x, ( member(N, Ns), ( member(Mb, Ms0), cpp_member_named(Mb, N) -> true ; member(base(_, B), Bs), cpp_local_base_has(B, N) -> true ) ), Hs), cpp_local_statics_(Ms0, Hs, Ms).
+%% ... in a default member initializer and a constructor's initializer too, and each name of the function in an unevaluated operand (1.6.218): `static int n; int v[3];
+%% struct L { int a = n; int b = sizeof(v); L() : a(n + 1) {} };' was `use of undeclared identifier 'n'', a valid program. An initializer holds no declaration: it calls
+%% a static member function of the class, made for it, whose body begins with the static's declaration and gives the static
+cpp_local_statics(Ms0, Bs, Ms) :- findall(N, ( ck_sub_term(X, Ms0), nonvar(X), X = id(N), atom(N), ( cpp_static_key(N, _) -> true ; cpp_local(N) ) ), Ns0), Ns0 \== [], !, sort(Ns0, Ns),
+    findall(N-x, ( member(N, Ns), ( member(Mb, Ms0), cpp_member_named(Mb, N) -> true ; member(base(_, B), Bs), cpp_local_base_has(B, N) -> true ) ), Hs), cpp_local_statics_(Ms0, Hs, Ms1),
+    findall(A, ( member(M, Ms1), ( M = default_init(_, I) ; M = ctor(_, _, _, I, _) ; M = template(_, _, ctor(_, _, _, I, _)) ), ck_sub_term(X, I), nonvar(X), X = call(id(F), []), atom(F), atom_concat('$st_', N, F), cpp_static_giver(N, F, A) ), As0), sort(As0, As), append(Ms1, As, Ms).
 cpp_local_statics(Ms, _, Ms).
 cpp_local_base_has(B0, N) :- ( catch(cpp_base_name(B0, B), _, fail) -> cpp_has_member(B, N) ; atom(B0), ccl_tag(B0, Ms), member(member(_, N, _), Ms) ), !.
 cpp_local_statics_([], _, []).
 cpp_local_statics_([M0|Ms0], Hs, [M|Ms]) :- cpp_local_static_(M0, Hs, M), !, cpp_local_statics_(Ms0, Hs, Ms).
-cpp_local_static_(method(L, Q, R, N, Ps, V, B0), Hs, method(L, Q, R, N, Ps, V, B)) :- compound(B0), cpp_lambda_statics(Ps, B0, Hs, B0, B).
-cpp_local_static_(ctor(L, Q, Ps, Is, B0), Hs, ctor(L, Q, Ps, Is, B)) :- compound(B0), cpp_lambda_statics(Ps, B0, Hs, B0, B).
-cpp_local_static_(dtor(L, Q, B0), Hs, dtor(L, Q, B)) :- compound(B0), cpp_lambda_statics([], B0, Hs, B0, B).
+cpp_local_static_(method(L, Q, R, N, Ps0, V, B0), Hs, method(L, Q, R, N, Ps, V, B)) :- compound(B0), cpp_lambda_uneval_names([], Ps0, Hs, Ps), cpp_lambda_uneval_names(Ps0, B0, Hs, B1), cpp_lambda_statics(Ps, B1, Hs, B1, B).
+cpp_local_static_(ctor(L, Q, Ps0, Is0, B0), Hs, ctor(L, Q, Ps, Is, B)) :- compound(B0), cpp_lambda_uneval_names([], Ps0, Hs, Ps), cpp_local_init(Ps0, Is0, Hs, Is), cpp_lambda_uneval_names(Ps0, B0, Hs, B1), cpp_lambda_statics(Ps, B1, Hs, B1, B).
+cpp_local_static_(dtor(L, Q, B0), Hs, dtor(L, Q, B)) :- compound(B0), cpp_lambda_uneval_names([], B0, Hs, B1), cpp_lambda_statics([], B1, Hs, B1, B).
+cpp_local_static_(default_init(N, I0), Hs, default_init(N, I)) :- !, cpp_local_init([], I0, Hs, I).
 cpp_local_static_(template(L, TPs, M0), Hs, template(L, TPs, M)) :- !, cpp_local_static_(M0, Hs, M).
 cpp_local_static_(nested(base(Q, [class(K, N, Bs, Ms0)])), _, nested(base(Q, [class(K, N, Bs, Ms)]))) :- is_list(Ms0), !, cpp_local_statics(Ms0, Bs, Ms).
 cpp_local_static_(M, _, M).
+cpp_local_init(Ps, I0, Hs, I) :- cpp_lambda_uneval_names(Ps, I0, Hs, I1), cpp_lambda_free(Ps, I1, Names), ccl_used_names(I1, [], Used),
+    findall(N-F, ( member(N, Names), memberchk(N, Used), \+ memberchk(N-_, Hs), cpp_static_shared(N, I1), atom_concat('$st_', N, F) ), NFs), cpp_given_all(NFs, I1, I).
+cpp_given_all([], I, I).
+cpp_given_all([N-F|NFs], I0, I) :- cpp_given(I0, N, F, I1), cpp_given_all(NFs, I1, I).
+cpp_given(T, _, _, T) :- \+ compound(T), !.
+cpp_given(id(N0), N, F, call(id(F), [])) :- N0 == N, !.
+cpp_given([A|As], N, F, [B|Bs]) :- !, cpp_given(A, N, F, B), cpp_given(As, N, F, Bs).
+cpp_given(T, N, F, T1) :- T =.. [G|As], cpp_given(As, N, F, Bs), T1 =.. [G|Bs].
+cpp_static_giver(N, F, method(0, [static], R, F, [], false, block([D, return(0, id(N))]))) :- cpp_static_decl(N, D), D = declaration(_, _, _, [var(_, T, _)]), ( T = ref(_, _) -> R = T ; R = ref([], T) ).
 cpp_lambda_statics(Ps, Body, Captures, B0, B) :- cpp_lambda_free(Ps, Body, Names), ccl_used_names(Body, [], Used),
     findall(D, ( member(N, Names), memberchk(N, Used), \+ memberchk(N-_, Captures), ( cpp_block_decl(N, D0) -> cpp_block_decl_all(D0, D) ; cpp_static_shared(N, Body), cpp_static_decl(N, D) ) ), Ds),
     ( Ds == [] -> B = B0 ; B0 = block(Is) -> append(Ds, Is, Js), B = block(Js) ; append(Ds, [B0], Js), B = block(Js) ).
@@ -823,6 +837,8 @@ cpp_first_return_in(Ctx, switch(_, _, S), E) :- !, cpp_first_return_in(Ctx, S, E
 cpp_first_return_in(Ctx, label(_, _, S), E) :- !, cpp_first_return_in(Ctx, S, E).
 cpp_first_return_in(Ctx, case(_, _, S), E) :- !, cpp_first_return_in(Ctx, S, E).
 cpp_first_return_in(Ctx, default(_, S), E) :- !, cpp_first_return_in(Ctx, S, E).
+%% ... and a handler's own exception (1.6.218): `[](int n) { try { thrower(n); } catch (int e) { return e * 2; } return 0; }' was `lambda_result_type'
+cpp_first_return_in(Ctx, try(_, B, Cs), E) :- ( cpp_first_return_in(Ctx, B, E) -> true ; member(catch(P, H), Cs), ( P = any -> true ; ccl_declare_params([P]) ), cpp_first_return_in(Ctx, H, E) -> true ; fail ), !.
 cpp_first_return_in(_, S, E) :- cpp_first_return(S, E).
 cpp_first_return_in_([declare(L, base(_, [class(K, N, Bases, Ms)]))|Ss], Ctx, E) :- atom(N), N \== anon, !,   % A LOCAL CLASS (0.121) is registered on the way, the statements after it naming it by its own name (cpp_stmts)
     cpp_local_class(L, K, N, Bases, Ms, Name), cpp_class_scoped(Ss, N, Name, Ss1), cpp_first_return_in_(Ss1, Ctx, E).

@@ -32,3 +32,5 @@ moves|r|moves3.c|
 moves|r|moves3.c|-O2
 moves|e|moves5.c|
 moves|e|moves6.c|-O1
+skipped|w|skipped1.c|
+implicitarm|w|implicitarm1.c|
