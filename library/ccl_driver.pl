@@ -5534,7 +5534,7 @@ dr_note_place(in(C, L), F, L) :- ( atom(C), sub_atom(C, _, _, _, '.local_') -> t
 dr_note_place(ctok(concept(C), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(_, [tok(_, concept, _), tok(id, C, L0)|R], Ts), !, dr_ctok(R, K, N, L0, L).   % a constraint's atom in its concept or in its template's head (1.6.214, cpp_unsat_place/3)
 dr_note_place(ctok(head(tmpl(C)), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(Pre, [tok(_, C, L0)|_], Ts), last(Pre, tok(_, K0, _)), memberchk(K0, [struct, class, union]), !, dr_ctok_head(Pre, R), dr_ctok(R, K, N, L0, L).
 dr_note_place(ctok(head(abbr(L0)), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(_, [tok(A, X, L0)|R], Ts), !, dr_ctok([tok(A, X, L0)|R], K, N, L0, L).
-dr_note_place(ctok(head(line(L0)), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(Pre, [tok(A, X, L0)|R0], Ts), !, dr_ctok_head(Pre, R1), append(R1, [tok(A, X, L0)|R0], R), dr_ctok(R, K, N, L0, L).
+dr_note_place(ctok(head(line(L0)), K, N), F, L) :- !, dr_file_tokens(F, Ts), append(Pre, [tok(A, X, L0)|R0], Ts), !, ( append(_, [tok(_, template, L0)|R], [tok(A, X, L0)|R0]) -> true ; dr_ctok_head(Pre, R1), append(R1, [tok(A, X, L0)|R0], R) ), dr_ctok(R, K, N, L0, L).
 dr_note_place(fn(operator(_), L), F, L) :- !, dr_file_tokens(F, Ts), memberchk(tok(kw, operator, L), Ts).   % a free operator's (1.6.214)
 dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), ( memberchk(tok(id, N, L), Ts) -> true ; atomic_list_concat(Ns, '.', N), last(Ns, M), memberchk(tok(id, M, L), Ts) -> true ; sub_atom(N, 0, _, _, 'op.'), memberchk(tok(_, operator, L), Ts) ).   % a namespace's, `n.f', by its own word (1.6.214)
 dr_ctok_head(Pre, R) :- ( append(_, [tok(_, template, _)|R1], Pre), \+ memberchk(tok(_, template, _), R1) -> R = R1 ; R = Pre ).

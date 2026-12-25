@@ -608,10 +608,15 @@ cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no) -> ( integer(L
     ( nb_getval('$cpp_eval_why', none), cpp_ub_refused(U, L, ['static assertion expression is not an integral constant expression']) -> V = unfolded ; R == yes, \+ U = ub(_, _) -> V = V0 ; nb_getval('$cpp_in_lib', no), catch(cpp_assert_truth(Ctx, L, E, V1), _, fail) -> V = V1 ; V = unfolded ),   % ... a floating condition by its conversion to a bool, `static_assert(d);' ([conv.bool]; 1.6.196): it was refused
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), !,
     ( V == unfolded, nb_getval('$cpp_in_lib', no), catch(( cpp_unevaluated(cpp_expr(Ctx, E, E9)), cpp_no_bool(E9, none, T9) ), _, fail) -> cpp_refuse(L, not_contextually_bool(T9)) ; true ),   % a class's value that converts to no bool (1.6.214)
-    ( V == unfolded -> ( nb_getval('$cpp_in_lib', no), catch(cpp_eval_said(L, Ns), _, fail) -> Err = static_assert_unfolded(Ns) ; Err = static_assert_unfolded ) ; ( ( M == none ; M = str(_) ) -> ccl_assert_text(M, Text) ; Text = '' ), ( nb_getval('$cpp_in_lib', no) -> dr_assert_note(E, L, Text) ; true ), Err = static_assert_failed(Text) ),
+    ( V == unfolded -> ( nb_getval('$cpp_in_lib', no), catch(cpp_eval_said(L, Ns), _, fail) -> Err = static_assert_unfolded(Ns) ; Err = static_assert_unfolded ) ; ( ( M == none ; M = str(_) ) -> ccl_assert_text(M, Text) ; Text = '' ), ( nb_getval('$cpp_in_lib', no) -> ( cpp_assert_unsat(E, L) -> true ; dr_assert_note(E, L, Text) ) ; true ), Err = static_assert_failed(Text) ),
     ( nb_getval('$cpp_in_lib', no) -> L1 = L, ( '$cpp_assert_failed'(_, _) -> true ; assertz('$cpp_assert_failed'(Err, L1)) ) ; L1 = 0 ),
     throw(error(Err, here(none, L1))).
 cpp_static_assert(_, _, _, _).
+%% ... a concept-id's, or the first operand of `&&' that fails where it is one (1.6.214; clang's findFailedBooleanCondition): the message alone, and why its constraint does not hold
+cpp_assert_unsat(E, L) :- cpp_assert_term(E, E1), cpp_unsat_id(E1, _, _), cpp_unsat(E1, E1, at(line(L), []), 0, because, Ns), nb_setval('$ir_fail_note', gnotes(Ns)).
+cpp_assert_term(paren(E), E1) :- !, cpp_assert_term(E, E1).
+cpp_assert_term(bin('&&', A, B), E1) :- !, ( cpp_unsat_holds(A) -> cpp_assert_term(B, E1) ; cpp_assert_term(A, E1) ).
+cpp_assert_term(E, E).
 %% ... THE CONDITION IS CONTEXTUALLY CONVERTED TO bool (1.6.196; [dcl.pre]/10, [conv.bool]/1): an address, a string, a function's name, a
 %% captureless closure's pointer, a class's value by its conversion, a floating constant and a null pointer were `static assertion
 %% expression is not an integral constant expression', each with the word that clang says of it as a truth value
