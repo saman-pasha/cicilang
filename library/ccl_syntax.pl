@@ -4618,7 +4618,7 @@ ccl_spec_states([], st(T, Wd, Sg), W) :- !,
     ;   Wd \== none, T \== none, T \== int, \+ ( Wd == long, T == double ) -> W = ['\'', Wd, ' ', T, '\' is invalid']
     ;   W = ok ).
 ccl_spec_states([X|Xs], st(T0, W0, G0), W) :- ccl_spec_part(X, P),
-    (   P = type(T) -> ( T0 == none -> ccl_spec_states(Xs, st(T, W0, G0), W) ; W = ['cannot combine with previous \'', T0, '\' declaration specifier'] )
+    (   P = type(T) -> ( T0 == none -> ccl_spec_states(Xs, st(T, W0, G0), W) ; ( T0 == '_Bool', catch(ck_c_spec_text(['_Bool'], T1), _, fail) -> true ; T1 = T0 ), W = ['cannot combine with previous \'', T1, '\' declaration specifier'] )
     ;   P = width(Wd) -> ( W0 == none -> ccl_spec_states(Xs, st(T0, Wd, G0), W) ; Wd == long, W0 == long -> ccl_spec_states(Xs, st(T0, 'long long', G0), W) ; Wd == W0 -> ccl_spec_states(Xs, st(T0, W0, G0), W) ; W = ['cannot combine with previous \'', W0, '\' declaration specifier'] )
     ;   P = sign(G) -> ( ( G0 == none ; G0 == G ) -> ccl_spec_states(Xs, st(T0, W0, G), W) ; W = ['cannot combine with previous \'', G0, '\' declaration specifier'] )
     ;   ccl_spec_states(Xs, st(T0, W0, G0), W) ).
@@ -4655,8 +4655,10 @@ ccl_sto_check(typename, T0, T1, _) :- ccl_sto_words_of(T0, T1, Ws), Ws \== [], !
     ( ccl_lang(c), T0 = [tok(_, W0, L0)|_], ccl_sto_word_of(W0, _), \+ nb_current('$ccl_assoc_type', yes) -> ccl_refuse_line(L0, ['expected expression']) ; true ),
     forall(( member(K, ['storage class', inline, '_Noreturn']), once(( member(w(W, L, N), Ws), ( W == K ; K == 'storage class', \+ memberchk(W, [inline, '_Noreturn', constexpr]) ) )) ),
            ( ( K == 'storage class' -> X = K ; X = 'function specifier' ), ccl_sto_left(T0, T1, N, P), ccl_refuse_on(F, L, ['type name does not allow ', X, ' to be specified'], P) )).
-ccl_sto_check(Scope, T0, T1, Specs) :- ccl_sto_words_of(T0, T1, Ws), findall(w(W, L, N), ( member(w(W, L, N), Ws), ccl_sto_class(W) ), Cs), ccl_sto_combos(Cs, Ws, T0, T1), ccl_sto_declarators(T1, Ds0), ccl_sto_typed(Specs, T1, Ds0, Ds),
+ccl_sto_check(Scope, T0, T1, Specs) :- ccl_sto_words_of(T0, T1, Ws), findall(w(W, L, N), ( member(w(W, L, N), Ws), ccl_sto_class(W) ), Cs), ccl_sto_combos(Cs, Ws, T0, T1), ( Scope == block, ccl_sto_defines(T1) -> Ds0 = [] ; ccl_sto_declarators(T1, Ds0) ), ccl_sto_typed(Specs, T1, Ds0, Ds),
     findall(M-L-N, ( ( Cs = [C|_], X = C ; ccl_sto_ordered(Scope, Ws, Ws1), member(X, Ws1), X = w(W, _, _), \+ ccl_sto_class(W) ), ccl_sto_fault(Scope, X, Cs, Ds, M, L, N) ), Es), ccl_here(F, _), forall(member(M-L-N, Es), ( ccl_sto_left(T0, T1, N, P), ccl_refuse_on(F, L, [M], P) )).
+%% ... a function that a block defines, `static int g(int b) {' after a brace that is missing, is `function definition is not allowed here' alone (1.6.214, dr_fndef_stop/3)
+ccl_sto_defines(T) :- ccl_sto_declarator(T, fn, _, _, [tok(p, '{', _)|_]), !.
 %% ... a declarator's `_Noreturn' before its `inline', as clang asks them
 ccl_sto_ordered(Sc, Ws, Ws1) :- ( memberchk(Sc, [file, block]) -> findall(X, ( member(X, Ws), X = w('_Noreturn', _, _) ), As), findall(X, ( member(X, Ws), \+ X = w('_Noreturn', _, _) ), Bs), append(As, Bs, Ws1) ; Ws1 = Ws ).
 %% ... a plain name of a typedef of a function type is a function, `typedef int F(void); inline F f;'
@@ -10085,8 +10087,10 @@ ccl_generic_pick(C, As, E) :-
         ccl_redef_ptr_quals(T2, PQ), member(assoc(T, X), As), ccl_type_canon(T, K), ccl_redef_ptr_quals(T, PQ) -> E = X   % an association's qualifiers kept: `const int' is never chosen (1.6.112), and a pointee pointer's (1.6.214)
     ;   ccl_lang(c), ccl_type_of(C, T0), T0 \== unknown, ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ccl_generic_under(T2, K, Ke),
         ccl_redef_ptr_quals(T2, PQ), member(assoc(T, X), As), ccl_generic_under(T, KT, KTe), Ke \== KTe, KT == K, ccl_redef_ptr_quals(T, PQ) -> E = X   % C: AN ENUM IS COMPATIBLE WITH ITS INTEGER TYPE (C17 6.7.2.2/4, 1.6.111)
-    ;   memberchk(default(X), As) -> E = X
+    ;   memberchk(default(X), As), \+ ccl_generic_unnamed(C) -> E = X
     ;   E = generic(C, As) ).
+%% ... an operand that names what nothing declares picks no `default' (1.6.214): `_Generic(nosuch, default: 2)' built as 2, the name unsaid
+ccl_generic_unnamed(C) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_type_of(C, T), _, fail), T == unknown, ck_sub_term(X, C), compound(X), X = id(N), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ ccl_declared(N, _), \+ ccl_enum_value(N, _), !.
 %% C'S _GENERIC OVER AN ENUM (1.6.111; C17 6.5.1.1/2, 6.7.2.2/4): a type's canon with an enum, at its top or under its pointers,
 %% replaced by the enum's integer type (ccl_enum_underlying/2, an unsigned int where no value is negative), and whether it had one:
 %% `_Generic(e, unsigned: 1, int: 2, default: 3)' of an `enum E { A, B }' is 1, as clang chooses, and `&e' an `unsigned *'; two
