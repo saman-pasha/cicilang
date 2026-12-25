@@ -30672,6 +30672,16 @@ in the first topic (The ccllib gate).
   `dr_typo_kinds/6`): a call's an expression's keyword alone, `thro(n)`; a statement's keyword in a function alone, so that
   `int k = tru;` at file scope is corrected to `true` with no `try` beside it; and `this` in a member function that is not
   static (`dr_typo_method/4`). Fixture `J/typokw4.cpp`. (1.6.214)
+- C++'S SPELLING CORRECTIONS (1.6.214; clang's CorrectTypo, NamespaceSpecifierSet), in a file that includes no library
+  header, whose namespaces clang++ searches too: a local, a member before its member function, a parameter, a file's
+  object, function that takes the call's count, type and enumerator (`dr_typo_use/5`, `dr_typo_tname/5`), each a name of a
+  scope that is open there (`dr_typo_cpp_seen/4`, `dr_typo_block_names/5`, by the tokens, since the desugaring's errors
+  keep no scope); a closed namespace's or a class's static member by its path, `did you mean 'geo::origin'?`, an edit a
+  hundred and a qualifier a hundred and ten, the least sum alone (`dr_typo_qual/7`); and a name after its scope, `no
+  member named 'orgin' in namespace 'geo'; did you mean 'origin'?` (`dr_typo_in_scope/6`). The note names the
+  declaration's line. A member that is not static, an argument's name and two names as near correct none. Not corrected
+  still: a function template's name, a namespace's own, a member that stands after its function. Fixtures `J/typocpp1.cpp`
+  to `J/typocpp3.cpp`. (1.6.214)
 - AN OBJECT THAT IS DECLARED WITH ITS CLASS'S KEY HAS IT IN THE WORDS (1.6.214; clang 23's TagType printing; `cpp_src_elab/3`,
   `cpp_src_worth/2`): `struct S s;` and `struct S { ... } s;` are of type `'struct S'`, `S t;` of `'S'`, a pointer's, a member's, a
   parameter's and a function's result too, a block's class by its own name, and an `auto` of one none (`cpp_src_deduced/2`). A
@@ -34172,8 +34182,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   `__builtin_char_memchr` fold nowhere.
 - WHAT 1.6.168'S RULES LEAVE (the lowering's topic of C's default warnings): A DEPRECATED NAME IN C++ (1.6.196): on
   one line an operator's word stands before its right operand's and a call's before its argument's, where clang says
-  the operands' first, and a closure's words may stand after a later line's. THE SPELLING CORRECTION (1.6.196) is C's
-  alone: C++, which searches its namespaces and classes too, says none, and a name after which the read stops, `whle
+  the operands' first, and a closure's words may stand after a later line's. THE SPELLING CORRECTION (1.6.196) is C++'s
+  in a file with no library header alone (1.6.214), and a name after which the read stops, `whle
   (a) a--;`, has the stop's words. THE SEQUENCE CHECK IN C++ (1.6.196): the word of a template's instance, with its
   note `in instantiation of`, is not said, nor one of a data member that its class's functions name, `void h() { x =
   x++ + x; }`, and on a line of several statements an unsequenced word stands after a word that is said at once. AN

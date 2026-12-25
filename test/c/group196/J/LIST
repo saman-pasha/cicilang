@@ -434,3 +434,6 @@ operarr|w|operarr1.cpp|-ferror-limit=0 -fno-spell-checking
 memhide|w|memhide3.cpp|-ferror-limit=0 -fno-spell-checking
 nestedcls|w|nestedcls3.cpp|-ferror-limit=0 -fno-spell-checking
 nsonly|w|nsonly4.cpp|-ferror-limit=0
+typocpp|w|typocpp1.cpp|-ferror-limit=0
+typocpp|w|typocpp2.cpp|-ferror-limit=0
+typocpp|w|typocpp3.cpp|-ferror-limit=0

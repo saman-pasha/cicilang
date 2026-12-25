@@ -1058,11 +1058,46 @@ dr_dep_q([C|Cs], Kind, B, Out) :-
 %% enumerator that the file declared before it, a header's, and by the tokens around the name a keyword and a typedef's name (dr_typo_kinds/6: CastExpressionIdValidator's and StatementFilterCCC's) --; its edit
 %% distance is at most (length + 2) / 3 with the length at least three times the distance, and the nearest one alone is taken: two at one distance are no correction. In C alone: C++ searches the namespaces too
 dr_typo_use(F, L, N0, C, Pl) :- atom(N0), sub_atom(N0, _, 6, 0, '-@late'), !, ccl_name_shown(N0, N), dr_typo_use(F, L, N, C, Pl).   % a type's name before its declaration (1.6.214)
-dr_typo_use(F, L, N, C, Pl) :- atom(N), integer(L), \+ sub_atom(N, 0, _, _, '__builtin_'), dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|Post], Ts), integer(L1), L1 >= L, !,
+dr_typo_use(F, L, N, C, Pl) :- ccl_lang(cpp), !, atom(N), integer(L), ( dr_typo_use_(F, L, N, C0, Pl0) -> ( dr_typo_dist(N, C0, E0), dr_typo_qual(F, L, N, v, C, Pl, Rw), Rw < 100 * E0 -> true ; C = C0, Pl = Pl0 ) ; dr_typo_qual(F, L, N, v, C, Pl, _) ).
+dr_typo_use(F, L, N, C, Pl) :- dr_typo_use_(F, L, N, C, Pl).
+dr_typo_use_(F, L, N, C, Pl) :- atom(N), integer(L), \+ sub_atom(N, 0, _, _, '__builtin_'), dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|Post], Ts), integer(L1), L1 >= L, !,
     ( Pre == [] -> Pv = none ; last(Pre, tok(PvK, PvV, _)), Pv = PvK-PvV ), ( Post = [tok(NxK, NxV, _)|_] -> Nx = NxK-NxV ; Nx = none ),
-    dr_typo_split(Pre, 0, [], [], Item, Before), dr_typo_kinds(Pv, Nx, Item, Ks, Tys, Objs), dr_typo_locals(N, L, Ls),
-    findall(X-local, member(X, Ls), C1), findall(X-K, dr_typo_global(X, K, Item-Before, Tys, Objs), C2), findall(X-keyword, member(X, Ks), C3), append([C1, C2, C3], Cs),
-    dr_typo_nearest(N, Cs, C, K), !, ( ccl_lang(cpp) -> K == keyword, ( memberchk(tok(p, '{', _), Item), memberchk(tok(p, ')', _), Item) -> true ; memberchk(tok(p, '=', _), Item) ) ; true ), ( K == keyword -> Pl = none ; ( dr_typo_place(K, F, C, L1, Item, Before, Pl0) -> true ; Pl0 = none ), ( K \== local, dr_typo_stmt(Pv, Item), dr_typo_type(C) -> Pl = td(Pl0) ; Pl = Pl0 ) ).
+    dr_typo_split(Pre, 0, [], [], Item, Before), dr_typo_kinds(Pv, Nx, Item, Ks, Tys, Objs), dr_typo_locals(N, L, Ls0), dr_typo_block_names(N, Item, L, Ls0, Ls),
+    findall(X-local, member(X, Ls), C1), findall(X-K, ( dr_typo_global(X, K, Item-Before, Tys, Objs), dr_typo_cpp_seen(N, X, Item, Before) ), C2), findall(X-keyword, member(X, Ks), C3), append([C1, C2, C3], Cs),
+    dr_typo_nearest(N, Cs, C, K), !, ( ccl_lang(cpp) -> ( K == keyword -> true ; dr_typo_cpp(C, Cs, Nx, Post) ), ( K \== keyword -> true ; memberchk(tok(p, '{', _), Item), memberchk(tok(p, ')', _), Item) -> true ; memberchk(tok(p, '=', _), Item) ) ; true ), ( K == keyword -> Pl = none ; ( dr_typo_place(K, F, C, L1, Item, Before, Pl0) -> true ; Pl0 = none ), ( K \== local, dr_typo_stmt(Pv, Item), dr_typo_type(C) -> Pl = td(Pl0) ; Pl = Pl0 ) ).
+%% ... AND C++'S NAME OF THE FILE'S (1.6.214): a local, a file-scope object, function or type, in a file that includes no library header, whose namespaces clang++ searches too. A name of the file's
+%% that is no candidate here -- a class's member, a namespace's -- and is as near leaves the word alone, and a call is corrected to a function that takes its count (FunctionCallFilterCCC)
+dr_typo_cpp(C, Cs, Nx, Post) :- \+ dr_typo_lib_hdr, ( Nx == p-'(' -> ( memberchk(C-local, Cs) -> nb_current('$dr_tok_file', _-Ts), once(append(_, [tok(p, '*', _), tok(id, C, _), tok(p, ')', _), tok(p, '(', _)|_], Ts)) ; dr_typo_takes(C, Post) ) ; true ).
+%% ... the names of the blocks that are open there, a class's members before its member function too, by the tokens: the desugaring's errors keep no scope
+dr_typo_block_names(N, Item, L, Ls0, Ls) :- ( ccl_lang(cpp) -> atom_codes(N, Nc), length(Nc, TL), Max is (TL + 2) // 3, findall(X, ( member(tok(id, X, _), Item), X \== N, atom_length(X, XL), abs(XL - TL) =< Max, atom_codes(X, Xc), dr_edit_distance(Nc, Xc, E), E =< Max ), Xs0), sort(Xs0, Xs),
+    reverse(Item, Rit), findall(X, ( member(X, Xs), dr_typo_declared_in(X, Rit), dr_typo_blocks(Item, none, X, L, [[]], _) ), Ls1), append(Ls1, Ls0, Ls2), sort(Ls2, Ls) ; Ls = Ls0 ).
+%% ... a declarator's name, not an argument's, `max(1, zz)': after a type's word, a name, a `*', a `&' or a `>', or after a comma of a statement that begins as a declaration
+dr_typo_declared_in(X, Rs) :- append(_, [tok(p, N, _), tok(id, X, _), T|R], Rs), memberchk(N, [';', '=', ',', '[', ')', ':', '(', '{']),
+    ( T = tok(id, _, _) ; T = tok(kw, W, _), \+ memberchk(W, [return, case, goto, sizeof, else, do, throw, new, delete]) ; T = tok(p, S, _), memberchk(S, ['*', '&', '&&', '>']), R = [Y|_], \+ ( Y = tok(p, Q, _), memberchk(Q, ['(', ',', '=', '{', ';', '+', '-']) ) ; T = tok(p, ',', _), dr_typo_stmt_head(R, 0, [], [A, B|_]), ( A = tok(kw, _, _) ; A = tok(id, _, _) ), ( B = tok(id, _, _) ; B = tok(p, '*', _) ; B = tok(kw, _, _) ) ), !.
+dr_typo_stmt_head([], _, A, A).
+dr_typo_stmt_head([T|Ts], D, A, H) :- ( T = tok(p, P, _), memberchk(P, [')', ']', '}']) -> ( D =:= 0, P == '}' -> H = A ; D1 is D + 1, dr_typo_stmt_head(Ts, D1, [T|A], H) ) ; T = tok(p, P, _), memberchk(P, ['(', '[', '{']) -> ( D =:= 0 -> ( ( P == '{' ; Ts = [tok(kw, for, _)|_] ) -> H = A ; H = [] ) ; D1 is D - 1, dr_typo_stmt_head(Ts, D1, [T|A], H) ) ; T = tok(p, ';', _), D =:= 0 -> H = A ; dr_typo_stmt_head(Ts, D, [T|A], H) ).
+dr_typo_lib_hdr :- catch(pp_header_files(Hs), _, fail), member(H, Hs), \+ catch(ccl_own_header(H), _, fail), !.
+dr_typo_dist(A, B, E) :- atom_codes(A, Ac), atom_codes(B, Bc), dr_edit_distance(Ac, Bc, E).
+%% ... AND A CLOSED NAMESPACE'S OR A CLASS'S STATIC MEMBER, BY ITS PATH (1.6.214; clang's NamespaceSpecifierSet): `origiin' is `did you mean 'geo::origin'?'. An edit is a hundred, a qualifier a hundred
+%% and ten, the least sum alone is taken, and the sum in hundreds is held to the name's length as an edit distance is
+dr_typo_qual(F, L, N, Kd, C, Pl, Rw) :- \+ nb_current('$dr_no_spell', yes), \+ dr_typo_lib_hdr, dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|Post], Ts), integer(L1), L1 >= L, !, reverse(Pre, Rs), ( dr_en_scopes(Rs, H) -> true ; H = [] ), atom_length(N, TL),
+    findall(R-(X-Q), ( dr_typo_near(N, Ts, X, E), dr_typo_paths(Kd, X, Ts, P), P \== [], cpp_nsh_rest(P, H, Q), Q \== [], length(Q, QK), R is 100 * E + 110 * QK ), Rs0), sort(Rs0, [Rw-(X1-Q1)|More]), \+ member(Rw-_, More),
+    ED is (Rw + 50) // 100, ED =< (TL + 2) // 3, TL // ED >= 3, ( Post = [tok(p, '(', _)|_], Kd == v -> dr_typo_takes(X1, Post) ; true ), append(Q1, [X1], Ws), atomic_list_concat(Ws, '::', C), ( dr_typo_decl_line(Ts, X1, DL) -> Pl = at(F, DL) ; Pl = none ).
+dr_typo_near(N, Ts, X, E) :- findall(X0, member(tok(id, X0, _), Ts), Xs0), sort(Xs0, Xs), atom_length(N, TL), Max is (TL + 2) // 3, member(X, Xs), X \== N, atom_length(X, XL), abs(XL - TL) =< Max, dr_typo_dist(N, X, E), E =< Max.
+%% ... a type's paths, or a value's, a class's own members but the static ones and the enumerators aside
+dr_typo_paths(Kd, X, Ts, P) :- cpp_nsh_tab(Kd, T), ccl_nm_get(T, X, Ps), member(P0, Ps), \+ memberchk(anon, P0), \+ memberchk(c(anon), P0), ( Kd == v, last(P0, c(_)) -> dr_typo_static(X, Ts) ; true ), cpp_nsh_plain(P0, P).
+dr_typo_static(X, Ts) :- append(_, [tok(kw, static, _)|R], Ts), append(In, [tok(p, S, _)|_], R), memberchk(S, [';', '{', '}']), !, ( memberchk(tok(id, X, _), In) -> true ; append(_, [tok(p, S, _)|R1], R), !, dr_typo_static(X, R1) ).
+dr_typo_decl_line(Ts, X, DL) :- append(_, [T, tok(id, X, DL), tok(p, P, _)|_], Ts), memberchk(P, [';', '(', ',', '=', '{', ':', '[']), ( T = tok(id, _, _) ; T = tok(kw, W, _), \+ memberchk(W, [return, case, goto, sizeof, else, do, throw, new, delete]) ; T = tok(p, S, _), memberchk(S, ['*', '&', ',']) ), integer(DL), !.
+%% ... and a name after its scope, `geo::orgin', the nearest that the scope has
+dr_typo_scoped(no_member_in(N, ns(T)), N, T, v).
+dr_typo_scoped(no_type_in_ns(N, T), N, T, t).
+dr_typo_scoped(no_type_in_class(N, T), N, T, t).
+dr_typo_scoped(fault(['no member named \'', N, '\' in \'', T, '\'']), N, T, v).
+dr_typo_in_scope(F, N, T, Kd, C, Pl) :- ccl_lang(cpp), atom(N), atom(T), \+ dr_typo_lib_hdr, dr_tok_file(F, Ts), atomic_list_concat(P, '::', T), findall(X-file, ( dr_typo_near(N, Ts, X, _), cpp_nsh_tab(Kd, Tb), ccl_nm_get(Tb, X, Ps), member(P0, Ps), cpp_nsh_plain(P0, P1), P1 == P ), Cs0), sort(Cs0, Cs), dr_typo_nearest(N, Cs, C, _), ( dr_typo_decl_line(Ts, C, DL) -> Pl = at(F, DL) ; Pl = none ).
+dr_typo_takes(C, [_|Ts]) :- dr_io_close(Ts, 0, ')', Rs), append(In, Rs, Ts), dr_typo_count(In, 0, 0, K0), ( In == [] -> K = 0 ; K is K0 + 1 ),
+    once(( catch(ccl_declared(C, T0), _, fail), catch(ccl_resolve_type(T0, T), _, fail), ( T = fn(_, Ps, V) ; T = ptr(_, P), catch(ccl_resolve_type(P, fn(_, Ps, V)), _, fail) ), is_list(Ps), length(Ps, Mx), findall(x, ( member(P1, Ps), P1 \= param(_, _, _) ), Rq), length(Rq, Mn), K >= Mn, ( V == true -> true ; K =< Mx ) )).
+dr_typo_count([], _, K, K).
+dr_typo_count([T|Ts], D, K0, K) :- ( T = tok(p, P, _), memberchk(P, ['(', '[', '{']) -> D1 is D + 1, K1 = K0 ; T = tok(p, P, _), memberchk(P, [')', ']', '}']) -> D1 is D - 1, K1 = K0 ; T = tok(p, ',', _), D =:= 0 -> D1 = D, K1 is K0 + 1 ; D1 = D, K1 = K0 ), dr_typo_count(Ts, D1, K1, K).
 %% C++'S STATEMENT `viod *p;' OF A NAME THAT NOTHING DECLARES IS A DECLARATION (1.6.214; [stmt.ambig]/1): the name is an `unknown type name', and what it declares says nothing, here and later
 dr_star_head(F, L, N, W) :- dr_tok_file(F, Ts), append(_, [tok(p, X, _), tok(id, A, L1), tok(p, O, _), tok(id, B, _), tok(p, C, _)|_], Ts), memberchk(O, ['*', '&', '&&']), ( A == N, L1 == L -> W = type ; B == N, L1 =< L, W = name ),
     memberchk(X, [';', '{', '}']), memberchk(C, [';', '=', ',', '[']), dr_tok_undeclared(A), !.
@@ -1093,6 +1128,10 @@ dr_typo_tname(F, L, N0, C, Pl) :- atom(N0), sub_atom(N0, _, 6, 0, '-@late'), !, 
 dr_typo_tname(F, L, N, C, Pl) :- ccl_lang(c), atom(N), integer(L), dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|_], Ts), integer(L1), L1 >= L, !, dr_typo_split(Pre, 0, [], [], Item, Before), ccl_tab_list('$ccl_typedefs', Tds),
     findall(X-K, ( member(X-_, Tds), atom(X), dr_typo_seen(X, Item-Before, K) ), C1), findall(X-keyword, dr_typo_tword(X), C2), append(C1, C2, Cs), dr_typo_nearest(N, Cs, C, K1), !,
     ( K1 \== keyword, dr_typo_place(K1, F, C, L1, Item, Before, Pl) -> true ; Pl = none ).
+dr_typo_tname(F, L, N, C, Pl) :- ccl_lang(cpp), !, atom(N), integer(L), ( dr_typo_tnear(F, L, N, C, Pl) -> true ; dr_typo_qual(F, L, N, t, C, Pl, _) ).
+dr_typo_tnear(F, L, N, C, Pl) :- \+ dr_typo_lib_hdr, dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|_], Ts), integer(L1), L1 >= L, !, dr_typo_split(Pre, 0, [], [], Item, Before), ccl_tab_list('$ccl_typedefs', Tds), ccl_tab_list('$ccl_tags', Tgs),
+    findall(X-K, ( ( member(X-_, Tds) ; member(X-_, Tgs) ), atom(X), X \== anon, dr_typo_seen(X, Item-Before, K), dr_typo_cpp_seen(N, X, Item, Before) ), C0), sort(C0, C1), findall(X-keyword, ( dr_typo_tword(X) ; member(X, [bool, class, typename, wchar_t, char16_t, char32_t, constexpr, decltype]) ), C2), append(C1, C2, Cs), dr_typo_nearest(N, Cs, Cn, K1), dr_typo_dist(N, Cn, E0), !, ( dr_typo_qual(F, L, N, t, C1q, Pl1, Rw), Rw < 100 * E0 -> C = C1q, Pl = Pl1 ; C = Cn,   % C++'s, by the same rule (1.6.214)
+    ( K1 \== keyword, ( dr_typo_place(K1, F, C, L1, Item, Before, Pl) ; dr_typo_class_place(Before, F, C, Pl) ) -> true ; Pl = none ) ).
 dr_typo_tword(K) :- member(K, [char, const, double, enum, float, int, long, short, signed, struct, union, unsigned, void, volatile, '_Complex', extern, inline, static, typedef, '_Imaginary', restrict]).
 dr_typo_tword(K) :- ( ccl_c23_ -> K = bool ; K = '_Bool' ).
 dr_typo_tword(typeof) :- dr_gnu_mode.
@@ -1148,6 +1187,15 @@ dr_typo_locals(N, L, Ls) :- nb_current('$dr_typo_scopes', Ss), member(s(N, L, Ls
 dr_typo_locals(_, _, Ls) :- dr_typo_locals(Ls).
 dr_typo_locals(Ls) :- ( nb_current('$ir_env', E0), is_list(E0), nb_current('$ir_fn', Fn), Fn \== file -> ccl_fr_lists(E0, E), findall(X, ( member(Fr, E), member(X0-_, Fr), atom(X0), ( ir_src_name(X0, X) -> true ; X = X0 ) ), Ls0) ; Ls0 = [] ),
     ( nb_current('$ccl_scope', Ss0), is_list(Ss0) -> ccl_fr_lists(Ss0, Ss), findall(X, ( member(Fr, Ss), member(X-_, Fr), atom(X) ), Ls1) ; Ls1 = [] ), append(Ls0, Ls1, Ls2), sort(Ls2, Ls).
+%% ... in C++ a name of the file's or of a scope that is open there (1.6.214), not a closed namespace's: `aera(1)' names no `area' of geo's. The near ones alone are asked
+dr_typo_cpp_seen(_, _, _, _) :- ccl_lang(c), !.
+dr_typo_cpp_seen(N, X, Item, Before) :- atom_length(N, TL), atom_length(X, XL), abs(XL - TL) =< (TL + 2) // 3, atom_codes(N, Nc), atom_codes(X, Xc), dr_edit_distance(Nc, Xc, E), E =< (TL + 2) // 3, reverse(Item, Rs0), append(Rs0, Before, Rs), dr_typo_open_last(Rs, 0, X, _), !.
+dr_typo_open_last([tok(p, P, _), tok(id, C, DL), tok(kw, K, _)|_], D, C, DL) :- ( P == '{' -> D =< 1 ; D =:= 0 ), memberchk(P-Ks, ['{'-[struct, class, union, enum], ';'-[struct, class, union, enum], ':'-[struct, class, union, enum], '='-[using]]), memberchk(K, Ks), !.
+dr_typo_open_last([tok(p, N, _), tok(id, C, DL), T|_], D, C, DL) :- ( N == '(' -> D =:= 1 ; D =:= 0, memberchk(N, [';', '=', ',', '[']) ), ( T = tok(id, _, _) ; T = tok(kw, _, _) ; T = tok(p, S, _), memberchk(S, ['*', '&', ',']) ), !.
+dr_typo_open_last([tok(p, N, _), tok(id, C, DL)|R], D, C, DL) :- ( D =:= 1 ; D =:= 0, N == '}' ), memberchk(N, [',', '=', '}']), dr_typo_enum(R, 0), !.
+dr_typo_open_last([T|R], D, C, DL) :- ( T = tok(p, P, _), memberchk(P, ['}', ')']) -> D1 is D + 1 ; T = tok(p, P, _), memberchk(P, ['{', '(']) -> D1 is max(D - 1, 0) ; D1 = D ), dr_typo_open_last(R, D1, C, DL).
+%% ... a class's last definition or declaration before the name, the tokens from the last
+dr_typo_class_place(Before, F, C, at(F, DL)) :- append(_, [tok(p, P, _), tok(id, C, DL), tok(kw, K, _)|_], Before), memberchk(P, ['{', ';', ':']), memberchk(K, [struct, class, union, enum]), integer(DL), !.
 %% ... a name of the unit's tables, visible where the file wrote it before or where a header has it
 dr_typo_global(X, K, Before, Tys, Objs) :- ccl_tab_list('$ccl_gscope', L), member(X-T, L), atom(X), \+ ( Objs == yes, catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) ), dr_typo_seen(X, Before, K).
 dr_typo_global(X, K, Before, _, no) :- ccl_tab_list('$ccl_enums', L), member(X-V, L), atom(X), integer(V), dr_typo_seen(X, Before, K).
@@ -3226,6 +3274,7 @@ dr_diag(F, not_lowered(jump_bypass(switch)), where(_, line(L))) :- !, dr_error(F
 dr_diag(F, not_lowered(jump_bypass(igoto)), where(_, line(L))) :- !, dr_error(F, L, ['cannot jump from this indirect goto statement to one of its possible targets']).   % GNU's computed goto (1.6.79)
 dr_diag(F, not_lowered(unknown_types(Us)), _) :- !, nb_setval('$dr_ut_said', []),   % each name that names no type (1.6.188, ir_ut_raise/1), at its own file and line
     forall(member(u(P, Fn, L, W), Us), ( ( P == none -> F1 = F ; F1 = P ), once(dr_diag(F1, not_lowered(W), where(Fn, line(L)))) )), nb_setval('$dr_ut_said', none).
+dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_typo_scoped(W, N, T, Kd), catch(dr_typo_in_scope(F, N, T, Kd, C, Pl), _, fail), dr_value_text(W, Ws0), !, append(Ws0, ['; did you mean \'', C, '\'?'], Ws), dr_error(F, L, Ws), dr_typo_note(Pl, C).   % (1.6.214)
 dr_diag(F, not_lowered(unknown_type(N)), where(_, line(L))) :- ccl_lang(cpp), catch(dr_typo_use(F, L, N, C, none), _, fail), !, dr_error(F, L, ['use of undeclared identifier ''', N, '''; did you mean ''', C, '''?']).   % C++'s keyword that is misspelled, `retrun i;' (1.6.214)
 dr_diag(F, not_lowered(undeclared_use(N)), where(Fn, line(L))) :- ccl_lang(cpp), Fn \== file, catch(dr_star_head(F, L, N, W), _, fail), !, ( W == type -> dr_error(F, L, ['unknown type name ''', N, '''']) ; true ).   % (1.6.214, dr_star_head/4)
 dr_diag(F, not_lowered(unknown_type(N)), where(_, line(L))) :- !, ( integer(L), L > 0, dr_ut_line(F, L, N, L1) -> true ; L1 = L ), ( catch(dr_typo_tname(F, L1, N, C, Pl), _, fail) -> dr_error(F, L1, ['unknown type name ''', N, '''; did you mean ''', C, '''?']), dr_typo_note(Pl, C) ; dr_error(F, L1, ['unknown type name ''', N, '''']) ).   % a type name that nothing declares (1.6.36, ir_unknown_types/1), at the first line from the declaration's that names it (1.6.188): a struct's member's, which the reader keeps not, as clang's
