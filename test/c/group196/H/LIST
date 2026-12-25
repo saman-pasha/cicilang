@@ -792,3 +792,6 @@ gvcall|e|gvcall1.c|
 gvcall|f|gvcall_bad1.c|
 gvcall|f|gvcall_bad2.c|
 gvcall|f|gvcall_bad3.c|
+walk|f|walk_bad17.c|
+walk|f|walk_bad18.c|
+walk|f|walk_bad19.c|
