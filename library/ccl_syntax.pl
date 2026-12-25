@@ -9808,7 +9808,7 @@ ccl_complit_fold(L, T) :- ccl_folds_here(L, [var('', T, none)]).
 %% `alloca': `int *keep(void) { return &(static int){ 7 }; }' returned a dead frame's address, which `c23forms.c' read
 %% back as 7. gcc's form; clang 23 reads no storage class there, nor C++
 ccl_complit_stored(static, L, T, I, deref(stmt_expr(block([declaration(L, static, T, [var(N, T, I)]), expr(L, addr(id(N)))])))) :- ccl_lang(c), !, ccl_gensym('$cl', N).
-ccl_complit_stored(Sto, L, _, _, _) :- ccl_lang(cpp), Sto \== none, !, ccl_refuse_line(L, ['type name does not allow storage class to be specified']).   % C++'S TYPE NAME TAKES NO STORAGE CLASS (1.6.39; [dcl.name]/1, clang++ 23's words): `(static int){ 7 }' was read as an automatic literal
+ccl_complit_stored(Sto, L, T, I, X) :- ccl_lang(cpp), Sto \== none, !, ccl_complit_stored(none, L, T, I, X).   % C++'S TYPE NAME TAKES NO STORAGE CLASS (1.6.39; [dcl.name]/1): its word is the type name's, and the literal is read without it (1.6.214), so that `&(static int){ 7 }' is an rvalue's address too
 ccl_complit_stored(_, _, T, I, X) :- ( ccl_inst_any, ccl_braced(T, I, E) -> ( E = init(_) -> X = compound_lit(T, E) ; X = E ) ; X = compound_lit(T, I) ).   % one of an instance's type, `(optional<int>){5}', made of its value (1.6.214, ccl_braced/3)
 
 %% a unary expression is chosen by its first token (the value first, so the
