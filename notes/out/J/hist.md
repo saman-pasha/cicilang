@@ -224,3 +224,11 @@ product before an `=', `a * b = 0', is one in both. Fixtures: hidtype1, hidstop1
 **THE CLASS'S LOOKUP, AND THE LAST LINE OF A FILE.** Forty-one programs of a member's definition and initializers and twenty of a name in a class and its base: twenty-nine were built with no word or had another's. The worst are the silent wrong callees -- a bare call of a
 non-const member in a const one called the FILE'S function of the name, and `a.f(3)` a base's function that the class hides --, which are wrong programs built, not words. Beside them the parse's: a file whose last declaration has no semicolon, the commonest slip there is, had `could not
 read this item' in C and in C++ alike, 0 of 35 forms, since each rule of a missing semicolon asks for the token after it. Fixtures: memhide1 and 2, ctorinit1, fileend1 to 6. Copies J555 to J578.
+
+
+**A CLASS IN A CLASS, AND WHAT A CLASS SAYS OF ITS OWN DEFAULTS.** The probes put twenty-five faults of a class at file scope, in a class, in a block and in a member function's block. At file scope all were clang's; in a nested class the FIRST error of its functions was said and
+no other, since the nested class is walked while its holder is registered, outside every item that the recovery knows, and a block's class said the first of its members' faults. Two valid programs fell out of the same probes: a local class that names a static member of the class
+around it, and `sizeof(m)' of an enclosing class's member, both refused. DEFAULT ARGUMENTS: of thirty-one faults in a default argument that no call takes, eleven were silent; the desugaring had walked them and thrown the error away. What the lowering alone finds is
+asked by a walk that keeps nothing -- the first form of it left a type's definition in the module twice, and a valid program did not link; the fixtures of the run found it, not the words'. A default that takes itself ran without end. THE MERGE of the trunk's 35 commits had two
+answers for six forms (a string for an assignment's place, a step's operand, a member's home, a default member initializer's shape, a class's operator arity twice), and one is left of each; it refused `s{"ab"}' of an array member in a constructor, a
+valid program. Fixtures: nestedcls1 and 2, localcls1 and 2, nestuse1 and 2, dfltown1 and 2, dmiown1, xtorspec1, scopedcall1. Copies J579 to J618.

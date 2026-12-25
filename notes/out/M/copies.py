@@ -18,4 +18,7 @@ COPIES = [
  ('M17', 'library/ccl_cpp.pl', "cpp_tc_names(declaration(_, _, _, [var(N, fn(_, _, _), _)]), N) :- atom(N).", "", ['test/c/group196/I/nstmpl.cpp'], "a member's prototype is no use of it"),
  ('M18', 'library/ccl_cpp_lambda.pl', "arg(1, E, N), atom(N) ), Ns).\ncpp_fv_enumerators(_, []).", "arg(1, E, N), atom(N), fail ), Ns).\ncpp_fv_enumerators(_, []).", ['test/c/group207/R/lambdaenum1.cpp', 'test/c/group207/R/lambdaenum2.cpp'], "an enumerator of a lambda's body hides an outer local"),
  ('M19', 'library/ccl_cpp_lambda.pl', "cpp_uncap_use(block(Is), _, L, Lm, Ns, U) :- is_list(Is), !, cpp_uncap_block(Is, L, Lm, Ns, U).", "", ['test/c/group207/R/lambdaenum1.cpp'], "a name that an earlier statement declares is no use of the outer one"),
+ ('M20', 'library/ccl_ir.pl', "\\+ ( Op == '-', ccl_type_of(B, BT), ccl_is_pointer(BT) ), ( ir_part_type(A, T0)", "( ir_part_type(A, T0)", ['test/c/group207/R/ptrdiffconst.c'], "the difference of two pointers of const parts"),
+ ('M21', 'library/ccl_cpp_stmt.pl', "cpp_converting_ctor(C, A) :- cpp_text_apart(C, A), !, fail.", "", ['test/c/group207/R/stroverloads.cpp'], "a string converts from no text of other characters"),
+ ('M22', 'library/ccl_syntax.pl', "ccl_layout_beside(R, 0, [target, '__target__'])", "fail", ['test/c/group196/K/iafeat1.c', 'test/c/group196/K/iafeat2.c'], "an always_inline beside a target attribute"),
 ]

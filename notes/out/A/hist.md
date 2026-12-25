@@ -319,3 +319,9 @@ elements, 4 for an enumerator of 3 and the else of an `if constexpr', and beside
 a = sq(3);' gave b 0 for clang++'s 9, silently, in every version. Both are the evaluation's now (`cpp_static_constant/6', `cpp_ce_value/2'; `statinit1', `statinit2', `constev1' to `constev5'). The fold took the words of the
 initializers away with it, as it had always done for a constexpr object: the initializer is lowered for its words alone where it is folded (`foldwords1', `foldwords2'). One comment written in the middle of a line dropped a clause,
 which three probes looked for elsewhere: the rule of 0.58 stands.
+
+**std::to_string called the program's.** A fixture's own `is_constant_evaluated' beside std's was `no matching function', and the probe beside it was worse: a program's `std::string to_string(int x)' that calls `std::to_string(x)', a form
+that many programs have, called itself until the stack ended, in every version since 0.221's rule of the qualified calls. The library's function of the same parameters has its own symbol now (`cpp_fn_defined/4', `ownstd1', `ownstd2').
+
+**Two blocks that define one enumeration.** The old fixtures' net stopped this round's push with one word, `cast to incomplete type', of a rule of the trunk over this area's scopes of the tags; the forms beside it, `{ enum K { L = 2 } k = L; }' in two
+blocks and two `for' heads of it, were refused in the trunk itself (`enumagain1', `enumagain2').

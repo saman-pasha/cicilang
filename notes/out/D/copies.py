@@ -1342,5 +1342,6 @@ _N9 = [
  ('library/ccl_cpp_stmt.pl', "nb_current('$cpp_nrvo_al', As), As \\== [] -> cpp_subst(T0, As, T) ; T = T0 )", 'fail -> T = T0 ; T = T0 )', ['nrvoalias1.cpp'], "the returned local's type by the block's alias"),
  ('library/ccl_cpp_expr.pl', '\\+ ( F = id(N), cpp_fn_hides_class(N) ), cpp_value_called_type(F, T), cpp_paren_agg_none(', 'cpp_value_called_type(F, T), cpp_paren_agg_none(', ['test/c/group196/A/dn7.cpp'], "a function's name beside a block's struct of it"),
  ('library/ccl_ir.pl', '\\+ XR = base([], [char]), \\+ ir_va_words(R)', '\\+ ir_va_words(R)', ['test/c/group196/C/cconv1.c'], "an ms_abi function's list in va_arg"),
+ ('library/ccl_cpp_layout.pl', '( cpp_class_of_type(T, C1) -> C = C1 ; cpp_iname_open(T, C) ).', 'cpp_class_of_type(T, C).', ['outselfid1.cpp'], 'the current instantiation by its template-id a scope'),
 ]
 COPIES += [('D%d' % (841 + i),) + c for i, c in enumerate(_N9)]
