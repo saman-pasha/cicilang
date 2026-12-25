@@ -686,6 +686,21 @@ cpp_inst_fault_place(N, error(not_lowered(W), where(F, line(_))), error(not_lowe
 cpp_template_member_asks(N, Nm, ML) :- catch(cpp_template(N, _, Item), _, fail), Item =.. [_, L|_], integer(L), nb_current('$ccl_mlines', Ls),
     findall(X, ( member(m(_, T0, X), Ls), X >= L, cpp_asks_member_type(T0, Nm) ), Xs), Xs \== [], min_list(Xs, ML).
 cpp_asks_member_type(T, Nm) :- compound(T), ( T = scoped(_, X), X == Nm -> true ; T =.. [_|As], member(A, As), cpp_asks_member_type(A, Nm) ), !.
+%% A TYPEDEF AND AN ALIAS NAME A TYPE AND MAKE NONE ([dcl.typedef]/1, [temp.alias]; 1.6.214): `using T = Cx; M<T> r; M<Cx> s = r;' over the program's class, struct, enumeration or
+%% instance, or a pointer to one, at file scope and in a block, made two classes, `no viable conversion from 'M.T' to 'M<Cx>''; so did `using T = decltype(a * b); M<T> r; return r;'
+%% for a result that is `M<Cx>'. A scalar's typedef is cpp_targ_canon/2's; what a library's body names by its own typedefs stays as it is
+cpp_unaliased_all([], []).
+cpp_unaliased_all([A0|As0], [A|As]) :- ( cpp_unaliased(A0, A1) -> A = A1 ; A = A0 ), cpp_unaliased_all(As0, As).
+cpp_unaliased(base(Q, [typedef(X)]), T) :- atom(X), cpp_alias_end(X, 8, T0), !, ( Q == [] -> T = T0 ; T0 = base(Q0, S) -> append(Q0, Q, Q1), sort(Q1, Q2), T = base(Q2, S) ; T0 = ptr(Q0, P), append(Q0, Q, Q1), sort(Q1, Q2), T = ptr(Q2, P) ).
+cpp_unaliased(ptr(Q, T0), ptr(Q, T)) :- cpp_unaliased(T0, T).
+cpp_unaliased(ref(Q, T0), ref(Q, T)) :- cpp_unaliased(T0, T).
+cpp_unaliased(rref(Q, T0), rref(Q, T)) :- cpp_unaliased(T0, T).
+cpp_unaliased(arr(B, T0), arr(B, T)) :- cpp_unaliased(T0, T).
+cpp_unaliased(pack(L0), pack(L)) :- is_list(L0), cpp_unaliased_all(L0, L).
+cpp_alias_end(X, K, T) :- K > 0, ( nb_getval('$cpp_in_lib', no) -> true ; sub_atom(X, _, _, _, '.blktd_') ), \+ catch('$cpp_inst'(X, _), _, fail), \+ catch(cpp_class_l(X, _), _, fail), catch(ccl_typedef_of(X, T0), _, fail), cpp_alias_step(T0, X, K, T).
+cpp_alias_step(base(Q, [typedef(Y)]), X, K, T) :- atom(Y), Y \== X, !, K1 is K - 1, ( cpp_alias_end(Y, K1, T1) -> ( Q == [] -> T = T1 ; T1 = base(Q0, S), append(Q0, Q, Q1), sort(Q1, Q2), T = base(Q2, S) ) ; ( catch('$cpp_inst'(Y, _), _, fail) ; catch(cpp_class_l(Y, _), _, fail) ; catch(ccl_tag(Y, _), _, fail) ), T = base(Q, [typedef(Y)]) ), !.
+cpp_alias_step(base(Q, [S]), X, _, base(Q, [typedef(Y)])) :- compound(S), S =.. [F, Y, _], memberchk(F, [struct, union, enum, enum_class]), atom(Y), Y \== X, \+ sub_atom(Y, 0, _, _, anon), catch(ccl_typedef_of(Y, _), _, fail), !.
+cpp_alias_step(ptr(Q, P0), _, _, ptr(Q, P)) :- ( cpp_unaliased(P0, P1) -> P = P1 ; P = P0 ).
 %% A CLASS OF THE PROGRAM THAT HAS NO MEMBER TYPE OF THE NAME, IN THE PROGRAM'S CODE (1.6.214; [basic.lookup.qual.general]/1): `S::kk v;' and a parameter, a result,
 %% a member and a local of it are clang++'s `no type named 'kk' in 'S'' at their line, where the unit's one word was `not lowered yet: no_member_type(S, kk)' at no line
 cpp_no_member_type(C, N) :- nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ cpp_lib_class(C), !, dr_class_spelled(C, S), cpp_refuse_stmt(no_type_in_class(N, S)).
@@ -697,6 +712,7 @@ cpp_no_member_type(C, N) :- cpp_refuse(0, no_member_type(C, N)).
 %% `__allocator_traits_base' 283, and the desugaring took 2.9 GB where the read took 48 MB. Args are compared with
 %% `==', never unified, so an unbound argument matches nothing.
 cpp_instantiate_class_(N, Args, Name) :- '$cpp_iname'(N, A, Name0), A == Args, !, Name = Name0, cpp_rc_pend_say(Name).
+cpp_instantiate_class_(N, Args, Name) :- cpp_unaliased_all(Args, Args1), Args1 \== Args, !, cpp_instantiate_class_(N, Args1, Name), assertz('$cpp_iname'(N, Args, Name)).   % an alias names the type and is none of its own (cpp_unaliased/2)
 cpp_instantiate_class_(N, Args, Name) :-
     ( member(A, Args), cpp_free_arg(A) -> cpp_wstack(W), ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), ( nb_current('$cpp_making', Mk) -> true ; Mk = none ), cpp_trace(free_name_instance(N, A, ctx(Cx), making(Mk), from(W))) ; true ),   % an instance asked on a name the tables do not know is TRACED with its breadcrumb (0.49's, 0.60's and 0.64's defect, from the other side); refusing it took an instance name still being registered for a free name (`__tree<__value_type<int, int>>'), 37 fixtures RED
     ( member(A, Args), cpp_free_reserved(A, FN) -> cpp_refuse(0, template_argument_free(FN)) ; true ),   % never over a library template's own parameter (below)

@@ -12225,21 +12225,19 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `targfn`. (1.6.214)
 - A CONSTANT EVALUATION KNOWS HOW DEEP IT IS (1.6.214; `cpp_fold_depth/1`): `cpp_fold_depth(0)` was true at every depth, its value compared before it was read, so that a call in an arm whose
   condition has no value yet was made inside a call too: `auto conv() const -> Q<Ratio<gcd(P2::num, Per::num)>>` over `constexpr long gcd(long a, long b) { return b ? gcd(b, a % b) : a; }`
-  was a build with no end (`cpp_eval_open_calls/1`, `cpp_const_reduce/2`). The lists' topic `evalopen`. (1.6.214)
+  was a build with no end (`cpp_const_reduce/2`). The lists' topic `evalopen`. (1.6.214)
 - A FRIEND TEMPLATE'S DEDUCED RESULT IS DEDUCED IN ITS CLASS'S WORDS, ITS BODY'S ALIASES AND LOCALS BEFORE THE RETURN ([dcl.spec.auto]; 1.6.214; `cpp_lambda_ret_mode_/6`,
   `cpp_decltype_auto_ret_/4`): `template <class P2> friend auto g(Q a, Q<P2> b) { using R = Ra<P2::num>; return Q<R>(b.v); }` was `'auto' in return type deduced as 'Q<Ra<2>>' here but deduced as
   'Q<R>' in earlier return statement`. The lists' topic `friendauto`. (1.6.214)
 - A CLASS WITH A BASE THAT HAS BYTES IS NOT EMPTY, WHICHEVER BASE THAT IS (the ABI's 2.2; 1.6.214; `cpp_empty_class/1`): `struct Im : L0, L1 {}; struct Tu : Im { int z; };` over an empty L0 laid z
   over L1's member, with no word: the first base alone was asked. The lists' topic `emptylater`. (1.6.214)
 - AN EMPTY BASE'S ITEM OF A BRACED LIST IS DROPPED AT EVERY LEVEL OF THE LIST, A GLOBAL'S AND A STATIC LOCAL'S TOO ([dcl.init.aggr]/4; 1.6.214; `cpp_list_sans_empty/4`, `cpp_lse/4`): `Im g{{}, {1}};`
-  and `M m{{{}, {1}}, 3};` were `excess elements in struct initializer`. A member whose braces are elided takes its elements' literals; a base that constructs keeps its item. In a run-time
+  and `M m{{{}, {1}}, 3};` were `excess elements in struct initializer`. A member whose braces are elided takes its elements' literals; a base that constructs is made with no item. In a run-time
   global's list, a return's, an argument's, a temporary's and a new-expression's too; each list once, since a second walk would drop a later base's. The lists' topic `aggempty`. (1.6.214)
 - AN EMPTY FIRST BASE IS INITIALIZED THROUGH A POINTER OF ITS OWN TYPE (1.6.214; `cpp_first_base_call/5`): `Leaf<0, Empty>{e}` beside `Leaf<1, int>{x}`, each with a member `v`, was `member 'v' found
   in multiple base classes of different types`. The lists' topic `emptyinit`. (1.6.214)
-- A CONSTANT EVALUATION READS A PLAIN STRUCT'S BASE SUB-OBJECT, OF A FILE'S AND OF A BLOCK'S OBJECT TOO ([expr.const]; 1.6.214; `cpp_eval_class_named/2`, `cpp_eval_type_of/3`): `g(d)` of
+- A CONSTANT EVALUATION READS A BASE SUB-OBJECT OF A FILE'S AND OF A BLOCK'S OBJECT ([expr.const]; 1.6.214; `cpp_eval_type_of/3`): `g(d)` of
   `constexpr char g(const B &l)` over `struct D : A, B` read A's members, and `constexpr const B &r = k;` was no constant. The lists' topic `evalbase`. (1.6.214)
-- AN OVERLOAD SET'S NAME AS AN ARGUMENT FITS A PARAMETER BY THE ONE FUNCTION THAT THE PARAMETER CHOOSES ([over.over]/1, [over.ics.rank]; 1.6.214; `cpp_arg_fit/3`): `apply(sq, 1.5)` over `int apply(int
-  (*)(int), int)` and `double apply(double (*)(double), double)` called the first with 1, with no word, the set ranked by its first declared `sq`. The lists' topic `setrank`. (1.6.214)
 - A TRAILING RESULT STANDS IN A POINTER'S AND A REFERENCE'S DECLARATOR AND IN A TYPE'S NAME ([dcl.fct]/2; 1.6.214; `ccl_ptr_trailing//3`): `auto (*p)(int) -> int = f;`, `using F = auto(int) -> int;`
   and `R<auto(char) -> long>` were `expected unqualified-id`. The lists' topic `ptrtrail`. (1.6.214)
 - AN ANONYMOUS STRUCT'S BRACES IN A LIST ARE ITS OWN, THOUGH ITS MEMBERS ARE ITS CLASS'S ([dcl.init.aggr]/4; 1.6.214; `cpp_note_anon_grps/2`, `cpp_lse_mem/5`, `cpp_grp_values/3`): `W y{1, {2}, 4}` over
@@ -12248,6 +12246,30 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   topic `anonbrace`. (1.6.214)
 - A FUNCTION DECLARED AGAIN THROUGH A TYPEDEF IS ONE FUNCTION TO THE RANKS OF ITS CALL ([dcl.fct]/5; 1.6.214; `cpp_twin_ambiguous/4`, `cpp_rank_ambiguous/4`): `int mine(size_t n);` and `int
   mine(unsigned long n) { ... }` were `call to 'mine' is ambiguous` since overloads that are only declared are asked too. The lists' topics `typedefdup`, `clink`, `cppdep`. (1.6.214)
+- A RECORD MADE BY A STATEMENT EXPRESSION FROM ITS MEMBERS' VALUES IS THEIR COMPOUND LITERAL TO THE SAFE PART (1.6.214; `ck_member_lits/2`): `t_ = Tok{'s', s, n};` and `t_ = {};` in a member function
+  over a struct with default member initializers, which the desugaring makes a statement expression, and C's `l->t = ({ struct tok t; t.b = s; t; });` were `no owner behind`, where the same store
+  over a struct with none was taken. The lists' topic `toklit`. (1.6.214)
+- A TYPEDEF AND AN ALIAS NAME A TYPE AND MAKE NONE, IN A TEMPLATE'S ARGUMENTS TOO ([dcl.typedef]/1, [temp.alias]; 1.6.214; `cpp_unaliased/2`, `cpp_alias_end/3`, `cpp_targ_canon/2`): `using T = Cx;
+  M<T> r; M<Cx> s = r;` over the program's class, struct, enumeration or instance, or a pointer to one, at file scope and in a block, made two classes, `no viable conversion from 'M.T' to 'M<Cx>'`,
+  and two function instances of two addresses. In the program's code an instance is asked by its arguments' own types, which its body has too; a library's body names its instances by its own
+  typedefs as before, but for a block's of the program's (`.blktd_`). The lists' topic `aliasarg`. (1.6.214)
+- THE PROGRAM'S OPERATOR TEMPLATE OVER A TYPE PARAMETER ITSELF IS A CANDIDATE FOR AN ENUMERATION'S OPERANDS ([over.match.oper]/1 and /3; 1.6.214; `cpp_own_op_any/1`): `template <Flags E> constexpr E
+  operator|(E a, E b)`, the flags of a scoped enumeration, was `invalid operands to binary expression`, and over an enumeration with no scope the built-in operator answered, with no word. A library
+  header's own such templates are not asked. The lists' topic `enumtmplop`. (1.6.214)
+- A TEMPLATE ARGUMENT THAT IS AN EXPRESSION OVER A PARAMETER IS A NON-DEDUCED CONTEXT, AND A LITERAL STAYS AN ARRAY FOR A CONVERTING CONSTRUCTOR THAT IS A TEMPLATE ([temp.deduct.type]/5.3,
+  [over.best.ics.general]/4; 1.6.214; `cpp_elem_nondeduced/3`, `cpp_array_to_class/2`): `print("% %", 1, 2.5)` of `template <class... T> int print(Fm<sizeof...(T)> f, const T &...t)` over
+  `template <size_t M> consteval Fm(const char (&s)[M])`, a formatter's checked format, was `no matching function`, and so was a plain class's such constructor in any function template's call. The
+  lists' topic `convarr`. (1.6.214)
+- A REFERENCE TO AN ARRAY STORED BY ITS NAME CARRIES ITS PARAMETER'S BORROW AS `&s[0]` DOES (1.6.214; `ck_flow_value/3`): `template <size_t N> constexpr str(const char (&s)[N]) : p(s), n(N - 1) {}`
+  was `a borrow stored where it cannot be followed`. The lists' topic `arrholder`. (1.6.214)
+- C++'S CONDITIONAL TAKES AN ASSIGNMENT-EXPRESSION AS ITS LAST OPERAND, C'S A CONDITIONAL ONE ([expr.cond]; C17 6.5.15; 1.6.214; `ccl_cond_last//1`): `return up[x] == x ? x : up[x] = find(up[x]);`,
+  a disjoint set's path compression, was `(... ? x : up[x]) = find(up[x])`, which stored into x and called itself without end, with no word; over a value it was `expression is not assignable`,
+  as C has it. The lists' topic `condassign`. (1.6.214)
+- THE EXCESS OF A BRACED TEMPORARY'S LIST IS ASKED WHERE NO MEMBER TAKES SEVERAL ITEMS, AN ARRAY AMONG THOSE THAT DO ([dcl.init.aggr]/15; 1.6.214; `cpp_list_excess/2`): `V{1, 2, 0}` over `struct V {
+  double e[3]; ... };` of a member function was `excess elements in struct initializer` between two steps of this version. The lists' topic `tempelide`. (1.6.214)
+- A RECORD OF THE PROGRAM'S COPIED OUT OF A REFERENCE PARAMETER HANDS ON WHAT IT HOLDS, NOT ITS ADDRESS (1.6.214; `ck_own_record/1`): `int add(const Node &n) { a[used] = n; ... }` over a struct with a
+  pointer, called on a member in a constructor or a member function, was `a borrow stored where it cannot be followed`; a record that holds a borrow of a local is refused there still, by that
+  local's name. The lists' topic `recbyref`. (1.6.214)
 - TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
   `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`

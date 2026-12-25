@@ -231,7 +231,10 @@ cpp_param_accepts(PT, A) :- cpp_ref_lvalue_only(PT), PT = ref(_, T), cpp_lvalue(
     ccl_resolve_type(T, RT), ccl_resolve_type(AT1, RA), ccl_is_arith(RT), ccl_is_arith(RA), RT = base(_, S1), RA = base(_, S2),
     cpp_type_key(base([], S1), K1), cpp_type_key(base([], S2), K2), K1 \== K2, !, fail.
 cpp_param_accepts(PT, A) :- PT = rref(_, T), T \= ref(_, _), \+ ( ccl_resolve_type(T, R), ( R = ref(_, _) ; R = rref(_, _) ) ), cpp_lvalue(A), !, fail.   % ... AND AN LVALUE NEVER BINDS `T &&' ([dcl.init.ref]/5; 0.93): the parameter is judged AFTER substitution, so a forwarding `_Tp &&' given an lvalue has collapsed to `S &' by now and only a true rvalue reference is left as `rref' -- `pick2(const box<T> &)' beside `pick2(box<T> &&)' given an lvalue box: with (53)'s charge on the const binding, the `&&' candidate, held by the old unref-both-sides road, won the tie it had only ever lost by declaration order (refrank.cpp)
-cpp_param_accepts(PT, A) :- ( cpp_deduce_type(A, AT) -> cpp_ref_rank(PT, A), cpp_unref_all(PT, PT1), cpp_unref_all(AT, AT0), cpp_arg_decayed(PT, AT0, AT1), cpp_type_accepts(PT1, AT1), cpp_scalar_rank(PT1, AT1) ; true ).   % THE ARGUMENT TYPED AS THE DEDUCTION TYPES IT (cpp_deduce_type: through the desugaring where the inference cannot): a class's name called, `__optional_construct_from_invoke_tag{}', was unknown to the inference and passed every class parameter -- optional's `in_place_t' constructor took the invoke tag, level by level down its storage chain
+cpp_param_accepts(PT, A) :- ( cpp_deduce_type(A, AT) -> cpp_ref_rank(PT, A), cpp_unref_all(PT, PT1), cpp_unref_all(AT, AT0), cpp_arg_decayed(PT, AT0, AT1), ( cpp_array_to_class(PT1, AT0) -> true ; cpp_type_accepts(PT1, AT1) ), cpp_scalar_rank(PT1, AT1) ; true ).   % THE ARGUMENT TYPED AS THE DEDUCTION TYPES IT (cpp_deduce_type: through the desugaring where the inference cannot): a class's name called, `__optional_construct_from_invoke_tag{}', was unknown to the inference and passed every class parameter -- optional's `in_place_t' constructor took the invoke tag, level by level down its storage chain
+%% ... and an array for a class goes to its converting constructor as the array that it is ([over.best.ics.general]/4; 1.6.214): `print("ab", 1)' of `template <class T> int print(Fmt f, const T &)' over
+%% `template <int M> consteval Fmt(const char (&s)[M])' was `no matching function', the literal seen as the pointer that it decays to
+cpp_array_to_class(PT, AT) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(AT, arr(_, _)), cpp_class_of_type(PT, C), \+ cpp_lib_class(C), '$cpp_mt'(C, ctor, TPs, ctor(_, Qs, Ps, _, _)), cpp_arity_fits(Ps, 1), cpp_ctor_tmpl_takes(C, TPs, Qs, Ps, ref([], AT)), !.
 %% AN ARRAY ARGUMENT FOR A PARAMETER THAT IS NO REFERENCE IS THE POINTER IT DECAYS TO ([conv.array]; 0.167): a C++ string
 %% literal is typed `const char[N]' since 0.167, an array was no pointer to cpp_scalar_mismatch/2, and libc++'s
 %% `println(FILE *, format_string<_Args...>, _Args &&...)' held for `std::println("{}", "ab")', the format string its stream
@@ -768,6 +771,7 @@ cpp_tparam_names(TPs, Ns) :- findall(P, member(tparam(_, P, _), TPs), Ns).
 cpp_elem_nondeduced(pack(E), TPs, Ns) :- !, cpp_elem_nondeduced(E, TPs, Ns).
 cpp_elem_nondeduced(E, _, Ns) :- \+ ( member(P, Ns), cpp_term_mentions(E, P) ), !.
 cpp_elem_nondeduced(base(_, [typedef(X)]), _, _) :- cpp_template_id(X, N2, _), cpp_alias_template(N2), !.
+cpp_elem_nondeduced(E, _, _) :- compound(E), E \= id(_), \+ cpp_is_type(E), !.   % a value of which a parameter is a part ([temp.deduct.type]/5.3; 1.6.214): `int print(Fmt<sizeof...(T)> f, const T &...t)' of a literal was `no matching function'
 cpp_elem_nondeduced(base(_, [typedef(scoped(Path, _))]), TPs, _) :- cpp_path_dependent(Path, TPs).
 cpp_term_mentions(T, P) :- T == P, !.
 cpp_term_mentions(T, P) :- compound(T), T =.. [_|As], member(A, As), cpp_term_mentions(A, P), !.
@@ -878,10 +882,11 @@ cpp_instance_name(N0, TPs, B, Name) :- cpp_instance_base(N0, N),
 %% A SCALAR TYPEDEF ARGUMENT NAMES THE INSTANCE BY THE TYPE IT NAMES (0.221; [dcl.typedef]/1: a typedef-name is a synonym): libc++
 %% 21's pstl declares `optional<__iter_diff_t<_ForwardIterator>>', an instance named `optional.ptrdiff_t', and returns the
 %% `optional<_Tp>' that `__transform_reduce' deduces from `_DiffT()', a long -- two instances of one type, and the IR stored the
-%% one into the other (`execpol.cpp'). Each spelling keeps its own '$cpp_iname' entry, and both find the one instance. A class's
-%% name, an instance's, an enum and a template's parameter stay as they are
+%% one into the other (`execpol.cpp'). Each spelling keeps its own '$cpp_iname' entry, and both find the one instance. In a
+%% library's body a class's name, an instance's, an enum and a template's parameter stay as they are
 cpp_targ_canon(base(Q, [typedef(X)]), R) :- atom(X), \+ cpp_class_l(X, _), \+ catch('$cpp_inst'(X, _), _, fail),
     catch(ccl_resolve_type(base(Q, [typedef(X)]), R0), _, fail), R0 = base(_, S), S \== [typedef(X)], S \== [], forall(member(E, S), atom(E)), !, R = R0.
+cpp_targ_canon(A, R) :- cpp_unaliased(A, R), !.   % ... a class's, an enumeration's and a pointer's too in the program's code (1.6.214): `z<T>' and `z<Cx>' over `using T = Cx;' are one function
 cpp_targ_canon(A, A).
 %% AN UNNAMED TEMPLATE PARAMETER HAS NO NAME TO LOOK UP -- libc++ writes its SFINAE guard as one
 %% (`template <class _Up, class... _Args, __enable_if_t<...> = 0>') -- and `memberchk(P-A, B)' with P unbound takes
