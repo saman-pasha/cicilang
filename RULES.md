@@ -12352,6 +12352,32 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A RECORD OF THE PROGRAM'S COPIED OUT OF A REFERENCE PARAMETER HANDS ON WHAT IT HOLDS, NOT ITS ADDRESS (1.6.214; `ck_own_record/1`): `int add(const Node &n) { a[used] = n; ... }` over a struct with a
   pointer, called on a member in a constructor or a member function, was `a borrow stored where it cannot be followed`; a record that holds a borrow of a local is refused there still, by that
   local's name. The lists' topic `recbyref`. (1.6.214)
+- `L{4}` AND `L(4)` BY A BLOCK'S ALIAS OF A STRUCT OR A CLASS ARE THE TYPE'S OWN ([dcl.typedef]/1; 1.6.214; `cpp_blktd_record/1`): `using L = P; return L{4}.id;` was `no conversion from 'int' to 'L'`,
+  the alias's substitution having written one item as a cast. The lists' topic `blkalias`. (1.6.214)
+- THE PROGRAM'S UNARY `operator*` OVER AN ENUMERATION ([over.match.oper]/1; 1.6.214; `cpp_enum_deref/2`): `(*op).name` over `const Info &operator*(Op o)` was `indirection requires pointer operand`.
+  The lists' topic `blkalias`. (1.6.214)
+- A TEMPLATE MAY BE NAMED `none' (1.6.214; `ccl_template_name/2`, `ccl_note_template/1`, `ccl_note_fn_template/1`): the reader
+  gave a template that has no name the atom `none', and `template <class T> bool none()' was a syntax error at its first call.
+  No name is 0 there now, an integer, which no identifier is. A CLASS of the global scope named `none' is refused still where
+  its members' bodies name a member with no `this->' (its name is the desugaring's word for no class). Fixture `nonename1.cpp`.
+- AN ARRAY OF CHARACTERS IN A CONSTANT'S STRUCT HOLDS ITS LITERAL'S CHARACTERS (1.6.214; [dcl.init.string]/1;
+  `cpp_eval_fields/7`): `struct E { int v; char s[3]; }; constexpr E t[] = {{4, "IV"}};' read in a constant evaluation held the
+  literal's address in the array's first element, and a loop over `t[0].s' counted wrong with no word. A literal is no first item
+  of an elided list where the member's elements are of a character type. Fixtures `evalchararr1.cpp`, `tortcpp56.cpp`.
+- A TEMPORARY BOUND TO A REFERENCE TO ITS BASE IS THAT BASE'S SUB-OBJECT IN A CONSTANT (1.6.214; [dcl.init.ref]/5, [conv.ptr]/3;
+  `cpp_eval_static_class/3`, `cpp_eval_temp_type/2`, `cpp_eval_addr/3`, `cpp_param_conv/3`): the evaluator knew the class of a named object
+  alone, so `g(D(3, 'c'))' over `g(const B &)', B the second base of D, read the first base's bytes, and `constexpr double z =
+  get<2>(Tup<int, char, double>(1, 'b', 4.5));' of a tuple made of leaves was 1, with no word. A call's, a braced value's and a
+  constructor's temporary have their type now, in a cast to the base's reference and where a function of one return is folded
+  by its body too. Fixtures `evaltempbase1.cpp`, `tortcpp57.cpp`.
+- A FUNCTION THAT A LIBRARY HEADER ONLY DECLARES IS NOT THE PROGRAM'S WHERE A TIE IS ASKED (1.6.214; `cpp_fn_of_program/1`,
+  `cpp_note_hdr_decl/1`, `'$cpp_hdr_decl'/2`): `std::stoi("1")', whose two prototypes take a string and a wstring, was `call to
+  'stoi' is ambiguous' since the overloads that the program only declares are ranked too. Fixture `strtonum1.cpp`.
+- THE NAMES THAT A TEMPLATE'S BODY DECLARES ARE KNOWN IN A TEMPLATE-ID OF THE BODY (1.6.214; [basic.scope.block];
+  `cpp_rc_unk_own/3`): the walk that says an unknown type at the template asked the body's own names of a bare type name
+  alone, so `using T = decltype(a * 1); Mat<T> r;` and `constexpr int k = 3; Mat<int, k> r;` in a function template were `use of
+  undeclared identifier 'T'`. Every type, value, parameter, tag and enumerator of the body is one of them, wherever it stands.
+  Fixtures `tmplbodynames1.cpp`, `tortcpp47.cpp`.
 - TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
   `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`

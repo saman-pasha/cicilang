@@ -1341,16 +1341,21 @@ cpp_rc_unk(I, _, I, [], []).
 %% ... a function whose result is one: a call of it says nothing more
 cpp_rc_unk_fn(I, I1, Gs) :- ( ( I = function(_, _, R0, N, _, _, _), I1 = function(_, _, R, _, _, _, _) ; I = declaration(_, _, _, [var(N, fn(R0, _, _), _)]), I1 = declaration(_, _, _, [var(_, fn(R, _, _), _)]) ), atom(N), R \== R0 -> Gs = [N] ; Gs = [] ).
 %% ... the declarations of a template's body, which no instance may walk: the names that the body and the class declare are none of them
-cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), !, cpp_rc_unk_text(B0, B0, Ex, B, Fs).
+cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), !, cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, Fs).
 cpp_rc_unk_body(declare(L, base(Q, [class(K, C, Bs, Ms0)])), Ex0, declare(L, base(Q, [class(K, C, Bs, Ms)])), Fs) :- is_list(Ms0), \+ ( member(base(_, Bn), Bs), \+ atom(Bn) ), !, cpp_members_own_names(Ms0, Ex1), append([[C], Ex1, Ex0], Ex), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs).
 cpp_rc_unk_body(I, _, I, []).
 cpp_rc_unk_bodies([], _, [], []).
-cpp_rc_unk_bodies([M0|Ms0], Ex, [M|Ms], Fs) :- ( M0 = method(L, Qs, R, N, Ps, V, B0), compound(B0) -> cpp_rc_unk_text(B0, B0, Ex, B, F), M = method(L, Qs, R, N, Ps, V, B) ; M = M0, F = [] ), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs1), append(F, Fs1, Fs).
-cpp_rc_unk_text(X, _, _, X, []) :- \+ compound(X), !.
-cpp_rc_unk_text(declaration(L, Sto, B0, Vs0), W, Ex, declaration(L, Sto, B, Vs), [F]) :- integer(L), L > 0, is_list(Vs0), cpp_rc_unk_t(B0, Ex, L, B, [F|_]), \+ ( B0 = base(_, [typedef(N)]), atom(N), ck_sub_term(Y, W), compound(Y), ( Y = typedef(_, Vz), is_list(Vz), member(var(N1, _, _), Vz) ; Y = using(_, U), ck_sub_term(N1, U) ; memberchk(Y, [struct(N1, _), union(N1, _), enum(N1, _), enum_class(N1, _), class(_, N1, _, _)]) ), N1 == N ), !,
+cpp_rc_unk_bodies([M0|Ms0], Ex, [M|Ms], Fs) :- ( M0 = method(L, Qs, R, N, Ps, V, B0), compound(B0) -> cpp_rc_unk_own(B0, Ex, Ex1), cpp_rc_unk_text(B0, Ex1, B, F), M = method(L, Qs, R, N, Ps, V, B) ; M = M0, F = [] ), cpp_rc_unk_bodies(Ms0, Ex, Ms, Fs1), append(F, Fs1, Fs).
+cpp_rc_unk_text(X, _, X, []) :- \+ compound(X), !.
+cpp_rc_unk_text(declaration(L, Sto, B0, Vs0), Ex, declaration(L, Sto, B, Vs), [F]) :- integer(L), L > 0, is_list(Vs0), cpp_rc_unk_t(B0, Ex, L, B, [F|_]), !,
     findall(var(N2, T2, I2), ( member(var(N2, T0, I2), Vs0), cpp_rc_unk_t(T0, Ex, L, T2, _) ), Vs).
-cpp_rc_unk_text([X0|Xs0], W, Ex, [X|Xs], Fs) :- !, cpp_rc_unk_text(X0, W, Ex, X, F), cpp_rc_unk_text(Xs0, W, Ex, Xs, Fs1), append(F, Fs1, Fs).
-cpp_rc_unk_text(X0, W, Ex, X, Fs) :- X0 =.. [G|As0], cpp_rc_unk_text(As0, W, Ex, As, Fs), X =.. [G|As].
+cpp_rc_unk_text([X0|Xs0], Ex, [X|Xs], Fs) :- !, cpp_rc_unk_text(X0, Ex, X, F), cpp_rc_unk_text(Xs0, Ex, Xs, Fs1), append(F, Fs1, Fs).
+cpp_rc_unk_text(X0, Ex, X, Fs) :- X0 =.. [G|As0], cpp_rc_unk_text(As0, Ex, As, Fs), X =.. [G|As].
+%% ... the names that the body declares, a type's and a value's, a template's argument among their uses: `using T = decltype(a * 1); Mat<T> r;' and `constexpr int k = 2;
+%% Mat<int, k> r;' in a function template were `use of undeclared identifier 'T''
+cpp_rc_unk_own(B, Ex, Ex1) :- findall(N, ( ck_sub_term(Y, B), compound(Y), cpp_rc_unk_names(Y, N), atom(N) ), Ns0), sort(Ns0, Ns), append(Ns, Ex, Ex1).
+cpp_rc_unk_names(Y, N) :- memberchk(Y, [var(N, _, _), param(_, N), param(_, N, _), struct(N, _), union(N, _), enum(N, _), enum_class(N, _), class(_, N, _, _), tparam(_, N, _), enumerator(N, _)]).
+cpp_rc_unk_names(using(_, U), N) :- ck_sub_term(N, U), atom(N).
 %% ... a typedef's: the name is an int's, and an alias-declaration's is no name at all, as clang++ has the two
 cpp_rc_unk_vs([], _, _, [], []).
 cpp_rc_unk_vs([var(N, T0, I)|Vs0], Ex, L, Vs, Fs) :- cpp_rc_unk_t(T0, Ex, L, T, F0), ( F0 = [Fz|_], atom(N) -> F = [Fz], ( cpp_rc_using_at(N) -> ( nb_current('$cpp_rc_notype', Us) -> true ; Us = [] ), nb_setval('$cpp_rc_notype', [N|Us]), Vs = Vs1 ; ccl_note_typedef(N, T), Vs = [var(N, T, I)|Vs1] ) ; F = F0, Vs = [var(N, T, I)|Vs1] ),
