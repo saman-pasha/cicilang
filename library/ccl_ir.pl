@@ -9807,7 +9807,7 @@ ir_dry_undone_(M, N) :- ( M =< N -> true ; ccl_log_item('$ccl_undos', M, K-V), n
 %% ... A WALK BEFORE THE LOWERING LEAVES THE GLOBALS THAT IT MADE AS THE RESET MAKES THEM (1.6.218), `$ir_fn', by which a clause knows that a function is lowered, taken away:
 %% cocolog's nb_delete/1 puts the hash of every global back, 4 ms over SWI-Prolog's pl-thread.c, and 90 were taken away at each `sizeof' and each `_Generic' of
 %% the program, 393 s of the 900 that the file took
-ir_dry_open :- ir_reset, forall(( ir_dry_first(K, V), \+ nb_current(K, _) ), nb_setval(K, V)), nb_setval('$ir_warnings', []), nb_setval('$ir_unreached', no).
+ir_dry_open :- ir_reset, forall(( ir_dry_first(K, V), \+ nb_current(K, _) ), nb_setval(K, V)), nb_setval('$ir_warnings', []), nb_setval('$ir_unreached', no), nb_setval('$ir_attr_names', '$ask').
 %% ... what the units' lowering sets before its first item, which the read has not (ccl_ir_units/2)
 ir_dry_first('$ir_musttail', no).
 ir_dry_first('$ir_musttails', []).
@@ -11121,7 +11121,10 @@ ir_in_deprecated_fn :- nb_current('$ir_fn', Fn), atom(Fn), Fn \== file, catch(cc
 %% a unit ('$ir_attr_names', a list of Name-Attributes: every entry of the file scope asked once, then each such name's
 %% declarations, ccl_tab_all/3), and a use asks its own declaration's type first. A local of the name hides it (the slot's
 %% address is no `@name'). The attribute of a declaration after the use counts too, where clang takes those before it
-ir_name_index(N, G) :- atom(N), ir_attr_names(Ns), Ns \== [], memberchk(N-Gs, Ns), memberchk(G, Gs), !.
+ir_name_index(N, G) :- atom(N), ir_attr_names(N, Ns), Ns \== [], memberchk(N-Gs, Ns), memberchk(G, Gs), !.
+%% ... a walk of an unevaluated operand before the lowering asks the one name (1.6.218, ir_dry_open/0): the table of the whole file scope was made at each of them, 5.2
+%% million entries over SWI-Prolog's pl-thread.c
+ir_attr_names(N, Ns) :- ( nb_current('$ir_attr_names', '$ask') -> ir_attr_merge([N], Ns) ; ir_attr_names(Ns) ).
 ir_attr_names(Ns) :- nb_current('$ir_attr_names', Ns0), Ns0 \== none, !, Ns = Ns0.
 ir_attr_names(Ns) :- catch(ccl_tab_list('$ccl_gscope', All), _, All = []), findall(N, ( member(N-T, All), atom(N), ir_type_attrs(T, [_|_]) ), Ns0), sort(Ns0, Ns1), ir_attr_merge(Ns1, Ns), nb_setval('$ir_attr_names', Ns).
 ir_attr_merge([], []).
@@ -11138,7 +11141,7 @@ ir_fattr_of(N, T, G) :- ( ccl_gattr_of(T, G) -> true ; ( ir_lookup(N, loc(A, _))
 %% a(void) { return f(); } int f(void) __attribute__((deprecated));' says nothing at a's f. The declarations of a name whose
 %% attributes differ are noted as they are lowered, functions in '$ir_seen_fns', objects in '$ir_seen_objs'; a name that a header
 %% declares keeps the merged ones. The attribute of any declaration counted
-ir_attr_late(N, G) :- ccl_lang(c), ir_attr_names(Ns), memberchk(N-_, Ns), \+ ( catch('$ir_hfile'(N, P), _, fail), P \== none ),
+ir_attr_late(N, G) :- ccl_lang(c), ir_attr_names(N, Ns), memberchk(N-_, Ns), \+ ( catch('$ir_hfile'(N, P), _, fail), P \== none ),
     nb_current('$ir_attr_own', Os0), Os0 = [_|_], \+ \+ memberchk(N-G, Os0),   % ... where a declaration of the file has it: a header's prototype over the file's definition stands before every use (1.6.207)
     ( ccl_nm_get('$ir_seen_fns', N, Fs) -> true ; Fs = [] ), ( nb_current('$ir_seen_objs', Os) -> true ; Os = [] ),
     findall(T, ( member(s(N, T, _, _), Fs) ; member(N-T, Os) ), Ts), Ts \== [], \+ ( member(T, Ts), ccl_gattr_of(T, G) ).   % each of a declaration's attributes, not its first alone (1.6.207)
@@ -11146,7 +11149,7 @@ ir_attr_late(N, G) :- ccl_lang(c), ir_attr_names(Ns), memberchk(N-_, Ns), \+ ( c
 ir_attr_own_note(Us) :- ( ccl_lang(c) -> findall(N-G, ( member(unit(Is), Us), member(I, Is), ir_attr_own_decl(I, N, T), ir_type_attrs(T, Gs), member(G, Gs) ), Os) ; Os = [] ), nb_setval('$ir_attr_own', Os).
 ir_attr_own_decl(declaration(_, _, _, Vs), N, T) :- is_list(Vs), member(var(N, T, _), Vs), atom(N).
 ir_attr_own_decl(function(_, _, R, N, _, _, _), N, R) :- atom(N).
-ir_seen_obj_note(Vs) :- ( ir_attr_names(Ns), Ns \== [], findall(N-T, ( member(var(N, T, _), Vs), atom(N), memberchk(N-_, Ns) ), New), New \== [] -> ( nb_current('$ir_seen_objs', Os) -> true ; Os = [] ), append(New, Os, Os1), nb_setval('$ir_seen_objs', Os1) ; true ).
+ir_seen_obj_note(Vs) :- ( findall(N-T, ( member(var(N, T, _), Vs), atom(N), ir_attr_names(N, Ns), memberchk(N-_, Ns) ), New), New \== [] -> ( nb_current('$ir_seen_objs', Os) -> true ; Os = [] ), append(New, Os, Os1), nb_setval('$ir_seen_objs', Os1) ; true ).
 %% C'S `deprecated' ON A TYPEDEF, A TAG, AN ENUMERATOR AND A MEMBER (1.6.125; clang's -Wdeprecated-declarations, C23 6.7.12.3):
 %% a use of the name is `'oldint' is deprecated' with the note at the attribute's line. A TYPEDEF'S NAME is said once for the
 %% declaration that names it among its specifiers, for each parameter, for the result, for a member's declaration, for another
@@ -12972,7 +12975,7 @@ ir_gattr_any(N, T, G) :- ( ccl_gattr_of(T, G) -> true ; ir_name_index(N, G) ).
 %% declarations; `optnone' with no size and no inlining, `noinline' over `alwaysinline'. Each was dropped with no word: a
 %% memset of the program's own whose loop is a memset called itself for ever at -O2, a `returns_twice' function's caller kept
 %% values in registers over it
-ir_llfn_words(N, RT, Nk, Text) :- findall(W, ( ( ir_type_quals(RT, Q), is_list(Q), member(gattr(llfn(Ws)), Q) ; atom(N), ir_attr_names(Ns), Ns \== [], memberchk(N-Gs, Ns), member(llfn(Ws), Gs) ), member(W, Ws) ), Ws0), Ws0 \== [], !, sort(Ws0, Ws1),
+ir_llfn_words(N, RT, Nk, Text) :- findall(W, ( ( ir_type_quals(RT, Q), is_list(Q), member(gattr(llfn(Ws)), Q) ; atom(N), ir_attr_names(N, Ns), memberchk(N-Gs, Ns), member(llfn(Ws), Gs) ), member(W, Ws) ), Ws0), Ws0 \== [], !, sort(Ws0, Ws1),
     findall(W, ( member(W, Ws1), \+ ( memberchk(W, [optsize, minsize, alwaysinline]), memberchk(optnone, Ws1) ), \+ ( W == alwaysinline, ( memberchk(noinline, Ws1) ; Nk == yes ) ), \+ ( W == noinline, Nk == yes ) ), Ws2), findall(X, ( member(W, Ws2), atom_concat(' ', W, X) ), Xs), atomic_list_concat(Xs, Text).
 ir_llfn_words(_, _, _, '').
 %% GCC'S `visibility("hidden")' (1.6.196; GCC's manual, the common function attributes; LLVM's visibility styles): `define hidden i32
