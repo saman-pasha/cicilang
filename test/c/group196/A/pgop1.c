@@ -27,10 +27,12 @@ int x1 = X;
 DO(options align=packed) struct u { char a; double b; }; DO(options align=reset)
 DO(redefine_extname say puts)
 int say(const char *);
+static int one(void) { int i, k = 0; DO(unroll) for (i = 0; i < 3; i++) k += i; return k; }
 int main(void) {
   int i, k = 0;
   DO(clang loop unroll(enable)) for (i = 0; i < 3; i++) k += i;
   ID(DO(unroll) for (i = 0; i < 3; i++) k += i;)
+  k += one();
   printf("%zu %zu %zu %s %d %d %d\n", sizeof(struct s), sizeof(struct t), sizeof(struct u), p, x2, x1, k);
   say("puts");
   return 0;

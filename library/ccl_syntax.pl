@@ -783,7 +783,7 @@ ccl_dst_next(ca(L, push(NS, As)), dst(Vs), dst([at(NS, L, As)|Vs])) :- !.   % cl
 ccl_dst_next(ca(_, add(As)), dst(Vs0), dst(Vs)) :- !, ( append(Bs, [at(NS, L, As0)|Vs1], Vs0) -> append(As0, As, As1), append(Bs, [at(NS, L, As1)|Vs1], Vs) ; Vs = Vs0 ).
 ccl_dst_next(ca(_, pop(NS)), dst(Vs0), dst(Vs)) :- !, ( append(Bs, [at(NS, _, _)|Vs1], Vs0) -> append(Bs, Vs1, Vs) ; Vs = Vs0 ).
 ccl_dst_next(ms(K), dst(Vs0), dst(Vs)) :- !, findall(V, ( member(V, Vs0), V \== ms ), Vs1), ( K == on -> Vs = [ms|Vs1] ; Vs = Vs1 ).   % #pragma ms_struct on, off and reset
-ccl_dst_next(csec(Ks), dst(Vs0), dst(Vs)) :- !, ( select(csec(Ks0), Vs0, Vs1) -> true ; Ks0 = [], Vs1 = Vs0 ), findall(K-N, ( member(K-N, Ks0), \+ memberchk(K-_, Ks) ; member(K-N, Ks), N \== '' ), Ks1), ( Ks1 == [] -> Vs = Vs1 ; Vs = [csec(Ks1)|Vs1] ).   % #pragma clang section (1.6.218)
+ccl_dst_next(csec(Ks), dst(Vs0), dst(Vs)) :- !, ( select(csec(Ks0), Vs0, Vs1) -> true ; Ks0 = [], Vs1 = Vs0 ), findall(K-N, ( member(K-N, Ks0), \+ memberchk(K-_, Ks) ; member(K-N, Ks) ), Ks1), Vs = [csec(Ks1)|Vs1].   % #pragma clang section (1.6.218)
 ccl_dst_next(vis(pop), dst(Vs0), dst(Vs)) :- ( select(vis(_), Vs0, Vs1) -> Vs = Vs1 ; Vs = Vs0 ).
 %% ... the walk: the state, the braces open (ns for a namespace's or a linkage specification's, in for any other), the token
 %% before (start where an item can begin), the item's first tokens, and whether a state waits for the item's end

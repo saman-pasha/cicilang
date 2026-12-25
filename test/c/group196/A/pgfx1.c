@@ -12,4 +12,5 @@ struct d { char a; double b; };
 struct e { char a; double b; };
 #pragma options align=reset
 #pragma options align=reset
+#pragma align=reset
 int main(void) { printf("%zu %zu %zu %zu %zu\n", sizeof(struct a), sizeof(struct b), sizeof(struct c), sizeof(struct d), sizeof(struct e)); return 0; }

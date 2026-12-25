@@ -4,6 +4,8 @@
 int a = X, b = Y;
 #ifdef X
 #endif
+#if defined X || defined(X)
+#endif
 #if X
 #elif defined(X)
 #endif
