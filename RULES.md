@@ -6280,6 +6280,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   use of a named enumeration's enumerator is a cast to it, which holds its body, so that `return r + C;` after
   `(enum E { C = 9 })3` declared `E` again, and a valid program was refused from 1.6.204 to 1.6.207. The read notes each body that a
   type name writes, and the walk declares that one alone, once; a block's own does not go out of it. `group207/R` enumlift, enumscope. (1.6.208)
+- ... AND IN AN ENUMERATOR'S VALUE, WHICH THE READ FOLDS (1.6.218; `ccl_lift_folded/4`, `ccl_tn_rec_note/2`): `enum { Z
+  = sizeof(struct s { char x[7]; }) }; struct s i;` was `tentative definition has type 'struct s' that is never
+  completed`, a valid program refused. The read notes each record that a type's name defines, with its line, and one
+  that no term of the tree holds is declared before the enumeration whose lines hold it; the read's later constants know
+  it at once. The note of a tag that a member's bound, an enumerator's value or a member's type defines is said
+  (`dr_en_in/7`). `tagscope3.c`, `tagscope4.c`. (1.6.218)
 - C++: A DECLARATION IS A STATEMENT WHEREVER ONE MAY STAND (1.6.204; [stmt.pre]/1, [stmt.select]/1: its scope is the statement's own):
   `if (n) int z = 1;`, `else int k = 5;`, `for (;;) struct s { int a; } v;` were `could not read this item`, a valid program refused. A part of an if, a
   loop or a switch that begins with a type's or a declaration's word is a block of that one declaration (`ccl_substmt//2`,
@@ -6287,6 +6293,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   file scope or in a function was `anonymous structs and classes must be class members` for the hours between area B's rule of 1.6.196 and
   this one, since a list bound in the call's head made the walk go past the record's brace (`dr_an_scan/4`).
   `test/c/group196/A/ds1.cpp`, `an1.cpp`. (1.6.204)
+- ... AND ONE THAT BEGINS WITH A TYPE'S NAME (1.6.218; `ccl_sub_decl_ahead//1`, `ccl_sub_name/2`): `if (n) T x = 3; else
+  n::s a, b;`, `while (m--) box<int> z;` and `if (1) P *pp = 0;` were `could not read this item`, valid programs
+  refused. A name, through a scope and with its template arguments, that a second name follows is one, and a
+  declarator's `*` or `&` after a name that is a type in scope. `test/c/group196/A/subdecl1.cpp`, `subdecl2.cpp`.
+  (1.6.218)
 - AN ENUMERATION THAT A for DECLARES IS IN SCOPE IN ITS OWN DECLARATORS IN C (1.6.204; C17 6.2.1/7, 6.8.5/5; a clause of
   `ccl_cleanup_for/6`): `for (enum { i, j = 3 } k = i; k < j; k++)` was `use of undeclared identifier 'i'`, since a block's
   enumerators are noted where its declaration is an item; the declaration stands before the loop, in a block of the two.
@@ -6498,6 +6509,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   name and the lowering one layout a tag (`%struct.S`, the first met): `struct S { long a; } s; s.a = 5000000000L;` in a
   function after another's `struct S { int a; }` stored and read through the first's `i32`, a silent wrong answer, and a
   member the first lacked was `no_member`. `test/c/run/blocktag.c`, `test/cpp/run/blocktag.cpp`. (0.201)
+- ... AND ITS NAME ENDS WITH THE BLOCK (1.6.218; C17 6.2.1/4; `ir_btag_escapes/2`): `{ struct s { int a; } x; } struct s
+  y;`, `sizeof(struct s)` in another function, and a use after the function whose parameter defines the tag took the
+  block's definition, invalid programs built; the block's is renamed there too, so that the name out of it is a type
+  that nothing completes, in clang's words with the first mention that is in scope (`dr_en_tag_scope/8`). A TAG THAT A
+  STATEMENT OF THE BLOCK MENTIONS BEFORE THE BLOCK DEFINES IT is the block's from there where nothing around defines it
+  (6.7.2.3/8): `struct n *h; struct n { ... } a; h = &a;` was `incompatible pointer types` where another function has an
+  n of its own, a valid program refused (`ir_btag_later/4`). A TAG THAT A PARAMETER DEFINES is its function's or its
+  prototype's (`ir_btag_param_def/3`). `test/c/group196/A/tagscope1.c`, `tagscope2.c`. (1.6.218)
 - The bulk noter skips a name that is no atom, a member defined out of its class (`ccl_collect_vars`:
   `Counter::made`; `ccl_collect_item`: `Shape::scale`). Why: it crashed `atom_concat`. (0.32)
 - A DELETED FUNCTION TYPES NO CALL OF ITS NAME (0.201; `ccl_collect_vars/7`, `ccl_declare_vars/1`): the table keeps one type
@@ -32756,23 +32775,21 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A header
   of a library's path (/usr, /opt) that uses a macro of another library header which a third one or the file changed is read by
   itself, with the first value.
-- THE PREPROCESSOR AND A STRAY CHARACTER, WHAT 1.6.204 LEAVES: `#pragma GCC dependency` says nothing of a file that is not there
-  or newer; `#pragma STDC FP_CONTRACT ON x` and `#pragma GCC system_header x` nothing of the word past the line's end; the note of
-  the macro that writes the name of a computed `#include` that finds no file is not said, nor `_Pragma("once")`'s; a stray
-  character in a `for`'s header leaves the whole loop out, where clang goes on inside it; an apostrophe's name in a record,
-  `struct s { it's; };`, has the word of a statement's; an apostrophe that swallows a function's `}`, `{ it's; return 1; }`, has
-  `expected '}'` at the line of the last token kept; a call that the file's end cuts has its own error alone, not the parser's
-  after it; and an address for a narrower integer in a list's item or a static local, `int a[1] = { "x" };`, has its first word
-  alone.
-- A NAME DECLARED TWICE, WHAT 1.6.204 LEAVES (the C reader's topic): a tag that an enumerator's value defines, `enum { Z = sizeof(struct
-  s { char x[7]; }) }; struct s i;`, is not declared (the value is folded as it is read, `variable has incomplete type`), and the note of a
-  tag that a member's bound defines, defined again, is not said; C++'s word of a type that a conversion function's name, a
-  block's function's result or a trailing result defines is not said, nor `cannot be defined in an enumeration`, and `enum class e` after `enum
-  e` is a redefinition, where clang++ says `enumeration previously declared as unscoped`; a declaration that begins with a
-  typedef's name is no statement's part, `if (n) T x = 3;`; a header with no guard included three times has its errors once, where
-  clang says them at each later `#include`; a preprocessor's warning of such a header stands by its first inclusion's
-  place; C++'s tag defined again under another key at file scope has its two errors in the other order; and a member
-  declared again in a class has no `-Wredeclared-class-member`.
+- THE PREPROCESSOR AND A STRAY CHARACTER, WHAT 1.6.204 LEAVES: a stray character in a `for`'s header leaves the whole
+  loop out, where clang goes on inside it; an apostrophe's name in a record, `struct s { it's; };`, has the word of a
+  statement's; an apostrophe that swallows a function's `}`, `{ it's; return 1; }`, has `expected '}'` at the line of
+  the last token kept; and a call that the file's end cuts has its own error alone, not the parser's after it.
+- THE PRAGMAS, WHAT 1.6.218 LEAVES: a loop's count that is an expression, `unroll_count(N)`, is not evaluated, so an
+  undeclared name or a type that is no integer's says nothing; `#pragma unused(x)` of a name that is no variable, or
+  that nothing declares, nothing; the words of `#pragma clang module`; the note of the scratch space after a library
+  header; and a word that `#pragma push_macro(X)` writes in a `_Pragma` with no quotes has its note a line early.
+- A NAME DECLARED TWICE, WHAT 1.6.204 LEAVES (the C reader's topic): C++'s word of a type that a conversion function's
+  name, a block's function's result or a trailing result defines is not said; a header with no guard included three
+  times has its errors once, where clang says them at each later `#include`; a preprocessor's warning of such a header
+  stands by its first inclusion's place; C++'s tag defined again under another key in a class has its two errors in the
+  other order, and at file scope a third definition's note names the second; `enum class e; enum e { B };` says nothing;
+  a tag that a `for`'s or an `if`'s header defines, used after the statement, has its note at the header; and one that
+  `_Alignas`'s operand defines is not declared.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an

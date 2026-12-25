@@ -480,7 +480,7 @@ cpp_redef_item(function(L, Sto, R, N, Ps, V, block(_)), S0, [fn(N, Sig)|S1]) :- 
     cpp_redef_ret(N, Sig, R, L, S0, S1), ( memberchk(fn(N, Sig), S0) -> cpp_redef_throw(redefinition(N), L) ; true ).   % ... another result's first (1.6.214): `int f() {...} void f() {}'
 cpp_redef_item(declare(L, B), S0, S) :- cpp_redef_tags(B, L, S0, S).
 cpp_redef_item(declaration(L, Sto, B, Vs), S0, S) :- Sto \== typedef, Sto \== linkonce, cpp_const_defaults(B, Sto, L, Vs), cpp_redef_tags(B, L, S0, S1), cpp_redef_vars(Vs, Sto, L, S1, S).
-cpp_redef_tags(base(_, Specs), L, S0, S) :- ( member(Sp, Specs), cpp_redef_tag_def(Sp, Tag) -> ( memberchk(tag(Tag), S0) -> cpp_redef_throw(redefinition(Tag), L) ; S = [tag(Tag)|S0] ) ; S = S0 ).
+cpp_redef_tags(base(_, Specs), L, S0, S) :- ( member(Sp, Specs), cpp_redef_tag_def(Sp, Tag), functor(Sp, K0, _), ( K0 == class -> K = struct ; K = K0 ) -> ( memberchk(tag(Tag, K1), S0) -> ( K1 == K -> cpp_redef_throw(redefinition(Tag), L) ; S = S0 ) ; S = [tag(Tag, K)|S0] ) ; S = S0 ).   % (another key's words are the reader's, ccl_scd_tag/8; 1.6.218)
 cpp_redef_unknown(T) :- ( nb_current('$cpp_in_lib', _) -> true ; nb_setval('$cpp_in_lib', no) ), catch(cpp_type_unknown(T, _), _, fail).   % (asked of two objects of one name alone: the walk is before the classes are known)
 cpp_redef_no_object(T, _) :- cpp_redef_unknown(T), !.
 cpp_redef_no_object(T, def) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), ( S = struct(_, none) ; S = union(_, none) ; S == void ), !.
