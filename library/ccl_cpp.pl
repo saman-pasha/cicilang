@@ -1234,6 +1234,8 @@ cpp_class_fault_(L, C, _, Ms, ML, W, none) :- \+ catch('$cpp_inst'(C, inst(_, _)
 cpp_class_fault_(_, C, _, Ms, Lm, said(['copy constructor must pass its first argument by reference']), none) :- member(ctor(Lm, _, [P|Ps], _, _), Ms), \+ ( member(P1, Ps), \+ P1 = param(_, _, _) ), cpp_param_type_of(P, T), T = base(_, [typedef(C)]).
 cpp_class_fault_(_, _, _, Ms, Lm, said(Ws), none) :- member(using(Lm, name(scoped([T], N))), Ms), atom(T), atom(N), \+ catch(cpp_class_l(T, _), _, fail), catch(ccl_typedef_of(T, _), _, fail), catch(ccl_resolve_type(base([], [typedef(T)]), R), _, fail), ( ccl_is_arith(R) ; R = ptr(_, _) ), !, ck_c_type_text(R, S), Ws = ['\'', T, '\' (aka \'', S, '\') is not a class, namespace, or enumeration'].
 cpp_class_fault_(_, _, _, Ms, Lm, said([W]), none) :- member(friend(Lm, [friend_class(N)]), Ms), nb_current('$ccl_bare_friends', Fs), memberchk(Lm-N, Fs), \+ cpp_rc_known(N), \+ catch('$cpp_ns_names'([N]), _, fail), member(W, ['a type specifier is required for all declarations', 'friends can only be classes or functions']).
+cpp_class_fault_(L, C, _, Ms, ML, W, none) :- member(member(T0, N, _), Ms), atom(N), cpp_static_quals(T0, Q), memberchk(static, Q), memberchk(inline, Q), ( memberchk(const, Q) ; memberchk(constexpr, Q) ), \+ memberchk(default_init(N, _), Ms),   % a const static member that its class default-initializes ([dcl.init.general]/7; 1.6.219)
+    catch(cpp_static_type(T0, T1), _, fail), catch(cpp_in_class(C, cpp_type(T1, T2)), _, fail), cpp_const_object_type(T2, T), cpp_const_class_default(T, W), cpp_member_line(L, N, T0, ML).
 cpp_class_fault_(L0, C, _, Ms, L, W, Nt) :- cpp_dmi_needed(L0, C, Ms, L, W, Nt).   % a nested class's default member initializer needed too early (1.6.214)
 cpp_twice_init(C, Inits, L, said(Ws), gnotes([n(line(L), ['previous initialization is here'])])) :- append(_, [init(N, _)|R], Inits), atom(N), memberchk(init(N, _), R), !, ( catch(cpp_data_member(C, N, _), _, fail) -> Ws = ['multiple initializations given for non-static member \'', N, '\''] ; Ws = ['multiple initializations given for base \'', N, '\''] ).
 %% ... in the words of the class whose member the definition is, out of it (1.6.214; [basic.lookup.unqual]/7): `int A::g(int k = s()) { ... }' over `static int s();' of A was `use of undeclared identifier 's''
@@ -1370,6 +1372,8 @@ cpp_static_member_init(Ms, T, N, Lm) :- member(member(T0, N, _), Ms), atom(N), c
 cpp_static_deduced(T, _, T) :- \+ ck_sub_term(auto, T), !.
 cpp_static_deduced(base(Q, [auto]), E, T) :- catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, R), _, fail),
     ( R = base(_, S) -> T = base(Q, S) ; R = ptr(_, base(QP, S)), subtract(Q, [static], Q1), T = ptr(Q1, base([static|QP], S)) ).
+cpp_const_object_type(arr(N, T0), arr(N, T)) :- !, cpp_const_object_type(T0, T).
+cpp_const_object_type(base(_, S), base([const], S)).
 cpp_static_quals(base(Q, _), Q) :- !, is_list(Q).
 cpp_static_quals(T, Q) :- ( T = ptr(_, X) ; T = arr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), !, cpp_static_quals(X, Q).
 cpp_static_init_word(T, _, _, fault(['non-const static data member must be initialized out of line']), none) :- \+ cpp_static_const(T), !.

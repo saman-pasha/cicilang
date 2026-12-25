@@ -320,7 +320,7 @@ cpp_default_hidden(C, K) :- atom(C), catch('$cpp_ctor_acc'(C, Ps, A), _, fail), 
 cpp_dtor_hidden(C, K) :- catch('$cpp_acc'(C, '$dtor', A), _, fail), cpp_acc_rank(A, R), R > K, \+ catch('$cpp_afriend'(C, _), _, fail), !.
 cpp_dtor_fault_(C, deleted) :- '$cpp_sdecl'(C, dtor, none, delete), !.
 cpp_dtor_fault_(C, implicit) :- \+ ( '$cpp_sdecl'(C, dtor, none, K), K \== default ), cpp_class(C, cls(_, Data, _, _, _, _)),
-    (   cpp_direct_bases(C, Bs), member(B, Bs), atom(B), cpp_part_dtor_gone(B, 1) -> true
+    (   ( cpp_direct_bases(C, Bs), member(B, Bs), atom(B) ; cpp_vbase_below(C, B) ), cpp_part_dtor_gone(B, 1) -> true
     ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_class(MT, MC), cpp_part_dtor_gone(MC)
     ;   cpp_inacc_part(C, dtor, _)
     ;   member(member(MT, N, _), Data), atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_part_union(MT, Ns), cpp_union_dtor_gone(Ns)   % a plain union's member, and an anonymous union's variant members (1.6.62)
@@ -1627,7 +1627,12 @@ cpp_ool_gone(_, _, _).
 cpp_note_cmp_parts(C, Bs, Ms) :- ( nb_getval('$cpp_in_lib', no), ( member(M, Ms) ; member(friend(_, Fs), Ms), member(M, Fs) ), M = method(_, _, _, operator(O), _, _, none), memberchk(O, ['==', '<=>']) -> retractall('$cpp_cmp_parts'(C, _, _)), assertz('$cpp_cmp_parts'(C, Bs, Ms)) ; true ).
 %% the parts in their order, a field with whether the class gives it a default
 cpp_gone_part(C, base(C, B), base(B), base([], [typedef(B)]), no) :- catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B).
+cpp_gone_part(C, base(D, V), base(V), base([], [typedef(V)]), no) :- cpp_vbase_below(C, V), cpp_vbase_holder(C, V, D).   % ... then a virtual base of a base, at its place in the class that writes it (1.6.219; [class.default.ctor]/2.7): the note was at the head of the class itself
 cpp_gone_part(C, member(C, M), field(M), T, Q) :- ( cpp_class(C, cls(_, Ds, _, _, Df, _)) -> true ; ccl_tag(C, Ds), Df = [] ), is_list(Ds), member(member(T, M, _), Ds), atom(M), M \== anon, \+ sub_atom(M, 0, 1, _, '$'), ( ( memberchk(M-_, Df) ; memberchk(default_init(M, _), Ds) ) -> Q = yes ; Q = no ).
+%% a virtual base that no base clause of the class itself names, which its complete object constructs, copies and destroys all the same ([special]/7), an abstract class none
+cpp_vbase_below(C, V) :- \+ cpp_abstract_class(C), catch(cpp_vbases_of(C, Vs), _, fail), member(V, Vs), atom(V), catch(cpp_direct_bases(C, Bs), _, fail), \+ memberchk(V, Bs).
+%% the class that writes V as its virtual base, the first in the order of clang's CXXRecordDecl::setBases, a base's own virtual bases before the base
+cpp_vbase_holder(C, V, D) :- cpp_bases_written(C, Bs), member(B-K, Bs), ( catch(cpp_vbases_of(B, Vs), _, fail), memberchk(V, Vs) -> cpp_vbase_holder(B, V, D) ; K == virtual, B == V, D = C ), !.
 cpp_gone_why(default, field(_), T, no, Y, none) :- catch(once(ccl_resolve_type(T, R)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !, ir_type_aka(T, A), atomic_list_concat([' of reference type ''', A, ''' would not be initialized'], Y).
 cpp_gone_why(default, field(_), T, no, Y, none) :- \+ cpp_part_class(T, _), cpp_type_const(T), !, ir_type_aka(T, A), atomic_list_concat([' of const-qualified type ''', A, ''' would not be initialized'], Y).
 cpp_gone_why(copy, field(_), T, _, Y, none) :- catch(once(ccl_resolve_type(T, rref(_, _))), _, fail), !, ir_type_aka(T, A), atomic_list_concat([' is of rvalue reference type ''', A, ''''], Y).
