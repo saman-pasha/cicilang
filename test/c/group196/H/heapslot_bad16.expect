@@ -1,0 +1,1 @@
+heapslot_bad16.c:7: error: owner overwritten while live: 'v[1].a' in assign(=,member(index(id(v),int(1)),a),call(id(strdup),[str([121])])) (function main)

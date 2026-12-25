@@ -10,8 +10,8 @@ typedef __builtin_va_list __gnuc_va_list;
 #ifndef _CICILANG_STDARG_H
 #define _CICILANG_STDARG_H
 typedef __builtin_va_list va_list;
-#if defined(__cplusplus) || (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L)
-#define va_start(ap, ...) __builtin_va_start(ap, 0)
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L
+#define va_start(ap, ...) __builtin_va_start(ap, __VA_OPT__(__VA_ARGS__,) 0)
 #else
 #define va_start(ap, param) __builtin_va_start(ap, param)
 #endif

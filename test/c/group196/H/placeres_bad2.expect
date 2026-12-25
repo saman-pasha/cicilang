@@ -1,0 +1,1 @@
+placeres_bad2.c:5: error: a borrow leaves the function: 'a' in call(id(put2),[addr(id(a)),int(1)]) (function out)

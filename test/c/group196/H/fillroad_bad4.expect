@@ -1,0 +1,1 @@
+fillroad_bad4.c:6: error: owner leaked: 'a.a' in return(int(1)) (function main)

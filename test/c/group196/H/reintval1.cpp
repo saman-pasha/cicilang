@@ -1,0 +1,7 @@
+// the value of a cast to a reference that reinterprets its operand is read from the operand's bytes; a conversion function that gives no reference takes no part
+extern "C" int printf(const char *, ...);
+struct B { int v; }; struct R { int a; int b; operator int &() { return b; } }; struct D : B { int w; operator int() const { return 77; } };
+int x = 4; union U { char c[8]; int *p; };
+static int un() { U u; u.p = &x; printf("%d\n", *(int *&)u.c); printf("%d\n", *reinterpret_cast<int *&>(u.c)); *&reinterpret_cast<int *&>(u.c) = &x; int a[2] = {1, 2}; int *const &r = a; int *&&q = (int *&&)a; printf("%d %d %d\n", r[1], q[0], *u.p); return 0; }
+int main() { un(); float f = 1; printf("%x %x %x\n", (int &)f, reinterpret_cast<int &>(f), reinterpret_cast<unsigned &&>(f)); long l = 0x100000002; printf("%d %d\n", (int &)l, reinterpret_cast<int &>(l)); short h[2] = {1, 2}; printf("%x\n", (int &)h); printf("%x\n", reinterpret_cast<int &>(h[0]) + 1);
+  D d; d.v = 5; d.w = 6; printf("%d %d %d\n", reinterpret_cast<int &>(d), (int &)d, (int)d); int i = 3; printf("%d %d\n", (int &)i, (const int &)i); printf("%.1f %d\n", (const double &)i, (int &&)i); int *p = &i; printf("%d\n", *(int *&)p); R rr = {1, 2}; struct P { operator const char *() const { return "conv"; } } pp; printf("%s %s\n", (const char *const &)pp, (const char *)pp); printf("%d %d\n", (int &)rr, reinterpret_cast<int &>(rr)); if ((int &)f) printf("t\n"); return 0; }

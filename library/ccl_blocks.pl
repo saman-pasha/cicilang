@@ -225,11 +225,13 @@ blk_op_bad(bin(Op, A, B), Ws) :- \+ memberchk(Op, ['&&', '||', ',']), blk_pair(A
     ; blk_both(TA, TB, WA, WB), Ws = ['invalid operands to binary expression (\'', WA, ' and \'', WB, ')'] ).
 blk_op_bad(assign(Op, A, B), Ws) :- Op \== '=', blk_pair(A, B, TA, TB), blk_both(TA, TB, WA, WB), Ws = ['invalid operands to binary expression (\'', WA, ' and \'', WB, ')'].
 blk_op_bad(T0, Ws) :- ( T0 = preinc(X) -> W = increment ; T0 = postinc(X) -> W = increment ; T0 = predec(X) -> W = decrement ; T0 = postdec(X), W = decrement ), blk_value(X, T), ir_type_aka(T, A), Ws = ['cannot ', W, ' value of type \'', A, '\''].
-blk_op_bad(deref(X), Ws) :- blk_value(X, T), ir_type_aka(T, A), Ws = ['indirection requires pointer operand (\'', A, '\' invalid)'].
-blk_op_bad(T0, Ws) :- ( T0 = neg(X) ; T0 = plus(X) ; T0 = bitnot(X) ), !, blk_value(X, T), ir_type_aka(T, A), Ws = ['invalid argument type \'', A, '\' to unary expression'].
+blk_op_bad(deref(X), Ws) :- blk_rvalue(X, T), ir_type_aka(T, A), Ws = ['indirection requires pointer operand (\'', A, '\' invalid)'].
+blk_op_bad(T0, Ws) :- ( T0 = neg(X) ; T0 = plus(X) ; T0 = bitnot(X) ), !, blk_rvalue(X, T), ir_type_aka(T, A), Ws = ['invalid argument type \'', A, '\' to unary expression'].
 blk_op_bad(index(X, _), ['subscripted value is not an array, pointer, or vector']) :- blk_value(X, _).
-blk_op_bad(switch(_, X, _), Ws) :- blk_value(X, T), ir_type_aka(T, A), Ws = ['statement requires expression of integer type (\'', A, '\' invalid)'].
+blk_op_bad(switch(_, X, _), Ws) :- blk_rvalue(X, T), ir_type_aka(T, A), Ws = ['statement requires expression of integer type (\'', A, '\' invalid)'].
 blk_value(X, T) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, blk_object(T).
+%% ... as a value, by its unqualified type (1.6.214; C17 6.3.2.1/2): `*b' of a `void (^const b)(void)' is said of `void (^)(void)'
+blk_rvalue(X, T) :- blk_value(X, T0), ir_unqual(T0, T).
 blk_pair(A, B, TA, TB) :- catch(ccl_type_of(A, TA), _, fail), catch(ccl_type_of(B, TB), _, fail), TA \== unknown, TB \== unknown, ( blk_object(TA) -> true ; blk_object(TB) ).
 %% ... the two types' words, an `(aka ...)' said once
 blk_both(TA, TB, WA, WB) :- ir_type_aka(TA, A), ir_type_aka(TB, B), atom_concat(A, '\'', WA), ( A == B, sub_atom(B, P, _, _, '\' (aka ') -> sub_atom(B, 0, P, _, B1) ; B1 = B ), atom_concat(B1, '\'', WB).
