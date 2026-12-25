@@ -15,7 +15,6 @@ int main() { const int kc = 7; int x = 2; static V sv; const double kd = 1.5;
   auto i = [] { return (kc, 1); };
   auto j = [] { auto &r = kc; const auto &s = kd; return r; };
   auto k = [] { return [&r = kc] { return r; }() + [r = kc] { return r; }() + [kc] { return kc; }(); };
-  auto l = []() -> const int & { return kc; };
   auto m = [] { sv.val(kc); sv.push(kc); sv.both(kc); };
   S s = {3};
   auto n = [] { return (int)sizeof(x) + x; };

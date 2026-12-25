@@ -16293,7 +16293,8 @@ is in `test/cpp/run/`.
 - A CONSTANT OF THE FUNCTION THAT A LAMBDA READS WITH NO CAPTURE KEEPS ITS TYPE ([expr.prim.lambda.capture]/7;
   `cpp_lconst_typed/3`): `f(c)` in a lambda over a `const long c = 5;` called `f(int)`, with no word, and a const
   enumeration's was refused, `no matching function`; an argument by value of a named scalar type is a read of the
-  value and no use (`cpp_ref_scalar/1`). AN OBJECT HIDES THE ENUMERATOR OF ITS NAME in -Wenum-compare
+  value and no use (`cpp_ref_scalar/1`); an enumeration's type is by its name (1.6.218: `ke == C::h` of a namespace's
+  scoped enumeration was refused). AN OBJECT HIDES THE ENUMERATOR OF ITS NAME in -Wenum-compare
   (`ir_enum_side/3`): a parameter x of an `E` beside `enum class F { x };` was `comparison of different enumeration
   types ('F' and 'E')`. Fixtures `lamtyped1.cpp`, `scopedenum5.cpp`. (1.6.214)
 - A SET OF FUNCTIONS FOR A POINTER TO A NOEXCEPT FUNCTION TAKES THE ONE THAT IS NOEXCEPT ([over.over]/3,
@@ -16515,10 +16516,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   known; a constant's name is refused where the place takes the object for certain. A call's places are those of its
   function's parameters, and of a set's, a template's and a class's members' where all agree (`cpp_read_params/3`).
   `K<kc> k;`, `case kc:`, `static_assert(kb)`, `if constexpr (kb)`, `int x{kc};`, `int{kc}`, `o.val(kc)` and
-  `noexcept(s.f())` were refused, and `kc + use(kc)` said its error twice. The build goes on
+  `noexcept(s.f())` were refused, and `kc + use(kc)` said its error twice. A class
+  that the body defines knows such a constant in its members' initializers (`cpp_rc_known/1`): `struct M { int q = kc;
+  };` there was `use of undeclared identifier 'kc'`. The build goes on
   with the local captured by reference, so that its uses say no more; a use met in two walks of one body is said once
   (`ir_rc_once/2`). In a template it is said at the instance alone. Fixture `lamcap1.cpp`; `lambdaunevallocals.cpp`,
-  `test/c/group207/R/lamreads1.cpp`, `lamreads2.cpp`. (1.6.214, 1.6.218)
+  `test/c/group207/R/lamreads1.cpp` to `lamreads4.cpp`. (1.6.214, 1.6.218)
 - A BLOCK'S DECLARATION OF A FUNCTION OR OF AN EXTERN OBJECT, AND A REFERENCE THAT IT BINDS TO STATIC STORAGE, are
   reached by a lambda and by a local class with no capture ([expr.prim.lambda.capture]/7, [basic.def.odr]/5,
   [class.local]/1; `cpp_note_block_decls/4`, `cpp_block_decl/2`): `int h(int); auto b = [] { return h(2); };` of a

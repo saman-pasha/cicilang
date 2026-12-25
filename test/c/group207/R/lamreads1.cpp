@@ -8,7 +8,7 @@ int run() { S s; int x = 3; double d = 2;
     auto a = [] { return noexcept(s.f()) + noexcept(x + 1); };
     auto b = [] { return alignof(decltype(d)) + sizeof(x + 1L) + sizeof(s.c) + sizeof x; };
     auto c = [] { decltype(x) y = 1; decltype((x)) z = y; return z; };
-    printf("%d\n", a() + b() + c()); return 0; }
+    printf("%d\n", (int)(a() + b() + c())); return 0; }
 }
 namespace l3 {
 struct S { int m; int f(int) noexcept; };
