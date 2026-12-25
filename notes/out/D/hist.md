@@ -195,3 +195,13 @@ The area's 72 items were settled before this round (65 done, 4 stale, 3 that sta
   constructor was the one chosen: `test/cpp/run/ctortemplate.cpp`, an old fixture, was refused in the trunk (`assigning to
   'int' from incompatible type 'vtag'`). The parameters are asked before the instance is made, in the class, and an argument
   that no walk has desugared yet has the type that a template deduces. `ctorpick1.cpp`, `ctorpick2.cpp`.
+- EIGHT MORE PROGRAMS OF ORDINARY C++ (iterators, CRTP and visitors, a machine of bit-fields and pointers to members, constructors
+  that throw, the library's containers, promotions, inheritance, lambdas): the last three classes of fault that they showed are in
+  every version, each built with no word. A FUNCTION OVERRODE THE ONE VIRTUAL OF ITS NAME AND ARITY whatever its parameter types,
+  its `const` or its ref-qualifier, a call of a non-virtual overload through a reference went through the virtual one's slot, and
+  an abstract class whose overrider lacks a `const` was made (ovrsig1 to 8); A USING-DECLARATION'S functions were hidden by one of
+  other qualifiers, and a name with a virtual or a static function was no set (usingset1 to 3). A CONST REFERENCE TO A NUMBER TOOK
+  A POINTER'S BYTES at every site, one to a pointer an array's bytes as an address, one to a bool a pointer's first byte, one to
+  another type of the same width the object itself (refvalue1 to 7). A TRY'S HANDLER was entered from the state before every
+  statement of the body and from its end: `try { p = new int[4]; fill(p); delete[] p; } catch (int) { delete[] p; }` was a use
+  after free; it is entered from the calls that may throw (trythrow1, 2, trythrow_bad1 to 9).

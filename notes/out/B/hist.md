@@ -162,3 +162,11 @@
   name that nothing declares -- [temp.res.general]/6.1 makes it the program's, and clang++ says it at the definition. The texts that the words of 1.6.196 lower say it now, the first of each, 30 forms held to
   clang++; a file of valid texts of every form that this area thought of says none.
 - FOUND IN THE TRUNK, mended: a deleted constructor's note was said twice, by area C's rule and area E's.
+- A SILENT MISLAYOUT, in C and C++: `#pragma pack(N)` of a macro N was no pragma at all, so each struct under it had its natural layout with no word, against clang-built code; `pop, NAME` took the last push
+  and not the one of the name, and `pop, 1` the push's cap. The arguments are read as clang's handler reads them now, one walk of the state for the run and the reader, and each line that clang ignores has its word: 48 lines held to clang.
+- A VALID PROGRAM REFUSED AT ITS LINK: C99's `inline int f1(int x) { ... }` of a .c file was the unit's own strong symbol, `multiple definition of 'f1'` beside the unit that has the external definition (C17 6.7.4/7). It
+  is `available_externally` now, as in a header since 0.212, and its static locals have clang's default word. A VALID TYPE REFUSED: a flexible array in a union, `union U { int a; int d[]; int x; };`.
+- TAKEN AND WRONG: a C++ base class that ends in a flexible array; a union as a base was `not lowered yet`. A negative bit-field width in a struct that is used ended the build in an evaluation error.
+- DEFAULT WORDS THAT ORDINARY C MET: a float compared with a literal that it cannot hold (-Wliteral-range), an ordered comparison of a void pointer and another, of a function's pointer, `p + 'c'`, a member whose
+  record ends in a flexible array before the end of its struct. An enumerator over one of its list past an int took an int's shift. The words of the file's tokens stood before earlier functions' words where a
+  parameter list declares a tag.

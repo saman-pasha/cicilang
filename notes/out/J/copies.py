@@ -273,4 +273,11 @@ COPIES = [
  ('J285', 'library/ccl_recover.pl', "ir_rc_begin :- nb_setval('$dr_inst_last', []),", 'ir_rc_begin :-', ['instlast2.cpp'], "a note of the file before stands for this file's"),
  ('J286', 'library/ccl_check.pl', 'ck_return_type_warn(Name, Ret, L) :- \\+ ( Ret = base(RQ, _), is_list(RQ), memberchk(noresult, RQ) ),', 'ck_return_type_warn(Name, Ret, L) :-', ['lamconst1.cpp'], 'a function whose result nothing deduces warns of its end'),
  ('J287', 'library/ccl_cpp.pl', "-> cpp_spec_shown(K, S), atomic_list_concat(['explicit instantiation of \\'', S,", "-> fail, cpp_spec_shown(K, S), atomic_list_concat(['explicit instantiation of \\'', S,", ['specorder1.cpp'], 'an explicit instantiation of no effect has no warning'),
+ ('J288', 'library/ccl_cpp_overload.pl', 'cpp_value_copied_check(T, E, How) :- nb_getval(', 'cpp_value_copied_check(T, E, How) :- fail, nb_getval(', ['copygone1.cpp'], 'a deleted copy of a returned value and of an argument is built'),
+ ('J289', 'library/ccl_cpp_expr.pl', 'H0 == local, cpp_class_of_type(T, EM), cpp_has_ctors(EM), cpp_lvalue(E1) -> E2 = move(E1) ;', '', ['copykept1.cpp'], 'a local that a throw names is copied'),
+ ('J290', 'library/ccl_cpp_expr.pl', 'cpp_dtor_gone_note(C) :- ( cpp_dtor_fault(C, deleted) ->', 'cpp_dtor_gone_note(C) :- ( fail, cpp_dtor_fault(C, deleted) ->', ['copygone1.cpp'], "a deleted destructor's use has no note"),
+ ('J291', 'library/ccl_cpp_expr.pl', "cpp_expr(_, typeid(_), _) :- nb_getval('$cpp_in_lib', no),", "cpp_expr(_, typeid(_), _) :- fail, nb_getval('$cpp_in_lib', no),", ['delconv1.cpp'], 'typeid with no header is not lowered'),
+ ('J292', 'library/ccl_cpp_overload.pl', "->  ( nb_current('$cpp_copy_init', C0), C0 == C, Args = [A1],", "->  ( fail, nb_current('$cpp_copy_init', C0), C0 == C, Args = [A1],", ['delconv1.cpp'], "a deleted conversion is a deleted constructor's call"),
+ ('J293', 'library/ccl_recover.pl', 'ir_expr(X, _, T0, L0), ir_switch_literal(X), ', 'ir_expr(X, _, T0, L0), ', ['switchlit1.c'], 'a string literal in a switch is a pointer'),
+ ('J294', 'library/ccl_cpp_stmt.pl', "nb_getval('$cpp_in_lib', no), cpp_type_unknown(T0, W), !, cpp_refuse(L, W).   % `for (nosuch x : v)'", "fail, cpp_type_unknown(T0, W), !, cpp_refuse(L, W).   % `for (nosuch x : v)'", ['copygone1.cpp'], "a range-for's unknown type is its range's fault"),
 ]

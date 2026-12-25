@@ -474,5 +474,25 @@
  "H130": {
   "s": "done",
   "why": "found: a function that fills a struct and says by its result whether it did (ck_lv_roads/4)"
+ },
+ "H131": {
+  "s": "done",
+  "why": "found: the program's own allocator class and memory resource (ck_own_deallocs/1); a plain parameter given back to a resource, a double free with no word (ck_pool_block/2)"
+ },
+ "H132": {
+  "s": "done",
+  "why": "found: a place in an array member of what a parameter points to, given back, a borrow of the argument (ck_param_places/1)"
+ },
+ "H133": {
+  "s": "done",
+  "why": "found: a borrow of a field of an object of static storage whose address a call takes (ck_handed_static/5)"
+ },
+ "H134": {
+  "s": "done",
+  "why": "found: records copied and swapped through references hold what the other held (ck_flow_record/1)"
+ },
+ "H135": {
+  "s": "done",
+  "why": "found: a reference result of *this, an element and a conditional of what owns (ck_ref_result/0)"
  }
 }

@@ -79,7 +79,7 @@ function stores into (`ck_block_stored/2`) was caught by no broken copy and refu
 
 **Temporaries, lists and chains of a type that has a drop (H75, H76, H79, H81).** `make(4);`, `make(4).val`, `len(make(3))`, `a + b + c`, `a = b = c` and `pair2
 a[2] = { { make(6), 7 }, ... };` were each refused. The reader gives such a value a name in a block around its full expression, with its drop
-(`ccl_dt_items/2`), a chain the clone of the inner object (`ccl_chain_value/2`), and a braced list its items' memory (`ck_owned_slots/4`). Five fixtures that
+(area I's rule of a temporary's drop since the merge), a chain the clone of the inner object (`ccl_chain_value/2`), and a braced list its items' memory (`ck_owned_slots/4`). Five fixtures that
 held the refusals are gone: `test/c/safe/drop_temporary.c`, and `find_rvalue_key.c`, `holder_dropped_value.c`, `string_add_three.c` and `view_stored.c` of
 `test/ccllib/safe`.
 
@@ -172,3 +172,11 @@ that is no number, which the check does not follow (Not done).
 **Ten programs as C is written (found beside it).** An open-addressing table, a growing vector sorted and cut, a tree with its children in a heap array, a ring of jobs, a parser of pairs, an object of several allocations, a list, a string
 builder, a search tree and a lexer, each with `own` before what it owns: main 1.6.212 took two of them, and the check takes the ten now, each built and run under valgrind with no fault. The last form that stood in the way was `if
 (!init(&t)) return 1;`, `owner leaked: 't.v'`: a function's own ends say with which results a field is null (`ck_lv_roads/4`).
+
+**The program's own allocator class (found beside the memory resources).** `template <class T> struct Plain { T *allocate(std::size_t n) { return static_cast<T *>(::operator new(n * sizeof(T))); } void deallocate(T *p, std::size_t) { ::operator
+delete(p); } };` under a `std::vector` was `a borrow consumed: 'p'`, and so was `std::free(p)` in a `do_deallocate` over `std::pmr::memory_resource`: the two are a pair now, and the block that the second is given is the first's
+(`ck_own_deallocs/1`). Beside it stood a double free with no word: `static void give(std::pmr::memory_resource *r, int *p) { r->deallocate(p, 16); }` took a plain parameter for the resource's block, and two calls freed one block twice.
+
+**Three reads of freed memory with no word, in main 1.6.212 too (found beside it).** `static char *at(struct arena *a, int n) { return a->buf + n; }` was read as a slot's value, so `char *q = at(a, 3); free(a); q[0]` was built (`ck_param_places/1`); a
+borrow of a field that a file's object owns outlived `add(&g, 2)` (`ck_handed_static/5`); and a swap of two structs through references left each holding the other's address and not what it held (`ck_flow_record/1`), which refused the
+next copy as well. `return *this;` of a class that owns was refused since the merge of the round's afternoon.

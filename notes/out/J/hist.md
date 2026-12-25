@@ -150,3 +150,6 @@ the qualifiers of a pointer's base were read as the object's, and the member fol
 
 THE MERGE OF AREA C AND AREA I left two notes for a deleted constructor and two rules that throw a deduced result's own error; one each now. A variable of an edit that took a name of its clause, `C', made a rule of the
 operators' count compare the class with a number; the old fixture decls3.cpp said so.
+
+A COPY THAT NO CONSTRUCTOR MAKES (1.6.214). `struct S { S(const S &) = delete; S(); }; S f(S &s) { return s; }' built, as did `g(s)' over `void g(S)', `throw s;' and a private copy's: of 24 programs 12 had clang++'s words, 22
+now. Held to a valid program beside them, `throw t;' of a local whose copy is deleted was refused (the trunk's too) and one with both constructors ran the copy: a local is moved into its exception.
