@@ -2257,7 +2257,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   value made, its comma's `left operand of comma operator has no effect`, are said before the value's error, as clang says them
   (`dr_syn_folds_before/2`), where they came after it; an enumerator that the walk folds is known to the later ones, `R = Q * 2`
   after `Q = 5`. `test/c/enumfaults.c`, the driver gate's check. (1.6.94, 1.6.99, 1.6.187) AND THE COMMA OF A VALUE THAT DOES
-  NOT FOLD (1.6.188; `dr_syn_value_comma/2`, `'$dr_commas_said'`): `A = (1, 2) + f()` and `A = f() + (1, 2)` say clang's `left
+  NOT FOLD (1.6.188; the read's own note of it since 1.6.218, `ccl_comma_put/5`): `A = (1, 2) + f()` and `A = f() + (1, 2)` say clang's `left
   operand of comma operator has no effect` before the value's error, once a line, as the read notes a comma where it folds
   the value alone. `test/c/laterwords/en1.c` to `en4.c`. (1.6.188)
 - **A HEADER THAT WAS NOT READ, OR NOT READ TO ITS END, IS NAMED WHERE THE BUILD FAILS** (0.290; `dr_unread_notes/2`,

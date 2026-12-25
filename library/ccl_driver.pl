@@ -2599,7 +2599,6 @@ dr_syn_enum_later(_, _, _).
 %% ... the notes that the walk's read of a value made, its comma's among them, before the value's error, as clang says them
 dr_syn_folds_before(F, L) :- nb_current('$ccl_gnu_folds', Gs0), Gs0 = [_|_], !, reverse(Gs0, Gs1), catch(ccl_comma_once(Gs1, [], Gs), _, Gs = Gs1),
     partition(dr_syn_fold_at(F, L), Gs, Sel, Rest), reverse(Rest, Rest1), nb_setval('$ccl_gnu_folds', Rest1),
-    findall(LC, member(c(_, LC, _, _), Sel), LCs), ( nb_current('$dr_commas_said', Said0), is_list(Said0) -> true ; Said0 = [] ), append(LCs, Said0, Said), nb_setval('$dr_commas_said', Said),
     ( Sel == [] -> true ; nb_setval('$ir_warnings', []), catch(ir_item('$gnu_folds'(Sel)), _, true), nb_getval('$ir_warnings', Ws0), nb_setval('$ir_warnings', []), reverse(Ws0, Ws1), dr_fold_place(Ws1, F, Ws2), dr_ir_warnings_(Ws2, F, none) ).
 dr_syn_folds_before(_, _).
 %% ... AND `_Alignof(N *)' OF A NAME THAT NOTHING DECLARES SAYS ITS GNU WORD AFTER THE TWO ERRORS (1.6.187; clang reads `N * )' as an
