@@ -15,3 +15,4 @@ enum L : unsigned { l1 = -1,
   l2 = 4294967295u, l3 };
 enum M : long { v1 = 9223372036854775807, v2 };
 enum N : unsigned long { n1 = 18446744073709551615ull, n2 };
+enum O : bool { o1 = 4, o2 };
