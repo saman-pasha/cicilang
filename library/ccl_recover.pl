@@ -1723,7 +1723,7 @@ cpp_rc_item(I, Js) :- cpp_rc_unk(I, [], I1, Fs, Ns), Fs \== [], !, cpp_rc_unk_fn
     cpp_rc_unk_registry(I, I1), nb_getval('$cpp_poison', Ps0), cpp_rc_poison(Ns),
     ( Ns \== [], I1 = function(L1, S1, R1, N1, Pz1, V1, block(Ss1)) -> cpp_rc_err(silent, Ns, K1), I2 = function(L1, S1, R1, N1, Pz1, V1, block([expr(L1, '$refused'(K1))|Ss1])) ; I2 = I1 ),   % (a parameter of one, in its function's body)
     ( Gs \== [], I1 = declaration(_, _, _, [var(Nf, Tf, _)]) -> Js1 = [], ( catch(ccl_gdeclared(Nf, _), _, fail) -> ccl_gdeclare([Nf-Tf]) ; true ) ; cpp_rc_item(I2, Js1) ), nb_getval('$cpp_poison', Ps1), subtract(Ns, Ps0, Nw), subtract(Ps1, Nw, Ps2), nb_setval('$cpp_poison', Ps2), cpp_rc_poison(Gs), append(Rs, Js1, Js).
-cpp_rc_item(I, Js) :- cpp_rc_warns(Ws), ( catch(( cpp_item_check(I), cpp_item(I, Js00) ), E, true) -> true ; nb_current('$ccl_soft', [_|_]), Js0 = [] ), (   % (an item that fails with no word beside an error of the read's is left out, 1.6.214)
+cpp_rc_item(I, Js) :- cpp_rc_warns(Ws), ( catch(( cpp_item_check(I), cpp_item(I, Js00) ), E, true) -> true ; nb_current('$ccl_soft', [_|_]), Js00 = [] ), (   % (an item that fails with no word beside an error of the read's is left out, 1.6.214)
      var(E) -> cpp_cxfn_after(I, Js00, Js0) ; Js0 = Js00, nb_setval('$cpp_warns', Ws) ), cpp_rc_item_(E, I, Js0, Js1), ( cpp_rc_nested_in(I, Ks) -> cpp_rc_weave(Ks, Js1, Js2) ; Js2 = Js1 ), cpp_rc_nested_fns(I, Js2, Js), cpp_item_seen(I).
 %% ... a record whose members are of a class that is not complete, or of an abstract one (1.6.214, cpp_record_faults/4), with each error and the record mended, in its registries too
 cpp_rc_record(declare(L, base(_, [S])), L, R, Ms) :- !, compound(S), ( S = struct(R, Ms) ; S = union(R, Ms) ; S = class(_, R, _, Ms) ), is_list(Ms), !.
@@ -2698,10 +2698,12 @@ ccl_late_guess(Env, N) :- ( ccl_known_typedef(Env, N) -> true ; nb_current('$ccl
 %% ... and a name that stands for a value, `sizeof(A)' and `A + 1', is such a one too (ccl_uses_keep/0); a call's in C declares a function
 ccl_late_use(Us) :- ( nb_current('$ccl_guess', _) -> forall(( member(use(K, N, _), Us), ( K == value -> true ; K == call, ccl_lang(cpp) ) ), ccl_late_guess(genv, N)) ; true ).
 ccl_late_open(_, Ns) :- nb_current('$ccl_guess', Gs), nb_current('$ccl_pend', Ps0), ( Gs == [], Ps0 == [] ; nb_current('$ccl_lib_unit', yes) ), !, Ns = [].
-ccl_late_open(I, Ns) :- nb_getval('$ccl_guess', Gs), nb_getval('$ccl_pend', Ps0), nb_setval('$ccl_guess', []), append(Gs, Ps0, Ns1), sort(Ns1, Ns2), include(ccl_late_in(I), Ns2, Ns),
+ccl_late_open(I, Ns) :- nb_getval('$ccl_guess', Gs), nb_getval('$ccl_pend', Ps0), nb_setval('$ccl_guess', []), append(Gs, Ps0, Ns1), sort(Ns1, Ns2), ( Ns2 == [] -> Is = [] ; ccl_late_named(I, Is) ), include(ccl_late_in(Is, I), Ns2, Ns),
     append(Ns, Ps0, Ps1), sort(Ps1, Ps2), partition(ccl_late_declares(I), Ps2, Ls, Ps), nb_setval('$ccl_pend', Ps), ( Ls == [] -> true ; nb_getval('$ccl_late', Ls0), append(Ls, Ls0, Ls1), nb_setval('$ccl_late', Ls1) ).
 %% ... one that the item holds as a type's name and that nothing inside the item declares: a class's member type, which its functions' bodies see from the class's end, a template's parameter; a class with bases may have it from them
-ccl_late_in(I, N) :- ( X = base(_, [typedef(N)]) ; X = id(N) ), ck_sub_term(X, I), nonvar(X), !, ( ccl_lang(cpp) -> \+ ccl_late_inner(I, N) ; true ).
+%% ... the item's names, found in one walk (1.6.218): it was walked for each name that waits, 17 million parts over SWI-Prolog's pl-thread.c
+ccl_late_in(Is, I, N) :- memberchk(N, Is), ( ccl_lang(cpp) -> \+ ccl_late_inner(I, N) ; true ).
+ccl_late_named(I, Is) :- findall(N, ( ck_sub_term(X, I), compound(X), ( X = id(N) ; X = base(_, [Y]), nonvar(Y), Y = typedef(N) ), atom(N) ), Ns), sort(Ns, Is).
 ccl_late_inner(I, N) :- ck_sub_term(X, I), compound(X), ccl_late_inner_(X, I, N), !.
 ccl_late_inner_(class(_, N1, Bs, _), _, N) :- ( Bs \== [] -> true ; N1 == N ).
 ccl_late_inner_(function(_, _, _, F, _, _, _), _, _) :- \+ atom(F).
