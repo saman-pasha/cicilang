@@ -1855,7 +1855,7 @@ ccl_fold_folds(B) :- \+ catch(ck_runtime_term(B, []), _, fail).
 %% A WORD THAT THE READ SAYS OF A DECLARATION (1.6.196), w(File, Line, Words, Flag, Notes), among the folds' notes: the lowering says
 %% it (ir_item/1) as ir_say/2's
 ccl_say_note(L, W, K, Ns) :- ccl_here(F, _), ccl_gnu_note(w(F, L, W, K, Ns)).
-ccl_gnu_note(X) :- ( nb_current('$ccl_gnu_folds', Fs0) -> true ; Fs0 = [] ), ( X = l(_, _, undeclared_fn(N), _, _), memberchk(l(_, _, undeclared_fn(N), _, file), Fs0) -> true ; X = g(_, _, G, _), G \== '', memberchk(X, Fs0) -> true ;  ( X = w(_, _, _, _, _-_) ; X = w(_, _, _, ' [-Wgnu-variable-sized-type-not-at-end]', _) ), memberchk(X, Fs0) -> true ; nb_setval('$ccl_gnu_folds', [X|Fs0]) ).   % a list that the read meets twice says its words once (1.6.196), a block's struct's member's bound that folds too (1.6.214)
+ccl_gnu_note(X) :- ( nb_current('$ccl_gnu_folds', Fs0) -> true ; Fs0 = [] ), ( X = l(_, _, undeclared_fn(N), _, _), memberchk(l(_, _, undeclared_fn(N), _, file), Fs0) -> true ; X = g(_, _, G, _), G \== '', memberchk(X, Fs0) -> true ;  ( X = w(_, _, _, _, _-_) ; X = w(_, _, _, ' [-Wgnu-variable-sized-type-not-at-end]', _) ; X = w(_, _, _, ' [-Wpredefined-identifier-outside-function]', _) ), memberchk(X, Fs0) -> true ; nb_setval('$ccl_gnu_folds', [X|Fs0]) ).   % a list that the read meets twice says its words once (1.6.196), a block's struct's member's bound that folds too (1.6.214)
 %% A COMMA IN A CONSTANT THAT THE READ FOLDS (1.6.184; clang's DiagnoseCommaOperator, `left operand of comma operator has no effect'
 %% [-Wunused-value]), in C and in C++: an array's bound in every declarator and type's name, a bit-field's width, a case's value,
 %% an alignment's argument, an enumerator's value, a static assertion's condition and a file's object's initializer -- the read
@@ -2315,8 +2315,14 @@ ccl_retry_enumerators([enumerator(N, Ex)|Es], Next, K, Sofar, New) :-
     ccl_retry_enumerators(Es, Next1, K1, Sofar1, New1).
 %% ONE EVALUATOR (0.128): the enumerators before are put in as their values, and the expression goes to ccl_const_eval/2 -- this
 %% one had an arithmetic of its own, which read `(unsigned char) 300' as 300 and `-1 < 0u' as 1 where the parser's read gave 44 and 0
-ccl_const_eval_in(Ex, Sofar, V) :- ccl_enum_ids_in(Ex, Sofar, Ex1), ccl_const_eval(Ex1, V).
-ccl_enum_ids_in(id(N), Sofar, E) :- atom(N), memberchk(N-V, Sofar), !, ( integer(V) -> E = int(V) ; V == '$ccl_unknown' -> E = id(V) ; E = long(V) ).
+ccl_const_eval_in(Ex, Sofar, V) :- ccl_enum_ids_in(Ex, Sofar, Ex1), ccl_const_eval(Ex1, V), ccl_enum_litkind(Ex1, V).
+%% ... AN ENUMERATOR THAT AN INT DOES NOT HOLD IS OF ITS VALUE'S TYPE IN THE REST OF ITS LIST (1.6.214; C23 6.7.3.3/12, clang's CheckEnumConstant at each level):
+%% `enum { A = 1u << 31, C = A << 1, H = -A };' is C 0 and H 2147483648, an unsigned int's arithmetic, where A stood as a long and C was 4294967296. '$ccl_enum_kinds' has
+%% each such value's literal, V-uint or V-ulong; one with none is a long
+ccl_enum_litkind(E, V) :- (   integer(V), V > 2147483647, E \= int(_), catch(( ccl_type_of(E, T0), ccl_resolve_type(T0, base(_, S)) ), _, fail), memberchk(unsigned, S)
+    ->  ( memberchk(long, S) -> K = ulong ; K = uint ), ( nb_current('$ccl_enum_kinds', Ks) -> true ; Ks = [] ), nb_setval('$ccl_enum_kinds', [V-K|Ks]) ; true ).
+ccl_enum_lit(V, E) :- ( V > 2147483647, nb_current('$ccl_enum_kinds', Ks), memberchk(V-K, Ks) -> E =.. [K, V] ; E = int(V) ).
+ccl_enum_ids_in(id(N), Sofar, E) :- atom(N), memberchk(N-V, Sofar), !, ( integer(V) -> ccl_enum_lit(V, E) ; V == '$ccl_unknown' -> E = id(V) ; E = long(V) ).
 ccl_enum_ids_in(T, _, T) :- \+ compound(T), !.
 ccl_enum_ids_in(T, Sofar, T1) :- T =.. [F|As], ccl_enum_ids_in_l(As, Sofar, As1), T1 =.. [F|As1].
 ccl_enum_ids_in_l([], _, []).
@@ -7387,7 +7393,7 @@ ccl_enum_values([], []).
 ccl_enum_values([N-E|Vs], [N-K|Ks]) :- ccl_enum_values(Vs, Ks), ( catch(ccl_enum_value_at(E, Ks, K0), _, fail) -> K = K0 ; K = unknown ).
 ccl_enum_value_at(none, [], 0) :- !.
 ccl_enum_value_at(none, [_-K0|_], K) :- !, integer(K0), K is K0 + 1.
-ccl_enum_value_at(E0, Ks, K) :- ccl_enum_put(E0, Ks, E), ccl_const_eval(E, K), integer(K).
+ccl_enum_value_at(E0, Ks, K) :- ccl_enum_put(E0, Ks, E), ccl_const_eval(E, K), integer(K), ccl_enum_litkind(E, K).
 %% A VALUE OF A BLOCK'S ENUMERATION THAT NAMES AN AUTOMATIC OBJECT OF THE FUNCTION (1.6.214; [basic.def.odr]/11, [class.local]/1's rule for a scope of its own):
 %% `int k; enum { Q = k };' is clang++'s `reference to local variable 'k' declared in enclosing function 'main'' and `'k' declared here' before the word of the
 %% constant, each use in its order; a static object, a constant one, an unevaluated operand's and a template's body have none
@@ -7417,7 +7423,7 @@ ccl_encl_name([tok(id, N, _)|R], [N|Ns]) :- ( R = [tok(p, '::', _)|R1], ccl_encl
 %% a namespace's or a class's name in the function's
 ccl_encl_scope(H, X) :- append(_, [tok(kw, K, _)|R], H), memberchk(K, [namespace, class, struct, union]), !, findall(I, ( append(P, [tok(id, I, _)|_], R), \+ memberchk(tok(p, ':', _), P) ), Is), ( K == namespace -> reverse(Is, Is1), member(X, Is1) ; Is = [X|_] ).
 ccl_enum_put(T, _, T) :- \+ compound(T), !.
-ccl_enum_put(id(N), Ks, E) :- atom(N), memberchk(N-K, Ks), !, ( integer(K) -> ( K >= -2147483648, K =< 2147483647 -> E = int(K) ; E = long(K) ) ; E = '$enum_val'(N) ).
+ccl_enum_put(id(N), Ks, E) :- atom(N), memberchk(N-K, Ks), !, ( integer(K) -> ccl_enum_lit(K, E) ; E = '$enum_val'(N) ).
 ccl_enum_put(T, Ks, T1) :- T =.. [F|As], ccl_enum_put_all(As, Ks, Bs), T1 =.. [F|Bs].
 ccl_enum_put_all([], _, []).
 ccl_enum_put_all([A|As], Ks, [B|Bs]) :- ccl_enum_put(A, Ks, B), ccl_enum_put_all(As, Ks, Bs).
@@ -9670,6 +9676,9 @@ ccl_udl_base(chr(_)).    ccl_udl_base(wchr(_)).   ccl_udl_base(u16chr(_)). ccl_u
 %% for a subscript and the item stopped there (libc++'s ranges::iter_move)
 ccl_constraint(E) --> ccl_constraint_and(A), ( ccl_p('||'), !, ccl_constraint(B), { E = bin('||', A, B) } ; { E = A } ).
 ccl_constraint_and(E) --> ccl_primary(A), ( ccl_p('&&'), !, ccl_constraint_and(B), { E = bin('&&', A, B) } ; { E = A } ).
+%% `__func__' AND ITS KIN OUTSIDE EVERY FUNCTION (1.6.214; clang's ActOnPredefinedExpr): the empty string, `top level' for `__PRETTY_FUNCTION__', with its default word;
+%% `const char *fn = __func__;' at file scope was `not lowered yet: global_init(id('__func__'))' in C, and said nothing in C++
+ccl_func_outside(N, L) :- ( sub_atom(N, 0, 2, _, '__'), ccl_func_name(N), \+ ccl_in_block, ccl_prog_text -> ccl_say_note(L, 'predefined identifier is only valid inside function', ' [-Wpredefined-identifier-outside-function]', []) ; true ).
 ccl_primary_(int, N, int(N))     --> !, [_].
 ccl_primary_(uint, N, uint(N))   --> !, [_].                              % 9u
 ccl_primary_(long, N, long(N))   --> !, [_].                              % 9L, 9LL
@@ -9778,7 +9787,7 @@ ccl_primary_(id, own, _, [tok(id, own, L), tok(p, P, _)|_], _) :-
 %% C'S `_Generic' IN C++ (1.6.97): clang++'s extension, read before the clause of a qualified name below, which took the word
 ccl_primary_(id, '_Generic', E) --> !, ccl_id('_Generic'), ccl_p('('), ccl_line(L), ccl_comma_here(S0), ccl_assign_expr(C), ccl_p(','), ccl_generic_assocs(As), ccl_p(')'), { ccl_generic_defaults(As, S0), ccl_generic_pick(C, As, E), ccl_dep_generic(L, C, As, E, S0), ccl_generic_words(C, As, E, L, S0) }.
 ccl_primary_(id, '__null', cast(base([], [long, int]), long(0))) --> ccl_cpp, !, ccl_id('__null').   % C++'s NULL, which the compiler's <stddef.h> gives as `__null' as clang's does (1.6.68), a long of its own tree (1.6.214, ccl_gnu_null/1)
-ccl_primary_(id, _, E) --> ccl_cpp, { Env = genv }, ccl_line(L), ccl_comma_here(S0), ccl_qname(Env, expr, Q), !, { atom(Q) -> ccl_cdep_value(Q, S0), ( S0 = [_, tok(p, X0, _)|_], memberchk(X0, ['(', '{']) -> ccl_cdep_type(Q, S0) ; true ) ; ccl_cdep_path(Q, S0) }, { ( atom(Q) -> ( ccl_ue_name(Q, E0) -> E = E0 ; E = id(Q) ) ; E = Q ) }, ( { atom(Q) } -> ( { E = id(_) } -> ccl_use_value(Q, L) ; [] ) ; { ccl_use_qual(Q, L) } ).   % a bare name's use is noted, as C's (1.6.70), and a namespace's qualified name's (1.6.172, ccl_use_qual/2)
+ccl_primary_(id, _, E) --> ccl_cpp, { Env = genv }, ccl_line(L), ccl_comma_here(S0), ccl_qname(Env, expr, Q), !, { atom(Q) -> ccl_func_outside(Q, L), ccl_cdep_value(Q, S0), ( S0 = [_, tok(p, X0, _)|_], memberchk(X0, ['(', '{']) -> ccl_cdep_type(Q, S0) ; true ) ; ccl_cdep_path(Q, S0) }, { ( atom(Q) -> ( ccl_ue_name(Q, E0) -> E = E0 ; E = id(Q) ) ; E = Q ) }, ( { atom(Q) } -> ( { E = id(_) } -> ccl_use_value(Q, L) ; [] ) ; { ccl_use_qual(Q, L) } ).   % a bare name's use is noted, as C's (1.6.70), and a namespace's qualified name's (1.6.172, ccl_use_qual/2)
 ccl_primary_(p, '::', E) --> ccl_cpp, { Env = genv }, ccl_line(L), ccl_comma_here(S0), ccl_qname(Env, expr, Q), !, { ccl_cdep_path(Q, S0) }, { ( atom(Q) -> E = id(Q) ; E = Q ), ccl_use_qual(Q, L) }.
 %% C11's `_Generic(e, T1: x1, ..., default: xd)' IS CHOSEN AT THE READ (0.93): the controlling expression's type is
 %% asked of the symbol table the parser keeps (ccl_type_of/2, the macros' door), decayed and its top-level qualifiers
@@ -9789,7 +9798,7 @@ ccl_primary_(p, '::', E) --> ccl_cpp, { Env = genv }, ccl_line(L), ccl_comma_her
 %% EXPLICIT TYPES FOR A FUNCTION MACRO (0.261; CCLLIB.md's phase 0.2): in C, `max<double>(a, b)' is the macro max called
 %% with types([double]) first, then its arguments -- a name that the registry holds as a macro, `<' types or constants `>'
 %% (ccl_targs//2), then `('. C reads no `name < type', and a macro's name is no variable's, so it is never a comparison.
-ccl_primary_(id, N, E)       --> !, [tok(id, N, L)], { ccl_far(L) }, ccl_use_value(N, L), { ccl_block_enum_value(N, E0) -> E = E0 ; E = id(N) }.   % a name used before any declaration of it is noted (1.1.2, ccl_use_note/3)
+ccl_primary_(id, N, E)       --> !, [tok(id, N, L)], { ccl_far(L), ccl_func_outside(N, L) }, ccl_use_value(N, L), { ccl_block_enum_value(N, E0) -> E = E0 ; E = id(N) }.   % a name used before any declaration of it is noted (1.1.2, ccl_use_note/3)
 ccl_primary_(p, '(', stmt_expr(B)) --> ccl_p('('), ccl_peek(p, '{'), !, { Env = genv }, ccl_compound(Env, B), ccl_p(')').   % GNU ({ ... })
 ccl_primary_(p, '(', F)      --> ccl_cpp, ccl_p('('), ccl_fold(F), !, ccl_p(')').    % C++17: a fold expression
 ccl_primary_(p, '(', paren_callee(id(N))) --> ccl_cpp, ccl_p('('), ccl_id(N), ccl_p(')'), ccl_peek(p, '('), !.   % A PARENTHESIZED NAME CALLED, `(g)(a)' (1.6.22; [basic.lookup.argdep]/1): no argument's namespace is looked in, and it was `g(a)'

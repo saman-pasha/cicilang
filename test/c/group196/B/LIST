@@ -336,3 +336,28 @@ inline|r|inlinedef1.c|inlinedef2.c
 inline|r|inlinedef1.c|-O2 inlinedef2.c
 bitneg|w|bitneg1.c|
 pragmapack|w|pragmapack4.c|-isystem pk4sys
+enumbig|r|enumbig2.c|
+enumbig|r|enumbig3.cpp|
+widelit|r|widelit1.c|
+main|w|mainobj1.c|
+main|w|mainobj2.cpp|
+main|w|mainauto1.cpp|
+main|w|mainauto2.cpp|
+main|w|mainbool1.c|-std=c23
+main|w|mainkept1.c|
+main|w|mainfn1.c|
+main|w|mainfn2.c|
+main|w|mainfn3.c|
+main|w|mainfn4.c|
+main|w|mainfn4.c|-std=c17
+main|w|mainfn2.c|-ffreestanding
+main|w|mainfn5.cpp|
+main|w|mainfn6.cpp|
+main|w|mainfn7.cpp|
+main|w|mainfn8.cpp|
+voidderef|w|voidderef1.c|
+voidderef|w|voidderef2.cpp|
+arrcmp|w|arrcmp1.c|
+arrcmp|w|arrcmp2.cpp|
+arrcmp|w|arrcmp2.cpp|-std=c++20
+funcname|r|funcname1.c|

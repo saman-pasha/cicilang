@@ -5368,6 +5368,7 @@ dr_warn_note(prec_cond(Op, _), F, L) :- !, dr_note_line(F, L, ['place parenthese
     dr_note_line(F, L, ['place parentheses around the \'?:\' expression to evaluate it first']), dr_mnote_say.
 dr_warn_note(fmt(C, def(Wh, DL), X), F, L) :- !, write(F), write(':'), write(DL), write(': note: format string is defined here'), nl, dr_warn_note(fmt(C, Wh, X), F, L).   % 1.6.111
 dr_warn_note(fmt(_, _, sarr(_, _, _, NF, NL)), _, _) :- !, dr_note_line(NF, NL, ['callee declares array parameter as static here']).   % 1.6.196
+dr_warn_note(fmt(_, _, bzero0), F, L) :- !, dr_note_line(F, L, ['parenthesize the second argument to silence']), dr_mnote_say.   % 1.6.214
 dr_warn_note(fmt(_, _, memset0), F, L) :- !, dr_note_line(F, L, ['parenthesize the third argument to silence']), dr_mnote_say.   % 1.6.196
 dr_warn_note(fmt(_, _, memcmp_size(N)), F, L) :- !, dr_note_line(F, L, ['did you mean to compare the result of \'', N, '\' instead?']), dr_mnote_say, dr_note_line(F, L, ['explicitly cast the argument to size_t to silence this warning']), dr_mnote_say.
 dr_warn_note(const_init_field(_, Tag, M), F, _) :- !, ( catch(dr_member_line(F, Tag, M, DL), _, fail) -> dr_note_line(F, DL, ['member \'', M, '\' declared \'const\' here']) ; true ).   % 1.6.196
@@ -5581,7 +5582,7 @@ dr_token_line(lnot(Op, _, N), F, L, L1) :- dr_tok_file(F, Ts), findall(R, dr_lno
 dr_token_line(dangling_else(N), F, L, L1) :- dr_tok_file(F, Ts), findall(LE, dr_if_else(Ts, L, LE), Es), nth1(N, Es, L1).
 dr_token_line(fmt(c(shift(N, D), K), Where0, X), F, L, L1) :- !, dr_fmt_shift(Where0, D, Where), dr_token_line(fmt(c(N, K), Where, X), F, L, L1).   % a C++ member's call, its object first among the desugared arguments (1.6.111)
 dr_token_line(fmt(c(N, K), Where, X), F, L, L1) :- dr_tok_file(F, Ts), once(( append(_, Run, Ts), Run = [tok(_, _, L0)|_], L0 == L )),
-    integer(K), K > 0, dr_stmt_window(Run, L, Win), dr_xtoks(Win, [], WXs), dr_macro_calls(WXs, N, K, Calls), nth1(K, Calls, mc(LC, Args)), ( X \== memset0 -> true ; nth1(3, Args, [tok(_, _, LT3)]), ( integer(LT3) -> true ; LC = b(_, MM, _), LT3 = b(_, MM, _) ) ), dr_fmt_where(Where, LC, Args, L1w), dr_line_file(L1w, L1),   % a format's warning (1.6.109), a size's (1.6.110)
+    integer(K), K > 0, dr_stmt_window(Run, L, Win), dr_xtoks(Win, [], WXs), dr_macro_calls(WXs, N, K, Calls), nth1(K, Calls, mc(LC, Args)), ( memberchk(X-AK, [memset0-3, bzero0-2]) -> nth1(AK, Args, [tok(_, _, LT3)]) ; LT3 = 0 ), ( integer(LT3) -> true ; LC = b(_, MM, _), LT3 = b(_, MM, _) ), dr_fmt_where(Where, LC, Args, L1w), dr_line_file(L1w, L1),   % a format's warning (1.6.109), a size's (1.6.110)
     ( integer(L1w) -> true ; dr_fmt_notes(X, N, Where, Args, L1w, Ns), Ns \== [] -> nb_setval('$dr_mnote', Ns), nb_setval('$dr_fmt_macro', yes) ; true ).   % a call that a macro's body writes (1.6.167)
 dr_token_line(lnot(Op, _, N), F, L, L1) :- dr_xwindow(F, L, Xs, Fs), findall(R, dr_lnot_match(Fs, L, Op, R), Rs), nth1(N, Rs, at(L1)), dr_xnote(Xs, p, '!', L1).   % ... AND ONE THAT A MACRO WRITES (1.6.167, dr_xwindow/4), where the file's own tokens show none
 dr_token_line(dangling_else(N), F, L, L1) :- dr_xwindow(F, L, Xs, Fs), findall(LE, dr_if_else(Fs, L, LE), Es), nth1(N, Es, L1), dr_xnote(Xs, kw, else, L1).
@@ -7569,6 +7570,8 @@ dr_warn_words(ptr_distinct(A, B), M, ' [-Wcompare-distinct-pointer-types]') :- !
 dr_warn_words(extern_init, '''extern'' variable has an initializer', ' [-Wextern-initializer]') :- !.   % 1.6.123
 dr_warn_words(no_declaration, 'declaration does not declare anything', ' [-Wmissing-declarations]') :- !.   % 1.6.123, ir_declares_nothing/1
 dr_warn_words(null_deref, 'indirection of non-volatile null pointer will be deleted, not trap', ' [-Wnull-dereference]') :- !.   % 1.6.123, ir_null_deref_warn/1
+dr_warn_words(array_cmp(M, Fl), M, Fl) :- !.
+dr_warn_words(array_always(R), M, ' [-Wtautological-compare]') :- !, atomic_list_concat(['array comparison always evaluates to ', R], M).   % (1.6.214, ir_array_cmp_warn/2)
 dr_warn_words(self_cmp(R), M, ' [-Wtautological-compare]') :- !, atomic_list_concat(['self-comparison always evaluates to ', R], M).   % 1.6.107, ir_self_cmp_warn/4
 dr_warn_words(null_cmp(K, N, Op, R), M, ' [-Wtautological-pointer-compare]') :- !, dr_never_null_words(K, N, W), ( Op == '==' -> E = equal ; E = 'not equal' ),
     atomic_list_concat(['comparison of ', W, ' ', E, ' to a null pointer is always ', R], M).   % 1.6.107, ir_null_cmp_warn/3
@@ -7612,7 +7615,7 @@ dr_warn_words(init_over_at(overrides, _, _, _), 'initializer overrides prior ini
 dr_warn_words(init_over_at(partially, _, _, _), 'initializer partially overrides prior initialization of this subobject', ' [-Winitializer-overrides]') :- !.
 dr_warn_words(str_plus(S), W, ' [-Wstring-plus-int]') :- !, atomic_list_concat(['adding \'', S, '\' to a string does not append to the string'], W).   % 1.6.107, ir_str_plus_warn/2
 dr_warn_words(int_to_ptr(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to \'', S, '\' from smaller integer type \'', S0, '\''], W), ( K == void -> Fl = ' [-Wint-to-void-pointer-cast]' ; Fl = ' [-Wint-to-pointer-cast]' ).   % 1.6.107
-dr_warn_words(ptr_to_int(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to smaller integer type \'', S, '\' from \'', S0, '\''], W), memberchk(K-Fl, [enum-' [-Wpointer-to-enum-cast]', void-' [-Wvoid-pointer-to-int-cast]', plain-' [-Wpointer-to-int-cast]']).   % 1.6.107
+dr_warn_words(ptr_to_int(K, S, S0), W, Fl) :- !, atomic_list_concat(['cast to smaller integer type \'', S, '\' from \'', S0, '\''], W), memberchk(K-Fl, [enum-' [-Wpointer-to-enum-cast]', void_enum-' [-Wvoid-pointer-to-enum-cast]', void-' [-Wvoid-pointer-to-int-cast]', plain-' [-Wpointer-to-int-cast]']).   % 1.6.107
 dr_warn_words(fmt(_, _, W), M, Fl) :- !, dr_fmt_words(W, M, Fl).   % a format's warning (1.6.109)
 dr_warn_words(checked(W), M, Fl) :- !, dr_warn_words(W, M, Fl).
 dr_warn_words(assign_cond(_, _), 'using the result of an assignment as a condition without parentheses', ' [-Wparentheses]') :- !.   % 1.6.107, dr_token_line/4
@@ -7636,6 +7639,7 @@ dr_fmt_words(type(Rep, Tx, Under), M, ' [-Wformat]') :- ( Under == yes -> U = 'u
 dr_fmt_words(bool_char(Tx), M, ' [-Wformat]') :- atomic_list_concat(['using ''', Tx, ''' format specifier, but argument has boolean value'], M).
 dr_fmt_words(few, 'more \'%\' conversions than data arguments', ' [-Wformat-insufficient-args]').
 dr_fmt_words(empty, 'format string is empty', ' [-Wformat-zero-length]').   % 1.6.196
+dr_fmt_words(bzero0, '\'size\' argument to bzero is \'0\'', ' [-Wsuspicious-bzero]').
 dr_fmt_words(memset0, '\'size\' argument to memset is \'0\'; did you mean to transpose the last two arguments?', ' [-Wmemset-transposed-args]').   % 1.6.196, ir_call_words/3
 dr_fmt_words(memcmp_size(N), M, ' [-Wmemsize-comparison]') :- atomic_list_concat(['size argument in \'', N, '\' call is a comparison'], M).
 dr_fmt_words(fort_nonnull, 'null passed to a callee that requires a non-null argument', ' [-Wnonnull]').
