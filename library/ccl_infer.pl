@@ -1192,6 +1192,8 @@ ccl_builtin_count_('__builtin_prefetch', 1, 3, at_least).
 ccl_builtin_count_('__builtin_assume_aligned', 2, 3, exact).
 ccl_builtin_count_(B, 1, 2, exact) :- memberchk(B, ['__builtin_clzg', '__builtin_ctzg', '__builtin_elementwise_clzg', '__builtin_elementwise_ctzg']).
 ccl_builtin_count_('__builtin_fpclassify', 6, 6, exact).
+ccl_builtin_count_('__builtin_setjmp', 1, 1, exact).
+ccl_builtin_count_('__builtin_longjmp', 2, 2, exact).
 ccl_builtin_count_(B, 0, 0, exact) :- memberchk(B, ['__builtin_readcyclecounter', '__builtin_flt_rounds', '__builtin_thread_pointer']).
 ccl_builtin_count_(B, N, N, exact) :- ccl_elementwise(B, _, N, _).
 ccl_builtin_count_(B, 4, 4, exact) :- ccl_carry_builtin(B, _, _).
@@ -1331,6 +1333,7 @@ ccl_type_of(u16chr(_), base([], [char16_t])) :- !.
 ccl_type_of(u32chr(_), base([], [char32_t])) :- !.
 ccl_type_of(global_fn(N), T) :- !, ( ccl_gdeclared(N, T0) -> T = T0 ; T = unknown ).   % the file's function that a qualified call names beside a local of its name (1.6.34, cpp_global_callee/2)
 ccl_type_of(id(N), T) :- nb_current('$ccl_ns_held', [_|_]), ccl_lang(cpp), catch(ccl_ns_obj_type(id(N), T0), _, fail), !, ccl_unref(T0, T).   % a namespace's object, by its path (1.6.214)
+ccl_type_of(id(N), unknown) :- nb_current('$ccl_vparams', [_|_]), atom(N), ccl_value_param(N), !.   % a template's value parameter, whatever the file declares by its name (1.6.214): `template <class T, unsigned N> struct R { T a[N]; };' beside `enum class D { N };' was `value of type 'D' is not implicitly convertible to '__size_t'', and beside `double N;' a floating bound
 ccl_type_of(id(N), T) :- !, ( ccl_declared_id(N, T0) -> ccl_unref(T0, T1), ( ccl_c_int_enumerator(N, T1) -> T = base([], [int]) ; T = T1 ) ; atom(N), ccl_en_find(N, _) -> ccl_enumerator_type(N, T) ; ccl_func_name(N) -> T = ptr([], base([const], [char])) ; atom(N), ccl_cls_member_type(N, T0) -> ccl_unref(T0, T) ; T = unknown ).   % a class's data member in a member's body, for the format macros alone (1.6.73, ccl_cls_member_type/2); AN ENUMERATOR is an int in C, its ENUM in C++ (0.127; ccl_enumerator_type): the parser declares one in scope, the bulk noter keeps its value and its enum in the table of values, so after the passes' rebuild it is found there (0.100: it was `unknown' when the table held only the value -- libc++'s __to_failure_order)
 ccl_type_of(call(F, _), T) :- nb_current('$ccl_ns_held', [_|_]), ccl_lang(cpp), ccl_ns_fn_result(F, T0), !, ccl_unref(T0, T).   % a namespace's function, by its path (1.6.214)
 ccl_type_of(call(id(F), As), T) :- nb_current('$ccl_ovl', Os), Os \== [], ccl_ovl_pick(F, As, R), R \== ok(F), !, ( R = ok(N), memberchk(o(F, N, fn(T, _, _)), Os) -> true ; T = unknown ).   % clang's overloadable (1.6.196)
@@ -1373,6 +1376,8 @@ ccl_type_of(call(id('__builtin_allow_runtime_check'), [_]), base([], [bool])) :-
 ccl_type_of(call(id(B), [_]), T) :- memberchk(B-T, ['__builtin_canonicalize'-base([], [double]), '__builtin_canonicalizef'-base([], [float]), '__builtin_canonicalizel'-base([], [long, double])]), !.
 ccl_type_of(call(id(B), [_, _]), base([], [int])) :- ( ccl_fp_compare(B, _) ; B == '__builtin_isfpclass' ), !.
 ccl_type_of(call(id('__builtin_fpclassify'), [_, _, _, _, _, _]), base([], [int])) :- !.
+ccl_type_of(call(id('__builtin_setjmp'), _), base([], [int])) :- !.   % (1.6.214)
+ccl_type_of(call(id('__builtin_longjmp'), _), base([], [void])) :- !.
 ccl_type_of(call(id('__builtin_thread_pointer'), _), ptr([], base([], [void]))) :- !.   % (1.6.196)
 ccl_type_of(call(id(B), [_]), ptr([], base([], [void]))) :- memberchk(B, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr']), !.
 ccl_type_of(call(id(B), [_, _|_]), base([], [long])) :- memberchk(B, ['__builtin_expect', '__builtin_expect_with_probability']), !.   % its first operand's value as a long (0.225): Apple's <assert.h> writes assert over __builtin_expect
@@ -1405,7 +1410,8 @@ ccl_type_of(call(id(F), _), T) :- atom(F), nb_current('$ir_implicit_fns', Ns), N
 ccl_type_of(call(F, _), T) :- !,
     (   F = id(N), ccl_declared(N, fn(R, _, _)) -> ccl_unref(R, T)
     ;   ccl_type_of(F, FT), ccl_resolve_type(FT, FT1),
-        ( FT1 = fn(R, _, _) -> ccl_unref(R, T) ; FT1 = ptr(_, fn(R, _, _)) -> ccl_unref(R, T) ; FT1 = block(_, fn(R, _, _)) -> ccl_unref(R, T) ; T = unknown ) ).
+        ( FT1 = fn(R, _, _) -> ccl_unref(R, T) ; ( FT1 = ptr(_, P) ; FT1 = block(_, P) ), ( P = fn(R, _, _) -> true ; ccl_resolve_type(P, fn(R, _, _)) ) -> ccl_unref(R, T) ; T = unknown ) ).   % ... through a typedef of the
+                                                                                % function's own type (1.6.214): `typedef int F(int); F *g;' had no type at `g(1)' -- _Generic took its default, WITH NO WORD, and C++ walked `g(1) - 1 - 1 - 1 - 1' five times at each operator
 ccl_type_of(block_lit(_, R, Ps, V, _), block([], fn(R, Ps, V))) :- !.   % clang's block literal (1.6.214)
 ccl_type_of(member(E, N), T) :- !, ccl_type_of(E, ET), ( ccl_member_type(ET, N, T0) -> ccl_unref(T0, T) ; T = unknown ).
 ccl_type_of(arrow(X, N), T) :- X == this, atom(N), ccl_cls_member_type(N, T0), !, ccl_unref(T0, T).   % `this->n' in a member's body, for the format macros alone (1.6.73)
@@ -1438,6 +1444,7 @@ ccl_type_of(coro_mem, ptr([], base([], [void]))) :- !.
 ccl_type_of(alloc(_, T, _), ptr([], T)) :- !.                                      % an allocation function's block, of the type it is made for (0.202)
 ccl_type_of(dealloc(_, _, _), base([], [void])) :- !.
 ccl_type_of(label_addr(_, _), ptr([], base([], [void]))) :- !.   % GNU's address of a label, a `void *' (1.6.79)
+ccl_type_of(addr(id(N)), ptr([], ptr([], E))) :- atom(N), ccl_lang(cpp), ccl_arr_param(N), ccl_type_of(id(N), T), catch(ccl_resolve_type(T, arr(_, E)), _, fail), !.   % the address of a parameter declared as an array is a pointer to the pointer that it is ([dcl.fct]/5; 1.6.218): `int **p = &a;' of `int a[8]' was refused, `an rvalue of type 'int (*)[8]''
 ccl_type_of('$narrow_checked'(_, E), T) :- !, ccl_type_of(E, T).   % a braced item as the desugaring marks it (1.6.214)
 ccl_type_of(addr(E), T) :- !, ccl_type_of(E, ET), ( ET == unknown -> T = unknown ; T = ptr([], ET) ).
 ccl_type_of(neg(E), T) :- ccl_type_of(E, ET), ccl_is_complex(ET), !, T = ET.

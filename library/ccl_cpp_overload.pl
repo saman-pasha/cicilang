@@ -434,7 +434,7 @@ cpp_slice_of(Ctx, T0, I, X, X1, C) :- nb_getval('$cpp_in_lib', no), compound(I),
 %% `K &&k = 5;', a pointer's, an element's and a range-for's as well. The initializer is the constructor's call, whose temporary lives as long as the reference
 cpp_ref_made(Ctx, T, I, E) :- cpp_ref_class_value(Ctx, T, I, X, X1, T2, C, _), \+ cpp_class_arg_none(T2, X1), ( I = init(_) -> E = braced_temp(call(id(C), [X])) ; E = call(id(C), [X]) ).   % a list's constructor first, `const L &r = {5};' ([over.match.list]/1)
 %% ... and one that no converting constructor takes, clang++'s `reference to type 'const Kx' could not bind to an lvalue of type 'int''; it was bound too
-cpp_ref_unmade(Ctx, T, I, ['reference to type \'', A, '\' could not bind to an ', K, ' of type \'', B, '\'']) :- nb_getval('$cpp_in_lib', no), T = ref(_, T0), cpp_ref_class_value(Ctx, T, I, _, X1, T2, _, XT), cpp_class_arg_none(T2, X1), ( cpp_lvalue(X1) -> K = lvalue ; K = rvalue ), ir_type_aka(T0, A), ir_type_aka(XT, B).
+cpp_ref_unmade(Ctx, T, I, ['reference to type \'', A, '\' could not bind to an ', K, ' of type \'', B, '\'']) :- nb_getval('$cpp_in_lib', no), T = ref(_, T0), cpp_ref_class_value(Ctx, T, I, _, X1, T2, C, XT), \+ ( I = init(_), catch(cpp_aggregate_class(C), _, fail) ), cpp_class_arg_none(T2, X1), ( cpp_lvalue(X1) -> K = lvalue ; K = rvalue ), ir_type_aka(T0, A), ir_type_aka(XT, B).
 cpp_ref_class_value(Ctx, T, I, X, X1, T2, C, XT) :- ( T = ref(_, T1), T1 = base(Q, _), is_list(Q), memberchk(const, Q), \+ memberchk(volatile, Q) ; T = rref(_, T1) ), !, compound(I), I \= '$cpp_walked'(_), ( I = init(Is) -> Is = [item([], X)] ; I = ctor(As) -> As = [X] ; X = I ), nonvar(X), X \= init(_),
     catch(cpp_type(T1, T2), _, fail), T2 = base(_, _), cpp_class_of_type(T2, C), atom(C), cpp_has_ctors(C), catch(cpp_unevaluated(cpp_expr(Ctx, X, X1)), error(not_lowered(_), _), fail), \+ cpp_class_of_type_of(X1, _),
     catch(ccl_type_of(X1, XT0), _, fail), XT0 \== unknown, ccl_unref(XT0, XT), catch(ccl_resolve_type(XT, R), _, fail), \+ ccl_void_typed(R), \+ ( R = base(_, [S]), compound(S) ).
@@ -915,6 +915,7 @@ cpp_pointee_kind(T, arith) :- ccl_resolve_type(T, R), ccl_is_arith(R), !.
 cpp_pointee_kind(_, other).   % A POINTER TO A CLASS TAKES A POINTER TO THAT CLASS OR A CLASS DERIVED FROM IT ([conv.ptr]; 0.94): any class pointer took any, so libc++ 18's `__has_destroy<allocator<__tree_node>, string *>' held, `allocator<__tree_node>::destroy(__tree_node *)' ran the NODE's destructor on the string's address, and the string it destroyed lay eight bytes past the block (stdset3, a set of strings, nondeterministic)
 cpp_category_mismatch(rref(_, T), A) :- cpp_arg_lvalue(A), \+ ( nb_getval('$cpp_in_lib', no), ( catch(cpp_class_of_type(T, C), _, fail) -> \+ cpp_arg_of_class(A, C) ; catch(cpp_rref_converts(T, A), _, fail) ) ), !.   % an lvalue by its desugared form too, a member of an xvalue none (0.121)
 cpp_category_mismatch(ref(Q, base(Q2, _)), A) :- \+ memberchk(const, Q), ( \+ memberchk(const, Q2) ; memberchk(volatile, Q2), nb_getval('$cpp_in_lib', no) ), \+ cpp_lvalue(A), \+ A = move(_), !.   % a `const volatile' one binds no rvalue either ([dcl.init.ref]/5; 1.6.51): `r(0)' of `void r(const volatile int &)' took the exact road
+cpp_category_mismatch(ref(Q, T), A) :- T = arr(_, _), \+ cpp_const_ref_to(Q, T), nb_getval('$cpp_in_lib', no), \+ cpp_lvalue(A), !.   % ... nor does one to an array (1.6.218): `w(std::move(a))' over `w(int (&)[3])' and `w(int (&&)[3])' was `call to 'w' is ambiguous'
 %% ... BUT ONE OF ANOTHER ARITHMETIC TYPE IS CONVERTED, and the reference binds the temporary ([dcl.init.ref]/5.4; 1.6.214): `f(i)' of an int beside `f(int &&)' and
 %% `f(char &&)' is the second's, and an array's for a pointer's; both were out, and the first declared took i itself
 cpp_rref_converts(T, A) :- ccl_resolve_type(T, RT), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), ccl_resolve_type(AT, RA), ( ccl_is_arith(RT) -> ccl_is_arith(RA), \+ cpp_lref_related(RT, RA) ; RT = ptr(_, _), RA = arr(_, _) ).
@@ -1455,10 +1456,12 @@ cpp_del_tmpl(F, L, TPs, B, As) :- ( nb_getval('$cpp_in_lib', no), atom(F), \+ ca
     ;   true ).
 %% ... AND WHY A SPECIAL MEMBER IS IMPLICITLY DELETED (1.6.214; Sema::ShouldDeleteSpecialMember's notes): the class's own move member, else its first base or
 %% field that stops it, a chain down to the function that is declared deleted. Kinds default, copy and assign
-cpp_gone_note(K0, K, S, C) :- ( atom(C), catch(cpp_gone_notes(K, C, 6, Ns), _, fail), ( cpp_lib_class(C) -> Ns = [n(in(C, _), [_, ' is implicitly deleted because '''|_])] ; true ) -> cpp_del_note(K0, S, Ns) ; true ).
+cpp_gone_note(K0, K, S, C) :- ( atom(C), catch(cpp_gone_notes(K, C, 6, Ns), _, fail), ( cpp_lib_class(C) -> Ns = [n(in(C, _), [_, ' is implicitly deleted because '''|_])] ; true )
+    ->  ( Ns \== [], cpp_defaulted_at(C, K, L) -> Ns1 = [n(in(C, L), ['explicitly defaulted function was implicitly deleted here'])|Ns] ; Ns1 = Ns ), cpp_del_note(K0, S, Ns1) ; true ).
 cpp_gone_notes(_, _, 0, []) :- !.
 cpp_gone_notes(K, C, _, [n(in(C, L), [W, ' is implicitly deleted because ''', S, ''' has a user-declared move ', X])]) :- memberchk(K-W, [copy-'copy constructor', assign-'copy assignment operator']),
-    '$cpp_sdecl_line'(C, K1, P, L), memberchk(K1-X, [ctor-constructor, assign-'assignment operator']), cpp_sdecl_param(K1, P, C, rref), !, cpp_class_own_name(C, S).
+    \+ cpp_defaulted_at(C, K, _), '$cpp_sdecl_line'(C, K1, P, L), memberchk(K1-X, [ctor-constructor, assign-'assignment operator']), cpp_sdecl_param(K1, P, C, rref), !,   % (one that the class writes and defaults is no implicit one, [class.copy.ctor]/6)
+    cpp_class_own_name(C, S).
 cpp_gone_notes(K, C, D, Ns) :- cpp_gone_parts(K, C, D, Ns).
 cpp_gone_parts(default, C, _, [n(class(C), ['default constructor of ''', S, ''' is implicitly deleted because all data members are const-qualified'])]) :- cpp_union_all_const(C), !, cpp_class_own_name(C, S).
 cpp_gone_parts(K, C, D, Ns) :- cpp_special_words(K, W), cpp_class_own_name(C, S), cpp_gone_part(C, Pl, Part, T, Q), ( cpp_gone_why(K, Part, T, Q, Y, Next) ; cpp_gone_inacc(C, K, Part, T, Q, Y), Next = none ), !,

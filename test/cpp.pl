@@ -27,6 +27,7 @@ check(Name, Goal) :-
         write('FAIL '), write(Name), nl,
         ( nb_getval('$t_err', E), E \== none -> write('     error '), write(E), nl ; true ) ).
 c(Name, Path) :- nb_getval('$t_cdir', C), atom_concat(C, Name, Path).
+unit('cxx20.cpp', U) :- \+ nb_current('$ccl_std', 20), !, unit_at(20, 'cxx20.cpp', U).   % C++20's words are keywords at their level alone (1.6.217)
 unit(Name, U) :-
     c(Name, P), atom_concat('$t_unit:', P, K),
     (   once(nb_current(K, U0)) -> U = U0

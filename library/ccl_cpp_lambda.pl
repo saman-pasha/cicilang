@@ -147,7 +147,7 @@ cpp_lambda_sig(Caps, Ps0, Name, Ps1, TPs, Ps, SN, Self, SelfPs) :-
     %% template), and the result type is deduced at the CALL, where the arguments are known. Refused by name since
     %% 0.42; libc++'s `__find_generic' is `[&]<class _ValT>(_ValT&& __val) -> bool { return __val == __value; }'.
     ( memberchk(tparams(TPs0), Caps) -> true ; TPs0 = [] ),
-    cpp_auto_params(Ps1, 0, Ps1a, TPsA), append(TPs0, TPsA, TPs00), cpp_lambda_constraint(Caps, Ps1a, TPs00, TPs),
+    cpp_auto_params(Ps1, 0, Ps1a0, TPsA), cpp_params_own(tmpl, Ps1a0, Ps1a), append(TPs0, TPsA, TPs00), cpp_lambda_constraint(Caps, Ps1a, TPs00, TPs),
     cpp_lambda_params(Ps1a, TPs, Ps),
     ( SN == none -> Self = [], SelfPs = Ps ; cpp_self_type(ST0, Name, ST), Self = [param(this(ST), SN)], SelfPs = [param(ST, SN)|Ps] ).
 %% a lambda's captures where it is made: the closure's members and the values that initialize them, `this' among them
@@ -202,6 +202,7 @@ cpp_lambda_constraint(_, _, TPs, TPs).
 cpp_lib_lambda_req(Caps, TPs, Qs, Qs1) :- TPs \== [], nb_getval('$cpp_in_lib', yes), findall(R, member(lreq(R), Caps), Rs), Rs \== [], !, cpp_conj_reqs(Rs, R), append(Qs, [requires(R)], Qs1).
 cpp_lib_lambda_req(_, _, Qs, Qs).
 cpp_lreq_subst(base(Q, [decltype(id(N))]), Ps, T) :- atom(N), ( memberchk(param(T0, N), Ps) ; memberchk(param(T0, N, _), Ps) ), !, ( Q == [] -> T = T0 ; ccl_add_quals(Q, T0, T) ).
+cpp_lreq_subst(id(N), Ps, E) :- atom(N), ( memberchk(param(T0, N), Ps) ; memberchk(param(T0, N, _), Ps) ), !, ccl_unref(T0, T), E = deref(cast(ptr([], T), int(0))).   % the name in an expression (1.6.214)
 cpp_lreq_subst(X, Ps, Y) :- compound(X), !, X =.. [F|As], cpp_lreq_subst_l(As, Ps, Bs), Y =.. [F|Bs].
 cpp_lreq_subst(X, _, X).
 cpp_lreq_subst_l([], _, []).
@@ -251,6 +252,7 @@ cpp_closure_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), cpp
 cpp_closure_op(template(_, _, M)) :- !, cpp_closure_op(M).                                % a GENERIC lambda's operator() is a member template
 cpp_closure_op(method(_, Qs, _, operator('()'), _, _, _)) :- memberchk(closure, Qs).   % a lambda's class: its operator() carries the mark
 cpp_lambda_scope(self(C, _), C) :- !.
+cpp_lambda_scope(none, C) :- !, nb_getval('$cpp_in_lib', no), cpp_class_ctx(C), atom(C), C \== none, catch(cpp_class_l(C, _), _, fail).   % made in a friend that the class defines (1.6.214)
 cpp_lambda_scope(Ctx, EC) :- atom(Ctx), Ctx \== none, ( cpp_closure_this(Ctx, EC) -> true ; cpp_closure_class(Ctx), cpp_enclosing(Ctx, EC) -> true ; cpp_class_l(Ctx, _), EC = Ctx ).   % the hop out is for a lambda made in a CLOSURE (0.132): made in a member of a NESTED class, the lambda went to the holder -- join_view's iterator writes `[this]() -> auto&& { if constexpr (__ref_is_glvalue) ... }', its own static was not folded, and the discarded branch was walked
 %% A LAMBDA CAPTURES THIS where `[this]' says so, and under a DEFAULT capture where its body names anything of the
 %% enclosing class -- a data member, a static or a method, or `this' itself. The closure keeps the enclosing object's
@@ -342,7 +344,8 @@ cpp_uncaptured(Ctx, Caps, Body, Names, Explicit, Implicit) :- nb_getval('$cpp_in
     findall(N-How, ( member(N, Names), \+ memberchk(N-_, Explicit), cpp_must_capture(Ctx, N, CT), cpp_capture_how(ref, CT, How) ), Imp), Imp \== [], findall(N, member(N-_, Imp), Ns),
     ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(U, cpp_uncap_use(Body, none, L, L-Caps, Ns, U), Us), Us \== [], !, cpp_uncap_say(Us, []), Implicit = Imp.
 cpp_uncaptured(_, _, _, _, _, []).
-cpp_must_capture(Ctx, N, CT) :- cpp_capturable(Ctx, N, CT), CT \== unknown, \+ cpp_block_decl(N, _), \+ ccl_enumerator_tag(N, _), \+ catch(ccl_resolve_type(CT, fn(_, _, _)), _, fail),
+cpp_must_capture(Ctx, N, CT) :- cpp_capturable(Ctx, N, CT), CT \== unknown, \+ cpp_block_decl(N, _), \+ ( ccl_enumerator_tag(N, Tag), CT = base(_, [typedef(Tag)]) ), \+ catch(ccl_resolve_type(CT, fn(_, _, _)), _, fail),   % an enumerator by its own type: the table of them has another function's too (1.6.218)
+   
     \+ ( nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), ( ccl_fr_in(F, '$lagg'(N), _) ; ccl_fr_in(F, '$cvp'(N), _) ; ccl_fr_in(F, '$sl'(N), _) ) ).
 %% each use: u(Name, Line, the lambda's line and captures); P the term around it, for a constant's
 cpp_uncap_use(T, _, _, _, _, _) :- \+ compound(T), !, fail.
@@ -351,8 +354,16 @@ cpp_uncap_use(lambda(Cs, _, _, B), P, L, Lm, Ns0, U) :- !, findall(N, ( member(c
     (   member(N, Es), memberchk(N, Ns0), U = u(N, L, Lm)
     ;   member(cap(_, _, E), Cs), cpp_uncap_use(E, P, L, Lm, Ns0, U)
     ;   findall(N, ( member(N, Ns0), \+ memberchk(N, Es), \+ memberchk(N, Is) ), Ns), cpp_uncap_use(B, none, L, Lm1, Ns, U) ).
+cpp_uncap_use(block(Is), _, L, Lm, Ns, U) :- is_list(Is), !, cpp_uncap_block(Is, L, Lm, Ns, U).   % a name that an earlier statement of the block declares is that one (1.6.218)
 cpp_uncap_use(T, P, L0, Lm, Ns, U) :- T =.. [F|As], \+ memberchk(F, [sizeof, sizeof_type, sizeof_pack, alignof, alignof_expr, alignof_type, decltype, typeid, noexcept, noexcept_expr, requires, class]),
     ( As = [A|_], integer(A), A > 0, F \== int -> L = A ; L = L0 ), ( is_list(T) -> P1 = P ; P1 = T ), member(X, As), cpp_uncap_use(X, P1, L, Lm, Ns, U).
+cpp_uncap_block([I|Is], L, Lm, Ns0, U) :- cpp_fv_enumerators(I, Es), ( I = declaration(_, _, _, Vs), is_list(Vs) -> findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ds) ; Ds = [] ),
+    findall(N, ( member(N, Ns0), \+ memberchk(N, Es), \+ memberchk(N, Ds) ), Ns), ( Ds \== [], Ns \== Ns0 -> cpp_uncap_vars(I, L, Lm, Ns0, U) ; cpp_uncap_use(I, none, L, Lm, Ns, U) ).
+cpp_uncap_block([I|Is], L, Lm, Ns0, U) :- cpp_fv_enumerators(I, Es), ( I = declaration(_, _, _, Vs), is_list(Vs) -> findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ds) ; Ds = [] ),
+    findall(N, ( member(N, Ns0), \+ memberchk(N, Es), \+ memberchk(N, Ds) ), Ns), Ns \== [], cpp_uncap_block(Is, L, Lm, Ns, U).
+%% ... each declarator's initializer after its own name, before the next one's
+cpp_uncap_vars(declaration(L, S, T, [V|Vs]), _, Lm, Ns0, U) :- ( V = var(N, _, _), atom(N) -> findall(X, ( member(X, Ns0), X \== N ), Ns) ; Ns = Ns0 ),
+    (   cpp_uncap_use(declaration(L, S, T, [V]), none, L, Lm, Ns, U) ; Vs \== [], cpp_uncap_vars(declaration(L, S, base([], []), Vs), L, Lm, Ns, U) ).
 cpp_uncap_say([], _).
 cpp_uncap_say([u(N, L, LL0-Caps)|Us], Vs) :- ( memberchk(at(LL, _), Caps) -> true ; LL = LL0 ), findall(x, ( member(V, Vs), V == N-L-LL ), Xs), length(Xs, J),   % the uses of one line, each its own
     (   member(cap(K, V), Caps), memberchk(K, [val, ref]), atom(V) -> Ds = []
@@ -614,10 +625,16 @@ cpp_fv(T, Bs, Ns, R) :- cpp_fv_level(T, Vs, []), append(Vs, Bs, Bs1), T =.. [_|A
 cpp_fv_list([], _, R, R).
 cpp_fv_list([A|As], Bs, Ns, R) :- cpp_fv(A, Bs, Ns, R1), cpp_fv_list(As, Bs, R1, R).
 cpp_fv_block([], _, R, R).
-cpp_fv_block([I|Is], Bs, Ns, R) :- ( I = declaration(_, _, T, Vs) -> cpp_fv(T, Bs, Ns, R0), cpp_fv_vars(Vs, Bs, Bs1, R0, R1) ; cpp_fv(I, Bs, Ns, R1), Bs1 = Bs ), cpp_fv_block(Is, Bs1, R1, R).
+cpp_fv_block([I|Is], Bs0, Ns, R) :- cpp_fv_enumerators(I, Es), append(Es, Bs0, Bs),
+    ( I = declaration(_, _, T, Vs) -> cpp_fv(T, Bs, Ns, R0), cpp_fv_vars(Vs, Bs, Bs1, R0, R1) ; cpp_fv(I, Bs, Ns, R1), Bs1 = Bs ), cpp_fv_block(Is, Bs1, R1, R).
 cpp_fv_vars([], Bs, Bs, R, R).
 cpp_fv_vars([V|Vs], Bs0, Bs, Ns, R) :- ( V = var(N, _, _), atom(N) -> Bs1 = [N|Bs0] ; Bs1 = Bs0 ), cpp_fv(V, Bs1, Ns, R1), cpp_fv_vars(Vs, Bs1, Bs, R1, R).
 %% ... what a statement that is no block declares, a for's and a condition's, for the whole of it
+%% ... AND THE ENUMERATORS THAT A STATEMENT DECLARES HIDE AN OUTER LOCAL'S NAME (1.6.218; [basic.scope.block]/1): `double R = 0.5; auto l = [] { enum M : short { R = 3 }; M r = R;
+%% ... };' was `variable 'R' cannot be implicitly captured', and under a default the outer R was a member of the closure
+cpp_fv_enumerators(I, Ns) :- ( I = declaration(_, _, T, _) -> true ; I = declare(_, T) -> true ; I = typedef(_, [var(_, T, _)|_]) ), T = base(_, Ss), is_list(Ss), !,
+    findall(N, ( member(enum(_, Es), Ss), is_list(Es), member(E, Es), compound(E), functor(E, enumerator, _), arg(1, E, N), atom(N) ), Ns).
+cpp_fv_enumerators(_, []).
 cpp_fv_level(T, Vs, R) :- ( \+ compound(T) ; T = lambda(_, _, _, _) ; T = block(_) ), !, Vs = R.
 cpp_fv_level(var(N, _, I), Vs, R) :- atom(N), !, Vs = [N|R0], cpp_fv_level(I, R0, R).
 cpp_fv_level(T, Vs, R) :- T =.. [_|As], cpp_fv_levels(As, Vs, R).
@@ -657,7 +674,7 @@ cpp_decltype_auto_ret_(Ctx, Ps, Body0, Ret) :- ccl_declare_params(Ps), cpp_body_
         ( catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(lambda_ret_refused(W)), fail )) -> true ; E1 = E ),   % unevaluated, as the `auto' road's (0.206)
         ( Paren == yes, cpp_decltype_paren_src(E, E1, T) -> Ret = T ; cpp_decltype_auto_of(E1, T) -> Ret = T ; Ret = none )   % `return (x);' is decltype((x)), a reference to x (0.197)
     ;   Ret = base([], [void]) ).
-cpp_decltype_auto_of(E, T) :- cpp_decltype_of(E, T00), T00 \== unknown, !, cpp_storage_off(T00, T0),
+cpp_decltype_auto_of(E, T) :- cpp_decltype_of(E, T00), T00 \== unknown, !, cpp_decltype_off(T00, T0),
     (   ( T0 = ref(_, _) ; T0 = rref(_, _) ) -> T = T0
     ;   ( E = id(_) ; E = member(_, _) ; E = arrow(_, _) ) -> T = T0                                   % an unparenthesized name or member access: its declared type
     ;   cpp_xvalue_object(E) -> ccl_unref(T0, T1), T = rref([], T1)
