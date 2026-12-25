@@ -487,8 +487,7 @@ cpp_abstract_class(C) :- cpp_class_l(C, cls(_, _, _, _, Slots)), member(slot(M, 
 cpp_abstract_class(C) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), cpp_virtual_later(C, 12), cpp_virtuals(C, 12, Es), memberchk(e(_, _, _, pure), Es), !.
 cpp_virtual_later(C, D) :- D > 0, ( '$cpp_vbase'(C) -> true ; '$cpp_extra'(C, [_|_]) -> true ; cpp_class_l(C, cls(B, _, _, _, _)), atom(B), B \== none, D1 is D - 1, cpp_virtual_later(B, D1) ), !.
 %% the virtual functions of a class with their final overriders, e(Key, Name, Line, pure or impl): its bases' in their order, each replaced where
-%% the class declares it again ([class.virtual]/2), then its own; a function of one name and count of parameters is one whatever its types' words are, as a slot's is
-%% (cpp_slot_method/6)
+%% the class declares it again ([class.virtual]/2), then its own; one whose types have no key is one of its name, its count and its qualifier
 cpp_virtuals(C, D, Es) :- D > 0, D1 is D - 1, cpp_class(C, cls(_, _, Ms, _, _, _)), !, ( catch(cpp_direct_bases(C, Bs), _, fail) -> true ; Bs = [] ), cpp_virtuals_of(Bs, D1, [], Es0),
     findall(m(k(N, A, K, Q), L, V, P), ( member(method(L, Qs, _, N, Ps, _, _), Ms), length(Ps, A), ( catch(cpp_in_class(C, cpp_params_key(Ps, K0)), _, fail) -> K = K0 ; K = Ps ), ( memberchk(const, Qs) -> Q = const ; Q = plain ),
                                                   ( memberchk(virtual, Qs) -> V = yes ; V = no ), ( memberchk(pure, Qs) -> P = pure ; P = impl ) ), Os), cpp_virtuals_own(Os, Os, Es0, Es).
@@ -496,8 +495,8 @@ cpp_virtuals(_, _, []).
 cpp_virtuals_of([], _, Es, Es).
 cpp_virtuals_of([B|Bs], D, Es0, Es) :- ( atom(B) -> cpp_virtuals(B, D, Es1) ; Es1 = [] ), findall(E, ( member(E, Es1), \+ memberchk(E, Es0) ), Es2), append(Es0, Es2, Es3), cpp_virtuals_of(Bs, D, Es3, Es).
 cpp_virtuals_own([], _, Es, Es).
-cpp_virtuals_own([m(K, L, V, P)|Os], All, Es0, Es) :- K = k(N, A, _, _),
-    (   memberchk(e(K, _, _, _), Es0) -> K1 = K ; findall(K2, ( member(e(K2, _, _, _), Es0), K2 = k(N, A, _, _) ), [K1|Ks]), \+ ( member(K3, Ks), K3 \== K1 ), findall(x, member(m(k(N, A, _, _), _, _, _), All), [_]) -> true ; K1 = none ),
+cpp_virtuals_own([m(K, L, V, P)|Os], All, Es0, Es) :- K = k(N, A, Pk, Q),
+    (   memberchk(e(K, _, _, _), Es0) -> K1 = K ; findall(K2, ( member(e(K2, _, _, _), Es0), K2 = k(N, A, Pk2, Q2), Q2 == Q, ( is_list(Pk) -> true ; is_list(Pk2) ) ), [K1|Ks]), \+ ( member(K3, Ks), K3 \== K1 ), findall(x, member(m(k(N, A, _, _), _, _, _), All), [_]) -> true ; K1 = none ),
     (   K1 == none -> ( ( V == yes ; P == pure ) -> append(Es0, [e(K, N, L, P)], Es1) ; Es1 = Es0 )
     ;   findall(E, ( member(E0, Es0), ( E0 = e(K4, _, _, _), K4 == K1 -> E = e(K, N, L, P) ; E = E0 ) ), Es1) ),
     cpp_virtuals_own(Os, All, Es1, Es).
@@ -607,8 +606,10 @@ cpp_with_obj_cat(K, Goal) :- cpp_obj_cat_now(K0), nb_setval('$cpp_obj_cat', K),
     ( catch(Goal, E, ( nb_setval('$cpp_obj_cat', K0), throw(E) )) -> nb_setval('$cpp_obj_cat', K0) ; nb_setval('$cpp_obj_cat', K0), fail ).
 cpp_obj_cat(move(_), rvalue) :- !.
 cpp_obj_cat(call(scoped(_, move), _), rvalue) :- !.
+cpp_obj_cat(Obj, rvalue) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_object(Obj), !.   % ([over.match.funcs]/5; 1.6.214): `static_cast<B &&>(r).f()' called `f() &', and a member of `std::move(o)' one's `f() &', with no word
 cpp_obj_cat(Obj, lvalue) :- cpp_lvalue(Obj), !.
 cpp_obj_cat(stmt_expr(_), rvalue) :- !.
+cpp_obj_cat(cond(_, _, _), rvalue) :- nb_getval('$cpp_in_lib', no), !.   % (two lvalues' are one, above)
 cpp_obj_cat(compound_lit(_, _), rvalue) :- !.
 cpp_obj_cat(call(id(F), _), rvalue) :- atom(F), ccl_declared(F, fn(R, _, _)), \+ R = ref(_, _), !.
 cpp_obj_cat(_, none).

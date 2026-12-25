@@ -1,0 +1,1 @@
+struct B { int k; virtual int g() { return k; } }; struct O { int b; B a; }; struct S { O o; S() : o{1, {}} {} }; int main() { S s; O *q = new O{1, {}}; B *p = &q->a; int r = p->g(); delete q; O z{1}; p = &z.a; r += p->g(); O y[2] = {{1, {}}}; p = &y[0].a; r += p->g(); p = &s.o.a; return p->g() + r; }

@@ -76,7 +76,12 @@ cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp
 %% Pt's base is resolved, before Pt's friends are registered. The classes that are being registered are '$cpp_reg_open'; the bodies wait for the outermost's end
 cpp_registering(C, G) :- ( nb_current('$cpp_reg_open', Os) -> true ; Os = [] ), nb_setval('$cpp_reg_open', [C|Os]),
     ( catch(G, E, ( nb_setval('$cpp_reg_open', Os), throw(E) )) -> nb_setval('$cpp_reg_open', Os) ; nb_setval('$cpp_reg_open', Os), fail ), ( Os == [] -> cpp_friends_waited ; true ).
-cpp_friends_waited :- retract('$cpp_friends_wait'(C, Fs)), !, cpp_in_class(C, cpp_friends_items(C, Fs, Is)), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.
+%% ... AND SO ARE ITS VIRTUAL FUNCTIONS (1.6.214; [temp.inst]/3, /4): `template <class T> struct Cl : Shape { double area() const override { return static_cast<const T *>(this)->impl(); } };' with
+%% `struct Tri : Cl<Tri>' was `static_cast from 'const Cl<Tri> *' to 'const Tri *' is not allowed', a valid program refused in every version: its table's functions were walked as Tri's base was made
+cpp_slots_wait(C, Base, Defaults, Slots, Ms) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_reg_open', Os), member(D, Os), D \== C, !, catch('$cpp_inst'(C, _), _, fail), \+ cpp_lib_class(C), assertz('$cpp_slots_late'(C, Base, Defaults, Slots, Ms)).
+cpp_friends_waited :- retract('$cpp_slots_late'(C, Base, Defaults, Slots, Ms0)), !, findall(M, ( member(M, Ms0), \+ ( M = method(_, _, _, _, _, _, _), cpp_member_mangled(C, M, N), cpp_instance_done(N) ) ), Ms),
+    ( cpp_isolated(cpp_slot_fns(C, Base, Defaults, Slots, Ms, Is)) -> true ; cpp_refuse(0, instance_not_emitted(C)) ), cpp_own_fns(Is), cpp_add_instance_items(Is), cpp_friends_waited.
+cpp_friends_waited :- retract('$cpp_friends_wait'(C, Fs)), !, cpp_isolated(cpp_in_class(C, cpp_friends_items(C, Fs, Is))), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.   % (outside the scopes of the function whose walk asked for the instance)
 cpp_friends_waited.
 %% A NON-STATIC DATA MEMBER OF `auto' TYPE (1.6.73; [dcl.spec.auto.general]/5): clang++'s `'auto' not allowed in non-static struct
 %% member' at the member's line, the class's key as the program wrote it; `struct S { auto m = 1; };' was `not lowered yet:
@@ -185,7 +190,7 @@ cpp_ambiguous_word(_, N, Es, W) :- Es = [e(X, _)|Es1], Es1 \== [],
 cpp_once_each([], _, []).
 cpp_once_each([X|Xs], S, Ys) :- ( memberchk(X, S) -> Ys = Ys1 ; Ys = [X|Ys1] ), cpp_once_each(Xs, [X|S], Ys1).
 %% ... a name that a class of the program and its bases declare nowhere, `Tok::Nope' (1.6.214): clang++'s `no member named 'Nope' in 'Tok'', where it was `not lowered yet: undeclared('Tok.Nope')'
-cpp_no_such_member(C, N, S) :- nb_getval('$cpp_in_lib', no), atom(C), atom(N), cpp_own_bases(C), catch(cpp_class(C, _), _, fail), cpp_lookup_set(C, N, []), atomic_list_concat([C, '.', N], K), \+ catch(ccl_declared(K, _), _, fail), \+ catch(cpp_has_member(C, N), _, fail), dr_class_spelled(C, S).
+cpp_no_such_member(C, N, S) :- nb_getval('$cpp_in_lib', no), atom(C), atom(N), cpp_own_bases(C), catch(cpp_class(C, _), _, fail), cpp_lookup_set(C, N, []), atomic_list_concat([C, '.', N], K), \+ catch(ccl_declared(K, _), _, fail), \+ catch(cpp_has_member(C, N), _, fail), \+ catch(cpp_class_typedef(C, N, _), _, fail), dr_class_spelled(C, S).   % (a member type is named by the words of a type's name)
 cpp_own_bases(C) :- \+ cpp_lib_class(C), cpp_bases_written(C, Bs), forall(member(B-_, Bs), ( atom(B), cpp_own_bases(B) )).
 %% ... a data member that is not static, or a function of the name that is not
 cpp_object_member(X, N) :- ( cpp_data_member(X, N, []) -> true ; cpp_class(X, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, N, _, _, _), Ms), \+ memberchk(static, Qs) ), !.

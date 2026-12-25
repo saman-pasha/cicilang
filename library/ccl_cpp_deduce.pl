@@ -84,8 +84,14 @@ cpp_partial_ptr_ok([P|Ps], [A|As]) :- cpp_partial_ptr_ok_(P, A), cpp_partial_ptr
 cpp_partial_ptr_ok_(ptr(_, P), ptr(_, A)) :- !, cpp_pointee_quals(P, QP), cpp_pointee_quals(A, QA),
     \+ ( member(Q, [const, volatile]), memberchk(Q, QP), \+ memberchk(Q, QA) ), cpp_partial_ptr_ok_(P, A).
 cpp_partial_ptr_ok_(_, _).
+cpp_bare_parts(base(_, [typedef(tmpl(N, As))]), base(_, [typedef(tmpl(N, Bs))]), As, Bs) :- length(As, K), length(Bs, K), !.
+cpp_bare_parts(base(_, [typedef(tmpl(N, As))]), TX, As, Bs) :- cpp_instance_of(TX, N1, Bs), N1 == N, length(As, K), length(Bs, K), !.
+cpp_bare_parts(fn(R, Ps, _), fn(S, Qs, _), [R|As], [S|Bs]) :- cpp_param_types(Ps, As), cpp_param_types(Qs, Bs), length(As, K), length(Bs, K), !.
+cpp_bare_parts(arr(_, A), arr(_, B), [A], [B]).
 cpp_params_consistent(TsY, TsX, TPs) :- findall(P-T, ( nth1(I, TsY, PY), nth1(I, TsX, TX), cpp_bare_param(PY, TX, TPs, P, T) ), Bs), \+ ( member(P-T1, Bs), member(P-T2, Bs), \+ catch(cpp_same_type(T1, T2), _, fail) ).
 cpp_bare_param(PY, TX, TPs, P, T) :- ( PY = ref(_, PY1), TX = ref(_, TX1) ; PY = rref(_, PY1), TX = rref(_, TX1) ; PY = ptr(_, PY1), TX = ptr(_, TX1) ), !, cpp_bare_param(PY1, TX1, TPs, P, T).
+%% ... and inside a template-id, a function's and an array's type (1.6.214): `o(Pair<T, T>)' beside `o(Pair<T, U>)' was no more specialized, and `o(Pair<int, int>())' called the first declared, with no word
+cpp_bare_param(PY, TX, TPs, P, T) :- nb_getval('$cpp_in_lib', no), cpp_bare_parts(PY, TX, As, Bs), !, nth1(I, As, A), nth1(I, Bs, B), cpp_bare_param(A, B, TPs, P, T).
 cpp_bare_param(base(QP, [typedef(P)]), TX, TPs, P, T) :- atom(P), memberchk(tparam(type, P, _), TPs),
     ( TX = base(QX, S) -> findall(Q, ( member(Q, QX), \+ memberchk(Q, QP) ), QT), T = base(QT, S) ; T = TX ).   % THE PATTERN'S OWN QUALIFIERS ARE NO PART OF WHAT IT DEDUCES (0.134): `const C *' against `const X *' is C = X, as the deduction strips them (cpp_pattern_quals); compared with the `const' kept, `pad(obi<C, T>, const C *, ..., C)' had C both `const X' and `X', was no more specialized than `pad(O, const C *, ..., C)', and libc++'s ostreambuf_iterator overload of `__pad_and_output' lost to the generic one again (since 0.125)
 cpp_has_pack_param(Ps) :- member(P, Ps), ( P = param(pack(_), _) ; P = param(pack(_), _, _) ), !.
@@ -586,10 +592,19 @@ cpp_deduce_args([], _, _, B, B) :- !.
 cpp_deduce_args(_, [], _, B, B) :- !.
 cpp_deduce_args([P|Ps], [A|As], TPs, B0, B) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_deduce_one(PT, A, TPs, B0, B1), cpp_deduce_args(Ps, As, TPs, B1, B).
 cpp_deduce_args([_|Ps], [_|As], TPs, B0, B) :- cpp_deduce_args(Ps, As, TPs, B0, B).
-cpp_deduce_pack(T, ATs, TPs, B0, [P-pack(Es)|B0]) :-
+cpp_deduce_pack(T, ATs, TPs, B0, [P-pack(Es1)|B1]) :-
     cpp_pack_param_in(T, TPs, P), !,
-    findall(E, ( member(AT, ATs), ( AT == unknown -> E = unknown ; cpp_pack_elem(T, AT, P, E) ) ), Es).
+    findall(E, ( member(AT, ATs), ( AT == unknown -> E = unknown ; cpp_pack_elem(T, AT, P, E) ) ), Es), cpp_pack_joined(P, Es, B0, Es1), ( selectchk(P-pack(_), B0, B1) -> true ; B1 = B0 ).
 cpp_deduce_pack(_, _, _, B, B).
+%% A PACK WHOSE FIRST ELEMENTS ARE WRITTEN KEEPS THEM ([temp.arg.explicit]/9, [temp.deduct.call]/1; 1.6.214): `f<long>(1)' of `template <class... As> int f(As... as)' was f<int>, with no word
+%% in every version, and `h<int, int, long>(a, 1, 2)' no call of h. AND A PACK THAT ANOTHER PARAMETER DEDUCED IS DEDUCED ALIKE ([temp.deduct.type]/2): `R call(C &c, R (C::*f)(As...), As... as)' over
+%% an `int (S::*)(int &)' and an int took the arguments' types, and the call its value for an address
+cpp_pack_joined(P, Es, B0, Es1) :- memberchk(P-pack(Es0), B0), ( memberchk('$explicit'-Ex, B0), memberchk(P, Ex) -> !, cpp_pack_past(Es0, Es, R), append(Es0, R, Es1) ; nb_getval('$cpp_in_lib', no), !, cpp_packs_agree(Es0, Es), Es1 = Es0 ).
+cpp_pack_joined(_, Es, _, Es).
+cpp_pack_past([_|Ks], [_|Es], R) :- !, cpp_pack_past(Ks, Es, R).
+cpp_pack_past(_, Es, Es).
+cpp_packs_agree([], []).
+cpp_packs_agree([A|As], [B|Bs]) :- ( ( A == unknown ; B == unknown ) -> true ; cpp_same_type(A, B) ), cpp_packs_agree(As, Bs).
 %% one element of a pack: `T &...' and `const T &...' given an ARRAY take the array, the pattern's own qualifiers off its
 %% element (0.167): libc++'s `make_format_args(_Args &... __args)' over a string literal's `const char (&)[2]' deduced the
 %% pointer it decays to, and `std::format("{} {}", "a", "b")' formatted a reference to a pointer that was never made
