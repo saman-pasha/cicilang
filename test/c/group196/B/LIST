@@ -560,3 +560,7 @@ atomicval|w|atomicval1.c|-ferror-limit=0
 atomicval|w|atomicval2.c|-ferror-limit=0
 atomicval|r|atomickept1.c|
 unclosedmac|w|unclosedmac1.c|-ferror-limit=0
+nullptr|w|nullptr1.c|-std=c23 -ferror-limit=0
+cxobj|w|cxobj1.c|-std=c23 -ferror-limit=0
+cxobj|w|cxobj2.c|-std=c23 -ferror-limit=0
+cxobj|r|cxobjkept1.c|-std=c23

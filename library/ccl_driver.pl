@@ -5148,7 +5148,7 @@ dr_op_place(ptr_bool(K, N), F, L, R) :- !, dr_vp_tokens(F, L, Xs), findall(LT, d
 dr_op_place(excess_at(_, d(Shape, X), Rn), F, L, at(L1, Ns)) :- !, dr_vp_tokens(F, L, Xs), dr_ex_lists(Xs, Lists), dr_ex_cands(Lists, Rn, Shape, X, Cs0), ( Cs0 == [], Shape == list, X \== none -> dr_ex_cands(Lists, Rn, scalar, X, Cs) ; Cs = Cs0 ),
     ( X == none -> Cs = [c(LT, _)] ; Cs = [c(LT, _)|_] ), \+ integer(LT), dr_line_file(LT, L1), dr_arg_notes(LT, plain, Ns).   % an excess item that a macro writes
 dr_op_place(W, F, L, at(L1, Ns)) :- ( W = ptr_to_int(_, S, _, O) ; W = int_to_ptr(_, S, _, O) ), !, dr_vp_tokens(F, L, Xs), findall(LT, dr_cast_at(Xs, S, O, LT), LTs), dr_vl_next(F, L, opw(ca(S, O)), I), nth1(I, LTs, LT0),
-    dr_line_file(LT0, L1), ( integer(LT0) -> Ns = [] ; dr_arg_notes(LT0, plain, Ns) ).
+    dr_line_file(LT0, L1), Tk = tok(p, '(', LT0), dr_em_notes(F, L, Tk, [r([Tk], many)], h(none, [Tk]), Ns).
 dr_op_place(sizeof_arr(_, _, param(_, _, _, N)), F, L, at(L1, Ns)) :- !, dr_vp_tokens(F, L, Xs), findall(LT, ( append(_, [tok(kw, sizeof, LT)|R], Xs), dr_cast_operand(R, id(N)) ), LTs), dr_vl_next(F, L, opw(sa(N)), I), nth1(I, LTs, LT0),
     dr_line_file(LT0, L1), ( integer(LT0) -> Ns = [] ; dr_arg_notes(LT0, plain, Ns) ).   % `ARR_LEN(a)' over an array parameter (1.6.214)
 dr_op_place(W, F, L, R) :- dr_op_word(W, Key), dr_vp_tokens(F, L, Xs), findall(o(LT, A, B), ( dr_op_all(Xs, [], none, o(X, LT, A, B)), dr_op_fits(Key, X, A, B) ), Os), Os \== [], length(Os, N),
@@ -7907,6 +7907,7 @@ dr_warn_words(ptr_null_char, W, ' [-Wpointer-compare]') :- !, ( catch(pp_macro('
 dr_warn_words(null_conv(K, B), M, ' [-Wnull-conversion]') :- !, atomic_list_concat(['implicit conversion of ', K, ' constant to \'', B, '\''], M).   % (1.6.214, ir_null_conv_word/3)
 dr_warn_words(null_arith, 'use of NULL in arithmetic operation', ' [-Wnull-arithmetic]') :- !.
 dr_warn_words(null_compare(Sd, A), M, ' [-Wnull-arithmetic]') :- !, ( Sd == left -> Ps = ['(NULL and \'', A, '\')'] ; Ps = ['(\'', A, '\' and NULL)'] ), atomic_list_concat(['comparison between NULL and non-pointer '|Ps], M).
+dr_warn_words(null_bool(B), M, ' [-Wbool-conversion]') :- !, atomic_list_concat(['initialization of pointer of type \'', B, '\' to null from a constant boolean expression'], M).   % C23's `p = false' (1.6.214)
 dr_warn_words(null_expr(B), M, ' [-Wnon-literal-null-conversion]') :- !, atomic_list_concat(['expression which evaluates to zero treated as a null pointer constant of type \'', B, '\''], M).   % (1.6.196, ir_null_expr/3)
 dr_warn_words(ptr_warn(K, Site, A, B), M, Fl) :- !, ( Site == assigning, memberchk(K, [address, address_nested]) -> Ps = ['assigning ''', A, ''' to ''', B, ''''] ; dr_int_conv_site(Site, A, B, Ps) ), dr_ptr_warn_tail(K, Tl, Fl), append(Ps, [Tl], Ps1), atomic_list_concat(Ps1, M).   % C's pointers that clang takes with a warning (1.6.105, ir_ptr_warn/4)
 %% ... an attribute's name in clang's words and its message

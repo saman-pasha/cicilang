@@ -6609,6 +6609,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `constexpr`; `thread_local` the qualifier; `alignas(E)` on an object `aligned(E)`. Reader `k88`, `k90`. (0.99)
   `nullptr` is a `nullptr_t`, a type of its own (C23 6.4.4.6, 6.3.2.4; the Overload resolution topic): `_Generic` tells
   it from `void *`, and a `nullptr_t` value converts to a null pointer and to `false`. `nullptrtype.c`. (0.206)
+- C23'S nullptr_t CONVERTS TO A POINTER AND TO A BOOL ALONE, AND A NULL POINTER CONSTANT ALONE TO IT (1.6.214; C23 6.3.2.4, 6.7.11/11; `ir_nullptr_clash/3`, `ir_nullptr_operands/5`): `int a = nullptr;`, `nullptr_t m = 3;`,
+  `return nullptr;` of an int and an argument are said by clang's words of the site, `initializing 'int' with an expression of incompatible type 'nullptr_t'`; an operator but `==` and `!=` beside a pointer, a null pointer
+  constant or another one has `invalid operands to binary expression`, a cast to another type `cannot cast an object of type 'nullptr_t' to 'int'`, an assignment to it `expression is not assignable`. Each BUILT. A bool of one is
+  `implicit conversion of nullptr constant to 'bool' [-Wnull-conversion]`, a condition's and a `!`'s too, and `p = false` is `initialization of pointer of type 'int *' to null from a constant boolean expression
+  [-Wbool-conversion]` (`null_bool/1`). `nullptr1.c`, `cxobjkept1.c`.
+- C23'S constexpr OBJECT IS HELD TO ITS RULES (1.6.214; C23 6.7.2/5, 6.7.11/5; clang's CheckC23ConstexprVarType and CheckC23ConstexprInitConversion; `ir_cx_decl/3`, `ir_cx_object/2`): its type and a member's is no volatile, restrict,
+  atomic nor variable length one (`ir_cx_bad_type/2`); each scalar of its initializer is a constant (`ir_cx_varying/2`: an object that is no constexpr one, a const one too, a call, an automatic object's address and a division
+  by zero are none, a dead arm no part of it), of the place's type exactly, `constexpr initializer evaluates to 300 which is not exactly representable in type 'const unsigned char'`, no floating value for an integer, `constexpr
+  int k = 2.0;`, and no pointer but a null one (`ir_cx_inexact/3`, `ir_cx_null/1`). Each BUILT, with a warning of the conversion or none. A file's one says of its constants' conversions what a parse says alone, as C++'s does. A
+  block's constexpr objects are kept by their slots (`'$ir_cx_addrs'`). `cxobj1.c`, `cxobj2.c`, `cxobjkept1.c`.
 - A FILE-SCOPE `const` integer whose initializer folds is a NAMED CONSTANT at every level, a C23 `constexpr` one among
   them, as clang folds a C17 one (GNU's folding; gcc refuses it): an array's bound, an enumerator, a bit-field's width,
   `_Static_assert`, a case label. A C23 `constexpr` object in a BLOCK is a constant of its block alone. The Constant
@@ -32696,7 +32706,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
   statement on its line is no loop of the block's to them. Two braced lists that narrow in one statement say the first one's narrowings and the first of the second,
   and a mem-initializer's list has no word of the constants that it converts. Two records of no tag and no typedef that have the same members are one type, `struct { int a; } x; struct { int a; } y; x = y;`,
-  where clang refuses it, and a word after a designator past its array's bound is not said; a call after a declaration of another type is held to the later one, clang's to the first; and a va_list that is given for another type is an `'unsigned long
+  where clang refuses it, and a word after a designator past its array's bound is not said; a call after a declaration of another type is held to the later one, clang's to the first; C23's `constexpr` on a function's definition, a struct and a typedef is taken with no word, a string literal's characters are not held to a constexpr array of unsigned char, and a file's constexpr
+  object with no initializer is said at its place, clang's at the unit's end; and a va_list that is given for another type is an `'unsigned long
   *'` in the words, clang's a `'struct __va_list_tag *'`. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
   its declaration's error, clang's after it, and before a shift's count of its own operand; a static bool member's shift, `static const bool b = 1 << 3;`, and the comma of a class
   template's `static inline const` member say none; a default member initializer's unreached division, `int m = 1 ? 3 : 1 / 0;`, says none until a constructor is made; and the words of a class's member
