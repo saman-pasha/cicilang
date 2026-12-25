@@ -96,7 +96,7 @@ cpp_expr(Ctx, X, E) :- nb_current('$cpp_anon_bits', yes), ( X = id(N), atom(N), 
     nb_setval('$cpp_anon_bits', looked), ( catch(cpp_expr(Ctx, X, E0), Err, ( nb_setval('$cpp_anon_bits', yes), throw(Err) )) -> nb_setval('$cpp_anon_bits', yes) ; nb_setval('$cpp_anon_bits', yes), fail ),
     ( ( E0 = id(K) ; E0 = scoped(P, K0), atom(K0), ( cpp_ns_key(P, K0, K) -> true ; K = K0 ) ), atom(K), catch('$cpp_anon_bit'(K, Obj, F), _, fail) -> cpp_expr(Ctx, member(id(Obj), F), E) ; E = E0 ).
 cpp_expr(Ctx, this, _) :- ( cpp_static_body_now(Ctx) -> true ; Ctx == none, nb_getval('$cpp_in_lib', no), cpp_fsig_now(fsig(free, none, _, _, _, _, _, _)), \+ cpp_local(this) ), !, cpp_refuse_prog(static_this).   % `this' IN A STATIC MEMBER FUNCTION (1.6.28; [expr.prim.this]/3), below
-cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_words(K, this, W), cpp_refuse_prog(W).
+cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_refuse(Ctx, K, this).
 cpp_expr(Ctx, this, E) :- nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, K), !, ( K == member -> cpp_null_object(EC, E) ; cpp_unthis_words(K, this, W), cpp_refuse_prog(W) ).   % ... unevaluated, typed (1.6.31)   % ... AND IN A LAMBDA THAT CAPTURED NO `this' (1.6.29), below
 cpp_expr(_, this, id(this)) :- !.
 cpp_expr(_, E, E) :- \+ compound(E), !.
@@ -116,7 +116,7 @@ cpp_expr(Ctx, id(N), E) :- !,
     ;   Ctx == none, cpp_class_ctx(Cx), cpp_static_use(Cx, N, Name) -> E = id(Name)
     ;   cpp_closure_this(Ctx, EC), cpp_data_member(EC, N, Hops) -> cpp_closure_member(N, Hops, E)   % a lambda's captured this: the enclosing object's member
     ;   cpp_closure_this(Ctx, EC), cpp_static_use(EC, N, Name) -> E = id(Name)
-    ;   cpp_closure_uncaptured(Ctx, EC, K), cpp_data_member(EC, N, _) -> cpp_unthis_words(K, use(N), W), cpp_refuse_prog(W)   % ... a member of the enclosing class in a lambda that captured no `this' (1.6.29), below
+    ;   cpp_closure_uncaptured(Ctx, EC, K), cpp_data_member(EC, N, _) -> cpp_unthis_refuse(Ctx, K, use(N))   % ... a member of the enclosing class in a lambda that captured no `this' (1.6.29), below
     ;   nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, _), cpp_data_member(EC, N, Hops) -> cpp_null_object(EC, P), cpp_access(P, N, Hops, E)   % ... unevaluated, typed (1.6.31)
     ;   cpp_lconsts_now(LCf), memberchk('$cvf'(N)-flt(FK, FX), LCf) -> ( FK == wide -> cpp_eval_wide_term(FX, E) ; FK == float -> E = cast(base([], [float]), float(FX)) ; E = float(FX) )   % ... a floating one's too
     ;   nb_getval('$cpp_in_lib', no), cpp_encl_path(Ctx, id(N), T9, V9), cpp_encl_term(T9, V9, E9) -> E = E9   % (1.6.219)
@@ -2161,7 +2161,7 @@ cpp_call(Ctx, scoped(Path, M), As, E) :- cpp_scope_class(Path, C), cpp_method(C,
     (   Ctx \== none, \+ cpp_static_held(C, M, Name), cpp_static_body_now(Ctx), cpp_base_hops(Ctx, C, _) -> cpp_refuse_prog(nonstatic_no_object)   % ... and `S::m(1)', `B::m(1)' so (1.6.28)
     ;   Ctx \== none, \+ cpp_static_method(C, M, Name), cpp_base_hops(Ctx, C, Hops)              % ... or, INSIDE A CLASS, a qualified call of its own or a base's method: `this', through the base sub-objects, and never virtual -- libc++'s basic_ios forwards `good()' as `return ios_base::good();', which went out with a null this
     ->  ( Hops == [] -> P = id(this) ; cpp_hops(deref(id(this)), Hops, B), P = addr(B) ), cpp_object_arg(Name, P, Obj)
-    ;   \+ cpp_static_held(C, M, Name), cpp_closure_uncaptured(Ctx, EC, K), cpp_base_hops(EC, C, _) -> cpp_unthis_words(K, call, W), cpp_refuse_prog(W)   % ... and in one that captured no `this' (1.6.29)
+    ;   \+ cpp_static_held(C, M, Name), cpp_closure_uncaptured(Ctx, EC, K), cpp_base_hops(EC, C, _) -> cpp_unthis_refuse(Ctx, K, call)   % ... and in one that captured no `this' (1.6.29)
     ;   Ctx \== none, \+ cpp_static_method(C, M, Name), cpp_closure_this(Ctx, EC), cpp_base_hops(EC, C, Hops)   % ... AND IN A CLOSURE THAT CAPTURED THIS (1.6.26): the object that it keeps, where the call went out with a null this
     ->  cpp_closure_object(Hops, P), cpp_object_arg(Name, P, Obj)
     ;   \+ cpp_static_held(C, M, Name), M \= operator(_), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, M, _, _), _, fail), nb_getval('$cpp_in_lib', no) -> cpp_refuse_prog(nonstatic_no_object)   % ... and a member function with no object in the program's code, outside its class, clang++'s words (1.6.26): it was called over a null this
@@ -2235,7 +2235,7 @@ cpp_call(Ctx, id(M), As, E) :- atom(Ctx), Ctx \== none, \+ cpp_local(M), cpp_enc
 %% `from' was `use of undeclared identifier 'from'', a valid program refused
 cpp_call(none, id(M), As, E) :- atom(M), \+ cpp_local(M), cpp_friend_scope(M, Cx), cpp_encl_chain(Cx, Cs), member(K, Cs), ( catch(cpp_static_held(K, M, _), _, fail) -> true ; cpp_static_mt_of(K, M, _) ), !, cpp_call(none, scoped([K], M), As, E).
 cpp_call(none, tmpl(M, TA), As, E) :- atom(M), \+ cpp_local(M), cpp_friend_scope(M, Cx), cpp_encl_chain(Cx, Cs), member(K, Cs), cpp_static_mt_of(K, M, O), !, cpp_call(none, scoped([O], tmpl(M, TA)), As, E).
-cpp_call(Ctx, id(M), As, _) :- atom(M), cpp_closure_uncaptured(Ctx, EC, K), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_unthis_words(K, call, W), cpp_refuse_prog(W).
+cpp_call(Ctx, id(M), As, _) :- atom(M), cpp_closure_uncaptured(Ctx, EC, K), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_unthis_refuse(Ctx, K, call).
 cpp_call(Ctx, id(M), _, _) :- atom(M), \+ cpp_local(M), cpp_outer_member(Ctx, M, fn, W), !, cpp_refuse_prog(W).   % (1.6.214)
 cpp_call(Ctx, id(M), As, E) :- nb_current('$cpp_uneval', yes), atom(M), cpp_closure_unthis(Ctx, EC, member), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_null_object(EC, P), cpp_expr(Ctx, call(arrow(P, M), As), E).   % ... unevaluated, typed through a null object, as a member is (1.6.69): a generic lambda's result was `not lowered yet: auto_result(...)'   % ... no `this' captured (1.6.29), below; a static member function, the class's or a base's, is the road above's (1.6.33: its test here held nothing)
 cpp_call(Ctx, id(M), As, _) :- nb_getval('$cpp_in_lib', no), Ctx \== none, atom(M), \+ cpp_local(M), atom(Ctx), cpp_method_declared(Ctx, M, MQs), \+ memberchk(const, MQs), \+ memberchk(static, MQs), cpp_obj_const(deref(id(this)), const), \+ cpp_method_on(deref(id(this)), Ctx, M, As, _, _), !,
@@ -3305,7 +3305,7 @@ cpp_member_misfit(Ctx, C, M, As, W) :- nb_getval('$cpp_in_lib', no), atom(M), \+
     ( forall(member(Qs-_-_, L), memberchk(static, Qs)), forall(member(Qs, TQs), memberchk(static, Qs)) -> St = static ; St = member ),
     ( Ctx \== none, ( catch(cpp_base_hops(Ctx, C, _), _, fail) -> true ; cpp_closure_this(Ctx, EC), catch(cpp_base_hops(EC, C, _), _, fail) ) -> Obj = yes ; Obj = no ),
     length(As, K),
-    (   St == member, Obj == no -> ( Ctx \== none, cpp_closure_class(Ctx) -> W = this_not_captured ; W = nonstatic_no_object )
+    (   St == member, Obj == no -> ( Ctx \== none, cpp_closure_class(Ctx) -> W = this_not_captured, cpp_unthis_note(Ctx) ; W = nonstatic_no_object )
     ;   TQs == [], L = [_-Ps9-V0] -> cpp_out_shown(C, M, 0, Ps9, _, Ps0), ( V0 == true -> V = true ; V = false ), ( cpp_count_words(callee(id(M)), Ps0, V, K, W1) -> ( cpp_member_line(C, M, Ls) -> cpp_noted(W1, [n(in(C, Ls), ['''', M, ''' declared here'])], W) ; W = W1 ) ; cpp_arg_misfit_words(Ps0, As, W0) -> cpp_passing(C, M, Ps0, As, W0, W) ; cpp_arg_plain_words(Ps0, As, W) )   % ... and by an argument's type (1.6.64), with its parameter's note, twice of a value in braces (1.6.214)
     ;   ( TQs \== [] -> true ; \+ ( member(_-Ps1-V1, L), cpp_count_takes(Ps1, V1, K), \+ cpp_arg_misfit_words(Ps1, As, _) ) ), ( Obj == yes -> W = no_matching_member(M) ; W = no_matching_call(M) ) ).
 %% a member template's qualifiers, its method's: the static road refused the call before this rule, so a set with one has no
@@ -3815,6 +3815,9 @@ cpp_closure_unthis(Ctx, EC, K) :- atom(Ctx), nb_getval('$cpp_in_lib', no), cpp_f
 cpp_closure_outer(Encl, D, EC, FQs) :- D < 16, cpp_fsig_unwrap(Encl, fsig(member, EC0, _, _, _, _, FQs0, _)), atom(EC0),
     ( catch('$cpp_pf_closure'(EC0, Encl1, _), _, fail) -> D1 is D + 1, cpp_closure_outer(Encl1, D1, EC, FQs) ; EC = EC0, FQs = FQs0 ).
 cpp_null_object(EC, cast(ptr([], base([], [typedef(EC)])), int(0))).
+%% ... with the note of the lambda that would capture it (1.6.219; clang's buildLambdaThisCaptureFixit), `explicitly capture 'this'' at its introducer; an explicit `[this]' in a lambda that holds none has no note
+cpp_unthis_refuse(Ctx, K, X) :- ( K == member -> cpp_unthis_note(Ctx) ; true ), cpp_unthis_words(K, X, W), cpp_refuse_prog(W).
+cpp_unthis_note(C) :- ( atom(C), catch(cpp_closure_place(C, _, L, _), _, fail) -> nb_setval('$ir_fail_note', gnotes([n(line(L), ['explicitly capture ''this'''])])) ; true ).
 cpp_unthis_words(member, _, this_not_captured).
 cpp_unthis_words(static, this, static_this).
 cpp_unthis_words(static, use(N), static_member_use(N)).
@@ -4389,6 +4392,8 @@ cpp_op_call_method(X, C, As, Name, Hops) :- cpp_method_on(X, C, operator('()'), 
 cpp_op_call_method(_, C, As, Name, Hops) :- nb_getval('$cpp_in_lib', yes), cpp_method(C, operator('()'), As, Name, Hops).
 %% ... AND A VIRTUAL operator() IS THE DYNAMIC TYPE'S ([class.virtual]/1, 13): through a reference, a pointer's pointee and a reference
 %% member, as a named method's call is (cpp_call_member_/5) -- `V &v = w; v()' and `h.v()' over a member `V &v' called V's own
+cpp_op_call(_, C, _, _, As, _) :- cpp_rc_on, nb_current('$cpp_rc_unmade', Fs), Fs \== [], select(u(C, Lb, W0), Fs, Fs1), catch(cpp_rc_generic_unmade(C, As, W), _, fail), !, nb_setval('$ir_fail_note', none),
+    ( W0 == said -> cpp_refuse_prog(W) ; nb_setval('$cpp_rc_unmade', [u(C, Lb, said)|Fs1]), nb_getval('$cpp_line', L), cpp_refuse_prog(faults([Lb-W0, L-W])) ).   % (1.6.219)
 cpp_op_call(X, C, Name, Hops, As, E) :- cpp_op_lookup_check('()', C, X, As), length(As, N), cpp_fill_defaults(Name, As, As1), cpp_object_lref_check(X, C, Name, As),
     (   \+ cpp_static_object(X), cpp_slot_call(C, operator('()'), N, Name, Slot) -> cpp_dispatch(Name, addr(X), C, Slot, As1, E)
     ;   \+ cpp_static_object(X), Hops \== [], cpp_hops_class(C, Hops, HC), cpp_slot_call(HC, operator('()'), N, Name, Slot) -> cpp_hops(X, Hops, B), cpp_dispatch(Name, addr(B), HC, Slot, As1, E)
