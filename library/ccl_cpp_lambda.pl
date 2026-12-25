@@ -224,7 +224,7 @@ cpp_closure_value(T, Name, Ms, Items, stmt_expr(block(Ss))) :-
     member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_element_type(MT, ME), cpp_class_of_type(ME, MC), cpp_elem_made(MC), !,
     cpp_class_l(Name, cls(_, Data, _, _, _)),
     findall(V, ( member(item(_, V0), Items), cpp_closure_bind_value(V0, V) ), Vs),
-    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), 0, Inits),
+    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_vals(Data, Vs, id(Tmp), 0, Inits),
     (   cpp_dtor(Name, Dtor), ccl_global('$cpp_temps', Ts, none), is_list(Ts) -> nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]), Ss0 = Inits
     ;   Ss0 = [declaration(0, none, T, [var(Tmp, T, none)])|Inits] ),
     append(Ss0, [expr(0, id(Tmp))], Ss), cpp_trace(closure_value(Name, Ss)).
@@ -648,6 +648,7 @@ cpp_lambda_auto_ret(Ctx, Ret0, Ps, Body, Ret) :- Ret0 =.. [K, Q, base(QA, [auto]
 %% `void'; an untyped one: `none', which the caller refuses by its own name. The reader does not keep parentheses, so
 %% `return (x);' is taken as `return x;'.
 cpp_decltype_auto_ret(Ctx, Ps, Body0, Ret) :- cpp_in_frame(cpp_decltype_auto_ret_(Ctx, Ps, Body0, Ret)).
+cpp_decltype_auto_ret_(_, Ps, block(['$in_class'(C, Body)]), Ret) :- !, cpp_in_class(C, cpp_decltype_auto_ret_(C, Ps, Body, Ret)).   % a friend template's (cpp_lambda_ret_mode_/6)
 cpp_decltype_auto_ret_(Ctx, Ps, Body0, Ret) :- ccl_declare_params(Ps), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(Ctx, Body, E00)
     ->  ( E00 = paren(E) -> Paren = yes ; E = E00, Paren = no ),
@@ -675,6 +676,8 @@ cpp_ret_fault(refused(W, _)) :- W == lambda_result_type, !.
 cpp_ret_fault(refused(W, Wh)) :- nonvar(W), !, throw(error(not_lowered(W), Wh)).
 cpp_ret_fault(member(X, M)) :- atom(M), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), ( cpp_class_of_type(T, C) -> \+ cpp_has_member(C, M) ; true ), !, cpp_no_member(M, X, T).
 cpp_ret_fault(_).
+%% ... a friend template's body in its class's words (1.6.214): `template <class P2> friend auto g(Q a, Q<P2> b) { using R = Ra<P2::num>; return Q<R>(b.v); }' was deduced over the alias itself
+cpp_lambda_ret_mode_(_, Ps, block(['$in_class'(C, Body)]), Mode, Ret, Lv, Why) :- !, cpp_in_class(C, cpp_lambda_ret_mode_(C, Ps, Body, Mode, Ret, Lv, Why)).
 cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret, Lv, Why) :- ccl_declare_params(Ps), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(Ctx, Body, E)
     ->  ( catch(cpp_at_return(Body, E, cpp_unevaluated(cpp_expr(Ctx, E, E1))), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(lambda_ret_refused(W)), Why = refused(W, Wh) )) -> ( nonvar(Why) -> E1 = E ; Why = E1 ) ; E1 = E, Why = E ),   % traced: the refusal behind a `lambda_result_type' is otherwise silent. UNEVALUATED (0.206): a temporary the return's expression makes is no temporary of the statement the deduction runs in -- `c_api_make(std::out_ptr(up))' destroyed, at its end, an `out_ptr_t' slot that only the deduction of out_ptr's `auto' result had registered, never constructed: a segmentation fault

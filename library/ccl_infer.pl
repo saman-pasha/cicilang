@@ -923,7 +923,7 @@ ccl_aligned_for(PT, K) :- ccl_resolve_type(PT, ptr(_, E)), once(( ccl_resolve_ty
 ccl_record_elided(MT, V) :- V \= init(_), ccl_record_type(MT), \+ ccl_built_class(MT), ( ccl_string_item(V) -> true ; catch(ccl_type_of(V, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), ( ccl_scalar_value_type(T) -> true ; catch(once(ccl_resolve_type(T, T1)), _, fail), ( T1 = fn(_, _, _) ; T1 = arr(_, _) ) ) ), !.
 ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT),   % ... AND IN C++ A CLASS'S VALUE THAT NO CONVERSION MAKES A VALUE OF THE PLAIN RECORD (1.6.156; [dcl.init.aggr]/16): `O o = { X(), 2 };' over
     catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), cpp_class_of_type(T, XC), ( cpp_class_of_type(MT, C) -> XC \== C, \+ ccl_built_class(MT), \+ cpp_derives(XC, C) ; true ), \+ cpp_conv_op(implicit, V, XC, MT, _, _) ), _, fail), !.   % `struct O { I i; int b; }' gives `i.a' X's `operator int()', where it was `no viable conversion from 'X' to 'I''
-ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT), ccl_read_class(V, XC, XR), ccl_resolve_type(MT, base(_, [R])), ccl_tag_name(R, C), XC \== C, \+ ccl_read_converts(V, XR, XC, C, MT), !.   % ... at the read, where no class is registered yet, by the class's own words: `W w[] = {1, 2, Q{6}, 7};' (1.6.196)
+ccl_record_elided(MT, V) :- V \= init(_), ccl_lang(cpp), ccl_record_type(MT), \+ ccl_built_class(MT), ccl_read_class(V, XC, XR), ccl_resolve_type(MT, base(_, [R])), ccl_tag_name(R, C), XC \== C, \+ ccl_read_converts(V, XR, XC, C, MT), !.   % ... at the read, where no class is registered yet, by the class's own words: `W w[] = {1, 2, Q{6}, 7};' (1.6.196); never a class of constructors, whose own the item is (1.6.214): `S s[2] = {Circle{1}, Rect{2, 3}};' over `S(Circle)' and `S(Rect)'
 ccl_record_elided(MT, V) :- V \= init(_), \+ ccl_lang(cpp), ccl_record_type(MT), catch(( ccl_type_of(V, T0), T0 \== unknown, ccl_unref(T0, T), ccl_record_tag(T, A), ccl_record_tag(MT, B) ), _, fail), A \== B, !.   % ... AND A RECORD'S VALUE THAT IS NONE OF THE MEMBER'S IS ITS FIRST MEMBER'S (1.6.196; C17 6.7.9/13, /20): `struct W ws[2] = {a, r, {{l, l, 6}, l}};' over `struct W { struct V v; enum Dir e; }' and a V `a'
 ccl_record_tag(T, A) :- ccl_resolve_type(T, base(_, [S])), ( S = struct(A, _) ; S = union(A, _) ), atom(A), A \== anon.
 %% the class of an item as the reader has it, `Q{6}', `E(3)', a name or a call of the type, and its term
@@ -2021,7 +2021,7 @@ ccl_no_data_members(Ms) :- \+ ( member(member(T, _, W), Ms), \+ ccl_empty_data_m
 ccl_empty_data_member(T, W) :- W == no_unique_address, catch(ccl_resolve_type(T, T1), _, fail), ccl_empty_layout(T1).
 ccl_bit_width(int(W), W) :- !.
 ccl_bit_width(W, W) :- integer(W), !.
-ccl_bit_width(E, W) :- ccl_const_eval(E, W), !.
+ccl_bit_width(E, W) :- ccl_const_eval(E, W0), integer(W0), !, W is max(0, W0).   % a negative width, refused at its member, lays nothing (1.6.214): the build ended in an evaluation error, with none of clang's words
 ccl_bit_width(E, W) :- ccl_lang(cpp), catch(cpp_const_int(E, W), _, fail), integer(W).   % C++'s of a constexpr function's call (1.6.196): the class is registered before the function is walked, and `struct Y { int bf : f8(3); int dm; };' was `no member named 'dm' in 'Y''
 %% A PACKED UNION (GCC's `packed', 0.203) lays each member at alignment one, or at what its own `aligned' says, and a bitfield in
 %% it takes the bytes its width needs, as clang lays it: `union __attribute__((packed)) { int a : 3; char c; }' is one byte
