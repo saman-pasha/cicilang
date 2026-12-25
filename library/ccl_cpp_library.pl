@@ -56,11 +56,12 @@ cpp_rvalue_binds(_, _, 0).
 %% rvalue reference, where clang++ says `call to 'f' is ambiguous'. A key noted twice, a prototype and its definition, is
 %% one function; a set whose every key the program defines is asked, the library's sets as they were
 cpp_exact_ranked(F, As, Cs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_exact_keyed(Cs, [], Ks), Ks = [_, _|_],
-    forall(member(K-_, Ks), '$cpp_fn'(F, K, _, _, own(_))),
+    cpp_fn_of_program(F),
     (   member(_-X, Ks), forall(( member(_-Y, Ks), Y \== X ), cpp_exact_better(X, Y, As)) -> Ps = X
     ;   findall(X1, member(_-X1, Ks), Xs), cpp_refuse_tied(fn([F]), Xs, As) ).
 cpp_exact_keyed([], Ks, Ks).
-cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( memberchk(K-_, Ks0) -> Ks1 = Ks0 ; append(Ks0, [K-C], Ks1) ), cpp_exact_keyed(Cs, Ks1, Ks).
+cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( ( memberchk(K-_, Ks0) ; member(_-C0, Ks0), length(C0, N0), length(C, N0), \+ catch(ccl_ool_params_differ(C0, C, _), _, fail) ) -> Ks1 = Ks0 ;   % (by their types: `int f(my_int)' and its definition `int f(int)' are one, 1.6.214)
+    append(Ks0, [K-C], Ks1) ), cpp_exact_keyed(Cs, Ks1, Ks).
 %% ... an array for a reference to a pointer binds the pointer that it decays to, an rvalue ([dcl.init.ref]/5.4.4; 1.6.214): `v.push(b)' over `void push(const T &)' and `void push(T &&)', T a
 %% `char *' and b a `char [4]', was ambiguous
 cpp_arg_decays(R, A) :- catch(ccl_resolve_type(R, ptr(_, _)), _, fail), catch(ccl_type_of(A, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, arr(_, _)), _, fail).
@@ -169,7 +170,7 @@ cpp_uc_by(C, A, By) :- ( A = init([item([], X)]) -> X \= init(_), \+ cpp_aggrega
     (   D \== none, catch(cpp_conv_result(D, base([], [typedef(C)]), R), _, fail) -> By = conv(R)
     ;   ( cpp_lib_class(C) -> cpp_uc_text(C, XT) ; cpp_converting_ctor(C, X), \+ cpp_ctor_none(copy, C, [X]) ), By = ctor(C) ).
 %% ... the library's classes that are asked, a string and a string's view of a character pointer, of char alone: a wide one's made `std::stoi("1")' ambiguous, a valid call (1.6.218)
-cpp_uc_text(C, XT) :- '$cpp_inst'(C, inst(K, [CT|_])), memberchk(K, [basic_string, basic_string_view]), catch(ccl_resolve_type(CT, base(_, [char])), _, fail), catch(ccl_resolve_type(XT, R), _, fail), ( R = ptr(_, B) ; R = arr(_, B) ), catch(ccl_resolve_type(B, base(_, [char])), _, fail), !.
+cpp_uc_text(C, XT) :- '$cpp_inst'(C, inst(K, [CT|_])), memberchk(K, [basic_string, basic_string_view]), catch(ccl_resolve_type(CT, base(_, K)), _, fail), catch(ccl_resolve_type(XT, R), _, fail), ( R = ptr(_, B) ; R = arr(_, B) ), catch(ccl_resolve_type(B, base(_, K1)), _, fail), K1 == K, !.   % by the characters of both (1.6.218): `std::stoi(L"56")' took the narrow overload, 5
 %% an arithmetic argument, or A CLASS'S OF ONE CONVERSION FUNCTION TO AN ARITHMETIC TYPE as that type (1.6.69; [over.ics.rank]/3.3:
 %% two user-defined conversions of one function rank by their second standard conversions): `f(c)' of `f(long)' beside `f(unsigned
 %% long)' over a class with `operator int()' took the first declared, where clang++ says `call to 'f' is ambiguous'
@@ -226,7 +227,7 @@ cpp_exact_params([], []).
 cpp_exact_params([P|Ps], [A|As]) :- ( P = param(T, _) ; P = param(T, _, _) ), cpp_arg_exact(T, A), cpp_exact_params(Ps, As).
 cpp_arg_exact(PT, A) :- cpp_fn_template_ref(A, F), !, cpp_fn_target(PT, FnT), cpp_target_deduces(F, FnT).   % a template's name the target deduces is exact
 cpp_arg_exact(PT, A) :- ccl_type_of(A, AT), ccl_resolve_type(AT, fn(R2, Ps2, V2)), !, ccl_unref(PT, PT1), ccl_resolve_type(PT1, ptr(_, PF)), ccl_resolve_type(PF, fn(R1, Ps1, V1)), cpp_fn_types_agree(fn(R1, Ps1, V1), fn(R2, Ps2, V2)).   % a function DECAYS to the pointer: `std::hex' is exact for `ios_base &(*)(ios_base &)'
-cpp_arg_exact(PT0, A) :- cpp_ref_array_arg(PT0, A, V), !, V == exact.   % a reference to an array (1.6.214)
+cpp_arg_exact(PT0, A) :- cpp_ref_array_arg(PT0, A, V), !, V == exact, \+ cpp_category_mismatch(PT0, A).   % a reference to an array (1.6.214)
 cpp_arg_exact(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_exact_type(A, AT), AT \== unknown, PT0 \= ref(_, _), PT0 \= rref(_, _), ccl_unref(AT, AT0), ccl_resolve_type(AT0, arr(_, E)), !,   % an array is the pointer to its first element, an exact match ([conv.array], [over.ics.scs]; 1.6.196): `f(char *)' for a char array beside `f(const char *)'
     cpp_type_or_self(PT0, PT), ccl_resolve_type(PT, ptr(_, P)), ccl_resolve_type(P, RP), ccl_resolve_type(E, RE), cpp_type_key(RP, KP), cpp_type_key(RE, KE), KP == KE, cpp_pointee_quals(RP, QP), cpp_pointee_quals(RE, QE), findall(X, ( member(X, [const, volatile]), memberchk(X, QP) ), Xs), findall(X, ( member(X, [const, volatile]), memberchk(X, QE) ), Xs).
 cpp_arg_exact(PT0, A) :- cpp_exact_type(A, AT), AT \== unknown,

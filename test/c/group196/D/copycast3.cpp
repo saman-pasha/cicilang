@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+struct Mt { int a; int m() { return a; } }; struct Pl { int a; int b; }; typedef Pl Tp; template <class T> struct Bx { T v; int k; }; namespace n { struct Ns { int z; }; }
+template <class T> T t(int k) { return T{k}; } template <class T, class... A> T mk(A... a) { return T{a...}; } template <class T> int sz(T x) { return T{x}.a; } struct W { Pl p; Mt m; W() : p{1, 2}, m{3} {} };
+template <class T> auto conv(int k) -> decltype(T(k)) { return T(k); } template <class T> int conv(...) { return -1; }
+int main() { printf("%d %d %d %d\n", t<Mt>(4).a, t<Pl>(5).a, t<Tp>(6).a, t<n::Ns>(7).z); printf("%d %d %d\n", mk<Pl>(1, 2).b, mk<Bx<int>>(3, 4).k, mk<Mt>().a); Pl p{8, 9}; printf("%d %d %d\n", sz(p), Pl(p).b, Tp(p).a); printf("%d %d %d %d\n", Bx<int>{1}.v, Tp{2}.a, n::Ns{3}.z, W().m.a); Mt *q = new Mt{5}, *r = new Mt(*q); printf("%d %d\n", q->a, r->a); delete q; delete r; conv<Pl>(3); printf("%d\n", conv<long>(3) > 0); Mt a(Mt{4}); printf("%d %d %d\n", a.a, static_cast<Mt>(a).a, ((Mt)a).a); Pl z = Pl(); printf("%d\n", z.a); }
