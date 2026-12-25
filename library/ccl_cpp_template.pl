@@ -828,7 +828,7 @@ cpp_inst_no_field(K, T, _, _, W) :- T = base(_, [void]), !, ir_type_aka(T, A), (
 cpp_inst_no_field(field, T, _, _, fault(['data member instantiated with function type \'', A, '\''])) :- T = fn(_, _, _), !, ir_type_aka(T, A).
 cpp_inst_no_field(field, T0, _, _, W) :- ( T0 = arr(_, T) -> true ; T = T0 ), catch(cpp_inc_class(T, C), _, fail), !, ( C = undef(_) -> W = C ; C = fwd(X), W = incomplete_field(X) ).
 cpp_inst_no_field(field, T, _, _, abstract_field(C)) :- cpp_abstract_var(T, abstract_var(C)), !.
-cpp_inst_no_field(field, T, N, Bits, fault(['bit-field \'', N, '\' has non-integral type \'', A, '\''])) :- Bits \== none, catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R) ; R = ptr(_, _) ; R = ref(_, _) ; cpp_class_of_type(T, _) ), !, ir_type_aka(T, A).
+cpp_inst_no_field(field, T, N, Bits, fault(['bit-field \'', N, '\' has non-integral type \'', A, '\''])) :- Bits \== none, Bits \== no_unique_address, catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R) ; R = ptr(_, _) ; R = ref(_, _) ; cpp_class_of_type(T, _) ), !, ir_type_aka(T, A).
 %% ... and an expression that names a member of an argument which has none
 cpp_inst_expr_fault(X, W) :- ck_sub_term(S, X), compound(S), S = scoped(P, V), atom(V), is_list(P), ( P = [nonclass(T)] -> cpp_inst_prior(T, W) ; catch(cpp_scope_class(P, C), _, fail), cpp_scoped_none(C, V, Ws), W = fault(Ws) ), !.
 cpp_neg_bound_type(arr(B, E)) :- ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; cpp_neg_bound_type(E) ).

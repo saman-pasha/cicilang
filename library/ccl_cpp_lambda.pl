@@ -668,8 +668,9 @@ cpp_decltype_auto_of(E, T) :- cpp_decltype_of(E, T00), T00 \== unknown, !, cpp_s
 cpp_lambda_ret(Ctx, Ps, Body0, Ret) :- cpp_lambda_ret_mode(Ctx, Ps, Body0, decay, Ret).
 %% ... Mode `keep' leaves the type as the return's expression has it: `auto &f() { return g; }' deduces `T &' with T the OBJECT's type, qualifiers and all
 cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret) :- cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, _).
+%% ... an access that the walk here may not have is the body's own to ask, as the friend that it is (1.6.214): `friend auto operator-(Q a, Q b) { return a.v_ - b.v_; }' gave 0
 cpp_lambda_ret_mode(Ctx, Ps, Body0, Mode, Ret, Lv) :- cpp_in_frame(cpp_lambda_ret_mode_(Ctx, Ps, Body0, Mode, Ret0, Lv, Why)),
-    ( Ret0 == none -> cpp_rc_no_result(Why, Ps, Body0, Ret) ; nonvar(Why), Why = refused(_, _), Ret0 = base([], S), ir_rc_on, nb_getval('$cpp_in_lib', no) -> Ret = base([noresult], S) ; Ret = Ret0 ).   % ... its return's own fault, at its line (1.6.214): `template <class T> auto f(T k) { return k.x; }' of an int was `not lowered yet: instance_refused('f.int',lambda_result_type)'
+    ( Ret0 == none -> cpp_rc_no_result(Why, Ps, Body0, Ret) ; nonvar(Why), Why = refused(Wf, _), \+ ( ( Wf = access(_, _, _) ; Wf = with_notes(access(_, _, _), _) ) ), Ret0 = base([], S), ir_rc_on, nb_getval('$cpp_in_lib', no) -> Ret = base([noresult], S) ; Ret = Ret0 ).   % ... its return's own fault, at its line (1.6.214): `template <class T> auto f(T k) { return k.x; }' of an int was `not lowered yet: instance_refused('f.int',lambda_result_type)'
 %% ... a return whose expression the walk refused has its words, and one of a member that the class has not (1.6.214); a name that nothing declares is the recovery's (cpp_rc_no_result/4)
 cpp_ret_fault(_) :- \+ nb_getval('$cpp_in_lib', no), !.
 cpp_ret_fault(refused(W, _)) :- W == lambda_result_type, !.

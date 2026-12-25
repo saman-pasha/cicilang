@@ -1597,7 +1597,7 @@ cpp_ambig_param(with_notes(W0, Ns), Name, Ps, As, W) :- ( W0 = ambiguous_convers
     (   ( X == PT ; A = init(_) ), '$cpp_fn_at'(F, K, Ps0, V0, L), ( F == Name -> true ; atomic_list_concat([F, '.', K], Name) -> true ; catch(cpp_program_ita([], F, Ps0, V0, Name), _, fail) )   % a reference's says none
     ->  ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ), append(Ns, [n(fn(F, L), Ws)], Ns1) ; Ns1 = Ns ),
     W = with_notes(W1, Ns1).
-cpp_ambig_param(W0, Name, _, _, with_notes(W0, [n(L, Ws)])) :- ( W0 = deleted_call(_, _, _) ; W0 = access(_, _, ctor(_, _)) ), nb_current('$cpp_copied_param', N), cpp_named_fn_line(Name, L), cpp_param_note(N, Ws).
+cpp_ambig_param(W0, Name, _, _, with_notes(W0, [n(L, Ws)])) :- W0 = deleted_call(_, _, _), nb_current('$cpp_copied_param', N), cpp_named_fn_line(Name, L), cpp_param_note(N, Ws).
 %% ... the line that declares the function of the name that a call gives, a template's its own
 cpp_named_fn_line(Name, L) :- catch('$cpp_fninst'(Name, F, _, _, _, _, _), _, fail), !, catch('$cpp_tmpl'(F, _, I0), _, fail), cpp_fn_item(I0, I), arg(1, I, L), integer(L), !.
 cpp_named_fn_line(Name, L) :- '$cpp_fn_at'(F, K, Ps0, V0, L), ( F == Name -> true ; atomic_list_concat([F, '.', K], Name) -> true ; catch(cpp_program_ita([], F, Ps0, V0, Name), _, fail) ), !.
