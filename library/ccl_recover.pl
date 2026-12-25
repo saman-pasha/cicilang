@@ -1351,7 +1351,7 @@ ir_rc_the_note(_, none).
 ir_rc_the_lib(W, lib(C, I)) :- ir_rc_passing(W), nb_current('$ir_arg_note', lib(C, I)).
 ir_rc_passing(W) :- W =.. [F|As], memberchk(F, [c_int_conversion, ptr_conversion, site_conversion, block_conversion, void_value]), memberchk(passing, As), !.
 %% the note of the error E said in the file F, of its own note N, else of its kind
-dr_error_note(F0, E, N0) :- E = error(_, W), ( E = error(not_lowered(access(A, C, M)), _), catch(cpp_acc_noted(C, M, A, N1), _, fail) -> N = N1 ; N = N0 ),   % where a member has its access (1.6.214)
+dr_error_note(F0, E, N0) :- E = error(_, W), ( E = error(not_lowered(access(A, C, M)), _), catch(cpp_acc_noted(C, M, A, N1), _, fail) -> ( N0 = acc_on(S), N1 = gnotes([n(Pl, _)]) -> dr_class_spelled(S, ST), N = gnotes([n(Pl, ['can only access this member on an object of type ''', ST, ''''])]) ; N = N1 ) ; N = N0 ),   % where a member has its access (1.6.214), or of which class the object may be (1.6.219)
     dr_where_file(F0, W, F), ( catch(dr_en(E, N, F), _, fail) -> true ; dr_en_macros(E, N, F) -> true ; true ), nb_setval('$ir_fail_note', none).
 %% ... a definition before it that a macro of the file writes, `FN(a)' over `#define FN(name) int name(void) { ... }', is looked for in the tokens with the macros in place (1.6.214):
 %% the note was not said
