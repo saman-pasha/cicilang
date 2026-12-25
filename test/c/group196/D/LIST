@@ -882,3 +882,6 @@ arenaown|r|arenaown1.cpp|
 arenaown|r|arenaown2.cpp|
 arenaown|f|arenaown_bad1.cpp|
 arenaown|f|arenaown_bad2.cpp|
+refitem|r|refitem1.cpp|
+hidebase|r|hidebase1.cpp|
+hidebase|r|hidebase2.cpp|

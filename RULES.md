@@ -13890,6 +13890,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (auto [i, n] = f(); i < n; ++i)` was `use of undeclared identifier 'i'` in every version, valid C++17: the read puts
   each before the loop in a block of the two, its names declared again in the body refused as a declaration's are.
   `forbind1.cpp`, `forbind2.cpp`. (1.6.214)
+- A MEMBER THAT A LATER BASE DECLARES HIDES THE SHARED VIRTUAL BASE'S (1.6.214; [class.member.lookup]/6;
+  `cpp_dominating/3`): over `struct Bot : Mid, Oth` of one virtual `Base`, whose `cost`, `pl` and `v` Oth declares
+  again, `b.cost()`, `b.pl()` and `b.v` took the Base's, found down the first base, with no word, in every version:
+  wrong output. The class whose declaration hides every other one's is looked in, for a member function, a template, an
+  operator, a data member and a static one. An enumerator of the two and `&Bot::f` of a virtual function that the later
+  base overrides stay as they were. `hidebase1.cpp`, `hidebase2.cpp`. (1.6.214)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,
@@ -22830,6 +22836,10 @@ in the first topic (The ccllib gate).
   place, and a local that holds the middle of a buffer another function gives is static storage to the caller. A node
   that a list's function gives stays new memory, and one placed in `malloc`'s too. `arenaown1.cpp`, `arenaown2.cpp`,
   `arenaown_bad1.cpp`, `arenaown_bad2.cpp`. (1.6.214)
+- A VALUE READ THROUGH A REFERENCE AND PUT IN A RECORD IS COPIED (1.6.214; `ck_ref_copied/2`): `st[n] = Nd{v, h};` of a
+  `const int &v` was `a borrow stored where it cannot be followed: 'v'`, valid C++ that every container writes: an item
+  that names a reference to what carries no pointer borrows nothing, unless the record has a reference member, which it
+  binds. `refitem1.cpp`. (1.6.214)
 - A COMPOUND LITERAL OF A BLOCK IS AN OBJECT OF THE BLOCK (1.6.31; C17 6.5.2.5/5; `ck_borrows_from/3`): its address, and
   an array's value, which decays to its first element's, are a borrow of `a compound literal`, which no owner takes, no
   free consumes and no return gives out, as a local's -- `free(&(int){ 7 })`, `own int *o = (int[]){ 1, 2 }; free(o);`

@@ -2442,8 +2442,11 @@ ck_borrows_from(addr(compound_lit(_, _)), _, 'a compound literal') :- !.
 ck_borrows_from(compound_lit(T, _), _, 'a compound literal') :- catch(ccl_resolve_type(T, arr(_, _)), _, fail), !.
 %% ... of several items' borrows the one that dangles first (1.6.214): `*b = (struct R){ b->q->p, &u };' was the first item's, a parameter's,
 %% and u's address left the function
-ck_borrows_from(compound_lit(_, init(Items)), St, P) :- findall(P0, ( ck_item_value(Items, V), \+ ck_number_read(V), once(ck_borrows_from(V, St, P0)) ), Ps), Ps = [_|_], !, ck_first_of(Ps, P).
+ck_borrows_from(compound_lit(T, init(Items)), St, P) :- findall(P0, ( ck_item_value(Items, V), \+ ck_number_read(V), \+ ck_ref_copied(T, V), once(ck_borrows_from(V, St, P0)) ), Ps), Ps = [_|_], !, ck_first_of(Ps, P).
 ck_borrows_from(compound_lit(T, init(Items)), _, static(N)) :- ck_view_type(T), member(item(_, V), Items), ck_static_value(V), !, ck_static_name(V, N).   % a view of static storage (0.295)
+%% ... a value read through a reference, `st[n] = Nd{v, h};' of a `const int &v', is copied (1.6.214): v was `a borrow stored where it cannot be followed'. A record with a reference member binds it
+ck_ref_copied(T, id(V)) :- ccl_lang(cpp), atom(V), nb_current('$ck_refs', Rs), memberchk(V, Rs), catch(ccl_declared(V, ptr(_, T1)), _, fail), \+ catch(ck_is_pointer_type(T1), _, fail), \+ catch(ck_carries_type(T1), _, fail), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail),
+    \+ ( catch(( cpp_agg_name(T, C), ccl_tag(C, Ms) ), _, fail), is_list(Ms), member(member(MT, _, _), Ms), ( MT = ref(_, _) ; MT = rref(_, _) ) ), !.
 %% a call whose result is tied to a parameter borrows from that argument (an
 %% own result is an owner instead: fresh, checked against the tie where it lands)
 %% A PLAIN POINTER A LIBRARY CLASS'S MEMBER ANSWERS IS A BORROW OF THE OBJECT, never fresh memory:
@@ -4730,7 +4733,7 @@ ck_class_made(assign('=', L, _)) :- ccl_lang(cpp), catch(( ccl_type_of(L, T), cp
 %% `*r = (struct R){1, &g}' were `no owner behind', the literal a fresh value that no rule named; each item is a null,
 %% a value of static storage, a value that carries no pointer, or a braced list of such -- the items' rule of a local
 %% record that its function fills with static values (ck_static_items/1, 1.6.35)
-ck_static_record(compound_lit(T, init(Items))) :- \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail), ck_static_items(Items).
+ck_static_record(compound_lit(T, init(Items0))) :- \+ catch(ccl_resolve_type(T, arr(_, _)), _, fail), findall(I, ( member(I, Items0), \+ ( I = item(_, V), nonvar(V), ck_ref_copied(T, V) ) ), Items), ck_static_items(Items).   % (a value read through a reference is copied, 1.6.214)
 ck_il_slot(Name) :- atom(Name), atom_concat('$il', _, Name).
 %% A SLOT OF A LOCAL'S OWN STORAGE HOLDS THE BORROW THAT IT IS GIVEN (1.6.127): a pointer member of a local record, an element of
 %% a local array of pointers. 0.217 held a local's address there (ck_anchor_stored/5); every other borrow was refused --
