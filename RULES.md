@@ -16516,15 +16516,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `[&y{ i }]` are read as `[x = 5]` and `[&x = i]` are (`ccl_cap_direct//2`); each was `expected ',' or ']' in lambda capture
   list`, a valid program refused. Two values and none are clang++'s `initializer for lambda capture 'x' contains multiple
   expressions` and `initializer missing for lambda capture 'x'`. `lamcap1.cpp`, `lamcap2.cpp`. (1.6.214)
-- AN `auto` OF A BRACED LIST ([dcl.type.auto.deduct]/4, [dcl.init.list]; 1.6.214). With no `=` it has one item, which is no
-  list: `auto y{ 1, 2 }`, `auto y{ }` and `auto y{ { 1 } }` are refused in clang++'s words where the declaration is read
-  (`ccl_auto_braced_fault/4`), a static member's, a condition's, a reference's and `decltype(auto)`'s among them; each was an
-  initializer_list, with no word. The name says nothing more at its uses (`ccl_auto_no_value/2`). With `=`, a list of nothing or of
-  lists alone deduces none, a pointer's never, `decltype(auto)` never, and `auto &q = { 1, 2 }` binds no temporary
-  (`cpp_auto_var_fault/4`). A deduced result takes no list (`ccl_return_list/2`: a function's and a lambda's first such return
-  is said, a template's where it is written), `new auto` one value (`ccl_new_auto/4`), and `auto(x)` is C++23's: before it
-  `'auto' not allowed here`. `static constexpr auto k = { 1, 2 };` in a class is its initializer_list (`cpp_static_auto/4`),
-  which was `not lowered yet`. Fixtures `autolist1.cpp` to `autolist7.cpp`. (1.6.214)
+- AN `auto` OF A BRACED LIST ([dcl.type.auto.deduct]/4, [dcl.init.list]; 1.6.214). With no `=` it has one item, which is
+  no list: `auto y{ 1, 2 }`, `auto y{ }` and `auto y{ { 1 } }` are refused in clang++'s words where the declaration is
+  read (`ccl_auto_braced_fault/4`), a static member's, a condition's, a reference's and `decltype(auto)`'s among them;
+  each was an initializer_list, with no word. The name says nothing more at its uses (`ccl_auto_no_value/2`). With `=`,
+  a list of nothing or of lists alone deduces none, a pointer's never, `decltype(auto)` never, and `auto &q = { 1, 2 }`
+  binds no temporary (`cpp_auto_var_fault/4`). A deduced result takes no list (`ccl_return_list/2`: a function's and a
+  lambda's first such return is said, a template's where it is written), `new auto` one value (`ccl_new_auto/4`), and
+  `auto(x)` is C++23's: before it `'auto' not allowed here`. `static constexpr auto k = { 1, 2 };` in a class is its
+  initializer_list (`cpp_static_auto/4`), which was `not lowered yet`. A member function's returned list has its word
+  too, and a lambda's whose result is written the lambda's. Fixtures `autolist1.cpp` to `autolist8.cpp`. (1.6.214)
 - AN ENUMERATOR THAT THE WRITTEN TYPE OF ITS ENUMERATION DOES NOT HOLD ([dcl.enum]/5, C23 6.7.3.3/5; 1.6.214; `ccl_enum_fit/3`) is
   refused where it is read: a value past the type's bounds, `enum F : int { a = 1ll << 40 };`, is clang++'s `enumerator value
   evaluates to 1099511627776, which cannot be narrowed to type 'int' [-Wc++11-narrowing]` -- with the conversion's warning before it
@@ -16589,6 +16590,18 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   constructor`, `copy constructor`, `move constructor` or `copy assignment operator`, where it was a definition that
   matches no declaration, an assignment operator's no word, and a plain struct's stopped the desugaring, every word of
   the unit lost. Fixture `oolimpl1.cpp`. (1.6.214)
+- A NAME OF std WRITTEN BARE IN A FILE THAT BRINGS NONE IS SAID (1.6.214; [basic.lookup.unqual]; `ccl_std_bare/2`,
+  `library/ccl_recover.pl`): `string s = "a"; cout << s << endl;` with no `using` built, the desugaring's names of std
+  being the bare ones; it is `unknown type name 'string'; did you mean 'std::string'?` now, `no template named 'vector';
+  did you mean 'std::vector'?` for a class template and `use of undeclared identifier 'cout'; did you mean 'std::cout'?`
+  for an object, for a call's or a scope's type and for what a template's argument names, each with the note of the
+  declaration in libc++, found by its text. 61 names are asked (`ccl_std_home/4`, clang 23's answers), each at each use,
+  in a file whose text and headers write no using, where the unit read the name's header (its guard is defined) and
+  where every place of the name in the file is a use: a name that the program declares anywhere, a member's or a
+  local's, or that one of its headers or macros writes, is asked nothing. A namespace std's braces, the bases that a
+  class names, whose injected names its members have bare, a macro's arguments and a skipped group are no uses.
+  `make_unique<T>(s)` is asked nothing, since the argument's namespace may find it. Fixtures `stdbare1.cpp` to
+  `stdbare5.cpp`. (1.6.214)
 - A CANDIDATE'S COUNT IS OF THE DEFAULT ARGUMENTS OF ALL ITS DECLARATIONS (1.6.214; [dcl.fct.default]/4;
   `cpp_fn_cand/4`): `int g(int a, int b = 2); int g(int a, int b) { ... }` `requires at least argument 'a'`. Fixture
   `dfltcand1.cpp`. (1.6.214)
@@ -22616,12 +22629,12 @@ in the first topic (The ccllib gate).
   the caller's to give back, or the function's to tie, `tie s`), new memory, or a static pointer on one road and new
   memory on another answers new memory still, and one that returns a local's address is refused in itself.
   A LOCAL POINTER THAT EVERY DECLARATION AND ASSIGNMENT GIVES STATIC STORAGE IS SUCH A VALUE TOO, AND SO IS A REFERENCE'S
-  OBJECT AND A RANGE-FOR'S ELEMENT (1.6.214; `ck_static_locals/4`): `struct ent *p; for (p = table; p < table + 3; p++) if (p->k
+  OBJECT (1.6.214; `ck_static_locals/4`): `struct ent *p; for (p = table; p < table + 3; p++) if (p->k
   == k) return p; return NULL;` and C++'s `for (const Ent &e : table) if (e.k == k) return &e;` were new memory to the caller. The
   names are taken together, each that has another value taken away until none is; a value is a place in a static object, a
   literal, a function, a null, or a sum, a conditional or a part of such (`ck_static_source/1`), never a pointer read out of a
   slot, which the function may take out of it (`n = head; head = n->next; return n;`: the caller's to free, as before); one whose
-  address is taken, or that a reference binds, is none (`ck_ptr_written_elsewhere/3`). `statptr1.c` to `statptr3.c` and
+  address is taken, or that a reference binds, is none (`ck_ptr_written_elsewhere/3`). `statptr1.c` to `statptr4.c` and
   `statptr_bad1.c` to `statptr_bad6.cpp` in `test/c/group196/D`.
   `test/c/run/statret.c` (thirteen functions, in C and as C++), `test/c/safe/statret_param.c` and `statret_mixed.c`. A
   RECORD THAT CARRIES A POINTER IS SUCH A RESULT TOO (1.6.35; `ck_static_result_type/1`), and a return of a local record

@@ -2198,3 +2198,129 @@ ir_rc_place(_, P, Vs, [P|Vs]).
 dr_abs_decl(P, L) :- ccl_include_path(Ds), findall(Q, ( member(D, Ds), atom(D), atom_concat(D, '/stdlib.h', Q), exists_file(Q) ), Qs), last(Qs, P), dr_abs_line(P, 'abs (int ', L).
 dr_abs_decl(P, L) :- ccl_include_path(Ds), ( member(D, Ds), atom(D), member(N, ['/__math/abs.h', '/stdlib.h']), atom_concat(D, N, P), exists_file(P), dr_abs_line(P, ' abs(float ', _) -> true ; fail ), member(X, [' abs(float ', ' abs(double ', ' abs(long double ', ' abs(__int128_t ']), dr_abs_line(P, X, L).
 dr_abs_line(P, X, L) :- read_file_to_codes(P, Cs), split_string(Cs, "\n", "", Ls), nth1(L, Ls, S), string_codes(S, SC), atom_codes(A, SC), sub_atom(A, _, _, _, X), !.
+%% A NAME OF std WRITTEN BARE IN A FILE THAT BRINGS NONE ([basic.lookup.unqual]; 1.6.214): `string s = "a"; cout << s << endl;' with no `using' built, std's names being the
+%% bare ones in the desugaring, where clang++ has `unknown type name 'string'; did you mean 'std::string'?' and `'std::string' declared here'. The commonest names are asked, each
+%% at each use, where every place of the name in the file is a use of one -- a name that the program declares, a member's, a local's or a macro file's type, is asked nothing.
+%% The words are the place's: a class template's `no template named', what an expression or a template's argument names `use of undeclared identifier'
+ccl_std_bare(F, Is) :- ( ccl_lang(cpp), \+ nb_current('$ccl_prog_using', yes), \+ ccl_lang_of_file(F, c), \+ ( nb_current('$ccl_instances', [_|_]) ), catch(( dr_en_toks(F, Ts0), ccl_sb_live(F, Ts0, Ts) ), _, fail), setof(N, Ln^( member(tok(id, N, Ln), Ts), ccl_std_name(N) ), Ns0), ccl_sb_not_own(Is, F, Ns0, Ns) -> ccl_sb_walk(Ts, none, [], Os0, []), ccl_sb_named(Ns, Os0, Os), length(Ts, K), ccl_sb_say(Os, F, K) ; true ).
+%% ... a line that the run skipped holds no use, and its tokens keep their places
+ccl_sb_live(F, Ts0, Ts) :- dr_file_skips(F, Sk), ( Sk == [] -> Ts = Ts0 ; findall(T, ( member(T0, Ts0), ( arg(3, T0, L), member(s(A, B), Sk), L >= A, L =< B -> T = gone ; T = T0 ) ), Ts) ).
+%% ... nor a name that a header of the program writes: a member type of a base, a macro's
+ccl_sb_not_own(Is, F, Ns0, Ns) :- findall(H, ( ck_sub_term(X, Is), compound(X), X = include(_, _, file(H, _, _)), atom(H), H \== F, \+ catch(ir_hdr_lib_path(H), _, fail) ), Hs0), sort(Hs0, Hs), findall(HTs, ( member(H, Hs), catch(dr_en_toks(H, HTs), _, fail) ), HTss), length(Hs, K), length(HTss, K),
+    findall(N, ( member(N, Ns0), \+ ( member(HTs, HTss), memberchk(tok(id, N, _), HTs) ), \+ catch(pp_macro(N, _, _), _, fail) ), Ns).
+%% ... of a header that the unit read, by its guard: `map<int, int> m;' with no <map> is another rule's, `no template named 'map''
+ccl_std_name(N) :- atom(N), ccl_std_home(N, _, Rel, _), !, \+ ccl_nm_get('$ccl_prog_names', N, _), upcase_atom(Rel, U0), atom_codes(U0, Cs0), findall(C, ( member(C0, Cs0), ( memberchk(C0, [0'/, 0'.]) -> C = 0'_ ; C = C0 ) ), Cs), atom_codes(U, Cs), atom_concat('_LIBCPP_', U, G), pp_defined(G).
+%% each place of a name, o(Name, Line, Number of the tokens to it, Use), an argument's before the template-id's that holds it; Use is no where the place declares the name
+ccl_sb_walk(Ts, Pv, St, Os, Os1) :- ccl_sb_walk(Ts, 1, Pv, St, Os, Os1).
+ccl_sb_walk([], _, _, _, Os, Os).
+ccl_sb_walk([T|Ts], I, Pv, St0, Os, Os2) :- I1 is I + 1,
+    (   T = tok(id, N, L), \+ memberchk(out, St0), ccl_std_home(N, K, _, _), ( Pv = tok(p, Q, _), memberchk(Q, ['::', '.', '->', '.*', '->*']) -> memberchk(head, St0), U = no ; memberchk(mac, St0) -> U = no ; ccl_sb_use(K, Pv, Ts, St0, U) -> true ; U = no ) -> O = o(N, L, I, U),
+        ( K == tmpl, Ts = [tok(p, '<', _)|_] -> Os = Os1, St = St0, Pv1 = held(O) ; Os = [O|Os1], St = St0, Pv1 = T )
+    ;   T = tok(p, '<', _), ccl_sb_angle(Pv) -> ( Pv = held(O) -> St = [a(O)|St0] ; St = [a(none)|St0] ), Os = Os1, Pv1 = T
+    ;   T = tok(id, std, _), Pv = tok(kw, namespace, _) -> St = St0, Os = Os1, Pv1 = nsstd
+    ;   T = tok(kw, W, _), memberchk(W, [struct, class]), ccl_sb_head(Ts) -> St = [head|St0], Os = Os1, Pv1 = T
+    ;   T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ccl_sb_open(X, Pv, St0, St), Os = Os1, Pv1 = T
+    ;   T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> ccl_sb_shut(St0, St, Os, Os1), Pv1 = T
+    ;   T = tok(p, X, _), memberchk(X, ['>', '>>']), St0 = [a(_)|_] -> ccl_sb_close(St0, St01, Os, Os01), ( X == '>>', St01 = [a(_)|_] -> ccl_sb_close(St01, St, Os01, Os1) ; St = St01, Os1 = Os01 ), Pv1 = T
+    ;   St = St0, Os = Os1, Pv1 = T ),
+    ccl_sb_walk(Ts, I1, Pv1, St, Os1, Os2).
+%% ... the braces of a `namespace std', whose names are bare there; the parentheses of a macro, which may paste or spell what stands in them; and a class's head, whose bases'
+%% names the class's members have bare
+ccl_sb_open('{', nsstd, St, [out|St]) :- !.
+ccl_sb_open('{', _, [head|St], ['{'|St]) :- !.
+ccl_sb_open('(', tok(id, M, _), St, [mac|St]) :- catch(pp_macro(M, _, _), _, fail), !.
+ccl_sb_open(X, _, St, [X|St]).
+ccl_sb_head([tok(id, _, _), tok(p, X, _)|_]) :- memberchk(X, [':', '<']).
+ccl_sb_head([tok(id, _, _), tok(id, final, _)|_]).
+ccl_sb_close([a(O)|St], St, Os, Os1) :- ( O == none -> Os = Os1 ; Os = [O|Os1] ).
+ccl_sb_shut([a(O)|St0], St, Os, Os1) :- !, ccl_sb_close([a(O)|St0], St01, Os, Os01), ccl_sb_shut(St01, St, Os01, Os1).
+ccl_sb_shut([_|St], St, Os, Os).
+ccl_sb_shut([], [], Os, Os).
+ccl_sb_angle(held(_)).
+ccl_sb_angle(tok(kw, _, _)).
+ccl_sb_angle(tok(id, N, _)) :- catch(ccl_known_template(N), _, fail).
+%% what the place says: a declarator's place is none's use, `int list', `*set', `[map]', `{ list, set }'
+ccl_sb_use(K, Pv, Ts, St, U) :- \+ ccl_sb_declares(Pv, Ts, St), ccl_sb_next(K, Ts), ( K == type -> ( Ts = [tok(p, X, _)|_], memberchk(X, ['::', '(', '{']), \+ Pv = tok(kw, new, _) -> U = ident ; U = type ) ; K == tmpl -> ( St = [a(_)|_] -> U = ident ; U = tmpl ) ; U = ident ).
+ccl_sb_declares(held(_), _, _).
+ccl_sb_declares(tok(id, _, _), _, _).
+ccl_sb_declares(tok(p, X, _), _, _) :- memberchk(X, ['*', '&', '&&', '[', '~', ']', ')']).
+ccl_sb_declares(tok(p, X, _), [T|_], _) :- memberchk(X, ['>', '>>']), \+ T = tok(id, _, _), \+ T = tok(p, '<', _).
+ccl_sb_declares(tok(p, X, _), [tok(p, Y, _)|_], St) :- memberchk(X, ['{', ',']), memberchk(Y, [',', '}', '=', ']']), \+ St = [a(_)|_].
+ccl_sb_declares(tok(kw, W, _), _, _) :- \+ memberchk(W, [const, volatile, static, extern, inline, constexpr, constinit, thread_local, mutable, explicit, virtual, friend, typedef, throw, return, new, else, do, case, sizeof, public, private, protected, noexcept, requires, co_return, co_yield, co_await]).
+ccl_sb_next(obj, [tok(p, X, _)|_]) :- memberchk(X, ['<<', '>>', '.']).
+ccl_sb_next(man, [tok(p, X, _)|_]) :- memberchk(X, [';', '<<', ')', ',']).
+ccl_sb_next(tmpl, [tok(p, '<', _)|_]).
+ccl_sb_next(type, [tok(id, _, _)|_]).
+ccl_sb_next(type, [tok(p, X, _)|_]) :- memberchk(X, ['*', '&', '&&', '::', '(', '{', '>', '>>', ')', ',']).
+ccl_sb_next(type, [tok(kw, W, _)|_]) :- memberchk(W, [const, operator]).
+%% the names whose every place is a use
+ccl_sb_named(Ns, Os0, Os) :- findall(N, ( member(N, Ns), \+ memberchk(o(N, _, _, no), Os0) ), Ns1), findall(O, ( member(O, Os0), O = o(N, _, _, _), memberchk(N, Ns1) ), Os).
+ccl_sb_say([], _, _).
+ccl_sb_say([o(N, L, I, U)|Os], F, K) :- ccl_std_home(N, _, Rel, Tx), !, ccl_sb_word(U, N, W), atomic_list_concat(['\'std::', N, '\' declared here'], NW), ( catch(ccl_sb_home(Rel, Tx, P, HL), _, fail) -> ccl_ref_note(F, L, [W], [n(P, HL, [NW])]) ; true ), R is K - I, ccl_refuse_on(F, L, [W], left(R)), ccl_sb_say(Os, F, K).
+ccl_sb_word(type, N, W) :- atomic_list_concat(['unknown type name \'', N, '\'; did you mean \'std::', N, '\'?'], W).
+ccl_sb_word(tmpl, N, W) :- atomic_list_concat(['no template named \'', N, '\'; did you mean \'std::', N, '\'?'], W).
+ccl_sb_word(ident, N, W) :- atomic_list_concat(['use of undeclared identifier \'', N, '\'; did you mean \'std::', N, '\'?'], W).
+%% the declaration's line in the header, by its own text as clang 23's libc++ has it; another libc++ that writes it otherwise has no note
+ccl_sb_home(Rel, Tx, P, L) :- ccl_include_path(Ds), member(D, Ds), atom(D), sub_atom(D, _, _, 0, 'c++/v1'), ccl_dir_file(D, Rel, P), !, dr_file_lines(P, Ss), nth1(L, Ss, S0), atom_string(A, S0), ccl_sb_trimmed(A, Tx), !.
+ccl_sb_trimmed(A, Tx) :- sub_atom(A, B, _, 0, Tx), sub_atom(A, 0, B, _, H), atom_codes(H, Cs), \+ ( member(C, Cs), C =\= 0' , C =\= 9 ), !.
+ccl_std_home(string, type, '__fwd/string.h', 'using string = basic_string<char>;').
+ccl_std_home(wstring, type, '__fwd/string.h', 'using wstring = basic_string<wchar_t>;').
+ccl_std_home(u16string, type, '__fwd/string.h', 'using u16string = basic_string<char16_t>;').
+ccl_std_home(u32string, type, '__fwd/string.h', 'using u32string = basic_string<char32_t>;').
+ccl_std_home(string_view, type, '__fwd/string_view.h', 'typedef basic_string_view<char> string_view;').
+ccl_std_home(basic_string, tmpl, 'string', 'class basic_string {').
+ccl_std_home(vector, tmpl, '__vector/vector.h', 'class vector {').
+ccl_std_home(array, tmpl, 'array', 'struct array {').
+ccl_std_home(deque, tmpl, 'deque', 'class deque {').
+ccl_std_home(list, tmpl, 'list', 'class list : private __list_imp<_Tp, _Alloc> {').
+ccl_std_home(forward_list, tmpl, 'forward_list', 'class forward_list : private __forward_list_base<_Tp, _Alloc> {').
+ccl_std_home(map, tmpl, 'map', 'class map {').
+ccl_std_home(multimap, tmpl, 'map', 'class multimap {').
+ccl_std_home(set, tmpl, 'set', 'class set {').
+ccl_std_home(multiset, tmpl, 'set', 'class multiset {').
+ccl_std_home(unordered_map, tmpl, 'unordered_map', 'class unordered_map {').
+ccl_std_home(unordered_set, tmpl, 'unordered_set', 'class unordered_set {').
+ccl_std_home(unordered_multimap, tmpl, 'unordered_map', 'class unordered_multimap {').
+ccl_std_home(unordered_multiset, tmpl, 'unordered_set', 'class unordered_multiset {').
+ccl_std_home(stack, tmpl, 'stack', 'class stack {').
+ccl_std_home(queue, tmpl, 'queue', 'class queue {').
+ccl_std_home(priority_queue, tmpl, 'queue', 'class priority_queue {').
+ccl_std_home(pair, tmpl, '__utility/pair.h', 'struct pair').
+ccl_std_home(tuple, tmpl, 'tuple', 'class _LIBCPP_NO_SPECIALIZATIONS tuple {').
+ccl_std_home(optional, tmpl, 'optional', 'class _LIBCPP_DECLSPEC_EMPTY_BASES optional').
+ccl_std_home(variant, tmpl, 'variant', 'class _LIBCPP_DECLSPEC_EMPTY_BASES _LIBCPP_NO_SPECIALIZATIONS variant').
+ccl_std_home(any, type, 'any', 'class any {').
+ccl_std_home(function, tmpl, '__functional/function.h', 'class function; // undefined').
+ccl_std_home(unique_ptr, tmpl, '__memory/unique_ptr.h', 'class _LIBCPP_UNIQUE_PTR_TRIVIAL_ABI unique_ptr {').
+ccl_std_home(shared_ptr, tmpl, '__memory/shared_ptr.h', 'class _LIBCPP_SHARED_PTR_TRIVIAL_ABI shared_ptr {').
+ccl_std_home(weak_ptr, tmpl, '__memory/shared_ptr.h', 'class _LIBCPP_SHARED_PTR_TRIVIAL_ABI weak_ptr {').
+ccl_std_home(bitset, tmpl, 'bitset', 'class bitset : private __bitset<_Size == 0 ? 0 : (_Size - 1) / (sizeof(size_t) * CHAR_BIT) + 1, _Size> {').
+ccl_std_home(initializer_list, tmpl, 'initializer_list', 'class _LIBCPP_NO_SPECIALIZATIONS initializer_list {').
+ccl_std_home(atomic, tmpl, '__atomic/atomic.h', 'struct atomic : public __atomic_base<typename __check_atomic_mandates<_Tp>::type> {').
+ccl_std_home(thread, type, '__thread/thread.h', 'class _LIBCPP_EXPORTED_FROM_ABI thread {').
+ccl_std_home(mutex, type, '__mutex/mutex.h', 'class _LIBCPP_EXPORTED_FROM_ABI _LIBCPP_CAPABILITY("mutex") mutex {').
+ccl_std_home(lock_guard, tmpl, '__mutex/lock_guard.h', 'class _LIBCPP_SCOPED_LOCKABLE lock_guard {').
+ccl_std_home(unique_lock, tmpl, '__mutex/unique_lock.h', 'class unique_lock {').
+ccl_std_home(ostream, type, '__fwd/ostream.h', 'using ostream = basic_ostream<char>;').
+ccl_std_home(istream, type, '__fwd/istream.h', 'using istream  = basic_istream<char>;').
+ccl_std_home(iostream, type, '__fwd/istream.h', 'using iostream = basic_iostream<char>;').
+ccl_std_home(stringstream, type, '__fwd/sstream.h', 'using stringstream  = basic_stringstream<char>;').
+ccl_std_home(ostringstream, type, '__fwd/sstream.h', 'using ostringstream = basic_ostringstream<char>;').
+ccl_std_home(istringstream, type, '__fwd/sstream.h', 'using istringstream = basic_istringstream<char>;').
+ccl_std_home(ifstream, type, '__fwd/fstream.h', 'using ifstream = basic_ifstream<char>;').
+ccl_std_home(ofstream, type, '__fwd/fstream.h', 'using ofstream = basic_ofstream<char>;').
+ccl_std_home(fstream, type, '__fwd/fstream.h', 'using fstream  = basic_fstream<char>;').
+ccl_std_home(exception, type, '__exception/exception.h', 'class _LIBCPP_EXPORTED_FROM_ABI exception {').
+ccl_std_home(runtime_error, type, 'stdexcept', 'class _LIBCPP_EXPORTED_FROM_ABI runtime_error : public exception {').
+ccl_std_home(logic_error, type, 'stdexcept', 'class _LIBCPP_EXPORTED_FROM_ABI logic_error : public exception {').
+ccl_std_home(invalid_argument, type, 'stdexcept', 'class _LIBCPP_EXPORTED_FROM_ABI invalid_argument : public logic_error {').
+ccl_std_home(out_of_range, type, 'stdexcept', 'class _LIBCPP_EXPORTED_FROM_ABI out_of_range : public logic_error {').
+ccl_std_home(bad_alloc, type, '__new/exceptions.h', 'class _LIBCPP_EXPORTED_FROM_ABI bad_alloc : public exception {').
+ccl_std_home(cout, obj, 'iostream', 'extern _LIBCPP_EXPORTED_FROM_ABI ostream cout;').
+ccl_std_home(cin, obj, 'iostream', 'extern _LIBCPP_EXPORTED_FROM_ABI istream cin;').
+ccl_std_home(cerr, obj, 'iostream', 'extern _LIBCPP_EXPORTED_FROM_ABI ostream cerr;').
+ccl_std_home(clog, obj, 'iostream', 'extern _LIBCPP_EXPORTED_FROM_ABI ostream clog;').
+ccl_std_home(endl, man, '__ostream/basic_ostream.h', '_LIBCPP_HIDE_FROM_ABI inline basic_ostream<_CharT, _Traits>& endl(basic_ostream<_CharT, _Traits>& __os) {').
+ccl_std_home(numeric_limits, tmpl, 'limits', 'class numeric_limits : private __libcpp_numeric_limits<_Tp> {').
+ccl_std_home(less, tmpl, '__functional/operations.h', 'struct less : __binary_function<_Tp, _Tp, bool> {').
+ccl_std_home(greater, tmpl, '__functional/operations.h', 'struct greater : __binary_function<_Tp, _Tp, bool> {').

@@ -728,6 +728,7 @@ autolist|w|autolist4.cpp|
 autolist|w|autolist5.cpp|
 autolist|r|autolist6.cpp|
 autolist|w|autolist7.cpp|
+autolist|w|autolist8.cpp|
 lamcap|r|lamcap1.cpp|
 lamcap|w|lamcap2.cpp|
 ovrsig|r|ovrsig12.cpp|
@@ -737,6 +738,7 @@ refvalue|w|refvalue11.cpp|
 statptr|r|statptr1.c|
 statptr|r|statptr2.cpp|
 statptr|w|statptr3.c|
+statptr|r|statptr4.c|
 statptr|f|statptr_bad1.c|
 statptr|f|statptr_bad2.cpp|
 statptr|f|statptr_bad3.cpp|
@@ -824,3 +826,8 @@ tmplconf|w|tmplconf1.cpp|
 noplace|w|noplace1.cpp|
 oolimpl|w|oolimpl1.cpp|
 dfltcand|w|dfltcand1.cpp|
+stdbare|w|stdbare1.cpp|-ferror-limit=0
+stdbare|w|stdbare2.cpp|-ferror-limit=0
+stdbare|r|stdbare3.cpp|
+stdbare|r|stdbare4.cpp|
+stdbare|r|stdbare5.cpp|
