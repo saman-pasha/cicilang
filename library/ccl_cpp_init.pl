@@ -737,7 +737,7 @@ cpp_anon_field(UT, F, FT) :- ccl_members_of(UT, Ms), memberchk(member(FT, F, _),
 cpp_agg_fill([], _, _, _, _, _, []).
 cpp_agg_fill([member(MT, N, _)|Ds], I, Slots, C, Defs, Ks, [item([], V)|Is]) :-
     (   memberchk(I-V0, Slots) -> G = yes(V0)
-    ;   memberchk(N-D0, Defs) -> cpp_dflt_unhide(D0, C, D), once(cpp_in_class(C, cpp_agg_default(C, D, D0))), cpp_agg_named(D0, Ks, D2), \+ cpp_mentions(D2, this), G = yes(D2)
+    ;   memberchk(N-D0, Defs) -> cpp_dflt_unhide(D0, C, D), once(cpp_in_class(C, cpp_agg_default(C, D, D1))), cpp_agg_named(D1, Ks, D2), \+ cpp_mentions(D2, this), G = yes(D2)
     ;   G = no ),
     cpp_agg_member(MT, G, V), I1 is I + 1, ( V = init(_) -> Ks1 = Ks ; Ks1 = [N-V|Ks] ), cpp_agg_fill(Ds, I1, Slots, C, Defs, Ks1, Is).
 %% a default member initializer that names a member before it, `int b = a + 1;' (1.6.196; [class.mem.general]/12), has that member's value where it is

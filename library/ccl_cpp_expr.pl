@@ -183,6 +183,8 @@ cpp_expr(Ctx, scoped(Path, N), E) :- atom(N), cpp_enumerator(Ctx, Path, N, V), !
 %% A QUALIFIED NAME OF AN OBJECT OF THE PROGRAM'S THAT NO LOCAL HIDES IS THE OBJECT, BY ITS BARE NAME (1.6.214; [expr.prim.id.qual], [basic.lookup.qual]):
 %% `int *p = &::v; ... *p' was refused by the safe part, `plain pointer not consumed: 'p'', and `::tab[i]' of a constexpr array was no
 %% constant, since each later pass asks an id/1 what it is and the path went through to them as it was read
+%% ... an overload set by its path where the class has a member of its name keeps the path (1.6.214): `struct M { int (*k)(int) = &n::k; };' over two functions n::k was `reference to overloaded function could not be resolved'
+cpp_expr(_, scoped(P, N), scoped(P, N)) :- atom(N), nb_getval('$cpp_in_lib', no), cpp_member_hides(N), cpp_ns_only(P), ( cpp_ns_key(P, N, F) -> true ; F = N ), cpp_fn_valset(F), !.
 cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_plain_global(P, N), !, cpp_expr(none, id(N), E).
 cpp_expr(_, scoped(Path, N), id(GName)) :- atom(N), ( cpp_ns_key(Path, N, K) -> true ; K = N ), cpp_global_var(K, GName), !.   % ... a deeper namespace's colliding object by its key (0.100)   % `std::cout': a library header's extern GLOBAL, by the symbol the shipped binary exports (a scoped name is flattened in the lowering, so it must be taken here)
 cpp_expr(_, scoped(P, N), global_fn(N)) :- atom(N), cpp_hidden_function(P, N), !.   % `::k' NAMED AS A VALUE beside a local of its name, the file's function (1.6.34, cpp_global_callee/2): it was the local's value
@@ -1985,7 +1987,7 @@ cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_a
 cpp_call(Ctx, tname(N), As, E) :- atom(N), !, cpp_call(Ctx, id(N), As, E).   % A TEMPLATE TEMPLATE PARAMETER CALLED, `_Container(std::declval<_Range>())' (0.132): its template's name, the arguments deduced from the call ([over.match.class.deduct]) -- libc++'s `ranges::to<std::vector>(r)' finds its container so, and the call reached the decltype untyped
 cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
-cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, ( member(init([item([], X)]), As), '$cpp_fn'(F, _, Ps, _, _), member(P, Ps), cpp_param_type_of(P, PT), cpp_braced_lvalue(PT, X) -> cpp_refuse_nofn(F, As) ; true ), cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
+cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, ( member(init([item([], X)]), As), '$cpp_fn'(F, _, Ps, _, _), member(P, Ps), cpp_param_type_of(P, PT), ( cpp_braced_lvalue(PT, X) ; cpp_braced_scalar_arg(P, init([item([], X)]), _) ) -> cpp_refuse_nofn(F, As) ; true ), cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_template(F, _, Item), cpp_fn_item(Item, _), cpp_fn_twin(F, As, Ps, D), !, cpp_free_call(F, Ps, D, As, E).   % a function before a template of the same parameters
 cpp_call(_, id(F), As, E) :- atom(F), \+ cpp_local(F), cpp_std_unseen(F, As), cpp_fn_best(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % the program's own function beside std's template of its name, which no using and no argument brings (1.6.214)
@@ -2162,6 +2164,7 @@ cpp_braced_lvalue(PT0, X) :- nonvar(X), X \= init(_), nb_getval('$cpp_in_lib', n
 cpp_list_misfits(F, As) :- atom(F), \+ catch('$cpp_lib'(F), _, fail), \+ catch('$cpp_tmpl'(F, _, _), _, fail), findall(Ps, catch('$cpp_fn'(F, _, Ps, _, _), _, fail), Pss), Pss = [_|_], \+ ( member(Ps, Pss), \+ cpp_list_misfit(Ps, As, _, _) ).
 %% ... an lvalue of the class in braces for an rvalue reference to it ([dcl.init.list]/3.9; 1.6.214): `k({a})' over `k(A &&)' bound a, with no word
 cpp_list_misfit([P|_], [A|_], PT, A) :- nonvar(A), A = init([item([], X)]), cpp_param_type_of(P, PT), cpp_braced_lvalue(PT, X), !.
+cpp_list_misfit([P|_], [A|_], PT, A) :- cpp_braced_scalar_arg(P, A, X), \+ \+ cpp_braced_scalar_words(P, X, _), !, cpp_param_type_of(P, PT).
 cpp_list_misfit([P|Ps], [A|As], T, A1) :- ( nonvar(A), A = init(Is), ( Is = [_, _|_] ; Is = [item([], X)], nonvar(X), X = init([_|_]) ), cpp_param_type_of(P, PT0), catch(cpp_type(PT0, PT), _, fail), catch(cpp_braced_scalar_type(PT), _, fail), \+ PT = ref(_, _), \+ PT = rref(_, _) -> T = PT, A1 = A ; cpp_list_misfit(Ps, As, T, A1) ).
 %% ... and of the program's template that its arguments deduce not (1.6.196; [temp.deduct.call]): `t(3)' over `template <class T> void t(T *)' was
 %% `not lowered yet: cannot_deduce('T')' at no line
@@ -2281,11 +2284,22 @@ cpp_copy_init_void(I, T, Args, L) :- ( I \= ctor(_), I \= init(_), I \== none, A
 %% template, whose deduction takes the value as it is, is never asked
 %% ... AND ONE THAT NO CONSTRUCTOR TAKES (1.6.214, cpp_class_arg_none/2): `K k = 1;' over `K(int, int)' was direct-initialization's `no matching
 %% constructor for initialization of 'K''
-cpp_copy_init_users(initializing, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), catch('$cpp_mem_del'(C, '$ctor', _, [P], _), _, fail), \+ cpp_class_of_type_of(A, C), cpp_args_fit([P], [A]), cpp_copy_init_none(T, C, A), cpp_arg_words(A, AS), !,   % a deleted constructor's conversion, `S h = 3;' (1.6.214)
-    ir_type_aka(T, CS), nb_setval('$ir_fail_note', gone([del(C, ctor)])), cpp_refuse(L, fault(['conversion function from \'', AS, '\' to \'', CS, '\' invokes a deleted function'])).
+cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), memberchk(K, [initializing, returning]), cpp_class_of_type(T, C), cpp_del_conv(T, A, W, Ns), !, C = C, cpp_refuse(L, with_notes(W, Ns)).   % a deleted constructor's conversion, `S h = 3;', and a return's value (1.6.214)
 cpp_copy_init_users(K, T, A, L) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(T, C), cpp_copy_init_none(T, C, A), !,
     ( cpp_arg_words(A, AS) -> true ; ( cpp_string_literal(A, AT) -> true ; cpp_arg_type(A, AT0), ccl_unref(AT0, AT) ), ir_type_aka(AT, AS) ), ir_type_aka(T, CS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(K, AS, CS), Ns, W), cpp_refuse(L, W).
 cpp_copy_init_users(_, _, _, _).
+%% ... the constructor that a value of another type chooses, one declared deleted and not explicit ([over.best.ics]/4, [dcl.fct.def.delete]/2; 1.6.214): by value its words with the conversion's two
+%% types, for a reference clang++'s `attempt to use a deleted function'. It was `no matching function for call to 'f'' at an argument and `no viable conversion from returned value' at a return
+cpp_del_conv(T0, A, W, [N]) :- nb_getval('$cpp_in_lib', no), ( T0 = ref(_, T) -> cpp_type_const(T) ; T0 = rref(_, T) -> true ; T = T0 ), cpp_class_of_type(T, C), \+ cpp_lib_class(C), catch('$cpp_mem_del'(C, '$ctor', Qs, [P], _), _, fail), \+ ( is_list(Qs), memberchk(explicit, Qs) ),
+    \+ A = init(_), \+ cpp_class_of_type_of(A, C), cpp_args_fit([P], [A]), cpp_copy_init_none(T, C, A), cpp_arg_words(A, AS), '$cpp_del_line'(C, '$ctor', [P1], L), P1 =@= P, !, cpp_class_bare(C, S), N = n(in(C, L), ['\'', S, '\' has been explicitly marked deleted here']),
+    ( T0 == T -> ir_type_aka(T, CS), W = fault(['conversion function from \'', AS, '\' to \'', CS, '\' invokes a deleted function']) ; W = deleted_use ).
+%% ... of a call: the one function whose arguments fit so, its parameter's note under a value's
+cpp_refuse_del_conv(Cs, As) :- nb_getval('$cpp_in_lib', no), length(As, N), findall(Pl-Ps, ( member(cand(Pl, _, Ps, _, _), Cs), cpp_arity_fits(Ps, N), cpp_del_conv_fits(Ps, As) ), [Pl1-Ps1]), nth1(I, As, A), nth1(I, Ps1, P), cpp_param_type_of(P, T0), catch(cpp_type(T0, T), _, fail), catch(cpp_del_conv(T, A, W, Ns), _, fail), !,
+    ( W == deleted_use -> Ns1 = Ns ; arg(2, P, PN), cpp_param_note(PN, Ws), append(Ns, [n(Pl1, Ws)], Ns1) ), cpp_refuse_prog(with_notes(W, Ns1)).
+cpp_refuse_del_conv(_, _).
+cpp_del_conv_fits([], _).
+cpp_del_conv_fits(_, []) :- !.
+cpp_del_conv_fits([P|Ps], [A|As]) :- ( cpp_args_fit([P], [A]) -> true ; cpp_param_type_of(P, T0), catch(cpp_type(T0, T), _, fail), catch(cpp_del_conv(T, A, _, _), _, fail) ), !, cpp_del_conv_fits(Ps, As).
 cpp_copy_init_none(T, C, A) :- ( cpp_copy_init_misfit(C, A) -> true ; cpp_explicit_alone(C, A) -> true ; cpp_class_arg_none(T, A) ), !.
 %% ... AND ONE THAT THE VALUE'S CONVERSION FUNCTION MAKES ([over.match.copy]/1.2; 1.6.113): where no converting constructor takes the
 %% value by a standard conversion, the value's conversion function to the class is the candidate, its result the object, elided:
@@ -2939,6 +2953,8 @@ cpp_arg_plain_words([P|Ps], [A|As], W) :- ( cpp_rc_plain_misfit(P, A, param_mism
 cpp_arg_misfit_words([P|Ps], [A|As], W) :- ( cpp_arg_misfit_word(P, A, W0) -> W = W0 ; cpp_arg_misfit_words(Ps, As, W) ).
 cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT), cpp_set_arg_misfit(PT, A), !, cpp_set_misfit(A, PT, W).   % an overload set's name, none of whose functions the parameter takes (1.6.214)
 cpp_arg_misfit_word(P, A, W) :- A == nullptr, !, cpp_param_type_of(P, PT0), catch(ccl_resolve_type(PT0, RT0), _, fail), cpp_null_param_word(PT0, RT0, W).   % `nullptr' for a scalar (1.6.74), below
+cpp_arg_misfit_word(P, A, W) :- cpp_braced_scalar_arg(P, A, X), !, cpp_braced_scalar_words(P, X, W).
+cpp_arg_misfit_word(P, A, with_notes(W, Ns)) :- cpp_param_type_of(P, T0), catch(cpp_type(T0, T), _, fail), catch(cpp_del_conv(T, A, W, Ns), _, fail), !.   % ... a deleted constructor's conversion (1.6.214)
 cpp_arg_misfit_word(P, A, W) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), ( catch(cpp_default_ctor_fault(PT, init(Items), W0), error(not_lowered(_), _), fail) -> W = W0 ; cpp_cand_arg(call, fn, PT1, A, V, _), cpp_cand_arg_word(V, PT1, A, W) ).   % ... a braced list, the list's own words (1.6.65)
 cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), cpp_cref_unmet(PT, A), !, cpp_cref_words(PT, A, W).   % a pointer for a const number's reference (1.6.214)
 cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, RT), _, fail), \+ RT = ref(_, _), \+ RT = rref(_, _),
@@ -2968,8 +2984,14 @@ cpp_cand_arg_word(known(AS, _, _), PT, A, W) :- !, ccl_unref(PT, X), ir_type_aka
 cpp_cand_arg_word(rvalue, PT, A, rref_lvalue_bind(XS, AS)) :- ccl_unref(PT, X), ir_type_aka(X, XS), cpp_arg_words(A, AS).
 cpp_cand_arg_word(lvalue, PT, A, ref_temp_bind('non-const', XS, AS)) :- ccl_unref(PT, X), ir_type_aka(X, XS), cpp_arg_words(A, AS).
 cpp_cand_arg_word(lose(_, Q, N), PT, A, ref_drops_bind(XS, AS, Q, N)) :- ccl_unref(PT, X), ir_type_aka(X, XS), cpp_arg_words(A, AS).
+%% ... A LIST OF ONE VALUE FOR A SCALAR PARAMETER CONVERTS AS THE VALUE DOES (1.6.214; [over.ics.list]/10): `h({1})' over `void h(int *)', `s.m({1})', `S s({1})' over `S(int *)' and `h({}, {"a"})' over
+%% `void h(int, char)' were built with no word, the value's bits the parameter's
+cpp_braced_scalar_arg(P, A, X) :- nonvar(A), A = init([item([], X)]), nonvar(X), X \= init(_), nb_getval('$cpp_in_lib', no), cpp_param_type_of(P, PT0),
+    catch(( cpp_type(PT0, PT), ( PT = ref(_, T) -> cpp_type_const(T) ; PT = rref(_, T) -> true ; T = PT ), cpp_braced_scalar_type(T), once(ccl_resolve_type(T, RT)), ( ccl_is_arith(RT) -> true ; RT = ptr(_, _) -> true ; cpp_enum_place(RT, _) ) ), _, fail), !.
+cpp_braced_scalar_words(P, X, W) :- ( catch(cpp_arg_misfit_word(P, X, W0), _, fail) -> true ; catch(cpp_arg_plain_words([P], [X], W0), _, fail) ), !, W = W0.
 %% the note of a one member's argument, `passing argument to parameter 'k' here' (1.6.196; F34 of the list), at the member's line, and the
 %% words of several, each a note
+cpp_passing(_, _, _, _, with_notes(deleted_use, Ns), with_notes(deleted_use, Ns)) :- !.
 cpp_passing(C, M, Ps, As, W00, W) :- ( cpp_misfit_nth(Ps, As, 1, I), findall(PsR, ( cpp_class_method(C, M, _, _, PsR, _), length(PsR, NR), length(Ps, NR) ), [PsW]), nth1(I, PsW, PW), cpp_param_type_of(PW, PT), cpp_passing_type(W00, D, D1, W0), cpp_src_shown(PT, C, D, D1) -> true ; W0 = W00 ),   % the parameter's type as the member writes it (1.6.214)
     (   cpp_misfit_param(Ps, As, P, A), cpp_member_line(C, M, L) -> P =.. [param, _, N|_], ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ),
         ( A = init(_), \+ W0 = with_notes(ref_member_uninit(_), _) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),   % clang++ says it twice of a value in braces
@@ -3994,11 +4016,12 @@ cpp_scoped_op_check(_, _, _).
 cpp_scoped_op_word(Op, A, [], W) :- memberchk(Op, ['-', '+', '~', '!']), !, cpp_scoped_enum_typed(A, S), W = unary_operand(S).
 cpp_scoped_op_word('*', A, [], pointer_operand(indirection, S)) :- !, cpp_scoped_enum_typed(A, S).
 cpp_scoped_op_word('[]', _, [B], index_operand) :- !, cpp_scoped_enum_typed(B, _).
-cpp_scoped_op_word(Op, A, [B], _) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '<=>', ',']), ( Op == ',' -> true ; cpp_scoped_enum_typed(A, S), cpp_scoped_enum_typed(B, S1), S == S1 ), !, fail.
+cpp_scoped_op_word(Op, A, [B], _) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '<=>', ',']), ( Op == ',' -> true ; cpp_scoped_enum_typed(A, S), cpp_scoped_enum_typed(B, S1), ( S == S1 -> true ; cpp_enum_key(A, K), cpp_enum_key(B, K1), K == K1 ) ), !, fail.   % (one by its alias's name and one by its own are of one type)
 cpp_scoped_op_word(Op, A, [B], W) :- cpp_src_words(( cpp_arg_words(A, TA), cpp_arg_words(B, TB) )),
     ( cpp_assign_op(Op) -> Xs = [B-A] ; Xs = [A-B, B-A] ), ( nb_current('$cpp_line', L) -> true ; L = 0 ), findall(n(L, ['no implicit conversion for scoped enum; consider casting to underlying type']), ( member(X-Y, Xs), cpp_scoped_enum_typed(X, _), cpp_integral_operand(Y), \+ ( cpp_assign_op(Op), cpp_scoped_enum_typed(Y, _) ) ), Ns),
     ( Ns == [] -> W = binary_operands(TA, TB) ; W = with_notes(binary_operands(TA, TB), Ns) ).
-%% an operand of an enumeration type, of any kind, and its type's text
+%% an operand of an enumeration type, of any kind, and its type's text; the enumeration's own name
+cpp_enum_key(X, K) :- catch(( ccl_type_of(X, T0), ccl_unref(T0, T), once(ccl_resolve_type(T, R)), R = base(_, Ss), member(Y, Ss), compound(Y), ( Y = enum(K, _) ; Y = enum_class(K, _) ) ), _, fail), atom(K), K \== anon, !.
 %% ... and an object that `auto' gave the enumeration has its bare name (1.6.214): `auto c = static_cast<Color>(5); c == Color::green' was refused, 'enum Color' beside 'Color'
 cpp_enum_text(S0, S) :- ( atom_concat('enum ', S, S0) -> true ; S = S0 ).
 cpp_enum_typed(X, S) :- catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), once(ccl_resolve_type(T, R)), R = base(_, Ss), member(Y, Ss), compound(Y), ( Y = enum(_, _) ; Y = enum_class(_, _) ), ir_unqual(T, T1), ir_type_aka(T1, S0), cpp_enum_text(S0, S) ), _, fail), !.
