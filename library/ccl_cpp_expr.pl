@@ -1136,7 +1136,6 @@ cpp_ptr_pair_word(_, A, B, _) :- ( cpp_fn_set_src(A) ; cpp_fn_set_src(B) ), !, f
 cpp_ptr_pair_word(Op, A, B, W) :- cpp_ptr_kind(A, KA, TA), cpp_ptr_kind(B, KB, TB), ( KA = ptr(_) ; KB = ptr(_) ), !, cpp_ptr_pair_word_(Op, KA, KB, A, B, TA, TB, W0),
     ( W0 = binary_operands(_, _) -> cpp_ptr_arr_text(A, TA, TA1), cpp_ptr_arr_text(B, TB, TB1), W = binary_operands(TA1, TB1) ; W = W0 ).
 %% ... an operand's array is named as one, `'int[3]' and 'double'' (1.6.214; clang's InvalidOperands), a parameter's as its pointer
-cpp_ptr_arr_text(X, _, T) :- cpp_string_literal(X, AT), ir_type_aka(AT, T0), !, ( sub_atom(T0, 0, _, _, 'const ') -> T = T0 ; atom_concat('const ', T0, T) ).
 cpp_ptr_arr_text(X, T0, T) :- ( \+ ( X = id(N), atom(N), ccl_arr_param(N) ), catch(( ccl_type_of(X, X0), X0 \== unknown, ccl_unref(X0, X1), ccl_resolve_type(X1, arr(_, _)), ir_type_aka(X1, T1) ), _, fail) -> T = T1 ; T = T0 ).
 cpp_ptr_pair_word_('+', ptr(_), ptr(_), _, _, TA, TB, binary_operands(TA, TB)) :- !.
 cpp_ptr_pair_word_(Op, ptr(PA), K, _, _, _, _, W) :- memberchk(Op, ['+', '-']), memberchk(K, [int, enum]), cpp_ptr_arith_word(PA, W), !.
