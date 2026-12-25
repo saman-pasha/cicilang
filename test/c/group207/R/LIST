@@ -318,3 +318,6 @@ mended|w|n1_latemem2.cpp|-std=c++20
 mended|w|n1_latemem3.cpp|
 mended|r|n1_latemem4.cpp|
 mended|r|n1_latemem5.cpp|
+mended|w|n1_oolret1.cpp|
+mended|r|n1_oolret2.cpp|
+mended|w|n1_statref.cpp|

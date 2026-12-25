@@ -1,6 +1,7 @@
 struct S { static const int k = 0; int g; static int f(); static const int m = f(); int b : f(); };
 struct A { struct B { int k; constexpr B(int j) : k(j) {} }; static constexpr B b = B(3); };
-struct C { static constexpr int f(int a) { return a; } static const int m = f(2); int b : f(3); enum { E = f(4) }; };
+struct C { static constexpr int f(int a) { return a; } static const int m = f(2); int b : f(3); };
+struct C4 { static constexpr int f(int a) { return a; } enum { E = f(4) }; };
 struct C3 { static constexpr int f(int a) { return a; } int arr[f(5)]; };
 struct C2 { static constexpr int f(int a) { return a; } static_assert(f(1) == 1); };
 struct D { static constexpr int f() { return 1; } struct E { static constexpr int z = f(); }; };
