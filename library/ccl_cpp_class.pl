@@ -654,7 +654,11 @@ cpp_nested_names(L, C, Ms) :-
             ( cpp_ctype_put(C, N, base([], [typedef(Name)])),
               cpp_enum_members(Spec, Es), ccl_note_tag(Name, Es), cpp_note_nested_enum(N), ( functor(Spec, enum_class, _) -> cpp_note_nested_enum(scoped(Name)) ; true ) ) ).    % in the tag table AT ONCE: a member's type names it while the class is being declared
 cpp_nested_classes(L, C, Ms) :- forall( ( member(M, Ms), cpp_nested_name(M, N, NMs), NMs \== none ), cpp_nested_class(L, C, N, NMs, M) ),
-    forall( ( member(M, Ms), cpp_nested_enum(C, M, _, Name, Spec) ), ( ( catch('$cpp_inst'(C, _), _, fail) -> arg(2, Spec, Es), cpp_in_class(C, cpp_enum_fits(L, C, Es, all)) ; true ), cpp_nested_enum_item(L, Name, Spec) ) ).
+    forall( ( member(M, Ms), cpp_nested_enum(C, M, _, Name, Spec) ), ( ( catch('$cpp_inst'(C, _), _, fail) -> arg(2, Spec, Es), cpp_in_class(C, cpp_enum_fits(L, C, Es, all)) ; true ), Spec =.. [F, _, Es0], cpp_enum_own_base(C, Es0, Es1), Spec1 =.. [F, Name, Es1], cpp_nested_enum_item(L, Name, Spec1) ) ).
+%% ... ITS FIXED TYPE A TYPE OF ITS CLASS IS THAT TYPE (1.6.219; [basic.scope.class]/1): `struct S { typedef short sh; enum E : sh { I }; E e; };' was `unknown type name 'sh'', and a member of the
+%% enumeration `no member named 'e' in 'S''; a block's of a member function too, whose size was an int's with no word
+cpp_enum_own_base(C, [enum_base(B)|Es], [enum_base(B1)|Es]) :- nb_getval('$cpp_in_lib', no), catch(cpp_in_class(C, cpp_type(B, B1)), _, fail), !.
+cpp_enum_own_base(_, Es, Es).
 %% A NESTED ENUM is a type of the class that holds it, as a nested class is: `ios_base::seekdir', which libc++'s
 %% basic_streambuf writes in three of its methods and which refused as no_member_type -- only a typedef, a nested
 %% class and a nested union were class-scope types. The enum is ONE TAG at file scope under the mangled name
@@ -752,6 +756,7 @@ cpp_enum_quals_list([], []).
 cpp_enum_quals_list([X|Xs], [Y|Ys]) :- cpp_enum_quals(X, Y), cpp_enum_quals_list(Xs, Ys).
 %% ... the size of the class's own type, not of the file's of its name (1.6.214; [basic.scope.class]/1): `struct S { double v; }; template <class T> struct G { struct S { T v; }; enum { A = sizeof(S) }; };'
 %% was the file's S, eight, with no word
+cpp_own_size(sizeof(X), sizeof_type(T)) :- nonvar(X), X = id(N), cpp_enumr_size(N, T), !.
 cpp_own_size(E0, E) :- compound(E0), ( E0 = sizeof_type(T) ; E0 = alignof_type(T) ), nb_getval('$cpp_in_lib', no), cpp_names_own_type(T), catch(cpp_unevaluated(cpp_expr(none, E0, E)), _, fail), !.
 %% a type that names one that the class being walked, or a base or a holder of it, has by the name
 cpp_names_own_type(T) :- cpp_class_ctx(C), atom(C), C \== none, once(( ck_sub_term(X, T), compound(X), ( X = typedef(N) ; X = struct(N, none) ; X = union(N, none) ; X = class(N, none) ), atom(N), catch(cpp_class_typedef(C, N, _, _), _, fail) )).

@@ -820,7 +820,7 @@ cpp_inc_handler(U, T) :- catch(ccl_resolve_type(T, ptr(_, T1)), _, fail), !, cpp
 cpp_inc_handler(U, T) :- cpp_inc_type(U-object, T).
 %% ... and a scope's name, `I::z' and `TF<int>::z'
 %% ... a path that names a namespace names no class ([basic.lookup.qual]/1): `n::g(2)' of `namespace n { struct n { int k; }; int g(int); }' was `incomplete type 'n''
-cpp_inc_scope(P) :- is_list(P), nb_getval('$cpp_in_lib', no), \+ ( delete(P, global, P1), catch('$cpp_ns_path'(Q), _, fail), append(_, P1, Q) ), last(P, N), ( atom(N) -> ir_cpp_class_spelled(N), \+ ( catch('$cpp_ns_names'(NsL), _, fail), memberchk(N, NsL) ) ; N = tmpl(_, _) ), ( P = [N] -> S = N ; append(P0, [N], P), S = scoped(P0, N) ), cpp_inc_type(scope, base([], [typedef(S)])).
+cpp_inc_scope(P) :- is_list(P), nb_getval('$cpp_in_lib', no), \+ ( delete(P, global, P1), catch('$cpp_ns_path'(Q), _, fail), append(_, P1, Q) ), last(P, N), ( atom(N) -> ir_cpp_class_spelled(N) ; N = tmpl(_, _) ), ( P = [N] -> S = N ; append(P0, [N], P), S = scoped(P0, N) ), cpp_inc_type(scope, base([], [typedef(S)])).
 cpp_inc_use_of(V, X, C) :- ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T1), ( V == pointee -> ccl_resolve_type(T1, R), ( R = ptr(_, T) ; R = arr(_, T) ) ; T = T1 ), !, cpp_inc_class(T, C).
 cpp_inc_class(T0, C) :- ( T0 = base(_, [typedef(_)]) -> T = T0 ; catch(ccl_resolve_type(T0, T), _, fail) ), T = base(_, [S]), ( S = typedef(N) ; S = struct(N, none) ; S = union(N, none) ; S = class(N, none) ), atom(N), N \== anon, cpp_rc_pend_say(N),   % (its words that waited for a use that asks it complete)
    

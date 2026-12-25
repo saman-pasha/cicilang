@@ -1,0 +1,6 @@
+// a local class's members name the locals of its function in an unevaluated operand (1.6.219)
+extern "C" int printf(const char *, ...); int f1() { int x1[3] = {}; struct L { int z = sizeof x1; int g() { return sizeof x1; } int h() { return sizeof(x1) / sizeof(x1[0]); } }; return L().z * 100 + L().g() + L().h(); }
+int f2() { constexpr int x2[3] = {}; struct L { int g() { return sizeof x2; } int h() { return sizeof(x2) / sizeof(x2[0]) + x2[1]; } }; return L().g() + L().h(); } int f3() { constexpr int x3[3] = {}; struct L { int z = sizeof x3; }; return L().z; }
+int f4() { short x4 = 1; struct L { decltype(x4) q = 3; int g() { decltype(x4) w = 4; return sizeof(w) + q; } }; return L().g() * 10 + sizeof(L); } int f5(long p5) { struct L { int k; L() : k(sizeof p5) {} int g(char p5) { return sizeof p5; } ~L() { printf("~%d ", (int)sizeof(p5)); } }; L l; return l.k * 10 + l.g(1); }
+int f6() { static short x6[4]; struct L { int g() { return sizeof x6; } int h() { return x6[0]++ + (int)sizeof(x6[0]); } }; L().h(); return L().g() * 10 + L().h(); } int f7() { char x7 = 1; struct B { long x7 = 2; }; struct L : B { int g() { return sizeof(x7); } }; return L().g(); }
+int main() { printf("%d %d %d %d %d ", f1(), f2(), f3(), f4(), f6()); printf("%d %d\n", f5(1), f7()); }
