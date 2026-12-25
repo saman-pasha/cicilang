@@ -3081,20 +3081,22 @@ cpp_abs_ambiguous(A) :- catch(( cpp_arg_type(A, T0), T0 \== unknown, ccl_unref(T
 %% calls `strong_order(t, u)' inside `__strong_order::__fn', and libc++ 21's names it `__strong_order.strong_order', its poison
 %% pill's key: the bare name is asked, and the program's `ns::strong_order(const Q &, const Q &)' is the one found. A qualified
 %% call comes as `scoped(...)' and asks no argument's namespace ([basic.lookup.argdep]/1)
-cpp_call_adl(Ctx, paren_callee(F), As, E) :- !, cpp_call(Ctx, F, As, E).   % `(g)(a)' looks in no argument's namespace (1.6.22, the reader's paren_callee/1)
+cpp_call_adl(Ctx, paren_callee(F), As, E) :- !, cpp_call_one(Ctx, F, As, E).   % `(g)(a)' looks in no argument's namespace (1.6.22, the reader's paren_callee/1)
 cpp_call_adl(_, id(F), As, E) :- atom(F), cpp_dep_adl_only(F, As, Ks), !, ( member(K, Ks), catch(cpp_adl_call(K, As, E0), error(not_lowered(_), _), fail) -> E = E0 ; nb_current('$cpp_line', L), cpp_refuse_prog(dep_unfound(F, L)) ).
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), \+ cpp_member_scope(Ctx, F), cpp_adl_joined(F, As, K, Ps), !, cpp_fn_defined(K, Ps, D), cpp_free_call(K, Ps, D, As, E).   % the argument's namespace's overload where it wins (1.6.22, cpp_adl_joined/4)
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), \+ cpp_member_scope(Ctx, F), cpp_adl_joined_tmpl(F, As, K), catch(cpp_adl_call(K, As, E0), error(not_lowered(_), _), fail), !, E = E0.
 cpp_call_adl(_, id(F), As, _) :- atom(F), sub_atom(F, 0, _, _, '$uj'), !, cpp_bare_name(F, N), findall(cand(fn(K, L), 'candidate function', Ps, V, fn), ( '$cpp_using_join'(F, K), cpp_fn_cand(K, L, Ps, V) ), Cs),   % none of a block's using-declarations' functions (1.6.214)
     ( catch(cpp_cand_notes(call, none, Cs, As, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(no_matching_call(N), Ns, W), cpp_refuse_prog(W).
 cpp_call_adl(Ctx, id(F), As, E) :- atom(F), \+ cpp_block_object(F), cpp_adl_own_key(Ctx, F, As, K), cpp_adl_call(K, As, E0), !, E = E0.
-%% A CALL BY A PATH OF THE ONE FUNCTION OF ITS NAME RESOLVES NO OVERLOAD (1.6.218; [over.call.func]/2 finds one function, and clang++ initializes its parameters): `::tm(f())' of `void tm(M)' and a void f is
+%% A CALL BY A PATH, OR BY A NAME IN PARENTHESES, OF THE ONE FUNCTION OF ITS NAME RESOLVES NO OVERLOAD (1.6.218; [over.call.func]/2 finds one function, and clang++ initializes its parameters): `::tm(f())' of `void tm(M)' and a void f is
 %% `no viable conversion from 'void' to 'M'' with the parameter's note, where an unqualified call is `no matching function for call to 'tm'' with the candidate's
-cpp_call_adl(Ctx, F, As, E) :- F = scoped(_, N0), atom(N0), nb_getval('$cpp_in_lib', no), !,
-    catch(cpp_call(Ctx, F, As, E), error(not_lowered(W), Wh), ( W = with_notes(no_matching_call(_), [n(fn(N, L), _)]), catch(cpp_one_called(N, L, As, W1), _, fail) -> throw(error(not_lowered(W1), Wh)) ; throw(error(not_lowered(W), Wh)) )).
+cpp_call_adl(Ctx, F, As, E) :- F = scoped(_, N0), atom(N0), !, cpp_call_one(Ctx, F, As, E).
 cpp_call_adl(Ctx, F, As, E) :- cpp_call(Ctx, F, As, E).
 cpp_adl_own_key(Ctx, F, As, K) :- cpp_bare_name(F, N), catch('$cpp_ns_libkeyed'(N), _, fail), \+ cpp_member_scope(Ctx, N),
     member(A, As), cpp_adl_arg_class(A, C), cpp_own_class_ns(C, P), cpp_ns_key(P, N, K), K \== F, !.
+cpp_call_one(Ctx, F, As, E) :- nb_getval('$cpp_in_lib', no), !,
+    catch(cpp_call(Ctx, F, As, E), error(not_lowered(W), Wh), ( W = with_notes(no_matching_call(_), [n(fn(N, L), _)]), catch(cpp_one_called(N, L, As, W1), _, fail) -> throw(error(not_lowered(W1), Wh)) ; throw(error(not_lowered(W), Wh)) )).
+cpp_call_one(Ctx, F, As, E) :- cpp_call(Ctx, F, As, E).
 cpp_one_called(N, L, As, W) :- '$cpp_fn_at'(N, _, Ps, _, L), \+ '$cpp_tmpl'(N, _, _), length(Ps, K), length(As, K), cpp_arg_misfit_words(Ps, As, W0), ( cpp_misfit_param(Ps, As, P, _) -> P =.. [param, _, PN|_] ; PN = none ),
     cpp_param_note(PN, Ws), ( W0 = with_notes(W2, Ns) -> true ; W2 = W0, Ns = [] ), append(Ns, [n(fn(N, L), Ws)], Ns1), W = with_notes(W2, Ns1), !.
 %% THE ARGUMENT'S ASSOCIATED CLASSES ([basic.lookup.argdep]/3): its class, a plain struct or union, or an enumeration, each of the
