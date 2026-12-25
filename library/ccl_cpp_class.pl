@@ -17,7 +17,7 @@ cpp_fn_body_mark(_, yes).
 cpp_union_class_members(Ms) :- is_list(Ms), member(M, Ms), ( M = ctor(_, _, _, _, _) ; M = dtor(_, _, _) ; M = method(_, _, _, _, _, _, _) ; M = member(T, N, _), atom(N), cpp_static_typed(T) ), !.   % ... and one with a static data member (1.6.196; [class.union]/2): `union U { static int arr[2]; int k; };' was C's, its `U::arr' `member_of_class(...)'
 cpp_static_typed(base(Q, _)) :- !, is_list(Q), memberchk(static, Q).
 cpp_static_typed(T) :- ( T = arr(_, X) ; T = ptr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), !, cpp_static_typed(X).
-cpp_union_class_decl(Ms) :- ( cpp_union_class_members(Ms) -> true ; is_list(Ms), memberchk(default_init(_, _), Ms) ).   % ... a union at namespace scope with a default member initializer too (1.6.55)
+cpp_union_class_decl(Ms) :- ( cpp_union_class_members(Ms) -> true ; is_list(Ms), ( memberchk(default_init(_, _), Ms) -> true ; member(M, Ms), ( M = nested(B) ; M = member(B, _, _) ), B = base(_, [class(_, _, [_|_], _)]) ), ! ).   % ... a union at namespace scope with a default member initializer too (1.6.55), and one that defines a class with a base (1.6.214)
 cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_elem_class(T1, C), cpp_class_l(C, _), !.
 %% ... AND A PLAIN STRUCT NAMED AS A BASE IS A CLASS: `struct Tag { }; struct X : Tag { ... }' is
 %% everyday C++ (tag dispatch, and every empty base there is), and the reader keeps a struct of data
@@ -36,7 +36,15 @@ cpp_note_bases_(include(_, _, file(_, _, unit(Js)))) :- !, cpp_note_bases(Js).  
 cpp_note_bases_(declare(_, base(_, [class(_, _, Bases, Ms)]))) :- !,
     forall(( member(base(_, B00), Bases), cpp_note_base_atom(B00, B0) ), ( cpp_note_base_name(B0), ( cpp_alias_class(B0, B1) -> cpp_note_base_name(B1) ; true ) )),   % an alias of a struct names the struct too (0.117)
     ( is_list(Ms) -> cpp_note_bases(Ms) ; true ).                                    % a nested class's bases with them
+%% ... A NESTED CLASS'S, WHATEVER HOLDS IT (1.6.214): `struct B { long k; }; struct P { int k; struct N : B { }; };' was `use of undeclared identifier 'P'', and `not lowered yet: base_not_registered('B','P.N')' before that, in every
+%% version, unless a class of the file had the base too; so was one of a union, and one that a member's, an object's or a typedef's declaration defines
+cpp_note_bases_(declare(_, base(_, [S]))) :- compound(S), ( S = struct(_, Ms) ; S = union(_, Ms) ), is_list(Ms), !, cpp_note_bases(Ms).
+cpp_note_bases_(nested(B)) :- !, cpp_note_bases_(declare(0, B)).
+cpp_note_bases_(member(T, _, _)) :- !, cpp_note_bases_in(T).
+cpp_note_bases_(declaration(_, _, B, Vs)) :- !, cpp_note_bases_in(B), ( is_list(Vs), Vs = [var(_, T, _)|_], T \== B -> cpp_note_bases_in(T) ; true ).
+cpp_note_bases_(typedef(_, [var(_, T, _)|_])) :- !, cpp_note_bases_in(T).
 cpp_note_bases_(_).
+cpp_note_bases_in(T) :- ( compound(T), T = base(_, [S]), compound(S), functor(S, K, _), memberchk(K, [class, struct, union]) -> cpp_note_bases_(declare(0, T)) ; compound(T), T =.. [K, _, T1], memberchk(K, [ptr, arr, ref]) -> cpp_note_bases_in(T1) ; true ).
 cpp_note_base_name(N) :- ( '$cpp_base_named'(N) -> true ; assertz('$cpp_base_named'(N)) ).
 %% ... AND A BASE QUALIFIED BY A NAMESPACE BY ITS NAME IN THE TABLES (0.221): the namespace's key where the name collided, else its
 %% last name -- `struct D : ns::B { };' over `namespace ns { struct B { int n; }; }' promoted nothing, and D refused
@@ -50,6 +58,9 @@ cpp_note_base_atom(scoped(Path, N), K) :- atom(N), is_list(Path), ( catch(cpp_ns
 %% the output already), through an alias of the struct too. `baseparam.cpp'.
 cpp_promote_plain_bases(Bases) :-
     forall(( member(B, Bases), cpp_base_name_of(B, N), atom(N), \+ cpp_class_l(N, _) ), ( cpp_promote_plain_base(N) -> true ; true )).
+%% ... and the bases of the classes that a class's members define (1.6.214): a block's `struct P { int k; struct N : B { }; };'
+cpp_promote_nested_bases(Ms) :- is_list(Ms), !, forall(( member(M, Ms), ( M = nested(T) ; M = member(T, _, _) ), compound(T), T = base(_, [S]), compound(S), ( S = class(_, _, Bs, Ms1) ; ( S = struct(_, Ms1) ; S = union(_, Ms1) ), Bs = [] ) ), ( ( Bs == [] -> true ; cpp_promote_plain_bases(Bs) ), cpp_promote_nested_bases(Ms1) )).
+cpp_promote_nested_bases(_).
 cpp_promote_plain_base(N0) :-
     (   ccl_tag(N0, Ms) -> N = N0 ; once(ccl_resolve_type(base([], [typedef(N0)]), base(_, [struct(N, Ms)]))), atom(N) ),   % ... through an alias of the struct too: `using PA = P; D<PA>'
     \+ '$cpp_promoted'(N), \+ cpp_class_l(N, _), is_list(Ms), \+ ccl_class_shape(Ms), \+ ccl_is_union_tag(Ms), \+ ccl_is_enum_tag(Ms),
@@ -407,7 +418,7 @@ cpp_register_class__(K, L, C, Bases, Ms000) :- cpp_members_own(Bases, Ms000, Ms0
     ( cpp_in_class(C, cpp_register_class_(K, L, C, Bases, MsD)) -> true ; cpp_refuse(L, class_not_registered(C)) ),   % its own typedefs resolve its members' types
     ( DReq == none -> true ; cpp_method_viable(C, DReq, []) -> ( '$cpp_default_ctor'(C) -> true ; assertz('$cpp_default_ctor'(C)) ) ; cpp_trace(default_ctor_unmet(C)) ),
     ( cpp_declares_no_ctor(Ms00), \+ cpp_declares_no_ctor(Ms0), \+ '$cpp_default_ctor'(C), cpp_default_parts(C) -> assertz('$cpp_default_ctor'(C)) ; true ),   % the implicit one beside the inherited (1.6.214)
-    ( '$cpp_inst'(C, _) -> true ; cpp_member_asserts(C, Ms00) ),                                 % its static assertions, in its words (0.205); an instance's once it is complete (cpp_instance_body_/4, 0.221)
+    ( '$cpp_inst'(C, _) -> true ; cpp_rc_class_asserts(C, Ms00) ),                                 % its static assertions, in its words (0.205); an instance's once it is complete (cpp_instance_body_/4, 0.221)
     cpp_nested_classes(L, C, Ms), cpp_nested_walk_later.                                                                % then the nested classes themselves, the enclosing one registered so its own name resolves inside them
 %% A STATIC ASSERTION AMONG A CLASS'S MEMBERS ([class.mem]/1, [dcl.pre]/10; 0.205) is checked once the class is registered, in
 %% its words (its statics and typedefs, cpp_in_class/2): an instance's once its template's arguments are substituted, a template's

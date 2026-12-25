@@ -479,6 +479,7 @@ cpp_decltype_of(E, T) :- ( E = addr(_) -> cpp_exact_type(E, T) ; ccl_type_of(E, 
 cpp_decltype_declared(id(N), T) :- atom(N), ccl_locals(Fs), once(( member(F, Fs), memberchk(N-_, F) )), memberchk('$bn'(N)-rt(T0), F), catch(cpp_type(T0, T1), _, fail), !, cpp_decltype_off(T1, T).   % A STRUCTURED BINDING'S NAME, its referenced type (1.6.186, cpp_binding_rt/4)
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, ccl_fr_find('$ccl_scope', N, T0), !, cpp_decltype_entity(T0, T).
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, cpp_decltype_class(C), catch(cpp_static_owner(C, N, O), _, fail), !, cpp_decltype_static(O, N, T).
+cpp_decltype_declared(id(N), T) :- atom(N), N \== this, cpp_decltype_class(C), cpp_outer_named(C, N, EC, _), !, cpp_member_declared(EC, N, T0), cpp_decltype_off(T0, T).   % a data member of the class around a nested one (1.6.214): it was the file's object of the name
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, \+ ( cpp_decltype_class(C), catch(cpp_has_member(C, N), _, fail) ), ccl_gdeclared(N, T0), !, cpp_decltype_entity(T0, T).
 cpp_decltype_declared(scoped(Path, N), T) :- atom(N), Path \== [], catch(cpp_scope_class(Path, C), _, fail), atom(C), catch(cpp_static_owner(C, N, O), _, fail), !, cpp_decltype_static(O, N, T).
 cpp_decltype_declared(tmpl(N, Args0), T) :- atom(N), cpp_variable_template(N), catch(cpp_vt_declared(N, Args0, T), _, fail), !.   % A VARIABLE TEMPLATE'S ID: its specialization's declared type (0.199), `decltype(w<'b'>)' of `template <auto N> constexpr auto w = N;' `const char'

@@ -1410,6 +1410,7 @@ cpp_rc_variant_(declare(L0, base(Q, [class(Ky, N, Bs, Ms)])), _, K, [], ['$refus
     findall(X, ( member(X, Bs), \+ ( X = base(_, B0), ( catch(cpp_base_key(B0, B1), _, fail) -> true ; B1 = B0 ), ( B1 == B ; catch(cpp_base_name(B1, B), _, fail) ) ) ), Bs1), Bs1 \== Bs, !.
 cpp_rc_variant_(I, _, K, Ns, ['$refused'(L0, K)]) :- arg(1, I, L0), cpp_rc_item_names(I, Ns).
 cpp_rc_item(I, Js) :- \+ cpp_rc_on, !, cpp_item_check(I), cpp_item_seen(I), cpp_item(I, Js).
+cpp_rc_item(I, Js) :- cpp_rc_asserts_in(I, Ks), !, findall('$refused'(L, K), member(L-K, Ks), Rs), cpp_rc_item(I, Js1), append(Rs, Js1, Js).   % (1.6.214, cpp_rc_class_asserts/2)
 cpp_rc_item(I, ['$refused'(L, K)]) :- nb_getval('$cpp_in_lib', no), cpp_def_scope_fault(I, L, W), !, cpp_rc_lined(error(not_lowered(W), where(file, line(L))), L, E), cpp_rc_err(E, [], K).   % a definition out of no scope, with nothing of it said or made
 cpp_rc_item(declaration(L, _, B, [var(N, T, I)]), Js) :- atom(N), nb_current('$cpp_rc_first', at(L0, B0, Sd)), L0 == L, B0 == B, cpp_rc_after_comma(L, N), !, cpp_rc_undeclare(N, T),   % ... a later name of the declaration that the item before this one refused, which is none (1.6.214)
     ( I == none -> Js = [] ; Sd == said -> Js = [] ; nb_setval('$cpp_rc_first', at(L, B, said)), cpp_rc_lined(error(not_lowered(fault(['expected '';'' after top level declarator'])), where(file, line(L))), L, E), cpp_rc_err(E, [], K), Js = ['$refused'(L, K)] ).
@@ -1524,6 +1525,7 @@ cpp_rc_item_(E, I, _, Js) :- ( ir_rc_through(E) -> throw(E) ; true ), ( I =.. [_
     ;   nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_warns', Ws), nb_setval('$ir_fail_note', Nt), ( cpp_rc_mentions(I, Ps0) -> E2 = silent ; I = declaration(_, _, _, _), E \= error(not_lowered(faults(_)), _), cpp_rc_undeclared(E, L, I, E2) -> true ; I = declaration(_, _, _, [V9]), cpp_rc_narrows(E, L, V9, E2) -> true ; E2 = E ),   % ... each name of a declaration that nothing declares, `auto *v = nosuch;' (1.6.209)
         ( cpp_rc_bare_item(I, Js2) -> Ns = [] ; Js2 = [], cpp_rc_item_names(I, Ns), cpp_rc_poison(Ns) ), nb_setval('$ir_fail_note', Nt), ( E2 \== silent, Nt == none -> cpp_rc_cands(E, L, I) ; true ), cpp_rc_lined(E2, L, E3), ( I = declaration(_, _, _, [X3]) -> true ; X3 = I ), ( E3 = error(_, _), cpp_rc_cands(E3, L, X3) -> true ; true ), cpp_rc_err(E3, Ns, K), ( I = declaration(_, _, _, [V8]) -> cpp_rc_convs(K, E, L, V8) ; true ), Js = ['$refused'(L, K)|Js2] ), !.
 %% a block's class under the recovery is an item too (1.6.214): its faults and its member functions' errors are said and it stands
+cpp_rc_class_item(I, Its) :- cpp_rc_on, cpp_rc_asserts_in(I, Ks), !, cpp_rc_class_item(I, Its), ( nb_current('$cpp_rc_here', Fr) -> true ; Fr = [] ), append(Ks, Fr, Fr1), nb_setval('$cpp_rc_here', Fr1).
 cpp_rc_class_item(I, Its) :- nb_current('$cpp_rc_loose', yes), cpp_rc_on, !, nb_getval('$cpp_rec', R), ( nb_current('$cpp_rc_front', Fr0) -> true ; Fr0 = [] ), nb_setval('$cpp_rec', item), nb_setval('$cpp_rc_front', []),
     ( catch(cpp_item(I, Its0), E, true) -> true ; E = none ), nb_getval('$cpp_rc_front', Fr), nb_setval('$cpp_rec', R), nb_setval('$cpp_rc_front', Fr0), ( var(E) -> Its = Its0, nb_setval('$cpp_rc_here', Fr) ; E == none -> fail ; throw(E) ).
 cpp_rc_class_item(I, Its) :- cpp_item(I, Its).
@@ -1571,9 +1573,25 @@ cpp_rc_loosely(G) :- ( nb_current('$cpp_rc_loose', Lo) -> true ; Lo = no ), nb_s
 %% out: `no template named 'B'' at each later use, and the assertions of the unit's other instances were lost
 cpp_rc_member_asserts(C, Ms) :- cpp_rc_on, !, forall(member(static_assert(L, X, M), Ms), ( catch(cpp_in_class(C, cpp_static_assert(none, L, X, M)), E, true), ( var(E) -> true ; E = error(W, here(_, _)), ( W = static_assert_failed(_) ; W = static_assert_unfolded(_) ; W == static_assert_unfolded ) -> cpp_rc_inst_said(C, L, E) ; throw(E) ) )).
 cpp_rc_member_asserts(C, Ms) :- cpp_member_asserts(C, Ms).
-cpp_rc_inst_said(C, L, error(W, Wh)) :- cpp_reset('$cpp_assert_failed'/2), ( W = static_assert_failed(T), nb_current('$dr_assert_notes', [a(L, T, Rq, Nt)|_]) -> true ; Rq = none, Nt = none ), ( nb_current('$cpp_ci', Cs) -> true ; Cs = [] ), E = error(static_assert_of(W, Rq, Nt, Cs), Wh), 
+cpp_rc_inst_said(C, L, error(W, Wh)) :- ( nb_current('$cpp_ci', Cs0) -> cpp_ci_insts(Cs0, Cs) ; Cs = [] ), cpp_rc_assert_of(L, W, Wh, Cs, E),
     (   nb_current('$cpp_named_only', yes) -> findall(Nm, ( member(c(N, A, _), Cs), '$cpp_iname'(N, A1, Nm), A1 == A ), Nms), assertz('$cpp_rc_pend'([C|Nms], L, E))   % the instances that hold it with it
     ;   cpp_rc_inst_say(L, E) ).
+%% an explicit specialization is no instance, and a class of it none (1.6.214; [temp.expl.spec]/1)
+cpp_ci_insts([], []).
+cpp_ci_insts([c(N, A, _)|_], []) :- '$cpp_iname'(N, A1, C), A1 == A, cpp_class_spec_own(C), !.
+cpp_ci_insts([X|Xs], [X|Ys]) :- cpp_ci_insts(Xs, Ys).
+cpp_rc_assert_of(L, W, Wh, Cs, error(static_assert_of(W, Rq, Nt, Cs), Wh)) :- cpp_reset('$cpp_assert_failed'/2), ( W = static_assert_failed(T), nb_current('$dr_assert_notes', [a(L, T, Rq, Nt)|_]) -> true ; Rq = none, Nt = none ).
+%% ... AND A CLASS OF THE PROGRAM'S OWN SO (1.6.214): each of its false assertions is said where the class stands, and the class is whole for what follows. The first ended its registration, and the unit was read again without
+%% the member: a nested class's took the nested class with it, `static_assert(sizeof(A::I) == 4);' was no constant then, the errors of the class's functions were lost and a local class was incomplete
+cpp_rc_class_asserts(C, Ms) :- cpp_rc_on, nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_ci', [_|_]), !,
+    forall(member(static_assert(L, X, M), Ms), ( catch(cpp_in_class(C, cpp_static_assert(none, L, X, M)), E, true), ( var(E) -> true ; E = error(W, here(_, _)), memberchk(W, [static_assert_failed(_), static_assert_unfolded(_), static_assert_unfolded]) -> cpp_rc_assert_of(L, W, here(none, L), [], E1), assertz('$cpp_rc_casrt'(L, X, E1)) ; throw(E) ) )).
+cpp_rc_class_asserts(C, Ms) :- cpp_rc_member_asserts(C, Ms).
+cpp_rc_asserts_in(I, Ks) :- catch('$cpp_rc_casrt'(_, _, _), _, fail), cpp_rc_record(I, _, _, _), findall(p(L, X, E), ( '$cpp_rc_casrt'(L, X, E), cpp_rc_holds_assert(I, L, X) ), Ps), Ps \== [], !, cpp_rc_asserts_said(Ps, Ks).
+cpp_rc_holds_assert(I, L, X) :- ck_sub_term(Y, I), nonvar(Y), Y = static_assert(L1, X1, _), L1 == L, X1 =@= X, !.
+cpp_rc_asserts_said(Ps0, Ks) :- findall(L-p(L, X, E), member(p(L, X, E), Ps0), Ps1), keysort(Ps1, Ps), findall(L-K, ( member(_-p(L, X, E), Ps), ( retract('$cpp_rc_casrt'(L, X, E)) -> true ; true ), cpp_rc_err(E, [], K) ), Ks).
+%% ... of a class that no item of the unit's own walk is
+cpp_rc_asserts_left([unit(Is)|Us], [unit(Js)|Us]) :- catch('$cpp_rc_casrt'(_, _, _), _, fail), !, findall(p(L, X, E), '$cpp_rc_casrt'(L, X, E), Ps), cpp_rc_asserts_said(Ps, Ks), findall('$refused'(L, K), member(L-K, Ks), Rs), append(Is, Rs, Js).
+cpp_rc_asserts_left(Us, Us).
 cpp_rc_inst_say(L, E) :- ( nb_current('$cpp_rc_ino', N0) -> true ; N0 = 0 ), N is N0 + 1, nb_setval('$cpp_rc_ino', N), K is N * 100000,
     ( nb_current('$cpp_rc_ierrs', Is) -> true ; Is = [] ), nb_setval('$cpp_rc_ierrs', [r(K, E, none, [])|Is]), cpp_add_instance_items(['$refused'(L, K)]).
 %% ... where a complete type is asked: a pointer's or a reference's target asks none, and its assertion waits for the use that does (cpp_type_named/2)
@@ -2162,7 +2180,7 @@ dr_en_all(Rs, N, A, Ls) :- ( dr_en_decl(Rs, N, 0, any, L0) -> append(_, [tok(id,
 %% condition that is a constant has the message alone, and so has one whose tree holds what this writes not. Kept by its line and
 %% its message for the words (`'$dr_assert_notes'')
 dr_assert_note(E, L, T) :- ( nb_current('$dr_assert_notes', As) -> true ; As = [] ), ( nb_current('$cpp_ci', [c(CN, CA, CL)|Ci]) -> assertz('$dr_assert_ci'(L, T, [c(CN, CA, CL)|Ci])) ; true ),
-    ( catch(( dr_as_failed(E, E1), \+ ( E1 =.. [K, _], memberchk(K, [int, uint, long, ulong, bool]) ), ( dr_as_spelled(E, L, X) -> dr_as_failed_as(E, X, X1) ; X1 = E1 ), dr_as_text(X1, 0, Rq), ( dr_as_value(E1, Nt) -> true ; Nt = none ) ), _, fail) -> nb_setval('$dr_assert_notes', [a(L, T, Rq, Nt)|As]) ; true ).
+    ( catch(( dr_as_failed(E, E1), \+ ( E1 =.. [K, _], memberchk(K, [int, uint, long, ulong, bool]) ), ( dr_as_spelled(E, L, X) -> dr_as_failed_as(E, X, X1) ; X1 = E1 ), dr_as_text(X1, 0, Rq), ( dr_as_value(E1, Nt) -> true ; Nt = none ) ), _, fail) -> true ; Rq = none, Nt = none ), nb_setval('$dr_assert_notes', [a(L, T, Rq, Nt)|As]).
 %% ... the notes of the class instances that hold it (1.6.214): `in instantiation of template class 'B<char>' requested here', each at the line that asked it
 dr_assert_insts(F, L, T) :- ( catch(retract('$dr_assert_ci'(L, T, Cs)), _, fail) -> dr_ci_notes(Cs, F) ; true ).
 dr_ci_notes([], _).
@@ -2231,7 +2249,13 @@ dr_as_text(E, P, T) :- E =.. [K, A], memberchk(K-S, [neg-(-), pos-(+), not-'!', 
 dr_as_close(P, Q, T0, T) :- ( P > Q -> atomic_list_concat(['(', T0, ')'], T) ; T = T0 ).
 dr_as_prec(Op, P) :- memberchk(Op-P, ['||'-3, '&&'-4, '|'-5, '^'-6, '&'-7, '=='-8, '!='-8, '<'-9, '>'-9, '<='-9, '>='-9, '<<'-10, '>>'-10, (+)-11, (-)-11, (*)-12, (/)-12, '%'-12]).
 %% ... a type is written by what its typedefs name, as clang's canonical printing has it
-dr_as_type(Ty, B) :- ccl_resolve_type(Ty, R), ck_c_type_text(R, B0), ( ccl_lang(cpp), member(K, ['struct ', 'class ', 'union ', 'enum ']), atomic_list_concat(Xs, K, B0), Xs = [_, _|_] -> atomic_list_concat(Xs, '', B) ; B = B0 ).
+%% ... IN C++ WITH THE SCOPES THAT HOLD IT (1.6.214): `sizeof(A::S)' of a class's own S, whose assertion had the message alone, `A::E' of its enumeration, `n::S' of a namespace's, whichever way the program names them
+dr_as_type(Ty0, B) :- ( ccl_lang(cpp), catch(( cpp_type(Ty0, Ty1), dr_as_named(Ty1, Ty2) ), _, fail) -> Ty = Ty2 ; Ty = Ty0 ), ccl_resolve_type(Ty, R), ck_c_type_text(R, B0), ( ccl_lang(cpp), member(K, ['struct ', 'class ', 'union ', 'enum ']), atomic_list_concat(Xs, K, B0), Xs = [_, _|_] -> atomic_list_concat(Xs, '', B) ; B = B0 ).
+dr_as_named(T0, T) :- compound(T0), T0 =.. [F, X, E0], memberchk(F, [ptr, ref, rref, arr]), !, dr_as_named(E0, E), T =.. [F, X, E].
+dr_as_named(T0, base(Q, [S1])) :- catch(ccl_resolve_type(T0, base(Q, [S])), _, fail), compound(S), S =.. [K, N0, _], memberchk(K, [struct, union, enum, enum_class]),
+    (   nb_current('$ccl_cls_typed', L), member(C-Ts, L), member('$ty'(N)-base(_, [S2]), Ts), S2 == S -> atomic_list_concat([C, '::', N], N2), ( atom_concat('::', N1, N2) -> true ; N1 = N2 ) ; atom(N0), N0 \== anon, dr_as_tag(N0, N1) ), !, S1 =.. [K, N1, none].
+dr_as_named(T, T).
+dr_as_tag(N, S) :- ( sub_atom(N, _, _, _, '.') -> catch(dr_class_spelled(N, S), _, fail) ; dr_ci_name(N, S) ), atom(S).
 %% THE FILE'S CODES WITH EACH NUMBER THAT IS NO CONSTANT A NAME of its length (1.6.196), where the read noted one: the words of
 %% the file's tokens and the notes' places are the driver's lexer's, which reads no such number
 dr_number_codes(Cs, Cs1) :- ( nb_current('$ccl_rc_names', Ns), is_list(Ns), memberchk('$rc_num', Ns) -> dr_nc(Cs, Cs1) ; Cs1 = Cs ).
