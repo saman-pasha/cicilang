@@ -540,9 +540,8 @@ cpp_switch_enums(E, block(Is)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is,
 cpp_switch_enums(_, _).
 %% A CASE VALUE TWICE (1.6.76): the lowering's ir_case_dups/2 over the labels as written, whose names the words give, and
 %% as folded, whose values it compares; the folding replaced an enumerator with its number
-cpp_switch_dups(E1, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_case_list(Is1, Fs), length(Rs, N), length(Fs, N), !,
-    ( catch(( ccl_type_of(E1, T0), ccl_promote(T0, P1), ccl_resolve_type(P1, PT) ), _, fail), ccl_is_integer(PT) -> true ; PT = none ),
-    cpp_case_zip(Rs, Fs, Es), ( catch(ir_case_named(Es, PT, Cs), _, fail), ir_case_dup(Cs, L, V, W) -> memberchk(L0-_-V, Cs), nb_setval('$ir_fail_note', case(L0)), cpp_refuse(L, W) ; true ).   % a label of no constant the lowering names (1.6.77)
+cpp_switch_dups(_, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ck_case_flat(Is, Is8), ck_case_flat(Is1, Is9), ir_case_list(Is8, Rs), ir_case_list(Is9, Fs), length(Rs, N), length(Fs, N), !,
+    cpp_case_zip(Rs, Fs, Es), forall(member(L-R-F, Es), assertz('$cpp_case_src'(L, F, R))).   % ... said by the lowering at the switch's end, after its body's errors (1.6.214)
 cpp_switch_dups(_, _, _).
 cpp_case_zip([], [], []).
 cpp_case_zip([L-R|Rs], [_-F|Fs], [L-R-F|Es]) :- cpp_case_zip(Rs, Fs, Es).
@@ -2125,6 +2124,7 @@ cpp_has_auto(ptr(_, T)) :- !, cpp_has_auto(T).
 %% a string literal under a reference keeps its array ([dcl.type.auto.deduct]/4; 1.6.214): `const auto &t = "abc";' and `auto &&u = "abc";' were references to a pointer,
 %% `sizeof t' 8 for 4
 cpp_auto_init_of(T0, I, IT) :- ( T0 = ref(_, _) ; T0 = rref(_, _) ), cpp_string_literal(I, IT), !.
+cpp_auto_init_of(T0, I, IT) :- \+ T0 = ref(_, _), \+ T0 = rref(_, _), nb_getval('$cpp_in_lib', no), catch(cpp_const_place_type(I, IT), _, fail), !.   % a const object's place is const (1.6.218; [dcl.spec.auto]): `auto *p = &v;' in a const member function made an `S *', which the conversion's own rule then refused
 cpp_auto_init_of(_, I, IT) :- ccl_type_of(I, IT).
 cpp_auto_deduce(base(Q, [auto]), IT, T) :- !, cpp_decayed(IT, T1),                                   % `auto x = e': the decayed type, the qualifiers kept
     ( select(constrained(C, As), Q, Q1) -> cpp_constrained_ok(C, As, T1) ; Q1 = Q ), ccl_add_quals(Q1, T1, T).   % C++20's `Number auto x = e' ([dcl.spec.auto]/2): the type deduced must satisfy the concept

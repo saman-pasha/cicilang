@@ -278,3 +278,26 @@ copygone|r|copykept1.cpp|
 delconv|w|delconv1.cpp|
 switchlit|w|switchlit1.c|
 switchlit|w|switchlit1.cpp|
+typeless|w|typeless1.cpp|-ferror-limit=0
+typeless|w|typeless2.cpp|-ferror-limit=0
+typeless|w|typeless3.cpp|-ferror-limit=0
+typeless|w|typeless4.cpp|
+typeless|w|typeless5.cpp|
+typeless|w|typeless6.cpp|
+enumelab|w|enumelab1.cpp|-ferror-limit=0
+vtmplcomma|w|vtmplcomma1.cpp|
+dedplace|w|dedplace1.cpp|
+dedplace|w|dedplace2.cpp|
+externref|r|externref1.cpp|
+unionwords|w|unionwords1.cpp|-ferror-limit=0
+classwords|w|classwords1.cpp|-std=c++17
+classwords|w|classwords2.cpp|-std=c++17
+classwords|w|classwords3.cpp|-std=c++17 -ferror-limit=0
+baseclass|w|baseclass1.cpp|
+staticmem|w|staticmem1.cpp|
+staticmem|w|staticmem2.cpp|-ferror-limit=0
+switchdup|w|switchdup1.cpp|-ferror-limit=0
+switchdup|w|switchdup1.c|-ferror-limit=0
+staticvla|w|staticvla1.cpp|
+assertline|w|assertline1.cpp|
+staticmem|w|staticmem3.cpp|-ferror-limit=0

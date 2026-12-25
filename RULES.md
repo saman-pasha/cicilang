@@ -5775,7 +5775,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   declaration goes on without the word. A library's text and a macro file's C text are asked nothing. IN A TYPE'S NAME
   (`sizeof(int static)`, a cast's) they are `type name does not allow storage class to be specified` and `... function
   specifier ...`, and in C one that begins it is `expected expression` but in a `_Generic`'s association
-  (`ccl_sto_check(typename, ...)`); a declarator's `_Noreturn` is said before its `inline` (`ccl_sto_ordered/3`).
+  (`ccl_sto_check(typename, ...)`) and at C23 in a compound literal's, `&(static int){ 7 }` (C23 6.5.3.6; clang 23
+  refuses it; from 1.6.215 to 1.6.217 cicilang did too: `complits23.c`, `c23forms.c`); a declarator's `_Noreturn` is said before its `inline` (`ccl_sto_ordered/3`).
   (`group196/D` storage; `group196/C` fnspec, typename.)
 - A PARAMETER WITH NO TYPE IN C (1.6.196; C99 6.7.2/2; `ccl_param_or_int//3`): `int f(int a, b)`, `int f(const x)`,
   `int f(int a, *p)` are `type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int
@@ -8854,7 +8855,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   'unsigned long')`; `int a[1.5];` had one element. In a template's text a floating literal alone is asked.
   (`J/bound1.cpp`; 1.6.214)
 - AN OBJECT'S TYPE NAMES THE CLASS OR THE ENUMERATION THAT ITS DECLARATION DEFINES (`ccl_class_by_name/2`): the symbol
-  table holds `T`, not the definition, for `struct T { int a = 4; } a;`, so that `auto c = a;`, `decltype(a)`, a deduced
+  table holds `T`, not the definition, for `struct T { int a = 4; } a;` (`enum E` for an enumeration), so that `auto c = a;`, `decltype(a)`, a deduced
   argument and `enum E { A } e; auto z = e;` have the type; each was refused, a valid program. An elaborated
   enumeration, `enum E g; f(g);`, is that enumeration in an overload's choice (`cpp_arg_untagged/2`), where `f(int)` was called
   with no word. (`J/autotag1.cpp`; 1.6.214)
@@ -15262,6 +15263,11 @@ is in `test/cpp/run/`.
   now, an array's assignment `from incompatible type 'const int[2]'`. A mutable member and a reference member keep their own.
   A VOLATILE OBJECT'S MEMBERS ARE VOLATILE by the same rule (`cpp_place_cv/2`, `cpp_place_vol/1`), a mutable one too and a reference
   member's referent not. The candidates that a call remembers are kept apart by the place's type (`cpp_shape_const/2`).
+  AN `auto` OVER SUCH A PLACE POINTS TO CONST TOO (1.6.218; `cpp_auto_init_of/3`; the reader leaves it to the desugaring,
+  `ccl_auto_place/1`): `auto *p = &v;` in a const member function and `auto e = &d->x;` over `const S *d` made an `S *` and
+  an `int *`, which the rule above then refused, valid programs. AND THE DIFFERENCE OF TWO SUCH PLACES IS AN INTEGER
+  (`cpp_const_diff/1`): `return b->at - a->at;` was refused as a pointer for a `long`. `test/c/group207/R/autoconst1.cpp`,
+  `autoconst2.cpp`, `constdiff.cpp`.
   `test/c/group196/D/constplace1.cpp` to `constplace9.cpp`, `ovlquals1.cpp`, `ovlquals2.cpp`. (1.6.214)
 - THE operator() OF AN OBJECT THAT A MEMBER, AN ELEMENT OR A CAPTURE IS (1.6.214; [over.call.object]/1,
   [over.match.funcs]/4, [expr.prim.this]/2; `cpp_op_call/6`, `cpp_op_call_method/5`, `cpp_this_quals/2`,
@@ -29263,6 +29269,26 @@ in the first topic (The ccllib gate).
   destructor's use has the note of its declaration, `typeid` with no `<typeinfo>` clang++'s words, and a `switch` over a
   string literal and a `delete` of one the literal's array. Fixtures `J/copygone1.cpp`, `J/copykept1.cpp`, `J/delconv1.cpp`
   and `J/switchlit1.c`. (1.6.214)
+- C++'S DECLARATION OF A TYPE THAT NOTHING DECLARES GIVES ITS FIRST NAME ALONE (1.6.214; clang's ParseDeclGroup):
+  `x9 w, v;` declares an invalid `w` and no `v`, whose uses are undeclared, and a later name's initializer is `expected
+  ';' at end of declaration`, at file scope `expected ';' after top level declarator`, once (`cpp_rc_redo/4`'s clause of
+  several names, `cpp_rc_item/2`'s `'$cpp_rc_first'`, `cpp_rc_after_comma/2`, `cpp_rc_undeclare/2`); each name said the
+  type's error again, at the file's next use of it. AN INVALID OBJECT IS ONE STILL TO A SECOND DECLARATION: `x9 z; int z;`
+  is `redefinition of 'z'` with no word of the types, in a block (`'$cpp_rc_objs'`, `ck_redef_items/3`, `ck_redef_kind/4`)
+  and in the file (`cpp_redef_no_object/2`), an incomplete class's and a void one's too, and `int b; x9 b;` says the
+  type's error alone; a declaration of no type whose name its scope already has declares nothing (`cpp_rc_in_scope/2`).
+  The note finds `x9 *q;` too (`dr_en_type_like/1`). A member of such a type is a name that no later error asks
+  (`'$cpp_rc_badmem'`, `cpp_rc_mentions/2`). Fixtures `J/typeless1.cpp` to `typeless6.cpp`. (1.6.214)
+- A RUN-TIME INITIALIZER'S ERROR STANDS BEFORE THE LATER ITEMS' (1.6.214; `ir_warn_globals/4`): `int m = k + zz; x9 b;` said
+  b's first, since the initializers are one function at the unit's end. AN INSTANCE WHOSE RESULT IS DEDUCED HAS ITS ERRORS
+  WHERE ITS CALL STANDS (`ir_rc_deduced_out/2`, `ir_inst_deduced/1`; clang makes its body there for the result's type),
+  before the errors of the statements after the call; every other instance's are at the unit's end. A BLOCK'S `extern int
+  &r;` IS A DECLARATION with no initializer to ask. Fixtures `J/typeless4.cpp`, `J/dedplace1.cpp`, `J/dedplace2.cpp`,
+  `J/externref1.cpp`. (1.6.214)
+- AN ENUMERATION THAT ITS OBJECT'S DECLARATION DEFINES IS SAID WITH ITS KEY (1.6.214; `ccl_class_by_name/2`): `enum D { A } d;`
+  is of `'enum D'`, `D e;` of `'D'`, as clang++ 23 spells the two; a block's own is said by the program's name, never the
+  desugaring's `D.local_3` (`ir_type_text/2`, `ir_local_off/2`); and a scoped one's value assigned to a pointer is
+  `assigning to 'int *' from incompatible type 'F'` (`cpp_int_ptr_term/7`). Fixture `J/enumelab1.cpp`. (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;
   [temp.expl.spec]/12; `cpp_fspec_others/5`): over `two(T)` and a later `two(T *)`, each with a `template <> int two(int *)`,
   `two(p)` ran the first template's specialization, a wrong value with no word. Fixture `J/specorder2.cpp`. (1.6.214)
@@ -29307,8 +29333,9 @@ in the first topic (The ccllib gate).
   qualifiers too. 1.6.196 held `T`, `T &` and `T *` over arithmetic types without their qualifiers: `o(&y, 2)` over `const int y`
   and `int o(T *, T)`, where T is `const int` and `int`, called it with no word beside `int o(T, U)`, and so did an array's
   element, `W<T>`'s argument, `T **`, a function's parameter, two classes, and two lists of another bound. A parameter `T *` over
-  what is no pointer deduces nothing (`cpp_agree_no_pointer/4`; /8): `a(0, 2)` converted the zero. A parameter given explicitly
-  is asked nothing. `test/c/group196/D/deduce1.cpp` to `deduce3.cpp`. (1.6.214)
+  what is no pointer deduces nothing (`cpp_agree_no_pointer/4`; /8): `a(0, 2)` converted the zero; a `typename T::type *` deduces no T at
+  all (/5) and takes a null pointer constant (`test/c/group207/R/nullnondeduced.cpp`, refused until 1.6.218). A parameter given
+  explicitly is asked nothing. `test/c/group196/D/deduce1.cpp` to `deduce3.cpp`. (1.6.214)
 - THE TABLE HOLDS A FUNCTION'S TYPE BEFORE THAT OF THE TEMPLATE OF ITS NAME (1.6.214; `ccl_plain_first/3` in
   `ccl_items_note/1`): the table answers one type for a name, the first, and where the template stood first the arguments of a call
   that the plain function takes were passed by the template's own parameters -- `j(w, 2.5)` over `template <class T> int j(W<T>, T
