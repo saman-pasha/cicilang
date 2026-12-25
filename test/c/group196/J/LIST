@@ -437,3 +437,14 @@ nsonly|w|nsonly4.cpp|-ferror-limit=0
 typocpp|w|typocpp1.cpp|-ferror-limit=0
 typocpp|w|typocpp2.cpp|-ferror-limit=0
 typocpp|w|typocpp3.cpp|-ferror-limit=0
+noblock|w|noblock1.cpp|-ferror-limit=0 -fno-spell-checking
+noblock|r|noblock2.cpp|
+compback|w|compback1.cpp|-ferror-limit=0 -fno-spell-checking
+compback|r|compback2.cpp|
+asmstmt|w|asmstmt1.c|-ferror-limit=0
+asmstmt|w|asmstmt1.cpp|-ferror-limit=0
+asmstmt|r|asmstmt2.c|
+asmstmt|w|asmfile1.c|-ferror-limit=0
+asmstmt|w|asmfile1.cpp|-ferror-limit=0
+mergemend|w|mergemend1.cpp|-ferror-limit=0 -fno-spell-checking
+castagg|w|castagg2.cpp|-std=c++20 -ferror-limit=0

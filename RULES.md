@@ -1951,8 +1951,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   took for a stop gave a second error, or lost the item's own. No stop is: a cast after a condition's `)` or after an
   operator `>`, `if (x) (void)x;`; a type in `_Alignof(T)` and `_Generic`, whose `)` ends a value; two literals of two kinds
   side by side; `_BitInt(7) a`; C23's `constexpr` and `thread_local`, whose tokens are names in C (`dr_syn_spec_id/1`); a
-  typedef of `__typeof__(m)`; a block's asm by its qualifier or its operands, which the reader took for a declarator's label
-  (`ccl_asm_stmt_ahead/1`), and C++'s `:::` in it; a call's `()` in a for's first part; a range-for after a for with an `=`;
+  typedef of `__typeof__(m)`; C++'s `:::` in a block's asm; a call's `()` in a for's first part; a range-for after a for with an `=`;
   `T{9}`, `int{7}` and a list after an attribute (`E c __attribute__((cleanup(f))) {3};`); `sizeof...(Ts)`; a result type after
   `mutable`; `p->d, E{2}` in a call; a template's unnamed `class` parameter; and the body of `extern "C" int f(int x) {`. An
   attribute before a statement leaves it its own head, `out: __attribute__((unused)) return n * 2 }`, `else [[unlikely]]
@@ -1966,8 +1965,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `expected expression`; `return (struct s){1, 2} }`, C++'s `return {1, 2} }`, `P p{1, 2} }`; a lambda's body, whose braces are a
   block's to the walk, by its captures, parameters and result type behind them (`dr_syn_lambda_end/2`,
   `dr_syn_lambda_head/1`), `auto f = [n](int k) { return k; }` and `return f(1);` on the next line; `true`, `nullptr` and `this`
-  end a value; `S::p(1) }` is an expression and `S::T t }` a declaration (`dr_syn_qual_value/0`); `asm("nop") }` is `expected
-  ';' after asm statement`; and `for ()` and `for (g())` have clang's two and one words. Each was `syntax error: could not
+  end a value; `S::p(1) }` is an expression and `S::T t }` a declaration (`dr_syn_qual_value/0`); and `for ()` and `for (g())` have clang's two and one words. Each was `syntax error: could not
   read this item`, or nothing beside another error. And a group's `)` takes no literal's suffix: `x = (3) y;` asked for
   `operator""_y`. `semipar1.c`, `semipar1.cpp`, `braceend1.c`, `braceend1.cpp`, `walkok2.cpp`.
 - A STRING LITERAL AND `__func__` UNDER AN OPERATOR ARE NAMED BY THEIR ARRAY'S TYPE (1.6.218; clang's Sema::InvalidOperands
@@ -1990,8 +1988,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `cpp_cast_value_words/5`): `T(4)`, `(T)i` and `static_cast<T>(5)` of a plain struct are clang++'s `no matching conversion for
   functional-style cast from 'int' to 'T'`, `C-style cast` and `static_cast`, with the notes of the implicit constructors;
   they were built with no word or `no conversion from 'int' to 'T'`. In C++20 they are the aggregate's parenthesized
-  initialization (P0960; `cpp_plain_paren_cast/3`), of which C's and the static cast were refused. `plaincast1.cpp`,
-  `plaincast2.cpp`.
+  initialization (P0960; `cpp_cast_agg20/3`), of which C's and the static cast were refused, a class's with a default
+  member initializer too; one whose first member takes the scalar not, `(S)"a"` over an int, was built and has the words of
+  the cast (`cpp_cast_agg_unfit/2`). `plaincast1.cpp`, `plaincast2.cpp`, `J/castagg1.cpp`, `J/castagg2.cpp`.
 - AN ENUMERATOR IS THE ENUMERATION'S THAT NAMES IT (1.6.218; [dcl.enum]/11; `ccl_type_of/2`'s clauses of a scoped name):
   `enum class Z { q };` in one function and `enum class Y { q };` in another, and `Color::red` beside `Fruit::red`, were of
   the first enumeration that has the name, so that `auto z = Y::q;` was refused. And two blocks, or two lambdas, of one
@@ -5452,6 +5451,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   defines was taken with no word, its label dropped. A library header read raw keeps the old road, whose macros are
   not expanded. NOT DONE: the notes of the macros that write the string, and `unknown register name ''`.
   `test/c/group196/A/asmlab1.c`. (1.6.218)
+- AN ASM STATEMENT'S FAULT IN CLANG'S WORDS (1.6.218; clang's ParseAsmStatement; `ccl_asm_stmt_fault//1`,
+  `ccl_asm_fault/3`, `ccl_asm_fault_part/3`): `asm int x;` and `asm(3);` in a C function were built with no word, a
+  declaration's label and a call of `asm`, and a fault among the operands, `asm("nop" : "=r" x);`, was `could not read
+  this item` and took the function's other errors. A block's or a statement's asm that is not read as one is asked what is
+  wrong with it: `expected 'volatile', 'inline', 'goto', or '('`, the word of what is no string (C++'s `expected string
+  literal or parenthesized constant expression in 'asm'`), `expected '(' after 'asm operand'`, `expected identifier`,
+  `expected ']'` with its note, `expected ')'`, the labels a `goto`'s alone, and `expected ';' after asm statement` at its
+  last token's line. The statement ends at its `)` and its `;`, one with no `;` at the next. A comma after the last
+  operand or clobber wants another. A FILE'S ASM (`ccl_asm_file_fault/2`): a qualifier is `meaningless 'volatile' on asm
+  outside function` and the block is read, and what is not followed by a `;` is `expected ';' after top-level asm block`.
+  An operand's own error is not said where a later operand has a fault. Fixtures `J/asmstmt1.c`, `J/asmstmt1.cpp`,
+  `J/asmstmt2.c`, `J/asmfile1.c`, `J/asmfile1.cpp`. (1.6.218)
 - A FUNCTION'S CALLING CONVENTION (1.6.196; GCC's manual, x86 Function Attributes; clang's AttributeReference; `ccl_cc_word/2`,
   `ccl_add_cc/3`, `ccl_cc_take/3`, `ccl_cc_inherit/3`, `ir_cc_ll/2`, `ir_win64_abi/3`): `ms_abi`, `sysv_abi`, `regcall`,
   `vectorcall`, `preserve_most`, `preserve_all`, `preserve_none`, `swiftcall`, `swiftasynccall` and `aarch64_vector_pcs` are the
@@ -6648,11 +6659,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   file scope or in a function was `anonymous structs and classes must be class members` for the hours between area B's rule of 1.6.196 and
   this one, since a list bound in the call's head made the walk go past the record's brace (`dr_an_scan/4`).
   `test/c/group196/A/ds1.cpp`, `an1.cpp`. (1.6.204)
-- ... AND ONE THAT BEGINS WITH A TYPE'S NAME (1.6.218; `ccl_sub_decl_ahead//1`, `ccl_sub_name/2`): `if (n) T x = 3; else
-  n::s a, b;`, `while (m--) box<int> z;` and `if (1) P *pp = 0;` were `could not read this item`, valid programs
-  refused. A name, through a scope and with its template arguments, that a second name follows is one, and a
-  declarator's `*` or `&` after a name that is a type in scope. `test/c/group196/A/subdecl1.cpp`, `subdecl2.cpp`.
-  (1.6.218)
+- ... AND ONE THAT BEGINS WITH A TYPE'S NAME (1.6.218; `ccl_sub_id_ahead//0`, `ccl_sub_name/2`): `if (n) T x = 3; else
+  n::s a, b;`, `while (m--) box<int> z;`, `if (1) P *pp = 0;`, `if (n) S(t){1};`, `if (n) decltype(n) d;` and `if (n)
+  T(*fp)(int) = 0;` were `could not read this item`, valid programs refused. A name, through a scope and with its template
+  arguments, that a declarator follows is read as the block reads it, and what that makes no declaration is the statement
+  that it is, its scope closed again. `test/c/group196/A/subdecl1.cpp`, `subdecl2.cpp`, `J/subdecl1.cpp`. (1.6.218)
 - ... AND A TYPE'S NAME AFTER A LABEL IS THE BLOCK'S (1.6.218; [stmt.label]/1, C++23's; `cpp_label_type/3`): `L:
   typedef long T; T z = a;`, `case 1: using U = char; U b = 3;` and `L: using n::S;` were `unknown type name 'T'`: the
   label stands before the declaration in the walk of the block. IN C A DECLARATION AFTER A LABEL is clang's `label
@@ -32121,9 +32132,23 @@ in the first topic (The ccllib gate).
 - A FILE'S DECLARATION WHOSE TYPE IS FOLLOWED BY WHAT BEGINS NO DECLARATOR, `T 3;`, `T = 3;`, `struct S !x;`, `T ();`, is
   `expected identifier or '('`, C++'s `expected unqualified-id` (`dr_syn_no_declarator/2`; clang's ParseDirectDeclarator).
   Fixtures `J/nodeclr1.c`, `J/nodeclr1.cpp`. (1.6.214)
-- A DECLARATION THAT A TYPE'S NAME BEGINS IS A STATEMENT'S PART TOO ([stmt.pre]/1): `if (n) T x;`, `for (;;) S s{1};`, `while
-  (n--) U u = n;` in a template and `if (n) decltype(n) d;` were `could not read this item` (`ccl_sub_id_ahead//0`), valid
-  programs refused. Fixture `J/subdecl1.cpp`. (1.6.214)
+- THE DECLARATIONS THAT NO BLOCK HAS (1.6.218; [temp.pre]/2, [basic.namespace.general]/1, [class.access.spec],
+  [dcl.meaning.general]/1; `dr_syn_no_block/5`, `dr_syn_no_scope/1`): in a function's body a template is `templates can only
+  be declared in namespace or class scope`, one of a function with a body and a member's definition `function definition is
+  not allowed here`, a namespace `namespaces can only be defined in global or namespace scope`, an access specifier
+  `expected expression`, and a name with a scope, `int S::x;`, `extern int N::v;`, `S x, S::s;`, `definition or
+  redeclaration of 'x' not allowed inside a function`, or its first name's undeclared one. Each was a syntax error of no
+  word, or was lost beside another. The read goes on after its `;` or its braces (`ccl_rc_no_block/2`,
+  `ccl_rc_past_body/2`). NOT DONE: a name with a scope in a for's or an if's head, after `T *`, through a template's
+  arguments and the global scope's, `int ::g;`, which are syntax errors of no word still; a function template declared in
+  a block is no function there for the later calls, whose word is an undeclared name's. Fixtures `J/noblock1.cpp`,
+  `J/noblock2.cpp`. (1.6.218)
+- WHAT A COMPOUND ASSIGNMENT GIVES BACK TO ITS PLACE, C++'s ([expr.assign]/6; `cpp_compound_back/3`,
+  `cpp_compound_word/4`): `k += "a"` over an int is `incompatible pointer to integer conversion assigning to 'int' from
+  'const char *'`, with a conversion's fix, `e += 1` over an unscoped enumeration with no operator of its own `assigning to
+  'E' from incompatible type 'int'`, by the promoted type of the other operand, and `k += nullptr` `invalid operands to
+  binary expression`: each was built. A string literal among a pointer's operands is its array of const. Fixtures
+  `J/compback1.cpp`, `J/compback2.cpp`. (1.6.218)
 - A TYPE'S WORD WHERE AN OPERAND IS WANTED is clang's `expected expression`, at each place that wants one -- after an operator,
   in an initializer, an argument, a condition, a return -- and C++'s `expected '(' for function-style cast or type construction`
   where the type may begin a cast (`dr_syn_wants_operand/4`, `dr_syn_past_type/2`; clang's ParseCastExpression): `n = int;`,

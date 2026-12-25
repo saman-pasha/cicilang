@@ -903,7 +903,7 @@ ccl_rc_fix(M, _, [tok(id, _, _), T|Ts], [T|Ts]) :- atom(M), sub_atom(M, 0, _, _,
 %% definition has its error, and the end of the file with the block open its own
 ccl_rc_fix(M, _, Ts0, Ts) :- M == 'function definition is not allowed here', ccl_rc_fndef(Ts0, [], [], Ts), !, nb_setval('$ccl_rc_last', none).
 %% ... a type in a call's place whose `)' an operand follows, `k = 3' and `(void) q;' on the next line: the call is left out, its `;' is an error too, and the operand's statement stands (1.6.214)
-ccl_rc_fix(M, K, Ts0, Ts) :- M == 'expected expression', integer(K), ccl_lang(c), length(Ts0, N), P is N - K, P > 0, length(Pre, P), append(Pre, Ft0, Ts0), ( Ft0 = [tok(p, '(', _)|Ft] -> true ; Ft = Ft0, last(Pre, tok(p, '(', _)) ), Ft = [tok(kw, _, _)|_], ccl_rc_to_close(Ft, ')', 0, [tok(p, ')', Lc), T|R]), ( T = tok(id, _, _) ; T = tok(Kt, _, _), dr_syn_lit(Kt) ),
+ccl_rc_fix(M, K, Ts0, Ts) :- M == 'expected expression', integer(K), ccl_lang(c), length(Ts0, N), P is N - K, P > 0, length(Pre, P), append(Pre, Ft0, Ts0), ( Ft0 = [tok(p, '(', _)|Ft] -> Prh = Pre ; Ft = Ft0, append(Prh, [tok(p, '(', _)], Pre) ), \+ ( last(Prh, tok(kw, Wh0, _)), memberchk(Wh0, [if, while, switch, for]) ), Ft = [tok(kw, _, _)|_], ccl_rc_to_close(Ft, ')', 0, [tok(p, ')', Lc), T|R]), ( T = tok(id, _, _) ; T = tok(Kt, _, _), dr_syn_lit(Kt) ),
     ccl_rc_stray_start(Pre, Pre1, _), nb_getval('$ccl_soft', [error(said(Ws), Wh)|Es]), memberchk(err(F, _, Kd, _), Ws), !, append(Ws, [err(F, Lc, Kd, ['expected \';\' after expression'])], Ws1), nb_setval('$ccl_soft', [error(said(Ws1), Wh)|Es]), append(Pre1, [T|R], Ts).
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), nb_current('$dr_stray', K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, [_|R], Ts0), ccl_rc_stray(M, R, Pre, Ts), !.
 ccl_rc_fix(M, K, Ts0, Ts) :- atom(M), integer(K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, Fault, Ts0), ccl_rc_at(M, Fault, Pre, Ts), !.
@@ -968,6 +968,13 @@ ccl_rc_stray_start(Pre, Pre1, St) :- ccl_rc_stmt_start(Pre, P1, S1), ( append(P2
     ;   append(P2, [tok(p, '{', L)], P1), last(P2, tok(p, X, _)), memberchk(X, ['=', '{', ',']), ccl_rc_stray_start(P2, P3, S3), memberchk(tok(p, '=', _), S3) -> Pre1 = P3, append(S3, [tok(p, '{', L)|S1], St)
     ;   Pre1 = P1, St = S1 ).
 ccl_rc_to_close([T|Ts], C, D, R) :- ( T = tok(p, C, _), D =:= 0 -> R = [T|Ts] ; T = tok(p, X, _), memberchk(X, [';', '{', '}']) -> fail ; ccl_rc_depth([T], D, D1), ccl_rc_to_close(Ts, C, D1, R) ).
+ccl_rc_no_block('templates can only be declared in namespace or class scope', template).
+ccl_rc_no_block('function definition is not allowed here', template).
+ccl_rc_no_block('expected \'<\' after \'template\'', template).
+ccl_rc_no_block('namespaces can only be defined in global or namespace scope', W) :- memberchk(W, [namespace, inline]).
+ccl_rc_no_block('expected expression', W) :- memberchk(W, [public, private, protected]).
+%% ... past the first braces
+ccl_rc_past_body(R, R1) :- append(_, [tok(p, '{', _)|R0], R), !, ( ccl_rc_block(R0, 1, R1) -> true ; R1 = [] ).
 ccl_rc_past_semi(R, R1) :- ccl_rc_to_semi(R, R0), ( R0 = [tok(p, ';', _)|R1] -> true ; R1 = R0 ).
 %% a `;' that is missing: put in before the next statement; what follows a declarator that begins no declaration is left out
 %% ... A JUMP'S: clang skips to the next `;' or `}' (ParseStatementOrDeclaration's SkipUntil), so that the next statement is no statement (1.6.196)
@@ -981,6 +988,10 @@ ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stray
     ;   append(Pre, [tok(p, ')', L), tok(p, ';', L)|R], Ts) ), ccl_rc_past_at(R).
 %% ... A FOR'S SECOND TYPE (1.6.214; clang's ParseForStatement): after a comma its declaration ends, what follows is the condition, and the condition the step, so that the step stands
 %% after the loop: `for (int i = 0, int j = 1; i < 2; i++) { ... }' leaves `i++' out of i's scope, and the statement's body goes with the rest up to the next `;'
+%% ... a declaration that no block has is left out whole (1.6.214; clang's SkipUntil), a function's and a namespace's to the end of its braces, and a name with a scope is none that the block knows
+ccl_rc_at(M, [T|R], Pre, Ts) :- T = tok(_, W, _), ccl_rc_no_block(M, W), !, ( M == 'function definition is not allowed here' -> ccl_rc_past_body(R, R1), nb_setval('$ccl_rc_last', none) ; memberchk(W, [namespace, inline]) -> ccl_rc_past_body(R, R1) ; ccl_rc_past_semi(R, R1) ), append(Pre, R1, Ts).
+ccl_rc_at(M, [T|R], Pre, Ts) :- T = tok(id, _, _), R = [tok(p, '::', _)|_], atom(M), ( M == 'function definition is not allowed here' -> ccl_rc_past_body(R, R1), nb_setval('$ccl_rc_last', none) ; member(W, ['definition or redeclaration of \'', 'use of undeclared identifier \'']), sub_atom(M, 0, _, _, W), ccl_rc_past_semi(R, R1), ccl_rc_to_semi(R, R2), append(Rn, R2, R), ccl_rc_names(Rn) ),
+    ccl_rc_stmt_start(Pre, Pre1, _), !, append(Pre1, R1, Ts).
 ccl_rc_at(M, [tok(p, ',', _), T|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected unqualified-id']), reverse(Pre, Rs), ccl_rc_innermost(Rs, 0, [tok(p, '(', LO), tok(kw, for, _)|Rp]), T = tok(_, _, L),
     ccl_rc_part(R, ';', B, [_|R1]), ccl_rc_part(R1, ';', C, [tok(p, ';', L2)|R2]), ccl_rc_part(R2, ')', D, [tok(p, ')', L3)|R3]), !, reverse(Rp, P1), length(P1, N1), length(P2, N1), append(P2, [_, _|A], Pre), nb_getval('$ccl_file', F),
     ccl_rc_also(L, 'expected \';\' in \'for\' statement specifier'), ( ccl_lang(cpp) -> true ; ccl_rc_also(L, 'expected expression') ), ccl_rc_also_later(L2, 'expected \')\'', [note(F, LO, ['to match this ''(''' ])]),
@@ -1853,6 +1864,7 @@ cpp_rc_nested_fns(_, Js, Js).
 cpp_rc_nested_put([], Js, Js).
 cpp_rc_nested_put([L-N|Ns], Js0, Js) :- ( append(Pre, [J|Post], Js0), compound(J), arg(1, J, L1), integer(L1), L1 > L -> append(Pre, ['$spec_here'([N]), J|Post], Js1) ; append(Js0, ['$spec_here'([N])], Js1) ), cpp_rc_nested_put(Ns, Js1, Js).
 cpp_rc_holds_fn(I, L) :- ck_sub_term(Y, I), nonvar(Y), functor(Y, F, N), N > 0, memberchk(F, [method, ctor, dtor, template, class]), arg(1, Y, L1), L1 == L, !.
+cpp_rc_holds_fn(I, L) :- nb_getval('$ccl_src_file', F), atom(F), catch(dr_tok_file(F, Ts), _, fail), append(_, [tok(kw, K, _), tok(id, N, L)|_], Ts), memberchk(K, [struct, class, union]), ck_sub_term(Y, I), compound(Y), Y = class(_, N0, _, _), N0 == N, !.   % ... a nested class's own line, a final base's (1.6.218)
 %% ... its faults where it stands, statements that hold them
 cpp_rc_here(Ts, Ts1) :- nb_current('$cpp_rc_here', Fr), Fr = [_|_], !, nb_setval('$cpp_rc_here', []), findall(expr(L, '$refused'(K)), member(L-K, Fr), Ss), append(Ss, Ts1, Ts).
 cpp_rc_here(Ts, Ts).
@@ -2121,7 +2133,7 @@ cpp_rc_parts_of(_, _, X, [], ok) :- \+ compound(X), !.
 cpp_rc_parts_of(Ctx, L, id(N), ['$over'([], R)], bad) :- atom(N), cpp_rc_name_seen(N), nb_getval('$cpp_poison', Ps), \+ memberchk(N, Ps), catch(( cpp_expr(Ctx, id(N), _) -> fail ; fail ), E0, true), E0 = error(not_lowered(W), _), W \= undeclared_use(_), !, cpp_rc_name_line(E0, id(N), L, E), cpp_rc_refused(L, id(N), E, [], expr(_, R)).   % a member that has no object there
 cpp_rc_parts_of(_, _, id(N), Ks, Q) :- atom(N), !, nb_getval('$cpp_poison', Ps), ( memberchk(N, Ps) -> Ks = [], Q = bad ; cpp_rc_known(N) -> Ks = [], Q = ok ; Ks = [id(N)], Q = bad ).
 cpp_rc_parts_of(Ctx, L, X, Ks, Q) :- ( X = call(id(Nc), _), atom(Nc) -> cpp_rc_name_seen(Nc) ; true ), ( cpp_rc_xkids(X, Xs) -> true ; Xs = [] ), cpp_rc_parts_all(Xs, Ctx, L, Ks0, Q0),
-    (   X = call(F, _), compound(F), F = scoped(_, _), catch(cpp_expr(Ctx, call(F, []), _), Ec, true), nonvar(Ec), Ec = error(not_lowered(We), _), compound(We), functor(We, Wf, _), memberchk(Wf, [no_member_in, undeclared_use, with_notes]), \+ ( We = with_notes(Wn, _), compound(Wn), functor(Wn, Wnf, _), ( memberchk(Wnf, [no_matching_ctor, no_matching_call, ambiguous_call, deleted_call]) -> true ; sub_atom(Wnf, 0, _, _, too_few_arg) ) ) -> cpp_rc_refused(L, F, Ec, [], expr(_, Rc)), Ks = ['$over'([], Rc)|Ks0], Q = bad   % a qualified callee that its scope has not, before the arguments (1.6.214), and no class or function that takes no empty list (1.6.218): `O::N(f())' over a void f was `no matching constructor'
+    (   X = call(F, _), compound(F), F = scoped(_, _), catch(cpp_expr(Ctx, call(F, []), _), Ec, true), nonvar(Ec), Ec = error(not_lowered(We0), _), ( We0 = with_notes(We, _) -> true ; We = We0 ), compound(We), functor(We, Wf, _), memberchk(Wf, [no_member_in, undeclared_use]) -> cpp_rc_refused(L, F, Ec, [], expr(_, Rc)), Ks = ['$over'([], Rc)|Ks0], Q = bad   % a qualified callee that its scope has not, before the arguments (1.6.214); a class or a function that takes no empty list has no word here (1.6.218): `n::g(1, T(4).a)' was `too few arguments' too
     ;   Q0 == bad -> Ks = Ks0, Q = bad
     ;   ( functor(X, '$args', _) ; functor(X, init, _) ) -> Ks = Ks0, Q = ok
     ;   nb_setval('$cpp_temps', []), nb_setval('$ir_fail_note', none), catch(( cpp_expr(Ctx, X, X1) -> true ; X1 = none ), E9, true), ( nonvar(E9) -> cpp_rc_name_line(E9, X, L, E) ; true ),
@@ -2688,7 +2700,7 @@ dr_abs_line(P, X, L) :- pp_read_text(P, Cs), split_string(Cs, "\n", "", Ls), nth
 %% until an item declares one or an #include brings it. The name is `N-@late' then in the items before, which nothing declares, and `N' again in each word (ccl_name_shown/2)
 ccl_late_guess(Env, N) :- ( ccl_known_typedef(Env, N) -> true ; nb_current('$ccl_lib_unit', yes) -> true ; \+ atom(N) -> true ; nb_current('$ccl_guess', Gs), \+ memberchk(N, Gs) -> nb_setval('$ccl_guess', [N|Gs]) ; true ).
 %% ... and a name that stands for a value, `sizeof(A)' and `A + 1', is such a one too (ccl_uses_keep/0); a call's in C declares a function
-ccl_late_use(Us) :- ( nb_current('$ccl_guess', _) -> forall(( member(use(K, N, _), Us), ( K == value -> true ; K == call, ccl_lang(cpp) ) ), ccl_late_guess(genv, N)) ; true ).
+ccl_late_use(Us) :- ( nb_current('$ccl_guess', _) -> forall(( member(use(K, N, _), Us), memberchk(K, [value, call]) ), ccl_late_guess(genv, N)) ; true ).
 ccl_late_open(_, Ns) :- nb_current('$ccl_guess', Gs), nb_current('$ccl_pend', Ps0), ( Gs == [], Ps0 == [] ; nb_current('$ccl_lib_unit', yes) ), !, Ns = [].
 ccl_late_open(I, Ns) :- nb_getval('$ccl_guess', Gs), nb_getval('$ccl_pend', Ps0), nb_setval('$ccl_guess', []), append(Gs, Ps0, Ns1), sort(Ns1, Ns2), ( Ns2 == [] -> Is = [] ; ccl_late_named(I, Is) ), include(ccl_late_in(Is, I), Ns2, Ns),
     append(Ns, Ps0, Ps1), sort(Ps1, Ps2), partition(ccl_late_declares(I), Ps2, Ls, Ps), nb_setval('$ccl_pend', Ps), ( Ls == [] -> true ; nb_getval('$ccl_late', Ls0), append(Ls, Ls0, Ls1), nb_setval('$ccl_late', Ls1) ).

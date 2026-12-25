@@ -2297,7 +2297,7 @@ cpp_auto_bind(base(Q, [auto]), IT, T) :- !, ( select(constrained(C, As), Q, Q1) 
 cpp_auto_bind(P, IT, T) :- cpp_auto_deduce(P, IT, T).
 cpp_constrained_ok(C, As, T) :- ( cpp_concept_holds(C, [T|As]) -> true ; cpp_refuse(0, constraint_not_satisfied(C)) ).
 %% the template's name, bare or NAMESPACE-qualified (0.112): libc++ 18 writes `__format::__parse_number_result __r = ...'
-cpp_ctad_name(TN, TN) :- atom(TN), !, \+ ( catch(ccl_tag(TN, Ms), _, fail), is_list(Ms), catch(cpp_lib_origin(TN, yes), _, fail) ).   % the program's plain struct of a library template's name is no template (1.6.218): `struct vector { float x, y; }; vector v{1, 2};' beside <vector>
+cpp_ctad_name(TN, TN) :- atom(TN), !, \+ ( catch(ccl_tag(TN, Ms), _, fail), is_list(Ms), \+ ( member(M, Ms), \+ M = member(_, _, _) ), catch(cpp_lib_origin(TN, yes), _, fail) ).   % the program's plain struct of a library template's name is no template (1.6.218): `struct vector { float x, y; }; vector v{1, 2};' beside <vector>
 cpp_ctad_name(scoped(Path, TN), TN) :- atom(TN), \+ cpp_scope_class(Path, _).
 cpp_init_args(ctor(As), As) :- !.
 cpp_init_args(init(Items), As) :- !, findall(V, member(item(_, V), Items), As).
@@ -3395,7 +3395,7 @@ cpp_braced_spec(id(N), typedef(N)) :- atom(N).
 cpp_braced_spec(tmpl(N, As), typedef(tmpl(N, As))).
 cpp_braced_spec(scoped(P, N), typedef(scoped(P, N))).
 %% a braced temporary named by a class template's bare name, and the callee that names its deduced instance
-cpp_braced_ctad(id(N), N, Args, tmpl(N, Args)) :- atom(N), \+ cpp_local(N).
+cpp_braced_ctad(id(N), N, Args, tmpl(N, Args)) :- atom(N), \+ cpp_local(N), cpp_ctad_name(N, N).
 cpp_braced_ctad(scoped(P, N), N, Args, scoped(P, tmpl(N, Args))) :- atom(N), \+ catch(cpp_scope_class(P, _), _, fail).
 %% THE INITIALIZER_LIST CONSTRUCTOR OF A BRACED LIST: a list of items, one that does not come from the class itself or a class derived from it
 %% ([dcl.init.list]/3.2: `std::vector<int>{v}' of a vector copies it), and items the element type takes (cpp_il_class_items_fit)

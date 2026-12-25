@@ -926,7 +926,7 @@ cpp_dflt_plain(X) :- X == nullptr, !.
 cpp_dflt_plain(X) :- compound(X), ( functor(X, F, 1), memberchk(F, [int, uint, long, ulong, float, chr, bool, str]) -> true ; X = bin(_, A, B) -> cpp_dflt_plain(A), cpp_dflt_plain(B) ; X = cond(A, B, C) -> cpp_dflt_plain(A), cpp_dflt_plain(B), cpp_dflt_plain(C) ; X =.. [F, A], memberchk(F, [neg, pos, not, bitnot]), cpp_dflt_plain(A) ).
 cpp_dflt_mend(I, I1) :- ( I = declare(L, B), I1 = declare(L, B1) ; I = declaration(L, Sto, B, Vs), I1 = declaration(L, Sto, B1, Vs) ), B = base(Q, [class(K, N, Bs, Ms)]), is_list(Ms),
     findall(T-X, ( cpp_dflt_member(Ms, _, T, X), cpp_dflt_typed(Ms, T, T1), cpp_dflt_gone(T1, X) ), Fs), Fs \== [], !, B1 = base(Q, [class(K, N, Bs, Ms1)]), cpp_dflt_drop(Ms, Ms, Fs, Ms1),
-    ( catch(cpp_class_item_name(N, C), _, fail), retract('$cpp_cls'(C, cls(P1, Data, P3, P4, Ds, P6))) -> findall(DN-DX, ( member(DN-DX, Ds), \+ ( member(member(DT, DN, _), Data), member(DT1-DX1, Fs), ( DX1 == DX -> true ; DT1 == DT, DX1 == DX ) ) ), Ds1), cpp_class_put(C, cls(P1, Data, P3, P4, Ds1, P6)) ; true ).
+    ( catch(cpp_class_item_name(N, C), _, fail), retract('$cpp_cls'(C, cls(P1, Data, P3, P4, Ds, P6))) -> findall(DN-DX, ( member(DN-DX, Ds), \+ ( member(member(_, DN, _), Data), member(_-DX1, Fs), DX1 == DX ) ), Ds1), cpp_class_put(C, cls(P1, Data, P3, P4, Ds1, P6)) ; true ).
 cpp_dflt_mend(I, I).
 cpp_dflt_gone(T, X) :- ( cpp_dflt_fault(T, X, _) -> true ; catch('$cpp_dflt_bad'(X1), _, fail), X1 == X ), !.
 %% ... a scalar's braced value that narrows is its value with no braces from there on (1.6.214): the error is said once, at the member, and each constructor's conversion has its warning

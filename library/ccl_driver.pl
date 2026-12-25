@@ -2070,6 +2070,11 @@ dr_syn_walk([tok(p, O, L)|_], s(tok(p, '(', _), _, _), St, _, _, L, ['expected e
 dr_syn_walk([tok(p, ',', _), tok(kw, W, L)|R], s(tok(id, N, _), _, _), [p(other)], H, _, L, ['expected identifier']) :- dr_syn_type_word(W), \+ dr_syn_type_name(N), dr_syn_decl_head(H), dr_syn_before([tok(p, ',', L), tok(kw, W, L)|R], Rs), Rs = [_, P|_], ( P = tok(p, '(', _) ; P = tok(p, ',', _) ), !.
 dr_syn_walk([V, tok(p, '{', L)|R], _, [p(other)], H, _, L, ['expected '')''']) :- V = tok(K, W, _), ( K == id ; K == kw, dr_syn_type_word(W) ; K == p, W == ']' ), dr_syn_decl_head(H), \+ memberchk(tok(p, '=', _), H), !, nb_setval('$dr_syn_rest', [tok(p, '{', L)|R]).
 dr_syn_walk([tok(p, '...', L)|_], s(tok(p, X, _), _, _), [b|_], _, _, L, ['expected expression']) :- memberchk(X, [';', '{', '}']), !.
+%% ... THE DECLARATIONS THAT NO BLOCK HAS (1.6.214; [temp.pre]/2, [basic.namespace.general]/1, [class.access.spec], [dcl.meaning.general]/1): a template, a namespace, an access specifier and a name with
+%% a scope in a function's body, each a syntax error with no word of why
+dr_syn_walk([tok(_, W, L0)|R], s(P, K, _), [b|_], _, _, L, [Ws]) :- memberchk(W, [template, namespace, inline, public, private, protected]), dr_syn_stmt_first(P, K), dr_syn_no_block(W, L0, R, L, Ws), !.
+dr_syn_walk([tok(id, S, _), tok(p, '::', _)|R], s(P, _, _), [b|_], H, _, L, Ws) :- ccl_lang(cpp), ( P = tok(kw, W, _) -> dr_syn_type_word(W) ; P = tok(id, _, _) -> true ; P = tok(p, Pw, _), memberchk(Pw, ['*', '&', '&&', ',']) ), dr_syn_decl_head(H), H \= [tok(kw, typedef, _)|_], dr_syn_path_last(R, tok(id, N, L0), [tok(p, E, _)|R1]),
+    (   E == '(' -> ( dr_fd_close(R1, 1, R2), dr_syn_quals_past(R2, [tok(p, '{', L)|_]) -> Ws = ['function definition is not allowed here'] ; Fine = yes ) ; memberchk(E, [';', '=', ',', '[']), Fine = yes ), ( Fine == yes -> L = L0, ( dr_syn_no_scope(S) -> nb_setval('$dr_stray', name), Ws = ['use of undeclared identifier \'', S, '\''] ; Ws = ['definition or redeclaration of \'', N, '\' not allowed inside a function'] ) ; true ), !.
 dr_syn_walk([tok(p, '&&', _), T|_], s(tok(p, X, _), _, _), [b|_], _, _, L, ['expected identifier']) :- memberchk(X, [';', '{', '}']), T = tok(K, _, L), K \== id, !.
 dr_syn_walk([tok(p, Op, _), T|_], s(P, _, _), St, _, _, L, [W]) :- memberchk(Op, ['.', '->']), memberchk(b, St), T = tok(K, X, L), K \== id, \+ ( P = tok(p, B, _), memberchk(B, ['{', ',']) ), \+ ( ccl_lang(cpp), ( memberchk(X, [operator, template, '~', '*', auto, decltype]) ; memberchk(St, [[p(_)|_], [s(_)|_]]), Op == '.', K == kw ; Op == '->', dr_syn_trail_prev(P) ) ), !, dr_syn_unq(W).
 dr_syn_walk([tok(p, X, _), tok(kw, else, L)|R], _, [b|_], _, _, L, ['expected expression']) :- memberchk(X, [';', '}']), dr_syn_before([tok(p, X, L), tok(kw, else, L)|R], Rs), \+ dr_syn_if_waits([tok(p, X, L)|Rs]), !.
@@ -2167,8 +2172,6 @@ dr_syn_walk([tok(p, '*', _), tok(p, ';', L)|_], s(tok(id, W, _), _, _), _, _, _,
 %% ... in C a `*' before a `)' after an object that the item declares, `sizeof(y *)', `(y *)0' (1.6.214): the name was taken for a type's
 dr_syn_walk([tok(p, '*', _), tok(p, ')', L)|_], s(tok(id, N, _), _, _), St, _, _, L, ['expected expression']) :- \+ ccl_lang(cpp), memberchk(b, St), dr_syn_hidden(N), !.
 dr_syn_walk([tok(p, Op, _), tok(p, C, L)|_], s(Prev, _, _), _, _, _, L, ['expected expression']) :- memberchk(Op, ['*', '&', '!', '~']), memberchk(C, [';', '}']), \+ Prev = tok(_, operator, _), !.   % a unary operator, or a `*' or `&' that a declarator's type takes not, before a `;' or a `}' (1.6.87): `r = r *;'
-%% ... an asm statement and no `;' (1.6.218): `asm("nop") }' was `expected ')'' of its operands, or nothing
-dr_syn_walk([V, T|_], P, St, [tok(id, A, _)|_], _, L, ['expected '';'' after asm statement']) :- V = tok(p, ')', L), T \= tok(p, ';', _), St = [p(_), B|_], memberchk(B, [b, do]), ( memberchk(A, ['__asm__', '__asm']) -> true ; A == asm, ccl_asm_keyword ), !.
 dr_syn_walk([tok(kw, return, _), P1, tok(K2, V2, L)|_], _, _, _, _, L, ['expected '';'' after return statement']) :- dr_syn_value(P1), dr_syn_value(tok(K2, V2, L)), !.
 %% A JUMP WITH NO `;' (1.6.196; clang's ExpectAndConsumeSemi): `default: break }', `continue }' and `goto end' before the next statement are `expected ';'
 %% after break statement', `... continue statement' and `... goto statement' at the word's line; each was `could not read this item'
@@ -2710,6 +2713,26 @@ dr_syn_decl_head([tok(id, W, _)|_]) :- dr_syn_spec_id(W), !.
 dr_syn_decl_head([tok(id, Ty, _)|_]) :- nb_current('$dr_syn_types', Tys), memberchk(Ty, Tys), !.   % a typedef's name of the file's, one token of the head (1.6.92, dr_syn_types_note/1); in C++ a class's or an alias's too (1.6.93)
 dr_syn_decl_head([tok(id, _, _), tok(id, _, _)|E]) :- ( E == [] ; E = [tok(p, '=', _)] ), !.
 dr_syn_type_word(W) :- memberchk(W, [int, char, short, long, float, double, void, signed, unsigned, '_Bool', bool, auto, wchar_t, char8_t, char16_t, char32_t]), !.
+%% ... a statement's first place, by the token before it and what that closed
+dr_syn_stmt_first(tok(p, X, _), K) :- ( memberchk(X, [';', '{', '}', ':']) -> true ; X == ')', memberchk(K, [closed(cond), closed(for3)]) ), !.
+dr_syn_stmt_first(tok(kw, W, _), _) :- memberchk(W, [else, do]).
+%% ... the words of a declaration that no block has, by its first word: dr_syn_no_block(Word, Line, Rest, L, Message). A function template's body has the word of a function's
+dr_syn_no_block(template, L0, R, L, M) :- !, ccl_lang(cpp), ( R = [tok(p, '<', _)|_] -> ( dr_syn_tpl_body(R, 0, none, L) -> M = 'function definition is not allowed here' ; L = L0, M = 'templates can only be declared in namespace or class scope' ) ; R = [tok(_, _, L)|_], M = 'expected \'<\' after \'template\'' ).
+dr_syn_no_block(W, _, R, L, 'namespaces can only be defined in global or namespace scope') :- memberchk(W, [namespace, inline]), !, ccl_lang(cpp), ( W == inline -> R = [tok(kw, namespace, _)|R1] ; R1 = R ), dr_syn_ns_open(R1, L).
+dr_syn_no_block(W, L, _, L, 'expected expression') :- memberchk(W, [public, private, protected]), !, ccl_lang(cpp).
+dr_syn_ns_open([tok(p, '{', L)|_], L) :- !.
+dr_syn_ns_open([tok(K, W, _)|R], L) :- ( K == id ; W == '::' ; W == inline ), !, dr_syn_ns_open(R, L).
+%% ... the `{' of a template's function: the first at no open parenthesis, after the parameters' `)' or a qualifier
+dr_syn_tpl_body([tok(p, X, L)|R], D, P, Lb) :- !, ( X == '(' -> D1 is D + 1 ; X == ')' -> D1 is D - 1 ; D1 = D ), ( X == '{', D =:= 0 -> memberchk(P, [')', const, noexcept, override, final, volatile]), Lb = L ; X == ';', D =:= 0 -> fail ; dr_syn_tpl_body(R, D1, X, Lb) ).
+dr_syn_tpl_body([tok(_, W, _)|R], D, _, Lb) :- dr_syn_tpl_body(R, D, W, Lb).
+%% ... past a method's qualifiers
+dr_syn_quals_past([tok(_, W, _)|R], R1) :- memberchk(W, [const, volatile, noexcept, override, final, '&', '&&']), !, dr_syn_quals_past(R, R1).
+dr_syn_quals_past(R, R).
+%% ... a path's first name that no class and no namespace has
+dr_syn_no_scope(S) :- dr_tok_undeclared(S), \+ ccl_use_known(S), \+ ( nb_current('$ccl_src_file', F), dr_tok_file(F, Ts), append(_, [tok(kw, namespace, _), tok(id, S, _)|_], Ts) ).
+%% ... the last name of a path and what follows it
+dr_syn_path_last([T, tok(p, '::', _)|R], N, R1) :- T = tok(id, _, _), !, dr_syn_path_last(R, N, R1).
+dr_syn_path_last([T|R], T, R) :- T = tok(id, _, _).
 dr_syn_attr_name(W) :- ( memberchk(W, ['__attribute__', '__attribute', '__declspec', '__extension__']) -> true ; catch(ccl_attr_word(W), _, fail) ).   % a word that follows a declarator: an attribute's, `asm' where it is a keyword (ccl_asm_keyword/0)
 dr_syn_binop(Op) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', '+', '-', '/', '%', '|', '^', '&&', '||', '==', '!=', '<=', '>=', '<<']), !.
 dr_syn_binop('<') :- !.
@@ -8475,7 +8498,7 @@ dr_wr_form(['passing \'', S, '\' to parameter of incompatible type \'', T, '\''|
 %% A TYPE BY THE NAME THAT THE PROGRAM WRITES IN ITS NAMESPACE AND ITS CLASS (1.6.214; clang's TypePrinter prints a type as it is written): `a = 1' in `namespace n' over an
 %% `A &a' is of `'A'', where the words said `'n::A''. The scopes that are open at the error's line, a member's and a function's that is defined out of its scope too; a name
 %% that the item writes with its scope, `n::A a', keeps it, and so do the words that name a declaration, a definition's type that is not complete and a static assertion's requirement, printed from the tree
-dr_ns_unsaid(F, L, M0, M) :- ccl_lang(cpp), atom(F), integer(L), sub_atom(M0, _, _, _, '::'), \+ ( member(X, ['no member named', 'no type named', 'no template named', 'is a private member of', 'is a protected member of', 'undefined template', 'out-of-line definition', 'due to requirement', 'cannot be defined in', 'named in nested name specifier', 'is not complete until', 'typedef redefinition with', 'explicit specialization of', 'in nested name specifier', 'declared in enclosing function']), sub_atom(M0, _, _, _, X) ), !,
+dr_ns_unsaid(F, L, M0, M) :- ccl_lang(cpp), atom(F), integer(L), sub_atom(M0, _, _, _, '::'), \+ ( member(X, ['no member named', 'no type named', 'no template named', 'is a private member of', 'is a protected member of', 'undefined template', 'out-of-line definition', 'due to requirement', 'cannot be defined in', 'named in nested name specifier', 'is not complete until', 'typedef redefinition with', 'explicit specialization of', 'in nested name specifier', 'declared in enclosing function', 'did you mean ']), sub_atom(M0, _, _, _, X) ), !,
     dr_tok_file(F, Ts), ( atom_concat('constructor for ', _, M0), sub_atom(M0, B, _, _, ''' must ') -> sub_atom(M0, 0, B, _, H), sub_atom(M0, B, _, 0, R) ; H = '', R = M0 ), dr_ns_shown(Ts, L, R, R1), atom_concat(H, R1, M).
 dr_ns_shown(Ts, L, T0, T) :- sub_atom(T0, _, _, _, '::'), dr_ns_walk(Ts, L, 0, [], [], [], Qs), findall(N-P, ( member(q(St, It), Qs), reverse(St, St1), dr_ns_outer(It, Ps0), append(St1, [Ps0], St2), append(St2, P), length(P, N), N > 0 ), NPs), NPs \== [], !,
     keysort(NPs, NPs1), last(NPs1, _-P9), findall(Cs, ( append(P1, _, P9), P1 \== [], atomic_list_concat(P1, '::', A), atom_concat(A, '::', A1), atom_codes(A1, Cs) ), Prs0), reverse(Prs0, Prs),
