@@ -5849,8 +5849,9 @@ dr_case_head([tok(kw, K, _)|_]) :- memberchk(K, [case, default]), !.
 dr_case_head([tok(p, P, _)|_]) :- memberchk(P, [';', '{', '}', '?']), !, fail.
 dr_case_head([_|R]) :- dr_case_head(R).
 %% the line of the `}' that closes the body begun at or after line L0 of F: the file's tokens from that line, the braces counted
-dr_close_line(F, L0, L) :- integer(L0), dr_closes(F, P), L9 is L0 + 40, dr_close_near(L0, L9, P, L1), !, ( L1 == none -> dr_last_line(F, L) ; L = L1 ).
-dr_close_line(F, L0, L) :- dr_raw_tokens(F, Ts0), exclude(dr_lex_directive, Ts0, Ts), append(_, [tok(p, '{', L1)|Rest], Ts), integer(L1), L1 >= L0, !, ( dr_close_from(Rest, 1, L0c) -> L = L0c ; dr_last_line(F, L) ).   % ... the file's end, of a body that it leaves open (1.6.218)
+dr_close_line(F, L0, L) :- integer(L0), dr_closes(F, P), L9 is L0 + 40, dr_close_near(L0, L9, P, L1), !, ( L1 == none -> \+ dr_macro_brace(F), dr_last_line(F, L) ; L = L1 ).
+dr_close_line(F, L0, L) :- dr_raw_tokens(F, Ts0), exclude(dr_lex_directive, Ts0, Ts), append(_, [tok(p, '{', L1)|Rest], Ts), integer(L1), L1 >= L0, !, ( dr_close_from(Rest, 1, L0c) -> L = L0c ; \+ dr_macro_brace(F), dr_last_line(F, L) ).   % ... the file's end, of a body that it leaves open (1.6.218), but where a macro of the file may write its brace
+dr_macro_brace(F) :- dr_raw_tokens(F, Ts), member(tok(pp, T, _), Ts), atom(T), sub_atom(T, _, _, _, 'define'), ( sub_atom(T, _, _, _, '}') -> true ; sub_atom(T, _, _, _, '{') ), !.
 %% ... THE BRACES OF A FILE ARE PAIRED ONCE (1.6.218): each function's end walked the file's tokens from their first, the square of the file: 400 functions took 7 s and 1,600 two minutes.
 %% The table has the line of the first `{' of each line and its brace's, `none' where nothing closes it; the function's stands within some lines of its name
 dr_closes(F, P) :- ( nb_current('$dr_closes', F0-P0), F0 == F -> P = P0 ; dr_raw_tokens(F, Ts0), exclude(dr_lex_directive, Ts0, Ts), atom_concat('$dr_cl:', F, P), ccl_nm_open(P), dr_close_pairs(Ts, [], P), nb_setval('$dr_closes', F-P) ).
