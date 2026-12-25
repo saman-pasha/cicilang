@@ -193,7 +193,7 @@ ccl_const_eval(cast(T, E), V) :- !, ccl_const_eval(E, V0), ccl_w_cast(T, V0, V).
 ccl_const_eval(ccast(_, T, E), V) :- !, ccl_const_eval(E, V0), ccl_w_cast(T, V0, V).
 ccl_const_eval('$narrow_checked'(_, E), V) :- !, ccl_const_eval(E, V).   % `int{x}' as the reader marks it (1.6.79)      % C++'s own casts, a functional one among them: `type(~0)' folds as `(type) ~0' does
 ccl_const_eval(sizeof_type(T), V) :- nb_current('$ccl_cv_ub', none), !, ccl_cv_unwatched(sizeof_type(T), V).   % ... an operand's undefined step is no step of the constant (1.6.196, ccl_const_ub/2)
-ccl_const_eval(sizeof_type(T), V) :- !, \+ ccl_c_vla_type(T), ccl_sizeof_value(T, V).   % C's array type whose bound is no constant expression is no constant's operand (1.6.185, ccl_c_vla_type/1). A SIZE IS ONE ANSWER (0.117): the resolver leaves alternatives, and a test that backtracked into the fold (a static assertion) met a 0 after the right 16
+ccl_const_eval(sizeof_type(T), V) :- !, \+ ccl_c_vla_type(T), \+ ccl_size_varies(T), ccl_sizeof_value(T, V).   % C's array type whose bound is no constant expression is no constant's operand (1.6.185, ccl_c_vla_type/1). A SIZE IS ONE ANSWER (0.117): the resolver leaves alternatives, and a test that backtracked into the fold (a static assertion) met a 0 after the right 16
 %% GCC'S `__atomic_always_lock_free(size, ptr)' (0.194), which libc++'s `is_always_lock_free' asks and libc++ 21's atomic_ref with
 %% an aligned pointer: 1 for a size of 1, 2, 4 or 8 bytes -- the default CPU's lock-free widths; 16 needs cmpxchg16b -- where
 %% the pointer is null or its pointee is aligned to the size at least, as clang answers; 0 else. It was no builtin at all
@@ -222,7 +222,7 @@ ccl_const_eval(offsetof(T, D), V) :- !, ccl_offsetof(T, D, V).
 ccl_const_eval(member(O, F), V) :- atom(F), ccl_agg_member(O, F, MT, E), !, ( E == none -> V = 0 ; E = init(_) -> fail ; ccl_const_eval(cast(MT, E), V) ).
 ccl_const_eval(alignof_type(T), V) :- !, once(( ccl_resolve_type(T, T1), ccl_size_align(T1, _, V) )).   % `alignof(T)' ([expr.alignof]): the alignment the layout already computes
 ccl_const_eval(alignof_expr(E), V) :- !, once(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, T1), ccl_size_align(T1, _, V) )).   % GNU's `__alignof__(e)' (0.205): the alignment of the object it names, its declared `_Alignas' with it, else its type's
-ccl_const_eval(sizeof(E), V) :- !, ( ccl_literal_bytes(E, V) -> true ; once(ccl_type_of(E, T)), ccl_sizeof_value(T, V) ).   % a string literal's bytes (0.103)
+ccl_const_eval(sizeof(E), V) :- !, ( ccl_literal_bytes(E, V) -> true ; once(ccl_type_of(E, T)), \+ ccl_size_varies(T), ccl_sizeof_value(T, V) ).   % a string literal's bytes (0.103); a variable length array's size is no constant (1.6.214): it was 0, and `sizeof v / sizeof v[0]' had the word of a division by zero
 ccl_const_eval(cond(C, A, B), V) :- !, ccl_const_eval(C, CV), ( CV \== 0 -> ccl_const_eval(A, V) ; ccl_const_eval(B, V) ).
 %% A LEFT SHIFT WRAPS IN THE PROMOTED TYPE OF ITS LEFT OPERAND ([expr.shift]/1, [expr.const]; 0.117): `intmax_t(1) << 63' is -2^63, which clang folds so,
 %% and libc++'s `-((intmax_t(1) << (sizeof(intmax_t) * CHAR_BIT - 1)) + 1)' is INTMAX_MAX -- it was +2^63 here, the sum 2^63 + 1, the negation
@@ -249,6 +249,7 @@ ccl_nested_enum_of(C, _, Es) :- atom_concat(C, '.', Pre), catch('$cpp_nested_out
 %% compile-time constant', an enumerator `expression is not an integer constant expression', a file's bound a variable length
 %% array, as clang's; each was its size, taken. C++'s constant expressions take them (ccl_nonice/1)
 ccl_c_vla_type(arr(B, E)) :- ccl_lang(c), ( B \== none, compound(B), catch(ccl_nonice(B), _, fail) -> true ; ccl_c_vla_type(E) ).
+ccl_size_varies(T) :- ccl_lang(c), catch(once(ccl_resolve_type(T, arr(N, E))), _, fail), ( compound(N), N \= int(_), \+ catch(ccl_const_eval(N, _), _, fail) -> true ; ccl_size_varies(E) ).
 %% ... a string literal's elements, each a value (1.6.182): a narrow one's bytes, a wide one's code points (the body is UTF-8, the
 %% lowering's ir_utf8_decode/2), a char16_t one's units
 ccl_lit_units(str(S), S).

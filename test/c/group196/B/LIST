@@ -444,3 +444,8 @@ macdef|w|macdef2.c|
 macdef|w|macdef3.c|
 sizeinc|w|sizeinc1.c|
 sizeinc|w|sizeinc2.c|
+vlasize|r|vlasize1.c|
+stddefneed|r|stddefneed1.c|
+stddefneed|w|stddefneed2.c|
+stddefneed|w|stddefneed3.c|
+stddefneed|r|stddefneed4.c|
