@@ -7029,13 +7029,17 @@ ccl_cr_thead(typedef(_, [var(N, _, _)]), alias, N) :- atom(N), !.
 ccl_cr_thead(declaration(_, _, _, [var(N, T, _)]), K, N) :- atom(N), !, ( T = fn(_, Ps, _) -> ccl_ool_types_plain(Ps, Ts), K = fn(Ts) ; K = var ).
 ccl_cr_thead(function(_, _, _, N, Ps, _, _), fn(Ts), N) :- atom(N), !, ccl_ool_types_plain(Ps, Ts).
 ccl_cr_thead(nested(B), K, N) :- ccl_cr_thead(declare(0, B), K, N).
-ccl_cr_head(K, N, TPs0, P, L, F) :- findall(X, ( member(X, TPs0), X = tparam(_, _, _) ), TPs), TPs \== [], length(TPs, C),
+ccl_cr_head(K0, N, TPs0, P, L, F) :- findall(X, ( member(X, TPs0), X = tparam(_, _, _) ), TPs), TPs \== [], length(TPs, C), ccl_cr_head_key(K0, TPs, K),
     findall(D, ( member(tparam(_, N1, D0), TPs), ( D0 == none -> D = none ; ccl_cr_tp_line(F, L, N1, DL), D = at(DL, F) ) ), Ds1),
     (   K = spec(_) -> ( member(at(DL1, _), Ds1) -> ccl_refuse_on(F, DL1, ['default template argument in a class template partial specialization']) ; true )
     ;   ( ccl_nm_get('$ccl_crs', N, Es) -> true ; Es = [] ), ( member(e(P, thead(K, Ds0), L0, F0), Es) -> true ; Ds0 = none ),
-        (   is_list(Ds0), length(Ds0, C0), C0 =\= C -> ( K = fn(_) -> true ; ( C > C0 -> W = 'too many' ; W = 'too few' ), ccl_refuse_noted_on(F, L, [W, ' template parameters in template redeclaration'], [n(F0, L0, ['previous template declaration is here'])]) )
-        ;   ( is_list(Ds0) -> Dp = Ds0 ; findall(none, member(_, TPs), Dp) ), ccl_cr_tdflts(TPs, Dp, Ds1, Ds), ( K = fn(_) -> true ; ccl_cr_tp_order(TPs, Ds, none, L, F) ),
+        (   is_list(Ds0), length(Ds0, C0), C0 =\= C -> ( K = fn(_, _) -> true ; ( C > C0 -> W = 'too many' ; W = 'too few' ), ccl_refuse_noted_on(F, L, [W, ' template parameters in template redeclaration'], [n(F0, L0, ['previous template declaration is here'])]) )
+        ;   ( is_list(Ds0) -> Dp = Ds0 ; findall(none, member(_, TPs), Dp) ), ccl_cr_tdflts(TPs, Dp, Ds1, Ds), ( K = fn(_, _) -> true ; ccl_cr_tp_order(TPs, Ds, none, L, F) ),
             ccl_nm_put('$ccl_crs', N, [e(P, thead(K, Ds), L, F)|Es]) ) ).
+%% a function's template is told by its parameters' types and by its head's kinds, each head's names by their places ([temp.over.link]/6; 1.6.214)
+ccl_cr_head_key(fn(Ts), TPs, fn(Ks, Us)) :- !, findall(Sb, ( nth1(I, TPs, tparam(_, N, _)), atom(N), N \== anon, ( Sb = N-type(base([], [typedef(tpar(I))])) ; Sb = N-expr(id(tpar(I))) ) ), Ss), findall(Kd, member(tparam(Kd, _, _), TPs), Ks0),
+    ccl_ctext_subst_list(Ks0, Ss, Ks), ccl_ctext_subst_list(Ts, Ss, Us).
+ccl_cr_head_key(K, _, K).
 ccl_cr_tdflts([], _, _, []).
 ccl_cr_tdflts([_|Ps], [D0|Ds0], [D1|Ds1], [D|Ds]) :- ( D0 = at(L0, F0), D1 = at(L1, F1) -> ccl_refuse_noted_on(F1, L1, ['template parameter redefines default argument'], [n(F0, L0, ['previous default template argument defined here'])]), D = D0 ; D1 == none -> D = D0 ; D = D1 ), ccl_cr_tdflts(Ps, Ds0, Ds1, Ds).
 ccl_cr_tp_order([], _, _, _, _).
@@ -9016,7 +9020,12 @@ ccl_mt_kind(E, K) :- ( E = call(_, _) -> K = call ; K = other ).   % a return of
 %% C++: A DECLARATION IS A STATEMENT WHEREVER ONE MAY STAND (1.6.204; [stmt.pre]/1, its scope the statement's own, [stmt.select]/1): `if (n) int z = 1;',
 %% `for (;;) struct s { int a; } v;' were `could not read this item'. C has none there
 ccl_substmt(Env, block([D])) --> ccl_cpp, ccl_sub_decl_ahead, ccl_push_scope, ccl_block_item(Env, _, D), ccl_pop_scope, !.
+%% ... A DECLARATION IS NO STATEMENT IN C (C17 6.8.4/1, 6.8.5/1; 1.6.214): `for (...) int b = 1;', `if (a) int c = 2;', an `else''s, a `do''s, `if (a) _Static_assert(1, "");' stopped the read, `could not read this item', and
+%% nothing of the file was read after it; clang's `expected expression' stands at its first word, and the declaration is left out to its `;'
+ccl_substmt(_, block([])) --> { ccl_lang(c), ccl_rc_on }, ccl_sub_decl_word(L), !, ccl_comma_here(S), { ccl_here(F, _), length(S, K), ccl_refuse_on(F, L, ['expected expression'], body(K)) }, ccl_sub_decl_skip(0).
 ccl_substmt(Env, S) --> ccl_statement(Env, S).
+ccl_sub_decl_word(L, [T|Ts], [T|Ts]) :- T = tok(kw, W, L), ( ccl_rc_decl_word(T) -> true ; memberchk(W, ['_Static_assert', static_assert, '_Alignas', alignas, '_Thread_local', '_Complex', '_Noreturn', '__auto_type']) ).
+ccl_sub_decl_skip(D, [T|Ts], R) :- T = tok(K, W, _), ( K == p, W == ';', D =:= 0 -> R = Ts ; K == p, W == '}', D =:= 0 -> R = [T|Ts] ; ( K == p, memberchk(W, ['(', '[', '{']) -> D1 is D + 1 ; K == p, memberchk(W, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), ccl_sub_decl_skip(D1, Ts, R) ).
 ccl_sub_decl_ahead(S, S) :- S = [tok(kw, K, _), tok(Kd, V, _)|_], ( memberchk(K, [struct, union, enum, class, typedef, static, constexpr, register, extern, using]) -> true ; memberchk(K, [int, char, short, long, float, double, signed, unsigned, bool, wchar_t, auto, const, volatile, char8_t, char16_t, char32_t]), \+ ( Kd == p, memberchk(V, ['(', '{']) ) ).
 ccl_statement(Env, S) --> ccl_line(L), ccl_comma_here(S0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L) }, ccl_statement_(Env, S), { b_setval('$ccl_stmt_line', O), ccl_unseq_here(S, S0) }.
 %% ... C++'S -Wunsequenced AT THE READ (1.6.196, ir_unseq_words/2), a held word of the function; in a template none, whose instance would say it with clang's note

@@ -753,6 +753,8 @@ enumfix|w|enumfix5.c|-std=c23
 thead|w|thead1.cpp|
 thead|w|thead2.cpp|
 thead|r|thead3.cpp|
+thead|w|thead4.cpp|
+thead|r|thead5.cpp|
 nsspec|r|nsspec1.cpp|
 nsspec|r|nsspec2.cpp|
 targfit|w|targfit1.cpp|
@@ -787,3 +789,7 @@ boundtype|w|boundtype1.c|
 packs|r|packs3.cpp|-std=c++26
 tdefbind|w|tdefbind1.cpp|
 tdefbind|w|tdefbind2.cpp|-std=c++26
+bodydecl|w|bodydecl1.c|
+regparam|w|regparam1.c|
+thisop|r|thisop1.cpp|-std=c++23
+thisop|w|thisop2.cpp|-std=c++23

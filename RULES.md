@@ -16515,13 +16515,20 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   an enumeration of a written type has its words (`dr_syn_enum_body/2`: the item was `could not read this item`). With no written
   type, the value after the largest integer and a negative one beside one past it are clang's `-Wenum-too-large`, on by default.
   Fixtures `enumfix1.cpp` to `enumfix5.c` in `test/c/group196/D`. (1.6.214)
-- THE HEAD OF A TEMPLATE ([temp.param]/12, /14, [temp.spec.partial.general]/9, [temp.mem]/3; 1.6.214; `ccl_cr_head/6`, in the walk of the
-  names declared twice): of a class template, an alias and a variable template a parameter with no default after one that has it, as
-  the declarations before it merged them, and a pack that is not the last; a default given again; one in a partial specialization; a
-  redeclaration of another count of parameters; a virtual member template and a destructor's -- each built, with no word. A function
-  template's pack may stand anywhere, and its later parameters need no default. A specialization of a class or a variable template
-  that nothing declares is refused where the desugaring meets it (`cpp_item_fault/4`), `explicit specialization of undeclared template
-  struct 'F1'`. Fixtures `thead1.cpp` to `thead3.cpp`. (1.6.214)
+- A MEMBER OPERATOR'S OPERANDS ARE ITS OBJECT AND ITS PARAMETERS ([over.oper.general]/1; 1.6.214; `cpp_class_fault_`):
+  the object is counted once, so an explicit object parameter, C++23's `bool operator==(this const B &a, const B &b)`,
+  is a binary operator; it was `overloaded 'operator==' must be a binary operator (has 3 parameters)`. Fixtures
+  `thisop1.cpp` and `thisop2.cpp`. (1.6.214)
+- THE HEAD OF A TEMPLATE ([temp.param]/12, /14, [temp.spec.partial.general]/9, [temp.mem]/3; 1.6.214; `ccl_cr_head/6`,
+  in the walk of the names declared twice): of a class template, an alias and a variable template a parameter with no
+  default after one that has it, as the declarations before it merged them, and a pack that is not the last; a default
+  given again; one in a partial specialization; a redeclaration of another count of parameters; a virtual member
+  template and a destructor's -- each built, with no word. A function template's pack may stand anywhere, and its later
+  parameters need no default. A specialization of a class or a variable template that nothing declares is refused where
+  the desugaring meets it (`cpp_item_fault/4`), `explicit specialization of undeclared template struct 'F1'`. Two
+  function templates are one where their heads' kinds and their parameters' types are, the heads' names by their places
+  (`ccl_cr_head_key/3`): `template <class T, typename EnIf<C1>::type = 0> int kind(T)` beside the one of `EnIf<C2>` was
+  a default given again, and that program was refused. Fixtures `thead1.cpp` to `thead5.cpp`. (1.6.214)
 - A PARAMETER PACK STANDS IN AN EXPANSION ([temp.variadic]/8; 1.6.214; `ccl_up_item/3`, in the same walk): a use of a pack outside `...`,
   a fold, `sizeof...` is refused at its statement, a type's, an initializer's, a parameter's, a member's and a base's by clang++'s
   word of the place, whether an instance is made or not; `return t;` over `T... t` built. A lambda's body is a part of the
@@ -24688,6 +24695,9 @@ in the first topic (The ccllib gate).
   (`ck_register_use/2`, `regarr1.c`); the
   address that GCC's cleanup takes of its variable is the attribute's own, a register's too (`cleanup.c`, which 1.6.80's
   judge found refused). Each built. `decl_*.cpp`, the driver gate's check of 1.6.77. (1.6.77)
+- THE ADDRESS OF A REGISTER PARAMETER (C17 6.7.6.3/2; 1.6.214; `ck_register_params/4`), `int h(register int a) { int *p = &a; ... }`, was
+  taken with no word: the read drops a parameter's `register`, which the function's own tokens have. Each statement that takes such
+  an address has the word, not the function's first alone. `regparam1.c`. (1.6.214)
 - A RECORD OF STATIC STORAGE GIVEN A VALUE OF ANOTHER TYPE (1.6.214; C17 6.7.9/13; `ir_gitem_type/2`): `struct S s = 4;` at file scope and in a static local, and an
   item of a list, are `initializing 'struct S' with an expression of incompatible type 'int'`, as a local's was; each built, the object
   zero. `recinit1.c`. IN C++ it is `no viable conversion from 'int' to 'S'` with the notes of the implicit copy and move constructors, a union's, a namespace's object's
@@ -29869,6 +29879,10 @@ in the first topic (The ccllib gate).
   note `expression evaluates to '4 == 8'` where an operand of a comparison or of an arithmetic operator is more than a
   constant. A condition that is a constant has its message alone, and one whose tree holds what the writer has no form
   for says the words as before. `sassert1.c`, `sassert2.cpp`. (1.6.196)
+- A DECLARATION AS THE BODY OF A STATEMENT IN C (C17 6.8.4/1, 6.8.5/1; 1.6.214; `ccl_substmt//2`), `if (a) int c = 2;`, `for (...) int b
+  = 1;`, an `else`'s, a `do`'s, a `switch`'s, `if (a) _Static_assert(1, "");`, is clang's `expected expression` at its first word, and the
+  read goes on after its `;`; it was `could not read this item`, after which nothing of the file was read. C++ has the declaration as a
+  statement. `bodydecl1.c`. (1.6.214)
 - ... AND ITS PARENTHESES ARE THE PROGRAM'S (1.6.214; `dr_as_keep/3`, `dr_as_weave/3`): clang's tree has each, so `sizeof c == 32`,
   `sizeof (c) == 32`, `(a * b) == 7` and `((K)) == 5` are written as they stand; the reader's tree has none, and every `sizeof` of an
   expression was `sizeof(c)`. Where the read meets an assertion with a parenthesis or a `sizeof`, the condition's tokens, a macro's
