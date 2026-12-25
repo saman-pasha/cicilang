@@ -1238,7 +1238,7 @@ dr_en_scoped_tag(Ts, A, L, L0, W) :- atomic_list_concat(Ps, '::', A), append(Pf,
                            append(X, Pf, Sc), append(X, _, Here), length(X, N) ), Cs),
     Cs \== [], keysort(Cs, Cs1), last(Cs1, M-_), member(M-c(L0, Sc0), Cs1), !, append(Sc0, [Tag], Ws), atomic_list_concat(Ws, '::', W).
 %% ... a class's name with the scopes that its declaration at the line stands in, `definition of 'P::Q' is not complete ...' (1.6.214)
-dr_en_qualified(Ts, K, Tag, L0, Q) :- append(Pre, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), memberchk(K, [struct, class, union]), !, reverse(Pre, Rs), ( dr_en_scopes(Rs, Sc) -> append(Sc, [Tag], Ps), atomic_list_concat(Ps, '::', Q) ; Q = Tag ).
+dr_en_qualified(Ts, K, Tag, L0, Q) :- append(Pre, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), memberchk(K, [struct, class, union]), !, reverse(Pre, Rs), ( \+ Rs = [tok(_, friend, _)|_], dr_en_scopes(Rs, Sc) -> append(Sc, [Tag], Ps), atomic_list_concat(Ps, '::', Q) ; Q = Tag ).   % (a friend's declaration names no member of the class)
 dr_en_qualified(_, _, Tag, _, Tag).
 dr_en_first_scopes(Ts, L, Sc) :- append(Pre, [tok(K, X, L1)|R], Ts), L1 == L, !, append(In, [tok(p, '[', _)|_], [tok(K, X, L1)|R]), reverse(In, In1), reverse(Pre, Rs), append(In1, Rs, Bs), !, dr_en_scopes(Bs, Sc).   % up to the first `[' of the line L
 dr_en_scopes(Rs, Sc) :- dr_en_encl(Rs, 0, Es), \+ member(scope(none), Es), findall(N, member(scope(N), Es), Ns), reverse(Ns, Sc).

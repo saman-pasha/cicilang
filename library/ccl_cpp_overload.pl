@@ -1248,7 +1248,9 @@ cpp_refuse(L, What) :- ( nb_getval('$cpp_in_lib', yes), nb_current('$cpp_line', 
 %% ... an abstract class's with the pure functions that make it one, for clang's notes (1.6.214, dr_en/3): the class is gone where the error is said
 cpp_pure_word(W, C) :- compound(W), functor(W, F, _), memberchk(F, [abstract_var, abstract_array, abstract_field, abstract_param, abstract_new]), nb_getval('$cpp_in_lib', no), ( W = abstract_field(_, C) -> true ; arg(1, W, C) ), atom(C).
 cpp_pure_note(C) :- ( cpp_pure_term(C, P) -> nb_setval('$ir_fail_note', P) ; true ).
-cpp_pure_term(C, pure(C, N, Ps)) :- catch(( cpp_pure_class_name(C, N), cpp_virtuals(C, 12, Es), findall(L-p(Mt, L), ( member(e(_, M, L, pure), Es), dr_method_name(M, Mt) ; cpp_class(C, cls(_, _, Ms, _, _, _)), member(dtor(L, _, pure), Ms), atom_concat('~', N, Mt) ), Ps0), keysort(Ps0, Ps1), findall(P, member(_-P, Ps1), Ps) ), _, fail).
+cpp_pure_term(C, pure(C, N, Ps)) :- catch(( cpp_pure_class_name(C, N), cpp_virtuals(C, 12, Es), findall(p(Mt, L), ( member(e(_, M, L, pure), Es), dr_method_name(M, Mt) ), Ps0), cpp_class(C, cls(_, _, Ms, _, _, _)),
+    (   member(dtor(L1, _, pure), Ms) -> atom_concat('~', N, Dt), ( append(A, [p(Mt2, L2)|B], Ps0), member(method(L2, _, _, _, _, _, _), Ms), L2 > L1 -> append(A, [p(Dt, L1), p(Mt2, L2)|B], Ps) ; append(Ps0, [p(Dt, L1)], Ps) )   % the destructor among the class's own functions
+    ;   Ps = Ps0 ) ), _, fail).
 cpp_pure_class_name(C, N) :- dr_class_spelled(C, S0), ( sub_atom(S0, B, 1, _, '<') -> sub_atom(S0, 0, B, _, S1) ; S1 = S0 ), atomic_list_concat(Ps, '::', S1), last(Ps, N).
 %% a refusal at the line of the statement being walked ('$cpp_line', cpp_stmt/3), 0 outside one (0.257)
 cpp_refuse_stmt(What) :- ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, What).
