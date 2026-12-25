@@ -30,3 +30,4 @@ blocks|w|constblock.c|-fblocks
 notes|w|parendecl.c|
 deprecated|w|depdesig.c|
 deprecated|w|depsteps.c|
+convs|r|explicittmpl.cpp|

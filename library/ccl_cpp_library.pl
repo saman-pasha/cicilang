@@ -168,8 +168,8 @@ cpp_uc_by(C, A, By) :- ( A = init([item([], X)]) -> X \= init(_), \+ cpp_aggrega
     ( catch(cpp_class_of_type(XT, D), _, fail) -> D \== C, \+ cpp_derives(D, C) ; D = none ),
     (   D \== none, catch(cpp_conv_result(D, base([], [typedef(C)]), R), _, fail) -> By = conv(R)
     ;   ( cpp_lib_class(C) -> cpp_uc_text(C, XT) ; cpp_converting_ctor(C, X), \+ cpp_ctor_none(copy, C, [X]) ), By = ctor(C) ).
-%% ... the library's classes that are asked, a string and a string's view of a character pointer
-cpp_uc_text(C, XT) :- '$cpp_inst'(C, inst(K, _)), memberchk(K, [basic_string, basic_string_view]), catch(ccl_resolve_type(XT, R), _, fail), ( R = ptr(_, B) ; R = arr(_, B) ), catch(ccl_resolve_type(B, base(_, [char])), _, fail), !.
+%% ... the library's classes that are asked, a string and a string's view of a character pointer, of char alone: a wide one's made `std::stoi("1")' ambiguous, a valid call (1.6.218)
+cpp_uc_text(C, XT) :- '$cpp_inst'(C, inst(K, [CT|_])), memberchk(K, [basic_string, basic_string_view]), catch(ccl_resolve_type(CT, base(_, [char])), _, fail), catch(ccl_resolve_type(XT, R), _, fail), ( R = ptr(_, B) ; R = arr(_, B) ), catch(ccl_resolve_type(B, base(_, [char])), _, fail), !.
 %% an arithmetic argument, or A CLASS'S OF ONE CONVERSION FUNCTION TO AN ARITHMETIC TYPE as that type (1.6.69; [over.ics.rank]/3.3:
 %% two user-defined conversions of one function rank by their second standard conversions): `f(c)' of `f(long)' beside `f(unsigned
 %% long)' over a class with `operator int()' took the first declared, where clang++ says `call to 'f' is ambiguous'
