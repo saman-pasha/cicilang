@@ -354,6 +354,14 @@ cpp_friend_item(method(L, _, _, operator('=='), [P1, P2], V, default), All, func
     findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_type(MT, _), cpp_cmp_pieces(MT, member(id(A), N), member(id(B), N), Pcs), member(Pc, Pcs) ), Pieces1),
     ( nb_current('$cpp_norm_bases', Bases) -> true ; Bases = [] ), cpp_cmp_base_pieces(Bases, id(A), id(B), Pieces0), append(Pieces0, Pieces1, Pieces),
     cpp_eq_conj(Pieces, Cond).
+%% ... AND A DEFAULTED FRIEND `operator<=>' (1.6.196; [class.compare.default]/1, /4): the members' first difference, as a defaulted member's
+%% answers, and with it the `==' that a class with no `==' of its own is given, a friend too. It was dropped, and `a < b' was
+%% `no_operator(==)'
+cpp_friend_item(method(L, _, Ret0, operator('<=>'), [P1, P2], V, default), All, F) :- !,
+    cpp_friend_param(P1, '$a', T1, A), cpp_friend_param(P2, '$b', T2, B), Ps = [param(T1, A), param(T2, B)],
+    findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_type(MT, _), cpp_cmp_pieces(MT, member(id(A), N), member(id(B), N), Pcs), member(Pc, Pcs) ), Pieces),
+    (   cpp_at_line(L, cpp_defaulted_ordering(Ret0, Pieces, Ret, RetC)), cpp_ordering_body(L, Pieces, RetC, Body), F = function(L, none, Ret, operator('<=>'), Ps, V, Body)
+    ;   \+ ( ( member(X, All) ; member(friend(_, Fs), All), member(X, Fs) ), X = method(_, _, _, operator('=='), _, _, _) ), cpp_eq_conj(Pieces, Cond), F = function(L, none, base([], [bool]), operator('=='), Ps, V, block([return(L, Cond)])) ).
 cpp_friend_item(method(L, Qs, Ret, M, Ps, V, Body), _, function(L, Sto, Ret, M, Ps, V, Body)) :- Body \== none, Body \== default,   % a friend DECLARED only names a function defined elsewhere: nothing here
     ( memberchk(noexcept, Qs) -> Sto = nxif(bool(true), none) ; memberchk(noexcept(E), Qs) -> Sto = nxif(E, none) ; Sto = none ),   % ITS NOEXCEPT KEPT (0.199): `friend void swap(A &, A &) noexcept' was dropped, and `noexcept(swap(a, b))' answered false
     ( Sto = nxif(E1, _) -> assertz('$cpp_nxsrc'(M, Ps, E1)) ; true ), cpp_friend_word(L, Qs, M, Ps).
@@ -800,7 +808,7 @@ cpp_nested_try(C, N, G) :- cpp_nested_of_inst(C), !, atomic_list_concat([C, '.',
     ;   findall(f(X, Y), '$cpp_assert_failed'(X, Y), Fs), ( nb_current('$cpp_nest_try', Tr) -> true ; Tr = no ), nb_setval('$cpp_nest_try', yes), ( catch(G, E, true) -> R = yes ; R = no ), nb_setval('$cpp_nest_try', Tr),
         (   var(E) -> R == yes
         ;   ( E = error(not_lowered(_), _) ; E = error(W, here(_, _)), memberchk(W, [static_assert_failed(_), static_assert_unfolded(_), static_assert_unfolded]) ) -> cpp_reset('$cpp_assert_failed'/2), forall(member(f(X1, Y1), Fs), assertz('$cpp_assert_failed'(X1, Y1))), nb_setval('$ir_fail_note', none),
-            retractall('$cpp_cls'(Name, _)), retractall('$cpp_clsl'(Name, _)), retractall('$cpp_nested_out'(Name)), ccl_tab_del('$ccl_tags', Name), ccl_tables_changed, cpp_trace(nested_refused(Name)), ( '$cpp_cls'(C, _) -> ( cpp_nested_tmpl_of(C, TN), catch(cpp_inst_fault_place(TN, E, E1), _, fail) -> true ; E = error(W, here(_, L0)) -> cpp_rc_assert_of(L0, W, none, [], error(W1, _)), E1 = error(not_lowered(W1), where(file, line(L0))) ; E1 = E ), assertz('$cpp_nest_bad'(Name)), assertz('$cpp_inst_fault'(Name, E1)) ; true )   % (asked before its holder is registered it is asked again)
+            retractall('$cpp_cls'(Name, _)), retractall('$cpp_clsl'(Name, _)), retractall('$cpp_clsn'(Name, _, _, _)), retractall('$cpp_nested_out'(Name)), ccl_tab_del('$ccl_tags', Name), ccl_tables_changed, cpp_trace(nested_refused(Name)), ( '$cpp_cls'(C, _) -> ( cpp_nested_tmpl_of(C, TN), catch(cpp_inst_fault_place(TN, E, E1), _, fail) -> true ; E = error(W, here(_, L0)) -> cpp_rc_assert_of(L0, W, none, [], error(W1, _)), E1 = error(not_lowered(W1), where(file, line(L0))) ; E1 = E ), assertz('$cpp_nest_bad'(Name)), assertz('$cpp_inst_fault'(Name, E1)) ; true )   % (asked before its holder is registered it is asked again)
         ;   throw(E) ) ).
 cpp_nested_try(_, _, G) :- call(G).
 cpp_nested_of_inst(C) :- nb_getval('$cpp_in_lib', no), catch('$cpp_inst'(C, inst(N, _)), _, fail), !, cpp_lib_origin(N, no), \+ cpp_class_spec_own(C).

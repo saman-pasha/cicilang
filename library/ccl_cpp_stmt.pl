@@ -1919,7 +1919,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T00, init(Items))|Vs], Pieces) :- Sto \=
     ;   ccl_gensym('$rt', X), cpp_decl_pieces(Ctx, L, none, XT, [var(X, XT, init(Items))], P0), cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T00, id(X))|Vs], P1), append(P0, P1, Pieces) ).
 cpp_decl_pieces(Ctx, L, Sto, B, [V0|Vs], Pieces) :- Sto \== extern, cpp_set_vars([V0], [V]), !, cpp_decl_pieces(Ctx, L, Sto, B, [V|Vs], Pieces).   % an overload set or a function template as the one value (1.6.214)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init([I]))|Vs], Pieces) :- Sto \== extern, cpp_own_brace_vars(Ctx, [var(N, T0, init([I]))], [V]), !, cpp_decl_pieces(Ctx, L, Sto, B, [V|Vs], Pieces).   % `B q{p};' (1.6.196)
-cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, ctor([init(Items)]))|Vs], Pieces) :- cpp_paren_list_agg(T0), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces).   % `N q({S{9}, 1});' over an aggregate class: its move constructor's parameter is the object (1.6.196; [dcl.init.general]/16.6.1)
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, ctor([init(Items)]))|Vs], Pieces) :- cpp_paren_list_agg(T0, Items), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces).   % `N q({S{9}, 1});' over an aggregate class: its move constructor's parameter is the object (1.6.196; [dcl.init.general]/16.6.1)
 cpp_decl_pieces(_, L, _, _, [var(_, T0, I)|_], _) :- compound(I), I = init(_), cpp_braces_barred(L, T0, I), !.
 cpp_decl_pieces(_, L, _, _, [var(_, T0, ctor(As))|_], _) :- cpp_paren_agg_early(L, T0, As), !.   % ... BELOW C++20 none, `no matching constructor' (1.6.89, cpp_paren_agg_early/3)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, ctor(As))|Vs], Pieces) :- As = [_|_], ccl_std_at_least(20),
@@ -2160,8 +2160,8 @@ cpp_maybe_ref(T) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ; T = base(_, [S
 %% the items of an aggregate's list that a reference member of class type binds, each a prvalue of a class, taken out as locals (1.6.196)
 cpp_agg_ref_items(Ctx, T0, Items, Items1, Ts) :- \+ ( member(item(Ds, _), Items), Ds \== [] ), catch(( cpp_type(T0, T), cpp_agg_ref_members(T, Ms) ), _, fail), member(member(MT0, _, _), Ms), ( MT0 = ref(_, _) ; MT0 = rref(_, _) ), !,
     cpp_agg_ref_items_(Ms, Items, Ctx, Items1, Ts).
-cpp_agg_ref_members(T, Ms) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), cpp_class_l(C, cls(none, Ms, _, _, _)).
-cpp_agg_ref_members(T, Ms) :- ccl_resolve_type(T, base(_, [struct(_, Ms)])), is_list(Ms).
+cpp_agg_ref_members(T, Ms) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), cpp_class_l(C, cls(none, Ms0, _, _, _)), ccl_initialized_members(Ms0, Ms).   % an unnamed bit-field is no element ([dcl.init.aggr]/2; 1.6.196)
+cpp_agg_ref_members(T, Ms) :- ccl_resolve_type(T, base(_, [struct(_, Ms0)])), is_list(Ms0), ccl_initialized_members(Ms0, Ms).
 cpp_agg_ref_items_([member(MT, _, _)|Ms], [item([], E)|Is], Ctx, [item([], id(R))|Js], [R-(X-E)|Ts]) :- ( MT = ref(_, X) ; MT = rref(_, X) ), E \= init(_), E \= id(_),
     cpp_ref_init_check(MT, E), cpp_quiet_type(Ctx, E, A, AT), AT \= ref(_, _), AT \= rref(_, _), cpp_rec_tag(X, C), cpp_rec_tag(AT, C), \+ cpp_arg_lvalue(A), \+ cpp_xvalue_object(A), !,
     ccl_gensym('$rt', R), cpp_agg_ref_items_(Ms, Is, Ctx, Js, Ts).
@@ -2710,7 +2710,7 @@ cpp_take_raw(Items, Rs) :- ( nb_current('$cpp_raw_items', Rs0), is_list(Rs0), le
 cpp_raw_item(K, Rs, G) :- Rs \== none, nth0(K, Rs, item(_, R)), R \= init(_), !, cpp_enum_raw_call(R, G).
 cpp_raw_item(_, _, G) :- call(G).
 cpp_agg_written_call(T, K, G) :- cpp_class_of_type(T, C), atom(C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail),
-    findall(T0, ( member(member(T0, _, _), Ms), \+ cpp_static_type(T0, _) ), RTs), nth0(K, RTs, RT0), !, cpp_enum_written_call(RT0, G).   % the member's written type (1.6.121)
+    findall(T0, ( member(member(T0, N0, _), Ms), N0 \== anon, \+ cpp_static_type(T0, _) ), RTs), nth0(K, RTs, RT0), !, cpp_enum_written_call(RT0, G).   % the member's written type (1.6.121)
 cpp_agg_written_call(_, _, G) :- call(G).
 cpp_init_conv(MT, init(Is), V) :- !, cpp_init_convs(MT, init(Is), V).
 %% ... AN ITEM OF PARENTHESIZED VALUES IS ITS VALUE AGAIN ONCE THE NARROWING IS ASKED (1.6.196; [dcl.init.general]/16.6.2.2): the cast that
@@ -2872,12 +2872,12 @@ cpp_agg_skip([_|_], [], []) :- !.
 cpp_agg_skip([B|Bs], [E|Es], Out) :- ( cpp_empty_class(B) -> Out = Out1 ; Out = [E|Out1] ), cpp_agg_skip(Bs, Es, Out1).
 %% ... AT EVERY LEVEL OF A LIST, A GLOBAL'S TOO (1.6.214): `Im g{{}, {1}};' and `M m{{{}, {1}}, 3};' over `struct Im : L0, L1 { };' and an empty L0 were `excess elements in
 %% struct initializer'. An aggregate's member whose braces are elided takes the literals of its elements; any other item with no braces there ends the walk
-cpp_list_sans_empty(Top, T, init(Is0), init(Is)) :- nb_getval('$cpp_in_lib', no), is_list(Is0), Is0 \== [], catch(cpp_lse(Top, T, Is0, Is), _, fail), Is \== Is0, !.
+cpp_list_sans_empty(Top, T, init(Is0), init(Is)) :- nb_getval('$cpp_in_lib', no), is_list(Is0), Is0 \== [], catch(cpp_lse(Top, T, Is0, Is), B, true), ( B == '$cpp_lse_past' -> cpp_refuse_prog(excess_elements(struct)) ; var(B) ), Is \== Is0, !.
 cpp_list_sans_empty(_, _, I, I).
 %% ... Top is keep where the list's own empty bases are dropped elsewhere (cpp_plain_init/3)
 cpp_lse(Top, T, Is0, Is) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), cpp_direct_bases(C, Bs), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_lse_bases(Bs, Top, Is0, Js, Rest), findall(g(K, N), '$cpp_anon_grp'(C, N, K), Gs0), sort(0, @>=, Gs0, Gs), cpp_lse_mem(Data, Gs, Rest, no, Ks), append(Js, Ks, Is).
 cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, arr(_, ET)), !, findall(I, ( member(I0, Is0), cpp_lse_item(ET, I0, I) ), Is).
-cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, base(_, [struct(_, Ms)])), is_list(Ms), findall(M, ( member(M, Ms), M = member(_, _, _) ), Ds), cpp_lse_mem(Ds, [], Is0, no, Is).
+cpp_lse(_, T, Is0, Is) :- ccl_resolve_type(T, base(_, [Sp])), ( Sp = struct(_, Ms) -> true ; Sp = union(_, Ms) ), is_list(Ms), findall(M, ( member(M, Ms), M = member(_, _, _) ), Ds), cpp_lse_mem(Ds, [], Is0, no, Is).   % a union's first member (1.6.196)
 cpp_lse_item(T, item(D, init(Sub)), item(D, I)) :- !, cpp_list_sans_empty(drop, T, init(Sub), I).
 cpp_lse_item(_, I, I).
 cpp_lse_bases([], _, Is, [], Is).
@@ -2888,7 +2888,8 @@ cpp_lse_bases([B|Bs], Top, [I0|Is0], Js, Rest) :- I0 = item(D, _), ( D == [] ; D
 cpp_lse_mem(_, _, [], _, []) :- !.
 cpp_lse_mem([member(_, anon, _)|Ms], Gs, Is0, P, Is) :- !, cpp_lse_mem(Ms, Gs, Is0, P, Is).
 cpp_lse_mem([member(T, N, A)|Ms], Gs, [item(D, init(Sub))|Is0], P, Is) :- ( D == [] ; D == none ), select(g(K, N), Gs, Gs1), !,
-    cpp_lse_split(K, [member(T, N, A)|Ms], G, Ms1), cpp_lse_mem(G, Gs1, Sub, P, Js), cpp_lse_mem(Ms1, Gs1, Is0, yes, Ks), append(Js, Ks, Is).
+    cpp_lse_split(K, [member(T, N, A)|Ms], G, Ms1), append(G, ['$end'], G1), cpp_lse_mem(G1, Gs1, Sub, P, Js), cpp_lse_mem(Ms1, Gs1, Is0, yes, Ks), append(Js, Ks, Is).
+cpp_lse_mem(['$end'], _, _, _, _) :- !, throw('$cpp_lse_past').   % an item past the anonymous struct's own members (1.6.196): `{ 1, { 2, 3, 4 }, 5 }' over `int a; struct { int b, c; }; int d;' had the 4 as d's, then the 5, with no word
 cpp_lse_mem([member(T, N, _)|Ms], Gs, Is0, P, Is) :- cpp_lse_take(T, Is0, Js0, Rest), !, ( P == yes, Js0 = [item(_, V)|Js1] -> Js = [item([field(N)], V)|Js1] ; Js = Js0 ), cpp_lse_mem(Ms, Gs, Rest, no, Ks), append(Js, Ks, Is).
 cpp_lse_mem(_, _, Is, _, Is).
 cpp_lse_split(0, Ms, [], Ms) :- !.
@@ -3098,7 +3099,7 @@ cpp_member_from(MT, Place, E0, L, [expr(L, assign('=', P1, Src))|Rest], Rest) :-
 cpp_member_from(MT, Place, E0, L, [expr(L, bind_ref(Place, E))|Rest], Rest) :- ( MT = ref(_, _) ; MT = rref(_, _) ), !, ( E0 = init([item(_, E1)]) -> E = E1 ; E = E0 ).   % A REFERENCE MEMBER IS BOUND, never assigned (0.61's rule, here for an aggregate's member: a closure's reference capture); an rvalue reference member too (1.6.133): `int &&rr = 6;' in an aggregate was assigned through the member's garbage
 cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- cpp_scalar_member_type(MT), !, cpp_value_init(MT, Place, L, Inits, Rest).   % a scalar from `{}': its zero
 cpp_member_from(MT, Place, init([item(_, X)]), L, [expr(L, assign('=', Place, X1))|Rest], Rest) :- cpp_scalar_member_type(MT), !, ( nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(X, _), catch(cpp_init_conv(MT, X, X1), error(not_lowered(_), _), fail) -> true ; X1 = X ).   % a scalar from `{v}': its one item (0.112: `uint16_t __sign_ : 1 {false}' was assigned the braced list)
-cpp_member_from(MT, Place, init(Items), L, [expr(L, assign('=', P1, compound_lit(MT, init(Items))))|Rest], Rest) :- ( cpp_plain_aggregate(MT) ; cpp_vector_member(MT) ), !, cpp_init_place(MT, Place, P1).   % A PLAIN STRUCT OR UNION MEMBER from a braced list (0.117) is a compound literal of its type, assigned: `__libcpp_mutex_t __m_ = PTHREAD_MUTEX_INITIALIZER' is `{ { 0, 0, 0, 0, PTHREAD_MUTEX_TIMED_NP, 0, 0, { 0, 0 } } }' over glibc's union, and `std::mutex' reached the lowering as a bare braced expression
+cpp_member_from(MT, Place, init(Items0), L, [expr(L, assign('=', P1, compound_lit(MT, I1)))|Rest], Rest) :- ( cpp_plain_aggregate(MT) ; cpp_vector_member(MT) ), !, cpp_list_sans_empty(keep, MT, init(Items0), I1), cpp_init_place(MT, Place, P1).   % A PLAIN STRUCT OR UNION MEMBER from a braced list (0.117) is a compound literal of its type, assigned: `__libcpp_mutex_t __m_ = PTHREAD_MUTEX_INITIALIZER' is `{ { 0, 0, 0, 0, PTHREAD_MUTEX_TIMED_NP, 0, 0, { 0, 0 } } }' over glibc's union, and `std::mutex' reached the lowering as a bare braced expression
 cpp_member_from(MT, Place, E, L, [S|Rest], Rest) :- nb_getval('$cpp_in_lib', no), E \= init(_), cpp_rec_tag(MT, MC), \+ cpp_has_ctors(MC), catch(( cpp_class_of_type_of(E, D), D \== MC, \+ cpp_derives(D, MC), cpp_conv_to(E, MT, E1) ), _, fail), E1 \== E, !,   % ... A CLASS WITH NO CONSTRUCTOR FROM A VALUE THAT ITS OWN CONVERSION FUNCTION CONVERTS (1.6.196; [over.match.copy]): `Q q = {c, 5};' over `Cv::operator R()' was `no viable overloaded '=''
     cpp_init_place(MT, Place, P1), ( cpp_arg_lvalue(E1) -> S = expr(L, assign('=', P1, E1)) ; cpp_temp_elide(E1, E2), S = expr(L, born(P1, E2)) ).
 cpp_member_from(MT, Place, E, L, [expr(L, assign('=', P1, E1))|Rest], Rest) :- cpp_init_place(MT, Place, P1), ( nb_getval('$cpp_in_lib', no), cpp_overload_marker(E) -> cpp_set_value(E, MT, E1) ; nb_getval('$cpp_in_lib', no), cpp_scalar_member_type(MT), cpp_class_of_type_of(E, _), catch(cpp_init_conv(MT, E, E1), error(not_lowered(_), _), fail) -> true ; E1 = E ).   % ... an overload set's name by the member's type (1.6.214), and a closure and a class's value by their conversion
@@ -3270,7 +3271,7 @@ cpp_copies_([P|Ps], [init(Items)|As], [stmt_expr(block(Ss))|Bs]) :- ( P = param(
     catch(cpp_type(ET0, ET), _, fail), cpp_elem_class(ET, EC), cpp_elem_made(EC), ccl_global('$cpp_temps', Ts, none), is_list(Ts), !,   % the element's type as the desugaring names it: a declared `std::string (&&)[2]' holds the written name
     findall(E2, ( member(item(_, E1), Items), once(cpp_il_item(ET, E1, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss), cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_plain_struct_param(PT, ST), !,
-    cpp_init_convs(ST, init(Items), I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
+    cpp_list_sans_empty(keep, ST, init(Items), I9), cpp_init_convs(ST, I9, I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_drop_temp(PT, A, A1), !, cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ( P = param(PT, _) ; P = param(PT, _, _) ), !,
@@ -3418,7 +3419,7 @@ cpp_init_list(Ctx, ET, Items, stmt_expr(block(Ss))) :- cpp_elem_class(ET, EC), c
     cpp_instantiate_type(initializer_list, [ET], ILT), cpp_class_of_type(ILT, ILC), cpp_temporary(ILT, ILC, [id(Arr), int(N)], IL),
     append(Ss0, [expr(0, IL)], Ss).
 cpp_init_list(Ctx, ET, Items, stmt_expr(block([declaration(0, none, ET, [var(Arr, arr(int(N), ET), init(Items1))]), expr(0, IL)]))) :-
-    findall(item(D, E2), ( member(item(D, E0), Items), once(( cpp_expr(Ctx, E0, E1), cpp_il_item(ET, E1, E2) )) ), Items1), length(Items1, N),   % ONCE: a second answer would register a second temporary (nb_setval survives backtracking) and the array would hold both
+    findall(item(D, E2), ( member(item(D, E0), Items), once(( cpp_expr(Ctx, E0, E1), cpp_il_item(ET, E1, E2a), cpp_list_sans_empty(drop, ET, E2a, E2) )) ), Items1), length(Items1, N),   % ONCE: a second answer would register a second temporary (nb_setval survives backtracking) and the array would hold both
     ccl_gensym('$il', Arr), ccl_declare(Arr, arr(int(N), ET)),
     cpp_instantiate_type(initializer_list, [ET], ILT), cpp_class_of_type(ILT, ILC), cpp_temporary(ILT, ILC, [id(Arr), int(N)], IL).
 %% the temporary array of objects of the class ET from the element values Es, `$il': its statements, the elements built in place

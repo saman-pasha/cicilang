@@ -266,14 +266,19 @@ cpp_dbg_fn_(Name, free(P, F2)) :- catch('$cpp_inst'(Name, F), _, fail), atom(F),
     cpp_dbg_ns_of(F, P, F1),                                                                       % a function template's instance, with its arguments
     ( catch('$cpp_dbg_targs'(Name, As), _, fail), As \== [] -> cpp_dbg_args(As, AS), ( sub_atom(AS, _, 1, 0, '>') -> Sp = ' >' ; Sp = '>' ), atomic_list_concat([F1, '<', AS, Sp], F2) ; F2 = F1 ).
 cpp_dbg_fn_(Name, member(C, M)) :- atomic_list_concat(Segs, '.', Name), cpp_dbg_class_prefix(Segs, C, Rest), !, cpp_dbg_member(C, Rest, M).
+cpp_dbg_fn_(Name, free(P, F1)) :- sub_atom(Name, _, 1, _, '.'), cpp_dbg_keyed(Name, P, F1), !.
 cpp_dbg_fn_(Name, free(P, F1)) :- atomic_list_concat([F|_], '.', Name), catch('$cpp_fn'(F, _, _, _, _), _, fail), !, cpp_dbg_ns_of(F, P, F1).   % a free function, an overload `F.<keys>'
 cpp_dbg_global(N, member(C, M)) :- atom(N), atomic_list_concat(Segs, '.', N), Segs = [_, _|_], cpp_dbg_class_prefix(Segs, C, [M]),
     cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(M-_, Ss), !.                                 % a static data member: no table, no type's information
 cpp_dbg_global(N, free(P, N1)) :- atom(N), \+ sub_atom(N, _, _, _, '.'), !, cpp_dbg_ns_of(N, P, N1).
+cpp_dbg_global(N, free(P, N1)) :- atom(N), cpp_dbg_keyed(N, P, N1).
 cpp_dbg_note_targs(Name, TPs, B) :-
     (   nb_current('$ccl_debug', file(_)), \+ catch('$cpp_dbg_targs'(Name, _), _, fail)
-    ->  findall(A, ( member(TP, TPs), TP = tparam(_, P, _), memberchk(P-A, B) ), As), assertz('$cpp_dbg_targs'(Name, As))
+    ->  findall(A, ( member(TP, TPs), TP = tparam(_, P, _), memberchk(P-A, B) ), As), assertz('$cpp_dbg_targs'(Name, As)),
+        findall(TP-A, ( member(TP, TPs), TP = tparam(_, P, _), memberchk(P-A, B) ), NAs), assertz('$cpp_dbg_tnamed'(Name, NAs))
     ;   true ).
+%% ... a name that its namespace keys, `n.b' beside the file's own `b' and `n._GLOBAL__N_1.c' of an unnamed namespace, by its last segment (1.6.196)
+cpp_dbg_keyed(N, P, N1) :- catch('$cpp_dbg_ns'(N, P), _, fail), !, atomic_list_concat(Segs, '.', N), ccl_last(Segs, N1).
 %% a name's namespaces: the program's own, else a header's; a key of a deeper namespace's name (`inner.f') is that name
 cpp_dbg_ns_of(F, P, F) :- catch('$cpp_dbg_ns'(F, P), _, fail), !.
 cpp_dbg_ns_of(F, P, F) :- catch(cpp_hdr_ns(F, P0), _, fail), is_list(P0), !, findall(X, ( member(X, P0), atom(X) ), P).
@@ -318,6 +323,37 @@ cpp_dbg_op_spell(W, S) :- atom_concat(conv_, K, W), !, atom_concat('operator ', 
 cpp_dbg_op_spell(W, S) :- cpp_op_syms(Os), member(Op, Os),
     catch(cpp_op_word(Op, W0), _, fail), W0 == W, !, atom_concat(operator, Op, S).
 cpp_dbg_op_spell(W, S) :- atom_concat('operator_', W, S).
+%% -g's MEMBER FUNCTIONS AS THE CLASS DECLARES THEM (1.6.196): m(Name, Emitted, Result, Params, Variadic, Quals, Access, Slot, Line)
+%% each constructor, destructor and method of a class of the program, in their order: the name as the source spells it, the
+%% emitted one, `none' for a constructor's and a destructor's result, the access by its word and the function's slot in the
+%% class's table or `none'. A library's class has none: a debugger reads its members from the functions that the unit has
+cpp_dbg_methods(C, Ds) :- atom(C), \+ cpp_lib_class(C), cpp_class(C, cls(_, _, Ms, _, _, Slots)), findall(D, ( member(M, Ms), catch(cpp_in_class(C, cpp_dbg_method(M, C, Slots, D)), _, fail) ), Ds).
+cpp_dbg_method(ctor(L, Qs, Ps, _, _), C, _, m(Src, Em, none, Ts, false, Qs, A, none, L)) :- cpp_dbg_last(C, Src), cpp_dbg_params(Ps, Ts), cpp_mangle_q(C, C, Qs, Ps, Em), cpp_dbg_access(C, '$ctor', A).
+cpp_dbg_method(dtor(L, Qs, _), C, Slots, m(Src, Em, none, [], false, Qs, A, K, L)) :- cpp_dbg_last(C, S0), atom_concat('~', S0, Src), atom_concat(C, '.dtor.0', Em), cpp_dbg_access(C, '$dtor', A), ( memberchk(slot('$dtor', _, _, _, _), Slots) -> K = pair ; K = none ).   % a destructor has two slots, and clang names neither
+cpp_dbg_method(method(L, Qs, Ret, N, Ps, V, _), C, Slots, m(Src, Em, RT, Ts, V, Qs, A, K, L)) :-
+    ( atom(N) -> Src = N ; N = operator(Op), cpp_op_word(Op, W), cpp_dbg_op_spell(W, Src) ), cpp_type(Ret, RT), cpp_dbg_params(Ps, Ts), cpp_mangle_q(C, N, Qs, Ps, Em), cpp_dbg_access(C, N, A), length(Ps, Ar),
+    findall(I-SPs, ( nth0(I, Slots, slot(N, _, _, SPs, _)), length(SPs, Ar) ), Is),
+    (   Is == [] -> K = none ; Is = [K-_] -> true
+    ;   cpp_plain_params(Ps, Ps1), cpp_params_key(Ps1, PK), member(K-SP, Is), cpp_params_key(SP, PK) -> true
+    ;   Is = [K-_|_] ).
+cpp_dbg_params(Ps, Ts) :- findall(param(T1, anon), ( member(P, Ps), arg(1, P, T), ( catch(cpp_type(T, T1), _, fail) -> true ; T1 = T ) ), Ts).
+cpp_dbg_access(C, N, A) :- ( '$cpp_acc'(C, N, A0) -> A = A0 ; A = public ).
+%% ... and its bases as written, b(Class, Access, at) or, a virtual one's, b(Class, Access, virtual(Offset)) by its offset's place in
+%% the table: a virtual base was a member at the class's own end, whatever object the class was in
+cpp_dbg_bases(C, Bs) :- cpp_class_l(C, _), cpp_bases_written(C, Ws), ( catch(cpp_vb_slots(C, Vs0), _, fail) -> Vs = Vs0 ; Vs = [] ), findall(B, ( member(W, Ws), cpp_dbg_base(W, C, Vs, B) ), Bs).
+cpp_dbg_base(B-K0, C, Vs, b(B, A, K)) :- atom(B), cpp_base_access(C, B, A), ( K0 == virtual -> ( nth0(I, Vs, B) -> Off is 24 + 8 * I ; Off = 24 ), K = virtual(Off) ; K = at ).
+%% ... A TEMPLATE'S INSTANCE'S ARGUMENTS BY THEIR PARAMETERS' NAMES (1.6.196), t(Name, Type), v(Name, Type, Integer) or p(Name, [t|v ...])
+cpp_dbg_targs(C, Rs) :- ( catch('$cpp_dbg_tnamed'(C, NAs), _, fail) -> true ; catch('$cpp_inst'(C, inst(N, As)), _, fail), atom(N), is_list(As), cpp_template(N, TPs, _), cpp_dbg_zip(TPs, As, NAs) ), findall(R, ( member(TP-A, NAs), cpp_dbg_targ(TP, A, R) ), Rs), Rs \== [].
+cpp_dbg_zip([], _, []) :- !.
+cpp_dbg_zip([TP|_], As, [TP-pack(L)]) :- TP = tparam(K, _, _), ( K == pack ; K = vpack(_) ), !, ( As = [pack(L0)], is_list(L0) -> L = L0 ; L = As ).
+cpp_dbg_zip([TP|TPs], [A|As], [TP-A|Rs]) :- cpp_dbg_zip(TPs, As, Rs).
+cpp_dbg_targ(tparam(K, P1, _), A, R) :- ( K == pack -> K1 = type ; K = vpack(K1) -> true ; K1 = K ),
+    (   ( K == pack ; K = vpack(_) ) -> ( A = pack(L) -> true ; L = A ), is_list(L), findall(R1, ( member(X, L), cpp_dbg_targ(tparam(K1, '', none), X, R1) ), Rs), R = p(P1, Rs)
+    ;   K1 == type -> cpp_type(A, T), R = t(P1, T)
+    ;   ( integer(A) -> I = A ; A = bool(B) -> ( B == true -> I = 1 ; I = 0 ) ; catch(cpp_pf_int_of(A, I), _, fail) ), integer(I), ( K1 = base(_, [auto]) -> cpp_pf_lit_type(A, T) ; cpp_type(K1, T) ), R = v(P1, T, I) ).
+%% ... whether a class is passed by a hidden reference, and the class that holds its table pointer: its first base's, of a base with one
+cpp_dbg_pass(C, P) :- ( catch(cpp_nontrivial(C), _, fail) -> P = 'DIFlagTypePassByReference | DIFlagNonTrivial' ; P = 'DIFlagTypePassByValue' ).
+cpp_dbg_table_holder(C, H) :- cpp_class_l(C, cls(B, Data, _, _, _)), ( memberchk(member(_, '$vptr', _), Data) -> H = C ; atom(B), B \== none, cpp_dbg_table_holder(B, H) ).
 %% ---- THE FUNCTION'S OWN NAME (0.166) --------------------------------------------------------------------------------
 %% `__func__' and `__FUNCTION__' are the function's own name and `__PRETTY_FUNCTION__' its signature, as clang spells them
 %% ([dcl.fct.def.general]/8; clang's PredefinedExpr): `m', `K', `~K', `operator+=', `operator()'; `int main()', `static
