@@ -18171,15 +18171,22 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   instance's fault the note of the class that takes it for a base first (`cpp_inst_noted/3`). Below C++20 `virtual
   function cannot be constexpr`, of a definition, and `destructor cannot be declared constexpr`. Fixtures `overret1.cpp`
   to `overret3.cpp`, `cxvirt1.cpp`. (1.6.214)
-- AN OBJECT THAT HOLDS A POINTER TO A TABLE IS MADE, OR IS A CONSTANT WITH IT (1.6.214; [basic.start.static]/2,
-  [expr.const]/5; `cpp_holds_table/1`, `cpp_eval_init_term/2`'s clause of `vt(G)`): `Q q{};` at file scope over `struct
-  Q { B b; int z; };` and a B with a virtual destructor had no pointer, and a virtual call through it stopped with a
-  segmentation fault, in every version; it is made before main. A constant aggregate over a class with a virtual
-  function, `constexpr Q r{};`, is written with its table's address and is its value to the evaluator,
-  `static_assert(r.z == 0 && q.b.f() == 3)`; it was made before main and no constant since the stage of 1.6.215, and
-  `Q{{}, 5}` in every version. A member of such a class that a list leaves out or gives `{}` is value-initialized, its
-  bytes zero before its implicit constructor (`cpp_member_from/6`): `O o{1, {}}` had garbage in the member's int, with
-  no word. Fixtures `dyninit1.cpp` to `dyninit5.cpp`. (1.6.214)
+- AN OBJECT THAT HOLDS A POINTER TO A TABLE IS MADE, ITS VALUE KEPT WHERE IT IS A CONSTANT (1.6.214;
+  [basic.start.static]/2, [expr.const]/5; `cpp_holds_table/1`): `Q q{};` at file scope over `struct Q { B b; int z; };`
+  and a B with a virtual destructor had no pointer, and a virtual call through it stopped with a segmentation fault, in
+  every version; it is made before main. A constant aggregate over a class with a virtual function, `constexpr Q r{};`,
+  is made so too, and its value is the evaluator's (`'$cpp_ctor_av'`), `static_assert(r.z == 0 && q.b.f() == 3)`; it was
+  no constant since the stage of 1.6.215, and `Q{{}, 5}` in every version. A member of such a class that a list leaves
+  out or gives `{}` is value-initialized, its bytes zero before its implicit constructor (`cpp_member_from/6`): `O o{1,
+  {}}` had garbage in the member's int, with no word. Fixtures `dyninit1.cpp` to `dyninit5.cpp`. (1.6.214)
+- A CLASS VALUE THAT A HELD CALL GIVES IS THE CALL'S VALUE (1.6.214; [class.temporary]/4, [class.copy.elision]/1;
+  `cpp_dtor_prvalue/3`'s clause of a statement expression): `(b.*pc)().k`, `(b.*pc)().g()` and, its object held once,
+  `mk()->cp().k` made a value that no path destroyed, whatever it held leaked with no word; as an argument it is
+  destroyed at the statement's end (`cpp_byval_arg_/3`), a conditional's arm, a new object and a reference's temporary
+  are it and no copy (`cpp_elidable_arm/1`, `cpp_born_value/2`, `cpp_ext_arm/7`), and an operator is called on its
+  temporary (`cpp_held_root/4`). GNU's own statement expression whose last expression makes a temporary, `({ b.np();
+  }).k` of a class with a destructor, is `member reference base type 'void'` still. Fixtures `heldtemp1.cpp`,
+  `heldtemp2.cpp`. (1.6.214)
 - THE OBJECT OF A VIRTUAL CALL IS EVALUATED ONCE (1.6.214; [expr.call]/7, [expr.ref]/1; `cpp_held_object/4`): its pointer
   stands twice in the call that the desugaring writes, for the table and as `this`, so `next()->f()`, `tab[i++]->f()`,
   `(*it++).f()`, `(p = q())->f()` and `h->f()` of an `operator->` ran next() twice, one object's function on another, and
