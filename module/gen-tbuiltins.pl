@@ -166,7 +166,7 @@ my (%cnt, %need); $cnt{$_} = 0 for '', 'x';
 for my $n (@N) { my @b = $left{$n} ? () : bodies($n); next unless @b; my $x = !$ARM && (($feat{$n} // '') =~ /avx512|avx10|amx/ || $n =~ /512|mask/) ? 'x' : ''; $cnt{$x}++;
   my @cs = map { my $i = $_; "c($i, [" . ranges(keys %{$vals{$n}{$i}}) . "])" } sort { $a <=> $b } keys %{$const{$n} || {}};
   for my $q (@b) { $need{$x}{$1} = 1 while $q->[1] =~ /\@(llvm[\w.]+)/g }
-  print {$fh{$x}} "$TB$x('$n', " . code($ret{$n}) . ", [" . join(', ', map { code($_) } @{$par{$n}}) . "], " . q1($feat{$n} // '') . ", [" . join(', ', @cs) . "], [" . join(', ', map { 'b([' . $_->[0] . '], [' . join(', ', map { q1($_) } split /\n/, $_->[1]) . '])' } @b) . "]).\n" }
+  my $cl = "$TB$x('$n', " . code($ret{$n}) . ", [" . join(', ', map { code($_) } @{$par{$n}}) . "], " . q1($feat{$n} // '') . ", [" . join(', ', @cs) . "], [" . join(', ', map { 'b([' . $_->[0] . '], [' . join(', ', map { q1($_) } split /\n/, $_->[1]) . '])' } @b) . "]).\n"; print {$fh{$x}} (length($cl) > 7801 ? "% cocolint: Z1 -- never in a store: the library loads this table from its file, a fact a builtin\n" : '') . $cl }
 for my $x (@XS) { print {$fh{$x}} "$TB${x}_decl(" . q1($_) . ", " . q1($decl{$_} // die "no declaration of $_") . ").\n" for sort keys %{$need{$x} || {}}; close $fh{$x} }
 printf STDERR "clang %s: %d names, %d and %d done\n", $ver, scalar @N, $cnt{''}, $cnt{x} // 0; print STDERR "left: $_: $left{$_}\n" for sort keys %left;
 system('rm', '-rf', $T) unless $ENV{KEEP};

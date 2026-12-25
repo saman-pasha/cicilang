@@ -414,16 +414,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   seventeen files were seventeen jobs, 5 s to 36 s each, where the one file took 69 s in 0.223's baseline: a call from
   one part into another was a box in each part's chart, as a call into another library file always is, and each chart
   worked to its own fixed point (cocolog's `flow_analyse/4`: no budget, a pair widened after 16 changes); the gate took
-  188 s and 191 s over its four lanes at 0.223, where 0.222's tree took 105 s on the same engine. THE SEVENTEEN ARE ONE
-  PROGRAM, ONE JOB, SINCE 0.230: `fg_roots_main/3` joins them, in their order, into `ccl_cpp_all.pl` with one root over
-  their 2301 predicates, and writes `joined.txt`, a line `FILE FIRST LAST` for each part, the lines of the joined text
-  that hold it; the job stubs all seventeen out of the library path, and the gate puts each finding back at its part's
-  own file and line, so the keys are the parts' as before. Four defects seeded in four parts of a copy (an unknown
-  procedure in `ccl_cpp_namespace.pl`, a dead clause in `ccl_cpp_stmt.pl`, a free variable into `is/2` in
-  `ccl_cpp_eval.pl`, a left recursion in `ccl_cpp_concept.pl`) were each named at its part's file, line and column. The
-  joined chart takes 89 s in the pool (66 s and 1713 MB alone), the gate 132 s and 4320 MB over its four lanes, where
-  0.229's took 205 s and 2994 MB on the same box, its seventeen charts 435 s of the lanes' time; the same findings.
-  (0.144, 0.161, 0.223, 0.230)
+  188 s and 191 s over its four lanes at 0.223, where 0.222's tree took 105 s on the same engine. THE SEVENTEEN WERE ONE
+  PROGRAM, one job, from 0.230 to 1.6.224; since 1.6.218 a chart loads the rest of the library in short (`fg_heads/3'),
+  so each part's own chart takes 2 s to 12 s, and the joined one passed the stack's 2 GB and held 2.76 GB under a larger
+  one, at the cap of a run: each is charted alone again. A clause whose argument a caller alone binds says so,
+  `integer(L)' before `L >= L0'. (0.144, 0.161, 0.223, 0.230, 1.6.225)
 - A PREDICATE IN TWO FILES IS RED (0.223, `fg_twice/2` in `test/flow.pl`): cocolog has one namespace, so a predicate
   whose clauses stand in two library files, or in a gate program and the library it is loaded with, is one predicate
   read from two places, and no chart sees it -- a chart reads one file, the rest loaded. With the desugaring in
@@ -5009,6 +5004,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   value is the default again, clang's note `did you intend to use '#pragma pack (pop)' instead of '#pragma pack()'?` at the
   directive that set it, or with no place where none did (pp_pack_end_say/4). They said the warning for any change of the
   stack, no note, and the pushes oldest first. Gated by the driver gate's check of five files, `pknote_*.c`. (1.6.159)
+- A TEXT THAT `#' MAKES IS A LITERAL WITH ITS OWN WORDS: `S(\x)' over `#define S(x) #x' is `"\x"', whose escape has no
+  digit. Each word of it is said at the use, with the macros that it came through and the line of clang's scratch space
+  after the macro whose `#' it is (`pp_str_said/3', `pp_str_place/4'); an odd backslash at its end is `invalid string
+  literal, ignoring final '\'' and is taken off (`pp_odd_end/2', [cpp.stringize]/2). A universal character name of too
+  few digits outside a literal is -Wunicode's word (`pp_lit_toks/2'), and a character after a backslash that does not
+  print is named by its byte (`pp_esc_shown/2'). test/c/group207/R's mm_strz1.c to mm_strz6.c. (1.6.220)
 
 ## The C reader and the language's own forms
 - TWO MACRO FILES' C HEADERS THAT DEFINE ONE NAME ARE A REDEFINITION (1.6.196; C17 6.9/3, [basic.def.odr]/1;
@@ -18306,6 +18307,13 @@ is in `test/cpp/run/`.
   1.6.214 that writes a declared name as the source does. A scoped enumeration's object is no promoted integer in
   `indirection requires pointer operand ('G' invalid)` (`ir_ind_text/3`). Fixtures `test/c/group207/R/enumscope1.cpp`
   to `enumscope3.cpp`. (1.6.219)
+- TWO FUNCTION TEMPLATES OF THE SAME PARAMETERS, ONE WITH AN ELLIPSIS, ARE AMBIGUOUS where no argument reaches the
+  ellipsis (`cpp_tie_plain/2', [temp.func.order]): `g(1)' over `g(T)' and `g(T, ...)' called the first. THE ADDRESS OF
+  AN OVERLOADED MEMBER FUNCTION is the one of the target's qualifiers too (`cpp_conv_to/4'), else clang++'s `does not
+  match required type' with a note a candidate. mm_sf1.cpp, mm_sf4.cpp, mm_am1.cpp, mm_l7.cpp. (1.6.223)
+- A PLACEMENT NEW THAT NOTHING DECLARES IS REFUSED (`cpp_placement_undeclared/3', [new.delete.placement]): `new (&a)
+  int' in a file that includes no header, declares no `operator new' and writes `new (' itself; the desugaring places
+  objects so too, and 1.6.223 refused those. mm_pn1.cpp to mm_pn3.cpp. (1.6.223, 1.6.224)
 
 ## Lambdas
 
@@ -20129,6 +20137,8 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   no word. A local constexpr aggregate whose members construct is a value to the evaluator (`cpp_note_const_object/4`,
   `cpp_const_object/3`): `constexpr H l{{7}, 8}; static_assert(l.d.v == 14);` was `not an integral constant expression`.
   `constobj1.cpp`. (1.6.214)
+- AN ELEMENT READ THROUGH A constexpr POINTER IS THE NAMED OBJECT'S (`ccl_nc_through/3', [expr.const]/5.9): `static int
+  b[3]; constexpr const int *p = b; constexpr int k = p[1];' reads b, which is not constexpr. mm_cx2.cpp. (1.6.223)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,
@@ -22069,6 +22079,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `ccl_srcloc_lit/4`): the read makes `__builtin_LINE()` the number of its token's line, so a file-scope initializer, an
   enumerator and a bound take it, which were `use of unknown builtin`; in C++, whose default argument's place is its call's, the
   read does so in a constant expression alone. `test/c/group196/A/srcln1.c` to `srcln5.cpp`. (1.6.218)
+- A MEMBER TEMPLATE'S noexcept(E) IS THE INSTANCE'S THAT THE CALL TAKES (`cpp_nx_callee_value/3'), and the declaration's
+  own E, whose parameters no binding gives, is not settled and makes nothing (`cpp_nx_open/2' in `cpp_nx_cond_value/4'):
+  `std::invoke(std::ranges::less{}, a, b)' made `std::forward<_Tp>' with `_Tp' bound to nothing, and 13 programs over
+  the ranges were refused in 1.6.218 to 1.6.220. mm_rangesless.cpp, mm_nxmember.cpp. (1.6.221)
 
 ## libc++: how the library is compiled
 
@@ -33900,6 +33914,13 @@ in the first topic (The ccllib gate).
   -- 160 headers, 12,684 macros -- took 59 s on a cold store, 56 % of it in `nb_setval/2` and 6.5 s in 319 collections,
   and takes 26 s; one of 27 glibc headers, 3,338 macros, takes 4 s (the Ambitious session's finding 18). What stays is
   in Not done. (0.294)
+- A PROCESS THAT READS ONE COLD HEADER FOR A BUILD OPENS THE READ'S TABLES (`ccl_read_tables/1', which `ccl_read_file/3'
+  and `dr_header/3' call): since 1.6.214 each child ended at `'$ccl_guess'', with no word and no summary, and the build
+  read every header again: a hello over <iostream> took 32 s cold for 16. A table that a file's read opens goes into
+  that one predicate. test/cpp.sh's check of the five summaries. (1.6.224)
+- ONE WALK OF A FUNCTION'S BODY GIVES WHAT THE RULE OF A POINTER TO A STRUCT ASKS OF EACH NAME (`ck_ix_make/1': its
+  declarations, its count, what is written into it): each declared name had walks of its own, and 1,500 locals took over
+  a minute since 1.6.217. test/grow.sh's forms names and ptrs. (1.6.222)
 
 ## Findings about the neighbours and the instruments
 - `volatile` IS A PREFIX OPERATOR OF COCOLOG (found at 1.6.196), as `dynamic`, `discontiguous`, `initialization` and

@@ -53,15 +53,10 @@ FLOW_TIMES=${FLOW_TIMES:-$HOME/.cicilang/flow-times}
 FILES="ccl_syntax ccl_alike ccl_recover ccl_pp ccl_pragma ccl_include ccl_infer ccl_format ccl_cpp ccl_cpp_namespace ccl_cpp_mangle ccl_cpp_library
 ccl_cpp_class ccl_cpp_layout ccl_cpp_overload ccl_cpp_virtual ccl_cpp_init ccl_cpp_stmt ccl_cpp_expr ccl_cpp_eval
 ccl_cpp_template ccl_cpp_deduce ccl_cpp_traits ccl_cpp_lambda ccl_cpp_concept ccl_check ccl_ir ccl_build ccl_fflags ccl_san ccl_tbuiltin ccl_mv ccl_blocks ccl_wextra ccl_driver"   # ccl_cpp and its sixteen parts (0.223)
-# THE DESUGARING'S SEVENTEEN FILES ARE CHARTED AS ONE PROGRAM (0.230): joined, in their order, into ccl_cpp_all.pl with one
-# root over all their predicates (fg_roots_main/3), so a call from one part into another is charted, not a box, and each
-# finding is put back at its part's own file and line (src/joined.txt). Charted apart (0.223 to 0.229), each part's chart
-# worked to its own fixed point and the gate took 205 s, where the one program lets it take 132 s on the same box
-PARTS="ccl_cpp ccl_cpp_namespace ccl_cpp_mangle ccl_cpp_library ccl_cpp_class ccl_cpp_layout ccl_cpp_overload
-ccl_cpp_virtual ccl_cpp_init ccl_cpp_stmt ccl_cpp_expr ccl_cpp_eval ccl_cpp_template ccl_cpp_deduce ccl_cpp_traits
-ccl_cpp_lambda ccl_cpp_concept"
-JOINED=ccl_cpp_all
-ALONE=""; for f in $FILES; do case " $(echo $PARTS) " in *" $f "*) ;; *) ALONE="$ALONE${ALONE:+ }$f" ;; esac; done   # the library's other nine, each charted alone
+# THE DESUGARING'S SEVENTEEN FILES ARE CHARTED EACH ALONE AGAIN (1.6.225), as the library's others are: joined into one program
+# (0.230 to 1.6.224) their chart passed the stack's 2 GB at 1.6.218 and held 2.76 GB under a larger one, at the cap of a run.
+# What made them slow apart, 205 s for 132, was each chart's read of the whole library, which 1.6.218's heads took away
+ALONE=$FILES
 TFILES="reader compile cpp readhdr census libcxx flow why prof"   # THE GATES' OWN PROLOG (0.161), charted as the library is: a mis-edit in a gate
 # a macro file that defines no predicate of its own gives the chart no root and is not charted: string_view.pl (0.295)
 # loads ccllib.pl, which is, and names its instance in its header
@@ -76,10 +71,9 @@ dlist=""; for f in $FILES; do dlist="$dlist${dlist:+,}'$ROOT/library/$f.pl'"; do
 ( cd "$ROOT" && timeout -s KILL 600 "$C" --local query "use_module(library(flow/chart)), ensure_loaded('$ROOT/test/flow.pl'), fg_declared_main([$dlist], '$D/src/declared.pl')" > "$D/declared.log" 2>&1 < /dev/null ) &
 # the copies with their roots
 list=""; for f in $FILES $TFILES $CFILES; do list="$list${list:+,}'$ROOT/$(fg_path $f)'"; done
-plist=""; for f in $PARTS; do plist="$plist${plist:+,}'$ROOT/library/$f.pl'"; done
-out=$(cd "$ROOT" && timeout -s KILL 300 "$C" --local query "use_module(library(cicilang)), ensure_loaded('$ROOT/test/flow.pl'), fg_roots_main([$list], join('$JOINED.pl', [$plist]), '$D/src')" 2>&1 < /dev/null)
+out=$(cd "$ROOT" && timeout -s KILL 300 "$C" --local query "use_module(library(cicilang)), ensure_loaded('$ROOT/test/flow.pl'), fg_roots_main([$list], '$D/src')" 2>&1 < /dev/null)
 [ -f "$D/src/roots.txt" ] || { echo "RED: the roots were not written"; printf '%s\n' "$out" | tail -10; exit 1; }
-echo "-- every library file and gate program charted from a root that calls each predicate it defines ($(awk -v parts=" $(echo $PARTS) " '{ b = $1; sub(/\.pl$/, "", b) } index(parts, " " b " ") == 0 { s += $3 } END { print s }' "$D/src/roots.txt") predicates)"   # a part's own copy is written, not charted
+echo "-- every library file and gate program charted from a root that calls each predicate it defines ($(awk '{ s += $3 } END { print s }' "$D/src/roots.txt") predicates)"
 # A PREDICATE IN TWO FILES is RED (0.223; fg_twice/2): one namespace, so it is one predicate read from two places,
 # which no chart sees -- the desugaring's seventeen files among the library's, a gate program beside the library
 [ -f "$D/src/twice.txt" ] || { echo "RED: the roots were written, the check of a predicate in two files was not"; exit 1; }
@@ -109,9 +103,6 @@ for f in $ALONE; do
   mkdir -p "$D/stub/$f"; : > "$D/stub/$f/$f.pl"
   echo "$f COCOLOG_LIBRARY='$D/stub/$f:$D/src/heads:$D/stub/tables:$COCOLOG_LIBRARY' fg_job $f $n"
 done > "$D/jobs0"
-n=$(awk -v b="$JOINED.pl" '$1 == b { print $2 }' "$D/src/roots.txt")   # the joined parts: each of the seventeen stubbed, so each is read once
-mkdir -p "$D/stub/$JOINED"; for p in $PARTS; do : > "$D/stub/$JOINED/$p.pl"; done
-echo "$JOINED COCOLOG_LIBRARY='$D/stub/$JOINED:$D/src/heads:$D/stub/tables:$COCOLOG_LIBRARY' fg_job $JOINED $n" >> "$D/jobs0"
 for f in $TFILES $CFILES; do   # a gate program is no library file: nothing to stub, and the flow library its own two load beside the rest; ccllib's macro file likewise, over the library's loads
   n=$(awk -v b="$f.pl" '$1 == b { print $2 }' "$D/src/roots.txt")
   echo "$f COCOLOG_LIBRARY='$D/src/heads:$D/stub/tables:$COCOLOG_LIBRARY' fg_job $f $n"
@@ -147,10 +138,10 @@ ccl_pool "$FLOW_JOBS" "$FLOW_LAUNCH_MB" "$FLOW_HARD_MB" < "$D/jobs"; pooled=$?
 # the verdicts, then every finding keyed as the expect file keys it
 fg_out() { [ -n "${FLOW_ONLY:-}" ] && ! printf '%s\n' "$1" | grep -Eqx "$FLOW_ONLY"; }   # a file that FLOW_ONLY names not
 bad=0
-for f in $ALONE $JOINED $TFILES $CFILES; do
+for f in $ALONE $TFILES $CFILES; do
   fg_out "$f" && continue
   r=$(cat "$D/res/$f" 2>/dev/null || echo "FAIL $f: no verdict")
-  if [ "$f" = "$JOINED" ]; then w="library/ccl_cpp.pl and its sixteen parts, one program,"; else w=$(fg_path $f); fi
+  w=$(fg_path $f)
   case "$r" in
     ok*) set -- $r; echo "ok   $w charted in $3 s: $(wc -l < "$D/out/$f.txt" | tr -d ' ') findings" ;;
     *) echo "$r"; { grep -a 'ERROR' "$D/out/$f.log" | head -3; tail -2 "$D/out/$f.log"; } 2>/dev/null | cut -c1-400 | sed 's/^/     /'; bad=1 ;;
@@ -158,7 +149,7 @@ for f in $ALONE $JOINED $TFILES $CFILES; do
 done
 [ "$bad" -eq 0 ] || { echo "RED: a file was not charted"; exit 1; }
 if [ -n "${FLOW_ONLY:-}" ]; then   # the findings of the named files, a line each, and no verdict of the gate
-  for f in $ALONE $JOINED $TFILES $CFILES; do fg_out "$f" || cut -f1-6 "$D/out/$f.txt"; done; echo "-- the charts of $FLOW_ONLY alone: no verdict of the gate"; exit 0
+  for f in $ALONE $TFILES $CFILES; do fg_out "$f" || cut -f1-6 "$D/out/$f.txt"; done; echo "-- the charts of $FLOW_ONLY alone: no verdict of the gate"; exit 0
 fi
 # COCOLINT'S VERDICT (1.6.12): its run finished over every file given, with no finding, HARD or WARN; each finding
 # printed at its file, line and column
@@ -171,8 +162,8 @@ case "$lc" in
      grep -a '^[^ ]*:[0-9]*:[0-9]* \(HARD\|WARN\) ' "$D/out/cocolint.log" | sed "s|^$ROOT/||" | cut -c1-220 | sed 's/^/     /'; lintbad=1 ;;
 esac
 # each finding keyed at its file: the joined program's at the part whose lines hold it, its line counted from the part's first
-for f in $ALONE $JOINED $TFILES $CFILES; do
-  if [ "$f" = "$JOINED" ]; then jm="$D/src/joined.txt"; else jm=/dev/null; fi
+for f in $ALONE $TFILES $CFILES; do
+  jm=/dev/null
   awk -F '\t' -v file="$(fg_path $f)" -v root="$ROOT/" 'FILENAME != ARGV[2] { split($0, a, " "); n++; fl[n] = a[1]; lo[n] = a[2]; hi[n] = a[3]; next }
   {
       kind = $1; sev = $2; in_ = $3; text = $6; fi_ = file; ln = $4
