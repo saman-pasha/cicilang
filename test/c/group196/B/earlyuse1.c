@@ -15,7 +15,5 @@ int counter2; int nearby;
 int g5(void) { int *p = &thatobj; *p = thatobj.x; return manywords[1] + manywords; }
 struct { int x; } thatobj; char *manywords[2];
 int g6(void) { int k = solo; { char *solo = "a"; k = solo; if (solo) return *solo; } return k; }
-double g7(int k) { return k * solo +
-  (2.0 << k) +
-  solo; }
+double g7(int k) { return solo * "a" + nosuch1; }
 double solo;

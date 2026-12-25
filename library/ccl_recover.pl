@@ -439,7 +439,6 @@ ir_rc_declare(_, _, _).
 ir_rc_restore_but(Bs, sn(KVs, _)) :- forall(( member(K-V, KVs), \+ memberchk(K, Bs) ), nb_setval(K, V)).
 ir_rc_poison(N, T) :- ( catch(ccl_resolve_type(T, R), _, fail), \+ ( R = base(_, [X]), compound(X) ), \+ R = arr(_, _) -> T1 = T ; T1 = base([], [int]) ),
     ccl_fr_add('$ir_env', N-loc(poison, T1)), ccl_declare(N, T1).
-ir_rc_poisoned(N) :- ir_early(N), !.
 ir_rc_poisoned(N) :- nb_getval('$ir_apoison', Ps), Ps \== [], memberchk(N, Ps), !.   % a name that the read left out with its declaration (ccl_rc_names/1)
 ir_rc_poisoned(N) :- ccl_lang(c), catch(ccl_type_of(id(N), T), _, fail), ck_sub_term(X, T), X == '$rc_bad', !.   % an array of a refused element (1.6.214, ccl_rows_open/3)
 ir_rc_poisoned(N) :- catch(ir_lookup(N, loc(A, _)), _, fail), !, ( A == poison -> true ; atom(A), sub_atom(A, 0, 1, _, '@'), nb_getval('$ir_gpoison', Ps), memberchk(N, Ps) ).
