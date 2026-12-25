@@ -28,7 +28,7 @@ cpp_builtin_word(W) :- memberchk(W, [void, char, short, int, long, float, double
 %% to any template), else the one whose parameters fit best (cpp_pick, the methods')
 cpp_fn_exact(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
     findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_exact_count(Ps0, N, O, Ps1), \+ cpp_raw_params(Ps0), cpp_exact_params(Ps1, As) ), Cs00), cpp_seen_cands(F, Cs00, Cs01), cpp_enif_cands(Cs01, As, Cs), Cs = [C1|Cs1],   % ... of those the call saw (1.6.72)   % AMONG THE EXACT OVERLOADS an rvalue argument takes the `T &&' one (0.122; [over.ics.rank]/3.2.3): `f(const S &)' beside `f(S &&)' for `f(S{2})' and `f(std::move(s))' -- the first declared won
-    ( cpp_exact_ranked(F, As, Cs, Ps1) -> Ps = Ps1 ; cpp_prefer_rvalue(Cs1, C1, As, Ps) ), cpp_fn_defined(F, Ps, D), !.
+    ( cpp_exact_ranked(F, As, Cs, Ps1) -> Ps = Ps1 ; cpp_prefer_rvalue(Cs1, C1, As, Ps) ), cpp_fn_defined(F, As, Ps, D), !.
 %% A PLAIN OVERLOAD'S PARAMETERS NAME NO FREE TEMPLATE PARAMETER (0.136): a template's raw signature among the noted
 %% overloads of a name (`duration<_Rep, _Period> abs(duration<_Rep, _Period>)' beside `int abs(int)') is the template's
 %% to deduce; resolved here, it instantiated `duration' over the free names, and ratio's arithmetic over `_Period::num'
@@ -81,7 +81,7 @@ cpp_ics_ref(T0, K, R) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T
 cpp_cv_fewer(Q1, Q2) :- forall(member(Q, Q1), memberchk(Q, Q2)), member(Q, Q2), \+ memberchk(Q, Q1), !.
 cpp_fn_best(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
     findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands00), cpp_seen_cands(F, Cands00, Cands01), cpp_enif_cands(Cands01, As, Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
-    cpp_viable_cands(Cands0, As, Cands), cpp_pick(Cands, As, Ps), cpp_twin_ambiguous(F, Cands, Ps, As), cpp_rank_ambiguous(F, Cands, Ps, As), cpp_fn_defined(F, Ps, D).
+    cpp_viable_cands(Cands0, As, Cands), cpp_pick(Cands, As, Ps), cpp_twin_ambiguous(F, Cands, Ps, As), cpp_rank_ambiguous(F, Cands, Ps, As), cpp_fn_defined(F, As, Ps, D).
 %% ... THOSE THAT CLANG'S `enable_if' LEAVES (1.6.196; clang's Attributes in Clang, Sema's compareEnableIfAttrs): one whose
 %% conditions do not hold over the arguments is none, and of two of the same parameters the one of the more conditions
 cpp_enif_cands(Cs0, As, Cs) :- member(C, Cs0), ccl_enif_of(C, _), !, findall(X, ( member(X, Cs0), ( ccl_enif_of(X, Es) -> ccl_enif_holds(Es, X, As) ; true ) ), Cs1),
@@ -213,7 +213,13 @@ cpp_fn_ready(F) :- atom(F), cpp_hdr_join(F), '$cpp_fn'(F, _, _, _, _), !.   % th
 %% is defined inline in the header and emitted where it is called, so the name must be loaded here. A load that
 %% REFUSES throws through (it marks the name loaded before it registers it, so a refusal swallowed here would
 %% leave the name marked and its templates unregistered ever after -- std::swap linked to nothing for a turn).
+%% ... AND THE LIBRARY'S FUNCTION BESIDE THE PROGRAM'S OF THE SAME PARAMETERS, WHERE THE PROGRAM'S IS NO CANDIDATE (1.6.218; [namespace.qual]/2, cpp_fn_hidden/3): the program's
+%% `std::string to_string(int x) { return "<" + std::to_string(x) + ">"; }' called itself without end, with no word, the two being one key of one set. A function that the library
+%% only declares is called by its own symbol (D no), and one that a header defines is made under a name of its own (D twin, cpp_fn_name/4)
+cpp_fn_defined(F, As, Ps, D) :- cpp_params_key(Ps, K), '$cpp_fn'(F, K, _, _, own(_)), cpp_fn_hidden(F, own(false), As), !, ( '$cpp_fn'(F, K, _, yes, lazy(_)) -> D = twin ; D = no ).
+cpp_fn_defined(F, _, Ps, D) :- cpp_fn_defined(F, Ps, D).
 cpp_fn_defined(F, Ps, D) :- ( '$cpp_fn'(F, _, Ps, yes, _) -> D = yes ; cpp_fn_own_def_of(F, Ps) -> D = yes ; D = no ).
+cpp_fn_twin_name(F, Ps, Name) :- atom(F), cpp_params_key(Ps, K), '$cpp_fn'(F, K, _, _, own(_)), \+ cpp_c_name(F), '$cpp_fn'(F, K, _, yes, lazy(function(_, _, _, _, _, V, _))), cpp_hdr_ns(F, Path), Path = [_|_], once(catch(cpp_resolved_params(Ps, Ps1), _, fail)), cpp_ita_function(Path, [], F, [], Ps1, V, Name), !.
 %% A PROTOTYPE OF THE PROGRAM'S OWN IS ITS DEFINITION'S FUNCTION, by the parameters' key (1.6.38): `int g(int);' and `int
 %% g(double);' before `main', defined after it, `g(4)' named the bare `g' -- the call took the prototype's parameters, which
 %% name nothing, and no definition has them whole --, where the definitions were `g.int' and `g.double', a link error
@@ -335,7 +341,7 @@ cpp_mentions_scoped(T) :- compound(T), ( T = scoped(_, _) -> true ; T =.. [_|As]
 %% libc++ writes ten `__convert_to_integral' overloads, one per integer type, and a program calls one -- the others
 %% would drag in what this compiler cannot lower (`__int128_t') for nothing.
 cpp_use_fn(F, Ps, Name) :-
-    (   '$cpp_fn'(F, _, Ps, yes, lazy(function(L, Sto, Ret, N, Ps2, V, Body))), \+ cpp_instance_done(Name), \+ cpp_making(Name)
+    (   '$cpp_fn'(F, _, Ps, yes, lazy(function(L, Sto, Ret, N0, Ps2, V, Body))), \+ cpp_instance_done(Name), \+ cpp_making(Name), ( cpp_fn_twin_name(F, Ps, TN) -> Name == TN, N = TN ; N = N0 )
     ->  cpp_trace(use_fn(Name, emit)), nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]), cpp_lib_enter(Name, plain(F), L, AL),                % IN PROGRESS while it emits, NOTED after (0.69's rule, in its fourth place): noted first, an emission a candidate's check abandoned left the name behind, and the real call to `__convert_to_integral' had no declaration and no type
         ( '$cpp_friend_in'(F, Ps, FC) -> Walk = cpp_in_class(FC, cpp_item(function(L, Sto, Ret, N, Ps2, V, Body), Items)) ; Walk = cpp_item(function(L, Sto, Ret, N, Ps2, V, Body), Items) ),   % a hidden friend's body in its class (0.112)
         (   catch(\+ \+ cpp_as_lib(yes, ( cpp_isolated(Walk), cpp_add_instance_items(Items), cpp_declare_emitted(Items) )), E, ( nb_setval('$cpp_making', M0), cpp_lib_frame(E, plain(F), L, AL), throw(E) ))   % inside `\+ \+': the items go to the facts, the walk's intermediates are reclaimed

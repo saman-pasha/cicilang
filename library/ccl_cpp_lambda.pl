@@ -156,8 +156,23 @@ cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This) :-
     (   cpp_captures_this(Ctx, Caps, Body, EC)                                                   % `[this]', and a default capture where the body names the enclosing class
     ->  ( memberchk(cap(star_this), Caps) -> This0 = star(EC) ; This0 = yes(EC) )
     ;   This0 = no ),
+    ( This0 = yes(EC1) -> cpp_implicit_this(Caps, SelfPs, Body, EC1) ; true ),
     cpp_lambda_this_held(Caps, This0, This),
     cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items).
+%% C++20'S IMPLICIT CAPTURE OF this UNDER `[=]' IS DEPRECATED (1.6.218; [depr.capture.this], P0806R2; clang's warn_deprecated_this_capture, on by default): `[=] { return a; }' in a member
+%% function is `implicit capture of 'this' with a capture default of '=' is deprecated', at the first use of the object, with the note of the capture's default; a static member, a name of the
+%% lambda's own and an operand that is not evaluated are no use of it, and `[=, this]', `[=, *this]' and `[&]' say none. It was built with no word
+cpp_implicit_this(Caps, Ps, Body, EC) :- nb_getval('$cpp_in_lib', no), ccl_std_at_least(20), \+ cpp_closure_class(EC), memberchk(cap(default, '='), Caps), \+ memberchk(cap(this), Caps),
+    cpp_lambda_free(Ps, Body, Fr), ( nb_current('$cpp_line', L) -> true ; L = 0 ), once(cpp_this_use(Body, Fr, EC, L, N, L0)), !,
+    ( memberchk(at(LL, _), Caps) -> true ; LL = L ), ( L0 =\= LL, nb_current('$ccl_src_file', F), catch(dr_this_line(F, L0, N, L1), _, fail) -> true ; L1 = L0 ),
+    cpp_at_line(L1, cpp_warn(say('implicit capture of ''this'' with a capture default of ''='' is deprecated', ' [-Wdeprecated-this-capture]', [n(LL, 'add an explicit capture of ''this'' to capture ''*this'' by reference')]))).
+cpp_implicit_this(_, _, _, _).
+cpp_this_use(this, _, _, L, this, L) :- !.
+cpp_this_use(id(N), Fr, C, L, N, L) :- !, ( N == this -> true ; atom(N), memberchk(N, Fr), \+ cpp_local(N), cpp_this_member(C, N) ).
+cpp_this_use(T, Fr, C, L0, N, LN) :- compound(T), T =.. [F|As], \+ memberchk(F, [sizeof, sizeof_type, sizeof_pack, alignof, decltype, typeid, noexcept, requires, class]),
+    ( As = [A|_], integer(A), A > 0, F \== int -> L = A ; L = L0 ), member(X, As), cpp_this_use(X, Fr, C, L, N, LN).
+cpp_this_member(C, N) :- cpp_data_member(C, N, _), !.
+cpp_this_member(C, N) :- cpp_has_member(C, N), \+ cpp_static_member(C, N, _), \+ cpp_static_method_class(C, N, _).
 %% ... the captures of a reference, whose object clang's fortify check knows not (1.6.196, ir_fort_place/3)
 cpp_note_cap_refs(Name, Ctx, Captures) :- forall(( member(N-How, Captures), atom(N), ( How = ref(_) ; How = val(_) ), ( cpp_local(N) -> ccl_declared(N, T), ( T = ref(_, _) ; T = rref(_, _) ) ; atom(Ctx), '$cpp_cap_ref'(Ctx, N) ) ), assertz('$cpp_cap_ref'(Name, N))).
 cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items) :-
@@ -818,7 +833,7 @@ cpp_first_return(T, E) :- compound(T), T =.. [_|As], member(A, As), cpp_first_re
 %% `if constexpr (__cat == _None) return void();', and the first return taken textually made every
 %% `common_comparison_category_t' void; a condition that does not fold leaves both branches, as the walk does.
 cpp_first_return_in(Ctx, block(Ss), E) :- !, cpp_first_return_in_(Ss, Ctx, E).
-cpp_first_return_in(Ctx, if_constexpr(_, C, T, Else), E) :- catch(( cpp_expr(Ctx, C, C1), cpp_const_bool(C1, V) ), _, fail), !,
+cpp_first_return_in(Ctx, if_constexpr(_, C, T, Else), E) :- catch(( cpp_expr(Ctx, C, C1), cpp_ce_bool(C1, V) ), _, fail), !,
     ( V == true -> cpp_first_return_in(Ctx, T, E) ; cpp_first_return_in(Ctx, Else, E) ).
 cpp_first_return_in(Ctx, if_constexpr(_, _, T, Else), E) :- !, ( cpp_first_return_in(Ctx, T, E) -> true ; cpp_first_return_in(Ctx, Else, E) ).
 cpp_first_return_in(Ctx, if(_, _, T, Else), E) :- !, ( cpp_first_return_in(Ctx, T, E) -> true ; cpp_first_return_in(Ctx, Else, E) ).

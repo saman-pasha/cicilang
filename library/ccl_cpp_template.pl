@@ -432,7 +432,7 @@ cpp_elab_named(enum(N, none), N).   % `enum n::E e' (1.6.89)
 %% none where it does not, kept while it names a parameter not bound yet. It counted as noexcept whatever E was, so `template
 %% <bool B> int callp(void (*f)() noexcept(B))' took no function that may throw for `callp<false>(tf)': no_matching_template
 cpp_fn_nx_cond(V0, V) :- nonvar(V0), V0 = q(W, Qs0), select(nxif(E), Qs0, Qs1), !,
-    (   ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(( cpp_unevaluated(cpp_expr(Cx, E, E1)), cpp_const_bool(E1, B) ), _, fail)
+    (   ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(( cpp_unevaluated(cpp_expr(Cx, E, E1)), cpp_ce_bool(E1, B) ), _, fail)
     ->  ( B == true, \+ memberchk(noexcept, Qs1) -> append(Qs1, [noexcept], Qs) ; Qs = Qs1 ), ( Qs == [] -> V = W ; V = q(W, Qs) )
     ;   V = V0 ).
 cpp_fn_nx_cond(V, V).
@@ -478,6 +478,7 @@ cpp_decltype_of(E, T) :- ( E = addr(_) -> cpp_exact_type(E, T) ; ccl_type_of(E, 
 %% `extern', `thread_local') and an object's own alignment (`aligned(E)', the entity's, never the type's) are left out.
 cpp_decltype_declared(id(N), T) :- atom(N), ccl_locals(Fs), once(( member(F, Fs), memberchk(N-_, F) )), memberchk('$bn'(N)-rt(T0), F), catch(cpp_type(T0, T1), _, fail), !, cpp_decltype_off(T1, T).   % A STRUCTURED BINDING'S NAME, its referenced type (1.6.186, cpp_binding_rt/4)
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, ccl_fr_find('$ccl_scope', N, T0), !, cpp_decltype_entity(T0, T).
+cpp_decltype_declared(id(N), T) :- atom(N), ccl_func_name(N), cpp_fsig_literal(N, S), cpp_string_literal(S, T), !.   % THE FUNCTION'S OWN NAME, a variable of an array type (1.6.218; [dcl.fct.def.general]/8): `decltype(__func__)' is `const char[5]', where the literal's was `const char (&)[5]'
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, cpp_decltype_class(C), catch(cpp_static_owner(C, N, O), _, fail), !, cpp_decltype_static(O, N, T).
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, \+ ( cpp_decltype_class(C), catch(cpp_has_member(C, N), _, fail) ), ccl_gdeclared(N, T0), !, cpp_decltype_entity(T0, T).
 cpp_decltype_declared(scoped(Path, N), T) :- atom(N), Path \== [], catch(cpp_scope_class(Path, C), _, fail), atom(C), catch(cpp_static_owner(C, N, O), _, fail), !, cpp_decltype_static(O, N, T).

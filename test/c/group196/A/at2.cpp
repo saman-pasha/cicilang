@@ -13,5 +13,7 @@ int main(void) {
   auto r = __atomic_fetch_max(&g, 12, 5); auto t = __atomic_test_and_set(&flag, 0); printf("%d %d %d\n", r, t, (int)sizeof(t));
   printf("%d ", __atomic_test_and_set(&flag, 5)); printf("%d ", __atomic_test_and_set(&flag, __ATOMIC_ACQUIRE)); __atomic_clear(&flag, __ATOMIC_RELEASE); printf("%d ", flag);
   if (!__atomic_test_and_set(&bf, 0)) printf("free "); if (__atomic_test_and_set(&bf, 0)) printf("held\n"); __atomic_clear(&bf, 0);
+  auto q1 = __atomic_fetch_add(&ul, 1, 0); auto q2 = __atomic_exchange_n(&c, 2, 0); auto q3 = __atomic_sub_fetch(&ll, 1, 0);   // the object's type
+  printf("%d %d %d %d\n", (int)sizeof q1, (int)sizeof q2, (int)sizeof q3, (int)sizeof(__sync_fetch_and_add(&c, 1)));
   return bf;
 }
