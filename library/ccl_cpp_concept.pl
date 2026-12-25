@@ -122,7 +122,7 @@ cpp_rvalue_object(stmt_expr(B)) :- \+ cpp_lvalue(stmt_expr(B)).                %
 %% ... AND A MEMBER OF `std::move(x)' IS ONE WHERE THE DESUGARING DROPPED THE MOVE (1.6.21): the move of a const object is
 %% the object itself by then, and `decltype((std::move(c).val))' was `const double &' where it is `const double &&'; the
 %% operand as written says it (E), unless the member is itself a reference, whose access is an lvalue
-cpp_decltype_paren_src(E, E1, T) :- cpp_decltype_paren(E1, T0),
+cpp_decltype_paren_src(E, E1, T) :- cpp_decltype_paren(E1, T00), cpp_decltype_off(T00, T0),   % (a compound requirement's `{ i++ } -> same_as<I>' too, 1.6.218)
     ( T0 = ref(Q, TT), cpp_moved_member(E), \+ ( cpp_decltype_of(E1, DT), ( DT = ref(_, _) ; DT = rref(_, _) ) ) -> T = rref(Q, TT) ; T = T0 ).
 cpp_moved_member(member(X, _)) :- ( cpp_std_move_call(X, _) -> true ; cpp_moved_member(X) ).
 %% A PRVALUE OF NON-CLASS TYPE HAS NO TOP-LEVEL CV-QUALIFIER ([expr.type]/2): `__j + __n' over a `const char *const' is a
@@ -172,7 +172,7 @@ cpp_reads_member(T) :- compound(T), T =.. [_|As], member(A, As), cpp_reads_membe
 cpp_reads_place(E) :- compound(E), ( cpp_const_ptrs(E) ; E = index(_, _) ; E = deref(_) ; E = arrow(_, _) ; E = id(N), atom(N), cpp_eval_ptr_const(N, _, _) ; E =.. [_|As], member(A, As), cpp_reads_place(A) ), !.
 %% a plain struct or union (no registered class) value that an lvalue names: the type of `std::move(x)'s cast, `S &&'
 cpp_plain_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T1), cpp_pointee_unowned(T1, T), ccl_resolve_type(T, R), R = base(RQ, [Tag]), \+ memberchk(const, RQ), T = base(TQ, _), \+ memberchk(const, TQ), ( Tag = struct(_, _) ; Tag = union(_, _) ), \+ cpp_class_of_type(T, _), \+ cpp_holds_owners(T).
-cpp_scalar_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; ccl_is_arith(R) ), !.   % an lvalue of arithmetic, enumeration or pointer type (0.201)
+cpp_scalar_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; ccl_is_arith(R) ; R = arr(_, _) ), !.   % an lvalue of arithmetic, enumeration or pointer type (0.201), and an array (1.6.218): `impl(std::move(a), ...)' over `T (&&a)[N]' handed the array as the lvalue that it is named by, which no `T (&&)[N]' takes -- libc++'s std::to_array of a braced list, `argument_mismatch' in <array>
 %% ... and what an own pointer points to, whose type holds the pointer's own word (1.6.214): `d[i] = std::move(e[i]);' in a class template over `own T *d', T an int or a
 %% plain struct, was `move of a non-owner'
 cpp_pointee_unowned(base(Q, S), base(Q1, S)) :- memberchk(own, Q), catch(ccl_resolve_type(base(Q, S), R), _, fail), R \= ptr(_, _), !, delete(Q, own, Q1).
