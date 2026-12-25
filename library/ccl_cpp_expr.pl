@@ -404,6 +404,7 @@ cpp_expr(_, alloc(M, T, C), alloc(M, T, C)) :- !.                    % the alloc
 cpp_expr(_, dealloc(D, F, X), dealloc(D, F, X)) :- !.
 %% ... and in C++20 a scalar's cast to a plain aggregate is its parenthesized initialization ([dcl.init.general]/16.6.2.2, P0960; 1.6.218): `(T)i' and `static_cast<T>(5)' were `no conversion'
 cpp_expr(Ctx, C0, E) :- ( C0 = cast(T0, X) ; C0 = ccast(static, T0, X) ), nb_getval('$cpp_in_lib', no), ccl_std_at_least(20), cpp_plain_paren_cast(T0, X, Tag), !, cpp_expr(Ctx, call(id(Tag), [X]), E).
+cpp_expr(Ctx, cast(T0, X), E) :- cpp_cast_agg20(T0, X, C), !, cpp_expr(Ctx, call(id(C), [X]), E).   % C++20's value of an aggregate (1.6.214): `(S)n' over `struct S { int a; int b = 4; };'
 cpp_expr(_, cast(T0, X), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(cpp_cast_value_words(cstyle, T0, T, X, W), _, fail), !, cpp_refuse_stmt(W).   % ... `(M)s' (1.6.66)
 %% `(T &&)t' OVER AN OBJECT OF THE CLASS, OR OF ONE DERIVED FROM IT, IS THE static_cast ([expr.cast]/4; 1.6.196): the xvalue that a return, an
 %% argument, a new-expression and an item move from; it was a cast that no road knew, and the object's bits were copied
@@ -449,6 +450,7 @@ cpp_expr(_, ccast(static, T0, X), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_
     ccl_global('$cpp_temps', Ts, none),
     (   catch(cpp_cast_ref_words(T, X, W), _, fail) -> ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), !, cpp_refuse_stmt(W)
     ;   ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), fail ).
+cpp_expr(Ctx, ccast(static, T0, X), E) :- cpp_cast_agg20(T0, X, C), !, cpp_expr(Ctx, call(id(C), [X]), E).
 cpp_expr(_, ccast(K, T0, X), _) :- memberchk(K, [static, reinterpret, const]), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(cpp_cast_value_words(K, T0, T, X, W), _, fail), !, cpp_refuse_stmt(W).   % ... `static_cast<C::D>(s)' (1.6.66)
 cpp_expr(_, ccast(functional, T0, X), _) :- nb_getval('$cpp_in_lib', no), X \= init(_), catch(cpp_type(T0, T), _, fail), T = base(_, _), catch(cpp_cast_value_words(functional, T0, T, X, W), _, fail), !, cpp_refuse_stmt(W).   % (1.6.214)
 cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), cpp_cast_named_check(K, T0, T, X, X1), ( ( K == static ; K == dynamic ) -> cpp_inc_type(complete, T) ; true ), cpp_cast_set_check(K, T, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_named_cast_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), ( K == reinterpret -> X2 = X1 ; cpp_ambig_cast(K, cpp_cast_to(X1, T, X2)) ), ( cpp_cast_made(T, X1, X2) -> E = X2 ; T = base(_, [void]) -> cpp_dropped(X2, X3), E = ccast(K, T, X3) ; E = ccast(K, T, X2) ).
@@ -2782,6 +2784,7 @@ cpp_cast_value_words(K, _, T0, A, W) :- memberchk(K, [static, cstyle]), catch(cp
 cpp_cast_value_words(K, _, T, A, W) :- \+ ccl_std_at_least(20), memberchk(K, [static, cstyle]), cpp_paren_agg_none(K, T, [A], W).
 cpp_plain_scoped(Path, N, T) :- last(Path, C0), atom(C0), catch(cpp_agg_name(base([], [typedef(C0)]), C), _, fail), \+ catch(cpp_class_l(C, _), _, fail), catch(ccl_tag(C, Ms), _, fail), is_list(Ms), member(member(T0, N, _), Ms), !, T = T0.
 cpp_cast_agg(T0, X, C) :- catch(( cpp_type(T0, T), cpp_paren_aggregate(T, [X]), cpp_agg_name(T, C) ), _, fail), atom(C).
+cpp_cast_agg20(T0, X, C) :- ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), catch(( cpp_arg_type(X, AT0), AT0 \== unknown, ccl_unref(AT0, AT), once(ccl_resolve_type(AT, RA)), cpp_scalar_kind(RA) ), _, fail), cpp_cast_agg(T0, X, C).   % ... of a scalar
 %% ... a function that hides the class of its name ([basic.scope.hiding]/2; 1.6.214): `::S(4)' of `struct S { int a, b; }; int S(int x);'
 cpp_written_fn(F) :- ( F = base(_, [typedef(X)]) -> true ; F = id(X) -> true ; X = F ), ( X = scoped(P, N0) -> atom(N0), is_list(P), ( N = N0 ; catch(cpp_ns_key(P, N0, N), _, fail) ; catch(cpp_scope_class(P, C), _, fail), atom(C), catch(cpp_class_method(C, N0, _, _, _, _), _, fail), N = '$class' ) ; N = X ), atom(N), ( N == '$class' -> true ; catch(ccl_gdeclared(N, T), _, fail), nonvar(T), T = fn(_, _, _) ), !.
 %% ... a type as written, `C::D', `::M', `decltype(d)', and with clang's `(aka ...)' where its typedefs taken away spell it otherwise;
