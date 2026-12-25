@@ -1530,7 +1530,7 @@ cpp_tag_def_spec(S, N) :- compound(S), ( S = class(_, N1, _, Ms) -> true ; S =..
 %% then -- when the class has a destructor -- deferred; several declarators
 %% go one by one
 cpp_decl_stmt(Ctx, L, Sto, B0, Vs, S) :-
-    cpp_src_note_vars(Ctx, Vs),   % what each writes as its type, for the words (1.6.214)
+    cpp_vexing_names(L, Sto, Vs), cpp_src_note_vars(Ctx, Vs),   % what each writes as its type, for the words (1.6.214)
     cpp_explicit_vars(Ctx, L, Sto, Vs), cpp_static_keyed(Sto, B0, Vs, B),   % a static local's key in its declaration and its frame (1.6.196)
     cpp_abstract_decl_check(L, Sto, Vs), cpp_register_check(L, Sto, Vs), ( cpp_vexing(L, Sto, Vs) -> true ; true ),   % an object of an abstract class (1.6.76), `register' (1.6.77)
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, Pieces00), cpp_autos_same(L, Vs), cpp_elided_pieces(Pieces00, L, Pieces0),
@@ -1552,6 +1552,12 @@ cpp_elided_made(cond(C, A0, B0), N, [cond(C, A, B)]) :- cpp_elided_made(A0, N, [
 %% where a parameter is one that no expression is. The parentheses are read off the file's tokens; it had no word
 cpp_vexing(L, Sto, Vs) :- nb_current('$cpp_in_lib', no), \+ memberchk(Sto, [extern, typedef]), \+ ( nb_current('$cpp_making', Ms), Ms \== [] ), member(var(_, fn(_, _, _), none), Vs), !, nb_current('$ccl_src_file', F), catch(dr_file_tokens(F, Ts), _, fail), integer(L),
     forall(( member(var(N, fn(RT, _, _), none), Vs), atom(N) ), ( cpp_vexing_one(L, N, RT, Ts) -> true ; true )).
+%% ... AND ONE WHOSE PARENTHESES HOLD NAMES ALONE THAT NOTHING DECLARES (clang's isCXXFunctionDeclarator takes each for a type): `std::string s(nme);' is `unknown type name 'nme'', with the
+%% warning, and s an object of no word; it was `use of undeclared identifier 'nme''. Asked where the build goes on after an error alone: such a name is an error by every reading
+cpp_vexing_names(L, Sto, Vs) :- cpp_rc_on, \+ memberchk(Sto, [extern, typedef]), member(var(N, _, ctor(As)), Vs), atom(N), As = [_|_], \+ ( member(A, As), \+ ( A = id(Q), atom(Q), \+ cpp_rc_known(Q), \+ ( nb_getval('$cpp_poison', Ps), memberchk(Q, Ps) ) ) ),
+    nb_current('$ccl_src_file', F), catch(dr_file_tokens(F, Ts), _, fail), integer(L), As = [id(Q1)|_], once(( append(_, [tok(id, N, L1), tok(p, O, L2)|Rs], Ts), integer(L1), L1 >= L )), O == '(', Rs = [tok(id, Q1, _)|_], !,
+    findall(L3-unknown_type(Qn), ( member(id(Qn), As), memberchk(tok(id, Qn, L3), Rs) ), Fs), cpp_refuse(L, vexing(L2, Fs)).
+cpp_vexing_names(_, _, _).
 cpp_vexing_one(L, N, RT, Ts) :- \+ ( catch(ccl_resolve_type(RT, R), _, fail), ( R = base(_, [void]) ; R = ref(_, _) ; R = rref(_, _) ) ), once(( append(_, [tok(id, N, L1), tok(p, '(', L2)|Rs], Ts), integer(L1), L1 >= L )),
     length(Rs, K0), nb_getval('$cpp_vex_said', Vx), \+ memberchk(K0, Vx), nb_setval('$cpp_vex_said', [K0|Vx]),   % a lambda's body is walked twice
     Rs = [tok(K, W, L3)|Rs1], memberchk(K, [id, kw]), W \== decltype, cpp_vexing_type(Rs1), cpp_at_line(L2, cpp_warn(say('parentheses were disambiguated as a function declaration', ' [-Wvexing-parse]', [n(L3, 'add a pair of parentheses to declare a variable')]))).

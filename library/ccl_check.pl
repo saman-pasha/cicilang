@@ -3218,6 +3218,7 @@ ck_ret_borrow(St, P, RT, N, Form) :-
     ;   ck_fail(borrow_escapes, N, Form) ).
 %% a result tied to one field of its parameter answers a place of that field alone (1.6.214): `int *f(two *t) tie t->a { return
 %% t->b; }' is `a borrow returned outside its tie'
+ck_truth_of(E, Ret) :- compound(E), functor(E, F, _), memberchk(F, [id, addr, member, arrow, index, deref, bin]), catch(( ccl_resolve_type(Ret, R), ir_is_bool(R), ccl_type_of(E, T0), ccl_resolve_type(T0, T) ), _, fail), ( T = ptr(_, _) ; T = arr(_, _) ), !.
 ck_ret_field_ok(St, RT, P) :- (   nb_current('$ck_ret', Ret), ccl_tie_field_of(Ret, TF), atom(P), atom(RT)
     ->  (   ck_state(St, P, S), ( S = borrow(Q) ; S = dangling(Q) ), Q \== P -> ck_ret_field_ok(St, RT, Q)
         ;   member(Sep, ['.', '->']), atom_concat(RT, Sep, Pre), atom_concat(Pre, F, P) -> ck_tie_field_fits(F, TF)
@@ -3419,6 +3420,7 @@ ck_stmt(return(L, move(E)), St0, St) :- nb_getval('$ck_ret', Ret), ck_ref_as_ptr
 %% A REFERENCE RESULT THAT NAMES WHAT OWNS IS ITS ADDRESS, A BORROW ([expr.prim.id], [dcl.ref]; 1.6.214): `vector<int> &get() { return v; }' of a class's member was
 %% `a borrowed struct's own field not whole at the return', as a value moved out
 ck_stmt(return(L, E), St0, St) :- nb_getval('$ck_ret', Ret), ck_ref_as_ptr(Ret, RP), RP \== Ret, ck_path(E, K), ck_by_value(E), ( ck_own_under(St0, K, [_|_]) -> true ; ck_has_array_under(St0, K) ), !, ck_stmt(return(L, addr(E)), St0, St).
+ck_stmt(return(L, E), St0, St) :- nb_getval('$ck_ret', Ret), Ret \== none, ck_truth_of(E, Ret), !, ck_stmt(return(L, not(not(E))), St0, St).   % a pointer returned as a truth value is no borrow (1.6.214): `_Bool f(void) { int k; return &k; }'
 ck_stmt(return(L, E), St0, dead) :- !, ck_line(L), ck_ret_class(E, RC), nb_setval('$ck_ret_class', RC), ck_dropped_assign(E, St0, return(E)), ck_slot_whole(E, return(E)), ck_anchor_addrs(E, St0, St1), ck_no_escape(E, St1), ck_own_result_elem(E), ck_static_borrow_result(E, St1), ck_consume_or_use(E, St1, St2), ck_released_out(St2, St2r), ck_exit_all(St2r, return(E)).
 ck_stmt(break(L), St0, dead) :- !, ck_line(L), ck_exit_to_loop(St0, break).
 ck_stmt(continue(L), St0, dead) :- !, ck_line(L), ck_exit_to_loop(St0, continue).
