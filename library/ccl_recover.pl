@@ -91,6 +91,7 @@ ir_rc_put(w(err(E, _), _, _)) :- ir_rc_once(E, K), ir_rc_get('$ir_warnings', Ws)
 ir_rc_put(W) :- ir_rc_get('$ir_warnings', Ws), nb_setval('$ir_warnings', [W|Ws]).
 %% an implicit default constructor's fault, which clang says once, where its class first makes one (1.6.196, cpp_default_temp_word/5)
 ir_rc_once(error(not_lowered(with_notes(ref_member_temp_at(N, L), _)), _), N-L).
+ir_rc_once(error(not_lowered(with_notes(this_not_captured, Ns)), where(_, line(L))), nothis(L, Ns)).   % a generic lambda's body, said with the first call that it fails (1.6.219)
 ir_rc_once(error(not_lowered(with_notes(uncaptured(N, K), [_, n(LL, _)|Ns])), where(_, line(L))), uc(N, K, L, LL, Ns)).   % a use in a lambda whose body is walked more than once (1.6.214)
 ir_rc_place(error(_, where(_, line(C))), P, L) :- ccl_line_plain(C, P0, L), !, nb_setval('$ir_fail_file', none), ( nb_current('$ccl_src_file', F), F == P0 -> P = none ; P = P0 ).   % a line that carries its file (ccl_line_code/3)
 ir_rc_place(error(R, W), P, L) :- ( R = refusal(_, here(P0, L0)) ; R = refusal2(_, _, here(P0, L0)) ; R = said(Ws), memberchk(err(P0, L0, _, _), Ws) ; W = here(P0, L0) ), !, nb_setval('$ir_fail_file', none),
@@ -1658,7 +1659,7 @@ dr_en_past_open([T|Ts], D, R) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p
 %% condition is the refused one over the statement's own parts, and a name whose declaration is refused is `poison', whose uses
 %% say nothing. A body that an expression instantiates throws as it did: a candidate's check asks it
 cpp_rc_on :- ir_rc_on, nb_getval('$cpp_in_lib', no).
-cpp_rc_begin :- nb_setval('$cpp_rc_plains', []), nb_setval('$cpp_tspecs', []), nb_setval('$cpp_rc_badmem', []), nb_setval('$cpp_rc_first', none), nb_setval('$cpp_rc_notype', []), nb_setval('$cpp_rc_objs', []), nb_setval('$cpp_decls_seen', []), nb_setval('$cpp_rc_bares', []), nb_setval('$cpp_rc_base', 0), nb_setval('$cpp_rc_ino', 0), nb_setval('$cpp_rc_ierrs', []), nb_setval('$cpp_rec', no), nb_setval('$cpp_rc_convs', []), nb_setval('$cpp_rc_cases', []), nb_setval('$cpp_rc_said', []), ( ir_rc_on, nb_current('$cpp_rc_outs', Os) -> true ; Os = [] ), nb_setval('$cpp_rc_errs', Os), findall(N, ( member(r(_, _, _, Ns), Os), member(N, Ns) ), Ps), nb_setval('$cpp_poison', Ps).
+cpp_rc_begin :- nb_setval('$cpp_rc_plains', []), nb_setval('$cpp_rc_unmade', []), nb_setval('$cpp_tspecs', []), nb_setval('$cpp_rc_badmem', []), nb_setval('$cpp_rc_first', none), nb_setval('$cpp_rc_notype', []), nb_setval('$cpp_rc_objs', []), nb_setval('$cpp_decls_seen', []), nb_setval('$cpp_rc_bares', []), nb_setval('$cpp_rc_base', 0), nb_setval('$cpp_rc_ino', 0), nb_setval('$cpp_rc_ierrs', []), nb_setval('$cpp_rec', no), nb_setval('$cpp_rc_convs', []), nb_setval('$cpp_rc_cases', []), nb_setval('$cpp_rc_said', []), ( ir_rc_on, nb_current('$cpp_rc_outs', Os) -> true ; Os = [] ), nb_setval('$cpp_rc_errs', Os), findall(N, ( member(r(_, _, _, Ns), Os), member(N, Ns) ), Ps), nb_setval('$cpp_poison', Ps).
 %% THE UNIT IS DESUGARED AGAIN WITHOUT THE ITEM THAT ITS OWN PASSES REFUSE -- the registration of its classes, its names, its
 %% overloads --: the error's item is left out where another error comes, or none, without it: a function is its prototype, a
 %% class loses the member of the error's line, and whatever else goes whole, its names poison. What names one of those is left
@@ -2135,6 +2136,10 @@ cpp_rc_handler(L, catch(P, S), block([declaration(L, none, T, [var(N, T, none)])
 cpp_rc_handler(_, catch(_, S), S).
 cpp_rc_unref(T0, T) :- ( T0 = ref(_, T) ; T0 = rref(_, T) ; T = T0 ), !.
 cpp_rc_again(Ctx, S, [Out]) :- cpp_stmt(Ctx, S, Out).
+%% ... A GENERIC LAMBDA'S BODY THAT NEEDS A `this' THAT IT CAPTURED NOT (1.6.219): clang++ says it at the body, with no instance's note, and at each call that no operator() takes it, its substitution
+%% failed (cpp_rc_generic_unmade/3)
+cpp_rc_refused(_, _, error(not_lowered(this_not_captured), Wh), Ns, S) :- nb_current('$ir_fail_note', gnotes(Nt)), cpp_fsig_now(fsig(member, C, operator('()'), _, _, _, _, _)), catch('$cpp_mt'(C, operator('()'), _, _), _, fail), !, nb_getval('$cpp_rc_unmade', Fs), findall(n(Ln, Wn), member(n(line(Ln), Wn), Nt), Nt1), W = with_notes(this_not_captured, Nt1), ( Wh = where(_, line(Lb)) -> true ; Lb = 0 ), nb_setval('$cpp_rc_unmade', [u(C, Lb, W)|Fs]), nb_setval('$ir_fail_note', none),
+    cpp_rc_refused(none, none, error(not_lowered(W), Wh), Ns, S).
 cpp_rc_refused(L, X, E, Ns, expr(L, '$parts'(Ks1))) :- nb_getval('$cpp_poison', Ps), cpp_rc_poison(Ns), ( cpp_rc_split(L, X, E, Ks) -> ( Ns == [] -> Ks1 = Ks ; Ks1 = ['$poison'(Ns)|Ks] ) ; nb_setval('$cpp_poison', Ps), fail ), !.
 cpp_rc_refused(L, X, E, Ns, expr(L, '$refused'(K))) :- cpp_rc_note_fits(E), nb_getval('$cpp_poison', Ps), ( cpp_rc_mentions(X, Ps) -> ( cpp_rc_undeclared(error(not_lowered(statement), where(file, line(L))), L, X, several(Es2)), findall(E3, ( member(E3, Es2), E3 = error(not_lowered(undeclared_use(N3)), _), \+ memberchk(N3, Ps) ), Es3), Es3 \== [] -> E1 = several(Es3) ; E = error(not_lowered(unknown_type(Nu)), _), \+ memberchk(Nu, Ps) -> cpp_rc_lined(E, L, E1) ; E1 = silent ) ; E = error(not_lowered(both(WA, WB)), PA) -> cpp_rc_lined(error(not_lowered(WA), PA), L, EA), cpp_rc_lined(error(not_lowered(WB), PA), L, EB), E1 = several([EA, EB]) ; E = error(not_lowered(faults(Xs)), Wh) -> ( Wh = where(Fn, _) -> true ; Fn = file ), findall(error(not_lowered(W1), where(Fn, line(L1))), member(L1-W1, Xs), Es1), E1 = several(Es1) ; cpp_rc_undeclared(E, L, X, E1) -> nb_setval('$ir_fail_note', none) ; cpp_rc_novalues(E, L, X, E1) -> true ; cpp_rc_narrows(E, L, X, E1) -> true ; cpp_rc_lined(E, L, E1), ( cpp_rc_cands(E, L, X) -> true ; true ) ), cpp_rc_err(E1, Ns, K), cpp_rc_convs(K, E, L, X), cpp_rc_def_mark(L, X, K), cpp_rc_poison(Ns).   % (notes that are not found leave the error alone, 1.6.207)
 %% THE OTHER ERRORS OF A REFUSED STATEMENT (1.6.214; clang's RecoveryExpr): the desugaring ends a statement at its first error, and `gf(s->zz, p.a)' said the second alone, which the
@@ -2316,6 +2321,9 @@ cpp_rc_callee_class(Z, _, C) :- catch(cpp_class_of_type_of(Z, C), _, fail).
 %% ... the arguments of the one construction of C in X: `K k(a)', `new K(a)', `K(a)', and `K k;' and `new K' of none (1.6.214)
 cpp_rc_made_of(var(_, _, none), _, []) :- !.
 cpp_rc_made_of(X, C, As) :- findall(As0, ( ck_sub_term(Y, X), nonvar(Y), cpp_rc_made(Y, C, As0) ), [As|Rs]), \+ ( member(R, Rs), R \== As ).
+cpp_rc_generic_unmade(C, As, with_notes(no_matching_object_call(Sp), [n(LC, [T])])) :- once(( '$cpp_mt'(C, operator('()'), TPs, method(_, _, _, _, Ps, _, _)), cpp_rc_all_bound(TPs, Ps, As, B) )), cpp_closure_spelled(C, Sp), cpp_closure_place(C, _, LC, _),
+    findall(S, ( member(P-A, B), ( once(( member(Q, Ps), arg(1, Q, QT), ck_sub_term(P0, QT), P0 == P, arg(2, Q, N), sub_atom(P, 0, 1, _, '$') )) -> atom_concat(N, ':auto', W) ; W = P ), ir_inst_args([tparam(type, P, none)], [P-A], AS), atomic_list_concat([W, ' = ', AS], S) ), Ss), atomic_list_concat(Ss, ', ', BS),
+    atomic_list_concat(['candidate template ignored: substitution failure [with ', BS, ']'], T).
 %% ... each note its place, a class, a member of one or a deleted constructor's or destructor's declaration, and its words
 cpp_rc_gone(ctor_init_base(_, B), [N]) :- cpp_rc_declared(B, N).
 cpp_rc_gone(ctor_init_member(C, M), [n(member(C, M), ['member is declared here'])|Ns]) :- ( cpp_rc_data(C, M, T), cpp_part_class(T, MC), cpp_rc_declared(MC, N) -> Ns = [N] ; Ns = [] ).
