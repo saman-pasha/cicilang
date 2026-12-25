@@ -190,3 +190,16 @@ copy of a struct that holds a string, an owner live, which leaks it where the co
 **`L g = {5};` at file scope over `L(int)` and `L(std::initializer_list<int>)` (found by a fixture after a merge)** was made by the first, with no word, in main too, as was an element of a file's array; it is the second's now, as a local's was.
 
 **`mk(8)->v()` over a `std::unique_ptr<Node>` that `mk` gives (found by the same program after a merge)** was `not lowered yet`: the object of a virtual call stands twice, and its cleanup flag in one of the two (`ir_same_object/4`).
+
+**What a member of new memory holds (found by a program as C is written, a bus of callbacks).** `s->f = f; s->ud = ud; s->next = move(b->subs); b->subs = move(s);` over a parameter `struct bus *b` was `a borrow stored where it cannot be followed`, and
+the probes beside it met reads of ended storage with NO WORD, in main 1.6.212 too: `own struct sub *s = ...; { char w[4]; s->ud = w; } puts(s->ud);`, the simplest of them, was built, as an array of characters was no address in the scan
+of the stores; and each road of the memory lost what it held -- `t = move(s)`, `t->next = move(s)`, `a[0] = move(s)`, `b->subs = move(s)` over the caller's object and static storage, a record that holds it copied and returned, `s = mk(w)`, `link(&b, move(s))`,
+`t = pass(move(s))`, `set(s, w)`, a node taken out of a list, a block copied whole -- as did `show(s)` over a dead member. The key under the memory goes with it now (`ck_mh_carry/7`), and a call is refused where the function that it calls reads the dead member
+(`ck_rd_of/2`), so `sfree(move(s))` after the block stays taken. Beside it `s->ud = p` over an own p, and a borrow of it, was refused. A net of random programs of such lists (`fuzz_mem.py`, each run by clang under AddressSanitizer) found one more, a node taken out
+of a list that holds a freed name; after it 1,400 programs: none taken that reads what has ended, some 88 of 100 of the clean ones taken. A first form of the rule refused `test/c/run/btree.c`: an own child given to another node was a borrow of
+the array that it left; memory given away is a kind of its own in the scan (`mv(X)`, m(J)).
+
+**The own fields that a call's result holds null (found by the same programs).** `own struct ent *e = ent_new(k, v); e->next = move(l->head);` was `owner overwritten while live: 'e->next'`; the function's own walk tells the fields that are null at each of its
+returns (`ck_ret_nulls/4`).
+
+**`'$ck_arrays'` had no value in the first unit that a process checks** where the facts of the functions are made, before any function's walk: the catch around `ck_pointee_fields/3` hid it, and a struct with an own array had no facts there. It is set at the start.

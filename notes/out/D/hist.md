@@ -235,3 +235,11 @@ The area's 72 items were settled before this round (65 done, 4 stale, 3 that sta
   targfit_bad1, externc1); an empty fold has its words (emptyfold1). Left of them: `s.q<int>()` of a dependent s with no `template`,
   `T::x y;` with no `typename`, the words of a class template argument deduction that fails, a pack of template template
   parameters (refused, valid), a pointer parameter's `nullptr` under a `*` in a dead arm (refused, valid).
+- FOUR LINES THAT THE MERGE HAD BROKEN, asked by the main session: a template defined twice and a template named as its own parameter had no word since the rule of the heads
+  (a new goal's variable K was the clause's own, `redecl1`, `tpshadow1`); a scoped enumeration's bound in a function lost the last `')'` of its `(aka ...)` (`cppbd2`); and the read's errors stood after a case label's of a later line,
+  since the switch's duplicates are said at its end (`ir_rc_case_pend/1`; `cppconst1`, caseorder1).
+- VALID TEMPLATES THAT WERE REFUSED, from the residues of the net of templates' declarations: a pack of template template parameters was `could not read this item`; beside it, in every version: a member class template as a template template
+  argument, a template template parameter deduced from a template-id, `f(V<D<T, int>...>)`, `f(V<T *&>)`, a member alias template called, `O<int>::Al<char>()`, a name of the body that hides the parameter pack, and a variable template over a class
+  template's own typedef. A partial specialization over an expansion, `struct S<A<T>...>`, was the primary WITH NO WORD, and `f(V<const T &>)` bound T to the reference. ttpack1, ttparg1, packpat1, reftarg1, 2, memalias1, packhide1, varttdef1, 2.
+- SYMBOLS FOUND BESIDE THEM: `int f(V<T...>)` was `_Z1fIJicEEi1VIDpT_E` for clang++'s `...1VIJDpT_EE`, a symbol that no other unit has, and a function template over a library's template-id, `std::vector<T>`, had this compiler's own name. ttpsym1.
+- `T::x y;` WITH NO `typename` built with no word in a function of a template; clang++'s error, and its warning of C++20's extension where a type alone can stand, by a walk of the template's own tokens (typenm1, 2, each at C++17 and C++20).

@@ -22,5 +22,6 @@ COPIES = [
  ('X1-19', K, "\\+ ( Sto == extern, ck_static_vla_said(N) )", "true", g('staticvla.cpp'), "a static member's bound is said at its class's line too"),
  ('X1-21', R, "cpp_record_faults(L, R, Ms, Fs), Fs \\== [], !, cpp_rc_record_said", "cpp_record_faults(L, R, Ms, Fs), Fs \\== [], fail, !, cpp_rc_record_said", g('incunion.cpp', 'increc.cpp'), "a record with a member's fault is no record to what follows"),
  ('X1-22', S, "cpp_record_faults(L, none, Ms, Fs), Fs = [f(L1, W, Nt, _)|_], !,", "cpp_record_faults(L, none, Ms, Fs), Fs = [f(L1, W, Nt, _)|_], fail, !,", g('incblock.cpp'), "a block's record with a member's fault"),
- ('X1-23', C, "cpp_record_fault(L, _, Ms, F) :- member(M, Ms), nonvar(M),", "cpp_record_fault(L, _, Ms, F) :- member(M, Ms), nonvar(M), fail,", g('incunion.cpp', 'increc.cpp'), "an anonymous union's member"),
+ ('X1-23', C, "cpp_record_fault(L, _, Ms, F) :- member(M, Ms), nonvar(M),", "cpp_record_fault(L, _, Ms, F) :- member(M, Ms), nonvar(M), fail,", g('incunion.cpp', 'increc.cpp'), "a member of a record that the record holds"),
+ ('X1-24', N, "cpp_copy_init_users(initializing, T, I, GL), cpp_global_class_none(GL, T, C, I) ; true ),", "cpp_copy_init_users(initializing, T, I, GL) ; true ),", g('convnone.cpp'), "a global's value that nothing converts has the constructor's parameter's words"),
 ]

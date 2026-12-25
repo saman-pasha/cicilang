@@ -1,0 +1,182 @@
+sent qmine25040011 to helper-3 (lists C,D,R), 04:00 UTC
+25-04:07 c3c2bb01 qmine25040011 lists C,D,R | 15 of 1453 not ok | again: 15 of 15 not ok | 409 s, 57 GB free, load 4
+15 wanted 15 found
+DIFF C tortcpp|r|tortcpp11.cpp|-std=c++20
+    @@ -0,0 +1,3 @@
+    +build: 1
+    +tortcpp11.cpp:7: error: template parameter redefines default argument
+    +tortcpp11.cpp:7: note: previous default template argument defined here
+    @@ -4,8 +6,0 @@
+    -exit 0
+    -7 2.5 c
+    -108.5
+    -1 2 5 42 1 0
+    -3 300
+    -124 128
+    -7 8
+    -
+DIFF C tortcpp|r|tortcpp14.cpp|
+    @@ -1,6 +1,9 @@
+    -exit 0
+    -a=3 b=2 c=1 3 3 1
+    -2.5 5 2
+    -2568 321
+    -nine five two 124
+    -
+    +build: 1
+    +tortcpp14.cpp:4: error: field has incomplete type 'Node'
+    +tortcpp14.cpp:8: note: in instantiation of template class 'Map<const char *, int>' requested here
+    +tortcpp14.cpp:4: note: definition of 'Node' is not complete until the closing '}'
+    +tortcpp14.cpp:4: error: bit-field 'h' has non-integral type 'Hash<const char *>'
+    +tortcpp14.cpp:4: error: field has incomplete type 'Node'
+    +tortcpp14.cpp:8: note: in instantiation of template class 'Map<int, double, 8>' requested here
+    +tortcpp14.cpp:4: note: definition of 'Node' is not complete until the closing '}'
+    +tortcpp14.cpp:4: error: bit-field 'h' has non-integral type 'Hash<int>'
+DIFF C tortcpp|r|tortcpp16.cpp|
+    @@ -1,10 +1,7 @@
+    -exit 0
+    -22 2 file link file
+    -1 11 1
+    -1
+    -hey!
+    -you!
+    -23 4 3
+    -2.51 6 -1 0 1
+    -280 1 3 280
+    -
+    +build: 1
+    +tortcpp16.cpp:10: error: calling a private constructor of class 'Money'
+    +tortcpp16.cpp:5: note: implicitly declared private here
+    +tortcpp16.cpp:10: error: calling a private constructor of class 'Money'
+    +tortcpp16.cpp:5: note: implicitly declared private here
+    +tortcpp16.cpp:10: error: calling a private constructor of class 'Money'
+    +tortcpp16.cpp:5: note: passing argument to parameter 'a' here
+DIFF C tortcpp|r|tortcpp21.cpp|-std=c++20
+    @@ -1,10 +1,2 @@
+    -exit 0
+    -42
+    -bad: 4x
+    -bad: 
+    -7 -1 42
+    -1120
+    -3 122
+    -5 9
+    -0 ab
+    -
+    +build: 1
+    +tortcpp21.cpp:16: error: static assertion expression is not an integral constant expression
+DIFF C tortcpp|r|tortcpp27.cpp|-std=c++20
+    @@ -1,11 +1,5 @@
+    -exit 0
+    -33.3333 m/s
+    -2001.5 m
+    -90 s
+    -333.333 m
+    -8 ?
+    -7 m
+    --7 m
+    -4 m
+    -4 49 2
+    -
+    +build: 1
+    +tortcpp27.cpp:4: error: use of undeclared identifier 'R1'
+    +tortcpp27.cpp:4: note: in instantiation of template class 'Q<A, R1>' requested here
+    +tortcpp27.cpp:4: error: use of undeclared identifier 'R'
+    +tortcpp27.cpp:4: note: in instantiation of template class 'Q<A, R>' requested here
+DIFF C tortcpp|r|tortcpp33.cpp|-std=c++20
+    @@ -1,6 +1,2 @@
+    -exit 0
+    -4 3 1 1 1
+    -6 1 0
+    -2 1
+    -ok
+    -
+    +build: 1
+    +tortcpp33.cpp:5: error: use of undeclared identifier 'N'
+DIFF C tortcpp|r|tortcpp34.cpp|-std=c++20
+    @@ -1,6 +1,2 @@
+    -exit 0
+    -5250 5 117003
+    -1 0 1
+    -180
+    -1.5 90
+    -
+    +build: 1
+    +tortcpp34.cpp: error: the check or the lowering failed without saying why
+DIFF C valtype|r|valtype1.cpp|-std=c++20
+    @@ -1,3 +1,5 @@
+    -exit 0
+    -1 0 8
+    -
+    +build: 1
+    +valtype1.cpp:3: error: bit-field 'less_' has non-integral type 'KeyLess<cast(memptr('Emp',[mname(id)],base([],[int])),long(0))>'
+    +valtype1.cpp:4: note: in instantiation of template class 'Tree<Emp, KeyLess<cast(memptr('Emp',[mname(id)],base([],[int])),long(0))>>' requested here
+    +valtype1.cpp:3: error: bit-field 'less_' has non-integral type 'KeyLess<cast(memptr('Emp',[mname(pay)],base([],[double])),long(8))>'
+    +valtype1.cpp:4: note: in instantiation of template class 'Tree<Emp, KeyLess<cast(memptr('Emp',[mname(pay)],base([],[double])),long(8))>>' requested here
+DIFF C tortcpp|r|tortcpp43.cpp|-std=c++20
+    @@ -1,8 +1,10 @@
+    -exit 0
+    -1 2.5 c
+    -7 2.5 c
+    -11.5
+    -1 0
+    -0
+    -5 4
+    -
+    +build: 1
+    +tortcpp43.cpp:11: error: no matching function for call to 'at'
+    +tortcpp43.cpp:11: error: no matching function for call to 'at'
+    +tortcpp43.cpp:11: error: no matching function for call to 'of'
+    +tortcpp43.cpp:11: error: no matching function for call to 'at'
+    +tortcpp43.cpp:11: warning: format specifies type 'double' but the argument has type 'int' [-Wformat]
+    +tortcpp43.cpp:5: error: implicit instantiation of undefined template 'Impl<ISeq<0, 1>, Empty, int>'
+    +tortcpp43.cpp:11: note: in instantiation of template class 'Tup<Empty, int>' requested here
+    +tortcpp43.cpp:4: note: template is declared here
+    +tortcpp43.cpp:11: error: no matching function for call to 'at'
+DIFF C tortcpp|r|tortcpp48.cpp|-std=c++20
+    @@ -1,10 +1,5 @@
+    -exit 0
+    -1110
+    -key a 1
+    -mouse 3,4
+    -1233 0.75
+    -bad variant access 1 2
+    -1:3 3:1 4:4 5:0 5:2 
+    -5 5
+    -1
+    -
+    +build: 1
+    +tortcpp48.cpp:14: error: bit-field 'lt' has non-integral type 'lambda.6_97s6hg'
+    +tortcpp48.cpp:17: note: in instantiation of template class 'Heap<Job, 8>' requested here
+    +tortcpp48.cpp:14: error: bit-field 'lt' has non-integral type 'lambda.7_97s6hg'
+    +tortcpp48.cpp:17: note: in instantiation of template class 'Heap<int, 4, lambda.7_97s6hg>' requested here
+DIFF C tortcpp|r|tortcpp56.cpp|-std=c++20
+    @@ -1,0 +2,6 @@
+    +tortcpp56.cpp:8: note: put the semicolon on a separate line to silence this warning
+    +tortcpp56.cpp:8: warning: for loop has empty body [-Wempty-body]
+    +tortcpp56.cpp:8: note: in instantiation of function template specialization 'rle<10>' requested here
+    +tortcpp56.cpp:8: note: put the semicolon on a separate line to silence this warning
+    +tortcpp56.cpp:8: warning: for loop has empty body [-Wempty-body]
+    +tortcpp56.cpp:12: note: in instantiation of function template specialization 'rle<8>' requested here
+DIFF D cppconst|w|cppconst1.cpp|
+    @@ -11,2 +10,0 @@
+    -cppconst1.cpp:10: error: expression is not an integral constant expression
+    -cppconst1.cpp:10: note: division by zero
+    @@ -18,0 +17,2 @@
+    +cppconst1.cpp:10: error: expression is not an integral constant expression
+    +cppconst1.cpp:10: note: division by zero
+DIFF D redecl|w|redecl1.cpp|
+    @@ -20,4 +19,0 @@
+    -redecl1.cpp:13: error: redefinition of 'V'
+    -redecl1.cpp:13: note: previous definition is here
+    -redecl1.cpp:14: error: redefinition of 't'
+    -redecl1.cpp:14: note: previous definition is here
+DIFF D tpshadow|w|tpshadow1.cpp|
+    @@ -20,2 +19,0 @@
+    -tpshadow1.cpp:10: error: declaration of 'T' shadows template parameter
+    -tpshadow1.cpp:10: note: template parameter is declared here
+DIFF D cppbd|w|cppbd2.cpp|
+    @@ -7 +7 @@
+    -cppbd2.cpp:11: error: value of type 'E' is not implicitly convertible to '__size_t' (aka 'unsigned long')
+    +cppbd2.cpp:11: error: value of type 'E' is not implicitly convertible to '__size_t' (aka 'unsigned long'
+15 of 15 not ok
