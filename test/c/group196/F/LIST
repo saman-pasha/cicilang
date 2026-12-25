@@ -895,3 +895,4 @@ forbind|r|forbind1.cpp|
 forbind|w|forbind2.cpp|
 forbind|r|forbind3.cpp|-std=c++23
 bindtemp|r|bindtemp1.cpp|
+listret|r|listret1.cpp|
