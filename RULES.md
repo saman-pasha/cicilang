@@ -21662,6 +21662,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `nvtail1.cpp` to `nvtail6.cpp`. (1.6.214)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
+- The cleanups of a function's landing pads are one chain (1.6.237; clang's cleanup blocks): each pending destructor or defer is a block, which the
+  pads that have it pending branch to and which goes on to the next one, then to the test of a try's handlers or to the one `resume`
+  (`ir_unwind/3`). A block is found by what is still to run: the open frames by their ids, the tries and each frame's cleanups
+  (`ir_uw_shared/2`); two handlers' `y` have one text and are two objects. Every pad ran all of them itself: a function of 250 objects took 35 s and
+  an object file of 848 KB, now 3 s and 30 KB. Held to clang++ over 104 random programs, each with a throw at every one of its calls.
+  `test/c/group207/R/mm_uwsame.cpp`; the growth check's `xobjs`. (1.6.237)
 - ONE OF SEVERAL OVERLOADS DECLARED noexcept IS CALLED BY A PLAIN CALL (1.6.196; [except.spec]/5;
   `cpp_nx_note_protos/1`): of `int f(int) noexcept; int f(double);`, which another unit defines, a call of f(int)
   where a destructor waits was an invoke, and clang++'s is a call: the reader's set of such names holds a name alone,
@@ -36051,10 +36057,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - arm64e's pointer authentication of a virtual table: an object of a C++ file that has one is refused by name for that target
   (`not lowered yet: arm64e's pointer authentication of a virtual table`); the IR is written, and arm64's object is right.
 
-- The cleanups of a full expression with N temporaries that have destructors: each call that may throw writes its own landing pad with the
-  destructors of the temporaries made before it, so N operators of a chain write N x N calls (24 of them 18,000 lines of IR), where clang++
-  has one chain of cleanup blocks that the pads share. The time of such a chain grows as the square of its length (found 1.6.235).
-
 ### Target machines
 
 THE OWNER KEEPS THREE NEW MACHINES HERE (2026-12-25): riscv64, mingw and i386, items G158 and D29 of the list, each a
@@ -36386,8 +36388,7 @@ gate's do.
 - WHAT STAYS THE SQUARE OF A FORM'S LENGTH (1.6.196, the growth check's rule in Time and memory; each with a small
   constant, under the linear part at the sizes named): the type of a chain of operators or of conditionals, asked at each
   of its levels by the check and the lowering (`ccl_type_of/2`; 150 levels 1.8 million steps); blocks nested in blocks,
-  some hundreds deep; a C++ function of N objects with destructors, whose N landing pads each run every destructor that
-  may run there, N squared lines of IR where clang's pads branch into one chain (250 objects 26 s); N overloads of one
+  some hundreds deep; N overloads of one
   name called N times, whose every pair is ranked (250 of them 8 s); a file of hundreds of warnings, each of which looks
   for its place among the file's tokens; and the lists of one entry an included file or a namespace's name
   (`'$pp_files'`, `'$ccl_prog_nsdecl'`), written whole at each, some thousands of entries before it is seen. (1.6.196)

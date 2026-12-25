@@ -8953,20 +8953,33 @@ ir_landing_pad(Llp) :- ir_line_state(St), ( nb_current('$ir_nlp', N0) -> true ; 
     ir_fresh(LP), atomic_list_concat(Cs, CsT), ir_ins([LP, ' = landingpad { ptr, i32 } cleanup', CsT]),
     ir_eh_slots(ES, SS), ir_fresh(X), ir_ins([X, ' = extractvalue { ptr, i32 } ', LP, ', 0']), ir_ins(['store ptr ', X, ', ptr ', ES]),
     ir_fresh(Y), ir_ins([Y, ' = extractvalue { ptr, i32 } ', LP, ', 1']), ir_ins(['store i32 ', Y, ', ptr ', SS]),
-    nb_getval('$ir_defers', Frames), length(Frames, Len),
-    nb_setval('$ir_unwinding', yes), ir_unwind_to(Tries, Frames, Len), nb_setval('$ir_unwinding', no), ir_line_state_set(St).
+    nb_getval('$ir_defers', Frames), length(Frames, Len), findall(Bs, ( member(F, Frames), ccl_fr_list(F, Bs) ), Fss),
+    nb_setval('$ir_unwinding', yes), ir_unwind(Tries, Fss, Len), nb_setval('$ir_unwinding', no), ir_line_state_set(St).
 %% THE CALL'S STATEMENT GOES ON AT ITS OWN LINE AND COLUMN after its landing pad (1.6.14): the cleanups that the unwind edge
 %% runs are statements of their own, each setting the line it stands at, and a void value refused after a call under a
 %% destructor's scope was refused at the destructor's line, and under -g the statement's instructions after the call took it
 ir_line_state(st(L, S, C, P)) :- nb_getval('$ir_line', L), ( nb_current('$ir_line_seen', S) -> true ; S = 0 ), ( nb_current('$ir_col', C) -> true ; C = 1 ), ( nb_current('$ir_spos', P) -> true ; P = none ).
 ir_line_state_set(st(L, S, C, P)) :- nb_setval('$ir_line', L), nb_setval('$ir_line_seen', S), nb_setval('$ir_col', C), ( P == none -> true ; nb_setval('$ir_spos', P) ).
-ir_unwind_to([], Frames, _) :- ir_run_frames(Frames), ir_eh_slots(ES, SS),
+%% THE CLEANUPS OF A FUNCTION'S LANDING PADS ARE ONE CHAIN (1.6.237; clang's cleanup blocks): each pending cleanup is a block of its own, which the pads that
+%% have it pending branch to and which goes on to the next one's, then the test of a try's handlers or the `resume', one of each. Every pad ran all of them itself, so a
+%% function of N objects with destructors wrote N times N calls: 250 objects took 26 s. A block is found by what is still to run: the tries, and
+%% each frame's cleanups (ir_uw_label/4)
+ir_unwind([t(_, [h(terminate, Lh)])|_], _, _) :- !, ir_end(['br label %', Lh]).   % a noexcept function's boundary: terminate, running no destructor on the way (0.110)
+ir_unwind([t(D, Hs)|Ts], Fss, Len) :- Len =< D, !, ( ir_uw_shared([t(D, Hs)|Ts], Fss) -> true ; ir_eh_dispatch(Hs), ( ir_terminated(yes) -> true ; ir_unwind(Ts, Fss, Len) ) ).
+ir_unwind(Ts, [[]|Fss], Len) :- !, L1 is Len - 1, ir_unwind(Ts, Fss, L1).
+ir_unwind(Ts, [[B|Bs]|Fss], Len) :- !, ( ir_uw_shared(Ts, [[B|Bs]|Fss]) -> true ; ir_run_bodies([B]), ( ir_terminated(yes) -> true ; ir_unwind(Ts, [Bs|Fss], Len) ) ).
+ir_unwind([], [], _) :- ( ir_uw_shared([], []) -> true ; ir_eh_slots(ES, SS),
     ir_fresh(X), ir_ins([X, ' = load ptr, ptr ', ES]), ir_fresh(Y), ir_ins([Y, ' = load i32, ptr ', SS]),
     ir_fresh(A), ir_ins([A, ' = insertvalue { ptr, i32 } poison, ptr ', X, ', 0']), ir_fresh(B), ir_ins([B, ' = insertvalue { ptr, i32 } ', A, ', i32 ', Y, ', 1']),
-    ir_end(['resume { ptr, i32 } ', B]).
-ir_unwind_to([t(_, [h(terminate, Lh)])|_], _, _) :- !, ir_end(['br label %', Lh]).   % a noexcept function's boundary: terminate, running no destructor on the way (0.110)
-ir_unwind_to([t(D, Hs)|Ts], Frames, Len) :- K is Len - D, ir_take(K, Frames, Fs), length(Fs, KF), length(Pre, KF), append(Pre, Rest, Frames),
-    ir_run_frames(Fs), ir_eh_dispatch(Hs), ( ir_terminated(yes) -> true ; ir_unwind_to(Ts, Rest, D) ).
+    ir_end(['resume { ptr, i32 } ', B]) ).
+%% ... true where the block is there, the branch to it written; else it is begun, noted, and its code is the caller's to write
+ir_uw_shared(Ts, Fss) :- ( nb_current('$ir_fn', F) -> true ; F = none ), length(Ts, NT), ir_uw_count(Fss, 0, N), atomic_list_concat([F, NT, N], '.', K), ir_uw_path(Fss, P), St = s(P, Ts, Fss),   % (the frames by their ids: two handlers' `y' are two objects of one name)
+    ( ccl_nm_get('$ir_pads', K, Es) -> true ; Es = [] ),
+    (   member(e(St0, L0), Es), St0 == St -> ir_end(['br label %', L0])
+    ;   ir_label(L), ir_end(['br label %', L]), ir_block(L), ccl_nm_put('$ir_pads', K, [e(St, L)|Es]), fail ).
+ir_uw_path(Fss, P) :- ( nb_current('$ir_bpath', P0) -> true ; P0 = [] ), length(P0, LP), length(Fss, LF), nb_getval('$ir_defers', D), length(D, LD), K is LD - LF, ( K >= 0, K =< LP -> length(Pre, K), append(Pre, P, P0) ; P = P0 ).
+ir_uw_count([], N, N).
+ir_uw_count([Bs|Fss], N0, N) :- length(Bs, K), N1 is N0 + K, ir_uw_count(Fss, N1, N).
 ir_eh_dispatch([]).
 ir_eh_dispatch([h(any, Lh)|_]) :- !, ir_end(['br label %', Lh]).
 ir_eh_dispatch([h(Sym, Lh)|Hs]) :- ir_eh_slots(_, SS), ir_fresh(S), ir_ins([S, ' = load i32, ptr ', SS]),
@@ -12661,7 +12674,7 @@ ir_function(Sto0, Ret, Name, Params0, Var, Body, Text) :- ir_cpp_inline_sto(Name
     ir_nn_enter(Name, Ret, Params0), ir_incomplete_sig(Ret, Params0, Params),   % a parameter or a result of an incomplete type, at the function's line (1.6.61)
     nb_getval('$ir_fn_line', FL0), ir_dbg_fn_line(Name, FL0, FL), ( nb_current('$san_set', [_|_]) -> san_source(Name) ; true ), ir_dbg_begin(Name, FL, Ret, Params, DbgAtt), ( nb_current('$san', on), \+ ( integer(FL), FL > 0 ), Body = block(BIs0), ir_dbg_first_line(BIs0, XL) -> ir_xbegin(XL) ; ir_xbegin(FL) ), ( nb_current('$san_set', [_|_]) -> san_function(Name, Ret) ; true ),
     ir_frames_open, nb_setval('$ir_autodrops', []), nb_setval('$ir_aslots', []), ( ck_aslots_of(Name, _, SAl) -> nb_setval('$ck_aslot_al', SAl) ; nb_setval('$ck_aslot_al', []) ), nb_setval('$ir_loops', []), nb_setval('$ir_bpath', []), ccl_nm_open('$ir_labels'), nb_setval('$ir_sw', []), ccl_nm_open('$ir_fwd'), ccl_nm_open('$ir_fwdk'), nb_setval('$ir_asm_tramps', []), nb_setval('$ir_ret', Ret), nb_setval('$ir_vla_src', []), nb_setval('$ir_reg', 0),
-    nb_setval('$ir_tries', []), nb_setval('$ir_unreached', no), nb_setval('$ir_quiet', no), ccl_nm_open('$ir_ldecl'), nb_setval('$ir_lfmt', []), nb_setval('$ir_lcobj', []), nb_setval('$ir_personality', no), nb_setval('$ir_ehslots', none), nb_setval('$ir_unwinding', no), nb_setval('$ir_coro', none),
+    nb_setval('$ir_tries', []), nb_setval('$ir_unreached', no), nb_setval('$ir_quiet', no), ccl_nm_open('$ir_ldecl'), ccl_nm_open('$ir_pads'), nb_setval('$ir_lfmt', []), nb_setval('$ir_lcobj', []), nb_setval('$ir_personality', no), nb_setval('$ir_ehslots', none), nb_setval('$ir_unwinding', no), nb_setval('$ir_coro', none),
     ir_cc_in(Ret, _), ir_ret_abi(Ret, RetAbi), nb_setval('$ir_ret_abi', RetAbi),
     ccl_scope_push, ir_addr_labels(Body), findall(N-GL, ( ck_sub_term(X, Body), nonvar(X), X = goto(GL, N) ), Gs), nb_setval('$ir_gotos', Gs), ir_gr_labels(Body, Gs),   % the gotos, for a label in code that no path reaches (ir_reached_label/1)
     ir_regs_start(RetAbi, R0), ir_params(Params, 0, R0, Sigs0, Stores),
