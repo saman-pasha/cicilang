@@ -719,3 +719,5 @@ listrank|r|listrank2.cpp|-std=c++20
 listrank|w|listrank3.cpp|
 nestafter|r|nestafter7.cpp|-std=c++20
 nestafter|r|nestafter8.cpp|
+emptyinst|w|emptyinst1.cpp|-std=c++20
+constmem|w|constmem1.cpp|-ferror-limit=0
