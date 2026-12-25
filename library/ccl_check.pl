@@ -2166,6 +2166,7 @@ ck_loaded_value(cast(_, E)) :- ck_loaded_value(E).
 ck_loaded_value(ccast(_, _, E)) :- ck_loaded_value(E).
 ck_loaded_value(bin('+', A, B)) :- ck_int_plus_ptr(A, B), !, ck_loaded_value(B).
 ck_loaded_value(bin(Op, A, _)) :- memberchk(Op, ['+', '-']), ck_loaded_value(A).
+ck_loaded_value(addr(index(A, _))) :- !, ck_loaded_value(A).   % `&E[K]' IS `E + K' (C17 6.5.3.2p3; 1.6.214): `const int *begin() const { return &e[0]; }' over an array member was new memory to `for (int x : m)', `plain pointer not consumed: '$end_2''; `return e;' and `return e + 3;' were right
 ck_loaded_value(comma(_, B)) :- ck_loaded_value(B).
 ck_loaded_value(cond(_, A, B)) :- \+ ck_fresh_value(A), \+ ck_fresh_value(B).
 ck_plain_read(E) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ ck_owner_in_type(T).
@@ -6308,7 +6309,7 @@ ck_c_decl_text(memptr(C, _, T), D0, B, D) :- !, ( atom(C), catch(ck_cpp_class_te
 ck_c_decl_text(arr(N, T), D0, B, D) :- !, ck_c_bound_text(N, K),
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')[', K, ']'], D1) ; atomic_list_concat([D0, '[', K, ']'], D1) ),
     ck_c_decl_text(T, D1, B, D).
-ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ck_c_conv_text(R, CX), ( ck_c_nx(V) -> atom_concat(CX, ' noexcept', NX) ; NX = CX ),   % C++'s `void (*)() noexcept' (1.6.66)
+ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ck_c_conv_text(R, CX), ck_c_fn_quals(V, CQ), atom_concat(CX, CQ, NX),   % C++'s `void (*)() noexcept' (1.6.66)
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')(', PT, ')', NX], D1) ; atomic_list_concat([D0, '(', PT, ')', NX], D1) ),
     ck_c_decl_text(R, D1, B, D).
 ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atomic', Q) -> atomic_list_concat(['_Atomic(', B0, ')'], B1a) ; B1a = B0 ), ( ck_c_as_text(Q, AT) -> atomic_list_concat([AT, ' ', B1a], B1) ; B1 = B1a ), ( memberchk(volatile, Q) -> atom_concat('volatile ', B1, B2) ; B2 = B1 ), ( memberchk(const, Q) -> atom_concat('const ', B2, B) ; B = B2 ).   % `_Atomic(int)', as clang spells it (1.6.14)
@@ -6352,7 +6353,9 @@ ck_c_param_type(base(Q, [typedef(N)]), ptr([], E)) :- atom(N), catch(ccl_resolve
 ck_c_param_type(T, T).
 ck_c_variadic(V) :- ( V == true -> true ; nonvar(V), V = q(W, _), W == true ).
 ck_c_noproto(V) :- nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noproto, Ms).
-ck_c_nx(V) :- ccl_lang(cpp), nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noexcept, Ms).
+%% ... a member function type's qualifiers after its parameters, `int (D::*)(int) const & noexcept' (1.6.214), and C++'s noexcept
+ck_c_fn_quals(V, T) :- ccl_lang(cpp), nonvar(V), V = q(_, Ms), is_list(Ms), findall(W, ( member(M, [const, volatile, '&', '&&', noexcept]), memberchk(M, Ms), atom_concat(' ', M, W) ), Ws), Ws \== [], !, atomic_list_concat(Ws, T).
+ck_c_fn_quals(_, '').
 ck_c_spec_text([typedef(K)], N) :- atom(K), ck_blktd_name(K, N), !.   % a C++ block's typedef as the block wrote it (1.6.67, cpp_blktd_named/3)
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_record_name(N), ck_cpp_class_text(N, S0), !, S = S0.
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_member_enum(N, S0), !, S = S0.   % a class's enumeration, `S::E' (1.6.74)

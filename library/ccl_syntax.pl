@@ -9519,6 +9519,7 @@ ccl_shift(E) --> ccl_binary(8, E).                                              
 ccl_binary(Min, E) --> ccl_cast_expr(A), ccl_binary_rest(Min, A, E).
 ccl_binary_rest(Min, A, E) --> ccl_peek(p, Op), ccl_line(L), ccl_comma_here(S0), { ccl_far(L), ccl_binop(Op, P), P >= Min, ccl_op_open(Op) }, !, ccl_p(Op), { P1 is P + 1, ( Op == '<=>', ccl_lang(c) -> ccl_here(F, _), ccl_refuse_on(F, L, ['expected expression']) ; true ) }, ccl_binary(P1, B), {   % C has no `<=>': its lexer reads `<=' and `>' (1.6.214)
      ccl_chained_cmp(Op, A, B, L, S0), ccl_iop_binary(Op, A, B, X) }, ccl_chained_next(X), ccl_binary_rest(Min, X, E).
+ccl_binary_rest(Min, A, E) --> ccl_peek(p, D), { ( D == '.' ; D == '->' ) }, ccl_cpp, ccl_p(D), ccl_p('*'), !, ccl_cast_expr(F), { D == '.' -> X = memptr_get(A, F) ; X = memptr_arrow(A, F) }, ccl_binary_rest(Min, X, E).   % `x.*pm' and `p->*pm' BIND LOOSER THAN A UNARY OPERATOR AND A CAST ([expr.mptr.oper]/1; 1.6.214)
 ccl_binary_rest(_, E, E) --> [].
 %% A CHAINED COMPARISON IS CLANG'S ERROR (1.6.196; clang 23's -Wparentheses, an error by default, in C and C++): a relational operator whose left
 %% operand is a comparison in no parentheses, `i < j < 3', `i == j < 3', is `chained comparison 'X < Y < Z' does not behave the same as
@@ -10119,9 +10120,11 @@ ccl_postfix_p('(', id(N), E) --> ccl_line(L), ccl_unread_call(N, 0, As), !, { cc
 ccl_postfix_p('(', A, E) --> !, ccl_line(L), ccl_p('('), { ccl_targ_save(D) }, ( ccl_args(As), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')'), { ccl_call_or_macro(A, As, C), ccl_use_call(A, As, C, L) }, ccl_postfix_(C, E).
 %% `x.*pm' and `p->*pm' ([expr.mptr.oper]), read from the two punctuators the lexers already have (no C writes
 %% `.' before `*', and none writes `->' before one either), so neither lexer changes: the node is memptr_get/2 or
-%% memptr_arrow/2 and only a CALL of it means anything here (cpp_memptr_call)
-ccl_postfix_p('.', A, E) --> ccl_cpp, ccl_p('.'), ccl_peek(p, '*'), !, ccl_p('*'), ccl_unary(F), ccl_postfix_(memptr_get(A, F), E).
-ccl_postfix_p('->', A, E) --> ccl_cpp, ccl_p('->'), ccl_peek(p, '*'), !, ccl_p('*'), ccl_unary(F), ccl_postfix_(memptr_arrow(A, F), E).
+%% memptr_arrow/2 and only a CALL of it means anything here (cpp_memptr_call). THEY ARE NO POSTFIX OPERATORS (1.6.214): each stands between the
+%% unary operators and `*' (ccl_binary_rest//3), `(*this.*m)(5)' is `((*this).*m)(5)' and `&d->*q' is `(&d)->*q'; read as a postfix operator they were
+%% `*(this.*m)' and `&(d->*q)', `indirection requires pointer operand', `not lowered yet: pointer_to_member_function_read'
+ccl_postfix_p('.', A, A, S, S) :- S = [_, tok(p, '*', _)|_], ccl_lang(cpp), !.
+ccl_postfix_p('->', A, A, S, S) :- S = [_, tok(p, '*', _)|_], ccl_lang(cpp), !.
 ccl_postfix_p('.', A, E) --> ccl_cpp, ccl_p('.'), ccl_p('~'), !, ccl_id(T), ccl_dtor_targs, ccl_postfix_(member(A, dtor(T)), E).      % C++: x.~T(), the destructor called
 ccl_postfix_p('->', A, E) --> ccl_cpp, ccl_p('->'), ccl_p('~'), !, ccl_id(T), ccl_dtor_targs, ccl_postfix_(arrow(A, dtor(T)), E).
 ccl_postfix_p('.', A, E) --> !, ccl_p('.'), ccl_comma_here(S0), ccl_member_name(N), { ccl_cdep_member(A, dot, N, S0), ccl_itmp_member(A, N, X) }, ccl_postfix_(X, E).
@@ -10915,6 +10918,7 @@ ccl_cap_one(Es, N, L, E) :- ( Es = [E|_] -> W = ['initializer for lambda capture
 %% (... op E) is fold(Op, dots, E); (E op ...) fold(Op, E, dots); (A op ... op B) fold(Op, A, dots, B): the desugaring finds the pack's side
 ccl_fold(fold(Op, dots, E)) --> ccl_p('...'), !, ccl_fold_op(Op), ccl_cast_expr(E).
 ccl_fold(F) --> ccl_cast_expr(A), ccl_fold_op(Op), ccl_p('...'), ( ccl_fold_op(Op), !, ccl_cast_expr(B), { F = fold(Op, A, dots, B) } ; { F = fold(Op, A, dots) } ).
+ccl_fold_op(Op) --> [tok(p, D, _), tok(p, '*', _)], { ( D == '->' ; D == '.' ), !, atom_concat(D, '*', Op) }.   % `(p ->* ... ->* ps)' ([expr.prim.fold]/1's fold-operators; 1.6.214)
 ccl_fold_op(Op) --> [tok(p, Op, _)], { ccl_binop(Op, _) ; memberchk(Op, [',', '=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=']) }, !.
 %% ADJACENT STRING LITERALS ARE ONE (C17 5.1.1.2/6), joined once (0.298): the pieces gathered, then each copied once
 %% (ccl_append_all/2). The text joined so far was copied again at each piece, a cost as the square of the literal's

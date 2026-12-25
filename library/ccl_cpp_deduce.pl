@@ -663,6 +663,8 @@ cpp_deduce_one(rref(_, base(_, [typedef(P)])), A, TPs, B0, [P-ref([], AT)|B0]) :
     memberchk(tparam(type, P, _), TPs), \+ memberchk(P-_, B0), cpp_string_literal(A, AT), !.
 cpp_deduce_one(rref(_, base(_, [typedef(P)])), A, TPs, B0, [P-ref([], AT1)|B0]) :-                 % A FORWARDING REFERENCE, `T &&' with T a parameter, given an LVALUE: T is the argument's type AS A REFERENCE ([temp.deduct.call]/3)
     memberchk(tparam(type, P, _), TPs), \+ memberchk(P-_, B0), cpp_lvalue_deep(A), cpp_deduce_type(A, AT), !, ccl_unref(AT, AT1).
+cpp_deduce_one(rref(_, base(Q, [typedef(P)])), A, TPs, B0, [P-AT|B0]) :-   % ... A CONST XVALUE DEDUCES T WITH ITS CONST ([temp.deduct.call]/2; 1.6.214): `f(std::move(x))' of a `const M x' has T `const M', and `std::forward<T>(x)' moved the const object
+    \+ memberchk(const, Q), memberchk(tparam(type, P, _), TPs), \+ memberchk(P-_, B0), cpp_const_xvalue(A, X), cpp_deduce_type(X, AT0), ccl_unref(AT0, AT1), !, cpp_cv_top([const], AT1, AT).
 %% ... so `std::forward<T>' hands the lvalue back as one (T& && collapses to T&, cpp_collapse_ref), and the
 %% rvalue-stream inserter's `is_base_of<ios_base, _Stream>' is FALSE for `basic_ostream &' -- deduced as the plain
 %% class it was viable for an lvalue stream, and with `<iomanip>''s hidden friend unknown it called itself until
@@ -1352,6 +1354,8 @@ cpp_fold_left_(_, [], R, R).
 cpp_fold_left_(Op, [E|Es], Acc, R) :- cpp_fold_op(Op, Acc, E, Acc1), cpp_fold_left_(Op, Es, Acc1, R).
 cpp_fold_op(',', A, B, comma(A, B)) :- !.
 cpp_fold_op(Op, A, B, assign(Op, A, B)) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=']), !.
+cpp_fold_op('.*', A, B, memptr_get(A, B)) :- !.
+cpp_fold_op('->*', A, B, memptr_arrow(A, B)) :- !.
 cpp_fold_op(Op, A, B, bin(Op, A, B)).
 cpp_fold_empty('&&', bool(true)) :- !.
 cpp_fold_empty('||', bool(false)) :- !.

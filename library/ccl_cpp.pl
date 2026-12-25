@@ -2361,19 +2361,6 @@ cpp_item(declaration(L, Sto, B, [var(scoped([C], N), T0, Init)]), [declaration(L
     nb_setval('$cpp_ctor_av', none), cpp_static_object_init(C, Sto, Name, T, Init, Init1, Init2a), cpp_set_items(Init2a, T, Init2b), cpp_static_def_const(L, C, Sto, B, Name, T, Init2b, Init2),                                    % a class-typed one constructed (0.186)
     cpp_dynamic_scalars(L, C, Sto, B, [var(Name, T, Init)], [var(Name, T, Init2)], Vs1), cpp_global_plain_dtors(Sto, [var(Name, T0, Init)], [var(Name, T, Init1)]), cpp_static_array_dtor(Sto, Name, T0, T),   % one of a class with a destructor that no constructor makes is destroyed at exit, and an array of objects (1.6.172)
     ( Sto == inline -> Sto1 = linkonce ; Sto1 = Sto ).   % an inline one linkonce (0.192); a const one keeps its class's external linkage
-%% ... A MEMBER THAT IS NOT STATIC HAS NO OBJECT IN A STATIC MEMBER'S INITIALIZER (1.6.214; [expr.prim.id.general]/3): `int A::n = x + 1;' over a data member x was `use of undeclared identifier
-%% 'this''; it has a static member function's words, `invalid use of non-static data member 'x''
-cpp_static_walk(C, N, T, Init0, Init1) :- nb_getval('$cpp_in_lib', no), ck_sub_term(X, Init0), nonvar(X), X = sizeof(_), cpp_static_szs(C, no, Init0, Init), Init \== Init0, !, cpp_static_walk(C, N, T, Init, Init1).   % `int A::n = sizeof(x);' names the member with no object, [expr.prim.id.general]/4
-cpp_static_walk(C, N, T, Init, Init1) :- nb_getval('$cpp_in_lib', no), \+ ( ck_sub_term(Y, Init), compound(Y), functor(Y, F, _), atom(F), sub_atom(F, 0, _, _, lambda) ),
-    ck_sub_term(X, Init), nonvar(X), ( X == this ; X = id(M), atom(M), \+ cpp_local(M), ( catch(cpp_data_member(C, M, _), _, fail) ; catch(cpp_method_at(C, M, _), _, fail) ) ), !, cpp_with_fsig(fsig(member, C, N, T, [], false, [static, '$init'], none), cpp_expr(C, Init, Init1)).
-cpp_static_walk(C, _, _, Init, Init1) :- cpp_expr(C, Init, Init1).
-cpp_static_szs(C, U, sizeof(scoped([P], M)), Y) :- atom(P), atom(M), catch(cpp_scope_class([P], C1), _, fail), C1 == C, !, cpp_static_szs(C, U, sizeof(id(M)), Y).
-cpp_static_szs(C, _, sizeof(X), sizeof_type(T)) :- findall(M-MT, ( ck_sub_term(Z, X), nonvar(Z), Z = id(M), atom(M), catch(cpp_data_member(C, M, _), _, fail), catch(ccl_member_type(base([], [typedef(C)]), M, MT), _, fail) ), Ts), Ts \== [], ccl_cls_sz_type(X, Ts, T), !.
-cpp_static_szs(C, _, sizeof(X), sizeof(Y)) :- !, cpp_static_szs(C, yes, X, Y).
-cpp_static_szs(C, yes, id(M), scoped([C], M)) :- atom(M), \+ cpp_local(M), catch(cpp_data_member(C, M, _), _, fail), !.
-cpp_static_szs(C, yes, arrow(this, M), scoped([C], M)) :- atom(M), catch(cpp_data_member(C, M, _), _, fail), !.
-cpp_static_szs(C, U, X, Y) :- compound(X), !, X =.. [F|As], findall(B, ( member(A, As), cpp_static_szs(C, U, A, B) ), Bs), Y =.. [F|Bs].
-cpp_static_szs(_, _, X, X).
 %% ... ITS NAMES ARE LOOKED UP IN ITS CLASS ([basic.lookup.unqual]/8 -- the result's after the declarator-id too, [dcl.fct]/1;
 %% 1.6.63): its result, its parameters and its body run in the class's context (cpp_in_class/2), as an in-class one does --
 %% `int O::h() { N n{1}; }' over O's nested `struct N' was 1.6.60's `variable has incomplete type 'N'', `I i = 3;' over its
@@ -2457,6 +2444,19 @@ cpp_item(declare(L, base(Q, [E0])), [declare(L, base(Q, [E]))]) :- compound(E0),
     cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), ( F == enum_class -> W = scoped(Tag) ; W = bare ), cpp_enum_fixed_note(Es0), cpp_fold_enumerators(L, W, Es0, 0, [], Es), E =.. [F, Tag, Es], cpp_enum_values_own(Tag, Es).
 cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_assert(none, L, E, M).   % checked (0.198, cpp_static_assert/4)
 cpp_item(I, [I]).
+%% ... A MEMBER THAT IS NOT STATIC HAS NO OBJECT IN A STATIC MEMBER'S INITIALIZER (1.6.214; [expr.prim.id.general]/3): `int A::n = x + 1;' over a data member x was `use of undeclared identifier
+%% 'this''; it has a static member function's words, `invalid use of non-static data member 'x''
+cpp_static_walk(C, N, T, Init0, Init1) :- nb_getval('$cpp_in_lib', no), ck_sub_term(X, Init0), nonvar(X), X = sizeof(_), cpp_static_szs(C, no, Init0, Init), Init \== Init0, !, cpp_static_walk(C, N, T, Init, Init1).   % `int A::n = sizeof(x);' names the member with no object, [expr.prim.id.general]/4
+cpp_static_walk(C, N, T, Init, Init1) :- nb_getval('$cpp_in_lib', no), \+ ( ck_sub_term(Y, Init), compound(Y), functor(Y, F, _), atom(F), sub_atom(F, 0, _, _, lambda) ),
+    ck_sub_term(X, Init), nonvar(X), ( X == this ; X = id(M), atom(M), \+ cpp_local(M), ( catch(cpp_data_member(C, M, _), _, fail) ; catch(cpp_method_at(C, M, _), _, fail) ) ), !, cpp_with_fsig(fsig(member, C, N, T, [], false, [static, '$init'], none), cpp_expr(C, Init, Init1)).
+cpp_static_walk(C, _, _, Init, Init1) :- cpp_expr(C, Init, Init1).
+cpp_static_szs(C, U, sizeof(scoped([P], M)), Y) :- atom(P), atom(M), catch(cpp_scope_class([P], C1), _, fail), C1 == C, !, cpp_static_szs(C, U, sizeof(id(M)), Y).
+cpp_static_szs(C, _, sizeof(X), sizeof_type(T)) :- findall(M-MT, ( ck_sub_term(Z, X), nonvar(Z), Z = id(M), atom(M), catch(cpp_data_member(C, M, _), _, fail), catch(ccl_member_type(base([], [typedef(C)]), M, MT), _, fail) ), Ts), Ts \== [], ccl_cls_sz_type(X, Ts, T), !.
+cpp_static_szs(C, _, sizeof(X), sizeof(Y)) :- !, cpp_static_szs(C, yes, X, Y).
+cpp_static_szs(C, yes, id(M), scoped([C], M)) :- atom(M), \+ cpp_local(M), catch(cpp_data_member(C, M, _), _, fail), !.
+cpp_static_szs(C, yes, arrow(this, M), scoped([C], M)) :- atom(M), catch(cpp_data_member(C, M, _), _, fail), !.
+cpp_static_szs(C, U, X, Y) :- compound(X), !, X =.. [F|As], findall(B, ( member(A, As), cpp_static_szs(C, U, A, B) ), Bs), Y =.. [F|Bs].
+cpp_static_szs(_, _, X, X).
 %% ... the program's entry given C's linkage, clang++'s -Wmain (1.6.214; [basic.start.main]/3: `main' of a language linkage is a conforming extension)
 cpp_main_c_warn(Is) :- nb_getval('$cpp_in_lib', no), member(I, Is), ( I = function(L, _, _, main, _, _, _) ; I = declaration(L, _, _, Vs), member(var(main, _, _), Vs) ), integer(L), !,
     ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', L), cpp_warn(say('\'main\' should not be \'extern "C"\'', ' [-Wmain]', [])), nb_setval('$cpp_line', L0).

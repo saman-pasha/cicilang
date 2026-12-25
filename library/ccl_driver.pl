@@ -3340,6 +3340,11 @@ dr_value_text(default_const_init(A), ['default initialization of an object of co
 dr_value_text(ref_temp_bind(V, R, A), [V, ' lvalue reference to type ''', R, ''' cannot bind to a temporary of type ''', A, '''']).   % C++: a member's rvalue for a non-const lvalue reference, V `non-const' or `volatile' (1.6.51)
 dr_value_text(ref_unrelated_bind(V, R, A), [V, ' lvalue reference to type ''', R, ''' cannot bind to a value of unrelated type ''', A, '''']).   % ... and its lvalue of another type
 dr_value_text(ref_quals_bind(R, A), ['binding reference of type ''', R, ''' to value of type ''', A, ''' not permitted due to incompatible qualifiers']).   % ... of a pointer's lower qualifiers
+dr_value_text(pm_right(Op, T), ['right hand operand to ', Op, ' has non-pointer-to-member type ''', T, '''']).   % C++'s `.*' and `->*' (1.6.214, cpp_pm_fault/4)
+dr_value_text(pm_left('.*', T), ['left hand operand to .* must be a class compatible with the right hand operand, but is ''', T, '''']).
+dr_value_text(pm_left('->*', T), ['left hand operand to ->* must be a pointer to class compatible with the right hand operand, but is ''', T, '''']).
+dr_value_text(pm_drops(T, Q, N), ['call to pointer to member function of type ''', T, ''' drops ''', Q, ''' ', N]).
+dr_value_text(pm_ref(T, K), ['pointer-to-member function type ''', T, ''' can only be called on an ', K]).
 dr_value_text(ref_drops_bind(R, A, Q, N), ['binding reference of type ''', R, ''' to value of type ''', A, ''' drops ''', Q, ''' ', N]).   % ... of more qualifiers
 dr_value_text(alloca_align_const, ['argument to ''__builtin_alloca_with_align'' must be a constant integer']).   % the frame's memory's alignment (1.6.54, ir_alloca_align/2)
 dr_value_text(alloca_align_pow2, ['requested alignment is not a power of 2']).
@@ -5614,8 +5619,6 @@ dr_note_place(decl(N, L1), F, L) :- dr_name_decl_line(F, N, L1, L).   % the decl
 dr_note_place(near(N, L1), F, L) :- dr_en_any(F, N, L1, L).   % ... a parameter's too, the nearest (1.6.214)
 dr_note_place(local(N, L1), F, L) :- dr_file_tokens(F, Ts), ( dr_local_line(Ts, N, L1, [f(0, 0, 0)], L) -> true ; dr_name_decl_line(F, N, L1, L) ).   % the declaration of a local or a parameter that a line sees (1.6.214, cpp_uncap_say/1)
 dr_note_place(close(L0), F, L) :- dr_close_line(F, L0, L).   % the closing brace of the body that begins at a line or after it
-dr_note_place(member(C0, M), F, L) :- dr_class_scoped(C0, F, _, R), dr_name_at(R, 0, M, L), !.   % ... of two classes of one name in two scopes the one that the word names (1.6.214)
-dr_note_place(class(C0), F, L) :- dr_class_scoped(C0, F, L, _), !.
 dr_note_place(member(C, M), F, L) :- dr_member_line(F, C, M, L).
 dr_note_place(class(C0), F, L) :- dr_class_at(F, C0, _, _, L, _), !.
 dr_note_place(base(C0, B0), F, L) :- dr_class_plain(B0, B), dr_class_at(F, C0, _, _, _, Rest), append(Hd, [tok(p, '{', _)|_], Rest), !, ( memberchk(tok(id, B, L), Hd) -> true ; append(_, [tok(p, ':', L)|_], Hd) ).   % a base in its class's head (1.6.214)
@@ -8107,7 +8110,7 @@ dr_ns_outer(_, []).
 dr_ns_back([tok(id, N, _)|R], [N|Ps]) :- !, ( R = [tok(p, '::', _)|R1] -> dr_ns_back(R1, Ps) ; Ps = [] ).
 dr_ns_back(_, []).
 dr_ns_off([], _, _, _, []).
-dr_ns_off(Cs, P, Prs, Ws, Out) :- \+ dr_ns_inside(P), member(Pr, Prs), append(Pr, R, Cs), R = [C|_], C \== 0'~, \+ dr_ns_unnamed(R), \+ ( member(W, Ws), append(Pr, [_|_], W), append(W, R1, Cs), \+ ( R1 = [C1|_], dr_ns_inside(C1) ) ), !, dr_ns_off(R, 58, Prs, Ws, Out).
+dr_ns_off(Cs, P, Prs, Ws, Out) :- \+ dr_ns_inside(P), member(Pr, Prs), append(Pr, R, Cs), R = [C|_], C \== 0'~, C \== 0'*, \+ dr_ns_unnamed(R), \+ ( member(W, Ws), append(Pr, [_|_], W), append(W, R1, Cs), \+ ( R1 = [C1|_], dr_ns_inside(C1) ) ), !, dr_ns_off(R, 58, Prs, Ws, Out).
 dr_ns_off([C|Cs], _, Prs, Ws, [C|Out]) :- dr_ns_off(Cs, C, Prs, Ws, Out).
 %% ... an enumeration of no name keeps its scopes, `'N::(unnamed enum at f.cpp:1:15)''
 dr_ns_unnamed([C|Cs]) :- ( C =:= 0'( -> atom_codes('(unnamed ', U), append(U, _, [C|Cs]) ; dr_ns_inside(C), dr_ns_unnamed(Cs) ).

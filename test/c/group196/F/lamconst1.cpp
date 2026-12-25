@@ -1,8 +1,8 @@
-#include <cstdio>
-int by(int a) { return a; } int rf(const int &a) { return a; }
-template <class T> T tm(T x) { const T k = 3; constexpr int z = 4; auto l = [&](T y) { return y + k + z; }; std::printf("%d ", (int)sizeof l); return l(x); }
-struct S { int m; int f() { const int c = 5; auto l = [=] { return m + c; }; auto n = [&] { auto i = [&] { return c * 2; }; return i() + (int)sizeof i; }; std::printf("%d %d ", (int)sizeof l, (int)sizeof n); return l() + n(); } };
-int main() { const int c = 5; const int nc = std::printf(""); int x = 1; const bool b = true; const char ch = 'a'; enum { E1 = 3 }; const unsigned long big = 1ul << 40;
-  auto a = [=] { return c; }; auto d = [=] { return *&c; }; auto e = [=] { return by(c); }; auto f = [=] { return rf(c); }; auto g = [=] { return nc + x; }; auto h = [=] { return b ? ch : 'b'; }; auto i = [=] { std::printf("%d ", c); }; auto j = [=] { const int &r = c; return r; }; auto k = [=] { int y = c; switch (c) { case 5: y++; } for (int q = 0; q < c; q++) y += c; return y; }; auto l = [=] { return (unsigned long)c + big + E1; }; auto m = [&] { return [&] { return c; }(); }; auto n = [&] { return [c] { return c; }(); }; auto o = [=] { int arr[c] = {1, c}; return arr[1]; }; auto p = [=]() -> const int & { return c; };
-  i(); std::printf("%d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", (int)sizeof a, (int)sizeof d, (int)sizeof e, (int)sizeof f, (int)sizeof g, (int)sizeof h, (int)sizeof i, (int)sizeof j, (int)sizeof k, (int)sizeof l, (int)sizeof m, (int)sizeof n, (int)sizeof o, (int)sizeof p);
-  std::printf("%d %d %d %d %d %d %d %d %lu %d %d %d %d\n", a(), d(), e(), f(), g(), h(), j(), k(), l(), m(), n(), o(), p()); std::printf("%d %d\n", tm(1), (int)tm(2.5)); S s{7}; std::printf("%d\n", s.f()); int (*fp)() = +[] { return 1; }; return fp() - 1; }
+struct C { int v; int a[2]; C *p; mutable int mu; int go() const { auto l = [*this]() mutable { return ++v; }; return l(); }
+  int g1() const { auto l = [*this]() mutable { v = 1; a[0] = 2; p->v = 3; mu = 4; this->v += 5; }; l(); return 0; }
+  int g2() { auto l = [*this]() { v = 1; }; l(); return 0; }
+  int g3() const { auto l = [this]() { v = 1; }; l(); return 0; }
+  int g4() { auto l = [*this]() mutable { v = 1; nc(); return v; }; return l(); } void nc() {}
+  int g5() const { auto l = [*this]() mutable { nc(); return v; }; return l(); }
+  int g6() { auto l = [*this]() { nc(); return v; }; return l(); } };
+int main() { return 0; }

@@ -707,8 +707,15 @@ cpp_body_typedefs_([S|Ss], [S|Ss1]) :- cpp_body_typedefs_(Ss, Ss1).
 cpp_deduced_ret(cond(_, A, B), T) :- ccl_type_of(A, TA), TA \== unknown, ccl_type_of(B, TB), TB \== unknown, TA \== TB,
     (   cpp_class_of_type(TA, CA), \+ cpp_class_of_type_of(B, CA), catch(cpp_converting_ctor(CA, B), error(not_lowered(_), _), fail) -> T = TA
     ;   cpp_class_of_type(TB, CB), \+ cpp_class_of_type_of(A, CB), catch(cpp_converting_ctor(CB, A), error(not_lowered(_), _), fail) -> T = TB ), !.
-cpp_deduced_ret(E, T) :- ( E = member(_, _) ; E = arrow(_, _) ), ccl_type_of(E, T0), T0 \== unknown, \+ cpp_type_const(T0), cpp_obj_const(E, const), !, ccl_add_quals([const], T0, T).   % A MEMBER OF A CONST OBJECT IS CONST (0.121; [expr.ref]/6, [dcl.type.cv]): the type of `std::forward<const V &>(v).__head' under `auto &&' is `const T &' -- libc++'s variant `__get_alt' deduced `T &', the copy constructor of a variant forwarded a non-const alternative and moved the source's string out
+cpp_deduced_ret(E, T) :- cpp_const_typed(E, T), !.   % A MEMBER OF A CONST OBJECT IS CONST (0.121; [expr.ref]/6, [dcl.type.cv]): the type of `std::forward<const V &>(v).__head' under `auto &&' is `const T &' -- libc++'s variant `__get_alt' deduced `T &', the copy constructor of a variant forwarded a non-const alternative and moved the source's string out
 cpp_deduced_ret(E, T) :- ccl_type_of(E, T).
+%% ... AND WHAT AN ARRAY MEMBER OF A CONST OBJECT GIVES (1.6.214; [dcl.type.cv], [conv.array]): in a const member function `return e;' over an `int e[3]', `&d[0]', `*d' and `e + 1' are of const
+%% elements. The deduced result had none, and the function's own return was refused, `cannot initialize return object of type 'int *' with an lvalue of type 'const int[3]''
+cpp_const_typed(addr(X), ptr([], T)) :- !, cpp_const_typed(X, T).
+cpp_const_typed(bin(Op, A, _), ptr([], T)) :- !, memberchk(Op, ['+', '-']), cpp_array_place(A), cpp_const_typed(A, T0), ccl_resolve_type(T0, arr(_, T)).
+cpp_const_typed(cond(_, A, B), T) :- !, ( cpp_const_typed(A, T) -> true ; cpp_const_typed(B, T) ).
+cpp_const_typed(deref(X), T) :- !, cpp_array_place(X), cpp_const_typed(X, T0), ccl_resolve_type(T0, arr(_, T)).
+cpp_const_typed(X, T) :- ( X = member(_, _) ; X = arrow(_, _) ; X = index(_, _) ), ccl_type_of(X, T0), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), \+ cpp_type_const(T0), cpp_obj_const(X, const), cpp_cv_top([const], T0, T).
 cpp_first_return(return(_, E), E) :- !.
 cpp_first_return(lambda(_, _, _, _), _) :- !, fail.                                              % A LAMBDA'S RETURN IS THE LAMBDA'S, never the enclosing function's (0.100): `auto make(int n) { int x = n; auto f = [&x](int k) { return x + k; }; return f; }' took `x + k' for make's first return, and with the lambda's `k' undeclared there refused lambda_result_type
 cpp_first_return(declare(_, _), _) :- !, fail.                                                   % nor a local class's method's

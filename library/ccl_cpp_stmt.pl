@@ -95,7 +95,7 @@ cpp_prvalue_in_place(stmt_expr(block(Is)), Place, block(Is2)) :-
     (   ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_temp_take(Tmp, Ts, _, Fl, Ts1) -> nb_setval('$cpp_temps', Ts1), cpp_unflag(Fl, Is1, Is2a) ; Is2a = Is1 ), cpp_births(Is2a, Place, Is2).
 %% ... the place given a call's value is born of it (1.6.196)
 cpp_births([], _, []).
-cpp_births([expr(L, assign('=', P, V))|Is], Place, [expr(L, born(P, V))|Js]) :- P == Place, ( V = call(_, _) ; V = cond(_, _, _) ), !, cpp_births(Is, Place, Js).
+cpp_births([expr(L, assign('=', P, V))|Is], Place, [expr(L, born(P, V))|Js]) :- P == Place, ( cpp_called_value(V) ; V = cond(_, _, _) ), !, cpp_births(Is, Place, Js).
 cpp_births([I|Is], Place, [I|Js]) :- cpp_births(Is, Place, Js).
 cpp_without_decl([], _, []).
 cpp_without_decl([declaration(_, _, _, [var(N, _, none)])|Is], N, Js) :- !, cpp_without_decl(Is, N, Js).
@@ -1139,6 +1139,7 @@ cpp_xvalue_object(comma(_, X)) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_objec
 cpp_xvalue_object(cond(_, A, B)) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_object(A), cpp_xvalue_object(B).   % ([expr.cond]/4)
 cpp_xvalue_object(member(X, _)) :- cpp_xvalue_object(X).
 cpp_xvalue_object(member(X, N)) :- cpp_plain_prvalue(X), \+ cpp_member_refers(X, N).
+cpp_xvalue_object(member(X, F)) :- ( X = id(N) -> true ; X = stmt_expr(block(Is)), append(_, [expr(_, id(N))], Is) ), atom(N), sub_atom(N, 0, _, _, '$tmp'), nb_getval('$cpp_in_lib', no), \+ cpp_member_refers(id(N), F).   % ... of one that is a temporary of the statement already (1.6.214, cpp_prvalue_temp/5): `M b = mk().m;' copied it and `f(mk().m)' chose `f(M &)' over `f(M &&)', with no word, where the class has a destructor
 cpp_xvalue_object(member(X, _)) :- cpp_class_prvalue_form(X).   % A MEMBER OF A CLASS PRVALUE IS AN XVALUE (1.6.152; [expr.ref]/6.2, the temporary
 %% materialized): `int &&y = Q(13).v;', `lit(13).v' and `(c ? Q(1) : Q(2)).v' bind, where `rvalue reference to type 'int' cannot bind
 %% to lvalue of type 'int'' refused them
@@ -2409,7 +2410,7 @@ cpp_member_base(B, B).
 cpp_ext_arm(stmt_expr(block(Is)), X, Ts, XT, XD, Y, Is1) :- is_list(Is), append(Pre, [expr(_, Last)], Is), nonvar(Last), Last = id(Y), atom(Y),
     memberchk(tmp(Y, XT, D), Ts), ( nonvar(D), D = flag(F, XD) -> true ; F = none, XD = D ), atom(XD), !,
     exclude(cpp_ext_flag_set(F), Pre, Pre1), cpp_replace_ids(Pre1, [Y-id(X)], Is1).
-cpp_ext_arm(A, X, _, XT, XD, none, [expr(0, assign('=', id(X), A))]) :- A = call(_, _), cpp_dtor_prvalue(A, XT, XD), !.
+cpp_ext_arm(A, X, _, XT, XD, none, [expr(0, assign('=', id(X), A))]) :- cpp_called_value(A), cpp_dtor_prvalue(A, XT, XD), !.
 cpp_ext_flag_set(F, expr(_, assign('=', id(F1), int(1)))) :- F1 == F.
 cpp_ext_taken(Ys, tmp(Y, _, _)) :- memberchk(Y, Ys).
 cpp_size_by_init(arr(none, E), init(Items), arr(int(K), E)) :- \+ member(item(_, pack(_)), Items), !, findall(V, member(item(_, V), Items), Vs), cpp_elems_braced(E, Vs, Es), length(Es, K).
@@ -3203,6 +3204,11 @@ cpp_dtor_prvalue(call(id(F), _), base([], [typedef(C)]), Dtor) :- atom(F), ccl_d
 cpp_dtor_prvalue(call(F, _), base([], [typedef(C)]), Dtor) :- nb_getval('$cpp_in_lib', no), \+ ( F = id(N), atom(N), ccl_declared(N, fn(_, _, _)) ), catch(( ccl_type_of(F, FT0), ccl_unref(FT0, FT), ccl_resolve_type(FT, FT1) ), _, fail),
     ( FT1 = fn(R, _, _) -> true ; FT1 = ptr(_, FT2), ccl_resolve_type(FT2, fn(R, _, _)) ), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor), !.   % ... through a pointer to a function, a table's slot too (1.6.196)
 cpp_dtor_prvalue(call(F, _), base([], [typedef(C)]), Dtor) :- ( compound(F), F \= id(_), F \= member(_, _) -> true ; F = id(N), atom(N), ( cpp_local(N) -> true ; ccl_declared(N, ptr(_, _)) ) ), catch(ccl_type_of(F, T0), _, fail), ir_callee_fn(T0, R, _), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor), !.   % ... through a pointer and a class's table (1.6.196)
+cpp_dtor_prvalue(stmt_expr(block(Is)), base([], [typedef(C)]), Dtor) :- cpp_memptr_block(Is, R), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor), !.   % ... through a pointer to member function (1.6.214): `(d.*m)(1);', `(d.*m)(1).v' and a for's step of one never destroyed the value, with no word
+%% a call through a pointer to member function is cpp_memptr_call/4's block, whose last expression is the call; a call's value is one of either form
+cpp_memptr_block(Is, R) :- append(_, [expr(0, call(_, _))], Is), member(declaration(0, none, memptr(_, _, fn(R, _, _)), [var(M, _, _)]), Is), atom(M), sub_atom(M, 0, _, _, '$pm'), !.
+cpp_called_value(call(_, _)) :- !.
+cpp_called_value(stmt_expr(block(Is))) :- cpp_memptr_block(Is, _).
 %% A CALL'S CLASS VALUE THAT IS THROWN AWAY IS A TEMPORARY OF THE STATEMENT, WHICH ITS DESTRUCTOR ENDS ([class.temporary]/4, [expr.context]/2;
 %% 1.6.196): `g(4);' of `T g(int);' over a class with a destructor -- a lock_guard's maker, a string's --, `(void)g(4);', `g(4), f();', `c ? g(1) :
 %% g(2);' and a for's first and last part never ran it, with no word, whatever the block held leaked. Each such value is given a
@@ -3227,13 +3233,13 @@ cpp_byval_arg(C, A0, A) :- cpp_dtor(C, Dtor), ccl_global('$cpp_temps', Ts, none)
 cpp_byval_arg(_, A, A).
 cpp_byval_arg_(stmt_expr(block([declaration(0, none, T, [var(Tmp, T, none)])|Is])), Dtor, stmt_expr(block(Is))) :- atom(Tmp), sub_atom(Tmp, 0, _, _, '$copy'), !,
     ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]).
-cpp_byval_arg_(A, Dtor, A1) :- A = call(_, _), cpp_dtor_prvalue(A, T, _), !,
+cpp_byval_arg_(A, Dtor, A1) :- cpp_called_value(A), cpp_dtor_prvalue(A, T, _), !,
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]),
     A1 = stmt_expr(block([expr(0, assign('=', id(Tmp), A)), expr(0, id(Tmp))])).
 cpp_byval_arg_(cond(C, A0, B0), Dtor, cond(C, A, B)) :- !, cpp_byval_arm(A0, Dtor, A), cpp_byval_arm(B0, Dtor, B).
 cpp_byval_arg_(A, _, A).
 %% a conditional's arm: a call materialized into a `$tmp' FLAGGED, built only where the arm is taken (cpp_cond_branch/4's rule)
-cpp_byval_arm(A, Dtor, stmt_expr(block([expr(0, assign('=', id(Tmp), A)), expr(0, assign('=', id(F), int(1))), expr(0, id(Tmp))]))) :- A = call(_, _), cpp_dtor_prvalue(A, T, _), !,
+cpp_byval_arm(A, Dtor, stmt_expr(block([expr(0, assign('=', id(Tmp), A)), expr(0, assign('=', id(F), int(1))), expr(0, id(Tmp))]))) :- cpp_called_value(A), cpp_dtor_prvalue(A, T, _), !,
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), ccl_gensym('$tf', F), ccl_declare(F, base([], [int])),
     nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, flag(F, Dtor))|Ts]).
 cpp_byval_arm(A, _, A).
