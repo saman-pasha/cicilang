@@ -13919,6 +13919,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   entity; 0.206): every road's result has its storage words, `aligned(E)`, GCC's `packed` and a place below its alignment
   (`ualign`) off, a pointer object's own included (`cpp_storage_off/2`) -- `alignof(decltype(s.m))` of `alignas(32) int
   m;` was 32 where it is 4. `aligndecl.cpp`. C's `typeof` has had the rule since 0.203 (`ccl_place_free/2`).
+- THE ATTRIBUTES OF THE FUNCTION OR THE OBJECT THAT AN EXPRESSION NAMES ARE NO PART OF ITS TYPE (1.6.218;
+  [dcl.type.decltype]/1; `cpp_decltype_off/2`, `cpp_attrs_off/2`, in decltype and in a compound requirement): the read keeps
+  GCC's attributes among the words of a declared type, `always_inline` beside a file's target attribute among them, and
+  `decltype(i++)` of an iterator whose operator has one was another type than the iterator's. `{ i++ } -> same_as<I>` was
+  false, with no word: std::incrementable, ranges::forward_range and `std::ranges::lower_bound` in `<chrono>`'s time zones,
+  `member_not_emitted`. An address space and a calling convention stay. `tzone.cpp`; `group207/R` decltypeattrs.
 - `decltype((x))` OF A PARENTHESIZED NAME OR MEMBER ACCESS IS A REFERENCE to its type ([dcl.type.decltype]/1.5; reader
   149; 0.197): the reader keeps the parentheses of decltype's operand where they matter, `decltype(paren(E))`
   (`ccl_decltype_operand //1`, `ccl_paren_matters/1`: a name, a member, a member through a pointer), and the type is `T

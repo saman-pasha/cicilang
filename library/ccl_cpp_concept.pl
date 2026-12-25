@@ -120,7 +120,7 @@ cpp_rvalue_object(stmt_expr(B)) :- \+ cpp_lvalue(stmt_expr(B)).                %
 %% ... AND A MEMBER OF `std::move(x)' IS ONE WHERE THE DESUGARING DROPPED THE MOVE (1.6.21): the move of a const object is
 %% the object itself by then, and `decltype((std::move(c).val))' was `const double &' where it is `const double &&'; the
 %% operand as written says it (E), unless the member is itself a reference, whose access is an lvalue
-cpp_decltype_paren_src(E, E1, T) :- cpp_decltype_paren(E1, T0),
+cpp_decltype_paren_src(E, E1, T) :- cpp_decltype_paren(E1, T00), cpp_decltype_off(T00, T0),   % (a compound requirement's `{ i++ } -> same_as<I>' too, 1.6.218)
     ( T0 = ref(Q, TT), cpp_moved_member(E), \+ ( cpp_decltype_of(E1, DT), ( DT = ref(_, _) ; DT = rref(_, _) ) ) -> T = rref(Q, TT) ; T = T0 ).
 cpp_moved_member(member(X, _)) :- ( cpp_std_move_call(X, _) -> true ; cpp_moved_member(X) ).
 %% A PRVALUE OF NON-CLASS TYPE HAS NO TOP-LEVEL CV-QUALIFIER ([expr.type]/2): `__j + __n' over a `const char *const' is a
