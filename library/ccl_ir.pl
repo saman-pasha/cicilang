@@ -10295,7 +10295,7 @@ ir_stmt_(case(L, E, S)) :- !, ir_case_here(L, E), ir_stmt(S).
 ir_stmt_(default(L, S)) :- !, ir_case_here(L, default), ir_stmt(S).
 ir_stmt_(gnu_asm(L, A)) :- !, ir_line(L), ir_asm(A, L).       % GNU's asm statement (0.215)
 ir_stmt_(S) :- ir_fail(stmt(S)).
-%% ... a local that its block declared already with another type is out of the scope (1.6.214), as a file's object and function are (ccl_redef_conflicts/4): `int x = 1; double x = 2.0;' is one error, and x an int after it; a parameter's name in the body's own block too
+%% ... a local that its block declared already with another type is out of the scope (1.6.214), as a file's object and function are (ccl_redef_conflicts/3): `int x = 1; double x = 2.0;' is one error, and x an int after it; a parameter's name in the body's own block too
 ir_local_conflicts(Vs) :- ( ccl_lang(c), ( nb_current('$ccl_soft', [_|_]) -> true ; nb_current('$ir_errs', yes) ), nb_getval('$ir_env', [Fr|Frs]) -> ccl_fr_list(Fr, Es0), ( Frs = [Fp] -> ccl_fr_list(Fp, Ps), append(Es0, Ps, Es) ; Es = Es0 ), forall(( member(var(N, _, _), Vs), atom(N) ), ir_local_conflict(N, Es)) ; true ).
 ir_local_conflict(N, Es) :- findall(X, member(N-X, Es), Xs), ( Xs = [loc(_, T)|Os], Os = [_|_], last(Os, Old), Old = loc(_, T0), \+ ccl_redef_obj_compat(T0, T) -> ccl_fr_add('$ir_env', N-Old), ccl_declare(N, T0) ; true ).
 %% A BRANCH OF AN `if' WHOSE CONDITION FOLDS TO THE OTHER ONE, AND THAT HOLDS NO LABEL, IS ONE THAT CLANG'S CODE GENERATION DROPS

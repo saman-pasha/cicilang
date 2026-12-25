@@ -6544,7 +6544,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_scd_td_out/2`): `typedef long T; int g(int);` and `typedef int T; int g(T);` in a body, a valid program, was
   `conflicting types for 'g'`, the file's `T` read for the block's. `test/c/group196/C/blkfn1.c`, `blkfn2.c`. (1.6.77,
   1.6.214)
-- ... AND THE DECLARATION THAT CONFLICTS IS NONE OF THE SCOPE'S (1.6.214; clang marks it invalid; `ccl_redef_conflicts/4`, `ccl_fn_conflicted/2`, `/3`): `static int find(int *p, int n) { ... }` and later `int find(void) { ... }` have the one error, where
+- ... AND THE DECLARATION THAT CONFLICTS IS NONE OF THE SCOPE'S (1.6.214; clang marks it invalid; `ccl_redef_conflicts/3`, `ccl_fn_conflicted/2`): `static int find(int *p, int n) { ... }` and later `int find(void) { ... }` have the one error, where
   `redefinition of 'find'` followed it, and each later call, one in the second's own body too, is held to the first's type and has its note there. Its own body has its words. One whose first declaration a block wrote is the file's.
   `conflfn1.c`, `conflfn2.c`. AN OBJECT'S TOO: `int gx = 1; double gx = 2.0;` is one error, and gx an int after it; a local's (`ir_local_conflicts/1`), `int x = 1; double x = 2.0;` in one block and a parameter's name in the body's own.
   Each later use had the second's type. `conflobj1.c`.

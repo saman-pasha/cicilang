@@ -2256,12 +2256,12 @@ ccl_collect_items([I|Is], D0, D, T0, T, G0, G, E0, E) :-
     ccl_collect_items(Is, D1, D, T1, T, G1, G, E1, E).
 ccl_collect_item(include(_, _, file(_, _, U)), D0, D, T0, T, G0, G, E0, E) :- !, ccl_collect_unit(U, D0, D, T0, T, G0, G, E0, E).
 ccl_collect_item(include(_, _, _), D, D, T, T, G, G, E, E) :- !.
-ccl_collect_item(declaration(L, _, Base, Vs0), D0, D, T, T, G0, G, E0, E) :- !, ( nb_current('$ccl_conf_fns', [_|_]) -> findall(X, ( member(X, Vs0), \+ ( X = var(N, XT, _), ccl_fn_conflicted(N, L, XT) ) ), Vs) ; Vs = Vs0 ),
+ccl_collect_item(declaration(_, _, Base, Vs), D0, D, T, T, G0, G, E0, E) :- !,
     ccl_collect_type(Base, G0, G1, E0, E1), ccl_collect_vars(Vs, D0, D, G1, G, E1, E).
 ccl_collect_item(typedef(_, Vs), D, D, T0, T, G0, G, E0, E) :- !, ccl_collect_typedefs(Vs, T0, T, G0, G, E0, E1), ccl_collect_typedef_enum(Vs, E1, E).
 ccl_collect_item(declare(_, Base), D, D, T, T, G0, G, E0, E) :- !, ccl_collect_type(Base, G0, G, E0, E).
 ccl_collect_item(function(_, _, _, Name, _, _, _), D, D, T, T, G, G, E, E) :- \+ atom(Name), !.   % C++: a method defined out of its class
-ccl_collect_item(function(L, _, Ret, Name, Ps, V, Body), Ds, D, T0, T, G0, G, E0, E) :- !, ( ccl_fn_conflicted(Name, L, fn(Ret, Ps, V)) -> Ds = D ; Ds = [Name-fn(Ret, Ps, V)|D] ),
+ccl_collect_item(function(_, _, Ret, Name, Ps, V, Body), [Name-fn(Ret, Ps, V)|D], D, T0, T, G0, G, E0, E) :- !,
     ccl_collect_type(Ret, G0, G1, E0, E1), ccl_collect_params(Ps, G1, G2, E1, E2), ccl_stmt_typedefs(Body, T0, T, G2, G, E2, E).
 ccl_collect_item(extern_c(_, Is), D0, D, T0, T, G0, G, E0, E) :- !, ccl_collect_items(Is, D0, D, T0, T, G0, G, E0, E).      % C++: what the block declares
 ccl_collect_item(namespace(_, _, Is), D0, D, T0, T, G0, G, E0, E) :- !, ccl_collect_items(Is, D0, D, T0, T, G0, G, E0, E).   % by its bare name, for now
@@ -3034,7 +3034,7 @@ ccl_redef_objects([], _, _, _).
 ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L) :-
     ( atom(N), Sto \== typedef, Sto \== linkonce -> ( ccl_redef_fn_type(T) -> SK = fn ; SK = obj ), ( SK == obj, ccl_redef_seen(ot, N, OT), \+ ccl_redef_obj_compat(OT, T) -> true ; ccl_redef_storage(SK, N, Sto, F, L) ) ; true ),   % ... one of another type is told by its type alone
     ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_obj_type(N, T, Sto, Init, F, L), ccl_redef_see(bl, N, none) ; atom(N), Sto \== typedef, Sto \== linkonce -> ccl_redef_fn_check(N, T, F, L), ccl_redef_see(bl, N, none) ; true ),
-    ( atom(N), Init \== none, Sto \== typedef, \+ ccl_redef_fn_type(T) -> ( ccl_fn_conflicted(N, L, T) -> true ; ccl_redef_name(obj, N, F, L) ) ; atom(N), Sto \== typedef -> ccl_redef_alias(N, T, Sto, F, L) ; true ),
+    ( atom(N), Init \== none, Sto \== typedef, \+ ccl_redef_fn_type(T) -> ( ccl_fn_conflicted(N, L) -> true ; ccl_redef_name(obj, N, F, L) ) ; atom(N), Sto \== typedef -> ccl_redef_alias(N, T, Sto, F, L) ; true ),
     ( atom(N), Sto \== typedef -> ( ccl_redef_fn_type(T) -> K = fn ; Init == none -> K = obj ; K = init ), ccl_redef_weak(N, K, F, L) ; true ),   % a weak pragma's alias (1.6.214)
     ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T), ccl_redef_implicit_at(N, sd(_, P0, S0, _, W0)) -> ccl_refuse_on(F, L, ['redefinition of \'', N, '\' as different kind of symbol'], sd(N, P0, S0, 'previous definition is here', W0)) ; true ),
     ccl_redef_objects(Ds, Sto, F, L).
@@ -3075,7 +3075,7 @@ ccl_redef_fn_type(T) :- ( T = fn(_, _, _) -> true ; catch(ccl_resolve_type(T, R)
 ccl_redef_obj_type(N, T, Sto, Init, F, L) :-
     (   ccl_redef_seen(ot, N, T0), \+ ccl_redef_obj_compat(T0, T)
     ->  ( Init == none, Sto == extern -> K = redeclaration ; K = redefinition ), ccl_redef_words(T, A), ccl_redef_words(T0, B),
-        ccl_redef_prev(obj, N, prev(any, N, L), Pv), ccl_refuse_on(F, L, [K, ' of \'', N, '\' with a different type: \'', A, '\' vs \'', B, '\''], Pv), ccl_redef_conflicts(N, T0, T, L)
+        ccl_redef_prev(obj, N, prev(any, N, L), Pv), ccl_refuse_on(F, L, [K, ' of \'', N, '\' with a different type: \'', A, '\' vs \'', B, '\''], Pv), ccl_redef_conflicts(N, T0, L)
     ;   ccl_redef_see(ot, N, T) ).
 %% ... and the note's place where the declaration before it is a block's, `int g(void);' or `extern int z;' in a function's body, which C finds from
 %% another function's body and from the file scope (1.6.214; C17 6.2.2/4, 6.2.7/2): the walk of the scopes keeps it (ccl_scd_vars/6); a file's
@@ -3088,13 +3088,12 @@ ccl_main_int(T, Q) :- ( catch(ccl_resolve_type(T, T1), _, fail) -> T1 = base(Q0,
 %% later declaration or definition's line: another result, another count of parameters, an ellipsis on one side; a
 %% prototype that one side leaves out is compatible (ccl_canon_compat/2). The table ft holds the first
 ccl_redef_fn_check(N, T, F, L) :-
-    (   ccl_redef_seen(ft, N, T0) -> ( ccl_redef_obj_compat(T0, T) -> ( ccl_pos_apart(T0, T) -> ccl_ovl_written(N, WN), ccl_refuse_on(F, L, ['conflicting pass_object_size attributes on parameters'], prev(any, WN, L)) ; true ) ; ccl_ovl_written(N, WN), ccl_redef_prev(fn, N, prev(any, WN, L), Pv0), ccl_refuse_on(F, L, ['conflicting types for \'', WN, '\''], Pv0), ccl_redef_conflicts(N, T0, T, L) )
+    (   ccl_redef_seen(ft, N, T0) -> ( ccl_redef_obj_compat(T0, T) -> ( ccl_pos_apart(T0, T) -> ccl_ovl_written(N, WN), ccl_refuse_on(F, L, ['conflicting pass_object_size attributes on parameters'], prev(any, WN, L)) ; true ) ; ccl_ovl_written(N, WN), ccl_redef_prev(fn, N, prev(any, WN, L), Pv0), ccl_refuse_on(F, L, ['conflicting types for \'', WN, '\''], Pv0), ccl_redef_conflicts(N, T0, L) )
     ;   ( ccl_redef_implicit_at(N, Pv), \+ ccl_redef_obj_compat(fn(base([], [int]), [], q(false, [noproto])), T) -> ccl_refuse_on(F, L, ['conflicting types for \'', N, '\''], Pv) ; true ), ccl_redef_see(ft, N, T) ).
 %% ... a declaration of a conflicting type is no redefinition, and the calls after it and in its own body are held to the first declaration's type (1.6.214; clang leaves a declaration that conflicts out of its scope): both
 %% errors were said, and each later call was held to the second's
-ccl_redef_conflicts(N, T0, T, L) :- ( ccl_lang(c), ccl_rc_on, \+ ccl_redef_seen(bl, N, h(_, _)) -> nb_getval('$ccl_conf_fns', Cs), nb_setval('$ccl_conf_fns', [c(N, L, T)|Cs]), ccl_declare(N, T0) ; true ).   % (a block's own declaration was none of the file's)
-ccl_fn_conflicted(N, L) :- nb_current('$ccl_conf_fns', Cs), Cs \== [], memberchk(c(N, L, _), Cs).
-ccl_fn_conflicted(N, L, T) :- nb_current('$ccl_conf_fns', Cs), Cs \== [], member(c(N, L, T1), Cs), T1 == T, !.
+ccl_redef_conflicts(N, T0, L) :- ( ccl_lang(c), ccl_rc_on, \+ ccl_redef_seen(bl, N, h(_, _)) -> nb_getval('$ccl_conf_fns', Cs), nb_setval('$ccl_conf_fns', [N-L|Cs]), ccl_declare(N, T0) ; true ).   % (a block's own declaration was none of the file's)
+ccl_fn_conflicted(N, L) :- nb_current('$ccl_conf_fns', Cs), Cs \== [], memberchk(N-L, Cs).
 ccl_redef_obj_compat(T00, T10) :- ccl_lang(c), ( X = T00 ; X = T10 ), ck_sub_term(Y, X), compound(Y), Y = typedef(N), atom(N), \+ catch(ccl_typedef_of(N, _), _, fail), !.   % a type's name that nothing declares has its own word (1.6.196)
 ccl_redef_obj_compat(T00, T10) :- ccl_redef_adjust(T00, T0), ccl_redef_adjust(T10, T), catch(ccl_type_canon(T0, K00), _, fail), catch(ccl_type_canon(T, K10), _, fail), !, ccl_canon_unown(K00, K01), ccl_canon_unown(K10, K1), ccl_canon_conv_off(K01, K0), ccl_canon_conv_off(K1, K),
     ( ccl_canon_compat(K0, K) -> true ; ccl_redef_enum_int(K0, K) -> true ; ccl_redef_enum_int(K, K0) ),
