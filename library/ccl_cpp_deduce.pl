@@ -1497,7 +1497,7 @@ cpp_try_ctor(Cands, How, C, As, X, Name) :-
 %% ... AND ITS TRAILING REQUIRES-CLAUSE IS ASKED AS ITS HEAD'S IS (1.6.214; [temp.constr.decl]/3): `template <class P2> Q(const Q<P2> &) requires(P2::den == 1)' was
 %% chosen unasked, and its instance, whose clause named the template's own parameter still, never put out, `undeclared('Q.Q.int')'
 cpp_ctor_holding([], _, _, []).
-cpp_ctor_holding([_-ctor(_, Qs, _, _, _)|Cs], C, As, Hs) :- \+ cpp_ctor_open(C, Qs), !, cpp_ctor_holding(Cs, C, As, Hs).
+cpp_ctor_holding([_-ctor(_, Qs, _, _, _)|Cs], C, As, Hs) :- nb_current('$cpp_copy_init', C), memberchk(explicit, Qs), !, cpp_ctor_holding(Cs, C, As, Hs).   % `explicit(E)' is asked under the deduced parameters (cpp_try_ctor/6): over the unbound ones `explicit(!is_convertible_v<U, T>)' held, and `W<long> w = 5;' had no constructor
 cpp_ctor_holding([TPs-ctor(L, Qs, Ps, Inits, Body)|Cs], C, As, Hs) :-
     length(Ps, NP), cpp_trace(ctor_candidate(C, NP, As)), cpp_conv_enter(Saved),
     (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, ( cpp_signature_holds(C, TPs, Ps, [], As, B), cpp_member_tmpl_req(C, Qs, Ps, B) ))), E, ( ( E = error(not_lowered(W), _) -> cpp_trace(member_refused(C, ctor, W)) ; cpp_trace(member_error(C, ctor, E)) ), fail ), B, ground(As))   % IN ITS OWN CLASS, as a member template's is (0.51)
