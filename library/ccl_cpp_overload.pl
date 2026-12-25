@@ -1303,7 +1303,9 @@ cpp_cand_arg(Mode, _, PT0, A, W, F) :- cpp_type_or_self(PT0, PT), cpp_arg_words(
     cpp_cand_arg_(Mode, RP, PT, B, RB, PC, A, AT, AC, Cat, AS, W, F).
 cpp_read_move(PT, X) :- catch(( ccl_resolve_type(PT, ref(_, _)), cpp_lvalue(X), cpp_arg_type(X, T0), T0 \== unknown, ccl_unref(T0, T), ccl_autodrop_type(T, _) ), _, fail), !.
 cpp_cand_arg_(_, RP, PT, B, _, PC, _, AT, AC, Cat, AS, W, 9) :- PC \== none, AC \== none, ( AC == PC -> true ; cpp_derives(AC, PC) ), !,   % the class's own value, or a derived one: its reference alone may not bind
-    ( RP = ref(_, _) -> cpp_cv_missing(B, AT, Q), ( Q \== none, AC == PC -> W = lose(AS, Q1, N), cpp_lose_words(Q, Q1, N) ; Q \== none -> ir_type_aka(PT, BS), W = known(AS, BS, '') ; Cat == rvalue, \+ cpp_type_const(B), W = lvalue ) ; RP = rref(_, _), Cat == lvalue, W = rvalue ), PT = PT.
+    ( RP = ref(_, _) -> cpp_cv_missing(B, AT, Q), ( Q \== none, AC == PC -> W = lose(AS, Q1, N), cpp_lose_words(Q, Q1, N) ; Q \== none -> ir_type_aka(PT, BS), W = known(AS, BS, '') ; Cat == rvalue, \+ cpp_type_const(B), W = lvalue ) ; RP = rref(_, _), Cat == lvalue, cpp_cand_rref(B, AT, AS, W0), ( W0 = lose(_, _, _), AC \== PC -> ir_type_aka(PT, BS), W = known(AS, BS, '') ; W = W0 ) ), PT = PT.
+%% ... an lvalue for an rvalue reference, which drops a qualifier of it before (1.6.214)
+cpp_cand_rref(B, AT, AS, W) :- cpp_cv_missing(B, AT, Q), ( Q == none -> W = rvalue ; cpp_lose_words(Q, Q1, N), W = lose(AS, Q1, N) ).
 cpp_cand_arg_(_, RP, PT, B, _, PC, _, AT, AC, _, AS, baseo(AS, BS), 9) :- PC \== none, AC \== none, ( RP = ref(_, _) ; RP = rref(_, _) ), cpp_derives(PC, AC), cpp_cv_missing(B, AT, none), !, ir_type_aka(PT, BS).
 cpp_cand_arg_(copy, RP, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- ( PC \== none ; AC \== none ), !, ir_type_aka(PT, BS), ( ( PC == none ; AC == none, \+ RP = rref(_, _) ) -> cpp_cand_fix(B, A, PT, Fix, F) ; Fix = '', F = 9 ).
 cpp_cand_arg_(_, RP, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- PC \== none, !, ( RP = ref(_, B1), cpp_ref_keeps(B1) -> true ; \+ ( cpp_class(PC, _), cpp_converting_ctor(PC, A), \+ cpp_ctor_none(copy, PC, [A]) ), \+ ( cpp_class(PC, _), cpp_class_ctor_any(PC) ) ),   % (a constructor's temporary binds to no lvalue reference to what is not const, 1.6.214)
@@ -1314,7 +1316,7 @@ cpp_cand_arg_(_, RP, PT, B, RB, _, A, AT, _, Cat, AS, W, F) :-
     ;   RP = ref(_, _), cpp_string_literal(A, _), cpp_lit_ref_misfit(PT, B, RB, AT, AS, W0) -> W = W0, F = 9
     ;   RP = ref(_, _), cpp_lvalue_lref_kind(PT, A, K), \+ cpp_string_literal(A, _) -> ( K = drops(Q) -> W = lose(AS, Q1, N), cpp_lose_words(Q, Q1, N), F = 9 ; ir_type_aka(PT, BS), W = known(AS, BS, Fix), cpp_cand_fix(B, A, PT, Fix, F) )
     ;   RP = ref(_, _), Cat == rvalue, cpp_rvalue_lref_pair(PT, A) -> F = 9, ( catch(( ccl_resolve_type(AT, RA), cpp_lref_related(RB, RA) ), _, fail) -> W = lvalue ; ir_type_aka(PT, BS), W = known(AS, BS, '') )
-    ;   RP = rref(_, _), Cat == lvalue, catch(( ccl_resolve_type(AT, RA), cpp_lref_related(RB, RA) ), _, fail) -> F = 9, W = rvalue
+    ;   RP = rref(_, _), Cat == lvalue, catch(( ccl_resolve_type(AT, RA), cpp_lref_related(RB, RA) ), _, fail) -> F = 9, cpp_cand_rref(RB, RA, AS, W)
     ;   cpp_scalar_value_misfit(PT, B, RB, A, AT) -> ccl_resolve_type(AT, RA),
         (   RA = ptr(_, AP), RB = ptr(_, BP), catch(( ccl_strip_quals(AP, AP1), ccl_strip_quals(BP, BP1), cpp_same_type(AP1, BP1) ), _, fail), cpp_cv_missing(BP, AP, Q), Q \== none -> cpp_lose_words(Q, Q1, N), W = lose(AS, Q1, N), F = 9
         ;   RA = ptr(_, AP), RB = ptr(_, BP), cpp_rec_tag(AP, AC1), cpp_rec_tag(BP, BC1), cpp_derives(BC1, AC1) -> ir_type_aka(B, BS), W = basep(AS, BS), F = 9

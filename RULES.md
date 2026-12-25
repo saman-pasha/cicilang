@@ -8660,7 +8660,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   name and the body's own block -- an if's and its else's, a while's, a for's, a switch's, a range-for's -- are one
   scope, so a declaration of the name there, a label's or a case's statement included, is clang++'s `redefinition of
   'x'` at its line; an inner block's declaration hides it. Each built. `redef_*cond.cpp`, `redef_ifinit.cpp`,
-  `redef_ifelse.cpp`, `redef_rangefor.cpp`; `test/cpp/run/condkept.cpp` keeps the forms beside them. (1.6.78)
+  `redef_ifelse.cpp`, `redef_rangefor.cpp`; `test/cpp/run/condkept.cpp` keeps the forms beside them. (1.6.78) A for's
+  loop goes on without that second declaration and its name ends with it (1.6.214, `cpp_rc_redo/4`): `return i;` after
+  it, in the next functions too, had no word. `forredef1.cpp`.
 - A FOR'S CONDITION VARIABLE THAT ITS STEP NAMES ([stmt.for]/1, [stmt.pre]/2; `ccl_cont_goto/3`, `ccl_names_id/2`): `for
   (; int x = next(); s += x)` was `use of undeclared identifier 'x'`, the step standing outside the body's block that
   declares x. The step is the block's last statement, behind a label of the reader's own (`'$fstep1'`), `{ statement
@@ -12674,9 +12676,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   constructor's braces too, a scalar's two items, a value for an array and an item that narrows. The member then stands
   with no initializer (`cpp_dflt_mend/2`). A list whose braces are elided or with a designator is not counted.
   (`J/dflt1.cpp`; 1.6.214)
-- ... AND ITS MEMBER'S TYPE, USED OR NOT (1.6.214; [class.mem.general]/10, [conv.ptr]; `cpp_dflt_fault/3`, `cpp_dflt_plain/1`): `int *p = 4;` of a class whose constructor writes `p(nullptr)`, `int x = "a";` and
-  `int z = nosuch;` were built, since the words came with the constructor that uses the initializer: each is clang++'s error at the member's line, once, and the member stands with none. A value of literals alone is
-  held to the type; one that names a member or a function is asked by the constructor still. `dmiuse1.cpp`, `dmikept1.cpp`.
+- ... AND ITS MEMBER'S TYPE, USED OR NOT (1.6.214; [class.mem.general]/10, [conv.ptr]; `cpp_dflt_fault/3`,
+  `cpp_dflt_plain/1`): `int *p = 4;` of a class whose constructor writes `p(nullptr)`, `int x = "a";` and `int z =
+  nosuch;` were built, since the words came with the constructor that uses the initializer: each is clang++'s error at
+  the member's line, once, and the member stands with none. A value of literals alone is held to the type; one that
+  names a member or a function is asked by the constructor still. `dmiuse1.cpp`, `dmikept1.cpp`. One value in braces for
+  a record's member, `Pl p = {1};` and `static inline Dt d = {21};`, is an aggregate's first item, which that rule had
+  refused, a valid program. `dmibrace1.cpp`.
 - A MEMBER ARRAY'S ELIDED BRACES ARE FILLED ([dcl.init.aggr]/16; `cpp_member_from/6` by `ccl_arr_elide/3`): `int m[2][2]
   = {1, 2, 3, 4};` and `P p[2] = {1, 2, 3, 4};` of a class's member were refused, as was an anonymous union's array with
   an initializer; an array of a class's objects takes each item by its constructor as before. (`J/dflt2.cpp`; 1.6.214)
@@ -15236,7 +15242,7 @@ is in `test/cpp/run/`.
   reference to type 'double' cannot bind to a value of unrelated type 'int'`; `int &r = ci;` over a const int is
   `binding reference of type 'int' to value of type 'const int' drops 'const' qualifier`, where it was `not lowered yet:
   binds_const(r)`; a namespace's `int &g = 4;` was the temporary of static storage that 1.6.131 makes for a const
-  reference. AN RVALUE REFERENCE BINDS NO LVALUE OF ITS OWN TYPE ([dcl.init.ref]/5.4.4; `cpp_rref_lvalue/4`): `int &&e =
+  reference. AN RVALUE REFERENCE BINDS NO LVALUE OF ITS OWN TYPE ([dcl.init.ref]/5.4.4; `cpp_rref_lvalue/3`): `int &&e =
   x;` is `rvalue reference to type 'int' cannot bind to lvalue of type 'int'`; it built. An xvalue binds, a function's
   lvalue binds, and an lvalue of another type makes a temporary. AN LVALUE REFERENCE THAT IS NOT CONST IS ASKED, AND AN
   RVALUE ONE (`cpp_ref_init_asked/1`), in the program's code: a scalar for a class's reference too, `S &r = x;` over an
@@ -15252,6 +15258,10 @@ is in `test/cpp/run/`.
   clang++'s lines; refused, `test/cpp/localref_temp.cpp`, `localref_decltype.cpp`, `localref_unrelated.cpp`,
   `localref_drops.cpp`, `localref_call.cpp`, `localref_rref.cpp`, `localref_class.cpp`, `localref_classtemp.cpp` and
   `globalref_temp.cpp`, the C++ gate's pairs. Eleven copies of the rule broken on purpose are each caught. (1.6.132)
+  Where the reference drops a qualifier of the lvalue, that is said, `binding reference of type 'int' to value of type
+  'const int' drops 'const' qualifier` over `const int &a = 1; int &&b = a;` and a const object of a class or of one
+  derived from it, a candidate's note `1st argument ('const int') would lose const qualifier` (1.6.214;
+  `cpp_rref_words/5`, `cpp_cand_rref/4`). `rrefdrop1.cpp`.
 - ... AND WHAT THE RULE ASKS NOT, OR TAKES AS AN XVALUE (1.6.135; found by the C++ gate over 1.6.134, four run fixtures
   and one refusal of a void value, each a fault of 1.6.132's and 1.6.133's rules): A FUNCTION'S NAME IS AN LVALUE,
   QUALIFIED TOO ([dcl.init.ref]/5.1; `cpp_rvalue_lref_pair/2` asks no reference to a function): `void (&e)(int) =
@@ -30051,6 +30061,14 @@ in the first topic (The ccllib gate).
   written out, are read once more with `'$ccl_keep_parens'` set, and the failing condition, a template's instance's too, takes the
   parentheses where the two trees are one but for them. The note `expanded from macro 'N'` of an assertion that a macro writes is not
   said. `asreq1.c`, `asreq2.cpp`, `asreq3.cpp`. (1.6.214)
+- ... AND A TEMPLATE-ID IN A REQUIREMENT IS WRITTEN WITH ITS ARGUMENTS (1.6.214; `dr_as_name/2`, `dr_as_targ/2`):
+  `static_assert(std::is_same_v<T, int>, "s")` of an instance over a double is `static assertion failed due to
+  requirement 'std::is_same_v<double, int>': s`, a member's of one `Tr<char>::v` and a trait's object
+  `std::is_same<double, int>{}`; each had the message alone. The operand of an `&&` that failed is asked of a trait too
+  (`dr_as_zero/1`). A class template's instance ends at its first false assertion, as clang's does
+  (`cpp_rc_member_asserts/2`). Left: such an instance's words come after the file's own, where clang says them at the
+  use that asked it, and of a plain class's several false assertions the first alone. `tmplreq1.cpp`, `tmplreq2.cpp`,
+  `tmplreq3.cpp`. (1.6.214)
 - A NAME BEFORE A `*` IS NO TYPE WHERE IT IS AN OBJECT (1.6.214; `dr_en_type_like/1`): the search of a name's declaration in the file's
   tokens took the `* b` of `static_assert((a * b) == 6);` for a parameter's, and the next assertion of the constexpr `b`, valid C++,
   was refused, `function parameter 'b' with unknown value`. `constprod1.cpp`. (1.6.214)

@@ -2933,6 +2933,7 @@ cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT
 %% member named 'm' in 'S'', and `s.r(i)' over `r(int &&)' built
 cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), catch(cpp_cand_arg(call, fn, PT, A, V, _), _, fail), cpp_cand_arg_word(V, PT, A, W).
 cpp_cand_arg_word(known(AS, XS, _), _, init([item([], X)]), param_mismatch(XS, Cat, AS)) :- !, ( cpp_arg_lvalue(X) -> Cat = lvalue ; Cat = rvalue ).
+cpp_cand_arg_word(known(_, _, _), PT, A, W) :- cpp_ref_class_lvalue(PT, A, W), !.   % a const lvalue of a derived class for an rvalue reference (1.6.214)
 cpp_cand_arg_word(known(AS, _, _), PT, A, W) :- !, ccl_unref(PT, X), ir_type_aka(X, XS), ( ( cpp_arg_lvalue(A) ; cpp_string_literal(A, _) ) -> Cat = lvalue ; Cat = rvalue ), cpp_arg_type(A, AT0), ccl_unref(AT0, AT),
     (   cpp_rec_tag(X, C), ( PT = ref(_, _) ; PT = rref(_, _) ), \+ cpp_rec_tag(AT, _) -> ( Cat == lvalue -> W = ref_lvalue_bind(XS, AS) ; W = ref_rvalue_bind(XS, AS) )
     ;   cpp_rec_tag(X, C) -> cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, XS), Ns, W)
