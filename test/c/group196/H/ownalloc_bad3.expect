@@ -1,0 +1,1 @@
+ownalloc_bad3.cpp:7: error: a borrow consumed: 'p' in call(id(free),[id(p)]) (function Arena.deallocate.int_p.size_t)

@@ -1,0 +1,1 @@
+whole_bad1.c:7: error: owner overwritten while live: 'h->a' in assign(=,deref(id(h)),call(id(mk),[])) (function main)

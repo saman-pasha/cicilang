@@ -1,0 +1,1 @@
+whole_bad4.c:6: error: a value that owns what it points to, copied out of a place that a borrow reaches -- the place's object frees it still: 't' in assign(=,id(t),deref(id(p))) (function main)
