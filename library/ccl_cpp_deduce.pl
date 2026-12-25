@@ -469,7 +469,7 @@ cpp_instantiate_function_emit(F, TPs, B, L0, Sto00, Ret, Ps, V0, Body, Name) :-
     ;   Sto0 = StoP ),
     (   cpp_fspec_for(F, L0, TPs, B, Ret10, Ps10, function(L, Sto, Ret1, _, Ps1, V, Body1)) -> cpp_deleted_body_check(Body1, function, F), cpp_trace(explicit_specialization(F, Name)), ISig = fsig(free, none, F, Ret1, Ps1, V, [], none)   % the instance IS the explicit specialization (0.129)
     ;   L = L0, Sto = Sto0, Ret1 = Ret10, Ps1 = Ps10, V = V0, Body1 = Body10, ISig = fsig(free, none, F, Ret, Ps, V0, [], ta(TPs, B)) ),   % what its own name says (0.166): the pattern, with its arguments
-    cpp_as_lib(Lib, ( cpp_with_fsig(inst(Name, ISig), cpp_isolated(( cpp_plain_params(Ps1, Ps2), ( Ret1 = base(Q1, [auto]) -> ( memberchk(decltype_auto, Q1) -> cpp_decltype_auto_ret(none, Ps2, Body1, Ret2), ( Ret2 == none -> cpp_refuse(0, auto_result(F)) ; true ) ; cpp_lambda_ret(Ps2, Body1, Ret2) ) ; cpp_decltype_ret(Ret1, Ps1, Ret2) -> true ; cpp_type(Ret1, Ret2) ),
+    cpp_as_lib(Lib, ( cpp_with_fsig(inst(Name, ISig), cpp_isolated(( cpp_plain_params(Ps1, Ps2), ( Ret1 = base(Q1, [auto]) -> ( memberchk(decltype_auto, Q1) -> cpp_decltype_auto_ret(none, Ps2, Body1, Ret2), ( Ret2 == none -> cpp_refuse(0, auto_result(F)) ; true ) ; cpp_lambda_ret(Ps2, Body1, Ret2), cpp_ret_constrained(L, Ret1, Ret2) ) ; cpp_decltype_ret(Ret1, Ps1, Ret2) -> true ; cpp_type(Ret1, Ret2) ),
                                      ccl_declare(Name, fn(Ret2, Ps2, V)), cpp_note_defaults(Name, Ps1), cpp_note_typed(Name, Ret1, fn(Ret2, Ps2, V)),
                                      ( Body1 == none -> cpp_nx_sto(Sto, StoD, CondD), ( CondD == none -> true ; assertz('$cpp_nxdef'(Name, none, CondD, Ps2)) ),
                                                         Items = [declaration(L, StoD, Ret2, [var(Name, fn(Ret2, Ps2, V), none)])]   % declared, not defined: a declaration, never a bodyless function
@@ -741,8 +741,8 @@ cpp_match(base(_, [typedef(X)]), AT, TPs, B, B) :- cpp_template_id(X, N, Sub), \
     \+ cpp_instance_or_base(AT, N, _, _), cpp_tparam_names(TPs, Ns), forall(member(E, Sub), cpp_elem_nondeduced(E, TPs, Ns)), !.
 cpp_match(base(_, [typedef(X)]), AT, TPs, B0, B) :- cpp_template_id(X, N, Sub), !,                  % f(H<T>), f(vector<T>): the argument an instance of N, or of what H is bound to
     ( memberchk(tparam(template, N, _), TPs) -> Want = any ; catch(cpp_nested_template(N, MN), _, fail) -> Want = MN ; Want = N ),   % a MEMBER CLASS TEMPLATE named short in its class is its registered name (0.115): `__get_current(const __iterator<_AnyConst> &)', a static member template of elements_view's sentinel
-    (   cpp_instance_or_base(AT, Want, N1, SubArgs), \+ cpp_targs_pinned(Sub, SubArgs, TPs, B0)
-    ->  ( cpp_base_twice(AT, Want, N1, SubArgs, Sub, TPs, B0) -> cpp_refuse(0, deduction_failed(N)) ; true ), ( Want == any -> ( memberchk(N-tname(N0), B0) -> N0 == N1, B1 = B0 ; B1 = [N-tname(N1)|B0] ) ; B1 = B0 ),
+    (   cpp_instance_or_base(AT, Want, N1, SubArgs), ( catch('$cpp_lib'(N), _, fail) -> Lb = yes ; Lb = no, \+ cpp_targs_pinned(Sub, SubArgs, TPs, B0) )   % (a library class's template is asked nothing of it, 1.6.219: `std::strong_order(1, 2)' over libc++'s __priority_tag failed with no word)
+    ->  ( Lb == no, cpp_base_twice(AT, Want, N1, SubArgs, Sub, TPs, B0) -> cpp_refuse(0, deduction_failed(N)) ; true ), ( Want == any -> ( memberchk(N-tname(N0), B0) -> N0 == N1, B1 = B0 ; B1 = [N-tname(N1)|B0] ) ; B1 = B0 ),
         cpp_match_targs(Sub, SubArgs, TPs, B1, B)
     ;   cpp_refuse(0, deduction_failed(N)) ).                                                         % not an instance: no candidate
 cpp_match(fn(R, Ps, V), AT, TPs, B0, B) :- !, cpp_match_fnconv(fn(R, Ps, V), AT, TPs, B0, B).   % a FUNCTION TYPE as a parameter or a template argument is matched exactly, never decayed ([temp.deduct.type]): `operator==(const function<_Rp(_ArgTypes...)> &, nullptr_t)' deduces both from function<int(int)>

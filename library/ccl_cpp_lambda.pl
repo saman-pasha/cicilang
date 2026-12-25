@@ -641,7 +641,7 @@ cpp_bound_list([A|As], Ns) :- cpp_bound(A, N1), cpp_bound_list(As, N2), append(N
 cpp_lambda_written_ret(Ret0, Ps, Ret) :- cpp_in_frame(( ccl_declare_params(Ps), cpp_type(Ret0, Ret) )).
 cpp_lambda_ret(Ps, Body, Ret) :- cpp_lambda_ret(none, Ps, Body, Ret).
 cpp_lambda_auto_ret(Ctx, base(Q, [auto]), Ps, Body, Ret) :- memberchk(decltype_auto, Q), !, cpp_decltype_auto_ret(Ctx, Ps, Body, Ret0), ( Ret0 == none -> cpp_rc_no_result(none, Ps, Body, Ret) ; Ret = Ret0 ).
-cpp_lambda_auto_ret(Ctx, base(_, [auto]), Ps, Body, Ret) :- !, cpp_lambda_ret(Ctx, Ps, Body, Ret).
+cpp_lambda_auto_ret(Ctx, base(Q, [auto]), Ps, Body, Ret) :- !, cpp_lambda_ret(Ctx, Ps, Body, Ret), cpp_ret_constrained(0, base(Q, [auto]), Ret).
 cpp_lambda_auto_ret(Ctx, Ret0, Ps, Body, Ret) :- Ret0 =.. [K, Q, base(QA, [auto])], cpp_lambda_ret_mode(Ctx, Ps, Body, keep, T0, Lv), ccl_unref(T0, T1), cpp_merge_quals(QA, T1, T), cpp_ref_auto_result(K, Q, T, Lv, Ret).
 %% A `decltype(auto)' RESULT IS THE FIRST RETURN'S decltype ([dcl.type.auto.deduct]/5; 0.132), the return desugared in the
 %% context as an `auto' result's is: an unparenthesized name or member access its DECLARED type, any other expression its

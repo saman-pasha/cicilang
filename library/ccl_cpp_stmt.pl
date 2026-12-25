@@ -607,7 +607,7 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 %% The condition is MANIFESTLY CONSTANT-EVALUATED ([expr.const]/20), so it folds with std::is_constant_evaluated() true (cpp_with_ce/1):
 %% libc++'s constexpr std::sort takes its constant road, `__partial_sort', where `__libcpp_is_constant_evaluated()' is true, and
 %% the run-time one ends in the library's compiled `std::__sort', which no evaluator folds (ftmconstexpr20.cpp, 0.257)
-cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no) -> ( integer(L), L > 0 -> nb_setval('$cpp_line', L) ; true ) ; \+ nb_current('$cpp_uneval', yes) ),
+cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no), ck_sub_term(Y0, E), nonvar(Y0), Y0 = requires_expr(RPs, RRs) -> cpp_req_hard(Ctx, RPs, RRs) ; true ), ( nb_getval('$cpp_in_lib', no) -> ( integer(L), L > 0 -> nb_setval('$cpp_line', L) ; true ) ; \+ nb_current('$cpp_uneval', yes) ),
     cpp_eval_watch, cpp_ub_during(L, catch(( cpp_expr(Ctx, E, E1), ( nb_getval('$cpp_in_lib', no), E = bin(CO, _, _), memberchk(CO, ['==', '!=']), cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_with_ce(cpp_const_bool(E1, V0)) -> true ; nb_getval('$cpp_in_lib', no), ( cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_eval_truth(E1, V0) -> true ; cpp_assert_object(E1, E2), cpp_const_bool(E2, V0) ) ) ), _, fail), R, U),
     ( nb_getval('$cpp_eval_why', none), cpp_ub_refused(U, L, ['static assertion expression is not an integral constant expression']) -> V = unfolded ; R == yes, \+ U = ub(_, _) -> V = V0 ; nb_getval('$cpp_in_lib', no), catch(cpp_assert_truth(Ctx, L, E, V1), _, fail) -> V = V1 ; V = unfolded ),   % ... a floating condition by its conversion to a bool, `static_assert(d);' ([conv.bool]; 1.6.196): it was refused
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), !,
@@ -733,22 +733,34 @@ cpp_promise_class(C) :- ccl_declared('$promise', T), cpp_class_of_type(T, C).
 %% get_return_object, each at the function's line but the co_return's at its own; a missing unhandled_exception is clang++'s
 %% `'promise_type' is required to declare the member 'unhandled_exception()''. They were named in the skeleton's order by the
 %% lowering's `no member named', get_return_object first. A library's promise is not asked
-cpp_coro_members_check(PT, Ss) :- catch(cpp_type(PT, T), _, fail), cpp_class_of_type(T, C), \+ cpp_lib_class(C), !,
-    ( nb_current('$cpp_item_line', FL0), integer(FL0) -> ( nb_current('$ccl_fnlines', Fs), memberchk(fl(FL0, NL), Fs) -> FL = NL ; FL = FL0 ) ; FL = 0 ),   % the declarator's line (1.6.98, ccl_fn_line_note/2)
-    (   cpp_coro_member_missing(C, Ss, FL, M, ML, K)
-    ->  ( catch(ir_type_aka(base([], [typedef(C)]), A), _, fail) -> true ; A = C ),
-        ( K == required -> atomic_list_concat(Ps, '::', A), last(Ps, P), cpp_refuse(ML, coro_required_member(P, M)) ; cpp_refuse(ML, member_ref_none(M, A)) )
-    ;   true ).
+cpp_coro_members_check(PT, Ss) :- catch(cpp_type(PT, T), _, fail), cpp_class_of_type(T, C), \+ cpp_lib_class(C), !, cpp_coro_fn_line(FL),
+    ( catch(ir_type_aka(base([], [typedef(C)]), A), _, fail) -> true ; A = C ), findall(ML-W, cpp_coro_member_missing(C, A, Ss, FL, ML, W), Fs0),
+    ( Fs0 \== [] -> Fs = Fs0 ; findall(ML-W, cpp_coro_member_late(C, A, FL, ML, W), Fs1), ( Fs1 = [F1|_] -> Fs = [F1] ; Fs = [] ) ),
+    ( Fs == [] -> true ; Fs = [L1-W1] -> cpp_refuse(L1, W1) ; Fs = [L1-_|_], cpp_refuse(L1, faults(Fs)) ).   % each `co_return' whose member is not there after the first of the suspends (1.6.219)
 cpp_coro_members_check(_, _).
-cpp_coro_member_missing(C, _, FL, M, FL, named) :- member(M, [initial_suspend, final_suspend]), \+ cpp_has_member(C, M), !.
-cpp_coro_member_missing(C, Ss, _, M, RL, named) :- cpp_first_co_return(Ss, RL, E), ( E == none -> M = return_void ; M = return_value ), \+ cpp_has_member(C, M), !.
-cpp_coro_member_missing(C, _, FL, unhandled_exception, FL, required) :- \+ cpp_has_member(C, unhandled_exception), !.
-cpp_coro_member_missing(C, _, FL, get_return_object, FL, named) :- \+ cpp_has_member(C, get_return_object), !.
+cpp_coro_fn_line(FL) :- ( nb_current('$cpp_item_line', FL0), integer(FL0) -> ( nb_current('$ccl_fnlines', Fs), memberchk(fl(FL0, NL), Fs) -> FL = NL ; FL = FL0 ) ; FL = 0 ).   % the declarator's line (1.6.98, ccl_fn_line_note/2)
+cpp_coro_promised(Ret, Params, PT) :- nb_getval('$cpp_in_lib', no), \+ catch('$cpp_spec'(coroutine_traits, _, _, _), _, fail), \+ catch(( cpp_type(PT, T), cpp_class_of_type(T, _) ), _, fail), findall(X, ( member(P, Params), cpp_coro_param_type(P, X) ), Ts),
+    findall(S, ( member(Y, [Ret|Ts]), catch(cpp_type(Y, Y1), _, fail), ir_type_aka(Y1, S) ), Ss), length(Ts, N), length(Ss, N1), N1 =:= N + 1, !, atomic_list_concat(Ss, ', ', S1), cpp_coro_fn_line(FL), cpp_refuse(FL, fault(['this function cannot be a coroutine: ''std::coroutine_traits<', S1, '>'' has no member named ''promise_type''']) ).
+cpp_coro_promised(_, _, _).
+cpp_coro_member_missing(C, A, _, FL, FL, member_ref_none(M, A)) :- once(( member(M, [initial_suspend, final_suspend]), \+ cpp_has_member(C, M) )).
+cpp_coro_member_missing(C, A, Ss, _, RL, member_ref_none(M, A)) :- cpp_co_word(Ss, co_return(RL, E)), ( E == none -> M = return_void ; M = return_value ), \+ cpp_has_member(C, M).
+cpp_coro_member_late(C, A, FL, FL, member_ref_none(get_return_object, A)) :- \+ cpp_has_member(C, get_return_object).
+cpp_coro_member_late(C, A, FL, FL, coro_required_member(P, unhandled_exception)) :- \+ cpp_has_member(C, unhandled_exception), atomic_list_concat(Ps, '::', A), last(Ps, P).
+%% the coroutine's words of a body in their order, no lambda's
+cpp_co_word(T, W) :- compound(T), ( ( T = co_return(_, _) ; T = co_await(_) ; T = co_yield(_) ), W = T ; \+ T = lambda(_, _, _, _), T =.. [_|As], member(A, As), cpp_co_word(A, W) ).
+%% A BODY THAT CAN BE NO COROUTINE (1.6.219; [basic.start.main]/3, [dcl.fct.def.coroutine]/1, /3, clang's ActOnCoroutineBodyStart): main's, `'co_return' cannot be used in the 'main'
+%% function'; one of a file with no <coroutine>, at each of the three words, where the promise's first member was asked; and one whose result has no promise_type
+cpp_coro_can(Ss) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_fsig', fsig(free, _, main, _, _, _, _, _)), !, once(cpp_co_lined(Ss, 0, K, L)), cpp_refuse(L, fault(['''', K, ''' cannot be used in the ''main'' function'])).
+cpp_coro_can(Ss) :- nb_getval('$cpp_in_lib', no), \+ ccl_known_template(coroutine_traits), \+ catch('$cpp_spec'(coroutine_traits, _, _, _), _, fail), !,
+    findall(L-fault(['std::coroutine_traits type was not found; include <coroutine> before defining a coroutine']), cpp_co_lined(Ss, 0, _, L), Fs), Fs = [L1-W1|R], ( R == [] -> cpp_refuse(L1, W1) ; cpp_refuse(L1, faults(Fs)) ).
+cpp_coro_can(_).
+cpp_co_lined(T, L0, K, L) :- compound(T), ( arg(1, T, L1), integer(L1), L1 > 0, functor(T, TF, _), cpp_line_functor(TF) -> L2 = L1 ; T = co_return(L1, _), integer(L1), L1 > 0 -> L2 = L1 ; L2 = L0 ),
+    ( ( T = co_return(_, _), K = co_return ; T = co_await(_), K = co_await ; T = co_yield(_), K = co_yield ), L = L2 ; \+ T = lambda(_, _, _, _), T =.. [_|As], member(A, As), cpp_co_lined(A, L2, K, L) ).
 cpp_first_co_return(T, L, E) :- compound(T), ( T = co_return(L, E) -> true ; \+ T = lambda(_, _, _, _), T =.. [_|As], member(X, As), cpp_first_co_return(X, L, E) ), !.
 %% the body is a coroutine's when it holds one of the three forms outside a lambda
 cpp_has_coro(T) :- compound(T), \+ T = lambda(_, _, _, _), ( ( T = co_return(_, _) ; T = co_await(_) ; T = co_yield(_) ) -> true ; T =.. [_|As], member(A, As), cpp_has_coro(A) ), !.
 cpp_coro_skeleton(_, _, Body, Body) :- \+ cpp_has_coro(Body), !.
-cpp_coro_skeleton(Ret, Params, block(Ss), block(Sk)) :- ( cpp_promise_type(Ret, Params, PT) -> true ; cpp_refuse(0, coroutine_result(Ret)) ), cpp_coro_members_check(PT, Ss),
+cpp_coro_skeleton(Ret, Params, block(Ss), block(Sk)) :- cpp_coro_can(Ss), ( cpp_promise_type(Ret, Params, PT) -> true ; PT = Ret ), cpp_coro_promised(Ret, Params, PT), cpp_coro_members_check(PT, Ss),
     ( Ss = [S1|_], arg(1, S1, L), integer(L) -> true ; L = 0 ), P = id('$promise'), append(Ss, [coro_falloff(L)], Ss2),
     cpp_promise_init(PT, Params, Init), cpp_coro_guard(L, P, block(Ss2), Guarded),
     findall(A, ( member(Pm, Params), cpp_coro_param_arg(Pm, A) ), AllocArgs),
@@ -2176,7 +2188,7 @@ cpp_auto_deduce_or_refuse(L, N, T0, IT, T) :- ( cpp_auto_deduce(T0, IT, T) -> tr
     ; T0 = ptr(_, base(_, [auto])), ccl_unref(IT, IT1), catch(ccl_resolve_type(IT1, base(_, _)), _, fail) -> cpp_strip_quals(IT1, _, IT2), ir_type_text(IT2, W), cpp_refuse(L, auto_misfit(N, 'auto *', W)) ; fail ).   % ... and a value that is no pointer (1.6.214)
 cpp_auto_bind(base(Q, [auto]), IT, T) :- !, ( select(constrained(C, As), Q, Q1) -> cpp_constrained_ok(C, As, IT) ; Q1 = Q ), ccl_add_quals(Q1, IT, T).
 cpp_auto_bind(P, IT, T) :- cpp_auto_deduce(P, IT, T).
-cpp_constrained_ok(C, As, T) :- ( cpp_concept_holds(C, [T|As]) -> true ; nb_getval('$cpp_in_lib', no) -> cpp_unsat_with(tmpl(C, As), T, E), nb_setval('$cpp_unsat', e(E)), ( As == [] -> S = C ; dr_as_text(tmpl(C, As), 0, S) ), ir_type_aka(T, TS), cpp_refuse_stmt(deduced_unsatisfied(TS, S)) ; cpp_refuse(0, constraint_not_satisfied(C)) ).   % `deduced type 'double' does not satisfy 'Small'' (1.6.214)
+cpp_constrained_ok(C, As, T) :- ( cpp_concept_holds(C, [T|As]) -> true ; nb_getval('$cpp_in_lib', no) -> cpp_unsat_with(tmpl(C, As), T, E), ( catch(cpp_unsat(E, E, at(line(0), []), 0, because, [_|Ns]), _, fail) -> nb_setval('$ir_fail_note', gnotes(Ns)) ; true ), ( As == [] -> S = C ; dr_as_text(tmpl(C, As), 0, S) ), ir_type_aka(T, TS), cpp_refuse_stmt(deduced_unsatisfied(TS, S)) ; cpp_refuse(0, constraint_not_satisfied(C)) ).   % `deduced type 'double' does not satisfy 'Small'' (1.6.214)
 %% the template's name, bare or NAMESPACE-qualified (0.112): libc++ 18 writes `__format::__parse_number_result __r = ...'
 cpp_ctad_name(TN, TN) :- atom(TN), !.
 cpp_ctad_name(scoped(Path, TN), TN) :- atom(TN), \+ cpp_scope_class(Path, _).

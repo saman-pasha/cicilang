@@ -725,7 +725,7 @@ cpp_defaulted_cmp(Op, L, Qs, Ret0, Ps, V, All, method(L, [constexpr|Qs], Ret, op
     findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_typed(MT), cpp_cmp_pieces(MT, id(N), member(id(O), N), Pcs), member(Pc, Pcs) ), P1), append(P0, P1, Pieces),
     (   Op == '=='
     ->  Ret = base([], [bool]), cpp_eq_conj(Pieces, Cond), Body = block([return(L, Cond)])
-    ;   cpp_defaulted_ordering(Ret0, Pieces, Ret, RetC),                                               % <compare>'s class where the header is in (0.101), the int of 0.42 without it
+    ;   cpp_at_line(L, cpp_defaulted_ordering(Ret0, Pieces, Ret, RetC)),                                               % <compare>'s class where the header is in (0.101), the int of 0.42 without it
         findall(if(L, bin('!=', assign('=', id('$c'), Sign), int(0)), return(L, RV), none), ( member(pc(A, B, PcT), Pieces), cpp_cmp_sign(RetC, PcT, A, B, Sign), cpp_ordering_ret(RetC, id('$c'), RV) ), Ifs),   % a piece's sign as `>' minus `<': a member of a class with its own `<=>' answers the class, whose `>' and `<' the rewritten candidates take
         D = declaration(L, none, base([], [int]), [var('$c', base([], [int]), int(0))]), cpp_ordering_ret(RetC, int(0), R0), append([D|Ifs], [return(L, R0)], B1), Body = block(B1) ).
 %% ... EACH BASE, IN THEIR ORDER (1.6.214; [class.compare.default]/6): the first alone was compared, and by a friend none -- `x == w' over two objects that differ in their
@@ -737,6 +737,7 @@ cpp_cmp_base_pieces(Bases, X, Y, Ps) :- ( Bases = [B0], cpp_base_name_of(B0, BN)
 %% strong_ordering) when <compare> is in, else an int
 cpp_defaulted_ordering(Ret0, _, Ret0, C) :- Ret0 \= base(_, [auto]), catch(cpp_type(Ret0, T), _, fail), cpp_class_of_type(T, C), memberchk(C, [strong_ordering, weak_ordering, partial_ordering]), !.
 cpp_defaulted_ordering(_, Pieces, base([], [typedef(C)]), C) :- ( member(pc(_, _, PT), Pieces), cpp_float_piece(PT) -> Kind = partial ; Kind = strong ), cpp_ordering_class(Kind, C), !.
+cpp_defaulted_ordering(base(_, [auto]), Pieces, _, _) :- nb_getval('$cpp_in_lib', no), ( member(pc(_, _, PT), Pieces), cpp_float_piece(PT) -> Kind = partial ; Kind = strong ), atomic_list_concat(['cannot default ''operator<=>'' because type ''std::', Kind, '_ordering'' was not found; include <compare>'], W), cpp_refuse_stmt(fault([W])).   % (1.6.219; [class.spaceship]/2)
 cpp_defaulted_ordering(_, _, base([], [int]), none).
 cpp_float_piece(PT) :- PT \== none, ccl_is_float(PT).
 %% A FLOATING PIECE OF A DEFAULTED `<=>' THAT ANSWERS partial_ordering IS UNORDERED WHERE EITHER SIDE IS A NaN
@@ -1227,7 +1228,7 @@ cpp_note_static_abi(Qs, Name) :- memberchk(static, Qs), atom(Name), \+ '$cpp_sta
 cpp_note_static_abi(_, _).
 %% `auto f()': the first return's expression, desugared (an instance's call has a type only then), typed
 cpp_method_ret(C, base(Q, [auto]), Params, Body0, Ret) :- Body0 \== none, memberchk(decltype_auto, Q), !, cpp_decltype_auto_ret(C, Params, Body0, Ret0), ( Ret0 == none -> cpp_rc_no_method_result(C, Params, Body0, Ret) ; Ret = Ret0 ).
-cpp_method_ret(C, base(_, [auto]), Params, Body0, Ret) :- Body0 \== none, !, catch(cpp_in_frame(cpp_method_auto_ret(C, Params, Body0, Ret1)), error(not_lowered(lambda_result_type), _), Ret1 = none), ( Ret1 == none -> cpp_rc_no_method_result(C, Params, Body0, Ret) ; Ret = Ret1 ),
+cpp_method_ret(C, base(QR, [auto]), Params, Body0, Ret) :- Body0 \== none, !, catch(cpp_in_frame(cpp_method_auto_ret(C, Params, Body0, Ret1)), error(not_lowered(lambda_result_type), _), Ret1 = none), ( Ret1 == none -> cpp_rc_no_method_result(C, Params, Body0, Ret) ; Ret = Ret1 ), ( memberchk(constrained(_, _), QR), nb_current('$cpp_fsig', fsig(_, _, M0, _, Ps0, _, _, _)), ( catch(cpp_class(C, cls(_, _, Ms0, _, _, _)), _, fail), member(method(L0, _, _, M1, Ps1, _, _), Ms0), M1 == M0, Ps1 == Ps0 ; catch('$cpp_mt'(C, M0, _, method(L0, _, _, _, _, _, _)), _, fail) ) -> true ; L0 = 0 ), cpp_ret_constrained(L0, base(QR, [auto]), Ret),
     ( nb_current('$cpp_fsig', fsig(member, C, M, _, _, _, _, _)), atom(M), \+ '$cpp_auto_member'(C, M) -> assertz('$cpp_auto_member'(C, M)) ; true ).   % a plain `auto' member, its returns asked alike (1.6.78, cpp_auto_fn_now/1)
 %% ... `auto &', `const auto &' and `auto &&' (0.121): the first return's type under the reference its form says (cpp_ref_auto_result), as a plain function's is
 cpp_method_ret(C, Ret0, Params, Body0, Ret) :- Body0 \== none, Ret0 =.. [K, Q, base(QA, [auto])], memberchk(K, [ref, rref]), !,

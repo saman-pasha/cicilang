@@ -297,7 +297,7 @@ cpp_expr(Ctx, bin('<=>', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, 
 %% A CONCEPT-ID IN AN EXPRESSION is a prvalue of type bool ([temp.names]/8; 0.109): `(int) std::same_as<A, B>'
 cpp_expr(_, X, bool(V)) :- ( X = id(tmpl(C, Args)) ; X = tmpl(C, Args) ; X = scoped(_, tmpl(C, Args)) ; X = id(scoped(_, tmpl(C, Args))) ), atom(C), cpp_concept_known(C), !,
     ( catch(cpp_concept_holds(C, Args), error(not_lowered(_), _), fail) -> V = true ; V = false ).
-cpp_expr(_, requires_expr(Ps, Rs), bool(V)) :- !, ( catch(cpp_satisfied(requires_expr(Ps, Rs)), error(not_lowered(_), _), fail) -> V = true ; V = false ).   % A REQUIRES-EXPRESSION IS A bool PRVALUE ([expr.prim.req]/1; 0.110): `enable_view = derived_from<T, view_base> || requires { ... }', taken apart as code it folded to nothing
+cpp_expr(Ctx, requires_expr(Ps, Rs), bool(V)) :- !, cpp_req_hard(Ctx, Ps, Rs), ( catch(cpp_satisfied(requires_expr(Ps, Rs)), error(not_lowered(_), _), fail) -> V = true ; V = false ).   % A REQUIRES-EXPRESSION IS A bool PRVALUE ([expr.prim.req]/1; 0.110): `enable_view = derived_from<T, view_base> || requires { ... }', taken apart as code it folded to nothing
 cpp_expr(Ctx, noexcept_expr(E), bool(V)) :- !, ( cpp_dep_operand(E), catch(cpp_isolated(cpp_expr(Ctx, E, E1)), _, fail) -> cpp_dep_uneval(E1) ; true ), ( cpp_nx_throws(Ctx, E) -> V = false ; V = true ).
 cpp_expr(Ctx, co_await(E), X) :- !, cpp_coro_operand(E, Op0), cpp_coro_awaiter(Ctx, Op0, Op), cpp_expr(Ctx, co_await_raw(Op, normal), X).
 cpp_expr(Ctx, co_yield(E), X) :- !, cpp_expr(Ctx, co_await_raw(call(member(id('$promise'), yield_value), [E]), normal), X).
@@ -1310,15 +1310,31 @@ cpp_static_through_object(C, N, id(Name)) :- cpp_static_use(C, N, Name).
 %% `std::strong_ordering' for integers and pointers, `std::partial_ordering' for floating operands, each libc++'s own
 %% class -- one `signed char' holding -1, 0, 1, and -127 for unordered (`_NCmpResult::__unordered') -- built as the
 %% aggregate its private constructor would build, so `o < 0', `o == 0', `std::is_lt(o)' and `o == strong_ordering::
-%% greater' go to the hidden friends the header writes. A program that writes `<=>' without <compare> keeps the
-%% int of 0.42 (C++ calls it ill-formed; the int is what those programs printed).
+%% greater' go to the hidden friends the header writes. Without <compare> the class is not there, and the comparison is
+%% ill-formed ([expr.spaceship]/1, [cmp.categories.pre]/3; 1.6.219): it was an int, taken with no word.
+%% EACH OPERAND IS EVALUATED ONCE (1.6.219): the two comparisons that make the value named each operand twice, and `nx() <=> nx()'
+%% called nx four times, `i++ <=> 2' stepped i twice, `*p++ <=> *q++' stepped each pointer twice, with no word, in every version since
+%% 0.101. An operand that has an effect is held in a variable, and so are the two of one name, or of an integer and a floating type, whose words are said once
 cpp_scalar_ordering(A, B, E) :-
     ( ( cpp_arg_type(A, AT), ccl_is_float(AT) ; cpp_arg_type(B, BT), ccl_is_float(BT) ) -> Kind = partial ; Kind = strong ),
-    cpp_ordering_class(Kind, C), !,
-    Sign = bin('-', bin('>', A, B), bin('<', A, B)),
-    ( Kind == partial -> V = cond(bin('&&', bin('==', A, A), bin('==', B, B)), Sign, int(-127)) ; V = Sign ),
-    cpp_ordering_value(C, V, E).
+    ( nb_getval('$cpp_in_lib', no) -> cpp_spaceship_operands(A, B) ; true ),
+    ( cpp_ordering_class(Kind, C) -> true ; nb_getval('$cpp_in_lib', no) -> atomic_list_concat(['cannot use builtin operator ''<=>'' because type ''std::', Kind, '_ordering'' was not found; include <compare>'], W), cpp_refuse_stmt(fault([W])) ; fail ), !,
+    ( cpp_spaceship_held(A, B, T) -> cpp_spaceship_hold(A, T, A1, D1), cpp_spaceship_hold(B, T, B1, D2) ; A1 = A, B1 = B, D1 = none ),
+    ( Kind == partial -> V0 = cond(bin('<', A1, B1), int(-1), cond(bin('>', A1, B1), int(1), cond(bin('==', A1, B1), int(0), int(-127)))) ; V0 = bin('-', bin('>', A1, B1), bin('<', A1, B1)) ),
+    ( D1 == none -> V = V0 ; V = stmt_expr(block([D1, D2, expr(0, V0)])) ), cpp_ordering_value(C, V, E).
 cpp_scalar_ordering(A, B, bin('-', bin('>', A, B), bin('<', A, B))).
+cpp_spaceship_held(A, B, T) :- ( cpp_term_calls(A) -> true ; cpp_term_calls(B) -> true ; ir_same_operand(A, B) -> true ; cpp_arg_type(A, TA), cpp_arg_type(B, TB), ( ccl_is_float(TA) -> \+ ccl_is_float(TB) ; ccl_is_float(TB) ) ), !, ( catch(cpp_spaceship_common(A, B, T0), _, fail) -> T = T0 ; T = none ).
+cpp_spaceship_common(A, B, T) :- cpp_arg_type(A, TA0), cpp_arg_type(B, TB0), ccl_unref(TA0, TA1), ccl_unref(TB0, TB1), ccl_resolve_type(TA1, TA), ccl_resolve_type(TB1, TB), ( ccl_is_float(TA) ; ccl_is_float(TB) ), ccl_usual(TA, TB, T).
+cpp_spaceship_hold(X, T0, id(N), declaration(0, none, T, [var(N, T, X)])) :- ccl_gensym('$cmp', N), ( T0 \== none -> T = T0 ; cpp_arg_type(X, T1), T1 \== unknown, cpp_decayed(T1, T) ), ccl_declare(N, T).
+%% ... the operands that the built-in operator takes not ([expr.spaceship]/2 to /7): one bool, two enumerations, a null pointer's constant; and one whose usual conversion narrows
+cpp_spaceship_operands(A, B) :- cpp_arg_type(A, TA0), cpp_arg_type(B, TB0), TA0 \== unknown, TB0 \== unknown, ccl_unref(TA0, TA), ccl_unref(TB0, TB), catch(( ccl_resolve_type(TA, RA), ccl_resolve_type(TB, RB) ), _, fail), !,
+    (   ( ( A == nullptr ; B == nullptr ) -> true ; ir_bool_type(RA) -> \+ ir_bool_type(RB) ; ir_bool_type(RB) -> true ; cpp_enum_named(TA, EA), cpp_enum_named(TB, EB), EA \== EB ) -> cpp_spaceship_text(A, TA, SA), cpp_spaceship_text(B, TB, SB), cpp_refuse_stmt(fault(['invalid operands to binary expression (''', SA, ''' and ''', SB, ''')']))
+    ;   ccl_is_integer(RA), ccl_is_integer(RB), ccl_usual(RA, RB, T), \+ ir_signed(T), ( X = A, TX = TA, RX = RA ; X = B, TX = TB, RX = RB ), ir_signed(RX) -> ir_type_aka(TX, SX), ir_type_aka(T, S),
+        ( catch(cpp_with_ce(cpp_const_value(X, V)), _, fail), integer(V) -> ( V >= 0 -> true ; cpp_refuse_stmt(fault(['argument to ''operator<=>'' evaluates to ', V, ', which cannot be narrowed to type ''', S, '''']) ) ) ; cpp_refuse_stmt(fault(['argument to ''operator<=>'' cannot be narrowed from type ''', SX, ''' to ''', S, '''']) ) )
+    ;   ir_same_operand(A, B), \+ ccl_is_float(RA), \+ catch(ccl_const_eval(A, _), _, fail) -> cpp_warn(self_cmp('''std::strong_ordering::equal'''))
+    ;   true ).
+cpp_spaceship_operands(_, _).
+cpp_spaceship_text(X, T, S) :- ( X == nullptr -> S = 'std::nullptr_t' ; ir_type_aka(T, S) ).
 cpp_ordering_class(Kind, C) :- ( Kind == partial -> C = partial_ordering ; Kind == weak -> C = weak_ordering ; C = strong_ordering ),
     ( cpp_class_l(C, _) -> true ; cpp_hdr_item(C, _), cpp_hdr_join(C), cpp_class_l(C, _) ).
 cpp_ordering_value(C, V, compound_lit(base([], [typedef(C)]), init([item([], cast(base([], [signed, char]), V))]))).
