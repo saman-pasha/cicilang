@@ -8673,6 +8673,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (const auto c : a)`'s c is const, a write of it refused in clang++'s words, where the word was dropped; `for (auto c : k)` over a const array
   copies, and its write was refused, a valid program; and `for (auto row : m)` over an array of arrays is a pointer to the row's first element, where
   LLVM refused the IR. Fixture topic `rangeauto`. (1.6.214)
+- A STRUCTURED BINDING IS A DECLARATION TO THE TEMPORARIES OF ITS INITIALIZER ([class.temporary]/4; 1.6.214;
+  `cpp_temp_scope/4`): `auto [it, ok] = m.insert({"a", 9});` over a map whose key is a `std::string`, and `auto [x, y] =
+  f("a");` over a parameter `const S &` whose class has a destructor, stood in a block of their own with the temporary's
+  destructor, so every use of the names was `use of undeclared identifier 'it'`, a valid program refused in every
+  version until this one. The temporary's destructor runs at the declaration's end, as another declaration's does.
+  `bindtemp1.cpp`, `bindtemp2.cpp`. (1.6.214)
 - A STRUCTURED BINDING TAKES ATTRIBUTES AND ITS INITIALIZER IN BRACES OR PARENTHESES (1.6.214; [dcl.struct.bind]/1; `ccl_binding_attrs//0`,
   `ccl_binding_init//1`): `[[maybe_unused]] auto [a, b] = p;`, `auto [a, b]{p};` and `auto [a, b](p);` were syntax errors. Fixture topic `bindinit`.
   (1.6.214)

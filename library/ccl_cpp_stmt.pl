@@ -21,8 +21,9 @@ cpp_stmt(Ctx, S, Out) :-
 %% it: C++'s point of destruction, exactly. ANY OTHER statement holds statements of its own, past which an early
 %% exit would walk, so its temporaries are destroyed by a DEFER at the end of a block wrapped around it -- which a
 %% `return' needs in any case, the defers running after its value is computed. The temporaries are newest first:
-%% declared in construction order, destroyed in the reverse, as C++ has it.
-cpp_temp_scope(S0, Ts, S, '$splice'(Js)) :- ( S0 = expr(_, _) ; S0 = declaration(_, _, _, _) ), !,
+%% declared in construction order, destroyed in the reverse, as C++ has it. A STRUCTURED BINDING IS A DECLARATION (1.6.214): `auto [it, ok] = m.insert({"a", 9});' over a map of strings, whose
+%% initializer makes a temporary with a destructor, stood in a block of its own, and `it' and `ok' were `use of undeclared identifier' after it, in every version
+cpp_temp_scope(S0, Ts, S, '$splice'(Js)) :- ( S0 = expr(_, _) ; S0 = declaration(_, _, _, _) ; S0 = bindings(_, _, _, _) ), !,
     reverse(Ts, Order), cpp_temp_scope_parts(Order, Ts, Pre, Post), ( S = '$splice'(Is) -> true ; Is = [S] ), append([Pre, Is, Post], Js).
 cpp_temp_scope(_, Ts, S, block(Js)) :- reverse(Ts, Order), cpp_temp_decls(Order, Ds),
     findall(defer(0, [], block([C])), (member(X, Order), cpp_temp_dtor(X, C)), Fs), append(Ds, Fs, Pre), append(Pre, [S], Js).

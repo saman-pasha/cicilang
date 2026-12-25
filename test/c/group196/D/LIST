@@ -843,3 +843,5 @@ wrstr|w|wrstr5.cpp|
 tmplorder|r|tmplorder1.cpp|
 ambval|w|ambval1.cpp|
 ambval|w|ambval2.cpp|
+bindtemp|r|bindtemp1.cpp|
+bindtemp|r|bindtemp2.cpp|
