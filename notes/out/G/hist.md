@@ -183,3 +183,19 @@ warm build has no key above 0.1 s.
 **An empty base's item, found by one more probe of the same forms.** `struct V : E { int x, y; }` inside another aggregate, `H h = { { {}, 6, 7 }, 8 };`, was refused, and with an item fewer it was built with x the base's `{}`: the rule that drops an empty base's item stood at the outermost list of a local alone. It is asked of each nested list now, once: a list that the desugaring had already been over must not lose a second item, so the rule stands where a list is taken as the program wrote it, one place a site. An array member's elements with elided braces and a second base's list, refused, are taken too.
 
 **The merge's own fault.** The proof over the merged tree found one: area D's assignment site carries the place assigned, and this area's words of a vector asked for the bare site, so `k = j` over two vector types was `the check or the lowering failed without saying why`. A copy holds it now.
+
+**THE MERGE INTO THE TRUNK (25 December).** Both had written some rules while G's branch stood apart; the trunk's stays, with what
+G's alone took. The words before a file that no directory holds: `pp_cut/4`, G's `pp_fatal_stop/1` gone, a library header's lost
+#include joined to it. A vector type's faults and its attribute among the specifiers: `ccl_vec_bad/4`, `ccl_vec_specs/2`. An alignment
+below the type's own: `ccl_alignas_least/1`; an instance's, `cpp_inst_member_fault/3` with clang++'s notes. A mem-initializer's list over
+an aggregate: `cpp_braced_agg/2`, `cpp_base_agg/6`. An empty base's item: `cpp_list_sans_empty/4`. An anonymous struct's braces:
+`'$cpp_anon_grp'`, G's pass over the tree (`cpp_anon_braces/2`, 110 lines) gone and its two refusals by name with it, `{ 1, { 2 }, 8 }`
+over a default that names a member and two local classes of one name among them. A class template's pack in a symbol: `cpp_ita_packed/3`.
+`<=>` with no `<compare>`; a header's #error (`pp_lib_error/1`); a wide vector's call (`ir_tb_wide_said/6`), its definition G's.
+MENDED ON THE WAY, wrong in the trunk or in both: a designator beside an unnamed bit-field at file scope, valid C, was `excess elements
+in struct initializer` and lost its item; `{ 1, { 2, 3, 4 }, 5 }` over an anonymous struct was built; a reference member that no item
+gives was built at file scope and in a designated list; the C library's `div_t` as a member beside an anonymous struct was an incomplete
+type; an assigned list with an anonymous struct's braces was `no viable overloaded '='`; the note of a framework that holds no such
+header was lost after the cut; a C++ function with -Wpsabi's word was `not lowered yet` (one variable's name for two things in
+`ir_warn_order/2`); `register long r __asm__("rsp")` was a type error of the const read; `a && b || c` in a condition's place lost its
+word; a sanitizer named a macro's argument's place.
