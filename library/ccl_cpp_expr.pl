@@ -79,7 +79,7 @@ cpp_expr(Ctx, id(N), E) :- nb_current('$cpp_anon_bits', yes), atom(N), cpp_anon_
 %% integer constant is its value
 %% A TYPE OF THE PATH'S NAMESPACE WHOSE NAME ANOTHER SCOPE'S FUNCTIONS HAVE IS THE TYPE (1.6.214; [expr.type.conv]/1): `n::f(3)' over `namespace n { typedef
 %% long f; }' beside two functions ::f called one of them, with no word
-cpp_expr(Ctx, call(scoped(P, N), As), E) :- atom(N), nb_current('$cpp_in_lib', no), catch('$cpp_ns_ty'(_, N), _, fail), cpp_ns_only(P), findall(S, ( member(S, P), S \== global ), NP), NP \== [], '$cpp_ns_ty'(R, N), append(_, NP, R), \+ catch(cpp_ns_key(P, N, _), _, fail),
+cpp_expr(Ctx, call(scoped(P, N), As), E) :- atom(N), nb_current('$cpp_in_lib', no), catch('$cpp_ns_ty'(_, N), _, fail), cpp_ns_only(P), findall(S, ( member(S, P), S \== global ), NP), NP \== [], '$cpp_ns_ty'(R, N), append(_, NP, R), \+ catch(cpp_ns_key(P, N, _), _, fail), \+ ( nb_current('$ccl_prog_nsdecl', Nds), memberchk(R-N, Nds) ),   % (a function that the namespace has beside it is the name's)
     \+ cpp_class_l(N, _), catch(ccl_gdeclared(N, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, _, _)), _, fail), !, ( As = [A] -> true ; As == [], A = int(0) ), cpp_expr(Ctx, ccast(functional, base([], [typedef(N)]), A), E).
 %% ... AND A NAME THAT THE PATH'S NAMESPACE HAS NOT IS REFUSED (1.6.214, cpp_ns_lacks/3)
 cpp_expr(_, X, _) :- ( X = scoped(P, N) ; X = addr(scoped(P, N)) ; X = call(scoped(P, N), _) ), atom(N), nb_current('$cpp_in_lib', no), cpp_ns_lacks(P, N, Q), !,
@@ -260,8 +260,8 @@ cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([]
     ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; Vs = [X], cpp_braced_scalar_type(T) -> cpp_expr(Ctx, call(decltype_expr(D), ['$narrow_checked'(base([], [decltype(D)]), X)]), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).   % a scalar's one item narrows not (1.6.80)
 %% AN AGGREGATE BY VALUES IN PARENTHESES BELOW C++20 (1.6.214; [dcl.init.general]/16.6.2, P0960): `S(1, 2)', `S(1)', `(S)1', `static_cast<S>(1)' and `new S(1)' make none there;
 %% each was built. Its words are the construction's, a cast's of one value
-cpp_expr(_, call(F, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), \+ ( F = id(N), cpp_fn_hides_class(N) ), cpp_value_called_type(F, T), cpp_paren_agg_none(functional, T, As, W), !, cpp_refuse_prog(W).
-cpp_expr(_, ccast(functional, T, A), _) :- \+ ccl_std_at_least(20), A \== none, nb_getval('$cpp_in_lib', no), cpp_paren_agg_none(functional, T, [A], W), !, cpp_refuse_prog(W).   % ... `T(k)' of a template's instance
+cpp_expr(_, call(F, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), \+ ( F = scoped(_, _), cpp_written_fn(F) ), \+ ( F = id(N), cpp_fn_hides_class(N) ), cpp_value_called_type(F, T), cpp_paren_agg_none(functional, T, As, W), !, cpp_refuse_prog(W).
+cpp_expr(_, ccast(functional, T, A), _) :- \+ ccl_std_at_least(20), A \== none, nb_getval('$cpp_in_lib', no), \+ cpp_written_fn(T), cpp_paren_agg_none(functional, T, [A], W), !, cpp_refuse_prog(W).   % ... `T(k)' of a template's instance
 cpp_expr(_, new(T, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), cpp_paren_agg_none(new, T, As, W), !, cpp_refuse_prog(W).
 cpp_expr(_, call(F, [init([item(_, _)])]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, ir_type_aka(T, TS), cpp_refuse_prog(scalar_paren_list(TS)).   % `C({5})' over a scalar type (1.6.196)
 cpp_expr(Ctx, braced_temp(call(F, [X])), E) :- cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, cpp_call_expr(Ctx, F, ['$narrow_checked'(T, X)], E).   % A SCALAR'S BRACED FUNCTIONAL CAST THROUGH A TYPE'S NAME, `I{d}' over `using I = int;' (1.6.80; [expr.type.conv]/2): its item narrows not, as a basic type's (1.6.79)
@@ -281,7 +281,7 @@ cpp_expr(_, call(F, []), _) :- ( nb_getval('$cpp_in_lib', no) -> true ; cpp_call
 cpp_expr(Ctx, call(id(N), []), E) :- atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T), !, cpp_expr(Ctx, compound_lit(T, init([])), E).   % ... AND `A3{}', which the reader wrote as `A3()' (1.6.56): the array of no item, each element zero
 cpp_expr(_, call(F, [A]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), catch(cpp_cast_value_words(functional, F, T, A, W), _, fail), !, cpp_refuse_stmt(W).   % A CLASS'S VALUE CAST (1.6.66): `M(f())', `::M(f())', `I(s)'
 cpp_expr(_, call(scoped(Path, _), _), _) :- cpp_inc_scope(Path), fail.   % (1.6.214)
-cpp_expr(_, call(id(N), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), ir_cpp_class_spelled(N), \+ cpp_local(N), cpp_inc_type(invalid, base([], [typedef(N)])), fail.   % `I()' of a class declared alone
+cpp_expr(_, call(id(N), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), ir_cpp_class_spelled(N), \+ cpp_local(N), \+ cpp_fn_hides_class(N), cpp_inc_type(invalid, base([], [typedef(N)])), fail.   % `I()' of a class declared alone
 cpp_expr(_, call(tmpl(N, As), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), '$cpp_tmplh'(N, _, other, _), catch('$cpp_tmpl'(N, _, declare(_, _)), _, fail), \+ '$cpp_tmplh'(N, _, class, _), cpp_inc_type(invalid, base([], [typedef(tmpl(N, As))])), fail.   % ... and of a class template that nothing defines
 cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E), cpp_auto_undefined(call(F, As), E).
 %% A MEMBER NAMED THROUGH AN OBJECT BY ITS QUALIFIED NAME ([expr.ref]/7, [class.qual]; 0.112): `b.A::v' is the member
@@ -2564,7 +2564,7 @@ cpp_cast_value_words(K, _, T, A, W) :- \+ ccl_std_at_least(20), memberchk(K, [st
 cpp_plain_scoped(Path, N, T) :- last(Path, C0), atom(C0), catch(cpp_agg_name(base([], [typedef(C0)]), C), _, fail), \+ catch(cpp_class_l(C, _), _, fail), catch(ccl_tag(C, Ms), _, fail), is_list(Ms), member(member(T0, N, _), Ms), !, T = T0.
 cpp_cast_agg(T0, X, C) :- catch(( cpp_type(T0, T), cpp_paren_aggregate(T, [X]), cpp_agg_name(T, C) ), _, fail), atom(C).
 %% ... a function that hides the class of its name ([basic.scope.hiding]/2; 1.6.214): `::S(4)' of `struct S { int a, b; }; int S(int x);'
-cpp_written_fn(F) :- ( F = id(N) ; F = scoped(_, N) ; F = base(_, [typedef(X)]), ( X = N ; X = scoped(_, N) ) ), atom(N), catch(ccl_gdeclared(N, T), _, fail), nonvar(T), T = fn(_, _, _), !.
+cpp_written_fn(F) :- ( F = base(_, [typedef(X)]) -> true ; F = id(X) -> true ; X = F ), ( X = scoped(P, N0) -> atom(N0), is_list(P), ( N = N0 ; catch(cpp_ns_key(P, N0, N), _, fail) ; catch(cpp_scope_class(P, C), _, fail), atom(C), catch(cpp_class_method(C, N0, _, _, _, _), _, fail), N = '$class' ) ; N = X ), atom(N), ( N == '$class' -> true ; catch(ccl_gdeclared(N, T), _, fail), nonvar(T), T = fn(_, _, _) ), !.
 %% ... a type as written, `C::D', `::M', `decltype(d)', and with clang's `(aka ...)' where its typedefs taken away spell it otherwise;
 %% a class by its own name has none
 cpp_written_words(Wr, T, B) :- cpp_written_text(Wr, Text), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(ck_c_type_text(RT, Canon), _, fail), atom(Canon), Text \== Canon,
