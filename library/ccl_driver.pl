@@ -1054,6 +1054,7 @@ dr_dep_q([C|Cs], Kind, B, Out) :-
 %% `'counter' declared here' at the declaration's line, and `did you mean 'strlen'?' under a call's words. A candidate is a name that is visible at the place -- a local in scope, a file-scope object, function or
 %% enumerator that the file declared before it, a header's, and by the tokens around the name a keyword and a typedef's name (dr_typo_kinds/6: CastExpressionIdValidator's and StatementFilterCCC's) --; its edit
 %% distance is at most (length + 2) / 3 with the length at least three times the distance, and the nearest one alone is taken: two at one distance are no correction. In C alone: C++ searches the namespaces too
+dr_typo_use(F, L, N0, C, Pl) :- atom(N0), sub_atom(N0, _, 6, 0, '-@late'), !, ccl_name_shown(N0, N), dr_typo_use(F, L, N, C, Pl).   % a type's name before its declaration (1.6.214)
 dr_typo_use(F, L, N, C, Pl) :- atom(N), integer(L), \+ sub_atom(N, 0, _, _, '__builtin_'), dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|Post], Ts), integer(L1), L1 >= L, !,
     ( Pre == [] -> Pv = none ; last(Pre, tok(PvK, PvV, _)), Pv = PvK-PvV ), ( Post = [tok(NxK, NxV, _)|_] -> Nx = NxK-NxV ; Nx = none ),
     dr_typo_split(Pre, 0, [], [], Item, Before), dr_typo_kinds(Pv, Nx, Item, Ks, Tys, Objs), dr_typo_locals(N, L, Ls),
@@ -1077,6 +1078,7 @@ dr_typo_call(F, L, N) :- ccl_lang(c), atom(N), integer(L), dr_tok_file(F, Ts), a
     findall(X-K, dr_typo_fn(X, K, Item-Before), Cs), dr_typo_nearest(N, Cs, C, K1), dr_note_line(F, L1, ['did you mean \'', C, '\'?']), ( dr_typo_place(K1, F, C, L1, Item, Before, Pl) -> dr_typo_note(Pl, C) ; true ).
 dr_typo_fn(X, K, Before) :- ccl_tab_list('$ccl_gscope', L), member(X-T, L), atom(X), nonvar(T), T = fn(_, _, _), dr_typo_seen(X, Before, K).
 %% ... a declaration's type name: the nearest type's name or type keyword (clang's TypeNameValidatorCCC)
+dr_typo_tname(F, L, N0, C, Pl) :- atom(N0), sub_atom(N0, _, 6, 0, '-@late'), !, ccl_name_shown(N0, N), dr_typo_tname(F, L, N, C, Pl).
 dr_typo_tname(F, L, N, C, Pl) :- ccl_lang(c), atom(N), integer(L), dr_tok_file(F, Ts), append(Pre, [tok(id, N, L1)|_], Ts), integer(L1), L1 >= L, !, dr_typo_split(Pre, 0, [], [], Item, Before), ccl_tab_list('$ccl_typedefs', Tds),
     findall(X-K, ( member(X-_, Tds), atom(X), dr_typo_seen(X, Item-Before, K) ), C1), findall(X-keyword, dr_typo_tword(X), C2), append(C1, C2, Cs), dr_typo_nearest(N, Cs, C, K1), !,
     ( K1 \== keyword, dr_typo_place(K1, F, C, L1, Item, Before, Pl) -> true ; Pl = none ).
@@ -1139,6 +1141,7 @@ dr_typo_locals(Ls) :- ( nb_current('$ir_env', E0), is_list(E0), nb_current('$ir_
 dr_typo_global(X, K, Before, Tys, Objs) :- ccl_tab_list('$ccl_gscope', L), member(X-T, L), atom(X), \+ ( Objs == yes, catch(ccl_resolve_type(T, fn(_, _, _)), _, fail) ), dr_typo_seen(X, Before, K).
 dr_typo_global(X, K, Before, _, no) :- ccl_tab_list('$ccl_enums', L), member(X-V, L), atom(X), integer(V), dr_typo_seen(X, Before, K).
 dr_typo_global(X, K, Before, yes, _) :- ccl_tab_list('$ccl_typedefs', L), member(X-_, L), atom(X), dr_typo_seen(X, Before, K).
+dr_typo_seen(X, _-Before, _) :- nb_current('$ccl_late', Ls), memberchk(X, Ls), \+ dr_typo_last(Before, 0, X, _), !, fail.   % a type that a later line declares corrects no name before it (1.6.214)
 dr_typo_seen(X, Item-Before, K) :- ( ( memberchk(tok(id, X, _), Before) ; memberchk(tok(id, X, _), Item) ) -> K = file ; nb_current('$dr_tok_file', _-Ts), memberchk(tok(id, X, _), Ts) -> fail ; K = header ).
 %% ... where the name is declared: a local's own place in the item, the file's last declaration before it, a header's
 dr_typo_place(local, F, C, L, Item, _, at(F, DL)) :- dr_typo_blocks(Item, none, C, L, [[]], DL).

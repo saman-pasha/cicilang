@@ -30136,6 +30136,14 @@ in the first topic (The ccllib gate).
   condition's and an initializer's, as a statement of its own, `'$tdef_part'(L, E)`, whose errors stand and of whose words those
   of the parse (`cpp_tdef_part_word/1`): clang asks no conversion of an expression that depends. A word that the definition has
   said so no instance says again (`'$ir_tdef_part'`), a comma's apart. Fixture `J/tmplpart1.cpp`. (1.6.214)
+- C++'S CLASS THAT A LATER LINE COMPLETES IS INCOMPLETE BEFORE IT ([basic.types.general]/5): `struct A; struct B { A a; };
+  struct A { int k; };`, `A x;`, a definition's parameter and result, `sizeof(A)`, `alignof(A)`, `p->k`, `p++`, `new A`, `*p` for
+  a parameter and a member by a typedef's name were built with no word, since the desugaring knows each class of the file. The
+  reader notes a tag that is named before its body (`cpp_bef_tag/2`), the desugaring the line of each such class's body
+  (`cpp_bef_begin/1`), and `cpp_bef_class/1` compares it with the line of the item that is walked; an instance, whose text may
+  stand before the class, and a namespace's item are not asked. An array's bound of an incomplete class's size and an argument
+  for a parameter of an incomplete class are refused for one that nothing completes too (`cpp_inc_bounds/2`,
+  `cpp_args_inc_check/1`). Fixtures `J/incbefore1.cpp`, `J/incbefore2.cpp`. (1.6.214)
 - `-fno-spell-checking` ACTS: no `did you mean` of a name (`dr_typo_nearest/4`); the last of it and `-fspell-checking` wins.
   (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;

@@ -777,6 +777,7 @@ cpp_inc_handler(U, T) :- cpp_inc_type(U-object, T).
 %% ... and a scope's name, `I::z' and `TF<int>::z'
 cpp_inc_scope(P) :- is_list(P), nb_getval('$cpp_in_lib', no), last(P, N), ( atom(N) -> ir_cpp_class_spelled(N) ; N = tmpl(_, _) ), ( P = [N] -> S = N ; append(P0, [N], P), S = scoped(P0, N) ), cpp_inc_type(scope, base([], [typedef(S)])).
 cpp_inc_use_of(V, X, C) :- ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T1), ( V == pointee -> ccl_resolve_type(T1, R), ( R = ptr(_, T) ; R = arr(_, T) ) ; T = T1 ), !, cpp_inc_class(T, C).
+cpp_inc_class(T0, fwd(N)) :- cpp_bef_type(T0, N, _), !.
 cpp_inc_class(T0, C) :- ( T0 = base(_, [typedef(_)]) -> T = T0 ; catch(ccl_resolve_type(T0, T), _, fail) ), T = base(_, [S]), ( S = typedef(N) ; S = struct(N, none) ; S = union(N, none) ; S = class(N, none) ), atom(N), N \== anon,
     ( catch('$cpp_inst_fault'(N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail) -> C = faulty(N) ; cpp_undef_inst(N) -> C = undef(N) ; ir_cpp_incomplete_name(N), \+ catch(ccl_tag(N, _), _, fail), \+ cpp_new_nested(T), C = fwd(N) ), !.
 cpp_inc_operands(A, B) :- ( nb_getval('$cpp_in_lib', no), ( catch(cpp_inc_use_of(value, A, C), _, fail) ; catch(cpp_inc_use_of(value, B, C), _, fail) ) -> ( C = fwd(_), catch(( ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_unref(TA0, TA), ccl_unref(TB0, TB), ir_type_aka(TA, WA), ir_type_aka(TB, WB) ), _, fail) -> cpp_refuse_stmt(binary_operands(WA, WB)) ; cpp_inc_refuse(operand, C) ) ; true ).

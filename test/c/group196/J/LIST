@@ -390,3 +390,6 @@ sigunk|w|sigunk1.c|-ferror-limit=0 -fno-spell-checking
 castunk|w|castunk1.c|-ferror-limit=0 -fno-spell-checking
 castunk|w|sizeunk1.cpp|-ferror-limit=0 -fno-spell-checking
 tmplpart|w|tmplpart1.cpp|-ferror-limit=0 -fno-spell-checking
+latetype|w|latetypo1.c|
+incbefore|w|incbefore1.cpp|-ferror-limit=0
+incbefore|r|incbefore2.cpp|
