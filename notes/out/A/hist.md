@@ -221,3 +221,20 @@ printed 1.73205, the argument an int, since a block's declaration, and a file's 
 and `int getenv(int);` after <stdlib.h> was taken with no word (`libtype1` to `libtype3`). That rule was held to every declaration of 47 C headers written again,
 4903 in two modes: none is refused. A look-alike of a semicolon in a directive said a word that clang does not, and a number's suffix past ASCII was
 spelled by its bytes (`unichr5`, `unichr6`).
+
+**The pragmas.** The last of the stray character's record was `#pragma GCC dependency`; asking what else a pragma says found that most of them did nothing. 346
+forms were held to clang 23, in C and in C++. WRONG WITH NO WORD, in 1.6.195 too: `#pragma options align=packed` and `#pragma align=packed` left a struct its
+natural layout (8 bytes for clang's 5); `ID(_Pragma("pack(1)") struct s {...};)`, a pragma in a macro's argument, was dropped as the argument was expanded; and
+`#pragma clang section` left each object in its own section. VALID PROGRAMS REFUSED: a header of `_Pragma("once")` included twice, `redefinition of 'w'`, and a call
+through `#pragma redefine_extname`, which met the link. `_Pragma` had seven roads of its own and now has the directive's one (`pp_pragma_run/6`); the words of the
+malformed ones, clang's marks of a macro, its regions, GCC's dependency and the rules of a loop's pragma are library(ccl_pragma), 335 of the 346 forms as clang's
+(`pgop1` to `pgop3`, `pgfx1` to `pgfx4`, `pgwd1` to `pgwd5`). A choice point of `pp_spell/2`, whose last clause spells anything as nothing, made the first text
+of the rule say `expected string literal` of a good line: a fault that was asked again met the line without its last token. In -E a poisoned name ended the text.
+
+**A braced temporary through a scope.** The lists over the merged trunk had one line that was not clang's, `ft5.cpp`: `n::s{3, {4}}`, `t{3, 4}` of a using-directive,
+`gs{9, {1}}` of a typedef were `no matching constructor for initialization of 'n::s'`, valid programs, since area J's rule of the parenthesized form (24 December,
+22:44); the rule of a braced aggregate knew a plain name alone (`cpp_braced_agg_named/2`, `nsagg1.cpp`).
+
+**String literals in constants.** The broken copy A46 was caught by nothing since another area's rule of a truth value: the clause is out, and asking what it had held
+found `long l = (long)"abc";`, `_Bool b = "a" + 1;`, `_Bool c = (_Bool)&x;` and a label's address for a static `_Bool`, valid programs that were refused, and a weak
+object's address for a `_Bool`, which gave LLVM a text that it refuses (`ir_glval/4`, `ir_gtruth_const/2`, `strcon1` to `strcon4`).

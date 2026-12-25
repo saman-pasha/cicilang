@@ -1,7 +1,7 @@
 COPIES = [
  ('X2-1','library/ccl_syntax.pl',"( TLs = [L1|_], L1 > Lp, \\+ ccl_weak_top(Ts0, Tg, Lp, 0) -> E = L1 ; E = Lp )","E = Lp",['test/c/group207/R/weakdefs.c','test/c/group207/R/weakown.c'],"the alias stands from its pragma, its target declared or not"),
  ('X2-2','library/ccl_syntax.pl',"    ;   K == fn -> true\n","    ;   K == fn, fail -> true\n",['test/c/group207/R/weakdefs.c'],"a prototype after the alias is refused as an object's"),
- ('X2-3','library/ccl_syntax.pl',"!, ccl_weak_own(Is0, Is1),","!, Is1 = Is0,",['test/c/group207/R/weakown.c'],"a name that the file defines before the alias is the alias"),
+ ('X2-3','library/ccl_syntax.pl',"!, ccl_weak_own(Is0, Is1),","!, Is1 = Is0,",['test/c/group207/R/weakown.c'],"a name that the file defines before the alias is the alias (caught by the built program alone, the list line of mode r: 4 5 5 6 3 for 4 0 5 6 3)"),
  ('X2-4','library/ccl_syntax.pl',"( Kn mod 2 =:= 0 -> Ls = [A, B] ; Ls = [B, A] )","Ls = [A, B]",['test/c/group207/R/weakdefs.c'],"an ambiguous object's notes in one order"),
  ('X2-5','library/ccl_driver.pl',"nb_setval('$dr_uattr_after', spec) ;","nb_setval('$dr_uattr_after', no) ;",['test/c/group207/R/packafter.c'],"a specifier after a body ends the record's own lists"),
  ('X2-6','library/ccl_driver.pl',"( K == member, ccl_lang(c), catch(dr_dep_desig(FW, L, I1, I2), _, fail) -> true ; I2 = I1 )","I2 = I1",['test/c/group207/R/depdesig.c'],"a designated member's word at its own place"),

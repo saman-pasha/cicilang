@@ -745,4 +745,9 @@ COPIES = [
  ('C861', 'library/ccl_cpp_expr.pl', "( E = id(T) -> atom(T), sub_atom(T, 0, _, _, '$tmp') ; E = call(_, _), cpp_value_object(E) ), !.", "E = id(T), atom(T), sub_atom(T, 0, _, _, '$tmp'), !.", ['valpart6.cpp'], "... a lambda's call"),
  ('C862', 'library/ccl_cpp_expr.pl', 'cpp_same_object_type(Ctx, Y, T), !, cpp_expr(Ctx, member(Y, N), E).', 'fail, !, cpp_expr(Ctx, member(Y, N), E).', ['refcast1.cpp', 'refcast3.cpp'], "a member of a reference cast to the object's own type"),
  ('C863', 'library/ccl_cpp_expr.pl', 'cpp_same_object_type(Ctx, Y, T0) :- catch((', 'cpp_same_object_type(_, _, _) :- !.\ncpp_same_object_type(Ctx, Y, T0) :- catch((', ['refcast2.cpp'], '... its own type alone'),
+ ('C864', 'library/ccl_check.pl', 'ck_el_place(index(Q, _), St, Ks) :- ck_el_array(Q), !,', 'ck_el_place(index(Q, _), St, Ks) :- fail, ck_el_array(Q), !,', ['elarr_bad1.cpp'], "the element of an array member of a container's element"),
+ ('C865', 'library/ccl_check.pl', '( E = member(_, _) ; E = arrow(_, _) ; E = index(_, _) ; E = id(_) ), ck_el_array(E), !,', 'fail, ck_el_array(E), !,', ['elarr_bad2.cpp'], '... the array as a pointer'),
+ ('C866', 'library/ccl_check.pl', '( T1 = ref(_, T2) -> catch(ccl_resolve_type(T2, arr(_, _)), _, fail) ; T1 = arr(_, _) )', 'T1 = arr(_, _)', ['elarr_bad3.cpp'], '... through a reference'),
+ ('C867', 'library/ccl_check.pl', '( E = call(_, _) -> true ; ( E = member(X, _) ; E = index(X, _), ck_array_typed(X) ), ck_lib_call_place(X) ).', '( E = call(_, _) -> true ; E = member(X, _), ck_lib_call_place(X) ).', ['elarr2.cpp'], "the address of an element of a member of what a call's reference names"),
+ ('C868', 'library/ccl_check.pl', 'nonvar(E), ( E = member(X, _) ; E = index(X, _), ck_array_typed(X) ), ck_lib_call_place(X), !, ck_ref_rooted(addr(X)).', 'nonvar(E), E = member(X, _), ck_lib_call_place(X), !, ck_ref_rooted(addr(X)).', ['valpart4.cpp', 'elarr2.cpp'], "... of a program's function"),
 ]
