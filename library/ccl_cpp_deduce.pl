@@ -675,6 +675,7 @@ cpp_deduce_one(PT, A, TPs, B0, B) :- ( cpp_deduce_type(A, AT0) -> cpp_ptr_decay(
 %% 0.201): `template <class R, class... A> int arity(R (*)(A...))' called with a function's name, and libc++'s guide `function(_Rp
 %% (*)(_Ap...)) -> function<_Rp(_Ap...)>' of `std::function f{twice};', deduced nothing from the function type, `cannot_deduce(R)'
 cpp_ptr_decay(ptr(_, _), AT0, AT) :- catch(ccl_resolve_type(AT0, R), _, fail), ( R = fn(_, _, _) -> AT = ptr([], R) ; R = arr(_, E) -> AT = ptr([], E) ), !.
+cpp_ptr_decay(ptr(_, _), AT0, AT) :- cpp_own_pointee_strip(AT0, AT), AT \== AT0, !.   % an owner handed to `T *p' gives T with no word of its own (1.6.214): `pick(v, 1)' over `own int *v' made an own parameter, which took the block
 cpp_ptr_decay(_, AT, AT).
 %% ... judged on the DESUGARED argument where the raw one cannot tell: `std::forward<_That>(__opt).__get()' is a
 %% member call whose instance returns `const value_type &' -- read raw it was no lvalue, `_Args' deduced the plain

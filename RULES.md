@@ -6912,6 +6912,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   item`), and a member function's plain pointer result was new memory to its caller. (0.109, 1.6.129)
 - `ccl_add_tie/3` puts `tie(Y)` in the OUTERMOST qualifier list, through an array to its element and a function to its
   result; `ccl_tie_of/2` reads it. Only the check reads a tie. Reader `k81`. (0.109)
+- A TIE OF A RESULT THAT IS A C++ REFERENCE (1.6.214; [dcl.ref]; `ccl_add_tie/3`, `ccl_tie_of/2` and
+  `ccl_add_tie_field/3` over `ref(Q, T)`, `ck_ref_lent/3`, `ck_tie_source/3`): `node &at(scene &s, int i) tie s` lost
+  its tie with no word, so `node &r = at(s, 0); free(s.v); r.k` and `int &r = s[0]; s.grow(); r` over an `operator[]`
+  tied to `this` read freed memory and were built. A reference that such a call initializes is a borrow of what the
+  result is tied to, as a pointer's is, and a pointer result tied to a reference parameter, `node *at(scene &s, int i)
+  tie s`, borrows the object's fields. The tie is no part of a function's type where a pointer to the function is made
+  (`cpp_top_unqual/2`). `reftie1.cpp`; refused, `reftie_bad1.cpp` to `reftie_bad5.cpp`. (1.6.214)
 
 ### Macros: `.pl` files, `#cocolog` blocks and the global macros
 
@@ -12379,7 +12386,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `*l = (struct it){ 1, s };` over the caller's object, were `a borrow stored where it cannot be followed`, where `s->ctx = ctx;`
   is followed to where the record goes, and the caller's record holds what it was given. Own and tied items stay the
   literal's, and a literal that reads the record itself stays whole. `litmem1.c`, `litmem2.c`; refused, `litmem_bad1.c` to
-  `litmem_bad4.c`. (1.6.214)
+  `litmem_bad5.c`. (1.6.214)
 - A RECORD MADE BY A STATEMENT EXPRESSION FROM ITS MEMBERS' VALUES IS THEIR COMPOUND LITERAL TO THE SAFE PART (1.6.214; `ck_member_lits/2`): `t_ = Tok{'s', s, n};` and `t_ = {};` in a member function
   over a struct with default member initializers, which the desugaring makes a statement expression, and C's `l->t = ({ struct tok t; t.b = s; t; });` were `no owner behind`, where the same store
   over a struct with none was taken. The lists' topic `toklit`. (1.6.214)
@@ -13686,6 +13693,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   arity(R (*)(A...))` called with a function's name, and libc++'s guide `function(_Rp (*)(_Ap...)) -> function<_Rp(_Ap...)>`
   of `std::function f{twice};`, deduced nothing from the function type, `cannot_deduce(R)`. `fnptrded.cpp`,
   `ctadstd.cpp`. (0.201)
+- AN OWNER GIVEN TO A TEMPLATE'S `T *` GIVES T WITH NO WORD OF ITS OWN (1.6.214; [temp.deduct.call]/1;
+  `cpp_ptr_decay/3`): `template <class T> T pick(T *p, int i)` called with an `own int *v` made T `own int`, so p was an
+  own parameter, which takes the block: `free(v)` after the call was `use after move`, or the block was leaked in the
+  callee. A template's own word stands, `template <class T> void take(own T *p)`. `owndeduce1.cpp`; refused,
+  `owndeduce_bad1.cpp` to `owndeduce_bad4.cpp`. (1.6.214)
 - A CALL'S ARGUMENT MAY TAKE THE FUNCTION POINTER CONVERSION ([temp.deduct.call]/4, [conv.fctptr]; 0.205;
   `cpp_match_fnconv/5` in `cpp_match/5`, for a function type and a pointer to member's): a pattern of a function type
   with no `noexcept` deduces from a noexcept function's, the mark dropped, at the call's own level -- a pointer, a
@@ -23032,6 +23044,16 @@ in the first topic (The ccllib gate).
   element's address on the way. A pointer that a call gives for the object and that the function keeps, `struct rec *r =
   at(a, 0); free(r->name);`, reaches every such field, but one to const or to what holds no pointer. `lend1.c`, `lend2.cpp`;
   refused, `lend_bad1.c` to `lend_bad6.c`. (1.6.214)
+- ... AND A POINTER THAT WALKS OVER THE ELEMENTS CHANGES NONE THAT IT ONLY READS (1.6.214; `ck_lv_uses/4`, `ck_lv_elem/4`,
+  `ck_lv_by/4`): `for (rec *q = p; q != p + n; q++) c += q->k;`, `c += p[i].k;` and `while (p != e) c += p++->k;` gave the
+  parameter another name, so after a call that only counts a caller's calloc'ed record was `owner leaked: 'r->name'` and its
+  borrows had ended. What a local does whose value is the parameter's, or a step from it, is the parameter's own use, by the
+  parameter's fields, three names deep; an element's place, `p[i].name`, `(p + i)->name`, `p++->name`, is the object's own
+  place; a number that is read or written is no pointer's; and an element that is handed on is taken by the callee's own
+  facts. A parameter that walks names no single object, so what is null at the function's ends is not null after the call,
+  nor is the caller's element told by its index. The slots of a local array of records are kept so too (`ck_lv_slots/4`).
+  An address of a struct with own fields that a function returns, `return &o->i;`, may be written through. `walk1.c`;
+  refused, `walk_bad1.c` to `walk_bad16.c`, `lend_bad7.c`. (1.6.214)
 - ... AND OF THE OBJECT THAT A C++ REFERENCE NAMES (1.6.214; [dcl.ref]/5; `ck_lv_named/2`, `ck_lv_taken/3`): `void clear(S &s) { free(s.a);
   s = S{}; }` and `t = move(s);` name the object itself, as `*s` does over a pointer: the name was taken for another holder of
   the object, so the caller's record was `owner leaked` or `owner overwritten while live` after the call. And a member handed
@@ -23101,7 +23123,10 @@ in the first topic (The ccllib gate).
     a move reaches the place, by any of its forms, and where a call that is handed the element or what holds it may
     replace the field, by the callee's own facts (`ck_hs_end/3`, `ck_hs_replaced/5`); beside such an argument it is
     `borrow_into_call` (`ck_hs_alias/3`). Two indexes are two elements where their numbers differ, `v[i - 1]` and `v[i]`
-    too (`ck_hs_index/3`), and a callee is given one element where its body names no other (`'$ck_lv_one'`). A local
+    too (`ck_hs_index/3`), and a callee is given one element where its body names no other (`'$ck_lv_one'`). An index of
+    a local pointer counts from that pointer's own value: over `rec *q = r + 1;`, `q[0]` is `r[1]` (`ck_hs_offset/3`),
+    where it was taken for `r[0]`, so `char *b = q[0].name; free(r[1].name); puts(b);` read freed memory with no word;
+    a value by an index of no number names an element that may be any (`offptr_bad4.c`, `offptr_bad5.c`, `offptr_bad7.c`). A local
     pointer of several values, `q = q->next`, has places of its own, which end with its value (`ck_hs_moved/3`).
   - A POINTER THAT A RECORD HOLDS, OR THAT COMES FROM ANYWHERE ELSE, MAY NAME ANY STRUCT whose field of that name the state
     follows: such a field that was freed refuses the free, and its borrows end (`ck_hs_certain/2`, `ck_hs_like/3`).
@@ -23154,7 +23179,9 @@ in the first topic (The ccllib gate).
   while live`, a free of a field of malloc's bytes that no road gave a value `owner used before it was given anything`,
   and one after `memcpy(w, v, n * sizeof *v)`, which gives the elements to the other block, `use after move`. It is asked
   of an owner that the function names only to reach its elements' members, to test it, to give it a value or to another
-  owner, and to free it (`ck_gv_plain/1`): what a function is handed, or another name has, is not followed.
+  owner, and to free it (`ck_gv_plain/1`), or to give a local pointer an element's address, `rec *q = r + 1; q->name =
+  strdup("x"); free(r);`, where q has that one value and is named so too: what a function is handed, or a pointer of
+  several values has, is not followed. `offptr1.c`; refused, `offptr_bad1.c` to `offptr_bad3.c`, `offptr_bad6.c`.
   `heapslot_bad1.c` to `heapslot_bad4.c`, `heapslot_bad13.c`, `heapslot_bad16.c`, `heapslot_bad17.c`, `heapslot_bad24.c`.
   (1.6.214)
 - **A RECORD THAT OWNS IS MOVED WHOLE OUT OF EACH PLACE THAT C KEEPS ONE IN** (1.6.214; C17 6.5.16.1/2, 6.5.2.1/2;
@@ -26378,7 +26405,9 @@ in the first topic (The ccllib gate).
   call's slot is the place now; a conditional whose arms both make the class makes it where the arm taken does, which
   was `not lowered yet: lvalue(cond(...))` under a member; and the desugaring's `$tmp = f()` is given in place inside an
   expression too, where it was in a statement alone (0.192). `objtemp1.cpp`, `objtemp2.cpp` over the library's map and
-  list. (1.6.214)
+  list. A CALL THROUGH A POINTER TO A FUNCTION HAS ITS RESULT'S TYPE BY THE FUNCTION'S OWN TYPE: `node &(*pf)(scene &,
+  int) = at; pf(s, 0).y = 4;` wrote into a temporary that nothing filled, since the call's type is the referenced
+  class; an object is made for a result that is no reference (`fnptrret1.cpp`). (1.6.214)
 - A CLASS PRVALUE HANDED TO A BY-VALUE PARAMETER IS THE PARAMETER ([class.copy.elision]/1; 0.197; `ir_arg_in_place/4` in
   `ir_args_/5`): where the parameter crosses by invisible reference (the Itanium ABI's `indirect`), the temporary the
   desugaring made (`$tmp...`), the copy it made for an lvalue (`$copy...`) and a call that returns the class through the

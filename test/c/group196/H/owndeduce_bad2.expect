@@ -1,0 +1,1 @@
+owndeduce_bad2.cpp:2: error: a borrow consumed: 'p' in call(id(free),[id(p)]) (function drop.int)

@@ -8838,7 +8838,7 @@ ir_unbraced(E0, E) :- ( nonvar(E0), E0 = init([item([], X)]) -> ir_warn(braced_s
 %% A CALL'S VALUE USED AS A PLACE IS THE OBJECT THAT THE CALL MADE (1.6.214; [class.temporary]/2, C17 6.2.4/8): a class that a call returns in memory was loaded and stored into a second
 %% temporary, a copy by its bytes, so an object that holds its own address -- a std::map, whose last node points to it -- was another's: `parse(t).value().str()' over a map read
 %% the freed frame, and stopped, with no word; and so did `const J &r = f();' and an argument for a reference to const
-ir_call_object(call(F, Args), T, LL, P) :- ( F = id(N), atom(N), ccl_declared(N, fn(RT, _, _)) -> true ; catch(ccl_type_of(call(F, Args), RT), _, fail), RT \== unknown ), RT \= ref(_, _), RT \= rref(_, _), ir_ret_abi(RT, Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), !,
+ir_call_object(call(F, Args), T, LL, P) :- ( F = id(N), atom(N), ccl_declared(N, fn(RT, _, _)) -> true ; catch(( ccl_type_of(F, FT0), ccl_resolve_type(FT0, FT1), ( FT1 = ptr(_, FT2) -> ccl_resolve_type(FT2, FT) ; FT = FT1 ) ), _, fail), FT = fn(RT, _, _) ), RT \= ref(_, _), RT \= rref(_, _), ir_ret_abi(RT, Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), !,
     ir_call_asked(F), ccl_resolve_type(RT, T), ir_type(T, LL), ir_fresh(P), ir_alloca_typed(P, T), nb_setval('$ir_sret_into', P), ir_call(F, Args, _, _), nb_setval('$ir_sret_into', none).
 %% ... and of a conditional whose arms both make one, `(c ? f() : g()).h()', made where the arm taken makes it
 ir_cond_object(E, T, LL, P) :- ccl_lang(cpp), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ccl_resolve_type(T0, T), T = base(_, [struct(_, _)]), ir_init_in_place(T, E), ir_type(T, LL), ir_fresh(P), ir_alloca_typed(P, T), ir_init(P, T, E).

@@ -1,0 +1,1 @@
+offptr_bad2.c:6: error: owner leaked: 'r[1].name' in call(id(free),[id(r)]) (function main)

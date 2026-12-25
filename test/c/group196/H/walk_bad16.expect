@@ -1,0 +1,1 @@
+walk_bad16.c:6: error: owner leaked: 'r.name' in return(int(0)) (function main)
