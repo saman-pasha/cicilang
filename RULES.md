@@ -12702,7 +12702,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `J/classvalue1.cpp`, `J/classvalue2.cpp`; 1.6.214)
 - THE BUILT-IN SUBSCRIPT IS OF A CONVERSION ALONE (1.6.214; [over.built]/12; `cpp_builtin_via_conv/4`): over a plain
   struct, which converts to nothing, `s[1]` was C's `subscripted value is not an array, pointer, or vector` where
-  clang++ says `type 'S' does not provide a subscript operator`. `group207/R` subplain. (1.6.214)
+  clang++ says `type 'S' does not provide a subscript operator`. `group207/R` subplain. An object of a class with no copy
+  constructor of its own asks none (1.6.218; `cpp_ctor_copies/2`): beside `operator double() const` a private `explicit M(long)`
+  was chosen for it. `test/c/group207/R/copyconv.cpp`. (1.6.214, 1.6.218)
 - A REFERENCE TO A CLASS OVER A VALUE OF NO CLASS BINDS THE TEMPORARY THAT A CONVERTING CONSTRUCTOR MAKES
   ([dcl.init.ref]/5.4.1; `cpp_ref_made/4`): `const K &k = x;` over a `K(int)` read K's members out of the int's bytes,
   with no word; where no constructor takes it, `reference to type 'const K' could not bind to an lvalue of type 'int'`
