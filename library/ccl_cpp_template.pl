@@ -1797,7 +1797,7 @@ cpp_tdef_simple(S) :- functor(S, F, _), memberchk(F, [expr, return, declaration]
 cpp_tdef_sure(error(not_lowered(W0), where(_, _))) :- ( W0 = with_notes(W, _) -> true ; W = W0 ), compound(W), functor(W, F, _),
     memberchk(F, [init_mismatch, value_mismatch, return_mismatch, incompatible_assign, incompatible_ptr_assign, param_mismatch, cpp_no_conversion, no_matching_call, no_matching_member, no_matching_ctor,
         member_ref_none, member_ref_ptr, too_many_args, too_few_args, too_few_args_at_least, const_var, const_this, const_this_as, access, deleted_call, pointer_operand, not_contextually_bool, binary_operands, ref_temp_bind,
-        ref_lvalue_bind, rref_lvalue_bind, ref_drops_bind, no_call_operator, dup_case, delete_nonptr, excess_at, not_callable, narrow_type, narrow_const, narrow_nonconst]).
+        ref_lvalue_bind, rref_lvalue_bind, ref_drops_bind, no_call_operator, dup_case, delete_nonptr, excess_at, not_callable, narrow_type, narrow_const, narrow_nonconst, case_narrow]).
 cpp_tdef_one(d(Ns, L, Ps0, R0, Body, Dep0, Kd), K) :- cpp_tdef_params(Ps0, Dep0, Ps1, Dep1), ( ( cpp_tdef_dep(R0, Dep1) ; ck_sub_term(auto, R0) ) -> R = base([], [void]), W = void ; R = R0, W = own ),
     cpp_tdef_s(Body, k(W), Dep1, B1, _, Xs0, []), cpp_tdef_selfs(Xs0, Dep0, Ps0, Body, Xs), atom_concat('tdef.', K, N), append(Ps1, [param(base([], [bool]), '__tdef_b'), param(base([], [int]), '__tdef_i')], Ps),
     ( Kd = in(C) -> Nm = scoped([C], N) ; Nm = N ), cpp_tdef_in_ns(Ns, function(L, none, R, Nm, Ps, false, B1), I), nb_setval('$cpp_line', L), nb_setval('$cpp_tdef_now', N), cpp_isolated(cpp_items([I], Js)), cpp_tdef_out(Js, N, F), !, nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [t(Kd, F, Xs)|Fs]).
