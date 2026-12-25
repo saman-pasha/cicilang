@@ -26,6 +26,8 @@ sh test/reader.sh
 sh test/compile.sh
 sh test/driver.sh
 sh test/lists.sh
+sh test/moves.sh
+sh test/grow.sh
 sh test/objects.sh
 sh proof/run.sh
 sh test/cross.sh
@@ -660,6 +662,10 @@ test/symnet.sh              the Itanium symbols that a compiler's IR of each fil
                             (1.6.171): the driver gate runs it with cicilang++ over test/cpp/symnet_*.cpp and holds the
                             lines to test/cpp/symnet.syms, which the script wrote with clang++
 test/cclhdrs.awk            each definition of ccllib's C headers and its guard, for the ccllib gate (1.6.7)
+test/moves.sh               a record's copies and fills, their alignments, sizes and volatile marks, beside clang's on three targets: a gate
+                            (1.6.218)
+test/grow.sh                the growth check, a gate (1.6.218): each form of a file built at N and at 4N lines, its processor time held to
+                            the file's length and not to its square
 test/objects.sh             the objects layer's gate
 test/cross.sh               another machine's gate: every C run fixture and the ABI on aarch64 Linux, under qemu
 test/mac.sh                 the Mac's gate (1.6.158): test/cpp/abi.list's C++ fixtures and test/cpp/link's twelve ABI

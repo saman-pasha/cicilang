@@ -1,0 +1,4 @@
+// 1.6.214: a record's tag before the file's and another record's of the name, with objects and default initializers; a member's default is asked by the class's own type
+struct A { struct S { int v; } s{ 1 }; int k; }; struct B { struct S { char v; } s; S t; S *p; S u[2]; }; struct S { double v; }; struct C { S q{ 1.5 }; A::S r; B::S w; }; S g{ 2.5 };
+struct D { struct U { double v; double f() const { return v; } } s{ 1.5 }; struct P { double w; } p[2]{ { 1.5 }, { 2.5 } }; }; struct U { int v; int f() { return v; } } u = { 7 }; struct P { int w; } pp = { 3 };
+int f(A a) { return a.s.v + a.k; } int main() { S c{ 3.5 }; A a; a.k = 4; A::S t = { 5 }; a.s = t; C z; z.r = a.s; B b; b.t.v = 'c'; b.p = &b.t; D d; return !(c.v == 3.5 && g.v == 2.5 && f(a) == 9 && sizeof(S) == 8 && sizeof(A::S) == 4 && sizeof(B::S) == 1 && sizeof(B) == 24 && b.p->v == 'c' && z.q.v == 1.5 && z.r.v == 5 && d.s.f() == 1.5 && d.p[1].w == 2.5 && u.f() == 7 && pp.w == 3); }

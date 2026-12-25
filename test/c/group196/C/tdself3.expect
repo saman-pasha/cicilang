@@ -1,0 +1,2 @@
+tdself3.c:3: error: typedef redefinition with different types ('int *' vs 'int')
+tdself3.c:2: note: previous definition is here
