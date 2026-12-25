@@ -1353,7 +1353,6 @@ ccl_note_block_constants(base(Q, _), Vs) :- memberchk(constexpr, Q), \+ memberch
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ccl_is_integer(T), catch(once(ccl_const_eval(cast(T, E), V)), _, fail) ),
            ccl_declare('$cv'(N), V)),
     forall(( member(var(N, T, init(Items)), Vs), atom(N), ccl_agg_struct(T) ), ccl_declare('$cv'(N), agg(T, Items))),   % a structure's (0.257, ccl_const_agg/3)
-    forall(ccl_null_constexpr(Vs, N), ccl_declare('$cv'(N), agg(null, []))),
     ccl_tables_changed.
 ccl_note_block_constants(_, _).
 %% ... C23'S CONSTEXPR POINTER, whose value is a null pointer (6.7.1/5; 1.6.219, ccl_c_nulls/2): `static_assert(p == nullptr);' was no constant

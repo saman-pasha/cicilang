@@ -433,7 +433,6 @@ cpp_sco_obj_type(arr(_, E), D) :- !, cpp_sco_obj_type(E, D).
 cpp_sco_obj_type(base(_, [S]), D) :- compound(S), cpp_sco_obj_spec(S, D), !.
 cpp_sco_obj_spec(class(_, _, _, _), _).
 cpp_sco_obj_spec(struct(_, Ms), D) :- is_list(Ms), cpp_sco_holds_obj(Ms, D).
-cpp_sco_obj_spec(typedef(tmpl(_, _)), _).
 cpp_sco_obj_spec(typedef(scoped(_, N)), D) :- ( atom(N), catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]) -> cpp_sco_obj_type(R, D) ; true ).
 cpp_sco_obj_spec(typedef(N), _) :- atom(N), catch('$cpp_cls'(N, _), _, fail), !.
 cpp_sco_obj_spec(typedef(N), D) :- atom(N), catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]), cpp_sco_obj_type(R, D).
@@ -1952,7 +1951,7 @@ cpp_ita_local_class(C, Ms) :- '$cpp_cls'(C, cls(_, _, Ms, _, _, _)), atom(C), \+
 %% definitions, `multiple definition of 'gg()'', and a clang++ unit's copy kept a static local apart
 cpp_file_fn(function(L, _, _, N, Ps, _, _), L, N, Ps) :- atom(N), is_list(Ps).
 cpp_file_fn(declaration(L, _, _, [var(N, fn(_, Ps, _), _)]), L, N, Ps) :- atom(N), is_list(Ps).
-cpp_math_target(N, Ps, TL) :- nb_getval('$cpp_in_lib', no), \+ ( nb_current('$cpp_ns_at', At), At \== [] ), ( N == abs, catch(cpp_header_c_name(N), _, fail) -> true ; catch(cpp_header_c_name(sqrt), _, fail) ), \+ ( memberchk(N, [isinf, isnan]), Ps = [P1], arg(1, P1, base(_, [double])) ),
+cpp_math_target(N, Ps, TL) :- nb_getval('$cpp_in_lib', no), \+ ( nb_current('$cpp_ns_at', At), At \== [] ), ( N == abs, catch(cpp_header_c_name(N), _, fail) -> true ; catch(cpp_header_c_name(sqrt), _, fail) ),
     findall(I, '$cpp_hdr_ast'(N, I), Is), findall(P, '$cpp_hdr_ast_ns'(N, P), NPs), catch(cpp_cross_zip(Is, NPs, IPs), _, fail), catch(cpp_params_key(Ps, K), _, fail),
     member(function(TL, _, _, N, Ps1, _, _)-Path, IPs), is_list(Path), last(Path, '__math'), catch(cpp_params_key(Ps1, K1), _, fail), K1 == K, !.
 cpp_note_inline_defs(Items) :- forall(( member(I, Items), nonvar(I), I = function(_, S, _, N, _, _, _), atom(N), N \== main, ( S == none ; S == inline ), \+ '$cpp_inline_def'(N) ),
