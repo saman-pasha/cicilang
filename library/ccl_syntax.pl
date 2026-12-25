@@ -7041,8 +7041,9 @@ ccl_cr_item(declaration(L, _, _, [var(N, fn(_, Ps, V), _)]), P, F) :- !, ( atom(
 ccl_cr_item(I, P, F) :- ccl_cr_decl(I, L, Es0), ( member(Tg-tag, Es0), ccl_nm_get('$ccl_crs', Tg, Ts), member(e(P0, tag, _, _), Ts), P0 == P -> exclude(ccl_cr_enumerator, Es0, Es) ; Es = Es0 ),   % (a tag defined again gives no enumerator, 1.6.204)
     ( I = declare(_, base(_, [class(_, _, Bs, _)])) -> ccl_cr_bases(Bs, L, F) ; true ), forall(member(N-K, Es), ccl_cr_name(N, K, P, L, F)), ( ( I = declare(_, base(_, Ss)) ; I = declaration(_, _, base(_, Ss), _) ) -> ccl_cr_bodies(Ss, F) ; true ).
 %% C'S FUNCTIONS OF ONE NAME ARE ONE FUNCTION ([dcl.link]/7; 1.6.214), in every namespace: `extern "C" int f(int); extern "C" int f(long);' built, two functions of one symbol
-ccl_cr_cfn(I, F) :- ( I = function(L, Sto, R, N, Ps, V, _) ; I = declaration(L, Sto, _, [var(N, fn(R, Ps, V), _)]) ), Sto \== static, atom(N), is_list(Ps), findall(T, ( member(P, Ps), ( P = param(T0, _) ; P = param(T0, _, _) ), ccl_cr_ptype(T0, T) ), Ts), length(Ps, K), length(Ts, K), ccl_cr_noasm(R, R1), ccl_cr_ptype(R1, RT), ccl_cr_dots(V, Y),
-    ( ccl_nm_get('$ccl_crs', N, Es) -> true ; Es = [] ), ( member(e(_, cfn(Ts0, RT0, V0), L0, F0), Es) -> ( Ts0-RT0-V0 == Ts-RT-Y -> true ; nb_getval('$ccl_cfn_clash', Cl), nb_setval('$ccl_cfn_clash', [N|Cl]), ccl_refuse_noted_on(F, L, ['conflicting types for \'', N, '\''], [n(F0, L0, ['previous declaration is here'])]) ) ; ccl_nm_put('$ccl_crs', N, [e(none, cfn(Ts, RT, Y), L, F)|Es]) ).
+ccl_cr_cfn(I, F) :- ( I = function(L, Sto, R, N, Ps, V, _) ; I = declaration(L, Sto, _, [var(N, fn(R, Ps, V), _)]) ), Sto \== static, atom(N), is_list(Ps), findall(T, ( member(P, Ps), ( P = param(T0, _) ; P = param(T0, _, _) ), ccl_cr_ptype(T0, T) ), Ts), length(Ps, K), length(Ts, K), ccl_cr_noasm(R, R1), ccl_cr_ptype(R1, RT),
+    ( ccl_nm_get('$ccl_crs', N, Es) -> true ; Es = [] ), ( member(e(_, cfn(Ts0, RT0, V0), L0, F0), Es) -> ( Ts0-RT0-V0 == Ts-RT-V -> true ; ccl_cr_exc_said(N, F, L) -> true ; nb_getval('$ccl_cfn_clash', Cl), nb_setval('$ccl_cfn_clash', [N|Cl]), ccl_refuse_noted_on(F, L, ['conflicting types for \'', N, '\''], [n(F0, L0, ['previous declaration is here'])]) ) ; ccl_nm_put('$ccl_crs', N, [e(none, cfn(Ts, RT, V), L, F)|Es]) ).
+ccl_cr_exc_said(N, F, L) :- nb_current('$ccl_exc_errs', Es), memberchk(e(N, F, L), Es), !.   % ... one whose exception specification differs is said for that alone
 ccl_cr_noasm(T0, T) :- ( T0 = base(Q0, S), T = base(Q, S) ; T0 = ptr(Q0, S), T = ptr(Q, S) ), is_list(Q0), memberchk(asm(_, _), Q0), !, exclude(=(asm(_, _)), Q0, Q).   % a declaration's `asm("name")' stands on its result
 ccl_cr_noasm(ref(Q, T0), ref(Q, T)) :- !, ccl_cr_noasm(T0, T).
 ccl_cr_noasm(T, T).
@@ -7151,11 +7152,8 @@ ccl_tn_cv(W) :- memberchk(W, [const, volatile]).
 ccl_tn_put(error, Q, F, L, _) :- ccl_refuse_on(F, L, ['missing \'typename\' prior to dependent type name \'', Q, '\'']).
 ccl_tn_put(ext, Q, F, L, Ts) :- ( ccl_std_at_least(20) -> true ; length(Ts, P), nb_getval('$ccl_tn_notes', Ws), nb_setval('$ccl_tn_notes', [l(F, L, tn_missing(Q), F-P-0, file)|Ws]) ).
 %% ... the walk's words among those that the read noted, each before the first of a later line
-ccl_tn_notes(unit(Is), unit(Js)) :- nb_getval('$ccl_tn_notes', Ws0), Ws0 = [_|_], !, reverse(Ws0, Ws), ( append(Pre, ['$gnu_folds'(Gs)|Post], Is) -> ccl_tn_weave(Ws, Gs, Gs1), append(Pre, ['$gnu_folds'(Gs1)|Post], Js) ; append(Is, ['$gnu_folds'(Ws)], Js) ).
+ccl_tn_notes(unit(Is), unit(Js)) :- nb_getval('$ccl_tn_notes', Ws0), Ws0 = [_|_], !, reverse(Ws0, Ws), ( append(Pre, ['$gnu_folds'(Gs)|Post], Is) -> append(Ws, Gs, Gs1), append(Pre, ['$gnu_folds'(Gs1)|Post], Js) ; append(Is, ['$gnu_folds'(Ws)], Js) ).
 ccl_tn_notes(U, U).
-ccl_tn_weave([], Gs, Gs).
-ccl_tn_weave([W|Ws], [G|Gs], [G|Rs]) :- compound(G), arg(2, G, L), integer(L), arg(2, W, LW), L =< LW, !, ccl_tn_weave([W|Ws], Gs, Rs).
-ccl_tn_weave([W|Ws], Gs, [W|Rs]) :- ccl_tn_weave(Ws, Gs, Rs).
 %% A PARAMETER PACK STANDS IN AN EXPANSION ([temp.variadic]/8; 1.6.214): `return t;' over `T... t' built, the first element's value or none's, with no word. Each statement's
 %% expression, a declaration's type and initializer, a parameter's, a result's, a member's and a base's type is asked, a lambda's body a part of its expression; a name that the
 %% body declares again is asked nothing
@@ -8024,7 +8022,7 @@ ccl_nothrow_member(N, Ps, Cv, L, S) :- ( ccl_current_class(C), atom(N), ccl_prog
 %% after it a warning; each built with no word. An entry k(Name, Types, Namespace)-e(File, Line, Spec) is the first declaration's; a
 %% declaration that is in error is none, and a condition that the read does not know is held to nothing
 ccl_exc_noted(K, L, S) :- ( nb_current('$ccl_nothrows', Ns) -> true ; Ns = [] ), ccl_here(F, _),
-    (   memberchk(K-e(F0, L0, S0), Ns) -> ( ( S0 == S ; S == cond ; S0 == cond ) -> true ; ccl_exc_word(S0, S, K, W, Fl) -> ccl_say_note(L, W, Fl, notes([n(F0, L0, 'previous declaration is here')])-exc(K)) ; true )
+    (   memberchk(K-e(F0, L0, S0), Ns) -> ( ( S0 == S ; S == cond ; S0 == cond ) -> true ; ccl_exc_word(S0, S, K, W, Fl) -> ccl_say_note(L, W, Fl, notes([n(F0, L0, 'previous declaration is here')])-exc(K)), ( nb_current('$ccl_exc_errs', Es) -> true ; Es = [] ), arg(1, K, N), nb_setval('$ccl_exc_errs', [e(N, F, L)|Es]) ; true )
     ;   nb_setval('$ccl_nothrows', [K-e(F, L, S)|Ns]) ).
 ccl_exc_word(S0, S, _, 'exception specification in declaration does not match previous declaration', error) :- ( memberchk(S0, [none, false]), memberchk(S, [noexcept, nothrow]) ; memberchk(S0, [noexcept, nothrow]), S == false ), !.
 ccl_exc_word(S0, none, k(N, _, _), W, Fl) :- memberchk(S0-Q-Fl, [noexcept-noexcept-error, nothrow-'__attribute__((nothrow))'-' [-Wmissing-exception-spec]']), ( N = scoped(_, D) -> true ; D = N ), atomic_list_concat(['\'', D, '\' is missing exception specification \'', Q, '\''], W).
@@ -8710,7 +8708,7 @@ ccl_apply_pointers([ref(Q)|Ps], T0, T) :- ccl_apply_pointers(Ps, ref(Q, T0), T).
 ccl_apply_pointers([rref(Q)|Ps], T0, T) :- ccl_apply_pointers(Ps, rref(Q, T0), T).
 ccl_apply_suffixes([], T, T).
 ccl_apply_suffixes([S|Ss], T0, T) :- ccl_apply_suffixes(Ss, T0, T1), ccl_wrap_suffix(S, T1, T).
-ccl_wrap_suffix(arr(N), T, arr(N2, T)) :- ( ( N == none ; N = int(N1), integer(N1), N1 < 1000000, \+ ccl_array_wide(T) ) -> N2 = N ; ccl_array_large(N, T) -> N2 = int(1) ; N2 = N ).   % (a build that goes on reads the item whole, clang's own type for it an int's)
+ccl_wrap_suffix(arr(N), T, arr(N, T)) :- ( ( N == none ; N = int(N1), integer(N1), N1 < 1000000, \+ ccl_array_wide(T) ) -> true ; ignore(ccl_array_large(N, T)) ).
 ccl_wrap_suffix(fn(Ps, V), T, fn(T, Ps, V)).
 ccl_wrap_suffix(fnto(Ps, V, R), _, fn(R, Ps, V)).   % a trailing result in place of `auto' (1.6.214, ccl_ptr_trailing/3)
 %% C'S ARRAY OF 2^61 BYTES OR MORE (1.6.196; clang's BuildArrayType over ConstantArrayType::getMaxSizeBits, 61 bits of a 64-bit size): `array is too large (4'611'686'018'427'387'904
