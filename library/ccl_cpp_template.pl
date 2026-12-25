@@ -2014,6 +2014,7 @@ cpp_tdef_class(Us, C, Ns) :- ck_sub_term(class(_, C, Bs, Ms), Us), Bs == [], !, 
 cpp_tdef_class(Us, C, Ns) :- ck_sub_term(struct(C, Ms), Us), is_list(Ms), !, cpp_tdef_members(Ms, Ns).   % ... of data members alone (1.6.214)
 cpp_tdef_members(Ms, Ns) :- findall(N, ( member(M, Ms), cpp_tdef_mname(M, N), atom(N) ), Ns).
 cpp_tdef_mname(template(_, _, M), N) :- !, cpp_tdef_mname(M, N).
+cpp_tdef_mname(nested(base(_, Ss)), N) :- member(S, Ss), compound(S), ( S = class(_, N, _, _) ; S =.. [F, N0|As], memberchk(F, [struct, union, enum, enum_class]), ( N = N0 ; F == enum, As = [Es], is_list(Es), member(E, Es), compound(E), arg(1, E, N) ) ), N \== anon.   % a nested type's name depends in the class's functions outside it (1.6.219): `template <class X> typename A<X>::N A<X>::mk() { N r = {12}; return r; }' was `use of undeclared identifier 'r''
 cpp_tdef_mname(M, N) :- compound(M), ck_sub_term(S, M), compound(S), ( S = union(anon, Ms) ; S = struct(anon, Ms) ; S = class(_, anon, _, Ms) ), is_list(Ms), member(M1, Ms), cpp_tdef_mname(M1, N).   % an anonymous union's are the class's (1.6.214)
 cpp_tdef_mname(typedef(_, Vs), N) :- !, member(var(N, _, _), Vs).
 cpp_tdef_mname(declare(_, base(_, Ss)), N) :- !, member(S, Ss), compound(S), ( arg(2, S, N) ; S = enum(_, Es), is_list(Es), member(E, Es), compound(E), arg(1, E, N) ).

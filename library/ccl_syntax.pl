@@ -2948,7 +2948,10 @@ ccl_friend_adl(N, L) :- nb_current('$ccl_adl_seen', As), member(N-L-Cs, As), mem
 %% leaves the call to the desugaring; one of literals alone finds no friend
 ccl_friend_defined(N, L) :- nb_current('$ccl_friend_fns', f(Fs)), memberchk(def(N)-_, Fs), nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), ( memberchk('$any', Cs) -> true ; member(C, Cs), memberchk(def(N)-C, Fs) ), !.
 ccl_friend_defined(N, L) :- nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), memberchk('$any', Cs), !.   % ... nor does one that the class declares alone, `f(*this)' (1.6.214)
-ccl_adl_note(N, L, As) :- ( ccl_lang(cpp), atom(N), findall(C, ( member(A, As), ccl_adl_class(A, C) ), Cs0), ( member(A, As), \+ ccl_adl_class(A, _), \+ ( compound(A), functor(A, _, 1), ccl_use_lit_arg(A) ) -> Cs = ['$any'|Cs0] ; Cs = Cs0 ), Cs \== [] -> ( nb_current('$ccl_adl_seen', S0) -> true ; S0 = [] ), nb_setval('$ccl_adl_seen', [N-L-Cs|S0]) ; true ).
+ccl_adl_note(N, L, As) :- ( ccl_lang(cpp), atom(N), findall(C, ( member(A, As), ccl_adl_class(A, C9), ccl_adl_base(C9, 0, C) ), Cs0), ( member(A, As), \+ ccl_adl_class(A, _), \+ ( compound(A), functor(A, _, 1), ccl_use_lit_arg(A) ) -> Cs = ['$any'|Cs0] ; Cs = Cs0 ), Cs \== [] -> ( nb_current('$ccl_adl_seen', S0) -> true ; S0 = [] ), nb_setval('$ccl_adl_seen', [N-L-Cs|S0]) ; true ).
+%% ... a class's bases are associated with it (1.6.219; [basic.lookup.argdep]/3.2): `struct B { friend int f(const B &) { ... } }; struct D : B { };' and `f(d)' was `use of undeclared identifier 'f''
+ccl_adl_base(C, _, C).
+ccl_adl_base(C, K, B) :- K < 8, ccl_nm_get('$ccl_cls_bs', C, Bs), member(base(_, Q0), Bs), ( Q0 = virtual(Q) -> true ; Q = Q0 ), ccl_adl_type_class(base([], [typedef(Q)]), C1), K1 is K + 1, ccl_adl_base(C1, K1, B).
 ccl_adl_class(id(V), C) :- atom(V), catch(ccl_declared(V, T), _, fail), ccl_adl_type_class(T, C).
 ccl_adl_class(call(id(C), _), C) :- atom(C), catch(ccl_tab_find('$ccl_tags', C, _), _, fail).
 ccl_adl_class(addr(E), C) :- ccl_adl_class(E, C).

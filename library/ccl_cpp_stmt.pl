@@ -1838,6 +1838,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- cpp_own_braces(T, 
 %% function. The initializer is walked here, once, as `auto's is; one that is refused here takes the road below, as before
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), compound(I), nb_current('$cpp_in_lib', no), cpp_self_path(I, N), \+ ( cpp_type(T, TF), cpp_fn_target(TF, _), cpp_set_vars([var(N, T, I)], _) ),   % (a function template's instance by the pointer's type, below; 1.6.214)
     ( cpp_self_calls(I, Ctx, N), catch(cpp_self_walk(I, Ctx, N, I1), error(not_lowered(_), _), fail) -> true ; cpp_self_declared(I, Ctx, N, T, I1) -> true ; cpp_self_init(I, Ctx, N, I1), I1 \== I ), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, init([item([], V)]))|Vs], Pieces) :- nb_current('$cpp_in_lib', no), cpp_hidden_copy(T, V), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, V)|Vs], Pieces).   % `P c{p}' of a class that is no aggregate for a private member alone (1.6.196)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), Sto \== typedef, cpp_direct_conv(Ctx, T, I, X), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, ccast(static, T, X))|Vs], Pieces).   % `bool b(v);' over an explicit `operator bool()' (1.6.214; [dcl.init.general]/16.7)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_made(Ctx, T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `const K &k = x;' over a `K(int)' (1.6.214)
 cpp_decl_pieces(Ctx, L, _, _, [var(N, T, I)|_], _) :- atom(N), nonvar(T), T = ref(_, _), cpp_ref_unmade(Ctx, T, I, W), !, ( cpp_ref_del_conv(Ctx, T, I, W1) -> cpp_refuse(L, W1) ; cpp_refuse(L, fault(W)) ).
@@ -2622,12 +2623,14 @@ cpp_lconst_push(P) :- cpp_lconsts_now(L), nb_setval('$cpp_lconsts', [P|L]).
 cpp_note_encl_consts(C) :- cpp_lconsts_now(LC), ( LC == [] -> true ; retractall('$cpp_encl_consts'(C, _)), assertz('$cpp_encl_consts'(C, LC)) ).   % a closure's or a local class's (0.258, cpp_in_class/2)
 cpp_agg_items_trace(init(Items)) :- !, forall(member(item(_, E), Items), ( catch(cpp_eval_effect(E, [], _, V), Err, ( V = error(Err) )) -> cpp_trace(agg_item(E, V)) ; cpp_trace(agg_item(E, failed)) )).   % under the trace: which item of a const aggregate the evaluator cannot take
 cpp_agg_items_trace(_).
+cpp_hidden_copy(T, V) :- nonvar(T), nonvar(V), V \= init(_), cpp_agg_one_own([item([], V)]), catch(cpp_class_of_type(T, C), _, fail), atom(C), cpp_agg_hidden_part(C), cpp_aggregate_shape(C), \+ cpp_has_ctors(C).
 cpp_const_agg_type(T) :- catch(cpp_eval_agg_kind(T, _), _, fail), ccl_resolve_type(T, R), ( R = arr(_, ET) -> ( ccl_resolve_type(ET, arr(_, _)) -> cpp_const_agg_type(ET) ; ccl_resolve_type(ET, base(Q, _)), memberchk(const, Q) ) ; R = base(Q, _), memberchk(const, Q) ).   % an array of arrays too (1.6.196)
 cpp_plain_init('$cpp_walked'(X), _, '$cpp_walked'(X)) :- !.
 cpp_plain_init(ctor([init([_|_])]), T, _) :- cpp_paren_list_scalar(T).   % `C c({5});' (1.6.196)
 cpp_plain_init(ctor([X]), _, X) :- !.
 cpp_plain_init(ctor([]), T, Z) :- !, ( cpp_braced_scalar_type(T) -> cpp_zero_of(T, Z) ; Z = init([]) ).   % `int arr[9] = {}', `S s{}': an aggregate's empty list is value-initialization of every element (0.99: it had been the scalar zero, `sext i32 0 to [9 x i32]')
 cpp_plain_init(init([item(_, X0)]), T, X) :- cpp_braced_scalar_type(T), !, cpp_brace_strip(X0, X).   % a braced SCALAR; a plain one-member struct, `S s = {7}', is the aggregate it looks like (0.99: it had been taken as its one item, `sext i32 7 to %struct.S')
+cpp_plain_init(init([item([], X)]), T, X) :- nb_getval('$cpp_in_lib', no), cpp_hidden_copy(T, X), !.
 cpp_plain_init(init([]), T, Z) :- cpp_braced_scalar_type(T), !, cpp_zero_of(T, Z).
 cpp_plain_init(init(Items), T, init(Items1)) :- cpp_class_of_type(T, C), cpp_aggregate_class(C), cpp_agg_skip_bases(C, Items, Items1), Items1 \== Items, !.   % AN AGGREGATE WITH EMPTY BASES (0.121), below
 cpp_plain_init(I, _, I).
@@ -3282,7 +3285,7 @@ cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     cpp_copies_(Ps, As, Bs).
 cpp_copies_([_|Ps], [A|As], [A|Bs]) :- cpp_copies_(Ps, As, Bs).
 %% ... an arm that is an object of the class made there, `rf(c ? f.g(2) : D(9))' (1.6.214): the call's value was never destroyed, with no word
-cpp_cond_made(A, T, Dtor) :- cpp_cond_leaves(A, Ls, []), member(L, Ls), cpp_dtor_prvalue(L, T, Dtor), !, cpp_class_of_type(T, C), forall(member(L1, Ls), ( cpp_elidable_arm(L1), catch(cpp_class_of_type_of(L1, D), _, fail), D == C )).
+cpp_cond_made(A, T, Dtor) :- cpp_cond_leaves(A, Ls, []), member(L, Ls), cpp_dtor_prvalue(L, T, Dtor), !, cpp_class_of_type(T, C), forall(member(L1, Ls), ( ( cpp_elidable_arm(L1) -> true ; L1 = comma(_, _), cpp_dtor_prvalue(L1, _, _) ), catch(cpp_class_of_type_of(L1, D), _, fail), D == C )).
 cpp_cond_leaves(cond(_, A, B), Ls0, Ls) :- !, cpp_cond_leaves(A, Ls0, Ls1), cpp_cond_leaves(B, Ls1, Ls).
 cpp_cond_leaves(A, [A|Ls], Ls).
 %% AN LVALUE OF A CLASS WITH NO COPY FOR A PARAMETER BY VALUE (1.6.214; [dcl.init.general]/16.6.2, [class.copy.ctor]/6): `f(p)' over `void f(std::unique_ptr<int>)' and

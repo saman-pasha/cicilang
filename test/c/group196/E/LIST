@@ -732,3 +732,5 @@ lref-use|r|lrefuse1.cpp|
 lref-use|w|lrefuse2.cpp|-ferror-limit=0
 lref-use|r|lrefuse3.cpp|
 catch-name|r|catchname1.cpp|
+gnu-stmt|r|gnustmt4.cpp|
+friend-base|r|friendbase1.cpp|

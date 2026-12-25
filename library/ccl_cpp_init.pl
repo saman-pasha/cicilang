@@ -1327,7 +1327,7 @@ cpp_note_consteval(C, Qs, Name) :- ( memberchk(consteval, Qs), atom(Name), \+ '$
 %% A lambda's call operator is constexpr ([expr.prim.lambda.closure]/5), and what the desugaring makes itself -- the implicit
 %% members, the thunks, the tables' functions, the evaluator's bodies -- is noted nothing. A library's function is never noted:
 %% the evaluator takes libc++'s run-time branches where its `__libcpp_is_constant_evaluated()' is false
-cpp_note_nce(C, Qs, Body, Name) :- ( nonvar(Body), Body = block(_), \+ memberchk(constexpr, Qs), \+ memberchk(consteval, Qs), \+ ( ( memberchk(closure, Qs) ; atom(C), sub_atom(C, 0, _, _, 'lambda.') ), \+ cpp_static_in(Body) ), \+ memberchk(defaulted, Qs), \+ cpp_lib_class(C) -> cpp_nce_name(Name) ; true ).   % an implicit copy or move is constexpr where its members' are (1.6.214; [class.copy.ctor]/12)
+cpp_note_nce(C, Qs, Body, Name) :- ( nonvar(Body), Body = block(_), \+ memberchk(constexpr, Qs), \+ memberchk(consteval, Qs), \+ ( ( memberchk(closure, Qs) ; atom(C), sub_atom(C, 0, _, _, 'lambda.') ), \+ cpp_static_in(Body) ), \+ memberchk(defaulted, Qs), \+ memberchk(implicit, Qs), \+ cpp_lib_class(C) -> cpp_nce_name(Name) ; true ).   % an implicit copy or move is constexpr where its members' are (1.6.214; [class.copy.ctor]/12)
 %% a closure's call operator is no constexpr function where its body defines a static object, before C++23 ([dcl.constexpr]/3; 1.6.196)
 cpp_static_in(Body) :- \+ ccl_std_at_least(23), ck_sub_term(D, Body), nonvar(D), D = declaration(_, static, _, _), !.
 cpp_note_nce_free(L, N, Ps, Name) :- ( nb_current('$cpp_in_lib', no) -> ( cpp_plain_fn(L, N, Ps) -> cpp_nce_name(Name) ; true ) ; true ).
