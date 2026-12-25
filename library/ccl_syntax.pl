@@ -2418,7 +2418,7 @@ ccl_enum_tag_entries([_|Es], Tag, E0, E) :- ccl_enum_tag_entries(Es, Tag, E0, E)
 ccl_note_item(declaration(L, S, Base, Ds)) :- !, ccl_note_tags(Base),
     ( ccl_lang(c), \+ ccl_in_block -> ccl_kind_clashes(Ds), ccl_note_own_constant(declaration(L, S, Base, Ds)), ccl_declare_vars(Ds)   % a FILE-SCOPE one: a block's would stay in the table after its block
     ; ccl_declare_vars(Ds), ( ccl_in_block -> ccl_note_block_constants(Base, Ds), ccl_note_block_folds(Base, Ds), ccl_note_static_locals(S, Ds) ; true ) ).
-ccl_note_item(typedef(_, Ds)) :- !, ( ccl_in_block -> forall(member(var(N, _, _), Ds), ccl_type_shows(N)), ccl_note_block_typedefs(Ds), ( ccl_lang(c) -> ccl_block_typedefs(Ds) ; ccl_note_typedefs(Ds) ) ; ccl_typedef_clashes(Ds), ccl_note_typedefs(Ds) ).
+ccl_note_item(typedef(_, Ds)) :- !, ( ccl_in_block -> forall(member(var(N, _, _), Ds), ccl_type_shows(N)), ccl_note_block_typedefs(Ds), ( ccl_lang(c) -> ccl_block_typedefs(Ds) ; ccl_td_self_ds(Ds, Ds1), ccl_note_typedefs(Ds1) ) ; ccl_typedef_clashes(Ds), ccl_note_typedefs(Ds) ).
 ccl_note_item(declare(_, Base)) :- !, ccl_note_tags(Base), ( ccl_lang(cpp), ccl_in_block, Base = base(_, Ss) -> forall(( member(S, Ss), compound(S), ( S = class(_, N, _, _) -> true ; S =.. [K, N, _], memberchk(K, [struct, union, class, enum, enum_class]) ) ), ccl_type_shows(N)) ; true ).
 ccl_note_item(function(_, _, _, Name, _, _, _)) :- \+ atom(Name), !.
 ccl_note_item(function(_, _, Ret, Name, Ps, V, _)) :- !, ccl_note_tags(Ret), ccl_note_params(Ps), ccl_declare(Name, fn(Ret, Ps, V)).
