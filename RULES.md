@@ -36002,6 +36002,30 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   must keep each library function's ABI tag (`B9nqe230106`, which names the hardening and the version), which no summary
   holds, and each build must spell some 300 symbols for a small program over `<vector>`.
 
+### Target machines
+
+THE OWNER KEEPS THREE NEW MACHINES HERE (2026-12-25): riscv64, mingw and i386, items G158 and D29 of the list, each a
+target of its own and none begun. Each is refused by name today, `not lowered yet: the target 'riscv64-linux-gnu'', at
+`--target=', and i386 at `-m32' and at a Darwin target's `-arch' too. The targets that are taken are x86-64 and aarch64
+of Linux, glibc's, musl's and Android's, of FreeBSD and of Darwin; the predefined macros of the Android, FreeBSD and
+musl triples are clang's in C and in C++ but the version's own (asked over 1.6.222). A machine is done when its
+predefined macros, its sizes and its layouts, its conventions, its symbols and its objects are held to clang's, as
+`test/c/link/abi_targets.c' holds the others', and its C run fixtures run, natively or under an emulator, as the cross
+gate's do.
+
+- riscv64, `riscv64-linux-gnu': a long and a pointer of 64 bits as the machines that are taken have, so the sizes stand;
+  its own are the calling convention (the hard floating one, `lp64d': a struct of one or two floating members in
+  floating registers, two words at the most in integer ones, a variadic argument as an integer), a `char' that is
+  unsigned, a `long double' of 128 bits, a `va_list' that is a `void *', its predefined macros by `-march=' and
+  `-mabi=', the builtins of the machine, and the cross headers and the linker.
+- mingw, `x86_64-w64-mingw32': a `long' of 32 bits beside a pointer of 64, so each place that takes the two as one size
+  is asked again; a `wchar_t' of 16 bits; Windows' x64 calling convention; the bit-fields of Microsoft's layout by
+  default; COFF objects, `dllimport' and `dllexport', the exceptions by SEH, and mingw's headers and linker.
+- i386, `i386-linux-gnu', `-m32' and `-arch i386': a pointer, a `long' and a `size_t' of 32 bits, where the inference,
+  the layout, the mangler (`j' for `size_t'), the conventions and the constants take 64 throughout; the arguments on the
+  stack, a struct's result by a hidden pointer, a `long double' of 12 bytes, 64-bit integers at 4 bytes' alignment in a
+  struct, and Linux's and Darwin's differences of each.
+
 ### ABI and hosts
 
 - Apple's arm64, whose variadic calls, `long double`, `char` and narrow integers differ, is proven against clang's IR
@@ -36190,8 +36214,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT 1.6.186 LEAVES (the rules of `-MJ`, `-arch`, `--driver-mode=`, a missing header before the read's stop and the
   structured bindings): a Mac host's `-MJ` entry with no target writes the embedded LLVM's triple, and on a Mac whose
   system is older than the SDK a `darwin` triple's entry writes the SDK's version, where clang's driver writes the
-  system's, as the build's triple has it; the entry under an SDK is done in 1.6.187. Two `-arch` flags and a 32-bit
-  architecture are refused by name, and clang's `cl`, `flang` and `dxc` driver modes. (A read that stops before the
+  system's, as the build's triple has it; the entry under an SDK is done in 1.6.187. Two `-arch` flags are refused by
+  name, and clang's `cl`, `flang` and `dxc` driver modes (a 32-bit architecture: the target machines, above). (A read that stops before the
   missing `#include` is done in 1.6.188.)
 - WHAT 1.6.187 LEAVES (the rules of `-MJ` under an SDK, an Apple triple of no version, each enumerator that is no
   constant, a macro's escapes, `_Alignof(N *)` and an angle #include beside the file): `-nobuiltininc` (1.6.177's
