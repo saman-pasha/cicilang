@@ -541,6 +541,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.222 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | 90 programs of the rule's fixtures, each as before; the growth forms names and ptrs timed at N and at 2N; 15 of the 16 run programs that 1.6.218 had wrong right on a helper over 1.6.221, the sixteenth the probe's own way to read an exit; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.223 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | five of the documents' faults that were left, each with programs of its forms beside it, clang 23's words, and three valid programs built and run; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.224 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | the 13 wrong lines of areas A, B, D and I over 1.6.223, all of them that version's placement rule, right again; a hello over <iostream> cold in 18 s of wall clock, 32 s in 1.6.223 and 16 s in 1.6.195; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.225 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | the flow gate over the whole library, each file charted, its two findings and its lint words mended and those files charted and linted again; the lists of areas A, B, D and I over 1.6.224, 2,139 lines, none wrong; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -45300,3 +45301,20 @@ first, whichever stage brought it to main. This stage holds what area gave:
 What was seen of it: the 13 wrong lines of areas A, B, D and I over 1.6.223, all of them that version's placement rule,
 right again; a hello over <iostream> cold in 18 s of wall clock, 32 s in 1.6.223 and 16 s in 1.6.195. No gate, no broken
 copy and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.225 — the Not done list, a stage
+
+**1.6.225: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. RULES.md: the rules of 1.6.220 to 1.6.224 in their topics
+2. the flow gate charts each of the desugaring's files alone, each lint word mended or acknowledged; C's unknown word
+   after a storage word
+
+What was seen of it: the flow gate over the whole library, each file charted, its two findings and its lint words mended
+and those files charted and linted again; the lists of areas A, B, D and I over 1.6.224, 2,139 lines, none wrong. No
+gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
