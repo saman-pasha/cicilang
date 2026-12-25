@@ -9974,7 +9974,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `test/c/group196/E/privagg1.cpp` to `privagg3.cpp`. (1.6.196)
 - A FILE'S OBJECT WHOSE CONSTRUCTION IS REFUSED IS REFUSED AT ITS LINE (1.6.196; `cpp_decl_line/1`): the construction
   is walked after the unit's items, and `P p = {1, 2};` over a class with no constructor of two said its words at the
-  file's last line and at each function's before it; the candidates' notes come with them (`cpp_rc_late_cands/4`).
+  file's last line and at each function's before it; the candidates' notes come with them.
   `test/c/group196/E/globline1.cpp`. (1.6.196)
 - A STATIC DATA MEMBER OF A LOCAL CLASS OR OF AN UNNAMED ONE (1.6.196; [class.local]/3, [class.static.data]/2;
   `cpp_static_places/1` over the unit's text) is clang++'s `static data member 't' not allowed in local struct 'q'`
@@ -11659,8 +11659,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `static inline D d[2] = {two(), D(5)};`, was defined nowhere; so was a plain one whose items the run time makes,
   `static inline int w[2] = {two(), 5};`. Each element's statement is walked in the class's scope and with its access
   (`'$cpp_ginit_class'`, `cpp_ginit_put/4`). One that is not const is no constant to the code that names it
-  (`cpp_static_mutable/2`), and a static's fold leaves none of its temporaries to the statement that asks it
-  (`cpp_temps_kept/1`): main destroyed a `D(5)` that nothing made. `static inline const D f = D(two());` was defined
+  (`cpp_static_mutable/2`), and a static's fold leaves none of its temporaries to the statement that asks it:
+  main destroyed a `D(5)` that nothing made. `static inline const D f = D(two());` was defined
   nowhere too. Fixtures `staticarr1.cpp` to `staticarr4.cpp`, `staticdyn1.cpp` of `test/c/group196/E`. (1.6.214)
 - AN ARRAY OF ARRAYS, AND A BLOCK'S STATIC ARRAY, WHOSE ITEMS THE RUN TIME MAKES (1.6.214; [dcl.init.aggr]/13 to /16,
   [stmt.dcl]/3; `cpp_dyn_rows/6`, `cpp_dyn_array/9`, `cpp_decl_pieces/6`): `int z[2][2] = {{1, two()}, {two()}};` at
@@ -11693,10 +11693,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   constant (`cpp_agg_constant/3`): `struct A { int a = 1; int b = a * 2; }; A g{100};` gave b and every member after it
   zero, with no word; (b) one that the run time makes, `int a = two();`, is made before main, or under a block's guard,
   with the whole object (`cpp_fill_late/2`, `'$cpp_fill'`), where an item does not give the member; it was `not lowered
-  yet` or zero; (c) a default is walked with `this` declared as its own class's (`cpp_with_this/2`), so that `int k =
+  yet` or zero; (c) a default is walked with `this` declared as its own class's (`cpp_agg_default/3`), so that `int k =
   p.sz();` calls a member's function, and in another class's member function names no member of that one; (d) a nested
-  aggregate of a base or of such defaults is initialized as an object of it is (`cpp_sub_agg/2`), and an array member's
-  elements past the items are made of `{}` (`cpp_elems_filled/4`): the default was walked in no class, the base's item
+  aggregate of a base or of such defaults is initialized as an object of it is, and an array member's
+  elements past the items are made of `{}` (`cpp_array_unnamed/7`): the default was walked in no class, the base's item
   given to no one, the elements zero; (e) a temporary of a default ends with that member's initializer
   (`cpp_dmi_ends/4`), and a default that no member takes is not walked (`cpp_agg_no_item/7`). Fixtures `aggdflt1.cpp` to
   `aggdflt8.cpp`. (1.6.214)
@@ -13198,7 +13198,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   b(x)` were `must be initialized by a constant expression`. Fixtures `inhctor1.cpp`, `inhctor2.cpp`, `copycx1.cpp`.
   (1.6.196)
 - A NESTED AGGREGATE'S DEFAULT MEMBER INITIALIZERS ARE ITS MEMBERS' (1.6.196; [dcl.init.aggr]/5,
-  [class.mem.general]/12; `cpp_agg_dmis/4`, `cpp_agg_named/3`, `cpp_array_unnamed/7`, `cpp_has_dmi/1`): over `struct A
+  [class.mem.general]/12; `cpp_agg_dmis/4`, `cpp_array_unnamed/7`, `cpp_has_dmi/1`): over `struct A
   { int a = 1; int b = a + 1; };`, `B b{{4}, 8};`, `D d{{1, 2}};` and `new A[2]{{5}}` were `use of undeclared
   identifier 'a'`, or 0 in b with no word. A nested list's default is desugared in the member's class with the member
   as its `this`; a constant initializer takes the value of a member before it, `A g{7};`, and the object is made
@@ -13372,7 +13372,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   that asked, where one instance has the fault (`cpp_rc_cands/3`). `test/c/group196/E/instsize1.cpp` to
   `instsize3.cpp`. (1.6.196)
 - A FUNCTION TEMPLATE'S PARAMETER OF A PLAIN STRUCT OR UNION TAKES NO ARGUMENT OF ANOTHER TYPE (1.6.196;
-  [temp.deduct.call], CWG 1391; `cpp_rec_misfit_prog/2` in `cpp_params_accept/3`, the program's own templates'): `3 +
+  [temp.deduct.call], CWG 1391): `3 +
   p` beside `template <class T> V operator+(V a, const T &t)` held, since a struct of plain members is no registered
   class, and the fault of the body made over the T was said, where clang++ says that no operator takes the operands;
   an overload that does take them was not asked. `test/c/group196/E/tmplrec1.cpp`. (1.6.196)
@@ -18139,7 +18139,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   a local's note overwrote a file-scope constant's of its name. (0.104, 0.257, 0.258)
 - A STRING LITERAL'S ARRAY AND A CONSTEXPR POINTER ARE VALUES TO THE EVALUATOR (1.6.196; [expr.const]/4 and /5.9,
   [dcl.init.string]; `cpp_eval_agg_init/5` over `cpp_eval_text/3`, `cpp_const_pointer/3`, `cpp_const_through/1`,
-  `cpp_const_ptrs/1`, `cpp_reads_place/1`): `constexpr char arr[] = "abc"; static_assert(arr[1] == 'b');`, `constexpr
+  `cpp_const_ptrs/1`): `constexpr char arr[] = "abc"; static_assert(arr[1] == 'b');`, `constexpr
   const char *q = "abc"; static_assert(q[2] == 'c');`, `*tp` over `tp = tab + 1`, `st[1].n[0]` of a table of records and
   `t2 == tag`, at file scope and in a block, in a case label, a bound and a template's argument, were each `static
   assertion expression is not an integral constant expression`, valid programs refused. The array holds the characters

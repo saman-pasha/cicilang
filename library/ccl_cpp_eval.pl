@@ -685,7 +685,6 @@ cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_lit(Id, W), W \=
 %% ... AN ADDRESS WITHIN A NAMED OBJECT OF STATIC STORAGE is written by the object's name (1.6.196): `big(k, k + 3)' over a constexpr array k is
 %% `k + 1', and a member's or an element's the path to it; a local's object is no constant's address. A function pointer is its function
 cpp_eval_init_term(ptr(cell(Id), Path), T) :- atom_concat('$cpp_gcell_of:', Id, OK), nb_current(OK, ON), ( ON = local(N) -> ccl_locals_hold(N) ; N = ON, \+ ccl_locals_hold(N) ), !, ( append(P0, [K], Path), integer(K) -> cpp_eval_path_term(P0, id(N), B), ( K =:= 0 -> T = B ; T = bin('+', B, int(K)) ) ; cpp_eval_path_term(Path, id(N), B), T = addr(B) ).
-cpp_eval_init_term(ptr(cell(Id), [K]), T) :- integer(K), cpp_ec_get(Id, '$unseen'(id(N))), \+ ccl_locals_hold(N), !, ( K =:= 0 -> T = id(N) ; T = bin('+', id(N), int(K)) ).   % ... within an array of static storage that the evaluation does not see (1.6.214)
 cpp_eval_init_term(fn(F), id(F)) :- !.
 %% every value is spelled, or the whole fails: a value it cannot spell -- a pointer to a local's cell -- had been DROPPED,
 %% and the items after it moved up a member (`{ ptr 4, i64 0 }' for a string_view whose size is 4)
@@ -721,26 +720,15 @@ cpp_eval_zeroed(arr(L), arr(Z)) :- !, findall(Y, ( member(X, L), cpp_eval_zeroed
 cpp_eval_zeroed(obj(Ps), obj(Zs)) :- !, findall(N-Y, ( member(N-X, Ps), cpp_eval_zeroed(X, Y) ), Zs).
 cpp_eval_zeroed(uni(_, Ms), uni(F-Z, Ms)) :- Ms = [member(MT, F, _)|_], !, cpp_eval_zero(MT, Z).   % A ZEROED UNION'S FIRST MEMBER IS ZERO AND ACTIVE ([dcl.init]/6.4; 0.257): libc++ 22's `__rep_ = __rep()' through the desugaring's zeroing made the union 0, and no member of it could be stored
 cpp_eval_zeroed(_, 0).
-%% THE BRACES OF AN ARRAY'S ARRAYS ELIDED (1.6.196; [dcl.init.aggr]/16): `constexpr int w[2][2] = {1, 2, 3, 4};' was no value, so w[1][0] was no
-%% constant: each sub-array of scalars takes its count of the items that follow, a braced one its own list
-cpp_eval_elided(Items, ET, Items1) :- member(item([], X), Items), X \= init(_), \+ ( member(item(_, X1), Items), X1 \= init(_), \+ ( catch(( ccl_type_of(X1, T1), ccl_resolve_type(T1, R1) ), _, fail), ccl_is_arith(R1) ) ), \+ ( member(item(D, _), Items), D \== [] ), catch(ccl_resolve_type(ET, arr(_, _)), _, fail), cpp_eval_leaves(ET, K), !, cpp_eval_groups(Items, K, Items1).
-cpp_eval_elided(Items, _, Items).
-cpp_eval_leaves(T, K) :- ( ccl_resolve_type(T, arr(B, ET)) -> B \== none, ccl_const_eval(B, K1), cpp_eval_leaves(ET, K2), K is K1 * K2 ; \+ catch(cpp_eval_agg_kind(T, _), _, fail), K = 1 ).
-cpp_eval_groups([], _, []).
-cpp_eval_groups([item([], X)|Is], K, [item([], X)|Js]) :- X = init(_), !, cpp_eval_groups(Is, K, Js).
-cpp_eval_groups(Is, K, [item([], init(G))|Js]) :- cpp_eval_leaf_take(K, Is, G, Rest), cpp_eval_groups(Rest, K, Js).
-cpp_eval_leaf_take(0, Is, [], Is) :- !.
-cpp_eval_leaf_take(_, [], [], []) :- !.
-cpp_eval_leaf_take(K, [I|Is], [I|G], Rest) :- I = item(_, X), X \= init(_), K1 is K - 1, cpp_eval_leaf_take(K1, Is, G, Rest).
 cpp_eval_agg_init(arr(B, ET), Init, Env0, Env, arr(L)) :- ( Init == none ; Init == init([]) ), !, Env = Env0, cpp_eval_expr(B, Env0, K), integer(K), cpp_eval_zero(ET, Z), length(L, K), cpp_eval_all(L, Z).
 %% AN ARRAY OF CHARACTERS MADE OF A LITERAL (1.6.196; [dcl.init.string]/1, /3), its bound's rest zero: `constexpr char buf[] = "text";' was no value
 cpp_eval_agg_init(arr(B, ET), init([item([], S)]), Env0, Env, V) :- cpp_eval_text_lit(S, _), catch(ccl_is_integer(ET), _, fail), !, cpp_eval_agg_init(arr(B, ET), S, Env0, Env, V).
 cpp_eval_agg_init(arr(B, ET), S, Env, Env, arr(L)) :- cpp_eval_text_lit(S, Us1), !, cpp_eval_text_units(Us1, ET, Us0), append(Us0, [0], Us), length(Us, N0),
     ( B == none -> L = Us ; cpp_eval_expr(B, Env, K), integer(K), ( K >= N0 -> P is K - N0, length(Pad, P), cpp_eval_all(Pad, 0), append(Us, Pad, L) ; length(L, K), append(L, _, Us) ) ).
-cpp_eval_agg_init(arr(B, ET), init(Items0), Env0, Env, arr(L)) :- !, cpp_eval_elided(Items0, ET, Items), cpp_eval_items(Items, ET, Env0, Env, L0), length(L0, N0),
+cpp_eval_agg_init(arr(B, ET), init(Items0), Env0, Env, arr(L)) :- !, cpp_eval_items(Items0, ET, Env0, Env, L0), length(L0, N0),
     ( B == none -> K = N0 ; cpp_eval_expr(B, Env0, K), integer(K), K >= N0 ), P is K - N0, cpp_eval_zero(ET, Z), length(Pad, P), cpp_eval_all(Pad, Z), append(L0, Pad, L).
 cpp_eval_agg_init(arr(B, ET), E, Env0, Env, arr(L)) :- cpp_eval_effect(E, Env0, Env, V), !,   % ... and a string literal, an array of characters' ([dcl.init.string]/1; 1.6.196): `constexpr char c[3] = "ab"; static_assert(c[1] == 'b');'
-    ( V = arr(L0) -> true ; V = ptr(cell(Id), [0]), \+ cpp_eval_ptr_elem(ET), cpp_ec_get(Id, arr(L0)) ), length(L0, N0), ( B == none -> K = N0 ; cpp_eval_expr(B, Env0, K), integer(K) ),
+    V = arr(L0), length(L0, N0), ( B == none -> K = N0 ; cpp_eval_expr(B, Env0, K), integer(K) ),
     ( K =< N0 -> length(L, K), append(L, _, L0) ; P is K - N0, length(Pad, P), cpp_eval_all(Pad, 0), append(L0, Pad, L) ).
 cpp_eval_agg_init(obj(Ms), Init, Env, Env, obj(Ps)) :- ( Init == none ; Init == init([]) ), !, cpp_eval_members_zero(Ms, Ps).
 cpp_eval_agg_init(uni(Ms), Init, Env, Env, uni(none, Ms)) :- ( Init == none ; Init == init([]) ), !.   % A UNION'S VALUE IS ITS ACTIVE MEMBER (0.234; [class.union]/2): none until one is written,
@@ -749,7 +737,6 @@ cpp_eval_agg_init(uni(Ms), init([item([field(F)], E)]), Env0, Env, uni(F-V, Ms))
 cpp_eval_agg_init(obj(Ms), init(Items), Env0, Env, obj(Ps)) :- !, cpp_eval_members_zero(Ms, Ps0), cpp_eval_fields(Items, Ms, 0, Ps0, Env0, Env, Ps).
 cpp_eval_agg_init(obj(Ms), compound_lit(_, I), Env0, Env, V) :- !, cpp_eval_agg_init(obj(Ms), I, Env0, Env, V).
 cpp_eval_agg_init(obj(_), E, Env0, Env, V) :- cpp_eval_effect(E, Env0, Env, V), V = obj(_).
-cpp_eval_ptr_elem(ET) :- catch(ccl_resolve_type(ET, R), _, fail), \+ ccl_is_arith(R).
 cpp_eval_text_lit(S, Us) :- nonvar(S), ( S = str(_) ; S = u8str(_) ; S = wstr(_) ; S = u16str(_) ; S = u32str(_) ), ccl_lit_units(S, Us).
 %% ... EACH UNIT AS ITS ELEMENT'S TYPE HOLDS IT (1.6.214): a plain char's `\xff' is -1 where the target's char is signed
 cpp_eval_text_units(Us, ET, Vs) :- ( member(U, Us), U > 127 -> findall(V, ( member(U1, Us), ccl_w_cast(ET, U1, V) ), Vs) ; Vs = Us ), !.
