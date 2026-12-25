@@ -695,7 +695,7 @@ cpp_object_resolved(T0, R) :- catch(once(ccl_resolve_type(T0, R0)), _, fail), ( 
 %% instance kept, so no later use asked it again (`std::optional<int &> o;', libassert2.cpp); another error fails, no type of the name
 cpp_assert_through(error(E, W)) :- ( E = static_assert_failed(_) ; E == static_assert_unfolded ; E = static_assert_unfolded(_) ), !, throw(error(E, W)).
 cpp_assert_through(error(not_lowered(F), W)) :- nonvar(F), cpp_spec_fault_word(F), !, throw(error(not_lowered(F), W)).   % ... and a member's specifier fault of the program's template's instance (1.6.98)
-cpp_spec_fault_word(F) :- functor(F, N, _), memberchk(N, [final_base, base_flexible, base_union, base_twice, static_const, virtual_place, explicit_place, pure_nonvirtual, override_none, override_nonvirtual, final_nonvirtual, overrides_final, mutable_const, xtor_returns, xtor_list, override_hides, constexpr_virtual, constexpr_dtor, enum_narrowed, enum_past]), !.
+cpp_spec_fault_word(F) :- functor(F, N, _), memberchk(N, [final_base, base_flexible, base_union, base_twice, static_const, virtual_place, explicit_place, pure_nonvirtual, override_none, override_nonvirtual, final_nonvirtual, overrides_final, mutable_const, xtor_returns, xtor_list, override_hides, constexpr_virtual, enum_narrowed, enum_past]), !.
 cpp_spec_fault_word(with_notes(W, _)) :- ( W = override_result(_, _) -> true ; cpp_spec_fault_word(W) ).
 cpp_object_dtor_gone(class(C)) :- cpp_dtor_fault(C, _), cpp_del_dtor(C).
 cpp_object_dtor_gone(struct(SN, Ms)) :- cpp_struct_dtor_gone(Ms), cpp_gone_note(use, dtor, SN, SN).
@@ -1032,7 +1032,6 @@ cpp_member_spec_fault(_, C, Bs, Ms, Lm, W) :- member(dtor(Lm, Sp, _), Ms), integ
     ( memberchk(override, Sp) -> ( memberchk(virtual, Sp) -> dr_class_plain(C, C1), atom_concat('~', C1, M), W = override_none(M) ; W = override_nonvirtual ) ; memberchk(final, Sp), \+ memberchk(virtual, Sp), W = final_nonvirtual ).
 cpp_member_spec_fault(_, C, Bs, Ms, Lm, W) :- member(method(Lm, Sp, Ret, M, Ps, V, _), Ms), atom(M), integer(Lm), memberchk(override, Sp), cpp_base_virtual(Bs, M), cpp_override_hides(Bs, M, Sp, V, Ps),
     ( memberchk(virtual, Sp) -> W = override_none(M) ; ( catch(cpp_hides_notes(C, Bs, M, sig(C, Ps, Sp, Ret), Ns), _, fail) -> true ; Ns = [] ), ( Ns = [_, _|_] -> W0 = override_hides(s) ; W0 = override_hides ), cpp_noted(W0, Ns, W) ).
-cpp_member_spec_fault(_, _, _, Ms, Lm, constexpr_dtor) :- member(dtor(Lm, Sp, _), Ms), is_list(Sp), integer(Lm), memberchk(constexpr, Sp), \+ ccl_std_at_least(20).
 cpp_member_spec_fault(_, C, Bs, Ms, Lm, W) :- member(method(Lm, Sp, Ret, M, Ps, V, _), Ms), integer(Lm), M \= operator(conv(_)), cpp_covariant_fault(C, Bs, M, Sp, Ret, Ps, V, W).
 cpp_member_spec_fault(_, _, _, Ms, Lm, abstract_param(C)) :- member(method(Lm, _, _, _, Ps, _, Body), Ms), integer(Lm), Body \== none, Body \== pure, is_list(Ps), member(param(T, _), Ps), cpp_abstract_var(T, abstract_var(C)).
 cpp_member_spec_fault(L, _, _, Ms, Lx, mutable_const) :- member(mutable(N), Ms), \+ ( nb_current('$ccl_rc_members', Rm), memberchk(N, Rm) ),   % (the read's own error is said, 1.6.207)
@@ -1838,7 +1837,6 @@ cpp_instance_note(Name, What) :- assertz('$cpp_inst'(Name, What)).
 cpp_nd_enums(Units) :- forall(( ir_ut_own_item(Units, none, _, I), cpp_nd_sub(I, N, A) ), ( '$cpp_attr'(N, tag, A) -> true ; assertz('$cpp_attr'(N, tag, A)) )).
 cpp_nd_sub(I, N, A) :- compound(I), ( I = gattr(tagnd(N, A)) -> true ; functor(I, F, _), \+ memberchk(F, [function, method, ctor, dtor, block]), arg(_, I, X), cpp_nd_sub(X, N, A) ).
 cpp_register_units(Units) :-
-    nb_setval('$cpp_vex_said', []),
     ( nb_current('$cpp_run_gen', RG0), integer(RG0) -> RG is RG0 + 1 ; RG = 1 ), nb_setval('$cpp_run_gen', RG),   % the run's number, which a memo kept in a global by a name holds (cpp_fn_candidates/2, 1.6.165): a command's files are a run each in one process
     cpp_reset('$cpp_assert_failed'/2),
     cpp_reset('$cpp_nce'/1), cpp_reset('$cpp_abi_rec'/2), cpp_reset('$cpp_tup_name'/4), cpp_reset('$cpp_consteval_of'/2), cpp_reset('$cpp_fn_at'/5), cpp_reset('$cpp_hdr_decl'/2), cpp_reset('$cpp_deepc'/2), cpp_reset('$cpp_slk_used'/1), cpp_reset('$cpp_dbs'/2), cpp_reset('$cpp_slk_id'/3), cpp_reset('$ir_slk'/3), cpp_reset('$cpp_ncew'/3), cpp_reset('$cpp_bicall'/2), cpp_reset('$cpp_biname'/1), cpp_reset('$cpp_cxaddr'/1), nb_setval('$cpp_cx_seen', no), nb_setval('$cpp_cx_asked', no), cpp_reset('$cpp_ncl'/1), cpp_reset('$cpp_nclw'/4), cpp_reset('$cpp_ncel'/2), nb_setval('$cpp_eval_said_none', no), abolish('$cpp_hdr_plain'/3), cpp_reset('$cpp_encl_consts'/2), cpp_reset('$cpp_evonly'/1), cpp_reset('$cpp_ref'/1),   % the program's functions that are not constexpr, which a constant evaluation does not call (0.258, cpp_note_nce/4); a closure's enclosing constants (0.258)

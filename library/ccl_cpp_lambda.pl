@@ -423,7 +423,10 @@ cpp_local_statics(Ms0, Bs, Ms) :- findall(N, ( ck_sub_term(X, Ms0), nonvar(X), X
     findall(A, ( member(M, Ms1), ( M = default_init(_, I) ; M = ctor(_, _, _, I, _) ; M = template(_, _, ctor(_, _, _, I, _)) ), ck_sub_term(X, I), nonvar(X), X = call(id(F), []), atom(F), atom_concat('$st_', N, F), cpp_static_giver(N, F, A) ), As0), sort(As0, As), append(Ms1, As, Ms).
 cpp_local_statics(Ms, _, Ms).
 %% the names of the list that a member of the class or of a base hides
-cpp_local_hid(Ns, Ms, Bs, Hs) :- findall(N-x, ( member(N, Ns), ( member(Mb, Ms), cpp_member_named(Mb, N) -> true ; member(base(_, B), Bs), cpp_local_base_has(B, N) -> true ) ), Hs).
+cpp_local_hid(Ns, Ms, Bs, Hs) :- findall(N-x, ( member(N, Ns), ( member(Mb, Ms), cpp_local_declares(Mb, N) -> true ; member(base(_, B), Bs), cpp_local_base_has(B, N) -> true ) ), Hs).
+cpp_local_declares(M, N) :- cpp_member_named(M, N), !.
+cpp_local_declares(typedef(_, Vs), N) :- is_list(Vs), memberchk(var(N, _, _), Vs), !.   % a type's name and an enumerator too (1.6.219)
+cpp_local_declares(nested(base(_, [S])), N) :- compound(S), ( S = enum(_, Es), is_list(Es), member(X, Es), X = enumerator(N, _) -> true ; S = class(_, N, _, _) -> true ; S =.. [_, N|_] ), !.
 %% ... ANY OTHER USE OF AN AUTOMATIC LOCAL OF ITS FUNCTION ([class.local]/1, [basic.def.odr]/2; 1.6.219) is clang++'s `reference to local variable 'x' declared in enclosing function 'f'', with
 %% the note of its declaration; it was `use of undeclared identifier 'x''
 cpp_local_locals(Ms0, Bs, Ms) :- nb_getval('$cpp_in_lib', no), findall(N, ( ck_sub_term(X, Ms0), nonvar(X), X = id(N), atom(N), cpp_local(N) ), Ns0), Ns0 \== [], !, sort(Ns0, Ns), cpp_local_hid(Ns, Ms0, Bs, Hs), cpp_local_locals_(Ms0, Ms0, Hs, Ms).

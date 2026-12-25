@@ -3579,7 +3579,6 @@ dr_value_text(virtual_place, ['''virtual'' can only appear on non-static member 
 dr_value_text(explicit_place, ['''explicit'' can only be applied to a constructor or conversion function']).
 dr_value_text(pure_nonvirtual(M), ['''', M, ''' is not virtual and cannot be declared pure']).
 dr_value_text(constexpr_virtual, ['virtual function cannot be constexpr']).
-dr_value_text(constexpr_dtor, ['destructor cannot be declared constexpr']).
 dr_value_text(override_result(N, result_differs(A, B)), ['virtual function \'', N, '\' has a different return type (\'', A, '\') than the function it overrides (which has return type \'', B, '\')']) :- !.   % (1.6.214, cpp_override_result/7)
 dr_value_text(override_result(_, covariant_access(B, A, D)), ['invalid covariant return for virtual function: \'', B, '\' is a ', A, ' base class of \'', D, '\'']) :- !.
 dr_value_text(override_result(N, K), Ps) :- ( K = covariant_apart(A, B), W = ['\'', A, '\' is not derived from \'', B, '\''] ; K = covariant_incomplete(A), W = ['\'', A, '\' is incomplete']
@@ -3634,6 +3633,7 @@ dr_value_text(abstract_new(C), ['allocating an object of abstract class type '''
 dr_value_text(fn_assign(T), ['non-object type ''', T, ''' is not assignable']).   % a function assigned (1.6.196)
 dr_value_text(arr_assign(T), ['array type ''', T, ''' is not assignable']).   % an array assigned (1.6.76)
 dr_value_text(member_ref_ptr(T), ['member reference type ''', T, ''' is a pointer; did you mean to use ''->''?']).   % a member that its object's type does not have (1.6.76)
+dr_value_text(member_ref_call, ['base of member reference is a function; perhaps you meant to call it with no arguments?']).
 dr_value_text(member_ref_base(T), ['member reference base type ''', T, ''' is not a structure or union']).
 dr_value_text(offsetof_kind(record, A), ['offsetof requires struct, union, or class type, ''', A, ''' invalid']).   % C++ (1.6.214, cpp_offset_ask/2); C's are the read's
 dr_value_text(offsetof_kind(array, A), ['offsetof requires array type, ''', A, ''' invalid']).
@@ -4758,6 +4758,7 @@ dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(E, _), P, L), P == none, 
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- ( G = w(GX, _, LG), ( GX = lexw(_, _) ; GX = mnoted(lexw(_, _), _) ; GX = tokw(_, _) ; GX = mnoted(tokw(_, _), _) ) ), W = w(_, P, LW), P == none, integer(LW), ( LW =:= LG -> true ; dr_late_in_body(W, LG) ), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a word of the text (1.6.124, dr_pp_lex/2)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(_, _, LG), W = w(_, P, LW), P == none, integer(LW), catch(ir_warn_at_once(G), _, fail), dr_late_in_body(W, LG), \+ dr_class_at(LG), !, dr_merge_by_line(Gs, [W|Ws], Out).   % the desugaring's word that clang says at once, before those of its body's end (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- W = w(err(error(X, _), _), P, L), P == none, G = w(GX, _, LG), LG == L, dr_err_first(X, L, GX), !, dr_merge_by_line([G|Gs], Ws, Out).   % an error of the desugaring's before a word that it says later of its line (1.6.196)
+dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(say(_, Fg, _), _, LG), Fg == ' [-Wvexing-parse]', W = w(_, P, LW), P == none, LW == LG, \+ catch(dr_vex_after(G, W), _, fail), !, dr_merge_by_line(Gs, [W|Ws], Out).   % a declaration's own word before the errors of its name's uses on its line (1.6.219)
 dr_merge_by_line([G|Gs], [W|Ws], [W|Out]) :- G = w(GX, _, LG), W = w(WX, P, LW), P == none, LW == LG, catch(dr_conv_before(WX, GX, LG), _, fail), !, dr_merge_by_line([G|Gs], Ws, Out).   % an object's before a class on its line (1.6.196)
 dr_merge_by_line([G|Gs], [W|Ws], [G|Out]) :- G = w(GW, _, LG), ( GW = const_conv(_, _, _, _, _) ; GW = lit_conv(_, _, _, _) ; GW = int_fp_conv(_, _, _, _) ; GW = braced_scalar(_, _) ; GW = tokw(_, _) ; GW = self_cmp(_) ; GW = ord(_, _) ; GW = noplace(_, _) ; GW = mnoted(tokw(_, _), _) ; GW = mnoted(lit_mag(_, _), _) ), W = w(_, P, LW), P == none, LW == LG, !, dr_merge_by_line(Gs, [W|Ws], Out).   % a class's static member's, which its parse says, before a default member initializer's on its line (1.6.122)
 dr_merge_by_line(Gs, [W|Ws], [W|Out]) :- dr_merge_by_line(Gs, Ws, Out).
@@ -4771,6 +4772,9 @@ dr_cls_spans([tok(K, V, L)|Ts], In, Ss) :-
     ;   K == kw, In == no, memberchk(V, [class, struct, union, enum]) -> dr_cls_spans(Ts, cls, Ss)
     ;   In == no, ( V == namespace ; V == extern ) -> dr_cls_spans(Ts, ns, Ss)
     ;   dr_cls_spans(Ts, In, Ss) ).
+%% ... unless the name that the error quotes stands once on the line, before the declaration's parenthesis
+dr_vex_after(w(say(_, _, Ns), _, L), w(err(E, _), _, _)) :- member(of(K0), Ns), integer(K0), dr_dry(E, Ps), dr_parts_text(Ps, M), atomic_list_concat([_, N|_], '\'', M), nb_current('$ccl_src_file', F), dr_file_tokens(F, Ts), length(Ts, T),
+    findall(I, nth1(I, Ts, tok(_, N, L)), [I1]), I1 < T - K0.
 dr_err_first(X, L, GX) :- nb_current('$cpp_rc_said', Ss), member(s(X0, L0, Ws), Ss), X0 =@= X, ( L0 == L ; dr_line_file(L0, L1), L1 == L ), !, \+ ( member(W, Ws), W == GX ).
 %% A CLASS'S WORDS IN THE ORDER THAT CLANG READS THE CLASS (1.6.196; [class.mem.general]/7, the complete-class contexts; Parser::ParseLexedMethodDeclarations,
 %% ParseLexedMemberInitializers and ParseLexedMethodDefs): the declarations as they stand, and at the outermost class's end the default
@@ -8535,7 +8539,7 @@ dr_wr_form(['passing \'', S, '\' to parameter of incompatible type \'', T, '\''|
 %% A TYPE BY THE NAME THAT THE PROGRAM WRITES IN ITS NAMESPACE AND ITS CLASS (1.6.214; clang's TypePrinter prints a type as it is written): `a = 1' in `namespace n' over an
 %% `A &a' is of `'A'', where the words said `'n::A''. The scopes that are open at the error's line, a member's and a function's that is defined out of its scope too; a name
 %% that the item writes with its scope, `n::A a', keeps it, and so do the words that name a declaration, a definition's type that is not complete and a static assertion's requirement, printed from the tree
-dr_ns_unsaid(F, L, M0, M) :- ccl_lang(cpp), atom(F), integer(L), sub_atom(M0, _, _, _, '::'), \+ ( member(X, ['no member named', 'no type named', 'no template named', 'is a private member of', 'is a protected member of', 'undefined template', 'out-of-line definition', 'due to requirement', 'cannot be defined in', 'named in nested name specifier', 'is not complete until', 'typedef redefinition with', 'explicit specialization of', 'in nested name specifier', 'declared in enclosing function', 'did you mean ']), sub_atom(M0, _, _, _, X) ), !,
+dr_ns_unsaid(F, L, M0, M) :- ccl_lang(cpp), atom(F), integer(L), sub_atom(M0, _, _, _, '::'), \+ ( member(X, ['no member named', 'no type named', 'no template named', 'is a private member of', 'is a protected member of', 'undefined template', 'out-of-line definition', 'due to requirement', 'cannot be defined in', 'named in nested name specifier', 'is not complete until', 'typedef redefinition with', 'explicit specialization of', 'in nested name specifier', 'declared in enclosing function', 'did you mean \'']), sub_atom(M0, _, _, _, X) ), !,
     dr_tok_file(F, Ts), ( atom_concat('constructor for ', _, M0), sub_atom(M0, B, _, _, ''' must ') -> sub_atom(M0, 0, B, _, H), sub_atom(M0, B, _, 0, R) ; H = '', R = M0 ), dr_ns_shown(Ts, L, R, R1), atom_concat(H, R1, M).
 dr_ns_shown(Ts, L, T0, T) :- sub_atom(T0, _, _, _, '::'), dr_ns_walk(Ts, L, 0, [], [], [], Qs), findall(N-P, ( member(q(St, It), Qs), reverse(St, St1), dr_ns_outer(It, Ps0), append(St1, [Ps0], St2), append(St2, P), length(P, N), N > 0 ), NPs), NPs \== [], !,
     keysort(NPs, NPs1), last(NPs1, _-P9), findall(Cs, ( append(P1, _, P9), P1 \== [], atomic_list_concat(P1, '::', A), atom_concat(A, '::', A1), atom_codes(A1, Cs) ), Prs0), reverse(Prs0, Prs),

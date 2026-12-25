@@ -2306,12 +2306,14 @@ ir_has_member(T, N) :- catch(ccl_member_type(T, N, MT), _, fail), MT \== unknown
 ir_has_member(T, N) :- ccl_lang(cpp), catch(cpp_class_of_type(T, C), _, fail), catch(cpp_has_member(C, N), _, fail), !.
 ir_member_words(N, T, W) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'), catch(ccl_resolve_type(T, R), _, fail), ir_type_text(T, TT), atom(TT),
     ( catch(ir_type_aka(T, TT1), _, fail), atom(TT1) -> true ; TT1 = TT ),
-    (   R = arr(_, _), ccl_lang(c) -> W = member_ref_base(TT1)   % C's array has no member and no `->' to offer (1.6.214): `c.fd' of a `struct conn c[10]'; C++'s may be a parameter's, a pointer
+    (   ir_called_none(R, RT) -> ( catch(ir_member_words(N, RT, W2), _, fail), W2 = member_ref_none(_, _), \+ ir_has_member(RT, N) -> W = both(member_ref_call, W2) ; W = member_ref_call )   % a function that a call of no arguments makes a record of (1.6.219; clang's tryToRecoverWithCall)
+    ;   R = arr(_, _), ccl_lang(c) -> W = member_ref_base(TT1)   % C's array has no member and no `->' to offer (1.6.214): `c.fd' of a `struct conn c[10]'; C++'s may be a parameter's, a pointer
     ;   ( R = ptr(_, E1), TP = TT1 ; R = arr(_, E1), ( ir_type_aka(ptr([], E1), TP) -> true ; TP = TT1 ) ) -> ( catch(ir_record_type(E1), _, fail) -> ( catch(ir_member_words(N, E1, W2), _, fail), W2 = member_ref_none(_, _), \+ ir_has_member(E1, N) -> W = both(member_ref_ptr(TP), W2) ; W = member_ref_ptr(TP) ) ; W = member_ref_base(TP) )   % a pointer to a record alone has the question, and then the record's own word (1.6.214)   % ... a pointer to a pointer has no `->' either (1.6.196)
     ;   R = fn(_, _, _) -> W = member_ref_base(TT1)   % a function's (1.6.196)
     ;   R = base(_, Ss), member(S, Ss), compound(S), ( S = struct(_, _) ; S = union(_, _) ) -> ( catch(ir_record_name(S, RN), _, fail), atom(RN) -> true ; RN = TT ), W = member_ref_none(N, RN)
     ;   R = base(_, Ss), \+ ( member(S, Ss), compound(S), \+ functor(S, enum, _), \+ functor(S, enum_class, _) ) -> W = member_ref_base(TT1) ).   % a scalar's specifiers are words
 
+ir_called_none(R, RT) :- ( R = fn(RT, Ps, _) -> true ; R = ptr(_, F), catch(ccl_resolve_type(F, fn(RT, Ps, _)), _, fail) ), ( Ps == [] -> true ; Ps == [param(base([], [void]), none)] ), catch(ir_record_type(RT), _, fail).
 %% ... the record's own name (1.6.196; clang names the record, not the typedef through which the object has it): its tag, `struct pt' in C, `pt' in C++, and one of no tag by the typedef that names it
 ir_record_name(S, Text) :- ccl_tag_shown(S, Text), !.
 ir_record_name(S, Text) :- arg(1, S, anon), !, ccl_tab_list('$ccl_typedefs', L), member(N-T0, L), atom(N), nonvar(T0), T0 = base([], [S1]), S1 == S, !, Text = N.
@@ -8921,6 +8923,8 @@ ir_pointer_operand(Ctx, E, PT) :- ( ir_pointer_like(PT) -> true ; ( Ctx == indir
 %% you mean to use '.'?' over a struct or a union, and without the question over another type, in clang's words; it was
 %% `not lowered yet: not_a_pointer(...)'
 %% ... `p->x' over a pointer to a pointer (1.6.196; C17 6.5.2.3/2) has a scalar's words, no hint of `->'
+ir_arrow_pointee(ST) :- catch(ccl_resolve_type(ST, R), _, fail), R = fn(RT, Ps, V), catch(ir_type_aka(ST, A), _, fail), atom(A), !,   % `k->a' of a function, by its result (1.6.219)
+    ( catch(ccl_resolve_type(RT, ptr(_, E)), _, fail), ir_called_none(fn(E, Ps, V), _) -> ir_fail(member_ref_call) ; ir_fail(member_ref_base(A)) ).
 ir_arrow_pointee(ST) :- ( catch(ccl_resolve_type(ST, ptr(_, _)), _, fail), catch(ir_type_aka(ST, A), _, fail), atom(A) -> ir_fail(member_ref_base(A)) ; true ).
 ir_arrow_operand(PT, _, _) :- ir_pointer_like(PT), !.
 ir_arrow_operand(PT, E, N) :- ( catch(ccl_resolve_type(PT, base(_, [S])), _, fail), compound(S), ( S = struct(_, _) ; S = union(_, _) ; S = class(_, _, _, _) ) -> K = record ; K = other ),
@@ -9401,8 +9405,11 @@ ir_inst_marked_(Ws, Name, Ns, Us) :- Ws = [w(_, P, L)|_], last(Ws, w(_, P1, L1))
 ir_inst_chain(Name, _, []) :- atom(Name), catch('$cpp_inst_own'(Name), _, fail), !.   % an explicit specialization's own (1.6.214, cpp_inst_own/1)
 ir_inst_chain(Name, D, [n(L, sub, none, 1)|Ns]) :- D > 0, ir_inst_lambda(Name, P, L), !, D1 is D - 1, ir_inst_chain(P, D1, Ns).   % a lambda of an instance's body, which the instance substitutes into (1.6.196)
 ir_inst_chain(Name, D, [n(L, T, F, K)|Ns]) :- D > 0, atom(Name), catch('$cpp_inst_at'(Name, L, P), _, fail), catch(ir_inst_text(Name, T), _, fail), !, ( ir_inst_base(Name, F) -> true ; F = none ),
-    ( F \== none, findall(M, ( '$cpp_inst_at'(M, L, _), ir_inst_base(M, F1), F1 == F ), Ms), nth1(K, Ms, Name) -> true ; K = 1 ), D1 is D - 1, ir_inst_chain(P, D1, Ns).
+    ( F \== none, findall(M, ( '$cpp_inst_at'(M, L, _), ir_inst_base(M, F1), F1 == F ), Ms), nth1(K, Ms, Name) -> true ; K = 1 ), D1 is D - 1, ir_inst_up(Name, P, P1), ir_inst_chain(P1, D1, Ns).
 ir_inst_chain(_, _, []).
+%% ... whose asker is over where it is made: a function made at once asks the others for later, the end of the function that named it (1.6.219)
+ir_inst_up(Name, P, P1) :- atom(P), P \== none, ir_inst_at_once(P), catch('$cpp_inst_at'(P, _, P2), _, fail), \+ ir_inst_at_once(Name), !, ir_inst_up(Name, P2, P1).
+ir_inst_up(_, P, P).
 %% a closure's operator() that no call makes an instance, in an instance's body: the instance and the lambda's line
 ir_inst_lambda(Name, P, L) :- ir_lambda_name(Name), \+ catch('$cpp_inst_at'(Name, _, _), _, fail), sub_atom(Name, B, _, _, '.op.'), sub_atom(Name, 0, B, _, C), catch('$cpp_lambda_in'(C, P, L), _, fail), !.
 %% ... the name that the call writes, by which the driver finds its line in a statement of several

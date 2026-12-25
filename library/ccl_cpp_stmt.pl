@@ -266,7 +266,7 @@ cpp_stmt_(Ctx, expr(L, '$value'(E)), expr(L, E1)) :- !, ( nb_getval('$cpp_in_lib
 cpp_stmt_(Ctx, return(L, E), S) :- nb_current('$cpp_ret', base([noresult], _)), !, cpp_stmt(Ctx, expr(L, cast(base([], [void]), E)), S).   % ... of a function whose result nothing deduces: its value alone is walked, whose names have the word (1.6.214, cpp_rc_no_result/1)
 cpp_stmt_(Ctx, S, _) :- ( S = if(L, C, _, _) ; S = while(L, C, _) ; S = switch(L, C, _) ), nonvar(C), C = id(N), atom(N), \+ cpp_local(N), nb_getval('$cpp_in_lib', no), cpp_type_lead(Ctx, comma(C, C), W), !, cpp_refuse(L, fault([W])).   % ... a condition of it alone, `if (S)' (1.6.214)
 cpp_stmt_(Ctx, expr(L, E), _) :- nb_getval('$cpp_in_lib', no), cpp_type_lead(Ctx, E, W), !, cpp_refuse(L, fault([W])).   % `S.a = 1;', `T + 1;' of a type's name (1.6.214, cpp_type_lead/3)
-cpp_stmt_(Ctx, expr(L, E), expr(L, E3)) :- !, cpp_expr(Ctx, E, E0), cpp_unused_op(E, E0), cpp_dropped(E0, E2), cpp_thrown_away(E, E0, E2, E1), cpp_discard(E1, E3).
+cpp_stmt_(Ctx, expr(L, E), expr(L, E3)) :- !, cpp_expr(Ctx, E, E00), cpp_unused_cmp3(E, E00, E0), cpp_unused_op(E, E0), cpp_dropped(E0, E2), cpp_thrown_away(E, E0, E2, E1), cpp_discard(E1, E3).
 %% (cpp_dropped/2: A CLASS'S VALUE THAT IS THROWN AWAY IS DESTROYED, 1.6.196; [class.temporary]/2, /4, [expr.context]/2)
 cpp_stmt_(Ctx, gnu_asm(L, ext(Qs, T, Os, Is, Cs, Ls)), gnu_asm(L, ext(Qs, T, Os1, Is1, Cs, Ls))) :- !, cpp_asm_ops(Ctx, Os, Os1), cpp_asm_ops(Ctx, Is, Is1).   % GNU's asm statement (0.215): its operands desugared
 cpp_stmt_(Ctx, assume(L, E), assume(L, E1)) :- !, cpp_expr(Ctx, E, E1).                       % C++23's [[assume(e)]]
@@ -505,6 +505,9 @@ cpp_stmt_(_, S, S).
 cpp_case_type_check(L, E) :- ( nb_getval('$cpp_in_lib', no), nb_current('$cpp_switch_t', K-T), ( cpp_scoped_enum_typed(E, S) -> ( K == scoped -> S \== T ; true ) ; K == scoped, cpp_arm_text(E, S) ) -> cpp_refuse(L, not_implicitly(S, T)) ; true ).
 %% A COMPARISON OF CLASSES THROWN AWAY, `k == j;' through an `operator==' (1.6.214; clang's DiagnoseUnusedComparison of a CXXOperatorCallExpr): the built-in's word, which a call had not
 cpp_unused_op(E, E0) :- ( nb_getval('$cpp_in_lib', no), E = bin(Op, A, _), ( E0 = call(F, _) ; E0 = not(call(F, _)) ), ir_cmp_word(Op, K), F = id(N), atom(N), catch(ccl_declared(N, fn(R, _, _)), _, fail), \+ R = ref(_, _), \+ ccl_void_typed(R), ir_cmp_note(K, A, Nt) -> cpp_warn(unused_cmp(K, Nt)) ; true ).
+%% ... the built-in `i <=> j' is `three-way comparison result unused', and no word of its made object (1.6.219); a class's is a call
+cpp_unused_cmp3(bin('<=>', _, _), E, cast(base([], [void]), E)) :- nb_getval('$cpp_in_lib', no), E = compound_lit(_, _), !, cpp_warn(unused_cmp('three-way', none)).
+cpp_unused_cmp3(_, E, E).
 %% A CASE'S VALUE THAT THE CONDITION'S PROMOTED TYPE HOLDS NOT IS A NARROWING ([stmt.switch]/2, [expr.const]/10; clang's BuildConvertedConstantExpression;
 %% 1.6.214): `case 1L << 40:' of an int, `case -1:' of an unsigned int and `case 18446744073709551615ul:' of a long are clang++'s `case value evaluates to
 %% 1099511627776, which cannot be narrowed to type 'int'', a range's bounds too, and the label keeps the value that the type gives it, whose duplicate is
@@ -1758,8 +1761,8 @@ cpp_vexing_names(L, Sto, Vs) :- cpp_rc_on, \+ memberchk(Sto, [extern, typedef]),
     findall(L3-unknown_type(Qn), ( member(id(Qn), As), memberchk(tok(id, Qn, L3), Rs) ), Fs), cpp_refuse(L, vexing(L2, Fs)).
 cpp_vexing_names(_, _, _).
 cpp_vexing_one(L, N, RT, Ts) :- \+ ( catch(ccl_resolve_type(RT, R), _, fail), ( R = base(_, [void]) ; R = ref(_, _) ; R = rref(_, _) ) ), once(( append(_, [tok(id, N, L1), tok(p, '(', L2)|Rs], Ts), integer(L1), L1 >= L )),
-    length(Rs, K0), nb_getval('$cpp_vex_said', Vx), \+ memberchk(K0, Vx), nb_setval('$cpp_vex_said', [K0|Vx]),   % a lambda's body is walked twice
-    Rs = [tok(K, W, L3)|Rs1], memberchk(K, [id, kw]), W \== decltype, cpp_vexing_type(Rs1), cpp_at_line(L2, cpp_warn(say('parentheses were disambiguated as a function declaration', ' [-Wvexing-parse]', [n(L3, 'add a pair of parentheses to declare a variable')]))).
+    length(Rs, K0), \+ ( nb_current('$cpp_warns', Ws), is_list(Ws), member(w(say(_, ' [-Wvexing-parse]', [_, of(K0)]), _, _), Ws) ),   % a lambda's body is walked twice; asked of the words themselves, which a walk that failed takes back
+    Rs = [tok(K, W, L3)|Rs1], memberchk(K, [id, kw]), W \== decltype, cpp_vexing_type(Rs1), cpp_at_line(L2, cpp_warn(say('parentheses were disambiguated as a function declaration', ' [-Wvexing-parse]', [n(L3, 'add a pair of parentheses to declare a variable'), of(K0)]))).
 cpp_vexing_type([tok(p, '(', _)|_]).
 cpp_vexing_type([tok(p, '::', _), tok(id, _, _)|Ts]) :- cpp_vexing_type(Ts).
 %% NRVO, THE NAMED RETURN VALUE ([class.copy.elision]/1.1; 0.199): a named local of the result's class, of automatic storage, that

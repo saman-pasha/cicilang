@@ -1202,6 +1202,7 @@ cpp_cxfn_item(function(L, _, Ret, scoped(P, M), Ps, V, Body), _) :- compound(Bod
     member(method(_, Qs, _, M1, Ps1, _, _), Ms), M1 == M, cpp_cxfn_quals_word(Qs, W), cpp_params_key(Ps1, Key1), Key1 == Key, !, cpp_cxfn_member(struct, C, method(L, Qs, Ret, M, Ps, V, Body), Qs, W).
 cpp_cxfn_item(ctor_def(L, C0, Qs, Ps, Is, Body), _) :- is_list(Qs), cpp_cxfn_quals_word(Qs, W), !, catch(cpp_class_item_name(C0, C), _, fail), cpp_cxfn_member(struct, C, ctor(L, Qs, Ps, Is, Body), Qs, W).
 cpp_cxfn_item(declare(_, base(_, [S])), _) :- cpp_cxfn_class(S, K, C0, Ms), !, ( catch(cpp_class_item_name(C0, C), _, fail) -> true ; C = C0 ), atom(C), \+ cpp_class_is_inst(C), \+ cpp_lib_class(C), cpp_cxfn_members(Ms, K, C).
+cpp_cxfn_item(template(_, _, declare(_, base(_, [S]))), _) :- \+ ccl_std_at_least(20), cpp_cxfn_class(S, _, _, Ms), forall(( member(M, Ms), M = dtor(_, Qs, _), is_list(Qs), cpp_cxfn_quals_word(Qs, W) ), cpp_cxfn_member(struct, none, M, Qs, W)).   % a class template's, at its own line (1.6.219)
 cpp_cxfn_class(class(K, C, _, Ms), K, C, Ms) :- is_list(Ms).
 cpp_cxfn_class(union(C, Ms), union, C, Ms) :- is_list(Ms).
 cpp_cxfn_members(Ms, K, C) :- forall(( member(M, Ms), cpp_cxfn_quals(M, Qs), cpp_cxfn_quals_word(Qs, W) ), cpp_cxfn_member(K, C, M, Qs, W)),

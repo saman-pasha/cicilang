@@ -532,6 +532,7 @@ cpp_prvalue_scalar_form(X) :- compound(X), functor(X, F, 1), memberchk(F, [neg, 
 %% base, neither arm taken by the other's class -- its own constructor through one user conversion, or the arm's conversion function
 %% -- are clang++'s `incompatible operand types ('Plain' and 'Tag')': `b ? Plain(1) : Tag{7}' over `Plain(int)' and `Tag::operator
 %% int()' took both conversions. A library's class, a constructor template, or an arm that converts either way is not asked
+cpp_cond_classes_check(A, B) :- ( ccl_throw_arm(A) ; ccl_throw_arm(B) ), !.   % a throw arm has the other arm's type ([expr.cond]/2.1): `c ? throw x : x' over a plain struct was refused
 cpp_cond_classes_check(A, B) :- nb_getval('$cpp_in_lib', no), \+ cpp_void_value(A), \+ cpp_void_value(B),
     catch(( ccl_type_of(A, TA0), TA0 \== unknown, ccl_type_of(B, TB0), TB0 \== unknown, ccl_unref(TA0, TA), ccl_unref(TB0, TB),
             cpp_class_of_type(TA, CA), cpp_class_of_type(TB, CB), CA \== CB, \+ cpp_lib_class(CA), \+ cpp_lib_class(CB),
@@ -1614,7 +1615,7 @@ cpp_spaceship_operands(A, B) :- cpp_arg_type(A, TA0), cpp_arg_type(B, TB0), TA0 
     (   ( ( A == nullptr ; B == nullptr ) -> true ; ir_bool_type(RA) -> \+ ir_bool_type(RB) ; ir_bool_type(RB) -> true ; cpp_enum_named(TA, EA), cpp_enum_named(TB, EB), EA \== EB ) -> cpp_spaceship_text(A, TA, SA), cpp_spaceship_text(B, TB, SB), cpp_refuse_stmt(fault(['invalid operands to binary expression (''', SA, ''' and ''', SB, ''')']))
     ;   ccl_is_integer(RA), ccl_is_integer(RB), ccl_usual(RA, RB, T), \+ ir_signed(T), ( X = A, TX = TA, RX = RA ; X = B, TX = TB, RX = RB ), ir_signed(RX) -> ir_type_aka(TX, SX), ir_type_aka(T, S),
         ( catch(cpp_with_ce(cpp_const_value(X, V)), _, fail), integer(V) -> ( V >= 0 -> true ; cpp_refuse_stmt(fault(['argument to ''operator<=>'' evaluates to ', V, ', which cannot be narrowed to type ''', S, '''']) ) ) ; cpp_refuse_stmt(fault(['argument to ''operator<=>'' cannot be narrowed from type ''', SX, ''' to ''', S, '''']) ) )
-    ;   ir_same_operand(A, B), \+ ccl_is_float(RA), \+ catch(ccl_const_eval(A, _), _, fail) -> cpp_warn(self_cmp('''std::strong_ordering::equal'''))
+    ;   \+ nb_current('$cpp_uneval', yes), ir_same_operand(A, B), \+ ccl_is_float(RA), \+ catch(ccl_const_eval(A, _), _, fail) -> cpp_warn(self_cmp('''std::strong_ordering::equal'''))
     ;   true ).
 cpp_spaceship_operands(_, _).
 cpp_spaceship_text(X, T, S) :- ( X == nullptr -> S = 'std::nullptr_t' ; ir_type_aka(T, S) ).
@@ -2877,7 +2878,7 @@ cpp_cast_value_words(K, _, T0, A, W) :- memberchk(K, [static, cstyle]), catch(cp
 cpp_cast_value_words(K, _, T, A, W) :- ( ccl_std_at_least(20) -> memberchk(K, [static, cstyle, functional]), cpp_cast_agg(T, A, _), cpp_cast_agg_unfit(T, A) ; memberchk(K, [static, cstyle]) ), cpp_paren_agg_none(K, T, [A], W).
 cpp_plain_scoped(Path, N, T) :- last(Path, C0), atom(C0), catch(cpp_agg_name(base([], [typedef(C0)]), C), _, fail), \+ catch(cpp_class_l(C, _), _, fail), catch(ccl_tag(C, Ms), _, fail), is_list(Ms), member(member(T0, N, _), Ms), !, T = T0.
 cpp_cast_agg(T0, X, C) :- catch(( cpp_type(T0, T), cpp_paren_aggregate(T, [X]), cpp_agg_name(T, C) ), _, fail), atom(C).
-cpp_cast_agg20(T0, X, C) :- ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), catch(( cpp_arg_type(X, AT0), AT0 \== unknown, ccl_unref(AT0, AT), once(ccl_resolve_type(AT, RA)), cpp_scalar_kind(RA) ), _, fail), cpp_cast_agg(T0, X, C), \+ cpp_cast_agg_unfit(T0, X).   % ... of a scalar
+cpp_cast_agg20(T0, X, C) :- ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), catch(( cpp_type(T0, T9), cpp_agg_name(T9, _), cpp_arg_type(X, AT0), AT0 \== unknown, ccl_unref(AT0, AT), once(ccl_resolve_type(AT, RA)), cpp_scalar_kind(RA) ), _, fail), cpp_cast_agg(T0, X, C), \+ cpp_cast_agg_unfit(T0, X).   % ... of a scalar
 %% ... that its first member takes not (1.6.218): `(S)"a"' over an int member stored an address's bits with no word, `S(3)' over a pointer's
 cpp_cast_agg_unfit(T0, X) :- catch(( cpp_type(T0, T), cpp_list_misfit(T, [X]) ), _, fail), !.
 %% ... a function that hides the class of its name ([basic.scope.hiding]/2; 1.6.214): `::S(4)' of `struct S { int a, b; }; int S(int x);'
@@ -4634,7 +4635,7 @@ cpp_assign_op(Op) :- memberchk(Op, ['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=
 %% `not lowered yet: no_operator(-)', and `!k' built
 cpp_plain_operand_text(X, Text, K) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), \+ catch(cpp_class_of_type(T, _), _, fail),
     catch(ccl_resolve_type(T, R), _, fail), ( R = base(_, [S]), compound(S), ( S = struct(_, _) ; S = union(_, _) ) -> K = record ; K = scalar ),
-    ( cpp_src_asked(X, T), catch(ir_type_aka(T, Text), _, fail), atom(Text) -> true ; K == record, ( \+ cpp_type_const(T), catch(cpp_obj_const(X, const), _, fail) -> catch(ccl_add_quals([const], T, T2), _, fail) ; T2 = T ), catch(ir_type_aka(T2, Text), _, fail), atom(Text) -> true ; K == scalar, catch(ir_type_aka(T, Text), _, fail), atom(Text) -> true ; catch(ir_type_text(T, Text), _, fail) ).   % ... a record's with its typedef's `(aka 'struct pt')' (1.6.196)
+    ( cpp_src_asked(X, T1), catch(ir_type_aka(T1, Text), _, fail), atom(Text) -> true ; K == record, ( \+ cpp_type_const(T), catch(cpp_obj_const(X, const), _, fail) -> catch(ccl_add_quals([const], T, T2), _, fail) ; T2 = T ), catch(ir_type_aka(T2, Text), _, fail), atom(Text) -> true ; K == scalar, catch(ir_type_aka(T, Text), _, fail), atom(Text) -> true ; catch(ir_type_text(T, Text), _, fail) ).   % ... a record's with its typedef's `(aka 'struct pt')' (1.6.196)
 %% A VALUE'S TYPE AS ITS DECLARATION WRITES IT, FOR THE WORDS ALONE (1.6.214): a member function's result and a data member's type by the
 %% class's own typedef, `'value_type *' (aka 'long *')' of `v.data()', `'pointer' (aka 'long *')' of `q.get()' and `'size_type' (aka
 %% 'unsigned long')' of `v.size()', and a nested class as the member writes it, `'In'', where the words had the type that the desugaring
