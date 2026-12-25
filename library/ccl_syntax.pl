@@ -2520,7 +2520,7 @@ ccl_declare_vars([]).
 ccl_declare_vars([var(N, _, _)|Ds]) :- \+ atom(N), !, ccl_declare_vars(Ds).
 ccl_declare_vars([var(_, fn(_, _, _), delete)|Ds]) :- !, ccl_declare_vars(Ds).   % a deleted function types no call of its name (0.201), as the bulk noter has it (ccl_collect_vars/7)
 ccl_declare_vars([var(_, fn(_, _, _), deleted(_))|Ds]) :- !, ccl_declare_vars(Ds).   % ... and one deleted with its reason (0.257)
-ccl_declare_vars([var(N, T, I)|Ds]) :- ( compound(I), nb_current('$ccl_prog_nsdecl', [_|_]), ( T = ref(_, base(_, [auto])) ; T = rref(_, base(_, [auto])) ) -> ccl_nm_put('$ccl_auto_of', N, I) ; true ), ccl_note_tags(T), ( ccl_lang(cpp), ccl_class_by_name(T, T1) -> true ; T1 = T ), ccl_declare(N, T1), ( ccl_in_block -> true ; T = fn(_, _, _) -> true ; ccl_ns_fn_note(N, T) ), ccl_declare_vars(Ds).
+ccl_declare_vars([var(N, T, I)|Ds]) :- ( compound(I), nb_current('$ccl_prog_nsdecl', [_|_]), ( T = ref(_, base(_, [auto])) ; T = rref(_, base(_, [auto])) ) -> ccl_nm_put('$ccl_auto_of', N, I) ; true ), ccl_note_tags(T), ( ccl_lang(cpp), ccl_class_by_name(T, T1) -> true ; T1 = T ), ccl_declare(N, T1), ccl_new_declared(N, I), ( ccl_in_block -> true ; T = fn(_, _, _) -> true ; ccl_ns_fn_note(N, T) ), ccl_declare_vars(Ds).
 %% ... a class that its objects' declaration defines is named in their types (1.6.214): `struct T { int a = 4; } a; ... auto c = a;' took the
 %% definition itself for the type, `no viable conversion from 'base(...)' to 'T'', and decltype(a) was no class
 ccl_class_by_name(base(Q, [class(_, N, _, _)]), base(Q, [typedef(N)])) :- !, atom(N), N \== anon.
@@ -10333,9 +10333,9 @@ ccl_unary(E) --> ccl_peek(K, V), ccl_unary_(V, K, E).
 ccl_unary_('__extension__', id, E) --> ccl_id('__extension__'), !, ccl_cast_expr(E).        % GNU's `__extension__ e': the expression itself (glibc's assert, `__extension__ ({ ... })'; 0.108)
 ccl_unary_('__real__', id, real_part(E)) --> ccl_id('__real__'), !, ccl_cast_expr(E).          % GNU's `__real__ z' and `__imag__ z' (0.100), the components of a complex
 ccl_unary_('__imag__', id, imag_part(E)) --> ccl_id('__imag__'), !, ccl_cast_expr(E).
-ccl_unary_(new, kw, E) --> ccl_cpp, !, ccl_line(L), ccl_kw(new), ccl_new_expr(E0), ccl_past_unary(L, E0, E).
-ccl_unary_('::', p, global(E)) --> ccl_cpp, ccl_p('::'), ( ccl_kw(new), !, ccl_new_expr(E) ; ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { E = delete_array(X) } ; ccl_cast_expr(X), { E = delete(X) } ) ), !.   % `::new', `::delete': marked, since only the global allocation and deallocation functions are looked up for them ([expr.new]/12, [expr.delete]/9; 0.202)
-ccl_unary_(delete, kw, E) --> ccl_cpp, !, ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { E = delete_array(X), ccl_deleted_drop(X) } ; ccl_cast_expr(X), { ccl_delete_inst(X, E) } ).
+ccl_unary_(new, kw, E) --> ccl_cpp, !, ccl_line(L), ccl_kw(new), ccl_new_expr(E0), { ccl_new_seen(L, E0) }, ccl_past_unary(L, E0, E).
+ccl_unary_('::', p, global(E)) --> ccl_cpp, ccl_p('::'), ccl_line(L), ( ccl_kw(new), !, ccl_new_expr(E), { ccl_new_seen(L, global(E)) } ; ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { ccl_new_mismatch(L, X, array), E = delete_array(X) } ; ccl_cast_expr(X), { ccl_new_mismatch(L, X, one), E = delete(X) } ) ), !.   % `::new', `::delete': marked, since only the global allocation and deallocation functions are looked up for them ([expr.new]/12, [expr.delete]/9; 0.202)
+ccl_unary_(delete, kw, E) --> ccl_cpp, !, ccl_line(L), ccl_kw(delete), ( ccl_p('['), !, ccl_p(']'), ccl_cast_expr(X), { ccl_new_mismatch(L, X, array), E = delete_array(X), ccl_deleted_drop(X) } ; ccl_cast_expr(X), { ccl_new_mismatch(L, X, one), ccl_delete_inst(X, E) } ).
 ccl_unary_(co_await, kw, co_await(E)) --> ccl_cpp, !, ccl_kw(co_await), ccl_cast_expr(E).                  % C++20 coroutines: read, refused later
 ccl_unary_(noexcept, kw, E1) --> ccl_cpp, !, ccl_kw(noexcept), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { ccl_targ_save(D) }, ( ccl_expr(E), !, { ccl_targ_restore(D) } ; { ccl_targ_restore(D), fail } ), ccl_p(')'), { ccl_uneval_cpp(E, L, S0) }, ccl_past_unary(L, noexcept_expr(E), E1).   % noexcept(e): a bool
 ccl_unary_(alignof, kw, A1) --> ccl_cpp, !, ccl_line(L), ccl_comma_here(S0), ccl_kw(alignof), ccl_alignof_operand(A), { ccl_alignof_mark(alignof, A, L, S0) }, ccl_past_type(L, A, A1).
@@ -10416,7 +10416,11 @@ ccl_alignof_mark(Sp, alignof_expr(E), L, S) :- ccl_lang(cpp), \+ nb_current('$cc
 ccl_alignof_mark(_, _, _, _).
 %% PLACEMENT arguments are KEPT: `::new ((void *) p) T(args)' constructs where it is told and allocates nothing,
 %% which is what every libc++ container builds its elements with (`std::__construct_at')
-ccl_new_expr(E) --> { Env = genv }, ( ccl_p('('), ccl_args(Ps), ccl_p(')'), ! ; { Ps = [] } ), ccl_new_specs(Env, Base), ccl_pointers(Ptrs), { ccl_apply_pointers(Ptrs, Base, T) },
+%% ... a type-id in parentheses, `new (int[2])', `new (p) (S)(1)' ([expr.new]/1; 1.6.219): each was `could not read this item'
+ccl_new_expr(E) --> ( { Ps = [] }, ccl_p('(') ; ccl_p('('), ccl_args(Ps), ccl_p(')'), ccl_p('(') ), ccl_type_name([], T), ccl_p(')'), ccl_new_id_end, !, ccl_new_rest(Ps, T, E).
+ccl_new_expr(E) --> { Env = genv }, ( ccl_p('('), ccl_args(Ps), ccl_p(')'), ! ; { Ps = [] } ), ccl_new_specs(Env, Base), ccl_pointers(Ptrs), { ccl_apply_pointers(Ptrs, Base, T) }, ccl_new_rest(Ps, T, E).
+ccl_new_id_end(S, S) :- \+ ( S = [tok(K, _, _)|_], memberchk(K, [id, kw]) ).   % (`new (T()) U' is a placement)
+ccl_new_rest(Ps, T, E) -->
     ( ccl_p('['), !, ccl_expr(N), ccl_p(']'), ccl_new_dims(T, ET), ccl_new_array_init(I),   % C++: `new _Up[__n]()' value-initializes its elements, which libc++'s make_unique writes
         { ( I == none -> A = new_array(ET, N) ; A = new_array_init(ET, N, I) ), ccl_new_node(Ps, A, E) }
     ; ccl_line(L), ccl_p('('), !, ccl_args(As0), ccl_p(')'), { ccl_new_auto(T, As0, L, As), ccl_new_node(Ps, new(T, As), E) }
@@ -10432,7 +10436,20 @@ ccl_new_dims(T, T) --> [].
 ccl_new_array_init(As) --> ccl_p('('), !, ccl_args(As), ccl_p(')').
 ccl_new_array_init(As) --> ccl_p('{'), !, ccl_brace_args(As), ccl_p('}').
 ccl_new_array_init(none) --> [].
-ccl_new_node(Ps, N0, E) :- ccl_new_inst(N0, N), ( Ps == [] -> E = N ; E = new_at(Ps, N) ).
+%% A DELETE OF THE OTHER FORM THAN ITS POINTER'S NEW-EXPRESSION (1.6.219; [expr.delete]/2, clang's MismatchingNewDeleteDetector, a default warning): a variable whose own initializer is `new T[n]',
+%% in braces or parentheses too, given to `delete', and one of `new T' to `delete[]', whatever is assigned between them, with the note of the allocation's line. The rule was none, and `delete p;'
+%% over `new T[2]' was built with no word. A block's variable alone: a file's pointer and a member that hold new memory with no `own' are the safe part's refusal
+ccl_new_seen(L, E) :- ( ccl_prog_text -> ( nb_current('$ccl_news', Ns) -> true ; Ns = [] ), nb_setval('$ccl_news', [E-L|Ns]) ; true ).
+ccl_new_form(I, E, K) :- ( I = init([item([], E0)]) -> true ; I = ctor([E0]) -> true ; E0 = I ), compound(E0), E = E0, ( E0 = global(E1) -> true ; E1 = E0 ), ( E1 = new_at(_, E2) -> true ; E2 = E1 ), compound(E2), functor(E2, F, _),
+    ( memberchk(F, [new_array, new_array_init]) -> K = array ; memberchk(F, [new, new_brace, new_default]), arg(1, E2, T), ( catch(ccl_resolve_type(T, arr(_, _)), _, fail) -> K = array ; K = one ) ).
+ccl_new_declared(N, I) :- compound(I), ccl_lang(cpp), nb_current('$ccl_news', Ns), Ns \== [], ccl_in_block, ccl_new_form(I, E, K), member(E1-L, Ns), E1 == E, !, ccl_declare('$newed'(N), K-L).
+ccl_new_declared(_, _).
+ccl_new_mismatch(L, X, K) :- nb_current('$ccl_news', [_|_]), ( X = paren(id(N)) -> true ; X = id(N) ), atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, Fr), ccl_fr_in(Fr, '$newed'(N), K1-L1), K1 \== K, \+ ( ccl_fr_in(Fr, N, T), catch(ccl_resolve_type(T, ptr(_, arr(_, _))), _, fail) ), ccl_prog_text, !,
+    ccl_here(F, _), ccl_new_words(K, W, Nt), ccl_say_note(L, W, ' [-Wmismatched-new-delete]', [n(F, L1, Nt)]).
+ccl_new_mismatch(_, _, _).
+ccl_new_words(one, '''delete'' applied to a pointer that was allocated with ''new[]''; did you mean ''delete[]''?', 'allocated with ''new[]'' here').
+ccl_new_words(array, '''delete[]'' applied to a pointer that was allocated with ''new''; did you mean ''delete''?', 'allocated with ''new'' here').
+ccl_new_node(Ps, N0, E) :- ( cpp_new_named_array(N0, N1) -> true ; N1 = N0 ), ccl_new_inst(N1, N), ( Ps == [] -> E = N ; E = new_at(Ps, N) ).
 %% A NEW-EXPRESSION OF AN INSTANCE'S TYPE, OR OF A DATA-ONLY STRUCT THAT HOLDS ONE (1.6.214): `new vector<int>' is the empty
 %% object, `new T()''s zero, as a declared one is born; one of a value is made of it as a declaration's is, `new string("abc")',
 %% `new vector<int>{1, 2}'. `delete p' drops the object before it gives the storage back (ccl_delete_inst/2): it was `owner
