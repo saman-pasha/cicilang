@@ -3957,7 +3957,7 @@ ccl_external(Env0, Env, I) --> [tok(pp, Text, L)], { ccl_include_spec(Text, Spec
       ;   Env = Env1, I = I1 ) }.
 %% name { members }  at file scope is  typedef struct name { members } name;  (owner's rule)
 ccl_external(Env0, [N|Env0], T) --> ccl_line(L), ccl_id(N), ccl_peek(p, '{'), !, { ccl_own_not(N) },
-    ccl_p('{'), ccl_members(Env0, Ms), ccl_p('}'), ( ccl_p(';'), ! ; [] ),
+    ccl_p('{'), ccl_members([N|Env0], Ms), ccl_p('}'), ( ccl_p(';'), ! ; [] ),   % the name is a type inside its own members
     { T = typedef(L, [var(N, base([], [struct(N, Ms)]), none)]), ccl_note_item(T) }.
 %% A STRUCTURED BINDING AT NAMESPACE SCOPE (1.6.214; [dcl.struct.bind]/1, [dcl.pre]/6): `auto [a, b] = f();' outside a function, `const auto &[c, d] = g;' in a namespace and C++20's `static
 %% auto [e, f] = p;' were syntax errors, valid programs. It is the hidden object, a declaration of its own, and a reference for each name, whose member, element or `get' the desugaring finds
