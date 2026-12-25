@@ -2087,11 +2087,11 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- ccl_re
     ( memberchk(init(N, Es), Inits) -> ( Es = [E] -> cpp_array_item(E, E1) ; Es = [_, _|_], cpp_array_items(Es, Is), E1 = init(Is) ) ; memberchk(N-E1, Defaults) ), nonvar(E1), E1 = init([_|_]), !,
     Pre = [expr(L, '$cpp_fill'(arrow(this, N), MT, E1))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- ccl_resolve_type(MT, arr(_, ET)), !,
-    (   memberchk(init(N, [E]), Inits) -> ( nb_getval('$cpp_in_lib', no), E \= init(_), cpp_class_of_type(ET, EC1), ( E = call(id(EC2), _), EC2 == EC1 -> true ; catch(cpp_own_prvalue(E, EC1), _, fail) -> true ; catch(( ccl_type_of(E, T1), T1 \== unknown, ccl_unref(T1, T2), cpp_class_of_type(T2, EC3) ), _, fail), EC1 == EC3 ) -> E10 = init([item([], E)]) ; cpp_array_item(E, E10) ), cpp_raw_items(MT, E10, E1), cpp_member_from(MT, arrow(this, N), E1, L, Pre, Pre1)
-    ;   memberchk(init(N, Es), Inits), Es = [_, _|_] -> cpp_array_items(Es, Is), cpp_raw_items(MT, init(Is), I1), cpp_member_from(MT, arrow(this, N), I1, L, Pre, Pre1)   % `n_{5, 6}': several items, the elements in order (0.117)
-    ;   memberchk(init(N, []), Inits) -> cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1)
-    ;   memberchk(N-D, Defaults) -> cpp_raw_items(MT, D, D1), cpp_member_from(MT, arrow(this, N), D1, L, Pre, Pre1)
-    ;   cpp_elem_class(ET, EC), cpp_has_ctors(EC) -> cpp_value_init(MT, arrow(this, N), L, Pre, Pre1)
+    (   memberchk(init(N, [E]), Inits) -> ( nb_getval('$cpp_in_lib', no), E \= init(_), cpp_class_of_type(ET, EC1), ( E = call(id(EC2), _), EC2 == EC1 -> true ; catch(cpp_own_prvalue(E, EC1), _, fail) -> true ; catch(( ccl_type_of(E, T1), T1 \== unknown, ccl_unref(T1, T2), cpp_class_of_type(T2, EC3) ), _, fail), EC1 == EC3 ) -> E10 = init([item([], E)]) ; cpp_array_item(E, E10) ), cpp_raw_items(MT, E10, E1), cpp_elems_guarded(MT, arrow(this, N), E1, L, Pre, Pre1)
+    ;   memberchk(init(N, Es), Inits), Es = [_, _|_] -> cpp_array_items(Es, Is), cpp_raw_items(MT, init(Is), I1), cpp_elems_guarded(MT, arrow(this, N), I1, L, Pre, Pre1)   % `n_{5, 6}': several items, the elements in order (0.117)
+    ;   memberchk(init(N, []), Inits), \+ ( cpp_elem_class(ET, EC0), cpp_has_ctors(EC0) ) -> cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1)   % (`arr()' of objects is their default construction, 1.6.240: no constructor ran, with no word)
+    ;   memberchk(N-D, Defaults), \+ memberchk(init(N, []), Inits) -> cpp_raw_items(MT, D, D1), cpp_elems_guarded(MT, arrow(this, N), D1, L, Pre, Pre1)
+    ;   cpp_elem_class(ET, EC), cpp_has_ctors(EC) -> cpp_elems_guarded(MT, arrow(this, N), '$value', L, Pre, Pre1)
     ;   ccl_holds_instance(MT) -> cpp_zero_fill(MT, arrow(this, N), L, Pre, Pre1)   % an array of objects that hold an instance's: zero (0.297)
     ;   Pre = Pre1 ),
     cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
@@ -2140,6 +2140,12 @@ cpp_union_member_init(L, Place, MT, Args, [S|Pre], Pre) :-
 %% `: __first_{0}' IS AN ARRAY MEMBER'S BRACED LIST (0.117), read as the one-item `init(__first_, [0])' that `__first_(0)' reads as: a SCALAR
 %% item for an array member is the first element of a braced list (an array has no other initializer here), the rest zero --
 %% libc++'s `__bitset' zeroes its words so, and it was `lvalue(int(0))' (a program's own) or an uninitialized array
+%% A MEMBER ARRAY WHOSE ELEMENT'S CONSTRUCTION THROWS DESTROYS THE ELEMENTS BUILT (1.6.240; [except.ctor]/3), as a local's does (cpp_elems_unwind/8): `C() : arr{T(1), T(99)} {}'
+%% over a T(99) that throws left the first one, with no word. The elements' cleanups stand in a block of their own, and the member's own cleanup takes over after it
+cpp_elems_guarded(MT, Place, E, L, Pre, Rest) :- nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(MT, arr(_, ET)), _, fail), cpp_elem_class(ET, EC), cpp_dtor(EC, _), !, cpp_with_unwind(yes, cpp_elems_made(MT, Place, E, L, Ss, [])), Pre = [block(Ss)|Rest].
+cpp_elems_guarded(MT, Place, E, L, Pre, Rest) :- cpp_elems_made(MT, Place, E, L, Pre, Rest).
+cpp_elems_made(MT, Place, E, L, Pre, Rest) :- ( E == '$value' -> cpp_value_init(MT, Place, L, Pre, Rest) ; cpp_member_from(MT, Place, E, L, Pre, Rest) ).
+cpp_with_unwind(U, G) :- ( nb_current('$cpp_unwinds', U0) -> true ; U0 = no ), nb_setval('$cpp_unwinds', U), ( catch(G, E, ( nb_setval('$cpp_unwinds', U0), throw(E) )) -> nb_setval('$cpp_unwinds', U0) ; nb_setval('$cpp_unwinds', U0), fail ).
 cpp_array_item(E, init([item([], E)])) :- ( E = int(_) ; E = uint(_) ; E = long(_) ; E = ulong(_) ; E = bool(_) ; E = chr(_) ; E = float(_) ), !.
 cpp_array_item(E, init([item([], E)])) :- catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R), \+ R = arr(_, _), ( nb_getval('$cpp_in_lib', no) -> true ; \+ cpp_class_of_type(R, _) ) ), _, fail), !.   % a class's value too (1.6.219): `C() : arr{mk(1)} {}' over `A arr[1]' was `no matching constructor for initialization of 'A''
 cpp_array_item(E, E).
@@ -2149,7 +2155,9 @@ cpp_raw_items(T, init(Is0), init(Is)) :- catch(once(ccl_resolve_type(T, arr(_, E
 cpp_raw_items(_, I, I).
 cpp_raw_items_([], _, []).
 cpp_raw_items_([item(Ds, V0)|Is0], E, [item(Ds, V)|Is]) :-
-    ( V0 = init(Is9), nb_getval('$cpp_in_lib', no), cpp_designated_items(Is9), cpp_class_of_type(E, _) -> V = '$raw'(compound_lit(E, V0)) ; V0 = init(_) -> cpp_raw_items(E, V0, V) ; cpp_class_of_type(E, C), cpp_has_ctors(C), ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), cpp_raw_made(Cx, V0, C) -> V = '$raw'(V0) ; V = V0 ), cpp_raw_items_(Is0, E, Is).
+    ( V0 = init(Is9), nb_getval('$cpp_in_lib', no), cpp_class_of_type(E, C9), ( cpp_designated_items(Is9) -> true ; cpp_aggregate_class(C9), cpp_raw_inner(Is9) ) -> V = '$raw'(compound_lit(E, V0)) ; V0 = init(_) -> cpp_raw_items(E, V0, V) ; cpp_class_of_type(E, C), cpp_has_ctors(C), ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), cpp_raw_made(Cx, V0, C) -> V = '$raw'(V0) ; V = V0 ), cpp_raw_items_(Is0, E, Is).
+%% ... an aggregate's list that holds an object made in it (1.6.240): `C() : arr{{T(2), 2}} {}' over `struct Ag { T t; int k; }' moved each T once more than clang++
+cpp_raw_inner(Is) :- member(item(_, X), Is), ( X = init(Js) -> cpp_raw_inner(Js) ; ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), catch(cpp_quiet_type(Cx, X, _, T), _, fail), T \== unknown, cpp_class_of_type(T, C), cpp_has_ctors(C), cpp_raw_made(Cx, X, C) ), !.
 cpp_raw_made(Cx, V0, C) :- catch(cpp_unevaluated(cpp_expr(Cx, V0, E)), error(not_lowered(_), _), fail), ( cpp_born_value(E, C) -> true ; E = stmt_expr(block(Is)), last(Is, expr(_, id(T))), atom(T), sub_atom(T, 0, _, _, '$tmp'), member(declaration(_, _, DT, [var(T, _, none)]), Is), cpp_class_of_type(DT, C1), C1 == C ), !.
 cpp_array_items([], []).
 cpp_array_items([E|Es], [item([], E)|Is]) :- cpp_array_items(Es, Is).

@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+int n, at, d; struct T { int v; T(int x) : v(x) { if (x == 99) throw 1; } T(const T &o) : v(o.v) { if (++n == at) throw 2; } T(T &&o) : v(o.v) { if (++n == at) throw 3; } T &operator=(const T &) = default; ~T() { printf("~%d ", v); d++; } };
+struct A { T a[2][2]; T b; A() : a{{1, 2}, {3, 4}}, b(5) {} }; struct Ag { T t[3]; int k; }; struct Bs { T u; Bs() : u(6) {} }; struct D : Bs { T w[2]; int z; D() : w{1, 2}, z(3) {} D(const D &o) : Bs(o), w{o.w[0], o.w[1]}, z(o.z) {} };
+int main() { { A a; for (int k = 1; k < 7; k++) { n = 0; at = k; d = 0; try { A b(a); printf("[ok] "); } catch (int e) { printf("e%d ", e); } printf("k%d d%d\n", k, d); } for (int k = 3; k < 5; k++) { n = 0; at = k; try { A b(static_cast<A &&>(a)); } catch (int e) { printf("e%d\n", e); } } at = 0; }
+  { Ag g{{1, 2, 3}, 4}; for (int k = 1; k < 4; k++) { n = 0; at = k; try { Ag h = g; } catch (int e) { printf("g%d e%d\n", k, e); } } at = 0; try { Ag z{{1, 99, 3}, 4}; } catch (int e) { printf("z\n"); } T arr[2] = {1, 2}; n = 0; at = 2; try { auto l = [arr] { return arr[0].v; }; l(); } catch (int e) { printf("l%d\n", e); } at = 0; }
+  { D x; for (int k = 1; k < 4; k++) { n = 0; at = k; try { D y(x); } catch (int e) { printf("D%d e%d\n", k, e); } } at = 0; } return 0; }

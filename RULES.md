@@ -12013,6 +12013,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   the members' construction is a block of its own then, as an array's elements' is (`cpp_elems_unwind/8`, 0.201). The safe part runs
   such a cleanup of a local on the unwinding road (`'$eh_only'` in `ck_run_defers/3`), so `struct hq { q1 a; q2 b; }; hq m;` over two
   classes that hold an instance's object builds. `aggthrow.cpp`, `held2.cpp`. (1.6.214)
+- ... AND SO DOES AN ARRAY MEMBER'S ELEMENT (1.6.240; [except.ctor]/3; `cpp_elems_guarded/6`, `cpp_elem_undo/5`): `C() :
+  arr{T(1), T(99)} {}`, a default member initializer's list, an array default-constructed, value-initialized or copied by
+  a copy constructor, and an aggregate's member array, `Ag z{{1, 99, 3}, 4};`, left the elements built before a T(99)
+  that throws undestroyed, with no word. Each innermost element is followed by its cleanup in a block of the array's own,
+  and the member's cleanup takes over after it. mm_unwarr1.cpp to mm_unwarr4.cpp. (1.6.240)
+- `arr()` OF A MEMBER ARRAY OF OBJECTS RUNS THEIR CONSTRUCTORS (1.6.240; [dcl.init.general]/8; `cpp_member_inits/6`): `C()
+  : arr() {}` over `T arr[3]` zeroed the array and ran no constructor of T, and its destructors ran on zeros, with no
+  word; a list given by the member's own initializer is not taken there either. mm_arrempty.cpp. (1.6.240)
+- A MEMBER ARRAY'S BRACED AGGREGATE IS MADE IN ITS ELEMENT (1.6.240; [dcl.init.aggr]/4.2, [class.copy.elision]/1;
+  `cpp_raw_inner/1`): `C() : arr{{T(2), 2}} {}` over `struct Ag { T t; int k; }` moved each T once more than clang++.
+  mm_mvarr.cpp, mm_mvarr2.cpp. (1.6.240)
 - NRVO, THE NAMED RETURN VALUE ([class.copy.elision]/1.1; 0.199, lowering 112; `cpp_nrvo/3` in `cpp_method_body_/5`): a
   named local of the result's class -- automatic, not volatile, declared alone -- that every return of the statements
   after it returns by its name (`return s;`, `return (s);`), at least one, and that no other declaration there names, is
@@ -36168,7 +36179,7 @@ gate's do.
   terms its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
 - C++: WHAT 1.6.214'S NEEDED INITIALIZERS AND ITS `noexcept` LEAVE (the Classes topic and the exceptions'): an object that a lambda's
   body in a default argument makes, and a record of no name in the nested class, are not asked for the initializers that
-  are needed too early.`noexcept`
+  are needed too early. `noexcept`
   holds, with no word, of a call of a function template that is declared alone with a condition, `template <class T> T
   t(T) noexcept(sizeof(T) == 4);`.
 - C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS, WHAT 1.6.219 LEAVES (the Templates topic): a member function's
@@ -36176,9 +36187,7 @@ gate's do.
   Q<int> s; };` over a template whose body is refused at those arguments is refused at the member's line, where clang++
   makes no instance and builds; and an assertion over an instance that holds another false one, `sizeof(K<A<char>>)`,
   is said beside the inner one, where clang++ says the inner one alone.
-- C++: REFERENCES, RECORDS AND POINTERS TO MEMBER, WHAT 1.6.219 LEAVES (the Classes topic, the C++ reader's topic): an
-  array member's list whose item is a braced aggregate of class objects, `C() : arr{{T(2), 2}} {}`, moves each once more
-  than clang++ (a counted move constructor shows it); a pointer to a pointer to
+- C++: REFERENCES, RECORDS AND POINTERS TO MEMBER, WHAT 1.6.219 LEAVES (the Classes topic, the C++ reader's topic): a pointer to a pointer to
   member takes any pointer; a constant's read through a constexpr record's reference member, `constexpr int k = r.r;`
   over an `int gi`, and a constexpr record's reference to a local object are taken with no word; and an error's words of an object of a reference's typedef give the
   reference, not the typedef's name.
