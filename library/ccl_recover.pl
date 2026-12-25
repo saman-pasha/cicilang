@@ -1118,8 +1118,8 @@ dr_en(error(not_lowered(W), _), Nt, F) :- ( W = access(A, C, N) ; W = part_ctor_
 dr_en(error(not_lowered(const_data_member(_, Fs)), where(_, line(L))), _, F) :- is_list(Fs), !, dr_en_toks(F, Ts), forall(( member(f(M, Nd), Fs), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]) ), ( ( Nd == nested -> NW = 'nested ' ; NW = '' ), dr_note_line(F, L1, [NW, 'data member ''', M, ''' declared const here']) )).   % each of them (1.6.214)
 dr_en(error(not_lowered(const_member(M, _)), where(_, line(L))), _, F) :- !, dr_en_toks(F, Ts), findall(L0, dr_en_const_member(Ts, M, L, L0), Ls0), sort(Ls0, [L1]), dr_note_line(F, L1, ['non-static data member ''', M, ''' declared const here']).
 dr_en(error(not_lowered(W), where(_, line(L))), _, F) :- W =.. [K, A|_], memberchk(K, [incomplete_var, incomplete_sizeof, incomplete_result, incomplete_tentative, incomplete_field, incomplete_member, incomplete_base]), atom(A), dr_en_tag(A, Key, Tag), !,
-    dr_en_toks(F, Ts), ( K == incomplete_field, member(Key1, [struct, class, union]), dr_en_inside(Ts, Key1, Tag, L, L0) -> dr_note_line(F, L0, ['definition of ''', Tag, ''' is not complete until the closing ''}''']) ; true ),
-    \+ integer(L0), ( ccl_lang(cpp), dr_en_scoped_tag(Ts, A, L, L0, Tx) -> true ; dr_en_first_tag(Ts, Key, Tag, L, L0) ), ( nonvar(Tx) -> true ; ccl_lang(cpp) -> Tx = Tag ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
+    dr_en_toks(F, Ts), ( K == incomplete_field, member(Key1, [struct, class, union]), dr_en_inside(Ts, Key1, Tag, L, L0) -> dr_en_qualified(Ts, Key1, Tag, L0, Tq), dr_note_line(F, L0, ['definition of ''', Tq, ''' is not complete until the closing ''}''']) ; true ),
+    \+ integer(L0), ( ccl_lang(cpp), dr_en_scoped_tag(Ts, A, L, L0, Tx) -> true ; dr_en_first_tag(Ts, Key, Tag, L, L0) ), ( nonvar(Tx) -> true ; ccl_lang(cpp) -> dr_en_qualified(Ts, _, Tag, L0, Tx) ; atomic_list_concat([Key, ' ', Tag], Tx) ), dr_note_line(F, L0, ['forward declaration of ''', Tx, '''']).
 %% THE PURE VIRTUAL FUNCTIONS THAT MAKE A CLASS ABSTRACT (1.6.214; clang's note_pure_virtual_function, Sema::DiagnoseAbstractType): under a
 %% class's first such error one note a function that has no overrider that is not pure, at its declaration, the bases' first: `note:
 %% unimplemented pure virtual method 'f' in 'A'', the class the one that the error names. None had one
@@ -1235,6 +1235,9 @@ dr_en_scoped_tag(Ts, A, L, L0, W) :- atomic_list_concat(Ps, '::', A), append(Pf,
     findall(N-c(L1, Sc), ( append(Pre, [tok(kw, K, _), tok(id, Tag, L1), tok(p, ';', _)|_], Ts), memberchk(K, [struct, class, union]), integer(L1), L1 =< L, reverse(Pre, Rs), dr_en_scopes(Rs, Sc),
                            append(X, Pf, Sc), append(X, _, Here), length(X, N) ), Cs),
     Cs \== [], keysort(Cs, Cs1), last(Cs1, M-_), member(M-c(L0, Sc0), Cs1), !, append(Sc0, [Tag], Ws), atomic_list_concat(Ws, '::', W).
+%% ... a class's name with the scopes that its declaration at the line stands in, `definition of 'P::Q' is not complete ...' (1.6.214)
+dr_en_qualified(Ts, K, Tag, L0, Q) :- append(Pre, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), memberchk(K, [struct, class, union]), !, reverse(Pre, Rs), ( dr_en_scopes(Rs, Sc) -> append(Sc, [Tag], Ps), atomic_list_concat(Ps, '::', Q) ; Q = Tag ).
+dr_en_qualified(_, _, Tag, _, Tag).
 dr_en_first_scopes(Ts, L, Sc) :- append(Pre, [tok(K, X, L1)|R], Ts), L1 == L, !, append(In, [tok(p, '[', _)|_], [tok(K, X, L1)|R]), reverse(In, In1), reverse(Pre, Rs), append(In1, Rs, Bs), !, dr_en_scopes(Bs, Sc).   % up to the first `[' of the line L
 dr_en_scopes(Rs, Sc) :- dr_en_encl(Rs, 0, Es), \+ member(scope(none), Es), findall(N, member(scope(N), Es), Ns), reverse(Ns, Sc).
 %% the tokens up to the end of the line L, the last first, and the declaration of N before the last one that names it there

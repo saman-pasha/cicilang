@@ -174,7 +174,7 @@ cpp_class_typedef(C, N, T, C) :- '$cpp_ctype'(C, N, T), !.
 cpp_class_typedef(C, N, base([], [typedef(C)]), C) :- nb_current('$cpp_in_lib', no), atom(C), catch('$cpp_inst'(C, inst(TN, _)), _, fail), cpp_tmpl_short(TN, N), !.   % AN INSTANCE'S INJECTED CLASS NAME ([class.pre]/2, [temp.local]/1; 1.6.214): `Base::count', `Base *' and `Base x(2);' in a class over a `Base<char>' were refused
 cpp_class_typedef(C, N, T, Def) :- cpp_base_scope(C, B), cpp_class_typedef(B, N, T, Def).
 cpp_class_typedef(C, N, T, Def) :- cpp_enclosing(C, Enc), cpp_class_typedef(Enc, N, T, Def).   % a nested class sees the enclosing one's types, its inherited ones with them
-cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_temps_kept(cpp_fold_static(C, N, E, V1)), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
+cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_temps_kept(( cpp_own_sizes(C, E, E9), cpp_fold_static(C, N, E9, V1) )), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
 cpp_static_const(C, N, V) :- cpp_base_scope(C, B), cpp_static_const(B, N, V).       % inherited: is_move_constructible<T>::value is integral_constant's
 cpp_static_const(C, N, V) :- cpp_enclosing(C, Enc), cpp_static_const(Enc, N, V).   % a NESTED class sees the enclosing one's statics, as it sees its types: libc++'s `basic_string::__long' divides by its holder's `__endian_factor'
 %% ... and the temporaries of the fold are no temporaries of the statement that asks it (1.6.214): `static inline const D d[2] = {two(), D(5)};' read in main had
@@ -242,6 +242,14 @@ cpp_static_shape(C, N, Bits, Signed) :- catch(cpp_class_l(C, cls(_, _, Ss, _, _)
 %% again -- so libc++'s `__log2_imp<_Xp, _Rp>::value = _Xp & (1ULL << _Rp) ? _Rp : __log2_imp<_Xp, _Rp - 1>::value', 32
 %% levels for a 32-bit engine, was 2^32 folds: `std::mt19937' through a distribution never finished (killed at 1500 s since
 %% 0.117; `<random>' in Not done, "the cause is not found"). The memo is reset with the unit's registries.
+%% ... the sizes of the class's own types taken by the class's scope first (1.6.214, cpp_enum_quals/2): `static const int k = sizeof(S);' of a template's instance was the file's S
+cpp_own_sizes(C, E, E1) :- nb_getval('$cpp_in_lib', no), atom(C), compound(E), once(( ck_sub_term(X, E), compound(X), ( X = sizeof_type(_) ; X = alignof_type(_) ) )), catch(cpp_in_class(C, cpp_own_sizes_(E, E1)), _, fail), !.
+cpp_own_sizes(_, E, E).
+cpp_own_sizes_(T, T) :- \+ compound(T), !.
+cpp_own_sizes_(E0, E) :- cpp_own_size(E0, E), !.
+cpp_own_sizes_(T0, T) :- T0 =.. [F|As], cpp_own_sizes_l(As, Bs), T =.. [F|Bs].
+cpp_own_sizes_l([], []).
+cpp_own_sizes_l([A|As], [B|Bs]) :- cpp_own_sizes_(A, B), cpp_own_sizes_l(As, Bs).
 cpp_fold_static(_, _, E, E) :- E = bool(_), !.
 cpp_fold_static(C, _, E, int(K)) :- \+ cpp_shadowing_static(C, E), cpp_const_value(E, K), !.
 cpp_fold_static(C, N, E, V) :-
@@ -1297,6 +1305,7 @@ cpp_pointee_class_of(X, C) :- ccl_type_of(X, T), T \== unknown, cpp_pointee_clas
 %% the members: data (own and inherited, with the hops through '$base'), the statics, methods, constructors, the destructor
 cpp_data_member(C, N, []) :- cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data), !.
 cpp_data_member(C, N, Hops) :- cpp_class_l(C, cls(_, Data, _, _, _)), cpp_anon_path(Data, N, Hops), !.   % in an anonymous union, or an anonymous struct inside one (0.112), through each hidden member
+cpp_data_member(C, N, Hops) :- '$cpp_data_using'(C, N, A), \+ ( cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data) ), cpp_base_hops(C, A, H0), cpp_data_member(A, N, H1), append(H0, H1, Hops0), !, Hops = Hops0.   % `using A::x;' (1.6.214)
 cpp_data_member(C, N, ['$base'|Hops]) :- cpp_class_l(C, cls(B, _, _, _, _)), B \== none, cpp_data_member(B, N, Hops).
 cpp_data_member(C, N, [Slot|Hops]) :- '$cpp_base_slot'(C, B, Slot), cpp_data_member(B, N, Hops).
 cpp_anon_path(Ms, N, [A|H]) :- member(member(base(_, [U]), A, _), Ms), ( U = union(anon, Ns) ; U = struct(anon, Ns) ), is_list(Ns), ( memberchk(member(_, N, _), Ns) -> H = [] ; cpp_anon_path(Ns, N, H) ), !.

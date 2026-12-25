@@ -6185,6 +6185,47 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   objects, its functions' types and the other classes' members before a class is walked, and an `auto` over such a
   type is the desugaring's to deduce: in `struct A { typedef Out V; int m() { auto x = gv; } }` over a file's `typedef
   In V; V gv;` x was an Out. `tdshadow3.cpp`, `tdshadow4.cpp` there.
+- A CLASS'S OWN TYPE UNDER `sizeof` AND `alignof` IS THE CLASS'S, WHERE THE FILE HAS ONE OF THE NAME (1.6.214;
+  [basic.scope.class]/1, [basic.lookup.unqual]/8; `ccl_cls_own_type/2`, `cpp_own_size/2`, `cpp_own_sizes/3`): `struct
+  S { double v; }; struct A { struct S { int v; }; typedef short T; enum { E = sizeof(S) }; static const int k =
+  sizeof(T); };` folded over the file's S and T, WITH NO WORD, in a class's enumerators and static members, a member
+  function's enumeration and a template's instance. The reader keeps the types that a class has defined so far beside
+  its members' types, `'$ty'(N)`, the enclosing classes' behind them, and writes the type itself under `sizeof` in the
+  class's body; the desugaring asks the class's scope for one with functions of its own and for an instance's.
+  `owntype1.cpp` to `owntype3.cpp` in `test/c/group196/C`. THE FILE'S TAG STANDS BEFORE A RECORD'S OWN
+  (`ccl_collect_holder/5`): the table answers a name by its first entry, so `struct A { struct S { int v; } s; };
+  struct S { double v; }; S c{ 1.5 };` made c A's S, an int, and valid C++ was refused as a narrowing.
+  `tagorder1.cpp`, `tagorder2.cpp`. A default member initializer is asked by the class's own type too
+  (`cpp_dflt_typed/3`).
+- THE SIZE OF A DATA MEMBER NAMED WITH NO OBJECT IS ITS TYPE'S (1.6.214; [expr.prim.id.general]/4, [expr.sizeof]/1;
+  `ccl_cls_sizeof/2`, `cpp_static_walk/5`, `cpp_static_szs/4`): `enum { N = sizeof(b) };`, `int c[sizeof(x)];`,
+  `static constexpr int n = sizeof(x);` in the class's body and `int A::s = sizeof b / sizeof b[0];` out of it were
+  `use of undeclared identifier 'this'`; a static member's initializer that reads a data member is clang++'s `invalid
+  use of non-static data member 'x'` (`cpp_static_use_refuse/1`). `memsize1.cpp`, `statinit1.cpp` there. A `decltype`
+  of a member before it, in a data member's type and an alias, is that member's (`cpp_members_own/3`,
+  `cpp_data_own/4`): `memdt1.cpp`.
+- FUNCTIONS THAT DIFFER BY THE HOLDER OF A CLASS OF ONE NAME ARE OVERLOADS (1.6.214; [basic.type];
+  `cpp_member_type_key/4`, `cpp_member_tag/2`): `int f(A::S); int f(B::S);` were one key, the second call `no matching
+  function` or the first's. `memovl1.cpp`, `memovl2.cpp` in `test/c/group196/C`. A class's `typedef struct In { ... }
+  I;` defines the member class In too (`ccl_member_td_split/4`): `memtd1.cpp`. A braced aggregate by a name with a
+  scope, `n::s{3, {4}}`, and by a class's typedef, is a list-initialization (`bracens1.cpp`), and a reference over a
+  list of one value for an aggregate, `const A &r{x};` over a member with a default initializer, asks no converting
+  constructor (`cpp_ref_unmade/4`; `aggref1.cpp`): both were refused.
+- A NAMESPACE'S OWN NAME HIDES THE ONE THAT A USING-DIRECTIVE BRINGS (1.6.214; [namespace.udir]/2,
+  [basic.lookup.unqual]/2; `cpp_dir_hidden/5`, `cpp_dir_declares/2`, `cpp_dir_before/5`): `namespace n { using
+  namespace a; int x = 2; int g() { return x; } }` read a's x, WITH NO WORD; before the namespace declares its own the
+  directive's stands. `usdir1.cpp` in `test/c/group196/C`. The file's own function of a set that a directive joins,
+  named as a value, is itself, `int (*g)(int) = h;` (`cpp_set_misfit/3`): `ujown1.cpp`. `using A::x;` in a class two
+  below A names A's member past the middle class's own (`'$cpp_data_using'/3`, `cpp_using_base/3`), where the middle's
+  was read with no word: `usdata1.cpp`. A template's value parameter has no type of what the file declares by its name
+  (`ccl_type_of/2`), `T a[N]` beside `enum class D { N };` being `value of type 'D' is not implicitly convertible`:
+  `vparam1.cpp`. `scopes1.cpp` holds names in each scope beside one another.
+- A NESTED RECORD'S MEMBER SEES ITS HOLDERS' CLASSES (1.6.214; [class.nest]/1, [class.mem]/7; `cpp_record_fault/4`,
+  `cpp_nests_early/2`, `cpp_nested_names/3`): `struct D : Base<char> { struct N { Item i; }; };` and `class In; struct
+  User { In *p; }; class In { ... }; struct After { In v; };` were `field has incomplete type`, valid C++; a member of
+  a class that the holder only declares before it still says so, with the class's name in its scopes in the note,
+  `forward declaration of 'Out::In'` and `definition of 'P::Q' is not complete ...` (`dr_en_qualified/5`).
+  `nestsib1.cpp`, `nestsib3.cpp` in `test/c/group196/C`.
 - A TYPEDEF DECLARED AGAIN OF ITSELF IS NOTHING NEW (1.6.214; C17 6.7/3, [dcl.typedef]/3; `ccl_td_same/2`,
   `ccl_td_self/2`): `typedef T T;`, `using W = W;`, in a namespace, a class and a block too, made the name a typedef
   of itself, and every look at it had no end, valid C and C++. Over itself as another type, `typedef I *I;`, the

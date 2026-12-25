@@ -1,0 +1,4 @@
+// 1.6.214: an aggregate's braced temporary by a scoped name and by a class's typedef
+extern "C" int printf(const char *, ...);
+namespace n { struct w { int k; }; struct s { int v; w x; }; struct c { int a = 1, b; int f() const { return a + b; } }; template <class T> struct t { T a, b; }; namespace m { struct d { double p, q; }; } using u = s; } struct O { struct In { int a, b; }; typedef In Tp; }; typedef n::s NS; using ND = n::m::d; template <class T> int f(T t) { return t.b; }
+int main() { n::s a = n::s{3, {4}}; auto b = n::c{5, 6}; auto c = n::t<int>{7, 8}; auto d = n::m::d{1.5, 2.5}; auto e = O::In{9, 10}; auto g = NS{11, {12}}; auto h = ND{0.5, 1}; auto i = n::u{13, 14}; auto j = O::Tp{15, 16}; printf("%d %d %d %g %d %d %g %d %d %d %d\n", a.x.k, b.f(), c.b, d.q, e.b, g.x.k, h.q, i.x.k, j.b, f(n::c{1, 2}), f(O::In{3, 4})); return 0; }

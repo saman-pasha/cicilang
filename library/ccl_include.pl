@@ -1195,7 +1195,7 @@ ccl_sum_dir_ready :- ccl_sum_dir(D), atomic_list_concat(['mkdir -p \'', D, '\'']
 ccl_sum_write(F, Path, Files, unit(Is)) :-
     ccl_sum_dir_ready,
     ( memberchk(Path, Files) -> Fs = Files ; Fs = [Path|Files] ), ccl_dep_times(Fs, Deps), ccl_reader_version(V),
-    ccl_collect_items(Is, Ds, [], Ts, [], Gs, [], Es, []),
+    nb_setval('$ccl_ntag_acc', []), ccl_collect_items(Is, Ds, [], Ts, [], Gs0, [], Es, []), nb_getval('$ccl_ntag_acc', NG), nb_setval('$ccl_ntag_acc', []), append(Gs0, NG, Gs),   % the records' own tags after the file's (1.6.214, ccl_collect_holder/5)
     ccl_items_typedefs(Is, Names0), ccl_tag_names(Gs, TagNames), append(Names0, TagNames, Names),
     ccl_items_templates(Is, Tmpls),
     ccl_std(S), ccl_sum_deps(Deps, T1), ccl_sum_decls(Ds, T2), ccl_sum_typedefs(Ts, T3), ccl_sum_tags(Gs, T4),   % a term per dep, per declaration ...: a line stays short
