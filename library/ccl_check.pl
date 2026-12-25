@@ -2170,7 +2170,7 @@ ck_va_value(cast(_, X)) :- ck_va_value(X).
 %% a call (a container's element, `*it') has no state, and `const auto &[k, v] = *it' binds v to a member of it:
 %% nothing here is to be consumed, so the binding is a plain value, never a loose pointer (0.79)
 ck_ref_rooted(addr(P)) :- ck_path_root(P, R), ck_is_ref(R).
-ck_ref_rooted(addr(E)) :- nonvar(E), E = member(X, _), ck_lib_call_place(X), !, ck_ref_rooted(addr(X)).   % ... and of its member (1.6.214), `&hr().k'
+ck_ref_rooted(addr(E)) :- nonvar(E), ( E = member(X, _) ; E = index(X, _), ck_array_typed(X) ), ck_lib_call_place(X), !, ck_ref_rooted(addr(X)).   % ... and of its member (1.6.214), `&hr().k', `&hr().a[1]', `&hr().q.i'
 ck_ref_rooted(addr(call(id(F), _))) :- atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !.   % THE ADDRESS OF WHAT A RETURNED REFERENCE NAMES (1.6.22): `int *p = &hr();' over `int &hr()' is no new memory; it was `plain pointer not consumed'
 %% ... AND THE CONST TEXT THAT A LIBRARY'S VALUE CLASS ANSWERS OVER NO POINTER OF THE PROGRAM (1.6.214): `std::source_location::current().file_name()'
 %% is a member of a temporary that no destructor ends, made of nothing that the program holds
@@ -2374,7 +2374,7 @@ ck_borrows_from(assign(_, L, R), St, P) :- !, ( ck_borrows_from(R, St, P0) -> P 
 ck_borrows_from(addr(E), St, P) :- ck_effect_place(E, X), !, ck_borrows_from(addr(X), St, P).   % C++: the address of the place an effect names (1.6.13): `&(g(), b)', `int &r = (a = 1);'
 ck_borrows_from(addr(index(A, _)), St, P) :- ck_points_into(A), ck_borrows_from(A, St, P0), !, P = P0.
 ck_borrows_from(addr(index(A, _)), St, P) :- !, ck_borrows_from(addr(A), St, P).             % &a[i], &c.f: what &a, &c borrow (an anchor, an owner's slot)
-ck_borrows_from(addr(member(A, _)), St, P) :- ccl_lang(cpp), ck_lib_call_place(A), ck_lib_chain_root(A, 8, R), !, ck_borrow_of(R, St, P).   % `&v[0].b', a member of what a library's member answers by reference (1.6.214): `plain pointer not consumed'
+ck_borrows_from(addr(E), St, P) :- ( E = member(A, _) ; E = index(A, _), ck_array_typed(A) ), ccl_lang(cpp), ck_lib_call_place(A), ck_lib_chain_root(A, 8, R), !, ck_borrow_of(R, St, P).   % `&v[0].b', a member of what a library's member answers by reference (1.6.214): `plain pointer not consumed'
 ck_borrows_from(addr(member(A, _)), St, P) :- !, ck_borrows_from(addr(A), St, P).
 ck_borrows_from(addr(arrow(A, _)), St, P) :- !, ck_borrows_from(A, St, P).
 ck_borrows_from(addr(deref(A)), St, P) :- !, ck_borrows_from(A, St, P).                       % &*p: what p borrows (0.132) -- a reference bound to `*it', which every `for (auto&& x : r)' over raw-pointer iterators makes (std::array, std::string_view, the empty and single views), was fresh memory, `plain pointer not consumed'
@@ -2599,7 +2599,7 @@ ck_temp_ended(_, _, St, St).
 ck_temp_storage(F, E, R) :- ( E = stmt_expr(block(Is)) -> append(_, [expr(_, id(N))], Is) ; E = id(N), Is = [] ), atom(N), sub_atom(N, 0, _, _, '$tmp'), ck_el_word(F, addr(id(N)), M), memberchk(M, [data, c_str, get, begin, end, cbegin, cend]),
     catch(ccl_declared(F, fn(T, _, _)), _, fail), catch(ccl_resolve_type(T, ptr(_, _)), _, fail), ck_temp_root(N, Is, 8, R),
     ( R == N -> ( nb_current('$ck_temps_lent', Ns) -> true ; Ns = [] ), nb_setval('$ck_temps_lent', [N|Ns]) ; true ).
-ck_lib_call_place(E) :- nonvar(E), ( E = call(_, _) -> true ; E = member(X, _), ck_lib_call_place(X) ).
+ck_lib_call_place(E) :- nonvar(E), ( E = call(_, _) -> true ; ( E = member(X, _) ; E = index(X, _), ck_array_typed(X) ), ck_lib_call_place(X) ).
 ck_lib_chain_root(E, _, _) :- var(E), !, fail.
 ck_lib_chain_root(stmt_expr(block(Is)), K, R) :- !, append(_, [expr(_, id(N))], Is), atom(N), ck_temp_root(N, Is, K, R).   % a temporary of the statement (1.6.214)
 ck_lib_chain_root(addr(E), K, R) :- !, ck_lib_chain_root(E, K, R).
