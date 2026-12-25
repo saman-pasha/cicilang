@@ -621,7 +621,7 @@ cpp_object_resolved(T0, R) :- catch(once(ccl_resolve_type(T0, R0)), _, fail), ( 
 %% instance kept, so no later use asked it again (`std::optional<int &> o;', libassert2.cpp); another error fails, no type of the name
 cpp_assert_through(error(E, W)) :- ( E = static_assert_failed(_) ; E == static_assert_unfolded ; E = static_assert_unfolded(_) ), !, throw(error(E, W)).
 cpp_assert_through(error(not_lowered(F), W)) :- nonvar(F), cpp_spec_fault_word(F), !, throw(error(not_lowered(F), W)).   % ... and a member's specifier fault of the program's template's instance (1.6.98)
-cpp_spec_fault_word(F) :- functor(F, N, _), memberchk(N, [final_base, base_twice, static_const, virtual_place, explicit_place, pure_nonvirtual, override_none, override_nonvirtual, final_nonvirtual, overrides_final, mutable_const, xtor_returns, override_hides]), !.
+cpp_spec_fault_word(F) :- functor(F, N, _), memberchk(N, [final_base, base_flexible, base_union, base_twice, static_const, virtual_place, explicit_place, pure_nonvirtual, override_none, override_nonvirtual, final_nonvirtual, overrides_final, mutable_const, xtor_returns, override_hides]), !.
 cpp_object_dtor_gone(class(C)) :- cpp_dtor_fault(C, _), cpp_del_dtor(C).
 cpp_object_dtor_gone(struct(SN, Ms)) :- cpp_struct_dtor_gone(Ms), cpp_gone_note(use, dtor, SN, SN).
 cpp_object_dtor_gone(union(SN, Ms)) :- cpp_union_dtor_gone(Ms), cpp_gone_note(use, dtor, SN, SN).
@@ -865,6 +865,8 @@ cpp_base_walk([b(V, B)|Ds], A, Pre, Vs0, Vs, Ps) :- append(Pre, [b(V, B)], P1),
 %% the object that a path reaches: from its last virtual base on
 cpp_base_subobject(P, S) :- ( append(Pre, [b(yes, B)|Post], P), \+ memberchk(b(yes, _), Post) -> S = v(B, Post), Pre = Pre ; S = n(P) ).
 cpp_member_spec_fault(L, _, Bs, _, L, final_base(B)) :- member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B), '$cpp_final'(B).
+cpp_member_spec_fault(L, _, Bs, _, L, W) :- member(base(_, B0), Bs), atom(B0), T = base([], [typedef(B0)]),   % a base that ends in a flexible array, and a union, of a class with members of its own and of an instance (1.6.214; the others are the read's, ccl_base_unfit/2)
+    ( ccl_mf_vs(T) -> cpp_base_key(B0, B), W = base_flexible(B) ; catch(ccl_resolve_type(T, base(_, [R])), _, fail), ( R = union(_, _) ; R = class(union, _, _, _) ) -> W = base_union ).
 cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, _, _, Body), Ms), atom(M), integer(Lm), cpp_method_spec_fault(Bs, Sp, M, Body, W).
 cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, Ps, _, _), Ms), atom(M), integer(Lm), memberchk(override, Sp), cpp_base_virtual(Bs, M), cpp_override_hides(Bs, M, Ps),
     ( memberchk(virtual, Sp) -> W = override_none(M) ; W = override_hides ).

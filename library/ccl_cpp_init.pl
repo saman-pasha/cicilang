@@ -853,7 +853,7 @@ cpp_fold_enumerators(L, W, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|E
     ;   nb_current('$cpp_eval_why', why(_, _, _)), cpp_eval_said(L, ENs) -> cpp_refuse(L, with_notes(enumerator_not_constant(M), ENs))
     ;   cpp_refuse(L, enumerator_not_constant(M)) ),
     ( W = scoped(Tag), \+ ( ccl_en_find('$t'(M), Tag0), Tag0 == Tag ) -> true ; ccl_en_add([M-V]) ),   % a scoped enumeration's name is no other's (1.6.214): `enum class K { u = f() + 7 };' in a namespace gave the file's u its value
-    ccl_w_add(V, 1, K1), cpp_fold_enumerators(L, W, Es0, K1, [M-int(V)|Seen], Es).
+    ( nonvar(X1) -> ccl_enum_litkind(X1, V) ; true ), ( integer(V) -> ccl_enum_lit(V, VE) ; VE = int(V) ), ccl_w_add(V, 1, K1), cpp_fold_enumerators(L, W, Es0, K1, [M-VE|Seen], Es).
 cpp_fold_enumerators(L, W, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, W, Es0, K, Seen, Es).
 %% ... each value the enumeration's own (1.6.214): `enum class H { u = four() }; enum class M { u = four() + 1 };' had the last one's u for both, with no word, the
 %% values of an enumeration that a walk had asked before standing as the table's

@@ -2011,7 +2011,7 @@ ccl_no_data_members(Ms) :- \+ ( member(member(T, _, W), Ms), \+ ccl_empty_data_m
 ccl_empty_data_member(T, W) :- W == no_unique_address, catch(ccl_resolve_type(T, T1), _, fail), ccl_empty_layout(T1).
 ccl_bit_width(int(W), W) :- !.
 ccl_bit_width(W, W) :- integer(W), !.
-ccl_bit_width(E, W) :- ccl_const_eval(E, W), !.
+ccl_bit_width(E, W) :- ccl_const_eval(E, W0), integer(W0), !, W is max(0, W0).   % a negative width, refused at its member, lays nothing (1.6.214): the build ended in an evaluation error, with none of clang's words
 ccl_bit_width(E, W) :- ccl_lang(cpp), catch(cpp_const_int(E, W), _, fail), integer(W).   % C++'s of a constexpr function's call (1.6.196): the class is registered before the function is walked, and `struct Y { int bf : f8(3); int dm; };' was `no member named 'dm' in 'Y''
 %% A PACKED UNION (GCC's `packed', 0.203) lays each member at alignment one, or at what its own `aligned' says, and a bitfield in
 %% it takes the bytes its width needs, as clang lays it: `union __attribute__((packed)) { int a : 3; char c; }' is one byte
