@@ -18144,7 +18144,7 @@ is in `test/cpp/run/`.
   parameters one an argument (`cpp_rc_unpacked/4`). Fixtures `test/c/group207/R/tmplref1.cpp` to `tmplref5.cpp`.
   (1.6.219)
 - A CAST TO A NAMESPACE'S PLAIN STRUCT SAYS IT AS IT IS WRITTEN (`cpp_cast_class_words/4`, `cpp_cast_none/6`), `n::M`,
-  with the notes of its implicit constructors. Fixtures `test/c/group207/R/nsagg1.cpp` to `nsagg3.cpp`. (1.6.219)
+  with the notes of its implicit constructors. Fixtures `test/c/group207/R/nsagg1.cpp` to `nsagg4.cpp`. (1.6.219)
 - AN ENUMERATOR'S ENUMERATION KEEPS ITS SCOPES IN THE WORDS (`dr_ns_enums/4`; C++'s by its name alone,
   `ir_type_text/2`): `called object type 'S::E' is not a function or function pointer` lost the class, by a rule of
   1.6.214 that writes a declared name as the source does. A scoped enumeration's object is no promoted integer in
