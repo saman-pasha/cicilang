@@ -2165,6 +2165,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   read does not know. AND A LOCAL CLASS OVER A PLAIN STRUCT, `struct L { int l; }; struct M : L { }; M m;` in a
   function, valid C++, was refused, `variable has incomplete type 'M'`: the struct is a class from there
   (`cpp_promote_plain_bases/1`, as an instance's base is). (nobase1, nobase2, localbase1.)
+- A NAMESPACE THAT THE PROGRAM'S OWN HEADER OPENS IS KNOWN TO A BASE'S PATH (1.6.218; `ccl_ns_seen_note/1`, asked by `ccl_bases_ok/4`):
+  `struct A : lk::s { };` over a header's `namespace lk { struct s { ... }; }` was `use of undeclared identifier 'lk'`, a valid
+  program refused since 1.6.214, as the file's own tokens alone were asked; one that a macro opens, `NS(lk)`, and an alias are known
+  too, and a program with a using-directive is asked nothing. `test/c/group196/A/nsbase1.cpp`. (1.6.218)
+- A DEFAULT MEMBER INITIALIZER'S BRACES AROUND A PLAIN RECORD'S ITEMS ARE AN AGGREGATE'S (1.6.218; [dcl.init.list]/3.2;
+  `cpp_dflt_fault/3`): `struct P { int q; }; struct C { P s{0}; C() { } };` was `no viable conversion from 'int' to 'P'`, a valid
+  program refused by a rule of 1.6.214 that read the braces of one item as a scalar's; `P s = 0;` is refused still.
+  `dmiagg1.cpp`. (1.6.218)
 - AN OBJECT OF A C++ CLASS THAT IS DECLARED ONLY IS A PLACE (1.6.214; [basic.lval], [dcl.init.ref]; `ir_place_ll/2`):
   `class P; int val(P &); int k(P *z) { P &r = *z; return val(r); }`, valid C++, was `not lowered yet: typedef(P)`:
   the address alone goes on, and a use that wants the type whole has clang++'s words, `member access into incomplete
