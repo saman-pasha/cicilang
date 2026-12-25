@@ -31653,8 +31653,7 @@ in the first topic (The ccllib gate).
   `'$ir_vla_src'`), where it was `int (*)[]`; parentheses that the program wrote and that the operators do not ask are
   not shown. A DIFFERENCE OF POINTERS TO WHAT HAS NO SIZE is clang's `subtraction of pointers to type 'struct E' of
   zero size has undefined behavior` (`ir_sub_zero/2`): an empty struct's in C, an array's of no element and a variable
-  length array's, whose size clang has as zero there. Beside them, a variable length array's bound is compatible with
-  every bound in the check (`ck_unqual/2`), and a conditional of two such pointers has the known bound's type.
+  length array's, whose size clang has as zero there. Beside them, a conditional of two such pointers has the known bound's type.
   (`group196/D` vlatype, zerosub, `group196/G` vmtype.)
 
 ### Builtins

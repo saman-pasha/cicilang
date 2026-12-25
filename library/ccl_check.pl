@@ -2960,7 +2960,7 @@ ck_two_levels(X, St, T) :- nonvar(X), ( X = deref(_) ; X = index(_, I), I == int
 ck_same_type(A, B) :- catch(ccl_resolve_type(A, A1), _, fail), catch(ccl_resolve_type(B, B1), _, fail), ck_unqual(A1, U), ck_unqual(B1, U).
 ck_unqual(ptr(_, T), ptr([], U)) :- !, catch(ccl_resolve_type(T, T1), _, fail), ck_unqual(T1, U).
 ck_unqual(base(_, S), base([], S)) :- !.
-ck_unqual(arr(N, T), arr(M, U)) :- !, ( ( N == none ; ccl_const_eval(N, _) ) -> M = N ; true ), ck_unqual(T, U).   % a variable length array's bound is every bound's (1.6.196; C17 6.7.6.2/6)
+ck_unqual(arr(N, T), arr(N, U)) :- !, ck_unqual(T, U).
 ck_unqual(T, T).
 %% the variable a place's storage is, and how it is reached: `own', it holds the place by value; `ref', through a pointer
 %% or a reference
