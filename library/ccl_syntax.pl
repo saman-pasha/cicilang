@@ -2431,7 +2431,7 @@ ccl_declare_vars([]).
 ccl_declare_vars([var(N, _, _)|Ds]) :- \+ atom(N), !, ccl_declare_vars(Ds).
 ccl_declare_vars([var(_, fn(_, _, _), delete)|Ds]) :- !, ccl_declare_vars(Ds).   % a deleted function types no call of its name (0.201), as the bulk noter has it (ccl_collect_vars/7)
 ccl_declare_vars([var(_, fn(_, _, _), deleted(_))|Ds]) :- !, ccl_declare_vars(Ds).   % ... and one deleted with its reason (0.257)
-ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ( ccl_lang(cpp), ccl_class_by_name(T, T1) -> true ; T1 = T ), ccl_declare(N, T1), ( ccl_in_block -> true ; T = fn(_, _, _) -> true ; ccl_ns_fn_note(N, T) ), ccl_declare_vars(Ds).
+ccl_declare_vars([var(N, T, I)|Ds]) :- ( compound(I), nb_current('$ccl_prog_nsdecl', [_|_]), ( T = ref(_, base(_, [auto])) ; T = rref(_, base(_, [auto])) ) -> ccl_nm_put('$ccl_auto_of', N, I) ; true ), ccl_note_tags(T), ( ccl_lang(cpp), ccl_class_by_name(T, T1) -> true ; T1 = T ), ccl_declare(N, T1), ( ccl_in_block -> true ; T = fn(_, _, _) -> true ; ccl_ns_fn_note(N, T) ), ccl_declare_vars(Ds).
 %% ... a class that its objects' declaration defines is named in their types (1.6.214): `struct T { int a = 4; } a; ... auto c = a;' took the
 %% definition itself for the type, `no viable conversion from 'base(...)' to 'T'', and decltype(a) was no class
 ccl_class_by_name(base(Q, [class(_, N, _, _)]), base(Q, [typedef(N)])) :- !, atom(N), N \== anon.
@@ -2650,11 +2650,14 @@ ccl_adl_named(N, As) :- ccl_lang(cpp), nb_current('$ccl_prog_nsdecl', Ds), Ds \=
 %% the namespaces of an argument's class: its type's, or a temporary's that names the class, `n::X{4}' or `n::X(5)', which the reader types not
 ccl_adl_path(A, P) :- compound(A), ( A = braced_temp(call(scoped(P0, C), _)) ; A = call(scoped(P0, C), _), atom(C), catch(ccl_tag(C, _), _, fail) ), is_list(P0), !, P = P0.
 ccl_adl_path(A, P) :- compound(A), ( A = braced_temp(call(id(N), _)) ; A = call(id(N), _) ), atom(N), catch(ccl_typedef_of(N, T), _, fail), nonvar(T), !, ccl_adl_type_path(T, 0, P).   % a temporary by a typedef's name
+ccl_adl_path(id(N), P) :- atom(N), catch(ccl_declared(N, T), _, fail), nonvar(T), ck_sub_term(auto, T), ccl_nm_get('$ccl_auto_of', N, I), I \== id(N), !, ccl_adl_path(I, P).   % `auto &r = a; print(r);' by what r is bound to (1.6.219)
+ccl_adl_path(call(scoped(P, F), As), P) :- is_list(P), P \== [], atom(F), catch(ccl_type_of(call(scoped(P, F), As), T), _, fail), nonvar(T), ccl_sub_typedef(T, N), nb_current('$ccl_cls_names', L), atomic_list_concat([''|P], '::', P0), atomic_list_concat([P0, N], '::', QK), memberchk(QK-_, L), !.   % `print(n::mk())', the bare name of its result looked up where mk stands: a class of the file's own of that name is another (1.6.219)
 ccl_adl_path(A, P) :- catch(ccl_type_of(A, T), _, fail), nonvar(T), ccl_adl_type_path(T, 0, P).
 %% ... through a typedef or an alias to its class (1.6.196; [basic.lookup.argdep]/3: a typedef's name is no part of the set): `typedef n::X TX; TX a; println(a);'
 ccl_adl_type_path(T, _, P) :- ccl_sub_scoped(T, P).
 ccl_adl_type_path(T, D, P) :- D < 6, ccl_sub_typedef(T, N), catch(ccl_typedef_of(N, T1), _, fail), nonvar(T1), T1 \== T, D1 is D + 1, ccl_adl_type_path(T1, D1, P).
 ccl_adl_type_path(T, _, P) :- ccl_sub_typedef(T, N), nb_current('$ccl_cls_names', L), atom_concat('::', N, Tl), \+ memberchk(Tl-_, L), member(QK-_, L), atom_concat(P0, Tl, QK), atomic_list_concat([''|P], '::', P0), P \== [].   % a call's result and an auto, whose type is the class's bare name: the namespaces that the class's qualified names give
+ccl_adl_type_path(T, D, P) :- D < 6, ( ccl_sub_typedef(T, N) ; ck_sub_term(X, T), nonvar(X), X = typedef(Y), nonvar(Y), Y = tmpl(N, _), atom(N) ), ccl_nm_get('$ccl_cls_bs', N, Bs), member(base(_, Q), Bs), D1 is D + 1, ccl_adl_type_path(base([], [typedef(Q)]), D1, P), !.   % ... and of its bases (1.6.219; [basic.lookup.argdep]/3.2): `struct D : n::A { }; D d; print(d);'
 ccl_sub_typedef(T, N) :- compound(T), ( T = typedef(N0), atom(N0) -> N = N0 ; T =.. [_|As], member(X, As), ccl_sub_typedef(X, N) ).
 ccl_sub_scoped(T, P) :- compound(T), ( T = scoped(P0, _), is_list(P0) -> P = P0 ; T =.. [_|As], member(X, As), ccl_sub_scoped(X, P) ).
 ccl_prog_using_seen :- ( ccl_prog_text -> nb_setval('$ccl_prog_using', yes) ; true ).
@@ -3795,7 +3798,7 @@ ccl_external(Env, Env, '$splice'([])) --> ccl_cpp, ( ccl_tc_item ; ccl_tt_item )
 ccl_external(Env0, Env0, template(L, PsF, ItemF)) --> ccl_cpp, ccl_line(L), ccl_kw(template), !, { ccl_env_mark(G0) }, ccl_tparams(Env0, Ps0, Env1),
     ( ccl_kw(requires), ccl_constraint(R), { ccl_add_requires(Ps0, R, Ps) } ; { Ps = Ps0 } ),        % C++20: a requires-clause on the head, kept with the parameters (conjoined with a constrained parameter's)
     { ccl_tparams_enter(G0, Ps0, New), ccl_use_tmpl(UQ) }, ccl_vartmpl_ahead, ( ccl_external(Env1, _, Item), !, { ccl_tparams_leave(New), b_setval('$ccl_use_tmplf', t(UQ)) } ; { ccl_tparams_leave(New), fail } ),   % a template's body notes a call of literal arguments alone: its dependent names are looked up where it is made (1.6.70, ccl_use_tmpl/1)
-    { ccl_template_name(Item, N), ccl_note_template(N), ccl_take_treq(Item, Ps, ItemF, PsF) }.
+    { ccl_template_name(Item, N), ccl_note_template(N), ccl_note_thead(N, Ps0), ccl_take_treq(Item, Ps, ItemF, PsF) }.
 ccl_external(Env, Env, concept(L, N, E)) --> ccl_cpp, ccl_line(L), ccl_kw(concept), !, ccl_id(N), { ccl_own_not(N), ccl_note_template(N), ccl_note_value_template(N) }, ccl_p('='), ccl_cond_expr(E), ccl_p(';').   % C++20: concept N = constraint
 ccl_external(Env, Env, D) --> ccl_c_or_cpp, ccl_line(L), ccl_kw(auto), ccl_id(N), ccl_p('='), ccl_assign_expr(E), { ccl_auto_decl(L, N, E, none, D1) }, ccl_auto_more(L, D1, D), ccl_p(';'), !.   % C23: auto deduces, where C17 had a storage class
 ccl_external(Env, Env, D) --> ccl_line(L), ccl_id('__auto_type'), ccl_id(N), ccl_p('='), ccl_assign_expr(E), { ccl_auto_decl(L, N, E, none, D1) }, ccl_auto_more(L, D1, D), ccl_p(';'), !.   % ... and at file scope (1.6.80)
@@ -6736,7 +6739,7 @@ ccl_class_bare(N, N).
 %% header's read calls no macro (ccl_lib_unit/1), and C's members are no names in a scope
 ccl_cls_names_ahead(N, Bs, O, S, S) :- ccl_lang(cpp), ccl_prog_text, !,
     ( S = [tok(p, '{', _)|R] -> true ; R = S ), ccl_cls_scan(R, 1, 0, no, [], Ns0), ccl_cls_bases(Bs, Ns0, Ns),
-    ccl_cls_key_enc(E), ( ccl_class_base(N, K), K \== anon -> ccl_cls_key_now(E, K, QK), ccl_cls_record(K, QK, Ns) ; K = anon, QK = anon ), ccl_cls_push(Ns, O), ccl_cls_tns_open(R), ccl_cls_types_open(E, QK, Bs), ccl_cls_key_top(QK), ccl_cls_body_top(R).
+    ccl_cls_key_enc(E), ( ccl_class_base(N, K), K \== anon -> ( is_list(Bs), Bs \== [] -> ccl_nm_put('$ccl_cls_bs', K, Bs) ; true ), ccl_cls_key_now(E, K, QK), ccl_cls_record(K, QK, Ns) ; K = anon, QK = anon ), ccl_cls_push(Ns, O), ccl_cls_tns_open(R), ccl_cls_types_open(E, QK, Bs), ccl_cls_key_top(QK), ccl_cls_body_top(R).
 ccl_cls_names_ahead(_, _, keep, S, S).
 %% the names that a class's members declare, from its body's tokens: an identifier at the body's own depth and outside
 %% any parentheses, before a `(' (a member function's or a constructor's declarator), a `;', a `,', a `=', a `[', a `{'
@@ -6785,7 +6788,10 @@ ccl_cls_bases([base(_, Q)|Bs], Ns0, Ns) :-
 %% word. The headers' items, which the desugaring loads for a class over one of them, are asked for the four names alone, through a
 %% typedef or an alias and the class's own bases
 %% ... and a base that a class's own typedef or alias names, `struct E : H<int>::type' over `using type = B<T>;' (1.6.196): `macro 'print' failed'
-ccl_cls_member_alias(scoped(P, N), B) :- is_list(P), P \== [], atom(N), last(P, C0), ccl_lib_cls_q(C0, C), catch(ccl_tag(C, Def), _, fail), is_list(Def), member(typedef(_, Vs), Def), is_list(Vs), memberchk(var(N, T, _), Vs), nonvar(T), ccl_lib_cls_head(T, B), !.
+ccl_cls_member_alias(scoped(P, N), B) :- is_list(P), P \== [], atom(N), last(P, C0), ccl_lib_cls_q(C0, C), catch(ccl_tag(C, Def), _, fail), is_list(Def), member(typedef(_, Vs), Def), is_list(Vs), memberchk(var(N, T, _), Vs), nonvar(T), ccl_lib_cls_head(T, B0),
+    ( C0 = tmpl(_, As), ccl_nm_get('$ccl_theads', C, Ns), nth0(I, Ns, B0), nth0(I, As, A) -> ccl_lib_cls_head(A, B) ; B = B0 ), !.   % ... over the template's own parameter, `struct E : H<B>::type' over `typedef T type;' (1.6.219)
+%% the names of a class template's parameters in their order, for the above
+ccl_note_thead(N, Ps) :- ( atom(N), is_list(Ps), ccl_prog_text -> findall(P, member(tparam(_, P, _), Ps), Ns), ccl_nm_put('$ccl_theads', N, Ns) ; true ).
 ccl_lib_cls_names(Q, Ms) :- ccl_lib_cls_q(Q, A), nb_current('$ccl_ast_files', Fs), Fs \== [], catch(forall(( member(F, Fs), ccl_ast_file(F, AF), exists_file(AF) ), ensure_loaded(AF)), _, fail), ccl_lib_cls_names_(A, 0, Ms0), sort(Ms0, Ms).
 ccl_lib_cls_names_(A, D, Ms) :- D < 6, D1 is D + 1,
     (   catch(ccl_typedef_of(A, T), _, fail), ccl_lib_cls_head(T, B), B \== A -> ccl_lib_cls_names_(B, D1, Ms)

@@ -235,7 +235,7 @@ cpp_targ_value(fn(base([], [typedef(N)]), [], false), A) :- atom(N), cpp_class_c
     cpp_targ_value(call(id(N), []), A).
 cpp_targ_value(fn(base([], [typedef(scoped(Path, N))]), [], false), A) :- atom(N), catch(cpp_scope_class(Path, C), _, fail), \+ cpp_class_typedef(C, N, _), cpp_static_fn_owner(C, N, _), !,
     cpp_targ_value(call(scoped(Path, N), []), A).
-cpp_targ_value(A0, A) :- cpp_is_type(A0), !, cpp_type(A0, A).
+cpp_targ_value(A0, A) :- cpp_is_type(A0), !, cpp_type_named(A0, A).   % an argument that is an instance is named and not asked complete (1.6.219; cpp_type_named/2)
 cpp_targ_value(pack(X), pack(X)) :- !.
 cpp_targ_value(A0, A) :- cpp_member_targ(A0, N), !, ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_expr(Cx, A0, A1), ( A1 = cast(memptr(C, Q, T), X), is_list(Q) -> A = cast(memptr(C, [mname(N)|Q], T), X) ; A = A1 ).
 cpp_targ_value(A0, A0) :- A0 = cast(memptr(_, Q, _), _), is_list(Q), memberchk(mname(_), Q), !.
@@ -417,10 +417,30 @@ cpp_enum_named(X) :- catch(once(ccl_resolve_type(base([], [typedef(X)]), base(_,
 %% x; };' were refused, `no_member_type(long, type)', where a block's pointer was taken already. The instance keeps its refusal
 %% (cpp_inst_fault_note/3), and a use that asks it complete says it
 cpp_type_named(T0, T) :- T0 = base(_, [typedef(X)]), cpp_template_id(X, _, _), nb_getval('$cpp_in_lib', no), !,
-    ( nb_current('$cpp_named_only', Nd) -> true ; Nd = no ), nb_setval('$cpp_named_only', yes),
-    (   catch(cpp_type(T0, T1), E, true) -> nb_setval('$cpp_named_only', Nd), ( var(E) -> T = T1 ; E = error(not_lowered(_), _), cpp_type_unmade(T0, T) -> true ; throw(E) ) ; nb_setval('$cpp_named_only', Nd), fail ).
+    ( nb_current('$cpp_named_only', Nd) -> true ; Nd = no ), ( nb_current('$cpp_named_ci', Nc) -> true ; Nc = [] ), ( nb_current('$cpp_ci', S), is_list(S), cpp_ci_over(S, S1) -> true ; S1 = [] ), nb_setval('$cpp_named_only', yes), nb_setval('$cpp_named_ci', S1),
+    (   catch(cpp_type(T0, T1), E, true) -> cpp_named_end(Nd, Nc), ( var(E) -> T = T1 ; E = error(not_lowered(_), _), cpp_type_unmade(T0, T) -> true ; throw(E) ) ; cpp_named_end(Nd, Nc), fail ).
 cpp_type_named(T0, T) :- cpp_type(T0, T).
+cpp_named_end(Nd, Nc) :- nb_setval('$cpp_named_only', Nd), nb_setval('$cpp_named_ci', Nc).
 cpp_type_unmade(T0, T) :- catch(cpp_type(T0, T), error(not_lowered(_), _), fail), T = base(_, [typedef(Nm)]), atom(Nm), catch('$cpp_inst_fault'(Nm, _), _, fail), nb_setval('$ir_fail_note', none).
+%% ... AND A DECLARATION THAT DEFINES NO OBJECT ASKS NONE OF ITS TYPES COMPLETE (1.6.219; [dcl.fct]/12, [dcl.typedef]/1, [basic.def]/2): a prototype's result and parameters, an `extern'
+%% object's type and what a typedef or an alias names. `Q<int> mk(Q<char>);', `extern Q<int> e;' and `using A = Q<int>;' over a template whose body is refused at those arguments
+%% were the body's words where clang++ builds; such an instance stands by its name, and each other type is left as it is written
+cpp_named_vars(_, [], []).
+cpp_named_vars(Sto, [V0|Vs0], [V|Vs]) :- ( V0 = var(N, T0, I), nonvar(T0), cpp_named_only_decl(Sto, T0, I) -> cpp_named_part(T0, T), V = var(N, T, I) ; V = V0 ), cpp_named_vars(Sto, Vs0, Vs).
+cpp_named_only_decl(typedef, _, _) :- !.
+cpp_named_only_decl(_, fn(_, _, _), _) :- !.
+cpp_named_only_decl(extern, _, none).
+cpp_named_part(fn(R0, Ps0, V), fn(R, Ps, V)) :- !, cpp_named_part(R0, R), cpp_named_params(Ps0, Ps).
+cpp_named_part(T0, T) :- ( T0 = base(_, [typedef(X)]), cpp_template_id(X, _, _), cpp_type_named(T0, T1), T1 = base(_, [typedef(Nm)]), atom(Nm), cpp_inst_waits(Nm) -> T = T1 ; T = T0 ).
+cpp_named_params([], []).
+cpp_named_params([P0|Ps0], [P|Ps]) :- ( P0 = param(T0, N, D) -> cpp_named_part(T0, T), P = param(T, N, D) ; P0 = param(T0, N) -> cpp_named_part(T0, T), P = param(T, N) ; P = P0 ), cpp_named_params(Ps0, Ps).
+%% ... which an object's type, sizeof's and alignof's do (1.6.219; [temp.inst]/2): `T x;' and `sizeof(T)' of an instance's body, T the named instance, had no word
+cpp_inst_wanted(T0) :- ( nb_getval('$cpp_in_lib', no), cpp_inst_waiting -> ( catch(cpp_type(T0, T1), _, fail) -> true ; T1 = T0 ), ( T1 = arr(_, T) -> true ; T = T1 ),
+    ( T = base(_, [typedef(N)]), atom(N) -> cpp_rc_pend_say(N), ( catch('$cpp_inst_fault'(N, E), _, fail), \+ catch(cpp_class_l(N, _), _, fail) -> throw(E) ; true ) ; true ) ; true ).
+cpp_inst_waiting :- ( catch('$cpp_inst_fault'(_, _), _, fail) -> true ; catch('$cpp_rc_pend'(_, _, _), _, fail) ), !.
+cpp_inst_wanted_vars(Vs) :- ( nb_getval('$cpp_in_lib', no), cpp_inst_waiting -> forall(( member(var(_, T, _), Vs), nonvar(T), T \= fn(_, _, _) ), cpp_inst_wanted(T)) ; true ).
+%% an instance whose words wait for a use that asks it complete
+cpp_inst_waits(Nm) :- ( catch('$cpp_inst_fault'(Nm, _), _, fail) -> true ; catch('$cpp_rc_pend'(Cs, _, _), _, fail), memberchk(Nm, Cs) ), !.
 %% the name of an elaborated class name that its class's definition does not follow (1.6.72)
 cpp_elab_named(struct(N, none), N).
 cpp_elab_named(class(N, none), N).
@@ -670,9 +690,13 @@ cpp_deeper(What) :- nb_getval('$cpp_depth', D), D1 is D + 1, nb_setval('$cpp_dep
 cpp_shallower :- nb_getval('$cpp_depth', D), D1 is D - 1, nb_setval('$cpp_depth', D1).
 %% the program's class instances that are being made, the innermost first, each with the line that asked it (1.6.214; '$cpp_ci'): the notes of a false
 %% static assertion of a member (dr_assert_note/3)
-cpp_instantiate_class(N, Args, Name) :- nb_getval('$cpp_in_lib', no), \+ ( '$cpp_iname'(N, A, _), A == Args ), !, ( nb_current('$cpp_ci', S0), is_list(S0) -> true ; S0 = [] ), ( nb_current('$cpp_line', L), integer(L), L > 0 -> true ; nb_current('$cpp_item_line', L), integer(L) -> true ; L = 0 ), nb_setval('$cpp_ci', [c(N, Args, L)|S0]),
+cpp_instantiate_class(N, Args, Name) :- nb_getval('$cpp_in_lib', no), \+ ( '$cpp_iname'(N, A, _), A == Args ), !, ( nb_current('$cpp_ci', S0), is_list(S0) -> true ; S0 = [] ), cpp_ci_over(S0, S1), ( nb_current('$cpp_line', L), integer(L), L > 0 -> true ; nb_current('$cpp_item_line', L), integer(L) -> true ; L = 0 ), nb_setval('$cpp_ci', [c(N, Args, L)|S1]),
     ( catch(cpp_where(class(N), cpp_instantiate_class__(N, Args, Name)), E, ( nb_setval('$cpp_ci', S0), throw(E) )) -> nb_setval('$cpp_ci', S0) ; nb_setval('$cpp_ci', S0), fail ).
 cpp_instantiate_class(N, Args, Name) :- cpp_where(class(N), cpp_instantiate_class__(N, Args, Name)).
+%% ... and the function's instance whose body asks the outermost (1.6.219; Sema::PrintInstantiationStack): `A<T> x;' in a template's body had no `in instantiation of
+%% function template specialization 'h<char>' requested here' after the class's own note
+cpp_ci_over([], [fi(P)]) :- nb_current('$cpp_making', M), is_list(M), member(P, M), atom(P), catch('$cpp_inst_at'(P, _, _), _, fail), !.
+cpp_ci_over(S, S).
 cpp_instantiate_class__(N, Args, Name) :-
     cpp_deeper(N), ( catch(cpp_instantiate_class_(N, Args, Name), E0, (cpp_shallower, cpp_inst_fault_at(N, Args, E0, E), cpp_inst_fault_note(N, Args, E), throw(E))) -> cpp_shallower ; cpp_shallower, fail ).
 %% AN INSTANCE WHOSE BODY WAS REFUSED KEEPS ITS REFUSAL (1.6.101): its name stays ('$cpp_iname'), and a later ask answers it with no

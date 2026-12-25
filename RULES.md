@@ -7976,6 +7976,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   and a call's result or an `auto`, whose type is the class's bare name, by the class's qualified names
   (`ccl_adl_type_path/3`): `typedef n::X TX; TX a; println(a);`, `println(n::make())` and `auto c = n::make();
   println(c);` are `n::println`'s; they were `macro 'println' failed`. Fixture: `test/c/group196/E/adlmacro1.cpp`.
+  SINCE 1.6.219 an `auto &` and an `auto &&` go by what they are bound to (`'$ccl_auto_of'`, a clause of
+  `ccl_adl_path/2`), a call's result by the namespace of the function where a class of the file has the bare name too,
+  and a class by its bases, through a typedef and a template's head (`'$ccl_cls_bs'`, a clause of
+  `ccl_adl_type_path/3`): `struct D : n::A { }; D d; print(d);`. A base that a class template's typedef of its own
+  parameter names, `struct E : H<B>::type` over `typedef T type;`, gives its members' names too (`ccl_note_thead/2`).
+  `libmacro5.cpp`, `libmacro6.cpp`. (1.6.219)
+- A BASE NAMED BY A TYPEDEF OR AN ALIAS OF A NAMESPACE'S CLASS IS THE CLASS (1.6.219; [class.derived.general]/2; a clause
+  of `cpp_alias_class/2`): `typedef n::A TA; struct D : TA { };` had no member of A's, `no member named 'v' in 'D'`, a
+  refusal of a valid program. `test/c/group196/E/nsbase1.cpp`. (1.6.219)
 - A LIBRARY HEADER'S ALIAS OF A PLAIN CLASS IS A BASE (1.6.196): `struct C : lk::ideep` over the header's `using ideep
   = deep;` was refused, `base_not_registered(ideep, 'C')`, since no tag table holds the library's class;
   `cpp_base_name/2` asks `cpp_alias_class/2` of a name that a path gave, whose second clause follows the typedef to a
@@ -14445,6 +14454,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   member's line, refused where the body is made so that an instance that only a pointer names is never asked. Fixtures
   `test/cpp/run/lazyinst.cpp` and `test/cpp/ instfault_arrow.cpp`, `instfault_value.cpp`, `instfault_nested.cpp`,
   `instfault_array.cpp`; `sizeof(*p)` over such an instance says them too since 1.6.214.
+- ... NOR ONE THAT A TEMPLATE'S ARGUMENT, AN ALIAS, A TYPEDEF, A PROTOTYPE OR AN `extern` OBJECT NAMES (1.6.219;
+  [temp.inst]/2, [dcl.typedef]/1, [dcl.fct]/12, [basic.def]/2; `cpp_targ_value/2`, `cpp_named_vars/3`): `R<Q<int>> r;`
+  over `T *q;`, `using U = Q<int>;`, `Q<int> mk(Q<char>);` and `extern Q<int> e;` made the instance and were refused by
+  its body's faults, where clang++ builds. THE INSTANCE'S WORDS WAIT FOR WHAT ASKS IT COMPLETE: an object, a member and a
+  base of it, `sizeof` and `alignof`, in an instance's body too (`cpp_inst_wanted/1`), and an instance that is only named
+  itself and holds it hands them on (`cpp_rc_pend_held/1`; the instances that are made about the naming do not hold it,
+  `'$cpp_named_ci'`). Their notes name each instance between, at the member's or the base's line, a member of the
+  template's own parameter's type among them (`dr_ci_param/5`), and then the function's instance whose body asked
+  (`cpp_ci_over/2`): `in instantiation of function template specialization 'h<char>' requested here`, which no class's
+  words had. A requirement spells an instance by its name, `sizeof(K<int>)`, not by its key. Fixtures
+  `test/c/group196/E/instnamed1.cpp` to `instnamed6.cpp`. (1.6.219)
 - AN `auto` UNDER A POINTER AT NAMESPACE SCOPE IS DEDUCED BEFORE THE INITIALIZER IS HELD TO THE TYPE (1.6.172;
   [dcl.type.auto.deduct]/4; `cpp_auto_early/4` in `cpp_vars/3`, `cpp_auto_ptrs_same/3`): `auto *p = &g;`, `const auto *p
   = &g;`, `auto **pp = &gp;`, `auto *const p = &g;`, a static one, `auto *p = arr;` and `auto *p = f;`, at file scope
@@ -32654,43 +32674,14 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
    measured: Apple's libc chooses its names by `_ANSI_SOURCE`, `_POSIX_C_SOURCE` and `_DARWIN_C_SOURCE`, its headers'
    reads under the ISO modes are no gate's.
 
-- THE GLOBAL MACROS AND C++'S CLASSES (1.6.9; the topic of the global macros), what 1.6.196 leaves: a base that a
-  class template's typedef of its own parameter names, `struct E : H<B>::type` over `typedef T type;`, brings no names
-  to the class's scope, so a call `print(x)` there is the global macro's; an argument named by an `auto &`, one whose
-  class derives from the namespace's class, and a call's result where a class of file scope has the bare name too,
-  find no namespace's function of a macro's name.
-- A SECOND DEFINITION AT FILE SCOPE, WHAT 1.6.42 LEAVES (the C reader's topic; GNU's `extern inline` with `gnu_inline`
-  is the function's declaration since 1.6.39, one without the attribute defined again clang's words since 1.6.41, and
-  in C++ a header of the program's own walked since 1.6.42): A HEADER OF THE LIBRARY is asked for its `static`
-  functions alone (1.6.156): a function of the program's of the name and the parameters of a library header's inline
-  function that is not `static` is not asked, and in C++ neither is a header whose summary the read did not write.
-- C++: WHAT 1.6.44 FOUND BESIDE GCC'S `error` (the C reader's topic of the attribute, the overloads' topic; narrowed at
-  1.6.49, whose rule refuses a prvalue for a free function's non-const lvalue reference, at 1.6.51, whose rule refuses a
-  member's, a `const volatile` reference's rvalue and an lvalue of another type or of more qualifiers, at 1.6.52, whose
-  rule ranks the program's exact overloads, at 1.6.53, whose rule leaves out a candidate that misfits, and at 1.6.56,
-  whose rules ask a class's reference, an object's call and a template's references, rank an overload of defaults and
-  two twins, and make an array's prvalue, at 1.6.60, which gives a member's words of 1.6.51 the call's line, and at
-  1.6.61, which ranks two conversions of one rank, and at 1.6.69, which asks a class's argument by its conversion
-  function and words a write of a const in an instance's body; a call of a function that the program declares `noexcept`
-  is plain since 1.6.156). A CALL OF ONE OF TWO OVERLOADS, ONE `noexcept`, that no unit of the build defines, `f(int)
-  noexcept` beside `f(double)`, is an invoke where a destructor waits, where clang++ makes the first's call plain: the
-  reader's set of the names declared `noexcept` keeps no parameters, and a declaration's type keeps no `noexcept`. A CLOSURE'S
-  PLACE is read in the text of the file that the compiler was given: a lambda in a header or in a macro's
-  expansion is spelled at a line of that file.
+- WHAT 1.6.196'S REDEFINITIONS AND CLOSURES LEAVE: `<byteswap.h>`'s functions defined again have no note of the previous
+  definition, and a call that no closure's conversion function takes has no note of it as a candidate.
 - C++: WHAT 1.6.50'S CONST OBJECT OF A CLASS LEAVES (found at 1.6.43; the C reader's topic; narrowed at 1.6.55, which
   gives a class whose default constructor is not there clang++'s words and makes a union with a default member
   initializer a class, at 1.6.62, which refuses a class's constexpr member with no initializer in the reader, and at
   1.6.157, which names an unnamed record by its typedef and its key's place): an unnamed record of a block in C++ is
   the desugaring's name in the words, `'const local_1_...'`.
-- C++: WHAT 1.6.55'S DEFAULT CONSTRUCTORS AND DESTRUCTORS LEAVE (the Classes topic; narrowed at 1.6.56, 1.6.62 and
-  1.6.65, which asks a qualified name and a template-id, a member's, a static's and a constructor's default argument, a
-  default member initializer at its line, a braced list for a parameter and its elided braces, and an inherited
-  constructor that a part deletes; and at 1.6.156, which asks a union's variant member of a library class and elides a
-  class's value that no conversion makes the member's record, and at 1.6.157, which asks a library member's default
-  constructor and converts a global's class value): a library class's destructor is not asked as a class's or a plain
-  struct's member, nor a library class's default constructor where the program's class has no constructor of its own.
-- NARROWING, WHAT 1.6.75 LEAVES ([dcl.init.list]/7; narrowed at 1.6.156, which asks a braced pack's one item and words
-  an instance's narrowing at its line): A LIBRARY'S BODY is not asked.
+
 ### C++ language
 
 - A CHAINED COMPARISON'S MACRO IN C++ (found by 1.6.205's probe): `NQ(a, b)` over `#define NQ(a, b) (a < b < 3)` is
@@ -32825,10 +32816,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   Classes topic): a C++ bound that names nothing is said where the file writes the name nowhere else and no directive
   could declare it alone. (The rest of the record, an unnamed record's bit-field in a header, a bound that names nothing
   and a member of an incomplete class, is done in 1.6.196.)
-- C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS (the Templates topic): a class template's instance is made where its name
-  is written, so `T<P> *p = nullptr;` over a T whose member is marked override where P has no virtual of the name is
-  refused at the member's line, where clang++ makes no instance ([temp.inst]/2: a pointer needs no complete type) and
-  builds; an instance made only to be named is refused by its body's faults. (Found at 1.6.101.)
+- C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS, WHAT 1.6.219 LEAVES (the Templates topic): a member function's
+  declaration and a static data member's name their types' instances whole, so `struct S { Q<int> m(Q<char>); static
+  Q<int> s; };` over a template whose body is refused at those arguments is refused at the member's line, where clang++
+  makes no instance and builds; and an assertion over an instance that holds another false one, `sizeof(K<A<char>>)`,
+  is said beside the inner one, where clang++ says the inner one alone.
 - THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE (the driver's topic, the Exceptions topic, the
   Classes topic): the lexical stop says `lexical error` where the walk does not know the place (most forms are done in
   1.6.196; a build that goes on has no such stop since 1.6.204).

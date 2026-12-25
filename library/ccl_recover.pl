@@ -1500,17 +1500,24 @@ cpp_rc_member_asserts(C, Ms) :- cpp_rc_on, !, forall(member(static_assert(L, X, 
 cpp_rc_member_asserts(C, Ms) :- cpp_member_asserts(C, Ms).
 cpp_rc_inst_said(C, L, error(W, Wh)) :- cpp_reset('$cpp_assert_failed'/2), ( W = static_assert_failed(T), nb_current('$dr_assert_notes', [a(L, T, Rq, Nt)|_]) -> true ; Rq = none, Nt = none ), ( nb_current('$cpp_ci', Cs) -> true ; Cs = [] ), E = error(static_assert_of(W, Rq, Nt, Cs), Wh), 
     cpp_rc_inst_word([C], Cs, L, E).
-cpp_rc_inst_word(Hs, Cs, L, E) :- ( nb_current('$cpp_named_only', yes) -> findall(Nm, ( member(c(N, A, _), Cs), '$cpp_iname'(N, A1, Nm), A1 == A ), Nms), append(Hs, Nms, Cs1), ( catch('$cpp_rc_pend'(_, L, E0), _, fail), E0 == E -> true ; assertz('$cpp_rc_pend'(Cs1, L, E)) )   % the instances that hold it with it
+cpp_rc_inst_word(Hs, Cs, L, E) :- ( nb_current('$cpp_named_only', yes) -> cpp_ci_named(Cs, Nms), append(Hs, Nms, Cs1), ( catch('$cpp_rc_pend'(_, L, E0), _, fail), E0 == E -> true ; assertz('$cpp_rc_pend'(Cs1, L, E)) )   % the instances that hold it with it
     ;   cpp_rc_inst_say(L, E) ).
 cpp_rc_inst_say(L, E) :- ( nb_current('$cpp_rc_ino', N0) -> true ; N0 = 0 ), N is N0 + 1, nb_setval('$cpp_rc_ino', N), K is N * 100000,
     ( nb_current('$cpp_rc_ierrs', Is) -> true ; Is = [] ), nb_setval('$cpp_rc_ierrs', [r(K, E, none, [])|Is]), cpp_add_instance_items(['$refused'(L, K)]).
 %% ... where a complete type is asked: a pointer's or a reference's target asks none, and its assertion waits for the use that does (cpp_type_named/2)
-cpp_rc_pend_say(C) :- ( nb_current('$cpp_named_only', yes) -> true ; findall(p(Cs, L, E), ( catch('$cpp_rc_pend'(Cs, L, E), _, fail), memberchk(C, Cs) ), Ps), Ps \== [] -> forall(( member(P, Ps), P = p(Cs, L, E) ), ( retract('$cpp_rc_pend'(Cs, L, E)), cpp_rc_pend_at(C, E, E1), cpp_rc_inst_say(L, E1) )) ; true ).
+cpp_rc_pend_say(C) :- ( nb_current('$cpp_named_only', yes) -> cpp_rc_pend_held(C) ; findall(p(Cs, L, E), ( catch('$cpp_rc_pend'(Cs, L, E), _, fail), memberchk(C, Cs) ), Ps), Ps \== [] -> forall(( member(P, Ps), P = p(Cs, L, E) ), ( retract('$cpp_rc_pend'(Cs, L, E)), cpp_rc_pend_at(C, E, E1), cpp_rc_inst_say(L, E1) )) ; true ).
+%% ... and an instance that is only named and that asks it holds it too (1.6.219): `K2<K<A<long long>>> k;' over `T q;' in K and in K2 built, A's false assertion waiting for a use of
+%% A alone. The instances that are made about the naming ask nothing of it, `template <class T> struct K2 { X<T> *p; };'
+cpp_rc_pend_held(C) :- nb_current('$cpp_ci', S), is_list(S), cpp_ci_named(S, Ns), Ns \== [], findall(p(Cs, L, E), ( catch('$cpp_rc_pend'(Cs, L, E), _, fail), memberchk(C, Cs), \+ ( member(N, Ns), memberchk(N, Cs) ) ), Ps), !,
+    forall(member(p(Cs1, L1, E1), Ps), ( retract('$cpp_rc_pend'(Cs1, L1, E1)), cpp_rc_pend_at(C, E1, E2), append(Cs1, Ns, Cs2), assertz('$cpp_rc_pend'(Cs2, L1, E2)) )).
+cpp_rc_pend_held(_).
+cpp_ci_named(Cs, Ns) :- ( nb_current('$cpp_named_ci', S0), is_list(S0) -> true ; S0 = [] ), length(S0, K0), length(Cs, K), D is K - K0, findall(Nm, ( nth1(I, Cs, c(N, A, _)), I =< D, '$cpp_iname'(N, A1, Nm), A1 == A ), Ns).
 %% ... at the line of that use
 cpp_rc_pend_at(C, error(static_assert_of(W, Rq, Nt, Cs), Wh), error(static_assert_of(W, Rq, Nt, Cs1), Wh)) :- cpp_rc_pend_ci(C, Cs, Cs1), !.
 cpp_rc_pend_at(C, error(not_lowered(with_notes(W, [ci(Cs)|Ns])), Wh), error(not_lowered(with_notes(W, [ci(Cs1)|Ns])), Wh)) :- cpp_rc_pend_ci(C, Cs, Cs1), !.   % (a member's specifier's too: `D<P> *p;' asks nothing, and `sizeof(*p)' does)
 cpp_rc_pend_at(_, E, E).
-cpp_rc_pend_ci(C, Cs, Cs1) :- '$cpp_iname'(N, A, C), append(Pre, [c(N0, A0, L0)|_], Cs), N0 == N, A0 == A, !, ( nb_current('$cpp_line', L1), integer(L1), L1 > 0 -> true ; L1 = L0 ), append(Pre, [c(N, A, L0)], Cs2), findall(c(N2, A2, L3), ( member(c(N2, A2, L2), Cs2), ( L2 == L0 -> L3 = L1 ; L3 = L2 ) ), Cs1).
+cpp_rc_pend_ci(C, Cs, Cs1) :- '$cpp_iname'(N, A, C), append(Pre, [c(N0, A0, L0)|_], Cs), N0 == N, A0 == A, !, ( nb_current('$cpp_line', L1), integer(L1), L1 > 0 -> true ; L1 = L0 ), append(Pre, [c(N, A, L0)], Cs2), findall(c(N2, A2, L3), ( member(c(N2, A2, L2), Cs2), ( L2 == L0 -> L3 = L1 ; L3 = L2 ) ), Cs3),
+    ( nb_current('$cpp_ci', S0), is_list(S0) -> true ; S0 = [] ), cpp_ci_over(S0, S), append(Cs3, S, Cs1).   % ... under the instances that are being made there, `D<A<short>> d;' over `struct D : T' (1.6.219)
 %% ... WHAT DEPENDS ON NO PARAMETER IS THE TEMPLATE'S OWN TEXT'S (1.6.214; [temp.res.general]/6): clang++ says its error once, at the definition, with no note
 %% of an instance, and no instance says it again. The statements of each template's text that do not depend are noted before the walk (cpp_tdef_s/7's,
 %% the return's kept with whether the result depends); a refused statement of an instance that is one of them says nothing there, and the word is an item
@@ -2079,9 +2086,13 @@ dr_assert_note(E, L, T) :- ( nb_current('$dr_assert_notes', As) -> true ; As = [
 %% ... the notes of the class instances that hold it (1.6.214): `in instantiation of template class 'B<char>' requested here', each at the line that asked it
 dr_assert_insts(F, L, T) :- ( catch(retract('$dr_assert_ci'(L, T, Cs)), _, fail) -> dr_ci_notes(Cs, F) ; true ).
 dr_ci_notes([], _).
-dr_ci_notes([c(N, As, L0)|Cs], F) :- ( Cs = [c(M, _, L0)|_], catch(dr_ci_within(M, N, L1), _, fail) -> true ; L1 = L0 ), ( L1 > 0, catch(( findall(T, ( member(A, As), dr_ci_arg(A, T) ), Ts), atomic_list_concat(Ts, ', ', TT) ), _, fail) -> dr_ci_name(N, N1), dr_note_line(F, L1, ['in instantiation of template class \'', N1, '<', TT, '>\' requested here']) ; true ), dr_ci_notes(Cs, F).
+dr_ci_notes([fi(P)|_], F) :- !, ( catch(ir_inst_chain(P, 8, Ns), _, fail), Ns \== [] -> ( nb_current('$dr_inst', I0) -> true ; I0 = [] ), nb_setval('$dr_inst', [Ns]), nb_setval('$dr_inst_last', []), dr_inst_say(F), nb_setval('$dr_inst', I0) ; true ).
+dr_ci_notes([c(N, As, L0)|Cs], F) :- ( Cs = [c(M, Bs, L0)|_], catch(dr_ci_within(M, Bs, N, As, L1), _, fail) -> true ; L1 = L0 ), ( L1 > 0, catch(( findall(T, ( member(A, As), dr_ci_arg(A, T) ), Ts), atomic_list_concat(Ts, ', ', TT) ), _, fail) -> dr_ci_name(N, N1), dr_note_line(F, L1, ['in instantiation of template class \'', N1, '<', TT, '>\' requested here']) ; true ), dr_ci_notes(Cs, F).
 %% ... one that a base clause or a member of another template's instance asks: that template's line, or the member's
-dr_ci_within(M, N, L) :- cpp_class_template(M, _, I), ( I = declare(L0, base(_, [class(_, _, Bs, Ms)])) ; I = declare(L0, base(_, [struct(_, Ms)])), Bs = [] ), ( member(base(_, B), Bs), dr_ci_names(B, N) -> L = L0 ; is_list(Ms), member(member(T, F, _), Ms), dr_ci_names(T, N), cpp_member_line(L0, F, T, L) ), integer(L), !.
+dr_ci_within(M, MAs, N, As, L) :- cpp_class_template(M, TPs, I), ( I = declare(L0, base(_, [class(_, _, Bs, Ms)])) ; I = declare(L0, base(_, [struct(_, Ms)])), Bs = [] ), ( member(base(_, B), Bs), ( dr_ci_names(B, N) ; dr_ci_param(B, TPs, MAs, N, As) ) -> L = L0 ; is_list(Ms), member(member(T, F, _), Ms), ( dr_ci_names(T, N) ; dr_ci_param(T, TPs, MAs, N, As) ), cpp_member_line(L0, F, T, L) ), integer(L), !.
+%% ... or its own parameter whose argument is the instance, `struct D : T' and `T q;' (1.6.219)
+dr_ci_param(arr(_, T), TPs, MAs, N, As) :- !, dr_ci_param(T, TPs, MAs, N, As).
+dr_ci_param(T, TPs, MAs, N, As) :- ( T = base(_, [typedef(P)]) -> true ; T = P ), atom(P), findall(Q, member(tparam(_, Q, _), TPs), Qs), nth0(I, Qs, P), nth0(I, MAs, base(_, [typedef(Nm)])), atom(Nm), '$cpp_iname'(N, A1, Nm), A1 == As, !.
 dr_ci_names(X, N) :- ck_sub_term(Y, X), nonvar(Y), ( Y = tmpl(N0, _) ; Y = typedef(N0) ), N0 == N, !.
 dr_ci_name(N, S) :- catch('$cpp_own_ns'(N, P), _, fail), is_list(P), \+ sub_atom(N, _, _, _, '.'), !, append(P, [N], Ps), atomic_list_concat(Ps, '::', S).   % (in the program's namespace, 1.6.214)
 dr_ci_name(N, S) :- atomic_list_concat(Ps, '.', N), atomic_list_concat(Ps, '::', S).
@@ -2131,6 +2142,7 @@ dr_as_req(compound(E, C0), S) :- dr_as_text(E, 0, T), ( C0 = nothrow(C) -> W = '
 dr_as_close(P, Q, T0, T) :- ( P > Q -> atomic_list_concat(['(', T0, ')'], T) ; T = T0 ).
 dr_as_prec(Op, P) :- memberchk(Op-P, ['||'-3, '&&'-4, '|'-5, '^'-6, '&'-7, '=='-8, '!='-8, '<'-9, '>'-9, '<='-9, '>='-9, '<<'-10, '>>'-10, (+)-11, (-)-11, (*)-12, (/)-12, '%'-12]).
 %% ... a type is written by what its typedefs name, as clang's canonical printing has it
+dr_as_type(Ty, B) :- ccl_lang(cpp), ck_sub_term(X, Ty), nonvar(X), X = typedef(N), atom(N), catch('$cpp_inst'(N, _), _, fail), catch(ir_type_aka(Ty, B), _, fail), atom(B), !.   % an instance's name, `sizeof(K<int>)', was `sizeof(K.int)' (1.6.219)
 dr_as_type(Ty, B) :- ccl_resolve_type(Ty, R), ck_c_type_text(R, B0), ( ccl_lang(cpp), member(K, ['struct ', 'class ', 'union ', 'enum ']), atomic_list_concat(Xs, K, B0), Xs = [_, _|_] -> atomic_list_concat(Xs, '', B) ; B = B0 ).
 %% THE FILE'S CODES WITH EACH NUMBER THAT IS NO CONSTANT A NAME of its length (1.6.196), where the read noted one: the words of
 %% the file's tokens and the notes' places are the driver's lexer's, which reads no such number

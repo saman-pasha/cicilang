@@ -85,6 +85,8 @@ lib-macro|r|libmacro1.cpp|-isystem sysm
 lib-macro|e|libmacro2.cpp|
 lib-macro|e|libmacro3.cpp|
 lib-macro|r|libmacro4.cpp|
+lib-macro|r|libmacro5.cpp|
+lib-macro|r|libmacro6.cpp|
 adl-macro|r|adlmacro1.cpp|
 unit-types|r|unnamed1.cpp|unnamed1b.cpp
 key-dtor|r|keyd0a.cpp|keyd0b.cpp keyd0c.cpp -lc++abi
@@ -593,3 +595,10 @@ vt-unknown|w|vtunknown1.cpp|-std=c++17
 vt-unknown|w|vtunknown2.cpp|-std=c++17
 vt-unknown|w|vtunknown3.cpp|-std=c++20
 cmp-objects|r|cmpobj1.cpp|-std=c++20
+inst-named|w|instnamed1.cpp|
+inst-named|w|instnamed2.cpp|
+inst-named|w|instnamed3.cpp|
+inst-named|w|instnamed4.cpp|
+inst-named|r|instnamed5.cpp|
+inst-named|w|instnamed6.cpp|
+ns-base|r|nsbase1.cpp|

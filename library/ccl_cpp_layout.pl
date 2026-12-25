@@ -542,6 +542,7 @@ cpp_base_type(_, T0, T) :- cpp_type(T0, T).
 %% base was `base_not_registered', or a virtual one lost (`undeclared('$vb')'), where the first ask stood under a catch that fails
 cpp_base_fault(B) :- atom(B), catch('$cpp_inst_fault'(B, E), _, fail), \+ catch(cpp_class_l(B, _), _, fail), !, throw(E).
 cpp_base_fault(_).
+cpp_alias_class(A, N) :- atom(A), nb_getval('$cpp_in_lib', no), catch(ccl_typedef_of(A, base(_, [typedef(X)])), _, fail), X = scoped(_, _), catch(cpp_base_name(X, N), _, fail), atom(N), N \== A, !.   % ... of a namespace's class (1.6.219): `struct D : TA { };' over `typedef n::A TA;' had no member of A's
 cpp_alias_class(A, N) :- atom(A), once(ccl_resolve_type(base([], [typedef(A)]), base(_, [S]))), cpp_tag_name(S, N), N \== A, !.
 cpp_alias_class(A, N) :- atom(A), catch(ccl_typedef_of(A, base(_, [typedef(N)])), _, fail), atom(N), N \== A, catch(cpp_class_l(N, _), _, fail).   % ... of a library header's class, which no tag table holds (1.6.196): `struct C : lk::ideep' over `using ideep = deep;'
 cpp_tag_name(struct(N, _), N) :- atom(N).

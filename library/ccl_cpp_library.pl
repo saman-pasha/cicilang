@@ -701,7 +701,7 @@ cpp_load_member_classes(Items) :-
 cpp_member_class_name(arr(_, T), X) :- !, cpp_member_class_name(T, X).
 cpp_member_class_name(base(_, [typedef(X)]), X) :- atom(X), \+ catch('$cpp_cls'(X, _), _, fail).
 %% ... and so does a type that sizeof or alignof names (cpp_expr/3)
-cpp_load_type_class(T) :- ( cpp_member_class_name(T, X), catch(cpp_class(X, _), _, true) -> true ; true ).
+cpp_load_type_class(T) :- cpp_inst_wanted(T), ( cpp_member_class_name(T, X), catch(cpp_class(X, _), _, true) -> true ; true ).
 cpp_is_lazy(C) :- ( '$cpp_lazy_c'(C) ; '$cpp_lazy_p'(C) ), !.
 cpp_lazy_lib(C, Lib) :- ( cpp_lib_class(C) -> Lib = yes ; Lib = no ).   % what a lazy class's member is emitted as: the library's (unchecked) or the program's (checked)
 %% A LIBRARY TEMPLATE'S INSTANCE IS LAZY. A class instance used to emit every member function it has, so
