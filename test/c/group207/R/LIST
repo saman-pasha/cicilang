@@ -414,3 +414,12 @@ mended|w|mm_strz2b.cpp|
 mended|w|mm_s2.c|
 mended|r|mm_nxmember.cpp|-std=c++20
 mended|r|mm_rangesless.cpp|-std=c++20
+mended|w|mm_pn1.cpp|
+mended|w|mm_sf1.cpp|
+mended|w|mm_am1.cpp|
+mended|w|mm_cx2.cpp|
+mended|w|mm_sfauto.cpp|
+mended|w|mm_l7.cpp|
+mended|r|mm_pn2.cpp|
+mended|r|mm_pn3.cpp|
+mended|r|mm_sf4.cpp|
