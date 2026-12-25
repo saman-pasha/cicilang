@@ -75,9 +75,14 @@ wx_items([I|Is], N, R0, R, A0, A) :-
 wx_vars([], _, R, R, A, A, no).
 wx_vars([V|Vs], N, R0, R, A0, A, Hid) :- ( compound(V), arg(1, V, M), M == N -> Hid = yes, R = R0, A = A0 ; compound(V), V =.. [_, _|Xs] -> wx_l(Xs, N, R0, R1, A0, A1), wx_vars(Vs, N, R1, R, A1, A, Hid) ; wx_vars(Vs, N, R0, R, A0, A, Hid) ).
 %% ---- a block's end
-wx_block(IsW) :- \+ nb_current('$ir_quiet', yes), !, ( ccl_lang(cpp) -> wx_flat(IsW, Is) ; Is = IsW ), findall(L-W, ( append(Pre, [I|Rest], Is), wx_block_word(I, Pre, Rest, L, W) ), Ws0), ( nb_current('$wx_outer', o(Is0, Ps, Body)), Is0 == IsW -> nb_setval('$wx_outer', none), findall(L-W, wx_fn_word(Ps, Body, L, W), Ws1), append(Ws1, Ws0, Ws2) ; Ws2 = Ws0 ),
+wx_block(IsW) :- \+ nb_current('$ir_quiet', yes), !, ( ccl_lang(cpp) -> wx_flat(IsW, Is) ; Is = IsW ), findall(L-W, ( append(Pre, [I|Rest], Is), wx_block_word(I, Pre, Rest, L, W) ), Ws00), ( Ws00 \== [], wx_erred(IsW) -> Ws0 = [] ; Ws0 = Ws00 ), ( nb_current('$wx_outer', o(Is0, Ps, Body)), Is0 == IsW -> nb_setval('$wx_outer', none), findall(L-W, wx_fn_word(Ps, Body, L, W), Ws1), append(Ws1, Ws0, Ws2) ; Ws2 = Ws0 ),
     keysort(Ws2, Ws), wx_say_all(Ws).
 wx_block(_).
+%% ... none of a block that has an error, a stop of the read among them, or in one of its own blocks (1.6.214; clang's Scope::hasUnrecoverableErrorOccurred): by
+%% the lines of its statements, a function's by its own up to its `}'
+wx_erred(Is) :- findall(L, ( ck_sub_term(X, Is), compound(X), functor(X, F, _), memberchk(F, [declaration, expr, return, if, while, for, do, switch]), arg(1, X, L), integer(L), L > 0 ), Ls), Ls = [L0|_], foldl(wx_max, Ls, L0, Hi0),
+    ( nb_current('$wx_outer', o(Is0, _, _)), Is0 == Is, nb_current('$ir_fn_line', FL), integer(FL), FL > 0 -> Lo = FL, wx_src(PF), catch(dr_fn_close(PF, FL, C), _, C = Hi0), Hi is max(C, Hi0) ; Lo = L0, Hi = Hi0 ),
+    ( nb_getval('$ir_warnings', Ws), member(w(err(_, _), _, L), Ws) ; nb_current('$ir_pend', Es), member(pe(_, _, L, _, _, _), Es) ), integer(L), L >= Lo, L =< Hi, !.
 wx_say_all([]).
 wx_say_all([L-w(G, Ps)|Ws]) :- wx_say(L, G, Ps), wx_say_all(Ws).
 wx_block_word(declaration(DL, Sto, _, Vs), _, Rest, L, W) :- Sto \== extern, append(_, [var(N, T, I)|Vs1], Vs), wx_var_word(DL, N, T, [declaration(DL, none, base([], []), [var('$own', none, I)|Vs1])|Rest], L, W).
