@@ -1,0 +1,130 @@
+A120	the clause has a rule more between the two goals: the walk alone is taken out
+A149	the clause's first goal is another now
+A150	the template's parameters have a name now
+A245	two clauses begin alike now: the first, by its second goal
+A308	the named object's variable is another now
+A416	the rule is ccl_sub_id_ahead//0 now: its clause of ccl_substmt//2 fails
+A469	the file's end has a guard more now
+A476	the type goes on to another rule under another name
+A526	area F's guard of the braces holds it now: a list goes on for a record too
+A560	its rule went out for area J's ccl_asm_stmt_fault//1: the clause that asks it fails
+A561	the driver's clause went out for area J's word in ccl_asm_stmt_fault//1, which is taken out (library/ccl_syntax.pl)
+A611	a goal more stands before it
+A615	its rule went out for cpp_cast_agg20/3
+A616	a guard more stands in the clause
+A619	the guard is cpp_written_fn/1 now, which fails
+A670	the guard has goals more
+A671	the guard has goals more
+B118	the word stands after another goal now
+B202	the clause has a word more
+B204	the candidates' notes are taken apart after it now
+B222	the choice has a third road now
+B223	the choice has a third road now
+B337	the words are counted from the other end now
+B441	the width goes on to another rule under another name
+B452	the comma's goal before it is out
+B453	the comma's goal before it is out
+B470	its clause of ccl_scd_fn_again/4 went out for ir_lib_block_decl/2, whose word is lost (library/ccl_ir.pl)
+B471	its clause of ccl_scd_fn_again/4 went out for ir_lib_block_decl/2, whose guard of the file's own declaration is taken out (library/ccl_ir.pl)
+B531	the member is looked up by another goal now
+B540	the errors of a text are a list now
+B541	the rule is ir_tdef_twice/3 now, which fails
+B556	pp_pack_say/4 went out for pp_warn/4's own note of a _Pragma's text, which is lost
+B583	ccl_func_outside/2 went out for the clause of ccl_primary_//3, whose word is lost
+B599	the type goes on to another rule under another name
+B603	the goal is a condition now
+B604	the goal is a condition now
+B605	the goal has an argument more
+B606	the place is asked by ccl_bf_place/1 now
+B630	the rule takes a reference to a function too
+B643	ccl_sized_void/2 went out for ccl_sized_ok/4, where it is broken
+B659	ccl_size_whole/2 went out for ccl_sized_ok/4, whose clause of a record fails
+B660	a guard more stands before it
+B664	two guards more stand before it
+B676	the guard asks a tag's name too
+B701	the guard asks a template's name too
+B716	the next guard is caught now
+B718	another choice follows it now
+B738	the guard stands before B859's
+B739	a name out of its block is asked too
+B754	the clause is one goal of ir_opnd_text/3 now
+B772	the rule is ir_c_placed/1 now, with a guard more
+B811	a `char *' is taken before it now
+B831	the rule is ir_c_placed/1 now
+B843	a called function's choice stands before it now
+B844	the block's body is a mark now
+B845	the word is taken out by select/3 now
+B859	a guard more stands before it
+B866	the rule is ir_impl_out/1 now
+B867	the rule is ir_impl_out/1 now
+B874	the rule is ir_impl_in/1 now
+B885	the choice has a second guard now, which says the same for some: both are out
+B889	a guard more stands after it
+B909	the literal's own type is asked before it now
+D29	the bound has a mark more now
+C273	the member is looked up by another goal now
+C644	the guard is asked of the program's templates alone now
+C645	the guard is asked of the program's templates alone now
+C646	the clause has a word more
+C663	its clause of cpp_subst/3 went out for cpp_using_ctor_named/4
+C669	a goal more stands before it
+C684	the class around is given now
+C836	a tag has a choice of its own now
+C861	a guard more stands in the choice
+C883	the three ways are one choice now
+C947	the class is asked by cpp_class_ctx/1 now
+C1018	the enumeration's base is asked too now
+C1032	the word is kept in the constraint now
+C1044	the member is found by its initializer alone now
+C1116	the fixture's path
+C1117	the fixture's path
+C1120	the fixture's path
+D78	pp_pragma_message/5 went out for area A's pp_pragma_run/6, whose clause fails
+D95	the rule is dr_typo_use_/5 now
+D119	another choice follows it now
+D158	a literal's own type is asked before it now
+D160	the type is asked by ir_src_type/2 now
+D171	the rule is ir_c_placed/1 now
+D182	the clause takes more tokens now
+D197	C++'s choice stands after it now
+D208	the tags' table is a named one now
+D260	the word's place is asked by ccl_sto_left/4 now
+D309	the predicate has an argument more
+D508	the clause takes an else's return too
+D557	a for's clause begins alike now: OLD goes on to the word's end
+D613	the clause went out for dr_syn_minits/4, which is asked no more
+D615	asm's operands are none of it now
+D626	the clause takes a brace and an open parenthesis too
+D689	two clauses begin alike now: the first, by its own goal
+D699	four clauses begin alike now: OLD goes on to its words
+D782	a call's name is asked by dr_typo_cpp/4 now
+D795	the tags' table is a named one now
+D804	a for's stands beside it now
+D811	the item is walked by cpp_rc_nested_item/2 now
+D841	the lowering's clause went out for area E's cpp_held_object/4 of the desugaring (library/ccl_cpp_expr.pl)
+D863	the slot is asked by cpp_slot_nearest/5 now
+D866	the slots go on to another rule under another name
+D867	the slots go on to another rule under another name
+D899	the slot's key is asked by its base now
+D1050	the name's variable is another now
+D1052	the rule is ccl_nonint_text/2 now
+D1076	the list has a word more before it
+D1103	its clause went out for area J's, which calls through `this'
+D1104	the clause has a guard more now
+D1114	the ellipsis is asked too now
+D1130	the result written after the parameters is asked before it now
+D1144	area F's guard of the braces holds it now
+D1149	dr_as_zero/1 went out for dr_as_first/1
+D1157	cpp_partial_fixed_differs/3 went out for cpp_partial_fixed_ok/3
+D1181	the rule is ck_static_made_arg/1 now
+D1187	C++20's choice stands in it now
+D1228	a guard more stands in it
+D1230	the type is asked by cpp_type/2 too now
+D1232	the guard is cpp_written_fn/1 now
+D1271	a clause more follows it
+D1275	area B's guard of the same stands before it: both are out
+D1276	ir_fn_clash/2 went out for area B's ccl_fn_conflicted/2
+D1277	ir_fn_clash/2 went out for area B's ccl_fn_conflicted/2
+D1060	the desugaring's word went out for area J's ccl_op_form/5 of the reader (library/ccl_syntax.pl)
+D80	taken out: pp_pragma_other/2 went out for area A's pp_pragma_run/6, which D78 breaks; nothing is left of a rule of its own
+D842	taken out: the lowering's ir_held_in/4 went out: area E's cpp_held_object/4 holds the object once for the table and for `this', and D841 breaks it

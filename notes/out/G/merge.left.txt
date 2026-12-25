@@ -1,0 +1,1529 @@
+######## 1 RULES.md #1
+  BASE: "  from, by its path (0.251, Compile and link) -- and `-lc++abi` (the archive names libc++abi's symbols directly); a run\n  with it keeps no C store, as with `-D`. libc++'s time zones (`tzone.cpp`, libc"
+  OURS: …symbols directly); {--}{+in C
+  it is +}
+     …directly); a {--}{+-D of the +}
+     …); a run{-
+  with-}{+'s,+}
+     …a run
+  with {-it-}{+in+}
+     …run
+  with it {-keeps no C-}{+the+}
+     … no C store{-,-}{+'s+}
+     … C store, {-as with `-D`-}{+key+}
+  THEIRS: …s symbols directly){-; a run-}{+.+}
+     …; a run
+  {-with it keeps no C store, as with `-D`. -}{++}
+     …18 has none,{-
+-}{+
+
++}
+######## 2 RULES.md #2
+  BASE: '  (`<assert.h>` under `-DNDEBUG`); a `-U` takes away a predefined macro and leaves a header free to define it. A run\n  with either keeps no C store (`--local`: the store keys a header by its path), an'
+  OURS: …with either keeps {-no-}{+the+}
+     …no C store {--}{+since 1.6.214: each kept read's key holds the list since 1.6.161
+  +}
+     …C store (`{--}{+ccl_kb_macros_key/2`), a unit's IR's signature with it, and a file keeps EIGHT SETS of a command line's macros at
+  most (`ccl_kb_room/3`), a ninth taking the oldest's place in one build of eight, by the clock, so that a project with
+  a +}
+     … store (`-{--}{+D of its own for each file writes few reads that nobody asks again; until then each build with a +}
+     …store (`--{-local`:-}{+D read its
+  headers again (2.8 s over seven headers of the C library where a run over+}
+     …: the store {-keys-}{+takes+}
+     …the store keys {-a-}{+0.5+}
+     …store keys a {-header-}{+s).+}
+     …keys a header {-by its path), and a-}{+A+}
+     … summary's fold{- -}{+
+  +}
+     … fold takes the{-
+  -}{+ +}
+     …. (0.112{--}{+, 1.6.214+}
+  THEIRS: … it. A {--}{+HEADER
+  INCLUDED SO FAR THAT DEFINES THE NAME ITSELF HAS THE LAST WORD (1.6.196; C17 6.10.3.5): `-DBUFSIZ=4` was 4 after
+  `<stdio.h>`, whose `#define BUFSIZ 8192` clang takes, and `-DINT_MAX=4` after `<limits.h>`; a header's `#ifndef N`
+  leaves the command line's (`cmdmac1.c` in `test/c/group196/G`). A +}
+     …it. A run{-
+  -}{+ +}
+     …run
+  with either {-keeps-}{+runs+}
+     …with either keeps {-no-}{+over the+}
+     …no C store {-(`--local`:-}{+since 1.6.196,
+  its rows keyed by+}
+     …local`: the {--}{+names that they ask (the C +}
+     …`: the store{--}{+'s+}
+     …: the store {-keys a header by its path-}{+topic+}
+     …its path), {-and-}{+as+}
+     … C++ summary{-'s-}{++}
+     …+ summary's {-fold takes the
+  list-}{+is+}
+     … the
+  list ({-`ccl_cmdline_key/1` in -}{++}
+     …). The driver{- -}{+
+  +}
+     …. (0.112{--}{+, 1.6.196+}
+######## 3 RULES.md #5
+  BASE: ''
+  OURS: …{--}{+- A MEMBER OPERATOR THAT CONVERTS ITS OPERAND BESIDE THE BUILT-IN ONE THAT CONVERTS ITS OBJECT IS AMBIGUOUS (1.6.214;
+  [over.match.best]/2, [over.built]; `cpp_member_op_beaten/5`), as a free one is since 1.6.196: `p + 4` over `P operator+(const
+  P &) const` of a P that an int makes and that converts to one called the member, with no word. NOT SAID: clang++'s notes of each
+  built-in candidate. `test/c/group196/D/opbeside1.cpp`, `opbeside2.cpp`. (1.6.214)
++}
+  THEIRS: …{--}{+- A NAMESPACE OF std THAT THE LEVEL HAS NOT (1.6.196; `ccl_std_ns_level/2`; `ranges17a.cpp`, `ranges17b.cpp` in
+  `test/c/group196/G`): `std::ranges`, `std::views` and `std::numbers` are C++20's in libc++'s headers, so below it
+  `std::ranges::sort(v)` is clang++'s `no member named 'ranges' in namespace 'std'`, where a qualified name was its last
+  here and `std::sort` was asked.
+
++}
+######## 4 RULES.md #6
+  BASE: "  with no word, and `p - q` was refused. clang's own warning of a zero size in that difference, false, is not said.\n  (`group196/D` vlatype.)\n"
+  OURS: … was refused. {--}{+THE OPERAND OF A SIZEOF AND OF A TYPEOF WHOSE TYPE IS A VARIABLE LENGTH
+  ARRAY'S IS EVALUATED, ONCE (1.6.214; 6.5.3.4/2, C23 6.7.3.6/4; `ir_vla_operand/1`, which asks the type and evaluates
+  nothing, `ir_vm_operand/2`, `ir_vm_typeof/2`): `sizeof(*p++)` steps p, `sizeof(a[i++])` and `__typeof__(a[i++]) r`
+  count i -- an expression's once for each declarator, a type's bounds once for the declaration (`ir_vm_spec/3`), as
+  clang has them --, and the read keeps such a typeof's expression, `__typeof__(a) b` after `n = 10` having a's bound
+  and not n's (`ccl_typeof_here/2`). No operand was evaluated, and `sizeof(*(int (*)[n++]) b)` counted n four times,
+  once for each rule that asked the type, with no word. THE BOUND IN A TYPE'S WORDS is as it is written, `int (*)[n +
+  1]` (`ck_c_bound_text/2`, `ck_c_expr_text/3`, from the expression kept beside the bound's register,
+  `'$ir_vla_src'`), where it was `int (*)[]`; parentheses that the program wrote and that the operators do not ask are
+  not shown. A DIFFERENCE OF POINTERS TO WHAT HAS NO SIZE is +}
+     …. clang's {-own warning-}{+`subtraction+}
+     …own warning of {-a-}{+pointers+}
+     …warning of a {--}{+to type 'struct E' of
+  +}
+     …a zero size {--}{+has undefined behavior` (`ir_sub_zero/2`): an empty struct's +}
+     …zero size in {-that difference-}{+C+}
+     … that difference, {-false-}{+an array's of no element and a variable
+  length array's+}
+     …difference, false, {-is-}{+whose+}
+     … false, is {-not-}{+size+}
+     …, is not {-said-}{+clang has as zero there+}
+     …is not said.{-
+  -}{+ +}
+     …group196/D` vlatype{--}{+, zerosub+}
+  THEIRS: … not said.
+  {--}{+Beside them, a variable length array's bound is compatible with every bound in the check (`ck_unqual/2`), and a
+  conditional of two such pointers has the known bound's type. +}
+     …group196/D` vlatype{--}{+, `group196/G` vmtype+}
+######## 5 RULES.md #8
+  BASE: "- A C TEXT AND A HEADER'S MACROS (found at 0.273): a C text is lexed, never preprocessed (0.260), so `NULL`, `EOF`,\n  `INT_MAX`, `errno` and, on a Mac, `stdout` are no names in it -- `not lowered yet:"
+  OURS: …{-- A C TEXT AND A HEADER'S MACROS (found at 0.273): a C text is lexed, never preprocessed (0.260), so `NULL`, `EOF`,
+  `INT_MAX`, `errno` and, on a Mac, `stdout` are no names in it -- `not lowered yet: undeclared('NULL')` at the
+  instance's use; `first.pl` writes `0`. ccllib's iostreams over C's stdio (phase 1d) need such names: a road for them
+  (the text's identifiers looked up in the unit's macro table, or a hole that the macro fills from it) comes with the
+  first module that needs one.
+-}{++}
+  THEIRS: … needs one.
+{-- WHAT 1.6.192 LEAVES OF THE STORE'S NAMES (the C store's topic; the rest is done, 1.6.193): THE STORE GROWS BY THE DIRECTORY: the units of one relative
+  name take a row set each, 0.11 MB for a file of `<stdio.h>` and a header, and a directory that is gone keeps its rows until a
+  version moves (200 directories: 24.6 MB and 0.39 s a build, 2.3 MB and 0.36 s under one name). (1.6.192)
+-}{++}
+######## 6 RULES.md #11
+  BASE: "- THE COLD READ OF A TREE OF HEADERS IS ITS HEADERS' PREPROCESSED READS, EACH WITH ITS WHOLE TREE (measured at 0.294,\n  the Ambitious session's finding 18): a unit that includes `<openssl/ssl.h>` take"
+  OURS: … own.
+- {-THE-}{+WHAT+}
+     ….
+- THE {-BRACES-}{+FUNCTION MULTIVERSIONING LEAVES (1.6.214, library(ccl_mv)): a member function's and a namespace's versions are a redefinition; the old alias
+  `f.ifunc` of a function of clones; GCC's cpu_dispatch and cpu_specific; a versioned function's address in C, which clang refuses; aarch64's word of
+  a list whose entries change no code; and SVE's types, so that a version of aarch64 cannot use <arm_sve.h>.
+- AN AMBIGUOUS NAME+}
+     …BRACES OF A {-C++-}{+`#pragma+}
+     …A C++ {-CLASS'S-}{+weak`+}
+     …+ CLASS'S {-ANONYMOUS-}{+ALIAS+}
+     …CLASS'S ANONYMOUS {-STRUCT-}{+ENDS ITS STATEMENT+}
+     … ANONYMOUS STRUCT ({-found at -}{++}
+     …at 1.6.{-196-}{+214+}
+     ….196): `{-struct-}{+return+}
+     …): `struct {-S-}{+l1()+}
+     … `struct S {-{-}{+++}
+     …struct S { {-int a; struct { int b, c; }; int d; }; S
+  s = { 1, { 3, 4 }, 5 }-}{+o1+}
+     …5 };` {--}{+of two such names has the first one's error
+  alone, where clang says both (`ccl_use_note/3`, a refusal of the read).
+- WHAT BLOCKS LEAVE (1.6.214, library(ccl_blocks)): in C++, a literal that names a member of its class or `this`, captures an object of a class, holds a
+  lambda, stands in a template or whose result type only the classes give, each refused by name; an error of a `^` without -fblocks +}
+     …};` is {-refused-}{+said once a line;
+  and the names of the helper functions are not clang's, which no other unit asks.
+- WHAT THE WARNINGS THAT CLANG KEEPS OFF LEAVE (1.6.214, library(ccl_wextra)): -Wunused-macros; in C++
+  -Wunnecessary-virtual-specifier; -Wshadow in the functions of the
+  program's own headers and in an explicit specialization, and -Wshadow-field; a type that the program writes with its
+  scope+}
+     …is refused, `{-excess elements in scalar initializer-}{+'std::size_t'+}
+     …scalar initializer`, {-since-}{+and+}
+     …initializer`, since {-the-}{+a+}
+     …, since the {-anonymous-}{+library+}
+     …since the anonymous {-struct-}{+member+}
+     …anonymous struct's {-members
+  stand-}{+parameter+}
+     …s members
+  stand {-among-}{+by+}
+     …members
+  stand among {-the-}{+its+}
+     …the class's {-own-}{+typedef in -Wconversion's words, `'size_t'` here+}
+     …class's own;{--}{+ a value converted for a reference; a captured constant whose value alone is used; -Wunused-macros' order is a set's of pointers; and+}
+     … own; the {-same-}{+order
+  of+}
+     …; the same {-list-}{+words+}
+     …the same list {-with-}{+of+}
+     …same list with {-no-}{+several+}
+     …list with no {-inner braces builds, and says no `-Wmissing-braces` word.
+- FUNCTION MULTI-VERSIONING AND APPLE'S BLOCKS (found by the mac job, 1.6.160): `target_version`, `target_clones` and
+  `__HAVE_FUNCTION_MULTI_VERSIONING`, which a Mac's clang defines-}{+kinds+}
+     …clang defines on {-arm64,-}{+one+}
+     … on arm64, {-are not there; on a Darwin target
+  `__has_feature(blocks)` and `__has_extension(blocks)` answer 0, where clang's 1 makes libc++ take a blocks runtime-}{+line+}
+  THEIRS: …COLD READ OF {-A-}{+HEADERS OF ONE+}
+     …OF A TREE {-OF-}{+THAT+}
+     …A TREE OF {-HEADERS-}{+A+}
+     …TREE OF HEADERS {-IS-}{+UNIT+}
+     …OF HEADERS IS {-ITS-}{+NAMES+}
+     …HEADERS IS ITS {-HEADERS'-}{+EACH:+}
+     … ITS HEADERS' {-PREPROCESSED-}{+every+}
+     … HEADERS' PREPROCESSED {-READS-}{+one is preprocessed and read with all that it
+  includes+}
+     … PREPROCESSED READS, {-EACH WITH ITS WHOLE TREE (measured at 0.294,
+  the Ambitious session's finding 18):-}{+so+}
+     …: a unit {-that includes-}{+of+}
+     …ssl.h>` {-takes-}{+and+}
+     …h>` takes {-26-}{+`<openssl/err.h>`+}
+     …` takes 26 {-s on a cold store, 294 million
+  steps, seven times-}{+reads+}
+     …seven times the {-41 million-}{+headers+}
+     …41 million of {-a-}{+both+}
+     …million of a {-unit-}{+twice+}
+     …of a unit {-of-}{+(measured+}
+     …a unit of {-27-}{+at+}
+     …unit of 27 {-glibc-}{+0.294,+}
+     …of 27 glibc {-headers-}{+the
+  Ambitious+}
+     …27 glibc headers {-for-}{+session's finding 18; since+}
+     …headers for 1.{-4 times its text-}{+6+}
+     …times its text.{- The reads are as many in both
+  (93 and 92 of a unit, 41 and 40 preprocessed), and OpenSSL's are larger: 55,861 external declarations parsed against
+  6,611, and 76,206 uses of-}{+196+}
+     … of a header{-'s-}{++}
+     …a header's {-macro-}{+that+}
+     …header's macro {-against-}{+is+}
+     …s macro against {-10-}{+read so reads none of its own apart+}
+     …macro against 10,{-986-}{+ the Includes
+  topic)+}
+     …warm store builds {-it-}{+either+}
+     …builds it in {-1-}{+under+}
+     …it in 1 {-s-}{+a second+}
+     …1 s. A{- preprocessed-}{++}
+     … read that the{-
+  -}{+ +}
+     … change of the{- -}{+
+  +}
+     … read's design{- (the Includes topic), a step of its own-}{++}
+     …'S ANONYMOUS STRUCT{--}{+, WHAT 1.6.196 LEAVES (the Classes topic): a list that mixes a designator
+  with such braces, `{ .a = 1, { 2, 3 }, 4 }`, and one that elides the braces of a class member before them, stay as they
+  were; a member's default initializer that names something, and two local classes of one name and of the same members'
+  names that take an assigned list otherwise, are refused by name; and a list with no inner braces has no `-Wmissing-braces` word.
+- A CLASS OF AN UNNAMED NAMESPACE IN A NAMESPACE WHOSE OTHER CLASS HAS A NAMESAKE+}
+     ….196): `{--}{+namespace n { struct
+  S { int a, b; }; namespace { struct U { int a; }; } } +}
+     …S { int {-a; struct { int b, -}{++}
+     …c; }; {-int-}{+using+}
+     … }; int {-d-}{+namespace n+}
+     … int d; {-};-}{+U+}
+     …d; }; {-S
+  s = { 1, { 3, 4 }, 5 }-}{+e+}
+     …};` is {-refused-}{+`variable has
+  incomplete type 'U'`+}
+     …` is refused,{--}{+ and so is `q::U` over `namespace q { using n::U; }`; `q::S`, over `namespace q { using n::S; }`
+  beside the file's own S, takes the file's:+}
+     …excess elements in {-scalar-}{+struct+}
+     …in scalar initializer`{-, since the anonymous struct's members
+  stand among the class's own; the same list with no inner braces builds, and says no `-Wmissing-braces` word-}{++}
+     …a blocks runtime.{-
+-}{+
+
++}
+######## 7 RULES.md #12
+  BASE: "- WHAT THE ATTRIBUTE WORDS LEAVE (1.6.167, 1.6.169; the driver's topic of an attribute that clang does not know): the\n  words are the file's own and its own headers' (1.6.196); on one line a specifier"
+  OURS: …not know): {-the-}{+a+}
+     …know): the
+  {-words-}{+declaration+}
+     …: the
+  words {-are-}{+of+}
+     …the
+  words are {-the-}{+a+}
+     …words are the {-file's-}{+name+}
+     …the file's {-own-}{+in a header+}
+     …s own and {-its own headers' (1.6.196); on -}{++}
+     …); on one{- line a specifier's word comes before an attribute's, where clang orders them by
+  their columns, so `__attribute__((unsed)) const const int x;` has its two words-}{++}
+     …words in the {-other-}{+file+}
+     …in the other {-order; a declaration of
+  several lines has its words by their lines, where clang says the parse's of a later line before the declaration's of
+  an earlier one -- and a list after a definition's parameters that follows a list on an earlier line says no word of
+  GCC's position; a name that clang takes before one subject and-}{+are+}
+     …subject and not {-before-}{+held+}
+     …and not before {-another-}{+to+}
+     …not before another {-(`cmse_nonsecure_call`,
+  `riscv_vls_cc`)-}{+each+}
+     …
+  `riscv_vls_cc`) {-says none-}{+other+}
+     … says none; {-Apple's -}{++}
+     … Apple's `{-__unsafe_unretained-}{+objc_gc+}
+     …'s `__unsafe_unretained`{-, a macro of nothing-}{++}
+     …nothing on a {-Mac,-}{+function+}
+     … a Mac, {-is-}{+says+}
+     … Mac, is {-read-}{+no
+  word+}
+     …, is read {-as-}{+of+}
+     …is read as {-a-}{+its+}
+     …read as a {-name-}{+result's type+}
+     … the table is{-
+  -}{+ +}
+     …THE ARGUMENTS: an{- -}{+
+  +}
+     … an expression has{-
+  -}{+ +}
+     …has
+  no row {--}{+but a constant's +}
+     …
+  no row ({-since -}{++}
+     …since 1.6.{-191 `format` with a name among other than three arguments of a function, `alias` and `section` of no
+  string and `vector_size` of a string or a floating number say clang's errors) -- `format(printf, 1)` on a pointer to a
+  function says no count's error --; a vector's count that is a name or an expression, `vector_size(x)`, says no word
+  (by the declarator: `invalid vector element type` of a pointer's and a function's-}{+196+}
+     …, `destructor`,{-
+  -}{+ +}
+     … arguments are the{- -}{+
+  +}
+     … words are not{-
+  -}{+ +}
+     … reader's error{-; a macro of a number as a scope, `[[__GNUC__::cold]]`, in a block or a record's body is
+  taken with no word, where clang says `expected ']'` and the place's words (at file scope since 1.6.191); another
+  language's name with arguments of which clang says another word says none (C++'s `counted_by()`, clang's `argument
+  required after attribute`); swift's names, on which clang 23 dies, have no row. THE WORDS ACROSS TWO DECLARATIONS OF
+  ONE NAME are not said: `function declared 'stdcall' here was previously declared without calling convention`, `'cold'
+  attribute does not appear on the first declaration`, a pair whose two names stand on two declarations-}{++}
+     … does not tell{- (the driver's topic)-}{++}
+     …'s topic):{- two function declarators (clang's word of each), a bit-field whose
+  width is no literal, a list after a body that declares an object,-}{++}
+     …extern` function, {--}{+an unnamed enumeration's typedef under `NSObject`, and an
+  object of an `extern struct S { ... } s;` in C++ whose name another declaration takes. A block's extern object under
+  +}
+     …++'s `{-int-}{+init_priority(1000)`+}
+     …'s `int {-w(int(3));`,
+  a class that is `final`,-}{+in+}
+     …final`, a {-member-}{+list+}
+     …, a member {-function-}{+before+}
+     …a member function {-and a class template's members, and every-}{+the+}
+     … and every declaration{--}{+ or+}
+     … in the brackets{-'
+  syntax;-}{++}
+     …brackets'
+  syntax; {-and-}{+says+}
+     …
+  syntax; and {-the words of another text -- `'noreturn' only applies to function types; type here is 'int'`-}{+nothing+}
+     …int'`, `{-'NSObject'
+  attribute-}{+gsl::Owner`+}
+     …'NSObject'
+  attribute {-may be put on a typedef only`, `automatic variable qualified with an address space`, an extern object's-}{+beside+}
+     … object's
+  `{-'used' attribute ignored on a non-definition declaration`, C++'s `can only use 'init_priority' attribute on
+  file-scope definitions of objects of class type-}{+gsl::Pointer+}
+     … class type` {--- stay the record above's. A WORD WHOSE TIME THE PROBES DID NOT
+  SETTLE (`odd`) is-}{+has+}
+     …) is not {-said-}{+`attributes+}
+     …is not said {-before-}{+are+}
+     …not said before {-two-}{+not+}
+     …said before two {-declarators. A PARAMETER'S -}{+compatible+}
+     … PARAMETER'S `{-deprecated` is dropped: a use of the parameter in
+  its function says no `'p' is deprecated`. OF THE NOTES: a macro that is called in another macro's argument
+  (`W(CC(noretrun) void f(void);)`) says its levels in the other order where the word has a fix-}{++}
+     … fix, and {-the rule of an
+  argument-}{+`[[gnu::__section__(1)]]`+}
+     …an
+  argument's {-notes-}{+word+}
+     …argument's notes {-is-}{+names+}
+     …s notes is {-the-}{+it+}
+     …notes is the {-attribute-}{+without+}
+     …is the attribute {-words'-}{+its
+  underscores+}
+     … attribute words' {-alone-}{+(1.6.218)+}
+     … at the twentieth{- -}{+
+  +}
+     …'s and a{-
+  -}{+ +}
+     … build having ended{--}{+. IN
+  C++ (1.6.196) a use of a deprecated type in the program's own header says no word, nor does one in a template's body
+  that depends on its parameters. OF THE NULL'S RULE (1.6.196): the note of a word at `NULL` is not said, clang's
+  naming a line of its own <stddef.h>. OF THE NULLABILITY WORDS (1.6.214): a word before the type, `_Nonnull int x;`,
+  says none in C++, nor does one on a class of C++, on a template's parameter in its instance and on `auto`; a
+  typedef's own nullability is not held to a second, `NN _Nullable p;` over `typedef int *_Nonnull NN;`, clang's
+  `conflicts with existing specifier` with its note.
+- WHAT 1.6.196'S CANDIDATES LEAVE, each against clang 23. `enable_i ~~~ plate leaves the function this compiler's name; a condition that is a C++ class's value or a
+  scoped enumeration's has not clang's `not contextually convertible to 'bool'`, nor one that is never a constant its
+  `never produces a constant expression`. `pass_object_size`: in C++ two declarations that differ by it are two
+  functions, where clang says `conflicting pass_object_size attributes on parameters`, and a class's are `class member
+  cannot be redeclared`. An assertion that reads a pointer or an array that is no constant has not clang's
+  note, `read of non-constexpr variable 'm' is not allowed in a constant expression`, and `__builtin_strchr` and
+  `__builtin_char_memchr` fold nowhere+}
+     …6.196): {-a-}{+on+}
+     …196): a
+  {-function-}{+one+}
+     …: a
+  function {-template-}{+line an operator+}
+     …function template's {-instance,-}{+word+}
+     …'s instance, {-`-}{+stands before its right operand+}
+     … instance, `'{-tf<int>'-}{+s+}
+     …tf<int>' {-is deprecated`,-}{+and+}
+     …deprecated`, a {-deprecated-}{+call's+}
+     …, a deprecated {-constructor-}{+before its argument's+}
+     … deprecated constructor, {-a-}{+where+}
+     … constructor, a {-member-}{+clang+}
+     …, a member {-of an object whose type-}{+says+}
+     …whose type
+  the {-read-}{+operands'+}
+     …type
+  the read {-does not know -- a library container's element, a range-based for's `auto &`, a template's instance -- and
+  a `[[deprecated]]` local say no word-}{+first+}
+     …, and a {-use-}{+closure's+}
+     …and a use {-that-}{+words may stand after+}
+     …use that a {-function-like-}{+later+}
+     …a function-like {-macro-}{+line's.+}
+     …function-like macro {-writes has no note `expanded from macro`.
+  -}{++}
+     …196) is C{--}{++++}
+     … is C's{--}{+
+  in a file with no library header+}
+     … C's alone{-:-}{++}
+     …'s alone: {-C++, which searches its namespaces and classes too, says none-}{+(1.6.214)+}
+     …none, and a{-
+  -}{+ +}
+     … stops, `whle{- -}{+
+  +}
+     ….196): the{-
+  -}{+ +}
+     …instance, with its{- -}{+
+  +}
+     … member that its{-
+  -}{+ +}
+     … { x ={- -}{+
+  +}
+     … unsequenced word stands{-
+  -}{+ +}
+     …at once. AN{- -}{+
+  +}
+     …6.196): {-`sizeof(int[i = 2.5])` says a
+  conversion's word that clang says not, an unchosen association's shift word in an enumerator and a static assertion
+  is not said, -}{++}
+     …at file scope {-that has both an error and a-}{+whose+}
+     …and a word {-says-}{+comes+}
+     …a word says {-the-}{+before another operand's+}
+     … says the error{--}{+
+  stands+}
+     …says the error {-first-}{+after it+}
+     …s GNU word {--}{+over an operand with an error +}
+     … GNU word in{-
+  -}{+ +}
+     …in
+  a function {-stands-}{+is+}
+     …a function stands {-before-}{+not+}
+     …function stands before {-its operand's error-}{+said+}
+     …++ a side{- -}{+
+  +}
+     …'s body names{-
+  -}{+ +}
+     … THE NOTES OF{- -}{+
+  +}
+     … `ID(!i{-
+  -}{+ +}
+     … ERROR OF A{- -}{+
+  +}
+     …`) what stands{-
+  -}{+ +}
+     … and a static{- -}{+
+  +}
+     … is such an{-
+  -}{+ +}
+     … a compile-time{- -}{+
+  +}
+     …= 3` no{-
+  -}{+ +}
+     … with the same{- -}{+
+  +}
+     …'S SECOND WORDS{-
+  -}{+ +}
+     … no words of{- -}{+
+  +}
+     … whose `}`{-
+  -}{+ +}
+     …'` there, {-the second of two stops of one line is not said, -}{++}
+     …`int a[3{-
+  -}{+ +}
+     …
+  = {1,{- -}{+
+  +}
+     …ccl_sto_check/3`):{-
+  -}{+ +}
+     …
+  C++'s{- -}{+
+  +}
+     … and C23's{-
+  -}{+ +}
+     …'s
+  `auto`{- -}{+
+  +}
+     …`. A SIGN{--}{+ BESIDE+}
+     …. A SIGN
+  {-BESIDE -}{++}
+     … it has no{-
+  -}{+ +}
+     …no
+  note. THE{- -}{+
+  +}
+     … objects on one{-
+  -}{+ +}
+     …line, one a{- -}{+
+  +}
+     … CONSTANT'S FOLD{-
+  -}{+ +}
+     …'s rules):{- -}{+
+  +}
+     …local class, an{-
+  -}{+ +}
+     …
+  enclosing function's{- -}{+
+  +}
+     …s conversion, a{-
+  -}{+ +}
+     …
+  library instance whose{- -}{+
+  +}
+     …taken, and the{-
+  -}{+ +}
+     …call to` name{- -}{+
+  +}
+     … `_BitInt`'s{-
+  -}{+ +}
+     …
+  constant overflow and{- -}{+
+  +}
+     … bytes or more{-
+  -}{+ +}
+     … takes, `char{- -}{+
+  +}
+     … large`; a{-
+  -}{+ +}
+     … expression's last{- -}{+
+  +}
+     … a name that{-
+  -}{+ +}
+     …s macro too,{- -}{+
+  +}
+     … a union's{-
+  -}{+ +}
+     …union's
+  operands,{- -}{+
+  +}
+     … whose type a{-
+  -}{+ +}
+     … a
+  template's{- -}{+
+  +}
+     … safe part's{-
+  -}{+ +}
+     …
+  error of that{- -}{+
+  +}
+     … DECLARATIONS LEAVE: {-a class's member
+  function of a typedef's parameter beside its target's, `void a(I); void a(int);`, a constructor with a result, `void
+  S();`, a member type of its class's name and a member of a template's parameter's name are taken; a nested type and
+  a typedef of its name of another type; `union { int a; };` that redeclares a member has no note; `sizeof(enum E)` of
+  an E that nothing completes and -}{++}
+     … of an enumeration{- -}{+
+  +}
+     … a parameter declares{--}{+ stands before the errors of its line's other declarations+}
+     …a parameter declares;{- a-}{++}
+     … a C++{--}{+'s+}
+     …C++ bound {-that is-}{+of+}
+     … that is no{--}{+ integer in a+}
+     …that is no
+  {-integer-}{+type's name+}
+     …no
+  integer, `{--}{+new +}
+     …
+  integer, `int{- a-}{+[2]+}
+     …a[2.5]{-;-}{++}
+     …2.5];`{--}{+ and `sizeof(int[2.5])`, and of a class with no conversion, and `static data member 'k'
+  not allowed in local struct 'L'`, which are taken+}
+     … one line; {--}{+a designator of no
+  member of a template's instance at file scope, which is taken, and in C++ the order of a designator's error beside
+  another object's C99 word on its line; `return &n + 1;` of a parameter says no word of its stack address; two errors
+  of one line with the same words are said once; and the notes of a macro in a bit-field's braced item that a
+  function-like macro writes. WHAT 1.6.214'S NETS OF ONE TOKEN LEAVE, in C: `? return x;`, whose `:` clang asks too; `(
+  }` and `struct }` before a function's end, after which clang reads on past the brace; two errors of the same words on
+  one line of file scope in two items; `case }`; the words of `-Wc23-extensions` of a parameter with no name before a
+  one-line body's errors; the value unused of a statement that no path reaches in a function that has a syntax error;
+  and an undeclared name of a line's later statement before a stop of its line; `int y = }`, after which clang reads the
+  rest of the file as the initializer; `x ? ;` in a group; `struct s { int a; , int b; };` and `* int b;`, `: int b;`,
+  `{ int b; };` among the members; `? return x;`; an enumerator +}
+     …; and a {-wide-}{+tag that a+}
+     … a wide literal{--}{+ stands for, `enum { 1, 2 };`,
+  `struct 3 { };`; a for+}
+     …wide literal's {-own-}{+declaration+}
+     …literal's own {--}{+of a literal, `for (int 3 = 0; ...)`; a tag with no `struct` in a for's
+  declaration, `for (item *q = p; ...)`; `v[i.id;`, whose member's word is not said; the `-Wreturn-+}
+     …'s own type{--}{+` of a one-line
+  function before an error on its line, the `;`'s order+}
+     …type beside a {-narrow-}{+redefinition on its line, `expression result unused`+}
+     …beside a narrow
+  {-one-}{+after `f(zq) 4;`. IN C++ TOO: a `(`, a `[`, a `{` or a `~` that begins a member or a file+}
+     …narrow
+  one's {-pointer-}{+declaration+}
+     …s pointer, `{--}{+class C { C(
+  { } }`; `const;` and `static;` alone in a block, clang+++}
+     … pointer, `'{--}{+s `declaration does not declare anything`; `template <class T
+  +}
+     …pointer, `'int{-[4]'-}{+ f+}
+     …int[4]'`{--}{+; `namespace n int a; }`; a lambda with a part that is not closed; `extern "C" { int f(void) }`; a base that no
+  class is, in a block, in a class or qualified, `not lowered yet: base_not_registered`; a reference that a call at file
+  scope declares, `foo(&x);`, and the second value of its list; the uses of an object that has no type; and `did you
+  mean` of an object in its own initializer+}
+  THEIRS: …s error --{-; a vector's count that is a name or an expression, `vector_size(x)`, says no word
+  (by the declarator: `invalid vector element type` of a pointer's and a function's)-}{++}
+     …[4]'`.{-
+-}{+
+
++}
+######## 8 bin/cicilang #1
+  BASE: "# over. `make -j' builds that share a store run one after another; a --local build takes none\n"
+  OURS: …build takes none
+{--}{+# THE WAIT HAS A WORD AND AN END (1.6.214): a build waited in silence as long as the other one lived, an hour at the most. After ten
+# seconds it says whose build it waits for, on a terminal, and after $CICILANG_KB_WAIT seconds, 120 with none given, it goes on with
+# no store, as --no-kb does, and says so; a wait that the variable names has its words wherever they go
++}
+  THEIRS: …# over{-. `make -j' builds that share a store run one after another-}{++}
+     …build takes none
+{--}{+kb_waited=""; KBC=""
++}
+######## 9 bin/cicilang #3
+  BASE: '  trap \'rm -rf "$KB.lock"\' EXIT; trap \'rm -rf "$KB.lock"; exit 1\' INT TERM HUP\n'
+  OURS: …"$KB.lock"{--}{+ ${sdin:+"$sdin"}+}
+     …"$KB.lock"{--}{+ ${sdin:+"$sdin"}+}
+  THEIRS: … "$KB.lock{--}{+"; [ -z "$KBC" ] || rm -rf "$KBC+}
+     …KB.lock"; {--}{+[ -z "$KBC" ] || rm -rf "$KBC"; +}
+     …INT TERM HUP
+{--}{+}
+# ... BUILDS SIDE BY SIDE (1.6.196): `make -j4' of twelve files took twice what `make' took, since each build held the lock to its
+# end and the others slept. A build that had to wait marks KB.busy; for two minutes after a mark each build takes the lock for the
+# time of a copy of the store alone, builds over its copy, beside the others, and at its end puts the copy in the store's place
+# where nobody has written the store since -- KB.gen counts the writers -- and where the copy did change. A build that lost that
+# race loses its rows, which the store may do, a cache as it is, and never another's
+kb_gen() { kg=0; [ -f "$KB.gen" ] && read -r kg < "$KB.gen"; case "$kg" in ''|*[!0-9]*) kg=0 ; ~~~ dev/null)" ]; then rm -f "$KB.busy"; fi
+  if [ -f "$KB.busy" ] && [ -f "$KB/data.bin" ]; then
+    KBC="$KB.c$$"; rm -rf "$KBC"
+    if cp -r "$KB" "$KBC" 2>/dev/null; then store="--embed $KBC"; rm -rf "$KB.lock"; return; fi
+    rm -rf "$KBC"; KBC=""   # no room for a copy: the store itself, under the lock
+  fi
+  echo $((kg + 1)) > "$KB.gen"
+}
+kb_close() {
+  [ -n "$KBC" ] || return 0
+  k0=$kg; kb_lock "$KB"; kb_gen
+  if [ "$kg" = "$k0" ] && [ -f "$KBC/data.bin" ] && ! { cmp -s "$KB/data.bin" "$KBC/data.bin" && cmp -s "$KB/hexmap.bin" "$KBC/hexmap.bin"; }; then
+    echo $((kg + 1)) > "$KB.gen"; mv "$KB" "$KBC.old" && mv "$KBC" "$KB" && rm -rf "$KBC.old"
+  fi
+  rm -rf "$KBC" "$KB.lock"; KBC=""
+
++}
+######## 10 bin/cicilang #4
+  BASE: '[ -n "$defs" ] && store="--local"   # the store keys a header by its path: under -D it would serve another header\'s read\n[ -n "$tgt" ] && store="--local"    # ... and another machine reads our own hea'
+  OURS: …{-[-}{+#+}
+     …[ -{-n-}{+D+}
+     …[ -n {-"$defs"-}{+AND+}
+     … "$defs" {-]-}{+-U+}
+     …$defs" ] {-&&-}{+KEEP+}
+     … ] && {-store="--local"   -}{+THE STORE (1.6.214): each read's key holds the command line's macros since 1.6.161 (ccl_kb_macros_key/2), as a unit's
++}
+     …--local"   #{--}{+ IR's does, and each header keeps the last eight sets of them (ccl_kb_room/3); until then a run with one kept none, and every
+# build of a file read its headers again, 2.8 s over seven of them where+}
+     …   # the store{- keys a header by its path: under -D it would serve another header-}{++}
+     …another header's {-read-}{+run takes 0.5 s+}
+     …--local"    #{- ... and-}{++}
+  THEIRS: …{-[ -n "$defs" ] && store="--local"   # the store keys a header by its path: under -D it would serve another header's read-}{++}
+     …header's read
+{-[ -n "$tgt" ] && store="--local"    # ... and another machine reads our own headers (float.h, limits.h) under its own macros
+-}{++}
+######## 11 bin/cicilang #5
+  BASE: 'case "$store" in --embed*) mkdir -p "${KB%/*}"; kb_lock "$KB"; kb_prepare "$KB" ;; esac\n'
+  OURS: …/*}"; {--}{+if +}
+     …"$KB"; {--}{+then +}
+     …kb_prepare "$KB"{--}{+; else store="--local"; fi+}
+  THEIRS: …/*}"; {-kb_lock "$KB"; kb_prepare "$KB"-}{+kb_open+}
+     …" ;; esac{-
+-}{+
+
++}
+######## 12 library/ccl_cpp.pl #1
+  BASE: "ccl_cpp_units(Units0, Units) :- cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_text_units(Units0, Units0x), cpp_re"
+  OURS: …{--}{+%% A PROGRAM THAT OVERLOADS THE UNARY `&' (1.6.214; [over.oper], [over.unary]): each `&x' that its text writes is '$addr_op'(x) from here on, whose walk asks the
+%% operator, and the addresses that the desugaring takes for its own calls stay the objects'. `&o' of a class with `int operator&()' was o's address, with no word
+cpp_addr_ops(Us0, Us) :- ( nb_current('$ccl_addr_op', yes), member(unit(Is), Us0), member(I, Is), I \= include(_, _, file(_, _, _)), cpp_addr_op_in(I) -> cpp_addr_units(Us0, Us) ; Us = Us0 ).
+cpp_addr_op_in(I) :- ck_sub_term(X, I), compound(X), ( X = method(_, _, _, operator(O), [], _, _) ; X = friend(_, Fs), is_list(Fs), member(method(_, _, _, operator(O), [_], _, _), Fs) ~~~  _) ; X = function(_, _, _, scoped(_, operator(O)), Ps, _, _), Ps = [_] ), O == '&', !.
+cpp_addr_units([], []).
+cpp_addr_units([unit(Is0)|Us0], [unit(Is)|Us]) :- !, findall(I, ( member(I0, Is0), ( I0 = include(_, _, file(_, _, _)) -> I = I0 ; cpp_addr_mark(I0, I) ) ), Is), cpp_addr_units(Us0, Us).
+cpp_addr_units([U|Us0], [U|Us]) :- cpp_addr_units(Us0, Us).
+cpp_addr_mark(X, X) :- \+ compound(X), !.
+cpp_addr_mark(addr(X0), Y) :- !, cpp_addr_mark(X0, X), ( X0 = scoped(_, _) -> Y = addr(X) ; Y = '$addr_op'(X) ).
+cpp_addr_mark(X0, X) :- X0 =.. [F|As0], cpp_addr_marks(As0, As), X =.. [F|As].
+cpp_addr_marks([], []).
+cpp_addr_marks([A0|As0], [A|As]) :- cpp_addr_mark(A0, A), cpp_addr_marks(As0, As).
++}
+     … Units) :-{--}{+ cpp_plh_check(Units0), cpp_outs_note(Units0),+}
+     … []), {--}{+cpp_addr_ops(Units0, Units0k), +}
+     …]), cpp_text_units({-Units0-}{+Units0k+}
+     …, Units0s), {--}{+cpp_ool_defaults(Units0s, Units0d), +}
+     …Units0s), cpp_friend_decls({-Units0s-}{+Units0d+}
+     …, Units1),
+    {--}{+cpp_td_outer(Units1, Units1o), +}
+     …catch(( cpp_redef_lib_drops({-Units1-}{+Units1o+}
+     … cpp_redef_lib_drops(Units1, {--}{+Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(+}
+     …), cpp_register_units(Units2{--}{+), nb_setval('$cpp_fns_walked', yes+}
+     …cpp_tmpl_names(Units2), {--}{+cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_rc_ndsts(Units2), +}
+     … cpp_units(Units2, {-Units-}{+Units10z), cpp_rc_asserts_left(Units10z, Units10), cpp_late_end, cpp_unev_units(Units10, Units10a), cpp_slk_units(Units10a, Units11), cpp_tc_used(Units11, Units8), cpp_rc_defs_in(Units8, Units9+}
+     …, cpp_tdefs(Units2){--}{+, nb_setval('$cpp_bef_cls', []), cpp_auto_protos(Units9, Units9a), cpp_tls_units(Units9a, Units)+}
+     ….6.196)
+{--}{+%% (a thread's objects through their accessors (1.6.196))
+%% ... and a declaration of a function whose result is deduced is no declaration for the passes after this one, the definition's is
+cpp_auto_protos([], []).
+cpp_auto_protos([unit(Is)|Us], [unit(Js)|Vs]) :- !, cpp_auto_protos_(Is, Js), cpp_auto_protos(Us, Vs).
+cpp_auto_protos([U|Us], [U|Vs]) :- cpp_auto_protos(Us, Vs).
+cpp_auto_protos_([], []).
+cpp_auto_protos_([I0|Is], Js) :- ( cpp_tc_block(I0, H, Bs) -> cpp_auto_protos_(Bs, Cs), H =.. HL, append(HL, [Cs], IL), I =.. IL, Js = [I|Js1] ; I0 = declaration(_, _, _, [var(_, T, _)]), nonvar(T), T = fn(R, _, _), nonvar(R), cpp_auto_result(R) -> Js = Js1 ; Js = [I0|Js1] ), cpp_auto_protos_(Is ~~~ tc_kept(Bs, Cs), H =.. HL, append(HL, [Cs], IL), I =.. IL, Js = [I|Js1] ; I0 = function(_, _, _, N, _, _, _), atom(N), ccl_nm_get('$cpp_tcu', N, no) -> Js = Js1 ; Js = [I0|Js1] ), cpp_tc_kept(Is, Js1).
+cpp_tc_member(N, Ps) :- member(P, Ps), sub_atom(N, B, _, _, P), ( B =:= 0 ; B1 is B - 1, sub_atom(N, B1, 1, _, '.') ), !.
+%% ... what a kept item names is kept, and what that names
+cpp_tc_mark(T, Cs) :- atom(T), !, ( ccl_nm_get('$cpp_tcu', T, no) -> ccl_nm_put('$cpp_tcu', T, yes), forall(member(T-I, Cs), cpp_tc_mark_args(I, Cs)) ; true ).
+cpp_tc_mark(T, Cs) :- ( compound(T) -> cpp_tc_mark_args(T, Cs) ; true ).
+cpp_tc_mark_args(T, Cs) :- T =.. [_|As], forall(member(A, As), cpp_tc_mark(A, Cs)).
++}
+  THEIRS: …), cpp_text_units(Units0{--}{+, Units0y), cpp_anon_braces(Units0y+}
+######## 13 library/ccl_cpp.pl #7
+  BASE: ''
+  OURS: …{--}{+cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(_, _, I0), Vs0), nonvar(I0), cpp_set_one(I0, _, _), nb_setval('$cpp_line', L), cpp_set_vars(Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `FP p{g};', `int (&r)(int) = h;' over an overload set or a function template (1.6.214)
+cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(_, _, init([_])), Vs0), cpp_own_brace_vars(none, Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `B q{p};' (1.6.196)
+cpp_item(declaration(L, Sto, B, Vs0), Out) :- cpp_paren_list_vars(Vs0, Vs), !, cpp_item(declaration(L, Sto, B, Vs), Out).   % `N g({S{9}, 1});' (1.6.196)
+cpp_item(declaration(L, Sto, B, [var(N, T0, init(Items))]), Out) :- ( atom(N) -> true ; N = scoped([C9], _), cpp_class_l(C9, _) ), Items = [_|_], cpp_il_written(T0), nb_getval('$cpp_in_lib', no), !, cpp_type(T0, T), cpp_class_of_type(T, C), cpp_at_line(L, cpp_il_array(file, L, B, C, Items, As, Ds)), cpp_item(declaration(L, Sto, B, [var(N, T0, ctor(As))]), Ds1), append(Ds, Ds1, Out).   % `std::initializer_list<int> g = {1, 2};' at file scope (1.6.214, cpp_il_array/7)
+cpp_item(declaration(L, _, _, Vs0), _) :- member(var(_, T0, I), Vs0), compound(I), I = init(_), cpp_braces_barred(L, T0, I), !.
++}
+  THEIRS: …{--}{+cpp_item(declaration(L, Sto, B, Vs0), Out) :- member(var(_, T0, ctor([init(Items)])), Vs0), cpp_paren_list(T0, Items), !, findall(V, ( member(V0, Vs0), ( V0 = var(N, T1, ctor([init(Is)])), cpp_paren_list(T1, Is) -> V = var(N, T1, init(Is)) ; V = V0 ) ), Vs), cpp_item(declaration(L, Sto, B, Vs), Out).   % `Q t({ 5, 6 });' (1.6.196)
++}
+######## 14 library/ccl_cpp_expr.pl #4
+  BASE: ''
+  OURS: …{--}{+cpp_expr(Ctx, '$addr_op'(X), E) :- !, (   catch(cpp_unevaluated(( cpp_expr(Ctx, X, X1), ( cpp_class_of_type_of(X1, C), cpp_method_on(X1, C, operator('&'), [], _, _) -> true ; cpp_free_operator_call('&', X1, [], _) ) )), error(not_lowered(_), _), fail) -> cpp_expr(Ctx, X, X2), cpp_operator('&', X2, [], none, E)
+    ;   cpp_expr(Ctx, addr(X), E) ).   % a written `&x' where the program overloads the unary `&' (1.6.214, cpp_addr_ops/2)
+cpp_expr(Ctx, addr(this), _) :- nb_getval('$cpp_in_lib', no), cpp_expr(Ctx, this, X), X == id(this), catch(( ccl_type_of(X, T), ir_type_text(T, A) ), _, fail), !, cpp_refuse_stmt(address_of_rvalue(A)).   % `this' is a prvalue ([expr.prim.this]/1; 1.6.214): `&this' and `this = 0' built
+cpp_expr(Ctx, addr(X), E) :- \+ nb_current('$cpp_in_lib', yes), ( X = ccast(_, ref(_, _), _) ; X = cast(ref(_, _), _) ), cpp_expr(Ctx, X, X1), cpp_ref_cast_addr(X1, E), !.   % THE ADDRESS OF A CAST TO A REFERENCE IS THE CAST OF THE ADDRESS (1.6.214; [expr.static.cast]/2, /11, [expr.reinterpret.cast]/11): `const int *a = &static_cast<const int &>(y);' was new memory to the safe part, `plain pointer not consumed: 'a''
++}
+  THEIRS: …{--}{+cpp_expr(_, addr(X), _) :- cpp_swizzle_addr(X), fail.
++}
+######## 15 library/ccl_cpp_expr.pl #6
+  BASE: "%% greater' go to the hidden friends the header writes. A program that writes `<=>' without <compare> keeps the\n%% int of 0.42 (C++ calls it ill-formed; the int is what those programs printed).\n"
+  OURS: … header writes. {-A program that writes `<=>' without-}{+Without+}
+     …without <compare> {-keeps-}{+the class is not there, and+}
+     …compare> keeps the{--}{+ comparison is+}
+     … the
+%% {--}{+ill-formed ([expr.spaceship]/1, [cmp.categories.pre]/3; 1.6.219): it was an +}
+     …the
+%% int{--}{+, taken with no word.
+%% EACH OPERAND IS EVALUATED ONCE (1.6.219): the two comparisons that make the value named each operand twice, and `nx() <=> nx()'
+%% called nx four times, `i++ <=> 2' stepped i twice, `*p++ <=> *q++' stepped each pointer twice, with no word, in every version since
+%% 0.101. An operand that has an effect is held in a variable, and so are the two+}
+     …% int of {-0.42-}{+one+}
+     …of 0.42 {-(C++-}{+name,+}
+     … (C++ {-calls-}{+or+}
+     …C++ calls {-it-}{+of+}
+     …+ calls it {-ill-formed;-}{+an+}
+     … ill-formed; {-the-}{+integer+}
+     …-formed; the {-int-}{+and+}
+     …; the int {-is-}{+a+}
+     …the int is {-what-}{+floating+}
+     …int is what {-those-}{+type,+}
+     …is what those {-programs-}{+whose+}
+     …what those programs {-printed).-}{+words are said once+}
+  THEIRS: …without <compare> {-keeps-}{+is+}
+     …<compare> keeps {-the-}{+refused in+}
+     …keeps the
+%%{--}{+ clang++'s words since 1.6.196 ([expr.spaceship]/8), `cannot use builtin operator '<=>' because type
+%% 'std::strong_ordering' was not found; include <compare>'; it kept the+}
+     … of 0.42{- (C++ calls it ill-formed; the int is what those programs printed)-}{++}
+######## 16 library/ccl_cpp_expr.pl #8
+  BASE: "cpp_nx_said_nothrow(C, Qs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_qs_nothrow(C, Qs, Ps).\n"
+  OURS: …, Ps).
+{--}{+cpp_nx_lazy_holds(N) :- '$cpp_nx_lazy'(N, C, E, Ps), !, catch(cpp_isolated(cpp_nx_in(C, cpp_in_frame(( ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = [] ), ( catch(ccl_declare_params(Ps1), _, true) -> true ; true ), cpp_unevaluated(cpp_expr(C, E, E1)), cpp_ce_bool(E1, V) )))), _, fail), V == true.
++}
+  THEIRS: …, no), {--}{+!, +}
+     …, Ps).
+{--}{+cpp_nx_said_nothrow(C, Qs, Ps) :- memberchk(noexcept(E), Qs), cpp_nx_traits_only(E), cpp_nx_member_value(C, E, Ps, true).
+%% ... A LIBRARY FUNCTION'S CONDITION OF TYPE TRAITS ALONE IS EVALUATED (1.6.196): `noexcept(is_nothrow_move_constructible<_Tp>::value &&
+%% ...)' of std::swap asks no call, which a library's binding may not settle; one with a call in it stays an invoke
+cpp_nx_traits_only(E) :- var(E), !, fail.
+cpp_nx_traits_only(bool(_)) :- !.
+cpp_nx_traits_only(paren(E)) :- !, cpp_nx_traits_only(E).
+cpp_nx_traits_only(bin(Op, A, B)) :- !, memberchk(Op, ['&&', '||']), cpp_nx_traits_only(A), cpp_nx_traits_only(B).
+cpp_nx_traits_only(not(A)) :- !, cpp_nx_traits_only(A).
+cpp_nx_traits_only( ~~~ no ), assertz('$cpp_nx_slot'(VT, Slot, V)).
+cpp_nx_slot(_, _, _).
+cpp_nx_slot_nothrow(C, Slot) :- cpp_class_l(C, cls(_, _, _, _, Slots)), member(slot(M, K, _, Ps, _), Slots), cpp_slot_name(M, K, Slot), !, ( memberchk(M, ['$dtor', '$dtor_del']) -> cpp_dtor_nothrow(C) ; length(Ps, N), cpp_nx_overrider(C, M, N, Ps, 0) ).
+cpp_nx_overrider(C, M, N, Ps, D) :- D < 24, cpp_class(C, cls(B, _, Ms, _, _, _)), findall(Qs-Ps1, ( member(method(_, Qs, _, M, Ps1, _, _), Ms), length(Ps1, N) ), Os),
+    (   Os = [Qs1-P1] -> cpp_qs_nothrow(C, Qs1, P1)
+    ;   Os = [_, _|_] -> \+ ( member(Qs2-P2, Os), \+ cpp_qs_nothrow(C, Qs2, P2) )
+    ;   atom(B), B \== none, D1 is D + 1, cpp_nx_overrider(B, M, N, Ps, D1) ).
++}
+######## 17 library/ccl_cpp_expr.pl #11
+  BASE: 'cpp_arg_misfit_word(P, A, W) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_default_ctor_fault(PT, init(Items), W).   % .'
+  OURS: …{--}{+cpp_arg_misfit_word(P, A, W) :- cpp_braced_scalar_arg(P, A, X), !, cpp_braced_scalar_words(P, X, W).
+cpp_arg_misfit_word(P, A, with_notes(W, Ns)) :- cpp_param_type_of(P, T0), catch(cpp_type(T0, T), _, fail), catch(cpp_del_conv(T, A, W, Ns), _, fail), !.   % ... a deleted constructor's conversion (1.6.214)
++}
+     …, PT), {--}{+( catch(+}
+     …init(Items), {--}{+W0), error(not_lowered(_), _), fail) -> +}
+     …(Items), W{--}{+ = W0 ; cpp_cand_arg(call, fn, PT1, A, V, _), cpp_cand_arg_word(V, PT1, A, W) +}
+     ….6.65)
+{--}{+cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT), cpp_cref_unmet(PT, A), !, cpp_cref_words(PT, A, W).   % a pointer for a const number's reference (1.6.214)
++}
+  THEIRS: …, PT), {--}{+( cpp_ab_here(PT, A, A1) -> true ; A1 = A ), +}
+     … cpp_default_ctor_fault(PT, {-init(Items)-}{+A1+}
+######## 18 library/ccl_cpp_expr.pl #15
+  BASE: 'cpp_type_call(T, As, E) :- ( As = [X1] -> cpp_void_cast_check(functional, T, X1), cpp_fp_ptr_cast_check(functional, T, X1) ; true ),\n    (   cpp_class_of_type(T, C1)\n    ->  ( cpp_has_ctors(C1) -> cpp'
+  OURS: …{--}{+cpp_base_copy(D, C, X, E) :- catch(cpp_base_hops(D, C, Hops), _, fail), Hops \== [], cpp_arg_lvalue(X), cpp_hops(X, Hops, E0), cpp_own_copy(E0, base([], [typedef(C)]), E).
++}
+     … E) :-{--}{+ cpp_inc_type(invalid, T),+}
+     …true ),
+    ({--}{+   As = [X2], cpp_agg_name(T, C2), atom(C2), \+ catch(cpp_ret_constructs(C2), _, fail), cpp_class_of_type_of(X2, D2), D2 \== C2, cpp_base_copy(D2, C2, X2, E2) -> E = E2   % of a class derived from the plain struct of a typedef's name (1.6.214)
+    ;+}
+     …, As), {--}{+Items0), cpp_agg_skip_bases(C1, Items0, +}
+     … As), Items{--}{+), cpp_set_items(init(Items), T, IS+}
+     … compound_lit(T, {-init(Items)-}{+IS+}
+     …(Items)) ){--}{+   % its empty bases' items dropped here too (1.6.196)+}
+  THEIRS: …, As), {--}{+Items0), cpp_agg_skip_bases(C1, Items0, Items1), cpp_bases_members(T, Items1, +}
+######## 19 library/ccl_cpp_expr.pl #17
+  BASE: ''
+  OURS: …{--}{+%% A FUNCTION HIDES THE CLASS OF ITS NAME IN ITS SCOPE (1.6.214; [basic.scope.hiding]/2): `struct stat st; ::stat("/", &st)' over <sys/stat.h> made a
+%% `struct stat' of the two arguments, `no viable conversion from 'stat' to 'int''
+cpp_fn_hides_class(F) :- nb_getval('$cpp_in_lib', no), catch(ccl_gdeclared(F, T), _, fail), nonvar(T).   % ... an object too, `auto k = [](int a) { ... };' beside `struct k { int a; };'
++}
+  THEIRS: …{--}{+%% the type of an aggregate, a class's or a plain struct's, in the program's code; an empty list is the type's own `T()' road
+cpp_paren_list(T, Items) :- nb_getval('$cpp_in_lib', no), is_list(Items), T = base(_, [typedef(C)]), atom(C),
+    ( catch(cpp_class_l(C, cls(_, _, _, _, _)), _, fail) -> cpp_aggregate_class(C) ; catch(ccl_tag(C, Data), _, fail), Data = [_|_], \+ ccl_is_enum_tag(Data) ), !.
++}
+######## 20 library/ccl_cpp_init.pl #2
+  BASE: "    S0 = expr(L, assign('=', id(N), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ),\n    cpp_ginit_add(Sto, N, [S]), cpp_trace(dynamic_scalar_init(N)).\n"
+  OURS: …    S0 = {--}{+'$inits'([+}
+     …N), E){--}{+)]+}
+     … S0) ),{--}{+   % (an initialization, which asks no assignment, 1.6.214: `auto o = R{gi};' over a struct with a reference was refused)+}
+     …S0) ),
+    {--}{+( Sto == thread -> cpp_tinit_add(N, [S]) ; +}
+     …, [S]){--}{+ )+}
+  THEIRS: …    {-S0-}{+S1+}
+     …N), E){--}{+), ( catch(ccl_declared(N, T), _, fail), cpp_plain_aggregate(T) -> S0 = '$inits'([S1]) ; S0 = S1 +}
+     … S0) ),{--}{+   % an initialization, no assignment of the program's: `R g = { 1, k };' over a reference member was `object of type 'R' cannot be assigned' (1.6.196)+}
+     …dynamic_scalar_init(N)).{-
+-}{+
+
++}
+######## 21 library/ccl_cpp_init.pl #3
+  BASE: 'cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cpp_expr(Ctx, I, I10c), cpp_auto_early(T1a, I, I10c, T1), cpp_scalar_ctor(I10c, T1, I10), ( cpp_direct_null_bool(I, T1) -> t'
+  OURS: …N, T0, {-I-}{+I00+}
+     …cpp_type(T0, T1a{--}{+), cpp_list_sans_empty(drop, T1a, I00, I+}
+     …I10c, T1, {-I10-}{+I10b+}
+     …, I10), {-( cpp_direct_null_bool-}{+cpp_direct_value+}
+     … cpp_direct_null_bool(I, {-T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]) -> cpp_enum_list_call(cpp_init_int_ptr(-}{++}
+     …N, T1, {-I10s)) ; cpp_enum_raw_call(I-}{+I10b+}
+     … cpp_enum_raw_call(I, {-cpp_init_int_ptr-}{+I10), cpp_var_fits+}
+     …I, cpp_init_int_ptr(N{--}{+, T0+}
+     …N, T1, {-I10s)) )) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_enum_written_call(T0, cpp_raw_items_call(-}{++}
+     …T0, cpp_raw_items_call(I{-, cpp_init_convs(T1-}{++}
+     …, I10, I11{-))-}{++}
+     …> true ; {-ccl_type_of-}{+cpp_auto_init_of+}
+     …true ; ccl_type_of({--}{+T1, +}
+  THEIRS: … true ), {--}{+cpp_nested_bases(T1, I10, I10b), +}
+     … cpp_init_convs(T1, {-I10-}{+I10b+}
+######## 22 library/ccl_cpp_init.pl #5
+  BASE: "    ; BArgs == [], cpp_abstract_vbase(C, B) -> FirstCall = []   % AN ABSTRACT CLASS'S COMPLETE CONSTRUCTOR NEVER RUNS ([class.abstract]/3; 1.6.62): its virtual base is the derived object's to build\n"
+  OURS: …{-    ; BArgs == [], cpp_abstract_vbase(C, B) -> FirstCall = []   % AN ABSTRACT CLASS'S COMPLETE CONSTRUCTOR NEVER RUNS ([class.abstract]/3; 1.6.62): its virtual base is the derived object's to build
+-}{++}
+  THEIRS: …    {--}{+; BArgs = [_|_], BT = base([], [typedef(B)]), cpp_list_member(BT), cpp_base_list(BArgs, BT, Items) -> cpp_class_base_place(C, B, BPlace), cpp_member_from(BT, deref(BPlace), init(Items), L, FirstCall, [])   % an aggregate's list, `: S{ 5, 6 }' (1.6.196)
+    +}
+######## 23 library/ccl_cpp_init.pl #8
+  BASE: ''
+  OURS: …{--}{+%% the initializers that name the members of the member A: a member with a name of its own, `union { int x; } un;', holds none that the class's
+%% list can name (1.6.214): `struct A { union { int x; } un; int x; A() : x(5) {} };' set un.x beside x, WRONG WITH NO WORD
+cpp_anon_inits(A, Is, Js) :- ( atom(A), sub_atom(A, 0, _, _, '$anon') -> Js = Is ; Js = [] ).
+cpp_anon_parts(base(_, [U]), Ns) :- ( U = union(anon, Ns) ; U = struct(anon, Ns) ), is_list(Ns), !.
+cpp_anon_named(Ns, Inits) :- member(member(T, N, _), Ns), ( memberchk(init(N, _), Inits) -> true ; cpp_anon_parts(T, Ms), cpp_anon_named(Ms, Inits) ), !.
+%% ... a default member initializer of its own or of an anonymous one's in it
+cpp_an ~~~ , Pre1)
+    ;   cpp_anon_parts(T, Ns2), cpp_anon_named(Ns2, Inits) -> T = base(_, [U2]), cpp_anon_member_inits(Ns2, U2, Ns2, member(Place, N), Inits, L, Pre, Pre1)
+    ;   U = struct(_, _), memberchk(default_init(N, E), Ns) -> cpp_union_member_init(L, member(Place, N), T, [E], Pre, Pre1)
+    ;   cpp_anon_parts(T, Ns3), cpp_anon_dmi(Ns3), ( U = struct(_, _) -> true ; \+ cpp_anon_named(Ns, Inits) ) -> T = base(_, [U3]), cpp_anon_member_inits(Ns3, U3, Ns3, member(Place, N), Inits, L, Pre, Pre1) ), !,
+    cpp_anon_member_inits(Ms, U, Ns, Place, Inits, L, Pre1, Rest).
+cpp_anon_member_inits([_|Ms], U, Ns, Place, Inits, L, Pre, Rest) :- cpp_anon_member_inits(Ms, U, Ns, Place, Inits, L, Pre, Rest).
++}
+  THEIRS: …{--}{+%% a member of a class that is an aggregate with no constructor of any kind: `m({ ... })' is the copy of the list's object (1.6.196)
+cpp_list_member(MT) :- cpp_class_of_type(MT, MC), \+ cpp_lib_class(MC), cpp_aggregate_class(MC), !.
+cpp_list_member(MT) :- \+ cpp_class_of_type(MT, _), cpp_plain_aggregate(MT).
+
++}
+######## 24 library/ccl_cpp_init.pl #9
+  BASE: "cpp_paren_agg_early(L, T0, As) :- As = [_|_], \\+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_paren_aggregate(T, As), cpp_agg_name(T, C), !, cpp_refuse(L, n"
+  OURS: …{--}{+cpp_paren_agg_none(K, T0, As, W) :- \+ member(init(_), As), catch(cpp_type(T0, T), _, fail), cpp_paren_aggregate(T, As), cpp_agg_name(T, C), ( As = [A], K \== new -> cpp_arg_words(A, AS), ( T0 = base(_, [typedef(X)]), atom(X) -> T1 = T0 ; T1 = T ), ir_type_aka(T1, B), W0 = class_cast_no_ctor(K, AS, B) ; W0 = no_matching_ctor(C) ),
+    cpp_ctor_notes(call, C, As, Ns), cpp_noted(W0, Ns, W).
++}
+     …= [_|_{--}{+], \+ As = [init(_)+}
+     …), !, {--}{+( atom(C) -> cpp_deleted_ctor_check(C, As) ; true ), cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W), +}
+     … cpp_refuse(L, {--}{+W).
+%% ... AND A BRACED LIST FOR A CLASS THAT IS NO AGGREGATE, one with a data member or a base that is not public, or from C++20 with a constructor that it declares
+%% ([dcl.init.aggr]/1, [dcl.init.list]/3; 1.6.214): `struct B { int a; private: int b; }; B b{1, 2};' was the list of an aggregate and wrote b, where clang++ says that no
+%% constructor takes it; `B b{}' and a list of one value of the class itself are constructors'
+cpp_braces_barred(L, T0, init(Is)) :- Is = [_|_], nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(ccl_resolve_type(T, R), _, fail), cpp_sl_class(R, C), \+ cpp_lib_class(C), ( cpp_class_of_type(R, C) -> cpp_aggregate_class(C) ; true ), cpp_agg_barred(C, R),
+    findall(A, member(item([], A), Is), As), length(As, N), length(Is, N), \+ ( As = [A1], ( A1 = init(_) ; cpp_derived_value(As, C) ; \+ cpp_aggregate_args(As, T) ) ), !, cpp_ctor_notes(call, C, As, Ns), cpp_noted(+}
+     …, no_matching_ctor(C){--}{+, Ns, W), ( L == prog -> cpp_refuse_prog(W) ; cpp_refuse(L, W) +}
+     …(C)).
+{--}{+cpp_paren_list_vars([var(N, T0, ctor([init(Is)]))|Vs], [var(N, T0, init(Is))|Vs]) :- cpp_paren_list_agg(T0), !.
+cpp_paren_list_vars([V|Vs], [V|Ws]) :- cpp_paren_list_vars(Vs, Ws).
+cpp_paren_list_agg(T0) :- nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), cpp_aggregate_class(C), !.
++}
+  THEIRS: …(C)).
+{--}{+%% ... AND A MEMBER'S AND A BASE'S, `M() : m(9, 8) {}' (1.6.196): built, a member with the values and a base `base_constructor('S')'. The reader's
+%% note of a list of several says which was written (ccl_einit_note/4), one value stands with no mark of its braces
+cpp_paren_agg_inits(L, Data, Inits) :- \+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), member(init(N, As), Inits), atom(N), As = [A|_], ( As = [_] -> \+ A = '$braced'(_), \+ A = init(_), \+ A = pack(_), PL = L ; cpp_paren_inits_at(N, As, L, PL) ),
+    ( memberchk(member(T, N, _), Data) -> true ; T = base([], [typedef(N)]), catch(cpp_class_of_type(T, _), _, fail) ), catch(cpp_paren_agg_early(PL, T, As), E, true), nonvar(E), E = error(not_lowered(no_matching_ctor(_)), _), !, cpp_rc_cands(E, PL, var(N, T, ctor(As))), throw(E).   % with clang++'s note of each constructor
+cpp_paren_agg_inits(_, _, _).
+cpp_paren_inits_at(N, As, L, PL) :- integer(L), nb_current('$ccl_minits', Es), findall(X-K, ( member(m(N, X, K, As0), Es), X >= L, As0 == As ), Ps), sort(Ps, [PL-K1|_]), K1 == paren.
++}
+######## 25 library/ccl_cpp_layout.pl #2
+  BASE: '%% strong_ordering) when <compare> is in, else an int\ncpp_defaulted_ordering(Ret0, _, Ret0, C) :- Ret0 \\= base(_, [auto]), catch(cpp_type(Ret0, T), _, fail), cpp_class_of_type(T, C), memberchk(C, [str'
+  OURS: … !.
+cpp_defaulted_ordering({--}{+base(_, [auto]), Pieces, _, _) :- nb_getval('$cpp_in_lib', no), ( member(pc(_, _, PT), Pieces), cpp_float_piece(PT) -> Kind = partial ; Kind = strong ), atomic_list_concat(['cannot default ''operator<=>'' because type ''std::', Kind, '_ordering'' was not found; include <compare>'], W), cpp_refuse_stmt(fault([W])).   % (1.6.219; [class.spaceship]/2)
+cpp_defaulted_ordering(+}
+  THEIRS: …compare> is in{--}{+; without it a deduced one is refused in clang++'s words (1.6.196; [class.spaceship]/4)+}
+     … is in, {-else-}{+and it
+%% was+}
+     …an int
+cpp_defaulted_ordering({--}{+_, +}
+     … !.
+cpp_defaulted_ordering({--}{+_, +}
+     … !.
+cpp_defaulted_ordering({--}{+L, Ret0, Pieces, _, _) :- Ret0 = base(_, [auto]), nb_getval('$cpp_in_lib', no), !, ( member(pc(_, _, PT), Pieces), cpp_float_piece(PT) -> Kind = partial ; Kind = strong ), cpp_refuse(L, no_ordering(default, Kind)).
+cpp_defaulted_ordering(_, +}
+     …), none).{-
+-}{+
+
++}
+######## 26 library/ccl_cpp_mangle.pl #1
+  BASE: "    cpp_ita_dep_targs(Args, Subs1, AC, AT, Subs2), atomic_list_concat([C1, 'I', AC, 'E'], C2), atomic_list_concat([T1, 'I', AT, 'E'], T2),\n    ( Path == [] -> Canon = C2, Text0 = T2 ; atomic_list_conc"
+  OURS: …    {--}{+cpp_ita_dep_packed(N, Args, Args1), +}
+     …    cpp_ita_dep_targs({-Args-}{+Args1+}
+     …AC, AT, {-Subs2-}{+Subs+}
+     …'], T2){--}{+.
+%% ... AND WHAT ITS PACK TAKES IS ONE ARGUMENT HERE TOO (1.6.214; cpp_ita_packed/3): `template <class... T> int f(Tup<T...>)' is `_Z1fIJicEEi3TupIJDpT_EE' where it
+%% was `3TupIDpT_E'+}
+     …], T2),{-
+    -}{+ so clang++'s explicit instance of it was no symbol of ours. An expansion that begins before the pack makes the arguments a row, `2TpIDpT_E'.
+%% A literal has its parameter's written type, `2UsIJLj0EXspT_EEE' over `unsigned...'
+cpp_ita_dep_packed(N, As0, As) :- atom(N), catch('$cpp_tmplh'(N, TPs0, _, _), _, fail), findall(K, member(tparam(K, _, _), TPs0), Ks), cpp_ita_dep_typed(Ks, As0, As), !.
+cpp_ita_dep_packed(_, As, As).
+cpp_ita_dep_typed(_, [], []) :- !.
+cpp_ita_dep_typed([], As, As).
+cpp_ita_dep_typed([K|_], As0, ['$J'(As)]) :- cpp_pack_kind(K), !, +}
+     …T2),
+    ( {-Path-}{+K+}
+     …,
+    ( Path {--}{+= vpack(T) -> true ; T = none ), findall(A, ( member(A0, As0), cpp_ita_dep_typed1(T, A0, A) ), As).
+cpp_ita_dep_typed(_, As, As) :- As = [pack(_)|_], !.
+cpp_ita_dep_typed([K|Ks], [A0|As0], [A|As]) :- cpp_ita_dep_typed1(K, A0, A), cpp_ita_dep_typed(Ks, As0, As).
+cpp_ita_dep_typed1(base(_, Ws), A0, '$v'(base([], Ws), A0)) :- is_list(Ws), Ws \+}
+     …Path == [{-] -> Canon = C2, Text0 = T2 ; atomic_list_concat(['N', C2, 'E'-}{+auto+}
+     …'E'], {-Canon-}{+\+ ( member(W, Ws+}
+     …, Canon), {-atomic_list_concat-}{+\+ atom+}
+     …Canon), atomic_list_concat({-['N', T2, 'E'], Text0-}{+W+}
+     … Text0) ),{-
+    cpp_ita_whole-}{+ cpp_ita_literal+}
+     … ),
+    cpp_ita_whole({-Canon-}{+A0+}
+     …
+    cpp_ita_whole(Canon, {-Text0-}{+_+}
+     …Canon, Text0, {-Subs2-}{+V)+}
+     …Text0, Subs2, {-Text-}{+integer(V)+}
+     …Subs2, Text, {-Subs-}{+!.
+cpp_ita_dep_typed1(_, A, A+}
+  THEIRS: …    {--}{+( cpp_ita_pack_split(N, Args, Lead, Rest, _) -> cpp_ita_dep_targs(Lead, Subs1, AC1, AT1, Subs11), cpp_ita_dep_targs(Rest, Subs11, AC2, AT2, Subs2), atomic_list_concat([AC1, 'J', AC2, 'E'], AC), atomic_list_concat([AT1, 'J', AT2, 'E'], AT) ; +}
+     … AT, Subs2){--}{+ )+}
+     …AT, Subs2),{- -}{+
+    +}
+######## 27 library/ccl_cpp_stmt.pl #1
+  BASE: ''
+  OURS: …{--}{+%% ... AND A LOCAL'S (1.6.214; [dcl.init.list]/3.10, [class.temporary]/6): `const A &l{x};' and `const P &p{x, 2};' over an aggregate class and a plain struct are an
+%% object that the list makes, which lives as long as the reference; the first read what stood in b's bytes, with no word, the second was `not lowered yet'
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T00, init(Items))|Vs], Pieces) :- Sto \== static, Sto \== extern, Sto \== typedef, atom(N), nb_getval('$cpp_in_lib', no), cpp_ref_written(T00, T0), \+ ( T0 = ref(_, X9), \+ cpp_type_const(X9) ),
+    catch(( ccl_unref(T0, T9), \+ cpp_has_auto(T9), cpp_type(T9, T8), ( cpp_class_of_type(T8, C9) -> cpp_aggregate_class(C9) ; cpp_plain_aggreg ~~~ erload set or a function template as the one value (1.6.214)
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init([I]))|Vs], Pieces) :- Sto \== extern, cpp_own_brace_vars(Ctx, [var(N, T0, init([I]))], [V]), !, cpp_decl_pieces(Ctx, L, Sto, B, [V|Vs], Pieces).   % `B q{p};' (1.6.196)
+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, ctor([init(Items)]))|Vs], Pieces) :- cpp_paren_list_agg(T0), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces).   % `N q({S{9}, 1});' over an aggregate class: its move constructor's parameter is the object (1.6.196; [dcl.init.general]/16.6.1)
+cpp_decl_pieces(_, L, _, _, [var(_, T0, I)|_], _) :- compound(I), I = init(_), cpp_braces_barred(L, T0, I), !.
++}
+  THEIRS: …{--}{+cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, ctor([init(Items)]))|Vs], Pieces) :- cpp_paren_list(T0, Items), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces).   % `Q t({ 5, 6 })' is the copy of `Q{ 5, 6 }' (1.6.196, cpp_paren_list/2)
++}
+######## 28 library/ccl_cpp_stmt.pl #5
+  BASE: 'cpp_member_from(MT, Place, init(Items), L, [expr(L, call(id(memset), [addr(Place), int(0), sizeof_type(MT)]))|Inits], Rest) :- ccl_resolve_type(MT, arr(_, ET)), !, cpp_own_zero(Place),\n    findall(V, '
+  OURS: … Place, init({-Items-}{+Items00+}
+     …(MT, arr({-_-}{+B9+}
+     …), !, {--}{+cpp_items_seated(Items00, Items0), ( \+ ( member(item(Ds, _), Items0), Ds \== [] ), \+ cpp_elem_class(ET, _), catch(ccl_arr_elide(Items0, ET, Items1), _, fail) -> Items = Items1 ; Items = Items0 ),   % `int m[2][2] = {1, 2, 3, 4};' of a member, its elements' braces elided (1.6.214): it was refused
+    +}
+     …V), Items){--}{+, Vs0), cpp_elems_braced(ET, Vs0, Vs1), ( ( cpp_class_of_type(ET, _) -> true ; cpp_warn_fn(_) ) -> cpp_at_line(L, cpp_bound_excess(arr(B9, ET), Vs1)) ; true ), cpp_elems_filled(MT, ET, Vs1+}
+     …, Rest).
+{--}{+cpp_member_from(MT, Place, init([item(_, E)]), L, Inits, Rest) :- nonvar(E), E \= init(_), cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_class_of_type_of(E, C1), C1 == MC, !, cpp_member_from(MT, Place, E, L, Inits, Rest).   % ... braces around one value of the class itself (1.6.196)
+cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_agg_based(MC), !,   % ... one with bases by its own rules, the empty ones among them (1.6.196): `H h{{{2}, 3}, 4};' over `struct H { A a; int h; }' and `struct A : E { int z; }' gave z the 2 of E's braces, with no word
+    cpp_class_l(MC, cls(_, Data0, _, Defs0, _)), cpp_agg_with_bases(MC, Data0, Data1), cpp_agg_values(Data0, Items, Vs), ( Defs0 \== [], \+ cpp_raw_place(Place) -> cpp_agg_dmis(MC, Place, Defs0, Defs) ; Defs = Defs0 ), cpp_direct_bases(MC, Bs),
+    cpp_agg_base_inits(Bs, MC, Vs, Data1, Defs, Place, L, Data, Es, Sub0), cpp_agg_inits(Data, Es, Defs, Place, L, Sub1), append(Sub0, Sub1, Sub), append(Sub, Rest, Inits).
+cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_sub_agg(MC, Data), !, cpp_agg_values(Data, Items, Vs), cpp_aggregate_inits(Data, Vs, Place, L, Sub), append(Sub, Rest, Inits).   % a program's class of a base or of defaults, as an object of it (1.6.214)
++}
+  THEIRS: …(MT, arr({-_-}{+B+}
+     …cpp_own_zero(Place),
+    {--}{+cpp_elems_elided(B, ET, Items, Items1), +}
+     …, V), {-Items-}{+Items1+}
+######## 29 library/ccl_cpp_template.pl #1
+  BASE: "cpp_inst_fault_placed(error(not_lowered(neg_array(_)), where(_, line(L)))) :- integer(L), L > 0.   % a member array's own line (cpp_instance_bounds_check/1)\n"
+  OURS: …{-cpp_inst_fault_placed(error(not_lowered(neg_array(_)), where(_, line(L)))) :- integer(L), L > 0.   % a member array's own line (cpp_instance_bounds_check/1)
+-}{++}
+  THEIRS: …ault_placed(error(not_lowered({-neg_array(_)-}{+W+}
+     …))) :-{--}{+ ( W = neg_array(_) ; W = align_fault(_) ; W = no_ordering(_, _) ), !,+}
+     … (cpp_instance_bounds_check/1){-
+-}{+, and an alignment's and a defaulted comparison's
+
++}
+######## 30 library/ccl_cpp_template.pl #2
+  BASE: '    cpp_instance_bounds_check(Item1),\n'
+  OURS: …{-    cpp_instance_bounds_check(Item1),
+-}{++}
+  THEIRS: …_instance_bounds_check(Item1),{--}{+ cpp_instance_align_check(Item1),+}
+######## 31 library/ccl_driver.pl #3
+  BASE: "dr_words_before(F, unit(Is), ML) :- integer(ML), ML > 0, nb_current('$ccl_goon', no), \\+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), \\+ X = in"
+  OURS: …dr_words_before(F, {-unit(Is)-}{+U+}
+     …ML) :- {-integer-}{+dr_words_due+}
+     … :- integer({-ML)-}{+U+}
+     …(ML), ML{--}{+,+}
+     …ML), ML {-> 0-}{+Bs)+}
+     …$ccl_goon', no{-), \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), \+ X = include(_, _, _), \+ X = '$gnu_folds'(_-}{++}
+     …, Es),
+    {--}{+( nb_current('$ccl_rc_own', error(syntax_error(cicilang_ast(_, line(Lo), _)), _)), integer(Lo), Lo >= ML -> nb_setval('$ccl_rc_own', none) ; true ),   % a stop after the directive, which the cut unit has not (1.6.208)
+    +}
+     …, dr_ir_warnings(F){--}{+, dr_pp_warnings+}
+     … dr_ir_warnings(F).{--}{+   % (the preprocessor's among them, 1.6.218)+}
+     …, ML).
+{--}{+%% ... the unit's items before the directive, one that has words among them
+dr_words_due(unit(Is), ML, Bs) :- integer(ML), ML > 0, \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), \+ X = include(_, _, _), \+ X = '$gnu_folds'(_), !.
++}
+  THEIRS: …{--}{+%% ... `all' of them where the read itself ended at the lost #include (pp_fatal_stop/1), and nothing that clang says at the end of a body
+%% whose closing brace the lost #include follows with no token between: the parser takes the brace by asking for the next token
+dr_cut_err(E) :- nb_current('$pp_cut_err', E), E \== none.
++}
+     …dr_words_before{--}{+(F, AST, ML) :- ( dr_words_upto(AST, ML, A1), dr_last_fn(A1, N) -> nb_setval('$ir_cut_fn', N) ; nb_setval('$ir_cut_fn', none) ), dr_words_before_(F, AST, ML), nb_setval('$ir_cut_fn', none).
+dr_words_upto(unit(Is), ML, unit(Js)) :- findall(I, ( member(I, Is), dr_item_before(I, ML) ), Js).
+dr_last_fn(unit(Is), N) :- reverse(Is, Rs), member(I, Rs), I \= directive(_, _), I \= '$spliced_files'(_), \+ ( I = include(_, _, X), X \= file(_, _, _) ), !, ( I = function(_, _, _, N, _, _, B) -> atom(N), B \== none ; I = include(_, _, file(P, _, U)), catch(ccl_own_header(P), _, fail), dr_last_fn(U, N) ).
+dr_words_before_+}
+     …ML) :- {--}{+( ML == all -> true ; +}
+     … ML > 0{--}{+ )+}
+     …, Bs), {--}{+( ML == all -> true ; +}
+     …'$gnu_folds'(_{--}{+) +}
+     …, Es0), {--}{+( ML == all -> true ; +}
+     … L < ML{--}{+ )+}
+     …dr_ir_warnings(F).
+{-dr_words_before-}{+dr_words_before_+}
+     …, ML).
+{--}{+dr_item_before(_, all) :- !.
++}
+######## 32 library/ccl_include.pl #2
+  BASE: 'ccl_kb_macros_key(V1, V) :- ccl_cmdline_key(CK), ccl_target_key(TK), ccl_config_key(GK),\n'
+  OURS: … :- ccl_cmdline_key({--}{+CK0), ccl_cmdline_said(CK0, +}
+  THEIRS: …ccl_kb_macros_key({--}{+Path, +}
+     … :- ccl_cmdline_key({--}{+Path, +}
+######## 33 library/ccl_ir.pl #4
+  BASE: "ir_xenter(E, s(L0, C0, P)) :- nb_getval('$ir_line', L0), ( nb_current('$ir_col', C0) -> true ; C0 = 1 ),\n"
+  OURS: …, C0, P{--}{+, B, Q+}
+     …= 1 ),{--}{+ ( nb_current('$ir_xnode', Q) -> true ; Q = none ),+}
+  THEIRS: …, C0, P{--}{+, B, O+}
+     …= 1 ),{-
+-}{+ ( nb_current('$ir_xown', O) -> true ; O = none ),
+
++}
+######## 34 library/ccl_ir.pl #5
+  BASE: "    ->  N = n(X, _, Kids), nb_setval('$ir_xstack', [Kids, Top1|Rest]), ( X = x(L, C) -> nb_setval('$ir_line', L), nb_setval('$ir_col', C) ; true ), P = yes\n    ;   P = no ).\nir_xleave(s(L0, C0, P)) :-"
+  OURS: … n(X, {-_-}{+B0+}
+     …, _, Kids{--}{+), ( Kids = ['$paren'-_|_] -> B = p(B0) ; B = B0 +}
+     …   P = no{--}{+, B = none ),
+    ( E = cast(_, _) -> ( B = p(Bc) -> true ; Bc = B ), nb_setval('$ir_xnode', cast(Bc)) ; nb_setval('$ir_xnode', none)+}
+     …= no ).{--}{+
+%% ... and left: its place and its first token's are kept for what is said of it after (san_last_at/2, 1.6.214)+}
+     …, C0, P{--}{+, B, Q+}
+     …P)) :-{--}{+ nb_getval('$ir_line', L1), nb_getval('$ir_col', C1), nb_setval('$ir_xlast', l(p(L1, C1), B)), nb_setval('$ir_xnode', Q),+}
+  THEIRS: … n(X, {--}{+B, Kids), ( X = x(+}
+     …X, _, {-Kids-}{+_), ( E = cast(_, _) ; E = index(_, _) ; E = bin(Op, _, _), memberchk(Op, ['+', '-']), catch(ccl_type_of(E, ET), _, fail), ET = ptr(_, _) ) -> nb_setval('$ir_xown', cast) ; nb_setval('$ir_xown', none) +}
+     …, C0, P{--}{+, _, O+}
+     …ir_xstack', St){--}{+, nb_setval('$ir_xown', O)+}
+     … true ).
+{--}{+%% A CONVERSION THAT THE TEXT DOES NOT SPELL HAS ITS OPERAND'S FIRST TOKEN'S PLACE (1.6.196; clang 23's implicit cast), and a cast
+%% that it spells its parenthesis's: `r = a' over a double and an int converts at `a', where it was at `='. The values that the
+%% last expressions made are kept with their places, a conversion's operand looked up among them (ir_op1/5)
+ir_xmade(V, s(_, _, yes, x(L, C), _)) :- atom(V), !, ( nb_current('$ir_xvals', Vs0) -> true ; Vs0 = [] ), ( Vs0 = [A, B1, C1|_] -> Vs = [A, B1, C1] ; Vs = Vs0 ), nb_setval('$ir_xvals', [V-x(L, C)|Vs]).
+ir_xmade(_, _).
+ir_xconv(V, s(L0, C0)) :- nb_current('$ir_xcols', on), \+ nb_current('$ir_xown', cast), nb_current('$ir_xvals', Vs), memberchk(V-x(L, C), Vs), !, nb_getval('$ir_line', L0), nb_getval('$ir_col', C0), nb_setval('$ir_line', L), nb_setval('$ir_col', C).
+ir_xconv(_, none).
+ir_xconvd(s(L, C)) :- !, nb_setval('$ir_line', L), nb_setval('$ir_col', C).
+ir_xconvd(_).
+
++}
+######## 35 library/ccl_ir.pl #6
+  BASE: "        (   I = init(_) -> ir_xp(Pq, '{', Pb), ir_xskip(Pb, ['}'], 2000, P2), F = F1\n"
+  OURS: …        ({--}{+   I = init(Its), nb_current('$san', on), ir_xitems(Its, Pq, P2, F, F1) -> true   % each item, its own columns (1.6.214)
+        ;+}
+  THEIRS: …I = init({-_-}{+Is+}
+     …(_) ->{--}{+ ( ir_xinit(Is, Pq, P2, Ks, []) -> true ;+}
+     …, P2), {-F-}{+Ks+}
+     …, F = {--}{+[] ), append(Ks, +}
+     … F = F1{-
+-}{+, F)
+
++}
+######## 36 library/ccl_ir.pl #7
+  BASE: ''
+  OURS: …{--}{+%% ... a braced list whose items the text writes one by one, with no designator
+ir_xitems(Its, P0, P, F, F1) :- is_list(Its), ir_xp(P0, '{', P1), ir_xitems_(Its, P1, P2, F, F1), ( ir_xp(P2, ',', P3) -> true ; P3 = P2 ), ir_xp(P3, '}', P).
+ir_xitems_([], P, P, F, F).
+ir_xitems_([item([], V)|Its], P0, P, F, F1) :- ( V = init(Js) -> ir_xitems(Js, P0, P1, F, F2) ; ir_xa(V, P0, P1, N), F = [V-N|F2] ), ( Its == [] -> P2 = P1 ; ir_xp(P1, ',', P2) ), ir_xitems_(Its, P2, P, F2, F1).
++}
+  THEIRS: …{--}{+%% ... A LIST'S ITEMS, each at its own place (1.6.196): the calls and the loads of `{ g(1), .b = x }' were at the declarator
+ir_xinit(Is, P0, P, [init(Is)-n(X, X, [])|Ks0], Ks) :- ir_xnext(P0, x(L, C, punct, '{'), P1), X = x(L, C), ir_xitems(Is, P1, P, Ks0, Ks).
+ir_xitems([], P0, P, Ks, Ks) :- ( ir_xp(P0, ',', P1) -> true ; P1 = P0 ), ir_xp(P1, '}', P).
+ir_xitems([item(Ds, X)|Is], P0, P, Ks0, Ks) :- ( Ds == [] -> P1 = P0 ; ir_xto(P0, '=', Pe), ir_xp(Pe, '=', P1) ),
+    ( X = init(Js) -> ir_xinit(Js, P1, P2, Ks0, Ks1) ; ir_xa(X, P1, P2, N), Ks0 = [X-N|Ks1] ), ( Is == [] -> P3 = P2 ; ir_xp(P2, ',', P3) ), ir_xitems(Is, P3, P, Ks1, Ks).
++}
+######## 37 library/ccl_ir.pl #11
+  BASE: ''
+  OURS: …{--}{+ir_type_text(T, S) :- compound(T), ir_holds_anon(T), catch(ir_anon_placed(T, T2), _, fail), !, ck_c_type_text(T2, S).   % (1.6.196)
+ir_type_text(base(Q, [union(Tag, _)]), Text) :- ccl_lang(cpp), atom(Tag), Tag \== anon, catch(ccl_resolve_type(base([], [typedef(Tag)]), base(_, [union(Tag1, _)])), _, fail), Tag1 == Tag, !,
+    ir_type_text(base(Q, [typedef(Tag)]), Text).   % C++'s union by its name, as a struct (1.6.196)
+ir_type_text(T, Text) :- compound(T), catch(ck_sub_term(N, T), _, fail), atom(N), sub_atom(N, _, 11, _, '_GLOBAL__N_'), !, catch(ck_c_type_text(T, T0), _, fail), atom(T0), ir_anon_ns_off(T0, Text).   % A TYPE OF AN UNNAMED NAMESPACE AS IT IS WRITTEN (1.6.196): `K k = 3;' is of `'K'', a named one's of `'n::Q'', where the words had the unit's own name, `'_GLOBAL__N_qn9pff.K'', another in each run
+ir_type_text(T, Text) :- compound(T), catch(ck_sub_term(N, T), _, fail), atom(N), sub_atom(N, B, _, _, '.local_'), B > 0, !, catch(ck_c_type_text(T, T0), _, fail), atom(T0), ir_local_off(T0, Text).   % a block's enumeration by the name that the program writes (1.6.214)
++}
+  THEIRS: …{--}{+ir_type_text(T, Text) :- T = base(_, [S]), ( S = typedef(_) ; S = vec(_, _, _) ; S = vector(_, _, _) ), ir_vec_text(T, Text0), !, Text = Text0.
+
++}
+######## 38 library/ccl_ir.pl #12
+  BASE: ''
+  OURS: …{--}{+ir_untypeof(base(Q, [typeof(X)]), T) :- catch(ccl_resolve_type(base([], [typeof(X)]), T0), _, fail), \+ T0 = base(_, [typeof(_)]), !, ( Q == [] -> T = T0 ; catch(ccl_add_quals(Q, T0, T), _, fail) -> true ; T = T0 ).
+ir_untypeof(ptr(Q, T0), ptr(Q, T)) :- !, ir_untypeof(T0, T).
+ir_untypeof(ref(Q, T0), ref(Q, T)) :- !, ir_untypeof(T0, T).
+ir_untypeof(rref(Q, T0), rref(Q, T)) :- !, ir_untypeof(T0, T).
+ir_untypeof(arr(N, T0), arr(N, T)) :- !, ir_untypeof(T0, T).
+ir_untypeof(T, T).
+ir_type_aka(base([], [typedef(K)]), Text) :- memberchk(K, ['$size_t', '$ptrdiff_t']), !, ir_fmt_tx(K, Text).
+ir_type_aka(S, Text) :- ir_size_aka(S, Text), !.   % clang's own type of a size (ir_sugar/2)
++}
+  THEIRS: …{--}{+ir_type_aka(T, Text) :- ir_vec_text(T, Text0), !, Text = Text0.
++}
+######## 39 library/ccl_ir.pl #14
+  BASE: ''
+  OURS: …{--}{+ir_expr_(id(N), _, _, _) :- ir_early(N), !, ir_fail(undeclared_use('$rc')).
++}
+  THEIRS: …{--}{+%% A CONST OBJECT OF STATIC STORAGE WHOSE VALUE THE FILE GIVES IS READ AS THE VALUE (1.6.196; clang's tryEmitAsConstant, C alone):
+%% `static const int K = 5; return K;' is `ret i32 5' and `k.b' of a const structure its item, where this lowering loaded each -- one
+%% instruction and one row of the line table more. The object is the file's own (`@N'), its type an integer's, const and not
+%% volatile, neither weak nor of a thread; an element of an array stays a load, as clang's
+ir_expr_(E, V, T, LL) :- ccl_lang(c), ir_const_read(E, N, T0), ir_lookup(N, loc(A, NT)), atom_concat('@', N, A), nonvar(NT), NT = base(Q, _), is_list(Q), memberchk(const, Q), \+ memberchk(volatile, Q),
+    ( T0 == own -> T = NT ; catch(ccl_type_of(E, T), _, fail) ), \+ ( T = base(Q1, _), is_list(Q1), memberchk(volatile, Q1) ), catch(ccl_is_integer(T), _, fail), \+ ir_gattr_any(N, NT, weak), catch(ccl_const_eval(E, V0), _, fail), integer(V0), catch(ccl_w_cast(T, V0, V1), _, fail), integer(V1), !, V = V1, ir_type(T, LL).
+
++}
+######## 40 library/ccl_ir.pl #15
+  BASE: "    ;   T1 = fn(_, _, _) -> ir_unavailable_call(id(N)), V = Addr, T = ptr([], T0), LL = ptr   % a function's name: one marked unavailable refused here too (1.6.25)\n"
+  OURS: … fn(_, {-_-}{+FPs+}
+     …_) -> {--}{+( ccl_lang(cpp), catch(cpp_set_bare(N, W), _, fail) -> ir_fail(W) ; true ), +}
+     …ir_unavailable_call(id(N){--}{+), ir_enif_value(N, FPs+}
+  THEIRS: …(N)), {--}{+ir_fn_value(Addr, +}
+     …N)), V{- = Addr-}{+)+}
+######## 41 library/ccl_ir.pl #17
+  BASE: "%% ... a value that was kept while the old one was dropped, converted before the drop and stored after it; a place's load is made after\n%% it, whose conversion is none (1.6.196)\nir_kept_convert(H, RT,"
+  OURS: …{-%% ... a value that was kept while the old one was dropped, converted before the drop and stored after it; a place's load is made after
+%% it, whose conversion is none (1.6.196)
+ir_kept_convert(H, RT, RL, LT, LL, V) :- ( H = at(_, _, _, _, _) -> V = H ; ir_convert(H, RT, RL, LT, LL, V) ).
+ir_kept_store(H, RT, RL, Slot, LT, LL, V) :- ( H = at(_, _, _, _, _) -> ir_given(H, RL, V0), ir_convert(V0, RT, RL, LT, LL, V1) ; V1 = H ), ir_store_slot(Slot, LT, LL, V1), ir_stored(Slot, LT, LL, V1, V).
+-}{++}
+  THEIRS: …{-%-}{+ir_expr_(bin(Op, A, B), V, T, LL) :- memberchk(Op, ['&&', '||']), nb_current('$ccl_vecs', yes), ir_vec_logic_ok(A, B), !, ir_vec_logic(Op, A, B, V, T, LL).   +}
+     …%% {-...-}{+clang's+}
+     …% ... {-a-}{+ext+}
+     …... a {-value-}{+vectors+}
+     …. a value {-that-}{+in+}
+     …a value that {-was kept while the old one was dropped, converted before the drop-}{+C+}
+     …the drop and {-stored after it; a place-}{+C+++}
+     …a place's {-load-}{+of+}
+     …place's load {-is-}{+both+}
+     …s load is {-made after
+%% it-}{+kinds+}
+     …%% it, {-whose-}{+lane+}
+     … it, whose {-conversion-}{+by+}
+     …, whose conversion {-is none-}{+lane+}
+     ….6.196)
+{-ir_kept_convert(H, RT, RL, LT, LL, V) :- ( H = at(_, _, _, _, _) -> V = H ; ir_convert(H, RT, RL, LT, LL, V) ).
+ir_kept_store(H, RT, RL, Slot, LT, LL, V) :- ( H = at(_, _, _, _, _) -> ir_given(H, RL, V0), ir_convert(V0, RT, RL, LT, LL, V1) ; V1 = H ), ir_store_slot(Slot, LT, LL, V1), ir_stored(Slot, LT, LL, V1, V).
+-}{++}
+######## 42 library/ccl_ir.pl #23
+  BASE: "    atom_concat(BinOp, '=', Op), ir_c_assignable(L), ir_expr(R, RV0, RT, RL), ir_lval(L, Slot, LT, LL), ir_arr_target(LT, operands(RT)), ir_binary_operands(BinOp, LT, LT, LL, RT, RT, RL), ir_compound_"
+  OURS: …, Op), {-ir_c_assignable-}{+ir_void_place(L), ir_c_placed+}
+     …, RL), {--}{+ir_lit_target(L, operands(RT)), +}
+     …, LL), {--}{+san_last_at(LK), +}
+     …(RT)), {--}{+ir_operand_shown(R, RT, RS), +}
+     …), ir_binary_operands(BinOp{--}{+, L+}
+     …LT, LL, {-RT-}{+R, RS+}
+     …, RT, RL{--}{+), ir_c_unconst(L+}
+     …LT, RT),{--}{+ ( nb_current('$san', on) -> san_last(LK, san_place(L, Slot, LT, 1)) ; true ),+}
+  THEIRS: …, operands(RT){--}{+), ( ( ir_vec_ll(LL) ; ir_vec_ll(RL) ) -> ir_vec_pair(BinOp, L, LT, LL, R, RT, RL) ; true +}
+     …1.6.105){-
+-}{+
+
++}
+######## 43 library/ccl_ir.pl #24
+  BASE: '    ir_operand_shown(A, TA, SA), ir_operand_shown(B, TB, SB), ir_binary_operands(Op, SA, TA, LA, SB, TB, LB), ir_arith_warn(Op, A, TA, B, TB), ir_int_fp_operands(Op, A, TA, B, TB), ir_prec_warn(Op, A,'
+  OURS: …    {--}{+( nb_current('$san', on), memberchk(Op, ['+', '-']) -> san_ptr_bounds(Op, A, VA, TA, LA, B, VB, TB, LB) ; true ),
+    +}
+     … ir_binary_operands(Op, {--}{+A, +}
+     …TA, LA, {--}{+B, +}
+     …, TB, LB{--}{+), ( Op == '-', LA == ptr, LB == ptr -> ir_sub_zero(B, TB) ; true ), ir_null_arith(A, B+}
+  THEIRS: …    {--}{+( ( ir_vec_ll(LA) ; ir_vec_ll(LB) ) -> ir_vec_pair(Op, A, TA, LA, B, TB, LB) ; true ),   % (1.6.196)
+    +}
+######## 44 library/ccl_ir.pl #28
+  BASE: ''
+  OURS: …{--}{+ir_lval_(member(E, _), _, _, _) :- ccl_lang(c), catch(ccl_type_of(E, ET), _, fail), ir_atomic_record(ET), ( ir_soft(atomic_member) -> ir_where(W), ir_rc_note(error(not_lowered(atomic_member), W)), fail ; ir_fail(atomic_member) ).   % (1.6.214; C17 6.5.2.3/5)
++}
+  THEIRS: …{--}{+ir_lval_(member(E, N), _, _, _) :- nb_current('$ccl_vecs', yes), atom(N), ir_vec_typed(E, VT, K), !, ir_vec_member_refused(N, VT, K).   % (1.6.196)
++}
+######## 45 library/ccl_ir.pl #31
+  BASE: "    ;   ir_expr(E, V0, ET, EL), ir_void_check(initializing, ET, T), ir_type(T, TL), ir_int_ptr_check(initializing, E, ET, T), ir_site(initializing, E, ir_convert(V0, ET, EL, T, TL, V)), ir_with_flag('"
+  OURS: …, ET, T{--}{+), ( ccl_lang(cpp) -> nb_setval('$ir_init_slot', Slot) ; true +}
+     …V) ).
+{--}{+ir_own_brace(T, E) :- ccl_lang(cpp), nonvar(E), E \= init(_), E \= int(_), E \= str(_), ccl_record_type(T), ccl_record_tag(T, A), catch(( ccl_type_of(E, T1), T1 \== unknown, ccl_unref(T1, T2), ccl_record_tag(T2, B) ), _, fail), A == B, !.
+ir_init_slice(T, E, deref(cast(ptr([], T), addr(E)))) :- compound(E), \+ E = init(_), catch(( cpp_class_of_type(T, C), \+ cpp_has_ctors(C), cpp_class_of_type_of(E, D) ), _, fail), D \== C, cpp_class_fits(D, C), !.
+%% CLANG'S LIST OF A COMPLEX'S TWO PARTS (1.6.196; its extension -- `float _Complex q = {3, 4}' --, `complex numbers'
+%% initialization' in its manual): two items are the real and the imaginary part, each converted to the component's type, a third ~~~ all(F, Args, _, _), nb_setval('$ir_sret_into', none).
+%% ... and of a conditional whose arms both make one, `(c ? f() : g()).h()', made where the arm taken makes it
+ir_cond_object(E, T, LL, P) :- ccl_lang(cpp), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ccl_resolve_type(T0, T), T = base(_, [struct(_, _)]), ir_init_in_place(T, E), ir_type(T, LL), ir_fresh(P), ir_alloca_typed(P, T), ir_init(P, T, E).
+ir_temp_call(N, R, Addr, T) :- atom(N), sub_atom(N, 0, 4, _, '$tmp'), nonvar(R), ( R = call(_, _) ; R = cond(_, _, _) ), ir_lookup(N, loc(Addr, T0)), T0 \= ref(_, _), T0 \= rref(_, _), ccl_resolve_type(T0, T), ( ir_sret_call(R, T) -> true ; R = cond(_, _, _), ir_init_in_place(T, R) ), !.
++}
+  THEIRS: …V) ).
+{--}{+%% CLANG'S LIST OF A COMPLEX'S TWO PARTS (1.6.196; its extension -- `float _Complex q = {3, 4}' --, `complex numbers'
+%% initialization' in its manual): two items are the real and the imaginary part, each converted to the component's type, a third
+%% and what follows clang's excess of a scalar; one item is the complex value itself. It was `initializer_of_a_scalar(...)', and at
+%% file scope `item(declaration(y))'
+ir_complex_items([item([], A0), item([], B0)|Xs], A, B, W) :- ir_unbraced(A0, A), ir_unbraced(B0, B), ( Xs == [] -> W = [] ; ir_excess_of(scalar, Xs, W) ).
+ir_unbraced(E0, E) :- ( nonvar(E0), E0 = init([item([], X)]) -> ir_warn(braced_scalar), E = X ; E = E0 ).
+
++}
+######## 46 library/ccl_ir.pl #32
+  BASE: '    append([Now, Late, Rs], Fwd00), ir_inst_lambdas(Name, Fwd00, Fwd0), ir_inst_marked(Fwd0, Name, Fwd1),\n'
+  OURS: …    {--}{+( nb_current('$ccl_cut_fn', Name) -> +}
+     …    append([Now{--}{+, Ks], Fwd00) ; append([Now, Ks+}
+     …Rs], Fwd00){--}{+ ),   % the words that wait for an end that the run did not meet are not said (1.6.218+}
+     …, Fwd00), {--}{+pp_cut/4)
+    +}
+  THEIRS: …    {--}{+( nb_current('$ccl_vecs', yes), member(w(psabi(_, _, _), _, _), Late) -> findall(W, ( member(W, Late), W = w(psabi(_, _, _), _, _) ), CGs), findall(W, ( member(W, Late), \+ W = w(psabi(_, _, _), _, _) ), Late1) ; CGs = [], Late1 = Late ),   % the code generation's own, after the rest (1.6.196, ir_psabi_on/0)
+    ( nb_current('$ir_cut_fn', Name) -> Fwd1 = Now ; +}
+     …append([Now, {-Late-}{+Late1+}
+     …, Late, Rs{--}{+, CGs+}
+     … Name, Fwd1){--}{+ )+}
+     …Name, Fwd1),{--}{+   % ... and none of those held where the unit ends at its closing brace by a fatal error (1.6.196, dr_words_before/2)+}
+######## 47 library/ccl_ir.pl #35
+  BASE: '    ir_expr(E, V0, T0, L0), ir_switch_operand(T0, L0), ir_switch_type(T0, PT, PL), ir_convert(V0, T0, L0, PT, PL, V), ir_unseq_stmt(switch(L, E, block(Is))),\n'
+  OURS: …, L0), {--}{+ir_switch_literal(E), +}
+     …L0), ir_switch_operand({--}{+E, +}
+  THEIRS: …, L0), {--}{+( ir_vec_ll(L0) -> ir_vec_shown(E, T0, TS) ; TS = T0 ), +}
+     …L0), ir_switch_operand({-T0-}{+TS+}
+######## 48 library/ccl_ir.pl #38
+  BASE: ''
+  OURS: …{--}{+%% ... a typeof's expression of such a type (1.6.214)
+ir_vm_typeof(T0, E) :- T0 = base(_, [typeof(X)]), ( X = unqual(E0) -> true ; E0 = X ), ( E0 = spelled(_, E) -> true ; E = E0 ), \+ ccl_type_term(E), ir_is_vm(T0).
+%% ... and the bounds of a typeof's type are evaluated once for the declarators of its declaration, `__typeof__(int[n++]) x, y;' (1.6.214; clang's VLASizeMap);
+%% a typeof's expression is once for each, as clang has it
+ir_vm_spec(Base, Vs, Vs1) :- Vs = [_, _|_], Base = base(_, [typeof(X)]), ccl_type_term(X), ir_vm_raw(X), !, ir_vm_eval(X, X1), ir_vm_put(Vs, typeof(X), typeof(X1), Vs1).
+ir_vm_spec(_, Vs, Vs).
+ir_vm_put(T, S, S1, S1) :- T == S, !.
+ir_vm_put(T, S, S1, T1) :- compound(T), !, T =.. [F|As], ir_vm_puts(As, S, S1, As1), T1 =.. [F|As1].
+ir_vm_put(T, _, _, T).
+ir_vm_puts([], _, _, []).
+ir_vm_puts([A|As], S, S1, [B|Bs]) :- ir_vm_put(A, S, S1, B), ir_vm_puts(As, S, S1, Bs).
++}
+  THEIRS: …{--}{+ir_vm_row(T) :- catch(ccl_resolve_type(T, arr(B, E)), _, fail), ( compound(B), \+ ccl_const_eval(B, _) -> true ; ir_vm_row(E) ), !.
++}
+######## 49 library/ccl_ir.pl #40
+  BASE: "    nb_setval('$ir_dbg_prologue', yes), ir_run_lines(Stores1), nb_setval('$ir_dbg_prologue', no), nb_setval('$ir_dbg_args', []),\n    ir_vm_params(Params),\n    ir_stmt(Body),\n"
+  OURS: …, []),{--}{+ ( nb_current('$san', on), Params = [param(ThT, this)|_] -> san_this(Name, FL, ThT, Stores1) ; true ),+}
+     …
+    ir_vm_params(Params),{--}{+ ir_incomplete_poison(Params0, Params), ir_rc_sig_poison,+}
+     …ir_vm_params(Params),
+    {--}{+( nb_current('$dr_wextra', yes), Body = block(BIs) -> nb_setval('$wx_outer', o(BIs, Params, Body)) ; true ), ir_wx(wx_indents(Name)), ir_wx(wx_founds(Params, Body)), ( ccl_lang(cpp) -> ir_wx(wx_lam_open(Name)), ir_wx(wx_ctor(Name)) ; true ), +}
+     …
+    ir_stmt(Body),{--}{+ ir_wx(wx_mis_end), ir_wx(wx_params(Params, Body)), ir_wx(wx_proto(Name, FL, Sto, Var)), ir_wx(wx_tauts(Body)), ir_wx(wx_uninit(Body)), ir_wx(wx_falls(Body)), ir_wx(wx_recursion(Name, Body)), ( ccl_lang(cpp) -> ir_wx(wx_lam_close(Name)) ; true ),+}
+  THEIRS: …
+    ir_vm_params(Params),{--}{+ ir_psabi_def(Sto, Ret, Params),+}
+######## 50 library/ccl_ir.pl #42
+  BASE: "    ir_ita_alias(Name, Sto, RetA, Params, Var, Sym), atomic_list_concat([Link, Vis, CCW, RLA, ' @', Sym, '(', Sig, ')', NkA, Coro, Sec, Pers, DbgAtt, ' {'], Head), nb_setval('$ir_dbg_sp', none), nb_se"
+  OURS: …    {--}{+( nb_current('$san', on) -> san_fn_mark(Ret, Params, Var, SnA) ; SnA = '' ), +}
+     …', NkA, {--}{+LfA, +}
+     …, Pers, DbgAtt{--}{+, SnA+}
+  THEIRS: …', NkA, {--}{+AuA, +}
+     …', off),{-
+-}{+
+
++}
+######## 51 library/ccl_ir.pl #43
+  BASE: ''
+  OURS: …{--}{+%% THE FLAGS THAT MARK A FUNCTION'S INSTRUCTIONS (1.6.214): the fast-math flags on each floating operation, as clang's builder writes
+%% them -- `fast' where -ffast-math's seven stand, else each by its own flag, `nnan ninf' of -ffinite-math-only --, and no
+%% `inbounds' under -fwrapv-pointer, whose addresses wrap. A line at a time, and none where the build has no such flag
+ir_flag_lines(B0, B) :- ir_strict_fp(X), !, maplist(ir_strict_line(X), B0, B).
+ir_flag_lines(B0, B) :- nb_current('$ccl_fopts', [_|_]), ir_fmf(F), ( ccl_fopt(ptrwrap, yes) -> W = yes ; W = no ), ( F \== '' ; W == yes ), !, maplist(ir_flag_line(F, W), B0, B).
+ir_flag_lines(B, B).
+ir_flag_line(F, W, L0, L) :- atom(L0), sub_a ~~~  ', Dy, ')']).
+%% ... the size that the function's own such parameter came with, where it asks no more than the attribute gave
+ir_pos_known(E0, K, V) :- ( E0 = paren(E) -> true ; E = E0 ), E = id(N), atom(N), catch(ccl_type_of(E, ptr(Q, _)), _, fail), is_list(Q), memberchk(gattr(poz(K0)), Q), memberchk(K0-K, [0-0, 1-1, 2-2, 3-3, 0-1, 3-2]), atom_concat('$pos_', N, SN), ir_expr(id(SN), V, _, _).
+%% ... a definition's such parameter is a constant pointer, clang's error
+ir_pos_const(Ps) :- forall(( member(P, Ps), arg(1, P, ptr(Q, _)), memberchk(gattr(pos(_, _, L)), Q), \+ memberchk(const, Q) ), ir_say(L, say('pass_object_size attribute only applies to constant pointer arguments', error, []))).
++}
+  THEIRS: …{--}{+%% A FUNCTION THAT RETURNS FROM TWO PLACES HAS ONE `ret', AT ITS CLOSING BRACE (`-g', C; 1.6.196; clang's EmitReturnBlock): a
+%% debugger stops at the brace after each `return', the value in its slot, where each `return' was a `ret' of its own and the
+%% brace had no row. One return alone stays where it is written, as clang's
+ir_ret_join(RL) :- ccl_log_back('$ir_body', B0), findall(x, ( member(X, B0), sub_atom(X, 0, 6, _, '  ret ') ), Rs), Rs = [_, _|_], \+ ( member(X, B0), sub_atom(X, _, _, _, ' musttail call ') ), !,
+    ir_ret_joined(B0, RL, B), reverse(B, B1), ccl_log_open('$ir_body'), forall(member(X1, B1), ccl_log_add('$ir_body', X1)), ir_emit(['ccl.ret:']), ir_set_term(no),
+    ( RL = ~~~ ['ret void']) ; atomic_list_concat(['  %ccl.retval = alloca ', RL], A), ccl_log_add('$ir_allocas', A), ir_ins(['%ccl.rv = load ', RL, ', ptr %ccl.retval']), ir_end(['ret ', RL, ' %ccl.rv']) ).
+ir_ret_join(_).
+ir_ret_joined([], _, []).
+ir_ret_joined([X|Xs], RL, Ys) :- atom_concat('  ret ', R, X), !, ( findall(P, sub_atom(R, P, _, _, ', !dbg '), Ps), Ps \== [] -> last(Ps, P1), sub_atom(R, 0, P1, _, V), sub_atom(R, P1, _, 0, D) ; V = R, D = '' ), atom_concat('  br label %ccl.ret', D, J),
+    ( RL == void -> Ys = [J|Ys1] ; atomic_list_concat(['  store ', V, ', ptr %ccl.retval', D], S), Ys = [J, S|Ys1] ), ir_ret_joined(Xs, RL, Ys1).
+ir_ret_joined([X|Xs], RL, [X|Ys]) :- ir_ret_joined(Xs, RL, Ys).
++}
+######## 52 library/ccl_pp.pl #4
+  BASE: "pp_directive_(define, Rest, Body, L, Ls, Ls, Out0, Out) :- ( nb_current('$pp_top', yes) -> true ; nb_current('$pp_spelled_out', yes), pp_says(_) ), pp_define_fault(Rest, Ws), !, pp_define_refuse(Ws, L"
+  OURS: …pp_pass(Body, L{--}{+, Ls+}
+     …pp_ftm_note(Rest), {--}{+pp_dd(define, Rest, L, Out0, Out1), +}
+     …Body, L, {-Out0-}{+Ls, Out1+}
+     …pp_pass(Body, L{--}{+, Ls+}
+     …pp_ftm_note(Rest), {--}{+pp_dd(undef, Rest, L, Out0, Out1), +}
+     …Body, L, {-Out0-}{+Ls, Out1+}
+     …L, Ls, {-Ls-}{+Ls1+}
+     …) :- !{--}{+, pp_dd(include, Rest, L, Out0, Out1)+}
+     …Body, L, {-Out0-}{+Out1+}
+     …, Out0, Out{--}{+), pp_after_cut(Ls, Ls1+}
+     …L, Ls, {-Ls-}{+Ls1+}
+     …) :- !{--}{+, pp_dd(include_next, Rest, L, Out0, Out1)+}
+     …Body, L, {-Out0-}{+Out1+}
+     … Out0, Out){--}{+, pp_after_cut(Ls, Ls1)+}
+  THEIRS: …L, Ls, {-Ls-}{+Ls1+}
+     … Out0, Out){--}{+, pp_cut_rest(Ls, Ls1)+}
+     …L, Ls, {-Ls-}{+Ls1+}
+     … Out0, Out){--}{+, pp_cut_rest(Ls, Ls1)+}
+######## 53 library/ccl_pp.pl #7
+  BASE: ''
+  OURS: …{--}{+pp_cond_end :- pp_is_cut, !.
++}
+  THEIRS: …{--}{+pp_cond_end :- nb_current('$pp_cut', cut(_)), !.
+
++}
+######## 54 library/ccl_recover.pl #1
+  BASE: "ir_rc_redo(switch(L, X, S), _, Sn) :- !, ir_rc_drop(Sn), ( S = block(Is) -> true ; Is = [S] ),\n    nb_setval('$ir_rc_pt', none), ir_rc_part(( ir_line(L), ir_expr(X, _, T0, L0), ir_switch_operand(T0, L"
+  OURS: …!, ir_rc_drop(Sn{--}{+), nb_setval('$ir_rc_sw', L+}
+     …ir_line(L), {--}{+( ccl_lang(c), ir_inc_value(X, n(XA, _, _)), ir_rc_try(X, XE), \+ ( nonvar(XE), ir_rc_class(XE, clang, _) ) -> ir_fail(switch_operand(XA)) ; true ), +}
+     …, L0), {--}{+ir_switch_literal(X), +}
+     …L0), ir_switch_operand({--}{+X, +}
+     …[X]),
+    {-( -}{++}
+     …', PT1),{--}{+
+    ir_impl_in(Im), ir_env_push, ir_loop_push(le, none), ir_rc_cases(Is), ir_loop_pop, ir_env_pop, ir_impl_out(Im),   % its labels' duplicates at its end, as clang's ActOnFinishSwitchStmt says them (1.6.214)
+    (+}
+     … ; true ){-,
+    ir_env_push, ir_loop_push(le, none), ir_rc_cases(Is), ir_loop_pop, ir_env_pop-}{++}
+  THEIRS: …, L0), {--}{+( ir_vec_ll(L0) -> ir_vec_shown(X, T0, TS) ; TS = T0 ), +}
+     …L0), ir_switch_operand({-T0-}{+TS+}
+     … ir_loop_pop, ir_env_pop.{-
+-}{+
+
++}
+######## 55 library/ccl_recover.pl #2
+  BASE: 'dr_en(_, mcands(Ws), F) :- !, forall(member(c(L, T), Ws), dr_note_line(F, L, [T])).\ndr_en(_, tcands(N, L, CN, Ws), F) :- !, findall(LT, member(c(at(LT), _), Ws), LTs), dr_en_back(F, L, Rs0), exclude(d'
+  OURS: …{--}{+dr_en(_, inc(N, P), F) :- !, dr_en_toks(F, Ts), member(K, [struct, class, union]), dr_en_first_tag(Ts, K, N, 1000000000, L0), !,
+    ( P == none -> dr_note_line(F, L0, ['\'', N, '\' is incomplete']) ; dr_note_line(F, L0, ['\'', N, '\' is not defined, but forward declared here; conversion would be valid if it was derived from \'', P, '\'']) ).   % a pointer to a class declared alone (1.6.214, cpp_inc_note/3)
++}
+     …, Ws), {--}{+( ( T = disabled(_) -> dr_en_cand(T, Tx) ; Tx = [T] ), +}
+     …F, L, {-[T]-}{+Tx) +}
+     …, forall(member({--}{+W, Ws), ( W = n(_, _) -> dr_en(none, gnotes([W]), F) ; W = +}
+     …P, T),{- Ws), (-}{++}
+     … ) -> {--}{+( T = disabled(_) -> dr_en_cand(T, Tx) ; Tx = [T] ), dr_note_line(F, L0, Tx) ; true )).
+dr_en(_, cands_at(Ws), F) :- !, forall(member(c(L0, T), Ws), +}
+     …, L0, [{--}{+'candidate function not viable: ', +}
+     …, [T]){--}{+).
+dr_en(E,+}
+     … [T]) {-;-}{+inst(C,+}
+     …T]) ; {-true-}{+L),+}
+     …) ; true {--}{+F) :- catch('$cpp_nest_bad'(C), _, fail), !, dr_ci_notes([m(C, L)], F), dr_en_value(E, F).   % (1.6.214, cpp_nested_try/3)
+dr_en(E, inst(C, L), F) :- !, dr_class_spelled(C, S), dr_note_line(F, L, ['in instantiation of template class \'', S, '\' requested here']).
+dr_en(_, gone(Ns), F) :- !, forall(member(N, Ns), dr_en_gone(N, F+}
+     …constructor)' ; {--}{+K == default -> Kw = ' (the implicit default constructor)' ; +}
+     … '' ),{--}{+ ( K == whole -> dr_note_line(F, L, [T]) ;+}
+     … T]) ){--}{+ )+}
+     …) )).
+{--}{+dr_en(E, insts(Cs, Nt, _), F) :- !, dr_ci_notes(Cs, F), ( E = error(not_lowered(W), _), cpp_pure_word(W, C1), cpp_pure_term(C1, P) -> dr_en(E, P, F) ; dr_en(E, Nt, F) ).   % an error of a class template's instance (1.6.214, cpp_instance_faults/4)
+dr_en(_, gnotes(Ns), F) :- !, forall(member(n(At, Ps), Ns), ( dr_en_part_line(At, F, L) -> dr_note_line(F, L, Ps) ; true )).
+dr_en(_, math_using(N, TL, H), F) :- !, ccl_resolve_include(system(H), F, P), atom_concat(V, H, P), atomic_list_concat([V, '__math'], D), directory_files(D, Fs0), atom_concat(N, '(', NP), atomic_list_concat(['::', N, ';'], UN),
+    member(F0, Fs0), sub_atom(F0, _, 2, 0, '.h'), atomic_list_concat([D, '/', F0], TF), dr_file_lines(TF, Ss), nth1(TL, Ss, S0), dr_en_holds(S0, NP), !, dr_file_lines(P, Us), nth1(UL, Us, S1), dr_en_holds(S1, 'using std::__math'), dr_en_holds(S1, UN), !,
+    dr_note_line(TF, TL, ['target of using declaration']), dr_note_line(P, UL, ['using declaration']).   % (1.6.196, cpp_math_target/3)
++}
+  THEIRS: …constructor)' ; {--}{+K == default -> Kw = ' (the implicit default constructor)' ; +}
+     …]) )).{-
+-}{+
+
++}
+######## 56 library/ccl_recover.pl #3
+  BASE: "cpp_rc_cands(error(not_lowered(W), _), _, X) :- ( W = no_constructor(C, N) ; W = no_matching_ctor(C), N = none ), \\+ ( nb_current('$ir_fail_note', Nt), Nt \\== none ), atom(C), \\+ sub_atom(C, _, _, _, "
+  OURS: …; W = {--}{+member_not_constructed(_, C, N) ; W = base_constructor(C), N = none ; W = +}
+     …W = no_matching_ctor({--}{+C0), atom(C0), ( sub_atom(C0, B0, 1, _, '[') -> sub_atom(C0, 0, B0, _, C), N = 0 ; C = C0, N = none ) ; W = class_cast_no_ctor(_, _, +}
+     …fail),
+    ( {-( -}{++}
+     …N == 0{- ; X = var(_, _, none) )-}{++}
+     … [] ; {-ck_sub_term-}{+cpp_rc_made_of+}
+     …] ; ck_sub_term({-Y-}{+X+}
+     … ck_sub_term(Y, {-X)-}{+C+}
+     …, X), {-nonvar-}{+As) -> true ; cpp_rc_braced_args+}
+     …X), nonvar({-Y)-}{+X+}
+     …nonvar(Y), {-Y = ctor(As)-}{+C+}
+     …ctor(As), {-is_list(-}{+N, +}
+     …_, fail),{- \+ -}{+
+    cpp_rc_ctor_cands+}
+     …, \+ ({- member(M-}{+C+}
+     …member(M, Ms{-), nonvar(M), M = template(_, _, _) ),
+    findall(c(L, Ps, V), ( member(ctor(L, Qs, Ps, _, _), Ms), integer(L), ( cpp_ctor_va_q(Qs) -> V = true ; V = false ) ), Us), ( member(c(_, [P], _), Us), cpp_rc_copies(P, C, K1), K1 == ref -> I1 = [] ; I1 = [c(class, copy, false)] ),
+    ( ( member(c(_, [P2], _), Us), cpp_rc_copies(P2, C, _) ; member(D, Ms), nonvar(D), functor(D, dtor, _) ; member(method(_, _, _, operator('='), _, _, _), Ms) ) -> I2 = [] ; I2 = [c(class, move, false)] ),
+    append([Us, I1, I2]-}{++}
+     …K, T),{--}{+   %+}
+     …, T), {--}{+(clang adds a template last)
+        +}
+     … [copy, move{--}{+, default+}
+     …= Ps1 ; {--}{+Ps1 = tm(_, _) -> K = whole ; +}
+     …= none ),{--}{+ ( Ps1 = tm(TPs1, Ps2) -> once(cpp_rc_tmpl_why(TPs1, Ps2, V1, As, N1, S0, T1)), ( atom_concat('candidate function template', T2, T1) -> atom_concat('candidate constructor template', T2, T) ; T = T1 ) ;+}
+     … S0, T){--}{+ )+}
+     … k(0, {-_-}{+D0+}
+     … -> ( {-L1-}{+D0+}
+     … ( L1 ={--}{+:+}
+     … L1 == {-class-}{+0+}
+     … I) ; {--}{+L1 == class -> +}
+     …k(0, 1{--}{+, I) ; S = k(0, 2+}
+  THEIRS: … N1 ), {--}{+( +}
+     …, _, fail{--}{+) -> true ; catch(ccl_tag(C, D0), _, fail), D0 = [_|_], Ms = [] +}
+     …)] ),
+    {--}{+( Us == [] -> I3 = [c(class, default, false)] ; I3 = [] ), +}
+     …, I1, I2{--}{+, I3+}
+     … [copy, move{--}{+, default+}
+     …), Ws0),{-
+-}{+
+
++}
+######## 57 library/ccl_recover.pl #4
+  BASE: "cpp_rc_ctor_why(K, _, _, _, N, k(1, D, O), T) :- memberchk(K, [copy, move]), N =\\= 1, !, ( N < 1 -> D = 1, O = 0 ; D is N - 1, O = 1 ), atomic_list_concat(['requires 1 argument, but ', N, ' were provi"
+  OURS: …{--}{+cpp_rc_is_tm(c(_, Ps, _)) :- compound(Ps), Ps = tm(_, _).
++}
+     …, O = {-0-}{+1+}
+     …, O = {-1-}{+0+}
+     … k(0, {-0-}{+1+}
+     …, T).
+{--}{+cpp_rc_ctor_why(default, _, _, _, N, k(1, N, 2), T) :- !, ( N =:= 1 -> Be = was ; Be = were ), atomic_list_concat(['requires 0 arguments, but ', N, ' ', Be, ' provided'], T).
++}
+  THEIRS: …, T).
+{--}{+cpp_rc_ctor_why(default, _, _, _, N, k(1, N, 1), T) :- !, ( N =:= 1 -> Be = was ; Be = were ), atomic_list_concat(['requires 0 arguments, but ', N, ' ', Be, ' provided'], T).
++}
+######## 58 library/ccl_syntax.pl #4
+  BASE: "ccl_specs(Env, Sc, St0, Q0, S0, St, Q, S) --> ccl_id('_Alignas'), ccl_p('('), ccl_align_arg(E), ccl_p(')'), !, ccl_specs(Env, Sc, St0, [aligned(E)|Q0], S0, St, Q, S).   % `_Alignas(16) int x', `_Align"
+  OURS: …S) -->{--}{+ ccl_line(L),+}
+     …)'), !{--}{+, { ccl_alignas_at(E, L) }+}
+     …-> ccl_c23, {--}{+ccl_line(L), +}
+     …)'), !{--}{+, { ccl_alignas_at(E, L) }+}
+     …-> ccl_cpp, {--}{+ccl_line(L), +}
+     …)'), !{--}{+, { ccl_alignas_at(E, L) }+}
+  THEIRS: …S) -->{--}{+ ccl_line(AL),+}
+     …)'), !{--}{+, { ccl_alignas_note(E, AL) }+}
+     …-> ccl_c23, {--}{+ccl_line(AL), +}
+     …)'), !{--}{+, { ccl_alignas_note(E, AL) }+}
+     …-> ccl_cpp, {--}{+ccl_line(AL), +}
+     …)'), !{--}{+, { ccl_alignas_note(E, AL) }+}
+######## 59 library/ccl_syntax.pl #6
+  BASE: "ccl_vec_note(S, S) :- ( S = [tok(id, W, _), tok(p, '(', _)|R], ccl_vec_word(W, K), phrase(ccl_cond_expr(E), R, [tok(p, ')', _)|_]), E \\= str(_), E \\= float(_) -> nb_setval('$ccl_vec', vec(K, E)) ; tru"
+  OURS: …{-ccl_vec_note-}{+ccl_vec_word+}
+     …ccl_vec_note({-S-}{+neon_vector_type+}
+     …ccl_vec_note(S, {-S-}{+neon+}
+     …(S, S){- :- -}{+.   ccl_vec_word+}
+     …) :- ({- S = [tok(id, W, _), tok(p, -}{++}
+     …tok(p, '{-(-}{+__neon_vector_type__+}
+     … '(', {-_-}{+neon+}
+     …(', _){-|R]-}{+.   ccl_vec_word(neon_polyvector_type+}
+     …)|R], {--}{+neon).   +}
+     …R], ccl_vec_word({-W, K), phrase(ccl_cond_expr(E), R, [tok(p, -}{++}
+     …tok(p, '{-)-}{+__neon_polyvector_type__+}
+     … ')', {-_)|_]), E \= str(_), E \= float(_) -> nb_setval('$ccl_vec', vec(K, E)) ; true -}{+neon+}
+     … ).   % {-a-}{+<arm_neon.h>'s,+}
+     ….   % a {-string-}{+by+}
+     …% a string {-or a floating number is no-}{+the+}
+     … is no count{-: clang's `vector_size attribute requires an integer constant', said-}{++}
+     …said of the {-tokens-}{+elements+}
+     … (1.6.{-169; the lowering refused the type, `not lowered yet'-}{+214+}
+  THEIRS: …_)|_]){-,-}{+ -> ( (+}
+     …]), E {-\-}{++}
+     …= str(_){-,-}{+ ;+}
+     …_), E {-\-}{++}
+     … float(_) {--}{+) +}
+     …(_) ->{--}{+ ( K == ext -> ccl_refuse(['ext_vector_type attribute requires an integer constant']) ; true ) ; ccl_undecl_attr(E),+}
+     …(K, E){--}{+) +}
+     … lowered yet'){-
+-}{+
+
++}
+######## 60 library/ccl_syntax.pl #7
+  BASE: "ccl_vec_take(T000, T) :- ccl_as_take(T000, T00), ccl_mode_take(T00, T0), ( nb_current('$ccl_vec', vec(K, E)) -> nb_setval('$ccl_vec', none), ccl_vec_type(K, E, T0, T) ; T = T0 ).   % GCC's mode first,"
+  OURS: …vec(K, E{--}{+, L+}
+     …)) -> {-nb_setval-}{+b_setval+}
+     …ccl_vec_type(K, E{--}{+, L+}
+     ….6.103)
+{--}{+%% ... AND AMONG THE SPECIFIERS IT IS THEIR TYPE'S (1.6.196; GCC's manual, Attribute Syntax; clang's distributeTypeAttrs): `int
+%% __attribute__((vector_size(16))) *p' is a pointer to a vector and `int __attribute__((vector_size(8))) f(void)' returns one;
+%% the attribute waited for the declarator's type, which was no plain one, and was dropped with no word
+ccl_vec_specs(S0, S) :- ( nb_current('$ccl_vec', vec(K, E, L)), \+ ( nb_current('$ccl_mode', M), M \== none ) -> b_setval('$ccl_vec', none), +}
+     …ccl_vec_type(K, E{--}{+, L, base([], S0), base(_, S)) ; S = S0 ).
+ccl_vec_type(neon, E, L, base(Q, S), T) :- !, ccl_vec_type(size, bin('*', E, sizeof_type(base([], S))), L, base(Q, S), T).   % N elements (1.6.214)
+ccl_vec_type(K, E, L, T0, T) :- ccl_vec_bad(K, E, T0, W), !, T = T0, ( ccl_prog_text -> ccl_here(F, _), ccl_gnu_note(w(F, L, W, error, f(T0, E)-vec)) ; true ).
+ccl_vec_type(K, E, _+}
+     …_, _, {--}{+_, +}
+     …, T).
+{--}{+%% ... clang's errors of an element that no vector has and of a count (Sema::BuildVectorType and BuildExtVectorType), the attribute
+%% dropped: each left the type as it was, or was refused by the lowering's own word
+ccl_vec_bad(K, _, T0, W) :- ( catch(ccl_resolve_type(T0, T), _, fail) -> true ; T = T0 ), ccl_vec_bad_elem(T, K), !, ( catch(ir_type_aka(T0, A), _, fail) -> true ; ck_c_type_text(T0, A) ), ( sub_atom(A, _, 1, 0, ')'), sub_atom(A, _, _, _, ' (aka ') -> Q = '' ; Q = '\'' ), atomic_list_concat(['invalid vector element type \'', A, Q], W).
+ccl_vec_bad(K, E, T0, W) :- ( catch(ccl_const_eval(E, V), _, fail), ( integer(V) ; V = big(_) ) -> ccl_vec_bad_count(K, V, T0, W) ; ccl_lang(c), K ~~~ n(_, _, _), _).
+ccl_vec_bad_elem(arr(_, _), _).
+ccl_vec_bad_elem(base(_, S), K) :- member(X, S), ( compound(X), functor(X, F, _), memberchk(F, [struct, union, enum, enum_class, class, vec, vector]) ; memberchk(X, [void, '_Complex']) ; K == size, memberchk(X, ['_Bool', bool]) ), !.
+ccl_vec_bad_count(_, V, _, 'vector must have non-negative size') :- integer(V), V < 0, !.
+ccl_vec_bad_count(_, V, _, 'zero vector size') :- V == 0, !.
+ccl_vec_bad_count(_, V, _, 'vector size too large') :- ( V = big(_) ; V >= 2305843009213693952 ), !.
+ccl_vec_bad_count(size, V, T, 'vector size not an integral multiple of component size') :- catch(ccl_size_align(T, S, _), _, fail), integer(S), S > 0, V mod S =\= 0.
++}
+  THEIRS: …K, E, {--}{+T0, _) :- ccl_vec_fault(K, E, T0, W), !, ccl_refuse(W).
+ccl_vec_type(K, E, +}
+     …) :- !{--}{+, nb_setval('$ccl_vecs', yes)+}
+     …, T).
+{--}{+%% AMONG THE SPECIFIERS IT IS THE BASE TYPE'S (1.6.196; GCC's manual, Attribute Syntax: an attribute of the specifiers relates to the
+%% declaration, each declarator of it, and clang applies it to the type that they name): `int __attribute__((vector_size(16))) a, b, *p;'
+%% are two vectors and a pointer to one, and a type name has one too, `(int __attribute__((vector_size(16)))){1, 2, 3, 4}'. The note was
+%% the first declarator's, and none of a pointer's: b was an int, with no word, and p an int's pointer. The specifiers of a type name
+%% or of a parameter inside another declaration keep that one's note apart
+ccl_vec_open(Scope, V) :- ( nb_current('$ccl_vec', V0) -> true ; V0 = none ), ( me ~~~ base(_, [S]), compound(S), ( functor(S, F, _), memberchk(F, [struct, union, vec]) ; K == size, functor(S, enum, _) )
+    ; R = base(_, Ss), is_list(Ss), ( memberchk(void, Ss) ; memberchk('_Complex', Ss) ; K == size, ( memberchk(bool, Ss) ; memberchk('_Bool', Ss) ) ) ), !.
+ccl_vec_scalar(base(_, Ss)) :- is_list(Ss), Ss \== [], \+ ( member(S, Ss), compound(S), S \= enum(_, _) ).
+%% an object's value, which no constant expression reads: a name that the program declares, not one of a template's
+ccl_vec_no_constant(id(N)) :- atom(N), catch(ccl_type_of(id(N), T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), R = base(Q, _), \+ memberchk(const, Q), \+ memberchk(constexpr, Q), !.
++}

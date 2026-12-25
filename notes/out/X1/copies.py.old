@@ -1,0 +1,28 @@
+C = 'library/ccl_cpp.pl'; X = 'library/ccl_cpp_expr.pl'; N = 'library/ccl_cpp_init.pl'; V = 'library/ccl_cpp_overload.pl'; S = 'library/ccl_cpp_stmt.pl'; I = 'library/ccl_ir.pl'; K = 'library/ccl_check.pl'; R = 'library/ccl_recover.pl'; G = 'test/c/group207/R/'
+def g(*a): return [G + n for n in a]
+COPIES = [
+ ('X1-1', X, "( nb_current('$cpp_copy_init', C) -> How = copied ; How = ctor(As00) )", "How = ctor(As00)", g('convcopy.cpp', 'convcopy2.cpp'), "a global's copy-initialization asks the constructors first, as a direct one's"),
+ ('X1-2', N, "( K == copy -> MW = '$copied'(MT) ; MW = MT )", "MW = MT", g('convcopy.cpp', 'convcopy2.cpp'), "a default member initializer's `= E' is placed as a direct initialization"),
+ ('X1-3', V, "-> R = '$refused'(silent) ; R = E ) ), Rs).", "-> R = E ; R = E ) ), Rs).", g('dfltonce.cpp'), "a refused default argument is said again at the call"),
+ ('X1-4', N, "cpp_rt_array_place(S) :- ccl_string_item(S), !.", "cpp_rt_array_place(S) :- ccl_string_item(S), fail, !.", g('strfold.cpp'), "an element of a literal is no constant place, and the object is made of its raw braces"),
+ ('X1-9', 'library/ccl_cpp_class.pl', "nb_setval('$ir_fail_note', none), cpp_rc_softs(Fs) ).", "true ).", g('enumlater.cpp', 'enumlater3.cpp'), "a class's enumerator that the read leaves is said by none"),
+ ('X1-6', N, "!, forall(cpp_lit_plus_in(I0, S), cpp_warn(str_plus(S))).", "!, true.", g('strfold.cpp', 'trapwords.cpp'), "the words of an initializer that the evaluator replaces are lost"),
+ ('X1-7', I, "ir_gconst(addr(index(S, int(K))), T, C) :- ccl_string_item(S),", "ir_gconst(addr(index(S, int(K))), T, C) :- S = str(_),", g('strfold.cpp'), "an element's address of a wide literal at file scope"),
+ ('X1-8', S, "cpp_stmts(_, [S0|_], _) :- cpp_enum_deferred(S0), fail.", "cpp_stmts(_, [_|_], _) :- fail.", g('enumlater.cpp'), "a block's enumerator that the read leaves is asked no more"),
+ ('X1-10', R, "memberchk(F, [enum, enum_class]), !,   % a block's enumeration of which", "memberchk(F, [enum, enum_class]), fail, !,   % a block's enumeration of which", g('enumlater.cpp'), "the enumerators of a refused enumeration are declared by none"),
+ ('X1-11', N, "( nb_current('$cpp_enum_fixed', yes) -> MW", "( fail -> MW", g('enumlater.cpp'), "an enumeration of a fixed type has the words of one of none"),
+ ('X1-12', X, "A1 = arr(_, _) -> ST = AT", "A1 = arr(_, _), fail -> ST = AT", g('castarr.cpp', 'castarr2.cpp'), "a const_cast to an array's reference reads the operand's pointer"),
+ ('X1-13', X, "\\+ ( catch(( ccl_const_eval(M, VM), ccl_const_eval(N, VN) ), _, fail), VM \\== VN ), cpp_cast_similar(P, Q)", "cpp_cast_similar(P, Q)", g('castarr.cpp'), "arrays of two bounds are similar"),
+ ('X1-14', X, "; \\+ cpp_op_operand(A), A1 = A ),   % ... a plain struct's is no conversion", "; A1 = A ),   % ... a plain struct's is no conversion", g('subplain.cpp', 'subplain2.cpp'), "a plain struct subscripted is C's word"),
+ ('X1-15', X, "\\+ ( X1 = id(PN), ccl_arr_param(PN) ), ", "", g('szparam.cpp'), "sizeof of a parameter with no bound is refused"),
+ ('X1-16', X, "nb_current('$cpp_in_lib', no), \\+ cpp_trap_not_char(A),", "nb_current('$cpp_in_lib', no),", g('trapwide.cpp', 'trapu8.cpp'), "a wide string is a trap's"),
+ ('X1-17', S, "K1 \\== K, \\+ ( CE = id(N), cpp_enum_lists(K, N) )", "K1 \\== K", g('swscope.cpp'), "a case's enumerator is another scope's of its name"),
+ ('X1-18', I, "catch(ccl_enum_values(Es, 0, [], Xs0), _, fail) -> Xs = Xs0", "fail -> Xs = Xs0", g('swscope.cpp'), "an enumeration's bits are another's values"),
+ ('X1-19', K, "\\+ ( Sto == extern, ck_static_vla_said(N) )", "true", g('staticvla.cpp'), "a static member's bound is said at its class's line too"),
+ ('X1-21', R, "cpp_record_faults(L, R, Ms, Fs), Fs \\== [], !, cpp_rc_record_said", "cpp_record_faults(L, R, Ms, Fs), Fs \\== [], fail, !, cpp_rc_record_said", g('incunion.cpp', 'increc.cpp'), "a record with a member's fault is no record to what follows"),
+ ('X1-22', S, "cpp_record_faults(L, none, Ms, Fs), Fs = [f(L1, W, Nt, _)|_], !,", "cpp_record_faults(L, none, Ms, Fs), Fs = [f(L1, W, Nt, _)|_], fail, !,", g('incblock.cpp'), "a block's record with a member's fault"),
+ ('X1-23', C, "cpp_record_fault(L, _, Ms, F) :- member(M, Ms), nonvar(M),", "cpp_record_fault(L, _, Ms, F) :- member(M, Ms), nonvar(M), fail,", g('incunion.cpp', 'increc.cpp'), "a member of a record that the record holds"),
+ ('X1-24', N, "cpp_copy_init_users(initializing, T, I, GL), cpp_global_class_none(GL, T, C, I) ; true ),", "cpp_copy_init_users(initializing, T, I, GL) ; true ),", g('convnone.cpp'), "a global's value that nothing converts has the constructor's parameter's words"),
+ ('X1-25', C, "( X0 \\= init(_), cpp_record_scalar(T1, X, X1, W) -> true", "( cpp_record_scalar(T1, X, X1, W) -> true", g('dmiagg.cpp'), "a braced value of an aggregate member is a conversion to it"),
+ ('X1-26', C, "cpp_dflt_fault(T, X0, W) :- \\+ cpp_static_type(T, _), (", "cpp_dflt_fault(T, X0, W) :- (", ['test/c/group196/J/staticinit1.cpp'], "a static member's initializer in the words of a default member initializer, the class lost (area J's fixture)"),
+]

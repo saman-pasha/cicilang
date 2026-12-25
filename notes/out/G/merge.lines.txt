@@ -1,0 +1,802 @@
+sent qGt25162841 to helper-3 (lists G), 16:28 UTC
+25-16:31 9bbdda58 qGt25162841 lists G | 95 of 246 not ok | again: 95 of 95 not ok | 178 s, 55 GB free, load 3
+95 wanted 95 found
+DIFF G missinc|w|missinc4.c|-iframework fwg
+    @@ -1,2 +1 @@
+    -exit 1
+    -Nxt.h:1: fatal error: 'Nxt/Nxt.h' file not found
+    +exit 0
+DIFF G missinc|w|missinc7.c
+    @@ -2,0 +3 @@
+    +missinc7.c:1: warning: implicit conversion from 'int' to 'char' changes value from 300 to 44 [-Wconstant-conversion]
+DIFF G missinc|w|missinc8.c
+    @@ -2,3 +1,0 @@
+    -mi_own.h:3: warning: 'A' macro redefined [-Wmacro-redefined]
+    -mi_own.h:2: note: previous definition is here
+    -mi_own.h:6: warning: format specifies type 'char *' but the argument has type 'int' [-Wformat]
+DIFF G incnext|r|incnext1.c|-isystem sysg/compat
+    @@ -1,3 +1,3 @@
+    -exit 0
+    -3 4 5 3
+    -
+    +build: 1
+    +incnext1.c:4: error: use of undeclared identifier 'u_int'
+    +incnext1.c:4: error: use of undeclared identifier 'x'
+DIFF G decnan|e|decnan1.c|-std=c23
+    @@ -23,338 +23,338 @@
+    -f64 fc00000010000000
+    -f128 fc000000010000000000000000000000
+    -d32 7c000000
+    -d64 7c00000000000000
+    -d128 7c000000000000000000000000000000
+    -d32 fc000000
+    -d64 fc00000000000000
+    -d128 fc000000000000000800000000000000
+    -l32 7c000000
+    -l64 7c00000000000000
+    -l128 7c000000000000000000000000000000
+    -l32 7c000000
+    -l64 7c00000000000000
+    -l128 7c000000000000000001000000000000
+    -32f 7fc00004
+    -32d 7ff8000080000000
+    -32l 7fffc000040000000000
+    -32f ffc00004
+    -32d fff8000080000000
+    -32l ffffc000040000000000
+    -64f 7fc00000
+    -64d 7ff8000000000002
+    -64l 7fffc000000000001000
+    -64f ffc00000
+    -64d fff8000000000002
+    -64l ffffc000000000001000
+    -128f 7fc00000
+    -128d 7ff8000000000000
+    -128l 7fffc000000000000000
+    -128f ffc00000
+    -128d fff8000000000000
+    -128l ffffc000000000000000
+    -f32 7c000000
+    -f64 7c00000010000000
+    -f128 7c000000010000000000000000000000
+    -f32 fc000000
+    -f64 fc00000010000000
+    -f128 fc000000010000000000000000000000
+    -d32 7c000000
+    -d64 7c00000000000000
+    -d128 7c000000000000000800000000000000
+    -d32 fc000000
+    -d64 fc00000000000004
+    -d128 fc000000000000004800000000000000
+    -l32 7c000000
+    -l64 7c00000000000000
+    -l128 7c000000000000000001000000000000
+    -l32 7c000000
+    -l64 7c00000000000000
+    -l128 7c000000000000000021000000000000
+    -32f 7fc00014
+    -32d 7ff8000280000000
+    -32l 7fffc000140000000000
+    -32f ff
+DIFF G aligninst|f|aligninst1.cpp
+    @@ -2 +2,2 @@
+    -aligninst1.cpp:3: error: requested alignment is not a power of 2
+    +aligninst1.cpp: error: LLVM: ir_parse_failed: cicilang:6: error: alignment is not a power of two @x = global %struct.T.5 zeroinitializer, align 5                                                ^ 
+    +clang: aligninst1.cpp: error: LLVM: ir_parse_failed: cicilang:6: error: alignment is not a power of two @x = global %struct.T.5 zeroinitializer, align 5                                                ^ 
+DIFF G aligninst|f|aligninst2.cpp
+    @@ -1,2 +1 @@
+    -exit 1
+    -aligninst2.cpp:3: error: requested alignment is not a power of 2
+    +exit 0
+DIFF G aligninst|f|aligninst3.cpp
+    @@ -2 +2,2 @@
+    -aligninst3.cpp:2: error: requested alignment is not a power of 2
+    +aligninst3.cpp: error: LLVM: ir_parse_failed: cicilang:6: error: alignment is not a power of two @z = global %struct.U.7 zeroinitializer, align 7                                                ^ 
+    +clang: aligninst3.cpp: error: LLVM: ir_parse_failed: cicilang:6: error: alignment is not a power of two @z = global %struct.U.7 zeroinitializer, align 7                                                ^ 
+DIFF G aligninst|f|aligninst4.cpp
+    @@ -2 +2,2 @@
+    -aligninst4.cpp:1: error: requested alignment is not a power of 2
+    +aligninst4.cpp: error: LLVM: ir_parse_failed: cicilang:6: error: alignment is not a power of two @y = global %struct.T.6 zeroinitializer, align 6                                                ^ 
+    +clang: aligninst4.cpp: error: LLVM: ir_parse_failed: cicilang:6: error: alignment is not a power of two @y = global %struct.T.6 zeroinitializer, align 6                                                ^ 
+DIFF G cmpnone|w|cmpnone4.cpp|-std=c++20
+    @@ -1,2 +1 @@
+    -exit 1
+    -cmpnone4.cpp:1: error: cannot default 'operator<=>' because type 'std::strong_ordering' was not found; include <compare>
+    +exit 0
+DIFF G friendcmp|r|friendcmp1.cpp|-std=c++20
+    @@ -1,6 +1,16 @@
+    -exit 0
+    -1 0 0 1
+    -0 1 1 0
+    -1 1 0 1
+    -1 1
+    -
+    +build: 1
+    +friendcmp1.cpp:5: error: invalid operands to binary expression ('const A' and 'const A')
+    +friendcmp1.cpp:8: error: invalid operands to binary expression ('A' and 'A')
+    +friendcmp1.cpp:8: error: invalid operands to binary expression ('A' and 'A')
+    +friendcmp1.cpp:8: error: invalid operands to binary expression ('A' and 'A')
+    +friendcmp1.cpp:5: note: candidate function not viable: no known conversion from 'A' to 'const C' for 1st argument
+    +friendcmp1.cpp:6: note: candidate function not viable: no known conversion from 'A' to 'D' for 1st argument
+    +friendcmp1.cpp:8: error: invalid operands to binary expression ('A' and 'A')
+    +friendcmp1.cpp:8: error: invalid operands to binary expression ('B' and 'B')
+    +friendcmp1.cpp:8: error: invalid operands to binary expression ('B' and 'B')
+    +friendcmp1.cpp:8: error: invalid operands to binary expression ('B' and 'B')
+    +friendcmp1.cpp:5: note: candidate function not viable: no known conversion from 'B' to 'const C' for 1st argument
+    +friendcmp1.cpp:6: note: candidate function not viable: no known conversion from 'B' to 'D' for 1st argument
+    +friendcmp1.cpp:8: error: invalid operands to binary expression ('B' and 'B')
+    +friendcmp1.cpp:9: error: invalid operands to binary expression ('C' and 'C')
+    +friendcmp1.cpp:9: error: invalid operands to binary expression ('C' and 'C')
+DIFF G ranges17|w|ranges17a.cpp|-std=c++17
+    @@ -2 +2 @@
+    -ranges17a.cpp:2: error: no member named 'ranges' in namespace 'std'
+    +ranges17a.cpp:2: error: no matching function for call to 'sort'
+DIFF G ranges17|w|ranges17b.cpp|-std=c++17
+    @@ -2 +2 @@
+    -ranges17b.cpp:4: error: no member named 'numbers' in namespace 'std'
+    +ranges17b.cpp:4: error: use of undeclared identifier 'pi'
+DIFF G vecwords|w|vecw01.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw01.c:2: error: statement requires expression of scalar type ('I4' (vector of 4 'int' values) invalid)
+    +exit 0
+DIFF G vecwords|w|vecw02.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw02.c:2: error: invalid argument type 'I4' (vector of 4 'int' values) to unary expression
+    +exit 0
+DIFF G vecwords|w|vecw03.c
+    @@ -2 +2 @@
+    -vecw03.c:2: error: logical expression with vector type 'I4' (vector of 4 'int' values) and non-vector type 'int' is only supported in C++
+    +vecw03.c:2: error: subscripted value is not an array, pointer, or vector
+DIFF G vecwords|w|vecw04.c
+    @@ -2 +2 @@
+    -vecw04.c:2: error: logical expression with vector types 'I4' (vector of 4 'int' values) and 'E4' (vector of 4 'float' values) is only supported in C++
+    +vecw04.c:2: error: subscripted value is not an array, pointer, or vector
+DIFF G vecwords|w|vecw05.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw05.c:2: error: cannot decrement value of type 'I4' (vector of 4 'int' values)
+    +exit 0
+DIFF G vecwords|w|vecw06.c
+    @@ -2 +2 @@
+    -vecw06.c:2: error: cannot convert between vector type 'I4' (vector of 4 'int' values) and vector type 'I2' (vector of 2 'int' values) as implicit conversion would cause truncation
+    +vecw06.c:2: error: not lowered yet: vector_conversion(base([],[vec(size,4,base([],[int]))]),base([],[vec(size,2,base([],[int]))])) (function f)
+DIFF G vecwords|w|vecw07.c
+    @@ -2 +2 @@
+    -vecw07.c:2: error: assigning to 'I4' (vector of 4 'int' values) from incompatible type 'I2' (vector of 2 'int' values)
+    +vecw07.c:2: error: not lowered yet: vector_conversion(base([],[vec(size,2,base([],[int]))]),base([],[vec(size,4,base([],[int]))])) (function f)
+DIFF G vecwords|w|vecw08.c
+    @@ -2 +2 @@
+    -vecw08.c:2: error: initializing 'I4' (vector of 4 'int' values) with an expression of incompatible type 'I2' (vector of 2 'int' values)
+    +vecw08.c:2: error: not lowered yet: vector_conversion(base([],[vec(size,2,base([],[int]))]),base([],[typedef('I4')])) (function f)
+DIFF G vecwords|w|vecw09.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw09.c:2: error: returning 'I2' (vector of 2 'int' values) from a function with incompatible result type 'I4' (vector of 4 'int' values)
+    +exit 0
+DIFF G vecwords|w|vecw10.c
+    @@ -1,3 +1 @@
+    -exit 1
+    -vecw10.c:2: error: passing 'I2' (vector of 2 'int' values) to parameter of incompatible type 'I4' (vector of 4 'int' values)
+    -vecw10.c:2: note: passing argument to parameter here
+    +exit 0
+DIFF G vecwords|w|vecw11.c
+    @@ -2 +2 @@
+    -vecw11.c:2: error: invalid conversion between vector type 'I4' (vector of 4 'int' values) and integer type 'int' of different size
+    +vecw11.c:2: error: not lowered yet: vector_conversion(base([],[vec(size,4,base([],[int]))]),base([],[int])) (function f)
+DIFF G vecwords|w|vecw12.c
+    @@ -2 +2 @@
+    -vecw12.c:2: error: invalid conversion between vector type 'I2' (vector of 2 'int' values) and 'I4' (vector of 4 'int' values) of different size
+    +vecw12.c:2: error: not lowered yet: vector_conversion(base([],[vec(size,4,base([],[int]))]),base([],[typedef('I2')])) (function f)
+DIFF G vecwords|w|vecw13.c
+    @@ -2 +2 @@
+    -vecw13.c:2: error: invalid operands to binary expression ('F4' (vector of 4 'float' values) and 'F4')
+    +vecw13.c:2: error: not lowered yet: vector_operator('%',base([],[vec(size,4,base([],[float]))])) (function f)
+DIFF G vecwords|w|vecw14.c
+    @@ -2 +2 @@
+    -vecw14.c:2: error: used type 'F4' (vector of 4 'float' values) where integer is required
+    +vecw14.c:2: error: not lowered yet: vector_operator(<<,base([],[vec(size,4,base([],[float]))])) (function f)
+DIFF G vecwords|w|vecw15.c
+    @@ -2 +2 @@
+    -vecw15.c:2: error: invalid argument type 'F4' (vector of 4 'float' values) to unary expression
+    +vecw15.c:2: error: not lowered yet: vector_operator(~,base([],[vec(size,4,base([],[float]))])) (function f)
+DIFF G vecwords|w|vecw16.c
+    @@ -2 +2 @@
+    -vecw16.c:2: error: cannot convert between vector and non-scalar values ('I4' (vector of 4 'int' values) and 'struct S')
+    +vecw16.c:2: error: no conversion from 'struct S' to 'int'
+DIFF G vecwords|w|vecw17.c
+    @@ -2 +2 @@
+    -vecw17.c:2: error: illegal vector component name '1'
+    +vecw17.c:2: error: not lowered yet: no_member(x1,base([],[vec(ext,4,base([],[float]))])) (function f)
+DIFF G vecwords|w|vecw18.c
+    @@ -2 +2 @@
+    -vecw18.c:2: error: vector component access exceeds type 'E2' (vector of 2 'float' values)
+    +vecw18.c:2: error: not lowered yet: no_member(z,base([],[vec(ext,2,base([],[float]))])) (function f)
+DIFF G vecwords|w|vecw19.c
+    @@ -2 +2 @@
+    -vecw19.c:2: error: member reference base type 'I4' (vector of 4 'int' values) is not a structure or union
+    +vecw19.c:2: error: not lowered yet: no_member(x,base([],[vec(size,4,base([],[int]))])) (function f)
+DIFF G vecwords|w|vecw20.c
+    @@ -2 +2 @@
+    -vecw20.c:2: error: statement requires expression of integer type ('I4' (vector of 4 'int' values) invalid)
+    +vecw20.c:2: error: statement requires expression of integer type ('I4' invalid)
+DIFF G vecwords|w|vecw21.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw21.c:2: error: array subscript is not an integer
+    +exit 0
+DIFF G vecwords|w|vecw22.c
+    @@ -1,2 +1,2 @@
+    -exit 0
+    -vecw22.c:2: warning: excess elements in vector initializer [-Wexcess-initializers]
+    +exit 1
+    +vecw22.c:2: error: not lowered yet: vector_initializer(4,4) (function f)
+DIFF G vecwords|w|vecw23.c
+    @@ -2 +1,0 @@
+    -vecw23.c:2: warning: implicit conversion from 'float' to 'I4' (vector of 4 'int' values) changes value from 1.5 to 1 [-Wliteral-conversion]
+DIFF G vecwords|w|vecw24.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw24.c:2: error: used type 'E4' (vector of 4 'float' values) where floating point type is not allowed
+    +exit 0
+DIFF G vecwords|w|vecw25.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw25.c:2: error: vector condition type 'EI' (vector of 4 'int' values) and result type 'E2' (vector of 2 'float' values) do not have the same number of elements
+    +exit 0
+DIFF G vecwords|w|vecw26.c
+    @@ -2 +2 @@
+    -vecw26.c:2: error: vector condition type 'EI' (vector of 4 'int' values) and result type (vector of 4 'double' values) do not have elements of the same size
+    +vecw26.c:2: error: member reference base type 'double' is not a structure or union
+DIFF G vecwords|w|vecw27.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw27.c:2: error: cannot convert between scalar type 'long' and vector type 'I4' (vector of 4 'int' values) as implicit conversion would cause truncation
+    +exit 0
+DIFF G vecwords|w|vecw28.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw28.c:2: error: cannot convert between vector values of different size ('EI' (vector of 4 'int' values) and 'double')
+    +exit 0
+DIFF G vecwords|w|vecw29.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw29.c:2: error: invalid argument type '__attribute__((__vector_size__(4 * sizeof(float)))) float' (vector of 4 'float' values) to unary expression
+    +exit 0
+DIFF G vecwords|w|vecwx01.cpp
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecwx01.cpp:2: error: value of type 'I4' (vector of 4 'int' values) is not contextually convertible to 'bool'
+    +exit 0
+DIFF G vecwords|w|vecwx02.cpp
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecwx02.cpp:2: error: cannot decrement value of type 'I4' (vector of 4 'int' values)
+    +exit 0
+DIFF G vecwords|w|vecwx03.cpp
+    @@ -2 +2 @@
+    -vecwx03.cpp:2: error: cannot initialize a variable of type 'I4' (vector of 4 'int' values) with an lvalue of type 'I2' (vector of 2 'int' values)
+    +vecwx03.cpp:2: error: not lowered yet: vector_conversion(base([],[vec(size,2,base([],[int]))]),base([],[typedef('I4')])) (function f)
+DIFF G vecwords|w|vecwx04.cpp
+    @@ -2 +2 @@
+    -vecwx04.cpp:2: error: cannot initialize a variable of type 'int' with an lvalue of type 'I4' (vector of 4 'int' values)
+    +vecwx04.cpp:2: error: not lowered yet: vector_conversion(base([],[vec(size,4,base([],[int]))]),base([],[int])) (function f)
+DIFF G vecwords|w|vecwx05.cpp
+    @@ -2 +2 @@
+    -vecwx05.cpp:2: error: C-style cast from vector 'I4' (vector of 4 'int' values) to scalar 'int' of different size
+    +vecwx05.cpp:2: error: not lowered yet: vector_conversion(base([],[vec(size,4,base([],[int]))]),base([],[int])) (function f)
+DIFF G vecwords|w|vecwx06.cpp
+    @@ -2 +2 @@
+    -vecwx06.cpp:2: error: cannot initialize return object of type 'int' with an rvalue of type 'float __attribute__((ext_vector_type(5)))' (vector of 5 'float' values)
+    +vecwx06.cpp:2: error: not lowered yet: vector_conversion(base([],[vec(ext,5,base([],[float]))]),base([],[int])) (function f)
+DIFF G vecwords|w|vecwx07.cpp
+    @@ -2 +2 @@
+    -vecwx07.cpp:2: error: excess elements in vector initializer
+    +vecwx07.cpp:2: error: not lowered yet: vector_initializer(4,4) (function f)
+DIFF G vecwords|w|vecwx08.cpp
+    @@ -2 +2 @@
+    -vecwx08.cpp:2: error: C-style cast from vector 'I4' (vector of 4 'int' values) to vector 'I2' (vector of 2 'int' values) of different size
+    +vecwx08.cpp:2: error: not lowered yet: vector_conversion(base([],[vec(size,4,base([],[int]))]),base([],[typedef('I2')])) (function f)
+DIFF G vecbad|w|vecbad10.c
+    @@ -1 +1,2 @@
+    -exit 0
+    +exit 1
+    +vecbad10.c:1: error: invalid vector element type 'struct S'
+DIFF G vecbad|w|vecbad11.c
+    @@ -2 +2 @@
+    -vecbad11.c:1: error: use of undeclared identifier 'foo'
+    +vecbad11.c:1: error: vector_size attribute requires an integer constant
+DIFF G vecbad|w|vecbad12.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecbad12.c:1: error: ext_vector_type attribute requires an integer constant
+    +exit 0
+DIFF G veclane|r|veclane1.c
+    @@ -1,30 +1,25 @@
+    -exit 0
+    -eand 0 -1 0 -1
+    -eor 0 -1 0 -1
+    -enot -1 0 -1 0
+    -ek -1 -1 0 -1
+    -sel 1 1.5 3 4
+    -sels 9 1.5 9 9
+    -selt 2 1 2 2
+    -cs 5 0 7 0
+    -cv 0 1 2 0
+    -cv2 0 1 2 0
+    -add 1 2 3 1
+    -sub 5 10 3 10
+    -shl 0 4 8 0
+    -shr 1 2 4 1
+    -uc 4 11 10 10 10 10 10 10
+    -asg 25 0 49 0
+    -em 0 3 0 4
+    -cmp -1 0 -1 0
+    -neg -5 0 -7 0
+    -bn -6 -1 -8 -1
+    -8589934593
+    -e2 5 5
+    -e2c 5 5
+    -e2a 6 6
+    -spl 7 7 7 7
+    -cast 3 3 3 3
+    -bits 0 1.07794e+09 0 1.08213e+09
+    -0
+    -
+    +build: 1
+    +veclane1.c:5: error: subscripted value is not an array, pointer, or vector
+    +veclane1.c:3: note: expanded from macro 'p'
+    +veclane1.c:5: error: subscripted value is not an array, pointer, or vector
+    +veclane1.c:3: note: expanded from macro 'p'
+    +veclane1.c:5: error: subscripted value is not an array, pointer, or vector
+    +veclane1.c:3: note: expanded from macro 'p'
+    +veclane1.c:5: error: subscripted value is not an array, pointer, or vector
+    +veclane1.c:3: note: expanded from macro 'p'
+    +veclane1.c:5: error: subscripted value is not an array, pointer, or vector
+    +veclane1.c:3: note: expanded from macro 'p'
+    +veclane1.c:5: error: subscripted value is not an array, pointer, or vector
+    +veclane1.c:3: note: expanded from macro 'p'
+    +veclane1.c:5: error: subscripted value is not an array, pointer, or vector
+    +veclane1.c:3: note: expanded from macro 'p'
+    +veclane1.c:5: error: subsc
+DIFF G veclane|r|veclane2.cpp
+    @@ -1,15 +1,40 @@
+    -exit 0
+    -and 0 0 -1 0
+    -or -1 -1 -1 0
+    -ands 0 -1 -1 0
+    -sor 0 -1 -1 0
+    -not -1 0 0 -1
+    -eand 0 -1 0 -1
+    -enot -1 0 -1 0
+    -lo -1 0
+    -mix -1 0 -1 -1
+    -sel 9 0 7 9
+    -selt 2 1 1 2
+    -cs 5 0 7 0
+    -cv 0 1 2 0
+    -
+    +build: 1
+    +veclane2.cpp:5: error: subscripted value is not an array, pointer, or vector
+    +veclane2.cpp:3: note: expanded from macro 'p'
+    +veclane2.cpp:5: error: subscripted value is not an array, pointer, or vector
+    +veclane2.cpp:3: note: expanded from macro 'p'
+    +veclane2.cpp:5: error: subscripted value is not an array, pointer, or vector
+    +veclane2.cpp:3: note: expanded from macro 'p'
+    +veclane2.cpp:5: error: subscripted value is not an array, pointer, or vector
+    +veclane2.cpp:3: note: expanded from macro 'p'
+    +veclane2.cpp:5: error: subscripted value is not an array, pointer, or vector
+    +veclane2.cpp:3: note: expanded from macro 'p'
+    +veclane2.cpp:5: error: subscripted value is not an array, pointer, or vector
+    +veclane2.cpp:3: note: expanded from macro 'p'
+    +veclane2.cpp:5: error: subscripted value is not an array, pointer, or vector
+    +veclane2.cpp:3: note: expanded from macro 'p'
+    +veclane2.cpp:5: error: subscripted value is not an array, pointer, or vector
+    +veclane2.cpp:3: note: expanded from macro 'p'
+    +veclane2.cpp:5: error: subscripted value is not an array, pointer, or vector
+    +veclane2.cpp:3: note: expanded from macro 'p'
+    +veclane2.
+DIFF G vecavx|l|vecavx1.c
+    @@ -2 +1,0 @@
+    -vecavx1.c:6: warning: AVX vector return of type 'V8' (vector of 8 'int' values) without 'avx' enabled changes the ABI [-Wpsabi]
+    @@ -6,4 +5 @@
+    -vecavx1.c:9: warning: AVX vector return of type 'V16' (vector of 16 'int' values) without 'avx512f' enabled changes the ABI [-Wpsabi]
+    -vecavx1.c:9: warning: AVX vector argument of type 'V16' (vector of 16 'int' values) without 'avx512f' enabled changes the ABI [-Wpsabi]
+    -vecavx1.c:12: warning: AVX vector argument of type 'V8' (vector of 8 'int' values) without 'avx' enabled changes the ABI [-Wpsabi]
+    -vecavx1.c:13: warning: AVX vector argument of type 'V16' (vector of 16 'int' values) without 'avx512f' enabled changes the ABI [-Wpsabi]
+    +vecavx1.c:13: warning: AVX512 vector argument of type 'V16' (vector of 16 'int' values) without 'avx512f' enabled changes the ABI [-Wpsabi]
+DIFF G vecavx|l|vecavx1.c|-mavx
+    @@ -2,3 +2 @@
+    -vecavx1.c:9: warning: AVX vector return of type 'V16' (vector of 16 'int' values) without 'avx512f' enabled changes the ABI [-Wpsabi]
+    -vecavx1.c:9: warning: AVX vector argument of type 'V16' (vector of 16 'int' values) without 'avx512f' enabled changes the ABI [-Wpsabi]
+    -vecavx1.c:13: warning: AVX vector argument of type 'V16' (vector of 16 'int' values) without 'avx512f' enabled changes the ABI [-Wpsabi]
+    +vecavx1.c:13: warning: AVX512 vector argument of type 'V16' (vector of 16 'int' values) without 'avx512f' enabled changes the ABI [-Wpsabi]
+DIFF G vecwords|w|vecw30.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw30.c:2: error: initializing 'I4' (vector of 4 'int' values) with an expression of incompatible type 'int'
+    +exit 0
+DIFF G vecwords|w|vecw31.c
+    @@ -1,2 +1 @@
+    -exit 1
+    -vecw31.c:2: error: returning 'int' from a function with incompatible result type 'I4' (vector of 4 'int' values)
+    +exit 0
+DIFF G vecwords|w|vecw32.c
+    @@ -2 +2 @@
+    -vecw32.c:2: error: assigning to 'E2' (vector of 2 'float' values) from incompatible type 'E4' (vector of 4 'float' values)
+    +vecw32.c:2: error: not lowered yet: vector_conversion(base([],[typedef('E4')]),base([],[vec(ext,2,base([],[float]))])) (function f)
+DIFF G vecwords|w|vecwx09.cpp|
+    @@ -1,3 +1 @@
+    -exit 1
+    -vecwx09.cpp:2: error: cannot initialize a parameter of type 'I4' (vector of 4 'int' values) with an lvalue of type 'I2' (vector of 2 'int' values)
+    -vecwx09.cpp:2: note: passing argument to parameter here
+    +exit 0
+DIFF G arm64e|f|arm64e1.cpp|--target=arm64e-apple-macos15
+    @@ -1,2 +1 @@
+    -exit 1
+    -arm64e1.cpp:3: error: not lowered yet: arm64e's pointer authentication of a virtual table
+    +exit 0
+DIFF G vmtype|r|vmtype2.c|
+    @@ -1,10 +1,3 @@
+    -exit 0
+    -10 10 2 10
+    -0
+    -20 20
+    -1 21 16 1
+    -5 32 16
+    -16 32
+    -23
+    -11 1
+    -
+    +build: 1
+    +vmtype2.c:14: warning: pointer type mismatch ('int (*)[n]' and 'int (*)[4]') [-Wpointer-type-mismatch]
+    +vmtype2.c:14: error: subscripted value is not an array, pointer, or vector
+DIFF G vmtype|r|vmtype4.c|
+    @@ -1,6 +1,2 @@
+    -exit 0
+    -22 148 223
+    -112 112 100
+    -11 8
+    -11 10
+    -
+    +build: 1
+    +vmtype4.c:14: error: variable-sized object may not be initialized
+DIFF G vmtype|r|vmtype5.c|
+    @@ -1,5 +1,10 @@
+    -exit 0
+    -2 16
+    -9 16
+    -9
+    -
+    +build: 1
+    +vmtype5.c:5: warning: pointer type mismatch ('int (*)[]' and 'int (*)[4]') [-Wpointer-type-mismatch]
+    +vmtype5.c:5: warning: pointer type mismatch ('int (*)[]' and 'int (*)[4]') [-Wpointer-type-mismatch]
+    +vmtype5.c:5: warning: ISO C does not allow indirection on operand of type 'void *' [-Wvoid-ptr-dereference]
+    +vmtype5.c:5: error: subscripted value is not an array, pointer, or vector
+    +vmtype5.c:6: warning: pointer type mismatch ('int (*)[4]' and 'int (*)[n]') [-Wpointer-type-mismatch]
+    +vmtype5.c:6: warning: pointer type mismatch ('int (*)[4]' and 'int (*)[n]') [-Wpointer-type-mismatch]
+    +vmtype5.c:6: error: subscripted value is not an array, pointer, or vector
+    +vmtype5.c:7: warning: pointer type mismatch ('int (*)[n]' and 'int (*)[4]') [-Wpointer-type-mismatch]
+    +vmtype5.c:7: error: subscripted value is not an array, pointer, or vector
+DIFF G alignnew|l|alignnew1.cpp|--target=x86_64-apple-macos10.12 -std=c++17
+    @@ -3,2 +2,0 @@
+    -alignnew1.cpp:3: note: if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic
+    -alignnew1.cpp:3: error: aligned deallocation function of type 'void (void *, enum std::align_val_t) noexcept' is only available on macOS 10.13 or newer
+    @@ -10,2 +7,0 @@
+    -alignnew1.cpp:5: error: aligned deallocation function of type 'void (void *, enum std::align_val_t) noexcept' is only available on macOS 10.13 or newer
+    -alignnew1.cpp:5: note: if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic
+    @@ -16,2 +11,0 @@
+    -alignnew1.cpp:11: error: aligned deallocation function of type 'void (void *, enum std::align_val_t) noexcept' is only available on macOS 10.13 or newer
+    -alignnew1.cpp:11: note: if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic
+DIFF G alignnew|l|alignnew2.cpp|--target=x86_64-apple-macos10.12 -std=c++17
+    @@ -3,2 +2,0 @@
+    -alignnew2.cpp:4: note: if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic
+    -alignnew2.cpp:4: error: aligned deallocation function of type 'void (void *, std::align_val_t) noexcept' is only available on macOS 10.13 or newer
+    @@ -10,2 +7,0 @@
+    -alignnew2.cpp:6: error: aligned deallocation function of type 'void (void *, std::align_val_t) noexcept' is only available on macOS 10.13 or newer
+    -alignnew2.cpp:6: note: if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic
+    @@ -15,2 +10,0 @@
+    -alignnew2.cpp:12: note: if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic
+    -alignnew2.cpp:12: error: aligned deallocation function of type 'void (void *, std::align_val_t) noexcept' is only available on macOS 10.13 or newer
+    @@ -22,2 +15,0 @@
+    -alignnew2.cpp:17: error: aligned deallocation function of type 'void (void *, std::align_val_t, const std::nothrow_t &) noexcept' is only available on macOS 10.13 or newer
+    -alignnew2.cpp:17: note: if you supply your own aligned allocation functions, use -faligned-allocation to silence this diagnostic
+DIFF G closnum|r|closnum1.cpp|-Wl,--no-as-needed -lc++abi
+    @@ -1,11 +1,2 @@
+    -exit 0
+    -Z5ordervE3$_0 Z5ordervE3$_1 Z5ordervE3$_2
+    -ZL2s2vE3$_0 ZL2s1vE3$_0
+    -2 ZN1O1kEvE3$_1 ZN1O1kEvE3$_0
+    -3 ZL5threevE3$_1 ZL5threevE3$_2 ZL5threevE3$_0
+    -[Z4argsvE3$_1] Z4argsvE3$_0
+    -0;1;Z5loopsvE3$_2 Z5loopsvE3$_1 Z5loopsvE3$_0
+    -Z4convvE3$_3
+    -4 2 Z4convvE3$_2 Z4convvE3$_1 Z4convvE3$_0
+    -2 5 Z6shadowvE3$_1 1 Z6shadowvE3$_2
+    -
+    +build: 1
+    +closnum1.cpp:29: error: move of a non-owner: 'a' in move(id(a)) (function shadow)
+DIFF G autoparen|r|autoparen1.cpp|
+    @@ -1,6 +1,2 @@
+    -exit 0
+    -5 2 2 2 3
+    -2 3 4 4 1
+    -0 1 3 5 2.5 7 3 6 7 5 5 5 8 1 2
+    -9 3 9 4 8
+    -
+    +build: 1
+    +autoparen1.cpp:10: error: not lowered yet: auto(e) (function file)
+DIFF G autoparen|w|autoparen2.cpp|
+    @@ -2 +2 @@
+    -autoparen2.cpp:1: error: initializer for variable 'e' with type 'auto' contains multiple expressions
+    +autoparen2.cpp:1: error: not lowered yet: auto(e) (function file)
+DIFF G autoparen|w|autoparen3.cpp|
+    @@ -2 +2 @@
+    -autoparen3.cpp:3: error: cannot deduce type for variable 'e' with type 'auto' from parenthesized initializer list
+    +autoparen3.cpp:3: error: not lowered yet: auto(e) (function file)
+DIFF G movclos|r|movclos1.cpp|
+    @@ -1,6 +1,2 @@
+    -exit 0
+    -7 14
+    -7
+    -7 7 7 7 7 8 8
+    -7 8
+    -
+    +build: 1
+    +movclos1.cpp:11: error: not lowered yet: auto(e) (function file)
+DIFF G closnum|r|closnum2.cpp|-Wl,--no-as-needed -lc++abi
+    @@ -1,17 +1,2 @@
+    -exit 0
+    -Z6bodiesvE3$_1 Z6bodiesvE3$_2
+    -Z5movedvE3$_2 Z5movedvE3$_1 Z5movedvE3$_0
+    -Z8assignedvE3$_1 Z8assignedvE3$_0 Z8assignedvE3$_2
+    -Z5ccastvE3$_2 Z5ccastvE3$_1 Z5ccastvE3$_0
+    -5
+    -Z4plusvE3$_1 Z4plusvE3$_0 Z4plusvE3$_2
+    -2
+    -Z4madevE3$_1 Z4madevE3$_2 Z4madevE3$_0
+    -Z5typesvE3$_0 Z5typesvE3$_1 Z5typesvE3$_2 Z5typesvE3$_0
+    -Z7pointedvE3$_2 Z7pointedvE3$_0 Z7pointedvE3$_1
+    -Z5givenvE3$_1 Z5givenvE3$_2 Z5givenvE3$_0
+    -2
+    -Z5loopsvE3$_1 Z5loopsvE3$_0 Z5loopsvE3$_2
+    -Z5innervE3$_2 Z5innervE3$_1 Z5innervE3$_3
+    -Z5innervE3$_4 Z5innervE3$_5
+    -
+    +build: 1
+    +closnum2.cpp:14: error: move of a non-owner: 'a' in move(id(a)) (function pointed)
+DIFF G cmdmac|r|cmdmac1.c|-w -DBUFSIZ=4
+    @@ -2 +2 @@
+    -4 8192 6 2147483647 21 11 31
+    +4 4 6 2147483647 21 11 31
+DIFF G cmdmac|r|cmdmac1.c|-w -DINT_MAX=4 -DBUFSIZ=1 -DEOF=2
+    @@ -2 +2 @@
+    -1 8192 6 2147483647 21 11 31
+    +1 1 6 4 21 11 31
+DIFF G anonbr|r|anonbr2.cpp|-Wl,--no-as-needed -lc++abi
+    @@ -1,14 +1,3 @@
+    -exit 0
+    -1 2 3
+    -1 2 5 6
+    -1234 5607 2
+    -1234 1234
+    -1234
+    -1234 4321
+    -1111 3 1234
+    -1 2 6 7
+    -3 5 7
+    -2 3 4
+    -9786
+    -2222
+    -
+    +build: 1
+    +anonbr2.cpp:10: error: field has incomplete type 'div_t'
+    +anonbr2.cpp:22: error: excess elements in scalar initializer
+DIFF G anonbr|w|anonbr3.cpp|
+    @@ -2 +1,0 @@
+    -anonbr3.cpp:3: error: excess elements in struct initializer
+DIFF G anonbr|r|anonbr4.cpp|
+    @@ -1,9 +1,4 @@
+    -exit 0
+    -1 2 0 4
+    -1 2 3 4
+    -1 2 0 4
+    -1 2 0 4
+    -1 2 0 4
+    -1 2 0 4
+    -1 2 0 4
+    -
+    +build: 1
+    +anonbr4.cpp:8: error: no viable overloaded '='
+    +anonbr4.cpp:3: note: candidate function (the implicit copy assignment operator) not viable: cannot convert initializer list argument to 'const S'
+    +anonbr4.cpp:3: note: candidate function (the implicit move assignment operator) not viable: cannot convert initializer list argument to 'S'
+DIFF G anonbr|r|anonbr5.cpp|
+    @@ -1,9 +1,7 @@
+    -exit 0
+    -115 116
+    -1 2 0 3
+    -2044 2045 4
+    -7 8
+    -1 3 0 4 5 0 6
+    -3 5 9
+    -0 9
+    -
+    +build: 1
+    +anonbr5.cpp:11: error: no viable overloaded '='
+    +anonbr5.cpp:5: note: candidate function (the implicit copy assignment operator) not viable: cannot convert initializer list argument to 'const S<int>'
+    +anonbr5.cpp:5: note: candidate function (the implicit move assignment operator) not viable: cannot convert initializer list argument to 'S<int>'
+    +anonbr5.cpp:12: error: no viable overloaded '='
+    +anonbr5.cpp:6: note: candidate function (the implicit copy assignment operator) not viable: cannot convert initializer list argument to 'const P'
+    +anonbr5.cpp:6: note: candidate function (the implicit move assignment operator) not viable: cannot convert initializer list argument to 'P'
+DIFF G anonbr|f|anonbr7.cpp|
+    @@ -1,2 +1 @@
+    -exit 1
+    -anonbr7.cpp:6: error: not lowered yet: anonymous_struct_default (function file)
+    +exit 0
+DIFF G anonbr|f|anonbr11.cpp|
+    @@ -1,2 +1 @@
+    -exit 1
+    -anonbr11.cpp:3: error: not lowered yet: anonymous_struct_list (function file)
+    +exit 0
+DIFF G anonbr|f|anonbr13.cpp|-std=c++20
+    @@ -1,2 +1 @@
+    -exit 1
+    -anonbr13.cpp:5: error: not lowered yet: anonymous_struct_default (function file)
+    +exit 0
+DIFF G agglist|r|agglist2.cpp|-Wl,--no-as-needed -lc++abi
+    @@ -1,5 +1,7 @@
+    -exit 0
+    -6 11 3 4 5
+    -8 3 3 0 3 0 7 9 5 2 5 4 17 3 9 4 3 3
+    -8 0
+    -
+    +build: 1
+    +agglist2.cpp:14: error: no matching constructor for initialization of 'K'
+    +agglist2.cpp:6: note: candidate constructor (the implicit default constructor) not viable: requires 0 arguments, but 1 was provided
+    +agglist2.cpp:14: error: no matching constructor for initialization of 'W'
+    +agglist2.cpp:4: note: candidate constructor (the implicit default constructor) not viable: requires 0 arguments, but 1 was provided
+    +agglist2.cpp:14: error: no matching constructor for initialization of 'V'
+    +agglist2.cpp:5: note: candidate constructor (the implicit default constructor) not viable: requires 0 arguments, but 1 was provided
+DIFF G agglist|r|agglist2.cpp|-Wl,--no-as-needed -lc++abi -std=c++20
+    @@ -1,5 +1,8 @@
+    -exit 0
+    -6 11 3 4 5
+    -8 3 3 0 3 0 7 9 5 2 5 4 17 3 9 4 3 3
+    -8 0
+    -
+    +build: 1
+    +agglist2.cpp:8: error: excess elements in scalar initializer
+    +agglist2.cpp:11: error: excess elements in struct initializer
+    +agglist2.cpp:13: error: excess elements in scalar initializer
+    +agglist2.cpp:13: error: excess elements in struct initializer
+    +agglist2.cpp:13: error: excess elements in scalar initializer
+    +agglist2.cpp:13: error: excess elements in scalar initializer
+    +agglist2.cpp:14: error: excess elements in struct initializer
+DIFF G agglist|w|agglist3.cpp|
+    @@ -10 +10 @@
+    -agglist3.cpp:8: error: no matching constructor for initialization of 'P'
+    +agglist3.cpp:7: error: no matching constructor for initialization of 'P'
+DIFF G agglist|r|agglist6.cpp|
+    @@ -1,7 +1,2 @@
+    -exit 0
+    -4 vv 5 7 q 7
+    -1 0 vv 2 0  7
+    -0 r 0 0 t 3
+    -8 4 8 0 8
+    -b 2 vv 5 c 0
+    -
+    +build: 1
+    +agglist6.cpp:10: error: not lowered yet: member_not_constructed('basic_string.char.char_traits.char.allocator.char',1) (function file)
+DIFF G agglist|r|agglist7.cpp|
+    @@ -1,7 +1,2 @@
+    -exit 0
+    -12 30 5 0 45 66 nn 78 90
+    -12 34 6 10 22 66 ab 10 0
+    -1 2 34 5 0 55
+    -1 6 2 6 3 4
+    -34 66 66
+    -
+    +build: 1
+    +agglist7.cpp:7: error: excess elements in scalar initializer
+DIFF G agglist|r|agglist8.cpp|-Wl,--no-as-needed -lc++abi
+    @@ -1,4 +1,9 @@
+    -exit 0
+    -1 2 87
+    -2 2 2 2 3 3 4 4 5 6 6
+    -
+    +build: 1
+    +agglist8.cpp:3: error: excess elements in scalar initializer
+    +agglist8.cpp:11: note: in instantiation of function template specialization 'p1<C>' requested here
+    +agglist8.cpp:5: error: no matching constructor for initialization of 'S'
+    +agglist8.cpp:11: note: in instantiation of function template specialization 'p3<S>' requested here
+    +agglist8.cpp:2: note: candidate constructor (the implicit default constructor) not viable: requires 0 arguments, but 1 was provided
+    +agglist8.cpp:5: error: no matching constructor for initialization of 'C'
+    +agglist8.cpp:11: note: in instantiation of function template specialization 'p3<C>' requested here
+    +agglist8.cpp:2: note: candidate constructor (the implicit default constructor) not viable: requires 0 arguments, but 1 was provided
+DIFF G unnamedbf|r|unnamedbf1.cpp|
+    @@ -1,3 +1,8 @@
+    -exit 3
+    -115 116 2
+    -
+    +build: 1
+    +unnamedbf1.cpp:5: error: no matching function for call to 'g'
+    +unnamedbf1.cpp:4: note: candidate function not viable: requires 2 arguments, but 1 was provided
+    +unnamedbf1.cpp:4: note: candidate function not viable: requires 2 arguments, but 1 was provided
+    +unnamedbf1.cpp:5: error: no matching function for call to 'g'
+    +unnamedbf1.cpp:4: note: candidate function not viable: no known conversion from 'int' to 'R' for 2nd argument
+    +unnamedbf1.cpp:4: note: candidate function not viable: requires single argument 'p', but 2 arguments were provided
+    +unnamedbf1.cpp:5: error: non-const lvalue reference to type 'int' cannot bind to a temporary of type 'int'
+DIFF G unnamedbf|r|unnamedbf2.cpp|
+    @@ -1,3 +1,11 @@
+    -exit 0
+    -a 1 2.5 3 | 1 7 9 | 1 2 3 4 | 5 6
+    -
+    +build: 1
+    +unnamedbf2.cpp:4: error: no matching constructor for initialization of 'C'
+    +unnamedbf2.cpp:2: note: candidate constructor not viable: requires single argument 'x', but no arguments were provided
+    +unnamedbf2.cpp:2: note: candidate constructor (the implicit copy constructor) not viable: requires 1 argument, but 0 were provided
+    +unnamedbf2.cpp:2: note: candidate constructor (the implicit move constructor) not viable: requires 1 argument, but 0 were provided
+    +unnamedbf2.cpp:2: note: in implicit initialization of field 'c' with omitted initializer
+    +unnamedbf2.cpp:4: error: no matching constructor for initialization of 'C'
+    +unnamedbf2.cpp:2: note: candidate constructor not viable: requires single argument 'x', but no arguments were provided
+    +unnamedbf2.cpp:2: note: candidate constructor (the implicit copy constructor) not viable: requires 1 argument, but 0 were provided
+    +unnamedbf2.cpp:2: note: candidate constructor (the implicit move constructor) not viable: requires 1 argument, but 0 were provided
+    +unnamedbf2.cpp:2: note: in implicit initialization of field 'c' with omitted initializer
+DIFF G unnamedbf|r|unnamedbf3.cpp|-Wl,--no-as-needed -lc++abi
+    @@ -1,3 +1,2 @@
+    -exit 0
+    -5 6 8 6 120 | 5 6 4 | 122 5 | 5 6 116 117 6
+    -
+    +build: 1
+    +unnamedbf3.cpp:3: error: cannot initialize a member subobject of type 'int *' with an lvalue of type 'char[2]'
+DIFF G unnamedbf|w|unnamedbf4.cpp|
+    @@ -2,2 +2,2 @@
+    -unnamedbf4.cpp:6: error: cannot initialize a member subobject of type 'T' with an rvalue of type 'int'
+    -unnamedbf4.cpp:6: error: cannot initialize a member subobject of type 'T' with an rvalue of type 'int'
+    +unnamedbf4.cpp:6: error: cannot initialize a member subobject of type 'S::T' with an rvalue of type 'int'
+    +unnamedbf4.cpp:6: error: cannot initialize a member subobject of type 'Q::T' with an rvalue of type 'int'
+DIFF G aggbase|r|aggbase2.cpp|-Wl,--no-as-needed -lc++abi
+    @@ -1,5 +1,3 @@
+    -exit 0
+    -62 6 60 16 4 5 3 4 5 6 30
+    -75 76 65 34 55 75 9
+    -39 40 42 35 7 8 3 4 80 41
+    -
+    +build: 1
+    +aggbase2.cpp:8: error: excess elements in struct initializer
+    +aggbase2.cpp:8: error: excess elements in struct initializer
+DIFF G aggbase|r|aggbase3.cpp|-Wl,--no-as-needed -lc++abi
+    @@ -1,6 +1,18 @@
+    -exit 0
+    -13 63 12 34 35 56 67 47 21 88
+    -18 91 14 13 15 12 34
+    -34 12 62
+    -12 34 22 44 41 77 19 80 35
+    -
+    +build: 1
+    +aggbase3.cpp:6: error: excess elements in struct initializer
+    +aggbase3.cpp:6: error: excess elements in struct initializer
+    +aggbase3.cpp:6: error: excess elements in struct initializer
+    +aggbase3.cpp:6: error: excess elements in struct initializer
+    +aggbase3.cpp:9: error: excess elements in struct initializer
+    +aggbase3.cpp:9: error: excess elements in struct initializer
+    +aggbase3.cpp:9: error: excess elements in struct initializer
+    +aggbase3.cpp:9: error: excess elements in struct initializer
+    +aggbase3.cpp:9: error: excess elements in struct initializer
+    +aggbase3.cpp:9: error: excess elements in struct initializer
+    +aggbase3.cpp:9: error: excess elements in struct initializer
+    +aggbase3.cpp:11: error: excess elements in struct initializer
+    +aggbase3.cpp:11: error: no viable conversion from 'E' to 'int'
+    +aggbase3.cpp:12: error: excess elements in struct initializer
+    +aggbase3.cpp:12: error: excess elements in struct initializer
+    +aggbase3.cpp:7: error: excess elements in struct initializer
+    +aggbase3.cpp:13: note: in instantiation of function template specialization 'mk<U>' requested here
+DIFF G aggbase|r|aggbase4.cpp|
+    @@ -1,3 +1,2 @@
+    -exit 0
+    -4 6 7 5 6 4 5 2 4
+    -
+    +build: 1
+    +aggbase4.cpp:5: error: excess elements in struct initializer
+95 of 95 not ok
