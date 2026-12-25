@@ -681,3 +681,12 @@ extctypes|r|extctypes1.cpp|-std=c++20
 extctypes|r|extctypes2.cpp|-std=c++20
 tdnames|r|tdnames13.cpp|-std=c++20
 tdwords|w|tdwords3.cpp|
+statwalk|r|statwalk1.c|
+statwalk|r|statwalk2.cpp|-std=c++20
+statwalk|r|statwalk3.cpp|
+statwalk|f|statwalk_mixed.c|
+statwalk|f|statwalk_param.c|
+statwalk|f|statwalk_free.c|
+statwalk|f|statwalk_addr.c|
+statwalk|f|statwalk_vector.cpp|
+resdef|w|resdef1.cpp|

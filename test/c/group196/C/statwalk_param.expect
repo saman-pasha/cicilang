@@ -1,0 +1,1 @@
+statwalk_param.c:2: error: new memory given no owner (nothing frees it): 'malloc' in call(id(f),[call(id(malloc),[int(4)])]) (function main)

@@ -1351,9 +1351,11 @@ ck_static_value(cast(_, E)) :- !, ck_static_value(E).
 ck_static_value(ccast(_, _, E)) :- !, ck_static_value(E).
 ck_static_value(addr(deref(E))) :- ck_static_value(E), !.   % `&*X' is X: a static compound literal's address (1.6.31)
 ck_static_value(addr(E)) :- ( E = rtti(_) ; E = rtti_dyn(_) ), !.   % `&typeid(X)' (1.6.196; [expr.typeid]/1, /7): the std::type_info lives as long as the program, `const std::type_info *a; { a = &typeid(S); }' was `plain pointer not consumed'
+ck_static_value(addr(id(N))) :- ccl_lang(cpp), atom(N), nb_current('$ck_sr_body', B), B \== none, findall(T-I, ( ck_sub_term(X, B), compound(X), X = var(N0, T, I), N0 == N ), [ref(_, _)-E]), !, ck_static_value(addr(E)).   % a reference's object (1.6.214)
 ck_static_value(addr(E)) :- !, ck_storage_base(E, N), ck_is_global(N).
 ck_static_value(global_fn(_)) :- !.   % the file's function that a qualified name gives beside a local (1.6.34)
 ck_static_value(id(N)) :- atom(N), nb_current('$ck_static_copies', L), memberchk(N, L), !.   % a local record copied from static storage (1.6.35, ck_note_static_copy/3)
+ck_static_value(id(N)) :- atom(N), nb_current('$ck_sr_body', B), B \== none, ck_static_pointer(N, B), !.   % a local of a function whose results are asked (1.6.214, ck_static_pointer/2)
 ck_static_value(id(N)) :- !, ck_is_global(N), ccl_declared(N, T), ccl_resolve_type(T, T1), ( T1 = arr(_, _) ; T1 = fn(_, _, _) ), !.
 ck_static_value(index(E, I)) :- !, ck_static_array_place(index(E, I)).   % a row of a static array, used as a pointer (0.297, ck_static_array_place/1)
 ck_static_value(member(id(N), F)) :- atom(N), nb_current('$ck_static_copies', L), memberchk(N, L), catch(ccl_type_of(member(id(N), F), MT), _, fail), catch(ck_is_pointer_type(MT), _, fail), !.   % a pointer member of a local record copied from static storage (1.6.35, ck_note_static_copy/3)   % a function of the program whose every return is static storage (0.294, ck_static_results/1)
@@ -1458,6 +1460,16 @@ ck_static_record_value(V) :- ck_strip_casts(V, V1),
 ck_static_results_close(Cs) :- nb_getval('$ck_static_fns', S0),
     findall(F, ( member(r(F, Ps, Es, Vs-B), Cs), memberchk(F, S0), \+ ck_returns_static(Ps, Es, Vs, B) ), Out),
     ( Out == [] -> true ; findall(F, ( member(F, S0), \+ memberchk(F, Out) ), S1), nb_setval('$ck_static_fns', S1), ck_static_results_close(Cs) ).
+%% ... AND A RETURN OF A PLAIN LOCAL POINTER THAT HOLDS STATIC STORAGE ALONE (1.6.214): a walk over a table, `for (const struct R *p = rs; p->n; ++p) if (!strcmp(p->n, n))
+%% return p; return 0;', and the reference of a range-based for, `for (const auto &o : ops) if (o.op == c) return &o;', answered new memory, and the caller's plain local was
+%% `plain pointer not consumed'. The local is no parameter, its address taken nowhere, and each value that it is given -- its
+%% initializer, each assignment; a step and a compound assignment keep its object -- is such a return itself
+ck_static_pointer(N, B) :- ( nb_current('$ck_sr_busy', Bs) -> true ; Bs = [] ), ( memberchk(N, Bs) -> true ;
+    nb_getval('$ck_sr_params', Ps), \+ ( member(P, Ps), arg(2, P, N3), N3 == N ), \+ ck_is_global(N),
+    findall(T-I, ( ck_sub_term(X, B), compound(X), X = var(N0, T, I), N0 == N ), Ds), Ds \== [], \+ ( member(T1-_, Ds), \+ ( catch(ck_is_pointer_type(T1), _, fail), \+ ck_own_type(T1), \+ ccl_tie_of(T1, _) ) ),
+    \+ ( ck_sub_term(A, B), compound(A), ( A = addr(id(N1)), N1 == N ; functor(A, gnu_asm, _) ) ),
+    findall(E, ( member(_-E, Ds), E \== none ; ck_sub_term(S, B), compound(S), S = assign('=', id(N2), E), N2 == N ), Es), Es \== [],
+    nb_setval('$ck_sr_busy', [N|Bs]), ( forall(member(E1, Es), ck_return_static(E1)) -> R = yes ; R = no ), nb_setval('$ck_sr_busy', Bs), R == yes ).
 %% the names a body declares, each with its storage class and its type: a for's own declaration too
 ck_body_vars(B, Vs) :- findall(v(N, Sto, T), ( ck_sub_term(declaration(_, Sto, _, Ds), B), member(var(N, T, _), Ds), atom(N)
                                              ; ck_sub_term(decl(_, Ds), B), is_list(Ds), Sto = none, member(var(N, T, _), Ds), atom(N) ), Vs).
@@ -1465,7 +1477,7 @@ ck_returns_static(Ps, Es, Vs, B) :-
     findall(N, ( member(v(N, Sto, _), Vs), memberchk(Sto, [static, extern]), \+ ( member(v(N, Sp, _), Vs), \+ memberchk(Sp, [static, extern]) ) ), SNs0),
     sort(SNs0, SNs), ( nb_current('$ck_statics', S0) -> true ; S0 = [] ),
     ccl_scope_push, ( catch(ccl_declare_params(Ps), _, fail) -> true ; true ), forall(member(v(N, _, T), Vs), ccl_declare(N, T)), nb_setval('$ck_statics', SNs),
-    nb_setval('$ck_sr_body', B), ( forall(member(E, Es), ck_return_static(E)) -> R = yes ; R = no ), nb_setval('$ck_sr_body', none),
+    nb_setval('$ck_sr_body', B), nb_setval('$ck_sr_params', Ps), ( forall(member(E, Es), ck_return_static(E)) -> R = yes ; R = no ), nb_setval('$ck_sr_body', none),
     nb_setval('$ck_statics', S0), ccl_scope_pop, R == yes.
 ck_return_static(E) :- catch(( ck_null(E) ; ck_static_value(E) ; ck_loaded_value(E) ), _, fail), !.
 ck_return_static(E) :- ( E = compound_lit(_, _) -> true ; ck_strip_casts(E, E1), E1 = compound_lit(_, _) ), ck_static_record(E), !.   % `return (struct R){1, "z"};' and C++'s `return {1, "z"};' (1.6.214)

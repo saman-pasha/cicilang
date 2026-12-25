@@ -1,0 +1,1 @@
+statwalk_addr.c:2: error: plain pointer not consumed: 'q' in return(deref(id(q))) (function main)

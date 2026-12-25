@@ -1,0 +1,1 @@
+statwalk_mixed.c:2: error: pointer that holds new memory on one road and a borrow on another, at its end: 'p' in return(id(p)) (function f)

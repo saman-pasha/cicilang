@@ -22378,6 +22378,15 @@ in the first topic (The ccllib gate).
   local takes it off. `test/c/run/staticrecords.c`, in C and as C++; `test/c/safe/static_record_free.c`,
   `static_filled_free.c`, `static_copy_free.c`, `static_copy_assign_free.c`, `static_copy_copy_free.c` and
   `static_copy_array_out.c`. (0.294, 1.6.35)
+- ... AND A RETURN OF A LOCAL POINTER THAT HOLDS STATIC STORAGE ALONE IS SUCH A RETURN (1.6.214; `ck_static_pointer/2`):
+  the walk over a table, `for (const struct R *p = rs; p->n; ++p) if (!strcmp(p->n, n)) return p; return 0;`, a list's from
+  a global head, `const char *s; switch (k) { case 0: s = "zero"; ... } return s;`, and C++'s `for (const auto &o : ops) if
+  (o.op == c) return &o;` answered new memory, and the caller's plain local was `plain pointer not consumed`. The local is a
+  plain pointer, no parameter, its address taken nowhere and no assembler statement in the body, and each value that it is
+  given, its initializers and assignments, is such a return itself; a reference's object is its initializer's. One that
+  holds new memory on a road, a parameter's pointer, or a pointer that a call wrote through its address stays the caller's.
+  `test/c/group196/C`'s `statwalk1.c`, `statwalk2.cpp`, `statwalk3.cpp`, and the refusals `statwalk_mixed.c`,
+  `statwalk_param.c`, `statwalk_free.c`, `statwalk_addr.c`, `statwalk_vector.cpp`.
 - ... AND A RECORD THAT THE FUNCTION RETURNS AS A LITERAL OF STATIC VALUES (1.6.214; `ck_return_static/1` over `ck_static_record/1`): `return (struct R){1, "z"};` and C++'s `return {1, "z"};`
   left their caller's `struct R r = mk();` with `no owner behind`, where the same through a local was taken. The lists' topic `statrec`. (1.6.214)
 - STATIC STORAGE IS A BORROW THAT NOTHING ENDS (0.294; `ck_kind/3` over `ck_static_value/1`, and a plain local given it
