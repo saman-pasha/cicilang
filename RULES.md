@@ -6698,6 +6698,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   is `field has incomplete type 'I'` at its line, an array of one too, a static member and a class that the record nests
   none -- it was taken --; and `field type 'A' is an abstract class` is said at the member's line, where it was the
   record's. `memberkept.c`, `memberkept.cpp`.
+- ... AND IN AN INSTANCE A CLASS THAT THE TEMPLATE DEFINES ITSELF IS COMPLETE (`cpp_inst_own_nested/2` in
+  `cpp_inst_member_fault/3`): `struct Node { K k; }; Node ns[N];` over a parameter N was `field has incomplete type
+  'Node'` before the instance was registered; and `[[no_unique_address]] H h;` was a `bit-field 'h'` of no integral type
+  (`cpp_inst_no_field/5`). `test/c/group207/R/instnest.cpp`, `instbits.cpp`. (1.6.218)
 - C++: A MEMBER OF ITS OWN RECORD'S TYPE IS INCOMPLETE THERE (1.6.95; [class.mem]/7, [basic.types]/5; lowering 259;
   `cpp_self_members/1`): a data member, or an array's element, of the type of the record that holds it or of a record
   that holds that one, by value -- `struct M { M self; };`, `M self[2];`, a nested record's of its own, `struct N {
@@ -8643,6 +8647,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   designators, which only an aggregate takes ([dcl.init.aggr]/3.1; `ccl_braced_temp`). `desiganon.cpp`. Else the
   designators were dropped: libc++'s `__parsed_specifications{.__std_ = ...}` (`std::format`) stored its first item into
   the anonymous union whole. (0.112, 0.117, 1.6.62)
+- ... AN AGGREGATE'S BY ITS NAMESPACE'S PATH TAKES ITS ITEMS AND ASKS NO CONSTRUCTOR, as one by its bare name does
+  (`cpp_expr/3`'s braced_temp; [dcl.init.list]/3.4): `show(n::s{3, {4}})` was `no matching constructor for initialization
+  of 'n::s'`, the words of a parenthesized list. `test/c/group207/R/nsagg.cpp`. (1.6.218)
 - A CLASS'S CONSTEXPR DATA MEMBER IS STATIC AND HAS ITS INITIALIZER ([dcl.constexpr]/1, /10, [class.static.data]/3;
   `ccl_constexpr_members/4` in the data member's clause of `ccl_member_decl//2`, reader 224): `static constexpr int x;`
   is clang++'s `constexpr variable 'x' must be initialized by a constant expression`, the first such member of the

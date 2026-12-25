@@ -85,3 +85,6 @@ staticscope|r|staticscope1.cpp|
 staticscope|w|staticscope2.cpp|
 virtarg|r|virtarg.cpp|
 copyconv|w|copyconv2.cpp|
+nsagg|r|nsagg.cpp|
+instnest|r|instnest.cpp|-std=c++20
+instnest|w|instbits.cpp|-std=c++20
