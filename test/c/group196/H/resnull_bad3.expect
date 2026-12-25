@@ -1,0 +1,1 @@
+resnull_bad3.c:11: error: owner overwritten while live: 'x.b' in assign(=,member(id(x),b),call(id(strdup),[str([114])])) (function main)
