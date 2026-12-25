@@ -1,0 +1,1 @@
+arenaown_bad1.cpp:4: error: plain pointer not consumed: 't' in return(int(0)) (function main)
