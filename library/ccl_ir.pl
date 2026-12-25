@@ -7342,6 +7342,7 @@ ir_call(id(N), Args, V, RT) :- ir_implicit_kind(N, lib(B)), !, ir_implicit_note(
 %% undeclared function' once in each function that calls it, said at once, and the call is lowered as one of `int N(...)', its
 %% arguments promoted, so that the function's later words and the later functions' are said; the build fails at its end. The
 %% error had ended the unit's walk, and every word after it was lost
+ir_call(id(N), _, _, _) :- ccl_lang(c), ir_rc_on, ir_rc_inst_lost(N), !, ir_fail(undeclared_use('$rc')).   % an instance's function that a refused item left out says nothing, nor does the value that it would give (1.6.218)
 ir_call(id(N), Args, V, RT) :- ir_implicit_kind(N, fn), !, ir_implicit_note(N), ir_global_call(N, fn(base([], [int]), [], true), Args, V, RT).
 ir_call(id(N), _, _, _) :- ccl_lang(c), atom(N), \+ ir_lookup(N, _), \+ ccl_enum_value(N, _), !,   % a call of a name that nothing declares, in clang's words (1.1.2, ir_undeclared/1)
     ( sub_atom(N, 0, _, _, '__builtin_') -> ir_fail(unknown_builtin(N)) ; ccl_c_at_least(23), \+ dr_lib_fn(N, _, _) -> ir_fail(undeclared_use(N)) ; ir_fail(undeclared_call(N)) ).   % a builtin's name that clang does not know, its own words (1.6.96)   % a library function's at C23 too, as clang 23 says it (1.6.73, dr_lib_fn/3)
