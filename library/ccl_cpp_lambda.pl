@@ -147,7 +147,7 @@ cpp_lambda_sig(Caps, Ps0, Name, Ps1, TPs, Ps, SN, Self, SelfPs) :-
     %% template), and the result type is deduced at the CALL, where the arguments are known. Refused by name since
     %% 0.42; libc++'s `__find_generic' is `[&]<class _ValT>(_ValT&& __val) -> bool { return __val == __value; }'.
     ( memberchk(tparams(TPs0), Caps) -> true ; TPs0 = [] ),
-    cpp_auto_params(Ps1, 0, Ps1a, TPsA), append(TPs0, TPsA, TPs00), cpp_lambda_constraint(Caps, Ps1a, TPs00, TPs),
+    cpp_auto_params(Ps1, 0, Ps1a0, TPsA), cpp_params_own(tmpl, Ps1a0, Ps1a), append(TPs0, TPsA, TPs00), cpp_lambda_constraint(Caps, Ps1a, TPs00, TPs),
     cpp_lambda_params(Ps1a, TPs, Ps),
     ( SN == none -> Self = [], SelfPs = Ps ; cpp_self_type(ST0, Name, ST), Self = [param(this(ST), SN)], SelfPs = [param(ST, SN)|Ps] ).
 %% a lambda's captures where it is made: the closure's members and the values that initialize them, `this' among them
@@ -202,6 +202,7 @@ cpp_lambda_constraint(_, _, TPs, TPs).
 cpp_lib_lambda_req(Caps, TPs, Qs, Qs1) :- TPs \== [], nb_getval('$cpp_in_lib', yes), findall(R, member(lreq(R), Caps), Rs), Rs \== [], !, cpp_conj_reqs(Rs, R), append(Qs, [requires(R)], Qs1).
 cpp_lib_lambda_req(_, _, Qs, Qs).
 cpp_lreq_subst(base(Q, [decltype(id(N))]), Ps, T) :- atom(N), ( memberchk(param(T0, N), Ps) ; memberchk(param(T0, N, _), Ps) ), !, ( Q == [] -> T = T0 ; ccl_add_quals(Q, T0, T) ).
+cpp_lreq_subst(id(N), Ps, E) :- atom(N), ( memberchk(param(T0, N), Ps) ; memberchk(param(T0, N, _), Ps) ), !, ccl_unref(T0, T), E = deref(cast(ptr([], T), int(0))).   % the name in an expression (1.6.214)
 cpp_lreq_subst(X, Ps, Y) :- compound(X), !, X =.. [F|As], cpp_lreq_subst_l(As, Ps, Bs), Y =.. [F|Bs].
 cpp_lreq_subst(X, _, X).
 cpp_lreq_subst_l([], _, []).
@@ -251,6 +252,7 @@ cpp_closure_class(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), cpp
 cpp_closure_op(template(_, _, M)) :- !, cpp_closure_op(M).                                % a GENERIC lambda's operator() is a member template
 cpp_closure_op(method(_, Qs, _, operator('()'), _, _, _)) :- memberchk(closure, Qs).   % a lambda's class: its operator() carries the mark
 cpp_lambda_scope(self(C, _), C) :- !.
+cpp_lambda_scope(none, C) :- !, nb_getval('$cpp_in_lib', no), cpp_class_ctx(C), atom(C), C \== none, catch(cpp_class_l(C, _), _, fail).   % made in a friend that the class defines (1.6.214)
 cpp_lambda_scope(Ctx, EC) :- atom(Ctx), Ctx \== none, ( cpp_closure_this(Ctx, EC) -> true ; cpp_closure_class(Ctx), cpp_enclosing(Ctx, EC) -> true ; cpp_class_l(Ctx, _), EC = Ctx ).   % the hop out is for a lambda made in a CLOSURE (0.132): made in a member of a NESTED class, the lambda went to the holder -- join_view's iterator writes `[this]() -> auto&& { if constexpr (__ref_is_glvalue) ... }', its own static was not folded, and the discarded branch was walked
 %% A LAMBDA CAPTURES THIS where `[this]' says so, and under a DEFAULT capture where its body names anything of the
 %% enclosing class -- a data member, a static or a method, or `this' itself. The closure keeps the enclosing object's
@@ -655,7 +657,7 @@ cpp_decltype_auto_ret_(Ctx, Ps, Body0, Ret) :- ccl_declare_params(Ps), cpp_body_
         ( catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), error(not_lowered(W), Wh), ( cpp_unthis_word(W) -> throw(error(not_lowered(W), Wh)) ; cpp_trace(lambda_ret_refused(W)), fail )) -> true ; E1 = E ),   % unevaluated, as the `auto' road's (0.206)
         ( Paren == yes, cpp_decltype_paren_src(E, E1, T) -> Ret = T ; cpp_decltype_auto_of(E1, T) -> Ret = T ; Ret = none )   % `return (x);' is decltype((x)), a reference to x (0.197)
     ;   Ret = base([], [void]) ).
-cpp_decltype_auto_of(E, T) :- cpp_decltype_of(E, T00), T00 \== unknown, !, cpp_storage_off(T00, T0),
+cpp_decltype_auto_of(E, T) :- cpp_decltype_of(E, T00), T00 \== unknown, !, cpp_decltype_off(T00, T0),
     (   ( T0 = ref(_, _) ; T0 = rref(_, _) ) -> T = T0
     ;   ( E = id(_) ; E = member(_, _) ; E = arrow(_, _) ) -> T = T0                                   % an unparenthesized name or member access: its declared type
     ;   cpp_xvalue_object(E) -> ccl_unref(T0, T1), T = rref([], T1)

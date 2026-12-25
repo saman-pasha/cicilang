@@ -1,0 +1,1 @@
+recmade_bad2.cpp:3: error: no owner behind: 'a' in var(a,call(id(m3),[])) (function main)
