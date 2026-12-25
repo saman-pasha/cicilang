@@ -483,6 +483,8 @@ cpp_redef_item(function(L, Sto, R, N, Ps, V, block(_)), S0, [fn(N, Sig)|S1]) :- 
 cpp_redef_item(declare(L, B), S0, S) :- cpp_redef_tags(B, L, S0, S).
 cpp_redef_item(declaration(L, Sto, B, Vs), S0, S) :- Sto \== typedef, Sto \== linkonce, cpp_const_defaults(B, Sto, L, Vs), cpp_redef_tags(B, L, S0, S1), cpp_redef_vars(Vs, Sto, L, S1, S).
 cpp_redef_tags(base(_, Specs), L, S0, S) :- ( member(Sp, Specs), cpp_redef_tag_def(Sp, Tag) -> ( memberchk(tag(Tag), S0) -> cpp_redef_throw(redefinition(Tag), L) ; S = [tag(Tag)|S0] ) ; S = S0 ).
+cpp_redef_no_object(T, _) :- cpp_type_unknown(T, _), !.
+cpp_redef_no_object(T, def) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), ( S = struct(_, none) ; S = union(_, none) ; S == void ), !.
 cpp_redef_tag_def(struct(Tag, Ms), Tag) :- atom(Tag), Tag \== anon, is_list(Ms).
 cpp_redef_tag_def(union(Tag, Ms), Tag) :- atom(Tag), Tag \== anon, is_list(Ms).
 cpp_redef_tag_def(class(_, Tag, _, Ms), Tag) :- atom(Tag), Tag \== anon, is_list(Ms).
@@ -491,12 +493,14 @@ cpp_redef_tag_def(enum_class(Tag, Es), Tag) :- atom(Tag), is_list(Es).
 cpp_redef_vars([], _, _, S, S).
 cpp_redef_vars([var(N, T, Init)|Vs], Sto, L, S0, S) :- atom(N), \+ ccl_redef_fn_type(T), !, ( Init == none, Sto == extern -> D = decl ; D = def ),
     (   memberchk(ob(N, T0, D0), S0)
-    ->  (   \+ ccl_redef_obj_compat(T0, T) -> ( D == decl -> K = redeclaration ; K = redefinition ), ccl_redef_words(T, A), ccl_redef_words(T0, B0), cpp_redef_throw(redef_type(K, N, A, B0), L)
+    ->  (   ir_rc_on, cpp_type_unknown(T, _) -> true   % an object of a type that nothing declares is none, and one after it is of no other type (1.6.214): `x9 a; int a;'
+        ;   ir_rc_on, cpp_redef_no_object(T0, D0) -> ( D == def, D0 == def -> cpp_redef_throw(redefinition(N), L) ; true )
+        ;   \+ ccl_redef_obj_compat(T0, T) -> ( D == decl -> K = redeclaration ; K = redefinition ), ccl_redef_words(T, A), ccl_redef_words(T0, B0), cpp_redef_throw(redef_type(K, N, A, B0), L)
         ;   D == def, D0 == def, Sto == static, \+ memberchk(st(N), S0) -> cpp_redef_throw(static_after(N), L)
         ;   D == def, D0 == def -> cpp_redef_throw(redefinition(N), L)
         ;   true )
     ;   true ),
-    ( Sto == static -> S1 = [st(N)|S0] ; S1 = S0 ), cpp_redef_vars(Vs, Sto, L, [ob(N, T, D)|S1], S).
+    ( Sto == static -> S1 = [st(N)|S0] ; S1 = S0 ), ( ir_rc_on, cpp_type_unknown(T, _) -> Vs1 = [] ; Vs1 = Vs ), cpp_redef_vars(Vs1, Sto, L, [ob(N, T, D)|S1], S).
 cpp_redef_vars([var(N, fn(R, Ps, V), _)|Vs], Sto, L, S0, S) :- atom(N), catch(cpp_redef_sig(Ps, V, Sig), _, fail), !, cpp_redef_ret(N, Sig, R, L, S0, S2),
     ( ccl_gattr_of(fn(R, Ps, V), alias(_)), \+ ccl_gattr_of(fn(R, Ps, V), weakref(_)) -> ( memberchk(fn(N, Sig), S0) -> cpp_redef_throw(redefinition(N), L) ; true ), S1 = [fn(N, Sig)|S2] ; S1 = S2 ),   % GCC's alias is a definition (1.6.214): `int f() {...}' and `int f() __attribute__((alias("g")));' were taken
     cpp_redef_vars(Vs, Sto, L, S1, S).

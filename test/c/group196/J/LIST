@@ -278,3 +278,14 @@ copygone|r|copykept1.cpp|
 delconv|w|delconv1.cpp|
 switchlit|w|switchlit1.c|
 switchlit|w|switchlit1.cpp|
+typeless|w|typeless1.cpp|-ferror-limit=0
+typeless|w|typeless2.cpp|-ferror-limit=0
+typeless|w|typeless3.cpp|-ferror-limit=0
+typeless|w|typeless4.cpp|
+typeless|w|typeless5.cpp|
+typeless|w|typeless6.cpp|
+enumelab|w|enumelab1.cpp|-ferror-limit=0
+vtmplcomma|w|vtmplcomma1.cpp|
+dedplace|w|dedplace1.cpp|
+dedplace|w|dedplace2.cpp|
+externref|r|externref1.cpp|

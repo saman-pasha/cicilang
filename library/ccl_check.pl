@@ -588,6 +588,7 @@ ck_gs_note(X) :- ccl_log_add('$ck_gs', X).
 ck_gs_in(PD, KD, P, K) :- KD < K, append(_, PD, P), !.
 %% the redefinitions of a block's items, their names Seen before them; each nested scope's apart
 ck_redef_items(['$splice'(Js)|Is], Seen, E) :- is_list(Js), !, append(Js, Is, Is1), ck_redef_items(Is1, Seen, E).   % a class's object with its construction (1.6.214): `int b; K b(1);' was not asked
+ck_redef_items([expr(_, '$refused'(K))|Is], Seen, E) :- nb_current('$cpp_rc_objs', Os), memberchk(K-N, Os), \+ memberchk(N-_, Seen), !, ck_redef_items(Is, [N-'$notype'|Seen], E).   % C++'s object whose type or whose initializer is refused gives its name (1.6.214): `x9 z; int z;' is `redefinition of 'z''
 ck_redef_items([I|Is], Seen, E) :-
     ( I = declaration(Ln, Sto, B, Vs), Sto \== extern, \+ ck_no_type(B) -> ck_redef_vars(Vs, Ln, Seen, Seen1, E0) ; Seen1 = Seen, E0 = none ),
     ( E0 \== none, E = E0 ; ck_redef_nested(I, E) ; ck_redef_items(Is, Seen1, E) ).
@@ -600,6 +601,7 @@ ck_redef_vars([var(N, T, _)|Vs], Ln, S0, S, E) :-
     ;   ck_redef_vars(Vs, Ln, S0, S, E) ).
 %% ... a local of another type, clang's `redefinition of 'q' with a different type: 'int' vs 'char'' (1.6.85; C17 6.7/3,
 %% [basic.scope.block]/2): the types compared as the file scope's are (ccl_redef_obj_compat/2), a parameter's among them
+ck_redef_kind(N, _, T0, redef(N)) :- ( T0 == '$notype' -> true ; catch(ccl_resolve_type(T0, R), _, fail), R = base(_, [Sp]), ( Sp = struct(_, none) ; Sp = union(_, none) ; Sp = void ) ), !.   % ... an earlier object that is none has no type to name (1.6.214)
 ck_redef_kind(N, T, T0, W) :- \+ ccl_redef_obj_compat(T0, T), catch(( ccl_redef_words(T, A), ccl_redef_words(T0, B) ), _, fail), !, W = redef_type(N, A, B).
 ck_redef_kind(N, _, _, redef(N)).
 ck_redef_nested(T, _) :- \+ compound(T), !, fail.

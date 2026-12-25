@@ -2421,7 +2421,7 @@ ccl_declare_vars([var(N, T, _)|Ds]) :- ccl_note_tags(T), ( ccl_lang(cpp), ccl_cl
 %% ... a class that its objects' declaration defines is named in their types (1.6.214): `struct T { int a = 4; } a; ... auto c = a;' took the
 %% definition itself for the type, `no viable conversion from 'base(...)' to 'T'', and decltype(a) was no class
 ccl_class_by_name(base(Q, [class(_, N, _, _)]), base(Q, [typedef(N)])) :- !, atom(N), N \== anon.
-ccl_class_by_name(base(Q, [E]), base(Q, [typedef(N)])) :- compound(E), ( E = enum(N, Es) ; E = enum_class(N, Es) ), !, atom(N), N \== anon, is_list(Es).   % `enum E { A } e = A; ... auto z = e;' made a second E in the block
+ccl_class_by_name(base(Q, [E]), base(Q, [enum(N, none)])) :- compound(E), ( E = enum(N, Es) ; E = enum_class(N, Es) ), !, atom(N), N \== anon, is_list(Es).   % `enum E { A } e = A; ... auto z = e;' made a second E in the block
 ccl_class_by_name(ptr(Q, T), ptr(Q, T1)) :- !, ccl_class_by_name(T, T1).
 ccl_class_by_name(arr(B, T), arr(B, T1)) :- ccl_class_by_name(T, T1).
 %% A C++ BLOCK'S STATIC OBJECT IS MARKED IN ITS FRAME (1.6.132), as the desugaring marks it in its own (0.197): `'$sl'(N)' beside
