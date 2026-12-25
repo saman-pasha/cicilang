@@ -29723,6 +29723,15 @@ in the first topic (The ccllib gate).
   note `expression evaluates to '4 == 8'` where an operand of a comparison or of an arithmetic operator is more than a
   constant. A condition that is a constant has its message alone, and one whose tree holds what the writer has no form
   for says the words as before. `sassert1.c`, `sassert2.cpp`. (1.6.196)
+- ... AND ITS PARENTHESES ARE THE PROGRAM'S (1.6.214; `dr_as_keep/3`, `dr_as_weave/3`): clang's tree has each, so `sizeof c == 32`,
+  `sizeof (c) == 32`, `(a * b) == 7` and `((K)) == 5` are written as they stand; the reader's tree has none, and every `sizeof` of an
+  expression was `sizeof(c)`. Where the read meets an assertion with a parenthesis or a `sizeof`, the condition's tokens, a macro's
+  written out, are read once more with `'$ccl_keep_parens'` set, and the failing condition, a template's instance's too, takes the
+  parentheses where the two trees are one but for them. The note `expanded from macro 'N'` of an assertion that a macro writes is not
+  said. `asreq1.c`, `asreq2.cpp`, `asreq3.cpp`. (1.6.214)
+- A NAME BEFORE A `*` IS NO TYPE WHERE IT IS AN OBJECT (1.6.214; `dr_en_type_like/1`): the search of a name's declaration in the file's
+  tokens took the `* b` of `static_assert((a * b) == 6);` for a parameter's, and the next assertion of the constexpr `b`, valid C++,
+  was refused, `function parameter 'b' with unknown value`. `constprod1.cpp`. (1.6.214)
 - A BLOCK'S EXTERN OBJECT BESIDE ANOTHER OF ITS NAME IN THE BLOCK (1.6.196; C17 6.7/3, 6.2.2/6, [basic.link]/8;
   `ck_linkage_clash/3`): `extern int q; double q;` built with no word. Clang's words by the pair: `non-extern
   declaration of 'q' follows extern declaration`, `extern declaration of 'q' follows non-extern declaration`, `static
