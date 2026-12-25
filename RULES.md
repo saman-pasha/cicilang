@@ -16746,6 +16746,10 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   by its value, a static's, a block's extern's, a function's, and a reference's to static storage. The build goes on
   with the local captured by reference, so that its uses say no more; a use met in two walks of one body is said once
   (`ir_rc_once/2`). In a template it is said at the instance alone. Fixture `lamcap1.cpp`. (1.6.214)
+- ... A NAME THAT THE LAMBDA'S BODY DECLARES HIDES THE OUTER LOCAL, AN ENUMERATOR'S TOO (1.6.218; [basic.scope.block]/1; `cpp_fv_enumerators/2`,
+  `cpp_uncap_block/5`): `double R = 0.5; auto l = [] { enum M : short { R = 3 }; M r = R; ... };` was `variable 'R' cannot be implicitly
+  captured`, and under `[=]` the outer R was a member of the closure. An enclosing enumerator is told by its own type, since the table of the
+  enumerators has other functions' too. `lambdaenum1.cpp`, `lambdaenum2.cpp`. (1.6.218)
 - A BLOCK'S DECLARATION OF A FUNCTION OR OF AN EXTERN OBJECT, AND A REFERENCE THAT IT BINDS TO STATIC STORAGE, are
   reached by a lambda and by a local class with no capture ([expr.prim.lambda.capture]/7, [basic.def.odr]/5,
   [class.local]/1; `cpp_note_block_decls/4`, `cpp_block_decl/2`): `int h(int); auto b = [] { return h(2); };` of a

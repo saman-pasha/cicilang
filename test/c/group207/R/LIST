@@ -72,4 +72,6 @@ commaenum|w|commaenum2.c|
 libdesig|w|libdesig.c|
 rangeconv|r|rangeconv1.cpp|
 stoitext|r|stoitext.cpp|
+lambdaenum|w|lambdaenum1.cpp|
+lambdaenum|r|lambdaenum2.cpp|
 dmiagg|r|dmiagg.cpp|
