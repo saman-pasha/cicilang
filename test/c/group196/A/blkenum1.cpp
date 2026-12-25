@@ -18,3 +18,5 @@ struct C1 { int m;
   enum E : int { A = four() }; };
 class C2 { enum class F {
     C = four() + g(1) }; int f(); };
+struct C3 { enum { P = four(), Q = P + g(1) }; };
+int t0 = 9; int f10() { enum { t0 = four(), u = t0 + g(1) }; return u; }

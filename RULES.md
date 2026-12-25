@@ -1915,6 +1915,24 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   braces, `if (S{1}.ok())`, are taken); and a literal before a name on one line, `x = 1 y = 2;`, ends its statement as
   one before a later line's name. A string after `extern` or `operator` is no value (`extern "C" int f(...)`). Each was
   `syntax error: could not read this item`.
+- THE FILE'S END IN THE MIDDLE OF AN ITEM (1.6.218; clang's parser unwinds what is open; `ccl_rc_file_end/2`): each
+  brace that the end leaves open has `expected '}'` with its note, the innermost first, a record's `expected ';' after
+  struct` after it and a list's the semicolon of its declaration, an enumeration's last name and a list's last comma
+  their own word before it, a member with no semicolon too. The item is then read again with them closed, so that a
+  value that is missing, `return (1 +`, and every name of its statements are said, and the end's words come after the
+  others of the last line (`semi(eof, _)`, `ir_rc_file_end/1`); in C++ a class's functions' bodies after the class's
+  brace. An item with nothing open, `int a = 3`, `struct s { int a; }`, `int f(int a)`, `const int`, has the words of
+  a `}` after it. `int f(void) { zz = 1;` said the brace alone, the others `syntax error: could not read this item`.
+  `-Wreturn-type` is not said of such a body (`dr_close_line/3`). NOT DONE: an open parenthesis, whose words are a
+  `}`'s after it; the word of a `typedef struct {` with no name; and a `do` whose `while` is lost says nothing of its
+  body. `test/c/group196/A/synend1.c` to `synend10.c`. (1.6.218)
+- C'S DECLARATION WHERE A STATEMENT OR AN OPERAND STANDS (1.6.218; C17 6.8.4, 6.8.5; a clause of `dr_syn_walk/7`): `if
+  (a) int x;`, an `else`'s, a `do`'s, a loop's and a switch's, one that begins with a typedef's name, `a = 1 + int;`,
+  `f(int x)` in a call and `(int) = a;` are `expected expression`, the body left out up to its `;` and its name not
+  declared (`ccl_rc_at/4`); an `else` and a `do` before a `}` `expected statement`. A `}` WHERE AN OPERAND STANDS IS
+  SKIPPED, as clang's SkipUntil takes a bracket that is its first token: `f(1, }` leaves its block open to the file's
+  end, whose word stands at the file's last line. Each was `could not read this item`. `test/c/group196/A/synbody1.c`
+  to `synbody4.c`. (1.6.218)
 - AN ELSE'S, A POSTFIX STEP'S AND AN ASSIGNMENT'S STOPS ON A LATER LINE, IN CLANG'S WORDS (1.6.89; C17 6.8.3/1, 6.8.4/1,
   6.5.2.4/1; `dr_syn_postfix/2`, `dr_syn_next_statement/3`): a statement with no `;` before an `else` on a later line,
   `if (x) g(1)` and `else g(2);`, is `expected ';' after expression` at its value's line, `else` among the words that
@@ -5263,6 +5281,13 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ir_say/2`, `say(Words, Flag, Notes)`, `error` the flag of one that the build goes on from.
 - AN ASM LABEL OF ANY CHARACTERS (1.6.196; `ir_asm_sym/2`, `ir_sym_plain/1`): `int v __asm__("a b")` and `__asm__("vc@@8")` are LLVM's
   quoted names; the text wrote `@a b`, `LLVM: ir_parse_failed`. `sym1.c`.
+- AN ASM LABEL'S ARGUMENT IN CLANG'S WORDS (1.6.218; clang's ParseSimpleAsm; `ccl_asm_label_of//0`): in the program's
+  own files an empty string is `cannot use an empty string literal in 'asm'`, a wide and a Unicode one `cannot use
+  wide string literal in 'asm'` and `... unicode ...`, what is no string `expected string literal in 'asm'`, and what
+  stands after the strings `expected ')'` with its note: `int f(void) __asm__("" G ".x");` over a G that nothing
+  defines was taken with no word, its label dropped. A library header read raw keeps the old road, whose macros are
+  not expanded. NOT DONE: the notes of the macros that write the string, and `unknown register name ''`.
+  `test/c/group196/A/asmlab1.c`. (1.6.218)
 - A FUNCTION'S CALLING CONVENTION (1.6.196; GCC's manual, x86 Function Attributes; clang's AttributeReference; `ccl_cc_word/2`,
   `ccl_add_cc/3`, `ccl_cc_take/3`, `ccl_cc_inherit/3`, `ir_cc_ll/2`, `ir_win64_abi/3`): `ms_abi`, `sysv_abi`, `regcall`,
   `vectorcall`, `preserve_most`, `preserve_all`, `preserve_none`, `swiftcall`, `swiftasynccall` and `aarch64_vector_pcs` are the
@@ -6085,6 +6110,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   FIXED WHERE IT IS READ (`ccl_fix_enumerators/2`, in the enum's rule): its initializer folded there, the enumerators
   before it put in as their values, and kept as the literal -- a block's `constexpr` is no name the passes know. C++'s
   unfolded ones are the desugaring's (`cpp_fold_enumerators/5`). `enumcross.c`, `enumcross.cpp`. (0.195)
+- C++'S BLOCK AND CLASS ENUMERATORS THAT ARE NO CONSTANT BESIDE A constexpr CALL ARE REFUSED (1.6.218; [dcl.enum]/5;
+  `cpp_block_enum_check/2`, `cpp_member_enums_check/2`): `enum { t = four(), u = t + g(1) };` over a constexpr `four`
+  and a plain `g`, and `u = 1 / (t - 4)`, were taken in a function and in a class with no word, where the file's are
+  refused; the reader leaves an initializer that calls a constexpr function to the desugaring, which asked the file's
+  alone. The error is the enumerator's at its line with the evaluation's notes, and the enumeration's names say
+  nothing more; a class's is refused for a function that is not constexpr and for a division by zero alone. A scoped
+  enumeration's and one's of a written type is `enumerator value is not a constant expression` (`cpp_enum_nc/2`).
+  `test/c/group196/A/blkenum1.cpp`. (1.6.218)
 - `ccl_type_of/2` of a statement expression puts its declarations in scope for its last expression. (M1b)
 - A TYPE NAME THAT NOTHING DECLARES IS REFUSED AT ITS DECLARATION'S LINE, IN CLANG'S WORDS (1.6.36; C17 6.7.2/2,
   6.7.8/3; `ir_unknown_types/1` before the check, `dr_diag/3`'s `unknown type name 'foo'`): in a declaration of the file
@@ -6263,6 +6296,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   DECLARED AGAIN (1.6.196, `ccl_cr_items/3`, `ccl_cr_entries/1`: a class's functions, a template, an alias, a namespace); an
   error that both say at one place is said once, with this walk's notes, a type alias's with the other's words, and at the
   other's place among its line's (`ccl_scd_merge/0`). `test/c/group196/A/dn1.c` to `dn9.c`, `group196/D` redecl. (1.6.204)
+- ... AND C++'S TAG OF ANOTHER KEY, AND AN ENUMERATION OF THE OTHER SCOPE (1.6.218; [dcl.type.elab]/3, [dcl.enum]/5;
+  `ccl_scd_tag/8`, `cpp_redef_tags/4`): `struct a { }; union a { };`, `enum e { A }; enum class e { B };` have
+  clang++'s `use of 'a' with tag type that does not match previous declaration` or `enumeration previously declared as
+  unscoped` with the note at the first, the first of them with its `redefinition of 'a'`, a class's own key beside a
+  struct's none. `test/c/group196/A/tagkey1.cpp`. (1.6.218)
 - A TYPE'S NAME IN AN EXPRESSION THAT DEFINES A TYPE (1.6.204; C17 6.2.1/4 and /7, 6.8.4/3, 6.8.5/5; [dcl.type.general]/3, [dcl.fct]/11, a
   constraint each). In C, `int k = sizeof(struct s { char c[3]; }); struct s l;` was `variable has incomplete type 'struct s'`, a valid
   program refused, and a second `struct s { ... };` after it was built. The read's tree declares the tag before the statement, an
@@ -6298,10 +6336,20 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   refused. A name, through a scope and with its template arguments, that a second name follows is one, and a
   declarator's `*` or `&` after a name that is a type in scope. `test/c/group196/A/subdecl1.cpp`, `subdecl2.cpp`.
   (1.6.218)
+- ... AND A TYPE'S NAME AFTER A LABEL IS THE BLOCK'S (1.6.218; [stmt.label]/1, C++23's; `cpp_label_type/3`): `L:
+  typedef long T; T z = a;`, `case 1: using U = char; U b = 3;` and `L: using n::S;` were `unknown type name 'T'`: the
+  label stands before the declaration in the walk of the block. IN C A DECLARATION AFTER A LABEL is clang's `label
+  followed by a declaration is a C23 extension [-Wc23-extensions]` below C23, at the declaration's line
+  (`ccl_label_body//2`); it had no word. `test/c/group196/A/labdecl1.c`, `labdecl2.cpp`. (1.6.218)
 - AN ENUMERATION THAT A for DECLARES IS IN SCOPE IN ITS OWN DECLARATORS IN C (1.6.204; C17 6.2.1/7, 6.8.5/5; a clause of
   `ccl_cleanup_for/6`): `for (enum { i, j = 3 } k = i; k < j; k++)` was `use of undeclared identifier 'i'`, since a block's
   enumerators are noted where its declaration is an item; the declaration stands before the loop, in a block of the two.
   `test/c/group196/A/fe1.c`. (1.6.204)
+- ... AND SO IS EVERY RECORD AND ENUMERATION THAT A for DEFINES, IN C++ TOO (1.6.218; C17 6.8.5/5, [stmt.for]/1; the
+  same clause): `for (struct s { int a; } x = {1}; x.a < 3; x.a++) { struct s y = x; }` was `variable has incomplete
+  type 'struct s'` in C, and in C++ two such loops of one tag were one class, `no member named 'b' in 's'`, valid
+  programs refused. The declaration stands before the loop in a block of the two, split in C++ as a block's is
+  (`ccl_block_tag_split/2`). `test/c/group196/A/tagfor1.c`, `tagfor3.cpp`. (1.6.218)
 - A HEADER OF THE PROGRAM'S OWN WITH NO GUARD, INCLUDED TWICE, HAS CLANG'S NOTES (1.6.204; its
   `Sema::notePreviousDefinition`; `dr_en_twice/4`): the second definition is the first one's own text, so the notes name
   the two `#include` lines, `'./h.h' included multiple times, additional include site here`, and `unguarded header;
@@ -6486,6 +6534,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ccl_scd_td_out/2`): `typedef long T; int g(int);` and `typedef int T; int g(T);` in a body, a valid program, was
   `conflicting types for 'g'`, the file's `T` read for the block's. `test/c/group196/C/blkfn1.c`, `blkfn2.c`. (1.6.77,
   1.6.214)
+- ... AND THE FIRST DECLARATION STAYS THE NAME'S (1.6.218; clang enters no declaration that clashes;
+  `ccl_redef_keep/2`, `ccl_redef_kept/0`): `int g(int, int, int); int g(int a) { ... }` and a call `g(1)` is `too few
+  arguments to function call, expected 3, have 1` at the call too, with the note at the first, a library header's one
+  among them, `static char *getline(FILE *fp)` after <stdio.h>; the later type was the name's, and a call that fits
+  the first was refused. A static declaration after one that is not has its own word alone, no `conflicting types
+  for`. A CALL OF ANOTHER COUNT OF ARGUMENTS HAS ITS NOTE IN A LIBRARY HEADER TOO (`dr_en/3` over `dr_en_lib/3`), the
+  line in no comment (`dr_en_code_line/5`); clang's builtins have none, those of a type that only their header gives
+  among them (`dr_lib_quiet/1`, from clang 23 over 2554 functions of glibc's headers), and such a call passes no null
+  (`ir_nonnull_call/2`). NOT DONE: the note of a function that a macro of the header writes, `lgamma_r`.
+  `test/c/group196/A/callcount1.c`. (1.6.218)
 - A DECLARATION'S ATTRIBUTE AND ASM LABEL ARE NO PART OF ITS TYPE (1.6.77, mended after its chain; C17 6.7.3/11, GCC's
   manual, Function Attributes, Asm Labels; `ccl_canon_cv/1` in `ccl_canon_unown/2`): the reader keeps them among the
   qualifiers of the declaration's result, `base([unavailable(L, Msg)], [void])`, `base([asm(f, x)], [int])`, so `void
@@ -6517,6 +6575,15 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (6.7.2.3/8): `struct n *h; struct n { ... } a; h = &a;` was `incompatible pointer types` where another function has an
   n of its own, a valid program refused (`ir_btag_later/4`). A TAG THAT A PARAMETER DEFINES is its function's or its
   prototype's (`ir_btag_param_def/3`). `test/c/group196/A/tagscope1.c`, `tagscope2.c`. (1.6.218)
+- THE NOTE `forward declaration of` STANDS BY C'S SCOPES (1.6.218; C17 6.2.1/4, 6.7.2.3; `dr_en_tag_scope/8`, asked by
+  `dr_en_first_tag/5` and `dr_tag_line/5`): the first mention in the innermost open scope that has the tag, where
+  `struct T;` and `struct T {` always declare and any other mention only where no scope around has it. A function's
+  parameters and its body are one scope, an `if`'s, a loop's and a switch's header is its statement's, and a record's
+  braces are none. The file's first mention was named. `test/c/group196/A/tagfor2.c`. (1.6.218)
+- A BLOCK'S TAG HAS THE PROGRAM'S NAME IN THE WORDS (1.6.218; `dr_aka_close/2` over `ir_local_off/2`): the lowering's
+  name of a tag that two functions define, `struct w.local_2`, was said, `no member named 'b' in 'struct w.local_2'`.
+  AND `sizeof(struct later[])` is `array has incomplete element type 'struct later'` with its note, of a complete one
+  `invalid application of 'sizeof'` with none (`ir_sizeof_refuse/1`). `test/c/group196/A/localtag1.c`. (1.6.218)
 - The bulk noter skips a name that is no atom, a member defined out of its class (`ccl_collect_vars`:
   `Counter::made`; `ccl_collect_item`: `Shape::scale`). Why: it crashed `atom_concat`. (0.32)
 - A DELETED FUNCTION TYPES NO CALL OF ITS NAME (0.201; `ccl_collect_vars/7`, `ccl_declare_vars/1`): the table keeps one type
@@ -11953,6 +12020,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   reference's slot zero. clang++'s notes of it follow (1.6.214), `uninitialized reference member is here` and, of a member or
   an element that no item names, `in implicit initialization of field 'q' with omitted initializer` (`aggnote1.cpp`).
   `test/cpp/refmember_*.cpp`, eleven forms; `test/cpp/defpart_brace*.cpp`, `defpart_elided.cpp`. (1.6.62, 1.6.65)
+- A BRACED TEMPORARY OF AN AGGREGATE IS ONE THROUGH A SCOPE, A USING AND A TYPEDEF TOO (1.6.218; [expr.type.conv]/2;
+  `cpp_braced_agg_named/2`): `n::s{3, {4}}`, `t{3, 4}` of a class that a using-directive makes visible and `gs{9,
+  {1}}` of a typedef were `no matching constructor for initialization of 'n::s'` since the rule of the parenthesized
+  form, which knew a plain name alone. `test/c/group196/A/nsagg1.cpp`. (1.6.218)
 - **A DEFAULT MEMBER INITIALIZER IS REFUSED AT ITS LINE, AND A CONSTRUCTION THAT NO CONSTRUCTOR TAKES IN CLANG++'S
   WORDS** (1.6.65, reader 227, lowering 231): the reader keeps a default member initializer's line beside it in the
   program's code, `dmi_line(N, L)` (`ccl_dmi_items/4`), the class's registration as `'$cpp_dmi_line'/3`, and a member
@@ -26125,6 +26196,11 @@ in the first topic (The ccllib gate).
   offset, `getelementptr inbounds (i8, ptr @arr, i64 8)`; a static local's initializer too. Each was refused,
   `global_init`, where only `&x`, `&x.m`, a literal and a function's address were taken: `int *p = arr;` and `char *q =
   buf;` at file scope did not compile. `test/c/run/addrconst.c`. (0.208)
+- ... AND A STRING LITERAL'S AND A LABEL'S, IN EVERY STATIC CONSTANT (1.6.218; C17 6.4.5/6, 6.6/9; `ir_glval/4`,
+  `ir_gtruth_const/2`): `long l = (long) "abc";`, `_Bool b = "a" + 1;`, `_Bool c = (_Bool) &x;`, `const char *p =
+  &"abc"[1];` and a label's address for a static `_Bool` were `global_init` or `initializer element is not a
+  compile-time constant`, valid programs refused; the truth of the address of a weak object is no constant, where LLVM
+  was given a text that it refuses. `test/c/group196/A/strcon1.c` to `strcon4.c`, `sc17.c`. (1.6.218)
 - Brace elision ([dcl.init.aggr]/15, and C's own rule): an array member given a non-braced item takes as many of the
   following items as it has elements, while more items than members remain (`ir_init_items/4`, `ir_elide_take/4`; a
   global's through `ir_gelide/4`), or where a scalar item meets an array of scalars (`ccl_elided_item/2`, 0.164; the
@@ -32758,18 +32834,16 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   and globals, an own header's global, stop and unused statics, and `-arch` on a target that the compiler takes not.)
 - WHAT 1.6.188 LEAVES (the rules of the later lines' words, the program's own headers' words, a missing header after
   the read's stop, a macro's body in force, a literal past 64 bits and `-arch` on a target that the compiler takes
-  not): an own header's function whose body the file's end leaves open, `int f(void) {` with no `}` before the
-  includer's next definition, is said at the header's end, where clang says `function definition is not allowed here`
-  and `expected '}'` at the includer's lines, as the walk reads the header's tokens alone; and a macro that a header
-  `#undef`s and defines again is walked by its last body, as the walk reads the file's own lines.
+  not): a macro that a header `#undef`s and defines again has no note `expanded from macro` at its use in the
+  includer. (An own header's function whose body the header leaves open is clang's since 1.6.218.)
 - WHAT 1.6.185 LEAVES (the rules of a folded constant's logical operators, parentheses and `_Alignof`, of sizeof of a variable
   length array's type and of the notes around an error): a C++ file's object that the run time makes says its
   words after the later lines', as the lowering lowers its initializer in the unit's constructor. (The rest of 1.6.185's record is
   done in 1.6.186, 1.6.187 and 1.6.188: an enumerator's notes before its error, `_Alignof(foo_t *)`'s GNU word and `_Alignof(bar_t)`'s
   after its error in a function.)
-- WHAT 1.6.189 LEAVES (the report over SWI-Prolog's sources): an enumerator's stop says its
-  first error alone, `enum { A = 1 ( };` and `enum { A = 1 {, B };`, where clang's skip to the next `,` or `}` runs into the
-  file's end and says three more (1.6.199).
+- WHAT 1.6.189 LEAVES (the report over SWI-Prolog's sources): an enumerator's stop at a `(` says its first error
+  alone, `enum { A = 1 ( };`, where clang's skip to the next `,` or `}` runs into the file's end and says three more
+  (1.6.199, 1.6.218).
 - WHAT THE STREAM OF 1.6.196 LEAVES (the Preprocessor's topic of the user's file, the Includes topic): SWI-Prolog's `pl-thread.c` under
   the probe's stubs is answered in 62 s on a loaded box where clang takes 0.2 s, 24 s of it the read and 15 s the scans of the
   headers' tokens, and the answer is the safe part's, `a borrow stored where it cannot be followed` in `os/pl-buffer.h`. A header
@@ -32778,7 +32852,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - THE PREPROCESSOR AND A STRAY CHARACTER, WHAT 1.6.204 LEAVES: a stray character in a `for`'s header leaves the whole
   loop out, where clang goes on inside it; an apostrophe's name in a record, `struct s { it's; };`, has the word of a
   statement's; an apostrophe that swallows a function's `}`, `{ it's; return 1; }`, has `expected '}'` at the line of
-  the last token kept; and a call that the file's end cuts has its own error alone, not the parser's after it.
+  the last token kept; and a call that the file's end cuts, `f(1,`, has no `expected ';' after expression` after its own error.
 - THE PRAGMAS, WHAT 1.6.218 LEAVES: a loop's count that is an expression, `unroll_count(N)`, is not evaluated, so an
   undeclared name or a type that is no integer's says nothing; `#pragma unused(x)` of a name that is no variable, or
   that nothing declares, nothing; the words of `#pragma clang module`; the note of the scratch space after a library
@@ -32788,8 +32862,7 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   times has its errors once, where clang says them at each later `#include`; a preprocessor's warning of such a header
   stands by its first inclusion's place; C++'s tag defined again under another key in a class has its two errors in the
   other order, and at file scope a third definition's note names the second; `enum class e; enum e { B };` says nothing;
-  a tag that a `for`'s or an `if`'s header defines, used after the statement, has its note at the header; and one that
-  `_Alignas`'s operand defines is not declared.
+  and a tag that `_Alignas`'s operand defines is not declared.
 - THE ROOTS AND THE VERSIONS, WHAT 1.6.174 LEAVES (the driver topic's rules of the roots, the versions and the alignments,
   1.6.175's frameworks): in C++ an alignment's argument that a template's parameter gives says nothing at the instance, where
   clang++ says the word at the template's line and the note `in instantiation of template class 'T<5>' requested here`; in C an
