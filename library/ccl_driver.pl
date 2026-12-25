@@ -3518,7 +3518,7 @@ dr_site_word(W) :- ( compound(W) -> functor(W, N, A) ; atom(W), N = W, A = 0 ), 
 %% cpp_deleted_ctor_check/2, cpp_deleted_operator/3): the function by its own name, a class as clang spells it
 %% ... and its notes, noted where it was refused (1.6.214, cpp_del_note/3): by the kind, the name that its words hold and the line, else a line's that no other has
 dr_deleted_say(F, K, N, L) :- ( catch(once(dr_deleted_noted(K, N, L, Ns)), _, fail) -> dr_eval_notes(Ns, F) ; true ).
-dr_deleted_noted(K, N, L, Ns) :- '$cpp_del_note'(K, S, L, Ns), dr_deleted_named(K, N, S).
+dr_deleted_noted(K, N, L, Ns) :- '$cpp_del_note'(K, S, L, Ns), dr_deleted_named(K, N, S), ( \+ nb_current('$dr_dry', yes), '$cpp_del_note'(K, S, L, Ns1), Ns1 \== Ns -> retract('$cpp_del_note'(K, S, L, Ns)), assertz('$cpp_del_note'(K, S, L, Ns)) ; true ).   % ... the next call's of the line come next (1.6.219)
 dr_deleted_noted(K, N, _, Ns) :- K \== use, findall(Ns1, ( '$cpp_del_note'(K, S, _, Ns1), dr_deleted_named(K, N, S) ), Xs), sort(Xs, [Ns]).
 dr_deleted_named(ctor, N, S) :- !, atom(N), ( dr_class_spelled(N, T) -> true ; T = N ), sub_atom(T, _, _, _, S), !.
 dr_deleted_named(use, _, _) :- !.
