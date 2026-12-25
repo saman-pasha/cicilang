@@ -7769,7 +7769,7 @@ ccl_mf_spaced([X, Y|R], [X, ' '|R1]) :- memberchk(X, [const, volatile]), !, ccl_
 ccl_mf_spaced(R, R).
 ccl_mf_fault(T, N, M, at_first(['''mutable'' and ''const'' cannot be mixed'])) :- ccl_lang(cpp), memberchk(mutable(N), M), compound(T), T = base(Q, _), is_list(Q), memberchk(const, Q), !.
 ccl_mf_fault(T, _, _, ['field has incomplete type ''', A, '''']) :- ccl_mf_void(T), !, ccl_mf_text(T, A).
-ccl_mf_fault(T, N, _, ['union member ''', N, ''' has reference type ''', A, '''']) :- nb_current('$ccl_in_union', yes), ccl_lang(cpp), \+ ( nb_current('$ccl_sto_words', Ws), is_list(Ws), memberchk(static, Ws) ), ( T = ref(_, _) ; T = rref(_, _) ; T = base(_, _), catch(ccl_resolve_type(T, R), _, fail), ( R = ref(_, _) ; R = rref(_, _) ) ), !, ccl_mf_text(T, A).   % (1.6.214; [class.union.general]/4)
+ccl_mf_fault(T, N, _, ['union member ''', N, ''' has reference type ''', A, '''']) :- nb_current('$ccl_in_union', yes), ccl_lang(cpp), \+ ( nb_current('$ccl_sto_words', Ws), is_list(Ws), memberchk(static, Ws) ), ( T = ref(_, _) ; T = rref(_, _) ; T = base(_, _), catch(ccl_resolve_type(T, R), _, fail), ( R = ref(_, _) ; R = rref(_, _) ) ), !, ( nb_current('$ccl_ref_wrote', w(T9, T0)), T9 == T -> nb_setval('$ccl_ref_wrote', none), ccl_mf_text(T0, A) ; ccl_mf_text(T, A) ).   % (1.6.214; [class.union.general]/4)
 ccl_mf_fault(fn(R, _, _), _, _, ['function cannot return array type ''', A, '''']) :- compound(R), R = arr(_, _), !, ccl_mf_text(R, A).   % (1.6.214)
 ccl_mf_fault(fn(_, _, _), N, _, ['field ''', N, ''' declared as a function']) :- ccl_lang(c), !.
 ccl_mf_fault(arr(B, E), _, _, ['variable length array declaration not allowed at file scope']) :- ccl_lang(cpp), ccl_mf_static(E), ccl_mf_vla_bound(B), !.   % C++'s static member is no field (1.6.95)
@@ -9114,7 +9114,7 @@ ccl_drop_constexpr(T, _, T).
 %% A TYPEDEF'S NAME THAT IS A REFERENCE DECLARES A REFERENCE (1.6.219; [dcl.typedef]/1, [dcl.ref]): `typedef int &IR;' and `IR r;' as a member, `IR f(IR a) {
 %% return a; }' and `IR t = g;' at file scope were `cannot bind to a value of unrelated type 'IR' (aka 'int &')' and `not_a_pointer(ref(...))', the name itself
 %% the type; its qualifiers are nothing. The program's declarations alone
-ccl_ref_named(T, T1) :- T = base(Q, [S]), nonvar(S), S = typedef(N), atom(N), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_resolve_type(base([], [S]), R), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !, subtract(Q, [const, volatile], Q1), ccl_ref_words(R, Q1, T1).
+ccl_ref_named(T, T1) :- T = base(Q, [S]), nonvar(S), S = typedef(N), atom(N), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_resolve_type(base([], [S]), R), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !, subtract(Q, [const, volatile], Q1), ccl_ref_words(R, Q1, T1), ( nb_current('$ccl_in_union', yes) -> nb_setval('$ccl_ref_wrote', w(T1, T)) ; true ).
 ccl_ref_named(fn(R, Ps, V), fn(R1, Ps, V)) :- !, ccl_ref_named(R, R1).
 ccl_ref_named(ptr(Q, T), ptr(Q, T1)) :- T = fn(_, _, _), !, ccl_ref_named(T, T1).
 ccl_ref_named(T, T).

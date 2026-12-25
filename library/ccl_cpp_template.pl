@@ -911,7 +911,7 @@ cpp_inst_member_fault(nested(base(_, [E])), _, W) :- compound(E), ( E = enum(_, 
 cpp_inst_member_fault(default_init(N, X), Ms, W) :- memberchk(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), cpp_inst_expr_fault(X, W), !.
 %% ... and a member of another instance's type whose own body is refused: that instance's fault, `struct Out { Inc<U> in; }; Out<char> o;' over `typename T::type x;' in Inc, which
 %% built (1.6.219), with the notes of both
-cpp_inst_held_fault(T0) :- ( T0 = arr(_, T1) -> true ; T1 = T0 ), T1 = base(_, [typedef(X)]), ( atom(X) -> Nm = X ; cpp_template_id(X, _, _), catch(cpp_type(T1, base(_, [typedef(Nm)])), _, fail), atom(Nm) ), catch('$cpp_inst_fault'(Nm, E), _, fail),
+cpp_inst_held_fault(T0) :- \+ cpp_inst_own_arg(T0), ( T0 = arr(_, T1) -> true ; T1 = T0 ), T1 = base(_, [typedef(X)]), ( atom(X) -> Nm = X ; cpp_template_id(X, _, _), catch(cpp_type(T1, base(_, [typedef(Nm)])), _, fail), atom(Nm) ), catch('$cpp_inst_fault'(Nm, E), _, fail),
     \+ catch(cpp_class_l(Nm, _), _, fail), '$cpp_iname'(N, A, Nm), E = error(not_lowered(W), _), !, ( nb_current('$cpp_ci', Cs), Cs = [c(_, _, L)|_] -> true ; Cs = [], L = 0 ),
     ( catch('$cpp_inst_fault_nt'(Nm, insts(Cs0, Nt, _)), _, fail) -> true ; Cs0 = [], Nt = none ), ( cpp_rc_pend_ci(Nm, Cs0, Cs1) -> true ; Cs1 = [c(N, A, L)|Cs] ), nb_setval('$cpp_inst_fault_fixed', E), nb_setval('$ir_fail_note', insts(Cs1, Nt, W)), throw(E).
 %% ... a class that the instance itself defines, `struct Node { K k; }; Node ns[N];', which is registered after this is asked
