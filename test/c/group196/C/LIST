@@ -727,3 +727,15 @@ bsetjmp|l|bsetjmp2.c|
 bsetjmp|f|bsetjmp3.c|
 foldempty|w|foldline1.cpp|
 foldempty|w|foldline2.cpp|
+darwin|w|darwin1.c|--target=arm64-apple-macosx14
+darwin|w|darwin1.c|--target=x86_64-apple-macosx14
+darwin|w|darwin2.c|--target=arm64-apple-macosx14
+darwin|w|symw2.c|--target=arm64-apple-macosx14
+darwin|w|twodecl1.c|--target=arm64-apple-macosx14
+darwin|w|twodecl4.c|--target=x86_64-apple-macosx14
+darwin|w|tyattr1.c|--target=arm64-apple-macosx14
+darwin|w|aliasdef1.c|--target=arm64-apple-macosx14
+darwin|w|bsetjmp2.c|--target=arm64-apple-macosx14
+weakimp|w|weakimp1.c|
+weakimp|w|weakimp1.c|--target=arm64-apple-macosx14
+weakimp|r|weakimp2.c|

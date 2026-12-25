@@ -2954,7 +2954,8 @@ ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L) :-
 %% A DECLARATION WITH GCC'S alias IS A DEFINITION (1.6.214; clang's Sema::checkForConflictWithAliasAttr and CheckVarDecl): `int f(void) { ... } int f(void)
 %% __attribute__((alias("g")));' is `redefinition of 'f'', two aliases of one name too, and an alias after C's tentative definition `alias definition of 'x'
 %% after tentative definition'; each was built, one of the two definitions lost
-ccl_redef_alias(N, T, _, F, L) :- ccl_prog_file(F), ccl_gattr_of(T, alias(_)), \+ ccl_gattr_of(T, weakref(_)), !, ( ccl_redef_fn_type(T) -> ccl_redef_name(fn, N, F, L) ; ccl_redef_seen(tn, N, y) -> ccl_refuse_on(F, L, ['alias definition of \'', N, '\' after tentative definition'], prev(any, N, L)) ; ccl_redef_name(obj, N, F, L) ).
+ccl_redef_alias(N, T, _, F, L) :- ccl_prog_file(F), ccl_gattr_of(T, alias(_)), \+ ccl_gattr_of(T, weakref(_)), \+ catch(pp_os(darwin), _, fail), !,   % (an alias is none on a Darwin target, 1.6.214, ir_darwin_alias/2)
+    ( ccl_redef_fn_type(T) -> ccl_redef_name(fn, N, F, L) ; ccl_redef_seen(tn, N, y) -> ccl_refuse_on(F, L, ['alias definition of \'', N, '\' after tentative definition'], prev(any, N, L)) ; ccl_redef_name(obj, N, F, L) ).
 ccl_redef_alias(N, T, Sto, _, _) :- ( ccl_lang(c), Sto \== extern, \+ ccl_redef_fn_type(T) -> ccl_redef_see(tn, N, y) ; true ).
 ccl_redef_storage(K, N, static, F, L) :- !,
     (   ccl_redef_seen(st, N, _) -> true
@@ -6166,6 +6167,7 @@ ccl_layout_scan([tok(id, W, _)|R]) :- ccl_attr_said, memberchk(W, [warn_unused_r
 ccl_layout_scan([tok(id, W, L), tok(p, '(', _), tok(str, Cs0, _)|R0]) :- ccl_deprecated_word(W), ccl_deprecated_taken([tok(p, '(', 0), tok(str, Cs0, 0)|R0]), ccl_dep_msg(R0, Cs0, Cs, [tok(p, E, _)|R]), memberchk(E, [')', ',']), !, atom_codes(M, Cs), ccl_gattr_note(deprecated(L, M)), ccl_layout_scan(R).   % its second argument, the replacement, is no part of the words (1.6.125); the message in pieces, `deprecated("a" "b")', whole (1.6.169, ccl_dep_msg/4)
 ccl_layout_scan([tok(id, W, L)|R]) :- ccl_deprecated_word(W), !, ( ccl_deprecated_taken(R) -> ccl_gattr_note(deprecated(L, none)) ; true ), ccl_layout_scan(R).   % arguments that are no strings: clang's parse refuses the attribute, and the name is not deprecated (1.6.169, ccl_deprecated_taken/1)
 ccl_layout_scan([tok(K, W, _)|R]) :- memberchk(K, [id, kw]), ccl_fattr_word(W, A), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(fattr(A)), ccl_layout_scan(R).   % GCC's const and pure (1.6.113, ccl_fattr_word/2)
+ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [weak_import, '__weak_import__']), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(weak_import), ccl_layout_scan(R).   % clang's weak_import (1.6.214): a declaration's symbol may be null, a definition's is its own
 ccl_layout_scan([tok(id, W, _)|R]) :- memberchk(W, [weak, '__weak__']), \+ R = [tok(p, '(', _)|_], !, ccl_gattr_note(weak), ccl_layout_scan(R).   % GCC's weak, alias and section (1.6.40, ccl_gattr_take/2)
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R0]) :- memberchk(W, [no_sanitize, '__no_sanitize__']), nb_current('$san', on), ccl_mv_strings(R0, Ss, R), Ss \== [], !, ccl_gattr_note(no_san(Ss)), ccl_layout_scan(R).   % the checks that a function is built without (1.6.214, library(ccl_san))
 ccl_layout_scan([tok(id, W, _), tok(p, '(', _)|R0]) :- memberchk(W, [target_clones, '__target_clones__']), ccl_prog_text, ccl_mv_strings(R0, Ss, R), Ss \== [], !, ccl_gattr_note(target_clones(Ss)), ccl_layout_scan(R).   % the versions of one definition (1.6.214, library(ccl_mv))

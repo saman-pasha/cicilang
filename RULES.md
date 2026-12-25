@@ -5404,6 +5404,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   forms to clang 23's words and line with `--target=arm64-apple-macos` -- the pragma's alias of a name that the unit
   declares after it and of one that it declares not, parts with white space about them, stub sizes in each radix, an octal
   one with an 8 and one past 32 bits among them --, and an ELF target's both forms taken. (1.6.160)
+- A DARWIN TARGET'S ATTRIBUTES IN ONE FILE WITH OTHERS (1.6.214; found by holding 797 fixtures' words to clang 23's under `--target=arm64-apple-macosx14`):
+  each alias in C is `aliases are not supported on darwin`, the build going on (`ir_darwin_alias/2`; the first ended it), and is no definition
+  that a later one is held to; a section that Mach-O refuses is no section of its declaration, so that no `causes a section type
+  conflict`, no `section does not match previous declaration` and no `attribute declaration must precede definition` names it
+  (`ir_macho_dropped/1`), and in a type's place, `int f(int) [[gnu::section("x")]];`, it says nothing of Mach-O; protected visibility is
+  `target does not support 'protected' visibility; using 'default'`. `darwin1.c`, `darwin2.c` and seven older fixtures under a Darwin
+  target in `test/c/group196/C`.
+- CLANG'S `weak_import` (1.6.214; `ccl_layout_scan/1`, `ir_never_null_weak/2`): a function or an object that the unit declares so and does not
+  define is `extern_weak` on every target, null where no other unit has it, and its address is a truth value with no word; it was a
+  plain external symbol, and `nofn ? nofn(1) : -1` did not link. A definition's symbol is strong. `weakimp1.c`, `weakimp2.c` there.
 - ... AND GCC'S `const` AND `pure` (1.6.113, reader 262; `ccl_fattr_word/2`): `__attribute__((const))`, `__const__`,
   `pure` and `__pure__`, the keyword `const` too, a note of the item's scan, the qualifier `gattr(fattr(K))` of a
   function's result, which the lowering asks of a call thrown away (`ir_call_fattr/2`); glibc's `__attribute_pure__` and

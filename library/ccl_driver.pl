@@ -3235,7 +3235,7 @@ dr_call_text(verbose_trap_arg(dollar), ['argument to __builtin_verbose_trap must
 %% the object, and for the operands beside it: a switch's, a subscript's, an indirection's
 dr_value_text(using_conflict, ['declaration conflicts with target of using declaration already in scope']).   % (1.6.196, cpp_math_target/3)
 dr_value_text(longjmp_one, ['argument to __builtin_longjmp must be a constant 1']).   % (1.6.214)
-dr_value_text(builtin_target(B), [B, ' is not supported for the current target']).
+dr_value_text(sjlj_target(B), [B, ' is not supported for the current target']).
 dr_value_text(tls_target, ['thread-local storage is not supported for the current target']).   % (1.6.196, ir_tls_target/1)
 dr_value_text(static_local(N, K, C), ['static data member ''', N, ''' not allowed in local ', K, ' ''', C, '''']).   % (1.6.196)
 dr_value_text(static_unnamed(N, K), ['static data member ''', N, ''' not allowed in anonymous ', K]).
@@ -3969,7 +3969,7 @@ dr_macho_section_word(Ts, W) :- append(_, [tok(id, A, _), tok(p, '(', _), tok(p,
     append(_, [tok(id, N, _), tok(p, '(', _)|R1], In), memberchk(N, [section, '__section__']), append(Ss, [tok(p, ')', _)|_], R1), Ss = [tok(str, _, SL)|_],
     forall(member(X, Ss), X = tok(str, _, _)), findall(C, ( member(tok(str, V, _), Ss), ( atom(V) -> atom_codes(V, Cs) ; Cs = V ), member(C, Cs) ), All),
     catch(ir_macho_section_fault(All, M0), _, fail), dr_warn_words(macho_section(M0), M, error), dr_uattr_emit(M, error, SL, W).
-dr_macho_section_word(Ts, W) :- append(_, [tok(id, G, _)|R0], Ts), memberchk(G, [gnu, '__gnu__']),   % ... and C23's and C++'s `[[gnu::section("x")]]'
+dr_macho_section_word(Ts, W) :- append(Bf, [tok(id, G, _)|R0], Ts), memberchk(G, [gnu, '__gnu__']), \+ append(_, [tok(p, ')', _), tok(p, '[', _), tok(p, '[', _)], Bf),   % ... and C23's and C++'s `[[gnu::section("x")]]'
     ( R0 = [tok(p, '::', _)|R1] -> true ; R0 = [tok(p, ':', _), tok(p, ':', _)|R1] ), R1 = [tok(id, N, _), tok(p, '(', _)|R2], memberchk(N, [section, '__section__']),
     append(Ss, [tok(p, ')', _)|_], R2), Ss = [tok(str, _, SL)|_],
     forall(member(X, Ss), X = tok(str, _, _)), findall(C, ( member(tok(str, V, _), Ss), ( atom(V) -> atom_codes(V, Cs) ; Cs = V ), member(C, Cs) ), All),
@@ -6483,7 +6483,7 @@ dr_uattr_is_cc(a(N, _, _, _)) :- dr_uattr_fntype_attr(N), \+ memberchk(N, [noret
 %% ... a declaration's attributes, its head's and its own, of GNU's syntax and of the brackets', each that no word of its own drops
 dr_uattr_dcl_attrs(none, _, _, _, _, []) :- !.   % (a declaration with no list)
 dr_uattr_dcl_attrs(Id, J, Kind, Marks, Local, As) :- findall(a(N, W, LT, Vs), ( member(In-m(Sub, Id, _, I, _), Marks), ( I =:= 0 -> true ; I =:= J ), \+ Sub = fptr(_, _), ( In = brk(In1) -> dr_uattr_inner(Local, In1, XIn), dr_uattr_blist(XIn, Bs), member(bi(S0, N0, LT, Form, ALT, Vs), Bs), dr_attr_scope_norm(S0, S), memberchk(S, [gnu, clang]), dr_attr_name_norm(b(S), N0, N), atom_concat('gnu::', N, W1), W = W1 ; dr_uattr_inner(Local, In, XIn), dr_uattr_gitems(XIn, Is), member(it(W, LT, Form, ALT, Vs), Is), atom(W), dr_attr_name_norm(g, W, N) ),
-    dr_uattr_cur(Kind, Id, J), dr_uattr_iwords([it(N, LT, Form, ALT, Vs)], Kind, no, [], _, Own), \+ ( member(T, Own), T \= z(_, _) ) ), As).
+    dr_uattr_cur(Kind, Id, J), dr_uattr_iwords([it(N, LT, Form, ALT, Vs)], Kind, no, [], _, Own), \+ ( member(T, Own), T \= z(_, _) ), \+ ( N == section, Vs = [v(Sn, _)|_], ir_macho_dropped(Sn) ) ), As).   % (a section that a Darwin target refuses, 1.6.214)
 dr_uattr_twice_word(function, _, [a(N, _, _, _)|_], NL, st(_, _, _, c(FL, FA, Cur)), X) :- dr_uattr_cc_name(N, C), C \== Cur, ( FA == none -> atomic_list_concat(['function declared \'', C, '\' here was previously declared without calling convention'], M) ; atomic_list_concat(['function declared \'', C, '\' here was previously declared \'', FA, '\''], M) ),   % held to the last, told by the first
     dr_uattr_two_emit(M, error, NL, 'previous declaration is here', FL, X).
 dr_uattr_twice_word(Kind, As, _, NL, st(Pl, Def, Old, _), X) :- member(a(N, W, LT, Vs), As), findall(V, member(v(V, _), Vs), Vs1), \+ ( memberchk(a(N, _, _, Vs0), Old), findall(V, member(v(V, _), Vs0), Vs2), Vs1 == Vs2 ),
@@ -6808,7 +6808,8 @@ dr_uattr_val(tls_model, _, S0, _, W, s, [v(Cs, _)], M, error, attr) :- is_list(C
 dr_uattr_val(visibility, _, S0, _, W, F, [v(V, _)], M, Fl, attr) :- memberchk(S0, [function, object, xobject, typedef, record, enum, slocal]),
     (   F == s, is_list(V) -> atom_codes(S, V), Req = no ; F == x, atom(V), S = V, \+ catch(pp_defined(V), _, fail), Req = yes ), 
     (   Req == yes, atomic_list_concat(['\'', W, '\' attribute requires a string'], M), Fl = error
-    ;   \+ memberchk(S, [default, hidden, internal, protected]), atomic_list_concat(['\'', W, '\' attribute argument not supported: ', S], M), Fl = ' [-Wignored-attributes]' ).
+    ;   \+ memberchk(S, [default, hidden, internal, protected]), atomic_list_concat(['\'', W, '\' attribute argument not supported: ', S], M), Fl = ' [-Wignored-attributes]'
+    ;   S == protected, catch(pp_os(darwin), _, fail), M = 'target does not support \'protected\' visibility; using \'default\'', Fl = ' [-Wunsupported-visibility]' ).   % (1.6.214)
 dr_uattr_val(target_clones, function, _, _, _, F, Vs, M, Fl, attr) :- ( F == b -> Ss = [] ; Vs \== [], findall(S, ( member(v(Cs, _), Vs), is_list(Cs), atom_codes(S, Cs) ), Ss), length(Vs, N), length(Ss, N) ), ensure_loaded(library(ccl_mv)), ccl_mv_clone_word(Ss, M, Fl).   % (1.6.214)
 dr_uattr_val(target, function, _, _, _, s, [v(Cs, _)], M, ' [-Wignored-attributes]', attr) :- is_list(Cs), \+ ( catch(pp_arch(A), _, fail), memberchk(A, [arm64, aarch64]) ), atom_codes(S, Cs), dr_target_fault(S, T), atom_concat(T, ' in the \'target\' attribute string; \'target\' attribute ignored', M).
 %% ... a parameter's kind by its place, out where it has none
@@ -7712,6 +7713,7 @@ dr_warn_words(fattr_unused(wur), 'ignoring return value of function declared wit
 dr_warn_words(fattr_unused(wur(S)), W, ' [-Wunused-result]') :- !, atomic_list_concat(['ignoring return value of function declared with \'', S, '::warn_unused_result\' attribute'], W).   % 1.6.125: `[[gnu::warn_unused_result]]', its scope as written
 dr_warn_words(attr_ignored(gnu_inline), '\'gnu_inline\' attribute requires function to be marked \'inline\', attribute ignored', ' [-Wignored-attributes]') :- !.   % 1.6.125
 dr_warn_words(noplace(M, Fl), M, Fl) :- !.
+dr_warn_words(alias_darwin, 'aliases are not supported on darwin', error) :- !.   % (1.6.214, ir_darwin_alias/2)
 dr_warn_words(macho_section(M), W, error) :- !, atomic_list_concat(['argument to \'section\' attribute is not valid for this target: ', M], W).   % 1.6.173 (ir_darwin_word/2)
 dr_warn_words(void_indirect(A), W, ' [-Wvoid-ptr-dereference]') :- !, atomic_list_concat(['ISO C does not allow indirection on operand of type \'', A, '\''], W).   % (1.6.214, ir_void_indirect/2)
 dr_warn_words(held(W, Fl, _), W, Fl) :- !.
