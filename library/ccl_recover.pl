@@ -154,7 +154,7 @@ ir_rc_weave(KVs, [M|Ms], [M|Ws]) :- ir_rc_weave(KVs, Ms, Ws).
 %% a function that the check refuses is one whose error waits, and the check goes on at the next; the scope is the file's again
 ck_fn_checked(L, _, Name, Ps, Body) :- ir_rc_on, nb_current('$cpp_rc_errs', [_|_]), ck_sub_term(X, Body), nonvar(X), X = '$refused'(_), !,   % a body that the desugaring refused has clang's errors, and the safe part no word of it
     nb_setval('$ck_fn', Name), nb_setval('$ck_line', L), ( catch(\+ \+ ck_form_errors(Name, L, Ps, Body), E, true) -> true ; true ), ( nonvar(E), ir_rc_through(E) -> throw(E) ; true ).   % ... but its form is clang's own matter: a name declared twice, a jump, a label, a case (1.6.214)
-ck_fn_checked(_, _, Name, _, _) :- ir_rc_on, atom(Name), catch('$cpp_cxfn_err'(Name), _, fail), !.   % ... nor of a constexpr function with a fault of its own (1.6.214, cpp_cxfn_said/2)
+ck_fn_checked(_, _, Name, _, _) :- ir_rc_on, atom(Name), ( catch('$cpp_cxfn_err'(Name), _, fail) -> true ; nb_current('$cpp_cxfn_named', Fs), nb_current('$ccl_src_file', Sf), memberchk(Sf-Name, Fs) ), !.   % ... nor of a constexpr function with a fault of its own (1.6.214, cpp_cxfn_said/2)
 ck_fn_checked(_, _, '$cpp_ginit', _, _) :- ir_rc_on, nb_current('$cpp_rc_errs', [_|_]), !.   % ... nor of the function that makes the unit's globals, of which one that is refused is gone, its address a pointer that nothing is behind (1.6.214)
 ck_fn_checked(L, Ret, Name, Params, Body) :- ir_rc_on, !, nb_getval('$ccl_scope', S0), length(S0, D),
     ( catch(\+ \+ ck_function(L, Ret, Name, Params, Body), E, true) -> true ; E = error(not_lowered(phase(check)), where(Name, line(L))) ),

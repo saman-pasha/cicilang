@@ -167,12 +167,14 @@ cpp_eval_call(F, Params, Ss, Args, V) :-
     nb_setval('$cpp_fold_depth', D1), ( nb_current('$cpp_eval_line', CL) -> true ; CL = 0 ), ( nb_current('$ccl_cv_ub', none) -> Wt = yes ; Wt = no ),
     (   cpp_eval_bind_params(Params, Args, Env01), ( cpp_eval_ret_type(F, RT) -> ( cpp_eval_ref_type(RT) -> Env0 = ['$retref'-yes, '$ret'-RT|Env01] ; Env0 = ['$ret'-RT|Env01] ) ; Env0 = Env01 ), ( D == 0 -> ( nb_current('$cpp_eval_from', Fr) -> true ; Fr = 0 ), nb_setval('$cpp_eval_steps', Fr), nb_setval('$cpp_eval_heap', []), nb_setval('$cpp_eval_soft', none) ; true ),   % the result type, for a return's conversion (0.258), and a reference's return (0.168), from one look at the item; one budget for the whole fold, a nested constexpr call included; and one heap
         cpp_eval_in_fn(F, cpp_eval_in_frame(F, Params, Args, Env01, ( cpp_eval_body_scope(cpp_eval_stmts(Ss, Env0, _, R)), cpp_eval_returned(R, Env0, F) ))), ( R = ret(V0) -> true ; R == next, V0 = 0 ),   % a void function falls off its end: a constructor, `fill(a, 4, 5)'
-        ( D == 0 -> cpp_eval_ended ; true )   % every block the evaluation allocated is freed where it ends ([expr.const]/5.19; 0.257)
+        ( D == 0 -> cpp_eval_ended(F) ; true )   % every block the evaluation allocated is freed where it ends ([expr.const]/5.19; 0.257)
     ->  nb_setval('$cpp_fold_depth', D), ( Wt == yes -> ( cpp_eval_params_kept(Params, Args, Env01) -> cpp_eval_ub_frame(F, Params, Args, CL) ; cpp_eval_ub_frame(F, Params, changed, CL) ) ; true ), V = V0
     ;   nb_setval('$cpp_fold_depth', D), ( D == 0, nb_current('$cpp_eval_why', none) -> cpp_eval_soft_first ; true ), fail ).
 %% ... an evaluation's end: none that a new-expression was a step of below C++20 is a constant (1.6.214; [expr.const]/5), whose note stands where no other fault does, and first of a constexpr object
-cpp_eval_ended :- nb_current('$cpp_eval_soft', why(_, _, _)), !, cpp_eval_soft_first, nb_setval('$cpp_eval_faulted', yes), fail.
-cpp_eval_ended :- ( nb_getval('$cpp_eval_heap', [HId-_|_]) -> cpp_eval_leaked(HId) ; true ).
+cpp_eval_ended(_) :- nb_current('$cpp_eval_soft', why(_, _, _)), !, cpp_eval_soft_first, nb_setval('$cpp_eval_faulted', yes), fail.
+cpp_eval_ended(F) :- ( nb_getval('$cpp_eval_heap', [HId-_|_]) -> cpp_cxfn_name([F]), cpp_eval_leaked(HId) ; true ).
+%% ... the functions that a constant evaluation's notes name, by their file: the safe part has no word of one (ck_fn_checked/5)
+cpp_cxfn_name(Fs) :- ( nb_current('$cpp_cxfn_named', Ns0) -> true ; Ns0 = [] ), ( nb_current('$ccl_src_file', Sf) -> true ; Sf = none ), findall(Sf-F, member(F, Fs), Ns), append(Ns, Ns0, Ns1), nb_setval('$cpp_cxfn_named', Ns1).
 cpp_eval_softly(K) :- ( nb_current('$cpp_in_lib', no), nb_current('$cpp_eval_soft', none) -> ( nb_current('$cpp_eval_line', L) -> true ; L = 0 ), ( nb_current('$cpp_eval_callers', Fs) -> true ; Fs = [] ), nb_setval('$cpp_eval_soft', why(K, L, Fs)) ; true ).
 cpp_eval_soft_first :- ( nb_current('$cpp_eval_soft', W), W = why(_, _, _), \+ nb_current('$cpp_eval_why', off) -> nb_setval('$cpp_eval_why', W) ; true ).
 %% ... a call's arguments as its note writes them, the parameters' values where the step is met: none where the body changed one

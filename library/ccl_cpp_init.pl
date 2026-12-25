@@ -405,7 +405,8 @@ cpp_constexpr_scalar(_, _, _, _, _).
 cpp_eval_lit_term(I) :- functor(I, F, 1), memberchk(F, [int, uint, long, ulong, chr, bool, float, str, wstr, u8str, u16str, u32str]).
 %% ... and a constexpr object's constructor that stopped at a fault
 cpp_object_faulted(N) :- ( cpp_eval_said(0, Ns) -> cpp_refuse_stmt(with_notes(constexpr_not_constant(N), Ns)) ; true ).
-cpp_eval_said(L0, Ns) :- nb_setval('$cpp_eval_said_none', no), nb_getval('$cpp_eval_why', why(K, L1, Fs)), nb_setval('$cpp_eval_why', none), ( L0 == 0, nb_current('$cpp_line', L), integer(L) -> true ; L = L0 ), ( L1 == 0 -> L2 = L ; L2 = L1 ),
+cpp_eval_said(L0, Ns) :- nb_setval('$cpp_eval_said_none', no), nb_getval('$cpp_eval_why', why(K, L1, Fs)), findall(Fe, member(fr(Fe, _, _, _, _), Fs), Fes), cpp_cxfn_name(Fes),   % (the notes name these functions, and the safe part has no word of one, 1.6.214)
+    nb_setval('$cpp_eval_why', none), ( L0 == 0, nb_current('$cpp_line', L), integer(L) -> true ; L = L0 ), ( L1 == 0 -> L2 = L ; L2 = L1 ),
     nb_setval('$cpp_eval_said_none', yes), ( K = no_return(RF), cpp_eval_fn_line(RF, RL) -> L3 = close(RL), Ws = ['control reached end of constexpr function'], Tail = [] ; cpp_eval_said_word(K, L2, Ws, Tail), L3 = L2 ), findall(n(FL, FWs), ( member(fr(F, Ps, As, Vs, FL0), Fs), ( FL0 == 0 -> FL = L ; FL = FL0 ), catch(cpp_eval_frame_word(F, Ps, As, Vs, FWs), _, fail) ), FNs0), cpp_eval_ten_frames(FNs0, FNs), append([n(L3, Ws)|FNs], Tail, Ns), !, nb_setval('$cpp_eval_said_none', no).
 cpp_eval_said(_, []) :- nb_current('$cpp_eval_said_none', yes), nb_setval('$cpp_eval_said_none', no).   % an error whose cause has no text here: a library function's instance
 %% ... of more than ten calls the first five and the last (1.6.214; clang's -fconstexpr-backtrace-limit)
