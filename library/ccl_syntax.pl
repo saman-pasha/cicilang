@@ -2089,6 +2089,7 @@ ccl_cpp_constant(L, E) :- ( ccl_cpp_undecl(E, N) -> Ws = ['use of undeclared ide
     ccl_here(F, _), ccl_refuse_on(F, L, Ws).
 ccl_nc_sure(_, _, _, _, [n(_, _, [W|_])|_]) :- memberchk(W, ['read of non-const variable \'', 'function parameter \'', 'read of volatile-qualified type \'', 'division by zero']), !.
 ccl_nc_sure(_, F, L, _, [n(_, _, ['read of non-constexpr variable \'', N|_])|_]) :- ccl_declared(N, T0), ccl_resolve_type(T0, ptr(_, _)), !, ccl_nc_pointer(N, F, L).   % (a pointer's `constexpr' is its declaration's: `constexpr T *q = &t; static_assert(q->k == 3);' was refused, 1.6.214)
+ccl_nc_sure(_, _, _, _, [n(_, _, ['undefined ', _|_])|_]) :- !.   % (1.6.218)
 ccl_nc_sure(_, _, _, _, [n(_, _, ['initializer of \'', _, '\' is unknown'])|_]) :- !.   % ... an extern one's with no initializer (1.6.214)
 ccl_nc_sure(_, _, _, _, [n(_, _, ['read of non-constexpr variable \'', N|_])|_]) :- ccl_declared(N, T0), \+ ( ck_sub_term(X, T0), X = base(Q, _), member(W, Q), memberchk(W, [const, constexpr]) ), !.   % (a const floating object's conversion is folded, and an array of constexpr objects is one, 1.6.214)
 ccl_nc_sure(_, _, _, _, [n(_, _, ['non-constexpr function \'', N|_]), n(F, DL, _)]) :- !, dr_en_toks(F, Ts), append(Pre, [tok(id, N, DL)|_], Ts), !, reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), \+ ( member(T, St), T = tok(id, _, _) ).   % ... whose head is keywords alone: a macro's name may be the `constexpr'
@@ -2121,6 +2122,11 @@ ccl_nc(id(N), F, L, [n(F, L, ['read of volatile-qualified type \'', A, '\' is no
 ccl_nc(call(id(N), _), F, L, [n(F, L, ['non-constexpr function \'', N, '\' cannot be used in a constant expression']), n(F, DL, ['declared here'])]) :- atom(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), memberchk(N, Fs) ), ccl_declared(N, T0), T0 = fn(_, _, _),
     dr_en_any(F, N, L, DL), dr_en_toks(F, Ts), \+ ( append(_, [tok(_, K, _)|R], Ts), memberchk(K, [constexpr, consteval, template]), append(H, [tok(id, N, _)|_], R), \+ ( member(tok(p, HC, _), H), memberchk(HC, [';', '}', '=']) ) ).   % ... nor an `=': `constexpr int c = f(1);' declares no f (1.6.214)
 ccl_nc(call(id(N), As), F, L, Ns) :- atom(N), is_list(As), ccl_declared(N, fn(_, Ps, _)), is_list(Ps), nth0(I, As, A), nth0(I, Ps, P), arg(1, P, PT), PT = base(_, _), catch(ccl_resolve_type(PT, R), _, fail), ( ccl_is_integer(R) -> true ; ccl_is_float(R) ), ccl_nc_not(A), A = id(_), !, ccl_nc(A, F, L, Ns).   % ... a constexpr function's argument by value (1.6.214)
+%% ... A MEMBER FUNCTION AND A CONSTRUCTOR OF A CLASS WHOSE BODY IS READ (1.6.218; [class.mem.general]/7, [expr.const]/5.3): its own body is compiled where the outermost class is
+%% complete, so `struct A { static constexpr int f() { return 1; } static constexpr int z = f(); };' is `undefined function 'f' cannot be used in a constant expression', a function with no
+%% `constexpr' the other's words, a nested class's constructor `undefined constructor 'B''; each was taken. A member's body, where the class is complete, asks nothing here
+ccl_nc(call(G, As), F, L, [n(F, L, W), n(F, DL, ['declared here'])]) :- is_list(As), length(As, K), ccl_late_member(G, K, Kd, N, DL),
+    ( Kd == plain -> W = ['non-constexpr function \'', N, '\' cannot be used in a constant expression'] ; W = ['undefined ', Kd, ' \'', N, '\' cannot be used in a constant expression'] ), !.
 %% ... a member, an element or a pointee of an object that is not constexpr, and a reference parameter (1.6.214)
 ccl_nc(E, F, L, Ns) :- ccl_nc_root(E, N), atom(N), \+ ( nb_current('$ccl_cls_frame', f(Fs)), memberchk(N, Fs) ), ccl_declared(N, T0), T0 \= fn(_, _, _), \+ ( T0 = base(Q, _), member(X, Q), memberchk(X, [const, constexpr, volatile]) ), \+ T0 = ref(_, _), \+ T0 = rref(_, _), dr_en_any(F, N, L, DL),
     ( ccl_nc_place(F, N, DL, param) -> W = ['function parameter \'', N, '\' with unknown value cannot be used in a constant expression'] ; W = ['read of non-constexpr variable \'', N, '\' is not allowed in a constant expression'] ), Ns = [n(F, L, W), n(F, DL, ['declared here'])], !.
@@ -2131,6 +2137,24 @@ ccl_nc(gnu_range(A, B), F, L, Ns) :- ( ccl_nc_not(A) -> X = A ; X = B ), ccl_nc(
 ccl_nc(cond(C, A, B), F, L, Ns) :- ( ccl_nc_not(C) -> X = C ; ccl_const_eval(C, 0) -> X = B ; X = A ), ccl_nc(X, F, L, Ns).
 ccl_nc(E, F, L, Ns) :- E =.. [K|As], memberchk(K, [neg, pos, not, bitnot, cast, ccast, paren]), last(As, X), ccl_nc(X, F, L, Ns).
 ccl_nc(arrow(X, _), F, L, Ns) :- X = call(id(_), _), ccl_nc(X, F, L, Ns).
+%% ... the class bodies that the read stands in, at their own braces ('$ccl_cls_body'), the member's head in one: function, constructor or plain (no `constexpr')
+ccl_late_member(G, K, Kd, N, DL) :- ccl_lang(cpp), nb_current('$ccl_cls_body', Bs), Bs = [B0|_], B0 \== none, nb_current('$ccl_cls_deps', [D|_]), nb_getval('$ccl_scope', Sc), length(Sc, D),
+    ( G = id(N) -> member(B, Bs), B \== none ; G = scoped([C], N), atom(C), member(B1, Bs), B1 \== none, ccl_late_class(B1, 1, C, B) ), atom(N),
+    ( ccl_late_heads(B, 1, [], N, Hs), Hs \== [] -> findall(h(H, L), ( member(h(H, P, L), Hs), ccl_late_arity(P, K) ), [h(H1, DL)]), ( ( memberchk(constexpr, H1) ; memberchk(consteval, H1) ) -> Kd = function ; Kd = plain )
+    ; G = id(N), ccl_late_class(B, 1, N, B2) -> ccl_late_heads(B2, 1, [], N, Cs), findall(L, ( member(h(H, P, L), Cs), memberchk(constexpr, H), ccl_late_arity(P, K) ), [DL]), Kd = constructor ), !.
+%% ... the heads `words N (parameters)' at a body's own level, h(Words, Parameters, Line)
+ccl_late_heads([tok(p, '}', _)|_], 1, _, _, []) :- !.
+ccl_late_heads([T, tok(p, '(', L1)|Ts], 1, Ws, N, Hs) :- T = tok(id, N0, L), N0 == N, Ws \== [], \+ memberchk('~', Ws), \+ memberchk('=', Ws), \+ memberchk(':', Ws), \+ memberchk(friend, Ws), !, ccl_scan_group(Ts, 1, R), append(P, R, Ts), Hs = [h(Ws, P, L)|Hs1], ccl_late_heads(R, 1, ['('|Ws], N, Hs1), L1 = L1.
+ccl_late_heads([T|Ts], D, Ws, N, Hs) :- !, T = tok(_, V, _), ( T = tok(p, '{', _) -> D1 is D + 1, Ws1 = Ws ; T = tok(p, '}', _) -> D1 is D - 1, Ws1 = [] ; D1 = D, ( D =\= 1 -> Ws1 = Ws ; T = tok(p, ';', _) -> Ws1 = [] ; V == ':', Ws = [A], memberchk(A, [public, private, protected]) -> Ws1 = [] ; Ws1 = [V|Ws] ) ), ccl_late_heads(Ts, D1, Ws1, N, Hs).
+ccl_late_heads([], _, _, _, []).
+%% ... a nested class's body, its tokens after the brace
+ccl_late_class([tok(p, '}', _)|_], 1, _, _) :- !, fail.
+ccl_late_class([tok(kw, K, _), tok(id, C, _), tok(p, X, _)|Ts], 1, C0, B) :- C == C0, memberchk(K, [struct, class]), memberchk(X, ['{', ':']), !, ( X == '{' -> B = Ts ; append(_, [tok(p, '{', _)|B], Ts) -> true ).
+ccl_late_class([T|Ts], D, C, B) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is D - 1 ; D1 = D ), ccl_late_class(Ts, D1, C, B).
+%% ... parameters that K arguments fit: as many, with no default and no ellipsis to count past
+ccl_late_arity(P0, K) :- append(P, [_], P0), ( P == [] -> N = 0 ; P = [tok(kw, void, _)] -> N = 0 ; ccl_late_commas(P, 0, 1, N) ), ( memberchk(tok(p, '=', _), P) -> K =< N ; K =:= N ).
+ccl_late_commas([], _, N, N).
+ccl_late_commas([T|Ts], D, N0, N) :- ( T = tok(p, V, _), memberchk(V, ['(', '[', '{', '<']) -> D1 is D + 1, N1 = N0 ; T = tok(p, V, _), memberchk(V, [')', ']', '}', '>']) -> D1 is D - 1, N1 = N0 ; T = tok(p, ',', _), D =:= 0 -> D1 = D, N1 is N0 + 1 ; D1 = D, N1 = N0 ), ccl_late_commas(Ts, D1, N1, N).
 ccl_nc_root(member(X, M), N) :- ccl_nc_data(X, M), ( X = id(N) -> true ; ccl_nc_root(X, N) ).
 ccl_nc_root(index(X, I), N) :- \+ ccl_nc_not(I), ( X = id(N) -> true ; ccl_nc_root(X, N) ).
 ccl_nc_root(deref(id(N)), N).
@@ -7890,6 +7914,7 @@ ccl_mf_elem(E, E).
 ccl_div_by_zero(Op, B) :- memberchk(Op, ['/', '%']), catch(ccl_const_eval(B, V), _, fail), V =:= 0.
 %% ... a member's bound of no constant (1.6.90): it does not fold and it names an object that the reader types as no const one, or a call,
 %% outside sizeof and alignof; a name that the reader cannot type is taken
+ccl_mf_vla_bound(B) :- ccl_lang(cpp), compound(B), ccl_here(_, L), ccl_late_calls(L, B, _, _), !.   % (1.6.218)
 ccl_mf_vla_bound(B) :- B \== none, compound(B), \+ catch(ccl_const_eval(B, _), _, fail), \+ ( ccl_lang(c), ck_sub_term(Y, B), compound(Y), Y = id(M), atom(M), \+ ccl_use_known(M), \+ ( ck_sub_term(Z, B), compound(Z), Z = call(id(M1), _), M1 == M ) ), ccl_mf_runtime(B), \+ ( nb_current('$ccl_cls_frame', f(Fs)), ck_sub_term(X, B), X = id(N), atom(N), memberchk(N, Fs), \+ ccl_mf_file_call(N, B) ),
     \+ ( nb_current('$ccl_tpnames', Ts), ck_sub_term(X, B), X = id(P), atom(P), member(Ps, Ts), memberchk(P, Ps) ), !.   % ... a base's constant that hides the file's variable, `int b[n];' (1.6.196), and a template's parameter that does, `template <class T, int n = 4> struct P { T a[n]; };' (1.6.214)
 %% ... but the frame is the names that the class's text writes before a `(' or a `;' (1.6.207): `f' of `int a[f()];' is the file's function
@@ -8000,10 +8025,15 @@ ccl_anon_lines([T|Ts], As, L, [L1|Ls]) :- ( append(_, [T1-L0|As1], As), T1 == T 
 ccl_constexpr_members(L, Ws, base(Q, _), Ms) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), memberchk(constexpr, Q), \+ ( Ms = [member(_, MN, _)|_], compound(MN), MN = tmpl(_, _) ), !,   % ... a specialization of a member variable template, `template <> constexpr bool is<int> = true;', has its template's storage (1.6.196)
     (   \+ memberchk(static, Ws) -> ccl_refuse_line(L, ['non-static data member cannot be constexpr; did you intend to make it static?'])
     ;   ccl_here(F, _), forall(( member(member(T, N, _), Ms), atom(N), \+ memberchk(default_init(N, _), Ms), \+ ccl_dependent_type(T), \+ ccl_class_typed(T) ), ccl_refuse_on(F, L, ['constexpr variable ''', N, ''' must be initialized by a constant expression'])),   % each of them, and the class is read on (1.6.219): it was no class to what follows; one of a class's type is made by its default constructor
-        forall(member(default_init(N, E), Ms), ccl_cpp_ub_check(L, E, ['constexpr variable \'', N, '\' must be initialized by a constant expression'])) ).
+        forall(member(default_init(N, E), Ms), ( ccl_late_init(N, E, Ms, L) -> true ; ccl_cpp_ub_check(L, E, ['constexpr variable \'', N, '\' must be initialized by a constant expression']) )) ).
 ccl_constexpr_members(L, Ws, base(Q, _), Ms) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), memberchk(static, Ws), \+ memberchk(inline, Ws), memberchk(const, Q), !,   % a static const member's (1.6.196)
     forall(( member(default_init(N, E), Ms), member(member(base(_, _), N0, _), Ms), N0 == N, compound(E) ), ccl_cpp_static_check(L, E, ['in-class initializer for static data member is not a constant expression'])).
 ccl_constexpr_members(_, _, _, _).
+%% ... one whose initializer calls a member that the class has not compiled yet, its class's constructor with it (1.6.218, ccl_late_member/5)
+ccl_late_init(N, E, Ms, L) :- memberchk(member(T, N, _), Ms), ( T = base(_, [typedef(C)]), atom(C), ( E = init(Is) -> findall(X, member(item([], X), Is), As) ; E = ctor(As), is_list(As) ; \+ E = call(id(C), _), \+ E = braced_temp(_), \+ E = id(_), As = [E] ), length(As, K), ccl_late_member(id(C), K, constructor, _, _) -> X0 = call(id(C), As) ; E = init(_), T = arr(_, _) -> ccl_late_item(E, X0) ; X0 = E ),
+    ccl_late_calls(L, X0, F, Ns), !, ccl_refuse_noted_on(F, L, ['constexpr variable \'', N, '\' must be initialized by a constant expression'], Ns).
+ccl_late_item(init(Is), X) :- member(item(_, V), Is), ( V = init(_) -> ccl_late_item(V, X) ; X = V, compound(V), ck_sub_term(Y, V), compound(Y), Y = call(G, Bs), is_list(Bs), length(Bs, K), ccl_late_member(G, K, _, _, _) ), !.
+ccl_late_calls(L, E, F, Ns) :- \+ ccl_use_in_tmpl, once(( ck_sub_term(Y, E), compound(Y), Y = call(G, Bs), is_list(Bs), length(Bs, K), ccl_late_member(G, K, _, _, _) )), ccl_nc_why(L, E, F, Ns), Ns = [n(_, _, [W|_])|_], memberchk(W, ['undefined ', 'non-constexpr function \'']), !.
 ccl_class_typed(T) :- catch(ccl_resolve_type(T, base(_, [S])), _, fail), ( S = typedef(_) ; compound(S), functor(S, K, _), memberchk(K, [struct, class, union]) ), !.
 %% A MUTABLE MEMBER IS MARKED (1.6.24; [dcl.stc]/9): `mutable(N)' after its members, a mark beside them as default_init(N, E)
 %% is, which a const member function may write (cpp_const_assign/2); its type keeps no word, so no type changes

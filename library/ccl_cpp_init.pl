@@ -487,8 +487,11 @@ cpp_eval_said_word(leak, _, ['allocation performed here was not deallocated'], [
 
 cpp_eval_said_word(nonconst(N), L, W, Ns) :- nb_current('$ccl_src_file', F), integer(L), catch(ccl_nc(id(N), F, L, [n(_, _, W)|Ns0]), _, fail), !, findall(n(DL, Ws), member(n(_, DL, Ws), Ns0), Ns).   % by its declaration: `function parameter 'a' with unknown value ...' (1.6.196)
 cpp_eval_said_word(nonconst(N), L, ['read of non-const variable ''', N, ''' is not allowed in a constant expression'], [n(decl(N, L), ['declared here'])]).
+cpp_eval_said_word(nce(F), _, ['undefined function ''', M, ''' cannot be used in a constant expression'], [n(L, ['declared here'])]) :- atom(F), \+ catch('$cpp_ncew'(F, _, _), _, fail), \+ catch('$cpp_ncl'(F), _, fail), cpp_eval_late_fn(F, M, L), !.   % (1.6.218)
 cpp_eval_said_word(nce(F), _, Ws, Tail) :- ( catch('$cpp_ncl'(F), _, fail) -> catch('$cpp_nclw'(F, K, S, At), _, fail) ; cpp_eval_inst_text(F, S) -> K = function ; catch('$cpp_ncew'(F, K, S), _, fail) -> true ; sub_atom(F, B9, _, _, '.dtor.'), sub_atom(F, 0, B9, _, C9), catch(cpp_class_bare(C9, S9), _, fail) -> K = function, atom_concat('~', S9, S) ; cpp_ita_declared(F, F0, _) -> K = function, atomic_list_concat(FPs, '.', F0), last(FPs, S) ; K = function, S = F ), ( K == cxctor -> Ws = ['undefined constructor ''', S, ''' cannot be used in a constant expression'] ; Ws = ['non-constexpr ', K, ' ''', S, ''' cannot be used in a constant expression'] ),
     ( nonvar(At) -> ( At = at(HF, _), HF \== none -> Tail = [n(At, ['declared here'])] ; Tail = [] ) ; cpp_eval_fn_line(F, DL) -> Tail = [n(DL, ['declared here'])] ; Tail = [] ).   % a header's function in its header
+%% ... a constexpr member function of the program's whose body no walk has met yet, by its C name `Class.member.parameters'
+cpp_eval_late_fn(F, M, L) :- atomic_list_concat(Ps, '.', F), Ps = [_, _|_], append(Cs, [M|_], Ps), Cs = [_|_], atomic_list_concat(Cs, '.', C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), \+ cpp_lib_class(C), member(method(L, Qs, _, M, _, _, block(_)), Ms), ( memberchk(constexpr, Qs) ; memberchk(consteval, Qs) ), integer(L), !.
 cpp_eval_fn_line(F, L) :- ( '$cpp_ownfn'(F, function(L, _, _, _, _, _, _)) ; '$cpp_out'(F, function(L, _, _, _, _, _, _)) ), integer(L), L > 0, !.
 cpp_eval_fn_line(F, L) :- catch('$cpp_ncel'(F, L), _, fail), !.
 cpp_eval_fn_line(F, L) :- cpp_ita_declared(F, _, L), !.   % one that the unit declares alone, by its symbol (1.6.196): its words had the symbol, `'_Z4seedi'', and no place
@@ -1260,6 +1263,10 @@ cpp_fold_items(V, V).
 %% class's own words (`type', `pointer'), which nothing outside the class resolves, the global table's entry of
 %% that name being some other class's
 cpp_resolved_type(T0, T) :- ( catch(cpp_type(T0, T1), error(not_lowered(_), _), fail) -> T = T1 ; T = T0 ).
+%% ... a constexpr member function's walked body where the next members' bodies find it (1.6.218; [class.mem.general]/7, the bodies compiled in their order): `static constexpr int f() { return
+%% 1; } int g() { static_assert(f() == 1); ... }' was `non-constexpr function 'f' cannot be used in a constant expression', a valid program refused, the class's functions the evaluator's
+%% once every body was walked; one that is written further on is not there, as clang++ says
+cpp_member_early(Qs, F) :- ( nb_current('$cpp_in_lib', no), ( memberchk(constexpr, Qs) ; memberchk(consteval, Qs) ), F = function(_, _, _, N, _, _, block(_)), atom(N) -> assertz('$cpp_early'(N, F)) ; true ).
 %% the members that are functions
 cpp_member_fns([], _, _, _, []).
 cpp_member_fns([M|Ms], C, B, Ds, Fs) :- nb_current('$cpp_rec', item), \+ nb_current('$cpp_rc_mfn', yes), !, cpp_rc_member_fn(M, C, B, Ds, Fs0), cpp_member_fns(Ms, C, B, Ds, Fs1), append(Fs0, Fs1, Fs).   % each member function a unit of recovery (1.6.214)
@@ -1279,7 +1286,7 @@ cpp_member_fns([method(L, Qs, Ret0, M, Ps, V, Body)|Ms], C, B, Ds, [F|Fs]) :- !,
     (   Body == none -> F = declaration(L, none, Ret, [var(Name, fn(Ret, Params, V), none)])
     ;   ( cpp_qs_guarded(C, Qs, Params, Body) -> cpp_nx_wrap(L, Body, BodyG) ; BodyG = Body ), cpp_with_fsig(Sig, cpp_method_body(C, Ret, Params, BodyG, Body1)) -> F = function(L, none, Ret, Name, Params, V, Body1)
     ;   cpp_trace(method_body_failed(C, M)), fail ),
-    cpp_note_consteval(C, Qs, Name), cpp_note_nce(C, Qs, Body, Name), cpp_note_fnword(C, M, Qs, Body, Name), cpp_nx_note_member(C, Qs, Ps, [F]),
+    cpp_note_consteval(C, Qs, Name), cpp_note_nce(C, Qs, Body, Name), cpp_note_fnword(C, M, Qs, Body, Name), cpp_nx_note_member(C, Qs, Ps, [F]), cpp_member_early(Qs, F),
     cpp_static_va_clone(C, M, Qs, F, Extra), cpp_member_fns(Ms, C, B, Ds, Fs0), append(Extra, Fs0, Fs).
 cpp_member_fns([ctor(_, Qs, Ps, _, _)|Ms], C, B, Ds, Fs) :- memberchk(requires(_), Qs), \+ cpp_method_viable(C, Qs, Ps), !, cpp_member_fns(Ms, C, B, Ds, Fs).   % a constructor whose constraints are unmet is not instantiated ([temp.inst]/11; 0.112)
 cpp_member_fns([ctor(L, Qs, Ps, _, none)|Ms], C, B, Ds, [F|Fs0]) :- !,                    % DECLARED, not defined: libc++'s bad_alloc() lives in the shipped binary -- a declaration, as a method and a destructor already were
@@ -1292,7 +1299,7 @@ cpp_member_fns([ctor(L, Qs, Ps, Inits, Body0)|Ms], C, B, Ds, Fs) :- memberchk(co
 cpp_member_fns([ctor(_, Qs, _, Inits, _)|Ms], C, B, Ds, Fs) :- memberchk(inherited, Qs), cpp_inherited_gone(C, Inits, _, _), !, cpp_member_fns(Ms, C, B, Ds, Fs).   % an inherited constructor that a part deletes is made nowhere (1.6.65, cpp_inherited_pick_check/3)
 cpp_member_fns([ctor(L, Qs, Ps, Inits, Body)|Ms], C, B, Ds, Out) :- !,
     cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F), cpp_nv_twin(C, F, cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F2), F2, Out, Fs),
-    ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), cpp_note_nce(C, Qs, Body, CName), cpp_note_fnword(C, ctor, Qs, Body, CName) ; true ), cpp_nx_note_member(C, Qs, Ps, [F]),
+    ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), cpp_note_nce(C, Qs, Body, CName), cpp_note_fnword(C, ctor, Qs, Body, CName), cpp_member_early(Qs, F) ; true ), cpp_nx_note_member(C, Qs, Ps, [F]),
     cpp_member_fns(Ms, C, B, Ds, Fs).
 cpp_member_fns([dtor(L, DQs, Body0)|Ms], C, B, Ds, Fs) :- !, ( Body0 == pure -> Body = none ; Body = Body0 ),   % a pure one is declared, `virtual ~S() = 0;', its definition the program's ([class.dtor]/12; 1.6.214): `not lowered yet: phase(desugaring)'
     cpp_dtor_body_check(L, C, Body),
