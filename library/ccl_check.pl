@@ -144,8 +144,8 @@
 
 :- use_module(library(ccl_infer)).
 
-ccl_check_units(Units0) :- ccl_nm_open('$ck_inits'), ccl_nm_open('$ck_leaves'), ccl_nm_open('$ck_lv_one'), ccl_nm_open('$ck_lv_roads'), ccl_nm_open('$ck_arr_of'), nb_setval('$ck_arr_now', []), nb_setval('$ck_hs_any', no), nb_setval('$ck_ra_any', no), nb_setval('$ck_hs_fns', []), nb_setval('$ck_gv_uses', []), nb_setval('$ck_releasers', []), nb_setval('$ck_lv_names', []), nb_setval('$ck_targets', []), nb_setval('$ck_entry_unset', []), nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units0), ck_note_units(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units), ck_arr_note(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_arr_note(Units), ck_async_entries(Units), ck_leaves(Units), ck_local_arrays(Units), ck_lj_refine(Units), ck_units(Units).   % no lowering's library functions (0.212)
-ccl_check_noted(Units0) :- ccl_nm_open('$ck_inits'), ccl_nm_open('$ck_leaves'), ccl_nm_open('$ck_lv_one'), ccl_nm_open('$ck_lv_roads'), ccl_nm_open('$ck_arr_of'), nb_setval('$ck_arr_now', []), nb_setval('$ck_hs_any', no), nb_setval('$ck_ra_any', no), nb_setval('$ck_hs_fns', []), nb_setval('$ck_gv_uses', []), nb_setval('$ck_releasers', []), nb_setval('$ck_lv_names', []), nb_setval('$ck_targets', []), nb_setval('$ck_entry_unset', []), nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ck_sys_fns(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units), ck_arr_note(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_arr_note(Units), ck_async_entries(Units), ck_leaves(Units), ck_local_arrays(Units), ck_note_ctor_nulls(Units), ck_lj_refine(Units), ck_units(Units).   % on the table the caller built
+ccl_check_units(Units0) :- ccl_nm_open('$ck_inits'), ccl_nm_open('$ck_leaves'), ccl_nm_open('$ck_lv_one'), ccl_nm_open('$ck_lv_roads'), ccl_nm_open('$ck_arr_of'), nb_setval('$ck_arr_now', []), nb_setval('$ck_hs_any', no), nb_setval('$ck_ra_any', no), nb_setval('$ck_hs_fns', []), nb_setval('$ck_gv_uses', []), nb_setval('$ck_releasers', []), nb_setval('$ck_lv_names', []), nb_setval('$ck_targets', []), nb_setval('$ck_entry_unset', []), nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ccl_ensure_globals, ccl_scope_init, catch(retractall('$ir_hlib'(_)), _, true), ck_sys_fns(Units0), ck_note_units(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units2), ck_member_lits(Units2, Units), ck_arr_note(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_arr_note(Units), ck_async_entries(Units), ck_leaves(Units), ck_local_arrays(Units), ck_lj_refine(Units), ck_units(Units).   % no lowering's library functions (0.212)
+ccl_check_noted(Units0) :- ccl_nm_open('$ck_inits'), ccl_nm_open('$ck_leaves'), ccl_nm_open('$ck_lv_one'), ccl_nm_open('$ck_lv_roads'), ccl_nm_open('$ck_arr_of'), nb_setval('$ck_arr_now', []), nb_setval('$ck_hs_any', no), nb_setval('$ck_ra_any', no), nb_setval('$ck_hs_fns', []), nb_setval('$ck_gv_uses', []), nb_setval('$ck_releasers', []), nb_setval('$ck_lv_names', []), nb_setval('$ck_targets', []), nb_setval('$ck_entry_unset', []), nb_setval('$ck_return_warns', []), nb_setval('$ck_lj_out', off), ck_sys_fns(Units0), ck_neg_arrays(Units0), ck_const_callees(Units0, Units1), ck_const_places(Units1, Units2), ck_member_lits(Units2, Units), ck_arr_note(Units), ck_program_globals(Units), ck_flows(Units), ck_static_results(Units), ck_static_arrays, ck_static_writes(Units), ck_noreturn_fns(Units), ck_frame_slots(Units), ck_longjmp_fns(Units), ck_releasers(Units), ck_arr_note(Units), ck_async_entries(Units), ck_leaves(Units), ck_local_arrays(Units), ck_note_ctor_nulls(Units), ck_lj_refine(Units), ck_units(Units).   % on the table the caller built
 %% A CALL THROUGH A POINTER THAT HOLDS ONE FUNCTION FOR GOOD IS A CALL OF THAT FUNCTION (1.6.214; C17 6.5.2.2/1, 6.7.3/6: a const object is
 %% modified by nothing that the program may do): `static void (*const die)(int) = exit; ... die(3);' went on past the call, `use
 %% after free' of what the branch had freed, and `static void (*const rel)(void *) = free; rel(p);' consumed nothing, `plain
@@ -276,6 +276,22 @@ ck_cp_list([], _, []).
 ck_cp_list([A0|As0], Map, [A|As]) :- ck_cp(A0, Map, A), ck_cp_list(As0, Map, As).
 ck_note_units([]).
 ck_note_units([unit(Is)|Us]) :- ccl_items_note_program(Is), ck_note_units(Us).
+%% A STATEMENT EXPRESSION THAT GIVES ITS OWN LOCAL RECORD'S MEMBERS THEIR VALUES AND THEN IS THE RECORD IS THE COMPOUND LITERAL OF THOSE VALUES (1.6.214): `t_ = Tok{p_, 1};' in a
+%% member function over a struct with default member initializers, which the desugaring makes so, and C's `l->t = ({ struct tok t; t.b = s; t; });' were `no owner behind', where
+%% the literal's own store was taken. Written so before the flows are asked, since they and the walk know a store by its form
+ck_member_lits([], []).
+ck_member_lits([unit(Is)|Us], [unit(Js)|Vs]) :- !, ck_ml_items(Is, Js), ck_member_lits(Us, Vs).
+ck_member_lits([U|Us], [U|Vs]) :- ck_member_lits(Us, Vs).
+ck_ml_items([], []).
+ck_ml_items([I|Is], [J|Js]) :- ( I = function(L, Sto, R, F, Ps, V, B0), nonvar(B0), B0 = block(_), \+ ck_library_fn(F), once(( ck_sub_term(X, B0), nonvar(X), X = assign('=', _, Y), nonvar(Y), ck_member_lit(Y, _) )) -> ck_ml(B0, B), J = function(L, Sto, R, F, Ps, V, B) ; J = I ), ck_ml_items(Is, Js).
+ck_ml(T, T) :- \+ compound(T), !.
+ck_ml(assign('=', L0, R0), assign('=', L, R)) :- nonvar(R0), ck_member_lit(R0, R1), !, ck_ml(L0, L), ck_ml(R1, R).
+ck_ml(T0, T) :- T0 =.. [F|As0], ck_ml_all(As0, As), T =.. [F|As].
+ck_ml_all([], []).
+ck_ml_all([A|As], [B|Bs]) :- ck_ml(A, B), ck_ml_all(As, Bs).
+ck_member_lit(stmt_expr(block([declaration(_, _, _, [var(N, T, none)]), expr(_, E), expr(_, id(M))])), compound_lit(T, init([]))) :- M == N, atom(N), ( E = comma(call(id(memset), _), C) -> true ; C = E ), C = call(id(_), [addr(id(N1))]), N1 == N, !.   % `t_ = {};': made by its constructor of nothing else
+ck_member_lit(stmt_expr(block(Is)), compound_lit(T, init(Items))) :- is_list(Is), append([declaration(_, _, _, [var(N, T, none)])|As0], [expr(_, id(M))], Is), M == N, atom(N), ( As0 = [expr(_, call(id(memset), [addr(id(N2)), int(0), _]))|As], N2 == N -> true ; As = As0 ), As \== [],   % its other members zeroed first
+    findall(item([field(F)], V), ( member(I, As), nonvar(I), I = expr(_, assign('=', member(id(N1), F), V)), N1 == N ), Items), length(As, K), length(Items, K), \+ ck_mentions(Items, N).
 ck_units([]).
 ck_units([unit(Is)|Us]) :- ck_items(Is), ck_units(Us).
 ck_trace(T) :- ( nb_current('$cpp_trace', yes) -> print(T), nl ; true ).
@@ -327,6 +343,8 @@ ck_decl_fault(typedef(Ln, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), V
 ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, W) :- ccl_lang(c), \+ ck_library_fn(Name), ck_const_locals(Body, Cs), ck_sub_term(D, Body), compound(D),
     D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs),
     ( ck_bound_unnamed(B, Ps, Body, N1) -> W = undeclared_use(N1) ; W = vla_storage(Sto) ).   % (a bound that names nothing has the name's error alone, 1.6.209)
+ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, vla_storage(Sto)) :- ccl_lang(cpp), \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D),   % C++'s, over an object that is not const (1.6.214)
+    D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_cpp_varying(B, Ps, Body).
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, Sto, _, Vs), integer(Ln), \+ memberchk(Sto, [extern, typedef]),
     member(var(N, T0, _), Vs), atom(N), compound(T0), ccl_open_array(T0, sized, T), T = arr(B, _), B == none.   % (a typedef's array too, 1.6.214) one with an initializer has its items' bound here already (1.6.131)
 %% ... A FLOATING VALUE FOR A POINTER (1.6.191; C17 6.5.16.1/1, 6.7.9/11): C's `char *p = 0.5;' at file scope and in a block is clang's
@@ -335,6 +353,8 @@ ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, unsized_local(N)) :- \+ c
 ck_decl_fault(declaration(Ln, _, _, Vs), Ln, float_ptr(A, B)) :- ccl_lang(c), ck_float_ptr(Vs, A, B).
 ck_decl_fault(function(_, _, _, Name, _, _, Body), Ln, float_ptr(A, B)) :- ccl_lang(c), \+ ck_library_fn(Name), ck_sub_term(D, Body), compound(D), D = declaration(Ln, _, _, Vs), integer(Ln),
     findall(var(N, T, I), ( member(var(N, T, I), Vs), ck_no_names(I) ), Vs1), ck_float_ptr(Vs1, A, B).   % a block's initializer of no name alone: this walk runs outside the function's scope, where a name is the global's (1.6.191)
+ck_cpp_varying(id(N), Ps, Body) :- atom(N), \+ catch(ccl_enum_value(N, _), _, fail), once(( member(param(T, N), Ps) ; ck_sub_term(V, Body), compound(V), V = var(N, T, _) ; catch(ccl_gdeclared(N, T), _, fail) )), catch(ccl_resolve_type(T, R), _, fail), ( R = ref(_, R1) -> true ; R1 = R ), R1 = base(Q, _), \+ memberchk(const, Q), \+ memberchk(constexpr, Q).
+ck_cpp_varying(bin(Op, A, B), Ps, Body) :- memberchk(Op, ['+', '-', '*', '/']), ( ck_cpp_varying(A, Ps, Body) -> true ; ck_cpp_varying(B, Ps, Body) ).
 ck_no_names(E) :- \+ ( ck_sub_term(X, E), compound(X), X = id(_) ).
 ck_float_ptr(Vs, A, B) :- member(var(N, T, I), Vs), atom(N), I \== none, \+ is_list(I), catch(ccl_resolve_type(T, ptr(_, _)), _, fail),
     catch(ccl_type_of(I, IT), _, fail), IT \== unknown, catch(ccl_is_float(IT), _, fail), !, ir_type_aka(IT, A), ir_type_aka(T, B).
@@ -642,6 +662,7 @@ ck_gs_note(X) :- ccl_log_add('$ck_gs', X).
 ck_gs_in(PD, KD, P, K) :- KD < K, append(_, PD, P), !.
 %% the redefinitions of a block's items, their names Seen before them; each nested scope's apart
 ck_redef_items(['$splice'(Js)|Is], Seen, E) :- is_list(Js), !, append(Js, Is, Is1), ck_redef_items(Is1, Seen, E).   % a class's object with its construction (1.6.214): `int b; K b(1);' was not asked
+ck_redef_items([expr(_, '$refused'(K))|Is], Seen, E) :- nb_current('$cpp_rc_objs', Os), memberchk(K-N, Os), \+ memberchk(N-_, Seen), !, ck_redef_items(Is, [N-'$notype'|Seen], E).   % C++'s object whose type or whose initializer is refused gives its name (1.6.214): `x9 z; int z;' is `redefinition of 'z''
 ck_redef_items([I|Is], Seen, E) :-
     ( I = declaration(Ln, Sto, B, Vs), Sto \== extern, \+ ck_no_type(B) -> ck_redef_vars(Vs, Ln, Seen, Seen1, E0) ; Seen1 = Seen, E0 = none ),
     ( E0 \== none, E = E0 ; ck_redef_nested(I, E) ; ck_redef_items(Is, Seen1, E) ).
@@ -654,6 +675,7 @@ ck_redef_vars([var(N, T, _)|Vs], Ln, S0, S, E) :-
     ;   ck_redef_vars(Vs, Ln, S0, S, E) ).
 %% ... a local of another type, clang's `redefinition of 'q' with a different type: 'int' vs 'char'' (1.6.85; C17 6.7/3,
 %% [basic.scope.block]/2): the types compared as the file scope's are (ccl_redef_obj_compat/2), a parameter's among them
+ck_redef_kind(N, _, T0, redef(N)) :- ( T0 == '$notype' -> true ; catch(ccl_resolve_type(T0, R), _, fail), R = base(_, [Sp]), ( Sp = struct(_, none) ; Sp = union(_, none) ; Sp = void ) ), !.   % ... an earlier object that is none has no type to name (1.6.214)
 ck_redef_kind(N, T, T0, W) :- \+ ccl_redef_obj_compat(T0, T), catch(( ccl_redef_words(T, A), ccl_redef_words(T0, B) ), _, fail), !, W = redef_type(N, A, B).
 ck_redef_kind(N, _, _, redef(N)).
 ck_redef_nested(T, _) :- \+ compound(T), !, fail.
@@ -2888,7 +2910,7 @@ ck_flow_indirect(Ps, I) :- ck_param_type(Ps, I, T), catch(ccl_resolve_type(T, T1
 ck_flow_value(id(N), _, J) :- atom(N), nb_current('$ck_flow_lj', LJ), memberchk(N-J0, LJ), !, J = J0.   % a local that holds a parameter's borrow at its every write (1.6.127, ck_flow_locals/4)
 ck_flow_value(call(id(G), As), Ps, J) :- atom(G), ck_library_place(G, As, A), !, ck_flow_value(A, Ps, J).   % a place that a C library call answers in its argument (1.6.127): `strchr(s, c)'
 ck_flow_value(id(N), Ps, J) :- !, ck_param_pos(Ps, N, 1, J), ck_param_type(Ps, J, T), catch(ccl_resolve_type(T, T1), _, fail),
-    ( T1 = ptr(_, _) -> \+ ck_own_type(T), \+ ck_own_type(T1) ; ( T1 = ref(_, RT) ; T1 = rref(_, RT) ) -> ck_borrowing_type(RT), \+ ck_flow_record(RT) ; ck_borrowing_type(T1) ).
+    ( T1 = ptr(_, _) -> \+ ck_own_type(T), \+ ck_own_type(T1) ; T1 = ref(_, RT) -> ( ck_borrowing_type(RT) -> \+ ck_flow_record(RT) ; catch(ccl_resolve_type(RT, arr(_, _)), _, fail) ) ; T1 = rref(_, RT) -> ck_borrowing_type(RT), \+ ck_flow_record(RT) ; ck_borrowing_type(T1) ).   % a reference to an array by its name is its first element's address (1.6.214): `template <int N> str(const char (&s)[N]) : p(s) {}' was `a borrow stored where it cannot be followed'
 ck_flow_value(addr(E), Ps, J) :- !, ck_flow_name(E, N), ck_param_pos(Ps, N, 1, J), ck_param_type(Ps, J, T), catch(ccl_resolve_type(T, T1), _, fail), ( T1 = ref(_, _) ; T1 = rref(_, _) ; T1 = ptr(_, _), ck_flow_pointee(E) ), !.
 ck_flow_value(bin(Op, X, Y), Ps, J) :- memberchk(Op, ['+', '-']), !, ( ck_flow_value(X, Ps, J), \+ ck_flow_ptr_operand(Y, Ps) ; Op == '+', ck_flow_value(Y, Ps, J), \+ ck_flow_ptr_operand(X, Ps) ).   % a pointer moved by an INTEGER: `b - a' of two pointers is a number, which borrows nothing (0.221: `n = (int) (b - a)' made a flow of b into *this)
 ck_flow_value(cast(_, X), Ps, J) :- !, ck_flow_value(X, Ps, J).

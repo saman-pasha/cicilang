@@ -762,9 +762,6 @@ cpp_score([P|Ps], [A|As], S) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, c
 %% THROUGH AN ALIAS TO ITS REFERENCE first: libc++ writes `push_back(const_reference)' beside
 %% `push_back(value_type &&)', and no value category can be read off the alias's own name -- the const lvalue
 %% overload won a temporary, which then had to be COPIED into it, and a class with an owner had two holders.
-%% AN OVERLOAD SET'S NAME FITS A PARAMETER BY THE ONE THAT THE PARAMETER CHOOSES, AND BY NONE OTHER ([over.ics.rank], [over.over]/1; 1.6.214): `apply(sq, 1.5)' over `int apply(int (*)(int), int)'
-%% and `double apply(double (*)(double), double)' was ranked by the first declared sq, and the first was called with the 1.5 made 1
-cpp_arg_fit(PT0, A, S) :- nb_getval('$cpp_in_lib', no), ( A = id(F) ; A = addr(id(F)) ), atom(F), \+ cpp_local(F), catch(cpp_fn_overloaded(F), _, fail), !, ( cpp_param_ref(PT0, PT), catch(cpp_conv_to(A, PT, A1), _, fail), A1 \== A -> S = 3 ; S = 0 ).
 cpp_arg_fit(PT0, A, S) :- cpp_nullptr_param(PT0), !, ( cpp_null_arg(A) -> S = 3 ; S = 0 ).   % `nullptr_t' takes a null pointer constant, or a value of its own type (0.206), and nothing else ([conv.ptr]): unique_ptr's `reset(nullptr_t = nullptr)' sits beside its `reset(_Pp)' template, and resolved to `void *' it took every pointer
 cpp_arg_fit(PT0, A, S) :- cpp_param_ref(PT0, PT), cpp_arg_fit_(PT, A, S).
 cpp_nullptr_param(base(_, [typedef(nullptr_t)])).
