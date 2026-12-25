@@ -81,13 +81,14 @@ fg_root_file(F, Dir, RS, Ps) :-
 
 %% A CHART LOADS THE REST OF THE COMPILER IN SHORT (1.6.218): of a file that it does not chart it asks which predicates the file
 %% defines and which tables its clauses declare as they run, and it read the library's ten megabytes for them, twice, and held each
-%% clause at once -- 110 s of a chart's 125, and past the stack's 2 GB for the largest five. Dir/heads/F holds a clause of no body for each
-%% predicate that a file of the library defines; fg_declared_main(+Files, +Out) writes the tables, once, each `'$fg_declares' :- dynamic(N/A).'.
+%% clause at once -- 110 s of a chart's 125, and past the stack's 2 GB for the largest five. Dir/heads/F declares each
+%% predicate that a file of the library defines, a predicate that is there and whose answer is not known: the chart analysed each through
+%% its clauses, the whole compiler in each chart; fg_declared_main(+Files, +Out) writes the tables, once, each `'$fg_declares' :- dynamic(N/A).'.
 %% test/flow.sh puts Dir/heads on the library path before the library
 fg_heads(F, Ps, Dir) :-
     (   sub_atom(F, _, _, _, '/library/ccl_')
     ->  fg_base_name(F, Base), atomic_list_concat([Dir, '/heads/', Base], Out), open(Out, write, S),
-        forall(( member(N/A, Ps), functor(H, N, A) ), format(S, "~q.~n", [H])),
+        atom_concat('$fg_', Base, D), forall(member(N/A, Ps), format(S, "~q :- dynamic(~q/~w).~n", [D, N, A])),
         close(S)
     ;   true ).
 
