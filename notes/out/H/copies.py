@@ -297,7 +297,6 @@ COPIES = [
  ('H305', C, "Fs \\== [] -> true ; nonvar(A), ck_static_under(A, K, Fs) )", "Fs \\== [] )", g('statfield_bad1.c'), "a result tied to a file's object borrows the object"),
  ('H306', C, "ck_static_under(A, K, Fs0), ck_lv_split(Callee, I, K, St, Fs0, Fs, _), Fs \\== [].", "ck_static_under(A, _, Fs).", g('statfield1.c'), "a call that leaves the field ends its borrow"),
  ('H307', C, "( ck_is_static(R) -> nb_current('$ck_local_slots', Ks) ; \\+ ck_is_local(R), \\+ ck_is_param(R), nb_current('$ck_static_arrays', Ks) )", "( \\+ ck_is_local(R), \\+ ck_is_param(R), nb_current('$ck_static_arrays', Ks) )", g('staticobj_bad1.cpp'), "a static local's fields are followed no more"),
- ('H308', C, "-> ck_borrowing_type(RT), \\+ ck_flow_record(RT) ;", "-> ck_borrowing_type(RT) ;", g('refswap1.cpp', 'wholep1.cpp'), "a record that a reference names is stored by its address"),
  ('H309', C, "( ck_borrows_from(addr(A), St, R) -> true ; ck_path_root(A, R), atom(R), ck_is_local(R), \\+ ck_is_ref(R) )", "ck_borrows_from(addr(A), St, R)", g('refswap_bad1.cpp'), "a local bound to a reference hands nothing that it holds"),
  ('H310', 'library/ccl_ir.pl', "ir_array_operand(cond(_, A, B)) :- ( ir_array_arm(A)", "ir_array_operand(cond(_, A, B)) :- fail, ( ir_array_arm(A)", g('refarr1.cpp'), "a conditional of arrays for a reference to a pointer binds an array's bytes"),
  ('H311', 'library/ccl_cpp_expr.pl', "nb_current('$cpp_in_lib', yes), memberchk(noexcept(E), Qs), !,", "nb_current('$cpp_in_lib', yes), fail, memberchk(noexcept(E), Qs), !,", g('nothrowlib1.cpp'), "a library member's condition is not asked"),
@@ -314,4 +313,6 @@ COPIES = [
  ('H324', 'library/ccl_cpp_init.pl', "cpp_il_arg(C, I0, A1) -> As = [A1] ;", "fail -> true ;", g('ilglobal2.cpp'), "... made by the run time by it"),
  ('H325', 'library/ccl_cpp.pl', "cpp_global_elem_args(C, X, As) :- compound(X), cpp_il_arg(C, X, A), !,", "cpp_global_elem_args(C, X, As) :- fail, compound(X), cpp_il_arg(C, X, A), !,", g('ilglobal1.cpp'), "an array's element is"),
  ('H326', 'library/ccl_cpp_overload.pl', "( I = init(_) -> E = braced_temp(call(id(C), [X])) ; E = call(id(C), [X]) ).", "E = call(id(C), [X]).", g('reflist1.cpp'), "a reference's braces of one item call the constructor over it"),
+ ('H327', 'library/ccl_ir.pl', "atom(F), sub_atom(F, 0, _, _, '$tf'), !, ir_flagless(Is, Js).", "fail, atom(F), sub_atom(F, 0, _, _, '$tf'), !, ir_flagless(Is, Js).", g('vcallobj1.cpp', 'retmove1.cpp'), "the object of a virtual call that sets its cleanup flag is another object"),
+ ('H328', 'library/ccl_ir.pl', "Q = E, ( E == E1 -> Q0 = P ; Q0 = E ).", "Q = E, Q0 = P.", g('vcallobj1.cpp'), "... and the one that sets it is dropped"),
 ]

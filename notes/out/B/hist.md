@@ -179,3 +179,9 @@
 - C++ PROGRAMS THAT BUILT AND ARE WRONG: `S s = 4;` of a plain record in static storage; `case 1L << 40:` of an int and `case -1:` of an unsigned int; `sizeof(void)`. A switch's second duplicate label and the words of its
   body beside a duplicate were not said, and an enumeration's `not handled` word was said of a switch whose label was refused.
 - C++ PROGRAMS REFUSED: a member character array's literal in braces of its own; a file's `&x - &y` and `(int)(long)&x`.
+- OLD C UNDER ITS FLAGS WAS REFUSED: -Wno-int-conversion, -Wno-implicit-function-declaration, -Wno-implicit-int, -Wno-return-mismatch, -Wno-incompatible-pointer-types, their -Wno-error= forms and the pragmas turned no
+  error of clang's groups down. Refused too: `_Static_assert(FLT_EPSILON < 1e-5, "m")`, an enumerator over a floating comparison, an asm flag output, a program's own ptrdiff_t after <stdio.h>.
+- C PROGRAMS THAT BUILT AND ARE WRONG: a pointer to an _Atomic object for a plain one and a member of an atomic record; a local's items for a flexible array member, written past it; wchar_t with no header of it; asm operands
+  that are not there.
+- THE MACROS' NOTES: `note: expanded from macro 'RET'` under the errors, by clang's own renderer's rule, found by 60 probes of the levels that it leaves out; a definition before a refused one that a macro writes.
+- A FALSE WORD: `sizeof v / sizeof v[0]` of a variable length array said a division by zero.

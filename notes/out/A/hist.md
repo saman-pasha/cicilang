@@ -208,3 +208,7 @@ punctuator or like nothing, null characters, and bytes that are no UTF-8 in a li
 **Conditions.** `#define HAVE_FOO defined(FOO)` with `#if HAVE_FOO`, a common form, was refused where FOO has a value, `defined(1)`, and before 1.6.196
 its group was left out with no word (`pp_toks/6`, `pp_def_warns/2`, `defmac1` to `defmac5`); a stray `#elif` left out the lines to an `#endif` and the
 errors among them (`pp_skip_group/3`, `strayelif1`, `badcond1`); and a form feed after a directive was a token (`pp_ws/2`, `formfeed1`).
+
+**A corpus of a neighbour, read.** The C++ sources of ZiguratIP (a copy, `-fsyntax-only` alone) found one regression of 1.6.214's: the types that a template's
+body names were asked in a member function defined out of its class too, where `word_t` is the class's own typedef, and nine good files were `unknown
+type name`. Such a body is not asked (`cpp_rc_unk_body/4`; `oolnames1`, `oolnames2`).

@@ -489,7 +489,7 @@
  },
  "H134": {
   "s": "done",
-  "why": "found: records copied and swapped through references hold what the other held (ck_flow_record/1)"
+  "why": "found: records copied and swapped through references hold what the other held (ck_own_record/1)"
  },
  "H135": {
   "s": "done",
@@ -514,5 +514,9 @@
  "H140": {
   "s": "done",
   "why": "found: an object of static storage over braces, by its initializer-list constructor (cpp_il_object/2)"
+ },
+ "H141": {
+  "s": "done",
+  "why": "found: a virtual call over a call's value that has a destructor (ir_same_object/4)"
  }
 }

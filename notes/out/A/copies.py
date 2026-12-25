@@ -317,4 +317,5 @@ COPIES = [
   ('A351', 'library/ccl_pp.pl', 'pp_def_operand(Ts, Ts1), pp_def_walk(Ts1, Ms, Cs1)', 'pp_def_walk(Ts, Ms, Cs1)', ['defmac2.c'], '... its operand is no use of a macro'),
   ('A352', 'library/ccl_pp.pl', "pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :- nb_current('$pp_in_if', yes), pp_unwrap(X, T, _),", 'pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :- fail, pp_unwrap(X, T, _),', ['defmac3.c', 'defmac4.cpp', 'defmac2.c'], "defined's operand is not expanded where a macro wrote it"),
   ('A353', 'library/ccl_pp.pl', '( last(B, X9), pp_unwrap(X9, tok(_, defined, _), _) -> pp_def_operand(Ts, Ts1) ; Ts1 = Ts )', 'Ts1 = Ts', ['defmac5.c'], '... an operand after the macro'),
+  ('A354', 'library/ccl_recover.pl', 'cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), \\+ N = scoped(_, _), !,', 'cpp_rc_unk_body(function(L, Sto, R, N, Ps, V, B0), Ex, function(L, Sto, R, N, Ps, V, B), Fs) :- compound(B0), !,', ['oolnames1.cpp', 'oolnames2.cpp'], 'a member function defined out of its class asked for the names of its class'),
 ]

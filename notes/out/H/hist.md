@@ -178,7 +178,7 @@ delete(p); } };` under a `std::vector` was `a borrow consumed: 'p'`, and so was 
 (`ck_own_deallocs/1`). Beside it stood a double free with no word: `static void give(std::pmr::memory_resource *r, int *p) { r->deallocate(p, 16); }` took a plain parameter for the resource's block, and two calls freed one block twice.
 
 **Three reads of freed memory with no word, in main 1.6.212 too (found beside it).** `static char *at(struct arena *a, int n) { return a->buf + n; }` was read as a slot's value, so `char *q = at(a, 3); free(a); q[0]` was built (`ck_param_places/1`); a
-borrow of a field that a file's object owns outlived `add(&g, 2)` (`ck_handed_static/5`); and a swap of two structs through references left each holding the other's address and not what it held (`ck_flow_record/1`), which refused the
+borrow of a field that a file's object owns outlived `add(&g, 2)` (`ck_handed_static/5`); and a swap of two structs through references left each holding the other's address and not what it held (`ck_own_record/1`), which refused the
 next copy as well. `return *this;` of a class that owns was refused since the merge of the round's afternoon.
 
 **`auto n = std::make_unique<Lit>(a); return n;` for a `unique_ptr<Node>` (found by a program as C++ is written)** was `no viable conversion from returned value`, in main 1.6.217 too: the name was asked as an lvalue before it was moved.
@@ -188,3 +188,5 @@ the check asks it now where an owner is live at the call (`cpp_nx_lazy_holds/1`)
 copy of a struct that holds a string, an owner live, which leaks it where the copy throws (`ck_copy_quiet/1`).
 
 **`L g = {5};` at file scope over `L(int)` and `L(std::initializer_list<int>)` (found by a fixture after a merge)** was made by the first, with no word, in main too, as was an element of a file's array; it is the second's now, as a local's was.
+
+**`mk(8)->v()` over a `std::unique_ptr<Node>` that `mk` gives (found by the same program after a merge)** was `not lowered yet`: the object of a virtual call stands twice, and its cleanup flag in one of the two (`ir_same_object/4`).
