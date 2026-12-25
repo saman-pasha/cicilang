@@ -2130,6 +2130,7 @@ cpp_has_auto(ptr(_, T)) :- !, cpp_has_auto(T).
 %% a string literal under a reference keeps its array ([dcl.type.auto.deduct]/4; 1.6.214): `const auto &t = "abc";' and `auto &&u = "abc";' were references to a pointer,
 %% `sizeof t' 8 for 4
 cpp_auto_init_of(T0, I, IT) :- ( T0 = ref(_, _) ; T0 = rref(_, _) ), cpp_string_literal(I, IT), !.
+cpp_auto_init_of(T0, I, IT) :- \+ T0 = ref(_, _), \+ T0 = rref(_, _), nb_getval('$cpp_in_lib', no), catch(cpp_const_place_type(I, IT), _, fail), !.   % a const object's place is const (1.6.218; [dcl.spec.auto]): `auto *p = &v;' in a const member function made an `S *', which the conversion's own rule then refused
 cpp_auto_init_of(_, I, IT) :- ccl_type_of(I, IT).
 cpp_auto_deduce(base(Q, [auto]), IT, T) :- !, cpp_decayed(IT, T1),                                   % `auto x = e': the decayed type, the qualifiers kept
     ( select(constrained(C, As), Q, Q1) -> cpp_constrained_ok(C, As, T1) ; Q1 = Q ), ccl_add_quals(Q1, T1, T).   % C++20's `Number auto x = e' ([dcl.spec.auto]/2): the type deduced must satisfy the concept
@@ -2658,7 +2659,7 @@ cpp_lse_item(T, item(D, init(Sub)), item(D, I)) :- !, cpp_list_sans_empty(drop, 
 cpp_lse_item(_, I, I).
 cpp_lse_bases([], _, Is, [], Is).
 cpp_lse_bases([_|_], _, [], [], []) :- !.
-cpp_lse_bases([B|Bs], Top, [I0|Is0], Js, Rest) :- I0 = item(D, _), ( D == [] ; D == none ), !, ( Top == drop, cpp_empty_class(B), \+ cpp_has_ctors(B) -> Js = Js1 ; cpp_lse_item(base([], [typedef(B)]), I0, I1), Js = [I1|Js1] ), cpp_lse_bases(Bs, Top, Is0, Js1, Rest).
+cpp_lse_bases([B|Bs], Top, [I0|Is0], Js, Rest) :- I0 = item(D, _), ( D == [] ; D == none ), !, ( Top == drop, cpp_empty_class(B) -> Js = Js1 ; cpp_lse_item(base([], [typedef(B)]), I0, I1), Js = [I1|Js1] ), cpp_lse_bases(Bs, Top, Is0, Js1, Rest).
 %% ... the members past the bases, Gs the anonymous structs among them, the widest first ('$cpp_anon_grp'/3): one's own braces hold its members' items, and the item after them
 %% names its member, since they may be fewer
 cpp_lse_mem(_, _, [], _, []) :- !.
@@ -3044,7 +3045,7 @@ cpp_copies_([P|Ps], [init(Items)|As], [stmt_expr(block(Ss))|Bs]) :- ( P = param(
     catch(cpp_type(ET0, ET), _, fail), cpp_elem_class(ET, EC), cpp_elem_made(EC), ccl_global('$cpp_temps', Ts, none), is_list(Ts), !,   % the element's type as the desugaring names it: a declared `std::string (&&)[2]' holds the written name
     findall(E2, ( member(item(_, E1), Items), once(cpp_il_item(ET, E1, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss), cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_plain_struct_param(PT, ST), !,
-    cpp_list_sans_empty(drop, ST, init(Items), Il), cpp_init_convs(ST, Il, I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
+    cpp_init_convs(ST, init(Items), I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_drop_temp(PT, A, A1), !, cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ( P = param(PT, _) ; P = param(PT, _, _) ), !,

@@ -1733,11 +1733,12 @@ cpp_arg_untagged(T, T).
 %% THE ADDRESS OF A MEMBER OF A CONST OBJECT POINTS TO A CONST, AN ARRAY MEMBER'S ELEMENTS ARE CONST, AND A VOLATILE OBJECT'S ARE VOLATILE (1.6.214; [expr.ref]/6.2, [basic.type.qualifier]/5): over `const C &r',
 %% `a(&r.z)', `a(r.y)' and `b(r.y[1])' called the overloads of `int *' and `int &' with no word, in the program's code, where clang++ calls those of const
 cpp_const_place_type(addr(X), ptr([], T)) :- !, cpp_const_place_type(X, T).
-cpp_const_place_type(bin(Op, X, _), ptr([], T)) :- !, ( Op == ('+') -> true ; Op == ('-') ), cpp_const_place_type(deref(X), T).
+cpp_const_place_type(bin(Op, X, Y), ptr([], T)) :- !, ( Op == ('+') -> true ; Op == ('-'), \+ cpp_const_diff(Y) ), cpp_const_place_type(deref(X), T).   % ... less an integer: two pointers' difference is an integer, `&t.a[1] - &t.a[0]' (1.6.218)
 cpp_const_place_type(cond(_, A, B), T) :- !, findall(Q, ( member(X, [A, B]), cpp_const_place_type(X, TX), ( TX = ptr(_, E) -> true ; E = TX ), cpp_level_cv(E, Qs0), member(Q, Qs0) ), Qs), Qs \== [],
     catch(ccl_type_of(cond(int(1), A, B), T0), _, fail), T0 \== unknown, ( ccl_resolve_type(T0, ptr(QP, P0)) -> cpp_cv_deep(Qs, P0, P), T = ptr(QP, P) ; cpp_cv_deep(Qs, T0, T) ).
 cpp_const_place_type(deref(X), T) :- !, cpp_const_place_type(X, TX), ( TX = arr(_, T) -> true ; TX = ptr(_, T) ).
 cpp_const_place_type(A, T) :- ( A = member(_, _) ; A = arrow(_, _) ; A = index(_, _) ), !, catch(ccl_type_of(A, T0), _, fail), T0 \== unknown, \+ cpp_raw_type(T0), findall(Q, cpp_place_cv(A, Q), Qs), Qs \== [], cpp_cv_deep(Qs, T0, T).
+cpp_const_diff(Y) :- catch(ccl_type_of(Y, T0), _, fail), catch(ccl_resolve_type(T0, T), _, fail), nonvar(T), ( T = ptr(_, _) ; T = arr(_, _) ), !.
 cpp_place_cv(A, const) :- cpp_obj_const(A, const).
 cpp_place_cv(A, volatile) :- cpp_place_vol(A).
 cpp_place_vol(member(O, N)) :- \+ cpp_member_is_ref(O, N), ( cpp_obj_vol(O, vol) -> true ; cpp_place_vol(O) ).
