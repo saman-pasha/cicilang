@@ -13036,6 +13036,18 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `candidate constructor` and `field 'g'` of a class of a function's block had no line and the note was dropped. The
   key's class and line are the reader's (`dr_local_class/3`, asked by `dr_class_at/6`, `dr_en_class_line/3` and
   `dr_en_class_body/3`). `localcls1.cpp`, `localcls2.cpp`. (1.6.214)
+- A CLASS IS OF THE NAMESPACE THAT DECLARES IT, AND A USING-DECLARATION OF THE FILE DECLARES NONE ([namespace.udecl]/1,
+  [basic.lookup.argdep]/3): beside `using lib::S;` the call `f(s)` looks in `lib`, and `__PRETTY_FUNCTION__` spells
+  `lib::S`. A class that the file itself declares is of no namespace, whatever namespace has one of its name; the file's
+  own names are `'$cpp_file_has'/1`, which `cpp_ns_members_note/1` fills with each item but the using-declarations
+  (`cpp_own_class_ns/2`, `cpp_pf_ns_path/5`, `dr_class_at/6`). The names were asked of `'$cpp_ns_has'([], N)`, which has
+  the using-declarations too, and the valid program was refused, `no matching function for call to 'f'`.
+  `usingadl1.cpp`. (1.6.214)
+- A STATIC MEMBER'S DEFINITION THAT STANDS ON THE CLASS'S OWN LINE, OR THAT NAMES THE CLASS'S MEMBERS, IS ITS CLASS'S
+  ([class.static.data]/2, [class.scope]): `struct S { static int a[]; }; int S::a[] = {1, 2};` on one line and `int
+  S::b[N] = {n1, 2};` over the class's constants are laid by the definition's bound (`cpp_static_bounded/1`), and a
+  definition of a class template's member is told from another class's by the template (`cpp_tmpl_of_class/2`).
+  `staticout1.cpp`, `staticout2.cpp`. (1.6.214)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -14476,6 +14488,16 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   specialization's line, with no note of an instance, a member template's and its specialization's too, and a deleted
   constructor template's `'N<int>' has been explicitly marked deleted here` (`'$cpp_del_spec'`, `cpp_del_mtmpl/8`,
   `cpp_del_ctmpl/7`, `cpp_del_chosen/5`). `delspecm1.cpp`, `delconv1.cpp`. (1.6.214)
+- TWO FUNCTION TEMPLATES THAT DIFFER IN THEIR RESULT ALONE ARE TWO ([temp.over.link]/6): `typename EnIf<(sizeof(T) > 4),
+  int>::type f(T);` and its opposite. The reader's rule of a template parameter's second default asks the result with
+  the parameters' types (`ccl_cr_thead/3`, `r(R)`), where the second was refused, `template parameter redefines default
+  argument`; and a definition takes the defaults of the declaration of its own result where one stands, the template
+  parameters' (`cpp_fn_lend_defaults/6`) and the parameters' (`cpp_fn_lend_params/4`). The first declared lent its own
+  to both, WRONG WITH NO WORD: `template <class T, int N> ... f(T) { return N; }` over the declarations' 5 and 9 gave 5
+  twice. `tmplhead1.cpp` to `tmplhead3.cpp`. (1.6.214)
+- A MEMBER THAT AN INSTANCE'S CLASS HAS NOT IS TOLD FROM A CLASS NESTED IN IT: `typename It<T>::Node *` and `typename
+  L<int>::Node n;` name the instance's own nested class, which is no data member and no typedef of it
+  (`cpp_inst_own_nested/2`, asked by the rule that refuses a name that the instance lacks). `nestinst1.cpp`. (1.6.214)
 
 ## Concepts and constraints
 
@@ -17996,7 +18018,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   (`dr_eval_notes/2`): the cause, `in call to 'f(0)'` of each frame, and `declared here`. A failure that the evaluator
   has no fault for keeps the run-time road, since it does not take every constant expression; the arms that an unknown
   condition leaves note nothing (`cpp_eval_unfaulted/1`). Fixtures `cxfault*.cpp`, `cxuninit*.cpp`, `cxplace*.cpp` of
-  `test/c/group196/F`. Not said: clang++'s `constexpr function never produces a constant expression`.
+  `test/c/group196/F`. A function that never gives a constant has its own word (1.6.214, below).
 - A CONSTEXPR VARIABLE IS OF A LITERAL TYPE (1.6.196; [dcl.constexpr]/6, [basic.types.general]/10;
   `cpp_literal_fault/3`, `cpp_nonliteral/3`): `struct S { S(int); }; constexpr S s(3);` and one of a class whose
   destructor the program wrote built, made at run time; they are clang++'s `constexpr variable cannot have non-literal
@@ -18062,6 +18084,33 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   constructor divides by its argument has clang++'s error, and `$cpp_ginit`, which would have made it, said `plain
   pointer not consumed: '$at_1'` of the address of an object that is gone. The check asks nothing of that function in a
   unit that the desugaring refused (`ck_fn_checked/5`). `cxfault20.cpp`, `cxrest1.cpp`. (1.6.214)
+- A CONSTEXPR FUNCTION THAT IS NONE HAS CLANG++'S WORDS AT ITS OWN LINE ([dcl.constexpr]/3, /4 and /6, [class.virtual],
+  the level's own rules; `cpp_cxfn_after/3` walks each item of the program after it is made, `cpp_cxfn_item/2`,
+  `cpp_cxfn_ask/7`): below C++23 a result, a parameter or a local whose class is not literal, `constexpr function's
+  return type 'S' is not a literal type` with the notes of the reason (`cpp_cxfn_nonlit/4`), a local with no value below
+  C++20, a static or a thread_local one, a `goto`, an `asm`; `no return statement in constexpr function`; a virtual
+  function and a destructor below C++20, a virtual base at each level (`cpp_cxfn_member/5`); a constructor that leaves a
+  member with no value (`cpp_cxfn_unset/3`). What clang++ takes as an extension is its warning, `[-Wc++20-extensions]`,
+  before the function's error (`cpp_cxfn_warn/4`, `'$cpp_cxfn_ord'/2`). And below C++23 `constexpr function never
+  produces a constant expression` with the note of the step that stops (`cpp_cxfn_never/7`): the body is evaluated over
+  parameters that nobody knows (`'$cpp_eval_potential'`, `'$unseen'(param)`), and the word is said only where the fault
+  is one of `cpp_cxfn_cause/2` that no parameter decides. A template's instance and the library's functions are not
+  asked. A function with the first kind of fault is none that a constant expression's own error names
+  (`'$cpp_cxfn_bad'`). `cxfnword1.cpp` to `cxfnword6.cpp`, each at three levels; what the rule keeps, `cxfnkept1.cpp`
+  and `cxfnkept2.cpp`. (1.6.214)
+- A STEP THAT IS NO CONSTANT EXPRESSION, YET FOLDS, IS KEPT APART FROM ONE THAT STOPS THE EVALUATION ([expr.const]/5;
+  `'$cpp_eval_soft'`, the first such step): a `new` below C++20, a block of untyped memory from `::operator new` read as
+  an object, a floating division by zero, whose value is an infinity. The value goes on, so that a global takes it as
+  clang++'s does, and a constexpr variable, an assertion and a constant's place have clang++'s error with the step's
+  note. A block that is freed twice, read after its `delete` or never freed is a fault of
+  its own kind (`dfree`, `uaf`, `leak`), each with the note at the allocation. The step at a static object's own
+  declaration is none, since a call that passes it does nothing there. `cxalloc1.cpp` to `cxalloc6.cpp`, `cxfdiv1.cpp`.
+  (1.6.214)
+- THE SAFE PART SAYS NO WORD OF A FUNCTION THAT THE NOTES OF A CONSTANT'S ERROR NAME: `constexpr int leak() { int *p =
+  new int(1); return *p; } constexpr int x = leak();` is clang++'s error alone. The functions of an evaluation's notes
+  are kept by their file across the build's passes (`'$cpp_cxfn_named'`, `cpp_cxfn_name/1`), and the check leaves them.
+  A build of such a function that no refused constant calls has the safe part's word. `cxalloc5.cpp`, `cxalloc6.cpp`.
+  (1.6.214)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,
@@ -30304,6 +30353,11 @@ in the first topic (The ccllib gate).
   the order of the first uses that are evaluated; one that a library header defines, `<byteswap.h>`'s `__bswap_16` declared again, is
   defined (topic `undefhdr`). After an error none of them is said. The link's error alone told of it. Fixture topic
   `wundef`. (1.6.214)
+- AN OBJECT'S TYPE IN A CONSTANT'S CONVERSION STEPS THROUGH THE TYPEDEFS THAT ARE QUALIFIED THEMSELVES, as clang's
+  getUnqualifiedType does: `typedef const uc cuc; cuc z = 1000;` changes the value to `'uc' (aka 'unsigned char')`, and
+  `typedef const int CI; CI x = 3.5;` to `'int'` (`ir_canon_top_noq/2`), where the typedef stood with its `const`; the
+  word of a value out of range has the object's own type in C++, `'const CI' (aka 'const int')`. A parameter's
+  qualifiers are no part of it. `constlit1.cpp`, `constlit2.c`, `constlit3.cpp`, `constlit4.cpp`. (1.6.214)
 
 ## Time and memory
 
