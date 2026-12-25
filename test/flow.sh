@@ -65,7 +65,7 @@ ALONE=""; for f in $FILES; do case " $(echo $PARTS) " in *" $f "*) ;; *) ALONE="
 TFILES="reader compile cpp readhdr census libcxx flow why prof"   # THE GATES' OWN PROLOG (0.161), charted as the library is: a mis-edit in a gate
 # a macro file that defines no predicate of its own gives the chart no root and is not charted: string_view.pl (0.295)
 # loads ccllib.pl, which is, and names its instance in its header
-CFILES="ccllib tree table vector array deque list forward_list stack queue set map unordered_set unordered_map bitset basic_string string basic_string_view span optional pair tuple variant memory functional any algorithm numeric limits complex random ratio chrono iostream_impl ostream istream fstream stringstream charconv atomic mutex"   # CCLLIB'S MACRO FILES (0.274; CCLLIB.md's Tests), library/ccllib/NAME.pl, charted as a gate program is: over the library loaded, nothing stubbed
+CFILES="ccllib reverse_iterator tree table vector array deque list forward_list stack queue set map unordered_set unordered_map bitset basic_string string basic_string_view span optional pair tuple variant memory functional any algorithm numeric limits complex random ratio chrono iostream_impl ostream istream fstream stringstream charconv atomic mutex"   # CCLLIB'S MACRO FILES (0.274; CCLLIB.md's Tests), library/ccllib/NAME.pl, charted as a gate program is: over the library loaded, nothing stubbed
 fg_path() { case " $TFILES " in *" $1 "*) echo "test/$1.pl" ;; *) case " $CFILES " in *" $1 "*) echo "library/ccllib/$1.pl" ;; *) echo "library/$1.pl" ;; esac ;; esac; }
 if [ -n "$FLOW_KEEP" ]; then D=$FLOW_KEEP; rm -rf "$D"; mkdir -p "$D"; else D=$(mktemp -d "${TMPDIR:-/tmp}/cicilang-flow-XXXXXX"); trap 'rm -rf "$D"' EXIT; fi
 mkdir -p "$D/src/heads" "$D/out" "$D/res" "$D/stub"
@@ -102,6 +102,7 @@ done
 hlist=""; for f in $FILES; do hlist="$hlist, library($f)"; done   # each named: a file's head form has no directive that loads the next
 loads="['$D/src/declared.pl', library(cicilang)$hlist, library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_san), library(ccl_ia32), library(ccl_ia32x), library(ccl_neon), library(ccl_armdeps), library(ccl_tbuiltin), library(ccl_mv), library(ccl_blocks), library(ccl_wextra), library(ccl_format)]"   # the generated tables loaded, not charted (ccl_xid: 0.221; ccl_wgroups: 1.6.119; ccl_cpuflags: 1.6.164; ccl_cpuexts: 1.6.165; ccl_libattrs: 1.6.166; ccl_predeforder: 1.6.179; the builtins of x86-64 and of aarch64: 1.6.214)
 tloads="['$D/src/declared.pl', library(cicilang)$hlist, library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_san), library(ccl_ia32), library(ccl_ia32x), library(ccl_neon), library(ccl_armdeps), library(ccl_tbuiltin), library(ccl_mv), library(ccl_blocks), library(ccl_wextra), library(ccl_format), library(os), library(process), library(stream), library(flow/debug)]"
+cloads="${loads%]}, library(ccllib/reverse_iterator)]"   # a container's rbegin asks reverse_iterator.pl, which its C header includes and no directive loads (1.6.218)
 mods="['$ROOT/module/cicilang.cicili', '$ROOT/module/ccl_llvm.cicili']"
 for f in $ALONE; do
   n=$(awk -v b="$f.pl" '$1 == b { print $2 }' "$D/src/roots.txt")
@@ -122,7 +123,8 @@ echo "cocolint fg_lint" >> "$D/jobs0"
 ccl_lpt_order "$FLOW_TIMES" < "$D/jobs0" | sed 's/^[^ ]* //' > "$D/jobs"
 fg_job() {   # fg_job FILE ARITY: chart the copy, write the verdict line; its own variable names (sh has no locals, 0.107)
   _fj_s=$(date +%s)
-  case " $TFILES " in *" $1 "*) _fj_l=$tloads ;; *) _fj_l=$loads ;; esac
+  case " $TFILES " in *" $1 "*) _fj_l=$tloads ;; *) case " $CFILES " in *" $1 "*) _fj_l=$cloads ;; *) _fj_l=$loads ;; esac ;; esac
+  case "$1" in reverse_iterator) _fj_l=$loads ;; esac
   timeout -s KILL "$FLOW_SECS" "$C" --local query "set_prolog_flag(stack_limit, $FLOW_STACK), use_module(library(flow/chart)), ensure_loaded('$ROOT/test/flow.pl'), fg_findings_main('$D/src/$1.pl', $2, $_fj_l, $mods, '$D/out/$1.txt')" > "$D/out/$1.log" 2>&1 < /dev/null
   _fj_rc=$?; _fj_t=$(( $(date +%s) - _fj_s ))
   if [ "$_fj_rc" -eq 0 ] && [ -f "$D/out/$1.txt" ] && grep -aq '^1 answer' "$D/out/$1.log"; then
