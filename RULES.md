@@ -4867,7 +4867,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - C'S EXTENSION WARNINGS OF THE DECLARATIONS (1.6.196): `expected ';' at end of declaration list` of a struct's last
   member with none, a label at a compound statement's end before C23 and a parameter of a definition with no name before
   C23 are said by their tokens at the read (`ccl_member_end//2`, `ccl_ext_word/4`, `ccl_anon_param/3`,
-  `ccl_anon_words/4`), a file's own text alone, and `label at end of compound statement is a C++23 extension` in C++.
+  `ccl_anon_words/4`; since 1.6.214 `label followed by a declaration is a C23 extension`, `case 1: int k = 2;`, by `ccl_label_body//2`, and
+  `'_Static_assert' with no message is a C23 extension`, at its `)`: `c23words1.c`), a file's own text alone, and `label at end of compound statement is a C++23 extension` in C++.
   (`group196/D` extword.)
 
 ### Declarators and types
@@ -5794,6 +5795,27 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ir_incomplete_type/2`). C++'s `int a[];` with no initializer at file scope (`ccl_unsized_vars/3`), `enum E;`
   (`ccl_enum_forward/2`) and a flexible array member that another member follows are clang++'s errors too. Each was
   taken. (`group196/D` declnet, redecl.)
+- ... AN ARRAY'S ELEMENT IS COMPLETE WHERE IT IS DECLARED (1.6.214; C17 6.7.6.2/1; `ccl_rows_whole/4`): in C `struct V v[2];` of a V that nothing
+  has completed there -- a file's, a block's, an extern one, a typedef's, a parameter's, a type name's and a pointer's to such an array --
+  is `array has incomplete element type 'struct V'` at the declarator with the note `forward declaration of 'struct V'`, and the read goes
+  on with an int for the element; each was taken, a file's one lowered with no size. C++ asks the object alone, `variable has incomplete
+  type 'V'` (`ir_incomplete_vars/3`, `ir_array_element/2`). `incarr1.c` to `incarr3.c`, `incarr4.cpp`.
+- THE SIZE, THE ALIGNMENT, THE TYPE AND THE ADDRESS OF A BIT-FIELD (1.6.214; C17 6.5.3.4/1, [expr.sizeof]/1; `ccl_bf_operand/3`,
+  `ccl_bit_member/1`): `sizeof(s.a)`, `_Alignof(s.a)` and C's `typeof(s.a)` over a member of three bits are `invalid application of
+  'sizeof' to bit-field`, wherever they stand; each was its type's. A file's `int *p = &s.a;` is `address of bit-field requested`, as a
+  function's is (`ir_gconst/3`). `bitsize1.c`, `bitsize2.cpp`, `bitaddr1.c`.
+- AN ALIGNMENT LESS THAN THE TYPE'S OWN (1.6.214; C17 6.7.5/5, [dcl.align]/5; clang's CheckAlignasUnderalignment; `ccl_alignas_least/2`): the
+  greatest of a declaration's `_Alignas` and `alignas` over an object or a member, a pointer's by the pointer, is `requested alignment is
+  less than minimum alignment of 4 for type 'int'` at the last one's line where it is less; it was taken and ignored. GNU's `aligned` may be
+  less, and the two are told apart by the line that the specifier noted (`ccl_alignas_at/2`); a value that is no power of two and zero have
+  their own rules. A class's own `struct alignas(1) S` is not asked yet. `alignless1.c` to `alignless3.c`, `alignless4.cpp`.
+- FOUR FORMS THAT THE READ TOOK OR STOPPED AT (1.6.214): a block's `_Thread_local int k;` with no `static` and no `extern`, and `__thread` in
+  C++ too, is `'_Thread_local' variables must have global storage` (`ccl_sto_fault/7`; C17 6.7.1/3), taken before; `struct;` and `union;`
+  are `declaration of anonymous union must be a definition` with `declaration does not declare anything`, a syntax error before; GNU's
+  statement expression outside a function is `statement expression not allowed at file scope`, which was `not lowered yet`; and `__func__`
+  outside one is the empty string, `top level` for `__PRETTY_FUNCTION__`, with the default word `predefined identifier is only valid inside
+  function [-Wpredefined-identifier-outside-function]` (`ccl_func_outside/2`), which was not lowered in C. `tlsblock1.c`, `anonkey1.c`,
+  `stmtfile1.c`, `stmtfile2.cpp`, `funcname1.c`.
 - AN OPAQUE ENUMERATION OF A FIXED TYPE HAS THAT TYPE (1.6.196; C23 6.7.2.2, `enum E : long;`): its fixed type stands
   in its tag's table, `[enum_base(long)]`, and its definition, wherever it stands, before it (`ccl_tag_find/2`); it
   defines nothing, so it may stand again (`ccl_redef_spec/3`). An object of it was an int's, in 1.6.195 too, with no
@@ -17481,9 +17503,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   table now; C++ takes the same type where a value is wide. Until 1.6.109 such an enum was four bytes: `enum F { F0 =
   -1, F1 = 0x100000000 }` stored F1 as 0, and `F1 > 0` was false. `test/c/run/wideenums.c`,
   `test/cpp/run/wideenumscpp.cpp`; the driver gate's checks of 1.6.109. (1.6.109)
-- ... AN ENUMERATOR OVER ONE OF ITS LIST THAT AN INT DOES NOT HOLD (1.6.214; `ccl_enum_put/3`, `ccl_enumerator//1`): the value put in the place of
-  the earlier name is a long's where an int does not hold it, `enum { A = 1u << 31, B = A >> 3, C = B | A };`, and the enumerator's
-  value is that of the expression as it is written: B's shift ran on an int of the same bits, a negative one. `enumbig1.cpp`.
+- ... AN ENUMERATOR OVER ONE OF ITS LIST THAT AN INT DOES NOT HOLD (1.6.214; clang's CheckEnumConstant; `ccl_enum_litkind/2`,
+  `ccl_enum_lit/2`): the earlier name stands for a literal of its value's own type in the rest of the list, unsigned int, unsigned long
+  or long: `enum { A = 1u << 31, B = A >> 3, C = A << 1, H = -A };` gives C 0 and H 2147483648, in C (`ccl_const_eval_in/3`) and in C++
+  (`cpp_fold_enumerators/6`); C was 4294967296 and H negative, with no word, and before it B's shift ran on a negative int. The
+  literal's kind is kept by its value (`'$ccl_enum_kinds'`). `enumbig1.cpp`, `enumbig2.c`, `enumbig3.cpp`.
 - ... AND ITS ENUMERATORS (1.6.110, reader 259; C23 6.7.2.2, clang in C17 too; `ccl_type_of/2`,
   `ccl_c_int_enumerator/2`, `ccl_enumerator_type/2`, `ir_expr_/4`): in C an enumerator of an enum whose values all fit
   an int is an int, and of one with a value that an int holds not the enum's type, every enumerator of it: `U0 > -1` of
@@ -25897,12 +25921,30 @@ in the first topic (The ccllib gate).
   `'Y'` (1.6.111, `ir_range_const_text/3`, `ir_enum_bits/3`); and a constant right operand of `&&` or `||` over an
   integer that is no bool `use of logical '&&' with constant operand [-Wconstant-logical-operand]` with clang's notes --
   C's where it is neither 0 nor 1, C++'s for any that is no bool and no enumerator. (1.6.107, 1.6.111)
+- ... TWO ARRAYS COMPARED (1.6.214; clang's diagnoseTautologicalComparison; `ir_array_cmp_warn/2`, `ir_array_cmp_always/3`): `a == b` over two arrays compares their
+  addresses. In C++ it has the word of the form, `comparison between two arrays compare their addresses and will be deprecated in c++20; to compare
+  array addresses, use unary '+' to decay operands to pointers [-Warray-compare]`, from C++20 `comparison between two arrays is deprecated; ...
+  [-Wdeprecated-array-compare]`, a string literal and a reference to an array among them; and in C too, where each side is an array object's name -- in C++ a
+  member of `this` as well, a reference none --, `array comparison always evaluates to false [-Wtautological-compare]`, `!=` true, an order `to a constant`. A
+  template's instance says neither. `arrcmp1.c`, `arrcmp2.cpp`.
+- ... THE INDIRECTION OF A POINTER TO VOID (1.6.214; clang's CheckIndirectionOperand; `ir_void_deref/1`): `*p` that no `&` takes back is C's `ISO C does not
+  allow indirection on operand of type 'void *' [-Wvoid-ptr-dereference]`, by the type as written, none in an operand that is not evaluated, and
+  C++'s error `indirection not permitted on operand of type 'void *'`, which was taken. AND `bzero(p, 0)` is `'size' argument to bzero is '0'
+  [-Wsuspicious-bzero]` with its note, a zero in parentheses quiet (`ir_call_words/3`). `voidderef1.c`, `voidderef2.cpp`.
+- THE DECLARATION OF main (1.6.214; C17 5.1.2.2.1, [basic.start.main]; clang's Sema::CheckMain; `ir_main_check/5`): each prototype's and the definition's
+  at the file's scope, the words at the specifier's, the type's or the name's own line by the file's tokens (`ir_main_toks/4`). Errors, which were all
+  taken: `'main' is not allowed to be declared inline`, C++'s static and constexpr one, `'main' must return 'int'` in C++, an `auto` with no result
+  written too, and under an ISO mode of C, `too many parameters (5) for 'main': must be 0, 2, or 3` (four on a Darwin target are taken) and `second
+  parameter of 'main' (argument array) must be of type 'char **'`, a `const` at any of its levels taken. Default words, `[-Wmain]`: C's static one, `_Noreturn`
+  with its note, an ellipsis, one parameter alone, `bool literal returned from 'main'` and C's object of the name; and a GNU mode's result that is no
+  int, `return type of 'main' is not 'int' [-Wmain-return-type]`. None under -ffreestanding. A template named main is not asked. `mainfn1.c` to
+  `mainfn4.c`, `mainfn5.cpp` to `mainfn8.cpp`, `mainobj1.c`, `mainobj2.cpp`, `mainauto1.cpp`, `mainauto2.cpp`, `mainbool1.c`, `mainkept1.c`.
 - ... CASTS, STRINGS, FLOATING CONSTANTS AND SIZEOF (1.6.107; `ir_cast_warn/3`, `ir_str_plus_warn/2`,
   `ir_lit_mag_float/1`, `ir_lit_mag_double/1`, `ir_ldbl_mag_warn/1`, `ir_sizeof_param_warn/1`): an integer narrower
   than a pointer, no constant, no bool and no enumeration, cast to a pointer is `cast to 'void *' from smaller integer
   type 'int' [-Wint-to-void-pointer-cast]` or `[-Wint-to-pointer-cast]`, and in C a pointer cast to a narrower integer
   `cast to smaller integer type 'int' from 'int *' [-Wpointer-to-int-cast]`, `[-Wvoid-pointer-to-int-cast]` from a
-  void pointer, `[-Wpointer-to-enum-cast]` to an enumeration; a string literal plus any integer, a constant in the
+  void pointer, `[-Wpointer-to-enum-cast]` to an enumeration, a void pointer's `[-Wvoid-pointer-to-enum-cast]` since 1.6.214; a string literal plus any integer, a constant in the
   literal's bound too (1.6.109: clang 18 and 23 say it of `"abc" + 1`, where 1.6.107 said none), `adding 'int' to a
   string does not append to the string [-Wstring-plus-int]` with clang's note, a verbose trap's argument too (1.6.110,
   `ir_trap_string/2`), a wide, a UTF-16, a UTF-32 and a UTF-8 literal's and in a global's initializer too (1.6.111,
