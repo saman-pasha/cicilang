@@ -2041,7 +2041,7 @@ dr_syn_walk([V, tok(kw, W, L)|_], P, St, H, _, L, ['expected expression']) :- \+
     ;   V = tok(p, Op, _), memberchk(b, St), ( dr_syn_binop(Op) -> true ; memberchk(Op, ['!', '~']) -> true ; Op == '(', P = s(tok(id, N, _), _, _), \+ dr_syn_decl_head(H), \+ sub_atom(N, 0, 2, _, '__'), \+ dr_syn_type_operand(N), \+ dr_syn_type_name(N) ) ), !.
 dr_syn_walk([V, tok(id, N, L), tok(id, _, _)|_], P, St, H, _, L, ['expected expression']) :- \+ ccl_lang(cpp), dr_syn_type_name(N), dr_syn_body_next(V, P, St, H), !.
 dr_syn_walk([tok(kw, return, _), tok(kw, W, L)|_], _, _, _, _, L, ['expected expression']) :- ( dr_syn_type_word(W) -> W \== auto, ( ccl_lang(cpp) -> \+ b_getval('$dr_syn_at', [_, _, tok(p, '(', _)|_]), \+ b_getval('$dr_syn_at', [_, _, tok(p, '{', _)|_]), \+ b_getval('$dr_syn_at', [_, _, tok(kw, _, _)|_]) ; true ) ; memberchk(W, [const, volatile]) ; \+ ccl_lang(cpp), memberchk(W, [struct, union, enum]) ), !.
-dr_syn_walk([tok(p, C, L)|_], _, St, [tok(kw, return, _)|_], _, L, ['expected '';'' after return statement']) :- ( C == ')' ; C == ']', St = [b|_] ), dr_syn_open_none(St), !.
+dr_syn_walk([tok(p, C, L)|_], _, St, H, _, L, ['expected '';'' after return statement']) :- ( H = [tok(kw, return, _)|_] -> true ; H = [tok(kw, else, _), tok(kw, return, _)|_] ), ( C == ')' ; C == ']', St = [b|_] ), dr_syn_open_none(St), !.
 dr_syn_walk([tok(p, C, L), tok(p, ';', _)|_], _, St, _, _, L, [W]) :- ( C == ')' ; C == ']', St = [b|_] ), dr_syn_open_none(St), !, atomic_list_concat(['extraneous \'', C, '\' before \';\''], W).
 dr_syn_walk([V, T|_], P, St, H, _, L, ['expected '';'' after do/while statement']) :- V = tok(p, ')', L), dr_syn_stack(V, P, St, H, _, closed(dowhile)), T \= tok(p, ';', _), !.   % a do's `while (...)' and no `;' (1.6.88)
 dr_syn_walk([tok(kw, default, L), T|_], _, [B|_], _, _, L, ['expected '':'' after ''default''']) :- ( B == b ; B == do ), \+ ( T = tok(p, P, _), memberchk(P, [':', ';', ',', ')']) ), !.   % a switch's default with no `:' (1.6.88); C++'s `= default;' and _Generic's `default:' are taken
@@ -2330,7 +2330,8 @@ dr_syn_brace_kind(s(tok(p, '(', _), _, _), [p(grp)|_], _, b) :- ccl_lang(cpp), !
 dr_syn_brace_kind(s(tok(p, ')', _), closed(K), _), St, _, i) :- memberchk(K, [other, grp]), \+ ccl_lang(cpp), St \== [], !.
 dr_syn_brace_kind(s(tok(p, ')', _), closed(grp), _), [], _, i) :- \+ ccl_lang(cpp), !.   % a compound literal's list at file scope, after a group (1.6.92)
 dr_syn_brace_kind(s(tok(p, ']', _), closed(arr), _), _, _, i) :- !.
-dr_syn_brace_kind(s(tok(p, ')', _), closed(attr), _), [b|_], H, i) :- ccl_lang(cpp), dr_syn_decl_head(H), !.   % an object's initializer after its attributes, `E c __attribute__((cleanup(f))) {3};' (1.6.218)
+dr_syn_brace_kind(s(tok(p, ')', _), closed(attr), _), _, _, i) :- ccl_lang(cpp), b_getval('$dr_syn_at', At), dr_syn_before(At, [_|Rs]), dr_syn_over_paren(Rs, 0, [tok(_, decltype, _)|R1]), \+ R1 = [tok(p, '->', _)|_], !.   % `decltype(v){7}' (1.6.218)
+dr_syn_brace_kind(s(tok(p, ')', _), closed(attr), _), [b|_], H, i) :- ccl_lang(cpp), dr_syn_decl_head(H), b_getval('$dr_syn_at', At), dr_syn_before(At, [_|Rs]), dr_syn_over_paren(Rs, 0, [tok(_, W, _)|_]), memberchk(W, ['__attribute__', '__attribute', '__declspec']), !.   % an object's initializer after its attributes, `E c __attribute__((cleanup(f))) {3};' (1.6.218)
 dr_syn_brace_kind(s(tok(kw, W, _), _, _), _, _, i) :- ccl_lang(cpp), dr_syn_type_word(W), !.   % ... and `int y = int{7};' anywhere (1.6.218);   % `B = int { 1 },' of an enumerator (1.6.214)
 dr_syn_brace_kind(s(Prev, _, _), St, H, B) :- ccl_lang(cpp), dr_syn_cpp_list(Prev, St, H), !, ( dr_syn_sure_list(Prev, St, H) -> B = i ; B = u ).
 dr_syn_brace_kind(_, _, _, b).
