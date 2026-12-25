@@ -1356,7 +1356,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`dr_x86_net/2`: `-msse4.2 -mno-sse4.2` turns on nothing), and `__POPCNT__`, `__CRC32__` and `__XSAVE__`, which SSE4.2 and AVX bring,
   go with them, `-mno-popcnt`'s before or after (`pp_cpu_flag_derived/3`). `neon` and `noneon` have clang's word, `[no]neon is not
   accepted as modifier, please use [no]simd instead`, said twice for -mcpu=. Fixture topic `exts`; sixty lists of chance were clang's
-  but one. (1.6.214)
+  but one. A macro that several extensions bring together goes with an extension that the list itself turned on by another's
+  name and took away again, not with one of the base's alone: `armv8.4-a+crypto+nosha3`, whose crypto has SHA3 and SM4, kept
+  `__ARM_FEATURE_SHA3`. The driver gate's check of the flags' macros. (1.6.214, 1.6.218)
 - AN x86-64 FEATURE FLAG AND AN aarch64 EXTENSION OF `-march=` ARE CLANG'S (1.6.164; `library/ccl_cpuflags.pl`, written by
   `module/gen-cpuflags.sh` from clang 23's `-###` and `-E -dM`, loaded at a run's first such flag; `dr_x86_flag/2`,
   `dr_cpu_arm_arch/2`, `dr_arm_exts/3`, `pp_cpu_flag_macro/2`): each -m flag is `cpu(F)` beside its `link(F)`, and the 223 of
@@ -1632,7 +1634,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   for target 'T'`, a name that clang does not know `invalid arch name '-arch N'`, aarch64 among them, each before the deploy's
   words; clang's 32-bit names, i386 and the armv ones, are refused by name, `not lowered yet: -arch i386, a 32-bit architecture`.
   It was `unknown argument: '-arch'`. The driver gate's checks of eight commands' words and macros against clang's and of the
-  refusals. (1.6.186) TWO `-arch` ARE A UNIVERSAL BINARY (1.6.214; clang's Darwin driver; `bin/cicilang`'s `fat`): the command runs
+  refusal. (1.6.186) TWO `-arch` ARE A UNIVERSAL BINARY (1.6.214; clang's Darwin driver; `bin/cicilang`'s `fat`): the command runs
   once for each architecture of each input, its words said for each as clang's are, and the script writes the file that `lipo
   -create` does -- the header of big-endian words, each slice's CPU type and subtype out of its Mach-O header, x86-64's slice at a
   multiple of 4096 and arm64's of 16384, arm64's last; byte for byte llvm-lipo's --; `-MD` names the one object; and an output that
@@ -3076,7 +3078,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   SHRT_MAX; s++` is the int's sum converted back, -32768 as clang has it, where `add nsw i16` made it undefined at -O2.
   Fixture topic `fsizes`. (1.6.214)
 - A FLAG THAT CLANG DOES NOT KNOW IS ITS `unknown argument` (1.6.214; `library/ccl_flags.pl`, made by `module/gen-flags.pl`
-  from `clang --autocomplete` and `-###`; `dr_fflag_word/1`, `dr_other_words/1`, `dr_flag_near/2`): `-fwrapw`, with
+  from `clang --autocomplete`, the names of the driver's own table in libclang-cpp.so and `-###`; `dr_fflag_word/1`,
+  `dr_other_words/1`, `dr_flag_near/2`): `-fwrapw`, with
   `; did you mean '-fwrapv'?` of a name one letter away, was accepted as every -f flag was. A value that a flag does not take
   is clang's `unsupported argument` or `invalid value`, a -m flag of another machine `unsupported option`, and a flag of
   clang's that is not done is refused by its name, `not lowered yet: -emit-ast`. THE LINK'S FLAGS (`-s`, `-pie`, `-no-pie`,
@@ -3085,7 +3088,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`dr_link_words/1`): `-lm: 'linker' input unused`, then `argument unused during compilation: '-s'`. `-dumpmachine`,
   `-dumpversion`, `-print-resource-dir` and the other questions answer and exit; `-Wp,` and `-Xpreprocessor` hand their words
   to the command, `-Wp,-D_FORTIFY_SOURCE=2` a macro where it did nothing; GNU's long spellings and `@FILE`, an argument file,
-  are read. Fixture topics `drvlink`, `fwords`. (1.6.214)
+  are read. Fixture topics `drvlink`, `fwords`. THE TABLE'S NAMES ARE THE DRIVER'S, NOT ITS COMPLETION'S ALONE (1.6.218):
+  `--autocomplete` leaves out each flag with no help and no group, 492 of them, so `-mappletvos-version-min=16`, `-dynamiclib`
+  and `--define-macro=N` were unknown arguments. And a flag whose own words another rule says, `-mcpu=` on x86-64 among them,
+  has none of this rule's (`dr_flag_said/1`): it was said twice. The nearest name of a flag with a value is asked by the name
+  before its `=`, `did you mean '--define-macro=N'?`. Fixture topic `flagnear`. The driver gate's checks of the CPU flags' faults and of a
+  Darwin target's version. (1.6.214, 1.6.218)
 - -H, -E's -dD AND -dI, AND -save-temps (1.6.214): `-H` lists each header that the run enters on the standard error, its depth in dots before the name
   that its lookup made, `.. ./inc/c.h` (`dr_hier/2`, `pp_hier_note/5`: a run of -E's ahead of the build, so that the list stands before the
   words; -include's files say none); `-dD` leaves the #define and #undef lines in -E's text, the predefined macros ahead in the order of
@@ -3846,7 +3854,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   parameters or another body it is `<command line>:N: warning: 'M' macro redefined [-Wmacro-redefined]` with the note
   at the earlier `-D`'s line, a `-U` between them making none, and `-DN -DN=1`, one definition twice, none; in the
   options' order with the builtin macros' words, in C and in C++. `-DN=1 -DN=2` said nothing. `test/c/redeflib.c` over
-  `lk_defs.h` and `<stdio.h>`, and seven command lines, as clang's (two driver checks). Tokens after `#else`
+  `lk_defs.h` and `<stdio.h>`, and seven command lines, as clang's (two driver checks). THESE WORDS ARE THE FIRST (1.6.218;
+  `dr_pos_key/4`): the third `-D`'s stood after a word of the file's line 1, the two buffers' lines compared as one's. AND A
+  COMMAND LINE THAT HAS ONE IS SERVED NO OTHER'S READ (`ccl_cmdline_said/2`, in the store's key and in a C++ file's IR's):
+  `-DN(x)=1 -DN=2 -DM=1` after `-DN=1 -UN -DN=2 -DM`, the same macros in the end, said nothing. Fixture topic `cmdfirst`. Tokens after `#else`
   and `#endif`, after the name of `#ifdef`, `#ifndef` and `#undef`, after an #include's and an #include_next's file and
   after #line's file name (1.6.124) are `extra tokens at end of #else directive [-Wextra-tokens]`: a live directive's,
   the #else that begins a taken group and the #endif that ends a skipped one where its line said none before
@@ -14586,7 +14597,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   kind: `g<int, long>()` of `template <class... Ts, bool F = false>` was held to `F`, and std::compare_three_way,
   stdcompare2 and the variant's comparison with it were refused. What is no template for a template template parameter
   is refused, with no note in a class template's list (`cpp_targ_misfits/3`). (`J/targs1.cpp`, `J/targs2.cpp`,
-  `D/packargs1.cpp`, `D/ttargs1.cpp`, `E/packafter1.cpp`; 1.6.214, 1.6.219)
+  `D/packargs1.cpp`, `D/ttargs1.cpp`, `E/packafter1.cpp`, `group207/R`'s `packval`; 1.6.214, 1.6.219)
 - A PLAIN STRUCT TAKES NO OTHER PLAIN STRUCT'S PARAMETER, NOR A SCALAR'S, IN A TEMPLATE'S CANDIDATE (1.6.196;
   [over.best.ics]/7; `cpp_scalar_mismatch/2`, `cpp_plain_rec/2`): `get<0>(m)` of `template <int I> int &get(U &)`
   beside `template <int I> K get(const M &)` over an M took the first declared, whose body read the M's bytes as a U;
@@ -27756,16 +27767,16 @@ in the first topic (The ccllib gate).
   reads the object's rows): `void f(void) { extern int v __attribute__((cold)); }` is `'cold' attribute only applies to
   functions`, and `section("x")` on it says no word where a block's own object has one -- 7429 words of the nets over
   every name the same as clang 23's, none wrong. Two things are its own: C's `pure` and `const` on it are the driver's
-  words here, since the lowering says them of a file's object alone, and C++'s `init_priority` on it has no word of its
-  arguments, since clang refuses it there by its scope first (Not done). A function's declarator is told at the file's scope, and
+  words here, since the lowering says them of a file's object alone, and C++'s `init_priority` on it has a block's
+  object's words, its scope refused before a string's argument (`dr_uattr_initprio/5`, 1.6.218). A function's declarator is told at the file's scope, and
   each of its parameters of type words, `*`, a name or none, and an array's bounds is a declaration of its own. TWO
   DECLARATORS AND MORE: a list before the first declarator's `*` or name is each one's, and clang says its words of each
   -- `__attribute__((cold)) int a, b;` twice, `__attribute__((cold)) int a, *b, c[2];` three times --, a declarator's
   own list once; two function declarators and more since 1.6.181 (`dr_uattr_more_fns/5`). NOT TOLD: a bit-field whose width is no literal; a list after a body that
   declares an object; a block's `extern`; a class that is `final`, a member function and C++'s other declarators.
   `test/c/attrscopes.c`, 101 lines of clang's on two machines, 73 of them `only applies to`, `test/cpp/attrscopes.cpp`,
-  25 lines, and `attrscopes2.c` and `test/cpp/attrscopes2.cpp`, the shapes that the walk leaves, one word and none (a
-  driver check). A NET of 78 files, each name of the table with six or thirteen forms of arguments in a shape that the
+  25 lines, and `attrscopes2.c` and `test/cpp/attrscopes2.cpp`, the shapes that the walk of 1.6.169 left, as clang's since
+  1.6.218 (a driver check). A NET of 78 files, each name of the table with six or thirteen forms of arguments in a shape that the
   generator did not ask, 2088 or 4524 declarations a file: 137,858 words the same as clang's, and 11 that clang says
   not, each another rule's -- the lowering's `not lowered yet` of a vector type, the safe part's `declared 'noreturn'
   should not return`.
@@ -27883,7 +27894,12 @@ in the first topic (The ccllib gate).
   declaration are errors, `nodiscard` on an object and a typedef a warning, an argument where none may stand an error. A
   list of the brackets after a parameter list, a bound or a body is a type's, the read's to say. `[[gnu::cold]] struct S
   { ... };` is `misplaced attributes; expected attributes here`, and one before `extern "C"` `an attribute list cannot
-  appear here`. Each was dropped with no word. `bracket1.c` to `bracket6.cpp`.
+  appear here`. Each was dropped with no word. `bracket1.c` to `bracket6.cpp`. A NAME OF ANOTHER SCOPE has the words that
+  the walk knows of it, else none (1.6.218; `dr_uattr_gsl/5`): `[[gsl::suppress("x")]]` anywhere failed the walk of the whole
+  file, and no attribute of it had a word. `gsl::suppress` has GNU's `suppress`'s and asks an argument, `gsl::Owner` and
+  `gsl::Pointer` stand on a record alone, `msvc::constexpr` is ignored. And a word that asks for a string names the attribute
+  without its scope, `argument of 'section' attribute` of `[[gnu::section(1)]]` (`dr_uattr_msg_name/3`). `group207/R`'s
+  `attrscope`.
 - ... THE SUBJECTS THAT THE WALK DID NOT TELL (1.6.196; `dr_uattr_walk/7`, `dr_uattr_method/5`, `dr_uattr_tag_lead/3`,
   `dr_uattr_key_sub/3`, `dr_uattr_mdecls/6`, `dr_uattr_quals/2`, `dr_uattr_direct/2`, `dr_uattr_spec_word/1`): a class
   that is `final`; a list after a record's or an enumeration's body, before its objects the type's and after each its
@@ -27997,8 +28013,8 @@ in the first topic (The ccllib gate).
   declarator's own. THE TIME AND THE NUMBER ARE CLANG'S ANSWER: the generator writes each name with its words after
   `cold` (after `common` before a function) and before two declarators, and the table has `type` (before, once), `types`
   (before, of each) and `odd` (an order or a number that the two probes did not settle: not said before two declarators)
-  -- 307 facts. Another language's name, `'btf_type_tag' attribute ignored`, is said of each declarator or once by the
-  name, and is not said before two. `attrargs.c`, `attrscopes.c` and `attrscopes2.c` (the driver checks above); the
+  -- 307 facts. Another language's name, `'btf_decl_tag' attribute ignored`, is said of each declarator, and `btf_type_tag`
+  once (1.6.218, asked of clang over the table's 41 rows; until then neither was said before two). `attrargs.c`, `attrscopes.c` and `attrscopes2.c` (the driver checks above); the
   order is held by the checks' whole text.
 - ... A SCOPE THAT IS THE PREDEFINED MACRO `__clang__` (1.6.169; clang's ParseCXX11AttributeSpecifier;
   `dr_uattr_bitem/2`): `[[__clang__::optnon]]` is `'__clang__' is a predefined macro name, not an attribute scope
@@ -29930,7 +29946,7 @@ in the first topic (The ccllib gate).
   `generic`: a program built on a box with AVX-512 stopped with an illegal instruction on a CPU that has none, and under
   valgrind 3.22 at the `vcvtusi2sd` of a conversion of a `uint32_t` to a double (0.290, the Ambitious session's finding
   10). The driver gate's three checks hold it against clang 23's assembly on the same box: on x86 the default,
-  `-march=native`, `-march=x86-64-v3` and two flags of which the last wins; nineteen triples by `--target`, each branch
+  `-march=native`, `-march=x86-64-v3` and two flags of which the last wins; eighteen triples by `--target`, each branch
   of the table and its bounds, by the instructions that the CPU chooses -- SSE4.1's `roundsd`, POPCNT's `popcnt`,
   SSSE3's `pabsd`, AVX2's forms, LSE's `ldadd`, the dot products' `udot` and `usdot`, and an Apple CPU's zero --; and a
   flag beside `--target`, read by the triple's architecture. Two more hold 1.6.48's flags: the refusals in clang 23's
@@ -30283,7 +30299,10 @@ in the first topic (The ccllib gate).
   `tf<nosuch>(1)` have clang++'s words with the candidates, a second item in `new int(1, 2)` is an excess element, and
   `int g = 1.5 % 2;` says its operands' error as C's does. A template's body has each declaration's unknown type said at
   the template (`cpp_rc_unk_text/5`), and `nosuch operator+(int);` reads as a function of one. Fixture
-  `J/callwords1.cpp`. (1.6.214)
+  `J/callwords1.cpp`. A member defined out of its class template has the names of each class of its path too
+  (`cpp_rc_unk_scope/2`, 1.6.218; [basic.lookup.unqual]/8): `template <class T> int Q<T>::o(int j) { vt v; ... }` over Q's
+  own `typedef T vt;` was `unknown type name 'vt'`, a valid program refused; a class that is not found or has a template's
+  instance as its base has no word of such a body. `group207/R`'s `oolnames`. (1.6.214, 1.6.218)
 - A NAME THAT IS NO VALUE WHERE ONE STANDS (1.6.214; [expr.prim.id.unqual], [expr.ref]/7.3; clang's CheckDeclInExpr;
   `cpp_name_no_value/3`, `cpp_uncalled/2`, `cpp_type_lead/3`): a class's or an enumeration's is `'S' does not refer to a
   value` with its declaration, a typedef's `unexpected type name 'T': expected expression`, a namespace's `unexpected
@@ -33628,7 +33647,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   argument that is a name or an expression has no row but a constant's (1.6.196); `constructor`, `destructor`, `mode` and `cleanup` with arguments are the
   reader's own errors, which stop the read, and the tokens' words are not said around a reader's error. THE SUBJECTS
   that the walk does not tell: a block's `extern` function, an unnamed enumeration's typedef under `NSObject`, and an
-  object of an `extern struct S { ... } s;` in C++ whose name another declaration takes. The stop at the twentieth
+  object of an `extern struct S { ... } s;` in C++ whose name another declaration takes. A block's extern object under
+  C++'s `init_priority(1000)` in a list before the declaration or in the brackets says nothing, `gsl::Owner` beside
+  `gsl::Pointer` has not `attributes are not compatible`, and `[[gnu::__section__(1)]]`'s word names it without its
+  underscores (1.6.218). The stop at the twentieth
   error counts a file's errors; a note's and a remark's lines after the stop are not asked, the build having ended. IN
   C++ (1.6.196) a use of a deprecated type in the program's own header says no word, nor does one in a template's body
   that depends on its parameters. OF THE NULL'S RULE (1.6.196): the note of a word at `NULL` is not said, clang's
