@@ -554,3 +554,8 @@ member-hide|r|memberhide1.cpp|
 member-hide|w|memberhide2.cpp|
 held-temp|r|heldtemp1.cpp|
 held-temp|r|heldtemp2.cpp|
+gnu-stmt|r|gnustmt1.cpp|
+gnu-stmt|r|gnustmt2.cpp|
+gnu-stmt|r|gnustmt3.cpp|
+typeof-call|r|typeofcall1.cpp|
+typeof-call|r|typeofcall2.cpp|

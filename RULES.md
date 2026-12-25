@@ -18184,9 +18184,17 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `mk()->cp().k` made a value that no path destroyed, whatever it held leaked with no word; as an argument it is
   destroyed at the statement's end (`cpp_byval_arg_/3`), a conditional's arm, a new object and a reference's temporary
   are it and no copy (`cpp_elidable_arm/1`, `cpp_born_value/2`, `cpp_ext_arm/7`), and an operator is called on its
-  temporary (`cpp_held_root/4`). GNU's own statement expression whose last expression makes a temporary, `({ b.np();
-  }).k` of a class with a destructor, is `member reference base type 'void'` still. Fixtures `heldtemp1.cpp`,
-  `heldtemp2.cpp`. (1.6.214)
+  temporary (`cpp_held_root/4`). Fixtures `heldtemp1.cpp`, `heldtemp2.cpp`. (1.6.214)
+- THE LAST EXPRESSION OF GNU'S STATEMENT EXPRESSION IS A FULL-EXPRESSION, AND ITS VALUE THE STATEMENT'S (1.6.214; GCC
+  6.1; `cpp_value_once/4`): `int i = ({ X(3).g(); });` over an X with a destructor was `cannot initialize a variable of
+  type 'int' with an rvalue of type 'void'` in every version, the end of X(3)'s life the last statement; the value is
+  kept beyond its temporaries. A prvalue of a class is the object itself, `({ X(9); }).k`, and an object named last is
+  copied, `X d = ({ b; });`, its copy constructor called -- its bits were --, destroyed where the statement ends. The
+  program's code. Fixtures `gnustmt1.cpp` to `gnustmt3.cpp`. (1.6.214)
+- GNU'S typeof OF A CALL IS WALKED AS decltype'S OPERAND (1.6.214; `cpp_type/2`), with no reference:
+  `__typeof__(X(8).g()) y = 2.5;`, a lambda's and a function's parameter `__typeof__(b.g()) q` and a template's result
+  `__typeof__(T(0) + 1)` were `not lowered yet: specs([typeof(...)])` or a name that nothing declares. Fixtures
+  `typeofcall1.cpp`, `typeofcall2.cpp`. (1.6.214)
 - THE OBJECT OF A VIRTUAL CALL IS EVALUATED ONCE (1.6.214; [expr.call]/7, [expr.ref]/1; `cpp_held_object/4`): its pointer
   stands twice in the call that the desugaring writes, for the table and as `this`, so `next()->f()`, `tab[i++]->f()`,
   `(*it++).f()`, `(p = q())->f()` and `h->f()` of an `operator->` ran next() twice, one object's function on another, and

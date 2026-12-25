@@ -8316,6 +8316,7 @@ ir_unused_res(deref(cast(_, addr(X))), _) :- ( cpp_slot_made(X) ; X = stmt_expr(
 ir_unused_res(stmt_expr(block([declaration(0, _, _, _), expr(0, cond(_, _, B))])), W) :- !, ir_unused_res(B, W).   % GNU's `f() ?: c;', its third operand's (1.6.196)
 ir_unused_res(stmt_expr(block(Is)), se(L2, W)) :- last(Is, expr(L1, X)), !,
     (   X = stmt_expr(_) -> ir_unused_res(X, se(L2, W))
+    ;   X = id(N), atom(N), ( sub_atom(N, 0, _, _, '$cv') ; sub_atom(N, 0, _, _, '$sv') ), member(declaration(_, _, _, Vs), Is), member(var(N, _, V0), Vs) -> L2 = L1, ir_unused_res(V0, W)   % the value kept beyond its temporaries (1.6.214, cpp_value_once/4)
     ;   X = id(N), member(declaration(_, _, _, Vs), Is), member(var(N, T, _), Vs) -> L2 = L1, \+ ir_volatile_type(T), W = X   % a name that the block declares, out of scope where the value is asked: `({ int z = 3; z; });'
     ;   L2 = L1, ir_unused_res(X, W) ).
 ir_unused_res(bin(Op, A, B), bin(Op, A, B)) :- memberchk(Op, ['&&', '||']), !, ir_unused_res(A, _), ir_unused_res(B, _).

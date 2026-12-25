@@ -130,6 +130,18 @@ cpp_temps_around(L, Ts0, E00, How, stmt_expr(block(Ss))) :-
     ->  ( ccl_type_of(E0, VT), VT \== unknown -> true ; cpp_refuse(L, temporary_in_a_loop_condition) ), ccl_gensym('$cv', V), ccl_declare(V, VT),
         append(Ds, [declaration(L, none, VT, [var(V, VT, E0)])|Cs], S0), append(S0, [expr(L, id(V))], Ss)
     ;   append(Ds, [expr(L, E0)|Cs], Ss) ).
+%% THE LAST EXPRESSION OF GNU'S STATEMENT EXPRESSION IS A FULL-EXPRESSION, AND ITS VALUE THE STATEMENT'S (1.6.214; GCC 6.1, [class.temporary]/4): `int i = ({ X(3).g(); });'
+%% over an X with a destructor was `cannot initialize a variable of type 'int' with an rvalue of type 'void'', the destruction of X(3) its last statement. A prvalue of a class is the object itself
+cpp_value_once(Ctx, _, E, E1) :- E = id(N), atom(N), sub_atom(N, 0, _, _, '$'), !, cpp_expr(Ctx, E, E1).   % (the desugaring's own)
+cpp_value_once(Ctx, L, E, E1) :- cpp_expr_temps(Ctx, E, E0, Ts0), cpp_value_own(E0, Ts0, C, E2, Ts),
+    (   C \== none -> T = base([], [typedef(C)]), ccl_gensym('$sv', V), ccl_declare(V, T), cpp_temps_built_order(Ts, E2, Ts1), reverse(Ts1, Order), cpp_temp_scope_parts(Order, Ts1, Ds, Cs), append(Ds, [declaration(L, none, T, [var(V, T, E2)])|Cs], S0), append(S0, [expr(L, id(V))], Ss), E1 = stmt_expr(block(Ss))
+    ;   Ts == [] -> E1 = E2
+    ;   catch(ccl_type_of(E2, VT), _, fail), VT \== unknown, \+ ccl_void_typed(VT) -> cpp_temps_around(L, Ts, E2, value, E1)
+    ;   cpp_temps_back(Ts), E1 = E2 ).
+%% ... an object of a class with a destructor or a copy constructor: a prvalue is it, an lvalue is copied
+cpp_value_own(E0, Ts0, C, E, Ts) :- catch(cpp_class_of_type_of(E0, C), _, fail), ( cpp_dtor(C, _) -> true ; cpp_written_copy_ctor(C) ), nb_getval('$cpp_temps', B), nb_setval('$cpp_temps', Ts0),
+    ( cpp_lvalue(E0), \+ ( E0 = stmt_expr(_) ) -> cpp_implicit_temp(base([], [typedef(C)]), C, E0, E9) ; E9 = E0 ), ( cpp_temp_elide(E9, E) -> true ; E = E9 ), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', B), !.
+cpp_value_own(E, Ts, none, E, Ts).
 cpp_promoted_object(V) :- atom(V), catch('$cpp_promoted'(_), _, fail), catch(ccl_type_of(id(V), T0), _, fail), T0 \== unknown, ccl_unref(T0, T), cpp_elem_class(T, C), '$cpp_promoted'(C), !.
 %% THE CONDITION OF AN `if' IS A FULL-EXPRESSION ([intro.execution]/5, [stmt.pre]; 0.201): its temporaries die when its
 %% evaluation ends, before a branch runs, as a loop's condition's do (cpp_cond_once); they were the whole statement's,
@@ -239,7 +251,7 @@ cpp_stmt_(_, '$bind_names'(Ns, RTs), empty) :- !, cpp_mark_bindings(Ns, RTs).
 cpp_stmt_(_, '$anon_bits'(Obj, Ns), empty) :- !, nb_setval('$cpp_anon_bits', yes), forall(member(N, Ns), ccl_declare('$ab'(N), Obj)).   % a block's anonymous union's bit-fields, marked in the frame (1.6.134, cpp_anon_bit/2)
 cpp_stmt_(Ctx, expr(L, call(id(B), [A, C])), expr(L, call(id(B), [A1, C1]))) :- memberchk(B, ['__builtin_expect']), nb_getval('$cpp_in_lib', no), \+ cpp_local(B), !,   % A STATEMENT OF __builtin_expect (1.6.115):
     cpp_expr(Ctx, A, A1), cpp_expr(Ctx, C, C1).   % the call kept, whose value the lowering says thrown away in clang++'s const words; the call folded to its first argument (cpp_builtin_call/3)
-cpp_stmt_(Ctx, expr(L, '$value'(E)), expr(L, E1)) :- !, cpp_expr(Ctx, E, E1).   % the value of a statement expression
+cpp_stmt_(Ctx, expr(L, '$value'(E)), expr(L, E1)) :- !, ( nb_getval('$cpp_in_lib', no), ccl_global('$cpp_temps', B, none), is_list(B) -> cpp_value_once(Ctx, L, E, E1) ; cpp_expr(Ctx, E, E1) ).   % the value of a statement expression
 cpp_stmt_(Ctx, expr(L, E), expr(L, E3)) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E2), cpp_thrown_away(E, E0, E2, E1), cpp_discard(E1, E3).
 %% (cpp_dropped/2: A CLASS'S VALUE THAT IS THROWN AWAY IS DESTROYED, 1.6.196; [class.temporary]/2, /4, [expr.context]/2)
 cpp_stmt_(Ctx, gnu_asm(L, ext(Qs, T, Os, Is, Cs, Ls)), gnu_asm(L, ext(Qs, T, Os1, Is1, Cs, Ls))) :- !, cpp_asm_ops(Ctx, Os, Os1), cpp_asm_ops(Ctx, Is, Is1).   % GNU's asm statement (0.215): its operands desugared
@@ -3057,6 +3069,8 @@ cpp_drop_known(T0, T, D) :- ccl_drop_known(T0, D), ccl_strip_quals(T0, T), !.
 cpp_dtor_prvalue(call(id(F), _), base([], [typedef(C)]), Dtor) :- atom(F), ccl_declared(F, fn(R, _, _)), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor), !.
 cpp_dtor_prvalue(call(F, _), base([], [typedef(C)]), Dtor) :- nb_getval('$cpp_in_lib', no), \+ ( F = id(N), atom(N), ccl_declared(N, fn(_, _, _)) ), catch(( ccl_type_of(F, FT0), ccl_unref(FT0, FT), ccl_resolve_type(FT, FT1) ), _, fail),
     ( FT1 = fn(R, _, _) -> true ; FT1 = ptr(_, FT2), ccl_resolve_type(FT2, fn(R, _, _)) ), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor), !.   % ... through a pointer to a function, a table's slot too (1.6.196)
+cpp_dtor_prvalue(stmt_expr(block(Ss)), T, Dtor) :- append(_, [declaration(_, none, T, [var(V, _, _)])|Rs], Ss), atom(V), sub_atom(V, 0, _, _, '$sv'), append(_, [expr(_, id(V1))], Rs), V1 == V, !, cpp_class_of_type(T, C), cpp_dtor(C, Dtor).   % ... and the value of GNU's own (cpp_value_once/4)
+cpp_dtor_prvalue(stmt_expr(block(Ss)), T, Dtor) :- append(_, [expr(_, E)], Ss), E = stmt_expr(_), !, cpp_dtor_prvalue(E, T, Dtor).
 cpp_dtor_prvalue(stmt_expr(block(Ss)), base([], [typedef(C)]), Dtor) :- nb_getval('$cpp_in_lib', no), append(_, [expr(_, E)], Ss), E = call(F, _), ( cpp_dtor_prvalue(E, base([], [typedef(C)]), Dtor) -> true ; cpp_called_fn(F, Ss, fn(R, _, _)), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor) ), !.   % ... of a call that a statement expression makes, a virtual one's object held or a pointer to member's (1.6.214): `(b.*pc)().k' never destroyed the value
 cpp_dtor_prvalue(call(F, _), base([], [typedef(C)]), Dtor) :- ( compound(F), F \= id(_), F \= member(_, _) -> true ; F = id(N), atom(N), ( cpp_local(N) -> true ; ccl_declared(N, ptr(_, _)) ) ), catch(ccl_type_of(F, T0), _, fail), ir_callee_fn(T0, R, _), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor), !.   % ... through a pointer and a class's table (1.6.196)
 %% A CALL'S CLASS VALUE THAT IS THROWN AWAY IS A TEMPORARY OF THE STATEMENT, WHICH ITS DESTRUCTOR ENDS ([class.temporary]/4, [expr.context]/2;
