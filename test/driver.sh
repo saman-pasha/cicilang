@@ -4391,4 +4391,10 @@ inc193() { T=$D/inc193; H=$D/inc193_home; rm -rf "$T" "$H"; mkdir -p "$T/sub" "$
   printf '#ifdef __cplusplus\nextern "C"\n#endif\nint puts(const char *);\nint main(void) {\n#ifdef G\n  puts(hg());\n#endif\n  puts(hf()); return puts(__FILE__) < 0; }\n' | tee "$T/f.c" > "$T/f.cpp"
   for e in c cpp; do case $e in (c) c=$1 ;; (*) c=$1++ ;; esac; for i in "-include w.h" "-include ./w.h" "-include sub/w2.h" "-DG -include sub/w3.h" "-include $T/w.h" "-I sub -include w2.h" "-include w.h"; do (cd "$T" && env HOME="$H" CICILANG_KB="$H/KB" "$c" $i f.$e -o x.out 2>&1 < /dev/null; ./x.out); done; done | sed "s|$T|T|g" | tr '\n' ' '; }
 check "C and C++: __FILE__ in a file that -include names by a relative path is ./ and that path, and a header's that it finds beside it (1.6.193; pp_file_shown/2)" "$(inc193 "$CICILI")" "$(inc193 clang)"
+# ... a build's own object for its link is deleted with the run, as clang's driver deletes its temporary files
+tmps218() { T=$D/tmps218; rm -rf "$T"; mkdir -p "$T/t"; for e in c cpp; do case $e in (c) c=$1 ;; (*) c=$1++ ;; esac
+    printf 'int main(void) { return 0; }\n' > "$T/a.$e"; printf 'int f(void); int main(void) { return f(); }\n' > "$T/b.$e"; printf 'int g(void) { return x; }\n' > "$T/c.$e"
+    [ "$1" = clang ] && cp "$T/a.$e" "$T/d.$e" || printf '#cocolog\n  two(_, int(6)).\n#end\nint main(void) { return two(3) - 6; }\n' > "$T/d.$e"
+    for f in "a.$e -o a" "b.$e -o b" "a.$e c.$e -o c" "a.$e -c" "d.$e -o d"; do (cd "$T" && env TMPDIR="$T/t" "$c" $f > /dev/null 2>&1 < /dev/null; echo "$f: $? $(ls t | wc -l | tr -d ' ')"); done; done; }
+check "C and C++: the object that a build made for its link alone goes with the run, where the link failed and where another file had an error too, and a #cocolog block's file (1.6.218; dr_tmps_drop/0)" "$(tmps218 "$CICILI")" "$(tmps218 clang)"
 if [ "$failures" -eq 0 ]; then echo "GREEN: driver"; else echo "RED: $failures failure(s)"; exit 1; fi

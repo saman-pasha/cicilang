@@ -105,10 +105,12 @@ cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', C
 %% the converted value is the conversion's rank, [over.ics.ref]/2): `f(i)' of `f(long)' beside `f(const long &)' over an
 %% `int i' took the first declared, where clang++ says `call to 'f' is ambiguous'. Asked where the best one has such a twin
 %% of its score; each overload of the name the program's, the program's code alone
-cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_twin_cores(Ps, Ks),
-    cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_twin_cores(Q, Ks1), Ks1 == Ks,
+cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_twin_cores(Ps, Ks),
+    cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, \+ cpp_same_params(Ps, Q), cpp_twin_cores(Q, Ks1), Ks1 == Ks,   % one declared again through a typedef is one function (1.6.214): `int mine(size_t n);' beside `int mine(unsigned long n) { ... }'
     cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_refuse_tied(fn([F]), Cands, As).
 cpp_twin_ambiguous(_, _, _, _).
+%% ... each overload of the name the program's, one that it only declares too (1.6.214): `int f(long); int f(unsigned long);' and `f(3)' took the first
+cpp_fn_of_program(F) :- forall('$cpp_fn'(F, K, _, _, O), ( O = own(_) ; O = decl(_, _), once('$cpp_fn_at'(F, K, _, _, _)) )).
 cpp_twin_cores([], []).
 cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_twin_core(T, K), cpp_twin_cores(Ps, Ks).
 cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail),   % a class's own typedef that hides a file's of the name: `typedef int N; struct A { typedef long N; int a(N); int a(int); }' called a(1L) was `ambiguous' (1.6.214)
@@ -122,8 +124,8 @@ cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, 
 %% the best one and each other candidate whose arguments are each of one core type in both, by value or by a const lvalue
 %% reference, or arithmetic in both over an arithmetic argument; the best one is to be better at one and worse at none.
 %% Each overload of the name the program's, the program's code alone
-cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), forall('$cpp_fn'(F, _, _, _, O), O = own(_)), cpp_params_key(Ps, K0),
-    member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
+cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_params_key(Ps, K0),
+    member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, \+ cpp_same_params(Ps, Q), cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
     cpp_refuse_tied(fn([F]), Cands, As).
 cpp_rank_ambiguous(_, _, _, _).
 cpp_arith_cmps(_, _, [], []) :- !.
@@ -132,9 +134,14 @@ cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param
     ;   cpp_std_over_user(PT, QT, A) -> R = better
     ;   cpp_std_over_user(QT, PT, A) -> R = worse
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), KP == KQ -> R = same
+    ;   cpp_null_constant(A), cpp_null_rank(PT, A, SP), cpp_null_rank(QT, A, SQ), \+ ( ccl_is_arith(KP), ccl_is_arith(KQ) ) -> ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same )
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), cpp_arg_fit(PT, A1, SP), cpp_arg_fit(QT, A1, SQ), SP > 0, SQ > 0
     ->  ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same ) ),
     cpp_arith_cmps(Ps, Qs, As, Rs).
+%% ... A NULL POINTER CONSTANT'S CONVERSION TO A POINTER IS OF THE RANK OF AN INTEGER'S CONVERSIONS ([over.ics.scs], [conv.ptr]/1; 1.6.214): `f(0)' of `f(long)' beside
+%% `f(char *)', of two pointers' and `f(NULL)' of `f(int)' beside `f(char *)' took the first declared, where clang++ says `call to 'f' is ambiguous'
+cpp_null_rank(T0, A, S) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T1, T2)), _, fail), ( T2 = ref(_, X) -> cpp_type_const(X), catch(once(ccl_resolve_type(X, T)), _, fail) ; T = T2 ),
+    ( ( T = ptr(_, _) ; T = memptr(_, _, _) ) -> S = 2 ; ccl_is_arith(T), A \== nullptr, cpp_arg_fit(T, A, S), S > 0 ).
 %% ... AND TWO USER-DEFINED CONVERSIONS BY TWO FUNCTIONS, EACH TO A CLASS OF ITS OWN, ARE OF ONE RANK (1.6.196; [over.ics.rank]/3.3):
 %% `f(3)' of `f(X)' beside `f(Y)' over `X(int)' and `Y(int)', an inherited constructor's class among them, took the first declared, where clang++
 %% says `call to 'f' is ambiguous'. The argument is of neither class nor of one derived from it, which a standard conversion takes
@@ -313,9 +320,9 @@ cpp_mentions_scoped(T) :- compound(T), ( T = scoped(_, _) -> true ; T =.. [_|As]
 %% would drag in what this compiler cannot lower (`__int128_t') for nothing.
 cpp_use_fn(F, Ps, Name) :-
     (   '$cpp_fn'(F, _, Ps, yes, lazy(function(L, Sto, Ret, N, Ps2, V, Body))), \+ cpp_instance_done(Name), \+ cpp_making(Name)
-    ->  cpp_trace(use_fn(Name, emit)), nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]),                % IN PROGRESS while it emits, NOTED after (0.69's rule, in its fourth place): noted first, an emission a candidate's check abandoned left the name behind, and the real call to `__convert_to_integral' had no declaration and no type
+    ->  cpp_trace(use_fn(Name, emit)), nb_getval('$cpp_making', M0), nb_setval('$cpp_making', [Name|M0]), cpp_lib_enter(Name, plain(F), L, AL),                % IN PROGRESS while it emits, NOTED after (0.69's rule, in its fourth place): noted first, an emission a candidate's check abandoned left the name behind, and the real call to `__convert_to_integral' had no declaration and no type
         ( '$cpp_friend_in'(F, Ps, FC) -> Walk = cpp_in_class(FC, cpp_item(function(L, Sto, Ret, N, Ps2, V, Body), Items)) ; Walk = cpp_item(function(L, Sto, Ret, N, Ps2, V, Body), Items) ),   % a hidden friend's body in its class (0.112)
-        (   catch(\+ \+ cpp_as_lib(yes, ( cpp_isolated(Walk), cpp_add_instance_items(Items), cpp_declare_emitted(Items) )), E, ( nb_setval('$cpp_making', M0), throw(E) ))   % inside `\+ \+': the items go to the facts, the walk's intermediates are reclaimed
+        (   catch(\+ \+ cpp_as_lib(yes, ( cpp_isolated(Walk), cpp_add_instance_items(Items), cpp_declare_emitted(Items) )), E, ( nb_setval('$cpp_making', M0), cpp_lib_frame(E, plain(F), L, AL), throw(E) ))   % inside `\+ \+': the items go to the facts, the walk's intermediates are reclaimed
         ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, hdr)
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, function_not_emitted(Name)) )   % never silently: the call would be emitted and the definition not, and the linker would say so
     ;   ( cpp_instance_done(Name) -> cpp_trace(use_fn(Name, done)) ; cpp_making(Name) -> cpp_trace(use_fn(Name, making)) ; '$cpp_fn'(F, _, Ps, yes, O) -> cpp_trace(use_fn(Name, origin(O))) ; cpp_c_decl_current(F, Ps), cpp_trace(use_fn(Name, no_entry)) ) ).
@@ -546,6 +553,27 @@ cpp_as_lib(Flag, Goal) :- nb_getval('$cpp_in_lib', Was), cpp_lib_depth_in(Flag, 
 cpp_lib_depth_in(yes, D0) :- !, ( nb_current('$cpp_lib_depth', D0) -> true ; D0 = 0 ), ( D0 =:= 0, nb_current('$cpp_line', PL) -> nb_setval('$cpp_prog_line', PL) ; true ), D1 is D0 + 1, nb_setval('$cpp_lib_depth', D1).
 cpp_lib_depth_in(_, none).
 cpp_lib_back(Was, D0) :- nb_setval('$cpp_in_lib', Was), ( D0 == none -> true ; nb_setval('$cpp_lib_depth', D0) ).
+%% THE ROAD OF AN ERROR OUT OF THE LIBRARY'S BODIES (1.6.214), for clang++'s place and notes: `std::make_unique<N>()' over a deleted `N()' is an error at the
+%% header's line, `unique_ptr.h:708: error: call to deleted constructor of 'N'', with a note of each instance that asked the body, `in instantiation of function template
+%% specialization 'std::make_unique<N, 0>' requested here'. Each body that the error leaves is a frame, f(What, Line, AskLine), the innermost first; no body is entered
+%% between the frames of one error, which the tick tells from an earlier error of the same words that a candidate's check took. Where the road reaches the program's
+%% statement it is noted, '$cpp_lib_err'(Word, Line, HeaderLine, Frames, Said), which the driver asks (dr_lib_error/5), Said the word with an operator's operands
+cpp_lib_enter(Name, D, L, AL) :- ( nb_current('$cpp_lib_tick', T) -> true ; T = 0 ), T1 is T + 1, nb_setval('$cpp_lib_tick', T1), nb_setval('$cpp_err_line', none), ( nb_current('$cpp_line', AL0), integer(AL0) -> AL = AL0 ; AL = 0 ),
+    (   ( nb_getval('$cpp_in_lib', yes) -> true ; cpp_lib_frame_of([f(D, L, AL)]) ) -> nb_getval('$cpp_making', [_|M0]), ( member(P, M0), atom(P) -> true ; P = none ), assertz('$cpp_lib_at'(Name, L, AL, P, D)) ; true ).   % ... and what the lowering refuses in a body, whose road is asked by its name (dr_lib_made/4)
+cpp_lib_frame(E, D, L, AL) :- ( nonvar(E), E = error(not_lowered(W0), _), nonvar(W0), nb_current('$cpp_err_line', EL0), integer(EL0) -> cpp_lib_core(W0, W), nb_getval('$cpp_lib_tick', T),
+        ( nb_current('$cpp_lib_fr', fr(W1, EL, T1, Fs0)), T1 == T, W1 =@= W -> true ; EL = EL0, Fs0 = [] ),
+        append(Fs0, [f(D, L, AL)], Fs), nb_setval('$cpp_lib_fr', fr(W, EL, T, Fs)),
+        ( nb_getval('$cpp_in_lib', no), cpp_lib_frame_of(Fs), \+ ( '$cpp_lib_err'(W9, AL, EL, Fs9, _), W9 =@= W, Fs9 =@= Fs ) -> cpp_trace(lib_err(W, AL, EL)), ( nonvar(W), W = no_operator(Op), nb_current('$cpp_lib_opnds', o(Op, Ts)), catch(cpp_lib_said(Op, Ts, Wd), _, fail) -> true ; Wd = W ), assertz('$cpp_lib_err'(W, AL, EL, Fs, Wd)) ; true )
+    ;   true ).
+cpp_lib_frame_of([f(D, _, _)|_]) :- ( ( D = fn(F, _, _) ; D = fn(F, _) ; D = plain(F) ) -> catch('$cpp_lib'(F), _, fail) ; arg(1, D, C), cpp_lib_class(C) ), !.   % the body of the error is the library's
+cpp_lib_said(_, [A, B], binary_operands(SA, SB)) :- ccl_unref(A, A1), ccl_unref(B, B1), ir_type_aka(A1, SA), ir_type_aka(B1, SB).
+cpp_lib_said(Op, [A], W) :- ccl_unref(A, A1), ir_type_aka(A1, SA), ( Op == '*' -> W = pointer_operand(indirection, SA) ; Op == '++' -> W = step_record(add, SA) ; Op == '--' -> W = step_record(sub, SA) ; W = unary_operand(SA) ).
+%% an operator's operands' types, at the refusal, whose locals are gone where the word is made
+cpp_lib_opnds(Op, As) :- ( nb_getval('$cpp_in_lib', yes), catch(cpp_lib_types(As, Ts), _, fail) -> nb_setval('$cpp_lib_opnds', o(Op, Ts)) ; true ).
+cpp_lib_types([], []).
+cpp_lib_types([A|As], [T|Ts]) :- cpp_arg_type(A, T), T \== unknown, cpp_lib_types(As, Ts).
+cpp_lib_core(instance_refused(_, W0), W) :- !, cpp_lib_core(W0, W).
+cpp_lib_core(W, W).
 cpp_lib_origin(N, Flag) :- ( '$cpp_lib'(N) -> Flag = yes ; '$cpp_nested_tmpl'(EC, _, N), cpp_lib_class(EC) -> Flag = yes ; Flag = no ).   % a MEMBER class template of a library class is the library's (0.113): transform_view's `__iterator<_Const>', checked as the program's, refused its `__parent_(std::addressof(__parent))'
 cpp_lib_class(C) :- ( '$cpp_lazy_c'(C) -> true ; '$cpp_lib'(C) -> true ; '$cpp_inst'(C, inst(N, _)), '$cpp_lib'(N) ).   % a LIBRARY class is lazy; a lazy class is not always the library's (0.127: the program's instances are lazy too, '$cpp_lazy_p')
 cpp_lib_class(C) :- '$cpp_lib_closure'(C), !.   % A CLOSURE MADE IN A LIBRARY'S WALK (0.201): a generic lambda's call operator template is instantiated where it is called, and its instance took the class's origin -- the program's, for a closure made in a free function template of a header: libc++ 18's `__pstl_transform_reduce' makes `[__transform, __reduce](auto __brick_first, auto __brick_last, _Tp __brick_init) { ... std::move(__transform) ... }', checked as the program's, `move of a non-owner'
@@ -590,7 +618,7 @@ cpp_resolved_params([P|Ps], [P|Qs]) :- cpp_resolved_params(Ps, Qs).
 %% and the link named five of them.
 cpp_lazy_inline_var(L, N, T0, Init0) :- \+ cpp_instance_done(N), !, cpp_instance_note(N, inline_var),
     cpp_type(T0, T1),
-    (   cpp_has_auto(T1) -> cpp_init_expr(Init0, Init1), ( ccl_type_of(Init1, IT), IT \== unknown -> cpp_auto_deduce(T1, IT, T) ; cpp_refuse(L, auto_inline_var(N)) )   % C++20's customization points, `inline constexpr auto iter_move = __iter_move::__fn{}': the auto deduced from the initializer, where it reached the lowering as `auto'
+    (   cpp_has_auto(T1) -> cpp_init_expr(Init0, Init1), ( cpp_auto_init_of(T1, Init1, IT), IT \== unknown -> cpp_auto_deduce(T1, IT, T) ; cpp_refuse(L, auto_inline_var(N)) )   % C++20's customization points, `inline constexpr auto iter_move = __iter_move::__fn{}': the auto deduced from the initializer, where it reached the lowering as `auto'
     ;   T = T1, Init1 = none ),
     (   cpp_class_of_type(T, C), cpp_empty_class(C) -> Init = init([])   % A GLOBAL OF AN EMPTY CLASS IS ITS ZERO BYTES, its constructor not run: a TAG -- `inline constexpr nullopt_t nullopt{nullopt_t::__secret_tag{}, nullopt_t::__secret_tag{}}', `in_place', `piecewise_construct' -- has nothing to construct, and this compiler runs no dynamic initialization
     ;   Init1 \== none -> Init = Init1
@@ -623,7 +651,8 @@ cpp_global_var(N, N) :- atom(N), catch('$cpp_ns_own'(N), _, fail), ccl_gdeclared
 cpp_callable_global(F, Name, C) :- atom(F), \+ cpp_local(F),
     ( cpp_global_var(F, Name) -> true ; ccl_gdeclared(F, T0), \+ T0 = fn(_, _, _) -> Name = F ),
     ccl_type_of(id(Name), T), T \== unknown, cpp_class_of_type(T, C), cpp_has_member(C, operator('()')), !.
-cpp_object_call(Name, C, As, E) :- cpp_method_on(id(Name), C, operator('()'), As, MN, Hops), cpp_op_call(id(Name), C, MN, Hops, As, E).   % 1.6.56's rule of its references (cpp_object_lref_check/3); a reference's by the table (1.6.214)
+cpp_object_call(Name, C, As, E) :- cpp_method_on(id(Name), C, operator('()'), As, MN, Hops), !, cpp_op_call(id(Name), C, MN, Hops, As, E).   % 1.6.56's rule of its references (cpp_object_lref_check/3); a reference's by the table (1.6.214)
+cpp_object_call(Name, _, As, _) :- cpp_object_call_words(id(Name), As, W), cpp_refuse_prog(W).   % none takes the call (1.6.214): `gd("z")' over a base's operator()(int) was `not lowered yet: phase(desugaring)'
 %% a lazy class: registered, its struct emitted, its members emitted as they are first used (the standard's rule for a
 %% template's members; a library class's methods are hundreds, a program uses three)
 cpp_lazy_class(_, _, _, _, none) :- !.                                                   % `class bad_alloc;': nothing to register or emit
@@ -661,7 +690,7 @@ cpp_lazy_instance(prog, Name) :- \+ cpp_is_lazy(Name), !, asserta('$cpp_lazy_p'(
 cpp_lazy_instance(_, _).
 cpp_incomplete_arg(base(_, [typedef(X)])) :- atom(X), ( '$cpp_inst'(X, _) ; '$cpp_iname'(_, _, X) ), \+ '$cpp_cls'(X, _).
 %% a member of a lazy class, first used: its function emitted now
-cpp_use_member(C, Name) :-
+cpp_use_member(C, Name) :- cpp_unev_off(Name),
     (   cpp_is_lazy(C), \+ cpp_instance_done(Name), \+ cpp_making(Name),
         cpp_class(C, cls(Base, _, Ms, _, Defaults, _)), cpp_lazy_pick(C, Ms, Name, M)   % THE ONE WHOSE REQUIRES-CLAUSE HOLDS (0.136): two constructors of one signature share a name
     ->  cpp_make_lazy(Name, C, Base, Defaults, M)                                                       % lazy: a header's
@@ -671,12 +700,14 @@ cpp_use_member(C, Name) :-
 %% `std::vector<std::string>' lost `basic_string''s move constructor exactly so.
 cpp_make_lazy(Name, C, Base, Defaults, M) :-
     cpp_trace(make_lazy(Name)),                                                                             % which member, for the loop: what a program pulls in is read off these
-    nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]),
+    nb_getval('$cpp_making', M0), cpp_inst_asked(Name, M0), nb_setval('$cpp_making', [Name|M0]), arg(1, M, ML), ( M = method(_, _, _, MN, _, _, _) -> MK = MN ; functor(M, MK, _) ), cpp_lib_enter(Name, m(C, MK), ML, AL),
     cpp_lazy_lib(C, Lib),
     (   catch(\+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_member_fns([M], C, Base, Defaults, Fns))), cpp_add_instance_items(Fns) )),   % inside `\+ \+': the member's items go to the facts, its walk is reclaimed
-              E, ( nb_setval('$cpp_making', M0), throw(E) ))
-    ->  nb_setval('$cpp_making', M0), cpp_instance_note(Name, C)
+              E, ( nb_setval('$cpp_making', M0), ( cpp_lazy_typed(Name, M0, M, E) -> true ; cpp_lib_frame(E, m(C, MK), ML, AL), throw(E) ) ))
+    ->  nb_setval('$cpp_making', M0), ( nonvar(E) -> true ; cpp_instance_note(Name, C), cpp_note_unev(Lib, Name) )
     ;   nb_setval('$cpp_making', M0), cpp_refuse(0, member_not_emitted(Name)) ).
+%% ... in an unevaluated operand its declared type is all that is asked, whatever its body does (1.6.214, cpp_typed_only/3)
+cpp_lazy_typed(Name, M0, M, E) :- nonvar(E), E = error(not_lowered(_), _), cpp_only_typed(M0), \+ ( M = method(_, _, Ret, _, _, _, _), cpp_has_auto(Ret) ), ccl_declared(Name, fn(_, _, _)), !, retractall('$cpp_inst_at'(Name, _, _)), cpp_trace(typed_only(Name)).
 cpp_member_mangled(C, method(_, Qs, _, M, Ps, _, _), Name) :- cpp_mangle_q(C, M, Qs, Ps, Name).
 cpp_member_mangled(C, ctor(_, _, Ps, _, _), Name) :- cpp_mangle(C, C, Ps, Name).
 cpp_member_mangled(C, dtor(_, _, Body), Name) :- cpp_dtor_name(C, Body, Name).

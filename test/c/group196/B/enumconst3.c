@@ -1,0 +1,1 @@
+int main(void) { enum { P = 3, Q = P, R = P + Q, S }; const int n = 2; enum { T = R + n, U = T * n }; struct Z { int a : Q; int b : U; } z = { 1, 2 }; enum E2 { V = sizeof(z) }; return S + T + U + z.a + V != 7 + 8 + 16 + 1 + 4; }
