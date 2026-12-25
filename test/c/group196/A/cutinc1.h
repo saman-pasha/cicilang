@@ -9,4 +9,4 @@ int h3(int k) {
   }
   return u; }
 #endif
-int h4 = yy;
+int h4 = yy; /* /* */
