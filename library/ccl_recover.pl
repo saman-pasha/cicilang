@@ -1227,8 +1227,14 @@ dr_en_params([T|Rs], D, [T|Ps]) :- ( T = tok(p, ')', _) -> D1 is D + 1 ; T = tok
 %% the name before which Rs stands, the last token first, is a declarator's: its statement or its parameter begins a declaration; not a value's
 %% operand, `int *q = &p;' (1.6.214)
 dr_en_declares([P|Rs]) :- \+ ( P = tok(p, U, _), memberchk(U, ['*', '&']), Rs = [tok(p, '=', _)|_] ), ( P = tok(p, X, _) -> memberchk(X, ['*', '&', '&&', ',', '(', '}']) ; P = tok(kw, W, _) -> ( ccl_rc_decl_word(P) -> true ; memberchk(W, [restrict, auto]) ) ; P = tok(id, _, _) ), dr_en_stmt([P|Rs], 0, [], St0), dr_en_noattr(St0, St), ( ccl_rc_declares(St) -> true ; dr_en_type_like(St) -> true ; append(_, [tok(p, ',', _)|S1], St), \+ memberchk(tok(p, ',', _), S1), ccl_rc_declares(S1) ), !.
+%% ... a declarator in parentheses, `int (*const pf)(void)' and a block's `void (^b)(void)' (1.6.214; C17 6.7.6): the type stands before the `(', a word of
+%% one or a typedef's name, where `f(*x)' is a call. The note of each such name, `variable 'pf' declared const here', was not found
+dr_en_declares(Rs0) :- dr_en_ptr_paren(Rs0, no, Rs), dr_en_stmt(Rs, 0, [], St0), dr_en_noattr(St0, St), ( ccl_rc_declares(St) -> true ; St = [tok(id, T, _)|Ss], \+ ( member(S, Ss), S \= tok(p, '*', _) ), catch(ccl_typedef_of(T, _), _, fail) ), !.
+dr_en_ptr_paren([tok(p, '(', _)|Rs], yes, Rs) :- !.
+dr_en_ptr_paren([tok(p, X, _)|Rs0], _, Rs) :- memberchk(X, ['*', '^']), !, dr_en_ptr_paren(Rs0, yes, Rs).
+dr_en_ptr_paren([tok(kw, W, _)|Rs0], S, Rs) :- memberchk(W, [const, volatile, restrict]), dr_en_ptr_paren(Rs0, S, Rs).
 %% ... a name, or a path of names, of a type that nothing may declare, and its stars (1.6.214): `x9 *q; char *q;'
-dr_en_type_like([tok(id, _, _)|Ts]) :- ( Ts = [tok(p, '::', _)|Ts1] -> dr_en_type_like(Ts1) ; \+ ( member(T, Ts), \+ ( T = tok(p, X, _), memberchk(X, ['*', '&', '&&']) ) ) ).
+dr_en_type_like([tok(id, _, _)|Ts]) :- ( Ts = [tok(p, '::', _)|Ts1] -> dr_en_type_like(Ts1) ; \+ ( member(T, Ts), \+ ( T = tok(p, X, _), memberchk(X, ['*', '&', '&&']) ), \+ ( T = tok(kw, W, _), memberchk(W, [const, volatile, restrict]) ) ) ).
 %% ... a statement without the attributes that lead it (1.6.214): `__attribute__((noinline)) int f(void) { ... }' was no declaration, and a second
 %% definition had no note
 dr_en_noattr([tok(_, A, _), tok(p, '(', _)|Ts], St) :- memberchk(A, ['__attribute__', '__attribute']), dr_en_close(Ts, 1, R), !, dr_en_noattr(R, St).
@@ -1244,7 +1250,7 @@ dr_en_label(F, N, L, L0) :- dr_en_back(F, L, Rs0), dr_en_fn_toks(Rs0, 0, Rs), fi
 dr_en_fn_toks(Rs, _, Fs) :- reverse(Rs, Ts), dr_en_fn_last(Ts, 0, [], Fs).
 dr_en_fn_last([], _, Fs, Fs).
 dr_en_fn_last([T|Ts], D, A, Fs) :- ( T = tok(p, '{', _) -> D1 is D + 1, A1 = [T|A] ; T = tok(p, '}', _) -> D1 is max(D - 1, 0), ( D1 =:= 0, member(tok(p, Q, _), Ts), memberchk(Q, ['{', ':']) -> A1 = [] ; A1 = [T|A] ) ; D1 = D, A1 = [T|A] ), dr_en_fn_last(Ts, D1, A1, Fs).
-dr_en_const_member([tok(kw, const, _)|Ts], M, L, L0) :- append(Pre, [tok(id, M, L0), tok(p, X, _)|_], Ts), memberchk(X, [';', ',', '[', ':']), \+ ( member(tok(p, Y, _), Pre), memberchk(Y, [';', '{', '}', '(', ')', '=']) ), integer(L0), L0 =< L.
+dr_en_const_member([tok(kw, const, _)|Ts], M, L, L0) :- append(Pre, [tok(id, M, L0), tok(p, X, _)|R], Ts), ( memberchk(X, [';', ',', '[', ':']) -> true ; X == ')', R = [tok(p, '(', _)|_] ), \+ ( member(tok(p, Y, _), Pre), memberchk(Y, [';', '{', '}', '(', ')', '=']) ), integer(L0), L0 =< L.
 dr_en_const_member([_|Ts], M, L, L0) :- dr_en_const_member(Ts, M, L, L0).
 %% THE LINE OF THE REFUSED NAME ITSELF, where its declaration begins on an earlier one: an enumerator of a body of several lines,
 %% a typedef's name after its record, a function's under its result's type

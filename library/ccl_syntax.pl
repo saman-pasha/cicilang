@@ -831,7 +831,8 @@ ccl_dst_gattrs(_, Gs, Gs).
 %% GCC has it: `extern_weak' where the unit does not define the name, `define weak' where it does. The pragma was dropped, and a
 %% call of a weak declaration that nothing defines met the link
 ccl_weak_pass(Ts0, Ts, Ns) :- ( ccl_weak_any(Ts0) -> ccl_weak_walk(Ts0, Ts, Ns), ccl_weak_lines(Ts0, Ws) ; Ts = Ts0, Ns = [], Ws = [] ), nb_setval('$ccl_weak_at', Ws),
-    findall(N-Lp, ( member(w(N, _, Lp), Ws), ccl_weak_top(Ts0, N, Lp, 0) ), As), nb_setval('$ccl_weak_amb', As),
+    findall(o(N, Tg, Lp, E, NLs, TLs), ( member(w(N, Tg, Lp), Ws), ccl_weak_decls(Ts0, N, 0, no, NLs), ccl_weak_decls(Ts0, Tg, 0, no, TLs), ( TLs = [L1|_], L1 > Lp, \+ ccl_weak_top(Ts0, Tg, Lp, 0) -> E = L1 ; E = Lp ) ), Os), nb_setval('$ccl_weak_occ', Os),
+    findall(N-E, ( member(o(N, _, _, E, _, _), Os), ccl_weak_top(Ts0, N, E, 0) ), As), nb_setval('$ccl_weak_amb', As),
     findall(Tg, ( member(w(_, Tg, _), Ws), \+ ccl_weak_top(Ts0, Tg, 1000000000, 0) ), Dd), nb_setval('$ccl_weak_dead', Dd), ( Ns == [] -> Ids = [] ; ccl_weak_ids(Ts0, Ids) ), nb_setval('$ccl_weak_ids', Ids).
 %% ... AN ALIAS OF A TARGET THAT NOTHING DECLARES IS NONE (1.6.196; clang's ActOnPragmaWeakAlias, which looks the target up and
 %% waits for its declaration): `int h2(void) { ... } #pragma weak h2 = g2' left h2 as it was, where its call was `ambiguous'.
@@ -886,12 +887,55 @@ ccl_weak_top([T|Ts], N, Lp, D) :- ( T = tok(K, V, L) -> true ; T = h(tok(K, V, L
 ccl_weak_depth(p, V, D, D1) :- memberchk(V, ['(', '{', '[']), !, D1 is D + 1.
 ccl_weak_depth(p, V, D, D1) :- memberchk(V, [')', '}', ']']), !, D1 is max(0, D - 1).
 ccl_weak_depth(_, _, D, D).
+%% ... AND THE ALIAS IS THERE ONCE ITS TARGET IS DECLARED (1.6.214; clang's DeclApplyPragmaWeak): `#pragma weak w1 = t1' before both waits for t1's first
+%% declaration, and a declaration of w1 between the two is the file's own, ambiguous with the alias after it. '$ccl_weak_occ' holds o(Alias, Target, the
+%% pragma's line, the line from which the alias is there, the lines of the alias's name at file scope, the target's), an initializer's names none
+ccl_weak_decls([T|Ts], N, D, In, Ls) :-
+    (   T = tok(K, V, L), integer(L)
+    ->  ccl_weak_depth(K, V, D, D1), ( D1 =:= 0, K == p, memberchk(V, [';', ',', '}']) -> In1 = no ; D =:= 0, K == p, V == '=' -> In1 = yes ; In1 = In ),
+        ( K == id, V == N, D =:= 0, In == no -> Ls = [L|Ls1] ; Ls = Ls1 ), ccl_weak_decls(Ts, N, D1, In1, Ls1)
+    ;   ccl_weak_decls(Ts, N, D, In, Ls) ).
+ccl_weak_decls([], _, _, _, []).
+%% clang's notes of the two that an ambiguous name finds: a call's by their places, the file's last declaration and the alias, at the pragma or at its own last
+%% declaration after it; an object's the alias's at its target's place and then the file's, the other way round after each declaration that the alias refused
+ccl_weak_notes(K, N, L, Notes) :- nb_current('$ccl_weak_occ', Os), member(o(N, _, Lp, E, NLs, TLs), Os), NLs = [L0|_], L0 < E, !, ccl_here(F, _), findall(X, ( member(X, NLs), X < E ), Bs), findall(X, ( member(X, NLs), X >= E, X < L ), As),
+    last(Bs, B),
+    (   K == call -> ( As = [_|_], last(As, A) -> true ; A = Lp ), sort([A, B], Ls), findall(n(F, X, ['candidate function']), member(X, Ls), Notes)
+    ;   ccl_weak_place(Lp, TLs, A), length(As, Kn), ( Kn mod 2 =:= 0 -> Ls = [A, B] ; Ls = [B, A] ), findall(n(F, X, ['candidate found by name lookup is \'', N, '\'']), member(X, Ls), Notes) ).
+ccl_weak_notes(_, _, _, []).
+ccl_weak_place(Lp, TLs, A) :- findall(X, ( member(X, TLs), X < Lp ), Xs), ( Xs = [_|_] -> last(Xs, A) ; TLs = [A|_] ).
+%% A DECLARATION OF AN ALIAS'S NAME AFTER THE ALIAS IS THERE (1.6.214): a function's is the alias's, whose definition is `redefinition of 'w1'' with the note at the
+%% pragma, and so is an object's that the file did not name before it, one with an initializer refused at its target's place; an object that the file named
+%% before is `redefinition of 'v1' as different kind of symbol'. Each declaration of the name was a definition of it, and a valid program was refused
+ccl_redef_weak(N, K, F, L) :- ccl_lang(c), nb_current('$ccl_weak_occ', Os), Os \== [], nb_getval('$ccl_file', F), member(o(N, _, Lp, E, NLs, TLs), Os), L > E, TLs \== [], !, findall(X, ( member(X, NLs), X < E ), Bs),
+    (   K == def -> ( ccl_redef_seen(fn, N, _) -> true ; ccl_refuse_noted_on(F, L, ['redefinition of \'', N, '\''], [n(F, Lp, ['previous definition is here'])]) )
+    ;   K == fn -> true
+    ;   ccl_weak_place(Lp, TLs, A), Bs = [_|_] -> last(Bs, B), findall(x, ( member(X, NLs), X >= E, X =< L ), Xs), length(Xs, Kn), ( Kn mod 2 =:= 1 -> P = A ; P = B ), ccl_refuse_noted_on(F, L, ['redefinition of \'', N, '\' as different kind of symbol'], [n(F, P, ['previous definition is here'])])
+    ;   K == init, ccl_weak_place(Lp, TLs, A) -> ccl_refuse_noted_on(F, L, ['redefinition of \'', N, '\''], [n(F, A, ['previous definition is here'])])
+    ;   true ).
+ccl_redef_weak(_, _, _, _).
+%% ... A NAME THAT THE FILE DEFINES BEFORE THE ALIAS IS THERE IS THE FILE'S OWN (1.6.214): `int v1; int g(void) { return v1; } int t1v = 3; #pragma weak v1 = t1v'
+%% reads v1's own zero in g by clang, which gives a defined name no alias -- C's tentative definition too --, and here it was the alias, 3; a
+%% function's definition there is no weak one. The marks that the pragma gave the name's declarations go
+ccl_weak_own(Is0, Is) :- nb_current('$ccl_weak_occ', Os), findall(N, ( member(o(N, _, _, E, _, _), Os), ccl_weak_defd(Is0, N, E) ), Ns0), Ns0 \== [], !, sort(Ns0, Ns), ccl_weak_own_(Is0, Ns, Is).
+ccl_weak_own(Is, Is).
+ccl_weak_defd(Is, N, E) :- member(I, Is), ( I = function(L, _, _, N, _, _, B), B \== none ; I = declaration(L, Sto, _, Vs), member(var(N, T, Init), Vs), ( Init \== none -> true ; Sto \== extern, \+ ccl_redef_fn_type(T) ) ), integer(L), L < E, !.
+ccl_weak_own_([], _, []).
+ccl_weak_own_([I0|Is0], Ns, [I|Is]) :-
+    (   I0 = function(L, S, T0, N, Ps, V, B), memberchk(N, Ns) -> ccl_weak_bare(T0, T), I = function(L, S, T, N, Ps, V, B)
+    ;   I0 = declaration(L, S, B, Vs0), member(var(N, _, _), Vs0), memberchk(N, Ns) -> findall(var(N1, T1, X), ( member(var(N1, T0, X), Vs0), ( memberchk(N1, Ns) -> ccl_weak_bare(T0, T1) ; T1 = T0 ) ), Vs), I = declaration(L, S, B, Vs)
+    ;   I = I0 ), ccl_weak_own_(Is0, Ns, Is).
+ccl_weak_bare(T0, T) :- ( ccl_gattr_of(T0, pweak) -> ccl_weak_bare_(T0, T) ; T = T0 ).
+ccl_weak_bare_(arr(K, T0), arr(K, T)) :- !, ccl_weak_bare_(T0, T).
+ccl_weak_bare_(fn(R0, Ps, V), fn(R, Ps, V)) :- !, ccl_weak_bare_(R0, R).
+ccl_weak_bare_(T0, T) :- T0 =.. [F, Q0|As], is_list(Q0), !, findall(X, ( member(X, Q0), \+ ( X = gattr(G), ( G == weak ; G == pweak ; G = alias(_) ) ) ), Q), T =.. [F, Q|As].
+ccl_weak_bare_(T, T).
 %% AN ALIAS THAT THE UNIT DOES NOT DECLARE (1.6.96; clang's Sema::DeclApplyPragmaWeak): its name is known once its target is
 %% declared (ccl_use_known/1), and the unit gains its declaration at the pragma's line, of the target's type, weak and the
 %% target's alias, which the lowering emits as an alias of a declaration (ir_alias_*): `@A = weak alias' where the target is
 %% defined, clang's `alias must point to a defined variable or function' where it is declared alone. A static target, or none,
 %% gives no alias, as clang's warning gives none. C alone
-ccl_weak_orphans(Is0, Is) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), Ws \== [], !, ccl_weak_orphans_(Ws, Is0, Add), append(Is0, Add, Is).
+ccl_weak_orphans(Is0, Is) :- ccl_lang(c), nb_current('$ccl_weak_at', Ws), Ws \== [], !, ccl_weak_own(Is0, Is1), ccl_weak_orphans_(Ws, Is1, Add), append(Is1, Add, Is).
 ccl_weak_orphans(Is, Is).
 ccl_weak_orphans_([], _, []).
 ccl_weak_orphans_([w(N, Tg, L)|Ws], Is, [D|Ds]) :- \+ ccl_weak_declared(Is, N), ccl_weak_alias_decl(Is, N, Tg, L, D), !, ccl_weak_orphans_(Ws, Is, Ds).
@@ -2680,8 +2724,8 @@ ccl_use_call(id(N), As, C, L) :- C = call(F, _), F == id(N), !, ( ccl_use_in_tmp
 ccl_use_call(scoped(Path, N), As, C, L) :- atom(N), is_list(Path), C = call(F, _), F == scoped(Path, N), !, ( ccl_use_in_tmpl, \+ forall(member(A, As), ccl_use_lit_arg(A)) -> true ; ccl_call_seen(N, L) ).   % `::f(x)' and `n::h(x)' saw the declarations before them too (1.6.172): a later overload was called
 ccl_use_call(id(N), As, _, L) :- atom(N), length(As, K), ccl_is_macro(N, K), \+ ccl_use_in_tmpl, !, ccl_use_near(N, K, L), ccl_use_note(macro, N, L).   % a macro's call, refused where the program's own text declares the name further on (1.6.9)
 ccl_use_call(_, _, _, _).
-ccl_use_note(call, N, L) :- ccl_weak_amb(N, L, _), !, ccl_refuse_line(L, ['call to ''', N, ''' is ambiguous']).   % a weak alias's name that the file named before its pragma (1.6.98, ccl_weak_top/4)
-ccl_use_note(value, N, L) :- ccl_weak_amb(N, L, T), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !, ccl_refuse_line(L, ['reference to ''', N, ''' is ambiguous']).
+ccl_use_note(call, N, L) :- ccl_weak_amb(N, L, _), !, ccl_weak_notes(call, N, L, Ns), ccl_here(F, _), ccl_refuse_noted(F, L, ['call to ''', N, ''' is ambiguous'], Ns).   % a weak alias's name that the file named before its pragma (1.6.98, ccl_weak_top/4)
+ccl_use_note(value, N, L) :- ccl_weak_amb(N, L, T), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !, ccl_weak_notes(value, N, L, Ns), ccl_here(F, _), ccl_refuse_noted(F, L, ['reference to ''', N, ''' is ambiguous'], Ns).
 ccl_use_note(K, N, L) :- ccl_use_here(F), \+ nb_current('$ccl_use_off', o(yes)), atom(N), \+ ccl_use_known_as(K, N), \+ ccl_weak_known(N, L), !,
     ( nb_current('$ccl_uses', u(Us)) -> true ; Us = [] ), ccl_line_code(F, L, C), b_setval('$ccl_uses', u([use(K, N, C)|Us])).
 ccl_use_note(_, _, _).
@@ -2917,7 +2961,7 @@ ccl_redef_line(declare(L, _), L).
 %% word, and the lowering keeps one of it -- in a process that loaded two macro files of one type macro's predicate
 %% (RULES.md's Not done: two macro files that define one predicate), `hdrinst.c' over `<vector.pl>' after a read over
 %% `tvector.pl' made `vector_int_len' in its own header and again in its file
-ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_storage(fn, N, Sto, F, L), ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L), ccl_redef_see(bl, N, none), ( ccl_mv_marked(function(L, Sto, Ret, N, Ps, V, Body)) -> ccl_mv_key(Ret, N, NK) ; NK = N ), ccl_redef_name(fn, NK, F, L), ccl_scd_fn(Ps, Body, F, L) ; true ).
+ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_weak(N, def, F, L), ccl_redef_storage(fn, N, Sto, F, L), ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L), ccl_redef_see(bl, N, none), ( ccl_mv_marked(function(L, Sto, Ret, N, Ps, V, Body)) -> ccl_mv_key(Ret, N, NK) ; NK = N ), ccl_redef_name(fn, NK, F, L), ccl_scd_fn(Ps, Body, F, L) ; true ).
 ccl_redef_check(declaration(_, Sto, Base, Ds), F, L) :- !, ccl_redef_tags(Base, F, L), ( Sto == linkonce -> true ; ccl_redef_objects(Ds, Sto, F, L) ).
 ccl_redef_check(typedef(_, Ds), F, L) :- !, ( Ds = [var(_, T, _)|_] -> ccl_redef_tags(T, F, L) ; true ), ccl_redef_typedefs(Ds, F, L).
 ccl_redef_check(declare(_, Base), F, L) :- ccl_redef_tags(Base, F, L).
@@ -2935,6 +2979,7 @@ ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L) :-
     ( atom(N), Sto \== typedef, Sto \== linkonce -> ( ccl_redef_fn_type(T) -> SK = fn ; SK = obj ), ( SK == obj, ccl_redef_seen(ot, N, OT), \+ ccl_redef_obj_compat(OT, T) -> true ; ccl_redef_storage(SK, N, Sto, F, L) ) ; true ),   % ... one of another type is told by its type alone
     ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_obj_type(N, T, Sto, Init, F, L), ccl_redef_see(bl, N, none) ; atom(N), Sto \== typedef, Sto \== linkonce -> ccl_redef_fn_check(N, T, F, L), ccl_redef_see(bl, N, none) ; true ),
     ( atom(N), Init \== none, Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_name(obj, N, F, L) ; atom(N), Sto \== typedef -> ccl_redef_alias(N, T, Sto, F, L) ; true ),
+    ( atom(N), Sto \== typedef -> ( ccl_redef_fn_type(T) -> K = fn ; Init == none -> K = obj ; K = init ), ccl_redef_weak(N, K, F, L) ; true ),   % a weak pragma's alias (1.6.214)
     ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T), ccl_redef_implicit_at(N, sd(_, P0, S0, _, W0)) -> ccl_refuse_on(F, L, ['redefinition of \'', N, '\' as different kind of symbol'], sd(N, P0, S0, 'previous definition is here', W0)) ; true ),
     ccl_redef_objects(Ds, Sto, F, L).
 %% A NAME'S LINKAGE IS ITS FIRST DECLARATION'S (1.6.196; C17 6.2.2/3 to /7, undefined where a name has both): `int f(void); static
@@ -2944,7 +2989,7 @@ ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L) :-
 %% A DECLARATION WITH GCC'S alias IS A DEFINITION (1.6.214; clang's Sema::checkForConflictWithAliasAttr and CheckVarDecl): `int f(void) { ... } int f(void)
 %% __attribute__((alias("g")));' is `redefinition of 'f'', two aliases of one name too, and an alias after C's tentative definition `alias definition of 'x'
 %% after tentative definition'; each was built, one of the two definitions lost
-ccl_redef_alias(N, T, _, F, L) :- ccl_prog_file(F), ccl_gattr_of(T, alias(_)), \+ ccl_gattr_of(T, weakref(_)), !, ( ccl_redef_fn_type(T) -> ccl_redef_name(fn, N, F, L) ; ccl_redef_seen(tn, N, y) -> ccl_refuse_on(F, L, ['alias definition of \'', N, '\' after tentative definition'], prev(any, N, L)) ; ccl_redef_name(obj, N, F, L) ).
+ccl_redef_alias(N, T, _, F, L) :- ccl_prog_file(F), ccl_gattr_of(T, alias(_)), \+ ccl_gattr_of(T, weakref(_)), \+ ccl_gattr_of(T, pweak), !, ( ccl_redef_fn_type(T) -> ccl_redef_name(fn, N, F, L) ; ccl_redef_seen(tn, N, y) -> ccl_refuse_on(F, L, ['alias definition of \'', N, '\' after tentative definition'], prev(any, N, L)) ; ccl_redef_name(obj, N, F, L) ).
 ccl_redef_alias(N, T, Sto, _, _) :- ( ccl_lang(c), Sto \== extern, \+ ccl_redef_fn_type(T) -> ccl_redef_see(tn, N, y) ; true ).
 ccl_redef_storage(K, N, static, F, L) :- !,
     (   ccl_redef_seen(st, N, _) -> true
