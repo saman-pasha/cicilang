@@ -472,3 +472,16 @@ mended|w|mm_cxread4.cpp|
 mended|w|mm_vlaiso.cpp|-std=c++17
 mended|w|mm_vlagnu.cpp|-std=gnu++20
 mended|w|mm_vlaone.cpp|-Wvla-cxx-extension
+mended|r|mm_dfltjoin.cpp|
+mended|r|mm_dfltjoin2.cpp|
+mended|r|mm_nxtaken.cpp|
+mended|r|mm_nxtaken3.cpp|
+mended|w|mm_nxfalse.cpp|
+mended|w|mm_nxtaken2.cpp|
+mended|w|mm_nxtaken4.cpp|
+mended|r|mm_gref5.cpp|
+mended|r|mm_gref4.cpp|
+mended|r|mm_gref1.cpp|
+mended|r|mm_cxrefm.cpp|
+mended|r|mm_cxrefm2.cpp|
+mended|w|mm_cxread5.cpp|

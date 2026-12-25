@@ -2095,13 +2095,13 @@ ccl_cpp_refused(L, E, Ws) :- ( ccl_cpp_constant(L, E) -> true ; ccl_cpp_sure(L, 
 %% ... AN ELEMENT READ THROUGH A constexpr POINTER IS THE OBJECT'S THAT THE POINTER NAMES (1.6.223; [expr.const]/5.9): `static int b[3]; constexpr const int *p = b; constexpr int k = p[1];'
 %% reads b, which is not constexpr, and was built
 ccl_nc_through(E, L, E1) :- ( E = index(id(P), _) ; E = deref(id(P)) ; E = arrow(id(P), _) ; E = member(deref(id(P)), _) ), atom(P), nb_current('$ccl_file', F), atom(F), integer(L), ccl_declared(P, T0), catch(ccl_resolve_type(T0, ptr(_, _)), _, fail),
-    catch(( dr_en_any(F, P, L, DL), ccl_nc_init(F, P, DL, X0), dr_en_toks(F, Ts), once(append(Pre, [tok(id, P, DL)|_], Ts)), reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), once(( member(Tk, St), arg(2, Tk, constexpr) )) ), _, fail), ccl_nc_aimed(X0, E, E1), !.
+    catch(( dr_en_any(F, P, L, DL), ccl_nc_init(F, P, DL, X0), dr_en_toks(F, Ts), once(append(Pre, [tok(id, P, DL), tok(p, '=', _)|_], Ts)), reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), once(( member(Tk, St), arg(2, Tk, constexpr) )) ), _, fail), ccl_nc_aimed(X0, E, E1), !.
 %% ... the place that the pointer names, an array's element and a member too (1.6.238): `constexpr int *p = &c[1]; constexpr int k = *p;' was built
 ccl_nc_aimed(X0, E, E1) :- ( X0 = id(B) -> atom(B), Pl = index(id(B), int(0)) ; X0 = addr(Pl) ),
     ( E = deref(_) -> E1 = Pl ; E = index(_, I) -> ( Pl = index(A, _) -> E1 = index(A, I) ; E1 = Pl ) ; ( E = arrow(_, M) ; E = member(_, M) ) -> E1 = member(Pl, M) ).
 %% ... an array and a record that is const and that its declaration calls not constexpr (1.6.238; [expr.const]/5.9): `const int d[2] = {4, 5}; constexpr int k = d[1];' was built
 ccl_nc_const(N, F, L) :- ccl_declared(N, T0), catch(ccl_resolve_type(T0, T), _, fail), ( T = arr(_, _) -> true ; T = base(_, [S]), compound(S), functor(S, K, _), memberchk(K, [struct, union]) ), ck_sub_term(X, T0), compound(X), X = base(Q, _), is_list(Q), memberchk(const, Q), !,
-    dr_en_any(F, N, L, DL), dr_en_toks(F, Ts), append(Pre, [tok(id, N, DL)|_], Ts), !, reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), \+ ( member(tok(Kd, W, _), St), ( W == constexpr ; Kd == id, W \== constinit, \+ ir_tname_known(W) ) ).
+    dr_en_any(F, N, L, DL), dr_en_toks(F, Ts), \+ ( append(Pre, [tok(id, N, DL)|_], Ts), reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), \+ member(tok(p, '=', _), St), member(tok(Kd, W, _), St), ( W == constexpr ; Kd == id, W \== constinit, \+ ir_tname_known(W) ) ).   % (each declarator of the name on the line: a member's before it is no `constexpr')
 ccl_cpp_sure(L, E, Ws) :- \+ ( ck_sub_term(Y, E), compound(Y), Y = call(Fn, _), Fn == id('__builtin_offsetof') ), ccl_nc_why(L, E, F, Ns), ccl_nc_sure(E, F, L, 4, Ns), !, ccl_refuse_noted_on(F, L, Ws, Ns).
 %% ... C's enumerator in a block and a bit-field's width over what is no constant (1.6.196; C17 6.7.2.2/2, 6.7.2.1/4): a floating value's words are its
 %% type's, a variable's and a call's are said where the read takes it, a const object's with the note of its initializer, which a case's and a static assertion's
@@ -9120,11 +9120,12 @@ ccl_suffix_quals --> { nb_setval('$ccl_nx', no), nb_setval('$ccl_nx_w', none) }.
 %% cannot read is yes, as every condition was until 0.199. A function TYPE's condition is yes (ccl_suffix).
 ccl_nx_arg(no) --> ccl_kw(false), ccl_peek(p, ')'), !, { nb_setval('$ccl_nx_w', false) }.   % `noexcept(false)' as it is written (1.6.196, ccl_exc_of/2)
 ccl_nx_arg(yes) --> ccl_kw(true), ccl_peek(p, ')'), !, { nb_setval('$ccl_nx_w', none) }.
-ccl_nx_arg(cond(E)) --> { ccl_targ_save(D) }, ccl_line(L), ( ccl_expr(E), ccl_peek(p, ')'), !, { ccl_targ_restore(D), ccl_undecl_operand(E, L), ccl_cpp_static_check(L, E, ['noexcept specifier argument is not a constant expression']) } ; { ccl_targ_restore(D), fail } ).
+ccl_nx_arg(cond(E)) --> { ccl_targ_save(D) }, ccl_line(L), { nb_setval('$ccl_nx_line', L) }, ( ccl_expr(E), ccl_peek(p, ')'), !, { ccl_targ_restore(D), ccl_undecl_operand(E, L), ccl_cpp_static_check(L, E, ['noexcept specifier argument is not a constant expression']) } ; { ccl_targ_restore(D), fail } ).
 ccl_nx_arg(yes) --> ccl_balanced, { nb_setval('$ccl_nx_w', cond) }.
 ccl_friend_types([F|Fs]) --> ( ccl_kw(class) ; ccl_kw(struct) ; ccl_kw(union) ; [] ), { Env = genv }, ccl_qname(Env, type, Q), ( ccl_p('...') -> { F = friend_class(pack(Q)) } ; { F = friend_class(Q) } ), ( ccl_p(',') -> ccl_friend_types(Fs) ; { Fs = [] } ).
 ccl_nx_flag(Y) :- nb_current('$ccl_nx', Y0), !, Y = Y0.
 ccl_nx_flag(no).
+ccl_note_nx(_) :- ccl_nx_flag(cond(E)), ( catch(ccl_const_eval(E, V), _, fail) -> true ; ccl_lang(cpp), nb_current('$ccl_file', F), atom(F), nb_current('$ccl_nx_line', L), catch(( ccl_nc_known(E, F, L, 4, E1), ccl_const_eval(E1, V) ), _, fail) ), V == 0, !.   % a condition that is false says nothing (1.6.238): `int f(int) noexcept(sizeof(int) == 8);' was noexcept
 ccl_note_nx(N) :- atom(N), ( ccl_nx_flag(yes) -> true ; ccl_nx_flag(cond(_)), ccl_set_add('$ccl_nxconds', N) ), !, ccl_set_add('$ccl_nxs', N).   % a condition noted as holding (0.199): a call the desugaring cannot resolve keeps 0.198's answer
 ccl_note_nx(_).
 %% ... and A DECLARATOR'S CONDITION, the last one's (0.205): a typedef of a function type takes it back (ccl_typedef_nx/3), the
