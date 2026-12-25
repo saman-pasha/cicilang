@@ -741,7 +741,7 @@ cpp_raw_callee_name(call(id(F), _), F) :- atom(F).
 %% constructor's member initializers are the desugaring's own assignments, which pass no assignment's clause here
 cpp_const_assign(_, _) :- nb_current('$cpp_assign_ask', no), !, fail.   % a constructor's prologue initializes (1.6.214): `struct D : Z { D() : Z{7, 8} {} };' over a const member of Z was `cannot assign to non-static data member 'q''
 cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), cpp_this_rooted(A), cpp_fsig_now(F0), cpp_fsig_unwrap(F0, F), ( F = fsig(ctor, C, _, _, _, _, _, _) ; F = fsig(dtor, C, _, _, _, _, _, _) ), atom(C), !,   % ... and a constructor's or a destructor's body writes no const member (1.6.214): `F() : c(1) { c = 3; }' was built
-    catch(ir_c_const_place(A, W), _, fail), ( W = const_member(_, _) ; W = const_member(_, _, _) ), !.
+    ( catch(ir_c_const_place(A, W0), _, fail), functor(W0, const_member, _) -> W = W0 ; catch(cpp_through_const(A, W), _, fail), \+ cpp_mutable_write(A) ), !.
 cpp_const_assign(A, W) :- \+ nb_current('$cpp_in_lib', yes), \+ nb_current('$cpp_in_ginit', yes), \+ cpp_this_rooted(A), \+ cpp_ref_member_write(A), \+ cpp_mutable_write(A), catch(ir_c_const_place(A, W0), _, fail), cpp_const_words(A, W0, W).
 %% ... AND A PLACE THROUGH `this' (1.6.24; [class.this]/1, [dcl.stc]/9): a const member is clang++'s `cannot assign to
 %% non-static data member 'cm' with const-qualified type 'const int'' in any member function, and in a const member
