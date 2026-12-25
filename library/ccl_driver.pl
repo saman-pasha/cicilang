@@ -2169,7 +2169,7 @@ dr_syn_object(W) :- ( catch(ccl_type_of(id(W), Ty), _, fail), Ty \== unknown -> 
 %% ... a name that the file's tokens hold once and no header can declare, `retrun 0;' (1.6.196)
 dr_syn_undeclared(W) :- nb_current('$ccl_src_file', F), atom(F), atom(W), ccl_lang(c), dr_tok_undeclared(W),
     catch(dr_file_tokens(F, Ts), _, fail), findall(x, member(tok(id, W, _), Ts), [_]), !.   % ... in C, by the tables of what the read had (1.6.196)
-dr_syn_undeclared(W) :- nb_current('$ccl_src_file', F), atom(F), catch(( read_file_to_codes(F, Cs), ccl_tokens(Cs, Ts, _) ), _, fail), \+ memberchk(tok(pp, _, _), Ts), findall(x, member(tok(id, W, _), Ts), [_]).
+dr_syn_undeclared(W) :- nb_current('$ccl_src_file', F), atom(F), catch(( pp_read_text(F, Cs), ccl_tokens(Cs, Ts, _) ), _, fail), \+ memberchk(tok(pp, _, _), Ts), findall(x, member(tok(id, W, _), Ts), [_]).
 dr_tok_undeclared(W) :- atom(W), \+ ( catch(ccl_declared(W, _), _, fail) ; catch(ccl_typedef_of(W, _), _, fail) ; catch(ccl_enum_value(W, _), _, fail) ; catch(pp_macro(W, _, _), _, fail) ; catch(dr_fn_macro(W, _, _), _, fail) ; catch(pp_header_macro(W, _, _), _, fail) ; ccl_gnu_word(W) ), !.
 %% TWO VALUES SIDE BY SIDE IN A PARENTHESIS (1.6.93): two literals, a name and a literal, a postfix step and a value, and in C a literal
 %% and a name, and two names in a condition's or a group's; two strings are one, as C joins them, and C++'s literal before a name
@@ -4713,10 +4713,10 @@ dr_plus_chain_notes(F, Ch, Ns) :- append(Outer, [Last], Ch), Ch = [_|Next], dr_p
 dr_plus_outer_notes(_, [], _, []).
 dr_plus_outer_notes(F, [M|Ms], [M2|Ns2], [n(F, DL, M)|Ns]) :- dr_define_use_line(F, M, M2, DL), dr_plus_outer_notes(F, Ms, Ns2, Ns).
 %% the line of a #define of M where its body names M2, a continued one's too
-dr_define_use_line(F, M, M2, DL) :- read_file_to_codes(F, Cs), dr_raw_tokens(F, Ts), atom_codes(M, MC), atom_codes(M2, MC2), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),
+dr_define_use_line(F, M, M2, DL) :- pp_read_text(F, Cs), dr_raw_tokens(F, Ts), atom_codes(M, MC), atom_codes(M2, MC2), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),
     dr_define_name(TC, MC, _), !, dr_from_line(Cs, D0, Cs0), dr_define_name(Cs0, MC, After), once(( append(Pre, Rest, After), append(MC2, R2, Rest),
     ( Pre == [] -> true ; last(Pre, PC), \+ dr_idc(PC) ), ( R2 = [RC|_] -> \+ dr_idc(RC) ; true ) )), include(==(10), Pre, NLs), length(NLs, NL), DL is D0 + NL.
-dr_define_plus_line(F, M, DL) :- read_file_to_codes(F, Cs), dr_raw_tokens(F, Ts), atom_codes(M, MC), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),
+dr_define_plus_line(F, M, DL) :- pp_read_text(F, Cs), dr_raw_tokens(F, Ts), atom_codes(M, MC), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),
     dr_define_name(TC, MC, _), !, dr_from_line(Cs, D0, Cs0), dr_define_name(Cs0, MC, After), dr_plus_nl(After, 0, 0, NL), DL is D0 + NL.
 dr_define_name(TC, MC, After) :- once(( append(A, R0, TC), append(_, "define", A) )), dr_skip_blank(R0, R1), append(MC, R2, R1),
     ( R2 = [0'(|R3] -> once(append(_, [0')|After], R3)) ; R2 = [C|_], \+ dr_idc(C), After = R2 ).
@@ -4795,7 +4795,7 @@ dr_one_range(p(Op)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']).
 dr_macro_args([], _, Cur, [A]) :- !, reverse(Cur, A).
 dr_macro_args([tok(p, ',', _)|Ts], 0, Cur, [A|As]) :- !, reverse(Cur, A), dr_macro_args(Ts, 0, [], As).
 dr_macro_args([T|Ts], D, Cur, As) :- ( T = tok(p, P, _), memberchk(P, ['(', '[', '{']) -> D1 is D + 1 ; T = tok(p, P, _), memberchk(P, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), dr_macro_args(Ts, D1, [T|Cur], As).
-dr_define_line(F, M, P, DL) :- read_file_to_codes(F, Cs), dr_raw_tokens(F, Ts), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),   % the #define's own token,
+dr_define_line(F, M, P, DL) :- pp_read_text(F, Cs), dr_raw_tokens(F, Ts), member(tok(pp, Text, D0), Ts), integer(D0), atom_codes(Text, TC),   % the #define's own token,
     dr_define_head(TC, M, _), !, dr_from_line(Cs, D0, Cs0), dr_define_head(Cs0, M, After), atom_codes(P, PC), dr_word_line(After, PC, 0'), 0, NL), DL is D0 + NL.   % over the file's own codes, whose continued lines keep their newlines
 dr_from_line(Cs, 1, Cs) :- !.
 dr_from_line(Cs, N, R) :- once(append(_, [10|T], Cs)), N1 is N - 1, dr_from_line(T, N1, R).   % its line and the newlines before the body's first use of the parameter
@@ -5700,7 +5700,7 @@ dr_tokens_on([C|Cs], L, [tok(other, C, L)|Ts]) :- ( memberchk(C, [0'", 0'']) -> 
     atom_codes(A, Cs1), ( ccl_lex_atom(A, L, Ts1, Rest) -> true ; Ts1 = [], Rest = [] ), ( Rest == [] -> Ts = Ts1 ; ccl_line_of(Cs1, Rest, N), L1 is L + N - 1, dr_tokens_on(Rest, L1, Ts2), append(Ts1, Ts2, Ts) ).
 %% ... the file's text less each literal that its line leaves open ('$pp_open_quotes', pp_stray/4): the raw lexer took the lines up to the
 %% next quote as its text. Its trigraphs are the characters that phase 1 makes of them (1.6.210): `??=include <stdio.h>' was a chained comparison of an `include'
-dr_file_codes(F, Cs) :- read_file_to_codes(F, Cs9), ( nb_current('$ccl_trigraphs', Tri) -> true ; Tri = no ), pp_trigraphs(Tri, Cs9, Cs8), pp_dir_comments(Cs8, Cs0), ( nb_current('$pp_open_quotes', Qs), memberchk(F-_, Qs) -> atom_codes(A, Cs0), atomic_list_concat(As, '\n', A), dr_cut_quotes(As, 1, F, Qs, Bs), atomic_list_concat(Bs, '\n', B), atom_codes(B, Cs) ; Cs = Cs0 ).
+dr_file_codes(F, Cs) :- pp_read_text(F, Cs9), ( nb_current('$ccl_trigraphs', Tri) -> true ; Tri = no ), pp_trigraphs(Tri, Cs9, Cs8), pp_dir_comments(Cs8, Cs0), ( nb_current('$pp_open_quotes', Qs), memberchk(F-_, Qs) -> atom_codes(A, Cs0), atomic_list_concat(As, '\n', A), dr_cut_quotes(As, 1, F, Qs, Bs), atomic_list_concat(Bs, '\n', B), atom_codes(B, Cs) ; Cs = Cs0 ).
 dr_cut_quotes([], _, _, _, []).
 dr_cut_quotes([A|As], L, F, Qs, [B|Bs]) :- ( memberchk(F-L, Qs), atom_codes(A, Cs), pp_open_quote(Cs, none, Cs1, _) -> atom_codes(B, Cs1) ; B = A ), L1 is L + 1, dr_cut_quotes(As, L1, F, Qs, Bs).
 dr_line_rest([], []).
@@ -5811,7 +5811,7 @@ dr_define_body(F, DL, M, Body) :- dr_file_lines(F, Ss), nth1(DL, Ss, S0), string
 dr_define_lines(Cs0, L, Ss, Body) :- dr_strip_cont(Cs0, Cs, Cont), dr_body_toks(Cs, Ts), findall(tok(K, V, L), member(tok(K, V, _), Ts), B0),
     ( Cont == yes, L1 is L + 1, nth1(L1, Ss, S1) -> string_codes(S1, C1), dr_define_lines(C1, L1, Ss, B1), append(B0, B1, Body) ; Body = B0 ).
 dr_strip_cont(Cs0, Cs, Cont) :- ( append(Cs1, [0'\\|Ws], Cs0), forall(member(W, Ws), memberchk(W, [0' , 0'\t, 0'\r])) -> Cs = Cs1, Cont = yes ; Cs = Cs0, Cont = no ).
-dr_file_lines(F, Ss) :- atom_concat('$dr_file_lines:', F, K), ( nb_current(K, Ss0) -> Ss = Ss0 ; read_file_to_codes(F, All), split_string(All, "\n", "", Ss), nb_setval(K, Ss) ).   % each file's kept (1.6.196): the last alone was, and the macros' bodies of thirty headers read them again and again
+dr_file_lines(F, Ss) :- atom_concat('$dr_file_lines:', F, K), ( nb_current(K, Ss0) -> Ss = Ss0 ; pp_read_text(F, All), split_string(All, "\n", "", Ss), nb_setval(K, Ss) ).   % each file's kept (1.6.196): the last alone was, and the macros' bodies of thirty headers read them again and again
 dr_args_rest([T|Ts], D, Cur, Acc, As, Rest) :-
     (   D =:= 0, T = tok(p, ')', _) -> reverse(Cur, A), ( A == [], Acc == [] -> As = [] ; reverse([A|Acc], As) ), Rest = Ts
     ;   D =:= 0, T = tok(p, ',', _) -> reverse(Cur, A), dr_args_rest(Ts, D, [], [A|Acc], As, Rest)
@@ -7458,7 +7458,7 @@ dr_kw_col(F, Pre, K, L, Col) :- findall(x, member(tok(kw, K, L), Pre), Xs), leng
     findall(B, ( append(Bf, Rest, Cs), append(KCs, Af, Rest), \+ ( last(Bf, C0), dr_word_char(C0) ), \+ ( Af = [C1|_], dr_word_char(C1) ), length(Bf, B) ), Bs),
     nth1(N, Bs, B0), Col is B0 + 1.
 dr_indent_col(F, L, Col) :- dr_src_line(F, L, Cs), append(Ws, Rest, Cs), \+ ( Rest = [C|_], ( C =:= 0'  ; C =:= 0'\t ) ), !, length(Ws, W), Col is W + 1.
-dr_src_line(F, L, Cs) :- read_file_to_codes(F, All), split_string(All, "\n", "", Ss), nth1(L, Ss, S), string_codes(S, Cs).
+dr_src_line(F, L, Cs) :- pp_read_text(F, All), split_string(All, "\n", "", Ss), nth1(L, Ss, S), string_codes(S, Cs).
 dr_word_char(C) :- ( code_type(C, alnum) ; C =:= 0'_ ), !.
 %% ... AN OPERATOR'S OPERAND THAT NO PARENTHESES WRAP (1.6.108, ir_prec_warn/3): in the statement that begins at the line, the binary
 %% operator, then its operand on each side, the tokens at its depth up to an operator that binds less (on the right: no more), a
@@ -8149,7 +8149,7 @@ dr_lib_fn_name(F, N) :- ( catch(cpp_hdr_ns(F, Ps0), _, fail), is_list(Ps0) -> fi
 dr_lib_place(C, L, H) :- pp_header_files(Hs0), findall(P, ( member(P, Hs0), sub_atom(P, _, _, _, '/c++/') ), Hs), dr_lib_header(ctor(C, [], []), L, Hs, H), H \== none.
 %% ... the header that holds a body: the file of the run whose lines at the declaration's have the name
 dr_lib_header(D, _, _, none) :- ( ( D = fn(F, _, _) ; D = plain(F) ) -> \+ catch('$cpp_lib'(F), _, fail) ; arg(1, D, C), \+ cpp_lib_class(C) ), !.
-dr_lib_header(D, DL, Hs, H) :- integer(DL), DL > 0, dr_lib_names(D, N, C), member(H, Hs), catch(read_file_to_codes(H, Cs), _, fail), atom_codes(A, Cs), once(sub_atom(A, _, _, _, N)), ( C == none -> true ; once(sub_atom(A, _, _, _, C)) ),
+dr_lib_header(D, DL, Hs, H) :- integer(DL), DL > 0, dr_lib_names(D, N, C), member(H, Hs), catch(pp_read_text(H, Cs), _, fail), atom_codes(A, Cs), once(sub_atom(A, _, _, _, N)), ( C == none -> true ; once(sub_atom(A, _, _, _, C)) ),
     atomic_list_concat(Ls, '\n', A), DL1 is DL + 8, once(( between(DL, DL1, I), nth1(I, Ls, X), sub_atom(X, B, NL, _, N), \+ ( E is B + NL, sub_atom(X, E, 1, _, Ch), dr_lib_wordch(Ch) ), \+ ( B > 0, B1 is B - 1, sub_atom(X, B1, 1, _, Ch1), dr_lib_wordch(Ch1) ) )), !.
 dr_lib_names(fn(F, _, _), N, none) :- ( sub_atom(F, 0, _, _, 'op.') -> ir_inst_fname(none, F, N) ; atomic_list_concat(Fs, '.', F), last(Fs, N) ).
 dr_lib_names(plain(F), N, none) :- atomic_list_concat(Fs, '.', F), last(Fs, N).

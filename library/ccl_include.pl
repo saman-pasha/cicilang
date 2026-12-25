@@ -657,7 +657,7 @@ ccl_load_macros(Path, Preds) :- ccl_macro_loaded(Path, Preds), !,
     ccl_macro_taken(Path, Preds, Taken), ( Taken == [] -> true ; consult(Path), ccl_macro_own(Path, Preds) ),   % its predicates that another file took since: the file read again (1.6.130)
     ccl_register_macros(Preds).
 ccl_load_macros(Path, Preds) :-
-    read_file_to_codes(Path, Codes),
+    pp_read_text(Path, Codes),
     ccl_pl_clauses(Codes, Texts), ccl_pl_heads(Texts, Preds),
     ccl_macro_clash(Path, Preds),
     ccl_macro_taken(Path, Preds, _),
@@ -1453,7 +1453,7 @@ ccl_new_names([N|Ns], Added, New) :- ( atom(N), memberchk(N, Added) -> New = [N|
 ccl_partial(U, whole, U) :- !.
 ccl_partial(U, stopped(L, near(F)), partial(U, line(L), near(F))).
 ccl_parse_file(Path, unit(Is), Info) :-
-    read_file_to_codes(Path, Codes),
+    pp_read_text(Path, Codes),
     ccl_tokens(Codes, Tokens, RestCodes),
     ( RestCodes == [] -> true ; throw(lexical(Path)) ),
     ccl_with_file(Path, ( ccl_unit(Tokens, unit(Is), Rest), ccl_rest_info(Rest, Info) )).
@@ -1517,7 +1517,7 @@ ccl_need_tokens(Ts0, Ts) :- ccl_set_clear('$ccl_need'), ccl_set_clear('$ccl_past
 ccl_need_seeds(P) :- nb_current('$ccl_src_file', F), atom(F), ccl_own_closure(F, Hs0), ( nb_current('$ccl_preincludes', PIs) -> findall(Q, ( member(X, PIs), ( X = m(Q) -> true ; Q = X ) ), Pre) ; Pre = [] ),
     append([F|Hs0], Pre, Hs), nb_setval('$ccl_pastes', no), ccl_need_files(Hs), ( nb_current('$pp_cmdline', CL) -> true ; CL = [] ), ccl_need_defs(CL), nb_getval('$ccl_pastes', P).
 ccl_need_files([]).
-ccl_need_files([F|Fs]) :- ( atom(F), exists_file(F), catch(read_file_to_codes(F, Cs), _, fail), catch(ccl_tokens(Cs, Ts, _), _, fail) -> ccl_need_words(Ts) ; true ), ccl_need_files(Fs).
+ccl_need_files([F|Fs]) :- ( atom(F), exists_file(F), catch(pp_read_text(F, Cs), _, fail), catch(ccl_tokens(Cs, Ts, _), _, fail) -> ccl_need_words(Ts) ; true ), ccl_need_files(Fs).
 ccl_need_defs([]).
 ccl_need_defs([D|Ds]) :- ( D = _-def(_, Cs), is_list(Cs) -> ccl_need_text(Cs) ; true ), ccl_need_defs(Ds).
 ccl_need_words([]).

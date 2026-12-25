@@ -635,6 +635,6 @@ cpp_srcloc_close([C|Cs], Cl, O, D, R) :- ( C =:= O -> D1 is D - 1, ( D1 =:= 0 ->
 %% a line of a file, each file read once
 cpp_src_line(File, L, Text) :- ( nb_current('$cpp_srcf', Fs) -> true ; Fs = [] ), ( nth1(I, Fs, F), F == File -> true ; append(Fs, [File], Fs1), nb_setval('$cpp_srcf', Fs1), length(Fs1, I), cpp_src_load(File, I) ),
     atomic_list_concat(['$cpp_srcl:', I, ':', L], K), nb_current(K, Text).
-cpp_src_load(File, I) :- ( catch(read_file_to_codes(File, Cs), _, fail) -> atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A), cpp_src_lines(Ls, I, 1) ; true ).
+cpp_src_load(File, I) :- ( catch(pp_read_text(File, Cs), _, fail) -> atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A), cpp_src_lines(Ls, I, 1) ; true ).
 cpp_src_lines([], _, _).
 cpp_src_lines([T|Ts], I, N) :- atomic_list_concat(['$cpp_srcl:', I, ':', N], K), nb_setval(K, T), N1 is N + 1, cpp_src_lines(Ts, I, N1).

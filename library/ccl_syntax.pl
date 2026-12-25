@@ -2899,7 +2899,7 @@ ccl_plh_name(declaration(_, Sto, _, Vs), N) :- Sto \== extern, member(var(N, T, 
 ccl_plh_name(typedef(_, Vs), N) :- member(var(N, _, _), Vs), atom(N).
 ccl_plh_name(declare(_, base(_, [S])), N) :- compound(S), S =.. [K, N, B], memberchk(K, [struct, union, enum]), atom(N), N \== anon, B \== none.
 %% the macros whose absence holds the line L of a file, `#ifndef G' and `#if !defined(G)'
-ccl_guards_at(P, L, Gs) :- L1 is L /\ 67108863, catch(( read_file_to_codes(P, Cs), atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A) ), _, fail), ccl_guards_walk(Ls, 1, L1, [], Gs0), findall(G, ( member(G, Gs0), G \== '-' ), Gs).
+ccl_guards_at(P, L, Gs) :- L1 is L /\ 67108863, catch(( pp_read_text(P, Cs), atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A) ), _, fail), ccl_guards_walk(Ls, 1, L1, [], Gs0), findall(G, ( member(G, Gs0), G \== '-' ), Gs).
 ccl_guards_walk([], _, _, Gs, Gs) :- !.
 ccl_guards_walk(_, I, L, Gs, Gs) :- I >= L, !.
 ccl_guards_walk([A|As], I, L, Gs0, Gs) :- split_string(A, " \t", " \t\r", Ws0), findall(W, ( member(W0, Ws0), W0 \== "", atom_string(W, W0) ), Ws), ( Ws = ['#', D|R] -> true ; Ws = [D0|R], atom_concat('#', D, D0) -> true ; D = none, R = [] ),
@@ -9832,7 +9832,7 @@ ccl_udl_after(_, _, _, _, A, A).
 %% a line's literals and what stands after each; the last line asked is kept
 ccl_udl_occs(F, L, Os) :- nb_current('$ccl_udl_occs', k(F, L)-Os0), !, Os = Os0.
 ccl_udl_occs(F, L, Os) :- ccl_udl_text(F, L, A), ccl_lex_native(A, L, punctsp, cpp, Ts, []), ccl_udl_stream(Ts, 4, Xs), ( memberchk(x(_, tok(p, '##', _)), Xs) -> P = pasted ; P = plain ), ccl_udl_pairs(Xs, first, P, Os), nb_setval('$ccl_udl_occs', k(F, L)-Os).
-ccl_udl_text(F, L, A) :- ( nb_current('$ccl_udl_file', F-Ls0) -> Ls = Ls0 ; read_file_to_codes(F, All), split_string(All, "\n", "", Ls), nb_setval('$ccl_udl_file', F-Ls) ), nth1(L, Ls, S), string_codes(S, Cs), atom_codes(A, Cs).
+ccl_udl_text(F, L, A) :- ( nb_current('$ccl_udl_file', F-Ls0) -> Ls = Ls0 ; pp_read_text(F, All), split_string(All, "\n", "", Ls), nb_setval('$ccl_udl_file', F-Ls) ), nth1(L, Ls, S), string_codes(S, Cs), atom_codes(A, Cs).
 %% ... x(Spaced, Token), a macro's body in its name's place, apart from what stands around it
 ccl_udl_stream([], _, []).
 ccl_udl_stream([T0|Ts], K, Xs) :- ( T0 = h(T, Hs) -> ( memberchk('$sp', Hs) -> Sp = yes ; Sp = no ) ; T = T0, Sp = no ),

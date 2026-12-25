@@ -206,7 +206,7 @@ pp_ftm_lib_table(N) :- nb_getval('$pp_hdrs', Hs), Hs \== [], member(hk(_, P, Kin
 %% configuration. The text's answer is kept for the process ('$pp_ftm_asks')
 pp_ftm_asked(Spec, N) :- Spec \== none, pp_current_file(From), catch(ccl_resolve_include(Spec, From, P), _, fail), ( nb_current('$pp_ftm_asks', As) -> true ; As = [] ),
     (   memberchk(a(P, N, Y), As) -> true ; ( pp_ftm_text_asks(P, N) -> Y = yes ; Y = no ), nb_setval('$pp_ftm_asks', [a(P, N, Y)|As]) ), Y == yes.
-pp_ftm_text_asks(P, N) :- catch(read_file_to_codes(P, Cs), _, fail), atom_codes(T, Cs), sub_atom(T, _, _, _, N), !, pp_source(P, Lines),
+pp_ftm_text_asks(P, N) :- catch(pp_read_text(P, Cs), _, fail), atom_codes(T, Cs), sub_atom(T, _, _, _, N), !, pp_source(P, Lines),
     findall(D-Rest, ( member(line(_, A), Lines), pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, Rest), atom_codes(D, W) ), Ds),
     \+ ( member(define-R, Ds), pp_ws(R, R2), pp_word(R2, W2, _), atom_codes(N, W2) ),
     \+ ( member(include-R, Ds), pp_ws(R, [Q|R2]), ( Q =:= 0'< -> append(H, [0'>|_], R2), K = system ; append(H, [Q|_], R2), K = local ), atom_codes(HA, H), S =.. [K, HA],
@@ -821,7 +821,7 @@ pp_source(Path, Lines) :-
     ( nb_current('$ccl_trigraphs', yes) -> Tri = yes, KP = '$pp_srct:' ; Tri = no, KP = '$pp_src:' ),
     atom_concat(KP, Path, K),
     (   nb_current(K, L0), L0 \== none -> Lines = L0
-    ;   ( catch(read_file_to_codes(Path, Codes0), _, fail) -> pp_trigraphs(Tri, Codes0, Codes1), pp_dir_comments(Codes1, Codes), atom_codes(A, Codes), atomic_list_concat(Phys, '\n', A), nb_setval('$pp_cmt_open', none), pp_lines(Phys, 1, out, Lines1), nb_getval('$pp_cmt_open', CO), atom_concat('$pp_cmt:', Path, KC), nb_setval(KC, CO) ; Lines1 = [] ),
+    ;   ( catch(pp_read_text(Path, Codes0), _, fail) -> pp_trigraphs(Tri, Codes0, Codes1), pp_dir_comments(Codes1, Codes), atom_codes(A, Codes), atomic_list_concat(Phys, '\n', A), nb_setval('$pp_cmt_open', none), pp_lines(Phys, 1, out, Lines1), nb_getval('$pp_cmt_open', CO), atom_concat('$pp_cmt:', Path, KC), nb_setval(KC, CO) ; Lines1 = [] ),
         pp_preincludes(Path, Pre), append(Pre, Lines1, Lines),   % -include's files ahead of the command's file (1.6.177)
         nb_setval(K, Lines) ).
 %% -include FILE (1.6.177; clang's InitPreprocessor AddImplicitInclude): an `#include "FILE"' ahead of the file that the command
@@ -849,6 +849,28 @@ pp_trigraph(60, 123).    % ??<  {
 pp_trigraph(33, 124).    % ??!  |
 pp_trigraph(62, 125).    % ??>  }
 pp_trigraph(45, 126).    % ??-  ~
+%% A SOURCE FILE'S TEXT (1.6.218; C17 5.1.1.2/1, phase 1; clang's Lexer): the byte order mark at its head is no character of it, a line ends at `\r\n' and at a
+%% lone `\r' as it does at `\n', and a null character is white space, in a literal itself; so is Unicode's white space in the program's own files, a space. A file of Windows's was refused where a macro's body goes on over a
+%% line, `lexical error', and its #include had `extra tokens at end of #include directive'; one with the mark was refused at its first line, `unknown
+%% type name'; and the text after a null character was no part of the program, with no word
+pp_read_text(F, Cs) :- read_file_to_codes(F, Cs0), ( Cs0 = [65279|Cs1] -> true ; Cs1 = Cs0 ), ( ( memberchk(0, Cs1) ; pp_uspaced(F, Cs1) ) -> pp_nuls(Cs1, out, Cs2) ; Cs2 = Cs1 ), pp_line_ends(Cs2, Cs).
+pp_uspaced(F, Cs) :- \+ catch(ir_hdr_lib_path(F), _, fail), sort(Cs, Us), member(C, Us), C >= 0x80, pp_uspace(C), !.
+pp_uspace(C) :- ( C >= 0x2000, C =< 0x200A ; memberchk(C, [0x85, 0xA0, 0x1680, 0x180E, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000]) ), !.
+pp_line_ends(Cs0, Cs) :- memberchk(13, Cs0), !, atom_codes(A, Cs0), atomic_list_concat(Ps, '\r\n', A), atomic_list_concat(Ps, '\n', B),
+    ( sub_atom(B, _, 1, _, '\r') -> atomic_list_concat(Qs, '\r', B), atomic_list_concat(Qs, '\n', D) ; D = B ), atom_codes(D, Cs).
+pp_line_ends(Cs, Cs).
+pp_nuls([], _, []).
+pp_nuls([0|Cs], St, Us) :- !, ( St = lit(_) -> append("\\000", Vs, Us) ; Us = [32|Vs] ), pp_nuls(Cs, St, Vs).
+pp_nuls([C|Cs], out, [32|Us]) :- C >= 0x80, pp_uspace(C), !, pp_nuls(Cs, out, Us).
+pp_nuls([C|Cs], St, [C|Us]) :- pp_nuls_state(St, C, Cs, St1), ( St1 = skip(St2) -> Cs = [D|Cs1], Us = [D|Us1], pp_nuls(Cs1, St2, Us1) ; pp_nuls(Cs, St1, Us) ).
+pp_nuls_state(out, 47, [47|_], skip(line)) :- !.
+pp_nuls_state(out, 47, [42|_], skip(block)) :- !.
+pp_nuls_state(out, Q, _, lit(Q)) :- ( Q =:= 34 ; Q =:= 39 ), !.
+pp_nuls_state(line, 10, _, out) :- !.
+pp_nuls_state(block, 42, [47|_], skip(out)) :- !.
+pp_nuls_state(lit(Q), 92, [D|_], skip(lit(Q))) :- D =\= 0, !.
+pp_nuls_state(lit(Q), C, _, out) :- ( C =:= Q ; C =:= 10 ), !.
+pp_nuls_state(St, _, _, St).
 %% A COMMENT THAT GOES ON OVER THE LINES IN A DIRECTIVE IS THE DIRECTIVE'S (1.6.218; C17 5.1.1.2/1.3, a comment is one space before the
 %% directives run): `#define TWO 2 /* it's */ + 0 /* don't', then `do it */ + 1' is TWO's body to the second line's end, which was `could not read
 %% this item', the text after the comment read as the file's, and the raw lexer, which ended the directive at its first line, read the
@@ -2093,7 +2115,9 @@ pp_own_entry_begin :- pp_own_entry(E), !, nb_getval('$pp_stack', [P|_]), nb_getv
 pp_own_entry_begin.
 pp_lit_warns(A, T) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [F]), ( pp_lit_held(A) -> true ; memberchk(tok(other, _, _), T) -> true ; memberchk(h(tok(other, _, _), _), T) ), !, pp_lit_toks(T, F).
 pp_lit_warns(_, _).
-pp_lit_held(A) :- atom(A), ( atomic_list_concat(Bs, '\\', A), Bs = [_, _|_] -> true ; atomic_list_concat(Qs, '\'', A), Qs = [_, _, _|_] ).
+pp_lit_held(A) :- atom(A), ( once(sub_atom(A, _, 1, _, '"')), nb_getval('$pp_stack', [F]), pp_bad_bytes(F) -> true ; atomic_list_concat(Bs, '\\', A), Bs = [_, _|_] -> true ; atomic_list_concat(Qs, '\'', A), Qs = [_, _, _|_] ).
+%% ... and a string literal's of a file that holds bytes that are no UTF-8, 0xDC80 to 0xDCFF among its codes (1.6.218), asked once a file
+pp_bad_bytes(F) :- atom_concat('$pp_bad:', F, K), ( nb_current(K, V) -> true ; ( read_file_to_codes(F, Cs), sort(Cs, Us), member(C, Us), C >= 0xDC80, C =< 0xDCFF -> V = yes ; V = no ), nb_setval(K, V) ), V == yes.
 pp_lit_toks([], _).
 pp_lit_toks([X|Xs], F) :- pp_unwrap(X, tok(other, A, L), _), atom(A), !, sub_atom(A, 0, 1, _, Q), ( Q == '"' -> M = 'missing terminating \'"\' character' ; M = 'missing terminating \' character' ), pp_lit_note(L, A, M, ' [-Winvalid-pp-token]'), pp_lit_toks(Xs, F).   % clang's lexer at a literal that no quote ends (1.6.196)
 pp_lit_toks([X|Xs], F) :- pp_unwrap(X, T, _), ( T = tok(lit, A, L), atom(A), catch(pp_lit_words(A, Ws), _, fail) -> forall(member(lw(M, Fl, _), Ws), pp_lit_note(L, A, M, Fl)) ; true ), pp_lit_toks(Xs, F).
@@ -2114,12 +2138,14 @@ pp_lit_toks([X|Xs], F) :- pp_unwrap(X, T, _), ( T = tok(lit, A, L), atom(A), cat
 %%   `'\u0041'' was several characters, its four digits counted, and `L'ab'' the name L beside `'ab''.
 pp_lit_words(A, Ws) :- atom_codes(A, Cs), pp_lit_prefix(Cs, Pre, Q, B0), \+ memberchk(0'R, Pre), once(( append(B, [Q], B0) ; B = B0 )),
     ( Pre == [0'u] -> Bits = 16 ; ( Pre == [0'U] ; Pre == [0'L] ) -> Bits = 32 ; Bits = 8 ), ( Q =:= 39 -> ( Bits =:= 8 -> Mx = 0x7F ; Bits =:= 16 -> Mx = 0xFFFF ; Mx = 0x10FFFF ) ; Mx = none ),
-    pp_lw_items(B, Bits, Mx, Ws0, Vs), ( Q =:= 39 -> pp_lw_chars(Pre, Vs, W0), ( memberchk(lw(_, error, _), Ws0) -> exclude(==(lw('character constant too long for its type', '', lit)), W0, W1) ; W1 = W0 ) ; W1 = [] ), append(Ws0, W1, Ws).
+    ( member(X9, B), X9 >= 0xDC80, X9 =< 0xDCFF -> ( Q =:= 39 -> K9 = character ; K9 = string ), atomic_list_concat(['illegal character encoding in ', K9, ' literal'], W9), ( Pre == [] -> E9 = ' [-Winvalid-source-encoding]' ; E9 = error ), Ws = [lw(W9, E9, lit)|Ws9] ; Ws = Ws9 ),   % bytes that are no UTF-8 (1.6.218)
+    pp_lw_items(B, Bits, Mx, Ws0, Vs), ( Q =:= 39 -> pp_lw_chars(Pre, Vs, W0), ( memberchk(lw(_, error, _), Ws0) -> exclude(==(lw('character constant too long for its type', '', lit)), W0, W1) ; W1 = W0 ) ; W1 = [] ), append(Ws0, W1, Ws9).
 pp_lw_items([], _, _, [], []).
 pp_lw_items([92, C|R], Bits, Mx, Ws, [V|Vs]) :- memberchk(C, [0'u, 0'U, 0'N]), !, pp_lw_ucn(C, R, U, E, R1),
     ( E = [] -> pp_lw_ucn_ok(U, W1), ( W1 == [], integer(Mx), U > Mx -> W2 = [lw('character too large for enclosing character literal type', error, lit)] ; W2 = W1 ) ; W2 = E ),
     V = U, append(W2, Ws1, Ws), pp_lw_items(R1, Bits, Mx, Ws1, Vs).
 pp_lw_items([92, C|R], Bits, Mx, Ws, [V|Vs]) :- !, pp_lw_esc(C, R, Bits, V, W1, R1), append(W1, Ws1, Ws), pp_lw_items(R1, Bits, Mx, Ws1, Vs).
+pp_lw_items([C|R], Bits, Mx, Ws, [U|Vs]) :- C >= 0xDC80, C =< 0xDCFF, !, U is C - 0xDC00, pp_lw_items(R, Bits, Mx, Ws, Vs).   % ... a byte is its value
 pp_lw_items([C|R], Bits, Mx, Ws, [U|Vs]) :- C >= 128, !, ( \+ ccl_text_chars, phrase(ccl_utf8_tail(C, U), R, R1) -> true ; U = C, R1 = R ),
     ( integer(Mx), U > Mx -> Ws = [lw('character too large for enclosing character literal type', error, lit)|Ws1] ; Ws = Ws1 ), pp_lw_items(R1, Bits, Mx, Ws1, Vs).
 pp_lw_items([C|R], Bits, Mx, Ws, [C|Vs]) :- pp_lw_items(R, Bits, Mx, Ws, Vs).
@@ -2178,7 +2204,8 @@ pp_text_warns(Path, Tokens) :- ( catch(pp_text_warns_(Path, Tokens), _, fail) ->
 pp_text_warns_to(Path, error(refusal(_, here(F, L)), _)) :- F == Path, integer(L), !, ( nb_current('$pp_warnings', Ws0) -> true ; Ws0 = [] ), nb_setval('$pp_warnings', []), pp_text_warns(Path, []),
     ( nb_current('$pp_warnings', Ws1) -> true ; Ws1 = [] ), findall(W, ( member(W, Ws1), arg(2, W, L1), L1 =< L ), Ws2), append(Ws2, Ws0, Ws), nb_setval('$pp_warnings', Ws).
 pp_text_warns_to(_, _).
-pp_text_warns_(Path, Tokens) :- read_file_to_codes(Path, Cs), atom_codes(A, Cs), atomic_list_concat(Phys, '\n', A),
+pp_text_warns_(Path, Tokens) :- read_file_to_codes(Path, Cs0), ( Cs0 = [65279|Cs1] -> true ; Cs1 = Cs0 ), ( memberchk(0, Cs1) -> pp_nuls_marked(Cs1, Cs2) ; Cs2 = Cs1 ), pp_line_ends(Cs2, Cs), atom_codes(A, Cs), atomic_list_concat(Phys, '\n', A),
+    ( sort(Cs, Us), last(Us, Mx), Mx >= 0x80 -> nb_setval('$pp_rare', yes) ; nb_setval('$pp_rare', no) ),
     ( nb_current('$pp_lits', Ls0) -> reverse(Ls0, Ls) ; Ls = [] ), nb_setval('$pp_lits', []),
     findall(e(L, C1, M, Fl), ( member(lit(L, S, M, Fl), Ls), pp_text_col(Phys, L, S, C), ( Fl == ' [-Winvalid-pp-token]' -> C1 = C ; C1 = lit(C) ) ), E1),
     pp_big_warns(Tokens, Phys, E2),
@@ -2281,8 +2308,23 @@ pp_rawl([P|Ps], N, St, Tri, Sk, Es) :- atom_codes(P, Cs),
     N1 is N + 1, pp_rawl(Ps, N1, St1, Tri, Sk, Es1).
 pp_split_end(P, Cs, C) :- pp_ends_backslash(P), atom_codes(P, Cs0), append(Cs, [92|Bl], Cs0), pp_all_blank(Bl), last(Cs, 42), length(Cs, C).
 pp_rawl_need(in, _, Cs) :- !, memberchk(47, Cs).
-pp_rawl_need(out, P, Cs) :- !, ( memberchk(47, Cs), memberchk(42, Cs) -> true ; memberchk(63, Cs) -> true ; memberchk(39, Cs), sub_atom(P, _, 2, _, '\'\'') -> true ; nb_current('$ccl_lang', cpp), sub_atom(P, _, 2, _, 'R"') -> true ; pp_ends_backslash(P) ).
+pp_rawl_need(out, P, Cs) :- !, ( nb_current('$pp_rare', yes), member(X, Cs), X >= 0x80 -> true ; memberchk(47, Cs), memberchk(42, Cs) -> true ; memberchk(63, Cs) -> true ; memberchk(39, Cs), sub_atom(P, _, 2, _, '\'\'') -> true ; nb_current('$ccl_lang', cpp), sub_atom(P, _, 2, _, 'R"') -> true ; pp_ends_backslash(P) ).
 pp_rawl_need(_, _, _).
+%% THE CHARACTERS PAST ASCII THAT THE EYE TAKES FOR ANOTHER (1.6.218; clang's maybeDiagnoseUTF8Homoglyph and its lexer's white space), and a
+%% null character (0xDC00 here): white space of Unicode between the tokens, a character of an identifier that looks like a punctuator or like
+%% nothing -- C11's identifiers take them, C23's and C++'s two alone --, each a default word at its place. None was said
+pp_nuls_marked([], []).
+pp_nuls_marked([C|Cs], [U|Us]) :- ( C =:= 0 -> U = 0xDC00 ; U = C ), pp_nuls_marked(Cs, Us).
+pp_rare_char(0xDC00, 'null character ignored', ' [-Wnull-character]') :- !.
+pp_rare_char(C, 'treating Unicode character as whitespace', ' [-Wunicode-whitespace]') :- pp_uspace(C), !.
+pp_rare_char(C, W, Fl) :- ( pp_invisible(C) -> true ; pp_looks_like(C, S) ), catch(ccl_id_cp(more, C), _, fail), dr_hex4(C, H),
+    (   nonvar(S) -> atomic_list_concat(['treating Unicode character <U+', H, '> as an identifier character rather than as \'', S, '\' symbol'], W), Fl = ' [-Wunicode-homoglyph]'
+    ;   atomic_list_concat(['identifier contains Unicode character <U+', H, '> that is invisible in some environments'], W), Fl = ' [-Wunicode-zero-width]' ).
+pp_invisible(C) :- ( C >= 0x2060, C =< 0x2064 ; memberchk(C, [0xAD, 0x200B, 0x200C, 0x200D, 0xFEFF]) ), !.
+pp_looks_like(0x1C3, '!') :- !.
+pp_looks_like(0x37E, ';') :- !.
+pp_looks_like(0xA789, ':') :- !.
+pp_looks_like(C, S) :- C >= 0xFF01, C =< 0xFF5E, D is C - 0xFEE0, char_code(S, D), \+ ( D >= 0'0, D =< 0'9 ; D >= 0'A, D =< 0'Z ; D >= 0'a, D =< 0'z ; memberchk(D, [34, 39, 0'_, 0'`]) ).
 pp_rawc([], St, St1, _, _, Ms, Ms) :- !, ( ( St == in ; St = raw(_) ) -> St1 = St ; St1 = out ).
 pp_rawc([92|R], St, St, _, Len, Ms, Ms0) :- St \== in, St \= raw(_), pp_all_blank(R), !,
     ( R == [], St == lc, nb_current('$dr_wextra', yes), wx_on(comment) -> Ms = [m(Len, 'multi-line // comment', ' [-Wcomment]')|Ms0]   % a line comment that goes on, where a flag asks (1.6.214)
@@ -2299,9 +2341,9 @@ pp_rawc_out([47, 42|R], St1, Tri, Len, Ms, Ms0) :- !, ( R = [47|R1] -> true ; R1
 pp_rawc_out([0'R, 34|R], St1, Tri, Len, Ms, Ms0) :- nb_current('$ccl_lang', cpp), !,   % C++'s raw string, to its end on the line: no escape and no trigraph in it
     ( once(append(D, [40|B], R)) -> append([41|D], [34], Close), pp_rawc(B, raw(Close), St1, Tri, Len, Ms, Ms0) ; pp_rawc([], out, St1, Tri, Len, Ms, Ms0) ).
 pp_rawc_out([39, 39|R], St1, Tri, Len, Ms, Ms0) :- !, length(R, N), C is Len - N, Ms = [m(C, 'empty character constant', ' [-Winvalid-pp-token]')|Ms1], pp_rawc(R, out, St1, Tri, Len, Ms1, Ms0).   % clang's lexer at a constant of no character, wherever the line is lexed: an argument that a macro drops, a #define's body (1.6.196)
-pp_rawc_out([Q|R], St1, Tri, Len, Ms, Ms0) :- ( Q =:= 34 ; Q =:= 39 ), !, pp_rawc(R, str(Q), St1, Tri, Len, Ms, Ms0).
+pp_rawc_out([Q|R], St1, Tri, Len, Ms9, Ms0) :- ( Q =:= 34 ; Q =:= 39 ), !, ( nb_current('$pp_rare', yes), append(B, [Q|R2], R), memberchk(0xDC00, B) -> length(R2, N), Col is Len - N, ( Q =:= 34 -> K = string ; K = char ), atomic_list_concat(['null character(s) preserved in ', K, ' literal'], NW), Ms9 = [m(Col, NW, ' [-Wnull-character]')|Ms] ; Ms9 = Ms ), pp_rawc(R, str(Q), St1, Tri, Len, Ms, Ms0).
 pp_rawc_out([63, 63, C|R], St1, Tri, Len, Ms, Ms0) :- pp_trigraph(C, M), !, pp_tri_say(Tri, M, C, R, R1, Len, Ms, Ms1), pp_rawc(R1, out, St1, Tri, Len, Ms1, Ms0).
-pp_rawc_out([_|R], St1, Tri, Len, Ms, Ms0) :- pp_rawc(R, out, St1, Tri, Len, Ms, Ms0).
+pp_rawc_out([C|R], St1, Tri, Len, Ms, Ms0) :- ( C >= 0x80, pp_rare_char(C, W, Fl) -> length(R, N), Col is Len - N, Ms = [m(Col, W, Fl)|Ms1] ; Ms = Ms1 ), pp_rawc(R, out, St1, Tri, Len, Ms1, Ms0).
 pp_rawc_in([42, 47|R], St1, Tri, Len, Ms, Ms0) :- !, pp_rawc(R, out, St1, Tri, Len, Ms, Ms0).
 pp_rawc_in([47, 42|R], St1, Tri, Len, [m(C, '\'/*\' within block comment', ' [-Wcomment]')|Ms], Ms0) :- \+ R = [47|_], !, length(R, N), C is Len - N, pp_rawc([42|R], in, St1, Tri, Len, Ms, Ms0).   % a `/*/' ends the comment with no word
 pp_rawc_in([_|R], St1, Tri, Len, Ms, Ms0) :- pp_rawc(R, in, St1, Tri, Len, Ms, Ms0).
@@ -2353,7 +2395,7 @@ pp_block_end([], L, E, []) :- E is L + 1000000.
 pp_block_end([line(N, A)|Ls], L, EndN, Ls1) :-
     (   pp_directive_line(A, Body), pp_ws(Body, B1), pp_word(B1, W, _), atom_codes(end, W) -> EndN = N, Ls1 = Ls
     ;   pp_block_end(Ls, L, EndN, Ls1) ).
-pp_raw_lines(F, Raw) :- read_file_to_codes(F, Codes), atom_codes(A, Codes), atomic_list_concat(Raw, '\n', A).
+pp_raw_lines(F, Raw) :- pp_read_text(F, Codes), atom_codes(A, Codes), atomic_list_concat(Raw, '\n', A).
 pp_raw_slice([], _, _, _, []).
 pp_raw_slice([R|Rs], N, From, To, Cs) :-
     N1 is N + 1,
@@ -2698,7 +2740,7 @@ pp_own_include(Path, L) :-
 %% <varargs.h>' and `#include <ia32intrin.h>' built. Its directives are walked at the #include under the macros in force there, to the
 %% first #include that they reach, past which the macros are not known here; an #error met before it is the build's, at its line
 pp_lib_error(Path) :- ( nb_current('$pp_lerr_seen', Ps0) -> true ; Ps0 = [] ), \+ memberchk(Path, Ps0), \+ pp_guarded(Path), nb_setval('$pp_lerr_seen', [Path|Ps0]),
-    catch(read_file_to_codes(Path, Cs), _, fail), atom_codes(A, Cs), atomic_list_concat(Ps, error, A), once(( append(_, [P, _|_], Ps), pp_lerr_hash(P) )), catch(pp_source(Path, Lines), _, fail), pp_lerr(Lines, [], L, M), !,
+    catch(pp_read_text(Path, Cs), _, fail), atom_codes(A, Cs), atomic_list_concat(Ps, error, A), once(( append(_, [P, _|_], Ps), pp_lerr_hash(P) )), catch(pp_source(Path, Lines), _, fail), pp_lerr(Lines, [], L, M), !,
     ( ccl_rc_on -> pp_warn(Path, L, [M], error) ; throw(error(refusal(M, here(Path, L)), _)) ).
 pp_lib_error(_).
 pp_lerr_hash(P) :- ( ( sub_atom(P, _, 1, 0, ' ') ; sub_atom(P, _, 1, 0, '\t') ) -> sub_atom(P, 0, _, 1, P1), pp_lerr_hash(P1) ; sub_atom(P, _, 1, 0, '#') ).
