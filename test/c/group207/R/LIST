@@ -27,3 +27,4 @@ attrscope|w|attrscope2.cpp|-ferror-limit=0
 attrscope|w|attrscope3.cpp|-ferror-limit=0
 cmdfirst|w|cmdfirst.c|-DN=1 -DM=1 -DN=3
 cmdfirst|w|cmdfirst2.cpp|-DN=1 -DM=1 -DN=3
+flagnear|w|flagnear.c|--define-macr=N --asemble -mappletvos-version-mi=16 -stdlb=x -fxyzzy=3 -falign-functons -falign-functons=

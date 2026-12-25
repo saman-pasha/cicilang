@@ -366,7 +366,9 @@ dr_flag_system(S) :- ( nb_current('$ccl_target', target(A, O, _)) -> true ; ccl_
 %% ... said already by the words of its own kind: a feature flag of the other machine, a Darwin version's, -mcpu= on x86-64 (1.6.218; said twice), -moutline-atomics
 dr_flag_said(F) :- ( catch(ccl_cpu_flag_other(x86_64, F, _), _, fail) ; dr_vmin_kind(P, _, _), atom_concat(P, _, F) ; atom_concat('-mtargetos=', _, F) ; atom_concat('-mcpu=', _, F) ; memberchk(F, ['-mno-fmv', '-moutline-atomics', '-mno-outline-atomics']) ), !.
 %% the name of clang's one edit away (its OptTable::findNearest), the first in the list
-dr_flag_near(F, N) :- atom_codes(F, Fc), length(Fc, L), catch(ccl_clang_flag(N, Fms), _, fail), ( memberchk(flag, Fms) ; memberchk(sep, Fms) ), atom_length(N, Ln), D is Ln - L, D >= -1, D =< 1, atom_codes(N, Nc), dr_edit_one(Fc, Nc), !.
+dr_flag_near(F, N) :- sub_atom(F, B, 1, A, '='), !, A > 0, K is B + 1, sub_atom(F, 0, K, _, P), sub_atom(F, _, A, 0, V), dr_flag_near_(P, joined, P1), atom_concat(P1, V, N).   % ... by the name before a value, `--define-macr=N' (1.6.218)
+dr_flag_near(F, N) :- dr_flag_near_(F, alone, N).
+dr_flag_near_(F, Fm, N) :- atom_codes(F, Fc), length(Fc, L), catch(ccl_clang_flag(N, Fms), _, fail), ( Fm == joined -> sub_atom(N, _, 1, 0, '=') ; memberchk(flag, Fms) -> true ; memberchk(sep, Fms) ), atom_length(N, Ln), D is Ln - L, D >= -1, D =< 1, atom_codes(N, Nc), dr_edit_one(Fc, Nc), !.
 dr_edit_one([C|A], [C|B]) :- !, dr_edit_one(A, B).
 dr_edit_one([_|A], [_|A]) :- !.
 dr_edit_one([_|A], A) :- !.

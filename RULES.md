@@ -3069,7 +3069,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   are read. Fixture topics `drvlink`, `fwords`. THE TABLE'S NAMES ARE THE DRIVER'S, NOT ITS COMPLETION'S ALONE (1.6.218):
   `--autocomplete` leaves out each flag with no help and no group, 492 of them, so `-mappletvos-version-min=16`, `-dynamiclib`
   and `--define-macro=N` were unknown arguments. And a flag whose own words another rule says, `-mcpu=` on x86-64 among them,
-  has none of this rule's (`dr_flag_said/1`): it was said twice. The driver gate's checks of the CPU flags' faults and of a
+  has none of this rule's (`dr_flag_said/1`): it was said twice. The nearest name of a flag with a value is asked by the name
+  before its `=`, `did you mean '--define-macro=N'?`. Fixture topic `flagnear`. The driver gate's checks of the CPU flags' faults and of a
   Darwin target's version. (1.6.214, 1.6.218)
 - -H, -E's -dD AND -dI, AND -save-temps (1.6.214): `-H` lists each header that the run enters on the standard error, its depth in dots before the name
   that its lookup made, `.. ./inc/c.h` (`dr_hier/2`, `pp_hier_note/5`: a run of -E's ahead of the build, so that the list stands before the
