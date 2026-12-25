@@ -17710,6 +17710,29 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   1 there (a `cpp_const_fold/2` clause), and in a constexpr function the evaluator runs for it; elsewhere they are false, as
   before. `constexpr bool ce = std::is_constant_evaluated();` was false. `constexpr20.cpp` (C++20's virtual calls, `dynamic_cast`, try blocks, a
   union's member changed and a transient `std::vector` and `std::string` in a constant expression).
+- EVERY OTHER PLACE THAT IS MANIFESTLY CONSTANT-EVALUATED FOLDS SO TOO (1.6.218; [expr.const]/20; `cpp_ce_value/2`, `cpp_ce_bool/2`,
+  `cpp_ce_goal/1` of the program's code): an array's bound, a case's value, an enumerator, a bit-field's width, a template's argument, the
+  condition of `if constexpr`, `explicit(...)` and `noexcept(...)`, a static data member and an object of static storage; `int
+  a[std::is_constant_evaluated() ? 2 : 3];` had 3 elements, `enum { B = std::is_constant_evaluated() ? 3 : 4 };` was 4 and `if constexpr
+  (std::is_constant_evaluated())` took its else, each with no word. An object of a class of the program is constructed by an
+  evaluation of the kind (`cpp_ce_object/2`), and where that one asked and stopped the run time's answer is tried as before; a
+  `constexpr` local whose evaluation asked has the evaluation's value ('$cpp_ice_asked'). `__builtin_is_constant_evaluated()` of the
+  program stays a call, which `cpp_ice_fold/2` answers by the evaluation that asks it and the lowering with false, so that a constexpr
+  function that asks it itself has each caller's answer. The library's own code keeps the run time's. `constev1.cpp`,
+  `constev2.cpp` of `test/c/group196/A`.
+- A CALL OF IT THAT SUCH A PLACE WRITES ITSELF IS CLANG++'S -Wconstant-evaluated (1.6.218; `cpp_ice_said/3`, `cpp_ice_vars/5`,
+  `cpp_ice_members/3`, `cpp_ice_template/2`; `dr_ice_line/5` for the line of the call): `'std::is_constant_evaluated' will always evaluate
+  to 'true' in a manifestly constant-evaluated expression`, of `if constexpr`, `static_assert`, a bound, a case, an enumerator, a width, a
+  member function's `noexcept`, and the initializer of an object of static storage, a constexpr one, a reference and a const integral
+  local; of `&&`, `||` and a conditional the operand that is evaluated alone, by the value of the one that decides; of a class
+  template at its definition where it names no parameter, and of each instance. Its macro's note is said. A template's argument, a free
+  function's `noexcept` and a default argument have none yet. `constev3.cpp`, `constev4.cpp`, `constev5.cpp`.
+- THE WORDS OF AN INITIALIZER THAT THE COMPILER FOLDS (1.6.218; `cpp_folded_words/2` over `ir_dry_words/2`): `constexpr int k = f(1) <<
+  2 + 1;`, `constexpr bool c = !f(2) == 1;` and `constexpr bool d = f(0) || f(3);` said nothing, since the value alone reached the lowering;
+  the initializer is lowered for its words, at file scope, in a block and in a static object. A logical operator's constant is a
+  constexpr function's call too (`ir_logic_const/2`), `use of logical '||' with constant operand`. `foldwords1.cpp`, `foldwords2.cpp`.
+- A BIT-FIELD'S WIDTH THAT NAMES SOMETHING WITH ITS SCOPE (1.6.218; the clause of `ccl_bit_width/2` over a `scoped` name, desugared first):
+  `struct Y { int bf : n::f(3); int dm; };` was refused, `no member named 'bf' in 'Y'`. `bitscope1.cpp`.
 - A file-scope `const` initialized by a CALL is folded TWICE at its declaration (`cpp_fold_const_inits_`): the first
   attempt EMITS the library instances the call runs through (`numeric_limits<size_t>::max()`), and only the second sees
   them. A value past 2^60 is the initializer `int(big(A))`. Else `inline constexpr size_t dynamic_extent` stayed a call
@@ -18108,6 +18131,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   temporary that the global copied, `no matching constructor for initialization of 'B<int>'` with no line; and `auto w =
   B(7);` constructs its class, where the run time's construction took the type `auto`, `not lowered yet: auto`. Fixture
   `convinits.cpp`. (1.6.113)
+- AN OBJECT OF STATIC STORAGE WHOSE INITIALIZER IS A CONSTANT EXPRESSION HAS ITS VALUE BEFORE ANY CODE RUNS ([basic.start.static]/2, constant
+  initialization; 1.6.218; `cpp_static_constant/6`, `cpp_static_value/3`, before the run time's road in `cpp_dynamic_scalars/7` and
+  in a function's static declaration): `extern int a; int b = a; int a = sq(3);` over a constexpr `sq` gave b 0, with no word, where
+  clang++ gives 9 -- a was made at run time, after b --, and so a `constinit` object read by another unit's initializer. A scalar, a
+  pointer, a plain record and an array of them, one of a thread too. An integer is written as the value that its expression has, in that
+  expression's type, so that the lowering says the conversion's words. The evaluation has a budget of its own, 20000 steps where a
+  constexpr object has 200000 (`cpp_eval_budgeted/2`): one that it does not finish is made at run time as before, `int f1 = fib(25);`
+  among them, whose value is the same. `statinit1.cpp`, `statinit2.cpp` of `test/c/group196/A`.
 - A file-scope SCALAR whose initializer needs the run time is initialized dynamically too (C++ only, 0.117): `int g =
   f() * 2;`, `static int h = g + 4;`, `const int k = f();`, `double d = f() / 2.0;`, `Color c = pick();`, `int
   br{f(3)};`, `int *p = &arr[2];`, `int A::v = A::compute() * 2;` were refused by the lowering as `global_init(...)`,
@@ -20682,7 +20713,8 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
 ### Builtins answered
 
 - `cpp_builtin_call/3` answers libc++'s builtins as this compiler can:
-  - `__builtin_is_constant_evaluated` is false, and `__builtin_constant_p` is 0;
+  - `__builtin_is_constant_evaluated` is false in the library's code, the program's a call that the evaluation answers (1.6.218), and
+    `__builtin_constant_p` is 0;
   - `__builtin_operator_new` and `__builtin_operator_delete` are the global allocation and deallocation functions their
     arguments name -- a size, an alignment, the nothrow tag -- as written-out `::operator new` and `::operator delete`
     are (`cpp_operator_new/3`, 0.202: `malloc` and `free` at any arity, an alignment dropped);
