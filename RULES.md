@@ -9144,7 +9144,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the name already (`cpp_ns_not_late/3`), a function's too. Two namespaces' typedefs of one
   name are keyed as a header's are (`cpp_ns_typedef_quals/4`): `typedef int T; namespace n { typedef long T; }` was
   one T. A path whose last segment is a namespace and another namespace's enumeration, `n::t` beside `m::n::t`, is the
-  nearer one's from the namespace of the use. Fixtures `late1.cpp` to
+  nearer one's from the namespace of the use, an array's bound among its uses (`ccl_ns_declares/2`, 1.6.219). Fixtures `late1.cpp` to
   `late3.cpp`, `nstypedef1.cpp`, `nsenum1.cpp` and `nsenum2.cpp` of `test/c/group196/E`. (1.6.196)
 - AN ENUMERATOR WHOSE VALUE IS A CONSTEXPR CALL'S IS ITS OWN ENUMERATION'S (1.6.214; [dcl.enum]/5): the desugaring that
   folds the values notes the tag with them (`cpp_fold_enumerators/6`), a scoped enumeration's never for another's name;
@@ -10482,6 +10482,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   COMPLETE (1.6.196; [temp.inst]/3): `template <class D> struct Crtp { friend bool operator==(const D &a, const D &b) { return a.val() == b.val(); } };` with `struct Im : Crtp<Im>` had its
   friend's body walked while Im was read; the instance was refused with no word, and `i == j` was
   `undeclared('op.eq.2.const_Im_r.const_Im_r')`, in every version. `test/c/group196/E/friendlater1.cpp`. (1.6.196)
+- A BASE'S HIDDEN FRIEND IS FOUND THROUGH THE DERIVED CLASS'S OBJECT (1.6.219; [basic.lookup.argdep]/3.2;
+  `ccl_adl_base/3` in `ccl_adl_note/3`): a class's bases, a virtual one and a class template's instance too, are
+  associated with it. `sum(a, b)` over `template <class D> struct Crtp { friend int sum(const D &, const D &) { ... }
+  }; struct Im : Crtp<Im> { ... };` was `use of undeclared identifier 'sum'`. `friendbase1.cpp` of
+  `test/c/group196/E`. (1.6.219)
 - A BASE THAT IS AN AGGREGATE AND THAT A mem-initializer NAMES (1.6.196; [class.base.init]/7, [dcl.init.aggr];
   `cpp_base_agg/6` at the first base, a later one and a virtual one): `struct Y : X { Y() : X{8} {} };` over `struct X {
   int k; int j = 5; };` was `not lowered yet: base_constructor('X')`, and `Y() : X() {}` left the bytes of X's members
@@ -20448,7 +20453,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   type 'int' with an rvalue of type 'void'` in every version, the end of X(3)'s life the last statement; the value is
   kept beyond its temporaries. A prvalue of a class is the object itself, `({ X(9); }).k`, and an object named last is
   copied, `X d = ({ b; });`, its copy constructor called -- its bits were --, destroyed where the statement ends. The
-  program's code. Fixtures `gnustmt1.cpp` to `gnustmt3.cpp`. (1.6.214)
+  program's code. Fixtures `gnustmt1.cpp` to `gnustmt3.cpp`. A name that the statement expression itself declares is no
+  constant that an assignment to a place in it writes, `*({ int *q = &x; q; }) = 3` (`cpp_assignable/1`; 1.6.219):
+  `gnustmt4.cpp`. (1.6.214)
 - GNU'S typeof OF A CALL IS WALKED AS decltype'S OPERAND (1.6.214; `cpp_type/2`), with no reference:
   `__typeof__(X(8).g()) y = 2.5;`, a lambda's and a function's parameter `__typeof__(b.g()) q` and a template's result
   `__typeof__(T(0) + 1)` were `not lowered yet: specs([typeof(...)])` or a name that nothing declares. Fixtures
@@ -32667,6 +32674,10 @@ in the first topic (The ccllib gate).
   template's dependent call at its instance (`'$ccl_nsh_dep'`). Each use is a note of the item (`cpp_nsh_add/4`), said at the
   file's end with clang++'s correction (`cpp_nsh_fix/3`): one path alone, whose qualifiers are edits, and the name is that one's
   then, as clang++ takes it. Fixtures `J/nsonly1.cpp` to `J/nsonly5.cpp`. (1.6.214)
+  Names that may be a parameter's are asked nothing: a template's
+  head's own, `template <class T, typename T::V * = nullptr>` (`'$ccl_thead'`), a trailing result's (`'$ccl_in_trail'`) and a
+  mem-initializer's, whose parameters the read declares for the body; and `b::b` is the namespace's where one around has the name
+  (`cpp_nsh_space/1`). `E/tmplnet1.cpp`, `E/trailpack1.cpp`, `E/agginit2.cpp`, `E/nsownname1.cpp`. (1.6.219)
 - A TEMPLATE'S MEMBER DEFINED OUT OF ITS CLASS KNOWS THE CLASS'S TYPES: `template <class T> T V<T>::g(T a) { W w = a; ... }` over
   the class's `typedef T W;` was refused, `unknown type name 'W'` (`cpp_rc_unk_of/3`). Fixture `J/nsonly3.cpp`. (1.6.214)
 - A PHASE OR AN ITEM THAT FAILS WITH NO WORD OF ITS OWN KEEPS THE ERRORS FOUND BEFORE IT: `Q::~Q() { }` over n's Q was `not

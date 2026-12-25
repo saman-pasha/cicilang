@@ -1595,12 +1595,13 @@ ir_undeclared(N) :- ir_fail(undeclared(N)).
 %% value' with the note of its declaration, of a typedef or an alias `unexpected type name 'I': expected expression', of a class template `use of class
 %% template 'Q' requires template arguments'; `C::V' and `Q<int>' ask the `(' of a cast, and `C::m' of a data member is no use of one. They were `use of
 %% undeclared identifier' or `not lowered yet: undeclared('C.V')'
-ir_type_no_value(N, W) :- atom(N), \+ ( nb_current('$ir_line', L), nb_setval('$cpp_line', L), catch(cpp_named_later(N), _, fail) ), ( ir_type_no_value_(N, W0) -> W = W0 ; atomic_list_concat(Ps, '.', N), append(Cs, [M], Ps), Cs \== [], atomic_list_concat(Cs, '.', C), ir_class_member_value(C, M, W) ), !.
+ir_type_no_value(N, W) :- atom(N), \+ ir_tname_refused(N), \+ ( nb_current('$ir_line', L), nb_setval('$cpp_line', L), catch(cpp_named_later(N), _, fail) ), ( ir_type_no_value_(N, W0) -> W = W0 ; atomic_list_concat(Ps, '.', N), append(Cs, [M], Ps), Cs \== [], atomic_list_concat(Cs, '.', C), ir_class_member_value(C, M, W) ), !.
 ir_type_no_value_(N, type_wants_paren) :- ir_tname_path(N), catch(cpp_class_l(N, _), _, fail), !.   % `C::N', named by its path
 ir_type_no_value_(N, W) :- catch(cpp_class_l(N, _), _, fail), !, ir_tname_text(N, S), W = with_notes(type_no_value(S), [n(class(S), ['declared here'])]).
 ir_type_no_value_(N, type_name_value(S)) :- catch(ccl_typedef_of(N, _), _, fail), !, ir_tname_text(N, S).
 ir_type_no_value_(N, W) :- catch(cpp_class_template(N, _, _), _, fail), !, ir_tname_text(N, S), W = with_notes(template_no_args(S), [n(class(S), ['template is declared here'])]).
 ir_type_no_value_(N, W) :- ( catch(ccl_tag(N, _), _, fail) -> true ; catch(ccl_tab_member('$ccl_tags', N, _), _, fail) ), !, ir_tname_text(N, S), W = with_notes(type_no_value(S), [n(class(S), ['declared here'])]).
+ir_tname_refused(N) :- sub_atom(N, _, _, _, '.blktd_'), nb_current('$ccl_soft', Es), is_list(Es), ir_tname_text(N, S), atomic_list_concat(['redefinition of \'', S, '\' as different kind of symbol'], M), member(error(refusal(M, _), _), Es), !.   % `int a; typedef int a; (void)a;', refused at the typedef
 ir_tname_path(N) :- atomic_list_concat([_, _|_], '.', N), \+ sub_atom(N, _, _, _, '.local_'), \+ catch('$cpp_type_ns'(N, _), _, fail).
 ir_tname_text(N, S) :- ( member(X, ['.local_', '.blktd_']), sub_atom(N, B, _, _, X), B > 0 -> sub_atom(N, 0, B, _, N1) ; N1 = N ), atomic_list_concat(Ps, '.', N1), last(Ps, S).   % the name as it was written
 ir_class_member_value(C, M, type_wants_paren) :- catch(cpp_class_typedef(C, M, _), _, fail), !.
