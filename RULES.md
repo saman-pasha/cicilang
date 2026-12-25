@@ -3142,7 +3142,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - THE NOTE OF WHAT A REFUSED WRITE FINDS CONST (1.6.196; `dr_en_const/3`, `dr_en_method/3`): a reference's and a
   structured binding's name has `variable 'c' declared const here`, as a plain object has, and a member that a const
   member function writes `member function 'n::S::f' is declared const here`, with the scopes around the function; a
-  template's class says none. Fixture `constnote1.cpp`. (1.6.196)
+  template's class says none. Fixture `constnote1.cpp`. (1.6.196) THE NAME OF A DECLARATOR IN PARENTHESES HAS ITS NOTES (1.6.214;
+  `dr_en_ptr_paren/3` in `dr_en_declares/1`, `dr_en_const_member/4`): `int (*const pf)(void)`, a block's `void (^const b)(void)` and a
+  member's, `previous definition is here` of `int (*pg)(void)` too, where the statement read back from the name ended at the `(`; the type
+  stands before it, a word of one or a typedef's name. `test/c/group207/R/parendecl.c`.
 
 ## The lexers
 
@@ -3661,7 +3664,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   parameter and a member are none; a declaration after the pragma alone, a use before it and a local of the name build,
   as clang builds them -- a member's and a parameter's name before the pragma, and a local object and a local pointer to
   a function after it, which the depth of the tokens' brackets and the frames of the scope tell apart, the 1.6.101
-  check. C alone. A function's name taken as a value is not refused (Not done). `driver.sh`'s checks. (1.6.98)
+  check. C alone. A function's name taken as a value is 1.6.103's rule, below. `driver.sh`'s checks. (1.6.98)
 - ... AND IN THE PROGRAM'S OWN HEADER BESIDE THE ALIAS'S DECLARATION, AND GCC'S `alias` ON A DECLARATION THERE (1.6.102;
   lowering 265; `ir_hdr_item/7`, `ir_hdr_alias/2`): a header's declaration of a name that `#pragma weak A = B` or
   `__attribute__((alias("B")))` makes an alias -- by the declarator's type or by the specifiers' -- is the alias of its
@@ -3677,6 +3680,16 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   incompatible result type ...` --, where it built; a local of the name and a use before the pragma build as before. A
   read that holds such a name is not kept in the store (`ccl_read_file_/3`), which would serve it with no list of the
   names. The driver gate's checks of 1.6.103. (1.6.103)
+- ... AND THE ALIAS IS THERE ONCE ITS TARGET IS DECLARED (1.6.214; clang's DeclApplyPragmaWeak; `ccl_weak_decls/5` and `'$ccl_weak_occ'` of
+  `ccl_weak_pass/3`, kept with a read by `ccl_weak_saved/1`): of a pragma before its target, a declaration of the alias's name between
+  the two is the file's own, and one after both is the alias's. A name used after both has clang's notes of the two that the lookup finds
+  (`ccl_weak_notes/4`), the function's by value too, in a file's initializer (`ir_gitem_type/2`, where it was built with no word) and
+  under `&`. A DECLARATION AFTER THE ALIAS (`ccl_redef_weak/4`): a function's prototype is the alias's and its definition `redefinition
+  of 'w1'` with the note at the pragma, an object's is the alias's where the file did not name it before, and `redefinition of 'v1' as
+  different kind of symbol` where it did; the alias's own mark made each prototype a definition, and `int w1(void);` after the pragma
+  was refused. A NAME THAT THE FILE DEFINES BEFORE THE ALIAS IS THERE IS THE FILE'S OWN (`ccl_weak_own/2`): `int v1; int g(void) { return
+  v1; }` reads v1's zero, where it read the alias's target. The error of the first ambiguous name ends its statement: a second one of
+  the same statement is not said (Not done). `test/c/group207/R/weakdefs.c`, `weakown.c`, `weakvalue.c`. (1.6.214)
 - ... AN ALIAS OF A TARGET THAT NOTHING DECLARES IS NONE (1.6.196; clang's ActOnPragmaWeakAlias): `int h2(void) { ...
   }` then `#pragma weak h2 = g2` leaves h2 as it is, where its call was `ambiguous` (`ccl_weak_dead/1`: no token of
   the file names the target at file scope and no header declares it). THE IDENTIFIER THAT WAITS, a plain pragma's name
@@ -5288,8 +5301,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   first, where the lowering meets an assignment's right operand before its left one, but in a declaration at file scope, which says its
   parameters' types before its result's and an object's initializer before its type, `Td g(Td2 x);`, `Td a = sizeof(Td2);`
   (`dr_dep_opens/2`, `ir_dep_vars/4`, `deptd2.c`, `deptd3.c`), and `_Alignof(old)` old's word before its own GNU word
-  (`dr_dep_aligned/3`, `alignord1.c`). A USE OF A TAG BEFORE THE DECLARATION THAT HAS THE ATTRIBUTE says none (1.6.214, `ir_dep_later/2`,
-  `depearly1.c`): `struct S; void f(struct S *);` before `struct __attribute__((deprecated)) S { int a; };`. C++'s members, enumerators,
+  (`dr_dep_aligned/3`, `alignord1.c`). A USE OF A TAG BEFORE THE DECLARATION THAT HAS THE ATTRIBUTE says none (1.6.214, the driver's `dr_dep_early/5`,
+  `depearly1.c`): `struct S; void f(struct S *);` before `struct __attribute__((deprecated)) S { int a; };`, where one file holds both; the
+  lowering asked the lines alone, and a header's tag, its attribute on line 11, was not said on line 9 of the file that includes it. C++'s members, enumerators,
   typedefs and classes are the file tokens' and the read's (below). `unavail1.c`, `unavail2.cpp`.
 - A VECTOR'S ATTRIBUTE AMONG THE SPECIFIERS IS THEIR TYPE'S (1.6.196; GCC's manual, Attribute Syntax; clang's
   distributeTypeAttrs; `ccl_vec_specs/2`): `int __attribute__((vector_size(16))) *p` is a pointer to a vector and `int
@@ -27342,7 +27356,8 @@ in the first topic (The ccllib gate).
   typedef of another type than a pointer to a record or to void, and `... may be put on a typedef only; attribute is
   ignored` of any other declaration, at the declarator's name. `subj3.c` to `subj7.cpp`. Before a declaration of a tag
   alone, `__attribute__((packed)) struct B { char c; };`, or of a type and nothing, it has the declaration's own word
-  alone, the declaration's other lists read past, where it had both (`dr_uattr_alone/1`, 1.6.214; `group196/D` packedlead,
+  alone, the declaration's other lists read past, where it had both (`dr_uattr_alone/1`, 1.6.214; a list after a body's own specifiers is
+  the record's, `struct Y { char c; } const __attribute__((packed));`, `test/c/group207/R/packafter.c`; `group196/D` packedlead,
   `group196/C` packlone).
 - ... CLANG'S ERRORS OF AN ATTRIBUTE'S ARGUMENTS (1.6.169; clang's `checkAttributeNumArgs` and its parse of a string
   argument; `dr_uattr_gitems/2`, `dr_uattr_form/4`, `dr_uattr_iwords/6`, `dr_uattr_arg_words/6`, `ccl_attr_args/6`,
@@ -27707,6 +27722,11 @@ in the first topic (The ccllib gate).
   apart both named the name, and the file was taken; a member's and an enumerator's name stand in braces, a tag's far
   above an attribute after its body. They were said at the statement's first line. The driver gate's checks of 1.6.125.
   (1.6.125)
+- ... A DESIGNATED MEMBER'S WORD STANDS WHERE ITS LIST ENDS (1.6.214; clang's InitListChecker, which walks a list once it is read;
+  `dr_dep_desig/4`): `struct S t = { .b = E2 };` is E2's word and then b's, the end that of the outermost list and a compound literal's its
+  own; the order of one statement's words put b first. AND AN ARRAY'S ITEM BY A DESIGNATOR OF SEVERAL STEPS (`ir_dep_steps/5`,
+  `ir_dep_init_elems/4`): `[1].d = 4` names d, and `[1].p = { .b = 4 }` the members of its braced list; both said nothing.
+  `test/c/group207/R/depdesig.c`, `depsteps.c`. (1.6.214)
 - ... WHAT 1.6.125 LEFT OF A DEPRECATED NAME IN C (1.6.196; clang's DiagnoseUseOfDecl, getAvailabilityFromDecl). IN AN OPERAND THAT THE
   READ FOLDS OR DROPS (the reader's `ccl_dep_at/3`, `ccl_dep_bound/3`, `ccl_dep_generic/5`, `ccl_dep_in/2`): an array's bound, a bit-field's
   width, an enumerator's value, an alignment's argument, a static assertion among members, `typeof`'s operand, `_Generic`'s controlling
@@ -30068,7 +30088,8 @@ in the first topic (The ccllib gate).
   its own with a pointer to where it lives, which a scope's end hands to `_Block_object_dispose` as a defer does; the descriptor holds the size, the
   signature in Objective-C's encoding (`ccl_block_encoding/2`) and, where a captured value is a block or a __block variable, the functions that copy and
   release it. A static local that a literal names is the file's. A block converts to `void *` and to a block of its type alone (`blk_misfit/4`), it has no
-  arithmetic, no ordered comparison, no `*` and no `[]` (`blk_op_bad/2`), an array is not captured, a captured copy is not assigned, and a literal that
+  arithmetic, no ordered comparison, no `*` and no `[]` (`blk_op_bad/2`, the operand by its unqualified type, `blk_rvalue/2`), a const one is not
+  assigned, by a typedef's const too (`ir_top_const/1`, `ccl_add_quals/3`; `test/c/group207/R/constblock.c`), an array is not captured, a captured copy is not assigned, and a literal that
   captures is not returned, each in clang's words. In C++ a member that a literal names, an object of a class captured, a lambda in a literal and a literal
   in a template are refused by name. The program links with the blocks runtime, as clang's does. Fixture topic `blocks`. (1.6.214)
 - AN OBJECT DECLARED ELSEWHERE WHOSE ONE USE IS A CONSTANT'S ADDRESS IS DECLARED IN C++ TOO (1.6.214; `ir_gconst/3`, `ir_glval/4`): `extern int g; int *q = &g;`
@@ -32976,6 +32997,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT FUNCTION MULTIVERSIONING LEAVES (1.6.214, library(ccl_mv)): a member function's and a namespace's versions are a redefinition; the old alias
   `f.ifunc` of a function of clones; GCC's cpu_dispatch and cpu_specific; a versioned function's address in C, which clang refuses; aarch64's word of
   a list whose entries change no code; and SVE's types, so that a version of aarch64 cannot use <arm_sve.h>.
+- AN AMBIGUOUS NAME OF A `#pragma weak` ALIAS ENDS ITS STATEMENT (1.6.214): `return l1() + o1;` of two such names has the first one's error
+  alone, where clang says both (`ccl_use_note/3`, a refusal of the read).
 - WHAT BLOCKS LEAVE (1.6.214, library(ccl_blocks)): in C++, a literal that names a member of its class or `this`, captures an object of a class, holds a
   lambda, stands in a template or whose result type only the classes give, each refused by name; an error of a `^` without -fblocks is said once a line;
   and the names of the helper functions are not clang's, which no other unit asks.
