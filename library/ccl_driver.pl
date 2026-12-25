@@ -2017,7 +2017,7 @@ dr_syn_walk([tok(kw, return, _), tok(p, '{', L)|_], _, _, _, _, L, ['expected ex
 dr_syn_walk([tok(id, _, L), tok(p, '=', _)|_], _, [r(_)|_], [_|_], _, L, ['expected '';'' at end of declaration list']) :- \+ ccl_lang(cpp), !.
 dr_syn_walk([V, tok(p, O, _)|_], P, St, H, _, L, ['expected '';'' at end of declaration list']) :- \+ ccl_lang(cpp), V = tok(p, C, L), H = [_|_], ( C == ']' -> O == '=' ; C == ')', memberchk(O, ['=', '{']) ), dr_syn_stack(V, P, St, H, [r(_)|_], _), !.
 %% ... A NAME THAT NAMES NO TYPE BEFORE TWO MORE (1.6.214; clang's ParseImplicitInt): `x U y;' is the type's error, U is what it declares and the `;' is missing after it; C's statement has another word
-dr_syn_walk([tok(id, N, L), tok(id, _, _), tok(Kt, G, _)|_], s(P, _, _), St, _, _, L, ['unknown type name ''', N, '''']) :- ( Kt == id -> true ; memberchk(G, ['*', '&', '&&']) ), \+ dr_syn_type_name(N),
+dr_syn_walk([tok(id, N, L), tok(id, _, _), tok(Kt, G, _)|_], s(P, _, _), St, _, _, L, ['unknown type name ''', N, '''']) :- ( Kt == id -> true ; memberchk(G, ['*', '&', '&&']) ), \+ dr_syn_type_name(N), \+ ( nb_current('$ccl_src_file', F9), catch(dr_typo_use(F9, L, N, _, none), _, fail) ),
     ( P = tok(kw, typedef, _) -> true ; ( P == none -> true ; P = tok(p, X, _), memberchk(X, [';', '{', '}']) ), ( St == [] -> true ; St = [n|_] -> true ; ccl_lang(cpp), St = [b|_] ) ), !.
 %% ... A TYPEDEF'S DECLARATOR WITH NO `;' AFTER IT BEFORE A NAME, `typedef int *T' and `T y;' on the next line (1.6.214): the names that the item declared were lost
 dr_syn_walk([V, tok(id, V2, _)|_], P, St, H, _, L, [W]) :- H = [tok(kw, typedef, _)|_], \+ dr_syn_attr_name(V2), ( V = tok(id, _, L), St1 = St, dr_syn_td_before(P) ; V = tok(p, C, L), memberchk(C, [']', ')']), dr_syn_stack(V, P, St, H, St1, closed(_)) ), ( ( St1 == [] ; St1 = [n|_] ) -> W = 'expected \';\' after top level declarator' ; St1 = [b|_], W = 'expected \';\' at end of declaration' ), !.
@@ -2168,7 +2168,7 @@ dr_syn_side([], V, T, H, none, L, ['expected '';'' after top level declarator'])
 %% ... after an operator, a return, a call's `(' or `,', a subscript's `[' or an initializer's `{' or `,'; a declaration's `*', a default template argument's and an alias's `=' want none
 dr_syn_wants_operand(return, _, St, _) :- memberchk(b, St).
 dr_syn_wants_operand('=', _, _, H) :- !, \+ ( H = [tok(kw, K, _)|_], memberchk(K, [using, template, typename, class, concept]) ), \+ memberchk(tok(p, '<', _), H), \+ dr_syn_in_angle.
-dr_syn_wants_operand(O, _, _, _) :- memberchk(O, ['+', '-', '/', '%', '|', '^', '||', '==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', '!', '~', '?']), !, \+ dr_syn_in_angle.
+dr_syn_wants_operand(O, _, St, H) :- ( H \== [] -> true ; memberchk(b, St) ), memberchk(O, ['+', '-', '/', '%', '|', '^', '||', '==', '!=', '<=', '>=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', '!', '~', '?']), !, \+ dr_syn_in_angle.
 dr_syn_wants_operand(O, P, [b|_], H) :- memberchk(O, ['*', '&', '&&', '<<', '>>']), !, ( H == [] -> memberchk(O, ['*', '&']) ; true ), \+ ( dr_syn_decl_head(H), \+ memberchk(tok(p, '=', _), H) ), ( H == [] -> true ; dr_syn_operand_end(P) ), \+ dr_syn_in_angle.
 dr_syn_wants_operand('[', P, [b|_], H) :- !, H \== [], \+ dr_syn_decl_head(H), P = tok(id, _, _).
 dr_syn_wants_operand('{', P, _, _) :- !, P = tok(p, '=', _).
