@@ -729,6 +729,10 @@ cpp_ptr_decay(_, AT, AT).
 %% string, and `optional''s copy MOVED the source's string out (its size read 0 after the copy)
 cpp_lvalue_deep(A) :- cpp_lvalue(A), !.
 cpp_lvalue_deep(A) :- cpp_deep_form(A, A1), cpp_lvalue(A1), !.
+%% ... A CALL THAT IS DESUGARED ALREADY, of a function whose result is a value, is its own form (1.6.233): its arguments were walked again at each level of
+%% `O(r / "a" / "b" / "c") << "h"', six times as long with each operator more -- std::ofstream(p / "a" / "b" / "c") took minutes
+cpp_value_call(call(id(F), _)) :- atom(F), once(sub_atom(F, _, _, _, '.')), catch(ccl_declared(F, fn(R, _, _)), _, fail), nonvar(R), R \= ref(_, _), R \= rref(_, _), !.
+cpp_deep_form(A, A) :- cpp_value_call(A), !.
 cpp_deep_form(A, A1) :- A \= move(_), A \= call(scoped(_, move), _), cpp_caller_ctx(Ctx, Class), ccl_global('$cpp_temps', Ts, none),
     ( catch(cpp_in_class(Class, cpp_expr(Ctx, A, A1)), E, ( cpp_trace(lvalue_deep_refused(E)), fail )) -> true ; A1 = A ), ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ),
     A1 \== A.

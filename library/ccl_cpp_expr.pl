@@ -2002,10 +2002,10 @@ cpp_new_objects(Ctx, Spec, T, C, N1, Items, E) :-
     ( Ck > 0 -> CkOff is Ck - 8, Cookie = [expr(0, assign('=', deref(cast(ptr([], SizeT), bin('+', id(Raw), int(CkOff)))), id(Nv)))] ; Cookie = [] ),
     ccl_gensym('$abuilt', Bt), cpp_new_items(Items, T, P, Bt, Placed, K), ( length(Made, K) -> cpp_bound_excess(arr(N1, T), Made) ; true ),
     ( cpp_dtor(C, _) -> cpp_member_dtor(T, index(id(P), id(Bt)), 0, Ds) ; Ds = [] ),   % AN ELEMENT'S CONSTRUCTOR THAT THROWS (0.201; [expr.new]/26, [except.ctor]/3): the elements built destroyed, the last first, and the block given back, by a cleanup the unwinding alone runs (eh_cleanup) -- `new T[5]' left them built and its memory taken
-    Size = bin('+', int(Ck), bin('*', id(Nv), sizeof_type(T))), cpp_alloc_call(Spec, T, Size, Raw, Call, Undo0, NT),
+    Size = bin('+', int(Ck), bin('*', id(Nv), sizeof_type(T))), cpp_alloc_call(Spec, T, Size, Raw, Call, Undo0, NT), ( catch(ck_has_own_array(T), _, fail) -> ( NT == yes -> Mz = nzeroed(Size) ; Mz = zeroed(Size) ) ; Mz = garbage ),
     ( Undo0 == none -> Free = [] ; Free = [expr(0, Undo0)] ),
     Undo = eh_cleanup(0, block([while(0, bin('>', id(Bt), int(0)), block([expr(0, predec(id(Bt)))|Ds]))|Free])),
-    Head = [declaration(0, none, SizeT, [var(Nv, SizeT, '$cpp_walked'(N1))]), declaration(0, none, CharT, [var(Raw, CharP, alloc(garbage, CharT, Call))])],
+    Head = [declaration(0, none, SizeT, [var(Nv, SizeT, '$cpp_walked'(N1))]), declaration(0, none, CharT, [var(Raw, CharP, alloc(Mz, CharT, Call))])],
     (   cpp_items_cover(N1, K) -> Loop = []   % a constant bound the items cover asks no default constructor ([dcl.init.aggr]/5: no element is left)
     ;   Loop = [for(0, decl(SizeT, [var(I, SizeT, int(K))]), bin('<', id(I), id(Nv)), postinc(id(I)),
                     block([expr(0, new_at([addr(index(id(P), id(I)))], new(T, []))), expr(0, preinc(id(Bt)))]))] ),
@@ -5344,7 +5344,7 @@ cpp_global_placement(N0, P) :- cpp_new_node_type(N0, K, T0), cpp_free_operator(K
 cpp_new_block(Spec, T, Mode, P, Inits, stmt_expr(block(Ss))) :-
     ( Inits = [expr(_, assign('=', deref(id(P0)), compound_lit(_, _)))], P0 == P, catch(ck_owner_in_type(T), _, fail), cpp_own_pointer(ptr([], T), PT) -> true ; PT = ptr([], T) ),   % a plain record that owns, `new msg{strdup(s), 1}' (1.6.214): the block is an owner's from its birth, and its item was `no owner behind: '*$new''
     S = sizeof_type(T), cpp_alloc_call(Spec, T, S, P, Call, Undo, NT),
-    ( Mode == zeroed -> ( NT == yes -> M = nzeroed(S) ; M = zeroed(S) ) ; M = garbage ),
+    ( ( Mode == zeroed ; catch(ck_has_own_array(T), _, fail) ) -> ( NT == yes -> M = nzeroed(S) ; M = zeroed(S) ) ; M = garbage ),   % an own array is zero at its birth (1.6.233): the constructor's `b[i] = nullptr;' freed what the block held before
     Decl = declaration(0, none, T, [var(P, PT, alloc(M, T, Call))]),
     ( Undo \== none, Inits \== [] -> Body = [eh_cleanup(0, block([expr(0, Undo)]))|Inits] ; Body = Inits ),
     (   NT == yes, Body \== [] -> Ss = [Decl, if(0, id(P), block(Body), none), expr(0, id(P))]
