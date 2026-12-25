@@ -2769,11 +2769,16 @@ ir_type_text(T, S) :- compound(T), ir_holds_anon(T), catch(ir_anon_placed(T, T2)
 ir_type_text(base(Q, [union(Tag, _)]), Text) :- ccl_lang(cpp), atom(Tag), Tag \== anon, catch(ccl_resolve_type(base([], [typedef(Tag)]), base(_, [union(Tag1, _)])), _, fail), Tag1 == Tag, !,
     ir_type_text(base(Q, [typedef(Tag)]), Text).   % C++'s union by its name, as a struct (1.6.196)
 ir_type_text(T, Text) :- compound(T), catch(ck_sub_term(N, T), _, fail), atom(N), sub_atom(N, _, 11, _, '_GLOBAL__N_'), !, catch(ck_c_type_text(T, T0), _, fail), atom(T0), ir_anon_ns_off(T0, Text).   % A TYPE OF AN UNNAMED NAMESPACE AS IT IS WRITTEN (1.6.196): `K k = 3;' is of `'K'', a named one's of `'n::Q'', where the words had the unit's own name, `'_GLOBAL__N_qn9pff.K'', another in each run
+ir_type_text(T, Text) :- compound(T), catch(ck_sub_term(N, T), _, fail), atom(N), sub_atom(N, B, _, _, '.local_'), B > 0, !, catch(ck_c_type_text(T, T0), _, fail), atom(T0), ir_local_off(T0, Text).   % a block's enumeration by the name that the program writes (1.6.214)
 ir_type_text(T, Text) :- compound(T), T \= base(_, _), ccl_lang(cpp), ir_records_bare(T, T1), T1 \== T, !, ir_type_text(T1, Text).   % ... under a pointer, a reference and an array (1.6.196): `'St *'', where the words said `'struct St *''
 ir_type_text(base(Q, [union(Tag, Ms)]), Text) :- ccl_lang(cpp), atom(Tag), Tag \== anon, catch(ck_c_type_text(base(Q, [union(Tag, Ms)]), T0), _, fail), sub_atom(T0, B, 6, A, 'union '), !, sub_atom(T0, 0, B, _, H), sub_atom(T0, _, A, 0, R), atom_concat(H, R, Text).   % C++'s name alone, as a class's (1.6.196)
 ir_type_text(base(_, [struct(anon, _)]), 'struct <unnamed>') :- !.   % a struct with no tag, which a typedef names (0.288: the term was printed)
 ir_type_text(base(_, [union(anon, _)]), 'union <unnamed>') :- !.
 ir_type_text(T, Text) :- ( catch(ck_c_type_text(T, Text0), _, fail) -> Text = Text0 ; Text = T ).
+ir_local_off(T, Text) :- sub_atom(T, B, _, A, '.local_'), !, sub_atom(T, 0, B, _, H), sub_atom(T, _, A, 0, R), atom_codes(R, Cs), ir_local_tail(Cs, Ds), atom_codes(R1, Ds), ir_local_off(R1, R2), atom_concat(H, R2, Text).
+ir_local_off(T, T).
+ir_local_tail([C|Cs], Ds) :- ( C >= 0'0, C =< 0'9 ; C >= 0'a, C =< 0'z ; C =:= 0'_ ), !, ir_local_tail(Cs, Ds).
+ir_local_tail(Cs, Cs).
 ir_records_bare(base(Q, [S]), base(Q, [typedef(Tag)])) :- compound(S), ( S = struct(Tag, Ms) ; S = union(Tag, Ms) ), Ms \== none, atom(Tag),   % one that the program writes `struct pt *' keeps its word
     Tag \== anon, catch(ccl_resolve_type(base([], [typedef(Tag)]), base(_, [S1])), _, fail), compound(S1), arg(1, S1, Tag1), Tag1 == Tag, !.
 ir_records_bare(ptr(Q, X), ptr(Q, Y)) :- !, ir_records_bare(X, Y).
@@ -6074,7 +6079,7 @@ ir_ginit_term(bin(Op, _, _)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']
 ir_ginit_term_warn(not(E)) :- !, ir_ginit_truth_warn(E).
 ir_ginit_term_warn(cond(C, _, _)) :- !, ir_ginit_truth_warn(C).
 ir_ginit_term_warn(bin(Op, A, B)) :- memberchk(Op, ['&&', '||']), !, ir_ginit_truth_warn(A), ir_ginit_truth_warn(B).
-ir_ginit_term_warn(bin(Op, A, B)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), !, ( catch(( ccl_type_of(A, TA), ccl_type_of(B, TB) ), _, fail) -> ir_cmp_warn(Op, A, TA, B, TB) ; true ).
+ir_ginit_term_warn(bin(Op, A, B)) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), !, ( A = not(_) -> true ; catch(( ccl_type_of(A, TA), ccl_type_of(B, TB) ), _, fail) -> ir_cmp_warn(Op, A, TA, B, TB) ; true ).
 ir_ginit_term_warn(bin(Op, A, B)) :- catch(ccl_type_of(A, TA), _, fail), catch(ccl_type_of(B, TB), _, fail), !, ( Op == '+' -> ir_str_plus_warn(A, B) ; true ), ir_arith_warn(Op, A, TA, B, TB), ir_int_fp_operands(Op, A, TA, B, TB).
 ir_ginit_term_warn(neg(E)) :- catch(ccl_type_of(E, T), _, fail), !, ir_neg_warn(E, T).
 ir_ginit_term_warn(cast(base(_, [float]), float(F))) :- !, ir_lit_mag_float(F).
@@ -8964,7 +8969,7 @@ ir_tdefs :- nb_current('$cpp_tdefs', Fs), Fs = [_|_], !, nb_setval('$cpp_tdefs',
 ir_tdefs.
 ir_tdef_one(e(E, Nt, L)) :- !, ir_tdef_err(E, Nt, L).
 ir_tdef_one(t(Kd, F, Xs)) :- ir_tdef_forms(F), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_tdef_words', []), F = function(_, _, _, N, _, _, _),
-    ( catch(\+ \+ ( ccl_items_note([F]), ir_item(F) ), Er, ( nb_setval('$ir_tdef_er', Er), fail )) -> Bad = no ; nb_setval('$ir_tdef_words', []), Bad = yes ), nb_getval('$ir_tdef_words', New0), ( Kd == const -> findall(W, ( member(W, New0), ir_warn_no_cfg(W) ), New) ; New = New0 ), ir_warn_split(New, Now, Late0), ( Kd == held -> Late = [] ; Late = Late0 ),
+    ( catch(\+ \+ ( ccl_items_note([F]), ir_item(F) ), Er, ( nb_setval('$ir_tdef_er', Er), fail )) -> Bad = no ; nb_setval('$ir_tdef_words', []), Bad = yes ), nb_getval('$ir_tdef_words', New0), ( Kd == const -> findall(W, ( member(W, New0), ir_warn_no_cfg(W) ), New) ; Kd == folded -> findall(W, ( member(W, New0), \+ ( arg(1, W, W1), ir_word_core(W1, comma_left) ) ), New) ; New = New0 ), ir_warn_split(New, Now, Late0), ( Kd == held -> Late = [] ; Late = Late0 ),
     nb_setval('$ir_warnings', []), nb_setval('$ir_fn', N), findall(DN-DT, ( ck_sub_term(D, F), ( D = param(DT, DN) ; D = param(DT, DN, _) ; D = var(DN, DT, _) ), atom(DN) ), DTs), nb_setval('$ir_tdef_tys', DTs), forall(member(X, Xs), ( catch(ir_tdef_form(X), _, fail) -> true ; true )), nb_setval('$ir_tdef_tys', none), nb_getval('$ir_warnings', Sy0), reverse(Sy0, Sy), ir_tdef_among(Sy, Now, Now1), ( nb_current('$dr_wextra', yes), F = function(FL, _, _, _, _, _, _), catch(wx_pat_take(FL, Now1, Now2), _, fail) -> true ; Now2 = Now1 ), append(Now2, Late, All), append(Now1, Late0, All0),
     findall(D, ( member(D, All0), D = w(W, _, WL), ( ir_tdef_only(W) -> true ; ir_tdef_const(W, WL, F) ) ), Ds), nb_getval('$ir_tdef_said', Ds0), append(Ds, Ds0, Ds1), nb_setval('$ir_tdef_said', Ds1),
     reverse(Ws, F0), ( nb_current('$ir_errs', yes) -> ir_tdef_among(All, F0, F1) ; ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ), ir_warn_globals(All, Bs, F0, F1) ), reverse(F1, Ws1), nb_setval('$ir_warnings', Ws1),
