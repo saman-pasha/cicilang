@@ -789,7 +789,7 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     ;   VPtr = [] ),
     append(VPtr, Data0a, DataA), cpp_class_put(C, cls(Base, DataA, Ms, Statics, Defaults, Slots)),
     (   Later == no -> Data = DataA
-    ;   cpp_declare_members(Ms, C), cpp_declare_statics(Statics, C),   % the class's functions and statics declared first, as a typedef resolved after the registration finds them
+    ;   cpp_statics_early(Statics, C), cpp_declare_members(Ms, C), cpp_declare_statics(Statics, C),   % the class's functions and statics declared first, as a typedef resolved after the registration finds them
         ( cpp_member_types(Data0a, Data0) -> true ; cpp_refuse(L, member_types(C)) ), cpp_keep_unfolded(Data0a, Data0, Data0k), append(VPtr, Data0k, Data),
         retractall('$cpp_cls'(C, _)), retractall('$cpp_clsl'(C, _)), retractall('$cpp_sfn'(C, _)), retractall('$cpp_decl'(C, _, _, _)), cpp_class_put(C, cls(Base, Data, Ms, Statics, Defaults, Slots)) ),   % the record REPLACED
     cpp_note_late(C, Data),   % a member's bound that waits for the functions (1.6.214)
@@ -802,7 +802,7 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     cpp_empty_vbases_laid(L, C, Data2),   % an empty virtual base this model cannot move refused by name (0.235)
     ( '$cpp_union'(C) -> Tagged = [union_tag|Data2] ; Tagged = Data2 ), ccl_note_tag(C, Tagged),
     ( cpp_nv_form(C, Data2, NVData) -> cpp_nv_tag(C, NV), ccl_note_tag(NV, NVData) ; true ),   % the struct (or UNION) it becomes, in the table at once: its members have types while its methods are walked
-    cpp_in_class(C, ( cpp_with_sigdecl(C, cpp_declare_members(Ms, C)), cpp_declare_statics(Statics, C) )).   % its signatures name instances of its own template as names only (cpp_sig_waits, 0.136)
+    cpp_in_class(C, ( cpp_statics_early(Statics, C), cpp_with_sigdecl(C, cpp_declare_members(Ms, C)), cpp_declare_statics(Statics, C) )).   % its signatures name instances of its own template as names only (cpp_sig_waits, 0.136)
 %% A MEMBER WITH AN ELLIPSIS BESIDE ONE OF THE SAME PARAMETERS AND QUALIFIERS WITHOUT IT IS AN OVERLOAD OF ITS OWN (1.6.38;
 %% [dcl.fct]/4, [over.load]), as a free function's is (cpp_fn_name_va/5): `int m(int)' and `int m(int, ...)' were both
 %% `T.m.int', LLVM's `invalid redefinition of function'. The one with the ellipsis is marked `ellipsis_twin' among its

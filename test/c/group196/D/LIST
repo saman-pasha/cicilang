@@ -870,3 +870,9 @@ copycast|r|copycast4.cpp|
 basenote|w|basenote1.cpp|-ferror-limit=0
 iterown|r|iterown3.cpp|
 iterown|f|iterown_bad5.cpp|
+bigsize|r|bigsize1.c|
+mdecl|r|mdecl1.cpp|
+mdecl|r|mdecl2.cpp|
+sdecl|r|sdecl1.cpp|
+msize|r|msize1.cpp|
+msize|r|msize2.cpp|

@@ -6964,7 +6964,33 @@ ccl_inst_mem_value(T, TN, _, As, V) :- ccl_ctor_value(T, TN, As, V).
 ccl_inst_mem_inits(Ps, Is0, All, Is) :- ccl_scope_push, ( catch(( ccl_declare_params(Ps), ccl_inst_mem_inits_(Is0, All, Is1) ), E, ( ccl_scope_pop, throw(E) )) -> ccl_scope_pop, Is = Is1 ; ccl_scope_pop, Is = Is0 ).
 ccl_inst_mem_inits_([], _, []).
 ccl_inst_mem_inits_([I0|Is0], All, [I|Is]) :- ( I0 = init(N, As), As \== [], ccl_inst_member_type(N, All, T), ccl_iop_inst_type(T, TN), ccl_inst_mem_value(T, TN, N, As, V0) -> ccl_itmp_moved([var(N, T, V0)], [var(_, _, V)]), I = init(N, [V]) ; I0 = init(N, [E0]), ccl_itmp_in(E0) -> ccl_itmp_moved([var(N, base([], [auto]), E0)], [var(_, _, E)]), I = init(N, [E]) ; I = I0 ), ccl_inst_mem_inits_(Is0, All, Is).
-ccl_make_class(K, N, Bs, Ms0, A, T) :- ccl_align_members(A, Ms0, Ms), ccl_make_class(K, N, Bs, Ms, T).
+ccl_make_class(K, N, Bs, Ms0, A, T) :- ccl_align_members(A, Ms0, Ms1), ccl_member_decltypes(Ms1, Ms), ccl_make_class(K, N, Bs, Ms, T).
+%% A MEMBER'S TYPE BY decltype OF A MEMBER DECLARED BEFORE IT (1.6.214; [class.mem.general]/6, [dcl.type.decltype]/1; [expr.prim.id.general]/3.4): `struct S { int r; decltype(r) i;
+%% decltype(v.begin()) b; };', valid C++11, was `not lowered yet: decltype_unknown'. The name alone is the member's type, and one in an expression a place of it that
+%% nothing evaluates; a nested class's members name the enclosing class's too. So does a sizeof in a bound, a width, an enumerator and a static member's initializer: `char b[sizeof(d)];'
+%% of a class template's `T *d' was the size of a local `d' of the function that asked the instance, with no word
+ccl_member_decltypes(Ms0, Ms) :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ck_sub_term(X, Ms0), compound(X), ( X = decltype(_) ; X = sizeof(_) ), !, ccl_md_members(Ms0, [], Ms).
+ccl_member_decltypes(Ms, Ms).
+ccl_md_members([], _, []).
+ccl_md_members([M0|Ms0], S, [M|Ms]) :- ccl_md_member(M0, S, M), ( M = member(T, N, _), atom(N) -> S1 = [N-T|S] ; S1 = S ), ccl_md_members(Ms0, S1, Ms).
+ccl_md_member(member(T0, N, W0), S, member(T, N, W)) :- !, ccl_md_type(T0, S, T), ccl_md_type(W0, S, W).
+ccl_md_member(default_init(N, E0), S, default_init(N, E)) :- !, ccl_md_type(E0, S, E).
+ccl_md_member(nested(base(Q, [C0])), S, nested(base(Q, [C]))) :- compound(C0), C0 =.. [K, N, Es0], memberchk(K, [enum, enum_class]), !, ccl_md_type(Es0, S, Es), C =.. [K, N, Es].
+ccl_md_member(typedef(L, Vs0), S, typedef(L, Vs)) :- !, ccl_md_type(Vs0, S, Vs).
+ccl_md_member(nested(base(Q, [C0])), S, nested(base(Q, [C]))) :- compound(C0), C0 =.. [K|As0], append(H, [Ms0], As0), is_list(Ms0), !,
+    findall(N-T, ( member(N-T, S), \+ member(member(_, N, _), Ms0) ), S1), ccl_md_members(Ms0, S1, Ms), append(H, [Ms], As), C =.. [K|As].
+ccl_md_member(M, _, M).
+ccl_md_type(X, _, X) :- ( \+ compound(X) ; X = lambda(_, _, _, _) ), !.
+ccl_md_type(sizeof(id(N)), S, sizeof_type(T)) :- memberchk(N-T0, S), \+ ( ck_sub_term(A, T0), A == auto ), !, ccl_md_bare(T0, T1), ( ( T1 = ref(_, T) ; T1 = rref(_, T) ) -> true ; T = T1 ).
+ccl_md_type(sizeof(E0), S, sizeof(E)) :- !, ccl_md_expr(E0, S, E).
+ccl_md_type(base(Q, [decltype(id(N))]), S, T) :- memberchk(N-T0, S), \+ ( ck_sub_term(A, T0), A == auto ), !, ccl_md_bare(T0, T1), ccl_add_quals(Q, T1, T).
+ccl_md_type(decltype(E0), S, decltype(E)) :- !, ccl_md_expr(E0, S, E).
+ccl_md_type(X0, S, X) :- X0 =.. [F|As0], findall(A, ( member(A0, As0), ccl_md_type(A0, S, A) ), As), X =.. [F|As].
+ccl_md_expr(X, _, X) :- ( \+ compound(X) ; X = lambda(_, _, _, _) ), !.
+ccl_md_expr(id(N), S, deref(cast(ptr([], T), int(0)))) :- memberchk(N-T0, S), \+ ( ck_sub_term(A, T0), A == auto ), !, ccl_md_bare(T0, T1), ( ( T1 = ref(_, T) ; T1 = rref(_, T) ) -> true ; T = T1 ).
+ccl_md_expr(X0, S, X) :- X0 =.. [F|As0], findall(A, ( member(A0, As0), ccl_md_expr(A0, S, A) ), As), X =.. [F|As].
+ccl_md_bare(base(Q0, S), base(Q, S)) :- !, subtract(Q0, [static, mutable, extern, inline, constexpr, thread_local], Q).
+ccl_md_bare(T, T).
 ccl_make_class(union, N, _, Ms0, union(N, Ms)) :- !, ( ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_union_anons(Ms0, 0, Ms1) -> Ms = Ms1 ; Ms = Ms0 ).
 ccl_make_class(K, N, Bs, Ms0, class(K, N, Bs, Ms)) :- ccl_lang(cpp), ( N \== anon, \+ nb_current('$ccl_lib_unit', yes) -> ccl_member_enums(Ms0, [], Ms) ; Ms = Ms0 ), ( K == class ; Bs \== [] ; member(M, Ms), ( M \= member(_, _, _) ; N \== anon, \+ nb_current('$ccl_lib_unit', yes), M = member(MT, _, _), ccl_member_enum(MT, _, _) ) ), !.   % one of no name stays the member's type, its enumerators the class's (cpp_member_enum/2)
 ccl_make_class(K, N, _, Ms, T) :- T =.. [K, N, Ms].
@@ -8712,7 +8738,7 @@ ccl_apply_pointers([ref(Q)|Ps], T0, T) :- ccl_apply_pointers(Ps, ref(Q, T0), T).
 ccl_apply_pointers([rref(Q)|Ps], T0, T) :- ccl_apply_pointers(Ps, rref(Q, T0), T).
 ccl_apply_suffixes([], T, T).
 ccl_apply_suffixes([S|Ss], T0, T) :- ccl_apply_suffixes(Ss, T0, T1), ccl_wrap_suffix(S, T1, T).
-ccl_wrap_suffix(arr(N), T, arr(N, T)) :- ( ( N == none ; N = int(N1), integer(N1), N1 < 1000000, \+ ccl_array_wide(T) ) -> true ; ignore(ccl_array_large(N, T)) ).
+ccl_wrap_suffix(arr(N), T, arr(N2, T)) :- ( ( N == none ; N = int(N1), integer(N1), N1 < 1000000, \+ ccl_array_wide(T) ) -> N2 = N ; ccl_array_large(N, T) -> N2 = int(1) ; N2 = N ).   % (a build that goes on reads the item whole, clang's own type for it an int's)
 ccl_wrap_suffix(fn(Ps, V), T, fn(T, Ps, V)).
 ccl_wrap_suffix(fnto(Ps, V, R), _, fn(R, Ps, V)).   % a trailing result in place of `auto' (1.6.214, ccl_ptr_trailing/3)
 %% C'S ARRAY OF 2^61 BYTES OR MORE (1.6.196; clang's BuildArrayType over ConstantArrayType::getMaxSizeBits, 61 bits of a 64-bit size): `array is too large (4'611'686'018'427'387'904

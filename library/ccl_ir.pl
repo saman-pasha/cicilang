@@ -4616,7 +4616,7 @@ ir_expr_(sizeof(E), N, T, i64) :- !, ccl_size_type(T), ( ccl_type_of(E, ET) -> t
     ;   ccl_resolve_type(ET, arr(NE, ElT)), NE \== none, \+ ccl_const_eval(NE, _), ccl_size_of(ElT, ES)                % sizeof a VLA, asked FIRST (the layout gives an unsized array no bytes, as a flexible member has none): its bound's value times the element, at run time (the bound read where sizeof is, not where the array was declared: named)
     ->  ir_expr(NE, NV0, NT, NL), ir_convert(NV0, NT, NL, base([], [long]), i64, NV), ir_fresh(N), ir_ins([N, ' = mul i64 ', NV, ', ', ES])
     ;   \+ ccl_lang(cpp), catch(ccl_resolve_type(ET, arr(none, _)), _, fail) -> ir_sizeof_refuse(ET)   % an array of no bound, which the layout gives no bytes (1.6.120)
-    ;   ccl_sizeof_value(ET, N) -> true
+    ;   ir_sizeof_text(ET, N) -> true
     ;   E = id(X), atom(X), \+ ir_lookup(X, _), \+ ccl_enum_value(X, _) -> ir_undeclared(X)   % sizeof of a name that nothing declares, its words (1.6.27): it was `not lowered yet: sizeof(id(nowhere))'
     ;   \+ ccl_lang(cpp), ir_dry(E, _, R), R \== none -> ( R = error(Er) -> throw(Er) ; R = type(DT), ( ccl_resolve_type(DT, fn(_, _, _)) -> N = 1 ; ccl_sizeof_value(DT, N) ) )   % ... an operand that only its lowering types, `sizeof(*f)' of a function, GNU's 1, or refuses (1.6.196)
     ;   ir_fail(sizeof(E)) ).
@@ -4636,7 +4636,7 @@ ir_expr_(va_arg(AP, T0), V, T, LL) :- !, ccl_resolve_type(T0, T), ir_type(T, LL)
     ;   ir_va_arg_block(P), ir_fresh(V), ir_ins([V, ' = va_arg ptr ', P, ', ', LL]) ).
 ir_expr_(offsetof(T0, D), N, T, i64) :- !, ccl_size_type(T), ( ccl_offsetof(T0, D, N) -> true ; ir_fail(offsetof(T0, D)) ).
 ir_expr_(sizeof_type(ET), N, T, i64) :- catch(ccl_resolve_type(ET, RT), _, fail), RT = arr(_, _), ir_is_vm(RT), !, ccl_size_type(T), ir_vm_eval(ET, VT), ir_vla_bytes(VT, N).   % a variable length array's type: the bounds' values times the element's size, their side effects run (1.6.196; C17 6.5.3.4/2)
-ir_expr_(sizeof_type(ET), N, T, i64) :- !, ccl_size_type(T), ( ir_cpp_sizeof_refused(ET) -> true ; ccl_lang(c), ET = base(_, [enum(_, none)]), ir_incomplete_type(ET, _) -> ir_sizeof_refuse(ET) ; \+ ccl_lang(cpp), catch(ccl_resolve_type(ET, arr(none, _)), _, fail) -> ir_sizeof_refuse(ET) ; ccl_sizeof_value(ET, N) -> true ; ir_sizeof_refuse(ET) ).   % an array of no bound refused in C (1.6.120)
+ir_expr_(sizeof_type(ET), N, T, i64) :- !, ccl_size_type(T), ( ir_cpp_sizeof_refused(ET) -> true ; ccl_lang(c), ET = base(_, [enum(_, none)]), ir_incomplete_type(ET, _) -> ir_sizeof_refuse(ET) ; \+ ccl_lang(cpp), catch(ccl_resolve_type(ET, arr(none, _)), _, fail) -> ir_sizeof_refuse(ET) ; ir_sizeof_text(ET, N) -> true ; ir_sizeof_refuse(ET) ).   % an array of no bound refused in C (1.6.120)
 ir_expr_(alignof_type(ET), N, T, i64) :- !, ccl_size_type(T), ( ccl_const_eval(alignof_type(ET), N) -> true ; ir_fail(alignof_type(ET)) ).
 ir_expr_(alignof_expr(E), N, T, i64) :- !, ccl_size_type(T), ( ccl_const_eval(alignof_expr(E), N) -> true ; E = id(X), atom(X), \+ catch(ccl_declared(X, _), _, fail), \+ catch(ccl_enum_value(X, _), _, fail) -> ir_undeclared(X) ; ir_fail(alignof_expr(E)) ).   % a name that nothing declares is clang's `use of undeclared identifier' (1.6.185): it was `not lowered yet: alignof_expr(id(N))'   % GNU's `__alignof__(e)' (0.205): a constant, its operand never evaluated
 %% A CONDITIONAL OVER TWO VOID ARMS IS VOID ([expr.cond]/2): both arms are evaluated for their effects and the form
@@ -11654,6 +11654,8 @@ ir_incomplete_params([], []).
 ir_incomplete_params([P|Ps], [P1|Ps1]) :- arg(1, P, T), ( ir_incomplete_type(T, W) -> ( ccl_lang(c), nb_current('$ir_rec', yes) -> catch(ir_type_refuse(incomplete_var(W)), E, true), ir_rc_note(E) ; ir_type_refuse(incomplete_var(W)) ), P =.. [F, _|As], P1 =.. [F, base([], [int])|As] ; P1 = P ), ir_incomplete_params(Ps, Ps1).
 ir_incomplete_poison(Ps, Ps) :- !.
 ir_incomplete_poison(Ps0, Ps) :- forall(( nth1(K, Ps0, P0), nth1(K, Ps, P), P0 \== P, arg(2, P, N), atom(N), N \== anon ), ir_rc_poison(N, base([], [int]))).
+%% ... a size past the engine's integers by its digits (1.6.214): `sizeof(a)' over `extern char a[1ul << 60]' was a type error of a text
+ir_sizeof_text(ET, N) :- ccl_sizeof_value(ET, N0), ( N0 = big(A) -> ir_big_text(A, N) ; N = N0 ).
 ir_sizeof_refuse(ET) :- ir_incomplete_type(ET, W), !, ( W = undef(N) -> ir_undef_refuse(N, W1, ir_fail(W1)) ; ir_fail(incomplete_sizeof(W)) ).
 ir_sizeof_refuse(ET) :- catch(ccl_resolve_type(ET, arr(none, _)), _, fail), ir_type_aka(ET, W), !, ir_fail(incomplete_sizeof(W)).   % an array of no bound, `'char[]'' (1.6.120)
 ir_sizeof_refuse(ET) :- ir_fail(sizeof_type(ET)).
