@@ -469,3 +469,6 @@ braceend|w|braceend1.cpp|-std=c++20
 walkok|w|walkok2.cpp|
 walkok|w|walkok3.c|-std=c23
 walkok|w|walkok3.cpp|
+thiscap|w|thiscap1.cpp|-std=c++20
+thiscap|w|thiscap2.cpp|
+litop|r|litop1.cpp|

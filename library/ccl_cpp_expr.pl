@@ -65,6 +65,9 @@ cpp_expr(Ctx, udl(Sfx, Lit), E) :- cpp_udl_raw(Sfx, Lit, G), !, cpp_expr(Ctx, G,
 cpp_expr(Ctx, udl(Sfx, Lit), E) :- !, cpp_udl_args(Lit, As), length(As, K), length(Qs, K), cpp_free_operator(literal(Sfx), Qs, Name), cpp_udl_check(Sfx, Lit), cpp_expr(Ctx, call(id(Name), As), E).
 %% A LITERAL OPERATOR TEMPLATE CALLED BY ITS NAME WITH ITS ARGUMENTS WRITTEN ([over.literal]/5; 1.6.98), `operator""_t<'1', '2'>()', is
 %% the template keyed as a free operator of no parameter, as `12_t' calls it (cpp_udl_raw/3); its read was `syntax error'
+%% ... a literal operator called by its name, `operator""_a(3)' ([over.literal]/8; 1.6.218): a valid program that stopped with cocolog's type_error
+cpp_expr(Ctx, call(id(operator(literal(Sfx))), As), E) :- atom(Sfx), length(As, K), length(Qs, K), cpp_free_operator(literal(Sfx), Qs, Name), !, cpp_expr(Ctx, call(id(Name), As), E).
+cpp_expr(Ctx, F, E) :- ( F = id(operator(literal(Sfx))) ; F = scoped(_, operator(literal(Sfx))) ), atom(Sfx), findall(Ps, cpp_udl_fn(Sfx, Ps), [Ps1]), cpp_free_operator(literal(Sfx), Ps1, Name), !, cpp_expr(Ctx, id(Name), E).   % ... and as a value, the one that the program has
 cpp_expr(Ctx, call(id(operator(Op)), As), E) :- nb_getval('$cpp_in_lib', no), \+ cpp_alloc_op(Op), Op \= literal(_), Op \= conv(_), Op \== '()', Op \== '[]', Op \== '->', Op \== '=',
     \+ ( Ctx \== none, catch(cpp_has_member(Ctx, operator(Op)), _, fail) ), !, cpp_free_operator(Op, As, N), cpp_expr(Ctx, call(id(N), As), E).   % A FREE OPERATOR CALLED BY ITS NAME, `operator+(s, t)' (1.6.196; [over.oper.general]/5): it was `undeclared(operator(+))'
 cpp_expr(Ctx, call(tmpl(operator(literal(Sfx)), Ts), As), E) :- atom(Sfx), cpp_free_operator(literal(Sfx), [], TN), catch('$cpp_tmpl'(TN, _, _), _, fail), !, cpp_expr(Ctx, call(tmpl(TN, Ts), As), E).
