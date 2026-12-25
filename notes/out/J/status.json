@@ -64,8 +64,8 @@
   "why": ""
  },
  "D21": {
-  "s": "left",
-  "why": "D28 (all), D30_declerr4, D74_bounds, D76_num, D105_decl, st10, lx6 are clang's; D5_bound: after a member's bound that names nothing the word `fields must have a constant size' and the function's next error `p.x' are lost"
+  "s": "done",
+  "why": "D5_bound.c, D5_bound_untyped2.c and D5_bound_untyped3.cpp are clang's over the merged tree; beside them, not done: C++'s `int n; struct S { int a[n]; };` and `struct S { int a[f()]; };` leave the class incomplete for the next function"
  },
  "D23": {
   "s": "done",
