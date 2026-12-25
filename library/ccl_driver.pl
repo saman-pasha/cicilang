@@ -3255,8 +3255,12 @@ dr_value_text(shuffle_index(range), ['index for __builtin_shufflevector must be 
 dr_value_text(shuffle_index(const), ['index for __builtin_shufflevector must be a constant integer']).
 dr_value_text(bt_probability(range), ['probability argument to __builtin_expect_with_probability is outside the range [0.0, 1.0]']).
 dr_value_text(bt_probability(const), ['probability argument to __builtin_expect_with_probability must be constant floating-point expression']).
+dr_value_text(asm_words(W), [W]).   % (1.6.214, ir_asm_fault/6)
+dr_value_text(fam_init, ['initialization of flexible array member is not allowed']).
+dr_value_text(atomic_member, ['accessing a member of an atomic structure or union is undefined behavior [-Watomic-access]']).
 dr_value_text(atomic_place(K, A), ['address argument to atomic ', X, ' (''', A, ''' invalid)']) :- memberchk(K-X, [pointer-'builtin must be a pointer', sync-'builtin must be a pointer to integer or pointer', c11-'operation must be a pointer to _Atomic type',
-    c11_const-'operation must be a pointer to non-const _Atomic type', const-'operation must be a pointer to non-const type', integer-'operation must be a pointer to integer', scalar-'operation must be a pointer to integer, pointer or supported floating point type']).
+    c11_const-'operation must be a pointer to non-const _Atomic type', const-'operation must be a pointer to non-const type', integer-'operation must be a pointer to integer', scalar-'operation must be a pointer to integer, pointer or supported floating point type',
+    copyable-'operation must be a pointer to a trivially-copyable type', cas-'operation must be a pointer to integer or pointer']).
 dr_value_text(align_min_one, ['requested alignment must be 1 or greater']).
 dr_value_text(align_operand(A), ['operand of type ''', A, ''' where arithmetic or pointer type is required']).
 dr_value_text(fp_class_arg(A), ['floating point classification requires argument of floating point type (passed in ''', A, ''')']).
@@ -5506,8 +5510,6 @@ dr_copy_why(F, C, K, Ns) :- dr_copy_words(K, _, CK), ( cpp_sdecl(C, CK, delete) 
 dr_special_line(F, C, K, L) :- dr_class_body(F, C, _, N, R), findall(L0-P, ( ( memberchk(K, [copy_ctor, move_ctor]) -> append(_, [tok(id, N, L0), tok(p, '(', _)|R1], R) ; append(_, [tok(kw, operator, L0), tok(p, '=', _), tok(p, '(', _)|R1], R) ), once(append(P, [tok(p, ')', _)|_], R1)) ), LPs), member(L-P1, LPs), dr_special_param(P1, K), !.
 dr_special_param(P, K) :- \+ memberchk(tok(p, ',', _), P), ( memberchk(K, [move_ctor, move_assign]) -> memberchk(tok(p, '&&', _), P) ; memberchk(tok(p, '&', _), P) ).
 dr_ctor_deleted_at(R, C, L) :- append(_, [tok(id, C, L), tok(p, '(', _)|R1], R), once(( append(H, [tok(p, '=', _), tok(kw, delete, _)|_], R1), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{', '}']) ) )).
-%% where the class X declares its member N (1.6.214): the name's token in the class's body, at its depth
-dr_member_line(F, X, N, PL) :- dr_class_body(F, X, _, _, R), dr_name_at(R, 0, N, PL).
 dr_class_body(F, X, K, C, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), ccl_last(Ss, C), dr_file_tokens(F, Ts),
     append(_, [tok(kw, K, _), tok(id, C, _)|R0], Ts), memberchk(K, [class, struct]), append(H, [tok(p, '{', _)|R], R0), \+ memberchk(tok(p, ';', _), H), !.
 dr_name_at([tok(id, N, L), tok(p, P, _)|_], 0, N, L) :- memberchk(P, [';', '(', ',', '[', '=', ':', '{']), !.
@@ -7445,6 +7447,8 @@ dr_to_semi([T|Ts], D, Rest) :- dr_tok_depth(T, D, D1), dr_to_semi(Ts, D1, Rest).
 dr_param_segs([tok(p, ')', _)|_], 0, Cur, Acc, Segs) :- !, reverse(Cur, C1), ( C1 == [] -> reverse(Acc, Segs) ; reverse([C1|Acc], Segs) ).
 dr_param_segs([tok(p, ',', _)|Ts], 0, Cur, Acc, Segs) :- !, reverse(Cur, C1), dr_param_segs(Ts, 0, [], [C1|Acc], Segs).
 dr_param_segs([T|Ts], D, Cur, Acc, Segs) :- ( T = tok(p, '(', _) -> D1 is D + 1 ; T = tok(p, ')', _) -> D1 is D - 1 ; D1 = D ), dr_param_segs(Ts, D1, [T|Cur], Acc, Segs).
+%% where the class X declares its member N (1.6.214): the name's token in the class's body, at its depth
+dr_member_line(F, X, N, PL) :- dr_class_body(F, X, _, _, R), dr_name_at(R, 0, N, PL).
 %% the line where a member's declaration begins in the definition of `struct Tag {' (`union', `class') in the file
 dr_member_line(F, Tag, N, L) :- dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, _), tok(p, '{', _)|Rest], Ts), memberchk(K, [struct, union, class]), !,
     ( dr_nested_off(Rest, 0, Rest1), dr_member_decl(Rest1, N, none, L) -> true ; dr_member_decl(Rest, N, none, L) ).

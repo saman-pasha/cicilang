@@ -45,6 +45,7 @@ ir_rc_note(E) :- ir_rc_class(E, K, T), ( K == clang -> ir_rc_note(E, T) ; ir_rc_
 ir_soft_flag(with_notes(W, _), Fl) :- nonvar(W), ir_soft_flag(W, Fl).
 ir_soft_flag(c_int_conversion(_, _, _, _, _), ' [-Wint-conversion]').
 ir_soft_flag(ptr_conversion(K, _, _, _), Fl) :- ( K == function -> Fl = ' [-Wincompatible-function-pointer-types]' ; Fl = ' [-Wincompatible-pointer-types]' ).
+ir_soft_flag(atomic_member, ' [-Watomic-access]').
 ir_soft_flag(ret_novalue(_), ' [-Wreturn-mismatch]').
 ir_soft_flag(ret_value(_), ' [-Wreturn-mismatch]').
 ir_soft_asked :- ccl_lang(c), ( nb_current('$dr_wacts', [_|_]) -> true ; nb_current('$pp_diags', [_|_]) ), !.
