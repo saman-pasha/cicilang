@@ -267,7 +267,7 @@ cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([]
     ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; Vs = [X], cpp_braced_scalar_type(T) -> cpp_expr(Ctx, call(decltype_expr(D), ['$narrow_checked'(base([], [decltype(D)]), X)]), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).   % a scalar's one item narrows not (1.6.80)
 %% AN AGGREGATE BY VALUES IN PARENTHESES BELOW C++20 (1.6.214; [dcl.init.general]/16.6.2, P0960): `S(1, 2)', `S(1)', `(S)1', `static_cast<S>(1)' and `new S(1)' make none there;
 %% each was built. Its words are the construction's, a cast's of one value
-cpp_expr(_, call(F, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), \+ ( F = scoped(_, _), cpp_written_fn(F) ), \+ ( F = id(N), cpp_fn_hides_class(N) ), cpp_value_called_type(F, T), cpp_paren_agg_none(functional, T, As, W), !, cpp_refuse_prog(W).
+cpp_expr(_, call(F, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), \+ cpp_written_fn(F), cpp_value_called_type(F, T), cpp_paren_agg_none(functional, T, As, W), !, cpp_refuse_prog(W).
 cpp_expr(_, ccast(functional, T, A), _) :- \+ ccl_std_at_least(20), A \== none, nb_getval('$cpp_in_lib', no), \+ cpp_written_fn(T), cpp_paren_agg_none(functional, T, [A], W), !, cpp_refuse_prog(W).   % ... `T(k)' of a template's instance
 cpp_expr(_, new(T, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), cpp_paren_agg_none(new, T, As, W), !, cpp_refuse_prog(W).
 cpp_expr(_, call(F, [init([item(_, _)])]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, ir_type_aka(T, TS), cpp_refuse_prog(scalar_paren_list(TS)).   % `C({5})' over a scalar type (1.6.196)
@@ -628,6 +628,7 @@ cpp_value_called_type(F, base([], [typedef(F)])) :- ( F = scoped(P, N), is_list(
 %% struct, which was `no matching constructor for initialization of 'n::s'' in 1.6.214, a valid program
 cpp_braced_agg_named(id(N), C) :- atom(N), \+ cpp_local(N), ( cpp_class_l(N, _) -> catch(cpp_aggregate_class(N), _, fail), C = N ; catch(ccl_tag(N, Ms), _, fail) -> is_list(Ms), C = N ), !.
 cpp_braced_agg_named(F, C) :- ( F = id(N), atom(N), \+ cpp_local(N) ; F = scoped(P, _), is_list(P) ), catch(cpp_value_called_type(F, T0), _, fail), catch(cpp_type(T0, T1), _, fail), ccl_resolve_type(T1, base(_, [struct(C, _)])), atom(C), ( cpp_class_l(C, _) -> catch(cpp_aggregate_class(C), _, fail) ; true ), !.
+cpp_braced_agg_is(T) :- nb_current('$cpp_braced_agg', C), atom(C), C \== none, catch(once(ccl_resolve_type(T, base(_, [S]))), _, fail), ( S = struct(C, _) -> true ; S = class(_, C, _, _) ).   % the class that a braced list makes just now, `PP{6}', which no cast is
 cpp_scalar_list(_, _, _, _, [_, _|_], _) :- !, cpp_refuse_stmt(fault(['excess elements in scalar initializer'])).
 cpp_scalar_list(Ctx, Op, A, TA, Items, E) :- ( Items = [item(_, X0)] -> cpp_brace_strip(X0, X), ( X = init(Is) -> cpp_scalar_list(Ctx, Op, A, TA, Is, E1) ; X2 = '$narrow_checked'(TA, X) ) ; X = none, cpp_zero_of(TA, X2) ),
     (   nonvar(E1) -> E = E1
@@ -2266,7 +2267,7 @@ cpp_call(none, id(N), As, E) :- \+ cpp_local(N), cpp_class_ctx(Cx), cpp_class_ty
 %% makes a temporary of integral_constant<bool, false> by its alias, and `size_t(n)' is the cast it looks like
 cpp_call(_, decltype_expr(X), As, E) :- !, cpp_type(base([], [decltype(X)]), T), cpp_decltype_void_cast(X, T, As), cpp_type_call(T, As, E).   % A FUNCTIONAL CAST TO A decltype TYPE, `decltype(mm)(5)' (1.6.22; [expr.type.conv]): the type's call, as a name's; it was `expr(decltype_expr(...))'
 cpp_call(_, id(N), As, E) :- \+ cpp_local(N), \+ ccl_declared(N, fn(_, _, _)), ccl_typedef_of(N, T0),
-    catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, ( As = [X0], cpp_cxx_strict, catch(cpp_named_cast_word(functional, base([], [typedef(N)]), X0, NW), _, fail), NW = with_notes(_, _) -> cpp_refuse_stmt(NW) ; true ), ( As = [X1] -> cpp_fp_ptr_cast_check(functional, base([], [typedef(N)]), X1) ; true ), cpp_type_call(T, As, E).   % the cast's words name the typedef as written (1.6.26)
+    catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, ( As = [X0], cpp_cxx_strict, \+ cpp_braced_agg_is(T), catch(cpp_named_cast_word(functional, base([], [typedef(N)]), X0, NW), _, fail), NW = with_notes(_, _) -> cpp_refuse_stmt(NW) ; true ), ( As = [X1] -> cpp_fp_ptr_cast_check(functional, base([], [typedef(N)]), X1) ; true ), cpp_type_call(T, As, E).   % the cast's words name the typedef as written (1.6.26)
 cpp_call(_, id(K), As, E) :- atom(K), \+ cpp_local(K), cpp_hdr_keyed_typedef(K, T0),   % ... AND A HEADER'S KEYED ONE (0.201, cpp_ns_typedef_quals/4), its bare uses in its namespace gone to the key: a cast, a temporary or the type's zero
     catch(cpp_type(T0, T), error(not_lowered(_), _), fail), !, cpp_type_call(T, As, E).
 cpp_call(_, id(C), [X], E) :- atom(C), \+ cpp_local(C), ( catch(cpp_class_l(C, _), _, fail) ; catch(ccl_tag(C, _), _, fail) ), \+ catch(cpp_ret_constructs(C), _, fail), cpp_class_of_type_of(X, D),   % A FUNCTIONAL CAST OF AN LVALUE TO A BASE THAT

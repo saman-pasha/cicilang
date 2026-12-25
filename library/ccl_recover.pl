@@ -545,7 +545,7 @@ ir_rc_parts([]).
 ir_rc_parts([X|Xs]) :- ( X = '$poison'(Ns) -> forall(member(N, Ns), ir_rc_poison(N, base([], [int]))) ; X = '$over'(Ks, R) -> nb_getval('$ir_rx', Rs0), ir_rc_parts(Ks), nb_getval('$ir_rx', Rs1), ( Rs1 == Rs0, R = '$refused'(K) -> ir_rc_add(kept(K)) ; true ) ; ir_rc_rx(X, _) ), ir_rc_parts(Xs).
 ir_rc_add(X) :- ( nb_current('$ir_rx_halt', yes) -> true ; nb_getval('$ir_rx', Rs), nb_setval('$ir_rx', [X|Rs]) ).
 ir_rc_args([], ok).
-ir_rc_args([A|As], Q) :- ( nb_current('$ir_rx_halt', H) -> true ; H = no ), ir_rc_rx(A, Q1), nb_setval('$ir_rx_halt', H), ir_rc_args(As, Q2), ( Q1 == ok, Q2 == ok -> Q = ok ; Q = bad ).
+ir_rc_args([A|As], Q) :- ( nb_current('$ir_rx_halt', H) -> true ; H = no ), ir_rc_rxs([A], Q1), nb_setval('$ir_rx_halt', H), ir_rc_args(As, Q2), ( Q1 == ok, Q2 == ok -> Q = ok ; Q = bad ).
 ir_rc_rxs([], ok).
 ir_rc_rxs([X|Xs], Q) :- ( ccl_lang(c), compound(X), ir_rc_rx_seen -> nb_getval('$ir_rx', S0), ir_rc_rx(X, Q1), ( Q1 == ok, ir_dry_asked(X) -> nb_getval('$ir_rx', S1), append(P0, S0, S1), !, findall(E, ( member(E, P0), E \= whole(_) ), P1), append([whole(X)|P1], S0, S2), nb_setval('$ir_rx', S2) ; true ) ; ir_rc_rx(X, Q1) ), ir_rc_rxs(Xs, Q2), ( Q1 == ok, Q2 == ok -> Q = ok ; Q = bad ).
 ir_rc_rx_seen :- ( nb_getval('$ir_rx_poison', yes) -> true ; nb_getval('$ir_rx', Rs), member(R, Rs), ( R = e(_, _) ; R = kept(_) ) ), !.
@@ -601,7 +601,7 @@ ir_rc_text(assign(_, A, _), arr_assign(_), arr_assign(T)) :- \+ ir_str_arr_text(
 ir_rc_text(assign(_, A, _), c_int_conversion(D, assigning, S, _, H), c_int_conversion(D, assigning, S, T, H)) :- ir_rc_src(A, T).
 ir_rc_text(assign(_, A, _), ptr_conversion(K, assigning, S, T0), ptr_conversion(K, assigning, S, T)) :- ir_rc_src(A, T1), ( T0 = fix(_, H) -> T = fix(T1, H) ; T = T1 ).
 ir_rc_text(X, step_record(Op, _), step_record(Op, T)) :- functor(X, _, 1), arg(1, X, A), \+ ir_str_arr_text(A, _), ir_rc_operand(A, T).
-ir_rc_text(X, unary_operand(_), unary_operand(T)) :- functor(X, _, 1), arg(1, X, A), \+ ( catch(ccl_type_of(A, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, R0), _, fail), ( R0 = arr(_, _) ; R0 = fn(_, _, _) ) ), ir_rc_src(A, T).
+ir_rc_text(X, unary_operand(_), unary_operand(T)) :- functor(X, _, 1), arg(1, X, A), \+ ir_str_arr_text(A, _), \+ ( catch(ccl_type_of(A, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, R0), _, fail), ( R0 = arr(_, _) ; R0 = fn(_, _, _) ) ), ir_rc_src(A, T).
 ir_rc_text(X, scalar_required(_), scalar_required(T)) :- X = cond(A, _, _), ir_rc_src(A, T).
 ir_rc_src(E, A) :- ( ir_str_arr_text(E, A) ; ir_sized_text(E, A) ), !.   % a string literal's array, and a size's own name (1.6.214)
 ir_rc_src(E, A) :- ccl_lang(c), E = deref(_), ccl_type_of(E, T), T = base([_|_], [void]), !, ck_c_type_text(T, A), atom(A).   % ... `*v' of a `const void *' keeps its const, no value being read (1.6.214)
@@ -1155,7 +1155,7 @@ ccl_rc_at(M, [V, tok(p, ':', L)|R], Pre, Ts) :- M == 'expected \';\' after expre
 %% ... a `using' declaration's and a namespace's name's `;': clang skips to the next one
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- memberchk(M, ['expected \';\' after using declaration', 'expected \';\' after namespace name', 'expected \';\' after alias declaration']), !, V = tok(_, _, L), ccl_rc_to_semi([T|R], R1), ( R1 = [tok(p, ';', _)|_] -> R2 = R1 ; R2 = [tok(p, ';', L)|R1] ), append(Pre, [V|R2], Ts), ccl_rc_past_at(R1).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'expected \';\''), \+ ( V = tok(p, ')', _), T = tok(p, ';', _) ), !, V = tok(_, _, L),
-    (   memberchk(M, ['expected \';\' at end of declaration', 'expected \';\' after top level declarator']), \+ ccl_rc_type_first(T), \+ ( T = tok(_, WT, _), memberchk(WT, ['_Static_assert', static_assert, class, namespace, '_Noreturn', '_Thread_local', typename, friend, virtual, explicit]) ) -> ccl_rc_decl_skip([T|R], R1), append(Pre, [V, tok(p, ';', L)|R1], Ts), ccl_rc_past_at([V|R1])
+    (   memberchk(M, ['expected \';\' at end of declaration', 'expected \';\' after top level declarator']), ( ccl_rc_type_first(T) -> ccl_rc_hidden_here(T, [V|Pre]) ; true ), \+ ( T = tok(_, WT, _), memberchk(WT, ['_Static_assert', static_assert, class, namespace, '_Noreturn', '_Thread_local', typename, friend, virtual, explicit]) ) -> ccl_rc_decl_skip([T|R], R1), append(Pre, [V, tok(p, ';', L)|R1], Ts), ccl_rc_past_at([V|R1])
     ;   append(Pre, [V, tok(p, ';', L), T|R], Ts), ( ( M == 'expected \';\' after expression' ; M == 'expected \';\' after top level declarator', \+ ccl_lang(cpp) ) -> ccl_rc_past_at([V, T|R]) ; true ) ).   % (what follows is a statement of its own, and its error is said, 1.6.214)
 %% ... the forms of 1.6.196's walk: a comma of nothing left out, a bracket, a choice's `:' and a do's while put in, a type's words after sizeof in parentheses
 ccl_rc_at(M, [tok(p, '(', LO), tok(p, ',', _)|R], Pre, Ts) :- M == 'expected parameter declarator', !, append(Pre, [tok(p, '(', LO)|R], Ts).   % `int h(, int n)' of C (1.6.214)
@@ -1309,6 +1309,8 @@ ccl_rc_stars([tok(p, '*', _)|Ts], R) :- !, ccl_rc_stars(Ts, R).
 ccl_rc_stars(Ts, Ts).
 ccl_rc_in_for(Pre, LO) :- reverse(Pre, Rs), ccl_rc_innermost(Rs, 0, [tok(p, '(', LO), tok(kw, for, _)|_]), !.
 ccl_rc_type_first(T) :- ( T = tok(kw, _, _) -> ccl_rc_decl_word(T) ; T = tok(id, W, _), nb_current('$dr_syn_types', Tys), memberchk(W, Tys) ).
+%% ... but not a type's name that an object hides there (1.6.218): `int n4(int T) { int z = (T)T; ... }' under `typedef int T;' declares nothing after the `;' that is missing
+ccl_rc_hidden_here(tok(id, W, _), [V|Pre]) :- reverse(Pre, Rs), dr_sh_back([V|Rs], 0, W).
 ccl_rc_decl_word(tok(kw, W, _)) :- memberchk(W, [void, char, short, int, long, float, double, signed, unsigned, '_Bool', bool, static, extern, const, volatile, auto, register, struct, union, enum, typedef, inline, constexpr, thread_local]).
 %% an enumeration's body with each value left out that is no literal
 ccl_rc_enum(Ts0, Ts) :- append(Pre, [tok(p, '{', L)|R0], Ts0), \+ memberchk(tok(p, ';', _), Pre), !, ccl_rc_enum_(R0, R), append(Pre, [tok(p, '{', L)|R], Ts).

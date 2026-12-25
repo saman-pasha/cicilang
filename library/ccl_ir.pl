@@ -7659,7 +7659,7 @@ ir_block_declared(N) :- ir_local_loc(N, _).
 %% the latter's: `a function declaration without a prototype is deprecated in all versions of C and is treated as a
 %% zero-parameter prototype in C23, conflicting with a subsequent definition' (`declaration', and `a previous ...' where
 %% the prototype came first), `conflicting prototype is here'; before a K&R definition with parameters there is no note
-ir_seen_fn_note(N, _, FL, _) :- ccl_fn_conflicted(N, FL), !.
+ir_seen_fn_note(N, T, FL, _) :- ccl_fn_conflicted(N, FL), \+ ( nonvar(T), T = fn(_, [], V), nonvar(V), V = q(_, Q), memberchk(noproto, Q) ), !.   % (one with no prototype has its word beside the conflict's, 1.6.218)
 ir_seen_fn_note(Name, T, FL, Kind) :- atom(Name), ccl_lang(c), integer(FL), FL > 0, \+ ck_library_fn(Name), T = fn(_, Ps, V), !,
     ( ccl_nm_get('$ir_seen_fns', Name, Ss) -> true ; Ss = [] ),
     (   append(_, [s(Name, fn(_, P0, V0), L0, K0)|Older], Ss)
@@ -7948,7 +7948,7 @@ ir_va_list_addr(AP, P) :- ( ir_ms_list(AP) -> ir_lval(AP, P, _, _) ; ir_arch(aap
 %% where -O2 (another allocator) ran. An address that an earlier block computed is live across blocks, which that allocator
 %% does store, so the block ends before the instruction; an alloca's or a global's address is no register
 ir_va_arg_block(P) :- ( atom(P), sub_atom(P, 0, 2, _, '%t'), sub_atom(P, 2, _, 0, D), catch(atom_number(D, N), _, fail), integer(N) -> ir_label(L), ir_block(L) ; true ).
-ir_ms_list(AP) :- ir_arch(sysv), catch(ccl_type_of(AP, T0), _, fail), nonvar(T0), ccl_resolve_type(T0, ptr(_, base(_, [char]))), !.
+ir_ms_list(AP) :- ir_arch(sysv), catch(ccl_type_of(AP, T0), _, fail), nonvar(T0), ccl_resolve_type(T0, ptr(_, base(Q, [char]))), \+ memberchk(const, Q), !.
 ir_va_intrinsic('__builtin_ms_va_start', 'llvm.va_start', 1).
 ir_va_intrinsic('__builtin_ms_va_end', 'llvm.va_end', 1).
 ir_va_intrinsic('__builtin_ms_va_copy', 'llvm.va_copy', 2).
