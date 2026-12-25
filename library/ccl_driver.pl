@@ -8089,7 +8089,7 @@ dr_em_at(k(retkw, H), Xs, T, [Rg], h(H, E)) :- append(_, [T|R], Xs), T = tok(kw,
 dr_em_at(k(pass, H), Xs, T, [Rg], h(H, E)) :- append(_, [C, tok(p, '(', _)|R], Xs), C = tok(id, _, _), dr_em_args(R, Es), member(E, Es), E = [T|E0], \+ dr_em_param(T, E0), dr_em_range([], E, Rg).
 dr_em_at(k(bin, H), Xs, T, [RA, RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), T = tok(p, O, _), ( dr_em_prec(O, _) -> true ; memberchk(O, ['&&', '||', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=']) ), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, B, R, RA, RB).
 dr_em_at(k(cmp, H), Xs, T, [RA, RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), T = tok(p, O, _), memberchk(O, ['==', '!=', '<', '>', '<=', '>=']), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, B, R, RA, RB).
-dr_em_at(k(unary(Os), H), Xs, T, [RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), T = tok(p, O, _), memberchk(O, Os), \+ ( append(_, [A], Pre), dr_operand_end(A) ), dr_em_sides(T, [], T, B, R, _, RB).
+dr_em_at(k(unary(Os), H), Xs, T, [RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), T = tok(p, O, _), memberchk(O, Os), \+ ( append(_, [A], Pre), ( dr_operand_end(A) -> true ; A = tok(kw, KA, _), \+ memberchk(KA, [return, sizeof, else, case, do]) ) ), dr_em_sides(T, [], T, B, R, _, RB).
 dr_em_at(k(member(N), H), Xs, T, [RA], h(H, [T])) :- append(Pre, [D, T|_], Xs), D = tok(p, O, _), memberchk(O, ['.', '->']), T = tok(id, N, _), reverse(Pre, [A|RP]), dr_em_sides(A, RP, T, D, [], RA0, _), ( RA0 = r([T|U], one) -> RA = r([T, D|U], one) ; RA = RA0 ).
 dr_em_at(k(access, H), Xs, T, [RA], h(H, [T])) :- append(Pre, [T|_], Xs), T = tok(p, O, _), memberchk(O, ['.', '->']), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, T, [], RA, _).
 dr_em_at(k(cast, H), Xs, T, [r([T], many)], h(H, [T])) :- append(Pre, [T, tok(K, W, _)|_], Xs), T = tok(p, '(', _), \+ ( append(_, [A], Pre), dr_operand_end(A) ), ( K == kw -> \+ memberchk(W, [sizeof, '_Alignof', alignof]) ; K == id, dr_syn_typedef(W) ).
@@ -8105,7 +8105,7 @@ dr_em_wants(tok(p, X, _), _, _) :- ( dr_em_prec(X, _) -> true ; memberchk(X, ['&
 dr_em_range(Run, E, r(Run1, K)) :- ( E = [_, _|_] -> K = many, Run1 = Run ; K = one, append(Run, E, Run1) ).
 %% ... an operator's operands: one token where no operator of its own rank or a closer one stands beside it
 dr_em_sides(A, RP, T, B, R, RA, RB) :- T = tok(_, O, _), ( dr_em_prec(O, P) -> true ; P = 0 ),
-    ( A = tok(p, _, _) -> KA = many ; RP = [tok(p, OA, _)|_], ( memberchk(OA, ['.', '->', '!', '~', '++', '--']) -> true ; dr_em_prec(OA, PA), PA >= P, P > 0 ) -> KA = many ; KA = one ), RA = r([T, A], KA),
+    ( A = tok(p, _, _) -> KA = many ; RP = [tok(p, OA, _)|RP1], ( memberchk(OA, ['.', '->', '!', '~', '++', '--']) -> true ; memberchk(OA, ['&', '*', '-', '+']), \+ ( RP1 = [Q|_], dr_operand_end(Q) ) -> true ; dr_em_prec(OA, PA), PA >= P, P > 0 ) -> KA = many ; KA = one ), RA = r([T, A], KA),
     ( B = tok(p, _, _), B \== T -> KB = many ; R = [tok(p, OB, _)|_], ( memberchk(OB, ['.', '->', '(', '[', '++', '--']) -> true ; dr_em_prec(OB, PB), PB > P, P > 0 ) -> KB = many ; KB = one ), RB = r([T, B], KB).
 dr_em_prec(O, P) :- member(P-Os, [7-['*', '/', '%'], 6-['+', '-'], 5-['<<', '>>'], 4-['<', '>', '<=', '>='], 3-['==', '!='], 2-['&', '|', '^']]), memberchk(O, Os), !.
 %% ... a function's parameter, whose place an argument's looks like
