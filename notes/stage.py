@@ -39,7 +39,8 @@ for i, x in enumerate(subs):
     t, _, b = x.partition('\n'); b = '\n'.join(l for l in b.split('\n') if not re.match(r'(Co-Authored-By|Claude-Session)', l))
     e.append(w('%d. %s%s' % (i + 1, t, (' ' + b) if b.strip() else ''), '', ' ' * len('%d. ' % (i + 1))))
 e += ['', w('What was seen of it: %s. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.' % PROBES), '']
-if len(sys.argv) > 3: e += [w(x) + '\n' for x in open(sys.argv[3], encoding='utf-8').read().split('\n\n') if x.strip()]   # what else belongs to the stage's entry
+if len(sys.argv) > 3 and sys.argv[3].endswith('.all.md'): e += [open(sys.argv[3], encoding='utf-8').read()]   # the parts' own notes, as they stand
+elif len(sys.argv) > 3: e += [w(x) + '\n' for x in open(sys.argv[3], encoding='utf-8').read().split('\n\n') if x.strip()]   # what else belongs to the stage's entry
 wr('HISTORY.md', h.rstrip('\n') + '\n' + '\n'.join(e))
 for f in ('lists.sh',):
     if not os.path.exists(T + '/test/' + f): sys.exit('no test/' + f)
