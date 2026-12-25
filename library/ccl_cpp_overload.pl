@@ -1477,10 +1477,12 @@ cpp_del_ctmpl(Body, C, L, TPs, B, How, As) :- ( nonvar(Body), Body = '$deleted'(
     ;   true ).
 %% ... AND WHY A SPECIAL MEMBER IS IMPLICITLY DELETED (1.6.214; Sema::ShouldDeleteSpecialMember's notes): the class's own move member, else its first base or
 %% field that stops it, a chain down to the function that is declared deleted. Kinds default, copy and assign
-cpp_gone_note(K0, K, S, C) :- ( atom(C), catch(cpp_gone_notes(K, C, 6, Ns), _, fail), ( cpp_lib_class(C) -> Ns = [n(in(C, _), [_, ' is implicitly deleted because '''|_])] ; true ) -> cpp_del_note(K0, S, Ns) ; true ).
+cpp_gone_note(K0, K, S, C) :- ( atom(C), catch(cpp_gone_notes(K, C, 6, Ns), _, fail), ( cpp_lib_class(C) -> Ns = [n(in(C, _), [_, ' is implicitly deleted because '''|_])] ; true )
+    ->  ( Ns \== [], cpp_defaulted_at(C, K, L) -> Ns1 = [n(in(C, L), ['explicitly defaulted function was implicitly deleted here'])|Ns] ; Ns1 = Ns ), cpp_del_note(K0, S, Ns1) ; true ).
 cpp_gone_notes(_, _, 0, []) :- !.
 cpp_gone_notes(K, C, _, [n(in(C, L), [W, ' is implicitly deleted because ''', S, ''' has a user-declared move ', X])]) :- memberchk(K-W, [copy-'copy constructor', assign-'copy assignment operator']),
-    '$cpp_sdecl_line'(C, K1, P, L), memberchk(K1-X, [ctor-constructor, assign-'assignment operator']), cpp_sdecl_param(K1, P, C, rref), !, cpp_class_own_name(C, S).
+    \+ cpp_defaulted_at(C, K, _), '$cpp_sdecl_line'(C, K1, P, L), memberchk(K1-X, [ctor-constructor, assign-'assignment operator']), cpp_sdecl_param(K1, P, C, rref), !,   % (one that the class writes and defaults is no implicit one, [class.copy.ctor]/6)
+    cpp_class_own_name(C, S).
 cpp_gone_notes(K, C, D, Ns) :- cpp_gone_parts(K, C, D, Ns).
 cpp_gone_parts(default, C, _, [n(class(C), ['default constructor of ''', S, ''' is implicitly deleted because all data members are const-qualified'])]) :- cpp_union_all_const(C), !, cpp_class_own_name(C, S).
 cpp_gone_parts(K, C, D, Ns) :- cpp_special_words(K, W), cpp_class_own_name(C, S), cpp_gone_part(C, Pl, Part, T, Q), ( cpp_gone_why(K, Part, T, Q, Y, Next) ; cpp_gone_inacc(C, K, Part, T, Q, Y), Next = none ), !,
