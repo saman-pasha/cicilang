@@ -7893,6 +7893,7 @@ ccl_gattr_word(target, target).   ccl_gattr_word('__target__', target).   % GCC'
 ccl_gattr_word(visibility, visibility).   ccl_gattr_word('__visibility__', visibility).   ccl_gattr_word(tls_model, tls_model).   ccl_gattr_word('__tls_model__', tls_model).
 ccl_sym_word(naked, naked).   ccl_sym_word('__naked__', naked).   ccl_sym_word(weakref, weakref).   ccl_sym_word('__weakref__', weakref).
 ccl_sym_word(W, K) :- memberchk(W-K, [no_instrument_function-no_instrument_function, '__no_instrument_function__'-no_instrument_function, no_stack_protector-no_stack_protector, '__no_stack_protector__'-no_stack_protector, uninitialized-uninitialized, '__uninitialized__'-uninitialized]).   % what -finstrument-functions, -fstack-protector and -ftrivial-auto-var-init leave alone (1.6.214, ir_instrumented/5, ir_fn_flag_attrs/4, ir_auto_init/3)
+ccl_sym_word(used, used).   ccl_sym_word('__used__', used).   ccl_sym_word(retain, retain).   ccl_sym_word('__retain__', retain).   % a definition that stays with no use of it (1.6.214, ir_used_note/3)
 ccl_sym_word(overloadable, overloadable).   ccl_sym_word('__overloadable__', overloadable).
 ccl_sym_word(internal_linkage, internal_linkage).   ccl_sym_word('__internal_linkage__', internal_linkage).
 %% GCC'S `nothrow' ON A FUNCTION IN C++ (1.6.196; GCC's manual, the common function attributes; clang's canThrow): the function's

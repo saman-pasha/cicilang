@@ -742,3 +742,7 @@ weakimp|r|weakimp2.c|
 darwin|w|asmwidth1.c|--target=arm64-apple-macosx14
 darwin|w|asmwidth1.c|
 darwin|w|../J/asmops3.c|--target=arm64-apple-macosx14
+usedattr|r|usedattr1.c|
+usedattr|r|usedattr1.c|-O2
+usedattr|r|usedattr2.cpp|
+usedattr|r|usedattr2.cpp|-O1

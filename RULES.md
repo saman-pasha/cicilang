@@ -5416,6 +5416,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   %1" : "=r"(p) : "r"(p))` over an int, is `value size does not match register size specified by the constraint and modifier` at the
   operand's line, once a place, with the note `use constraint modifier "w"` at the line of the string that names it. The lines are the
   file's tokens' (`ir_asm_places/4`), the statement known by its whole template. `asmwidth1.c` in `test/c/group196/C`, on both machines.
+- GCC'S `used` AND `retain` KEEP THEIR DEFINITION IN THE OBJECT (1.6.214; clang's CodeGenModule::addUsedOrCompilerUsedGlobal; `ir_used_note/3`,
+  `ir_used_emit/0`): a static function that an asm statement calls, a static table that the linker reads, a member defined in its class and a
+  template's instance are named in ELF's `@llvm.compiler.used`, retain's in `@llvm.used`, a Darwin target's in `@llvm.used`. Since 1.6.196,
+  whose emission leaves out a definition that nothing asks, each was gone from the object with no word, and before it at -O1. An
+  `available_externally` body is none. `usedattr1.c`, `usedattr2.cpp` in `test/c/group196/C`, at -O0 and above.
 - CLANG'S `weak_import` (1.6.214; `ccl_layout_scan/1`, `ir_never_null_weak/2`): a function or an object that the unit declares so and does not
   define is `extern_weak` on every target, null where no other unit has it, and its address is a truth value with no word; it was a
   plain external symbol, and `nofn ? nofn(1) : -1` did not link. A definition's symbol is strong. `weakimp1.c`, `weakimp2.c` there.
