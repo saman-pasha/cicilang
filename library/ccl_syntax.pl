@@ -4211,7 +4211,7 @@ ccl_auto_same(L, Ds) :- findall(N-K-S, ( member(declaration(_, _, _, [var(N, T0,
 ccl_auto_same(_, _).
 ccl_auto_key(Ds, _, E, lam(LL, I), S) :- ccl_auto_lambda(E, LL, I), !, ccl_here(F, _),   % the closure's rank on its own line among the declaration's
     findall(x, ( member(declaration(_, _, _, [var(_, _, E2)]), Ds), ccl_auto_lambda(E2, LL, I2), I2 < I ), Xs), length(Xs, K0), K is K0 + 1,
-    ( catch(cpp_lambda_place(F, LL, K, 0, Line, Col), _, fail) -> true ; Line = LL, Col = 1 ), atomic_list_concat(['(lambda at ', F, ':', Line, ':', Col, ')'], S).
+    ( catch(cpp_lambda_place(F, LL, K, 0, Line, Col), _, fail) -> true ; Line = LL, Col = 1 ), ( ccl_presumed(F, Line, PF, PL) -> true ; PF = F, PL = Line ), atomic_list_concat(['(lambda at ', PF, ':', PL, ':', Col, ')'], S).
 ccl_auto_key(_, T0, _, ty(K), S) :- ccl_auto_deduced(T0, T), catch(ccl_type_canon(T, K), _, fail), catch(ir_type_aka(T, S), _, fail).
 ccl_auto_lambda(E, LL, I) :- compound(E), E = lambda(Cs, _, _, _), is_list(Cs), memberchk(at(LL, I), Cs).
 ccl_auto_deduced(ref(_, X), T) :- !, ccl_auto_deduced(X, T).

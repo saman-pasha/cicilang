@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+struct B { int b = 2; }; struct A { int a = 1; }; struct D : A, B { int d = 3; };
+int gi = 5; short gs = 6; const long &gl = gi; const int &g2 = gs; const int &g3 = gi; D gd; D *pd = &gd; B *const &gb = pd; int *gp = &gi; const int *const &g4 = gp; void *const &g5 = gp; const char *gc = "c"; const bool &g6 = gc; int f() { return 9; } const long &g7 = f(); int (*const &g8)() = f; int (&g9)() = f; char ga[] = "ga"; const char *const &g10 = ga; const char *const &g11 = ga + 1; const double &g12 = gi + 1; const bool &g13 = ga;
+struct S { static const long &sl; static const char *const &sc; }; const long &S::sl = gi; const char *const &S::sc = ga; namespace n { const long &nl = gs; const char *const &nc = ga; }
+int main() { static const long &sl = gi; static const char *const &sc = ga; gi = 50; gs = 60; pd = nullptr; gp = nullptr; printf("%ld %d %d %d %d %d %d %ld\n", gl, g2, g3, gb->b, g4 == nullptr, g5 == (void *) &gi, g6, g7); printf("%d %d %s %s %g %d\n", g8(), g9(), g10, g11, g12, g13); printf("%ld %s %ld %s %ld %s\n", S::sl, S::sc, n::nl, n::nc, sl, sc); return 0; }

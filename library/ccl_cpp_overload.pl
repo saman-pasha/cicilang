@@ -29,7 +29,7 @@ cpp_args_no_clash([P|Ps], [A|As]) :-
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_ref(PT0, PT), \+ cpp_class_of_type(PT, _), ccl_resolve_type(PT, RT), ( ccl_is_arith(RT) ; RT = ptr(_, _) ),
          cpp_init_arg_class(A, AC), \+ cpp_method(AC, operator(conv(_)), [], _, _), \+ cpp_generic_takes(AC, PT) ),
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_scalar_param_plain_arg(PT0, A) ),   % ... nor for a PLAIN struct or union argument, which has no conversion at all (0.127): `requires(F &&f, P &p, char &c) { f(p, c); }' held for `bool operator()(char, char)'   % and NEVER A SCALAR PARAMETER FOR A CLASS ARGUMENT without a conversion operator: `__s = std::copy(...)' on an ostreambuf_iterator took its `operator=(char)' by 
-    \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_ref(PT0, PT), \+ cpp_null_to_pointer(PT, A), ccl_resolve_type(PT, RT), cpp_arg_type(A, AT), ccl_unref(AT, AT1), cpp_scalar_mismatch(RT, AT1) ),
+    \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_value(PT0, PT), \+ cpp_null_to_pointer(PT, A), ccl_resolve_type(PT, RT), cpp_arg_type(A, AT), ccl_unref(AT, AT1), cpp_scalar_mismatch(RT, AT1) ),
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_ref(PT0, PT), cpp_param_takes_class(PT, C), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), \+ cpp_class_of_type(AT1, _),
          \+ cpp_converting_ctor(C, A) ),   % and NEVER A CLASS PARAMETER FOR A SCALAR ARGUMENT without a converting constructor: a program's friend `operator<<(ostream &, const P &)' took every `cout << x' the members were not exact for   % and NO POINTER FOR AN ARITHMETIC PARAMETER, nor the reverse (0.73's rule, here too): `__str.append(__first, __last)' took `append(const char *, size_type)' by arity, the pointer as the SIZE, and the library asked for a string the size of an address -- C++ takes the member template `append(_InputIterator, _InputIterator)'arity, and the struct was sign-extended to a byte
     cpp_args_no_clash(Ps, As).
@@ -528,17 +528,17 @@ cpp_virtual_later(C, D) :- D > 0, ( '$cpp_vbase'(C) -> true ; '$cpp_extra'(C, [_
 %% the class declares it again ([class.virtual]/2), then its own; a function of one name and count of parameters is one whatever its types' words are, as a slot's is
 %% (cpp_slot_method/6)
 cpp_virtuals(C, D, Es) :- D > 0, D1 is D - 1, cpp_class(C, cls(_, _, Ms, _, _, _)), !, ( catch(cpp_direct_bases(C, Bs), _, fail) -> true ; Bs = [] ), cpp_virtuals_of(Bs, D1, [], Es0),
-    findall(m(k(N, A, K, Q), L, V, P), ( member(method(L, Qs, _, N, Ps, _, _), Ms), length(Ps, A), ( catch(cpp_in_class(C, cpp_params_key(Ps, K0)), _, fail) -> K = K0 ; K = Ps ), ( memberchk(const, Qs) -> Q = const ; Q = plain ),
-                                                  ( memberchk(virtual, Qs) -> V = yes ; V = no ), ( memberchk(pure, Qs) -> P = pure ; P = impl ) ), Os), cpp_virtuals_own(Os, Os, Es0, Es).
+    findall(m(k(N, A, K, Q), L, V, P), ( member(method(L, Qs, _, N, Ps, Va, _), Ms), length(Ps, A), ( catch(cpp_in_class(C, cpp_slot_key_of(N, Qs, Ps, Va, K0)), _, fail) -> K = K0 ; K = Ps ), ( memberchk(const, Qs) -> Q = const ; Q = plain ),
+                                                  ( memberchk(virtual, Qs) -> V = yes ; V = no ), ( memberchk(pure, Qs) -> P = pure ; P = impl ) ), Os), cpp_virtuals_own(Os, Es0, Es).
 cpp_virtuals(_, _, []).
 cpp_virtuals_of([], _, Es, Es).
 cpp_virtuals_of([B|Bs], D, Es0, Es) :- ( atom(B) -> cpp_virtuals(B, D, Es1) ; Es1 = [] ), findall(E, ( member(E, Es1), \+ memberchk(E, Es0) ), Es2), append(Es0, Es2, Es3), cpp_virtuals_of(Bs, D, Es3, Es).
-cpp_virtuals_own([], _, Es, Es).
-cpp_virtuals_own([m(K, L, V, P)|Os], All, Es0, Es) :- K = k(N, A, _, _),
-    (   memberchk(e(K, _, _, _), Es0) -> K1 = K ; findall(K2, ( member(e(K2, _, _, _), Es0), K2 = k(N, A, _, _) ), [K1|Ks]), \+ ( member(K3, Ks), K3 \== K1 ), findall(x, member(m(k(N, A, _, _), _, _, _), All), [_]) -> true ; K1 = none ),
+cpp_virtuals_own([], Es, Es).
+cpp_virtuals_own([m(K, L, V, P)|Os], Es0, Es) :- K = k(N, _, _, _),
+    ( memberchk(e(K, _, _, _), Es0) -> K1 = K ; K1 = none ),   % by its signature alone (1.6.214, cpp_slot_key_of/5)
     (   K1 == none -> ( ( V == yes ; P == pure ) -> append(Es0, [e(K, N, L, P)], Es1) ; Es1 = Es0 )
     ;   findall(E, ( member(E0, Es0), ( E0 = e(K4, _, _, _), K4 == K1 -> E = e(K, N, L, P) ; E = E0 ) ), Es1) ),
-    cpp_virtuals_own(Os, All, Es1, Es).
+    cpp_virtuals_own(Os, Es1, Es).
 cpp_base_ctor(B, BArgs, BName) :- nb_setval('$cpp_base_ctor', yes),
     ( catch(cpp_ctor(B, BArgs, BName), E, ( nb_setval('$cpp_base_ctor', no), throw(E) )) -> nb_setval('$cpp_base_ctor', no) ; nb_setval('$cpp_base_ctor', no), fail ).
 %% ... and a data member's, whose words name the field (1.6.214, cpp_ctor_open/2)
