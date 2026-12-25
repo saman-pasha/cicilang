@@ -3314,8 +3314,8 @@ ccl_scd_member(_, At, At, _, Sc, Sc).
 ccl_scd_tag(_, Tag, _, _, _, Sc, Sc, yes) :- ( \+ atom(Tag) ; Tag == anon ), !.
 ccl_scd_tag(K, Tag, Body, At, Cx, Sc0, Sc, New) :-
     (   ccl_scd_tag_find(Tag, Cx, Sc0, t(_, K0, B0, At0))
-    ->  (   ccl_lang(cpp), memberchk(K0-K, [enum-enum_class, enum_class-enum]) -> ( K0 == enum -> Hw = unscoped ; Hw = scoped ), ccl_scd_refuse(['enumeration previously declared as ', Hw], Tag, At, At0, Cx, 'previous declaration is here', none)   % ([dcl.enum]/5; 1.6.218)
-        ;   ccl_lang(cpp), K0 \== K -> ccl_scd_refuse(['use of \'', Tag, '\' with tag type that does not match previous declaration'], Tag, At, At0, Cx, 'previous use is here', none) ; true ),
+    ->  (   ccl_lang(cpp), Body \== none, memberchk(K0-K, [enum-enum_class, enum_class-enum]) -> ( K0 == enum -> Hw = unscoped ; Hw = scoped ), ccl_scd_refuse(['enumeration previously declared as ', Hw], Tag, At, At0, Cx, 'previous declaration is here', none)   % ([dcl.enum]/5; 1.6.218)
+        ;   ccl_lang(cpp), K0 \== K, \+ memberchk(K0-K, [enum-enum_class, enum_class-enum]) -> ccl_scd_refuse(['use of \'', Tag, '\' with tag type that does not match previous declaration'], Tag, At, At0, Cx, 'previous use is here', none) ; true ),
         (   ( Body == none ; K0 \== K, ( memberchk(enum, [K0, K]) ; memberchk(enum_class, [K0, K]) ) ) -> New = no, Sc = Sc0
         ;   B0 == none -> New = yes, ccl_scd_tag_put(t(Tag, K, Body, At), Cx, Sc0, Sc)
         ;   Cx = cx(_, ns(_)), \+ ( ccl_lang(cpp), K0 \== K ) -> New = no, Sc = Sc0

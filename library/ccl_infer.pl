@@ -1415,6 +1415,9 @@ ccl_type_of(scoped(P, N), T) :- atom(N), ccl_lang(cpp), ( cpp_hidden_global(P, N
 %% the desugaring deduces it, where the namespaces' names are. A class's data member that a method's body names by its class
 %% stands in a frame of its own ('$ccl_cls_frame'), and keeps its type
 ccl_type_of(scoped(_, N), T) :- ccl_lang(cpp), atom(N), nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, N, _), \+ ( nb_current('$ccl_cls_frame', f(Cs)), memberchk(N, Cs) ), !, T = unknown.
+%% ... an enumerator's by the enumeration that names it (1.6.218): two scoped enumerations of one enumerator, `Z::q' and `Y::q', were both the first's, so that `auto z = Y::q;' was refused
+ccl_type_of(scoped(P, N), T) :- ccl_lang(cpp), atom(N), is_list(P), last(P, Tag), atom(Tag), Tag \== global, catch(ccl_tag(Tag, Es), _, fail), is_list(Es), memberchk(enumerator(N, _), Es), !, ccl_enum_named_type(Tag, T).
+ccl_type_of(scoped([P0, P1|Ps], N), T) :- ccl_lang(cpp), atom(N), last([P0, P1|Ps], Tag), atom(Tag), ccl_enumerator_tag(N, Tag2), Tag2 \== Tag, ccl_scoped_enum(Tag2), \+ catch(ccl_typedef_of(Tag, _), _, fail), !, T = unknown.   % ... a class's enumeration, `S::In::red', which the read knows not by this name
 ccl_type_of(scoped(_, N), T) :- !, ccl_type_of(id(N), T).
 ccl_type_of(ccast(_, T0, _), T) :- !, ccl_unref(T0, T).   % a C++ cast to a REFERENCE type names the object, as every other lvalue does: `const_cast<value_type &>(*p)' has the value's type here (deduction took the reference as the argument's type and addressof's `_Tp &' became a reference to a reference)
 ccl_type_of(new(T, _), ptr([], T)) :- !.
@@ -1619,10 +1622,12 @@ ccl_class_operand(T) :- T \== unknown, ccl_resolve_type(T, base(_, [S])), compou
 ccl_unsettled_type(T) :- T \== unknown, ccl_resolve_type(T, base(_, [typedef(X)])), compound(X), !.
 %% an enumerator's type: its enum in C++ where the table names a named enum still in the tag table, else an int
 %% (C's, and an unnamed enum's)
-ccl_enumerator_type(N, T) :- ccl_enumerator_tag(N, Tag), ccl_enum_kind(Tag, K), K \== other, !, ( K = best(U) -> T = U ; K == named -> T = base([], [typedef(Tag)]) ; ccl_tag(Tag, Ms), T = base([], [enum(Tag, Ms)]) ).   % best, of C: an enum one of whose values an int holds not types every enumerator by the enum (C23 6.7.2.2, clang in C17 too; 1.6.110); named, C++'s; fixed, C23 (6.7.2.2/15; 0.194): an enumerator of an enum with a FIXED underlying type is of the enum's type, its size the base's -- `sizeof(Y)' of `enum Big : unsigned long long' was an int's 4; at every level of C since 1.6.84, as clang reads the fixed type
+ccl_enumerator_type(N, T) :- ccl_enumerator_tag(N, Tag), ccl_enum_named_type(Tag, T), !.   % best, of C: an enum one of whose values an int holds not types every enumerator by the enum (C23 6.7.2.2, clang in C17 too; 1.6.110); named, C++'s; fixed, C23 (6.7.2.2/15; 0.194): an enumerator of an enum with a FIXED underlying type is of the enum's type, its size the base's -- `sizeof(Y)' of `enum Big : unsigned long long' was an int's 4; at every level of C since 1.6.84, as clang reads the fixed type
 ccl_enumerator_type(N, T) :- ccl_en_find(N, V), ccl_wide_enum_value(V), !, ( \+ ccl_lang(cpp), ccl_enumerator_tag(N, Tag), catch(ccl_tag(Tag, Ms), _, fail), is_list(Ms), ccl_enum_best(Ms, U) -> T = U ; V = big(A) -> ccl_big_type(A, T) ; T = base([], [long]) ).   % C's of its enum's type that holds every value (1.6.109)   % a value no int holds is typed as a literal of it (0.160), as the lowering spells it
 ccl_enumerator_type(_, base([], [int])).
 %% ... told once a tag (1.6.196): the enum's list was copied, and each of its values looked up, at each question of one enumerator's type
+%% ... the type of the enumerators of the enumeration Tag
+ccl_enum_named_type(Tag, T) :- ccl_enum_kind(Tag, K), K \== other, ( K = best(U) -> T = U ; K == named -> T = base([], [typedef(Tag)]) ; ccl_tag(Tag, Ms), T = base([], [enum(Tag, Ms)]) ).
 ccl_enum_kind(Tag, K) :- ccl_cached_named('$ccl_et:', Tag, K, ccl_enum_kind_(Tag, K)).
 ccl_enum_kind_(Tag, K) :- ccl_lang(cpp), !, ( ccl_tag(Tag, Ms), Ms \== none -> K = named ; ccl_typedef_of(Tag, _) -> K = named ; K = other ).
 ccl_enum_kind_(Tag, K) :- catch(ccl_tag(Tag, Ms), _, fail), ( Ms = [enum_base(B)|_], \+ ( B = base(BQ, _), memberchk(packed_enum, BQ) ) -> K = fixed ; is_list(Ms), \+ memberchk(enum_base(_), Ms), ccl_enum_past_int(Ms), ccl_enum_best(Ms, U) -> K = best(U) ), !.

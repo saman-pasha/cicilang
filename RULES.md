@@ -1978,6 +1978,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   they were built with no word or `no conversion from 'int' to 'T'`. In C++20 they are the aggregate's parenthesized
   initialization (P0960; `cpp_plain_paren_cast/3`), of which C's and the static cast were refused. `plaincast1.cpp`,
   `plaincast2.cpp`.
+- AN ENUMERATOR IS THE ENUMERATION'S THAT NAMES IT (1.6.218; [dcl.enum]/11; `ccl_type_of/2`'s clauses of a scoped name):
+  `enum class Z { q };` in one function and `enum class Y { q };` in another, and `Color::red` beside `Fruit::red`, were of
+  the first enumeration that has the name, so that `auto z = Y::q;` was refused. And two blocks, or two lambdas, of one
+  function may each have an `enum class Z`: the deduced type of `auto z = Z::q;` declares no enumeration again
+  (`ccl_scd_tag/8`). `enumsame1.cpp`.
 - A NUMBER THAT IS NO CONSTANT HAS THE NOTE OF EACH MACRO THAT WRITES IT (1.6.218; `pp_num_writers/3`): `#define Q 0x1.g` and `int
   x = Q;` say `expanded from macro 'Q'` after the error, the outer macro first; a number that the macro is given has none.
   `numnote1.c`, `numnote1.h`.
