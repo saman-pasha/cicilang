@@ -365,7 +365,7 @@ ir_rc_of_header(I) :- ( I = function(_, _, _, N, _, _, _) ; I = declaration(_, _
 %% those of the program's file whose lines come before the line NL, in their order
 ir_rc_flush(NL, IL) :- nb_getval('$ir_pend', Es), partition(ir_rc_before(NL, IL), Es, Now, Later), ( Now == [] -> true ; nb_setval('$ir_pend', Later), forall(member(pe(P, _, L, _, E, _), Now), ( ir_rc_pnote(E, Nt), ir_rc_put(w(err(E, Nt), P, L)) )) ).
 ir_rc_pnote(E, N) :- ( nb_getval('$ir_pnotes', Ps), member(n(E0, N0), Ps), E0 == E -> N = N0 ; N = none ).
-ir_rc_before(NL, IL, pe(P, Fn, L0, _, E, K)) :- ( NL == all -> true ; ( K == safe, Fn == '$cpp_ginit' ; ccl_lang(cpp), atom(Fn), Fn \== file, catch('$cpp_inst_at'(Fn, _, _), _, fail) ) -> fail ;   % ... the safe part's word of a global's initializer waits for the function that runs it, whose errors drop it, and an instance's for the instance (1.6.214)
+ir_rc_before(NL, IL, pe(P, Fn, L0, _, E, _)) :- ( NL == all -> true ; ccl_lang(cpp), atom(Fn), Fn \== file, catch('$cpp_inst_at'(Fn, _, _), _, fail) -> fail ;   % ... an instance's error waits for the instance (1.6.214)
           integer(NL), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail), integer(L) ), (   % ... a header's at its #include's line
          L < NL -> true ; L =:= NL, IL =:= L, E = error(said(_), _) ) ).   % ... and a stop of the item before the next one of its line
 

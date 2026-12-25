@@ -9385,8 +9385,7 @@ ir_tdef_among([S|Ss], Ws0, Ws) :- S = w(_, _, L), ir_tdef_put(Ws0, 0, L, S, Ws1)
 %% ... before the first word of a later line, and before an instance's words, which clang makes at the unit's end but where its result is deduced, never among them (1.6.214)
 ir_tdef_put([], _, _, S, [S]).
 ir_tdef_put([W|Ws], D, L, S, Out) :- W = w(X, _, L1),
-    (   D =:= 0, ( X = '$inst'(on(Ns, Nm)) -> ( atom(Nm), catch(ir_inst_at_once(Nm), _, fail) -> once(( last(Ns, N), arg(1, N, L9) )), integer(L9), L2 is L9 + 1 ; L2 is L + 1 )
-           ; X = err(error(_, where(Fi, _)), _), atom(Fi), catch('$cpp_inst_at'(Fi, _, _), _, fail), \+ catch(ir_inst_at_once(Fi), _, fail) -> L2 is L + 1 ; L2 = L1 ), integer(L2), L2 > L -> Out = [S, W|Ws]
+    (   D =:= 0, ( X = '$inst'(on(Ns, Nm)) -> ( atom(Nm), catch(ir_inst_at_once(Nm), _, fail) -> once(( last(Ns, N), arg(1, N, L9) )), integer(L9), L2 is L9 + 1 ; L2 is L + 1 ) ; L2 = L1 ), integer(L2), L2 > L -> Out = [S, W|Ws]
     ;   ( X = '$inst'(on(_, _)) -> D1 is D + 1 ; X == '$inst'(off) -> D1 is max(0, D - 1) ; D1 = D ), Out = [W|Out1], ir_tdef_put(Ws, D1, L, S, Out1) ).
 %% ... the desugaring's words of an instance's or a template's own text, among those that the function says at once, by their lines
 ir_tdef_cpp(Name, Now0, Now) :- nb_current('$cpp_warns', Ws0), Ws0 = [_|_], findall(w(W, P, L), ( member(w(inst(N, W), P, L), Ws0), N == Name ), Cs0), Cs0 \== [], !, exclude(ir_tdef_cpp_of(Name), Ws0, Ws1), nb_setval('$cpp_warns', Ws1), reverse(Cs0, Cs), ir_tdef_among(Cs, Now0, Now).

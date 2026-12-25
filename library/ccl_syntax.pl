@@ -10303,7 +10303,6 @@ ccl_targs_compare([_|Ts], D) :- ccl_targs_compare(Ts, D).
 ccl_member_qseg(tmpl(N, As)) --> ccl_id(N), ccl_targs_ahead, { Env = genv }, ccl_targs(Env, As), !.
 ccl_member_qseg(N) --> ccl_id(N).
 ccl_member_qrest([A|P], N) --> ccl_member_qseg(A), ccl_p('::'), !, ccl_member_qrest(P, N).
-ccl_member_qrest([], operator(Op)) --> ccl_kw(operator), !, ccl_op_name(Op).   % `a.B::operator=(b)' (1.6.214; [expr.ref]/1): a syntax error
 ccl_member_qrest([], N) --> ccl_id(N).
 ccl_args([A|As]) --> ccl_cpp, ccl_peek(p, '{'), !, ccl_initializer(A0), ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args_next(As) ; { As = [] } ).   % C++: f({1, 2}), a braced list as an argument
 ccl_args([A|As]) --> ccl_assign_expr(A0), !, ccl_targ_pack(A0, A), ( ccl_p(','), !, ccl_args_next(As) ; { As = [] } ).                             % f(args...): the pack expanded

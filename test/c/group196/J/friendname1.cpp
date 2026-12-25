@@ -28,3 +28,8 @@ struct O2_12 { class I2_12; friend class I2_12; class I2_12 { }; I2_12 i_12; fri
  O2_12 o_12;
  O2_12::Z1_12 z_12;
 struct O3_13 { void f2_13(); int m2_13; static int f3_13(); struct I3_13 { void g1_13() { f2_13(); m2_13 = 1; f3_13(); } static void g2_13() { f2_13(); } }; };
+struct A_14 { int v_14; friend int f6_14(A_14); int g_14() { return f6_14(*this); } A_14 m1_14(); int h_14() { return f6_14(m1_14()); } };
+int f6_14(A_14) { return 1; }
+struct A_15 { int v_15; friend int f6_15(A_15); int g_15() { return f6_15(*this); } A_15 m1_15(); int h_15() { return f6_15(m1_15()); } };
+struct A_16 { int v_16; friend int f6_16(A_16); }; A_16 m2_16(); int g_16() { return f6_16(m2_16()); }
+int f6_16(A_16 a_16) { return a_16.v_16; }
