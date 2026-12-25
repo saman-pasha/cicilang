@@ -2219,7 +2219,8 @@ ir_has_member(T, N) :- catch(ccl_member_type(T, N, MT), _, fail), MT \== unknown
 ir_has_member(T, N) :- ccl_lang(cpp), catch(cpp_class_of_type(T, C), _, fail), catch(cpp_has_member(C, N), _, fail), !.
 ir_member_words(N, T, W) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'), catch(ccl_resolve_type(T, R), _, fail), ir_type_text(T, TT), atom(TT),
     ( catch(ir_type_aka(T, TT1), _, fail), atom(TT1) -> true ; TT1 = TT ),
-    (   ( R = ptr(_, E1), TP = TT1 ; R = arr(_, E1), ( ir_type_aka(ptr([], E1), TP) -> true ; TP = TT1 ) ) -> ( catch(ir_record_type(E1), _, fail) -> ( catch(ir_member_words(N, E1, W2), _, fail), W2 = member_ref_none(_, _), \+ ir_has_member(E1, N) -> W = both(member_ref_ptr(TP), W2) ; W = member_ref_ptr(TP) ) ; W = member_ref_base(TP) )   % a pointer to a record alone has the question, and then the record's own word (1.6.214)   % ... a pointer to a pointer has no `->' either (1.6.196)
+    (   R = arr(_, _), ccl_lang(c) -> W = member_ref_base(TT1)   % C's array has no member and no `->' to offer (1.6.214): `c.fd' of a `struct conn c[10]'; C++'s may be a parameter's, a pointer
+    ;   ( R = ptr(_, E1), TP = TT1 ; R = arr(_, E1), ( ir_type_aka(ptr([], E1), TP) -> true ; TP = TT1 ) ) -> ( catch(ir_record_type(E1), _, fail) -> ( catch(ir_member_words(N, E1, W2), _, fail), W2 = member_ref_none(_, _), \+ ir_has_member(E1, N) -> W = both(member_ref_ptr(TP), W2) ; W = member_ref_ptr(TP) ) ; W = member_ref_base(TP) )   % a pointer to a record alone has the question, and then the record's own word (1.6.214)   % ... a pointer to a pointer has no `->' either (1.6.196)
     ;   R = fn(_, _, _) -> W = member_ref_base(TT)   % a function's (1.6.196)
     ;   R = base(_, Ss), member(S, Ss), compound(S), ( S = struct(_, _) ; S = union(_, _) ) -> ( catch(ir_record_name(S, RN), _, fail), atom(RN) -> true ; RN = TT ), W = member_ref_none(N, RN)
     ;   R = base(_, Ss), \+ ( member(S, Ss), compound(S), \+ functor(S, enum, _), \+ functor(S, enum_class, _) ) -> W = member_ref_base(TT1) ).   % a scalar's specifiers are words
@@ -6370,11 +6371,10 @@ ir_cx_pairs(T, init(Is), Ps) :- !,
 ir_cx_pairs(T, X, Ps) :- ( ( catch(ccl_resolve_type(T, arr(_, _)), _, fail) ; X = compound_lit(_, _) ; catch(( ccl_resolve_type(T, base(_, [S])), compound(S), \+ functor(S, enum, _) ), _, fail) ) -> Ps = [] ; Ps = [T-X] ).
 ir_cx_inexact(PT, X, W) :- ccl_type_of(X, XT), XT \== unknown, ccl_resolve_type(PT, PR), ccl_resolve_type(XT, XR), ir_type_aka(PT, PS),
     (   ccl_is_integer(PR), ccl_is_float(XR) -> ir_type_aka(XT, XS), atomic_list_concat(['constexpr initializer for type ''', PS, ''' is of type ''', XS, ''''], W)
-    ;   ( ccl_is_integer(PR), \+ ir_enum_rtype(PR), ccl_is_integer(XR) -> ccl_const_eval(X, V), integer(V), ( ir_int_range(PR, Lo, Hi) -> ( V < Lo ; V > Hi ) ; V < 0, \+ ir_signed(PR), \+ ir_signed_neg(XR) ), VT = V
+    ;   ( ccl_is_integer(PR), \+ ir_enum_rtype(PR), ccl_is_integer(XR) -> ccl_const_eval(X, V), integer(V), ( ir_int_range(PR, Lo, Hi) -> ( V < Lo ; V > Hi ) ; V < 0, \+ ir_signed(PR) ), VT = V
         ; ir_fp_rank(PR, float), ir_fp_value(X, V), number(V), F is float(V), ( abs(F) > 3.4028234663852886e38 ; ir_single(F, F1), F1 =\= F ), ( integer(V) -> VT = V ; format(atom(VT), '~6e', [V]) ) ), !,
         atomic_list_concat(['constexpr initializer evaluates to ', VT, ' which is not exactly representable in type ''', PS, ''''], W) ).
 ir_fp_rank(base(_, S), float) :- memberchk(float, S), \+ memberchk('_Complex', S).
-ir_signed_neg(XR) :- \+ ir_signed(XR).   % an unsigned operand's value that the evaluator keeps as a negative number
 %% ... what is no constant, with the note of a division by zero: an object that is no constexpr one, a call, an automatic object's address, an assignment
 ir_cx_varying(X, []) :- var(X), !, fail.
 ir_cx_varying(X, _) :- ( atomic(X) ; ir_no_lits(X) ; compound(X), functor(X, F, _), memberchk(F, [offsetof, type, generic]) ), !, fail.

@@ -564,3 +564,7 @@ nullptr|w|nullptr1.c|-std=c23 -ferror-limit=0
 cxobj|w|cxobj1.c|-std=c23 -ferror-limit=0
 cxobj|w|cxobj2.c|-std=c23 -ferror-limit=0
 cxobj|r|cxobjkept1.c|-std=c23
+groupargs|w|groupargs1.c|-ferror-limit=0
+groupargs|w|groupargs2.c|-ferror-limit=0
+groupargs|w|groupargs3.c|-ferror-limit=0
+arrmember|w|arrmember1.c|-ferror-limit=0

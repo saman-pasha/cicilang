@@ -2853,7 +2853,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   suspicious`. In the build that goes on after an error such an error is noted and the value converted as a cast
   converts it (`ir_fail_on/2`), so that what stands around it is lowered and says its own; where another error of the
   statement ends its lowering the notes are dropped and the walk of the statement says each in its place
-  (`ir_rc_undone/1`). C alone. (`group196/D` wholeerr.)
+  (`ir_rc_undone/1`). C alone. (`group196/D` wholeerr.) AND THE WALK GOES ON AFTER SUCH AN ERROR TOO (1.6.214; `ir_rc_mend/3`, `ir_rc_mended/2`): `gi("a", 80, st, &r)` has the error of 80 and that of the struct,
+  `e = rd("x")` the argument's and the assignment's, `struct ai e = rd(d);` the initializer's; the walk asks the call again with a fit value in the argument's place, and the assignment is its left operand's. It said the first
+  alone. An error that is no group's, a record for a pointer, ends its call, as clang's does. `groupargs1.c` to `groupargs3.c`.
 - AN ERROR THAT CLANG MAKES OF A WARNING'S GROUP IS THE FLAGS' (1.6.214; clang's DefaultError warnings; `ir_soft/1`, `ir_soft_flag/2`, `dr_soft_state/4`), in C: under
   `-Wno-int-conversion`, `-Wno-error=int-conversion`, `-Wno-everything` and `#pragma GCC diagnostic ignored "-Wint-conversion"`, the pragma's by the word's own place, the value is
   converted as a cast converts it and the program is built, with the warning or with no word; each was refused, and so is most old C, whose builds give these flags. The groups are
@@ -24859,8 +24861,8 @@ in the first topic (The ccllib gate).
   in the program's code, at the statement's line; a library's refusal keeps its term, which a detection catches. Until
   1.6.76 `not lowered yet: no_member(...)`. `memref_*.cpp`, the driver gate's check of 1.6.76. A POINTER TO NO RECORD IS
   THE BASE TYPE'S FAULT, `member reference base type 'int *' is not a structure or union` of `p.z` over an `int *`; one to a
-  record that lacks the member has the record's word too, after the first; and an array is its element's pointer there
-  (1.6.214; `ir_member_words/3`, `ir_has_member/2`). `memref1.cpp`, `memref2.c`. (1.6.76, 1.6.214)
+  record that lacks the member has the record's word too, after the first; and an array is its element's pointer there in
+  C++, where it may be a parameter's (1.6.214; `ir_member_words/3`, `ir_has_member/2`); C's is an array's, `member reference base type 'struct cn[10]' is not a structure or union` (`arrmember1.c`). `memref1.cpp`, `memref2.c`. (1.6.76, 1.6.214)
 - **A FLOATING VALUE FOR A POINTER** (1.6.191; C17 6.5.16.1/1, 6.7.9/11; `ck_float_ptr/3` in `ck_decl_fault/3`): C's `char *p
   = 0.5;` at file scope and in a block is clang's `initializing 'char *' with an expression of incompatible type 'double'` at its
   line, before the safe part; the file's made an IR that LLVM refused (`floating point constant invalid for type`) and the block's
