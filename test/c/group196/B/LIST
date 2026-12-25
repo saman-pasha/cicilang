@@ -150,6 +150,10 @@ hidtype|w|hidtype5.c|
 hidtype|r|hidtype6.c|
 condecl|w|condecl1.c|
 condecl|w|condecl2.cpp|
+allocsize|w|allocsize1.c|
+allocsize|w|allocsize2.c|
+allocsize|w|allocsize3.c|
+allocsize|w|allocsize4.cpp|
 tagseen|w|tagseen1.c|-ferror-limit=0
 tagseen|w|tagseen2.c|-ferror-limit=0
 everyerr|w|everyerr1.c|-ferror-limit=0

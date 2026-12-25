@@ -2982,6 +2982,28 @@ ir_packed_record(T) :- T = base(_, [S]), ( S = struct(Tag, Ms0) ; S = union(Tag,
 ir_packed_tag(_, base(_, [S]), Tag) :- arg(1, S, Tag), atom(Tag), Tag \== anon, !.
 ir_packed_tag(M, _, Tag) :- ( M = arrow(X, _) -> ccl_type_of(X, T0), ccl_resolve_type(T0, _), ( T0 = ptr(_, T) -> true ; T = T0 ) ; M = member(X, _), ccl_type_of(X, T) ), T = base(_, [typedef(Tag)]), atom(Tag).   % a record of no tag by its typedef
 ir_packed_taken(T, Al) :- catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, P) -> catch(ccl_resolve_type(P, RP), _, fail), ( RP = base(_, [void]) -> true ; RP = fn(_, _, _) -> true ; catch(ccl_size_align(RP, _, PA), _, fail) -> PA =< Al ; true ) ; true ).
+%% FEWER BYTES THAN THE POINTER'S OBJECT HAS (1.6.214; clang 23's CheckSufficientAllocSize, -Walloc-size, on by default): `node *n = malloc(sizeof(node *));' is `allocation of
+%% insufficient size '8' for type 'node' (aka 'struct node') with size '16''. An allocating function's call whose size is a constant, at C's conversion of its `void *' and at
+%% a cast as C writes it, C++'s too; none of zero bytes, none of an incomplete type and none in a template's instance. It was built with no word
+ir_alloc_short(E, T) :- catch(ir_alloc_short_(E, T), _, fail).
+ir_alloc_short_(E0, T) :- ir_alloc_call(E0, F, As), ir_alloc_args(F, Is), ccl_resolve_type(T, ptr(_, P)), ccl_resolve_type(P, R), R \= base(_, [void]), \+ ccl_size_varies(P), ( R = fn(_, _, _) -> Z = 1 ; ccl_size_of(P, Z) ), integer(Z),
+    findall(V, ( member(I, Is), nth1(I, As, A), ir_alloc_value(A, V) ), Vs), length(Is, K), length(Vs, K), foldl(ir_alloc_mul, Vs, 1, N), N =\= 0, N < Z,
+    ( ccl_lang(c) -> true ; \+ ( nb_current('$ir_fn', Fn), ir_inst_text(Fn, _) ), ir_alloc_c_cast(F) ), ir_type_aka(P, S), ( ir_alloc_at(F, L1, _) -> ir_warn_at(L1, alloc_short(N, S, Z)) ; ir_warn(alloc_short(N, S, Z)) ).
+ir_alloc_call(cast(_, E), F, As) :- !, ir_alloc_call(E, F, As).
+ir_alloc_call(call(id(F), As), F, As) :- atom(F).
+ir_alloc_args(malloc, [1]).
+ir_alloc_args(calloc, [1, 2]).
+ir_alloc_args(realloc, [2]).
+ir_alloc_args(aligned_alloc, [2]).
+ir_alloc_args(memalign, [2]).
+ir_alloc_args(F, Is) :- ccl_type_of(id(F), T), T \== unknown, ccl_resolve_type(T, fn(R, _, _)), ccl_gattr_of(R, alloc_size(Is)), !.   % GCC's alloc_size
+ir_alloc_value(A, V) :- ( ccl_const_eval(A, V0), integer(V0) -> V = V0 ; A = float(X), number(X), V is truncate(X) ).
+ir_alloc_mul(V, A, B) :- B is A * V.
+%% ... a C-style cast as the file writes it, a `)' before the name: a static_cast's, a functional one's say none
+ir_alloc_c_cast(F) :- ir_alloc_at(F, _, Rs), ir_alloc_unscoped(Rs, [tok(p, ')', _)|_]).
+ir_alloc_at(F, L1, Rs) :- nb_current('$ir_line', L), integer(L), \+ ( nb_current('$ir_fn', Fn), atom(Fn), catch('$ir_hfile'(Fn, _), _, fail) ), nb_current('$ccl_src_file', P), dr_tok_file(P, Ts), append(A, [tok(id, F, L1)|_], Ts), integer(L1), L1 >= L, !, reverse(A, Rs).
+ir_alloc_unscoped([tok(p, '::', _)|Rs], R) :- !, ( Rs = [tok(id, std, _)|Rs1] -> ir_alloc_unscoped(Rs1, R) ; R = Rs ).
+ir_alloc_unscoped(R, R).
 %% AN INTEGER AND A POINTER DO NOT CONVERT AS IF BY ASSIGNMENT (C17 6.5.16.1/1, a constraint, which a call's arguments (6.5.2.2/7),
 %% an initializer (6.7.9/11) and a return (6.8.6.4/3) take; 0.302): a pointer to an integer other than _Bool, an integer to a
 %% pointer unless it is a null pointer constant -- clang's errors, its -Wint-conversion, in its words. `f(p)' of `int f(int)'
@@ -2989,6 +3011,7 @@ ir_packed_taken(T, Al) :- catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, P
 %% (finding 34's neighbours: its own form, a pointer for a `double', has been refused since 0.288). C alone: C++'s conversions
 %% are the desugaring's
 ir_int_ptr_check(_, addr(M), ET, T) :- ir_packed_addr(M, N, Tag, Al), ir_packed_taken(T, Al), \+ catch(( ccl_type_canon(ET, CK), ccl_type_canon(T, CK) ), _, fail), nb_current('$ir_warnings', Ws), once(( append(A, [w(packed_addr(N1, Tag1), _, _)|B], Ws), N1 == N, Tag1 == Tag )), append(A, B, Ws1), nb_setval('$ir_warnings', Ws1), fail.   % given to a pointer of no more alignment, `void *', it says none
+ir_int_ptr_check(_, E, ET, T) :- ( E = call(_, _) -> true ; E = cast(_, _) ), ccl_lang(c), catch(( ccl_resolve_type(ET, ptr(_, V)), ccl_resolve_type(V, base(_, [void])) ), _, fail), ir_alloc_short(E, T), fail.
 ir_int_ptr_check(S, E, ET, T0) :- ccl_lang(cpp), !, ( S == passing -> ir_canon_top_noq(T0, T) ; T = T0 ), ( ir_is_bool(T), ir_never_null(E, K, N) -> ir_warn(ptr_bool(K, N)) ; ir_const_conv_warn(E, ET, T) ).   % C++ refused its pointers' faults before; its constants' conversions are clang++'s warnings (1.6.106)
 ir_int_ptr_check(Site, E, ET, T) :- ir_ptr_site_check(Site, E, ET, T), ir_site_conv_warn(Site, E, ET, T).
 ir_ptr_site_check(_, E, _, T) :- ir_is_bool(T), ir_never_null(E, K, N), !, ir_warn(ptr_bool(K, N)).   % ... an address for a truth value (1.6.196): `_Bool b = &x;', an array and a function too, always true
@@ -6067,6 +6090,7 @@ ir_range_empty(Step, block([_, empty])) :- ck_sub_term(id(B), Step), atom(B), su
 %% 'int *' [-Wpointer-to-int-cast]', from a void pointer `[-Wvoid-pointer-to-int-cast]', to an enumeration `[-Wpointer-to-enum-cast]',
 %% and in C++ clang++'s error `cast from pointer to smaller type 'int' loses information' (ir_ptr_trunc_cast/3); each was cast with no
 %% word
+ir_cast_warn(T, E, _) :- ccl_is_pointer(T), ir_alloc_short(E, T), fail.
 ir_cast_warn(T, E, T0) :- catch(( ccl_resolve_type(T, RT), ccl_resolve_type(T0, R0), ir_cast_warn_kind(RT, R0, E, W0) ), _, fail), !, ir_type_aka(T, S), ir_type_aka(T0, S0), W0 =.. [F|As], append(As, [S, S0], As1), W =.. [F|As1], ir_warn(W).
 ir_cast_warn(_, _, _).
 ir_cast_warn_kind(ptr(_, P), R0, E, int_to_ptr(K)) :- ccl_is_integer(R0), \+ ir_bool_type(R0), \+ ir_enum_rtype(R0), ccl_size_align(R0, Sz, _), Sz < 8,
@@ -9522,7 +9546,7 @@ ir_warn_at_once(w(say(_, ' [-Wshorten-64-to-32]', _), _, _)) :- !, fail.   % a 6
 ir_warn_at_once(w(uend(_), _, _)) :- !.   % (1.6.214)
 ir_warn_at_once(w(ctor_use(_), _, _)) :- !.
 ir_warn_at_once(w(se(_, W), P, L)) :- !, ir_warn_at_once(w(W, P, L)).   % a statement expression's last call whose result is to be used (1.6.196)
-ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, array_cmp, array_always, ptr_plus_char, float_lit_cmp, ord_fn_cmp, null_conv, null_arith, null_compare, sub_zero, prec_in, nd, dep_other, dep_member, eq_sign, noproto_args, knr_arg_count, undeclared_lib, undeclared_fn, uneval_side, uneval_at, cond_ptr_int, cond_ptr_mismatch, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, empty_case_range, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, prec_cond, self_field, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
+ir_warn_at_once(w(W, _, _)) :- functor(W, F, _), memberchk(F, [say, alloc_short, array_cmp, array_always, ptr_plus_char, float_lit_cmp, ord_fn_cmp, null_conv, null_arith, null_compare, sub_zero, prec_in, nd, dep_other, dep_member, eq_sign, noproto_args, knr_arg_count, undeclared_lib, undeclared_fn, uneval_side, uneval_at, cond_ptr_int, cond_ptr_mismatch, alignof_gnu, int_bool, abs_unsigned, abs_small, abs_kind, sizeof_ptr_div, sizeof_arr_div, lnot, dangling_else, empty_case_range, switch_bool, switch_overflow, switch_not_enum, switch_missing, switch_const, str_cmp, ptr_distinct, extern_init, no_declaration, fold_vla, packed_addr, const_init_var, const_init_field, assume_effects, sync_nand, cpu_feature, va_arg_promotes, va_start_last, va_start_promotes, braced_scalar, many_braces, reorder_init, fattr_unused, deprecated, strncat_size, init_over, enum_cmp, fmt, prec_bit, prec_shift, prec_cond, self_field, excess_elements, excess_at, string_too_long, ptr_warn, null_expr, ptr_int_cmp, ptr_null_char, unused_cmp, unused_voidptr, overflow, shift_result, lit_conv, lit_range, bitfield_trunc, bitfield_one, logic_const, self_cmp, null_cmp, ptr_bool, sizeof_arr, lit_mag, str_plus, int_to_ptr, ptr_to_int, assign_cond, paren_eq, empty_body]), !.
 ir_warn_at_once(w(const_conv(_, _, _, _, now), _, _)).
 ir_warn_at_once(w(tokw(_, ' [-Wabsolute-value]'), _, _)).   % ... and of an absolute value whose argument is an error (ir_rc_abs/2)
 ir_warn_at_once(w(err(_, _), _, _)).   % an error that the build goes on from (1.6.196)
