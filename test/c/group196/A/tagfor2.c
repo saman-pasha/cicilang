@@ -26,3 +26,9 @@ int a6(int n) {
   while (n--) { struct t { int a; } z; }
   return _Alignof(struct t);
 }
+int a7(int k) {
+  if (k) k = sizeof(struct J *); else
+    k = 1;
+  struct J v;
+  return 0;
+}

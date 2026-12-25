@@ -103,6 +103,7 @@ ir_rc_ut_item(declaration(_, _, B, Vs), Ns) :- !, forall(( member(var(N, T, _), 
 ir_rc_ut_item(function(_, _, R, N, Ps, _, B), Ns) :- !, ( ( ir_rc_unknown_out(R, Ns) ; member(P, Ps), ir_rc_unknown_out(P, Ns) ) -> ir_rc_gpoison(N) ; true ), ( B == none -> true ; ir_rc_ut_members(B, Ns) ).
 ir_rc_ut_item(I, Ns) :- ir_rc_ut_members(I, Ns).
 ir_rc_ut_members(X, Ns) :- nb_getval('$ir_mpoison', Ms0), findall(M, ( ck_sub_term(Y, X), compound(Y), Y = member(T, M, _), atom(M), ir_rc_unknown_out(T, Ns) ), Ms1), append(Ms1, Ms0, Ms2), sort(Ms2, Ms), nb_setval('$ir_mpoison', Ms).
+ir_rc_ut_named(N) :- ccl_lang(c), catch(ccl_typedef_of(N, _), _, fail), !.   % ... a typedef that the block around has (1.6.218)
 ir_rc_unknown_in(T, Ns) :- ck_sub_term(X, T), compound(X), X = base(_, [typedef(N)]), memberchk(N, Ns), !.
 ir_rc_unknown_out(T, Ns) :- ir_ut_outer(T, N), memberchk(N, Ns), !.
 
@@ -299,6 +300,7 @@ ir_rc_of_header(I) :- ( I = function(_, _, _, N, _, _, _) ; I = declaration(_, _
 %% those of the program's file whose lines come before the line NL, in their order
 ir_rc_flush(NL, IL) :- nb_getval('$ir_pend', Es), partition(ir_rc_before(NL, IL), Es, Now, Later), ( Now == [] -> true ; nb_setval('$ir_pend', Later), forall(member(pe(P, _, L, _, E, _), Now), ( ir_rc_pnote(E, Nt), ir_rc_put(w(err(E, Nt), P, L)) )) ).
 ir_rc_pnote(E, N) :- ( nb_getval('$ir_pnotes', Ps), member(n(E0, N0), Ps), E0 == E -> N = N0 ; N = none ).
+ir_rc_before(NL, _, pe(_, _, _, _, E, _)) :- ir_rc_file_end(E), !, NL == all.   % the file's end comes after every item (1.6.218)
 ir_rc_before(NL, IL, pe(P, Fn, L0, _, E, K)) :- ( NL == all -> true ; K == safe, Fn == '$cpp_ginit' -> fail ;   % ... the safe part's word of a global's initializer waits for the function that runs it, whose errors drop it (1.6.214)
           integer(NL), ( P == none -> L = L0 ; catch(dr_top_include_line(P, L), _, fail), integer(L) ), (   % ... a header's at its #include's line
          L < NL -> true ; L =:= NL, IL =:= L, E = error(said(_), _) ) ).   % ... and a stop of the item before the next one of its line
@@ -314,7 +316,7 @@ ir_rc_stmt(expr(L, id(N))) :- ccl_lang(c), atom(N), \+ catch(ir_lookup(N, _), _,
 %% ... AN OBJECT'S NAME BEFORE ANOTHER NAME IS ITS VALUE AND A STATEMENT WITH NO `;' (1.6.214; clang's isDeclarationStatement): `q y;' over a parameter q was `use of undeclared identifier 'q''; it is `expected ';' after expression', and y is what nothing declares
 ir_rc_stmt(declaration(L, none, base([], [typedef(N)]), [var(M, T, I)|_])) :- ccl_lang(c), atom(N), \+ T = ptr(_, _), \+ ir_tname_known(N), ( catch(ir_lookup(N, _), _, fail) -> true ; catch(ccl_gdeclared(N, _), _, fail) ), !, nb_setval('$ir_line', L),
     ( ccl_line_plain(L, P, L1) -> true ; nb_getval('$ccl_src_file', P), L1 = L ), ir_where(W), ir_rc_note(error(refusal('expected \';\' after expression', here(P, L1)), W)), ir_rc_stmt(expr(L, id(N))), ( ( I == none ; I = init(_) ) -> E = id(M) ; E = assign('=', id(M), I) ), ir_rc_stmt(expr(L, E)).
-ir_rc_stmt(S) :- ( S = declaration(L, Sto, B, Vs) ; S = typedef(L, Vs), Sto = typedef, B = base([], [int]) ), nb_current('$ir_ut_names', Ns), is_list(Ns), Ns \== [], ( member(var(_, T, _), Vs) ; T = B ), ir_rc_unknown_in(T, Ns), !, ir_rc_unknown_decl(Vs, L, Sto, B, Ns).
+ir_rc_stmt(S) :- ( S = declaration(L, Sto, B, Vs) ; S = typedef(L, Vs), Sto = typedef, B = base([], [int]) ), nb_current('$ir_ut_names', Ns0), is_list(Ns0), Ns0 \== [], exclude(ir_rc_ut_named, Ns0, Ns), Ns \== [], ( member(var(_, T, _), Vs) ; T = B ), ir_rc_unknown_in(T, Ns), !, ir_rc_unknown_decl(Vs, L, Sto, B, Ns).
 ir_rc_stmt(S) :- ir_rc_snap(Sn), ( catch(ir_stmt_x(S), E, true) -> true ; ir_where(Wh), E = error(not_lowered(stmt(S)), Wh) ),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_restore(Sn), ir_rc_undone(Sn), ir_rc_redo(S, E, Sn) ).
 ir_rc_keys(['$ir_env', '$ir_defers', '$ccl_scope', '$ir_bpath', '$ir_loops', '$ir_tries', '$ir_xroot', '$ir_ca_nest', '$ir_quiet', '$ir_dead', '$ir_unreached', '$ir_unwinding', '$ir_sret_into', '$us_again',
@@ -535,7 +537,7 @@ ir_rc_own(W) :- functor(W, F, _), memberchk(F, [type_name_value, undeclared_use,
 ccl_rc_on :- nb_current('$ccl_goon', yes), nb_current('$ccl_reading', Rd), ( Rd == [] -> true ; nb_current('$ccl_text_paths', Ps), ccl_rc_all_in(Rd, Ps) ), \+ nb_current('$ccl_in_ctext', yes).   % ... and of its own headers, whose tokens are the file's text (ccl_stream_item/5)
 ccl_rc_all_in([], _).
 ccl_rc_all_in([X|Xs], Ps) :- memberchk(X, Ps), ccl_rc_all_in(Xs, Ps).
-ccl_rc_begin :- nb_setval('$ccl_rc_kept', []), nb_setval('$ccl_rc_kept_lib', []), nb_setval('$ccl_rc_eofd', none), nb_setval('$ccl_rc_lastl', none), nb_setval('$ccl_rc_eofn', none), nb_setval('$ccl_bare_friends', []), nb_setval('$pp_lib_missing', none), nb_setval('$dr_assert_notes', []), nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_ns', 0), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
+ccl_rc_begin :- nb_setval('$ccl_rc_kept', []), nb_setval('$ccl_rc_kept_lib', []), nb_setval('$ccl_rc_eofd', none), nb_setval('$ccl_rc_eofn', none), nb_setval('$ccl_bare_friends', []), nb_setval('$pp_lib_missing', none), nb_setval('$dr_assert_notes', []), nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_ns', 0), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
 ccl_soft(E) :- nb_getval('$ccl_soft', Es), ( member(E0, Es), E0 =@= E -> true ; nb_setval('$ccl_soft', [E|Es]) ).
 %% an error that the read goes on from, or its throw
 ccl_rc_throw(E) :- ( ccl_rc_on -> ccl_soft(E) ; throw(E) ).
@@ -581,16 +583,18 @@ ccl_rc_item_stop(Ts0, Ts) :- \+ nb_current('$ccl_rc_deep', yes), \+ ccl_rc_holds
 %% THE FILE'S END IN THE MIDDLE OF AN ITEM (1.6.218; clang's parser unwinds what is open): each brace that it leaves open has its error with its note, a record's and a list's the `;' after
 %% it, and the item is read again with them closed, so that what its statements name is said, before them, and a value that is missing too; one item, `int a = 3', `struct s { ... }' or
 %% `int f(int a)' alone, has the words of a `}' after it. `int f(void) { zz = 1;' said the missing brace alone, and most others `syntax error: could not read this item'
-ccl_rc_file_end(Ts0, Ts) :- reverse(Ts0, Rs0), Rs0 = [V|_], member(tok(_, _, L1), Rs0), integer(L1), L1 > 0, !, ( nb_getval('$ccl_rc_lastl', L), integer(L) -> true ; L = L1, nb_setval('$ccl_rc_lastl', L) ),   % (a `;' that was put in at the end has no line, and what a stop left out had the file's last one)
-    nb_getval('$ccl_rc_eofd', Ed), Ed \== done, \+ nb_getval('$ccl_rc_threw', yes), \+ ccl_rc_holds_items(Ts0), ccl_farthest(Far), memberchk(Far, [L1, L]),
-    nb_getval('$ccl_file', F), Ts0 = [tok(_, _, L0)|_], ccl_rc_open_list(Ts0, [], [], Os),
+ccl_rc_file_end(Ts0, Ts) :- nb_getval('$ccl_rc_eofd', Ed), Ed \== done, \+ nb_getval('$ccl_rc_threw', yes), \+ ccl_rc_holds_items(Ts0),
+    reverse(Ts0, Rs0), Rs0 = [tok(_, _, LP)|_], member(V, Rs0), V = tok(VK, _, LV), \+ memberchk(VK, [pp, pragma]), integer(LV), LV > 0, !, nb_getval('$ccl_file', F), dr_last_line(F, L),   % the last token (a `;' that was put in at the end has no line), and the file's end, where clang says what it wants there
+    ccl_farthest(Far), memberchk(Far, [LV, LP, L]), Ts0 = [tok(_, _, L0)|_], ccl_rc_open_list(Ts0, [], [], Os),
     (   Os == []
     ->  V \= tok(p, ';', _), append(Ts0, [tok(p, '}', L)], Ts1), ( ccl_rc_end_alone(Ts0, W1) -> ccl_rc_end_words(F, L0, Far, Ts0, Ws9, _), memberchk(err(_, _, K9, _), Ws9), Ws0 = [err(F, L, K9, W1)], atomic_list_concat(W1, M) ; ccl_rc_end_words(F, L0, Far, Ts1, Ws0, M), nb_getval('$dr_syn_left', K), integer(K), K =< 2 ),
-        ( M = 'expected function body after function declarator' -> Ts = [] ; M = 'expected identifier or \'(\'' -> Ts = [] ; M = 'expected unqualified-id' -> Ts = [] ; sub_atom(M, 0, _, _, 'expected \';\' after '), append(Ts0, [tok(p, ';', L)], Ts) ), Ws = Ws0, nb_setval('$ccl_rc_eofd', done)
+        ( M = 'expected function body after function declarator' -> Ws = [err(F, L, error, [M])], Ts = [] ; M = 'expected identifier or \'(\'' -> Ws = Ws0, Ts = [] ; M = 'expected unqualified-id' -> Ws = Ws0, Ts = [] ; sub_atom(M, 0, _, _, 'expected \';\' after '), ccl_rc_end_place(F, LV, error, [M], E1), Ws = [E1], append(Ts0, [tok(p, ';', L)], Ts) ), nb_setval('$ccl_rc_eofd', done)
     ;   Ed == none, ccl_rc_end_words(F, L0, Far, Ts0, Ws0, M), ( M == 'expected \'}\'' -> nb_getval('$dr_syn_left', 0) ; sub_atom(M, 0, _, _, 'syntax error') ), memberchk(err(_, _, K1, _), Ws0),
-        ccl_rc_end_enum(Os, V, Pw), ( Pw == [] -> Ws1 = [] ; Ws1 = [err(F, L, K1, Pw)] ), ccl_rc_end_closes(Os, F, L, K1, Ws20, Cs), ( ccl_lang(cpp) -> ccl_rc_end_late(Os, [], OsW), ccl_rc_end_closes(OsW, F, L, K1, Ws2, _) ; Ws2 = Ws20 ), append(Ws1, Ws2, Ws), ( Pw = ['expected \';\' at end of declaration list'] -> append(Ts0, [tok(p, ';', L)|Cs], Ts) ; append(Ts0, Cs, Ts) ), length(Cs, N), nb_setval('$ccl_rc_eofn', N), nb_setval('$ccl_rc_eofd', closed) ), !,
-    append(Ws, [semi(eof, [])], Ws3), ccl_soft(error(said(Ws3), where(file, line(L)))), nb_setval('$ccl_rc_again', no),
+        ccl_rc_end_enum(Os, V, Pw), ( Pw == [] -> Ws1 = [] ; Pw = ['expected \';\' at end of declaration list'] -> ccl_rc_end_place(F, LV, K1, Pw, E1), Ws1 = [E1] ; Ws1 = [err(F, L, K1, Pw)] ), ccl_rc_end_closes(Os, F, L-LV, K1, Ws20, Cs), ( ccl_lang(cpp) -> ccl_rc_end_late(Os, [], OsW), ccl_rc_end_closes(OsW, F, L-LV, K1, Ws2, _) ; Ws2 = Ws20 ), append(Ws1, Ws2, Ws), ( Pw = ['expected \';\' at end of declaration list'] -> append(Ts0, [tok(p, ';', L)|Cs], Ts) ; append(Ts0, Cs, Ts) ), length(Cs, N), nb_setval('$ccl_rc_eofn', N), nb_setval('$ccl_rc_eofd', closed) ), !,
+    append(Ws, [semi(eof, [])], Ws3), ( ccl_line_plain(LV, _, _) -> LW = LV ; LW = L ), ccl_soft(error(said(Ws3), where(file, line(LW)))), nb_setval('$ccl_rc_again', no),
     ( nb_getval('$ccl_rc_own', Ow), memberchk(Ow, [own, none]) -> nb_setval('$ccl_rc_own', error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none))) ; true ).
+%% ... a word at a token's own line, a header's in its file
+ccl_rc_end_place(F, C, K, W, err(P, L, K, W)) :- ( ccl_line_plain(C, P, L) -> true ; P = F, L = C ).
 ccl_rc_end_words(F, L0, Far, Ts, Ws, M) :- nb_setval('$dr_syn_left', none), nb_setval('$dr_stray', none), nb_setval('$ccl_stuck', Ts), findall(X, dr_collect(F, error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none)), X), [Ws]), memberchk(err(_, _, _, Ps), Ws), catch(dr_parts_text(Ps, M), _, fail), !.
 %% ... the braces that the tokens leave open, the innermost first, each its line and what it holds
 ccl_rc_open_list([], _, Os, Os).
@@ -615,12 +619,12 @@ ccl_rc_end_enum(_, _, []).
 ccl_rc_end_late([], Bs, Os) :- reverse(Bs, Os).
 ccl_rc_end_late([O|Os0], Bs, Os) :- ( O = o(LO, rec(K)) -> reverse(Bs, Bs1), Os = [o(LO, block)|Os1], append(Bs1, [semi(K)|Os2], Os1), ccl_rc_end_late(Os0, [], Os2) ; ccl_rc_end_late(Os0, [O|Bs], Os) ).
 ccl_rc_end_closes([], _, _, _, [], []).
-ccl_rc_end_closes([semi(Key)|Os], F, L, K, [err(F, L, K, ['expected \';\' after ', Key])|Ws], Cs) :- !, ccl_rc_end_closes(Os, F, L, K, Ws, Cs).
-ccl_rc_end_closes([o(LO, Kd)|Os], F, L, K, [err(F, L, K, ['expected \'}\'']), note(F, LO, ['to match this ''{''' ])|Ws], [tok(p, '}', L)|Cs]) :-
+ccl_rc_end_closes([semi(Key)|Os], F, L-LV, K, [E|Ws], Cs) :- !, ccl_rc_end_place(F, LV, K, ['expected \';\' after ', Key], E), ccl_rc_end_closes(Os, F, L-L, K, Ws, Cs).
+ccl_rc_end_closes([o(LO, Kd)|Os], F, L-LV, K, [err(F, L, K, ['expected \'}\'']), note(PO, LN, ['to match this ''{''' ])|Ws], [tok(p, '}', L)|Cs]) :- ( ccl_line_plain(LO, PO, LN) -> true ; PO = F, LN = LO ),
     (   Kd = rec(Key) -> W = ['expected \';\' after ', Key]
     ;   Kd == list, \+ Os = [o(_, list)|_] -> ( Os == [] -> W = ['expected \';\' after top level declarator'] ; W = ['expected \';\' at end of declaration'] )
     ;   W = [] ),
-    ( W == [] -> Ws = Ws1, Cs = Cs1 ; Ws = [err(F, L, K, W)|Ws1], Cs = [tok(p, ';', L)|Cs1] ), ccl_rc_end_closes(Os, F, L, K, Ws1, Cs1).
+    ( W == [] -> Ws = Ws1, Cs = Cs1 ; ccl_rc_end_place(F, LV, K, W, E), Ws = [E|Ws1], Cs = [tok(p, ';', L)|Cs1] ), ( W == [] -> LV1 = LV ; LV1 = L ), ccl_rc_end_closes(Os, F, L-LV1, K, Ws1, Cs1).   % (the first one after the last token, each other at the end)
 %% ... an enumerator's word, by its value or its type (1.6.214): after `F = 1.5' the enumeration was lost
 ccl_rc_enum_said(M) :- atom(M), ( M == 'expression is not an integer constant expression' -> true ; sub_atom(M, 0, _, _, 'integer constant expression must have integer type') ), !.
 ccl_rc_num_lit(T, T1) :- ( T = tok(id, '$rc_num', L) -> T1 = tok(int, '$rc_num', L) ; T1 = T ).

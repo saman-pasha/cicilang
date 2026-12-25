@@ -1395,12 +1395,25 @@ ir_ut_item(P, function(L, _, Ret, N, Ps, _, B)) :- !,
     forall(ck_sub_term(declaration(L2, Sto2, Base, Vs), B), ( ( Sto2 == none, Base = base([], _) -> K2 = use ; K2 = type ), ( K2 == use, Base = base(_, [typedef(No)]), Vs = [var(_, To, _)|_], \+ To = ptr(_, _), ir_ut_object(No, Objs) -> true ; ir_ut_types(P, N, L2, Local, Base, K2), forall(member(var(_, T, _), Vs), ir_ut_types(P, N, L2, Local, T, K2)) ) )),   % ... one that a storage class or a qualifier leads is a declaration to clang (1.6.196): `unknown type name'
     forall(( ck_sub_term(for(L5, decl(_, Vs5), _, _, _), B), is_list(Vs5), member(var(_, T5, _), Vs5) ), ir_ut_types(P, N, L5, Local, T5, use)),
     forall(ck_sub_term(declare(L3, Base3), B), ir_ut_types(P, N, L3, Local, Base3)),
-    forall(( ck_sub_term(typedef(L4, Vs4), B), is_list(Vs4), member(var(_, T4, _), Vs4) ), ir_ut_types(P, N, L4, Local, T4)).
+    forall(( ck_sub_term(typedef(L4, Vs4), B), is_list(Vs4), member(var(_, T4, _), Vs4) ), ir_ut_types(P, N, L4, Local, T4)),
+    ( ccl_lang(c), Local \== [] -> ir_ut_left(B, [], s(P, N, Local)) ; true ).
 ir_ut_item(P, declaration(L, _, Base, Vs)) :- !, ir_ut_types(P, file, L, [], Base), forall(member(var(_, T, _), Vs), ir_ut_types(P, file, L, [], T)),
     ( \+ ccl_lang(cpp), member(var(_, _, Init), Vs), compound(Init), ir_ginit_undeclared(Init, N), \+ ir_builtin_word(N) -> ir_ut_note(v(P, file, L, undeclared_use(N))) ; true ).   % a global's undeclared name, said with the names of the unit where one is (1.6.188)
 ir_ut_item(P, declare(L, Base)) :- !, ir_ut_types(P, file, L, [], Base).   % a tag's declaration alone: `struct bag { foo items; };'
 ir_ut_item(P, typedef(L, Vs)) :- is_list(Vs), !, forall(member(var(_, T, _), Vs), ir_ut_types(P, file, L, [], T)).
 ir_ut_item(_, _).
+%% ... A BLOCK'S TYPEDEF IS ITS BLOCK'S (1.6.218; C17 6.2.1/4): `{ typedef int T; } T *x;' was built and `T x;' `not lowered yet: typedef('T')': a declaration whose type is a typedef's
+%% name of the function that no block around it has declared yet
+ir_ut_left(T, _, _) :- \+ compound(T), !.
+ir_ut_left(block(Is), Vis, S) :- is_list(Is), !, ir_ut_left_items(Is, Vis, S).
+ir_ut_left(declaration(L, Sto, B, Vs), Vis, S) :- is_list(Vs), !, ( Sto == none, B = base([], _) -> K = use ; K = type ), ir_ut_left_types([B|Vs], L, K, Vis, S), ir_ut_left_args(Vs, Vis, S).
+ir_ut_left(for(L, decl(B, Vs), C, St, B1), Vis, S) :- !, ir_ut_left_types([B|Vs], L, use, Vis, S), ir_ut_left_args([C, St, B1], Vis, S).
+ir_ut_left(T, Vis, S) :- T =.. [_|As], ir_ut_left_args(As, Vis, S).
+ir_ut_left_args([], _, _).
+ir_ut_left_args([A|As], Vis, S) :- ir_ut_left(A, Vis, S), ir_ut_left_args(As, Vis, S).
+ir_ut_left_items([], _, _).
+ir_ut_left_items([I|Is], Vis, S) :- ( I = typedef(_, Vs), is_list(Vs) -> findall(N, member(var(N, _, _), Vs), Ns), append(Ns, Vis, Vis1) ; Vis1 = Vis, ir_ut_left(I, Vis, S) ), ir_ut_left_items(Is, Vis1, S).
+ir_ut_left_types(Ts0, L, K, Vis, s(P, Fn, Local)) :- findall(T, ( member(X, Ts0), ( X = var(_, T, _) -> true ; T = X ) ), Ts), findall(N, ( member(N, Local), \+ memberchk(N, Vis), once(( member(T, Ts), ir_ut_outer(T, N) )) ), Ns0), sort(Ns0, Ns), forall(member(N, Ns), ( nb_setval('$ir_ut_scan', []), ir_ut_known(P, Fn, L, N, K), nb_getval('$ir_ut_scan', Ss), nb_setval('$ir_ut_scan', none), ir_ut_merge(Ss) )).
 %% ... the names of a function's objects, C's: `q y;' over one is no declaration (1.6.214, ir_rc_stmt/1)
 ir_ut_objects(Ps, B, Ns) :- ccl_lang(c), !, findall(N, ( member(P, Ps), compound(P), arg(2, P, N), atom(N) ; ck_sub_term(declaration(_, _, _, Vs), B), is_list(Vs), member(var(N, T, _), Vs), \+ T = base([], [typedef(_)]) ), Ns).
 ir_ut_objects(_, _, []).

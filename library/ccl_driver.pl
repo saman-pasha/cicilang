@@ -798,7 +798,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
     nb_setval('$ccl_top_missing', none), nb_setval('$ccl_macro_file', no),
     ccl_rc_begin, ( nb_current('$ccl_why', yes) -> nb_setval('$ccl_goon', no) ; nb_setval('$ccl_goon', yes) ),   % the read goes on after an error of the program's C file (1.6.196, ccl_rc_on/0)
     (   dr_catch(ccl_read_whole(F, AST), E1, (nb_setval('$dr_own_due', yes), dr_read_stopped(F, E1), fail))   % the read's notes about its error (1.6.185); a missing header before it (1.6.186)
-    ->  dr_remember_expansions(AST), dr_note_includes(F, AST), dr_angle_beside(F), dr_own_text(F), ( dr_pp_now(AST, Options) -> dr_pp_upto(F, AST), dr_pp_warnings ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
+    ->  dr_remember_expansions(AST), dr_note_includes(F, AST), dr_angle_beside(F), dr_own_text(F), ( dr_pp_now(AST, Options) -> dr_pp_upto(F, AST), ( dr_missing_first(F, AST, ML0), dr_words_due(AST, ML0, _) -> ( nb_current('$pp_warnings', PWs) -> exclude(dr_pp_past_stop, PWs, PWs1), nb_setval('$pp_warnings', PWs1) ; true ) ; dr_pp_warnings ) ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
         (   nb_setval('$ccl_goon', no), dr_missing_first(F, AST, ML), dr_words_before(F, AST, ML), dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
         ;   dr_own_header_stop(AST) -> Objs = Objs1        % a header of the program's own that no read takes whole stops it (1.6.36)
         ;   memberchk(ast, Options), \+ dr_read_faulty -> ccl_presumed_tree(F, AST, PAST0), ccl_plain_lines(PAST0, PAST), writeq(PAST), nl, Objs = Objs1   % at #line's lines, as the doors' tree (1.6.162); a file with errors has -fsyntax-only's words and no tree (1.6.214, dr_read_faulty/0)
@@ -821,11 +821,13 @@ dr_ir_run(F, AST, IR) :- ( nb_current('$ccl_why', yes) -> nb_setval('$ir_goon', 
 %% THE WORDS OF THE LINES BEFORE AN #include THAT FINDS NO FILE (1.6.196): clang has said each error and each warning of them when it
 %% meets the directive; the build said the read's alone. The unit is cut at the line and lowered for its words, the read's errors
 %% of the lines before among them; what waits for the unit's end is not said, the end not being met
-dr_words_before(F, unit(Is), ML) :- integer(ML), ML > 0, nb_current('$ccl_goon', no), \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), \+ X = include(_, _, _), \+ X = '$gnu_folds'(_), !,
+dr_words_before(F, U, ML) :- dr_words_due(U, ML, Bs), nb_current('$ccl_goon', no), !,
     ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), findall(E, ( member(E, Es0), ir_rc_place(E, P, L), ( P \== none ; L < ML ) ), Es), nb_setval('$ccl_soft', Es),
     ( nb_current('$ccl_rc_own', error(syntax_error(cicilang_ast(_, line(Lo), _)), _)), integer(Lo), Lo >= ML -> nb_setval('$ccl_rc_own', none) ; true ),   % a stop after the directive, which the cut unit has not (1.6.208)
-    nb_setval('$ir_rc_cut', yes), ignore(dr_ir_run(F, unit(Bs), _)), nb_setval('$ir_rc_cut', no), ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), exclude(dr_word_at_end, Ws0, Ws), nb_setval('$ir_warnings', Ws), dr_ir_warnings(F).
+    nb_setval('$ir_rc_cut', yes), ignore(dr_ir_run(F, unit(Bs), _)), nb_setval('$ir_rc_cut', no), ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), exclude(dr_word_at_end, Ws0, Ws), nb_setval('$ir_warnings', Ws), dr_ir_warnings(F), dr_pp_warnings.   % (the preprocessor's among them, 1.6.218)
 dr_words_before(F, _, ML) :- dr_soft_say(F, ML).
+%% ... the unit's items before the directive, one that has words among them
+dr_words_due(unit(Is), ML, Bs) :- integer(ML), ML > 0, \+ nb_current('$ccl_why', yes), findall(I, ( member(I, Is), dr_item_before(I, ML) ), Bs), member(X, Bs), \+ X = include(_, _, _), \+ X = '$gnu_folds'(_), !.
 dr_item_before(I, ML) :- compound(I), ( arg(1, I, L), integer(L) -> ( ccl_line_plain(L, _, _) -> true ; L < ML ) ; true ).
 dr_word_at_end(w(tent_array, _, _)).
 dr_word_at_end(w(uend(_), _, _)).   % (1.6.214)
@@ -5479,7 +5481,7 @@ dr_case_head([tok(kw, K, _)|_]) :- memberchk(K, [case, default]), !.
 dr_case_head([tok(p, P, _)|_]) :- memberchk(P, [';', '{', '}', '?']), !, fail.
 dr_case_head([_|R]) :- dr_case_head(R).
 %% the line of the `}' that closes the body begun at or after line L0 of F: the file's tokens from that line, the braces counted
-dr_close_line(F, L0, L) :- dr_raw_tokens(F, Ts0), exclude(dr_lex_directive, Ts0, Ts), append(_, [tok(p, '{', L1)|Rest], Ts), integer(L1), L1 >= L0, !, ( dr_close_from(Rest, 1, L0c) -> L = L0c ; last(Rest, tok(_, _, L)) ).   % ... the file's end, of a body that it leaves open (1.6.218)
+dr_close_line(F, L0, L) :- dr_raw_tokens(F, Ts0), exclude(dr_lex_directive, Ts0, Ts), append(_, [tok(p, '{', L1)|Rest], Ts), integer(L1), L1 >= L0, !, ( dr_close_from(Rest, 1, L0c) -> L = L0c ; dr_last_line(F, L) ).   % ... the file's end, of a body that it leaves open (1.6.218)
 dr_close_from([tok(p, '{', _)|Ts], D, L) :- !, D1 is D + 1, dr_close_from(Ts, D1, L).
 dr_close_from([tok(p, '}', L1)|Ts], D, L) :- !, ( D =:= 1 -> L = L1 ; D1 is D - 1, dr_close_from(Ts, D1, L) ).
 dr_close_from([_|Ts], D, L) :- dr_close_from(Ts, D, L).
@@ -5926,6 +5928,8 @@ dr_define_body(F, DL, M, Body) :- dr_file_lines(F, Ss), nth1(DL, Ss, S0), string
 dr_define_lines(Cs0, L, Ss, Body) :- dr_strip_cont(Cs0, Cs, Cont), dr_body_toks(Cs, Ts), findall(tok(K, V, L), member(tok(K, V, _), Ts), B0),
     ( Cont == yes, L1 is L + 1, nth1(L1, Ss, S1) -> string_codes(S1, C1), dr_define_lines(C1, L1, Ss, B1), append(B0, B1, Body) ; Body = B0 ).
 dr_strip_cont(Cs0, Cs, Cont) :- ( append(Cs1, [0'\\|Ws], Cs0), forall(member(W, Ws), memberchk(W, [0' , 0'\t, 0'\r])) -> Cs = Cs1, Cont = yes ; Cs = Cs0, Cont = no ).
+%% the line that a file's end stands on, clang's place of what its last item wants (1.6.218)
+dr_last_line(F, L) :- dr_file_lines(F, Ss), length(Ss, N), ( last(Ss, S), string_length(S, 0), N > 1 -> L is N - 1 ; L = N ).
 dr_file_lines(F, Ss) :- atom_concat('$dr_file_lines:', F, K), ( nb_current(K, Ss0) -> Ss = Ss0 ; pp_read_text(F, All), split_string(All, "\n", "", Ss), nb_setval(K, Ss) ).   % each file's kept (1.6.196): the last alone was, and the macros' bodies of thirty headers read them again and again
 dr_args_rest([T|Ts], D, Cur, Acc, As, Rest) :-
     (   D =:= 0, T = tok(p, ')', _) -> reverse(Cur, A), ( A == [], Acc == [] -> As = [] ; reverse([A|Acc], As) ), Rest = Ts

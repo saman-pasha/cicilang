@@ -1918,14 +1918,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - THE FILE'S END IN THE MIDDLE OF AN ITEM (1.6.218; clang's parser unwinds what is open; `ccl_rc_file_end/2`): each
   brace that the end leaves open has `expected '}'` with its note, the innermost first, a record's `expected ';' after
   struct` after it and a list's the semicolon of its declaration, an enumeration's last name and a list's last comma
-  their own word before it, a member with no semicolon too. The item is then read again with them closed, so that a
-  value that is missing, `return (1 +`, and every name of its statements are said, and the end's words come after the
-  others of the last line (`semi(eof, _)`, `ir_rc_file_end/1`); in C++ a class's functions' bodies after the class's
-  brace. An item with nothing open, `int a = 3`, `struct s { int a; }`, `int f(int a)`, `const int`, has the words of
-  a `}` after it. `int f(void) { zz = 1;` said the brace alone, the others `syntax error: could not read this item`.
-  `-Wreturn-type` is not said of such a body (`dr_close_line/3`). NOT DONE: an open parenthesis, whose words are a
-  `}`'s after it; the word of a `typedef struct {` with no name; and a `do` whose `while` is lost says nothing of its
-  body. `test/c/group196/A/synend1.c` to `synend10.c`. (1.6.218)
+  their own word before it, a member with no semicolon too. What clang wants at the end stands at the file's last
+  line, whatever comment or directive is there (`dr_last_line/2`), the first semicolon after the last token, a
+  header's in its file. The item is then read again with them closed, so that a value that is missing, `return (1 +`,
+  and every name of its statements are said, and the end's words come after every item's (`semi(eof, _)`,
+  `ir_rc_file_end/1`); in C++ a class's functions' bodies after the class's brace. An item with nothing open, `int a =
+  3`, `struct s { int a; }`, `int f(int a)`, `const int`, has the words of a `}` after it. `int f(void) { zz = 1;`
+  said the brace alone, the others `syntax error: could not read this item`. `-Wreturn-type` is not said of such a
+  body (`dr_close_line/3`). NOT DONE: an open parenthesis, whose words are a `}`'s after it; the word of a `typedef
+  struct {` with no name; a `do` whose `while` is lost says nothing of its body; and a function that a header of the
+  program's own begins in another's block has its word after the end's. `test/c/group196/A/synend1.c` to `synend13.c`.
+  (1.6.218)
 - C'S DECLARATION WHERE A STATEMENT OR AN OPERAND STANDS (1.6.218; C17 6.8.4, 6.8.5; a clause of `dr_syn_walk/7`): `if
   (a) int x;`, an `else`'s, a `do`'s, a loop's and a switch's, one that begins with a typedef's name, `a = 1 + int;`,
   `f(int x)` in a call and `(int) = a;` are `expected expression`, the body left out up to its `;` and its name not
@@ -6622,16 +6625,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - ... AND ITS NAME ENDS WITH THE BLOCK (1.6.218; C17 6.2.1/4; `ir_btag_escapes/2`): `{ struct s { int a; } x; } struct s
   y;`, `sizeof(struct s)` in another function, and a use after the function whose parameter defines the tag took the
   block's definition, invalid programs built; the block's is renamed there too, so that the name out of it is a type
-  that nothing completes, in clang's words with the first mention that is in scope (`dr_en_tag_scope/8`). A TAG THAT A
+  that nothing completes, in clang's words with the first mention that is in scope (`dr_tag_seen/5`). A TAG THAT A
   STATEMENT OF THE BLOCK MENTIONS BEFORE THE BLOCK DEFINES IT is the block's from there where nothing around defines it
   (6.7.2.3/8): `struct n *h; struct n { ... } a; h = &a;` was `incompatible pointer types` where another function has an
   n of its own, a valid program refused (`ir_btag_later/4`). A TAG THAT A PARAMETER DEFINES is its function's or its
   prototype's (`ir_btag_param_def/3`). `test/c/group196/A/tagscope1.c`, `tagscope2.c`. (1.6.218)
-- THE NOTE `forward declaration of` STANDS BY C'S SCOPES (1.6.218; C17 6.2.1/4, 6.7.2.3; `dr_en_tag_scope/8`, asked by
-  `dr_en_first_tag/5` and `dr_tag_line/5`): the first mention in the innermost open scope that has the tag, where
-  `struct T;` and `struct T {` always declare and any other mention only where no scope around has it. A function's
-  parameters and its body are one scope, an `if`'s, a loop's and a switch's header is its statement's, and a record's
-  braces are none. The file's first mention was named. `test/c/group196/A/tagfor2.c`. (1.6.218)
+- A BLOCK'S TYPEDEF IS ITS BLOCK'S IN A DECLARATION AFTER IT (1.6.218; C17 6.2.1/4; `ir_ut_left/3`): `{ typedef int T;
+  } T *x;` was built, and `T x;` `not lowered yet: typedef('T')`; a declaration whose type is a typedef's name of the
+  function that no block around it has declared yet is clang's `use of undeclared identifier 'T'`, `unknown type name
+  'T'` after a qualifier. `test/c/group196/A/tdscope1.c`. (1.6.218)
+- ... A STATEMENT'S HEADER IS A SCOPE OF THAT WALK TOO (1.6.218; C17 6.8.4/3, 6.8.5/5; `dr_ts_step/5`): a tag that an
+  `if`'s, a loop's or a switch's parentheses mention first is its statement's, whose body is in the scope, a block's
+  or up to its `;`, and the file's own `sizeof` of a record that nothing completes asks the walk as well
+  (`ccl_size_whole/2`). `test/c/group196/A/tagfor2.c`. (1.6.218)
 - A BLOCK'S TAG HAS THE PROGRAM'S NAME IN THE WORDS (1.6.218; `dr_aka_close/2` over `ir_local_off/2`): the lowering's
   name of a tag that two functions define, `struct w.local_2`, was said, `no member named 'b' in 'struct w.local_2'`.
   AND `sizeof(struct later[])` is `array has incomplete element type 'struct later'` with its note, of a complete one
@@ -30160,6 +30166,12 @@ in the first topic (The ccllib gate).
   The unit is cut at the line and lowered for its words; what waits for the unit's end -- a tentative definition's
   error, a tentative array's warning -- is not said, the end not being met. `before1.c` to `before3.c`, `before4.cpp`.
   (1.6.196)
+- ... IN THE TEXT'S ORDER, AND NONE AFTER IT (1.6.218; clang's preprocessor stops at the fatal error;
+  `dr_words_due/3`, `'$pp_top_lost'`): the preprocessor's words of the lines before the directive, `#warning before`
+  among them, are said among the errors of those lines, where they came first; and a header of the program's own that
+  a later `#include` names is not entered, whose `#warning`, `#error` and missing headers were said, `#include
+  <Python.h>` in a file and in its own header after it `fatal error` at the header's line.
+  `test/c/group196/A/lostinc1.c`. (1.6.218)
 - BRACE ELISION, WHAT A RECORD'S VALUE AND A STRING LITERAL ARE THE VALUE OF (1.6.196; C17 6.7.9/13, /14, /20;
   `ccl_record_elided/2`, `ccl_record_tag/2`, `ccl_literal_of/2`, `ccl_elem_elided/2`): a record's value is the first
   member's where the element is of another record type, `struct W ws[2] = {a, r, {{l, l, 6}, l}};` over `struct W {

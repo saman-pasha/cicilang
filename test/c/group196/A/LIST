@@ -424,3 +424,8 @@ synbody|w|synbody3.c|
 synbody|w|synbody4.c|
 synend|w|synend10.c|
 synend|w|synend11.c|
+tdscope|w|tdscope1.c|
+synend|w|synend12.c|
+synend|w|synend13.c|
+lostinc|w|lostinc1.c|
+lostinc|k|lostinc1.c|
