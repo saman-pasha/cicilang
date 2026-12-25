@@ -36043,6 +36043,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - A struct parameter taken by value that carries a plain pointer is no borrow in its function (found 1.6.232): `struct L f(struct L l, struct
   L m) tie l { return m; }` is taken, where `const char *f(const char *l, const char *m) tie l { return m; }` is `value not within its tie`.
 
+- arm64e's pointer authentication of a virtual table: an object of a C++ file that has one is refused by name for that target
+  (`not lowered yet: arm64e's pointer authentication of a virtual table`); the IR is written, and arm64's object is right.
+
 ### Target machines
 
 THE OWNER KEEPS THREE NEW MACHINES HERE (2026-12-25): riscv64, mingw and i386, items G158 and D29 of the list, each a

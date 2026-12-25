@@ -285,7 +285,7 @@ ccllib_char_element(What, _, _) :- atomic_list_concat([What, '''s element is cha
 %% ccllib_char_text(+T, +Table, +Name, -Text): the text of the function Name of an instance over T, Table the module's own
 ccllib_char_text(T, Table, Name, Text) :- ccl_arg_words([T], [char]), !, call(Table, Name, Text).
 ccllib_char_text(T, Table, Name, Text) :- ccl_arg_words([T], [W]),
-    ( W == wchar_t, ccl_type_of(wchr(0), WT), ccl_type_word(WT, W1) -> true ; W == char8_t, \+ ccl_lang(cpp) -> W1 = uchar ; W1 = W ),
+    ( memberchk(W-Lit, [wchar_t-wchr(0), char16_t-u16chr(0), char32_t-u32chr(0)]), ccl_type_of(Lit, WT), ccl_type_word(WT, W1) -> true ; W == char8_t, \+ ccl_lang(cpp) -> W1 = uchar ; W1 = W ),
     ( member(S0, [W, W1]), atom_concat('_', S0, E), atom_concat(P, E, Name) -> S = S0, atom_concat(P, '_char', Name0) ; S = W1, Name0 = Name ),
     \+ sub_atom(Name0, 0, _, _, to_string), \+ sub_atom(Name0, 0, _, _, sto),
     ( ccllib_char_helper(Name0, Text0) -> true ; call(Table, Name0, Text0) ), ccllib_char_subst(Text0, W, S, Text).
