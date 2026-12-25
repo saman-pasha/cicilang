@@ -5255,11 +5255,16 @@ cpp_new_expr(Ctx, G, Ps, new_array(T0, N), E) :- cpp_type(T0, T), cpp_class_of_t
 cpp_new_expr(Ctx, G, Ps, new_array(T0, N), E) :- !, cpp_type(T0, T), cpp_new_count(Ctx, N, N1), cpp_new_scalars(Ctx, aspec('new[]', G, Ps), T, N1, none, E).
 %% PLACEMENT: `new (p) T' over a pointer is the reserved form, which constructs where it is told and allocates nothing (cpp_new_at/4,
 %% unless the class's own allocation function takes the pointer); any other placement is an allocation function's arguments
+cpp_new_expr(Ctx, _, [], new_at([P], N0), _) :- nb_getval('$cpp_in_lib', no), cpp_placement_undeclared(Ctx, P, N0), !, ( functor(N0, NF, _), memberchk(NF, [new_array, new_array_init]) -> Op = 'new[]' ; Op = new ), cpp_refuse_prog(fault(['no matching \'operator ', Op, '\' function for non-allocating placement new expression; include <new>'])).
 cpp_new_expr(Ctx, G, [], new_at(Ps, N0), E) :- !, cpp_exprs(Ctx, Ps, Ps1),
     (   cpp_reserved_placement(G, Ps1, N0) -> cpp_new_placed(Ctx, Ps1, N0, E)
     ;   cpp_new_expr(Ctx, G, Ps1, N0, E) ).
 cpp_new_expr(Ctx, G, [], delete(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_delete_fault(X1), cpp_delete_rows(X1, X2), ( X2 \== X1 -> cpp_delete_rows_warn(X1), cpp_delete_array(G, X2, E) ; ( cpp_pointee_class_of(X1, DC), cpp_dtor(DC, _) -> cpp_delete_access(Ctx, DC) ; true ), cpp_delete(G, X1, E) ).   % ... and where one is deleted (0.127)
 cpp_new_expr(Ctx, G, [], delete_array(X), E) :- !, cpp_expr(Ctx, X, X0), cpp_delete_fault(X0), cpp_delete_rows(X0, X1), cpp_delete_array(G, X1, E).
+%% THE PLACEMENT FUNCTION IS <new>'s (1.6.223; [expr.new]/9, [new.delete.placement]): `new (&a) int' in a file that includes no header and declares no `operator new' of its own names a function
+%% that nothing declares, clang++'s error with the header's name, and was built. A file that includes a header is asked nothing: which of them brings <new> is the library's
+cpp_placement_undeclared(Ctx, P, N0) :- nb_current('$ccl_src_file', F), catch(dr_inc_lines(F, []), _, fail), catch(cpp_unevaluated(cpp_expr(Ctx, P, P1)), _, fail), catch(ccl_type_of(P1, T0), _, fail), catch(ccl_resolve_type(T0, T), _, fail), ( T = ptr(_, _) ; T = arr(_, _) ),
+    \+ ( catch(dr_file_tokens(F, Ts), _, fail), append(_, [tok(_, operator, _), tok(_, new, _)|_], Ts) ), \+ ( cpp_nx_new_of(N0, T1, _), catch(cpp_type(T1, T2), _, fail), cpp_class_of_type(T2, C), cpp_nx_method_quals(C, operator(new), [_|_]) ), !.
 %% the count of an array's new-expression, of which a class's value that no conversion function makes an integer is none (1.6.214; [expr.new]/8): `new int[s]' was
 %% `no viable conversion from 'S' to 'unsigned long''
 cpp_new_count(Ctx, N, N1) :- cpp_expr(Ctx, N, N0), ( nb_getval('$cpp_in_lib', no), catch(( cpp_arg_type(N0, T0), ccl_unref(T0, T1), cpp_rec_tag(T1, C), \+ cpp_lib_class(C) ), _, fail) ->

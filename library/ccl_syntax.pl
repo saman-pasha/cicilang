@@ -2092,7 +2092,12 @@ ccl_nc_note(L, E, Ws) :- ccl_nc_why(L, E, F, Ns), ccl_ref_note(F, L, Ws, Ns).
 %% in the initializer of a const object that the width names --, since a constexpr function's call is a value that the read does not fold
 ccl_cpp_refused(L, E) :- ccl_cpp_refused(L, E, ['expression is not an integral constant expression']).
 ccl_cpp_refused(L, E, Ws) :- ( ccl_cpp_constant(L, E) -> true ; ccl_cpp_sure(L, E, Ws) ).
-ccl_cpp_sure(L, E, Ws) :- \+ ( ck_sub_term(Y, E), compound(Y), Y = call(Fn, _), Fn == id('__builtin_offsetof') ), ccl_nc_why(L, E, F, Ns), ccl_nc_sure(E, F, L, 4, Ns), !, ccl_refuse_noted_on(F, L, Ws, Ns).
+%% ... AN ELEMENT READ THROUGH A constexpr POINTER IS THE OBJECT'S THAT THE POINTER NAMES (1.6.223; [expr.const]/5.9): `static int b[3]; constexpr const int *p = b; constexpr int k = p[1];'
+%% reads b, which is not constexpr, and was built
+ccl_nc_through(E, L, E1) :- ( E = index(id(P), I), E1 = index(id(B), I), Xs = [id(B)] ; E = deref(id(P)), Xs = [id(B), addr(id(B))] ), atom(P), nb_current('$ccl_file', F), atom(F), integer(L), ccl_declared(P, T0), catch(ccl_resolve_type(T0, ptr(_, _)), _, fail),
+    catch(( dr_en_any(F, P, L, DL), ccl_nc_init(F, P, DL, X0), dr_en_toks(F, Ts), append(Pre, [tok(id, P, DL)|_], Ts), reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), once(( member(Tk, St), arg(2, Tk, constexpr) )) ), _, fail), member(X1, Xs), X1 = X0, atom(B),
+    ( nonvar(E1) -> true ; X0 = id(_) -> E1 = deref(id(B)) ; E1 = id(B) ), !.
+ccl_cpp_sure(L, E0, Ws) :- ( ccl_nc_through(E0, L, E) -> true ; E = E0 ), \+ ( ck_sub_term(Y, E), compound(Y), Y = call(Fn, _), Fn == id('__builtin_offsetof') ), ccl_nc_why(L, E, F, Ns), ccl_nc_sure(E, F, L, 4, Ns), !, ccl_refuse_noted_on(F, L, Ws, Ns).
 %% ... C's enumerator in a block and a bit-field's width over what is no constant (1.6.196; C17 6.7.2.2/2, 6.7.2.1/4): a floating value's words are its
 %% type's, a variable's and a call's are said where the read takes it, a const object's with the note of its initializer, which a case's and a static assertion's
 %% take too -- `enum { A = p };' over a parameter was `use of undeclared identifier 'A'' at its first use, and `int x : k;' over a variable was taken
