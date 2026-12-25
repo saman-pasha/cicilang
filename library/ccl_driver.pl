@@ -3136,6 +3136,7 @@ dr_value_text(virtual_place, ['''virtual'' can only appear on non-static member 
 dr_value_text(explicit_place, ['''explicit'' can only be applied to a constructor or conversion function']).
 dr_value_text(pure_nonvirtual(M), ['''', M, ''' is not virtual and cannot be declared pure']).
 dr_value_text(override_hides, ['non-virtual member function marked ''override'' hides virtual member function']).
+dr_value_text(override_hides(s), ['non-virtual member function marked ''override'' hides virtual member functions']).
 dr_value_text(override_nonvirtual, ['only virtual member functions can be marked ''override''']).
 dr_value_text(override_none(M), ['''', M, ''' marked ''override'' but does not override any member functions']).
 dr_value_text(final_nonvirtual, ['only virtual member functions can be marked ''final''']).

@@ -303,7 +303,7 @@ cpp_prvalue_member(comma(_, member(E, F))) :- cpp_prvalue_member(member(E, F)), 
 cpp_list_ref_target(T0) :- ccl_unref(T0, T1), \+ cpp_has_auto(T1), catch(( cpp_type(T1, T2), ccl_resolve_type(T2, R) ), _, fail), ( R = arr(_, _) ; cpp_record_type(R) ).
 %% the initializer's type is the reference's own but for its qualifiers, or a class derived from it: bound with no temporary
 cpp_static_ref_binds(fn(_, _, _), fn(_, _, _)) :- !.
-cpp_static_ref_binds(TT, IT) :- ( cpp_class_of_type(TT, C), cpp_class_of_type(IT, D) -> ( C == D -> true ; cpp_derives(D, C) ) ; TT = arr(_, E1), IT = arr(_, E2) -> cpp_static_ref_binds(E1, E2) ; ccl_strip_quals(TT, A), ccl_strip_quals(IT, B), A == B ), !.
+cpp_static_ref_binds(TT, IT) :- ( cpp_class_of_type(TT, C), cpp_class_of_type(IT, D) -> ( C == D -> true ; cpp_derives(D, C) ) ; TT = arr(_, E1), IT = arr(_, E2) -> cpp_static_ref_binds(E1, E2) ; TT = ptr(_, _), IT = ptr(_, _) -> cpp_lref_similar(TT, IT) ; ccl_strip_quals(TT, A), ccl_strip_quals(IT, B), A == B ), !.
 %% it reads what the run time holds: a call, a pointer's object, an object of automatic storage or a reference bound so itself
 %% ... a reference whose object the constant initialization knows not: one that the run time binds, and one that is declared alone so far (1.6.196;
 %% [basic.start.static]/2): `extern int &rn; int &un = rn;' and `int *pn = &rn;' named the pointer that rn is, and a store through them wrote over it
@@ -1305,7 +1305,7 @@ cpp_ctor_body(L, C, B, Defaults0, Inits00, block(Body), block(['$inits'(Pre)|Bod
     cpp_extra_init_groups(L, C, Inits, ExGs0), cpp_extra_group_cleanups(L, C, ExGs0, ExGs),
     cpp_bases_in_order(C, FirstCall, ExGs, BaseCalls), append(BaseCalls, Pre1, Pre00),   % each base WITH storage of its own, in declaration order
     ( cpp_nv_body(C) -> cpp_vtt_stores(L, C, Store) ; cpp_vptr_store(L, C, Store) ), append(Store, Pre2, Pre1),   % the base variant stores the tables of the VTT it was handed, its bases built (0.172)
-    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_scalar_member_lists(L, Data0, Inits0), cpp_ref_member_binds(L, Data0, Inits), cpp_ref_member_temps(L, Data0, Inits), cpp_ref_default_temps(L, C, Data0, Inits, Defaults), cpp_part_default_temps(L, C, Data0, Inits, Defaults),
+    cpp_class_l(C, cls(_, Data0, _, _, _)), cpp_ref_member_lists(L, Data0, Inits0), cpp_scalar_member_lists(L, Data0, Inits0), cpp_ref_member_binds(L, Data0, Inits), cpp_ref_member_temps(L, C, Data0, Inits), cpp_ref_default_temps(L, C, Data0, Inits, Defaults), cpp_part_default_temps(L, C, Data0, Inits, Defaults),
     (   '$cpp_union'(C) -> cpp_union_inits(Data0, Inits, Defaults, Data), cpp_member_inits(Data, Inits, Defaults, L, Pre2, [])
     ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, []) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
 %% a member's braces around a value of its own aggregate class (1.6.196, cpp_own_braces/3)
@@ -1695,9 +1695,11 @@ cpp_init_arg_class(E, C) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp
 %% is not const, `r(4)', has the binding's words where it had the lifetime's of a const one
 cpp_ref_member_binds(L, Data, Inits) :-
     ( nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_memberwise', yes) -> forall(( member(member(MT, N, _), Data), atom(N), memberchk(init(N, [A]), Inits) ), cpp_at_line(L, cpp_ref_init_check(MT, A))) ; true ).   % a memberwise copy's or move's initializers are the desugaring's own
-cpp_ref_member_temps(L, Data, Inits) :- nb_getval('$cpp_in_lib', no), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
-    memberchk(init(N, [A]), Inits), cpp_ref_temp_arg(A), !, cpp_refuse(L, ref_member_temp(N)).
-cpp_ref_member_temps(_, _, _).
+cpp_ref_member_temps(L, C, Data, Inits) :- nb_getval('$cpp_in_lib', no), member(member(MT, N, _), Data), atom(N), catch(ccl_resolve_type(MT, RT), _, fail), ( RT = ref(_, _) ; RT = rref(_, _) ),
+    memberchk(init(N, [A]), Inits), ( cpp_ref_temp_arg(A) -> true ; catch(cpp_ref_converted(RT, A), _, fail) ), !, cpp_refuse(L, with_notes(ref_member_temp(N), [n(member(C, N), ['reference member declared here'])])).
+cpp_ref_member_temps(_, _, _, _).
+%% ... a scalar's object of another type, whose converted value is one too (1.6.214): `H(int &x) : u(x)' of a `const unsigned &u'
+cpp_ref_converted(RT, A) :- A \= init(_), cpp_ref_of_value(RT, _, X), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), \+ cpp_record_type(U), \+ cpp_lref_related(X, U), \+ cpp_lref_similar(X, U).
 %% ... AND A DEFAULT MEMBER INITIALIZER THAT A CONSTRUCTOR TAKES (1.6.133; [class.base.init]/11, CWG 1696): `const int &c = 5;' and
 %% `int &&rr = 6;' beside `A() : x(1) {}', which names no initializer for the member, is the same clang++ error at the
 %% constructor's line -- it built, the member dangling once the constructor returned. An aggregate's object extends the

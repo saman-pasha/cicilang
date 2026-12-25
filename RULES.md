@@ -9782,10 +9782,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   is `mutable`), parameters and result, with a body that calls the base's by its qualified name over the base
   sub-object (`this->Base::f(args)`, never virtual) and hands each argument on as it came (`cpp_fwd_arg`: a forwarding
   reference by the cast `std::forward` is, any other rvalue reference and a value by `move`, an lvalue reference as it
-  is, a pack as an expansion). The overload rules then see one set. A virtual name (the call must stay virtual), a
-  static, deleted, defaulted, constrained or explicit-object member and a conversion function are left to the old
-  road; a member the class declares itself with the same parameter types hides the base's ([namespace.udecl]/15,
-  `cpp_fwd_hidden`). `p->A::operator()(x)` reads an operator after the qualifier (`cpp_qual_name`), and a later EMPTY
+  is, a pack as an expansion). The overload rules then see one set. A VIRTUAL FUNCTION'S FORWARDER (1.6.214;
+  `cpp_fwd_virtual/5`) is marked `forwarded`, is no function of the class's table and calls through the object's, and a
+  static one's is static: each name with a virtual or a static function was asked of the class first and then of the base,
+  so `b.c(1)` over `using A::c;` and an own `int c(int) const` called the const one. A deleted, defaulted, constrained or
+  explicit-object member and a conversion function are left to the old road; a member that the class declares itself with
+  the same parameter types, by whatever names, cv-qualifiers and ref-qualifier hides the base's ([namespace.udecl]/14,
+  `cpp_fwd_hidden/6`), and an argument of plain data is handed as it is, no owner that moves. `usingset1.cpp` to
+  `usingset3.cpp` (1.6.214). `p->A::operator()(x)` reads an operator after the qualifier (`cpp_qual_name`), and a later EMPTY
   base has no sub-object and no hop (`cpp_base_hops`). `usingbase.cpp`, `overloaded.cpp`. (0.121)
 - TWO LOCAL CLASSES OF ONE NAME ON ONE LINE ARE TWO (1.6.196; [class.local]; the reader's `ccl_class_twin/6`): a local
   class is keyed by its line, its function and its text (`cpp_local_key/2`), and `{ struct S { ... }; ... } { struct S {
@@ -17332,17 +17336,21 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   destructor. A slot is named `M.K` or `op.<word>.K` (`cpp_slot_name`): `__base::__clone()` and `__clone(__base *)` are
   two slots. Its result type is resolved in its class (`cpp_slot_ret`). `vslotorder.cpp`, `vslotptr.cpp`. (0.72, 0.88,
   0.110, 0.177)
-- TWO VIRTUAL OVERLOADS OF ONE NAME AND ONE ARITY ARE TWO SLOTS (0.134), in declaration order as the Itanium table has
-  them: K is the arity for the first virtual of a name and arity and `A_I` for the I-th (`cpp_slot_key/4`,
-  `cpp_slot_arity/2`). A method overrides the one slot of its name and arity, unless it is marked `virtual` and its
-  parameter types surely differ (a new overload), and where several slots share them, the one whose parameter types are
-  its own (`cpp_overridden_slot/3`, `cpp_params_agree/2`; a type that cannot be compared agrees, so only a sure
-  difference makes an overload). The implementation a slot names is found the same way (`cpp_slot_method/6` in
-  `cpp_slot_impl`, `cpp_slot_def`, `cpp_slot_pure`), and so is the slot of a member's address (`cpp_method_slot_key/4`).
-  Why: libc++'s `money_put` has `do_put(..., long double)` and `do_put(..., const string_type &)`, `num_put` eight
-  `do_put` of four parameters and `num_get` eleven `do_get` of five; keyed by the arity, the second overload took the
-  first's slot, the table had one slot too few, and `std::put_money` of a string dispatched to the `long double` one --
-  LLVM refused the `sitofp` of a struct. `virtualoverload.cpp`, `stdmoney.cpp`.
+- A FUNCTION OVERRIDES THE VIRTUAL OF ITS NAME, ITS PARAMETER TYPES, ITS CV-QUALIFIERS, ITS REF-QUALIFIER AND ITS ELLIPSIS,
+  AND NO OTHER ([class.virtual]/2; 0.134, 1.6.214). A slot's K is its signature's key: the arity for the unit's first virtual
+  signature of a name and arity and `A_I` for the I-th (`'$cpp_slot_sig'/5`, `cpp_slot_key_new/5`), so one function has one
+  key in every table of the program, a later base's and the class's own; `cpp_slot_key_of/5` finds a method's, read in its
+  class (a type that cannot be compared agrees; a method marked `override` whose types compare with none is the one of its
+  name, arity and qualifiers). The implementation that a slot names (`cpp_slot_method/6`), the slot of a call
+  (`cpp_slot_call/5`: the chosen function's parameters and its object's cv) and of a member's address
+  (`cpp_method_slot_key/6`), the pure functions left (`cpp_virtuals/3`) and an `override` that hides (`cpp_override_hides/5`,
+  with clang's note of each function hidden and what differs, `cpp_hides_notes/5`) ask it. Until 1.6.214 the one slot of a
+  name and arity was overridden by any method of them, with no word: `struct B : A { int c(int); }` took the slot of A's
+  `virtual int c(int) const`, `int f(const char *)` beside `virtual int f(int)` stood in its slot, `r.f("x")` through a
+  reference called `f(int)` with the string's address, and an abstract class whose overrider lacks a `const` was made.
+  libc++'s `money_put` has `do_put(..., long double)` and `do_put(..., const string_type &)`, `num_put` eight `do_put` of
+  four parameters: one slot each (0.134). `virtualoverload.cpp`, `stdmoney.cpp`, `ovrsig1.cpp` to `ovrsig8.cpp`. (0.134,
+  1.6.214)
 - A virtual destructor, by `virtual`, by `override` or by a base's virtual destructor (0.177), takes two slots,
   `'$dtor'` and `'$dtor_del'` (`cpp_own_slots`): Itanium's complete and deleting destructors, the second the deleting
   destructor since 0.202 (it held the complete one: the new, delete and placement new topic). A virtual call into an
@@ -22913,14 +22921,20 @@ in the first topic (The ccllib gate).
 - A closure's `'$this'` slot is walked (`ck_init_slots_/6`), and a bound reference member is a plain walk
   (`ck_stmt(expr(_, bind_ref(_, E)))`): the check follows neither object. It follows a closure where it is made, and
   since 0.216 one a `std::function` holds, a library object that holds borrows. (0.59, 0.61, 0.216)
-- A `try` checks its body, then each handler, and merges them (`ck_catches/4`). A HANDLER IS ENTERED FROM ANY POINT OF
-  ITS TRY'S BODY (0.193; `ck_try_body/4`, `ck_try_note/1`): it starts from the join of the body's entry state, its exit
-  and the state before each statement of the body, each cut to the try's own frames, so an owner the body consumed is
-  `partial` in the handler and its use there refused (`test/cpp/tryowner.cpp`); it started from the entry state alone,
-  and the handler freed again an owner the body had freed before the call that threw. A `try` that is only a noexcept
+- A `try` checks its body, then each handler, and merges them (`ck_catches/4`). A HANDLER IS ENTERED FROM THE CALLS OF ITS
+  BODY THAT MAY THROW (0.193; 1.6.214; `ck_try_note/1`, `ck_throw_point/2`): it starts from the join of the states there,
+  each cut to the try's frames, the call's arguments taken -- a call that may throw is one that the defer rule asks, a
+  `throw`, a new-expression and a destructor that is `noexcept(false)`, and never a function of the C library --, and from
+  the states around a statement whose call the check walks as something else (`ck_try_whole/3`: a class's implicit copy as an
+  assignment, a container's own, a `dynamic_cast` to a reference). An owner that the body consumed before such a call is
+  `partial` in the handler and its use there refused (`test/cpp/tryowner.cpp`). Until 1.6.214 it was the join of the entry,
+  the exit and the state before EVERY statement, and `try { p = new int[4]; fill(p); delete[] p; } catch (int) { delete[]
+  p; }` was a use after free, `try { ...; delete p; throw 5; }` a pointer not consumed. A body that throws nowhere gives
+  the entry's state. A `try` that is only a noexcept
   function's terminate guard is checked as its body.
   `if consteval` checks the run-time branch (`ck_stmt(ifce)`). `co_return` exits as a return does. A `dynamic_cast`
-  borrows what its operand borrows. `[[assume(e)]]` only reads `e`. (0.93, 0.108)
+  borrows what its operand borrows. `[[assume(e)]]` only reads `e`. `trythrow1.cpp`,
+  `trythrow_bad1.cpp` to `trythrow_bad7.cpp` (1.6.214). (0.93, 0.108, 0.193, 1.6.214)
 - THE DEFER RULE (0.237; the owner's decision, from 0.221's record; `ck_throw_point/2`, `ck_unwind/2`): in C++, where
   the program throws (`'$cpp_throws'`), an owner live or partial where a call that may throw is made, outside every
   `try` of its function, is freed by a defer that the unwinding runs -- the defers and the destructors of the scopes it
@@ -24218,8 +24232,8 @@ in the first topic (The ccllib gate).
 - C++: A DECLARATION'S ATTRIBUTE IS NO PART OF ITS RESULT TYPE (1.6.78, mended after its chain; `ccl_canon_unown/2` in
   `cpp_redef_ret/6`): `void g() __attribute__((unavailable)); void g() {}` was `functions that differ only in their
   return type cannot be overloaded` (the driver gate's unavailable check of C++, found by chain80).
-- AN OVERRIDE FINDS ITS VIRTUAL IN ANY BASE (1.6.77, mended after its chain; [class.virtual]/2; `cpp_virtual_slot/4` in
-  `cpp_base_virtual/2` and `cpp_override_hides/3`): a base's virtual of the name is in its own table or in the table of
+- AN OVERRIDE FINDS ITS VIRTUAL IN ANY BASE (1.6.77, mended after its chain; [class.virtual]/2; `cpp_virtual_slot/5` in
+  `cpp_base_virtual/2` and `cpp_override_hides/5`): a base's virtual of the name is in its own table or in the table of
   a base of it, a secondary and a virtual base's among them, walked by `cpp_direct_bases/2`; a base that names no class
   known here -- a dependent base -- is taken, and a template-id is its instance's (1.6.88, `cpp_base_known/2`: `struct D
   : B<int> { int g() override; };` over a `B` with no virtual `g` built). `int c() override` in `struct D : virtual V`
@@ -24433,10 +24447,27 @@ in the first topic (The ccllib gate).
 - A reference to an arithmetic type bound to an arithmetic expression of ANOTHER LLVM type -- or a `bool` to a
   non-`bool` -- binds a TEMPORARY of the referent's type, converted from the value ([dcl.init.ref]/5.4;
   `ir_ref_converts/3`, `ir_ref_convert/3`, tried first by `ir_ref_to/3`; a reference MEMBER bound in a constructor goes
-  through the same door, `ir_bind_into/3`). Types of one LLVM type share the lvalue's address, as before. Why:
+  through the same door, `ir_bind_into/3`). TWO TYPES OF ONE WIDTH ARE TWO (1.6.214): `const unsigned &u = i;` over an int, an
+  enumeration's object for a `const int &` and a `long long` for a `const long &` are copies that a later store into the
+  object does not change; each shared its address, with no word. A POINTER'S REFERENCE TOO ([conv.array], [conv.func],
+  [conv.ptr]): `const char *const &s = ar;` over an array, a function's name, a derived class's pointer for its base's, any
+  pointer for a `void *const &` and a null pointer constant are a temporary of the converted pointer, and a pointer for a
+  `const bool &` its truth; the reference was bound to the array's own bytes, read as an address, in a declaration, a call,
+  a member's initializer and at file scope (`ir_gconst_t/5`), with no word, in every version. A pointer that differs in the
+  qualifiers alone is the object itself (CWG2352, `cpp_lref_similar/2`). Why:
   `std::max<size_t>(2 * n, 1)` hands the int `1` to a `const size_t &`, and the temporary was as wide as the int, four
   bytes read as eight; `std::deque` asked for a map of 8589934593 pointers and crashed at its first growth. `const
-  size_t &r = 3;` alike. `refwiden.cpp`, `stddeque.cpp`. (0.117)
+  size_t &r = 3;` alike. `refwiden.cpp`, `stddeque.cpp`, `refvalue1.cpp` to `refvalue3.cpp`, `refvalue6.cpp`. (0.117,
+  1.6.214)
+- A REFERENCE THAT BINDS A TEMPORARY OF A SCALAR'S VALUE, `const int &` AND `int &&`, TAKES WHAT A PARAMETER OF THAT TYPE
+  TAKES AND NO MORE ([dcl.init.ref]/5.4.2, [over.best.ics]/6; 1.6.214; `cpp_param_value/2`, `cpp_ref_of_value/3`): `f(p)` of
+  `int f(const int &)` over an `int *p` built, the pointer's bytes read as an int's, and so did a member function's, a
+  constructor's, an operator's, a lambda's argument, one through a pointer to a function (by value too), `const int &r =
+  p;`, a return, a member's initializer and an `int` for a `const char *const &`. The value's misfits are asked of the
+  referenced type and clang's words are the site's: `no matching function for call to 'f'`, `reference to type 'const int'
+  could not bind to an lvalue of type 'int *'` (`cpp_ref_value_words/3`). A constructor's `u(x)` whose reference member
+  binds such a temporary is refused, with the member's place (`cpp_ref_converted/2`). `refvalue4.cpp`, `refvalue5.cpp`,
+  `refvalue7.cpp`; a closure's type under `#line` by its presumed line, `lamline1.cpp`. (1.6.214)
 - A call whose result is a reference to an ARRAY is the array's address, which decays (`ir_expr(call)`, 0.117): libc++'s
   `static auto &__pow() { return __table<>::__pow10_32; }` is added to (`__pow() + 1`), and the whole `[10 x i32]` had
   been loaded (`type(unknown)` at the lowering). `autoref.cpp`.
