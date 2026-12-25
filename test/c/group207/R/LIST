@@ -42,3 +42,5 @@ staticvla|w|staticvla.cpp|
 increc|w|incunion.cpp|
 increc|w|increc.cpp|
 increc|w|incblock.cpp|
+convcopy|w|convnone.cpp|
+convcopy|r|convglobals.cpp|

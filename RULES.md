@@ -14735,6 +14735,8 @@ is in `test/cpp/run/`.
   come first. And the notes of a copy-initialization that no conversion makes have a `candidate function` a conversion
   function of the value's class (`cpp_conv_all_notes/3`). `group207/R` convcopy. A default argument that its
   declaration was refused for says nothing again at a call that fills it (`'$cpp_dflt_bad'/1`, `cpp_dflt_told/3`).
+  A global's value
+  that nothing converts has a local's words (`cpp_global_class_none/4`), `no viable conversion from 'Tag' to 'Plain'`.
   (1.6.214)
 - ... AT EVERY SITE (1.6.114; [over.best.ics]/4, [dcl.init.ref]/5.4.1, [dcl.fct.default], [class.mem.general]/11): an
   argument for a class parameter, by value or by a const reference, `h(Tag{6})` and `m(t)` over `Plain(int)` and
