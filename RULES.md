@@ -32662,7 +32662,9 @@ in the first topic (The ccllib gate).
   (`cpp_bef_begin/1`), and `cpp_bef_class/1` compares it with the line of the item that is walked; an instance, whose text may
   stand before the class, and a namespace's item are not asked. An array's bound of an incomplete class's size and an argument
   for a parameter of an incomplete class are refused for one that nothing completes too (`cpp_inc_bounds/2`,
-  `cpp_args_inc_check/1`). Fixtures `J/incbefore1.cpp`, `J/incbefore2.cpp`. (1.6.214)
+  `cpp_args_inc_check/1`). A library header's class is complete, its line being none of the file's (`cpp_bef_def/3`, 1.6.219): `#include
+  <sys/stat.h>` and `struct stat st;` was refused over a cold cache alone. Fixtures `J/incbefore1.cpp`, `J/incbefore2.cpp`,
+  `E/fnhides1.cpp`. (1.6.214)
 - A NAME THAT ONLY A NAMESPACE OR A CLASS NOT AROUND THE USE DECLARES IS UNKNOWN ([basic.lookup.unqual]/4, [namespace.udir]/2):
   `namespace n { struct Q { }; int z; } Q x; int f() { return z; }` was built with no word, since the tables of the types and of
   the names are flat, and so were a cast's, a base's, a template's, a call's, an enumerator's and `m::x` of a namespace in n. The
