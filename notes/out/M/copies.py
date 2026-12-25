@@ -69,4 +69,11 @@ COPIES = [
  ('M81', 'library/ccl_ir.pl', 'ir_array_loops([X|Ms], Base, How, Loops) :- \\+ X = member(_, _, _), !,', 'ir_array_loops([X|Ms], Base, How, Loops) :- X = none, !,', ['mm_owncls.cpp'], 'the drain of a class with a constructor'),
  ('M82', 'library/ccl_cpp_expr.pl', '( ( Mode == zeroed ; catch(ck_has_own_array(T), _, fail) ) ->', '( ( Mode == zeroed ) ->', ['mm_owncls.cpp'], "an own array's block not zero at its birth"),
  ('M83', 'library/ccllib/ccllib.pl', 'memberchk(W-Lit, [wchar_t-wchr(0), char16_t-u16chr(0), char32_t-u32chr(0)])', 'memberchk(W-Lit, [wchar_t-wchr(0)])', ['wide.c'], "a ccllib string of char16_t beside C's u literal"),
+ ('M84', 'library/ccl_check.pl', "nb_current('$ck_ret_tie', RT), RT \\== none, ck_carries_type(T), \\+ ck_type_drop(T, _) ->", 'fail ->', ['test/c/safe/record_tie_other.c'], 'a struct parameter is no borrow'),
+ ('M85', 'library/ccl_check.pl', '( ck_param_places(T, N, Ks), Ks \\== [] ->', '( fail, Ks = [] ->', ['test/c/safe/record_tie_store.c', 'mm_tiedparm.c'], "a struct parameter's pointers have no keys of their own"),
+ ('M86', 'library/ccl_check.pl', 'catch(ck_cl_pruned_ends(Body1, Params), _, fail) -> true ;', 'fail -> true ;', ['mm_endless.c'], "a constant condition's end"),
+ ('M87', 'library/ccl_check.pl', '\\+ ck_inner_label(Out) -> S = S0 ; S = if(L, C1, T1, E1) ).', 'true -> S = S0 ; S = if(L, C1, T1, E1) ).', ['mm_endless.c'], 'a dropped branch that holds a label'),
+ ('M88', 'library/ccl_ir.pl', 'ir_switch_const(E0, T0, V) :- ir_cfold(E0, E),', 'ir_switch_const(E0, T0, V) :- E0 = E,', ['mm_endless.c'], "a switch over a block's const object"),
+ ('M89', 'library/ccl_ir.pl', 'ir_uw_path(Fss, P), St = s(P, Ts, Fss),', 'P = [], St = s(P, Ts, Fss),', ['mm_uwsame.cpp'], "two handlers' objects of one name in one chain"),
+ ('M90', 'library/ccl_ir.pl', 'member(e(St0, L0), Es), St0 == St -> ir_end', 'member(e(St0, L0), Es), arg(3, St0, Q0), arg(3, St, Q1), Q0 == Q1 -> ir_end', ['mm_uwsame.cpp'], 'a chain that forgets its tries'),
 ]
