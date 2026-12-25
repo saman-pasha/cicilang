@@ -22,6 +22,7 @@ cpp_args_fit([P|Ps], [A|As]) :- ( ( P = param(PT, _) ; P = param(PT, _, _) ) -> 
 %% went unseen and `__rep_(std::move(__str.__rep_))' took `__rep(__short)' by arity -- a union into a byte.
 cpp_args_no_clash([], _) :- !.
 cpp_args_no_clash(_, []) :- !.
+cpp_args_no_clash([P|Ps], [A|As]) :- cpp_braced_scalar_arg(P, A, X), !, cpp_args_no_clash([P], [X]), cpp_args_no_clash(Ps, As).   % a scalar's one value in braces (1.6.214)
 cpp_args_no_clash([P|Ps], [A|As]) :-
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_nullptr_param(PT0), \+ cpp_null_arg(A) ),   % a `nullptr_t' parameter takes a null pointer constant or a `nullptr_t' value only
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_class_of_type(PT, C), cpp_init_arg_class(A, AC), AC \== C, \+ cpp_derives(AC, C),   % a DERIVED class is no clash (0.112); a REFERENCE to a class too (0.115, [over.ics.ref]): read with its reference, the class was never found, and `iota_view<int, int>::__iterator''s hidden friend `operator-' took two filter iterators, so filter_view was a sized_range after `views::iota'
@@ -125,7 +126,7 @@ cpp_deleted_member_check(C, M, Args, Cands0) :-
         cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, All), cpp_args_fit(Ps, Args) ), [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs1-Ps1) )),
         \+ memberchk(Qs1-Ps1, Cands0), memberchk(Qs1-Ps1-Why, Ds)   % a live member of the chosen signature is the non-template a tie prefers
     ->  (   M \= operator(_), cpp_member_deleted_alone(C, M) -> cpp_del_mark(use, C, M, Ps1), cpp_refuse_stmt(deleted_use)   % ... THE ONE DECLARATION OF ITS NAME, which clang++ names alone, no overload resolved: `attempt to use a deleted function' (1.6.55)
-        ;   ( M = operator(Op) -> Kind = operator(Op) ; memberchk(static, Qs1) -> Kind = function ; Kind = member ), cpp_del_member(Kind, C, M, Ps1, Args), cpp_refuse_stmt(deleted_call(Kind, M, Why)) )
+        ;   ( M = operator(Op) -> Kind = operator(Op) ; memberchk(static, Qs1) -> Kind = function ; Kind = member ), cpp_del_chosen(Kind, C, M, Ps1, Args), cpp_refuse_stmt(deleted_call(Kind, M, Why)) )
     ;   true ).
 cpp_member_deleted_alone(C, M) :- findall(x, '$cpp_mem_del'(C, M, _, _, _), [_]), \+ catch('$cpp_mt'(C, M, _, _), _, fail),
     cpp_class(C, cls(_, _, Ms, _, _, _)), \+ memberchk(method(_, _, _, M, _, _, _), Ms).
@@ -138,6 +139,9 @@ cpp_deleted_members(C, M, Args, Ds) :- length(Args, N),
     findall(Qs1-Ps1-Why, ( cpp_deleted_mt(C, M, TPs, Mem), Mem = method(_, Qs, _, _, Ps, _, '$deleted'(Why)), cpp_arity_fits(Ps, N), cpp_const_viable(Qs),
                            cpp_member_holding([TPs-Mem], C, [], Args, [h(_, _, _, B, _)]), cpp_subst(fn(Qs, Ps), B, fn(Qs1, Ps1)) ), Ds2),
     append(Ds1, Ds2, Ds).
+%% ... the notes of the one chosen, a template's with its arguments
+cpp_del_chosen(K, C, M, Ps1, As) :- \+ ( '$cpp_mem_del'(C, M, _, Ps, _), Ps =@= Ps1 ), cpp_deleted_mt(C, M, TPs, Mem), Mem = method(L, _, _, _, Ps0, _, Body), cpp_member_holding([TPs-Mem], C, [], As, [h(_, _, _, B, _)]), cpp_subst(Ps0, B, Ps2), Ps2 =@= Ps1, !, cpp_del_mtmpl(Body, K, C, M, L, TPs, B, As).
+cpp_del_chosen(K, C, M, Ps, As) :- cpp_del_member(K, C, M, Ps, As).
 cpp_deleted_mt(C, M, TPs, Mem) :- catch('$cpp_mt'(C, M, TPs, Mem), _, fail), Mem = method(_, _, _, _, _, _, B), nonvar(B), B = '$deleted'(_).
 %% ... AND A CONSTRUCTOR (0.257): a constructor declared deleted that the arguments choose, `S s(42)' over `S(int) = delete; S(long)';
 %% and the copy of an lvalue of the class whose copy constructor is deleted, `S b = a' -- declared so, it was dropped from the
@@ -427,7 +431,8 @@ cpp_slice_of(Ctx, T0, I, X, X1, C) :- nb_getval('$cpp_in_lib', no), compound(I),
 %% `K &&k = 5;', a pointer's, an element's and a range-for's as well. The initializer is the constructor's call, whose temporary lives as long as the reference
 cpp_ref_made(Ctx, T, I, E) :- cpp_ref_class_value(Ctx, T, I, X, X1, T2, C, _), \+ cpp_class_arg_none(T2, X1), ( I = init(_) -> E = braced_temp(call(id(C), [X])) ; E = call(id(C), [X]) ).   % a list's constructor first, `const L &r = {5};' ([over.match.list]/1)
 %% ... and one that no converting constructor takes, clang++'s `reference to type 'const Kx' could not bind to an lvalue of type 'int''; it was bound too
-cpp_ref_unmade(Ctx, T, I, ['reference to type \'', A, '\' could not bind to an ', K, ' of type \'', B, '\'']) :- nb_getval('$cpp_in_lib', no), T = ref(_, T0), cpp_ref_class_value(Ctx, T, I, _, X1, T2, _, XT), cpp_class_arg_none(T2, X1), ( cpp_lvalue(X1) -> K = lvalue ; K = rvalue ), ir_type_aka(T0, A), ir_type_aka(XT, B).
+cpp_ref_unmade(Ctx, T, I, ['reference to type \'', A, '\' could not bind to an ', K, ' of type \'', B, '\'']) :- nb_getval('$cpp_in_lib', no), T = ref(_, T0), cpp_ref_class_value(Ctx, T, I, _, X1, T2, C, XT), cpp_class_arg_none(T2, X1), \+ ( I = init(_), cpp_aggregate_class(C) ),   % (a list makes an aggregate, `const A &l{x};')
+     ( cpp_lvalue(X1) -> K = lvalue ; K = rvalue ), ir_type_aka(T0, A), ir_type_aka(XT, B).
 cpp_ref_class_value(Ctx, T, I, X, X1, T2, C, XT) :- ( T = ref(_, T1), T1 = base(Q, _), is_list(Q), memberchk(const, Q), \+ memberchk(volatile, Q) ; T = rref(_, T1) ), !, compound(I), I \= '$cpp_walked'(_), ( I = init(Is) -> Is = [item([], X)] ; I = ctor(As) -> As = [X] ; X = I ), nonvar(X), X \= init(_),
     catch(cpp_type(T1, T2), _, fail), T2 = base(_, _), cpp_class_of_type(T2, C), atom(C), cpp_has_ctors(C), catch(cpp_unevaluated(cpp_expr(Ctx, X, X1)), error(not_lowered(_), _), fail), \+ cpp_class_of_type_of(X1, _),
     catch(ccl_type_of(X1, XT0), _, fail), XT0 \== unknown, ccl_unref(XT0, XT), catch(ccl_resolve_type(XT, R), _, fail), \+ ccl_void_typed(R), \+ ( R = base(_, [S]), compound(S) ).
@@ -1166,13 +1171,24 @@ cpp_defaults_of([_|Ps], [none|Ds]) :- cpp_defaults_of(Ps, Ds).
 %% A DEFAULT ARGUMENT IS DESUGARED WHERE IT IS FILLED IN, which is where C++ evaluates it: it is kept raw from the
 %% declaration, and a default that BUILDS something -- libc++'s `const _Allocator & __a = _Allocator()' on the
 %% constructor template every `std::string s = "abc"' goes through -- reached the lowering as a call to a type.
-cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp_drop(N, Ds, Rest), cpp_take_defaults(Rest, Tail00), ( cpp_default_ctx(Name, DC) -> true ; DC = none ), cpp_dflt_unhide(Tail00, DC, Tail0),
+cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp_drop(N, Ds, Rest), cpp_take_defaults(Rest, Tail00), ( cpp_default_ctx(Name, DC) -> true ; DC = none ), cpp_dflt_unhide(Tail00, DC, Tail0), cpp_dflt_inst_refs(Name, DC, As, Tail0),
     cpp_with_dflt_site(Name, Tail0, (   DC = C, C \== none -> ( cpp_in_class(C, cpp_exprs(C, Tail0, Tail1)) -> true ; Tail1 = Tail0 )   % A MEMBER'S DEFAULT ARGUMENT IS DESUGARED IN ITS CLASS, where C++ looks its names up: `__reset_internal_buffer(__rep __new_rep = __short())' names the string's nested __short, and filled inside a lambda (no class at all) it named nothing
     ;   cpp_exprs(none, Tail0, Tail1) -> true
     ;   Tail1 = Tail0 )),   % the call's place, while its defaults are desugared (0.166): a source location's (cpp_srcloc)
     cpp_braced_defaults(Name, N, Tail1, Tail),
     append(As, Tail, As1).
 cpp_fill_defaults(_, As, As).
+%% ... AN INSTANCE'S DEFAULT ARGUMENT FOR A REFERENCE IS JUDGED WHERE A CALL TAKES IT (1.6.214; [temp.inst]/14, [dcl.fct.default]/5): `template <class T> int k(T &r = 5);' and a class template's member's, at the
+%% template's line with the call that asked it, `in instantiation of default function argument expression for 'k<int>' required here'; the declaration was refused where each call gave its argument
+cpp_dflt_inst_refs(Name, C, As, Tail) :- Tail = [_|_], nb_getval('$cpp_in_lib', no), atom(Name), ( C \== none -> cpp_class_is_inst(C), \+ cpp_lib_class(C) ; catch('$cpp_fninst'(Name, _, _, _, _, _, _), _, fail) ), ccl_declared(Name, fn(_, Ps, _)), length(Tail, K), append(_, Rest, Ps), length(Rest, K),
+    nth1(I, Rest, P), nth1(I, Tail, D), nonvar(D), D \== none, ( P = param(T0, N) ; P = param(T0, N, _) ), catch(cpp_type(T0, T), _, fail), ( T = ref(_, X) ; T = rref(_, X) ), \+ cpp_rec_tag(X, _),
+    ( C == none -> G = cpp_ref_init_check(T, D) ; G = cpp_in_class(C, cpp_ref_init_check(T, D)) ), catch(G, error(not_lowered(W), _), true), nonvar(W), !,
+    ( nb_current('$cpp_line', L) -> true ; L = 0 ), ( catch(cpp_callee_place(Name, Pl), _, fail), ( Pl = fn(_, DL) ; Pl = in(_, DL) ) -> true ; DL = L ), ( length(As, _), cpp_dflt_inst_name(Name, C, S) -> Ns = [n(L, ['in instantiation of default function argument expression for \'', S, '\' required here'])] ; Ns = [] ),
+    cpp_param_note(N, Ws), append(Ns, [n(DL, Ws)], Ns1), throw(error(not_lowered(with_notes(W, Ns1)), where(file, line(DL)))).
+cpp_dflt_inst_refs(_, _, _, _).
+cpp_dflt_inst_name(Name, none, S) :- ir_inst_text(Name, T), sub_atom(T, B, _, _, ' \''), !, B1 is B + 2, sub_atom(T, B1, _, 1, S0), sub_atom(S0, E, 1, _, '<'), !, sub_atom(S0, 0, E, _, F0), sub_atom(S0, E, _, 0, As), atomic_list_concat(Fs, '::', F0), last(Fs, F), atom_concat(F, As, S).
+cpp_dflt_inst_name(Name, C, S) :- dr_class_spelled(C, CS), sub_atom(CS, E, 1, _, '<'), !, sub_atom(CS, E, _, 0, As), cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), compound(M), catch(cpp_member_mangled(C, M, Name), _, fail), !,
+    ( M = method(_, _, _, F0, _, _, _) -> ( F0 = operator(O) -> atom_concat(operator, O, F) ; F = F0 ) ; cpp_class_bare(C, F) ), atom(F), atom_concat(F, As, S).
 %% ... ITS NAMES THE DECLARATION'S, NOT THE CALLER'S ([dcl.fct.default]/5; 1.6.196): `int x = 5; int f(int a = x) { ... }' called beside a local `x' passed the local, and `s.m()' of `int m(int a = k)' a local `k' for
 %% the class's static member. A name that a local at the call has is the class's static member, the file's enumerator or the file's own object or function (cpp_hidden_global/3's roads); a lambda's body is not walked
 cpp_dflt_unhide(E, _, E) :- \+ compound(E), !.
@@ -1420,6 +1436,16 @@ cpp_del_tmpl(F, L, TPs, B, As) :- ( nb_getval('$cpp_in_lib', no), atom(F), \+ ca
     ->  findall(cand(fn(F, L1), 'candidate function', Ps1, V, fn), ( cpp_fn_cand(F, L1, Ps1, V), L1 \== L ), Rs), partition(cpp_cand_viable(none, As), Rs, Vs, Ns), findall(n(P1, [W1]), member(cand(P1, W1, _, _, _), Vs), N1), cpp_cand_notes(call, none, Ns, As, N2), append(N1, N2, N3),
         cpp_del_note(function, F, [n(fn(F, L), ['candidate function [with ', BS, '] has been explicitly deleted'])|N3])
     ;   true ).
+%% ... a member template's and a specialization's of one, with its class's other functions of the name, and a constructor template's, `'N<int>' has been explicitly marked deleted here' (1.6.214)
+cpp_del_mtmpl(Body, K, C, M, L, TPs, B, As) :- ( nonvar(Body), Body = '$deleted'(_), nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), integer(L), cpp_del_binds(TPs, B, _, BS)
+    ->  ( is_list(As), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> findall(cand(in(C, L2), 'candidate function', Ps2, V, fn), ( member(method(L2, _, _, M, Ps2, V0, _), Ms), integer(L2), L2 > 0, ( V0 == true -> V = true ; V = false ) ), Rs), partition(cpp_cand_viable(C, As), Rs, Vs, Ns), findall(n(P1, [W1]), member(cand(P1, W1, _, _, _), Vs), N1), cpp_cand_notes(call, C, Ns, As, N2), append(N1, N2, N3) ; N3 = [] ),
+        cpp_del_note(K, M, [n(in(C, L), ['candidate function [with ', BS, '] has been explicitly deleted'])|N3])
+    ;   true ).
+cpp_del_binds(TPs, B, As, BS) :- findall(P-S, ( member(tparam(_, P, _), TPs), memberchk(P-A, B), ir_inst_args([tparam(type, P, none)], [P-A], S) ), PSs), findall(S, member(_-S, PSs), Ss), atomic_list_concat(Ss, ', ', As), findall(X, ( member(P-S, PSs), atomic_list_concat([P, ' = ', S], X) ), Xs), atomic_list_concat(Xs, ', ', BS).
+cpp_del_ctmpl(Body, C, L, TPs, B, How, As) :- ( nonvar(Body), Body = '$deleted'(_), nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), integer(L), cpp_del_binds(TPs, B, AS, _)
+    ->  cpp_class_bare(C, S), N = n(in(C, L), ['\'', S, '<', AS, '>\' has been explicitly marked deleted here']),
+        ( How == copy, As = [A], \+ cpp_class_of_type_of(A, C), cpp_arg_words(A, FS) -> dr_class_spelled(C, CS), cpp_refuse_prog(with_notes(fault(['conversion function from \'', FS, '\' to \'', CS, '\' invokes a deleted function']), [N])) ; cpp_del_note(ctor, C, [N]) )
+    ;   true ).
 %% ... AND WHY A SPECIAL MEMBER IS IMPLICITLY DELETED (1.6.214; Sema::ShouldDeleteSpecialMember's notes): the class's own move member, else its first base or
 %% field that stops it, a chain down to the function that is declared deleted. Kinds default, copy and assign
 cpp_gone_note(K0, K, S, C) :- ( atom(C), catch(cpp_gone_notes(K, C, 6, Ns), _, fail), ( cpp_lib_class(C) -> Ns = [n(in(C, _), [_, ' is implicitly deleted because '''|_])] ; true ) -> cpp_del_note(K0, S, Ns) ; true ).
@@ -1530,7 +1556,7 @@ cpp_del_cands(K, N, C, D, Rs, As) :- partition(cpp_cand_viable(C, As), Rs, Vs, N
 cpp_cand_viable(C, As, Cd) :- \+ catch(cpp_cand_verdict(Cd, 1, call, C, As, _, _), _, fail).
 %% a function's overloads by its name, each at its line ('$cpp_fn_at'/4, the program's file), and a class's member functions of a name
 cpp_fn_notes(F, As, Ns) :- ( nb_getval('$cpp_in_lib', no), findall(cand(fn(F, L), 'candidate function', Ps, V, fn), cpp_fn_cand(F, L, Ps, V), Cs), Cs \== [] -> cpp_cand_notes(call, none, Cs, As, Ns) ; Ns = [] ).
-cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), ( nb_current('$cpp_line', At), integer(At), At > 0 -> true ; At = none ), member(K-(L-Ps-V), Ks), \+ ( member(K-(L2-_-_), Ks), cpp_cand_later(At, L, L2) ).
+cpp_fn_cand(F, L, Ps, V) :- findall(K-(L0-Ps0-V0), catch('$cpp_fn_at'(F, K, Ps0, V0, L0), _, fail), Ks), ( nb_current('$cpp_line', At), integer(At), At > 0 -> true ; At = none ), member(K-(L-Ps-V), Ks), \+ ( member(K-(L2-_-V2), Ks), V2 == V, cpp_cand_later(At, L, L2) ).   % (one with an ellipsis is another function, 1.6.214)
 %% ... at the last of its declarations that stands before the error (1.6.214): the definition after it was named
 cpp_cand_later(At, L, L2) :- integer(At), ( L > At, L2 =< At ; L =< At, L2 =< At, L2 > L ; L > At, L2 > L ), !.
 cpp_cand_later(none, L, L2) :- L2 > L.
@@ -1624,12 +1650,12 @@ cpp_callee_place(Name, fn(F, L)) :- atom_concat('_Z', R, Name), findall(F0-L0, (
 cpp_callee_place(Name, in(C, L)) :- atom(Name), sub_atom(Name, B, 1, _, '.'), sub_atom(Name, 0, B, _, C), \+ cpp_lib_class(C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), compound(M), catch(cpp_member_mangled(C, M, Name), _, fail), arg(1, M, L), integer(L), L > 0, !.
 cpp_uc_param([P|Ps], [A|As], PT, N, B) :- (   cpp_param_type_of(P, T), cpp_uc_class(T, C), cpp_class(C, _), \+ cpp_class_of_type_of(A, C), ( A = init(Is) -> findall(E, member(item(_, E), Is), Es) ; Es = [A] ),
         findall(X, ( cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, X, _, _), Ms), length(Es, NE), cpp_arity_fits(X, NE), cpp_args_no_clash(X, Es) ), [_, _|_]) -> arg(2, P, N), PT = T, B = A ; cpp_uc_param(Ps, As, PT, N, B) ).
-cpp_ambig_assign(C, A, G) :- nb_getval('$cpp_in_lib', no), \+ cpp_sdecl(C, copy_assign, _), \+ cpp_sdecl(C, move_assign, _), !, catch(G, error(not_lowered(W0), Wh), ( ( W0 = with_notes(ambiguous_ctor(C, S), _), S \== none, cpp_arg_words(A, AS)
+cpp_ambig_assign(C, A, G) :- nb_getval('$cpp_in_lib', no), \+ cpp_sdecl(C, copy_assign, _), \+ cpp_sdecl(C, move_assign, _), !, catch(G, error(not_lowered(W0), Wh), ( ( ( W0 = with_notes(ambiguous_ctor(C, S), _), S \== none ; W0 = with_notes(ambiguous_conversion(S, _), _) ), cpp_arg_words(A, AS)
         -> W = with_notes(ambiguous_operator('=', [AS, S]), [n(class(C), ['candidate function (the implicit copy assignment operator)']), n(class(C), ['candidate function (the implicit move assignment operator)'])]) ; W = W0 ), throw(error(not_lowered(W), Wh)) )).
 cpp_ambig_assign(_, _, G) :- call(G).
 %% ... and the refusals that carry them
 cpp_refuse_nofn(F, _) :- atom(F), catch('$cpp_tmpl'(F, _, _), _, fail), \+ catch('$cpp_lib'(F), _, fail), !, cpp_refuse_prog(no_matching_call(F)).   % a set with a template: its notes are the recovery's, which knows both kinds (1.6.214, cpp_rc_cands/3)
-cpp_refuse_nofn(F, As) :- cpp_fn_notes(F, As, Ns), cpp_noted(no_matching_call(F), Ns, W), cpp_refuse_prog(W).
+cpp_refuse_nofn(F, As) :- findall(cand(fn(F, L), 'candidate function', Ps, V, fn), cpp_fn_cand(F, L, Ps, V), Cs), cpp_refuse_del_conv(Cs, As), cpp_fn_notes(F, As, Ns), cpp_noted(no_matching_call(F), Ns, W), cpp_refuse_prog(W).
 cpp_refuse_nomember(C, M, As, Obj) :- cpp_member_notes(C, M, As, Ns), ( Obj == no -> W0 = no_matching_call(M) ; W0 = no_matching_member(M) ), cpp_noted(W0, Ns, W), cpp_refuse_prog(W).   % a static one's set named with its class, no object at hand (1.6.214)
 cpp_refuse_noctor(C, As, _) :- As = [A], nb_current('$cpp_noctor_how', copy(C, T, A1)), A1 == A, nb_getval('$cpp_in_lib', no), cpp_arg_words(A, AS), !, ir_type_aka(T, TS), cpp_ctor_notes(copy, C, [A], Ns), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse_stmt(W).   % a global's `= E' (1.6.196): it had a direct initialization's words, `no matching constructor for initialization of 'A''
 cpp_refuse_noctor(C, As, N) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_constructor(C, N), Ns, W), cpp_refuse_stmt(W).
