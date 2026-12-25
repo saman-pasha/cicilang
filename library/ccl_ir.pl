@@ -3099,7 +3099,7 @@ ir_part_type_(arrow(P, F), T) :- ir_src_type(P, PT), ir_part_pointee(PT, XT), ir
 ir_part_type_(index(A, _), T) :- ir_part_type(A, AT), ir_part_pointee(AT, T).
 ir_part_type_(deref(A), T) :- ir_part_type(A, AT), ir_part_pointee(AT, T).
 ir_part_type_(addr(X), ptr([], T)) :- ir_part_type(X, T).
-ir_part_type_(bin(Op, A, B), ptr([], T)) :- memberchk(Op, ['+', '-']), ( ir_part_type(A, T0) ; Op == '+', ir_part_type(B, T0) ), ir_part_pointee(T0, T).
+ir_part_type_(bin(Op, A, B), ptr([], T)) :- memberchk(Op, ['+', '-']), \+ ( Op == '-', ccl_type_of(B, BT), ccl_is_pointer(BT) ), ( ir_part_type(A, T0) ; Op == '+', ir_part_type(B, T0) ), ir_part_pointee(T0, T).   % two pointers' difference is no pointer (1.6.218): `return b->at - a->at;' over two `const struct s *' was refused
 ir_part_type_(comma(_, B), T) :- ir_part_type(B, T0), ( ir_part_pointee(T0, X) -> T = ptr([], X) ; T = T0 ).
 ir_part_type_(cond(_, A, B), ptr([], T)) :- ( ir_part_type(A, T0) ; ir_part_type(B, T0) ), ir_part_pointee(T0, T).
 ir_part_of(E, XT, T) :- ccl_resolve_type(XT, XR), ir_top_quals(XR, Qs), Qs \== [], ccl_type_of(E, T0), T0 \== unknown, ir_part_quals(T0, Qs, T).
