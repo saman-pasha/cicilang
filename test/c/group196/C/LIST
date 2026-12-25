@@ -825,6 +825,8 @@ sfincomma|r|sfincomma1.cpp|
 sfincomma|r|sfincomma2.cpp|
 sfincons|r|sfincons1.cpp|
 sfincons|w|plaincast1.cpp|-std=c++17
+sfincons|r|plaincast2.cpp|
+fnhides|r|fnhides2.cpp|
 nxops|r|nxops1.cpp|
 detect|r|detect1.cpp|
 require|r|require1.cpp|-std=c++20
