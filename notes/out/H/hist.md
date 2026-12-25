@@ -250,3 +250,9 @@ grows from null in a loop, `own struct str *v = NULL; ... t = realloc(v, n); if 
 **A fault of this round's own, which ccllib's gate would have shown.** `test/ccllib/owners.c` and `owners4.c` were `borrow after call: 'vv.data'` since the flows of 06:05: `push(vv[0], 9)` gave the block of vv a borrow of itself, which ended at `at(vv, 1)` (`ck_mh_hold/4`). The nets of
 the round read the C fixtures and not ccllib's programs; they read all 315 now.
 
+**A member tied to a field of its struct (found by a queue with a tail pointer): A READ OF FREED MEMORY WITH NO WORD, in main 1.6.212 and in every version since M3.** `struct buf { own char *d; char *e tie d; };` over a function that replaces d and leaves e: the next function that is handed the struct read
+e in the freed block (valgrind: 1 error in each of three programs). The member is whole at the function's end now, as an own field is, and a struct whose member dangles is not handed on; so the caller keeps the member over a call, where it dangled after each, and a buffer with an end pointer
+is written with a tie (`ck_complete_ties/2`, `ck_ties_kept/3`, `ck_ra_ties/4`).
+
+**A new record that owns (found by the same queue in C++).** `new msg{strdup(s), 1, nullptr}` was `no owner behind: '*$new'` in every version (`cpp_new_block/6`), and `delete m;` of a member after `free(m->body)` was `owner leaked` (`cpp_own_member_place/1`).
+

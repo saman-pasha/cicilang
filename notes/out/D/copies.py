@@ -1292,5 +1292,10 @@ _N9 = [
  ('library/ccl_cpp_stmt.pl', '\\+ cpp_conv_to_lref(C1), \\+ cpp_conv_const_lref(C1, _), !,', '\\+ cpp_conv_to_lref(C1), !,', ['castuser4.cpp'], "... for an object's initializer"),
  ('library/ccl_cpp_stmt.pl', 'catch(ccl_resolve_type(CT1, ref(_, R)), _, fail) ), \\+ cpp_type_const(R), !.', 'catch(ccl_resolve_type(CT1, ref(_, R)), _, fail) ), !.', ['castuser4.cpp'], '... gives no lvalue that a non-const reference binds'),
  ('library/ccl_cpp_overload.pl', '\\+ ( RP = ref(_, B2), cpp_ref_keeps(B2), \\+ cpp_conv_to_lref(AC) ), ', '', ['castuser4.cpp', 'castuser3.cpp'], "... and its candidate's note"),
+ ('library/ccl_cpp_stmt.pl', '( T2 = base(_, [typedef(scoped(_, _))]) -> cpp_type_or_self(T2, T) ; T = T2 ).', 'T = T2.', ['svconv1.cpp'], "a conversion function's target by its scoped name"),
+ ('library/ccl_check.pl', 'ccl_is_arith(R) ), _, fail) -> true ; ck_static_leaf(X) )).', 'ccl_is_arith(R) ), _, fail) -> true ; fail )).', ['iterown1.cpp'], "a container's own iterator that its constructor makes"),
+ ('library/ccl_check.pl', 'ck_array_part(stmt_expr(block(Is)), P) :- !, member(', 'ck_array_part(stmt_expr(block(Is)), P) :- fail, member(', ['iterown_bad1.cpp', 'iterown_bad3.cpp'], '... borrows the container'),
+ ('library/ccl_check.pl', 'I = call(id(_), [_|As]), member(V, As) ), ck_array_part(V, P).', 'fail ), ck_array_part(V, P).', ['iterown_bad1.cpp', 'iterown_bad3.cpp'], "... by a constructor's argument"),
+ ('library/ccl_check.pl', "( I = assign('=', _, V) ; I = call(id(_), [_|As])", '( fail, V = none ; I = call(id(_), [_|As])', ['iterown_bad4.cpp'], "... by an aggregate's member"),
 ]
 COPIES += [('D%d' % (841 + i),) + c for i, c in enumerate(_N9)]

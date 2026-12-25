@@ -92,10 +92,12 @@ def one(tree, f, o):
         if sm not in (0,) and not words(wm): m += wm.strip().split('\n')[-3:]
     return f, a, m
 def behind(tree):   # the main session's word where a tree holds many commits that the trunk has not: a late merge is a hard merge
-    if not re.search(r'/wt/[A-K]$', tree): return
-    w = S + '/tmp/word.' + tree[-1]   # a word of the main session to one area, said once
+    who = re.search(r'/(?:wt|scratch)/([A-K])(?:/|$)', tree)
+    if not who: return
+    w = S + '/tmp/word.' + who.group(1)   # a word of the main session to one area, said once
     try: t = open(w).read(); os.unlink(w); print('MAIN SESSION:', t.strip())
     except OSError: pass
+    if not re.search(r'/wt/[A-K]$', tree): return
     try:
         g = S + '/trunk.git'; h = subprocess.run(['git', '-C', g, 'rev-parse', 'main'], timeout=20, capture_output=True, text=True).stdout.strip()
         n = int(subprocess.run(['git', '-C', tree, 'rev-list', '--count', '--no-merges', h + '..HEAD'], timeout=20, capture_output=True, text=True, env=dict(os.environ, GIT_ALTERNATE_OBJECT_DIRECTORIES=g + '/objects')).stdout or 0)

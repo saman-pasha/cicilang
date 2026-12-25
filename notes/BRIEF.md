@@ -134,3 +134,5 @@ pr.py said SAME for the final tree. If you find that an item's record is stale (
   half an hour and more under its load. `... net K/N` is a part of the old fixtures there, `... gate compile` (reader, compile, objects, proof) one gate. Run it IN THE
   BACKGROUND and go on with your next item meanwhile; the areas' jobs wait for one another. Use it in place of lists.py and net.py for whole lists; pr.py for files alone
   stays here. Before a push: far.py over YOUR_TREE merged with the trunk, `lists YOUR_AREA`, and `net 1/8` (another part each time).
+
+- 25 December, 09:20 UTC: `end/lines.known` holds the lines of the lists that are wrong over the trunk itself (the main session's whole probe); sync.sh push does not stop at them. PUSH OFTEN: a mend that waits in your tree for hours is met as a fault by every other area.

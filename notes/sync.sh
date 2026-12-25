@@ -20,7 +20,10 @@ push) git fetch -q trunk main   # the probes run with no lock (25 December): two
         $G merge --no-edit -q trunk/main > /dev/null 2>&1 || { echo "sync: CONFLICT in:"; git diff --name-only --diff-filter=U; git merge --abort; echo "sync: not pushed: pull, resolve, probe your own lines, push"; exit 1; }
         A=$(basename "$T"); echo "sync: merged with no conflict; a short probe of the merged tree"
         for q in "-a $A -c -n 24" "-x $A -c -n 24"; do PR_SLOTS=$M/end/slots PR_N=2 nice -n -5 python3 $M/lists.py "$T" $q > $M/tmp/smoke.$A 2>&1; tail -1 $M/tmp/smoke.$A
-          grep -q '^0 of ' $M/tmp/smoke.$A || { cut -c1-220 $M/tmp/smoke.$A | head -20; echo "sync: merged and NOT pushed: these lines are the merge's; mend them, then push"; exit 1; }; done
+          grep -q '^0 of ' $M/tmp/smoke.$A && continue
+          grep '^DIFF ' $M/tmp/smoke.$A | grep -vxF -f $M/end/lines.known > $M/tmp/smokebad.$A   # a line that is wrong over the trunk already ($M/end/lines.known, 25 December) stops no push
+          { grep -q ' not ok' $M/tmp/smoke.$A || grep -q ' of ' $M/tmp/smoke.$A; } && [ ! -s $M/tmp/smokebad.$A ] && { echo "sync: the wrong lines were wrong over the trunk already"; continue; }
+          cut -c1-200 $M/tmp/smokebad.$A | head -20; cut -c1-220 $M/tmp/smoke.$A | head -30; echo "sync: merged and NOT pushed: the lines named first are the merge's; mend them, then push"; exit 1; done
       fi
       git grep -n -e '^<<<<<<< ' -e '^>>>>>>> ' -- library RULES.md test | head -5 | grep . && { echo "sync: a conflict's marks stand in the tree"; exit 1; }
       python3 /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/undef.py "$T" || { echo "sync: NOT pushed: a call to a predicate that no file defines (a merge kept a call and dropped its clauses); mend it, then push (a functor that is data goes into /tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/undef.ok)"; exit 1; }

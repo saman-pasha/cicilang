@@ -298,3 +298,10 @@ the scopes of a member's. Each is clang's now (`dr_unnamed/2`, `unnamed1`, `unna
 tokens (`nsbase1`), and a net of a new kind found the next: each program of `test/cpp/run` and `test/c/run` with what stands before `main` in a header of its own, or in three (`split.py`, in the scratch), against clang.
 `P s{0};` in a class with a constructor was refused, two old fixtures with it (`dmiagg1`). The old fixtures' net named a third of this round's own making: a program of one line, `namespace n { ... } struct s { ... };`,
 was `extraneous closing brace` (`synend14`).
+
+**A function whose last `;' is lost.** A probe of a macro in an initializer, `int HV2 = SQ(5) return HV2;', was `syntax error: could not read this item': the walk of a stopped item took a `)' for a statement's end only where the
+next word stood on a later line. The general rule for the ends -- a group, a call, a list's `}', a lambda's body, `true', `nullptr', `this', an asm statement, a qualified call -- came first, and with it a net of a new kind
+(`errnet.py', in the scratch): every program of `test/c/run' (225) and of `test/cpp/run' that includes at most <cstdio> (some 210 of them), the last `;' of each function gone, its words against clang's. Of the first 60 C
+programs 7 differed, of 163 more 14, of 92 C++ programs 16 and of 120 more 18; what is left are words of other rules that an error hides or orders. The faults were FALSE STOPS: valid text that the walk took for one, so that a
+file with one missing `;' had three errors, or lost the one that it has -- `if (x) (void)x;', `_Alignof(struct P)', `_Generic((x), int: 1)', C23's `constexpr int k', asm goto, `for (auto it = w.begin(); ...)', `mutable -> int',
+`f(p->a, E{2})', `int{7}', `sizeof...(Ts)', the body of `extern "C" int f(int x) {'. A string literal under an operator and a faulty number's macro notes came of the same probes.

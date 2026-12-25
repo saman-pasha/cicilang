@@ -32,7 +32,11 @@ not in the trunk of 04:20 UTC; two of them (arrayrefmethods, bindpack) were righ
 - *Lines of E's list that the trunk had lost, of the same causes*: leaves11 (an enumerator that a lambda's body declares beside an outer local of the name, and a structured binding's
   names: `cpp_fv_names/2`), gref5 (`int &M::g = f();` judged by the file's f: `cpp_ref_init_form/2` in the class's scope), nsenum1 (`int a[n::t]` beside `enum class n`: `ccl_bound_cpp/2`)
   nsownname1 (`n::g(2)` of a namespace n that holds a `struct n`: `cpp_inc_scope/1`), and agginit1,
-  aggtemp2 and aggtemp3 (`Tr t{6};` of an aggregate Tr was `no viable conversion from 'int' to 'Tr'`: `cpp_dflt_fault/3`).
+  aggtemp2 and aggtemp3 (`Tr t{6};` of an aggregate Tr was `no viable conversion from 'int' to 'Tr'`: `cpp_dflt_fault/3`);
+  staticarr1, staticarr2, arrbound2 and deparr1 (a class template's static data members: `cpp_static_given/1`, `cpp_tmpl_class_own/2`), memarg2 (`cf<&S::v>` of a virtual v was a cast
+  of an integer: `cpp_named_cast_word/4`) and access2 (a private copy of an argument has no note of the parameter: `cpp_ambig_param/5`). Left to E, words alone: staticlocal1, instsize1, ctadone1. A's ft5
+  (`show(n::s{3, {4}})`, a nested list in a temporary named by its namespace: `cpp_expr/3`'s braced_temp) and C's tortcpp14 (an instance's array of a class that the template defines,
+  its bound a parameter, and `[[no_unique_address]] H h;`, said to be a bit-field: `cpp_inst_no_field/5`, `cpp_inst_own_nested/2`).
 
 LEFT, met on the way. A class that a lambda's body defines whose member's initializer names a static local of the function or, in `sizeof`, a local: `use of undeclared
 identifier`, as in 1.6.212. A program whose template's text has an error said at its definition, and an instance of it, has the instance's note under some kinds of error (an

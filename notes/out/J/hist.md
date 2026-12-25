@@ -202,3 +202,9 @@ its parts are walked now. THE MERGE OF THE TRUNK (its 1.6.217) had two rules for
 literal for a `char *`, a default argument's one word, a size's own type name --, and the areas' lists over the merged tree found what neither side's fixtures had: `P p{1}` of a plain record as a default
 member initializer refused (a valid program), a pointer to a member behind a const reference refused (another), `_Generic` over an undeclared name without end, and eleven orders and words. One rule is left
 of each pair. Fixtures: latetype1 and 2, sigunk1, castunk1, sizeunk1, tmplpart1.
+
+
+**A CLASS BEFORE THE LINE THAT COMPLETES IT.** The same hole for a class that latetype1 showed for a type's name: twenty-two forms of `struct A; <a use that needs A whole>; struct A { int k; };` were built with no
+word in C++, where the same use of a class that nothing completes had its words: the desugaring registers the file's classes before it walks one item. The reader keeps the tags that are named before their body
+(for a program that has none the cost is one test a tag), and the line of the body answers. What C++ takes -- prototypes, pointers, static members, an extern object, a template's text and an instance whose class comes later, a
+friend, a typedef -- runs as clang++'s. Beside it: a late type's name had no `did you mean', and one that a later line declares corrected a name before it. Fixtures: incbefore1 and 2, latetypo1. Copies J495 to J512.

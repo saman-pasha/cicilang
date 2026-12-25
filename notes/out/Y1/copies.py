@@ -1,4 +1,4 @@
-A = 'library/ccl_cpp_class.pl'; D = 'library/ccl_cpp_deduce.pl'; S = 'library/ccl_cpp_stmt.pl'; L = 'library/ccl_cpp_lambda.pl'; N = 'library/ccl_cpp_namespace.pl'; I = 'library/ccl_ir.pl'; T = 'library/ccl_cpp_template.pl'; G = 'test/c/group207/R/'
+A = 'library/ccl_cpp_class.pl'; D = 'library/ccl_cpp_deduce.pl'; S = 'library/ccl_cpp_stmt.pl'; L = 'library/ccl_cpp_lambda.pl'; N = 'library/ccl_cpp_namespace.pl'; I = 'library/ccl_ir.pl'; T = 'library/ccl_cpp_template.pl'; V = 'library/ccl_cpp_overload.pl'; G = 'test/c/group207/R/'
 def g(*a): return [G + n for n in a]
 COPIES = [
  ('Y1-1', A, "    ;   cpp_tdef_may_access(Owner) ).", "    ).", g('tmplaccess1.cpp'), "a template's own text has no function's access"),
@@ -53,4 +53,9 @@ COPIES = [
  ('Y1-52', 'library/ccl_cpp.pl', "\\+ cpp_tmpl_class_own(T, N), ", "", g('staticscope1.cpp'), "a static data member's definition does not see its class"),
  ('Y1-53', 'library/ccl_cpp.pl', "( Bs \\== [] -> true ; cpp_tmpl_own(Ms, N) ), !.", "cpp_tmpl_own(Ms, N), !.", g('staticscope1.cpp'), "... nor its class's bases"),
  ('Y1-54', 'library/ccl_cpp_expr.pl', "\\+ memberchk(mname(_), MQ), memberchk(KA,", "memberchk(KA,", g('virtarg.cpp'), "a virtual member's pointer is an integer cast to one"),
+ ('Y1-55', V, "W0 = deleted_call(_, _, _), nb_current('$cpp_copied_param', N)", "( W0 = deleted_call(_, _, _) ; W0 = access(_, _, ctor(_, _)) ), nb_current('$cpp_copied_param', N)", g('copyconv2.cpp'), "a private copy of an argument has the parameter's note"),
+ ('Y1-56', 'library/ccl_cpp_expr.pl', "F = scoped(P9, S9), atom(S9), cpp_ns_only(P9),", "F = scoped(P9, S9), fail, cpp_ns_only(P9),", g('nsagg.cpp'), "a braced temporary by a namespace's path is a parenthesized one"),
+ ('Y1-57', T, "\\+ atom(Bits), catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R)", "Bits \\== none, catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R)", g('instnest.cpp'), "a member with no address of its own is a bit-field"),
+ ('Y1-58', T, "\\+ cpp_inst_own_nested(T0, Ms), cpp_inst_no_field(", "cpp_inst_no_field(", g('instnest.cpp'), "a class that the template defines is not complete in its instance"),
+ ('Y1-59', T, "cpp_class_of_type(T, _) ; cpp_record_type(T) ), !, ir_type_aka(T, A).", "cpp_class_of_type(T, _) ), !, ir_type_aka(T, A).", g('instbits.cpp'), "a bit-field of a plain struct"),
 ]
