@@ -6158,7 +6158,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   record, `offsetof(struct { char c; T m; }, m)`, stays where it is. The walk runs where the read met such a name (`$ccl_tn_tag`). In C++
   the definition is `'s' cannot be defined in a type specifier`, and a parameter's `'pp' cannot be defined in a parameter type`,
   each at the type's line (`ccl_tn_defines/3`); an alias's type defines one (`ccl_type_id//4`); and a function's result type is `'rr' cannot
-  be defined in the result type of a function`, a member function's and a pointer's to a function too (`ccl_tn_result/3`). The name has its
+  be defined in the result type of a function`, a member function's and a pointer's to a function too, and a declaration's that
+  the read splits into its tag and its names (`ccl_tn_result/3`; `resdef1.cpp` of `test/c/group196/C`, 1.6.214). The name has its
   class's or its namespace's path, `'C::D::q2'`, `'n::(anonymous namespace)::s2'`, no inline namespace's (`ccl_tn_path/1`). They were taken.
   `test/c/group196/A/td1.c` to `td6.cpp`. (1.6.204)
 - ... AN ENUMERATION SO DEFINED IS DECLARED ONCE IN ITS SCOPE (1.6.208; `ccl_tn_def_note/1`, `ccl_lift_new/1`, `ccl_lift_scope/1`): a
@@ -15433,6 +15434,21 @@ is in `test/cpp/run/`.
   `expression is not assignable`; the assignment and the step ran on a temporary, and the address was the safe part's
   `plain pointer not consumed`. A call whose result is a reference is a place, and a class's prvalue takes its own
   operators. The driver gate's eight C++ bodies. (1.6.22)
+- ... NOR IS A MEMBER OF A CLASS'S VALUE, OR AN ELEMENT OF ITS ARRAY MEMBER (1.6.214; [expr.ref]/7.2, [expr.sub]/2, [expr.assign]/1,
+  [expr.unary.op]/3; `cpp_value_part/1`, `cpp_value_part_named/1`, `cpp_xvalue_part/1`): `mk().v = 3`, `P(p).v = 3`, `D(5).v++`,
+  `static_cast<P>(p).a[1] = 3`, `(p, mk()).v = 2`, `(k ? mk() : p).v = 2` and `[] { return P{}; }().v = 1` were stored with no word
+  into the temporary, or into p itself, and are `expression is not assignable`; `&mk().v`, `&P(p).v` and `&static_cast<P &&>(p).v`
+  gave a pointer into a temporary that is gone and are `cannot take the address of an rvalue of type 'int'`, with the object's
+  const. A reference member, what a pointer or an `operator->` reaches, a static member and a call that gives a reference are
+  places. `valpart1.cpp` to `valpart5.cpp` in `test/c/group196/C`.
+- C++: A MEMBER OF A CAST TO A REFERENCE TO THE OBJECT'S OWN TYPE IS THE OBJECT'S (1.6.214; [expr.static.cast]/2, [expr.const.cast]/4;
+  `cpp_same_object_type/3`): `int *m = &static_cast<P &>(p).v;` was `plain pointer not consumed`, and `return &static_cast<P &>(l).v;`
+  of a local built with no word. A cast that adds a const keeps it, and its member's address is new memory to the check still.
+  `refcast1.cpp` to `refcast3.cpp` in `test/c/group196/C`.
+- C++: A CAST OF AN OBJECT TO ITS OWN CLASS IS A NEW OBJECT (1.6.214; [expr.type.conv]/2, [class.temporary]; `cpp_own_copy/3`): `const P &r =
+  P(p); p.v = 9;` read 9 through r, and `f(P(p), p)` over `f(const P &, P &)` had one object, with no word; a functional cast to a
+  base that constructs nothing is a new base too. `TP(P{6}).v` over `typedef P TP;`, an own file's typedef as a block's, was `not
+  lowered yet: lvalue(cast(...))`. `ownval1.cpp`, `ownval2.cpp` there.
 - C++: A COMPOUND LITERAL IS A PRVALUE, AND ITS ADDRESS IS NOT TAKEN (1.6.31; GNU's compound literal as clang++ takes
   it, [expr.unary.op]/3; `cpp_complit_addr_words/2`): `&(p){ 3, 4 }` of a class, a struct, a union or an array is
   clang++'s `taking the address of a temporary object of type 'p'`, the type as written with its `(aka ...)` and a tag
