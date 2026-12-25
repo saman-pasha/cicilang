@@ -396,7 +396,7 @@ ir_rc_cases([S|Is]) :- ir_stmt(S), ir_rc_cases(Is).
 ir_rc_cases_fold(Is) :- ir_case_range_list(Is, Rs), \+ ( member(_-A-B, Rs), member(X, [A, B]), \+ ir_case_wide(X), \+ catch(ir_const_int(X, _), _, fail) ).
 ir_rc_case_label(gnu_range(A, B)) :- !, ir_rc_case_label(A), ir_rc_case_label(B).
 ir_rc_case_label(X) :- ( ir_case_wide(X) ; catch(ir_const_int(X, _), _, fail) ), !.
-ir_rc_case_label(X) :- ( nb_current('$ir_rc_pt', PT) -> true ; PT = none ), ir_case_nonconst(X, PT, W0), ( W0 = undeclared_call(_) -> ir_where(Wh), ir_rc_note(error(not_lowered(W0), Wh)), W = case_nonconst ; W = W0 ), ir_fail(W).   % clang's words of a value that is no constant, `not lowered yet: case(id(n))' here (1.6.196)
+ir_rc_case_label(X) :- ( nb_current('$ir_rc_pt', PT) -> true ; PT = none ), ir_case_nonconst(X, PT, W0), ( W0 = undeclared_call(_) -> ir_where(Wh), ir_rc_note(error(not_lowered(W0), Wh)), ir_rc_note(error(not_lowered(case_nonconst), Wh)) ; ir_fail(W0) ).   % clang's words of a value that is no constant, `not lowered yet: case(id(n))' here (1.6.196)
 %% a part of a statement that is lowered again: its error noted, the walk's state its own again
 ir_rc_part(G, Xs) :- ir_rc_snap(Sn), ( catch(G, E, true) -> true ; E = none ), ( var(E) -> true ; E == none -> ir_rc_restore(Sn) ; ir_rc_through(E) -> throw(E) ; ir_rc_restore(Sn), ir_rc_head(E, Xs) ).
 %% A BLOCK'S DECLARATION THAT NAMES AN UNKNOWN TYPE: one that a storage class, a qualifier or a record leads is a declaration to
