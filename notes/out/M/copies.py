@@ -49,4 +49,6 @@ COPIES = [
  ('M60', 'library/ccl_syntax.pl', '( ccl_nc_through(E0, L, E) -> true ; E = E0 )', 'E = E0', ['test/c/group207/R/mm_cx2.cpp'], 'an element through a constexpr pointer'),
  ('M61', 'library/ccl_syntax.pl', 'once(( member(Tk, St), arg(2, Tk, constexpr) ))', 'true', ['test/c/group207/R/mm_cx2.cpp'], 'the pointer is constexpr'),
  ('M62', 'library/ccl_check.pl', "ck_ptr_write(_, N, W) :- nb_current('$ck_ix_on', yes), atom(N), !,", 'ck_ptr_write(_, N, W) :- fail, atom(N), !,', ['grow:ptrs'], 'one walk of the body'),
+ ('M63', 'library/ccl_syntax.pl', '( ccl_lang(cpp) -> true ; St0-Q0 \\== []-[], ccl_rc_on )', 'ccl_lang(cpp)', ['test/c/group207/R/mm_ty1.c'], "C's unknown word after a storage word"),
+ ('M64', 'library/ccl_syntax.pl', '\\+ ( N == constexpr, ccl_lang(c), \\+ ccl_c23_ )', 'true', ['test/c/group207/R/mm_ty1.c'], 'constexpr is a name below C23'),
 ]
