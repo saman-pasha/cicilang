@@ -338,7 +338,7 @@ ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R
 ck_decl_fault(I, Ln, neg_array(N)) :- ck_neg_array(I, Ln, N).
 ck_decl_fault(I, Ln, W) :- ck_fn_fault_item(I, Ln, W).
 ck_decl_fault(I, Ln, void_array(E)) :- ck_void_fault_item(I, Ln, E).
-ck_decl_fault(declaration(Ln, _, _, Vs), Ln, vla_file(K)) :- member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K).   % each declarator's (1.6.214)
+ck_decl_fault(declaration(Ln, Sto, _, Vs), Ln, vla_file(K)) :- member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K), \+ ( Sto == extern, ck_static_vla_said(N) ).   % each declarator's (1.6.214)
 ck_decl_fault(typedef(Ln, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
 ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, W) :- ccl_lang(c), \+ ck_library_fn(Name), ck_const_locals(Body, Cs), ck_sub_term(D, Body), compound(D),
     D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs),
@@ -382,6 +382,10 @@ ck_decl_fail(float_ptr(A, B)) :- nb_getval('$ck_fn', F), nb_getval('$ck_line', L
 %% it does not fold and it reads the run time: a name of no constant -- not an enumerator, nor a const local of the function
 %% (Cs), which clang folds as GCC does, nor a const floating object of the file's (fconst, 1.6.90 after its chain), which clang folds as
 %% GNU's extension -- or a call, outside sizeof and alignof (ck_vla_bound/2). Each was taken
+%% ... none of a class's static member that the desugaring declares at its class's line, where the class gives no bound or the read has refused it (1.6.214): `int S::a[n];' after
+%% `struct S { static int a[]; };', whose definition completes the declaration's type, had the error at both lines, clang++'s at the definition's alone
+ck_static_vla_said(N) :- ccl_lang(cpp), '$cpp_clsl'(C, cls(_, _, Ss, _, _)), atom(C), member(SN-T0, Ss), atom(SN), catch(cpp_static_member(C, SN, N1), _, fail), N1 == N, !,
+    ( T0 = arr(none, _) -> true ; nb_current('$ccl_soft', Es), member(error(refusal(M, _), _), Es), M == 'variable length array declaration not allowed at file scope' -> true ).
 ck_vla_kind(arr(B, _), Cs, vla) :- ck_vla_bound(B, Cs), !.
 ck_vla_kind(arr(_, E), Cs, vla) :- ck_vla_kind(E, Cs, vla), !.   % an array of them is one, `int b[3][n];' (1.6.214)
 ck_vla_kind(T, Cs, vm) :- compound(T), ( T = ptr(_, X) ; T = arr(_, X) ; T = fn(X, _, _) ), ck_vla_inner(X, Cs), !.
