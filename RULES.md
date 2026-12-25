@@ -20897,7 +20897,10 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   called itself until the stack ended, and `std::uncaught_exceptions()` beside the program's own gave the program's answer, each with
   no word; one that a header defines, `std::is_constant_evaluated()`, was `no matching function`. A function that the library only
   declares is called by its Itanium symbol, and one that a header defines is made under it. A using-declaration of std's in a block
-  still finds the program's. `ownstd1.cpp`, `ownstd2.cpp` of `test/c/group196/A`.
+  still finds the program's. `ownstd1.cpp`, `ownstd2.cpp` of `test/c/group196/A`. THE PROGRAM'S PLAIN STRUCT OF A LIBRARY CLASS
+  TEMPLATE'S NAME DEDUCES NO ARGUMENTS (1.6.218; `cpp_ctad_name/2`): `struct vector { float x, y; }; vector v{1, 2};` beside `<vector>`
+  was `std::vector<int>`. As an argument of that very template, `std::vector<vector>`, it is refused still, and so is a class of the
+  program named as a typedef of the library, `struct string` beside `std::string`. `ownstd3.cpp`.
 - TWO-PHASE LOOKUP: A CALL IN A LIBRARY FUNCTION'S BODY FINDS THE PROGRAM'S OWN FUNCTIONS OF THE BARE NAME ONLY BY
   ARGUMENT-DEPENDENT LOOKUP (0.233; [temp.dep.candidate], [basic.lookup.argdep]; `cpp_fn_hidden/3` in `cpp_fn_exact/4`
   and `cpp_fn_best/4`, `cpp_lib_unq_cands/4` over the function templates' candidates, `cpp_adl_reaches_own/2`): where an
