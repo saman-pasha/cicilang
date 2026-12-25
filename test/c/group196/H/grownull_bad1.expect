@@ -1,0 +1,1 @@
+grownull_bad1.c:4: error: owner used before it was given anything: 'v->s' in call(id(free),[arrow(id(v),s)]) (function main)
