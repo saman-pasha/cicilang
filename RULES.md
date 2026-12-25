@@ -477,6 +477,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   each kind on purpose gives the findings that `flow_findings/2` gives. The walk is asked once (1.6.210): the chart of
   `test/flow.pl` loads the gate's copy of that file beside the file, each clause stands twice there, and the walk's recursion
   answered twice a panel, 2^n answers. (1.6.208, 1.6.210)
+- THE REST OF THE COMPILER STANDS SHORT IN A CHART (1.6.218; `fg_heads/3` and `fg_declared_main/2` in `test/flow.pl`): a chart
+  analyses every predicate that is loaded, through its clauses, so each of the 60 charts read the whole compiler again, and at
+  1.6.217 five of them passed the stack limit of 2 GB. For each library file `src/heads` holds a file that declares its predicates
+  dynamic, a line each, first on the library path; a chart then takes a call into another file as a call that is answered, whose
+  arguments may be anything after it. The tables that the library declares as it runs are found once, `src/declared.pl`, by
+  cocolog's own helpers (`flow_goal_declares/2`), and a generated table stands with the first three clauses of each name.
+  What is lost: a wrong use of a result that another file binds; an unknown procedure, a second definition, a dead clause, a split
+  predicate and a left recursion are found as before. (1.6.218)
+- `FLOW_ONLY='ccl_ir|vector' sh test/flow.sh` charts the named files alone and prints their findings, with no verdict of the gate:
+  what an edit of one file asks. A file that was not charted shows the first lines of its log that name an error. (1.6.218)
+- A CONTAINER'S CHART LOADS `library/ccllib/reverse_iterator.pl` (1.6.218; `cloads`): its rbegin asks `ccllib_reverse_fn/5`, which a
+  program gets by the module's C header, `#include <reverse_iterator.pl>`, and by no directive. That file is charted too.
+  (1.6.218)
 
 ### cocolint: the dialect linter, in the flow gate
 
