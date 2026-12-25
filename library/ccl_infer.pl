@@ -236,6 +236,16 @@ ccl_const_eval(bin(Op, A, B), V) :- ( Op == '<<' ; Op == '>>' ), !, ccl_const_ev
 ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), !, ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ),   % ... no undefined step is met in a logical operator's operand that is not evaluated
     ( X1 == Z -> V = Z ; ccl_const_eval(B, Y), ( Y \== 0 -> V = 1 ; V = 0 ) ).
 ccl_const_eval(bin(Op, A, B), V) :- ccl_const_eval(A, X), ccl_const_eval(B, Y), ccl_const_op(Op, X, Y, V0), ccl_cv_binary(Op, A, B, X, Y, V0, V).
+%% ... `0 && 1 / 0' and `1 || 1 / 0' are the constants 0 and 1, the division by zero never evaluated (1.6.214; C17 6.5.13/4, 6.5.14/4, 6.6/3): an
+%% enumerator, a bound, a case and a static assertion over one were refused, `expression is not an integer constant expression'. An operand that
+%% is no constant but for such a division alone is meant; a call's, `0 && f()', is no integer constant expression as before
+ccl_const_eval(bin(Op, A, B), V) :- memberchk(Op-Z, ['&&'-0, '||'-1]), ccl_const_eval(A, X), ( X \== 0 -> X1 = 1 ; X1 = 0 ), X1 =:= Z, ccl_cv_undivided(B, B1), B1 \== B, catch(ccl_const_eval(B1, _), _, fail), !, V = Z.
+%% ... a term with each division by a constant zero in it made a 1 (1.6.214)
+ccl_cv_undivided(bin(Op, _, B), int(1)) :- memberchk(Op, ['/', '%']), catch(ccl_const_eval(B, V), _, fail), V =:= 0, !.
+ccl_cv_undivided(X, Y) :- compound(X), \+ is_list(X), X =.. [F|As], !, ccl_cv_undivided_(As, Bs), Y =.. [F|Bs].
+ccl_cv_undivided(X, X).
+ccl_cv_undivided_([], []).
+ccl_cv_undivided_([A|As], [B|Bs]) :- ccl_cv_undivided(A, B), ccl_cv_undivided_(As, Bs).
 %% a class's enumerations that are not scoped, as its members have them or, once the desugaring has split them out, by their tags, `K.E' and `K.anon' (1.6.214)
 ccl_path_tag(P, C, Ms) :- \+ ( member(S, P), \+ atom(S) ), ( P = [global|P1] -> true ; P1 = P ), P1 \== [], ( P1 = [_, _|_], atomic_list_concat(P1, '.', C), ccl_tag(C, Ms) -> true ; P1 = [K|R], ccl_tag(K, Ms0), ccl_path_in(R, Ms0, Ms) -> atomic_list_concat(P1, '.', C) ; last(P1, C), ccl_tag(C, Ms) ), is_list(Ms), !.
 ccl_path_in([], Ms, Ms).
@@ -1621,7 +1631,7 @@ ccl_type_canon_(base(Q, S), base(Q1, K)) :- !, ccl_layout_free(Q, Q0), msort(Q0,
     ( ( memberchk(short, S2) ; memberchk(long, S2) ) -> delete(S2, int, S3) ; S2 == [unsigned] -> S3 = [int, unsigned] ; S2 == [] -> S3 = [int] ; S3 = S2 ), ccl_canon_specs(S3, K).   % `signed' alone an int (1.6.24)
 ccl_type_canon_(ptr(_, T), ptr(K)) :- !, ccl_type_canon(T, K).
 ccl_type_canon_(arr(N, T), arr(V, K)) :- !, ( ccl_const_eval(N, V) -> true ; V = N ), ccl_type_canon(T, K).
-ccl_type_canon_(fn(R, Ps, V), fn(RK, PKs, V)) :- !, ccl_type_canon(R, RK0), ( ccl_fn_convs(R, Ks) -> RK = conv(Ks, RK0) ; RK = RK0 ), findall(PK, ( member(param(PT, _), Ps), ccl_type_canon(PT, PK0), ccl_canon_param(PK0, PK) ), PKs).
+ccl_type_canon_(fn(R, Ps, V), fn(RK, PKs, V)) :- !, ccl_type_canon(R, RK0), ( ccl_fn_convs(R, Ks) -> RK = conv(Ks, RK0) ; RK = RK0 ), findall(PK, ( member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ccl_type_canon(PT, PK0), ccl_canon_param(PK0, PK) ), PKs).   % ... C++'s parameter with a default argument among them, which was no parameter of the type (1.6.214)
 ccl_type_canon_(T, T).
 %% A FUNCTION TYPE'S PARAMETER OF ARRAY TYPE IS A POINTER, ITS OWN QUALIFIERS NO PART OF THE TYPE (1.6.214; C17 6.7.6.3/7, /8 and /15,
 %% [dcl.fct]/5): `int (*p)(int *) = f;' over `int f(int x[3])', a member's, an argument's and an array of functions' item too, was
