@@ -712,3 +712,16 @@ friendres|r|friendres2.cpp|-std=c++20
 autoproto|r|autoproto1.cpp|
 autoproto|r|autoproto2.cpp|
 autoproto|w|autoproto3.cpp|
+enumpath|r|enumpath1.cpp|
+recmade|r|recmade1.cpp|
+recmade|r|recmade2.c|
+recmade|f|recmade_bad1.cpp|
+recmade|f|recmade_bad2.cpp|
+strbind|r|strbind1.cpp|-std=c++20
+strbind|w|strbind2.cpp|-std=c++20
+lazyovr|r|lazyovr1.cpp|
+lazyovr|w|lazyovr2.cpp|
+bsetjmp|r|bsetjmp1.c|
+bsetjmp|r|bsetjmp1.c|-O2
+bsetjmp|l|bsetjmp2.c|
+bsetjmp|f|bsetjmp3.c|

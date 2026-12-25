@@ -15554,6 +15554,12 @@ is in `test/cpp/run/`.
   P(p); p.v = 9;` read 9 through r, and `f(P(p), p)` over `f(const P &, P &)` had one object, with no word; a functional cast to a
   base that constructs nothing is a new base too. `TP(P{6}).v` over `typedef P TP;`, an own file's typedef as a block's, was `not
   lowered yet: lvalue(cast(...))`. `ownval1.cpp`, `ownval2.cpp` there.
+- C++: A STRUCTURED BINDING OVER A STRING LITERAL (1.6.214; [dcl.struct.bind]/1, /3): `auto [a, b] = "k";` names the elements of a copy and `auto &[c,
+  d, e] = "xy";` the literal's own, each const; the literal's pointer was taken, `cannot bind non-class, non-array type 'const char *'`.
+  `strbind1.cpp`, `strbind2.cpp` there.
+- C++: AN INSTANCE'S OVERRIDE THAT ITS BASE HAS NOT, WHERE A POINTER ALONE NAMES THE INSTANCE (1.6.214; [temp.inst]/2; `cpp_inst_override_fault/5`): `D<NV>
+  *p = nullptr;` over `template <class X> struct D : X { int f() override; };` is clang++'s program; a use that asks the class complete says
+  the fault. `lazyovr1.cpp`, `lazyovr2.cpp` there.
 - C++: A COMPOUND LITERAL IS A PRVALUE, AND ITS ADDRESS IS NOT TAKEN (1.6.31; GNU's compound literal as clang++ takes
   it, [expr.unary.op]/3; `cpp_complit_addr_words/2`): `&(p){ 3, 4 }` of a class, a struct, a union or an array is
   clang++'s `taking the address of a temporary object of type 'p'`, the type as written with its `(aka ...)` and a tag
@@ -23096,6 +23102,16 @@ in the first topic (The ccllib gate).
   `libinval_bad1.cpp` to `libinval_bad9.cpp`. An element's ARRAY MEMBER is of the element (`ck_el_array/1`): `int *p = &v[1].a[1];` was `plain
   pointer not consumed`, a valid program refused, and `int *p = v[1].a; v.push_back(e); *p` built. `elarr1.cpp`, `elarr2.cpp`,
   `elarr_bad1.cpp` to `elarr_bad3.cpp` in `test/c/group196/C`. (1.6.214)
+- GCC'S `__builtin_setjmp` AND `__builtin_longjmp` (1.6.214; clang's CGBuiltin.cpp; `ir_call/4`, `ck_setjmp_fn/1`, `ck_longjmp_fn/1`): the
+  frame's address goes into the buffer's first place and the stack's into its third, then LLVM's `llvm.eh.sjlj.setjmp` and `longjmp`; the
+  second argument is the constant 1, in clang's words, and another machine than x86-64 is refused as clang refuses it. The safe part follows
+  them as it follows `setjmp` and `longjmp`, turned on where the read meets one (`'$ck_bsj'`), since no header declares them. A buffer of
+  another pointer's type is taken with no word. `bsetjmp1.c` to `bsetjmp3.c` in `test/c/group196/C`.
+- A RECORD THAT ITS FUNCTION MAKES PART BY PART OF STATIC VALUES IS STATIC TO THE CALLER (1.6.214; `ck_static_made/2`): `P l; l.n = k; return l;`
+  over a struct whose pointers have a null by a default member initializer, a constructor or an assignment, was `no owner behind: 'a'` at `P
+  a = mk(3);`, where the braces' form had been taken since 1.6.35. Each value that a part is given is such a return, a null or a number, the
+  local's address is its constructor's of numbers alone, and nothing binds a reference to it. `recmade1.cpp`, `recmade2.c`; refused,
+  `recmade_bad1.cpp` and `recmade_bad2.cpp` there.
 - A POINTER THAT A LOCAL RECORD KEEPS POINTS TO THE LOCAL THAT ITS SLOT BORROWS (1.6.127; the record of 0.303;
   `ck_member_points_to/3` in `ck_resolve/3` and `ck_replaced_base/3`): `ctx c = { &v }; grow(c.b, c.b->data)` built, and
   the callee read the buffer that it freed. The slot's key holds the borrow of v, so `c.b->data` is `v.data` and `c.b`
@@ -32636,10 +32652,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   Classes topic): a C++ bound that names nothing is said where the file writes the name nowhere else and no directive
   could declare it alone. (The rest of the record, an unnamed record's bit-field in a header, a bound that names nothing
   and a member of an incomplete class, is done in 1.6.196.)
-- C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS (the Templates topic): a class template's instance is made where its name
-  is written, so `T<P> *p = nullptr;` over a T whose member is marked override where P has no virtual of the name is
-  refused at the member's line, where clang++ makes no instance ([temp.inst]/2: a pointer needs no complete type) and
-  builds; an instance made only to be named is refused by its body's faults. (Found at 1.6.101.)
 - THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE (the driver's topic, the Exceptions topic, the
   Classes topic): the lexical stop says `lexical error` where the walk does not know the place (most forms are done in
   1.6.196; a build that goes on has no such stop since 1.6.204).
@@ -32961,9 +32973,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   (93 and 92 of a unit, 41 and 40 preprocessed), and OpenSSL's are larger: 55,861 external declarations parsed against
   6,611, and 76,206 uses of a header's macro against 10,986. A warm store builds it in 1 s. A preprocessed read that the
   headers of one tree share is a change of the read's design (the Includes topic), a step of its own.
-- THE BRACES OF A C++ CLASS'S ANONYMOUS STRUCT (found at 1.6.196): `struct S { int a; struct { int b, c; }; int d; }; S
-  s = { 1, { 3, 4 }, 5 };` is refused, `excess elements in scalar initializer`, since the anonymous struct's members
-  stand among the class's own; the same list with no inner braces builds, and says no `-Wmissing-braces` word.
 - WHAT FUNCTION MULTIVERSIONING LEAVES (1.6.214, library(ccl_mv)): a member function's and a namespace's versions are a redefinition; the old alias
   `f.ifunc` of a function of clones; GCC's cpu_dispatch and cpu_specific; a versioned function's address in C, which clang refuses; aarch64's word of
   a list whose entries change no code; and SVE's types, so that a version of aarch64 cannot use <arm_sve.h>.
@@ -33129,17 +33138,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   no initializer is taken; `-Wswitch` beside a label's error; `(float) 1e300` has the word of the literal `1e300f`,
   `magnitude of floating-point constant too large`, where clang says none; the conversion's warning beside the error
   of a constexpr variable whose floating value its type holds not; `returning reference to local temporary object` of
-  `int *const &f() { return ar; }`; a structured binding over a string literal, `auto [a, b] = "k";`, refused by name;
+  `int *const &f() { return ar; }`;
   a reference member's mem-initializer on a later line of its constructor has the constructor's line; a class with a
   plain pointer that a function returns by value stays new memory to the safe part. (1.6.214)
 - WHAT THE ATTRIBUTES' AND THE CLASSES' ROUND OF 1.6.214 LEAVES: `-Watomic-alignment`; `(unnamed struct at F:L:C)` in the words of a C++ `offsetof`, and an unnamed enumeration's column
-  where two stand on a line; the words of `explicit(bool)` and of `using [[...]] A = int` below their level, and of `lifetimebound`, `musttail` and `abi_tag` at a wrong subject;
-  `__builtin_setjmp` and `__builtin_longjmp`; `counted_by` over a name that nothing declares; `artificial` on a function that is not inline; clang++'s
+  where two stand on a line; the words of `explicit(bool)` and of `using [[...]] A = int` below their level, and of `lifetimebound`, `musttail` and `abi_tag` at a wrong subject; `counted_by` over a name that nothing declares; `artificial` on a function that is not inline; clang++'s
   `-Wdangling` of `char *p = (char[]){"x"};`; a private base's injected name in a class derived further, `'B' is a private member of 'B'`; a class's name in clang++'s words for a function of a
-  namespace that has the class's bare name; an error of a member's type found where the class is registered, which names no line; two errors of one statement of C++;
-  an array of a class with an `own` member whose element a call makes (`no owner behind: 'arr[]'`); the conversion's warning beside a narrowing's error at file scope; a range-for
-  over a braced list in C++ with no <initializer_list>, which clang++ refuses and cicilang++ takes; -Wdefaulted-function-deleted, the notes of a deleted function called;
-  an enumerator named through its class's enumeration in another's value, `enum { l = K::E::y };`, `the check or the lowering failed`; `true;` of an empty fold over `&&`, `expression result unused`; a class's
-  local with a pointer's default member initializer that a function returns (`no owner behind`); the note of a second definition where `template <>` was extraneous on the first;
+  namespace that has the class's bare name; an error of a member's type found where the class is registered, which names no line; two errors of one statement of C++; the conversion's warning beside a narrowing's error at file scope; a range-for
+  over a braced list in C++ with no <initializer_list>, which clang++ refuses and cicilang++ takes; -Wdefaulted-function-deleted, the notes of a deleted function called; `true;` of an empty fold over `&&`, `expression result unused`; the note of a second definition where `template <>` was extraneous on the first;
   and an iterator that holds its container's address, `iterator begin() const { return { this, 0 }; }`, which asks for its `tie this`, as any function whose result borrows a parameter
   does. (1.6.214)

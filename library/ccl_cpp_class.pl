@@ -667,7 +667,7 @@ cpp_enum_path_tag(_, Path, Tag) :- cpp_enum_scope_alias(Path, Tag), !.   % ... a
 %% ... and in a constant that is folded from the written term (ccl_const_eval/2: a static member's initializer, an enumerator's), by the enum's own list
 cpp_enum_class_alias(Ctx, Path, Tag) :- append(Prefix, [E], Path), atom(E), ( Prefix == [] -> cpp_enum_class_of(Ctx, C) ; ccl_last(Prefix, Q), atom(Q), catch(cpp_class_l(Q, _), _, fail), C = Q ), cpp_class_typedef(C, E, T, D), cpp_in_class(D, cpp_enum_aliased(T, Tag)), !.
 cpp_enum_scope_alias(Path, Tag) :- append(Prefix, [E], Path), atom(E), ( Prefix \== [], cpp_ns_key(Prefix, E, K) -> true ; K = E ), ccl_typedef_of(K, _), cpp_enum_aliased(base([], [typedef(K)]), Tag), !.
-cpp_enum_alias_value(P, N, V) :- ( catch(cpp_class_ctx(Cx), _, fail) -> true ; Cx = none ), ( cpp_enum_class_alias(Cx, P, Tag) -> true ; cpp_enum_scope_alias(P, Tag) ), ccl_tag(Tag, Es), is_list(Es), cpp_enum_walk(Es, 0, [], Ps), memberchk(N-V, Ps).
+cpp_enum_alias_value(P, N, V) :- ( catch(cpp_class_ctx(Cx), _, fail) -> true ; Cx = none ), ( cpp_enum_class_alias(Cx, P, Tag) -> true ; cpp_enum_scope_alias(P, Tag) ), ccl_tag(Tag, Es), is_list(Es), cpp_enum_walk(Es, 0, [], Ps), memberchk(N-V0, Ps), ( V0 = int(V1) -> V = V1 ; V = V0 ).   % the value itself (1.6.214): `enum { k = K::F::q };' over a class's enumeration held the literal, refused with no word
 cpp_enum_aliased(T0, Tag) :- T0 = base(_, [S0]), ( S0 = typedef(_) -> true ; S0 = enum(_, _) -> true ; S0 = enum_class(_, _) ),
     catch(( cpp_type(T0, T1), ccl_resolve_type(T1, base(_, [S])) ), _, fail), compound(S), ( S = enum(Tag, _) ; S = enum_class(Tag, _) ), !, atom(Tag), Tag \== anon.
 cpp_enum_class_of(Ctx, C) :- atom(Ctx), Ctx \== none, !, C = Ctx.

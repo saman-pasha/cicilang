@@ -6909,6 +6909,14 @@ ir_call(id(B), [P, Ty], V, base([], [unsigned, long])) :- memberchk(B-Dy, ['__bu
     ir_fresh(V), ir_ins([V, ' = call i64 @llvm.objectsize.i64.p0(ptr ', PV, ', i1 ', Min, ', i1 true, i1 ', Dy, ')']).
 ir_call(id('__builtin_assume_aligned'), [P, _|_], V, ptr([], base([], [void]))) :- !, ir_expr(P, V, _, _).
 ir_call(id('__builtin_extract_return_addr'), [P], V, ptr([], base([], [void]))) :- !, ir_expr(P, V, _, _).   % ... and the frame's and the caller's addresses, LLVM's `llvm.frameaddress' and `llvm.returnaddress' of a constant level
+%% GCC's `__builtin_setjmp(buf)' AND `__builtin_longjmp(buf, 1)' (1.6.214; clang's CGBuiltin.cpp, LLVM's llvm.eh.sjlj.setjmp and longjmp): the frame's address in the buffer's first
+%% place, the stack's in its third, the rest LLVM's own; the second argument is the constant 1. x86-64's alone, as clang's
+ir_call(id(B), As, V, T) :- memberchk(B, ['__builtin_setjmp', '__builtin_longjmp']), !, ( ir_arch(sysv) -> true ; ir_fail(builtin_target(B)) ), As = [P|_], ir_expr(P, PV0, PT, PL), ir_convert(PV0, PT, PL, ptr([], base([], [void])), ptr, PV),
+    (   B == '__builtin_setjmp'
+    ->  ir_note_extern('llvm.frameaddress.p0', raw('declare ptr @llvm.frameaddress.p0(i32 immarg)')), ir_note_extern('llvm.stacksave.p0', raw('declare ptr @llvm.stacksave.p0()')), ir_note_extern('llvm.eh.sjlj.setjmp', raw('declare i32 @llvm.eh.sjlj.setjmp(ptr)')),
+        ir_fresh(F), ir_ins([F, ' = call ptr @llvm.frameaddress.p0(i32 0)']), ir_ins(['store ptr ', F, ', ptr ', PV, ', align 8']), ir_fresh(S), ir_ins([S, ' = call ptr @llvm.stacksave.p0()']),
+        ir_fresh(G), ir_ins([G, ' = getelementptr inbounds i8, ptr ', PV, ', i64 16']), ir_ins(['store ptr ', S, ', ptr ', G, ', align 8']), ir_fresh(V), ir_ins([V, ' = call i32 @llvm.eh.sjlj.setjmp(ptr ', PV, ')']), T = base([], [int])
+    ;   ir_note_extern('llvm.eh.sjlj.longjmp', raw('declare void @llvm.eh.sjlj.longjmp(ptr)')), ir_ins(['call void @llvm.eh.sjlj.longjmp(ptr ', PV, ')']), V = none, T = base([], [void]), ir_end(['unreachable']) ).
 ir_call(id('__builtin_thread_pointer'), [], V, ptr([], base([], [void]))) :- !, ir_note_extern('llvm.thread.pointer.p0', raw('declare ptr @llvm.thread.pointer.p0()')), ir_fresh(V), ir_ins([V, ' = call ptr @llvm.thread.pointer.p0()']).   % the thread's own address (1.6.196)
 ir_call(id(B), [N], V, ptr([], base([], [void]))) :- memberchk(B-I, ['__builtin_frame_address'-'llvm.frameaddress.p0', '__builtin_return_address'-'llvm.returnaddress']), !, ir_const_int(N, K), ir_wx(wx_frame(B, K)),
     atomic_list_concat(['declare ptr @', I, '(i32)'], D), ir_note_extern(I, raw(D)), ir_fresh(V), ir_ins([V, ' = call ptr @', I, '(i32 ', K, ')']).
@@ -7820,6 +7828,7 @@ ir_bt_fault('__builtin_shufflevector', [X, Y|Is], W) :- catch(( ccl_type_of(X, T
 ir_bt_fault(B, [P|_], W) :- ccl_lang(c), ccl_atomic_name(B), \+ ( member(X, [lock_free, fence, synchronize]), sub_atom(B, _, _, 0, X) ), ( sub_atom(B, 0, _, _, '__sync_') -> Op = sync ; ir_atomic_op(B, Op) -> true ; sub_atom(B, _, _, 0, load) -> Op = load ; Op = store ), catch(ccl_type_of(P, T0), _, fail), T0 \== unknown, catch(ccl_resolve_type(T0, T), _, fail), ir_atomic_misfit(B, Op, T, K), ir_type_aka(T0, A), !, W = atomic_place(K, A).
 %% ... the argument I of a builtin: a constant from Lo to Hi, signed or an unsigned int; a power of 2; a probability
 ir_bt_arg('__builtin_prefetch', 2, range(0, 1, s)).
+ir_bt_arg('__builtin_longjmp', 2, one).
 ir_bt_arg('__builtin_prefetch', 3, range(0, 3, s)).
 ir_bt_arg('__builtin_object_size', 2, range(0, 3, s)).
 ir_bt_arg('__builtin_dynamic_object_size', 2, range(0, 3, s)).
@@ -7828,6 +7837,7 @@ ir_bt_arg('__builtin_return_address', 1, range(0, 65535, u)).
 ir_bt_arg('__builtin_assume_aligned', 2, pow2).
 ir_bt_arg('__builtin_expect_with_probability', 3, prob).
 ir_bt_misfit(range(Lo, Hi, S), B, A, W) :- ( catch(ccl_const_eval(A, V0), _, fail) -> integer(V0), ( S == u, V0 < 0 -> V is V0 + 4294967296 ; V = V0 ), ( V < Lo ; V > Hi ), W = arg_range(V, Lo, Hi) ; ccl_lang(c), W = builtin_const_arg(B) ), !.
+ir_bt_misfit(one, B, A, W) :- ( catch(ccl_const_eval(A, V), _, fail) -> V \== 1, W = longjmp_one ; ccl_lang(c), W = builtin_const_arg(B) ), !.
 ir_bt_misfit(pow2, B, A, W) :- ( catch(ccl_const_eval(A, V), _, fail) -> integer(V), ( V =< 0 -> true ; V /\ (V - 1) =\= 0 ), W = alloca_align_pow2 ; ccl_lang(c), W = builtin_const_arg(B) ), !.
 ir_bt_misfit(prob, _, A, W) :- ( ( catch(ccl_const_eval(A, V), _, fail) -> true ; catch(ir_fp_value(A, V), _, fail) ), number(V) -> ( V < 0 ; V > 1 ), W = bt_probability(range) ; ccl_lang(c), W = bt_probability(const) ), !.
 %% ... the object's type: a pointer, C11's to an _Atomic type, GCC's to no const one but a load's, to an integer for the operations on bits, to a scalar for the others
