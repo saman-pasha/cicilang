@@ -63,4 +63,7 @@ COPIES = [
  ('M74', 'library/ccl_ir.pl', 'ccl_wide_of(u32str, Ws), ir_type_text(arr(int(N1), base([], Ws)), A).', 'fail, ir_type_text(arr(int(N1), base([], Ws)), A).', ['mm_widesign.c'], "a wide literal's array in a sign word"),
  ('M75', 'library/ccl_infer.pl', 'ccl_own_object(base(Q, S), base(Q1, S)) :- is_list(Q), memberchk(own, Q), !,', 'ccl_own_object(base(Q, S), base(Q1, S)) :- is_list(Q), memberchk(nowhere, Q), !,', ['mm_ownelem.cpp'], "an owner's element is an owner"),
  ('M76', 'library/ccl_syntax.pl', '\\+ ( ck_sub_term(Y, V), nonvar(Y), Y = id(_) ), catch(ccl_type_of(V, ET), _, fail) ; ET = ET0 )', 'catch(ccl_type_of(V, ET), _, fail) ; ET = ET0 )', ['n1_aggref.cpp'], "a struct's reference member's name as a value"),
+ ('M77', 'library/ccl_check.pl', '\\+ E = cond(_, _, _), ck_loaded_value(E) ), _, fail), !.', 'ck_loaded_value(E) ), _, fail), !.', ['test/c/safe/record_cond_param.c'], 'a conditional of struct parameters as static storage'),
+ ('M78', 'library/ccl_check.pl', '\\+ ck_local_record(V), \\+ ck_tied_record(V).', '\\+ ck_local_record(V).', ['mm_tiedrec.c'], 'a tied struct result over a literal'),
+ ('M79', 'library/ccl_check.pl', 'ck_made_plain(A) -> true ; \\+ ck_fresh_value(A) ), !.', '\\+ ck_fresh_value(A) ), !.', ['mm_dense17.cpp'], "the parameter that C++'s copy constructor makes"),
 ]
