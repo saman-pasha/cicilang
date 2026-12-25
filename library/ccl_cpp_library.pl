@@ -403,6 +403,8 @@ cpp_register_([template(L, TPs, Item0)|Is]) :- !,
     ;   true ),
     cpp_register_(Is).
 cpp_register_([deduction_guide(L, N, Ps, RT)|Is]) :- atom(N), !, cpp_template_name(deduction_guide(L, N, Ps, RT), G), cpp_template_put(G, [], deduction_guide(L, N, Ps, RT)), cpp_register_(Is).   % A GUIDE THAT IS NO TEMPLATE (1.6.111, cpp_ctad_args_/3)
+cpp_register_([function(L, treq(R, Sto), Ret, N, Ps, V, Body)|Is]) :- atom(N), cpp_auto_params(Ps, 0, Ps1, TPs0), TPs0 \== [], !, ccl_add_requires(TPs0, R, TPs),   % ... with its trailing requires-clause (1.6.214): it was dropped, and the first of two that differ by it was called
+    cpp_template_put(N, TPs, function(L, Sto, Ret, N, Ps1, V, Body)), cpp_register_(Is).
 cpp_register_([function(L, Sto, Ret, N, Ps, V, Body)|Is]) :- atom(N), cpp_auto_params(Ps, 0, Ps1, TPs), TPs \== [], !,    % C++20: an abbreviated function template, a template of invented parameters
     cpp_template_put(N, TPs, function(L, Sto, Ret, N, Ps1, V, Body)), cpp_register_(Is).
 cpp_register_([declaration(L, Sto, B, [var(N, fn(Ret, Ps, V), I)])|Is]) :- atom(N), nb_getval('$cpp_in_lib', no), cpp_auto_params(Ps, 0, Ps1, TPs), TPs \== [], !,    % ... declared alone (1.6.219): `int f(auto x);' and a call of it were `not lowered yet: auto'
