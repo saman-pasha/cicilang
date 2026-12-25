@@ -29935,7 +29935,9 @@ in the first topic (The ccllib gate).
   parts are asked again from their operands up: an operand that is refused is an error of its own and what stands over
   it silent, one that is right goes to the lowering, `'$parts'`, which asks it for its errors, and the error over
   operands that the desugaring took, `'$over'`, is said where the lowering takes them too. A template's instance's
-  statement ends at its first error, as clang++ rebuilds it. Fixtures `stmterrs1.cpp` to `stmterrs3.cpp` (group196/J).
+  statement ends at its first error, as clang++ rebuilds it. Fixtures `stmterrs1.cpp` to `stmterrs3.cpp` (group196/J). A qualified
+  callee is asked with no arguments, for the name that its scope has not, and a class or a function that takes no empty list is
+  no such refusal (1.6.218): `O::N(f())` over a void f had a constructor's words; the C++ gate's void values hold it.
 - AN ERROR OF A TEMPLATE'S OWN TEXT IS SAID ONCE (1.6.214; [temp.res.general]/6; `cpp_rc_ndst/4`, `ir_rc_ndst_out/2`):
   `return s->zz;` of a class template's member, and `s.c` of `a + s.c` whose `a` alone depends, were said under each
   instance with the note of what asked it; the object that depends on no parameter has its error where the text
