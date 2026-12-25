@@ -1,0 +1,2 @@
+# lr.sh FILE [N] : the places that walk a long list while FILE builds
+S=/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad; M=$S/m; f=$(readlink -f $1); rm -f $M/scratch/me/dbg.txt; . $M/env.sh $M/end/bis/dbg; . $S/ci/exports.sh; b=cicilang; case $f in *.cpp) b=cicilang++;; esac; cd /; timeout 100 $M/end/bis/dbg/bin/$b $([ $b = cicilang ] && echo --no-kb) -std=c++20 -fsyntax-only $f 2>&1 | head -3 | cut -c1-200; sort $M/scratch/me/dbg.txt | uniq -c | sort -rn | head -${2:-12}

@@ -42,7 +42,7 @@ COPIES = [
  ('M53', 'library/ccl_recover.pl', "( cpp_rc_body_word(W) -> true ; ( nb_current('$cpp_rc_softk', Sk)", "( fail -> true ; ( nb_current('$cpp_rc_softk', Sk)", ['test/c/group196/J/listassign1.cpp'], "a constructor's return is its body's word"),
  ('M54', 'library/ccl_driver.pl', 'atomic_list_concat([V], VA), once(sub_atom(S, B1, _, _, VA))', 'fail, B1 = 0', ['test/c/group196/J/dmifault1.cpp'], "two members' words of one line"),
  ('M55', 'library/ccl_cpp_expr.pl', "cpp_new_expr(Ctx, _, [], new_at([P], N0), _) :- nb_getval('$cpp_in_lib', no),", 'cpp_new_expr(Ctx, _, [], new_at([P], N0), _) :- fail,', ['test/c/group207/R/mm_pn1.cpp'], 'a placement new that nothing declares'),
- ('M56', 'library/ccl_cpp_expr.pl', '\\+ ( catch(dr_file_tokens(F, Ts), _, fail), append(_, [tok(_, operator, _), tok(_, new, _)|_], Ts) ),', '', ['test/c/group207/R/mm_pn2.cpp'], "the program's own operator new"),
+ ('M56', 'library/ccl_cpp_expr.pl', '\\+ append(_, [tok(_, operator, _), tok(_, new, _)|_], Ts),', '', ['test/c/group207/R/mm_pn2.cpp'], "the program's own operator new"),
  ('M57', 'library/ccl_cpp_template.pl', 'memberchk(Va, [false, true]),', 'Va == false,', ['test/c/group207/R/mm_sf1.cpp', 'test/c/group207/R/mm_sfauto.cpp'], 'an ellipsis orders nothing'),
  ('M58', 'library/ccl_cpp_stmt.pl', "    ;   \\+ nb_getval('$cpp_in_lib', no), cpp_class_method(C, N, Qs, R0, Ps0, V0), cpp_in_class(", '    ;   cpp_class_method(C, N, Qs, R0, Ps0, V0), cpp_in_class(', ['test/c/group207/R/mm_l7.cpp', 'test/c/group207/R/mm_am1.cpp'], 'an overload of other qualifiers'),
  ('M59', 'library/ccl_cpp_init.pl', 'cpp_note_cv(Qs, W2), W1 \\== W2 ->', 'cpp_note_cv(Qs, W2), W1 == nil ->', ['test/c/group207/R/mm_am1.cpp'], 'the qualifiers in the note'),
@@ -53,4 +53,9 @@ COPIES = [
  ('M64', 'library/ccl_syntax.pl', '\\+ ( N == constexpr, ccl_lang(c), \\+ ccl_c23_ )', 'true', ['test/c/group207/R/mm_ty1.c'], 'constexpr is a name below C23'),
  ('M65', 'library/ccl_syntax.pl', 'ccl_ns_twin_check(File) :- ccl_lang(cpp), ccl_rc_on,', 'ccl_ns_twin_check(File) :- fail,', ['test/c/group207/R/mm_nsa.cpp'], "a namespace's own name after its using-directive"),
  ('M66', 'library/ccl_syntax.pl', "memberchk(X, ['::', namespace, '.', '->']) ) ), Ls0)", 'fail ) ), Ls0)', ['test/c/group207/R/mm_nsa.cpp', 'test/c/group207/R/mm_nsb.cpp'], 'a use after :: is no such use'),
+ ('M67', 'library/ccl_ir.pl', "ir_left_sides(A, S) :- nonvar(A), A = bin(Op, P, Q), memberchk(Op, ['&&', '||']), nb_current('$ir_left_at', k(Op, Q1, SP)), SP = s(_, _), Q1 == Q,", "ir_left_sides(A, S) :- nonvar(A), A = bin(Op, P, Q), memberchk(Op, ['&&', '||']), nb_current('$ir_left_at', k(Op, _, _)), SP = s(yes, yes),", ['mm_leftsides.c'], "a left operand's sides taken as open"),
+ ('M68', 'library/ccl_ir.pl', "C = bin(Op, _, _), \\+ memberchk(Op, ['&&', '||']), ", 'C = bin(_, _, _), ', ['mm_parensdead.c'], 'a logical condition in parentheses hides what its operands tell'),
+ ('M69', 'library/ccl_ir.pl', 'ir_note_folds(base(Q, _), Vs) :- memberchk(const, Q), \\+ memberchk(volatile, Q), !,', 'ir_note_folds(base(Q, _), Vs) :- memberchk(const, Q), !,', ['mm_constdead.c'], 'a volatile const object is taken for its value'),
+ ('M70', 'library/ccl_ir.pl', "ir_cfold(E, F) :- compound(E), nb_current('$ir_cfolds', yes), !, ccl_cf_ids(E, F).", "ir_cfold(E, F) :- compound(E), nb_current('$ir_cfolds', no), !, ccl_cf_ids(E, F).", ['mm_constdead.c'], "a block's const object has no value in the CFG"),
+ ('M71', 'library/ccl_syntax.pl', '( ET0 == none -> catch(ccl_type_of(V, ET), _, fail) ; ET = ET0 )', '( ET0 == none -> fail ; ET = ET0 )', ['mm_cxstruct.cpp'], "a struct's first bad item"),
 ]
