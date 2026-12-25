@@ -392,7 +392,7 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
     ;   cpp_class_of_type(Ret, C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_class_of_type(MT, MC), cpp_has_ctors(MC)   % AN AGGREGATE WHOSE MEMBER CONSTRUCTS is built member by member (cpp_aggregate_inits, 0.41's road for a local): the tree's `return _InsertReturnType{end(), false, _NodeHandle()}' put a `__tree_iterator' into a `__tree_const_iterator' member bitwise, where its converting constructor was meant
     ->  cpp_type(Ret, T), ccl_gensym('$ret', Tmp), ccl_declare(Tmp, T), cpp_aggregate_inits(Data, Vs, id(Tmp), L, Inits),
         append([declaration(L, none, T, [var(Tmp, T, none)])|Inits], [expr(L, id(Tmp))], Ss), E0 = stmt_expr(block(Ss))
-    ;   findall(item([], V), member(V, Vs), Items1), cpp_init_convs(Ret, init(Items1), I2), cpp_held_list(Ret, I2, E0) ),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168)
+    ;   findall(item([], V), member(V, Vs), Items1), cpp_list_sans_empty(drop, Ret, init(Items1), I1), cpp_init_convs(Ret, I1, I2), cpp_held_list(Ret, I2, E0) ),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168)
     cpp_temp_elide(E0, E2).
 cpp_stmt_(Ctx, return(L, cond(C, A, B)), Out) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, _), !, cpp_cond_arms_check(Ctx, A, B),   % A RETURN OF A CONDITIONAL OVER CLASS ARMS returns each arm on its own ([expr.cond], [class.copy.elision]: the chosen arm's prvalue IS the result object): optional's `value_or' is `return has_value() ? __get() : static_cast<value_type>(...)', and as one value the lvalue arm was copied BITWISE and the temporary arm destroyed under the caller
     cpp_ret_arm(A, A1), cpp_ret_arm(B, B1), cpp_stmt_(Ctx, if(L, C, return(L, A1), return(L, B1)), Out).   % ... a local named by an arm is copied, never moved from (1.6.214, cpp_ret_arm/2)
@@ -2943,7 +2943,7 @@ cpp_copies_([P|Ps], [init(Items)|As], [stmt_expr(block(Ss))|Bs]) :- ( P = param(
     catch(cpp_type(ET0, ET), _, fail), cpp_elem_class(ET, EC), cpp_elem_made(EC), ccl_global('$cpp_temps', Ts, none), is_list(Ts), !,   % the element's type as the desugaring names it: a declared `std::string (&&)[2]' holds the written name
     findall(E2, ( member(item(_, E1), Items), once(cpp_il_item(ET, E1, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss), cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_plain_struct_param(PT, ST), !,
-    cpp_init_convs(ST, init(Items), I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
+    cpp_list_sans_empty(drop, ST, init(Items), Il), cpp_init_convs(ST, Il, I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_drop_temp(PT, A, A1), !, cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ( P = param(PT, _) ; P = param(PT, _, _) ), !,
