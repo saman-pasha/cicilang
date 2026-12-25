@@ -61,7 +61,7 @@ cpp_method(C, M, Args, Name, Hops) :-
 %% A CLASS'S OWN MEMBER OF THE NAME HIDES ITS BASES' (1.6.214; [class.member.lookup]/4): `a.f(3)' over `struct B { int f(int); }; struct A : B { int f(); };' called B's f, where clang++ has A's alone; a
 %% using-declaration of the class brings the base's
 cpp_hides_base(C, operator('=')) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_cls_use'(C, any), _, fail), !.   % the implicit ones hide a base's
-cpp_hides_base(C, M) :- nb_getval('$cpp_in_lib', no), atom(M), catch('$cpp_acc'(C, M, _), _, fail), \+ catch('$cpp_cls_use'(C, any), _, fail), !.
+cpp_hides_base(C, M) :- nb_getval('$cpp_in_lib', no), atom(M), atom(C), \+ cpp_lib_class(C), catch('$cpp_acc'(C, M, _), _, fail), \+ ( catch('$cpp_cls_use'(C, U), _, fail), ( U == any ; U == M ) ), !.
 %% ... a call of a base's member that no argument, count or object fits, asked of the base's part of the object; its words name the object's class
 cpp_home_call(Ctx, C, D, X, M, As, E0) :- ( cpp_obj_const(X, const) -> Q = [const] ; Q = [] ), catch(cpp_call_member_(Ctx, deref(cast(ptr([], base(Q, [typedef(D)])), addr(X))), M, As, E0), E, true), ( var(E) -> true ; E = error(not_lowered(W), Wh), nonvar(W), ( W = const_this(M, D) ; W = const_this_as(M, _) ) -> throw(error(not_lowered(const_this(M, C)), Wh)) ; throw(E) ).
 %% A MEMBER FUNCTION OF A VIRTUAL BASE THAT ANOTHER BASE HIDES ([class.member.lookup]/6; 1.6.214): `o.cost()' of `struct Bot : Mid, Oth' over a virtual Base, whose `cost' Oth declares

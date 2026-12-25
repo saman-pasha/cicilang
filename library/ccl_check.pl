@@ -690,6 +690,7 @@ ck_gs_in(PD, KD, P, K) :- KD < K, append(_, PD, P), !.
 ck_redef_items(['$splice'(Js)|Is], Seen, E) :- is_list(Js), !, append(Js, Is, Is1), ck_redef_items(Is1, Seen, E).   % a class's object with its construction (1.6.214): `int b; K b(1);' was not asked
 ck_redef_items([expr(_, '$refused'(K))|Is], Seen, E) :- nb_current('$cpp_rc_objs', Os), memberchk(K-N, Os), \+ memberchk(N-_, Seen), !, ck_redef_items(Is, [N-'$notype'|Seen], E).   % C++'s object whose type or whose initializer is refused gives its name (1.6.214): `x9 z; int z;' is `redefinition of 'z''
 ck_redef_items([I|Is], Seen, E) :- compound(I), ( I = case(_, _, S) ; I = default(_, S) ; I = label(_, _, S) ), compound(S), functor(S, F, _), memberchk(F, [declaration, case, default, label]), !, ck_redef_items([S|Is], Seen, E).   % a label's declaration is the block's (1.6.214)
+ck_redef_items([declaration(_, _, base(_, [typedef(scoped(_, _))]), [var(_, ptr(_, _), none)])|Is], Seen, E) :- nb_current('$ck_redef_dep', Dep), is_list(Dep), !, ck_redef_items(Is, Seen, E).   % (1.6.218) `T::n * k;' in a template's text, a product without `typename'
 ck_redef_items([I|Is], Seen, E) :-
     ( I = declaration(Ln, Sto, B, Vs), Sto \== extern, \+ ck_no_type(B) -> ck_redef_vars(Vs, Ln, Sto, Seen, Seen1, E0) ; Seen1 = Seen, E0 = [] ),
     ( member(E, E0) ; ck_redef_nested(I, E) ; ck_redef_items(Is, Seen1, E) ).
