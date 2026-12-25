@@ -182,7 +182,7 @@ cpp_prvalue_same(Cx, I0, C) :- catch(cpp_unevaluated(cpp_expr(Cx, I0, E)), error
 %% among them ([class.copy.elision], [dcl.init.general]/16.6.1): the member, the element or the new object that it initializes is it, and no
 %% copy or move constructor runs. `W w = {mk(1), 5};', `: s(mk(x))', `S s = mk(30);' of a member and `new S(mk(6))' over a class with a
 %% copy constructor of its own copied it and destroyed the call's, with no word
-cpp_born_value(E, C) :- nonvar(E), ( E = call(_, _), \+ E = call(id('__cxa_throw'), _) -> true ; E = stmt_expr(_), cpp_dtor_prvalue(E, _, _) -> true ; E = cond(_, A, B), cpp_born_arm(A, C), cpp_born_arm(B, C) ),
+cpp_born_value(E, C) :- nonvar(E), ( E = call(_, _), \+ E = call(id('__cxa_throw'), _) -> true ; E = stmt_expr(_), cpp_dtor_prvalue(E, _, _) -> true ; E = cond(_, A, B), cpp_born_arm(A, C), cpp_born_arm(B, C) ; E = comma(_, B), nb_getval('$cpp_in_lib', no), cpp_born_arm(B, C) ),   % (a comma's own right value, 1.6.219)
     cpp_class_of_type_of(E, C1), C1 == C, \+ cpp_lvalue(E), \+ cpp_xvalue_object(E), catch(ccl_type_of(E, T), _, fail), T \== unknown, \+ T = ref(_, _), \+ T = rref(_, _), !.
 %% ... or one that a statement expression makes, `R(5)'
 cpp_own_prvalue(E, C) :- nonvar(E), ( cpp_born_value(E, C) -> true ; E = stmt_expr(B), ( cpp_class_of_type_of(E, C1), C1 == C -> true ; B = block(Is), last(Is, expr(_, id(T))), atom(T), sub_atom(T, 0, _, _, '$tmp'), cpp_class_of_type_of(id(T), C) ) ).
@@ -323,6 +323,9 @@ cpp_static_ref(Ctx, T0, init(Items), T, How) :- nb_getval('$cpp_in_lib', no), no
     ->  T = T1, How = same(X0) ; T = T1, ccl_strip_quals(TT0, XT), How = listed(XT) ), !.
 %% ... a scalar's is its one item (1.6.214): `int &br{g};' at file scope and in a class was refused, `not lowered yet: global_init(id(g))'
 cpp_static_ref(_, T0, init([item(D, X)]), T, same(X)) :- nb_getval('$cpp_in_lib', no), ( D == [] ; D == none ), X \= init(_), nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), \+ cpp_has_auto(T0), catch(cpp_type(T0, T), _, fail), ccl_unref(T, TT0), catch(ccl_resolve_type(TT0, TT), _, fail), \+ cpp_record_type(TT), TT \= arr(_, _), !.
+%% ... and one that a cast to a base's reference names, `B &r = static_cast<B &>(gd);' (1.6.219), is the object's own base
+cpp_static_ref(Ctx, T0, ccast(static, CT, X), T, same(X)) :- nb_getval('$cpp_in_lib', no), nonvar(T0), T0 = ref(_, _), \+ cpp_has_auto(T0), nonvar(CT), CT = ref(_, _), catch(( cpp_type(T0, T), cpp_type(CT, T1), cpp_quiet_type(Ctx, X, I1, XT) ), _, fail), cpp_lvalue(I1),
+    ccl_unref(T1, B0), cpp_class_of_type(B0, B), cpp_class_of_type(XT, D), cpp_derives(D, B), !.
 cpp_enumerator_name(id(X)) :- atom(X), ccl_enum_value(X, _), \+ cpp_local(X), \+ catch(ccl_gdeclared(X, _), _, fail).
 %% a declaration's type that is a reference as written, or by the name or the decltype that it is written with
 cpp_ref_written(T0, T0) :- nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), !.
@@ -354,6 +357,10 @@ cpp_static_ref_named(id(X), E) :- atom(X), '$cpp_rt_ref'(X, E), E \== none, !.
 cpp_static_ref_named(member(E0, F), member(E, F)) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(index(E0, K), index(E, K)) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(deref(addr(E0)), E) :- !, cpp_static_ref_named(E0, E).
+%% ... and a cast to a reference to the object's own type (1.6.219): `int &&r = std::move(g);' and `int &r = static_cast<int &>(g);' at file scope were `not
+%% lowered yet: global_init(ccast(...))'
+cpp_static_ref_named(ccast(_, CT, E0), E) :- cpp_eval_ref_type(CT), cpp_static_ref_same(CT, E0), !, cpp_static_ref_named(E0, E).
+cpp_static_ref_named(move(E0), E) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(E, E).
 cpp_static_ref_note(N, T0, I0) :- ( atom(N), I0 \== none, cpp_ref_written(T0, T1), cpp_static_ref_value(I0, X0), X0 \= init(_), catch(cpp_unevaluated(cpp_expr(none, X0, I1)), error(not_lowered(_), _), fail), cpp_lvalue(I1),
       catch(cpp_type(T1, T), _, fail), ccl_unref(T, TT0), ccl_resolve_type(TT0, TT), ccl_type_of(I1, IT0), IT0 \== unknown, ccl_unref(IT0, IT1), ccl_resolve_type(IT1, IT), cpp_static_ref_binds(TT, IT), cpp_static_ref_named(I1, E) -> assertz('$cpp_rt_ref'(N, E)) ; true ).
@@ -362,6 +369,7 @@ cpp_static_ref_bind(L, Ctx, Sto, N, T0, I0) :- assertz('$cpp_rt_ref'(N, none)), 
     S0 = expr(L, bind_ref(id(N), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ), cpp_ginit_put(Sto, N, T0, [S]).
 cpp_static_ref_value(I0, E) :- ( I0 = ctor([X]) ; I0 = init([item([], X)]) ), !, E = X.
 cpp_static_ref_value(E, E).
+cpp_static_ref_same(CT, E) :- ccl_unref(CT, T1), catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_unref(T0, T2), ccl_strip_quals(T1, U1), ccl_strip_quals(T2, U2), ccl_type_canon(U1, K1), ccl_type_canon(U2, K2) ), _, fail), K1 == K2.
 %% ... AND A FILE'S, A NAMESPACE'S OR A CLASS'S: the declarations that it is written as
 cpp_global_ref_decls(L, Ctx, Sto, B, N, T0, I0, Ds) :- cpp_static_ref(Ctx, T0, I0, T, How),
     (   How = same(X0) -> ( cpp_global_ref_decls(L, Ctx, Sto, B, N, T0, X0, Ds) -> true ; cpp_global_decl(L, Sto, B, [var(N, T0, X0)], Ds) )
@@ -2062,7 +2070,7 @@ cpp_union_member_init(L, Place, MT, Args, [S|Pre], Pre) :-
 %% item for an array member is the first element of a braced list (an array has no other initializer here), the rest zero --
 %% libc++'s `__bitset' zeroes its words so, and it was `lvalue(int(0))' (a program's own) or an uninitialized array
 cpp_array_item(E, init([item([], E)])) :- ( E = int(_) ; E = uint(_) ; E = long(_) ; E = ulong(_) ; E = bool(_) ; E = chr(_) ; E = float(_) ), !.
-cpp_array_item(E, init([item([], E)])) :- catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R), \+ R = arr(_, _), \+ cpp_class_of_type(R, _) ), _, fail), !.
+cpp_array_item(E, init([item([], E)])) :- catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R), \+ R = arr(_, _), ( nb_getval('$cpp_in_lib', no) -> true ; \+ cpp_class_of_type(R, _) ) ), _, fail), !.   % a class's value too (1.6.219): `C() : arr{mk(1)} {}' over `A arr[1]' was `no matching constructor for initialization of 'A''
 cpp_array_item(E, E).
 %% AN ARRAY MEMBER'S ITEM THAT IS A PRVALUE OF THE ELEMENT'S CLASS IS THE ELEMENT ([class.copy.elision]/1; 1.6.196): `H() : arr{ T(3), 4 } { }' and `T arr[2] = { T(1), T(2) };' made a temporary and moved it. The
 %% constructor's words are walked where its body is, so each such item goes as '$cpp_make' does (cpp_elem_from/6)

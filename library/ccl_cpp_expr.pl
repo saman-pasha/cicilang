@@ -312,10 +312,10 @@ cpp_expr(Ctx, co_await_raw(Op, Kind), X) :- !, ( ccl_declared('$promise', PT) ->
 %% `+x' since 1.6.1 ([over.match.oper]/2): the form was its operand, so `+v' over a class whose `operator+()' gives
 %% another value gave v itself, with no word, and a free `operator+(W)' was never called
 cpp_expr(Ctx, deref(A), E)  :- !, cpp_expr(Ctx, A, A1), ( cpp_enum_deref(A1, E1) -> E = E1 ; cpp_deref_operand(A1), cpp_operator('*', A1, [], deref(A1), E) ).
-cpp_expr(Ctx, preinc(A), E) :- !, cpp_expr(Ctx, A, A1), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(add, 'std::nullptr_t')) ; true ), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, inc), cpp_operator('++', A1, [], preinc(A1), E).
-cpp_expr(Ctx, predec(A), E) :- !, cpp_expr(Ctx, A, A1), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(sub, 'std::nullptr_t')) ; true ), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), cpp_operator('--', A1, [], predec(A1), E).
-cpp_expr(Ctx, postinc(A), E) :- !, cpp_expr(Ctx, A, A1), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(add, 'std::nullptr_t')) ; true ), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, inc), ( ( cpp_class_of_type_of(A1, _) ; cpp_enum_typed(A1, _) ) -> cpp_operator('++', A1, [int(0)], postinc(A1), E) ; E = postinc(A1) ).
-cpp_expr(Ctx, postdec(A), E) :- !, cpp_expr(Ctx, A, A1), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(sub, 'std::nullptr_t')) ; true ), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), ( ( cpp_class_of_type_of(A1, _) ; cpp_enum_typed(A1, _) ) -> cpp_operator('--', A1, [int(0)], postdec(A1), E) ; E = postdec(A1) ).
+cpp_expr(Ctx, preinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_const_static_write(Ctx, A), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(add, 'std::nullptr_t')) ; true ), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, inc), cpp_operator('++', A1, [], preinc(A1), E).
+cpp_expr(Ctx, predec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_const_static_write(Ctx, A), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(sub, 'std::nullptr_t')) ; true ), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), cpp_operator('--', A1, [], predec(A1), E).
+cpp_expr(Ctx, postinc(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_const_static_write(Ctx, A), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(add, 'std::nullptr_t')) ; true ), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, inc), ( ( cpp_class_of_type_of(A1, _) ; cpp_enum_typed(A1, _) ) -> cpp_operator('++', A1, [int(0)], postinc(A1), E) ; E = postinc(A1) ).
+cpp_expr(Ctx, postdec(A), E) :- !, cpp_expr(Ctx, A, A1), cpp_const_static_write(Ctx, A), ( cpp_step_null(A1) -> cpp_refuse_stmt(step_record(sub, 'std::nullptr_t')) ; true ), cpp_assignable(A1), cpp_ptr_step(A1), cpp_bool_step(A1, dec), ( ( cpp_class_of_type_of(A1, _) ; cpp_enum_typed(A1, _) ) -> cpp_operator('--', A1, [int(0)], postdec(A1), E) ; E = postdec(A1) ).
 cpp_expr(Ctx, not(A), E)    :- !, cpp_expr(Ctx, A, A1), ( cpp_vector_operand(A1) -> E = bin('==', A1, int(0)) ; cpp_to_bool(A1, A2), cpp_operator('!', A1, [], not(A2), E), ( A2 == A1, E == not(A1), cpp_no_bool(A1, _, UT) -> cpp_refuse_stmt(unary_operand(UT)) ; true ) ).
 cpp_expr(Ctx, neg(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('-', A1, [], neg(A1), E).
 cpp_expr(Ctx, pos(A), E)    :- !, cpp_expr(Ctx, A, A1), cpp_null_unary(A1), cpp_operator('+', A1, [], pos(A1), E0), cpp_pos_pointer(E0, E).
@@ -325,7 +325,7 @@ cpp_expr(Ctx, bin(Op, A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1)
 cpp_expr(Ctx, X, E) :- ( X = cond(_, _, _) ; X = comma(_, _) ), cpp_moved_cast(X, X1), !, cpp_expr(Ctx, X1, E).   % the casts that the moves are (1.6.214, cpp_moved_cast/2)
 cpp_expr(Ctx, bind_ref(A, B), bind_ref(A1, B1)) :- !, cpp_expr(Ctx, A, A1), cpp_expr(Ctx, B, B1).   % a reference member BOUND in a constructor: the slot takes the address
 cpp_expr(Ctx, assign('=', '$init'(id(V)), E0), assign('=', '$init'(id(V)), E)) :- cpp_promoted_object(V), !, cpp_expr(Ctx, E0, E).   % a temporary that the read made of a struct that is a class here (1.6.214, ccl_promoted/2)
-cpp_expr(Ctx, assign(Op, A, B), E) :- Op \== '=', !, cpp_expr(Ctx, A, A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B1), cpp_fn_compound(A1, B1), ( Op == '+=' -> cpp_ptr_operands('+', A1, B1) ; Op == '-=' -> cpp_ptr_operands('-', A1, B1), cpp_ptr_minus_assign(A1, B1) ; true ), cpp_operator(Op, A1, [B1], assign(Op, A1, B1), E0), cpp_rhs_first(E0, E).
+cpp_expr(Ctx, assign(Op, A, B), E) :- Op \== '=', !, cpp_expr(Ctx, A, A1), cpp_const_static_write(Ctx, A), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B1), cpp_fn_compound(A1, B1), ( Op == '+=' -> cpp_ptr_operands('+', A1, B1) ; Op == '-=' -> cpp_ptr_operands('-', A1, B1), cpp_ptr_minus_assign(A1, B1) ; true ), cpp_operator(Op, A1, [B1], assign(Op, A1, B1), E0), cpp_rhs_first(E0, E).
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- \+ ( member(item(D, _), Items), D \== [] ), cpp_expr(Ctx, A, A1), cpp_class_of_type_of(A1, C),   % A BRACED LIST ASSIGNED TO A CLASS ([expr.ass]/9; 0.132): where the class's own operator= takes no list, `x = {a, b}' is `x = C{a, b}', the temporary through the constructors, then the assignment -- libc++'s split_view writes `__next_ = {__cur_, __cur_};' over a subrange, and the list reached the lowering
     ( nb_getval('$cpp_in_lib', no), cpp_own_assigns(C) -> true ; \+ catch(cpp_method(C, operator('='), [init(Items)], _, _), error(not_lowered(_), _), fail) ), !,   % ... and a class whose operators = are its copy and its move takes the temporary by the move (1.6.196)
     findall(V, member(item(_, V), Items), Vs), ( nb_getval('$cpp_in_lib', no), T9 = base([], [typedef(C)]), ( cpp_aggregate_class(C), cpp_list_excess(T9, Vs) -> true ; Items \== [], cpp_explicit_ctor_of(Ctx, C, Items, _, _) ) -> cpp_list_unfit(C, T9) ; true ),
@@ -335,10 +335,10 @@ cpp_expr(Ctx, assign('=', A, init(Items)), E) :- ( Items = [item([], _)] ; Items
     cpp_braced_scalar_type(TA), \+ cpp_class_of_type(TA, _), !, ( Items = [item(_, X)] -> X2 = '$narrow_checked'(TA, X) ; cpp_zero_of(TA, X2) ), cpp_expr(Ctx, assign('=', A, X2), E).   % A BRACED LIST ASSIGNED TO A SCALAR is its one item, or its zero ([expr.assign]/8; 1.6.75): `x = {4}' was `not lowered yet: expr(init(...))'
 cpp_expr(Ctx, assign('=', A, init(Items)), E) :- cpp_quiet_type(Ctx, A, _, T0), ccl_unref(T0, T1), cpp_list_target(T1, Items), ir_unqual(T1, T), !,   % A BRACED LIST ASSIGNED TO A PLAIN STRUCT OR A UNION, and one with designators to an aggregate class, is a value of it
     cpp_list_value(T, Items, B), cpp_expr(Ctx, assign('=', A, B), E).   % ([expr.assign]/8; 1.6.214): `p = {1, 2};' was `not lowered yet: expr(init(...))'
-cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arr_target(A1), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B10), cpp_assign_int_ptr(B, A1, B10), cpp_assign_sliced(A1, B10, B1), cpp_const_object_check(A, A1, B1), cpp_deleted_assign_check(A1, B1), cpp_assign_access(A, A1, B1),
+cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arr_target(A1), cpp_const_static_write(Ctx, A), cpp_assignable_named(A, A1), cpp_expr(Ctx, B, B10), cpp_assign_int_ptr(B, A1, B10), cpp_assign_sliced(A1, B10, B1), cpp_const_object_check(A, A1, B1), cpp_deleted_assign_check(A1, B1), cpp_assign_access(A, A1, B1),
     (   cpp_class_of_type_of(A1, C), cpp_assign_from_own(B1, C, B0), \+ cpp_written_copy_assign(C),   % THE IMPLICIT COPY OR MOVE ASSIGNMENT where the class writes operator= for other types only (0.112)
         ( ( cpp_dtor(C, _) ; cpp_dynamic_class(C) ; cpp_assigns_parts(C) ) -> cpp_implicit_assign(C, B1, Name) ; Name = none )   % ... made where it can be: a class holding OWNERS takes the roads below (`d[n] = move(x)', the holder's fresh slot); A CLASS WITH A TABLE assigns memberwise (0.135, cpp_dynamic_class/1)
-    ->  ( Name \== none -> cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), ( cpp_dtor_prvalue(B2, _, _) -> cpp_copies(call(id(Name), [Obj, B2]), E1) ; E1 = call(id(Name), [Obj, B2]) ), cpp_rhs_first(E1, E) ; E = assign('=', A1, B0) )   % a call's value is a temporary of the statement, destroyed at its end (1.6.196)
+    ->  ( Name \== none -> cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_assign_called(call(id(Name), [Obj, B2]), B2, E1), cpp_rhs_first(E1, E) ; E = assign('=', A1, B0) )   % a call's value is a temporary of the statement, destroyed at its end (1.6.196)
     ;   cpp_class_of_type_of(A1, C), cpp_method(C, operator('='), [B1], Name, Hops), \+ cpp_op_misfits(C, operator('='), Name, [B1])              % the class's operator=, copy or move by the value category
     ->  cpp_hops(A1, Hops, Base), cpp_object_arg(Name, addr(Base), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_copies(call(id(Name), [Obj, B2]), E00), cpp_op_dispatched(A1, C, operator('='), Hops, E00, E0), cpp_rhs_first(E0, E)   % THROUGH THE CALL'S ARGUMENT PASS (0.132), as any call: `l = {4, 5, 6};' over `operator=(std::initializer_list<int>)' left the braced list raw for the lowering
     ;   cpp_class_of_type_of(A1, C), \+ cpp_dtor(C, _), ccl_type_of(B1, BT), BT \== unknown, \+ cpp_class_of_type_of(B1, C), cpp_converting_ctor(C, B1)   % A VALUE OF ANOTHER TYPE ASSIGNED converts through the class's converting constructor, as a call's argument (0.66) and a return (0.79) do: libc++'s `__f = erase(__f)' stores an `iterator' into a `const_iterator', and taken raw the lowering cast one struct to the other
@@ -347,7 +347,7 @@ cpp_expr(Ctx, assign('=', A, B), E) :- !, cpp_expr(Ctx, A, A1), cpp_arr_target(A
     ->  E = assign('=', A1, B2)
     ;   ccl_type_of(A1, AT), AT \== unknown, ccl_resolve_type(AT, arr(_, _)) -> ( B1 = move(B0) -> true ; B0 = B1 ), E = call(id(memcpy), [addr(A1), addr(B0), sizeof_type(AT)])   % an array assigned (the memberwise assignment's): its bytes
     ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), cpp_class_of_type_of(B1, C), cpp_implicit_assign(C, B1, Name)   % THE IMPLICIT MEMBERWISE ASSIGNMENT, where no operator= is written
-    ->  cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_rhs_first(call(id(Name), [Obj, B2]), E)
+    ->  cpp_object_arg(Name, addr(A1), Obj), cpp_ref_args_of(Name, [B1], [B2]), cpp_assign_called(call(id(Name), [Obj, B2]), B2, E1), cpp_rhs_first(E1, E)
     ;   cpp_class_of_type_of(A1, C), cpp_dtor(C, _), \+ B1 = move(_) -> ( nb_getval('$cpp_in_lib', no), cpp_assign_apart(C, B1) -> cpp_assign_words(A1, B1, Wa), cpp_refuse_stmt(Wa) ; cpp_refuse(0, assignment_to_a_class_with_destructor(C)) )   % the old value would never be destroyed, the new freed twice; a move into a fresh slot is the holder's business
     ;   nb_getval('$cpp_in_lib', no), cpp_overload_marker(B1), ccl_type_of(A1, AT0), AT0 \== unknown, ccl_unref(AT0, AT), \+ ( cpp_conv_to(B1, AT, B2), B2 \== B1, \+ cpp_set_ret_other(B2, AT) ), cpp_set_misfit(B1, AT, W0)   % ... and one that has none of the place's type (1.6.214)
     ->  ( B = '$member_init'(_) -> W = W0 ; ir_type_aka(AT, AS), ( W0 = with_notes(_, Ns) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(assigning, '<overloaded function type>', AS), Ns, W) ), cpp_refuse_stmt(W)
@@ -414,11 +414,7 @@ cpp_expr(_, ccast(static, T0, X), _) :- nb_getval('$cpp_in_lib', no), catch(cpp_
 cpp_expr(_, ccast(K, T0, X), _) :- memberchk(K, [static, reinterpret, const]), nb_getval('$cpp_in_lib', no), catch(cpp_type(T0, T), _, fail), catch(cpp_cast_value_words(K, T0, T, X, W), _, fail), !, cpp_refuse_stmt(W).   % ... `static_cast<C::D>(s)' (1.6.66)
 cpp_expr(Ctx, ccast(K, T0, X), E) :- !, cpp_type(T0, T), cpp_expr(Ctx, X, X1), ( ( K == static ; K == dynamic ) -> cpp_inc_type(complete, T) ; true ), cpp_cast_set_check(K, T, X1), cpp_void_cast_check(K, T, X1), cpp_static_ptr_check(K, T, X1), cpp_named_cast_check(K, T, X1), cpp_fp_ptr_cast_check(K, T0, T, X1), ( K == reinterpret -> X2 = X1 ; cpp_ambig_cast(K, cpp_cast_to(X1, T, X2)) ), ( cpp_cast_made(T, X1, X2) -> E = X2 ; T = base(_, [void]) -> cpp_dropped(X2, X3), E = ccast(K, T, X3) ; E = ccast(K, T, X2) ).
 cpp_expr(Ctx, paren(X), E) :- !, cpp_expr(Ctx, X, E).   % a returned name's parentheses, which only decltype(auto)'s deduction reads (0.197)
-cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1),
-    (   ccl_type_of(X1, T2), T2 \== unknown, cpp_pointee_unowned(T2, T), ( cpp_holds_owners(T) ; ccl_unref(T, T1), cpp_class_of_type(T1, _) ) -> E = move(X1)
-    ;   cpp_plain_xvalue(X1, RT) -> E = ccast(static, RT, X1)                                                  % THE MOVE OF A PLAIN STRUCT (a C struct: no constructor, destructor or owner) IS AN XVALUE TOO (0.122): `static_cast<S &&>(s)', so `f(const S &)' beside `f(S &&)' chooses the second for `f(std::move(s))' as it does for a class; it was the value, an lvalue, and the first declared won
-    ;   cpp_scalar_xvalue(X1, RT) -> E = ccast(static, RT, X1)                                                 % THE MOVE OF A SCALAR IS AN XVALUE (0.201): `static_cast<int &&>(x)', as libc++'s std::move is -- it was the value, an lvalue to every rule that reads a category, so a forwarding reference deduced `int &' (`kind(std::move(x))' an lvalue's answer, libc++ 18's `__reduce(..., std::move(__init), ...)' an `optional<long &>') and `f(int &&)' beside `f(int &)' took the second
-    ;   E = X1 ).   % move of an int is the int (a template's T); OF A CLASS VALUE IT STAYS ([expr.xvalue]): the value category is what overload resolution reads, and dropped here `t.insert(std::move(nh))' found no `insert(node_type &&)' and took `insert(const value_type &)' through the handle's `operator bool'
+cpp_expr(Ctx, move(X), E) :- !, cpp_expr(Ctx, X, X1), cpp_move_form(X1, E).
 cpp_expr(Ctx, stmt_expr(block(Is0)), stmt_expr(block(Js))) :- !, ( append(Is1, [expr(L, E)], Is0) -> append(Is1, [expr(L, '$value'(E))], Is) ; Is = Is0 ), cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
 cpp_expr(Ctx, '$dropped'(E), E1) :- !, cpp_expr(Ctx, E, E0), cpp_dropped(E0, E1).
 %% THE COMMA OF A CLASS OR AN ENUMERATION OPERAND IS THE PROGRAM'S `operator,' WHERE ONE TAKES THE OPERANDS ([over.match.oper]/2 and /9;
@@ -599,6 +595,19 @@ cpp_written_tag(base(_, [K])) :- ( K = struct(N, _) ; K = union(N, _) ), atom(N)
 %% assignable'. In a library's body too, and over a call alone: a dereferenced call, `*g() = 3' of `const int *g()', is C's
 %% `read-only variable is not assignable', as clang++'s (1.6.32: the tests of both held nothing, 1.6.28's broken copies)
 cpp_assignable_named(A, A1) :- ( cpp_const_return_place(A, A1, N), \+ cpp_record_place(A1) -> cpp_refuse_stmt(const_return(N)) ; cpp_assignable(A1) ).
+%% ... AND A CLASS'S CONST STATIC MEMBER, by its class, by its bare name or through an object (1.6.219): `S::a = 2' over `static const int a = 1' was
+%% `expression is not assignable', its constant's words, and one defined out of its class was named by its key, `'S.b''
+cpp_const_static_write(Ctx, A) :-
+    (   nb_getval('$cpp_in_lib', no), ( A = scoped(P, N) -> cpp_scope_class(P, C), How = variable ; A = id(N) -> Ctx \== none, \+ cpp_local(N), C = Ctx, How = variable ; ( A = member(X, N) ; A = arrow(X0, N), X = deref(X0) ), cpp_quiet_type(Ctx, X, _, XT), cpp_class_of_type(XT, C), How = static ),
+        atom(N), \+ cpp_data_member(C, N, _), cpp_static_owner(C, N, O), cpp_class_l(O, cls(_, _, Ss, _, _)), memberchk(N-T, Ss), ccl_unref(T, TV), \+ cpp_class_of_type(TV, _), ir_top_const(TV), ir_type_aka(T, TS)
+    ->  ( How == variable -> W = const_var(N, TS) ; W = const_static(N, TS) ), cpp_refuse_stmt(W)
+    ;   true ).
+%% the implicit assignment's call, whose class value is a temporary of the statement, destroyed at its end (1.6.196), a conditional's too (1.6.219): `t = x ?
+%% g(1) : g(2);' never destroyed it
+cpp_assign_called(E, B, E1) :- cpp_assign_owned(B), !, cpp_copies(E, E1).
+cpp_assign_called(E, _, E).
+cpp_assign_owned(B) :- cpp_dtor_prvalue(B, _, _), !.
+cpp_assign_owned(cond(_, X, Y)) :- nb_getval('$cpp_in_lib', no), cpp_assign_owned(X), cpp_assign_owned(Y).
 cpp_const_return_place(A, A1, N) :- cpp_raw_callee_name(A, N), A1 = call(_, _), catch(ir_c_const_place(A1, _), _, fail), !.
 cpp_raw_callee_name(index(_, _), 'operator[]').
 cpp_raw_callee_name(call(member(_, M), _), M) :- atom(M).
@@ -746,7 +755,23 @@ cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
     ;   RA = ptr(_, _), ccl_is_float(RB)   % ... AND A FLOATING VALUE (1.6.28): `p = d' was the lowering's `no conversion from 'double' to 'int *''
     ->  cpp_int_ptr_term(Site, other, fp_ptr, TA, B, TB, W)
     ;   ccl_is_float(RA), ( RB = ptr(_, _) ; RB = arr(_, _) ; RB = fn(_, _, _) )   % ... AND A POINTER, AN ARRAY OR A FUNCTION FOR A FLOATING PLACE (1.6.67; [conv.fpint], [conv.ptr]): `double d = p;' built
-    ->  cpp_int_ptr_term(Site, other, ptr_fp, TA, B, TB, W) ).
+    ->  cpp_int_ptr_term(Site, other, ptr_fp, TA, B, TB, W)
+    ;   cpp_memptr_misfit(RA, RB, B, K)   % ... AND A POINTER TO MEMBER (1.6.219; [conv.mem]): `int i = pm;', `pm = pf;' and `int B::*q = &D::x;' built
+    ->  cpp_int_ptr_term(Site, K, ptr_ptr, TA, B, TB, W) ).
+%% a pointer to member for what is none but a bool, what is none but a null pointer constant for one, and one of another member type, of more qualifiers
+%% or of a class that is no base of the place's, in clang++'s order (HandleFunctionTypeMismatch): the classes, then a function's parts
+cpp_memptr_misfit(memptr(CA, _, TA), memptr(CB, _, TB), _, fntype(D)) :- !, cpp_memptr_class(CA, A), cpp_memptr_class(CB, B), ccl_resolve_type(TA, RA), ccl_resolve_type(TB, RB),
+    ( A \== B, \+ cpp_class_fits(A, B) -> true ; cpp_memptr_apart(RA, RB) ), ( A \== B -> D = classes(A, B) ; cpp_memfn_detail(RA, RB, D) -> true ; D = none ).
+cpp_memptr_misfit(memptr(_, _, _), RB, B, other) :- !, \+ cpp_null_literal(B), ( ccl_is_arith(RB) ; RB = ptr(_, _) ; RB = arr(_, _) ; RB = fn(_, _, _) ), !.
+cpp_memptr_misfit(RA, memptr(_, _, _), _, other) :- ( RA = ptr(_, _) ; ccl_is_arith(RA), \+ ir_bool_type(RA) ; cpp_enum_type(RA, _) ), !.
+cpp_memfn_detail(fn(X, Ps, V), fn(Y, Qs, W), D) :- ( cpp_fntype_detail(X, Ps, V, Y, Qs, W, D0) -> D = D0 ; cpp_memfn_quals(V, C1, R1), cpp_memfn_quals(W, C2, R2), C1-R1 \== C2-R2 -> ( C1 \== C2 -> D = quals(C1, C2) ; D = none ) ; cpp_fn_nx(V), \+ cpp_fn_nx(W), D = nx ).
+cpp_memfn_quals(V, Cs, Rs) :- ( nonvar(V), V = q(_, Ms), is_list(Ms) -> true ; Ms = [] ), findall(X, ( member(X, [const, volatile]), memberchk(X, Ms) ), Cs), findall(X, ( member(X, ['&', '&&']), memberchk(X, Ms) ), Rs).
+cpp_memptr_class(C, N) :- atom(C), catch(ccl_resolve_type(base([], [typedef(C)]), base(_, [struct(N0, _)])), _, fail), atom(N0), !, N = N0.
+cpp_memptr_class(C, C) :- atom(C).
+cpp_memptr_apart(A, B) :- A = fn(_, _, _), B = fn(_, _, _), !, cpp_memfn_detail(A, B, _).
+cpp_memptr_apart(A, B) :- ( A = fn(_, _, _) ; B = fn(_, _, _) ), !.
+cpp_memptr_apart(A, B) :- ir_top_const(B), \+ ir_top_const(A), !.
+cpp_memptr_apart(A, B) :- \+ ck_sub_term(auto, A), \+ cpp_fn_type_same(A, B).
 %% ... AND `nullptr' FOR AN ARITHMETIC OR AN ENUMERATION'S PLACE ([conv.ptr]/1, [conv.bool]/1, [dcl.init.general]/16.9; 1.6.74): `int
 %% x = nullptr;', `x = nullptr;', `return nullptr;' from an `int' function, a member's, an element's and a global's were built,
 %% the null pointer's bits the integer's, and a double's and a global's were the lowering's and LLVM's words; each is clang++'s,
@@ -1304,9 +1329,18 @@ cpp_qual_call(X, Path, M, As, E) :- cpp_qual_object(X, Path, C, B),
 cpp_qual_name(M) :- ( atom(M) ; M = operator(Op), Op \= conv(_) ), !.
 %% `std::move(x).m' IS `std::move(x.m)' ([expr.ref]/6, 0.121): a member of an xvalue is an xvalue, and the move belongs to the member -- on the object it is a move of a
 %% class that holds no owner, which the safe part refuses (libc++ 18's `std::forward<decltype(__rhs_alt)>(__rhs_alt).__value' is the same shape, a call, and needs no rewriting)
-cpp_xvalue_member(member(X, N), move(member(Y, N))) :- X = move(Y), !.
-cpp_xvalue_member(member(X, N), move(member(Y, N))) :- X = member(_, _), cpp_xvalue_member(X, move(Y)), !.
+%% THE MOVE OF THE MEMBER IS WRITTEN AS ANY MOVE IS (1.6.219; cpp_move_form/2): `int &&k = std::move(s).k;' over an int or an array was the check's `move
+%% of a non-owner: 's.k'', where `std::move(s.k)' was taken
+cpp_xvalue_member(X, E) :- cpp_moved_base(X, Y), !, cpp_move_form(Y, E).
 cpp_xvalue_member(E, E).
+cpp_moved_base(member(move(Y), N), member(Y, N)) :- !.
+cpp_moved_base(member(X, N), member(Y, N)) :- cpp_moved_base(X, Y).
+%% a move, of the operand as the desugaring wrote it
+cpp_move_form(X1, E) :-
+    (   ccl_type_of(X1, T2), T2 \== unknown, cpp_pointee_unowned(T2, T), ( cpp_holds_owners(T) ; ccl_unref(T, T1), cpp_class_of_type(T1, _) ) -> E = move(X1)
+    ;   cpp_plain_xvalue(X1, RT) -> E = ccast(static, RT, X1)                                                  % THE MOVE OF A PLAIN STRUCT (a C struct: no constructor, destructor or owner) IS AN XVALUE TOO (0.122): `static_cast<S &&>(s)', so `f(const S &)' beside `f(S &&)' chooses the second for `f(std::move(s))' as it does for a class; it was the value, an lvalue, and the first declared won
+    ;   cpp_scalar_xvalue(X1, RT) -> E = ccast(static, RT, X1)                                                 % THE MOVE OF A SCALAR IS AN XVALUE (0.201): `static_cast<int &&>(x)', as libc++'s std::move is -- it was the value, an lvalue to every rule that reads a category, so a forwarding reference deduced `int &' (`kind(std::move(x))' an lvalue's answer, libc++ 18's `__reduce(..., std::move(__init), ...)' an `optional<long &>') and `f(int &&)' beside `f(int &)' took the second
+    ;   E = X1 ).   % move of an int is the int (a template's T); OF A CLASS VALUE IT STAYS ([expr.xvalue]): the value category is what overload resolution reads, and dropped here `t.insert(std::move(nh))' found no `insert(node_type &&)' and took `insert(const value_type &)' through the handle's `operator bool'
 %% `x->m' WITH x A CLASS OBJECT goes through its `operator->' ([over.ref]): `(x.operator->())->m', again until a pointer
 %% -- how a unique_ptr's node is reached, `__h->__get_value()' in libc++'s __tree; left as an arrow on a struct it
 %% typed as nothing and every call through it refused cannot_deduce
@@ -2808,10 +2842,15 @@ cpp_fn_set_src(B) :- ( compound(B), B = addr(B1) -> true ; B1 = B ), compound(B1
 %% ... a class's member hides the file's functions of its name in the bodies of its members and their lambdas ([basic.lookup.unqual]/8; 1.6.214)
 cpp_member_hides(F) :- cpp_class_ctx(C), ( cpp_has_member(C, F) -> true ; cpp_closure_this(C, EC), cpp_has_member(EC, F) ), !.
 cpp_fn_var_of(V, X) :- ( V == true -> X = true ; nonvar(V), V = q(W, _), W == true -> X = true ; X = false ).
+cpp_fntype_words(nx, 'different exception specifications') :- !.
+cpp_fntype_words(quals(A, B), W) :- !, cpp_quals_word(A, SA), cpp_quals_word(B, SB), atomic_list_concat(['different qualifiers (', SA, ' vs ', SB, ')'], W).
+cpp_fntype_words(classes(A, B), W) :- !, ( dr_class_spelled(A, SA) -> true ; SA = A ), ( dr_class_spelled(B, SB) -> true ; SB = B ), atomic_list_concat(['different classes (''', SA, ''' vs ''', SB, ''')'], W).   % (1.6.219)
 cpp_fntype_words(count(NP, NS), W) :- !, atomic_list_concat(['different number of parameters (', NP, ' vs ', NS, ')'], W).
 cpp_fntype_words(param(I, T01, T02), W) :- !, cpp_ordinal(I, O), ck_c_param_type(T01, T1), ck_c_param_type(T02, T2), ir_type_aka(T1, S1), ir_type_aka(T2, S2), atomic_list_concat(['type mismatch at ', O, ' parameter (''', S1, ''' vs ''', S2, ''')'], W).
 cpp_fntype_words(ret(T1, T2), W) :- !, ir_type_aka(T1, S1), ir_type_aka(T2, S2), atomic_list_concat(['different return type (''', S1, ''' vs ''', S2, ''')'], W).
 cpp_fntype_words(_, '').
+cpp_quals_word([], unqualified) :- !.
+cpp_quals_word(Qs, S) :- atomic_list_concat(Qs, ' ', S0), atomic_list_concat(['''', S0, ''''], S).
 cpp_ordinal(I, O) :- ( I mod 100 >= 11, I mod 100 =< 13 -> X = th ; I mod 10 =:= 1 -> X = st ; I mod 10 =:= 2 -> X = nd ; I mod 10 =:= 3 -> X = rd ; X = th ), atom_concat(I, X, O).
 cpp_nx_source(B) :- ( B = id(N) ; B = addr(id(N)) ), atom(N), ( ccl_nothrow(N) -> true ; ccl_set_has('$cpp_nxfns', N) -> true ; nb_getval('$cpp_in_lib', no), cpp_set_nx_key(N) ), !.   % ... one of several overloads too (1.6.214): `int (*q)(int) noexcept = g;' over `int g(int) noexcept; int g(int, int);' was refused
 %% ... AND AN ARGUMENT THAT A POINTER PARAMETER DOES NOT TAKE (1.6.66): 1.6.28's, 1.6.64's and these rules, for a template's parameter

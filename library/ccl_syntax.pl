@@ -8354,7 +8354,7 @@ ccl_tie_member(T, T).
 ccl_tie_name(Y) --> ccl_id(tie), ccl_id(Y), !.
 ccl_tie_name(none) --> [].
 ccl_abstract_or_declarator(Env, Base, Name, Type) --> ccl_decl_syntax(Env, D), !, { ccl_mk_type(D, Base, Name, Type), ccl_use_pend(Name) }.   % a parameter too (1.1.2)
-ccl_abstract_or_declarator(_, Base, anon, Base) --> [].
+ccl_abstract_or_declarator(_, Base, anon, T) --> [], { ccl_ref_named(Base, T) }.
 
 ccl_decl_syntax(Env, decl(Ptrs, Direct, Sfx)) --> ccl_pointers(Ptrs), ccl_direct(Env, Direct), ccl_declid_attrs(Direct), ccl_suffixes(Env, Sfx0),
     ccl_memptr_quals(Ptrs, Direct, Sfx0, Sfx01), ccl_ptr_trailing(Direct, Sfx01, Sfx1), { ccl_own_fn_nx(Direct, Sfx1, Sfx) }, { Direct \== none ; Ptrs \== [] ; Sfx \== [] }.
@@ -8684,7 +8684,7 @@ ccl_param_type_name(N) :- ccl_known_typedef(genv, N), \+ ccl_local_variable(N).
 ccl_fn_type_named(fn(_, _, _), _) :- !.
 ccl_fn_type_named(base(_, [typedef(M)]), D) :- D > 0, atom(M), catch(ccl_typedef_of(M, T), _, fail), D1 is D - 1, ccl_fn_type_named(T, D1).
 
-ccl_mk_type(D, Base, Name, Type) :- ccl_mk_type_(D, Base, Name, Type0), ccl_note_cxfn(Name, Type0), ccl_constexpr_fold(Type0, Type1), ccl_align_fold(Base, Type1, Type).
+ccl_mk_type(D, Base, Name, Type) :- ccl_mk_type_(D, Base, Name, Type0), ccl_note_cxfn(Name, Type0), ccl_constexpr_fold(Type0, Type1), ccl_align_fold(Base, Type1, Type2), ccl_ref_named(Type2, Type).
 %% A FUNCTION OF THE PROGRAM'S DECLARED `constexpr' (1.6.156): its name joins `'$ccl_cxfns'', since the fold below takes the word off its
 %% result, so that the desugaring makes it `linkonce_odr' as an inline function ([dcl.constexpr]/1, cpp_note_inline_defs/1)
 ccl_note_cxfn(N, fn(R, _, _)) :- atom(N), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_has_constexpr(R), !, ccl_set_add('$ccl_cxfns', N).
@@ -8720,6 +8720,11 @@ ccl_mk_type_(decl(Ptrs, Direct, Sfx), Base, Name, Type) :-
 ccl_constexpr_fold(T, T) :- \+ ccl_has_constexpr(T), !.
 ccl_constexpr_fold(fn(R, Ps, V), fn(R1, Ps, V)) :- !, ccl_drop_constexpr(R, const, R1).
 ccl_constexpr_fold(ptr(Q, X), ptr(Q1, X1)) :- !, ccl_drop_constexpr(X, const, X1), ( memberchk(const, Q) -> Q1 = Q ; Q1 = [const|Q] ).
+ccl_constexpr_fold(memptr(C, Q, X), memptr(C, Q1, X1)) :- !, ccl_drop_constexpr(X, const, X1), ( memberchk(const, Q) -> Q1 = Q ; Q1 = [const|Q] ).   % (1.6.219)
+%% ... AND A CONSTEXPR REFERENCE MAKES NOTHING CONST ([dcl.constexpr]/10 over [dcl.ref]/1; 1.6.219): `constexpr int &r = g; r = 5;' was `cannot
+%% assign to variable 'r' with const-qualified type 'const int &''
+ccl_constexpr_fold(ref(Q, X), ref(Q, X1)) :- !, ccl_drop_constexpr(X, const, X1).
+ccl_constexpr_fold(rref(Q, X), rref(Q, X1)) :- !, ccl_drop_constexpr(X, const, X1).
 ccl_constexpr_fold(arr(N, E), arr(N, E1)) :- !, ccl_constexpr_fold(E, E1).
 ccl_constexpr_fold(T, T1) :- ccl_drop_constexpr(T, none, T1).
 ccl_has_constexpr(base(Q, _)) :- !, memberchk(constexpr, Q).
@@ -8731,6 +8736,19 @@ ccl_drop_constexpr(fn(R, Ps, V), Mode, fn(R1, Ps, V)) :- !, ccl_drop_constexpr(R
 ccl_drop_constexpr(memptr(C, Q, T), Mode, memptr(C, Q, T1)) :- !, ccl_drop_constexpr(T, Mode, T1).
 ccl_drop_constexpr(T, Mode, T1) :- compound(T), T =.. [F, A, U], !, ccl_drop_constexpr(U, Mode, U1), T1 =.. [F, A, U1].
 ccl_drop_constexpr(T, _, T).
+%% A TYPEDEF'S NAME THAT IS A REFERENCE DECLARES A REFERENCE (1.6.219; [dcl.typedef]/1, [dcl.ref]): `typedef int &IR;' and `IR r;' as a member, `IR f(IR a) {
+%% return a; }' and `IR t = g;' at file scope were `cannot bind to a value of unrelated type 'IR' (aka 'int &')' and `not_a_pointer(ref(...))', the name itself
+%% the type; its qualifiers are nothing. The program's declarations alone
+ccl_ref_named(T, T1) :- T = base(Q, [S]), nonvar(S), S = typedef(N), atom(N), ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_resolve_type(base([], [S]), R), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !, subtract(Q, [const, volatile], Q1), ccl_ref_words(R, Q1, T1).
+ccl_ref_named(fn(R, Ps, V), fn(R1, Ps, V)) :- !, ccl_ref_named(R, R1).
+ccl_ref_named(ptr(Q, T), ptr(Q, T1)) :- T = fn(_, _, _), !, ccl_ref_named(T, T1).
+ccl_ref_named(T, T).
+%% ... the declaration's words, `static' among them, stand on the innermost type, as `static int &r' has them
+ccl_ref_words(T, [], T) :- !.
+ccl_ref_words(base(Q, S), Ws, base(Q1, S)) :- !, append(Ws, Q, Q1).
+ccl_ref_words(fn(R, Ps, V), Ws, fn(R1, Ps, V)) :- !, ccl_ref_words(R, Ws, R1).
+ccl_ref_words(memptr(C, Q, T), Ws, memptr(C, Q, T1)) :- !, ccl_ref_words(T, Ws, T1).
+ccl_ref_words(T, Ws, T1) :- T =.. [F, Q, X], ccl_ref_words(X, Ws, X1), T1 =.. [F, Q, X1].
 ccl_apply_pointers([], T, T).
 ccl_apply_pointers([ptr(Q)|Ps], T0, T) :- ccl_apply_pointers(Ps, ptr(Q, T0), T).
 ccl_apply_pointers([memptr(C, Q)|Ps], T0, T) :- ccl_apply_pointers(Ps, memptr(C, Q, T0), T).   % a pointer to member: the class it belongs to, kept
@@ -8751,7 +8769,7 @@ ccl_array_wide(base(_, [typedef(N)])) :- atom(N), ccl_typedef_of(N, T), T = arr(
 
 %% a type name, in casts and sizeof
 ccl_type_name(Env, T) --> ccl_type_name_sto(Env, _, T).
-ccl_type_name_sto(Env, Sto, T) --> ccl_line(L), ccl_type_id(Env, Sto, Base, T0), { ccl_tn_defines(Base, L, 'a type specifier'), ccl_rows_whole(T0, L, none, T) }.
+ccl_type_name_sto(Env, Sto, T) --> ccl_line(L), ccl_type_id(Env, Sto, Base, T0), { ccl_tn_defines(Base, L, 'a type specifier'), ccl_rows_whole(T0, L, none, T1), ccl_ref_named(T1, T) }.
 ccl_type_id(Env, Sto, Base, T) --> { ccl_dep_mark(CG) }, ccl_decl_specs(Env, typename, Sto, Base), ccl_abstract_or_declarator(Env, Base, N, T0), { ccl_cc_take(CG, T0, T), N == anon, ccl_type_name_enum(Base), ccl_tn_negative(T) }.   % a type-id has an ABSTRACT declarator: `(std::vector<int>(n))' is a parenthesized functional cast of the variable n, where the declarator `(n)' was read, its name dropped, and the cast then found no operand (0.117; `(std::istream_iterator<int>(in))')
 
 %% A TYPE'S NAME THAT DEFINES A TYPE (1.6.204): C's is declared in the scope that the expression stands in (C17 6.2.1/4; ccl_tag_lifts/2), and C++

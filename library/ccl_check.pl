@@ -6278,11 +6278,12 @@ ck_c_decl_text(T0, D0, B, D) :- ck_c_ptr_glyph(T0, Q, T, G), !, ck_c_ptr_quals(Q
     ck_c_decl_text(T, D1, B, D).
 ck_c_decl_text(ref(_, T), D0, B, D) :- !, atom_concat('&', D0, D1), ck_c_decl_text(T, D1, B, D).   % C++'s `int &', `int *&' (1.6.14)
 ck_c_decl_text(rref(_, T), D0, B, D) :- !, atom_concat('&&', D0, D1), ck_c_decl_text(T, D1, B, D).
-ck_c_decl_text(memptr(C, _, T), D0, B, D) :- !, ( atom(C), catch(ck_cpp_class_text(C, CN), _, fail) -> true ; term_to_atom(C, CN) ), atomic_list_concat([CN, '::*', D0], D1), ck_c_decl_text(T, D1, B, D).   % `int S::*'
+ck_c_decl_text(memptr(C, Q, T), D0, B, D) :- !, ( atom(C), catch(ck_cpp_class_text(C, CN), _, fail) -> true ; term_to_atom(C, CN) ), ck_c_ptr_quals(Q, '*', P), ( ( D0 == '' ; P == '*' ; sub_atom(D0, 0, 1, _, '[') ) -> atom_concat(P, D0, D01) ; atomic_list_concat([P, ' ', D0], D01) ),
+    ( ( T = fn(_, _, _) ; T = arr(_, _) ) -> atomic_list_concat(['(', CN, '::', D01, ')'], D1) ; atomic_list_concat([CN, '::', D01], D1) ), ck_c_decl_text(T, D1, B, D).   % `int S::*', its own qualifiers after the glyph, `int (S::*const)(int)' (1.6.219)
 ck_c_decl_text(arr(N, T), D0, B, D) :- !, ck_c_bound_text(N, K),
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')[', K, ']'], D1) ; atomic_list_concat([D0, '[', K, ']'], D1) ),
     ck_c_decl_text(T, D1, B, D).
-ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ck_c_conv_text(R, CX), ( ck_c_nx(V) -> atom_concat(CX, ' noexcept', NX) ; NX = CX ),   % C++'s `void (*)() noexcept' (1.6.66)
+ck_c_decl_text(fn(R, Ps, V), D0, B, D) :- !, ck_c_params_text(Ps, V, PT), ck_c_conv_text(R, CX0), ck_c_mq_text(V, MQ), atom_concat(CX0, MQ, CX), ( ck_c_nx(V) -> atom_concat(CX, ' noexcept', NX) ; NX = CX ),   % C++'s `void (*)() noexcept' (1.6.66)
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')(', PT, ')', NX], D1) ; atomic_list_concat([D0, '(', PT, ')', NX], D1) ),
     ck_c_decl_text(R, D1, B, D).
 ck_c_decl_text(base(Q, S), D, B, D) :- ck_c_spec_text(S, B0), ( memberchk('_Atomic', Q) -> atomic_list_concat(['_Atomic(', B0, ')'], B1a) ; B1a = B0 ), ( ck_c_as_text(Q, AT) -> atomic_list_concat([AT, ' ', B1a], B1) ; B1 = B1a ), ( memberchk(volatile, Q) -> atom_concat('volatile ', B1, B2) ; B2 = B1 ), ( memberchk(const, Q) -> atom_concat('const ', B2, B) ; B = B2 ).   % `_Atomic(int)', as clang spells it (1.6.14)
@@ -6326,6 +6327,9 @@ ck_c_param_type(base(Q, [typedef(N)]), ptr([], E)) :- atom(N), catch(ccl_resolve
 ck_c_param_type(T, T).
 ck_c_variadic(V) :- ( V == true -> true ; nonvar(V), V = q(W, _), W == true ).
 ck_c_noproto(V) :- nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noproto, Ms).
+%% a member function type's own qualifiers, `void (S::*)() const &' (1.6.219)
+ck_c_mq_text(V, T) :- nonvar(V), V = q(_, Ms), is_list(Ms), findall(X, ( member(W, [const, volatile, '&', '&&']), memberchk(W, Ms), atom_concat(' ', W, X) ), Xs), Xs \== [], !, atomic_list_concat(Xs, T).
+ck_c_mq_text(_, '').
 ck_c_nx(V) :- ccl_lang(cpp), nonvar(V), V = q(_, Ms), is_list(Ms), memberchk(noexcept, Ms).
 ck_c_spec_text([typedef(K)], N) :- atom(K), ck_blktd_name(K, N), !.   % a C++ block's typedef as the block wrote it (1.6.67, cpp_blktd_named/3)
 ck_c_spec_text([typedef(N)], S) :- atom(N), ccl_lang(cpp), ck_cpp_record_name(N), ck_cpp_class_text(N, S0), !, S = S0.
@@ -6363,9 +6367,10 @@ ck_int_spelling(S, T) :- S \== [], subtract(S, [signed, unsigned, short, long, i
 %% A C++ CLASS AS CLANG'S MESSAGES SPELL IT (1.6.14): its namespaces and an instance's arguments, `ns::C', `TT<int>' (the
 %% function's own name's spelling, cpp_pf_class/2), a local class by its own name; a closure keeps its key. A class's key
 %% was its spelling: `TT.int'
-ck_cpp_record_name(N) :- ( catch(cpp_class_l(N, _), _, fail) -> true ; ck_cpp_local_name(N, _) -> true ; catch('$cpp_localst'(_-_-anon-_, N), _, fail) -> true ; catch(ccl_tag(N, _), _, fail), catch('$cpp_own_ns'(N, _), _, fail) ).   % a class, a local plain struct or union (1.6.14), or a plain struct of the program's in a namespace
+ck_cpp_record_name(N) :- ( catch(cpp_class_l(N, _), _, fail) -> true ; catch('$cpp_inst_fault'(N, _), _, fail) -> true ; ck_cpp_local_name(N, _) -> true ; catch('$cpp_localst'(_-_-anon-_, N), _, fail) -> true ; catch(ccl_tag(N, _), _, fail), catch('$cpp_own_ns'(N, _), _, fail) ).   % a class, a local plain struct or union (1.6.14), or a plain struct of the program's in a namespace
 ck_cpp_class_text(C, S) :- ck_cpp_local_name(C, Src), !, S = Src.
 ck_cpp_class_text(C, S) :- atom(C), sub_atom(C, _, _, _, ' (unnamed at '), !, S = C.   % spelled already
+ck_cpp_class_text(C, S) :- atom(C), catch('$cpp_inst_fault'(C, _), _, fail), '$cpp_iname'(N, As, C), findall(T, ( member(A, As), dr_ci_arg(A, T) ), Ts), length(As, K), length(Ts, K), !, dr_ci_name(N, N1), atomic_list_concat(Ts, ', ', TT), atomic_list_concat([N1, '<', TT, '>'], S).   % an instance whose body was refused, no class (1.6.219): `S<Inc.char>' in a note
 ck_cpp_class_text(C, S) :- atom(C), sub_atom(C, 0, _, _, 'local_'), ( catch('$cpp_localst'(_-K-anon-Ms, C), _, fail) ; catch('$cpp_localcls'(_-class(K, anon, _, Ms), C), _, fail) ), !, R =.. [K, anon, Ms], ir_anon_placed(base([], [R]), base(_, [typedef(S)])).   % a block's record of no name, by its key's place (1.6.219): it was the desugaring's name, `'const local_1_...''
 ck_cpp_class_text(C, S) :- \+ catch('$cpp_pf_closure'(C, _, _), _, fail), catch(cpp_pf_class(C, S0), _, fail), atom(S0), !, S = S0.
 %% ... a local class's, struct's or union's source name, as its function's local names hold it (cpp_local_note/3): `L', where
