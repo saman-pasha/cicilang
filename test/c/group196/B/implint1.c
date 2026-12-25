@@ -1,4 +1,3 @@
-/* 1.6.196: a declaration of no type, C89's implicit int */
-int a;
-const
-  x9 = 1;
+static s = 3;
+k(void) { return 1; }
+int f(void) { static q = 3; const r = 4; return q + r; }
