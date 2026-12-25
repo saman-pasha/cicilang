@@ -2630,18 +2630,13 @@ cpp_scalar_for_plain_class(RT0, RA) :- ( ( RT0 = ref(_, X) ; RT0 = rref(_, X) ) 
 %% one with an ellipsis are asked not
 cpp_class_arg_none(PT0, A) :- cpp_class_arg_none(PT0, A, copy).
 cpp_class_arg_none(PT0, A, How) :- nonvar(A), A \= init(_), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_class_of_type(PT, C), cpp_has_ctors(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, _), _, fail), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT),
-    ( cpp_record_type(AT) -> cpp_class_unmade(explicit, PT, AT) ; catch(ccl_resolve_type(AT, RA), _, fail), ( cpp_scalar_kind(RA) -> true ; RA = arr(_, _) ) ),
+    ( cpp_record_type(AT) -> cpp_other_class(PT, AT) ; catch(ccl_resolve_type(AT, RA), _, fail), ( cpp_scalar_kind(RA) -> true ; RA = arr(_, _) ) ),
     cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, Qs, Ps, _, _), Ms), \+ ( How == copy, memberchk(explicit, Qs) ), ( cpp_ctor_va_q(Qs) -> true ; Ps = [P|_], cpp_arity_fits(Ps, 1), cpp_param_type_of(P, PT2), \+ cpp_ctor_param_none(How, PT2, P, A, AT) ) ).
 %% ... A CAST'S CONSTRUCTOR TAKES A USER'S CONVERSION TOO (1.6.214; [dcl.init.general]/16.6.2: direct-initialization): `Par(s)' of `explicit Par(std::string_view)' over a
 %% `const char *s' was refused, valid C++: a library class's parameter is asked not, and one of the program's as its own copy-initialization
-cpp_ctor_param_none(How, PT0, P, A, AT) :- ( cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_record_type(PT) ->
-        ( catch(( cpp_rvalue_lref_pair(PT0, A) ; cpp_lvalue_lref_kind(PT0, A, _) ), _, fail) -> true
-        ; ( cpp_record_type(AT) -> cpp_class_unmade(implicit, PT, AT) ; true ), \+ ( How == cast, cpp_class_of_type(PT, CP), ( cpp_lib_class(CP) ; cpp_has_ctors(CP), \+ cpp_class_arg_none(PT, A) ) ) )
+cpp_ctor_param_none(How, PT0, P, A, AT) :- ( cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_record_type(PT) -> \+ ( cpp_record_type(AT), \+ cpp_other_class(PT, AT) ), \+ ( How == cast, cpp_class_of_type(PT, CP), ( cpp_lib_class(CP) ; cpp_has_ctors(CP), \+ cpp_class_arg_none(PT, A) ) )
     ; cpp_int_ptr_misfit([P], [A]) ).
 cpp_other_class(PT, AT) :- cpp_pointee_kind(PT, class(C)), cpp_pointee_kind(AT, class(D)), D \== C, \+ catch(cpp_derives(D, C), _, fail), \+ cpp_lib_class(D), \+ cpp_converts_out(D).
-%% ... or one whose conversion functions give other types (1.6.214): `Box(g)' of `Box(Id &)' over a `G' of `operator Id()'
-cpp_class_unmade(_, PT, AT) :- cpp_other_class(PT, AT), !.
-cpp_class_unmade(How, PT, AT) :- cpp_pointee_kind(PT, class(C)), cpp_pointee_kind(AT, class(D)), D \== C, \+ catch(cpp_derives(D, C), _, fail), \+ cpp_lib_class(D), \+ cpp_lib_class(C), \+ cpp_conv_by_any_(How, D, PT).
 %% ... AND AN RVALUE FOR A NON-CONST LVALUE REFERENCE (1.6.49; [dcl.init.ref]/5: an lvalue reference to a type that is not const,
 %% or const and volatile, binds an lvalue alone): `r(0)' and `r(g())' of `void r(int &)' over `int g()', `r(std::move(a))', `r(0)'
 %% of `void r(int *&)' and of `void r(int (&)[3])' and of `void r(const volatile int &)' -- a prvalue or an xvalue of a scalar, a

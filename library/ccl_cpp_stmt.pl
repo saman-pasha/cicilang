@@ -2293,7 +2293,7 @@ cpp_ref_class_unrelated(T, I, ref_unrelated_bind('non-const', RS, AS)) :-
     ccl_resolve_type(T, ref(_, X0)), \+ cpp_type_const(X0), ccl_resolve_type(X0, X), cpp_record_type(X), \+ cpp_type_const(X), cpp_ref_class_name(X0, C),
     ccl_lvalue_form(I),   % a name's, a member's, an element's and `*p''s form alone: a call is judged by the function that it chose (cpp_ref_call_value/3)
     ccl_type_of(I, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, U), cpp_record_type(U), cpp_ref_class_name(T1, C1), C1 \== C, \+ cpp_derives(C1, C),
-    \+ cpp_conv_to_lref(C1), \+ cpp_conv_const_lref(C1, _), !,
+    \+ cpp_conv_to_lref(C1), !,
     ir_type_aka(X, RS), ir_type_aka(U, AS).
 %% a class with a conversion function to an lvalue reference, written so or through the class's own alias of a reference type
 %% ... its own, a base's ([class.conv.fct]/1; [class.member.lookup]) or a conversion template of either, which may give one (1.6.214): `S &r = d;' over a D

@@ -886,3 +886,5 @@ refitem|r|refitem1.cpp|
 hidebase|r|hidebase1.cpp|
 hidebase|r|hidebase2.cpp|
 nrvoalias|r|nrvoalias1.cpp|-std=c++17
+msize|r|msize3.cpp|
+copycast|r|copycast3.cpp|

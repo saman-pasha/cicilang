@@ -14005,8 +14005,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `static_cast<Par>(s)` of `explicit Par(std::string_view)` over a `const char *s` were refused, `no matching conversion
   for functional-style cast`, valid C++: the rule of an argument that no constructor takes judged a cast as a
   copy-initialization. A library class's parameter is asked not. A scalar for a class that no constructor makes of it
-  has the words of its cast, `(Box)s` and `static_cast<Box>(s)`, with the candidates' notes, and a class whose
-  conversion functions give other types is one that nothing converts (`cpp_class_unmade/3`). A conversion function to a
+  has the words of its cast, `(Box)s` and `static_cast<Box>(s)`, with the candidates' notes. A conversion function to a
   const class's lvalue binds no reference that is not const: `no viable conversion from 'G' to 'S'`, its declaration
   noted (`cpp_conv_const_lref/2`), where it built and wrote through it. `castuser1.cpp` to `castuser4.cpp`. (1.6.214)
 - A CONVERSION FUNCTION'S TARGET BY ITS SCOPED NAME IS WHAT THE NAME NAMES (1.6.214; [over.match.conv]/1;
