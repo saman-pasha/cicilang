@@ -980,8 +980,11 @@ ccl_elem_elided(El, V) :- V \= init(_), ( ccl_record_elided(El, V) -> true ; cat
 %% a string literal is the value of an array of characters alone: of an array of records, of pointers or of arrays it is the first element's
 %% (1.6.196; C17 6.7.9/14, /20): `struct N n = {"ab", 1, "cd", 2, "xy", 9};' over `struct C c[2]' and `char m[2][2][3] = {"ab", "cd", "ef"};' were refused
 ccl_literal_of(E, V) :- ccl_string_item(V), catch(ccl_resolve_type(E, R), _, fail), ccl_is_integer(R).
-ccl_elide_record(MT, Is0, Sub, Rest) :- ccl_resolve_type(MT, MT1), ccl_members_of(MT1, Ms0), ccl_initialized_members(Ms0, Ms1),
+ccl_elide_record(MT, Is0, Sub, Rest) :- ccl_resolve_type(MT, MT1), ccl_members_of(MT1, Ms00), ccl_base_parts(MT1, Ms00, Ms0), ccl_initialized_members(Ms0, Ms1),
     ( MT1 = base(_, [union(_, _)]), Ms1 = [M1|_] -> Ms = [M1] ; Ms = Ms1 ), ccl_elide_members(Ms, Is0, Sub, Rest).
+%% ... a C++17 aggregate's direct bases before its members (1.6.218; [dcl.init.aggr]/2, /15): `S s[] = {1, 2, 3, 4};' over `struct S : B { int b; }' had four elements where clang++ has two, and `sizeof s' was wrong with no word
+ccl_base_parts(MT1, Ms, Ns) :- ( ccl_lang(cpp), catch(ccl_record_tag(MT1, N), _, fail), atom(N), ccl_nm_get('$ccl_cls_bs', N, Bs), is_list(Bs), \+ ( member(B, Bs), \+ B = base(_, _) ), \+ ( member(member(_, BN, _), Ms), atom(BN), sub_atom(BN, 0, _, _, '$base') )
+    -> findall(member(T, '$base', none), ( member(base(_, Q), Bs), T = base([], [typedef(Q)]), \+ ( catch(( ccl_resolve_type(T, R), ccl_members_of(R, BMs) ), _, fail), ccl_base_parts(R, BMs, []) ) ), Ps), append(Ps, Ms, Ns) ; Ns = Ms ).   % (the desugared record has its base's own member; an empty base takes no item)
 %% AN ITEM'S PLACE PASSES THE UNNAMED BIT-FIELDS (1.6.196; C17 6.7.9/9, [dcl.init.aggr]/8: the unnamed members take no part in an
 %% initialization): the first member at I0 or past it that a list's item can initialize. A local's list gave one to `int : 4' --
 %% `struct { int a; int : 4; int b; } z = { k, k + 1 };' had b zero --, and `int : 0' was `no member named 'anon''

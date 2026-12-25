@@ -2668,6 +2668,7 @@ dr_as_targ(base(Q, [typedef(tmpl(N, As))]), S) :- !, dr_as_name(tmpl(N, As), S0)
 dr_as_targ(A, S) :- ( cpp_is_type(A) -> ( catch(dr_as_type(A, S), _, fail) -> true ; ir_type_aka(A, S) ) ; dr_as_text(A, 0, S) ), !.
 %% the tree's text, in parentheses where the operator around it binds tighter (P)
 dr_as_text(paren(E), _, T) :- !, dr_as_text(E, 0, T0), atomic_list_concat(['(', T0, ')'], T).
+dr_as_text(paren_callee(E), P, T) :- !, dr_as_text(paren(E), P, T).   % (1.6.218)
 dr_as_text(int(N), _, T) :- dr_as_int(N, T), !.
 dr_as_text(uint(N), _, T) :- dr_as_int(N, V), !, atom_concat(V, 'U', T).
 dr_as_text(long(N), _, T) :- dr_as_int(N, V), !, atom_concat(V, 'L', T).
