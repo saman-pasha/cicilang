@@ -1706,7 +1706,7 @@ cpp_braced_args(N, [I], ['$paren_list'(TX, I)]) :- nonvar(I), I = init(_), nb_ge
     cpp_scalar_member_type(MT), \+ cpp_braced_unscalar(MT), ir_type_aka(MT, TX), !.
 cpp_braced_args(_, As, As).
 %% ... each scalar's item of an aggregate's list is asked as a braced scalar's is (1.6.214; [dcl.init.list]/7): `R(int n) : p{n, 1.5} { }' over `struct P { char c; int k; };' built
-cpp_narrow_marked(MT, Is, Js) :- catch(ccl_resolve_type(MT, R), _, fail), R = arr(_, ET), !, ( member(item(D, _), Is), D \== [], D \== none -> Js = Is ; findall(member(ET, e, none), member(_, Is), Ms), cpp_narrow_marks(Is, Ms, Js) ).
+cpp_narrow_marked(MT, Is, Js) :- catch(ccl_resolve_type(MT, R), _, fail), R = arr(_, ET), !, ( ( member(item(D, _), Is), D \== [], D \== none ; Is = [item(_, V0)], compound(V0), functor(V0, F, _), memberchk(F, [str, wstr, u8str, u16str, u32str]) ) -> Js = Is ; findall(member(ET, e, none), member(_, Is), Ms), cpp_narrow_marks(Is, Ms, Js) ).
 cpp_narrow_marked(MT, Is, Js) :- ( catch(( ccl_resolve_type(MT, R), R = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(MT, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Is), D \== [], D \== none ), ccl_members_of(R, Ms) ), _, fail) -> cpp_narrow_marks(Is, Ms, Js) ; Js = Is ).
 cpp_narrow_marks([item(D, V)|Is], [member(MT, _, _)|Ms], [item(D, V1)|Js]) :- !,
     ( nonvar(V), V = init(Sub) -> cpp_narrow_marked(MT, Sub, Sub1), V1 = init(Sub1) ; catch(cpp_braced_scalar_type(MT), _, fail), \+ cpp_braced_unscalar(MT) -> V1 = '$narrow_checked'(MT, V) ; V1 = V ), ( V1 == V, V \= init(_) -> Js = Is ; cpp_narrow_marks(Is, Ms, Js) ).

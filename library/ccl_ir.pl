@@ -114,7 +114,7 @@ ccl_ir_units(Units000, IR) :-
     ccl_log_open('$ir_fdefs'), ccl_log_open('$ir_gdefs'), nb_setval('$ir_vtg', []), ccl_log_open('$ir_tent'), nb_setval('$ir_tent_warns', []),               % a function's text is a global of its own (ccl_log_add/2): a list of every text so far was COPIED at each addition
     ir_drain_functions(Drains), ccl_items_note(Drains),                 % one drain per struct with an own array (below)
     ir_cpp_trace(phase(lowering)),
-    ( ( ir_anon_note(Units), ir_units(Units), ir_items(Drains) ) -> true ; ir_rc_phase(lowering) ),
+    ( ( ir_anon_note(Units), ir_rc_dflts, ir_units(Units), ir_items(Drains), ir_rc_dflts(end) ) -> true ; ir_rc_phase(lowering) ),
     ( ir_rc_on, ccl_lang(cpp), nb_current('$ir_errs', yes) -> ir_ce_file, ir_tdefs ; true ),   % the templates' own text beside another error too (1.6.214)
     ( ir_rc_on -> ir_rc_finish ; true ),                                % the unit's errors, each said (1.6.196)
     ( nb_current('$ir_errs', yes) -> true ; ccl_lang(cpp) -> true ; ir_undef_internals(Units0, Units), ir_wx(wx_unit(Units0)) ),   % the unit's end (1.6.214): after an error clang says none of its words
@@ -508,7 +508,7 @@ ir_trial_keys(['$ir_abicache', '$ir_addr_labels', '$ir_alabel_sigs', '$ir_aliase
 ir_trial_says(E) :- \+ ( E = error(not_lowered(W), _), compound(W), arg(1, W, N), atom(N), sub_atom(N, 0, _, _, '__builtin_') ), catch(dr_error_worded(E), _, fail).   % ... a builtin that clang may know and this compiler not is no fault of the program's
 ir_items([]).
 ir_items([I|Is]) :- ( nb_current('$cpp_trace', yes) -> ir_item_name(I, W0), ir_mem(M), write(lower(W0, M)), nl, flush_output ; true ),   % under the C++ trace, each item as it is taken, with the heap and the store in KB: which one a silent runaway is in
-    ( ir_rc_on -> ir_rc_item(I, Is) ; catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)
+    ir_rc_dflts(I), ( ir_rc_on -> ir_rc_item(I, Is) ; catch(\+ \+ ir_item(I), E, ir_item_error(I, E)) -> true ; ir_item_name(I, W), ir_fail(item(W)) ), ir_items(Is).   % INSIDE `\+ \+': an item's text goes to the globals, and every intermediate of its lowering is reclaimed (cocolog reclaims on backtracking and by nothing else)
 %% the phases named under the C++ trace, so a run killed for its memory says which pass it was in
 ir_cpp_trace(T) :- ( nb_current('$cpp_trace', yes) -> ir_mem(M), write(T-M), nl, flush_output ; true ).
 ir_mem(kb(G, S)) :- ( catch(( statistics(globalused, G0), statistics(store_used, S0) ), _, fail) -> G is G0 // 1024, S is S0 // 1024 ; G = 0, S = 0 ).   % cocolog 1.2.13's honest instrument (the process's RSS reads low on Darwin after a remap)
@@ -3096,7 +3096,7 @@ ir_part_pointee(T, X) :- ccl_resolve_type(T, R), ( R = ptr(_, X) -> true ; R = a
 ir_src_type(E, T) :- ( ir_part_type(E, T) -> true ; ccl_type_of(E, T), T \== unknown ).
 %% C++'S STRING LITERAL FOR A POINTER TO ITS OWN CHARACTERS (1.6.214; [conv.qual], removed by C++11; clang's -Wwritable-strings, on by default): `char *s = "abc"' was taken with no word
 ir_writable_str(E, T) :- ( ccl_lang(cpp), \+ cpp_c_built_as_cpp, \+ ( nb_current('$ir_fn', F), atom(F), cpp_ctext_name(F) ), ir_writable_lit(E, T, A) -> ir_warn(writable_str(A, E)) ; true ).
-ir_writable_lit(E, T, A) :- nonvar(E), ( E = str(_) ; E = wstr(_) ), !, catch(( ccl_resolve_type(T, ptr(_, P0)), ccl_resolve_type(P0, base(Q, _)) ), _, fail), \+ memberchk(const, Q), catch(ir_type_aka(T, A), _, fail).
+ir_writable_lit(E, T, A) :- nonvar(E), ( E = str(_) ; E = wstr(_) ), !, catch(( ccl_resolve_type(T, ptr(_, P0)), ccl_resolve_type(P0, base(Q, Ws)) ), _, fail), \+ ( member(Cv, [const, volatile]), memberchk(Cv, Q) ), ( E = str(_) -> Ws == [char] ; \+ memberchk(Ws, [[char], [int], [short], [long]]) ), catch(ir_type_aka(T, A), _, fail).
 ir_ptr_site_check(_, E, _, T) :- ir_is_bool(T), ir_never_null(E, K, N), !, ir_warn(ptr_bool(K, N)).   % ... an address for a truth value (1.6.196): `_Bool b = &x;', an array and a function too, always true
 ir_ptr_site_check(Site, E, ET, T) :- ir_nullptr_clash(E, ET, T), !, ir_site(Site, E, ir_no_conversion(ET, T)).
 ir_ptr_site_check(Site, E, ETv, T) :- ( ir_part_type(E, ETp) -> ET = ETp ; ET = ETv ),
