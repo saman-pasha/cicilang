@@ -2911,7 +2911,7 @@ ccl_redef_line(declare(L, _), L).
 %% word, and the lowering keeps one of it -- in a process that loaded two macro files of one type macro's predicate
 %% (RULES.md's Not done: two macro files that define one predicate), `hdrinst.c' over `<vector.pl>' after a read over
 %% `tvector.pl' made `vector_int_len' in its own header and again in its file
-ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ( N == main -> ccl_main_soft(Sto, fn(Ret, Ps, V), F, L) ; true ), ccl_redef_storage(fn, N, Sto, F, L), ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L), ccl_redef_see(bl, N, none), ( ccl_mv_marked(function(L, Sto, Ret, N, Ps, V, Body)) -> ccl_mv_key(Ret, N, NK) ; NK = N ), ccl_redef_name(fn, NK, F, L), ccl_scd_fn(Ps, Body, F, L) ; true ).
+ccl_redef_check(function(_, Sto, Ret, N, Ps, V, Body), F, L) :- !, ( atom(N), Body \== none, Sto \== linkonce -> ccl_redef_storage(fn, N, Sto, F, L), ccl_redef_fn_check(N, fn(Ret, Ps, V), F, L), ccl_redef_see(bl, N, none), ( ccl_mv_marked(function(L, Sto, Ret, N, Ps, V, Body)) -> ccl_mv_key(Ret, N, NK) ; NK = N ), ccl_redef_name(fn, NK, F, L), ccl_scd_fn(Ps, Body, F, L) ; true ).
 ccl_redef_check(declaration(_, Sto, Base, Ds), F, L) :- !, ccl_redef_tags(Base, F, L), ( Sto == linkonce -> true ; ccl_redef_objects(Ds, Sto, F, L) ).
 ccl_redef_check(typedef(_, Ds), F, L) :- !, ( Ds = [var(_, T, _)|_] -> ccl_redef_tags(T, F, L) ; true ), ccl_redef_typedefs(Ds, F, L).
 ccl_redef_check(declare(_, Base), F, L) :- ccl_redef_tags(Base, F, L).
@@ -2926,7 +2926,6 @@ ccl_redef_words(_, N0, _, _, ['redefinition of \'', N, '\'']) :- ccl_ovl_written
 %% an object with an initializer is its definition (C17 6.9.2/1), `extern' or not; a tentative one is none
 ccl_redef_objects([], _, _, _).
 ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L) :-
-    ( N == main, Sto \== typedef, ccl_redef_fn_type(T) -> ccl_main_soft(Sto, T, F, L) ; true ),
     ( atom(N), Sto \== typedef, Sto \== linkonce -> ( ccl_redef_fn_type(T) -> SK = fn ; SK = obj ), ( SK == obj, ccl_redef_seen(ot, N, OT), \+ ccl_redef_obj_compat(OT, T) -> true ; ccl_redef_storage(SK, N, Sto, F, L) ) ; true ),   % ... one of another type is told by its type alone
     ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_obj_type(N, T, Sto, Init, F, L), ccl_redef_see(bl, N, none) ; atom(N), Sto \== typedef, Sto \== linkonce -> ccl_redef_fn_check(N, T, F, L), ccl_redef_see(bl, N, none) ; true ),
     ( atom(N), Init \== none, Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_name(obj, N, F, L) ; atom(N), Sto \== typedef -> ccl_redef_alias(N, T, Sto, F, L) ; true ),
@@ -2975,23 +2974,8 @@ ccl_redef_obj_type(N, T, Sto, Init, F, L) :-
 %% declaration after it is found as before
 ccl_redef_prev(_, N, _, sd(N, here(F, L), scope, 'previous declaration is here', none)) :- ccl_redef_seen(bl, N, h(F, L)), !.
 ccl_redef_prev(_, _, Pv, Pv).
-%% THE PROGRAM'S ENTRY HAS RULES OF ITS OWN (1.6.214; C17 5.1.2.2.1, 6.7.4/4, [basic.start.main]/2 and /3; clang's Sema::CheckMain): `void main() {}',
-%% `static int main()', `int main(char c, char **v)', `int main(int, char **, char **, int)' and a global `int main;' were each built with no word.
-%% In C++ each is an error, its result `int' alone; in C the parameters' types and `inline' are, and the result, `static', an ellipsis, one
-%% parameter and a variable of the name are the -Wmain warnings (ir_main_warn/4). An `int' of any qualifiers and a `char **' with any const fit, a Darwin
-%% target's fourth parameter is a `char **'; a declaration with no prototype has no parameter to ask, and a freestanding build has no such function
-ccl_main_errs(Sto, T, Ws) :- \+ catch(pp_fflag_macro('__STDC_HOSTED__', '0'), _, fail), catch(ccl_resolve_type(T, fn(R, Ps, V)), _, fail), !, findall(W, ccl_main_err(Sto, R, Ps, V, W), Ws).
-ccl_main_errs(_, _, []).
-ccl_main_err(Sto, _, _, _, ['\'main\' is not allowed to be declared ', Sto]) :- ( Sto == inline ; ccl_lang(cpp), memberchk(Sto, [static, constexpr]) ).
-ccl_main_err(_, R, _, _, ['\'main\' must return \'int\'']) :- ccl_lang(cpp), \+ ccl_main_int(R, []).
-ccl_main_err(_, _, Ps, V, W) :- V \== q(false, [noproto]), length(Ps, N), ( N > 3, \+ ( N =:= 4, ccl_main_darwin ), W = ['too many parameters (', N, ') for \'main\': must be 0, 2, or 3'] ; nth1(I, Ps, P), I =< 4, ( I =:= 4 -> N =:= 4, ccl_main_darwin ; true ), arg(1, P, T),
-        \+ ( I =:= 1 -> ccl_main_int(T, _) ; ccl_main_argv(T) ), nth1(I, [first-'argument count', second-'argument array', third-environment, fourth-'platform-specific data'], O-K), ( I =:= 1 -> S = 'int' ; S = 'char **' ), W = [O, ' parameter of \'main\' (', K, ') must be of type \'', S, '\''] ).
-ccl_main_darwin :- catch(pp_os(darwin), _, fail).
-ccl_main_soft(Sto, T, F, L) :- ccl_main_errs(Sto, T, Ws), forall(member(W, Ws), ccl_refuse_on(F, L, W, none)).
-%% a type that does not resolve, an unknown name's, has its own word
+%% the program's entry gives an `int', of any qualifiers, or a type that does not resolve, whose unknown name has its own word (1.6.214)
 ccl_main_int(T, Q) :- ( catch(ccl_resolve_type(T, T1), _, fail) -> T1 = base(Q0, [int]), findall(X, ( member(X, Q0), memberchk(X, [const, volatile, atomic]) ), Q1), ( var(Q) -> true ; Q1 == Q ) ; true ), !.
-ccl_main_argv(T) :- ( catch(ccl_resolve_type(T, T1), _, fail) -> ( T1 = ptr(_, P) ; T1 = arr(_, P) ), ccl_main_const_ptr(P) ; true ), !.
-ccl_main_const_ptr(P) :- catch(ccl_resolve_type(P, ptr(Q1, C)), _, fail), subtract(Q1, [const], []), catch(ccl_resolve_type(C, base(Q2, [char])), _, fail), subtract(Q2, [const], []).
 %% A FUNCTION DECLARED AGAIN WITH ANOTHER TYPE (1.6.77; C17 6.7/4, 6.7.6.3/15), clang's `conflicting types for 'f'' at the
 %% later declaration or definition's line: another result, another count of parameters, an ellipsis on one side; a
 %% prototype that one side leaves out is compatible (ccl_canon_compat/2). The table ft holds the first

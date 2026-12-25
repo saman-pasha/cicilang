@@ -29084,7 +29084,7 @@ in the first topic (The ccllib gate).
   undeclared identifier` or `no member named`. A static member function through an object, `int (*q)() = s.h;`, is its
   address. Fixture `J/novalue1.cpp`. (1.6.214)
 - THE PROGRAM'S ENTRY HAS RULES OF ITS OWN (1.6.214; C17 5.1.2.2.1, 6.7.4/4, [basic.start.main]/2, /3; clang's
-  Sema::CheckMain; `ccl_main_errs/3`, `ccl_main_err/5`, `ir_main_warn/4`, `cpp_main_c_warn/1`): a parameter of `main` that is
+  Sema::CheckMain; `ir_main_check/5`, `ir_main_object/1`, `cpp_main_c_warn/1`): a parameter of `main` that is
   no `int` and no `char **`, more than three -- a Darwin target's four -- and `inline` are errors in C and in C++; a result
   that is no `int`, `static` and a global variable of the name are C++'s errors and C's warnings, `[-Wmain-return-type]` and
   `[-Wmain]`; an ellipsis, one parameter alone, `_Noreturn` and `extern "C"` are the warnings of both. An `int` of any
