@@ -11750,7 +11750,8 @@ ir_switch_bad(L) :- nb_current('$cpp_rc_cases', RLs), memberchk(L, RLs).
 %% 1: ...; }', `switch (n)' over C's `const int n', no case at all -- says `no case matching constant switch condition 'V'', of no
 %% flag; such a switch, a case matching or not, says no enumeration's word, as clang computes the constant only where no default
 %% stands (HasConstantCond). It was not said
-ir_switch_const(E, T0, V) :- catch(ccl_const_eval(E, V0), _, fail), ir_switch_num(V0), ir_switch_conv(T0, V0, V).
+ir_switch_const(E0, T0, V) :- ir_cfold(E0, E), catch(ccl_const_eval(E, V0), _, fail),   % a block's const integer object by its value (1.6.236)
+    ir_switch_num(V0), ir_switch_conv(T0, V0, V).
 ir_switch_conv(T0, V0, V) :- ( catch(( ccl_promote(T0, P1), ccl_resolve_type(P1, PT), ccl_cast_shape(PT, Bits, Signed), Signed \== bool, ccl_w_wrap(V0, Bits, Signed, W) ), _, fail), ir_switch_num(W) -> V = W ; V = V0 ).
 ir_switch_num(V) :- ( integer(V) -> true ; nonvar(V), V = big(A), atom(A) ).   % ... a value past the engine's integers too, `switch (-1ul)''s 18446744073709551615 (1.6.183)
 ir_warn_at(L, W) :- ( integer(L), L > 0, nb_current('$ir_line', L0) -> nb_setval('$ir_line', L), ir_warn(W), nb_setval('$ir_line', L0) ; ir_warn(W) ).

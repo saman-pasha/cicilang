@@ -502,7 +502,7 @@ ck_function(L, Ret, Name, Params0, Body0) :-
     ck_walk_body(Body1, St0, St1),
     (   St1 == dead -> ck_return_type_inferred(Name, Ret, L, Body1)
     ;   NR == yes -> ck_body_end_line(L, Body1, EL), nb_setval('$ck_line', EL), ck_display_name(Name, DN), ck_fail(noreturn_returns, DN, function_end(L))
-    ;   ( ck_cl_covers(Body1, Params) -> true ; catch(ir_cfg_ends(Body1), _, fail) -> true ; ck_return_type_warn(Name, Ret, L) ), nb_setval('$ck_ret_class', other), nb_setval('$ck_ret_fields', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_leave_end(Os), ck_complete_owners(Os, function_end), ck_complete_ties(Os, function_end), ck_leaks_all(St1r, function_end) ),
+    ;   ( ck_cl_covers(Body1, Params) -> true ; catch(ir_cfg_ends(Body1), _, fail) -> true ; catch(ck_cl_pruned_ends(Body1, Params), _, fail) -> true ; ck_return_type_warn(Name, Ret, L) ), nb_setval('$ck_ret_class', other), nb_setval('$ck_ret_fields', other), ck_released_out(St1, St1r), St1r = st([fr(Os, _)]), ck_leave_end(Os), ck_complete_owners(Os, function_end), ck_complete_ties(Os, function_end), ck_leaks_all(St1r, function_end) ),
     ck_released_done(Name),
     ccl_scope_pop.
 %% C'S NON-VOID FUNCTION WHOSE END A PATH REACHES (1.6.105; C17 6.9.1/12, undefined where the caller uses the value; clang's CFG
@@ -563,6 +563,48 @@ ck_cl_covered(E, Is) :- nb_current('$ck_cl_words', yes), ( nb_current('$ck_cl_ty
 %% the locals' types of a function, by their names, each declared once
 ck_cl_covers(B, Ps) :- ck_sub_term(X, B), nonvar(X), X = switch(_, _, _), !, findall(N-T, ( ( member(P, Ps), ( P = param(T, N) ; P = param(T, N, _) ) ; ck_sub_term(V, B), nonvar(V), V = var(N, T, _) ), atom(N) ), NTs0),
     findall(N-T, ( member(N-T, NTs0), \+ ( member(N-T1, NTs0), T1 \== T ) ), NTs), nb_setval('$ck_cl_types', NTs), nb_setval('$ck_cl_words', yes), ( catch(ck_cl_ends(B), _, fail) -> R = yes ; R = no ), nb_setval('$ck_cl_words', no), nb_setval('$ck_cl_types', []), R == yes.
+%% ... NOR AN END THAT A CONSTANT CONDITION CUTS OFF (1.6.236; clang's CFG leaves out the edge that a constant never takes): `if (1) return a;', and `const int one = 1; while (one)
+%% { ... }' at a function's end, whose const integer object is its value in its block, were `non-void function does not return a value'. The body is asked again with
+%% each such branch gone and each such name its value; a branch that holds a label stays
+ck_cl_pruned_ends(B, Ps) :- ck_cl_prune(B, [], B1), B1 \== B, ( ck_cl_covers(B1, Ps) -> true ; ir_cfg_ends(B1) -> true ; ir_clang_rules(ck_cl_ends(B1)) -> true ; \+ ( ck_sub_term(X, B1), nonvar(X), ( X = return(_) ; X = return(_, _) ; X = expr(_, E), catch(ck_noreturn_call(E), _, fail) ) ), nb_setval('$ck_live_return', no), fail ).   % the word of no path, where the branch that returned is gone
+ck_cl_prune(block(Is), Env, block(Js)) :- is_list(Is), !, ck_cl_prune_list(Is, Env, Js).
+ck_cl_prune(if(L, C, T, E), Env, S) :- !, ck_cl_named(C, Env, C1), ck_cl_prune(T, Env, T1), ( E == none -> E1 = none ; ck_cl_prune(E, Env, E1) ),
+    (   ck_cl_const(C1, V), ( V =\= 0 -> Out = E, S0 = T1 ; Out = T, ( E1 == none -> S0 = block([]) ; S0 = E1 ) ), \+ ck_inner_label(Out) -> S = S0 ; S = if(L, C1, T1, E1) ).
+ck_cl_prune(while(L, C, B), Env, while(L, C1, B1)) :- !, ck_cl_valued(C, Env, C1), ck_cl_prune(B, Env, B1).
+ck_cl_prune(do(L, B, C), Env, do(L, B1, C1)) :- !, ck_cl_valued(C, Env, C1), ck_cl_prune(B, Env, B1).
+ck_cl_prune(for(L, I, C, St, B), Env, for(L, I, C1, St, B1)) :- !, ( I = decl(Bs, Vs) -> ck_cl_consts(Bs, Vs, Env, Env1) ; Env1 = Env ), ( C == none -> C1 = none ; ck_cl_valued(C, Env1, C1) ), ck_cl_prune(B, Env1, B1).
+ck_cl_prune(switch(L, C, B), Env, S) :- !, ck_cl_named(C, Env, C1), ck_cl_prune(B, Env, B1),
+    ( B1 = block(Is), ck_cl_const(C1, V), ck_cl_from(Is, V, Js) -> S = do(L, block(Js), int(0)) ; S = switch(L, C1, B1) ).   % a constant's: the statements from its case on, a break their end
+ck_cl_prune(case(L, V, B), Env, case(L, V, B1)) :- !, ck_cl_prune(B, Env, B1).
+ck_cl_prune(default(L, B), Env, default(L, B1)) :- !, ck_cl_prune(B, Env, B1).
+ck_cl_prune(label(L, N, B), Env, label(L, N, B1)) :- !, ck_cl_prune(B, Env, B1).
+ck_cl_prune(S, _, S).
+ck_cl_prune_list([], _, []).
+ck_cl_prune_list(['$splice'(Ds)|Is], Env, Js) :- is_list(Ds), !, append(Ds, Is, Is1), ck_cl_prune_list(Is1, Env, Js).   % a C++ declaration's declarators
+ck_cl_prune_list([I|Is], Env, [J|Js]) :- ( I = declaration(_, _, Bs, Vs) -> J = I, ck_cl_consts(Bs, Vs, Env, Env1) ; ck_cl_prune(I, Env, J), Env1 = Env ), ck_cl_prune_list(Is, Env1, Js).
+%% ... the names that a declaration gives, each with its value or with none
+ck_cl_consts(_, [], Env, Env).
+ck_cl_consts(Bs, [V|Vs], Env0, Env) :- ( V = var(N, T, I), atom(N) -> ( Bs = base(Q, _), memberchk(const, Q), \+ memberchk(volatile, Q), T = base(_, S), I \== none, catch(ccl_is_integer(T), _, fail), ck_cl_named(I, Env0, I1), ck_cl_const(cast(base([], S), I1), X) -> Env1 = [N-cast(base([], S), int(X))|Env0] ; Bs = base(Q, _), memberchk(const, Q), \+ memberchk(volatile, Q), I \== none, catch(ccl_is_float(T), _, fail), ck_cl_named(I, Env0, I1), catch(ccl_const_fp(I1, X), _, fail) -> Env1 = [N-float(X)|Env0] ; Env1 = [N-none|Env0] ) ; Env1 = Env0 ), ck_cl_consts(Bs, Vs, Env1, Env).
+ck_cl_const(E, V) :- catch(ccl_const_eval(E, V0), _, fail), integer(V0), !, V = V0.
+ck_cl_const(float(X), V) :- ( X =:= 0 -> V = 0 ; V = 1 ).
+%% ... the items of a switch's block that a constant's case, or the default, begins, their labels off; none where a label of another statement holds one
+ck_cl_from(Is, V, Js) :- \+ ( member(I, Is), ck_cl_bare(I, S), ck_inner_label(S) ), \+ ( member(I, Is), ck_cl_label(I, C, _), C \== default, \+ ck_cl_const(C, _) ),
+    ( ck_cl_after(Is, V, Js0) -> true ; ck_cl_after(Is, default, Js0) -> true ; Js0 = [] ), findall(S, ( member(I, Js0), ck_cl_bare(I, S) ), Js).
+ck_cl_after([I|Is], V, Js) :- ( ck_cl_label(I, C, _), ( C == default -> V == default ; V \== default, ck_cl_const(C, V) ) -> Js = [I|Is] ; ck_cl_after(Is, V, Js) ).
+ck_cl_label(case(_, C, _), C, x).
+ck_cl_label(default(_, _), default, x).
+ck_cl_label(case(_, _, S), C, X) :- ck_cl_label(S, C, X).
+ck_cl_label(default(_, S), C, X) :- ck_cl_label(S, C, X).
+ck_cl_bare(case(_, _, S), T) :- !, ck_cl_bare(S, T).
+ck_cl_bare(default(_, S), T) :- !, ck_cl_bare(S, T).
+ck_cl_bare(S, S).
+ck_cl_valued(C, Env, C2) :- ck_cl_named(C, Env, C1), ( C1 \== C, ck_cl_const(C1, V) -> C2 = int(V) ; C2 = C1 ).
+ck_cl_named(E, [], E) :- !.
+ck_cl_named(id(N), Env, E) :- !, ( memberchk(N-V, Env), V \== none -> E = V ; E = id(N) ).
+ck_cl_named(E, _, E) :- ( \+ compound(E) ; E = addr(_) ; E = str(_) ), !.
+ck_cl_named(E, Env, E1) :- E =.. [F|As], ck_cl_named_l(As, Env, Bs), E1 =.. [F|Bs].
+ck_cl_named_l([], _, []).
+ck_cl_named_l([A|As], Env, [B|Bs]) :- ck_cl_named(A, Env, B), ck_cl_named_l(As, Env, Bs).
 %% THE FUNCTION'S FORM, BEFORE THE WALK (1.6.76), in clang's words at the first by its line (a stable sort keeps a line's
 %% order): a name that one block declares twice, or that the body's own block declares again beside a parameter of the
 %% name -- `redefinition of 'a'' (C17 6.7/3, [basic.scope.block]/2; C++'s for-statement's declaration beside its body's
@@ -1042,7 +1084,14 @@ ck_param_owners([param(T, N)|Ps], Os) :-
     ;   ck_is_pointer_type(T) -> ( \+ ck_arr_ptr(N), ck_pointee_fields(N, T, Fs) -> ( ck_this_marker(T, fresh) -> Mode = garbage ; Mode = complete ), ck_field_states(Fs, Mode, FOs) ; FOs = [] ), append([N-borrow(N)|FOs], Os0, Os)
     ;   ccl_resolve_type(T, arr(_, _)) -> Os = [N-borrow(N)|Os0]
     ;   ck_var_fields(N, T, Fs), Fs \== [] -> ck_field_states(Fs, complete, FOs), append(FOs, Os0, Os)   % a struct by value with owners inside: theirs to consume (a moved string)
+    ;   nb_current('$ck_ret_tie', RT), RT \== none, ck_carries_type(T), \+ ck_type_drop(T, _) -> ( ck_param_places(T, N, Ks), Ks \== [] -> ck_note_holder(N), findall(K-borrow(N), member(K, Ks), KOs), append(KOs, Os0, Os) ; Os = [N-borrow(N)|Os0] )   % a struct by value that carries a plain pointer, under a result's tie (1.6.236): it holds the caller's borrow, as a pointer is one -- `struct L f(struct L l, struct L m) tie l { return m; }' was taken
     ;   Os = Os0 ).
+%% ... the plain pointers of a record of the program, by their keys, `m.n', `m.in.n' (1.6.236): a store into one replaces it alone. None of a record whose pointers have no such
+%% key, a union's or an array's
+ck_param_places(T, N, Ks) :- ccl_resolve_type(T, base(_, [struct(Tag, _)])), \+ ck_view_type(T), \+ ( ccl_lang(cpp), ( Tag == anon -> true ; atom(Tag), ck_library_class(Tag) ) ), ccl_members_of(T, Ms), ck_param_places_(Ms, N, Ks).
+ck_param_places_([], _, []).
+ck_param_places_([member(MT, F, _)|Ms], N, Ks) :- F \== '$vptr', ck_carries_type(MT), !, atom(F), F \== anon, atomic_list_concat([N, '.', F], K), ( ck_is_pointer_type(MT) -> Ks = [K|Ks1] ; ck_param_places(MT, K, K0), K0 \== [], append(K0, Ks1, Ks) ), ck_param_places_(Ms, N, Ks1).
+ck_param_places_([_|Ms], N, Ks) :- ck_param_places_(Ms, N, Ks).
 %% the ties of the parameters, in order: the fields' (a struct's members tied
 %% to earlier members, in what an own or a plain pointer parameter points to,
 %% or a struct given by value), then the parameter's own, to an earlier one
