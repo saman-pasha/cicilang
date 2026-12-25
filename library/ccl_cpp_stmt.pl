@@ -410,7 +410,7 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
     cpp_type(Ret, T), ccl_gensym('$tmp', Tmp), cpp_stmt(Ctx, block([declaration(L, none, T, [var(Tmp, T, init(Items))]), expr(L, id(Tmp))]), block(Ss)), cpp_temp_elide(stmt_expr(block(Ss)), E2).
 cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', Ret), Ret \== none, !,
     findall(V, member(item(_, V), Items), Vs0), cpp_exprs(Ctx, Vs0, Vs), ( Vs = [V1], cpp_braced_scalar_type(Ret) -> Vs0 = [V0r], cpp_enum_raw_call(V0r, cpp_return_int_ptr(V1)), cpp_braced_warn(ret, V0r), cpp_item_at(V0r, cpp_narrow_check(Ret, V1)) ; true ),   % a scalar's braced result (1.6.75), at its value's line (1.6.122)
-    (   cpp_class_of_type(Ret, C), cpp_has_ctors(C) -> cpp_temporary(Ret, C, Vs, E0)
+    (   cpp_class_of_type(Ret, C), cpp_has_ctors(C) -> cpp_list_temporary(Ret, C, Vs, E0)
     ;   cpp_class_of_type(Ret, C), cpp_class_l(C, cls(_, Data, _, _, _)), member(member(MT, _, _), Data), cpp_class_of_type(MT, MC), cpp_has_ctors(MC)   % AN AGGREGATE WHOSE MEMBER CONSTRUCTS is built member by member (cpp_aggregate_inits, 0.41's road for a local): the tree's `return _InsertReturnType{end(), false, _NodeHandle()}' put a `__tree_iterator' into a `__tree_const_iterator' member bitwise, where its converting constructor was meant
     ->  cpp_type(Ret, T), ccl_gensym('$ret', Tmp), ccl_declare(Tmp, T), cpp_aggregate_vals(Data, Vs, id(Tmp), L, Inits),
         append([declaration(L, none, T, [var(Tmp, T, none)])|Inits], [expr(L, id(Tmp))], Ss), E0 = stmt_expr(block(Ss))
@@ -2875,7 +2875,7 @@ cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT,
 cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), cpp_trivial_default(MC), !, cpp_zero_fill(MT, Place, L, Inits, Rest).   % `m{}' OF A CLASS WHOSE DEFAULT CONSTRUCTOR IS DEFAULTED AND HAS NOTHING TO DO is value-initialized, its bytes zero ([dcl.init.list]/3.5, [dcl.init]/8; 0.201): the constructor road named an implicit constructor that is never made -- <mdspan>'s `__extents_{}' -- and an empty class's byte is no byte to write (cpp_zero_fill)
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), '$cpp_inst'(MC, inst(initializer_list, [_])), \+ ( Items = [item(_, V1)], cpp_class_of_type_of(V1, MC) ), !, cpp_il_item(MT, init(Items), E1), cpp_member_from(MT, Place, E1, L, Inits, Rest).   % A LIST OF LISTS' ELEMENT, a list with an array of its own (1.6.214; [dcl.init.list]/3.6): `std::initializer_list<std::initializer_list<int>> b = {{1, 2}, {3}};' was `not lowered yet: member_not_constructed(...)'
 cpp_member_from(MT, Place, init(Items), L, [S|Rest], Rest) :- cpp_class_of_type(MT, MC), cpp_has_ctors(MC), !,
-    ( cpp_il_ctor_for(MC, Items, ET) -> cpp_init_list(ET, Items, IL), Args = [IL] ; findall(V, member(item(_, V), Items), Args) ),
+    ( cpp_il_ctor_for(MC, Items, ET) -> cpp_init_list(ET, Items, IL), Args = [IL] ; findall(V, member(item(_, V), Items), Args), ( Args \== [], nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(MC) -> cpp_at_line(L, cpp_braced_ctor_narrow(MC, Args)) ; true ) ),   % (its items narrow not, 1.6.214)
     length(Args, NA), ( cpp_ctor(MC, Args, CName) -> true ; cpp_refuse(L, member_not_constructed(MC, NA)) ), cpp_fill_defaults(CName, Args, Args1), S = expr(L, call(id(CName), [addr(Place)|Args1])).
 %% A PRVALUE OF THE MEMBER'S OWN CLASS IS CONSTRUCTED IN THE MEMBER ([dcl.init.aggr]/4.2, [class.copy.elision]/1, C++17; 0.121): `Wrap<S>{S(9)}' runs S's constructor once, over the member's address -- no copy or
 %% move constructor runs for it (it moved, and a program that counts its moves printed one more than C++17 does). The constructor call that built the temporary (cpp_temporary) is retargeted from the temporary to the
@@ -3059,7 +3059,7 @@ cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param
     findall(E, member(item(_, E), Items), Es),
     (   '$cpp_inst'(C, inst(initializer_list, [ET])) -> cpp_init_list(ET, Items, A10)
     ;   cpp_il_braced(C, Items, ET2) -> cpp_init_list(ET2, Items, IL), cpp_temporary(base([], [typedef(C)]), C, [IL], A10)   % a class WITH an initializer_list constructor takes the braced argument through it first ([over.match.list]; 0.117): `f({"a", "b"})' over a vector<string>
-    ;   cpp_temporary(base([], [typedef(C)]), C, Es, A10) ),
+    ;   cpp_list_temporary(base([], [typedef(C)]), C, Es, A10) ),
     ( cpp_param_ref(PT, PTr), PTr \= ref(_, _), PTr \= rref(_, _) -> cpp_byval_arg(C, A10, A1) ; A1 = A10 ),   % BY VALUE THE TEMPORARY IS THE PARAMETER (0.206), the caller's to destroy (0.207, cpp_byval_arg/3): `g({5, 6})' over `int g(std::vector<int>)' freed the buffer twice when the callee destroyed it too
     cpp_copies_(Ps, As, Bs).
 %% A BRACED ARGUMENT TO A PLAIN STRUCT OR UNION PARAMETER, by value or bound to a reference to const, is a compound
@@ -3235,7 +3235,7 @@ cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), '$cpp_inst'(C, ins
 cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), cpp_has_ctors(C), cpp_il_braced(C, Items, ET2), !,   % ... through its initializer_list constructor where it has one (0.117): `std::vector<std::vector<int>> v = {{1, 2}, {3}}'
     cpp_init_list(ET2, Items, IL), cpp_temporary(ET, C, [IL], E2).
 cpp_il_item(ET, init(Items), E2) :- cpp_class_of_type(ET, C), cpp_has_ctors(C), !,   % a BRACED item of a class with constructors list-initializes a temporary through them ([dcl.init.list]): `std::map<std::string, int> m = {{"a", 1}, {"b", 2}}' builds each `pair<const string, int>' from `{"a", 1}', which as an aggregate of the backing array stored the literal's pointer into the string
-    findall(V, member(item(_, V), Items), Vs), cpp_temporary(ET, C, Vs, E2).
+    findall(V, member(item(_, V), Items), Vs), cpp_list_temporary(ET, C, Vs, E2).
 cpp_il_item(ET, E1, E2) :- cpp_class_of_type(ET, C), ccl_type_of(E1, AT), AT \== unknown, \+ cpp_class_of_type_of(E1, C), cpp_converting_ctor(C, E1), !, cpp_implicit_temp(ET, C, E1, E2).
 cpp_il_item(_, E, E).
 %% ... AND IT IS CHOSEN ONLY WHERE EVERY ITEM FITS ITS ELEMENT TYPE ([over.match.list]/1.1: else the constructors are

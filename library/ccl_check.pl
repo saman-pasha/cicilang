@@ -3713,7 +3713,7 @@ ck_stmt(empty, St, St) :- !.
 ck_stmt(expr(L, assign('=', id(N), E)), St0, St) :- atom(N), sub_atom(N, 0, 5, _, '$tmpv'), \+ ( catch(ccl_declared(N, T), _, fail), ccl_holds_instance(T) ), !, ck_stmt(expr(L, E), St0, St).   % a call's class value thrown away, in the temporary that the desugaring gives it (cpp_dropped/2, 1.6.196): the call, as a statement of it is -- but one that holds an instance is given its value, which its flagged destructor drops (1.6.214)
 ck_stmt(expr(L, E), _, _) :- ck_dropped_value(E), !, ck_line(L), ck_fail(dropped_temporary, temporary, E).   % a call's value that has a drop, thrown away (0.262)
 ck_stmt(expr(L, E), _, _) :- ck_dropped_memory(E, D), !, ck_line(L), ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % new memory thrown away (0.309)
-ck_stmt(expr(L, E), St0, dead) :- ck_noreturn_call(E), !, ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, _).   % a call that does not return ends its path (1.6.15)
+ck_stmt(expr(L, E), St0, dead) :- ck_noreturn_call(E), !, ( St0 \== dead, \+ ( E = call(id(F), _), nb_current('$ck_noreturn_fns', Fs), memberchk(F, Fs) ) -> nb_setval('$ck_live_return', yes) ; true ), ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, _).   % a call that does not return ends its path (1.6.15)
 ck_stmt(expr(L, E), St0, St) :- !, ck_line(L), ck_anchor_addrs(E, St0, St1), ck_expr(E, St1, St).
 ck_stmt(defer(L, ['$autodrop'(V)], _), St0, St) :- !, ck_line(L), ck_defer(St0, '$autodrop'(L, V), St).   % an object's drop (0.262): its mark is the defer
 ck_stmt(defer(L, ['$autodrops'(V)], _), St0, St) :- !, ck_line(L), ck_defer(St0, '$autodrop'(L, V), St).   % an array's elements' drops (1.6.137)
@@ -5469,7 +5469,7 @@ ck_expr(E, St, St) :- \+ compound(E), !.                                        
 ck_expr(member(C, F), _, _) :- ck_dropped_value(C), !, ck_fail(dropped_temporary, temporary, member(C, F)).   % a member of a call's value that has a drop (0.262)
 ck_expr(addr(C), _, _) :- nonvar(C), C = compound_lit(T, _), ck_dropped_elem(T), !, ck_fail(dropped_temporary, temporary, addr(C)).   % (1.6.214)
 ck_expr(comma(A, _), _, _) :- ck_dropped_memory(A, D), !, ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % a comma's left operand is thrown away wherever it stands (0.309)
-ck_expr(addr(E), _, _) :- ccl_c_no_lvalue(E), !, ( catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, catch(ck_c_type_text(T0, A0), _, fail) -> A = A0 ; A = '?' ), nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(address_of_rvalue(A)), where(Fn, line(L)))).   % C: THE ADDRESS OF A FORM THAT IS NO LVALUE (1.6.13, ccl_c_no_lvalue/1), in clang's words, before the lowering meets it: `int *p = &(c ? a : b);' was `plain pointer not consumed'
+ck_expr(addr(E), _, _) :- ccl_c_no_lvalue(E), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, catch(ck_c_type_text(T0, A), _, fail), !, nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(address_of_rvalue(A)), where(Fn, line(L)))).   % C: THE ADDRESS OF A FORM THAT IS NO LVALUE (1.6.13, ccl_c_no_lvalue/1), in clang's words, before the lowering meets it: `int *p = &(c ? a : b);' was `plain pointer not consumed'
 ck_expr(list_lit(L, _, _), _, _) :- !, nb_getval('$ck_fn', Fn), throw(error(not_lowered(list_literal_with_no_type_given), where(Fn, line(L)))).   % a literal where no place gives it a type (0.263)
 %% A UNION'S OWN MEMBER IS FOLLOWED WHERE EVERY USE OF THE UNION IS PLAIN TO SEE (1.6.214; C17 6.5.2.3/3, footnote 97): `union u { own char *o; char
 %% *p; } v;' -- `v.o = strdup("ab"); return 0;' was built, a leak, and `free(v.o); v.p[0]', a read of the freed block through the other
@@ -6292,6 +6292,7 @@ ck_const_type(T) :- ( T = base(Q, _), memberchk(const, Q) -> true ; catch(ccl_re
 %% or a function was its term in the message
 ck_c_type_text(T, Text) :- ck_c_decl_text(T, '', B, D),
     ( D == '' -> Text = B ; sub_atom(D, 0, 1, _, '[') -> atom_concat(B, D, Text) ; atomic_list_concat([B, ' ', D], Text) ).
+ck_c_decl_text(ptr(Q, T), D, B, D) :- ccl_lang(c), is_list(Q), memberchk('_Atomic', Q), !, ck_c_type_text(ptr([], T), P), findall(W, ( member(W, [const, volatile]), memberchk(W, Q) ), Ws), append(Ws, [''], Ws1), atomic_list_concat(Ws1, ' ', Q1), atomic_list_concat([Q1, '_Atomic(', P, ')'], B).   % `_Atomic(char *)' (1.6.214)
 ck_c_decl_text(T0, D0, B, D) :- ck_c_ptr_glyph(T0, Q, T, G), !, ck_c_ptr_quals(Q, G, P),   % a pointer's `*', Apple's block pointer's `^' (1.6.14)
     ( D0 == '' -> D1 = P ; P \== G, \+ sub_atom(D0, 0, 1, _, '[') -> atomic_list_concat([P, ' ', D0], D1) ; atom_concat(P, D0, D1) ),   % `const char *const[2]', as clang spells it
     ck_c_decl_text(T, D1, B, D).
