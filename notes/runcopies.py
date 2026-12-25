@@ -53,7 +53,7 @@ def main():
             if s.count(old) != 1: say('BAD', c, '-', 'OLD stands %d times' % s.count(old)); return
             open(p, 'w', encoding='utf-8').write(s.replace(old, new)); its = []
             for x in fxs:
-                k = by.get((a, os.path.basename(x)))
+                k = by.get((a, os.path.basename(x))) if '/' not in x else [y for y in L if y[2] and os.path.abspath(y[2][2]).endswith('/' + x)]   # a path's own lines, in any area's list, by their mode
                 its += k if k else [(a, x, ('?', 'w', '%s/test/c/group196/%s/%s' % (w, a, os.path.basename(x)) if '/' not in x else w + '/' + x, []))]
             for again in (False, True):
                 if again: shutil.rmtree(w + '.home'); os.makedirs(w + '.home')

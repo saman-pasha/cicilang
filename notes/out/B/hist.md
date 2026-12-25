@@ -231,3 +231,8 @@
   call. And the lists over the merged trunk showed two of this area's lines broken by C's typedef'd records of no tag, which have a tag in the tree now: `typedef struct { ... } __attribute__((deprecated)) U;` said nothing.
 - A third round, 90 mutants of meaning alone, over the mended tree: 10 differed. A function defined again with another type was `redefinition of` too, and every later call was held to the second definition -- a file of one such copy had six errors that clang has not;
   a function's name as a case label, a bound and a switch's operand had other words, and an array of a refused bound was one element long, whose items were excess. The same of an object: `int x = 1; double x = 2.0;` made x a double, and every later use had its words by it.
+- A fourth round over the merged tree: 90 mutants, and what differed was a function's type with no aka in two words, and `F t[2];`, an array of functions by a typedef, which was TAKEN; and C++'s cast `size_t(n)` was a call of an undeclared function, once a block, where clang says the type's name each time.
+- And two common slips beside them: `persn *p; p->a = 1;` said `use of undeclared identifier 'p'` at every use, after the type's own correction; and `&find(l, 3)`, the address of a call's value of a typedef'd type, was refused twice, by the check
+  with no (aka ...) and by the lowering with it.
+- A fifth round, 100 mutants: a member that an unnamed record has not is said of `'struct person::(unnamed at ...)'`, by the names that hold it. What is left of the five rounds is a token inside a declarator, a corrected name's type in its own statement, glibc's
+  va_list and clang's own headers.

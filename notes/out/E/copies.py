@@ -698,7 +698,6 @@ COPIES = [
 ('E867', 'library/ccl_cpp_lambda.pl', '( catch(ccl_resolve_type(T0, arr(_, _)), _, fail) -> cpp_cv_deep([const], T0, T) ; ccl_add_quals([const], T0, T) ).', 'ccl_add_quals([const], T0, T).', ['autoarr1.cpp'], "a const object's array member loses its const in a deduced result"),
 ('E868', 'library/ccl_driver.pl', 'dr_run_refq(Run, Ws0, Ws1), dr_spec_scan(Rest, Ws1).', 'Ws1 = Ws0, dr_spec_scan(Rest, Ws1).', ['refqual1.cpp'], "a const of a reference's typedef has no word"),
 ('E871', 'library/ccl_cpp_eval.pl', "E1 = '$val'(P), ( P = ptr(_, _) ; P = fn(_) ) -> R = int(0) ; ", '', ['guardcx2.cpp', 'assertval2.cpp'], 'the negation of a pointer that is not null is no constant'),
-('E872', 'library/ccl_cpp_init.pl', ', V = ptr(cell(_), _)\n    ;', ", V = ptr(cell(Id), _), \\+ cpp_ec_get(Id, '$unseen'(_))\n    ;", ['ilstatic1.cpp', 'cxaddr1.cpp', 'guardcx1.cpp', 'guardcx2.cpp'], 'a constexpr reference to an object that the evaluation does not see is no address'),
 ('E873', 'library/ccl_recover.pl', '\\+ dr_as_plain_bool(A, B), ', '', ['assertval2.cpp', 'assertnull1.c'], 'a comparison with true or false has a note'),
 ('E874', 'library/ccl_recover.pl', "( ( memberchk(bool, S) ; memberchk('_Bool', S) ) -> K = bool ; ", '( ', ['assertval2.cpp', 'assertval4.c', 'assertnull1.c'], 'a truth value is a number in the note'),
 ('E875', 'library/ccl_recover.pl', "ccl_lang(cpp), ir_wchar_words(S) -> K = char('L') ; ", '', ['assertval1.cpp', 'assertval2.cpp'], 'a wide character is a number in the note'),
