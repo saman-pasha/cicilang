@@ -6127,7 +6127,7 @@ ccl_typedef_hid(Env, N) :- ccl_known_typedef(Env, N), ccl_object_hid(N).
 ccl_object_hid(N) :- ( ccl_lang(c) -> \+ nb_current('$ccl_lib_unit', yes) ; ccl_prog_text ), ccl_local_variable(N), \+ ccl_cls_type_inner(N).
 %% C'S TAG WITH NO `struct' BEFORE IT, `item v;' over `struct item { ... };', C++'s habit (1.6.214; C17 6.2.3/1; Sema::ClassifyName's isTagName): `must use 'struct' tag to refer to type 'item'', and the declaration goes on
 %% with that type; it was an undeclared name's, and so was each later use of what it declared
-ccl_tagless(Sc, Env, N, T, S, S) :- ( ccl_lang(c), Sc \== typename, nb_current('$ccl_tag_kinds', Es), Es \== [], atom(N), member(t(_, N, K, _, _), Es), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_known_typedef(Env, N), S = [tok(_, _, L)|_]
+ccl_tagless(Sc, Env, N, T, S, S) :- ( ccl_lang(c), Sc \== typename, atom(N), ccl_nm_get('$ccl_tag_kinds', N, Es), member(t(_, N, K, _, _), Es), \+ nb_current('$ccl_lib_unit', yes), \+ ccl_known_typedef(Env, N), S = [tok(_, _, L)|_]
     -> length(S, J), ccl_here(F, _), ccl_refuse_on(F, L, ['must use \'', K, '\' tag to refer to type \'', N, '\''], left(J)), T =.. [K, N, none] ; T = typedef(N) ).
 %% A NAME DECLARED AS A VARIABLE IN AN OPEN FRAME IS NO TYPE NAME THERE ([basic.scope.hiding], [basic.lookup.unqual]; reader version 112): a
 %% program's `const char *path' hides the filesystem's `path', and `std::ofstream out(path);' was a function declaration
