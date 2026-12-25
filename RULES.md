@@ -18312,8 +18312,9 @@ is in `test/cpp/run/`.
   AN OVERLOADED MEMBER FUNCTION is the one of the target's qualifiers too (`cpp_conv_to/4'), else clang++'s `does not
   match required type' with a note a candidate. mm_sf1.cpp, mm_sf4.cpp, mm_am1.cpp, mm_l7.cpp. (1.6.223)
 - A PLACEMENT NEW THAT NOTHING DECLARES IS REFUSED (`cpp_placement_undeclared/3', [new.delete.placement]): `new (&a)
-  int' in a file that includes no header, declares no `operator new' and writes `new (' itself; the desugaring places
-  objects so too, and 1.6.223 refused those. mm_pn1.cpp to mm_pn3.cpp. (1.6.223, 1.6.224)
+  int' in a file that includes no header and declares no `operator new', where the file itself writes the placement: the
+  read notes each (`'$ccl_placed_news'', `ccl_new_node/3'), since the desugaring places objects so too, and `new (int)'
+  is a type in parentheses. mm_pn1.cpp to mm_pn3.cpp, area R's newnamed1.cpp. (1.6.223, 1.6.228)
 
 ## Lambdas
 
