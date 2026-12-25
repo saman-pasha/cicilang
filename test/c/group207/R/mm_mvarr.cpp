@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+int c, m; struct T { int v; T(int x) : v(x) {} T(const T &o) : v(o.v) { c++; } T(T &&o) : v(o.v) { m++; o.v = 0; } ~T() {} };
+struct Ag { T t; int k; }; void r(const char *w) { printf("%s c%d m%d\n", w, c, m); c = m = 0; }
+struct C { Ag arr[2]; C() : arr{{T(2), 2}, {T(3), 3}} {} }; struct D { Ag a; D() : a{T(1), 5} {} }; struct E { Ag a = {T(1), 2}; Ag b[1] = {{T(4), 4}}; }; struct F { T t[2]; F() : t{T(1), 2} {} }; struct G { Ag a; T b; };
+Ag mk() { return {T(7), 7}; } Ag mk2() { Ag a{T(8), 8}; return a; } void by(Ag) {} void byt(T) {}
+int main() { { C x; r("C"); } { D x; r("D"); } { E x; r("E"); } { F x; r("F"); } { Ag a[2] = {{T(1), 1}, {T(2), 2}}; r("arr"); } { G g{{T(1), 2}, T(3)}; r("G"); } { Ag a = mk(); r("mk"); } { Ag a = mk2(); r("mk2"); } { by({T(1), 2}); r("by"); } { byt(T(1)); r("byt"); } { Ag *p = new Ag{T(1), 2}; r("new"); delete p; } { Ag *p = new Ag[2]{{T(1), 2}, {T(2), 3}}; r("newarr"); delete[] p; } { T t = T(T(3)); r("tt"); } { auto l = [t = T(4)] { return t.v; }; l(); r("lam"); } { T t(1); G g{{t, 2}, static_cast<T &&>(t)}; r("gm"); } { T a = true ? T(1) : T(2); r("cond"); } { Ag a{T(1), 2}; Ag b = a; Ag d = static_cast<Ag &&>(a); r("agc"); } { static Ag s[2] = {{T(1), 1}, {T(2), 2}}; r("st"); } { try { throw T(3); } catch (T &t) { r("throw"); } } return 0; }

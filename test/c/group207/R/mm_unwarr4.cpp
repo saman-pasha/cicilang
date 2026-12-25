@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+int n, at, d; struct T { int v; T() : v(++n) { if (n == at) throw 4; } T(int x) : v(x) { if (x == 99) throw 1; } T(const T &o) : v(o.v) { if (++n == at) throw 2; } ~T() { printf("~%d ", v); d++; } };
+struct Ag { T t[3]; int k; }; struct Ag2 { int z; Ag a[2]; T e; }; struct Df { int k; T t[3]; }; struct Dm { T t[2] = {5, 99}; int k = 3; }; struct Ho { Ag2 h; int q; Ho() : h{1, {{{1, 2, 3}, 4}, {{5, 6, 7}, 8}}, 9}, q(2) {} Ho(int) : h{1, {{{1, 2, 3}, 4}, {{5, 99, 7}, 8}}, 9}, q(2) {} };
+int main() { try { Ag z{{1, 99, 3}, 4}; } catch (int e) { printf("a%d\n", e); } try { Ag z{1, 2, 99, 4}; } catch (int e) { printf("b%d\n", e); } n = 0; at = 3; try { Df z{1}; } catch (int e) { printf("c%d\n", e); } at = 0; try { Dm z{}; } catch (int e) { printf("d%d\n", e); }
+  try { Ag2 z{1, {{{1, 2, 3}, 4}, {{5, 6, 99}, 8}}, 9}; } catch (int e) { printf("e%d\n", e); } try { Ag2 z{1, {{{1, 2, 3}, 4}, {{5, 6, 7}, 8}}, 99}; } catch (int e) { printf("f%d\n", e); } d = 0; { Ho h; } printf("g%d\n", d); try { Ho h(1); } catch (int e) { printf("h%d\n", e); }
+  { Ag a[2] = {{{1, 2, 3}, 4}, {{5, 6, 7}, 8}}; Ag2 b{1, {a[0], a[1]}, 9}; n = 0; at = 5; try { Ag2 c = b; } catch (int e) { printf("i%d\n", e); } at = 0; } printf("\n"); return 0; }
