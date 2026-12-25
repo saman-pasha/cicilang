@@ -23,12 +23,12 @@ int main(int c, char **a) {
   free(v);
   const char **g = calloc(2, sizeof *g); if (!g) return 1;
   { char w[4] = "stu"; g[0] = w; } g[1] = "vwx"; chars(g[1]); printf("%d\n", (int)(at(g, 1) - g)); free(g);
-  own struct sub *s = calloc(2, sizeof *s); if (!s) return 1;
+  own struct sub *s = calloc(3, sizeof *s); if (!s) return 1;
   { char w[4] = "ghi"; s[1].ud = w; s[0].ud = "z"; s[0].n = 3; all(s, 2); qsort(s, 2, sizeof *s, cmp); }
   s[0].ud = "y"; s[1].n = 5; qsort(s, 2, sizeof *s, cmpn); printf("%d %d\n", s[0].n, s[1].n);
   { char w[4] = "jkl"; s[1].ud = w; } s[0].ud = "q"; puts(s->ud); say(&s[0]); puts(s[0].ud);
   s[1].ud = "r"; all(s, 2);
-  { char w[4] = "abc"; s[0].ud = w; } struct sub *q = &s[1]; q->ud = "x"; puts(q->ud); s[0].ud = "y"; all(s, 2);
+  { char w[4] = "abc"; s[0].ud = w; } struct sub *q = &s[1]; q->ud = "x"; puts(q->ud); q = &s[2]; q->ud = "v"; puts(q->ud); s[0].ud = "y"; all(s, 2);
   { char w[4] = "def"; const char **r = &s->ud; *r = w; } const char **r = &s->ud; *r = "u"; s->ud = "t"; puts(s->ud);
   { char w[4] = "ghi"; set(s, w); say(s); } s->ud = "p"; puts(s->ud); free(s);
   own struct vec *t = calloc(1, sizeof *t); if (!t) return 1;

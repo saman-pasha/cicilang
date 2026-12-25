@@ -24,6 +24,7 @@ int main(void) {
   int n = 0; for (struct sub *s = b.subs; s; s = s->next) n++;   /* `ud' is dead, `next' is not */
   printf("%d\n", n);
   while (b.subs) { own struct sub *s = move(b.subs); b.subs = move(s->next); free(s); }
+  on(&b, "k"); { char w[4] = "abc"; if (b.subs) set(b.subs, w); show(b.subs); } clear(&b);
   own struct sub *s = NULL;
   { char w[4] = "def"; s = mk(w); show(s); }
   sfree(move(s));
@@ -41,6 +42,6 @@ int main(void) {
   own struct sub *e = mk("456"); eat(move(e));
   struct bus y = {0}; on(&y, "789"); val(y);
   own struct sub *z = mk("0"); struct dir d = {0}; { char v[4] = "abc"; add(&d, v); show(d.subs); } d.cur = z; show(d.cur); sfree(move(d.subs));
-  if (z) { { char v[4] = "def"; z->ud = v; show(z); } z->ud = "g"; show(z); } sfree(move(z));
+  if (z) { { char v[4] = "def"; z->ud = v; show(z); } z->ud = "g"; show(z); } if (z) { { char v[4] = "hij"; z->ud = v; } set(z, "k"); } sfree(move(z));
   return 0;
 }

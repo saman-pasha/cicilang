@@ -23126,7 +23126,7 @@ in the first topic (The ccllib gate).
   m(J)), and an own parameter's block gives what it holds the same way. `memhold1.c`, `memhold3.c`, `memgiven1.c`;
   refused, `memhold_bad13.c`, `memhold_bad33.c`. (1.6.214)
 - **WHAT A MEMBER OF NEW MEMORY HOLDS GOES WHERE THE MEMORY GOES** (1.6.214; C17 6.2.4/2, 6.5.16.1/2; `ck_mh_carry/7`,
-  `ck_mh_dest/4`, `ck_mh_made/3`, `ck_mh_moved/8`, `ck_mem_slot/4`, `ck_mh_hold/4`): `own struct sub *s = malloc(...); {
+  `ck_mh_dest/4`, `ck_mh_made/3`, `ck_mh_moved/8`, `ck_mh_slot/4`, `ck_mh_hold/4`): `own struct sub *s = malloc(...); {
   char w[4]; s->ud = w; } puts(s->ud);` read w after its block with no word, and so did each road that the memory takes:
   `t = move(s);`, `t->next = move(s);`, `a[0] = move(s);`, a record that holds it copied, returned or stored, a store
   into the caller's object or static storage, `b->subs = move(s);`, a call that gives it, `s = mk(w);`, one that is
@@ -23136,17 +23136,39 @@ in the first topic (The ccllib gate).
   new name, a node taken out of a list takes what the list holds, and where the new holder outlives the local the move
   is `a borrow stored where it cannot be followed`. A pointer that is null or given away holds no block, and a record
   whose every pointer is an own one, each null, holds nothing (`ck_held_void/2`, `ck_held_sweep/2`), so a list that was
-  emptied takes new registrations. 1,400 programs by chance of such lists, blocks and frees (each run under clang's
-  address sanitizer): none that is taken reads what has ended. `memhold1.c`, `memhold2.cpp`; refused, `memhold_bad1.c`
-  to `memhold_bad37.c`. (1.6.214)
+  emptied takes new registrations. 720 programs by chance of such lists, blocks, heap arrays and frees, each run under
+  clang's address sanitizer: none that is taken reads what has ended. `memhold1.c`, `memhold2.cpp`; refused,
+  `memhold_bad1.c` to `memhold_bad40.cpp`. (1.6.214)
 - ... AND A DEAD MEMBER IS READ WHERE THE FUNCTION THAT IS HANDED THE MEMORY READS IT (1.6.214; `ck_mh_args/3`,
   `ck_rd_table/1`, `ck_rd_of/2`, `ck_mh_alias_read/3`, `ck_rd_spared/4`): `show(s)` after w's block is `use of a borrow
   after its owner was consumed: 's->ud'`, and `sfree(move(s))`, which reads `next` alone, is taken, as C frees such a
   list after what its nodes pointed to. For each function that the units define the names of the members that it reads
   -- one that it only writes is not read --, of the functions that it calls or names, and whether it calls through a
-  value are kept; a call through a value and another unit's function read every member, the C library's functions none.
-  What a list holds under no member's name is read by a member that is a plain pointer. `memhold1.c`; refused,
-  `memhold_bad2.c`, `memhold_bad21.c` to `memhold_bad23.c`. (1.6.214)
+  value are kept; a call through a value and another unit's function read every member, the functions that a library's
+  header declares none, but one that is given a comparison, `qsort(s, n, sizeof *s, cmp)`, what the comparison reads.
+  What a list holds under no member's name is read by a member that is a plain pointer. A second name of the block, by
+  all that its function gives it (`ck_mh_second/3`), is the block, one place in it, or a walk of it, which reads every
+  element. `memhold1.c`; refused, `memhold_bad2.c`, `memhold_bad3.c`, `memhold_bad21.c` to `memhold_bad23.c`,
+  `memhold_bad38.c`, `memhold_bad40.cpp`. (1.6.214)
+- AN ELEMENT OF HEAP MEMORY HOLDS ITS BORROW AS A MEMBER DOES (1.6.214; C17 6.5.2.1/2, 6.5.6/8; `ck_mh_place_key/3`,
+  `ck_mh_key/2`, `ck_mh_owner/3`, `ck_mh_ptr/2`, `ck_mh_read/2`): `const char **v = malloc(...); { char w[4]; v[0] = w;
+  } puts(v[0]);`, `s[1].ud = w;`, `*(v + 1) = w;`, `*p++ = w;` over a second name and `t->v[t->n++] = w;` were built,
+  each a read of a dead array. A place by a constant index has a key of its own, `v->[0]`, `s->[1].ud`, `s->v.[2]`, so a
+  store of another value lets go what it held, `s[0]` is `*s`, and `say(&s[0])` over a function that steps no pointer
+  reads no other element; a place by a computed index is held under the block's one key, which the same local of a
+  loop's next pass gives anew. A table that grows in a function, `t->v[t->n].ud = u;`, is a flow into its record. And a
+  parameter's borrow in memory that never leaves its function, `v[i] = argv[i];`, is taken, where it was `a borrow
+  stored where it cannot be followed` (`'$ck_fl2_in'`). `memelem1.c`; refused, `memelem_bad1.c` to `memelem_bad18.c`.
+  (1.6.214)
+- A VALUE READ OUT OF NEW MEMORY BORROWS WHAT THE PLACE HOLDS (1.6.214; C17 6.3.2.1/2, 6.5.16.1/2; `ck_mh_value/3`,
+  `ck_mh_told/4`, `ck_mh_record_keys/4`, `ck_mh_value_of/3`, `ck_mh_put/7`, `ck_mh_copy/5`): `t = s[1].ud;` and `struct
+  sub t = s[1];` borrowed the block, so t read a dead array after w's block with no word, and a swap in the function
+  that owns the array, `t = s[0]; s[0] = s[1]; s[1] = t;`, was refused, `a borrow stored where it cannot be followed:
+  's'`, over an array of pointers `no owner behind`. The value of a place that a key tells is that key's, a record's its
+  members' keys', one by a computed index what any element holds; a value of the block's own stored back into it is no
+  borrow of it, a local that has such values alone is one too, and the place's old keys go with the store. A chain `v[0]
+  = v[1] = "x";` is static storage in each. What no key tells is the block's borrow, as before: `t = s->ud; free(s);
+  puts(t);` is refused, the safe side. `memval1.c`; refused, `memval_bad1.c` to `memval_bad10.c`. (1.6.214)
 - **A POINTER WHOSE ROADS HOLD NEW MEMORY AND A BORROW OR STATIC STORAGE HAS A STATE OF ITS OWN, `mixed(P)`** (1.6.139;
   the owner's decision of 2026-12-14; `ck_merge_state/3`, `ck_mixed_merge/3`, `ck_mixed_value/3`): a join of new memory
   and a borrow -- `char *p = malloc(4); if (c) { free(p); p = argv[0]; }`, `if (p == NULL) p = argv[0];` over new
@@ -32620,6 +32642,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   stores it whole is taken for an initializer, whose calls in another unit are not held to it. A pointer rule of one
   value, the fresh struct's, the whole struct's by `free(q->a)` through a second name and what a freed array's elements
   hold are C's alone.
+- WHAT A MEMBER OF NEW MEMORY HOLDS, WHAT 1.6.214 LEAVES (the safe part's rules of it): a `memcpy`, a `memmove` and a
+  `qsort` carry no borrow into a block or out of one, so a record that holds a local's address copied so is read after
+  the local's end with no word; a value read out of a block that no store of the function told, `t = s->ud;`, is a
+  borrow of the block, so its use after `free(s)` is refused; and a dead registration that a function replaces in a list
+  that is not emptied, `set(b.subs, "x");`, stays dead to the check, so the list's next read is refused, the safe side.
 
 ### Tools and performance
 
