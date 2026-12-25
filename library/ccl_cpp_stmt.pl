@@ -1147,6 +1147,7 @@ cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_block_union(S0, U, C), !, cpp_subst_term(U, C
 %% and the outer's A, `enum { A = 70 };' in a block the file's A, and three blocks' `E' the first one's size, each with no word. Where its
 %% name or an enumerator's is known already, the enumeration takes a name of its own, `E.local_7', as a plain local struct does (0.201), and so
 %% does each enumerator of an unscoped one, in the statements after it up to a declaration that hides the name again (cpp_hid_list/3)
+cpp_stmts(Ctx, [S0|_], _) :- cpp_block_enum_check(Ctx, S0), fail.   % (1.6.218)
 cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_tag_step(enum, S0, Ss, Ss1), !, cpp_stmts(Ctx, Ss1, Ts).
 cpp_stmts(_, [S0|_], _) :- cpp_enum_note_own(S0), fail.
 %% A BLOCK'S `thread_local' OBJECT WITH NO STORAGE CLASS IS STATIC ([dcl.stc]/4: "the thread_local specifier implies static if no
@@ -1195,6 +1196,20 @@ cpp_tag_step(enum, declaration(L, Sto, base(Q, [S0]), Vs), Ss, Ss2) :- Vs \== []
     cpp_subst_term(S0, S, declaration(L, Sto, base(Q, [S0]), Vs), D1), Ss2 = [declare(L, base([], [S])), D1|Ss].
 cpp_tag_step(enum, declaration(L, Sto, B, Vs), Ss, Ss2) :- B = base(_, [E0]), compound(E0), E0 = enum_class(N, Es), atom(N), N \== anon, is_list(Es), Vs \== [], !,   % ... AND A SCOPED ENUMERATION (1.6.172; [dcl.enum]/5): `enum class L : char { M, N } l1 = L::N;' in a body was an int, four bytes; the enumeration, then its objects by its name
     cpp_subst_term(E0, enum(N, none), declaration(L, Sto, B, Vs), D1), Ss2 = [declare(L, base([], [E0])), D1|Ss].
+%% ... A BLOCK'S ENUMERATOR THAT IS NO CONSTANT BESIDE A constexpr CALL (1.6.218; [dcl.enum]/5): `enum { t = four(), u = t + g(1) };' over a g that is not constexpr, and a
+%% division by zero, were taken in a block, where the file's are refused; the reader leaves an initializer that calls a constexpr function to the desugaring
+cpp_block_enum_check(Ctx, S) :- nb_getval('$cpp_in_lib', no), ( S = declare(L, base(_, [E])) ; S = declaration(L, _, base(_, [E]), _) ), compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), cpp_enum_unfolded(Es, 0, []), \+ cpp_block_enum_said(L), !, cpp_enum_fixed_note(E), cpp_block_enum_vals(Es, Ctx, L, 0, []).
+cpp_block_enum_said(L) :- nb_current('$ccl_soft', Es), is_list(Es), member(error(refusal(M, here(_, L)), _), Es), memberchk(M, ['expression is not an integral constant expression', 'enumerator value is not a constant expression']), !.   % the reader's word of it
+%% ... and a class's, where the call is a namespace's function's: `struct S { enum { B = four() + g(1) }; };' was taken too
+cpp_member_enums_check(L, S) :- nb_getval('$cpp_in_lib', no), compound(S), ( S = class(_, C, _, Ms) ; S = struct(C, Ms) ; S = union(C, Ms) ), atom(C), is_list(Ms), member(nested(base(_, [E])), Ms), compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es),
+    ck_sub_term(X, Es), nonvar(X), X = call(id(N), _), atom(N), !, ( catch(cpp_in_class(C, cpp_block_enum_check(C, declare(L, base([], [E])))), Er, true) -> true ; true ), nonvar(Er), Er = error(not_lowered(with_notes(_, [n(_, [W|_])|_])), _), memberchk(W, ['division by zero', 'non-constexpr ']), throw(Er).
+cpp_block_enum_vals([enumerator(M, X0)|Es], Ctx, L, K, Seen) :- !, cpp_replace_ids(X0, Seen, X), nb_setval('$cpp_eval_why', none),
+    (   X0 == none -> V = K
+    ;   catch(ccl_const_eval(X, V0), _, fail) -> V = V0
+    ;   catch(cpp_unevaluated(cpp_expr(Ctx, X, X2)), _, fail), catch(cpp_watched_value(X2, V0), _, fail), integer(V0) -> V = V0
+    ;   ( catch(cpp_unevaluated(cpp_expr(Ctx, X, X3)), _, fail), cpp_eval_asked(X3) -> true ; true ), nb_current('$cpp_eval_why', why(_, _, _)), ( nb_current('$ccl_src_file', F), catch(dr_enum_value_line(F, M, L, L2), _, fail) -> true ; L2 = L ), cpp_eval_said(L2, ENs) -> cpp_enum_nc(M, EW), cpp_refuse(L2, with_notes(EW, ENs)) ),
+    ccl_w_add(V, 1, K1), cpp_block_enum_vals(Es, Ctx, L, K1, [M-int(V)|Seen]).
+cpp_block_enum_vals([_|Es], Ctx, L, K, Seen) :- cpp_block_enum_vals(Es, Ctx, L, K, Seen).
 cpp_label_type(S0, S1, D) :- compound(S0), ( S0 = label(L, N, S), S1 = label(L, N, S2) ; S0 = case(L, E, S), S1 = case(L, E, S2) ; S0 = default(L, S), S1 = default(L, S2) ), !, compound(S), ( ( S = typedef(_, _) ; S = using(_, _) ) -> D = S, S2 = empty ; cpp_label_type(S, S2, D) ).
 cpp_block_fn_decls(Vs, Ds) :- is_list(Vs), Vs \== [], findall(N-Ps, ( member(V, Vs), V = var(N, fn(_, Ps, _), none), atom(N) ), Ds), length(Ds, K), length(Vs, K).
 %% AN OBJECT IS IN SCOPE IN ITS OWN INITIALIZER ([basic.scope.pdecl]/1; 1.6.196): `std::function<int(int)> fact = [&](int n) { return n < 2 ? 1 : n * fact(n - 1); };' was `use of undeclared identifier 'fact'',

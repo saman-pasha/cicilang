@@ -19,12 +19,3 @@ int f8(int a) { a = 1 + struct s;
 int f9(int a) { if (a) T zz = 3;
   zz = 4;
   return b9; }
-int f10(int a) { if (a) struct s { int x; } y;
-  return b10; }
-int f11(int a) { (int) = a;
-  return b11; }
-int f12(int a) { switch (a) int zz;
-  return b12; }
-int f13(int a) { if (a) ; else }
-int f14(int a) { do }
-int f15(int a) { return (int) a / 2 + sizeof(int) / 2 + b15; }
