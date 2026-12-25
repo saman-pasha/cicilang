@@ -7531,6 +7531,7 @@ ir_drain_functions(Fns) :-
 ir_drain_function(Tag, Ms, function(0, static, base([], [void]), D, [param(ptr([], base([], [struct(Tag, none)])), x)], false, block(Loops))) :-
     atom_concat(ccl_drain_, Tag, D), ir_array_loops(Ms, id(x), arrow, Loops).
 ir_array_loops([], _, _, []).
+ir_array_loops([X|Ms], Base, How, Loops) :- \+ X = member(_, _, _), !, ir_array_loops(Ms, Base, How, Loops).   % the mark of a class with a constructor or a destructor, '$nonpod' (1.6.233): its drain was not written, and `delete p' was `use of undeclared identifier 'ccl_drain_H''
 ir_array_loops([member(MT, F, _)|Ms], Base, How, Loops) :-
     ( How == arrow -> P = arrow(Base, F) ; P = member(Base, F) ),
     (   F \== anon, ck_own_array_type(MT) -> ir_array_bound(MT, Base, How, Bound), ir_drain_loop(P, MT, Bound, Loop), Loops = [Loop|Loops1]

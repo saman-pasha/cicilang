@@ -443,3 +443,5 @@ mended|e|mm_ownelem.cpp|-DCCL
 mended|e|mm_dense20.cpp|-std=c++20 -DCCL
 mended|e|mm_tiedrec.c|-DCCL
 mended|e|mm_dense17.cpp|-std=c++17 -DCCL
+mended|e|mm_owncls.cpp|-std=c++17 -DCCL
+mended|e|mm_owncont.cpp|-std=c++17 -DCCL
