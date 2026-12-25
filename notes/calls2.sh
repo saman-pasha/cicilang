@@ -14,6 +14,7 @@ for f in glob.glob(T+'/library/ccl_*.pl'):
             m=re.sub(r"(?<![\w'$])"+re.escape(q)+r"\(", "xcall('%s:%d', "%(b[4:-3],k+1), l)
             if l.startswith(q+'('): m=q+'('+m[m.index(', ')+2:]   # the head of its own clause
             ch|=m!=l; l=m
+        if os.environ.get('NOREC') and l.startswith(q+'('): l=l.replace("xcall('%s:%d', "%(b[4:-3],k+1), q+'(')   # NOREC
         out.append(l)
     if ch: os.unlink(O+'/library/'+b); open(O+'/library/'+b,'w',encoding='utf-8').write('\n'.join(out))
 p=O+'/library/ccl_infer.pl'; s=open(p,encoding='utf-8').read(); vs=['A%d'%i for i in range(n)]
