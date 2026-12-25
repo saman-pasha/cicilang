@@ -2361,7 +2361,7 @@ cpp_auto_bind(base(Q, [auto]), IT, T) :- !, ( select(constrained(C, As), Q, Q1) 
 cpp_auto_bind(P, IT, T) :- cpp_auto_deduce(P, IT, T).
 cpp_constrained_ok(C, As, T) :- ( cpp_concept_holds(C, [T|As]) -> true ; nb_getval('$cpp_in_lib', no) -> cpp_unsat_with(tmpl(C, As), T, E), ( catch(cpp_unsat(E, E, at(line(0), []), 0, because, [_|Ns]), _, fail) -> nb_setval('$ir_fail_note', gnotes(Ns)) ; true ), ( As == [] -> S = C ; dr_as_text(tmpl(C, As), 0, S) ), ir_type_aka(T, TS), cpp_refuse_stmt(deduced_unsatisfied(TS, S)) ; cpp_refuse(0, constraint_not_satisfied(C)) ).   % `deduced type 'double' does not satisfy 'Small'' (1.6.214)
 %% the template's name, bare or NAMESPACE-qualified (0.112): libc++ 18 writes `__format::__parse_number_result __r = ...'
-cpp_ctad_name(TN, TN) :- atom(TN), !, \+ ( catch(ccl_tag(TN, Ms), _, fail), is_list(Ms), \+ ( member(M, Ms), \+ M = member(_, _, _) ), catch(cpp_lib_origin(TN, yes), _, fail) ).   % the program's plain struct of a library template's name is no template (1.6.218): `struct vector { float x, y; }; vector v{1, 2};' beside <vector>
+cpp_ctad_name(TN, TN) :- atom(TN), !, \+ ( nb_getval('$cpp_in_lib', no), catch(ccl_tag(TN, Ms), _, fail), is_list(Ms), \+ ( member(M, Ms), \+ M = member(_, _, _) ), catch(cpp_lib_origin(TN, yes), _, fail) ).   % the program's plain struct of a library template's name is no template (1.6.218): `struct vector { float x, y; }; vector v{1, 2};' beside <vector>
 cpp_ctad_name(scoped(Path, TN), TN) :- atom(TN), \+ cpp_scope_class(Path, _).
 cpp_init_args(ctor(As), As) :- !.
 cpp_init_args(init(Items), As) :- !, findall(V, member(item(_, V), Items), As).
