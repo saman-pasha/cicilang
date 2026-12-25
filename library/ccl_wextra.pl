@@ -680,7 +680,8 @@ wx_vla_words(L, N, T) :- ( wx_on(vla), wx_vla_count(T, K), K > 0 -> ( atom(N) ->
 %% constant and of its declaration; a sizeof's type is read twice, and says two
 wx_vla_bound(arr(B, E), X) :- ( wx_vla_bound(E, X) ; B \== none, \+ wx_const_val(B, _), X = B ).
 wx_vla_bound(ptr(_, E), X) :- wx_vla_bound(E, X).
-wx_vla_cpp(L, B) :- ( wx_vla_why(B, L, Ns) -> true ; Ns = [] ), ir_warn_at(L, say('variable length arrays in C++ are a Clang extension', ' [-Wvla-cxx-extension]', Ns)).
+wx_vla_cpp(L, B0) :- ( B0 = id(V), nb_current('$cpp_vtds', VBs), memberchk(V-B, VBs) -> true ; B = B0 ), ( wx_vla_why(B, L, Ns) -> true ; Ns = [] ),   % (a typedef's bound by what the program wrote, 1.6.218: cpp_td_bound/5)
+    ir_warn_at(L, say('variable length arrays in C++ are a Clang extension', ' [-Wvla-cxx-extension]', Ns)).
 wx_vla_why(B, L, [n(L, W), n(DL, 'declared here')]) :- wx_vla_leaf(B, X), ( X = fn(S) -> nb_getval('$wx_items', Is), member(I, Is), ( I = function(DL0, _, _, F, _, _, _) ; I = declaration(DL0, _, _, Vs), member(var(F, _, _), Vs) ), atom(F), ( F == S -> true ; atom_length(F, K), atomic_list_concat(['_Z', K, F], P), sub_atom(S, 0, _, _, P) ), !, wx_line(DL0, F, DL), atomic_list_concat(['non-constexpr function \'', F, '\' cannot be used in a constant expression'], W)
     ; X = N, ( ( nb_current('$wx_vps', v(Ps, FL)), wx_param(Ps, N, _) -> true ; nb_current('$wx_outer', o(_, Ps, _)), wx_param(Ps, N, _), nb_getval('$ir_fn_line', FL) ) -> wx_line(FL, N, DL), atomic_list_concat(['function parameter \'', N, '\' with unknown value cannot be used in a constant expression'], W)
       ; ir_decl_line(N, DL0), wx_line(DL0, N, DL), ( ccl_type_of(id(N), T), ck_sub_term(const, T) -> atomic_list_concat(['initializer of \'', N, '\' is not a constant expression'], W) ; atomic_list_concat(['read of non-const variable \'', N, '\' is not allowed in a constant expression'], W) ) ) ).

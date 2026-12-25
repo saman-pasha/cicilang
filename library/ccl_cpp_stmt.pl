@@ -1361,7 +1361,7 @@ cpp_td_bounds([], [], _, Ds, Ds).
 cpp_td_bounds([var(N, T0, I)|Vs0], [var(N, T, I)|Vs], L, Ds0, Ds) :- !, cpp_td_bound(T0, T, L, Ds0, Ds1), cpp_td_bounds(Vs0, Vs, L, Ds1, Ds).
 cpp_td_bounds([V|Vs0], [V|Vs], L, Ds0, Ds) :- cpp_td_bounds(Vs0, Vs, L, Ds0, Ds).
 cpp_td_bound(T, T, _, Ds, Ds) :- \+ compound(T), !.
-cpp_td_bound(arr(B, E0), arr(B1, E), L, Ds0, Ds) :- !, ( cpp_td_runs(B) -> ccl_gensym('$vtd', V), B1 = id(V), UL = base([], [unsigned, long]), Ds0 = [declaration(L, none, UL, [var(V, UL, B)])|Ds1] ; B1 = B, Ds1 = Ds0 ), cpp_td_bound(E0, E, L, Ds1, Ds).
+cpp_td_bound(arr(B, E0), arr(B1, E), L, Ds0, Ds) :- !, ( cpp_td_runs(B) -> ccl_gensym('$vtd', V), ( nb_current('$cpp_vtds', VBs) -> true ; VBs = [] ), nb_setval('$cpp_vtds', [V-B|VBs]), B1 = id(V), UL = base([], [unsigned, long]), Ds0 = [declaration(L, none, UL, [var(V, UL, B)])|Ds1] ; B1 = B, Ds1 = Ds0 ), cpp_td_bound(E0, E, L, Ds1, Ds).
 cpp_td_bound(ptr(Q, E0), ptr(Q, E), L, Ds0, Ds) :- !, cpp_td_bound(E0, E, L, Ds0, Ds).
 cpp_td_bound(T, T, _, Ds, Ds).
 cpp_td_runs(B) :- compound(B), B \= int(_), \+ ( B = id(V), atom(V), sub_atom(V, 0, _, _, '$vtd') ), \+ catch(cpp_const_value(B, _), _, fail),
