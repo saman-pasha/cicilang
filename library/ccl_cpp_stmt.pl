@@ -2321,6 +2321,7 @@ cpp_plain_init(I, _, I).
 %% elision moves the positions), is left as it is, and so is a class with constructors, whose items are its
 %% constructor's arguments. A local (cpp_decl_pieces), a global (cpp_vars), a braced return and a braced argument to a
 %% plain struct or union parameter (cpp_copies_) ask it.
+cpp_init_convs(T, I, I) :- I = init([item([], S)]), catch(ir_char_array_lit(T, S), _, fail), !.   % a character array's literal in braces of its own is no element (1.6.214; [dcl.init.string]/1): `struct S { char a[3]; }; S t = { { "ab" } };' was refused
 cpp_init_convs(T, init(Items0), init(Items1)) :- once(ccl_resolve_type(T, R)), R = arr(_, ET), !, cpp_take_raw(Items0, Rs0), cpp_convs_elided(elems(ET), Items0, Rs0, Items, Rs),   % the written items, a literal's own (1.6.121)
     forall(nth0(K, Items, item(_, V)), cpp_item_at(V, ( cpp_raw_item(K, Rs, cpp_elem_int_ptr(ET, V)), cpp_narrow_item(ET, V) ))), findall(item(D, V1), ( nth0(K, Items, item(D, V)), once(cpp_raw_sub(K, Rs, cpp_init_conv(ET, V, V1))) ), Items1).   % each item asked as an element's (1.6.74, cpp_elem_int_ptr/2); a nested list with its own written items (1.6.122, cpp_raw_sub/3)
 cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Items), D \== [], D \== none ),

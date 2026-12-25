@@ -5067,11 +5067,15 @@ ir_null_cmp_warn(Op, A, B) :- memberchk(Op-EW-R, ['=='-equal-false, '!='-'not eq
     atomic_list_concat(['comparison of nonnull parameter \'', N, '\' ', EW, ' to a null pointer is \'', R, '\' on first encounter'], M), nb_getval('$ir_line', LC), ir_say(LC, say(M, ' [-Wtautological-pointer-compare]', [n(L, 'declared \'nonnull\' here')])).
 ir_null_operand(E) :- ( E == nullptr -> true ; \+ ( ccl_lang(cpp), nonvar(E), E = cast(ptr(_, _), _) ), catch(ir_null_ptr_const(E), _, fail) ).   % (C++'s `(void *)0' is no null pointer constant, 1.6.214)
 %% ... an operand that no null pointer is: an array, a function, a name's address
-ir_never_null(id(N), K, Nm) :- atom(N), catch(( ccl_type_of(id(N), T), ccl_resolve_type(T, R) ), _, fail), ( R = arr(_, _) -> K = array ; R = fn(_, _, _) -> K = function ), \+ ir_never_null_weak(T, R), !, ( K == function, ccl_lang(cpp), catch('$cpp_fninst'(N, F, TPs, B, _, _, _), _, fail) -> ir_inst_args(TPs, B, As), atomic_list_concat([F, '<', As, '>'], Nm) ; K == array, ccl_lang(cpp), atomic_list_concat([_, C|Cs], '.', N) -> last([C|Cs], Nm) ; Nm = N ).   % a template's instance as clang++ writes it, `f<int>', not `f.int' (1.6.196)
+ir_never_null(id(N), K, Nm) :- atom(N), catch(( ccl_type_of(id(N), T), ccl_resolve_type(T, R) ), _, fail), ( R = arr(_, _) -> K = array ; R = fn(_, _, _) -> K = function ), \+ ir_never_null_weak(T, R), !, ( K == function, ccl_lang(cpp), catch('$cpp_fninst'(N, F, TPs, B, _, _, _), _, fail) -> ir_inst_args(TPs, B, As), atomic_list_concat([F, '<', As, '>'], Nm) ; K == array, ccl_lang(cpp), atomic_list_concat([_, C|Cs], '.', N) -> last([C|Cs], Nm) ; K == function, ccl_lang(cpp), atom_concat('_Z', R1, N), ir_sym_length(R1, Nm) -> true ; Nm = N ).   % a template's instance as clang++ writes it, `f<int>', not `f.int' (1.6.196)
 ir_never_null(addr(id(N)), address, Nm) :- atom(N), catch(( ccl_type_of(id(N), T), T \== unknown ), _, fail), \+ ir_never_null_weak(T, T), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !, ( ccl_lang(cpp), atomic_list_concat([P, Q|Ps], '.', N) -> atomic_list_concat([P, Q|Ps], '::', Nm) ; Nm = N ).   % (none of `&f', which silences a function's, 1.6.214)
+%% (a function that the unit declares alone is its Itanium symbol, `_Z1gv': its name is the word's)
 %% ... a member's array and a member's address (1.6.214; clang's DiagnoseAlwaysNonNullPointer), by the expression's text: `s->a == 0' over an array a, `if (&p->q)'
 ir_never_null(E, array, W) :- ( E = member(_, _) ; E = arrow(_, _) ), ir_place_text(E, W), catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, arr(_, _)) ), _, fail), !.
 ir_never_null(addr(E), address, W) :- ( E = member(_, _) ; E = arrow(_, _) ), ir_place_text(E, W), !.
+ir_sym_length(A, N) :- atom_codes(A, Cs), ir_sym_digits(Cs, Ds, R), Ds \== [], number_codes(K, Ds), length(Ns, K), append(Ns, _, R), atom_codes(N, Ns).
+ir_sym_digits([C|Cs], [C|Ds], R) :- C >= 0'0, C =< 0'9, !, ir_sym_digits(Cs, Ds, R).
+ir_sym_digits(Cs, [], Cs).
 ir_place_text(id(N), N) :- atom(N), \+ sub_atom(N, _, _, _, '$').
 ir_place_text(this, this).
 ir_place_text(member(X, F), W) :- atom(F), ir_place_text(X, W0), ( sub_atom(F, 0, 1, _, '$') -> W = W0 ; ( X = deref(_) -> atomic_list_concat(['(', W0, ').', F], W) ; atomic_list_concat([W0, '.', F], W) ) ).
@@ -5919,7 +5923,7 @@ ir_fmt_star_idx(_, N, N, []).
 ir_fmt_rep_words(R, X) :- sub_atom(R, Bf, _, Af, '\' (aka \''), !, Bf1 is Bf - 1, sub_atom(R, 1, Bf1, _, T), sub_atom(R, _, Af, 0, Rest), sub_atom(Rest, 0, _, 2, Ak), char_code(K, 1), atomic_list_concat([T, '\' (aka \'', Ak, K], X).
 ir_fmt_rep_words(R, X) :- sub_atom(R, 1, _, 1, X).
 %% ... AND A GLOBAL'S INITIALIZER'S, which no lowering of an operator folds (ir_gconst/3): its shifts and divisions in their order
-ir_ginit_warns(E) :- ccl_lang(c), nonvar(E), E = addr(P), nonvar(P), P = index(A, I), nb_setval('$ir_in_addr', P), ir_index_warn(A, I), nb_setval('$ir_in_addr', none), fail.   % `int *q = &a[-1];' (1.6.214)
+ir_ginit_warns(E) :- nonvar(E), E = addr(P), nonvar(P), P = index(A, I), nb_setval('$ir_in_addr', P), ir_index_warn(A, I), nb_setval('$ir_in_addr', none), fail.   % `int *q = &a[-1];' (1.6.214)
 ir_ginit_warns(Init) :- Init \== none, !,   % ... a global scalar's constant that its type does not hold too (ir_ginit_conv/2)
     nb_setval('$ir_ovf_seen', no), forall(( ir_ginit_sub(Init, live, X, R), ir_ginit_term(X) ), ( R == dead -> ir_new_warns(ir_ginit_term_warn(X), ir_warn_no_cfg) ; ir_ginit_term_warn(X) )), ( nb_getval('$ir_ovf_seen', yes) -> nb_setval('$ir_ovf_seen', no), ir_ovf_full(Init) ; true ), ( nb_current('$ir_gline', L), integer(L), nb_current('$ir_fn', file) -> ir_uneval_file(L, Init) ; true ).
 ir_ginit_warns(_).
@@ -6102,7 +6106,7 @@ ir_gitems(T, init([item([], S)|_]), []) :- ir_char_array_lit(T, S), !.   % items
 ir_gitems(T, init(Items), Ps) :- ccl_resolve_type(T, arr(_, E)), !, ir_gitems_arr(Items, E, Ps).
 ir_gitems(T, init(Items), Ps) :- ccl_resolve_type(T, R), R = base(_, [S]), ( S = struct(_, _) ; S = union(_, _) ), !, ccl_members_of(R, Ms), ir_ginit_rec(Items, Ms, 0, Rs), findall(P, ( member(p(_, _, MT, X, _), Rs), ir_gitems(MT, X, Qs), member(P, Qs) ), Ps).
 ir_gitems(T, init([item([], X)|_]), Ps) :- !, ir_gitems(T, X, Ps).
-ir_gitems(T, X, [X-T]) :- X \= init(_), ccl_resolve_type(T, R), \+ R = arr(_, _), ( ccl_lang(c) -> true ; ir_bool_type(R) ), !.   % C++'s other conversions are the desugaring's
+ir_gitems(T, X, [X-T]) :- X \= init(_), ccl_resolve_type(T, R), \+ R = arr(_, _), ( ccl_lang(c) -> true ; ir_bool_type(R) -> true ; ir_record_type(R) ), !.   % C++'s other conversions are the desugaring's, but a number for a record (1.6.214)
 ir_gitems(_, _, []).
 ir_gitems_arr([], _, []).
 ir_gitems_arr([item(D, X)|Is], E, Ps) :-
@@ -6112,6 +6116,10 @@ ir_gitems_arr([item(D, X)|Is], E, Ps) :-
     ir_gitems_arr(Rest, E, Rs), append(Qs, Rs, Ps).
 %% ... a value of another type for a struct or a union of static storage (1.6.214; C17 6.7.9/13): `struct S s = 4;' was built, the object zero, where a local's was refused
 ir_gitem_type(X, T) :- ccl_lang(c), X \= init(_), catch(ccl_resolve_type(T, base(_, [R])), _, fail), ( R = struct(_, _) ; R = union(_, _) ), catch(ccl_type_of(X, XT), _, fail), XT \== unknown, \+ ir_same_record(T, XT), !, ir_type_aka(XT, A), ir_type_aka(T, B), ir_fail(site_conversion(initializing, A, B, none)).
+%% ... and in C++ clang++'s `no viable conversion from 'int' to 'S'' with the implicit copy and move constructors' notes, a namespace's, a
+%% static member's and a static local's too (1.6.214); each built, the number stored into the record's first member
+ir_gitem_type(X, T) :- ccl_lang(cpp), X \= init(_), ir_record_type(T), catch(ccl_type_of(X, XT), _, fail), XT \== unknown, catch(ccl_resolve_type(XT, XR), _, fail), ( ccl_is_arith(XR) -> true ; XR = ptr(_, _) ), !,
+    ir_type_aka(XT, A), ir_type_aka(T, B), ir_conv_notes(XT, T, Ns), ir_fail(with_notes(cpp_no_conversion(initializing, A, B), Ns)).
 ir_gitem_type(X, T) :- catch(ccl_type_of(X, ET0), _, fail), ET0 \== unknown, ccl_decay(ET0, ET), ccl_resolve_type(T, R), ccl_resolve_type(ET, ER), ( ER = ptr(_, _) -> EP = yes ; EP = no ), !,
     (   ( R = ptr(_, _), ccl_is_float(ER) ; ccl_is_float(R), EP == yes ) -> ( ir_str_arr_text(X, A) -> true ; ir_type_aka(ET0, A) ), ir_type_aka(T, B), ( ir_int_conv_hint(ptr_int, X, ET, T, remove_amp) -> H = remove_amp ; H = none ), ir_fail(site_conversion(initializing, A, B, H))
     ;   ( R = ptr(_, _) ; EP == yes )
