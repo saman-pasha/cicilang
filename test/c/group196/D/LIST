@@ -717,3 +717,6 @@ ovrsig|r|ovrsig10.cpp|
 missover|r|missover1.cpp|
 refvalue|r|refvalue8.cpp|
 ovrop|r|ovrop3.cpp|
+classrank|r|classrank1.cpp|
+classrank|w|classrank2.cpp|
+slicetag|r|slicetag1.cpp|

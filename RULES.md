@@ -17943,6 +17943,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   go through the object's table, a later base's and a virtual base's too, as a named method's call does. operator() alone was
   dispatched; each other called the static class's own function, with no word, in every version. `ovrop1.cpp` to
   `ovrop3.cpp`. (1.6.214)
+- AN ARGUMENT OF A CLASS IS BETTER AT ITS NEARER BASE (1.6.214; [over.ics.rank]/4.4): of two overloads whose parameters are the
+  class itself and a base, or two bases of which one derives from the other -- by value, by a reference and by a pointer, a
+  pointer to void the last --, the comparison of each argument (`cpp_arith_cmps/4`) has the nearer one better, two bases of no
+  relation alike, and either better than a class that a constructor or a conversion function gives (`cpp_class_cmp/4`,
+  `cpp_ics_class/3`). `adv(r, 1)` of `adv(in_t, int)` beside `adv(fw_t, long)` over a tag derived from both was built with the
+  nearer base's; now the call is ambiguous in clang++'s words, a member's and a constructor's too. A derived object for an
+  empty base by value is the base's empty value, the object's calls run before it and no word of a value thrown away
+  (`cpp_copies_/3`). Fixtures `test/c/group196/D/classrank1.cpp`, `classrank2.cpp`, `slicetag1.cpp`. (1.6.214)
 - AN OVERRIDER WITH NO `override` IN A CLASS THAT MARKS ANOTHER ONE (1.6.214; clang's DiagnoseAbsenceOfOverrideControl, on by
   default; `cpp_missing_override/2`): `'g' overrides a member function but is not marked 'override'
   [-Winconsistent-missing-override]` at its line and `note: overridden virtual function is here` at the base's; it said
