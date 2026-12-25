@@ -1087,7 +1087,7 @@ ir_xexp([], _, _, _, []) :- !.
 ir_xexp([x(L, C, id, N)|Ts], Act, F, LT, Xs) :- \+ memberchk(N, Act), ir_xmacro(N, F, Ps, Body),
     (   Ps == obj -> Bs = [], Raw = [], Rest = Ts
     ;   Ts = [x(_, _, punct, '(')|As0], ir_xmargs(As0, 0, [], [], LT, As, Rest), ir_xbind(Ps, As, Raw), findall(P-E, ( member(P-A, Raw), ir_xexp(A, Act, F, none, E) ), Bs) ), !,
-    ir_xsubst(Body, Raw, Bs, L, C, Sub), ir_xexp(Sub, [N|Act], F, none, X0), ir_xexp(Rest, Act, F, LT, X1), append(X0, X1, Xs).
+    ir_xsubst(Body, Raw, Bs, L, C, Sub), ir_xexp(Sub, [N|Act], F, none, X00), ( nb_current('$san', on) -> findall(x(L, C, K, V), member(x(_, _, K, V), X00), X0) ; X0 = X00 ), ir_xexp(Rest, Act, F, LT, X1), append(X0, X1, Xs).   % a sanitizer's place in a macro is the macro's name, an argument's token too (clang's getPresumedLoc)
 ir_xexp([T|Ts], Act, F, LT, [T|Xs]) :- ir_xexp(Ts, Act, F, LT, Xs).
 ir_xmargs([], D, Cur, Acc, LT, As, Rest) :- integer(LT), L1 is LT + 1, nb_getval('$ir_xmax', Mx), L1 =< Mx, atom_concat('$ir_xl:', L1, K), nb_getval(K, Ts), Ts \= [x(_, _, punct, '#')|_],
     ir_xmargs(Ts, D, Cur, Acc, L1, As, Rest0), nb_setval(K, Rest0), Rest = [].
@@ -4509,7 +4509,7 @@ ir_cond_(E, C) :- ir_cmp_op(E, _), !, ir_expr_i1(E, C).
 %% `!', `&&' AND `||' WHERE A TRUTH VALUE IS TAKEN are the i1 that they make (1.6.196), as clang's EvaluateExprAsBool: each was
 %% widened to C's int and compared with zero again, two instructions more
 ir_cond_(not(E), C) :- \+ nb_current('$ccl_vecs', yes), !, ir_not_i1(E, C).
-ir_cond_(bin(Op, A, B), C) :- memberchk(Op, ['&&', '||']), \+ nb_current('$ccl_vecs', yes), !, ir_scalar_pair(A, B), ir_logic_const_warn(Op, A, B), ir_logic_i1(Op, A, B, C).
+ir_cond_(bin(Op, A, B), C) :- memberchk(Op, ['&&', '||']), \+ nb_current('$ccl_vecs', yes), !, ir_or_prec(Op, A, B), ir_scalar_pair(A, B), ir_logic_const_warn(Op, A, B), ir_logic_i1(Op, A, B, C).
 ir_cond_(E, C) :-
     ir_expr(E, V, T, LL),
     ( ir_void_operand(T, LL) -> ir_void_scalar(statement)   % a void value that no form's own check saw (1.6.14): C++'s `&&' and `||', a conditional's place or object
@@ -4538,7 +4538,7 @@ ir_if_jump_(E, LT, LF) :- ( E = not(_) ; E = bin(Op, _, _), memberchk(Op, ['&&',
     (   ir_if_parts(E, LT, LF, at(L1, C1), S) -> true ; ( S == none -> true ; ir_xleave(S) ), fail ), ( S == none -> true ; ir_xleave(S) ).
 ir_if_jump_(E, LT, LF) :- ir_cond(E, C), ir_end(['br i1 ', C, ', label %', LT, ', label %', LF]).
 ir_if_parts(not(A), LT, LF, _, _) :- ir_scalar_expr(unary, A), ir_if_jump_(A, LF, LT).
-ir_if_parts(bin(Op, A, B), LT, LF, At, S) :- ir_scalar_pair(A, B), ir_logic_const_warn(Op, A, B), ir_label(LB),
+ir_if_parts(bin(Op, A, B), LT, LF, At, S) :- ir_or_prec(Op, A, B), ir_scalar_pair(A, B), ir_logic_const_warn(Op, A, B), ir_label(LB),
     ( S == none -> true ; At = at(L1, C1), nb_setval('$ir_line', L1), nb_setval('$ir_col', C1) ),
     ( Op == '&&' -> ir_if_jump_(A, LB, LF), Z = zero ; ir_if_jump_(A, LT, LB), Z = nonzero ), ir_block(LB),
     ( S == none -> true ; S = s(L0, C0, _, _, _, _), nb_setval('$ir_line', L0), nb_setval('$ir_col', C0) ), ir_dead_when(A, Z, ir_if_jump_(B, LT, LF)).
@@ -4901,7 +4901,7 @@ ir_expr_x(E, V, T, LL) :- ir_expr_(E, V, T, LL).
 ir_expr_('$parts'(_), _, _, _) :- !, ir_where(Wh), throw(error(not_lowered(undeclared_use('$rc')), Wh)).   % ... whose operands are asked each (1.6.214, cpp_rc_split/4)
 ir_expr_('$val'(V, T, LL), V, T, LL) :- !.   % a value made already (1.6.214)
 ir_expr_('$refused'(K), _, _, _) :- !, ir_rc_refused(K).   % an expression that the C++ desugaring refused (1.6.196)
-ir_expr_(bin('||', A, B), _, _, _) :- nb_current('$dr_wextra', yes), ir_wx(ir_prec_warn('||', A, B)), fail.   % `a && b || c' (1.6.214)
+ir_expr_(bin('||', A, B), _, _, _) :- ir_or_prec('||', A, B), fail.   % `a && b || c' (1.6.214)
 ir_expr_(bin('/', sizeof(E), R), V, T, LL) :- ( R = sizeof(_) ; R = sizeof_type(_) ), X = bin('/', sizeof(E), R), \+ ( nb_current('$ir_szdiv', X0), X0 == X ), !,   % sizeof over sizeof that counts no elements, said after its operands' own words (1.6.123, ir_sizeof_div_warn/2)
     nb_setval('$ir_szdiv', X), ( catch(ir_expr_(X, V, T, LL), Ball, ( nb_setval('$ir_szdiv', none), throw(Ball) )) -> nb_setval('$ir_szdiv', none) ; nb_setval('$ir_szdiv', none), fail ),
     ( catch(ir_sizeof_div_warn(E, R), _, fail) -> true ; true ).
@@ -4947,7 +4947,7 @@ ir_expr_(id(N), _, _, _) :- ir_early(N), !, ir_fail(undeclared_use('$rc')).
 %% `static const int K = 5; return K;' is `ret i32 5' and `k.b' of a const structure its item, where this lowering loaded each -- one
 %% instruction and one row of the line table more. The object is the file's own (`@N'), its type an integer's, const and not
 %% volatile, neither weak nor of a thread; an element of an array stays a load, as clang's
-ir_expr_(E, V, T, LL) :- ccl_lang(c), ir_const_read(E, N, T0), ir_lookup(N, loc(A, NT)), atom_concat('@', N, A), nonvar(NT), NT = base(Q, _), is_list(Q), memberchk(const, Q), \+ memberchk(volatile, Q),
+ir_expr_(E, V, T, LL) :- ccl_lang(c), ir_const_read(E, N, T0), ir_lookup(N, loc(A, NT)), atom_concat('@', N, A), nonvar(NT), NT = base(Q, _), is_list(Q), memberchk(const, Q),
     ( T0 == own -> T = NT ; catch(ccl_type_of(E, T), _, fail) ), \+ ( T = base(Q1, _), is_list(Q1), memberchk(volatile, Q1) ), catch(ccl_is_integer(T), _, fail), \+ ir_gattr_any(N, NT, weak), catch(ccl_const_eval(E, V0), _, fail), integer(V0), catch(ccl_w_cast(T, V0, V1), _, fail), integer(V1), !, V = V1, ir_type(T, LL).
 ir_expr_(id(N), _, _, _) :- \+ ccl_lang(cpp), atom(N), ir_dep_table([_|_]), \+ ir_lookup(N, _), ir_dep_enumerator_use(N), fail.   % a deprecated enumerator (1.6.125)
 ir_expr_(id(N), V, T, LL) :- \+ ir_lookup(N, _), ccl_enum_value(N, V0), !, ( ir_enumerator_typed(N, ET) -> ir_expr(cast(ET, int(V0)), V, T, LL) ; ir_expr(int(V0), V, T, LL) ).          % C's of an enum past an int its enum's type (1.6.110); an enumerator is its value, typed as a literal of it: an int, or a value no int holds the type its literal has (0.160: `i32 18446744073709551600', or a big(A) term in the text) -- unless A LOCAL SHADOWS IT (0.94): libc++'s <format> has a scoped enum with an enumerator `__ptr' (14), every enumerator is a global name here, and `iterator __r(__ptr)' in the tree's node removal built its iterator from 14 where `__ptr' was the parameter (every erase by iterator in a C++20 program over <set> segfaulted)
@@ -5938,6 +5938,7 @@ ir_range_result(Op0, Side, Out, R) :- ( Side == left -> memberchk(Op0-Op, ['<'-'
 %% C++'s for any constant that is no bool and no enumerator
 ir_logic_const_warn(Op, A, B) :- ir_logic_const(A, B), !, ir_warn(logic_const(Op)).
 ir_logic_const_warn(_, _, _).
+ir_or_prec(Op, A, B) :- ( Op == '||', nb_current('$dr_wextra', yes) -> ir_wx(ir_prec_warn('||', A, B)) ; true ).
 %% ... the test, which the read asks too where it folds the operator (1.6.185, ccl_comma_walk/2)
 ir_logic_const(A, B) :- catch(( ccl_type_of(A, TA), ccl_resolve_type(TA, RA), ccl_is_integer(RA), \+ ir_bool_type(RA),
       ccl_type_of(B, TB), ccl_resolve_type(TB, RB), ccl_is_integer(RB), \+ ir_bool_type(RB), ( ccl_const_eval(B, V) -> integer(V), ir_const_defined(B) ; ccl_lang(cpp), cpp_init_call(B), cpp_eval_budgeted(20000, cpp_const_value(B, V)), integer(V) ) ), _, fail),   % C++'s of a constexpr function's call too (1.6.218)

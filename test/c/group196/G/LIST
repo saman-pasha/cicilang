@@ -84,6 +84,10 @@ libcfg|r|libcfg4.c|-isystem sysg
 libcfg|w|libcfg5.c|-isystem sysg
 libcfg|r|libcfg6.c|-isystem sysg -DLIB_SMALL=9
 libcfg|r|libcfg7.cpp|-isystem sysg
+libcfg|l|libcfg8.c|--sysroot=sysr
+libcfg|l|libcfg8.cpp|--sysroot=sysr
+libcfg|l|libcfg9.c|--sysroot=sysr
+libcfg|l|libcfg10.c|--sysroot=sysr
 incnext|r|incnext1.c|-isystem sysg/compat
 decnan|e|decnan1.c|-std=c23
 alignenum|k|alignenum1.c
@@ -257,3 +261,5 @@ vecavx|l|vecavx2.cpp|
 bfdesig|r|bfdesig2.c|
 refagg|w|refagg3.cpp|
 aggbase|r|aggbase5.cpp|-Wl,--no-as-needed -lc++abi -std=c++20
+missinc|w|fwnone1.c|-F fwg
+missinc|w|missinc4.c|-F fwg

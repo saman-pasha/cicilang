@@ -1777,7 +1777,7 @@ pp_directive_(embed, _, _, _, Ls, Ls, Out, Out) :- nb_current('$pp_own_text', ye
 pp_directive_(embed, Rest, Body, L, Ls, Ls1, Out0, Out) :- !, pp_do_embed(Rest, Body, L, Out0, Out), pp_after_cut(Ls, Ls1).
 pp_directive_(line, Rest, _, L, Ls, Ls, Out, Out) :- !, pp_do_line(Rest, L).
 pp_directive_(D, Rest, _, L, Ls, Ls, Out, Out) :- atom_codes(D, [C|Cs]), C >= 0'0, C =< 0'9, !, pp_do_line(mark, [C|Cs], Rest, L).   % GNU's linemarker, `# 12 "f.c" 1'
-pp_directive_(error, Rest, _, L, _, [], Out, Out) :- !, pp_current_file(F), atom_codes(M, Rest), nb_getval('$pp_errors', Es), nb_setval('$pp_errors', [error(F, L, M)|Es]), pp_ws(Rest, R1), atom_codes(M1, R1), pp_miss_note(F, L, error(M1)).   % the file stops here, and its includer's run says it (1.6.196, pp_hdr_missing/3)
+pp_directive_(error, Rest, _, L, _, [], Out, Out) :- !, pp_current_file(F), atom_codes(M, Rest), nb_getval('$pp_errors', Es), nb_setval('$pp_errors', [error(F, L, M)|Es]).
 pp_directive_(D, Rest, _, L, Ls, Ls, Out, Out) :- memberchk(D, [ident, sccs]), pp_ws(Rest, R1), \+ ( ( R1 = [0'"|R2] ; R1 = [0'L, 0'"|R2] ), memberchk(0'", R2) ), !, pp_dir_refuse(L, ['invalid #ident directive']).   % (1.6.204)
 pp_directive_(D, _, _, L, Ls, Ls, Out, Out) :- ( atom(D), D \== '', \+ memberchk(D, [warning, ident, sccs, import, cocolog, error, embed]) -> pp_dir_refuse(L, ['invalid preprocessing directive']) ; true ).   % warning, ident, an empty #: nothing; another word, clang's words (1.6.85)
 %% A `#pragma STDC' THAT IS NONE (1.6.204; C17 6.10.6/2, clang's handlers of FP_CONTRACT, FENV_ACCESS, CX_LIMITED_RANGE and FENV_ROUND):
@@ -2885,14 +2885,14 @@ pp_hdr_undone(HP, HK) :- ( catch(pp_header_macro_in(HK, HP, '#undone', _, A), _,
 %% asks among them -- stands in its table under `#missing', its file, its line, its name and the #include lines down to it, and the
 %% top run's #include of the header stops the build there, `a.h:3: fatal error: 'nothere.h' file not found', as one of the
 %% program's own header has been since 1.6.170: a header of -isystem or of a framework, and the C library's under -nobuiltininc. It
-%% was passed over with no word: the file built, the rest of the header read, where nothing used what the lost one declares. AND ITS
-%% #error (C17 6.10.5), which ended the header's run with no word: `#error LIB_WIDTH must be defined before including lib1.h'
+%% was passed over with no word: the file built, the rest of the header read, where nothing used what the lost one declares. Its
+%% #error is pp_lib_error/1's
 pp_miss_note(From, L, Spec) :- nb_current('$pp_miss', none), atom(From), !, ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), nb_setval('$pp_miss', m(From, L, Spec, Ch0)).
 pp_miss_note(_, _, _).
 pp_hdr_missing(HP, HK, L) :-
     (   nb_current('$pp_prologue', yes) -> true   % the run that asks the feature-test macros: the configuration is not the #include's yet
     ;   catch(( pp_header_macro_in(HK, HP, '#missing', _, A), term_to_atom(m(From, ML, Spec, Ch1), A) ), _, fail)
-    ->  ( Spec = error(M) -> K = error ; pp_missing_words(Spec, From, K, M) ), pp_current_file(F), ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), append(Ch1, [F-L|Ch0], Ch2), reverse(Ch2, Ch),
+    ->  pp_missing_words(Spec, From, K, M), pp_current_file(F), ( nb_current('$pp_own_chain', Ch0) -> true ; Ch0 = [] ), append(Ch1, [F-L|Ch0], Ch2), reverse(Ch2, Ch),
         nb_setval('$pp_err_chain', c(From, Ch)), ( K == fatal, pp_streaming, ccl_rc_on -> pp_cut(From, ML, M, []) ; K == fatal -> throw(error(pp_fatal(M, here(From, ML)), _)) ; throw(error(refusal(M, here(From, ML)), _)) )
     ;   true ).
 %% THE PROGRAM'S OWN HEADER'S DIRECTIVES RUN IN THE FILE'S RUN (0.298; C17 6.10.2/3, the #include is replaced by the

@@ -862,7 +862,7 @@ dr_missing_first(_, unit(Is), L) :- nb_current('$pp_lib_missing', m(P, _, _)), !
 dr_missing_first(F, unit(Is), L) :- atom(F), member(I, Is), dr_missing_in(I, L, missing(_)), !.
 %% the errors that the read went on from (1.6.196), said where no lowering says them: before a stop of another kind, up to its line
 dr_soft_say(F, Up) :- ( nb_current('$ccl_soft', Es0), Es0 = [_|_] -> nb_setval('$ccl_soft', []), reverse(Es0, Es), nb_setval('$dr_ut_said', none), forall(( member(E, Es), ( integer(Up) -> E = error(R, W), ( R = said(Ws), memberchk(err(_, L, _, _), Ws) ; R = refusal(_, here(_, L)) ; R = refusal2(_, _, here(_, L)) ; W = here(_, L) ), integer(L), L < Up ; true ) ), dr_report(F, E)) ; true ).
-dr_missing_include(F, _) :- nb_current('$pp_cut', c(P, L, M, Ns)), !, ( catch(( absolute_file_name(P, A), absolute_file_name(F, A) ), _, fail) -> P1 = F ; P1 = P ), dr_fatal(P1, L, [M]), forall(member(t(NF, NL, NT), Ns), dr_note_line(NF, NL, [NT])).
+dr_missing_include(F, _) :- nb_current('$pp_cut', c(P, L, M, Ns)), !, ( catch(( absolute_file_name(P, A), absolute_file_name(F, A) ), _, fail) -> P1 = F ; P1 = P ), dr_fatal(P1, L, [M]), forall(member(t(NF, NL, NT), Ns), dr_note_line(NF, NL, [NT])), dr_fw_missing_word(P1, L, M).
 dr_missing_include(_, unit(Is)) :- nb_current('$pp_lib_missing', m(P, L, N)), ( catch(dr_top_include_line(P, L0), _, fail) -> true ; L0 = 0 ), \+ ( member(I, Is), dr_missing_in(I, L1, missing(_)), L1 < L0 ), !, dr_fatal(P, L, ['''', N, ''' file not found']).   % a library header's own (1.6.196, pp_lib_missing/3)
 dr_missing_include(F, unit(Is)) :- member(I, Is), dr_missing_in(I, L, missing(N)), !,
     (   I = include(_, Spec, _), catch(pp_missing_found(Spec, F, _, W), _, fail) -> dr_error(F, L, [W])   % one that the file's own directory holds (1.6.170, pp_missing_words/4)
@@ -870,7 +870,8 @@ dr_missing_include(F, unit(Is)) :- member(I, Is), dr_missing_in(I, L, missing(N)
 %% ... AND A FRAMEWORK THAT HOLDS NO SUCH HEADER (1.6.175; clang's Preprocessor::LookupFile): `note: did not find header 'H.h' in
 %% framework 'Fw' (loaded from 'DIR')' at the #include's place, under the file's, an own header's and -E's words alike
 dr_fw_missing_note(F, L, N) :- ( atom(N), catch(ccl_framework_missing(N, Fw, H, D), _, fail) -> dr_note_line(F, L, ['did not find header ''', H, ''' in framework ''', Fw, ''' (loaded from ''', D, ''')']) ; true ).
-dr_fw_missing_note_m(F, L, M) :- dr_inc_macro_note(F, L), ( atom(M), atom_concat('''', R, M), atom_concat(N, ''' file not found', R) -> dr_fw_missing_note(F, L, N) ; true ).
+dr_fw_missing_note_m(F, L, M) :- dr_inc_macro_note(F, L), dr_fw_missing_word(F, L, M).
+dr_fw_missing_word(F, L, M) :- ( atom(M), atom_concat('''', R, M), atom_concat(N, ''' file not found', R) -> dr_fw_missing_note(F, L, N) ; true ).
 dr_inc_macro_note(F, L) :- ( nb_current('$pp_inc_macro', im(F0, L, Ns)), catch(( absolute_file_name(F0, A), absolute_file_name(F, B) ), _, fail), A == B -> forall(member(t(NF, NL, NT), Ns), dr_note_line(NF, NL, [NT])) ; true ).   % `#include NAME', the note of the #define (1.6.218)
 %% A HEADER OF THE PROGRAM'S OWN THAT ITS PREPROCESSED READ TOO STOPS IN STOPS THE BUILD AT THE HEADER'S LINE (1.6.36):
 %% `syntax error: could not read this item', the file's own words, under the header's name -- the read of the header
