@@ -1783,6 +1783,7 @@ cpp_call(Ctx, tmpl(M, TArgs), As, E) :- atom(Ctx), Ctx \== none, \+ cpp_local(M)
 cpp_call(_, scoped(Path, tmpl(N, TArgs)), As, E) :- atom(N), catch(cpp_scope_class(Path, C), error(not_lowered(_), _), fail), \+ '$cpp_mt'(C, N, _, _),   % `O<int>::I<double>()': a temporary of a MEMBER CLASS TEMPLATE's instance named through its holder, by the type road a declaration of it takes (0.166); the method road took the template-id for a member's name and raised type_error(atomic, tmpl(...))
     catch(cpp_type(base([], [typedef(scoped(Path, tmpl(N, TArgs)))]), T), error(not_lowered(_), _), fail), cpp_class_of_type(T, _), !, cpp_type_call(T, As, E).
 cpp_call(_, scoped(Path, tmpl(M, TArgs0)), As, E) :- atom(M), cpp_scope_class(Path, C), '$cpp_mt'(C, M, _, _), !,   % `X::template f<U>()', `X<T>::f<U>(args)': a static member TEMPLATE with its arguments given, its this null -- read as a class template-id it refused template_without_body, which is how libc++'s pair lost every two-argument constructor
+    ( nb_getval('$cpp_in_lib', no), findall(TPs1, '$cpp_mt'(C, M, TPs1, _), [TP1]), catch(cpp_explicit_misfits(TP1, TArgs0, kind(_), _), _, fail) -> cpp_refuse_prog(no_matching_call(M)) ; true ),   % `M::s<1.5>()' (1.6.214)
     cpp_targ_values(TArgs0, TArgs),
     ( cpp_member_template_call(C, M, TArgs, As, Name) -> cpp_fill_defaults(Name, As, As1),
         ( \+ cpp_static_member_template(C, M), nb_getval('$cpp_class_ctx', Ctx), Ctx \== none, cpp_base_hops(Ctx, C, Hops) -> cpp_hops(deref(id(this)), Hops, B), P = addr(B) ; P = nullptr ),   % `Base::f<U>(args)' inside the class: this through the base sub-objects (0.73's rule for a plain method), null for a static
@@ -2627,7 +2628,7 @@ cpp_plain_class_words(RT, A, W) :- cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_
     ;   ir_type_aka(RT, RS), W = cpp_no_conversion(initializing, AS, RS) ).
 %% ... A CALL THROUGH A POINTER OR A REFERENCE TO A FUNCTION (1.6.214; [dcl.init.ref]/5.1): `fp(3)' and `fp(ci)' of `void (*fp)(int &)' and `fs(cs)' of
 %% `void (*fs)(S &)', a member's, a typedef's and a pointer to a member's, built and the function wrote into the temporary or the const object
-cpp_ptr_lref_misfit(F, As, W) :- nb_getval('$cpp_in_lib', no), \+ ( F = id(N), catch(ccl_declared(N, fn(_, _, _)), _, fail) ), catch(cpp_callee_params(F, Ps), _, fail), ( cpp_params_lref_misfit(Ps, As, W) -> true ; catch(cpp_arg_misfit_words(Ps, As, W), _, fail) -> true ; catch(cpp_arg_plain_words(Ps, As, W), _, fail) ), !.   % ... and one that no conversion takes (1.6.214): `fp(p)' of `int (*fp)(int)' over a pointer built
+cpp_ptr_lref_misfit(F, As, W) :- nb_getval('$cpp_in_lib', no), \+ ( F = id(N), catch(ccl_declared(N, fn(_, _, _)), _, fail) ), catch(cpp_callee_params(F, Ps), _, fail), cpp_params_lref_misfit(Ps, As, W), !.
 cpp_params_lref_misfit(Ps, As, W) :- nb_getval('$cpp_in_lib', no), catch(cpp_lref_misfit(Ps, As, K, RT, AT), _, fail),
     ir_type_aka(RT, RS), cpp_null_aka(AT, AS), cpp_lref_words(K, RT, RS, AS, W), !.
 cpp_lref_misfit([P|_], [A|_], K, RT, AT) :- cpp_param_type_of(P, PT0), cpp_lit_lref_kind(PT0, A, K, RT, AT), !.
@@ -3887,8 +3888,7 @@ cpp_comma_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_un
 %% `*p' called the static class's own function, with no word, in every version; operator() alone was dispatched
 cpp_op_dispatched(X0, C, M, Hops, call(id(Name), [_|As]), E) :- atom(Name), ( X0 = move(X) -> true ; X = X0 ), cpp_class_l(C, _), \+ cpp_static_object(X), length(As, N),
     (   cpp_slot_call(C, M, N, Name, Slot) -> P = addr(X), D = C
-    ;   cpp_hops_class(C, Hops, HC), Hops \== [], cpp_slot_call(HC, M, N, Name, Slot) -> cpp_hops(X, Hops, B), P = addr(B), D = HC
-    ;   cpp_hops_class(C, Hops, HC), cpp_vbase_slot_call(HC, M, N, Name, D, Slot) -> cpp_hops(X, Hops, B), P = cast(ptr([], base([], [typedef(D)])), addr(B)) ), !,
+    ;   cpp_hops_class(C, Hops, HC), Hops \== [], cpp_slot_call(HC, M, N, Name, Slot) -> cpp_hops(X, Hops, B), P = addr(B), D = HC ), !,
     cpp_dispatch(P, D, Slot, As, E).
 cpp_op_dispatched(_, _, _, _, E, E).
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is
