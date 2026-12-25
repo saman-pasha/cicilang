@@ -12676,7 +12676,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   is public -- the class's most open one was asked, and each built. A file's object asks its destructor's access, a
   delete says `calling a private destructor`, and every access error has clang's note where the member is declared,
   `implicitly` where no access specifier stands before it (`cpp_acc_noted/4`, which the driver asks as it writes the
-  error, `dr_error_note/3`). A derived class's bases are asked by none. (`J/access1.cpp`, `J/access2.cpp`; 1.6.214)
+  error, `dr_error_note/3`). A derived class's bases are asked by none. An object of a class
+  with no copy constructor of its own asks none either (`cpp_ctor_copies/2`; 1.6.218): beside `operator double() const` a
+  private `explicit M(long)` was the constructor chosen for its copy. (`J/access1.cpp`, `J/access2.cpp`,
+  `test/c/group207/R/copyconv.cpp`; 1.6.214, 1.6.218)
 - A MEMBER'S INITIALIZER FITS ITS ARRAY OR ITS SCALAR ([dcl.init.aggr]/7; `cpp_dflt_fault/3`): `struct R { int a[2] =
   {1, 2, 3}; };` wrote past the array with no word; it is `excess elements in array initializer` at the member's line, a
   constructor's braces too, a scalar's two items, a value for an array and an item that narrows. The member then stands
@@ -12702,9 +12705,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `J/classvalue1.cpp`, `J/classvalue2.cpp`; 1.6.214)
 - THE BUILT-IN SUBSCRIPT IS OF A CONVERSION ALONE (1.6.214; [over.built]/12; `cpp_builtin_via_conv/4`): over a plain
   struct, which converts to nothing, `s[1]` was C's `subscripted value is not an array, pointer, or vector` where
-  clang++ says `type 'S' does not provide a subscript operator`. `group207/R` subplain. An object of a class with no copy
-  constructor of its own asks none (1.6.218; `cpp_ctor_copies/2`): beside `operator double() const` a private `explicit M(long)`
-  was chosen for it. `test/c/group207/R/copyconv.cpp`. (1.6.214, 1.6.218)
+  clang++ says `type 'S' does not provide a subscript operator`. `group207/R` subplain. (1.6.214)
 - A REFERENCE TO A CLASS OVER A VALUE OF NO CLASS BINDS THE TEMPORARY THAT A CONVERTING CONSTRUCTOR MAKES
   ([dcl.init.ref]/5.4.1; `cpp_ref_made/4`): `const K &k = x;` over a `K(int)` read K's members out of the int's bytes,
   with no word; where no constructor takes it, `reference to type 'const K' could not bind to an lvalue of type 'int'`
