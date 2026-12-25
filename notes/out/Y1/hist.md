@@ -41,3 +41,24 @@ LEFT, met on the way. A class that a lambda's body defines whose member's initia
 identifier`, as in 1.6.212. A program whose template's text has an error said at its definition, and an instance of it, has the instance's note under some kinds of error (an
 access, an initialization) where clang++ says none. Where the first of two namespaces has a template of a call's name that takes the arguments, and the template of the namespace
 that the call names stops at an error of its own body, the words are of the first namespace's.
+
+THE OLD C++ FIXTURES WHOSE WORDS THE MERGED TRUNK MADE WRONG (area Y1's second job). Files of `test/cpp` that had clang 23's words at 1.6.195 and had them no more; each was mended at
+its rule and the forms beside it were probed. Fixtures: `test/c/group207/R`, topic `y1`, 54 lines.
+
+- *Three regressions of the merge*: `autoinit_sizeof` (an auto named in its own initializer took an outer object's type), `callobj_classenum` and `callobj_macroenum` (an enumerator's
+  enumeration lost its class in the words: a rule that writes each declared name as the source writes it took the enumerator's). The auto's rule moved into the read, for C23's `auto` and
+  `__auto_type` too, which were built.
+- *The captures of a block's anonymous union* (six files) lost their words with the member's mark; the read says them now, with clang's notes and in its count.
+- *Found beside them, valid programs that were refused in every version*: a protected static function or an enumerator through a base's object; C23's `const auto a = v, b = a + 1;`;
+  `static constexpr S s;` of a class with a default constructor; `auto s = ({ int s = 1; s; });`; `new A2` and `new A2{1, 2}` of an array type by its name, a template's among them; and
+  `new (int[2])`.
+- *Found beside them, wrong programs that were built with no word*: `new S[3][2]`, which ran no constructor, and its `delete[]` no destructor; a constructor template's `T &` and a pack's
+  `Ts &...` over an rvalue; a plain struct with a member `T &&` returned or thrown; a copy or a destructor over an indirect virtual base that has none; C++'s compound literals that
+  narrow; a lambda called where it stands that names a member with no `this` captured, made while an outer lambda's result was deduced, which read the member through a null object; and
+  C23's `auto s = sizeof(s);`.
+- *The cause of the last*: `cpp_unevaluated/1` marks the walk of an operand, and a closure made under the mark had its body walked unevaluated and kept. 1.6.71 had met the same of a
+  generic lambda's instance. A body is evaluated wherever its function is asked, so the closure's class is made under `cpp_evaluated/1`.
+- *A mend that broke a valid program for an hour*: the read's walk of a lambda's captures asked a predicate of the desugaring whose mark `'$cpp_in_lib'` is not there at the read, and
+  `lambdaunevallocals.cpp` ended with `existence_error`. The probes of the six capture files had passed; the run fixtures of the topic found it. A rule of the captures is probed over
+  `test/cpp/run/lambda*.cpp` too.
+- *A second one*: the object of a refused declaration stands for a plain struct since this job, and an unknown type's name was taken for one, `unknown type name 'U'` twice.
