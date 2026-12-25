@@ -8977,21 +8977,44 @@ ir_tdefs :- nb_current('$cpp_tdefs', Fs), Fs = [_|_], !, nb_setval('$cpp_tdefs',
 ir_tdefs.
 ir_tdef_one(e(E, Nt, L)) :- !, ir_tdef_err(E, Nt, L).
 ir_tdef_one(t(Kd, F, Xs)) :- ir_tdef_forms(F), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), nb_setval('$ir_tdef_words', []), F = function(_, _, _, N, _, _, _),
-    ( catch(\+ \+ ( ccl_items_note([F]), ir_item(F) ), Er, ( nb_setval('$ir_tdef_er', Er), fail )) -> Bad = no ; nb_setval('$ir_tdef_words', []), Bad = yes ), nb_getval('$ir_tdef_words', New0), ( Kd == const -> findall(W, ( member(W, New0), ir_warn_no_cfg(W) ), New) ; Kd == folded -> findall(W, ( member(W, New0), \+ ( arg(1, W, W1), ir_word_core(W1, comma_left) ) ), New) ; New = New0 ), ir_warn_split(New, Now, Late0), ( Kd == held -> Late = [] ; Late = Late0 ),
+    ir_tdef_runs(F, 60, Ers), nb_getval('$ir_tdef_words', New00), ( Ers == [] -> New0 = New00 ; findall(W, ( member(W, New00), W = w(W0, _, _), ir_parse_word(W0) ), New0) ), ( Kd == const -> findall(W, ( member(W, New0), ir_warn_no_cfg(W) ), New) ; Kd == folded -> findall(W, ( member(W, New0), \+ ( arg(1, W, W1), ir_word_core(W1, comma_left) ) ), New) ; New = New0 ), ir_warn_split(New, Now, Late0), ( Kd == held -> Late = [] ; Late = Late0 ),
     nb_setval('$ir_warnings', []), nb_setval('$ir_fn', N), findall(DN-DT, ( ck_sub_term(D, F), ( D = param(DT, DN) ; D = param(DT, DN, _) ; D = var(DN, DT, _) ), atom(DN) ), DTs), nb_setval('$ir_tdef_tys', DTs), forall(member(X, Xs), ( catch(ir_tdef_form(X), _, fail) -> true ; true )), nb_setval('$ir_tdef_tys', none), nb_getval('$ir_warnings', Sy0), reverse(Sy0, Sy), ir_tdef_among(Sy, Now, Now1), ( nb_current('$dr_wextra', yes), F = function(FL, _, _, _, _, _, _), catch(wx_pat_take(FL, Now1, Now2), _, fail) -> true ; Now2 = Now1 ), append(Now2, Late, All), append(Now1, Late0, All0),
     findall(D, ( member(D, All0), D = w(W, _, WL), ( ir_tdef_only(W) -> true ; ir_tdef_const(W, WL, F) ) ), Ds), nb_getval('$ir_tdef_said', Ds0), append(Ds, Ds0, Ds1), nb_setval('$ir_tdef_said', Ds1),
     reverse(Ws, F0), ( nb_current('$ir_errs', yes) -> ir_tdef_among(All, F0, F1) ; ( nb_current('$ir_wblocks', Bs) -> true ; Bs = [] ), ir_warn_globals(All, Bs, F0, F1) ), reverse(F1, Ws1), nb_setval('$ir_warnings', Ws1),
-    ( Bad == yes, nb_current('$ir_tdef_er', Er1), cpp_tdef_sure(Er1), Er1 = error(_, where(_, line(EL))), integer(EL), EL > 0 -> ( nb_current('$ir_fail_note', ENt) -> true ; ENt = none ), nb_setval('$ir_fail_note', none), ir_tdef_err(Er1, ENt, EL) ; true ).
+    forall(( member(Er1-ENt, Ers), cpp_tdef_sure(Er1), Er1 = error(_, where(_, line(EL))), integer(EL), EL > 0 ), ir_tdef_err(Er1, ENt, EL)).
+%% ... each fault of the text (1.6.214), as cpp_tdef_each/3: what is refused goes, and the function is lowered again
+ir_tdef_runs(F, N, Ers) :- ir_tdef_run(F, E, Nt), ( E == none -> Ers = [] ; Ers = [E-Nt|Ers1], ( N > 0, F = function(L, S, R, Nm, Ps, V, B), cpp_tdef_line(E, L, L1), cpp_tdef_at(B, L1, L2), cpp_tdef_cut(B, L2, B1), ir_tdef_clean(B1, B2), F1 = function(L, S, R, Nm, Ps, V, B2), ir_tdef_run(F1, E1, _), \+ E1 =@= E -> N1 is N - 1, ir_tdef_runs(F1, N1, Ers1) ; nb_setval('$ir_tdef_words', []), Ers1 = [] ) ).
+ir_tdef_run(F, E, Nt) :- nb_setval('$ir_tdef_words', []), nb_setval('$ir_tdef_er', none), nb_setval('$ir_fail_note', none), ( catch(\+ \+ ( ccl_items_note([F]), ir_item(F) ), Er, ( nb_setval('$ir_tdef_er', Er), fail )) -> true ; nb_getval('$ir_tdef_er', none) -> nb_setval('$ir_tdef_er', failed) ; true ),
+    nb_getval('$ir_tdef_er', E), ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$ir_fail_note', none).
+ir_tdef_clean(X, X) :- \+ compound(X), !.
+ir_tdef_clean([S|Ss], Out) :- !, ir_tdef_clean(S, S1), ir_tdef_clean(Ss, Ss1), ( S1 == empty -> Out = Ss1 ; Out = [S1|Ss1] ).
+ir_tdef_clean(S, empty) :- ( S = expr(_, X) ; S = return(_, X) ), X == id('__tdef_d'), !.
+ir_tdef_clean(case(_, X, A), A1) :- X == id('__tdef_d'), !, ir_tdef_clean(A, A1).
+ir_tdef_clean(switch(L, X, A), switch(L, id('__tdef_i'), A1)) :- X == id('__tdef_d'), !, ir_tdef_clean(A, A1).
+ir_tdef_clean(for(L, I0, C0, S0, A), for(L, I, C, S, A1)) :- !, ( I0 == id('__tdef_d') -> I = none ; I0 = decl(B, Vs) -> ir_tdef_clean_vars(Vs, Vs1), ( Vs1 == [] -> I = none ; I = decl(B, Vs1) ) ; I = I0 ), ( C0 == id('__tdef_d') -> C = id('__tdef_b') ; C = C0 ), ( S0 == id('__tdef_d') -> S = none ; S = S0 ), ir_tdef_clean(A, A1).
+ir_tdef_clean(declaration(L, S, B, Vs), Out) :- !, ir_tdef_clean_vars(Vs, Vs1), ( Vs1 == [] -> Out = empty ; Out = declaration(L, S, B, Vs1) ).
+ir_tdef_clean(S, S1) :- functor(S, F, _), ( memberchk(F, [block, if, if_constexpr, while, do, for_each, switch, case, default, label, try, catch]) -> S =.. [F|As], maplist(ir_tdef_clean_arg, As, Bs), S1 =.. [F|Bs] ; S1 = S ).
+ir_tdef_clean_arg(X, Y) :- ( X == id('__tdef_d') -> Y = id('__tdef_b') ; ir_tdef_clean(X, Y) ).
+ir_tdef_clean_vars([], []).
+ir_tdef_clean_vars([var(N, T, I)|Vs], Out) :- ( T == base([], [typedef('__tdef_d')]) -> Out = Out1 ; I == id('__tdef_d') -> Out = [var(N, T, none)|Out1] ; Out = [var(N, T, I)|Out1] ), ir_tdef_clean_vars(Vs, Out1).
 %% ... the faults of its names, jumps and labels, which the check asks of a function that is made (ck_form_errors/4)
 ir_tdef_forms(function(L, _, _, N, Ps, _, Body)) :- nb_setval('$ck_fn', N), nb_setval('$ir_fail_note', none), catch(( ck_form_errors(N, L, Ps, Body), ( ck_undeclared_labels(Body, [Ln-Lb|_]) -> nb_setval('$ck_line', Ln), ck_form_fail(undeclared_label(Lb)) ; true ) ), E, true),
     ( nonvar(E), E = error(ownership(_, _, _), where(_, line(EL))), integer(EL), EL > 0 -> ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$ir_fail_note', none), ir_tdef_err(E, Nt, EL) ; true ).
 %% ... an error of the text (cpp_tdef_fault/2), among the words by its line, but one that an instance has said
-ir_tdef_err(E, Nt, L) :- E = error(W0, _), ( W0 = not_lowered(W) -> true ; W = W0 ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), ( member(w(err(error(W9, where(_, line(L1))), _), _, _), Ws), L1 == L, ( W9 = not_lowered(W1) -> true ; W1 = W9 ), ( W1 == W ; W1 = instance_refused(_, W2), W2 == W ) -> true
-    ;   nb_setval('$ir_errs', yes), reverse(Ws, F0), ir_tdef_among([w(err(E, Nt), none, L)], F0, F1), reverse(F1, Ws1), nb_setval('$ir_warnings', Ws1) ).
+ir_tdef_err(E, Nt, L) :- E = error(W0, _), ( W0 = not_lowered(W) -> true ; W = W0 ), ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), exclude(ir_tdef_twice(L, W), Ws, Ws8), ( Ws8 == Ws -> Ws9 = Ws ; ir_tdef_ungroup(Ws8, Ws9) ), nb_setval('$ir_errs', yes), reverse(Ws9, F0), ir_tdef_among([w(err(E, Nt), none, L)], F0, F1), reverse(F1, Ws1), nb_setval('$ir_warnings', Ws1).
+ir_tdef_ungroup([], []).
+ir_tdef_ungroup([W|Ws], Out) :- ( W = w('$inst'(off), _, _), Ws = [w('$inst'(on(_, _)), _, _)|Ws1] -> ir_tdef_ungroup(Ws1, Out) ; Out = [W|Out1], ir_tdef_ungroup(Ws, Out1) ).   % (an instance with no word left)
+%% ... the error is the definition's, with no note of an instance (1.6.214): clang asks the statement in no instance again
+ir_tdef_twice(L, W, w(err(error(W9, where(_, line(L1))), _), _, _)) :- L1 == L, ( W9 = not_lowered(W1) -> true ; W1 = W9 ), ( W1 == W ; W1 = instance_refused(_, W2), W2 == W ; W1 = with_notes(W3, _), ( W = with_notes(W4, _) -> true ; W4 = W ), W3 == W4 ), !.
 ir_tdef_form(x(L, self, N)) :- !, ir_kw_warn(self_field(N), L).   % ... and a member assigned to itself
 ir_tdef_form(x(L, How, E)) :- nb_setval('$ir_line', L), ( How == value -> true ; ir_cond_word(How, L, E) ), forall(ck_sub_term(bin(Op, A, B), E), ir_prec_warn(Op, A, B)), forall(ck_sub_term(cond(C, _, _), E), ir_cond_prec_warn(C, L)).
 ir_tdef_among([], Ws, Ws).
-ir_tdef_among([S|Ss], Ws0, Ws) :- S = w(_, _, L), ( append(Pre, [W|Post], Ws0), W = w(_, _, L1), integer(L1), L1 > L -> append(Pre, [S, W|Post], Ws1) ; append(Ws0, [S], Ws1) ), ir_tdef_among(Ss, Ws1, Ws).
+ir_tdef_among([S|Ss], Ws0, Ws) :- S = w(_, _, L), ir_tdef_put(Ws0, 0, L, S, Ws1), ir_tdef_among(Ss, Ws1, Ws).
+%% ... before the first word of a later line, and before an instance's words where a later line asked the instance, never among them (1.6.214)
+ir_tdef_put([], _, _, S, [S]).
+ir_tdef_put([W|Ws], D, L, S, Out) :- W = w(X, _, L1),
+    (   D =:= 0, ( X = '$inst'(on(Ns, _)) -> once(( last(Ns, N), arg(1, N, L2) )) ; L2 = L1 ), integer(L2), L2 > L -> Out = [S, W|Ws]
+    ;   ( X = '$inst'(on(_, _)) -> D1 is D + 1 ; X == '$inst'(off) -> D1 is max(0, D - 1) ; D1 = D ), Out = [W|Out1], ir_tdef_put(Ws, D1, L, S, Out1) ).
 %% ... the desugaring's words of an instance's or a template's own text, among those that the function says at once, by their lines
 ir_tdef_cpp(Name, Now0, Now) :- nb_current('$cpp_warns', Ws0), Ws0 = [_|_], findall(w(W, P, L), ( member(w(inst(N, W), P, L), Ws0), N == Name ), Cs0), Cs0 \== [], !, exclude(ir_tdef_cpp_of(Name), Ws0, Ws1), nb_setval('$cpp_warns', Ws1), reverse(Cs0, Cs), ir_tdef_among(Cs, Now0, Now).
 ir_tdef_cpp(_, Now, Now).
