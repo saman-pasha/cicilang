@@ -47,7 +47,6 @@ COPIES = [
  ('Y1-46', S, "( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, I, I0)), _, fail), I0 = call(id(G), _), G", "Cx = none, catch(cpp_unevaluated(cpp_expr(Cx, I, I0)), _, fail), I0 = call(id(G), _), G", g('callmember4.cpp', 'callmember5.cpp'), "a reference's call in a class is the file's"),
  ('Y1-47', T, "\\+ ( delete(P, global, P1), catch('$cpp_ns_path'(Q), _, fail), append(_, P1, Q) ), last(P, N),", "last(P, N),", g('nsclass2.cpp'), "a namespace's path names the class of its name"),
  ('Y1-48', 'library/ccl_syntax.pl', "Nm0 == Nm, append(_, P, Q0) )", "fail )", g('nsclass2.cpp'), "a namespace's constant as a bound is another's scoped enumerator"),
- ('Y1-49', 'library/ccl_cpp.pl', "( X0 \\= init(_), cpp_record_scalar(T1, X, X1, W) -> true ;", "( cpp_record_scalar(T1, X, X1, W) -> true ;", g('dmilist.cpp'), "a braced list's one item is converted to the aggregate"),
  ('Y1-50', 'library/ccl_cpp.pl', "P == '[', dr_io_close(Is, 0, ']', Rs), cpp_static_given(Rs) ).", "P == '[' ).", g('staticlater1.cpp'), "a static array with no initializer has one"),
  ('Y1-51', 'library/ccl_cpp.pl', "P == '[', dr_io_close(Is, 0, ']', Rs), cpp_static_given(Rs) ).", "fail ).", g('staticlater2.cpp'), "a static array's initializer is not seen"),
  ('Y1-52', 'library/ccl_cpp.pl', "\\+ cpp_tmpl_class_own(T, N), ", "", g('staticscope1.cpp'), "a static data member's definition does not see its class"),

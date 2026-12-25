@@ -208,3 +208,10 @@ of each pair. Fixtures: latetype1 and 2, sigunk1, castunk1, sizeunk1, tmplpart1.
 word in C++, where the same use of a class that nothing completes had its words: the desugaring registers the file's classes before it walks one item. The reader keeps the tags that are named before their body
 (for a program that has none the cost is one test a tag), and the line of the body answers. What C++ takes -- prototypes, pointers, static members, an extern object, a template's text and an instance whose class comes later, a
 friend, a typedef -- runs as clang++'s. Beside it: a late type's name had no `did you mean', and one that a later line declares corrected a name before it. Fixtures: incbefore1 and 2, latetypo1. Copies J495 to J512.
+
+
+**A NAME OF A NAMESPACE USED WITH NO PATH.** The largest silent hole of the round: twenty-six of thirty-eight forms of `namespace n { struct Q { }; int z; } Q x; ... return z;` were built, each a program that clang++ refuses, and the
+class's own forms after them (`struct A { enum E { X1 }; }; int f() { return X1; }`). The namespaces are flat in the reader's tables, which was enough while each program came with its path or its using. The reader keeps the paths now, and what
+hides or shows a name is asked at the use alone. The valid forms were the work: thirty-two programs of the scopes' rules (a definition outside its namespace, a class's head by its path, an argument's namespace, an inline namespace, an alias, a base's base, a
+header's own name before and after) and the 396 light run fixtures, which found three -- a range-for's `auto &p` that no table had, an instance that only a pointer names, an enumeration's enumerator in its own declaration. BESIDE IT, IN THE TRUNK: a member of a class
+template defined outside the class that names the class's typedef was refused, a valid program, and a destructor of an unknown class took every other error of the file away. Fixtures: nsonly1 to 5. Copies J513 to J547.

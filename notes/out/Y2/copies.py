@@ -16,4 +16,6 @@ COPIES = [
  ('Y2-14', X, "( W = with_notes(no_matching_call(_), [n(fn(N, L), _)]), catch(cpp_one_called(", "( fail, W = with_notes(no_matching_call(_), [n(fn(N, L), _)]), catch(cpp_one_called(", g('onecalled.cpp', 'onecalled2.cpp'), "a call by a path says the overloads' words"),
  ('Y2-15', S, "\\+ ( cpp_deep_form(X, X1), X1 \\== X, cpp_lvalue(X1) ), !.", "!.", g('fwdlvalue.cpp'), "std::forward of an lvalue's type is a prvalue to its member"),
  ('Y2-16', I, "( ccl_lang(cpp) -> '$cpp_bool_ret'(L) ; true ), ", "", g('mainbool.cpp'), "a folded trait returned from main has the word of a literal"),
+ ('Y2-17', T, "cpp_match_one(P2, A, TPs, B0, B1), Later = [P-A|Later1]", "cpp_match_one(P2, A, TPs, B0, B1), Later = Later1", g('aliasparam.cpp'), "an alias's other arguments in a pattern are asked nothing"),
+ ('Y2-18', T, "( T1 = base(Q1, S) -> append([Q, Q0, Q1], Q3), sort(Q3, Q2), T2 = base(Q2, S) ; Q == [], Q0 == [], T2 = T1 ), !.", "T1 = base(Q1, S), append([Q, Q0, Q1], Q3), sort(Q3, Q2), T2 = base(Q2, S), !.", g('aliasparam.cpp'), "an alias given a pointer pattern matches nothing"),
 ]

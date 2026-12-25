@@ -455,3 +455,12 @@ refused in every version.
 `std::strong_order(P{1}, P{2})' failed over libc++ with no word, and with it three programs of the gate, since the rule that holds a call's written template arguments to their parameters compared them by their places: libc++ writes a parameter after a pack,
 `template <class ..._Ts, bool _False = false>', which no written argument reaches. The seventh merge brought area B's rule of the default member initializers, which refused `struct S { Q q; }; struct M { Q r{8}; };' over an aggregate Q, a valid program; a braced
 list is no value of the member's own type.
+
+What programs of many ordinary forms on few lines found (1.6.219). Eight of them were written to tell which guards of this area nothing had caught, and each met a fault of its own, most of them in every version.
+Wrong answers with no word: a record of C's form that holds a class's object, `typedef struct { T x; } TD;' and `struct { T x; } q;' as a member, a file's and a block's, made no T, gave no default member
+initializer and destroyed nothing; `for (int x : next())' over a function that gives a reference called it for `begin' and again for `end'; `next().total++' over a static member never called next; and the class
+value of a comma and of a conditional's arm that an implicit assignment takes was never destroyed. Valid programs refused: a member returned by reference beside a file's enumerator of its name; `int &k = o.self().k;';
+an array member of a call's value as a range; `int &&k = std::move(s).k;'; a write through a constexpr reference; every use of a typedef that is a reference as a member's or a result's type; `M mk() { M a("p"); return a; }' over a
+class that keeps the pointer; and, after the sixth merge, a member function's own record that holds a class of its class. Faults taken: a const member returned by a plain reference, a pointer to member given any
+value, a write of a const pointer to member. And an array of records of no member, given a number, was read for ever. The probe of the held instance showed that a refused class gave no fault to the class that held it,
+and the requirement of a variable template, which area C's list had refused since this area's rule, is a template's again.

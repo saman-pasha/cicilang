@@ -305,3 +305,8 @@ next word stood on a later line. The general rule for the ends -- a group, a cal
 programs 7 differed, of 163 more 14, of 92 C++ programs 16 and of 120 more 18; what is left are words of other rules that an error hides or orders. The faults were FALSE STOPS: valid text that the walk took for one, so that a
 file with one missing `;' had three errors, or lost the one that it has -- `if (x) (void)x;', `_Alignof(struct P)', `_Generic((x), int: 1)', C23's `constexpr int k', asm goto, `for (auto it = w.begin(); ...)', `mutable -> int',
 `f(p->a, E{2})', `int{7}', `sizeof...(Ts)', the body of `extern "C" int f(int x) {'. A string literal under an operator and a faulty number's macro notes came of the same probes.
+
+**Words of valid programs that no fixture held.** The same net showed warnings that clang++ says by default of the run fixtures and cicilang++ did not: C++20's implicit capture of `this' under `[=]', C++17's `[=, this]', a literal
+operator's suffix after a space, a cleanup attribute's qualified function; and a probe of the third met a valid program that stopped with cocolog's `type_error', a literal operator called by its name.
+The run fixtures themselves, unchanged, are the net's third form (`errnet.py -m none'): a default argument's braces and C's `[[_Noreturn]]' said nothing, and the probes beside the first met a friend's default argument that
+clang++ refuses.

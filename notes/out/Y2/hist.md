@@ -13,3 +13,5 @@ C++). (7) A process that read no function had no table of plain functions, so <c
 overload set's words (`cpp_call_one/4`). Found on the way: a returned `std::is_same_v<T, U>` in main had `bool literal returned from 'main'`. The C++ gate's texts of
 lambda_const, fmtindex, fmttype, dpcnortti, vectorcopy and vectorcopy2 are clang++ 23's now, and cxx20.cpp is read at C++20. Left, old: `int h(A3 &)` beside
 `int h(const A3 &)` of `typedef int A3[3];` is `redefinition of 'h'` (main's 1.6.212 too).
+(10) An alias of its own parameter in a specialization's pattern matched nothing (`cpp_alias_to_param/3`): `tuple_size_v<const std::tuple<int, int>>`, which std::apply over a const tuple and
+views::zip ask, since the specialization `tuple<_Tp...>` takes no const tuple (viewsmore.cpp).

@@ -256,3 +256,6 @@ is written with a tie (`ck_complete_ties/2`, `ck_ties_kept/3`, `ck_ra_ties/4`).
 
 **A new record that owns (found by the same queue in C++).** `new msg{strdup(s), 1, nullptr}` was `no owner behind: '*$new'` in every version (`cpp_new_block/6`), and `delete m;` of a member after `free(m->body)` was `owner leaked` (`cpp_own_member_place/1`).
 
+**A swap through two local pointers to elements (found by twelve small functions over references).** `struct S t = move(*x); *x = move(*y); *y = move(t);` with `x = &l->v[1]` was `owner copied`, and in C++ `S &x = l.v[1];` a move of a non-owner (`ck_elem_ptr/2`, `ck_place_type/2`); `wrap w = {move(l), 1};` over a reference was `a borrow stored`, the check's
+own reading of the elided braces (`ck_ref_items/3`).
+
