@@ -237,7 +237,20 @@ ck_fr_own(var(P, T0, I), Fs, var(P, T, I)) :- memberchk(P, Fs), !, catch(ccl_res
 ck_fr_own(T0, Fs, T) :- T0 =.. [F|As0], ck_fr_owns(As0, Fs, As), T =.. [F|As].
 ck_fr_owns([], _, []).
 ck_fr_owns([A0|As0], Fs, [A|As]) :- ck_fr_own(A0, Fs, A), ck_fr_owns(As0, Fs, As).
-ck_cp_map(B, Ps, Map) :- findall(P-Pl, ( ck_sub_term(D, B), nonvar(D), D = declaration(_, Sto, _, Vs), Sto \== static, Sto \== extern, is_list(Vs), member(V, Vs), nonvar(V), V = var(P, T, I0), atom(P), nonvar(I0), \+ ck_param_pos(Ps, P, 1, _), ck_cp_once(B, P), ck_cp_value(B, P, I), I = addr(Pl), ck_cp_place(Pl, R, Ptrs),
+%% ONE WALK OF THE BODY GIVES WHAT THE RULE ASKS OF EACH NAME (1.6.222): its declarations' storage, its count and what is written into it, a table a name. Each declared name,
+%% a plain integer too, had walks of its own: a function of 300 locals was 3.6 s of processor time where 1.6.212 took 0.4 s, and one of 1,500 was over a minute
+ck_ix_make(B) :- ccl_nm_open('$ck_ixd'), ccl_nm_open('$ck_ixv'), ccl_nm_open('$ck_ixw'),
+    forall(( ck_sub_term(X, B), nonvar(X), compound(X) ), ck_ix_note(X)), nb_setval('$ck_ix_on', yes).
+ck_ix_note(declaration(_, S, _, Vs)) :- !, ( is_list(Vs) -> forall(( member(V, Vs), nonvar(V), V = var(N, _, _), atom(N) ), ck_ix_add('$ck_ixd', N, S)) ; true ).
+ck_ix_note(var(N, _, I)) :- !, ( atom(N) -> ck_ix_add('$ck_ixv', N, x), ( I == none -> true ; ck_ix_add('$ck_ixw', N, I) ) ; true ).
+ck_ix_note(assign(Op, L, R)) :- !, ( nonvar(L), L = id(N), atom(N) -> ( Op == '=' -> W = R ; W = '$other' ), ck_ix_add('$ck_ixw', N, W) ; true ).
+ck_ix_note(X) :- functor(X, F, 1), memberchk(F, [preinc, predec, postinc, postdec, addr]), arg(1, X, A), nonvar(A), A = id(N), atom(N), !, ck_ix_add('$ck_ixw', N, '$other').
+ck_ix_note(_).
+ck_ix_add(T, N, V) :- ( ccl_nm_get(T, N, Vs0) -> ( ck_ix_enough(Vs0, V) -> true ; append(Vs0, [V], Vs), ccl_nm_put(T, N, Vs) ) ; ccl_nm_put(T, N, [V]) ).
+%% ... a value a third time, or a seventeenth, tells the rule nothing more: it asks whether there is one, and one that is no null
+ck_ix_enough(Vs, V) :- ( findall(x, ( member(V1, Vs), V1 == V ), [_, _|_]) -> true ; length(Vs, K), K >= 16 ).
+ck_cp_map(B, Ps, Map) :- ck_ix_make(B), ( catch(ck_cp_map_(B, Ps, Map0), E, true) -> true ; Map0 = none ), nb_setval('$ck_ix_on', no), ( nonvar(E) -> throw(E) ; Map0 \== none, Map = Map0 ).
+ck_cp_map_(B, Ps, Map) :- findall(P-Pl, ( ck_sub_term(D, B), nonvar(D), D = declaration(_, Sto, _, Vs), Sto \== static, Sto \== extern, is_list(Vs), member(V, Vs), nonvar(V), V = var(P, T, I0), atom(P), nonvar(I0), \+ ck_param_pos(Ps, P, 1, _), ck_cp_once(B, P), ck_cp_value(B, P, I), I = addr(Pl), ck_cp_place(Pl, R, Ptrs),
         ( ck_param_pos(Ps, R, 1, _) -> ck_al_once_param(B, R) ; ck_cp_once(B, R), ( I0 \== none, ck_strip_casts(I0, I1), I1 == I -> true ; ck_cp_before(B, R, P) ) ), \+ ( member(Q, Ptrs), ck_ptr_write(B, Q, _) ),
         ck_cp_typed(B, Ps, R, Pl, PT), catch(ccl_resolve_type(T, ptr(_, ET)), _, fail), ck_same_type(ET, PT) ), Map0),
     findall(P-as(H, Os), ck_cp_as(B, Ps, P, H, Os), Map1), Map0-Map1 \== []-[],
@@ -255,6 +268,7 @@ ck_cp_value(B, P, V) :- findall(W, ( ck_ptr_write(B, P, W0), ck_strip_casts(W0, 
 %% the other's declaration stands in the same block before it, or in one around it
 ck_cp_before(B, H, P) :- ck_sub_term(X, B), nonvar(X), X = block(Is), is_list(Is), append(_, [D|Post], Is), nonvar(D), D = declaration(_, _, _, Vs), is_list(Vs), nth1(I, Vs, V), nonvar(V), V = var(H1, _, _), H1 == H, !,
     ( ck_sub_term(Y, Post) ; nth1(J, Vs, Y), J > I ), nonvar(Y), Y = var(P1, _, _), P1 == P, !.
+ck_cp_once(_, N) :- nb_current('$ck_ix_on', yes), atom(N), !, ccl_nm_get('$ck_ixd', N, [S1]), S1 \== static, S1 \== extern, ccl_nm_get('$ck_ixv', N, [_]).
 ck_cp_once(B, N) :- findall(S, ( ck_sub_term(D, B), nonvar(D), D = declaration(_, S, _, Vs), is_list(Vs), member(V, Vs), nonvar(V), V = var(N1, _, _), N1 == N ), [S1]), S1 \== static, S1 \== extern, ck_al_once(B, N).
 %% a place's root and the pointers that it is reached through
 ck_cp_place(E, _, _) :- var(E), !, fail.
@@ -2437,6 +2451,7 @@ ck_note_whole(Body) :-
     findall(N-W, ck_ptr_write(Body, N, W), Ws), findall(N, member(N-_, Ws), Ns0), sort(Ns0, Ns),
     findall(N, ( member(N-W, Ws), \+ ck_whole_shape(W) ), B0), sort(B0, Bad0), ck_whole_fix(Ws, Bad0, Bad),
     findall(N, ( member(N, Ns), \+ memberchk(N, Bad) ), Whole), nb_setval('$ck_whole', Whole).
+ck_ptr_write(_, N, W) :- nb_current('$ck_ix_on', yes), atom(N), !, ccl_nm_get('$ck_ixw', N, Ws), member(W, Ws).   % (ck_ix_make/1)
 ck_ptr_write(Body, N, W) :- ck_sub_term(X, Body), nonvar(X),
     (   X = var(N, _, I), atom(N), I \== none, W = I
     ;   X = assign(Op, L, R), nonvar(L), L = id(N), atom(N), ( Op == '=' -> W = R ; W = '$other' )
