@@ -81,6 +81,18 @@ for i in ('G243','G248','G249','G256','G257'): del by[i]
 C=[c for c in C if c[0] in by]
 u('G263',B,"ir_tb_wide_arg([], As, T) :- member(A, As),","ir_tb_wide_arg([], As, T) :- fail, member(A, As),",['vecavx2.c','vecavx2.cpp'],"a wide vector past the parameters")
 u('G264',R,"avx ), ccl_tb_on, \\+ ir_tb_has(F) ))","avx ), \\+ catch(pp_predef_macro('__AVX__', _, _), _, fail) ))",['test/c/group196/K/iafeat1.c'],"a definition's own target attribute has the feature")
+def gone(*L):
+    global C
+    for k in L: by.pop(k,None)
+    C=[c for c in C if c[0] in by]
+gone('G143','G81','G97','G223','G258')   # the trunk's: a header's #error, T({ a, b }) and X{ { a, b } }
+for k in ('G89','G90','G91','G93'): by[k][4]=['libcfg8.c','libcfg8.cpp']
+by['G92'][4]=['libcfg9.c']; by['G99'][4]=['missinc4.c']
+u('G166',R,"is_list(Q1), memberchk(volatile, Q1) ), catch(ccl_is_integer(T)","is_list(Q1), fail ), catch(ccl_is_integer(T)",None,"a const volatile object is loaded (driver: `load volatile' in the IR of conds1.c)")
+u('G265','library/ccl_driver.pl',"dr_note_line(NF, NL, [NT])), dr_fw_missing_word(P1, L, M).","dr_note_line(NF, NL, [NT])).",['fwnone1.c'],"the note of a framework that holds no such header, after the words before it")
+u('G266',R,"( nb_current('$san', on) -> findall(x(L, C, K, V), member(x(_, _, K, V), X00), X0) ; X0 = X00 )","X0 = X00",['test/c/group196/K/ubsan2.c'],"a sanitizer's place in a macro is the macro's name")
+u('G267',R,"\\+ nb_current('$ccl_vecs', yes), !, ir_or_prec(Op, A, B), ir_scalar_pair(A, B)","\\+ nb_current('$ccl_vecs', yes), !, ir_scalar_pair(A, B)",['orprec1.c'],"`&&' within `||' in a truth value's place")
+u('G268',R,"ir_if_parts(bin(Op, A, B), LT, LF, At, S) :- ir_or_prec(Op, A, B),","ir_if_parts(bin(Op, A, B), LT, LF, At, S) :-",['test/c/group196/K/wprec1.c'],"... and in an if's condition")
 out=['COPIES = [']
 for c in C: out.append('    (%r, %r, %r, %r, %r, %r),'%tuple(c))
 out.append(']'); open(M+'/out/G/copies.py','w').write('\n'.join(out)+'\n')
