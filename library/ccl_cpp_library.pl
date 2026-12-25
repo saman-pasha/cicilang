@@ -61,13 +61,16 @@ cpp_exact_ranked(F, As, Cs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_exact_keyed
     ;   findall(X1, member(_-X1, Ks), Xs), cpp_refuse_tied(fn([F]), Xs, As) ).
 cpp_exact_keyed([], Ks, Ks).
 cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( memberchk(K-_, Ks0) -> Ks1 = Ks0 ; append(Ks0, [K-C], Ks1) ), cpp_exact_keyed(Cs, Ks1, Ks).
+%% ... an array for a reference to a pointer binds the pointer that it decays to, an rvalue ([dcl.init.ref]/5.4.4; 1.6.214): `v.push(b)' over `void push(const T &)' and `void push(T &&)', T a
+%% `char *' and b a `char [4]', was ambiguous
+cpp_arg_decays(R, A) :- catch(ccl_resolve_type(R, ptr(_, _)), _, fail), catch(ccl_type_of(A, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, arr(_, _)), _, fail).
 cpp_exact_better(X, Y, As) :- cpp_ics_cmps(X, Y, As, Rs), \+ memberchk(worse, Rs), memberchk(better, Rs), !.
 cpp_ics_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- !, ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( Q = param(QT, _) ; Q = param(QT, _, _) ), !,
     cpp_ics_cmp(PT, QT, A, R), cpp_ics_cmps(Ps, Qs, As, Rs).
 cpp_ics_cmps(_, _, _, []).
 cpp_ics_cmp(PT, QT, A, R) :- cpp_ics_ref(PT, KP, RP), cpp_ics_ref(QT, KQ, RQ), !,
-    (   KP == rref, KQ == ref, \+ cpp_arg_lvalue(A) -> R = better
-    ;   KP == ref, KQ == rref, \+ cpp_arg_lvalue(A) -> R = worse
+    (   KP == rref, KQ == ref, ( \+ cpp_arg_lvalue(A) -> true ; cpp_arg_decays(RP, A) ) -> R = better
+    ;   KP == ref, KQ == rref, ( \+ cpp_arg_lvalue(A) -> true ; cpp_arg_decays(RQ, A) ) -> R = worse
     ;   KP == KQ, cpp_cv_quals(RP, QP), cpp_cv_quals(RQ, QQ), cpp_cv_fewer(QP, QQ) -> R = better
     ;   KP == KQ, cpp_cv_quals(RP, QP), cpp_cv_quals(RQ, QQ), cpp_cv_fewer(QQ, QP) -> R = worse
     ;   R = same ).
@@ -110,7 +113,7 @@ cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_
     cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_refuse_tied(fn([F]), Cands, As).
 cpp_twin_ambiguous(_, _, _, _).
 %% ... each overload of the name the program's, one that it only declares too (1.6.214): `int f(long); int f(unsigned long);' and `f(3)' took the first
-cpp_fn_of_program(F) :- forall('$cpp_fn'(F, K, _, _, O), ( O = own(_) ; O = decl(_, _), once('$cpp_fn_at'(F, K, _, _, _)) )).
+cpp_fn_of_program(F) :- forall('$cpp_fn'(F, K, _, _, O), ( O = own(_) ; O = decl(_, _), once('$cpp_fn_at'(F, K, _, _, _)), \+ '$cpp_hdr_decl'(F, K) )).
 cpp_twin_cores([], []).
 cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_twin_core(T, K), cpp_twin_cores(Ps, Ks).
 cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail),   % a class's own typedef that hides a file's of the name: `typedef int N; struct A { typedef long N; int a(N); int a(int); }' called a(1L) was `ambiguous' (1.6.214)

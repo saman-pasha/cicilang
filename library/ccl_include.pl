@@ -1360,7 +1360,7 @@ ccl_tag_names([], []).
 ccl_tag_names([Tag-_|Gs], Ns) :- ccl_tag_names(Gs, Ns1), ( atom(Tag), Tag \== anon -> Ns = [Tag|Ns1] ; Ns = Ns1 ).
 ccl_items_templates([], []).
 ccl_items_templates([template(_, _, I)|Is], Ns) :- !, ccl_items_templates(Is, Ns1),
-    (   ccl_template_name(I, N), N \== none -> ( ( I = function(_, _, _, _, _, _, _) ; I = declaration(_, _, _, _) ) -> Ns = [fn(N)|Ns1] ; Ns = [N|Ns1] )   % fn(N): a function or variable template, no type
+    (   ccl_template_name(I, N), atom(N) -> ( ( I = function(_, _, _, _, _, _, _) ; I = declaration(_, _, _, _) ) -> Ns = [fn(N)|Ns1] ; Ns = [N|Ns1] )   % fn(N): a function or variable template, no type
     ;   Ns = Ns1 ).
 ccl_items_templates([namespace(_, _, Js)|Is], Ns) :- !, ccl_items_templates(Js, N1), ccl_items_templates(Is, N2), append(N1, N2, Ns).
 ccl_items_templates([extern_c(_, Js)|Is], Ns) :- !, ccl_items_templates(Js, N1), ccl_items_templates(Is, N2), append(N1, N2, Ns).

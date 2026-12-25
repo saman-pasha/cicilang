@@ -4044,7 +4044,7 @@ ccl_note_if_template(N) :- ( atom(N), nb_getval('$ccl_tmpl_depth', D), D > 0 -> 
 %% a FUNCTION template's name is a template (`move<int>(x)' reads as a template-id) but no type: `_Tp __t(std::move(__x))'
 %% declares no function taking a std::move -- the vexing parse C++ resolves by knowing what std::move is
 ccl_note_if_fn_template(N) :- ( atom(N), nb_getval('$ccl_tmpl_depth', D), D > 0 -> ccl_note_fn_template(N) ; true ).
-ccl_note_fn_template(N) :- atom(N), N \== none, ccl_set_add('$ccl_ftmpls', N).
+ccl_note_fn_template(N) :- atom(N), ccl_set_add('$ccl_ftmpls', N).
 ccl_note_fn_template(_).
 ccl_fn_template(N) :- ccl_set_has('$ccl_ftmpls', N).
 %% AN ALIAS DECLARATION'S RIGHT SIDE IS A TYPE (0.138): read as any type-id first; where that fails, read again with a
@@ -4151,7 +4151,7 @@ ccl_template_name(declare(_, base(_, [class(_, N, _, _)])), N) :- !.
 ccl_template_name(declare(_, base(_, [struct(N, _)])), N) :- !.
 ccl_template_name(declare(_, base(_, [class(N, _)])), N) :- atom(N), !.   % `template <class T> class ctype;' alone, whose every use is a specialization (1.6.214): a header's summary kept no such name, and `std::ctype<char>::classic_table()' was a syntax error
 ccl_template_name(typedef(_, [var(N, _, _)|_]), N) :- !.
-ccl_template_name(_, none).
+ccl_template_name(_, 0).   % none: no atom, since `none' is a name that a program may write (1.6.214): `template <class T> bool none()' was `syntax error: could not read this item'
 %% `auto x = e': the type inferred as `:=' infers it, or auto when it cannot be
 %% `auto x = e': the type is taken here when the reader can already see it, and left as `auto' for the desugaring
 %% otherwise. A type that still carries a DEPENDENT name (`typename T::pointer', from a template's raw signature --
@@ -5084,6 +5084,11 @@ ccl_inst_drop_of(T, D) :- ccl_inst_any_drop, nb_getval('$ccl_instances', Is),
 ccl_drop_known(T, D) :- ccl_inst_drop_of(T, D), !.
 ccl_drop_known(T, D) :- ccl_inst_any_drop, \+ ccl_iop_inst_type(T, _), ccl_sdrop_key(T, Key, _, _), nb_getval('$ccl_instances', Is), memberchk(sdrop(Key, D), Is), D \== none, !.
 ccl_member_drops(Ms) :- ( ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop -> forall(member(member(T, _, _), Ms), ignore(ccl_drop_elems(T, id('__ccl_m'), 0, 1, _))) ; true ).
+%% ... AND ITS CLONE, by which the class's implicit copy copies the member (1.6.214; cpp_clone_of/2): made here for the same cause; a type
+%% macro with no clone, and one whose instance has none, a vector of own pointers, leaves the class with no copy
+ccl_member_clones(Ms) :- ( ccl_lang(cpp), ccl_inst_any, ccl_inst_any_drop -> forall(( member(member(T0, _, _), Ms), ccl_array_of(T0, T), ccl_iop_inst_type(T, N), ccl_inst_drop_of(T, _), atom_concat(N, '_clone', F) ), catch(ccl_inst_ensure(F), _, true)) ; true ).
+ccl_array_of(T0, T) :- ( catch(ccl_resolve_type(T0, arr(_, T1)), _, fail) -> ccl_array_of(T1, T) ; T = T0 ).
+ccl_clone_known(T, F) :- ccl_iop_inst_type(T, N), atom_concat(N, '_clone', F), catch(ccl_declared(F, FT), _, fail), catch(ccl_resolve_type(FT, fn(_, [_], false)), _, fail).
 %% the drop's key, its parameter's type and the struct: a struct by its tag, one of no tag by the typedef that names it,
 %% one of neither by its members (1.6.147)
 ccl_sdrop_key(T, Key, PT, R) :- catch(ccl_resolve_type(T, R), _, fail), R = base(_, [struct(Tag, Ms)]), atom(Tag), is_list(Ms), \+ ccl_promoted(Tag, Ms),
@@ -5824,7 +5829,7 @@ ccl_targ_end(S, S) :- S = [tok(p, V, _)|_], memberchk(V, [',', '>', '>>']).
 ccl_tclose(S0, S) :- S0 = [tok(p, '>', _)|S], !.
 ccl_tclose([tok(p, '>>', L)|T], [tok(p, '>', L)|T]).
 ccl_known_template(N) :- ccl_set_has('$ccl_tmpls', N), \+ ccl_value_param(N).   % ... unless a VALUE PARAMETER of the item has the name (0.117): `template <size_t __count, __enable_if_t<__count < _Dt, int> = 0>' of <random> read `__count <' as the algorithm's template-id
-ccl_note_template(N) :- atom(N), N \== none, ccl_set_add('$ccl_tmpls', N).
+ccl_note_template(N) :- atom(N), ccl_set_add('$ccl_tmpls', N).
 ccl_note_template(_).
 %% a class or enum name is a type name from its declaration on, for the unit
 ccl_add_env(N) :- atom(N), ( ccl_set_add_new('$ccl_envs', N) -> ccl_env_log([N]) ; true ).
@@ -6953,7 +6958,7 @@ ccl_members(Env, Ms) --> { ( nb_current('$ccl_fam', O) -> true ; O = none ), ( n
 ccl_members_(Env, Sn, Ms) --> [tok(pp, T, _)], { \+ ccl_include_spec(T, _) }, !, ccl_members_(Env, Sn, Ms).          % a #define inside a struct body (clang -E -dD keeps them); an #include there is its file's text, which a raw read does not hold (0.310): the read stops, and the preprocessed read takes the text in place
 ccl_members_(Env, Sn, Ms) --> ccl_member_nothing, !, ccl_members_(Env, Sn, Ms).   % `typedef int;' and `const;', which declare nothing (1.6.196)
 ccl_members_(Env, Sn, Ms) --> ccl_p(';'), !, ccl_members_(Env, Sn, Ms).   % a lone `;' is an empty-declaration, a member-declaration ([class.mem]/1; GNU's extra `;' in a C struct): libc++'s <mdspan> writes `extent(rank_type __r) const noexcept { ... };', and the read of <mdspan> stopped there, a partial read (0.201)
-ccl_members_(Env, Sn, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), ccl_lex_point(R0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0), ccl_notes_mark(NM0) }, ccl_comma_here(SM0), ccl_member_decl(Env, M), { ccl_cdep_filter(SM0, NM0) }, ccl_lex_point(R1), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M), ccl_member_drops(M), ccl_member_faults(M, s(L0, R0, R1)), ccl_member_dups(M, s(L0, R0, R1), Sn, Sn1), ( ccl_lang(cpp) -> ccl_cr_member(M, s(L0, R0, R1)) ; true ), ccl_mf_mended(M, M1) }, ccl_members_(Env, Sn1, Ms1), { append(M1, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
+ccl_members_(Env, Sn, Ms) --> { nb_setval('$ccl_nua', no), ccl_layout_clear }, ccl_line(L0), ccl_lex_point(R0), { ccl_stmt_line_now(O), b_setval('$ccl_stmt_line', L0), ccl_notes_mark(NM0) }, ccl_comma_here(SM0), ccl_member_decl(Env, M), { ccl_cdep_filter(SM0, NM0) }, ccl_lex_point(R1), { b_setval('$ccl_stmt_line', O) }, !, { ccl_cls_note_types(M), ccl_member_drops(M), ccl_member_clones(M), ccl_member_faults(M, s(L0, R0, R1)), ccl_member_dups(M, s(L0, R0, R1), Sn, Sn1), ( ccl_lang(cpp) -> ccl_cr_member(M, s(L0, R0, R1)) ; true ), ccl_mf_mended(M, M1) }, ccl_members_(Env, Sn1, Ms1), { append(M1, Ms1, Ms) }.   % the layout note too (0.205, ccl_lead_layout/3); the nua mark is cleared ONCE PER MEMBER, here and not in the declarator clause: `ccl_member_decl' drops an attribute before a member and RECURSES, so a reset inside it wiped the very flag that attribute had set
 ccl_members_(_, _, []) --> [].
 %% A DATA MEMBER DECLARED TWICE (1.6.85; C17 6.7.2.1/2 by 6.2.1, [class.mem]/5): `struct S { int a; int a; };' was taken, one
 %% member hiding the other; clang's `duplicate member 'a'' at the second's name's line (1.6.88: it was the declaration's

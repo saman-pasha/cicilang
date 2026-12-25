@@ -3569,6 +3569,7 @@ dr_kind(borrow_stored, 'a borrow stored where it cannot be followed:') :- !.
 dr_kind(result_untied, 'a borrow of an own array returned with no tie on the result -- tie the result to the array:') :- !.   % (0.307)
 dr_kind(slot_untied, 'a borrow of an own pointer of static storage returned with no tie on the result -- tie the result to the pointer:') :- !.   % (1.6.126)
 dr_kind(slot_not_moved, 'an own pointer of static storage given to an owner with no move, which holds it still -- write move() around it, which empties it:') :- !.
+dr_kind(field_left_freed, 'an own field behind a pointer handed to a function that leaves it freed -- the function leaves a null or new memory in it:') :- !.
 dr_kind(slot_left_freed, 'an own pointer of static storage handed to a function that leaves it freed -- the function leaves a null or new memory in it:') :- !.
 dr_kind(elem_not_moved, 'an own array''s element given to an owner with no move, which its array holds still -- write move() around it, which empties its slot:') :- !.   % (0.307)
 dr_kind(borrow_consumed, 'a borrow consumed:') :- !.

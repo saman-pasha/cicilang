@@ -1,0 +1,1 @@
+nothrowlib_bad4.cpp:5: error: owner live where a call may throw, and no defer frees it: 't' in call('swap.c4.P') (function f)
