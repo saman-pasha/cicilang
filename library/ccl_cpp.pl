@@ -850,7 +850,7 @@ cpp_dflt_fault(T, X, W) :- catch(ccl_resolve_type(T, R), _, fail), cpp_dflt_faul
 %% `D() : p(nullptr) { }' and `int z = nosuch;' beside `D() : z(1) { }' were built; a value of the program's words alone, none that names a member
 cpp_dflt_fault(T, X0, W) :- ( X0 = init([item([], X)]) -> X \== nullptr ; X = X0 ), nonvar(X), cpp_rc_free_names(X, Ns, []),
     (   member(N, Ns), \+ cpp_rc_known(N) -> \+ ( ck_sub_term(Y, X), nonvar(Y), functor(Y, F, _), sub_atom(F, 0, _, _, lambda) ), W = undeclared_use(N)
-    ;   Ns == [], cpp_dflt_plain(X), \+ cpp_has_auto(T), catch(( cpp_type(T, T1), \+ cpp_null_to_pointer(T1, X), cpp_unevaluated(cpp_expr(none, X, X1)), ( cpp_record_scalar(T1, X, X1, W) -> true ; cpp_int_ptr_words(member_init, T1, X1, W) ) ), _, fail) ), !.
+    ;   Ns == [], cpp_dflt_plain(X), \+ cpp_has_auto(T), catch(( cpp_type(T, T1), \+ ( X0 = init(_), cpp_rec_tag(T1, _) ), \+ cpp_null_to_pointer(T1, X), cpp_unevaluated(cpp_expr(none, X, X1)), ( cpp_record_scalar(T1, X, X1, W) -> true ; cpp_int_ptr_words(member_init, T1, X1, W) ) ), _, fail) ), !.
 cpp_dflt_fault_(arr(NE, E), init(Is), W) :- !, is_list(Is), \+ ( member(item(D, _), Is), D \== [] ), Is \= [item([], str(_))], ( length(Is, N), cpp_dflt_whole(E, Is), catch(ccl_const_eval(NE, K), _, fail), integer(K), N > K -> W = said(['excess elements in array initializer']) ; member(item(_, V), Is), V = init(_), cpp_dflt_fault(E, V, W) ).
 cpp_dflt_fault_(arr(_, E), X, said([W])) :- !, compound(X), functor(X, F, _), memberchk(F, [int, float, chr, id, bin, neg, uint, long, ulong, member, index, addr, deref]), ( catch(ccl_resolve_type(E, base(_, [char])), _, fail) -> W = 'array initializer must be an initializer list or string literal' ; W = 'array initializer must be an initializer list' ).
 cpp_dflt_fault_(R, init([_, _|_]), said(['excess elements in scalar initializer'])) :- ( R = ptr(_, _) -> true ; ccl_is_arith(R) ).
@@ -2360,7 +2360,7 @@ cpp_item(declare(L, base(Q, [E0])), Out) :- compound(E0), ( E0 = enum(Tag, Es0) 
     Es0 = [enum_base(B0)|Rest], B0 = base(_, [typedef(scoped(_, _))]), catch(cpp_type(B0, B), error(not_lowered(_), _), fail), B \== B0, !,
     functor(E0, F, 2), Es1 = [enum_base(B)|Rest], E1 =.. [F, Tag, Es1], ( atom(Tag) -> ccl_note_tag(Tag, Es1) ; true ), cpp_item(declare(L, base(Q, [E1])), Out).
 cpp_item(declare(L, base(Q, [E0])), [declare(L, base(Q, [E]))]) :- compound(E0), ( E0 = enum(Tag, Es0) ; E0 = enum_class(Tag, Es0) ), is_list(Es0),
-    cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), ( F == enum_class -> W = scoped(Tag) ; W = bare ), cpp_enum_fixed_note(F, Es0), cpp_fold_enumerators(L, W, Es0, 0, [], Es), E =.. [F, Tag, Es], cpp_enum_values_own(Tag, Es).
+    cpp_enum_unfolded(Es0, 0, []), !, functor(E0, F, 2), ( F == enum_class -> W = scoped(Tag) ; W = bare ), cpp_enum_fixed_note(Es0), cpp_fold_enumerators(L, W, Es0, 0, [], Es), E =.. [F, Tag, Es], cpp_enum_values_own(Tag, Es).
 cpp_item(static_assert(L, E, M), [static_assert(L, E, M)]) :- !, cpp_static_assert(none, L, E, M).   % checked (0.198, cpp_static_assert/4)
 cpp_item(I, [I]).
 %% ... the program's entry given C's linkage, clang++'s -Wmain (1.6.214; [basic.start.main]/3: `main' of a language linkage is a conforming extension)

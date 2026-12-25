@@ -3,4 +3,4 @@ static int g(int);
 char a = 300;
 #include "cutinc1.h"
 char b = 300;
-int c = zz;
+int c = zz; /* /* */

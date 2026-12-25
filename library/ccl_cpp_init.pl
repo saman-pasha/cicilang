@@ -883,9 +883,9 @@ cpp_fold_enumerators(L, W, [E|Es0], K, Seen, [E|Es]) :- cpp_fold_enumerators(L, 
 %% the desugaring (ccl_enum_asked/2's `$enum_val'), and only a file's enumeration was asked again: `enum { t = four(), u = t + g(1) };' over
 %% `constexpr int four()' and a `g' that is not constexpr, and `u = 8 / (t - 4)', were built in a block with u the value after t's, with no word
 cpp_enum_deferred(S) :- ( S = declare(L, B) -> true ; S = declaration(L, _, B, _) ), nb_getval('$cpp_in_lib', no), cpp_enum_deferred_in(nested(B), _, Es), !, cpp_enum_deferred(L, Es).
-cpp_enum_deferred(L, Es) :- cpp_enum_fixed_note(enum, Es), cpp_fold_enumerators(L, scoped('$none'), Es, 0, [], _), !.   % (no name of the file's table)
+cpp_enum_deferred(L, Es) :- cpp_enum_fixed_note(Es), cpp_fold_enumerators(L, scoped('$none'), Es, 0, [], _), !.   % (no name of the file's table)
 cpp_enum_deferred(_, _).
-cpp_enum_fixed_note(F, Es) :- ( ( F == enum_class ; memberchk(enum_base(_), Es) ) -> K = yes ; K = no ), nb_setval('$cpp_enum_fixed', K).
+cpp_enum_fixed_note(Es) :- ( memberchk(enum_base(_), Es) -> K = yes ; K = no ), nb_setval('$cpp_enum_fixed', K).
 cpp_enum_deferred_in(M, N1, Es) :- ( M = nested(base(_, Ss)) ; M = member(base(_, Ss), _, _) ), is_list(Ss), member(S, Ss), compound(S), ( S = enum(_, Es) ; S = enum_class(_, Es) ), is_list(Es),
     append(Pre, [enumerator(N1, X)|_], Es), compound(X), ccl_named_in(id(N), X), memberchk(enumerator(N, _), Pre), cpp_enum_unfolded(Es, 0, []), !.
 %% ... each value the enumeration's own (1.6.214): `enum class H { u = four() }; enum class M { u = four() + 1 };' had the last one's u for both, with no word, the
