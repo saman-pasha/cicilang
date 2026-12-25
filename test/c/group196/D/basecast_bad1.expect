@@ -1,0 +1,1 @@
+basecast_bad1.cpp:2: error: a borrow stored where it cannot be followed: 'x' in assign(=,member(ccast(static,ref([],base([],[typedef('B')])),id(r)),o),addr(id(x))) (function f)

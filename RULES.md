@@ -6908,6 +6908,24 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the loop's `int m` stayed in the reader's scope, so `println("{}", m)` printed the double by `%d` and `x := m` was an
   `int`; the lowering had its own scope and lowered the rest right. Reader `k131`; `test/c/run/unread.c`. (0.264)
 
+- `sizeof` OF AN ARRAY OF NO BOUND IS AN ERROR IN A CONSTANT TOO (1.6.214; C17 6.5.3.4/1; `ir_sizeof_fault/2`,
+  `ir_unsized_of/2` in `ir_gconst/3`): `int k = sizeof(int[]);`, `extern int a[]; int k = sizeof(a);`, a bound, an
+  enumerator, a static assertion and a static local's were 0, with no word, in every version; a body's had its word. An
+  array of such arrays has its word once a declaration, each declaration of a body (`ck_void_fault_item/3`), and with an
+  initializer that word, not `variable-sized object may not be initialized`. Not done: a `case` value's, a bit-field's
+  width's second word. `nobound1.c` to `nobound4.c`. (1.6.214)
+- A DEFINITION OF ANOTHER TYPE THAN THE NAME'S IS NONE OF THE NAME (1.6.214; clang's MergeFunctionDecl; `$ccl_fn_clash`
+  of `ccl_redef_fn_check/4`): `int f(int x) { ... } int f(double x) { ... }` has `conflicting types for 'f'` alone,
+  where `redefinition of 'f'` was said beside it, and a call after it is one of the first declaration's, its note there
+  (`ir_fn_clash/2` in `ir_seen_fn_note/4` and `ir_fdecl_note/2`). `fnclash1.c`, `fnclash2.c`.
+  (1.6.214)
+- A FUNCTION THAT NOTHING DECLARES IS DECLARED BY ITS CALL IN THE BLOCK THAT HOLDS IT (1.6.214; clang's
+  ImplicitlyDefineFunction, the nearest compound statement; `ir_impl_in/1`, `ir_impl_out/1` at a block, a switch's body
+  and a statement expression): `{ g(1); } g(2);` has `call to undeclared function 'g'` twice, `g(1); { g(2); }` once,
+  where one word a function was said. A `case` whose value calls one says the call's word once and then that it is no
+  constant (it had the word twice), in an operator too, `case k(1) + 2:`, which was `use of undeclared identifier 'k'`,
+  and each end of GNU's range (`ir_rc_cases/1`, `ir_case_nonconst/3`). Not done: a library function's call that clang
+  folds there, `case abs(1):`. `implblock1.c`, `casecall1.c`, `caseconst2.c`, `casename1.c`. (1.6.214)
 - **A NAME USED BEFORE ANY DECLARATION OF IT IS REFUSED IN C** (1.1.2; the Ambitious session's finding 43; C17 6.5.1/2,
   whose footnote says that an undeclared identifier is a violation of the syntax, and C99's foreword, which took away
   the implicit declaration of a function; `ccl_use_value//2`, `ccl_use_call/4`, `ccl_use_note/3`, `ccl_uses_keep/0`,
@@ -11961,6 +11979,16 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   arrays and `int *lone = &p.y[1];` were made before main, in the unit's order, so that an initializer before them read
   them null, with no word. A const floating object that is not constexpr keeps the run time's road. Fixtures
   `runarr1.cpp`, `runarr2.cpp`, `constaddr1.cpp`. (1.6.214)
+- ... AND SO DOES EVERY CAST BETWEEN A CLASS AND ITS BASE IN A CONSTANT ADDRESS (1.6.214; [expr.static.cast]/2, /11;
+  `ir_gclass_move/3` in `ir_gaddr/3`, `ir_glval/4` over a cast to a reference): over `struct D : A, B` and a static gd,
+  `B *p = static_cast<B *>(&gd);`, `void *v = (B *)&gd;` and `const B &r = static_cast<const B &>(gd);`, at file scope
+  and in a static local, held gd's own address, with no word, in every version: B's members read A's. A cast down takes
+  the offset away, a `reinterpret_cast` keeps the address, and `reinterpret_cast<unsigned long>(&x)` is a constant. A
+  file's reference to a base names the base's place in its object where the next initializer names it
+  (`cpp_static_ref_base/4`): `B &r = gd; int &e = r.arr[1];` was `no member named 'arr' in 'D'`. The safe part sees the
+  object that a cast to a reference names (`ck_ref_cast/2`): `int *q = &static_cast<B &>(d).b;` was `plain pointer not
+  consumed`, and `static_cast<B &>(r).o = &x;` stored a local's address through a parameter with no word.
+  `basecast1.cpp` to `basecast5.cpp`, `basecast_bad1.cpp`. (1.6.214)
 - A GLOBAL POINTER TO A BASE HOLDS THE BASE SUB-OBJECT'S ADDRESS (1.6.214; [conv.ptr]/3; `ir_gup_offset/3` in
   `ir_gconst/3`): `B2 *p = &d;` at file scope or static, in an array and in a record, over `struct D : B1, B2`, held d's
   own address, and `p->j` read B1's member, with no word; a local's was right. A virtual base's is asked of the object's
@@ -19553,20 +19581,28 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   virtual destructor makes the class's virtual, its slots where the class declares it or, implicit, last (0.177; they
   went first, `cpp_vbase_dtor_slots`); with none written the class gets the implicit one (`cpp_implicit_dtor_needed`).
   `basic_ostream : virtual basic_ios`; `virtualbase.cpp`. (0.72, 0.174, 0.177)
+- A CLASS IS POLYMORPHIC WHERE IT INHERITS A VIRTUAL FUNCTION, WHATEVER ITS OWN FIRST TABLE HOLDS (1.6.214;
+  [class.virtual]/1; `cpp_poly_class/1` beside `cpp_polymorphic/1`, which the tables' layout asks): `struct T2 : M2, O2`
+  over a virtual base whose virtual function O2 overrides has no slot of its own, and a call through `int (T2::*)()`
+  jumped to address 1, `__is_polymorphic(T2)` was false, `typeid` of a T2 the static type's, `dynamic_cast<void *>` a
+  refusal; and a `dynamic_cast` down from a class with a virtual base and no virtual function was built, clang++'s
+  `'A' is not polymorphic`. A call through a pointer to member tests the virtual mark in a class with no virtual
+  function too where a polymorphic class of the program derives from it (`cpp_memptr_virtual/1`), since a static_cast
+  brings its member's pointer down. `polyinh1.cpp`, `polyinh_bad1.cpp`, `memaddr5.cpp`. (1.6.214)
 - EVERY CLASS WITH A VIRTUAL BASE HAS A TABLE OF ITS OWN (0.160; the Itanium ABI's dynamic class, `cpp_has_table/1`: one
   with slots, or one whose primary chain holds a virtual base, `cpp_primary_vbase/2`), a class with no virtual function
-  among them -- the tables, their stores and the primary base are decided by that test, a virtual call, `typeid` and
-  `dynamic_cast` by `cpp_polymorphic/1` as before -- and it reaches the base through the table (`cpp_vbase_dynamic`):
-  until 0.160 such a class had no table, the base stayed where the class laid it, and a diamond over it was refused by
-  name. Its struct carries `virtual_base`, or `virtual_base_of(T)` in its `.nv` form (`ccl_vbase_kind/2`);
-  `ir_member_slot` adds the offset at `vptr[-3]` (-24), and `cpp_vbase_offset` writes it into every table. The complete
-  object builds and destroys the base at its own place (`$base!`, `cpp_class_base_place`). A polymorphic virtual base
-  holds this class's secondary table. libc++'s streams are read through the shipped tables the same way. AN EMPTY
-  VIRTUAL BASE has no sub-object (an empty base takes no place, the Object layout topic), and the table's offset for it
-  is the complete object's own place, 0 for the primary table (0.163; `cpp_vbase_offset/4`'s first clause), as clang
-  lays it where nothing else of its type is there (the Itanium ABI's II.3): `offsetof(EB, $base)` named no member, and
-  every class over an empty virtual base was refused (`global_init`) from 0.160 to 0.162. `vbasertti.cpp`,
-  `vbaseedge.cpp`. (0.110, 0.160, 0.163)
+  among them -- the tables, their stores and the primary base are decided by that test, a virtual call by
+  `cpp_polymorphic/1`, `typeid` and `dynamic_cast` by `cpp_poly_class/1` -- and it reaches the base through the table
+  (`cpp_vbase_dynamic`): until 0.160 such a class had no table, the base stayed where the class laid it, and a diamond
+  over it was refused by name. Its struct carries `virtual_base`, or `virtual_base_of(T)` in its `.nv` form
+  (`ccl_vbase_kind/2`); `ir_member_slot` adds the offset at `vptr[-3]` (-24), and `cpp_vbase_offset` writes it into
+  every table. The complete object builds and destroys the base at its own place (`$base!`, `cpp_class_base_place`). A
+  polymorphic virtual base holds this class's secondary table. libc++'s streams are read through the shipped tables the
+  same way. AN EMPTY VIRTUAL BASE has no sub-object (an empty base takes no place, the Object layout topic), and the
+  table's offset for it is the complete object's own place, 0 for the primary table (0.163; `cpp_vbase_offset/4`'s first
+  clause), as clang lays it where nothing else of its type is there (the Itanium ABI's II.3): `offsetof(EB, $base)`
+  named no member, and every class over an empty virtual base was refused (`global_init`) from 0.160 to 0.162.
+  `vbasertti.cpp`, `vbaseedge.cpp`. (0.110, 0.160, 0.163)
 - EVERY CLASS OVER A VIRTUAL BASE IS LAID OUT AS THE ITANIUM ABI LAYS IT (2.4 II; 0.163): its non-virtual part is the
   same in every context and its virtual base lies at the end of the COMPLETE object. A class whose one non-virtual base
   holds a virtual base V -- a class over a virtual base, or a holder itself -- is a HOLDER of V (`cpp_path_holder/3`,
@@ -23000,6 +23036,12 @@ in the first topic (The ccllib gate).
 
 ### The check in the build
 
+- THE VALUE OF A STEP OVER A POINTER IS THE POINTER'S (1.6.214; C17 6.5.2.4/2, 6.5.3.1/2; `ck_step_of/2` in
+  `ck_borrows_from/3`, `ck_static_value/1` and `ck_loaded_value/1`): `int *q = p++;`, `q = ++p + 1`, `&p++[1]`,
+  `(*pp)++`, `s->p++` and a static pointer's `gp++` borrow what the pointer does, may be returned where it may, and are
+  refused where it is. Each was `plain pointer not consumed` in every version, the everyday `char *start = s++;` among
+  them, though `*d++ = *s++` was taken. `stepval1.c`, `stepval_bad1.c` to `stepval_bad3.c`.
+  (1.6.214)
 - `library/ccl_check.pl` checks ownership before anything is lowered. `ccl_ir_units/2` runs `ccl_check_noted/1` over
   the table it built, after the C++ desugaring. `ccl_check_units/1` builds a table of its own. A violation is a
   compile error. Each function is walked inside `\+ \+` (`ck_items/1`). A walk that merely fails says
@@ -24191,8 +24233,11 @@ in the first topic (The ccllib gate).
   grow a buffer that a struct owns. The result keeps the owner's name beside its state, `w.$ra`, until that owner is given
   away again, and its null test finds the owner whole; a result that is not tested on the road of failure leaves it lost,
   `owner leaked`. The fields of the new block are those that the old one had, `w->a` live where `h->a` was: they held
-  nothing, so `h`'s memory was lost with no word where `w` was freed. `ownrealloc1.c`; refused, `ownrealloc_bad1.c` to
-  `ownrealloc_bad6.c`. (1.6.214)
+  nothing, so `h`'s memory was lost with no word where `w` was freed. SO IS THE BLOCK WHOSE RESULT A PLAIN POINTER HOLDS
+  (`ck_ra_plain/5`): `char *q = realloc(b->data, n); if (!q) return; b->data = q;`, C's plainest way to grow a buffer,
+  was refused where the function returned a borrowed struct, and `if (!q) { free(d); return; }` over an own d was `use
+  after move`, in every version. `ownrealloc1.c`, `plainrealloc1.c`; refused, `ownrealloc_bad1.c` to
+  `ownrealloc_bad6.c`, `plainrealloc_bad1.c`, `plainrealloc_bad2.c`. (1.6.214)
 - A BUFFER THAT GROWS FROM NULL (1.6.214; C17 7.22.3.5/3; `ck_ra_note/5`, `ck_unset_carried/6`, `ck_alloc_mode_at/3`): `own struct str
   *v = NULL; for (...) { own struct str *t = realloc(v, n * sizeof *t); if (!t) return v; v = move(t); v[n++].s = strdup(w); }`
   was refused twice: v is null still where realloc fails, not given away, and a new block's fields that hold no value yet

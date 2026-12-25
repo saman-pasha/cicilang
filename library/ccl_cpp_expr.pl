@@ -8,7 +8,7 @@ cpp_expr(_, typeid(_), _) :- nb_getval('$cpp_in_lib', no), ( cpp_std_absent -> t
 cpp_expr(_, typeid(type(T0)), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_type(T0, T), cpp_rtti_of_type(T, E).
 cpp_expr(Ctx, typeid(id(N)), E) :- atom(N), \+ cpp_local(N), \+ catch(ccl_declared(N, _), _, fail), catch(ccl_typedef_of(N, _), _, fail), !, cpp_expr(Ctx, typeid(type(base([], [typedef(N)]))), E).   % a library header's typedef, which the reader took for an object (1.6.196): `typeid(div_t)' was `typeid_of(id(div_t))'
 cpp_expr(Ctx, typeid(X), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_unevaluated(cpp_expr(Ctx, X, X1)),   % unevaluated ([expr.typeid]/4; 1.6.214): `typeid(f(S(1)))' destroyed at the statement's end an S that nothing had made, with no word
-    (   cpp_class_of_type_of(X1, C), cpp_polymorphic(C), ( cpp_lvalue(X1) -> true ; cpp_xvalue_object(X1) ) -> ( ck_sub_term(S, X1), nonvar(S), ( S = call(_, _) ; S = assign(_, _, _) ; S = preinc(_) ; S = predec(_) ; S = postinc(_) ; S = postdec(_) ), \+ cpp_warn_fn(_) -> cpp_warn(typeid_effects) ; true ), cpp_expr(Ctx, X, X2), E = rtti_dyn(X2)            % ... but a glvalue of a polymorphic class: its DYNAMIC type, through its table's prefix
+    (   cpp_class_of_type_of(X1, C), cpp_poly_class(C), ( cpp_lvalue(X1) -> true ; cpp_xvalue_object(X1) ) -> ( ck_sub_term(S, X1), nonvar(S), ( S = call(_, _) ; S = assign(_, _, _) ; S = preinc(_) ; S = predec(_) ; S = postinc(_) ; S = postdec(_) ), \+ cpp_warn_fn(_) -> cpp_warn(typeid_effects) ; true ), cpp_expr(Ctx, X, X2), E = rtti_dyn(X2)            % ... but a glvalue of a polymorphic class: its DYNAMIC type, through its table's prefix
     ;   nb_getval('$cpp_in_lib', no), ccl_typeid_class(X1), ccl_cpp_effect(X), \+ cpp_warn_fn(_), cpp_warn(uneval_side(none, none, none)), fail
     ;   X1 == nullptr -> E = rtti(ext('_ZTIDn'))   % `nullptr' is a std::nullptr_t (0.180)
     ;   ccl_type_of(X1, T), T \== unknown -> cpp_rtti_of_type(T, E)
@@ -1260,7 +1260,7 @@ cpp_mfq_fits(MQs, TQs) :- delete(MQs, noexcept, M1), delete(TQs, noexcept, T1), 
 cpp_slot_offset(C, M, K, Off) :- cpp_class_l(C, cls(_, _, _, _, Slots)), nth0(I, Slots, slot(M, K, _, _, _)), !, Off is I * 8.   % a table's slots are pointers, 8 bytes each, in the table's order (cpp_vt_struct)
 cpp_data_member_type(C, N, MT) :- cpp_class_l(C, cls(_, Data, _, _, _)), ( memberchk(member(MT0, N, _), Data) ; cpp_anon_member_type(Data, N, MT0) ), !, cpp_in_class(C, cpp_type(MT0, MT)).
 %% the base whose member N of C is ([expr.unary.op]/3; 1.6.214), one step up; none for C's own, an anonymous union's among them
-cpp_data_base(C, N, D) :- ( cpp_dominating(C, N, D) ; '$cpp_data_using'(C, N, D) ), !.
+cpp_data_base(C, N, D) :- '$cpp_data_using'(C, N, D), !.
 cpp_data_base(C, N, D) :- cpp_data_member(C, N, Hops), !, Hops = [H|_], ( H == '$base' -> cpp_class_l(C, cls(D, _, _, _, _)) ; '$cpp_base_slot'(C, D, H) ), !.
 cpp_anon_member_type(Ms, N, T) :- member(member(base(_, [U]), _, _), Ms), ( U = union(anon, Ns) ; U = struct(anon, Ns) ), is_list(Ns), ( memberchk(member(T0, N, _), Ns) -> T = T0 ; cpp_anon_member_type(Ns, N, T) ), !.   % an anonymous union's or struct's member (1.6.214): `&V::i' ended the desugaring with no word
 cpp_method_base(C, N, D) :- cpp_dominating(C, N, D), !.   % (1.6.214)
@@ -3568,8 +3568,9 @@ cpp_memptr_call(F, O, As, E) :-
     ccl_gensym('$pm', M), ccl_gensym('$pf', Fn),
     ( ccl_memptr_arm -> Adj = bin('>>', member(id(M), adj), int(1)) ; Adj = member(id(M), adj) ),   % ARM's adj is twice the adjustment (0.161)
     P1 = cast(ptr([], base([], [typedef(C)])), bin('+', cast(ptr([], base([], [char])), P), Adj)),   % THE ADJUSTMENT (0.108): `this' moves by the pointer's `adj' before anything is read through it -- a member of a second base, reached through a pointer converted to the derived class's member pointer
-    (   cpp_polymorphic(C), cpp_data_member(C, '$vptr', Hops)
-    ->  PC = P1, cpp_access(PC, '$vptr', Hops, Vptr),          % the object's address AS THE MEMBER'S CLASS (a derived object's table pointer sits in that base sub-object; the lowering converts by the base's offset), read twice, never copied into a local the check would have to follow                                                  % THE VIRTUAL BIT ([expr.mptr.oper]; the ABI's representation, 0.100): an odd `ptr' is 1 + the slot's byte offset in the OBJECT'S table, an even one the function's address
+    (   cpp_memptr_virtual(C)
+    ->  ( cpp_data_member(C, '$vptr', Hops) -> cpp_access(P1, '$vptr', Hops, Vptr) ; Vptr = deref(cast(ptr([], ptr([], base([], [char]))), P1)) ),   % (at the adjusted object's own start where C's first table is another base's or C has none, 1.6.214)
+                  % the object's address AS THE MEMBER'S CLASS (a derived object's table pointer sits in that base sub-object; the lowering converts by the base's offset), read twice, never copied into a local the check would have to follow                                                  % THE VIRTUAL BIT ([expr.mptr.oper]; the ABI's representation, 0.100): an odd `ptr' is 1 + the slot's byte offset in the OBJECT'S table, an even one the function's address
         Bits = cast(base([], [long]), member(id(M), ptr)),
         (   ccl_memptr_arm -> Mark = bin('&', member(id(M), adj), int(1)), SlotOff = Bits   % ARM's (0.161): the mark adj's low bit, ptr the offset itself
         ;   Mark = bin('&', Bits, int(1)), SlotOff = bin('-', Bits, int(1)) ),
@@ -3578,6 +3579,9 @@ cpp_memptr_call(F, O, As, E) :-
                       member(id(M), ptr)),
         append(ObDs, [declaration(0, none, MT, [var(M, MT, F)]), declaration(0, none, FnT, [var(Fn, FnT, cast(FnT, Target))]), expr(0, call(id(Fn), [P1|As]))], EIs), E = stmt_expr(block(EIs))   % (the object's expression once, 1.6.214)
     ;   E = stmt_expr(block([declaration(0, none, MT, [var(M, MT, F)]), expr(0, call(cast(FnT, member(id(M), ptr)), [P1|As]))])) ).
+%% A POINTER TO A MEMBER OF C MAY NAME A VIRTUAL FUNCTION where C is polymorphic (cpp_poly_class/1), and where a polymorphic class of the program derives from it, whose member's pointer a static_cast brings down (1.6.214)
+cpp_memptr_virtual(C) :- cpp_poly_class(C), !.
+cpp_memptr_virtual(C) :- nb_getval('$cpp_in_lib', no), atom(C), '$cpp_cls'(X, _), \+ cpp_lib_class(X), cpp_derives(X, C), cpp_polymorphic(X), !.
 cpp_memptr_object(O, C, O) :- cpp_arg_type(O, OT), ccl_resolve_type(OT, ptr(_, PT)), ( cpp_class_of_type(PT, C) ; ccl_resolve_type(PT, base(_, [struct(C, _)])) ), !.   % a pointer to the object: `(p->*pm)(...)' -- to a PLAIN struct too (0.126)
 cpp_memptr_object(O, _, addr(O)).
 %% THE OBJECT OF A CALL THROUGH A POINTER TO MEMBER FUNCTION has the rights the member's qualifiers give ([expr.mptr.oper]/6,

@@ -888,6 +888,10 @@ cpp_vbase_slot_call(C, M, N, Name, V, Slot) :- \+ cpp_slot_call(C, M, N, Name, _
 %% ... and the slot of a method named by its address, `&C::f' (cpp_method_address)
 cpp_method_slot_key(C, M, Qs, V, Ps, K) :- cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot(M, _, _, _, _), Slots), cpp_in_class(C, cpp_slot_key_of(M, Qs, Ps, V, K)), memberchk(slot(M, K, _, _, _), Slots), !.
 cpp_polymorphic(C) :- C \== none, cpp_class_l(C, cls(_, _, _, _, Slots)), Slots \== [].
+%% ... AS THE LANGUAGE HAS IT, a class that declares or inherits a virtual function ([class.virtual]/1; 1.6.214), one whose own first table holds none too: `struct T2 : M2, O2'
+%% over a virtual B2 with a virtual f that O2 overrides had no `__is_polymorphic', a static typeid, no dynamic_cast<void *>, and a call through `int (T2::*)()' jumped to address 1
+cpp_poly_class(C) :- cpp_polymorphic(C), !.
+cpp_poly_class(C) :- atom(C), C \== none, cpp_class_l(C, _), cpp_conv_base(C, B), cpp_polymorphic(B), !.
 %% A CLASS WITH A TABLE (0.160): one with slots, or one whose primary chain holds a virtual base reached through a table -- the
 %% Itanium ABI's DYNAMIC class. Every class with a virtual base has its own table pointer now, whose table carries the base's
 %% offset, so a diamond's paths reach the one shared base wherever the complete object lays it; the tables, their stores and the
