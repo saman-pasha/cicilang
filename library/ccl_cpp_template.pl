@@ -437,7 +437,7 @@ cpp_named_params([], []).
 cpp_named_params([P0|Ps0], [P|Ps]) :- ( P0 = param(T0, N, D) -> cpp_named_part(T0, T), P = param(T, N, D) ; P0 = param(T0, N) -> cpp_named_part(T0, T), P = param(T, N) ; P = P0 ), cpp_named_params(Ps0, Ps).
 %% ... which an object's type, sizeof's and alignof's do (1.6.219; [temp.inst]/2): `T x;' and `sizeof(T)' of an instance's body, T the named instance, had no word
 cpp_inst_wanted(T0) :- ( nb_getval('$cpp_in_lib', no), cpp_inst_waiting -> ( catch(cpp_type(T0, T1), _, fail) -> true ; T1 = T0 ), ( T1 = arr(_, T) -> true ; T = T1 ),
-    ( T = base(_, [typedef(N)]), atom(N) -> cpp_rc_pend_say(N), ( catch('$cpp_inst_fault'(N, E), _, fail), \+ catch(cpp_class_l(N, _), _, fail) -> throw(E) ; true ) ; true ) ; true ).
+    ( T = base(_, [typedef(N)]), atom(N) -> cpp_rc_pend_say(N), ( catch('$cpp_inst_fault'(N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail) -> cpp_inc_refuse(object, faulty(N)) ; true ) ; true ) ; true ).
 cpp_inst_waiting :- ( catch('$cpp_inst_fault'(_, _), _, fail) -> true ; catch('$cpp_rc_pend'(_, _, _), _, fail) ), !.
 cpp_inst_wanted_vars(Vs) :- ( nb_getval('$cpp_in_lib', no), cpp_inst_waiting -> forall(( member(var(_, T, _), Vs), nonvar(T), T \= fn(_, _, _) ), cpp_inst_wanted(T)) ; true ).
 %% an instance whose words wait for a use that asks it complete
@@ -842,6 +842,7 @@ cpp_inst_member_line(L, M, _, ML) :- M =.. [F, L1|_], ( memberchk(F, [method, ct
 %% ... a base's: B0 as the template writes it, B1 with the bindings put in, B the bindings, which leave a parameter's name where its type is no class
 cpp_inst_base_fault(base(_, Q0), B, base(_, Q1), W) :- ( atom(Q0), Q1 == Q0 -> memberchk(Q0-T0, B), compound(T0) ; Q0 \=@= Q1, T0 = base([], [typedef(Q1)]) ), cpp_inst_made(T0, T, W0),
     ( nonvar(W0) -> W = W0 ; cpp_inst_no_base(T, W) ), !.
+cpp_inst_base_fault(base(_, Q0), _, base(_, Q1), _) :- Q0 \=@= Q1, cpp_inst_held_fault(base([], [typedef(Q1)])).   % (thrown, 1.6.219)
 %% a type of the instance made, or the word of what makes it none
 %% ... one over the class that is being made is asked where that has its typedefs: `Args<Ctx> args;' in `Ctx' of an `Args' that reads `typename X::char_type' was `no type named 'char_type' in 'Ctx<int, char>''
 cpp_inst_made(T0, _, _) :- cpp_inst_own_arg(T0), !, fail.
@@ -858,13 +859,19 @@ cpp_inst_member_fault(member(T0, N, Bits), _, W) :- atom(N), ( T0 = base(Q, _), 
     ;   cpp_inst_type_fault(T0, N, W0) -> W = W0
     ;   T0 = arr(X0, _), cpp_inst_expr_fault(X0, W0) -> W = W0
     ;   cpp_inst_scoped_fault(T0, W0) -> W = W0
-    ;   \+ T0 = ptr(_, _), \+ T0 = ref(_, _), \+ T0 = rref(_, _), cpp_inst_made(T0, T, W0), ( nonvar(W0) -> W = W0 ; cpp_inst_no_field(K, T, N, Bits, W) ) ), !.
+    ;   \+ T0 = ptr(_, _), \+ T0 = ref(_, _), \+ T0 = rref(_, _), cpp_inst_made(T0, T, W0), ( nonvar(W0) -> W = W0 ; cpp_inst_no_field(K, T, N, Bits, W) )
+    ;   K == field, cpp_inst_held_fault(T0) ), !.
 cpp_inst_member_fault(method(_, _, R, _, Ps, _, _), _, W) :- ( cpp_inst_result_fault(R, W) -> true ; cpp_inst_params_fault(Ps, W) ), !.
 cpp_inst_member_fault(ctor(_, _, Ps, _, _), _, W) :- cpp_inst_params_fault(Ps, W), !.
 cpp_inst_member_fault(typedef(_, Vs), _, W) :- is_list(Vs), member(var(N, T, _), Vs), ( cpp_inst_type_fault(T, N, W) -> true ; cpp_inst_scoped_fault(T, W) ), !.
 
 cpp_inst_member_fault(nested(base(_, [E])), _, W) :- compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), member(enumerator(_, X), Es), cpp_inst_expr_fault(X, W), !.
 cpp_inst_member_fault(default_init(N, X), Ms, W) :- memberchk(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), cpp_inst_expr_fault(X, W), !.
+%% ... and a member of another instance's type whose own body is refused: that instance's fault, `struct Out { Inc<U> in; }; Out<char> o;' over `typename T::type x;' in Inc, which
+%% built (1.6.219), with the notes of both
+cpp_inst_held_fault(T0) :- ( T0 = arr(_, T1) -> true ; T1 = T0 ), T1 = base(_, [typedef(X)]), ( atom(X) -> Nm = X ; cpp_template_id(X, _, _), catch(cpp_type(T1, base(_, [typedef(Nm)])), _, fail), atom(Nm) ), catch('$cpp_inst_fault'(Nm, E), _, fail),
+    \+ catch(cpp_class_l(Nm, _), _, fail), '$cpp_iname'(N, A, Nm), E = error(not_lowered(W), _), !, ( nb_current('$cpp_ci', Cs), Cs = [c(_, _, L)|_] -> true ; Cs = [], L = 0 ),
+    ( catch('$cpp_inst_fault_nt'(Nm, insts(Cs0, Nt, _)), _, fail) -> true ; Cs0 = [], Nt = none ), ( cpp_rc_pend_ci(Nm, Cs0, Cs1) -> true ; Cs1 = [c(N, A, L)|Cs] ), nb_setval('$cpp_inst_fault_fixed', E), nb_setval('$ir_fail_note', insts(Cs1, Nt, W)), throw(E).
 %% ... a type that an argument's member names, `typename T::x *p;'
 cpp_inst_scoped_fault(T, W) :- ck_sub_term(S, T), compound(S), S = typedef(scoped(P, X)), cpp_inst_made(base([], [S]), _, W), nonvar(W), \+ cpp_inst_member_tmpl(P, X), !.
 cpp_inst_member_tmpl(P, X) :- atom(X), catch(cpp_scope_class(P, C), _, fail), ( cpp_member_alias_of(C, X, _, _, _) -> true ; cpp_member_class_tmpl(P, X, _) ).   % a template's name for a template template parameter is no type: `use<T1::Apply, I>' (1.6.214)
@@ -887,7 +894,9 @@ cpp_inst_no_field(field, T0, _, _, W) :- ( T0 = arr(_, T) -> true ; T = T0 ), ca
 cpp_inst_no_field(field, T, _, _, abstract_field(C)) :- cpp_abstract_var(T, abstract_var(C)), !.
 cpp_inst_no_field(field, T, N, Bits, fault(['bit-field \'', N, '\' has non-integral type \'', A, '\''])) :- Bits \== none, catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R) ; R = ptr(_, _) ; R = ref(_, _) ; cpp_class_of_type(T, _) ), !, ir_type_aka(T, A).
 %% ... and an expression that names a member of an argument which has none
-cpp_inst_expr_fault(X, W) :- ck_sub_term(S, X), compound(S), S = scoped(P, V), atom(V), is_list(P), ( P = [nonclass(T)] -> cpp_inst_prior(T, W) ; catch(cpp_scope_class(P, C), _, fail), cpp_scoped_none(C, V, Ws), W = fault(Ws) ), !.
+cpp_inst_expr_fault(X, W) :- cpp_outside_req(S, X), compound(S), S = scoped(P, V), atom(V), is_list(P), ( P = [nonclass(T)] -> cpp_inst_prior(T, W) ; catch(cpp_scope_class(P, C), _, fail), cpp_scoped_none(C, V, Ws), W = fault(Ws) ), !.
+cpp_outside_req(S, S).
+cpp_outside_req(S, X) :- compound(X), X \= requires_expr(_, _), X =.. [_|As], member(A, As), cpp_outside_req(S, A).   % what a requirement names is false where it is not there (1.6.219): `static constexpr bool v = requires { typename T::type; };'
 cpp_neg_bound_type(arr(B, E)) :- ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; cpp_neg_bound_type(E) ).
 %% A SIGNATURE NAMES A CLASS AND DOES NOT COMPLETE IT (0.136; [temp.inst]/2: a class template specialization is instantiated
 %% where a complete type is needed, and a function's declaration needs none of its parameter and result types). The
@@ -1483,7 +1492,9 @@ cpp_instantiate_variable(N, Args, E) :- ground(Args), '$cpp_vtm'(N, A0, E0), A0 
 %% program, whose initializer the lowering refused: `not lowered yet: global_init(sizeof_type(...))', valid C++
 cpp_instantiate_variable(N, Args, E) :- member(A, Args), cpp_raw_type(A), cpp_lib_origin(N, no), !, ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ),
     ( catch(cpp_vt_in_class(N, cpp_instantiate_variable_(N, Args, raw, E)), X, true) -> true ; X = error(not_lowered(variable_template_not_constant(N)), _) ), nb_setval('$cpp_warns', Ws), ( nonvar(X) -> throw(X) ; true ).
-cpp_instantiate_variable(N, Args, E) :- cpp_vt_in_class(N, cpp_instantiate_variable_(N, Args, no, E)), ( ground(Args) -> assertz('$cpp_vtm'(N, Args, E)) ; true ).
+cpp_instantiate_variable(N, Args, E) :- cpp_vt_open(Vt), ( catch(cpp_vt_in_class(N, cpp_instantiate_variable_(N, Args, no, E)), X, ( nb_setval('$cpp_vt_now', Vt), throw(X) )) -> nb_setval('$cpp_vt_now', Vt) ; nb_setval('$cpp_vt_now', Vt), fail ), ( ground(Args) -> assertz('$cpp_vtm'(N, Args, E)) ; true ).
+%% ... a variable template's instance is being made: a requirement in its initializer that does not hold is false, no error of the program (1.6.219, cpp_req_hard/3)
+cpp_vt_open(Vt) :- ( nb_current('$cpp_vt_now', Vt) -> true ; Vt = no ), nb_setval('$cpp_vt_now', yes).
 cpp_instantiate_variable_(N, Args, Obj, E) :-
     ( cpp_class_template(N, TPs, declaration(L0, Sto0, DB0, [var(_, VT, Init)])) -> true ; cpp_refuse(0, template_without_body(N)) ),
     cpp_bind_targs(TPs, Args, B), cpp_full_args(TPs, B, FullArgs),

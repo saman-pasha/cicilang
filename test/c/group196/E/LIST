@@ -611,3 +611,9 @@ guide-conv|r|guideconv2.cpp|
 guide-conv|r|guideconv3.cpp|
 nest-vec|r|nestvec1.cpp|-std=c++20
 nest-vec|r|nestvec2.cpp|-std=c++20
+main-bool|w|mainbool1.cpp|
+req-vt|w|reqvt1.cpp|-std=c++20
+req-vt|w|reqvt2.cpp|-std=c++20
+inst-held|w|instheld1.cpp|
+inst-held|w|instheld2.cpp|
+fwd-lval|w|fwdlval1.cpp|

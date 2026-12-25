@@ -148,7 +148,7 @@ cpp_unsat_type_msg(base(_, [typedef(scoped(P, N))]), M) :- is_list(P), last(P, X
 cpp_unsat_type_msg(T, M) :- catch(( cpp_type(T, _), fail ), error(not_lowered(W), _), true), cpp_unsat_words(W, M).
 %% A REQUIREMENT OUTSIDE A TEMPLATE IS THE PROGRAM'S OWN CODE ([expr.prim.req.general]/5; 1.6.219): `bool b = requires(S s) { s.foo(); };' of no template is ill-formed, clang++'s
 %% `no member named 'foo' in 'S'', and was false with no word; one that names no concept that its type satisfies, and a nested one that does not hold, are false
-cpp_req_hard(Ctx, Ps0, Rs) :- nb_getval('$cpp_in_lib', no), nb_getval('$cpp_making', []), \+ ( atom(Ctx), Ctx \== none, catch('$cpp_inst'(Ctx, _), _, fail) ), cpp_plain_params(Ps0, Ps), cpp_in_frame(( ccl_declare_params(Ps), cpp_req_hard_(Rs, L, M) )), !, cpp_refuse(L, fault([M])).
+cpp_req_hard(Ctx, Ps0, Rs) :- nb_getval('$cpp_in_lib', no), nb_getval('$cpp_making', []), \+ nb_current('$cpp_vt_now', yes), \+ ( atom(Ctx), Ctx \== none, catch('$cpp_inst'(Ctx, _), _, fail) ), cpp_plain_params(Ps0, Ps), cpp_in_frame(( ccl_declare_params(Ps), cpp_req_hard_(Rs, L, M) )), !, cpp_refuse(L, fault([M])).
 cpp_req_hard(_, _, _).
 cpp_req_hard_([at(L0, R)|Rs], L, M) :- ( cpp_req_fault(R, M0) -> L = L0, M = M0 ; cpp_req_hard_(Rs, L, M) ).
 cpp_req_fault(type(T), M) :- \+ catch(cpp_requirement_holds(type(T)), error(not_lowered(_), _), fail), cpp_unsat_type_msg(T, M).

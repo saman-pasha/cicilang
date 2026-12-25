@@ -368,9 +368,9 @@ cpp_stmt_(Ctx, for_each(L, bindings(Ref, Ns), R, S), Out) :- cpp_expr(Ctx, R, R1
     For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([bindings(L, Ref, Ns, index(R, id(Ix))), S])),
     cpp_stmt(Ctx, For, Out).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- cpp_range_call_array(Ctx, R, AT), !,   % ... AND OVER A CALL'S ARRAY BY REFERENCE (1.6.159): `for (auto &x : s.get())' of `int (&get())[3]' binds the call's array to a reference of its own, `auto &$range = s.get();', and walks it as the case below; its reference variable was the iterator's plain pointer, `plain pointer not consumed: 'x'', where clang++ builds it
-    ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), for_each(L, var(N, T0, I), id(Rn), S)]), Out).
+    ccl_gensym('$range', Rn), cpp_range_bound(R, AT, RT), cpp_stmt(Ctx, block([declaration(L, none, RT, [var(Rn, RT, R)]), for_each(L, var(N, T0, I), id(Rn), S)]), Out).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- cpp_range_class_array(Ctx, T0, R, AT), !,   % ... AND OVER AN ARRAY BY A CLASS'S OBJECT (1.6.214; [stmt.ranged]/1): `for (K k : arr)' over a `K(int)' and an `int arr[3]', whose element makes the object, was refused, `no viable conversion from 'int' to 'K''; the array bound to a reference, walked by the case below
-    ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), for_each(L, var(N, T0, I), id(Rn), S)]), Out).
+    ccl_gensym('$range', Rn), cpp_range_bound(R, AT, RT), cpp_stmt(Ctx, block([declaration(L, none, RT, [var(Rn, RT, R)]), for_each(L, var(N, T0, I), id(Rn), S)]), Out).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, _), R, S), Out) :- R = id(Rn), atom(Rn), ccl_locals(Fs), once(( member(F, Fs), memberchk(Rn-RT0, F) )), catch(( ccl_resolve_type(RT0, ref(_, AT)), ccl_resolve_type(AT, arr(NE, ET)) ), _, fail), NE \== none, !,   % A RANGE-FOR OVER A REFERENCE TO AN ARRAY (1.6.133; [stmt.ranged]/1): `auto &o = arr; for (auto &x : o)' and `int (&q)[2] = arr;' -- by the bound, as a binding's is above; it was the check's `not_checked 'range_for''
     ccl_gensym('$i', Ix), For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([declaration(L, none, T0, [var(N, T0, index(R, id(Ix)))]), S])),
     cpp_stmt(Ctx, For, Out).
@@ -386,7 +386,7 @@ cpp_stmt_(Ctx, for_each(L, _, R, _), _) :- nb_getval('$cpp_in_lib', no), catch(c
 cpp_stmt_(Ctx, for_each(L, var(N, T0, _), R, S), Out) :- R \= init(_), nb_getval('$cpp_in_lib', no), cpp_range_makes(Ctx, T0, R, NE, ET, _), !, ccl_gensym('$i', Ix),
     For = for(L, decl(base([], [int]), [var(Ix, base([], [int]), int(0))]), bin('<', id(Ix), NE), postinc(id(Ix)), block([declaration(L, none, T0, [var(N, T0, index(R1, id(Ix)))]), S])),   % by the type as the loop writes it: `const auto &x' lost its const (1.6.214)
     (   cpp_fixed_operand(R) -> R1 = R, cpp_stmt(Ctx, For, Out)
-    ;   ccl_gensym('$range', Rn), R1 = id(Rn), AT = arr(NE, ET), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), For]), Out) ).
+    ;   ccl_gensym('$range', Rn), R1 = id(Rn), cpp_range_bound(R, arr(NE, ET), RT), cpp_stmt(Ctx, block([declaration(L, none, RT, [var(Rn, RT, R)]), For]), Out) ).
 cpp_stmt_(Ctx, for_each(L, var(N, T0, I), R, S), Out) :- !,
     cpp_type(T0, T), cpp_expr(Ctx, R, R1),
     (   cpp_class_of_type_of(R1, C), cpp_method(C, size, [], _, _), cpp_method(C, operator('[]'), [int(0)], IxName, _)   % a range-for over an object: by size() and []
@@ -524,7 +524,7 @@ cpp_array_under(member(E, F), X, member(P, F), T, I) :- cpp_array_under(E, X, P,
 %% an array that an expression makes by its type, as it is read: a compound literal, and a type's name and braces
 cpp_array_made(compound_lit(T0, I), T, I) :- I = init(_), catch(( cpp_type(T0, T1), ccl_resolve_type(T1, T), T = arr(_, _) ), _, fail).
 cpp_array_made(braced_temp(call(F, As)), T, init(Is)) :- cpp_array_named(F, T0), findall(item([], A), member(A, As), Is), cpp_size_by_init(T0, init(Is), T).
-cpp_range_call_array(Ctx, R, AT) :- ( R = call(_, _) -> true ; R = index(O, _), catch(cpp_unevaluated(cpp_expr(Ctx, O, O1)), _, fail), cpp_class_of_type_of(O1, _) ), nb_getval('$cpp_in_lib', no),
+cpp_range_call_array(Ctx, R, AT) :- ( ( R = call(_, _) ; R = ccast(_, rref(_, _), _) ) -> true ; R = index(O, _), catch(cpp_unevaluated(cpp_expr(Ctx, O, O1)), _, fail), cpp_class_of_type_of(O1, _) ), nb_getval('$cpp_in_lib', no),
     catch(( cpp_unevaluated(cpp_expr(Ctx, R, R1)), cpp_range_call_type(R1, RT0), ccl_unref(RT0, AT), ccl_resolve_type(AT, arr(NE, _)) ), _, fail), NE \== none, !.
 cpp_range_call_array(_, R, AT) :- R = call(_, _), catch(cpp_call_ret_type(R, RT0), _, fail), catch(( ccl_resolve_type(RT0, ref(_, AT)), ccl_resolve_type(AT, arr(NE, _)) ), _, fail), NE \== none.
 cpp_range_call_type(call(id(F), _), RT) :- atom(F), ccl_declared(F, fn(RT, _, _)), !.
@@ -1095,6 +1095,9 @@ cpp_range_type(base(Q, [auto]), ET, T) :- !, ( ccl_resolve_type(ET, arr(_, E)) -
 cpp_range_type(ref(Q, base(Qa, [auto])), ET, ref(Q, T)) :- !, ( Qa == [] -> T = ET ; ccl_add_quals(Qa, ET, T) ).
 cpp_range_type(rref(Q, base(Qa, [auto])), ET, ref(Q, T)) :- !, ( Qa == [] -> T = ET ; ccl_add_quals(Qa, ET, T) ).
 cpp_range_type(T, _, T).
+%% THE REFERENCE THAT HOLDS THE RANGE IS `auto &&' ([stmt.ranged]/1; 1.6.219): `for (int x : mk(1).e)' and `for (T &t : C(2).d)' over an array member
+%% of a call's or a made object's value were `cannot bind to a temporary of type 'int[3]''
+cpp_range_bound(R, AT, RT) :- ( cpp_arg_lvalue(R) -> RT = ref([], AT) ; RT = rref([], AT) ).
 %% the loop's name of a class, over an array's elements of another type, or by value (1.6.196)
 cpp_range_makes(Ctx, T0, R, NE, ET, T1) :- catch(( cpp_quiet_type(Ctx, R, RX, RT0), cpp_lvalue(RX), ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(NE, ET)), NE \== none,
         cpp_type(T0, T), cpp_range_type(T, ET, T1a), cpp_range_const(T, RX, T1a, T1), ccl_unref(T1, TU),
@@ -1134,7 +1137,7 @@ cpp_xvalue_object(member(X, _)) :- cpp_class_prvalue_form(X).   % A MEMBER OF A 
 cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.
 cpp_class_prvalue_form(cond(_, A, B)) :- cpp_class_prvalue_form(A), cpp_class_prvalue_form(B).
 %% ... and of a plain struct's (1.6.214): `int &&m = mk(5).a;' over `P mk(int)' was refused, and `over(mk(1).a)' called `over(const int &)' beside `over(int &&)', with no word
-cpp_plain_prvalue(X) :- nb_getval('$cpp_in_lib', no), ( X = call(_, _) ; X = compound_lit(_, _) ; X = braced_temp(_) ), catch(( cpp_arg_type(X, T), T \== unknown, T \= ref(_, _), T \= rref(_, _), ccl_resolve_type(T, R), cpp_record_type(R) ), _, fail), \+ cpp_lvalue(X), !.
+cpp_plain_prvalue(X) :- nb_getval('$cpp_in_lib', no), ( X = call(_, _) ; X = compound_lit(_, _) ; X = braced_temp(_) ), catch(( cpp_arg_type(X, T), T \== unknown, T \= ref(_, _), T \= rref(_, _), ccl_resolve_type(T, R), cpp_record_type(R) ), _, fail), \+ cpp_lvalue_deep(X), !.   % ... by the call that it is written as (1.6.219): `rg.self().k' of an `Rg &self()' and `std::forward<S &>(s).k' are lvalues, whose objects are typed without their reference
 cpp_stmts(_, [], []).
 cpp_stmts(Ctx, ['$memberwise_assign'(S, K)|Ss], Ts) :- !, cpp_class_l(Ctx, cls(B, Data, _, _, _)), cpp_assign_part_stmts(Ctx, B, Data, K, S, As), append(As, Ss, Ss1), cpp_stmts(Ctx, Ss1, Ts).   % an assignment defaulted out of its class (1.6.214, cpp_ool_defaults/2)
 %% A BLOCK'S USING-DECLARATION HIDES THE CLASS'S MEMBER OF ITS NAME ([basic.lookup.unqual]/1, the innermost scope that has the name; 1.6.204):
@@ -2235,8 +2238,11 @@ cpp_return_movable(id(N), T) :- atom(N), ccl_locals(Fs), member(F, Fs), memberch
 %% ... A CALL OF ONE OF SEVERAL FUNCTIONS OF ITS NAME IS JUDGED BY THE ONE THAT IT CHOSE (1.6.193; cpp_ref_init_form/2): `double &r = h('c');' over
 %% `int &h(int)' and `double &h(char)' was refused by the first one's result, `cannot bind to a value of unrelated type 'int''
 cpp_ref_init_form(I, I1) :- I = call(id(F), _), atom(F), \+ cpp_local(F), catch(cpp_unevaluated(cpp_expr(none, I, I0)), _, fail), I0 = call(id(G), _), G \== F, !, I1 = I0.
-%% ... AND A NAME THAT A LAMBDA CAPTURED IS ITS CLOSURE'S MEMBER (1.6.214): `int &&r = p;' and `S &r = q;' in a lambda's body built, the name of no type there
-cpp_ref_init_form(id(N), arrow(id(this), N)) :- atom(N), \+ cpp_local(N), cpp_fsig_now(fsig(member, C, _, _, _, _, FQs, _)), atom(C), memberchk(closure, FQs), catch(cpp_data_member(C, N, _), _, fail), !.
+%% ... AND A NAME THAT A LAMBDA CAPTURED IS ITS CLOSURE'S MEMBER (1.6.214): `int &&r = p;' and `S &r = q;' in a lambda's body built, the name of no type there.
+%% A CLASS'S OWN MEMBER NAMED BARE, OR WITH ITS CLASS, IS THAT TOO (1.6.219; [expr.prim.id.general]): `int &g() { return a; }' of a member `a' beside a
+%% file's enumerator `a' was `cannot bind to a value of unrelated type 'F'', the enumerator's, and `int &n() { return c; }' of a const member built
+cpp_ref_init_form(I, I1) :- ( I = id(N), \+ cpp_local(N) -> true ; I = scoped(P, N), cpp_scope_class(P, _) ), atom(N), cpp_fsig_now(fsig(member, C, _, _, _, _, _, _)), atom(C), catch(cpp_data_member(C, N, _), _, fail),
+    catch(cpp_unevaluated(cpp_expr(C, I, I1)), _, fail), I1 \= id(_), !.
 cpp_ref_init_form(I, I).
 %% THE NAMESPACE'S OR THE FILE'S OBJECT OR REFERENCE that a path names, by its key, where no local has the name (1.6.194): `int &w = n::v;'
 %% was `cannot bind to a temporary of type 'int'', a qualified name taken for no lvalue
@@ -3191,6 +3197,7 @@ cpp_dtor_prvalue(stmt_expr(block(Ss)), T, Dtor) :- append(_, [declaration(_, non
 cpp_dtor_prvalue(stmt_expr(block(Ss)), T, Dtor) :- append(_, [expr(_, E)], Ss), E = stmt_expr(_), !, cpp_dtor_prvalue(E, T, Dtor).
 cpp_dtor_prvalue(stmt_expr(block(Ss)), base([], [typedef(C)]), Dtor) :- nb_getval('$cpp_in_lib', no), append(_, [expr(_, E)], Ss), E = call(F, _), ( cpp_dtor_prvalue(E, base([], [typedef(C)]), Dtor) -> true ; cpp_called_fn(F, Ss, fn(R, _, _)), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor) ), !.   % ... of a call that a statement expression makes, a virtual one's object held or a pointer to member's (1.6.214): `(b.*pc)().k' never destroyed the value
 cpp_dtor_prvalue(call(F, _), base([], [typedef(C)]), Dtor) :- ( compound(F), F \= id(_), F \= member(_, _) -> true ; F = id(N), atom(N), ( cpp_local(N) -> true ; ccl_declared(N, ptr(_, _)) ) ), catch(ccl_type_of(F, T0), _, fail), ir_callee_fn(T0, R, _), \+ R = ref(_, _), \+ R = rref(_, _), cpp_class_of_type(R, C), cpp_dtor(C, Dtor), !.   % ... through a pointer and a class's table (1.6.196)
+cpp_dtor_prvalue(comma(_, P), T, Dtor) :- nb_getval('$cpp_in_lib', no), cpp_dtor_prvalue(P, T, Dtor), !.   % a comma's own right value (1.6.219; [expr.comma]/1): `f((nop(), g(1)))' and `t = (nop(), g(2))' never destroyed it
 %% A CALL'S CLASS VALUE THAT IS THROWN AWAY IS A TEMPORARY OF THE STATEMENT, WHICH ITS DESTRUCTOR ENDS ([class.temporary]/4, [expr.context]/2;
 %% 1.6.196): `g(4);' of `T g(int);' over a class with a destructor -- a lock_guard's maker, a string's --, `(void)g(4);', `g(4), f();', `c ? g(1) :
 %% g(2);' and a for's first and last part never ran it, with no word, whatever the block held leaked. Each such value is given a
