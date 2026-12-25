@@ -795,3 +795,5 @@ gvcall|f|gvcall_bad3.c|
 walk|f|walk_bad17.c|
 walk|f|walk_bad18.c|
 walk|f|walk_bad19.c|
+gvcall|e|gvcall2.c|
+outfield|e|outfield1.c|

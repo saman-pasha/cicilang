@@ -4724,13 +4724,16 @@ cpp_global_placement(N0, P) :- cpp_new_node_type(N0, K, T0), cpp_free_operator(K
 %% id(P)) under a cleanup that gives the block back where they throw ([expr.new]/26), P its value; under a non-throwing allocation
 %% function the initialization runs only where there is a block ([expr.new]/20)
 cpp_new_block(Spec, T, Mode, P, Inits, stmt_expr(block(Ss))) :-
-    ( Inits = [expr(_, assign('=', deref(id(P0)), compound_lit(_, _)))], P0 == P, catch(ck_owner_in_type(T), _, fail), cpp_own_pointer(ptr([], T), PT) -> true ; PT = ptr([], T) ),   % a plain record that owns, `new msg{strdup(s), 1}' (1.6.214): the block is an owner's from its birth, and its item was `no owner behind: '*$new''
+    ( cpp_plain_inits(Inits, P), catch(ck_owner_in_type(T), _, fail), cpp_own_pointer(ptr([], T), PT) -> true ; PT = ptr([], T) ),   % a plain record that owns, `new msg{strdup(s), 1}' (1.6.214): the block is an owner's from its birth, and its item was `no owner behind: '*$new''
     S = sizeof_type(T), cpp_alloc_call(Spec, T, S, P, Call, Undo, NT),
     ( Mode == zeroed -> ( NT == yes -> M = nzeroed(S) ; M = zeroed(S) ) ; M = garbage ),
     Decl = declaration(0, none, T, [var(P, PT, alloc(M, T, Call))]),
     ( Undo \== none, Inits \== [] -> Body = [eh_cleanup(0, block([expr(0, Undo)]))|Inits] ; Body = Inits ),
     (   NT == yes, Body \== [] -> Ss = [Decl, if(0, id(P), block(Body), none), expr(0, id(P))]
     ;   append([Decl|Body], [expr(0, id(P))], Ss) ).
+%% ... one list of the record, or an assignment a member, as the list of an aggregate whose members have initializers of their own is made ([dcl.init.aggr]/5.1)
+cpp_plain_inits([expr(_, assign('=', deref(id(P0)), compound_lit(_, _)))], P) :- P0 == P, !.
+cpp_plain_inits([I|Is], P) :- \+ ( member(X, [I|Is]), \+ ( nonvar(X), X = expr(_, assign('=', L, _)), nonvar(L), L = member(deref(id(P0)), _), P0 == P ) ).
 %% cpp_alloc_call(+Spec, +T, +Size, +P, -Call, -Undo, -NoThrow): the call of the allocation function a new-expression of T makes over
 %% Size and the placement arguments; Undo the call that gives the block, id(P), back where its initialization throws (the matching
 %% deallocation function, [expr.new]/27; none where none matches); NoThrow `yes' for a non-throwing allocation function
