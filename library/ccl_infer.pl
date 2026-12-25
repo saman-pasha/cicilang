@@ -1686,7 +1686,8 @@ ccl_place_free(T, T).
 ccl_place_free_q([], []).
 ccl_place_free_q([X|Xs], Ys) :- ( ( X == packed ; X = aligned(_) ; X = ualign(_) ) -> Ys = Ys1 ; Ys = [X|Ys1] ), ccl_place_free_q(Xs, Ys1).
 ccl_canon_specs([], []).
-ccl_canon_specs([S|Ss], [K|Ks]) :- ( S = struct(Tag, _) -> K = struct(Tag) ; S = union(Tag, _) -> K = union(Tag) ; S = enum(Tag, _) -> K = enum(Tag) ; K = S ), ccl_canon_specs(Ss, Ks).
+ccl_canon_specs([S|Ss], [K|Ks]) :- ( S =.. [F, anon, Ms], is_list(Ms), memberchk(F, [struct, union]), ccl_lang(c) -> K =.. [F, anon(Ms)] ; S = struct(Tag, _) -> K = struct(Tag) ; S = union(Tag, _) -> K = union(Tag) ;   % C's unnamed record by its members (1.6.214): `A *p = b;' over `typedef struct { int k; } A;' and a B of others was built
+     S = enum(Tag, _) -> K = enum(Tag) ; K = S ), ccl_canon_specs(Ss, Ks).
 %% GCC'S __builtin_types_compatible_p(T1, T2) IN C (0.258; GCC's manual, Other Builtins; C17 6.2.7): 1 where the two types, their top
 %% qualifiers set aside, are compatible, else 0 -- an integer constant, which `_Static_assert' and an array's bound take. Two types are
 %% where their canonical forms (ccl_type_canon/2, `_Generic''s) are one, arrays where their elements are and a bound is unknown or both

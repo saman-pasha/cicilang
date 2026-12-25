@@ -2928,8 +2928,9 @@ ir_text_file(F) :- nb_current('$ccl_text_paths', Ps), is_list(Ps), member(F, Ps)
 %% A RECORD OF NO TAG THAT NO TYPEDEF NAMES, by its key's place (1.6.196): `struct { int c; } obj;' was `struct <unnamed>' in the words, its
 %% qualifiers lost, and a pointer to it the raw term, for clang's `'struct (unnamed at f.c:1:1) *''. The place is that of the one key before a
 %% brace whose body names the record's members in their order, of several the one on the statement's line; where none is, the words stay
-ir_anon_placed(T, T2) :- T = base(Q, [R]), compound(R), R =.. [K, anon, Ms], memberchk(K, [struct, union, enum]), !, is_list(Ms), \+ ( catch(ccl_tab_member('$ccl_typedefs', _, base(_, [R1])), _, fail), R1 == R ), findall(N, ( member(M, Ms), ( M = member(_, N, _) ; M = enumerator(N, _) ), atom(N) ), Ns), Ns \== [],
-    findall(L-X, ( ir_text_file(F), catch(dr_tok_file(F, Ts), _, fail), append(_, [tok(kw, K, L), tok(p, '{', _)|Rs], Ts), ir_anon_body(Rs, 1, Bs), ir_anon_names(Ns, Bs), catch(ir_anon_col(F, L, K, C), _, fail), atomic_list_concat([K, ' (unnamed at ', F, ':', L, ':', C, ')'], X) ), Xs), ( Xs = [_-X1] -> true ; ( nb_current('$cpp_line', CL) ; catch(ir_line(CL), _, fail) ), findall(X, member(CL-X, Xs), [X1]) -> true ),
+ir_anon_placed(T, T2) :- T = base(Q, [R]), compound(R), R =.. [K, anon, Ms], memberchk(K, [struct, union, enum]), !, is_list(Ms), \+ ( catch(ccl_tab_member('$ccl_typedefs', _, base(_, [R1])), _, fail), R1 == R ), findall(N, ( member(M, Ms), ( M = member(_, N, _) ; M = enumerator(N, _) ), atom(N), N \== anon, \+ sub_atom(N, 0, 1, _, '$') ), Ns), Ns \== [],
+    findall(L-X-Ty, ( ir_text_file(F), catch(dr_tok_file(F, Ts), _, fail), append(Pre, [tok(kw, K, L), tok(p, '{', _)|Rs], Ts), ir_anon_body(Rs, 1, Bs), ir_anon_names(Ns, Bs), findall(x, append(_, [tok(kw, K, L), tok(p, '{', _)|_], Pre), Js), length(Js, J), catch(ir_anon_open_col(F, L, K, J, C), _, fail), atomic_list_concat([K, ' (unnamed at ', F, ':', L, ':', C, ')'], X), ( ir_anon_typed(Ms, Bs) -> Ty = yes ; Ty = no ) ), Xs0), ( findall(L1-X, member(L1-X-yes, Xs0), Xs), Xs = [_|_] -> true ; findall(L1-X, member(L1-X-_, Xs0), Xs) ),
+    ( Xs = [_-X1] -> true ; ( nb_current('$cpp_line', CL) ; nb_current('$ir_line', CL) ), findall(X, member(CL-X, Xs), [X1]) -> true ; ccl_lang(c), Xs = [_-X1|_] ),
     T2 = base(Q, [typedef(X1)]).
 ir_anon_placed(ptr(Q, X), ptr(Q, Y)) :- ir_anon_placed(X, Y).
 ir_anon_placed(arr(N, X), arr(N, Y)) :- ir_anon_placed(X, Y).
@@ -2937,6 +2938,8 @@ ir_anon_placed(ref(Q, X), ref(Q, Y)) :- ir_anon_placed(X, Y).
 ir_anon_placed(rref(Q, X), rref(Q, Y)) :- ir_anon_placed(X, Y).
 ir_holds_anon(base(_, [R])) :- !, compound(R), arg(1, R, A), A == anon.
 ir_holds_anon(T) :- T =.. [F, _, X], memberchk(F, [ptr, arr, ref, rref]), compound(X), ir_holds_anon(X).
+%% ... its first member's words are the type's (1.6.214): of `struct { int z; }' and `struct { char z; }' the one that is meant
+ir_anon_typed([member(base(_, S), N, _)|_], Bs) :- is_list(S), append(Tk, [tok(id, N, _)|_], Bs), !, findall(W, ( member(tok(_, W, _), Tk), \+ memberchk(W, [const, volatile]) ), Ws0), findall(W, ( member(X, S), ( X = typedef(W) ; atom(X), W = X ) ), Ws1), msort(Ws0, Ws), msort(Ws1, Ws).
 ir_anon_body([T|R], D, Bs) :- dr_tok_depth(T, D, D1), ( D1 =:= 0 -> Bs = [] ; Bs = [T|Bs1], ir_anon_body(R, D1, Bs1) ).
 ir_anon_names([], _).
 ir_anon_names([N|Ns], Bs) :- append(_, [tok(id, N, _)|R], Bs), !, ir_anon_names(Ns, R).
@@ -2949,6 +2952,10 @@ ir_anon_tdname([tok(id, N0, _)|R], N) :- N0 == N, !, R = [tok(p, X, _)|_], membe
 ir_anon_tdname([tok(p, X, _)|_], _) :- X == ';', !, fail.
 ir_anon_tdname([_|R], N) :- ir_anon_tdname(R, N).
 ir_anon_col(F, L, K, C) :- ir_anon_cols(F, L, K, C), !.
+%% ... the column of the key that opens the J-th unnamed one of the line, J from 0 (1.6.214): `struct lex { struct { int k; } tok; };' named the first `struct' there
+ir_anon_open_col(F, L, K, J, C) :- findall(C1, ( ir_anon_cols(F, L, K, C1), dr_src_line(F, L, Line), atom_length(K, KL), N is C1 - 1 + KL, length(P, N), append(P, After, Line), ir_anon_opens(After) ), Cs), nth0(J, Cs, C), !.
+ir_anon_opens([]).
+ir_anon_opens([C|Cs]) :- ( C =:= 0'{ -> true ; code_type(C, space), ir_anon_opens(Cs) ).
 ir_anon_cols(F, L, K, C) :- dr_src_line(F, L, Line), atom_codes(K, KC), append(KC, _, Suf), append(Pre, Suf, Line), length(Pre, C0), C is C0 + 1,
     ( Pre == [] -> true ; last(Pre, P), \+ code_type(P, csym) ), append(KC, After, Suf), ( After = [A|_] -> \+ code_type(A, csym) ; true ).
 %% ... AND A MEMBER'S RECORD OF NO NAME (1.6.159): the key whose closing brace the member's name and a `:' follow, a bit-field's

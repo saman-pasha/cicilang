@@ -25404,7 +25404,10 @@ in the first topic (The ccllib gate).
   `fninit1.c`, `litplace1.c`, `memberbase1.c`, `dfltarg1.c`.
 - A SCALAR FOR A UNION AND ONE UNNAMED RECORD FOR ANOTHER ARE REFUSED (1.6.214; C17 6.5.2.2/7, 6.7.9/13, 6.8.6.4/3, 6.2.7/1; `ir_value_apart/3`, `ir_anon_apart/3`): `return 1;` in a function of a `union u`, `fu(2)` of such a
   parameter, and `x = y;` over `typedef struct { int a; } A;` and `typedef struct { int a; } B;` -- a value, a pointer, an argument, a return, a comparison -- were BUILT, the union's LLVM type having no name and the two records the same
-  members. A record is known by the typedef that its declaration writes, two of one declaration being one type (`ir_anon_note/1`, `'$ir_anon_tds'`, the unit's names that could be mixed alone). `anonapart1.c`, `anonkept1.c`.
+  members. A record is known by the typedef that its declaration writes, two of one declaration being one type (`ir_anon_note/1`, `'$ir_anon_tds'`, the unit's names that could be mixed alone). A POINTER TO ONE UNNAMED RECORD FOR ANOTHER'S
+  of OTHER members was built too, `A *p = b;` over two `typedef struct { ... }`, C's most frequent form: the canonical type of every unnamed record was one (`ccl_canon_specs/2`), and is its members' now, for `_Generic` too. An
+  unnamed record's place is that of the key that opens it, not of the line's first (`ir_anon_open_col/5`), of several with the same names the one whose first member has the type (`ir_anon_typed/2`), and one that holds an unnamed
+  union has its place, whose error could not be said. `anonapart1.c`, `anonkept1.c`, `anonptr1.c`, `anonplace1.c`.
 - A `->` OVER A RECORD IS READ AS THE `.` THAT CLANG SUGGESTS (1.6.214; C's; `ir_rc_dots/4`), as a `.` over a pointer is as `->`: `e = e->nx;` over a `struct entry e` has the member's word and then the assignment's. Clang has read
   the object by then, so that the member is no place: `s->l = 3` is `expression is not assignable`. `arrowdot1.c`.
 - THE WORDS OF THE OPERANDS OF AN ASSIGNMENT, A STEP AND AN ADDRESS THAT ARE REFUSED (1.6.214; `ir_rc_operands_first/2`): `a & b == 0 || a = b` has the precedence's word before the error; the lowering refuses such a form before its
@@ -32673,7 +32676,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   that a candidate in parentheses before one with none in the same statement takes its place, and a loop after another
   statement on its line is no loop of the block's to them. Two braced lists that narrow in one statement say the first one's narrowings and the first of the second,
   and a mem-initializer's list has no word of the constants that it converts. Two records of no tag and no typedef that have the same members are one type, `struct { int a; } x; struct { int a; } y; x = y;`,
-  where clang refuses it, and a word after a designator past its array's bound is not said. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
+  where clang refuses it, and a word after a designator past its array's bound is not said; a call after a declaration of another type is held to the later one, clang's to the first; and a parameter of type va_list is `'unsigned long
+  *'` in the words, clang's `'struct __va_list_tag *'`. The words of a constant that the read folds in a compound literal at file scope are not said; a file's comma stands before
   its declaration's error, clang's after it, and before a shift's count of its own operand; a static bool member's shift, `static const bool b = 1 << 3;`, and the comma of a class
   template's `static inline const` member say none; a default member initializer's unreached division, `int m = 1 ? 3 : 1 / 0;`, says none until a constructor is made; and the words of a class's member
   functions stand before those of the constants of its later members on other lines. A class's words beside an error of the unit

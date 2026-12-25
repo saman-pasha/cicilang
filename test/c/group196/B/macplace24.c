@@ -8,3 +8,5 @@ void a3(void) { fact(MYNULL); fact(MYNULL); fact(&g); }
 void a4(void) { int x = MYNULL; x = "a"; x = MYNULL; }
 void a5(void) { fp("a"); fp(THREE); fp(1.5); }
 int a6(int n) { if (n) return "a"; return MYNULL; }
+#define MYSTR ((char *) 0)
+void b1(void) { fact(MYNULL); fact(MYSTR); }
