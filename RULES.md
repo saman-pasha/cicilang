@@ -17739,7 +17739,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   own bodies call any, as before: the evaluator takes libc++'s run-time branches. Fixtures `cxplain*.cpp`,
   `cxlib*.cpp`, `cxstatic1.cpp`, `cxfold1.cpp`.
 - A VALUE THAT THE EVALUATOR MAKES OF AN INITIALIZER IS A CONSTANT WHERE IT POINTS INTO A LITERAL, AND THE
-  INITIALIZER'S OWN WORDS ARE SAID (1.6.214; [lex.string]/9; `cpp_rt_array_place/1`, `ck_static_value/1`,
+  INITIALIZER'S OWN WORDS ARE SAID (1.6.214; [lex.string]/9; `cpp_rt_array_place/1`,
   `cpp_folded_words/2`): `V v{"hello" + 1};` over a constexpr `V(const char *q)` that counts the characters is
   `{&"hello"[1], 4}`, which was taken for the run time's and made before main of the braces as they stand, the count
   0, with no word; `static constexpr V w{"hello" + 1};` in a block was refused, `no owner behind: 'w.p'`; `&L"xy"[1]`

@@ -44,3 +44,5 @@ increc|w|increc.cpp|
 increc|w|incblock.cpp|
 convcopy|w|convnone.cpp|
 convcopy|r|convglobals.cpp|
+enumlater|w|enumlater3.cpp|
+subplain|w|subplain2.cpp|

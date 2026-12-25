@@ -1545,7 +1545,6 @@ ck_static_value(cast(_, E)) :- !, ck_static_value(E).
 ck_static_value(ccast(_, _, E)) :- !, ck_static_value(E).
 ck_static_value(addr(deref(E))) :- ck_static_value(E), !.   % `&*X' is X: a static compound literal's address (1.6.31)
 ck_static_value(addr(E)) :- ( E = rtti(_) ; E = rtti_dyn(_) ), !.   % `&typeid(X)' (1.6.196; [expr.typeid]/1, /7): the std::type_info lives as long as the program, `const std::type_info *a; { a = &typeid(S); }' was `plain pointer not consumed'
-ck_static_value(addr(index(S, _))) :- ccl_string_item(S), !.   % an element of a string literal (1.6.214; C17 6.4.5/6): `static const char *p = &"abc"[1];' was `no owner behind', and a constexpr object's member that the evaluator made of `"abc" + 1' (cpp_eval_init_term/2)
 ck_static_value(addr(E)) :- ( E = arrow(P, _) ; E = index(P, _), \+ ck_array_typed(P) ), ck_static_value(P), !.   % `&p->k' and `&p[i]' of a pointer into static storage (1.6.214, ck_static_locals/4)
 ck_static_value(addr(E)) :- !, ck_storage_base(E, N), ck_is_global(N).
 ck_static_value(id(N)) :- atom(N), nb_current('$ck_static_ptrs', L), L \== [], memberchk(N, L), !.   % (1.6.214, ck_static_locals/4)
