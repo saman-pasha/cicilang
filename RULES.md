@@ -24527,6 +24527,10 @@ in the first topic (The ccllib gate).
   one on the statement's line. A CLOSURE'S PLACE (`cpp_closure_spelled/2`) is its header's in a header, and the
   macro's name where a macro writes the lambda; they were `(lambda at f.cpp:67108866:1)` and the line's first column.
   `test/c/group196/E/unnplace1.c` to `unnplace9.c`, `closplace1.cpp`. (1.6.196)
+- ... A C++ BLOCK'S RECORD OF NO NAME TOO (1.6.219; a clause of `ck_cpp_class_text/2`): `const struct { int a; } y;` in a
+  body was `'const local_1_...'`, the desugaring's name, in the words; it is `'const struct (unnamed at F:L:C)'`, and its
+  declaration in a note `'(unnamed struct at F:L:C)'` (`cpp_class_own_name/2`). `test/c/group196/E/unnlocal1.cpp`.
+  (1.6.219)
 - A DEFINITION THAT NOTHING OF THE UNIT NAMES AND THAT NO OTHER UNIT CAN ASK IS NOT EMITTED (1.6.196; clang's
   CodeGenModule, which defers an internal or a linkonce definition until a use asks it; `ir_live_defs/8` in
   `ir_assemble/1`): an unused `static int z = 5;`, `namespace { int q; }`, a constexpr constant that folded away, the
@@ -32697,11 +32701,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 - WHAT 1.6.196'S REDEFINITIONS AND CLOSURES LEAVE: `<byteswap.h>`'s functions defined again have no note of the previous
   definition, and a call that no closure's conversion function takes has no note of it as a candidate.
-- C++: WHAT 1.6.50'S CONST OBJECT OF A CLASS LEAVES (found at 1.6.43; the C reader's topic; narrowed at 1.6.55, which
-  gives a class whose default constructor is not there clang++'s words and makes a union with a default member
-  initializer a class, at 1.6.62, which refuses a class's constexpr member with no initializer in the reader, and at
-  1.6.157, which names an unnamed record by its typedef and its key's place): an unnamed record of a block in C++ is
-  the desugaring's name in the words, `'const local_1_...'`.
 
 ### C++ language
 

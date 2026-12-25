@@ -1416,6 +1416,7 @@ cpp_scopes_off(S0, S) :- ( sub_atom(S0, B, 2, A, '::') -> sub_atom(S0, 0, B, _, 
 cpp_word_off([C|Cs], R) :- ( C >= 97, C =< 122 ; C >= 65, C =< 90 ; C >= 48, C =< 57 ; C =:= 95 ), !, cpp_word_off(Cs, R).
 cpp_word_off(Cs, Cs).
 %% ... a class as clang names a declaration, with its arguments and no scope
+cpp_class_own_name(C, S) :- dr_class_spelled(C, S0), atomic_list_concat([K, P], ' (unnamed at ', S0), !, atomic_list_concat(['(unnamed ', K, ' at ', P], S).   % the declaration of one of no name, where the type is `struct (unnamed at F:L:C)' (1.6.219)
 cpp_class_own_name(C, S) :- dr_class_spelled(C, S0), ( sub_atom(S0, B, _, _, '<') -> sub_atom(S0, 0, B, _, S1), sub_atom(S0, B, _, 0, T) ; S1 = S0, T = '' ), atomic_list_concat(Ps, '::', S1), last(Ps, S2), atom_concat(S2, T, S).
 %% ... the default constructor, whose parameters are none or have defaults
 cpp_del_default(C) :- ( atom(C), '$cpp_del_line'(C, '$ctor', Ps, _), cpp_arity_fits(Ps, 0) -> cpp_del_mark(ctor, C, '$ctor', Ps) ; true ).

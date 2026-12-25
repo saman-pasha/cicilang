@@ -5590,6 +5590,7 @@ dr_note_place(tag(T), F, L) :- member(K, [struct, class, union]), catch(dr_tag_l
 dr_note_place(base(X, Y), F, L) :- dr_base_spec(F, X, Y, L, _).   % a base's place in its class's head
 dr_note_place(member(C0, M), F, L) :- dr_class_scoped(C0, F, _, R), dr_name_at(R, 0, M, L), !.   % ... of two classes of one name in two scopes the one that the word names (1.6.214)
 dr_note_place(class(C0), F, L) :- dr_class_scoped(C0, F, L, _), !.
+dr_note_place(member(C0, M), F, L) :- dr_class_spelled(C0, S), atomic_list_concat([K, P], ' (unnamed at ', S), !, atomic_list_concat(Ps, ':', P), append(_, [KA, _], Ps), atom_number(KA, KL), dr_file_tokens(F, Ts), append(_, [tok(_, K, KL), tok(p, '{', _)|R], Ts), dr_name_at(R, 0, M, L), !.   % a block's record of no name, by its key's place (1.6.219)
 dr_note_place(member(C0, M), F, L) :- dr_class_plain(C0, C), dr_member_line(F, C, M, L).
 dr_note_place(class(C0), F, L) :- dr_class_plain(C0, C), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, L)|Rest], Ts), memberchk(K, [struct, class, union, enum]), dr_class_body_next(Rest), !.   % (an enumeration's name too, `enum E {' and `enum class E {'; 1.6.214)
 dr_note_place(base(C0, B0), F, L) :- dr_class_plain(C0, C), dr_class_plain(B0, B), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, _)|Rest], Ts), memberchk(K, [struct, class]), append(Hd, [tok(p, '{', _)|_], Rest), !, ( memberchk(tok(id, B, L), Hd) -> true ; append(_, [tok(p, ':', L)|_], Hd) ).   % a base in its class's head, a template's parameter among them (1.6.214)

@@ -6358,8 +6358,10 @@ ck_int_spelling(S, T) :- S \== [], subtract(S, [signed, unsigned, short, long, i
 %% A C++ CLASS AS CLANG'S MESSAGES SPELL IT (1.6.14): its namespaces and an instance's arguments, `ns::C', `TT<int>' (the
 %% function's own name's spelling, cpp_pf_class/2), a local class by its own name; a closure keeps its key. A class's key
 %% was its spelling: `TT.int'
-ck_cpp_record_name(N) :- ( catch(cpp_class_l(N, _), _, fail) -> true ; ck_cpp_local_name(N, _) -> true ; catch(ccl_tag(N, _), _, fail), catch('$cpp_own_ns'(N, _), _, fail) ).   % a class, a local plain struct or union (1.6.14), or a plain struct of the program's in a namespace
+ck_cpp_record_name(N) :- ( catch(cpp_class_l(N, _), _, fail) -> true ; ck_cpp_local_name(N, _) -> true ; catch('$cpp_localst'(_-_-anon-_, N), _, fail) -> true ; catch(ccl_tag(N, _), _, fail), catch('$cpp_own_ns'(N, _), _, fail) ).   % a class, a local plain struct or union (1.6.14), or a plain struct of the program's in a namespace
 ck_cpp_class_text(C, S) :- ck_cpp_local_name(C, Src), !, S = Src.
+ck_cpp_class_text(C, S) :- atom(C), sub_atom(C, _, _, _, ' (unnamed at '), !, S = C.   % spelled already
+ck_cpp_class_text(C, S) :- atom(C), sub_atom(C, 0, _, _, 'local_'), ( catch('$cpp_localst'(_-K-anon-Ms, C), _, fail) ; catch('$cpp_localcls'(_-class(K, anon, _, Ms), C), _, fail) ), !, R =.. [K, anon, Ms], ir_anon_placed(base([], [R]), base(_, [typedef(S)])).   % a block's record of no name, by its key's place (1.6.219): it was the desugaring's name, `'const local_1_...''
 ck_cpp_class_text(C, S) :- \+ catch('$cpp_pf_closure'(C, _, _), _, fail), catch(cpp_pf_class(C, S0), _, fail), atom(S0), !, S = S0.
 %% ... a local class's, struct's or union's source name, as its function's local names hold it (cpp_local_note/3): `L', where
 %% the key `L.local_1_<tag>' was spelled
