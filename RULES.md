@@ -16533,7 +16533,7 @@ is in `test/cpp/run/`.
   A CLASS WHOSE CONSTRUCTOR TEMPLATES ARE ALL EXPLICIT IS ASKED BY ITS PLAIN CONSTRUCTORS (1.6.218; `cpp_ctor_none/3`), and a string of a wide
   character takes no `char` text (`cpp_uc_text/2`): `std::stoi("1")` was `ambiguous`, a valid call, and `st(L"1")` took the `char` class with no
   word. `test/c/group207/R/explicittmpl.cpp`, `test/c/group196/C/libnd4.cpp`.
-- A STRING OF THE LIBRARY, OR A VIEW OF ONE, CONVERTS FROM NO TEXT OF OTHER CHARACTERS (1.6.218; [over.best.ics]; `cpp_uc_text/2`):
+- A STRING OF THE LIBRARY, OR A VIEW OF ONE, CONVERTS FROM NO TEXT OF OTHER CHARACTERS (1.6.218; [over.best.ics]; `cpp_text_apart/2`, `cpp_uc_text/2`):
   `k(L"a")` over `const std::string &` beside `const std::wstring &` took the first declared with no word, in 1.6.195 too, and
   `std::stoi(L"1234")` was 1, the first byte of the wide text. `stoitext.cpp`, `stroverloads.cpp`. (1.6.218)
 - ... AND AN `auto` NAME WHOSE INITIALIZER IS AN OPERATOR OR AN OVERLOADED NAME'S CALL (1.6.196; `ccl_auto_sure/1`,
