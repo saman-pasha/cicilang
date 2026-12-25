@@ -13825,6 +13825,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_fewest_twin/3`): `n(T *, const S &)` beside `n(T, S)` is called over a pointer, where the value's was, and `f(T)`
   beside `f(const T &)` is ambiguous, as clang++ says, as the overloads of a name that the program declares and defines
   not are (`cpp_exact_ranked/4`). `tmplorder1.cpp`, `ambval1.cpp`, `ambval2.cpp`. (1.6.214)
+- A MEMBER'S NOTES ARE AT ITS LAST DECLARATION BEFORE THE ERROR (1.6.214; clang's getMostRecentDecl; `cpp_outs_note/1`,
+  `cpp_out_shown/6`): its definition out of the class, with that one's parameters' names, a nested class's and a
+  namespace's among them: `a.m()` after `void A::m(int b) { }` was `single argument 'a' was not specified`, `'m'
+  declared here` in the class. A template's members keep the class's. A member called with a wrong count has its
+  `declared here` where the callee is a bare name or a scope's too, and a base's member called bare is a call of its
+  count, no undeclared name (`cpp_misfit_base/3`). Notes of arguments that do not convert stand by their places. A const
+  object's call over several members is the set's `no matching member function`, never one member's `'this' argument to
+  member function` (`cpp_const_this_set/2`), and the note of `'this' argument has type 'CA' (aka 'const A')` keeps the
+  object's typedef. `outdecl1.cpp` to `outdecl4.cpp`. (1.6.214)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,

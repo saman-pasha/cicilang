@@ -1858,7 +1858,7 @@ cpp_call(Ctx, id(M), As, E) :- Ctx \== none, nb_getval('$cpp_in_lib', no), atom(
     cpp_call(Ctx, arrow(id(this), M), As, E).
 %% ... AND A MEMBER'S OWN CALL OF ITS CLASS'S MEMBER THAT AN ARGUMENT MISFITS BY ITS TYPE (1.6.64, cpp_member_type_misfit/5): no
 %% object at hand in a static member function; it was `use of undeclared identifier 'g''
-cpp_call(Ctx, id(M), As, _) :- atom(Ctx), Ctx \== none, atom(M), \+ cpp_local(M), ( cpp_static_body_now(Ctx) -> Obj = no ; Obj = yes ), ( cpp_member_type_misfit(Ctx, M, As, Obj, W) -> true ; cpp_member_tmpl_misfit(Ctx, M, W) ), !, cpp_refuse_prog(W).
+cpp_call(Ctx, id(M), As, _) :- atom(Ctx), Ctx \== none, atom(M), \+ cpp_local(M), ( cpp_static_body_now(Ctx) -> Obj = no ; Obj = yes ), ( cpp_member_type_misfit(Ctx, M, As, Obj, W) -> true ; cpp_member_tmpl_misfit(Ctx, M, W) -> true ; cpp_misfit_base(Ctx, M, C), cpp_member_type_misfit(C, M, As, Obj, W) ), !, cpp_refuse_prog(W).
 %% A NESTED CLASS CALLS A STATIC MEMBER FUNCTION OF ITS ENCLOSING CLASS BY NAME ([class.nest]/1, [expr.prim.id]/2; 0.117): the
 %% nested class's scope is inside the holder's, so `compute()' in `A::N::get' is `A::compute()' -- with no object, since it is static
 %% (a non-static one needs an object of the holder, which a nested class has none of). The data statics were found so since 0.112
@@ -2859,7 +2859,7 @@ cpp_member_misfit(Ctx, C, M, As, W) :- nb_getval('$cpp_in_lib', no), atom(M), \+
     ( Ctx \== none, ( catch(cpp_base_hops(Ctx, C, _), _, fail) -> true ; cpp_closure_this(Ctx, EC), catch(cpp_base_hops(EC, C, _), _, fail) ) -> Obj = yes ; Obj = no ),
     length(As, K),
     (   St == member, Obj == no -> ( Ctx \== none, cpp_closure_class(Ctx) -> W = this_not_captured ; W = nonstatic_no_object )
-    ;   TQs == [], L = [_-Ps0-V0] -> ( V0 == true -> V = true ; V = false ), ( cpp_count_words(callee(id(M)), Ps0, V, K, W) -> true ; cpp_arg_misfit_words(Ps0, As, W) -> true ; cpp_arg_plain_words(Ps0, As, W) )   % ... and by an argument's type (1.6.64)
+    ;   TQs == [], L = [_-Ps9-V0] -> cpp_out_shown(C, M, 0, Ps9, _, Ps0), ( V0 == true -> V = true ; V = false ), ( cpp_count_words(callee(id(M)), Ps0, V, K, W0) -> cpp_member_line(C, M, Ls), cpp_noted(W0, [n(in(C, Ls), ['''', M, ''' declared here'])], W) ; cpp_arg_misfit_words(Ps0, As, W) -> true ; cpp_arg_plain_words(Ps0, As, W) )   % ... and by an argument's type (1.6.64)
     ;   ( TQs \== [] -> true ; \+ ( member(_-Ps1-V1, L), cpp_count_takes(Ps1, V1, K), \+ cpp_arg_misfit_words(Ps1, As, _) ) ), ( Obj == yes -> W = no_matching_member(M) ; W = no_matching_call(M) ) ).
 %% a member template's qualifiers, its method's: the static road refused the call before this rule, so a set with one has no
 %% candidate that takes it (1.6.27: `S::g()' over a static member template was `not lowered yet: undeclared('S.g')', and a
@@ -2902,7 +2902,7 @@ cpp_method_params(C, M, Qs, Ps, V) :- cpp_class_method(C, M, Qs, _, Ps0, V), ( c
 cpp_member_type_misfit(C, M, As, Obj, W) :- cpp_src_words(cpp_member_type_misfit_(C, M, As, Obj, W)).
 cpp_member_type_misfit_(C, M, As, Obj, W) :- nb_getval('$cpp_in_lib', no), atom(M), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, M, _, _), _, fail),
     findall(Ps0-V0, cpp_method_params(C, M, _, Ps0, V0), L), L \== [], length(As, K),
-    (   L = [Ps1-V1] -> ( cpp_count_takes(Ps1, V1, K) -> ( cpp_arg_misfit_words(Ps1, As, W0), cpp_passing(C, M, Ps1, As, W0, W) -> true ; cpp_arg_plain_words(Ps1, As, W) ) ; ( V1 == true -> V = true ; V = false ), cpp_count_words(callee(id(M)), Ps1, V, K, W0), cpp_member_line(C, M, Ls), cpp_noted(W0, [n(in(C, Ls), ['''', M, ''' declared here'])], W) )
+    (   L = [Ps9-V1] -> cpp_out_shown(C, M, 0, Ps9, _, Ps1), ( cpp_count_takes(Ps1, V1, K) -> ( cpp_arg_misfit_words(Ps1, As, W0), cpp_passing(C, M, Ps1, As, W0, W) -> true ; cpp_arg_plain_words(Ps1, As, W) ) ; ( V1 == true -> V = true ; V = false ), cpp_count_words(callee(id(M)), Ps1, V, K, W0), cpp_member_line(C, M, Ls), cpp_noted(W0, [n(in(C, Ls), ['''', M, ''' declared here'])], W) )
     ;   \+ ( member(Ps2-V2, L), cpp_count_takes(Ps2, V2, K), \+ cpp_arg_misfit_words(Ps2, As, _), \+ cpp_arg_plain_words(Ps2, As, _) ), cpp_member_none_word(C, M, As, Obj, W) ).
 %% ... an argument of no pointer for one and of a pointer for none, `cannot initialize a parameter of type 'int' with an lvalue of type 'const
 %% char[2]'' (1.6.196): the call found no member, `no member named 'k' in 'S''
@@ -2943,7 +2943,7 @@ cpp_cand_arg_word(lose(_, Q, N), PT, A, ref_drops_bind(XS, AS, Q, N)) :- ccl_unr
 %% the note of a one member's argument, `passing argument to parameter 'k' here' (1.6.196; F34 of the list), at the member's line, and the
 %% words of several, each a note
 cpp_passing(C, M, Ps, As, W00, W) :- ( cpp_misfit_nth(Ps, As, 1, I), findall(PsR, ( cpp_class_method(C, M, _, _, PsR, _), length(PsR, NR), length(Ps, NR) ), [PsW]), nth1(I, PsW, PW), cpp_param_type_of(PW, PT), cpp_passing_type(W00, D, D1, W0), cpp_src_shown(PT, C, D, D1) -> true ; W0 = W00 ),   % the parameter's type as the member writes it (1.6.214)
-    (   cpp_misfit_param(Ps, As, P, A), cpp_member_line(C, M, L) -> P =.. [param, _, N|_], ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ),
+    (   cpp_out_shown(C, M, 0, Ps, _, Ps1), cpp_misfit_param(Ps1, As, P, A), cpp_member_line(C, M, L) -> P =.. [param, _, N|_], ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ),
         ( A = init(_), \+ W0 = with_notes(ref_member_uninit(_), _) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),   % clang++ says it twice of a value in braces
         ( W0 = with_notes(W1, Ns) -> append(Ns, Ns2, Ns1), W = with_notes(W1, Ns1) ; W = with_notes(W0, Ns2) )
     ;   W = W0 ).
@@ -2951,7 +2951,9 @@ cpp_passing_type(param_mismatch(D, K, A), D, D1, param_mismatch(D1, K, A)).
 cpp_passing_type(cpp_no_conversion(S, A, D), D, D1, cpp_no_conversion(S, A, D1)).
 cpp_misfit_nth([P|Ps], [A|As], I0, I) :- ( cpp_misfit_param([P], [A], _, _) -> I = I0 ; I1 is I0 + 1, cpp_misfit_nth(Ps, As, I1, I) ).
 cpp_misfit_param([P|Ps], [A|As], Q, B) :- ( ( catch(cpp_arg_misfit_word(P, A, _), _, fail) ; catch(cpp_lref_misfit([P], [A], _, _, _), _, fail) ) -> Q = P, B = A ; cpp_misfit_param(Ps, As, Q, B) ).
-cpp_member_line(C, M, L) :- cpp_class(C, cls(_, _, Ms, _, _, _)), findall(L0, ( member(method(L0, _, _, M, _, _, _), Ms), integer(L0), L0 > 0 ), [L]).
+%% ... a base's, where the class has none of the name (1.6.214): `z(1, 2)' in a class derived of `int z(const char *)''s was undeclared
+cpp_misfit_base(Ctx, M, C) :- \+ cpp_class_method(Ctx, M, _, _, _, _), cpp_conv_base(Ctx, C), \+ \+ cpp_class_method(C, M, _, _, _, _), !.
+cpp_member_line(C, M, L) :- cpp_class(C, cls(_, _, Ms, _, _, _)), findall(L0-Ps, ( member(method(L0, _, _, M, Ps, _, _), Ms), integer(L0), L0 > 0 ), [L1-Ps1]), cpp_out_shown(C, M, L1, Ps1, L, _).
 cpp_member_none_word(C, M, As, Obj, W) :- ( Obj == yes -> W0 = no_matching_member(M) ; W0 = no_matching_call(M) ), cpp_member_notes(C, M, As, Ns), cpp_noted(W0, Ns, W).
 %% ... a nested class of the class whose member the call stands in by its own name, as the program names it there: clang++'s
 %% `no viable conversion from 'N' to 'int *'' in O's member, where the spelling is `O::N'
@@ -3509,13 +3511,14 @@ cpp_scalar_arrow(X, XT) :- ccl_type_of(X, XT0), XT0 \== unknown, ccl_unref(XT0, 
 %% A NON-CONST MEMBER FUNCTION CALLED ON A CONST OBJECT (1.6.76; [over.match.funcs]/5, [class.this]/2): clang++'s `'this'
 %% argument to member function 'f' has type 'const S', but function is not marked const', in the program's code at the
 %% statement's line
-cpp_const_this_refuse(M, C) :- nb_getval('$cpp_in_lib', no), ( cpp_method_at(C, M, D) -> true ; D = C ), findall(x, cpp_class_method(D, M, _, _, _, _), [_, _|_]), !, cpp_refuse_stmt(no_matching_member(M)).   % of several, the set's words (1.6.196)
+cpp_const_this_refuse(M, C) :- cpp_const_this_set(M, C), !, cpp_refuse_stmt(no_matching_member(M)).   % of several, the set's words (1.6.196)
 cpp_const_this_refuse(M, C) :- nb_getval('$cpp_in_lib', no), !, cpp_refuse_stmt(const_this(M, C)).
 cpp_const_this_refuse(M, C) :- cpp_refuse(0, non_const_member_on_const(M, C)).
 %% ... THE OBJECT'S TYPE BY ITS TYPEDEF'S NAME, AND WHAT IT NAMES (1.6.83): `has type 'CS' (aka 'const S')'
-cpp_const_this_refuse(M, _, T) :- nb_getval('$cpp_in_lib', no), T = base(Q, [typedef(_)]), ( memberchk(const, Q) -> true ; cpp_type_const(T) ),   % a const of its own beside the name kept, `const T' (aka 'const S') (1.6.83, mended after chain87: it was 'const S'); a type that is no const, a lambda's capture's, is the object's own words (mended after chain87's C++ gate: lambda_method.cpp)
+cpp_const_this_refuse(M, C, T) :- nb_getval('$cpp_in_lib', no), T = base(Q, [typedef(_)]), \+ cpp_const_this_set(M, C), ( memberchk(const, Q) -> true ; cpp_type_const(T) ),   % a const of its own beside the name kept, `const T' (aka 'const S') (1.6.83, mended after chain87: it was 'const S'); a type that is no const, a lambda's capture's, is the object's own words (mended after chain87's C++ gate: lambda_method.cpp)
     catch(ir_type_aka(T, A), _, fail), atom(A), \+ sub_atom(A, _, _, _, '.'), !, cpp_refuse_stmt(const_this_as(M, A)).
 cpp_const_this_refuse(M, C, _) :- cpp_const_this_refuse(M, C).
+cpp_const_this_set(M, C) :- nb_getval('$cpp_in_lib', no), ( cpp_method_at(C, M, D) -> true ; D = C ), findall(x, cpp_class_method(D, M, _, _, _, _), [_, _|_]).
 %% ... AND A MEMBER THAT IS NOT VOLATILE ON A VOLATILE OBJECT (1.6.152; [over.match.funcs]/4): clang++'s `'this' argument to member
 %% function 'f' has type 'volatile A', but function is not marked volatile' where the class has one member of the name, and
 %% `no matching member function for call to 'f'' where it has more; it was `no member named 'f' in 'volatile A''

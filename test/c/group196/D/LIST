@@ -845,3 +845,7 @@ ambval|w|ambval1.cpp|
 ambval|w|ambval2.cpp|
 bindtemp|r|bindtemp1.cpp|
 bindtemp|r|bindtemp2.cpp|
+outdecl|w|outdecl1.cpp|-ferror-limit=0
+outdecl|w|outdecl2.cpp|-ferror-limit=0
+outdecl|w|outdecl3.cpp|-ferror-limit=0
+outdecl|w|outdecl4.cpp|-ferror-limit=0
