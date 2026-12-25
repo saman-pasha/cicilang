@@ -50,9 +50,19 @@ cpp_method(C, M, Args, Name, Hops) :-
     ->  cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
     ;   cpp_as_callee(C, ( findall(Q-Ps, ( member(method(_, Q, _, M, Ps, true, _), Ms), length(Ps, Mx), Mx =< N ), [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs1-Ps1) ))   % AN ELLIPSIS IS C++'S WORST MATCH ([over.ics.ellipsis]), tried after every other overload and every template, which is how a detection's `static void __find_base(...)' answers where the template beside it deduces nothing -- the rule 0.47 gave a member TEMPLATE, for the plain overloads too
     ->  cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
-    ;   B \== none, \+ '$cpp_vprim'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops)
+    ;   cpp_method_hides(C, M) -> fail
+    ;   cpp_hiding(C, M, cpp_base_method(C, B, M, Args, Name, Hops)) ).   % a primary virtual base moved first after the bases written after it (0.176; cpp_base_scope/2)
+cpp_base_method(C, B, M, Args, Name, Hops) :-
+    (   B \== none, \+ '$cpp_vprim'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops)
     ;   cpp_extra_method(C, M, Args, Name, Hops)
-    ;   B \== none, '$cpp_vprim'(C, B), \+ '$cpp_vprim_ind'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops) ).   % a primary virtual base moved first after the bases written after it (0.176; cpp_base_scope/2)
+    ;   B \== none, '$cpp_vprim'(C, B), \+ '$cpp_vprim_ind'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops) ), !.
+%% ... the bases under a using-declaration of the name asked with nothing hidden: `using A::f;' of a class over D over A, whose own f hides A's
+cpp_hiding(C, M, G) :- ( catch('$cpp_mused'(C, U), _, fail), U == M -> ( nb_current('$cpp_unhidden', H0) -> true ; H0 = none ), nb_setval('$cpp_unhidden', M),
+    ( catch(G, E, ( nb_setval('$cpp_unhidden', H0), throw(E) )) -> nb_setval('$cpp_unhidden', H0) ; nb_setval('$cpp_unhidden', H0), fail ) ; call(G) ).
+%% A MEMBER FUNCTION OF A CLASS HIDES EACH OF ITS NAME IN THE CLASS'S BASES (1.6.214; [class.member.lookup]/4): `d.f(1, 2)' over `struct D : A { int f(int); }' and A's `f(int, int)', `d.g(1)'
+%% over `g(const char *)' and A's `g(int)', and a const D's `c.m(1)' over `int m(int)' and A's `m(int) const' called A's, with no word in every version. A using-declaration of the name joins the two
+cpp_method_hides(C, M) :- nb_getval('$cpp_in_lib', no), ( atom(M) -> true ; M = operator(Op), Op \== '=', \+ Op = conv(_) ), \+ cpp_lib_class(C), cpp_class(C, cls(_, _, Ms, _, _, _)),
+    ( member(method(_, _, _, M1, _, _, _), Ms), M1 == M -> true ; catch('$cpp_mt'(C, M2, _, _), _, fail), M2 == M ), \+ ( catch('$cpp_mused'(C, U), _, fail), U == M ), \+ ( nb_current('$cpp_unhidden', H), H == M ), !.
 %% A MEMBER TEMPLATE THAT TAKES THE ARGUMENTS WINS OVER THE PLAIN MEMBERS THAT CONVERT ONE (1.6.196; [over.match.best]/2.1, /2.4), as a free function's does (cpp_call/4): `s.m('x')' of `template <class T>
 %% int m(T)' beside `int m(int)' called the second. The program's own class's; a plain member that takes them exactly stands before every template
 cpp_member_template_wins(C, M, Cands, Args) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), Args \== [], catch('$cpp_mt'(C, M, _, _), _, fail), \+ ( member(_-P, Cands), cpp_as_callee(C, cpp_exact_params(P, Args)) ),

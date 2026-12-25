@@ -9977,6 +9977,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 
 ### Methods and calls
 
+- A MEMBER FUNCTION HIDES EACH OF ITS NAME IN THE CLASS'S BASES (1.6.214; [class.member.lookup]/4; `cpp_method_hides/2`,
+  `cpp_base_method/6`): `d.f(1, 2)` over `struct D : A { int f(int); };` and A's `f(int, int)`, `d.g(1)` over `g(const
+  char *)` and A's `g(int)`, and a const D's `c.m(1)` over `int m(int)` and A's `m(int) const` called A's, with no word
+  in every version; each is refused at D's. A template of the name and an operator function hide too, `operator=` and a
+  conversion function not; a using-declaration of the name joins the two (`'$cpp_mused'/2`), and one that names a base
+  further up finds it past the class that hides it (`cpp_hiding/3`). In the program's classes. A member that is not
+  const called bare in a const one, `int k() const { return h(1); }`, is `'this' argument to member function 'h' has
+  type 'const D'` and no `use of undeclared identifier`. Clang++'s `; did you mean 'A::f'?` after the count of arguments
+  is not said. Fixtures `memberhide1.cpp`, `memberhide2.cpp`. (1.6.214)
 - A body is walked bottom up in the check's scopes (`cpp_method_body`, `cpp_stmt`, `cpp_expr`). A bare data member is
   `this->n`, an inherited one reached through `$base` or a later base's slot (`cpp_data_member/3`, `cpp_access`). A
   bare static const folds to its value; another static is `id('C.N')` (`cpp_expr(id)`). (0.33, 0.60)

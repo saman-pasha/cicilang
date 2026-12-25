@@ -501,6 +501,7 @@ cpp_named_params_t([P|Ps], I, [P1|Ps1], [A|As]) :-
 %% name over the base sub-object (`this->Base::f(args)', never virtual). The overload rules then see one set. A virtual
 %% name is left to the old road (the call must stay virtual), a static one too, and one the class declares itself with the
 %% same parameter types hides the base's ([namespace.udecl]/15).
+cpp_inherit_methods(_, C, _, Ms0, _) :- member(using(_, name(Q)), Ms0), cpp_using_last(Q, N), \+ catch('$cpp_mused'(C, N), _, fail), assertz('$cpp_mused'(C, N)), fail.   % the names that the class's using-declarations join to its own (1.6.214, cpp_method_hides/2)
 cpp_inherit_methods(L, C, Bases, Ms0, Ms) :-
     findall(Base-N, ( member(using(_, name(scoped([Q], N))), Ms0), cpp_fwd_name(N), cpp_using_base(Q, Bases, Base) ), Us0), Us0 \== [], !,
     cpp_dedupe(Us0, Us),

@@ -518,6 +518,7 @@ const-word|w|constword1.cpp|
 virt-slot|r|virtslot1.cpp|
 virt-slot|r|virtslot2.cpp|
 virt-slot|r|virtslot3.cpp|
+virt-slot|r|virtslot4.cpp|
 virt-abs|w|virtabs1.cpp|
 virt-op|r|virtop1.cpp|
 virt-op|r|virtop2.cpp|
@@ -535,6 +536,7 @@ user-conv|w|userconv5.cpp|
 pack-expl|r|packexpl1.cpp|
 pack-twice|w|packtwice1.cpp|
 pack-twice|w|packtwice2.cpp|
+pack-twice|w|packtwice3.cpp|
 empty-slice|r|emptyslice1.cpp|
 crtp-virt|r|crtpvirt1.cpp|
 crtp-virt|r|crtpvirt2.cpp|
@@ -548,3 +550,5 @@ dyn-init|r|dyninit4.cpp|-std=c++20
 dyn-init|r|dyninit5.cpp|-std=c++20
 virt-obj|r|virtobj5.cpp|
 virt-obj|r|virtobj6.cpp|
+member-hide|r|memberhide1.cpp|
+member-hide|w|memberhide2.cpp|
