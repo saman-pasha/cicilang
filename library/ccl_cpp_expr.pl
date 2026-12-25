@@ -158,7 +158,7 @@ cpp_expr(Ctx, addr(id(N)), addr(id(Name))) :- atom(N), \+ cpp_local(N), cpp_bare
 %% `x.*pm' and `p->*pm' AS VALUES ([expr.mptr.oper]): for a pointer to a DATA member, the object's bytes at the
 %% offset, as the member's type -- `*(T *) ((char *) &x + pm)'; a pointer to a member FUNCTION means something only
 %% when it is called (cpp_call's memptr clauses), and named bare is refused
-cpp_expr(Ctx, memptr_get(X0, F0), E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F), cpp_memptr_read(addr(X), F, E0), cpp_memptr_qualify(obj, X, E0, E).
+cpp_expr(Ctx, memptr_get(X0, F0), E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F), cpp_memptr_object('.*', X, F), cpp_memptr_read(addr(X), F, E0), cpp_memptr_qualify(obj, X, E0, E).
 cpp_expr(Ctx, memptr_arrow(X0, F0), E) :- cpp_memptr_op(Ctx, X0, C), !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F), ( cpp_class_of_type_of(X, C) -> true ; true ), cpp_operator('->*', X, [F], none, E).   % ... a class's own operator (1.6.196; [over.match.oper]/2)
 cpp_expr(Ctx, memptr_arrow(X0, F0), E) :- !, cpp_expr(Ctx, X0, X), cpp_expr(Ctx, F0, F), ( cpp_op_operand(X), nb_getval('$cpp_in_lib', no), cpp_operator('->*', X, [F], none, E1), E1 \== none -> E = E1 ; cpp_arrow_star(X, F, E) ).   % a class's own `->*' first (1.6.214; [over.oper])
 %% A TYPE ARGUMENT IS A TYPE (0.93): the reader gives a builtin trait's type arguments as `type(T)', and the generic walk
@@ -452,6 +452,8 @@ cpp_expr(Ctx, addr(X), E) :- X = call(_, _), !, cpp_expr(Ctx, X, X1),
 %% address of a temporary object of type 'p'', the type as written with its (aka ...), and `&(int){ 7 }' of a scalar
 %% `cannot take the address of an rvalue of type 'int''; each built, the pointer past its object's end. C's compound
 %% literal is an lvalue of its block, and its address C's (ck_va_value/1); an array's that decays and a member's value stay
+cpp_expr(Ctx, addr(X), E) :- ( X = member(X0, _) ; X = index(X0, _) ), nb_getval('$cpp_in_lib', no), ck_sub_term(Y, X0), compound(Y), ( Y = call(_, _) ; Y = ccast(_, _, _) ; Y = cast(_, _) ; Y = braced_temp(_) ), !, cpp_expr(Ctx, X, X1),   % ... of a member of a class's value (1.6.214): `&fr(1).a' was the safe part's `plain pointer not consumed'
+    ( cpp_no_place(X1), catch(ccl_type_of(X1, T), _, fail) -> ( catch(ir_type_text(T, A), _, fail) -> true ; A = '?' ), cpp_refuse_stmt(address_of_rvalue(A)) ; E = addr(X1) ).
 cpp_expr(Ctx, addr(X), E) :- X = compound_lit(T, _), \+ nb_current('$cpp_in_lib', yes), catch(cpp_complit_addr_words(T, W), _, fail), !, cpp_expr(Ctx, X, X1), cpp_refuse_stmt(W), E = addr(X1).
 cpp_expr(Ctx, E, E1) :- E =.. [F|As], cpp_exprs(Ctx, As, Bs), E1 =.. [F|Bs].
 %% the helpers of the conditional and of && and || (1.6.196, above): a vector operand lane by lane, else as before
@@ -573,8 +575,17 @@ cpp_assignable(A) :- ( cpp_scalar_prvalue_call(A, _) -> cpp_refuse_stmt(not_assi
 %% ... a literal, an arithmetic result, a sizeof, an address and a postfix step, a comma and a conditional of one (1.6.214; [expr.assign]/1): `5 = 6;' was `not lowered yet: lvalue(int(5))'
 cpp_no_place(A) :- ( cpp_prvalue_scalar_form(A) ; A = addr(_) ; A = sizeof(_) ; A = sizeof_type(_) ; compound(A), functor(A, F, 1), memberchk(F, [postinc, postdec]) ), \+ cpp_record_place(A), !.
 cpp_no_place(id(N)) :- !, atom(N), \+ cpp_local(N), ccl_enumerator_tag(N, _), \+ catch(ccl_gdeclared(N, _), _, fail).
+%% ... A MEMBER OF A CLASS'S VALUE IS NO PLACE (1.6.214; [expr.ref]/6, [expr.assign]/1), nor an element of its array: `fr(1).a = 2', `S().a = 3', `fr(1).a[0]++' and
+%% `static_cast<S &&>(s).a = 1' built, what the temporary held written
+cpp_no_place(comma(assign('=', id(T), _), member(id(T), F))) :- atom(T), sub_atom(T, 0, _, _, '$tmp_'), !, cpp_value_member(id(T), F), \+ cpp_record_place(member(id(T), F)).
 cpp_no_place(comma(_, B)) :- !, cpp_no_place(B).
+cpp_no_place(A) :- ( A = member(X, F), atom(F) -> cpp_value_member(X, F) ; A = index(X, _), cpp_value_array(X) ), \+ cpp_record_place(A), !.
 cpp_no_place(cond(_, B, C)) :- ( cpp_no_place(B) ; cpp_no_place(C) ), !.
+%% ... whether an object is a class's value, and a member of one, no reference
+cpp_value_object(X) :- ( X = call(id(F), _) -> atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail), \+ R = ref(_, _) ; X = compound_lit(_, _) -> true ; X = ccast(_, T, _) -> \+ T = ref(_, _), \+ T = ptr(_, _) ; X = cast(T, _) -> \+ T = ref(_, _), \+ T = ptr(_, _)
+    ; X = id(T) -> atom(T), sub_atom(T, 0, _, _, '$tmp_') ; X = stmt_expr(block(Ss)) -> append(_, [expr(_, E)], Ss), E = id(T), cpp_value_object(E) ; X = member(Y, F), atom(F), cpp_value_member(Y, F) ), !.
+cpp_value_member(X, F) :- cpp_value_object(X), catch(( ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), cpp_rec_tag(T, C) ), _, fail), ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; catch(ccl_tag(C, Ms), _, fail) ), is_list(Ms), member(member(MT, F, _), Ms), !, \+ MT = ref(_, _), \+ MT = rref(_, _).
+cpp_value_array(X) :- ( X = member(Y, F), atom(F) -> cpp_value_member(Y, F) ; X = index(Y, _) -> cpp_value_array(Y) ), catch(( ccl_type_of(X, T0), ccl_resolve_type(T0, arr(_, _)) ), _, fail), !.
 %% ... OVER A CLASS OR A STRUCT THE OPERATORS DECIDE (1.6.214; [over.match.oper]/2, [class.mfct.non.static.cv]): `p += 4', `++p' and `p = 7' over a const
 %% object whose operators are const member functions, or free ones that take a reference to const, are calls, a proxy's assignment among them, where
 %% each was `cannot assign to variable 'p' with const-qualified type 'const P''; one that no operator takes is `no viable overloaded '+=''
@@ -731,16 +742,23 @@ cpp_int_ptr_words(Site, TA0, B, W) :- ccl_unref(TA0, TA), B \== nullptr,
     ->  cpp_scoped_words_value(B, B1), cpp_int_ptr_term(Site, other, int_enum, TA, B1, TB, W0), cpp_enum_bare_words(W0, W)
     ;   RA = ptr(_, _), RB = base(_, _), ccl_is_integer(RB), \+ cpp_null_literal(B), \+ cpp_ptr_sum_guess(B)
     ->  cpp_int_ptr_term(Site, ptr, int_ptr, TA, B, TB, W)
+    ;   ( RA = memptr(_, _, _) ; RB = memptr(_, _, _) ), cpp_memptr_misfit(RA, RB, B, K)   % ... A POINTER TO A MEMBER AND ANOTHER TYPE (1.6.214; [conv.mem]): `int K::*p = &K::f;' was built
+    ->  cpp_int_ptr_term(Site, K, ptr_ptr, TA, B, TB, W)
     ;   RA = ptr(_, PA0), ( RB = ptr(_, PB0) ; RB = arr(_, PB0) ), ccl_resolve_type(PA0, PA), ccl_resolve_type(PB0, PB), cpp_pointees_misfit(PA, PB)   % ... A POINTER TO ANOTHER TYPE (1.6.28; [conv.ptr])
     ->  ( cpp_similar_pointees(PA, PB) -> K = nested ; K = ptrptr ), cpp_int_ptr_term(Site, K, ptr_ptr, TA, B, TB, W), cpp_inc_note(Site, PA, PB)
     ;   RA = ptr(_, PA0), catch(once(ccl_resolve_type(PA0, PA)), _, fail), cpp_fnptr_misfit(PA, RB, B, K)   % ... A VOID POINTER AND A FUNCTION, AND A FUNCTION WITH NO noexcept FOR A POINTER TO ONE (1.6.66)
     ->  cpp_int_ptr_term(Site, K, ptr_ptr, TA, B, TB, W)
-    ;   RA = ptr(_, PA0), ( RB = ptr(_, PB0) ; RB = arr(_, PB0) ), ccl_resolve_type(PA0, PA), ( B \= str(_) -> true ; PA = base(_, [void]) ), ccl_resolve_type(PB0, PB), cpp_strict_misfit(PA, PB, K)   % ... A VOID POINTER, AND ONE THAT DROPS A QUALIFIER (1.6.64); a string literal is clang++'s warning alone
+    ;   RA = ptr(_, PA0), ( RB = ptr(_, PB0) ; RB = arr(_, PB0) ), ccl_resolve_type(PA0, PA), ( B = str(_) -> PA = base(_, [void]) ; B = wstr(_) -> \+ PA = base(_, [wchar_t]) ; true ), ccl_resolve_type(PB0, PB), cpp_strict_misfit(PA, PB, K)   % ... A VOID POINTER, AND ONE THAT DROPS A QUALIFIER (1.6.64); a string literal is clang++'s warning alone
     ->  cpp_int_ptr_term(Site, K, ptr_ptr, TA, B, TB, W)
     ;   RA = ptr(_, _), ccl_is_float(RB)   % ... AND A FLOATING VALUE (1.6.28): `p = d' was the lowering's `no conversion from 'double' to 'int *''
     ->  cpp_int_ptr_term(Site, other, fp_ptr, TA, B, TB, W)
     ;   ccl_is_float(RA), ( RB = ptr(_, _) ; RB = arr(_, _) ; RB = fn(_, _, _) )   % ... AND A POINTER, AN ARRAY OR A FUNCTION FOR A FLOATING PLACE (1.6.67; [conv.fpint], [conv.ptr]): `double d = p;' built
     ->  cpp_int_ptr_term(Site, other, ptr_fp, TA, B, TB, W) ).
+%% ... another member's type, or a class that is no base of the place's; a null pointer constant, a truth value's place and an overload set are none
+cpp_memptr_misfit(RA, RB, B, K) :- \+ cpp_null_literal(B), \+ ( compound(B), functor(B, '$memaddr', _) ), \+ ir_bool_type(RA), \+ cpp_record_type(RA), \+ cpp_record_type(RB),
+    (   RA = memptr(C, _, MA0), RB = memptr(D, _, MB0)
+    ->  catch(( once(ccl_resolve_type(MA0, MA)), once(ccl_resolve_type(MB0, MB)) ), _, fail), ( MA = fn(R1, Ps1, V1), MB = fn(R2, Ps2, V2) -> ccl_type_canon(MA, KA), ccl_type_canon(MB, KB), KA \== KB, ( length(Ps1, N1), length(Ps2, N2), N1 =\= N2 -> K = fntype(count(N1, N2)) ; cpp_fntype_detail(R1, Ps1, V1, R2, Ps2, V2, Dt), Dt \== none, K = fntype(Dt) ) ; ( ccl_type_canon(MA, KA), ccl_type_canon(MB, KB), ir_unqual(KA, UA), ir_unqual(KB, UB), UA \== UB ; atom(C), atom(D), C \== D, \+ cpp_derives(C, D) ) -> K = other )
+    ;   K = other ), !.
 %% ... AND `nullptr' FOR AN ARITHMETIC OR AN ENUMERATION'S PLACE ([conv.ptr]/1, [conv.bool]/1, [dcl.init.general]/16.9; 1.6.74): `int
 %% x = nullptr;', `x = nullptr;', `return nullptr;' from an `int' function, a member's, an element's and a global's were built,
 %% the null pointer's bits the integer's, and a double's and a global's were the lowering's and LLVM's words; each is clang++'s,
@@ -1140,7 +1158,7 @@ cpp_member_address(C, N, cast(memptr(C, [], MT), long(Off))) :- atom(C), \+ cpp_
 %% THAT BASE ([expr.unary.op]/3: `int (A::*)()'), which converts to C's where a C's is wanted, its adj grown by the base's
 %% offset (ir_convert/6): it was refused, no_member(C, va) (0.161; memptr_main.cpp).
 cpp_member_address(C, N, E) :- atom(C), cpp_method_base(C, N, D), !, cpp_member_address(D, N, E).
-cpp_member_address(C, N, _) :- cpp_refuse(0, no_member(C, N)).
+cpp_member_address(C, N, _) :- cpp_no_member(N, base([], [typedef(C)])).
 cpp_member_mt(C, N) :- atom(C), catch('$cpp_mt'(C, N, _, method(_, Qs, _, _, _, _, _)), _, fail), \+ memberchk(static, Qs), !.
 %% ... AND THE ADDRESS OF A MEMBER FUNCTION MARKED UNAVAILABLE, `&S::g' (1.6.104): any use of its name is clang's refusal
 cpp_unavailable_address(m(_, base(Q, _), _, _)) :- \+ nb_getval('$cpp_in_lib', yes), is_list(Q), memberchk(unavailable(L, M, B), Q), !, cpp_refuse_stmt(unavailable(B, M, L)).
@@ -2422,6 +2440,9 @@ cpp_cast_ref_words(T, X, W) :- cpp_down_ref(T, X, P, A, XT, CP, CA), !,
 cpp_cast_ref_words(T, X, W) :- cpp_lref_misfit([param(T, '$r')], [X], K, RT, AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), cpp_lref_words(K, RT, RS, AS, W).
 cpp_down_ref(T, X, P, A, XT, CP, CA) :- ccl_resolve_type(T, R0), ( R0 = ref(_, P0) ; R0 = rref(_, P0) ), !, once(ccl_resolve_type(P0, P)), cpp_static_class(P, CP), cpp_arg_type(X, XT0), XT0 \== unknown, ccl_unref(XT0, XT),
     once(ccl_resolve_type(XT, A)), cpp_static_class(A, CA), CA \== CP, catch(cpp_derives(CP, CA), _, fail), cpp_arg_lvalue(X), !.
+%% ... A SCALAR CAST TO A CLASS THAT NO CONSTRUCTOR MAKES OF IT (1.6.214), `(S)n' and `static_cast<S>(n)': a plain struct's was `no conversion from 'int' to 'S''; C++20 takes an aggregate's
+cpp_cast_value_words(K, _, T0, A, W) :- memberchk(K, [static, cstyle]), catch(( ( cpp_type(T0, T1) -> T = T1 ; T = T0 ), once(ccl_resolve_type(T, RT)), cpp_rec_tag(T, C), atom(C), C \== anon, \+ cpp_lib_class(C), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), once(ccl_resolve_type(AT, RA)), cpp_scalar_kind(RA) ), _, fail),
+    ( cpp_scalar_for_plain_class(RT, RA), \+ ( ccl_std_at_least(20), cpp_record_scalar_first(C) ) -> true ; cpp_has_ctors(C), cpp_class_arg_none(base([], [typedef(C)]), A, cast) ), !, cpp_arg_words(A, AS), ( dr_class_spelled(C, B) -> true ; B = C ), cpp_ctor_notes(call, C, [A], Ns), cpp_noted(class_cast_no_ctor(K, AS, B), Ns, W).
 cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), nonvar(AT0), AT0 \== unknown, ccl_unref(AT0, AT), cpp_record_type(AT),
     ( catch(cpp_type(T0, T1), _, fail) -> T = T1 ; T = T0 ), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(once(ccl_resolve_type(AT, RA)), _, fail),   % a namespace's name through the desugaring's own resolution
     (   memberchk(K, [functional, static, cstyle]), cpp_class_for_plain_class(RT, RA)
@@ -2430,6 +2451,7 @@ cpp_cast_value_words(K, Wr, T0, A, W) :- catch(ccl_type_of(A, AT0), _, fail), no
     ->  ir_type_aka(AT, AS), ( dr_class_spelled(CT, B) -> true ; B = CT ), W = class_cast_no_ctor(K, AS, B)
     ;   cpp_scalar_kind(RT), \+ ccl_void_typed(T), \+ ( cpp_class_of_type(AT, CA), ( cpp_lib_class(CA) ; cpp_converts_out(CA) ) ),
         cpp_written_words(Wr, T, B), ( cpp_src_type(A, AT2) -> ir_type_aka(AT2, A1) ; ir_cpp_type_words(AT, A1) ), ir_cpp_record_cast_word(K, T, A1, B, W) ).
+cpp_record_scalar_first(C) :- ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; catch(ccl_tag(C, Ms), _, fail) ), is_list(Ms), member(member(_, _, _), Ms), !.
 %% ... a type as written, `C::D', `::M', `decltype(d)', and with clang's `(aka ...)' where its typedefs taken away spell it otherwise;
 %% a class by its own name has none
 cpp_written_words(Wr, T, B) :- cpp_written_text(Wr, Text), catch(once(ccl_resolve_type(T, RT)), _, fail), catch(ck_c_type_text(RT, Canon), _, fail), atom(Canon), Text \== Canon,
@@ -2475,7 +2497,7 @@ cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), nonvar(A), cpp_ref
 cpp_type_misfit_pair(PT0, A) :- A == nullptr, cpp_param_ref(PT0, PT), catch(ccl_resolve_type(PT, RT), _, fail), cpp_nullptr_misfit(RT), !.   % ... `nullptr' FOR AN ARITHMETIC OR AN ENUMERATION'S PARAMETER (1.6.74, cpp_nullptr_misfit/1): `f(nullptr)' of `int f(int)' built
 cpp_type_misfit_pair(PT0, A) :- nonvar(A), A = init(Items), is_list(Items), !, cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_default_ctor_fault(PT, init(Items), _).   % A BRACED LIST THAT ITS PARAMETER'S CLASS DOES NOT TAKE (1.6.65): `h({})' of `int h(R)' over a reference member, `no matching function for call to 'h''
 cpp_type_misfit_pair(PT0, A) :- cpp_cxx_strict, cpp_string_literal(A, _), cpp_param_value(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), ccl_resolve_type(P0, base(Q, [void])), \+ memberchk(const, Q), !.   % ... A STRING LITERAL FOR A `void *' (1.6.214): `v("a")' called v(void *) beside v(const void *)
-cpp_type_misfit_pair(PT0, A) :- A \= str(_), cpp_param_value(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), cpp_arg_type(A, AT), ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA),   % ... A VOID POINTER, AND ONE THAT DROPS A QUALIFIER (1.6.64): `f(v)' and `f(&c)' of `int f(int *)'
+cpp_type_misfit_pair(PT0, A) :- A \= str(_), cpp_param_value(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), \+ ( A = wstr(_), ccl_resolve_type(P0, base(_, [wchar_t])) ), cpp_arg_type(A, AT), ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA),   % ... A VOID POINTER, AND ONE THAT DROPS A QUALIFIER (1.6.64): `f(v)' and `f(&c)' of `int f(int *)'
     ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, P), ccl_resolve_type(A0, A1), cpp_strict_misfit(P, A1, _), !.
 cpp_type_misfit_pair(PT0, A) :- cpp_param_value(PT0, PT), ccl_resolve_type(PT, ptr(_, P0)), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1),   % ... A VOID POINTER AND A FUNCTION, AND NO noexcept (1.6.66):
     ccl_resolve_type(AT1, RA), ccl_resolve_type(P0, P), cpp_fnptr_misfit(P, RA, A, _), !.                                                  % `h(v)' of `int h(void (*)())'
@@ -2898,7 +2920,7 @@ cpp_arg_misfit_word(P, A, W) :- cpp_param_type_of(P, PT0), cpp_param_ref(PT0, PT
     ;   RT = ptr(_, P0), catch(once(ccl_resolve_type(P0, PF)), _, fail), ( RA = fn(_, _, _) ; PF = fn(_, _, _), RA = ptr(_, _) ), cpp_fnptr_misfit(PF, RA, A, K)   % ... A FUNCTION OR A POINTER TO ONE FOR A POINTER PARAMETER (1.6.73), by 1.6.66's rule and its detail
     ->  ir_type_aka(PT, RS0), ir_type_aka(ATs, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), ( cpp_lvalue(A) -> Cat = lvalue ; Cat = rvalue ),
         ( K = fntype(D) -> cpp_fntype_words(D, DW), W = fn_mismatch(passing, RS, Cat, AS, DW) ; K == nx -> W = nx_mismatch(passing, RS, Cat, AS) ; W = param_mismatch(RS, Cat, AS) )
-    ;   RT = ptr(_, P0), A \= str(_), ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, PP), ccl_resolve_type(A0, AA), ( cpp_pointees_misfit(PP, AA) -> true ; cpp_strict_misfit(PP, AA, _) )
+    ;   RT = ptr(_, P0), A \= str(_), \+ ( A = wstr(_), ccl_resolve_type(P0, base(_, [wchar_t])) ), ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P0, PP), ccl_resolve_type(A0, AA), ( cpp_pointees_misfit(PP, AA) -> true ; cpp_strict_misfit(PP, AA, _) )
     ->  ir_type_aka(PT, RS0), ir_type_aka(ATs, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), ( cpp_lvalue(A) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS)
     ;   ( ccl_is_integer(RT) -> true ; ccl_is_float(RT) ), \+ cpp_enum_place(RT, _), cpp_cond_scoped(RA)   % ... a scoped enumeration (1.6.214)
     ->  ir_type_aka(PT, RS0), cpp_cond_arm_text(AT, AS0), cpp_ctx_short(AS0, AS), cpp_ctx_short(RS0, RS), ( cpp_lvalue(A) -> Cat = lvalue ; Cat = rvalue ), W = param_mismatch(RS, Cat, AS)
@@ -3030,7 +3052,12 @@ cpp_deleted_call(_, _, _).
 %% specialization's, a member template's (cpp_deleted_fn_item/2, cpp_norm_members_/3). Where a substitution asks the call, the
 %% refusal takes the candidate out, as any refusal there does ([temp.deduct.general]/8: a deleted function chosen is a failure)
 cpp_deleted_body_check(Body, Kind, N) :- ( nonvar(Body), Body = '$deleted'(Why) -> cpp_refuse_stmt(deleted_call(Kind, N, Why)) ; true ).
-cpp_arrow_star(X, F, E) :- cpp_memptr_read(X, F, E0), cpp_memptr_qualify(ptr, X, E0, E).
+%% the object's class is the member's or one derived from it (1.6.214; [expr.mptr.oper]/2)
+cpp_memptr_object(Op, X, F) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(F, FT0), FT0 \== unknown, ccl_unref(FT0, FT1), ccl_resolve_type(FT1, memptr(C, _, _)), atom(C), ccl_type_of(X, XT0), XT0 \== unknown, ccl_unref(XT0, XT) ), _, fail),
+    ( Op == '->*' -> catch(ccl_resolve_type(XT, RT), _, fail), ( RT = ptr(_, OT) -> true ; RT = arr(_, OT) -> true ; OT = none ) ; OT = XT ), \+ ( OT \== none, cpp_rec_tag(OT, D), ( D == C ; cpp_derives(D, C) ) ), !, ( Op == '.*' -> Wh = 'a class' ; Wh = 'a pointer to class' ),
+    ( cpp_src_words(cpp_arg_words(X, S)) -> true ; ir_type_aka(XT, S) ), cpp_refuse_stmt(fault(['left hand operand to ', Op, ' must be ', Wh, ' compatible with the right hand operand, but is \'', S, '\''])).
+cpp_memptr_object(_, _, _).
+cpp_arrow_star(X, F, E) :- cpp_memptr_object('->*', X, F), cpp_memptr_read(X, F, E0), cpp_memptr_qualify(ptr, X, E0, E).
 cpp_ref_cast_addr(X, E) :- ( X = ccast(K, ref(_, T), Y), E = ccast(K, ptr([], T), addr(Y)) ; X = cast(ref(_, T), Y), E = cast(ptr([], T), addr(Y)) ), !, cpp_lvalue(Y), \+ ( cpp_class_of_type(T, C), catch(cpp_class_method(C, operator('&'), _, _, _, _), _, fail) ).
 %% A CALL THROUGH AN OBJECT WHOSE operator() NOTHING FITS IS A REFUSAL (0.221; [over.call.object]/1, [temp.deduct.general]/8):
 %% a temporary or an object of class type called, `compare_three_way()(t, u)', where no operator() of its class takes the
@@ -3498,6 +3525,7 @@ cpp_const_this_refuse(M, C, _) :- cpp_const_this_refuse(M, C).
 cpp_vol_this_refuse(M, C) :- findall(x, cpp_class_method(C, M, _, _, _, _), Xs), ( Xs = [_] -> cpp_refuse_stmt(vol_this(M, C)) ; cpp_refuse_stmt(no_matching_member(M)) ).
 %% AN ARRAY ASSIGNED (1.6.76): clang++'s `array type 'int[2]' is not assignable', the lowering's ir_arr_target/2, in the
 %% program's code; the desugaring had made it a copy of the right operand's elements, or of a scalar
+cpp_arr_target(A1) :- nb_getval('$cpp_in_lib', no), cpp_string_literal(A1, _), !, cpp_refuse_stmt(read_only).   % a string literal's characters are const (1.6.214)
 cpp_arr_target(A1) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(A1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail), ir_type_text(T, A), atom(A), !, cpp_refuse_stmt(arr_assign(A)).
 cpp_arr_target(A1) :- nb_getval('$cpp_in_lib', no), catch(ccl_type_of(A1, T0), _, fail), nonvar(T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), ir_type_text(T, A), atom(A), !, ( ir_type_aka(T, A2), atom(A2) -> true ; A2 = A ), cpp_refuse_stmt(fn_assign(A2)).   % ... and a function (1.6.196)
 cpp_arr_target(_).
