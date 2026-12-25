@@ -143,13 +143,13 @@ cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
 %% A PARAMETER THAT TWO ARGUMENTS DEDUCE DIFFERENTLY ([temp.deduct.type]/2; 1.6.196, every form of a parameter 1.6.214): `f(1, 2.0)' of the program's `template <class T> void f(T, T)' took the
 %% first argument's type and converted the second, and `o(&y, 2)' over `const int y' and `int o(T *, T)' called it with no word beside another o, where T is `const int' and `int'; clang++ has no such
 %% candidate. Each parameter that names a shared one is deduced alone, as the call deduces it, and the types that two give are the same type, qualifiers too. And a parameter `T *'
-%% over what is no pointer deduces nothing (/8): `o(0, 2)' converted the zero
+%% over what is no pointer deduces nothing (/8): `o(0, 2)' converted the zero -- but a `typename T::type *' deduces no T at all (/5), and takes a null pointer constant (1.6.218)
 cpp_args_agree(F, Ps, As, TPs, B0) :- nb_getval('$cpp_in_lib', no), atom(F), \+ catch('$cpp_lib'(F), _, fail), Ps = [_, _|_], cpp_agree_pairs(Ps, As, Qs), ( member(PT-A, Qs), cpp_agree_no_pointer(PT, A, TPs) ; cpp_agree_differ(Qs, TPs, B0) ), !,
     cpp_trace(sig_failed(F, conflict(Ps))), ( \+ sub_atom(F, _, _, _, '.') -> cpp_refuse_stmt(no_matching_call(F)) ; cpp_refuse(0, arity_mismatch) ).
 cpp_args_agree(_, _, _, _, _).
 cpp_agree_pairs([Q|Ps], [A|As], Qs) :- !, ( ( Q = param(PT, _) ; Q = param(PT, _, _) ) -> Qs = [PT-A|Qs1] ; Qs = Qs1 ), cpp_agree_pairs(Ps, As, Qs1).
 cpp_agree_pairs(_, _, []).
-cpp_agree_no_pointer(ptr(_, X), A, TPs) :- member(tparam(_, P, _), TPs), cpp_term_mentions(X, P), !, catch(cpp_deduce_type(A, AT0), _, fail), ccl_unref(AT0, AT1), catch(ccl_resolve_type(AT1, AT), _, fail), ( AT == base([], [nullptr_t]) -> true ; AT = base(_, _), ccl_ool_plain(AT) ).
+cpp_agree_no_pointer(ptr(_, X), A, TPs) :- member(tparam(_, P, _), TPs), cpp_term_mentions(X, P), !, \+ ( X = base(_, [typedef(scoped(_, Nd))]), atom(Nd) ), \+ ( cpp_tparam_names(TPs, Ns), cpp_elem_nondeduced(X, TPs, Ns) ), catch(cpp_deduce_type(A, AT0), _, fail), ccl_unref(AT0, AT1), catch(ccl_resolve_type(AT1, AT), _, fail), ( AT == base([], [nullptr_t]) -> true ; AT = base(_, _), ccl_ool_plain(AT) ).
 cpp_agree_differ(Qs, TPs, B0) :-
     member(tparam(_, P, _), TPs), findall(PT-A, ( member(PT-A, Qs), cpp_term_mentions(PT, P) ), [Q1, Q2|Qs1]),
     findall(X, ( member(PT-A, [Q1, Q2|Qs1]), catch(cpp_deduce_one(PT, A, TPs, B0, Bs), _, fail), memberchk(P-X, Bs) ), [X1|Xs]), member(X2, Xs), \+ cpp_agree_same(X1, X2), cpp_trace(deduce_conflict(P, X1, X2)), !.
@@ -231,7 +231,10 @@ cpp_param_accepts(PT, A) :- cpp_ref_lvalue_only(PT), PT = ref(_, T), cpp_lvalue(
     ccl_resolve_type(T, RT), ccl_resolve_type(AT1, RA), ccl_is_arith(RT), ccl_is_arith(RA), RT = base(_, S1), RA = base(_, S2),
     cpp_type_key(base([], S1), K1), cpp_type_key(base([], S2), K2), K1 \== K2, !, fail.
 cpp_param_accepts(PT, A) :- PT = rref(_, T), T \= ref(_, _), \+ ( ccl_resolve_type(T, R), ( R = ref(_, _) ; R = rref(_, _) ) ), cpp_lvalue(A), !, fail.   % ... AND AN LVALUE NEVER BINDS `T &&' ([dcl.init.ref]/5; 0.93): the parameter is judged AFTER substitution, so a forwarding `_Tp &&' given an lvalue has collapsed to `S &' by now and only a true rvalue reference is left as `rref' -- `pick2(const box<T> &)' beside `pick2(box<T> &&)' given an lvalue box: with (53)'s charge on the const binding, the `&&' candidate, held by the old unref-both-sides road, won the tie it had only ever lost by declaration order (refrank.cpp)
-cpp_param_accepts(PT, A) :- ( cpp_deduce_type(A, AT) -> cpp_ref_rank(PT, A), cpp_unref_all(PT, PT1), cpp_unref_all(AT, AT0), cpp_arg_decayed(PT, AT0, AT1), cpp_type_accepts(PT1, AT1), cpp_scalar_rank(PT1, AT1) ; true ).   % THE ARGUMENT TYPED AS THE DEDUCTION TYPES IT (cpp_deduce_type: through the desugaring where the inference cannot): a class's name called, `__optional_construct_from_invoke_tag{}', was unknown to the inference and passed every class parameter -- optional's `in_place_t' constructor took the invoke tag, level by level down its storage chain
+cpp_param_accepts(PT, A) :- ( cpp_deduce_type(A, AT) -> cpp_ref_rank(PT, A), cpp_unref_all(PT, PT1), cpp_unref_all(AT, AT0), cpp_arg_decayed(PT, AT0, AT1), ( cpp_array_to_class(PT1, AT0) -> true ; cpp_type_accepts(PT1, AT1) ), cpp_scalar_rank(PT1, AT1) ; true ).   % THE ARGUMENT TYPED AS THE DEDUCTION TYPES IT (cpp_deduce_type: through the desugaring where the inference cannot): a class's name called, `__optional_construct_from_invoke_tag{}', was unknown to the inference and passed every class parameter -- optional's `in_place_t' constructor took the invoke tag, level by level down its storage chain
+%% ... and an array for a class goes to its converting constructor as the array that it is ([over.best.ics.general]/4; 1.6.214): `print("ab", 1)' of `template <class T> int print(Fmt f, const T &)' over
+%% `template <int M> consteval Fmt(const char (&s)[M])' was `no matching function', the literal seen as the pointer that it decays to
+cpp_array_to_class(PT, AT) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(AT, arr(_, _)), cpp_class_of_type(PT, C), \+ cpp_lib_class(C), '$cpp_mt'(C, ctor, TPs, ctor(_, Qs, Ps, _, _)), cpp_arity_fits(Ps, 1), cpp_ctor_tmpl_takes(C, TPs, Qs, Ps, ref([], AT)), !.
 %% AN ARRAY ARGUMENT FOR A PARAMETER THAT IS NO REFERENCE IS THE POINTER IT DECAYS TO ([conv.array]; 0.167): a C++ string
 %% literal is typed `const char[N]' since 0.167, an array was no pointer to cpp_scalar_mismatch/2, and libc++'s
 %% `println(FILE *, format_string<_Args...>, _Args &&...)' held for `std::println("{}", "ab")', the format string its stream
@@ -768,6 +771,7 @@ cpp_tparam_names(TPs, Ns) :- findall(P, member(tparam(_, P, _), TPs), Ns).
 cpp_elem_nondeduced(pack(E), TPs, Ns) :- !, cpp_elem_nondeduced(E, TPs, Ns).
 cpp_elem_nondeduced(E, _, Ns) :- \+ ( member(P, Ns), cpp_term_mentions(E, P) ), !.
 cpp_elem_nondeduced(base(_, [typedef(X)]), _, _) :- cpp_template_id(X, N2, _), cpp_alias_template(N2), !.
+cpp_elem_nondeduced(E, _, _) :- compound(E), E \= id(_), \+ cpp_is_type(E), !.   % a value of which a parameter is a part ([temp.deduct.type]/5.3; 1.6.214): `int print(Fmt<sizeof...(T)> f, const T &...t)' of a literal was `no matching function'
 cpp_elem_nondeduced(base(_, [typedef(scoped(Path, _))]), TPs, _) :- cpp_path_dependent(Path, TPs).
 cpp_term_mentions(T, P) :- T == P, !.
 cpp_term_mentions(T, P) :- compound(T), T =.. [_|As], member(A, As), cpp_term_mentions(A, P), !.
@@ -878,10 +882,11 @@ cpp_instance_name(N0, TPs, B, Name) :- cpp_instance_base(N0, N),
 %% A SCALAR TYPEDEF ARGUMENT NAMES THE INSTANCE BY THE TYPE IT NAMES (0.221; [dcl.typedef]/1: a typedef-name is a synonym): libc++
 %% 21's pstl declares `optional<__iter_diff_t<_ForwardIterator>>', an instance named `optional.ptrdiff_t', and returns the
 %% `optional<_Tp>' that `__transform_reduce' deduces from `_DiffT()', a long -- two instances of one type, and the IR stored the
-%% one into the other (`execpol.cpp'). Each spelling keeps its own '$cpp_iname' entry, and both find the one instance. A class's
-%% name, an instance's, an enum and a template's parameter stay as they are
+%% one into the other (`execpol.cpp'). Each spelling keeps its own '$cpp_iname' entry, and both find the one instance. In a
+%% library's body a class's name, an instance's, an enum and a template's parameter stay as they are
 cpp_targ_canon(base(Q, [typedef(X)]), R) :- atom(X), \+ cpp_class_l(X, _), \+ catch('$cpp_inst'(X, _), _, fail),
     catch(ccl_resolve_type(base(Q, [typedef(X)]), R0), _, fail), R0 = base(_, S), S \== [typedef(X)], S \== [], forall(member(E, S), atom(E)), !, R = R0.
+cpp_targ_canon(A, R) :- cpp_unaliased(A, R), !.   % ... a class's, an enumeration's and a pointer's too in the program's code (1.6.214): `z<T>' and `z<Cx>' over `using T = Cx;' are one function
 cpp_targ_canon(A, A).
 %% AN UNNAMED TEMPLATE PARAMETER HAS NO NAME TO LOOK UP -- libc++ writes its SFINAE guard as one
 %% (`template <class _Up, class... _Args, __enable_if_t<...> = 0>') -- and `memberchk(P-A, B)' with P unbound takes

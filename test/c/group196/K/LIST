@@ -169,6 +169,7 @@ ubsan|r|ubsan4.c|-fsanitize=signed-integer-overflow,shift -fno-sanitize-recover=
 ubsan|r|ubsan4.c|-O2 -fsanitize=undefined -fwrapv
 ubsan|w|ubsan4.c|-fsanitize=undefined,foo -fsanitize-recover=bar -fsanitize=all
 ubsan|w|ubsan4.c|-fsanitize=object-size
+ubsan|w|ubsan4.c|-fsanitize=undefined,foo,goo -fsanitize-recover=bar -fsanitize-trap=t1 -fsanitize=zoo,all -fno-sanitize=qux -fsanitize-trap=t2,t3 -fsanitize-recover=b2
 ubsan|r|ubsan5.cpp|-w -fsanitize=undefined
 ubsan|r|ubsan6.c|-w -fsanitize=undefined
 ubfn|r|ubfn1.c|-fsanitize=function -fsanitize-trap=function
