@@ -3896,11 +3896,13 @@ cpp_operator(Op, A, Args, Plain, E) :-
     ->  cpp_copies(E0, E)
     ;   cpp_rewritten_cmp(Op, A, Args, E0)
     ->  E = E0
+    ;   Op == '[]', Plain \== none, nb_getval('$cpp_in_lib', no), cpp_operand_tag(A), cpp_src_words(cpp_builtin_op_words(Op, A, Args, W))   % a plain record's (1.6.214): `subscripted value is not an array, pointer, or vector'
+    ->  cpp_refuse_stmt(W)
     ;   Plain \== none, cpp_scoped_op_check(Op, A, Args), cpp_builtin_via_conv(A, Args, Plain, E0)
     ->  E = E0
     ;   Plain \== none, \+ memberchk(Op, ['!', '&&', '||']), ( cpp_op_operand(A) ; Args = [B], cpp_op_operand(B) )   % ... never for `!', `&&' and `||', whose class operand converts contextually through its operator bool AFTER this road (0.72's rule 19, cpp_to_bool): `return !__f;' is how std::function compares with nullptr
     ->  ( cpp_deleted_operator(Op, [A|Args], Why) -> ( cpp_fn_cand(operator(Op), L9, Ps9, _), length([A|Args], N9), length(Ps9, N9) -> cpp_del_note(operator(Op), Op, [n(fn(operator(Op), L9), ['candidate function has been explicitly deleted'])]) ; true ), cpp_refuse_stmt(deleted_call(operator(Op), Op, Why)) ; cpp_src_words(cpp_builtin_op_words(Op, A, Args, W)) -> cpp_self_cmp_warn(Op, A, Args), cpp_refuse_stmt(W) ; cpp_lib_opnds(Op, [A|Args]), cpp_refuse(0, no_operator(Op)) )   % AN OPERATOR OVER A CLASS OPERAND THAT NO ROAD ANSWERS IS ILL-FORMED (0.94): kept as the raw form it read as an `int' in a `decltype', so libc++ 18's constraint on `operator==(const optional<_Tp> &, const _Up &)', `is_convertible_v<decltype(declval<const _Tp &>() == declval<const _Up &>()), bool>', HELD for `int == nullopt_t' and that generic candidate beat the `nullopt_t' one, whose body then met the same `int == nullopt_t' (stdoptional2: `type(unknown)' in the lowering); refused, a constraint's decltype is the substitution failure C++ has there, and elsewhere the defect is named
-    ;   Op == '!', Plain \== none, cpp_builtin_op_words('!', A, Args, W) -> cpp_refuse_stmt(W)
+    ;   Op == '!', Plain \== none, cpp_builtin_op_words(Op, A, Args, W0) -> ( cpp_src_words(cpp_builtin_op_words(Op, A, Args, W1)) -> W = W1 ; W = W0 ), cpp_refuse_stmt(W)
     ;   E = Plain ).
 %% ... A MEMBER OPERATOR OF THE CLASS THAT CONVERTS THE ARITHMETIC OPERAND IS NO BETTER THAN THE BUILT-IN ONE THAT CONVERTS THE OBJECT (1.6.214; [over.match.best]/2,
 %% [over.built]): `c + 3' over `C operator+(const C &)', `C(int)' and `operator bool()' is clang++'s `use of overloaded operator '+' is ambiguous'; the member was called
@@ -4033,10 +4035,12 @@ cpp_src_named_in(M, N) :- ( atom(M) -> sub_atom(N, _, _, _, M) ; true ), !.
 cpp_src_unref(T0, T) :- ( ( T0 = ref(_, T1) ; T0 = rref(_, T1) ) -> T = T1 ; T = T0 ).
 %% ... its names given their typedefs, the list of those found
 cpp_src_walk(base(Q, [typedef(X)]), C, base(Q, [typedef(K)]), [K]) :- cpp_src_word(X, C, W), cpp_in_class(C, cpp_type(base([], [typedef(X)]), T)), T \== base([], [typedef(X)]), !, cpp_src_key(W, T, X, K).
+cpp_src_walk(base(Q, [E]), C, base(Q, [typedef(K)]), [K]) :- cpp_src_elab(E, Kw, N), cpp_in_class(C, cpp_type(base([], [typedef(N)]), T)), !, ir_local_off(N, N1), atomic_list_concat([Kw, ' ', N1], W), cpp_src_key_(e, W, T, K).   % a class by its elaborated name, `struct S s;' and `struct S { ... } s;': `'struct S'' (1.6.214)
 cpp_src_walk(ptr(Q, T0), C, ptr(Q, T), Ns) :- !, cpp_src_walk(T0, C, T, Ns).
 cpp_src_walk(ref(Q, T0), C, ref(Q, T), Ns) :- !, cpp_src_walk(T0, C, T, Ns).
 cpp_src_walk(rref(Q, T0), C, rref(Q, T), Ns) :- !, cpp_src_walk(T0, C, T, Ns).
 cpp_src_walk(T, _, T, []).
+cpp_src_elab(E, Kw, N) :- compound(E), ( E = struct(N, _), Kw = struct ; E = union(N, _), Kw = union ; E = class(N, none), Kw = class ; E = class(Kw, N, _, _) ), !, atom(N), N \== anon.
 cpp_src_word(N, C, N) :- atom(N), !, cpp_class_typedef(C, N, _, _).
 cpp_src_word(scoped(P, N), _, W) :- atom(N), is_list(P), cpp_src_path(P, PT), atom_concat(PT, N, W).
 cpp_src_path([], '').
@@ -4048,15 +4052,19 @@ cpp_src_targ(T, A) :- ( T = base(_, _) ; T = ptr(_, _) ), \+ ( ck_sub_term(typed
 %% it names a class's typedef or a scope, and `auto x = v.size();' by its initializer; a later declaration of the name in the file that writes
 %% neither is noted too, and the last one at or before the statement's line is the name's. In an instance a scope may be a `typename T::P', whose word
 %% the reader drops: the driver finds it in the file's text
-cpp_src_note(C, N, T0) :- nb_current('$cpp_in_lib', no), ( atom(N) -> true ; N = fn(F), atom(F) ), ( cpp_src_worth(T0, C) -> W = T0 ; catch('$cpp_src_var'(N, _, _, _), _, fail) -> W = none ; fail ), !,
+cpp_src_note(C, N, T0) :- nb_current('$cpp_in_lib', no), N \== this, ( atom(N) -> true ; N = fn(F), atom(F) ), ( cpp_src_worth(T0, C), \+ cpp_src_deduced(N, T0) -> W = T0 ; catch('$cpp_src_var'(N, _, _, _), _, fail) -> W = none ; fail ), !,
     ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ), asserta('$cpp_src_var'(N, L, C, W)).
 cpp_src_note(_, _, _).
+%% ... an `auto' that the reader deduced, `auto t = s;' of a `struct S s', writes no class's key
+cpp_src_deduced(N, base(_, [S])) :- compound(S), nb_current('$ccl_auto_names', AL), nb_current('$cpp_line', L), memberchk(N-L-_, AL), !.
 cpp_src_note_auto(N, T0, E) :- ( T0 = base(_, [auto]), atom(N), nb_current('$cpp_in_lib', no), compound(E), functor(E, K, _), memberchk(K, [call, member, arrow]) -> ( nb_current('$cpp_line', L), integer(L) -> true ; L = 0 ), asserta('$cpp_src_var'(N, L, none, auto(E))) ; cpp_src_note(none, N, T0) ).
 cpp_src_note_vars(C, Vs) :- forall(( member(V, Vs), V = var(N, T0, _), atom(N), nonvar(T0) ), cpp_src_note(C, N, T0)).
 cpp_src_note_params(C, Ps) :- ( is_list(Ps), nb_current('$cpp_in_lib', no) -> forall(( member(P, Ps), compound(P), functor(P, param, _), arg(1, P, T0), arg(2, P, N), atom(N), N \== none, nonvar(T0) ), cpp_src_note(C, N, T0)) ; true ).
 cpp_src_worth(base(_, [typedef(X)]), C) :- !, ( nonvar(X), X = scoped(_, N) -> atom(N), \+ ( nb_current('$cpp_making', Ms), Ms \== [] ) ; atom(X), C \== none, catch(cpp_class_typedef(C, X, _, _), _, fail) ).
-cpp_src_worth(T, C) :- compound(T), T =.. [K, _, T1], memberchk(K, [ptr, ref, rref]), cpp_src_worth(T1, C).
+cpp_src_worth(base(_, [E]), _) :- !, cpp_src_elab(E, _, _).
+cpp_src_worth(T, C) :- compound(T), T =.. [K, _, T1], memberchk(K, [ptr, ref, rref, arr]), cpp_src_worth(T1, C).
 cpp_src_bare(base(_, [typedef(X)])) :- !, atom(X).
+cpp_src_bare(base(_, [E])) :- !, cpp_src_elab(E, _, _).
 cpp_src_bare(T) :- compound(T), T =.. [K, _, T1], memberchk(K, [ptr, ref, rref]), cpp_src_bare(T1).
 cpp_src_var(N, C, W) :- cpp_src_line(L), catch('$cpp_src_var'(N, L0, C, W), _, fail), ( L == none -> true ; L0 =< L ), !.
 %% ... the words of a declared type, D, by what its declaration writes: a parameter's by its function's, a variable's of its class's own typedef
@@ -4065,10 +4073,12 @@ cpp_src_shown(T0, C, D, D1) :- ( T = T0 ; cpp_src_unref(T0, T), T \== T0 ), catc
 cpp_src_var_type(N, T, T1) :- atom(N), cpp_src_var(N, C, R), nonvar(R), R \= auto(_), cpp_src_bare(R), cpp_src_walk(R, C, T1, [_|_]), T1 \== T, catch(( ccl_type_canon(T, K1), ccl_type_canon(T1, K2) ), _, fail), K1 == K2, !.
 cpp_src_line(L) :- ( nb_current('$ir_line', L1), integer(L1), L1 > 0 -> L = L1 ; nb_current('$cpp_line', L2), integer(L2) -> L = L2 ; L = none ).
 %% ... a typedef's has its (aka ...), a class's or an enumeration's own name has none
-cpp_src_key(W, T, X, K) :- ( cpp_src_own_name(T, X) -> Kd = e ; Kd = s ), ( catch('$cpp_blktd'(src(Kd)-W-T1, K0), _, fail), T1 == T -> K = K0, ( catch(ccl_typedef_of(K, _), _, fail) -> true ; ccl_note_typedef(K, T) )   % the lowering's table is built again
+cpp_src_key(W, T, X, K) :- ( cpp_src_own_name(T, X) -> Kd = e ; Kd = s ), cpp_src_key_(Kd, W, T, K).
+cpp_src_key_(Kd, W, T, K) :- ( catch('$cpp_blktd'(src(Kd)-W-T1, K0), _, fail), T1 == T -> K = K0, ( catch(ccl_typedef_of(K, _), _, fail) -> true ; ccl_note_typedef(K, T) )   % the lowering's table is built again
     ;   findall(x, '$cpp_blktd'(src(_)-_-_, _), Xs), length(Xs, I), atomic_list_concat([W, '.blktd_', Kd, I], K), ccl_note_typedef(K, T), assertz('$cpp_blktd'(src(Kd)-W-T, K)) ).
 cpp_src_own_name(T, X) :- ( X = scoped(_, N) -> true ; N = X ), T = base(_, [S]), ( S = typedef(A) ; compound(S), arg(1, S, A) ), atom(A), \+ catch(ccl_typedef_of(A, _), _, fail), ( A == N -> true ; atom_concat('.', N, D), sub_atom(A, _, _, 0, D) ), !.
 %% a free operator declared deleted, for operands of this number, in the program's own code (0.257, cpp_note_op_del/3)
+cpp_operand_tag(A) :- \+ cpp_class_of_type_of(A, _), catch(( ccl_type_of(A, T0), T0 \== unknown, ccl_unref(T0, T), cpp_rec_tag(T, _) ), _, fail), !.
 cpp_deleted_operator(Op, Operands, Why) :- nb_getval('$cpp_in_lib', no), length(Operands, K), '$cpp_op_del'(Op, K, Why), !.
 %% A BUILT-IN OPERATOR OVER A CLASS WITH A CONVERSION FUNCTION TO AN ARITHMETIC TYPE ([over.match.oper]/3.3, [over.built]; 0.117) is the
 %% operator on what the function gives: `count += v[i]' over a vector<bool>'s `__bit_reference' (its `operator bool'), `m * 2' over a

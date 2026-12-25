@@ -29268,6 +29268,51 @@ in the first topic (The ccllib gate).
   is of `'enum D'`, `D e;` of `'D'`, as clang++ 23 spells the two; a block's own is said by the program's name, never the
   desugaring's `D.local_3` (`ir_type_text/2`, `ir_local_off/2`); and a scoped one's value assigned to a pointer is
   `assigning to 'int *' from incompatible type 'F'` (`cpp_int_ptr_term/7`). Fixture `J/enumelab1.cpp`. (1.6.214)
+- A CLASS'S WORDS STAND WHERE IT IS COMPLETE (1.6.214; clang's CheckCompletedCXXClass; `cpp_class_fault/7`, `cpp_rc_softs/1`): a
+  class that is no aggregate and has no constructor for a reference or a const member, an override with no mark beside one
+  with it, a destructor's `override` or `final` and a bit-field of no name with a qualifier, each class's among the words of
+  the statement that asked its instance; and a union's own rules -- a base, a virtual function, a reference member
+  ([class.union.general]/4). Fixtures `J/classwords1.cpp` to `classwords3.cpp`, `J/unionwords1.cpp`, `J/baseclass1.cpp`.
+  A SWITCH'S LABELS THAT SHARE A VALUE are said at its end, after its body's errors, as ActOnFinishSwitchStmt says them
+  (`ir_rc_case_dups/2`; `J/switchdup1.c`, `switchdup1.cpp`); two assertions of one line each say their own words
+  (`J/assertline1.cpp`); and C++'s static array of a varying bound is refused (`J/staticvla1.cpp`). (1.6.214)
+- A STATIC DATA MEMBER'S INITIALIZER IN ITS CLASS (1.6.214; [class.static.data]/4; clang's Sema::AddInitializerToDecl): one that
+  is not const `must be initialized out of line`, a floating one an extension's warning, one of another type an error, a class
+  template's at its definition and an instance's by its own type. Fixtures `J/staticmem1.cpp` to `staticmem3.cpp`. (1.6.214)
+- A CLASS TEMPLATE SAYS ITS MEMBERS' `override` AND `final` FAULTS ITSELF WHERE NO BASE DEPENDS ON A PARAMETER (1.6.214;
+  [temp.res.general]/6; `cpp_item_fault/4`'s clause of a template, `cpp_spec_said/2`), and no instance does then; and AN
+  INSTANCE'S OWN FAULTS AND ASSERTIONS STAND WHERE IT IS ASKED (`ir_rc_ci_out/2`; [temp.inst]/2), before the words of a later
+  line and the functions' instances. Fixtures `J/tmploverride1.cpp`, `J/tmplplace1.cpp`. (1.6.214)
+- A PARENTHESIS THAT A STATEMENT LEAVES OPEN KEEPS WHAT IT HOLDS (1.6.214; clang's BalancedDelimiterTracker and SkipUntil;
+  `ccl_rc_at/4` of `expected ')'`, `ccl_rc_open_group/4`): of an initializer, a return, a condition or a group, `int k = foo(n;`,
+  the bracket closes before the `;`, or before the second value; what it names is asked, and where that names nothing the
+  value is none. A library function whose arguments are lost so has no word of their count (`'$ccl_rc_calls'`), and C++ says a
+  callee's name where its call is whole. AN ARGUMENT THAT NAMES NOTHING silences the call; `S s(q1, q2);` of such names alone
+  declares a function to clang++, each an `unknown type name` (`cpp_vexing_names/3`). Fixtures `J/openparen1.c`,
+  `openparen1.cpp`, `J/badargs1.cpp`. (1.6.214)
+- A DECLARATION'S STOPS (1.6.214; clang's ParseDeclGroup, MightBeDeclarator, isTokenEqualOrEqualTypo; `dr_syn_walk/7`,
+  `dr_syn_might_decl/3`, `dr_syn_decl_op/2`, `dr_syn_bound_of/1`, and the read's fix of each, `ccl_rc_at/4`): a comma before what
+  begins no declarator, `int a, int b;`, on a later line a `;` to clang, in a file, a block and a record; a name or a bound
+  before an operator, `int a-b;`, `int h += 3;` (`invalid '+=' at end of declaration; did you mean '='?`); a bound that a
+  comma, a `)` or C++'s `=` cuts, `int b[3, 4];`, and parameters that a comma begins; a for's second type after a comma, in its
+  condition and in its step, `for (int i = 0, int j = 1; i < 2; i++)`, whose declaration ends at the comma, what follows the
+  condition and the step after the loop; C's declaration where a statement stands, `if (c) int y;`; and C++'s base clause in C.
+  Each was `syntax error: could not read this item` or lost the errors after it. Fixtures `J/declcomma1`, `J/declop1`,
+  `J/boundcut1`, `J/forsecond1`, `J/forsecond2` and `J/basec1`, in C and in C++. (1.6.214)
+- C++'S CORRECTION OF A NAME IS A KEYWORD THAT MAY STAND THERE (1.6.214; clang's AddKeywordsToConsumer, FunctionCallFilterCCC;
+  `dr_typo_kinds/6`): a call's an expression's keyword alone, `thro(n)`; a statement's keyword in a function alone, so that
+  `int k = tru;` at file scope is corrected to `true` with no `try` beside it; and `this` in a member function that is not
+  static (`dr_typo_method/4`). Fixture `J/typokw4.cpp`. (1.6.214)
+- AN OBJECT THAT IS DECLARED WITH ITS CLASS'S KEY HAS IT IN THE WORDS (1.6.214; clang 23's TagType printing; `cpp_src_elab/3`,
+  `cpp_src_worth/2`): `struct S s;` and `struct S { ... } s;` are of type `'struct S'`, `S t;` of `'S'`, a pointer's, a member's, a
+  parameter's and a function's result too, a block's class by its own name, and an `auto` of one none (`cpp_src_deduced/2`). A
+  VALUE'S TYPEDEF IS NAMED IN AN INITIALIZATION'S AND A RETURN'S WORDS, `no viable conversion from 'T' to 'int'` of an unnamed
+  struct's typedef, which was `'struct <unnamed>'` (`ir_no_conversion/2`). A record's value for a global of another record has
+  an initialization's words (`cpp_dyn_init_fits/2`), a subscript over a plain struct C++'s own, `type 'S' does not provide a
+  subscript operator`, and a case's pointer constant, `case (char *)0:`, is no integer in either language (`ir_case_ptr/1`): it
+  built. Fixtures `J/elabkey1.cpp`, `J/caseptr1.c`. (1.6.214)
+- A POINTER RETURNED AS A TRUTH VALUE IS NO BORROW (1.6.214; the safe part's `ck_truth_of/2`): `_Bool f(void) { int k; int *p = &k;
+  return p; }` was `a borrow returned past its owner`. Fixture `J/retbool1.c`. (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;
   [temp.expl.spec]/12; `cpp_fspec_others/5`): over `two(T)` and a later `two(T *)`, each with a `template <> int two(int *)`,
   `two(p)` ran the first template's specialization, a wrong value with no word. Fixture `J/specorder2.cpp`. (1.6.214)

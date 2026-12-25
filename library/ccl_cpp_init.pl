@@ -480,7 +480,7 @@ cpp_sub_conv_call(T) :- compound(T), ( T = call(id(F), _), atom(F), sub_atom(F, 
 %% at file scope built, the first member's bytes taken, with no word; a function's value was asked
 cpp_global_record_scalar(L, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(N, T, I), Vs), atom(N), nonvar(I), compound(I), I \= init(_), I \= ctor(_), catch(cpp_dyn_scalar_type(T), _, fail),
         catch(( ccl_type_of(I, IT0), IT0 \== unknown, ccl_unref(IT0, IT), ( cpp_class_of_type(IT, C0) -> ( cpp_closure_class(C0) -> true ; \+ cpp_converts_out(C0) ) ; ccl_record_type(IT) ) ), _, fail), \+ ( nonvar(C0), cpp_closure_class(C0), catch(ccl_resolve_type(T, TR), _, fail), ( TR = base(_, [bool]) ; TR = ptr(_, TF), catch(ccl_resolve_type(TF, fn(_, _, _)), _, fail) ) )
-    ->  ( cpp_class_of_type(IT, C), catch(cpp_closure_spelled(C, A0), _, fail) -> A = A0 ; ir_type_aka(IT, A) ), ir_type_aka(T, B), ( catch(ir_conv_notes(IT, T, Ns), _, fail) -> true ; Ns = [] ), cpp_refuse(L, with_notes(cpp_no_conversion(initializing, A, B), Ns)) ; true ).
+    ->  ( cpp_class_of_type(IT, C), catch(cpp_closure_spelled(C, A0), _, fail) -> A = A0 ; ir_src_aka(I, IT, A) ), ir_type_aka(T, B), ( catch(ir_conv_notes(IT, T, Ns), _, fail) -> true ; Ns = [] ), cpp_refuse(L, with_notes(cpp_no_conversion(initializing, A, B), Ns)) ; true ).
 cpp_dyn_record_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -> true ; R = T ), ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), !.
 %% ... AND A CLASS OF PLAIN DATA THAT NO CONSTRUCTOR MAKES (1.6.172; [dcl.init.aggr]/1, [basic.start.dynamic]/1): a class with a member
 %% function, a base, or one that another class derives from is a class to the desugaring and no record of C's, and `Pt g = {f(), 3};'
@@ -562,10 +562,13 @@ cpp_dynamic_assign(L, Ctx, Sto, N, E) :-
 %% clang++'s `no viable conversion from 'P' to 'int'' where the class converts to nothing: the initialization is made an
 %% assignment in the unit's initialization function, and its words were an assignment's, `assigning to 'int' from incompatible
 %% type 'P''. A class that has a conversion function goes on, its conversion the assignment's
+%% ... AND A RECORD'S VALUE FOR A GLOBAL OF ANOTHER PLAIN RECORD (1.6.214), `Q q = s;' at file scope: `no viable conversion from 'S' to 'Q'' with the implicit constructors' notes; it had the assignment's words
+cpp_dyn_init_fits(T, E) :- nb_getval('$cpp_in_lib', no), catch(( cpp_rec_tag(T, C), \+ cpp_lib_class(C), \+ cpp_has_ctors(C), \+ cpp_class_ctor_any(C), ccl_type_of(E, ET0), ET0 \== unknown, ccl_unref(ET0, ET), cpp_rec_tag(ET, D) ), _, fail), D \== C, \+ cpp_derives(D, C), \+ cpp_conv_any(D, class), !,
+    ir_src_aka(E, ET, AS), ir_type_aka(T, TS), ( cpp_src_type(E, ET1) -> true ; ET1 = ET ), ( catch(ir_conv_notes(ET1, T, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse_prog(W).
 cpp_dyn_init_fits(T, E) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(E, ET0), ET0 \== unknown, ccl_unref(ET0, ET) ), _, fail), cpp_record_type(ET),
     \+ ( catch(cpp_class_of_type(ET, C), _, fail), cpp_converts_implicitly(C) ),   % an explicit conversion is no copy-initialization's (1.6.100)
     catch(ccl_resolve_type(T, R), _, fail), \+ cpp_record_type(T), \+ R = ref(_, _), \+ R = rref(_, _), \+ R = arr(_, _),
-    catch(( ir_type_aka(ET, AS), ir_type_aka(T, TS) ), _, fail), !, cpp_refuse_prog(cpp_no_conversion(initializing, AS, TS)).
+    catch(( ir_src_aka(E, ET, AS), ir_type_aka(T, TS) ), _, fail), !, cpp_refuse_prog(cpp_no_conversion(initializing, AS, TS)).
 cpp_dyn_init_fits(_, _).
 %% ... an item's own line where the reader noted one (1.6.100, ccl_item_line_note/2)
 cpp_item_at(E, G) :- nb_current('$cpp_line', CL), integer(CL), CL > 0, catch('$ccl_item_line'(E, CL, IL), _, fail), !, cpp_at_line(IL, G).   % the statement's own item (1.6.122)

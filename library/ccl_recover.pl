@@ -98,7 +98,7 @@ ir_rc_unknown_out(T, Ns) :- ir_ut_outer(T, N), memberchk(N, Ns), !.
 %% the first of the compiler's own is thrown, the words as they stood when it was met
 ir_rc_finish :- ir_rc_flush(all, 0), nb_setval('$ir_rc_end', yes), ( nb_current('$ir_rc_cut', yes) -> Tn = [] ; nb_getval('$ir_rc_tents', Tn0), reverse(Tn0, Tn) ),   % a unit that ends at a missing header has no end (dr_words_before/3)
     forall(member(T, Tn), ir_rc_put(T)), nb_setval('$ir_rc_end', no), ( ir_rc_failed -> ( ccl_lang(cpp), nb_current('$wx_caps', _), wx_lam_place -> true ; true ), ( ccl_lang(cpp), nb_current('$dr_wextra', yes), wx_timed_back -> true ; true ),   % the lambdas' words at their places (1.6.214): a mark of one was printed for them
-     ( nb_current('$ir_rc_cut', yes) -> true ; catch(ir_flush_tentatives, _, true) ), ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws20), ir_rc_ndst_out(Ws20, Ws21), ir_rc_deduced_out(Ws21, Ws2), ir_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
+     ( nb_current('$ir_rc_cut', yes) -> true ; catch(ir_flush_tentatives, _, true) ), ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws20), ir_rc_ndst_out(Ws20, Ws21), ir_rc_deduced_out(Ws21, Ws22), ir_rc_ci_out(Ws22, Ws2), ir_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
 %% ... AN ERROR OF A STATEMENT THAT DEPENDS ON NO PARAMETER OF ITS TEMPLATE IS THE TEMPLATE'S OWN TEXT'S (1.6.214; [temp.res.general]/6; cpp_rc_ndst/4): `return s->zz;'
 %% of a class template's member said it under each instance, with the note of what asked it; clang++ says it once, where the text stands, with none
 ir_rc_ndst_out(Ws0, Ws) :- ( ccl_lang(cpp), catch('$cpp_ndst'(_, _, _), _, fail) -> ir_rc_ndst_walk(Ws0, 0, [], Ws1, Os), ( Os == [] -> Ws = Ws0 ; ir_rc_ndst_put(Os, Ws1, Ws) ) ; Ws = Ws0 ).
@@ -119,6 +119,11 @@ ir_rc_deduced_walk([W|Ws], [W|Out], Gs) :- ir_rc_deduced_walk(Ws, Out, Gs).
 ir_rc_inst_group([W|Ws], D, [W|In], R) :- ( W = w('$inst'(off), _, _) -> ( D =:= 0 -> In = [], R = Ws ; D1 is D - 1, ir_rc_inst_group(Ws, D1, In, R) ) ; W = w('$inst'(on(_, _)), _, _) -> D1 is D + 1, ir_rc_inst_group(Ws, D1, In, R) ; ir_rc_inst_group(Ws, D, In, R) ).
 ir_rc_deduced_put(L-G, Ws0, Ws) :- ( append(Pre, [W|Post], Ws0), W = w(W0, P, L1), ( W0 = '$inst'(on(Ns, I)) -> \+ ( ir_inst_deduced(I), last(Ns, n(L2, _, _, _)), integer(L2), L2 =< L ) ; W0 \= '$inst'(_), P == none, integer(L1), L1 > L, \+ ir_rc_in_group(Post) ) -> append(G, [W|Post], Post1), append(Pre, Post1, Ws) ; append(Ws0, G, Ws) ).
 ir_rc_in_group(Ws) :- member(w('$inst'(X), _, _), Ws), !, X == off.
+%% ... AND A CLASS TEMPLATE'S INSTANCE'S OWN, a false assertion and its members' faults, stand where the instance is asked, before the words of a later line and the functions' instances (1.6.214; [temp.inst]/2)
+ir_rc_ci_out(Ws0, Ws) :- ( ccl_lang(cpp) -> partition(ir_rc_ci_word, Ws0, Is, Ws1) ; Is = [] ), ( Is == [] -> Ws = Ws0 ; foldl(ir_rc_ci_put, Is, Ws1, Ws) ).
+ir_rc_ci_word(W) :- ir_rc_ci_use(W, _).
+ir_rc_ci_use(w(err(error(W, _), _), _, _), U) :- ( W = not_lowered(with_notes(_, [N|_])) -> ( N = at(U) -> true ; N = ci(Cs), last(Cs, c(_, _, U)) ) ; W = static_assert_of(_, _, _, Cs), Cs = [_|_], last(Cs, c(_, _, U)) ), integer(U), \+ ccl_line_plain(U, _, _), !.
+ir_rc_ci_put(I, Ws0, Ws) :- ir_rc_ci_use(I, U), ( append(Pre, [W|Post], Ws0), W = w(W0, P, L1), ( W0 = '$inst'(on(_, _)) -> true ; W0 \= '$inst'(_), P == none, integer(L1), L1 > U, \+ ( ir_rc_ci_use(W, U1), U1 =< U ), \+ ir_rc_in_group(Post) ) -> append(Pre, [I, W|Post], Ws) ; append(Ws0, [I], Ws) ).
 ir_rc_failed :- ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_, _), _, _), dr_hard_word(H) ), !.
 
 %% the words of a unit with an error, those of the program's own headers, by their lines, before the file's of a later line than
@@ -514,7 +519,7 @@ ir_rc_own(W) :- functor(W, F, _), memberchk(F, [type_name_value, undeclared_use,
 ccl_rc_on :- nb_current('$ccl_goon', yes), nb_current('$ccl_reading', Rd), ( Rd == [] -> true ; nb_current('$ccl_text_paths', Ps), ccl_rc_all_in(Rd, Ps) ), \+ nb_current('$ccl_in_ctext', yes).   % ... and of its own headers, whose tokens are the file's text (ccl_stream_item/5)
 ccl_rc_all_in([], _).
 ccl_rc_all_in([X|Xs], Ps) :- memberchk(X, Ps), ccl_rc_all_in(Xs, Ps).
-ccl_rc_begin :- nb_setval('$ccl_bare_friends', []), nb_setval('$pp_lib_missing', none), nb_setval('$dr_assert_notes', []), nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_ns', 0), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
+ccl_rc_begin :- nb_setval('$ccl_rc_calls', []), nb_setval('$ccl_bare_friends', []), nb_setval('$pp_lib_missing', none), nb_setval('$dr_assert_notes', []), nb_setval('$ccl_soft', []), nb_setval('$ccl_rc_deep', no), nb_setval('$ccl_rc_ns', 0), nb_setval('$ccl_rc_names', []), nb_setval('$ccl_rc_members', []), nb_setval('$ccl_rc_n', 0), nb_setval('$ccl_rc_threw', no), nb_setval('$ccl_rc_again', no), nb_setval('$ccl_rc_last', none), nb_setval('$ccl_rc_own', none), nb_setval('$ccl_rc_left', none).
 ccl_soft(E) :- nb_getval('$ccl_soft', Es), ( member(E0, Es), E0 =@= E -> true ; nb_setval('$ccl_soft', [E|Es]) ).
 %% an error that the read goes on from, or its throw
 ccl_rc_throw(E) :- ( ccl_rc_on -> ccl_soft(E) ; throw(E) ).
@@ -575,6 +580,8 @@ ccl_rc_unnamed(M) :- ( M == 'expected identifier or \'(\'' ; M == 'expected unqu
 %% ... another error of the stop that was said last
 ccl_rc_also(L, W) :- ccl_rc_also(L, W, []).
 ccl_rc_also(L, W, Ns) :- ( nb_getval('$ccl_soft', [error(said(Ws), Wh)|Es]), memberchk(err(F, _, K, _), Ws) -> append(Ws, [err(F, L, K, [W])|Ns], Ws1), nb_setval('$ccl_soft', [error(said(Ws1), Wh)|Es]) ; true ).
+%% ... one of a later line stands after the statements' words of the lines before it (1.6.214)
+ccl_rc_also_later(L, W, Ns) :- ( nb_getval('$ccl_soft', Es), Es = [error(said(Ws), Wh)|_], memberchk(err(F, L0, K, _), Ws), integer(L0), L > L0 -> nb_setval('$ccl_soft', [error(said([err(F, L, K, [W])|Ns]), Wh)|Es]) ; ccl_rc_also(L, W, Ns) ).
 ccl_rc_past_at(R) :- length(R, K), nb_setval('$ccl_rc_pastk', K).
 ccl_rc_past :- nb_current('$ccl_rc_pastk', K0), integer(K0), nb_getval('$dr_syn_left', K), integer(K), K =< K0.
 ccl_rc_note_past(K, Ts0) :- ( integer(K), length(Ts0, N), P is N - K, P >= 0, length(Pre, P), append(Pre, Ft, Ts0), ccl_rc_to_semi(Ft, [_|R]) -> length(R, K1) ; K1 = none ), nb_setval('$ccl_rc_pastk', K1).
@@ -607,11 +614,13 @@ ccl_rc_window(St, Rest, Win) :- length(Rest, KR), length(St, KS), KW is KS + 8, 
 ccl_rc_still(_, u(_, _, call)) :- ccl_lang(cpp), !.   % C++ says a callee's name where the call is whole, for an argument's namespace may declare it
 ccl_rc_still(Win, u(N, L, _)) :- memberchk(tok(id, N, L), Win).
 ccl_rc_unknown_ids([], _, _, []).
-ccl_rc_unknown_ids([T|Ts], Pv, Pre1, Us) :- ( T = tok(id, N, L), ccl_rc_unknown_id(N, Pv, Ts, Pre1) -> ( Ts = [tok(p, '(', _)|_] -> C = call ; C = use ), Us = [u(N, L, C)|Us1], Pre2 = [T|Pre1] ; Us = Us1, Pre2 = Pre1 ), ccl_rc_unknown_ids(Ts, T, Pre2, Us1).
+ccl_rc_unknown_ids([T|Ts], Pv, Pre1, Us) :- ( T = tok(id, N, L), ccl_rc_unknown_id(N, Pv, Ts, Pre1) -> ( Ts = [tok(p, '(', _)|Ts2] -> ( ccl_lang(cpp), \+ ccl_rc_to_close(Ts2, ')', 0, _) -> C = open ; C = call ) ; C = use ), Us = [u(N, L, C)|Us1], Pre2 = [T|Pre1] ; Us = Us1, Pre2 = Pre1 ), ccl_rc_unknown_ids(Ts, T, Pre2, Us1).
 ccl_rc_unknown_id(N, Pv, Ts, Pre1) :- \+ memberchk(tok(id, N, _), Pre1), \+ sub_atom(N, 0, 2, _, '__'), \+ memberchk(N, [own, defer, tie, drop, move]), \+ ( Pv = tok(_, X, _), memberchk(X, ['.', '->', '::', goto, struct, union, enum, class, ':', typename]) ), \+ Ts = [tok(p, '::', _)|_], \+ Ts = [tok(id, _, _)|_], \+ Ts = [tok(p, '<', _)|_],
     \+ ( nonvar(Pv), Pv = tok(kw, W, _), ccl_rc_decl_word(tok(kw, W, 0)) ), \+ ( Pv = tok(id, _, _) ), \+ ( catch(ccl_type_of(id(N), Ty), _, fail), Ty \== unknown ), dr_tok_undeclared(N).
 ccl_rc_name_stmts([], []).
-ccl_rc_name_stmts([u(N, L, C)|Us], Ts) :- ( C == call -> Ts = [tok(id, N, L), tok(p, '(', L), tok(p, ')', L), tok(p, ';', L)|Ts1] ; Ts = [tok(id, N, L), tok(p, ';', L)|Ts1] ), ccl_rc_name_stmts(Us, Ts1).
+ccl_rc_name_stmts([u(_, _, open)|Us], Ts) :- !, ccl_rc_name_stmts(Us, Ts).   % C++ says a callee's name where its call is whole (1.6.214)
+ccl_rc_name_stmts([u(N, L, C)|Us], Ts) :- ( C == call, \+ ccl_lang(cpp) -> ( nb_current('$ccl_rc_calls', Cs) -> true ; Cs = [] ), nb_setval('$ccl_rc_calls', [N-L|Cs]), Ts = [tok(id, N, L), tok(p, '(', L), tok(p, ')', L), tok(p, ';', L)|Ts1]   % (a library function's count of arguments is not asked, 1.6.214)
+    ; C == call -> Ts = [tok(id, N, L), tok(p, '(', L), tok(p, ')', L), tok(p, ';', L)|Ts1] ; Ts = [tok(id, N, L), tok(p, ';', L)|Ts1] ), ccl_rc_name_stmts(Us, Ts1).
 %% ... AN OPERATOR'S RIGHT SIDE THAT IS MISSING BEFORE A `;' LEAVES THE EXPRESSION AN EXPRESSION (1.6.214; clang's CreateRecoveryExpr), and each group, condition and subscript that is open round it
 %% wants its bracket, up to a call's: `x = ((3 + ;' has `expected ')'' twice, `a[3 + ;' `expected ']'', `f(3 + ;' none; a parenthesis of nothing, `(;', is no expression
 ccl_rc_open_groups(K, Ts0) :- integer(K), length(Ts0, N), P is N - K + 1, P > 0, P < N, length(Pre, P), append(Pre, [tok(p, ';', L)|_], Ts0), !, reverse(Pre, Rs), ccl_rc_stmt_start(Pre, Pre1, St), ( ccl_rc_unknown_ids(St, none, Pre1, []), ccl_rc_miss(Rs, L) -> true ; true ).   % (a side that names nothing leaves none)
@@ -624,7 +633,12 @@ ccl_rc_call_around(St, N) :- reverse(St, Rs), ccl_rc_call_open(Rs, 0, R), append
 %% ... a break or a continue in no loop is no statement, and what follows it one of its own (clang's ActOnBreakStmt), `break 3;' (1.6.214)
 ccl_rc_no_loop(M, Ts0) :- memberchk(M-Kw, ['expected \';\' after break statement'-break, 'expected \';\' after continue statement'-continue]), \+ ( member(tok(kw, W, _), Ts0), memberchk(W, [for, while, do]) ), \+ ( Kw == break, memberchk(tok(kw, switch, _), Ts0) ).
 %% ... A CALL WHOSE ARGUMENTS NAME WHAT NOTHING DECLARES IS LEFT WITH NO WORD OF ITS `)' (1.6.214; clang's ParseExpressionList fails, and the parser skips to the bracket)
-ccl_rc_args_bad(M, Ts0) :- M == 'expected \')\'', nb_getval('$dr_syn_left', K), integer(K), length(Ts0, N), P is N - K, P > 0, length(Pre, P), append(Pre, [tok(p, ';', _)|_], Ts0), reverse(Pre, Rs), ccl_rc_call_open(Rs, 0, Rs1), Rs1 = [_|_], reverse(Rs1, Pre1), append(Pre1, [_|As], Pre), ccl_rc_unknown_ids(As, none, Pre1, [_|_]).
+ccl_rc_args_bad(M, Ts0) :- M == 'expected \')\'', nb_getval('$dr_syn_left', K), integer(K), length(Ts0, N), P is N - K, P > 0, length(Pre0, P), append(Pre0, [T|_], Ts0), ( T = tok(p, ';', _) -> Pre = Pre0 ; append(Pre0, [T], Pre) ), reverse(Pre, Rs), ccl_rc_call_open(Rs, 0, Rs1), Rs1 = [_|_], reverse(Rs1, Pre1), append(Pre1, [_|As], Pre), ccl_rc_unknown_ids(As, none, Pre1, Us), ccl_rc_bad_ids(Us).
+ccl_rc_args_bad(M, Ts0) :- M == 'expected \')\'', nb_getval('$dr_syn_left', K), integer(K), length(Ts0, N), P is N - K, P > 0, length(Pre, P), append(Pre, [tok(p, ';', _)|_], Ts0), ccl_rc_open_group(Pre, Pre1, group, In), \+ ( \+ ccl_lang(cpp), last(Pre1, tok(kw, Wt, _)), dr_syn_type_word(Wt) ), ccl_rc_unknown_ids(In, none, Pre1, Us), ccl_rc_bad_ids(Us).   % ... and a group's, `int k = (zz;'
+%% the innermost `(' that is open before the stop: what stands up to it, its kind and what it holds
+ccl_rc_open_group(Pre, Pre1, Kd, In) :- reverse(Pre, Rs), ccl_rc_innermost(Rs, 0, [tok(p, '(', LO)|Rs1]), Rs1 = [P|_], reverse(Rs1, Pre1), append(Pre1, [tok(p, '(', LO)|In], Pre), ( P = tok(kw, W, _), memberchk(W, [if, while, switch, for]) -> Kd = cond ; P = tok(id, _, _) -> Kd = call ; ccl_rc_value_end(P) -> Kd = call ; Kd = group ).
+%% ... the names that leave an expression no value: C's call of what nothing declares has one
+ccl_rc_bad_ids(Us) :- memberchk(u(_, _, use), Us).
 ccl_rc_in_bracket(St) :- reverse(St, Rs), ccl_rc_innermost(Rs, 0, [tok(p, X, _)|_]), X \== '{'.
 %% ... the innermost open bracket of tokens read backwards, and what stands before it
 ccl_rc_innermost([T|Rs], D, R) :- ( T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> D1 is D + 1, ccl_rc_innermost(Rs, D1, R) ; T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ( D =:= 0 -> R = [T|Rs] ; D1 is D - 1, ccl_rc_innermost(Rs, D1, R) ) ; ccl_rc_innermost(Rs, D, R) ).
@@ -725,6 +739,30 @@ ccl_rc_to_close([T|Ts], C, D, R) :- ( T = tok(p, C, _), D =:= 0 -> R = [T|Ts] ; 
 ccl_rc_past_semi(R, R1) :- ccl_rc_to_semi(R, R0), ( R0 = [tok(p, ';', _)|R1] -> true ; R1 = R0 ).
 %% a `;' that is missing: put in before the next statement; what follows a declarator that begins no declaration is left out
 %% ... A JUMP'S: clang skips to the next `;' or `}' (ParseStatementOrDeclaration's SkipUntil), so that the next statement is no statement (1.6.196)
+%% ... A `)' THAT A DECLARATION'S INITIALIZER, A RETURN'S VALUE, A CONDITION OR A GROUP WANTS BEFORE ITS `;' (1.6.214): put where the second value stands, `if (f(n) n = 2;', else before the `;';
+%% where the group names what nothing declares the value is none, `int k = foo(zz;'
+ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, Pre1, St), Pre1 = [_|_], ccl_rc_in_body(Pre1), ccl_rc_open_group(Pre, Pre2, Kd, In), last(In, Vz), ccl_rc_value_end(Vz), ( ccl_rc_declares(St), \+ ( ccl_lang(cpp), St = [_, tok(p, '(', _)|_] ) -> once(append(Hz, [tok(p, '=', _)|_], St)), append(Pre1, Hz, Pz), append(Pz, [_|_], Pre2) ; Kd == cond -> true ; Kd == group -> true ; St = [tok(kw, return, _)|_] ), !,
+    ccl_rc_unknown_ids(In, none, Pre2, Us0),
+    (   ( Kd == call -> true ; Kd == group, ccl_rc_bad_ids(Us0) ) -> ccl_rc_unknown_ids(St, none, Pre1, Us), ccl_rc_name_stmts(Us, Ns), ccl_rc_names([tok(id, '$rc_val', L)]), V = [tok(id, '$rc_val', L)],
+        ( St = [T0|_], T0 = tok(kw, return, _) -> S1 = [T0|V] ; ccl_rc_declares(St), append(Hd, [tok(p, '=', LE)|_], St) -> append(Hd, [tok(p, '=', LE)|V], S1) ; S1 = [] ), append([Pre1, Ns, S1, [tok(p, ';', L)|R]], Ts)
+    ;   ccl_rc_second_value(In, 0, In1, In2) -> append(Pre2, [_|In], Pre), append(Pre2, [O|_], Pre), append([Pre2, [O|In1], [tok(p, ')', L)|In2], [tok(p, ';', L)|R]], Ts)
+    ;   append(Pre, [tok(p, ')', L), tok(p, ';', L)|R], Ts) ), ccl_rc_past_at(R).
+%% ... A FOR'S SECOND TYPE (1.6.214; clang's ParseForStatement): after a comma its declaration ends, what follows is the condition, and the condition the step, so that the step stands
+%% after the loop: `for (int i = 0, int j = 1; i < 2; i++) { ... }' leaves `i++' out of i's scope, and the statement's body goes with the rest up to the next `;'
+ccl_rc_at(M, [tok(p, ',', _), T|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected unqualified-id']), reverse(Pre, Rs), ccl_rc_innermost(Rs, 0, [tok(p, '(', LO), tok(kw, for, _)|Rp]), T = tok(_, _, L),
+    ccl_rc_part(R, ';', B, [_|R1]), ccl_rc_part(R1, ';', C, [tok(p, ';', L2)|R2]), ccl_rc_part(R2, ')', D, [tok(p, ')', L3)|R3]), !, reverse(Rp, P1), length(P1, N1), length(P2, N1), append(P2, [_, _|A], Pre), nb_getval('$ccl_file', F),
+    ccl_rc_also(L, 'expected \';\' in \'for\' statement specifier'), ( ccl_lang(cpp) -> true ; ccl_rc_also(L, 'expected expression') ), ccl_rc_also_later(L2, 'expected \')\'', [note(F, LO, ['to match this ''(''' ])]),
+    append([A, [tok(p, ',', L)], B], AB), findall(Nm, ( append(_, [tok(id, Nm, _), tok(p, Q, _)|_], AB), memberchk(Q, ['=', ',']) ), Ns), ( ( member(tok(id, Nd, _), D), memberchk(Nd, Ns) ; ccl_rc_unknown_ids(D, none, P1, [_|_]) ) -> true ; ( D == [] -> true ; ccl_rc_also(L3, 'expected \';\' after expression') ), ccl_rc_also(L3, 'expected expression') ),
+    ccl_rc_past_semi(R3, R4), append([P1, [tok(p, '{', LO)|A], [tok(p, ';', L)|C], [tok(p, ';', L2), tok(p, '}', L2)|D], [tok(p, ';', L3)|R4]], Ts), ccl_rc_past_at(R4).
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- memberchk(M, ['expected expression', 'expected \'(\' for function-style cast or type construction']), V = tok(p, ';', _), T = tok(kw, W, LT), dr_syn_type_word(W), reverse(Pre, Rs), ccl_rc_innermost(Rs, 0, [tok(p, '(', LO), tok(kw, for, _)|_]), !,
+    ( ccl_rc_part([T|R], ';', _, R1) -> true ; ccl_rc_to_close([T|R], ')', 0, R1), nb_getval('$ccl_file', F), ( ccl_lang(cpp), R = [tok(_, _, L)|_] -> true ; L = LT ), ccl_rc_also(L, 'expected \')\'', [note(F, LO, ['to match this ''(''' ])]) ), append(Pre, [V|R1], Ts), ccl_rc_past_at(R1).
+ccl_rc_at(M, [_, tok(p, ':', _)|R], Pre, Ts) :- M == 'expected identifier or \'(\'', \+ ccl_lang(cpp), append(Pre1, [tok(kw, K, _)], Pre), memberchk(K, [struct, union]), !, ccl_rc_past_semi(R, R1), append(Pre1, R1, Ts), ccl_rc_past_at(R1).   % C++'s base clause in C (1.6.214)
+ccl_rc_at(M, [tok(p, ',', LC), T|R], Pre, Ts) :- M == 'expected \';\' at end of declaration', T = tok(_, _, LT), LT > LC, !, append(Pre, [tok(p, ';', LC), T|R], Ts), ccl_rc_past_at([T|R]).   % a declaration's comma that was a `;' (1.6.214)
+ccl_rc_at(M, [tok(p, ',', LC), T|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected unqualified-id']), T = tok(kw, W, LT), ( ccl_rc_decl_word(T) -> Go = yes ; dr_syn_stmt_word(W), Go = no ), !,
+    ( ccl_rc_in_body(Pre) -> W2 = 'expected \';\' at end of declaration' ; W2 = 'expected \';\' after top level declarator' ), ccl_rc_also(LT, W2),
+    ( Go == yes -> append(Pre, [tok(p, ';', LC), T|R], Ts), ccl_rc_past_at([T|R]) ; ccl_rc_to_semi(R, R1), append(Pre, R1, Ts), ccl_rc_past_at(R1) ).
+ccl_rc_at(M, [tok(p, ',', LC), T|R], Pre, Ts) :- M == 'expected member name or \';\' after declaration specifiers', \+ T = tok(p, ';', _), !,
+    ( T = tok(p, '}', _) -> R1 = [T|R], ( ccl_lang(cpp) -> ccl_rc_also(LC, 'expected \';\' at end of declaration list') ; true ) ; ( ccl_lang(cpp) -> true ; ccl_rc_also(LC, 'expected \';\' at end of declaration list') ), ccl_rc_to_semi([T|R], R1) ), append(Pre, R1, Ts), ccl_rc_past_at(R1).
 ccl_rc_at(M, [V|R], Pre, Ts) :- M == 'expected \';\' after expression', append(Pre, [V], Pre2), ccl_rc_stmt_start(Pre2, Pre1, St), ccl_rc_undeclared(St, none, Pre1), !, ccl_rc_jump_end(R, 0, R1), append(Pre, [V|R1], Ts).   % ... and an expression's of a name that nothing declares, which is no expression to clang (1.6.214)
 ccl_rc_at(M, [tok(kw, return, L1), V|R], Pre, Ts) :- M == 'expected \';\' after return statement', V \= tok(p, _, _), !, ccl_rc_jump_end(R, L1, R1), append(Pre, [tok(kw, return, L1), V|R1], Ts).
 ccl_rc_at(M, [V|R], Pre, Ts) :- append(Pre, [V|R], Ts0), ccl_rc_no_loop(M, Ts0), !, V = tok(_, _, L), append(Pre, [V, tok(p, ';', L)|R], Ts), ccl_rc_past_at(R).
@@ -737,6 +775,8 @@ ccl_rc_at(M, [tok(id, N, L), T|R], Pre, Ts) :- M == 'expected \';\' in \'for\' s
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \';\' in \'for\' statement specifier', ccl_rc_for_second(Pre), ccl_rc_to_paren([T|R], 0, R1), !, R1 = [tok(_, _, L)|_], append(Pre, [V, tok(p, ';', L)|R1], Ts), ccl_rc_past_at(R1).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \';\' in \'for\' statement specifier', ccl_rc_for_second(Pre), ccl_rc_to_semi([T|R], R1), R1 = [tok(p, ';', _)|_], !, append(Pre, [V|R1], Ts), ccl_rc_past_at(R1).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \';\' in \'for\' statement specifier', !, V = tok(_, _, L), ccl_rc_for_part(T, R, L, R1), append(Pre, [V, tok(p, ';', L)|R1], Ts), ccl_rc_past_at(R1).   % ... whose part may begin with what begins none, `for (int i = 0, i < 3; ...)'
+%% ... C's declaration where a statement stands (1.6.214): the statement is none, `if (c) int y = 2; else ...'
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected expression', T = tok(_, _, L), dr_syn_body_decl(V, T, R), ccl_rc_to_semi(R, R1), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ), !, append(Pre, [V, tok(p, '{', L), tok(p, '}', L)|R2], Ts), ccl_rc_past_at(R2).
 %% ... a type and a name in parentheses where a statement begins, `(int i = 0;': a cast that nothing closes, of nothing (1.6.214)
 ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stmt_start(Pre, Pre1, [tok(p, '(', _), T1|_]), ccl_rc_decl_word(T1), !, ccl_rc_also(L, 'expected expression'), append(Pre1, R, Ts), ccl_rc_past_at(R).
 %% ... an enumeration that nothing closes: clang looks for the next `,' or `}' of its depth, and at the file's end says that it is open (1.6.214)
@@ -780,6 +820,14 @@ ccl_rc_at(M, [tok(p, O, _)|R], Pre, Ts) :- M == 'expected expression', ( dr_syn_
     ( Bin \== no, R = [T|_], T = tok(_, _, LT), \+ ( Bin == comma, T = tok(_, TW, _), memberchk(TW, ['}', '{', for, while, if, else, goto, static, extern, typedef, register]) ), ( T = tok(kw, W, _) -> dr_syn_stmt_word(W) ; T = tok(p, C, _), ( memberchk(C, [')', ']', ';', '}']) -> true ; dr_syn_no_begin(C) ) ) -> ccl_rc_also(LT, 'expected expression') ; true ),   % clang parses the operator's right side too (1.6.214)
     ccl_rc_to_semi(R, R1), append(Pre, R1, Ts), ccl_rc_past_at(R1).
 %% ... a call or a subscript that nothing closes is no expression to clang: its statement is left out (1.6.214), but the names that nothing declares (ccl_rc_keep_names/5)
+%% ... A DECLARATOR'S BOUND THAT ANOTHER TOKEN CUTS (1.6.214): the tokens up to its `]' go, or up to the `)' of its parameters or the `;' (clang's SkipUntil), `f(int b[3, int n)' one parameter
+ccl_rc_at(M, [V, T|R], Pre, Ts) :- memberchk(M, ['expected \']\'', 'expected expression']), T = tok(_, X, L), V \= tok(p, ';', _), \+ memberchk(X, [';', '}']), ( M == 'expected expression' -> V = tok(p, '[', _), X == ',' ; true ), append(Pre, [V], P1), reverse(P1, Rs), dr_syn_past_bound(Rs, 0, [Vd|Rd]), dr_syn_declared(Vd, Rd), \+ ( X == ')', \+ ccl_rc_innermost(Rd, 0, [tok(p, '(', _)|_]) ), !,
+    ( ccl_rc_to_close([T|R], ']', 0, R1) -> R2 = R1 ; ( ccl_rc_innermost(Rd, 0, [tok(p, '(', _)|_]), ccl_rc_to_close([T|R], ')', 0, R1) -> true ; ccl_rc_to_semi([T|R], R1) ), R2 = [tok(p, ']', L)|R1] ), append(P1, R2, Ts), ccl_rc_past_at(R1).
+ccl_rc_at(M, [tok(p, '(', _), tok(p, ',', _)|R], Pre, Ts) :- M == 'expected expression', ccl_lang(cpp), reverse(Pre, [V|Rs]), V = tok(id, _, _), dr_syn_declared(V, Rs), ccl_rc_to_close(R, ')', 0, [_|R1]), !,   % C++'s is an initializer, and no function's (1.6.214)
+    ( R = [T, tok(_, _, L)|_], ccl_rc_decl_word(T) -> ccl_rc_also(L, 'expected \'(\' for function-style cast or type construction') ; true ),
+    ( R1 = [tok(p, '{', LB)|R2], \+ ccl_rc_in_body(Pre) -> ccl_rc_also(LB, 'expected \';\' after top level declarator'), ccl_rc_block(R2, 1, R3), R4 = [tok(p, ';', LB)|R3] ; R3 = R1, R4 = R1 ), append(Pre, R4, Ts), ccl_rc_past_at(R3).
+ccl_rc_at(M, [_, tok(p, ']', L)|R], Pre, Ts) :- M == 'expected \')\'', \+ ccl_rc_in_body(Pre), ccl_rc_stmt_start(Pre, Pre1, St), \+ memberchk(tok(p, '=', _), St), ccl_rc_to_close(R, ')', 0, [tok(p, ')', L1)|R1]), !,   % ... a `]' that nothing opens among parameters: the function is none
+    ( ccl_lang(cpp) -> W = 'expected unqualified-id' ; W = 'expected identifier or \'(\'' ), ccl_rc_also(L, 'expected function body after function declarator'), ccl_rc_also(L1, W), ccl_rc_names(St), ( R1 = [tok(p, '{', _)|R2] -> ccl_rc_block(R2, 1, R3) ; ccl_rc_past_semi(R1, R3) ), append(Pre1, R3, Ts), ccl_rc_past_at(R3).
 ccl_rc_at(M, Ft, Pre, Ts) :- memberchk(M-O, ['expected \')\''-'(', 'expected \']\''-'[']), ( Ft = [tok(p, ';', _)|_], Pre2 = Pre, R = Ft ; Ft = [V|R], R = [tok(p, C, _)|_], memberchk(C, [')', ']', '}']), append(Pre, [V], Pre2) ), reverse(Pre2, Rs), ccl_rc_open_name(Rs, 0, O, _),
     ccl_rc_stmt_start(Pre2, Pre1, St), \+ ccl_rc_declares(St), \+ St = [tok(kw, _, _)|_], !, ccl_rc_to_semi(R, R1), append(Pre1, R1, Ts), ccl_rc_past_at(R1).
 %% ... a type's word in a list of names, `int f(a, int b)', whose names are none; a `(' that nothing closes before the body: clang looks for its `)' past the body, up to a `;' (1.6.214)
@@ -844,9 +892,10 @@ ccl_rc_at(M, [V, T|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'expected \';\''), \+ ( 
     (   memberchk(M, ['expected \';\' at end of declaration', 'expected \';\' after top level declarator']), \+ ccl_rc_decl_word(T), \+ ( T = tok(_, WT, _), memberchk(WT, ['_Static_assert', static_assert, class, namespace, '_Noreturn', '_Thread_local', typename, friend, virtual, explicit]) ) -> ccl_rc_decl_skip([T|R], R1), append(Pre, [V, tok(p, ';', L)|R1], Ts), ccl_rc_past_at([V|R1])
     ;   append(Pre, [V, tok(p, ';', L), T|R], Ts), ( ( M == 'expected \';\' after expression' ; M == 'expected \';\' after top level declarator', \+ ccl_lang(cpp) ) -> ccl_rc_past_at([V, T|R]) ; true ) ).   % (what follows is a statement of its own, and its error is said, 1.6.214)
 %% ... the forms of 1.6.196's walk: a comma of nothing left out, a bracket, a choice's `:' and a do's while put in, a type's words after sizeof in parentheses
+ccl_rc_at(M, [tok(p, '(', LO), tok(p, ',', _)|R], Pre, Ts) :- M == 'expected parameter declarator', !, append(Pre, [tok(p, '(', LO)|R], Ts).   % `int h(, int n)' of C (1.6.214)
 ccl_rc_at(M, [tok(p, ',', _), T|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected parameter declarator']), T = tok(p, X, _), memberchk(X, [';', ')', ',']), !, append(Pre, [T|R], Ts).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- ( M == 'expected statement' ; M == 'expected expression', V = tok(p, ')', _), T = tok(kw, else, _) ), !, T = tok(_, _, L), append(Pre, [V, tok(p, ';', L), T|R], Ts).
-ccl_rc_at(M, [V, tok(p, '==', L)|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'invalid \'==\''), !, append(Pre, [V, tok(p, '=', L)|R], Ts).
+ccl_rc_at(M, [V, tok(p, _, L)|R], Pre, Ts) :- sub_atom(M, _, _, 0, '\' at end of declaration; did you mean \'=\'?'), !, append(Pre, [V, tok(p, '=', L)|R], Ts), ccl_rc_past_at(R).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected function body after function declarator', !, T = tok(_, _, L), ccl_rc_to_semi(R, R1), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ), append(Pre, [V, tok(p, ';', L)|R2], Ts).
 ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \']\'', !, append(Pre, [tok(p, ']', L), tok(p, ';', L)|R], Ts).
 ccl_rc_at(M, [V, T|R], Pre, Ts) :- M == 'expected \'while\' in do/while loop', !, V = tok(_, _, L), ( T = tok(p, '}', _) -> R00 = R ; R00 = [T|R] ), ccl_rc_to_semi(R00, R0),   % (a closing brace that is the first token skipped is skipped, clang's SkipUntil: `do x--; } while (x > 0);', 1.6.214)
@@ -890,6 +939,10 @@ ccl_rc_at(M, [tok(id, N, L)|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'use of undecla
     ( sub_atom(M, _, _, _, 'did you mean') -> true ; findall(X, dr_collect(F, error(not_lowered(undeclared_use(N)), where(file, line(L))), X), [Ws]), ccl_soft(error(said(Ws), where(file, line(L)))) ), append(Pre, [tok(kw, W, L)|R], Ts), ccl_rc_past_at(R).   % a name that clang corrects to a keyword is the keyword (1.6.214)
 ccl_rc_at(M, [V|R], Pre, Ts) :- sub_atom(M, 0, _, _, 'use of undeclared identifier'), !, V = tok(_, _, L), ccl_rc_to_semi(R, R1), ( R1 = [tok(p, ';', _)|R2] -> true ; R2 = R1 ), ( sub_atom(M, _, _, _, 'did you mean') -> S = [tok(p, ';', L)|R2] ; S = [V, tok(p, ';', L)|R2] ), append(Pre, S, Ts).   % (a name that clang corrects is said by the stop)
 %% ... the tokens before stand in a class's braces
+%% ... a value and what begins another beside it, at the group's own depth
+ccl_rc_second_value([A, B|Ts], 0, [A], [B|Ts]) :- ccl_rc_value_end(A), ( B = tok(id, _, _) ; B = tok(K, _, _), dr_syn_lit(K) ; B = tok(kw, W, _), dr_syn_stmt_word(W) ; B = tok(p, '{', _) ), !.
+ccl_rc_second_value([A|Ts], D, [A|In1], In2) :- ( A = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> D1 is D + 1 ; A = tok(p, X, _), memberchk(X, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ),
+    ( D1 =:= 0, D =:= 1, Ts = [B|_], ( B = tok(id, _, _) ; B = tok(K, _, _), dr_syn_lit(K) ; B = tok(kw, W, _), dr_syn_stmt_word(W) ; B = tok(p, '{', _) ) -> In1 = [], In2 = Ts ; ccl_rc_second_value(Ts, D1, In1, In2) ).
 ccl_rc_in_record(Pre) :- reverse(Pre, Rs), ccl_rc_in_rec(Rs, 0).
 ccl_rc_in_rec([tok(p, '}', _)|Rs], D) :- !, D1 is D + 1, ccl_rc_in_rec(Rs, D1).
 ccl_rc_in_rec([tok(p, '{', _)|Rs], D) :- !, ( D > 0 -> D1 is D - 1, ccl_rc_in_rec(Rs, D1) ; ccl_rc_rec_head(Rs) ).
@@ -966,6 +1019,9 @@ ccl_rc_back([], _, St, St, []).
 ccl_rc_back([T|Ts], D, St0, St, R) :- ( T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> ( X == '}', D =:= 0 -> St = St0, R = [T|Ts] ; D1 is D + 1, ccl_rc_back(Ts, D1, [T|St0], St, R) )
     ; T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ( D =:= 0, X == '{' -> St = St0, R = [T|Ts] ; D1 is max(0, D - 1), ccl_rc_back(Ts, D1, [T|St0], St, R) )
     ; T = tok(p, X, _), memberchk(X, [';', ':']), D =:= 0 -> St = St0, R = [T|Ts] ; ccl_rc_back(Ts, D, [T|St0], St, R) ).
+%% the tokens up to one of a kind that no bracket of theirs holds, and what follows from it on
+ccl_rc_part(Ts, C, As, R) :- ccl_rc_part(Ts, C, 0, As, R).
+ccl_rc_part([T|Ts], C, D, As, R) :- ( T = tok(p, C, _), D =:= 0 -> As = [], R = [T|Ts] ; T = tok(p, X, _), memberchk(X, [')', ']', '}']), D =:= 0 -> fail ; ccl_rc_depth([T], D, D1), As = [T|As1], ccl_rc_part(Ts, C, D1, As1, R) ).
 ccl_rc_depth([], D, D).
 ccl_rc_depth([T|Ts], D0, D) :- ( T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> D1 is D0 + 1 ; T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> D1 is D0 - 1 ; D1 = D0 ), ccl_rc_depth(Ts, D1, D).
 %% the tokens begin a declaration: a type word, or a name and a name after its stars
@@ -1252,7 +1308,7 @@ dr_en_kind(K, _, Rs, After, W) :- \+ ( Rs = [tok(kw, X, _)|_], memberchk(X, [str
 %% condition is the refused one over the statement's own parts, and a name whose declaration is refused is `poison', whose uses
 %% say nothing. A body that an expression instantiates throws as it did: a candidate's check asks it
 cpp_rc_on :- ir_rc_on, nb_getval('$cpp_in_lib', no).
-cpp_rc_begin :- nb_setval('$cpp_rc_badmem', []), nb_setval('$cpp_rc_first', none), nb_setval('$cpp_rc_notype', []), nb_setval('$cpp_rc_objs', []), nb_setval('$cpp_decls_seen', []), nb_setval('$cpp_rc_bares', []), nb_setval('$cpp_rc_base', 0), nb_setval('$cpp_rc_ino', 0), nb_setval('$cpp_rc_ierrs', []), nb_setval('$cpp_rec', no), nb_setval('$cpp_rc_convs', []), nb_setval('$cpp_rc_cases', []), nb_setval('$cpp_rc_said', []), ( ir_rc_on, nb_current('$cpp_rc_outs', Os) -> true ; Os = [] ), nb_setval('$cpp_rc_errs', Os), findall(N, ( member(r(_, _, _, Ns), Os), member(N, Ns) ), Ps), nb_setval('$cpp_poison', Ps).
+cpp_rc_begin :- nb_setval('$cpp_tspecs', []), nb_setval('$cpp_rc_badmem', []), nb_setval('$cpp_rc_first', none), nb_setval('$cpp_rc_notype', []), nb_setval('$cpp_rc_objs', []), nb_setval('$cpp_decls_seen', []), nb_setval('$cpp_rc_bares', []), nb_setval('$cpp_rc_base', 0), nb_setval('$cpp_rc_ino', 0), nb_setval('$cpp_rc_ierrs', []), nb_setval('$cpp_rec', no), nb_setval('$cpp_rc_convs', []), nb_setval('$cpp_rc_cases', []), nb_setval('$cpp_rc_said', []), ( ir_rc_on, nb_current('$cpp_rc_outs', Os) -> true ; Os = [] ), nb_setval('$cpp_rc_errs', Os), findall(N, ( member(r(_, _, _, Ns), Os), member(N, Ns) ), Ps), nb_setval('$cpp_poison', Ps).
 %% THE UNIT IS DESUGARED AGAIN WITHOUT THE ITEM THAT ITS OWN PASSES REFUSE -- the registration of its classes, its names, its
 %% overloads --: the error's item is left out where another error comes, or none, without it: a function is its prototype, a
 %% class loses the member of the error's line, and whatever else goes whole, its names poison. What names one of those is left
@@ -1407,12 +1463,12 @@ cpp_rc_class_item(I, Its) :- cpp_item(I, Its).
 cpp_rc_here(Ts, Ts1) :- nb_current('$cpp_rc_here', Fr), Fr = [_|_], !, nb_setval('$cpp_rc_here', []), findall(expr(L, '$refused'(K)), member(L-K, Fr), Ss), append(Ss, Ts1, Ts).
 cpp_rc_here(Ts, Ts).
 %% the faults of an item that stands (cpp_item_check/1): each said, in its place among the item's own errors
-cpp_rc_softs(Fs) :- cpp_rc_on, nb_current('$cpp_ci', Cs), Cs = [_|_], \+ ( member(_-(_-Nt), Fs), Nt \== none ), !, cpp_rc_inst_softs(Fs, Cs).   % a class template's instance, a class still (1.6.214)
+cpp_rc_softs(Fs) :- cpp_rc_on, nb_current('$cpp_ci', Cs), Cs = [_|_], \+ ( member(_-(_-Nt), Fs), Nt \== none ), !, cpp_rc_inst_softs(Fs, ci(Cs)).   % a class template's instance, a class still (1.6.214)
 cpp_rc_softs(Fs) :- nb_current('$cpp_rec', item), !, forall(member(L-(W-Nt), Fs), ( nb_setval('$ir_fail_note', Nt), cpp_rc_err(error(not_lowered(W), where(file, line(L))), [], K), nb_getval('$cpp_rc_front', Fr), append(Fr, [L-K], Fr1), nb_setval('$cpp_rc_front', Fr1) )).
 cpp_rc_softs(Fs) :- Fs = [L-_, _|_], nb_current('$cpp_rec', R), R \== no, \+ ( member(_-(_-Nt), Fs), Nt \== none ), !, findall(L1-W1, member(L1-(W1-_), Fs), Xs), cpp_refuse(L, faults(Xs)).   % a block's class, several of one statement
 cpp_rc_softs([L-(W-Nt)|_]) :- nb_setval('$ir_fail_note', Nt), cpp_refuse(L, W).
 cpp_rc_inst_softs([], _).
-cpp_rc_inst_softs([L-(W-_)|Fs], Cs) :- ( Cs == [] -> W1 = W ; W = with_notes(W0, Ns) -> W1 = with_notes(W0, [ci(Cs)|Ns]) ; W1 = with_notes(W, [ci(Cs)]) ), E = error(not_lowered(W1), where(file, line(L))), ( nb_current('$cpp_rc_ierrs', Is), member(r(_, E0, _, _), Is), E0 == E -> true ; cpp_rc_inst_say(L, E) ), cpp_rc_inst_softs(Fs, []).
+cpp_rc_inst_softs([L-(W-_)|Fs], Cs) :- ( W = with_notes(W0, Ns) -> W1 = with_notes(W0, [Cs|Ns]) ; W1 = with_notes(W, [Cs]) ), E = error(not_lowered(W1), where(file, line(L))), ( nb_current('$cpp_rc_ierrs', Is), member(r(_, E0, _, _), Is), E0 == E -> true ; cpp_rc_inst_say(L, E) ), ( Cs = ci(Cs0), last(Cs0, c(_, _, U)) -> Cs1 = at(U) ; Cs1 = Cs ), cpp_rc_inst_softs(Fs, Cs1).
 cpp_rc_weave([], Js, Js).
 cpp_rc_weave([L-K|Fr], Js0, Js) :- append(Pre, [J|Post], Js0), compound(J), arg(1, J, L1), integer(L1), L1 > L, !, append(Pre, ['$refused'(L, K), J|Post], Js1), cpp_rc_weave(Fr, Js1, Js).
 cpp_rc_weave([L-K|Fr], Js0, Js) :- cpp_rc_weave_past(Js0, L, Rs, Js2), ( Js2 = [J|_], compound(J), functor(J, F, _), F \== declare -> append(Rs, ['$refused'(L, K)|Js2], Js1) ; append(Js0, ['$refused'(L, K)], Js1) ), cpp_rc_weave(Fr, Js1, Js).
@@ -1561,6 +1617,9 @@ cpp_rc_walk_(R, G, E) :- nb_getval('$ccl_scope', Sc), length(Sc, D), nb_getval('
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ( R == one -> nb_setval('$cpp_warns', Ws) ; true ), nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_poison', Ps0), ir_rc_scope_to(D) ).
 %% the statements that stand for a refused one
 cpp_rc_redo(declaration(L, none, _, [var(_, T, _)|_]), _, E, [S]) :- E = error(not_lowered(faults(_)), _), cpp_tid_form(T, _), !, cpp_rc_refused(L, none, E, [], S).   % `std::vector<int> v;' read as an expression declares no v (1.6.214)
+cpp_rc_redo(declaration(L, Sto, _, [var(N, T, ctor(As))]), _, error(not_lowered(vexing(L2, Fs)), W), [S]) :- !, Fs = [L3-_|_], ( memberchk(Sto, [static, thread_local]) -> append(Fs, [L-fault(['function declared in block scope cannot have ''', Sto, ''' storage class'])], Fs1) ; Fs1 = Fs ),
+    cpp_rc_refused(L, none, error(not_lowered(faults(Fs1)), W), [N], S),   % (cpp_vexing_names/3)
+    ( Sto == none, catch(ccl_resolve_type(T, R), _, fail), \+ ( R = base(_, [void]) ; R = ref(_, _) ; R = rref(_, _) ; As = [_, _|_], catch(cpp_braced_scalar_type(T), _, fail) ) -> cpp_at_line(L2, cpp_warn(say('parentheses were disambiguated as a function declaration', ' [-Wvexing-parse]', [n(L3, 'add a pair of parentheses to declare a variable')]))) ; true ).
 cpp_rc_redo(declaration(L, Sto, B, [V, V1|Vs]), Ctx, E, Js) :- !, ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_getval('$cpp_rc_errs', Es0), cpp_stmts(Ctx, [declaration(L, Sto, B, [V])], JsV), nb_getval('$cpp_rc_errs', EsV),
     (   EsV \== Es0, EsV = [r(_, EV, _, _)|_], EV = error(not_lowered(unknown_type(_)), _), cpp_rc_no_type(B, EV)
     ->  ( member(var(_, _, I), [V1|Vs]), I \== none -> cpp_rc_refused(L, none, error(not_lowered(fault(['expected '';'' at end of declaration'])), where(file, line(L))), [], R), append(JsV, [R], Js) ; Js = JsV )   % a type that nothing declares gives the first name alone (1.6.214; clang's ParseDeclGroup): `x9 w, v;' leaves v undeclared, and `x9 w, v = 1;' ends at v
@@ -1602,11 +1661,13 @@ cpp_rc_refused(L, X, E, Ns, expr(L, '$refused'(K))) :- cpp_rc_note_fits(E), nb_g
 %% desugaring found, where the first is the lowering's. The statement's expression is asked again from its operands up: an operand that is refused is an error of its own and leaves
 %% what stands over it silent; one that is right goes to the lowering, `'$parts'', which asks it for its errors, and the error of an expression over operands that the desugaring took
 %% is said where the lowering takes them too, `'$over'' (ir_rc_rx/2). A closure's and a statement expression's are none, whose bodies have said their words
-cpp_rc_split(L, X, _, Ks) :- \+ nb_current('$cpp_rc_splitting', yes), nb_current('$cpp_rc_ctx', Ctx), cpp_rc_root(X, Y), \+ ( ck_sub_term(Z, Y), compound(Z), functor(Z, ZF, _), ( sub_atom(ZF, 0, _, _, lambda) ; memberchk(ZF, [stmt_expr, '$refused', requires]) ) ),
+cpp_rc_split(L, X, E0, Ks) :- \+ nb_current('$cpp_rc_splitting', yes), nb_current('$cpp_rc_ctx', Ctx), cpp_rc_root(X, Y), \+ ( ck_sub_term(Z, Y), compound(Z), functor(Z, ZF, _), ( sub_atom(ZF, 0, _, _, lambda) ; memberchk(ZF, [stmt_expr, '$refused', requires]) ) ),
     nb_getval('$cpp_rc_errs', Es0), cpp_rc_warns(Ws), ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), ( nb_current('$cpp_temps', Tm) -> true ; Tm = none ), ( nb_current('$cpp_rec', R0) -> true ; R0 = no ), nb_setval('$cpp_rec', no), nb_setval('$cpp_rc_splitting', yes),
     ( catch(cpp_rc_parts_of(Ctx, L, Y, Ks0, Q), Ex, true) -> true ; Q = ok ), nb_setval('$cpp_rc_splitting', no), nb_setval('$cpp_rec', R0), nb_setval('$cpp_temps', Tm), nb_setval('$cpp_warns', Ws),
     (   var(Ex), Q == bad, ( Ks0 = [_, _|_] ; Ks0 = ['$over'([_|_], _)] ), once(( ck_sub_term(Z1, Ks0), nonvar(Z1), Z1 = '$refused'(_) )) -> Ks = Ks0
+    ;   var(Ex), Q == bad, Ks0 \= ['$over'(_, _)|_], cpp_rc_call_word(E0) -> Ks = Ks0, cpp_rc_err(silent, [], _)   % a call whose argument names what nothing declares: the name alone, and no word of the call's (1.6.214; clang++ resolves no call over an invalid argument)
     ;   nb_setval('$cpp_rc_errs', Es0), nb_setval('$ir_fail_note', Nt), ( nonvar(Ex), ir_rc_through(Ex) -> throw(Ex) ; fail ) ).
+cpp_rc_call_word(error(not_lowered(W0), _)) :- compound(W0), ( W0 = with_notes(W, _) -> true ; W = W0 ), functor(W, F, _), ( memberchk(F, [no_constructor, arity_mismatch, argument_mismatch]) ; member(P, [no_matching_, too_few_, too_many_]), sub_atom(F, 0, _, _, P) ), !.
 cpp_rc_root(X, _) :- \+ compound(X), !, fail.
 cpp_rc_root(expr(_, Y), Y) :- !, compound(Y).
 cpp_rc_root(return(_, Y), Y) :- !, compound(Y).
