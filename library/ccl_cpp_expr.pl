@@ -4320,7 +4320,7 @@ cpp_zero_not_null(T, Place, expr(0, assign('=', Place, compound_lit(T, init([]))
 %% `std::__construct_at' is and what every libc++ container makes its elements with. Read as the allocating new it
 %% looks like, it called malloc and dropped the block: a vector's size grew and its elements were never stored.
 cpp_new_at(Ps, T, As, E) :- cpp_new_at(value, Ps, T, As, E).
-cpp_new_at(Init, Ps, T, As00, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), cpp_copy_init_conv(ctor(As00), T, C, As00, As), As \== As00, !, cpp_new_at(Init, Ps, T, As, E).   % a value that only its conversion function makes the class (1.6.113): a global's `Plain g = Conv{};'
+cpp_new_at(Init, Ps, T, As00, E) :- cpp_class_of_type(T, C), cpp_has_ctors(C), ( nb_current('$cpp_copy_init', C) -> How = copied ; How = ctor(As00) ), cpp_copy_init_conv(How, T, C, As00, As), As \== As00, !, cpp_new_at(Init, Ps, T, As, E).   % a value that only its conversion function makes the class (1.6.113): a global's `Plain g = Conv{};', a copy-initialization, which asks the conversion function where no constructor takes the value AS IT IS (1.6.214; [over.match.copy]): `Plain g = Both{8};' over `Both::operator int()' too was Plain(int)'s 8, a wrong value with no word
 cpp_new_at(_, [P], T, As, stmt_expr(block([declaration(0, none, PT, [var(N, PT, cast(PT, P))])|Ss]))) :-   % AN AGGREGATE CLASS FROM VALUES (cpp_paren_aggregate/2, 0.197): `v.emplace_back(14)' places it so (std::construct_at)
     cpp_class_of_type(T, C), cpp_paren_aggregate(T, As), !,
     ccl_gensym('$at', N), PT = ptr([], T), ccl_declare(N, PT), cpp_class_l(C, cls(_, Data, _, _, _)),
