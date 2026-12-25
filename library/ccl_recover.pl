@@ -1407,9 +1407,12 @@ cpp_rc_class_item(I, Its) :- cpp_item(I, Its).
 cpp_rc_here(Ts, Ts1) :- nb_current('$cpp_rc_here', Fr), Fr = [_|_], !, nb_setval('$cpp_rc_here', []), findall(expr(L, '$refused'(K)), member(L-K, Fr), Ss), append(Ss, Ts1, Ts).
 cpp_rc_here(Ts, Ts).
 %% the faults of an item that stands (cpp_item_check/1): each said, in its place among the item's own errors
+cpp_rc_softs(Fs) :- cpp_rc_on, nb_current('$cpp_ci', Cs), Cs = [_|_], \+ ( member(_-(_-Nt), Fs), Nt \== none ), !, cpp_rc_inst_softs(Fs, Cs).   % a class template's instance, a class still (1.6.214)
 cpp_rc_softs(Fs) :- nb_current('$cpp_rec', item), !, forall(member(L-(W-Nt), Fs), ( nb_setval('$ir_fail_note', Nt), cpp_rc_err(error(not_lowered(W), where(file, line(L))), [], K), nb_getval('$cpp_rc_front', Fr), append(Fr, [L-K], Fr1), nb_setval('$cpp_rc_front', Fr1) )).
 cpp_rc_softs(Fs) :- Fs = [L-_, _|_], nb_current('$cpp_rec', R), R \== no, \+ ( member(_-(_-Nt), Fs), Nt \== none ), !, findall(L1-W1, member(L1-(W1-_), Fs), Xs), cpp_refuse(L, faults(Xs)).   % a block's class, several of one statement
 cpp_rc_softs([L-(W-Nt)|_]) :- nb_setval('$ir_fail_note', Nt), cpp_refuse(L, W).
+cpp_rc_inst_softs([], _).
+cpp_rc_inst_softs([L-(W-_)|Fs], Cs) :- ( Cs == [] -> W1 = W ; W = with_notes(W0, Ns) -> W1 = with_notes(W0, [ci(Cs)|Ns]) ; W1 = with_notes(W, [ci(Cs)]) ), E = error(not_lowered(W1), where(file, line(L))), ( nb_current('$cpp_rc_ierrs', Is), member(r(_, E0, _, _), Is), E0 == E -> true ; cpp_rc_inst_say(L, E) ), cpp_rc_inst_softs(Fs, []).
 cpp_rc_weave([], Js, Js).
 cpp_rc_weave([L-K|Fr], Js0, Js) :- append(Pre, [J|Post], Js0), compound(J), arg(1, J, L1), integer(L1), L1 > L, !, append(Pre, ['$refused'(L, K), J|Post], Js1), cpp_rc_weave(Fr, Js1, Js).
 cpp_rc_weave([L-K|Fr], Js0, Js) :- cpp_rc_weave_past(Js0, L, Rs, Js2), ( Js2 = [J|_], compound(J), functor(J, F, _), F \== declare -> append(Rs, ['$refused'(L, K)|Js2], Js1) ; append(Js0, ['$refused'(L, K)], Js1) ), cpp_rc_weave(Fr, Js1, Js).

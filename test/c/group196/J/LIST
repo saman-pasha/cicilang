@@ -289,3 +289,15 @@ vtmplcomma|w|vtmplcomma1.cpp|
 dedplace|w|dedplace1.cpp|
 dedplace|w|dedplace2.cpp|
 externref|r|externref1.cpp|
+unionwords|w|unionwords1.cpp|-ferror-limit=0
+classwords|w|classwords1.cpp|-std=c++17
+classwords|w|classwords2.cpp|-std=c++17
+classwords|w|classwords3.cpp|-std=c++17 -ferror-limit=0
+baseclass|w|baseclass1.cpp|
+staticmem|w|staticmem1.cpp|
+staticmem|w|staticmem2.cpp|-ferror-limit=0
+switchdup|w|switchdup1.cpp|-ferror-limit=0
+switchdup|w|switchdup1.c|-ferror-limit=0
+staticvla|w|staticvla1.cpp|
+assertline|w|assertline1.cpp|
+staticmem|w|staticmem3.cpp|-ferror-limit=0

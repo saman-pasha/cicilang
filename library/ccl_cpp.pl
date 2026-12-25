@@ -948,6 +948,7 @@ cpp_vexing_default(R0) :- cpp_type(R0, R), ( cpp_class_of_type(R, C) -> ( cpp_li
     ; ccl_resolve_type(R, base(_, [struct(T, _)])), ccl_tag(T, []) ), !.
 cpp_auto_storage_warn :- cpp_warn(tokw('\'auto\' storage class specifier is not permitted in C++11, and will not be supported in future releases', ' [-Wauto-storage-class]')).
 cpp_auto_storage(declaration(L, _, base(_, [auto, S|_]), Vs), L) :- atom(S), Vs \== [].   % C's storage class, and no placeholder ([diff.cpp14.dcl.dcl])
+cpp_item_fault(template(_, TPs, I), L, W, Nt) :- TPs \== [], cpp_rc_class_of(I, C, Ms), cpp_static_member_init(Ms, T, N, L), findall(P, ( member(TP, TPs), compound(TP), arg(_, TP, P), atom(P) ), Ps), cpp_tdef_members(Ms, Ns), append(Ps, [C|Ns], Dep), \+ cpp_tdef_dep(T, Dep), catch(cpp_type(T, T1), _, fail), cpp_static_init_word(T1, T, L, W, Nt), catch(cpp_static_written(N, L), _, fail).   % a class template's static data member, at its definition (1.6.214)
 cpp_item_fault(using(L, U), L, said(Ps), none) :- cpp_using_fault(U, Ps).
 cpp_item_fault(I, L, said(['\'main\' cannot be a template']), none) :- \+ nb_current('$cpp_ns_at', [_|_]), I = template(_, [_|_], I1), ( I1 = function(L, _, _, main, _, _, _) ; I1 = declaration(L, _, _, Vs), member(var(main, _, _), Vs) ).   % the program's entry, no namespace's (1.6.214; ir_main_check/5 has the others)
 cpp_item_fault(declare(L, base(_, [E])), L, said(['non-integral type \'', S, '\' is an invalid underlying type']), none) :- compound(E), ( E = enum_class(_, Es) ; E = enum(_, Es) ), is_list(Es), memberchk(enum_base(B), Es), catch(ccl_resolve_type(B, R), _, fail), ( ccl_is_float(R) ; R = ptr(_, _) ), !, ir_type_aka(B, S).
@@ -1083,7 +1084,7 @@ cpp_operator_count(Op, C, ['overloaded \'operator', Op, '\' must be a ', W, ' op
 %% its argument by value ([class.copy.ctor]/5) and a friend by a bare name that names no type ([class.friend]/3)
 cpp_class_fault(L, C, Bs, Ms, Lx, W, Nt) :- cpp_class_fault_(L, C, Bs, Ms, Lx, W0, Nt), ( W0 = said(Ps) -> W = fault(Ps) ; W = W0 ).
 cpp_class_fault_(_, C, _, Ms, Lc, W, Nt) :- member(ctor(Lc, _, _, Inits, _), Ms), cpp_twice_init(C, Inits, Lc, W, Nt).
-cpp_class_fault_(_, _, _, Ms, Lm, said(['non-const static data member must be initialized out of line']), none) :- member(member(base(Q, _), N, _), Ms), atom(N), is_list(Q), memberchk(static, Q), \+ ( member(K, [const, constexpr, inline, constinit]), memberchk(K, Q) ), memberchk(default_init(N, _), Ms), memberchk(dmi_line(N, Lm), Ms), integer(Lm), catch(cpp_static_written(N, Lm), _, fail).   % (1.6.214)
+cpp_class_fault_(_, C, _, Ms, Lm, W, Nt) :- cpp_static_member_init(Ms, T, N, Lm), \+ cpp_static_dep_said(C, N, T), catch(cpp_in_class(C, cpp_type(T, T1)), _, fail), cpp_in_class(C, cpp_static_init_word(T1, T, Lm, W, Nt)), catch(cpp_static_written(N, Lm), _, fail).   % (1.6.214, below)
 cpp_class_fault_(_, C, Bs, Ms, Lm, W, Nt) :- member(method(Lm, Sp, R, M, Ps, V, _), Ms), atom(M), \+ memberchk(static, Sp), cpp_override_result(C, Bs, M, Sp, Ps, V, R, W, Nt).
 cpp_class_fault_(L, _, Bs, _, L, said(['base class \'', S, '\' specified more than once as a direct base class']), none) :- append(_, [base(_, B)|R], Bs), atom(B), memberchk(base(_, B), R), !, ( catch(dr_class_spelled(B, S), _, fail) -> true ; S = B ).
 cpp_class_fault_(_, C, _, Ms, Lm, W, none) :- member(method(Lm, Sp, _, M, Ps, _, _), Ms), is_list(Ps), ( M = operator(Op), atom(Op), \+ memberchk(static, Sp), \+ memberchk(explicit_this(_, _), Sp) -> length(Ps, N0), N1 is N0 + 1, cpp_operator_count(Op, N1, Ws), W = said(Ws) ; cpp_default_missing(Ps, Ws), W = said(Ws) ; cpp_default_undeclared(Ps, W) ; cpp_default_misfit(C, [], Ps, Lm, W) ).
@@ -1119,8 +1120,29 @@ cpp_method_spec_fault(Bs, Sp, M, pure, pure_nonvirtual(M)) :- \+ memberchk(virtu
 cpp_method_spec_fault(Bs, Sp, M, _, W) :- memberchk(override, Sp), \+ cpp_base_virtual(Bs, M), ( memberchk(virtual, Sp) -> W = override_none(M) ; W = override_nonvirtual ).
 cpp_method_spec_fault(Bs, Sp, M, _, final_nonvirtual) :- memberchk(final, Sp), \+ memberchk(virtual, Sp), \+ memberchk(override, Sp), \+ cpp_base_virtual(Bs, M).
 cpp_method_spec_fault(Bs, _, M, _, overrides_final(M)) :- member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B), '$cpp_final_fn'(A, M), cpp_derives(B, A), !.
+%% A STATIC DATA MEMBER'S INITIALIZER IN ITS CLASS (1.6.214; [class.static.data]/4, clang's Sema::AddInitializerToDecl): one that is not const `must be initialized out of line',
+%% a const floating one needs constexpr, with a note, and so does a const one of another literal type, and one of no literal type is initialized out of line; an inline and a
+%% constexpr one are right. A class template's at its definition where its type depends on nothing, else in each instance
+cpp_static_member_init(Ms, T, N, Lm) :- member(member(T, N, _), Ms), atom(N), cpp_static_quals(T, Q), memberchk(static, Q), \+ memberchk(constexpr, Q), \+ memberchk(inline, Q), memberchk(default_init(N, _), Ms), memberchk(dmi_line(N, Lm), Ms), integer(Lm).
+cpp_static_quals(base(Q, _), Q) :- !, is_list(Q).
+cpp_static_quals(T, Q) :- ( T = ptr(_, X) ; T = arr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), !, cpp_static_quals(X, Q).
+cpp_static_init_word(T, _, _, fault(['non-const static data member must be initialized out of line']), none) :- \+ cpp_static_const(T), !.
+cpp_static_init_word(T, T0, L, W, Nt) :- ccl_resolve_type(T, R), \+ ccl_is_integer(R), \+ cpp_enum_type(R, _), \+ R = base(_, [bool]), cpp_written_text(T0, T, A),
+    (   ccl_is_float(R) -> W = with_notes(fault(['in-class initializer for static data member of type \'', A, '\' requires \'constexpr\' specifier [-Wstatic-float-init]']), [n(L, ['add \'constexpr\''])]), Nt = none
+    ;   catch(cpp_literal_class(R, C), _, fail), catch(cpp_nonliteral(C, 6, _), _, fail) -> W = fault(['static data member of type \'', A, '\' must be initialized out of line']), Nt = none
+    ;   W = fault(['in-class initializer for static data member of type \'', A, '\' requires \'constexpr\' specifier']), Nt = none ).
+%% ... a declared type as its class writes it: a class's typedef with what it is, a namespace's class by the name alone
+cpp_written_text(T00, T10, A) :- cpp_static_unquals(T00, T0), cpp_static_unquals(T10, T1), ( nb_getval('$cpp_class_ctx', C) -> true ; C = none ),
+    (   catch(cpp_src_walk(T0, C, T2, [_|_]), _, fail) -> ir_type_aka(T2, A)
+    ;   ir_type_aka(T1, A0), ( ck_sub_term(typedef(N), T0), atom(N), atom_concat('::', N, N1), sub_atom(A0, B, _, Af, N1), \+ sub_atom(A0, _, _, _, '(aka'), sub_atom(A0, 0, B, _, H0), sub_atom(A0, _, Af, 0, R), \+ sub_atom(H0, _, _, _, '<') -> ( sub_atom(H0, B1, 1, _, ' ') -> sub_atom(H0, 0, B1, _, H1), atom_concat(H1, ' ', H) ; H = '' ), atomic_list_concat([H, N, R], A) ; A = A0 ) ).
+cpp_static_unquals(base(Q, S), base(Q1, S)) :- !, exclude(==(static), Q, Q1).
+cpp_static_unquals(T, T1) :- T =.. [F, A, X], memberchk(F, [ptr, arr, ref, rref]), !, cpp_static_unquals(X, X1), T1 =.. [F, A, X1].
+cpp_static_unquals(T, T).
+cpp_static_const(T) :- ccl_resolve_type(T, R), ( R = arr(_, E) -> cpp_static_const(E) ; ( R = base(Q, _) ; R = ptr(Q, _) ), is_list(Q), memberchk(const, Q) ), !.
+%% ... what an instance has from its template's own text, said there but a floating one's, which each instance says again
+cpp_static_dep_said(C, N, T) :- catch('$cpp_inst'(C, inst(B, _)), _, fail), catch('$cpp_tmpl'(B, _, I), _, fail), cpp_rc_class_of(I, _, Ms), member(member(T0, N, _), Ms), T0 =@= T, \+ ( cpp_static_quals(T, Q), memberchk(const, Q), catch(ccl_resolve_type(T, R), _, fail), ccl_is_float(R) ), !.
 %% ... whose text says no `inline', which the tree of a member with an initializer does not keep
-cpp_static_written(N, Lm) :- ( ccl_line_plain(Lm, F, L) -> true ; L = Lm, ( nb_current('$ccl_src_file', F) -> true ; nb_current('$ccl_file', F) ) ), dr_en_toks(F, Ts), append(Pre, [tok(id, N, L), tok(p, P, _)|_], Ts), memberchk(P, ['=', '{', '[']), reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), memberchk(tok(kw, static, _), St), \+ memberchk(tok(kw, inline, _), St), ccl_rc_in_record(Pre), !.
+cpp_static_written(N, Lm) :- ( ccl_line_plain(Lm, F, L) -> true ; L = Lm, ( nb_current('$ccl_src_file', F) -> true ; nb_current('$ccl_file', F) ) ), dr_en_toks(F, Ts), append(Pre, [tok(id, N, L), tok(p, P, _)|_], Ts), memberchk(P, ['=', '{', '[']), reverse(Pre, Rs), ccl_nc_back(Rs, 0, _, St), memberchk(tok(kw, static, _), St), \+ memberchk(tok(kw, inline, _), St), \+ memberchk(tok(_, constexpr, _), St), ccl_rc_in_record(Pre), !.
 %% A CLASS'S WORDS WHERE IT IS COMPLETE (1.6.214; clang's CheckCompletedCXXClass), said with no flag: one that is no aggregate and declares no constructor
 %% says each reference member and const scalar member that nothing will initialize, `struct 'A' does not declare any constructor to initialize its
 %% non-modifiable members', and one whose bases' virtual functions some overrides mark `override' and some do not says each that does not,

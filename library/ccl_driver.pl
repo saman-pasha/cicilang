@@ -5494,6 +5494,7 @@ dr_warn_note(fmt(_, _, length('L', Ch)), F, L) :- memberchk(Ch, `ndiouxXDOU`), !
 dr_warn_note(_, _, _).
 %% the notes that an error brings (1.6.196): n(Line, Words), and n(decl(N, L), Words) at the declaration of N that stands before line L
 dr_eval_notes([], _).
+dr_eval_notes([ci(Cs)|Ns], F) :- !, dr_ci_notes(Cs, F), dr_eval_notes(Ns, F).   % what asked the instance (1.6.214)
 dr_eval_notes([n(L0, Ws)|Ns], F) :- ( L0 = at(HF, HL) -> dr_note_line(HF, HL, Ws) ; L0 = in(LC, LL), atom(LC), cpp_lib_class(LC) -> ( catch(dr_lib_place(LC, LL, LH), _, fail) -> dr_note_line(LH, LL, Ws) ; true ) ; integer(L0) -> dr_note_line(F, L0, Ws) ; catch(dr_note_place(L0, F, L1), _, fail) -> dr_note_at_param(Ws, F, L1, L), dr_note_line(F, L, Ws) ; nb_current('$ccl_lfiles', Fs), member(lf(P, _, _, _), Fs), P \== F, catch(dr_note_place(L0, P, L), _, fail) -> dr_note_line(P, L, Ws) ; L0 = fn(N, L), catch(dr_note_clib(F, N, P, L), _, fail) -> dr_note_line(P, L, Ws) ; true ), dr_eval_notes(Ns, F).   % ... in the program's own header
 %% ... a function of a library header of C linkage, at its declaration there (1.6.214; cpp_set_notes/3)
 dr_note_clib(F, N, P, L) :- ( nb_current('$dr_inc_chains', Cs) -> findall(H, member(H-_, Cs), Hs0) ; Hs0 = [] ), ( catch(pp_header_files(Hs1), _, fail) -> true ; Hs1 = [] ), append(Hs0, Hs1, Hs), member(P, Hs), atom(P), P \== F, \+ sub_atom(P, _, _, _, '/c++/'), dr_file_lines(P, Ss), nth1(L, Ss, S), string_codes(S, Cs1), atom_codes(A, Cs1), once(sub_atom(A, _, _, _, N)), !.
