@@ -2862,7 +2862,7 @@ cpp_agg_skip([_|_], [], []) :- !.
 cpp_agg_skip([B|Bs], [E|Es], Out) :- ( cpp_empty_class(B) -> Out = Out1 ; Out = [E|Out1] ), cpp_agg_skip(Bs, Es, Out1).
 %% ... AT EVERY LEVEL OF A LIST, A GLOBAL'S TOO (1.6.214): `Im g{{}, {1}};' and `M m{{{}, {1}}, 3};' over `struct Im : L0, L1 { };' and an empty L0 were `excess elements in
 %% struct initializer'. An aggregate's member whose braces are elided takes the literals of its elements; any other item with no braces there ends the walk
-cpp_list_sans_empty(Top, T, init(Is0), init(Is)) :- nb_getval('$cpp_in_lib', no), is_list(Is0), Is0 \== [], catch(cpp_lse(Top, T, Is0, Is), _, fail), Is \== Is0, !.
+cpp_list_sans_empty(Top, T, init(Is0), init(Is)) :- nb_getval('$cpp_in_lib', no), is_list(Is0), Is0 \== [], catch(cpp_lse(Top, T, Is0, Is), B, true), ( B == '$cpp_lse_past' -> cpp_refuse_prog(excess_elements(struct)) ; var(B) ), Is \== Is0, !.
 cpp_list_sans_empty(_, _, I, I).
 %% ... Top is keep where the list's own empty bases are dropped elsewhere (cpp_plain_init/3)
 cpp_lse(Top, T, Is0, Is) :- cpp_class_of_type(T, C), !, cpp_aggregate_class(C), cpp_direct_bases(C, Bs), cpp_class_l(C, cls(_, Data, _, _, _)), cpp_lse_bases(Bs, Top, Is0, Js, Rest), findall(g(K, N), '$cpp_anon_grp'(C, N, K), Gs0), sort(0, @>=, Gs0, Gs), cpp_lse_mem(Data, Gs, Rest, no, Ks), append(Js, Ks, Is).
@@ -2878,7 +2878,8 @@ cpp_lse_bases([B|Bs], Top, [I0|Is0], Js, Rest) :- I0 = item(D, _), ( D == [] ; D
 cpp_lse_mem(_, _, [], _, []) :- !.
 cpp_lse_mem([member(_, anon, _)|Ms], Gs, Is0, P, Is) :- !, cpp_lse_mem(Ms, Gs, Is0, P, Is).
 cpp_lse_mem([member(T, N, A)|Ms], Gs, [item(D, init(Sub))|Is0], P, Is) :- ( D == [] ; D == none ), select(g(K, N), Gs, Gs1), !,
-    cpp_lse_split(K, [member(T, N, A)|Ms], G, Ms1), cpp_lse_mem(G, Gs1, Sub, P, Js), cpp_lse_mem(Ms1, Gs1, Is0, yes, Ks), append(Js, Ks, Is).
+    cpp_lse_split(K, [member(T, N, A)|Ms], G, Ms1), append(G, ['$end'], G1), cpp_lse_mem(G1, Gs1, Sub, P, Js), cpp_lse_mem(Ms1, Gs1, Is0, yes, Ks), append(Js, Ks, Is).
+cpp_lse_mem(['$end'], _, _, _, _) :- !, throw('$cpp_lse_past').   % an item past the anonymous struct's own members (1.6.196): `{ 1, { 2, 3, 4 }, 5 }' over `int a; struct { int b, c; }; int d;' had the 4 as d's, then the 5, with no word
 cpp_lse_mem([member(T, N, _)|Ms], Gs, Is0, P, Is) :- cpp_lse_take(T, Is0, Js0, Rest), !, ( P == yes, Js0 = [item(_, V)|Js1] -> Js = [item([field(N)], V)|Js1] ; Js = Js0 ), cpp_lse_mem(Ms, Gs, Rest, no, Ks), append(Js, Ks, Is).
 cpp_lse_mem(_, _, Is, _, Is).
 cpp_lse_split(0, Ms, [], Ms) :- !.
@@ -3222,7 +3223,6 @@ cpp_written_copy_ctor(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_,
 %% is declared and the rvalue takes the copy -- it was the move whatever the class declared
 cpp_implicit_rvalue_kind(C, K) :- ( catch(cpp_move_kind(C, none), _, fail) -> K = copy ; K = move ).
 %% a by-value parameter of a class with a destructor takes a copy: the copy constructor's, in a temporary the callee owns
-cpp_copies(call(F, Args), E) :- nb_current('$cpp_ab_at', typed), member(init(_), Args), ( F = id(Name), ccl_declared(Name, fn(_, Ps, _)) -> true ; cpp_callee_params(F, Ps) ), cpp_ab_params(Ps, Args, Args1), Args1 \== Args, !, cpp_copies_(Ps, Args1, Args2), E = call(F, Args2).   % the braces of an anonymous struct in an argument's list (1.6.196, cpp_ab_here/3)
 cpp_copies(call(id(Name), [This|Args]), E) :- atom(Name), '$cpp_consteval'(Name), catch('$cpp_ncew'(Name, constructor, _), _, fail), !, cpp_copies_call(call(id(Name), [This|Args]), C), ( cpp_consteval_ctor(C, E0) -> E = E0 ; E = C ).   % a consteval constructor's (1.6.196)
 cpp_copies(E0, E) :- cpp_copies_call(E0, E).
 cpp_copies_call(call(id(Name), Args), call(id(Name), Args1)) :- ccl_declared(Name, fn(_, Ps, _)), !, ( Args == [] -> Args1 = [] ; cpp_ambig_arg(Name, Ps, Args, cpp_copies_(Ps, Args, Args1)) ).

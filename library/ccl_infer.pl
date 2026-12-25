@@ -838,10 +838,15 @@ ccl_members_of_(T, Ms) :- ccl_resolve_type(T, base(_, [class(_, _, _, Ms0)])), !
 ccl_init_norm(_, Items, Out) :- \+ ( member(item(Ds, _), Items), Ds \== [] ), !, Out = Items.
 ccl_init_norm(T, Items, Out) :- ccl_resolve_type(T, T1), ccl_init_place(Items, T1, 0, -1, [], Slots),
     (   T1 = base(_, [union(_, Ms)]) -> ( Slots = [I-V|_] -> ccl_nth0_member(Ms, I, N), Out = [item([field(N)], V)] ; Out = [] )
-    ;   findall(I, member(I-_, Slots), Is), max_list(Is, Max), keysort(Slots, Sorted), ccl_init_fill(0, Max, Sorted, Out) ).
+    ;   findall(I, member(I-_, Slots), Is), max_list(Is, Max), keysort(Slots, Sorted), ccl_init_fill(0, Max, Sorted, Out0), ( T1 = base(_, [struct(_, _)]), ccl_members_of(T1, SMs), memberchk(member(_, anon, _), SMs) -> ccl_init_named(Out0, SMs, Out) ; Out = Out0 ) ).
 ccl_nth0_member(Ms, I, N) :- I1 is I + 1, ccl_nth(I1, Ms, member(_, N, _)).
 ccl_init_fill(I, Max, _, []) :- I > Max, !.
 ccl_init_fill(I, Max, Slots, [item([], V)|Out]) :- ccl_init_take(Slots, I, V, Slots1), I1 is I + 1, ccl_init_fill(I1, Max, Slots1, Out).
+%% ... an unnamed bit-field takes no item, nor a hole of the list (1.6.196; C17 6.7.9/9): `struct { int a; long : 0; int b, d; } g = { 1, 2, .d = 4 };'
+%% at file scope had one item more than its members, `excess elements in struct initializer', and its d the zero
+ccl_init_named([], _, []) :- !.
+ccl_init_named([I|Is], [M|Ms], Out) :- !, ( M = member(_, anon, W), W \== none -> Out = Out1 ; Out = [I|Out1] ), ccl_init_named(Is, Ms, Out1).
+ccl_init_named(Is, _, Is).
 %% the value of the place I and the slots after it: of two slots of one place the later one, which stands first, is its value
 ccl_init_take([], _, init([]), []).
 ccl_init_take([J-V0|Ss], I, V, Ss1) :- ( J < I -> ccl_init_take(Ss, I, V, Ss1) ; J =:= I -> V = V0, Ss1 = Ss ; V = init([]), Ss1 = [J-V0|Ss] ).

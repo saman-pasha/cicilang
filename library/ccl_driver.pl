@@ -8288,7 +8288,7 @@ dr_warn_words(visibility(T, _), W, ' [-Wvisibility]') :- !, atomic_list_concat([
 dr_warn_words(knr_promoted(_, _, _, A, B, _), W, ' [-Wknr-promoted-parameter]') :- !, atomic_list_concat(['promoted type \'', A, '\' of K&R function parameter is not compatible with the parameter type \'', B, '\' declared in a previous prototype'], W).   % 1.6.196
 dr_warn_words(eq_sign(Op), M, '') :- !, atomic_list_concat(['use of unary operator that may be intended as compound assignment (', Op, '=)'], M).   % 1.6.196 (ir_eq_sign/1)
 dr_warn_words(knr_definition(_), 'a function definition without a prototype is deprecated in all versions of C and is not supported in C23', ' [-Wdeprecated-non-prototype]') :- !.
-dr_warn_words(psabi(K, A, F), M, ' [-Wpsabi]') :- !, atomic_list_concat(['AVX vector ', K, ' of type \'', A, '\' without \'', F, '\' enabled changes the ABI'], M).   % (1.6.196, ir_psabi_call/4)
+dr_warn_words(psabi(K, A, F, Fl), M, Fl) :- !, atomic_list_concat(['AVX vector ', K, ' of type \'', A, '\' without \'', F, '\' enabled changes the ABI'], M).   % (1.6.196, ir_psabi_def/3, ir_tb_wide_said/6)
 dr_warn_words(excess_elements(K), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(excess_at(K, _, _), M, ' [-Wexcess-initializers]') :- !, atomic_list_concat(['excess elements in ', K, ' initializer'], M).
 dr_warn_words(string_too_long, 'initializer-string for char array is too long', ' [-Wexcess-initializers]') :- !.

@@ -8042,7 +8042,7 @@ ir_call(id(B), Args, V, RT) :- atom(B), ccl_lib_builtin(B, F, fn(RT, Ps, Var)), 
 ir_call(id(N), Args, V, RT) :- atom(N), ir_math_call(N, FT, I), !, FT = fn(RT, Ps0, Var0), ir_seen_fn_type(N, Ps0, Var0, Ps, Var), ir_arg_count(callee(N), Ps, Var, Args), nb_setval('$ir_math_fn', N), ir_math_call_emit(I, RT, Ps, Var, Args, V).
 ir_call(id(N), Args, V, RT) :-
     ir_lookup(N, loc(Addr, T0)), ccl_resolve_type(T0, fn(RT, Ps0, Var0)), !, ( ir_file_fn_addr(Addr), \+ ir_block_declared(N) -> ir_seen_fn_type(N, Ps0, Var0, Ps, Var) ; Ps = Ps0, Var = Var0 ), ir_arg_count(callee(N), Ps, Var, Args),   % the file's function by the declarations before the call (1.6.126); a block's own declaration of it is the one in scope (1.6.127, ir_block_declared/1)
-    ( ir_nothrow_callee(N) -> Callee = nothrow(Addr) ; Callee = Addr ), ir_call_(Callee, RT, Ps, Var, Args, V), ( ir_file_fn_addr(Addr) -> ir_target_call(N, T0, Ps, RT) ; true ),
+    ( ir_nothrow_callee(N) -> Callee = nothrow(Addr) ; Callee = Addr ), ir_call_(Callee, RT, Ps, Var, Args, V), ( ir_file_fn_addr(Addr) -> ir_target_call(N, T0, Ps, Args, RT) ; true ),
     ( ccl_noreturn_type(fn(RT, Ps, Var)) -> ir_end(['unreachable']) ; true ).   % A CALL THAT DOES NOT RETURN ends its block (1.6.15), as clang's
 %% A C++ CALL OF A FUNCTION WHOSE NAME A LOCAL THAT IS NO FUNCTION SHARES (1.6.27) calls the function: the desugaring
 %% flattens `n::g(2)', `::g(2)' and `std::puts("x")' to a call of the bare name, which the local hid -- `double g = 1.0;
@@ -8164,11 +8164,11 @@ ir_lib_intrinsic_type(float, f32).  ir_lib_intrinsic_type(double, f64).  ir_lib_
 %% the call of the file's function N of type T0 by its symbol (1.6.27, 1.6.34): its arguments counted, a noreturn's end
 ir_global_call(N, T0, Args, V, RT) :- ccl_resolve_type(T0, fn(RT, Ps0, Var0)), ir_seen_fn_type(N, Ps0, Var0, Ps, Var), ir_gname(N, T0, S), atom_concat('@', S, Addr), ir_note_extern(S, T0), ir_arg_count(callee(N), Ps, Var, Args),
     ( ir_nothrow_callee(N) -> Callee = nothrow(Addr) ; Callee = Addr ), ir_call_(Callee, RT, Ps, Var, Args, V),
-    ir_target_call(N, T0, Ps, RT),   % the features that the callee needs (1.6.214)
+    ir_target_call(N, T0, Ps, Args, RT),   % the features that the callee needs (1.6.214)
     ( ccl_noreturn_type(fn(RT, Ps, Var)) -> ir_end(['unreachable']) ; true ).
 %% THE LIBRARY OF THE MACHINE'S BUILTINS, whose rules of a function's features are asked here too (1.6.214, ir_tb_target_call/4)
 ir_nontemporal(', !nontemporal !1999999999') :- ir_note_extern('$nontemporal', raw('!1999999999 = !{i32 1}')).
-ir_target_call(N, T, Ps, RT) :- ( ( nb_current('$ir_wide_vec', W), W > 16 ; ir_gattr_any(N, T, target(_)) ), dr_cpu_x86 -> ccl_tb_on, ir_tb_target_call(N, T, Ps, RT) ; true ).
+ir_target_call(N, T, Ps, As, RT) :- ( ( nb_current('$ir_wide_vec', W), W > 16 ; ir_gattr_any(N, T, target(_)) ), dr_cpu_x86 -> ccl_tb_on, ir_tb_target_call(N, T, Ps, As, RT) ; true ).
 %% A CALL GIVES ITS PROTOTYPE'S COUNT OF ARGUMENTS (C17 6.5.2.2/2, a constraint; 0.302): as many as the parameters, or at least
 %% as many where an ellipsis ends them, refused in clang's words. `pick("serif", 1)' of `int pick(const char *, int, int)'
 %% passed nothing for the third, which the callee read from what its register held (finding 34), `f(1, 2, 3)' of two
@@ -8843,12 +8843,7 @@ ir_bits_to(LL, IL, V, W) :- ir_fresh(W), ir_ins([W, ' = bitcast ', LL, ' ', V, '
 %% without 'avx' enabled changes the ABI'. A definition says its result and its first such parameter, a call its first such
 %% argument and its callee's result, after the function's other words
 ir_psabi_on :- nb_current('$ccl_vecs', yes), ir_arch(sysv), \+ ir_codegen_off.
-ir_psabi_call(Callee, RT, Ps, Args) :- ir_psabi_on, ir_psabi_callee(Callee), !, ( ir_psabi_args(Ps, Args) -> true ; ir_psabi_one(return, RT) -> true ; true ).
-ir_psabi_call(_, _, _, _).
-ir_psabi_callee(Callee) :- ( Callee = nothrow(C) -> true ; C = Callee ), atom(C), atom_concat('@', S, C), \+ ( nb_current('$ir_unit_defs', Ds), member(N, Ds), ( N == S -> true ; ir_fn_sym(N, S) ) ).
-ir_psabi_args(Ps, [A|As]) :- ( Ps = [P|Ps1] -> arg(1, P, T) ; Ps1 = [], ( catch(ccl_type_of(A, T0), _, fail), nonvar(T0) -> T = T0 ; T = unknown ) ), ( ir_psabi_one(argument, T) -> true ; ir_psabi_args(Ps1, As) ).
-ir_psabi_one(K, T) :- ir_psabi_word(K, T, W), ir_warn(W).
-ir_psabi_word(K, T, psabi(K, A, F)) :- once(( T \== unknown, catch(ccl_vector_type(T), _, fail), ccl_size_of(T, N), N > 16, ( N > 32 -> F = avx512f, M = '__AVX512F__' ; F = avx, M = '__AVX__' ), \+ catch(pp_predef_macro(M, _, _), _, fail) )), ir_type_aka(T, A).
+ir_psabi_word(K, T, psabi(K, A, F, ' [-Wpsabi]')) :- once(( T \== unknown, catch(ccl_vector_type(T), _, fail), ccl_size_of(T, N), N > 16, ( N > 32 -> F = avx512f ; F = avx ), ccl_tb_on, \+ ir_tb_has(F) )), ir_type_aka(T, A).   % by the function's own target attribute too
 ir_psabi_def(Sto, Ret, Params) :- ir_psabi_on, Sto \== static, nb_current('$ir_fn_line', FL), !,
     ( ir_psabi_word(return, Ret, W0) -> ir_dep_at(FL, ir_warn(W0)) ; true ), ( member(P, Params), arg(1, P, T), ir_psabi_word(argument, T, W1) -> ir_dep_at(FL, ir_warn(W1)) ; true ).
 ir_psabi_def(_, _, _).
@@ -8863,7 +8858,7 @@ ir_call_cc(Callee, RT, Ps, Var, Args, V) :-
     (   ( RetAbi = memory(_, _) ; RetAbi = indirect(_, _) )
     ->  ir_type(RT, RLL), ( Into \== none -> Sret = Into ; ir_tmp_for(RT, RLL, Sret) ), ir_sret_attr(RetAbi, SA), atomic_list_concat([SA, ' ', Sret], LeadPart), Lead = [LeadPart], LeadLL = [ptr], CL = void
     ;   Lead = [], LeadLL = [], ( RetAbi = direct(Pcs) -> ir_pieces_type(Pcs, CL) ; ir_scalar_abi_ll(RT, CL) ) ),
-    ir_regs_start(RetAbi, R0), ir_args_noted(Callee, Ps, ir_args_(Args, Ps, R0, Parts0, PLLs0)), append(Lead, Parts0, Parts), append(LeadLL, PLLs0, PLLs), ir_join(Parts, ', ', ArgTxt), ir_psabi_call(Callee, RT, Ps, Args),
+    ir_regs_start(RetAbi, R0), ir_args_noted(Callee, Ps, ir_args_(Args, Ps, R0, Parts0, PLLs0)), append(Lead, Parts0, Parts), append(LeadLL, PLLs0, PLLs), ir_join(Parts, ', ', ArgTxt),
     ( RetAbi == scalar, CL \== void -> ir_ext(RT, CL, RE) ; RE = none ), ir_ext_ret(RE, CL, CLA),
     ( ir_variadic(Var) -> ( PLLs == [] -> PL = '...' ; ir_join(PLLs, ', ', PL0), atom_concat(PL0, ', ...', PL) ), atomic_list_concat([CLA, ' (', PL, ')'], Sig0) ; Sig0 = CLA ), ir_cc_ll(RT, CCW), ( CCW == '' -> Sig = Sig0 ; atom_concat(CCW, Sig0, Sig) ),
     (   MT == yes -> ir_run_defers(all), ( Callee = nothrow(C1) -> true ; C1 = Callee ), V = none,   % the call and the return after it, with nothing between them (1.6.196)
@@ -9896,9 +9891,9 @@ ir_io_deep_([item(Ds, V)|Is], T, Cur, [item(Ds1, V)|Is1]) :-
     ir_io_deep_(Is, T, Cur1, Is1).
 ir_io_next(T, Path, NP) :- append(Pre, [I], Path), ir_io_type_path(Pre, T, CT), I1 is I + 1,
     (   CT = arr(NE, _), ( ir_arr_count(NE, K) -> I1 < K ; Pre == [] ) -> append(Pre, [I1], NP)
-    ;   CT = base(_, [struct(_, _)]), ccl_members_of(CT, Ms), length(Ms, K), I1 < K -> append(Pre, [I1], NP)
+    ;   CT = base(_, [struct(_, _)]), ccl_members_of(CT, Ms), ccl_init_at(Ms, I1, I2), length(Ms, K), I2 < K -> append(Pre, [I2], NP)   % past an unnamed bit-field (1.6.196)
     ;   Pre \== [] -> ir_io_next(T, Pre, NP) ).
-ir_io_descend(T, P, V, NP) :- ir_io_type_path(P, T, TT), ( V \= init(_), ir_io_aggr(TT), \+ ir_io_whole(V, TT) -> append(P, [0], P1), ir_io_descend(T, P1, V, NP) ; NP = P ).
+ir_io_descend(T, P, V, NP) :- ir_io_type_path(P, T, TT), ( V \= init(_), ir_io_aggr(TT), \+ ir_io_whole(V, TT) -> ( TT = base(_, [struct(_, _)]), ccl_members_of(TT, Ms) -> ccl_init_at(Ms, 0, I) ; I = 0 ), append(P, [I], P1), ir_io_descend(T, P1, V, NP) ; NP = P ).
 ir_io_desig(_, [], []).
 ir_io_desig(arr(_, El), [K|P], [at(int(K))|Ds]) :- !, once(ccl_resolve_type(El, E1)), ir_io_desig(E1, P, Ds).
 ir_io_desig(T, [I|P], [field(N)|Ds]) :- ccl_members_of(T, Ms), I1 is I + 1, ccl_nth(I1, Ms, member(MT, N, _)), atom(N), once(ccl_resolve_type(MT, M1)), ir_io_desig(M1, P, Ds).
@@ -9968,8 +9963,8 @@ ir_warn_mark(N) :- ( nb_current('$ir_warnings', Ws) -> length(Ws, N) ; N = 0 ).
 ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ), length(Ws, N), K is N - N0, K >= 0, length(New, K), append(New, Old0, Ws), !, ( ir_knr_taken(Name, Old0, Ks, Old) -> true ; Ks = [], Old = Old0 ),
     reverse(New, Fwd), ir_warn_split(Fwd, Now0, Late0), ( ccl_lang(cpp) -> ir_tdef_cpp(Name, Now0, Now1), ir_dmi_twice(Name, Late0, Late1), ir_ce_fn(Name, Now1, Late1, Now, Late) ; Now = Now0, Late = Late0 ),
     ( nb_current('$ck_return_warns', Rs0), atom(Name), select(Name-R, Rs0, Rs1) -> nb_setval('$ck_return_warns', Rs1), Rs = [R] ; Rs = [] ),
-    ( nb_current('$ccl_vecs', yes), member(w(psabi(_, _, _), _, _), Late) -> findall(W, ( member(W, Late), W = w(psabi(_, _, _), _, _) ), CGs), findall(W, ( member(W, Late), \+ W = w(psabi(_, _, _), _, _) ), Late1) ; CGs = [], Late1 = Late ),   % the code generation's own, after the rest (1.6.196, ir_psabi_on/0)
-    ( nb_current('$ccl_cut_fn', Name) -> append([Now, Ks], Fwd00) ; append([Now, Ks, Late1, Rs, CGs], Fwd00) ),   % the words that wait for an end that the run did not meet are not said (1.6.218, pp_cut/4)
+    ( nb_current('$ccl_vecs', yes), member(w(psabi(_, _, _, _), _, _), Late) -> findall(W, ( member(W, Late), W = w(psabi(_, _, _, _), _, _) ), CGs), findall(W, ( member(W, Late), \+ W = w(psabi(_, _, _, _), _, _) ), Late2) ; CGs = [], Late2 = Late ),   % the code generation's own, after the rest (1.6.196, ir_psabi_on/0)
+    ( nb_current('$ccl_cut_fn', Name) -> append([Now, Ks], Fwd00) ; append([Now, Ks, Late2, Rs, CGs], Fwd00) ),   % the words that wait for an end that the run did not meet are not said (1.6.218, pp_cut/4)
     ir_inst_lambdas(Name, Fwd00, Fwd0), ir_inst_marked(Fwd0, Name, Fwd1),
     (   ccl_lang(cpp), ir_warn_place(Name, N0, Fwd1, Old) -> true ; reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ).
 ir_warn_order(_, _).
@@ -12608,7 +12603,7 @@ ir_cpp_note_tags(Units) :- findall(N, ( ir_ut_own_item(Units, none, _, I), ir_cp
 %% ... the namespaces that a class declared only stands in, by its bare name
 ir_cpp_tag_path(C, Ps) :- nb_current('$ir_cpp_paths', L), member(C-Ps0, L), !, Ps = Ps0.
 ir_cpp_paths(Is, Ps, L) :- findall(C-Qs, ( member(I, Is), ( I = namespace(_, N, Js), atom(N), is_list(Js) -> append(Ps, [N], Ps1), ir_cpp_paths(Js, Ps1, L1), member(C-Qs, L1) ; Ps \== [], I = declare(_, base(_, [S])), compound(S), S =.. [K, C, none], memberchk(K, [struct, class, union]), Qs = Ps ) ), L).
-ir_cpp_tag_spelled(I, N) :- ck_sub_term(S, I), compound(S), ( S = struct(N, _) ; S = union(N, _) ; S = class(N, none) ; S = class(_, N, _, _) ), atom(N).
+ir_cpp_tag_spelled(I, N) :- ck_sub_term(S, I), compound(S), ( S = struct(N, _) ; S = union(N, _) ; S = class(N, none) ; S = class(_, N, _, _) ), atom(N), N \== anon.   % a record with no tag has no name to be incomplete (1.6.196): the C library's `div_t' beside the program's anonymous struct
 ir_cpp_tag_spelled(I, N) :- ck_sub_term(S, I), nonvar(S), S = class(_, C, _, Ms), atom(C), ir_cpp_tag_in(C, Ms, N).   % ... and a class that a class declares, by its key `C.N' (1.6.214)
 ir_cpp_tag_in(C, Ms, N) :- is_list(Ms), member(nested(base(_, [S])), Ms), ( S =.. [K, C0, none], memberchk(K, [struct, class, union]), atom(C0) -> atomic_list_concat([C, '.', C0], N) ; S = class(_, C0, _, Ms0), atom(C0), atomic_list_concat([C, '.', C0], C1), ir_cpp_tag_in(C1, Ms0, N) ).
 %% ... at a global's line where no function stands, at the function's where no statement's line does
