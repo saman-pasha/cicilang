@@ -2836,7 +2836,7 @@ cpp_nsh_tab(t, '$ccl_nsh_t').
 cpp_nsh_tab(v, '$ccl_nsh_v').
 cpp_nsh_tab(m, '$ccl_nsh_p').
 cpp_nsh_tab(s, '$ccl_nsh_s').
-cpp_nsh_open :- ccl_nm_open('$ccl_nsh_t'), ccl_nm_open('$ccl_nsh_v'), ccl_nm_open('$ccl_nsh_e'), ccl_nm_open('$ccl_nsh_m'), ccl_nm_open('$ccl_nsh_b'), ccl_nm_open('$ccl_nsh_p'), ccl_nm_open('$ccl_nsh_s'), ccl_nm_open('$ccl_nsh_x'), ccl_nm_open('$ccl_nsh_f'), nb_setval('$ccl_nsh_any', []), nb_setval('$ccl_nsh_used', []), nb_setval('$ccl_nsh_dep', []), nb_setval('$ccl_nsq', d([])), nb_setval('$ccl_nsh_ta', a(no)).
+cpp_nsh_open :- ccl_nm_open('$ccl_nsh_tf'), ccl_nm_open('$ccl_nsh_t'), ccl_nm_open('$ccl_nsh_v'), ccl_nm_open('$ccl_nsh_e'), ccl_nm_open('$ccl_nsh_m'), ccl_nm_open('$ccl_nsh_b'), ccl_nm_open('$ccl_nsh_p'), ccl_nm_open('$ccl_nsh_s'), ccl_nm_open('$ccl_nsh_x'), ccl_nm_open('$ccl_nsh_f'), nb_setval('$ccl_nsh_any', []), nb_setval('$ccl_nsh_used', []), nb_setval('$ccl_nsh_dep', []), nb_setval('$ccl_nsq', d([])), nb_setval('$ccl_nsh_ta', a(no)).
 cpp_nsh_text :- ccl_lang(cpp), \+ nb_current('$ccl_lib_unit', yes), ccl_prog_text.
 cpp_nsh_put(_, N, _) :- sub_atom(N, 0, _, _, '$'), !.   % (the read's own, `$rc_num')
 cpp_nsh_put(K, N, P) :- cpp_nsh_tab(K, T), ( ccl_nm_get(T, N, Ps) -> true ; Ps = [] ), ( memberchk(P, Ps) -> true ; ccl_nm_put(T, N, [P|Ps]), nb_getval('$ccl_nsh_any', A), ( memberchk(N, A) -> true ; nb_setval('$ccl_nsh_any', [N|A]) ) ).
@@ -2907,10 +2907,17 @@ cpp_nsh_value(K, N, As, L) :- cpp_nsh(v, N, Ps), \+ ( member(Pc, Ps), memberchk(
 cpp_nsh_base(Q, S0) :- ( cpp_nsh(t, Q, Ps), S0 = [tok(_, _, L)|_] -> cpp_nsh_fix(Q, Ps, X), cpp_nsh_add(base, X, Q, L) ; true ), ( ( Q = scoped(_, N) -> true ; N = Q ), atom(N), cpp_nsh_text -> ccl_nm_put('$ccl_nsh_b', N, yes) ; true ).
 cpp_nsh_adl(As) :- member(A, As), \+ ccl_use_lit_arg(A), \+ ( catch(ccl_type_of(A, T0), _, fail), nonvar(T0), catch(once(ccl_resolve_type(T0, T)), _, fail), ccl_is_arith(T) ), !.
 %% ... the first name of a path and a template's name before its arguments: a class's or a namespace's of a namespace, `Q::s', and a template's; a variable template's name has no correction
-cpp_nsh_tmpl(I, N) :- cpp_nsh_note(m, N), ( I = declaration(_, _, _, [var(_, T, _)|_]), T \= fn(_, _, _), atom(N), cpp_nsh_text -> ccl_nm_put('$ccl_nsh_x', N, yes) ; true ).
-cpp_nsh_seg(Mode, S0, [tok(_, _, L)|_], S, S) :- ( S0 = tmpl(N, _), cpp_nsh(m, N, Ps) -> ( ccl_nm_get('$ccl_nsh_x', N, _) -> X = none ; cpp_nsh_fix(N, Ps, X) ), ( Mode == type -> K = tmpl ; K = value ), cpp_nsh_add(K, X, N, L)
+cpp_nsh_tmpl(I, N) :- cpp_nsh_note(m, N), ( I = declaration(_, _, _, [var(_, T, _)|_]), T \= fn(_, _, _), atom(N), cpp_nsh_text -> ccl_nm_put('$ccl_nsh_x', N, yes) ; true ), ( atom(N), ccl_tmpl_is_fn(I), cpp_nsh_text -> ccl_nm_put('$ccl_nsh_tf', N, yes) ; true ).
+ccl_tmpl_is_fn(I) :- functor(I, function, _), !.
+ccl_tmpl_is_fn(declaration(_, _, _, [var(_, fn(_, _, _), _)|_])).
+cpp_nsh_seg(Mode, S0, [tok(_, _, L)|_], S, S) :- ( S0 = tmpl(N, _), cpp_nsh(m, N, Ps) -> ( Mode == expr, S = [tok(p, '(', _)|_] -> true ; cpp_nsh_tmpl_note(Mode, N, Ps, L) )
     ;   atom(S0), S = [tok(p, '::', _)|_], ( cpp_nsh(t, S0, Ps) -> \+ cpp_nsh_space(S0) ; cpp_nsh(s, S0, Ps) ) -> cpp_nsh_fix(S0, Ps, X), cpp_nsh_add(value, X, S0, L)
     ;   true ).
+cpp_nsh_tmpl_note(Mode, N, Ps, L) :- ( ccl_nm_get('$ccl_nsh_x', N, _) -> X = none ; cpp_nsh_fix(N, Ps, X) ), ( Mode == type -> K = tmpl ; K = value ), cpp_nsh_add(K, X, N, L).
+%% ... and a template's with arguments that is called: the namespace of a class among the call's arguments finds it, `get<2>(t)' over ns::T (C++20's P0846; clang++ takes it before C++20 with a warning), and a call with no
+%% argument has no correction (1.6.218)
+cpp_nsh_tcall(N, As, L) :- cpp_nsh(m, N, Ps), !, ( \+ ccl_nm_get('$ccl_nsh_tf', N, _) -> cpp_nsh_tmpl_note(expr, N, Ps, L) ; As == [] -> cpp_nsh_add(value, none, N, L) ; ( cpp_nsh_adl(As) -> true ; cpp_nsh_tmpl_note(expr, N, Ps, L) ), ( \+ ccl_std_at_least(20) -> ccl_say_note(L, 'use of function template name with no prior declaration in function call with explicit template arguments is a C++20 extension', ' [-Wc++20-extensions]', []) ; true ) ).
+cpp_nsh_tcall(_, _, _).
 %% ... a type's name before `::' that a namespace around has too, `b::b' in a beside the b of a::b (1.6.219; [basic.lookup.qual.general]/1)
 cpp_nsh_space(N) :- cpp_nsh_tab(s, T), ccl_nm_get(T, N, Ps), cpp_nsh_here(H0), ccl_ns_open_path(H0, H), member(P, Ps), cpp_nsh_seen(P, H, [], []), !.
 %% ... clang++ reads the path of a declarator's name twice
