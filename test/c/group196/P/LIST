@@ -36,3 +36,5 @@ tags|r|tags1.c|
 tags|w|tags1.c|-DK=1
 tags|w|tags1.c|-DK=2
 tags|w|tags1.c|-DK=3
+skipped|w|skipped1.c|
+implicitarm|w|implicitarm1.c|
