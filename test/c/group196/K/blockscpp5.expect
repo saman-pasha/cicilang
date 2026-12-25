@@ -1,2 +1,1 @@
 blockscpp5.cpp:1: error: not lowered yet: a lambda in a block (function f)
-cicilang: 1 error(s)
