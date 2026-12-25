@@ -1,4 +1,4 @@
-// the shapes of which the walk says no word, or not every word (1.6.169): a name that GCC does not know after a definition's
+// the shapes of which the walk said no word, or not every word, until 1.6.196 (1.6.169): a name that GCC does not know after a definition's
 // parameters; a vector's count that is a string (its error said since 1.6.191, two of the three lines); a list after a body that declares an object; a
 // bit-field whose width is no literal; a definition's list after a list on an earlier line
 int n2(int a) __attribute__((NSObject)) { return a; }
