@@ -627,4 +627,7 @@ COPIES = [
  ('H637', C, 'ck_new_nulls(Ys, _, Ns) :- \\+ ( member(X, Ys),', 'ck_new_nulls(Ys, _, Ns) :- fail, \\+ ( member(X, Ys),', g('nothrow1.cpp'), 'a new record whose members have initializers of their own is whole'),
  ('H638', C, '( member(expr(_, assign(_, member(_, N), V)), Ys), ck_null(V) ), Ns).', '( member(expr(_, assign(_, member(_, N), _)), Ys) ), Ns).', g('nothrow_bad3.cpp', 'nothrow_bad4.cpp'), '... holds nothing'),
  ('H639', C, 'ck_realloc_refine(E, live, St, St1), ck_gv_live(E, St1, StL).', 'ck_realloc_refine(E, live, St, StL).', g('gvcall_bad11.c'), 'a slot that a test finds not null holds nothing that a free is asked for'),
+ ('H640', 'library/ccl_cpp_deduce.pl', "cpp_indirect_ret(F, R) :- nb_getval('$cpp_in_lib', no), nonvar(F), ( F = member(_, M) ; F = arrow(_, M) ),", 'cpp_indirect_ret(F, R) :- fail, nonvar(F), ( F = member(_, M) ; F = arrow(_, M) ),', g('fnptrret1.cpp'), 'a reference that a call through a data member gives is no place'),
+ ('H641', C, 'ck_ref_rooted(addr(call(F, _))) :- catch(ck_callee_sig(F, fn(R, _, _)), _, fail),', 'ck_ref_rooted(addr(call(id(F), _))) :- atom(F), catch(ccl_declared(F, fn(R, _, _)), _, fail),', g('fnptrret1.cpp'), '... and its address is new memory'),
+ ('H642', C, '\\+ ( Fs == [], ck_temp_destroyed(if(0, id(F), S, none), _) ), !, ck_set_all', '!, ck_set_all', g('templib_bad1.cpp'), "a library string that is a statement's temporary ends nothing that was borrowed of it"),
 ]

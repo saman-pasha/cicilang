@@ -284,3 +284,5 @@ beside them, `for (...) clear(&r[i]); free(r);`, was refused (`'$ck_arr_frees'`)
 **The non-throwing new (found by an expression tree in C++).** Two `new (std::nothrow)` in a row were `owner live where a call may throw`, and so was any call in a `noexcept` function; a record whose members have initializers of their own, `new expr{k}`, was whole at its birth (`ck_new_nulls/3`). A fault of this round's own, which its C net did not show: the
 rule of a literal's plain pointers took a new-expression's list apart, and `newown1.cpp` was refused. H's C++ fixtures are in the net now.
 
+**A temporary string's characters, taken again.** The rule of a temporary's cleanup flag, moved before the rule of a class's temporary by another area's step, ended no borrow of a class with no own field: `const char *s = std::string(t).c_str(); std::puts(s);` was built (`templib_bad1.cpp`, which the lists on a helper showed). The flag's rule leaves such a class to the other.
+

@@ -613,4 +613,5 @@ COPIES = [
   ('A666', 'library/ccl_cpp_init.pl', '( I = init([item([], _)]), \\+ cpp_in_class_if(Ctx, cpp_dyn_scalar_type(T)) -> IV = I ; cpp_unbrace(I, IV) )', 'cpp_unbrace(I, IV)', ['statinit3.cpp'], "a record's and an array's braces around one item stay"),
   ('A668', 'library/ccl_cpp_eval.pl', 'cpp_eval_agg_init(obj(Ms), init([item([], E)]), Env0, Env, V) :- compound(E),', 'cpp_eval_agg_init(obj(Ms), init([item([], E)]), Env0, Env, V) :- fail, compound(E),', ['cxwhole1.cpp'], 'one value of the record itself in the braces, to the evaluator'),
   ('A669', 'library/ccl_cpp_eval.pl', 'cpp_eval_agg_kind(ET1, obj(Ms1)), Ms1 == Ms )', 'true )', ['cxwhole1.cpp'], "... of the record's own type"),
+  ('A670', 'library/ccl_cpp_stmt.pl', 'cpp_ctad_name(TN, TN) :- atom(TN), !, \\+ ( catch(ccl_tag(TN, Ms), _, fail), is_list(Ms) ).', 'cpp_ctad_name(TN, TN) :- atom(TN), !.', ['ownstd3.cpp'], "the program's plain struct of a library template's name deduces no arguments"),
 ]

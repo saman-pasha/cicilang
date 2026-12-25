@@ -42,7 +42,7 @@ def run(tree, it):
         x = open(x).read(); td = tempfile.mkdtemp(prefix='li', dir=pr.S + '/tmp'); c = [tree + '/bin/cicilang++'] if cpp else [tree + '/bin/cicilang', '--no-kb']
         try:
             if m == 'f':
-                s, w = pr.run(c + fl + ['-c', b, '-o', td + '/x.o'], d, e, 120); me = ['exit %s' % s] + pr.words(w); xs = ['exit 1'] + [q for q in x.split('\n') if q.strip()]
+                s, w = pr.run(c + fl + ['-c', b, '-o', td + '/x.o'], d, e, 120); me = ['exit %s' % s] + pr.words(w); xs = ['exit 1'] + [re.sub(r'^cicilang(\+*): ', r'clang\1: ', q) for q in x.split('\n') if q.strip()]
                 return (it, None, None) if me == xs else (it, xs, me)
             s, w = pr.run(c + fl + [b, '-lm', '-lpthread', '-o', td + '/x'], d, e, 400 if cpp else 120)
             if s != 0: return it, x.split('\n'), ['build: %s' % s] + pr.words(w)
