@@ -18,7 +18,7 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_reset('$cpp_ns_own'/1), cpp_reset('$cpp_ns_tag'/1),
     findall(F, ( member(unit(Is), Units0), cpp_own_flat([], Is, F) ), Fs), append(Fs, Flat0), ccl_flat_quals(Flat0, Flat),   % a qualified declarator's namespace is the item's (ccl_flat_quals)
     cpp_ns_members_note(Flat0),
-    findall(S, ( member(in(P0, _), Flat0), P0 \== c, member(S, P0), atom(S) ), NsL0), sort(NsL0, NsL), cpp_reset('$cpp_ns_names'/1), assertz('$cpp_ns_names'(NsL)),
+    findall(S, ( member(in(P0, _), Flat0), P0 \== c, member(S, P0), atom(S) ; member(unit(Is1), Units0), cpp_ns_blocks(Is1, S) ), NsL0), sort(NsL0, NsL), cpp_reset('$cpp_ns_names'/1), assertz('$cpp_ns_names'(NsL)),
     findall(A, ( member(in(_, AI), Flat0), cpp_alias_name_in(AI, A) ), As0), sort(As0, As), cpp_reset('$cpp_ns_alias'/1), assertz('$cpp_ns_alias'(As)),   % the namespace aliases' names, a block's too (1.6.193, cpp_ns_only/1)
     findall(N-NP, ( member(in(Path, I), Flat), ( catch(once(cpp_index_name(I, N)), _, fail) ; cpp_ns_enum_name(I, N) ; cpp_ns_union_name(I, N) ), atom(N), cpp_ns_named_path(Path, NP) ), Pairs0),   % an ENUM's tag and an unscoped enum's enumerators are names of the namespace too (0.127)
     sort(Pairs0, Pairs), findall(TyN-[], ( member(in([], typedef(_, TyVs)), Flat), member(var(TyN, _, _), TyVs), atom(TyN), member(TyN-TyP, Pairs), TyP \== [] ), TyPs), cpp_ns_named_as_ns(Flat, NsPs), append(NsPs, TyPs, TyPs1), append(TyPs1, Pairs, PairsT0), sort(PairsT0, PairsT),   % ... a file's typedef of the name of a namespace's function, object or class too (1.6.196): `typedef ns::S twice;' beside `ns::twice(int)', and `twice{k + 1}' called the function
@@ -564,6 +564,7 @@ cpp_rename_names(typedef(N), Map, typedef(K)) :- atom(N), memberchk(N-K, Map), !
 cpp_rename_names(tmpl(N, As), Map, tmpl(K, As1)) :- atom(N), memberchk(N-K, Map), !, cpp_rename_names(As, Map, As1).
 cpp_rename_names(base(Acc, N), Map, base(Acc, K)) :- cpp_base_access(Acc), atom(N), memberchk(N-K, Map), !.            % a BASE CLAUSE naming the colliding name (0.101): `struct D : Base' inside the deeper namespace is that namespace's Base
 cpp_rename_names(base(Acc, virtual(N)), Map, base(Acc, virtual(K))) :- cpp_base_access(Acc), atom(N), memberchk(N-K, Map), !.
+cpp_rename_names(class(N, none), Map, class(K, none)) :- atom(N), memberchk('$deep'-yes, Map), memberchk(N-K, Map), !.   % ... `class U u;' of a local class (1.6.214)
 cpp_rename_names(E, Map, E1) :- functor(E, F, 2), memberchk(F, [struct, union, class, enum]), arg(2, E, none), arg(1, E, N), atom(N), memberchk(N-K, Map), ( memberchk('$deep'-yes, Map) -> true ; catch('$cpp_ns_tag'(K), _, fail) ), !, E1 =.. [F, K, none].   % a LOCAL struct or union named by its ELABORATED specifier, `struct P p' and `sizeof(union U)' (0.201), and a namespace's class or enumeration of a collided name (1.6.214; [basic.lookup.elab]/2, `$cpp_ns_tag'/1): `namespace n { struct T { long b; }; struct T t; }' beside a file's T was the file's, `no member named 'b''
 cpp_rename_names(template(L, TPs, I), Map, template(L, TPs1, I1)) :- nb_current('$cpp_nsrw_at', at(_)), is_list(TPs), Map \== [], !, findall(P, member(tparam(_, P, _), TPs), Ps), findall(N-K, ( member(N-K, Map), \+ memberchk(N, Ps) ), Map1), cpp_rename_names(TPs, Map1, TPs1), cpp_rename_names(I, ['$tps'-Ps|Map1], I1).   % a template's parameters hide the namespace's names too (1.6.214)
 cpp_rename_names(T, Map, T2) :- functor(T, F, _), memberchk(F, [function, method, ctor, ctor_def, dtor_def, lambda, class, struct]), !,
@@ -678,6 +679,8 @@ cpp_ns_item_name(declare(_, B), N) :- !, cpp_ns_type_name(B, N).
 cpp_ns_item_name(_, _) :- fail.
 cpp_ns_type_name(ptr(_, T), N) :- !, cpp_ns_type_name(T, N).
 cpp_ns_type_name(base(_, Ss), N) :- is_list(Ss), member(S, Ss), compound(S), ( S = struct(N, _) ; S = union(N, _) ; S = class(_, N0, _, _), ( N0 = tmpl(N, _) -> true ; N = N0 ) ; S = enum(N, _) ; S = enum_class(N, _) ; S = enum(_, Es), is_list(Es), member(enumerator(N, _), Es) ).
+%% ... each namespace that a block opens, one with nothing in it too (1.6.214): `n::m::y' over `namespace n { namespace m { } }' was asked of no namespace m
+cpp_ns_blocks(Is, N) :- is_list(Is), member(I, Is), ( I = namespace(_, N0, Js) -> ( atom(N0), N0 \== anon, N = N0 ; N0 = inline(N), atom(N) ; cpp_ns_blocks(Js, N) ) ; ( I = extern_c(_, Js1) ; I = include(_, _, file(_, raw, unit(Js1))) ), cpp_ns_blocks(Js1, N) ).
 %% ... the unit's namespace P, by its last segments, has no N, and Q is the path of one that has it
 cpp_ns_lacks(P, N, Q) :- nb_current('$cpp_in_lib', no), atom(N), cpp_ns_only(P), findall(S, ( member(S, P), S \== global ), NP), NP \== [], \+ ( catch('$cpp_ns_alias'(Al), _, fail), member(S1, NP), memberchk(S1, Al) ),
     catch('$cpp_ns_has'(_, N), _, fail), findall(R, ( '$cpp_ns_has'(R, _), append(_, NP, R) ), Rs0), sort(Rs0, Rs), Rs = [_|_], \+ ( member(R1, Rs), ( '$cpp_ns_has'(R1, N) ; '$cpp_ns_open'(R1) ) ), \+ '$cpp_ns_open'(NP), \+ catch(cpp_ns_key(P, N, _), _, fail),

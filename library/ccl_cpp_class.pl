@@ -68,7 +68,7 @@ cpp_array_bound_n(arr(B, _), N) :- ( ccl_const_eval(B, N) -> true ; cpp_refuse(0
 %% class as a lazy function of the header (noted by its word for an operator, emitted where it is called), a plain
 %% one in the PROGRAM's class declared as a file-scope function is and EMITTED WITH THE CLASS ('$cpp_friends').
 cpp_register_class(L, C, Bases, Ms0) :- cpp_register_class(struct, L, C, Bases, Ms0).
-cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_note_cmp_parts(C, Bases, Ms0), nb_setval('$cpp_norm_bases', Bases), cpp_split_friends(Ms0, Ms1, Friends),
+cpp_register_class(K, L, C, Bases, Ms0) :- cpp_auto_member_check(K, L, Ms0), cpp_note_access(K, C, Ms0), cpp_note_access_at(K, L, C, Ms0), cpp_note_base_access(K, C, Bases), cpp_note_cmp_parts(C, Bases, Ms0), nb_setval('$cpp_norm_bases', Bases), cpp_split_friends(Ms0, Ms1, Friends),
     cpp_registering(C, ( ( Friends == [] -> cpp_register_class__(K, L, C, Bases, Ms1) ; cpp_friends_pending(C, cpp_register_class__(K, L, C, Bases, Ms1)) ),
     cpp_register_friends(C, Friends), cpp_declare_later(C) )).
 %% A FRIEND THAT AN INSTANCE DEFINES IS WALKED WHERE THE CLASSES THAT ASKED FOR THE INSTANCE ARE COMPLETE ([temp.inst]/3; 1.6.214): `template <class D> struct Cmp { friend bool
@@ -118,6 +118,36 @@ cpp_auto_waits(error(not_lowered(_), _), C, Ret0, Rec) :- cpp_auto_result(Ret0),
 %% `A::e1' of a private section built)
 cpp_note_access(K, C, Ms) :- nb_getval('$cpp_in_lib', no), atom(C), !, ( K == class -> A0 = private ; A0 = public ), nb_setval('$cpp_acc_label', no), cpp_note_access_(Ms, C, A0).
 cpp_note_access(_, _, _).
+%% ... AND WHERE EACH MEMBER HAS ITS ACCESS (1.6.214): clang++'s note of a member named where its access forbids it, `declared private here' at the
+%% member's line, `implicitly' where no access specifier stands before it, '$cpp_acc_at'(Class, Name, Access, Implicit, Line); and each
+%% constructor's own access, '$cpp_ctor_acc', since an overloaded name's is its most open one: `P q(1.5);' over a public P(int) and a private P(double)
+cpp_note_access_at(K, L, C, Ms) :- nb_getval('$cpp_in_lib', no), atom(C), is_list(Ms), !, ( K == class -> A0 = private ; A0 = public ), retractall('$cpp_ctor_acc'(C, _, _, _, _)), cpp_note_access_at_(Ms, L, C, A0, implicitly).
+cpp_note_access_at(_, _, _, _).
+cpp_note_access_at_([], _, _, _, _).
+cpp_note_access_at_([M|Ms], L, C, A0, I0) :- ( M = access(A) -> A1 = A, I1 = explicitly ; A1 = A0, I1 = I0, ( A0 \== (public), cpp_acc_line(M, L, N, ML) -> assertz('$cpp_acc_at'(C, N, A0, I0, ML)) ; true ),
+        ( M = ctor(CL, _, Ps, _, _) -> assertz('$cpp_ctor_acc'(C, CL, Ps, A0, I0)) ; true ) ), cpp_note_access_at_(Ms, L, C, A1, I1).
+cpp_acc_line(member(T, N, _), L, N, ML) :- atom(N), !, cpp_member_line(L, N, T, ML).
+cpp_acc_line(method(ML, _, _, N, _, _, _), _, N, ML) :- ( atom(N) ; N = operator(_) ), !.
+cpp_acc_line(ctor(ML, _, _, _, _), _, '$ctor', ML) :- !.
+cpp_acc_line(dtor(ML, _, _), _, '$dtor', ML) :- integer(ML), !.
+cpp_acc_line(template(_, _, M), L, N, ML) :- cpp_acc_line(M, L, N, ML).
+cpp_acc_noted(C, N, A, gnotes([n(line(L), [W])])) :- ( N = ctor(L, I) -> true ; ( N == '$dtor_call' -> M = '$dtor' ; M = N ), catch('$cpp_acc_at'(C, M, A, I, L), _, fail) ), integer(L), !, cpp_acc_words(I, A, W).
+cpp_acc_words(I, A, W) :- ( I == implicitly -> atomic_list_concat(['implicitly declared ', A, ' here'], W) ; atomic_list_concat(['declared ', A, ' here'], W) ).
+%% THE CONSTRUCTOR THAT THE ARGUMENTS CHOOSE IS ASKED ITS ACCESS (1.6.214; [class.access]/4, [class.ctor]): `C c;', `C a[2];', `C();' and `P q = p;' of the
+%% program's class whose chosen constructor is private or protected are clang++'s `calling a private constructor of class 'C''; each built where another (a field's special members are cpp_ctor_part_inacc/6's)
+%% constructor of the class was public. A derived class's own bases are asked by none
+cpp_ctor_access_check(C, Args) :- atom(C), nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_base_ctor', yes), \+ nb_current('$cpp_memberwise', yes), \+ ( nb_current('$cpp_base_ctor', field), ( Args == [] -> true ; Args = [A9], catch(cpp_class_of_type_of(A9, D9), _, fail), cpp_class_fits(D9, C) ) ), catch('$cpp_ctor_acc'(C, _, _, A0, _), _, fail), A0 \== (public), is_list(Args), \+ cpp_class_prvalue_arg(C, Args), !,
+    length(Args, N), findall(Qs-Ps, ( '$cpp_ctor_acc'(C, L, Ps, A, I), Qs = [q(L, A, I)], cpp_arity_fits(Ps, N) ), All),
+    (   catch(cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, All), cpp_args_fit(Ps, Args) ), [C1|Cs]), ( Cs == [] -> C1 = Q1-_ ; cpp_pick_q([C1|Cs], Args, Q1-_) ) )), error(not_lowered(_), _), fail), Q1 = [q(L1, A1, I1)], A1 \== (public),
+        cpp_acc_closed(C, A1)
+    ->  ( nb_current('$cpp_base_ctor', field) -> cpp_refuse_prog(part_ctor_access(field, A1, C)) ; cpp_refuse_prog(access(A1, C, ctor(L1, I1))) )
+    ;   true ).
+cpp_ctor_access_check(_, _).
+%% ... whether the code that is walked may not name a member of access A of C, one that '$cpp_acc' holds for N
+cpp_acc_closed(C, N, A) :- atom(C), catch('$cpp_acc'(C, N, A), _, fail), cpp_acc_closed(C, A), !.
+cpp_acc_closed(C, A) :- nb_getval('$cpp_in_lib', no), A \== (public), cpp_body_ctx(BC), \+ cpp_may_access(BC, C, A, '$ctor', none), \+ ( cpp_class_ctx(CC), CC \== BC, cpp_may_access(CC, C, A, '$ctor', none) ).
+%% ... and a delete's destructor, which clang++ says as a call
+cpp_delete_access(Ctx, C) :- catch(cpp_check_access(Ctx, C, '$dtor'), error(not_lowered(access(A, O, '$dtor')), W), throw(error(not_lowered(access(A, O, '$dtor_call')), W))).
 cpp_note_access_([], _, _).
 cpp_note_access_([M|Ms], C, A0) :- ( M = access(A) -> A1 = A, nb_setval('$cpp_acc_label', yes) ; cpp_access_decl(M, C, A0), A1 = A0 ), cpp_note_access_(Ms, C, A1).
 cpp_access_decl(member(base(_, [S]), anon, _), C, A) :- ( S = struct(anon, Ns) ; S = union(anon, Ns) ), is_list(Ns), !, cpp_note_access_(Ns, C, A).   % an anonymous aggregate's members are the holder's, under the section's access
@@ -175,7 +205,7 @@ cpp_check_access_obj(Ctx, C, N) :- cpp_check_access(Ctx, C, N, obj(C)).
 %% with no word; clang++'s `member 'x' found in multiple base classes of different types', and `non-static member 'r' found in multiple base-class subobjects of type 'R':' where one class
 %% is a base twice, with each path. The class's own declaration hides its bases', a using-declaration's among them, and one in a class hides a virtual base's; a static member, a
 %% type and an enumerator are one in several subobjects. The program's classes: a library's base declares none here
-cpp_check_ambiguous(C, N) :- ( nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ memberchk(N, ['$ctor', '$dtor']), cpp_lookup_set(C, N, Es0), Es0 = [_, _|_], cpp_lookup_kept(Es0, Es), cpp_ambiguous_word(C, N, Es, W)
+cpp_check_ambiguous(C, N) :- cpp_rc_pend_say(C), ( nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ memberchk(N, ['$ctor', '$dtor']), cpp_lookup_set(C, N, Es0), Es0 = [_, _|_], cpp_lookup_kept(Es0, Es), cpp_ambiguous_word(C, N, Es, W)
     -> ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, W) ; true ).
 cpp_lookup_set(C, N, [e(C, [])]) :- '$cpp_acc'(C, N, _), !.
 cpp_lookup_set(C, N, Es) :- ( cpp_lib_class(C) -> Bs = [] ; catch(cpp_bases_written(C, Bs), _, fail) -> true ; Bs = [] ), findall(e(X, [h(C, B)|P]), ( member(B-_, Bs), atom(B),   % as written, no primary virtual base that the layout moved
@@ -189,9 +219,6 @@ cpp_ambiguous_word(_, N, Es, W) :- Es = [e(X, _)|Es1], Es1 \== [],
     ;   cpp_object_member(X, N), findall(PT, ( member(e(_, P), Es), ir_path_text(P, PT) ), PTs), W = member_ambiguous_objects(N, X, PTs) ), !.
 cpp_once_each([], _, []).
 cpp_once_each([X|Xs], S, Ys) :- ( memberchk(X, S) -> Ys = Ys1 ; Ys = [X|Ys1] ), cpp_once_each(Xs, [X|S], Ys1).
-%% ... a name that a class of the program and its bases declare nowhere, `Tok::Nope' (1.6.214): clang++'s `no member named 'Nope' in 'Tok'', where it was `not lowered yet: undeclared('Tok.Nope')'
-cpp_no_such_member(C, N, S) :- nb_getval('$cpp_in_lib', no), atom(C), atom(N), cpp_own_bases(C), catch(cpp_class(C, _), _, fail), cpp_lookup_set(C, N, []), atomic_list_concat([C, '.', N], K), \+ catch(ccl_declared(K, _), _, fail), \+ catch(cpp_has_member(C, N), _, fail), dr_class_spelled(C, S).
-cpp_own_bases(C) :- \+ cpp_lib_class(C), cpp_bases_written(C, Bs), forall(member(B-_, Bs), ( atom(B), cpp_own_bases(B) )).
 %% ... a data member that is not static, or a function of the name that is not
 cpp_object_member(X, N) :- ( cpp_data_member(X, N, []) -> true ; cpp_class(X, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, N, _, _, _), Ms), \+ memberchk(static, Qs) ), !.
 cpp_check_access(Ctx, C, N, Obj) :- cpp_check_ambiguous(C, N),
