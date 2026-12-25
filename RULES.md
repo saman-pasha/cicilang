@@ -7427,7 +7427,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   each caught. (1.6.130)
 - **OPERATORS ON INSTANCES, PART 4: A LITERAL ZERO, THE TYPED RELATIONS, AN ELEMENT'S COMPOUND ASSIGNMENT** (1.6.132;
   what the records of a unique_ptr and of the operators left): A LITERAL ZERO IS A NULL POINTER CONSTANT (C17 6.3.2.3/3,
-  [conv.ptr]/1; `ccl_arg_type_words/2`): after the word of its own type an operand that is the literal `0` asks the
+  [conv.ptr]/1; `ccl_arg_type_words/2`): after the word of its own type an operand that is the literal `0`, or C++'s `NULL` (`ccl_gnu_null/1`, 1.6.218), asks the
   function of a pointer to void, NULL's word -- `nullptr` is no word of C17 --, so `p == 0` and `0 != p` over a
   unique_ptr and a shared_ptr are `_eq_ptr_void`, where they were refused, `the operator == of unique_ptr_int takes an
   object of unique_ptr_int`; a type macro that defines `_eq_int` keeps it, since the type's own word goes first. `<=`

@@ -4940,7 +4940,7 @@ ccl_inst_call_miscount(N0, TN, Ps, K) :- length(Ps, N),
 ccl_arg_type_words(B, Ws) :-
     ( nb_current('$ccl_instances', [_|_]) -> ccl_iop_type_of(B, T0) ; catch(ccl_type_of(B, T0), _, fail) ), T0 \== unknown, ( T0 = ref(_, T1) -> true ; T0 = rref(_, T1) -> true ; T1 = T0 ),
     catch(ccl_decay(T1, T2), _, fail), ccl_strip_quals(T2, T),
-    findall(W, ccl_arg_type_word(T, W), Ws0), ( B == int(0) -> append(Ws0, [ptr_void], Ws1) ; Ws1 = Ws0 ),   % A LITERAL ZERO IS A NULL POINTER CONSTANT TOO (1.6.132; C17 6.3.2.3/3, [conv.ptr]/1): after its own type's word it asks NULL's, a pointer to void's -- `nullptr' is no word of C17 --, so `p == 0' over a unique_ptr is its `_eq_ptr_void', and `b == 0' over a bitset stays its `_eq_int'
+    findall(W, ccl_arg_type_word(T, W), Ws0), ( ( B == int(0) ; ccl_gnu_null(B) ) -> append(Ws0, [ptr_void], Ws1) ; Ws1 = Ws0 ),   % C++'s NULL, `__null', too (1.6.218). A LITERAL ZERO IS A NULL POINTER CONSTANT TOO (1.6.132; C17 6.3.2.3/3, [conv.ptr]/1): after its own type's word it asks NULL's, a pointer to void's -- `nullptr' is no word of C17 --, so `p == 0' over a unique_ptr is its `_eq_ptr_void', and `b == 0' over a bitset stays its `_eq_int'
     ccl_arg_words_once(Ws1, [], Ws), Ws \== [].
 ccl_arg_type_word(T, W) :- nb_current('$ccl_instances', [_|_]), ccl_iop_inst_type(T, W).
 ccl_arg_type_word(T, W) :- catch(ccl_type_word(T, W), _, fail).
