@@ -86,6 +86,11 @@ def main():
                     if x is not None or (x is None and y is not None):
                         say('CAUGHT', c, os.path.basename(q[2]), what[:90]); return
                 if not again and not any(re.search(r'ccl_(syntax|include|pp|cpp|xid|infer|ir|check|driver)', f) for _ in (0,)): break
+            pre = {re.sub(r'\d*$', '', os.path.splitext(os.path.basename(x))[0]) for x in fxs}; top = {y[1].split('|')[0] for y in its if not isinstance(y, str)}   # ... and by the other lines of its topic and of its fixtures' names: one that catches it is the copy's fixture
+            had = {id(y) for y in its}; more = [y for y in L if y[2] and id(y) not in had and (y[0] == a and y[1].split('|')[0] in top and y[1].split('|')[0] != 'mended' or re.sub(r'\d*$', '', os.path.splitext(os.path.basename(y[2][2]))[0]) in pre)][:40]
+            for it in more:
+                q = it[2]; q = (q[0], q[1], q[2].replace(T, w), q[3]); _, x, y = lists.run(w, (it[0], it[1], q))
+                if x is not None or (x is None and y is not None): say('CAUGHT', c, os.path.relpath(it[2][2], T), 'FOUND ' + what[:80]); return
             say('MISSED', c, ','.join(fxs), what[:120])
         except Exception as e: say('BAD', c, '-', repr(e)[:160])
         finally:

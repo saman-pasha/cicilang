@@ -41,4 +41,12 @@ COPIES = [
  ('M52', 'library/ccl_cpp_expr.pl', "cpp_nx_callee_value(Ctx, call(member(X, M), As), V), !, V == false.   % ... a member template's", "fail.   % ... a member template's", ['test/c/group207/R/mm_nxmember.cpp'], "a member template's noexcept by the call's instance"),
  ('M53', 'library/ccl_recover.pl', "( cpp_rc_body_word(W) -> true ; ( nb_current('$cpp_rc_softk', Sk)", "( fail -> true ; ( nb_current('$cpp_rc_softk', Sk)", ['test/c/group196/J/listassign1.cpp'], "a constructor's return is its body's word"),
  ('M54', 'library/ccl_driver.pl', 'atomic_list_concat([V], VA), once(sub_atom(S, B1, _, _, VA))', 'fail, B1 = 0', ['test/c/group196/J/dmifault1.cpp'], "two members' words of one line"),
+ ('M55', 'library/ccl_cpp_expr.pl', "cpp_new_expr(Ctx, _, [], new_at([P], N0), _) :- nb_getval('$cpp_in_lib', no),", 'cpp_new_expr(Ctx, _, [], new_at([P], N0), _) :- fail,', ['test/c/group207/R/mm_pn1.cpp'], 'a placement new that nothing declares'),
+ ('M56', 'library/ccl_cpp_expr.pl', '\\+ ( catch(dr_file_tokens(F, Ts), _, fail), append(_, [tok(_, operator, _), tok(_, new, _)|_], Ts) ),', '', ['test/c/group207/R/mm_pn2.cpp'], "the program's own operator new"),
+ ('M57', 'library/ccl_cpp_template.pl', 'memberchk(Va, [false, true]),', 'Va == false,', ['test/c/group207/R/mm_sf1.cpp', 'test/c/group207/R/mm_sfauto.cpp'], 'an ellipsis orders nothing'),
+ ('M58', 'library/ccl_cpp_stmt.pl', "    ;   \\+ nb_getval('$cpp_in_lib', no), cpp_class_method(C, N, Qs, R0, Ps0, V0), cpp_in_class(", '    ;   cpp_class_method(C, N, Qs, R0, Ps0, V0), cpp_in_class(', ['test/c/group207/R/mm_l7.cpp', 'test/c/group207/R/mm_am1.cpp'], 'an overload of other qualifiers'),
+ ('M59', 'library/ccl_cpp_init.pl', 'cpp_note_cv(Qs, W2), W1 \\== W2 ->', 'cpp_note_cv(Qs, W2), W1 == nil ->', ['test/c/group207/R/mm_am1.cpp'], 'the qualifiers in the note'),
+ ('M60', 'library/ccl_syntax.pl', '( ccl_nc_through(E0, L, E) -> true ; E = E0 )', 'E = E0', ['test/c/group207/R/mm_cx2.cpp'], 'an element through a constexpr pointer'),
+ ('M61', 'library/ccl_syntax.pl', 'once(( member(Tk, St), arg(2, Tk, constexpr) ))', 'true', ['test/c/group207/R/mm_cx2.cpp'], 'the pointer is constexpr'),
+ ('M62', 'library/ccl_check.pl', "ck_ptr_write(_, N, W) :- nb_current('$ck_ix_on', yes), atom(N), !,", 'ck_ptr_write(_, N, W) :- fail, atom(N), !,', ['grow:ptrs'], 'one walk of the body'),
 ]
