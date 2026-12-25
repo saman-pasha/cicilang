@@ -10113,7 +10113,7 @@ ir_asm(ext(Qs, T, Os, Is, Cs, _), _) :-
 %% names none. One is said, the first, before the operands are lowered. Each was built, LLVM's own error at the object or none at all
 ir_asm_check(_, _, _, _, _, _) :- nb_current('$ir_quiet', yes), !.
 ir_asm_check(T, Os, Is, Cs, Ls, Ln) :- ir_asm_chk_outs(Os), ir_asm_chk_ins(Is, Os), findall(N, ( member(op(N, _, _), Os) ; member(op(N, _, _), Is) ), Ns0), findall(label(L), member(L, Ls), Ls1), append(Ns0, Ls1, Ns),
-    length(Ns, K0), findall(x, ( member(op(_, C, _), Os), sub_atom(C, _, _, _, '+') ), Ps), length(Ps, K1), K is K0 + K1, ir_asm_chk_tpl(T, K, Ns), ir_asm_chk_ties(Is, Os, T, Ns0), ir_asm_chk_clobbers(Os, Is, Cs), ir_asm_chk_names(Ns0, Ln).
+    length(Ns, K0), findall(x, ( member(op(_, C, _), Os), sub_atom(C, _, _, _, '+') ), Ps), length(Ps, K1), K is K0 + K1, ir_asm_chk_tpl(T, K, Ns), ir_asm_chk_widths(T, Os, Is, Ln), ir_asm_chk_ties(Is, Os, T, Ns0), ir_asm_chk_clobbers(Os, Is, Cs), ir_asm_chk_names(Ns0, Ln).
 ir_asm_say(Ws) :- atomic_list_concat(Ws, W), ir_fail(fault([W])).
 ir_asm_chk_outs([]).
 ir_asm_chk_outs([op(_, C, E)|Os]) :- atom_codes(C, Cs), ( ir_asm_out_kind(Cs, _) -> true ; ir_asm_say(['invalid output constraint \'', C, '\' in asm']) ), ir_asm_chk_out(E), ir_asm_chk_outs(Os).
@@ -10178,6 +10178,38 @@ ir_asm_chk_ref([C|Cs], K, _, Rs) :- C >= 0'0, C =< 0'9, !, ir_asm_digits([C|Cs],
 ir_asm_chk_ref([0'[|Cs], _, Ns, Rs) :- !, ( memberchk(0'], Cs) -> true ; ir_asm_say(['unterminated symbolic operand name in inline assembly string']) ), ir_asm_name(Cs, NCs, Rs),
     ( NCs == [] -> ir_asm_say(['empty symbolic operand name in inline assembly string']) ; true ), atom_codes(N, NCs), ( ( memberchk(N, Ns) ; memberchk(label(N), Ns) ) -> true ; ir_asm_say(['unknown symbolic operand name in inline assembly string']) ).
 ir_asm_chk_ref(_, _, _, _) :- ir_asm_say(['invalid % escape in inline assembly string']).
+%% ... ON arm64 A REGISTER OPERAND OF ANOTHER SIZE THAN ITS x REGISTER, named with no `w' and no `x' (1.6.214; clang's AArch64TargetInfo::validateConstraintModifier): `asm("add %0, %1"
+%% : "=r"(p) : "r"(p))' over an int is `value size does not match register size specified by the constraint and modifier' at the operand, each place of the template that names one,
+%% with the note `use constraint modifier "w"' at that place, a string's own line where the template has several; a tied operand's constraint is a digit and says none
+ir_asm_chk_widths(_, _, _, _) :- ir_arch(sysv), !.
+ir_asm_chk_widths(T, Os, Is, Ln) :- ir_asm_pieces(T, 0, Ps), Ps \== [], append(Os, Is, Ops), length(Ops, K), findall(J, ( nth0(J, Os, op(_, C, _)), sub_atom(C, _, _, _, '+') ), Pl),
+    findall(m(I, Off), ( member(p(Off, Rf, Md), Ps), \+ memberchk(Md, [0'x, 0'w]), ( Rf = n(A) -> nth0(I, Ops, op(A, _, _)) ; Rf < K -> I = Rf ; I1 is Rf - K, nth0(I1, Pl, I) ), nth0(I, Ops, op(_, C1, E)), ir_asm_narrow(C1, E) ), Ms), Ms \== [], !,
+    ( catch(ir_asm_places(Ln, T, TLs, OLs), _, fail) -> true ; TLs = [], OLs = [] ),
+    forall(member(m(I2, Of), Ms), ( ( nth0(I2, OLs, L1) -> true ; L1 = Ln ), ( ir_asm_tpl_line(TLs, Of, L2) -> true ; L2 = Ln ),
+        ir_say(L1, say('value size does not match register size specified by the constraint and modifier', ' [-Wasm-operand-widths]', [n(L2, 'use constraint modifier "w"')])) )).
+ir_asm_chk_widths(_, _, _, _).
+ir_asm_narrow(C, E) :- atom_codes(C, Cs0), ir_asm_bare(Cs0, [R|_]), memberchk(R, [0'r, 0'z]), catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_decay(T0, T), ccl_size_of(T, S) ), _, fail), integer(S), S > 0, S =\= 8.
+ir_asm_bare([C|Cs], Rs) :- memberchk(C, [0'=, 0'+, 0'&]), !, ir_asm_bare(Cs, Rs).
+ir_asm_bare(Cs, Cs).
+%% the template's places of an operand, p(Offset, Number or n(Name), Modifier)
+ir_asm_pieces([], _, []).
+ir_asm_pieces([0'%|Cs], I, Ps) :- !, ( Cs = [M|C1], ( M >= 0'a, M =< 0'z ; M >= 0'A, M =< 0'Z ), C1 = [_|_] -> Md = M, C2 = C1 ; Md = none, C2 = Cs ),
+    (   C2 = [D|_], D >= 0'0, D =< 0'9 -> ir_asm_digits(C2, Ds, Rs), number_codes(N, Ds), Ps = [p(I, N, Md)|Ps1]
+    ;   C2 = [0'[|C3] -> ir_asm_name(C3, NCs, Rs), atom_codes(A, NCs), Ps = [p(I, n(A), Md)|Ps1]
+    ;   Cs = [_|Rs] -> Ps = Ps1 ; Rs = [], Ps = Ps1 ), length([0'%|Cs], N0), length(Rs, N1), I1 is I + N0 - N1, ir_asm_pieces(Rs, I1, Ps1).
+ir_asm_pieces([_|Cs], I, Ps) :- I1 is I + 1, ir_asm_pieces(Cs, I1, Ps).
+%% the lines of the statement's strings, each with its length, and of its operands' expressions, read from the file's tokens
+ir_asm_places(Ln, T, TLs, OLs) :- nb_current('$ccl_src_file', F), dr_tok_file(F, Ts), append(_, [tok(_, W, L0)|R0], Ts), L0 >= Ln, memberchk(W, [asm, '__asm__', '__asm']), ir_asm_open(R0, R1), ir_asm_strs(R1, TLs, Cs, R2), Cs == T, !, ir_asm_opl(R2, 0, 0, OLs).
+ir_asm_open([tok(p, '(', _)|R], R) :- !.
+ir_asm_open([tok(_, W, _)|R0], R) :- memberchk(W, [volatile, '__volatile__', '__volatile', goto, inline, '__inline__', '__inline']), ir_asm_open(R0, R).
+ir_asm_strs([tok(str, V, L)|R0], [N-L|Ls], Cs, R) :- !, ( atom(V) -> atom_codes(V, C0) ; C0 = V ), length(C0, N), ir_asm_strs(R0, Ls, C1, R), append(C0, C1, Cs).
+ir_asm_strs(R, [], [], R).
+ir_asm_tpl_line([N-L|Ls], I, L1) :- ( I < N -> L1 = L ; I1 is I - N, ir_asm_tpl_line(Ls, I1, L1) ).
+%% ... Sec the section, the outputs' and the inputs' the first two; D the parentheses' depth
+ir_asm_opl([], _, _, []).
+ir_asm_opl([tok(p, P, _)|Ts], Sec, D, Ls) :- ( P == '(' -> ( D =:= 0, Sec > 0, Sec < 3, Ts = [tok(_, _, L)|_] -> Ls = [L|Ls1] ; Ls = Ls1 ), D1 is D + 1, ir_asm_opl(Ts, Sec, D1, Ls1)
+    ; P == ')' -> ( D =:= 0 -> Ls = [] ; D1 is D - 1, ir_asm_opl(Ts, Sec, D1, Ls) ) ; P == ':', D =:= 0 -> S1 is Sec + 1, ir_asm_opl(Ts, S1, D, Ls) ; P == '::', D =:= 0 -> S1 is Sec + 2, ir_asm_opl(Ts, S1, D, Ls) ; ir_asm_opl(Ts, Sec, D, Ls) ), !.
+ir_asm_opl([_|Ts], Sec, D, Ls) :- ir_asm_opl(Ts, Sec, D, Ls).
 %% ... an input tied to an output of another type: one domain, an integer or a pointer, or a floating one, and one size, or the smaller one named nowhere
 %% in the template, or a constant that is not
 ir_asm_chk_ties(Is, Os, T, Ns) :- length(Os, NO), nth0(J, Is, op(_, C, E)), atom_codes(C, Cs), ir_asm_tied(Cs, Os, I), nth0(I, Os, op(_, OC, OE)), J1 is NO + J,

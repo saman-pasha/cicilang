@@ -5411,6 +5411,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   (`ir_macho_dropped/1`), and in a type's place, `int f(int) [[gnu::section("x")]];`, it says nothing of Mach-O; protected visibility is
   `target does not support 'protected' visibility; using 'default'`. `darwin1.c`, `darwin2.c` and seven older fixtures under a Darwin
   target in `test/c/group196/C`.
+- AN ASM STATEMENT'S OPERANDS ON arm64 (1.6.214; clang's AArch64TargetInfo::validateConstraintModifier; `ir_asm_chk_widths/4`): an operand of the constraint
+  `r` or `z` is in an x register, so one of another size than 64 bits that the template names with neither `w` nor `x`, `asm("add %0,
+  %1" : "=r"(p) : "r"(p))` over an int, is `value size does not match register size specified by the constraint and modifier` at the
+  operand's line, once a place, with the note `use constraint modifier "w"` at the line of the string that names it. The lines are the
+  file's tokens' (`ir_asm_places/4`), the statement known by its whole template. `asmwidth1.c` in `test/c/group196/C`, on both machines.
 - CLANG'S `weak_import` (1.6.214; `ccl_layout_scan/1`, `ir_never_null_weak/2`): a function or an object that the unit declares so and does not
   define is `extern_weak` on every target, null where no other unit has it, and its address is a truth value with no word; it was a
   plain external symbol, and `nofn ? nofn(1) : -1` did not link. A definition's symbol is strong. `weakimp1.c`, `weakimp2.c` there.

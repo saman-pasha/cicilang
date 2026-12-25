@@ -739,3 +739,6 @@ darwin|w|bsetjmp2.c|--target=arm64-apple-macosx14
 weakimp|w|weakimp1.c|
 weakimp|w|weakimp1.c|--target=arm64-apple-macosx14
 weakimp|r|weakimp2.c|
+darwin|w|asmwidth1.c|--target=arm64-apple-macosx14
+darwin|w|asmwidth1.c|
+darwin|w|../J/asmops3.c|--target=arm64-apple-macosx14
