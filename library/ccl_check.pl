@@ -5293,9 +5293,24 @@ ck_register_items([I|Is], R0, Ln) :-
     ;   ( compound(I), arg(1, I, L), integer(L), \+ ck_sub_term(block(_), I), member(N, R2), ck_sub_term(A, I), nonvar(A), ck_register_use(A, N) -> Ln = L ; compound(I), ck_register_addr(I, R2, Ln) )   % (each statement's, 1.6.214)
     ;   ck_register_items(Is, R2, Ln) ).
 %% ... a parameter's too (1.6.214; C17 6.7.6.3/2), `int h(register int a) { return &a != 0; }', taken with no word: the read drops the word of a parameter, the function's own tokens have it
-ck_register_params(F, L, Ps, Rs) :- findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), Ns), Ns \== [], ( ccl_line_plain(L, Fl, L1) -> true ; nb_current('$ccl_src_file', Fl), L1 = L ), catch(dr_en_toks(Fl, Ts), _, fail),
-    append(_, [tok(id, F, LN), tok(p, '(', _)|R], Ts), integer(LN), LN >= L1, !, append(Hd, [tok(p, '{', _)|_], R), !, ( member(tok(_, register, _), Hd) -> true ; fail ), !, findall(N, ( append(_, [tok(_, register, _)|R1], Hd), once(( append(D, [tok(p, X, _)|_], R1), memberchk(X, [',', ')']) )), findall(M, ( member(tok(id, M, _), D), memberchk(M, Ns) ), Ms), Ms \== [], last(Ms, N) ), Rs).
+ck_register_params(F, L, Ps, Rs) :- findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), Ns), Ns \== [], ( ccl_line_plain(L, Fl, L1) -> true ; nb_current('$ccl_src_file', Fl), L1 = L ), catch(ck_register_file(Fl, Ds), _, fail),
+    member(rp(F, LN, Is), Ds), LN >= L1, L9 is L1 + 60, LN =< L9, !, findall(N, ( member(Js, Is), findall(M, ( member(M, Js), memberchk(M, Ns) ), Ms), Ms \== [], last(Ms, N) ), Rs).
 ck_register_params(_, _, _, []).
+%% ... the file's, found in one walk of its tokens (1.6.218): rp(Name, Line, Lists), a list a `register' of the parameters, the names between it and the parameter's end. Each function with a
+%% parameter read the whole file again, the square of a C file: 400 functions took 8 s, 1,600 two minutes
+ck_register_file(F, Ds) :- ( nb_current('$ck_regs', F0-D0), F0 == F -> Ds = D0 ; dr_en_toks(F, Ts), ( memberchk(tok(_, register, _), Ts) -> ck_register_walk(Ts, Ds) ; Ds = [] ), nb_setval('$ck_regs', F-Ds) ).
+ck_register_walk([], []).
+ck_register_walk([tok(id, N, L), tok(p, '(', _)|Ts], Ds) :- integer(L), !, ck_register_list(Ts, 1, Is, R), ( Is == [] -> Ds = Ds1 ; Ds = [rp(N, L, Is)|Ds1] ), ck_register_walk(R, Ds1).
+ck_register_walk([_|Ts], Ds) :- ck_register_walk(Ts, Ds).
+ck_register_list([], _, [], []).
+ck_register_list([tok(p, '(', _)|Ts], D, Is, R) :- !, D1 is D + 1, ck_register_list(Ts, D1, Is, R).
+ck_register_list([tok(p, ')', _)|Ts], D, Is, R) :- !, ( D =:= 1 -> Is = [], R = Ts ; D1 is D - 1, ck_register_list(Ts, D1, Is, R) ).
+ck_register_list([tok(_, register, _)|Ts], D, [Js|Is], R) :- !, ck_register_names(Ts, Js), ck_register_list(Ts, D, Is, R).
+ck_register_list([_|Ts], D, Is, R) :- ck_register_list(Ts, D, Is, R).
+ck_register_names([tok(p, X, _)|_], []) :- memberchk(X, [',', ')']), !.
+ck_register_names([tok(id, N, _)|Ts], [N|Ns]) :- !, ck_register_names(Ts, Ns).
+ck_register_names([_|Ts], Ns) :- !, ck_register_names(Ts, Ns).
+ck_register_names([], []).
 %% ... ANY PLACE OF ONE (1.6.214; clang's CheckAddressOfOperand and its array's decay): `&s.c', and an array that decays, `a[0]' and `g(a)' over `register int a[2]',
 %% whose elements' address C has not (6.3.2.1/3); `sizeof a' asks none, nor does a register struct's array
 ck_register_use(A, array(N)) :- !, ( A = id(N0), N0 == N -> fail ; ck_register_part(A, X), X = id(N0), N0 == N ).
