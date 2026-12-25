@@ -399,6 +399,8 @@ cpp_register_([template(L, TPs, Item0)|Is]) :- !,
 cpp_register_([deduction_guide(L, N, Ps, RT)|Is]) :- atom(N), !, cpp_template_name(deduction_guide(L, N, Ps, RT), G), cpp_template_put(G, [], deduction_guide(L, N, Ps, RT)), cpp_register_(Is).   % A GUIDE THAT IS NO TEMPLATE (1.6.111, cpp_ctad_args_/3)
 cpp_register_([function(L, Sto, Ret, N, Ps, V, Body)|Is]) :- atom(N), cpp_auto_params(Ps, 0, Ps1, TPs), TPs \== [], !,    % C++20: an abbreviated function template, a template of invented parameters
     cpp_template_put(N, TPs, function(L, Sto, Ret, N, Ps1, V, Body)), cpp_register_(Is).
+cpp_register_([declaration(L, Sto, B, [var(N, fn(Ret, Ps, V), I)])|Is]) :- atom(N), nb_getval('$cpp_in_lib', no), cpp_auto_params(Ps, 0, Ps1, TPs), TPs \== [], !,    % ... declared alone (1.6.219): `int f(auto x);' and a call of it were `not lowered yet: auto'
+    cpp_template_put(N, TPs, declaration(L, Sto, B, [var(N, fn(Ret, Ps1, V), I)])), cpp_register_(Is).
 cpp_register_([include(_, _, file(P, preprocessed, unit(Js)))|Is]) :- !, ( cpp_read_now_summarized(P, F) -> cpp_load_ast(F) ; cpp_index_header(Js) ), cpp_register_(Is).   % a library header, flattened: indexed by name, each item registered when a name is first asked for -- from the AST its read wrote, where there is one (0.218, below)
 cpp_register_([include(_, _, file(_, summary, summary(F)))|Is]) :- !, cpp_load_ast(F), cpp_register_(Is).              % served from its summary: its items from the AST file beside it (ccl_ast_write)
 cpp_register_([include(_, _, file(_, _, unit(Js)))|Is]) :- !, cpp_register_header(Js), cpp_register_(Is).   % a header read whole (the program's own): its classes and templates

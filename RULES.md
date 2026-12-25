@@ -11956,10 +11956,21 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   first base sub-object with storage, then each data member, an array element by element (`cpp_cmp_pieces`,
   `'$cpp_norm_bases'`). `cxx20cmp.cpp`, `defaultcmp2.cpp`. (0.93, 0.99)
 - A defaulted `<=>` answers the first non-zero `>` minus `<`, typed as the written class, else the members' common
-  category where `<compare>` is included, else `int` (`cpp_defaulted_ordering`). Under `partial_ordering` a floating
+  category (`cpp_defaulted_ordering`); with no `<compare>` an `auto` one is `cannot default 'operator<=>' because type
+  'std::strong_ordering' was not found; include <compare>` (1.6.219; it was an int). Under `partial_ordering` a floating
   piece is -127 (unordered) where a side is a NaN (`cpp_cmp_sign`). A defaulted `<=>` adds a defaulted `==` only where
   none is declared. `stdcompare.cpp`. (0.101, 0.103)
 - `a <=> b` on a class calls its `operator<=>`, else refuses `three_way_comparison_of_a_class(C)`. (0.42)
+- THE BUILT-IN `<=>` EVALUATES EACH OPERAND ONCE ([expr.spaceship], [intro.execution]; 1.6.219; `cpp_scalar_ordering/3`,
+  `cpp_spaceship_held/3`): the two comparisons that make its value named each operand twice, so that `nx() <=> nx()` called
+  nx four times, `i++ <=> 2` stepped i twice and `*p++ <=> *q++` each pointer twice, with no word, in every version since
+  0.101. An operand that has an effect is held in a variable; so are the two operands where they are one name, and an
+  integer beside a floating type, whose words were said twice. A NaN is told with no comparison of an operand with
+  itself. Its operands are asked (`cpp_spaceship_operands/2`): one bool, two enumerations and `nullptr` are `invalid
+  operands to binary expression`, a signed operand that the usual conversion narrows `argument to 'operator<=>' cannot be
+  narrowed from type 'int' to 'unsigned int'`, one name twice `self-comparison always evaluates to
+  'std::strong_ordering::equal'`. With no `<compare>` it is `cannot use builtin operator '<=>' because type
+  'std::strong_ordering' was not found; include <compare>`: it was an int. `spaceship1.cpp` to `spaceship4.cpp`. (1.6.219)
 
 ### Unions
 
@@ -14469,8 +14480,26 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 ### Where constraints are checked
 
 - `cpp_constraints_hold/3` checks EVERY `requires` entry of a head under the bindings, written or made for constrained
-  parameters; an unmet entry refuses `constraint_not_satisfied(N)`. Fixture: `test/cpp/concept_fail.cpp`, refused by
-  name. (0.42, 0.93)
+  parameters; an unmet entry refuses `constraint_not_satisfied(N)`, which the program's code says in clang++'s words
+  (below). Fixture: `test/cpp/concept_fail.cpp`. (0.42, 0.93)
+- WHY A CONSTRAINT DOES NOT HOLD (1.6.219; [temp.constr.constr], clang's DiagnoseUnsatisfiedConstraint;
+  `cpp_unsat_notes/4`, `cpp_unsat/6`): a call that no constrained template takes is `no matching function for call to 'f'`
+  with `candidate template ignored: constraints not satisfied [with T = S]` (`cpp_rc_unsat/7`), a class template's name
+  `constraints not satisfied for class template 'Box' [with T = double]` (`cpp_constraints_of/4`), a constrained auto
+  `deduced type 'double' does not satisfy 'Small'`, and a static assertion of a concept-id its message -- each with
+  clang's notes: of a conjunction the first part that fails, of a disjunction each, `because` and then `and`, of a pack's
+  each element that fails; a concept-id with its own expression after it; a requires-expression's first requirement that
+  fails, `'a + b' would be invalid: ...`, `may throw an exception`; an atom with its two values, `'sizeof(double) <= 4' (8
+  <= 4) evaluated to false`, or `substituted constraint expression is ill-formed: ...`. Each note stands at its token
+  (`cpp_unsat_place/3`, `dr_note_place/3`'s `ctok`). They were `not lowered yet: constraint_not_satisfied(...)`, and the
+  build stopped at the first. Fixtures `unsat1.cpp` to `unsat7.cpp` of `test/c/group196/E`. (1.6.219)
+- AN ATOM THAT IS ILL-FORMED UNDER ITS ARGUMENTS IS NOT SATISFIED ([temp.constr.atomic]/3; 1.6.219): `concept Has =
+  T::value` of an int stopped the build, `constraint_unknown`, and `sizeof(T) <= 4` of a void, GNU's 1, held with no word
+  (`cpp_req_fault/2`, `cpp_void_sized/2`). In the program's code. `unsat1.cpp`, `unsat5.cpp`. (1.6.219)
+- A REQUIREMENT OUTSIDE A TEMPLATE IS THE PROGRAM'S CODE ([expr.prim.req.general]/5; 1.6.219; `cpp_req_hard/3`): `bool b =
+  requires(S s) { s.foo(); };` of no template is `no member named 'foo' in 'S'`; it was false, with no word. A generic
+  lambda's and a template's own stay asked at their instances, one of a template that depends on no parameter too, which
+  clang++ refuses at the definition. `unsat7.cpp`. (1.6.219)
 - The checked heads: a class template at instantiation (`cpp_instantiate_class_`), each function template candidate
   (`cpp_signature_holds/7`), member and constructor template candidates, CTAD guides, a function template deduced from
   a target (`cpp_target_bindings`). On a candidate road a refusal drops the candidate. (0.42, 0.74)
@@ -14550,8 +14579,33 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   registered then, the program's own (`'$cpp_concept'`); a library concept's `auto` parameter compiles unchecked.
   (0.93)
 - A constrained `auto` variable is checked where its type is deduced (`cpp_constrained_ok` in `cpp_auto_deduce`,
-  `cpp_auto_bind`): `Number auto x = e`, `const Number auto &r = x`. Unmet, it refuses `constraint_not_satisfied(C)`.
-  Fixture: `test/cpp/constrained_fail.cpp`, refused by name. (0.93)
+  `cpp_auto_bind`): `Number auto x = e`, `const Number auto &r = x`. Unmet, it is `deduced type 'T' does not satisfy 'C'`
+  (1.6.219). Fixture: `test/cpp/constrained_fail.cpp`. (0.93)
+- A DEDUCED RESULT IS HELD TO ITS CONCEPT ([dcl.spec.auto.general]/2; 1.6.219; `cpp_ret_constrained/3`): `Small auto k() {
+  return 1.5; }`, a member function's, a function template's instance's and a lambda's `-> Small auto` were taken with no
+  word. The words stand at the declaration's line; a generic lambda's at its call's, where clang++ has the lambda's.
+  `unsat4.cpp`, `unsat5.cpp`. (1.6.219)
+- A CONSTRAINED PACK CONSTRAINS EACH ELEMENT ([temp.param]/11; 1.6.219; `ccl_tparam_c//3`): `template <Small... Ts>` took any
+  type, with no word; the head keeps `(Small<Ts> && ...)` now, in the program's text (a library header's pack is kept
+  alone, as before). `unsat1.cpp`, `unsat6.cpp`. (1.6.219)
+- AN `auto` PARAMETER UNDER A CONCEPT OF THE LIBRARY IS CONSTRAINED ([dcl.fct]/22; 1.6.219; `cpp_auto_params_/5`): `int
+  f(std::integral auto)` took a double, with no word, and beside `f(std::floating_point auto)` a call was ambiguous; the
+  program's own concepts alone were asked. AND AN ABBREVIATED TEMPLATE THAT IS DECLARED ALONE IS A TEMPLATE: `int late(auto
+  x);` before its definition, and a call of it, were `not lowered yet: auto`. `constrok3.cpp`. (1.6.219)
+- A CONCEPT-ID OR A VARIABLE TEMPLATE'S IN PARENTHESES IS A VALUE ([expr.cast]/1; 1.6.219; `ccl_cast_no_value//1`):
+  `static_assert((ok<int>));`, `bool b = (Small<int>);` and `(std::integral<char>) && x` were a cast's type and `syntax error:
+  could not read this item`, valid programs in every version. Where no operand can follow, the parentheses hold a value;
+  before a sign, `*`, `&` and `(`, a name that the file declares as a variable template or a concept does
+  (`'$ccl_vtmpls'`). `constrok1.cpp`, `constrok2.cpp`. (1.6.219)
+- WHAT FOLLOWS A REQUIREMENT'S ARROW IS A CONCEPT ([expr.prim.req.compound]; 1.6.219; `ccl_req_concept/2`): `{ a < b } ->
+  Boolean;` over a name that nothing declares, a class or a type was taken and held for every type; it is `expected
+  concept name with optional arguments`. A type requirement may name a type with no path, `requires { typename S; }`,
+  which was refused (`ccl_rc_typename/1`). `reqconcept1.cpp`, `unsat7.cpp`. (1.6.219)
+- A VARIABLE TEMPLATE WHERE A CONCEPT STANDS ([temp.names]; 1.6.219): `Small auto x = 1;` over `template <class T> constexpr
+  bool Small` is `use of variable template 'Small' requires template arguments` with its note, and declares no x; it was
+  `not lowered yet: concept_without_body('Small')`. A variable template of a type that nothing declares, `template <class
+  T> nosuch v = 1;`, was taken with no word (`cpp_rc_unk/5`): below C++20 `concept` is such a name. `vtunknown1.cpp` to
+  `vtunknown3.cpp`. (1.6.219)
 - A lambda's `requires`-clause, after its template parameters or its declarator, is read and dropped, never checked.
   (0.84)
 
@@ -19618,16 +19672,25 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `__builtin_coro_frame`) are LLVM's intrinsics (`ir_coro_builtin`). The embedded LLVM runs `default<O0>` at `-O0` too,
   for its CoroSplit (`module/ccl_llvm.cicili`). (0.108)
 - A promise with none of its members is refused at the first that clang++ asks, `initial_suspend` since 1.6.91
-  (`test/cpp/coro.cpp`); a result with no promise type refuses `coroutine_result(R)`. `cogenerator.cpp`, `cotask.cpp`,
+  (`test/cpp/coro.cpp`). `cogenerator.cpp`, `cotask.cpp`,
   `coeager.cpp`, `coawait.cpp`, `cotemplate.cpp` (C++20). (0.108)
 - A COROUTINE'S PROMISE IS ASKED IN CLANG++'S ORDER (1.6.91; [dcl.fct.def.coroutine]/5-/9; `cpp_coro_members_check/2`,
-  `cpp_coro_member_missing/6`, `cpp_first_co_return/3`): the program's promise class is asked for its members before the
+  `cpp_coro_member_missing/6`, `cpp_coro_member_late/5`): the program's promise class is asked for its members before the
   skeleton calls them, in the order that clang++ asks them -- `initial_suspend`, `final_suspend`, the first
   `co_return`'s `return_void` or `return_value`, `unhandled_exception`, `get_return_object` --, the two suspends,
   `unhandled_exception` and `get_return_object` at the function's line, `return_void` and `return_value` at the
   `co_return`'s: `no member named 'initial_suspend' in 'Task::promise_type'`, and a missing `unhandled_exception` is
   `'promise_type' is required to declare the member 'unhandled_exception()'`. They were named in the skeleton's order,
-  `get_return_object` first, by the lowering's `no member named`. A library's promise is not asked. (1.6.91)
+  `get_return_object` first, by the lowering's `no member named`. A library's promise is not asked. (1.6.91) After the
+  first of the two suspends that is not there each `co_return` whose member is missing is said at its line, and of the
+  last two `get_return_object` comes first (1.6.219). `corowords1.cpp`, `corowords4.cpp`.
+- A BODY THAT CAN BE NO COROUTINE (1.6.219; [basic.start.main]/3, [dcl.fct.def.coroutine]/3, clang's
+  ActOnCoroutineBodyStart; `cpp_coro_can/1`, `cpp_coro_promised/3`): main's is `'co_return' cannot be used in the 'main'
+  function`; in a file with no `<coroutine>` each of the three words is `std::coroutine_traits type was not found; include
+  <coroutine> before defining a coroutine`, where the promise's first member was asked; and a result with no promise_type
+  `this function cannot be a coroutine: 'std::coroutine_traits<T5>' has no member named 'promise_type'`. Below C++20
+  `co_return;` is `use of undeclared identifier 'co_return'; did you mean 'return'?` and read as `return;`, as clang++'s
+  correction has it. `corowords1.cpp` to `corowords3.cpp`. (1.6.219)
 - ... AT THE LINE OF ITS DECLARATOR (1.6.98; reader 251; `ccl_fn_line_note/2`, `'$ccl_fnlines'`): a function whose
   declarator stands on a later line than its item's first token, `Task` then `count() { co_return; }`, has its promise's
   members asked at the declarator's line, as clang++ names it; it was the result type's line. `driver.sh`'s checks.

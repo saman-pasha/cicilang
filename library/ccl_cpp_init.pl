@@ -821,8 +821,8 @@ cpp_auto_params_([P|Ps], K, [P1|Ps1], TPs, Rs) :-
     (   cpp_auto_in(T0, K, T1, K1)
     ->  atom_concat('$A', K1, A), ( D == none -> P1 = param(T1, N) ; P1 = param(T1, N, D) ),
         ( T0 = pack(_) -> Kind = pack ; Kind = type ), TPs = [tparam(Kind, A, none)|TPs1],   % `auto... xs' invents a template parameter PACK ([dcl.fct]/22; 0.132): it invented nothing, and `[](auto... s) { return 1L; }' failed the desugaring without a word -- zip_view's `size()' is `std::apply([](auto... __sizes) {...}, ...)'
-        (   cpp_auto_constraint(T0, C, As), '$cpp_concept'(C, _)
-        ->  R = tmpl(C, [base([], [typedef(A)])|As]), ( Kind == pack -> Rs = [fold('&&', R, dots)|Rs1] ; Rs = [R|Rs1] )   % `Number auto x' ([dcl.fct]/22): the invented parameter is constrained by it -- a concept the program declared; a library's is left to the library; `Number auto... xs' each element, a fold
+        (   cpp_auto_constraint(T0, C, As), ( '$cpp_concept'(C, _) -> true ; nb_getval('$cpp_in_lib', no), cpp_concept_known(C) )
+        ->  R = tmpl(C, [base([], [typedef(A)])|As]), ( Kind == pack -> Rs = [fold('&&', R, dots)|Rs1] ; Rs = [R|Rs1] )   % `Number auto x' ([dcl.fct]/22): the invented parameter is constrained by it -- a concept the program declared, and the library's in the program's code (1.6.219): `f(std::integral auto)' took a double, with no word; `Number auto... xs' each element, a fold
         ;   Rs = Rs1 )
     ;   P1 = P, K1 = K, TPs = TPs1, Rs = Rs1 ),
     cpp_auto_params_(Ps, K1, Ps1, TPs1, Rs1).
