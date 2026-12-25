@@ -22,3 +22,8 @@ autoconst|r|autoconst1.cpp|
 autoconst|w|autoconst2.cpp|
 autoconst|r|constdiff.cpp|
 nullarg|r|nullnondeduced.cpp|
+attrscope|w|attrscope1.cpp|-ferror-limit=0
+attrscope|w|attrscope2.cpp|-ferror-limit=0
+attrscope|w|attrscope3.cpp|-ferror-limit=0
+cmdfirst|w|cmdfirst.c|-DN=1 -DM=1 -DN=3
+cmdfirst|w|cmdfirst2.cpp|-DN=1 -DM=1 -DN=3
