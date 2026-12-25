@@ -7556,7 +7556,7 @@ ccl_member_decl(_, [friend(L, [friend_class(Q)])]) --> ccl_cpp, ccl_line(L), ccl
 %% difference_type operator-(const __bit_iterator &, const __bit_iterator &)', and at C++20 (`constexpr friend ...') the word `friend'
 %% was no first word of anything, the operator was never registered, and `std::bitset<N>::count()' met no_operator(-)
 ccl_member_decl(Env, [friend(L, M)]) --> ccl_cpp, ccl_line(L), ccl_member_prefix(Qs0), { Qs0 \== [] }, ccl_kw(friend), ccl_member_decl(Env, M0), !, { ccl_friend_quals(Qs0, M0, M) }.
-ccl_member_decl(Env, [friend(L, M)]) --> ccl_cpp, ccl_line(L), ccl_kw(friend), ccl_member_decl(Env, M), !.       % a friend function, declared or defined here; friend class X
+ccl_member_decl(Env, [friend(L, M)]) --> ccl_cpp, ccl_line(L), ccl_kw(friend), ccl_member_decl(Env, M), !, { ccl_friend_default(L, M) }.       % a friend function, declared or defined here; friend class X
 ccl_member_decl(_, [friend(L, [])]) --> ccl_cpp, ccl_line(L), ccl_kw(friend), !, ccl_skip_to_semi.
 %% a class-scope typedef, `typedef T value_type;' and `using value_type = T;': a typedef member, its names
 %% known to the members after it (the global env; a class's typedefs are C++'s, no struct of C has one)
@@ -8737,11 +8737,15 @@ ccl_param_default(T, N, param(T, N)) --> [].
 %% ... C++'S DEFAULT ARGUMENT HAS ITS WORDS AT THE PARAMETER, ONCE (1.6.214; clang's Sema::ActOnParamDefaultArgument): a shift's count, a comma, a logical operator's
 %% constant, an overflow and a side effect that is not evaluated said nothing at `int f(int k = 1 << 33);' and each at every call that took it, whose default is
 %% now its value (cpp_dflt_said/2); its conversion's word goes before them, a lambda's too; a member's own is the desugaring's (cpp_ce_member/2), whose place in its class the driver knows
-ccl_dflt_notes(_, _, init(_), _) :- !.
+%% ... a scalar parameter's braces round one item, `int c = {7}', are clang++'s `braces around scalar initializer' at the parameter (1.6.218); a call's argument had the word alone
+ccl_dflt_notes(L, T, init(Is), S) :- !, ( Is = [item([], X)], X \= init(_), ccl_prog_text, \+ ( ccl_use_in_tmpl, ck_sub_term(Y, T), nonvar(Y), Y = typedef(_) ), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) -> true ; ccl_is_arith(R) ) -> length(S, K), ccl_say_note(L, 'braces around scalar initializer', ' [-Wbraced-scalar-init]', []-K) ; true ).
 ccl_dflt_notes(L, T, E, S) :- compound(E),
     ( \+ ( nb_current('$ccl_cls_body', [B|_]), B \== none ), ccl_dflt_conv(T, E, W), nb_current('$ccl_file', F), atom(F), \+ nb_current('$ccl_lib_unit', yes) -> ccl_word_put([W], F, L, S, 4000) ; true ),
     ( cpp_dflt_folded(E, _) -> ccl_uneval_at(L, E, S), ccl_ovf_at(L, E, S), ccl_cfg_at(L, E, S), ccl_comma_at(L, E, S, file), ccl_shift_bools(L, E, S, [ops, cond], 4100) ; true ), !.
 ccl_dflt_notes(_, _, _, _).
+%% A FRIEND THAT IS ONLY DECLARED GIVES NO DEFAULT ARGUMENT (1.6.218; [dcl.fct.default]/4): `friend int f(S &, int z = 1);' was taken with no word
+ccl_friend_default(L, Ms) :- ( ccl_prog_text, is_list(Ms), member(M0, Ms), ( M0 = template(_, _, M) -> true ; M = M0 ), nonvar(M), M = method(L0, _, _, _, Ps, _, none), is_list(Ps), member(param(_, _, _), Ps)
+    -> ( integer(L0) -> L1 = L0 ; L1 = L ), ccl_here(F, _), ccl_refuse_on(F, L1, ['friend declaration specifying a default argument must be a definition']) ; true ).
 ccl_dflt_conv(T, E, W) :- catch(( ccl_resolve_type(T, RT), ccl_is_arith(RT), ccl_type_of(E, ET), ET \== unknown, ir_const_conv_word(E, ET, T, W) ), _, fail), nonvar(W), !.
 %% A PARAMETER OF FUNCTION TYPE IS A POINTER TO THE FUNCTION (1.6.171, reader 299; C17 6.7.6.3/8, "a declaration of a parameter
 %% as `function returning type' shall be adjusted to `pointer to function returning type'", [dcl.fct]/5): `int apply(int f(int),

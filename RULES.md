@@ -1966,6 +1966,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - C'S `[[_Noreturn]]` AND `[[___Noreturn__]]` ARE DEPRECATED (1.6.218; C23 6.7.13.7/4; `dr_uattr_noret/2`): `the
   '[[_Noreturn]]' attribute spelling is deprecated in C23; use '[[noreturn]]' instead`, at each, with the note of a macro
   that writes it; the `_Noreturn` that <stdnoreturn.h>'s macro makes of `[[noreturn]]` is excused. `noretattr1.c`.
+- A DEFAULT ARGUMENT'S BRACES ROUND A SCALAR'S ONE ITEM (1.6.218; `ccl_dflt_notes/4`): `int f(int c = {7})` is clang++'s
+  `braces around scalar initializer` at the parameter, once, as a call's `{4}` is at the call; a parameter of a template
+  parameter's type, a record's and `{}` say none. `defbrace1.cpp`. AND A FRIEND THAT IS ONLY DECLARED GIVES NO DEFAULT
+  ARGUMENT ([dcl.fct.default]/4; `ccl_friend_default/2`), a template's too: it was taken with no word. `frienddef1.cpp`.
 - A NUMBER THAT IS NO CONSTANT HAS THE NOTE OF EACH MACRO THAT WRITES IT (1.6.218; `pp_num_writers/3`): `#define Q 0x1.g` and `int
   x = Q;` say `expanded from macro 'Q'` after the error, the outer macro first; a number that the macro is given has none.
   `numnote1.c`, `numnote1.h`.
