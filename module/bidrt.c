@@ -354,6 +354,12 @@ static ccl_u128 ccl_bin_inf(int f, int neg) {
   return ccl_bin_sign(f, neg) | (ccl_mask(ccl_bexp(f)) << ccl_bfrac(f)) | (f == 2 ? (ccl_u128) 1 << 63 : 0);
 }
 static ccl_u128 ccl_bin_nan(int f, int neg) { return ccl_bin_inf(f, neg) | ((ccl_u128) 1 << (ccl_bfrac(f) - (f == 2 ? 2 : 1))); }
+/* A NaN'S PAYLOAD FROM ONE FORMAT TO ANOTHER (1.6.196; libbid's return_binary64_nan and its kin): the field's bits below the quiet
+   bit, its first bit on the other field's first, the rest cut or zero -- a decimal's field is 20, 50 or 110 bits --, and a
+   decimal's that is not canonical none, but a _Decimal32's as it stands, as libbid has them. (double) of a NaN of payload 5
+   was the NaN of none */
+static int ccl_bnanf(int f) { return f == 0 ? 22 : f == 1 ? 51 : f == 2 ? 62 : 111; }
+static int ccl_dnanf(int k) { return k == 0 ? 20 : k == 1 ? 50 : 110; }
 /* a binary float taken apart: its class (0 finite, 1 an infinity, 2 a NaN) and sign, the value m x 2^E */
 static int ccl_bin_get(int f, ccl_u128 b, int *neg, ccl_u128 *m, int *E) {
   int fb = ccl_bfrac(f), bias = ccl_bemax(f), ex = (int) ((b >> fb) & ccl_mask(ccl_bexp(f)));
@@ -397,7 +403,7 @@ static ccl_u128 ccl_dec_to_bin(int k, int f, ccl_u128 b) {
   int xn, cls, s, e;
   ccl_u128 c;
   cls = ccl_dec_get(k, b, &s, &e, &c);
-  if (cls >= 2) return ccl_bin_nan(f, s);
+  if (cls >= 2) return ccl_bin_nan(f, s) | ((k == 0 ? b & ccl_mask(20) : c) << (128 - ccl_dnanf(k)) >> (128 - ccl_bnanf(f)));
   if (cls == 1) return ccl_bin_inf(f, s);
   if (c == 0) return ccl_bin_sign(f, s);
   xn = ccl_bn_set(X, c);
@@ -423,7 +429,7 @@ static ccl_u128 ccl_bin_to_dec(int f, int k, ccl_u128 b) {
   int neg, E, cn, cls;
   ccl_u128 m;
   cls = ccl_bin_get(f, b, &neg, &m, &E);
-  if (cls == 2) return ccl_dec_nan(k, neg, 0);
+  if (cls == 2) return ccl_dec_nan(k, neg, (b & ccl_mask(ccl_bnanf(f))) << (128 - ccl_bnanf(f)) >> (128 - ccl_dnanf(k)));
   if (cls == 1) return ccl_dec_inf(k, neg);
   if (m == 0) return ccl_dec_pack(k, neg, 0, 0);
   while ((m & 1) == 0) { m >>= 1; E++; }

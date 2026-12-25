@@ -75,9 +75,43 @@ fg_root_file(F, Dir, RS, Ps) :-
     ),
     fg_root_calls(Ps, S, first),
     format(S, "~n    ).~n", []),
-    close(S),
+    close(S), fg_heads(F, Ps, Dir),
     length(Ps, K),
     format(RS, "~w ~w ~w~n", [Base, N, K]).
+
+%% A CHART LOADS THE REST OF THE COMPILER IN SHORT (1.6.218): of a file that it does not chart it asks which predicates the file
+%% defines and which tables its clauses declare as they run, and it read the library's ten megabytes for them, twice, and held each
+%% clause at once -- 110 s of a chart's 125, and past the stack's 2 GB for the largest five. Dir/heads/F declares each
+%% predicate that a file of the library defines, a predicate that is there and whose answer is not known: the chart analysed each through
+%% its clauses, the whole compiler in each chart; fg_declared_main(+Files, +Out) writes the tables, once, each `'$fg_declares' :- dynamic(N/A).'.
+%% test/flow.sh puts Dir/heads on the library path before the library
+fg_heads(F, Ps, Dir) :-
+    (   sub_atom(F, _, _, _, '/library/ccl_')
+    ->  fg_base_name(F, Base), atomic_list_concat([Dir, '/heads/', Base], Out), open(Out, write, S),
+        atom_concat('$fg_', Base, D), forall(member(N/A, Ps), format(S, "~q :- dynamic(~q/~w).~n", [D, N, A])),
+        close(S)
+    ;   true ).
+
+%% ... by cocolog's own reading of what a goal declares (library(flow/read)'s flow_goal_declares/2 and its kin), a term at a time, none
+%% kept: the first pass finds the goals that declare a written name and the program's own declarers, the second the declarers' calls
+:- dynamic('$fg_key'/1).
+:- dynamic('$fg_declarer'/4).
+fg_declared_main(Files, Out) :-
+    forall(member(F, Files), fg_declared_pass(one, F)),
+    forall(member(F, Files), fg_declared_pass(two, F)),
+    findall(K, '$fg_key'(K), Ks), msort(Ks, Ks1), open(Out, write, S),
+    forall(member(N/A, Ks1), format(S, "'$fg_declares' :- dynamic(~q/~w).~n", [N, A])),
+    close(S).
+fg_declared_pass(W, F) :- open(F, read, S), fg_declared_terms(S, W), close(S).
+fg_declared_terms(S, W) :- repeat, read_term(S, T, []), ( T == end_of_file -> ! ; fg_declared_term(W, T), fail ).
+fg_declared_term(W, (:- D)) :- !, forall(flow_body_goal(D, G), fg_declared_goal(W, none, G)).
+fg_declared_term(W, T) :- ( flow_scan_clause(T, none, c(_, _, H, B)) -> forall(flow_body_goal(B, G), fg_declared_goal(W, H, G)) ; true ).
+fg_declared_goal(one, H, G) :-
+    forall(( flow_goal_declares(G, Ks), member(K, Ks) ), fg_key(K)),
+    (   H \== none, nonvar(H), flow_goal_declarer(G, H, Sp) -> functor(H, N, A), assertz('$fg_declarer'(N, A, H, Sp)) ; true ).
+fg_declared_goal(two, _, G) :-
+    (   callable(G) -> functor(G, N, A), copy_term(G, G1), forall(( '$fg_declarer'(N, A, G1, Sp), flow_spec_keys(Sp, Ks), member(K, Ks) ), fg_key(K)) ; true ).
+fg_key(K) :- ( '$fg_key'(K) -> true ; assertz('$fg_key'(K)) ).
 
 %% A COPY HOLDS ASCII ALONE (1.6.207), an `x' for each character past it, so each column stays: the chart cuts a clause's text out of
 %% the file by stream_position/2, which counts bytes, and the file's codes are characters, so that after a comment with an accent
@@ -225,7 +259,7 @@ fg_findings(graph(_, Src, Panels, Ids, Docs), Fs) :-
     fg_discontiguous(Own, Src, KFsD),
     append([KFs0, KFsR, KFs1, KFs2, KFsD], KFs3),
     keysort(KFs3, KFs),
-    flow_number_findings(KFs, 1, Fs).
+    flow_number_findings(KFs, 1, Fs0), fg_called_all(Fs0, Panels, Fs).
 fg_panels([], _, []).
 fg_panels([P|Ps], K, Out) :- ( fg_panel(K, P) -> Out = [P|Out1] ; Out = Out1 ), fg_panels(Ps, K, Out1).
 fg_panel(own, panel(I, _, K, _, _, rows(_), _, _)) :- I > 0, memberchk(K, [user, dynamic]).
@@ -251,6 +285,16 @@ fg_splits([], _, _, _, []).
 fg_splits([K-I|KIs], Ix, Decl, Own, KFs) :-
     (   get_assoc(K, Ix, Cls), flow_disc_runs(K, Cls, Runs), Runs = [_, _|_], ( flow_twice_finding(K, I, Own, Cls, Runs, J, F) -> true ; \+ memberchk(K, Decl), flow_disc_finding(K, I, Own, Runs, J, F) )
     ->  KFs = [k(I, J, 0)-F|KFs1] ; KFs = KFs1 ), fg_splits(KIs, Ix, Decl, Own, KFs1).
+%% A DEAD CLAUSE IS DEAD FOR A CALL PATTERN, SO THE FINDING NAMES A CALL OF THAT PATTERN (1.6.218): its caller, the root where no other is
+fg_called_all([], _, []).
+fg_called_all([F0|Fs0], Panels, [F|Fs]) :-
+    (   F0 = finding(N, unreachable_clause, S, At, In, W, Text0, See), atom_concat(P0, _, At), member(panel(I, K, _, CM, _, _, _, _), Panels), flow_panel_id(I, PId), atom_concat(PId, '.c', P0),
+        fg_caller(Panels, K, CM, By)
+    ->  atomic_list_concat([Text0, ' -- called so in ', By], Text), F = finding(N, unreachable_clause, S, At, In, W, Text, See)
+    ;   F = F0 ),
+    fg_called_all(Fs0, Panels, Fs).
+fg_caller(Panels, K, CM, By) :- member(panel(_, K1, _, _, _, rows(Rows), _, _), Panels), K1 \== K, member(row(C, _, _, _, Nodes, _), Rows), fg_calls_so(Nodes, K, CM), !, ( catch(flow_pred_atom(K1, A), _, fail) -> true ; A = K1 ), format(atom(By), '~w, clause ~w', [A, C]).
+fg_calls_so(T, K, CM) :- compound(T), ( T = g(_, _, CM1, _, K1, _), K1 == K, CM1 == CM -> true ; T =.. [_|As], member(A, As), fg_calls_so(A, K, CM) ), !.
 fg_goal_findings([], []).
 fg_goal_findings([P|Ps], KFs) :- findall(Key-F, flow_goal_findings(P, Key, F), New), append(New, KFs1, KFs), fg_goal_findings(Ps, KFs1).
 

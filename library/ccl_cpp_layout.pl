@@ -34,7 +34,12 @@ cpp_pod_mark(C, D0, D) :- ( '$cpp_nonpod'(C) -> append(D0, ['$nonpod'], D) ; D =
 %% it, the argument stayed the call, keyed by its spelling (`ratio.1.callidpow10idfw'), and `ratio''s `__static_gcd' of
 %% unfolded terms made instances without end: every `std::chrono::hh_mm_ss', and with it `std::format' of a duration. Such
 %% a member is left as written in a first record, resolved, and the record put again (cpp_register_class_).
-cpp_member_types_now(C, Ms, Ns, Later) :- ( member(member(T, _, _), Ms), cpp_type_names_call(C, T) -> Later = yes, Ns = Ms ; cpp_member_types(Ms, Ns0), Later = no, cpp_keep_unfolded(Ms, Ns0, Ns) ).
+cpp_member_types_now(C, Ms0, Ns, Later) :- cpp_calls_now(Ms0, C, Ms), ( member(member(T, _, _), Ms), cpp_type_names_call(C, T) -> Later = yes, Ns = Ms ; cpp_member_types(Ms, Ns0), Later = no, cpp_keep_unfolded(Ms, Ns0, Ns) ).
+%% ... a program's class's member whose type calls no function of the class has it now (1.6.214): `struct S { R r; decltype(r.size()) n; auto get() { return n; } };' deduced get over
+%% the written type, `not lowered yet: auto_result(S)'
+cpp_calls_now([], _, []).
+cpp_calls_now([member(T0, N, W)|Ms], C, [member(T, N, W)|Ns]) :- \+ cpp_lib_class(C), ( cpp_has_call(T0) -> D = T0 ; cpp_mentions_typedef(T0, TN), '$cpp_ctype'(C, TN, D), cpp_has_call(D) ), \+ cpp_own_called(D, C), catch(cpp_type(T0, T), error(not_lowered(_), _), fail), \+ cpp_has_call(T), !, cpp_calls_now(Ms, C, Ns).
+cpp_calls_now([M|Ms], C, [M|Ns]) :- cpp_calls_now(Ms, C, Ns).
 %% ... AND ONE WHOSE BOUND DOES NOT FOLD BEFORE THE FUNCTIONS ARE WALKED (1.6.214): `constexpr int f(int a) { return a + 1; } struct L { static constexpr int k = f(4); int a[k]; int b[f(2)];
 %% };', a static constexpr array's element, a record's member and a class object's conversion as the bound laid the array out with NO element, with no word, and each store went past the
 %% object: every class is registered first, and a constexpr function is evaluated from its walked body. Such a member is left as written, and settled where the class's own item is walked
@@ -55,7 +60,7 @@ cpp_late_data(C, Enc, Ds, none) :- catch('$cpp_encl'(C, Enc), _, fail), catch(cc
 cpp_late_settle(C) :- cpp_late_data(C, Cx, Ds0, Cls), cpp_in_class(Cx, cpp_late_members(Ds0, Ds)), Ds \== Ds0,
     ( Cls = cls(B, _, Ms, St, Df, Sl) -> retractall('$cpp_cls'(C, _)), retractall('$cpp_clsl'(C, _)), retractall('$cpp_sfn'(C, _)), retractall('$cpp_decl'(C, _, _, _)), cpp_class_put(C, cls(B, Ds, Ms, St, Df, Sl)), cpp_nv_tag(C, NV), cpp_late_tag(NV, Ds) ; true ),
     cpp_late_tag(C, Ds), cpp_late_out(C, Ds).
-cpp_late_bounds(C) :- nb_current('$cpp_fns_walked', yes), nb_getval('$cpp_late', Ls), member(D, Ls), cpp_late_within(D, C), cpp_late_data(D, _, Ds, _), !, delete(Ls, D, Ls1), nb_setval('$cpp_late', Ls1), cpp_bound_refused(D, Ds).
+cpp_late_bounds(C) :- nb_current('$cpp_fns_walked', yes), nb_getval('$cpp_late', Ls), member(D, Ls), cpp_late_within(D, C), cpp_late_data(D, _, _, _), !, ( cpp_late_settle(D) -> true ; true ), cpp_late_data(D, _, Ds, _), delete(Ls, D, Ls1), nb_setval('$cpp_late', Ls1), cpp_bound_refused(D, Ds).   % ... an instance's, which is made and put out in one item, settled here: `template <class X> struct Q { static constexpr C w{8}; char b[w]; };'
 cpp_late_bounds(_).
 cpp_late_within(D, C) :- ( D == C -> true ; catch('$cpp_encl'(D, E), _, fail), cpp_late_within(E, C) ).
 cpp_late_end :- nb_getval('$cpp_late', Ls), forall(( member(C, Ls), cpp_late_data(C, _, Ds, _) ), cpp_bound_refused(C, Ds)).
@@ -109,6 +114,7 @@ cpp_register_class_extras(C, Ms) :-
     forall(member(template(L, TPs, nested(base(_, [class(N0, none)]))), Ms), cpp_nested_template_put(C, L, TPs, class, N0, [], none)),   % ... and a `class' one DECLARED ONLY, defined out of the class (0.201): `template <class _Extents> class mapping;' of <mdspan>'s layout_left (cpp_mct_def/7)
     forall(member(template(L, TPs, member(MT, N, vt_init(I))), Ms), cpp_nested_vt_put(C, L, TPs, N, MT, I)),   % a member VARIABLE template (1.6.196)
     forall(( member(typedef(_, Vs), Ms), member(var(N, T, _), Vs) ), cpp_ctype_put(C, N, T)),
+    forall(( member(ME, Ms), cpp_nested_enum(C, ME, _, EN, ESp), arg(2, ESp, Es0), cpp_enum_own_base(C, Es0, Es1), Es1 \== Es0 ), ccl_note_tag(EN, Es1)),
     forall(( member(member(MT, N, _), Ms), cpp_static_type(MT, _), member(default_init(N, E), Ms) ), asserta('$cpp_sinit'(C, N, E))),
     forall(( member(member(MT, N, _), Ms), cpp_static_type(MT, _), \+ member(default_init(N, _), Ms), cpp_hdr_item(C, declaration(_, _, _, [var(scoped([C], N), _, E)])), E \== none ),   % ... or defined out of the class in its header (0.101)
            asserta('$cpp_sinit'(C, N, E))),   % the `static' sits in the INNERMOST base's qualifiers, so an array's or a pointer's is reached through cpp_static_type (0.72), where a plain `base(Q, _)' missed it and `static constexpr bool __matches[N] = {...}' -- the array libc++'s get<T> searches -- had no initializer here and was emitted extern
@@ -135,11 +141,12 @@ cpp_nested_template(N, MN) :- nb_getval('$cpp_class_ctx', C), atom(C), C \== non
 cpp_nested_template_of(C, N, MN) :- '$cpp_nested_tmpl'(C, N, MN), !.
 cpp_nested_template_of(C, N, MN) :- cpp_enclosing(C, EC), !, cpp_nested_template_of(EC, N, MN).
 cpp_nested_template_of(C, N, MN) :- cpp_base_scope(C, B), cpp_nested_template_of(B, N, MN), !.
+cpp_member_class_tmpl(Path, N, MN) :- Path \== [], catch(cpp_scope_class(Path, C), _, fail), atom(C), cpp_nested_template_of(C, N, MN), \+ cpp_variable_template(MN).   % a member class template named through its class (1.6.214)
 %% A CLASS-SCOPE ENUMERATOR is a constant OF THE CLASS, as a static const is -- libc++'s `basic_string' writes its
 %% short-string capacity as `enum { __min_cap = (sizeof(__long) - 1) / sizeof(value_type) > 2 ? ... : 2 }' and names
 %% it bare in its members and in an array's bound. The value stays RAW, since it is written in the class's own words,
 %% and folds where it is used (cpp_fold_static); an implicit one is the previous plus one, an expression like any other.
-cpp_class_enums(C, Ms) :- forall(( member(M, Ms), cpp_member_enum(M, Es) ), cpp_class_enums_(C, Es, int(0))).
+cpp_class_enums(C, Ms) :- forall(( member(M, Ms), cpp_member_enum(M, Es) ), ( cpp_class_enums_(C, Es, int(0)), cpp_class_enum_base(C, Es) )).
 cpp_member_enum(nested(base(_, [enum(_, Es)])), Es) :- is_list(Es).
 cpp_member_enum(member(base(_, S), _, _), Es) :- member(enum(_, Es), S), is_list(Es), !.   % AN ENUM THAT TYPES A DATA MEMBER declares its enumerators in the class too (0.112): libc++ 18's `__consume_result' writes `enum : char32_t { __ok, __error } __status : 1 {__ok};', and `__consume_result::__error' named nothing
 cpp_class_enums_(_, [], _).
@@ -149,6 +156,11 @@ cpp_class_enums_(C, [enumerator(N, E)|Es], Next) :- !,
     asserta('$cpp_sinit'(C, N, V)),
     cpp_class_enums_(C, Es, bin('+', V, int(1))).
 cpp_class_enums_(C, [_|Es], Next) :- cpp_class_enums_(C, Es, Next).
+%% ... AND ITS SIZE IS ITS ENUMERATION'S FIXED TYPE'S WHILE THE CLASS IS REGISTERED TOO (1.6.219; [dcl.enum]/5): `struct S { enum E : char { I = 2 }; int a[sizeof(I)]; };' had an
+%% array of an int's four, with no word; an enumerator reads as its value there, which has no type of its own
+cpp_class_enum_base(C, [enum_base(B)|Es]) :- nb_getval('$cpp_in_lib', no), !, forall(member(enumerator(N, _), Es), assertz('$cpp_ebase'(C, N, B))).
+cpp_class_enum_base(_, _).
+cpp_enumr_size(N, T) :- atom(N), '$cpp_ebase'(_, N, _), nb_getval('$cpp_in_lib', no), \+ cpp_local(N), cpp_class_ctx(C), atom(C), cpp_bare_enum_owner(C, N, D), '$cpp_ebase'(D, N, B), catch(cpp_in_class(D, cpp_type(B, T)), _, fail), !.
 cpp_member_key(method(_, _, _, M, _, _, _), M).
 cpp_member_key(ctor(_, _, _, _, _), ctor).
 cpp_member_key(typedef(_, [var(N, _, _)|_]), N).      % a member ALIAS template: `template <class A, class B> using _Select = ...' inside its class
@@ -171,27 +183,45 @@ cpp_class_typedef(C, N, T) :- cpp_class_typedef(C, N, T, _).
 %% its base's `__pointer<value_type, allocator_type>', value_type and allocator_type the base's
 cpp_class_typedef(C, N, T, C) :- '$cpp_ctype'(C, N, T), !.
 cpp_class_typedef(C, N, base([], [typedef(C)]), C) :- nb_current('$cpp_in_lib', no), atom(C), catch('$cpp_inst'(C, inst(TN, _)), _, fail), cpp_tmpl_short(TN, N), !.   % AN INSTANCE'S INJECTED CLASS NAME ([class.pre]/2, [temp.local]/1; 1.6.214): `Base::count', `Base *' and `Base x(2);' in a class over a `Base<char>' were refused
+cpp_class_typedef(C, N, T, Def) :- atom(N), cpp_dominating(C, N, D), !, cpp_class_typedef(D, N, T, Def).   % the one that hides a virtual base's (1.6.214, cpp_dominating/3)
 cpp_class_typedef(C, N, T, Def) :- cpp_base_scope(C, B), cpp_class_typedef(B, N, T, Def).
 cpp_class_typedef(C, N, T, Def) :- cpp_enclosing(C, Enc), cpp_class_typedef(Enc, N, T, Def).   % a nested class sees the enclosing one's types, its inherited ones with them
-cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_temps_kept(cpp_fold_static(C, N, E, V1)), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
+cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_temps_kept(( cpp_own_sizes(C, E, E9), cpp_fold_static(C, N, E9, V1) )), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
+cpp_static_const(C, N, _) :- atom(N), nb_getval('$cpp_in_lib', no), catch('$cpp_clsl'(C, cls(_, Data, Ss, _, _)), _, fail), ( memberchk(member(_, N, _), Data) -> true ; memberchk(N-_, Ss) ), !, fail.   % its own member of the name hides a base's constant ([class.member.lookup]/3, 1.6.214)
+cpp_static_const(C, N, V) :- atom(N), cpp_dominating(C, N, D), !, cpp_static_const(D, N, V).   % (1.6.214)
 cpp_static_const(C, N, V) :- cpp_base_scope(C, B), cpp_static_const(B, N, V).       % inherited: is_move_constructible<T>::value is integral_constant's
 cpp_static_const(C, N, V) :- cpp_enclosing(C, Enc), cpp_static_const(Enc, N, V).   % a NESTED class sees the enclosing one's statics, as it sees its types: libc++'s `basic_string::__long' divides by its holder's `__endian_factor'
+cpp_temps_kept(G) :- ccl_global('$cpp_temps', Ts, none), ( catch(G, E, ( nb_setval('$cpp_temps', Ts), throw(E) )) -> nb_setval('$cpp_temps', Ts) ; nb_setval('$cpp_temps', Ts), fail ).
 %% ... and the temporaries of the fold are no temporaries of the statement that asks it (1.6.214): `static inline const D d[2] = {two(), D(5)};' read in main had
 %% D(5)'s temporary, which nothing made, destroyed there
-cpp_temps_kept(G) :- ccl_global('$cpp_temps', Ts, none), ( catch(G, E, ( nb_setval('$cpp_temps', Ts), throw(E) )) -> nb_setval('$cpp_temps', Ts) ; nb_setval('$cpp_temps', Ts), fail ).
 %% A STATIC DATA MEMBER THAT IS NEITHER CONST NOR CONSTEXPR IS NO CONSTANT (1.6.148; [expr.const]/4): `static inline int count = 5;' and a
 %% class template's `template <class T> int Box<T>::count = 0;' folded to their initializers, and `++count' was `not lowered yet:
 %% lvalue(int(5))'; a scalar one of no such word is its global
-cpp_static_mutable(C, N) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), \+ memberchk(const, Q), \+ memberchk(constexpr, Q), !.
+cpp_static_mutable(C, N) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(member(T, N, _), Ms), cpp_static_top(T, Q, B), is_list(Q), is_list(B), memberchk(static, B), \+ memberchk(const, Q), \+ memberchk(constexpr, B), !.
+cpp_static_mutable(C, N) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(member(rref(_, base(Q, _)), N, _), Ms), is_list(Q), memberchk(static, Q), \+ memberchk(const, Q), !.   % an rvalue reference's temporary is written (1.6.214)
+%% ... a pointer's too, `static T *w;' (1.6.214): `B<int>::w = &x;' was `expression is not assignable', its first value 0 read at each use; the qualifiers of the object and those of the declaration's base
+cpp_static_top(base(Q, _), Q, Q).
+cpp_static_top(ptr(Q, T), Q, B) :- cpp_static_base_quals(T, B).
+cpp_static_top(arr(_, T), Q, B) :- cpp_static_top(T, Q, B).
+cpp_static_top(memptr(_, Q, T), Q, B) :- cpp_static_base_quals(T, B).
+cpp_static_base_quals(base(Q, _), Q).
+cpp_static_base_quals(ptr(_, T), Q) :- cpp_static_base_quals(T, Q).
+cpp_static_base_quals(arr(_, T), Q) :- cpp_static_base_quals(T, Q).
+cpp_static_base_quals(fn(T, _, _), Q) :- cpp_static_base_quals(T, Q).
+cpp_static_base_quals(memptr(_, _, T), Q) :- cpp_static_base_quals(T, Q).
 cpp_elem_type(T0, T) :- ( T0 = arr(_, T1) -> cpp_elem_type(T1, T) ; T = T0 ).
 %% ... AND THE CONSTANT KEEPS THE MEMBER'S TYPE where it stands in an expression (0.117): `static const long long v = -3;' named `A::v' was the
 %% INT literal -3, passed to a variadic call as an int -- `printf("%lld", A::v)' read the upper half of the slot as zero and printed
 %% 4294967293 (libc++'s `ratio<-1, 2>::num'), and `static const unsigned n = 4; n - 5' was an int. Only an arithmetic type other
 %% than int, an enumeration excepted (it keeps its value's kind, as the inference types an enumerator).
 cpp_static_value(C, N, E) :- cpp_static_const(C, N, V), cpp_typed_const(C, N, V, E).
+cpp_typed_const(C, N, _, id(SN)) :- nb_current('$cpp_in_lib', no), catch(( cpp_static_member(C, N, SN), ccl_declared(SN, T), ccl_resolve_type(T, memptr(_, _, _)) ), _, fail), !.   % a pointer to member keeps its type: its object (1.6.214)
 cpp_typed_const(C, N, int(K), E) :- cpp_static_decl_type(C, N, T), !, E = cast(T, int(K)).
+%% ... and a static member of an enumeration's type keeps it (1.6.214): `f(S::k)' over `static constexpr E k = E::a;' called f(int)
+cpp_typed_const(C, N, int(K), cast(T, int(K))) :- nb_current('$cpp_in_lib', no), cpp_static_enum_type(C, N, T), !.
 cpp_typed_const(C, N, int(K), E) :- nb_current('$cpp_in_lib', no), cpp_bare_enum_tag(C, N, Tag), !, E = cast(base([], [typedef(Tag)]), int(K)).   % a class's enumerator named bare, of its enumeration (1.6.122)
 cpp_typed_const(_, _, V, V).
+cpp_static_enum_type(C, N, base([], Sp)) :- catch(( cpp_static_member(C, N, SN), ccl_declared(SN, T0), T0 = base(_, Sp0), cpp_enum_type(T0), findall(X, ( member(X, Sp0), X \== static ), Sp) ), _, fail).
 %% ... A CLASS'S ENUMERATOR NAMED BARE IN THE CLASS IS OF ITS ENUMERATION (1.6.122; [dcl.enum]/5), as the scoped name is
 %% (0.127): the enumeration that declares it in the class, a base or an enclosing class, named and unscoped; the program's code
 cpp_bare_enum_tag(C, N, Tag) :- atom(N), cpp_bare_enum_owner(C, N, D), catch(cpp_class(D, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), cpp_member_enum_named(M, T0, Es), memberchk(enumerator(N, _), Es), !,
@@ -226,13 +256,21 @@ cpp_static_shape(C, N, Bits, Signed) :- catch(cpp_class_l(C, cls(_, _, Ss, _, _)
 %% again -- so libc++'s `__log2_imp<_Xp, _Rp>::value = _Xp & (1ULL << _Rp) ? _Rp : __log2_imp<_Xp, _Rp - 1>::value', 32
 %% levels for a 32-bit engine, was 2^32 folds: `std::mt19937' through a distribution never finished (killed at 1500 s since
 %% 0.117; `<random>' in Not done, "the cause is not found"). The memo is reset with the unit's registries.
+%% ... the sizes of the class's own types taken by the class's scope first (1.6.214, cpp_enum_quals/2): `static const int k = sizeof(S);' of a template's instance was the file's S
+cpp_own_sizes(C, E, E1) :- nb_getval('$cpp_in_lib', no), atom(C), compound(E), once(( ck_sub_term(X, E), compound(X), ( X = sizeof_type(_) ; X = alignof_type(_) ; X = sizeof(id(_)) ) )), catch(cpp_in_class(C, cpp_own_sizes_(E, E1)), _, fail), !.
+cpp_own_sizes(_, E, E).
+cpp_own_sizes_(T, T) :- \+ compound(T), !.
+cpp_own_sizes_(E0, E) :- cpp_own_size(E0, E), !.
+cpp_own_sizes_(T0, T) :- T0 =.. [F|As], cpp_own_sizes_l(As, Bs), T =.. [F|Bs].
+cpp_own_sizes_l([], []).
+cpp_own_sizes_l([A|As], [B|Bs]) :- cpp_own_sizes_(A, B), cpp_own_sizes_l(As, Bs).
 cpp_fold_static(_, _, E, E) :- E = bool(_), !.
-cpp_fold_static(C, _, E, int(K)) :- \+ cpp_shadowing_static(C, E), cpp_const_value(E, K), !.
+cpp_fold_static(C, _, E, int(K)) :- \+ cpp_shadowing_static(C, E), cpp_ce_value(E, K), !.
 cpp_fold_static(C, N, E, V) :-
     atomic_list_concat(['$cpp_folding:', C, '.', N], K), \+ nb_current(K, yes), nb_setval(K, yes),
     ( catch(cpp_in_class(C, cpp_expr(C, E, E1)), error(not_lowered(_), _), fail) -> true ; E1 = '$none' ),
     nb_setval(K, no), E1 \== '$none',
-    ( E1 = bool(_) -> V = E1 ; cpp_const_value(E1, K2) -> V = int(K2) ; cpp_static_fp_shape(C, N, E1, FT), catch(ccl_const_eval(cast(FT, E1), K3), _, fail), integer(K3) -> V = int(K3) ; fail ).   % a constexpr function's call among them (cpp_const_value)
+    ( E1 = bool(_) -> V = E1 ; cpp_ce_value(E1, K2) -> V = int(K2) ; cpp_static_fp_shape(C, N, E1, FT), catch(ccl_const_eval(cast(FT, E1), K3), _, fail), integer(K3) -> V = int(K3) ; fail ).   % a constexpr function's call among them (cpp_const_value)
 %% ... an integral static's floating constant, `static const int k = 2.5;', is its value converted (1.6.196): the member was made at run time
 cpp_static_fp_shape(C, N, E, T) :- catch(( ccl_type_of(E, ET), ir_fp_global(ET, _), cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T0, Ss), cpp_in_class(C, cpp_type(T0, T)), ccl_resolve_type(T, RT), ccl_is_arith(RT), \+ ir_fp_global(RT, _) ), _, fail), !.
 %% ... BUT THE CLASS'S OWN STATIC SHADOWS A GLOBAL ENUMERATOR OF THE SAME NAME ([basic.lookup.unqual]: class scope
@@ -485,7 +523,8 @@ cpp_extra_bases_([base(Q, B0)|Bs], K, [N|Ns], Slots, LVBs) :- cpp_base_name(B0, 
     (   cpp_empty_class(N) -> Slots = Slots1, ( Q = virtual(_) -> LVBs = [N-none|LVBs1] ; LVBs = LVBs1 )   % EMPTY: no sub-object, C++'s empty base optimization (0.71) -- a virtual one still a virtual base, at the object's own address (0.172)
     ;   atomic_list_concat(['$base$', K], Slot), Slots = [N-Slot|Slots1], ( Q = virtual(_) -> LVBs = [N-Slot|LVBs1] ; LVBs = LVBs1 ) ),   % a later VIRTUAL base's slot is reached through the table (0.172; cpp_lvb_holders)
     K1 is K + 1, cpp_extra_bases_(Bs, K1, Ns, Slots1, LVBs1).
-cpp_empty_class(N) :- cpp_class_l(N, cls(B, Data, _, _, Slots)), Slots == [], ( B == none -> true ; cpp_empty_class(B) ), cpp_empty_data(Data).
+cpp_empty_class(N) :- cpp_class_l(N, cls(B, Data, _, _, Slots)), Slots == [], ( B == none -> true ; cpp_empty_class(B) ), cpp_empty_data(Data),
+    \+ ( catch('$cpp_base_slot'(N, B2, _), _, fail), B2 \== N, \+ cpp_empty_class(B2) ).   % ... NOR HAS IT A LATER BASE WITH BYTES (1.6.214): `struct Im : L0, L1 { };' over an empty L0 was an empty base, and `struct Tu : Im { int z; };' laid z over L1's member, with no word
 %% ... ITS DATA MEMBERS, IF ANY, ARE EMPTY DATA MEMBERS (0.198), `[[no_unique_address]]' members of empty class type, as the layout has
 %% them (ccl_no_data_members/1): `struct S : H { int x; }' over `struct H { [[no_unique_address]] E e; }' is four bytes, H an empty
 %% base, and no zero-fill of such a member writes its byte over the member that shares its address
@@ -507,7 +546,7 @@ cpp_base_name(B, B) :- atom(B), cpp_class_l(B, _), !.                 % a class'
 %% libc++'s `struct __well_formed_deleter : decltype(std::__well_formed_deleter_test<_Dp, _Pt>(0)) {}', a true_type or a
 %% false_type by overload resolution, was refused base_shape, so `__shared_ptr_deleter_ctor_reqs<_Dp, _Yp, _Tp>::value' did
 %% not fold and `std::shared_ptr<int> sp(new int(7), d)' had no constructor (no_constructor('shared_ptr.int', 2)).
-cpp_base_name(B0, B) :- ( B0 = decltype(E) -> T0 = base([], [decltype(E)]) ; T0 = base([], [typedef(B0)]) ), cpp_type(T0, T), !,   % what came back, when it is not a class's name
+cpp_base_name(B0, B) :- ( B0 = decltype(E) -> T0 = base([], [decltype(E)]) ; T0 = base([], [typedef(B0)]) ), cpp_base_type(B0, T0, T), !,   % what came back, when it is not a class's name
     (   T = base(_, [typedef(B1)]), atom(B1), B1 \== B0 -> ( \+ cpp_class_l(B1, _), cpp_alias_class(B1, B2) -> B = B2 ; B = B1 )   % an alias named by a path, `lk::ideep', is its class (1.6.196)
     ;   T = base(_, [S]), cpp_tag_name(S, B1) -> B = B1                                      % a name the tag table resolved to its STRUCT: `__tuple_leaf<_Ip, _Hp, true> : private _Hp' with _Hp an empty class (libc++'s tuple, the empty base optimization)
     ;   cpp_alias_class(B0, B1) -> B = B1                                                    % AN ALIAS OF A CLASS (0.117): `using ZA = Z; struct Y : ZA' -- cpp_type leaves the alias as it is, and `ZA' was refused base_not_registered
@@ -519,10 +558,14 @@ cpp_base_name(B0, _) :- cpp_template_id(B0, N, Args), !,                        
     ;   cpp_targ_values(Args, As), \+ cpp_instantiate_class(N, As, _) -> cpp_refuse(0, base_instance(N))
     ;   cpp_refuse(0, base_not_a_class(N)) ).
 cpp_base_name(B0, _) :- cpp_refuse(0, base_not_a_class(B0)).
+%% ... the type that a base names
+cpp_base_type(B0, T0, T) :- B0 = scoped(_, _), nb_getval('$cpp_in_lib', no), !, catch(cpp_type(T0, T), error(not_lowered(no_type_in_class(_, _)), _), ( nb_setval('$cpp_rc_badbase', b(B0)), cpp_refuse_stmt(fault(['expected class name'])) )).   % `S::kk' of a class with no such type (1.6.214)
+cpp_base_type(_, T0, T) :- cpp_type(T0, T).
 %% ... AN INSTANCE WHOSE BODY WAS REFUSED IS NO BASE, BY ITS REFUSAL (1.6.101; cpp_inst_fault_note/3): its name has no class, and the
 %% base was `base_not_registered', or a virtual one lost (`undeclared('$vb')'), where the first ask stood under a catch that fails
-cpp_base_fault(B) :- atom(B), catch('$cpp_inst_fault'(B, E), _, fail), \+ catch(cpp_class_l(B, _), _, fail), !, throw(E).
+cpp_base_fault(B) :- atom(B), catch('$cpp_inst_fault'(B, E), _, fail), ( catch(cpp_class_l(B, _), _, fail) -> \+ cpp_lib_class(B), '$cpp_iname'(N, A, B), E = error(not_lowered(W), _), nb_current('$cpp_line', L), nb_current('$cpp_ci', Cs), nb_setval('$cpp_inst_fault_fixed', E), nb_setval('$ir_fail_note', insts([c(N, A, L)|Cs], none, W)) ; true ), !, throw(E).   % (its record was noted before its enumeration's fault, 1.6.219: `struct D : S<300> {}' over `enum E : unsigned char { v = N };' built)
 cpp_base_fault(_).
+cpp_alias_class(A, N) :- atom(A), nb_getval('$cpp_in_lib', no), catch(ccl_typedef_of(A, base(_, [typedef(X)])), _, fail), X = scoped(_, _), catch(cpp_base_name(X, N), _, fail), atom(N), N \== A, !.   % ... of a namespace's class (1.6.219): `struct D : TA { };' over `typedef n::A TA;' had no member of A's
 cpp_alias_class(A, N) :- atom(A), once(ccl_resolve_type(base([], [typedef(A)]), base(_, [S]))), cpp_tag_name(S, N), N \== A, !.
 cpp_alias_class(A, N) :- atom(A), catch(ccl_typedef_of(A, base(_, [typedef(N)])), _, fail), atom(N), N \== A, catch(cpp_class_l(N, _), _, fail).   % ... of a library header's class, which no tag table holds (1.6.196): `struct C : lk::ideep' over `using ideep = deep;'
 cpp_tag_name(struct(N, _), N) :- atom(N).
@@ -555,15 +598,19 @@ cpp_path_class(P, P) :- atom(P), ( '$cpp_inst'(P, _) ; '$cpp_iname'(_, _, P) ), 
 cpp_path_class(P, P) :- atom(P), ccl_tag(P, Ms), Ms \== none, \+ ccl_is_enum_tag(Ms), !.   % a plain struct is a scope too: `NoPtr::pointer' is refused (no_member_type), never a namespace's bare name; an enum's name is not (Color::Green is its enumerator)
 cpp_path_class(decltype(E), C) :- !, ( cpp_class_ctx(Cx) -> true ; Cx = none ),   % `decltype(__test<_Tp>(...))::value': the expression's own class is the scope
     cpp_expr(Cx, E, E1), ccl_type_of(E1, T), T \== unknown, cpp_class_of_type(T, C).
-cpp_path_class(tmpl(N, Args0), C) :- !, cpp_targs_faulty(N, Args0), cpp_targ_values(Args0, Args), cpp_instantiate_type(N, Args, T), cpp_class_of_type(T, C).
+cpp_path_class(tmpl(N, Args0), C) :- !, cpp_targs_faulty(N, Args0), cpp_targ_values(Args0, Args), cpp_instantiate_type(N, Args, T), ( cpp_class_of_type(T, C1) -> C = C1 ; cpp_iname_open(T, C) ).   % ... THE CURRENT INSTANTIATION BY ITS TEMPLATE-ID TOO (1.6.214): `typename Out<T>::template In<char> two;' in Out's own body
 cpp_path_class(P, C) :- atom(P), ccl_typedef_of(P, T0), catch(cpp_type(T0, T), error(not_lowered(_), _), fail), cpp_class_of_type(T, C), !.   % A FILE-SCOPE ALIAS IS THE CLASS IT NAMES: `std::string::npos' is `basic_string<char, ...>::npos', where the path stopped at the alias and the static was flattened to the bare name `npos' (undeclared at the link)
 cpp_path_class(scoped(_, Last), C) :- cpp_path_class(Last, C).
+cpp_iname_open(base(_, [typedef(C)]), C) :- atom(C), '$cpp_iname'(_, _, C), !.
 %% C++23: a method's explicit object parameter (`this Self &self', read as param(this(T), N) first among
 %% the parameters) becomes the qualifier explicit_this(N, T), so the parameters are the ones a caller passes
 cpp_norm_members(Ms, Ms1) :- cpp_norm_members(Ms, [], Ms1).
-cpp_norm_members(Ms, Bases, Ms1) :-
+%% ... A UNION THAT IS A CLASS, one with a constructor or a member function, keeps an anonymous struct among its members as one member (1.6.214; [class.union.anon]):
+%% `union V { int i; struct { unsigned char lo, hi; }; V(int x) : i(x) {} };' had lo and hi at one offset, the union's, with no word
+cpp_norm_members(Ms, Bases, Ms1) :- cpp_norm_members(no, Ms, Bases, Ms1).
+cpp_norm_members(Un, Ms, Bases, Ms1) :-
     ( member(method(_, _, _, operator(Op), _, _, default), Ms), memberchk(Op, ['==', '<=>']) -> nb_setval('$cpp_norm_all', Ms), nb_setval('$cpp_norm_bases', Bases) ; true ),   % the defaulted comparisons below need the data members and the bases: kept only where one is there (nb_setval copies)
-    cpp_trailing_rets(Ms, MsT), cpp_auto_members(MsT, Ms00), cpp_alloc_members(Ms00, Ms01), cpp_default_vdtor(Ms01, Bases, Ms0), cpp_norm_members_(Ms0, 0, Ms1).
+    cpp_trailing_rets(Ms, MsT), cpp_auto_members(MsT, Ms00), cpp_alloc_members(Ms00, Ms01), cpp_default_vdtor(Ms01, Bases, Ms0), ( Un == yes -> cpp_norm_union_members(Ms0, 0, Ms1) ; cpp_norm_members_(Ms0, 0, Ms1) ).
 %% A DEFAULTED VIRTUAL DESTRUCTOR IS A DESTRUCTOR OF ITS OWN (0.177): `virtual ~B() = default;', `~D() override = default;' and `~D() =
 %% default;' over a base whose destructor is virtual are written with an empty body, which cpp_dtor_body completes as it completes the
 %% implicit one, so the table has its slots at its place. Dropped as the implicit destructor, a class whose one virtual function it was
@@ -617,6 +664,12 @@ cpp_trailing_rets([M0|Ms], [M|Ms1]) :- cpp_trailing_ret(M0, M), cpp_trailing_ret
 cpp_trailing_ret(method(L, Qs, base(_, [auto]), M, Ps, V, Body), method(L, Qs, T, M, Ps, V, Body)) :- memberchk(trailing(T), Qs), !.
 cpp_trailing_ret(template(L, TPs, M0), template(L, TPs, M)) :- !, cpp_trailing_ret(M0, M).
 cpp_trailing_ret(M, M).
+%% AN ANONYMOUS STRUCT'S MEMBERS ARE ITS HOLDER'S, AND ITS BRACES IN A LIST ARE ITS OWN (1.6.214; [dcl.init.aggr]/4): the program's class keeps where each such struct
+%% begins among its members and how many it has, '$cpp_anon_grp'(C, First, K), which cpp_lse_mem/5 reads: `W y{1, {2}, 4}' over `struct W { int t; struct { int c, d; };
+%% int e; int sum() const; };' gave d the 4 and left e zero, with no word
+cpp_note_anon_grps(Ms0, C) :- nb_getval('$cpp_in_lib', no), member(nested(base(_, [S])), Ms0), ( S = struct(anon, Ns) ; S = class(_, anon, _, Ns) ), is_list(Ns), catch(cpp_norm_members_([nested(base([], [S]))], 0, Fs), _, fail),
+    findall(N, ( member(member(_, N, _), Fs), N \== anon ), [N1|Rs]), length(Rs, K0), K is K0 + 1, \+ '$cpp_anon_grp'(C, N1, K), assertz('$cpp_anon_grp'(C, N1, K)), cpp_note_anon_grps(Ns, C), fail.
+cpp_note_anon_grps(_, _).
 cpp_norm_members_([], _, []).
 cpp_norm_members_([nested(base(_, [class(_, anon, _, Ns0)]))|Ms], K, Ms1) :- !,            % the same struct in C++'s own shape, which is what it is with default member initializers
     cpp_anon_unpack(Ns0, Ns), cpp_norm_members_(Ns, 0, Ns1), cpp_anon_bounds(Ns1, Ns2), cpp_norm_members_(Ms, K, Ms2), append(Ns2, Ms2, Ms1).
@@ -682,7 +735,7 @@ cpp_norm_union_members([M|Ms], K, Out) :- cpp_norm_members_([M], K, Out1), ( Out
 cpp_copy_param(ref(_, base(_, [typedef(_)])), copy).
 cpp_copy_param(rref(_, base(_, [typedef(_)])), move).
 cpp_user_ctor(ctor(_, _, _, I, _)) :- I \= memberwise(_, _).
-cpp_defaulted_cmp(Op, L, Qs, Ret0, Ps, V, All, method(L, Qs, Ret, operator(Op), [param(PT, O)], V, Body)) :-
+cpp_defaulted_cmp(Op, L, Qs, Ret0, Ps, V, All, method(L, [constexpr|Qs], Ret, operator(Op), [param(PT, O)], V, Body)) :-   % implicitly constexpr ([class.compare.default]/4; 1.6.214)
     ( Ps = [param(PT0, O0)|_] -> true ; PT0 = none, O0 = none ), ( atom(O0), O0 \== none, O0 \== anon -> O = O0 ; O = '$other' ),
     ( PT0 == none -> cpp_cmp_self(All, PT) ; PT = PT0 ),
     %% THE PIECES COMPARED, in order ([class.compare.default]/6; 0.99): the BASE sub-object first (one with storage; an
@@ -690,18 +743,30 @@ cpp_defaulted_cmp(Op, L, Qs, Ret0, Ps, V, All, method(L, Qs, Ret, operator(Op), 
     %% element by element (a nested array through its rows) -- before, a base was not compared at all and an array
     %% member reached the lowering as `==' over two arrays
     ( nb_current('$cpp_norm_bases', Bases) -> true ; Bases = [] ),
-    ( Bases = [B0|_], cpp_base_name_of(B0, BN), atom(BN), \+ cpp_empty_class(BN) -> P0 = [pc(member(deref(id(this)), '$base'), member(id(O), '$base'), none)] ; P0 = [] ),
-    findall(Pc, ( member(member(MT, N, _), All), atom(N), cpp_cmp_pieces(MT, id(N), member(id(O), N), Pcs), member(Pc, Pcs) ), P1), append(P0, P1, Pieces),
+    cpp_cmp_base_pieces(Bases, deref(id(this)), id(O), P0),
+    %% ... never a static one, and an array's bound that a static constant of the class gives by its value (1.6.214): `static constexpr unsigned W = 1; unsigned long w_[W];' was compared
+    %% as two pointers, so that two equal objects were not, with no word
+    findall(SN-SE, ( member(member(ST, SN, _), All), atom(SN), cpp_static_typed(ST), memberchk(default_init(SN, SE), All) ), Sts), nb_setval('$cpp_cmp_statics', Sts),
+    findall(Pc, ( member(member(MT, N, _), All), atom(N), \+ cpp_static_typed(MT), cpp_cmp_pieces(MT, id(N), member(id(O), N), Pcs), member(Pc, Pcs) ), P1), append(P0, P1, Pieces),
     (   Op == '=='
     ->  Ret = base([], [bool]), cpp_eq_conj(Pieces, Cond), Body = block([return(L, Cond)])
-    ;   cpp_defaulted_ordering(Ret0, Pieces, Ret, RetC),                                               % <compare>'s class where the header is in (0.101), the int of 0.42 without it
-        findall(if(L, bin('!=', assign('=', id('$c'), Sign), int(0)), return(L, RV), none), ( member(pc(A, B, PcT), Pieces), cpp_cmp_sign(RetC, PcT, A, B, Sign), cpp_ordering_ret(RetC, id('$c'), RV) ), Ifs),   % a piece's sign as `>' minus `<': a member of a class with its own `<=>' answers the class, whose `>' and `<' the rewritten candidates take
-        D = declaration(L, none, base([], [int]), [var('$c', base([], [int]), int(0))]), cpp_ordering_ret(RetC, int(0), R0), append([D|Ifs], [return(L, R0)], B1), Body = block(B1) ).
+    ;   cpp_at_line(L, cpp_defaulted_ordering(Ret0, Pieces, Ret, RetC)),                                               % <compare>'s class where the header is in (0.101), the int of 0.42 without it
+        cpp_ordering_body(L, Pieces, RetC, Body) ).
+%% ... its body, a friend's too (1.6.196, cpp_friend_item/3): a piece's sign as `>' minus `<' -- a member of a class with its own `<=>' answers
+%% the class, whose `>' and `<' the rewrites make --, the first that is not zero the answer
+cpp_ordering_body(L, Pieces, RetC, block(B1)) :-
+    findall(if(L, bin('!=', assign('=', id('$c'), Sign), int(0)), return(L, RV), none), ( member(pc(A, B, PcT), Pieces), cpp_cmp_sign(RetC, PcT, A, B, Sign), cpp_ordering_ret(RetC, id('$c'), RV) ), Ifs),
+    D = declaration(L, none, base([], [int]), [var('$c', base([], [int]), int(0))]), cpp_ordering_ret(RetC, int(0), R0), append([D|Ifs], [return(L, R0)], B1).
+%% ... EACH BASE, IN THEIR ORDER (1.6.214; [class.compare.default]/6): the first alone was compared, and by a friend none -- `x == w' over two objects that differ in their
+%% second base, or in one that stands after an empty one, was true with no word
+cpp_cmp_base_pieces(Bases, X, Y, Ps) :- ( Bases = [B0], cpp_base_name_of(B0, BN), atom(BN) -> ( cpp_empty_class(BN) -> Ps = [] ; Ps = [pc(member(X, '$base'), member(Y, '$base'), none)] )
+    ; findall(pc(ccast(static, T, X), ccast(static, T, Y), none), ( member(B, Bases), cpp_base_name_of(B, N), atom(N), \+ cpp_empty_class(N), T = ref([], base([const], [typedef(N)])) ), Ps) ).
 %% the result of a defaulted `<=>': the class WRITTEN (`std::strong_ordering operator<=>(...) const = default'), else
 %% the common comparison category of the members ([class.spaceship]/4: partial_ordering where one is floating, else
 %% strong_ordering) when <compare> is in, else an int
 cpp_defaulted_ordering(Ret0, _, Ret0, C) :- Ret0 \= base(_, [auto]), catch(cpp_type(Ret0, T), _, fail), cpp_class_of_type(T, C), memberchk(C, [strong_ordering, weak_ordering, partial_ordering]), !.
 cpp_defaulted_ordering(_, Pieces, base([], [typedef(C)]), C) :- ( member(pc(_, _, PT), Pieces), cpp_float_piece(PT) -> Kind = partial ; Kind = strong ), cpp_ordering_class(Kind, C), !.
+cpp_defaulted_ordering(base(_, [auto]), Pieces, _, _) :- nb_getval('$cpp_in_lib', no), ( member(pc(_, _, PT), Pieces), cpp_float_piece(PT) -> Kind = partial ; Kind = strong ), atomic_list_concat(['cannot default ''operator<=>'' because type ''std::', Kind, '_ordering'' was not found; include <compare>'], W), cpp_refuse_stmt(fault([W])).   % (1.6.219; [class.spaceship]/2)
 cpp_defaulted_ordering(_, _, base([], [int]), none).
 cpp_float_piece(PT) :- PT \== none, ccl_is_float(PT).
 %% A FLOATING PIECE OF A DEFAULTED `<=>' THAT ANSWERS partial_ordering IS UNORDERED WHERE EITHER SIDE IS A NaN
@@ -715,12 +780,17 @@ cpp_ordering_ret(C, V, E) :- cpp_ordering_value(C, V, E).
 cpp_base_name_of(base(_, N), N).
 cpp_base_name_of(base(_, N, _), N).
 cpp_base_name_of(N, N) :- atom(N).
-cpp_cmp_pieces(T, A, B, Pieces) :- ccl_resolve_type(T, arr(Bound, ET)), ccl_const_eval(Bound, K), !, K1 is K - 1,
+cpp_cmp_pieces(T, A, B, Pieces) :- ccl_resolve_type(T, arr(Bound, ET)), cpp_cmp_bound(Bound, K), !, K1 is K - 1,
     findall(Pc, ( between(0, K1, I), cpp_cmp_pieces(ET, index(A, int(I)), index(B, int(I)), Pcs), member(Pc, Pcs) ), Pieces).
+cpp_cmp_pieces(T, A, B, [pc('$cpp_arr_same'(A, B), yes, T)]) :- catch(ccl_resolve_type(T, arr(_, _)), _, fail), !.   % ... one whose bound waits for a function's body: compared where the operator is walked
 cpp_cmp_pieces(T, A, B, [pc(A, B, T)]).   % a piece: the two operands and the member's type, for the floating test above
+cpp_cmp_bound(B, K) :- ( catch(ccl_const_eval(B, K), _, fail) -> true ; nb_current('$cpp_cmp_statics', Sts), Sts \== [], cpp_cmp_bound_(8, B, Sts, K) ), integer(K).
+cpp_cmp_bound_(N, B, Sts, K) :- N > 0, cpp_replace_ids(B, Sts, B1), B1 \== B, ( catch(ccl_const_eval(B1, K), _, fail) -> true ; N1 is N - 1, cpp_cmp_bound_(N1, B1, Sts, K) ).
 cpp_cmp_self(_, ref([], base([const], [typedef(C)]))) :- once(nb_current('$cpp_class_ctx', C)), atom(C), !.
 cpp_cmp_self(_, ref([], base([const], [auto]))).
 cpp_eq_conj([], bool(true)).
+cpp_eq_conj([pc(X, yes, _)], X) :- !.
+cpp_eq_conj([pc(X, yes, _)|Ps], bin('&&', X, R)) :- !, cpp_eq_conj(Ps, R).
 cpp_eq_conj([pc(A, B, _)], bin('==', A, B)) :- !.
 cpp_eq_conj([pc(A, B, _)|Ps], bin('&&', bin('==', A, B), R)) :- cpp_eq_conj(Ps, R).
 cpp_member_body(method(_, _, _, _, _, _, B), B).
@@ -742,35 +812,47 @@ cpp_member_body(template(_, _, M), B) :- cpp_member_body(M, B).
 %% FIRST (cpp_vbase_dtor_slots/3, gone), and a destructor virtual by a later base was no slot at all, so a delete through the class
 %% ran no derived destructor.
 cpp_slots(Base, Other, Ms, C, Slots) :-
-    ( Base == none -> S0 = [] ; cpp_class_l(Base, cls(_, _, _, _, S0)) -> true ; cpp_refuse(0, base_not_registered(Base, C)) ),   % never a silent failure: a half-registered class corrupts every later lookup
+    ( Base == none -> S0 = [] ; cpp_class_l(Base, cls(_, _, _, _, S0)) -> true ; nb_setval('$cpp_rc_badbase', b(Base)), ( cpp_undef_inst(Base) -> cpp_inc_refuse(base, undef(Base)) ; nb_getval('$cpp_in_lib', no), atom(Base), cpp_names_nothing(Base) -> cpp_refuse_stmt(fault(['expected class name'])) ; cpp_refuse_stmt(base_not_registered(Base, C)) ) ),   % never a silent failure: a half-registered class corrupts every later lookup
     ( '$cpp_extra'(C, Es) -> true ; Es = [] ), findall(H, '$cpp_vb_holder'(C, H), Hs), append([[Base, Other], Es, Hs], Bs0), findall(X, ( member(X, Bs0), X \== none ), Bs),
-    cpp_own_slots(Ms, Bs, S0, S1), cpp_implicit_dtor_slots(Ms, Bs, S1, Slots).
-cpp_own_slots([], _, S, S).
-cpp_own_slots([method(_, Qs, Ret, M, Ps, V, _)|Ms], Bs, S0, S) :-
-    length(Ps, A), cpp_slots_of(S0, M, A, Same),
-    (   cpp_overridden_slot(Same, Qs, Ps) -> S1 = S0                                    % it overrides a slot of the table so far
-    ;   ( memberchk(virtual, Qs) ; cpp_overrides_base(Bs, M, A, Ps) )                % ... or a function of another base: `int g() override' over B::g is virtual in C too, and `pc->g()' through a C * must dispatch (0.110, a later base's; any base's, 0.177)
-    ->  cpp_plain_params(Ps, Ps1), cpp_slot_ret(Ret, Ret1), cpp_slot_key(S0, M, A, K), append(S0, [slot(M, K, Ret1, Ps1, V)], S1)
+    cpp_own_slots(Ms, Bs, C-Base, S0, S1), cpp_implicit_dtor_slots(Ms, Bs, S1, Slots).
+cpp_own_slots([], _, _, S, S).
+cpp_own_slots([method(_, Qs, Ret, M, Ps, V, _)|Ms], Bs, CB, S0, S) :-
+    ( \+ memberchk(virtual, Qs), ( memberchk(forwarded, Qs) -> true ; \+ memberchk(slot(M, _, _, _, _), S0), \+ cpp_base_named_slot(Bs, M) ) -> K0 = none ; cpp_slot_key_of(M, Qs, Ps, V, K1) -> K0 = K1 ; K0 = new ),   % a using-declaration's forwarder is none (cpp_fwd_member/5)
+    (   K0 == none -> S1 = S0
+    ;   cpp_slot_nearest(S0, M, K0, R0, _) -> ( cpp_slot_covariant(CB, Ret, R0, Ret2) -> cpp_plain_params(Ps, Ps2), cpp_slot_key_cov(S0, M, K0, K2), append(S0, [slot(M, K2, Ret2, Ps2, V)], S1) ; S1 = S0 )   % it overrides a slot of the table so far
+    ;   ( memberchk(virtual, Qs) -> true ; cpp_overrides_base(Bs, M, K0) )                % ... or a function of another base: `int g() override' over B::g is virtual in C too, and `pc->g()' through a C * must dispatch (0.110, a later base's; any base's, 0.177)
+    ->  cpp_plain_params(Ps, Ps1), cpp_slot_ret(Ret, Ret1), ( K0 == new -> cpp_slot_key_new(M, Qs, Ps1, V, K) ; K = K0 ), append(S0, [slot(M, K, Ret1, Ps1, V)], S1)
     ;   S1 = S0 ),
-    cpp_own_slots(Ms, Bs, S1, S).
-cpp_own_slots([dtor(_, Qs, _)|Ms], Bs, S0, S) :- ( memberchk(virtual, Qs) ; memberchk(override, Qs) ; cpp_bases_virtual_dtor(Bs) ), \+ memberchk(slot('$dtor', 0, _, _, _), S0), !,   % virtual by the word, by `override' (libc++'s `~basic_ostream() override'), or by a base's virtual destructor (0.177)
-    append(S0, [slot('$dtor', 0, base([], [void]), [], false), slot('$dtor_del', 0, base([], [void]), [], false)], S1), cpp_own_slots(Ms, Bs, S1, S).
+    cpp_own_slots(Ms, Bs, CB, S1, S).
+cpp_own_slots([dtor(_, Qs, _)|Ms], Bs, CB, S0, S) :- ( memberchk(virtual, Qs) ; memberchk(override, Qs) ; cpp_bases_virtual_dtor(Bs) ), \+ memberchk(slot('$dtor', 0, _, _, _), S0), !,   % virtual by the word, by `override' (libc++'s `~basic_ostream() override'), or by a base's virtual destructor (0.177)
+    append(S0, [slot('$dtor', 0, base([], [void]), [], false), slot('$dtor_del', 0, base([], [void]), [], false)], S1), cpp_own_slots(Ms, Bs, CB, S1, S).
 %% ... TWO entries for it, the complete-object and the deleting destructor, as the Itanium ABI lays a table out --
 %% and it must be laid out so, since a virtual call INTO an object the shipped library made (std::cout's streambuf,
 %% its `overflow') indexes that object's own table: with one entry every slot past the destructor was off by one.
 %% Both hold the one destructor here; a delete is that call and a free (cpp_destroy).
-cpp_own_slots([_|Ms], Bs, S0, S) :- cpp_own_slots(Ms, Bs, S0, S).
+cpp_own_slots([_|Ms], Bs, CB, S0, S) :- cpp_own_slots(Ms, Bs, CB, S0, S).
+%% AN OVERRIDE WHOSE RESULT LIES ELSEWHERE THAN THE OVERRIDDEN FUNCTION'S HAS A SLOT OF ITS OWN TOO (1.6.214; Itanium 2.5.2, clang's ComputeReturnAdjustmentBaseOffset): `D *f() override'
+%% over `virtual B *f()', B a later or a virtual base of D: the old slot holds a thunk that converts the result (cpp_slot_own_entry/11), the new one the function. The one slot held
+%% the function itself, and `p->f()->b' through a `V1 *' read Z's member for B's, with no word in every version
+cpp_slot_covariant(C-Base, Ret, R0, Ret1) :- cpp_slot_ret(Ret, Ret1), catch(( cpp_ita_ret_tag(Ret1, Y), cpp_ita_ret_tag(R0, X) ), _, fail), Y \== X, ( Y == C -> \+ cpp_empty_class(X), \+ ( Base \== none, ( Base == X ; cpp_nv_hops(Base, X, H), cpp_vtt_sub_off(Base, H, 0) ) ) ; cpp_ret_moves(Y, X) ).
+cpp_ret_moves(Y, X) :- catch(cpp_ita_ret_code(Y, X, RC), _, fail), RC \== h(0), !.
+cpp_slot_key_cov(S0, M, K0, K) :- findall(x, ( member(slot(M, K1, _, _, _), S0), cpp_slot_key_base(K1, K0) ), Xs), length(Xs, N), ( integer(K0) -> atomic_list_concat([K0, '_x', N], K) ; atomic_list_concat([K0, x, N], K) ).
+%% the key of its signature, `1_x1' of 1 and `1_2x1' of `1_2', and the last slot of a table that has it
+cpp_slot_key_base(K, K0) :- ( atom(K), sub_atom(K, B, 1, _, x) -> sub_atom(K, 0, B, _, P), ( atom_concat(A, '_', P) -> atom_number(A, K0) ; K0 = P ) ; K0 = K ).
+cpp_slot_nearest(Slots, M, K0, R, K) :- findall(R1-K1, ( member(slot(M, K1, R1, _, _), Slots), cpp_slot_key_base(K1, K0) ), Ss), last(Ss, R-K).
+cpp_slot_is_cov(K) :- atom(K), sub_atom(K, _, 1, _, x), !.
 cpp_implicit_dtor_slots(Ms, Bs, S0, S) :-
     (   \+ memberchk(dtor(_, _, _), Ms), \+ memberchk(slot('$dtor', 0, _, _, _), S0), cpp_bases_virtual_dtor(Bs)
     ->  append(S0, [slot('$dtor', 0, base([], [void]), [], false), slot('$dtor_del', 0, base([], [void]), [], false)], S)
     ;   S = S0 ).
 %% a function of a base overridden: a slot of that base's table, or of its own bases', at any depth (each base's table holds its
 %% primary chain's functions and its own; a later base's are in that base's own table)
-cpp_overrides_base(Bs, M, A, Ps) :- member(X, Bs), cpp_base_overrides(X, M, A, Ps), !.
-cpp_base_overrides(X, M, A, Ps) :- cpp_class_l(X, cls(XB, _, _, _, XS)),
-    (   cpp_slots_of(XS, M, A, Same), cpp_overridden_slot(Same, [], Ps) -> true
+cpp_overrides_base(Bs, M, K) :- member(X, Bs), cpp_base_overrides(X, M, K), !.
+cpp_base_overrides(X, M, K) :- cpp_class_l(X, cls(XB, _, _, _, XS)),
+    (   member(slot(M, K1, _, _, _), XS), ( var(K) -> true ; K1 == K ) -> true
     ;   ( '$cpp_extra'(X, XEs) -> true ; XEs = [] ), findall(H, '$cpp_vb_holder'(X, H), Hs), append([[XB], XEs, Hs], Ys),
-        member(Y, Ys), Y \== none, cpp_base_overrides(Y, M, A, Ps) -> true ).
+        member(Y, Ys), Y \== none, cpp_base_overrides(Y, M, K) -> true ).
+cpp_base_named_slot(Bs, M) :- cpp_overrides_base(Bs, M, _).
 %% a base's destructor is virtual: its table has the destructor's slots (a class with a base whose destructor is virtual has them
 %% itself, so a direct base tells)
 cpp_bases_virtual_dtor(Bs) :- member(X, Bs), cpp_class_l(X, cls(_, _, _, _, XS)), memberchk(slot('$dtor', 0, _, _, _), XS), !.
@@ -782,49 +864,58 @@ cpp_slot_ret(Ret, Ret1) :- ( catch(cpp_type(Ret, Ret1), error(not_lowered(_), _)
 %% libc++'s `money_put' declares `do_put(iter_type, bool, ios_base &, char_type, long double)' and `do_put(..., const
 %% string_type &)', `num_put' eight `do_put' of four parameters, `num_get' eleven `do_get' of five. A slot was named by the
 %% method and its arity, so the second overload overrode the first: the table had one `do_put', `put_money' of a string
-%% dispatched to the long double one, and LLVM refused the `sitofp' of a struct. The KEY of a slot is its arity for the
-%% first virtual of a name and arity and `A_I' for the I-th (cpp_slot_key), so the table's struct and the thunks name each.
-%% A method overrides the one slot of its name and arity as it always did -- unless it is marked `virtual' and its
-%% parameter types are not that slot's, which makes it an overload of its own -- and, where several slots share them, the
-%% slot whose parameter types are its own (cpp_overridden_slot).
+%% dispatched to the long double one, and LLVM refused the `sitofp' of a struct.
+%% A FUNCTION OVERRIDES THE VIRTUAL OF ITS NAME, ITS PARAMETER TYPES, ITS CV-QUALIFIERS AND ITS REF-QUALIFIER, AND NO OTHER
+%% ([class.virtual]/2; 1.6.214): the KEY of a slot is its signature's -- the arity for the first signature of the unit with
+%% that name and arity, and `A_I' for the I-th ('$cpp_slot_sig'/5) --, one key in every table of the program, so a later
+%% base's table and the class's own name one function alike. A slot was the one of its name and arity where the table had one:
+%% `struct B : A { int c(int); }' overrode A's `virtual int c(int) const', `int f(const char *)' beside `virtual int f(int)'
+%% stood in its slot, and `r.f("x")' through a reference called `f(int)' with the string's address, each with no word
 cpp_slot_arity(K, A) :- integer(K), !, A = K.
 cpp_slot_arity(K, A) :- atom(K), atomic_list_concat([AA, _], '_', K), atom_number(AA, A).
-cpp_slot_key(S0, M, A, K) :- cpp_slots_of(S0, M, A, Same), length(Same, I0), ( I0 =:= 0 -> K = A ; I is I0 + 1, atomic_list_concat([A, '_', I], K) ).
+cpp_slot_key_at(A, I, K) :- ( I =:= 1 -> K = A ; atomic_list_concat([A, '_', I], K) ).
+%% the key that a method's signature has, its parameters read in the class at hand; one that `override' marks is the one of its
+%% name, arity and qualifiers where its types compare with none (a type that cannot be compared is taken to agree)
+cpp_slot_key_of(M, Qs, Ps, V, K) :- length(Ps, A), cpp_slot_quals(Qs, V, Cq), once('$cpp_slot_sig'(M, A, _, Cq, _)),
+    ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = Ps ),
+    (   '$cpp_slot_sig'(M, A, I, Cq, SPs), cpp_params_agree(Ps1, SPs) -> true
+    ;   ( memberchk(override, Qs) ; memberchk(final, Qs) ), findall(I0, '$cpp_slot_sig'(M, A, I0, Cq, _), [I]) ), !, cpp_slot_key_at(A, I, K).
+cpp_slot_key_new(M, Qs, Ps, V, K) :- length(Ps, A), cpp_slot_quals(Qs, V, Cq), findall(x, '$cpp_slot_sig'(M, A, _, _, _), Xs), length([x|Xs], I),
+    assertz('$cpp_slot_sig'(M, A, I, Cq, Ps)), cpp_slot_key_at(A, I, K).
+cpp_slot_quals(Qs, V, Cq) :- findall(Q, ( member(Q, [const, volatile, refq(lvalue), refq(rvalue)]), memberchk(Q, Qs) ; V == true, Q = ellipsis ), Cq).
 cpp_slots_of(Slots, M, A, Same) :- findall(slot(M, K, R, Ps, V), ( member(slot(M, K, R, Ps, V), Slots), cpp_slot_arity(K, A) ), Same).
-cpp_overridden_slot([], _, _) :- !, fail.
-cpp_overridden_slot([slot(_, _, _, SPs, _)], Qs, Ps) :- !, \+ ( memberchk(virtual, Qs), \+ memberchk(override, Qs), \+ memberchk(final, Qs), cpp_params_differ(Ps, SPs) ).
-cpp_overridden_slot(Same, _, Ps) :- catch(cpp_plain_params(Ps, Ps1), _, fail), member(slot(_, _, _, SPs, _), Same), cpp_params_agree(Ps1, SPs), !.
 %% two parameter lists AGREE where each type is the other's, the top-level cv of a value parameter dropped ([dcl.fct]/5);
-%% a type that cannot be compared is taken to agree, so only a sure difference makes a method a new overload
-cpp_params_differ(Ps, SPs) :- catch(cpp_plain_params(Ps, Ps1), _, fail), \+ cpp_params_agree(Ps1, SPs).
+%% a type that cannot be compared is taken to agree
 cpp_params_agree([], []).
 cpp_params_agree([P|Ps], [Q|Qs]) :- cpp_param_t(P, T1), cpp_param_t(Q, T2), cpp_param_fn_type(T1, U1), cpp_param_fn_type(T2, U2), catch(cpp_same_type(U1, U2), _, true), !, cpp_params_agree(Ps, Qs).
-%% THE METHOD OF A MEMBER LIST THAT A SLOT NAMES: of the slot's name and arity -- and where the class's table has several
-%% slots of that name and arity, the one whose parameter types are the slot's, so an override of `do_put(..., const
-%% string_type &)' never stands in the slot of `do_put(..., long double)'
-cpp_slot_method(C, Ms, M, K, Qs, Ps) :- cpp_slot_arity(K, A),
-    (   cpp_class_l(C, cls(_, _, _, _, Slots)), cpp_slots_of(Slots, M, A, [_, _|_]), memberchk(slot(M, K, _, SPs, _), Slots)
-    ->  member(method(_, Qs, _, M, Ps, _, _), Ms), length(Ps, A), cpp_in_class(C, ( catch(cpp_plain_params(Ps, Ps1), _, fail), cpp_params_agree(Ps1, SPs) )), !
-    ;   member(method(_, Qs, _, M, Ps, _, _), Ms), length(Ps, A), ! ).
-%% THE SLOT A CALL DISPATCHES THROUGH: the CHOSEN method's (0.134) -- its name and its own arity, which a call that leaves a
+%% THE METHOD OF A MEMBER LIST THAT A SLOT NAMES: the one whose signature has the slot's key, never the first of its name and
+%% arity (1.6.214)
+cpp_slot_method(C, Ms, M, K, Qs, Ps) :- cpp_slot_arity(K, A), member(method(_, Qs, _, M, Ps, V, _), Ms), length(Ps, A), \+ memberchk(forwarded, Qs), cpp_slot_key_base(K, K1), cpp_slot_fits(C, M, A, Qs, Ps, V, K1), !.
+cpp_slot_fits(_, M, A, Qs, _, V, K) :- ( memberchk(virtual, Qs) ; memberchk(override, Qs) ), findall(I-Cq, '$cpp_slot_sig'(M, A, I, Cq, _), [I1-Cq1]), !, cpp_slot_quals(Qs, V, Cq1), cpp_slot_key_at(A, I1, K).   % the unit's one signature of the name and arity
+cpp_slot_fits(C, M, _, Qs, Ps, V, K) :- cpp_in_class(C, cpp_slot_key_of(M, Qs, Ps, V, K1)), K1 == K.
+%% THE SLOT A CALL DISPATCHES THROUGH: the CHOSEN method's (0.134) -- its name, its own arity, which a call that leaves a
 %% defaulted argument out does not have (`p->f(3)' over `virtual int f(int a, int b = 2)' found no slot of one parameter
-%% and called the base's f statically), and where the table has several slots of that name and arity, the one whose
-%% parameter types are the method's, as it was declared under its mangled name
-cpp_slot_call(C, M, N, Name, Slot) :- cpp_class_l(C, cls(_, _, _, _, Slots)),
-    ( catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail) -> length(Ps, A) ; A = N, Ps = none ),
-    cpp_slots_of(Slots, M, A, Same),
-    (   Same = [slot(_, K, _, _, _)] -> true
-    ;   Same = [_, _|_], Ps \== none, member(slot(_, K, _, SPs, _), Same), cpp_params_agree(Ps, SPs) -> true ), !,
+%% and called the base's f statically), its parameter types, as it was declared under its mangled name, and its object's
+%% const and volatile (1.6.214); a function that overloads a virtual one, and is none, has no slot
+cpp_slot_call(C, M, N, Name, Slot) :- cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot(M, _, _, _, _), Slots),
+    ( catch(ccl_declared(Name, fn(_, [This|Ps], _)), _, fail) -> length(Ps, A), cpp_this_cv(This, Cv) ; A = N, Ps = none ),
+    cpp_slots_of(Slots, M, A, Same0),
+    ( Ps == none -> Same = Same0 ; findall(S, ( member(S, Same0), S = slot(_, K0, _, SPs, _), cpp_slot_cv(M, K0, Cv), cpp_params_agree(Ps, SPs) ), Same1), reverse(Same1, Same) ),   % (the nearest first, of a covariant override's two)
+    ( Same = [slot(_, K, _, _, _)] -> true ; member(slot(_, K, _, _, _), Same), cpp_slot_impl(C, M, K, Name) -> true ; Same = [slot(_, K, _, _, _)|_] ), !,   % several differ by a ref-qualifier
     cpp_slot_name(M, K, Slot).
+cpp_this_cv(P, Cv) :- ( cpp_param_t(P, ptr(_, base(Q, _))) -> true ; Q = [] ), findall(X, ( member(X, [const, volatile]), memberchk(X, Q) ), Cv).
+cpp_slot_cv(M, K9, Cv) :- cpp_slot_key_base(K9, K), cpp_slot_arity(K, A), '$cpp_slot_sig'(M, A, I, Cq, _), cpp_slot_key_at(A, I, K), !, findall(X, ( member(X, [const, volatile]), memberchk(X, Cq) ), Cv).
 %% ... AND A VIRTUAL BASE'S SLOT that the method overrides (0.139): a class over a virtual base has a table of its own for its own
 %% new virtual functions, and an override of the virtual base's is no slot of it, so the call goes through the virtual base's
 %% sub-object and its table, whose entry is the final overrider (a thunk moving `this' to it)
 cpp_vbase_slot_call(C, M, N, Name, V, Slot) :- \+ cpp_slot_call(C, M, N, Name, _), cpp_vbases_of(C, Vs), member(V, Vs), cpp_slot_call(V, M, N, Name, Slot), !.
 %% ... and the slot of a method named by its address, `&C::f' (cpp_method_address)
-cpp_method_slot_key(C, M, Ps, K) :- length(Ps, A), cpp_class_l(C, cls(_, _, _, _, Slots)), cpp_slots_of(Slots, M, A, Same),
-    (   Same = [slot(_, K, _, _, _)] -> true
-    ;   Same = [_, _|_], cpp_in_class(C, catch(cpp_plain_params(Ps, Ps1), _, fail)), member(slot(_, K, _, SPs, _), Same), cpp_params_agree(Ps1, SPs) -> true ), !.
+cpp_method_slot_key(C, M, Qs, V, Ps, K) :- cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot(M, _, _, _, _), Slots), cpp_in_class(C, cpp_slot_key_of(M, Qs, Ps, V, K0)), cpp_slot_nearest(Slots, M, K0, _, K), !.
 cpp_polymorphic(C) :- C \== none, cpp_class_l(C, cls(_, _, _, _, Slots)), Slots \== [].
+%% ... AS THE LANGUAGE HAS IT, a class that declares or inherits a virtual function ([class.virtual]/1; 1.6.214), one whose own first table holds none too: `struct T2 : M2, O2'
+%% over a virtual B2 with a virtual f that O2 overrides had no `__is_polymorphic', a static typeid, no dynamic_cast<void *>, and a call through `int (T2::*)()' jumped to address 1
+cpp_poly_class(C) :- cpp_polymorphic(C), !.
+cpp_poly_class(C) :- atom(C), C \== none, cpp_class_l(C, _), cpp_conv_base(C, B), cpp_polymorphic(B), !.
 %% A CLASS WITH A TABLE (0.160): one with slots, or one whose primary chain holds a virtual base reached through a table -- the
 %% Itanium ABI's DYNAMIC class. Every class with a virtual base has its own table pointer now, whose table carries the base's
 %% offset, so a diamond's paths reach the one shared base wherever the complete object lays it; the tables, their stores and the
@@ -934,9 +1025,9 @@ cpp_abi_make(C, Data0, abi(Size, Al, NV, NVA, Prim, NBs, VBs, FSubs), Lays) :- c
     ;   Prim = P2-plain -> once(( member(P2-plain-I2, Ids) )), cpp_abi_lay_nv(I2, S, l(0, 0, 1, [], [], []), L1), Vis = [], Ind1 = Ind, Skip = I2
     ;   Vis = [], Ind1 = Ind, Skip = none, ( Dyn == yes -> L1 = l(8, 8, 8, [], [], []) ; L1 = l(0, 0, 1, [], [], []) ) ),
     findall(I, ( member(_-plain-I, Ids), I \== Skip ), Ns), cpp_abi_lay_nvs(Ns, S, L1, l(D2, S2, A2, Seen2, NB2, VB2)),
-    cpp_abi_fields(Data0, Fs), D2b is D2 * 8, ccl_members_layout_(Fs, D2b, A2, acc(Seen2, S2, natural, Fs), Lays, Bits, NVA, EE), D3 is (Bits + 7) // 8, S3 is max(D3, EE),
+    cpp_abi_fields(Data0, Fs), D2b is D2 * 8, ccl_members_layout_(Fs, D2b, A2, acc(Seen2, S2, natural, Fs), Lays, Bits, NVA, EE), D3 is (Bits + 7) // 8, findall(X, ( member(lay(_, XT, XO, empty), Lays), catch(ccl_size_of(XT, XS), _, fail), X is XO + XS ), Xs), max_list([D3, S2|Xs], S3),   % (a `[[no_unique_address]]' member's own tail padding is the class's size's, EE, not its non-virtual one's, 1.6.214)
     findall(Tg-R1, ( member(lay(_, MT, O, K), Lays), K \= bits(_, _, _), catch(ccl_resolve_type(MT, MT1), _, fail), ( ccl_empty_layout(MT1) -> ccl_empty_subs(MT1, Ss) ; ccl_class_empty_subs(MT1, Ss) ), member(Tg-R, Ss), R1 is O + R ), FSubs),
-    append(FSubs, Seen2, Seen3), cpp_abi_lay_vbs(Bs, Prim, S, Ind1, Vis, _, l(D3, S3, NVA, Seen3, NB2, VB2), l(_, S4, Al, _, NBs, VBs)), S5 is max(S4, 1), ccl_round_up(S5, Al, Size),
+    append(FSubs, Seen2, Seen3), cpp_abi_lay_vbs(Bs, Prim, S, Ind1, Vis, _, l(D3, S3, NVA, Seen3, NB2, VB2), l(_, S4, Al, _, NBs, VBs)), S5 is max(max(S4, EE), 1), ccl_round_up(S5, Al, Size),
     ( cpp_abi_pod(C) -> NV = Size ; NV = S3 ).
 cpp_abi_pod(C) :- \+ '$cpp_nonpod'(C), \+ cpp_abi_dyn(C).
 cpp_abi_fields(Data, Fs) :- findall(member(T, N, W), ( member(member(T, N, W), Data), \+ cpp_abi_base_name(N) ), Fs), \+ ( member(M, Data), ( M = align_as(_) ; M = packed(_) ; M = pack(_) ; M = ms_struct(_) ) ).
@@ -1100,6 +1191,7 @@ cpp_static_type(base(Q, S), base(Q1, S)) :- memberchk(static, Q), !, ccl_delete_
 cpp_static_type(ptr(Q, T0), ptr(Q, T)) :- !, cpp_static_type(T0, T).
 cpp_static_type(arr(N, T0), arr(N, T)) :- !, cpp_static_type(T0, T).
 cpp_static_type(ref(Q, T0), ref(Q, T)) :- !, cpp_static_type(T0, T).
+cpp_static_type(rref(Q, T0), rref(Q, T)) :- !, cpp_static_type(T0, T).   % ... and an rvalue reference's (1.6.214): `static inline int &&r = 9;' was a slot in each object
 cpp_static_type(memptr(C, Q, T0), memptr(C, Q, T)) :- !, cpp_static_type(T0, T).   % ... and a pointer to member, `static int A::*pm' (1.6.57)
 cpp_static_type(fn(R0, Ps, V), fn(R, Ps, V)) :- !, cpp_static_type(R0, R).   % ... AND A POINTER TO A FUNCTION, `static int (*pick)(int)' (1.6.57): its `static' is its result's base's, and it was split as data, a slot in each object
 %% AN INLINE STATIC WITH NO INITIALIZER (0.218; the reader's `inline' beside `static', ccl_inline_statics/3): noted for its
@@ -1109,7 +1201,10 @@ cpp_static_inline_take(_, T, T).
 cpp_static_inline_type(base(Q, S), base(Q1, S)) :- memberchk(inline, Q), !, ccl_delete_one(Q, inline, Q1).
 cpp_static_inline_type(ptr(Q, T0), ptr(Q, T)) :- !, cpp_static_inline_type(T0, T).
 cpp_static_inline_type(arr(N, T0), arr(N, T)) :- !, cpp_static_inline_type(T0, T).
-cpp_static_inline_type(ref(Q, T0), ref(Q, T)) :- cpp_static_inline_type(T0, T).
+cpp_static_inline_type(ref(Q, T0), ref(Q, T)) :- !, cpp_static_inline_type(T0, T).
+cpp_static_inline_type(rref(Q, T0), rref(Q, T)) :- !, cpp_static_inline_type(T0, T).   % (1.6.214) ... and a pointer's to a function or a member, as cpp_static_type/2
+cpp_static_inline_type(memptr(C, Q, T0), memptr(C, Q, T)) :- !, cpp_static_inline_type(T0, T).
+cpp_static_inline_type(fn(R0, Ps, V), fn(R, Ps, V)) :- cpp_static_inline_type(R0, R).
 %% A BITFIELD KEEPS ITS WIDTH, folded in the class's words as an array's bound is: libc++'s string is `unsigned char
 %% __is_long_ : 1; unsigned char __size_ : 7;' in its short form and `size_type __is_long_ : 1; size_type __cap_ :
 %% sizeof(size_type) * CHAR_BIT - 1;' in its long one -- with the widths dropped each was a whole byte or word, the
@@ -1165,12 +1260,13 @@ cpp_ctor_va_twin(_, _, _).
 cpp_note_static_abi(Qs, Name) :- memberchk(static, Qs), atom(Name), \+ '$cpp_static_abi'(Name), !, assertz('$cpp_static_abi'(Name)).
 cpp_note_static_abi(_, _).
 %% `auto f()': the first return's expression, desugared (an instance's call has a type only then), typed
-cpp_method_ret(C, base(Q, [auto]), Params, Body0, Ret) :- Body0 \== none, memberchk(decltype_auto, Q), !, cpp_decltype_auto_ret(C, Params, Body0, Ret0), ( Ret0 == none -> cpp_refuse(0, auto_result(C)) ; Ret = Ret0 ).
-cpp_method_ret(C, base(_, [auto]), Params, Body0, Ret) :- Body0 \== none, !, cpp_in_frame(cpp_method_auto_ret(C, Params, Body0, Ret)), ( Ret == none -> cpp_refuse(0, auto_result(C)) ; true ),
+cpp_method_ret(C, base(Q, [auto]), Params, Body0, Ret) :- Body0 \== none, memberchk(decltype_auto, Q), !, cpp_decltype_auto_ret(C, Params, Body0, Ret0), ( Ret0 == none -> cpp_rc_no_method_result(C, Params, Body0, Ret) ; Ret = Ret0 ).
+cpp_method_ret(C, base(QR, [auto]), Params, Body0, Ret) :- Body0 \== none, !, catch(cpp_in_frame(cpp_method_auto_ret(C, Params, Body0, Ret1)), error(not_lowered(lambda_result_type), _), Ret1 = none), ( Ret1 == none -> cpp_rc_no_method_result(C, Params, Body0, Ret) ; Ret = Ret1 ), ( memberchk(constrained(_, _), QR), nb_current('$cpp_fsig', fsig(_, _, M0, _, Ps0, _, _, _)), ( catch(cpp_class(C, cls(_, _, Ms0, _, _, _)), _, fail), member(method(L0, _, _, M1, Ps1, _, _), Ms0), M1 == M0, Ps1 == Ps0 ; catch('$cpp_mt'(C, M0, _, method(L0, _, _, _, _, _, _)), _, fail) ) -> true ; L0 = 0 ), cpp_ret_constrained(L0, base(QR, [auto]), Ret),
     ( nb_current('$cpp_fsig', fsig(member, C, M, _, _, _, _, _)), atom(M), \+ '$cpp_auto_member'(C, M) -> assertz('$cpp_auto_member'(C, M)) ; true ).   % a plain `auto' member, its returns asked alike (1.6.78, cpp_auto_fn_now/1)
 %% ... `auto &', `const auto &' and `auto &&' (0.121): the first return's type under the reference its form says (cpp_ref_auto_result), as a plain function's is
 cpp_method_ret(C, Ret0, Params, Body0, Ret) :- Body0 \== none, Ret0 =.. [K, Q, base(QA, [auto])], memberchk(K, [ref, rref]), !,
-    cpp_in_frame(cpp_method_ref_ret(C, Ret0, K, Q, QA, Params, Body0, Ret)), ( Ret == none -> cpp_refuse(0, auto_result(C)) ; true ).
+    cpp_in_frame(cpp_method_ref_ret(C, Ret0, K, Q, QA, Params, Body0, Ret1)), ( Ret1 == none -> cpp_rc_no_method_result(C, Params, Body0, Ret) ; Ret = Ret1 ).
+cpp_method_ret(C, ptr(Q, P), Params, Body0, Ret) :- Body0 \== none, cpp_auto_pointee(P), !, cpp_method_ret(C, base([], [auto]), Params, Body0, R), cpp_auto_ptr_ret(ptr(Q, P), R, Ret).   % `auto *p()' (1.6.219)
 cpp_method_ret(_, Ret0, Params, _, Ret) :- ( cpp_has_decltype(Ret0) -> cpp_with_params(Params, [], cpp_type(Ret0, Ret)) ; cpp_type(Ret0, Ret) ).   % a trailing decltype over the parameters (0.100)
 %% ... the deductions in a frame of their own (cpp_in_frame, 0.133): THE PARAMETERS DECLARED BEFORE THE BLOCK TYPEDEFS ARE RESOLVED (0.121): `using alt_type =
 %% remove_cvref_t<decltype(__alt)>;' names a parameter, and resolved outside its scope it was untyped; the locals before the return declared on the way, a
@@ -1182,13 +1278,15 @@ cpp_method_ret(_, Ret0, Params, _, Ret) :- ( cpp_has_decltype(Ret0) -> cpp_with_
 %% (stdoptional4.cpp)
 cpp_method_auto_ret(C, Params, Body0, Ret) :- ccl_declare_params(Params), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(C, Body, E)
-    ->  cpp_unevaluated(cpp_expr(C, E, E1)), ( cpp_deduced_ret(E1, T), T \== unknown -> cpp_decayed(T, Ret) ; Ret = none )
+    ->  cpp_at_return(Body, E, cpp_unevaluated(cpp_expr(C, E, E1))), ( cpp_deduced_ret(E1, T), T \== unknown -> cpp_decayed(T, Ret) ; Ret = none )
     ;   Ret = base([], [void]) ).
 cpp_method_ref_ret(C, Ret0, K, Q, QA, Params, Body0, Ret) :- ccl_declare_params(Params), cpp_body_typedefs(Body0, Body),
     (   cpp_first_return_in(C, Body, E)
-    ->  cpp_unevaluated(cpp_expr(C, E, E1)), ( cpp_lvalue(E1), \+ cpp_xvalue_object(E1) -> Lv = yes ; Lv = no ),
+    ->  cpp_at_return(Body, E, cpp_unevaluated(cpp_expr(C, E, E1))), ( cpp_lvalue(E1), \+ cpp_xvalue_object(E1) -> Lv = yes ; Lv = no ),
         ( cpp_deduced_ret(E1, T0), T0 \== unknown -> ccl_unref(T0, T1), cpp_merge_quals(QA, T1, T), cpp_ref_auto_result(K, Q, T, Lv, Ret) ; Ret = none )
     ;   Ret = Ret0 ).
+%% ... at the return's own line (1.6.214): `auto c = [](auto k) { return k.x; };' called on a later line had the call's
+cpp_at_return(Body, E, G) :- ( nb_getval('$cpp_in_lib', no), ck_sub_term(R, Body), nonvar(R), R = return(L, E0), integer(L), L > 0, E0 == E -> cpp_at_line(L, G) ; call(G) ).
 cpp_has_decltype(base(_, [decltype(_)])) :- !.
 cpp_has_decltype(ref(_, T)) :- !, cpp_has_decltype(T).
 cpp_has_decltype(rref(_, T)) :- !, cpp_has_decltype(T).
@@ -1205,10 +1303,30 @@ cpp_self_param(L, C, N, T0, param(T, N)) :- ( cpp_auto_in(T0, 0, _, _) -> cpp_re
 %% reference argument), or a copy -- where an implicit this takes its address
 cpp_object_arg(Name, addr(move(X)), Obj) :- !, cpp_object_arg(Name, addr(X), Obj).   % `std::move(w).f()': the object is w itself, its value category having chosen the overload (0.112: libc++ 18's `std::move(__writer_).__out_it()')
 cpp_object_arg(Name, Addr, Obj) :- ccl_declared(Name, fn(_, [param(_, First)|_], _)), First \== this, !, ( Addr = addr(B) -> Obj = B ; Obj = deref(Addr) ).
+cpp_object_arg(_, addr(B), addr(B1)) :- cpp_object_held(B, B1), !.
 cpp_object_arg(_, Addr, Addr).
+%% A CALL'S VALUE THAT AN OPERATOR OR A CONVERSION FUNCTION IS CALLED ON IS A TEMPORARY OF THE STATEMENT (1.6.214; [class.temporary]/4), as a named member's object is: `mk(5) + mk(6)', `mk()[0]',
+%% `-mk(3)', `*mk()', `mk()(3)', `if (mk())' over a member operator or a conversion never destroyed the call's value, with no word: whatever it held leaked
+cpp_object_held(B, stmt_expr(block([expr(0, assign('=', id(Tmp), X)), expr(0, P)]))) :- cpp_held_root(B, X, id(Tmp), P), ccl_global('$cpp_temps', Ts, none), is_list(Ts), catch(cpp_member_prvalue(X, T, Dtor), error(not_lowered(_), _), fail), !,
+    ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
+cpp_held_root(member(B, F), X, V, member(P, F)) :- !, cpp_held_root(B, X, V, P).
+cpp_held_root(X, X, V, V) :- ( cpp_called_value(X) -> true ; X = cond(_, _, _) -> true ; X = stmt_expr(_) ).   % (... or a virtual call's, its object held)
+%% ... and there each of the program's members of a deduced result that a member's type does not wait for yet, `decltype(st()) k; auto get() { return k; }' (1.6.214): the class's
+%% functions are declared again after its record
+cpp_members_early(Ms, C) :- cpp_lib_class(C), !, cpp_declare_members(Ms, C).
+cpp_members_early(Ms, C) :- findall(M, ( member(M, Ms), \+ cpp_auto_method(M) ), Ps), cpp_declare_members(Ps, C), findall(M, ( member(M, Ms), cpp_auto_method(M) ), As), cpp_autos_early(As, C).
+cpp_auto_method(method(_, _, R, _, _, _, _)) :- cpp_auto_result(R).
+cpp_autos_early([], _).
+cpp_autos_early([M|Ms], C) :- nb_getval('$ccl_scope', S0), ( catch(cpp_declare_members([M], C), error(not_lowered(_), _), fail) -> true ; nb_setval('$ccl_scope', S0) ), cpp_autos_early(Ms, C).
+%% ... a type that calls a function of the class
+cpp_own_called(T, C) :- ck_sub_term(X, T), nonvar(X), X = call(id(F), _), '$cpp_sfn_pre'(C, F), !.
+%% ... THOSE OF THE PROGRAM'S CLASS WITH A TYPE OF THEIR OWN BEFORE THE MEMBERS, whose deduced results read them (1.6.214): `struct S { static int k; auto get() const { return k; } };' was
+%% `not lowered yet: auto_result(S)'
+cpp_statics_early(Ss, C) :- findall(N-T, ( \+ cpp_lib_class(C), member(N-T, Ss), \+ cpp_has_auto(T), \+ cpp_own_called(T, C) ), Es), cpp_declare_statics(Es, C).
 cpp_declare_statics([], _).
 cpp_declare_statics([N-T0|Ss], C) :- atomic_list_concat([C, '.', N], Name), ( cpp_has_auto(T0), catch(cpp_with_gvar(gv(smem(C, N), inline), cpp_static_auto(C, N, T0, T1)), error(not_lowered(_), _), fail) -> T = T1 ; \+ cpp_has_auto(T0), \+ cpp_lib_class(C), catch(cpp_in_class(C, cpp_type(T0, T2)), error(not_lowered(_), _), fail) -> T = T2 ; T = T0 ), ccl_declare(Name, T), cpp_declare_statics(Ss, C).   % ITS TYPE THROUGH THE TEMPLATE ROAD (0.115): `static constexpr std::string_view yes{...}' resolved by the table alone named the instance's struct with no class registered, and `Words::yes.size()' stayed a raw member call (`staticsv.cpp'); the PROGRAM's classes only -- every library class's statics instantiated at its registration took std::format past 3.5 GB   % an `auto' static takes its initializer's type where it can here (cpp_static_auto)
 cpp_class(C, Cls) :- '$cpp_cls'(C, Cls), !.
+cpp_class(C, _) :- catch('$cpp_nest_bad'(C), _, fail), !, fail.   % (1.6.214, cpp_nested_try/3)
 cpp_class(C, Cls) :- cpp_nested_ready(C), '$cpp_cls'(C, Cls), !.      % a NESTED class asked for while its enclosing one is still being registered
 cpp_class(C, Cls) :- cpp_hdr_load(C), '$cpp_cls'(C, Cls), !.
 cpp_class(C, Cls) :- catch('$cpp_deferred'(C, _, _, _), _, fail), cpp_run_deferred(C), '$cpp_cls'(C, Cls), !.   % an instance that waited for its base (cpp_instance_body)
@@ -1235,11 +1353,15 @@ cpp_class_of_type_of(move(X), C) :- !, cpp_class_of_type_of(X, C).
 cpp_class_of_type_of(X, C) :- ccl_type_of(X, T), T \== unknown, \+ cpp_raw_type(T), ccl_unref(T, T1), cpp_class_of_type(T1, C).   % the class an EXPRESSION has: through a reference, since `declval<C &>()' names C's members (the TYPE-level test keeps its reference, where the value category depends on it)
 cpp_pointee_class_of(X, C) :- ccl_type_of(X, T), T \== unknown, cpp_pointee_class(T, C).
 %% the members: data (own and inherited, with the hops through '$base'), the statics, methods, constructors, the destructor
+cpp_data_member(C, N, Hops) :- atom(N), \+ sub_atom(N, 0, 1, _, '$'), cpp_dominating(C, N, D), !, cpp_base_hops(C, D, Hops0), cpp_data_member(D, N, Hops1), append(Hops0, Hops1, Hops).   % (1.6.214; never the compiler's own `$vptr': `struct D : V, B' over `struct B : virtual V' stored its table's address in B's place)
 cpp_data_member(C, N, []) :- cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data), !.
 cpp_data_member(C, N, Hops) :- cpp_class_l(C, cls(_, Data, _, _, _)), cpp_anon_path(Data, N, Hops), !.   % in an anonymous union, or an anonymous struct inside one (0.112), through each hidden member
+cpp_data_member(C, N, Hops) :- '$cpp_data_using'(C, N, A), \+ ( cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(_, N, _), Data) ), cpp_base_hops(C, A, H0), cpp_data_member(A, N, H1), append(H0, H1, Hops0), !, Hops = Hops0.   % `using A::x;' (1.6.214)
+cpp_data_member(C, N, _) :- cpp_hides_base(C, N), !, fail.   % a member function's name hides a base's object (1.6.214)
 cpp_data_member(C, N, ['$base'|Hops]) :- cpp_class_l(C, cls(B, _, _, _, _)), B \== none, cpp_data_member(B, N, Hops).
 cpp_data_member(C, N, [Slot|Hops]) :- '$cpp_base_slot'(C, B, Slot), cpp_data_member(B, N, Hops).
 cpp_anon_path(Ms, N, [A|H]) :- member(member(base(_, [U]), A, _), Ms), ( U = union(anon, Ns) ; U = struct(anon, Ns) ), is_list(Ns), ( memberchk(member(_, N, _), Ns) -> H = [] ; cpp_anon_path(Ns, N, H) ), !.
+cpp_static_member(C, N, Name) :- atom(N), cpp_dominating(C, N, D), !, cpp_static_member(D, N, Name).   % (1.6.214)
 cpp_static_member(C, N, Name) :- cpp_class_l(C, cls(_, _, Ss, _, _)), ( memberchk(N-_, Ss) -> cpp_static_name(C, N, Name) ; cpp_base_scope(C, B), cpp_static_member(B, N, Name) ).
 cpp_static_member(C, N, Name) :- cpp_enclosing(C, Enc), cpp_static_member(Enc, N, Name).   % A NESTED CLASS, AND A CLOSURE MADE IN ONE, SEE THE ENCLOSING CLASS'S STATICS BY NAME ([class.nest]/4; 0.112): only a static const had been looked up there (0.63), so `scale' in Outer::Inner's method, or in a lambda inside it, was undeclared
 %% A STATIC DATA MEMBER OF A LAZY CLASS IS DEFINED WHERE IT IS NAMED, as its member functions are ([temp.inst]/3: the
@@ -1259,10 +1381,14 @@ cpp_use_static(C, N) :-
         nb_getval('$cpp_making', M0), ( nb_getval('$cpp_in_lib', no), catch(cpp_static_name(C, N, Nm), _, fail) -> cpp_inst_asked(Nm, M0) ; true ), nb_setval('$cpp_making', [static(C, N)|M0]),   % what asked it, for clang's note (1.6.196)
         cpp_lazy_lib(C, Lib),
         (   catch(\+ \+ cpp_as_lib(Lib, ( cpp_isolated(cpp_in_class(C, cpp_static_decls(0, C, [N-T], Ds))), cpp_add_instance_items(Ds), cpp_static_gdeclare(Ds) )),
-                  E, ( nb_setval('$cpp_making', M0), throw(E) ))
+                  E, ( nb_setval('$cpp_making', M0), cpp_static_said(C, N, E) ))   % (an instance's own error, once: 1.6.214)
         ->  nb_setval('$cpp_making', M0), cpp_instance_note(static(C, N), C)
         ;   nb_setval('$cpp_making', M0), cpp_refuse(0, static_not_emitted(C, N)) )
     ;   true ).
+%% ... an instance's static data member whose initializer is refused is said once, at its definition's line, and what named it goes on (1.6.214)
+cpp_static_said(C, N, E) :- E = error(not_lowered(_), where(_, line(L))), integer(L), L > 0, nb_getval('$cpp_in_lib', no), ir_rc_on, \+ nb_current('$cpp_uneval', yes), \+ cpp_lib_class(C), catch(cpp_static_name(C, N, Nm), _, fail), !, ( catch('$cpp_ndst'(L, _, _), _, fail) -> cpp_rc_def_say(L, E) ; ( cpp_inst_erred(E, Nm) -> true ; true ), cpp_rc_inst_say(L, E) ),
+    ( cpp_class_l(C, cls(_, _, Ss, _, _)), memberchk(N-T0, Ss), catch(cpp_in_class(C, cpp_resolved_type(T0, T)), _, fail) -> Ds = [declaration(L, linkonce, T, [var(Nm, T, none)])], cpp_add_instance_items(Ds), cpp_static_gdeclare(Ds) ; true ).
+cpp_static_said(_, _, E) :- throw(E).
 %% ... ITS GLOBAL DECLARED UNDER ITS NAME, its type resolved (0.202): a library class's statics are declared at its registration under the
 %% compiler's own name with the table's raw type, and a shipped one's global is its Itanium symbol, so `__f->id.__get()' in libc++'s
 %% `locale(const locale &, _Facet *)' had an object of no type and stayed a raw member call (`type(unknown)': every program facet)

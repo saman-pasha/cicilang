@@ -1,0 +1,1 @@
+memhold_bad39.c:10: error: a borrow stored where it cannot be followed: 'w' in call(id(set),[arrow(id(b),subs),id(w)]) (function on)

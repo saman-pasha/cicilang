@@ -151,17 +151,21 @@ cpp_ita_local_inst_(C, M, Qs, TPs, Args, Ret, Ps, V, Subs0, Text, Subs) :- '$cpp
 %% that is an address or an object (`X...E', `L_Z...E') is spelled by no clause, and the instance keeps this compiler's name
 cpp_ita_fn_targs([], [], Subs, '', Subs).
 cpp_ita_fn_targs([TP|TPs], As, Subs0, Text, Subs) :- \+ TP = tparam(_, _, _), !, cpp_ita_fn_targs(TPs, As, Subs0, Text, Subs).
-cpp_ita_fn_targs([tparam(K0, P, _)|TPs], [A|As], Subs0, Text, Subs) :- ( K0 == template, memberchk(ttp(P, I), TPs) -> K = ttp(I) ; K = K0 ), cpp_ita_fn_targ(K, A, Subs0, T1, Subs1), cpp_ita_fn_targs(TPs, As, Subs1, T2, Subs), atom_concat(T1, T2, Text).
+cpp_ita_fn_targs([tparam(K0, P, _)|TPs], [A|As], Subs0, Text, Subs) :- ( memberchk(K0, [template, pack]), memberchk(ttp(P, I), TPs) -> ( K0 == pack -> K = ttpack(I) ; K = ttp(I) ) ; K = K0 ), cpp_ita_fn_targ(K, A, Subs0, T1, Subs1), cpp_ita_fn_targs(TPs, As, Subs1, T2, Subs), atom_concat(T1, T2, Text).
 cpp_ita_fn_targ(type, A, Subs0, T, Subs) :- !, cpp_ita_type(A, Subs0, _, T, Subs).
 cpp_ita_fn_targ(pack, A, Subs0, T, Subs) :- !, ( A = pack(As) -> true ; is_list(A), As = A ), cpp_ita_targs(As, Subs0, _, T0, Subs), atomic_list_concat(['J', T0, 'E'], T).
 cpp_ita_fn_targ(vpack(VT), A, Subs0, T, Subs) :- !, ( A = vpack(As) -> true ; A = pack(As) -> true ; is_list(A), As = A ),
     ( cpp_ita_pdecl(VT, Subs0, D, Subs1) -> atom_concat('Tp', D, P), VT1 = none ; P = '', VT1 = VT, Subs1 = Subs0 ), cpp_ita_values(As, VT1, Subs1, T0, Subs), atomic_list_concat([P, 'J', T0, 'E'], T).
 cpp_ita_fn_targ(ttp(Inner), tname(N), Subs0, T, Subs) :- !, ( cpp_ita_ttp_same(Inner, N) -> D = '' ; cpp_ita_ttp_decl(Inner, D0), atomic_list_concat(['Tt', D0, 'E'], D) ), cpp_ita_tname(N, Subs0, _, T0, Subs), atom_concat(D, T0, T).
+cpp_ita_fn_targ(ttpack(Inner), A, Subs0, T, Subs) :- !, ( A = pack(As) -> true ; is_list(A), As = A ), ( As = [tname(N)|_], cpp_ita_ttp_same(Inner, N) -> D = '' ; cpp_ita_ttp_decl(Inner, D0), atomic_list_concat(['TpTt', D0, 'E'], D) ),
+    cpp_ita_targs_v(As, [], Subs0, _, T0, Subs), atomic_list_concat([D, 'J', T0, 'E'], T).   % a pack of templates (1.6.214): `_Z1gITpTtTyEJEEiv', the declaration before no argument and where the FIRST argument's list is another's, as clang has it
 cpp_ita_fn_targ(template, tname(N), Subs0, T, Subs) :- !, cpp_ita_tname(N, Subs0, _, T, Subs).
 cpp_ita_fn_targ(K, A, Subs0, T, Subs) :- cpp_ita_pdecl(K, Subs0, D, Subs1), !, ( ( K = ref(_, _) ; K = ptr(_, _), A == nullptr ) -> VT = K ; VT = none ), cpp_ita_value(A, VT, Subs1, _, V, Subs), atom_concat(D, V, T).
 cpp_ita_fn_targ(K, A, Subs0, T, Subs) :- cpp_ita_value(A, K, Subs0, _, T, Subs).
 %% a template template argument, the template's own name, a candidate (1.6.196; <template-arg> ::= <type>): `t1<V>(V<int>)' of `template
 %% <template <class> class C> void t1(C<int>)' is `_Z2t1I1VEvT_IiE', one whose parameter's list is a pack's `TtTpTyE1W'
+cpp_ita_tname(N, Subs0, C, T, Subs) :- atom(N), catch('$cpp_nested_tmpl'(C0, M, N), _, fail), !, cpp_ita_prog_class(C0, _, Path, Chain), cpp_ita_ns(Path, '', '', Subs0, C1, T1, Subs1), cpp_ita_chain(Chain, C1, T1, Subs1, C2, T2, Subs2),
+    cpp_ita_src(M, [], Src), atom_concat(C2, Src, C3), cpp_ita_level(C3, T2, '', Src, Subs2, T3, Subs), atomic_list_concat(['N', C3, 'E'], C), ( cpp_ita_sub(C3, Subs2, _) -> T = T3 ; atomic_list_concat(['N', T3, 'E'], T) ).   % ... a class's member template (1.6.214): `_Z1gIN1OIiE2InEEiv'
 cpp_ita_tname(N, Subs0, C, T, Subs) :- atom(N), cpp_prog_scope(N, Path), cpp_last_segment(N, L0), cpp_abi_tags(N, Ts), cpp_ita_src(L0, Ts, Src),
     cpp_ita_ns(Path, '', '', Subs0, C0, T0, Subs1), atom_concat(C0, Src, C1), cpp_ita_level(C1, T0, '', Src, Subs1, T1, Subs), !,
     ( Path == [] -> C = C1, T = T1 ; atomic_list_concat(['N', C1, 'E'], C), ( cpp_ita_sub(C1, Subs1, _) -> T = T1 ; atomic_list_concat(['N', T1, 'E'], T) ) ).
@@ -393,6 +397,8 @@ cpp_ita_type(base(Q, [typedef(tmpl(N, Args))]), Subs0, Canon, Text, Subs) :- ato
 cpp_ita_type(base(Q, [typedef(scoped([P|Ps], X))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(X), cpp_ita_dep_scope(P, Subs0, PC0, PT0, Subs01), forall(member(S, Ps), atom(S)), !,   % ... and a dependent member type (1.6.196; <unresolved-type>'s nested name): `typename T::type *' is `PNT_4typeE'
     cpp_ita_dep_path(Ps, PC0, PT0, Subs01, PC, PT, Subs02), ccl_byte_length(X, L), atomic_list_concat(['N', PC, L, X, 'E'], C1), atomic_list_concat(['N', PT, L, X, 'E'], T01), cpp_ita_whole(C1, T01, Subs02, T1, Subs1),
     ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C1, Canon), cpp_ita_wrap_cv(CV, Canon, T1, Subs1, Text, Subs) ; Canon = C1, Text = T1, Subs = Subs1 ).
+cpp_ita_type(base(Q, [typedef(scoped(P, X))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(X), is_list(P), append(NP, [tmpl(N, As)|Ps], P), NP \== [], \+ ( member(Sg, NP), \+ ( atom(Sg), \+ cpp_ita_tparam(Sg, _) ) ), cpp_ita_names_tparam(As),
+    cpp_ita_nstype(NP, tmpl(N, As), K), !, cpp_ita_type(base(Q, [typedef(scoped([K|Ps], X))]), Subs0, Canon, Text, Subs).   % `typename n::Q<T>::in' (1.6.214)
 cpp_ita_type(base(Q, [typedef(tmpl(N, Args))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(N), cpp_ita_dep_args(Args), !, cpp_ita_dep_tmpl(N, Args, Subs0, C1, T1, Subs1),   % ... a template-id over an expression, `1AIXplT_Li1EEE'
     ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C1, Canon), cpp_ita_wrap_cv(CV, Canon, T1, Subs1, Text, Subs) ; Canon = C1, Text = T1, Subs = Subs1 ).
 cpp_ita_type(base(Q, [typedef(tmpl(N, Args))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(N), \+ cpp_ita_dep_args(Args),   % ... and one over no parameter of the pattern is its instance (1.6.171): `template <class T> int f(T, B<int> &)'
@@ -412,6 +418,7 @@ cpp_ita_ttp_args(N, Args, Subs0, AC, AT, Subs) :- nb_current('$cpp_ita_tps', Ref
 cpp_ita_ttp_args(_, Args, Subs0, AC, AT, Subs) :- cpp_ita_dep_targs(Args, Subs0, AC, AT, Subs).
 %% the scope of a dependent member type: a template parameter's code or a template-id, then the names between, each prefix a candidate
 cpp_ita_dep_scope(P, Subs0, Code, T, Subs) :- atom(P), cpp_ita_tparam(P, Code), !, cpp_ita_tp_use(Code, Subs0, T, Subs).
+cpp_ita_dep_scope(tmpl(N, As), Subs0, C, T, Subs) :- cpp_ita_names_tparam(As), atom(N), \+ cpp_ita_tparam(N, _), !, cpp_ita_dep_chain(N, As, Subs0, _, C, T2, Subs1), ( cpp_ita_sub(C, Subs1, Code) -> T = Code, Subs = Subs1 ; T = T2, cpp_ita_note(C, Subs1, Subs) ).   % the prefix, with no `N ... E' of its own
 cpp_ita_dep_scope(tmpl(N, As), Subs0, C, T, Subs) :- cpp_ita_names_tparam(As), cpp_ita_type(base([], [typedef(tmpl(N, As))]), Subs0, C, T, Subs).
 cpp_ita_dep_path([], C, T, Subs, C, T, Subs).
 cpp_ita_dep_path([S|Ss], C0, T0, Subs0, C, T, Subs) :- ccl_byte_length(S, L), atomic_list_concat([C0, L, S], C1), cpp_ita_level(C1, T0, L, S, Subs0, T1, Subs1), cpp_ita_dep_path(Ss, C1, T1, Subs1, C, T, Subs).
@@ -422,8 +429,13 @@ cpp_ita_bare_key(K, N) :- atom(K), sub_atom(K, _, 1, _, '.'), \+ catch(ccl_typed
 %% no spelling, so every instance of a template whose parameters name a class, an enumeration or a template-id through a
 %% namespace kept this compiler's name, `t2.int'. The name is the one that the scope's namespaces key (cpp_ns_key/3), or the
 %% bare one; a scope that is a class or a template's parameter, `T::type', is spelled by no clause still
-cpp_ita_nstype(P, tmpl(N, Args), tmpl(K, Args)) :- !, atom(N), cpp_ita_nstype_name(P, N, K).
+cpp_ita_nstype(P, tmpl(N, Args), tmpl(K, Args1)) :- !, atom(N), ( cpp_ita_nstype_name(P, N, K) -> Args1 = Args ; P = [std|_], cpp_hdr_ns(N, [std|_]), K = N, cpp_ita_lib_args(N, Args, Args1) ).   % ... and a library's template (1.6.214): `int f(std::vector<T>)' is `_Z1fIiEiNSt3__16vectorIT_NS0_9allocatorIS2_EEEE', and had this compiler's own name
 cpp_ita_nstype(P, N, K) :- atom(N), cpp_ita_nstype_name(P, N, K).
+%% ... the arguments that its parameters default, over those given
+cpp_ita_lib_args(N, Args, Args1) :- cpp_template(N, TPs0, _), findall(TP, ( member(TP, TPs0), TP = tparam(_, _, _) ), TPs), ( length(Args, LA), length(TPs, LT), LA < LT, \+ ( member(tparam(K, _, _), TPs), cpp_pack_kind(K) ) -> cpp_ita_lib_args_(TPs, Args, [], Args1) ; Args1 = Args ), !.
+cpp_ita_lib_args_([], _, _, []).
+cpp_ita_lib_args_([tparam(_, P, _)|TPs], [A|As], B, [A|Bs]) :- !, cpp_ita_lib_args_(TPs, As, [P-A|B], Bs).
+cpp_ita_lib_args_([tparam(_, P, D)|TPs], [], B, [A|Bs]) :- D \== none, cpp_subst(D, B, A), cpp_ita_lib_args_(TPs, [], [P-A|B], Bs).
 cpp_ita_nstype_name(P, N, K) :- findall(Sg, ( member(Sg, P), Sg \== global ), NP), catch('$cpp_ns_names'(NsL), _, fail), forall(member(Sg, NP), ( atom(Sg), memberchk(Sg, NsL) )),
     ( catch(cpp_ns_key(P, N, K0), _, fail) -> K = K0 ; K = N ).
 cpp_ita_c_struct(N, Name) :- \+ catch('$cpp_type_ns'(N, _), _, fail), \+ cpp_class_known(N), \+ catch('$cpp_inst'(N, _), _, fail), ccl_typedef_of(N, T), cpp_ita_c_struct_(N, T, Name).   % a type of the program in a namespace of its own is none (0.180)
@@ -628,11 +640,17 @@ cpp_mangle_basic(S, d) :- memberchk(double, S), !.
 cpp_mangle_basic(S, C) :- ( memberchk(int, S) ; memberchk(signed, S) ; memberchk(unsigned, S) ), !,
     ( memberchk(unsigned, S) -> C = j ; C = i ).
 cpp_fn_overloaded(F) :- atom(F), atomic_list_concat([op, _, K], '.', F), atom_number(K, _), !.   % A FREE OPERATOR SET'S NAME, `op.eq.2' exactly (an instance of one, `op.lt.2.c21.char...', is one function under its own name), IS ALWAYS AN OVERLOAD SET: every class's hidden friend `operator==' is `op.eq.2', and the first registered -- __tree_iterator's, alone at that moment -- was declared under the bare name, so once the others arrived the call's `op.eq.2.<keys>' named nothing and `__i == end()' stayed a comparison of two structs
+cpp_fn_overloaded(F) :- cpp_uj_keys(F, _), !.   % two using-declarations' functions (1.6.214)
 cpp_fn_overloaded(F) :- '$cpp_fn'(F, K1, _, yes, _), '$cpp_fn'(F, K2, _, yes, _), K1 \== K2, !.
 cpp_fn_overloaded(F) :- catch('$cpp_friend_set'(F), _, fail), !.   % several classes' hidden friends of one name (1.6.196, cpp_note_friend_sets/1)
 cpp_fn_overloaded(F) :- cpp_c_any(F), '$cpp_fn'(F, _, Ps, _, _), \+ cpp_c_keeps(F, Ps, any), !.   % beside a function of C linkage (1.6.196, cpp_c_any/1)
 cpp_fn_overloaded(F) :- '$cpp_fn'(F, K, _, yes, O1), cpp_fn_variadic(O1), '$cpp_fn'(F, K, _, yes, O2), \+ cpp_fn_variadic(O2), !.   % one key with the ellipsis and without it (1.6.38, cpp_fn_name_va/5)
+cpp_fn_overloaded(F) :- '$cpp_fn'(F, K1, _, yes, _), once(cpp_ita_noted(F, K1, S1)), cpp_ita_noted(F, K2, S2), K1 \== K2, \+ cpp_ita_one(S1, S2), !.   % ... by the program's own declarations (1.6.219): `int h(T1 t) { ... }' beside `int h(double);' was the symbol h, and `int h5(Tm<int> t) { ... }' beside `int h5(int);' that one's symbol
 cpp_fn_overloaded(F) :- '$cpp_fn'(F, K1, Ps1, yes, _), '$cpp_fn'(F, K2, Ps2, no, _), K1 \== K2, cpp_params_surely_differ(Ps1, Ps2), !.   % ONE DEFINITION BESIDE A DECLARATION OF OTHER PARAMETERS (0.181, below)
+%% (each key that the program's declarations of the name have, noted before the walk; `.z' of an ellipsis off)
+cpp_ita_noted(F, K, S) :- ( catch('$cpp_ita'(F, K0, S0), _, fail), S = sym(S0) ; catch('$cpp_ita_late'(F, K0, _, Ps, _, _), _, fail), S = ps(Ps) ), ( atom_concat(K1, '.z', K0) -> K = K1 ; K = K0 ).
+cpp_ita_one(sym(S), sym(S)).   % two keys of one symbol are one function, `Box mk(num_t);' and `Box mk(int n) { ... }': its call's words were said twice
+cpp_ita_one(ps(Ps), ps(Qs)) :- \+ cpp_params_surely_differ(Ps, Qs).
 %% ---- A CLASS'S ABI TAGS (0.236; the Itanium ABI's <abi-tags>, GCC's `abi_tag', as clang spells them) -----------------
 %% `B <source-name>' after the class's name, each tag once and sorted (the reader's marker abi_tag(Tags)), the name with its
 %% tags one level of the prefix: `1SB2v1', `N2ns1TB2t2E', libc++ 18's views `NSt3__16ranges11single_viewB10llvm18_nuaIiEE'.
@@ -666,16 +684,71 @@ cpp_local_note(closure(Ps, TPs), Name, Encl) :- ( Encl = var(V) -> Key = gv(V) ;
 cpp_local_note(closure(Ps, TPs), Name, none) :- nb_current('$cpp_gvar_now', gv(V, Sto)), cpp_sto_word(Sto, inline), catch(cpp_lsig(Ps, TPs, [], Sig, _), _, fail), !,   % an inline variable's: `N3lamMUliE_E'
     cpp_lcount(gv(V)-ul(Sig), K), assertz('$cpp_lname'(Name, var(V), ul(Ps, TPs, Sig, K))).
 cpp_local_note(closure(_, _), Name, none) :- !, ( nb_current('$cpp_gvar_now', gv(V, _)) -> W = var(V) ; W = none ), assertz('$cpp_lname'(Name, none, gnum(W))).   % any other at file scope, in its variable's namespaces: `N2ns3$_4E'
-cpp_local_note(closure(_, _), Name, Encl) :- !, cpp_lcount(Encl-anon, K), cpp_lcount(total, _), assertz('$cpp_lname'(Name, Encl, anon(K))).
+cpp_local_note(closure(_, _), Name, Encl) :- !, cpp_lcount(Encl-anon, K0), cpp_lcount(total, _), cpp_lorder_of(Encl, K0, K), assertz('$cpp_lname'(Name, Encl, anon(K))).
 cpp_local_note(named(Src), Name, Encl) :- !, cpp_lcount(Encl-named(Src), D), assertz('$cpp_lname'(Name, Encl, named(Src, D))).
 cpp_local_note(anon, Name, Encl) :- Encl \== none, cpp_lstable(Encl), !, cpp_lcount(Encl-ut, K), assertz('$cpp_lname'(Name, Encl, ut(K))).
-cpp_local_note(anon, Name, Encl) :- cpp_lcount(Encl-anon, K), cpp_lcount(total, _), assertz('$cpp_lname'(Name, Encl, anon(K))).
+cpp_local_note(anon, Name, Encl) :- cpp_lcount(Encl-anon, K0), cpp_lcount(total, _), cpp_lorder_of(Encl, K0, K), assertz('$cpp_lname'(Name, Encl, anon(K))).
 cpp_lcount(Key0, K) :- cpp_lcount_key(Key0, Key), ( retract('$cpp_lcount'(Key, K0)) -> K = K0 ; K = 0 ), K1 is K + 1, assertz('$cpp_lcount'(Key, K1)).
 cpp_lcount_key(F-X, C-X) :- !, cpp_lctx(F, C).
 cpp_lcount_key(K, K).
 %% a closure's call operator is its closure's, whichever walk describes it: the walk that deduces its result, or its body's
 cpp_lctx(fsig(member, C, operator('()'), _, _, _, _, TA), K) :- atom(C), catch('$cpp_pf_closure'(C, _, _), _, fail), !, ( TA = ta(_, B) -> K = cl(C, B) ; K = cl(C) ).
 cpp_lctx(F, F).
+%% THE CLOSURES OF A FUNCTION OF ONE UNIT ARE NUMBERED AS CLANG NAMES THEM (1.6.196): `$_N' is given where clang's code generation
+%% first writes the closure's name -- a call of it, `typeid' of it, an instance over it, its conversion --, not where it stands:
+%% `auto a = [] { ... }; auto b = [] { ... }; b(); a();' has b `$_0'. The numbers were the walk's, so `typeid(a).name()' of two lambdas
+%% used in the other order was the other's. The body is walked before the desugaring in the order in which the code is generated
+%% -- the callee's name before its arguments, a constructor's after them, the right side of an assignment first, a `for's step
+%% after its body --, each variable that holds a closure known by its declaration; those that the body names nowhere follow by
+%% the bodies of the named ones, then as they stand. A lambda is known by its place, at(Line, I), and one that the body does
+%% not show and an unnamed class take the numbers after them (cpp_lorder_of/3)
+cpp_lorder(Sig, Body) :- nb_getval('$cpp_in_lib', no), \+ cpp_lstable(Sig), findall(At, cpp_lo_lambda(Body, At, _, _), Ats0), Ats0 = [_, _|_], sort(Ats0, S0), length(Ats0, N), length(S0, N), !,
+    cpp_lctx(Sig, Key), nb_setval('$cpp_lo', []), nb_setval('$cpp_lo_env', []), nb_setval('$cpp_lo_all', []), ( Sig = fsig(_, _, _, R, _, _, _, _), nonvar(R), cpp_lo_auto(R) -> nb_setval('$cpp_lo_ret', auto) ; nb_setval('$cpp_lo_ret', no) ),
+    cpp_lo(Body), cpp_lo_bodies(Body, []), nb_getval('$cpp_lo', T0), reverse(T0, T1), findall(A, ( member(A, Ats0), \+ memberchk(A, T1) ), T2), append(T1, T2, Ts),
+    retractall('$cpp_lperm'(Key, _, _)), assertz('$cpp_lperm'(Key, N, Ts)).
+cpp_lorder(_, _).
+cpp_lorder_of(Encl, K0, K) :- cpp_lctx(Encl, Key), catch('$cpp_lperm'(Key, N, Ts), _, fail), !, ( nb_current('$cpp_lambda_at', At), At \== none, nth0(I, Ts, At) -> K = I ; K is N + K0 ).
+cpp_lorder_of(_, K, K).
+%% the lambdas of a body, those in a lambda's body left out, which are its call operator's
+cpp_lo_lambda(T, At, Caps, B) :- compound(T), T \= str(_), ( T = lambda(Caps0, _, _, B0) -> ( is_list(Caps0), member(At0, Caps0), At0 = at(_, _), At = At0, Caps = Caps0, B = B0 ; is_list(Caps0), member(cap(init, _, E), Caps0), cpp_lo_lambda(E, At, Caps, B) ) ; T =.. [_|As], member(A, As), cpp_lo_lambda(A, At, Caps, B) ).
+%% ... and the bodies of the named ones, in the order that they were named, for what the function itself does not name
+cpp_lo_bodies(Body, Done) :- nb_getval('$cpp_lo', T0), reverse(T0, T1), member(At, T1), \+ memberchk(At, Done), !,
+    ( cpp_lo_lambda(Body, At, _, B) -> nb_getval('$cpp_lo_all', E), nb_setval('$cpp_lo_env', E), nb_setval('$cpp_lo_ret', auto), cpp_lo(B) ; true ), cpp_lo_bodies(Body, [At|Done]).
+cpp_lo_bodies(_, _).
+cpp_lo(T) :- \+ compound(T), !.
+cpp_lo(T) :- cpp_lo_leaf(T), !.
+cpp_lo(lambda(Caps, _, _, _)) :- !, ( is_list(Caps) -> forall(member(cap(init, _, E), Caps), cpp_lo(E)) ; true ).
+cpp_lo(block(Is)) :- !, nb_getval('$cpp_lo_env', E), cpp_lo_list(Is), nb_setval('$cpp_lo_env', E).
+cpp_lo(declaration(_, _, _, Vs)) :- !, forall(member(V, Vs), cpp_lo_var(V)).
+cpp_lo(for(_, I, C, S, B)) :- !, nb_getval('$cpp_lo_env', E), cpp_lo(I), cpp_lo(C), cpp_lo(B), cpp_lo(S), nb_setval('$cpp_lo_env', E).
+cpp_lo(return(_, E)) :- !, ( nb_getval('$cpp_lo_ret', no) -> cpp_lo_conv(E) ; true ), cpp_lo(E).
+cpp_lo(typeid(E)) :- !, ( E = type(base(_, [decltype(E1)])) -> true ; E1 = E ), cpp_lo_conv(E1), cpp_lo(E1).
+cpp_lo(call(F, As)) :- !, ( F = member(O, _) -> cpp_lo(O), cpp_lo_conv(O) ; cpp_lo(F), cpp_lo_conv(F) ), forall(member(A, As), cpp_lo_conv(A)), cpp_lo_list(As).
+cpp_lo(new(_, As)) :- !, cpp_lo_made(As).
+cpp_lo(assign(_, L, R)) :- !, cpp_lo_conv(R), cpp_lo(R), cpp_lo(L).
+cpp_lo(cast(_, E)) :- !, cpp_lo_conv(E), cpp_lo(E).
+cpp_lo(ccast(_, _, E)) :- !, cpp_lo_conv(E), cpp_lo(E).
+cpp_lo(pos(E)) :- !, cpp_lo_conv(E), cpp_lo(E).
+cpp_lo(T) :- T =.. [_|As], cpp_lo_list(As).
+cpp_lo_list([]) :- !.
+cpp_lo_list([A|As]) :- !, cpp_lo(A), cpp_lo_list(As).
+cpp_lo_list(_).
+%% operands that are not evaluated, and what holds no expression
+cpp_lo_leaf(str(_)). cpp_lo_leaf(id(_)). cpp_lo_leaf(int(_)). cpp_lo_leaf(sizeof(_)). cpp_lo_leaf(alignof(_)). cpp_lo_leaf(noexcept(_)). cpp_lo_leaf(base(_, _)).
+%% a variable: an `auto' one holds the closure that it is made of, any other is made by a constructor or a conversion over it
+cpp_lo_var(var(N, T, I)) :- !, ( cpp_lo_auto(T), cpp_lo_value(I, At) -> cpp_lo(I), cpp_lo_bind(N, At) ; cpp_lo_made([I]), cpp_lo_bind(N, none) ).
+cpp_lo_var(V) :- cpp_lo(V).
+cpp_lo_bind(N, At) :- nb_getval('$cpp_lo_env', E), nb_setval('$cpp_lo_env', [N-At|E]), nb_getval('$cpp_lo_all', E1), ( memberchk(N-_, E1) -> true ; nb_setval('$cpp_lo_all', [N-At|E1]) ).
+%% a constructor's arguments, then its name
+cpp_lo_made([I]) :- ( I = ctor(Es) ; I = init(Is), findall(E, ( member(X, Is), ( X = item(_, E) -> true ; E = X ) ), Es) ), is_list(Es), !, cpp_lo_list(Es), forall(member(E, Es), cpp_lo_conv(E)).
+cpp_lo_made(Es) :- cpp_lo_list(Es), ( is_list(Es) -> forall(member(E, Es), cpp_lo_conv(E)) ; true ).
+cpp_lo_auto(T) :- ck_sub_term(X, T), X == auto, !.
+%% the closure that an expression is or points to; it is named here
+cpp_lo_conv(E) :- ( cpp_lo_value(E, At), At \== none -> nb_getval('$cpp_lo', Ts), ( memberchk(At, Ts) -> true ; nb_setval('$cpp_lo', [At|Ts]) ) ; true ).
+cpp_lo_value(lambda(Caps, _, _, _), At) :- !, is_list(Caps), member(At0, Caps), At0 = at(_, _), !, At = At0.
+cpp_lo_value(id(N), At) :- !, nb_getval('$cpp_lo_env', E), memberchk(N-At0, E), At0 \== none, At = At0.
+cpp_lo_value(addr(E), At) :- !, cpp_lo_value(E, At).
+cpp_lo_value(deref(E), At) :- !, cpp_lo_value(E, At).
 %% a function whose definition other units may hold, so its closures are named alike in each (Itanium 5.1.8)
 cpp_lstable(fsig(free, _, _, _, _, _, Qs, TA)) :- !, ( TA \== none -> true ; memberchk(inline, Qs) ).
 cpp_lstable(fsig(member, C, _, _, _, _, Qs, TA)) :- !,
@@ -836,15 +909,30 @@ cpp_ita_names_tparam(memptr(C, _, _)) :- atom(C), cpp_ita_tparam(C, _), !.
 cpp_ita_names_tparam(T) :- compound(T), T \= typedef(_), T =.. [_|As], member(A, As), cpp_ita_names_tparam(A), !.
 %% a template-id over the pattern's words: its name a candidate, then the template-id; each argument a type, a literal, or `X
 %% <expression> E'
-cpp_ita_dep_tmpl(N, Args, Subs0, Canon, Text, Subs) :- cpp_prog_scope(N, Path), cpp_last_segment(N, L0), ccl_byte_length(L0, K), atomic_list_concat([K, L0], Src),
+cpp_ita_dep_tmpl(N, Args, Subs0, Canon, Text, Subs) :- cpp_ita_dep_chain(N, Args, Subs0, Path, Canon, T2, Subs2),   % ... the key the chain's own, as a class's is (1.6.214): `n::Q<T>' the type and the prefix of `n::Q<T>::in' are one entity
+    ( Path == [] -> Text0 = T2 ; atomic_list_concat(['N', T2, 'E'], Text0) ), cpp_ita_whole(Canon, Text0, Subs2, Text, Subs).
+cpp_ita_dep_chain(N, Args, Subs0, Path, C2, T2, Subs) :- ( cpp_hdr_ns(N, Path) -> Path = [_|_], L0 = N, ( cpp_abi_tags(N, Tgs) -> Tgs == [] ; true ) ; cpp_prog_scope(N, Path), cpp_last_segment(N, L0) ), ccl_byte_length(L0, K), atomic_list_concat([K, L0], Src),
     (   Path == [] -> C1 = Src, ( cpp_ita_sub(Src, Subs0, Code) -> T1 = Code, Subs1 = Subs0 ; T1 = Src, cpp_ita_note(Src, Subs0, Subs1) )   % the template's name a second time is its substitution (1.6.171): `Arr<T, N> *, Arr<T, 2> &' is `P3ArrIT_XT0_EERS0_IS1_Li2EE'
     ;   cpp_ita_ns(Path, '', '', Subs0, C0, T0, Subs00), atom_concat(C0, Src, C1), cpp_ita_level(C1, T0, '', Src, Subs00, T1, Subs1) ),
-    cpp_ita_dep_targs(Args, Subs1, AC, AT, Subs2), atomic_list_concat([C1, 'I', AC, 'E'], C2), atomic_list_concat([T1, 'I', AT, 'E'], T2),
-    ( Path == [] -> Canon = C2, Text0 = T2 ; atomic_list_concat(['N', C2, 'E'], Canon), atomic_list_concat(['N', T2, 'E'], Text0) ),
-    cpp_ita_whole(Canon, Text0, Subs2, Text, Subs).
+    cpp_ita_dep_packed(N, Args, Args1), cpp_ita_dep_targs(Args1, Subs1, AC, AT, Subs), atomic_list_concat([C1, 'I', AC, 'E'], C2), atomic_list_concat([T1, 'I', AT, 'E'], T2).
+%% ... AND WHAT ITS PACK TAKES IS ONE ARGUMENT HERE TOO (1.6.214; cpp_ita_packed/3): `template <class... T> int f(Tup<T...>)' is `_Z1fIJicEEi3TupIJDpT_EE' where it
+%% was `3TupIDpT_E', so clang++'s explicit instance of it was no symbol of ours. An expansion that begins before the pack makes the arguments a row, `2TpIDpT_E'.
+%% A literal has its parameter's written type, `2UsIJLj0EXspT_EEE' over `unsigned...'
+cpp_ita_dep_packed(N, As0, As) :- atom(N), catch('$cpp_tmplh'(N, TPs0, _, _), _, fail), findall(K, member(tparam(K, _, _), TPs0), Ks), cpp_ita_dep_typed(Ks, As0, As), !.
+cpp_ita_dep_packed(_, As, As).
+cpp_ita_dep_typed(_, [], []) :- !.
+cpp_ita_dep_typed([], As, As).
+cpp_ita_dep_typed([K|_], As0, ['$J'(As)]) :- cpp_pack_kind(K), !, ( K = vpack(T) -> true ; T = none ), findall(A, ( member(A0, As0), cpp_ita_dep_typed1(T, A0, A) ), As).
+cpp_ita_dep_typed(_, As, As) :- As = [pack(_)|_], !.
+cpp_ita_dep_typed([K|Ks], [A0|As0], [A|As]) :- cpp_ita_dep_typed1(K, A0, A), cpp_ita_dep_typed(Ks, As0, As).
+cpp_ita_dep_typed1(base(_, Ws), A0, '$v'(base([], Ws), A0)) :- is_list(Ws), Ws \== [auto], \+ ( member(W, Ws), \+ atom(W) ), cpp_ita_literal(A0, _, V), integer(V), !.
+cpp_ita_dep_typed1(_, A, A).
 cpp_ita_dep_targs([], Subs, '', '', Subs).
+cpp_ita_dep_targs(['$J'(Rs)|As], Subs0, Canon, Text, Subs) :- !, cpp_ita_dep_targs(Rs, Subs0, C1, T1, Subs1), cpp_ita_dep_targs(As, Subs1, C2, T2, Subs), atomic_list_concat(['J', C1, 'E', C2], Canon), atomic_list_concat(['J', T1, 'E', T2], Text).
+cpp_ita_dep_targs([pack(E)|As], Subs0, Canon, Text, Subs) :- \+ cpp_is_type(E), !, cpp_ita_expr(E, Subs0, C1, T1, Subs1), cpp_ita_dep_targs(As, Subs1, C2, T2, Subs), atomic_list_concat(['Xsp', C1, 'E', C2], Canon), atomic_list_concat(['Xsp', T1, 'E', T2], Text).   % an expansion of values, `XspT_E'
 cpp_ita_dep_targs([A|As], Subs0, Canon, Text, Subs) :-
-    (   A = pack(PT), cpp_is_type(PT) -> cpp_ita_type(A, Subs0, C1, T1, Subs1)   % `C<As...>', `T_IJDpT0_EE' (1.6.196)
+    (   A = '$v'(VT, V) -> cpp_ita_value(V, VT, Subs0, C1, T1, Subs1)
+    ;   A = pack(PT), cpp_is_type(PT) -> cpp_ita_type(A, Subs0, C1, T1, Subs1)   % `C<As...>', `T_IJDpT0_EE' (1.6.196)
     ;   cpp_is_type(A) -> cpp_ita_type(A, Subs0, C1, T1, Subs1)
     ;   cpp_ita_value(A, none, Subs0, C1, T1, Subs1) -> true
     ;   cpp_ita_expr(A, Subs0, C0, T0, Subs1), atomic_list_concat(['X', C0, 'E'], C1), atomic_list_concat(['X', T0, 'E'], T1) ),

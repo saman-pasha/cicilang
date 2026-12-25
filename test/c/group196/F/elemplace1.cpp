@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct M { int e[3]; const int *begin() const { return &e[0]; } const int *end() const { return &e[3]; } }; struct A { int e[3]; auto begin() const { return &e[0]; } auto end() const { return &e[3]; } int *at(int k) { return &e[k]; } };
+struct G { int e[3][2]; const int (*begin() const)[2] { return &e[0]; } const int (*end() const)[2] { return &e[3]; } }; struct Q { M *m; int *q; const int *begin() const { return &m->e[0]; } const int *end() const { return &m->e[2]; } int *nx() { return &q[1]; } };
+int main() { M m{{1, 2, 3}}; int s = 0; for (int x : m) s += x; A a{{4, 5, 6}}; for (int x : a) s += x; for (auto p = a.begin(); p != a.end(); ++p) s += *p; int *z = a.at(1); *z = 9; G g{{{1, 2}, {3}}}; for (auto &x : g) s += x[0]; int ar[2] = {7, 8}; Q q{&m, ar}; for (int x : q) s += x; int *n = q.nx(); printf("%d %d %d\n", s, a.e[1], *n); return 0; }

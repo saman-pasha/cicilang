@@ -1,4 +1,4 @@
-%% ccl_ia32.pl -- clang's x86 builtins, written by module/gen-ia32.pl from clang 23.1.6; never edited (1.6.214).
+%% ccl_ia32.pl -- clang's x86 builtins, written by module/gen-tbuiltins.pl from clang 23.1.6; never edited (1.6.214).
 %% ccl_ia32(Name, Result, Parameters, Features, Constants, Bodies): the types v(N, E), p(T), pc(T) or a word; Features clang's
 %% words of what it needs; Constants c(I, Values) for each argument, from 0, that must be one; Bodies b(Numbers, Lines), the
 %% lines of LLVM IR, %aI an operand, %tJ a value, {C,B,W,...} a number by the constants' bits, `= T V' the result.

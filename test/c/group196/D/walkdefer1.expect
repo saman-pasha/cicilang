@@ -1,0 +1,4 @@
+walkdefer1.c:3: error: expected ';' after return statement
+walkdefer1.c:4: error: expected ';' after return statement
+walkdefer1.c:11: error: expected ';' after return statement
+walkdefer1.c:13: error: use of undeclared identifier 'u1'

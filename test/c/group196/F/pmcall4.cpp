@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+struct D { int v; D(int k) : v(k) { printf("+%d ", v); } D(const D &o) : v(o.v + 100) { printf("c%d ", v); } ~D() { printf("~%d ", v); } }; struct F { int k; D g(int j) const { return D(k + j); } D h(int j) { return D(k - j); } }; int by(D d) { return d.v; } int rf(const D &d) { return d.v; }
+int main() { F f{5}, *p = &f; D (F::*m)(int) const = &F::g; D (F::*n)(int) = &F::h; for (int c = 0; c < 2; c++) { printf("%d|", by(c ? (f.*m)(1) : (p->*n)(1))); printf("%d|", rf(c ? (f.*m)(2) : D(9))); printf("%d|", by(c ? D(3) : (f.*m)(4))); { const D &r = c ? (f.*m)(6) : (f.*n)(6); printf("in %d ", r.v); } { D &&r = c ? D(8) : (f.*n)(7); printf("in %d|", r.v); } D x = c ? (f.*m)(1) : D(2); printf("%d|\n", x.v); } return 0; }

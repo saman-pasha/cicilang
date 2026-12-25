@@ -1,0 +1,10 @@
+struct X { virtual void x(); };
+struct Y { virtual void y() = 0; virtual void y(int) = 0; void z(); };
+struct D : X, Y { void y(int); };
+D d;
+struct E : D { void y() override; };
+E e;
+struct V { virtual int v() = 0; };
+struct V1 : virtual V { }; struct V2 : virtual V { int v() override; };
+struct W : V1 { };
+W w[3];

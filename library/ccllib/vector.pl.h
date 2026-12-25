@@ -4,4 +4,5 @@
 #define _CICILANG_CCLLIB_VECTOR_PL_H
 #include <stdlib.h>
 #include <string.h>
+#include <reverse_iterator.pl>
 #endif

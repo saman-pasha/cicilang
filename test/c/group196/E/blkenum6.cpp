@@ -1,0 +1,2 @@
+// ... over the size of a member of its class, one of a name (1.6.219)
+extern "C" int printf(const char *, ...); struct S { int k = 1; char c[3]; int g() { enum { Bq = sizeof(k) }; return Bq; } int h() { enum { Cq = sizeof(c) }; return Cq; } int i() { enum { Dq = sizeof(S) }; return Dq; } int j() { enum { Eq = sizeof(this->k), Fq = sizeof(*this) }; return Eq * 10 + Fq; } }; int main() { S s; printf("%d %d %d %d\n", s.g(), s.h(), s.i(), s.j()); }

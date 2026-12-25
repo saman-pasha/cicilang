@@ -34,6 +34,8 @@ run reader   sh "$HERE/reader.sh"  || exit 1
 run compile  sh "$HERE/compile.sh" || exit 1
 run driver   sh "$HERE/driver.sh"  || exit 1
 run lists    sh "$HERE/lists.sh"   || exit 1   # a program a line, held to clang's own run (1.6.196)
+run moves    sh "$HERE/moves.sh"   || exit 1   # a record's copies and fills beside clang's on three targets (1.6.196; a gate since 1.6.218)
+run growth   sh "$HERE/grow.sh"    || exit 1   # each form's time at N and at 4N lines (1.6.196; a gate since 1.6.218)
 run objects  sh "$HERE/objects.sh" || exit 1
 run proof    sh "$HERE/../proof/run.sh" || exit 1
 run cross    sh "$HERE/cross.sh"   || exit 1   # another machine (0.131): aarch64 Linux under qemu, a SKIP without the cross tools

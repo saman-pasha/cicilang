@@ -1,0 +1,1 @@
+ownlink_bad6.c:8: error: owner used before it was given anything: 'n->next' in call(id(push),[move(id(n))]) (function main)

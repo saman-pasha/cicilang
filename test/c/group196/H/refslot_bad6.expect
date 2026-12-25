@@ -1,0 +1,1 @@
+refslot_bad6.cpp:6: error: owner leaked: 'q.v.items' in return(int(0)) (function main)

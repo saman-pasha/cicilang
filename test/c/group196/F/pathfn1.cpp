@@ -1,0 +1,7 @@
+extern "C" int printf(const char *, ...);
+namespace m { struct Pl { int n; Pl(const char *p) : n(*p) {} int two(const Pl &o) const { return n + o.n; } }; template <class T> struct Bx { T v; Bx(T x) : v(x) {} }; enum En { A, B = 7 }; using Al = Bx<int>; }
+int g(const m::Pl &s) { return s.n; } int gn(m::Pl s) noexcept { return s.n + 1; } int gb(m::Bx<int> b) { return b.v; } m::Pl mk(int k) { m::Pl p("a"); p.n = k; return p; } int ge(m::En e) { return e; } void gp(m::Pl *p, const m::Bx<long> &b) { p->n += b.v; } int ga(m::Al a) { return a.v * 2; }
+template <class F, class... A> auto ap(F fn, A &&...a) { return fn(static_cast<A &&>(a)...); } template <class F, class... A> auto ar(F &&fn, A... a) { return fn(a...); } template <class R, class... A> int cnt(R (*)(A...)) { return sizeof...(A); } template <class T> int one(int (*f)(T), T t) { return f(t); } template <class T> int oner(int (*f)(const T &), const T &t) { return f(t); }
+template <class F> struct H { F f; H(F x) : f(x) {} template <class... A> auto operator()(A... a) { return f(a...); } }; using m::Pl; int (*q1)(const Pl &) = g; int (*q2)(m::Bx<int>) = ga;
+int main() { m::Pl p("b"); H<int (*)(const m::Pl &)> h(g); H h2(gb); int (*q3)(const Pl &) = g; int (&q4)(m::Al) = gb;
+ printf("%d %d %d %d %d %d %d\n", ap(g, p), ap(gn, "a"), ap(gb, 5), ap(mk, 9).n, ap(ge, m::B), ar(g, "c"), ar(ga, 3)); ap(gp, &p, 4); printf("%d %d %d %d %d %d %d %d %d %d %d %d\n", p.n, cnt(g), cnt(gp), one(gn, p), oner(g, p), h(p), h2(6), h("z"), q1(p), q2(4), q3("q"), q4(3)); }

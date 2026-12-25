@@ -1,0 +1,1 @@
+stepval_bad2.c:3: error: a borrow consumed: 'gp' in call(id(free),[postinc(id(gp))]) (function freed)

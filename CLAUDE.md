@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.217 the versions are: the module 1.6.217 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 338 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 365 (`ccl_lowering_version/1`,
+At 1.6.218 the versions are: the module 1.6.218 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 339 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 366 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -26,6 +26,8 @@ sh test/reader.sh
 sh test/compile.sh
 sh test/driver.sh
 sh test/lists.sh
+sh test/moves.sh
+sh test/grow.sh
 sh test/objects.sh
 sh proof/run.sh
 sh test/cross.sh
@@ -448,6 +450,12 @@ module/gen-cpuexts.sh       writes library/ccl_cpuexts.pl: each aarch64 CPU's ar
 module/gen-predeforder.pl   writes library/ccl_predeforder.pl: the order of clang's predefined macros in its <built-in> buffer,
                             one order a machine that holds the sets of clang's -E -dD under 11,186 targets, levels and flags
                             (1.6.179), aarch64's again under -rtlib=compiler-rt (1.6.183)
+module/gen-tbuiltins.pl     writes library/ccl_ia32.pl, ccl_ia32x.pl and ccl_neon.pl: the LLVM IR that clang writes for
+                            each builtin of x86-64 and of aarch64, for every value of its constant arguments (1.6.214)
+module/gen-flags.pl         writes library/ccl_flags.pl: the names of clang's driver's flags and their forms, from its
+                            completion, its own table in libclang-cpp.so and -### (1.6.214, 1.6.218)
+module/gen-armdeps.pl       writes library/ccl_armdeps.pl: what noEXT takes away of each aarch64 extension, from clang's
+                            own answers to each pair (1.6.214)
 module/bidrt.c              the compiler's decimal runtime, in C: every routine the lowering calls (0.137, 0.243)
 module/gen-bidrt.sh, gen-bidrt.pl
                             compile bidrt.c with cicilang and write library/ccl_bidrt.pl
@@ -457,8 +465,10 @@ module/cicilang.c, ccl_llvm.c, ccl_uninames.h, ccl_xid.h, sdk.cicili
 library/ccl_syntax.pl       the DCG lexer (the specification and the fallback), the parser, the symbol table kept
                             while parsing, ccl_reader_version/1
 library/ccl_alike.pl        forms that the language says by others, written as those before the words are parsed; off since 1.6.211
-library/ccl_recover.pl      a build that goes on after an error (1.6.196): where the read starts again, each error in its place
+library/ccl_recover.pl      a build that goes on after an error (1.6.196): where the read starts again, each error in its
+                            place; it acts after a first error alone
 library/ccl_pp.pl           the preprocessor in cocolog: directives, macros, built-ins; pp_predef/3 facts at its end
+library/ccl_pragma.pl       the words of a pragma that is not well formed, and what clang's own pragmas say (1.6.218)
 library/ccl_include.pl      #include: the inclusion path, the nested read, .pl macro files, #cocolog blocks, the
                             cycle guard, the KB cache, the header macro tables, the C++ summaries and their AST files
 library/ccl_infer.pl        ccl_type_of/2, type resolution, sizes and layout, ccl_const_eval/2, the answer caches
@@ -484,8 +494,20 @@ library/ccl_cpp.pl          the C++ desugaring to C, ccl_cpp_units/2, run before
   ccl_cpp_concept.pl          concepts and the function's own name (__func__, std::source_location)
 library/ccl_check.pl        the safe part: owners, moves, borrows, ties, loose pointers, own arrays
 library/ccl_ir.pl           the lowering to LLVM IR text, ccl_ir_units/2; ccl_lowering_version/1
+library/ccl_tbuiltin.pl     the machine's builtins by a table (1.6.214): a row's prototype, features, constants and IR,
+                            for the lowering; the tables are ccl_ia32.pl, ccl_ia32x.pl and ccl_neon.pl
+library/ccl_mv.pl           a function of several versions (1.6.214): target, target_clones and target_version as
+                            functions of their own with a resolver and an ifunc
+library/ccl_blocks.pl       clang's blocks (1.6.214), under -fblocks and on Apple's targets: a literal a record with its
+                            function
+library/ccl_san.pl          -fsanitize=undefined and its kin (1.6.214): each check a condition, a branch and a call of
+                            clang's runtime in the IR
+library/ccl_wextra.pl       the warnings that clang keeps off until a flag asks (1.6.214): -Wall, -Wextra, -Wshadow,
+                            -Wconversion and their kin, C's and C++'s
 library/ccl_build.pl        ccl_compile/3 through the embedded LLVM, ccl_link/3 through cc or c++
 library/ccl_driver.pl       ccl_drive/2: the command's steps, the diagnostics in clang's shape, the IR cache dr_ir/3
+library/ccl_fflags.pl       the -f and -m flags that change what is built (1.6.214): each flag's settings, its macros,
+                            and the flags that are refused by name; loaded at a run's first such flag
 library/ccl_bidrt.pl        the decimal runtime as IR text, generated from module/bidrt.c
 library/ccl_uninames.pl     the \N{NAME} table, generated: Unicode 15.0.0's names and aliases, loaded on the first \N{
 library/ccl_xid.pl          an identifier's characters past ASCII by the language and its level, and the white space
@@ -513,6 +535,16 @@ library/ccl_cpuexts.pl      clang 23's extensions after -mcpu=CPU+, generated (1
 library/ccl_predeforder.pl  clang 23's predefined macros in the order of its <built-in> buffer, generated (1.6.179):
                             ccl_predef_rank(Arch, Name, Rank) and ccl_predef_blank(Arch, Rank), loaded at a #define of a
                             predefined name and at a note of one
+library/ccl_flags.pl        clang 23's flags, generated (1.6.214): ccl_clang_flag(Name, Forms) and
+                            ccl_flag_not_for(Name, Systems), loaded at a run's first flag that the driver's own table
+                            names not
+library/ccl_armdeps.pl      the extensions that noEXT takes away on aarch64, generated (1.6.214): ccl_arm_deps(Ext,
+                            Exts)
+library/ccl_ia32.pl         clang 23's x86-64 builtins, SSE to AVX2 and their kin, generated (1.6.214): ccl_ia32(Name,
+                            Result, Parameters, Features, Constants, Bodies), a body's lines LLVM IR; loaded at a run's
+                            first name of it
+library/ccl_ia32x.pl        the 512 bit and the masked builtins of x86-64, the same rows (1.6.214)
+library/ccl_neon.pl         clang 23's aarch64 builtins, NEON's and __builtin_arm_*, the same rows (1.6.214)
 library/ccllib/             ccllib, the standard library of cicilang's C (CCLLIB.md): a macro file a C++ header,
                             found by #include <NAME.pl>, and NAME.pl.h, the C declarations that its text calls
   vector.pl, vector.pl.h      std::vector (0.274): the type and its drop, and each function made at its first call
@@ -549,6 +581,8 @@ library/ccllib/             ccllib, the standard library of cicilang's C (CCLLIB
   string_view.pl, string_view.pl.h
                               std::string_view (0.295): basic_string_view<char> by that name, and npos; the type macro
                               stands in a file of its own, which this file's header includes
+  reverse_iterator.pl         std::reverse_iterator (1.6.214), which the containers' rbegin and rend give; a module
+                              loads it by its C header, and no program includes it
   span.pl, span.pl.h          std::span (0.295): the first element and the count, a view; made of a C array by its
                               type's count, of a vector, of an array, of a pointer and a count by braces
   optional.pl, optional.pl.h  std::optional (0.300): the value and a byte that says that it is there, a value with
@@ -600,6 +634,8 @@ library/ccllib/             ccllib, the standard library of cicilang's C (CCLLIB
                               ifstream are its names
   stringstream.pl, stringstream.pl.h
                               std::stringstream as stringstream<> (1.3.0): a buffer of its own, str, clear, rewind
+  iomanip.pl, iomanip.pl.h    C++'s manipulators as functions of the stream (1.3.0): setw(cout, 6), setfill,
+                              setprecision, hex, fixed, boolalpha and the rest
   iostream_impl.pl            the texts the four stream modules share (1.3.0); a module loads it by a directive
   charconv.pl, charconv.pl.h  std::charconv (1.4.0): to_chars and from_chars for integers and floating numbers,
                               with bases and chars_format; a result holds pos, the offset, where C++ holds ptr; the
@@ -660,6 +696,10 @@ test/symnet.sh              the Itanium symbols that a compiler's IR of each fil
                             (1.6.171): the driver gate runs it with cicilang++ over test/cpp/symnet_*.cpp and holds the
                             lines to test/cpp/symnet.syms, which the script wrote with clang++
 test/cclhdrs.awk            each definition of ccllib's C headers and its guard, for the ccllib gate (1.6.7)
+test/moves.sh               a record's copies and fills, their alignments, sizes and volatile marks, beside clang's on three targets: a gate
+                            (1.6.218)
+test/grow.sh                the growth check, a gate (1.6.218): each form of a file built at N and at 4N lines, its processor time held to
+                            the file's length and not to its square
 test/objects.sh             the objects layer's gate
 test/cross.sh               another machine's gate: every C run fixture and the ABI on aarch64 Linux, under qemu
 test/mac.sh                 the Mac's gate (1.6.158): test/cpp/abi.list's C++ fixtures and test/cpp/link's twelve ABI
@@ -902,8 +942,8 @@ test/c/ownread/             the program's own headers read as clang reads them i
                             such headers over <sys/types.h>; nt1.c and nt2.c, a header two deep that names the includer's typedef,
                             the second with the GNU word of its read alone; hk1.c, a header whose own read takes its header in
                             place, over the store; for the driver gate
-test/c/group196/            the whole Not done list (1.6.196): a directory an area, A to K, each with its LIST, the lines of
-                            test/lists.sh, and the programs and headers that the lines name
+test/c/group196/            the whole Not done list (1.6.196): a directory an area, A to K and P, each with its LIST, the
+                            lines of test/lists.sh, and the programs and headers that the lines name
 test/c/group207/R           the forms that the merged stages broke and no check held (1.6.207), its LIST the lines of
                             test/lists.sh: a class of several objects, a for's stops, a parenthesized plain struct; a member
                             defined with its types by other words, offsetof beside a scoped enumeration, a typedef of a
@@ -914,6 +954,19 @@ test/c/group191/            a group of Not done (1.6.191), each file against cla
                             attributes' arguments that the table has no form for; sz, a sizeof's operand's words; an, C++'s
                             anonymous struct; fp, a floating value for a pointer; nt, a bracket's note; us, a logical operator's
                             floating left operand; ms, a macro of a number as an attribute's scope; for the driver gate
+test/c/group193/            1.6.193's forms, each file by the compiler and by clang 23, its flags in its first line: be
+                            and te, an enumeration of a block and of a type name; en, enumerators; ga, global arrays of
+                            objects; hl and sw, an ext vector's halves and swizzles; ld, a long double's constants; qa,
+                            qf and qh, a path beside a block's name; rf, functions that return a reference to an array;
+                            tl, a block's thread objects; ub and un, unnamed unions' bit-fields and unnamed classes; wd,
+                            clang's word of 2 ^ 8; for the driver gate
+test/c/group194/            1.6.194's forms: ns, unnamed classes and nested ones; rn, references to a namespace's names;
+                            se, scoped enumerations beside a block's names; for the driver gate
+test/c/group195/            1.6.195's forms, which library/ccl_alike.pl wrote as others and the passes have since
+                            1.6.211: al to va by the rule's word; for the driver gate
+test/c/group211/            what the pass of library/ccl_alike.pl had built wrong or refused (1.6.211): ca, calls by a
+                            path; en, enumerators; of, the forms that the pass had wrong; sh, a name that a block hides;
+                            for the driver gate
 test/c/ewords/              the headers of ewords.c (1.6.184): ew1.h, #pragma once, a #warning, a pragma message and a macro
                             defined twice, en1.h over en2.h, a #warning two headers deep
 test/c/fw/                  framework directories (1.6.175): F, -F's -- Qux.framework with Headers, PrivateHeaders and its
@@ -931,6 +984,10 @@ test/c/sysmarks/            a system header's other marks (1.6.177): ps.h, #prag
                             system_header, pt.h, the pragma under a macro, pn.h, the pragma and no preprocessor's word, and
                             pfx/p.h, a header that --system-header-prefix names, each a constant that its char does not hold,
                             and the most of them a #warning and a macro defined twice
+test/c/sysflags/            flagh.h, a library header by -isystem whose macro a feature flag decides, of flagstore.c
+                            (1.6.164)
+test/c/sysguard/            ownguard_lib.h, a library header by -isystem whose definitions stand under #ifndef, of
+                            ownguard.c (1.6.163)
 test/c/preinc/              -include's files (1.6.177): inc1.h, a macro and an object, and inc2.h, a macro and an object
                             that inc1.h's macro asks for
 test/c/imacros/             -imacros's files (1.6.178): im.h, a macro and an object, im2.h, a macro over im.h's, and im3.h, a

@@ -1,0 +1,1 @@
+hidden_bad1.c:5: error: owner leaked: 'a' in return(int(0)) (function main)

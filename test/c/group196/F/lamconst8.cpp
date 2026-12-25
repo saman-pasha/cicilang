@@ -1,0 +1,1 @@
+struct C { int v; int a[2]; void nc(); int g1() const { auto l = [*this]() mutable { this->v += 2; this->a[1]++; (*this).v = 1; }; auto m = [this]() { this->v = 2; (*this).v = 1; this->nc(); }; return 0; } }; int main() { return 0; }

@@ -1,0 +1,3 @@
+// a constant's use after a word that is no type, sizeof s, is no declaration of it (1.6.219)
+extern "C" int printf(const char *, ...); int f1() { constexpr char s[] = "hello"; constexpr int n = sizeof(s) - 1; enum { Aa = n, Bb = s[1], Cc = sizeof s }; char t[Cc]; for (int i = 0; i <= n; i++) t[i] = s[n - i ? i : n]; struct L { int k = s[0]; char c = s[4]; }; return Aa * 1000 + Bb + Cc + t[1] + L().k + L().c; }
+int f2() { constexpr int u[] = {4, 5, 6}; struct L { int z = sizeof u; int g() { return sizeof u + u[1]; } }; return L().z * 100 + L().g(); } int main() { printf("%d %d\n", f1(), f2()); }

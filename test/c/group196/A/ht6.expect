@@ -1,0 +1,3 @@
+ht6a.h:1: warning: unknown attribute 'bogus1' ignored [-Wunknown-attributes]
+ht6.c:5: error: plain pointer not consumed: 'p' in scope_end (function f)
+ht6b.h:1: warning: unknown attribute 'bogus2' ignored [-Wunknown-attributes]

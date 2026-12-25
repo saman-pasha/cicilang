@@ -66,22 +66,64 @@ kb_prepare() {                        # one awk for both versions, read for the 
   runs=0; [ -f "$1.runs" ] && read -r runs < "$1.runs"
   case "$runs" in ''|*[!0-9]*) runs=0 ;; esac
   runs=$((runs + 1))
-  if [ "$runs" -ge 64 ]; then [ -f "$1/data.bin" ] && "$C" --embed "$1" vacuum > /dev/null 2>&1 < /dev/null; runs=0; fi
+  # ... and swept first of the rows of each file that is gone (1.6.196, dr_kb_sweep/0)
+  if [ "$runs" -ge 64 ]; then find "${1%/*}" -maxdepth 1 -name "${1##*/}.c[0-9]*" -mmin +60 -exec rm -rf {} + 2>/dev/null   # ... and the copies that a killed build left (kb_open)
+    [ -f "$1/data.bin" ] && { "$C" --embed "$1" query "use_module(library(cicilang)), dr_kb_sweep"; "$C" --embed "$1" vacuum; } > /dev/null 2>&1 < /dev/null; runs=0; fi
   echo "$runs" > "$1.runs"
 }
 # ONE BUILD AT A TIME OVER THE STORE (0.240): cocolog's store takes no two writers at once -- three processes asserting
 # into one store (2.14.1): a commit refused (`sequence has no row'), two writers hung until killed, the store left
 # unreadable (`hexmap ends inside the chunk') -- so a build that opens the store holds KB.lock, a directory made at once
 # with its process id in it, from before kb_prepare to its end; a lock whose process is gone, or an hour old, is taken
-# over. `make -j' builds that share a store run one after another; a --local build takes none
+# over; a --local build takes none
+# THE WAIT HAS A WORD AND AN END (1.6.214): a build waited in silence as long as the other one lived, an hour at the most. After ten
+# seconds it says whose build it waits for, on a terminal, and after $CICILANG_KB_WAIT seconds, 120 with none given, it goes on with
+# no store, as --no-kb does, and says so; a wait that the variable names has its words wherever they go
+# kb_held is the lock that this run holds, and the traps take that one alone: a build over a copy of the store (kb_open, below) ends
+# while another one holds the lock
+kb_waited=""; kb_held=""; KBC=""
 kb_lock() {
+  kw=0; kcap=${CICILANG_KB_WAIT:-120}; case "$kcap" in (''|*[!0-9]*) kcap=120 ;; esac
   while ! mkdir "$1.lock" 2>/dev/null; do
-    lp=""; [ -f "$1.lock/pid" ] && read -r lp < "$1.lock/pid"
+    kb_waited=yes; lp=""; [ -f "$1.lock/pid" ] && read -r lp < "$1.lock/pid"
     if { [ -n "$lp" ] && ! kill -0 "$lp" 2>/dev/null; } || [ -n "$(find "$1.lock" -maxdepth 0 -mmin +60 2>/dev/null)" ]; then rm -rf "$1.lock"; continue; fi
-    sleep 0.2
+    if [ "$kw" -ge $((kcap * 20)) ]; then echo "$me: note: the build of process ${lp:-?} holds the store $1 still after $kcap s: $2" >&2; return 1; fi
+    if [ "$kw" = 200 ] && { [ -t 2 ] || [ -n "${CICILANG_KB_WAIT:-}" ]; }; then echo "$me: note: waiting for the build of process ${lp:-?}, which holds the store $1" >&2; fi
+    kw=$((kw + 1)); sleep 0.05
   done
   echo $$ > "$1.lock/pid"
-  trap 'rm -rf "$KB.lock" ${sdin:+"$sdin"}' EXIT; trap 'rm -rf "$KB.lock" ${sdin:+"$sdin"}; exit 1' INT TERM HUP
+  kb_held="$1.lock"
+  trap 'kb_drop' EXIT; trap 'kb_drop; exit 1' INT TERM HUP
+}
+# what a run leaves behind: its lock, its copy of the store and the standard input's file
+kb_drop() { [ -z "$KBC" ] || rm -rf "$KBC"; [ -z "$kb_held" ] || rm -rf "$kb_held"; [ -z "$sdin" ] || rm -rf "$sdin"; }
+kb_free() { rm -rf "$kb_held"; kb_held=""; }
+# ... BUILDS SIDE BY SIDE (1.6.196): `make -j4' of twelve files took twice what `make' took, since each build held the lock to its
+# end and the others slept. A build that had to wait marks KB.busy; for two minutes after a mark each build takes the lock for the
+# time of a copy of the store alone, builds over its copy, beside the others, and at its end puts the copy in the store's place
+# where nobody has written the store since -- KB.gen counts the writers -- and where the copy did change. A build that lost that
+# race loses its rows, which the store may do, a cache as it is, and never another's; so does one that waits past the cap at its end
+kb_gen() { kg=0; [ -f "$KB.gen" ] && read -r kg < "$KB.gen"; case "$kg" in ''|*[!0-9]*) kg=0 ;; esac; }
+kb_open() {
+  kb_lock "$KB" "this one goes on with no store" || { store="--local"; return; }
+  kb_prepare "$KB"; kb_gen
+  if [ -n "$kb_waited" ]; then : > "$KB.busy"
+  elif [ -f "$KB.busy" ] && [ -n "$(find "$KB.busy" -mmin +2 2>/dev/null)" ]; then rm -f "$KB.busy"; fi
+  if [ -f "$KB.busy" ] && [ -f "$KB/data.bin" ]; then
+    KBC="$KB.c$$"; rm -rf "$KBC"
+    if cp -r "$KB" "$KBC" 2>/dev/null; then store="--embed $KBC"; kb_free; return; fi
+    rm -rf "$KBC"; KBC=""   # no room for a copy: the store itself, under the lock
+  fi
+  echo $((kg + 1)) > "$KB.gen"
+}
+kb_close() {
+  [ -n "$KBC" ] || return 0
+  k0=$kg; kb_lock "$KB" "what this one read is not kept" || { rm -rf "$KBC"; KBC=""; return 0; }
+  kb_gen
+  if [ "$kg" = "$k0" ] && [ -f "$KBC/data.bin" ] && ! { cmp -s "$KB/data.bin" "$KBC/data.bin" && cmp -s "$KB/hexmap.bin" "$KBC/hexmap.bin"; }; then
+    echo $((kg + 1)) > "$KB.gen"; mv "$KB" "$KBC.old" && mv "$KBC" "$KB" && rm -rf "$KBC.old"
+  fi
+  rm -rf "$KBC"; KBC=""; kb_free
 }
 # A FILE OF ARGUMENTS, @FILE (1.6.214; clang's expandResponseFiles, GNU's quoting): its words stand in its place, in quotes or with a
 # backslash as a shell's, a file named in it too; a name that no file has stays an argument. `cicilang @args' was `unknown kind of file'
@@ -102,7 +144,7 @@ fat=""; case "$_archs" in (' '*' '*) [ -z "${CICILANG_FAT_ARCH:-}" ] && case "$_
 for _a in $_archs; do case "$_a" in (x86_64|x86_64h|arm64|arm64e) ;; (*) fat="" ;; esac; done   # another name is the driver's to refuse
 sq() { printf " '%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 _fatv=""; _ins=""; [ -n "$fat" ] && for _a in "$@"; do _fatv="$_fatv$(sq "$_a")"; done
-inputs=""; sdin=""; curx=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; defs=""; gdbg=""; tgt=""; fl=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
+inputs=""; sdin=""; curx=""; opts=""; mprint=""; mgen=""; sysinc=""; sysfw=""; sysfwr=""; aft=""; wpa=""; wpb=""; ipre=""; out=""; opt=""; verbose=""; gdbg=""; fl=""; rtti=""; eh=""; lvl=""; stdarg=""; stdlang=""; hasc=""; hascpp=""
 [ "${CICILANG_LANG:-c}" = cpp ] && opts="$opts lang(cpp),"
 need() { [ $# -ge 2 ] || { echo "$me: error: argument to '$1' is missing" >&2; exit 1; }; }
 # -x LANG (1.6.182; clang's -x): the inputs are read as LANG, c or c++, whichever command is run -- `cicilang -x c++ f.c' is
@@ -233,6 +275,7 @@ while [ $# -gt 0 ]; do
     --system-header-prefix=*) opts="$opts sysprefix(yes, $(q "${1#--system-header-prefix=}"))," ;;   # --system-header-prefix and --no-system-header-prefix,
     --no-system-header-prefix) need "$@"; shift; opts="$opts sysprefix(no, $(q "$1"))," ;;   # the longest prefix of the #include's name deciding)
     --no-system-header-prefix=*) opts="$opts sysprefix(no, $(q "${1#--no-system-header-prefix=}"))," ;;
+    --embed-dir=*) opts="$opts embed_dir($(q "${1#--embed-dir=}"))," ;;   # a directory for #embed's and __has_embed's names alone (1.6.218; clang's LookupEmbedFile)
     -iquote) need "$@"; shift; opts="$opts quote_include($(q "$1"))," ;;   # a directory for a quoted name alone, and one searched after every other, as clang searches them (1.6.103)
     -iquote?*) opts="$opts quote_include($(q "${1#-iquote}"))," ;;
     -idirafter) need "$@"; shift; aft="$aft after_include($(q "$1")), sysdir($(q "$1"))," ;;   # a system directory, as clang's After group (1.6.176)
@@ -326,16 +369,16 @@ while [ $# -gt 0 ]; do
     -ansi) if [ "${CICILANG_LANG:-c}" = cpp ]; then echo "$me: error: unsupported C++ standard '$1' (C++17 to C++26)" >&2; else echo "$me: error: unsupported C standard '$1' (C99 to C23)" >&2; fi; exit 1 ;;   # clang's C89 and C++98, no level here (1.6.161: it was `unknown argument')
     -std=c2y|-std=gnu2y) echo "$me: error: unsupported C standard '$1' (C99 to C23)" >&2; exit 1 ;;   # C2y, the draft after C23, is no level here (0.257): it was ignored, and the default level built the file
     -std=*) echo "$me: error: invalid value '${1#-std=}' in '$1'" >&2; exit 1 ;;   # a level clang does not name, in clang's words: no -std= is ignored (0.257)
-    -D) need "$@"; shift; opts="$opts define($(q "$1")),"; defs=1 ;;   # a macro on the command line (0.112): it changes what every header reads, so the run keeps no store
-    -D*) opts="$opts define($(q "${1#-D}")),"; defs=1 ;;
-    -U) need "$@"; shift; opts="$opts undef($(q "$1")),"; defs=1 ;;
-    -U*) opts="$opts undef($(q "${1#-U}")),"; defs=1 ;;
+    -D) need "$@"; shift; opts="$opts define($(q "$1"))," ;;   # a macro on the command line (0.112): the store's key of a header holds those that its text asks (1.6.196, ccl_cmdline_key/2)
+    -D*) opts="$opts define($(q "${1#-D}"))," ;;
+    -U) need "$@"; shift; opts="$opts undef($(q "$1"))," ;;
+    -U*) opts="$opts undef($(q "${1#-U}"))," ;;
     -g0|-ggdb0) gdbg="" ;;   # no debug information, as clang; the last -g form wins
     -g1|-ggdb1|-gline-tables-only|-gline-directives-only) gdbg="debug(lines)," ;;   # the line tables alone (0.130)
     -g|-g[23]|-ggdb|-ggdb[23]|-gdwarf*|-gfull|-glldb|-gsce) gdbg="debug," ;;   # -g: the line tables (0.128), the variables, their types and the blocks (0.130)
-    --target=*) opts="$opts target($(q "${1#--target=}")),"; tgt=1 ;;   # another machine (0.131): clang's spelling, both of them
-    -target) need "$@"; shift; opts="$opts target($(q "$1")), target_sep,"; tgt=1 ;;   # ... its spelling, for clang's words of an option that it overrides (1.6.174)
-    -arch) need "$@"; shift; [ -n "${CICILANG_FAT_ARCH:-}" ] && [ "$1" != "$CICILANG_FAT_ARCH" ] || opts="$opts arch($(q "$1")),"; tgt=1 ;;   # an Apple system's architecture (1.6.186, dr_arch_opts/2)
+    --target=*) opts="$opts target($(q "${1#--target=}"))," ;;   # another machine (0.131): clang's spelling, both of them
+    -target) need "$@"; shift; opts="$opts target($(q "$1")), target_sep," ;;   # ... its spelling, for clang's words of an option that it overrides (1.6.174)
+    -arch) need "$@"; shift; [ -n "${CICILANG_FAT_ARCH:-}" ] && [ "$1" != "$CICILANG_FAT_ARCH" ] || opts="$opts arch($(q "$1"))," ;;   # an Apple system's architecture (1.6.186, dr_arch_opts/2)
     -fdebug-macro) dmac="debug_macro," ;;   # the macros in the debug information (0.134): with -g only, as clang
     -fno-debug-macro) dmac="" ;;
     -frtti) rtti="" ;;   # libc++ with RTTI, as clang++ has it (0.191); the last -frtti or -fno-rtti wins
@@ -345,13 +388,15 @@ while [ $# -gt 0 ]; do
     -fvisibility=default|-fvisibility=hidden|-fvisibility=internal|-fvisibility=protected) opts="$opts visibility(${1#-fvisibility=})," ;;   # a definition's visibility where nothing says one (1.6.196)
     -fno-c++-static-destructors) opts="$opts static_dtors(no)," ;;   # no object of static storage is destroyed but one of always_destroy (1.6.196)
     -fc++-static-destructors) opts="$opts static_dtors(yes)," ;;
+    -fno-spell-checking) opts="$opts spelling(no)," ;;   # no `did you mean' of a name (1.6.214); the last of the two wins
+    -fspell-checking) opts="$opts spelling(yes)," ;;
     -fno-math-errno|-ffast-math|-ffp-model=fast) opts="$opts math_errno(no)," ;;   # the math functions set no errno: const calls (1.6.196, ir_no_math_errno/0); the last of these wins
     -fmath-errno|-ffp-model=strict|-ffp-model=aggressive) opts="$opts math_errno(yes)," ;;   # (clang 23's answers of the models)
     -fno-fast-math|-ffp-model=precise) opts="$opts math_errno(def)," ;;
     -fno-builtin|-ffreestanding) opts="$opts no_builtin(all)," ;;   # the C library's names are no builtins (1.6.196): their declarations have no word
     -fno-builtin-?*) opts="$opts no_builtin($(q "${1#-fno-builtin-}"))," ;;
     -faligned-allocation) opts="$opts aligned_alloc," ;;   # the program supplies the aligned allocation functions below macOS 10.13, as clang's flag says (1.6.164)
-    -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi'),"; defs=1 ;;   # libc++'s experimental part, as clang++ (0.138)
+    -fexperimental-library) opts="$opts define('_LIBCPP_ENABLE_EXPERIMENTAL'), link('-lc++experimental'), link('-lc++abi')," ;;   # libc++'s experimental part, as clang++ (0.138)
     -Qunused-arguments) opts="$opts qunused," ;;   # no `argument unused during compilation', as clang's (1.6.174: it was `unknown argument')
     -x) need "$@"; shift; curx=$1; case $1 in c|c++|none|c-header|c++-header) ;; cpp-output|c++-cpp-output|assembler|assembler-with-cpp|objective-c|objective-c++|cuda|hip|cl|ir|ast) echo "$me: error: -x $1 is not done (c and c++ are)" >&2; exit 1 ;; *) echo "$me: error: language not recognized: '$1'" >&2; exit 1 ;; esac ;;   # the inputs' language (1.6.182), taken above
     -x?*) curx=${1#-x}; case ${1#-x} in c|c++|none|c-header|c++-header) ;; *) echo "$me: error: language not recognized: '${1#-x}'" >&2; exit 1 ;; esac ;;
@@ -437,11 +482,10 @@ if [ -n "$mjf" ]; then   # the entries' parts: the file, the mode, the output gi
 fi
 [ -n "$opt" ] && opts="$opts opt('$opt'),"
 inputs="[${inputs%,}]"; opts="[${opts%,}]"
-[ -n "$defs" ] && store="--local"   # the store keys a header by its path: under -D it would serve another header's read
-[ -n "$tgt" ] && store="--local"    # ... and another machine reads our own headers (float.h, limits.h) under its own macros
 [ -n "$CICILANG_GOAL" ] && { printf 'ccl_drive(%s, %s)\n' "$inputs" "$opts" > "$CICILANG_GOAL"; exit 0; }   # test/why.sh (0.144): the goal these arguments make, written and not run
-case "$store" in --embed*) mkdir -p "${KB%/*}"; kb_lock "$KB"; kb_prepare "$KB" ;; esac
+case "$store" in --embed*) mkdir -p "${KB%/*}"; kb_open ;; esac
 res=$("$C" $store query "use_module(library(cicilang)), ccl_drive($inputs, $opts)" 2>&1)
+kb_close
 # one pass over the answer: diagnostics on stderr, as clang; `cicilang: ...' and `unit(...)' lines on stdout
 case "$opts" in
   *preprocess*) printf '%s\n' "$res" | awk 'sub(/^cicilang: H /, "") { print > "/dev/stderr"; next } /: error: |: fatal error: |: warning: |: note: |^note: |^In file included from |^warning: unknown |^error: unknown |^fatal error: too many |^    (struct|class|union) [^ ]+ -> / { print > "/dev/stderr"; next } /^cicilang: |^ +[0-9]+\. use_module|answer\(s\)\.$/ { next } { print }' ;;   # -E: the text itself

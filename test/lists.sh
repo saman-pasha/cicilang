@@ -26,8 +26,8 @@ CC="$ROOT/bin/cicilang"
 RUNLIB=""; [ -n "${LLVM:-}" ] && [ -f "$LLVM/lib/libc++.so.1" ] && RUNLIB="-Wl,-rpath,$LLVM/lib -L$LLVM/lib -lc++abi"
 
 # the words of a run as the driver gate's fmtf has them: no column, no snippet, no directory. A substitution a kind: a Mac's
-# sed has no \| in a basic expression
-words() { grep 'warning:\|error:\|note:' "$1" | sed 's/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: warning: /\1:\2: warning: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: error: /\1:\2: error: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: note: /\1:\2: note: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: fatal error: /\1:\2: fatal error: /; s/^[^ ]*\/\([^\/ ]*:[0-9][0-9]*: \)/\1/; s/^\.\///'; }
+# sed has no \| in a basic expression. A word of a flag begins with the compiler's own name, clang's in both (1.6.218)
+words() { grep 'warning:\|error:\|note:' "$1" | sed 's/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: warning: /\1:\2: warning: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: error: /\1:\2: error: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: note: /\1:\2: note: /; s/^\(.*\):\([0-9][0-9]*\):[0-9][0-9]*: fatal error: /\1:\2: fatal error: /; s/^[^ ]*\/\([^\/ ]*:[0-9][0-9]*: \)/\1/; s/^\.\///; s/^cicilang\(+*\): /clang\1: /'; }
 
 # ONE RUN UNDER ITS CAPS: the compiler 2800 MB of address space and a time, clang a time alone (it reserves more than it uses)
 capped() {   # capped SECS CMD...: past the time its process group is killed, and the status is 124 or 137
@@ -57,7 +57,7 @@ one() {   # one N AREADIR MODE FILE FLAGS: 0 and no text where cicilang's run is
       if mine "$_t" $_me $_fl "$_f" -lm -lpthread -o "$_w.x" > "$_w.r" 2>&1 < /dev/null; then capped 60 "$_w.x" > "$_w.got" 2>&1 < /dev/null; _s=$?; [ "$_s" -eq 0 ] || echo "exit $_s" >> "$_w.got"
       else { echo "the build failed"; words "$_w.r"; } > "$_w.got"; fi ;;
     (f) _x=${_f%.*}.expect; [ -f "$_x" ] || { echo "     no $_x"; return 1; }
-      { echo "exit 1"; grep . "$_x"; } > "$_w.want"
+      { echo "exit 1"; grep . "$_x" | sed 's/^cicilang\(+*\): /clang\1: /'; } > "$_w.want"
       mine "$_t" $_me $_fl -c "$_f" -o "$_w.x" > "$_w.r" 2>&1 < /dev/null; _s=$?; { echo "exit $_s"; words "$_w.r"; } > "$_w.got" ;;
     (*) echo "     no such mode: $_m"; return 1 ;;
   esac

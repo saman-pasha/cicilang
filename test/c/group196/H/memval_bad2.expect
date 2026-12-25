@@ -1,0 +1,1 @@
+memval_bad2.c:6: error: use of a borrow after its owner was consumed: 't' in borrowed_from(w) (function main)

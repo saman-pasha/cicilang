@@ -45,7 +45,7 @@ type_priority_queue(As, base([], [typedef(N)]), Items) :-
     atomic_list_concat(['typedef struct @N { size_t len, cap; @B data; } @N; ', Drop], Text),
     ccllib_buffer_type(T, B), ccl_c_items(Text, ['N' = name(N), 'T' = type(T), 'B' = type(B)], Items).
 fn_priority_queue(Name, As, Items) :-
-    ccllib_pq_args(As, T, N, Cmp),
+    ccllib_pq_args(As, T, N, Cmp0), ( ccllib_takes_pointer(Cmp0, T) -> Cmp = ptr(Cmp0) ; Cmp = Cmp0 ),
     (   ccllib_owning(T, _), ( ccllib_owning_fn(Name, T, Text) -> true ; ccllib_pq_own_fn(Name, Cmp, Text) ) -> true
     ;   ccllib_pq_fn(Name, Cmp, Text) ),
     ccl_c_items(Text, ['N' = name(N), 'T' = type(T)], Items).
@@ -267,4 +267,9 @@ ccllib_pq_fn(clone, _, "@N @{N}_clone(const @N *v) {
 }").
 %% the text of `A comes out after B': the element's `<', or the call of the comparison that the type names
 ccllib_pq_lt(none, A, B, Lt) :- !, append([A, " < ", B], Lt).
+ccllib_pq_lt(ptr(F), A, B, Lt) :- !, atom_codes(F, Fs), append([Fs, "(&", A, ", &", B, ")"], Lt).   % the elements' addresses (1.6.214, ccllib_takes_pointer/2)
 ccllib_pq_lt(F, A, B, Lt) :- atom_codes(F, Fs), append([Fs, "(", A, ", ", B, ")"], Lt).
+%% a braced list over an instance makes the object of its values (1.6.214; library(ccl_syntax)'s ccl_braced/3): the fields are
+%% the macro's own
+made_queue.
+made_priority_queue.

@@ -1,0 +1,1 @@
+ptrs_bad8.c:6: error: owner overwritten while live: 's.a' in assign(=,arrow(id(q),a),call(id(strdup),[str([120])])) (function main)

@@ -31,6 +31,7 @@
 # acknowledgement where it stands (`% cocolint: ID -- why'), and an acknowledgement that excuses nothing is a WARN.
 #
 #   sh test/flow.sh                      # the gate
+#   FLOW_ONLY='ccl_ir|cocolint' sh test/flow.sh   # those files' charts alone, by their names; no verdict on the others
 #   FLOW_UPDATE=1 sh test/flow.sh        # the expect file written from this run (after reading every new line)
 #   FLOW_KEEP=DIR sh test/flow.sh        # the copies, the logs and each file's findings kept in DIR
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -49,7 +50,7 @@ FLOW_SECS=${FLOW_SECS:-900}
 FLOW_STACK=${FLOW_STACK:-2147483648}
 FLOW_JOBS=${FLOW_JOBS:-4}; FLOW_LAUNCH_MB=${FLOW_LAUNCH_MB:-9000}; FLOW_HARD_MB=${FLOW_HARD_MB:-14000}
 FLOW_TIMES=${FLOW_TIMES:-$HOME/.cicilang/flow-times}
-FILES="ccl_syntax ccl_alike ccl_recover ccl_pp ccl_include ccl_infer ccl_format ccl_cpp ccl_cpp_namespace ccl_cpp_mangle ccl_cpp_library
+FILES="ccl_syntax ccl_alike ccl_recover ccl_pp ccl_pragma ccl_include ccl_infer ccl_format ccl_cpp ccl_cpp_namespace ccl_cpp_mangle ccl_cpp_library
 ccl_cpp_class ccl_cpp_layout ccl_cpp_overload ccl_cpp_virtual ccl_cpp_init ccl_cpp_stmt ccl_cpp_expr ccl_cpp_eval
 ccl_cpp_template ccl_cpp_deduce ccl_cpp_traits ccl_cpp_lambda ccl_cpp_concept ccl_check ccl_ir ccl_build ccl_fflags ccl_san ccl_tbuiltin ccl_mv ccl_blocks ccl_wextra ccl_driver"   # ccl_cpp and its sixteen parts (0.223)
 # THE DESUGARING'S SEVENTEEN FILES ARE CHARTED AS ONE PROGRAM (0.230): joined, in their order, into ccl_cpp_all.pl with one
@@ -64,12 +65,15 @@ ALONE=""; for f in $FILES; do case " $(echo $PARTS) " in *" $f "*) ;; *) ALONE="
 TFILES="reader compile cpp readhdr census libcxx flow why prof"   # THE GATES' OWN PROLOG (0.161), charted as the library is: a mis-edit in a gate
 # a macro file that defines no predicate of its own gives the chart no root and is not charted: string_view.pl (0.295)
 # loads ccllib.pl, which is, and names its instance in its header
-CFILES="ccllib tree table vector array deque list forward_list stack queue set map unordered_set unordered_map bitset basic_string string basic_string_view span optional pair tuple variant memory functional any algorithm numeric limits complex random ratio chrono iostream_impl ostream istream fstream stringstream charconv atomic mutex"   # CCLLIB'S MACRO FILES (0.274; CCLLIB.md's Tests), library/ccllib/NAME.pl, charted as a gate program is: over the library loaded, nothing stubbed
+CFILES="ccllib reverse_iterator tree table vector array deque list forward_list stack queue set map unordered_set unordered_map bitset basic_string string basic_string_view span optional pair tuple variant memory functional any algorithm numeric limits complex random ratio chrono iostream_impl ostream istream fstream stringstream charconv atomic mutex"   # CCLLIB'S MACRO FILES (0.274; CCLLIB.md's Tests), library/ccllib/NAME.pl, charted as a gate program is: over the library loaded, nothing stubbed
 fg_path() { case " $TFILES " in *" $1 "*) echo "test/$1.pl" ;; *) case " $CFILES " in *" $1 "*) echo "library/ccllib/$1.pl" ;; *) echo "library/$1.pl" ;; esac ;; esac; }
 if [ -n "$FLOW_KEEP" ]; then D=$FLOW_KEEP; rm -rf "$D"; mkdir -p "$D"; else D=$(mktemp -d "${TMPDIR:-/tmp}/cicilang-flow-XXXXXX"); trap 'rm -rf "$D"' EXIT; fi
-mkdir -p "$D/src" "$D/out" "$D/res" "$D/stub"
+mkdir -p "$D/src/heads" "$D/out" "$D/res" "$D/stub"
 start=$(date +%s)
 
+# the tables that the library declares as it runs, once for every chart, beside the copies (1.6.218; test/flow.pl's fg_declared_main/2)
+dlist=""; for f in $FILES; do dlist="$dlist${dlist:+,}'$ROOT/library/$f.pl'"; done
+( cd "$ROOT" && timeout -s KILL 600 "$C" --local query "use_module(library(flow/chart)), ensure_loaded('$ROOT/test/flow.pl'), fg_declared_main([$dlist], '$D/src/declared.pl')" > "$D/declared.log" 2>&1 < /dev/null ) &
 # the copies with their roots
 list=""; for f in $FILES $TFILES $CFILES; do list="$list${list:+,}'$ROOT/$(fg_path $f)'"; done
 plist=""; for f in $PARTS; do plist="$plist${plist:+,}'$ROOT/library/$f.pl'"; done
@@ -85,29 +89,42 @@ if [ -s "$D/src/twice.txt" ]; then
 fi
 echo "-- no predicate defined in two files: the $(echo $FILES | wc -w | tr -d ' ') of the library, and none of them in a gate program"
 
+# THE REST OF THE LIBRARY STANDS SHORT WHERE A CHART LOADS IT (1.6.218; test/flow.pl's fg_heads/3): a head for each predicate, in
+# src/heads, and of each file of facts alone, a generated table, the first three clauses of each name
+wait; [ -s "$D/src/declared.pl" ] || { echo "RED: the tables that the library declares were not found"; tail -5 "$D/declared.log"; exit 1; }
+echo "-- $(wc -l < "$D/src/declared.pl" | tr -d ' ') predicates that the library declares as it runs"
+mkdir -p "$D/stub/tables"
+for f in "$ROOT"/library/ccl_*.pl; do
+  [ "$(wc -c < "$f")" -gt 40000 ] && ! grep -Eq '^[^%]*(:-|-->)' "$f" || continue
+  awk '/^[a-z][A-Za-z0-9_]*[(.]/ { n = $0; sub(/[(.].*/, "", n); k = (++c[n] <= 3) } k { print }' "$f" > "$D/stub/tables/$(basename "$f")"
+done
 # one job a file, the heaviest first
-loads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_san), library(ccl_ia32), library(ccl_ia32x), library(ccl_neon), library(ccl_armdeps), library(ccl_tbuiltin), library(ccl_mv), library(ccl_blocks), library(ccl_wextra), library(ccl_format)]"   # the generated tables loaded, not charted (ccl_xid: 0.221; ccl_wgroups: 1.6.119; ccl_cpuflags: 1.6.164; ccl_cpuexts: 1.6.165; ccl_libattrs: 1.6.166; ccl_predeforder: 1.6.179; the builtins of x86-64 and of aarch64: 1.6.214)
-tloads="[library(cicilang), library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_san), library(ccl_ia32), library(ccl_ia32x), library(ccl_neon), library(ccl_armdeps), library(ccl_tbuiltin), library(ccl_mv), library(ccl_blocks), library(ccl_wextra), library(ccl_format), library(os), library(process), library(stream), library(flow/debug)]"
+hlist=""; for f in $FILES; do hlist="$hlist, library($f)"; done   # each named: a file's head form has no directive that loads the next
+loads="['$D/src/declared.pl', library(cicilang)$hlist, library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_san), library(ccl_ia32), library(ccl_ia32x), library(ccl_neon), library(ccl_armdeps), library(ccl_tbuiltin), library(ccl_mv), library(ccl_blocks), library(ccl_wextra), library(ccl_format)]"   # the generated tables loaded, not charted (ccl_xid: 0.221; ccl_wgroups: 1.6.119; ccl_cpuflags: 1.6.164; ccl_cpuexts: 1.6.165; ccl_libattrs: 1.6.166; ccl_predeforder: 1.6.179; the builtins of x86-64 and of aarch64: 1.6.214)
+tloads="['$D/src/declared.pl', library(cicilang)$hlist, library(ccl_llvm), library(ccl_bidrt), library(ccl_uninames), library(ccl_xid), library(ccl_wgroups), library(ccl_cpus), library(ccl_cpumacros), library(ccl_cpuflags), library(ccl_cpuexts), library(ccl_libattrs), library(ccl_attrs), library(ccl_predeforder), library(ccl_flags), library(ccl_fflags), library(ccl_san), library(ccl_ia32), library(ccl_ia32x), library(ccl_neon), library(ccl_armdeps), library(ccl_tbuiltin), library(ccl_mv), library(ccl_blocks), library(ccl_wextra), library(ccl_format), library(os), library(process), library(stream), library(flow/debug)]"
+cloads="${loads%]}, library(ccllib/reverse_iterator)]"   # a container's rbegin asks reverse_iterator.pl, which its C header includes and no directive loads (1.6.218)
 mods="['$ROOT/module/cicilang.cicili', '$ROOT/module/ccl_llvm.cicili']"
 for f in $ALONE; do
   n=$(awk -v b="$f.pl" '$1 == b { print $2 }' "$D/src/roots.txt")
   mkdir -p "$D/stub/$f"; : > "$D/stub/$f/$f.pl"
-  echo "$f COCOLOG_LIBRARY='$D/stub/$f:$COCOLOG_LIBRARY' fg_job $f $n"
+  echo "$f COCOLOG_LIBRARY='$D/stub/$f:$D/src/heads:$D/stub/tables:$COCOLOG_LIBRARY' fg_job $f $n"
 done > "$D/jobs0"
 n=$(awk -v b="$JOINED.pl" '$1 == b { print $2 }' "$D/src/roots.txt")   # the joined parts: each of the seventeen stubbed, so each is read once
 mkdir -p "$D/stub/$JOINED"; for p in $PARTS; do : > "$D/stub/$JOINED/$p.pl"; done
-echo "$JOINED COCOLOG_LIBRARY='$D/stub/$JOINED:$COCOLOG_LIBRARY' fg_job $JOINED $n" >> "$D/jobs0"
+echo "$JOINED COCOLOG_LIBRARY='$D/stub/$JOINED:$D/src/heads:$D/stub/tables:$COCOLOG_LIBRARY' fg_job $JOINED $n" >> "$D/jobs0"
 for f in $TFILES $CFILES; do   # a gate program is no library file: nothing to stub, and the flow library its own two load beside the rest; ccllib's macro file likewise, over the library's loads
   n=$(awk -v b="$f.pl" '$1 == b { print $2 }' "$D/src/roots.txt")
-  echo "$f fg_job $f $n"
+  echo "$f COCOLOG_LIBRARY='$D/src/heads:$D/stub/tables:$COCOLOG_LIBRARY' fg_job $f $n"
 done >> "$D/jobs0"
 # EVERY PROLOG FILE OF THE REPOSITORY, for cocolint (1.6.12): module/'s three .pl files are Perl, the generators
 LFILES=$(cd "$ROOT" && ls library/*.pl library/ccllib/*.pl test/*.pl tutorials/*.pl test/c/*.pl test/c/run/*.pl test/c/safe/*.pl test/ccllib/*.pl 2>/dev/null)
 echo "cocolint fg_lint" >> "$D/jobs0"
+[ -n "${FLOW_ONLY:-}" ] && { grep -E "^($FLOW_ONLY) " "$D/jobs0" > "$D/jobs1"; mv "$D/jobs1" "$D/jobs0"; }   # the named charts alone (1.6.218)
 ccl_lpt_order "$FLOW_TIMES" < "$D/jobs0" | sed 's/^[^ ]* //' > "$D/jobs"
 fg_job() {   # fg_job FILE ARITY: chart the copy, write the verdict line; its own variable names (sh has no locals, 0.107)
   _fj_s=$(date +%s)
-  case " $TFILES " in *" $1 "*) _fj_l=$tloads ;; *) _fj_l=$loads ;; esac
+  case " $TFILES " in *" $1 "*) _fj_l=$tloads ;; *) case " $CFILES " in *" $1 "*) _fj_l=$cloads ;; *) _fj_l=$loads ;; esac ;; esac
+  case "$1" in reverse_iterator) _fj_l=$loads ;; esac
   timeout -s KILL "$FLOW_SECS" "$C" --local query "set_prolog_flag(stack_limit, $FLOW_STACK), use_module(library(flow/chart)), ensure_loaded('$ROOT/test/flow.pl'), fg_findings_main('$D/src/$1.pl', $2, $_fj_l, $mods, '$D/out/$1.txt')" > "$D/out/$1.log" 2>&1 < /dev/null
   _fj_rc=$?; _fj_t=$(( $(date +%s) - _fj_s ))
   if [ "$_fj_rc" -eq 0 ] && [ -f "$D/out/$1.txt" ] && grep -aq '^1 answer' "$D/out/$1.log"; then
@@ -128,16 +145,21 @@ ccl_pool "$FLOW_JOBS" "$FLOW_LAUNCH_MB" "$FLOW_HARD_MB" < "$D/jobs"; pooled=$?
 [ "$pooled" -eq 0 ] || { echo "RED: the pool was killed at its hard cap ($FLOW_HARD_MB MB)"; exit 1; }
 
 # the verdicts, then every finding keyed as the expect file keys it
+fg_out() { [ -n "${FLOW_ONLY:-}" ] && ! printf '%s\n' "$1" | grep -Eqx "$FLOW_ONLY"; }   # a file that FLOW_ONLY names not
 bad=0
 for f in $ALONE $JOINED $TFILES $CFILES; do
+  fg_out "$f" && continue
   r=$(cat "$D/res/$f" 2>/dev/null || echo "FAIL $f: no verdict")
   if [ "$f" = "$JOINED" ]; then w="library/ccl_cpp.pl and its sixteen parts, one program,"; else w=$(fg_path $f); fi
   case "$r" in
     ok*) set -- $r; echo "ok   $w charted in $3 s: $(wc -l < "$D/out/$f.txt" | tr -d ' ') findings" ;;
-    *) echo "$r"; tail -5 "$D/out/$f.log" 2>/dev/null | sed 's/^/     /'; bad=1 ;;
+    *) echo "$r"; { grep -a 'ERROR' "$D/out/$f.log" | head -3; tail -2 "$D/out/$f.log"; } 2>/dev/null | cut -c1-400 | sed 's/^/     /'; bad=1 ;;
   esac
 done
 [ "$bad" -eq 0 ] || { echo "RED: a file was not charted"; exit 1; }
+if [ -n "${FLOW_ONLY:-}" ]; then   # the findings of the named files, a line each, and no verdict of the gate
+  for f in $ALONE $JOINED $TFILES $CFILES; do fg_out "$f" || cut -f1-6 "$D/out/$f.txt"; done; echo "-- the charts of $FLOW_ONLY alone: no verdict of the gate"; exit 0
+fi
 # COCOLINT'S VERDICT (1.6.12): its run finished over every file given, with no finding, HARD or WARN; each finding
 # printed at its file, line and column
 r=$(cat "$D/res/cocolint" 2>/dev/null || echo "FAIL cocolint: no verdict")

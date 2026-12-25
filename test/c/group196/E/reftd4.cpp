@@ -1,0 +1,2 @@
+extern "C" int printf(const char *, ...); struct S { int a; char c; }; typedef S &SR; typedef int &IR; typedef char &CR; template <class T> struct X { static const int k = 1; }; template <class T> struct X<T &> { static const int k = 2; }; template <class T> struct Y { T r; Y(T x) : r(x) {} };
+int main() { S s{1, 'a'}; int i = 5; printf("%d %d %d %d\n", (int)sizeof(SR), (int)sizeof(IR), (int)alignof(CR), X<IR>::k + X<SR>::k); ((SR)s).a = 4; ((IR)s.a)++; reinterpret_cast<CR>(i) = 1; const_cast<IR>(i)++; IR z{i}; z++; printf("%d %d\n", s.a, i); return 0; }

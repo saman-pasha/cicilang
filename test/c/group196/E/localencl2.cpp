@@ -1,0 +1,3 @@
+template <class T> struct G { struct In { T w; int d() const { return w * 2; } }; enum E { e0, e1 = 5 }; typedef T I; static const int K = 4; static int st(int x) { return x + 1; } template <class U> struct Re { U u; T t; int z() { return u + t; } };
+  int f() { struct A { In i; int g() { return i.w; } }; A a{{3}}; struct B { In i; In get() { In q = i; q.w++; return q; } I n; E e; int all() { return st(n) + K + (e == e1); } } b{{4}, 7, e1}; struct C { In i; int n; } c{{5}, 6}; struct D { Re<short> r; Re<T> *p; int y() { Re<char> k{1, 2}; return k.z() + r.z() + (p ? 1 : 0); } } d{{8, 9}, nullptr}; return a.g() + b.get().d() + b.all() + c.i.d() + c.n + d.y(); } };
+int main() { return G<int>().f() + G<char>().f(); }
