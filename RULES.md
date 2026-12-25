@@ -8951,7 +8951,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   each was refused, `cannot initialize a variable of type 'double' with an rvalue of type 'void *'`, or `no matching function`. A written
   `(void *)0L` stays a void pointer's value, `null0l1.cpp`. THE WORDS: a conversion to what is no pointer and no long is `implicit
   conversion of NULL constant to 'int'` [-Wnull-conversion], a bool's of nullptr `implicit conversion of nullptr constant to 'bool'`
-  (`ir_null_conv_word/3`, at each site of a conversion and in a condition), one of a conditional's arm through it and none of a comma's
+  (`ir_null_conv_word/3`, at each site of a conversion and in a condition; none for an enumeration, whose error stands
+  alone, `nullenum1.cpp`), one of a conditional's arm through it and none of a comma's
   right operand; an operator's operand NULL is `use of NULL in arithmetic operation` and a comparison with what is no pointer `comparison
   between NULL and non-pointer ('int' and NULL)` [-Wnull-arithmetic] (`ir_null_arith/2`, `ir_null_compare/4`), in a constant that the
   read folds too (`ccl_comma_walk/3`). A NULL that another macro's body writes says no conversion's word, `#define ZERO NULL`, but where
@@ -12651,6 +12652,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   constructor's braces too, a scalar's two items, a value for an array and an item that narrows. The member then stands
   with no initializer (`cpp_dflt_mend/2`). A list whose braces are elided or with a designator is not counted.
   (`J/dflt1.cpp`; 1.6.214)
+- ... AND ITS MEMBER'S TYPE, USED OR NOT (1.6.214; [class.mem.general]/10, [conv.ptr]; `cpp_dflt_fault/3`, `cpp_dflt_plain/1`): `int *p = 4;` of a class whose constructor writes `p(nullptr)`, `int x = "a";` and
+  `int z = nosuch;` were built, since the words came with the constructor that uses the initializer: each is clang++'s error at the member's line, once, and the member stands with none. A value of literals alone is
+  held to the type; one that names a member or a function is asked by the constructor still. `dmiuse1.cpp`, `dmikept1.cpp`.
 - A MEMBER ARRAY'S ELIDED BRACES ARE FILLED ([dcl.init.aggr]/16; `cpp_member_from/6` by `ccl_arr_elide/3`): `int m[2][2]
   = {1, 2, 3, 4};` and `P p[2] = {1, 2, 3, 4};` of a class's member were refused, as was an anonymous union's array with
   an initializer; an array of a class's objects takes each item by its constructor as before. (`J/dflt2.cpp`; 1.6.214)
@@ -29724,8 +29728,9 @@ in the first topic (The ccllib gate).
 - A DEFAULT ARGUMENT IS HELD TO ITS PARAMETER WHERE THE FUNCTION DECLARES IT (1.6.214; [dcl.fct.default]/5;
   `cpp_default_misfit/5`, `cpp_default_undeclared/2`): a prototype's, a definition's, a member function's, a constructor's and a
   template's whose parameter and argument name none of the template's: the words of a call of it, with the note `passing argument
-  to parameter 'k' here`, and a name that nothing declares. Each was built where no call took the default. Fixtures
-  `J/defaultarg1.cpp` and `J/defaultarg2.cpp`. (1.6.214)
+  to parameter 'k' here`, and a name that nothing declares. Each was built where no call took the default. `int *p = NULL` is
+  the null pointer (`cpp_null_to_pointer/2`): the walk folds `__null` to a long, and the rule refused it. Fixtures
+  `J/defaultarg1.cpp`, `J/defaultarg2.cpp` and `B/nulldflt1.cpp`. (1.6.214)
 - A TEMPLATE'S DEFINITION THAT DEPENDS ON NO PARAMETER IS SAID ONCE THERE (1.6.214; `cpp_tdef_item/10`, `cpp_tmpl_text/5`): a static
   data member's, `template <class T> int A<T>::n = "a";`, and a variable template's too, and a default member initializer's name
   at its own line. Fixture `J/staticinit2.cpp`. (1.6.214)
