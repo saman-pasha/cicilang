@@ -586,7 +586,7 @@ cpp_list_value(T, Items, compound_lit(T, init(Items))).
 cpp_list_excess(T, Vs) :- catch(( ccl_resolve_type(T, RT), RT = base(_, [struct(_, _)]), ccl_members_of(RT, Ms0), ccl_initialized_members(Ms0, Ms), findall(MT, member(member(MT, _, _), Ms), MTs) ), _, fail), length(MTs, N), length(Vs, K), K > N, \+ ( member(MT, MTs), ( \+ cpp_scalar_member_type(MT) ; catch(ccl_resolve_type(MT, arr(_, _)), _, fail) ) ).   % no member takes several by its elided braces, an array's elements among them
 cpp_list_unfit(N, T) :- ( ir_type_aka(T, S) -> true ; S = N ), findall(n(class(N), ['candidate function (the implicit ', K, ' assignment operator) not viable: cannot convert initializer list argument to ''', Q, S, '''']), member(K-Q, [copy-'const ', move-'']), Ns),
     cpp_noted(no_viable_assign('='), Ns, W), cpp_refuse_stmt(W).
-cpp_assignable(A) :- ( cpp_scalar_prvalue_call(A, _) -> cpp_refuse_stmt(not_assignable) ; nb_getval('$cpp_in_lib', no), cpp_no_place(A) -> cpp_refuse_stmt(not_assignable) ; cpp_const_assign(A, W), \+ cpp_record_place(A) -> cpp_refuse_stmt(W) ; true ).
+cpp_assignable(A) :- ( nb_getval('$cpp_in_lib', no), compound(A), A \= id(_), ck_sub_term(X, A), compound(X), X = id(N), cpp_undeclared_args(none, [X], N) -> cpp_refuse_prog(undeclared_use(N)) ; cpp_scalar_prvalue_call(A, _) -> cpp_refuse_stmt(not_assignable) ; nb_getval('$cpp_in_lib', no), cpp_no_place(A) -> cpp_refuse_stmt(not_assignable) ; cpp_const_assign(A, W), \+ cpp_record_place(A) -> cpp_refuse_stmt(W) ; true ).
 %% ... a literal, an arithmetic result, a sizeof, an address and a postfix step, a comma and a conditional of one (1.6.214; [expr.assign]/1): `5 = 6;' was `not lowered yet: lvalue(int(5))'
 cpp_no_place(A) :- ( cpp_prvalue_scalar_form(A) ; A = addr(_) ; A = sizeof(_) ; A = sizeof_type(_) ; compound(A), functor(A, F, 1), memberchk(F, [postinc, postdec]) ), \+ cpp_record_place(A), !.
 cpp_no_place(id(N)) :- !, atom(N), \+ cpp_local(N), ccl_enumerator_tag(N, _), \+ catch(ccl_gdeclared(N, _), _, fail).
@@ -3019,7 +3019,8 @@ cpp_member_tmpl_misfit(C, M, no_matching_member(M)) :- nb_current('$cpp_mt_misfi
 %% AN ARGUMENT THAT NAMES NOTHING (1.6.27), in the program's code, is clang++'s `use of undeclared identifier 'nowhere'' before
 %% the call's roads meet it: a template's deduction refused `cannot_deduce('T')' at no line, where the lowering words a plain
 %% call's argument so (ir_undeclared/1). A name of the implementation's, `_', or of the desugaring's, `.', is none of them
-cpp_undeclared_args(F, As) :- ( nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_uneval', yes), cpp_template_callee(F), member(id(N), As), atom(N), \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, _, _, _, '.'), \+ cpp_local(N), cpp_declared_nowhere([], N) -> cpp_refuse_prog(undeclared_use(N)) ; true ).
+cpp_undeclared_args(F, As) :- ( nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_uneval', yes), cpp_template_callee(F), cpp_undeclared_args(F, As, N) -> cpp_refuse_prog(undeclared_use(N)) ; true ).
+cpp_undeclared_args(_, As, N) :- member(id(N), As), atom(N), \+ sub_atom(N, 0, _, _, '_'), \+ sub_atom(N, _, _, _, '.'), \+ cpp_local(N), cpp_declared_nowhere([], N).
 %% A TEMPLATE'S DEPENDENT CALL THAT NEITHER LOOKUP FINDS ([temp.dep.candidate]/1, [basic.lookup.argdep]/2; 1.6.71): the reader
 %% noted a dependent call of a name that no declaration in scope gave and that a later one gives (ccl_uses_check/1); at the
 %% instance, where no argument brings a class or an enumeration whose namespace the later declaration is in, clang++ says

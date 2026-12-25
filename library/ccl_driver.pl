@@ -2264,7 +2264,7 @@ dr_syn_nodecl(tok(id, W, L)) :- \+ sub_atom(W, 0, 2, _, '__'), b_getval('$dr_syn
     \+ ( catch(ccl_type_of(id(W), Ty), _, fail), Ty \== unknown ), \+ dr_syn_typedef(W), \+ ( ccl_lang(cpp), dr_syn_elsewhere(W) ).
 %% ... an object of the item that the place sees, back over the blocks that are closed and the lists that are no function's own; a typedef of the name there is none
 dr_syn_hidden(W) :- nb_current('$dr_syn_hids', Hs), memberchk(W, Hs), b_getval('$dr_syn_at', At), dr_syn_before(At, Rs), dr_sh_back(Rs, 0, W).
-dr_syn_hids(Ts, Hs) :- ( ccl_lang(cpp) -> Hs = [] ; findall(W, ( append(_, [P, tok(id, W, _), tok(p, Q, _)|_], Ts), dr_sh_decl(P, Q) ), Ws), sort(Ws, Hs) ).
+dr_syn_hids(Ts, Hs) :- findall(W, ( append(_, [P, tok(id, W, _), tok(p, Q, _)|_], Ts), dr_sh_decl(P, Q) ), Ws), sort(Ws, Hs).
 dr_sh_decl(P, Q) :- memberchk(Q, ['=', ';', ',', '[', ')']), ( P = tok(id, _, _) -> true ; P = tok(kw, K, _) -> ( dr_syn_type_word(K) -> true ; memberchk(K, [const, volatile, restrict]) ) ; P = tok(p, '*', _) ), !.
 dr_sh_back([tok(p, '}', _)|R], D, W) :- !, D1 is D + 1, dr_sh_back(R, D1, W).
 dr_sh_back([tok(p, '{', _)|R], D, W) :- !, ( D > 0 -> D1 is D - 1, dr_sh_back(R, D1, W) ; R = [tok(p, ')', _)|R1] -> ( R1 = [tok(id, W, _), P|_], dr_sh_decl(P, ')') -> true ; dr_sh_back(R1, 0, W) ) ; dr_sh_back(R, 0, W) ).

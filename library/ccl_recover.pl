@@ -2361,7 +2361,7 @@ dr_abs_line(P, X, L) :- read_file_to_codes(P, Cs), split_string(Cs, "\n", "", Ls
 %% parameter's, a cast's, and C's `typedef struct { int v; N *next; } N;' were built with no word -- the passes know a type's name in the whole file --, and `typedef A B; typedef B A;' never
 %% ended. The reader takes a name where a type alone can stand (ccl_typedef_name//3) and notes the one that it does not know then, `'$ccl_guess''; the item's own are pending
 %% until an item declares one or an #include brings it. The name is `N-@late' then in the items before, which nothing declares, and `N' again in each word (ccl_name_shown/2)
-ccl_late_guess(Env, N) :- ( ccl_known_typedef(Env, N) -> true ; nb_current('$ccl_lib_unit', yes) -> true ; \+ atom(N) -> true ; ccl_lang(cpp), ccl_known_template(N) -> true ; nb_current('$ccl_guess', Gs), \+ memberchk(N, Gs) -> nb_setval('$ccl_guess', [N|Gs]) ; true ).
+ccl_late_guess(Env, N) :- ( ccl_known_typedef(Env, N) -> true ; nb_current('$ccl_lib_unit', yes) -> true ; \+ atom(N) -> true ; nb_current('$ccl_guess', Gs), \+ memberchk(N, Gs) -> nb_setval('$ccl_guess', [N|Gs]) ; true ).
 %% ... and a name that stands for a value, `sizeof(A)' and `A + 1', is such a one too (ccl_uses_keep/0); a call's in C declares a function
 ccl_late_use(Us) :- ( nb_current('$ccl_guess', _) -> forall(( member(use(K, N, _), Us), ( K == value -> true ; K == call, ccl_lang(cpp) ) ), ccl_late_guess(genv, N)) ; true ).
 ccl_late_open(_, Ns) :- nb_current('$ccl_guess', Gs), nb_current('$ccl_pend', Ps0), ( Gs == [], Ps0 == [] ; nb_current('$ccl_lib_unit', yes) ), !, Ns = [].
@@ -2387,7 +2387,6 @@ ccl_late_is(Ls, N) :- memberchk(N, Ls).
 ccl_late_mark(X, _, X) :- \+ compound(X), !.
 ccl_late_mark(base(Q, [typedef(N)]), Ms, base(Q, [typedef(N1)])) :- atom(N), memberchk(N, Ms), !, atom_concat(N, '-@late', N1).
 ccl_late_mark(id(N), Ms, id(N1)) :- atom(N), memberchk(N, Ms), !, atom_concat(N, '-@late', N1).
-ccl_late_mark(call(id(N), As0), Ms, call(id(N), As)) :- ccl_lang(c), !, ccl_late_marks(As0, Ms, As).
 ccl_late_mark(X0, Ms, X) :- X0 =.. [F|As0], ccl_late_marks(As0, Ms, As), X =.. [F|As].
 ccl_late_marks([], _, []).
 ccl_late_marks([X0|Xs0], Ms, [X|Xs]) :- ccl_late_mark(X0, Ms, X), ccl_late_marks(Xs0, Ms, Xs).
@@ -2481,11 +2480,21 @@ cpp_nsh_seg(Mode, S0, [tok(_, _, L)|_], S, S) :- ( S0 = tmpl(N, _), cpp_nsh(m, N
 %% ... clang++ reads the path of a declarator's name twice
 cpp_nsh_again(scoped([S|_], _)) :- atom(S), nb_current('$ccl_uses', u([U|Us])), U = use(nsh(value, at(_)), S, _), !, b_setval('$ccl_uses', u([U, U|Us])).
 cpp_nsh_again(_).
+%% C++'S CLASS OR ENUMERATION THAT AN OBJECT OF ITS NAME HIDES (1.6.214; [basic.scope.hiding]/2): `struct P { int k; }; int f(int P) { P x; }' was built; clang++ goes on with the type, as in C (ccl_tagless/6), and a
+%% typedef's name is the object, whose declaration is no declaration then
+cpp_hid_tag(N) :- ccl_lang(cpp), catch(ccl_tag(N, _), _, fail), !.
+cpp_hid_note(S0, N) :- ( ccl_lang(cpp), atom(N), S0 = [tok(_, _, L)|_], ccl_use_here(_), \+ nb_current('$ccl_use_off', o(yes)), cpp_hid_obj(N), cpp_hid_tag(N) -> cpp_nsh_add(hid, none, N, L) ; true ).
+cpp_hid_obj(N) :- ccl_object_hid(N), !.
+cpp_hid_obj(N) :- ccl_nm_get('$ccl_prog_names', N, _), \+ ccl_in_block, nb_getval('$ccl_class', []), ccl_ns_path_now([]), \+ ccl_fr_find('$ccl_scope', N, _).
+cpp_hid_place(F, N, L, K, DL) :- catch(dr_en_toks(F, Ts), _, fail), findall(K0, ( append(_, [tok(kw, K0, L0), tok(id, N, _)|_], Ts), memberchk(K0, [struct, class, union, enum]), integer(L0), L0 =< L ), Ks), last(Ks, K),
+    findall(L1, ( append(_, [tok(Kp, Vp, _), tok(id, N, L1), tok(p, O, _)|_], Ts), integer(L1), L1 =< L, memberchk(O, [';', ',', ')', '=', '[', '{', '(', ':']), \+ ( Kp == kw, memberchk(Vp, [struct, class, union, enum, return, sizeof]) ), ( Kp == id ; Kp == kw ; Kp == p, memberchk(Vp, ['*', '&', '&&', ',']) ) ), Ls), last(Ls, DL).
 %% ... said at the file's end
 cpp_nsh_words(Us0, Us) :- partition(cpp_nsh_use, Us0, Vs, Us), cpp_nsh_words_(Vs, []).
 cpp_nsh_words_([], _).
 cpp_nsh_words_([V|Vs], Bs) :- findall(x, member(V, Bs), Es), length(Es, K), cpp_nsh_word(V, K), cpp_nsh_words_(Vs, [V|Bs]).   % one name twice on a line is two errors
 cpp_nsh_use(use(nsh(_, _), _, _)).
+cpp_nsh_word(use(nsh(hid, _), N, C), K0) :- !, ( ccl_line_plain(C, F, L) -> true ; nb_getval('$ccl_use_soft_file', F), L = C ), ( cpp_hid_place(F, N, L, K, DL) -> Ns = [n(F, DL, [K, ' ''', N, ''' is hidden by a non-type declaration of ''', N, ''' here'])] ; K = struct, Ns = [] ),
+    atomic_list_concat(['must use ''', K, ''' tag to refer to type ''', N, ''' in this scope'], W), ccl_ref_note(F, L, [W], Ns), ccl_soft(error(refusal(W, here(F, L)), again(K0))).
 cpp_nsh_word(use(nsh(K, X), N, C), K0) :- ( ccl_line_plain(C, F, L) -> true ; nb_getval('$ccl_use_soft_file', F), L = C ), cpp_nsh_say(K, N, W0), ( X = at(Q) -> atomic_list_concat([W0, '; did you mean ''', Q, '''?'], W), ( cpp_nsh_place(F, Q, N, L, DL) -> Ns = [n(F, DL, ['''', Q, ''' declared here'])] ; Ns = [] ) ; W = W0, Ns = [] ), ccl_ref_note(F, L, [W], Ns), ccl_soft(error(refusal(W, here(F, L)), again(K0))).
 cpp_nsh_say(type, N, W) :- atomic_list_concat(['unknown type name ''', N, ''''], W).
 cpp_nsh_say(value, N, W) :- atomic_list_concat(['use of undeclared identifier ''', N, ''''], W).

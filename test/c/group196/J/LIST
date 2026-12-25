@@ -398,3 +398,5 @@ nsonly|w|nsonly2.cpp|-ferror-limit=0
 nsonly|w|nsonly3.cpp|-w
 nsonly|w|nsonly4.cpp|-ferror-limit=0
 nsonly|r|nsonly5.cpp|
+hidtype|w|hidtype1.cpp|-ferror-limit=0 -fno-spell-checking
+hidtype|w|hidstop1.cpp|-ferror-limit=0

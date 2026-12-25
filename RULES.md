@@ -30144,6 +30144,29 @@ in the first topic (The ccllib gate).
   stand before the class, and a namespace's item are not asked. An array's bound of an incomplete class's size and an argument
   for a parameter of an incomplete class are refused for one that nothing completes too (`cpp_inc_bounds/2`,
   `cpp_args_inc_check/1`). Fixtures `J/incbefore1.cpp`, `J/incbefore2.cpp`. (1.6.214)
+- A NAME THAT ONLY A NAMESPACE OR A CLASS NOT AROUND THE USE DECLARES IS UNKNOWN ([basic.lookup.unqual]/4, [namespace.udir]/2):
+  `namespace n { struct Q { }; int z; } Q x; int f() { return z; }` was built with no word, since the tables of the types and of
+  the names are flat, and so were a cast's, a base's, a template's, a call's, an enumerator's and `m::x` of a namespace in n. The
+  reader keeps the paths of the namespaces, and of the classes after them as `c(Class)`, that declare each name of a type, a
+  value, a template and a namespace (`cpp_nsh_put/3`), and apart the names that the file, a block or a header declares too
+  (`cpp_nsh_else/1`, `cpp_nsh_before/1`, `cpp_nsh_counted/1`). `cpp_nsh/3` answers where no path is around the use: the place's own
+  namespaces and classes, those of the declarator or the class's head that it is in (`cpp_nsh_decl/2`), a using's of any place
+  (`cpp_nsh_used/1`), a class's inherited names. A call whose argument may be a class's is asked nothing (`cpp_nsh_adl/1`), and a
+  template's dependent call at its instance (`'$ccl_nsh_dep'`). Each use is a note of the item (`cpp_nsh_add/4`), said at the
+  file's end with clang++'s correction (`cpp_nsh_fix/3`): one path alone, whose qualifiers are edits, and the name is that one's
+  then, as clang++ takes it. Fixtures `J/nsonly1.cpp` to `J/nsonly5.cpp`. (1.6.214)
+- A TEMPLATE'S MEMBER DEFINED OUT OF ITS CLASS KNOWS THE CLASS'S TYPES: `template <class T> T V<T>::g(T a) { W w = a; ... }` over
+  the class's `typedef T W;` was refused, `unknown type name 'W'` (`cpp_rc_unk_of/3`). Fixture `J/nsonly3.cpp`. (1.6.214)
+- A PHASE OR AN ITEM THAT FAILS WITH NO WORD OF ITS OWN KEEPS THE ERRORS FOUND BEFORE IT: `Q::~Q() { }` over n's Q was `not
+  lowered yet: phase(desugaring)` alone, the read's words lost (`ir_rc_phase/1`, `cpp_rc_item/2`). Fixture `J/nsonly4.cpp`.
+  (1.6.214)
+- C++'S CLASS OR ENUMERATION THAT AN OBJECT HIDES IS NAMED WITH ITS KEY ALONE ([basic.scope.hiding]/2): `struct P { int k; }; int
+  f(int P) { P x; }` and a file's `int P; P x;` were built; clang++'s `must use 'struct' tag to refer to type 'P' in this scope`
+  and its note stand now (`cpp_hid_note/2`, `cpp_hid_place/5`), and the declaration goes on with the type. A typedef's name that a
+  local object hides is the object in C++ too (`ccl_object_hid/1`, `dr_syn_hids/2`), and `a * b = 0` over a local object is no
+  declaration in either language. A class's member that hides the class's own type is not asked. An assignment whose place names
+  what nothing declares has the name's word, not the place's (`cpp_assignable/1`). Fixtures `J/hidtype1.cpp`, `J/hidstop1.cpp`.
+  (1.6.214)
 - `-fno-spell-checking` ACTS: no `did you mean` of a name (`dr_typo_nearest/4`); the last of it and `-fspell-checking` wins.
   (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;
