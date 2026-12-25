@@ -6546,7 +6546,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   1.6.214)
 - ... AND THE DECLARATION THAT CONFLICTS IS NONE OF THE SCOPE'S (1.6.214; clang marks it invalid; `ccl_redef_conflicts/4`, `ccl_fn_conflicted/2`, `/3`): `static int find(int *p, int n) { ... }` and later `int find(void) { ... }` have the one error, where
   `redefinition of 'find'` followed it, and each later call, one in the second's own body too, is held to the first's type and has its note there. Its own body has its words. One whose first declaration a block wrote is the file's.
-  `conflfn1.c`, `conflfn2.c`.
+  `conflfn1.c`, `conflfn2.c`. AN OBJECT'S TOO: `int gx = 1; double gx = 2.0;` is one error, and gx an int after it; a local's (`ir_local_conflicts/1`), `int x = 1; double x = 2.0;` in one block and a parameter's name in the body's own.
+  Each later use had the second's type. `conflobj1.c`.
 - A DECLARATION'S ATTRIBUTE AND ASM LABEL ARE NO PART OF ITS TYPE (1.6.77, mended after its chain; C17 6.7.3/11, GCC's
   manual, Function Attributes, Asm Labels; `ccl_canon_cv/1` in `ccl_canon_unown/2`): the reader keeps them among the
   qualifiers of the declaration's result, `base([unavailable(L, Msg)], [void])`, `base([asm(f, x)], [int])`, so `void
@@ -27054,7 +27055,7 @@ in the first topic (The ccllib gate).
   `ir_unused_dead/1`, `ir_warn_stage/1`, `ir_ca_warn/1`, `ir_stmt_/1`'s first clause): `(3 ? k : *p);`, `(f(i), (2 ? j :
   2));` and `((2 ? k : 0), ++i);` say none, the named arm behind a condition that is never zero -- a constant in C and
   C++, what the CFG knows in C --, where `(0 ? k : *p);` says its word; each was said. An address's truth value is one of a full
-  expression's words (1.6.214): `g(!arr, 3);` has its two errors first (`ptrboolerr1.c`). A full expression's conversion
+  expression's words, a conditional's condition apart (1.6.214; `ir_stage_late/2`): `g(!arr, 3);` has its two errors first (`ptrboolerr1.c`). A full expression's conversion
   and comparison words come after its thrown-away value's, `(2 >= (a || b));` and `(c = 300, a);`, where the root's
   order put them before the statement's value was asked; a comma's word comes after its left operand's own, `(a << 33, u
   > 500);` the shift's first, and at the line where the comma's expression began (`ir_dep_at/2` around

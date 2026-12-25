@@ -598,3 +598,4 @@ eqtypo|w|eqtypo2.c|-ferror-limit=0
 conflfn|w|conflfn1.c|-ferror-limit=0
 conflfn|w|conflfn2.c|-ferror-limit=0
 nonint|w|nonint1.c|-ferror-limit=0
+conflobj|w|conflobj1.c|-ferror-limit=0
