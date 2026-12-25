@@ -4362,7 +4362,8 @@ dr_ir_warnings_([w(W, P, L)|Ws], F0, Last) :- ( W = range_cmp(K, _, _) ; W = boo
     nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, W, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- dr_op_word(X, _), ( P == none -> F = F0 ; F = P ), catch(dr_op_place(X, F, L, R), _, fail), !,   % an operator's word at its operator (1.6.196)
     (   R == drop -> dr_ir_warnings_(Ws, F0, Last)
-    ;   R = at(C1, Ns), dr_code_file(F, C1, F1, L1), nb_setval('$dr_mnote', Ns), dr_ir_warning(F1, Last, X, L1), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F1) ).
+    ;   R = at(C1, Ns0), dr_code_file(F, C1, F1, L1), ( ( X = ptr_distinct(_, _) ; X = ptr_int_cmp(_, _, _) ), catch(( once(dr_warn_words(X, M, _)), dr_text_mnotes(F1, L1, M, Ns1) ), _, fail) -> Ns = Ns1 ; Ns = Ns0 ),
+        nb_setval('$dr_mnote', Ns), dr_ir_warning(F1, Last, X, L1), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F1) ).
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- \+ nb_current('$dr_moved', yes), dr_vp_word(X, _, _), ( P == none -> F = F0 ; F = P ), catch(dr_word_place(X, F, L, C1, Ns), _, fail), !,   % its place among the tokens (1.6.196), in the file whose text an #include put there
     ( C1 == none -> dr_ir_warnings_(Ws, F0, Last) ; dr_code_file(F, C1, F1, L1), nb_setval('$dr_mnote', Ns), dr_ir_warning(F1, Last, X, L1), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F1) ).
 dr_ir_warnings_([w(X, P, L)|Ws], F0, Last) :- \+ nb_current('$dr_moved', yes), dr_valued(X, V), ( P == none -> F = F0 ; F = P ), catch(dr_value_line(F, L, V, L1), _, fail), !,   % a value on a later line of its statement (1.6.122)
@@ -4456,7 +4457,8 @@ dr_ir_warnings_([w(uneval_side(J, Tot, Form), P, L)|Ws], F0, Last) :- ( P == non
 dr_ir_warnings_([w(unseq(Kd, N, K, Tot, Form), P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), catch(dr_unseq_line(F, L, N, K, Tot, Form, L1, Ns), _, fail), ( L1 \== L ; Ns \== [] ), !,   % an unsequenced word at its modification's line, with its macro's notes (1.6.168)
     ( Ns == [] -> dr_ir_warning(F, Last, unseq(Kd, N, K, Tot, Form), L1) ; nb_setval('$dr_mnote', Ns), dr_ir_warning(F, Last, unseq(Kd, N, K, Tot, Form), L1), nb_setval('$dr_mnote', none) ), dr_ir_warnings_(Ws, F0, F).
 dr_ir_warnings_([w(uend(_), _, _)|Ws], F0, Last) :- nb_getval('$dr_errors', N), N > 0, !, dr_ir_warnings_(Ws, F0, Last).   % after an error clang says no word of the unit's end (1.6.214)
-dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), dr_ir_warning(F, Last, What, L), dr_ir_warnings_(Ws, F0, F).
+dr_ir_warnings_([w(What, P, L)|Ws], F0, Last) :- ( P == none -> F = F0 ; F = P ), ( catch(( once(dr_warn_words(What, M, _)), dr_text_mnotes(F, L, M, Ns) ), _, fail) -> nb_setval('$dr_mnote', Ns) ; true ),   % the macros that write its place (1.6.214)
+    dr_ir_warning(F, Last, What, L), nb_setval('$dr_mnote', none), dr_ir_warnings_(Ws, F0, F).
 dr_code_file(F, C, F1, L) :- ( ccl_line_plain(C, F1, L) -> true ; F1 = F, L = C ).
 %% THE LINE OF AN UNSEQUENCED WORD (1.6.168; clang's place is the modification's operator): where the statement that begins
 %% at the word's line runs over several lines, the word stands at the line of the K-th of the statement's `++', `--' and
@@ -5795,7 +5797,7 @@ dr_sw_take([T|Ts], D, L, Ws) :-
 dr_sw_end([], _, _) :- !.
 dr_sw_end([tok(_, X, L1)|_], tok(_, E, LE), L) :- integer(L1), L1 > L, X \== else, ( E == ';' -> true ; L1 > LE, X \== while, \+ memberchk(X, [';', ',', ')', '=', '(']) ).
 dr_xtoks([], _, []).
-dr_xtoks([tok(id, M, LM), tok(p, '(', LP)|R], Act, Xs) :- \+ memberchk(M, Act), dr_macro_body_l(M, LM, Ps, Body), Ps \== obj, dr_args_rest(R, 0, [], [], As0, Rest), dr_xargs(As0, M, Body, Act, As), dr_macro_subst_at(Body, Ps, As, M, LM, LP, Sub), !,
+dr_xtoks([tok(id, M, LM), tok(p, '(', LP)|R], Act, Xs) :- \+ memberchk(M, Act), dr_macro_body_l(M, LM, Ps, Body), Ps \== obj, dr_args_rest(R, 0, [], [], As1, Rest), ( As1 == [], Ps = [P1], P1 \== '...' -> As0 = [[]] ; As0 = As1 ), dr_xargs(As0, M, Body, Act, As), dr_macro_subst_at(Body, Ps, As, M, LM, LP, Sub), !,
     dr_xtoks(Sub, [M|Act], X0), dr_xtoks(Rest, Act, X1), append(X0, X1, Xs).
 dr_xtoks([tok(id, M, LM)|R], Act, Xs) :- \+ memberchk(M, Act), dr_macro_body_l(M, LM, obj, Body), !, findall(tok(K, V, b(LM, M, BL)), member(tok(K, V, BL), Body), Sub),
     dr_xtoks(Sub, [M|Act], X0), dr_xtoks(R, Act, X1), append(X0, X1, Xs).
@@ -8013,9 +8015,114 @@ dr_error_as(F, _, K, Parts) :- nb_current('$dr_err_at', at(H, EL, Ns, C)), !, nb
 dr_error_as(F0, C, K0, Parts) :- ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), dr_scans_before(F, L), dr_stop_check, dr_error_count, ( dr_fatal_errors -> K = 'fatal error', nb_setval('$dr_fatal_said', yes) ; K = K0 ),
     nb_getval('$dr_errors', N), N1 is N + 1, nb_setval('$dr_errors', N1),
     ( nb_current('$dr_err_last', F1), F1 == F, \+ nb_current('$dr_chain_owed', F) -> true ; dr_included_from(F) ),   % ... the includes of its header not again after a word there (1.6.196)
-    dr_place(F, L), write(': '), write(K), write(': '), dr_parts_text(Parts, M0), dr_bool_named(F, error, L, M0, M), write(M), nl,
+    dr_place(F, L), write(': '), write(K), write(': '), dr_parts_text(Parts, M0), dr_bool_named(F, error, L, M0, M), write(M), nl, ( catch(dr_text_mnotes(F, L, M, MNs), _, fail) -> dr_mnote_one(MNs) ; true ),
     ( L > 0 -> dr_note_expansion(F, L, M) ; true ),
     dr_inst_err_say(F), dr_why_stop(F, L, Parts).
+%% THE MACROS THAT WRITE A WORD'S PLACE ARE NOTED (1.6.214; clang's DiagnosticRenderer::emitMacroExpansions): `#define RET(x) return x' and `RET(q);' say the
+%% conversion's error with `note: expanded from macro 'RET'', where the error stood alone. The kind of the word tells the token that it stands at (dr_text_kind/2), looked
+%% for in the statement's tokens with the macros in place: the notes are said where each token of the kind there has the same ones. Clang leaves out the
+%% levels from the argument that holds the word's place and its ranges, each one token, in one run that no other macro breaks (dr_em_keep/3); a word with a range of more and
+%% one with a hint, `; dereference with *', whose place a macro's body does not hide, say every level
+dr_text_mnotes(F, L, M, Ns) :- integer(L), L > 0, atom(M), dr_text_kind(M, K), dr_xwindow(F, L, Xs, _), findall(N, ( dr_em_at(K, Xs, T, Ss, H), dr_em_line(T, L), dr_em_notes(F, L, T, Ss, H, N) ), Ns0), Ns0 \== [], sort(Ns0, [Ns]), Ns \== [].
+dr_text_kind(M, K) :- dr_text_kind_(P, K0), sub_atom(M, 0, _, _, P), !, ( sub_atom(M, _, _, _, '; dereference with *') -> H = hint ; sub_atom(M, _, _, _, '; take the address with &') -> H = hint ; sub_atom(M, _, _, _, '; remove ') -> H = hint ; sub_atom(M, _, _, _, 'did you mean to use') -> H = hint ; H = none ),
+    ( K0 == site -> member(W-S, [' initializing \''-init, ' assigning to \''-assigned, ' returning \''-retval, ' passing \''-pass]), sub_atom(M, _, _, _, W), ! ; K0 == callname -> sub_atom(M, 34, _, 1, N), S = callname(N) ; K0 == assignvar -> sub_atom(M, 27, _, 0, R), sub_atom(R, B, 1, _, '\''), !, sub_atom(R, 0, B, _, N), S = changed(N) ; K0 == member -> sub_atom(M, 17, _, 0, R), sub_atom(R, B, 1, _, '\''), !, sub_atom(R, 0, B, _, N), S = member(N) ; S = K0 ), K = k(S, H).
+dr_text_kind_('incompatible ', site).
+dr_text_kind_('cannot initialize a variable of type', init).
+dr_text_kind_('cannot initialize return object of type', retval).
+dr_text_kind_('cannot initialize a parameter of type', pass).
+dr_text_kind_('assigning to \'', assigned).
+dr_text_kind_('no viable conversion from returned value', retval).
+dr_text_kind_('no viable conversion from ', init).
+dr_text_kind_('no viable overloaded \'=\'', assign).
+dr_text_kind_('no matching function for call to \'', callname).
+dr_text_kind_('initializing \'', init).
+dr_text_kind_('returning \'', retval).
+dr_text_kind_('passing \'', pass).
+dr_text_kind_('expression is not assignable', changed(none)).
+dr_text_kind_('cannot assign to variable \'', assignvar).
+dr_text_kind_('cannot assign to ', changed(none)).
+dr_text_kind_('array type \'', changed(none)).
+dr_text_kind_('cannot increment value of type', changed(none)).
+dr_text_kind_('cannot decrement value of type', changed(none)).
+dr_text_kind_('called object type', callee).
+dr_text_kind_('array subscript is not an integer', subscript).
+dr_text_kind_('subscripted value is not', subscript).
+dr_text_kind_('expected expression', noexpr).
+dr_text_kind_('void function \'', retkw).
+dr_text_kind_('non-void function \'', retkw).
+dr_text_kind_('invalid operands to binary expression', bin).
+dr_text_kind_('comparison between pointer and integer', cmp).
+dr_text_kind_('ordered comparison between pointer', cmp).
+dr_text_kind_('comparison of distinct pointer types', cmp).
+dr_text_kind_('indirection requires pointer operand', unary(['*'])).
+dr_text_kind_('ISO C does not allow indirection', unary(['*'])).
+dr_text_kind_('indirection not permitted', unary(['*'])).
+dr_text_kind_('invalid argument type', unary(['-', '+', '~', '!'])).
+dr_text_kind_('no member named \'', member).
+dr_text_kind_('member reference ', access).
+dr_text_kind_('cast to ', cast).
+dr_text_kind_('cast from pointer', cast).
+dr_text_kind_('initializer element is not a compile-time constant', gconst).
+dr_text_kind_('expression is not an integer constant expression', gconst).
+%% ... each token of the kind, T, its ranges and the first token of a hint's place. A range is r(Run, one) for one token, Run the tokens from T to it, and r(_, many)
+%% for more, which clang holds in no argument's expansion
+dr_em_at(k(init, H), Xs, T, [Rg], h(H, E)) :- append(Pre, [T, Eq|R1], Xs), T = tok(id, _, _), Eq = tok(p, '=', _), dr_em_declares(Pre), dr_em_expr(R1, E), dr_em_range([T, Eq], E, Rg).
+dr_em_at(k(assign, H), Xs, T, [Rg], h(H, E)) :- append(Pre, [T|R], Xs), T = tok(p, '=', _), \+ ( append(Pre0, [tok(id, _, _)], Pre), dr_em_declares(Pre0) ), dr_em_expr(R, E), dr_em_range([T], E, Rg).
+dr_em_at(k(assigned, H), Xs, T, [Rg], h(H, E)) :- ccl_lang(cpp), !, dr_em_at(k(assign, H), Xs, _, _, h(H, E)), E = [T|_], dr_em_range([], E, Rg).   % C++'s stands at the value
+dr_em_at(k(assigned, H), Xs, T, Rs, E) :- dr_em_at(k(assign, H), Xs, T, Rs, E).
+dr_em_at(k(changed(N), H), Xs, T, [RA, RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), T = tok(p, O, _), memberchk(O, ['=', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=', '++', '--']), Pre = [_|_], ( O == '=' -> \+ ( append(Pre0, [tok(id, _, _)], Pre), dr_em_declares(Pre0) ) ; true ),
+    reverse(Pre, [A|RP]), ( N == none -> true ; A = tok(id, N, _) ), dr_em_sides(A, RP, T, B, R, RA, RB).
+dr_em_at(k(callname(N), H), Xs, T, [r([T], one)], h(H, [T])) :- append(_, [T, tok(p, '(', _)|_], Xs), T = tok(id, N, _).
+dr_em_at(k(callee, H), Xs, T, [RA], h(H, [T])) :- append(Pre, [T, U|R], Xs), T = tok(p, '(', _), \+ dr_em_param(U, R), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, T, [], RA, _).
+dr_em_at(k(subscript, H), Xs, T, [RA], h(H, [T])) :- append(Pre, [T|_], Xs), T = tok(p, '[', _), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, T, [], RA, _).
+dr_em_at(k(retval, H), Xs, T, [Rg], h(H, E)) :- append(_, [tok(kw, return, _)|R], Xs), dr_em_expr(R, E), E = [T|_], dr_em_range([], E, Rg).
+dr_em_at(k(noexpr, H), Xs, T, [], h(H, [T])) :- append(Pre, [A, T|_], Xs), dr_em_no_begin(T), dr_em_wants(A, T, Pre).
+dr_em_at(k(retkw, H), Xs, T, [Rg], h(H, E)) :- append(_, [T|R], Xs), T = tok(kw, return, _), dr_em_expr(R, E), dr_em_range([T], E, Rg).
+dr_em_at(k(pass, H), Xs, T, [Rg], h(H, E)) :- append(_, [C, tok(p, '(', _)|R], Xs), C = tok(id, _, _), dr_em_args(R, Es), member(E, Es), E = [T|E0], \+ dr_em_param(T, E0), dr_em_range([], E, Rg).
+dr_em_at(k(bin, H), Xs, T, [RA, RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), T = tok(p, O, _), ( dr_em_prec(O, _) -> true ; memberchk(O, ['&&', '||', '+=', '-=', '*=', '/=', '%=', '<<=', '>>=', '&=', '|=', '^=']) ), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, B, R, RA, RB).
+dr_em_at(k(cmp, H), Xs, T, [RA, RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), T = tok(p, O, _), memberchk(O, ['==', '!=', '<', '>', '<=', '>=']), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, B, R, RA, RB).
+dr_em_at(k(unary(Os), H), Xs, T, [RB], h(H, [T])) :- append(Pre, [T, B|R], Xs), T = tok(p, O, _), memberchk(O, Os), \+ ( append(_, [A], Pre), dr_operand_end(A) ), dr_em_sides(T, [], T, B, R, _, RB).
+dr_em_at(k(member(N), H), Xs, T, [RA], h(H, [T])) :- append(Pre, [D, T|_], Xs), D = tok(p, O, _), memberchk(O, ['.', '->']), T = tok(id, N, _), reverse(Pre, [A|RP]), dr_em_sides(A, RP, T, D, [], RA0, _), ( RA0 = r([T|U], one) -> RA = r([T, D|U], one) ; RA = RA0 ).
+dr_em_at(k(access, H), Xs, T, [RA], h(H, [T])) :- append(Pre, [T|_], Xs), T = tok(p, O, _), memberchk(O, ['.', '->']), reverse(Pre, [A|RP]), dr_operand_end(A), dr_em_sides(A, RP, T, T, [], RA, _).
+dr_em_at(k(cast, H), Xs, T, [r([T], many)], h(H, [T])) :- append(Pre, [T, tok(K, W, _)|_], Xs), T = tok(p, '(', _), \+ ( append(_, [A], Pre), dr_operand_end(A) ), ( K == kw -> \+ memberchk(W, [sizeof, '_Alignof', alignof]) ; K == id, dr_syn_typedef(W) ).
+dr_em_at(k(gconst, H), Xs, T, [Rg], h(H, E)) :- append(_, [tok(p, '=', _)|R], Xs), dr_em_items(R, Es), member(E, Es), E = [T|_], dr_em_range([], E, Rg).
+%% ... a token that begins no expression after one that wants it
+dr_em_no_begin(tok(p, X, _)) :- memberchk(X, [')', ']', '}', ',', ';', ':', '?', '/', '%', '<', '>', '<=', '>=', '==', '!=', '=', '.', '->', '|', '^', '||', '<<', '>>', '+=', '-=', '*=', '/=']), !.
+dr_em_no_begin(tok(kw, X, _)) :- memberchk(X, [return, if, else, while, do, goto, break, continue, switch, case, default]).
+dr_em_wants(tok(kw, return, _), T, _) :- !, T \= tok(p, ';', _).
+dr_em_wants(tok(p, '(', _), T, Pre) :- !, \+ ( T = tok(p, ')', _), append(_, [C], Pre), dr_operand_end(C) ).
+dr_em_wants(tok(p, '=', _), _, _) :- !.
+dr_em_wants(tok(p, ',', _), _, _) :- !.
+dr_em_wants(tok(p, X, _), _, _) :- ( dr_em_prec(X, _) -> true ; memberchk(X, ['&&', '||', '!', '~', '[']) ).
+dr_em_range(Run, E, r(Run1, K)) :- ( E = [_, _|_] -> K = many, Run1 = Run ; K = one, append(Run, E, Run1) ).
+%% ... an operator's operands: one token where no operator of its own rank or a closer one stands beside it
+dr_em_sides(A, RP, T, B, R, RA, RB) :- T = tok(_, O, _), ( dr_em_prec(O, P) -> true ; P = 0 ),
+    ( A = tok(p, _, _) -> KA = many ; RP = [tok(p, OA, _)|_], ( memberchk(OA, ['.', '->', '!', '~', '++', '--']) -> true ; dr_em_prec(OA, PA), PA >= P, P > 0 ) -> KA = many ; KA = one ), RA = r([T, A], KA),
+    ( B = tok(p, _, _), B \== T -> KB = many ; R = [tok(p, OB, _)|_], ( memberchk(OB, ['.', '->', '(', '[', '++', '--']) -> true ; dr_em_prec(OB, PB), PB > P, P > 0 ) -> KB = many ; KB = one ), RB = r([T, B], KB).
+dr_em_prec(O, P) :- member(P-Os, [7-['*', '/', '%'], 6-['+', '-'], 5-['<<', '>>'], 4-['<', '>', '<=', '>='], 3-['==', '!='], 2-['&', '|', '^']]), memberchk(O, Os), !.
+%% ... a function's parameter, whose place an argument's looks like
+dr_em_param(tok(kw, K, _), _) :- \+ memberchk(K, [sizeof, '_Alignof', alignof, true, false, nullptr, this, '_Generic', new]), !.
+dr_em_param(tok(id, _, _), Ts) :- append(Ss, [tok(id, _, _)|_], Ts), \+ ( member(S, Ss), S \= tok(p, '*', _) ), !.
+dr_em_line(tok(_, _, LT), L) :- dr_line_file(LT, L).
+dr_em_declares(Pre) :- reverse(Pre, [T|_]), ( T = tok(kw, _, _) ; T = tok(id, _, _) ; T = tok(p, '*', _) ; T = tok(p, ',', _) ), !.
+%% an expression's tokens, to the `;' or the `,' at its depth or the bracket that closes past it; a call's arguments; a list's items
+dr_em_expr(Ts, E) :- dr_em_expr(Ts, 0, E, _).
+dr_em_expr([], _, [], []).
+dr_em_expr([T|Ts], D, E, R) :- T = tok(K, V, _), ( K == p, D =:= 0, memberchk(V, [';', ',', ')', ']', '}']) -> E = [], R = [T|Ts] ; ( K == p, memberchk(V, ['(', '[', '{']) -> D1 is D + 1 ; K == p, memberchk(V, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), E = [T|E1], dr_em_expr(Ts, D1, E1, R) ).
+dr_em_args(Ts, Es) :- dr_em_expr(Ts, 0, E, R), ( R = [tok(p, ',', _)|R1] -> Es = [E|Es1], dr_em_args(R1, Es1) ; Es = [E] ).
+dr_em_items([tok(p, '{', _)|Ts], Es) :- !, dr_em_args(Ts, Es0), findall(E, ( member(E0, Es0), dr_em_items(E0, Es1), member(E, Es1) ), Es).
+dr_em_items(Ts, [E]) :- dr_em_expr(Ts, E).
+%% ... the notes of one, by its levels in the order that they are said
+dr_em_notes(_, _, tok(_, _, LT), _, _, []) :- integer(LT), !.
+dr_em_notes(F, L, T, Rs, h(H, E), Ns) :- dr_em_levels(F, L, T, Ls), ( H == hint, E = [E1|_], dr_em_hinted(F, L, E1) -> Ks = Ls ; memberchk(r(_, many), Rs) -> Ks = Ls ; findall(X, ( member(r(S, _), Rs), member(U, S), dr_em_levels(F, L, U, X) ), Xs), dr_em_keep(Ls, Xs, Ks) ),
+    findall(N, ( member(l(_, M, BL), Ks), dr_macro_note(M, BL, N0), member(N, N0) ), Ns).
+dr_em_keep(Ls, Xs, Ks) :- ( append(Ks0, [l(a, M, BL)|_], Ls), append(Ks0, [l(a, M, BL)], P), \+ ( member(X, Xs), \+ append(P, _, X) ) -> Ks = Ks0 ; Ks = Ls ).
+%% ... a hint stands where the token is the file's, or a body's first
+dr_em_hinted(F, L, T) :- dr_em_levels(F, L, T, Ls), \+ ( member(l(b, M, _), Ls), \+ ( dr_macro_body(M, _, [B|_]), T = tok(K, V, _), B = tok(K, V, _) ) ).
+%% ... the levels of a token, the first said first: a macro whose call an argument holds whole is in place before the argument is
+dr_em_levels(F, L, tok(_, _, LT), Ls) :- dr_line_norm(LT, T), dr_line_levels(T, Ls0), dr_em_sorted(Ls0, F, L, Ls).
+dr_em_sorted(Ls0, F, L, Ls) :- ( append(A, [l(a, M1, B1), l(K, M2, B2)|C], Ls0), M1 \== M2, dr_em_inside(F, L, M2, M1) -> append(A, [l(K, M2, B2), l(a, M1, B1)|C], Ls1), dr_em_sorted(Ls1, F, L, Ls) ; Ls = Ls0 ).
+dr_em_inside(F, L, M, M1) :- dr_tok_file(F, Ts), append(_, [tok(id, M1, L0), tok(p, '(', _)|R], Ts), L0 == L, dr_call_args(R, 0, [], [], As), member(A, As), append(_, [tok(id, M, _), tok(p, '(', _)|_], A), !.
 %% AN ERROR OF A LIBRARY'S BODY STANDS AT THE HEADER'S LINE, WITH A NOTE OF EACH INSTANCE THAT ASKED IT (1.6.214; '$cpp_lib_err'/5, cpp_lib_frame/4): the file of each
 %% body is the header of the run that holds the function's name at its declaration's line, and an error of which one body's header is not found stays at the program's line
 dr_lib_error(W0, L, at(H, EL, Ns, '$cpp_lib_err'(W2, AL, EL, Fs, Wd)), W, AL) :- cpp_lib_core(W0, W1), '$cpp_lib_err'(W2, AL, EL, Fs, Wd), W2 =@= W1, integer(EL), EL > 0, ( AL == L -> true ; EL == L ), !,   % a refusal has the program's line or the header's
