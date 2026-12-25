@@ -1,0 +1,1 @@
+classcopy_bad2.cpp:7: error: not lowered yet: class_with_destructor_by_value('Bag') (function file)
