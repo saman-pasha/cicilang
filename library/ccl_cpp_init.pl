@@ -1226,7 +1226,7 @@ cpp_member_fns([ctor(L, Qs, Ps, Inits, Body)|Ms], C, B, Ds, Out) :- !,
     cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F), cpp_nv_twin(C, F, cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F2), F2, Out, Fs),
     ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), ( nonvar(Inits), Inits = memberwise(_, _) -> true ; cpp_note_nce(C, Qs, Body, CName) ), cpp_note_fnword(C, ctor, Qs, Body, CName) ; true ), cpp_nx_note_member(C, Qs, Ps, [F]),
     cpp_member_fns(Ms, C, B, Ds, Fs).
-cpp_member_fns([dtor(L, DQs, Body)|Ms], C, B, Ds, Fs) :- !,
+cpp_member_fns([dtor(L, DQs, Body0)|Ms], C, B, Ds, Fs) :- !, ( Body0 == pure -> Body = none ; Body = Body0 ),   % a pure one is declared, `virtual ~S() = 0;', its definition the program's ([class.dtor]/12; 1.6.214): `not lowered yet: phase(desugaring)'
     cpp_dtor_body_check(L, C, Body),
     cpp_dtor_fn(L, C, Body, F), cpp_nv_twin(C, F, cpp_dtor_fn(L, C, Body, F2), F2, Fs, Fs0), cpp_base_dtor_decl(C, F, BFs), cpp_nv_decl(C, F, NFs), append(BFs, NFs, BNFs), append(BNFs, Fs1, Fs0), cpp_nx_note_dtor(C, [F|BFs]),
     ( F = function(_, _, _, DName, _, _, _), is_list(DQs) -> cpp_note_nce(C, DQs, Body, DName) ; true ),

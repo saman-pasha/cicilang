@@ -87,10 +87,12 @@ cpp_member_req_holds(C, Qs, Ps, R) :- cpp_this_type(C, Qs, ThisT), cpp_plain_par
     ;   nb_setval('$cpp_req_ctx', X0), cpp_trace(member_req_unmet(C, R)), fail ).
 cpp_requirements_hold([]).
 cpp_requirements_hold([R|Rs]) :- ( cpp_requirement_holds(R) -> true ; cpp_trace(requirement_unmet(R)), fail ), cpp_requirements_hold(Rs).
-cpp_requirement_holds(expr(E)) :- cpp_req_ctx(X), cpp_unevaluated(cpp_expr(X, E, E1)), ccl_type_of(E1, T), T \== unknown, \+ cpp_bare_template_type(T).
+cpp_requirement_holds(expr(E)) :- cpp_req_ctx(X), cpp_quiet_walk(X, E, E1), \+ cpp_uneval_gone(E1), ccl_type_of(E1, T), T \== unknown, \+ cpp_bare_template_type(T).
 cpp_requirement_holds(type(T0)) :- cpp_type(T0, T), ccl_resolve_type(T, R), \+ R = base(_, [typedef(_)]).
-cpp_requirement_holds(compound(E, C)) :- cpp_req_ctx(X), cpp_unevaluated(cpp_expr(X, E, E1)), ccl_type_of(E1, T0), T0 \== unknown, \+ cpp_bare_template_type(T0), ( C == none -> true ; cpp_decltype_paren_src(E, E1, T), cpp_concept_of(C, T) ).
+cpp_requirement_holds(compound(E, C)) :- cpp_req_ctx(X), cpp_quiet_walk(X, E, E1), \+ cpp_uneval_gone(E1), ccl_type_of(E1, T0), T0 \== unknown, \+ cpp_bare_template_type(T0), ( C == none -> true ; cpp_decltype_paren_src(E, E1, T), cpp_concept_of(C, T) ).
 cpp_requirement_holds(nested(E)) :- cpp_satisfied(E).
+%% ... an unevaluated operand's walk, whose warnings clang says none of (1.6.214): `requires { t == t; }' was `self-comparison always evaluates to true', `decltype(delete p)' the delete's word
+cpp_quiet_walk(X, E, E1) :- cpp_rc_warns(Ws), ( catch(cpp_unevaluated(cpp_expr(X, E, E1)), Er, ( nb_setval('$cpp_warns', Ws), throw(Er) )) -> nb_setval('$cpp_warns', Ws) ; nb_setval('$cpp_warns', Ws), fail ).
 %% A COMPOUND REQUIREMENT'S TYPE IS decltype((e)) ([expr.prim.req.compound]; 0.109): an lvalue is `T &', a call its
 %% declared reference -- `{ __lhs = std::forward<_Rhs>(__rhs) } -> same_as<_Lhs>' is assignable_from's, with _Lhs a
 %% reference, and read as the plain type no iterator was weakly_incrementable, no vector a range

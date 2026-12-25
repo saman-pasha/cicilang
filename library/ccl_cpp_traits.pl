@@ -82,7 +82,7 @@ cpp_trait_n('__is_trivially_constructible', T, Args, V) :- !, ( cpp_constructibl
 cpp_trait_n('__is_assignable', T, [F], V) :- !, ( cpp_assignable(T, F) -> V = true ; V = false ).
 cpp_trait_n('__is_nothrow_assignable', T, [F], V) :- !, ( cpp_assignable(T, F), cpp_nothrow_q(cpp_nothrow_assign(T, F)) -> V = true ; V = false ).
 cpp_trait_n('__is_trivially_assignable', T, [F], V) :- !, ( cpp_assignable(T, F), cpp_trivially_put(T, F) -> V = true ; V = false ).
-cpp_trait_n(N, F, [T], V) :- memberchk(N, ['__is_convertible', '__is_convertible_to']), !, ( cpp_convertible(F, T) -> V = true ; V = false ).
+cpp_trait_n(N, F, [T], V) :- memberchk(N, ['__is_convertible', '__is_convertible_to']), !, ( \+ cpp_abstract_type(T), cpp_convertible(F, T) -> V = true ; V = false ).
 cpp_trait_n('__is_nothrow_convertible', F, [T], V) :- !, ( cpp_convertible(F, T), cpp_nothrow_q(cpp_nothrow_ctor(T, [F])) -> V = true ; V = false ).
 cpp_trait_n('__is_base_of', B, [D], V) :- !, ( cpp_base_of(B, D) -> V = true ; V = false ).
 cpp_trait_n('__builtin_is_virtual_base_of', B, [D], V) :- !, ( cpp_class_of_type(B, CB), cpp_class_of_type(D, CD), cpp_vbases_of(CD, Vs), memberchk(CB, Vs) -> V = true ; V = false ).   % C++26's is_virtual_base_of, libc++ 21's over clang's builtin (0.194): B a virtual base of D, at any depth, cv-qualifiers aside
@@ -153,6 +153,7 @@ cpp_base_of(B, D) :- \+ cpp_class_of_type(B, _), \+ cpp_class_of_type(D, _), ccl
 %% had no operator| (no_operator). The traits ask this; the call roads keep the first-base walk, whose hops they emit.
 cpp_derives(C, C) :- !.
 cpp_derives(D, C) :- ( cpp_base_scope(D, B) ; catch('$cpp_base_slot'(D, B, _), _, fail) ; cpp_class_l(D, cls(B, _, _, _, _)), B \== none ), cpp_derives(B, C), !.   % ... the first base too, virtual or not (the dynamic_cast clause of 0.108, once a second definition of this name; one predicate since 0.112)
+cpp_constructible(T, _) :- cpp_abstract_type(T), !, fail.   % ([meta.unary.prop]/9, [class.abstract]/3; 1.6.214): `std::is_constructible_v<Abstract>' was true, with no word
 cpp_constructible(T, Args) :- Args = [_|_], ccl_std_at_least(20), cpp_agg_constructible(T, Args), !.   % AN AGGREGATE FROM VALUES, from C++20 on (0.197), below
 %% ... OF NOTHING: an array by its element, a class of the program or a plain struct whose default constructor or destructor is not there made not (1.6.214;
 %% [meta.unary.prop]/8, `T t();' well-formed, the destruction among it): `is_default_constructible_v' of an `N[2]' over `N(int)' alone, of a `struct { int &r; }' and of a
@@ -173,6 +174,7 @@ cpp_constructible(T, Args) :- member(A, Args), cpp_untyped_arg(A), !, cpp_constr
 cpp_constructible(T, [F]) :- cpp_ref_target(T, K, R), !, cpp_ref_constructible(K, R, F).
 cpp_constructible(T, [F]) :- !, ccl_unref(T, T1), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail), ( cpp_class_of_type(T1, C) -> cpp_class_constructible(C, T1, [F]) ; cpp_scalar_constructible(T1, F) ).
 cpp_constructible(T, Args) :- ccl_unref(T, T1), cpp_class_of_type(T1, C), cpp_class_constructible(C, T1, Args).
+cpp_abstract_type(T) :- cpp_class_of_type(T, C), cpp_class_l(C, cls(_, _, _, _, Slots)), Slots \== [], cpp_abstract_class(C).
 cpp_constructible_arity(T, [F]) :- !, ccl_unref(T, T1), ccl_unref(F, F1),                       % the ARGUMENT unreffed too: `__is_constructible(T, T &&)' is T's copy or move
     ( cpp_class_of_type(T1, C) -> ( cpp_class_of_type(F1, C) -> true ; cpp_has_ctors(C) -> cpp_ctor_arity_fits(C, 1) ; cpp_convertible(F1, T1) )
     ; cpp_convertible(F1, T1) ).
@@ -512,8 +514,10 @@ cpp_trait_of('__is_trivially_copyable', R, V) :- !, ( cpp_trivially_copyable(R) 
 cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivial', '__is_pod']), !, ( cpp_trivially_copyable(R), \+ ( \+ ccl_std_at_least(20), cpp_class_of_type(R, C), cpp_closure_class(C) ), catch(cpp_special(default, R, RD), error(not_lowered(_), _), fail), RD \== user, ( N == '__is_pod' -> cpp_standard_layout(R) ; true ) -> V = true ; V = false ).
 cpp_trait_of(N, R, V) :- memberchk(N-Op, ['__is_trivially_copy_constructible'-copy, '__is_trivially_move_constructible'-move]), !, ( cpp_special_triv(dtor, R), cpp_special_triv(Op, R) -> V = true ; V = false ).
 cpp_trait_of('__is_standard_layout', R, V) :- !, ( cpp_standard_layout(R) -> V = true ; V = false ).
-cpp_trait_of('__is_literal_type', R, V) :- ( cpp_trivial_type(R) -> V = true ; V = false ).
-cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), ( ( cpp_class_of_type(R, C) -> \+ cpp_has_dtor(C) ; true ) -> V = true ; V = false ).
+cpp_trait_of(N, R, V) :- memberchk(N, ['__is_literal_type', '__is_literal']), ( catch(cpp_literal_class(R, C), _, fail), \+ cpp_lib_class(C) -> ( cpp_polymorphic(C), \+ ccl_std_at_least(20), cpp_class(C, cls(_, Dt, Ms, _, _, _)), \+ ( member(M, Ms), functor(M, ctor, _) ), member(member(MT, MN, _), Dt), atom(MN), \+ sub_atom(MN, 0, 1, _, '$'), catch(cpp_braced_scalar_type(MT), _, fail), \+ memberchk(default_init(MN, _), Ms) -> V = false ; catch('$cpp_vbase'(C), _, fail) -> V = false ; catch(cpp_nonliteral(C, 6, _), _, fail) -> V = false ; V = true )
+    ; ( cpp_class_of_type(R, _) -> cpp_trivial_type(R) ; true ) -> V = true ; V = false ).   % the constexpr object's own test (1.6.214, cpp_nonliteral/3): an int & was none, and `__is_literal' unknown
+cpp_trait_of(N, arr(K, E0), V) :- K \== none, memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), !, ccl_resolve_type(E0, E), cpp_trait_of(N, E, V).   % (an array's elements, 1.6.214)
+cpp_trait_of(N, R, V) :- memberchk(N, ['__is_trivially_destructible', '__has_trivial_destructor']), ( ( cpp_class_of_type(R, C) -> \+ cpp_has_dtor(C) ; N == '__is_trivially_destructible', ( R = base(_, [void]) ; R = fn(_, _, _) ; R = arr(none, _) ) -> fail ; true ) -> V = true ; V = false ).   % (void, a function and an array of no bound are not destroyed, [meta.unary.prop]; 1.6.214)
 cpp_trait_of(N, T, false) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']), ( T = base(_, S), memberchk(void, S) -> true ; T = fn(_, _, _) -> true ; T = arr(none, _) -> true ; cpp_trait_no_dtor(T) ), !.   % (1.6.196)
 cpp_trait_of(N, _, true) :- memberchk(N, ['__is_destructible', '__is_nothrow_destructible']).
 cpp_trait_of('__has_virtual_destructor', R, V) :- ( cpp_class_of_type(R, C), cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot('$dtor', _, _, _, _), Slots) -> V = true ; V = false ).
@@ -573,13 +577,14 @@ cpp_unique_repr(R) :- ( ccl_is_integer(R) ; R = ptr(_, _) ; R = memptr(_, _, _) 
 cpp_unique_repr(R) :- \+ R = ref(_, _), \+ R = rref(_, _), cpp_trivially_copyable(R), \+ ( cpp_class_of_type(R, C), cpp_polymorphic(C) ),
     ( cpp_class_of_type(R, C), catch(ccl_tag(C, TMs), _, fail), is_list(TMs) -> Ms0 = TMs ; cpp_class_of_type(R, C), cpp_class_l(C, cls(_, Data, _, _, _)) -> Ms0 = Data ; catch(ccl_members_of_(R, Ms0), _, fail) ),   % a class's tag, its base sub-objects among its members
     ccl_data_members(Ms0, Ms), Ms \== [], \+ memberchk(member(_, '$vptr', _), Ms),
-    forall(member(member(MT, _, _), Ms), ( catch(ccl_resolve_type(MT, RM), _, fail), cpp_unique_repr(RM) )),
+    forall(member(member(MT, _, _), Ms), ( catch(ccl_resolve_type(MT, RM), _, fail), ( ( RM = ref(_, _) ; RM = rref(_, _) ) -> true ; cpp_unique_repr(RM) ) )),   % (a reference member is its address, clang++'s; 1.6.214)
     catch(ccl_size_of(R, Size), _, fail), Bits is Size * 8,
     (   catch(ccl_resolve_type(R, base(_, [union(_, _)])), _, fail)
     ->  forall(member(M, Ms), ( cpp_member_bits(M, MB), MB =:= Bits ))
     ;   cpp_members_bits(Ms, 0, Bits) ).
 cpp_members_bits([], B, B).
 cpp_members_bits([M|Ms], B0, B) :- cpp_member_bits(M, MB), B1 is B0 + MB, cpp_members_bits(Ms, B1, B).
+cpp_member_bits(member(T, _, _), B) :- ( T = ref(_, _) ; T = rref(_, _) ), !, ccl_size_of(ptr([], base([], [void])), N), B is N * 8.
 cpp_member_bits(member(T, _, W), B) :- ( ccl_plain_width(W) -> catch(ccl_size_of(T, N), _, fail), B is N * 8 ; integer(W) -> B = W ; catch(ccl_const_eval(W, B), _, fail) ).   % a bit-field by its width
 %% AN IMPLICIT-LIFETIME TYPE ([basic.types.general]/9, [class.prop]/9; C++23's `is_implicit_lifetime', which libc++ 21 asks the
 %% compiler; 0.206): a scalar, an array of any type, an aggregate class whose destructor is not user-provided, a class trivial in

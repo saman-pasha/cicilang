@@ -324,8 +324,8 @@ cpp_type(base(Q, [decltype(call(id('__builtin_source_location'), []))]), T) :- !
 cpp_type(base(Q, [decltype(paren(E))]), T) :- !, ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_unevaluated(cpp_expr(Cx, E, E1)),   % `decltype((x))' (0.197): by the operand's value category, an lvalue `T &' (cpp_decltype_paren/2)
     ( cpp_decltype_paren_src(E, E1, T0) -> cpp_storage_off(T0, T01), cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_refuse(0, decltype_unknown) ).
 cpp_type(base(Q, [decltype(E)]), T) :- cpp_decltype_declared(E, T0), !, cpp_merge_quals(Q, T0, T).   % AN UNPARENTHESIZED NAME'S DECLARED TYPE, before the desugaring folds a constant (0.199; cpp_decltype_declared/2)
-cpp_type(base(Q, [decltype(E)]), T) :- !, ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_unevaluated(( cpp_std_move_call(E, X) -> cpp_expr(Cx, X, X1), E1 = move(X1) ; cpp_expr(Cx, E, E1) )),   % `decltype(std::move(x))' typed before the desugaring drops the move of a value without owners (0.112)   % IN THE CLASS whose member the decltype is, where C++ looks its names up: `using type = decltype(__find_base(static_cast<_Tp *>(nullptr)))' names a static member of that class, and walked with no context the call stayed as written and had no type
-    ( cpp_decltype_of(E1, T0) -> cpp_dep_uneval(E1), cpp_storage_off(T0, T01), cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_refuse(0, decltype_unknown) ).   % an object's alignment or place is never its type's (0.206, cpp_storage_off/2)
+cpp_type(base(Q, [decltype(E)]), T) :- !, ( cpp_class_ctx(Cx) -> true ; Cx = none ), ( cpp_std_move_call(E, X) -> cpp_quiet_walk(Cx, X, X1), E1 = move(X1) ; cpp_quiet_walk(Cx, E, E1) ),   % `decltype(std::move(x))' typed before the desugaring drops the move of a value without owners (0.112)   % IN THE CLASS whose member the decltype is, where C++ looks its names up: `using type = decltype(__find_base(static_cast<_Tp *>(nullptr)))' names a static member of that class, and walked with no context the call stayed as written and had no type
+    cpp_uneval_members(E1), ( cpp_decltype_of(E1, T0) -> cpp_dep_uneval(E1), cpp_storage_off(T0, T01), cpp_merge_quals(Q, T01, T) ; cpp_trace(decltype_untyped(E1)), cpp_refuse(0, decltype_unknown) ).   % an object's alignment or place is never its type's (0.206, cpp_storage_off/2)
 cpp_type(base(Q, [builtin_type(N, Args)]), T) :- !, cpp_builtin_type(N, Args, T0), cpp_merge_quals(Q, T0, T).
 cpp_type(base(_, [typedef(scoped(Path, N))]), _) :- memberchk(nonclass(A), Path), !, cpp_refuse(0, no_member_type(A, N)).   % a type has no member types (cpp_subst_path)
 %% ... NOR HAS AN ENUMERATION (1.6.214; [temp.deduct.general]/8): `op::h(E1)' over `template <class X, class = typename X::type> int h(X)' beside `int h(int)' took
@@ -572,6 +572,21 @@ cpp_dependent_typedef(base(_, [typedef(scoped([_|_], M))])) :- atom(M), !.
 cpp_dependent_typedef(base(_, [typedef(X)])) :- cpp_template_id(X, _, _).
 %% the passes build the table again from the output's items, so the settled typedef is OUTPUT too: the lowering reads the enum's base through it
 cpp_settle_typedef(A, Tb1) :- Vs = [var(A, Tb1, none)], ccl_note_typedefs(Vs), assertz('$cpp_out'('', typedef(0, Vs))).
+%% ... EACH MEMBER THAT THE OPERAND NAMES IS ONE OF ITS CLASS, WHERE THE OPERAND'S TYPE IS KNOWN WITHOUT IT TOO (1.6.214; [temp.deduct.general]/8, [class.member.lookup]): `decltype(p->k, 1)' and
+%% `decltype(void(p->size()))' over a class with no such member took the candidate, WITH NO WORD, since a comma's left operand and a cast to void are asked no type
+cpp_uneval_members(E) :- cpp_uneval_gone(E), !, cpp_refuse(0, decltype_unknown).
+cpp_uneval_members(_).
+cpp_uneval_gone(E) :- nb_getval('$cpp_in_lib', no), compound(E), \+ E = member(_, _), \+ E = arrow(_, _), ck_sub_term(X, E), compound(X), ( cpp_member_gone(X) -> true ; cpp_value_gone(X) ), !.   % (a requirement's expression too, cpp_requirement_holds/1)
+%% ... an assignment to a class that no operator= and no constructor of it takes, a class's value cast to a scalar that it converts to none, and `->' over a class with no operator of it: an operator's is a call by now
+cpp_value_gone(assign('=', L, R)) :- cpp_operand_rec(L, C), \+ C = [], cpp_operand_typed(R, T), !, \+ cpp_rec_tag(T, _), \+ catch(cpp_converting_ctor(C, R), _, true).
+cpp_value_gone(E) :- ( E = ccast(static, T0, X) ; E = cast(T0, X) ), cpp_operand_rec(X, _), catch(( cpp_type(T0, T1), ccl_resolve_type(T1, T) ), _, fail), ( ccl_is_arith(T) -> true ; T = ptr(_, _) ), \+ catch(cpp_scalar_conv(X, _), _, true).
+cpp_value_gone(arrow(X, N)) :- atom(N), cpp_operand_rec(X, _).
+cpp_value_gone(scoped(P, N)) :- atom(N), is_list(P), P \== [], ( P = [nonclass(_)] -> true ; catch(cpp_scope_class(P, C), _, fail), atom(C), catch(cpp_class_l(C, _), _, fail), \+ catch(cpp_has_member(C, N), _, true) ), \+ ( catch(ccl_type_of(scoped(P, N), T), _, fail), T \== unknown ).
+cpp_value_gone(id(K)) :- atom(K), sub_atom(K, B, _, _, '.'), !, \+ ( catch(ccl_type_of(id(K), T), _, fail), T \== unknown ), sub_atom(K, 0, B, _, C), catch(cpp_class_l(C, _), _, fail).   % a class's name that it has not, as the walk leaves it, `B.k'
+cpp_operand_typed(X, T) :- catch(ccl_type_of(X, T0), _, fail), T0 \== unknown, ccl_unref(T0, T).
+cpp_operand_rec(X, C) :- cpp_operand_typed(X, T), T = base(_, _), cpp_rec_tag(T, C), atom(C).
+cpp_member_gone(X) :- ( X = member(O, N) -> true ; X = arrow(O, N) ), atom(N), catch(( ccl_type_of(O, T0), T0 \== unknown, ccl_unref(T0, T1), ( X = member(_, _) -> T = T1 ; ccl_resolve_type(T1, ptr(_, T)) ), cpp_rec_tag(T, C) ), _, fail), atom(C),
+    ( cpp_class_known(C) -> catch(cpp_class_l(C, _), _, fail), \+ catch(cpp_has_member(C, N), _, true) ; catch(ccl_tag(C, Ms), _, fail), is_list(Ms) ), \+ ( catch(ccl_type_of(X, T2), _, fail), T2 \== unknown ), !.
 cpp_types([], []).
 cpp_types([T0|Ts], [T|Us]) :- cpp_type(T0, T), cpp_types(Ts, Us).
 %% A CALL'S EXPLICIT TEMPLATE ARGUMENTS ARE TEMPLATE ARGUMENTS, not types: libc++'s sort writes
@@ -848,7 +863,7 @@ cpp_inst_member_fault(typedef(_, Vs), _, W) :- is_list(Vs), member(var(N, T, _),
 cpp_inst_member_fault(nested(base(_, [E])), _, W) :- compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), member(enumerator(_, X), Es), cpp_inst_expr_fault(X, W), !.
 cpp_inst_member_fault(default_init(N, X), Ms, W) :- memberchk(member(base(Q, _), N, _), Ms), is_list(Q), memberchk(static, Q), cpp_inst_expr_fault(X, W), !.
 %% ... a class that the instance itself defines, `struct Node { K k; }; Node ns[N];', which is registered after this is asked
-cpp_inst_nests(Ms, X) :- member(nested(base(_, [E])), Ms), compound(E), E =.. [_, X0|As], X0 == X, last(As, B), is_list(B), !.
+cpp_inst_nests(Ms, X) :- member(M, Ms), cpp_nested_name(M, X0, B), X0 == X, is_list(B), !.   % (one with functions or default initializers too, `struct Cell { K k{}; }; Cell c[N];', which was `field has incomplete type 'Cell'')
 %% ... a type that an argument's member names, `typename T::x *p;'
 cpp_inst_scoped_fault(T, W) :- ck_sub_term(S, T), compound(S), S = typedef(scoped(P, X)), cpp_inst_made(base([], [S]), _, W), nonvar(W), \+ cpp_inst_member_tmpl(P, X), !.
 cpp_inst_member_tmpl(P, X) :- atom(X), catch(cpp_scope_class(P, C), _, fail), ( cpp_member_alias_of(C, X, _, _, _) -> true ; cpp_member_class_tmpl(P, X, _) ).   % a template's name for a template template parameter is no type: `use<T1::Apply, I>' (1.6.214)

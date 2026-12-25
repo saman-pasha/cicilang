@@ -925,13 +925,15 @@ cpp_record_fault(L, R, Ms, F) :- append(Pre, [M|Post], Ms), nonvar(M), ( M = mem
     ( cpp_record_fault(L, R, Ms1, F), \+ ( F = f(_, _, _, member(MT, _, _)), cpp_typedef_leaf(MT, C), cpp_nests_class(Pre, C), \+ cpp_nests_early(Pre, C) )
     ; member(M1, Ms1), M1 = member(MT, N, _), atom(N), cpp_typedef_leaf(MT, C), cpp_nests_early(Pre, C), member(X, Post), cpp_nested_name(X, C, D), D \== none, !, cpp_member_line(L, N, MT, ML), F = f(ML, incomplete_field(C), none, M1) ).   % ... a plain record's that it holds, `struct K { union { int a; I i; }; };'
 %% (the holder's names are the inner record's too, the classes that it nests before it and those of its bases: `struct D : Base<char> { struct N { Item i; }; };')
+%% ... one type as the program wrote it and as the class's registry has it, `A' and `Shp.A'
+cpp_same_written(T1, T) :- ( T1 =@= T -> true ; cpp_typedef_leaf(T1, C), cpp_typedef_leaf(T, D), atom_concat('.', C, S), sub_atom(D, _, _, 0, S) ).
 cpp_typedef_leaf(T, C) :- compound(T), ( T = arr(_, E) -> cpp_typedef_leaf(E, C) ; T = base(Q, [S]), ( S = typedef(C) ; S = struct(C, none) ; S = union(C, none) ), atom(C), \+ memberchk(static, Q) ), !.
 %% ... one that they declare and do not define yet, `class In; struct U { In v; }; class In { ... };'
 cpp_nests_early(Ms, C) :- once(( member(M, Ms), cpp_nested_name(M, C, none) )), \+ ( member(M1, Ms), cpp_nested_name(M1, C, D), D \== none ).
 cpp_inner_record(base(Q, [S]), Q, F, N, Ms) :- compound(S), S =.. [F, N, Ms], memberchk(F, [struct, union]), is_list(Ms).
 cpp_member_fault(L, R, Ms, ML, W, Nt) :- ( nb_current('$ir_fail_note', Nt0) -> true ; Nt0 = none ), nb_setval('$ir_fail_note', none),
     ( catch(( cpp_incomplete_members_check(L, R, Ms), cpp_abstract_members_check(L, R, Ms) ), error(not_lowered(W0), where(_, line(L0))), true) -> true ; true ), nb_getval('$ir_fail_note', Nt1), nb_setval('$ir_fail_note', Nt0), nonvar(W0), W = W0, ML = L0, Nt = Nt1.
-cpp_record_mended(Fs, Ms0, Ms) :- findall(M, ( member(M0, Ms0), ( nonvar(M0), M0 = member(T, N, D), member(f(_, _, _, member(T1, N1, _)), Fs), N1 == N, T1 =@= T -> M = member(base([], [int]), N, D) ; nonvar(M0), ( M0 = member(T, N, D), M = member(T2, N, D) ; M0 = nested(T), M = nested(T2) ), cpp_inner_record(T, Q, F, N2, Ms1) -> cpp_record_mended(Fs, Ms1, Ms2), S =.. [F, N2, Ms2], T2 = base(Q, [S]) ; M = M0 ) ), Ms).
+cpp_record_mended(Fs, Ms0, Ms) :- findall(M, ( member(M0, Ms0), ( nonvar(M0), M0 = member(T, N, D), member(f(_, _, _, member(T1, N1, _)), Fs), N1 == N, cpp_same_written(T1, T) -> M = member(base([], [int]), N, D) ; nonvar(M0), ( M0 = member(T, N, D), M = member(T2, N, D) ; M0 = nested(T), M = nested(T2) ), cpp_inner_record(T, Q, F, N2, Ms1) -> cpp_record_mended(Fs, Ms1, Ms2), S =.. [F, N2, Ms2], T2 = base(Q, [S]) ; M = M0 ) ), Ms).
 cpp_nests_class(Ms, C) :- member(M, Ms), ( M = nested(base(_, [X])) ; M = typedef(_, [var(_, T, _)|_]), cpp_typedef_base(T, X) ), compound(X), ( X = class(_, C0, _, _) ; X =.. [K, C0|_], memberchk(K, [struct, union, class]) ), C0 == C, !.
 %% ... one that the class's typedef defines, `typedef struct M { int a; } M; M m;' (1.6.214: `field has incomplete type 'M'')
 cpp_typedef_base(base(_, [X]), X) :- !, compound(X), X =.. [_|As], last(As, Ms), is_list(Ms).

@@ -6237,6 +6237,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   a class that the holder only declares before it still says so, with the class's name in its scopes in the note,
   `forward declaration of 'Out::In'` and `definition of 'P::Q' is not complete ...` (`dr_en_qualified/5`).
   `nestsib1.cpp`, `nestsib3.cpp` in `test/c/group196/C`.
+- AN ARRAY OF A TEMPLATE'S OWN NESTED CLASS WHOSE BOUND THE INSTANCE GIVES (1.6.214; `cpp_inst_nests/2`): `template
+  <class K, int N> struct H { struct Cell { K k{}; }; Cell c[N]; };` was `field has incomplete type 'Cell'` where the
+  class has functions or default initializers of its own, valid C++. `instnest1.cpp` in `test/c/group196/C`. A CLOSURE
+  OR AN OVERLOADED NAME AMONG THE ITEMS OF A FILE'S RECORD THAT THE RUN TIME MAKES is of its member's type
+  (`cpp_set_items/3` in `$cpp_dyn_record`'s walk): `Op op = { [](int a) { return a; }, f() };` was `no viable
+  conversion from '(lambda at ...)'`. `glamitem1.cpp` there.
 - A TYPEDEF DECLARED AGAIN OF ITSELF IS NOTHING NEW (1.6.214; C17 6.7/3, [dcl.typedef]/3; `ccl_td_same/2`,
   `ccl_td_self/2`): `typedef T T;`, `using W = W;`, in a namespace, a class and a block too, made the name a typedef
   of itself, and every look at it had no end, valid C and C++. Over itself as another type, `typedef I *I;`, the
@@ -15713,6 +15719,25 @@ is in `test/cpp/run/`.
   AND A TRAILING REQUIRES-CLAUSE NAMES THEM: `requires requires { x.foo(); }` held for no argument. An abbreviated template's clause, `void show(auto const &x) requires
   C<decltype(x)>`, was dropped, and a second one that differs by it was a redefinition; it is the head's now, and of the signature. `dtparam1.cpp`, `dtparam2.cpp`,
   `treq1.cpp`, `treq2.cpp` there.
+- WHAT A CANDIDATE'S `decltype` ASKS UNDER A COMMA AND A CAST TO void (1.6.214; [temp.deduct.general]/8;
+  `cpp_uneval_members/1`, `cpp_member_gone/1`, `cpp_value_gone/1`): `template <class T> auto has(int) ->
+  decltype(static_cast<T *>(nullptr)->size(), 1);` took the candidate for a class with no `size`, WITH NO WORD, and so
+  did `decltype(void(p->k), 5)`, since the type is known without the left operand. Each member that the operand names
+  is one of its class; an assignment to a class that nothing takes, a class's value cast to a scalar that it has no
+  conversion to and `->` over a class with no operator of it are none either. `sfincomma1.cpp`, `sfincomma2.cpp` in
+  `test/c/group196/C`. A SCALAR CAST TO A PLAIN RECORD (1.6.214; [expr.type.conv]/2, [expr.static.cast]/4;
+  `cpp_cast_value_words/5`, `cpp_new/4`): `Al(1)`, `static_cast<Al>(1)`, `(Al)1` and `new Al(1)` over `struct Al { int
+  k; };` were the record's braces, with no word, and a candidate's `decltype(T(1))` true: before C++20's parenthesized
+  aggregates each is clang++'s `no matching conversion for functional-style cast from 'int' to 'Al'` and its kin with
+  the three implicit constructors, at every level for a record of no members; `T{1}` of a template over a plain record
+  is its list (it was the cast), and `No{1}` `excess elements in struct initializer`. `plaincast1.cpp`,
+  `sfincons1.cpp` there.
+- A COMPOUND REQUIREMENT'S `noexcept` (1.6.214; [expr.prim.req.compound]/1; `ccl_requirement//2`): `{ t.f() } noexcept
+  -> Same<int>;` stopped the read at the word; it asks `noexcept(t.f())` beside the requirement. Each requirement's
+  operand is held to its members and conversions as a candidate's `decltype` is, `(bool)t` over a class of no
+  conversion and `t.nosuch, 1` having been satisfied, and an unevaluated operand's walk says no warning
+  (`cpp_quiet_walk/3`): `requires { t == t; }` was `self-comparison always evaluates to true`. `require1.cpp` in
+  `test/c/group196/C`, 44 forms over six types.
 - A MEMBER TEMPLATE'S ID AS A VALUE IN ITS CLASS (1.6.214; [basic.lookup.unqual]/8, [temp.arg.explicit]/4; `cpp_bare_mt_value/4`, `cpp_mt_address/4`): `static int (*const
   t[])(int) = { sz<Ts>... };` and `&sz<char>` name the class's static member template's instance, before a free template of the name, and `&V::mine<char>` of one that
   is not static is a pointer to the member; they were `not lowered yet` and a type error with no line. A base's static member template is called from a lambda and a nested
@@ -19563,6 +19588,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   ends the program by abort, as clang++'s does; the slot held a null, and the call was a jump to 0. In the primary
   table, a virtual base's, a secondary one and a thunk's entry. Fixture `test/cpp/run/purecall.cpp`, each case in a
   child of its own.
+- A PURE VIRTUAL DESTRUCTOR (1.6.214; [class.dtor]/12, [class.abstract]/2; `cpp_member_fns/5`,
+  `cpp_abstract_class/1`): `struct S { virtual ~S() = 0; };` was `not lowered yet: phase(desugaring)` in every
+  version, alone and with its definition out of the class. It is a destructor declared, and makes its class abstract
+  where nothing else does -- each derived class overrides it --, with clang++'s note, `unimplemented pure virtual
+  method '~S' in 'S'`. `puredtor1.cpp`, `puredtor2.cpp` in `test/c/group196/C`. NO ABSTRACT TYPE IS CONSTRUCTIBLE NOR
+  CONVERTED TO ([meta.unary.prop]/9; `cpp_abstract_type/1`): `__is_constructible(S)`, `(S, const S &)` and
+  `__is_convertible(S &, S)` were true, and so the library's `is_constructible_v` and its kin, with no word.
+  `abstrait1.cpp` there.
 - A FUNCTION OF THE PROGRAM WHOSE NAME BEGINS WITH TWO UNDERSCORES TAKES ITS ITANIUM NAME (1.6.172; `cpp_note_ita_/6`):
   `int __helper(int)` is `_Z8__helperi`, free, a namespace's, a member, a prototype and a template's instance; the guard
   of the library's and the compiler's own names kept the plain name, and a unit of clang++'s did not link with it. A
@@ -19758,6 +19791,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   condition holds still has its arguments' initialization asked, the program's plain noexcept being a condition too
   (`noexcept(dt(1, 2))` over `template <class T> void dt(T, TH) noexcept`, `nxcalls.cpp`). (0.110, 0.188, 0.193, 0.200,
   0.205, 0.232)
+- `noexcept` OVER A CLASS'S OPERATORS AND CONVERSIONS (1.6.214; [expr.unary.noexcept]/3; `cpp_nx_operates/1`,
+  `cpp_nx_op_throws/1`): `noexcept(a + b)` over a member or a free `operator+` that says nothing, `a[1]`, `++a`, `a =
+  1`, `(int)a`, `-a` and `a->k` were true, WITH NO WORD, and so was a function's own `noexcept(noexcept(a + b))`: a
+  call by a name alone was asked. The operand is walked, and the function that each operator or conversion resolves to
+  is held to its own declaration, one of several overloads too; a free operator's prototype keeps its noexcept by its
+  parameters (`ccl_exc_mark/5`). `nxops1.cpp` in `test/c/group196/C`; `detect1.cpp` there holds the detection idiom,
+  `void_t<decltype(...)>`, over 29 forms and six types.
 - A CALL OF A FUNCTION WITH A CONDITIONAL NOEXCEPT ([except.spec]/2, /13; 0.199, reader 151, lowering 112): the
   condition is evaluated for each specialization. The desugaring substitutes it with an instance's bindings, its packs'
   among them (`cpp_subst_nxsto/3`), keeps it beside the emitted function's name (`'$cpp_nxdef'`; `'$cpp_nxsrc'` for a
