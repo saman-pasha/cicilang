@@ -1,0 +1,7 @@
+extern "C" int printf(const char *, ...);
+int twice(int x) { return -x; } struct Base { static int up(int x) { return x + 100; } };
+class Fx : Base { int r; static Fx from(int r) { return Fx(r); } static int twice(int x, int k = 1) { return 2 * x + k; } template <class T> static int sz(T) { return sizeof(T); } template <int N> static int add(int x) { return x + N; } static int over(int) { return 1; } static int over(double) { return 2; }
+public: explicit Fx(int r) : r(r) { } int get() const { return r; } friend Fx operator+(Fx a, Fx b) { return from(a.r + b.r); } friend int two(Fx a) { return twice(a.r); } friend int three(Fx a) { return sz('c') + sz<long>(1) + add<5>(a.r) + over(1.5) + up(a.r); } friend int four(Fx a) { int (*f)(int, int) = twice; auto l = [](int x) { return from(x).r; }; return f(a.r, 0) + l(7); } };
+template <class T> class Q { T r; static constexpr Q from(T r) { return Q(r, 0); } constexpr Q(T r, int) : r(r) { } public: constexpr Q(T v) : r(v) { } constexpr T get() const { return r; } friend constexpr Q operator+(Q a, Q b) { return from(a.r + b.r); } friend constexpr Q half(Q a) { return from(a.r / 2); } };
+constexpr Q<int> f(Q<int> x) { Q<int> g = x; for (int i = 0; i < 3; ++i) g = half(g + x); return g; } static_assert(f(8).get() == 8 && (Q<long>(2) + 3).get() == 5);
+int main() { Fx a(1); printf("%d %d %d %d\n", (a + a).get(), two(a), three(a), four(a)); printf("%d %g\n", f(6).get(), half(Q<double>(3)).get()); }
