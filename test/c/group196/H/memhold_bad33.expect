@@ -1,0 +1,1 @@
+memhold_bad33.c:9: error: a borrow stored where it cannot be followed: 'u' in assign(=,arrow(id(s),ud),id(u)) (function reg)

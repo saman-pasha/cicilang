@@ -22665,6 +22665,13 @@ in the first topic (The ccllib gate).
   the struct, and the null one not where the argument may name another struct. A function of a type macro's C text has
   none: each call that may change a container ends its borrows. `leave1.c`, `leavep1.cpp`; refused, `leave_bad1.c` to
   `leave_bad13.c`, `leave_badp1.cpp` to `leave_badp3.cpp`. (1.6.214)
+- THE OWN FIELDS THAT A CALL'S RESULT HOLDS NULL ARE NULL (1.6.214; C17 7.22.3.2/2; `ck_lv_result/1`,
+  `ck_ret_fields_note/2`, `ck_lv_ret_nulls/2`, `ck_ret_nulls/4`): `own struct ent *e = ent_new(k, v); e->next =
+  move(l->head);` over a function that gives a calloc its key and its value was `owner overwritten while live:
+  'e->next'`, as each field of a call's new memory was live. The function's own walk tells which fields hold a null at
+  each return that gives an object -- a null result has none --, a record given by value too; a result that is no
+  local's name, `return other(k);`, says nothing. `resnull1.c`, `resnull2.c`; refused, `resnull_bad1.c` to
+  `resnull_bad3.c`. (1.6.214)
 - **A STRUCT HANDED WHILE A FIELD OF IT HOLDS NOTHING IS REFUSED WHERE THE CALLEE READS THE FIELD** (1.6.214, narrowing and
   widening the rule of 1.6.128; `ck_dropped_arg/6`, `ck_handed_base/3`, `ck_lv_unread/4`, `ck_init_arg/5`): `free(h->a);
   show(h);` over an owner h, `free(s->a); show(s);` over a parameter and a pointer that may name such a struct handed the
@@ -23110,6 +23117,36 @@ in the first topic (The ccllib gate).
   memory handed so is still the caller's to free, so `h = push(h, i);` over a plain h is `plain pointer not consumed`,
   as h's block has no owner after it: the list is one of `own` pointers. `newheld1.c`; refused, `newheld_bad1.c` to
   `newheld_bad5.c`. (1.6.214)
+- WHAT NEW MEMORY THAT A FUNCTION LINKS INTO A PARAMETER'S OBJECT HOLDS IS THAT OBJECT'S (1.6.214; `ck_fx_linked/3`):
+  `s->f = f; s->ud = ud; s->next = move(b->subs); b->subs = move(s);` over `own struct sub *s = malloc(sizeof *s)` and a
+  parameter `struct bus *b`, a callback's registration, was `a borrow stored where it cannot be followed: 'ud'`. Where
+  the memory goes into the objects of parameters alone, a call's argument for each of them holds what the stored
+  argument borrows. An own element or field given away by `move()` is no borrow of the object that it leaves, `z->C[j] =
+  move(y->C[j + 2]);` of a node's split: the target takes what the block holds and nothing of y (the scan's `mv(X)` and
+  m(J)), and an own parameter's block gives what it holds the same way. `memhold1.c`, `memhold3.c`, `memgiven1.c`;
+  refused, `memhold_bad13.c`, `memhold_bad33.c`. (1.6.214)
+- **WHAT A MEMBER OF NEW MEMORY HOLDS GOES WHERE THE MEMORY GOES** (1.6.214; C17 6.2.4/2, 6.5.16.1/2; `ck_mh_carry/7`,
+  `ck_mh_dest/4`, `ck_mh_made/3`, `ck_mh_moved/8`, `ck_mem_slot/4`, `ck_mh_hold/4`): `own struct sub *s = malloc(...); {
+  char w[4]; s->ud = w; } puts(s->ud);` read w after its block with no word, and so did each road that the memory takes:
+  `t = move(s);`, `t->next = move(s);`, `a[0] = move(s);`, a record that holds it copied, returned or stored, a store
+  into the caller's object or static storage, `b->subs = move(s);`, a call that gives it, `s = mk(w);`, one that is
+  given it, `link(&b, move(s));`, and one that writes it, `set(s, w);`. The key under the memory, `s->ud`, holds the
+  borrow of a local's address, an array's too, and of an owner -- `s->ud = p;` over an own p was `an owner stored in a
+  plain slot` --, and `s->$held` one that a function's store left under no member's name; a move takes the keys to the
+  new name, a node taken out of a list takes what the list holds, and where the new holder outlives the local the move
+  is `a borrow stored where it cannot be followed`. A pointer that is null or given away holds no block, and a record
+  whose every pointer is an own one, each null, holds nothing (`ck_held_void/2`, `ck_held_sweep/2`), so a list that was
+  emptied takes new registrations. 1,400 programs by chance of such lists, blocks and frees (each run under clang's
+  address sanitizer): none that is taken reads what has ended. `memhold1.c`, `memhold2.cpp`; refused, `memhold_bad1.c`
+  to `memhold_bad37.c`. (1.6.214)
+- ... AND A DEAD MEMBER IS READ WHERE THE FUNCTION THAT IS HANDED THE MEMORY READS IT (1.6.214; `ck_mh_args/3`,
+  `ck_rd_table/1`, `ck_rd_of/2`, `ck_mh_alias_read/3`, `ck_rd_spared/4`): `show(s)` after w's block is `use of a borrow
+  after its owner was consumed: 's->ud'`, and `sfree(move(s))`, which reads `next` alone, is taken, as C frees such a
+  list after what its nodes pointed to. For each function that the units define the names of the members that it reads
+  -- one that it only writes is not read --, of the functions that it calls or names, and whether it calls through a
+  value are kept; a call through a value and another unit's function read every member, the C library's functions none.
+  What a list holds under no member's name is read by a member that is a plain pointer. `memhold1.c`; refused,
+  `memhold_bad2.c`, `memhold_bad21.c` to `memhold_bad23.c`. (1.6.214)
 - **A POINTER WHOSE ROADS HOLD NEW MEMORY AND A BORROW OR STATIC STORAGE HAS A STATE OF ITS OWN, `mixed(P)`** (1.6.139;
   the owner's decision of 2026-12-14; `ck_merge_state/3`, `ck_mixed_merge/3`, `ck_mixed_value/3`): a join of new memory
   and a borrow -- `char *p = malloc(4); if (c) { free(p); p = argv[0]; }`, `if (p == NULL) p = argv[0];` over new

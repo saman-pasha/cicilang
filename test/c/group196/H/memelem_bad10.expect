@@ -1,0 +1,1 @@
+memelem_bad10.c:7: error: use of a borrow after its owner was consumed: 's' in borrowed_from(w) (function main)
