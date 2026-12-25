@@ -1,0 +1,2 @@
+exec(open('/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad/m/end/Ged.py').read())
+r('library/ccl_ir.pl',"( N > 32 -> F = avx512f, M = '__AVX512F__' ; F = avx, M = '__AVX__' ), \\+ catch(pp_predef_macro(M, _, _), _, fail) )), ir_type_aka(T, A).","( N > 32 -> F = avx512f ; F = avx ), ccl_tb_on, \\+ ir_tb_has(F) )), ir_type_aka(T, A).   % by the function's own target attribute too")

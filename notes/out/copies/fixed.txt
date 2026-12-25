@@ -25,7 +25,7 @@ B441	the width goes on to another rule under another name
 B452	the comma's goal before it is out
 B453	the comma's goal before it is out
 B470	its clause of ccl_scd_fn_again/4 went out for ir_lib_block_decl/2, whose word is lost (library/ccl_ir.pl)
-B471	its clause of ccl_scd_fn_again/4 went out for ir_lib_block_decl/2, whose guard of the file's own declaration is taken out (library/ccl_ir.pl)
+B471	its clause of ccl_scd_fn_again/4 went out for ir_lib_block_decl/2, whose guard of the file's own declaration ('$ir_seen_fns') is taken out
 B531	the member is looked up by another goal now
 B540	the errors of a text are a list now
 B541	the rule is ir_tdef_twice/3 now, which fails
@@ -163,16 +163,16 @@ M7	the choice has a road more
 M13	the cut stands after another guard now
 X1-6	every word of the parse is said now: the clause fails
 X1-12	area F's cpp_named_cast_word/4 asks the array now
-X1-14	its clause went out for area F's cpp_sub_operand/3, which takes a plain struct for a pointer
+X1-14	its clause of cpp_builtin_via_conv/4 went out: cpp_operator/5's own word of a plain record, which is lost
 X1-23	the members before it are kept now
 X1-25	area F's guard of the braces holds it now
 X2-12	a pointer to member stands beside it now
 Y1-18	a constant aggregate is asked too now
 Y1-39	the constant is asked by cpp_walk_constant/1 now
-Y1-48	the guard is ccl_ns_declares/2 now
+Y1-48	two guards hold it now, ccl_ns_declares/2 and ccl_ns_scoped/1: both are out
 Y2-4	an array that converts is taken too now
 Y2-7	a mark more is set in it
-Y2-15	the rule is the deep form that cpp_plain_prvalue/1 asks now
+Y2-15	the guard is cpp_lvalue_deep/1 now
 F212	a third road stands after it now
 F213	a pack's dots are taken too now
 F223	a class's reference is cast now
@@ -190,7 +190,7 @@ F582	another clause follows it now
 F608	the templates are ranked with an argument more
 F609	two clauses hold the goals now: the joined templates'
 F625	the pointer's qualifiers are written before it now
-F658	cpp_dep_params/2 lost its caller to area J's ccl_op_free/4 of the reader, whose guard of a dependent bound is taken out (library/ccl_syntax.pl)
+F658	taken out: cpp_dep_params/2 has no caller now (area J's ccl_op_free/4 of the reader judges a free operator's parameters); F659 breaks the one guard of it that is left
 F661	the guard of cpp_tdef_sure/1 went out for area C's cpp_tdef_may_access/1 (library/ccl_cpp_class.pl)
 F666	the text is ir_type_text/2 now
 F667	the const functions are ranked first now
@@ -206,3 +206,34 @@ F845	the guard is cpp_member_is_ref/2 now
 F859	the program's own struct of the name is asked in it now
 F893	the object's class is an argument now
 P62	the two choices are one now
+B217	the fixture's path: the run found no file and called the copy caught
+B218	the fixture's path: the run found no file and called the copy caught
+B219	the fixture's path: the run found no file and called the copy caught
+E936	the fixture's path: the run found no file and called the copy caught
+E937	the fixture's path: the run found no file and called the copy caught
+E938	the fixture's path: the run found no file and called the copy caught
+E939	the fixture's path: the run found no file and called the copy caught
+E941	the fixture's path: the run found no file and called the copy caught
+J19	the fixture's path: the run found no file and called the copy caught
+J340	the fixture's path: the run found no file and called the copy caught
+J363	the fixture's path: the run found no file and called the copy caught
+J369	the fixture's path: the run found no file and called the copy caught
+J389	the fixture's path: the run found no file and called the copy caught
+J400	the fixture's path: the run found no file and called the copy caught
+J407	the fixture's path: the run found no file and called the copy caught
+J484	the fixture's path: the run found no file and called the copy caught
+J485	the fixture's path: the run found no file and called the copy caught
+J487	the fixture's path: the run found no file and called the copy caught
+J488	the fixture's path: the run found no file and called the copy caught
+J489	the fixture's path: the run found no file and called the copy caught
+J490	the fixture's path: the run found no file and called the copy caught
+J491	the fixture's path: the run found no file and called the copy caught
+J615	the fixture's path: the run found no file and called the copy caught
+J616	the fixture's path: the run found no file and called the copy caught
+J686	the fixture's path: the run found no file and called the copy caught
+J689	the fixture's path: the run found no file and called the copy caught
+J690	the fixture's path: the run found no file and called the copy caught
+J694	the fixture's path: the run found no file and called the copy caught
+J695	the fixture's path: the run found no file and called the copy caught
+J696	the fixture's path: the run found no file and called the copy caught
+J697	the fixture's path: the run found no file and called the copy caught

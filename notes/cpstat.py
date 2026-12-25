@@ -20,5 +20,6 @@ for a in sys.argv[2:]:
                 w = '%s/test/%s.sh' % (T, g[1]); t = open(w).read() if os.path.isfile(w) else ''
                 if not (re.search(r'(?m)^%s\s+[a-z]' % re.escape(g[2]), t) if g[1] == 'grow' else g[2] in t.split()): print(i, 'no form', x); bad += 1
                 continue
-            if not os.path.isfile('%s/%s' % (T, x)) and not os.path.isfile('%s/test/c/group196/%s/%s' % (T, a, x)): print(i, 'no fixture', x); bad += 1
+            if x.startswith('..'): print(i, 'a path that the run finds not', x); bad += 1
+            elif not os.path.isfile('%s/%s' % (T, x)) and not os.path.isfile('%s/test/c/group196/%s/%s' % (T, a, x)): print(i, 'no fixture', x); bad += 1
 print('%d of %d not ok' % (bad, n))

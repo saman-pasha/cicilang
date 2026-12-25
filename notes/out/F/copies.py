@@ -579,7 +579,6 @@ COPIES = [
 ('F655', 'library/ccl_cpp_concept.pl', 'cpp_pf_canon(fn(R0, Ps0, V), fn(R, Ps, V)) :- !,', 'cpp_pf_canon(fn(R0, Ps0, V), fn(R, Ps, V)) :- fail,', ['pfargs2.cpp'], "a function type's parameters"),
 ('F656', 'library/ccl_cpp_concept.pl', '( atom(C) -> C1 = canon(C) ; C1 = C )', 'C1 = C', ['pfargs2.cpp'], "a pointer to member's class"),
 ('F657', 'library/ccl_cpp_concept.pl', 'cpp_pf_arg(_, cast(memptr(C, [mname(M)|_], _), _), _, S) :- atom(C), atom(M), !,', 'cpp_pf_arg(_, cast(memptr(C, [mname(M)|_], _), _), _, S) :- fail, atom(C), atom(M), !,', ['pfargs3.cpp'], "a pointer to member's value"),
-('F658', 'library/ccl_syntax.pl', 'ccl_ool_plain(T), \\+ ( ck_sub_term(X9, T), compound(X9), X9 = id(_) )', 'ccl_ool_plain(T)', ['tmplop1.cpp'], "an operator template's dependent parameter"),
 ('F659', 'library/ccl_syntax.pl', 'ccl_ool_plain(T), \\+ ( ck_sub_term(X9, T), compound(X9), X9 = id(_) ) )', 'ccl_ool_plain(T) )', ['tmplop1.cpp'], "... an array's dependent bound"),
 ('F660', 'library/ccl_cpp_lambda.pl', '\\+ ( ( Wf = access(_, _, _) ; Wf = with_notes(access(_, _, _), _) ) ),', 'true,', ['friendauto1.cpp'], "a friend's deduced result over a private member"),
 ('F661', 'library/ccl_cpp_class.pl', 'cpp_tdef_may_access(Owner) :- nb_current(', 'cpp_tdef_may_access(Owner) :- fail, nb_current(', ['friendauto1.cpp'], "a friend template's own walk"),

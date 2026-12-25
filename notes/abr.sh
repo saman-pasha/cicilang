@@ -1,0 +1,2 @@
+S=/tmp/claude-0/-home-user-cicili-lang/6160c171-71c3-5db9-9478-a20a639d4e51/scratchpad; M=$S/m; cd $M/end/Gt/test/c/group196/G; T=${1:-$M/end/Gt}; export PR_N=3
+python3 $M/pr.py $T -r anonbr1.cpp anonbr2.cpp anonbr4.cpp anonbr5.cpp anonbr6.cpp anonbr8.cpp anonbr9.cpp anonbr7.cpp anonbr11.cpp; python3 $M/pr.py $T -r anonbr12.cpp anonbr13.cpp -- -std=c++20;  python3 $M/pr.py $T anonbr3.cpp anonbr10.cpp
