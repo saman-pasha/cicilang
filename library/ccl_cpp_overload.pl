@@ -641,7 +641,7 @@ cpp_own_value(E, C, Cat) :- cpp_init_arg_class(E, C), ( cpp_arg_lvalue(E) -> Cat
 %% const one the const overload ([over.match.best], the implicit object parameter), the caller having said which
 %% through cpp_method_on; unsaid, the first declared, as before
 cpp_pick_q([Q-Ps], _, Q-Ps) :- !.
-cpp_pick_q(Cands, Args, Best) :- cpp_best_q(Cands, Args, none, -1, Best).
+cpp_pick_q(Cands0, Args, Best) :- cpp_pick_unwritable(Cands0, Args, Cands), cpp_best_q(Cands, Args, none, -1, Best).
 cpp_best_q([], _, Best, _, Best).
 cpp_best_q([Q-Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S1), cpp_const_bonus(Q, Bonus), cpp_ref_bonus(Q, RB), cpp_vol_bonus(Q, VB), cpp_constr_weight(Q, CB), S is ((S1 * 2 + Bonus + RB) * 2 + VB) * 64 + CB, ( S > S0 -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; S =:= S0, B0 = _-Ps0, cpp_tie_better(Ps, Ps0, Args) -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; cpp_best_q(Cs, Args, B0, S0, Best) ).
 %% ... AND, LAST, BY ITS CONSTRAINTS ([over.match.best]/2.6; 0.112): of two members that tie, the one whose trailing
@@ -726,7 +726,12 @@ cpp_type_const(rref(_, T)) :- !, cpp_type_const(T).
 cpp_note_const_td(N, T) :- ( atom(N), nonvar(T), \+ cpp_const_td(N), catch(ccl_resolve_type(T, base(Q, _)), _, fail), is_list(Q), memberchk(const, Q) -> assertz('$cpp_const_td'(N)) ; true ).
 cpp_const_td(N) :- catch('$cpp_const_td'(N), _, fail), !.
 cpp_pick([Ps], _, Ps) :- !.
-cpp_pick(Cands, Args, Ps) :- cpp_best(Cands, Args, none, -1, Ps).
+cpp_pick(Cands0, Args, Ps) :- cpp_pick_unwritable(Cands0, Args, Cands), cpp_best(Cands, Args, none, -1, Ps).
+%% ... A CANDIDATE THAT WANTS A STRING LITERAL FOR A POINTER TO WHAT IS NOT CONST IS WORSE THAN ANY OTHER (1.6.214; clang's OverloadCandidateSet, BadConversion of a
+%% writable string): `f("a", 1)' over `f(char *, int)' and `f(const char *, long)' is the second's; the first was called
+cpp_pick_unwritable(Cands, Args, Cands1) :- ( member(A, Args), nonvar(A), ( A = str(_) ; A = wstr(_) ) -> exclude(cpp_wants_writable(Args), Cands, Cands2), ( Cands2 == [] -> Cands1 = Cands ; Cands1 = Cands2 ) ; Cands1 = Cands ).
+cpp_wants_writable(Args, C) :- ( C = _-Ps0, is_list(Ps0) -> Ps = Ps0 ; Ps = C ), is_list(Ps), cpp_wants_writable_(Ps, Args), !.
+cpp_wants_writable_([P|Ps], [A|As]) :- ( ( P = param(T, _) ; P = param(T, _, _) ), catch(cpp_type(T, T1), _, fail), ir_writable_lit(A, T1, _) -> true ; cpp_wants_writable_(Ps, As) ).
 cpp_best([], _, Best, _, Best).
 cpp_best([Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S), ( S > S0 -> cpp_best(Cs, Args, Ps, S, Best) ; S =:= S0, B0 \== none, cpp_tie_better(Ps, B0, Args) -> cpp_best(Cs, Args, Ps, S, Best) ; cpp_best(Cs, Args, B0, S0, Best) ).
 %% ... AND OF TWO THAT TIE, THE ONE WHOSE `T &&' TAKES THE TEMPORARY THAT THE OTHER'S `const T &' TAKES ([over.ics.rank]/3.2.3, /3.3: one
@@ -782,8 +787,10 @@ cpp_null_to_pointer(PT, A) :- cpp_null_constant(A), ccl_unref(PT, PT1), ccl_reso
 %% pointer's bits the number's
 cpp_cref_unmet(PT, A) :- catch(( ( PT = ref(_, X0), K = lref ; PT = rref(_, X0), K = rref ), once(ccl_resolve_type(X0, X)), compound(X), arg(1, X, Q), ( K == rref -> true ; is_list(Q), memberchk(const, Q) ),
     ( cpp_string_literal(A, RA) -> true ; A \== nullptr, \+ A = init(_), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), once(ccl_resolve_type(AT, RA)) ), cpp_cref_apart(X, RA, A) ), _, fail), !.
+cpp_cref_apart(X, RA, A) :- RA = base(_, _), A \= lambda(_, _, _, _), ( ccl_is_arith(X) ; X = ptr(_, _) ), cpp_record_type(RA), !, ( cpp_class_of_type_of(A, C) -> \+ cpp_closure_class(C), \+ cpp_conv_any(C, scalar), \+ cpp_generic_closure(C) ; true ).   % a class's value that converts to no scalar, `const int &r = s;' (1.6.214): it built
 cpp_cref_apart(X, RA, _) :- ( ccl_is_integer(X) ; ccl_is_float(X) ), \+ ir_bool_type(X), !, ( RA = ptr(_, _) ; RA = arr(_, _) ; RA = fn(_, _, _) ), !.
 cpp_cref_apart(ptr(_, P), RA, A) :- \+ cpp_null_arg(A), ( ccl_is_arith(RA) -> true ; A \= str(_), ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P, PP), ccl_resolve_type(A0, AA), ( cpp_pointees_misfit(PP, AA) -> true ; cpp_strict_misfit(PP, AA, _) ) ), !.
+cpp_cref_words(PT, A, cpp_no_conversion(initializing, AS, RS)) :- catch(( cpp_arg_type(A, AT0), ccl_unref(AT0, AT), cpp_record_type(AT) ), _, fail), !, ccl_unref(PT, X), ir_type_aka(X, RS), cpp_src_words(cpp_arg_words(A, AS)).
 cpp_cref_words(PT, A, W) :- ccl_unref(PT, X), ir_type_aka(X, RS), cpp_arg_words(A, AS), ( ( cpp_arg_lvalue(A) ; cpp_string_literal(A, _) ) -> W = ref_lvalue_bind(RS, AS) ; W = ref_rvalue_bind(RS, AS) ).
 cpp_param_ref(T0, T) :- ( catch(cpp_type(T0, T1), _, fail) -> true ; T1 = T0 ), cpp_param_ref_(T1, T).
 cpp_param_ref_(T0, T) :- \+ ( T0 = ref(_, _) ; T0 = rref(_, _) ), ccl_resolve_type(T0, R), ( R = ref(_, _) ; R = rref(_, _) ), !, T = R.

@@ -5666,7 +5666,7 @@ ck_c_decl_text(T0, D0, B, D) :- ck_c_ptr_glyph(T0, Q, T, G), !, ck_c_ptr_quals(Q
     ck_c_decl_text(T, D1, B, D).
 ck_c_decl_text(ref(_, T), D0, B, D) :- !, atom_concat('&', D0, D1), ck_c_decl_text(T, D1, B, D).   % C++'s `int &', `int *&' (1.6.14)
 ck_c_decl_text(rref(_, T), D0, B, D) :- !, atom_concat('&&', D0, D1), ck_c_decl_text(T, D1, B, D).
-ck_c_decl_text(memptr(C, _, T), D0, B, D) :- !, ( atom(C), catch(ck_cpp_class_text(C, CN), _, fail) -> true ; term_to_atom(C, CN) ), atomic_list_concat([CN, '::*', D0], D1), ck_c_decl_text(T, D1, B, D).   % `int S::*'
+ck_c_decl_text(memptr(C, _, T), D0, B, D) :- !, ( atom(C), catch(ck_cpp_class_text(C, CN), _, fail) -> true ; term_to_atom(C, CN) ), ( T = fn(_, _, _) -> atomic_list_concat(['(', CN, '::*', D0, ')'], D1) ; atomic_list_concat([CN, '::*', D0], D1) ), ck_c_decl_text(T, D1, B, D).   % `int S::*'
 ck_c_decl_text(arr(N, T), D0, B, D) :- !, ck_c_bound_text(N, K),
     ( ck_c_ptr_decl(D0) -> atomic_list_concat(['(', D0, ')[', K, ']'], D1) ; atomic_list_concat([D0, '[', K, ']'], D1) ),
     ck_c_decl_text(T, D1, B, D).

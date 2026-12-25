@@ -98,7 +98,7 @@ ir_rc_unknown_out(T, Ns) :- ir_ut_outer(T, N), memberchk(N, Ns), !.
 %% the first of the compiler's own is thrown, the words as they stood when it was met
 ir_rc_finish :- ir_rc_flush(all, 0), nb_setval('$ir_rc_end', yes), ( nb_current('$ir_rc_cut', yes) -> Tn = [] ; nb_getval('$ir_rc_tents', Tn0), reverse(Tn0, Tn) ),   % a unit that ends at a missing header has no end (dr_words_before/3)
     forall(member(T, Tn), ir_rc_put(T)), nb_setval('$ir_rc_end', no), ( ir_rc_failed -> ( ccl_lang(cpp), nb_current('$wx_caps', _), wx_lam_place -> true ; true ), ( ccl_lang(cpp), nb_current('$dr_wextra', yes), wx_timed_back -> true ; true ),   % the lambdas' words at their places (1.6.214): a mark of one was printed for them
-     ( nb_current('$ir_rc_cut', yes) -> true ; catch(ir_flush_tentatives, _, true) ), ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws20), ir_rc_ndst_out(Ws20, Ws21), ir_rc_deduced_out(Ws21, Ws22), ir_rc_ci_out(Ws22, Ws2), ir_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
+     ( nb_current('$ir_rc_cut', yes) -> true ; catch(ir_flush_tentatives, _, true) ), ir_rc_get('$ir_warnings', Ws1), reverse(Ws1, Ws20), ir_rc_ndst_out(Ws20, Ws21), ir_rc_deduced_out(Ws21, Ws22), ir_rc_ci_out(Ws22, Ws23), ir_rc_safe_out(Ws23, Ws2), ir_rc_order(Ws2, Ws3), reverse(Ws3, Ws4), nb_setval('$ir_warnings', Ws4), throw(error(ir_errors, none)) ; nb_current('$ir_rc_first', f(E, W)) -> ir_rc_words_back(W), throw(E) ; true ).
 %% ... AN ERROR OF A STATEMENT THAT DEPENDS ON NO PARAMETER OF ITS TEMPLATE IS THE TEMPLATE'S OWN TEXT'S (1.6.214; [temp.res.general]/6; cpp_rc_ndst/4): `return s->zz;'
 %% of a class template's member said it under each instance, with the note of what asked it; clang++ says it once, where the text stands, with none
 ir_rc_ndst_out(Ws0, Ws) :- ( ccl_lang(cpp), catch('$cpp_ndst'(_, _, _), _, fail) -> ir_rc_ndst_walk(Ws0, 0, [], Ws1, Os), ( Os == [] -> Ws = Ws0 ; ir_rc_ndst_put(Os, Ws1, Ws) ) ; Ws = Ws0 ).
@@ -122,6 +122,9 @@ ir_rc_in_group(Ws) :- member(w('$inst'(X), _, _), Ws), !, X == off.
 %% ... AND A CLASS TEMPLATE'S INSTANCE'S OWN, a false assertion and its members' faults, stand where the instance is asked, before the words of a later line and the functions' instances (1.6.214; [temp.inst]/2)
 ir_rc_ci_out(Ws0, Ws) :- ( ccl_lang(cpp) -> partition(ir_rc_ci_word, Ws0, Is, Ws1) ; Is = [] ), ( Is == [] -> Ws = Ws0 ; foldl(ir_rc_ci_put, Is, Ws1, Ws) ).
 ir_rc_ci_word(W) :- ir_rc_ci_use(W, _).
+%% ... the safe part's word on the line of an error in clang's words is of what the error made (1.6.214): a lambda's body and an own header's had both
+ir_rc_safe_out(Ws0, Ws) :- findall(P-L, ( member(w(err(E, _), P, L), Ws0), ir_rc_class(E, clang, _) ), Cs), ( Cs == [] -> Ws = Ws0 ; exclude(ir_rc_safe_beside(Cs), Ws0, Ws) ).
+ir_rc_safe_beside(Cs, w(err(E, _), P, L)) :- memberchk(P-L, Cs), ir_rc_class(E, safe, _).
 ir_rc_ci_use(w(err(error(W, _), _), _, _), U) :- ( W = not_lowered(with_notes(_, [N|_])) -> ( N = at(U) -> true ; N = ci(Cs), last(Cs, c(_, _, U)) ) ; W = static_assert_of(_, _, _, Cs), Cs = [_|_], last(Cs, c(_, _, U)) ), integer(U), \+ ccl_line_plain(U, _, _), !.
 ir_rc_ci_put(I, Ws0, Ws) :- ir_rc_ci_use(I, U), ( append(Pre, [W|Post], Ws0), W = w(W0, P, L1), ( W0 = '$inst'(on(_, _)) -> true ; W0 \= '$inst'(_), P == none, integer(L1), L1 > U, \+ ( ir_rc_ci_use(W, U1), U1 =< U ), \+ ir_rc_in_group(Post) ) -> append(Pre, [I, W|Post], Ws) ; append(Ws0, [I], Ws) ).
 ir_rc_failed :- ( nb_current('$ir_errs', yes) ; ir_rc_get('$ir_warnings', Ws), member(H, Ws), H \= w(err(_, _), _, _), dr_hard_word(H) ), !.
@@ -368,7 +371,7 @@ ir_rc_vars([], _, _, _).
 ir_rc_vars([V|Vs], L, Sto, B) :- ir_stmt(declaration(L, Sto, B, [V])), ir_rc_vars(Vs, L, Sto, base([], [int])).
 ir_rc_body(S, LE) :- ir_loop_push(LE, lc), ir_stmt(S), ir_loop_pop.
 ir_rc_cases([]).
-ir_rc_cases([case(L, X, S)|Is]) :- !, ir_rc_part(( ir_line(L), ir_rc_case_label(X) ), [X]), ir_rc_cases([S|Is]).
+ir_rc_cases([case(L, X, S)|Is]) :- !, ( integer(L) -> ir_rc_flush(L, L) ; true ), ir_rc_part(( ir_line(L), ir_rc_case_label(X) ), [X]), ir_rc_cases([S|Is]).
 ir_rc_cases([default(_, S)|Is]) :- !, ir_rc_cases([S|Is]).
 ir_rc_cases([S|Is]) :- ir_stmt(S), ir_rc_cases(Is).
 ir_rc_cases_fold(Is) :- ir_case_range_list(Is, Rs), \+ ( member(_-A-B, Rs), member(X, [A, B]), \+ ir_case_wide(X), \+ catch(ir_const_int(X, _), _, fail) ).
@@ -1454,7 +1457,7 @@ cpp_rc_item_(E, I, _, Js) :- ( ir_rc_through(E) -> throw(E) ; true ), ( I =.. [_
     (   var(E1), ( Es1 \== Es0 -> true ; E = error(not_lowered(lambda_result_type), _) -> true ; nb_getval('$cpp_rc_ierrs', Ie1), Ie1 \== Ie0 ) -> Js = Js1   % ... or an instance's that it asks (1.6.214)
     ;   nonvar(E1), E1 \== none, ir_rc_through(E1) -> throw(E1)
     ;   nb_setval('$cpp_rc_errs', Es0), nb_setval('$cpp_warns', Ws), nb_setval('$ir_fail_note', Nt), ( cpp_rc_mentions(I, Ps0) -> E2 = silent ; I = declaration(_, _, _, _), E \= error(not_lowered(faults(_)), _), cpp_rc_undeclared(E, L, I, E2) -> true ; I = declaration(_, _, _, [V9]), cpp_rc_narrows(E, L, V9, E2) -> true ; E2 = E ),   % ... each name of a declaration that nothing declares, `auto *v = nosuch;' (1.6.209)
-        ( cpp_rc_bare_item(I, Js2) -> Ns = [] ; Js2 = [], cpp_rc_item_names(I, Ns), cpp_rc_poison(Ns) ), nb_setval('$ir_fail_note', Nt), ( E2 \== silent, Nt == none -> cpp_rc_cands(E, L, I) ; true ), cpp_rc_lined(E2, L, E3), ( I = declaration(_, _, _, [X3]) -> true ; X3 = I ), ( E3 = error(_, _), cpp_rc_cands(E3, L, X3) -> true ; true ), cpp_rc_err(E3, Ns, K), ( I = declaration(_, _, _, [V8]) -> cpp_rc_convs(K, E, L, V8) ; true ), Js = ['$refused'(L, K)|Js2] ), !.
+        ( cpp_rc_bare_item(I, Js2) -> Ns = [] ; cpp_rc_bare_obj(E, I, Js2) -> Ns = [] ; Js2 = [], cpp_rc_item_names(I, Ns), cpp_rc_poison(Ns) ), nb_setval('$ir_fail_note', Nt), ( E2 \== silent, Nt == none -> cpp_rc_cands(E, L, I) ; true ), cpp_rc_lined(E2, L, E3), ( I = declaration(_, _, _, [X3]) -> true ; X3 = I ), ( E3 = error(_, _), cpp_rc_cands(E3, L, X3) -> true ; true ), cpp_rc_err(E3, Ns, K), ( I = declaration(_, _, _, [V8]) -> cpp_rc_convs(K, E, L, V8) ; true ), Js = ['$refused'(L, K)|Js2] ), !.
 %% a block's class under the recovery is an item too (1.6.214): its faults and its member functions' errors are said and it stands
 cpp_rc_class_item(I, Its) :- nb_current('$cpp_rc_loose', yes), cpp_rc_on, !, nb_getval('$cpp_rec', R), ( nb_current('$cpp_rc_front', Fr0) -> true ; Fr0 = [] ), nb_setval('$cpp_rec', item), nb_setval('$cpp_rc_front', []),
     ( catch(cpp_item(I, Its0), E, true) -> true ; E = none ), nb_getval('$cpp_rc_front', Fr), nb_setval('$cpp_rec', R), nb_setval('$cpp_rc_front', Fr0), ( var(E) -> Its = Its0, nb_setval('$cpp_rc_here', Fr) ; E == none -> fail ; throw(E) ).
@@ -1649,8 +1652,14 @@ cpp_rc_unfolded(error(not_lowered(W), _)) :- ( W = with_notes(constexpr_not_cons
 %% ... a reference whose initializer is refused is declared with none, which the lowering then says nothing of (1.6.214)
 cpp_rc_bare_ref(N, T) :- ( ( T = ref(_, _) ; T = rref(_, _) ; T = base(_, [decltype(_)]), catch(cpp_type(T, T1), _, fail), ( T1 = ref(_, _) ; T1 = rref(_, _) ) ) -> nb_getval('$cpp_rc_bares', Ns), nb_setval('$cpp_rc_bares', [N|Ns]) ; true ).
 %% ... an object of a class that no constructor makes is one of its class still, whose members the later statements name
+%% ... AN OBJECT THAT NOTHING INITIALIZES, a const one, a reference with no initializer, one of a class with no default constructor or a deleted one, IS OF ITS TYPE STILL (1.6.214): clang asks its
+%% uses, and each was silent
+cpp_rc_plain_decl(L, E, N, T, declaration(L, none, base([], [int]), [var(N, T3, none)])) :- cpp_rc_uninit(E), cpp_rc_object_type(T, T1), !, ccl_declare(N, T1), cpp_rc_unconst(T1, T3).
 cpp_rc_plain_decl(L, error(not_lowered(W), _), N, T, declaration(L, none, base([], [int]), [var(N, T1, none)])) :- functor(W, F, _), F \== undeclared_use, \+ sub_atom(F, _, _, _, incomplete), \+ sub_atom(F, _, _, _, abstract), \+ sub_atom(F, _, _, _, unknown),
     cpp_rc_unconst(T, T0), catch(cpp_type(T0, T1), _, fail), cpp_class_of_type(T1, _), ccl_declare(N, T1).
+cpp_rc_uninit(error(not_lowered(W0), _)) :- ( W0 = with_notes(W, _) -> true ; W = W0 ), ( W == deleted_use ; compound(W), functor(W, F, _), memberchk(F, [default_const_class, default_const_init, ref_var_no_init, reference_unbound, no_matching_ctor]) ; W = deleted_call(implicit_default, _, _) ), !.
+cpp_rc_object_type(T, T1) :- catch(cpp_type(T, T0), _, fail), ( ( T0 = ref(_, X) ; T0 = rref(_, X) ) -> T1 = X ; T1 = T0 ).
+cpp_rc_bare_obj(E, declaration(L, _, _, [var(N, T, none)]), [declaration(L, none, base([], [int]), [var(N, T3, none)])]) :- atom(N), cpp_rc_uninit(E), cpp_rc_object_type(T, T1), !, ccl_gdeclare([N-T1]), ccl_tables_changed, cpp_rc_unconst(T1, T3).
 cpp_rc_handler(L, catch(P, S), block([declaration(L, none, T, [var(N, T, none)]), S])) :- ( P = param(T0, N) ; P = param(T0, N, _) ), atom(N), N \== anon, !, cpp_rc_unref(T0, T).
 cpp_rc_handler(_, catch(_, S), S).
 cpp_rc_unref(T0, T) :- ( T0 = ref(_, T) ; T0 = rref(_, T) ; T = T0 ), !.

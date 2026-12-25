@@ -350,7 +350,7 @@ cpp_uncap_use(lambda(Cs, _, _, B), P, L, Lm, Ns0, U) :- !, findall(N, ( member(c
     (   member(N, Es), memberchk(N, Ns0), U = u(N, L, Lm)
     ;   member(cap(_, _, E), Cs), cpp_uncap_use(E, P, L, Lm, Ns0, U)
     ;   findall(N, ( member(N, Ns0), \+ memberchk(N, Es), \+ memberchk(N, Is) ), Ns), cpp_uncap_use(B, none, L, Lm1, Ns, U) ).
-cpp_uncap_use(T, P, L0, Lm, Ns, U) :- T =.. [F|As], \+ memberchk(F, [sizeof, sizeof_type, sizeof_pack, alignof, decltype, typeid, noexcept, requires, class]),
+cpp_uncap_use(T, P, L0, Lm, Ns, U) :- T =.. [F|As], \+ memberchk(F, [sizeof, sizeof_type, sizeof_pack, alignof, alignof_expr, alignof_type, decltype, typeid, noexcept, noexcept_expr, requires, class]),
     ( As = [A|_], integer(A), A > 0, F \== int -> L = A ; L = L0 ), ( is_list(T) -> P1 = P ; P1 = T ), member(X, As), cpp_uncap_use(X, P1, L, Lm, Ns, U).
 cpp_uncap_say([], _).
 cpp_uncap_say([u(N, L, LL0-Caps)|Us], Vs) :- ( memberchk(at(LL, _), Caps) -> true ; LL = LL0 ), findall(x, ( member(V, Vs), V == N-L-LL ), Xs), length(Xs, J),   % the uses of one line, each its own
@@ -449,6 +449,7 @@ cpp_lconst_typed(_, V, int(V)).
 %% argument by value reads the value; an address, a reference's binding and any other use names the object, and captures it
 cpp_constant_reads(N, Body) :- atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, F), !, ( ccl_fr_in(F, '$cv'(N), _) -> true ; ccl_fr_in(F, '$cvf'(N), _) ), \+ ccl_fr_in(F, '$sl'(N), _), cpp_reads_value(Body, N, odr).
 cpp_reads_value(T, _, _) :- \+ compound(T), !.
+cpp_reads_value(T, _, _) :- functor(T, F, _), memberchk(F, [sizeof, sizeof_type, alignof, alignof_expr, alignof_type, decltype, noexcept_expr]), !.   % an unevaluated operand reads nothing (1.6.214)
 cpp_reads_value(id(N0), N, C) :- !, ( N0 == N -> C == val ; true ).
 cpp_reads_value(lambda(Caps, _, _, B), N, _) :- !, \+ ( is_list(Caps), member(Cp, Caps), ( Cp = cap(_, N0) ; Cp = cap(_, N0, _) ), N0 == N ), cpp_reads_value(B, N, odr).
 cpp_reads_value(bin(_, A, B), N, _) :- !, cpp_reads_value(A, N, val), cpp_reads_value(B, N, val).
