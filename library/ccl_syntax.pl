@@ -7179,7 +7179,7 @@ ccl_up_stmt(for(L, I, C, St, B), Ns, F) :- !, ( I = decl(_, Vs) -> ccl_up_vars(V
 ccl_up_stmt(for_each(L, _, R, B), Ns, F) :- !, ccl_up_say(R, 'expression', L, Ns, F), ccl_up_stmt(B, Ns, F).
 ccl_up_stmt(declaration(L, _, _, Vs), Ns, F) :- !, ccl_up_vars(Vs, L, Ns, F).
 ccl_up_stmt(_, _, _).
-ccl_up_vars(Vs, L, Ns, F) :- forall(member(var(_, T, I), Vs), ( ccl_up_say(T, 'declaration type', L, Ns, F), ( I == none -> true ; ccl_up_say(I, 'initializer', L, Ns, F) ) )).
+ccl_up_vars(Vs, L, Ns, F) :- forall(member(var(N, T, I), Vs), ( ccl_up_say(T, 'declaration type', L, Ns, F), ( I == none -> true ; ( atom(N), sub_atom(N, 0, 1, _, '$') -> W = 'expression' ; W = 'initializer' ), ccl_up_say(I, W, L, Ns, F) ) )).   % (a range's list is an expression)
 ccl_up_say(T, W, L, Ns, F) :- findall(N, ccl_up_in(T, Ns, N), Us0), ( Us0 == [] -> true ; ccl_up_once(Us0, Us), ( Us = [N] -> Ps = [W, ' contains unexpanded parameter pack \'', N, '\''] ; Us = [A, B] -> Ps = [W, ' contains unexpanded parameter packs \'', A, '\' and \'', B, '\''] ; Us = [A, B|_], Ps = [W, ' contains unexpanded parameter packs \'', A, '\', \'', B, '\', ...'] ), length(Us0, K), ccl_refuse_on(F, L, Ps, up(T, K)) ).
 ccl_up_once([], []).
 ccl_up_once([N|Ns], [N|Us]) :- findall(M, ( member(M, Ns), M \== N ), Ns1), ccl_up_once(Ns1, Us).
