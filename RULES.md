@@ -7005,6 +7005,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `textorder.pl`, a macro's C text whose first function calls the second. The driver gate holds twenty forms at C17,
   among them a parameter's bound before the parameter, two at C23 and the store's round. Reader 201. (1.1.2, 1.6.9,
   1.6.14)
+- ... IN C EACH USE IS AN ERROR AND THE NAME HAS NO TYPE THERE (1.6.214; `ccl_use_told/3`, `ccl_early_fns/1`, `ir_early/1`): `counter = counter + 1;` before `int counter;` is two errors, where a line had one a name, and what stands around the
+  name has no word by the type that the file gives it further on: `if (later)` before `int later(void)` said that a function's address is always true. A block's own local of the name is its own. Not done: a member of a record that the file
+  completes further on, `p->x`, is taken. `earlyuse1.c`.
 - ... AND IN C++ (1.6.70; [basic.lookup.general]/1, [basic.lookup.unqual]/4, [class.mem.general]/7,
   [temp.res.general]/6; `ccl_uses_open/1`, `ccl_use_known/1`, `ccl_use_tmpl/1`, `ccl_use_in_tmpl/0`,
   `ccl_use_lit_arg/1`, `ccl_primary_//3`): the program's file read as C++ is watched as C's is, and a bare name that a

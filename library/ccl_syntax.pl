@@ -2916,7 +2916,7 @@ ccl_uses_check(File) :- ccl_macro_late_check, nb_setval('$ccl_use_soft_file', Fi
     findall(N-L, ( member(use(dep, N, L), Us), ccl_use_later(call, N) ), DL), nb_setval('$ccl_dep_later', DL),
     ( nb_current('$ccl_seen_all', SA) -> true ; SA = [] ),   % ... and a call that a later overload would take (1.6.72, ccl_call_seen/2)
     findall(N-L-PsL-All, ( member(seen(N, L, PsL), SA), findall(Ps, ( ccl_tab_member('$ccl_gscope', N, T), nonvar(T), T = fn(_, Ps, _) ), All), \+ forall(member(Ps1, All), ( member(P0, PsL), P0 =@= Ps1 )) ), CS0), sort(CS0, CS), nb_setval('$ccl_call_sees', CS),   % ... a template's dependent call that only a later declaration names, for its instance (1.6.71, cpp_dep_unfound/2)
-    (   ccl_uses_first_later(Us, use(K, N, L)) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ( ccl_rc_on -> ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Us, use(K, N, L), File) ; throw(error(refusal(M, here(File, L)), _)) ) ; true ).
+    (   ccl_uses_first_later(Us, use(K, N, L)) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ccl_use_told(K, Us, Pv), ( ccl_rc_on -> ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Us, use(K, N, L), File) ; throw(error(refusal(M, here(File, L)), _)) ) ; true ).
 %% ... AND CLANG'S CORRECTION TO printf (1.6.199; its CorrectTypo, by the edit distance over the names in scope): `println("x")' and
 %% `print("x")' before the program's own println, where <stdio.h> declares printf, say `; did you mean 'printf'?' in C++, where the
 %% function's one named parameter fits the call's count, and in C a note of any count, and the note of printf's declaration. `rint' of
@@ -2925,8 +2925,11 @@ ccl_use_near(N, K, L) :- ( memberchk(N, [print, println]), ( ccl_lang(cpp) -> K 
 ccl_use_nearest(macro, N, L0, M0, M, nearest(C)) :- nb_getval('$ccl_use_nearest', Ns), ( ccl_line_plain(L0, _, L) -> true ; L = L0 ), memberchk(near(N, L, C), Ns), !, ( ccl_lang(cpp) -> atomic_list_concat([M0, '; did you mean ''', C, '''?'], M) ; M = M0 ).
 ccl_use_nearest(_, _, _, M, M, _).
 %% ... each such use where the build goes on (1.6.196): a value's every time, a call's once a name
-ccl_uses_rest(Us, U, File) :- append(_, [U|Rest], Us), !, ( ccl_uses_first_later(Rest, U1), U1 = use(K, N, L) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Rest, U1, File) ; true ).
+ccl_uses_rest(Us, U, File) :- append(_, [U|Rest], Us), !, ( ccl_uses_first_later(Rest, U1), U1 = use(K, N, L) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ccl_use_told(K, Rest, Pv), ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Rest, U1, File) ; true ).
 ccl_uses_rest(_, _, _).
+%% ... in C two values of a name on one line are two errors (1.6.214), `counter = counter + 1;' before `int counter;': one was said a line
+ccl_use_told(value, Us, use(K)) :- ccl_lang(c), !, length(Us, K).
+ccl_use_told(_, _, _).
 ccl_uses_first_later([use(call, N, L)|Us], V) :- ccl_use_soft(N, L), !, ccl_uses_first_later(Us, V).
 ccl_uses_first_later([U|Us], V) :- U = use(K, N, L), ( ( ccl_use_later(K, N) ; memberchk(K, [call, value]), ccl_friend_any(N), \+ ( K == call, \+ ccl_friend_named(N), ccl_adl_seen_at(N, L) ) ), \+ ( K == call, ccl_friend_named(N), ccl_friend_adl(N, L) ), \+ ( K == call, ccl_friend_defined(N, L) ) -> V = U ; ccl_uses_first_later(Us, V) ).
 %% ... a call before the declaration of a function whose result is an int, where the flags take C's implicit declaration (1.6.214): `int r = foo(3);' before `int foo(int x)
@@ -3025,6 +3028,10 @@ ccl_implicit_calls(unit(Is0), unit([declaration(0, extern, base([], [int]), [var
     findall(N, ( member(use(call, N, UL), A), atom(N), ccl_use_later(call, N), \+ ( ccl_use_soft(N, UL), ccl_tab_find('$ccl_gscope', N, fn(R0, _, _)), catch(ccl_resolve_type(R0, base(_, [int])), _, fail) ), \+ catch(dr_lib_fn(N, _, _), _, fail) ), Ns0), sort(Ns0, Ns), Ns \== [], !,
     T = fn(base([], [int]), [], true), ccl_declare('$implicit', T), ccl_implicit_items(Is0, Ns, Is, _).
 ccl_implicit_calls(U, U).
+%% ... AND A VALUE THAT A FUNCTION NAMES BEFORE THE FILE DECLARES IT HAS NO TYPE THERE (1.6.214): the lowering held it to the later line's, so that `if (later) ...' before `int later(void)' said that a function's address is always
+%% true, after its error. Each function's line with the names that it uses so, which the lowering leaves out of its words (ir_early/1)
+ccl_early_fns(unit(Is)) :- ( ccl_lang(c), nb_current('$ccl_reading', []), ccl_rc_on, nb_current('$ccl_uses_all', A), findall(N-L, ( member(use(value, N, L), A), integer(L), ccl_use_later(value, N) ), Us), Us \== []
+    -> findall(FL, ( member(function(FL, _, _, _, _, _, B), Is), integer(FL), B \== none ), Ls0), sort(Ls0, Ls), findall(F-N, ( member(N-L, Us), findall(X, ( member(X, Ls), X =< L ), Xs), Xs = [_|_], last(Xs, F) ), Es0), sort(Es0, Es) ; Es = [] ), nb_setval('$ccl_early', Es).
 ccl_implicit_items([], Ns, [], Ns).
 ccl_implicit_items([I0|Is0], Ns0, [I|Is], Ns) :-
     (   I0 = include(L, S, file(P, H, unit(Js0))) -> ccl_implicit_items(Js0, Ns0, Js, Ns1), I = include(L, S, file(P, H, unit(Js)))
