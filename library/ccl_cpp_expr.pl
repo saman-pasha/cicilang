@@ -100,6 +100,10 @@ cpp_expr(Ctx, this, _) :- cpp_closure_uncaptured(Ctx, _, K), !, cpp_unthis_refus
 cpp_expr(Ctx, this, E) :- nb_current('$cpp_uneval', yes), cpp_closure_unthis(Ctx, EC, K), !, ( K == member -> cpp_null_object(EC, E) ; cpp_unthis_words(K, this, W), cpp_refuse_prog(W) ).   % ... unevaluated, typed (1.6.31)   % ... AND IN A LAMBDA THAT CAPTURED NO `this' (1.6.29), below
 cpp_expr(_, this, id(this)) :- !.
 cpp_expr(_, E, E) :- \+ compound(E), !.
+%% A LOCAL OBJECT THAT IS NO FUNCTION HIDES THE FILE'S FUNCTION OF ITS NAME IN A CALL TOO (1.6.218; [basic.lookup.unqual]/1, [expr.call]/1): `int f = 3; f(3);' beside
+%% `int f(int)' called the file's f, with no word, the lowering's road for a path's call whose name is flat (ir_call/4); the program's own term is asked here
+cpp_expr(_, call(id(F), _), _) :- atom(F), nb_current('$cpp_in_lib', no), ccl_fr_find('$ccl_scope', F, LT), nonvar(LT), catch(ccl_gdeclared(F, GT), _, fail), nonvar(GT), GT = fn(_, _, _),
+    ccl_unref(LT, LT1), catch(ccl_resolve_type(LT1, R), _, fail), ( ccl_is_arith(R) -> true ; R = arr(_, _) -> true ; R = ptr(_, _), \+ ir_callable_type(R) ), catch(ir_val_text(id(F), LT1, B), _, fail), !, cpp_refuse_prog(not_callable(B)).
 cpp_expr(Ctx, call(addr(id(N)), As), E) :- atom(N), nb_current('$cpp_in_lib', no), '$cpp_consteval'(N), \+ cpp_local(N), !, cpp_expr(Ctx, call(id(N), As), E).   % `(&sq)(4)', an immediate invocation (1.6.196)
 cpp_expr(Ctx, id(N), E) :- cpp_block_used(Ctx, N), !, cpp_expr(none, id(N), E).
 cpp_expr(Ctx, id(N), E) :- !,
