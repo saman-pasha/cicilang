@@ -6584,17 +6584,6 @@ ir_call(id(B), [A, C, R], V, base([], [bool])) :- ccl_overflow_builtin(B, Op), !
 %% FLT_ROUNDS (C 5.2.4.2.2/8, C23 5.2.5.3.3; 0.194): `__builtin_flt_rounds()', the CURRENT rounding direction, as clang's
 %% <float.h> reads it -- LLVM's own intrinsic, which fesetround moves; it was the constant 1
 ir_call(id('__builtin_flt_rounds'), [], V, base([], [int])) :- !, ir_note_extern('llvm.get.rounding', raw('declare i32 @llvm.get.rounding()')), ir_fresh(V), ir_ins([V, ' = call i32 @llvm.get.rounding()']).
-%% CLANG'S SOURCE-LOCATION BUILTINS IN C (0.201): `__builtin_FILE()', `__builtin_FILE_NAME()', `__builtin_LINE()',
-%% `__builtin_COLUMN()' and `__builtin_FUNCTION()' answer their own place, which no default argument moves in C (the
-%% desugaring's cpp_srcloc_value/3 in C++): the file the compiler was given and its base name, the builtin's line and column
-%% found in the statement's text (cpp_srcloc_place/5), the function's name
-%% (1.6.218: in a header of the program's own the header, which was the file that the compiler was given)
-ir_call(id(B), [], V, T) :- cpp_srcloc_builtin(B, K), !, nb_getval('$ir_line', L00), nb_getval('$ir_fn', D), ir_word_file(D, HP), ( HP == none -> cpp_srcloc_file(L00, File, L0) ; File = HP, L0 = L00 ),
-    ( catch(cpp_srcloc_place(File, L0, tok(B, call), Line, Col), _, fail) -> true ; Line = L0, Col = 1 ),
-    (   K == line -> format(atom(V), '~w', [Line]), T = base([], [unsigned])
-    ;   K == column -> format(atom(V), '~w', [Col]), T = base([], [unsigned])
-    ;   ( K == file -> pp_file_shown(File, A) ; K == file_name -> atomic_list_concat(Ps, '/', File), last(Ps, A) ; nb_getval('$ir_fn', A) ),
-        ccl_atom_bytes(A, Cs), ir_expr(str(Cs), V, _, _), T = ptr([], base([const], [char])) ).
 %% `__builtin_unreachable()' -- C23's `unreachable()' in <stddef.h> -- is LLVM's terminator of that name
 ir_call(id('__builtin_unreachable'), [], none, base([], [void])) :- !, ( nb_current('$san', on) -> san_unreachable(unreachable, builtin_unreachable) ; true ), ir_end(['unreachable']).
 %% THE TRAPS (1.6.10; ccl_trap_builtin/4): `__builtin_trap()' is LLVM's `llvm.trap', which does not return, and its block ends
@@ -7814,6 +7803,7 @@ ir_ext_swizzle(E, N, T, Is) :- atom(N), catch(ccl_type_of(E, T0), _, fail), nonv
 ir_lval(E, Slot, T) :- ir_lval(E, Slot, T, _).
 ir_lval(E, Slot, T, LL) :- nb_current('$ir_xcols', on), !, ir_xenter(E, S), ( ir_lval_(E, Slot, T, LL) -> ir_xleave(S) ; ir_xleave(S), fail ).   % -g: as ir_expr/4 (0.242)
 ir_lval(E, Slot, T, LL) :- ir_lval_(E, Slot, T, LL).
+ir_lval_(E, Addr, T, LL) :- \+ ( E = id(N), ir_lookup(N, _) ), ccl_literal_type(E, T), !, ir_expr(E, Addr, _, _), ir_type(T, LL).   % a literal, and the function's own name, a place: its array (1.6.218; C17 6.5.1/4), `&"abc"' was `cannot take the address of an rvalue'
 ir_lval_(id(N), Addr, T, LL) :- !, ( ir_lookup(N, loc(Addr0, T00)) -> true ; ir_enum_name(N) -> ir_fail(address_of_rvalue(int)) ; ir_undeclared(N) ), ir_deprecated_use(N, Addr0, T00), ir_tlsw_addr(N, T00, Addr0, Addr1), ir_ref_slot(Addr1, T00, Addr, T0), ccl_resolve_type(T0, T), ir_type(T, LL).
 ir_lval_(scoped(_, N), Addr, T, LL) :- !, ir_lval(id(N), Addr, T, LL).
 ir_lval_(global_fn(N), Addr, T0, ptr) :- !, ccl_gdeclared(N, T0), ir_gname(N, T0, S), atom_concat('@', S, Addr), ir_note_extern(S, T0).   % ... and its address (1.6.34)
@@ -11462,6 +11452,9 @@ ir_gconst(nullptr, T, Z) :- nonvar(T), ( ir_data_memptr(T) -> Z = -1 ; ccl_resol
 ir_gconst(nullptr, _, null) :- !.
 ir_gconst(neg(int(N)), _, M) :- !, M is -N.
 ir_gconst(scoped(_, N), E, C) :- atom(N), !, ir_gconst(id(N), E, C).   % C++'s qualified name is its bare name here too (1.6.214): `static void (*const bye)(int) = std::exit;' was `not lowered yet: global_init(scoped([std],exit))'
+%% THE FUNCTION'S OWN NAME IN A STATIC LOCAL'S INITIALIZER (1.6.218; C17 6.4.2.2): `static const char *s = __func__;' was `not
+%% lowered yet: global_init(id('__func__'))', and `__func__ + 1' and `&__func__[1]' with it. It is a literal of the name's text
+ir_gconst(E, T, C) :- ir_gfn_name(E, N, S, E1), \+ ir_static_local_sym(N, _, _), ccl_func_name(N), !, ir_own_name(N, F), ccl_atom_bytes(F, S), ir_gconst(E1, T, C).
 ir_gconst(id('__cxa_pure_virtual'), _, '@__cxa_pure_virtual') :- ccl_lang(cpp), \+ catch(ccl_declared('__cxa_pure_virtual', _), _, fail), !, ir_note_extern('__cxa_pure_virtual', raw('declare void @__cxa_pure_virtual()')).   % a table's pure slot (1.6.172, cpp_slot_none/4)
 ir_gconst(id(N), _, Ref) :- ccl_declared(N, T), ccl_resolve_type(T, fn(_, _, _)), !, ir_gname(N, T, S), atom_concat('@', S, Ref), ir_note_extern(S, T).   % a function's address (a C++ table)
 ir_gconst(cast(T, E), _, Text) :- ir_data_memptr(T), !,   % a pointer to a data member as a constant (0.161): the desugaring's offset, a `long' literal (cpp_member_address/3), or a null pointer constant's -1; `int C::*g = &C::a;' was refused, global_init
@@ -11537,6 +11530,10 @@ ir_gconst(E, _, _) :- ir_ginit_undeclared(E, N), !, ( nb_getval('$ir_fn', file),
 %% at file scope and in a static local were `not lowered yet: global_init(...)'; an element's of an array literal is none, `((int[]){1, 2})[1]'
 ir_gconst(E, T, C) :- ccl_lang(c), compound(E), E \= init(_), catch(ir_glit_fold(E, E1), _, fail), E1 \== E, !, ir_gconst(E1, T, C).
 ir_gconst(E, _, _) :- ir_gconst_refuse(E).
+%% ... the name N that a constant is or that it goes into, and the constant with the text S for it
+ir_gfn_name(id(N), N, S, str(S)) :- atom(N).
+ir_gfn_name(bin('+', A, K), N, S, bin('+', A1, K)) :- A = id(_), ir_gfn_name(A, N, S, A1).
+ir_gfn_name(addr(index(A, K)), N, S, addr(index(A1, K))) :- A = id(_), ir_gfn_name(A, N, S, A1).
 %% ... of a constant, an integer's or a floating one's
 ir_gtruth_const(E, C) :- ( catch(( ccl_type_of(E, T), ir_fp_global(T, _) ), _, fail) -> catch(ir_fp_value(E, V), _, fail), number(V) ; catch(ccl_const_eval(E, V), _, fail) ), ( V == big('0') -> C = 0 ; number(V), V =:= 0 -> C = 0 ; C = 1 ).
 %% ... the offset of the base that T points at in the class whose object's address E is
@@ -11581,7 +11578,7 @@ ir_sizeof_div_warn(E, R) :- ir_sizeof_operand_type(E, LT), ( R = sizeof_type(RT)
     ;   LR = arr(_, ET), ccl_resolve_type(ET, ER), \+ ER = arr(_, _), \+ ir_plain_char(ER), ccl_size_of(ET, ES), ccl_size_of(RT, RS), ES =\= RS
     ->  ir_type_aka(ET, ETx), ir_type_aka(RT, RTx), ( RK == type -> ir_type_text(RT, RTp) ; RTp = expr ), ir_sizeof_decl_note(Nm, Note), ir_kw_warn(sizeof_arr_div(Nm, ETx, RTx, RTp, Note), L)
     ;   true ).
-ir_sizeof_operand_type(E, T) :- functor(E, K, 1), ccl_string_kind(K), ccl_type_of(E, ptr(_, ET)), !, T = arr(none, ET).   % A STRING LITERAL IS AN ARRAY OF ITS ELEMENTS (1.6.182), no pointer: `sizeof(L"ab") / sizeof(L'a')' said the pointer's word, its decayed type a pointer to the char's, and `sizeof(L"ab") / sizeof(short)' no array's
+ir_sizeof_operand_type(E, T) :- ccl_literal_type(E, arr(_, ET)), !, T = arr(none, ET).   % A STRING LITERAL IS AN ARRAY OF ITS ELEMENTS (1.6.182), no pointer: `sizeof(L"ab") / sizeof(L'a')' said the pointer's word, its decayed type a pointer to the char's, and `sizeof(L"ab") / sizeof(short)' no array's
 ir_sizeof_operand_type(E, T) :- ccl_type_of(E, T0), T0 \== unknown, ccl_unref(T0, T).
 ir_plain_char(base(_, S)) :- is_list(S), memberchk(char, S).
 %% ... the operand's declaration, for the note: a local's line, a parameter's place in its function, a global's line
@@ -12271,8 +12268,10 @@ ir_join(Xs, Sep, A) :- atomic_list_concat(Xs, Sep, A).
 %% C'S `__PRETTY_FUNCTION__' (0.166), as clang spells it: the result, the name and the parameters' types, `(void)' for a
 %% prototype of none -- C23's `()' is one, an earlier level's is not, and the function's type says which (0.302: the mark
 %% of no prototype, ccl_empty_params/1; the definition's line was read for it), gcc's is the name alone, `__func__'
-ir_c_pretty(T) :- \+ ccl_lang(cpp), nb_current('$ir_fsig', c(Ret, Name, Ps, V)), atom(Name),
+ir_c_pretty(T) :- nb_current('$ir_fsig', Sig), ir_c_pretty(Sig, T).
+ir_c_pretty(c(Ret, Name, Ps, V), T) :- \+ ccl_lang(cpp), atom(Name),
     cpp_pf_ret(Ret, RT),
-    (   Ps == [], V \== true -> ( V == q(false, [noproto]) -> PT = '()' ; PT = '(void)' )
+    (   V == q(false, [noproto]) -> PT = '()'   % an old-style definition's too (1.6.218): `int old(a, b) int a, b;' is `int old()', clang's, and was `int old(int, int)'
+    ;   Ps == [], V \== true -> PT = '(void)'
     ;   cpp_pf_params(Ps, V, [], PT) ),
     atom_concat(Name, PT, D), cpp_pf_with_ret(RT, D, T).

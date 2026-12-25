@@ -138,8 +138,7 @@ cpp_tc_mark_args(T, Cs) :- T =.. [_|As], forall(member(A, As), cpp_tc_mark(A, Cs
 %% arguments are all literals -- another call waits for its arguments' types --, that no declaration of the unit, no class, template
 %% or namespace names and that stands in the whole item in no other place than as a value: a declarator's, a member's, a parameter's,
 %% a binding's, a capture's and a label's name are the item's own. A class with a base that is no template-id of its own parameters
-%% is not asked, the name may be the base's, a local one's among them; where the program has a using-directive, a block's too, a
-%% name that anything in the unit declares is let pass
+%% is not asked, the name may be the base's, a local one's among them
 cpp_tmpl_names(Units) :- findall(L-Q, ( member(unit(Is), Units), findall(I, ( member(I, Is), I \= include(_, _, _) ), Js), cpp_tmpl_text(Js, [], P, T, L0), cpp_tmpl_unknown(P, T, L0, Q, L) ), Us), Us \== [], !, ( ir_rc_on -> forall(member(U, Us), cpp_tmpl_say(U, pend)) ; Us = [U|_], cpp_tmpl_say(U, throw) ).   % each one, where the build goes on
 cpp_tmpl_names(_).
 cpp_tmpl_say(L-Q, K) :- nb_setval('$cpp_line', L), ( ccl_line_plain(L, H, L1) -> nb_setval('$ir_fail_file', H) ; L1 = L ), E = error(not_lowered(undeclared_use(Q)), where(file, line(L1))), ( K == throw -> throw(E) ; ir_rc_pend(E, file), nb_getval('$ir_rc_tmpl', Ss), nb_setval('$ir_rc_tmpl', [L-Q|Ss]), nb_setval('$ir_fail_file', none) ).
@@ -159,7 +158,6 @@ cpp_tmpl_value(T, L0, N, L) :- compound(T), arg(1, T, A1), ( integer(A1), A1 > 0
     ;   T = call(id(_), As), is_list(As), \+ forall(member(A, As), ccl_use_lit_arg(A)) -> member(A, As), cpp_tmpl_value(A, L1, N, L)
     ;   arg(_, T, A), cpp_tmpl_value(A, L1, N, L) ).
 cpp_tmpl_own(T, Q) :- compound(T), T \= id(_), ( arg(_, T, A), A == Q -> true ; arg(_, T, A), cpp_tmpl_own(A, Q) ), !.
-cpp_tmpl_keyed(T, DQ) :- compound(T), arg(_, T, A), ( atom(A) -> sub_atom(A, _, _, 0, DQ) ; cpp_tmpl_keyed(A, DQ) ), !.   % ... by a namespace's key, `_GLOBAL__N_1.deep.dq'
 %% ONE OF SEVERAL OVERLOADS DECLARED noexcept AND DEFINED IN ANOTHER UNIT (1.6.196; [except.spec]/5): `int f(int) noexcept; int f(double);' -- a call of
 %% f(int) where a destructor waits was an invoke, clang++'s a call: the reader's set holds a name alone (`'$ccl_nxs''), so each declaration's
 %% name and parameters are kept (`'$ccl_nxkeys'') and its emitted name joins the functions that throw nothing
@@ -662,7 +660,7 @@ cpp_member_line_params(ctor(L, _, Ps, _, _), L, Ps).
 %% temporary where a constructor took the default -- clang++'s `non-const lvalue reference to type 'int' cannot bind to a
 %% temporary of type 'int'' and `... cannot bind to a value of unrelated type 'int'', whether a constructor takes it or not
 cpp_ref_default_members_check(L, Ms) :-
-    ( nb_getval('$cpp_in_lib', no), is_list(Ms) -> forall(( member(default_init(N, I), Ms), atom(N), member(member(T, N, _), Ms) ), ( cpp_member_line(L, N, T, ML), cpp_at_line(ML, cpp_ref_init_check(T, I)) )) ; true ).
+    ( nb_getval('$cpp_in_lib', no), is_list(Ms) -> forall(( member(default_init(N, I), Ms), atom(N), member(member(T, N, _), Ms), \+ cpp_auto_result(T) ), ( cpp_member_line(L, N, T, ML), cpp_at_line(ML, cpp_ref_init_check(T, I)) )) ; true ).
 %% ... AND ONE OF TWO USER CONVERSIONS ([dcl.fct.default]/1, [over.best.ics]/4; 1.6.114): `void f(Plain p = Tag{6})' and `void
 %% f(const Plain &p = Tag{6})' over `Plain(int)' and `Tag::operator int()' are clang++'s `no viable conversion from 'Tag' to
 %% 'Plain'' (or `'const Plain'') at the declaration's line, the default walked unevaluated (cpp_copy_init_users/4); each built

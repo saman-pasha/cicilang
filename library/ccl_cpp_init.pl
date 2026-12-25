@@ -273,7 +273,7 @@ cpp_prvalue_cast_class(tmpl(X, Args), _, _, C) :- atom(X), catch(cpp_class_of_ty
 cpp_static_ref(Ctx, T0, I0, T, How) :- nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), nonvar(I0), I0 \== none,
     ( I0 = ctor([X0]) -> true ; I0 = init([item([], X0)]), X0 \= init(_), \+ cpp_list_ref_target(T0) -> true ; I0 = '$cpp_walked'(X0) -> true ; X0 = I0 ), X0 \= init(_),
     ( I0 = '$cpp_walked'(_) -> I1 = X0 ; catch(cpp_unevaluated(cpp_expr(Ctx, X0, I1)), error(not_lowered(_), _), fail) ),
-    ( cpp_has_auto(T0) -> ccl_type_of(I1, IA), IA \== unknown, cpp_auto_deduce(T0, IA, T1), cpp_fwd_auto(T0, I1, T1, T) ; catch(cpp_type(T0, T), _, fail) ),
+    ( cpp_has_auto(T0) -> cpp_auto_source(T0, I1, IA), IA \== unknown, cpp_auto_deduce(T0, IA, T1), cpp_fwd_auto(T0, I1, T1, T) ; catch(cpp_type(T0, T), _, fail) ),
     \+ cpp_enumerator_name(I1), ccl_type_of(I1, IT0), IT0 \== unknown, ccl_unref(IT0, IT1), ccl_resolve_type(IT1, IT), ccl_unref(T, TT0), ccl_resolve_type(TT0, TT),
     (   ( cpp_bitfield_width(I1, _) ; ir_string_literal(I1), TT = ptr(_, _) ) -> ccl_strip_quals(TT0, XT), How = temp(XT)   % a bit-field's value, a temporary's ([dcl.init.ref]/5.4)
     ;   cpp_prvalue_member(I1), \+ cpp_record_type(TT) -> ccl_strip_quals(TT0, XT), How = temp(XT)   % a member of a call's value: its value kept, `const int &m = mp().y;'
@@ -316,6 +316,7 @@ cpp_static_ref_named(id(X), E) :- atom(X), '$cpp_rt_ref'(X, E), E \== none, !.
 cpp_static_ref_named(member(E0, F), member(E, F)) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(index(E0, K), index(E, K)) :- !, cpp_static_ref_named(E0, E).
 cpp_static_ref_named(deref(addr(E0)), E) :- !, cpp_static_ref_named(E0, E).
+cpp_static_ref_named(X, E) :- ( X = ccast(_, T, E0) ; X = cast(T, E0) ), nonvar(T), ( T = ref(_, T1) ; T = rref(_, T1) ), catch(ccl_type_of(E0, IT0), _, fail), IT0 \== unknown, ccl_unref(IT0, IT), ccl_resolve_type(T1, A0), ccl_resolve_type(IT, B0), ccl_strip_quals(A0, A), ccl_strip_quals(B0, B), A == B, !, cpp_static_ref_named(E0, E).   % a cast to a reference to its own type (1.6.218; [expr.static.cast]/3): `int &&rr = static_cast<int &&>(g);' was `not lowered yet: global_init(ccast(...))'
 cpp_static_ref_named(E, E).
 cpp_static_ref_note(N, T0, I0) :- ( atom(N), I0 \== none, cpp_ref_written(T0, T1), cpp_static_ref_value(I0, X0), X0 \= init(_), catch(cpp_unevaluated(cpp_expr(none, X0, I1)), error(not_lowered(_), _), fail), cpp_lvalue(I1),
       catch(cpp_type(T1, T), _, fail), ccl_unref(T, TT0), ccl_resolve_type(TT0, TT), ccl_type_of(I1, IT0), IT0 \== unknown, ccl_unref(IT0, IT1), ccl_resolve_type(IT1, IT), cpp_static_ref_binds(TT, IT), cpp_static_ref_named(I1, E) -> assertz('$cpp_rt_ref'(N, E)) ; true ).
@@ -835,7 +836,7 @@ cpp_vars(_, [], []).
 cpp_vars(Ctx, [var(N0, fn(R0, Ps, V), I0)|Vs], [var(N, fn(R, Ps1, V), I)|Ws]) :- !, ( nonvar(I0), I0 = deleted(_) -> I = delete ; I = I0 ), cpp_type(R0, R), cpp_plain_params(Ps, Ps1),   % a reason the C passes never see (0.257)
     ( N0 = operator(Op), Ctx == none, \+ cpp_alloc_op(Op), Op \= conv(_), catch(cpp_free_operator(Op, Ps, F), _, fail), atom(F) -> cpp_fn_name(F, Ps, no, N) ; N = N0 ), cpp_vars(Ctx, Vs, Ws).   % A FREE OPERATOR'S DECLARATION BY ITS OPERATOR'S NAME (1.6.148): `bool operator==(const H &, const H &);' before its definition reached the lowering as `operator(==)' -- `not lowered yet: member_of_class(operator(==))'
 cpp_vars(Ctx, [var(N, T0, I)|Vs], [var(N, T, I1)|Ws]) :- cpp_type(T0, T1a), cpp_expr(Ctx, I, I10c), cpp_auto_early(T1a, I, I10c, T1), cpp_scalar_ctor(I10c, T1, I10), ( cpp_direct_null_bool(I, T1) -> true ; cpp_value_init_braces(I) -> true ; cpp_scalar_item(I10, T1, I10s), cpp_enum_written_call(T0, ( I = init([item([], _)]), \+ cpp_copy_listed(N, item) -> cpp_enum_list_call(cpp_init_int_ptr(N, T1, I10s)) ; cpp_enum_raw_call(I, cpp_init_int_ptr(N, T1, I10s)) )) ), ( I10 = init([item(_, X10)]) -> cpp_braced_narrow(I10, T1, X10) ; true ), cpp_enum_written_call(T0, cpp_raw_items_call(I, cpp_init_convs(T1, I10, I11))), cpp_set_value(I11, T1, I1),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168); an overload set chosen by the type (cpp_set_value/3, 0.181)
-    ( cpp_has_auto(T1), I1 \== none -> ( T1 = base(DQ, [auto]), memberchk(decltype_auto, DQ), cpp_decltype_auto_of(I1, T) -> true ; ccl_type_of(I1, IT), IT \== unknown -> cpp_auto_deduce(T1, IT, T) ; cpp_refuse(0, auto(N)) ), ( atom(N), ccl_locals([]) -> ccl_gdeclare([N-T]), ccl_tables_changed ; true ) ; T = T1 ),   % a namespace-scope `auto' object, `inline constexpr auto twice = fn{};' ([dcl.spec.auto]: deduced from its initializer), where the lowering met `auto'
+    ( cpp_has_auto(T1), I1 \== none -> ( T1 = base(DQ, [auto]), memberchk(decltype_auto, DQ), cpp_decltype_auto_of(I1, T) -> true ; cpp_auto_source(T1, I1, IT), IT \== unknown -> cpp_auto_deduce(T1, IT, T) ; cpp_refuse(0, auto(N)) ), ( atom(N), ccl_locals([]) -> ccl_gdeclare([N-T]), ccl_tables_changed ; true ) ; T = T1 ),   % a namespace-scope `auto' object, `inline constexpr auto twice = fn{};' ([dcl.spec.auto]: deduced from its initializer), where the lowering met `auto'
     cpp_vars(Ctx, Vs, Ws).
 %% ... AND AN `auto' UNDER A POINTER IS DEDUCED BEFORE THE INITIALIZER IS HELD TO THE TYPE (1.6.172; [dcl.type.auto.deduct]/4): `auto *p =
 %% &g;', `const auto *p = &g;', `auto **pp = &gp;', `auto *const p = &g;', `auto *p = arr;' and `auto *p = f;' at namespace scope
@@ -928,6 +929,7 @@ cpp_static_decl(L0, C, N, T0, D) :- cpp_static_name(C, N, Name), cpp_resolved_ty
     ;   cpp_static_dynamic(C, N, T, ED, TC) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_dynamic_init(C, linkonce, Name, T, TC, ED)   % its own initializer's form, not the written one's (1.6.214): `static inline const D f = D(two());' was defined nowhere
     ;   \+ cpp_sinit(C, N, _), catch('$cpp_sinline'(C, N), _, fail) -> D = declaration(L, linkonce, T, [var(Name, T, none)]), cpp_static_default_init(C, Name, T)   % an inline one with no initializer (0.218, below)
     ;   cpp_static_late_items(L, C, N, Name, T, D) -> true
+    ;   cpp_static_reference(L, C, N, Name, T, Ds, D) -> nb_setval('$cpp_static_refused', Ds)
     ;   D = declaration(L, extern, T, [var(Name, T, none)]) ).
 %% A STATIC DATA MEMBER'S BOUND BY ITS DEFINITION, an instance's (1.6.214; [dcl.array]/8): `template <class T> int R<T>::k[] = {1, 2, 3};'
 cpp_static_sized(C, N, Name, T0, T) :- T0 = arr(none, _), nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, E), ccl_sized_by_init(T0, E, T), T = arr(int(_), _), !, ccl_gdeclare([Name-T]), ccl_tables_changed.
@@ -936,6 +938,10 @@ cpp_static_sized(_, _, _, T, T).
 %% {1, two()};' were declared and defined nowhere, the link's error; each is made as a namespace's are, in the class's scope and with its access
 cpp_static_late_items(L, C, N, Name, T, declaration(L, linkonce, T, [var(Name, T, I)])) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, E), E = init(_),
     cpp_in_class(C, cpp_with_access_scope(C, cpp_expr(C, E, E1))), cpp_dynamic_scalars(L, C, linkonce, T, [var(Name, T, E)], [var(Name, T, E1)], [var(_, _, I)]).
+%% ... AND A STATIC REFERENCE INITIALIZED IN ITS CLASS (1.6.218; [class.static.data]/4, an inline variable's definition): `static constexpr int
+%% (&a)[3] = arr;' and `static inline const char (&k)[3] = "xy";' were declared and defined nowhere, the link's error. Each is made as a namespace's
+%% reference is, in the class's scope, the temporaries that it is bound to before it
+cpp_static_reference(L, C, N, Name, T, Ds, D) :- nb_getval('$cpp_in_lib', no), ( T = ref(_, _) ; T = rref(_, _) ), \+ cpp_lib_class(C), cpp_sinit(C, N, I), cpp_static_elems(L, linkonce, T, C, Name, T, I, Out), append(Ds, [D], Out), !.
 %% A STATIC DATA MEMBER THAT IS AN ARRAY OF A CLASS WITH CONSTRUCTORS (1.6.214; [dcl.init.aggr]/4, [class.static.data]/3): each item is its element's
 %% argument, as a global's is, in the class's scope and with its access -- `const S H::u[2] = {8, 9};', `S Q<T>::a[2] = {7, 8};', `static inline S w[2] = {3, 4};'
 cpp_static_elem_items(C, N, T, I) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_sinit(C, N, I), I = init(_), ( catch(( ccl_resolve_type(T, arr(_, _)), cpp_elem_class(T, EC) ), _, fail), cpp_has_ctors(EC) -> I = init([_|_]) ; catch(cpp_in_class(C, cpp_fill_late(T, I)), _, fail) ).
@@ -1016,7 +1022,7 @@ cpp_static_default_init(_, Name, T) :- cpp_static_dtor_reg(Name, T).
 %% libc++'s `_IterOps<_RangeAlgPolicy>' writes `static constexpr auto __iter_move = ranges::iter_move;', a customization
 %% point object, and every ranges algorithm calls through it.
 cpp_static_auto(C, N, T0, T) :- cpp_has_auto(T0), cpp_sinit(C, N, E), !,
-    (   once(catch(cpp_in_class(C, ( cpp_init_expr(E, E1), ccl_type_of(E1, IT), IT \== unknown, cpp_auto_deduce(T0, IT, T) )), error(not_lowered(_), _), fail)) -> cpp_static_name(C, N, Name), ccl_gdeclare([Name-T]), ccl_tables_changed
+    (   once(catch(cpp_in_class(C, ( cpp_init_expr(E, E1), cpp_auto_source(T0, E1, IT), IT \== unknown, cpp_auto_deduce(T0, IT, T) )), error(not_lowered(_), _), fail)) -> cpp_static_name(C, N, Name), ccl_gdeclare([Name-T]), ccl_tables_changed
     ;   cpp_refuse(0, auto_static(C, N)) ).
 cpp_static_auto(_, _, T, T).
 %% ... AND A STATIC MEMBER WHOSE INITIALIZER IS AN AGGREGATE IS ITS OWN DEFINITION TOO, its items desugared in the

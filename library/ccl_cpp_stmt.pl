@@ -1527,7 +1527,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, init(Items))|Vs], Pieces) :- Items \
     append(P0, [declaration(L, Sto, B, [var(N, T, ILE)])|P1], Pieces), cpp_decl_pieces(Ctx, L, Sto, B, Vs, P1).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I0)|Vs], Pieces) :- cpp_has_auto(T0), !,      % auto the reader could not infer: a lambda, a call of a method or a template
     cpp_where(auto(N), cpp_expr(Ctx, I0, I)), ( catch(cpp_sure_operand(I), _, fail) -> KS = sure ; KS = unsure ), cpp_note_auto_local(N, KS),   % ... its type no operand rule asks (1.6.68, cpp_sure_operand/1), but where the walked initializer's is the program's words, an overload's chosen among them (1.6.196)
-    ( ccl_type_of(I, IT0), IT0 \== unknown -> cpp_nx_init_type(I0, IT0, IT), cpp_trace(auto_type(N, I, IT)), cpp_auto_deduce_or_refuse(L, N, T0, IT, T2), cpp_fwd_auto(T0, I, T2, T3), cpp_auto_ref_const(I, T3, T) ; cpp_trace(auto_untyped(N, I)), ( I = id(Bi), atom(Bi), ( ccl_trap_builtin(Bi, _, _, _) ; Bi == '__builtin_unreachable' ) -> cpp_refuse(L, builtin_value(Bi)) ; cpp_refuse(L, auto(N)) ) ),   % ... a builtin that is only called, clang++'s words (1.6.29): `auto f = __builtin_trap;' was `auto(f)'   % ANY deduced type, not only a plain one: `auto p = q - n' is a pointer, and required a base before; a noexcept function's name or address a pointer to a noexcept function (0.205, cpp_nx_init_type/3)
+    ( cpp_auto_source(T0, I, IT0), IT0 \== unknown -> cpp_nx_init_type(I0, IT0, IT), cpp_trace(auto_type(N, I, IT)), cpp_auto_deduce_or_refuse(L, N, T0, IT, T2), cpp_fwd_auto(T0, I, T2, T3), cpp_auto_ref_const(I, T3, T) ; cpp_trace(auto_untyped(N, I)), ( I = id(Bi), atom(Bi), ( ccl_trap_builtin(Bi, _, _, _) ; Bi == '__builtin_unreachable' ) -> cpp_refuse(L, builtin_value(Bi)) ; cpp_refuse(L, auto(N)) ) ),   % ... a builtin that is only called, clang++'s words (1.6.29): `auto f = __builtin_trap;' was `auto(f)'   % ANY deduced type, not only a plain one: `auto p = q - n' is a pointer, and required a base before; a noexcept function's name or address a pointer to a noexcept function (0.205, cpp_nx_init_type/3)
     ( cpp_has_auto(T) -> cpp_refuse(L, auto(N)) ; true ),                                  % an initializer whose type is still `auto' -- a call of a function whose result was never deduced -- is refused, where it was asked again without end (0.100)
     cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, '$cpp_walked'(I))|Vs], Pieces).
 %% CLASS TEMPLATE ARGUMENT DEDUCTION IN A DECLARATION ([dcl.type.class.deduct]): `R s(x, 5ul)', `std::pair p(a, b)'
@@ -1958,6 +1958,11 @@ cpp_const_place(I) :- catch(ccl_type_of(I, T), _, fail), T \== unknown, ccl_unre
 %% decayed; `const auto *__first = __buffer.gptr()' the pointee's, its qualifiers kept -- libc++'s getline is written
 %% in both, and only a plain `auto' was deduced: the reference local stayed `auto', and everything read through it
 %% could not be typed
+%% THE TYPE THAT AN `auto' IS DEDUCED FROM: a reference's from the array that a string literal is, and the function's own name (1.6.218;
+%% [dcl.type.auto.deduct]/4, [lex.string]/5) -- `auto &z = "ab";' was refused in a block, `non-const lvalue reference to type 'const char *'
+%% cannot bind', and at file scope a reference to a pointer, its sizeof 8 --; any other's from the initializer's type
+cpp_auto_source(T0, I, T) :- ( T0 = ref(_, _) ; T0 = rref(_, _) ), cpp_string_literal(I, T), !.
+cpp_auto_source(_, I, T) :- ccl_type_of(I, T).
 cpp_has_auto(base(_, [auto])) :- !.
 cpp_has_auto(ref(_, T)) :- !, cpp_has_auto(T).
 cpp_has_auto(rref(_, T)) :- !, cpp_has_auto(T).
