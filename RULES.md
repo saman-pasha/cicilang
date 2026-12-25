@@ -23451,8 +23451,8 @@ in the first topic (The ccllib gate).
   check has (`ck_gv_called/5`): the fields that the callee leaves are held still, `r[1].name = strdup("x"); show(r, 2);
   free(r);`; one that it gives a value -- by an assignment, a whole record, an allocating function, a function that it calls
   (`ck_lv_fills/2`) -- holds memory after it, `set(&r[1], "x"); free(r);` too, by the element's number where the callee names
-  one element; and one that it only frees holds none. A slot that an `if` finds not null holds memory on that road
-  (`ck_gv_live/3`), a `&&`'s aside: `if (!r[1].name) r[1].name = strdup("x"); free(r);` after a call that empties the
+  one element; and one that it only frees holds none. A slot that a test finds not null holds memory on that road
+  (`ck_gv_live/3`): `if (!r[1].name) r[1].name = strdup("x"); free(r);` after a call that empties the
   elements. A loop that hands each element to a function that frees its field, `for (...) clear(&r[i]);`, names an array as
   a loop of frees does (`'$ck_arr_frees'`). What a pointer of several values has is not followed, and a free by an index
   of no known number is one of every element. `offptr1.c`, `gvcall1.c` to `gvcall3.c`; refused, `offptr_bad1.c` to
@@ -23760,7 +23760,7 @@ in the first topic (The ccllib gate).
   behind: '*$new'`, as the block stood under a plain pointer of the desugaring's; the fields that its items leave null are
   null. And an own member deleted by its name, `if (m) free(m->body); delete m;` in a member function, is given back by that
   name (`cpp_own_member_place/1`): under another one its record's freed field was `owner leaked`. A record whose members
-  have initializers of their own is made a member at a time, and is so too (`cpp_plain_inits/2`, `ck_new_nulls/3`): over
+  have initializers of their own is made a member at a time, and is so too (`ck_new_nulls/3`): over
   `struct expr { int k; own expr *l = nullptr; };` `own expr *e = new expr{k}; e->l = move(l);` was `owner overwritten
   while live`. `newown1.cpp`, `nothrow1.cpp`; refused, `newown_bad1.cpp` to `newown_bad3.cpp`, `nothrow_bad3.cpp`,
   `nothrow_bad4.cpp`. (1.6.214)
