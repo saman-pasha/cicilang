@@ -1691,6 +1691,7 @@ ccl_ool_item(dtor_def(L, K, Qs, _), P, F, Db, Db) :- !, atom(K), ( memberchk(pat
 ccl_ool_spec_class(class(K, tmpl(C, As), Bs, Ms), class(K, N, Bs, Ms)) :- is_list(Ms), ccl_ool_spec_name(C, As, N).
 ccl_ool_spec_class(struct(tmpl(C, As), Ms), struct(N, Ms)) :- is_list(Ms), ccl_ool_spec_name(C, As, N).
 ccl_ool_spec_name(C, As, N) :- atom(C), is_list(As), findall(X, ( member(A, As), ccl_ool_targ(A, X) ), Xs), length(As, K), length(Xs, K), atomic_list_concat(Xs, ', ', T), atomic_list_concat([C, '<', T, '>'], N).
+ccl_ool_spec_name(C, As, N) :- is_list(As), findall(X, ( member(A, As), ( A = int(X) -> true ; catch(ccl_mf_text(A, X), _, fail), atom(X) ) ), Xs), length(As, K), length(Xs, K), atomic_list_concat(Xs, ', ', T), atomic_list_concat([C, '<', T, '>'], N).
 ccl_ool_targ(base(Q, [typedef(N)]), X) :- atom(N), \+ ccl_ool_class_word(typedef(N)), !, catch(ccl_resolve_type(base(Q, [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]), ( R = ptr(PQ, T) -> findall(W, ( member(W, PQ), memberchk(W, [const, volatile]) ), PQ1), R1 = ptr(PQ1, T) ; R1 = R ), ccl_ool_targ(R1, X).   % a typedef's own type
 ccl_ool_targ(base(Q, S), X) :- !, ccl_ool_known(base([], S)), ccl_mf_text(base(Q, S), X).
 ccl_ool_targ(ptr(Q, T), X) :- !, ccl_ool_known(T), ccl_mf_text(ptr(Q, T), X).
@@ -1782,7 +1783,6 @@ ccl_ool_own(Q0, TPs, Q, Tx) :- is_list(Q0), member(tmpl(_, _), Q0), !, findall(N
 ccl_ool_packed(K) :- K \== type, ck_sub_term(X, K), ( X == pack ; compound(X), functor(X, pack, _) ), !.
 ccl_ool_own_([], _, _, []).
 ccl_ool_own_([X|Xs], TPs, Ns, [Y|Ys]) :- ( X = tmpl(Y, As) -> atom(Y), length(As, K), length(Ns, K), findall(N, ( member(A, As), ( A = pack(A1) -> true ; A1 = A ), ( A1 = base([], [typedef(N)]) ; A1 = id(N) ) ), Ms), Ms == Ns ; atom(X), Y = X ), ccl_ool_own_(Xs, TPs, Ns, Ys).
-ccl_ool_spec_name(C, As, N) :- is_list(As), findall(X, ( member(A, As), ( A = int(X) -> true ; catch(ccl_mf_text(A, X), _, fail), atom(X) ) ), Xs), length(As, K), length(Xs, K), atomic_list_concat(Xs, ', ', T), atomic_list_concat([C, '<', T, '>'], N).
 ccl_ool_spec_path(Q0, Q1, Q, Tx) :- is_list(Q0), append(Fr, [tmpl(C, As)], Q0), atom(C), \+ ( member(X, Fr), \+ atom(X) ), ccl_ool_spec_name(C, As, Tx), append(Fr, [Tx], Q1), append(Fr, [C], Q).
 ccl_ool_text(K, Tx, A) :- ( Tx == none -> atomic_list_concat(K, '::', A) ; append(K1, [_], K), append(K1, [Tx], K2), atomic_list_concat(K2, '::', A) ).
 ccl_ordinal(N, O) :- ( N =:= 1 -> O = '1st' ; N =:= 2 -> O = '2nd' ; N =:= 3 -> O = '3rd' ; atom_concat(N, th, O) ).

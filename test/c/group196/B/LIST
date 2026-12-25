@@ -455,3 +455,5 @@ enumtype|w|enumtype1.c|
 enumtype|w|enumtype2.c|
 enumtype|w|enumtype3.c|
 voidinit|w|voidinit1.c|
+atomptr|w|atomptr1.c|
+atombuiltin|w|atombuiltin1.c|
