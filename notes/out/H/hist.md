@@ -196,10 +196,41 @@ the probes beside it met reads of ended storage with NO WORD, in main 1.6.212 to
 of the stores; and each road of the memory lost what it held -- `t = move(s)`, `t->next = move(s)`, `a[0] = move(s)`, `b->subs = move(s)` over the caller's object and static storage, a record that holds it copied and returned, `s = mk(w)`, `link(&b, move(s))`,
 `t = pass(move(s))`, `set(s, w)`, a node taken out of a list, a block copied whole -- as did `show(s)` over a dead member. The key under the memory goes with it now (`ck_mh_carry/7`), and a call is refused where the function that it calls reads the dead member
 (`ck_rd_of/2`), so `sfree(move(s))` after the block stays taken. Beside it `s->ud = p` over an own p, and a borrow of it, was refused. A net of random programs of such lists (`fuzz_mem.py`, each run by clang under AddressSanitizer) found one more, a node taken out
-of a list that holds a freed name; after it 1,400 programs: none taken that reads what has ended, some 88 of 100 of the clean ones taken. A first form of the rule refused `test/c/run/btree.c`: an own child given to another node was a borrow of
+of a list that holds a freed name; after it no program that is taken reads what has ended (NMEM). A first form of the rule refused `test/c/run/btree.c`: an own child given to another node was a borrow of
 the array that it left; memory given away is a kind of its own in the scan (`mv(X)`, m(J)).
 
 **The own fields that a call's result holds null (found by the same programs).** `own struct ent *e = ent_new(k, v); e->next = move(l->head);` was `owner overwritten while live: 'e->next'`; the function's own walk tells the fields that are null at each of its
 returns (`ck_ret_nulls/4`).
 
 **`'$ck_arrays'` had no value in the first unit that a process checks** where the facts of the functions are made, before any function's walk: the catch around `ck_pointee_fields/3` hid it, and a struct with an own array had no facts there. It is set at the start.
+
+**The elements of heap memory and the values read out of it (found beside it).** `v[0] = w; ... puts(v[0]);` over `const char **v = calloc(...)`, `s[1].ud`, `s->v[2]` and `*v` had no key, so a read after w's block was built with no word, and `v[0] = "a";`
+after it left the element dead to a read of the whole. A constant index has a key of its own, `v->[0]`, a computed one is held by the block. `t = s->ud;` and `struct sub t = s[1];` give t what the place holds, so t ends with it; a swap of two elements and a record copied
+over another carry what they held.
+
+**A name that two blocks declare with two types (found by these fixtures).** The scan of the functions' stores declares a name once, so `char w[8]` and `char w[4]` in two blocks were no array and w's address no local's. A name one of whose types is an array's is its address or its
+value now; a first form gave each such name both, and `{ const char *t = s->ud; } own struct vec *t = ...; t->v = w;` made t a borrow of w.
+
+**The value of a stepped pointer (found by a lexer).** `const char *s = ++l->p;` was `plain pointer not consumed: 's'`, where `++l->p; s = l->p;` was taken (`ck_stepped/2`).
+
+**A record that owns, moved whole (found by a binary heap and a merge sort as C is written).** `struct job t = move(a[i]); a[i] = move(a[j]); a[j] = move(t);` was refused in each of nine places, by five kinds of words, in main 1.6.212 too: the last store took `move(t)`
+for a second move of t's fields, a parameter's element was held to be the local t itself, `*a` and `s->a` were copies, a local array lost its slots with the first such use, and an array in an object that a pointer reaches had none. Beside it stood a leak and a double free with no
+word, of this area's own slots of 1.6.214: over `struct st s1 = {0}, *s = &s1;` a store of `s->v[1].name` lost the old value and a free of it was run again at the scope's end, since the lowering took the pointer for an array's (`ck_slot_at/3`); programs by chance found it
+(`fuzz_rec.py`, each that is taken built by cicilang and run under valgrind; NREC).
+
+**The pointer that a given field is reached through (found by the merge sort).** `own struct item *r = move(slow->next); slow->next = NULL;` was `use of a borrow after its owner was consumed: 'slow'` (`ck_hs_base_kept/4`), and `move(q->next)` over a q that is a copy of the walk's
+pointer was `move of a non-owner` (`ck_tg_owner/3`).
+
+**A node that a function links (found by an insertion sort).** `static void push(struct list *l, own struct node *n) { n->next = move(l->head); l->head = move(n); }` was `owner overwritten while live: 'n->next'`: the function's walk is asked again with the field empty, and
+each call answers for it (`ck_own_init/5`).
+
+**An owner that holds a null, tested (found by a parser of sections).** The first pass of a loop over an empty list walked `if (l) l->kv ...` with l null, `owner used before it was given anything` (`ck_refine_live/3`).
+
+**A literal that leaves a field out (found beside an initializer): a leak with no word in every version.** `struct mat m = {0}; m.name = strdup("b"); m = (struct mat){0};` was built and lost the name, in C and in C++ (`m = mat{};`), and over fields that were freed the same line, C's own way
+to reset an object, left them `use after move`. What the literal leaves out is a null stored: `owner overwritten while live` over a live field, null after it (`ck_unlisted_over/7`).
+
+**An initializer that may fail before it gives the fields (found by a matrix as C is written).** `static int mk(struct mat *m, int n) { own double *a = calloc(n, 8); if (!a) return 0; m->a = move(a); return 1; }` was `owner overwritten while live: 'm->a'`: its walk is asked with null fields
+where the one with fields of no value does not pass, and each call answers for them (`'$ck_null_inits'`).
+
+**A class that a call returns, used where it stands (found by a JSON parser as C++ is written, which stopped with a segmentation fault and no word, in main 1.6.212 too).** `Parser(t).value().str()` walked a std::map whose last node pointed into another temporary: the call's result was loaded and stored into a second object, a
+copy by its bytes. `const J &r = f();`, `see(f())`, a virtual function's result, one through a pointer, and a temporary with a destructor in an expression did the same, and `(c ? f() : g()).h()` was `not lowered yet` (`ir_call_object/4`, `ir_cond_object/4`).

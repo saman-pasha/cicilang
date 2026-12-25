@@ -458,5 +458,17 @@
  "E213": {
   "s": "done",
   "why": "enumround1.cpp; clang's words in 4.5 s, 1.6.212 over 100 s; mended by an earlier change of this branch, which one is not known"
+ },
+ "E214": {
+  "s": "done",
+  "why": "unsat1.cpp to unsat7.cpp, constrok1.cpp to 4; a generic lambda's constrained result is said at its call's line, and a requirement of a template that depends on no parameter is not refused at the definition"
+ },
+ "E215": {
+  "s": "done",
+  "why": "corowords1.cpp to 4, vtunknown1.cpp to 3; left: the cascade of errors after `concept N = requires (T a) { ... }' below C++20 (a1.cpp), one syntax error here"
+ },
+ "E216": {
+  "s": "done",
+  "why": "spaceship1.cpp to 4, reqconcept1.cpp; found beside it: the operands of the built-in <=> were evaluated twice, in every version"
  }
 }

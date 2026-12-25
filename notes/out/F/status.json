@@ -442,5 +442,9 @@
 "F2": {
 "s": "done",
 "why": "the error line is clang++'s; the notes of its evaluator's calls inside libc++ are not said (RULES.md, Not done)"
+},
+"F214": {
+"s": "done",
+"why": "done; the 66 fixtures of test/cpp that the item names (adltie, usingtie, va_*, constthis_*, tmplconst_*, delspec, valueinit_*, refbind_*, defpart_bracemember, aggmember_none, dmitemp_member, complit_static) same as clang 23 but refbind_initcap, which the item does not name (two words of the lambda's body after its refused capture)"
 }
 }

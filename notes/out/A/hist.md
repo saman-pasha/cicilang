@@ -238,3 +238,58 @@ of the rule say `expected string literal` of a good line: a fault that was asked
 **String literals in constants.** The broken copy A46 was caught by nothing since another area's rule of a truth value: the clause is out, and asking what it had held
 found `long l = (long)"abc";`, `_Bool b = "a" + 1;`, `_Bool c = (_Bool)&x;` and a label's address for a static `_Bool`, valid programs that were refused, and a weak
 object's address for a `_Bool`, which gave LLVM a text that it refuses (`ir_glval/4`, `ir_gtruth_const/2`, `strcon1` to `strcon4`).
+
+**Scopes of C's tags.** `{ struct s { int a; } x; } struct s y;` and `sizeof(struct s)` in another function took the block's definition, invalid programs built, and a
+block's `struct n *h; struct n { ... } a; h = &a;` was refused where another function had its own `n` (`ir_btag_escapes/2`, `ir_btag_later/4`, `tagscope1`, `tagscope2`); the
+note `forward declaration of` stands at the mention that C's scopes give, a function's parameters', a statement's header's and a record's braces, which are none
+(`dr_en_tag_scope/8`, `tagfor2`). Asking the same of a `for` found valid programs refused since long: `for (struct s { int a; } x = {1}; ...) { struct s y = x; }` was
+`variable has incomplete type` in C, and two such loops of one tag one class in C++ (`ccl_cleanup_for/6`, `tagfor1`, `tagfor3`). A record defined in an enumerator's value
+lost its place in the read's constants (`tagscope3`, `tagscope4`), and the words of a block's tag showed the lowering's own name, `'struct w.local_2'` (`localtag1`).
+
+**C++'s statements that begin with a type's name.** `if (n) T x = 3; else std::string s = "a";`, a loop's and a case's too, was a syntax error where the type is a name
+(`ccl_sub_decl_ahead//1`, `subdecl1`, `subdecl2`); `L: typedef long T; T z = a;` was `unknown type name 'T'` (`cpp_label_type/3`, `labdecl2`), and C's declaration after a
+label had not clang's word of a C23 extension (`labdecl1`).
+
+**A block's enumerator that is no constant.** The old fixture `sh6.cpp`, one of the net's OTHER lines, was built: `enum { t = four(), u = t + g(1) };` in a function, over a constexpr
+`four` and a plain `g`, had no word, a class's neither, where the file's had (`cpp_block_enum_check/2`, `cpp_member_enums_check/2`); a scoped enumeration's and one's of a written
+type is `enumerator value is not a constant expression` (`cpp_enum_nc/2`, `blkenum1`).
+
+**The file's end in the middle of an item.** Twenty-three truncated files, 3 of them clang's: a missing `}` said the brace alone and none of the undeclared names before it, and `int a = 3`,
+`struct s { ... }`, `enum e { A,`, `{ 1, 2` at the end were `could not read this item`. Each brace that is open has its error and its note, a record's and a list's the
+semicolon after it, the item is read again with them closed, and these words come after the others of the last line (`ccl_rc_file_end/2`, `synend1` to `synend10`). From
+the same probe: C's declaration as the body of an `if`, an `else`, a `do` or a loop and in an operand's place, `(int) = a;`, an `else` and a `do` with no body, and a brace where an
+operand stands, which clang's parser skips, so that the block stays open (`synbody1` to `synbody4`).
+
+**A corpus read.** The C files of a Go toolchain's sources, 102 of them, read with `-fsyntax-only`: 99 as clang, ownership words aside. The others gave: an asm label's argument was taken
+whatever it was, `__asm__("" G ".x")` over a G that nothing defines (`ccl_asm_label_of//0`, `asmlab1`); a function declared again with another type took the later type for its calls,
+where clang keeps the first (`ccl_redef_keep/2`); a call of a library header's function with too few or too many arguments had no note, and clang's own builtins of a type that
+only their header gives have none, found over 2554 functions of glibc's headers (`dr_lib_quiet/1`, `callcount1`). The third is the safe part's word of a function that may longjmp, taken as a value.
+
+**Smaller.** The note of the macro that writes a computed `#include` that is not found (`dr_inc_macro_note/2`, `im1`, `im2`); C++'s tag of another key and an enumeration of the other scope,
+which are two declarations that clash (`tagkey1`); a static function defined in a block has no word of its `static`; `sizeof(struct later[])` is an array of an incomplete element.
+
+**A second corpus.** zlib's sources and the base64 library of a Python package, 68 files, 35 of them pieces that no compiler takes alone, which hold the recovery to many errors. zlib
+was clang's but for the safe part's stops. `#include <Python.h>` in a file and in its own header after it was a fatal error at the header's line: nothing of the program after a fatal error
+is entered now, and the preprocessor's words before it stand in the text's order (`dr_words_due/3`, `lostinc1`). A block's typedef named after its block, `T *x;`, was built (`ir_ut_left/3`, `tdscope1`).
+The file's end is its last line, whatever comment stands there, and a brace that a header leaves open has its note in the header (`dr_last_line/2`, `synend12`, `synend13`).
+
+`size_t n = *s;` with no header, a third of the words of those pieces, is clang's `did you mean 'sizeof'?` and the names after it undeclared (`ir_rc_size_typo/2`, `sizetypo1`).
+
+**A header's name.** The preprocessor's examples of the standard and forms beside them. `#include_next "own.h"` in the program's own file, which clang builds after its warning, was a fatal error
+(`pp_primary_file/1`, `incnext1`). `#include " own.h"`, `<stdio.h >` and `"own.h;"` have clang's `did you mean 'own.h'?` and are read, an angle include of a header beside it is read after its error in an own
+header, in C++ and under -E too, where the build stopped, and its error stands in the text's order; each word of a name that macros write has the notes of all of them and the scratch space's
+(`pp_missing_found/4`, `pp_inc_chain/1`, `inctypo1` to `inctypo4`). `-M` over a file with an #error exited 0 and said nothing, and `-E -o FILE` left its file after one (`dr_preprocess/2`).
+
+**A hang.** The far lists over the merged tree found one of this round's own making: `void m3(int); int k(void) { int m3(); ... }`, a block's declaration of no prototype after one that clashes, asked the
+kept type of `ir_seen_fn_type/5` with no parameters and walked an open list for ever (`blkproto2`). It takes the kept declaration's now.
+
+**A definition of an empty list.** `int f(int); int f() { return 1; }` was built; C17 6.7.6.3/15 and clang refuse it, a library header's prototype before it too (`ccl_redef_empty_def/3`, `emptydef1`). Beside
+it four words of old-style definitions and their notes (`emptydef2`).
+
+**#embed and the program's end.** clang's reading of #embed was taken from its source: its parameters, their faults, `clang::offset`, `--embed-dir=`, the lookup that asks no -I's directory (`pp_embed_lex/6`,
+`embed1`, `embed2`), and the operands of `__has_include` and `__has_embed`, of whose 24 faulty forms 22 said nothing or another word (`pp_has_lex/4`, `hasinc1`). `clang::offset(1)` had put the whole file in
+silence. A file that no directory holds ends the program: the lines after it are not read and the words of what stands before it are said, in an own header and inside an item too, where an own header's
+missing include had lost every word before it (`pp_cut/4`, `ccl_rc_cut_end/2`, `embed3`, `cutinc1` to `cutinc5`).
+
+**A record of no name.** A probe of the words beside the program's end met `no member named 'k' in 'local_2_tc5nly'`: C++'s words had the desugaring's own names of a block's and an object's record of no name, and C's lost
+the scopes of a member's. Each is clang's now (`dr_unnamed/2`, `unnamed1`, `unnamed2`).

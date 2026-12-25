@@ -22,3 +22,12 @@ THE DRIVER GATE'S FOURTEEN RED CHECKS OF THE FLAGS, THE TARGETS AND THE ATTRIBUT
   check has eighteen triples; two `-arch` flags are a universal binary since 1.6.214.
 - Left: a block's extern object under C++'s `init_priority(1000)` in a list before the declaration says nothing; `gsl::Owner` beside
   `gsl::Pointer` has not clang's `not compatible`; `[[gnu::__section__(1)]]`'s word names it `section`.
+- FOUND BESIDE THE CHECKS, IN THE TRUNK SINCE THE MERGE OF AREA J (between a7297d4b and 7f1bd0ad), A VALID PROGRAM REFUSED:
+  `template <class T> struct Q { typedef T vt; int o(int j); }; template <class T> int Q<T>::o(int j) { vt v; return j; }` was
+  `unknown type name 'vt''. The walk of a template's own body (`cpp_rc_unk_body/4`) knew the names of the body and of the file, and
+  not the class's of a member that is defined out of it. `cpp_rc_unk_scope/2` gives it those of each class of the path; a class that
+  is not found, or has a template's instance as its base, has no word there.
+- AND A SECOND ONE, IN THE TRUNK BY THE SAME MERGE (area J's f8c0555b, found by `git archive` of its commits): a function template
+  whose pack stands before a parameter with a default, `template <class... Ts, bool F = false>`, took no two written arguments,
+  the second held to the bool (`cpp_explicit_misfits/4`); libc++'s `common_comparison_category_t` was no type, so each
+  `std::compare_three_way` over the program's values and `three_way_comparable<int>` were refused: test/cpp/run/stdcompare2.cpp.

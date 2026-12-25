@@ -163,3 +163,26 @@ DECLARATIONS, BRACKETS AND A FOR'S HEADER THAT ANOTHER TOKEN CUTS (1.6.214). 200
 `if (c) int y = 2;' were `syntax error: could not read this item' or lost what follows; all but five of them have clang's words now. Beside them: `case (char *)0:' built in both languages, `struct S { ... } s;' had the type `S' in every
 word where clang 23 says `struct S', a typedef of an unnamed struct was `struct <unnamed>', and `_Bool f(void) { int k; int *p = &k; return p; }' was refused by the safe part. Left: the error of `b[1 = 2;' stops its statement's own
 `expected ']'', and `int a<3;' at file scope in C++ is a syntax error.
+
+A FAULT'S EVERY PLACE (1.6.214). A matrix of 500 faults of one statement each, in ten places -- alone, as the second declarator, in a block, after another error, in a lambda, in a loop, in a namespace, in a switch, in a template's
+function and in its member -- held to clang 23: of C's 1245 lines 1146 had its words at the round's start and 1196 have them now, of C++'s 2760 lines about 2180 and 2516. What was lost had few causes. A template's own text said its first
+fault alone; an object whose initialization is refused was no object after it, so that its uses were silent; a statement's error in a lambda had the safe part's word beside it. AND WHAT WAS BUILT WITH NO WORD, found by the forms beside each:
+`sizeof(s.bf)` of a bit-field everywhere, `sizeof(void)` in a C++ initializer, `int *x = p - q;` and `p == sizeof(int)` in C++, a switch's jump past a variable-length array, `fr(1).a = 2`, `const int &r = s;`, `int A::*p = &B::m;`, `v[0] =
+2` over a `void *`, `new int(nullptr)`. A SEMICOLON THAT IS MISSING AFTER `int g[2]`, `int a[3] = {1, 2}` or an attribute, before a declaration on the next line, was `syntax error: could not read this item`, and so was `T 3;`. VALID PROGRAMS THAT
+WERE REFUSED, met beside them: `if (n) T x;` and every declaration that a type's name begins as a statement's part, `(S)n` of an aggregate in C++20, `noexcept(k)` in a lambda that captures nothing. Left: the second error of a cast whose
+bracket is missing, `(int p;`; the word `unused` of a member reached by the wrong operator; two errors of one text on one line are one. J50's guard, an attribute after a typedef's name in the walk's table of types, was caught by nothing
+and is gone: the read's own table has the name.
+
+**A TYPE WHERE A VALUE IS WANTED, A CONST THING REACHED BY A NAME, A HEADER CUT.** `n = int;`, `return int;` and `f(int)` said a
+syntax error of no word and lost the rest of the file; they say clang's now, in C and in C++. A member function that wrote through
+a `const int *` or a `const int &` of its class was BUILT, and so was a lambda that captured one: the program changed an object
+that is const. A scalar cast to a class that nothing makes of it has clang's word with its constructors at each name -- a local, a
+member, a capture --, and C++20's aggregate from its first member's value, valid, is built. A for whose header its block cuts goes
+on with its variable. Fixtures: typeoperand1 and 2, ptrconst1 and 2, castcls1, castagg1, forcut1, safebeside1. Copies J386 to J407.
+
+**WHAT THE FORMS BESIDE A JUMP AND AN ASSIGNMENT SHOWED.** Three programs built with no word and wrong: C++'s `typedef int T[n]; n = 9; T a;` made
+nine elements; a goto past a variable-length typedef jumped over its bound; `s = 3` over a class whose `operator=` is deleted or private copied the
+bytes of the converted temporary. Three valid ones refused: a statement expression whose value a label precedes, a computed goto inside a
+variable-length array's scope, a lambda that names a typedef of a variable bound. And `a = zz` over a const object, an array or a constant said the
+place's word alone in C++, where clang++ says the undeclared name's: the value is walked first now, and an assignment whose value has an error asks
+nothing of its place. Fixtures: gotovla1, selabel1, vmtypedef1, rhserr1, delassign1, semitop2. Copies J408 to J418; J360's guard is gone.

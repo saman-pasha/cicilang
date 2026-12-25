@@ -194,3 +194,25 @@
   va_start's second operand in C++ and C23 said nothing.
 - -Walloc-size, clang 23's: `node *n = malloc(sizeof(node *));` built with no word.
 - THE WORDS OF TYPES: `'__size_t' (aka 'unsigned long')` of a size, `'__ptrdiff_t' (aka 'long')` of a difference, the typedef that an arithmetic operand brings; a compared value has no const.
+- Two faults of a valid C++ program that the merges of this round had made and no list line held: an enumerator in its own list, `enum class S : unsigned { a = 0xffffffff, c = a + 1 };`, was refused as 4294967296, and
+  a constructor's list for an array member that names a parameter, `A(int k) : a{ k, 1 } {}`, as an undeclared `k`.
+- NARROWING IN BRACES AT EVERY SITE: a constructor's list in a return, an argument, a new, an assignment, a mem-initializer, a base, an array member and an aggregate's default member initializer built and cut its values.
+- C THAT BUILT AND IS WRONG: `add[0]` over a function, a cast to an undefined enumeration, a function's initializer, `"ab" = 0`, `"ab"++` and `"ab".x`; and C's `int a = 3` parameter was a syntax error of no words of clang's.
+- THE QUALIFIERS OF A PART OF AN OBJECT: `int *a = &p->x;` over a `const struct L *p` built with no word, at every site; the most frequent warning of a real program that the areas had left.
+- Two hundred mutants of three programs, each cut out of a real one's shape, compared with clang 23: from them the rules of what an error leaves (an incomplete result, an array of an incomplete element, the operands after a
+  refused one, a full expression's words before it, an undeclared function's int), the library functions' declaration notes, `NULL` in the null character's word, `in all control paths` beside an exit, and the
+  conditional's mismatch after its arms.
+- Two files of one command: the second lost its formats' and its sizes' words.
+- Fifteen files of common mistakes, one shape each (a list, a table of handlers, a server over the sockets, a matrix, a state machine), held to clang 23 line by line; what they found: a scalar returned and passed for a union
+  and one unnamed record given for another of the same members, both BUILT; a `->` over a record, whose expression had no value after its error; the operands' words before an assignment that is refused; the note of a macro in
+  the second call of a line; clang's own `'__size_t'` of a builtin's parameter, the name of a parameter that points to a function, a number given to free, the declared type in a range comparison. The last file, of arithmetic,
+  arrays and pointers, has clang's words whole; what differs yet is the order of the read's errors and the lowering's within one line.
+- Two pointers to unnamed records of other members were one type, `pa = pb;` BUILT with no word; each is its own by its members in the canonical type now, its place by its key. A value of another unnamed record is elided into the
+  member's first scalar, and an enumerator beside itself is a self-comparison.
+- A file-scope list says what clang's parse says before what clang holds to the initializer's end, a literal of a suffix or out of range is said at its own line, and a float's literal is printed by the float's own value, `0.7f` 0.69999999.
+- Four more files of common mistakes: the notes of the C library's parameters are found in the headers that a header includes, past C++'s own declarations and behind glibc's macros (strchr named C++'s line; sqrt, scanf and strcasecmp
+  named none); a cast and a sizeof that a macro writes have the macros' notes, `isalpha(s)`; a format's argument has no `const` of its own, which every such word had said since the format check was written; and an undeclared `abs` has its words after its error.
+- A threaded program's mistakes found that no value given to an atomic builtin was held to its place's type: `atomic_store(&cnt, "x")` BUILT, and `atomic_compare_exchange_strong(&cnt, v, 3)`, which forgets an `&`, BUILT and read through the number;
+  26 lines of 40 of the first probe had clang's error and none of ours. The macros of an unclosed parenthesis, of a conditional and of an atomic builtin's call are noted.
+- C23's nullptr and constexpr given wrong: `int a = nullptr;`, `nullptr == 3`, `constexpr int k = 2.0;`, `constexpr unsigned char u = 300;`, `constexpr int *q = &n;` and a volatile constexpr object BUILT, 45 of clang's errors in two probe files of
+  60 lines; each is said now, and a program of every form that C23 takes prints what clang's does.

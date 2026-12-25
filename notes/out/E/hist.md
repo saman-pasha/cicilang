@@ -427,3 +427,31 @@ showed three faults of the trunk itself, each mended: a virtual function's addre
 
 The sixth merge brought the overriding by signature that area D had written for its own list while this area wrote the same: the slots' keys, the operators' slots and the notes of a hidden function are area D's now, and this area's stand on them -- a covariant result with its words where the two classes are not related, a pointer moved to
 the base at a covariant call, the nearest overrider of a base's own base. The merge had taken the class of a member's object from the first of two passes over a refused statement, so that the second said no `'h' declared here'; the class is set where the call is refused and stays for both.
+
+
+E214 (why a constraint does not hold). `template <typename T> requires Number<T> T twice(T x)' called with a struct that has no `+' was `not lowered yet: constraint_not_satisfied(twice)' and the build stopped there;
+clang++'s candidate, its `[with T = S]' and its `because' notes are said now, and a class template's, a constrained auto's and a static assertion's (`cpp_unsat/6'). Beside it, each in every version: `static_assert((ok<int>));' over a
+variable template, a valid program, was a syntax error, the parentheses read as a cast's; `template <Small... Ts>' constrained nothing; `f(std::integral auto)' took a double and beside `f(std::floating_point auto)' was
+ambiguous; `Small auto k() { return 1.5; }' was taken; `sizeof(T) <= 4' held of a void; `int late(auto x);' declared alone was `not lowered yet: auto'; `bool b = requires(S s) { s.foo(); };' of no template was false with no
+word; `requires { typename S; }' was refused.
+
+E216 and what it found. `{ a < b } -> Boolean' over a name that nothing declares held for every type, and `a <=> b' with no <compare> was an int. The probe of the operands found a wrong answer with no word in every version since
+0.101: `nx() <=> nx()' called nx four times, `i++ <=> 2' stepped i twice, since the two comparisons that make the value named each operand twice; each is held once now (`cpp_spaceship_held/3'). Two run fixtures of the gate,
+cxx20.cpp and cxx20cmp.cpp, compared with no <compare>, which clang++ refuses; each includes it now, its output the same.
+
+E215. A coroutine's faults: main's, a file's with no <coroutine>, a result's with no promise_type, and each `co_return' whose member is not there after the first suspend's; `co_return;' below C++20 as clang++ corrects it. A
+variable template of a type that nothing declares was taken with no word.
+
+The sixth merge. An enumerator's written type was asked by areas D and E alike; D's rule of the read stays. The whole list over the merged tree found three lines, each a rule of another area, mended here: a static data
+member's initializer asked for its names outside its class, `T Q<T>::by[2] = {n, 1}' (`cpp_tmpl_member_of/2'); two function templates told apart by enable_if in a parameter's type taken for one, `template parameter redefines
+default argument', the most ordinary form of such templates; and the note of an argument whose constructor is private. `std::strong_order(1, 2)' over libc++ failed with no word since area C's rule of the base that the
+arguments pin was asked of the library's own tags.
+
+What the closed items had left (1.6.219). The Not done list's bullets of this area were probed again before they were taken out, and three of them still held. An instance that only a template's argument, an alias, a prototype or an
+`extern' object names was made whole: `R<Q<int>> r;' over a pointer member was refused where clang++ builds; its words wait now for what asks it complete, and with them came the notes that no such word had, the function's instance
+whose body asked the class. An argument's namespace was found by neither an `auto &' nor a base. And the probe of the base found an older and plainer fault: `typedef n::A TA; struct D : TA { };' had none of A's members, a valid program
+refused in every version.
+
+`std::strong_order(P{1}, P{2})' failed over libc++ with no word, and with it three programs of the gate, since the rule that holds a call's written template arguments to their parameters compared them by their places: libc++ writes a parameter after a pack,
+`template <class ..._Ts, bool _False = false>', which no written argument reaches. The seventh merge brought area B's rule of the default member initializers, which refused `struct S { Q q; }; struct M { Q r{8}; };' over an aggregate Q, a valid program; a braced
+list is no value of the member's own type.
