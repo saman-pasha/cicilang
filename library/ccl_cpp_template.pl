@@ -1092,7 +1092,7 @@ cpp_member_defs(N, _, _, Ms, Ms) :- \+ '$cpp_mdef'(N, _, _, _, _), !.
 cpp_member_defs(N, Name, Args, Ms0, Ms) :- cpp_mdef_types(Ms0, [], Map), nb_setval('$cpp_mdef_types', Map), findall(M, ( member(M0, Ms0), cpp_member_def(N, Name, Args, M0, M) ), Ms1),
     cpp_static_defs(N, Name, Args, Ms1, Ms).
 %% the initializers of the class's STATIC members defined out of it, as defaults of the members (the reader writes default_init(N, E) for one written in the class)
-cpp_static_defs(N, Name, Args, Ms1, Ms) :-
+cpp_static_defs(N, Name, Args, Ms0, Ms) :- cpp_static_spec_over(N, Args, Ms0, Ms1),
     findall(K-default_init(SN, Init), ( '$cpp_mdef'(N, static_def(SN), TPs, Pat, Item), ( TPs == [] -> K = 0 ; K = 1 ), \+ cpp_mdecl_static(N, SN, Args, TPs), cpp_static_def_init(Item, SN, Init0), Init0 \== none,
                                        member(member(MT, SN, _), Ms1), cpp_static_type(MT, _), \+ memberchk(default_init(SN, _), Ms1),
                                        cpp_mdef_bind(Pat, Args, TPs, B), cpp_subst(Init0, [N-base([], [typedef(Name)])|B], Init) ), Ds0), cpp_static_spec_first(Ds0, Ds),
@@ -1102,6 +1102,10 @@ cpp_static_defs(N, Name, Args, Ms1, Ms) :-
 %% ... an explicit specialization's before the template's own, wherever it stands (1.6.219; [temp.expl.spec]/7): `template <> int A<char>::s = 5; template <class X> int A<X>::s = 6;' gave
 %% A<char>'s the 6, with no word
 cpp_static_spec_first(Ds0, Ds) :- keysort(Ds0, Ds1), findall(D, ( append(Bs, [_-D|_], Ds1), D = default_init(SN, _), \+ member(_-default_init(SN, _), Bs) ), Ds).
+%% ... AND OVER THE VALUE THAT THE MEMBER HAS IN ITS CLASS (1.6.238; [temp.expl.spec]/1): `static constexpr int n = 1;' in W<T> and `template <> constexpr int W<char>::n = 15;' kept W<char>'s
+%% n at 1, with no word
+cpp_static_spec_over(N, Args, Ms0, Ms) :- findall(SN, ( '$cpp_mdef'(N, static_def(SN), [], Pat, Item), memberchk(default_init(SN, _), Ms0), cpp_static_def_init(Item, SN, I), I \== none, cpp_mdef_bind(Pat, Args, [], _) ), SNs),
+    ( SNs == [] -> Ms = Ms0 ; findall(M, ( member(M, Ms0), \+ ( M = default_init(SN1, _), memberchk(SN1, SNs) ) ), Ms) ).
 cpp_static_def_init(template(_, _, I), SN, Init) :- !, cpp_static_def_init(I, SN, Init).
 cpp_static_def_init(static_def(SN, Init), SN, Init).
 %% THE PROGRAM'S STATIC DATA MEMBER OF A CLASS TEMPLATE DEFINED OUT OF IT WITH NO INITIALIZER (0.218; [temp.inst]/3, [dcl.init]/7):

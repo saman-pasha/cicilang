@@ -8786,7 +8786,8 @@ dr_stop_check :- ( nb_current('$dr_fatal_said', yes) -> throw(dr_stop_quiet) ; t
 dr_stop_marker(E) :- ( E == dr_too_many_errors ; E == dr_stop_quiet ), !.
 %% ... AND THE GROUPS THAT CLANG KEEPS OFF UNTIL A FLAG TURNS THEM ON (1.6.214; library/ccl_wextra.pl, whose rules C has): loaded where one of
 %% them is on, by -Wall, -Wextra, -Weverything or its own name
-dr_wextra :- nb_setval('$wx_memo', []), nb_setval('$ccl_unused_at', []), nb_setval('$dr_wextra', no), nb_getval('$dr_wacts', As),
+dr_wextra :- nb_setval('$wx_memo', []), nb_setval('$ccl_unused_at', []), nb_setval('$dr_wextra', no), nb_getval('$dr_wacts', As0),
+    ( ccl_lang(cpp), nb_current('$ccl_iso', yes) -> As = [sev('vla-cxx-extension', on)|As0], nb_setval('$dr_wacts', As) ; As = As0 ),   % an ISO mode's own (1.6.238): `int a[n]' under -std=c++17, none under gnu++17
     ( As \== [], ensure_loaded(library(ccl_wextra)), wx_groups(Gs), member(G, Gs), wx_on(G) -> nb_setval('$dr_wextra', yes) ; true ).
 %% THE -W FLAGS AS CLANG READS THEM (1.6.120, Warnings.cpp): `format=0' is `no-format'; `no-' turns off; `system-headers' and
 %% `everything' are no group's; `error' alone, `error=' and `error=NAME' (`-Werror-implicit-function-declaration' GCC's old

@@ -10616,6 +10616,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `d.Base::b` over `struct D : Base` of a namespace beside a `struct Base` of the file was
   `qualified_member_not_a_base` -- the name is looked up in the object's class first (`cpp_object_base_class/3`).
   `test/c/group196/E/vbinit1.cpp`, `vbinit2.cpp`. (1.6.196)
+- A MEMBER NAMED BY A CLASS THAT IS NO BASE OF ITS OBJECT'S (1.6.238; [class.access.base]/6; `cpp_qual_none/4`):
+  `q->D::who()`, `q.D::v` and `b.D::~D()` over a `B` are clang++'s `'D::who' is not a member of class 'B'`, after `no
+  member named` of a D that has it not, and a path of one name that nothing declares is `use of undeclared identifier`;
+  they were refused by this compiler's own words, and the destructor's call was taken and did nothing.
+  mm_notbase1.cpp to mm_notbase6.cpp, mm_isbase.cpp, mm_isbase2.cpp. (1.6.238)
 - A CLASS'S VALUE CAST TO ITS OWN CLASS IS THAT VALUE (1.6.196; [expr.static.cast]/4, [dcl.init.general]/16.6.1; the
   second clause of `cpp_cast_made/3`, the first of `cpp_temporary/4`): `f(static_cast<R>(get(1)))`, `(R)get(2)` and
   `R(get(3))` made a second object, by a move, one of the two destroyed by nothing, and `static_cast<R>(get(6)).id`
@@ -20169,6 +20174,17 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `constobj1.cpp`. (1.6.214)
 - AN ELEMENT READ THROUGH A constexpr POINTER IS THE NAMED OBJECT'S (`ccl_nc_through/3', [expr.const]/5.9): `static int
   b[3]; constexpr const int *p = b; constexpr int k = p[1];' reads b, which is not constexpr. mm_cx2.cpp. (1.6.223)
+- ... AND SO IS THE PLACE THAT THE POINTER NAMES, AN ARRAY'S ELEMENT AND A MEMBER TOO, AND A CONST OBJECT THAT IS NOT
+  constexpr (1.6.238; [expr.const]/5.9; `ccl_nc_through/3`, `ccl_nc_aimed/3`, `ccl_nc_const/3`): `constexpr int *p =
+  &c[1]; constexpr int k = *p;`, `ga->a` over `constexpr A *ga = &g;` and `const int d[2] = {4, 5}; constexpr int k =
+  d[1];` were built, their values made at run time, and a case, an assertion and a template's argument of `d[1]` were
+  taken: clang++ says that the object is no constexpr one, with its declaration. The pointer's own declaration alone
+  tells whether it is constexpr. mm_cxread1.cpp to mm_cxread4.cpp, mm_cxkept.cpp. (1.6.238)
+- THE CONDITION OF `if constexpr` AND A noexcept SPECIFIER'S ARGUMENT ARE CONSTANTS (1.6.238; [stmt.if]/2,
+  [except.spec]/2; `ccl_ifc_check/2`, `ccl_nx_arg//1`): `if constexpr (n)` over an `int n` and `noexcept(n)` were
+  taken; clang++'s `constexpr if condition is not a constant expression` and `noexcept specifier argument is not a
+  constant expression`, with the cause. Told where the cause is certain, as an assertion's is. mm_ifcnx.cpp,
+  mm_ifckept.cpp, mm_nxkept.cpp. (1.6.238)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,
@@ -32954,6 +32970,12 @@ in the first topic (The ccllib gate).
   A SWITCH'S LABELS THAT SHARE A VALUE are said at its end, after its body's errors, as ActOnFinishSwitchStmt says them
   (`ir_rc_case_dups/2`; `J/switchdup1.c`, `switchdup1.cpp`); two assertions of one line each say their own words
   (`J/assertline1.cpp`); and C++'s static array of a varying bound is refused (`J/staticvla1.cpp`). (1.6.214)
+- AN EXPLICIT SPECIALIZATION OF A STATIC DATA MEMBER HAS ITS OWN INITIALIZER (1.6.238; [temp.expl.spec]/1, /5;
+  `cpp_static_spec_over/4`): `template <class T> struct W { static constexpr int n = 1; }; template <> constexpr int
+  W<char>::n = 15;` kept W<char>'s n at 1, a wrong value with no word. Over a member that is neither inline nor
+  constexpr, whose class gives the initializer, a specialization's and an out-of-class definition's is clang++'s `static
+  data member 'k' already has an initializer` with the first one's place (`cpp_item_fault/4`, `ccl_inline_at/3`).
+  mm_statspec.cpp, mm_statspec1.cpp, mm_statspec2.cpp. (1.6.238)
 - A STATIC DATA MEMBER'S INITIALIZER IN ITS CLASS (1.6.214; [class.static.data]/4; clang's Sema::AddInitializerToDecl): one that
   is not const `must be initialized out of line`, a floating one an extension's warning, one of another type an error, a class
   template's at its definition and an instance's by its own type. Fixtures `J/staticmem1.cpp` to `staticmem3.cpp`. (1.6.214)
@@ -33482,6 +33504,8 @@ in the first topic (The ccllib gate).
 - ... AND -Wall'S VARIABLE LENGTH ARRAY IN C++ (1.6.214; `wx_vla_cpp/2`): `variable length arrays in C++ are a Clang extension [-Wvla-cxx-extension]` for each variable
   bound of a declaration, a prototype's parameter, a block's typedef and a sizeof, the inner bound first, with the evaluator's note of the first name that
   is no constant -- a parameter, a variable, a constant whose initializer is none, a function -- and of its declaration. Fixture topic `wvlapp`. (1.6.214)
+- ... AND AN ISO MODE'S OWN (1.6.238; `dr_wextra/0`): under `-std=c++17`, and not under `gnu++17`, clang++ says that word
+  with no -W flag, and `-Wvla-cxx-extension` alone asks for it. mm_vlaiso.cpp, mm_vlagnu.cpp, mm_vlaone.cpp. (1.6.238)
 - ... AND C++'S -Wshadow (1.6.214; `wx_shc_unit/2`, clang's CheckShadow, DiagnoseShadowingLambdaDecls and CheckShadowingDeclModification), over the
   source's tree, since the desugaring renames: the scopes are one list with a mark where a function or a lambda begins, and what a name
   finds is clang's lookup for a redeclaration -- the class's own members, no base's, and the innermost namespace, no outer one's, but an unnamed or an
@@ -36501,10 +36525,6 @@ gate's do.
   with such braces, `{ .a = 1, { 2, 3 }, 4 }`, and one that elides the braces of a class member before them, stay as they
   were; a member's default initializer that names something, and two local classes of one name and of the same members'
   names that take an assigned list otherwise, are refused by name; and a list with no inner braces has no `-Wmissing-braces` word.
-- A CLASS OF AN UNNAMED NAMESPACE IN A NAMESPACE WHOSE OTHER CLASS HAS A NAMESAKE (found at 1.6.196): `namespace n { struct
-  S { int a, b; }; namespace { struct U { int a; }; } } struct S { int c; }; using namespace n; U e;` is `variable has
-  incomplete type 'U'`, and so is `q::U` over `namespace q { using n::U; }`; `q::S`, over `namespace q { using n::S; }`
-  beside the file's own S, takes the file's: `excess elements in struct initializer`.
 - WHAT FUNCTION MULTIVERSIONING LEAVES (1.6.214, library(ccl_mv)): a member function's and a namespace's versions are a redefinition; the old alias
   `f.ifunc` of a function of clones; GCC's cpu_dispatch and cpu_specific; a versioned function's address in C, which clang refuses; aarch64's word of
   a list whose entries change no code; and SVE's types, so that a version of aarch64 cannot use <arm_sve.h>.
@@ -36559,22 +36579,14 @@ gate's do.
   `template <class T> auto g(T) -> typename T::type` beside `template <class T> int g(T, ...)` is taken over a class
   with a type, where clang++ says that the call is ambiguous; and a local of the name beside a path that has it not
   has the first error alone, not `called object type 'int' is not a function or function pointer`. (1.6.214)
-- WHAT 1.6.214'S PROBES OF NAMES AND SWITCHES LEAVE, each against clang 23: `n::n` after `using namespace n;`, n a
-  namespace with a class of its own name, is taken, where clang++ says `reference to 'n' is ambiguous` with its two
-  candidates; two enumerators' errors of one line and one sentence are said once; a statement after a block whose switch
-  returns on each road, a nested label's too, says its held words, and `for (;;) { switch (x) { default: return 1; {
-  case 2: x++; } } break; }` has not clang's `non-void function does not return a value in all control paths`. (1.6.214)
 - WHAT 1.6.214'S NETS OF ORDINARY C++ LEAVE, each against clang 23: a variable template's explicit specialization that
-  its unit uses not is no definition for the other units (`_Z2vaIiE`); `n::n` after `using namespace n;` over an n in n
-  is not ambiguous; a local enumeration's name used as a value and a member type's bare name in its class are `use of
-  undeclared identifier`; a name that failed is silent in `S::s` too; a read through a constexpr pointer into an array
-  that is no constant has no note of the array, `read of non-constexpr variable 'b'`; `U u{};` over a struct with a
-  std::reference_wrapper member is taken; of its last nets: a reference to an array stored by a constructor, `Str(const
-  char (&a)[N]) : p(a)`, is a borrow that the safe part follows into no field, where a pointer parameter's is; an array
-  of a class with a virtual function in a braced local of a constructor's body has clang++'s word of a memset that the
-  program did not write; a second instance's fault at one line of its template is not said again; `(*q).D::who()` of a
-  class that is no base has the words `qualified_member_not_a_base`; and an element of a cast to an rvalue reference to
-  an array, `static_cast<O (&&)[2]>(q)[1]`, is refused. (1.6.214)
+  its unit uses not is no definition for the other units (`_Z2vaIiE`); two enumerators' errors of one line and one
+  sentence are said once; `U u{};` over a struct with a std::reference_wrapper member is refused by name
+  (`member_not_constructed`), not in clang++'s words. (1.6.214, 1.6.238)
+- WHAT THE CONSTANTS THROUGH A NAME LEAVE (1.6.238): an element of a const array or a member of a const record as an
+  enumerator's value, a bit-field's width and a bound, which clang++ folds with a word at most (`enum { E = d[0] };`), is
+  refused; one named by its class, `S::t[1]` of a `static const int t[2]`, and one in a template's body are taken with
+  no word; a function's parameter in its own noexcept, `int f(int x) noexcept(x)`, is taken with no word.
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
   (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
   `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build
