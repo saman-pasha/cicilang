@@ -1895,7 +1895,7 @@ cpp_rc_inst_softs([L-(W-_)|Fs], Cs) :- ( W == constexpr_virtual -> W1 = W ; W = 
 cpp_rc_body_word(W) :- compound(W), functor(W, F, _), ( sub_atom(F, 0, 4, _, xtor) ; sub_atom(F, 0, 4, _, 'ret_') ), !.
 %% ... A CLASS'S OWN FAULTS BEFORE THE BODIES OF ITS FUNCTIONS (1.6.219; [class.mem.general]/10, clang's ParseCXXMemberSpecification): its members' as they stand, then its default arguments', then its default member initializers', and a function's body is
 %% read after them: `S3() {} int f() { return zz; } int m{2.5};' said the body's error first, and the constructor's conversion of the member before the member's own
-cpp_rc_weave_item(I, Fr, Js0, Js) :- Fr = [_|_], I = declare(_, base(_, [class(_, _, _, Ms)])), is_list(Ms), nb_current('$cpp_rc_softk', Sk), findall(s(O, L, K), ( member(L-K, Fr), memberchk(K, Sk), cpp_rc_soft_order(Ms, L, O), O < 3 ), Ss), Ss \== [], findall(L-K, ( member(L-K, Fr), \+ memberchk(s(_, L, K), Ss) ), Rs), ( Rs \== [] -> true ; ck_sub_term(X, Js0), nonvar(X), X = '$refused'(_, _) -> true ), !, cpp_rc_weave(Rs, Js0, Js1),   % (with no fault of a body, each stays at its line, 1.6.221)
+cpp_rc_weave_item(I, Fr, Js0, Js) :- Fr = [_|_], I = declare(_, base(_, [class(_, _, _, Ms)])), is_list(Ms), nb_current('$cpp_rc_softk', Sk), findall(s(O, L, K), ( member(L-K, Fr), memberchk(K, Sk), cpp_rc_soft_order(Ms, L, O), O < 3 ), Ss), Ss \== [], findall(L-K, ( member(L-K, Fr), \+ memberchk(s(_, L, K), Ss) ), Rs), !, cpp_rc_weave(Rs, Js0, Js1),
    
     findall(O-'$refused'(L, K), member(s(O, L, K), Ss), Os0), keysort(Os0, Os), findall(R, member(_-R, Os), Rs1), cpp_rc_soft_split(Js1, Ds, Js2), append([Ds, Rs1, Js2], Js).
 cpp_rc_weave_item(_, Fr, Js0, Js) :- cpp_rc_weave(Fr, Js0, Js).

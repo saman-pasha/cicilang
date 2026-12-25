@@ -10632,7 +10632,7 @@ ccl_new_mismatch(L, X, K) :- nb_current('$ccl_news', [_|_]), ( X = paren(id(N)) 
 ccl_new_mismatch(_, _, _).
 ccl_new_words(one, '''delete'' applied to a pointer that was allocated with ''new[]''; did you mean ''delete[]''?', 'allocated with ''new[]'' here').
 ccl_new_words(array, '''delete[]'' applied to a pointer that was allocated with ''new''; did you mean ''delete''?', 'allocated with ''new'' here').
-ccl_new_node(Ps, N0, E) :- ( cpp_new_named_array(N0, N1) -> true ; N1 = N0 ), ccl_new_inst(N1, N), ( Ps == [] -> E = N ; E = new_at(Ps, N) ).
+ccl_new_node(Ps, N0, E) :- ( cpp_new_named_array(N0, N1) -> true ; N1 = N0 ), ccl_new_inst(N1, N), ( Ps == [] -> E = N ; E = new_at(Ps, N), ( ccl_prog_text -> ( nb_current('$ccl_placed_news', Pl) -> true ; Pl = [] ), nb_setval('$ccl_placed_news', [Ps|Pl]) ; true ) ).   % (each that the program writes, 1.6.228, cpp_placement_undeclared/3)
 %% A NEW-EXPRESSION OF AN INSTANCE'S TYPE, OR OF A DATA-ONLY STRUCT THAT HOLDS ONE (1.6.214): `new vector<int>' is the empty
 %% object, `new T()''s zero, as a declared one is born; one of a value is made of it as a declaration's is, `new string("abc")',
 %% `new vector<int>{1, 2}'. `delete p' drops the object before it gives the storage back (ccl_delete_inst/2): it was `owner
