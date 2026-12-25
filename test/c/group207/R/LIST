@@ -72,3 +72,4 @@ tmplaccess|r|tmplaccess5.cpp|
 nsbrought|r|nsbrought.cpp|
 lamreads|w|lamreads3.cpp|-Wno-unused-value
 lamreads|r|lamreads4.cpp|
+copyconv|r|copyconv.cpp|
