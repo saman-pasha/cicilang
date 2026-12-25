@@ -3027,7 +3027,7 @@ ccl_do_line_note(L, LC) :- ( integer(L), integer(LC), LC =\= L, ccl_use_here(_),
 %% enumerator's, is clang++'s `use of undeclared identifier 'later'', where it built; a class's members are in its complete
 %% class (the frame of its names, ccl_cls_frame), a class's and a typedef's name is known, and a template's body notes a call
 %% of literal arguments alone (ccl_use_tmpl/1), its dependent names looked up where it is made
-ccl_uses_open(File) :- nb_setval('$ccl_nothrows', []), ccl_nm_open('$ccl_defd'), nb_setval('$ccl_scd_joint', []), nb_setval('$ccl_use_nearest', []), nb_setval('$ccl_ovl', []), nb_setval('$ccl_cdeps', []), nb_setval('$ccl_cdep_files', []), nb_setval('$ccl_ue_any', no), nb_setval('$ccl_ue_file', []), nb_setval('$ccl_ue_defs', []), nb_setval('$ccl_adl_seen', []), nb_setval('$ccl_anon_lines', []), nb_setval('$ccl_use_file', File), nb_setval('$ccl_do_lines', []), nb_setval('$ccl_uses_all', []), nb_setval('$ccl_dep_later', []), nb_setval('$ccl_seen_all', []), nb_setval('$ccl_call_sees', []), b_setval('$ccl_seen', s([])), ccl_nm_open('$ccl_dropped_enums'), ccl_nm_open('$ccl_il'), b_setval('$ccl_uses', u([])), b_setval('$ccl_use_off', o(no)), b_setval('$ccl_use_tmplf', t(no)), b_setval('$ccl_use_pending', p([])).
+ccl_uses_open(File) :- ccl_nm_open('$ccl_nothrows'), ccl_nm_open('$ccl_defd'), nb_setval('$ccl_scd_joint', []), nb_setval('$ccl_use_nearest', []), nb_setval('$ccl_ovl', []), nb_setval('$ccl_cdeps', []), nb_setval('$ccl_cdep_files', []), nb_setval('$ccl_ue_any', no), nb_setval('$ccl_ue_file', []), nb_setval('$ccl_ue_defs', []), nb_setval('$ccl_adl_seen', []), nb_setval('$ccl_anon_lines', []), nb_setval('$ccl_use_file', File), nb_setval('$ccl_do_lines', []), nb_setval('$ccl_uses_all', []), nb_setval('$ccl_dep_later', []), nb_setval('$ccl_seen_all', []), nb_setval('$ccl_call_sees', []), b_setval('$ccl_seen', s([])), ccl_nm_open('$ccl_dropped_enums'), ccl_nm_open('$ccl_il'), b_setval('$ccl_uses', u([])), b_setval('$ccl_use_off', o(no)), b_setval('$ccl_use_tmplf', t(no)), b_setval('$ccl_use_pending', p([])).
 ccl_uses_check(File) :- ccl_macro_late_check, nb_setval('$ccl_use_soft_file', File), nb_setval('$ccl_use_softs', []),
     nb_setval('$ccl_use_file', none), nb_getval('$ccl_uses_all', A), reverse(A, Us0), cpp_nsh_words(Us0, Us),
     findall(N-L, ( member(use(dep, N, L), Us), ccl_use_later(call, N) ), DL), nb_setval('$ccl_dep_later', DL),
@@ -3440,7 +3440,7 @@ ccl_redef_words(T, A) :- ( catch(ir_type_aka(T, A0), _, fail), atom(A0) -> A = A
 %% objects of one name are the check's (ck, `redefinition of'), but C++'s of one declaration. A function's parameters are its body's
 %% scope. A PLACE is at(L, Ser, F): the item's line, its number in the walk and its file; the driver finds the name's own line
 %% (dr_en_own_line/2)
-ccl_scope_dups(File, Rest, unit(Is)) :- Rest == [], ccl_lang(cpp), nb_current('$ccl_reading', []), !, ccl_nm_open('$ccl_scd_ns'), nb_setval('$ccl_scd_bf', []), nb_setval('$ccl_scd_np', []), ccl_scd_items(Is, cx(File, ns([])), sc([], []), _).
+ccl_scope_dups(File, Rest, unit(Is)) :- Rest == [], ccl_lang(cpp), nb_current('$ccl_reading', []), !, ccl_nm_open('$ccl_scd_ns'), ccl_nm_open('$ccl_scd_bf'), nb_setval('$ccl_scd_np', []), ccl_scd_items(Is, cx(File, ns([])), sc([], []), _).
 ccl_scope_dups(_, _, _).
 %% the members of one declaration, `enum { A } m, n;', hold its type each: the later ones' is the first's (it was refused, `redefinition of
 %% enumerator 'A'', a valid program)
@@ -3523,9 +3523,9 @@ ccl_scd_other(O, N, _, sd(N, here(F0, L0), scope, 'previous definition is here',
 %% overloaded' with the first's place; it was built. Two of the file's are the desugaring's (cpp_redef_walk/3), a template's is no such function,
 %% and a type's name that this walk does not know, a block's own typedef, compares nothing
 ccl_scd_block_fn(Kd, N, T, F, L) :- T = fn(R, Ps, Q), \+ ( ck_sub_term(X, T), compound(X), X = typedef(Y), \+ ( atom(Y), ( catch(ccl_typedef_of(Y, _), _, fail) ; catch(ccl_tag(Y, _), _, fail) ) ) ),
-    catch(( ccl_redef_adjust(fn(base([], [int]), Ps, Q), T1), ccl_type_canon(T1, K), ccl_type_canon(R, KR) ), _, fail), !, nb_getval('$ccl_scd_bf', Bs), nb_getval('$ccl_scd_np', NP),
+    catch(( ccl_redef_adjust(fn(base([], [int]), Ps, Q), T1), ccl_type_canon(T1, K), ccl_type_canon(R, KR) ), _, fail), !, ( ccl_nm_get('$ccl_scd_bf', N, Bs) -> true ; Bs = [] ), nb_getval('$ccl_scd_np', NP),   % by its name (1.6.235): the list of the file's functions was copied at each
     (   member(b(NP, N, K, KR0, F0, L0, Kd0), Bs) -> ( ( KR0 == KR ; Kd == file, Kd0 == file ) -> true ; ccl_refuse_on(F, L, ['functions that differ only in their return type cannot be overloaded'], sd(N, here(F0, L0), scope, 'previous declaration is here', none)) )
-    ;   nb_setval('$ccl_scd_bf', [b(NP, N, K, KR, F, L, Kd)|Bs]) ).
+    ;   ccl_nm_put('$ccl_scd_bf', N, [b(NP, N, K, KR, F, L, Kd)|Bs]) ).
 ccl_scd_block_fn(_, _, _, _, _).
 ccl_scd_types([], _, _, Sc, Sc).
 ccl_scd_types([V|Vs], At, Cx, Sc0, Sc) :- ( V = var(N, T, _) -> ccl_scd_dflts_in(T, At), ccl_scd_name(N, td, T, At, none, Cx, Sc0, Sc1), ccl_scd_td_note(N, T, Cx) ; Sc1 = Sc0 ), ccl_scd_types(Vs, At, Cx, Sc1, Sc).
@@ -8612,9 +8612,10 @@ ccl_nothrow_member(N, Ps, Cv, L, S) :- ( ccl_current_class(C), atom(N), ccl_prog
 %% `noexcept' `'g' is missing exception specification 'noexcept'', errors, and GCC's nothrow is `noexcept' beside them, its absence
 %% after it a warning; each built with no word. An entry k(Name, Types, Namespace)-e(File, Line, Spec) is the first declaration's; a
 %% declaration that is in error is none, and a condition that the read does not know is held to nothing
-ccl_exc_noted(K, L, S) :- ( nb_current('$ccl_nothrows', Ns) -> true ; Ns = [] ), ccl_here(F, _),
+ccl_exc_noted(K, L, S) :- arg(1, K, Nm), ( ccl_nm_get('$ccl_nothrows', Nm, Ns) -> true ; Ns = [] ),   % by the name (1.6.235)
+    ccl_here(F, _),
     (   memberchk(K-e(F0, L0, S0), Ns) -> ( ( S0 == S ; S == cond ; S0 == cond ) -> true ; ccl_exc_word(S0, S, K, W, Fl) -> ccl_say_note(L, W, Fl, notes([n(F0, L0, 'previous declaration is here')])-exc(K)), ( nb_current('$ccl_exc_errs', Es) -> true ; Es = [] ), arg(1, K, N), nb_setval('$ccl_exc_errs', [e(N, F, L)|Es]) ; true )
-    ;   nb_setval('$ccl_nothrows', [K-e(F, L, S)|Ns]) ).
+    ;   ccl_nm_put('$ccl_nothrows', Nm, [K-e(F, L, S)|Ns]) ).
 ccl_exc_word(S0, S, _, 'exception specification in declaration does not match previous declaration', error) :- ( memberchk(S0, [none, false]), memberchk(S, [noexcept, nothrow]) ; memberchk(S0, [noexcept, nothrow]), S == false ), !.
 ccl_exc_word(S0, none, k(N, _, _), W, Fl) :- memberchk(S0-Q-Fl, [noexcept-noexcept-error, nothrow-'__attribute__((nothrow))'-' [-Wmissing-exception-spec]']), ( N = scoped(_, D) -> true ; D = N ), atomic_list_concat(['\'', D, '\' is missing exception specification \'', Q, '\''], W).
 %% A CALLING CONVENTION (1.6.196; GCC's manual, x86 Function Attributes: ms_abi, sysv_abi; clang's: regcall, vectorcall,
