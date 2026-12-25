@@ -43,7 +43,7 @@ access, an initialization) where clang++ says none. Where the first of two names
 that the call names stops at an error of its own body, the words are of the first namespace's.
 
 THE OLD C++ FIXTURES WHOSE WORDS THE MERGED TRUNK MADE WRONG (area Y1's second job). Files of `test/cpp` that had clang 23's words at 1.6.195 and had them no more; each was mended at
-its rule and the forms beside it were probed. Fixtures: `test/c/group207/R`, topic `y1`, 54 lines.
+its rule and the forms beside it were probed. Fixtures: `test/c/group207/R`, topic `y1`, 69 lines; broken copies Y1-60 to Y1-129.
 
 - *Three regressions of the merge*: `autoinit_sizeof` (an auto named in its own initializer took an outer object's type), `callobj_classenum` and `callobj_macroenum` (an enumerator's
   enumeration lost its class in the words: a rule that writes each declared name as the source writes it took the enumerator's). The auto's rule moved into the read, for C23's `auto` and
@@ -62,3 +62,10 @@ its rule and the forms beside it were probed. Fixtures: `test/c/group207/R`, top
   `lambdaunevallocals.cpp` ended with `existence_error`. The probes of the six capture files had passed; the run fixtures of the topic found it. A rule of the captures is probed over
   `test/cpp/run/lambda*.cpp` too.
 - *A second one*: the object of a refused declaration stands for a plain struct since this job, and an unknown type's name was taken for one, `unknown type name 'U'` twice.
+- *A third one, the worst*: the rule of an unknown name before a type's word (`API int f();`) took the owner's word, `own char *s;`, for such a name, and refused every C++ program with an
+  owner. No fixture of area R has the word; a sample of 60 lines of the other areas' lists found it. The words that the reader takes itself (`ccl_spec_word/1`) are none of the rule's, and a
+  broken copy holds it (Y1-122, the fixture area H's `memhold_bad20.cpp`).
+- *Two tables of one class*: a class's data and defaults stand in `'$cpp_cls'` and `'$cpp_clsl'`. The rule of 1.6.214 that mends a class after a fault of a default member initializer
+  put the mended one after the old one in the second, so `S s{};` read the initializer that had been said to be an error. Both are put now.
+- *Not mended*: `cxx20.cpp` without `-std=c++20` still differs at its three lines of concepts and requires-clauses, where clang++'s words are its parser's over tokens that mean nothing;
+  `delmember.cpp` lacks the error of the deleted call's result, which 1.6.195 had not either.

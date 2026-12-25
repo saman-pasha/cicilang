@@ -5,7 +5,7 @@ old=json.load(open(J)); from collections import Counter
 print('old',Counter(o[0] for o in old)); new=[]
 for p in sorted(glob.glob(M+'/out/*/copies.py')):
     a=os.path.basename(os.path.dirname(p)); ns={}
-    try: exec(open(p,encoding='utf-8').read(),ns)
+    try: exec(compile(open(p,encoding='utf-8').read(),p,'exec'),ns)
     except Exception as e: print('BAD',p,e); continue
     for c in ns.get('COPIES',[]):
         c=list(c); f=c[4] if isinstance(c[4],(list,tuple)) else [c[4]]
