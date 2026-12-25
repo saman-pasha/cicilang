@@ -885,3 +885,4 @@ arenaown|f|arenaown_bad2.cpp|
 refitem|r|refitem1.cpp|
 hidebase|r|hidebase1.cpp|
 hidebase|r|hidebase2.cpp|
+nrvoalias|r|nrvoalias1.cpp|-std=c++17

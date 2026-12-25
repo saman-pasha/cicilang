@@ -1589,14 +1589,18 @@ cpp_vexing_type([tok(p, '::', _), tok(id, _, _)|Ts]) :- cpp_vexing_type(Ts).
 %% which its defer asks). It was moved into the result (the implicit move of 0.197), a move constructor where clang runs none:
 %% `S make() { S s(3); s.v = 4; return s; }' printed `move 4' and a second destructor. A class with no copy or move constructor
 %% written and no destructor is returned in registers, its copy no one's to see; a coroutine's body has no return
-cpp_nrvo(Ret, block(Is), block(Os)) :- Ret \== none, \+ cpp_term_mentions_functor(Is, co_return),
+cpp_nrvo(Ret, block(Is), block(Os)) :- Ret \== none, b_setval('$cpp_nrvo_al', []), \+ cpp_term_mentions_functor(Is, co_return),
     catch(( cpp_class_of_type(Ret, C), cpp_ret_constructs(C) ), _, fail), !, cpp_nrvo_stmts(C, Is, Os).
 cpp_nrvo(_, B, B).
 cpp_nrvo_stmts(_, [], []) :- !.
 cpp_nrvo_stmts(C, [declaration(L, Sto, B, [var(N, T, I)])|Is], [declaration(L, nrvo, B, [var(N, T, I)])|Os]) :- ( Sto == none ; Sto == auto ), atom(N),
-    \+ ( T = base(Q, _), memberchk(volatile, Q) ), catch(( cpp_class_of_type(T, C1), C1 == C ), _, fail), cpp_nrvo_candidate(N, Is), !,
+    \+ ( T = base(Q, _), memberchk(volatile, Q) ), cpp_nrvo_candidate(N, Is), cpp_nrvo_type(T, T1), catch(( cpp_class_of_type(T1, C1), C1 == C ), _, fail), !,
     cpp_nrvo_returns(N, Is, Is1), cpp_nrvo_stmts(C, Is1, Os).
+%% (the returned local alone has its type asked, by the block's own aliases, which no scope declares yet, 1.6.214: `using P = std::pair<double, int>; std::vector<P> q;' beside a returned
+%% vector made an instance over the bare P, `not lowered yet: item(function(...))')
+cpp_nrvo_stmts(C, [S|Is], [S|Os]) :- S = typedef(_, Vs), is_list(Vs), !, ( nb_current('$cpp_nrvo_al', As0) -> true ; As0 = [] ), findall(N-T, ( member(var(N, T0, _), Vs), atom(N), cpp_subst(T0, As0, T) ), As1), append(As1, As0, As), b_setval('$cpp_nrvo_al', As), cpp_nrvo_stmts(C, Is, Os).
 cpp_nrvo_stmts(C, [S|Is], [S1|Os]) :- cpp_nrvo_nested(C, S, S1), cpp_nrvo_stmts(C, Is, Os).
+cpp_nrvo_type(T0, T) :- ( nb_current('$cpp_nrvo_al', As), As \== [] -> cpp_subst(T0, As, T) ; T = T0 ).
 cpp_nrvo_nested(C, block(Is), block(Os)) :- !, cpp_nrvo_stmts(C, Is, Os).
 cpp_nrvo_nested(_, S, S) :- ( \+ compound(S) ; cpp_nrvo_opaque(S) ; S = expr(_, _) ; S = return(_, _) ; S = declaration(_, _, _, _) ), !.
 cpp_nrvo_nested(C, S, S1) :- S =.. [F|As], cpp_nrvo_nested_list(C, As, Bs), S1 =.. [F|Bs].

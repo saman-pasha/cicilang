@@ -13896,6 +13896,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   wrong output. The class whose declaration hides every other one's is looked in, for a member function, a template, an
   operator, a data member and a static one. An enumerator of the two and `&Bot::f` of a virtual function that the later
   base overrides stay as they were. `hidebase1.cpp`, `hidebase2.cpp`. (1.6.214)
+- THE NAMED RETURN VALUE ASKS THE TYPE OF THE RETURNED LOCAL ALONE, BY THE BLOCK'S OWN ALIASES (1.6.214;
+  [class.copy.elision]/1; `cpp_nrvo_stmts/3`, `cpp_nrvo_type/2`): `using P = std::pair<double, int>;
+  std::priority_queue<P, std::vector<P>, std::greater<P>> q;` in a function that returns a `std::vector<double>` was
+  `not lowered yet: item(function(...))`, every local's type asked before the walk that knows P: an instance over the
+  bare name. `nrvoalias1.cpp`. (1.6.214)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,
