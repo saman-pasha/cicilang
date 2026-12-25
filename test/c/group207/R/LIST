@@ -39,3 +39,5 @@ deprecated|w|depsteps.c|
 convs|r|explicittmpl.cpp|
 oolnames|r|oolnames1.cpp|
 oolnames|w|oolnames2.cpp|
+packval|r|packval.cpp|
+packval|r|packval2.cpp|-std=c++20

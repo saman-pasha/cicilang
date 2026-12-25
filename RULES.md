@@ -14400,7 +14400,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A TEMPLATE'S ARGUMENTS ARE HELD TO ITS PARAMETERS ([temp.arg]/1; `cpp_targs_check/2`, `cpp_explicit_misfits/4`): too
   many or too few of a class template, a value for a type parameter and a type for a value's, with the note `template is
   declared here`; and a call's explicit arguments that no function template takes, `no matching function for call to`
-  with why. They took what stood or were `not lowered yet`. (`J/targs1.cpp`, `J/targs2.cpp`; 1.6.214)
+  with why. They took what stood or were `not lowered yet`. A PACK TAKES EACH WRITTEN ARGUMENT FROM ITS PLACE ON
+  (`cpp_targs_to_pack/2`, 1.6.218; [temp.arg.explicit]/4), so a parameter after it is held to none: `count<int, char>()` over
+  `template <class... Ts, bool F = false>` had the second type held to the bool, and libc++'s common comparison category was
+  no type, so that `std::strong_ordering o = std::compare_three_way{}(3, 5);` was refused. (`J/targs1.cpp`,
+  `J/targs2.cpp`, `group207/R`'s `packval`; 1.6.214, 1.6.218)
 - A PLAIN STRUCT TAKES NO OTHER PLAIN STRUCT'S PARAMETER, NOR A SCALAR'S, IN A TEMPLATE'S CANDIDATE (1.6.196;
   [over.best.ics]/7; `cpp_scalar_mismatch/2`, `cpp_plain_rec/2`): `get<0>(m)` of `template <int I> int &get(U &)`
   beside `template <int I> K get(const M &)` over an M took the first declared, whose body read the M's bytes as a U;

@@ -143,7 +143,7 @@ cpp_targs_fault_(N, TPs0, Args, Kd, AL, W, gnotes([n(At, Ps)])) :- \+ ( member(A
 %% ... and a function template's written ones, which make the candidate none ([temp.arg.explicit]/2, [temp.deduct.general]/2): more than it takes, or one of another kind
 cpp_explicit_misfits(TPs0, Args, How, P) :- \+ ( member(A, Args), compound(A), functor(A, F, _), memberchk(F, [pack, expand, unpack]) ), cpp_targs_params(TPs0, TPs), length(Args, NA), length(TPs, NP),
     (   \+ ( member(tparam(K, _, _), TPs), cpp_pack_kind(K) ), NA > NP -> How = many, P = none
-    ;   nth0(J, Args, A1), nth0(J, TPs, tparam(K2, P, _)), ( cpp_targ_misfits(K2, A1, [W]) -> true ; compound(K2), \+ cpp_pack_kind(K2), A1 = id(V), atom(V), cpp_local(V), \+ ( catch(cpp_targ_bound(K2, A1, A2), _, fail), A2 \= id(_) ), W = 'non-type template argument is not a constant expression' ; compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), cpp_targ_unfit(RT, KT, A1, W) )), _, fail) ) -> How = kind(W) ).
+    ;   cpp_targs_to_pack(TPs, TPs1), nth0(J, Args, A1), nth0(J, TPs1, tparam(K2, P, _)), ( cpp_targ_misfits(K2, A1, [W]) -> true ; compound(K2), \+ cpp_pack_kind(K2), A1 = id(V), atom(V), cpp_local(V), \+ ( catch(cpp_targ_bound(K2, A1, A2), _, fail), A2 \= id(_) ), W = 'non-type template argument is not a constant expression' ; compound(K2), \+ cpp_pack_kind(K2), catch(once(( cpp_type(K2, KT), ccl_resolve_type(KT, RT), cpp_targ_unfit(RT, KT, A1, W) )), _, fail) ) -> How = kind(W) ).
 %% ... or whose value its parameter's type does not take, a converted constant ([temp.arg.nontype]/2; 1.6.214): `f<1.5>()', `g<300>()' of a `char' and `h<0>()' of an `int *' were
 %% called with the value cut to the type, with no word; the read's faulty arguments are asked (ccl_targ_const/2)
 cpp_targ_unfit(ptr(_, _), KT, A, W) :- ( A = int(_) -> ir_type_aka(KT, T), atomic_list_concat(['conversion from \'int\' to \'', T, '\' is not allowed in a converted constant expression'], W) ; A = str(_), W = 'pointer to subobject of string literal is not allowed in a template argument' ), !.
@@ -151,6 +151,11 @@ cpp_targ_unfit(RT, KT, A, W) :- ccl_is_integer(RT), ( nb_current('$ccl_targ_faul
     (   V == none -> W = 'non-type template argument is not a constant expression'
     ;   V = fp(FA) -> atomic_list_concat(['conversion from \'', FA, '\' to \'', T, '\' is not allowed in a converted constant expression'], W)
     ;   ( ccl_is_bool_type(RT) -> \+ memberchk(V, [0, 1]) ; ccl_cv_wrapped(RT, V, V1), V1 \== V ), atomic_list_concat(['non-type template argument evaluates to ', V, ', which cannot be narrowed to type \'', T, '\''], W) ).
+%% ... A PACK TAKES EACH WRITTEN ARGUMENT FROM ITS PLACE ON (1.6.218; [temp.arg.explicit]/4), so a parameter after it is given none: libc++'s `template <class... _Ts, bool
+%% _False = false> auto __get_comp_type()' had its second type held to the bool, no candidate was left, and `strong_ordering o = std::compare_three_way{}(3, 5);' was refused
+cpp_targs_to_pack([], []).
+cpp_targs_to_pack([tparam(K, _, _)|_], []) :- cpp_pack_kind(K), !.
+cpp_targs_to_pack([P|Ps], [P|Qs]) :- cpp_targs_to_pack(Ps, Qs).
 cpp_targs_params(TPs0, TPs) :- findall(tparam(K, P, D), member(tparam(K, P, D), TPs0), TPs).
 cpp_targ_misfits(type, A, ['template argument for template type parameter must be a type']) :- !, cpp_targ_kind(A, value).
 cpp_targ_misfits(K, A, ['template argument for non-type template parameter must be an expression']) :- compound(K), \+ cpp_pack_kind(K), cpp_targ_kind(A, type).
