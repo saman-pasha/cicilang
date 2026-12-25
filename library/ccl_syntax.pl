@@ -3361,6 +3361,7 @@ ccl_scd_item(case(_, _, S), Cx, Sc0, Sc) :- !, ccl_scd_items([S], Cx, Sc0, Sc).
 ccl_scd_item(default(_, S), Cx, Sc0, Sc) :- !, ccl_scd_items([S], Cx, Sc0, Sc).
 ccl_scd_item('$splice'(Js), Cx, Sc0, Sc) :- is_list(Js), !, ccl_scd_items(Js, Cx, Sc0, Sc).
 ccl_scd_item(template(_, TPs, function(L, _, _, N, Ps, _, Body)), Cx, Sc0, Sc) :- !, ( ccl_scd_ser(L, Cx, At), ccl_scd_name(N, fn, none, At, none, Cx, Sc0, Sc) -> true ; Sc = Sc0 ), ( Body = block(_), Cx = cx(F, _) -> ccl_scd_in_tpl(TPs, ccl_scd_fn(Ps, Body, F, L)) ; true ).   % (its name too, 1.6.218: an object of a function template's name was built)
+ccl_scd_item(template(_, _, declaration(L, _, _, [var(N, T, _)])), Cx, Sc0, Sc) :- atom(N), T \= fn(_, _, _), Cx = cx(_, ns(_)), !, ( ccl_scd_ser(L, Cx, At), ccl_scd_name(N, vt, none, At, none, Cx, Sc0, Sc) -> true ; Sc = Sc0 ).   % (a variable template's)
 ccl_scd_item(template(_, TPs, I), Cx, Sc0, Sc) :- !, ( ccl_scd_ct(I, L, N), Cx = cx(_, ns(_)), ccl_scd_ser(L, Cx, At), ccl_scd_name(N, ct, none, At, none, Cx, Sc0, Sc1) -> true ; Sc1 = Sc0 ), ( compound(I), ccl_scd_in_tpl(TPs, ccl_scd_item(I, Cx, Sc1, Sc)) -> true ; Sc = Sc1 ).   % (a class template's name, 1.6.218)
 ccl_scd_item(namespace(_, Nm, Js), cx(F, ns(P)), Sc, Sc) :- is_list(Js), !, append(P, [Nm], P1), nb_setval('$ccl_scd_np', P1), ccl_scd_items(Js, cx(F, ns(P1)), sc([], []), _), nb_setval('$ccl_scd_np', P).
 ccl_scd_item(extern_c(_, Js), Cx, Sc0, Sc) :- is_list(Js), !, ccl_scd_items(Js, Cx, Sc0, Sc).
@@ -3493,6 +3494,7 @@ ccl_scd_clash(bind, _, _, _, _, _, N, _, ['redefinition of \'', N, '\''], 'previ
 ccl_scd_clash(obj, exc, T, T0, _, _, N, _, W, 'previous definition is here') :- !, ( \+ ( nb_current('$ccl_scd_tps', Tps), Tps \== [], ( cpp_tdef_dep(T, Tps) ; cpp_tdef_dep(T0, Tps) ) ), \+ ccl_redef_obj_compat(T0, T) -> ccl_redef_words(T, A), ccl_redef_words(T0, B), W = ['redefinition of \'', N, '\' with a different type: \'', A, '\' vs \'', B, '\''] ; W = ['redefinition of \'', N, '\''] ).
 ccl_scd_clash(fn, fn, _, _, _, _, _, _, _, _) :- !, fail.
 ccl_scd_clash(ct, ct, _, _, _, _, _, _, _, _) :- !, fail.
+ccl_scd_clash(vt, vt, _, _, _, _, _, _, _, _) :- !, fail.
 ccl_scd_clash(obj, _, T, _, _, _, N, cx(_, class), ['duplicate member \'', N, '\''], 'previous declaration is here') :- \+ ( T = base(Q, _), is_list(Q), memberchk(static, Q) ), !.
 ccl_scd_clash(_, _, _, _, _, _, N, _, ['redefinition of \'', N, '\' as different kind of symbol'], 'previous definition is here').
 ccl_scd_refuse(W, N, at(L, _, F), at(L0, _, F0), Cx, Nt, Fl) :- ( Cx = cx(_, class) -> Wh = class ; Wh = scope ), ccl_refuse_on(F, L, W, sd(N, here(F0, L0), Wh, Nt, Fl)).
