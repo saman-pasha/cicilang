@@ -3871,8 +3871,7 @@ cpp_comma_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_un
 %% `*p' called the static class's own function, with no word, in every version; operator() alone was dispatched
 cpp_op_dispatched(X0, C, M, Hops, call(id(Name), [_|As]), E) :- atom(Name), ( X0 = move(X) -> true ; X = X0 ), cpp_class_l(C, _), \+ cpp_static_object(X), length(As, N),
     (   cpp_slot_call(C, M, N, Name, Slot) -> P = addr(X), D = C
-    ;   cpp_hops_class(C, Hops, HC), Hops \== [], cpp_slot_call(HC, M, N, Name, Slot) -> cpp_hops(X, Hops, B), P = addr(B), D = HC
-    ;   cpp_hops_class(C, Hops, HC), cpp_vbase_slot_call(HC, M, N, Name, D, Slot) -> cpp_hops(X, Hops, B), P = cast(ptr([], base([], [typedef(D)])), addr(B)) ), !,
+    ;   cpp_hops_class(C, Hops, HC), Hops \== [], cpp_slot_call(HC, M, N, Name, Slot) -> cpp_hops(X, Hops, B), P = addr(B), D = HC ), !,
     cpp_dispatch(P, D, Slot, As, E).
 cpp_op_dispatched(_, _, _, _, E, E).
 %% an operator on a class-typed left operand: the class's member operator, else a free one declared, else the form as it is

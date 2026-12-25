@@ -734,3 +734,12 @@ ovrsig|r|ovrsig12.cpp|
 refvalue|w|refvalue9.cpp|
 refvalue|r|refvalue10.cpp|
 refvalue|w|refvalue11.cpp|
+statptr|r|statptr1.c|
+statptr|r|statptr2.cpp|
+statptr|w|statptr3.c|
+statptr|f|statptr_bad1.c|
+statptr|f|statptr_bad2.cpp|
+statptr|f|statptr_bad3.cpp|
+statptr|f|statptr_bad4.cpp|
+statptr|f|statptr_bad5.c|
+statptr|f|statptr_bad6.cpp|
