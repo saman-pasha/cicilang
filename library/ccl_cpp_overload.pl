@@ -1564,8 +1564,9 @@ cpp_gone_parts(K, C, D, Ns) :- cpp_special_words(K, W), cpp_class_own_name(C, S)
     ( Part = base(B) -> dr_class_spelled(B, BS0), cpp_scopes_off(BS0, BS), atomic_list_concat(['base class ''', BS, ''''], PS) ; Part = field(M), atomic_list_concat(['field ''', M, ''''], PS) ),
     D1 is D - 1, cpp_gone_next(Next, D1, Ns1), Ns = [n(Pl, [W, ' of ''', S, ''' is implicitly deleted because ', PS, Y])|Ns1].
 %% ... a union's variant member, an anonymous union's in its class too, whose own special member is there and not trivial ([class.default.ctor]/2.1, [class.dtor]/7.1)
-cpp_gone_parts(K, C, _, [n(member(C, M), [W, ' of ''', S, ''' is implicitly deleted because variant field ''', M, ''' has a non-trivial ', X])]) :- memberchk(K-W-X, [default-'default constructor'-'default constructor', dtor-destructor-destructor]),
-    ( catch(cpp_class(C, cls(_, Ds, _, _, _, _)), _, fail) -> true ; ccl_tag(C, Ds) ), is_list(Ds), ( member(member(base(_, [union(anon, Ns)]), _, _), Ds), is_list(Ns) ; Ns = Ds ), ( Ns == Ds -> cpp_union_named(C) ; true ), member(member(T, M, _), Ns), atom(M), \+ sub_atom(M, 0, 1, _, '$'), ( K == default -> cpp_variant_default_gone(T) ; cpp_variant_dtor_kept(T) ), !, cpp_class_own_name(C, S).
+cpp_gone_parts(K, C, _, Nts) :- memberchk(K, [default, dtor]), ( catch(cpp_class(C, cls(_, Ds, _, _, _, _)), _, fail) -> true ; ccl_tag(C, Ds) ), is_list(Ds), ( member(member(base(_, [union(anon, Ns)]), _, _), Ds), is_list(Ns) ; Ns = Ds ), ( Ns == Ds -> cpp_union_named(C) ; true ), cpp_gone_variant(K, C, Ns, Nts), !.
+cpp_gone_variant(K, C, Ms, [n(member(C, M), [W, ' of ''', S, ''' is implicitly deleted because variant field ''', M, ''' has a non-trivial ', X])]) :- memberchk(K-W-X, [default-'default constructor'-'default constructor', dtor-destructor-destructor]),
+    member(member(T, M, _), Ms), atom(M), \+ sub_atom(M, 0, 1, _, '$'), ( K == default -> cpp_variant_default_gone(T) ; cpp_variant_dtor_kept(T) ), !, cpp_class_own_name(C, S).
 cpp_union_named(C) :- ( '$cpp_union'(C) -> true ; catch(once(ccl_resolve_type(base([], [typedef(C)]), base(_, [union(_, _)]))), _, fail) ).
 %% A PART WHOSE SPECIAL MEMBER THE CLASS CANNOT REACH (1.6.214; [class.default.ctor]/2.8, [class.copy.ctor]/10, [class.copy.assign]/7, [class.dtor]/7.2): the default
 %% constructor, the copy, the move, an assignment or the destructor of a base or a field that is private, or protected in a field, deletes the class's implicit or defaulted one, `field 'd'
@@ -1643,6 +1644,7 @@ cpp_gone_why(assign, field(_), T, _, Y, none) :- \+ cpp_part_class(T, _), cpp_ty
 cpp_gone_why(default, Part, T, Q, Y, Next) :- ( Q == no ; Part = base(_) ), cpp_part_class(T, P), cpp_default_fault(P, F), !, ( F == none -> Y = ' has no default constructor', Next = none ; Y = ' has a deleted default constructor', ( F = deleted(_) -> Next = at(P, ctor0) ; Next = of(default, P) ) ).
 cpp_gone_why(default, Part, T, Q, ' has no default constructor', none) :- ( Q == no ; Part = base(_) ), cpp_part_class(T, P), cpp_lib_default_none(P), !.   % a library class's
 cpp_gone_why(copy, _, T, _, ' has a deleted copy constructor', Next) :- cpp_part_class(T, P), \+ catch(cpp_special_there(P, copy), _, fail), !, ( cpp_sdecl(P, copy_ctor, delete) -> Next = at(P, copy) ; Next = of(copy, P) ).
+cpp_gone_why(copy, field(_), T, _, ' has a deleted copy constructor', of(copy, SN)) :- cpp_part_plain(T, SN, _), ( catch(once(ccl_resolve_type(T, arr(_, E))), _, fail) -> true ; E = T ), cpp_plain_uncopyable(E), !.   % a plain struct's, an array's of them (1.6.219)
 cpp_gone_why(assign, _, T, _, ' has a deleted copy assignment operator', Next) :- cpp_part_class(T, P), \+ catch(cpp_assign_special(P, copy), _, fail), !, ( cpp_sdecl(P, copy_assign, delete) -> Next = at(P, assign) ; Next = of(assign, P) ).
 cpp_gone_why(move, field(_), T, _, ' has a deleted move constructor', Next) :- cpp_part_class(T, P), \+ catch(cpp_special_there(P, move), _, fail), !, ( cpp_gone_line(move, P, _, _) -> Next = at(P, move) ; Next = of(move, P) ).
 cpp_gone_why(move, base(_), T, _, ' has a deleted move constructor', Next) :- cpp_gone_why(move, field(x), T, no, _, Next).
@@ -1650,11 +1652,12 @@ cpp_gone_why(massign, field(_), T, _, Y, none) :- catch(once(ccl_resolve_type(T,
 cpp_gone_why(massign, field(_), T, _, Y, none) :- \+ cpp_part_class(T, _), cpp_type_const(T), !, ir_type_aka(T, A), atomic_list_concat([' is of const-qualified type ''', A, ''''], Y).
 cpp_gone_why(massign, _, T, _, ' has a deleted move assignment operator', Next) :- cpp_part_class(T, P), \+ catch(cpp_assign_special(P, move), _, fail), !, ( cpp_gone_line(massign, P, _, _) -> Next = at(P, massign) ; Next = of(massign, P) ).
 cpp_gone_why(K, _, T, _, ' has a deleted destructor', Next) :- \+ memberchk(K, [assign, massign]), cpp_part_class(T, P), cpp_dtor_fault(P, F), ( F == deleted -> Next = at(P, dtor) ; Next = of(dtor, P) ).
-cpp_gone_why(default, field(_), T, no, ' has a deleted default constructor', of(default, SN)) :- cpp_part_plain(T, SN, Cls), arg(2, Cls, Ms), ( Cls = struct(_, _) -> cpp_struct_default_gone(Ms) ; cpp_union_default_gone(Ms) ).   % a plain struct's or union's
-cpp_gone_why(K, field(_), T, _, ' has a deleted destructor', of(dtor, SN)) :- \+ memberchk(K, [assign, massign]), cpp_part_plain(T, SN, Cls), arg(2, Cls, Ms), ( Cls = struct(_, _) -> cpp_struct_dtor_gone(Ms) ; cpp_union_dtor_gone(Ms) ).
+cpp_gone_why(default, field(_), T, no, ' has a deleted default constructor', Nx) :- cpp_part_plain(T, SN, Cls), arg(2, Cls, Ms), ( Cls = struct(_, _) -> cpp_struct_default_gone(Ms), Nx = of(default, SN) ; cpp_union_default_gone(Ms), Nx = of_union(default, SN, Ms) ).   % a plain struct's or union's
+cpp_gone_why(K, field(_), T, _, ' has a deleted destructor', Nx) :- \+ memberchk(K, [assign, massign]), cpp_part_plain(T, SN, Cls), arg(2, Cls, Ms), ( Cls = struct(_, _) -> cpp_struct_dtor_gone(Ms), Nx = of(dtor, SN) ; cpp_union_dtor_gone(Ms), Nx = of_union(dtor, SN, Ms) ).
 cpp_part_plain(T, SN, Cls) :- catch(cpp_object_class(T, _, _, Cls), _, fail), Cls \= class(_), arg(1, Cls, SN), atom(SN).
 cpp_gone_next(none, _, []) :- !.
 cpp_gone_next(of(K, P), D, Ns) :- ( cpp_gone_notes(K, P, D, Ns) -> true ; Ns = [] ).
+cpp_gone_next(of_union(K, P, Ms), D, Ns) :- ( cpp_gone_notes(K, P, D, Ns0) -> Ns = Ns0 ; cpp_gone_variant(K, P, Ms, Ns0) -> Ns = Ns0 ; Ns = [] ).   % a union that a class defines, `struct H { union N { M m; } n; };' (1.6.219)
 cpp_gone_next(at(P, K), _, Ns) :- ( cpp_gone_line(K, P, L, S) -> Ns = [n(in(P, L), ['''', S, ''' has been explicitly marked deleted here'])] ; Ns = [] ).
 cpp_gone_line(ctor0, P, L, S) :- '$cpp_del_line'(P, '$ctor', Ps, L), cpp_arity_fits(Ps, 0), !, cpp_class_bare(P, S).
 cpp_gone_line(copy, P, L, S) :- '$cpp_del_line'(P, '$ctor', [Q], L), cpp_sdecl_param(ctor, Q, P, ref), !, cpp_class_bare(P, S).
