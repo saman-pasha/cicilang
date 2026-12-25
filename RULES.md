@@ -29664,7 +29664,10 @@ in the first topic (The ccllib gate).
   `tf<nosuch>(1)` have clang++'s words with the candidates, a second item in `new int(1, 2)` is an excess element, and
   `int g = 1.5 % 2;` says its operands' error as C's does. A template's body has each declaration's unknown type said at
   the template (`cpp_rc_unk_text/5`), and `nosuch operator+(int);` reads as a function of one. Fixture
-  `J/callwords1.cpp`. (1.6.214)
+  `J/callwords1.cpp`. A member defined out of its class template has the names of each class of its path too
+  (`cpp_rc_unk_scope/2`, 1.6.218; [basic.lookup.unqual]/8): `template <class T> int Q<T>::o(int j) { vt v; ... }` over Q's
+  own `typedef T vt;` was `unknown type name 'vt'`, a valid program refused; a class that is not found or has a template's
+  instance as its base has no word of such a body. `group207/R`'s `oolnames`. (1.6.214, 1.6.218)
 - A NAME THAT IS NO VALUE WHERE ONE STANDS (1.6.214; [expr.prim.id.unqual], [expr.ref]/7.3; clang's CheckDeclInExpr;
   `cpp_name_no_value/3`, `cpp_uncalled/2`, `cpp_type_lead/3`): a class's or an enumeration's is `'S' does not refer to a
   value` with its declaration, a typedef's `unexpected type name 'T': expected expression`, a namespace's `unexpected
