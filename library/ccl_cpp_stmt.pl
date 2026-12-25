@@ -2228,7 +2228,7 @@ cpp_ref_init_asked(T) :- catch(ccl_resolve_type(T, RT), _, fail), ( RT = rref(_,
 cpp_ref_init_unasked(X0) :- catch(ccl_resolve_type(X0, X), _, fail), X = base(_, S), memberchk(void, S), !.
 cpp_generated_init(T) :- compound(T), ( T = id(X), atom(X), sub_atom(X, 0, 1, _, '$') -> true ; T =.. [_|As], member(A, As), cpp_generated_init(A) ), !.   % a name that the desugaring made stands in it
 cpp_ref_init_words(T, I, W) :- cpp_lref_misfit([param(T, '$r')], [I], K, RT, AT), \+ cpp_auto_result(AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), !, cpp_lref_words(K, RT, RS, AS, W).   % an initializer's undeduced `auto' says nothing (1.6.135): `double &l = t5(a);' over an `auto &&t5(A &&)' was `... unrelated type 'auto''
-cpp_ref_init_words(T, I, rref_lvalue_bind(RS, AS)) :- cpp_rref_lvalue(T, I, RS, AS), !.
+cpp_ref_init_words(T, I, W) :- cpp_rref_lvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_drops(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_prvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_lvalue(T, I, W), !.
@@ -2287,24 +2287,25 @@ cpp_ref_call_value(T, call(id(F), _), ref_temp_bind('non-const', RS, AS)) :- ato
     ir_type_aka(X, RS), ir_type_aka(R, AS).
 cpp_ref_call_value(T, cond(_, A, B), W) :- cpp_ref_call_value(T, A, W), cpp_ref_call_value(T, B, _), !.   % a conditional of two such values (1.6.196)
 cpp_ref_call_value(T, comma(_, B), W) :- cpp_ref_call_value(T, B, W), !.
-cpp_ref_call_value(T, call(id(F), _), rref_lvalue_bind(RS, AS)) :- atom(F), ccl_resolve_type(T, rref(_, X0)), ccl_resolve_type(X0, X), X \= fn(_, _, _), ccl_declared(F, fn(R0, _, _)), ccl_resolve_type(R0, ref(_, Y0)), ccl_resolve_type(Y0, Y),   % an lvalue for an rvalue reference (1.6.196)
-    ( cpp_record_type(X) -> cpp_record_type(Y), cpp_ref_class_name(X0, C), cpp_ref_class_name(Y0, C1), ( C1 == C -> true ; cpp_derives(C1, C) ) ; \+ cpp_record_type(Y), cpp_lref_related(X, Y) ), !, ir_type_aka(X0, RS), ir_type_aka(Y0, AS).
+cpp_ref_call_value(T, call(id(F), _), W) :- atom(F), ccl_resolve_type(T, rref(_, X0)), ccl_resolve_type(X0, X), X \= fn(_, _, _), ccl_declared(F, fn(R0, _, _)), ccl_resolve_type(R0, ref(_, Y0)), ccl_resolve_type(Y0, Y),   % an lvalue for an rvalue reference (1.6.196)
+    ( cpp_record_type(X) -> cpp_record_type(Y), cpp_ref_class_name(X0, C), cpp_ref_class_name(Y0, C1), ( C1 == C -> true ; cpp_derives(C1, C) ) ; \+ cpp_record_type(Y), cpp_lref_related(X, Y) ), !, cpp_rref_words(X0, X, Y0, Y, W).
 cpp_ref_class_name(T, C) :- ( cpp_class_of_type(T, C0) -> C = C0 ; ccl_resolve_type(T, base(_, [S])), ( S = struct(C, _) ; S = union(C, _) ), atom(C) ), !.
 %% ... AND A CLASS'S LVALUE BY ITS FORM FOR AN RVALUE REFERENCE TO ITS CLASS (1.6.133; [dcl.init.ref]/5.4.4): `S &&r = s;' over
 %% an object, a dereference, an element and a member through a pointer, of the class or of one that derives from it, is
 %% clang++'s `rvalue reference to type 'S' cannot bind to lvalue of type 'S''; it built
-cpp_ref_class_lvalue(T, I, rref_lvalue_bind(RS, AS)) :-
+cpp_ref_class_lvalue(T, I, W) :-
     ccl_resolve_type(T, rref(_, X0)), ccl_resolve_type(X0, X), cpp_record_type(X), cpp_ref_class_name(X0, C),
-    ( I = id(N), atom(N) ; I = deref(_) ; I = index(_, _) ; I = arrow(_, _) ), ccl_type_of(I, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, U),
-    cpp_record_type(U), cpp_ref_class_name(T1, C1), cpp_derives(C1, C), !, ir_type_aka(X, RS), ir_type_aka(U, AS).
+    ( I = id(N), atom(N) ; I = deref(_) ; I = index(_, _) ; I = arrow(_, _) ; ( I = cast(CT, _) ; I = ccast(_, CT, _) ), CT = ref(_, _) ), ccl_type_of(I, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, U),
+    cpp_record_type(U), cpp_ref_class_name(T1, C1), cpp_derives(C1, C), !, cpp_rref_words(X, X, U, U, W).
 cpp_prvalue_class(braced_temp(E), C, T) :- !, cpp_prvalue_class(E, C, T).
 cpp_prvalue_class(call(id(N), _), N, base([], [typedef(N)])) :- atom(N), ( cpp_class_known(N) -> true ; catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), cpp_record_type(R) ), !.
 cpp_prvalue_class(call(id(F), As), C, T) :- atom(F), \+ cpp_class_known(F), \+ catch(ccl_typedef_of(F, _), _, fail), \+ cpp_local(F), findall(K, '$cpp_fn'(F, K, _, _, _), [_]),   % one function of the name, whose call is no lvalue: a call's inferred type shows no reference
     \+ cpp_lvalue(call(id(F), As)), ccl_type_of(call(id(F), As), T0), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), ccl_resolve_type(T0, T), cpp_record_type(T), cpp_ref_class_name(T0, C).
 cpp_prvalue_class(call(global_fn(F), As), C, T) :- atom(F), \+ cpp_lvalue(call(global_fn(F), As)), ccl_type_of(call(global_fn(F), As), T0), T0 \== unknown, ccl_resolve_type(T0, T), cpp_record_type(T), cpp_ref_class_name(T0, C).   % ... the file's function by a path, beside a local of its name (1.6.211; cpp_lvalue/1)
-cpp_rref_lvalue(T, I, RS, AS) :- ccl_resolve_type(T, rref(_, X0)), ccl_resolve_type(X0, X), \+ cpp_record_type(X), X \= fn(_, _, _),
-    cpp_arg_type(I, AT0), AT0 \== unknown, ccl_unref(AT0, AT1), ccl_resolve_type(AT1, U), \+ cpp_record_type(U), cpp_arg_lvalue(I), \+ cpp_forward_xvalue(I), cpp_lref_related(X, U),
-    ir_type_aka(X, RS), ir_type_aka(U, AS).
+cpp_rref_lvalue(T, I, W) :- ccl_resolve_type(T, rref(_, X0)), ccl_resolve_type(X0, X), \+ cpp_record_type(X), X \= fn(_, _, _),
+    cpp_arg_type(I, AT0), AT0 \== unknown, ccl_unref(AT0, AT1), ccl_resolve_type(AT1, U), \+ cpp_record_type(U), cpp_arg_lvalue(I), \+ cpp_forward_xvalue(I), cpp_lref_related(X, U), cpp_rref_words(X, X, U, U, W).
+%% ... which drops a qualifier of the lvalue is said for that first ([dcl.init.ref]/5.4.3; 1.6.214): `int &&r = c;' over a `const int c'
+cpp_rref_words(X0, X, U0, U, W) :- cpp_cv_quals(X, Q1), cpp_cv_quals(U, Q2), findall(Q, ( member(Q, [const, volatile]), memberchk(Q, Q2), \+ memberchk(Q, Q1) ), Ds), ir_type_aka(X0, RS), ir_type_aka(U0, AS), ( Ds == [] -> W = rref_lvalue_bind(RS, AS) ; cpp_lref_words(drops(Ds), none, RS, AS, W) ).
 %% ... AND `std::forward<T>(x)' WITH T NO LVALUE REFERENCE IS AN XVALUE, AND SO IS A MEMBER OF IT (1.6.135; [forward]/2,
 %% [expr.ref]/6.2): an instance's `return std::forward<A>(a).val;' for an `auto &&' or a `decltype(auto)' result was refused
 %% `rvalue reference to type 'double' cannot bind to lvalue of type 'double'', the source's form read as an lvalue's

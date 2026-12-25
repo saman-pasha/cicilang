@@ -1641,6 +1641,10 @@ cpp_rc_redo(declaration(L, _, B, [var(N, T, I)]), Ctx, E, Js) :- !, ( I \== none
     exclude(cpp_rc_in_scope(E), Ns, Ns1), cpp_rc_refused(L, var(N, T, I), E, Ns1, S), ( S = expr(_, '$refused'(Ko)), Ns1 == [N], \+ T = fn(_, _, _) -> nb_getval('$cpp_rc_objs', Os), nb_setval('$cpp_rc_objs', [Ko-N|Os]) ; true ), ( cpp_rc_unfolded(E) -> append(Ds, [S], Js) ; Js = [S|Ds] ).
 cpp_rc_redo(bindings(L, Q, Ns, X), _, E, [S]) :- !, cpp_rc_refused(L, bindings(L, Q, Ns, X), E, Ns, S).
 cpp_rc_redo(for_each(L, V, R0, S), Ctx, E, Js) :- !, ( V = var(N, _, _) -> Ns = [N] ; V = bindings(_, Ns0), is_list(Ns0) -> Ns = Ns0 ; Ns = [] ), cpp_rc_refused(L, R0, E, Ns, J), cpp_stmts(Ctx, [for(L, none, none, none, S)], Js1), Js = [block([J|Js1])].
+%% ... a name of its declaration that its body's block declares again (1.6.214): the loop stands without that second declaration, and its name ends with it -- the `i' of a
+%% `return i;' after it, in the next functions too, was no error
+cpp_rc_redo(for(L, I, C, St, block(Is)), Ctx, E, [J|Js1]) :- E = error(not_lowered(redef(N)), _), I = decl(_, Vs), memberchk(var(N, _, _), Vs), !, cpp_rc_refused(L, none, E, [], J),
+    findall(D, ( member(D0, Is), ( D0 = declaration(Ln, Sto, B, Ws), Sto \== extern, memberchk(var(N, _, _), Ws) -> findall(W, ( member(W, Ws), \+ W = var(N, _, _) ), Ws1), Ws1 = [_|_], D = declaration(Ln, Sto, B, Ws1) ; D = D0 ) ), Is1), cpp_stmts(Ctx, [for(L, I, C, St, block(Is1))], Js1).
 cpp_rc_redo(for(L, I, C, St, S), Ctx, E, Js) :- ( I \== none ; C \== none ; St \== none ), !, ( I = decl(_, Vs) -> findall(N, member(var(N, _, _), Vs), Ns) ; Ns = [] ), cpp_rc_refused(L, x(I, C, St), E, Ns, J), cpp_stmts(Ctx, [for(L, none, none, none, S)], Js1), Js = [block([J|Js1])].
 cpp_rc_redo(return(L), _, E, [R, expr(L, call(id('__builtin_unreachable'), []))]) :- !, cpp_rc_refused(L, none, E, [], R).   % (no path of the body goes past it, 1.6.214)
 cpp_rc_redo(return(L, X), _, E, [return(L, R)]) :- !, cpp_rc_refused(L, X, E, [], expr(_, R)).

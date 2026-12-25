@@ -833,3 +833,5 @@ stdbare|r|stdbare4.cpp|
 stdbare|r|stdbare5.cpp|
 packext|r|packext1.cpp|
 packext|w|packext2.cpp|
+rrefdrop|w|rrefdrop1.cpp|-ferror-limit=0
+dmibrace|r|dmibrace1.cpp|
