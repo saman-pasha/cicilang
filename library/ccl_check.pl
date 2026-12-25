@@ -1718,8 +1718,8 @@ ck_return_static(E) :- catch(( ck_null(E) ; ck_static_value(E) ; ck_loaded_value
 ck_return_static(E) :- ( E = compound_lit(_, _) -> true ; ck_strip_casts(E, E1), E1 = compound_lit(_, _) ), ck_static_record(E), !.   % `return (struct R){1, "z"};' and C++'s `return {1, "z"};' (1.6.214)
 %% ... and a list whose aggregate is made member by member, the desugaring's temporary (1.6.214): each member given static storage, a null or a number, each constructor
 %% of a part numbers alone -- `L mk(int n) { return { n }; }' of `struct L { A z; int *p = nullptr; };' over `A(int)' was `no owner behind: 'a'' at `L a = mk(5);'
-ck_return_static(stmt_expr(block(Is))) :- append(Is0, [expr(_, id(N))], Is), atom(N), once(( sub_atom(N, 0, _, _, '$tmp') ; sub_atom(N, 0, _, _, '$ret') )), forall(member(I, Is0), ck_static_part(I, N)), !.
-ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_filled(L, B).
+ck_return_static(stmt_expr(block(Is))) :- nb_setval('$ck_sr_made', []), append(Is0, [expr(_, id(N))], Is), atom(N), once(( sub_atom(N, 0, _, _, '$tmp') ; sub_atom(N, 0, _, _, '$ret') )), forall(member(I, Is0), ck_static_part(I, N)), !.
+ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ( ck_static_filled(L, B) -> true ; nb_setval('$ck_sr_made', []), ck_static_made(L, B) ), !.
 %% A LOCAL RECORD THAT ITS FUNCTION FILLS WITH STATIC VALUES AND RETURNS (1.6.35): `struct tok t = { "lit", n }; return
 %% t;' answered a value with no owner behind at its caller. The local is declared once, plain, with braces whose every
 %% value that carries a pointer is such a return (a literal, a null, a static place). A later store into it is the store
@@ -1732,7 +1732,19 @@ ck_static_items([]).
 ck_static_items([item(_, V)|Is]) :- ( V = init(Js) -> ck_static_items(Js) ; ck_number_read(V) -> true ; ck_static_leaf(V) ), ck_static_items(Is).
 ck_static_part(declaration(_, _, _, [var(N, _, none)]), N).
 ck_static_part(expr(_, assign('=', L, V)), N) :- ck_static_part_of(L, N), ck_static_leaf(V).
-ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), ck_static_part_of(L, N), forall(member(X, As), ( catch(ccl_type_of(X, T), _, fail), ccl_resolve_type(T, R), ccl_is_arith(R) )).
+ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), ck_static_part_of(L, N), forall(member(X, As), ck_static_made_arg(X)).
+%% ... AND ONE THAT A CONSTRUCTOR MAKES OF SUCH VALUES (1.6.219): `M mk() { M a("p"); return a; }' over a class that keeps the pointer was `no owner behind: 'a'' at
+%% `M a = mk();', where a plain struct's `K a = {"p"};' was taken. Each call that is given the object's address gives it numbers, static storage and other
+%% such objects alone; one that hands the object on in another place is none
+ck_static_made(L, B) :-
+    findall(T-I, ( ck_sub_term(declaration(_, Sto, _, Ds), B), member(var(L, T, I), Ds), Sto \== static, Sto \== extern ), [T-none]), ccl_lang(cpp), catch(ck_carries_type(T), _, fail),
+    findall(As, ( ck_sub_term(call(id(_), [A|As]), B), ck_strip_casts(A, addr(P)), ck_static_part_of(P, L) ), Ass), Ass \== [],
+    \+ ( ck_sub_term(call(_, [A0|As1]), B), is_list(As1), \+ ( As1 = [_], ck_strip_casts(A0, addr(id(R0))), atom(R0), sub_atom(R0, 0, _, _, '$ret') ), member(X, As1),   % (the result's own copy)
+         ck_strip_casts(X, X1), ( X1 == id(L) ; X1 = addr(P1), ck_static_part_of(P1, L) ) ),
+    nb_current('$ck_sr_made', Seen), \+ memberchk(L, Seen), nb_setval('$ck_sr_made', [L|Seen]), ( forall(( member(As2, Ass), member(X2, As2) ), ck_static_made_arg(X2)) -> R = yes ; R = no ), nb_setval('$ck_sr_made', Seen), R == yes.
+ck_static_made_arg(X) :- catch(( ccl_type_of(X, T), ccl_resolve_type(T, R), ccl_is_arith(R) ), _, fail), !.
+ck_static_made_arg(X) :- ck_static_leaf(X), !.
+ck_static_made_arg(X) :- ck_strip_casts(X, X1), ( X1 = move(id(L)) -> true ; X1 = addr(id(L)) -> true ; X1 = id(L) ), atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_made(L, B).
 ck_static_part_of(id(N), N) :- !.
 ck_static_part_of(member(E, _), N) :- !, ck_static_part_of(E, N).
 ck_static_part_of(deref(E), N) :- ck_strip_casts(E, addr(E1)), ck_static_part_of(E1, N).

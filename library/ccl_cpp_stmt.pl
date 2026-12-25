@@ -345,7 +345,8 @@ cpp_stmt_(Ctx, for_each(L, D, init(Items), S), Out) :- Items = [item(_, E0)|_], 
 cpp_stmt_(Ctx, for_each(L, Decl, R, S), Out) :-
     cpp_expr(Ctx, R, R0), cpp_range_class(R0, C), cpp_range_ends(C, How),
     ( Decl = var(_, _, _) ; Decl = bindings(_, _) ), !,
-    (   cpp_lvalue(R0) -> R1 = R0, Range = R1, Pre = []
+    (   cpp_lvalue(R0), \+ cpp_term_calls(R) -> R1 = R0, Range = R1, Pre = []
+    ;   cpp_lvalue(R0) -> ccl_gensym('$range', Rn), Pre = [declaration(L, none, base([], [auto]), [var(Rn, ref([], base([], [auto])), '$cpp_walked'(R0))])], Range = id(Rn)   % A RANGE THAT A CALL GIVES BY REFERENCE IS ASKED ONCE ([stmt.ranged]/1; 1.6.219): `for (int x : next())' over a `V &next()' called it for `begin' and again for `end', with no word
     ;   cpp_temp_elide(R0, R1),                                                           % THE PRVALUE RANGE IS THE `auto &&' OBJECT (0.117): its temporary was registered with THIS statement, and the declaration below is a statement of its own whose elision looks in its own register -- the vector of `for (auto x : std::vector<int>(3, 7))' was destroyed by both
         ccl_gensym('$range', Rn), Pre = [declaration(L, none, base([], [auto]), [var(Rn, rref([], base([], [auto])), '$cpp_walked'(R1))])], Range = id(Rn) ),
     ccl_gensym('$it', B), ccl_gensym('$end', E),
@@ -1163,6 +1164,9 @@ cpp_stmts(Ctx, [S|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_block_record(S, 
 %% unit, so half a dozen functions each declaring their own `_ValueType' leave one entry, another function's, whose
 %% own parameter is free: `__libcpp_is_trivially_relocatable<_ValueType>' was then keyed by the unresolved NAME.
 %% Substituted away, the name is gone and every later use is the concrete type this instance resolved it to.
+cpp_stmts(Ctx, [typedef(L, [var(N, base(Q, [C0]), I)|Vs])|Ss], Ts) :- nb_getval('$cpp_in_lib', no), atom(N),   % a record that holds a class's object is a class of the block, and a class's tag beside the typedef's name names it (1.6.219)
+    ( cpp_sco_holding(C0, class(_, N0, _, Ms)) -> ( N0 == anon -> N1 = N ; N1 = N0 ), D = struct(N1, Ms) ; compound(C0), C0 = class(_, N1, _, _), atom(N1), N1 \== anon, D = C0 ), !,
+    cpp_subst_term(C0, typedef(N1), [var(N, base(Q, [C0]), I)|Vs], Vs1), exclude(cpp_sco_self_td, Vs1, Vs2), ( Vs2 == [] -> Ss1 = Ss ; Ss1 = [typedef(L, Vs2)|Ss] ), cpp_stmts(Ctx, [declare(L, base([], [D]))|Ss1], Ts).
 cpp_stmts(Ctx, [typedef(L, Vs)|Ss], Ts) :- !,
     ( nb_getval('$cpp_in_lib', no), member(var(N, T0, _), Vs), atom(N), cpp_type_unknown(T0, W) -> cpp_refuse(L, W) ; true ),   % A BLOCK'S TYPEDEF AND ALIAS OF A NAME THAT NAMES NO TYPE (1.6.64): `using A = x;' was substituted away unasked
     cpp_where(stmt(typedef, L), cpp_vars(none, Vs, Vs1)),
@@ -1212,6 +1216,7 @@ cpp_stmts(Ctx, [declaration(L, none, B, Vs)|Ss], Ts) :- cpp_thread_local_q(B), !
 %% AN UNNAMED PLAIN LOCAL STRUCT OR UNION OF THE PROGRAM'S (0.236; [class.local]) is a class of its own too: `struct { int z; } v;' in a
 %% function is named where it is met, its variables' type that name, its type information its local name, `Z2nlvE3$_0' -- it was
 %% `4anon', and two such structs of one text one type
+cpp_stmts(Ctx, [S|Ss], Ts) :- S = declaration(_, _, base(_, [C0]), Vs), compound(C0), C0 = struct(anon, _), nb_getval('$cpp_in_lib', no), \+ cpp_unnamed_copied(Vs, C0), cpp_sco_holding(C0, C1), !, cpp_subst_term(C0, C1, S, S1), cpp_stmts(Ctx, [S1|Ss], Ts).   % (1.6.219)
 cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- B = base(_, [class(K, N, Bases, Ms)]), atom(N), N \== anon, !,   % A NAMED LOCAL CLASS DEFINED IN ITS OBJECT'S DECLARATION, `struct S2 { int m(int); } o;'
     cpp_sco_tag(K, N, E), cpp_subst_term(class(K, N, Bases, Ms), E, declaration(L, Sto, B, Vs), D1),   % (1.6.22): the class, then the declaration of its objects by its name, each object's type, elaborated (1.6.71)
     cpp_stmts(Ctx, [declare(L, base([], [class(K, N, Bases, Ms)])), D1|Ss], Ts).          % too -- `o.m(1)' was `no_member(m, ...)'
@@ -1640,7 +1645,7 @@ cpp_nrvo(Ret, block(Is), block(Os)) :- Ret \== none, \+ cpp_term_mentions_functo
 cpp_nrvo(_, B, B).
 cpp_nrvo_stmts(_, [], []) :- !.
 cpp_nrvo_stmts(C, [declaration(L, Sto, B, [var(N, T, I)])|Is], [declaration(L, nrvo, B, [var(N, T, I)])|Os]) :- ( Sto == none ; Sto == auto ), atom(N),
-    \+ ( T = base(Q, _), memberchk(volatile, Q) ), catch(( cpp_class_of_type(T, C1), C1 == C ), _, fail), cpp_nrvo_candidate(N, Is), !,
+    \+ ( T = base(Q, _), memberchk(volatile, Q) ), catch(( cpp_type(T, T1), cpp_class_of_type(T1, C1), C1 == C ), _, fail), cpp_nrvo_candidate(N, Is), !,   % (a class's own type by its name, `In r; return r;' in its member, 1.6.219)
     cpp_nrvo_returns(N, Is, Is1), cpp_nrvo_stmts(C, Is1, Os).
 cpp_nrvo_stmts(C, [S|Is], [S1|Os]) :- cpp_nrvo_nested(C, S, S1), cpp_nrvo_stmts(C, Is, Os).
 cpp_nrvo_nested(C, block(Is), block(Os)) :- !, cpp_nrvo_stmts(C, Is, Os).

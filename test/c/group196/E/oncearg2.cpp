@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+struct S { static int s; static constexpr int c = 7; static constexpr int k = 8; static int arr[3]; int v; static int sf() { return s; } enum { e1 = 5 }; static S inst; static int (*fp)(int); }; int S::s = 10; int S::arr[3] = {1, 2, 3}; S S::inst{4}; int neg(int x) { return -x; } int (*S::fp)(int) = neg;
+int calls; S so{5}; S &gs() { ++calls; return so; } S *ps() { ++calls; return &so; } S mk() { ++calls; return S{6}; } template <class T> int tf(T &(*f)()) { return f().s + f().c + f().sf(); }
+int main() { int t = 0; t += gs().s; gs().s++; ps()->s += 2; t += ps()->c; t += mk().s; t += mk().k; t += gs().arr[1]; gs().arr[2] = 9; t += gs().e1; t += gs().inst.v; t += gs().fp(3); t += ps()->fp(4); int *p = &gs().s; *p += 1; int &r = gs().s; r += 1; t += tf(gs); int a[2] = {gs().s, mk().c}; t += a[0] + a[1]; const int &w = gs().c; t += w; printf("%d %d %d %d\n", t, calls, S::s, S::arr[2]); static_assert(S{1}.k == 8); return 0; }
