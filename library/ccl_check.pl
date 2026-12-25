@@ -338,18 +338,19 @@ ck_text_item(Units, t(P, I)) :- ir_ut_own_item(Units, none, P, I0), ck_item_in([
 ck_item_name(function(_, _, _, N, _, _, _), N) :- atom(N).
 ck_item_name(declaration(_, _, _, [var(N, _, _)|_]), N) :- atom(N).
 ck_neg_array(function(Ln, _, _, Name, Ps, _, Body), L, N) :- !, \+ ck_library_fn(Name), ( member(param(T, N), Ps), atom(N), ck_neg_bound(T), L = Ln ; ck_sub_term(D, Body), compound(D), ck_neg_array(D, L, N) ).
-ck_neg_array(declaration(Ln, _, Ty, Vs), Ln, N) :- ( member(var(N, T, _), Vs), atom(N), ck_neg_bound(T) ; ck_neg_member(Ty, N) ).
-ck_neg_array(typedef(Ln, Vs), Ln, N) :- member(var(N, T, _), Vs), atom(N), ck_neg_bound(T).
+ck_neg_array(declaration(Ln, _, Ty, Vs), Ln, N) :- ( member(var(N, T, _), Vs), atom(N), ck_neg_bound(T), \+ ( sub_atom(N, _, 1, A, '.'), sub_atom(N, _, A, 0, N1), ck_neg_read(N1) ) ; ck_neg_member(Ty, N) ).
+ck_neg_array(typedef(Ln, Vs), Ln, N) :- member(var(N0, T, _), Vs), atom(N0), ck_neg_bound(T), ( ck_blktd_name(N0, N) -> true ; N = N0 ).   % (a C++ block's typedef by the name that the block wrote, 1.6.214)
 ck_neg_array(declare(Ln, Ty), Ln, N) :- ck_neg_member(Ty, N).
-ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, N, _), Ms), atom(N), ck_neg_bound(T).
+ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, N, _), Ms), atom(N), ck_neg_bound(T), \+ ck_neg_read(N).
+ck_neg_read(N) :- ir_rc_on, atomic_list_concat(['''', N, ''' declared as an array with a negative size'], M), nb_getval('$ir_pend', Es), member(pe(_, _, _, _, error(R, _), _), Es), compound(R), arg(1, R, M0), M0 == M, !.   % the reader said it at the member's line (1.6.214, ccl_mf_fault/4)
 %% ... AN ARRAY OF FUNCTIONS AND A FUNCTION THAT RETURNS AN ARRAY (1.6.77; C17 6.7.6.2/1, 6.7.6.3/1, [dcl.array]/1,
 %% [dcl.fct]/11): `'f' declared as array of functions of type 'int (void)'' and `function cannot return array type
 %% 'int[2]'', a declaration's, a typedef's and a function definition's, by the same walk
 ck_decl_fault(I, Ln, neg_array(N)) :- ck_neg_array(I, Ln, N).
 ck_decl_fault(I, Ln, W) :- ck_fn_fault_item(I, Ln, W).
 ck_decl_fault(I, Ln, void_array(E)) :- ck_void_fault_item(I, Ln, E).
-ck_decl_fault(declaration(Ln, Sto, _, Vs), Ln, vla_file(K)) :- member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K), \+ ( Sto == extern, ck_static_vla_said(N) ).   % each declarator's (1.6.214)
-ck_decl_fault(typedef(Ln, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
+ck_decl_fault(declaration(Ln, Sto, _, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K), \+ ( Sto == extern, ck_static_vla_said(N) ), ck_vla_word(T, K, W).   % each declarator's (1.6.214)
+ck_decl_fault(typedef(Ln, Vs), Ln, W) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )), ck_vla_word(T, K, W).
 ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, W) :- ccl_lang(c), \+ ck_library_fn(Name), ck_const_locals(Body, Cs), ck_sub_term(D, Body), compound(D),
     D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs),
     ( ck_bound_unnamed(B, Ps, Body, N1) -> W = undeclared_use(N1) ; W = vla_storage(Sto) ).   % (a bound that names nothing has the name's error alone, 1.6.209)
@@ -392,6 +393,8 @@ ck_decl_fail(float_ptr(A, B)) :- nb_getval('$ck_fn', F), nb_getval('$ck_line', L
 %% it does not fold and it reads the run time: a name of no constant -- not an enumerator, nor a const local of the function
 %% (Cs), which clang folds as GCC does, nor a const floating object of the file's (fconst, 1.6.90 after its chain), which clang folds as
 %% GNU's extension -- or a call, outside sizeof and alignof (ck_vla_bound/2). Each was taken
+%% ... a bound that names nothing has the name's error alone (1.6.214)
+ck_vla_word(T, K, W) :- ( ccl_lang(cpp), ck_sub_term(X, T), compound(X), X = arr(B, _), compound(B), ck_bound_unnamed(B, [], none, N) -> W = undeclared_use(N) ; W = vla_file(K) ).
 %% ... none of a class's static member that the desugaring declares at its class's line, where the class gives no bound or the read has refused it (1.6.214): `int S::a[n];' after
 %% `struct S { static int a[]; };', whose definition completes the declaration's type, had the error at both lines, clang++'s at the definition's alone
 ck_static_vla_said(N) :- ccl_lang(cpp), '$cpp_clsl'(C, cls(_, _, Ss, _, _)), atom(C), member(SN-T0, Ss), atom(SN), catch(cpp_static_member(C, SN, N1), _, fail), N1 == N, !,
@@ -552,11 +555,11 @@ ck_cl_covers(B, Ps) :- ck_sub_term(X, B), nonvar(X), X = switch(_, _, _), !, fin
 %% takes them; two parameters of one name, `redefinition of parameter 'a''; a break outside a loop or a switch, a
 %% continue outside a loop (ck_jump_unmet/5), in code that the walk reaches or not. A library's function is not the
 %% program's
-ck_form_errors(Name, _, _, _) :- ck_library_fn(Name), !.
+ck_form_errors(Name, _, _, _) :- ( \+ atom(Name) ; ck_library_fn(Name) ), !.
 ck_form_errors(Name, L, Ps, Body) :-
     findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), PNs),
     findall(E, ( \+ sub_atom(Name, 0, _, _, 'lambda.'), append(_, [N|R], PNs), memberchk(N, R) -> E = L-redef_param(N) ; fail ), E0),
-    findall(N-T, ( member(param(T, N), Ps), atom(N), N \== anon ), PTs), findall(E, ( Body = block(Is) -> ck_redef_items(Is, PTs, E) ; ck_redef_nested(Body, E) ), E1),   % the parameters' types too (1.6.85)
+    findall(N-T, ( member(param(T, N), Ps), atom(N), N \== anon ), PTs), ( nb_current('$ir_tdef_fs', Tf), is_list(Tf) -> E1 = [] ; findall(E, ( Body = block(Is) -> ck_redef_items(Is, PTs, E) ; ck_redef_nested(Body, E) ), E1) ),   % the parameters' types too (1.6.85)
     findall(Ln-K, ck_jump_unmet(Body, no, no, K, Ln), E2),
     findall(Ln-multi_default(L2), ck_switch_twice(Body, Ln, L2), E3),
     findall(Ln-label_twice(N, L4), ck_label_twice(Body, Ln, N, L4), E4),
@@ -588,7 +591,7 @@ ck_form_fail(undeclared_label(N)) :- ck_fail(undeclared_label, N, goto(N)).
 ck_form_fail(register_addr) :- ck_fail(register_addr, register, register).
 ck_form_fail(bypass(K, Ns)) :- nb_getval('$ck_line', L), nb_setval('$ir_fail_note', jumps(Ns)), ck_jump_bypass_fail(K, L).
 %% ... one that the read said, a structured binding's name among them (1.6.214, ccl_scd_clash/10)
-ck_redef_said(N) :- ir_rc_on, ccl_lang(cpp), nb_getval('$ck_line', L), atomic_list_concat(['redefinition of \'', N, '\''], W), nb_getval('$ir_pend', Es), member(pe(_, _, _, _, error(refusal(M, here(_, L)), _), _), Es), atom(M), sub_atom(M, 0, _, _, W), !.
+ck_redef_said(N) :- ( ir_rc_on -> true ; nb_current('$ck_redef_dep', Dep), is_list(Dep) ), ccl_lang(cpp), nb_getval('$ck_line', L), atomic_list_concat(['redefinition of \'', N, '\''], W), nb_getval('$ir_pend', Es), member(pe(_, _, _, _, error(refusal(M, here(_, L)), _), _), Es), atom(M), sub_atom(M, 0, _, _, W), !.
 %% A BLOCK'S EXTERN OBJECT AND ANOTHER OF ITS NAME IN THE BLOCK (1.6.196; C17 6.7/3, 6.2.2/6, [basic.link]/8; clang's MergeVarDecl):
 %% `extern int q; double q;' is `non-extern declaration of 'q' follows extern declaration', the other order `extern declaration
 %% of 'q' follows non-extern declaration', a static one after it `static ... follows non-static', and one of another type that has no
@@ -613,7 +616,7 @@ ck_param_extern(PTs, L0, block(Is), Ln, W) :- ccl_lang(c), PTs \== [], member(de
 %% CLANG'S ORDER AND ITS NOTES (1.6.214): the jumps from the last to the first, a switch's labels too, a jump each though two stand on one line, and under each what it passes
 %% from the inmost scope outwards -- `jump bypasses variable initialization', a trivially made object with a destructor, a cleanup, a try block, a catch block and a
 %% statement expression --, bypass(K, Notes) with a note n(L, Kind) each; and an object that its constructor makes, `R c;', is initialized though no initializer is written
-ck_goto_bypasses(Body, Es) :- ccl_log_open('$ck_gs'), nb_setval('$ck_gs_open', []), nb_setval('$ck_gs_sw', none), nb_setval('$ck_gs_id', 0), nb_setval('$ck_gs_line', 0), ck_gs(Body, []), ck_gs_notes(Ns),
+ck_goto_bypasses(Body, Es) :- ccl_log_open('$ck_gs'), nb_setval('$ck_gs_open', []), nb_setval('$ck_gs_items', []), nb_setval('$ck_gs_sw', none), nb_setval('$ck_gs_id', 0), nb_setval('$ck_gs_line', 0), ck_gs(Body, []), ck_gs_notes(Ns),
     (   memberchk(decl(_, _)-_, Ns)
     ->  findall(N, ( ck_sub_term(X, Body), nonvar(X), X = label_addr(_, N), atom(N) ), As), findall(d(P, K, W), member(decl(P, W)-K, Ns), Ds),
         findall(j(KG, KL, Ln)-bypass(K, Nts), ( ck_gs_jump(Ns, As, K, PG, KG, PL, KL, Ln), findall(W, ( member(d(PD, KD, W), Ds), ck_gs_in(PD, KD, PL, KL), \+ ck_gs_in(PD, KD, PG, KG) ), Nts), Nts \== [] ), Js0), keysort(Js0, Js1), reverse(Js1, Js), findall(Ln-W, member(j(_, _, Ln)-W, Js), Es0), ck_gs_indirect(Ns, As, Ds, Es1), append(Es0, Es1, Es)
@@ -637,11 +640,12 @@ ck_gs_numbered([], _, []).
 ck_gs_numbered([X|Xs], K, [X-K|Ns]) :- K1 is K - 1, ck_gs_numbered(Xs, K1, Ns).
 ck_gs(X, _) :- var(X), !.
 ck_gs('$splice'(Is), P) :- is_list(Is), member(declaration(_, _, _, Vs0), Is), is_list(Vs0), member(var(N0, _, _), Vs0), atom(N0), \+ sub_atom(N0, 0, 1, _, '$'), !, ck_gs_splice(Is, Is, P).
-ck_gs(block(Is), P) :- is_list(Is), !, nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$ck_gs_id', I), nb_getval('$ck_gs_open', O), ck_gs_args(Is, [I|P]), nb_setval('$ck_gs_open', O).
+ck_gs(block(Is), P) :- is_list(Is), !, nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$ck_gs_id', I), nb_getval('$ck_gs_open', O), nb_getval('$ck_gs_items', Is0), nb_setval('$ck_gs_items', Is), ck_gs_args(Is, [I|P]), nb_setval('$ck_gs_items', Is0), nb_setval('$ck_gs_open', O).
 ck_gs(label(L, N, S), P) :- atom(N), !, ck_gs_note(label(N, P, L)), ck_gs(S, P).
 ck_gs(goto(Ln, N), P) :- atom(N), !, ck_gs_note(goto(N, P, Ln)).
 ck_gs(igoto(Ln, _), P) :- !, ck_gs_note(igoto(P, Ln)).
-ck_gs(declaration(L, Sto, _, Vs), P) :- !, ( ck_initialized_local(Sto, Vs) -> forall(( member(V, Vs), ck_initialized_local(Sto, [V]) ), ck_gs_decl(P, n(L, init))) ; true ).
+ck_gs(declaration(L, Sto, _, Vs), P) :- !, ( ck_initialized_local(Sto, Vs) -> forall(( member(V, Vs), ck_initialized_local(Sto, [V]), \+ ck_gs_cleaned(V) ), ck_gs_decl(P, n(L, init))) ; true ), ck_gs_vms(L, Vs, vla, P).
+ck_gs(typedef(L, Vs), P) :- is_list(Vs), !, ck_gs_vms(L, Vs, vla_typedef, P).
 ck_gs(defer(L, Tag, _), P) :- !, ( ck_jumpless_defer(Tag) -> ( Tag == [] -> K = dtor ; K = cleanup ), ck_gs_decl(P, n(L, K)) ; true ).
 ck_gs(expr(L, E), P) :- !, ( integer(L), L > 0 -> nb_setval('$ck_gs_line', L) ; true ), ck_gs(E, P).
 ck_gs(switch(_, E, S), P) :- !, ck_gs(E, P), nb_getval('$ck_gs_sw', Sw0), nb_getval('$ck_gs', KS0), KS is KS0 + 1, nb_setval('$ck_gs_sw', sw(P, KS)),   % (its place is after what is noted: `int x = 1; switch (x) {' passed x, 1.6.214)
@@ -660,9 +664,11 @@ ck_gs_into(G, W, S, P) :- nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$c
 %% blocks open that do, so that a label asks its few blocks alone
 ck_gs_case(L, P) :- ( integer(L), nb_getval('$ck_gs_sw', sw(SP, KS)), nb_getval('$ck_gs_open', O), O \== [], append(New, SP, P), !, member(I, New), memberchk(I, O) -> ck_gs_note(case(L, P, SP, KS)) ; true ).
 %% a declaration's statements, spliced: each object that its initializer or its constructor makes, and one that has a destructor alone; the drops are theirs
+%% ... a variable of GCC's cleanup has one note, the cleanup's (1.6.214)
+ck_gs_cleaned(var(N, _, _)) :- atom(N), nb_getval('$ck_gs_items', Is), member(I, Is), nonvar(I), I = defer(_, ['$cleanup'(N0)], _), N0 == N, !.
 ck_gs_splice([], _, _).
 ck_gs_splice([I|Is], All, P) :-
-    (   I = declaration(L, Sto, _, Vs), is_list(Vs) -> forall(( member(V, Vs), V = var(N, _, _), atom(N) ), ( ck_gs_made(Sto, V, All, K) -> ck_gs_decl(P, n(L, K)) ; true ))
+    (   I = declaration(L, Sto, _, Vs), is_list(Vs) -> forall(( member(V, Vs), V = var(N, _, _), atom(N) ), ( ck_gs_made(Sto, V, All, K) -> ck_gs_decl(P, n(L, K)) ; true )), ck_gs_vms(L, Vs, vla, P)
     ;   I = '$splice'(Js), is_list(Js) -> ck_gs_splice(Js, Js, P)
     ;   I = defer(_, [], _) -> true
     ;   ck_gs(I, P) ), ck_gs_splice(Is, All, P).
@@ -670,6 +676,11 @@ ck_gs_made(Sto, V, _, init) :- ck_initialized_local(Sto, [V]), !.
 ck_gs_made(Sto, var(N, _, _), All, K) :- ccl_lang(cpp), \+ memberchk(Sto, [static, extern, typedef]), \+ sub_atom(N, 0, 1, _, '$'),
     (   member(I, All), nonvar(I), ( I = expr(_, X) ; I = block(X) ), ck_sub_term(C, X), nonvar(C), C = call(id(F), [A|_]), atom(F), F \== memset, \+ sub_atom(F, _, _, _, '.dtor'), ck_sub_term(Y, A), Y == id(N) -> K = init
     ;   member(defer(_, [], B), All), ck_sub_term(Y, B), Y == id(N) -> K = dtor ).
+%% ... AND A VARIABLY MODIFIED TYPE'S (1.6.214; C17 6.8.4.2/2, 6.8.6.1/1): an array, a pointer to one or a typedef whose bound the run time gives, which a switch's label after it passes:
+%% `switch (n) { case 1: ; int a[n]; case 2: ; }' was built, the array's room never made; a goto past a typedef of one was built too
+ck_gs_vms(L, [var(V, _, _)], vla, P) :- atom(V), sub_atom(V, 0, _, _, '$vtd'), !, ck_gs_decl(P, n(L, vla_typedef)).   % ... C++'s typedef, whose bound a hidden object holds (cpp_td_bounds/5)
+ck_gs_vms(L, Vs, K, P) :- ( is_list(Vs) -> forall(( member(V, Vs), nonvar(V), V = var(_, T, _), ck_gs_vm(T) ), ck_gs_decl(P, n(L, K))) ; true ).
+ck_gs_vm(T) :- compound(T), ( T = arr(B, E) -> ( compound(B), B \= int(_), \+ catch(ccl_const_eval(B, _), _, fail) -> true ; ck_gs_vm(E) ) ; T = ptr(_, E) -> ck_gs_vm(E) ).
 ck_gs_decl(P, W) :- ck_gs_note(decl(P, W)), ( P = [I|_] -> nb_getval('$ck_gs_open', O), nb_setval('$ck_gs_open', [I|O]) ; true ).
 ck_gs_args([], _).
 ck_gs_args([A|As], P) :- ck_gs(A, P), ck_gs_args(As, P).
@@ -678,23 +689,28 @@ ck_gs_in(PD, KD, P, K) :- KD < K, append(_, PD, P), !.
 %% the redefinitions of a block's items, their names Seen before them; each nested scope's apart
 ck_redef_items(['$splice'(Js)|Is], Seen, E) :- is_list(Js), !, append(Js, Is, Is1), ck_redef_items(Is1, Seen, E).   % a class's object with its construction (1.6.214): `int b; K b(1);' was not asked
 ck_redef_items([expr(_, '$refused'(K))|Is], Seen, E) :- nb_current('$cpp_rc_objs', Os), memberchk(K-N, Os), \+ memberchk(N-_, Seen), !, ck_redef_items(Is, [N-'$notype'|Seen], E).   % C++'s object whose type or whose initializer is refused gives its name (1.6.214): `x9 z; int z;' is `redefinition of 'z''
+ck_redef_items([I|Is], Seen, E) :- compound(I), ( I = case(_, _, S) ; I = default(_, S) ; I = label(_, _, S) ), compound(S), functor(S, F, _), memberchk(F, [declaration, case, default, label]), !, ck_redef_items([S|Is], Seen, E).   % a label's declaration is the block's (1.6.214)
 ck_redef_items([I|Is], Seen, E) :-
-    ( I = declaration(Ln, Sto, B, Vs), Sto \== extern, \+ ck_no_type(B) -> ck_redef_vars(Vs, Ln, Seen, Seen1, E0) ; Seen1 = Seen, E0 = none ),
-    ( E0 \== none, E = E0 ; ck_redef_nested(I, E) ; ck_redef_items(Is, Seen1, E) ).
+    ( I = declaration(Ln, Sto, B, Vs), Sto \== extern, \+ ck_no_type(B) -> ck_redef_vars(Vs, Ln, Sto, Seen, Seen1, E0) ; Seen1 = Seen, E0 = [] ),
+    ( member(E, E0) ; ck_redef_nested(I, E) ; ck_redef_items(Is, Seen1, E) ).
 %% ... a declaration of a type that nothing declares declares nothing (1.6.196): `retunr r;' beside `int r'
 ck_no_type(base(_, [typedef(N)])) :- ir_rc_on, ccl_lang(c), catch(ccl_resolve_type(base([], [typedef(N)]), base(_, [typedef(M)])), _, fail), M == N.
-ck_redef_vars([], _, S, S, none).
-ck_redef_vars([var(N, T, _)|Vs], Ln, S0, S, E) :-
+ck_redef_vars([], _, _, S, S, []).
+ck_redef_vars([var(N, T, _)|Vs], Ln, Sto, S0, S, Es) :-
     (   atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ ( compound(T), T = fn(_, _, _) )
-    ->  ( memberchk(N, S0) -> E = Ln-redef(N), S = S0 ; memberchk(N-T0, S0) -> ck_redef_kind(N, T, T0, W), E = Ln-W, S = S0 ; ck_redef_vars(Vs, Ln, [N-T|S0], S, E) )
-    ;   ck_redef_vars(Vs, Ln, S0, S, E) ).
+    ->  ( memberchk(N, S0) -> Es = [Ln-redef(N)|Es1], ck_redef_vars(Vs, Ln, Sto, S0, S, Es1)
+        ; memberchk(N-T0, S0) -> ck_redef_kind(N, T, T0, W0), ( W0 = redef(N), Sto \== static, memberchk(static(N, L0), S0) -> W = linkage(non_static, N, L0) ; W = W0 ), Es = [Ln-W|Es1], ck_redef_vars(Vs, Ln, Sto, S0, S, Es1)   % clang's MergeVarDecl: `static int s; int s;' (1.6.214)
+        ; ( Sto == static -> S1 = [N-T, static(N, Ln)|S0] ; S1 = [N-T|S0] ), ck_redef_vars(Vs, Ln, Sto, S1, S, Es) )
+    ;   ck_redef_vars(Vs, Ln, Sto, S0, S, Es) ).
 %% ... a local of another type, clang's `redefinition of 'q' with a different type: 'int' vs 'char'' (1.6.85; C17 6.7/3,
 %% [basic.scope.block]/2): the types compared as the file scope's are (ccl_redef_obj_compat/2), a parameter's among them
+ck_redef_kind(N, T, T0, redef(N)) :- nb_current('$ck_redef_dep', Dep), is_list(Dep), ( cpp_tdef_dep(T, Dep) ; cpp_tdef_dep(T0, Dep) ; ck_sub_term(A, T), A == auto ; ck_sub_term(A, T0), A == auto ), !.   % ... in a template's text one that depends has no type yet (1.6.214)
 ck_redef_kind(N, _, T0, redef(N)) :- ( T0 == '$notype' -> true ; catch(ccl_resolve_type(T0, R), _, fail), R = base(_, [Sp]), ( Sp = struct(_, none) ; Sp = union(_, none) ; Sp = void ) ), !.   % ... an earlier object that is none has no type to name (1.6.214)
 ck_redef_kind(N, T, T0, W) :- \+ ccl_redef_obj_compat(T0, T), catch(( ccl_redef_words(T, A), ccl_redef_words(T0, B) ), _, fail), !, W = redef_type(N, A, B).
 ck_redef_kind(N, _, _, redef(N)).
 ck_redef_nested(T, _) :- \+ compound(T), !, fail.
 ck_redef_nested(block(Is), E) :- !, ck_redef_items(Is, [], E).
+ck_redef_nested(X, E) :- nb_current('$ck_redef_dep', Dep), is_list(Dep), ( X = for(_, decl(_, Vs), _, _, block(Is)), findall(N-T, member(var(N, T, _), Vs), S) ; X = lambda(_, Ps, _, block(Is)), is_list(Ps), findall(N-T, ( member(P, Ps), compound(P), arg(1, P, T), arg(2, P, N) ), S) ), !, ck_redef_items(Is, S, E).   % ... and in a template's text a for's scope and a lambda's, which the desugaring opens elsewhere (1.6.214)
 ck_redef_nested(T, E) :- arg(_, T, X), ck_redef_nested(X, E).
 %% A LIBRARY BUILTIN IS ITS FUNCTION TO THE CHECK (1.6.47; ccl_lib_builtin/3): C's `__builtin_free(p)', `__builtin_realloc'
 %% and `__builtin_strdup' are free, realloc and strdup, whose rules the check knows by their names -- `m =
@@ -3860,6 +3876,7 @@ ck_ret_borrow(St, P, RT, N, Form) :-
     ;   ck_fail(borrow_escapes, N, Form) ).
 %% a result tied to one field of its parameter answers a place of that field alone (1.6.214): `int *f(two *t) tie t->a { return
 %% t->b; }' is `a borrow returned outside its tie'
+ck_truth_of(E, Ret) :- compound(E), functor(E, F, _), memberchk(F, [id, addr, member, arrow, index, deref, bin]), catch(( ccl_resolve_type(Ret, R), ir_is_bool(R), ccl_type_of(E, T0), ccl_resolve_type(T0, T) ), _, fail), ( T = ptr(_, _) ; T = arr(_, _) ), !.
 ck_ret_field_ok(St, RT, P) :- (   nb_current('$ck_ret', Ret), ccl_tie_field_of(Ret, TF), atom(P), atom(RT)
     ->  (   ck_state(St, P, S), ( S = borrow(Q) ; S = dangling(Q) ), Q \== P -> ck_ret_field_ok(St, RT, Q)
         ;   member(Sep, ['.', '->']), atom_concat(RT, Sep, Pre), atom_concat(Pre, F, P) -> ck_tie_field_fits(F, TF)
@@ -4080,6 +4097,7 @@ ck_stmt(return(L, E), St0, St) :- ccl_lang(cpp), ck_place_returned(E), nb_getval
 %% A POINTER RETURNED AS A TRUTH VALUE LEAVES NOTHING OF ITSELF BEHIND (1.6.214; C17 6.3.1.2, [conv.bool]): `bool f(int n) { return &n; }' and `return ar;' of a local array were `a borrow leaves the function'
 ck_stmt(return(L, E), St0, St) :- ck_ret_truth(E), !, ck_stmt(return(L, bin('!=', E, int(0))), St0, St).
 ck_stmt(return(L, E), St0, St) :- nb_getval('$ck_ret', Ret), ck_ref_as_ptr(Ret, RP), RP \== Ret, ck_path(E, K), ck_by_value(E), ( ck_own_under(St0, K, [_|_]) -> true ; ck_has_array_under(St0, K) ), !, ck_stmt(return(L, addr(E)), St0, St).
+ck_stmt(return(L, E), St0, St) :- nb_getval('$ck_ret', Ret), Ret \== none, ck_truth_of(E, Ret), !, ck_stmt(return(L, not(not(E))), St0, St).   % a pointer returned as a truth value is no borrow (1.6.214): `_Bool f(void) { int k; return &k; }'
 ck_stmt(return(L, E), St0, dead) :- !, ck_line(L), ck_ret_class(E, RC), nb_setval('$ck_ret_class', RC), ck_ret_fields_note(E, St0), ck_dropped_assign(E, St0, return(E)), ck_slot_whole(E, return(E)), ck_anchor_addrs(E, St0, St1), ck_no_escape(E, St1), ck_own_result_elem(E), ck_static_borrow_result(E, St1), ck_consume_or_use(E, St1, St2), ck_released_out(St2, St2r), ck_exit_all(St2r, return(E)).
 ck_stmt(break(L), St0, dead) :- !, ck_line(L), ck_exit_to_loop(St0, break).
 ck_stmt(continue(L), St0, dead) :- !, ck_line(L), ck_exit_to_loop(St0, continue).
@@ -5931,7 +5949,7 @@ ck_expr(E, St, St) :- \+ compound(E), !.                                        
 ck_expr(member(C, F), _, _) :- ck_dropped_value(C), !, ck_fail(dropped_temporary, temporary, member(C, F)).   % a member of a call's value that has a drop (0.262)
 ck_expr(addr(C), _, _) :- nonvar(C), C = compound_lit(T, _), ck_dropped_elem(T), !, ck_fail(dropped_temporary, temporary, addr(C)).   % (1.6.214)
 ck_expr(comma(A, _), _, _) :- ck_dropped_memory(A, D), !, ck_dropped_name(D, N), ck_fail(dropped_memory, N, D).   % a comma's left operand is thrown away wherever it stands (0.309)
-ck_expr(addr(E), _, _) :- ccl_c_no_lvalue(E), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, catch(ck_c_type_text(T0, A), _, fail), !, nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(address_of_rvalue(A)), where(Fn, line(L)))).   % C: THE ADDRESS OF A FORM THAT IS NO LVALUE (1.6.13, ccl_c_no_lvalue/1), in clang's words, before the lowering meets it: `int *p = &(c ? a : b);' was `plain pointer not consumed'
+ck_expr(addr(E), _, _) :- ccl_c_no_lvalue(E), !, ( catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ( ir_sized_text(E, A0) -> true ; catch(ck_c_type_text(T0, A0), _, fail) ) -> A = A0 ; A = '?' ), nb_getval('$ck_fn', Fn), nb_getval('$ck_line', L), throw(error(not_lowered(address_of_rvalue(A)), where(Fn, line(L)))).   % C: THE ADDRESS OF A FORM THAT IS NO LVALUE (1.6.13, ccl_c_no_lvalue/1), in clang's words, before the lowering meets it: `int *p = &(c ? a : b);' was `plain pointer not consumed'
 ck_expr(list_lit(L, _, _), _, _) :- !, nb_getval('$ck_fn', Fn), throw(error(not_lowered(list_literal_with_no_type_given), where(Fn, line(L)))).   % a literal where no place gives it a type (0.263)
 %% A UNION'S OWN MEMBER IS FOLLOWED WHERE EVERY USE OF THE UNION IS PLAIN TO SEE (1.6.214; C17 6.5.2.3/3, footnote 97): `union u { own char *o; char
 %% *p; } v;' -- `v.o = strdup("ab"); return 0;' was built, a leak, and `free(v.o); v.p[0]', a read of the freed block through the other

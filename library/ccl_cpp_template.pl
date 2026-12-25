@@ -806,6 +806,7 @@ cpp_inc_handler(U, T) :- cpp_inc_type(U-object, T).
 %% ... a path that names a namespace names no class ([basic.lookup.qual]/1): `n::g(2)' of `namespace n { struct n { int k; }; int g(int); }' was `incomplete type 'n''
 cpp_inc_scope(P) :- is_list(P), nb_getval('$cpp_in_lib', no), \+ ( delete(P, global, P1), catch('$cpp_ns_path'(Q), _, fail), append(_, P1, Q) ), last(P, N), ( atom(N) -> ir_cpp_class_spelled(N) ; N = tmpl(_, _) ), ( P = [N] -> S = N ; append(P0, [N], P), S = scoped(P0, N) ), cpp_inc_type(scope, base([], [typedef(S)])).
 cpp_inc_use_of(V, X, C) :- ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T1), ( V == pointee -> ccl_resolve_type(T1, R), ( R = ptr(_, T) ; R = arr(_, T) ) ; T = T1 ), !, cpp_inc_class(T, C).
+cpp_inc_class(T0, fwd(N)) :- cpp_bef_type(T0, N, _), !.
 cpp_inc_class(T0, C) :- ( T0 = base(_, [typedef(_)]) -> T = T0 ; catch(ccl_resolve_type(T0, T), _, fail) ), T = base(_, [S]), ( S = typedef(N) ; S = struct(N, none) ; S = union(N, none) ; S = class(N, none) ), atom(N), N \== anon,
     ( catch('$cpp_inst_fault'(N, _), _, fail), \+ catch(cpp_class_l(N, _), _, fail) -> C = faulty(N) ; cpp_undef_inst(N) -> C = undef(N) ; ir_cpp_incomplete_name(N), \+ catch(ccl_tag(N, _), _, fail), \+ cpp_new_nested(T), C = fwd(N) ), !.
 cpp_inc_operands(A, B) :- ( nb_getval('$cpp_in_lib', no), ( catch(cpp_inc_use_of(value, A, C), _, fail) ; catch(cpp_inc_use_of(value, B, C), _, fail) ) -> ( C = fwd(_), catch(( ccl_type_of(A, TA0), ccl_type_of(B, TB0), ccl_unref(TA0, TA), ccl_unref(TB0, TB), ir_type_aka(TA, WA), ir_type_aka(TB, WB) ), _, fail) -> cpp_refuse_stmt(binary_operands(WA, WB)) ; cpp_inc_refuse(operand, C) ) ; true ).
@@ -1844,7 +1845,7 @@ cpp_with_params(Ps, B, Goal) :-
 %% for its words alone after the unit's text is written (ir_tdefs/0). What a dependent expression says of its own form is kept aside,
 %% x(Line, How, Expression): an operator's precedence and an assignment as a condition. A lambda, a static local and a
 %% local class are not walked
-cpp_tdefs(Units) :- nb_setval('$cpp_tdefs', []), nb_setval('$cpp_tdef_now', none), findall(d(Ns, L, Ps, R, Body, Dep, Kd), ( member(unit(Is), Units), cpp_tdef_in(Is, [], Units, Ns, L, Ps, R, Body, Dep, Kd) ), Ds), Ds \== [], !,
+cpp_tdefs(Units) :- nb_setval('$cpp_tdefs', []), nb_setval('$cpp_tdef_now', none), findall(d(Ns, L, Ps, R, Body, Dep, Kd), ( member(unit(Is), Units), cpp_tdef_in(Is, [], Units, Ns, L, Ps, R, Body, Dep, Kd) ), Ds), Ds \== [], !, findall(En, ( member(d(_, _, _, _, Bd, _, _), Ds), ck_sub_term(Er, Bd), nonvar(Er), Er = enumerator(En, _) ), Ens), nb_setval('$cpp_tdef_ens', Ens),
     findall(W, ( member(unit(Is1), Units), cpp_tdef_who(Is1, [], W) ), Ws), nb_setval('$cpp_tdef_whos', Ws),
     ( nb_current('$ir_goon', Go) -> true ; Go = no ), nb_setval('$ir_goon', no), ( catch(cpp_tdefs_(Ds, 1), _, fail) -> true ; true ), nb_setval('$ir_goon', Go), nb_setval('$cpp_tdef_now', none), nb_getval('$cpp_tdefs', Fs), reverse(Fs, Fs1), findall(I, '$cpp_out'(_, I), Os), cpp_reset('$cpp_out'/2), nb_setval('$cpp_tdefs', Fs1), nb_setval('$cpp_tdef_items', Os).   % what their bodies made new is declared for them alone
 cpp_tdefs(_).
@@ -1864,20 +1865,59 @@ cpp_tdef_who_(declare(_, B), Cs, W) :- cpp_tdef_who_(nested(B), Cs, W).
 cpp_tdef_who_path(scoped(P, F), Cs, F, Cs1) :- !, findall(C, ( member(S, P), ( S = tmpl(C, _) -> true ; C = S ), atom(C) ), Cs0), append(Cs0, Cs, Cs1).
 cpp_tdef_who_path(N, Cs, N, Cs).
 cpp_tdefs_([], _).
-cpp_tdefs_([D|Ds], K) :- ( nb_current('$cpp_warns', Ws0) -> true ; Ws0 = [] ), ( catch(cpp_tdef_one(D, K), E, ( nb_setval('$cpp_warns', Ws0), cpp_tdef_fault(D, E) )) -> true ; nb_setval('$cpp_warns', Ws0) ), K1 is K + 1, cpp_tdefs_(Ds, K1).
+cpp_tdefs_([D|Ds], K) :- ( catch(cpp_tdef_redefs(D), _, fail) -> true ; nb_setval('$ck_redef_dep', none) ), cpp_tdef_each(D, K, 60), K1 is K + 1, cpp_tdefs_(Ds, K1).
+%% ... A NAME THAT THE TEXT DECLARES AGAIN IN ONE SCOPE (1.6.214; [basic.scope.scope]/4, [temp.res.general]/6): `T w; double w;' and a local of a parameter's name were built where the types
+%% differ or depend, in a function template, in a class template's member and in a lambda there. The words name the two types where neither depends on a template parameter
+cpp_tdef_redefs(d(_, _, Ps, _, Body, Dep0, _)) :- findall(V, ( ck_sub_term(Y, Body), compound(Y), Y = typedef(_, Vs), is_list(Vs), member(V, Vs) ), Ts), partition(cpp_tdef_dep_var(Dep0), Ts, Ds, Ts1), findall(N, member(var(N, _, _), Ds), Ys),
+    findall(C, ( ck_sub_term(S, Body), compound(S), ( S = struct(C, Ms) ; S = union(C, Ms) ; S = class(_, C, _, Ms) ; S = enum(C, Ms) ; S = enum_class(C, Ms) ), is_list(Ms) ), Cs), append([Ys, Cs, Dep0], Dep),   % a type that a template's body defines depends
+    findall(N-T, ( member(P, Ps), arg(1, P, T), arg(2, P, N), atom(N), N \== anon ), PTs), nb_setval('$ck_redef_dep', Dep), ( Body = block(Is), catch(cpp_scoped_typedefs(Ts1, findall(E, ck_redef_items(Is, PTs, E), Es0)), _, fail) -> true ; Es0 = [] ), list_to_set(Es0, Es1), keysort(Es1, Es),
+    forall(member(L-W, Es), ( nb_setval('$ir_fail_note', none), nb_setval('$ck_line', L), nb_setval('$ck_fn', tdef), catch(ck_form_fail(W), E, true), ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$ir_fail_note', none), ( nonvar(E) -> nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [e(E, Nt, L)|Fs]) ; true ) )), nb_setval('$ck_redef_dep', none).
+cpp_tdef_dep_var(Dep, var(_, T, _)) :- cpp_tdef_dep(T, Dep).
+%% ... EACH FAULT OF THE TEXT (1.6.214): the part of the statement that is refused is made one that depends, `__tdef_d', and the text is asked again without it, until none is
+%% refused; the first alone was said, and the words of the text's other statements were lost
+cpp_tdef_each(D, K, N) :- cpp_tdef_try(D, K, E), ( var(E) -> true ; ( catch(cpp_tdef_fault(D, E), _, fail) -> true ; true ), N > 0, D = d(Ns, L, Ps, R, Body, Dep, Kd), cpp_tdef_line(E, L, L1), cpp_tdef_at(Body, L1, L2), nb_getval('$cpp_tdefs', Fs),
+      Dep1 = ['__tdef_d'|Dep], cpp_tdef_cut(Body, L2, Body1), D1 = d(Ns, L, Ps, R, Body1, Dep1, Kd), cpp_tdef_try(D1, K, E1), nb_setval('$cpp_tdefs', Fs), \+ ( nonvar(E1), E1 =@= E )
+    -> N1 is N - 1, cpp_tdef_each(D1, K, N1) ; true ).
+cpp_tdef_try(D, K, E) :- ( nb_current('$cpp_warns', Ws0) -> true ; Ws0 = [] ), nb_setval('$cpp_tdef_er', none), ( catch(cpp_tdef_one(D, K), E0, ( nb_setval('$cpp_tdef_er', E0), fail )) -> true ; nb_setval('$cpp_warns', Ws0) ), nb_getval('$cpp_tdef_er', E1), ( E1 == none -> true ; E = E1 ).
+cpp_tdef_line(E, FL, L) :- ( E = error(_, where(_, line(L0))), integer(L0), L0 > 0 -> L = L0 ; nb_current('$cpp_line', CL), integer(CL), CL > 0 -> L = CL ; L = FL ).
+%% ... the last line at or before it where a statement begins
+cpp_tdef_at(Body, L, L1) :- findall(L0, ( cpp_tdef_stmt(S, Body), arg(1, S, L0), integer(L0), L0 =< L ), Ls), Ls \== [], max_list(Ls, L1).
+cpp_tdef_stmt(S, S) :- compound(S), functor(S, F, _), memberchk(F, [expr, '$tdef_part', return, declaration, if, if_constexpr, while, do, for, for_each, switch, case]).
+cpp_tdef_stmt(S, X) :- compound(X), ( X = [H|T] -> ( cpp_tdef_stmt(S, H) ; cpp_tdef_stmt(S, T) ) ; functor(X, F, _), memberchk(F, [block, if, if_constexpr, while, do, for, for_each, switch, case, default, label, try, catch]), X =.. [_|As], member(A, As), cpp_tdef_stmt(S, A) ).
+%% ... a body with one part of a statement of the line made one that depends, the parts in their order
+cpp_tdef_cut(X, L, Y) :- compound(X), ( X = [H|T] -> ( cpp_tdef_cut(H, L, H1), Y = [H1|T] ; cpp_tdef_cut(T, L, T1), Y = [H|T1] ) ; cpp_tdef_cut_(X, L, Y) ).
+cpp_tdef_cut_(expr(L, E), L, expr(L, id('__tdef_d'))) :- E \== id('__tdef_d').
+cpp_tdef_cut_(return(L, E), L, return(L, id('__tdef_d'))) :- E \== id('__tdef_d').
+cpp_tdef_cut_('$tdef_part'(L, E), L, expr(L, id('__tdef_d'))) :- E \== id('__tdef_d').
+cpp_tdef_cut_(declaration(L, Sto, B, Vs), L, declaration(L, Sto, B, Vs1)) :- cpp_tdef_cut_vars(Vs, Vs1).
+cpp_tdef_cut_(if(L, C, A, B), L0, if(L, C1, A1, B1)) :- cpp_tdef_cut_3(L, L0, C, A, B, C1, A1, B1).
+cpp_tdef_cut_(if_constexpr(L, C, A, B), L0, if_constexpr(L, C1, A1, B1)) :- cpp_tdef_cut_3(L, L0, C, A, B, C1, A1, B1).
+cpp_tdef_cut_(while(L, C, A), L0, while(L, C1, A1)) :- cpp_tdef_cut_3(L, L0, C, A, none, C1, A1, _).
+cpp_tdef_cut_(switch(L, C, A), L0, switch(L, C1, A1)) :- cpp_tdef_cut_3(L, L0, C, A, none, C1, A1, _).
+cpp_tdef_cut_(case(L, C, A), L0, case(L, C1, A1)) :- cpp_tdef_cut_3(L, L0, C, A, none, C1, A1, _).
+cpp_tdef_cut_(for_each(L, V, C, A), L0, for_each(L, V, C1, A1)) :- cpp_tdef_cut_3(L, L0, C, A, none, C1, A1, _).
+cpp_tdef_cut_(do(L, A, C), L0, do(L, A1, C1)) :- ( cpp_tdef_cut(A, L0, A1), C1 = C ; L >= 0, C \== id('__tdef_d'), A1 = A, C1 = id('__tdef_d') ).
+cpp_tdef_cut_(for(L, I, C, St, A), L0, for(L, I1, C1, St1, A1)) :- ( L == L0, ( I = decl(B, Vs), I1 = decl(B, Vs1), cpp_tdef_cut_vars(Vs, Vs1), C1 = C, St1 = St ; I \= decl(_, _), I \== none, I \== id('__tdef_d'), I1 = id('__tdef_d'), C1 = C, St1 = St ; C \== none, C \== id('__tdef_d'), I1 = I, C1 = id('__tdef_d'), St1 = St ; St \== none, St \== id('__tdef_d'), I1 = I, C1 = C, St1 = id('__tdef_d') ), A1 = A ; I1 = I, C1 = C, St1 = St, cpp_tdef_cut(A, L0, A1) ).
+cpp_tdef_cut_(block(Ss), L, block(Ss1)) :- cpp_tdef_cut(Ss, L, Ss1).
+cpp_tdef_cut_(default(L, A), L0, default(L, A1)) :- cpp_tdef_cut(A, L0, A1).
+cpp_tdef_cut_(label(L, N, A), L0, label(L, N, A1)) :- cpp_tdef_cut(A, L0, A1).
+cpp_tdef_cut_(try(L, A, Cs), L0, try(L, A1, Cs1)) :- ( cpp_tdef_cut(A, L0, A1), Cs1 = Cs ; A1 = A, cpp_tdef_cut(Cs, L0, Cs1) ).
+cpp_tdef_cut_(catch(P, A), L0, catch(P, A1)) :- cpp_tdef_cut(A, L0, A1).
+cpp_tdef_cut_3(L, L0, C, A, B, C1, A1, B1) :- ( L == L0, C \== id('__tdef_d'), C1 = id('__tdef_d'), A1 = A, B1 = B ; C1 = C, ( cpp_tdef_cut(A, L0, A1), B1 = B ; A1 = A, cpp_tdef_cut(B, L0, B1) ) ).
+cpp_tdef_cut_vars(Vs, Vs1) :- append(As, [var(N, T, I)|Cs], Vs), ( I \== none, I \== id('__tdef_d'), append(As, [var(N, T, id('__tdef_d'))|Cs], Vs1) ; T \== base([], [typedef('__tdef_d')]), append(As, [var(N, base([], [typedef('__tdef_d')]), none)|Cs], Vs1) ).
 %% ... AN ERROR OF THE TEXT THAT NO TEMPLATE PARAMETER TOUCHES IS THE PROGRAM'S, whether an instance is made or not (1.6.214; [temp.res.general]/6.1): `template <class T> void f(T)
 %% { int x = "a"; }' was taken, and so was every fault but a name that nothing declares. The first of each text, and those that the walk is sure of
 %% (cpp_tdef_sure/1), none of a body that defines a class, which depends, e(Error, Note, Line); the lowering says it where the template stands (ir_tdef_one/1)
 cpp_tdef_fault(d(_, FL, _, _, Body, _, _), E0) :- cpp_tdef_sure(E0), \+ ( ck_sub_term(LC, Body), compound(LC), ( LC = struct(_, LMs) ; LC = union(_, LMs) ; LC = class(_, _, _, LMs) ), is_list(LMs) ), ( nb_current('$cpp_line', CL), integer(CL), CL > 0 -> true ; CL = FL ), E0 = error(X, where(Fn, line(L0))), ( integer(L0), L0 > 0 -> L = L0 ; L = CL ), L >= FL, E = error(X, where(Fn, line(L))),
     ( ck_sub_term(S, Body), compound(S), S =.. [F, L1|_], L1 == L, F \== block, F \== '[|]', cpp_tdef_simple(S) -> ( catch(cpp_rc_cands(E, L, S), _, fail) -> true ; true ) ; true ),
     ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$ir_fail_note', none), nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [e(E, Nt, L)|Fs]).
-cpp_tdef_simple(S) :- functor(S, F, _), memberchk(F, [expr, return, declaration]).
-cpp_tdef_sure(error(not_lowered(W0), where(_, _))) :- ( W0 = with_notes(W, _) -> true ; W = W0 ), compound(W), functor(W, F, _), \+ ( W = access(_, C, _), '$cpp_afriend'(C, Fr), Fr \= class(_) ),   % (a friend function template may be the one that is walked, 1.6.214)
-   
-    memberchk(F, [init_mismatch, value_mismatch, return_mismatch, incompatible_assign, incompatible_ptr_assign, param_mismatch, cpp_no_conversion, no_matching_call, no_matching_member, no_matching_ctor,
-        member_ref_none, member_ref_ptr, too_many_args, too_few_args, too_few_args_at_least, const_var, const_this, const_this_as, access, deleted_call, pointer_operand, not_contextually_bool, binary_operands, ref_temp_bind,
-        ref_lvalue_bind, rref_lvalue_bind, ref_drops_bind, no_call_operator, dup_case, delete_nonptr, excess_at, not_callable, narrow_type, narrow_const, narrow_nonconst, case_narrow]).
-cpp_tdef_one(d(Ns, L, Ps0, R0, Body, Dep0, Kd), K) :- cpp_tdef_params(Ps0, Dep0, Ps1, Dep1), ( ( cpp_tdef_dep(R0, Dep1) ; ck_sub_term(auto, R0) ) -> R = base([], [void]), W = void ; R = R0, W = own ),
+cpp_tdef_simple(S) :- functor(S, F, _), memberchk(F, [expr, '$tdef_part', return, declaration]).
+cpp_tdef_sure(E) :- E = error(not_lowered(W), where(_, _)), \+ ( ( W = with_notes(W1, _) -> true ; W1 = W ), compound(W1), functor(W1, F, _), ( sub_atom(F, 0, _, _, incomplete) ; sub_atom(F, _, _, _, access), cpp_tdef_befriended ; memberchk(F, [unknown_type, uncaptured, static_assert_failed, static_assert_unfolded]) ; memberchk(F, [undeclared_use, undeclared_call]), arg(1, W1, N), \+ cpp_tdef_lone(N) ) ), catch(ir_rc_class(E, clang, _), _, fail).   % each error that has clang's words (1.6.214; a list of thirty forms until then)
+%% ... a template that a class befriends knows its private members, and its text is not told which it is
+cpp_tdef_befriended :- nb_current('$ccl_src_file', F), catch(dr_tok_file(F, Ts), _, true), append(Pre, [tok(kw, friend, _)|R], Ts), ( last(Pre, tok(p, '>', _)) -> true ; once(( append(R1, [tok(p, C, _)|_], R), memberchk(C, [';', '{']) )), memberchk(tok(p, '<', _), R1) ), !.
+%% ... a name that nothing of the file declares by its tokens
+cpp_tdef_lone(N) :- atom(N), catch(dr_tok_undeclared(N), _, fail), \+ ( nb_current('$cpp_tdef_ens', Es), memberchk(N, Es) ).   % (an enumerator of a text's own enumeration has the value that a template parameter gives)
+cpp_tdef_one(d(Ns, L, Ps0, R0, Body, Dep0, Kd), K) :- cpp_tdef_params(Ps0, Dep0, Ps1, Dep1), ( ( cpp_tdef_dep(R0, Dep1) ; ck_sub_term(auto, R0) ) -> R = base([], [void]), W = void ; catch(ccl_resolve_type(R0, base(_, [void])), _, fail) -> R = R0, W = void ; R = R0, W = own ),
     cpp_tdef_s(Body, k(W), Dep1, B1, _, Xs0, []), cpp_tdef_selfs(Xs0, Dep0, Ps0, Body, Xs), atom_concat('tdef.', K, N), append(Ps1, [param(base([], [bool]), '__tdef_b'), param(base([], [int]), '__tdef_i')], Ps),
     ( Kd = in(C) -> Nm = scoped([C], N) ; Nm = N ), cpp_tdef_in_ns(Ns, function(L, none, R, Nm, Ps, false, B1), I), nb_setval('$cpp_line', L), nb_setval('$cpp_tdef_now', N), nb_getval('$cpp_tdef_whos', Whos), findall(W1, member(L-W1, Whos), Ws1), nb_setval('$cpp_tdef_who', Ws1), cpp_isolated(cpp_items([I], Js)), cpp_tdef_out(Js, N, F), !, nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [t(Kd, F, Xs)|Fs]).
 %% ... a member that the text assigns to itself (ir_self_field/2), a name of the class that no parameter and no local hides
@@ -1919,6 +1959,7 @@ cpp_tdef_class(Us, C, Ns) :- ck_sub_term(class(_, C, Bs, Ms), Us), Bs == [], !, 
 cpp_tdef_class(Us, C, Ns) :- ck_sub_term(struct(C, Ms), Us), is_list(Ms), !, cpp_tdef_members(Ms, Ns).   % ... of data members alone (1.6.214)
 cpp_tdef_members(Ms, Ns) :- findall(N, ( member(M, Ms), cpp_tdef_mname(M, N), atom(N) ), Ns).
 cpp_tdef_mname(template(_, _, M), N) :- !, cpp_tdef_mname(M, N).
+cpp_tdef_mname(M, N) :- compound(M), ck_sub_term(S, M), compound(S), ( S = union(anon, Ms) ; S = struct(anon, Ms) ; S = class(_, anon, _, Ms) ), is_list(Ms), member(M1, Ms), cpp_tdef_mname(M1, N).   % an anonymous union's are the class's (1.6.214)
 cpp_tdef_mname(typedef(_, Vs), N) :- !, member(var(N, _, _), Vs).
 cpp_tdef_mname(declare(_, base(_, Ss)), N) :- !, member(S, Ss), compound(S), ( arg(2, S, N) ; S = enum(_, Es), is_list(Es), member(E, Es), compound(E), arg(1, E, N) ).
 cpp_tdef_mname(M, N) :- compound(M), functor(M, _, K), ( K >= 2, arg(2, M, N) ; K >= 4, arg(4, M, N) ; K >= 3, arg(3, M, N) ).
@@ -1930,11 +1971,40 @@ cpp_tdef_dep(X, Dep) :- atom(X), !, memberchk(X, Dep).
 cpp_tdef_dep(X, Dep) :- compound(X), ( functor(X, F, _), memberchk(F, [lambda, stmt_expr, class, requires, co_await, co_yield, throw]) -> true ; X = [H|T] -> ( cpp_tdef_dep(H, Dep) -> true ; cpp_tdef_dep(T, Dep) ) ; arg(_, X, A), cpp_tdef_dep(A, Dep) ), !.
 %% ... a list of statements, the names that its declarations give depending or not
 cpp_tdef_ss([], _, _, [], X, X).
-cpp_tdef_ss([S|Ss], K, Dep0, Out, X0, X) :- cpp_tdef_s(S, K, Dep0, S1, Dep1, X0, X1), ( S1 == empty -> Out = Out1 ; Out = [S1|Out1] ), cpp_tdef_ss(Ss, K, Dep1, Out1, X1, X).
+cpp_tdef_ss([S|Ss], K, Dep0, Out, X0, X) :- cpp_tdef_s(S, K, Dep0, S1, Dep1, X0, X1), ( S1 == empty -> Out0 = Out1 ; Out0 = [S1|Out1] ), cpp_tdef_inits(S, Dep0, Dep1, Ps), append(Ps, Out0, Out), cpp_tdef_ss(Ss, K, Dep1, Out1, X1, X).
+%% ... THE PARTS OF A DEPENDENT EXPRESSION THAT NAME NOTHING THAT DEPENDS ARE THE PROGRAM'S TOO (1.6.214; [temp.res.general]/6): `t + f("a")' over `int f(int)' was taken where no instance is made. Each is walked for its words
+%% alone, a value thrown away; clang asks no conversion of an expression that depends, so of the part's own words those of the parse stand (ir_parse_word/1)
+cpp_tdef_parts(L, E, Dep, Ss) :- cpp_tdef_part(E, Dep, Es, []), findall('$tdef_part'(L, cast(base([], [void]), P)), member(P, Es), Ss).
+cpp_tdef_part(E, _, R, R) :- ( \+ compound(E) ; E = addr(X), ( X = id(_) ; X = scoped(_, _) ) ), !.
+cpp_tdef_part(cast(T, A), Dep, [cast(T, int(0))|R], R) :- cpp_tdef_dep(A, Dep), \+ cpp_tdef_dep(T, Dep), catch(cpp_type_unknown(T, _), _, fail), !.
+cpp_tdef_part(E, Dep, R0, R) :- cpp_tdef_under(E, As), !, ( \+ cpp_tdef_dep(E, Dep) -> R0 = [E|R] ; cpp_tdef_partl(As, Dep, R0, R) ).
+cpp_tdef_part(_, _, R, R).
+cpp_tdef_partl([], _, R, R).
+cpp_tdef_partl([A|As], Dep, R0, R) :- cpp_tdef_part(A, Dep, R0, R1), cpp_tdef_partl(As, Dep, R1, R).
+%% ... an expression's operands, a call's object and arguments; another form is no part
+cpp_tdef_under(call(F, As), Bs) :- is_list(As), ( ( F = member(O, _) ; F = arrow(O, _) ) -> Bs = [O|As] ; Bs = As ).
+cpp_tdef_under(bin(_, A, B), [A, B]).
+cpp_tdef_under(assign(_, A, B), [A, B]).
+cpp_tdef_under(index(A, B), [A, B]).
+cpp_tdef_under(cond(A, B, C), [A, B, C]).
+cpp_tdef_under(comma(A, B), [A, B]).
+cpp_tdef_under(cast(_, A), [A]).
+cpp_tdef_under(ccast(_, _, A), [A]).
+cpp_tdef_under(X, [A]) :- X =.. [F, A], memberchk(F, [neg, pos, not, bitnot, deref, addr, preinc, predec, postinc, postdec]).
+cpp_tdef_under(member(A, M), [A]) :- atom(M).
+cpp_tdef_under(arrow(A, M), [A]) :- atom(M).
+%% ... of a declaration's initializers, the variable gone or its type dependent
+cpp_tdef_inits(declaration(L, _, B, Vs), Dep0, Dep, Ps) :- is_list(Vs), !, findall(P, ( member(var(_, T, I), Vs), compound(I), ( cpp_tdef_dep(B, Dep0) ; cpp_tdef_dep(T, Dep0) ; cpp_tdef_dep(I, Dep0) ), cpp_tdef_parts(L, I, Dep, Ps1), member(P, Ps1) ), Ps).
+cpp_tdef_inits(S, Dep, _, Ps) :- ( S = if(L, C, _, _) ; S = if_constexpr(L, C, _, _) ; S = while(L, C, _) ; S = do(L, _, C) ; S = switch(L, C, _) ), !, ( cpp_tdef_dep(C, Dep) -> cpp_tdef_parts(L, C, Dep, Ps) ; Ps = [] ).
+cpp_tdef_inits(for(L, I, C, St, _), Dep0, _, Ps) :- !, ( I = decl(_, Vs) -> findall(N, member(var(N, _, _), Vs), Ns), append(Ns, Dep0, Dep) ; Dep = Dep0 ), findall(P, ( member(E, [C, St]), E \== none, cpp_tdef_dep(E, Dep), cpp_tdef_parts(L, E, Dep, Ps1), member(P, Ps1) ), Ps).
+cpp_tdef_inits(_, _, _, []).
+cpp_tdef_part_word(w(W0, _, _)) :- ( W0 = err(_, _) -> true ; ( W0 = inst(_, W1) -> true ; W1 = W0 ), ( ir_word_core(W1, W) -> true ; W = W1 ), ( ir_parse_word(W1) -> true ; functor(W, F, _), memberchk(F, [shift_overflow, shift_negative, div_zero, self_cmp, str_cmp, array_cmp, comma_left]) ) ), !.
+cpp_tdef_block([], empty) :- !.
+cpp_tdef_block(Ss, block(Ss)).
 cpp_tdef_s(block(Ss), K, Dep, block(Ss1), Dep, X0, X) :- !, cpp_tdef_ss(Ss, K, Dep, Ss1, X0, X).
 cpp_tdef_s(declaration(L, Sto0, B, Vs), _, Dep0, S, Dep, X, X) :- is_list(Vs), !, ( Sto0 == static, forall(member(var(_, VT, _), Vs), cpp_tdef_plain(VT)) -> Sto = none ; Sto = Sto0 ),   % a static local's own word is its initializer's
     ( Sto == none, \+ cpp_tdef_dep(B, Dep0) -> cpp_tdef_vars(Vs, B, Dep0, Vs1, Dep) ; Vs1 = [], findall(N, member(var(N, _, _), Vs), Ns), append(Ns, Dep0, Dep) ), ( Vs1 == [] -> S = empty ; S = declaration(L, Sto, B, Vs1) ).
-cpp_tdef_s(expr(L, E), _, Dep, S, Dep, X0, X) :- !, ( cpp_tdef_dep(E, Dep) -> S = empty, X0 = [x(L, value, E)|X] ; S = expr(L, E), X0 = X ).
+cpp_tdef_s(expr(L, E), _, Dep, S, Dep, X0, X) :- !, ( cpp_tdef_dep(E, Dep) -> cpp_tdef_parts(L, E, Dep, Ps), cpp_tdef_block(Ps, S), X0 = [x(L, value, E)|X] ; S = expr(L, E), X0 = X ).
 cpp_tdef_s(if(L, C, A, B), K, Dep, if(L, C1, A1, B1), Dep, X0, X) :- !, cpp_tdef_cond(C, L, if, Dep, C1, X0, X1), cpp_tdef_s(A, K, Dep, A1, _, X1, X2), ( B == none -> B1 = none, X = X2 ; cpp_tdef_s(B, K, Dep, B1, _, X2, X) ).
 cpp_tdef_s(if_constexpr(L, C, A, B), K, Dep, S, Dep, X0, X) :- !, cpp_tdef_s(A, K, Dep, A1, _, X0, X1), ( B == none -> B1 = none, X = X1 ; cpp_tdef_s(B, K, Dep, B1, _, X1, X) ), ( cpp_tdef_dep(C, Dep) -> S = if(L, id('__tdef_b'), A1, B1) ; S = if_constexpr(L, C, A1, B1) ).
 cpp_tdef_s(while(L, C, A), K, Dep, while(L, C1, A1), Dep, X0, X) :- !, cpp_tdef_cond(C, L, while, Dep, C1, X0, X1), cpp_tdef_s(A, K, Dep, A1, _, X1, X).
@@ -1949,7 +2019,7 @@ cpp_tdef_s(case(L, V, A), K, Dep, S, Dep, X0, X) :- !, cpp_tdef_s(A, K, Dep, A1,
 cpp_tdef_s(default(L, A), K, Dep, default(L, A1), Dep, X0, X) :- !, cpp_tdef_s(A, K, Dep, A1, _, X0, X).
 cpp_tdef_s(label(L, N, A), K, Dep, label(L, N, A1), Dep, X0, X) :- !, cpp_tdef_s(A, K, Dep, A1, _, X0, X).
 cpp_tdef_s(return(L, E), K, Dep, S, Dep, X0, X) :- !, ( cpp_tdef_dep(E, Dep) -> X0 = [x(L, value, E)|X] ; X0 = X ),
-    ( cpp_tdef_dep(E, Dep) -> S = empty ; K = k(own) -> cpp_tdef_goes(L, return(L, E), S) ; E = init(_) -> S = empty ; S = expr(L, cast(base([], [void]), E)) ).
+    ( cpp_tdef_dep(E, Dep) -> cpp_tdef_parts(L, E, Dep, Ps), cpp_tdef_block(Ps, S) ; K = k(own) -> cpp_tdef_goes(L, return(L, E), S) ; E = init(_) -> S = empty ; S = expr(L, cast(base([], [void]), E)) ).
 cpp_tdef_s(typedef(L, Vs), _, Dep0, S, Dep, X, X) :- !, ( cpp_tdef_dep(Vs, Dep0) -> S = empty, findall(N, member(var(N, _, _), Vs), Ns), append(Ns, Dep0, Dep) ; S = typedef(L, Vs), Dep = Dep0 ).
 cpp_tdef_s(try(L, A, Cs), K, Dep, try(L, A1, Cs1), Dep, X0, X) :- !, cpp_tdef_s(A, K, Dep, A1, _, X0, X1), cpp_tdef_catches(Cs, K, Dep, Cs1, X1, X).
 cpp_tdef_s(S, _, Dep, S1, Dep, X, X) :- memberchk(S, [empty, return(_), break(_), continue(_), goto(_, _)]), !, ( S == empty -> S1 = S ; arg(1, S, L), cpp_tdef_goes(L, S, S1) ).
@@ -1965,7 +2035,7 @@ cpp_tdef_cond(C, L, How, Dep, C1, X0, X) :- ( cpp_tdef_dep(C, Dep) -> C1 = id('_
 %% ... a declaration's names: one of a dependent type is gone, a plain one's dependent initializer too, a constant's its name with it
 cpp_tdef_vars([], _, Dep, [], Dep).
 cpp_tdef_vars([var(N, T, I)|Vs], B, Dep0, Out, Dep) :-
-    (   ( cpp_tdef_dep(T, Dep0) ; I \== none, cpp_tdef_dep(I, Dep0), \+ ( cpp_tdef_plain(T), T = base(Qs, _), Qs == [], B = base(Qs1, _), Qs1 == [] ) ) -> Out = Out1, Dep1 = [N|Dep0]
+    (   ( cpp_tdef_dep(T, Dep0) ; I \== none, cpp_tdef_dep(I, Dep0), ck_sub_term(Au, T), Au == auto ; I \== none, cpp_tdef_dep(I, Dep0), \+ ( T = ptr(Qp, _) -> Qp == [], \+ ( B = base(Qb, _), memberchk(constexpr, Qb) ) ; cpp_tdef_plain(T), T = base(Qs, _), Qs == [], B = base(Qs1, _), Qs1 == [] ) ) -> Out = Out1, Dep1 = [N|Dep0]
     ;   ( I \== none, cpp_tdef_dep(I, Dep0) -> I1 = none ; I1 = I ), Out = [var(N, T, I1)|Out1], cpp_tdef_less(Dep0, N, Dep1) ),
     cpp_tdef_vars(Vs, B, Dep1, Out1, Dep).
 cpp_tdef_plain(base(_, Ss)) :- forall(member(S, Ss), memberchk(S, [int, char, short, long, signed, unsigned, float, double, bool])).

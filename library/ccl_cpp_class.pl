@@ -179,6 +179,7 @@ cpp_access_decl(ctor(L, _, Ps, _, B), C, A) :- !, cpp_acc_put(C, '$ctor', A), cp
 cpp_access_decl(dtor(L, _, B), C, A) :- !, cpp_acc_put(C, '$dtor', A), cpp_sacc_put(C, dtor, none, L, A, B).
 cpp_access_decl(template(_, _, M), C, A) :- !, cpp_access_decl(M, C, A).
 cpp_access_decl(using(_, name(Q)), C, A) :- !, cpp_using_last(Q, N), ( ( atom(N), N \== C ; nonvar(N), N = operator(_) ) -> cpp_acc_put(C, N, A) ; true ).
+cpp_access_decl(using(_, pack(_)), C, _) :- !, assertz('$cpp_cls_use'(C, any)).
 cpp_access_decl(friend(_, Fs), C, _) :- !, ( Fs == [] -> cpp_afriend_put(C, any) ; forall(member(F, Fs), cpp_note_friend(C, F)) ).
 cpp_access_decl(_, _, _).
 %% ... AND EACH SPECIAL MEMBER THAT IS NOT PUBLIC, with its place and clang++'s note of it (1.6.214): `'$cpp_sacc'(Class, What, Param, Line-Note, Access)', What `ctors' with the parameters, `ctor' of one parameter,

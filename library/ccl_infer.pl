@@ -115,7 +115,14 @@ ccl_named_caches(['$ccl_td:', '$ccl_tag:', '$ccl_r:', '$ccl_g:', '$ck_oa:', '$cc
 %% in a small cache (a copy of a dozen pairs is microseconds), emptied by
 %% ccl_tables_changed/0 wherever a table is written
 ccl_typedef_of(N, T) :- atom(N), ccl_builtin_typedef(N, T0), !, T = T0.
-ccl_typedef_of(N, T) :- ccl_cached_named('$ccl_td:', N, T, ccl_tab_find('$ccl_typedefs', N, T)).
+ccl_typedef_of(N, T) :- ccl_cached_named('$ccl_td:', N, T, ccl_typedef_find(N, T)).
+%% A TYPEDEF OF ITS OWN NAME IS ONE OF INT IN THE NAME'S PLACE (1.6.214; clang's recovery): `typedef T T;' of a T that names nothing was resolved without end. The reader says the name (ccl_note_item/1)
+ccl_typedef_find(N, T) :- ccl_tab_find('$ccl_typedefs', N, T0), ( ccl_typedef_self(T0, N, T1) -> T = T1 ; T = T0 ).
+ccl_typedef_self(base(Q, [typedef(M)]), N, base(Q, [int])) :- M == N, !.
+ccl_typedef_self(ptr(Q, T0), N, ptr(Q, T)) :- ccl_typedef_self(T0, N, T).
+ccl_typedef_self(ref(Q, T0), N, ref(Q, T)) :- ccl_typedef_self(T0, N, T).
+ccl_typedef_self(arr(B, T0), N, arr(B, T)) :- ccl_typedef_self(T0, N, T).
+ccl_typedef_self(fn(T0, Ps, V), N, fn(T, Ps, V)) :- ccl_typedef_self(T0, N, T).
 ccl_builtin_typedef('__builtin_ms_va_list', ptr([], base([], [char]))).       % an ms_abi function's list (1.6.196)
 ccl_builtin_typedef('__int128_t', base([], ['__int128'])).                   % the compiler's own 128-bit typedefs, which clang predefines (0.117)
 ccl_builtin_typedef('__uint128_t', base([], [unsigned, '__int128'])).
@@ -2251,6 +2258,7 @@ ccl_c_rvalue_form(cast(_, _)).
 ccl_c_rvalue_form(addr(_)).
 ccl_c_rvalue_form(member(stmt_expr(block([expr(0, _)])), _)).   % `s->m' over a record, whose object clang reads (1.6.214, ir_rc_dots/4)
 ccl_c_rvalue_form(member(E, _)) :- ccl_c_rvalue_form(E).
+ccl_c_rvalue_form(X) :- compound(X), functor(X, F, 1), memberchk(F, [sizeof, sizeof_type, alignof_expr, alignof_type]).   % nor a sizeof's value (1.6.214): `sizeof(int) = 3' was `not lowered yet'
 ccl_c_rvalue_form(X) :- compound(X), X =.. [F, V], memberchk(F, [int, uint, long, ulong, llong, ullong, float, ldbl, chr]), atomic(V).   % A LITERAL IS NO LVALUE (1.6.76; C17 6.5.1/4, 6.4.4): `&5' was the safe part's `plain pointer not consumed', a string literal aside, which is one
 %% THE CONDITIONS OF CLANG'S `enable_if' ON A FUNCTION (1.6.196; ccl_enif_put/4), of its parameters, or none; and whether each is a
 %% constant that is not zero over a call's arguments, each converted to its parameter's type: one that is no constant holds not

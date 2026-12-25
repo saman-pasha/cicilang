@@ -53,10 +53,17 @@ cpp_method(C, M, Args, Name, Hops) :-
     ->  cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
     ;   cpp_as_callee(C, ( findall(Q-Ps, ( member(method(_, Q, _, M, Ps, true, _), Ms), length(Ps, Mx), Mx =< N ), [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs1-Ps1) ))   % AN ELLIPSIS IS C++'S WORST MATCH ([over.ics.ellipsis]), tried after every other overload and every template, which is how a detection's `static void __find_base(...)' answers where the template beside it deduces nothing -- the rule 0.47 gave a member TEMPLATE, for the plain overloads too
     ->  cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
+    ;   cpp_hides_base(C, M) -> fail
     ;   cpp_dominating(C, M, D) -> cpp_method(D, M, Args, Name, Hops1), cpp_base_hops(C, D, Hops0), append(Hops0, Hops1, Hops)
     ;   B \== none, \+ '$cpp_vprim'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops)
     ;   cpp_extra_method(C, M, Args, Name, Hops)
     ;   B \== none, '$cpp_vprim'(C, B), \+ '$cpp_vprim_ind'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops) ).   % a primary virtual base moved first after the bases written after it (0.176; cpp_base_scope/2)
+%% A CLASS'S OWN MEMBER OF THE NAME HIDES ITS BASES' (1.6.214; [class.member.lookup]/4): `a.f(3)' over `struct B { int f(int); }; struct A : B { int f(); };' called B's f, where clang++ has A's alone; a
+%% using-declaration of the class brings the base's
+cpp_hides_base(C, operator('=')) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_cls_use'(C, any), _, fail), !.   % the implicit ones hide a base's
+cpp_hides_base(C, M) :- nb_getval('$cpp_in_lib', no), atom(M), catch('$cpp_acc'(C, M, _), _, fail), \+ catch('$cpp_cls_use'(C, any), _, fail), !.
+%% ... a call of a base's member that no argument, count or object fits, asked of the base's part of the object; its words name the object's class
+cpp_home_call(Ctx, C, D, X, M, As, E0) :- ( cpp_obj_const(X, const) -> Q = [const] ; Q = [] ), catch(cpp_call_member_(Ctx, deref(cast(ptr([], base(Q, [typedef(D)])), addr(X))), M, As, E0), E, true), ( var(E) -> true ; E = error(not_lowered(W), Wh), nonvar(W), ( W = const_this(M, D) ; W = const_this_as(M, _) ) -> throw(error(not_lowered(const_this(M, C)), Wh)) ; throw(E) ).
 %% A MEMBER FUNCTION OF A VIRTUAL BASE THAT ANOTHER BASE HIDES ([class.member.lookup]/6; 1.6.214): `o.cost()' of `struct Bot : Mid, Oth' over a virtual Base, whose `cost' Oth declares
 %% again, was the Base's, found down the first base, with its default arguments and with no word: the class whose declaration hides every other one's is looked in
 cpp_dominating(C, M, D) :- nb_getval('$cpp_in_lib', no), \+ \+ '$cpp_vbase'(_), \+ cpp_lib_class(C), catch(cpp_vbases_of(C, Vs), _, fail), Vs = [_|_], \+ cpp_declares_name(C, M),
@@ -679,7 +686,7 @@ cpp_own_value(E, C, Cat) :- cpp_init_arg_class(E, C), ( cpp_arg_lvalue(E) -> Cat
 %% const one the const overload ([over.match.best], the implicit object parameter), the caller having said which
 %% through cpp_method_on; unsaid, the first declared, as before
 cpp_pick_q([Q-Ps], _, Q-Ps) :- !.
-cpp_pick_q(Cands, Args, Best) :- cpp_best_q(Cands, Args, none, -1, Best).
+cpp_pick_q(Cands0, Args, Best) :- cpp_pick_unwritable(Cands0, Args, Cands), cpp_best_q(Cands, Args, none, -1, Best).
 cpp_best_q([], _, Best, _, Best).
 cpp_best_q([Q-Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S1), cpp_const_bonus(Q, Bonus), cpp_ref_bonus(Q, RB), cpp_vol_bonus(Q, VB), cpp_constr_weight(Q, CB), S is ((S1 * 2 + Bonus + RB) * 2 + VB) * 64 + CB, ( S > S0 -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; S =:= S0, B0 = _-Ps0, cpp_tie_better(Ps, Ps0, Args) -> cpp_best_q(Cs, Args, Q-Ps, S, Best) ; cpp_best_q(Cs, Args, B0, S0, Best) ).
 %% ... AND, LAST, BY ITS CONSTRAINTS ([over.match.best]/2.6; 0.112): of two members that tie, the one whose trailing
@@ -764,7 +771,12 @@ cpp_type_const(rref(_, T)) :- !, cpp_type_const(T).
 cpp_note_const_td(N, T) :- ( atom(N), nonvar(T), \+ cpp_const_td(N), catch(ccl_resolve_type(T, base(Q, _)), _, fail), is_list(Q), memberchk(const, Q) -> assertz('$cpp_const_td'(N)) ; true ).
 cpp_const_td(N) :- catch('$cpp_const_td'(N), _, fail), !.
 cpp_pick([Ps], _, Ps) :- !.
-cpp_pick(Cands, Args, Ps) :- cpp_best(Cands, Args, none, -1, Ps).
+cpp_pick(Cands0, Args, Ps) :- cpp_pick_unwritable(Cands0, Args, Cands), cpp_best(Cands, Args, none, -1, Ps).
+%% ... A CANDIDATE THAT WANTS A STRING LITERAL FOR A POINTER TO WHAT IS NOT CONST IS WORSE THAN ANY OTHER (1.6.214; clang's OverloadCandidateSet, BadConversion of a
+%% writable string): `f("a", 1)' over `f(char *, int)' and `f(const char *, long)' is the second's; the first was called
+cpp_pick_unwritable(Cands, Args, Cands1) :- ( member(A, Args), nonvar(A), ( A = str(_) ; A = wstr(_) ) -> exclude(cpp_wants_writable(Args), Cands, Cands2), ( Cands2 == [] -> Cands1 = Cands ; Cands1 = Cands2 ) ; Cands1 = Cands ).
+cpp_wants_writable(Args, C) :- ( C = _-Ps0, is_list(Ps0) -> Ps = Ps0 ; Ps = C ), is_list(Ps), cpp_wants_writable_(Ps, Args), !.
+cpp_wants_writable_([P|Ps], [A|As]) :- ( ( P = param(T, _) ; P = param(T, _, _) ), catch(cpp_type(T, T1), _, fail), ir_writable_lit(A, T1, _) -> true ; cpp_wants_writable_(Ps, As) ).
 cpp_best([], _, Best, _, Best).
 cpp_best([Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S), ( S > S0 -> cpp_best(Cs, Args, Ps, S, Best) ; S =:= S0, B0 \== none, cpp_tie_better(Ps, B0, Args) -> cpp_best(Cs, Args, Ps, S, Best) ; cpp_best(Cs, Args, B0, S0, Best) ).
 %% ... AND OF TWO THAT TIE, THE ONE WHOSE `T &&' TAKES THE TEMPORARY THAT THE OTHER'S `const T &' TAKES ([over.ics.rank]/3.2.3, /3.3: one
@@ -822,8 +834,10 @@ cpp_null_to_pointer(PT, A) :- cpp_null_constant(A), ccl_unref(PT, PT1), ccl_reso
 %% pointer's bits the number's
 cpp_cref_unmet(PT, A) :- catch(( ( PT = ref(_, X0), K = lref ; PT = rref(_, X0), K = rref ), once(ccl_resolve_type(X0, X)), compound(X), arg(1, X, Q), ( K == rref -> true ; is_list(Q), memberchk(const, Q) ),
     ( cpp_string_literal(A, RA) -> true ; A \== nullptr, \+ A = init(_), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), once(ccl_resolve_type(AT, RA)) ), cpp_cref_apart(X, RA, A) ), _, fail), !.
+cpp_cref_apart(X, RA, A) :- RA = base(_, _), A \= lambda(_, _, _, _), ( ccl_is_arith(X) ; X = ptr(_, _) ), cpp_record_type(RA), !, ( cpp_class_of_type_of(A, C) -> \+ cpp_closure_class(C), \+ cpp_conv_any(C, scalar), \+ cpp_generic_closure(C) ; true ).   % a class's value that converts to no scalar, `const int &r = s;' (1.6.214): it built
 cpp_cref_apart(X, RA, _) :- ( ccl_is_integer(X) ; ccl_is_float(X) ), \+ ir_bool_type(X), !, ( RA = ptr(_, _) ; RA = arr(_, _) ; RA = fn(_, _, _) ), !.
 cpp_cref_apart(ptr(_, P), RA, A) :- \+ cpp_null_arg(A), ( ccl_is_arith(RA) -> true ; \+ cpp_lit_own(A, P), ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P, PP), ccl_resolve_type(A0, AA), ( cpp_pointees_misfit(PP, AA) -> true ; cpp_strict_misfit(PP, AA, _) ) ), !.
+cpp_cref_words(PT, A, cpp_no_conversion(initializing, AS, RS)) :- catch(( cpp_arg_type(A, AT0), ccl_unref(AT0, AT), cpp_record_type(AT) ), _, fail), !, ccl_unref(PT, X), ir_type_aka(X, RS), cpp_src_words(cpp_arg_words(A, AS)).
 cpp_cref_words(PT, A, W) :- ccl_unref(PT, X), ir_type_aka(X, RS), cpp_arg_words(A, AS), ( ( cpp_arg_lvalue(A) ; cpp_string_literal(A, _) ) -> W = ref_lvalue_bind(RS, AS) ; W = ref_rvalue_bind(RS, AS) ).
 cpp_param_ref(T0, T) :- ( catch(cpp_type(T0, T1), _, fail) -> true ; T1 = T0 ), cpp_param_ref_(T1, T).
 cpp_param_ref_(T0, T) :- \+ ( T0 = ref(_, _) ; T0 = rref(_, _) ), ccl_resolve_type(T0, R), ( R = ref(_, _) ; R = rref(_, _) ), !, T = R.
@@ -1209,7 +1223,7 @@ cpp_defaults_of([_|Ps], [none|Ds]) :- cpp_defaults_of(Ps, Ds).
 %% A DEFAULT ARGUMENT IS DESUGARED WHERE IT IS FILLED IN, which is where C++ evaluates it: it is kept raw from the
 %% declaration, and a default that BUILDS something -- libc++'s `const _Allocator & __a = _Allocator()' on the
 %% constructor template every `std::string s = "abc"' goes through -- reached the lowering as a call to a type.
-cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp_drop(N, Ds, Rest), cpp_take_defaults(Rest, Tail00), ( cpp_default_ctx(Name, DC) -> true ; DC = none ), cpp_dflt_unhide(Tail00, DC, Tail0), cpp_dflt_inst_refs(Name, DC, As, Tail0),
+cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp_drop(N, Ds, Rest), cpp_take_defaults(Rest, Tail000), cpp_dflt_told(Tail000, Tail000, Tail00), ( cpp_default_ctx(Name, DC) -> true ; DC = none ), cpp_dflt_later(DC, Tail00), cpp_dflt_unhide(Tail00, DC, Tail0), cpp_dflt_inst_refs(Name, DC, As, Tail0),
     cpp_with_dflt_site(Name, Tail0, (   DC = C, C \== none -> ( cpp_in_class(C, cpp_exprs(C, Tail0, Tail1)) -> true ; Tail1 = Tail0 )   % A MEMBER'S DEFAULT ARGUMENT IS DESUGARED IN ITS CLASS, where C++ looks its names up: `__reset_internal_buffer(__rep __new_rep = __short())' names the string's nested __short, and filled inside a lambda (no class at all) it named nothing
     ;   cpp_exprs(none, Tail0, Tail1) -> true
     ;   Tail1 = Tail0 )),   % the call's place, while its defaults are desugared (0.166): a source location's (cpp_srcloc)
@@ -1231,11 +1245,17 @@ cpp_dflt_inst_name(Name, C, S) :- dr_class_spelled(C, CS), sub_atom(CS, E, 1, _,
 %% said `no viable conversion' again at the call; a free function's name is poisoned whole, a member's class stands
 cpp_dflt_told(Ds, Es, Rs) :- catch('$cpp_dflt_bad'(_), _, fail), length(Ds, K), length(Es, K), !, findall(R, ( nth1(I, Ds, D), nth1(I, Es, E), ( '$cpp_dflt_bad'(D1), D1 == D -> R = '$refused'(silent) ; R = E ) ), Rs).
 cpp_dflt_told(_, Es, Es).
+%% ... AND ONE THAT ANOTHER DEFAULT OF ITS CLASS TAKES BEFORE THE CLASS DECLARES IT, its own among them ([class.mem.general]/6; clang's CXXUnparsedDefaultArgExpr): `static int s(int a, int b = s(1));' went on for ever.
+%% '$cpp_dflt_now' is the default that is walked, now(Class, Default, Its parameters)
+cpp_dflt_later(none, Ds) :- nb_current('$cpp_dflt_now', now(none, D0, _)), member(D, Ds), D == D0, !, cpp_dflt_bad_note(D), cpp_refuse(0, dflt_self).   % a file's function, whose name nothing declares there yet
+cpp_dflt_later(C, Ds) :- ( Ds = [_|_], nb_current('$cpp_dflt_now', now(C, D0, Ps0)), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(d(M, L, Ps, D), ( member(X, Ms), ( X = method(L, _, _, M, Ps, _, _) ; X = ctor(L, _, Ps, _, _), M = C ), is_list(Ps), member(param(_, _, D), Ps) ), As),
+        append(_, [B|Bs], As), B = d(_, _, Ps1, D1), D1 == D0, Ps1 == Ps0, member(d(N, L2, _, D2), [B|Bs]), member(D3, Ds), D3 == D2 -> cpp_refuse(0, dflt_later(N, C, L2)) ; true ).
 %% ... ITS NAMES THE DECLARATION'S, NOT THE CALLER'S ([dcl.fct.default]/5; 1.6.196): `int x = 5; int f(int a = x) { ... }' called beside a local `x' passed the local, and `s.m()' of `int m(int a = k)' a local `k' for
 %% the class's static member. A name that a local at the call has is the class's static member, the file's enumerator or the file's own object or function (cpp_hidden_global/3's roads); a lambda's body is not walked
 cpp_dflt_unhide(E, _, E) :- \+ compound(E), !.
 cpp_dflt_unhide(id(N), C, E) :- atom(N), !, ( cpp_local_object(N), \+ cpp_local_enumerator(N) -> ( C \== none, cpp_dflt_member(C, N, E0) -> E = E0 ; ccl_enum_value(N, V) -> E = int(V) ; catch(ccl_gdeclared(N, _), _, fail) -> E = scoped([global], N) ; E = id(N) ) ; E = id(N) ).
 cpp_dflt_unhide(E, _, E) :- functor(E, lambda, _), !.
+cpp_dflt_unhide(call(id(M), As0), C, call(scoped([D], M), As)) :- C \== none, atom(M), catch(cpp_method_at(C, M, D), _, fail), D \== C, \+ ( cpp_class_method(D, M, Qs, _, _, _), \+ memberchk(static, Qs) ), !, cpp_dflt_unhide_all(As0, C, As).   % a base's static function, which no object calls: `int f(int b = bs());' was `use of undeclared identifier 'this'' at a call of f (1.6.214)
 cpp_dflt_unhide(E0, C, E) :- E0 =.. [F|As0], cpp_dflt_unhide_all(As0, C, As), E =.. [F|As].
 %% ... an enumerator of a function's own enumeration is hidden by nothing: `enum G { AA = 11 }; struct L { G e; int f(G x = AA); };' (1.6.214)
 cpp_local_enumerator(N) :- ccl_fr_find('$ccl_scope', N, LT), catch(ccl_resolve_type(LT, base(_, [En])), _, fail), compound(En), arg(2, En, Es), is_list(Es), memberchk(enumerator(N, _), Es), !.

@@ -13,7 +13,9 @@ struct C : A { ~C() final; }; struct D : A { ~D() override; }; struct E : D { vi
 }
 namespace a3 {
 template <class T> struct A { virtual ~A(); }; template <class T> struct B { };
-struct C : A<int> { ~C() override; }; struct D : B<int> { ~D() override; }; template <class T> struct E : B<T> { ~E() override; }; E<int> e;
+struct C : A<int> { ~C() override; }; struct D : B<int> { ~D() override; };
+template <class T> struct E : B<T> { ~E() override; };
+E<int> e;
 }
 namespace a4 {
 struct A { const int c : 3; const int : 4;

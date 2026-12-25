@@ -525,7 +525,7 @@ cpp_sub_conv_call(T) :- compound(T), ( T = call(id(F), _), atom(F), sub_atom(F, 
 %% at file scope built, the first member's bytes taken, with no word; a function's value was asked
 cpp_global_record_scalar(L, Vs) :- ( nb_getval('$cpp_in_lib', no), member(var(N, T, I), Vs), atom(N), nonvar(I), compound(I), I \= init(_), I \= ctor(_), catch(cpp_dyn_scalar_type(T), _, fail),
         catch(( ccl_type_of(I, IT0), IT0 \== unknown, ccl_unref(IT0, IT), ( cpp_class_of_type(IT, C0) -> ( cpp_closure_class(C0) -> true ; \+ cpp_converts_out(C0) ) ; ccl_record_type(IT) ) ), _, fail), \+ ( nonvar(C0), cpp_closure_class(C0), catch(ccl_resolve_type(T, TR), _, fail), ( TR = base(_, [bool]) ; TR = ptr(_, TF), catch(ccl_resolve_type(TF, fn(_, _, _)), _, fail) ) )
-    ->  ( cpp_class_of_type(IT, C), catch(cpp_closure_spelled(C, A0), _, fail) -> A = A0 ; ir_type_aka(IT, A) ), ir_type_aka(T, B), ( catch(ir_conv_notes(IT, T, Ns), _, fail) -> true ; Ns = [] ), cpp_refuse(L, with_notes(cpp_no_conversion(initializing, A, B), Ns)) ; true ).
+    ->  ( cpp_class_of_type(IT, C), catch(cpp_closure_spelled(C, A0), _, fail) -> A = A0 ; ir_src_aka(I, IT, A) ), ir_type_aka(T, B), ( catch(ir_conv_notes(IT, T, Ns), _, fail) -> true ; Ns = [] ), cpp_refuse(L, with_notes(cpp_no_conversion(initializing, A, B), Ns)) ; true ).
 cpp_dyn_record_type(T) :- \+ cpp_class_of_type(T, _), ( ccl_resolve_type(T, R) -> true ; R = T ), ( R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ), !.
 %% ... AND A CLASS OF PLAIN DATA THAT NO CONSTRUCTOR MAKES (1.6.172; [dcl.init.aggr]/1, [basic.start.dynamic]/1): a class with a member
 %% function, a base, or one that another class derives from is a class to the desugaring and no record of C's, and `Pt g = {f(), 3};'
@@ -607,10 +607,13 @@ cpp_dynamic_assign(L, Ctx, Sto, N, E) :-
 %% clang++'s `no viable conversion from 'P' to 'int'' where the class converts to nothing: the initialization is made an
 %% assignment in the unit's initialization function, and its words were an assignment's, `assigning to 'int' from incompatible
 %% type 'P''. A class that has a conversion function goes on, its conversion the assignment's
+%% ... AND A RECORD'S VALUE FOR A GLOBAL OF ANOTHER PLAIN RECORD (1.6.214), `Q q = s;' at file scope: `no viable conversion from 'S' to 'Q'' with the implicit constructors' notes; it had the assignment's words
+cpp_dyn_init_fits(T, E) :- nb_getval('$cpp_in_lib', no), catch(( cpp_rec_tag(T, C), \+ cpp_lib_class(C), \+ cpp_has_ctors(C), \+ cpp_class_ctor_any(C), ccl_type_of(E, ET0), ET0 \== unknown, ccl_unref(ET0, ET), cpp_rec_tag(ET, D) ), _, fail), D \== C, \+ cpp_derives(D, C), \+ cpp_conv_any(D, class), !,
+    ir_src_aka(E, ET, AS), ir_type_aka(T, TS), ( cpp_src_type(E, ET1) -> true ; ET1 = ET ), ( catch(ir_conv_notes(ET1, T, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, AS, TS), Ns, W), cpp_refuse_prog(W).
 cpp_dyn_init_fits(T, E) :- nb_getval('$cpp_in_lib', no), catch(( ccl_type_of(E, ET0), ET0 \== unknown, ccl_unref(ET0, ET) ), _, fail), cpp_record_type(ET),
     \+ ( catch(cpp_class_of_type(ET, C), _, fail), cpp_converts_implicitly(C) ),   % an explicit conversion is no copy-initialization's (1.6.100)
     catch(ccl_resolve_type(T, R), _, fail), \+ cpp_record_type(T), \+ R = ref(_, _), \+ R = rref(_, _), \+ R = arr(_, _),
-    catch(( ir_type_aka(ET, AS), ir_type_aka(T, TS) ), _, fail), !, cpp_refuse_prog(cpp_no_conversion(initializing, AS, TS)).
+    catch(( ir_src_aka(E, ET, AS), ir_type_aka(T, TS) ), _, fail), !, cpp_refuse_prog(cpp_no_conversion(initializing, AS, TS)).
 cpp_dyn_init_fits(_, _).
 %% ... an item's own line where the reader noted one (1.6.100, ccl_item_line_note/2)
 cpp_item_at(E, G) :- nb_current('$cpp_line', CL), integer(CL), CL > 0, catch('$ccl_item_line'(E, CL, IL), _, fail), !, cpp_at_line(IL, G).   % the statement's own item (1.6.122)
@@ -1694,14 +1697,20 @@ cpp_implicit_making(G) :- ( nb_current('$cpp_implicit_ctor', W) -> true ; W = no
 %% -- IN CLANG++'S WORDS IN THE PROGRAM'S CODE (1.6.214; [class.base.init]/2), each a statement of the constructor's where the build goes on, before the initializations (S0 to S): a
 %% name of no member and of no type, a class that is no base of its class, which was taken, and a type that is no class
 cpp_inits_known(_, _, _, [], [], S, S).
-cpp_inits_known(L, C, B, [init(N, _)|Is], Js, S0, S) :- atom(N), cpp_init_fault(C, B, N, W), !, ( sub_atom(C, _, _, _, '.local_') -> Fn = C ; Fn = file ), E = error(not_lowered(W), where(Fn, line(L))), ( nb_current('$cpp_rec', item) -> nb_setval('$ir_fail_note', none), cpp_rc_refused(L, none, E, [], R), S0 = [R|S1] ; cpp_refuse(L, W) ), cpp_inits_known(L, C, B, Is, Js, S1, S).
+cpp_inits_known(L, C, B, [init(N, As)|Is], Js, S0, S) :- atom(N), ( cpp_init_fault(C, B, N, W) -> true ; cpp_init_args_fault(C, N, As, W) ), !, ( sub_atom(C, _, _, _, '.local_') -> Fn = C ; Fn = file ), E = error(not_lowered(W), where(Fn, line(L))), ( nb_current('$cpp_rec', item) -> nb_setval('$ir_fail_note', none), cpp_rc_refused(L, none, E, [], R), S0 = [R|S1] ; cpp_refuse(L, W) ), cpp_inits_known(L, C, B, Is, Js, S1, S).
 cpp_inits_known(L, C, B, [I|Is], [I|Js], S0, S) :- cpp_inits_known(L, C, B, Is, Js, S0, S).
+%% ... a base's own member named by a derived class's initializer (1.6.214; [class.base.init]/2): `struct A : B { A() : k(3) { } };' over B's k gave k the 3
+cpp_init_fault(C, _, N, fault(['member initializer \'', N, '\' does not name a non-static data member or base class'])) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), catch(cpp_data_member(C, N, [H|_]), _, fail), ( H == '$base' -> true ; '$cpp_base_slot'(C, _, H) ), \+ '$cpp_base_slot'(C, N, _), !.
 cpp_init_fault(C, B, N, W) :- nb_getval('$cpp_in_lib', no), N \== B, N \== C, \+ catch(cpp_data_member(C, N, _), _, fail), \+ '$cpp_base_slot'(C, N, _), \+ '$cpp_base_slot'(C, _, N), \+ '$cpp_vb_holder'(C, N), \+ cpp_lib_class(C),
     (   catch(cpp_class_l(N, _), _, fail) -> \+ cpp_derives(C, N), \+ catch(cpp_class_typedef(C, N, _, _), _, fail), dr_class_spelled(N, NS), dr_class_spelled(C, CS), W = fault(['type \'', NS, '\' is not a direct or virtual base of \'', CS, '\''])
     ;   \+ catch(cpp_class_typedef(C, N, _, _), _, fail), catch(ccl_typedef_of(N, T0), _, fail) -> catch(ccl_resolve_type(T0, T), _, fail), ( ccl_is_arith(T) ; T = ptr(_, _) ), !, ir_type_aka(base([], [typedef(N)]), A), atomic_list_concat([A0|As], ' (aka ', A), atomic_list_concat(As, ' (aka ', A1),
         ( As = [] -> Ws = ['\'', A, '\''] ; atom_concat(A2, ')', A1) -> Ws = ['\'', A0, '\' (aka \'', A2, '\')'] ; Ws = ['\'', A, '\''] ), append(['constructor initializer '|Ws], [' does not name a class'], Wf), W = fault(Wf)
     ;   \+ cpp_init_known(C, B, N), W = fault(['member initializer \'', N, '\' does not name a non-static data member or base class']) ), !.
 cpp_init_fault(C, B, N, unknown_initializer(C, N)) :- \+ cpp_init_known(C, B, N).
+%% ... and what a scalar and an array take between the parentheses (1.6.214): `k(a, 3)' took the a, and `a(3)' the first element
+cpp_init_args_fault(C, N, As, fault([W])) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), is_list(As), catch(cpp_class_l(C, cls(_, Data, _, _, _)), _, fail), memberchk(member(T0, N, _), Data), catch(cpp_in_class(C, cpp_type(T0, T1)), _, fail), catch(ccl_resolve_type(T1, T), _, fail),
+    (   As = [A1, _|_], \+ A1 = '$braced'(_), ( ccl_is_arith(T) -> true ; T = ptr(_, _) ) -> W = 'excess elements in scalar initializer'
+    ;   T = arr(_, E), As = [A], compound(A), functor(A, F, _), memberchk(F, [int, float, chr, id, bin, neg, uint, long, ulong, call]), \+ ( A = id(P), catch(ccl_declared(P, PT), _, fail), catch(ccl_resolve_type(PT, arr(_, _)), _, fail) ), ( catch(ccl_resolve_type(E, base(_, [char])), _, fail) -> W = 'array initializer must be an initializer list or string literal' ; W = 'array initializer must be an initializer list' ) ), !.
 cpp_init_known(_, B, N) :- N == B, !.
 cpp_init_known(C, _, N) :- catch(cpp_data_member(C, N, _), _, fail), !.
 cpp_init_known(C, _, N) :- ( '$cpp_base_slot'(C, N, _) ; '$cpp_base_slot'(C, _, N) ), !.
@@ -1739,7 +1748,7 @@ cpp_braced_args(N, [I], ['$paren_list'(TX, I)]) :- nonvar(I), I = init(_), nb_ge
     cpp_scalar_member_type(MT), \+ cpp_braced_unscalar(MT), ir_type_aka(MT, TX), !.
 cpp_braced_args(_, As, As).
 %% ... each scalar's item of an aggregate's list is asked as a braced scalar's is (1.6.214; [dcl.init.list]/7): `R(int n) : p{n, 1.5} { }' over `struct P { char c; int k; };' built
-cpp_narrow_marked(MT, Is, Js) :- catch(ccl_resolve_type(MT, R), _, fail), R = arr(_, ET), !, ( member(item(D, _), Is), D \== [], D \== none -> Js = Is ; findall(member(ET, e, none), member(_, Is), Ms), cpp_narrow_marks(Is, Ms, Js) ).
+cpp_narrow_marked(MT, Is, Js) :- catch(ccl_resolve_type(MT, R), _, fail), R = arr(_, ET), !, ( ( member(item(D, _), Is), D \== [], D \== none ; Is = [item(_, V0)], compound(V0), functor(V0, F, _), memberchk(F, [str, wstr, u8str, u16str, u32str]) ) -> Js = Is ; findall(member(ET, e, none), member(_, Is), Ms), cpp_narrow_marks(Is, Ms, Js) ).
 cpp_narrow_marked(MT, Is, Js) :- ( catch(( ccl_resolve_type(MT, R), R = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(MT, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Is), D \== [], D \== none ), ccl_members_of(R, Ms) ), _, fail) -> cpp_narrow_marks(Is, Ms, Js) ; Js = Is ).
 cpp_narrow_marks([item(D, V)|Is], [member(MT, _, _)|Ms], [item(D, V1)|Js]) :- !,
     ( nonvar(V), V = init(Sub) -> cpp_narrow_marked(MT, Sub, Sub1), V1 = init(Sub1) ; catch(cpp_braced_scalar_type(MT), _, fail), \+ cpp_braced_unscalar(MT) -> V1 = '$narrow_checked'(MT, V) ; V1 = V ), ( V1 == V, V \= init(_) -> Js = Is ; cpp_narrow_marks(Is, Ms, Js) ).
