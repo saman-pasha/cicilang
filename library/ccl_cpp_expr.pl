@@ -4381,7 +4381,7 @@ cpp_delete(G, X, E) :- cpp_pointee_class_of(X, C), cpp_slot(C, '$dtor', 0, _), !
     ;   cpp_destroy(Q, C, DName, D1), ( cpp_alloc_align(base([], [typedef(C)]), A) -> AA = ulong(A) ; AA = none ), D = delete_poly(Q, D1, AA) ),
     cpp_delete_expr(Pre, D, E).
 cpp_delete(_, X, _) :- cpp_delete_inc(X), fail.
-cpp_delete(G, X, E) :- cpp_delete_pointee(X, T), cpp_delete_operand(X, Pre, Q), cpp_usual_delete(G, delete, T, Q, sizeof_type(T), Free, K),
+cpp_delete(G, X, E) :- cpp_delete_pointee(X, T), ( cpp_own_member_place(X) -> Pre = [], Q = X ; cpp_delete_operand(X, Pre, Q) ), cpp_usual_delete(G, delete, T, Q, sizeof_type(T), Free, K),
     (   K = cls([objptr, destroying|_]) -> D = dealloc(none, Free, Q)
     ;   cpp_class_of_type(T, C), cpp_dtor(C, DName) -> cpp_destroy(Q, C, DName, D1), D = dealloc(D1, Free, Q)
     ;   D = dealloc(none, Free, Q) ),
@@ -4393,6 +4393,9 @@ cpp_delete_word(X) :- nb_getval('$cpp_in_lib', no), cpp_pointee_class_of(X, C), 
     ;   nb_current('$dr_wextra', yes), wx_on('delete-non-abstract-non-virtual-dtor'), atomic_list_concat(['delete called on non-final ''', A, ''' that has virtual functions but non-virtual destructor'], W), cpp_warn(say(W, ' [-Wdelete-non-abstract-non-virtual-dtor]', [])) ).
 cpp_delete_expr([], D, D) :- !.
 cpp_delete_expr(Pre, D, stmt_expr(block(Ss))) :- append(Pre, [expr(0, D)], Ss).
+%% an own member by its name, `delete m;' in a member function (1.6.214): the member itself is given back, whose record's fields the function has freed by it, `free(m->body)'; under
+%% another name they were `owner leaked'
+cpp_own_member_place(X) :- ( X = arrow(id(_), F) ; X = member(id(_), F) ), atom(F), catch(ccl_type_of(X, T), _, fail), T \== unknown, ck_own_type(T).
 cpp_delete_operand(X, [], X) :- X = id(_), !.
 cpp_delete_operand(X, [declaration(0, none, PT, [var(P, PT, X1)])], id(P)) :- ( ccl_type_of(X, PT), PT \== unknown -> true ; PT = ptr([], base([], [void])) ), ccl_gensym('$del', P),
     ( ck_own_type(PT), ( X = index(_, _) ; X = member(_, _) ; X = arrow(_, _) ) -> X1 = move(X) ; X1 = X ).   % an owner's place gives its pointer away (1.6.214): `delete v[i].p' was `a borrow stored where it cannot be followed'
@@ -4611,7 +4614,8 @@ cpp_global_placement(N0, P) :- cpp_new_node_type(N0, K, T0), cpp_free_operator(K
 %% id(P)) under a cleanup that gives the block back where they throw ([expr.new]/26), P its value; under a non-throwing allocation
 %% function the initialization runs only where there is a block ([expr.new]/20)
 cpp_new_block(Spec, T, Mode, P, Inits, stmt_expr(block(Ss))) :-
-    PT = ptr([], T), S = sizeof_type(T), cpp_alloc_call(Spec, T, S, P, Call, Undo, NT),
+    ( Inits = [expr(_, assign('=', deref(id(P0)), compound_lit(_, _)))], P0 == P, catch(ck_owner_in_type(T), _, fail), cpp_own_pointer(ptr([], T), PT) -> true ; PT = ptr([], T) ),   % a plain record that owns, `new msg{strdup(s), 1}' (1.6.214): the block is an owner's from its birth, and its item was `no owner behind: '*$new''
+    S = sizeof_type(T), cpp_alloc_call(Spec, T, S, P, Call, Undo, NT),
     ( Mode == zeroed -> ( NT == yes -> M = nzeroed(S) ; M = zeroed(S) ) ; M = garbage ),
     Decl = declaration(0, none, T, [var(P, PT, alloc(M, T, Call))]),
     ( Undo \== none, Inits \== [] -> Body = [eh_cleanup(0, block([expr(0, Undo)]))|Inits] ; Body = Inits ),
