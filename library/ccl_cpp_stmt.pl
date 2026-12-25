@@ -2579,7 +2579,7 @@ cpp_lse_item(T, item(D, init(Sub)), item(D, I)) :- !, cpp_list_sans_empty(drop, 
 cpp_lse_item(_, I, I).
 cpp_lse_bases([], _, Is, [], Is).
 cpp_lse_bases([_|_], _, [], [], []) :- !.
-cpp_lse_bases([B|Bs], Top, [I0|Is0], Js, Rest) :- I0 = item(D, _), ( D == [] ; D == none ), !, ( Top == drop, cpp_empty_class(B), \+ cpp_has_ctors(B) -> Js = Js1 ; cpp_lse_item(base([], [typedef(B)]), I0, I1), Js = [I1|Js1] ), cpp_lse_bases(Bs, Top, Is0, Js1, Rest).
+cpp_lse_bases([B|Bs], Top, [I0|Is0], Js, Rest) :- I0 = item(D, _), ( D == [] ; D == none ), !, ( Top == drop, cpp_empty_class(B) -> Js = Js1 ; cpp_lse_item(base([], [typedef(B)]), I0, I1), Js = [I1|Js1] ), cpp_lse_bases(Bs, Top, Is0, Js1, Rest).
 %% ... the members past the bases, Gs the anonymous structs among them, the widest first ('$cpp_anon_grp'/3): one's own braces hold its members' items, and the item after them
 %% names its member, since they may be fewer
 cpp_lse_mem(_, _, [], _, []) :- !.
@@ -2964,7 +2964,7 @@ cpp_copies_([P|Ps], [init(Items)|As], [stmt_expr(block(Ss))|Bs]) :- ( P = param(
     catch(cpp_type(ET0, ET), _, fail), cpp_elem_class(ET, EC), cpp_elem_made(EC), ccl_global('$cpp_temps', Ts, none), is_list(Ts), !,   % the element's type as the desugaring names it: a declared `std::string (&&)[2]' holds the written name
     findall(E2, ( member(item(_, E1), Items), once(cpp_il_item(ET, E1, E2)) ), Es), cpp_obj_array(ET, Es, Arr, _, Ss0), append(Ss0, [expr(0, id(Arr))], Ss), cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [init(Items)|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_plain_struct_param(PT, ST), !,
-    cpp_list_sans_empty(drop, ST, init(Items), Il), cpp_init_convs(ST, Il, I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
+    cpp_init_convs(ST, init(Items), I0), cpp_held_list(ST, I0, A0), ( cpp_drop_temp(PT, A0, A1) -> true ; A1 = A0 ), cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), cpp_drop_temp(PT, A, A1), !, cpp_copies_(Ps, As, Bs).
 cpp_copies_([P|Ps], [A|As], [A1|Bs]) :-
     ( P = param(PT, _) ; P = param(PT, _, _) ), !,

@@ -2677,8 +2677,8 @@ cpp_callee_count_wrong(F1, As, W) :- nb_getval('$cpp_in_lib', no), As \== [], ca
     ( T2 = ptr(_, FT) -> true ; FT = T2, \+ cpp_callee_named(F1) ), catch(once(ccl_resolve_type(FT, fn(_, Ps, _))), _, fail), cpp_callee_misfit(Ps, As, W).
 cpp_callee_named(id(N)) :- atom(N), \+ cpp_local(N), \+ ( catch(ccl_tab_member('$ccl_gscope', N, T0), _, fail), catch(once(ccl_resolve_type(T0, T)), _, fail), ( T = ref(_, _) ; T = rref(_, _) ) ).
 cpp_callee_misfit([P|Ps], [A|As], W) :-
-    (   cpp_arg_misfit_word(P, A, W0) -> W = W0
-    ;   catch(cpp_lref_misfit([P], [A], K, RT, AT), _, fail) -> ir_type_aka(RT, RS), cpp_null_aka(AT, AS), cpp_lref_words(K, RT, RS, AS, W)
+    (   catch(cpp_lref_misfit([P], [A], K, RT, AT), _, fail) -> ir_type_aka(RT, RS), cpp_null_aka(AT, AS), cpp_lref_words(K, RT, RS, AS, W)   % a non-const reference's words first (clsref11.cpp)
+    ;   cpp_arg_misfit_word(P, A, W0) -> W = W0
     ;   catch(cpp_arg_plain_words([P], [A], W0), _, fail) -> W = W0
     ;   cpp_callee_misfit(Ps, As, W) ).
 %% ... IN CLANG++'S WORDS (1.6.26; its Sema's ConvertArgumentsForCall): `expected at least' where defaults or an ellipsis
@@ -3529,7 +3529,7 @@ cpp_decltype_void_cast(id(N), T, [X1]) :- atom(N), cpp_void_value(X1), \+ ccl_vo
 cpp_decltype_void_cast(_, _, _).
 cpp_type_call(T, As, E) :- ( As = [X1] -> cpp_void_cast_check(functional, T, X1), cpp_fp_ptr_cast_check(functional, T, X1) ; true ),
     (   cpp_class_of_type(T, C1)
-    ->  ( ( cpp_has_ctors(C1) ; cpp_temp_ends(C1) ) -> cpp_temporary(T, C1, As, E) ; findall(item([], A), member(A, As), Items0), cpp_agg_skip_bases(C1, Items0, Items), cpp_list_sans_empty(keep, T, init(Items), IL), cpp_set_items(IL, T, IS), E = compound_lit(T, IS) )   % its empty bases' items dropped here too (1.6.196)
+    ->  ( ( cpp_has_ctors(C1) ; cpp_temp_ends(C1) ) -> cpp_temporary(T, C1, As, E) ; findall(item([], A), member(A, As), Items0), cpp_agg_skip_bases(C1, Items0, Items), cpp_set_items(init(Items), T, IS), E = compound_lit(T, IS) )   % its empty bases' items dropped here too (1.6.196)
     ;   As == [], cpp_record_type(T) -> E = compound_lit(T, init([]))                                  % VALUE-INITIALIZATION OF A PLAIN STRUCT OR UNION is every byte zero (0.122): libc++ 21's `__rep_ = __rep();' over `union __rep { __short __s; __long __l; }' was the scalar zero, an int stored into a union
     ;   As = [_|_], cpp_record_type(T), \+ ( As = [X0], cpp_record_own_value(X0, T) )   % A PLAIN STRUCT OR UNION NAMED THROUGH A TYPEDEF AND GIVEN ITEMS IS ITS AGGREGATE (0.161; [dcl.init.list]/3.4, C++20's parenthesized form): `T{k}' with `typedef S T;'
     ->  findall(item([], A), member(A, As), Items), cpp_set_items(init(Items), T, IS), E = compound_lit(T, IS)                    % was a cast of k to the struct, which LLVM refused (`sext i32 to %struct.S'); the struct's own name took the tag's road (cpp_tag_takes)
@@ -3925,7 +3925,7 @@ cpp_enum_operator_call(Op, A, Args, E) :-
     cpp_enum_operand_any([A|Args]),   % AN OPERAND OF AN ENUMERATION TYPE FIRST (0.136): the candidates' parameters were collected for every `<<' and `&' of two integers, each template's whole item copied to read them
     length(Args, N2), N3 is N2 + 1, length(Qs, N3), cpp_free_operator(Op, Qs, Name),
     ( memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '<=>']) -> true ; cpp_hdr_join(Name) ),
-    findall(En0, ( cpp_enum_op_param(Name, PT), cpp_names_enum(PT, En0) ), Ens0), sort(Ens0, Ens),
+    findall(En0, ( cpp_enum_op_param(Name, PT), cpp_names_enum(PT, En0) ; cpp_own_op_any(Name), member(X, [A|Args]), cpp_enum_operand(X, En0) ), Ens0), sort(Ens0, Ens),
     member(En, Ens), ( cpp_enum_operand(A, En) -> true ; Args = [B], cpp_enum_operand(B, En) ), !,
     cpp_enum_args([A|Args], En, As1),
     catch(cpp_call(none, id(Name), As1, E), error(not_lowered(_), _), fail), E = call(id(F), _), atom(F), ccl_declared(F, fn(_, Ps, _)),
@@ -3940,6 +3940,10 @@ cpp_enum_operator_call(Op, A, Args, E) :-
 cpp_enum_op_param(Name, PT) :- catch('$cpp_fn'(Name, _, Ps, _, _), _, fail), member(P, Ps), cpp_param_type_of(P, PT).
 cpp_enum_op_param(Name, base([], [typedef(N)])) :- catch('$cpp_tmpl'(Name, _, Item), _, fail), cpp_fn_item(Item, function(_, _, _, _, Ps, _, _)), member(P, Ps),
     cpp_param_type_of(P, PT0), ( PT0 = ref(_, B) -> true ; PT0 = rref(_, B) -> true ; B = PT0 ), B = base(_, [typedef(N)]), atom(N).
+%% ... AND THE PROGRAM'S OWN TEMPLATE OVER A TYPE PARAMETER ITSELF, of any enumeration (1.6.214): `template <Flags E> constexpr E operator|(E a, E b)', the flags of every scoped enumeration, was no
+%% candidate, `invalid operands to binary expression'; over an enumeration with no scope the built-in operator answered, with no word
+cpp_own_op_any(Name) :- catch('$cpp_own_tmplfn'(Name, _, _), _, fail), catch('$cpp_tmpl'(Name, TPs, Item), _, fail), cpp_fn_item(Item, function(_, _, _, _, Ps, _, _)), member(P, Ps),
+    cpp_param_type_of(P, PT0), ( PT0 = ref(_, B) -> true ; PT0 = rref(_, B) -> true ; B = PT0 ), B = base(_, [typedef(N)]), member(tparam(_, N, _), TPs), !.
 cpp_enum_operand_any(Xs) :- member(X, Xs), ( X = id(N), atom(N), ccl_enum_value(N, _) -> true ; cpp_arg_type(X, T), T \== unknown, ccl_unref(T, T1), cpp_enum_named(T1, _) ), !.   % an enumerator by its name (cpp_enumerator_of below), else a value of an enumeration type
 cpp_enum_operand(X, En) :- cpp_arg_type(X, T), T \== unknown, ccl_unref(T, T1), cpp_enum_named(T1, En), !.
 cpp_enum_operand(X, En) :- cpp_enumerator_of(X, En).
