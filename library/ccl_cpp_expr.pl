@@ -3925,7 +3925,7 @@ cpp_enum_operator_call(Op, A, Args, E) :-
     cpp_enum_operand_any([A|Args]),   % AN OPERAND OF AN ENUMERATION TYPE FIRST (0.136): the candidates' parameters were collected for every `<<' and `&' of two integers, each template's whole item copied to read them
     length(Args, N2), N3 is N2 + 1, length(Qs, N3), cpp_free_operator(Op, Qs, Name),
     ( memberchk(Op, ['==', '!=', '<', '>', '<=', '>=', '<=>']) -> true ; cpp_hdr_join(Name) ),
-    findall(En0, ( cpp_enum_op_param(Name, PT), cpp_names_enum(PT, En0) ), Ens0), sort(Ens0, Ens),
+    findall(En0, ( cpp_enum_op_param(Name, PT), cpp_names_enum(PT, En0) ; cpp_own_op_any(Name), member(X, [A|Args]), cpp_enum_operand(X, En0) ), Ens0), sort(Ens0, Ens),
     member(En, Ens), ( cpp_enum_operand(A, En) -> true ; Args = [B], cpp_enum_operand(B, En) ), !,
     cpp_enum_args([A|Args], En, As1),
     catch(cpp_call(none, id(Name), As1, E), error(not_lowered(_), _), fail), E = call(id(F), _), atom(F), ccl_declared(F, fn(_, Ps, _)),
@@ -3940,6 +3940,10 @@ cpp_enum_operator_call(Op, A, Args, E) :-
 cpp_enum_op_param(Name, PT) :- catch('$cpp_fn'(Name, _, Ps, _, _), _, fail), member(P, Ps), cpp_param_type_of(P, PT).
 cpp_enum_op_param(Name, base([], [typedef(N)])) :- catch('$cpp_tmpl'(Name, _, Item), _, fail), cpp_fn_item(Item, function(_, _, _, _, Ps, _, _)), member(P, Ps),
     cpp_param_type_of(P, PT0), ( PT0 = ref(_, B) -> true ; PT0 = rref(_, B) -> true ; B = PT0 ), B = base(_, [typedef(N)]), atom(N).
+%% ... AND THE PROGRAM'S OWN TEMPLATE OVER A TYPE PARAMETER ITSELF, of any enumeration (1.6.214): `template <Flags E> constexpr E operator|(E a, E b)', the flags of every scoped enumeration, was no
+%% candidate, `invalid operands to binary expression'; over an enumeration with no scope the built-in operator answered, with no word
+cpp_own_op_any(Name) :- catch('$cpp_own_tmplfn'(Name, _, _), _, fail), catch('$cpp_tmpl'(Name, TPs, Item), _, fail), cpp_fn_item(Item, function(_, _, _, _, Ps, _, _)), member(P, Ps),
+    cpp_param_type_of(P, PT0), ( PT0 = ref(_, B) -> true ; PT0 = rref(_, B) -> true ; B = PT0 ), B = base(_, [typedef(N)]), member(tparam(_, N, _), TPs), !.
 cpp_enum_operand_any(Xs) :- member(X, Xs), ( X = id(N), atom(N), ccl_enum_value(N, _) -> true ; cpp_arg_type(X, T), T \== unknown, ccl_unref(T, T1), cpp_enum_named(T1, _) ), !.   % an enumerator by its name (cpp_enumerator_of below), else a value of an enumeration type
 cpp_enum_operand(X, En) :- cpp_arg_type(X, T), T \== unknown, ccl_unref(T, T1), cpp_enum_named(T1, En), !.
 cpp_enum_operand(X, En) :- cpp_enumerator_of(X, En).

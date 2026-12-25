@@ -634,3 +634,6 @@ anonbrace|r|anonbrace2.cpp|-std=c++20
 anonbrace|r|anonbrace3.cpp|-std=c++20
 aggempty|r|aggempty3.cpp|-std=c++20
 typedefdup|r|typedefdup1.cpp|-std=c++20
+evalopen|r|evalopen3.cpp|-std=c++20
+toklit|r|toklit1.cpp|-std=c++20
+toklit|r|toklit2.c|
