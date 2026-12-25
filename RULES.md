@@ -6332,6 +6332,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   A conditional's condition in parentheses hides what no constant decides, but not where it is a logical operator, whose operands
   clang walks (`ir_cond_parens/1`): `(a && x * 0) ? 1 << 41 : 0`. The code reads the object still.
   `mm_constdead.c`, `mm_parensdead.c`, each `.cpp` too. (1.6.229)
+- C's `u"..."` and `u'c'` are of `unsigned short`, `U"..."` and `U'c'` of `unsigned int` (1.6.230; C17 7.28/2, `ccl_wide_of/2`): the types
+  of `char16_t` and `char32_t` there, which are C++'s own types alone. `_Generic(u'a', unsigned short: 1, default: 2)` gave 2, and
+  `const int *p = U"a";` no sign word. `test/c/group207/R/mm_wgen.c`, `mm_wuse.c`, `mm_widesign.c`. (1.6.230)
+- The driver's text of a `#` keeps no backslash and no quote of its argument (1.6.230; `dr_hash_string/2`): `S("\"")` broke the walk of the
+  file's literals, and a later `S('é')` was `character too large for enclosing character literal type`. `mm_hashquote.c`, `.cpp`;
+  `test/c/run/spelling.c`. (1.6.230)
 - `ccl_declare/2` puts a name in the innermost open frame, else `ccl_gdeclare/1`; `ccl_declared/2` asks the open frames,
   then `ccl_gdeclared/2`; `ccl_scope/1` answers all frames, file scope last; `ccl_locals/1` the open ones;
   `ccl_scope_add/1` adds a list. Why: `nb_getval/2` copies, and a local must not copy the file scope. AT FILE SCOPE
