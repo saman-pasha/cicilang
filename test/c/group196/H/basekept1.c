@@ -14,10 +14,10 @@ static own struct node *sort(own struct node *l) {
   own struct node *r = move(slow->next); slow->next = NULL;
   own struct node *a = sort(move(l)); own struct node *b = sort(move(r)); return merge(move(a), move(b));
 }
-static void cut(struct node *l, int n) { struct node *p = l; while (n-- > 1 && p->next) p = p->next; own struct node *r = move(p->next); p->next = NULL; drop(move(r)); }
+static void cut(struct node *l, int n) { struct node *p = l; while (n-- > 1 && p->next) p = p->next; own struct node *r = move(p->next); p->next = NULL; struct node *z = r; if (z) printf("cut %d\n", z->k); drop(move(r)); }
 static void after(struct node *l, int k, int v) { struct node *p; for (p = l; p->next; p = p->next) if (p->k == k) break; own struct node *t = cons(v, move(p->next)); p->next = move(t); }
 static void del(struct node *l, int k) { struct node *q = l, *p = l->next; while (p && p->k != k) { q = p; p = p->next; } if (p) { own struct node *r = move(q->next); q->next = move(r->next); free(r); } }
-static void one(struct node *l) { struct node *p = l; if (p->next) { struct node *q = p; own struct node *r = move(q->next); q->next = move(r->next); free(r); } }
+static void one(struct node *l) { struct node *p = l; if (p->next) { struct node *q = p; own struct node *r = move(q->next); struct node *z = r; printf("%d\n", z->k); q->next = move(r->next); free(r); } }
 static void odd(struct node *l) { struct node *p = l; while (p) { struct node *nx = p->next; if (nx && nx->k % 2) { own struct node *r = move(p->next); p->next = move(r->next); free(r); } p = p->next; } }
 static void set(struct s *x, int c) { struct s *p = x; if (c) { struct s *q = p; free(q->a); q->a = NULL; } p = x; free(p->a); p->a = strdup("z"); }
 static own char *out(int c) { struct s v = {strdup("o"), 1}; struct s *p = &v; if (c) { struct s *q = p; return move(q->a); } free(v.a); return NULL; }

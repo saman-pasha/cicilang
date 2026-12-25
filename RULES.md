@@ -22902,6 +22902,15 @@ in the first topic (The ccllib gate).
   ARE NOT ALL SEEN, of external linkage or taken as a value, is an initializer where the first such store is of the whole
   struct alone, as before: `void name(struct S *s, const char *t) { s->name = strdup(t); }` stays refused, the setter that
   leaks. `init1.c`; refused, `init_bad1.c` to `init_bad5.c`, `init_bad8.c`. (1.6.214)
+- **A NODE IS HANDED WITH THE FIELD THAT THE FUNCTION WRITES FIRST NULL** (1.6.214; `ck_lv_own_params/3`,
+  `'$ck_own_inits'`, `ck_own_init/5`): `static void push(struct list *l, own struct node *n) { n->next = move(l->head);
+  l->head = move(n); }`, C's way to link a node, and the insertion of a sort were `owner overwritten while live:
+  'n->next'`, as an own parameter's fields are live at the entry. A field that such a function writes before it reads it
+  holds nothing at the entry, where every call of the function is seen -- a static one that is taken as a value nowhere
+  --, and each call hands a node whose field holds nothing: null, moved out, never given a value, or of a call's new
+  memory that the callee leaves null. Else it is `owner overwritten while live: 'n->next' in call(push)`, and `'argument
+  2 of push'` over a value whose fields are not known. The node's other fields go with it, as before. `ownlink1.c`;
+  refused, `ownlink_bad1.c` to `ownlink_bad6.c`. (1.6.214)
 - **A STRUCT WITH OWN FIELDS IS STORED AND READ WHOLE THROUGH A POINTER AS A NAMED ONE IS** (1.6.214; C17 6.5.16.1/2;
   `ck_whole_ptr/4`, `ck_whole_set/6`, `ck_struct_path/3`; in C): `*s = v`, `*h = make()` and `s[0] = (struct S){ .k = 3 }`
   fill an object of their own, as a declaration's initializer does, whose fields are then the pointee's; a live field there
@@ -22965,9 +22974,12 @@ in the first topic (The ccllib gate).
   `free(s->v[i].name)` was `a borrow consumed: 's'`. A heap array one of whose elements is moved or stored whole is
   followed to its free (`ck_gv_other/3`), and holds what the moved one held where a road gave it memory
   (`ck_hs_empty/2`). A local that no pointer can name, its address never taken and in C++ bound to no reference, is not
-  what a parameter's element may be (`ck_hs_unnamed/1`), nor is the object of an owner that holds nothing yet.
-  `recwhole1.c`, `recwhole2.c` with its releases counted, `recwhole3.cpp`, clean under valgrind; refused,
-  `recwhole_bad1.c` to `recwhole_bad19.cpp`. (1.6.214)
+  what a parameter's element may be (`ck_hs_unnamed/1`), nor is the object of an owner that holds nothing yet or whose
+  value no plain pointer was given (`ck_hs_copied/2`). A POINTER TO THE RECORD THAT HOLDS THE ARRAY NAMES THE RECORD
+  (`ck_slot_at/3`): over `struct st s = {0}, *p = &s;` the store `p->v[1].name = NULL;` lost the slot's old value with
+  no word, and a free of `p->v[1].name` was run again where s's scope ends. `recwhole1.c`, `recwhole2.c` with its
+  releases counted, `recwhole3.cpp`, clean under valgrind; refused, `recwhole_bad1.c` to `recwhole_bad19.cpp`,
+  `ownlink_bad7.c`. (1.6.214)
 - THE POINTER THAT A FIELD IS REACHED THROUGH STAYS WHERE THE FIELD IS GIVEN AWAY (1.6.214; C17 6.2.4/2;
   `ck_hs_base_kept/4`): `own struct node *r = move(slow->next); slow->next = NULL;`, the cut of a merge sort and of each
   insertion after a node that a walk found, was `use of a borrow after its owner was consumed: 'slow'`: the object that

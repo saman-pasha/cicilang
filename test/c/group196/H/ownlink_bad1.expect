@@ -1,0 +1,1 @@
+ownlink_bad1.c:8: error: owner overwritten while live: 'n->next' in call(push) (function main)
