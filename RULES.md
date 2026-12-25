@@ -12626,7 +12626,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A DEFAULT ARGUMENT'S OWN FAULTS ARE SAID WHERE IT STANDS ([dcl.fct.default]/5, /9; 1.6.214), whether a call takes it or none:
   `= A::m`, `= A::g()`, `= k(1)`, `= this->k`, `= A().n`, `= 1 % 2.0`, in a member of a class template too where nothing in it
   depends on a parameter. The desugaring walks each once as a static member function's body (`cpp_default_own/5`), whose words
-  are its fault's, and what the lowering alone finds is asked before the items, with nothing of it kept (`'$cpp_dflt_walk'/2`,
+  are its fault's, and what the lowering alone finds is asked before the items, with nothing of it kept (`'$cpp_dflt_walk'/3`,
   `ir_rc_dflts/0`); a call that takes a default at fault says nothing of it. A default that its class declares later, its own
   among them, is `use of default argument to function 's' that is declared later in class 'B'` (`cpp_dflt_later/2`): `static int
   s(int a, int b = s(1));` ran without end. A base's static function in a default argument was `use of undeclared identifier

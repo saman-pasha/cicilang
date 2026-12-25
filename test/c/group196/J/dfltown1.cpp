@@ -90,31 +90,35 @@ int f_47(int a_47 = 1 ? throw 3 : 2); int g_47() { return f_47(); }
 #include <cstdio>
 int f_48() { return std::puts(); }
 int f_49(int a_49 = this->x_49);
-struct A_50 { int k_50; int f_50(int a_50 = sizeof(this->k_50)); int g_50(A_50 *p_50 = this); A_50(A_50 *q_50 = this); };
+struct A_50 { int k_50; int f_50(int a_50 = this->k_50 + 1); int g_50(A_50 *p_50 = this); A_50(A_50 *q_50 = this); };
 struct A_51 { int k_51; int f_51(int a_51 = ({ 3; })); };
 int f_52(int a_52 = 1 % 2.0);
 struct B_52 { int k_52(int q_52 = *3); };
 struct A_53 { int m_53; };
-int f_53(int a_53 = A_53().n_53); int f_53(int a_53) { return a_53; }
+template <class T_53> struct B_53 { int f_53(int a_53 = A_53().n_53); int g_53(T_53 b_53 = A_53().n_53); };
 struct A_54 { int m_54; };
-int f_54(int a_54 = A_54().n_54) { return a_54; }
-struct A_55 { int m_55; }; A_55 aa;
-struct S_55 { S_55(int a_55 = aa.n_55, int b_55 = aa->m_55) { } }; S_55 s_55;
-struct A_56 { int m_56; }; A_56 aa;
-int f_56(int a_56 = aa()); int g_56(int b_56 = aa + 1); int h_56(int c_56 = !aa); int k_56(int c_56 = -aa); int l_56(int c_56 = *aa); int o_56(int c_56 = aa[1]);
-int z_57(int); template <class T_57> struct V_57 { static int z_57(); typedef T_57 vt; int f_57(int a_57 = z_57(), vt v_57 = vt()); T_57 q_57; }; V_57<int> v_57; int g_57() { return v_57.f_57(); }
-template <class T_58> struct W_58 { int m_58; enum { E1_58 = 4 }; }; template <class T_58> struct V_58 : W_58<T_58> { static int s_58(int a_58 = W_58<T_58>::E1_58 + 1, int b_58 = sizeof(T_58), int c_58 = V_58::s2_58()); static int s2_58() { return 0; } }; int g_58() { return V_58<int>::s_58(); }
-template <class T_59, int N_59> int h_59(T_59 a_59, int b_59 = N_59 + 1, const T_59 &c_59 = T_59(), int d_59 = h2_59(3)) { return b_59; }
-int h2_59(int); int g_59() { return h_59<int, 3>(1); }
-struct B_60 { static int s_60(int a_60, int b_60 = s_60(1)); };
-struct B_61 { static int s_61(int a_61, int b_61 = s_61(1)) { return a_61; } };
-int g_61() { return B_61::s_61(1); }
-struct B_62 { static int a_62(int x_62 = b_62()); static int b_62(int y_62 = 2); };
-int g_62() { return B_62::a_62(); }
-struct B_63 { static int b_63(int y_63 = 2); static int a_63(int x_63 = b_63()); };
-int g_63() { return B_63::a_63(); }
-struct B_64 { static int b_64(int y_64 = 2); static int a_64(int x_64 = b_64(), int z_64 = b_64() + 1); };
+template <class T_54> int f_54(int a_54 = A_54().n_54, T_54 q_54 = A_54().n_54);
+struct A_55 { int m_55; };
+int f_55(int a_55 = A_55().n_55); int f_55(int a_55) { return a_55; }
+struct A_56 { int m_56; };
+int f_56(int a_56 = A_56().n_56) { return a_56; }
+struct A_57 { int m_57; }; A_57 aa;
+struct S_57 { S_57(int a_57 = aa.n_57, int b_57 = aa->m_57) { } }; S_57 s_57;
+struct A_58 { int m_58; }; A_58 aa;
+int f_58(int a_58 = aa()); int g_58(int b_58 = aa + 1); int h_58(int c_58 = !aa); int k_58(int c_58 = -aa); int l_58(int c_58 = *aa); int o_58(int c_58 = aa[1]);
+int z_59(int); template <class T_59> struct V_59 { static int z_59(); typedef T_59 vt; int f_59(int a_59 = z_59(), vt v_59 = vt()); T_59 q_59; }; V_59<int> v_59; int g_59() { return v_59.f_59(); }
+template <class T_60> struct W_60 { int m_60; enum { E1_60 = 4 }; }; template <class T_60> struct V_60 : W_60<T_60> { static int s_60(int a_60 = W_60<T_60>::E1_60 + 1, int b_60 = sizeof(T_60), int c_60 = V_60::s2_60()); static int s2_60() { return 0; } }; int g_60() { return V_60<int>::s_60(); }
+template <class T_61, int N_61> int h_61(T_61 a_61, int b_61 = N_61 + 1, const T_61 &c_61 = T_61(), int d_61 = h2_61(3)) { return b_61; }
+int h2_61(int); int g_61() { return h_61<int, 3>(1); }
+struct B_62 { static int s_62(int a_62, int b_62 = s_62(1)); };
+struct B_63 { static int s_63(int a_63, int b_63 = s_63(1)) { return a_63; } };
+int g_63() { return B_63::s_63(1); }
+struct B_64 { static int a_64(int x_64 = b_64()); static int b_64(int y_64 = 2); };
 int g_64() { return B_64::a_64(); }
-int b_65(int y_65 = 2); int a_65(int x_65 = b_65(), int z_65 = b_65() + 1);
-int g_65() { return a_65(); }
-void f_66(int *p_66 = "a"); 
+struct B_65 { static int b_65(int y_65 = 2); static int a_65(int x_65 = b_65()); };
+int g_65() { return B_65::a_65(); }
+struct B_66 { static int b_66(int y_66 = 2); static int a_66(int x_66 = b_66(), int z_66 = b_66() + 1); };
+int g_66() { return B_66::a_66(); }
+int b_67(int y_67 = 2); int a_67(int x_67 = b_67(), int z_67 = b_67() + 1);
+int g_67() { return a_67(); }
+void f_68(int *p_68 = "a"); 

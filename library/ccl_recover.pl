@@ -242,8 +242,8 @@ ir_rc_ginit(error(not_lowered(undeclared_use(_)), W), Init) :- \+ ccl_lang(cpp),
 ir_rc_ginit(E, Init) :- E = error(_, W), ir_rc_impl_mark, nb_setval('$ir_rx', []), nb_setval('$ir_rx_poison', no), ir_rc_rxs([Init], _), nb_getval('$ir_rx', Rs0), member(e(_, _), Rs0), !, reverse(Rs0, Rs), forall(member(R, Rs), ir_rc_say(R, W)).
 ir_rc_ginit(E, Init) :- ir_rc_undeclared(Init, Ns), ( E = error(not_lowered(undeclared_use(N0)), W), Ns = [N0|_] -> forall(( member(N, Ns), \+ ir_rc_poisoned(N) ), ir_rc_note(error(not_lowered(undeclared_use(N)), W))) ; ir_rc_note(E) ).
 %% A DEFAULT ARGUMENT'S FAULTS THAT THE LOWERING FINDS (1.6.214; [dcl.fct.default]/5), whether a call takes it or none: `int f(int a = A().n);' over a class with no member n was built. The desugaring keeps each that it
-%% walked, '$cpp_dflt_walk'(Line, Expression), and the operands are asked before the items, whose lines the errors wait for
-ir_rc_dflts :- ( ccl_lang(cpp), ir_rc_on -> forall(( catch('$cpp_dflt_walk'(L, E), _, fail), \+ ( ck_sub_term(T, E), T == this ) ), ir_rc_dflt(L, E)) ; true ).
+%% walked, '$cpp_dflt_walk'(Line, Its name, Expression), and the operands are asked before the items, whose lines the errors wait for
+ir_rc_dflts :- ( ccl_lang(cpp), ir_rc_on -> forall(( catch('$cpp_dflt_walk'(L, _, E), _, fail), \+ ( ck_sub_term(T, E), T == this ) ), ir_rc_dflt(L, E)) ; true ).
 %% ... AND WHAT A NESTED CLASS'S BODIES ARE LOWERED TO STANDS BEFORE EVERY ITEM, its holder's registration having walked them: in a unit with an error each goes to its line, and a fault of the class
 %% waits for its own
 ir_rc_placed(Us, Vs) :- ( ir_rc_on, member(unit(Is0), Us), member(I0, Is0), nonvar(I0), I0 = '$refused'(_, _) -> ir_rc_placed_units(Us, Vs) ; Vs = Us ).
