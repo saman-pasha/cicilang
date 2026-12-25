@@ -10939,7 +10939,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   parameter names the class by a template-id of its own template is the class's too (the next bullet): libc++'s
   `__bit_iterator(const __bit_iterator<_Cp, false> &)` is the copy constructor of the non-const iterator, and the first
   chain of 0.197 refused its return and its argument by value (`vector<bool>`, `bitset`). `implicitmove.cpp`,
-  `retmember.cpp`, `vectorbool.cpp`.
+  `retmember.cpp`, `vectorbool.cpp`. The rvalue is asked first and the lvalue after it (1.6.214): `auto n =
+  std::make_unique<Lit>(a); return n;` for a `unique_ptr<Node>`, whose constructor takes an rvalue alone, was `no viable
+  conversion from returned value`, since the name was asked as an lvalue before it was moved. `retmove1.cpp`.
 - AN AGGREGATE'S ITEM WHOSE CONSTRUCTION THROWS DESTROYS THE MEMBERS BUILT BEFORE IT, the last first (1.6.214; [except.ctor]/3,
   [dcl.init.aggr]/9; `cpp_agg_next/8` over `cpp_agg_inits_/6`): `struct H { A a; B b; }; H h{A(2), B(3)};` over a B whose constructor
   throws left the A built, with no word, and so did `H h = {A(4), 5};`, `new H{6, 7}` and an array's element. Each member with a

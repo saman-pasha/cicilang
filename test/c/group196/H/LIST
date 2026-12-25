@@ -482,3 +482,4 @@ refswap|f|refswap_bad1.cpp|
 statfieldp|f|statfieldp_bad1.cpp|
 refswap|e|refswap1.cpp|
 statfield|e|statfield1.c|
+retmove|r|retmove1.cpp|-std=c++17
