@@ -5386,10 +5386,6 @@ ir_void_cast_kind(K, T, R, W) :- memberchk(K, [static, cstyle, functional]),
     ;   R = memptr(_, _, _) -> ir_type_text(T, B), W = void_cast_memptr(B)
     ;   ir_record_type(T) -> ir_type_text(T, B), W = void_cast_class(K, B) ), !.
 ir_void_cast_kind(const, T, R, void_cast(const_kind, B)) :- \+ R = ptr(_, _), \+ R = memptr(_, _, _), ir_type_text(T, B).
-%% ... a value that was kept while the old one was dropped, converted before the drop and stored after it; a place's load is made after
-%% it, whose conversion is none (1.6.196)
-ir_kept_convert(H, RT, RL, LT, LL, V) :- ( H = at(_, _, _, _, _) -> V = H ; ir_convert(H, RT, RL, LT, LL, V) ).
-ir_kept_store(H, RT, RL, Slot, LT, LL, V) :- ( H = at(_, _, _, _, _) -> ir_given(H, RL, V0), ir_convert(V0, RT, RL, LT, LL, V1) ; V1 = H ), ir_store_slot(Slot, LT, LL, V1), ir_stored(Slot, LT, LL, V1, V).
 %% AN ASSIGNMENT'S STORE: V the value stored, Slot the place stored into, which a C++ assignment is (1.6.13, ir_lval_/4)
 %% THE RIGHT OPERAND OF AN ASSIGNMENT IS EVALUATED FIRST (C++17 [expr.ass]/1: it is sequenced before the left one; C leaves
 %% the order unspecified, and clang takes the right first there too; 0.197): `a[i] = i = 2' stores into a[2], and
