@@ -1184,6 +1184,8 @@ ccl_builtin_count_('__builtin_prefetch', 1, 3, at_least).
 ccl_builtin_count_('__builtin_assume_aligned', 2, 3, exact).
 ccl_builtin_count_(B, 1, 2, exact) :- memberchk(B, ['__builtin_clzg', '__builtin_ctzg', '__builtin_elementwise_clzg', '__builtin_elementwise_ctzg']).
 ccl_builtin_count_('__builtin_fpclassify', 6, 6, exact).
+ccl_builtin_count_('__builtin_setjmp', 1, 1, exact).
+ccl_builtin_count_('__builtin_longjmp', 2, 2, exact).
 ccl_builtin_count_(B, 0, 0, exact) :- memberchk(B, ['__builtin_readcyclecounter', '__builtin_flt_rounds', '__builtin_thread_pointer']).
 ccl_builtin_count_(B, N, N, exact) :- ccl_elementwise(B, _, N, _).
 ccl_builtin_count_(B, 4, 4, exact) :- ccl_carry_builtin(B, _, _).
@@ -1365,6 +1367,8 @@ ccl_type_of(call(id('__builtin_allow_runtime_check'), [_]), base([], [bool])) :-
 ccl_type_of(call(id(B), [_]), T) :- memberchk(B-T, ['__builtin_canonicalize'-base([], [double]), '__builtin_canonicalizef'-base([], [float]), '__builtin_canonicalizel'-base([], [long, double])]), !.
 ccl_type_of(call(id(B), [_, _]), base([], [int])) :- ( ccl_fp_compare(B, _) ; B == '__builtin_isfpclass' ), !.
 ccl_type_of(call(id('__builtin_fpclassify'), [_, _, _, _, _, _]), base([], [int])) :- !.
+ccl_type_of(call(id('__builtin_setjmp'), _), base([], [int])) :- !.   % (1.6.214)
+ccl_type_of(call(id('__builtin_longjmp'), _), base([], [void])) :- !.
 ccl_type_of(call(id('__builtin_thread_pointer'), _), ptr([], base([], [void]))) :- !.   % (1.6.196)
 ccl_type_of(call(id(B), [_]), ptr([], base([], [void]))) :- memberchk(B, ['__builtin_return_address', '__builtin_frame_address', '__builtin_extract_return_addr']), !.
 ccl_type_of(call(id(B), [_, _|_]), base([], [long])) :- memberchk(B, ['__builtin_expect', '__builtin_expect_with_probability']), !.   % its first operand's value as a long (0.225): Apple's <assert.h> writes assert over __builtin_expect

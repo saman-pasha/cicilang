@@ -200,6 +200,11 @@ cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), S) :- !, cpp_decl_stmt(Ctx, L, Sto, B
 %% A STRUCTURED BINDING THE READER DEFERRED (bindings/4): the initializer desugared and typed, a temporary of that
 %% type (a reference to it for `auto &'), then one `auto' declaration per name from the class's data members by
 %% position -- a pair's first and second, a struct's members; a tuple's get<I> is not done
+%% ... OVER A STRING LITERAL, AN ARRAY OF CHARACTERS (1.6.214; [dcl.struct.bind]/1, /3): `auto [a, b] = "k";' names the elements of a copy, `auto &[c, d, e] = "xy";' the literal's own,
+%% each const; its pointer was taken, `cannot bind non-class, non-array type 'const char *''
+cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- nb_getval('$cpp_in_lib', no), cpp_string_literal(E0, T0), catch(ccl_resolve_type(T0, arr(N, base(_, El))), _, fail), !,
+    ccl_gensym('$bstr', X), ( ( Ref0 == no ; Ref0 = c(no) ; Ref0 = v(_, no) ) -> Sto = none ; Sto = static ), T = arr(N, base([const], El)),
+    cpp_stmts(Ctx, [declaration(L, Sto, base([const], El), [var(X, T, E0)]), bindings(L, Ref0, Ns0, id(X))], Ss), S = '$splice'(Ss).
 cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
     cpp_expr(Ctx, E0, E), ( cpp_arg_type(E, T0) -> true ; cpp_refuse(L, bindings_untyped(Ns0)) ), ccl_unref(T0, T1), cpp_type(T1, T),
     ( Ref0 = c(Ref1) -> Qs = [const] ; Ref0 = v(Qs, Ref1) -> true ; Ref1 = Ref0, Qs = [] ),   % a const head (1.6.134): the hidden object's type is const, and so each name; a volatile one (1.6.185) volatile, deprecated at C++20

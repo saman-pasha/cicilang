@@ -1717,6 +1717,7 @@ ck_return_static(E) :- ( E = compound_lit(_, _) -> true ; ck_strip_casts(E, E1),
 %% of a part numbers alone -- `L mk(int n) { return { n }; }' of `struct L { A z; int *p = nullptr; };' over `A(int)' was `no owner behind: 'a'' at `L a = mk(5);'
 ck_return_static(stmt_expr(block(Is))) :- append(Is0, [expr(_, id(N))], Is), atom(N), once(( sub_atom(N, 0, _, _, '$tmp') ; sub_atom(N, 0, _, _, '$ret') )), forall(member(I, Is0), ck_static_part(I, N)), !.
 ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_filled(L, B).
+ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck_static_made(L, B).
 %% A LOCAL RECORD THAT ITS FUNCTION FILLS WITH STATIC VALUES AND RETURNS (1.6.35): `struct tok t = { "lit", n }; return
 %% t;' answered a value with no owner behind at its caller. The local is declared once, plain, with braces whose every
 %% value that carries a pointer is such a return (a literal, a null, a static place). A later store into it is the store
@@ -1725,12 +1726,24 @@ ck_return_static(id(L)) :- atom(L), nb_current('$ck_sr_body', B), B \== none, ck
 ck_static_filled(L, B) :-
     findall(T-I, ( ck_sub_term(declaration(_, Sto, _, Ds), B), member(var(L, T, I), Ds), Sto \== static, Sto \== extern ), [T-init(Items)]),
     catch(ck_carries_type(T), _, fail), ck_static_items(Items), !.
+%% ... OR THAT IS DECLARED WITH NO LIST AND GIVEN SUCH VALUES ALONE (1.6.214): `P l; l.n = k; return l;' over a struct P whose pointers have their null by a default member initializer, a
+%% constructor or an assignment, was `no owner behind: 'a'' at `P a = mk();'. Each value that a part of the local is given is static storage, a null or a number; its address is
+%% a constructor's of numbers alone, and nothing binds a reference to it
+ck_static_made(L, B) :-
+    findall(T-I, ( ck_sub_term(declaration(_, Sto, _, Ds), B), member(var(L, T, I), Ds), Sto \== static, Sto \== extern ), [T-none]), catch(ck_carries_type(T), _, fail),
+    \+ ( ck_sub_term(X, B), compound(X), ck_static_unmade(X, L, B) ),
+    findall(x, ( ck_sub_term(X1, B), compound(X1), X1 = addr(E1), ck_static_part_of(E1, L) ), As), length(As, N),
+    findall(x, ( ck_sub_term(X2, B), compound(X2), X2 = expr(_, call(id(F), [_|_])), atom(F), atomic_list_concat([C, C|_], '.', F), ck_static_part(X2, L) ), Cs), length(Cs, N), !.
+ck_static_unmade(assign('=', P, V), L, _) :- ck_static_part_of(P, L), \+ ck_static_leaf(V).
+ck_static_unmade(var(_, T, I), L, _) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), nonvar(I), ck_static_part_of(I, L).
+ck_static_unmade(call(F, As), L, _) :- ccl_lang(cpp), is_list(As), nth0(K0, As, A), nonvar(A), ck_static_part_of(A, L), K is K0 + 1, \+ ck_arg_kept(F, K).
+ck_static_unmade(X, L, _) :- functor(X, gnu_asm, _), ck_sub_term(Y, X), Y == id(L).
 ck_static_items([]).
 ck_static_items([item(_, V)|Is]) :- ( V = init(Js) -> ck_static_items(Js) ; ck_number_read(V) -> true ; ck_static_leaf(V) ), ck_static_items(Is).
 ck_static_part(declaration(_, _, _, [var(N, _, none)]), N).
 ck_static_part(expr(_, assign('=', L, V)), N) :- ck_static_part_of(L, N), ck_static_leaf(V).
 ck_static_part(expr(_, call(id(_), [A|As])), N) :- ck_strip_casts(A, addr(L)), ck_static_part_of(L, N), forall(member(X, As), ( catch(ccl_type_of(X, T), _, fail), ccl_resolve_type(T, R), ccl_is_arith(R) )).
-ck_static_part_of(id(N), N) :- !.
+ck_static_part_of(id(N0), N) :- !, N0 == N.
 ck_static_part_of(member(E, _), N) :- !, ck_static_part_of(E, N).
 ck_static_part_of(deref(E), N) :- ck_strip_casts(E, addr(E1)), ck_static_part_of(E1, N).
 ck_static_leaf(V) :- ck_return_static(V), !.
@@ -3840,7 +3853,7 @@ ck_initialized_local(Sto, Vs) :- ccl_lang(cpp), \+ memberchk(Sto, [static, exter
 %% not go on (`__builtin_trap()', `__builtin_verbose_trap'), or `__builtin_unreachable()'. Its arguments are walked as any call's;
 %% then no owner is asked, as the program ends there -- or goes on where `longjmp' leads, a jump the check follows no more than
 %% before. The path went on to the block's end, where new memory still live was refused, `plain pointer not consumed'
-ck_noreturn_call(call(id(F), _)) :- atom(F), ( F == '__builtin_unreachable' ; ccl_trap_builtin(F, _, _, ends) ; atom_concat('__builtin_', F, B), ccl_lib_builtin(B, _, T), ccl_noreturn_type(T) ), !.   % `__builtin_abort()' too, which ck_lib_calls/2 names abort (1.6.47)
+ck_noreturn_call(call(id(F), _)) :- atom(F), ( F == '__builtin_unreachable' ; F == '__builtin_longjmp' ; ccl_trap_builtin(F, _, _, ends) ; atom_concat('__builtin_', F, B), ccl_lib_builtin(B, _, T), ccl_noreturn_type(T) ), !.   % `__builtin_abort()' too, which ck_lib_calls/2 names abort (1.6.47)
 ck_noreturn_call(call(id(F), _)) :- atom(F), catch(ccl_type_of(id(F), T), _, fail), T \== unknown, ccl_resolve_type(T, R), ccl_noreturn_type(R), !.
 ck_noreturn_call(cast(T, E)) :- ccl_void_typed(T), !, ck_noreturn_call(E).                 % `(void)exit(1);'
 ck_noreturn_call(comma(A, B)) :- ( ck_noreturn_call(A) -> true ; ck_noreturn_call(B) ), !.   % `(free(p), exit(1));': a comma evaluates both
@@ -5734,8 +5747,8 @@ ck_handed_whole(V, Name, Form, St0, St) :-
 %% longjmp(e, 1);' was refused for the other branch's write, a second setjmp of the buffer for what the first saw, and a pointer
 %% given new memory in a goto's cycle after the jump was taken. A buffer that one of the paths did not set is `out' beside its
 %% number, a jump there leaving the function on that path
-ck_setjmp_fn(F) :- memberchk(F, [setjmp, '_setjmp', sigsetjmp, '__sigsetjmp']).
-ck_longjmp_fn(F) :- memberchk(F, [longjmp, '_longjmp', siglongjmp, '__longjmp_chk']).
+ck_setjmp_fn(F) :- memberchk(F, [setjmp, '_setjmp', sigsetjmp, '__sigsetjmp', '__builtin_setjmp']).
+ck_longjmp_fn(F) :- memberchk(F, [longjmp, '_longjmp', siglongjmp, '__longjmp_chk', '__builtin_longjmp']).
 ck_jump_call(_, _, dead, dead) :- !.
 ck_jump_call(F, [E|_], St0, St) :- ck_setjmp_fn(F), ck_state(St0, '$sj', sj(L0, W0)), !, ck_env_key(E, St0, K), ( E = cast('$sj'(Site), _) -> true ; nb_getval('$ck_line', Site) ), N = s(Site, K), St0 = st(Frs), length(Frs, D),
     findall(E1, ( member(E1, L0), E1 = K1-N1, N1 \== N, ( K == any -> true ; K1 \== K ) ), L1), sort([K-N|L1], L), findall(M-V, ( member(M-V, W0), M \== N, memberchk(_-M, L) ), W),
@@ -5969,7 +5982,7 @@ ck_fs_deep(E, fs(_, _, _, GT, _)) :- E = arrow(_, F), catch(ccl_resolve_type(GT,
 %% declares no longjmp has none. THE FUNCTIONS THAT SETJMP A BUFFER THAT OUTLIVES THEM are found the same way ('$ck_sj_fns', ck_sj_sets/4;
 %% 1.6.214), but one that copies the buffer aside and back, which names it in a memory copy's call
 ck_longjmp_fns(Units) :- nb_setval('$ck_lj_fns', []), nb_setval('$ck_sj_fns', []), nb_setval('$ck_sj_on', no), nb_setval('$ck_cbs', []), nb_setval('$ck_cbc', []), nb_setval('$ck_cb_given', []), nb_setval('$ck_lj_async', []), nb_setval('$ck_async_in', all), nb_setval('$ck_async_at', off),
-    (   \+ ( ( ck_longjmp_fn(J0) ; ck_setjmp_fn(J0) ), catch(ccl_type_of(id(J0), T0), _, fail), T0 \== unknown ) -> true
+    (   \+ nb_current('$ck_bsj', yes), \+ ( ( ck_longjmp_fn(J0) ; ck_setjmp_fn(J0) ), catch(ccl_type_of(id(J0), T0), _, fail), T0 \== unknown ) -> true
     ;   findall(f(F, Ps, B), ( ck_unit_item(Units, function(_, _, _, F, Ps, _, B)), atom(F), B \== none ), Fns0), findall(f(F, Ps, B, Cs), ( member(f(F, Ps, B), Fns0), findall(c(G, As, Hs), ( ck_scoped_call(B, [], G, As, Hs), atom(G) ), Cs) ), Fns1), ck_cb_calls(Fns1), Fns = Fns1,
         ( member(f(_, _, _, Cs1), Fns), member(c(J1, _, _), Cs1), ( ck_longjmp_fn(J1) ; ck_setjmp_fn(J1) ) -> nb_setval('$ck_sj_on', yes) ; true ),
         findall(F-K, ( member(f(F, Ps, B, Cs), Fns), member(c(J, [E|_], Hs), Cs), ck_longjmp_fn(J), ck_lj_term(E, Ps, Hs, K), ck_lj_keeps(B, Fns, K) ), P0),

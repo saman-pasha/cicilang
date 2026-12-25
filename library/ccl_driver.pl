@@ -3234,6 +3234,8 @@ dr_call_text(verbose_trap_arg(dollar), ['argument to __builtin_verbose_trap must
 %% CLANG'S WORDS FOR A VOID VALUE (1.6.14; ir_void_check/3 and its kin in library/ccl_ir.pl), C's by the place and C++'s by
 %% the object, and for the operands beside it: a switch's, a subscript's, an indirection's
 dr_value_text(using_conflict, ['declaration conflicts with target of using declaration already in scope']).   % (1.6.196, cpp_math_target/3)
+dr_value_text(longjmp_one, ['argument to __builtin_longjmp must be a constant 1']).   % (1.6.214)
+dr_value_text(builtin_target(B), [B, ' is not supported for the current target']).
 dr_value_text(tls_target, ['thread-local storage is not supported for the current target']).   % (1.6.196, ir_tls_target/1)
 dr_value_text(static_local(N, K, C), ['static data member ''', N, ''' not allowed in local ', K, ' ''', C, '''']).   % (1.6.196)
 dr_value_text(static_unnamed(N, K), ['static data member ''', N, ''' not allowed in anonymous ', K]).
