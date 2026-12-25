@@ -4522,6 +4522,8 @@ ccl_atomic_bad(T, R, K, A) :- ( R = base(_, [void]) -> K = incomplete ; R = arr(
 ccl_sto_check(_, _, _, _) :- ( nb_current('$ccl_lib_unit', yes) ; catch(b_getval('$ccl_in_ctext', yes), _, fail) ), !.
 %% ... in a type's name, `sizeof(int static)', each kind of word said once; in C a word before the type is no type's name but in a
 %% _Generic's association, `sizeof(static int)' an expression that begins with no operand
+%% ... and C23's compound literal takes one before its type, `&(static int){ 7 }' (N3038, C23 6.5.3.6/6), which clang 23 refuses (1.6.218)
+ccl_sto_check(typename, T0, T1, _) :- T0 = [tok(_, W0, _)|_], ccl_sto_word_of(W0, _), ccl_lang(c), ccl_c_at_least(23), ccl_scan_group(T1, 1, [tok(p, '{', _)|_]), !.
 ccl_sto_check(typename, T0, T1, _) :- ccl_sto_words_of(T0, T1, Ws), Ws \== [], !, ccl_here(F, _),
     ( ccl_lang(c), T0 = [tok(_, W0, L0)|_], ccl_sto_word_of(W0, _), \+ nb_current('$ccl_assoc_type', yes) -> ccl_refuse_line(L0, ['expected expression']) ; true ),
     forall(( member(K, ['storage class', inline, '_Noreturn']), once(( member(w(W, L, N), Ws), ( W == K ; K == 'storage class', \+ memberchk(W, [inline, '_Noreturn', constexpr]) ) )) ),

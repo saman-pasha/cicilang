@@ -5775,7 +5775,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   declaration goes on without the word. A library's text and a macro file's C text are asked nothing. IN A TYPE'S NAME
   (`sizeof(int static)`, a cast's) they are `type name does not allow storage class to be specified` and `... function
   specifier ...`, and in C one that begins it is `expected expression` but in a `_Generic`'s association
-  (`ccl_sto_check(typename, ...)`); a declarator's `_Noreturn` is said before its `inline` (`ccl_sto_ordered/3`).
+  (`ccl_sto_check(typename, ...)`) and at C23 in a compound literal's, `&(static int){ 7 }` (C23 6.5.3.6; clang 23
+  refuses it; from 1.6.215 to 1.6.217 cicilang did too: `complits23.c`, `c23forms.c`); a declarator's `_Noreturn` is said before its `inline` (`ccl_sto_ordered/3`).
   (`group196/D` storage; `group196/C` fnspec, typename.)
 - A PARAMETER WITH NO TYPE IN C (1.6.196; C99 6.7.2/2; `ccl_param_or_int//3`): `int f(int a, b)`, `int f(const x)`,
   `int f(int a, *p)` are `type specifier missing, defaults to 'int'; ISO C99 and later do not support implicit int

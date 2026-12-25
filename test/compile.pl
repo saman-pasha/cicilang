@@ -44,7 +44,7 @@ atom_number_prefix(A, V) :- atom_codes(A, Cs), findall(C, ( member(C, Cs), C >= 
 refuse_all([], _).
 refuse_all([N|Ns], Dir) :- refuse_one(N, Dir), refuse_all(Ns, Dir).
 refuse_one(N, Dir) :-
-    atomic_list_concat([Dir, '/', N, '.c'], Src),
+    atomic_list_concat([Dir, '/', N, '.c'], Src), c_level(Dir, N),   % NAME.std its level, C17 where there is none, not the last built fixture's (1.6.218)
     (   catch(( cicilang_ast(Src, A), cicilang_ir([A], _) ), E, true)
     ->  (   var(E) -> write('compiled '), write(N), nl
         ;   E = error(ownership(K, V, _), _) -> write('refused '), write(N), write(' ownership('), write(K), write(','), write(V), write(')'), nl
