@@ -1036,8 +1036,8 @@ cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = call(id(_), _), cpp_class_of_type(T,
 %% conversion is compared before the result's): `long l = x;' over `operator int()' and `operator long() const' is the first's
 cpp_conv_op(How, E, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(T, RT), cpp_obj_const(E, K),
     findall(CT0-Qs, ( member(Mode, [exact, fits]), cpp_conv_member_(Mode, How, C, RT, CT0, _, Qs) ), Cs), Cs \== [],
-    findall(CT0-Qs, ( member(CT0-Qs, Cs), ( memberchk(const, Qs) -> K == const ; K \== const ) ), Cs1), append(Cs1, Cs, Cs2),
-    cpp_conv_ranked(C, RT, Cs2, Cs3), member(CT-_, Cs3), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
+    findall(CT0-Qs, ( member(CT0-Qs, Cs), ( memberchk(const, Qs) -> K == const ; K \== const ) ), Cs1), cpp_conv_ranked(C, RT, Cs1, Ds1), cpp_conv_ranked(C, RT, Cs, Ds2), append(Ds1, Ds2, Cs3),   % (the result's rank among those of one const)
+    member(CT-_, Cs3), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', yes), ccl_resolve_type(T, RT), cpp_conv_member(How, C, RT, CT0, _), cpp_method(C, operator(conv(CT0)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, []) :- ccl_resolve_type(T, RT), cpp_conv_template(How, C, RT, Name), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- \+ cpp_lib_class(C), ccl_resolve_type(T, RT), cpp_conv_base(C, B), cpp_conv_template(How, B, RT, Name), catch(cpp_base_hops(C, B, Hops), _, fail), !.   % ... AND A BASE'S (1.6.214; [class.conv.fct]/5): `f(d)' of a derived class handed the object's own bytes
@@ -2769,6 +2769,7 @@ cpp_dmi_ends_([S|Ss], Xs, Js) :- findall(X, ( member(X, Xs), X = tmp(N, _, _), c
 %% ... an EMPTY BASE of the program that constructs is made from its item (1.6.196; [dcl.init.aggr]/4.2), or from none, at its place in the object, the bases in
 %% their order: `A a{{3}, {}, 2};' over `struct A : M, E { int z; };' and an empty E with a constructor dropped the item, and the destructor alone ran
 cpp_agg_empty_made(C) :- atom(C), \+ '$cpp_union'(C), \+ '$cpp_vbase'(C), cpp_direct_bases(C, Bs), member(B, Bs), cpp_empty_class(B), \+ cpp_lib_class(B), \+ '$cpp_lvb'(C, B, _), cpp_has_ctors(B), \+ cpp_closure_class(B), !.
+cpp_agg_based(C) :- \+ '$cpp_union'(C), \+ '$cpp_vbase'(C), cpp_direct_bases(C, Bs), Bs \== [], \+ ( member(B, Bs), '$cpp_lvb'(C, B, _) ), !.
 cpp_agg_base_inits([], _, Es, Data, _, _, _, Data, Es, []).
 cpp_agg_base_inits([B|Bs], C, Es0, Data0, Defs, Obj, L, Data, Es, Inits) :- ( Es0 = [E|Es1] -> true ; E = '$no_item', Es1 = [] ),
     (   cpp_empty_class(B) -> Data1 = Data0, ( cpp_has_ctors(B), \+ cpp_lib_class(B) -> cpp_agg_empty_init(C, B, E, Obj, L, Is1) ; Is1 = [] )
@@ -2990,6 +2991,9 @@ cpp_member_from(MT, Place, init(Items00), L, [expr(L, call(id(memset), [addr(Pla
     cpp_own_zero(Place),
     findall(V, member(item(_, V), Items), Vs0), cpp_elems_braced(ET, Vs0, Vs1), cpp_bound_excess(arr(B9, ET), Vs1), cpp_elems_filled(MT, ET, Vs1, Vs), cpp_array_items(Vs, 0, ET, Place, L, Inits, Rest).
 cpp_member_from(MT, Place, init([item(_, E)]), L, Inits, Rest) :- nonvar(E), E \= init(_), cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_class_of_type_of(E, C1), C1 == MC, !, cpp_member_from(MT, Place, E, L, Inits, Rest).   % ... braces around one value of the class itself (1.6.196)
+cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_agg_based(MC), !,   % ... one with bases by its own rules, the empty ones among them (1.6.196): `H h{{{2}, 3}, 4};' over `struct H { A a; int h; }' and `struct A : E { int z; }' gave z the 2 of E's braces, with no word
+    cpp_class_l(MC, cls(_, Data0, _, Defs0, _)), cpp_agg_with_bases(MC, Data0, Data1), cpp_agg_values(Data0, Items, Vs), ( Defs0 \== [], \+ cpp_raw_place(Place) -> cpp_agg_dmis(MC, Place, Defs0, Defs) ; Defs = Defs0 ), cpp_direct_bases(MC, Bs),
+    cpp_agg_base_inits(Bs, MC, Vs, Data1, Defs, Place, L, Data, Es, Sub0), cpp_agg_inits(Data, Es, Defs, Place, L, Sub1), append(Sub0, Sub1, Sub), append(Sub, Rest, Inits).
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), cpp_sub_agg(MC, Data), !, cpp_agg_values(Data, Items, Vs), cpp_aggregate_inits(Data, Vs, Place, L, Sub), append(Sub, Rest, Inits).   % a program's class of a base or of defaults, as an object of it (1.6.214)
 cpp_member_from(MT, Place, init(Items), L, Inits, Rest) :- cpp_class_of_type(MT, MC), cpp_aggregate_class(MC), !,
     cpp_class_l(MC, cls(_, Data0, _, Defs, _)), cpp_agg_values(Data0, Items, Vs0), ( '$cpp_union'(MC) -> cpp_union_agg(Data0, Vs0, Defs, Data, Vs) ; Data = Data0, Vs = Vs0 ),   % a union's one member (1.6.55)

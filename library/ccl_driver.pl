@@ -8966,6 +8966,7 @@ dr_aka_join([X|Xs], [Y|Ys]) :- ( sub_atom(X, 0, 1, _, '''') -> sub_atom(X, 1, _,
 %% A RECORD OF NO NAME IN THE WORDS (1.6.218; clang's TypePrinter and its DeclContext): the desugaring's own name of one, a block's `local_1_x' and an
 %% object's `__anon_cfg', is `struct (unnamed at f.cpp:1:12)' where a type stands, and in `no member named' C++'s `s::(unnamed struct at f.cpp:1:12)' and C's
 %% `struct s::(unnamed at f.c:1:12)', with the scopes that hold it. The internal names were said
+dr_unnamed(M0, M) :- atom(M0), char_code(K, 3), sub_atom(M0, B, 1, A, K), !, sub_atom(M0, 0, B, _, H), sub_atom(M0, _, A, 0, R), atom_concat(H, R, M).   % an offsetof's (1.6.214, ccl_offset_unnamed/2)
 dr_unnamed(M0, M) :- atom(M0), ( sub_atom(M0, _, _, _, 'local_') ; sub_atom(M0, _, _, _, '__anon_') ), ccl_lang(cpp), dr_unnamed_name(M0, B, N, K, F, L), catch(ir_anon_brace_col(F, L, K, C), _, fail), !,
     sub_atom(M0, 0, B, _, H), atom_length(N, NL), B1 is B + NL, sub_atom(M0, B1, _, 0, R), atomic_list_concat([H, K, ' (unnamed at ', F, ':', L, ':', C, ')', R], M1), dr_unnamed(M1, M).
 dr_unnamed(M0, M) :- sub_atom(M0, B, _, _, ' (unnamed at '), sub_atom(M0, 0, B, _, H), member(K, [struct, union, class]), atom_concat(H1, K, H), atom_concat(_, '\' in \'', H1), sub_atom(M0, 0, _, _, 'no member named \''), !,

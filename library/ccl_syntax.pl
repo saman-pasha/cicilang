@@ -4274,6 +4274,8 @@ ccl_last([X], X) :- !.
 ccl_last([_|Xs], X) :- ccl_last(Xs, X).
 %% template <typename T, int N = 4, class... Ts> -- tparam(type | Type, Name, Default); the names are types in the item
 ccl_tparams(Env0, Ps, Env) --> ccl_line(TL), ccl_p('<'), { nb_setval('$ccl_vhead', []), ( nb_current('$ccl_tp_open', To) -> true ; To = o([]) ) }, ( ccl_tparam_list(Env0, Ps1, Env), ! ; { Ps1 = [], Env = Env0 } ), ccl_tclose, { ccl_gather_requires(Ps1, Ps), nb_setval('$ccl_tp_line', TL), b_setval('$ccl_tp_open', To) }.
+%% ... a lambda's own names stand until its body's end (1.6.214): `get<I>(t)...' in `[&]<int... I>(Seq<I...>) { ... }' beside a class template that names an I was `use of undeclared identifier 'I''
+ccl_tp_open(TPs, To) :- ( nb_current('$ccl_tp_open', To) -> true ; To = o([]) ), To = o(Ns0), findall(N, ( member(P, TPs), compound(P), arg(2, P, N), atom(N) ), Ns), append(Ns, Ns0, Ns1), b_setval('$ccl_tp_open', o(Ns1)).
 ccl_tparam_list(Env0, Ps, Env) --> ccl_tparam_c(Env0, P1, Env1), ( ccl_p(','), !, ccl_tparam_list(Env1, Ps2, Env), { append(P1, Ps2, Ps) } ; { Ps = P1, Env = Env1 } ).
 %% C++20: a CONSTRAINED TYPE PARAMETER, `template <__exchangeable _Tp>', `template <Concept<A> T>' ([temp.param]/4): a
 %% type parameter, its concept-id kept as a requires-clause of the head (`requires C<T>', conjoined with a written one
@@ -10423,9 +10425,11 @@ ccl_offset_checked(_, T, D, offsetof(T, D)).
 ccl_offset_fault([m(N)|Ss], T, Nm, W, Ns) :- ccl_resolve_type(T, R), nonvar(R), R \== unknown,
     (   R = base(_, [S]), compound(S), S =.. [_, Tg, _], ( S = struct(_, _) ; S = union(_, _) )
     ->  ccl_members_of(R, _), ( ccl_offset_member_of(R, N, MT, _) -> ( ccl_offset_bits(R, N) -> W = ['cannot compute offset of bit-field \'', N, '\''], ccl_offset_bit_note(Tg, N, Ns) ; ccl_offset_fault(Ss, MT, N, W, Ns) )
-        ; ( ccl_tag_shown(S, A0) -> A = A0 ; atom(Tg), Tg \== anon -> A = Tg ; ccl_dsg_text(T, Nm, A) ), W = ['no member named \'', N, '\' in \'', A, '\''], Ns = [] )
+        ; ( ccl_tag_shown(S, A0) -> A = A0 ; atom(Tg), Tg \== anon -> A = Tg ; ccl_dsg_text(T, Nm, A0), ccl_offset_unnamed(A0, A) ), W = ['no member named \'', N, '\' in \'', A, '\''], Ns = [] )
     ;   ir_type_aka(T, A), W = ['offsetof requires struct, union, or class type, \'', A, '\' invalid'], ( Nm == none -> Ns = [] ; Ns = [at_step] ) ).   % a step's fault is said at the step, which the macro does not write (dr_refusal_notes/3)
 ccl_offset_fault([i(_)|Ss], T, Nm, W, Ns) :- ccl_resolve_type(T, R), nonvar(R), R \== unknown, ( R = arr(_, E) -> ccl_offset_fault(Ss, E, Nm, W, Ns) ; ir_type_aka(T, A), W = ['offsetof requires array type, \'', A, '\' invalid'], Ns = [at_step] ).
+%% ... a record of no name by its place alone, with no scope (a mark that dr_unnamed/2 takes away)
+ccl_offset_unnamed(A0, A) :- char_code(K, 3), ( ccl_lang(cpp), sub_atom(A0, B, _, R, ' (unnamed at ') -> sub_atom(A0, 0, B, _, W), sub_atom(A0, _, R, 0, At), atomic_list_concat([K, '(unnamed ', W, ' at ', At], A) ; atom_concat(K, A0, A) ).
 ccl_offset_bits(R, N) :- ccl_members_of(R, Ms), ( ccl_members_of_(R, Ms0) -> true ; Ms0 = Ms ), ccl_members_layout(Ms0, Ls, _, _), ( member(lay(N, _, _, B), Ls) -> B = bits(_, _, _) ; member(lay(A, AT, _, _), Ls), ccl_anon_member(A), ccl_resolve_type(AT, AR), ccl_offset_member_of(AR, N, _, _) -> ccl_offset_bits(AR, N) ).
 ccl_offset_bit_note(Tg, N, Ns) :- ccl_here(F, L9), dr_tok_file(F, Ts0), ( atom(Tg), Tg \== anon, \+ ccl_td_tag(Tg, _), append(_, [tok(id, Tg, _), tok(p, '{', _)|Ts1], Ts0) -> Ts = Ts1 ; Ts = Ts0 ), append(_, [tok(id, N, L), tok(p, ':', _)|_], Ts), integer(L), L =< L9, !, Ns = [n(F, L, ['bit-field is declared here'])].
 ccl_offset_bit_note(_, _, []).
@@ -10640,11 +10644,11 @@ ccl_primary_(kw, requires, requires_expr(Ps, Reqs)) --> ccl_cpp, !, ccl_kw(requi
 %% `[' is a lambda's), and `[[' stays an attribute's ([dcl.attr.grammar]/7). The literal is C's (the clause below)
 ccl_primary_(p, '[', E) --> ccl_cpp, ccl_cpp_list_ahead, !, ccl_list_literal(E).
 ccl_primary_(p, '[', lambda(Caps4, Ps, Ret, Body)) --> ccl_cpp, !, ccl_line(LL), ccl_p('['), { ccl_lambda_at(LL, At) }, ccl_comma_here(Sc), ccl_lambda_caps(Caps), ccl_p(']'), { Env0 = genv, ccl_caps_check(Caps, Sc) },
-    ( ccl_tparams(Env0, TPs, Env), { Caps1 = [tparams(TPs)|Caps] }, ( ccl_kw(requires), ccl_constraint(R1), ! ; { R1 = none } ) ; { Env = Env0, Caps1 = Caps, R1 = none } ),   % C++20: a template lambda, its parameters kept with the captures, and a requires-clause after them KEPT (0.112) as `lreq(R)'
+    ( ccl_tparams(Env0, TPs, Env), { Caps1 = [tparams(TPs)|Caps], ccl_tp_open(TPs, To) }, ( ccl_kw(requires), ccl_constraint(R1), ! ; { R1 = none } ) ; { Env = Env0, Caps1 = Caps, R1 = none, To = none } ),   % C++20: a template lambda, its parameters kept with the captures, and a requires-clause after them KEPT (0.112) as `lreq(R)'
     ccl_attrs, ( ccl_comma_here(Sp), ccl_p('('), !, ccl_params(Env, Ps, LV), ccl_p(')'), { ccl_caps_shadow(Ps, Caps, Sc, Sp) } ; { Ps = [] } ), ccl_lambda_specs(Ms), ( ccl_p('->'), !, ccl_type_name(Env, Ret) ; { Ret = none } ),
     ( ccl_kw(requires), ccl_constraint(R2), ! ; { R2 = none } ),                                                       % C++20: a TRAILING requires-clause on a lambda (libc++'s __synth_three_way), kept too: the desugaring checks both as the operator template's constraint
     { ccl_lambda_reqs([R1, R2], Caps1, Caps2), append(Caps2, Ms, Caps3a), ( LV == true -> append(Caps3a, [lvariadic], Caps3) ; Caps3 = Caps3a ), append(Caps3, [At], Caps4) },               % `mutable' after the captures (0.117), its ellipsis `lvariadic' (1.6.58), its place last (0.236)
-    ccl_push_scope, { ccl_defaults_form(Ps, LL), ccl_declare_params(Ps), ccl_notes_mark(NM), ccl_lam_enter(Ret, LO) }, ccl_compound(Env, Body), ccl_pop_scope, { ccl_lam_leave(LO, Ret, Ps, At), ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body) }.
+    ccl_push_scope, { ccl_defaults_form(Ps, LL), ccl_declare_params(Ps), ccl_notes_mark(NM), ccl_lam_enter(Ret, LO) }, ccl_compound(Env, Body), ccl_pop_scope, { ccl_lam_leave(LO, Ret, Ps, At), ccl_notes_before(NM), ccl_lambda_capture_fault(Caps, Ps, Body), ( To == none -> true ; b_setval('$ccl_tp_open', To) ) }.
 ccl_primary_(kw, typeid, typeid(X)) --> ccl_cpp, !, ccl_kw(typeid), ccl_line(L), ccl_comma_here(S0), ccl_p('('), { Env = genv },   % RTTI's operator, which shared_ptr's __get_deleter compares: read as its own node and refused by name where a program writes one (nothing here emits a type_info)
     ( ccl_type_name(Env, T), ccl_peek(p, ')'), { X = type(T) } ; ccl_expr(E), { X = E, ( ccl_typeid_class(E) -> true ; ccl_uneval_cpp(E, L, S0) ) } ), ccl_p(')').
 ccl_primary_(id, N, E) --> ccl_typed_call_ahead(N), !, [tok(id, N, L)], { ccl_far(L) },
