@@ -1158,13 +1158,16 @@ cpp_defaults_of([_|Ps], [none|Ds]) :- cpp_defaults_of(Ps, Ds).
 %% A DEFAULT ARGUMENT IS DESUGARED WHERE IT IS FILLED IN, which is where C++ evaluates it: it is kept raw from the
 %% declaration, and a default that BUILDS something -- libc++'s `const _Allocator & __a = _Allocator()' on the
 %% constructor template every `std::string s = "abc"' goes through -- reached the lowering as a call to a type.
-cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp_drop(N, Ds, Rest), cpp_take_defaults(Rest, Tail00), ( cpp_default_ctx(Name, DC) -> true ; DC = none ), cpp_dflt_unhide(Tail00, DC, Tail0),
+cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp_drop(N, Ds, Rest), cpp_take_defaults(Rest, Tail000), cpp_dflt_sound(Tail000, Tail00), ( cpp_default_ctx(Name, DC) -> true ; DC = none ), cpp_dflt_unhide(Tail00, DC, Tail0),
     cpp_with_dflt_site(Name, Tail0, (   DC = C, C \== none -> ( cpp_in_class(C, cpp_exprs(C, Tail0, Tail1)) -> true ; Tail1 = Tail0 )   % A MEMBER'S DEFAULT ARGUMENT IS DESUGARED IN ITS CLASS, where C++ looks its names up: `__reset_internal_buffer(__rep __new_rep = __short())' names the string's nested __short, and filled inside a lambda (no class at all) it named nothing
     ;   cpp_exprs(none, Tail0, Tail1) -> true
     ;   Tail1 = Tail0 )),   % the call's place, while its defaults are desugared (0.166): a source location's (cpp_srcloc)
     cpp_braced_defaults(Name, N, Tail1, Tail),
     append(As, Tail, As1).
 cpp_fill_defaults(_, As, As).
+%% ... one at fault is nothing that the call says (cpp_dflt_bad_note/1, 1.6.214)
+cpp_dflt_sound(Ds, Ds) :- \+ ( nb_current('$cpp_rc_baddflt', Bs), Bs = [_|_] ), !.
+cpp_dflt_sound(Ds0, Ds) :- nb_getval('$cpp_rc_baddflt', Bs), findall(D, ( member(D0, Ds0), ( memberchk(D0, Bs) -> D = id('$rc') ; D = D0 ) ), Ds).
 %% ... ITS NAMES THE DECLARATION'S, NOT THE CALLER'S ([dcl.fct.default]/5; 1.6.196): `int x = 5; int f(int a = x) { ... }' called beside a local `x' passed the local, and `s.m()' of `int m(int a = k)' a local `k' for
 %% the class's static member. A name that a local at the call has is the class's static member, the file's enumerator or the file's own object or function (cpp_hidden_global/3's roads); a lambda's body is not walked
 cpp_dflt_unhide(E, _, E) :- \+ compound(E), !.

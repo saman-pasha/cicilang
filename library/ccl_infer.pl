@@ -115,7 +115,14 @@ ccl_named_caches(['$ccl_td:', '$ccl_tag:', '$ccl_r:', '$ccl_g:', '$ck_oa:', '$cc
 %% in a small cache (a copy of a dozen pairs is microseconds), emptied by
 %% ccl_tables_changed/0 wherever a table is written
 ccl_typedef_of(N, T) :- atom(N), ccl_builtin_typedef(N, T0), !, T = T0.
-ccl_typedef_of(N, T) :- ccl_cached_named('$ccl_td:', N, T, ccl_tab_find('$ccl_typedefs', N, T)).
+ccl_typedef_of(N, T) :- ccl_cached_named('$ccl_td:', N, T, ccl_typedef_find(N, T)).
+%% A TYPEDEF OF ITS OWN NAME IS ONE OF INT IN THE NAME'S PLACE (1.6.214; clang's recovery): `typedef T T;' of a T that names nothing was resolved without end. The reader says the name (ccl_note_item/1)
+ccl_typedef_find(N, T) :- ccl_tab_find('$ccl_typedefs', N, T0), ( ccl_typedef_self(T0, N, T1) -> T = T1 ; T = T0 ).
+ccl_typedef_self(base(Q, [typedef(M)]), N, base(Q, [int])) :- M == N, !.
+ccl_typedef_self(ptr(Q, T0), N, ptr(Q, T)) :- ccl_typedef_self(T0, N, T).
+ccl_typedef_self(ref(Q, T0), N, ref(Q, T)) :- ccl_typedef_self(T0, N, T).
+ccl_typedef_self(arr(B, T0), N, arr(B, T)) :- ccl_typedef_self(T0, N, T).
+ccl_typedef_self(fn(T0, Ps, V), N, fn(T, Ps, V)) :- ccl_typedef_self(T0, N, T).
 ccl_builtin_typedef('__builtin_ms_va_list', ptr([], base([], [char]))).       % an ms_abi function's list (1.6.196)
 ccl_builtin_typedef('__int128_t', base([], ['__int128'])).                   % the compiler's own 128-bit typedefs, which clang predefines (0.117)
 ccl_builtin_typedef('__uint128_t', base([], [unsigned, '__int128'])).

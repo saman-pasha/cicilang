@@ -359,3 +359,27 @@ safebeside|w|safebeside1.cpp|-ferror-limit=0
 forcut|w|forcut1.c|-ferror-limit=0
 forcut|w|forcut1.cpp|-ferror-limit=0
 castcls|w|castcls1.cpp|-ferror-limit=0
+gotovla|w|gotovla1.c|-ferror-limit=0
+gotovla|w|gotovla1.cpp|-ferror-limit=0
+rhserr|w|rhserr1.c|-ferror-limit=0
+rhserr|w|rhserr1.cpp|-ferror-limit=0
+delassign|w|delassign1.cpp|-ferror-limit=0
+vmtypedef|r|vmtypedef1.cpp|
+selabel|r|selabel1.c|
+semitop2|w|semitop2.c|-ferror-limit=0
+semitop2|w|semitop2.cpp|-ferror-limit=0
+fieldfault|w|fieldfault1.c|-ferror-limit=0 -fno-spell-checking
+fieldfault|w|fieldfault1.cpp|-ferror-limit=0 -fno-spell-checking
+dfltarg|w|dfltarg1.cpp|-ferror-limit=0
+dmifault|w|dmifault1.cpp|-ferror-limit=0 -fno-spell-checking
+unktypedef|w|unktypedef1.c|-ferror-limit=0
+semitag|w|semitag1.c|-ferror-limit=0 -fno-spell-checking
+semitag|w|semitag1.cpp|-ferror-limit=0 -fno-spell-checking
+semitag|w|semitag2.c|-ferror-limit=0 -fno-spell-checking
+semitag|w|semitag2.cpp|-ferror-limit=0 -fno-spell-checking
+undecltwice|w|undecltwice1.c|-ferror-limit=0 -fno-spell-checking
+undecltwice|w|undecltwice1.cpp|-ferror-limit=0 -fno-spell-checking
+selftypedef|w|selftypedef1.c|-ferror-limit=0
+selftypedef|w|selftypedef1.cpp|-ferror-limit=0
+dmifault|w|dmifault2.cpp|-ferror-limit=0 -fno-spell-checking
+fieldfault|w|fieldfault2.c|-ferror-limit=0 -fno-spell-checking

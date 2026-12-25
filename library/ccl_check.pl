@@ -283,18 +283,19 @@ ck_text_item(Units, t(P, I)) :- ir_ut_own_item(Units, none, P, I0), ck_item_in([
 ck_item_name(function(_, _, _, N, _, _, _), N) :- atom(N).
 ck_item_name(declaration(_, _, _, [var(N, _, _)|_]), N) :- atom(N).
 ck_neg_array(function(Ln, _, _, Name, Ps, _, Body), L, N) :- !, \+ ck_library_fn(Name), ( member(param(T, N), Ps), atom(N), ck_neg_bound(T), L = Ln ; ck_sub_term(D, Body), compound(D), ck_neg_array(D, L, N) ).
-ck_neg_array(declaration(Ln, _, Ty, Vs), Ln, N) :- ( member(var(N, T, _), Vs), atom(N), ck_neg_bound(T) ; ck_neg_member(Ty, N) ).
-ck_neg_array(typedef(Ln, Vs), Ln, N) :- member(var(N, T, _), Vs), atom(N), ck_neg_bound(T).
+ck_neg_array(declaration(Ln, _, Ty, Vs), Ln, N) :- ( member(var(N, T, _), Vs), atom(N), ck_neg_bound(T), \+ ( sub_atom(N, _, 1, A, '.'), sub_atom(N, _, A, 0, N1), ck_neg_read(N1) ) ; ck_neg_member(Ty, N) ).
+ck_neg_array(typedef(Ln, Vs), Ln, N) :- member(var(N0, T, _), Vs), atom(N0), ck_neg_bound(T), ( ck_blktd_name(N0, N) -> true ; N = N0 ).   % (a C++ block's typedef by the name that the block wrote, 1.6.214)
 ck_neg_array(declare(Ln, Ty), Ln, N) :- ck_neg_member(Ty, N).
-ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, N, _), Ms), atom(N), ck_neg_bound(T).
+ck_neg_member(Ty, N) :- ck_sub_term(R, Ty), compound(R), ( R = struct(_, Ms) ; R = union(_, Ms) ), is_list(Ms), member(member(T, N, _), Ms), atom(N), ck_neg_bound(T), \+ ck_neg_read(N).
+ck_neg_read(N) :- ir_rc_on, atomic_list_concat(['''', N, ''' declared as an array with a negative size'], M), nb_getval('$ir_pend', Es), member(pe(_, _, _, _, error(R, _), _), Es), compound(R), arg(1, R, M0), M0 == M, !.   % the reader said it at the member's line (1.6.214, ccl_mf_fault/4)
 %% ... AN ARRAY OF FUNCTIONS AND A FUNCTION THAT RETURNS AN ARRAY (1.6.77; C17 6.7.6.2/1, 6.7.6.3/1, [dcl.array]/1,
 %% [dcl.fct]/11): `'f' declared as array of functions of type 'int (void)'' and `function cannot return array type
 %% 'int[2]'', a declaration's, a typedef's and a function definition's, by the same walk
 ck_decl_fault(I, Ln, neg_array(N)) :- ck_neg_array(I, Ln, N).
 ck_decl_fault(I, Ln, W) :- ck_fn_fault_item(I, Ln, W).
 ck_decl_fault(I, Ln, void_array(E)) :- ck_void_fault_item(I, Ln, E).
-ck_decl_fault(declaration(Ln, _, _, Vs), Ln, vla_file(K)) :- member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K).   % each declarator's (1.6.214)
-ck_decl_fault(typedef(Ln, Vs), Ln, vla_file(K)) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )).
+ck_decl_fault(declaration(Ln, _, _, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K), ck_vla_word(T, K, W).   % each declarator's (1.6.214)
+ck_decl_fault(typedef(Ln, Vs), Ln, W) :- once(( member(var(N, T, _), Vs), atom(N), ck_vla_kind(T, [], K) )), ck_vla_word(T, K, W).
 ck_decl_fault(function(_, _, _, Name, Ps, _, Body), Ln, W) :- ccl_lang(c), \+ ck_library_fn(Name), ck_const_locals(Body, Cs), ck_sub_term(D, Body), compound(D),
     D = declaration(Ln, Sto, _, Vs), integer(Ln), memberchk(Sto, [static, extern]), member(var(N, T, _), Vs), atom(N), compound(T), T = arr(B, _), ck_vla_bound(B, Cs),
     ( ck_bound_unnamed(B, Ps, Body, N1) -> W = undeclared_use(N1) ; W = vla_storage(Sto) ).   % (a bound that names nothing has the name's error alone, 1.6.209)
@@ -337,6 +338,8 @@ ck_decl_fail(float_ptr(A, B)) :- nb_getval('$ck_fn', F), nb_getval('$ck_line', L
 %% it does not fold and it reads the run time: a name of no constant -- not an enumerator, nor a const local of the function
 %% (Cs), which clang folds as GCC does, nor a const floating object of the file's (fconst, 1.6.90 after its chain), which clang folds as
 %% GNU's extension -- or a call, outside sizeof and alignof (ck_vla_bound/2). Each was taken
+%% ... a bound that names nothing has the name's error alone (1.6.214)
+ck_vla_word(T, K, W) :- ( ccl_lang(cpp), ck_sub_term(X, T), compound(X), X = arr(B, _), compound(B), ck_bound_unnamed(B, [], none, N) -> W = undeclared_use(N) ; W = vla_file(K) ).
 ck_vla_kind(arr(B, _), Cs, vla) :- ck_vla_bound(B, Cs), !.
 ck_vla_kind(arr(_, E), Cs, vla) :- ck_vla_kind(E, Cs, vla), !.   % an array of them is one, `int b[3][n];' (1.6.214)
 ck_vla_kind(T, Cs, vm) :- compound(T), ( T = ptr(_, X) ; T = arr(_, X) ; T = fn(X, _, _) ), ck_vla_inner(X, Cs), !.
@@ -545,10 +548,10 @@ ck_param_extern(PTs, L0, block(Is), Ln, W) :- ccl_lang(c), PTs \== [], member(de
 %% CLANG'S ORDER AND ITS NOTES (1.6.214): the jumps from the last to the first, a switch's labels too, a jump each though two stand on one line, and under each what it passes
 %% from the inmost scope outwards -- `jump bypasses variable initialization', a trivially made object with a destructor, a cleanup, a try block, a catch block and a
 %% statement expression --, bypass(K, Notes) with a note n(L, Kind) each; and an object that its constructor makes, `R c;', is initialized though no initializer is written
-ck_goto_bypasses(Body, Es) :- ccl_log_open('$ck_gs'), nb_setval('$ck_gs_open', []), nb_setval('$ck_gs_sw', none), nb_setval('$ck_gs_id', 0), nb_setval('$ck_gs_line', 0), ck_gs(Body, []), ck_gs_notes(Ns),
+ck_goto_bypasses(Body, Es) :- ccl_log_open('$ck_gs'), nb_setval('$ck_gs_open', []), nb_setval('$ck_gs_items', []), nb_setval('$ck_gs_sw', none), nb_setval('$ck_gs_id', 0), nb_setval('$ck_gs_line', 0), ck_gs(Body, []), ck_gs_notes(Ns),
     (   memberchk(decl(_, _)-_, Ns)
     ->  findall(N, ( ck_sub_term(X, Body), nonvar(X), X = label_addr(_, N), atom(N) ), As), findall(d(P, K, W), member(decl(P, W)-K, Ns), Ds),
-        findall(j(KG, KL, Ln)-bypass(K, Nts), ( ck_gs_jump(Ns, As, K, PG, KG, PL, KL, Ln), findall(W, ( member(d(PD, KD, W), Ds), ck_gs_in(PD, KD, PL, KL), \+ ck_gs_in(PD, KD, PG, KG) ), Nts), Nts \== [], \+ ( K == goto, \+ ( member(n(_, NK), Nts), \+ memberchk(NK, [vla, vla_typedef]) ) ) ), Js0), keysort(Js0, Js1), reverse(Js1, Js), findall(Ln-W, member(j(_, _, Ln)-W, Js), Es0), ck_gs_indirect(Ns, As, Ds, Es1), append(Es0, Es1, Es)
+        findall(j(KG, KL, Ln)-bypass(K, Nts), ( ck_gs_jump(Ns, As, K, PG, KG, PL, KL, Ln), findall(W, ( member(d(PD, KD, W), Ds), ck_gs_in(PD, KD, PL, KL), \+ ck_gs_in(PD, KD, PG, KG) ), Nts), Nts \== [] ), Js0), keysort(Js0, Js1), reverse(Js1, Js), findall(Ln-W, member(j(_, _, Ln)-W, Js), Es0), ck_gs_indirect(Ns, As, Ds, Es1), append(Es0, Es1, Es)
     ;   Es = [] ).
 %% a jump of the kind K at the line Ln, from the scopes PG at KG to the label's
 ck_gs_jump(Ns, _, goto, PG, KG, PL, KL, Ln) :- member(goto(N, PG, Ln)-KG, Ns), once(member(label(N, PL, _)-KL, Ns)).
@@ -569,11 +572,11 @@ ck_gs_numbered([], _, []).
 ck_gs_numbered([X|Xs], K, [X-K|Ns]) :- K1 is K - 1, ck_gs_numbered(Xs, K1, Ns).
 ck_gs(X, _) :- var(X), !.
 ck_gs('$splice'(Is), P) :- is_list(Is), member(declaration(_, _, _, Vs0), Is), is_list(Vs0), member(var(N0, _, _), Vs0), atom(N0), \+ sub_atom(N0, 0, 1, _, '$'), !, ck_gs_splice(Is, Is, P).
-ck_gs(block(Is), P) :- is_list(Is), !, nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$ck_gs_id', I), nb_getval('$ck_gs_open', O), ck_gs_args(Is, [I|P]), nb_setval('$ck_gs_open', O).
+ck_gs(block(Is), P) :- is_list(Is), !, nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$ck_gs_id', I), nb_getval('$ck_gs_open', O), nb_getval('$ck_gs_items', Is0), nb_setval('$ck_gs_items', Is), ck_gs_args(Is, [I|P]), nb_setval('$ck_gs_items', Is0), nb_setval('$ck_gs_open', O).
 ck_gs(label(L, N, S), P) :- atom(N), !, ck_gs_note(label(N, P, L)), ck_gs(S, P).
 ck_gs(goto(Ln, N), P) :- atom(N), !, ck_gs_note(goto(N, P, Ln)).
 ck_gs(igoto(Ln, _), P) :- !, ck_gs_note(igoto(P, Ln)).
-ck_gs(declaration(L, Sto, _, Vs), P) :- !, ( ck_initialized_local(Sto, Vs) -> forall(( member(V, Vs), ck_initialized_local(Sto, [V]) ), ck_gs_decl(P, n(L, init))) ; true ), ck_gs_vms(L, Vs, vla, P).
+ck_gs(declaration(L, Sto, _, Vs), P) :- !, ( ck_initialized_local(Sto, Vs) -> forall(( member(V, Vs), ck_initialized_local(Sto, [V]), \+ ck_gs_cleaned(V) ), ck_gs_decl(P, n(L, init))) ; true ), ck_gs_vms(L, Vs, vla, P).
 ck_gs(typedef(L, Vs), P) :- is_list(Vs), !, ck_gs_vms(L, Vs, vla_typedef, P).
 ck_gs(defer(L, Tag, _), P) :- !, ( ck_jumpless_defer(Tag) -> ( Tag == [] -> K = dtor ; K = cleanup ), ck_gs_decl(P, n(L, K)) ; true ).
 ck_gs(expr(L, E), P) :- !, ( integer(L), L > 0 -> nb_setval('$ck_gs_line', L) ; true ), ck_gs(E, P).
@@ -592,6 +595,8 @@ ck_gs_into(G, W, S, P) :- nb_getval('$ck_gs_id', I0), I is I0 + 1, nb_setval('$c
 %% blocks open that do, so that a label asks its few blocks alone
 ck_gs_case(L, P) :- ( integer(L), nb_getval('$ck_gs_sw', sw(SP, KS)), nb_getval('$ck_gs_open', O), O \== [], append(New, SP, P), !, member(I, New), memberchk(I, O) -> ck_gs_note(case(L, P, SP, KS)) ; true ).
 %% a declaration's statements, spliced: each object that its initializer or its constructor makes, and one that has a destructor alone; the drops are theirs
+%% ... a variable of GCC's cleanup has one note, the cleanup's (1.6.214)
+ck_gs_cleaned(var(N, _, _)) :- atom(N), nb_getval('$ck_gs_items', Is), member(I, Is), nonvar(I), I = defer(_, ['$cleanup'(N0)], _), N0 == N, !.
 ck_gs_splice([], _, _).
 ck_gs_splice([I|Is], All, P) :-
     (   I = declaration(L, Sto, _, Vs), is_list(Vs) -> forall(( member(V, Vs), V = var(N, _, _), atom(N) ), ( ck_gs_made(Sto, V, All, K) -> ck_gs_decl(P, n(L, K)) ; true )), ck_gs_vms(L, Vs, vla, P)
@@ -603,7 +608,8 @@ ck_gs_made(Sto, var(N, _, _), All, K) :- ccl_lang(cpp), \+ memberchk(Sto, [stati
     (   member(I, All), nonvar(I), ( I = expr(_, X) ; I = block(X) ), ck_sub_term(C, X), nonvar(C), C = call(id(F), [A|_]), atom(F), F \== memset, \+ sub_atom(F, _, _, _, '.dtor'), ck_sub_term(Y, A), Y == id(N) -> K = init
     ;   member(defer(_, [], B), All), ck_sub_term(Y, B), Y == id(N) -> K = dtor ).
 %% ... AND A VARIABLY MODIFIED TYPE'S (1.6.214; C17 6.8.4.2/2, 6.8.6.1/1): an array, a pointer to one or a typedef whose bound the run time gives, which a switch's label after it passes:
-%% `switch (n) { case 1: ; int a[n]; case 2: ; }' was built, the array's room never made. A goto into one is the lowering's (goto_into_vla)
+%% `switch (n) { case 1: ; int a[n]; case 2: ; }' was built, the array's room never made; a goto past a typedef of one was built too
+ck_gs_vms(L, [var(V, _, _)], vla, P) :- atom(V), sub_atom(V, 0, _, _, '$vtd'), !, ck_gs_decl(P, n(L, vla_typedef)).   % ... C++'s typedef, whose bound a hidden object holds (cpp_td_bounds/5)
 ck_gs_vms(L, Vs, K, P) :- ( is_list(Vs) -> forall(( member(V, Vs), nonvar(V), V = var(_, T, _), ck_gs_vm(T) ), ck_gs_decl(P, n(L, K))) ; true ).
 ck_gs_vm(T) :- compound(T), ( T = arr(B, E) -> ( compound(B), B \= int(_), \+ catch(ccl_const_eval(B, _), _, fail) -> true ; ck_gs_vm(E) ) ; T = ptr(_, E) -> ck_gs_vm(E) ).
 ck_gs_decl(P, W) :- ck_gs_note(decl(P, W)), ( P = [I|_] -> nb_getval('$ck_gs_open', O), nb_setval('$ck_gs_open', [I|O]) ; true ).

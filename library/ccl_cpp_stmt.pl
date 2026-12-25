@@ -412,7 +412,7 @@ cpp_stmt_(Ctx, return(L, cond(C, A, B)), Out) :- nb_getval('$cpp_ret', Ret), Ret
 cpp_stmt_(Ctx, return(L, paren(E)), Out) :- !, cpp_stmt_(Ctx, return(L, E), Out).   % `return (x);': the parentheses spoke to the deduction of a decltype(auto) result alone (0.197)
 cpp_stmt_(_, return(L, nrvo(N)), block([expr(L, assign('=', id(F), int(1))), return(L, id(N))])) :- !, nb_getval('$cpp_ret', Ret), ( Ret == none -> true ; cpp_at_line(L, cpp_value_copied_check(Ret, id(N), local)) ), cpp_nrvo_flag(N, F).   % THE NAMED RETURN VALUE (0.199, cpp_nrvo/3): it is the result already
 cpp_stmt_(_, return(L), _) :- cpp_free_fn_now(F, Ret), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !, cpp_refuse(L, ret_novalue(F)).   % C++: `return;' in a non-void function, `return 5;' in a void one (1.6.76; [stmt.return]/2), each in clang++'s words; the first built nothing, LLVM's words, the second the value dropped
-cpp_stmt_(_, return(L, E), _) :- cpp_free_fn_now(F, Ret), catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), catch(ccl_type_of(E, T0), _, fail), nonvar(T0), T0 \== unknown, \+ ccl_void_typed(T0), \+ cpp_class_of_type(T0, _), !, cpp_refuse(L, ret_value(F)).   % the value's type as the reader's, no walk of it twice
+cpp_stmt_(_, return(L, E), _) :- cpp_free_fn_now(F, Ret), catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), catch(ccl_type_of(E, T0), _, fail), nonvar(T0), T0 \== unknown, \+ ccl_void_typed(T0), \+ cpp_class_of_type(T0, _), \+ cpp_rhs_unsaid(E), !, cpp_refuse(L, ret_value(F)).   % the value's type as the reader's, no walk of it twice
 %% ... AND A LAMBDA WITH NO RESULT TYPE HAS ONE FOR ALL ITS RETURNS (1.6.214; [expr.prim.lambda.closure]/4, [dcl.spec.auto.general]/11): `[] { return; return 1; }' and `[] { return 1; return 1.5; }' built,
 %% in clang++'s words of a lambda; a value of no known type is asked nothing
 cpp_stmt_(Ctx, S, _) :- ( S = return(L), E = none ; S = return(L, E) ), cpp_lam_deduced_now(C), ( E == none -> T = base([], [void]) ; catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T0), _, fail), T0 \== unknown, cpp_decayed(T0, T) ),
@@ -1106,6 +1106,9 @@ cpp_stmts(Ctx, [S|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_block_record(S, 
 %% unit, so half a dozen functions each declaring their own `_ValueType' leave one entry, another function's, whose
 %% own parameter is free: `__libcpp_is_trivially_relocatable<_ValueType>' was then keyed by the unresolved NAME.
 %% Substituted away, the name is gone and every later use is the concrete type this instance resolved it to.
+%% ... A VARIABLY MODIFIED ONE'S BOUND IS EVALUATED WHERE THE TYPEDEF STANDS, ONCE (1.6.214; C17 6.7.8/3, clang++'s too): `typedef int T[n]; n = 9; T a;' made nine elements, each use its own. A
+%% hidden object of each such bound stands before the typedef, and the type names it
+cpp_stmts(Ctx, [typedef(L, Vs0)|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_td_bounds(Vs0, Vs, L, Ds, []), Ds \== [], !, append(Ds, [typedef(L, Vs)|Ss], Ss1), cpp_stmts(Ctx, Ss1, Ts).
 cpp_stmts(Ctx, [typedef(L, Vs)|Ss], Ts) :- !,
     ( nb_getval('$cpp_in_lib', no), member(var(N, T0, _), Vs), atom(N), cpp_type_unknown(T0, W) -> cpp_refuse(L, W) ; true ),   % A BLOCK'S TYPEDEF AND ALIAS OF A NAME THAT NAMES NO TYPE (1.6.64): `using A = x;' was substituted away unasked
     cpp_where(stmt(typedef, L), cpp_vars(none, Vs, Vs1)),
@@ -1197,6 +1200,15 @@ cpp_block_fn_decls(Vs, Ds) :- is_list(Vs), Vs \== [], findall(N-Ps, ( member(V, 
 cpp_self_named(declaration(_, _, _, Vs)) :- is_list(Vs), member(var(N, T0, I), Vs), atom(N), nonvar(I), cpp_has_lambda(I), cpp_names_id(I, N), \+ cpp_has_auto(T0), catch(cpp_type(T0, T), _, fail), ccl_declare(N, T), fail.
 cpp_self_named(_).
 cpp_names_id(E, N) :- compound(E), ( E = id(M), M == N -> true ; E =.. [_|As], member(A, As), cpp_names_id(A, N) ), !.
+cpp_td_bounds([], [], _, Ds, Ds).
+cpp_td_bounds([var(N, T0, I)|Vs0], [var(N, T, I)|Vs], L, Ds0, Ds) :- !, cpp_td_bound(T0, T, L, Ds0, Ds1), cpp_td_bounds(Vs0, Vs, L, Ds1, Ds).
+cpp_td_bounds([V|Vs0], [V|Vs], L, Ds0, Ds) :- cpp_td_bounds(Vs0, Vs, L, Ds0, Ds).
+cpp_td_bound(T, T, _, Ds, Ds) :- \+ compound(T), !.
+cpp_td_bound(arr(B, E0), arr(B1, E), L, Ds0, Ds) :- !, ( cpp_td_runs(B) -> ccl_gensym('$vtd', V), B1 = id(V), UL = base([], [unsigned, long]), Ds0 = [declaration(L, none, UL, [var(V, UL, B)])|Ds1] ; B1 = B, Ds1 = Ds0 ), cpp_td_bound(E0, E, L, Ds1, Ds).
+cpp_td_bound(ptr(Q, E0), ptr(Q, E), L, Ds0, Ds) :- !, cpp_td_bound(E0, E, L, Ds0, Ds).
+cpp_td_bound(T, T, _, Ds, Ds).
+cpp_td_runs(B) :- compound(B), B \= int(_), \+ ( B = id(V), atom(V), sub_atom(V, 0, _, _, '$vtd') ), \+ catch(cpp_const_value(B, _), _, fail),
+    \+ ( catch(( cpp_arg_type(B, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T) ), _, fail), \+ ccl_is_integer(T) ).
 cpp_block_typedefs([], []).
 cpp_block_typedefs([var(N, T, _)|Vs], [N-T|B]) :- atom(N), !, cpp_block_typedefs(Vs, B).
 cpp_block_typedefs([_|Vs], B) :- cpp_block_typedefs(Vs, B).

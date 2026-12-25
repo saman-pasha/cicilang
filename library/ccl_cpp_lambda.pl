@@ -331,7 +331,8 @@ cpp_captures_(Ctx, Caps, Ps, Body, Captures) :-
     (   memberchk(cap(default, D), Caps)
     ->  ( D == '=' -> DK = val ; DK = ref ),
         findall(N-How, ( member(N, Names), \+ memberchk(N-_, Explicit), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(DK, CT, How) ), Implicit)
-    ;   cpp_uncaptured(Ctx, Caps, Body, Names, Explicit, Implicit) ),
+    ;   findall(N-How, ( member(N, Names), sub_atom(N, 0, _, _, '$vtd'), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(val, CT, How) ), Im0),   % a variably modified typedef's bound is taken unasked (1.6.214, cpp_td_bounds/5)
+        findall(N, ( member(N, Names), \+ memberchk(N-_, Im0) ), Names1), cpp_uncaptured(Ctx, Caps, Body, Names1, Explicit, Im1), append(Im0, Im1, Implicit) ),
     append(Explicit, Implicit, Captures).
 %% A LOCAL THAT A LAMBDA WITH NO CAPTURE-DEFAULT NAMES AND CAPTURES NOT IS AN ERROR ([expr.prim.lambda.capture]/7; 1.6.214): `int x = 0; auto l = [] { return x; };' was `use of
 %% undeclared identifier 'x'', and beside a file's object of the name it was that object, with no word. Each use is clang++'s `variable 'x' cannot be implicitly captured in a
