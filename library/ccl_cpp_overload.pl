@@ -22,7 +22,6 @@ cpp_args_fit([P|Ps], [A|As]) :- ( ( P = param(PT, _) ; P = param(PT, _, _) ) -> 
 %% went unseen and `__rep_(std::move(__str.__rep_))' took `__rep(__short)' by arity -- a union into a byte.
 cpp_args_no_clash([], _) :- !.
 cpp_args_no_clash(_, []) :- !.
-cpp_args_no_clash([P|Ps], [A|As]) :- cpp_braced_scalar_arg(P, A, X), !, cpp_args_no_clash([P], [X]), cpp_args_no_clash(Ps, As).   % a scalar's one value in braces (1.6.214)
 cpp_args_no_clash([P|Ps], [A|As]) :-
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_nullptr_param(PT0), \+ cpp_null_arg(A) ),   % a `nullptr_t' parameter takes a null pointer constant or a `nullptr_t' value only
     \+ ( ( P = param(PT0, _) ; P = param(PT0, _, _) ), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_class_of_type(PT, C), cpp_init_arg_class(A, AC), AC \== C, \+ cpp_derives(AC, C),   % a DERIVED class is no clash (0.112); a REFERENCE to a class too (0.115, [over.ics.ref]): read with its reference, the class was never found, and `iota_view<int, int>::__iterator''s hidden friend `operator-' took two filter iterators, so filter_view was a sized_range after `views::iota'

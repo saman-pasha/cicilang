@@ -379,7 +379,7 @@ cpp_cx_value(T, I, I1) :- catch(cpp_class_of_type_of(I, _), _, fail), \+ catch(c
 cpp_cx_value(_, I, I).
 %% AN EVALUATION THAT IS WATCHED, AND WHAT IT SAYS WHERE IT STOPS (1.6.196): the notes that clang++ writes under the error -- the cause at its
 %% line, each call that it stands in, the innermost first, and the declaration that a note names (dr_eval_note/3)
-cpp_eval_watch :- nb_setval('$cpp_eval_why', none), nb_setval('$cpp_eval_faulted', no), nb_setval('$cpp_eval_line', 0), nb_setval('$cpp_eval_callers', []).
+cpp_eval_watch :- nb_setval('$cpp_cxfn_hit', no), nb_setval('$cpp_eval_soft', none), nb_setval('$cpp_eval_why', none), nb_setval('$cpp_eval_faulted', no), nb_setval('$cpp_eval_line', 0), nb_setval('$cpp_eval_callers', []).
 %% ... the whole expression by the evaluator, whose operations note what stops them where the fold of its parts said nothing
 cpp_eval_asked(E) :- nb_getval('$cpp_eval_why', none), catch(cpp_with_ce(cpp_eval_expr(E, [], _)), _, fail).
 cpp_eval_truth(E, B) :- nb_getval('$cpp_eval_why', none), catch(cpp_with_ce(cpp_eval_expr(E, [], V)), _, fail), ( cpp_eval_false(V) -> B = false ; B = true ).
@@ -400,7 +400,7 @@ cpp_unfolded_said(E, L, W) :- nb_current('$cpp_in_lib', no), compound(E), ( cpp_
 %% the array's end built with a warning alone, and `= 1 / 0' was `not lowered yet: global_init(...)'
 cpp_constexpr_scalar(L, base(Q, _), N, I, T) :- is_list(Q), memberchk(constexpr, Q), atom(N), nb_current('$cpp_in_lib', no), compound(I), I \= init(_), catch(cpp_dyn_scalar_type(T), _, fail), ( cpp_eval_lit_term(I) -> I = float(_), cpp_eval_int_type(T) ; true ), !,
     ( T = base(_, S), cpp_eval_int_type(T), \+ I = cast(_, _), cpp_eval_float_term(I) -> E = cast(base([const], S), I) ; E = I ),   % ... and a floating value is asked at the object's own type (1.6.214): `constexpr int c = 1e20;'
-    cpp_eval_watch, ( cpp_eval_asked(E) -> true ; cpp_eval_said(L, Ns) -> ( L == 0 -> cpp_refuse_stmt(with_notes(constexpr_not_constant(N), Ns)) ; cpp_refuse(L, with_notes(constexpr_not_constant(N), Ns)) ) ; true ).
+    cpp_eval_watch, ( cpp_eval_asked(E) -> true ; cpp_eval_soft_first, cpp_eval_said(L, Ns) -> ( L == 0 -> cpp_refuse_stmt(with_notes(constexpr_not_constant(N), Ns)) ; cpp_refuse(L, with_notes(constexpr_not_constant(N), Ns)) ) ; true ).
 cpp_constexpr_scalar(_, _, _, _, _).
 cpp_eval_lit_term(I) :- functor(I, F, 1), memberchk(F, [int, uint, long, ulong, chr, bool, float, str, wstr, u8str, u16str, u32str]).
 %% ... and a constexpr object's constructor that stopped at a fault
@@ -425,11 +425,16 @@ cpp_eval_said_word(null, _, ['dereferencing a null pointer is not allowed in a c
 cpp_eval_said_word(null_field, _, ['cannot access field of null pointer'], []).
 cpp_eval_said_word(throw, _, ['subexpression not valid in a constant expression'], []).
 cpp_eval_said_word(trap(_), _, ['subexpression not valid in a constant expression'], []).
+cpp_eval_said_word(stat(K), _, ['control flows through the definition of a ', K, ' variable'], []).
+cpp_eval_said_word(dfree, _, ['delete of pointer that has already been deleted'], []).
+cpp_eval_said_word(uaf, _, ['read of heap allocated object that has been deleted'], []).
+cpp_eval_said_word(rawnew, L, Ws, Ns) :- ccl_std_at_least(20) -> Ws = ['cannot allocate untyped memory in a constant expression; use \'std::allocator<T>::allocate\' to allocate memory of type \'T\''], Ns = [] ; cpp_eval_said_word(dyn, L, Ws, Ns).
+cpp_eval_said_word(dyn, _, ['dynamic memory allocation is not permitted in constant expressions until C++20'], []).
 cpp_eval_said_word(leak, _, ['allocation performed here was not deallocated'], []).
 
 cpp_eval_said_word(nonconst(N), L, W, Ns) :- nb_current('$ccl_src_file', F), integer(L), catch(ccl_nc(id(N), F, L, [n(_, _, W)|Ns0]), _, fail), !, findall(n(DL, Ws), member(n(_, DL, Ws), Ns0), Ns).   % by its declaration: `function parameter 'a' with unknown value ...' (1.6.196)
 cpp_eval_said_word(nonconst(N), L, ['read of non-const variable ''', N, ''' is not allowed in a constant expression'], [n(decl(N, L), ['declared here'])]).
-cpp_eval_said_word(nce(F), _, Ws, Tail) :- ( catch('$cpp_ncl'(F), _, fail) -> catch('$cpp_nclw'(F, K, S, At), _, fail) ; cpp_eval_inst_text(F, S) -> K = function ; catch('$cpp_ncew'(F, K, S), _, fail) -> true ; cpp_ita_declared(F, F0, _) -> K = function, atomic_list_concat(FPs, '.', F0), last(FPs, S) ; K = function, S = F ), ( K == cxctor -> Ws = ['undefined constructor ''', S, ''' cannot be used in a constant expression'] ; Ws = ['non-constexpr ', K, ' ''', S, ''' cannot be used in a constant expression'] ),
+cpp_eval_said_word(nce(F), _, Ws, Tail) :- ( catch('$cpp_ncl'(F), _, fail) -> catch('$cpp_nclw'(F, K, S, At), _, fail) ; cpp_eval_inst_text(F, S) -> K = function ; catch('$cpp_ncew'(F, K, S), _, fail) -> true ; sub_atom(F, B9, _, _, '.dtor.'), sub_atom(F, 0, B9, _, C9), catch(cpp_class_bare(C9, S9), _, fail) -> K = function, atom_concat('~', S9, S) ; cpp_ita_declared(F, F0, _) -> K = function, atomic_list_concat(FPs, '.', F0), last(FPs, S) ; K = function, S = F ), ( K == cxctor -> Ws = ['undefined constructor ''', S, ''' cannot be used in a constant expression'] ; Ws = ['non-constexpr ', K, ' ''', S, ''' cannot be used in a constant expression'] ),
     ( nonvar(At) -> ( At = at(HF, _), HF \== none -> Tail = [n(At, ['declared here'])] ; Tail = [] ) ; cpp_eval_fn_line(F, DL) -> Tail = [n(DL, ['declared here'])] ; Tail = [] ).   % a header's function in its header
 cpp_eval_fn_line(F, L) :- ( '$cpp_ownfn'(F, function(L, _, _, _, _, _, _)) ; '$cpp_out'(F, function(L, _, _, _, _, _, _)) ), integer(L), L > 0, !.
 cpp_eval_fn_line(F, L) :- catch('$cpp_ncel'(F, L), _, fail), !.

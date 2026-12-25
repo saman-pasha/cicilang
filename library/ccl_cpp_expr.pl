@@ -2171,7 +2171,6 @@ cpp_braced_lvalue(PT0, X) :- nonvar(X), X \= init(_), nb_getval('$cpp_in_lib', n
 cpp_list_misfits(F, As) :- atom(F), \+ catch('$cpp_lib'(F), _, fail), \+ catch('$cpp_tmpl'(F, _, _), _, fail), findall(Ps, catch('$cpp_fn'(F, _, Ps, _, _), _, fail), Pss), Pss = [_|_], \+ ( member(Ps, Pss), \+ cpp_list_misfit(Ps, As, _, _) ).
 %% ... an lvalue of the class in braces for an rvalue reference to it ([dcl.init.list]/3.9; 1.6.214): `k({a})' over `k(A &&)' bound a, with no word
 cpp_list_misfit([P|_], [A|_], PT, A) :- nonvar(A), A = init([item([], X)]), cpp_param_type_of(P, PT), cpp_braced_lvalue(PT, X), !.
-cpp_list_misfit([P|_], [A|_], PT, A) :- cpp_braced_scalar_arg(P, A, X), \+ \+ cpp_braced_scalar_words(P, X, _), !, cpp_param_type_of(P, PT).
 cpp_list_misfit([P|Ps], [A|As], T, A1) :- ( nonvar(A), A = init(Is), ( Is = [_, _|_] ; Is = [item([], X)], nonvar(X), X = init([_|_]) ), cpp_param_type_of(P, PT0), catch(cpp_type(PT0, PT), _, fail), catch(cpp_braced_scalar_type(PT), _, fail), \+ PT = ref(_, _), \+ PT = rref(_, _) -> T = PT, A1 = A ; cpp_list_misfit(Ps, As, T, A1) ).
 %% ... and of the program's template that its arguments deduce not (1.6.196; [temp.deduct.call]): `t(3)' over `template <class T> void t(T *)' was
 %% `not lowered yet: cannot_deduce('T')' at no line

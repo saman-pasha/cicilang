@@ -154,6 +154,7 @@ ir_rc_weave(KVs, [M|Ms], [M|Ws]) :- ir_rc_weave(KVs, Ms, Ws).
 %% a function that the check refuses is one whose error waits, and the check goes on at the next; the scope is the file's again
 ck_fn_checked(L, _, Name, Ps, Body) :- ir_rc_on, nb_current('$cpp_rc_errs', [_|_]), ck_sub_term(X, Body), nonvar(X), X = '$refused'(_), !,   % a body that the desugaring refused has clang's errors, and the safe part no word of it
     nb_setval('$ck_fn', Name), nb_setval('$ck_line', L), ( catch(\+ \+ ck_form_errors(Name, L, Ps, Body), E, true) -> true ; true ), ( nonvar(E), ir_rc_through(E) -> throw(E) ; true ).   % ... but its form is clang's own matter: a name declared twice, a jump, a label, a case (1.6.214)
+ck_fn_checked(_, _, Name, _, _) :- ir_rc_on, atom(Name), catch('$cpp_cxfn_err'(Name), _, fail), !.   % ... nor of a constexpr function with a fault of its own (1.6.214, cpp_cxfn_said/2)
 ck_fn_checked(_, _, '$cpp_ginit', _, _) :- ir_rc_on, nb_current('$cpp_rc_errs', [_|_]), !.   % ... nor of the function that makes the unit's globals, of which one that is refused is gone, its address a pointer that nothing is behind (1.6.214)
 ck_fn_checked(L, Ret, Name, Params, Body) :- ir_rc_on, !, nb_getval('$ccl_scope', S0), length(S0, D),
     ( catch(\+ \+ ck_function(L, Ret, Name, Params, Body), E, true) -> true ; E = error(not_lowered(phase(check)), where(Name, line(L))) ),
@@ -1205,13 +1206,11 @@ dr_en_after(tok(id, X, _)) :- memberchk(X, ['__attribute__', '__attribute']).
 %% ... D the braces closed on the way back; `same' looks no further than the block, and the parameters of a body's function
 dr_en_decl(Rs, N, D, M, L0) :- dr_en_decl(Rs, none, N, D, M, L0).
 dr_en_decl([T|Rs], Nx, N, D, M, L0) :-
-    (   T = tok(id, N, L1), D =:= 0, dr_en_after(Nx), \+ dr_en_valued(Rs), \+ dr_en_heads(Nx, Rs), dr_en_declares(Rs) -> L0 = L1
+    (   T = tok(id, N, L1), D =:= 0, dr_en_after(Nx), dr_en_declares(Rs) -> L0 = L1
     ;   T = tok(p, '}', _) -> D1 is D + 1, dr_en_decl(Rs, T, N, D1, M, L0)
     ;   T = tok(p, '{', _), D > 0 -> D1 is D - 1, dr_en_decl(Rs, T, N, D1, M, L0)
     ;   T = tok(p, '{', _), M == same -> Rs = [tok(p, ')', _)|_], dr_en_params(Rs, 0, Ps), dr_en_decl(Ps, none, N, 0, params, L0)
     ;   dr_en_decl(Rs, T, N, D, M, L0) ).
-dr_en_heads(tok(p, '{', _), [tok(kw, W, _)|_]) :- memberchk(W, [struct, union, class, enum, namespace]).   % (a tag before its braces is no object)
-dr_en_valued([tok(p, X, _)|Rs]) :- ( X == '=' -> true ; memberchk(X, ['*', '&', '-', '+', '!', '~']), dr_en_valued(Rs) ).   % `= &v;' names a value (1.6.214)
 dr_en_params([T|Rs], D, [T|Ps]) :- ( T = tok(p, ')', _) -> D1 is D + 1 ; T = tok(p, '(', _) -> D1 is D - 1 ; D1 = D ), ( D1 =:= 0 -> Ps = [] ; dr_en_params(Rs, D1, Ps) ).
 %% the name before which Rs stands, the last token first, is a declarator's: its statement or its parameter begins a declaration; not a value's
 %% operand, `int *q = &p;' (1.6.214)
@@ -1363,7 +1362,7 @@ cpp_rc_variant_(declare(L0, base(Q, [C])), L, K, Ns, ['$refused'(L0, K), declare
 cpp_rc_variant_(declare(L0, base(Q, [class(Ky, N, Bs, Ms)])), _, K, [], ['$refused'(L0, K), declare(L0, base(Q, [class(Ky, N, Bs1, Ms)]))]) :- nb_current('$cpp_rc_badbase', b(B)), nb_setval('$cpp_rc_badbase', none),   % a class whose base is at fault stands without it
     findall(X, ( member(X, Bs), \+ ( X = base(_, B0), ( catch(cpp_base_key(B0, B1), _, fail) -> true ; B1 = B0 ), ( B1 == B ; catch(cpp_base_name(B1, B), _, fail) ) ) ), Bs1), Bs1 \== Bs, !.
 cpp_rc_variant_(I, _, K, Ns, ['$refused'(L0, K)]) :- arg(1, I, L0), cpp_rc_item_names(I, Ns).
-cpp_rc_item(I, Js) :- \+ cpp_rc_on, !, cpp_item_check(I), cpp_item_seen(I), cpp_item(I, Js).
+cpp_rc_item(I, Js) :- \+ cpp_rc_on, !, cpp_item_check(I), cpp_item_seen(I), cpp_item(I, Js), cpp_cxfn_after(I, Js, _).
 cpp_rc_item(I, ['$refused'(L, K)]) :- nb_getval('$cpp_in_lib', no), cpp_def_scope_fault(I, L, W), !, cpp_rc_lined(error(not_lowered(W), where(file, line(L))), L, E), cpp_rc_err(E, [], K).   % a definition out of no scope, with nothing of it said or made
 cpp_rc_item(declaration(L, _, B, [var(N, T, I)]), Js) :- atom(N), nb_current('$cpp_rc_first', at(L0, B0, Sd)), L0 == L, B0 == B, cpp_rc_after_comma(L, N), !, cpp_rc_undeclare(N, T),   % ... a later name of the declaration that the item before this one refused, which is none (1.6.214)
     ( I == none -> Js = [] ; Sd == said -> Js = [] ; nb_setval('$cpp_rc_first', at(L, B, said)), cpp_rc_lined(error(not_lowered(fault(['expected '';'' after top level declarator'])), where(file, line(L))), L, E), cpp_rc_err(E, [], K), Js = ['$refused'(L, K)] ).
@@ -1375,7 +1374,7 @@ cpp_rc_item(I, Js) :- cpp_rc_unk(I, [], I1, Fs, Ns), Fs \== [], !, cpp_rc_unk_fn
     cpp_rc_unk_registry(I, I1), nb_getval('$cpp_poison', Ps0), cpp_rc_poison(Ns),
     ( Ns \== [], I1 = function(L1, S1, R1, N1, Pz1, V1, block(Ss1)) -> cpp_rc_err(silent, Ns, K1), I2 = function(L1, S1, R1, N1, Pz1, V1, block([expr(L1, '$refused'(K1))|Ss1])) ; I2 = I1 ),   % (a parameter of one, in its function's body)
     ( Gs \== [], I1 = declaration(_, _, _, [var(Nf, Tf, _)]) -> Js1 = [], ( catch(ccl_gdeclared(Nf, _), _, fail) -> ccl_gdeclare([Nf-Tf]) ; true ) ; cpp_rc_item(I2, Js1) ), nb_getval('$cpp_poison', Ps1), subtract(Ns, Ps0, Nw), subtract(Ps1, Nw, Ps2), nb_setval('$cpp_poison', Ps2), cpp_rc_poison(Gs), append(Rs, Js1, Js).
-cpp_rc_item(I, Js) :- cpp_rc_warns(Ws), catch(( cpp_item_check(I), cpp_item(I, Js0) ), E, true), ( var(E) -> true ; nb_setval('$cpp_warns', Ws) ), cpp_rc_item_(E, I, Js0, Js), cpp_item_seen(I).
+cpp_rc_item(I, Js) :- cpp_rc_warns(Ws), catch(( cpp_item_check(I), cpp_item(I, Js00) ), E, true), ( var(E) -> cpp_cxfn_after(I, Js00, Js0) ; Js0 = Js00, nb_setval('$cpp_warns', Ws) ), cpp_rc_item_(E, I, Js0, Js), cpp_item_seen(I).
 cpp_rc_after_comma(L, N) :- nb_getval('$ccl_src_file', F), ( ccl_line_plain(L, F, L1) -> true ; L1 = L ), catch(dr_en_toks(F, Ts), _, fail), append(Pre, [tok(id, N, L2)|_], Ts), integer(L2), L2 >= L1, !, reverse(Pre, Rs), cpp_rc_past_stars(Rs, [tok(p, ',', _)|_]).
 cpp_rc_past_stars([tok(p, X, _)|Rs], R) :- memberchk(X, ['*', '&', '&&']), !, cpp_rc_past_stars(Rs, R).
 cpp_rc_past_stars(Rs, Rs).
@@ -2045,7 +2044,6 @@ dr_en_member_line(CL, N, L) :- nb_current('$ccl_mlines', Ls), findall(X, ( membe
 dr_en_member_line(L, _, L).
 %% ... the first `template < ... > struct C' of the file, its head's tokens and the line of its name (1.6.214)
 dr_en_tmpl_head(F, C, Hd, L) :- dr_en_toks(F, Ts), append(Pre, [tok(kw, K, _), tok(id, C, L)|_], Ts), memberchk(K, [struct, class, union]), last(Pre, tok(p, '>', _)), reverse(Pre, Rs), append(Hd0, [tok(kw, template, _)|_], Rs), reverse(Hd0, Hd), !.
-dr_en_class_line(F, C0, L) :- dr_local_class(C0, _, _), !, dr_class_at(F, C0, _, _, L, _).   % (a block's, 1.6.214)
 dr_en_class_line(F, C0, L) :- dr_en_class_name(C0, C), dr_en_toks(F, Ts), append(_, [tok(kw, K, _), tok(id, C, L), tok(_, X, _)|_], Ts), memberchk(K, [struct, class, union]), memberchk(X, ['{', ':', final]), !.
 %% ... the line of a class, of a data member in its braces, and of its deleted constructor or destructor (1.6.214)
 dr_en_part_line(line(L), _, L) :- integer(L).

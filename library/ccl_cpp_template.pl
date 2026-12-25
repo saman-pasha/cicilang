@@ -820,12 +820,12 @@ cpp_inst_no_base(T, final_base(X)) :- catch(cpp_class_of_type(T, X), _, fail), !
 cpp_inst_no_base(T, fault([W])) :- catch(ccl_resolve_type(T, R), _, fail), ( ( ccl_is_arith(R) ; memberchk(R, [ptr(_, _), ref(_, _), rref(_, _), arr(_, _), fn(_, _, _), base(_, [void])]) ) -> W = 'base specifier must name a class' ; R = base(_, [union(_, _)]), W = 'unions cannot be base classes' ).
 %% ... a member's, `mutable T a;' over a reference or a const type ([dcl.stc]/9) and the rest
 cpp_inst_mutable(member(_, N, _), Ms0, member(T, _, _), W) :- memberchk(mutable(N), Ms0), ( ( T = ref(_, _) ; T = rref(_, _) ) -> W = fault(['\'mutable\' cannot be applied to references']) ; cpp_type_const(T), W = mutable_const ).
-cpp_inst_member_fault(member(T0, N, Bits), _, W) :- atom(N), ( T0 = base(Q, _), is_list(Q), memberchk(static, Q) -> K = static ; K = field ),
+cpp_inst_member_fault(member(T0, N, Bits), Ms0, W) :- atom(N), ( T0 = base(Q, _), is_list(Q), memberchk(static, Q) -> K = static ; K = field ),
     (   cpp_neg_bound_type(T0) -> W = neg_array(N)
     ;   cpp_inst_type_fault(T0, N, W0) -> W = W0
     ;   T0 = arr(X0, _), cpp_inst_expr_fault(X0, W0) -> W = W0
     ;   cpp_inst_scoped_fault(T0, W0) -> W = W0
-    ;   \+ T0 = ptr(_, _), \+ T0 = ref(_, _), \+ T0 = rref(_, _), cpp_inst_made(T0, T, W0), ( nonvar(W0) -> W = W0 ; cpp_inst_no_field(K, T, N, Bits, W) ) ), !.
+    ;   \+ T0 = ptr(_, _), \+ T0 = ref(_, _), \+ T0 = rref(_, _), cpp_inst_made(T0, T, W0), ( nonvar(W0) -> W = W0 ; \+ cpp_inst_own_nested(T, Ms0), cpp_inst_no_field(K, T, N, Bits, W) ) ), !.
 cpp_inst_member_fault(method(_, _, R, _, Ps, _, _), _, W) :- ( cpp_inst_result_fault(R, W) -> true ; cpp_inst_params_fault(Ps, W) ), !.
 cpp_inst_member_fault(ctor(_, _, Ps, _, _), _, W) :- cpp_inst_params_fault(Ps, W), !.
 cpp_inst_member_fault(typedef(_, Vs), _, W) :- is_list(Vs), member(var(N, T, _), Vs), ( cpp_inst_type_fault(T, N, W) -> true ; cpp_inst_scoped_fault(T, W) ), !.
@@ -846,6 +846,8 @@ cpp_inst_ref_fault(T, N, W) :- ( cpp_inst_type_fault(T, N, W) -> true ; T = base
 cpp_inst_declared(N, K, T, fault(['\'', N, '\'', K, A, '\''])) :- atom(N), ir_type_aka(T, A).
 cpp_inst_result_fault(R, fault(['function cannot return ', K, ' type \'', A, '\''])) :- ( R = arr(_, _) -> K = array ; R = fn(_, _, _), K = function ), ir_type_aka(R, A).
 cpp_inst_params_fault(Ps, fault(['argument may not have \'', A, '\' type'])) :- is_list(Ps), member(P, Ps), compound(P), arg(1, P, T), T = base(_, [void]), \+ ( Ps = [_], T = base([], _), arg(2, P, anon), fail ), ir_type_aka(T, A), !.
+%% ... an array of the template's own nested class, `struct Node { ... }; Node ns[N];', by the name that the class's own words have (1.6.214): `field has incomplete type 'Node'', a valid class
+cpp_inst_own_nested(T0, Ms) :- ( T0 = arr(_, T) -> true ; T = T0 ), T = base(_, [typedef(N)]), atom(N), is_list(Ms), member(nested(base(_, [E])), Ms), compound(E), ( E = class(_, N1, _, Ns) ; E = struct(N1, Ns) ; E = union(N1, Ns) ), N1 == N, is_list(Ns), !.
 %% ... an object of a type that none has
 cpp_inst_no_field(K, T, _, _, W) :- T = base(_, [void]), !, ir_type_aka(T, A), ( K == static -> W = fault(['variable has incomplete type \'', A, '\'']) ; W = fault(['field has incomplete type \'', A, '\'']) ).
 cpp_inst_no_field(field, T, _, _, fault(['data member instantiated with function type \'', A, '\''])) :- T = fn(_, _, _), !, ir_type_aka(T, A).

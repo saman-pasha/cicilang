@@ -2070,7 +2070,7 @@ ccl_bb(L, T) :- ( ccl_lang(cpp), findall(W, ccl_bb_word(L, T, W), Ws), Ws \== []
 ccl_bb_word(L, T, W) :- integer(L), ccl_bb_bad(T, B), ccl_prog_text, catch(once(ccl_bb_words(B, '__size_t\' (aka \'unsigned long', W)), _, fail).
 ccl_bb_bad(T, B) :- compound(T), ( T = arr(B0, E) -> ( \+ B0 = int(_), B0 \== none, B = B0 ; ccl_bb_bad(E, B) ) ; ( T = ptr(_, E) ; T = ref(_, E) ; T = rref(_, E) ) -> ccl_bb_bad(E, B) ; T = fn(_, Ps, _), is_list(Ps), member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ccl_bb_bad(PT, B) ).
 ccl_bb_words(B, TT, W) :- ( B == nullptr -> A = 'std::nullptr_t', K = value ; B = str(Cs) -> length(Cs, N0), N is N0 + 1, atomic_list_concat(['const char[', N, ']'], A), K = value ; ccl_type_of(B, T0), T0 \== unknown, ccl_unref(T0, T1), ( T1 = base(Q1, S1) -> subtract(Q1, [const, constexpr, static], Q2), T = base(Q2, S1) ; T = T1 ), ccl_resolve_type(T, R), ccl_bb_kind(R, K), ir_type_aka(T, A) ),
-    ( K == conv -> W = ['conversion from \'', A, '\' to \'', TT, '\' is not allowed in a converted constant expression'] ; W = ['value of type \'', A, '\' is not implicitly convertible to \'', TT, '\''] ).
+    ( K == conv -> W = ['conversion from \'', A, '\' to \'', TT, '\' is not allowed in a converted constant expression'] ; ( sub_atom(TT, _, _, _, '\' (aka \'') -> Q = '\')' ; Q = '\'' ), W = ['value of type \'', A, '\' is not implicitly convertible to \'', TT, Q] ).   % (the aka's own end, at the word's)
 %% ... and of an enumerator whose enumeration has a written type, or is a scoped one ([dcl.enum]/5)
 ccl_enum_conv(L, E) :- ccl_lang(cpp), nb_current('$ccl_enum_fit', f(B, _)), B \== none, E \= int(_), ccl_prog_text, \+ ccl_use_in_tmpl, catch(( ir_type_aka(B, TT), once(ccl_bb_words(E, TT, W)) ), _, fail), ccl_here(F, _), ccl_enum_nth(Q), ccl_refuse_on(F, L, W, Q).
 ccl_bb_kind(R, conv) :- ccl_is_float(R), !.
@@ -7069,10 +7069,11 @@ ccl_cr_tdef(function(_, S, R, N, Ps, V, B), TPs, N, tfn(Ts, S, R, Ps1, V)) :- at
 %% function's parameters' types, the line of each default
 ccl_cr_thead(declare(_, base(_, [S])), K, N) :- compound(S), ( S = class(K0, N, _, _) ; S = struct(N, _), K0 = struct ; S = union(N, _), K0 = union ), !, ( atom(N) -> K = class ; N = tmpl(_, _), K = spec(K0) ).
 ccl_cr_thead(typedef(_, [var(N, _, _)]), alias, N) :- atom(N), !.
-ccl_cr_thead(declaration(_, _, _, [var(N, T, _)]), K, N) :- atom(N), !, ( T = fn(_, Ps, _) -> ccl_ool_types_plain(Ps, Ts), K = fn(Ts) ; K = var ).
-ccl_cr_thead(function(_, _, _, N, Ps, _, _), fn(Ts), N) :- atom(N), !, ccl_ool_types_plain(Ps, Ts).
+ccl_cr_thead(declaration(_, _, _, [var(N, T, _)]), K, N) :- atom(N), !, ( T = fn(R, Ps, _) -> ccl_ool_types_plain(Ps, Ts), K = fn([r(R)|Ts]) ; K = var ).
+ccl_cr_thead(function(_, _, R, N, Ps, _, _), fn([r(R)|Ts]), N) :- atom(N), !, ccl_ool_types_plain(Ps, Ts).
 ccl_cr_thead(nested(B), K, N) :- ccl_cr_thead(declare(0, B), K, N).
-ccl_cr_head(K, N, TPs0, P, L, F) :- findall(X, ( member(X, TPs0), X = tparam(_, _, _) ), TPs), TPs \== [], length(TPs, C),
+ccl_cr_head(K0, N, TPs0, P, L, F) :- findall(X, ( member(X, TPs0), X = tparam(_, _, _) ), TPs), TPs \== [], length(TPs, C),
+    ( K0 = fn(Ts) -> findall(Kd, member(tparam(Kd, _, _), TPs), Kds), K = fn([h(Kds)|Ts]) ; K = K0 ),   % (two function templates that differ in a parameter's type, `EnIf<IsPtr<T>::value, int>::type = 0' and its opposite, are two, [temp.over.link]/6)
     findall(D, ( member(tparam(_, N1, D0), TPs), ( D0 == none -> D = none ; ccl_cr_tp_line(F, L, N1, DL), D = at(DL, F) ) ), Ds1),
     (   K = spec(_) -> ( member(at(DL1, _), Ds1) -> ccl_refuse_on(F, DL1, ['default template argument in a class template partial specialization']) ; true )
     ;   ( ccl_nm_get('$ccl_crs', N, Es) -> true ; Es = [] ), ( member(e(P, thead(K, Ds0), L0, F0), Es) -> true ; Ds0 = none ),
