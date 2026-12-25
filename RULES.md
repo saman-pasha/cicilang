@@ -9904,14 +9904,32 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   that the driver reads the chains of; an own header's #error has them too. AN ANGLE #include OF A FILE THAT ONLY THE
   INCLUDING FILE'S DIRECTORY HOLDS is clang's `error: 'beside.h' file not found with <angled> include; use "quotes"
   instead`, in the file (`dr_missing_include/2`) and in its own header; it was a fatal error in the file and no word in
-  the header. Found by a probe beside the Mac's headers. AND C'S FILE READS IT AFTER THE ERROR (1.6.187; clang's
-  Preprocessor::LookupFile, which finds it, says the error and reads it; `pp_angle_beside/4`, `dr_angle_beside/1`): the file's own
-  `#include <N>` of a file that only its directory holds is read as `"N"`, the error said before the read's own words, and the
-  header's errors follow it -- the build stopped at the error, and a fault of the header said nothing. The store keeps no read of
+  the header. Found by a probe beside the Mac's headers. AND IT IS READ AFTER THE ERROR (1.6.187; clang's
+  Preprocessor::LookupFile, which finds it, says the error and reads it; `pp_angle_beside/5`): as `"N"`, the error among the other
+  words in the text's order, the header's own errors after it -- the build stopped at the error, and a fault of the header said
+  nothing; an own header's, C++'s and `-E`'s too since 1.6.218, which stopped there, and until it the file's error was said before
+  every other word. The store keeps no read of
   such a file, as none of a file whose run said a #warning: a read that it serves runs no preprocessor, and a second build said no
-  error and built (`ccl_read_whole/2`'s keep). A program's own header's is
-  the header's stop still, `-E`'s the run's, and C++'s the build's stop at the error (Not done). `test/c/angbeside/`, the driver
-  gate's check. (1.6.170, 1.6.187)
+  error and built (`ccl_read_whole/2`'s keep). `test/c/angbeside/`, the driver
+  gate's check. (1.6.170, 1.6.187, 1.6.218)
+- ... AND A NAME WHOSE FIRST OR LAST CHARACTERS ARE NO LETTER AND NO DIGIT IS CORRECTED (1.6.218; clang's
+  Preprocessor::LookupHeaderIncludeOrImport; `pp_missing_found/4`): `#include " own.h"`, `<stdio.h >`, `"own.h;"` and `<"own.h">`
+  look the name up without them, and where it is there the error is `' own.h' file not found, did you mean 'own.h'?` and that file
+  is read; it was a fatal error. A name that ends with a space or a dot has `non-portable path to file 'own.h '; specified path
+  contains trailing whitespace [-Wnonportable-include-path]` (`trailing dot`) whatever it finds (`pp_inc_trailing/3`);
+  `__has_include` and `#embed` say neither. `test/c/group196/A/inctypo1.c`, `inctypo2.cpp`. (1.6.218)
+- THE NOTES OF A NAME THAT MACROS WRITE (1.6.218; C17 6.10.2/4; `pp_inc_chain/1`): each word of a computed #include that finds no
+  file -- the fatal error, the two above and the trailing space's -- has `expanded from macro 'N'` for each macro that its first
+  token came through, the outermost first and one of an argument before the macro that takes it, then clang's
+  `<scratch space>:N: note: expanded from here` where the name stands in `<...>` or a `#` made it. After a library header, whose
+  expansions its kept read does not hold, that last note is not said. `inctypo1.c`, `inctypo3.c`, `inctypo4.c`. (1.6.218)
+- `#include_next` IN THE PROGRAM'S FILE ITSELF IS AN #include (1.6.218; clang's Preprocessor::getIncludeNextStart, which gives no
+  place to start from there; `pp_primary_file/1`, `ccl_pp_prescan/1`): with its warning it searches the file's own directory
+  first. `#include_next "own.h"` beside own.h was `fatal error: 'own.h' file not found`, a program that clang builds.
+  `test/c/group196/A/incnext1.c`. (1.6.218)
+- AN ERROR THAT -E's OR -M's RUN GOES ON FROM (1.6.218; `dr_preprocess/2`), an #error, an empty file name or the angled include's:
+  -M wrote its rule, said nothing and exited 0, and `-E -o FILE` left its file; -M says the errors, and either exits 1 and -E's
+  `-o` file is not written, as clang removes it.
 - ... AND UNDER -E (1.6.179; `pp_do_include/6`'s branch of `'$pp_e_top'`; the driver gate's check over five forms): a header of the
   program's own -- by the file's #include, two levels down, by `-include` and by `-imacros` -- whose #include finds nothing is
   clang's `fatal error: 'X.h' file not found` at the header's line, and an angle #include of a file beside it the angled

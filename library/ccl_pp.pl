@@ -75,7 +75,7 @@ pp_hash_strays(Ts, Ts).
 pp_hash_strays_([], []).
 pp_hash_strays_([T|Ts], [U|Us]) :- ( T = tok(p, P, L), memberchk(P, ['#', '##']) -> U = tok(other, 0'#, L) ; U = T ), pp_hash_strays_(Ts, Us).
 ccl_pp_run(Path, Top, Tokens, Files) :-
-    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_entered_own', []), ccl_log_open('$pp_skips'), nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), ( nb_current('$ccl_reading', [_|_]) -> true ; nb_setval('$pp_angle_beside', []) ), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
+    ccl_ensure_globals, pp_reset, nb_setval('$pp_top', Top), ( Top == yes -> pp_depth_reset, nb_setval('$pp_scratch', 2), nb_setval('$pp_scratch_date', no), nb_setval('$pp_entered_own', []), ccl_log_open('$pp_skips'), nb_setval('$pp_skipped', []), nb_setval('$pp_skipped_of', Path), nb_setval('$pp_lits', []), pp_streams_reset ; true ),   % a top run's depth and its spliced files from its start (0.310), and its own headers' tokens (1.6.196)
     nb_setval('$ccl_hash', punct),                                                   % the run lexes in the preprocessor's mode: `#' a punctuator, a number as spelled
     ( once(catch(pp_include_file(Path, Out, []), E, true)) -> true ; E = failed ),
     nb_setval('$ccl_hash', line), nb_setval('$pp_top', no),
@@ -98,7 +98,8 @@ pp_new_specs([], _, []).
 pp_new_specs([S|Ss], Seen, New) :- ( memberchk(S, Seen) -> New = New1, Seen1 = Seen ; New = [S|New1], Seen1 = [S|Seen] ), pp_new_specs(Ss, Seen1, New1).
 %% the includes a file names, their headers read and their macros made ready, in the file's order; the cold library
 %% headers among them first read by processes of their own, where there are two or more (0.188; ccl_cold_headers_read/2)
-ccl_pp_prescan(Path) :- pp_source(Path, Lines), pp_prescan_specs(Lines, Specs0), findall(S, ( member(S0, Specs0), ( S0 = system(_) -> ccl_angle_local(S0, Path, S) ; S = S0 ) ), Specs), pp_own_nested(Specs, Path, Nested),   % one that `<...>' finds in a user's directory is no library's, read by a process of its own for nothing (1.6.218)
+ccl_pp_prescan(Path) :- pp_source(Path, Lines), pp_prescan_specs(Lines, Specs0), ( nb_current('$ccl_reading', [_|_]) -> Specs1 = Specs0 ; findall(S, ( member(S0, Specs0), ( S0 = next(S) -> true ; S = S0 ) ), Specs1) ),   % an #include_next of the program's file is an #include (1.6.218, pp_primary_file/1)
+    findall(S, ( member(S0, Specs1), ( S0 = system(_) -> ccl_angle_local(S0, Path, S) ; S = S0 ) ), Specs), pp_own_nested(Specs, Path, Nested),   % one that `<...>' finds in a user's directory is no library's, read by a process of its own for nothing (1.6.218)
     findall(S, ( member(nest(S, _), Nested), S = system(_) ), NSs), append(Specs, NSs, Cold), ccl_cold_headers_read(Cold, Path), pp_prescan_ready(Specs, Path), pp_nested_ready(Nested).
 pp_prescan_specs([], []).
 pp_prescan_specs([line(_, A)|Ls], Specs) :-
@@ -2514,8 +2515,8 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
     ;   pp_computed_codes(R1, ECs), pp_inc_name(ECs, Spec0), Cmp0 = yes, pp_computed_extra(R1, ECs, L) ),
     !,
     pp_current_file(From), ( nb_current('$pp_regions', [_|_]), pp_says(From) -> pg_region_include(L, From) ; true ),
-    ( How == next -> Spec1 = next(Spec0) ; ccl_angle_local(Spec0, From, Spec1) ),   % the program's own header that `<...>' finds in a user's directory, read as a quoted one (1.6.182)
-    ( pp_angle_beside(Spec1, From, L, N0) -> Spec = local(N0), Cmp = yes ; Spec = Spec1, Cmp = Cmp0 ),   % ... and one that only the file's own directory holds, after its error (1.6.187)
+    ( How == next, \+ pp_primary_file(From) -> Spec1 = next(Spec0) ; ccl_angle_local(Spec0, From, Spec1) ),   % the program's own header that `<...>' finds in a user's directory, read as a quoted one (1.6.182)
+    ( Cmp0 == yes -> pp_inc_chain(Ns) ; Ns = [] ), pp_inc_trailing(Spec0, L, Ns), ( pp_angle_beside(Spec1, From, L, Ns, Spec) -> Cmp = yes ; Spec = Spec1, ( How == next, Spec1 \= next(_) -> Cmp = yes ; Cmp = Cmp0 ) ),   % ... and one that only the file's own directory holds, after its error (1.6.187)
     ( nb_getval('$pp_top', yes), pp_spec_system(Spec) -> pp_ftm_at_include(Spec) ; true ),   % the program's configuration at each system #include (0.214, 0.215)
     (   ccl_resolve_include(Spec, From, Path)
     ->  pp_hier_note(Spec0, Spec, From, L, Path), pp_note_written(Spec, Path),   % the name that the #include writes, for --system-header-prefix (1.6.177, ccl_sys_prefix/1)
@@ -2528,7 +2529,7 @@ pp_do_include(Rest, How, Body, L, Out0, Out) :-
                                         ( Spec = local(_), ccl_own_header(Path) -> pp_own_include(Path, L), Out1 = Out ; pp_lib_include(Spec, Path, L, Cmp, Out1, Out) )   % ... in the run that asks the feature-test macros, its directives alone (pp_ftm_find/1)
         ;   pp_once_in(Path) -> Out0 = Out
         ;   nb_setval('$pp_mt_line', L), ( nb_current('$pp_e_top', T2), T2 \== none -> pp_e_include(From, L, Path, Out0, Out) ; pp_include_file(Path, Out0, Out) ) )
-    ;   ( Cmp0 == yes, pp_word_macro(R1, MT, MF, ML) -> nb_setval('$pp_inc_macro', im(From, L, MF, ML, MT)) ; true ), fail   % the macro that writes a name that no directory holds, for clang's note (1.6.218, dr_inc_macro_note/2)
+    ;   ( Ns == [] -> true ; nb_setval('$pp_inc_macro', im(From, L, Ns)) ), fail   % the macro that writes a name that no directory holds, for clang's note (1.6.218, dr_inc_macro_note/2)
     ;   nb_current('$pp_own_text', yes) -> pp_missing_words(Spec0, From, K, M), pp_own_stop(From), ( K == fatal -> throw(error(pp_fatal(M, here(From, L)), _)) ; throw(error(refusal(M, here(From, L)), _)) )   % nowhere, in the program's own header: the build stops at the header's line (1.6.170, pp_missing_words/4)
     ;   nb_getval('$pp_top', yes) -> ( catch(pp_missing_words(Spec0, From, fatal, _), _, fail) -> nb_setval('$pp_top_lost', yes) ; true ), pp_inc_text(Cmp, Spec, Body, Text), Out0 = [tok(pp, Text, L)|Out]      % nowhere: the reader says `missing'
     ;   pp_dep_missing(Spec0) -> Out0 = Out   % -MG: a file that no directory holds is a file that the build makes (1.6.183)
@@ -2546,6 +2547,16 @@ pp_do_include(Rest, _, _, L, Out, Out) :- ( ( nb_getval('$pp_top', yes) ; pp_cur
 pp_angle_open(R1, L) :- ccl_rc_on, pp_word_macro(R1, N, NF, NL), !, pp_current_file(F), pp_warn_note(F, L, ['expected \'>\''], error, notes([t(F, L, 'to match this \'<\''), t(NF, NL, N)])).
 pp_angle_open(_, L) :- pp_dir_refuse(L, noted('expected \'>\'', 'to match this \'<\'')).
 pp_word_macro(R1, NT, NF, NL) :- pp_word(R1, W, R2), W \== [], pp_ws(R2, []), atom_codes(N, W), catch(pp_macro_place(N, NF, NL), _, fail), atomic_list_concat(['expanded from macro \'', N, '\''], NT).
+%% THE NOTES OF A COMPUTED NAME (1.6.218): the macros that its first token came through, the outermost first -- its hide set, turned
+%% round --, and the line of clang's scratch space that holds a name in `<...>', which clang writes there, or one that `#' made
+pp_inc_chain(Ns) :- nb_current('$pp_inc_first', K0-[h(T, HS)|_]), findall(N, ( member(N, HS), \+ sub_atom(N, 0, 1, _, '$') ), [N1|Ms]), foldl(pp_inc_chain_, Ms, N1-[N1], _-Cs),
+    findall(t(F, L, W), ( member(N, Cs), catch(pp_macro_place(N, F, L), _, fail), atomic_list_concat(['expanded from macro \'', N, '\''], W) ), Ns0), Ns0 \== [], !,
+    ( T = tok(p, '<', _) -> pp_scratch(1) ; true ), nb_getval('$pp_scratch', K), ( integer(K), integer(K0), K > K0 -> K1 is K + 1, append(Ns0, [t('<scratch space>', K1, 'expanded from here')], Ns) ; Ns = Ns0 ).
+pp_inc_chain([]).
+pp_inc_chain_(M, I-Cs0, M-Cs) :- ( pp_macro(M, _, B), memberchk(tok(id, I, _), B) -> Cs = [M|Cs0] ; append(Cs0, [M], Cs) ).   % a macro of M's body stands inside M, one of its argument before it
+%% AN #include_next OF THE PROGRAM'S FILE ITSELF IS AN #include (1.6.218; clang's getIncludeNextStart, which gives no place to start
+%% from there): it searches the file's own directory first, `#include_next "own.h"' beside own.h, which was no file to it
+pp_primary_file(F) :- ( nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_]) ; pp_e_top_file(F) ), !.
 %% ... what stands past the name that a macro makes: clang's extra tokens, with the note of the macro (1.6.204)
 pp_computed_extra(R1, ECs, L) :- ( pp_says(F), ( ECs = [0'"|C1] -> D = 0'" ; ECs = [0'<|C1], D = 0'> ), append(_, [D|T0], C1) -> ( pp_ws(T0, []) -> true
     ;   pp_word_macro(R1, NT, NF, NL) -> pp_warn_note(F, L, ['extra tokens at end of #include directive'], ' [-Wextra-tokens]', note(NF, NL, NT))
@@ -2616,17 +2627,24 @@ pp_once_key(P, K) :- ( atom(P), catch(absolute_file_name(P, K0), _, fail) -> K =
 %% 'beside.h' file not found with <angled> include; use "quotes" instead', in the file and in its own header: clang reads the
 %% file after the error, and the build stops here at the error
 pp_missing_words(Spec0, From, K, M) :- pp_spec_name(Spec0, N),
-    (   Spec0 = system(_), pp_beside(From, N) -> K = error, atomic_list_concat(['''', N, ''' file not found with <angled> include; use "quotes" instead'], M)
+    (   pp_missing_found(Spec0, From, _, M) -> K = error
     ;   K = fatal, atomic_list_concat(['''', N, ''' file not found'], M) ).
+%% ... AND A NAME WHOSE FIRST OR LAST CHARACTERS ARE NO LETTER AND NO DIGIT, `#include " own.h"', `<stdio.h >', `"own.h;"' (1.6.218;
+%% Preprocessor::LookupHeaderIncludeOrImport): the name without them is looked up, and where it is there the error is `' own.h' file not
+%% found, did you mean 'own.h'?' and that file is read. A name that ends with a space or a dot has its warning whatever it finds
+pp_missing_found(system(N), From, local(N), M) :- pp_beside(From, N), !, atomic_list_concat(['''', N, ''' file not found with <angled> include; use "quotes" instead'], M).
+pp_missing_found(Spec, From, Spec1, M) :- ( Spec = next(S) -> Spec1 = next(S1) ; S = Spec, Spec1 = S1 ), S =.. [K, N], atom_codes(N, Cs0), pp_drop_until_alnum(Cs0, Cs1), reverse(Cs1, Rs1), pp_drop_until_alnum(Rs1, Rs2), reverse(Rs2, Cs), Cs \== Cs0, Cs \== [],
+    atom_codes(N1, Cs), S1 =.. [K, N1], ccl_resolve_include(Spec1, From, _), atomic_list_concat(['''', N, ''' file not found, did you mean \'', N1, '\'?'], M).
+pp_drop_until_alnum([C|Cs], Ds) :- \+ ( C >= 0'0, C =< 0'9 ; C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ), !, pp_drop_until_alnum(Cs, Ds).
+pp_drop_until_alnum(Cs, Cs).
+pp_inc_trailing(Spec, L, Ns) :- ( ( Spec = next(S) -> true ; S = Spec ), S =.. [_, N], atom(N), ( atom_concat(_, ' ', N) -> W = whitespace ; atom_concat(_, '.', N), W = dot ) -> ( pp_says(F) -> pp_warn_noted(F, L, ['non-portable path to file \'', N, '\'; specified path contains trailing ', W], ' [-Wnonportable-include-path]', Ns) ; true ) ; true ).
+pp_warn_noted(F, L, Ws, Fl, Ns) :- ( Ns == [] -> pp_warn(F, L, Ws, Fl) ; pp_warn_note(F, L, Ws, Fl, notes(Ns)) ).
 pp_beside(From, N) :- atom(From), atom(N), file_directory_name(From, D), atomic_list_concat([D, '/', N], P), exists_file(P).
-%% ... AND THE FILE'S OWN `#include <N>' OF A FILE THAT ONLY ITS DIRECTORY HOLDS IS READ AS `"N"' AFTER THE ERROR (1.6.187; clang's
-%% Preprocessor::LookupFile, which finds it, says the error and reads it): the error is the driver's, '$pp_angle_beside', said before
-%% the read's own (dr_angle_beside/1), and the header's errors follow it -- the build stopped at the error, and `int x = ;' in the
-%% header said nothing. A program's own header's is the header's stop still (pp_missing_words/4), -E's the run's. C++'s goes on
-%% as C's since 1.6.196, a header's own top run keeping the file's list
-pp_angle_beside(system(N), From, L, N) :- nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_]), \+ ( nb_current('$pp_e_top', T), T \== none ),
-    \+ nb_current('$pp_own_text', yes), \+ ccl_resolve_include(system(N), From, _), pp_beside(From, N), !,
-    ( nb_current('$pp_angle_beside', B0), is_list(B0) -> true ; B0 = [] ), nb_setval('$pp_angle_beside', [b(From, L, N)|B0]).
+%% ... AND SUCH AN #include IS READ AFTER ITS ERROR (1.6.187; clang's Preprocessor::LookupFile, which finds the file, says the error and
+%% reads it), in the file, in an own header, in C++ and under -E since 1.6.218: the error stands among the other words in the text's
+%% order, `int x = ;' in the header after it. The build stopped at an own header's, and the file's was said before every other word
+pp_angle_beside(Spec, From, L, Ns, Spec1) :- ( nb_current('$pp_e_top', T), T \== none -> atom(From), ccl_own_header(From) ; nb_getval('$pp_top', yes), nb_getval('$pp_stack', [_]), \+ nb_current('$pp_own_text', yes) -> true ; pp_streaming, ccl_rc_on ), \+ ccl_resolve_include(Spec, From, _), pp_missing_found(Spec, From, Spec1, M), !,
+    ( ( ccl_rc_on ; nb_current('$pp_spelled_out', yes) ) -> pp_warn_noted(From, L, [M], error, Ns) ; throw(pp_error(L, M)) ).   % ... among the other words, in the text's order (1.6.218)
 %% ... the #include lines from the file down to the header that stops the run, the file's first, for clang's `In file included
 %% from' lines before the header's error (dr_own_chain/1): the run stops before the reader has the unit that the driver reads
 %% the chains of
@@ -2855,7 +2873,7 @@ pp_inc_text(no, _, Body, Text) :- !, atom_codes(Text, [35|Body]).
 pp_inc_text(yes, Spec, _, Text) :- ccl_spec_text(Spec, ST), ( Spec = next(_) -> D = '#include_next ' ; D = '#include ' ), atom_concat(D, ST, Text).
 %% A COMPUTED NAME (C17 6.10.2/4): the operand macro-replaced and spelled, a space only where white space stood, as clang
 %% and gcc join `<' NAME `>' (0.211: a space between every two tokens, and `#define SYS <stdint.h>' named ` stdint . h ')
-pp_computed_codes(R1, ECs) :- atom_codes(A, R1), ( ccl_lex_atom_marked(A, 0, Ts, _) -> true ; Ts = [] ), pp_expand_marked(Ts, Es), pp_spell_marked(Es, ECs).
+pp_computed_codes(R1, ECs) :- atom_codes(A, R1), ( ccl_lex_atom_marked(A, 0, Ts, _) -> true ; Ts = [] ), ( nb_current('$pp_scratch', K0) -> true ; K0 = 0 ), pp_expand_marked(Ts, Es), nb_setval('$pp_inc_first', K0-Es), pp_spell_marked(Es, ECs).
 %% C23's (and C++26's) `#embed "file" [limit(N)] [prefix(toks)] [suffix(toks)] [if_empty(toks)]': the resource's bytes
 %% as a comma-separated list of integers where the directive stood -- in the user's file and in a header alike, since
 %% the bytes ARE the meaning and the reader has no node for one. The name resolves as an #include's does (a quoted

@@ -798,7 +798,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
     nb_setval('$ccl_top_missing', none), nb_setval('$ccl_macro_file', no),
     ccl_rc_begin, ( nb_current('$ccl_why', yes) -> nb_setval('$ccl_goon', no) ; nb_setval('$ccl_goon', yes) ),   % the read goes on after an error of the program's C file (1.6.196, ccl_rc_on/0)
     (   dr_catch(ccl_read_whole(F, AST), E1, (nb_setval('$dr_own_due', yes), dr_read_stopped(F, E1), fail))   % the read's notes about its error (1.6.185); a missing header before it (1.6.186)
-    ->  dr_remember_expansions(AST), dr_note_includes(F, AST), dr_angle_beside(F), dr_own_text(F), ( dr_pp_now(AST, Options) -> dr_pp_upto(F, AST), ( dr_missing_first(F, AST, ML0), dr_words_due(AST, ML0, _) -> ( nb_current('$pp_warnings', PWs) -> exclude(dr_pp_past_stop, PWs, PWs1), nb_setval('$pp_warnings', PWs1) ; true ) ; dr_pp_warnings ) ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
+    ->  dr_remember_expansions(AST), dr_note_includes(F, AST), dr_own_text(F), ( dr_pp_now(AST, Options) -> dr_pp_upto(F, AST), ( dr_missing_first(F, AST, ML0), dr_words_due(AST, ML0, _) -> ( nb_current('$pp_warnings', PWs) -> exclude(dr_pp_past_stop, PWs, PWs1), nb_setval('$pp_warnings', PWs1) ; true ) ; dr_pp_warnings ) ; true ),   % said among the lowering's where it lowers (1.6.120, dr_pp_merge/4)
         (   nb_setval('$ccl_goon', no), dr_missing_first(F, AST, ML), dr_words_before(F, AST, ML), dr_missing_include(F, AST) -> Objs = Objs1      % an #include of the program's file that finds no file stops the build (1.6.22)
         ;   dr_own_header_stop(AST) -> Objs = Objs1        % a header of the program's own that no read takes whole stops it (1.6.36)
         ;   memberchk(ast, Options), \+ dr_read_faulty -> ccl_presumed_tree(F, AST, PAST0), ccl_plain_lines(PAST0, PAST), writeq(PAST), nl, Objs = Objs1   % at #line's lines, as the doors' tree (1.6.162); a file with errors has -fsyntax-only's words and no tree (1.6.214, dr_read_faulty/0)
@@ -849,7 +849,7 @@ dr_unread_notes(_, _).
 %% directive is one that the build meets, in no group that a conditional skips
 %% a read that stopped at the error E: what the preprocessor has to say, then the missing #include that comes before the stop, or the
 %% stop's words with the read's notes about them (written once, 1.6.196: the read's own throw, and a stop that the lowering waited for)
-dr_read_stopped(F, E) :- nb_setval('$ccl_goon', no), dr_angle_beside(F), ( nb_current('$dr_own_due', yes) -> nb_setval('$dr_own_due', no), dr_pp_upto(F, none), dr_own_text(F) ; true ), dr_pp_warnings, dr_soft_say(F, none), nb_setval('$dr_later_said', no),
+dr_read_stopped(F, E) :- nb_setval('$ccl_goon', no), ( nb_current('$dr_own_due', yes) -> nb_setval('$dr_own_due', no), dr_pp_upto(F, none), dr_own_text(F) ; true ), dr_pp_warnings, dr_soft_say(F, none), nb_setval('$dr_later_said', no),
     ( dr_read_missing(F) -> true ; dr_read_folds(F, E, before), dr_report(F, E), dr_read_folds(F, E, after), dr_stop_then_missing(E) ).
 dr_missing_first(_, unit(Is), L) :- nb_current('$pp_lib_missing', m(P, _, _)), !, ( catch(dr_top_include_line(P, L0), _, fail) -> true ; L0 = 0 ), ( member(I, Is), dr_missing_in(I, L1, missing(_)) -> L is min(L0, L1) ; L = L0 ).
 dr_missing_first(F, unit(Is), L) :- atom(F), member(I, Is), dr_missing_in(I, L, missing(_)), !.
@@ -857,13 +857,13 @@ dr_missing_first(F, unit(Is), L) :- atom(F), member(I, Is), dr_missing_in(I, L, 
 dr_soft_say(F, Up) :- ( nb_current('$ccl_soft', Es0), Es0 = [_|_] -> nb_setval('$ccl_soft', []), reverse(Es0, Es), nb_setval('$dr_ut_said', none), forall(( member(E, Es), ( integer(Up) -> E = error(R, W), ( R = said(Ws), memberchk(err(_, L, _, _), Ws) ; R = refusal(_, here(_, L)) ; R = refusal2(_, _, here(_, L)) ; W = here(_, L) ), integer(L), L < Up ; true ) ), dr_report(F, E)) ; true ).
 dr_missing_include(_, unit(Is)) :- nb_current('$pp_lib_missing', m(P, L, N)), ( catch(dr_top_include_line(P, L0), _, fail) -> true ; L0 = 0 ), \+ ( member(I, Is), dr_missing_in(I, L1, missing(_)), L1 < L0 ), !, dr_fatal(P, L, ['''', N, ''' file not found']).   % a library header's own (1.6.196, pp_lib_missing/3)
 dr_missing_include(F, unit(Is)) :- member(I, Is), dr_missing_in(I, L, missing(N)), !,
-    (   I = include(_, system(_), _), catch(pp_beside(F, N), _, fail) -> dr_error(F, L, ['''', N, ''' file not found with <angled> include; use "quotes" instead'])   % one that the file's own directory holds (1.6.170, pp_missing_words/4)
+    (   I = include(_, Spec, _), catch(pp_missing_found(Spec, F, _, W), _, fail) -> dr_error(F, L, [W])   % one that the file's own directory holds (1.6.170, pp_missing_words/4)
     ;   dr_fatal(F, L, ['''', N, ''' file not found']), dr_inc_macro_note(F, L), dr_fw_missing_note(F, L, N) ).
 %% ... AND A FRAMEWORK THAT HOLDS NO SUCH HEADER (1.6.175; clang's Preprocessor::LookupFile): `note: did not find header 'H.h' in
 %% framework 'Fw' (loaded from 'DIR')' at the #include's place, under the file's, an own header's and -E's words alike
 dr_fw_missing_note(F, L, N) :- ( atom(N), catch(ccl_framework_missing(N, Fw, H, D), _, fail) -> dr_note_line(F, L, ['did not find header ''', H, ''' in framework ''', Fw, ''' (loaded from ''', D, ''')']) ; true ).
 dr_fw_missing_note_m(F, L, M) :- dr_inc_macro_note(F, L), ( atom(M), atom_concat('''', R, M), atom_concat(N, ''' file not found', R) -> dr_fw_missing_note(F, L, N) ; true ).
-dr_inc_macro_note(F, L) :- ( nb_current('$pp_inc_macro', im(F0, L, MF, ML, MT)), catch(( absolute_file_name(F0, A), absolute_file_name(F, B) ), _, fail), A == B -> dr_note_line(MF, ML, [MT]) ; true ).   % `#include NAME', the note of the #define (1.6.218)
+dr_inc_macro_note(F, L) :- ( nb_current('$pp_inc_macro', im(F0, L, Ns)), catch(( absolute_file_name(F0, A), absolute_file_name(F, B) ), _, fail), A == B -> forall(member(t(NF, NL, NT), Ns), dr_note_line(NF, NL, [NT])) ; true ).   % `#include NAME', the note of the #define (1.6.218)
 %% A HEADER OF THE PROGRAM'S OWN THAT ITS PREPROCESSED READ TOO STOPS IN STOPS THE BUILD AT THE HEADER'S LINE (1.6.36):
 %% `syntax error: could not read this item', the file's own words, under the header's name -- the read of the header
 %% that the program includes, or of one that such a header includes. The raw read stops at what C takes and the reader
@@ -919,10 +919,7 @@ dr_include_spec(S, Spec) :- string_codes(S, Cs0), dr_skip_blank(Cs0, [0'#|Cs1]),
 dr_cond_directive(S) :- string_codes(S, Cs0), dr_skip_blank(Cs0, [0'#|Cs1]), dr_skip_blank(Cs1, Cs2), member(W, [`if`, `else`, `elif`, `endif`]), append(W, _, Cs2), !.
 %% the lines between a stop and the directive hold no token: blank, or a line comment's
 dr_no_tokens_between(F, N, LI) :- dr_file_lines(F, Ss), forall(( between(N, LI, I), I > N, I < LI, nth1(I, Ss, S) ), ( string_codes(S, Cs0), dr_skip_blank(Cs0, Cs), ( Cs == [] ; append(`//`, _, Cs) ) )).
-dr_missing_beside(F, system(N)) :- catch(pp_beside(F, N), _, fail).
-%% ... AND AN ANGLE #include THAT ONLY THE FILE'S DIRECTORY HOLDS, WHICH THE READ TOOK AS A QUOTED ONE (1.6.187, pp_angle_beside/4)
-dr_angle_beside(F) :- ( nb_current('$pp_angle_beside', B0), is_list(B0) -> reverse(B0, Bs) ; Bs = [] ), nb_setval('$pp_angle_beside', []),
-    forall(member(b(_, L, N), Bs), dr_error(F, L, ['''', N, ''' file not found with <angled> include; use "quotes" instead'])).
+dr_missing_beside(F, Spec) :- catch(pp_missing_found(Spec, F, _, _), _, fail).
 dr_missing_in(include(L, Spec, missing), L, missing(N)) :- ( Spec = next(S) -> true ; S = Spec ), ( S = system(N) ; S = local(N) ), !.
 dr_unread_in(include(L, _, file(P, unreadable, _)), L, unread(P)) :- !.
 dr_unread_in(include(L, _, file(P, _, partial(unit(Js), line(Ln), _))), L, X) :- !, ( X = stopped(P, Ln) ; member(J, Js), dr_unread_in(J, _, X) ).
@@ -955,9 +952,10 @@ dr_preprocess(F, Options) :-   % ... its literals, numbers, digraphs and alterna
     (   memberchk(deps(K, print), Options) -> dr_deps_text(F, K, Deps, Options, Codes)   % -M and -MM: make's rule of the file, not its text (1.6.183)
     ;   memberchk(dump_macros, Options) -> catch(pp_dump_macros(Codes), _, Codes = [])   % -dM: the macros at the file's end (1.6.126)
     ;   dr_dd_text(Tokens, Options, Codes) ),
-    ( memberchk(deps(_, print), Options) -> nb_setval('$pp_warnings', []) ; catch(pp_cmdline_warns, _, true), nb_getval('$pp_e_chains', ECs), nb_setval('$dr_inc_chains', ECs), nb_setval('$dr_e_lead', last(F)), dr_pp_warnings, nb_setval('$dr_e_lead', none) ),   % -E's #warning and pragma messages, as clang's -E says them, and -M's none (1.6.184)
+    ( memberchk(deps(_, print), Options) -> ( nb_current('$pp_warnings', PWs0) -> include(dr_pp_error, PWs0, PWs) ; PWs = [] ), nb_setval('$pp_warnings', PWs) ; catch(pp_cmdline_warns, _, true) ),   % -E's #warning and pragma messages, as clang's -E says them, and -M's none (1.6.184), an error of the run alone (1.6.218)
+    nb_getval('$pp_e_chains', ECs), nb_setval('$dr_inc_chains', ECs), nb_setval('$dr_e_lead', last(F)), nb_getval('$dr_errors', NE0), dr_pp_warnings, nb_setval('$dr_e_lead', none), nb_getval('$dr_errors', NE1), ( NE1 > NE0 -> Bad = yes ; Bad = no ),
     (   memberchk(deps(_, print), Options), memberchk(dep_file(O), Options) -> ( Stop == none -> write_file_from_codes(O, Codes) ; true )   % ... to -MF's file
-    ;   memberchk(out(O), Options) -> ( Stop == none -> write_file_from_codes(O, Codes) ; true )
+    ;   memberchk(out(O), Options) -> ( Stop == none, Bad == no -> write_file_from_codes(O, Codes) ; true )   % none where the run said an error, as clang removes it (1.6.218)
     ;   memberchk(deps(_, print), Options), Stop \== none -> true   % ... and no rule where a file was not found, as clang's
     ;   atom_codes(A, Codes), write(A) ),
     ( Stop == none -> true ; dr_pp_thrown(F, Stop) ).

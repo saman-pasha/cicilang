@@ -10,4 +10,6 @@ int u(void) { struct w { int a; } p, *q = &p; int *r = p; struct v { int k; } z,
   p = 3;
   return p.b; }
 struct done { int a; }; int k(void) { enum e { AA } p = AA; return p + sizeof(struct done[]); }
-int m(int k) { enum e { BB, CC } p = BB; int *q = p; p->a; return sizeof(struct w[]) + sizeof(struct later[]); }
+int m(int k) { enum e { BB, CC } p = BB; int *q = p; p->a;
+  return sizeof(struct w[]) +
+    sizeof(struct later[]); }

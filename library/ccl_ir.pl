@@ -7372,7 +7372,7 @@ ir_noproto_defined(F) :- nb_current('$ir_noproto_defs', Ds), memberchk(F, Ds).
 %% definitions are noted as they are lowered ('$ir_seen_fns', a name's s(Name, Type, Line, Kind), the newest first): the call
 %% takes the newest prototype among them, or, where none has one, no prototype -- a K&R definition's count among them;
 %% a name that the file declares nowhere before the call, a header's, keeps the table's type
-ir_seen_fn_type(N, Ps, Var, Ps, Var) :- nb_current('$ccl_rc_kept', Ks), memberchk(N-_, Ks), !.   % the first declaration's, where a later one clashes (1.6.218, ccl_redef_keep/2)
+ir_seen_fn_type(N, Ps0, Var0, Ps, Var) :- nb_current('$ccl_rc_kept', Ks), memberchk(N-T, Ks), !, ( T = fn(_, Ps, Var) -> true ; Ps = Ps0, Var = Var0 ).   % the first declaration's, where a later one clashes (1.6.218, ccl_redef_keep/2)
 ir_seen_fn_type(N, _, _, Ps, Var) :- ccl_lang(c), ccl_nm_get('$ir_seen_fns', N, Ss), findall(P-V, member(s(N, fn(_, P, V), _, _), Ss), Es), Es \== [], !,
     (   member(P1-V1, Es), V1 \== q(false, [noproto]) -> Ps = P1, Var = V1
     ;   ccl_redef_lib_type(N, fn(_, P3, V3)), V3 \== q(false, [noproto]) -> Ps = P3, Var = V3   % a library header's prototype before them (1.6.218): `double sqrt();' after <math.h>, whose sqrt(4) was handed an int
