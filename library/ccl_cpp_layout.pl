@@ -34,7 +34,12 @@ cpp_pod_mark(C, D0, D) :- ( '$cpp_nonpod'(C) -> append(D0, ['$nonpod'], D) ; D =
 %% it, the argument stayed the call, keyed by its spelling (`ratio.1.callidpow10idfw'), and `ratio''s `__static_gcd' of
 %% unfolded terms made instances without end: every `std::chrono::hh_mm_ss', and with it `std::format' of a duration. Such
 %% a member is left as written in a first record, resolved, and the record put again (cpp_register_class_).
-cpp_member_types_now(C, Ms, Ns, Later) :- ( member(member(T, _, _), Ms), cpp_type_names_call(C, T) -> Later = yes, Ns = Ms ; cpp_member_types(Ms, Ns0), Later = no, cpp_keep_unfolded(Ms, Ns0, Ns) ).
+cpp_member_types_now(C, Ms0, Ns, Later) :- cpp_calls_now(Ms0, C, Ms), ( member(member(T, _, _), Ms), cpp_type_names_call(C, T) -> Later = yes, Ns = Ms ; cpp_member_types(Ms, Ns0), Later = no, cpp_keep_unfolded(Ms, Ns0, Ns) ).
+%% ... a program's class's member whose type calls no function of the class has it now (1.6.214): `struct S { R r; decltype(r.size()) n; auto get() { return n; } };' deduced get over
+%% the written type, `not lowered yet: auto_result(S)'
+cpp_calls_now([], _, []).
+cpp_calls_now([member(T0, N, W)|Ms], C, [member(T, N, W)|Ns]) :- \+ cpp_lib_class(C), ( cpp_has_call(T0) -> D = T0 ; cpp_mentions_typedef(T0, TN), '$cpp_ctype'(C, TN, D), cpp_has_call(D) ), \+ cpp_own_called(D, C), catch(cpp_type(T0, T), error(not_lowered(_), _), fail), \+ cpp_has_call(T), !, cpp_calls_now(Ms, C, Ns).
+cpp_calls_now([M|Ms], C, [M|Ns]) :- cpp_calls_now(Ms, C, Ns).
 %% ... AND ONE WHOSE BOUND DOES NOT FOLD BEFORE THE FUNCTIONS ARE WALKED (1.6.214): `constexpr int f(int a) { return a + 1; } struct L { static constexpr int k = f(4); int a[k]; int b[f(2)];
 %% };', a static constexpr array's element, a record's member and a class object's conversion as the bound laid the array out with NO element, with no word, and each store went past the
 %% object: every class is registered first, and a constexpr function is evaluated from its walked body. Such a member is left as written, and settled where the class's own item is walked
@@ -1266,6 +1271,18 @@ cpp_object_held(B, stmt_expr(block([expr(0, assign('=', id(Tmp), X)), expr(0, P)
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
 cpp_held_root(member(B, F), X, V, member(P, F)) :- !, cpp_held_root(B, X, V, P).
 cpp_held_root(X, X, V, V) :- ( X = call(_, _) -> true ; X = cond(_, _, _) ).
+%% ... and there each of the program's members of a deduced result that a member's type does not wait for yet, `decltype(st()) k; auto get() { return k; }' (1.6.214): the class's
+%% functions are declared again after its record
+cpp_members_early(Ms, C) :- cpp_lib_class(C), !, cpp_declare_members(Ms, C).
+cpp_members_early(Ms, C) :- findall(M, ( member(M, Ms), \+ cpp_auto_method(M) ), Ps), cpp_declare_members(Ps, C), findall(M, ( member(M, Ms), cpp_auto_method(M) ), As), cpp_autos_early(As, C).
+cpp_auto_method(method(_, _, R, _, _, _, _)) :- cpp_auto_result(R).
+cpp_autos_early([], _).
+cpp_autos_early([M|Ms], C) :- nb_getval('$ccl_scope', S0), ( catch(cpp_declare_members([M], C), error(not_lowered(_), _), fail) -> true ; nb_setval('$ccl_scope', S0) ), cpp_autos_early(Ms, C).
+%% ... a type that calls a function of the class
+cpp_own_called(T, C) :- ck_sub_term(X, T), nonvar(X), X = call(id(F), _), '$cpp_sfn_pre'(C, F), !.
+%% ... THOSE OF THE PROGRAM'S CLASS WITH A TYPE OF THEIR OWN BEFORE THE MEMBERS, whose deduced results read them (1.6.214): `struct S { static int k; auto get() const { return k; } };' was
+%% `not lowered yet: auto_result(S)'
+cpp_statics_early(Ss, C) :- findall(N-T, ( \+ cpp_lib_class(C), member(N-T, Ss), \+ cpp_has_auto(T), \+ cpp_own_called(T, C) ), Es), cpp_declare_statics(Es, C).
 cpp_declare_statics([], _).
 cpp_declare_statics([N-T0|Ss], C) :- atomic_list_concat([C, '.', N], Name), ( cpp_has_auto(T0), catch(cpp_with_gvar(gv(smem(C, N), inline), cpp_static_auto(C, N, T0, T1)), error(not_lowered(_), _), fail) -> T = T1 ; \+ cpp_has_auto(T0), \+ cpp_lib_class(C), catch(cpp_in_class(C, cpp_type(T0, T2)), error(not_lowered(_), _), fail) -> T = T2 ; T = T0 ), ccl_declare(Name, T), cpp_declare_statics(Ss, C).   % ITS TYPE THROUGH THE TEMPLATE ROAD (0.115): `static constexpr std::string_view yes{...}' resolved by the table alone named the instance's struct with no class registered, and `Words::yes.size()' stayed a raw member call (`staticsv.cpp'); the PROGRAM's classes only -- every library class's statics instantiated at its registration took std::format past 3.5 GB   % an `auto' static takes its initializer's type where it can here (cpp_static_auto)
 cpp_class(C, Cls) :- '$cpp_cls'(C, Cls), !.

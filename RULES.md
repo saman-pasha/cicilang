@@ -13873,6 +13873,19 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   aggregate, where they were `no conversion from 'int' to 'S'`. A candidate's note says `cannot bind base class object`
   for a reference that binds no temporary alone, or in a copy-initialization; any other is `no known conversion from 'B'
   to 'const D'`. `parencast1.cpp` to `parencast3.cpp`, `copycast3.cpp`, `basenote1.cpp`. (1.6.214)
+- A MEMBER'S TYPE BY decltype OF A MEMBER DECLARED BEFORE IT, AND A sizeof OF ONE (1.6.214; [class.mem.general]/6,
+  [dcl.type.decltype]/1, [expr.prim.id.general]/4; `ccl_member_decltypes/2` in `ccl_make_class/6`): `struct S { int r;
+  decltype(r) i; };` was `not lowered yet: decltype_unknown`, valid C++11, and `char b[sizeof(d)];` of a class
+  template's `T *d` was the size of a local `d` of the function that asked the instance, with no word. In the program's
+  text the read writes the name alone as the member's type, and one in an expression as a place of that type that
+  nothing evaluates; a nested class's members, a member type, a width, an enumerator and a static member's initializer
+  too. `sizeof(S::a)` and `decltype(S::a)` of a plain struct name its member (`cpp_plain_scoped/3`). `mdecl1.cpp`,
+  `mdecl2.cpp`, `msize1.cpp`, `msize2.cpp`. (1.6.214)
+- A MEMBER FUNCTION'S DEDUCED RESULT READS THE CLASS'S STATIC MEMBERS AND EACH MEMBER'S TYPE (1.6.214;
+  [dcl.spec.auto]/11; `cpp_statics_early/2`, `cpp_calls_now/3`, `cpp_members_early/2`): `struct S { static int k; auto
+  get() const { return k; } };` was `not lowered yet: auto_result(S)` in every version, the static members declared
+  after the functions, and so was one over a member whose type calls, `decltype(r.size()) n;`. `sdecl1.cpp`,
+  `mdecl2.cpp`. (1.6.214)
 - A PACK IS LESS SPECIALIZED THAN EACH PARAMETER THAT IT STANDS FOR, AND AN RVALUE REFERENCE TO A PARAMETER THAN AN
   LVALUE ONE (1.6.214; [temp.deduct.partial]/8, /9 and /11; `cpp_partial_packs/5`, `cpp_partial_cv_ok/3`): `h(1)` over
   `h(T...)` and `h(T)`, and over an lvalue `a(x)` of `a(T &&)` and `a(T &)` and `s(y)` of `s(T &&)` and `s(const T &)`,

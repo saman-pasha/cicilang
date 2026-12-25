@@ -143,7 +143,7 @@ cpp_signature_holds_(F, TPs, Ps, _, [], As, _) :- nb_getval('$cpp_in_lib', no), 
 cpp_signature_holds_(F, TPs, Ps, Var, Explicit, As, B) :-
     cpp_arity_holds(F, Ps, Var, As),
     \+ ( Explicit \== [], nb_getval('$cpp_in_lib', no), catch(cpp_explicit_misfits(TPs, Explicit, _, _), _, fail) ), ( cpp_bind_explicit(TPs, Explicit, B0) -> true ; cpp_trace(sig_failed(F, explicit)), fail ),          % each step names itself when it FAILS (a refusal says why; a failure said nothing, and looked like no candidate at all)
-    cpp_explicit_skip(Ps, TPs, B0, PsD),   % A PARAMETER WHOSE TEMPLATE PARAMETERS ARE ALL GIVEN EXPLICITLY TAKES NO PART IN DEDUCTION ([temp.deduct.call]/4; 0.115): its argument converts, as libc++ 18's `__vformat_to_n<format_context>(..., make_format_args(...))' hands an arg store to `basic_format_args<_Context>'
+    cpp_explicit_skip(Ps, As, TPs, B0, PsD),   % A PARAMETER WHOSE TEMPLATE PARAMETERS ARE ALL GIVEN EXPLICITLY TAKES NO PART IN DEDUCTION ([temp.deduct.call]/4; 0.115): its argument converts, as libc++ 18's `__vformat_to_n<format_context>(..., make_format_args(...))' hands an arg store to `basic_format_args<_Context>'
     cpp_open_packs(TPs, B0, Os0), cpp_args_agree(F, PsD, As, TPs, B0), ( cpp_deduce_args_checked(PsD, As, TPs, B0, B1) -> b_setval('$cpp_open_packs', Os0) ; b_setval('$cpp_open_packs', Os0), cpp_trace(sig_failed(F, deduce(B0))), fail ),
     ( cpp_bind_defaults(TPs, B1, B2) -> true ; cpp_trace(sig_failed(F, defaults(B1))), fail ), cpp_vbinds_typed(TPs, B2, B),   % a value parameter's argument of its type, whatever bound it: given, deduced, a default (0.199)
     ( cpp_all_bound(TPs, Ps, B) -> true ; cpp_trace(sig_failed(F, unbound(B))), fail ),   % A PARAMETER TYPE STILL NAMING A TEMPLATE PARAMETER after deduction and the defaults is no candidate ([temp.deduct]: deduction failed): an argument the deduction could not type left `reverse_iterator<_Up>' free, and the acceptance step instantiated it on the free name -- 147,000 flattens to the cap (the C++23 optional probe)
@@ -641,12 +641,12 @@ cpp_pack_elem(ref(_, base(Q, [typedef(P)])), AT, P, arr(K, E)) :- ccl_resolve_ty
     cpp_strip_quals(E0, EQ, E1), subtract(EQ, Q, EQ1), cpp_with_quals(EQ1, E1, E).
 cpp_pack_elem(T, AT, P, E) :- cpp_match(T, AT, [tparam(type, P, none)], [], Bk), memberchk(P-E, Bk).
 cpp_pack_param_in(T, TPs, P) :- member(tparam(pack, P, _), TPs), cpp_names_in(T, P), !.
-cpp_explicit_skip([], _, _, []).
-cpp_explicit_skip([P|Ps], TPs, B0, [Q|Qs]) :-
+cpp_explicit_skip([], _, _, _, []).
+cpp_explicit_skip([P|Ps], As, TPs, B0, [Q|Qs]) :- ( As = [A|As1] -> true ; A = none, As1 = [] ),
     ( ( P = param(PT, _) ; P = param(PT, _, _) ), PT \= pack(_), cpp_tparam_names(TPs, Ns),
-      once(( member(N1, Ns), cpp_term_mentions(PT, N1) )), \+ ( member(N2, Ns), ( \+ memberchk(N2-_, B0) ; cpp_open_given(N2, TPs, B0) ), cpp_term_mentions(PT, N2) )
+      once(( member(N1, Ns), cpp_term_mentions(PT, N1) )), \+ ( member(N2, Ns), ( \+ memberchk(N2-_, B0) ; cpp_open_given(N2, TPs, B0), \+ ( nonvar(A), catch(cpp_fn_set_src(A), _, fail) ) ), cpp_term_mentions(PT, N2) )   % (an overload set's member is chosen by what is given, 1.6.214)
     ->  Q = skip ; Q = P ),
-    cpp_explicit_skip(Ps, TPs, B0, Qs).
+    cpp_explicit_skip(Ps, As1, TPs, B0, Qs).
 %% ... AND A PACK OF WHICH SOME ARGUMENTS ARE GIVEN TAKES PART, AND DEDUCTION EXTENDS IT ([temp.arg.explicit]/9; 1.6.214): `pre<int>(v)' of `template <class... T> int pre(V<A<T>...>)' over a
 %% `V<A<int>, A<char>>', and `f<int>(v)' of `f(V<T...>)', were `no matching function', valid C++; of the program's code
 cpp_open_given(P, TPs, B0) :- nb_getval('$cpp_in_lib', no), member(tparam(K, P, _), TPs), cpp_pack_kind(K), memberchk(P-pack([_|_]), B0), !.
