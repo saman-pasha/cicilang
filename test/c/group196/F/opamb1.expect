@@ -1,0 +1,7 @@
+opamb1.cpp:5: error: use of overloaded operator '+' is ambiguous (with operand types 'B' and 'int')
+opamb1.cpp:6: error: use of overloaded operator '-' is ambiguous (operand type 'C')
+opamb1.cpp:7: error: use of overloaded operator '+=' is ambiguous (with operand types 'int' and 'B')
+opamb1.cpp:8: error: use of overloaded operator '*' is ambiguous (with operand types 'int' and 'C')
+opamb1.cpp:9: error: use of overloaded operator '==' is ambiguous (with operand types 'B' and 'C')
+opamb1.cpp:10: error: use of overloaded operator '~' is ambiguous (operand type 'B')
+opamb1.cpp:11: warning: expression result unused [-Wunused-value]

@@ -806,7 +806,7 @@ cpp_promotion_target(AT, T) :- ccl_resolve_type(AT, RA), RA = base(_, S),
 %% written names its parameter `anon', `&A::f' has the member's own names), and a member function type of other
 %% qualifiers converts to none ([conv.mem]): `g(&A::cf)' is `g(int (A::*)(int) const)', where every pointer to member fit
 %% every other at 2 and the first `g' declared took it. Any other pair keeps that fit.
-cpp_memptr_fit(PM, AM, S) :- ( cpp_memptr_key_same(PM, AM) -> S = 3 ; cpp_memptr_quals_differ(PM, AM) -> S = 0 ; S = 2 ).
+cpp_memptr_fit(PM, AM, S) :- ( cpp_memptr_key_same(PM, AM) -> S = 3 ; cpp_memptr_quals_differ(PM, AM) -> S = 0 ; nb_getval('$cpp_in_lib', no), catch(cpp_memptr_misfit(PM, AM, none, _), _, fail) -> S = 0 ; S = 2 ).
 cpp_memptr_key_same(memptr(PC, _, PT), memptr(AC, _, AT)) :- catch(( cpp_type_key(memptr(PC, [], PT), K), cpp_type_key(memptr(AC, [], AT), K) ), _, fail), !.
 cpp_memptr_quals_differ(memptr(_, _, PT), memptr(_, _, AT)) :- ccl_resolve_type(PT, fn(_, _, PV)), ccl_resolve_type(AT, fn(_, _, AV)), cpp_fn_q(PV, _, PQs), cpp_fn_q(AV, _, AQs), PQs \== AQs.
 cpp_void_for_class(P, A) :- ccl_resolve_type(P, ptr(_, PE)), ccl_resolve_type(PE, base(_, [void])), ccl_resolve_type(A, ptr(_, AE)), cpp_pointee_kind(AE, class(_)), !.
@@ -856,10 +856,10 @@ cpp_category_mismatch(ref(Q, base(Q2, _)), A) :- \+ memberchk(const, Q), ( \+ me
 %% `f(char &&)' is the second's, and an array's for a pointer's; both were out, and the first declared took i itself
 cpp_rref_converts(T, A) :- ccl_resolve_type(T, RT), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), ccl_resolve_type(AT, RA), ( ccl_is_arith(RT) -> ccl_is_arith(RA), \+ cpp_lref_related(RT, RA) ; RT = ptr(_, _), RA = arr(_, _) ).
 %% a reference parameter takes the object: `move(x)' handed to `C &&' is x itself (its address), the move being the callee's
-cpp_ref_args(Name, As, As1) :- ccl_declared(Name, fn(_, Ps, _)), !, ( cpp_raw_params(Ps) -> As1 = As ; cpp_ref_args_(Ps, As, As1) ).   % the table's ONE type of a name may be a template's raw signature (`abs' after <chrono>): no pass is read off it (0.136)
+cpp_ref_args(Name, As, As1) :- ccl_declared(Name, fn(_, Ps, _)), !, ( cpp_raw_params(Ps) -> As1 = As ; cpp_ambig_arg(Name, Ps, As, cpp_ref_args_(Ps, As, As1)) ).   % the table's ONE type of a name may be a template's raw signature (`abs' after <chrono>): no pass is read off it (0.136)
 cpp_ref_args(Name, As, As1) :- atom(Name), cpp_callee_params(id(Name), Ps), !, cpp_ref_args_(Ps, As, As1).   % a pointer or a reference to function named by a local, a parameter or a global
 cpp_ref_args(_, As, As).
-cpp_ref_args_of(Name, As, As1) :- ccl_declared(Name, fn(_, [_|Ps], _)), !, cpp_ref_args_(Ps, As, As1).   % a method's or constructor's: the object apart
+cpp_ref_args_of(Name, As, As1) :- ccl_declared(Name, fn(_, [_|Ps], _)), !, cpp_ambig_arg(Name, Ps, As, cpp_ref_args_(Ps, As, As1)).   % a method's or constructor's: the object apart
 cpp_ref_args_of(_, As, As).
 cpp_ref_args_([], As, As).
 cpp_ref_args_(_, [], []).
@@ -1173,7 +1173,7 @@ cpp_this_type(C, Quals, T) :- cpp_this_type(C, Quals, [], T).
 cpp_this_type(C, Quals, Marks, ptr([], base(Q, [typedef(C)]))) :- ( memberchk(volatile, Quals), nb_getval('$cpp_in_lib', no) -> Q1 = [volatile|Marks] ; Q1 = Marks ), ( memberchk(const, Quals) -> Q = [const|Q1] ; Q = Q1 ).   % a volatile method's this points to a volatile object ([class.this]/1, 1.6.152): its calls of the class's members choose the volatile overloads
 cpp_refuse(L, What) :- ( nb_getval('$cpp_in_lib', yes), nb_current('$cpp_line', EL) -> nb_setval('$cpp_err_line', EL) ; true ), ( nb_getval('$cpp_trace', yes) -> ( nb_current('$cpp_wstack', W), W \== off -> true ; nb_current('$cpp_where', W) -> true ; W = top ), cpp_trace(refuse(What, in(W))) ; true ), ( cpp_pure_word(What, C) -> cpp_pure_note(C) ; true ), throw(error(not_lowered(What), where(file, line(L)))).   % the breadcrumb STACK (0.87's, eight frames) where it is kept, not the innermost frame alone: `in(class(__base))' named the class being loaded where the constraint that refused was two headers away (0.93)
 %% ... an abstract class's with the pure functions that make it one, for clang's notes (1.6.214, dr_en/3): the class is gone where the error is said
-cpp_pure_word(W, C) :- compound(W), functor(W, F, _), memberchk(F, [abstract_var, abstract_array, abstract_field, abstract_param, abstract_new]), nb_getval('$cpp_in_lib', no), ( W = abstract_field(_, C) -> true ; arg(1, W, C) ), atom(C).
+cpp_pure_word(W, C) :- compound(W), functor(W, F, _), memberchk(F, [abstract_var, abstract_array, abstract_field, abstract_param, abstract_new, throw_abstract]), nb_getval('$cpp_in_lib', no), ( W = abstract_field(_, C) -> true ; arg(1, W, C) ), atom(C).
 cpp_pure_note(C) :- ( catch(( cpp_pure_class_name(C, N), cpp_virtuals(C, 12, Es), findall(p(Mt, L), ( member(e(_, M, L, pure), Es), dr_method_name(M, Mt) ), Ps) ), _, fail) -> nb_setval('$ir_fail_note', pure(C, N, Ps)) ; true ).
 cpp_pure_class_name(C, N) :- dr_class_spelled(C, S0), ( sub_atom(S0, B, 1, _, '<') -> sub_atom(S0, 0, B, _, S1) ; S1 = S0 ), atomic_list_concat(Ps, '::', S1), last(Ps, N).
 %% a refusal at the line of the statement being walked ('$cpp_line', cpp_stmt/3), 0 outside one (0.257)
@@ -1478,6 +1478,7 @@ cpp_untied_word(fn([F|_]), As, W) :- cpp_fn_notes(F, As, Ns), cpp_noted(no_match
 cpp_untied_word(member(C, M, Qs), As, W) :- atom(M), ( memberchk(static, Qs) -> Obj = no ; Obj = yes ), cpp_member_none_word(C, M, As, Obj, W).
 cpp_untied_word(ctor(C, _), As, W) :- cpp_ctor_notes(call, C, As, Ns), cpp_noted(no_matching_ctor(C), Ns, W).
 cpp_tied_word(fn([F|_]), _, ambiguous_call(F)).
+cpp_tied_word(joined(F, _), _, ambiguous_call(F)).
 cpp_tied_word(member(_, operator('()'), _), _, ambiguous_object(S)) :- cpp_obj_expr_now(O), cpp_arg_words(O, S), !.
 cpp_tied_word(member(_, operator(Op), _), As, ambiguous_operator(Op, Ss)) :- Op \= conv(_), cpp_obj_expr_now(O), cpp_tied_texts([O|As], Ss), !.
 cpp_tied_word(member(_, M, Qs), _, W) :- ( memberchk(static, Qs) -> W = ambiguous_call(M) ; W = ambiguous_member(M) ).
@@ -1522,7 +1523,7 @@ cpp_firsts(0, _, []) :- !.
 cpp_firsts(_, [], []) :- !.
 cpp_firsts(N, [X|Xs], [X|Ys]) :- N1 is N - 1, cpp_firsts(N1, Xs, Ys).
 %% ... at a cast the words are the cast's
-cpp_ambig_cast(K, G) :- nb_getval('$cpp_in_lib', no), !, catch(G, error(not_lowered(W0), Wh), ( ( W0 = with_notes(ambiguous_ctor(C, S), Ns), S \== none -> W = with_notes(ambiguous_cast(K, S, C), Ns) ; W = W0 ), throw(error(not_lowered(W), Wh)) )).
+cpp_ambig_cast(K, G) :- nb_getval('$cpp_in_lib', no), !, catch(G, error(not_lowered(W0), Wh), ( ( W0 = with_notes(ambiguous_ctor(C, S), Ns), S \== none -> W = with_notes(ambiguous_cast(K, S, C), Ns) ; W0 = with_notes(ambiguous_conversion(S, C), Ns) -> W = with_notes(ambiguous_cast(K, S, C), Ns) ; W = W0 ), throw(error(not_lowered(W), Wh)) )).
 cpp_ambig_cast(_, G) :- call(G).
 %% ... at a const reference's initializer the class with its qualifiers, at an argument a note of the parameter, and at an assignment of the
 %% class's implicit operators the operator's words
@@ -1531,6 +1532,8 @@ cpp_ambig_to(_, G) :- call(G).
 cpp_ambig_arg(Name, Ps, As, G) :- nb_getval('$cpp_in_lib', no), !, catch(G, error(not_lowered(W0), Wh), ( ( catch(cpp_ambig_param(W0, Name, Ps, As, W), _, fail) -> true ; W = W0 ), throw(error(not_lowered(W), Wh)) )).
 cpp_ambig_arg(_, _, _, G) :- call(G).
 cpp_ambig_param(W0, Name, Ps, As, with_notes(W0, [n(Pl, Ws)])) :- W0 = deleted_call(K, C, _), memberchk(K, [implicit_copy, ctor]), !, cpp_uncopied_param(Ps, As, C, N), cpp_callee_place(Name, Pl), ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ).   % (1.6.214, cpp_uncopied_arg/2)
+cpp_ambig_param(with_notes(W0, Ns), Name, Ps, As, with_notes(W0, Ns1)) :- W0 = ambiguous_conversion(_, TS), nth0(I, As, A), nth0(I, Ps, P), \+ \+ cpp_class_of_type_of(A, _), cpp_param_type_of(P, T0), ( catch(cpp_type(T0, T), _, fail) -> true ; T = T0 ), \+ T = ref(_, _), \+ cpp_class_of_type(T, _), ir_type_aka(T, TS), !,   % a scalar parameter's (1.6.214, cpp_conv_tied/5)
+    cpp_callee_place(Name, Pl), arg(2, P, N), ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ), append(Ns, [n(Pl, Ws)], Ns1).
 cpp_ambig_param(with_notes(W0, Ns), Name, Ps, As, W) :- ( W0 = ambiguous_conversion(S, _) ; W0 = ambiguous_ctor(C0, S) ), !, cpp_uc_param(Ps, As, PT, N, A), ( PT = ref(_, X) -> true ; PT = rref(_, X) -> true ; X = PT ),
     (   A = init(_) -> C0 = C0, ir_type_aka(PT, TS), W1 = ambiguous_ctor(text(TS), S) ; ir_type_aka(X, TS), W1 = ambiguous_conversion(S, TS) ),
     (   ( X == PT ; A = init(_) ), '$cpp_fn_at'(F, K, Ps0, V0, L), ( F == Name -> true ; atomic_list_concat([F, '.', K], Name) -> true ; catch(cpp_program_ita([], F, Ps0, V0, Name), _, fail) )   % a reference's says none
