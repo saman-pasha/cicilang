@@ -6143,6 +6143,7 @@ ccl_asm_string(Sym) --> ccl_asm_text(Cs), ccl_peek(p, ')'), { atom_codes(Sym, Cs
 %% ... THE PROGRAM'S OWN IN CLANG'S WORDS (1.6.218; clang's ParseSimpleAsm): an empty one, a wide or a Unicode one, what is no string and what stands after it, `asm("" G ".x")' over a
 %% G that nothing defines, were each taken with no word, the label dropped
 ccl_asm_label_of(S0, S) :- nb_getval('$ccl_file', F),
+    \+ ( ccl_in_block, ccl_asm_stmt_ahead(S0) ),
     (   S0 = [tok(p, '(', LO)|S1] -> true ; S0 = [tok(_, _, LN)|_], ccl_refuse_at(F, LN, ['expected \'(\' after \'asm\'']) ),
     (   S1 = [tok(str, _, L)|_], ccl_asm_text(Cs, S1, S2)
     ->  ( Cs == [] -> ccl_refuse_on(F, L, ['cannot use an empty string literal in \'asm\'']) ; true ),
@@ -6150,6 +6151,9 @@ ccl_asm_label_of(S0, S) :- nb_getval('$ccl_file', F),
         ;   S2 = [tok(_, _, L2)|_], ccl_refuse_noted_on(F, L2, ['expected \')\''], [n(F, LO, ['to match this \'(\''])]), ccl_asm_label_skip(S2, S) )
     ;   S1 = [tok(K, _, L)|_], ( K == wstr -> W = 'cannot use wide string literal in \'asm\'' ; memberchk(K, [u8str, u16str, u32str]) -> W = 'cannot use unicode string literal in \'asm\'' ; W = 'expected string literal in \'asm\'' ),
         ccl_refuse_on(F, L, [W]), ccl_asm_label_skip(S1, S) ).
+%% ... a block's asm statement, by its qualifier or its operands, is no label: its words are the walk's (1.6.218)
+ccl_asm_stmt_ahead([tok(_, W, _)|_]) :- memberchk(W, [volatile, '__volatile__', '__volatile', goto, inline, '__inline__', '__inline']), !.
+ccl_asm_stmt_ahead([tok(p, '(', _)|S1]) :- ccl_asm_text(_, S1, [tok(p, C, _)|_]), memberchk(C, [':', '::']).
 ccl_asm_label_skip([], []).
 ccl_asm_label_skip([T|Ts], S) :- ( T = tok(p, ')', _) -> S = Ts ; T = tok(p, ';', _) -> S = [T|Ts] ; T = tok(p, '(', _) -> ccl_asm_label_skip(Ts, S1), ccl_asm_label_skip(S1, S) ; ccl_asm_label_skip(Ts, S) ).
 ccl_skip_attr --> ccl_p(']'), ccl_p(']'), !.
@@ -10189,7 +10193,7 @@ ccl_braced_temp(Spec, _, Is, compound_lit(T, I)) :- ccl_inst_any, ccl_inst_any_d
 ccl_braced_temp(_, F, Is, braced_temp(call(F, Vs))) :- ccl_item_values(Is, Vs).   % BRACED, to tell it from `T(args)' (reader version 113): a class with an initializer_list constructor takes `T{a, b}' through it FIRST ([over.match.list]); the desugaring decides. The EMPTY list too (reader 224): `T{}' list-initializes, an aggregate by its members, where `T()' value-initializes ([dcl.init.list]/3.4, [dcl.init]/9)
 
 %% a primary is chosen by its token's kind and value: one look, one clause
-ccl_primary(E) --> ccl_peek(K, V), ccl_primary_(K, V, E0), ccl_udl(E0, E).
+ccl_primary(E) --> ccl_peek(K, V), ccl_primary_(K, V, E0), ( { K == p } -> { E = E0 } ; ccl_udl(E0, E) ).   % a group's `)' takes no suffix, `x = (3) y;' (1.6.218)
 %% A USER-DEFINED LITERAL ([lex.ext], C++11; reader version 113): a literal followed by an identifier, `5_km', `1500ms', `"text"s', `'a'_up'.
 %% No valid program has a literal and an identifier side by side (the tokens carry no column, so `5 _km' reads alike, as it spells
 %% back from `-E'), and the lexers stay as they were. The node is udl(Suffix, Literal); the desugaring calls the literal operator
