@@ -343,7 +343,7 @@ ir_rc_redo(while(L, C, S), _, Sn) :- !, ir_rc_drop(Sn),
     ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(while, L, C), ir_unseq_stmt(while(L, C, S)) ), [C]), ( S == empty -> ir_loop_empty(while, L) ; true ), ir_rc_body(S, le).
 ir_rc_redo(do(L, S, C), _, Sn) :- !, ir_rc_drop(Sn), ir_rc_body(S, le), ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(do, L, C), ir_unseq_stmt(do(L, S, C)) ), [C]).
 ir_rc_redo(for(L, Init, C, Step, S), _, Sn) :- !, ir_rc_drop(Sn), ir_env_push,
-    ( Init == none -> true ; Init = decl(B, Vs) -> ir_rc_vars(Vs, L, none, B) ; ir_stmt(expr(L, Init)) ),
+    ( Init == none -> true ; Init = decl(B, [var(_, T, _)|_]), T \= ptr(_, _), ir_rc_size_typo(B, L) -> true ; Init = decl(B, Vs) -> ir_rc_vars(Vs, L, none, B) ; ir_stmt(expr(L, Init)) ),
     ( C == none -> true ; ir_rc_part(( ir_line(L), ir_scalar_expr(statement, C), ir_cond(C, _), ir_cond_word(for, L, C) ), [C]) ),
     ( Step == none -> true ; ir_stmt(expr(L, Step)) ), ( S == empty, \+ ( C \== none, ir_rc_undeclared(C, [_|_]) ) -> ir_loop_empty(for, L) ; true ), ir_rc_body(S, le), ir_env_pop.   % (clang's for over a condition of no value is no statement)
 ir_rc_redo(for_each(L, V, R, S), error(X, _), _) :- !, ir_line(L), ir_where(W), ir_rc_head(error(X, W), [R]), ( V = var(N, _, _) -> Ns = [N] ; V = bindings(_, Ns0), is_list(Ns0) -> Ns = Ns0 ; Ns = [] ), ir_env_push, forall(( member(N1, Ns), atom(N1) ), ir_rc_poison(N1, base([], [int]))), ir_rc_body(S, le), ir_env_pop.   % C++'s, over a range that has no type
@@ -400,6 +400,10 @@ ir_rc_part(G, Xs) :- ir_rc_snap(Sn), ( catch(G, E, true) -> true ; E = none ), (
 %% correction for the type), it is a declaration of the corrected type, whose initializer and names are walked as any other's
 ir_rc_unknown_decl([var(M, T, none)], L, none, base([], [typedef(N)]), Ns) :- ccl_lang(c), memberchk(N, Ns), T = base(_, _), nb_current('$ccl_src_file', F), ( ccl_line_plain(L, F, L1) -> true ; L1 = L ), catch(dr_typo_use(F, L1, N, C, _), _, fail), ( C == return -> S = return(L, id(M)) ; C == goto, S = goto(L, M) ), !,   % ... or a keyword's (1.6.214)
     nb_setval('$ir_line', L), ir_where(W), ir_rc_note(error(not_lowered(undeclared_use(N)), W)), ir_rc_stmt(S).
+%% ... AND `size_t n = 1;' WITH NO HEADER, which clang corrects to `sizeof' (1.6.218), is `sizeof n = 1;', whose n is undeclared too and whose value is assigned nothing; a for's
+%% first part ends at the word (ir_rc_redo/3)
+ir_rc_unknown_decl(Vs, L, none, B, _) :- ir_rc_size_typo(B, L), !,
+    forall(( member(var(M, _, I), Vs), atom(M) ), ( X = id(M), ( compound(I) -> E = assign('=', X, I) ; E = X ), ir_rc_stmt(expr(L, E)) )).
 ir_rc_unknown_decl(Vs, L, Sto, B, Ns) :- ccl_lang(c), Sto == none, B = base([], [typedef(N)]), memberchk(N, Ns), nb_getval('$ir_apoison', Ap), \+ memberchk(N, Ap), nb_current('$ccl_src_file', F), ( ccl_line_plain(L, F, L1) -> true ; L1 = L ),
     catch(dr_typo_use(F, L1, N, C, td(_)), _, fail), !, nb_setval('$ir_line', L), ir_where(W), ir_rc_note(error(not_lowered(undeclared_use(N)), W)), ir_rc_retyped(Vs, N, C, Vs1), ir_rc_stmt(declaration(L, none, base([], [typedef(C)]), Vs1)).
 ir_rc_unknown_decl(Vs, L, Sto, B, Ns) :- Sto == none, B = base([], [typedef(N)]), memberchk(N, Ns), nb_getval('$ir_apoison', Ap), \+ memberchk(N, Ap), !, nb_setval('$ir_line', L), ir_where(W),
@@ -408,6 +412,8 @@ ir_rc_unknown_decl(Vs, L, Sto, B, Ns) :- Sto == none, B = base([], [typedef(N)])
 ir_rc_unknown_decl(Vs, L, Sto, B, Ns) :- nb_setval('$ir_line', L), nb_setval('$ir_rx', []),
     forall(member(var(N, T, I), Vs), ( ( Sto \== typedef, compound(I) -> ir_rc_part(( ir_expr(I, _, _, _), fail ; true ), [I]) ; true ), ( Sto == typedef -> ( ir_rc_unknown_in(T, Ns) -> T1 = base([], [int]) ; T1 = T ), ccl_block_typedefs([var(N, T1, none)]) ; ir_rc_unknown_out(T, Ns) -> ir_rc_poison(N, T) ; ir_rc_declare(N, T, Sto) ) )),
     ( B = base(_, _) -> true ; true ).
+ir_rc_size_typo(base([], [typedef(N)]), L) :- ccl_lang(c), nb_current('$ir_ut_names', Ns), is_list(Ns), memberchk(N, Ns), nb_current('$ccl_src_file', F), ( ccl_line_plain(L, F, L1) -> true ; L1 = L ), catch(dr_typo_use(F, L1, N, C, _), _, fail), C == sizeof,
+    nb_setval('$ir_line', L), ir_where(W), ir_rc_note(error(not_lowered(undeclared_use(N)), W)).
 ir_rc_retyped(T, N, C, T1) :- ( var(T) -> T1 = T ; T == typedef(N) -> T1 = typedef(C) ; compound(T) -> T =.. [G|As], ir_rc_retyped_all(As, N, C, Bs), T1 =.. [G|Bs] ; T1 = T ).
 ir_rc_retyped_all([], _, _, []).
 ir_rc_retyped_all([A|As], N, C, [B|Bs]) :- ir_rc_retyped(A, N, C, B), ir_rc_retyped_all(As, N, C, Bs).

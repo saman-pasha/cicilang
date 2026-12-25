@@ -2841,6 +2841,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the name's place are kept with the error (`ir_rc_typo_scope/2`), and a block's declaration whose type's name is
   corrected, `uint_d x = zz;`, is one of the corrected type, whose initializer and uses are walked
   (`ir_rc_unknown_decl/5`). In C alone. (`group196/D` typo, typostmt.)
+- ... A `size_t` THAT NO HEADER DECLARES IS CORRECTED TO `sizeof` (1.6.218; `ir_rc_size_typo/2`): `size_t n = *s;` in a
+  block is `use of undeclared identifier 'size_t'; did you mean 'sizeof'?` and the expression `sizeof n = *s`, whose
+  `n` is undeclared too, a later declarator's name as well; in a `for`'s parentheses clang drops the rest of the first
+  part, and `size_t *p` is the product of the two names, with no correction's change. It said the first word alone.
+  In C alone. `test/c/group196/A/sizetypo1.c`. (1.6.218)
 - A MEMBER THAT ITS RECORD HAS NOT NAMES THE RECORD (1.6.196; `ir_record_name/2` in `ir_member_words/3`): `no member
   named 'q' in 'struct pt'` through a typedef `pt_t`, a const one and an array of it, where the typedef stood; a record
   of no tag by the typedef that names it, where it was `struct <unnamed>`; a union's, which was `not lowered yet:
