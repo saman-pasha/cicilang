@@ -1610,7 +1610,7 @@ dr_take(K, [C|Cs], [C|H], T) :- K1 is K - 1, dr_take(K1, Cs, H, T).
 dr_cxx_ir_on :- \+ ( catch(os_env('CICILANG_NO_IR_CACHE', V), _, fail), V \== '' ).
 dr_cxx_ir_file(F, AST, P) :-
     read_file_to_codes(F, Cs), \+ dr_text_dated(Cs), ccl_fold(Cs, 7, 131, T1), ccl_fold(Cs, 13, 137, T2),
-    ccl_lowering_version(LV), ccl_reader_version(RV), ir_arch_init, ir_arch(Arch), ccl_std(Std), ccl_cmdline_key(CK), ccl_target_key(TK),
+    ccl_lowering_version(LV), ccl_reader_version(RV), ir_arch_init, ir_arch(Arch), ccl_std(Std), ccl_cmdline_key(CK0), ccl_cmdline_said(CK0, CK), ccl_target_key(TK),
     ccl_config_key(GK), ccl_ftm_tag(FK),
     ( nb_current('$ccl_debug', Dbg0) -> true ; Dbg0 = none ), ( nb_current('$ccl_debug_kind', DK) -> true ; DK = none ),
     ( nb_current('$ccl_debug_macros', events(_)) -> DM = macros ; DM = none ),
@@ -4230,6 +4230,7 @@ dr_pp_merge(Ps, [], _, Ps) :- !.
 dr_pp_merge(Ps, [W|Ws], F, Out) :- ( catch(dr_emit_key(F, W, EK), _, fail) -> dr_pp_before(Ps, F, EK, Bs, Rest) ; Bs = [], Rest = Ps ), append(Bs, [W|Out1], Out), dr_pp_merge(Rest, Ws, F, Out1).
 dr_pp_before([P|Ps], F, EK, [P|Bs], Rest) :- P = w(W0, Q, L0), ( W0 = mnoted(_, [inc(_, Ch)|_]) -> findall(I, member(_-I, Ch), Is), append(Is, [L0], K) ; ( W0 = ppw(_, _, at(L, _)) -> true ; L = L0 ), dr_pos_key(F, Q, L, K) ), dr_key_less(K, EK), !, dr_pp_before(Ps, F, EK, Bs, Rest).
 dr_pp_before(Ps, _, _, [], Ps).
+dr_pos_key(_, '<command line>', L, [0, L]) :- !.   % clang reads that buffer before the file: the third -D's word stood after a word of the file's line 1 (1.6.218)
 dr_pos_key(F, Q, L, K) :- ( Q == none -> P = F ; P = Q ), ( P \== F, nb_current('$dr_inc_chains', Cs), memberchk(P-Ch, Cs) -> findall(I, ( member(_-I0, Ch), I is I0 mod 67108864 ), Is) ; Is = [] ), append(Is, [L], K).   % (a line that the text of another file holds in C++ is past 2^26, 1.6.196)
 dr_key_less([A|As], [B|Bs]) :- ( A < B -> true ; A =:= B, dr_key_less(As, Bs) ).
 dr_key_less([], [_|_]).
@@ -6489,10 +6490,16 @@ dr_uattr_bwords([bi(S0, N0, LT, Form, ALT, Vs)|Is], Sub, Ks0, Ks, Ws) :-
     ;   Sub == none -> Ws1 = [], Ks1 = Ks0
     ;   dr_attr_scope_norm(S0, gnu), dr_attr_name_norm(b(gnu), N0, packed), Form == b -> Ks1 = Ks0, ( memberchk(Sub, [member, bitfield, record, enum]) -> Ws1 = [] ; dr_uattr_emit('\'gnu::packed\' attribute ignored', ' [-Wignored-attributes]', LT, X), Ws1 = [s(X)] )   % ... which another walk says of GNU's syntax (dr_ign_scan/3)
     ;   dr_attr_scope_norm(S0, S), dr_attr_name_norm(b(S), N0, N), memberchk(S, [gnu, clang]) -> ( dr_uattr_bare(N, Sub) -> W0 = N ; dr_attr_full(S, N, W0) ), dr_uattr_iwords([it(W0, LT, Form, ALT, Vs)], Sub, no, Ks0, Ks1, Ws1)
+    ;   S0 == gsl, N0 == suppress, dr_uattr_iwords([it('gsl::suppress', LT, Form, ALT, Vs)], Sub, no, Ks0, Ks1, Ws1), ( Form \== b -> true ; Ws1 \== [] ) -> true
+    ;   S0 \== '' -> findall(s(X), ( ( S0 == gsl -> dr_uattr_gsl(N0, Sub, Form, M, Fl) ; S0 == msvc, N0 == constexpr, M = '\'msvc::constexpr\' attribute ignored', Fl = ' [-Wignored-attributes]' ), dr_uattr_emit(M, Fl, LT, X) ), Ws1), Ks1 = Ks0   % ... AND A NAME OF ANOTHER SCOPE (1.6.218): one `[[gsl::suppress("x")]]' failed the file's whole walk, and no attribute of it had a word
     ;   S0 == '', dr_attr_name_norm(b(''), N0, N), findall(s(X), ( dr_uattr_std(N, Sub, Form, M, Fl), dr_uattr_emit(M, Fl, LT, X) ), Ws1), Ks1 = Ks0 ),
     append(Ws1, Ws2, Ws), dr_uattr_bwords(Is, Sub, Ks1, Ks, Ws2).
 dr_uattr_bare(N, Sub) :- \+ memberchk(Sub, [function, method, fptr(_, _)]), dr_uattr_fntype_attr(N), !.
 dr_uattr_bare(N, _) :- memberchk(N, [nocf_check, sentinel, no_caller_saved_registers, nonblocking, nonallocating, blocking, allocating, cfi_unchecked_callee, ns_returns_retained, 'NSObject', objc_independent_class, weak_import, objc_gc]).
+%% ... the guidelines' (1.6.218): `suppress' with no argument, and a record's owner and pointer
+dr_uattr_gsl(suppress, _, b, '\'gsl::suppress\' attribute takes at least 1 argument', error).
+dr_uattr_gsl(N, Sub, Form, M, Fl) :- memberchk(N, ['Owner', 'Pointer']),
+    ( Sub \== record -> atomic_list_concat(['\'gsl::', N, '\' attribute only applies to structs'], M), Fl = ' [-Wignored-attributes]' ; memberchk(Form, [n(_), s]), M = 'expected a type', Fl = error ).
 %% ... the standard's, by the subject
 dr_uattr_std(N, _, Form, M, error) :- Form \== b, memberchk(N, [noreturn, '_Noreturn', maybe_unused, fallthrough, likely, unlikely, no_unique_address]), !, atomic_list_concat(['attribute \'', N, '\' cannot have an argument list'], M).
 dr_uattr_std(N, Sub, _, M, error) :- memberchk(N, [noreturn, '_Noreturn']), \+ memberchk(Sub, [function, method]), !, atomic_list_concat(['\'', N, '\' attribute only applies to functions'], M).
@@ -6625,13 +6632,14 @@ dr_uattr_iwords([it(N, LT, Form00, ALT, Vs)|Is], Sub, G, Ks0, Ks, Ts) :-
     ;   dr_uattr_packed(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = G
     ;   dr_uattr_val_words(Sub, N, Form, Vs, LT, ALT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % ... by its value or the function's type (1.6.196)
     ;   dr_uattr_tyhere(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % ... and of an object (1.6.181)
+    ;   dr_uattr_initprio(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no
     ;   dr_uattr_nomerge(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no
     ;   dr_uattr_undef(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = [N-LT|Ks0], Gc = no
     ;   dr_uattr_nsobject(Sub, N, Form, LT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no
     ;   Sub = fptr(S0, Fi), dr_uattr_fptr_words(S0, Fi, N, Form, Vs, LT, ALT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % a pointer to a function's words by its type (1.6.180)
     ;   Sub == function, nb_current('$dr_uattr_fnfi', Fi), Fi \== none, dr_uattr_fn_words(Fi, N, Form, Vs, LT, ALT, Ts00) -> Ts0 = Ts00, Ks1 = Ks0, Gc = no   % ... and a function's (1.6.181)
     ;   dr_uattr_arg_words(Sub, N, Form, LT, ALT, Ts00), Ts00 \== [] -> Ks1 = Ks0, ( memberchk(p(_), Ts00) -> Gc = no ; Gc = G ), dr_uattr_timed(Sub, N, Form, Ts00, Ts0)   % the arguments' words first: clang's parse says a string's of a name that it does not know on this machine, `target_version(1)'
-    ;   dr_uattr_word(g, N, M, Fl), \+ ( Fl == ' [-Wignored-attributes]', atom(N), dr_attr_name_norm(g, N, IN), dr_attr_in(ignored_but(Form), IN, g) ) -> dr_uattr_emit(M, Fl, LT, W), ( Fl == ' [-Wignored-attributes]' -> Ts0 = [o(W)] ; Ts0 = [s(W)] ), Ks1 = Ks0, Gc = no   % ... but another language's name with arguments of which clang says another word, `counted_by()' in C++; its word is of each declarator or of all (o: not said before two)
+    ;   dr_uattr_word(g, N, M, Fl), \+ ( Fl == ' [-Wignored-attributes]', atom(N), dr_attr_name_norm(g, N, IN), dr_attr_in(ignored_but(Form), IN, g) ) -> dr_uattr_emit(M, Fl, LT, W), ( memberchk(N, [btf_type_tag, '__btf_type_tag__']) -> Ts0 = [t(W)] ; Ts0 = [s(W)] ), Ks1 = Ks0, Gc = no   % ... but another language's name with arguments of which clang says another word, `counted_by()' in C++; its word is of each declarator, a type's tag's once (1.6.218; asked of clang over each of the table's names, and said of none before two)
     ;   Sub == none -> Ts0 = [], Ks1 = Ks0, Gc = no
     ;   Form \== b, Form \== x -> Ts0 = [], Ks1 = Ks0, Gc = G
     ;   ( Form == b -> Bare = yes ; Bare = no ), dr_uattr_on_word(Sub, Bare, N, M, Fl) -> dr_uattr_emit(M, Fl, LT, W), dr_uattr_timed(Sub, N, b, [s(W)], Ts0), Ks1 = Ks0, ( Form == b -> Gc = G ; Gc = no )
@@ -6780,6 +6788,9 @@ dr_uattr_alone([tok(kw, K, _)|Ts]) :- memberchk(K, [struct, union, class, enum])
 dr_uattr_alone([tok(kw, W, _)|Ts]) :- memberchk(W, [static, extern, const, volatile, register, thread_local]), !, dr_uattr_alone(Ts).
 dr_uattr_alone([tok(kw, W, _), tok(p, ';', _)|_]) :- dr_syn_type_word(W).
 dr_uattr_packed_w(W, LT, X) :- atomic_list_concat(['\'', W, '\' attribute ignored'], M), dr_uattr_emit(M, ' [-Wignored-attributes]', LT, X).
+%% ... C++'s `init_priority' of a string on a block's object (1.6.218): its scope is asked before its argument, as the read says of a number
+dr_uattr_initprio(Sub, W, s, LT, [s(X)]) :- ccl_lang(cpp), memberchk(Sub, [xobject, local, slocal]), atom(W), dr_attr_name_norm(g, W, init_priority),
+    dr_uattr_emit('can only use \'init_priority\' attribute on file-scope definitions of objects of class type', error, LT, X).
 %% ... clang's nomerge OF AN OBJECT THAT IS NO POINTER TO A FUNCTION (1.6.196; its handleNoMergeAttr): `'nomerge' attribute is ignored
 %% because 'a' is not a function pointer', of each declarator by its name ('$dr_uattr_names', a parameter's too, '' of one with none)
 dr_uattr_nomerge(Sub, W, b, LT, Ts) :- memberchk(Sub, [object, xobject, local, slocal, param]), atom(W), dr_attr_name_norm(g, W, nomerge), nb_current('$dr_uattr_cur_nm', nm(I, DNs)), ( I =:= 0 -> Ns = DNs ; memberchk(I-Nm, DNs), Ns = [I-Nm] ),
@@ -6948,13 +6959,15 @@ dr_uattr_arg_words(fptr(_, _), W, Form, LT, ALT, Ws) :- !, dr_uattr_arg_words(no
 dr_uattr_arg_words(none, W, Form, _, ALT, Ws) :- !,
     (   Form \== b, Form \== x, atom(W), dr_attr_name_norm(g, W, N), dr_attr_in(args(object, Form, Ids), N, g), dr_attr_in(args(function, Form, Ids2), N, g), Ids == Ids2,
         forall(member(Id, Ids), ( ccl_attr_msg(Id, error, Pre, _, _), Pre \== '' ))
-    ->  findall(p(X), ( member(Id, Ids), ccl_attr_msg(Id, _, Pre, Post, _), atomic_list_concat([Pre, '\'', W, '\'', Post], M), dr_uattr_emit(M, error, ALT, X) ), Ws)
+    ->  findall(p(X), ( member(Id, Ids), ccl_attr_msg(Id, _, Pre, Post, _), dr_uattr_msg_name(Pre, W, W1), atomic_list_concat([Pre, '\'', W1, '\'', Post], M), dr_uattr_emit(M, error, ALT, X) ), Ws)
     ;   Ws = [] ).
 dr_uattr_arg_words(Sub, W, Form, LT, ALT, Ws) :- atom(W), dr_attr_name_norm(g, W, N), dr_attr_in(args(Sub, Form, Ids), N, g), !,
-    findall(T, ( member(Id, Ids), ccl_attr_msg(Id, Lv, Pre, Post, Fl0), atomic_list_concat([Pre, '\'', W, '\'', Post], M), ( Lv == error -> Fl = error ; Fl = Fl0 ), ( Pre == '' -> At = LT, T = s(X) ; At = ALT, T = p(X) ), dr_uattr_emit(M, Fl, At, X) ), Ws).   % a word that names its argument first is the parse's (p), said before the declaration's others
+    findall(T, ( member(Id, Ids), ccl_attr_msg(Id, Lv, Pre, Post, Fl0), dr_uattr_msg_name(Pre, W, W1), atomic_list_concat([Pre, '\'', W1, '\'', Post], M), ( Lv == error -> Fl = error ; Fl = Fl0 ), ( Pre == '' -> At = LT, T = s(X) ; At = ALT, T = p(X) ), dr_uattr_emit(M, Fl, At, X) ), Ws).   % a word that names its argument first is the parse's (p), said before the declaration's others
 dr_uattr_arg_words(_, _, _, _, _, []).
+%% ... a string's word names the attribute without its brackets' scope (1.6.218): `[[gnu::section(1)]]' is `argument of 'section''
+dr_uattr_msg_name(Pre, W, W1) :- ( sub_atom(Pre, 0, _, _, 'expected string literal'), sub_atom(W, B, 2, _, '::') -> B2 is B + 2, sub_atom(W, B2, _, 0, W1) ; W1 = W ).
 dr_uattr_hand_words(Sub, format3, W, M, attr) :- ( Sub == function ; Sub = fptr(_, _) ), !, atomic_list_concat(['\'', W, '\' attribute requires exactly 3 arguments'], M).
-dr_uattr_hand_words(_, strlit, W, M, arg) :- atomic_list_concat(['expected string literal as argument of \'', W, '\' attribute'], M).
+dr_uattr_hand_words(_, strlit, W0, M, arg) :- dr_uattr_msg_name('expected string literal as argument of ', W0, W), atomic_list_concat(['expected string literal as argument of \'', W, '\' attribute'], M).
 dr_uattr_hand_words(_, vint, _, 'vector_size attribute requires an integer constant', attr).
 %% a name alone beside an earlier one of its declaration: the first that it is not compatible with, in the lists' order
 dr_uattr_pair_words(Sub, W, LT, Ks0, Ks, Ws) :- atom(W), dr_attr_name_norm(g, W, N), reverse(Ks0, Ks1), member(WA-LTA, Ks1), dr_attr_name_norm(g, WA, NA), dr_attr_in(pair(NA, Sub, Ps), N, g), !,
@@ -7033,11 +7046,11 @@ dr_attr_full(S, N, Full) :- ( S == '' -> Full = N ; atomic_list_concat([S, '::',
 %% the candidates of clang's nearest name, the table's rows in their order (ccl_attr_name_row/2)
 dr_attr_names(Ns) :- findall(N, ( ccl_attr_name_row(_, R), member(N, R) ), Ns).
 dr_attr_scope_norm(S0, S) :- ( memberchk(S0, ['_Clang', '__clang__']) -> S = clang ; S0 == '__gnu__' -> S = gnu ; S = S0 ).
-dr_attr_name_norm(g, W, N) :- ( sub_atom(W, 0, 5, _, 'gnu::') -> sub_atom(W, 5, _, 0, N) ; sub_atom(W, 0, 7, _, 'clang::') -> sub_atom(W, 7, _, 0, N) ), !.   % the brackets' name as it is shown (1.6.196)
+dr_attr_name_norm(g, W, N) :- ( sub_atom(W, 0, 5, _, 'gnu::') -> sub_atom(W, 5, _, 0, N) ; sub_atom(W, 0, 7, _, 'clang::') -> sub_atom(W, 7, _, 0, N) ; sub_atom(W, 0, 5, _, 'gsl::') -> sub_atom(W, 5, _, 0, N) ), !.   % the brackets' name as it is shown (1.6.196)
 dr_attr_name_norm(Key, N0, N) :- ( ( Key == g ; Key = b(S), memberchk(S, ['', gnu, clang]) ), atom_length(N0, L), L >= 4, sub_atom(N0, 0, 2, _, '__'), sub_atom(N0, _, 2, 0, '__') -> L2 is L - 4, sub_atom(N0, 2, L2, _, N) ; N = N0 ).
 %% clang's answer for this build's language and machine
 dr_attr_in(on(fptr(Sub, _), W), N, Key) :- !, dr_attr_in(on(Sub, W), N, Key), dr_attr_fptr_word(W).   % a pointer to a function (1.6.179, dr_uattr_odecl/5)
-dr_attr_in(Table, N, Key) :- dr_attr_xobject(Table, T1), !, \+ ( T1 = args(_, _, _), N == init_priority, ccl_lang(cpp) ), dr_attr_in(T1, N, Key).   % a block's extern object
+dr_attr_in(Table, N, Key) :- dr_attr_xobject(Table, T1), !, ( T1 = args(_, Fm, I), N == init_priority, ccl_lang(cpp) -> dr_attr_in(args(local, Fm, I), N, Key) ; dr_attr_in(T1, N, Key) ).   % a block's extern object, whose C++ `init_priority' is a block's object's (1.6.218)
 dr_attr_in(Table, N, Key) :- ( ccl_lang(cpp) -> Lang = cpp ; Lang = c ), ( catch(pp_arch(A0), _, fail), memberchk(A0, [arm64, aarch64]) -> Arch = aarch64 ; Arch = x86_64 ),
     ( Table == known -> ccl_attr_known(N, Key, L, A) ; Table == has -> ccl_attr_has(N, Key, L, A) ; Table = on(Sub, Words) -> ccl_attr_on(N, Sub, L, A, Words) ; Table = args(Sub, Form, Ids) -> ccl_attr_args(N, Sub, Forms, L, A, Ids), memberchk(Form, Forms) ; Table = pair(NA, Sub, Ps) -> ccl_attr_pair(NA, N, Sub, L, A, Ps) ; Table == gcc -> ccl_attr_gcc(N, L, A) ; Table = ignored_but(IForm) -> ccl_attr_ignored_but(N, IForms, L, A), memberchk(IForm, IForms) ; Table = mode(Sub, Form, Mode) -> ccl_attr_mode(N, Sub, Forms, L, A, Mode), memberchk(Form, Forms) ; ccl_attr_ignored(N, L, A) ), ( L == any ; L == Lang ), ( A == any ; A == Arch ), !.
 %% A BLOCK'S EXTERN OBJECT (1.6.169, `xobject') has the words of the file's object -- `extern int v __attribute__((cold));' in a
