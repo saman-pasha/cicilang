@@ -1055,7 +1055,7 @@ ir_rc_top_line(_, P, L) :- dr_top_include_line(P, L).
 ir_fail_noted(What, Note) :- ir_where(W), nb_setval('$ir_fail_note', Note), throw(error(not_lowered(What), W)).
 ir_rc_the_note(error(not_lowered(W), _), N) :- compound(W), ir_rc_passing(W), nb_current('$ir_arg_note', a(C, DL, I, PN)), !, N = param(C, DL, I, PN).
 ir_rc_the_note(error(not_lowered(W), _), N) :- compound(W), ir_rc_the_lib(W, N0), !, N = N0.
-ir_rc_the_note(_, N) :- nb_current('$ir_fail_note', N0), N0 \== none, !, ( N0 = callee(F) -> ( atom(F), \+ ir_block_declared(F), ccl_nm_get('$ir_fdecls', F, DL) -> N = callee(F, DL) ; atom(F), ir_block_declared(F) -> N = callee(F, block) ; atom(F), ccl_lang(c), \+ catch(dr_lib_fn(F, _, _), _, fail) -> N = callee(F, lib) ; N = none ) ; N = N0 ).
+ir_rc_the_note(_, N) :- nb_current('$ir_fail_note', N0), N0 \== none, !, ( N0 = callee(F) -> ( atom(F), \+ ir_block_declared(F), ccl_nm_get('$ir_fdecls', F, DL) -> N = callee(F, DL) ; atom(F), ir_block_declared(F) -> N = callee(F, block) ; atom(F), ccl_lang(c), \+ catch(dr_lib_fn(F, _, _), _, fail), \+ dr_lib_untyped(F) -> N = callee(F, lib) ; N = none ) ; N = N0 ).
 ir_rc_the_note(_, none).
 ir_rc_the_lib(W, lib(C, I)) :- ir_rc_passing(W), nb_current('$ir_arg_note', lib(C, I)).
 ir_rc_passing(W) :- W =.. [F|As], memberchk(F, [c_int_conversion, ptr_conversion, site_conversion, block_conversion, void_value]), memberchk(passing, As), !.
@@ -1068,7 +1068,7 @@ dr_en_macros(E, N, F) :- atom(F), dr_en_line(E, L0), integer(L0), catch(dr_xtok_
 dr_en(E, param(C, DL, I, PN), F) :- !, dr_en_line(E, L), dr_warn_note(noted(none, param(C, DL, I, PN)), F, L).
 dr_en(E, lib(C, I), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, C, DL), _, fail), !, dr_en_line(E, L), dr_warn_note(noted(none, param_in(P, C, DL, I)), F, L).
 dr_en(E, callee(N, block), F) :- !, dr_en_line(E, L), dr_en_any(F, N, L, L0), dr_note_line(F, L0, ['''', N, ''' declared here']).
-dr_en(_, callee(N, lib), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, N, DL), _, fail), !, dr_note_line(P, DL, ['''', N, ''' declared here']).   % a library function's, which no builtin of clang's is (1.6.214): `perror();' named its declaration nowhere
+dr_en(_, callee(N, lib), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, N, _), _, fail), catch(dr_en_lib_fn(P, N, DL), _, fail), !, dr_note_line(P, DL, ['''', N, ''' declared here']).   % a library function's, which no builtin of clang's is (1.6.214): `perror();' named its declaration nowhere
 dr_en(_, callee(N, DL), F) :- !, \+ dr_lib_fn(N, _, _), ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> PF = P ; PF = F ), ( catch(dr_name_line(PF, DL, N, L1), _, fail) -> true ; L1 = DL ), dr_note_line(PF, L1, ['''', N, ''' declared here']).
 dr_en(_, cands(N, L, CN, Ws), F) :- !, dr_en_cands(F, N, L, CN, Ls), forall(( member(c(I, T), Ws), nth1(I, Ls, L0) ), ( dr_en_cand(T, Tx), dr_note_line(F, L0, Tx) )).
 dr_en(E, both(N1, N2), F) :- !, ignore(dr_en(E, N1, F)), ignore(dr_en(E, N2, F)).
@@ -1182,6 +1182,10 @@ dr_en_bind_head([tok(p, '[', _)|R]) :- !, ( R = [tok(kw, auto, _)|_] ; R = [tok(
 dr_en_bind_head([tok(p, ',', _), tok(id, _, _)|R]) :- dr_en_bind_head(R).
 %% the line where the header P declares the function C
 dr_en_holds(S, A) :- string_codes(S, Cs), atom_codes(L, Cs), sub_atom(L, _, _, _, A), !.
+%% ... the line where the header declares the function, none of a comment's
+dr_en_lib_fn(P, C, DL) :- dr_file_tokens(P, Ts), append(_, [T0, tok(id, C, DL), tok(p, '(', _)|_], Ts), ( T0 = tok(id, _, _) ; T0 = tok(kw, _, _) ; T0 = tok(p, '*', _) ), integer(DL), !.
+%% ... the builtins of clang's whose type asks the header's own, FILE's and jmp_buf's, which have no note either
+dr_lib_untyped(F) :- memberchk(F, [fopen, fread, fwrite, fprintf, vfprintf, fscanf, vfscanf, setjmp, '_setjmp', sigsetjmp, longjmp, '_longjmp', siglongjmp, vfork, getcontext]).
 dr_en_lib(P, C, DL) :- dr_file_lines(P, Ss), nth1(DL, Ss, S), string_codes(S, Cs), atom_codes(A, Cs), sub_atom(A, B, _, Af, C), Af > 0, sub_atom(A, _, Af, 0, R0), ( sub_atom(R0, 0, 2, _, ' (') ; sub_atom(R0, 0, 1, _, '(') ), ( B =:= 0 -> true ; B1 is B - 1, sub_atom(A, B1, 1, _, Ch), memberchk(Ch, [' ', '*', '\t']) ), \+ sub_atom(A, 0, _, _, '#'), !.
 dr_en_many(F) :- nb_current('$dr_inc_chains', Cs), append(_, [F0-_|R], Cs), F0 == F, memberchk(F-_, R), !.
 dr_en_line(error(_, where(_, line(L))), L) :- !.

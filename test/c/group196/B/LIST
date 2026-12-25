@@ -542,3 +542,5 @@ rangety|w|rangety1.c|
 rangety|w|rangety2.cpp|
 anonptr|w|anonptr1.c|-ferror-limit=0
 anonplace|w|anonplace1.c|-ferror-limit=0
+libcallee|w|libcallee2.c|-ferror-limit=0
+elideanon|w|elideanon1.c|

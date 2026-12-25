@@ -25407,7 +25407,8 @@ in the first topic (The ccllib gate).
   members. A record is known by the typedef that its declaration writes, two of one declaration being one type (`ir_anon_note/1`, `'$ir_anon_tds'`, the unit's names that could be mixed alone). A POINTER TO ONE UNNAMED RECORD FOR ANOTHER'S
   of OTHER members was built too, `A *p = b;` over two `typedef struct { ... }`, C's most frequent form: the canonical type of every unnamed record was one (`ccl_canon_specs/2`), and is its members' now, for `_Generic` too. An
   unnamed record's place is that of the key that opens it, not of the line's first (`ir_anon_open_col/5`), of several with the same names the one whose first member has the type (`ir_anon_typed/2`), and one that holds an unnamed
-  union has its place, whose error could not be said. `anonapart1.c`, `anonkept1.c`, `anonptr1.c`, `anonplace1.c`.
+  union has its place, whose error could not be said. A value of another unnamed record is the member's first scalar's, by brace elision, `initializing 'int' with an expression of incompatible type 'im'` (`ccl_record_elided/2`); and
+  an enumerator compared with itself is a self-comparison, `f & FA == FA`. `anonapart1.c`, `anonkept1.c`, `anonptr1.c`, `anonplace1.c`, `elideanon1.c`.
 - A `->` OVER A RECORD IS READ AS THE `.` THAT CLANG SUGGESTS (1.6.214; C's; `ir_rc_dots/4`), as a `.` over a pointer is as `->`: `e = e->nx;` over a `struct entry e` has the member's word and then the assignment's. Clang has read
   the object by then, so that the member is no place: `s->l = 3` is `expression is not assignable`. `arrowdot1.c`.
 - THE WORDS OF THE OPERANDS OF AN ASSIGNMENT, A STEP AND AN ADDRESS THAT ARE REFUSED (1.6.214; `ir_rc_operands_first/2`): `a & b == 0 || a = b` has the precedence's word before the error; the lowering refuses such a form before its
@@ -25428,7 +25429,7 @@ in the first topic (The ccllib gate).
 - A LIBRARY FUNCTION THAT NO BUILTIN OF CLANG'S IS HAS ITS NOTE (1.6.214; `callee(N, lib)`): `perror();`, `close(1, 2);` and `opendir();` are followed by `stdio.h:878: note: 'perror' declared here`, the header's own line,
   which none said; a call of another count says no null argument's word. A parameter that points to a function is named, `'__start_routine'` of pthread_create (`dr_param_line/7`), and one of a function that clang's builtins hold has
   clang's own type, `malloc("8")` passed to a `'__size_t' (aka 'unsigned long')` (`ir_to_aka/2`). A NUMBER GIVEN TO free is `attempt to call free on non-heap object '(void *)3' [-Wfree-nonheap-object]` (`ir_call_words/3`), and
-  `free(3)` has it after its error. `libcallee1.c`, `freenum1.c`.
+  `free(3)` has it after its error. The builtins whose type asks a type of the header's own, fopen's FILE and longjmp's jmp_buf, have no note (`dr_lib_untyped/1`). `libcallee1.c`, `libcallee2.c`, `freenum1.c`.
 - A CONDITIONAL'S MISMATCH IS SAID AFTER ITS CONDITION'S AND ITS ARMS' WORDS (1.6.214; `ir_cond_mismatch_warn/4`), as the parse builds them; it stood before them. `condorder1.c`.
 - WHERE NOTHING IS EVALUATED AN ADDRESS IS NO TRUTH VALUE BUT IN A CONDITIONAL'S CONDITION (1.6.214; `ir_uneval_truth/2`): `sizeof(!s)`, `_Generic(!s, int: 1)` and `sizeof(s && 1)` over an array said `address of array 's'
   will always evaluate to 'true'`, which clang says of `sizeof(s ? 1 : 2)` alone. `unevaltruth1.c`.
