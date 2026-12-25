@@ -1231,7 +1231,10 @@ pp_bin_digit(C) :- ( C == 0'0 ; C == 0'1 ), !.
 pp_num_suffix([], _, _) :- !, fail.
 pp_num_suffix(S, float, _) :- memberchk(S, ["df", "dd", "dl", "DF", "DD", "DL"]), !, fail.
 pp_num_suffix(S, K, W) :- pp_sfx(S, K, s(no, no, no), Rest, Imag), ( Rest \== [] ; Imag == yes ), \+ pp_ud_suffix(S), Rest \== [], !,
-    ( K == float -> KW = floating ; KW = integer ), W = ['invalid suffix ''', S, ''' on ', KW, ' constant'].
+    ( K == float -> KW = floating ; KW = integer ), pp_utf8_points(S, S1), W = ['invalid suffix ''', S1, ''' on ', KW, ' constant'].
+%% ... its characters past ASCII by their bytes (1.6.218)
+pp_utf8_points([], []).
+pp_utf8_points([C|Cs], [U|Us]) :- ( pp_escape_utf8(C, raw, Cs, U, Cs1) -> true ; U = C, Cs1 = Cs ), pp_utf8_points(Cs1, Us).
 pp_sfx([C|R], K, s(Sz, U, I), Rest, Imag) :- pp_sfx_piece(C, R, K, Sz, U, I, R1, s(Sz1, U1, I1)), !, pp_sfx(R1, K, s(Sz1, U1, I1), Rest, Imag).
 pp_sfx(Rest, _, s(_, _, I), Rest, I).
 pp_sfx_piece(C, R, float, no, U, I, R1, s(yes, U, I)) :- ( C == 0'f ; C == 0'F ), !, ( R = [0'1, 0'6|R1] -> true ; ccl_lang(cpp), ( R = [0'3, 0'2|R1] ; R = [0'6, 0'4|R1] ; R = [0'1, 0'2, 0'8|R1] ) -> true ; R1 = R ).   % C++23's f32, f64 and f128 ([lex.fcon]; 1.6.85, mended after chain87: cxx23b.cpp)
@@ -2306,10 +2309,11 @@ pp_rawl([P, P2|Ps], N, St, Tri, Sk, Es) :- sub_atom(P2, 0, 1, _, '/'), pp_split_
     ( \+ ( member(s(A, B), Sk), N >= A, N < B ) -> Es = [e(N, C, 'escaped newline between */ characters at block comment end', ' [-Wcomment]')|Es1] ; Es = Es1 ),
     N1 is N + 1, sub_atom(P2, 1, _, 0, P3), atom_concat(' ', P3, P4), pp_rawl([P4|Ps], N1, out, Tri, Sk, Es1).
 pp_rawl([P|Ps], N, St, Tri, Sk, Es) :- atom_codes(P, Cs),
-    (   pp_rawl_need(St, P, Cs) -> length(Cs, Len), pp_rawc(Cs, St, St1, Tri, Len, Ms, []),
+    (   pp_rawl_need(St, P, Cs) -> length(Cs, Len), pp_rawc(Cs, St, St1, Tri, Len, Ms1, []), ( St == out, Ms1 \== [], once(append(Bl, [35|_], Cs)), pp_all_blank(Bl) -> exclude(pp_homoglyph_word, Ms1, Ms) ; Ms = Ms1 ),   % a directive's names say no look-alike (1.6.218)
         ( Ms \== [], \+ ( member(s(A, B), Sk), N >= A, N < B ) -> findall(e(N, C, M, Fl), member(m(C, M, Fl), Ms), E0), append(E0, Es1, Es) ; Es = Es1 )
     ;   St1 = St, Es = Es1 ),
     N1 is N + 1, pp_rawl(Ps, N1, St1, Tri, Sk, Es1).
+pp_homoglyph_word(m(_, _, Fl)) :- memberchk(Fl, [' [-Wunicode-homoglyph]', ' [-Wunicode-zero-width]']).
 pp_split_end(P, Cs, C) :- pp_ends_backslash(P), atom_codes(P, Cs0), append(Cs, [92|Bl], Cs0), pp_all_blank(Bl), last(Cs, 42), length(Cs, C).
 pp_rawl_need(in, _, Cs) :- !, memberchk(47, Cs).
 pp_rawl_need(out, P, Cs) :- !, ( nb_current('$pp_rare', yes), member(X, Cs), X >= 0x80 -> true ; memberchk(47, Cs), memberchk(42, Cs) -> true ; memberchk(63, Cs) -> true ; memberchk(39, Cs), sub_atom(P, _, 2, _, '\'\'') -> true ; nb_current('$ccl_lang', cpp), sub_atom(P, _, 2, _, 'R"') -> true ; pp_ends_backslash(P) ).

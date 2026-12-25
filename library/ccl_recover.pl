@@ -1214,7 +1214,8 @@ dr_en_prev(K, N, L, F) :- ( nb_current('$dr_en_bad', Bs) -> true ; Bs = [] ), ( 
     ;   dr_en_file(Rs, none, K, N, L0, W, _) -> P = F
     ;   ( nb_current('$dr_inc_chains', Cs0) -> true ; Cs0 = [] ), reverse(Cs0, Cs), member(P-_, Cs), P \== F, catch(ccl_own_header(P), _, fail), nb_setval('$dr_en_in', P), catch(dr_en_back(P, 1000000000, Hs), _, fail), dr_en_file(Hs, none, K, N, L0, W, _) ), !,
     ( K == kind -> W1 = 'previous definition is here' ; W1 = W ), dr_note_line(P, L0, [W1]).
-dr_en_prev(K, N, L, F) :- dr_en_twice(K, N, L, F).
+dr_en_prev(K, N, L, F) :- dr_en_twice(K, N, L, F), !.
+dr_en_prev(kind, N, _, F) :- dr_typo_place(header, F, N, 0, [], [], at(P, DL)), dr_note_line(P, DL, ['previous definition is here']).   % ... in a library header (1.6.218): `int rand;' after <stdlib.h>
 %% ... A HEADER OF THE PROGRAM'S OWN WITH NO GUARD, INCLUDED TWICE (1.6.204; clang's Sema::notePreviousDefinition: the one place of the text
 %% under two #includes): the definition is its own previous one, and clang names the two #include lines, `'./h.h' included multiple times,
 %% additional include site here', and `unguarded header; consider using #ifdef guards or #pragma once' where the header has neither -- a
