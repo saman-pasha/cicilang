@@ -2687,10 +2687,12 @@ ccl_late_guess(Env, N) :- ( ccl_known_typedef(Env, N) -> true ; nb_current('$ccl
 %% ... and a name that stands for a value, `sizeof(A)' and `A + 1', is such a one too (ccl_uses_keep/0); a call's in C declares a function
 ccl_late_use(Us) :- ( nb_current('$ccl_guess', _) -> forall(( member(use(K, N, _), Us), ( K == value -> true ; K == call, ccl_lang(cpp) ) ), ccl_late_guess(genv, N)) ; true ).
 ccl_late_open(_, Ns) :- nb_current('$ccl_guess', Gs), nb_current('$ccl_pend', Ps0), ( Gs == [], Ps0 == [] ; nb_current('$ccl_lib_unit', yes) ), !, Ns = [].
-ccl_late_open(I, Ns) :- nb_getval('$ccl_guess', Gs), nb_getval('$ccl_pend', Ps0), nb_setval('$ccl_guess', []), append(Gs, Ps0, Ns1), sort(Ns1, Ns2), include(ccl_late_in(I), Ns2, Ns),
+ccl_late_open(I, Ns) :- nb_getval('$ccl_guess', Gs), nb_getval('$ccl_pend', Ps0), nb_setval('$ccl_guess', []), append(Gs, Ps0, Ns1), sort(Ns1, Ns2), ( Ns2 == [] -> Is = [] ; ccl_late_named(I, Is) ), include(ccl_late_in(Is, I), Ns2, Ns),
     append(Ns, Ps0, Ps1), sort(Ps1, Ps2), partition(ccl_late_declares(I), Ps2, Ls, Ps), nb_setval('$ccl_pend', Ps), ( Ls == [] -> true ; nb_getval('$ccl_late', Ls0), append(Ls, Ls0, Ls1), nb_setval('$ccl_late', Ls1) ).
 %% ... one that the item holds as a type's name and that nothing inside the item declares: a class's member type, which its functions' bodies see from the class's end, a template's parameter; a class with bases may have it from them
-ccl_late_in(I, N) :- ( X = base(_, [typedef(N)]) ; X = id(N) ), ck_sub_term(X, I), nonvar(X), !, ( ccl_lang(cpp) -> \+ ccl_late_inner(I, N) ; true ).
+%% ... the item's names, found in one walk (1.6.218): it was walked for each name that waits, 17 million parts over SWI-Prolog's pl-thread.c
+ccl_late_in(Is, I, N) :- memberchk(N, Is), ( ccl_lang(cpp) -> \+ ccl_late_inner(I, N) ; true ).
+ccl_late_named(I, Is) :- findall(N, ( ck_sub_term(X, I), compound(X), ( X = id(N) ; X = base(_, [Y]), nonvar(Y), Y = typedef(N) ), atom(N) ), Ns), sort(Ns, Is).
 ccl_late_inner(I, N) :- ck_sub_term(X, I), compound(X), ccl_late_inner_(X, I, N), !.
 ccl_late_inner_(class(_, N1, Bs, _), _, N) :- ( Bs \== [] -> true ; N1 == N ).
 ccl_late_inner_(function(_, _, _, F, _, _, _), _, _) :- \+ atom(F).
