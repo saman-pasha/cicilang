@@ -607,7 +607,7 @@ cpp_asm_ops(Ctx, [op(N, C, E)|Os], [op(N, C, E1)|Os1]) :- cpp_expr(Ctx, E, E1), 
 %% The condition is MANIFESTLY CONSTANT-EVALUATED ([expr.const]/20), so it folds with std::is_constant_evaluated() true (cpp_with_ce/1):
 %% libc++'s constexpr std::sort takes its constant road, `__partial_sort', where `__libcpp_is_constant_evaluated()' is true, and
 %% the run-time one ends in the library's compiled `std::__sort', which no evaluator folds (ftmconstexpr20.cpp, 0.257)
-cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no) -> ( integer(L), L > 0 -> nb_setval('$cpp_line', L) ; true ) ; \+ nb_current('$cpp_uneval', yes) ),
+cpp_static_assert(Ctx, L, E, M) :- ( nb_getval('$cpp_in_lib', no), ck_sub_term(Y0, E), nonvar(Y0), Y0 = requires_expr(RPs, RRs) -> cpp_req_hard(Ctx, RPs, RRs) ; true ), ( nb_getval('$cpp_in_lib', no) -> ( integer(L), L > 0 -> nb_setval('$cpp_line', L) ; true ) ; \+ nb_current('$cpp_uneval', yes) ),
     cpp_eval_watch, cpp_ub_during(L, catch(( cpp_expr(Ctx, E, E1), ( nb_getval('$cpp_in_lib', no), E = bin(CO, _, _), memberchk(CO, ['==', '!=']), cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_with_ce(cpp_const_bool(E1, V0)) -> true ; nb_getval('$cpp_in_lib', no), ( cpp_assert_truth(Ctx, L, E, V0) -> true ; cpp_eval_truth(E1, V0) -> true ; cpp_assert_object(E1, E2), cpp_const_bool(E2, V0) ) ) ), _, fail), R, U),
     ( nb_getval('$cpp_eval_why', none), cpp_ub_refused(U, L, ['static assertion expression is not an integral constant expression']) -> V = unfolded ; R == yes, \+ U = ub(_, _) -> V = V0 ; nb_getval('$cpp_in_lib', no), catch(cpp_assert_truth(Ctx, L, E, V1), _, fail) -> V = V1 ; V = unfolded ),   % ... a floating condition by its conversion to a bool, `static_assert(d);' ([conv.bool]; 1.6.196): it was refused
     ( V == false -> true ; V == unfolded, nb_getval('$cpp_in_lib', no) ), !,
@@ -2176,7 +2176,7 @@ cpp_auto_deduce_or_refuse(L, N, T0, IT, T) :- ( cpp_auto_deduce(T0, IT, T) -> tr
     ; T0 = ptr(_, base(_, [auto])), ccl_unref(IT, IT1), catch(ccl_resolve_type(IT1, base(_, _)), _, fail) -> cpp_strip_quals(IT1, _, IT2), ir_type_text(IT2, W), cpp_refuse(L, auto_misfit(N, 'auto *', W)) ; fail ).   % ... and a value that is no pointer (1.6.214)
 cpp_auto_bind(base(Q, [auto]), IT, T) :- !, ( select(constrained(C, As), Q, Q1) -> cpp_constrained_ok(C, As, IT) ; Q1 = Q ), ccl_add_quals(Q1, IT, T).
 cpp_auto_bind(P, IT, T) :- cpp_auto_deduce(P, IT, T).
-cpp_constrained_ok(C, As, T) :- ( cpp_concept_holds(C, [T|As]) -> true ; nb_getval('$cpp_in_lib', no) -> cpp_unsat_with(tmpl(C, As), T, E), nb_setval('$cpp_unsat', e(E)), ( As == [] -> S = C ; dr_as_text(tmpl(C, As), 0, S) ), ir_type_aka(T, TS), cpp_refuse_stmt(deduced_unsatisfied(TS, S)) ; cpp_refuse(0, constraint_not_satisfied(C)) ).   % `deduced type 'double' does not satisfy 'Small'' (1.6.214)
+cpp_constrained_ok(C, As, T) :- ( cpp_concept_holds(C, [T|As]) -> true ; nb_getval('$cpp_in_lib', no) -> cpp_unsat_with(tmpl(C, As), T, E), ( catch(cpp_unsat(E, E, at(line(0), []), 0, because, [_|Ns]), _, fail) -> nb_setval('$ir_fail_note', gnotes(Ns)) ; true ), ( As == [] -> S = C ; dr_as_text(tmpl(C, As), 0, S) ), ir_type_aka(T, TS), cpp_refuse_stmt(deduced_unsatisfied(TS, S)) ; cpp_refuse(0, constraint_not_satisfied(C)) ).   % `deduced type 'double' does not satisfy 'Small'' (1.6.214)
 %% the template's name, bare or NAMESPACE-qualified (0.112): libc++ 18 writes `__format::__parse_number_result __r = ...'
 cpp_ctad_name(TN, TN) :- atom(TN), !.
 cpp_ctad_name(scoped(Path, TN), TN) :- atom(TN), \+ cpp_scope_class(Path, _).

@@ -19,7 +19,8 @@ cpp_satisfied(tmpl(C, Args)) :- !, cpp_concept_holds(C, Args).
 cpp_satisfied(id(C)) :- atom(C), '$cpp_concept'(C, _), !, cpp_concept_holds(C, []).
 cpp_satisfied(requires_expr(Ps0, Reqs)) :- !,
     cpp_plain_params(Ps0, Ps), cpp_in_frame(( ccl_declare_params(Ps), catch(cpp_requirements_hold(Reqs), error(not_lowered(_), _), fail) )).   % a refusal inside a requirement is the requirement not met (SFINAE), never the program's error
-cpp_satisfied(E) :- ( ccl_const_eval(E, V) -> V =\= 0 ; cpp_req_ctx(X), catch(cpp_expr(X, E, E1), _, fail), cpp_with_ce(cpp_const_bool(E1, V1)) -> V1 == true ; cpp_refuse(0, constraint_unknown(E)) ).   % a nested requirement `requires _IsSame<...>::value;' is a static's value, folded through the desugaring (0.44's `X<T>::value')
+cpp_satisfied(E) :- nb_getval('$cpp_in_lib', no), cpp_void_sized(E, _), !, fail.   % a void's or a function's size (1.6.219): `sizeof(T) <= 4' of a void was GNU's 1, and the concept held
+cpp_satisfied(E) :- ( ccl_const_eval(E, V) -> V =\= 0 ; cpp_req_ctx(X), catch(cpp_expr(X, E, E1), _, fail), cpp_with_ce(cpp_const_bool(E1, V1)) -> V1 == true ; nb_getval('$cpp_in_lib', no), catch(cpp_req_fault(expr(E), _), _, fail) -> fail ; cpp_refuse(0, constraint_unknown(E)) ).   % a nested requirement `requires _IsSame<...>::value;' is a static's value, folded through the desugaring (0.44's `X<T>::value')
 %% ... AND A CONSTEXPR CALL IN IT through the evaluator (0.200; [temp.constr.atomic]/3, an atomic constraint is a constant
 %% expression, and its evaluation is manifestly constant-evaluated, [expr.const]/20): libc++ 18's chrono inserter of a
 %% `sys_time<_Duration>' requires `_Duration{1} < days{1}', a call of duration's `operator<' over two temporaries, which
@@ -122,7 +123,7 @@ cpp_unsat(_, E, At, I, F, Ns) :- cpp_unsat_id(E, C, As), !, cpp_unsat_place(At, 
     once('$cpp_concept'(C, concept(TPs, X))), cpp_bind_targs(TPs, As1, B), cpp_subst(X, B, X1), cpp_unsat_keys(X, Ks), cpp_with_req_ctx(none, cpp_isolated(cpp_unsat(X, X1, at(concept(C), Ks), 0, because, Ns1))).
 cpp_unsat(E0, requires_expr(Ps0, Rs), At, I, F, Ns) :- !, ( E0 = requires_expr(_, Rs0) -> true ; Rs0 = Rs ), cpp_unsat_place(At, I, P), cpp_plain_params(Ps0, Ps), cpp_in_frame(( ccl_declare_params(Ps), cpp_unsat_reqs(Rs0, Rs, P, F, Ns) )).
 cpp_unsat(_, E, At, I, F, [n(P, [F|Ps])]) :- cpp_unsat_place(At, I, P),
-    (   catch(cpp_satisfied(E), error(not_lowered(_), _), true), \+ catch(cpp_satisfied(E), error(not_lowered(_), _), fail), cpp_unsat_msg(E, M) -> Ps = [' substituted constraint expression is ill-formed: ', M]
+    (   cpp_req_fault(expr(E), M) -> Ps = [' substituted constraint expression is ill-formed: ', M]
     ;   dr_as_text(E, 0, T), ( E = bin(Op, A, B), memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), cpp_unsat_int(A, X), cpp_unsat_int(B, Y) -> Ps = [' ''', T, ''' (', X, ' ', Op, ' ', Y, ') evaluated to false'] ; Ps = [' ''', T, ''' evaluated to false'] ) ).
 cpp_unsat_id(scoped(_, X), C, As) :- !, cpp_unsat_id(X, C, As).
 cpp_unsat_id(tmpl(C, As), C, As) :- cpp_concept_known(C).
@@ -145,10 +146,27 @@ cpp_unsat_path(scoped(P, N), S) :- !, findall(Q, ( member(Y, P), cpp_unsat_path(
 cpp_unsat_path(tmpl(N, As), S) :- findall(Q, ( member(A, As), ( catch(cpp_unsat_type_text(A, Q), _, fail) -> true ; dr_as_text(A, 0, Q) ) ), Qs), length(As, K), length(Qs, K), atomic_list_concat(Qs, ', ', S1), cpp_unsat_path(N, S0), atomic_list_concat([S0, '<', S1, '>'], S).
 cpp_unsat_type_msg(base(_, [typedef(scoped(P, N))]), M) :- is_list(P), last(P, X), atom(N), ( X = nonclass(T1) -> ir_type_aka(T1, S), atomic_list_concat(['type \'', S, '\' cannot be used prior to \'::\' because it has no members'], M) ; atom(X), dr_class_spelled(X, S), atomic_list_concat(['no type named \'', N, '\' in \'', S, '\''], M) ), !.
 cpp_unsat_type_msg(T, M) :- catch(( cpp_type(T, _), fail ), error(not_lowered(W), _), true), cpp_unsat_words(W, M).
+%% A REQUIREMENT OUTSIDE A TEMPLATE IS THE PROGRAM'S OWN CODE ([expr.prim.req.general]/5; 1.6.219): `bool b = requires(S s) { s.foo(); };' of no template is ill-formed, clang++'s
+%% `no member named 'foo' in 'S'', and was false with no word; one that names no concept that its type satisfies, and a nested one that does not hold, are false
+cpp_req_hard(Ctx, Ps0, Rs) :- nb_getval('$cpp_in_lib', no), nb_getval('$cpp_making', []), \+ ( atom(Ctx), Ctx \== none, catch('$cpp_inst'(Ctx, _), _, fail) ), cpp_plain_params(Ps0, Ps), cpp_in_frame(( ccl_declare_params(Ps), cpp_req_hard_(Rs, L, M) )), !, cpp_refuse(L, fault([M])).
+cpp_req_hard(_, _, _).
+cpp_req_hard_([at(L0, R)|Rs], L, M) :- ( cpp_req_fault(R, M0) -> L = L0, M = M0 ; cpp_req_hard_(Rs, L, M) ).
+cpp_req_fault(type(T), M) :- \+ catch(cpp_requirement_holds(type(T)), error(not_lowered(_), _), fail), cpp_unsat_type_msg(T, M).
+cpp_req_fault(R, M) :- ( R = expr(E) ; R = compound(E, _) ), \+ ( \+ cpp_void_sized(E, _), catch(cpp_requirement_holds(expr(E)), error(not_lowered(_), _), fail) ), cpp_unsat_msg(E, M).
+cpp_void_sized(E, W-R) :- ck_sub_term(Y, E), nonvar(Y), ( Y = sizeof_type(T), W = sizeof ; Y = alignof_type(T), W = alignof ), catch(ccl_resolve_type(T, R), _, fail), ( R = base(_, [void]) ; R = fn(_, _, _) ), !.
 %% ... an expression's error, by the words that the refusal has, else by its operands' types
+cpp_unsat_msg(call(id(N), _), M) :- atom(N), \+ catch(ccl_declared(N, _), _, fail), \+ ccl_use_known(N), !, atomic_list_concat(['use of undeclared identifier ''', N, ''''], M).
+cpp_unsat_msg(E, M) :- cpp_void_sized(E, W-T), !, ir_type_aka(T, S), ( T = fn(_, _, _) -> K = 'a function type' ; K = 'an incomplete type' ), atomic_list_concat(['invalid application of ''', W, ''' to ', K, ' ''', S, ''''], M).
+cpp_unsat_msg(scoped(P, N), M) :- atom(N), is_list(P), last(P, nonclass(_)), !, cpp_unsat_type_msg(base([], [typedef(scoped(P, N))]), M).
 cpp_unsat_msg(E, M) :- cpp_req_ctx(X), catch(( cpp_unevaluated(cpp_expr(X, E, _)), fail ), error(not_lowered(W), _), true), !, cpp_unsat_words(W, M).
+cpp_unsat_msg(E, M) :- cpp_unsat_member(E, X, N), ccl_type_of(X, T0), T0 \== unknown, !, ccl_unref(T0, T), ir_member_words(N, T, W), cpp_unsat_words(W, M).   % `a.x.y' over an a with no x
 cpp_unsat_msg(bin(Op, A, B), M) :- ccl_type_of(A, TA), ccl_type_of(B, TB), TA \== unknown, TB \== unknown, Op \== ',', !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), atomic_list_concat(['invalid operands to binary expression (\'', SA, '\' and \'', SB, '\')'], M).
+cpp_unsat_member(member(X, N), X1, N1) :- atom(N), ( ccl_type_of(X, T), T \== unknown -> X1 = X, N1 = N ; cpp_unsat_member(X, X1, N1) ).
 cpp_unsat_words(W, M) :- dr_dry(error(not_lowered(W), where(file, line(1))), Ps), dr_parts_text(Ps, M), \+ sub_atom(M, 0, _, _, 'not lowered yet').
+%% A DEDUCED RESULT IS HELD TO ITS CONCEPT ([dcl.spec.auto.general]/2, [dcl.type.auto.deduct]/4; 1.6.219): `Small auto k() { return 1.5; }', a member function's, an instance's
+%% and a lambda's `-> Small auto' were taken with no word, a declaration's `Small auto x = 2.5;' alone was asked
+cpp_ret_constrained(L, base(Q, [auto]), Ret) :- memberchk(constrained(C, As), Q), nb_getval('$cpp_in_lib', no), Ret \== none, cpp_concept_known(C), !, ( integer(L), L > 0 -> cpp_at_line(L, cpp_constrained_ok(C, As, Ret)) ; cpp_constrained_ok(C, As, Ret) ).
+cpp_ret_constrained(_, _, _).
 %% A COMPOUND REQUIREMENT'S TYPE IS decltype((e)) ([expr.prim.req.compound]; 0.109): an lvalue is `T &', a call its
 %% declared reference -- `{ __lhs = std::forward<_Rhs>(__rhs) } -> same_as<_Lhs>' is assignable_from's, with _Lhs a
 %% reference, and read as the plain type no iterator was weakly_incrementable, no vector a range
