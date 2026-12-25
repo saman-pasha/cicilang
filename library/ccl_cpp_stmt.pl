@@ -1394,15 +1394,15 @@ cpp_udl_imag(if, ldbl(A), imagf(F)) :- !, cpp_text_double(A, F).
 cpp_udl_imag(il, ldbl(A), imagl(A)) :- !.
 cpp_udl_imag(S, L, _) :- cpp_refuse(0, literal_operator_not_visible(S, L)).
 cpp_text_double(A, F) :- atom_codes(A, Cs), once(phrase(ccl_number(0, tok(float, F, _)), Cs)).   % the double nearest the text, as the lexers read a decimal or a hex one
-cpp_local_class(L, K, N, Bases0, Ms0, Name) :- cpp_local_key(L, LK), '$cpp_localcls'(LK-class(K, N, Bases0, Ms0), Name), !.   % ONCE per text, as a lambda is: the result of a function is deduced from a walk of its first return, and the walk that emits meets the class again -- and per place and function in the program's code (0.236, cpp_local_key/2)
+cpp_local_class(L, K, N, Bases0, Ms0, Name) :- cpp_local_key(L, LK), '$cpp_localcls'(LK-class(K, N, Bases0, Ms0), Name), !, cpp_rc_again_faults(Name).   % ONCE per text, as a lambda is: the result of a function is deduced from a walk of its first return, and the walk that emits meets the class again -- and per place and function in the program's code (0.236, cpp_local_key/2)
 cpp_local_class(L, K, N, Bases0, Ms0, Name) :-
     ccl_gensym(local, G0), cpp_unit_tag(UT), ( UT == '' -> G = G0 ; atomic_list_concat([G0, '_', UT], G) ), ( N == anon -> Name = G ; atomic_list_concat([N, '.', G], Name) ),   % the unit's tag in the name (0.192)
     ( N == anon -> Bases = Bases0, Ms = Ms0 ; cpp_rename_names(Bases0, ['$deep'-yes, N-Name], Bases), cpp_rename_names(Ms0, ['$deep'-yes, N-Name], Ms) ),   % its own name inside it is the new one
     cpp_fsig_now(Encl), ( N == anon -> cpp_local_note(anon, Name, Encl) ; assertz('$cpp_pf_local'(Name, N, Encl)), cpp_local_note(named(N), Name, Encl) ),   % the function it is written in: its members' own names (0.166), its local name (0.236)
     ( Encl = fsig(member, EC, _, _, _, _, _, _), atom(EC) -> cpp_encloses(Name, EC) ; true ),   % ... and the class of that function, its nested ones' short names among its members (1.6.214; [class.local]/1): `struct A { P *q; int g() { return q->r; } };' in a member function of T::P was `member access into incomplete type 'P''
-    ( Bases == [] -> true ; cpp_promote_plain_bases(Bases) ),   % a local class's base that is a plain struct, the file's or the block's, is a class from here (1.6.214): `struct L { int l; }; struct M : L { };' in a function was `variable has incomplete type 'M''
+    ( Bases == [] -> true ; cpp_promote_plain_bases(Bases) ), cpp_promote_nested_bases(Ms),   % a local class's base that is a plain struct, the file's or the block's, is a class from here (1.6.214): `struct L { int l; }; struct M : L { };' in a function was `variable has incomplete type 'M''
     cpp_note_encl_consts(Name), cpp_local_decltypes(Ms, Ms2), cpp_local_statics(Ms2, Bases, Ms1), cpp_isolated(( cpp_register_class(K, L, Name, Bases, Ms1), cpp_rc_class_item(declare(L, base([], [class(K, Name, Bases, Ms1)])), Its) )),
-    cpp_add_instance_items(Its), cpp_local_key(L, LK), assertz('$cpp_localcls'(LK-class(K, N, Bases0, Ms0), Name)), cpp_trace(local_class(Name)).
+    cpp_add_instance_items(Its), cpp_local_key(L, LK), assertz('$cpp_localcls'(LK-class(K, N, Bases0, Ms0), Name)), cpp_rc_note_faults(Name), cpp_trace(local_class(Name)).
 %% A MEMBER'S `decltype' TYPE IS RESOLVED WHERE THE CLASS STANDS ([class.local]/1, [dcl.type.decltype]/1; 1.6.72), before its
 %% registration, which walks in no function's scope: `struct S { decltype(lam) f; int k; };' over a local lambda `lam' was
 %% `not lowered yet: decltype_unknown', where clang++ builds it
@@ -1436,7 +1436,7 @@ cpp_unnamed_local_name(L, K, Ms0, Name, Ms) :-
     ccl_gensym(local, G0), cpp_unit_tag(UT), ( UT == '' -> Name = G0 ; atomic_list_concat([G0, '_', UT], Name) ),
     cpp_local_key(L, LK), assertz('$cpp_localst'(LK-K-anon-Ms0, Name)), cpp_fsig_now(Encl), cpp_local_note(anon, Name, Encl), cpp_plain_members(Ms0, Ms).
 cpp_block_union(S, U, class(union, N, [], Ms)) :- nb_getval('$cpp_in_lib', no), ( S = declare(_, base(_, [U])) ; S = declaration(_, _, base(_, [U]), _) ; S = typedef(_, [var(_, base(_, [U]), _)|_]) ),
-    compound(U), U = union(N, Ms), is_list(Ms), cpp_union_class_members(Ms), !.
+    compound(U), U = union(N, Ms), is_list(Ms), ( cpp_union_class_members(Ms) -> true ; cpp_union_defines(Ms) ), !.
 %% an enumeration of a block that hides: the program's, defined there, whose name is a type's already or one of whose enumerators' (an
 %% unscoped one's) is declared already; one that this walk named is none
 cpp_enum_hides(E0, F, N, Es) :- compound(E0), ( E0 = enum(N, Es), F = enum ; E0 = enum_class(N, Es), F = enum_class ), is_list(Es), atom(N), nb_getval('$cpp_in_lib', no), \+ '$cpp_localst'(_, N), \+ cpp_enum_own(N, Es),

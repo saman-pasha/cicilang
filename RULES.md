@@ -6482,6 +6482,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   use of non-static data member 'x'` (`cpp_static_use_refuse/1`). `memsize1.cpp`, `statinit1.cpp` there. A `decltype`
   of a member before it, in a data member's type and an alias, is that member's (`cpp_members_own/3`,
   `cpp_data_own/4`): `memdt1.cpp`.
+- ... AND A DATA MEMBER OF THE CLASS AROUND A NESTED ONE IN AN UNEVALUATED OPERAND (1.6.214; [expr.prim.id.general]/4;
+  `cpp_outer_named/4`, the read's `'$om'(Name)`): `struct P { int k; struct N { char q[sizeof(k)]; decltype(k) d; int
+  f() { return sizeof(k); } }; };` names P's member with no object of it. The bound was the size of nothing, 0, WITH
+  NO WORD, `decltype(k)` beside a file's `char k` was a char, with no word, in a nested class's member, parameter,
+  result, typedef, static member, local and closure, and with no such object each form was refused; 12 of 12. A name
+  of the nested class itself, of its bases, of its function and of a block comes first. Evaluated, `use of non-static
+  data member 'k' of 'P' from nested type 'N'` stays, and a call of a member function with no object is refused in an
+  unevaluated operand too. `enclmem1.cpp`, `enclmem2.cpp` in `test/c/group196/C`.
 - FUNCTIONS THAT DIFFER BY THE HOLDER OF A CLASS OF ONE NAME ARE OVERLOADS (1.6.214; [basic.type];
   `cpp_member_type_key/4`, `cpp_member_tag/2`): `int f(A::S); int f(B::S);` were one key, the second call `no matching
   function` or the first's. `memovl1.cpp`, `memovl2.cpp` in `test/c/group196/C`. A class's `typedef struct In { ... }
@@ -6504,6 +6512,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   a class that the holder only declares before it still says so, with the class's name in its scopes in the note,
   `forward declaration of 'Out::In'` and `definition of 'P::Q' is not complete ...` (`dr_en_qualified/5`).
   `nestsib1.cpp`, `nestsib3.cpp` in `test/c/group196/C`.
+- AN ARRAY OF A TEMPLATE'S OWN NESTED CLASS WHOSE BOUND THE INSTANCE GIVES (1.6.214; `cpp_inst_nests/2`): `template
+  <class K, int N> struct H { struct Cell { K k{}; }; Cell c[N]; };` was `field has incomplete type 'Cell'` where the
+  class has functions or default initializers of its own, valid C++. `instnest1.cpp` in `test/c/group196/C`. A CLOSURE
+  OR AN OVERLOADED NAME AMONG THE ITEMS OF A FILE'S RECORD THAT THE RUN TIME MAKES is of its member's type
+  (`cpp_set_items/3` in `$cpp_dyn_record`'s walk): `Op op = { [](int a) { return a; }, f() };` was `no viable
+  conversion from '(lambda at ...)'`. `glamitem1.cpp` there.
 - A TYPEDEF DECLARED AGAIN OF ITSELF IS NOTHING NEW (1.6.214; C17 6.7/3, [dcl.typedef]/3; `ccl_td_same/2`,
   `ccl_td_self/2`): `typedef T T;`, `using W = W;`, in a namespace, a class and a block too, made the name a typedef
   of itself, and every look at it had no end, valid C and C++. Over itself as another type, `typedef I *I;`, the
@@ -7241,6 +7255,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 
 ### The language's own forms
 
+- EACH FALSE STATIC ASSERTION OF A CLASS IS SAID, AND THE CLASS STANDS (1.6.214; [dcl.pre]/10;
+  `cpp_rc_class_asserts/2`, `cpp_rc_asserts_in/2`): the first ended the class's registration and the unit was read
+  again without that member, so that of a nested class's the nested class went with it, `static_assert(sizeof(A::I) ==
+  4);` after it was `static assertion expression is not an integral constant expression`, the errors of the class's
+  functions were lost, and a local class was incomplete. Each is kept with its place, `'$cpp_rc_casrt'/3`, and said
+  where the item that holds the class stands, a block's class's where the class does, on the second walk of its
+  function too (`cpp_rc_again_faults/1`). An explicit specialization's are asked whether anything uses it or not, and
+  have no note of an instance (`cpp_ci_insts/2`). THE TYPES OF THE REQUIREMENT HAVE THEIR SCOPES (`dr_as_named/2`):
+  `sizeof(A::S) == 16`, `alignof(n::NU)`, `sizeof(n::(anonymous namespace)::An)`, `sizeof(Q<int>::E)`, a class's own
+  type by its name where the read gives its size the class's record -- that one had the message alone, with no
+  requirement and no value. `assertcls1.cpp`, `specassert1.cpp`, `localassert1.cpp`, `owntype5.cpp` in
+  `test/c/group196/C`.
 - **`name := expr;` is a declaration by inference** (owner's rule): `ccl_infer_decl/4,5` takes `ccl_type_of/2` of the
   right side, decays arrays and functions, strips top-level qualifiers, and builds `declaration(L, none, Base,
   [var(N, T, E)])`; `unknown` throws `cannot_infer(N, E)` with `here(File, L)`. A clause of `ccl_external`,
@@ -7815,6 +7841,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   2)`); an empty one is the empty object, `(T){0}`; `vector<int> e = [];` takes its type from its place, and `a := [];`
   must name it, `[int;]`. Reader `k118` to `k123`; `test/c/run/literal.c` over `tvector.pl` and `literal.pl`, which
   prints what clang's build of its hand expansion prints. (0.263)
+- A BRACED RETURN IS HELD TO THE FUNCTION'S TRAILING RESULT (1.6.214; [dcl.fct]/2; `ccl_lit_ret_put/2`): `auto a()
+  const -> S { return {v}; }` of a member function was `cannot deduce return type from initializer list`, the `auto`
+  before the name being the result that the read kept where qualifiers stand before the arrow. `trailret1.cpp` in
+  `test/c/group196/C`.
 - **A LIST OR MAP LITERAL IN C++** (0.269; `CCLLIB.md`'s phase 0.10): there `[` begins a lambda's introducer too, so a
   primary `[` begins a literal where its brackets cannot be one -- the token after the `]` that closes them, brackets,
   parentheses and braces counted (`ccl_brackets_close/3`), is none that follows an introducer (`ccl_lambda_follows/1`:
@@ -10702,17 +10732,19 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   : B { int a; } x;` could not be read. (`group196/D` tdnested1, tdnested2.)
 - ... IN A UNION CLASS'S MEMBERS, AND IN A LOCAL CLASS'S (1.6.131; [class.nest]/1, [class.local]; `cpp_sco_body/2`'s
   clause of a union, `cpp_sco_local/2`'s clause of a declaration, `cpp_sco_members/2`'s of a member function): 1.6.108
-  left a union's members as they were, and walked a free function's `struct L { ... };` alone. A UNION CLASS -- one with
-  a constructor, a destructor, a method or a default member initializer (`cpp_union_class_decl/1`) -- whose member's
-  declaration defines a named class holds it as a member type: `union U { struct In { int a, b; } in; long l; int f()
-  const; }; U::In x;` was `not lowered yet: no_member_type('U','In')`. A union of data members alone stays C's union,
-  its braces, its copies and its `new` the plain union's: the first text made it a union class, and the net of the
-  unions' fixtures met `anonunionkept.cpp` refused, a nested one's struct no type. A LOCAL CLASS defined in its objects'
-  declaration, `struct In { struct Deep { int d; } deep; } in, in2;`, and one in a member function's body, a
-  constructor's, a destructor's, a static member's, a member template's, a member defined out of its class, a function
-  template's and a lambda's is walked too: `in.deep` was `no member named 'deep' in 'In'`.
-  `test/cpp/run/unionmembers.cpp` and `localnested.cpp`, clang++'s lines. Five copies of the rule broken on purpose are
-  each caught. (1.6.131)
+  left a union's members as they were, and walked a free function's `struct L { ... };` alone. A UNION CLASS -- one
+  with a constructor, a destructor, a method or a default member initializer (`cpp_union_class_decl/1`) -- whose
+  member's declaration defines a named class holds it as a member type: `union U { struct In { int a, b; } in; long l;
+  int f() const; }; U::In x;` was `not lowered yet: no_member_type('U','In')`. A union of data members alone that
+  defines no class stays C's union, its braces, its copies and its `new` the plain union's; one that defines a class,
+  in a member's declaration or alone, is a union class since 1.6.214 (`cpp_union_defines/1`; [class.nest]/1): its
+  class stood in the file's tags, so that `U::S` of `union U { struct S { char v; }; S s; };` was `no type named 'S'
+  in 'U'`, and beside the file's S or another union's was that one. `uniondef1.cpp` in `test/c/group196/C`. A LOCAL
+  CLASS defined in its objects' declaration, `struct In { struct Deep { int d; } deep; } in, in2;`, and one in a
+  member function's body, a constructor's, a destructor's, a static member's, a member template's, a member defined
+  out of its class, a function template's and a lambda's is walked too: `in.deep` was `no member named 'deep' in
+  'In'`. `test/cpp/run/unionmembers.cpp` and `localnested.cpp`, clang++'s lines. Five copies of the rule broken on
+  purpose are each caught. (1.6.131)
 - ... AND A PLAIN UNION'S MEMBER TYPE IS NAMED WITH ITS SCOPE (1.6.132; [class.nest]/1; `cpp_plain_member_type/3`,
   `cpp_plain_member_defines/3`, asked where a scoped type names no class's member type): a union of data members alone
   stays C's union, and a named struct or union that its member's declaration defines is the file's type, as C has it;
@@ -12554,6 +12586,25 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   registers after its holder (`cpp_nested_classes/3`), or on the first ask through `cpp_class/2`
   (`cpp_nested_ready/1`). It is `Plain::Nested` outside, bare inside, and a temporary by either name
   (`Plain::Nested(7)`, `__destroy_vector(*this)`). `nested.cpp`. (0.48, 0.58)
+- A NESTED CLASS OVER A PLAIN STRUCT (1.6.214; [class.derived.general]; `cpp_note_bases_/1`,
+  `cpp_promote_nested_bases/1`): `struct B { long k; }; struct P { int k; struct N : B { }; };` was `not lowered yet:
+  base_not_registered('B','P.N')` in every version, and `use of undeclared identifier 'P'` with the recovery, unless a
+  class of the file had the base too: the names of the bases are noted before anything is registered, and a nested
+  class's were not. Those of a struct's, a union's and a block's nested class are, and of a class that a member's, an
+  object's or a typedef's declaration defines; a union that defines such a class is a union class
+  (`cpp_union_class_decl/1`). `nestbase1.cpp` in `test/c/group196/C`.
+- A MEMBER CLASS OF A CLASS TEMPLATE'S INSTANCE IS DECLARED WITH THE INSTANCE AND MADE WHERE ITS DEFINITION IS ASKED
+  (1.6.214; [temp.inst]/3; `cpp_nested_try/3`): `template <class T> struct Q { struct I { typename T::type x; }; I *p;
+  I f(); int k; }; Q<int> q;` was refused for I, which nothing uses, and so were a false static assertion of it, a
+  base that the argument does not make, a member array of a negative size and a plain union's member of no type; the
+  last was built. The class that its arguments make none is no class (`'$cpp_nest_bad'/1`), its name a type still, and
+  its refusal is kept as an instance's whose body was refused is, `'$cpp_inst_fault'/2`: an object, a member access,
+  `sizeof`, a base and a construction say it, with clang++'s `in instantiation of member class 'Q<int>::I' requested
+  here` at their line. A library template's instances keep their road. `nestlazy1.cpp`, `nestlazy2.cpp` there.
+- A NESTED CLASS'S MEMBER FUNCTIONS ARE UNITS OF RECOVERY, AND THEIR ERRORS STAND AMONG THEIR HOLDER'S (1.6.214;
+  `cpp_rc_nested_item/2`, `cpp_rc_nested_fns/3`): they are walked with the holder's registration, so that the first
+  error of them was the only one, and the functions followed the unit's items, their errors after every other.
+  `nestorder1.cpp` there.
 - `cpp_nested_ready/1` marks the class in progress in `'$cpp_nesting'` while it registers, and clears the mark on
   success, failure and throw; a mark left behind fails every later ask. The holder's own registration can ask for it:
   vector's members name `_ConstructTransaction`. (0.58, 0.72)
@@ -16235,6 +16286,25 @@ is in `test/cpp/run/`.
   AND A TRAILING REQUIRES-CLAUSE NAMES THEM: `requires requires { x.foo(); }` held for no argument. An abbreviated template's clause, `void show(auto const &x) requires
   C<decltype(x)>`, was dropped, and a second one that differs by it was a redefinition; it is the head's now, and of the signature. `dtparam1.cpp`, `dtparam2.cpp`,
   `treq1.cpp`, `treq2.cpp` there.
+- WHAT A CANDIDATE'S `decltype` ASKS UNDER A COMMA AND A CAST TO void (1.6.214; [temp.deduct.general]/8;
+  `cpp_uneval_members/1`, `cpp_member_gone/1`, `cpp_value_gone/1`): `template <class T> auto has(int) ->
+  decltype(static_cast<T *>(nullptr)->size(), 1);` took the candidate for a class with no `size`, WITH NO WORD, and so
+  did `decltype(void(p->k), 5)`, since the type is known without the left operand. Each member that the operand names
+  is one of its class; an assignment to a class that nothing takes, a class's value cast to a scalar that it has no
+  conversion to and `->` over a class with no operator of it are none either. `sfincomma1.cpp`, `sfincomma2.cpp` in
+  `test/c/group196/C`. A SCALAR CAST TO A PLAIN RECORD (1.6.214; [expr.type.conv]/2, [expr.static.cast]/4;
+  `cpp_cast_value_words/5`, `cpp_new/4`): `Al(1)`, `static_cast<Al>(1)`, `(Al)1` and `new Al(1)` over `struct Al { int
+  k; };` were the record's braces, with no word, and a candidate's `decltype(T(1))` true: before C++20's parenthesized
+  aggregates each is clang++'s `no matching conversion for functional-style cast from 'int' to 'Al'` and its kin with
+  the three implicit constructors, at every level for a record of no members; `T{1}` of a template over a plain record
+  is its list (it was the cast), and `No{1}` `excess elements in struct initializer`. `plaincast1.cpp`,
+  `sfincons1.cpp` there.
+- A COMPOUND REQUIREMENT'S `noexcept` (1.6.214; [expr.prim.req.compound]/1; `ccl_requirement//2`): `{ t.f() } noexcept
+  -> Same<int>;` stopped the read at the word; it asks `noexcept(t.f())` beside the requirement. Each requirement's
+  operand is held to its members and conversions as a candidate's `decltype` is, `(bool)t` over a class of no
+  conversion and `t.nosuch, 1` having been satisfied, and an unevaluated operand's walk says no warning
+  (`cpp_quiet_walk/3`): `requires { t == t; }` was `self-comparison always evaluates to true`. `require1.cpp` in
+  `test/c/group196/C`, 44 forms over six types.
 - A MEMBER TEMPLATE'S ID AS A VALUE IN ITS CLASS (1.6.214; [basic.lookup.unqual]/8, [temp.arg.explicit]/4; `cpp_bare_mt_value/4`, `cpp_mt_address/4`): `static int (*const
   t[])(int) = { sz<Ts>... };` and `&sz<char>` name the class's static member template's instance, before a free template of the name, and `&V::mine<char>` of one that
   is not static is a pointer to the member; they were `not lowered yet` and a type error with no line. A base's static member template is called from a lambda and a nested
@@ -20178,6 +20248,14 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   ends the program by abort, as clang++'s does; the slot held a null, and the call was a jump to 0. In the primary
   table, a virtual base's, a secondary one and a thunk's entry. Fixture `test/cpp/run/purecall.cpp`, each case in a
   child of its own.
+- A PURE VIRTUAL DESTRUCTOR (1.6.214; [class.dtor]/12, [class.abstract]/2; `cpp_member_fns/5`,
+  `cpp_abstract_class/1`): `struct S { virtual ~S() = 0; };` was `not lowered yet: phase(desugaring)` in every
+  version, alone and with its definition out of the class. It is a destructor declared, and makes its class abstract
+  where nothing else does -- each derived class overrides it --, with clang++'s note, `unimplemented pure virtual
+  method '~S' in 'S'`. `puredtor1.cpp`, `puredtor2.cpp` in `test/c/group196/C`. NO ABSTRACT TYPE IS CONSTRUCTIBLE NOR
+  CONVERTED TO ([meta.unary.prop]/9; `cpp_abstract_type/1`): `__is_constructible(S)`, `(S, const S &)` and
+  `__is_convertible(S &, S)` were true, and so the library's `is_constructible_v` and its kin, with no word.
+  `abstrait1.cpp` there.
 - A FUNCTION OF THE PROGRAM WHOSE NAME BEGINS WITH TWO UNDERSCORES TAKES ITS ITANIUM NAME (1.6.172; `cpp_note_ita_/6`):
   `int __helper(int)` is `_Z8__helperi`, free, a namespace's, a member, a prototype and a template's instance; the guard
   of the library's and the compiler's own names kept the plain name, and a unit of clang++'s did not link with it. A
@@ -20373,6 +20451,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   condition holds still has its arguments' initialization asked, the program's plain noexcept being a condition too
   (`noexcept(dt(1, 2))` over `template <class T> void dt(T, TH) noexcept`, `nxcalls.cpp`). (0.110, 0.188, 0.193, 0.200,
   0.205, 0.232)
+- `noexcept` OVER A CLASS'S OPERATORS AND CONVERSIONS (1.6.214; [expr.unary.noexcept]/3; `cpp_nx_operates/1`,
+  `cpp_nx_op_throws/1`): `noexcept(a + b)` over a member or a free `operator+` that says nothing, `a[1]`, `++a`, `a =
+  1`, `(int)a`, `-a` and `a->k` were true, WITH NO WORD, and so was a function's own `noexcept(noexcept(a + b))`: a
+  call by a name alone was asked. The operand is walked, and the function that each operator or conversion resolves to
+  is held to its own declaration, one of several overloads too; a free operator's prototype keeps its noexcept by its
+  parameters (`ccl_exc_mark/5`). `nxops1.cpp` in `test/c/group196/C`; `detect1.cpp` there holds the detection idiom,
+  `void_t<decltype(...)>`, over 29 forms and six types.
 - A CALL OF A FUNCTION WITH A CONDITIONAL NOEXCEPT ([except.spec]/2, /13; 0.199, reader 151, lowering 112): the
   condition is evaluated for each specialization. The desugaring substitutes it with an instance's bindings, its packs'
   among them (`cpp_subst_nxsto/3`), keeps it beside the emitted function's name (`'$cpp_nxdef'`; `'$cpp_nxsrc'` for a
@@ -21395,6 +21480,10 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   `cpp_implicit_lifetime/1`) hold for a scalar, an array, an aggregate class whose destructor is not user-provided, and a
   class trivial in its constructors and its destructor. `__is_aggregate` holds for a plain struct or union too, no
   registered class: `std::is_aggregate_v<P>` of `struct P { int x; double y; };` was 0. `ftm17b.cpp`, `ftm23.cpp`.
+- A REFERENCE MEMBER'S BYTES ARE ITS ADDRESS (1.6.214): `__has_unique_object_representations` holds of `struct R { int
+  &r; };`, and of no class whose reference leaves padding. `__is_trivially_destructible` holds of no void, function
+  type or array of no bound, nor of an array of a class with a destructor, and `__is_literal`, the older name of
+  `__is_literal_type`, is known, a reference type among the literal ones. `traits1.cpp` in `test/c/group196/C`.
 - A TYPE'S LAYOUT AND AGGREGATE TRAITS ARE THE STANDARD'S (1.6.214; [class.prop]/3, [basic.types.general]/9, [dcl.init.aggr]/1; `cpp_standard_layout/1`,
   `cpp_agg_barred/2`): `__is_standard_layout` answered for a trivial class, so that `struct A { A(); int x; }` was none and a class of two accesses, of a reference
   member, of data members in two classes of its hierarchy or of a base that its first member's type repeats was one. It is a class of no virtual function and no

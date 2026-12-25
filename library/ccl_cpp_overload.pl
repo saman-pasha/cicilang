@@ -535,6 +535,7 @@ cpp_not_abstract(C) :- ( nb_current('$cpp_base_ctor', yes) -> true   % a BASE su
 cpp_abstract_class(C) :- cpp_class_l(C, cls(_, _, _, _, Slots)), member(slot(M, K, _, _, _), Slots), ( \+ cpp_slot_impl(C, M, K, _) ; cpp_slot_pure(C, M, K) ), !.
 %% ... AND A PURE FUNCTION OF A LATER OR A VIRTUAL BASE, which no slot of the class's own table holds ([class.abstract]/4; 1.6.214): `struct Y { virtual void y() =
 %% 0; }; struct D : X, Y { }; D d;' and `struct W : virtual V' were made with no word, their table's place null; the program's classes
+cpp_abstract_class(C) :- atom(C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), memberchk(dtor(_, _, pure), Ms), !.   % `virtual ~S() = 0;' alone, which each derived class overrides ([class.abstract]/3; 1.6.214)
 cpp_abstract_class(C) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), cpp_virtual_later(C, 12), cpp_virtuals(C, 12, Es), memberchk(e(_, _, _, pure), Es), !.
 cpp_virtual_later(C, D) :- D > 0, ( '$cpp_vbase'(C) -> true ; '$cpp_extra'(C, [_|_]) -> true ; cpp_class_l(C, cls(B, _, _, _, _)), atom(B), B \== none, D1 is D - 1, cpp_virtual_later(B, D1) ), !.
 %% the virtual functions of a class with their final overriders, e(Key, Name, Line, pure or impl): its bases' in their order, each replaced where
@@ -1260,7 +1261,9 @@ cpp_refuse(L, What) :- ( nb_getval('$cpp_in_lib', yes), nb_current('$cpp_line', 
 %% ... an abstract class's with the pure functions that make it one, for clang's notes (1.6.214, dr_en/3): the class is gone where the error is said
 cpp_pure_word(W, C) :- compound(W), functor(W, F, _), memberchk(F, [abstract_var, abstract_array, abstract_field, abstract_param, abstract_new]), nb_getval('$cpp_in_lib', no), ( W = abstract_field(_, C) -> true ; arg(1, W, C) ), atom(C).
 cpp_pure_note(C) :- ( cpp_pure_term(C, P) -> nb_setval('$ir_fail_note', P) ; true ).
-cpp_pure_term(C, pure(C, N, Ps)) :- catch(( cpp_pure_class_name(C, N), cpp_virtuals(C, 12, Es), findall(p(Mt, L), ( member(e(_, M, L, pure), Es), dr_method_name(M, Mt) ), Ps) ), _, fail).
+cpp_pure_term(C, pure(C, N, Ps)) :- catch(( cpp_pure_class_name(C, N), cpp_virtuals(C, 12, Es), findall(p(Mt, L), ( member(e(_, M, L, pure), Es), dr_method_name(M, Mt) ), Ps0), cpp_class(C, cls(_, _, Ms, _, _, _)),
+    (   member(dtor(L1, _, pure), Ms) -> atom_concat('~', N, Dt), ( append(A, [p(Mt2, L2)|B], Ps0), member(method(L2, _, _, _, _, _, _), Ms), L2 > L1 -> append(A, [p(Dt, L1), p(Mt2, L2)|B], Ps) ; append(Ps0, [p(Dt, L1)], Ps) )   % the destructor among the class's own functions
+    ;   Ps = Ps0 ) ), _, fail).
 cpp_pure_class_name(C, N) :- dr_class_spelled(C, S0), ( sub_atom(S0, B, 1, _, '<') -> sub_atom(S0, 0, B, _, S1) ; S1 = S0 ), atomic_list_concat(Ps, '::', S1), last(Ps, N).
 %% a refusal at the line of the statement being walked ('$cpp_line', cpp_stmt/3), 0 outside one (0.257)
 cpp_refuse_stmt(What) :- ( nb_current('$cpp_line', L) -> true ; L = 0 ), cpp_refuse(L, What).

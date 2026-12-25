@@ -7903,7 +7903,7 @@ ir_va_intrinsic('__builtin_va_copy', 'llvm.va_copy', 2).
 %% `va_arg(ap, char)', whose value was promoted. Each was built with no word
 %% ... AND THEIR ERRORS IN C (1.6.214; 7.16.1.1/2, 7.16.1.4; clang's CheckVAStart and BuildVAArgExpr): a list that is no va_list, `va_arg(k, int)', a void one, `va_start' in
 %% a function of no ellipsis and, on x86-64, an integer or a record for the list of va_start, va_end and va_copy. Each built and read what lay there
-ir_va_arg_fault(AP, _, va_not_list(A)) :- ccl_type_of(AP, T), T \== unknown, ccl_resolve_type(T, R), ir_va_no_list(R), !, ir_type_aka(T, A).
+ir_va_arg_fault(AP, _, va_not_list(A)) :- \+ ir_ms_list(AP), ccl_type_of(AP, T), T \== unknown, ccl_resolve_type(T, R), ir_va_no_list(R), !, ir_type_aka(T, A).
 ir_va_arg_fault(_, T, va_arg_void) :- ccl_resolve_type(T, base(_, [void])).
 ir_va_no_list(R) :- ( ccl_is_integer(R) ; ccl_is_float(R) ; R = base(_, [struct(N, _)]), N \== '__va_list', N \== '__va_list_tag' ; R = base(_, [union(_, _)]) ; R = ptr(_, X), ccl_resolve_type(X, XR), ( XR = arr(_, _) ; ir_arch(sysv), ccl_lang(c), \+ XR = base(_, [struct(_, _)]), \+ XR = base([], [char]), \+ ir_va_words(R) ) ), !.   % (a `char *' is an ms_abi function's list, 1.6.214)
 ir_va_fault('__builtin_va_start', _, va_start_fixed) :- nb_current('$ir_fn', F), atom(F), catch(ccl_declared(F, fn(_, _, V)), _, fail), V == false, !.
@@ -11846,6 +11846,7 @@ ir_void_variable(T) :- ( ir_typeof_words(T, W) -> ir_fail(void_variable_as(W)) ;
 %% ... AND A FILE'S VARIABLE OF TYPE void (1.6.196; C17 6.2.5/19, 6.7/7, [basic.types.general]/5): `void v;' and `static void sv;' at
 %% file scope were taken with no word, where a local was refused; `extern void ev;' is C's
 ir_incomplete_vars(Vs, Sto, global) :- Sto \== extern, Sto \== typedef, member(var(_, T, _), Vs), catch(( ccl_resolve_type(T, T1), ccl_void_typed(T1) ), _, fail), !, ( nb_current('$ir_gline', GL), integer(GL), GL > 0 -> nb_setval('$ir_line', GL) ; true ), ir_void_variable(T).
+ir_incomplete_vars(Vs, Sto, _) :- Sto \== extern, ccl_lang(cpp), catch('$cpp_nest_bad'(_), _, fail), member(var(_, T0, _), Vs), ir_array_element(T0, T), T = base(_, [S]), ( S = union(C, _) ; S = typedef(C) ), atom(C), '$cpp_nest_bad'(C), !, ir_type_refuse(typedef(C)).   % a member class of an instance that its arguments make none (1.6.214, cpp_nested_try/3)
 ir_incomplete_vars(Vs, Sto, K) :- Sto \== extern, member(var(_, T0, I0), Vs), ( ccl_lang(cpp), Sto \== typedef -> ir_array_element(T0, T) ; T = T0 ), ir_incomplete_type(T, W), !,   % C++'s array of one by its element (1.6.214)
     ( K == global, ccl_lang(c), I0 == none -> ir_type_refuse(incomplete_tentative(W)) ; ir_type_refuse(incomplete_var(W)) ).
 ir_incomplete_vars(_, _, _).
