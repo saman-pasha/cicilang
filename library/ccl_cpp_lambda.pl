@@ -503,6 +503,7 @@ cpp_read_table(tmpl, 2, [unk, val]).
 cpp_read_table('$narrow_checked', 2, [unk, val]).
 %% ... a declared type's: a reference's, a scalar's and an `auto''s value, a name's by what it is
 cpp_read_into(T, ref(X)) :- ( T = ref(_, X) ; T = rref(_, X) ), !.
+cpp_read_into(base(_, [void]), odr) :- !.   % `(void)kc' reads no value
 cpp_read_into(T, val) :- ( cpp_plain_written(T) ; T = base(_, [auto]) ; cpp_ref_scalar(T) ), !.
 cpp_read_into(_, unk).
 cpp_read_kind(ref(T), N, K) :- !, ( catch(( ccl_resolve_type(T, R), cpp_ref_scalar(T), ccl_type_of(id(N), NT0), ccl_unref(NT0, NT), ccl_resolve_type(NT, RN), ir_unqual(R, R1), ir_unqual(RN, R2), \+ cpp_same_type(R1, R2) ), _, fail) -> K = val ; K = odr ).
