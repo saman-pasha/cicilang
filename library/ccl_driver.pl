@@ -7924,7 +7924,7 @@ dr_ns_unsaid(F, L, M0, M) :- ccl_lang(cpp), atom(F), integer(L), sub_atom(M0, _,
     dr_tok_file(F, Ts), ( atom_concat('constructor for ', _, M0), sub_atom(M0, B, _, _, ''' must ') -> sub_atom(M0, 0, B, _, H), sub_atom(M0, B, _, 0, R) ; H = '', R = M0 ), dr_ns_shown(Ts, L, R, R1), atom_concat(H, R1, M).
 dr_ns_shown(Ts, L, T0, T) :- sub_atom(T0, _, _, _, '::'), dr_ns_walk(Ts, L, 0, [], [], [], Qs), findall(N-P, ( member(q(St, It), Qs), reverse(St, St1), dr_ns_outer(It, Ps0), append(St1, [Ps0], St2), append(St2, P), length(P, N), N > 0 ), NPs), NPs \== [], !,
     keysort(NPs, NPs1), last(NPs1, _-P9), findall(Cs, ( append(P1, _, P9), P1 \== [], atomic_list_concat(P1, '::', A), atom_concat(A, '::', A1), atom_codes(A1, Cs) ), Prs0), reverse(Prs0, Prs),
-    findall(Cs, ( member(q(_, It), Qs), reverse(It, It1), append(_, [tok(id, X, _), tok(p, '::', _)|R], It1), dr_ns_chain(R, Xs), atomic_list_concat([X|Xs], '::', A), atom_codes(A, Cs) ), Ws0), ( nb_current('$dr_wr_kept', Ks0) -> true ; Ks0 = [] ), findall(Cs, ( member(K, Ks0), atom_codes(K, KCs), dr_ns_chains(KCs, 32, Cs) ), Ws1), append(Ws1, Ws0, Ws), atom_codes(T0, Cs0), dr_ns_off(Cs0, 32, Prs, Ws, Cs1), atom_codes(T, Cs1).
+    findall(Cs, ( member(q(_, It), Qs), reverse(It, It1), append(_, [tok(id, X, _), tok(p, '::', _)|R], It1), dr_ns_chain(R, Xs), atomic_list_concat([X|Xs], '::', A), atom_codes(A, Cs) ), Ws0), ( nb_current('$dr_wr_kept', Ks0) -> true ; Ks0 = [] ), findall(Cs, ( member(K, Ks0), atom_codes(K, KCs), dr_ns_chains(KCs, 32, Cs) ), Ws1a), findall(Cs, ( catch('$cpp_canon_at'(K, LK), _, fail), ( ccl_line_plain(LK, _, LP) -> true ; LP = LK ), LP == L, atom_codes(K, Cs) ), Ws1b), append(Ws1a, Ws1b, Ws1), append(Ws1, Ws0, Ws), atom_codes(T0, Cs0), dr_ns_off(Cs0, 32, Prs, Ws, Cs1), atom_codes(T, Cs1).
 dr_ns_shown(_, _, T, T).
 dr_ns_chains([C|Cs], P, W) :- ( \+ dr_ns_inside(P), dr_ns_inside(C), dr_ns_run([C|Cs], W) ; dr_ns_chains(Cs, C, W) ).
 dr_ns_run([C|Cs], [C|W]) :- dr_ns_inside(C), !, dr_ns_run(Cs, W).
@@ -7951,8 +7951,10 @@ dr_ns_outer(_, []).
 dr_ns_back([tok(id, N, _)|R], [N|Ps]) :- !, ( R = [tok(p, '::', _)|R1] -> dr_ns_back(R1, Ps) ; Ps = [] ).
 dr_ns_back(_, []).
 dr_ns_off([], _, _, _, []).
-dr_ns_off(Cs, P, Prs, Ws, Out) :- \+ dr_ns_inside(P), member(Pr, Prs), append(Pr, R, Cs), R = [C|_], C \== 0'~, \+ ( member(W, Ws), append(Pr, [_|_], W), append(W, R1, Cs), \+ ( R1 = [C1|_], dr_ns_inside(C1) ) ), !, dr_ns_off(R, 58, Prs, Ws, Out).
+dr_ns_off(Cs, P, Prs, Ws, Out) :- \+ dr_ns_inside(P), member(Pr, Prs), append(Pr, R, Cs), R = [C|_], C \== 0'~, \+ dr_ns_unnamed(R), \+ ( member(W, Ws), append(Pr, [_|_], W), append(W, R1, Cs), \+ ( R1 = [C1|_], dr_ns_inside(C1) ) ), !, dr_ns_off(R, 58, Prs, Ws, Out).
 dr_ns_off([C|Cs], _, Prs, Ws, [C|Out]) :- dr_ns_off(Cs, C, Prs, Ws, Out).
+%% ... an enumeration of no name keeps its scopes, `'N::(unnamed enum at f.cpp:1:15)''
+dr_ns_unnamed([C|Cs]) :- ( C =:= 0'( -> atom_codes('(unnamed ', U), append(U, _, [C|Cs]) ; dr_ns_inside(C), dr_ns_unnamed(Cs) ).
 dr_ns_inside(C) :- ( C =:= 0':, ! ; C =:= 0'_, ! ; C >= 0'0, C =< 0'9, ! ; C >= 0'a, C =< 0'z, ! ; C >= 0'A, C =< 0'Z, ! ).
 %% a structured binding's name over the tuple protocol, `std::tuple_element<0UL, std::pair<int, int>>::type' (cpp_tuple_named/4), where no later declaration has the name
 dr_tup_name(Ts, L, N, S, T1) :- atom(N), findall(L0-(X-S0), ( catch('$cpp_tup_name'(N, L0, X, S0), _, fail), integer(L0), L0 =< L ), Bs), Bs \== [], msort(Bs, Bs1), last(Bs1, LB-(X1-S)), \+ ( dr_wr_last(Ts, L, N, [tok(_, _, L1)|_]), L1 >= LB ),

@@ -1660,7 +1660,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), compound(
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, init([item([], V)]))|Vs], Pieces) :- nb_current('$cpp_in_lib', no), cpp_hidden_copy(T, V), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, V)|Vs], Pieces).   % `P c{p}' of a class that is no aggregate for a private member alone (1.6.196)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- atom(N), Sto \== typedef, cpp_direct_conv(Ctx, T, I, X), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, ccast(static, T, X))|Vs], Pieces).   % `bool b(v);' over an explicit `operator bool()' (1.6.214; [dcl.init.general]/16.7)
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Pieces) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_made(Ctx, T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Pieces).   % `const K &k = x;' over a `K(int)' (1.6.214)
-cpp_decl_pieces(Ctx, L, _, _, [var(N, T, I)|_], _) :- atom(N), nonvar(T), T = ref(_, _), cpp_ref_unmade(Ctx, T, I, W), !, cpp_refuse(L, fault(W)).
+cpp_decl_pieces(Ctx, L, _, _, [var(N, T, I)|_], _) :- atom(N), nonvar(T), T = ref(_, _), cpp_ref_unmade(Ctx, T, I, W), !, ( cpp_ref_del_conv(Ctx, T, I, W1) -> cpp_refuse(L, W1) ; cpp_refuse(L, fault(W)) ).
 %% ... AND THE NAME ITSELF IN ITS OWN INITIALIZER IS THE OBJECT DECLARED ([basic.scope.pdecl]/1; 1.6.214): `int *p = id(p);' and `long y = sz(y);' over a function template,
 %% `S t(isp(&t));' and a lambda that names it were `use of undeclared identifier 'y'', and beside an outer object of the name the outer one's type chose, with no word
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :- atom(N), nonvar(T0), compound(I), nb_current('$cpp_in_lib', no), once(( ck_sub_term(X, I), X == id(N) )), \+ cpp_has_auto(T0), \+ ( ccl_locals([Fr|_]), memberchk(N-_, Fr) ),
@@ -1842,7 +1842,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I0)|Vs], Pieces) :- nonvar(I0), I0 \
     cpp_class_ref_temp(Ctx, T0, I0, X, I), !,
     ccl_gensym('$rt', R), cpp_decl_pieces(Ctx, L, none, X, [var(R, X, I)], P0), cpp_type(T0, T), ccl_declare(N, T), append(P0, [declaration(L, Sto, B, [var(N, T, id(R))])|P1], Pieces),
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, P1).
-cpp_decl_pieces(Ctx, L, Sto, _, [var(N, T0, I0)|_], _) :- nonvar(I0), I0 \== none, atom(N), Sto \== extern, nb_getval('$cpp_in_lib', no), cpp_class_ref_misfit(Ctx, T0, I0, W), !, cpp_refuse(L, W).
+cpp_decl_pieces(Ctx, L, Sto, _, [var(N, T0, I0)|_], _) :- nonvar(I0), I0 \== none, atom(N), Sto \== extern, nb_getval('$cpp_in_lib', no), cpp_class_ref_misfit(Ctx, T0, I0, W0), !, ( cpp_ref_del_conv(Ctx, T0, I0, W1) -> W = W1 ; W = W0 ), cpp_refuse(L, W).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :- nonvar(I), atom(N), cpp_moved_cast(I, I1),
     catch(ccl_resolve_type(T0, RT), _, fail), ( RT = rref(_, _) ; RT = ref(_, _) ), !,
     cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I1)|Vs], Pieces).
@@ -1987,6 +1987,8 @@ cpp_ext_items(Ctx, L, [R-(X-E)|Ts], Ps, P) :- cpp_decl_pieces(Ctx, L, none, X, [
 cpp_quiet_type(Ctx, E, A, T) :- ccl_global('$cpp_temps', Ts, none), ( catch(( cpp_unevaluated(cpp_expr(Ctx, E, A)), cpp_arg_type(A, T) ), _, fail) -> G = true ; G = fail ),
     ( Ts == none -> true ; nb_setval('$cpp_temps', Ts) ), G, T \== unknown, !.
 cpp_term_calls(T) :- compound(T), ( functor(T, F, N), memberchk(F/N, [call/2, assign/3, preinc/1, predec/1, postinc/1, postdec/1, new/3, stmt_expr/1]) -> true ; T =.. [_|As], member(A, As), cpp_term_calls(A) ), !.
+%% ... or a deleted constructor takes it, `const N &w = 1.5;' over `N(double) = delete' (1.6.214, cpp_del_conv/4)
+cpp_ref_del_conv(Ctx, T0, I0, with_notes(W, Ns)) :- ( I0 = ctor([E0]) -> true ; I0 \= ctor(_), I0 \= init(_), E0 = I0 ), catch(( cpp_type(T0, T), cpp_quiet_type(Ctx, E0, E, _), cpp_del_conv(T, E, W, Ns) ), _, fail), !.
 %% ... AND NONE THAT TAKES IT IS clang++'s `reference to type 'const A' could not bind to an lvalue of type 'const char[2]'', a plain
 %% struct's too: the reference was bound to the value's bytes (1.6.196)
 cpp_class_ref_misfit(Ctx, T0, I0, W) :- cpp_maybe_ref(T0), catch(( cpp_type(T0, T1), ccl_resolve_type(T1, RT0), ( RT0 = rref(_, X) ; RT0 = ref(_, X), cpp_type_const(X) ), cpp_rec_tag(X, _),
