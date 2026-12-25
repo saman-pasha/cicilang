@@ -323,11 +323,15 @@ ir_rc_stmt(expr(L, X)) :- ccl_lang(c), ir_type_lead(X), !, ir_line(L), ir_where(
 ir_rc_stmt(expr(L, id(N))) :- ccl_lang(c), atom(N), \+ catch(ir_lookup(N, _), _, fail), \+ catch(ccl_gdeclared(N, _), _, fail), nb_getval('$ccl_src_file', F), ( ccl_line_plain(L, F, L1) -> true ; L1 = L ), catch(dr_typo_use(F, L1, N, C, _), _, fail), memberchk(C, [return, break, continue]), !,
     nb_setval('$ir_line', L), ir_where(W), ir_rc_note(error(not_lowered(undeclared_use(N)), W)), S =.. [C, L], ir_rc_stmt(S).
 %% ... AN OBJECT'S NAME BEFORE ANOTHER NAME IS ITS VALUE AND A STATEMENT WITH NO `;' (1.6.214; clang's isDeclarationStatement): `q y;' over a parameter q was `use of undeclared identifier 'q''; it is `expected ';' after expression', and y is what nothing declares
+ir_rc_stmt(expr(L, bin('*', id(N), X))) :- ccl_lang(c), atom(N), B = base([], [typedef(N)]), ir_rc_star_var(X, ptr([], B), V), \+ ir_tname_known(N), \+ catch(ir_lookup(N, _), _, fail), \+ ccl_enum_value(N, _), nb_current('$ccl_src_file', F), ( ccl_line_plain(L, F, L1) -> true ; L1 = L ),
+    catch(dr_typo_use(F, L1, N, _, td(_)), _, fail), !, ir_rc_unknown_decl([V], L, none, B, [N]).   % `persn *p;' of a type's name nearly spelled declares p (1.6.214): it was a product, and each use of p an undeclared name
 ir_rc_stmt(declaration(L, none, base([], [typedef(N)]), [var(M, T, I)|_])) :- ccl_lang(c), atom(N), \+ T = ptr(_, _), \+ ir_tname_known(N), ( catch(ir_lookup(N, _), _, fail) -> true ; catch(ccl_gdeclared(N, _), _, fail) ), !, nb_setval('$ir_line', L),
     ( ccl_line_plain(L, P, L1) -> true ; nb_getval('$ccl_src_file', P), L1 = L ), ir_where(W), ir_rc_note(error(refusal('expected \';\' after expression', here(P, L1)), W)), ir_rc_stmt(expr(L, id(N))), ( ( I == none ; I = init(_) ) -> E = id(M) ; E = assign('=', id(M), I) ), ir_rc_stmt(expr(L, E)).
 ir_rc_stmt(S) :- ( S = declaration(L, Sto, B, Vs) ; S = typedef(L, Vs), Sto = typedef, B = base([], [int]) ), nb_current('$ir_ut_names', Ns), is_list(Ns), Ns \== [], ( member(var(_, T, _), Vs) ; T = B ), ir_rc_unknown_in(T, Ns), !, ir_rc_unknown_decl(Vs, L, Sto, B, Ns).
 ir_rc_stmt(S) :- ir_rc_snap(Sn), ( catch(ir_stmt_x(S), E, true) -> true ; ir_where(Wh), E = error(not_lowered(stmt(S)), Wh) ),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_restore(Sn), ir_rc_undone(Sn), ir_rc_redo(S, E, Sn) ).
+ir_rc_star_var(id(M), T, var(M, T, none)) :- atom(M).
+ir_rc_star_var(deref(X), T, V) :- ir_rc_star_var(X, ptr([], T), V).
 ir_rc_keys(['$ir_env', '$ir_defers', '$ccl_scope', '$ir_bpath', '$ir_loops', '$ir_tries', '$ir_xroot', '$ir_ca_nest', '$ir_quiet', '$ir_dead', '$ir_unreached', '$ir_unwinding', '$ir_sret_into', '$us_again',
     '$ir_in_addr', '$ir_conv_site', '$ir_call_note', '$ir_init_of', '$ir_lit_inner', '$ir_vol_disc', '$ir_vcall', '$ir_szdiv', '$ir_fmt_unc', '$ir_line', '$ir_rec']).
 %% ... '$ir_quiet' has its value kept where nothing set it yet (1.6.214): it stayed `yes' after a file's object that was tried so, and no later object had its words
@@ -532,7 +536,7 @@ ir_rc_operand(E, A) :- ir_src_type(E, T), ( ir_has_typedef(T) -> ir_type_aka(T, 
 ir_anon_in(T) :- ck_sub_term(X, T), X == anon, !.
 %% ... a record that is declared only, where the expression wants it whole, by the form that wants it (1.6.196, ir_inc_node/2)
 ir_rc_inc(X, E0, E) :- nonvar(E0), ( E0 == none -> true ; \+ ir_rc_class(E0, clang, _) ), catch(ir_inc_node(X, W), _, fail), !, ir_where(Wh), E = error(not_lowered(W), Wh).
-ir_rc_inc(addr(X), error(not_lowered(lvalue(_)), Wh), error(not_lowered(address_of_rvalue(A)), Wh)) :- \+ ccl_lang(cpp), ccl_c_no_lvalue(X), catch(( ccl_type_of(X, T0), T0 \== unknown, ir_type_text(T0, A) ), _, fail), !.   % ... a file's initializer, which the check walks not (1.6.214)
+ir_rc_inc(addr(X), error(not_lowered(lvalue(_)), Wh), error(not_lowered(address_of_rvalue(A)), Wh)) :- \+ ccl_lang(cpp), ccl_c_no_lvalue(X), catch(( ccl_type_of(X, T0), T0 \== unknown, ir_type_aka(T0, A) ), _, fail), !.   % ... a file's initializer, which the check walks not (1.6.214)
 ir_rc_inc(_, E, E).
 %% ... A VALUE OF SUCH A RECORD WHERE A VALUE OF ANOTHER TYPE IS WANTED (1.6.214; clang's CheckSingleAssignmentConstraints comes before the type is
 %% asked whole): `return *p;' of an int function is `returning 'struct S' from a function with incompatible result type 'int'', an

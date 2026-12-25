@@ -2781,7 +2781,7 @@ ir_site_from_type(_, T, T).
 %% conversion's value, and `+p' over a pointer, an array or a function a cast to the pointer's type, its value (cpp_expr/3)
 ir_unary_operand(Op, E, T0, L0) :- ( ir_unary_bad(Op, T0, L0) -> ir_unary_text(E, T0, A), ir_fail(unary_operand(A)) ; true ).
 %% ... an array by the pointer that it is there, `-line' over `char line[8];' `'char *'' (1.6.214; clang's UsualUnaryConversions): it was `'char[8]''
-ir_unary_text(E, _, A) :- catch(ccl_type_of(E, T), _, fail), T \== unknown, catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, El) ; R = fn(_, _, _), El = T ), !, ir_type_aka(ptr([], El), A).
+ir_unary_text(E, _, A) :- catch(ir_src_type(E, T), _, fail), catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, El) ; R = fn(_, _, _), El = T ), !, ir_type_aka(ptr([], El), A).
 ir_unary_text(E, T, A) :- ir_val_text(E, T, A).
 %% THE TYPE THAT CLANG GIVES A VALUE THAT IT MAKES (1.6.214; Clang's getSizeType, getPointerDiffType, UsualArithmeticConversions): sizeof's and _Alignof's `'__size_t' (aka 'unsigned
 %% long')', two pointers' difference `'__ptrdiff_t' (aka 'long')', and an arithmetic operator's the type of the operand that is as wide as the result, its typedef kept, `x * 2'
