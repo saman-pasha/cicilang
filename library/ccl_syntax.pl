@@ -1353,7 +1353,6 @@ ccl_note_block_constants(base(Q, _), Vs) :- memberchk(constexpr, Q), \+ memberch
     forall(( member(var(N, T, E), Vs), atom(N), E \== none, ccl_is_integer(T), catch(once(ccl_const_eval(cast(T, E), V)), _, fail) ),
            ccl_declare('$cv'(N), V)),
     forall(( member(var(N, T, init(Items)), Vs), atom(N), ccl_agg_struct(T) ), ccl_declare('$cv'(N), agg(T, Items))),   % a structure's (0.257, ccl_const_agg/3)
-    forall(ccl_null_constexpr(Vs, N), ccl_declare('$cv'(N), agg(null, []))),
     ccl_tables_changed.
 ccl_note_block_constants(_, _).
 %% ... C23'S CONSTEXPR POINTER, whose value is a null pointer (6.7.1/5; 1.6.219, ccl_c_nulls/2): `static_assert(p == nullptr);' was no constant
@@ -2431,7 +2430,10 @@ ccl_enum_ids_in_l([], _, []).
 ccl_enum_ids_in_l([A|As], Sofar, [B|Bs]) :- ccl_enum_ids_in(A, Sofar, B), ccl_enum_ids_in_l(As, Sofar, Bs).
 %% ... and in C++ each enumerator's ENUM beside its value, `'$t'(Name)-Tag' (0.127; ccl_enumerator_type/3 in ccl_infer): a named
 %% enum's enumerator is of the enum's type ([dcl.enum]/5), an unnamed one's an int as in C
-ccl_collect_enum_tags(Tag, Es, E0, E) :- ( ccl_enum_typed(Tag, Es) -> ccl_enum_tag_entries(Es, Tag, E0, E) ; E0 = E ).
+ccl_collect_enum_tags(Tag, Es, E0, E) :- ( ccl_enum_typed(Tag, Es) -> ccl_enum_tag_entries(Es, Tag, E0, E) ; ccl_enum_anon_base(Tag, Es, B) -> findall('$tb'(N)-B, member(enumerator(N, _), Es), Ts), append(Ts, E, E0) ; E0 = E ).
+%% ... AN UNNAMED ENUMERATION'S FIXED TYPE IS ITS ENUMERATORS' SIZE (1.6.219; [dcl.enum]/5, C23 6.7.2.2/15), `'$tb'(Name)-Type': `sizeof(a)' of `enum : char { a }' was an int's 4, with no
+%% word, at file scope and in a block
+ccl_enum_anon_base(anon, [enum_base(B)|_], B) :- \+ ( B = base(Q, _), is_list(Q), memberchk(packed_enum, Q) ).
 %% ... and in C a named enum's: one with a FIXED underlying type, whose enumerators are of the enum's type (C23 6.7.2.2/15; 0.194,
 %% at every level of C since 1.6.84, as clang has it), and since 1.6.109 every other, whose enumerators that no int holds are of
 %% the type that the enum takes (ccl_enumerator_type/3, ccl_enum_best/2)
@@ -2620,7 +2622,7 @@ ccl_note_members([_|Ms]) :- ccl_note_members(Ms).
 %% an enumerator is declared in scope with its type -- an int in C and for an unnamed enum, the ENUM in C++ (0.127,
 %% [dcl.enum]/5) -- and its value is kept ('$ccl_enums', Name-Value) for the lowering and for constant expressions,
 %% with its enum beside it in C++ ('$t'(Name)-Tag, which the passes' rebuild finds where nothing declares it)
-ccl_declare_enumerators(Tag, Es) :- ( ccl_lang(cpp), atom(Tag), Tag \== anon -> Ty = base([], [typedef(Tag)]), K = Tag ; ccl_enum_typed(Tag, Es) -> Ty = base([], [enum(Tag, Es)]), K = Tag ; Ty = base([], [int]), K = none ), ccl_declare_enumerators(Es, 0, Ty, K).   % C23's fixed base: the enum (0.194)
+ccl_declare_enumerators(Tag, Es) :- ( ccl_lang(cpp), atom(Tag), Tag \== anon -> Ty = base([], [typedef(Tag)]), K = Tag ; ccl_enum_typed(Tag, Es) -> Ty = base([], [enum(Tag, Es)]), K = Tag ; ccl_enum_anon_base(Tag, Es, B) -> Ty = B, K = none, findall('$tb'(N)-B, member(enumerator(N, _), Es), Ts), ccl_en_add(Ts) ; Ty = base([], [int]), K = none ), ccl_declare_enumerators(Es, 0, Ty, K).   % C23's fixed base: the enum (0.194)
 ccl_declare_enumerators([], _, _, _).
 ccl_declare_enumerators([enum_base(_)|Es], Next, Ty, K) :- !, ccl_declare_enumerators(Es, Next, Ty, K).
 %% AN ENUMERATOR IN C IS A CONSTANT OR NOTHING (0.160; C 6.7.2.2/2): an initializer that does not fold fails the item, so a
@@ -7115,6 +7117,7 @@ ccl_md_type(base(Q, [decltype(id(N))]), S, T) :- memberchk(N-T0, S), \+ ( ck_sub
 ccl_md_type(decltype(E0), S, decltype(E)) :- !, ccl_md_expr(E0, S, E).
 ccl_md_type(X0, S, X) :- X0 =.. [F|As0], findall(A, ( member(A0, As0), ccl_md_type(A0, S, A) ), As), X =.. [F|As].
 ccl_md_expr(X, _, X) :- ( \+ compound(X) ; X = lambda(_, _, _, _) ), !.
+ccl_md_expr(X, _, X) :- X = deref(cast(ptr([], _), int(0))), !.   % a member that the read typed already (ccl_cls_sized/2), whose bound may name a static one: `static constexpr int w = sq(3); int c[w]; enum { b = sizeof(c) };' (1.6.219)
 ccl_md_expr(id(N), S, deref(cast(ptr([], T), int(0)))) :- memberchk(N-T0, S), \+ ( ck_sub_term(A, T0), A == auto ), !, ccl_md_bare(T0, T1), ( ( T1 = ref(_, T) ; T1 = rref(_, T) ) -> true ; T = T1 ).
 ccl_md_expr(X0, S, X) :- X0 =.. [F|As0], findall(A, ( member(A0, As0), ccl_md_expr(A0, S, A) ), As), X =.. [F|As].
 ccl_md_bare(base(Q0, S), base(Q, S)) :- !, subtract(Q0, [static, mutable, extern, inline, constexpr, thread_local], Q).
@@ -7932,17 +7935,22 @@ ccl_lref_words(M, L, E) :- ccl_lang(cpp), ccl_in_block, ccl_prog_text, \+ ccl_us
 ccl_lref_words(_, _, _).
 ccl_lref_in(id(N), F, L, N) :- !, atom(N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, Fr), \+ ccl_fr_in(Fr, '$sl'(N), _), \+ ccl_fr_in(Fr, '$ben'(N), _), ccl_fr_in(Fr, N, T0), \+ T0 = fn(_, _, _),
     \+ ccl_lref_constexpr(F, N, L), \+ ( ccl_nc_known(id(N), F, L, 4, K), integer(K) ), \+ ( ccl_nc_known(id(N), F, L, 4, int(_)) ).
+ccl_lref_in(call(member(O, _), _), _, _, N) :- ccl_lref_object(O, N), nb_getval('$ccl_scope', Fs), ccl_fr_frame(Fs, N, Fr), \+ ccl_fr_in(Fr, '$sl'(N), _), \+ ccl_fr_in(Fr, '$ben'(N), _), !.   % a member function's object is a use, a constexpr one's too (1.6.219)
 ccl_lref_in(E, F, L, N) :- compound(E), functor(E, K, _), \+ memberchk(K, [sizeof, sizeof_type, alignof, alignof_type, alignof_expr, decltype, noexcept_expr, typeid, lambda, offsetof, str, wstr]), E =.. [_|As], member(A, As), ccl_lref_in(A, F, L, N).
 %% ... a constexpr object's use, a reference's, a pointer's and a record's too, reads a constant ([basic.def.odr]/5; 1.6.219): `constexpr const int &lr = g; enum { C = lr };' was refused
 ccl_lref_constexpr(F, N, L) :- dr_en_toks(F, Ts), findall(T, ( member(T, Ts), T = tok(_, _, TL), integer(TL), TL =< L ), Us), reverse(Us, Rs), ccl_lref_decl(Rs, N, H), !, memberchk(tok(_, constexpr, _), H).
 ccl_lref_decl([tok(id, N, _)|Rs], N, H) :- ccl_encl_head(Rs, 0, H, _), ccl_lref_typed(H).
 ccl_lref_decl([_|Rs], N, H) :- ccl_lref_decl(Rs, N, H).
 ccl_lref_typed([tok(p, P, _)|H]) :- !, ( memberchk(P, ['*', '&', '&&']) -> ccl_lref_typed(H) ; P == '>' ).
-ccl_lref_typed([tok(_, W, _)|_]) :- \+ memberchk(W, [return, case, else, goto]).
+ccl_lref_typed([tok(K, W, _)|_]) :- ( K == id -> true ; K == kw, memberchk(W, [int, char, bool, short, long, unsigned, signed, float, double, auto, const, volatile, constexpr, wchar_t, char8_t, char16_t, char32_t]) ).
+ccl_lref_object(id(N), N) :- !, atom(N).
+ccl_lref_object(member(O, _), N) :- ccl_lref_object(O, N).
 ccl_lref_say([], _, _, _).
 ccl_lref_say([N|Ns], F, L, M) :- ( dr_en_any(F, N, L, DL) -> true ; DL = L ), ( ccl_encl_fn(F, M, L, N, DL, W) -> atomic_list_concat(['reference to local variable ''', N, ''' declared in enclosing ', W], T), atomic_list_concat(['''', N, ''' declared here'], T1), ccl_refuse_noted_on(F, L, [T], [n(F, DL, [T1])]) ; true ), ccl_lref_say(Ns, F, L, M).
 %% the function, or the lambda, whose head or body declares the name, by the braces open before the enumerator M of line L
-ccl_encl_fn(F, M, L, N, DL, W) :- dr_en_toks(F, Ts), append(Pre, [tok(id, M, ML), tok(p, '=', _)|_], Ts), ML =< L, \+ ( append(_, [tok(id, M, ML2), tok(p, '=', _)|_], Ts), ML2 > ML, ML2 =< L ), !, reverse(Pre, Rs), ccl_encl_heads(Rs, 0, [], Hs), ccl_encl_pick(Hs, N, DL, Hs1, K), !,
+ccl_encl_fn(F, M, L, N, DL, W) :- dr_en_toks(F, Ts), append(Pre, [tok(id, M, ML), tok(p, '=', _)|_], Ts), ML =< L, \+ ( append(_, [tok(id, M, ML2), tok(p, '=', _)|_], Ts), ML2 > ML, ML2 =< L ), !, ccl_encl_of(Pre, N, DL, W).
+%% (Pre the tokens before the use)
+ccl_encl_of(Pre, N, DL, W) :- reverse(Pre, Rs), ccl_encl_heads(Rs, 0, [], Hs), ccl_encl_pick(Hs, N, DL, Hs1, K), !,
     ( K == lambda -> W = 'lambda expression' ; findall(X, ( member(h(H, _), Hs1), ccl_encl_scope(H, X) ), Ns0), reverse(Ns0, Ns1), ccl_encl_kind(K, fn(FN)), append(Ns1, FN, Ps), atomic_list_concat(Ps, '::', P), atomic_list_concat(['function ''', P, ''''], W) ).
 %% the heads of the open braces, the innermost first, each with the tokens of its body up to the next
 ccl_encl_heads([], _, _, []).

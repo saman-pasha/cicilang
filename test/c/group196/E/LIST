@@ -718,3 +718,16 @@ value-part|w|valpart2.cpp|
 value-part|r|valpart3.cpp|
 targ-part|w|targpart1.cpp|-ferror-limit=0
 decl-sym|r|declsym1.cpp|
+anon-base|r|anonbase1.cpp|
+anon-base|r|anonbase2.cpp|
+anon-base|r|anonbase3.c|-std=c23
+blk-enum|r|blkenum6.cpp|
+blk-bits|r|blkbits1.cpp|
+lam-enum|r|lamenum1.cpp|
+cls-enum|r|clsenum1.cpp|
+cls-enum|r|clsenum2.cpp|
+fnhides|r|fnhides2.cpp|
+range-xv|r|rangexv4.cpp|
+lref-use|r|lrefuse1.cpp|
+lref-use|w|lrefuse2.cpp|-ferror-limit=0
+lref-use|r|lrefuse3.cpp|

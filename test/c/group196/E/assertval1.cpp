@@ -38,3 +38,4 @@ static_assert(a == 1 ? false : true);
 static_assert(!nullptr); void fnull() { static_assert(!nullptr); static_assert(&x4 != nullptr); }
 static_assert((char)2);
 static_assert(sizeof(a) == 2.0);
+constexpr char16_t n1 = u'\xfffe', n2 = u'\xe000', n3 = u'\x85'; constexpr char32_t n4 = U'\xf0000', n5 = U'\x1ffff'; static_assert(n1 == n2); static_assert(n3 == n1); static_assert(n4 == n5);

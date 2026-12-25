@@ -1,0 +1,5 @@
+// a function that hides its scope's plain struct, by its path: the file's and a namespace's (1.6.219)
+extern "C" int printf(const char *, ...); struct S { int a, b; }; int S(int x) { return x + 1; } struct st { int a, b; }; extern "C" int st(const char *p, struct st *q) { q->a = *p; return 3; } int f1() { return ::S(4) * 10 + S(5); } int f2() { struct st s; int r = ::st("/", &s), q = st("/", &s); return r * 1000 + q * 100 + s.a; }
+namespace n { struct Q { int a, b; }; int Q(int x, int y) { return x * y; } struct R { int a; }; int R(int x) { return x * 3; } struct T { int a, b; T(int x, int y) : a(x), b(y) { } }; int T(int x, int y) { return x + y; } }
+int f3() { struct n::Q nq = {5, 6}; return n::Q(3, 4) * 1000 + ::n::Q(5, 6) * 10 + nq.b; } int f4() { return n::R(3); } int f5() { struct n::T t(5, 6); return n::T(3, 4) * 10 + t.b; } namespace m { typedef long f; } int f(int x) { return x + 1; } int f(long x) { return x + 2; } int f6() { return sizeof(m::f(3)) + f(1); }
+int main() { printf("%d %d %d %d %d %d\n", f1(), f2(), f3(), f4(), f5(), f6()); }

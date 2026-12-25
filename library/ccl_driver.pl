@@ -3425,6 +3425,7 @@ dr_value_text(void_cast(const_kind, B), ['const_cast to ''', B, ''', which is no
 dr_value_text(void_cast(K, B), [S, ' from ''void'' to ''', B, ''' is not allowed']) :- dr_cast_spelled(K, S).
 dr_value_text(void_cast_pointer(B), ['cannot cast from type ''void'' to pointer type ''', B, '''']).
 dr_value_text(no_member_named(C, N), ['no member named ''', N, ''' in ''', S, '''']) :- dr_class_spelled(C, S).   % by a path (1.6.214, cpp_no_member/2)
+dr_value_text(local_ref(N, W), ['reference to local variable ''', N, ''' declared in enclosing ', W]).   % (1.6.219, cpp_local_names/4)
 dr_value_text(uncaptured(N, _), ['variable ''', N, ''' cannot be implicitly captured in a lambda with no capture-default specified']).   % (1.6.214, cpp_uncaptured/6)
 dr_value_text(no_member_in(F, global), ['no member named ''', F, ''' in the global namespace']).   % C++'s qualified name that nothing declares (1.6.27)
 dr_value_text(no_member_but(F, T0, G), ['no member named ''', F, ''' in ', T, '; did you mean '|Ws]) :- ( T0 = ns(T1) -> atomic_list_concat(['namespace ''', T1, ''''], T) ; T = 'the global namespace' ), ( G = simply(N) -> Ws = ['simply ''', N, '''?'] ; Ws = ['''', G, '''?'] ).   % (1.6.214, cpp_ns_lacks/3)
@@ -5648,7 +5649,7 @@ dr_class_scoped(C0, F, L, R) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), 
     append(Pre, [tok(_, K, _), tok(id, C, L)|Rest], Ts), memberchk(K, [struct, class, union]), dr_class_body_next(Rest), reverse(Pre, Rs), dr_en_scopes(Rs, Sc), Sc == Pf, append(_, [tok(p, '{', _)|R], Rest), !.
 dr_class_body_next([tok(p, P, _)|Ts]) :- ( P == '{' -> true ; P == ':' ; P == '<', append(_, [tok(p, '{', _)|_], Ts) ), !.
 dr_class_body_next([tok(_, final, _)|Ts]) :- dr_class_body_next(Ts).
-dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(_, [tok(K, P, _), tok(id, N, L0), tok(p, Q, _)|_], Ts), integer(L0), L0 =< L1, memberchk(Q, ['=', ';', ',', '{', '[', ')']), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else]) ; memberchk(P, ['*', '&']) ) ), Ls), last(Ls, L).
+dr_name_decl_line(F, N, L1, L) :- dr_tok_file(F, Ts), findall(L0, ( append(_, [tok(K, P, _), tok(id, N, L0), tok(p, Q, _)|_], Ts), integer(L0), L0 =< L1, ( memberchk(Q, ['=', ';', ',', '{', '[', ')']) -> true ; Q == '(', K == id ), ( K == id -> true ; K == kw -> \+ memberchk(P, [return, case, sizeof, else]) ; memberchk(P, ['*', '&']) ) ), Ls), last(Ls, L).
 %% ... its declarators in the blocks that are open at the line, the innermost's last: a frame a block, f(Depth, Own, In), Own the line of the last one outside
 %% parentheses and In that of a parameter's, which ends with the body or the declaration that follows the list
 dr_local_line([], _, _, Fs, L) :- dr_local_top(Fs, L).

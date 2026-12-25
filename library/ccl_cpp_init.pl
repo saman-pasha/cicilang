@@ -27,8 +27,11 @@ cpp_auto_ptr_as(base(Q, [auto]), T, T1) :- cpp_merge_quals(Q, T, T1).
 cpp_auto_ptr_as(ptr(Q, P), T, ptr(Q, E1)) :- ( T = ptr(_, E) -> true ; catch(ccl_resolve_type(T, ptr(_, E)), _, fail) ), cpp_auto_ptr_as(P, E, E1).
 cpp_plain_members(Ms0, Ms) :- cpp_members_own([], Ms0, Ms1), cpp_plain_members_(Ms1, Ms).   % a decltype over a member before it, a plain struct's too (1.6.219): `struct Z { int *a; decltype(*a) c; };' was `decltype_unknown'
 cpp_plain_members_([], []).
-cpp_plain_members_([member(T, A, W)|Ms], [member(T1, A, W)|Ms1]) :- !, ( cpp_type(T, T2) -> cpp_fold_aligned(T2, T1) ; T1 = T ), cpp_plain_members_(Ms, Ms1).
+cpp_plain_members_([member(T, A, W)|Ms], [member(T1, A, W1)|Ms1]) :- !, ( cpp_type(T, T2) -> cpp_fold_aligned(T2, T1) ; T1 = T ), cpp_own_width(W, W1), cpp_plain_members_(Ms, Ms1).
 cpp_plain_members_([M|Ms], [M|Ms1]) :- cpp_plain_members_(Ms, Ms1).
+%% (a bit-field's width by the block's constants, whose names the lowering's tables have not, 1.6.219: `constexpr int k = 5; struct B { unsigned lo : k; };' was `no member named 'lo' in 'B'')
+cpp_own_width(W, int(V)) :- compound(W), W \= int(_), nb_getval('$cpp_in_lib', no), ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(( cpp_expr(Cx, W, W1), cpp_const_int(W1, V) ), _, fail), integer(V), !.
+cpp_own_width(W, W).
 %% A FILE-SCOPE OBJECT IS DECLARED UNDER ITS RESOLVED TYPE (0.112): the table holds the type as the reader wrote it,
 %% `std::string_view' -- a scoped name the inference cannot resolve -- so `g.size()' on `constexpr std::string_view
 %% g{"hello"}' found no class and stayed a raw member call; resolved here, the method road takes it
@@ -91,8 +94,7 @@ cpp_fold_ctor_init(N, T, C, I, I1) :- ( cpp_fold_ctor_value(T, C, I, I0) -> I1 =
 cpp_fold_quietly(T, C, I, IV) :- ccl_global('$cpp_temps', B, none),
     ( catch(cpp_fold_ctor_value(T, C, I, IV0), _, fail) -> nb_setval('$cpp_temps', B), IV = IV0 ; nb_setval('$cpp_temps', B), fail ).
 cpp_fold_ctor_value(T, C, '$walked'(I), I1) :- !,   % A DIRECT INITIALIZATION'S ARGUMENTS ARE WALKED ONCE (1.6.214): `H h(I(2));' at file scope over a class I with no default constructor walked I(2)'s temporary again, a declaration with no initializer, `no matching constructor for initialization of 'I''; and so did a value that holds one, `Pt far = org + Pt(3, 4);'
-    (   ( I = ctor(As) ; I = init(Is), \+ cpp_aggregate_class(C), \+ cpp_il_ctor_for(C, Is, _), findall(E, member(item(_, E), Is), As) ; I \= ctor(_), I \= init(_), As = [I] ), ck_sub_term(X, As), compound(X), X = stmt_expr(_) -> cpp_list_ctor(I, C), cpp_fold_ctor_args(T, C, I, As, I1)
-    ;   cpp_walked_temps(I, I9), cpp_fold_ctor_value(T, C, I9, I1) ).
+    cpp_walked_temps(I, I9), cpp_fold_ctor_value(T, C, I9, I1).
 cpp_fold_ctor_value(T, C, I, I1) :- \+ ( I = init(_), nb_getval('$cpp_in_lib', no), cpp_dtor(C, _), cpp_holds_table(C) ),
     (   I = init(_), cpp_agg_constant(C, I, I0), \+ ( nb_getval('$cpp_in_lib', no), cpp_runtime_init(I0) ) -> I1 = I0   % an aggregate: its braced list completed by the class's defaults (below); where the run time makes an item, the whole object is made before main (1.6.214): `A g{x};' over `struct A { int a; int b = 4; int s(); };' had 0 in g.b, with no word
     ;   I = init(_), cpp_class_with_members(C) -> cpp_unwalk(I, Iu), catch(cpp_const_obj(T, Iu, AV), _, fail), nb_setval('$cpp_ctor_av', av(AV)), cpp_eval_init_term(AV, I1)   % ... whose members construct (1.6.196, below)
@@ -101,7 +103,6 @@ cpp_fold_ctor_value(T, C, I, I1) :- \+ ( I = init(_), nb_getval('$cpp_in_lib', n
 %% ... an aggregate with a destructor that holds a member or a base with a pointer to its table is made before main (1.6.214): `Q q{};' over `struct Q { B b; int z; };' and a B with a virtual destructor
 %% had no pointer, and a virtual call through it stopped with a segmentation fault
 cpp_holds_table(C) :- cpp_class_l(C, cls(B, Data, _, _, _)), ( B \== none, D = B ; member(member(MT, N, _), Data), N \== '$base', cpp_elem_class(MT, D) ), ( cpp_dynamic_class(D) -> true ; cpp_holds_table(D) ), !.
-cpp_fold_ctor_args(_, C, _, [A], I1) :- \+ cpp_lvalue(A), \+ A = move(_), cpp_class_of_type_of(A, C1), C1 == C, catch(( cpp_eval_effect(A, [], _, AV), AV = obj(_) ), _, fail), !, cpp_eval_init_term(AV, I1).   % a call's value of the class is the object (1.6.214; [dcl.init.general]/16.6.1): `constexpr I i = mi(3);' over `constexpr I mi(int)' was made by the run time, and `i.v' was no constant
 cpp_fold_ctor_args(T, C, I, Args, I1) :- cpp_ambig_to(T, cpp_init_ctor(I, C, Args, CName)), cpp_fill_defaults(CName, Args, Args0), cpp_ref_args_of(CName, Args0, Args1),
     catch(cpp_eval_construct(T, CName, Args1, AV), _, fail), nb_setval('$cpp_ctor_av', av(AV)), cpp_eval_init_term(AV, I1), cpp_dmi_use(CName).
 %% A CONSTANT ARRAY OF CLASS OBJECTS AND A CONSTANT AGGREGATE WHOSE MEMBERS CONSTRUCT ([dcl.init.aggr]/3 and /5, [expr.const]/5; 1.6.196):
@@ -173,7 +174,7 @@ cpp_walked_temps(X, Y) :- X =.. [F|As], findall(B, ( member(A, As), once(cpp_wal
 %% A CALL'S VALUE OF THE GLOBAL'S OWN CLASS IS THE GLOBAL (1.6.196; [dcl.init.general]/16.6.1, [class.copy.elision]/1): `S g = mk(5);' over
 %% `S mk(int)' and a class with a destructor made a temporary, copied it into g and destroyed both, `c5 d5 d5' for clang++'s `c5 d5',
 %% with no word; the call builds its value in the global (cpp_new_at/5's clause of a prvalue, `born/2'), and in a member or an element
-cpp_made_by(Cx, I0, C) :- catch(cpp_unevaluated(cpp_expr(Cx, I0, E)), error(not_lowered(_), _), fail), ( cpp_born_value(E, C) -> true ; E = compound_lit(T, _), cpp_ctorless(C), cpp_class_of_type(T, C1), C1 == C ), !.   % ... an aggregate's own temporary too, `Q q = Q{9};' (cpp_temp_ends/1)
+cpp_made_by(Cx, I0, C) :- catch(cpp_unevaluated(cpp_expr(Cx, I0, E)), error(not_lowered(_), _), fail), cpp_born_value(E, C), !.   % ... an aggregate's own temporary too, `Q q = Q{9};' (cpp_temp_ends/1)
 %% BRACES AROUND ONE VALUE OF THE AGGREGATE ITSELF ([dcl.init.list]/3.2, CWG 1467; 1.6.196): `B q{p};', `B q = {p};' and `P q{mk()};' over `struct B
 %% { int x; int y = 4; };' and a plain struct are the value's copy, or the value; it was the first member's item, `assigning to 'int' from
 %% incompatible type 'B''. The declaration goes on as `B q = p;', an object's, a global's and a static's alike
@@ -533,7 +534,6 @@ cpp_data_part(MT, D) :- catch(ccl_resolve_type(MT, R), _, fail),
     ;   cpp_dyn_scalar_type(MT) ), !.
 cpp_dyn_record_value(T, init(Is), '$cpp_dyn_record'(T, init(Is))) :- !.
 cpp_dyn_record_value(_, ctor([X]), X) :- !.
-cpp_dyn_record_value(T, X, '$cpp_dyn_record'(T, init(Is))) :- cpp_own_literal(X, T0, Is), catch(( cpp_type(T0, T1), cpp_class_of_type(T1, C1), cpp_class_of_type(T, C) ), _, fail), C1 == C, cpp_ctorless(C), !.   % `S a[2] = {S{h()}};': the temporary is the object (1.6.214)
 cpp_dyn_record_value(_, X, X).
 %% ... AND AN ARRAY OF SCALARS OR OF C'S RECORDS WHOSE BRACED ITEMS THE RUN TIME MAKES ([basic.start.dynamic]/1, [dcl.init.aggr]/4;
 %% 1.6.74): `static int t[2] = { later(1), later(2) };' was `not lowered yet: global_init(call(...))'; the array stays its zero, its
@@ -773,22 +773,13 @@ cpp_anon_field(UT, F, FT) :- ccl_members_of(UT, Ms), memberchk(member(FT, F, _),
 cpp_agg_fill([], _, _, _, _, _, []).
 cpp_agg_fill([member(MT, N, _)|Ds], I, Slots, C, Defs, Ks, [item([], V)|Is]) :-
     (   memberchk(I-V0, Slots) -> G = yes(V0)
-    ;   memberchk(N-D0, Defs) -> cpp_dflt_unhide(D0, C, D), once(cpp_in_class(C, cpp_agg_default(C, D, D0))), cpp_agg_named(D0, Ks, D2), \+ cpp_mentions(D2, this), G = yes(D2)
+    ;   memberchk(N-D0, Defs) -> cpp_dflt_unhide(D0, C, D), once(cpp_in_class(C, cpp_agg_default(C, D, D2))), \+ cpp_mentions(D2, this), G = yes(D2)
     ;   G = no ),
     cpp_agg_member(MT, G, V), I1 is I + 1, ( V = init(_) -> Ks1 = Ks ; Ks1 = [N-V|Ks] ), cpp_agg_fill(Ds, I1, Slots, C, Defs, Ks1, Is).
 %% a default member initializer that names a member before it, `int b = a + 1;' (1.6.196; [class.mem.general]/12), has that member's value where it is
 %% a constant, else the object is made before main: `A g{7};' had 0 in b with no word
-cpp_agg_named(X, _, X) :- var(X), !.
-cpp_agg_named(arrow(P, N), Ks, V) :- ( P == this ; P == id(this) ), atom(N), memberchk(N-V, Ks), ( cpp_eval_lit_term(V) -> true ; catch(ccl_const_eval(V, _), _, fail) ), !.
-cpp_agg_named(X, Ks, Y) :- compound(X), !, X =.. [F|As], findall(B, ( member(A, As), once(cpp_agg_named(A, Ks, B)) ), Bs), Y =.. [F|Bs].
-cpp_agg_named(X, _, X).
 cpp_agg_default(C, init(Items), init(Items1)) :- !, findall(item(Ds, V1), ( member(item(Ds, V0), Items), once(cpp_agg_default(C, V0, V1)) ), Items1).
-cpp_agg_default(C, E0, E) :- compound(E0), \+ cpp_plain_default(E0), nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), !, cpp_with_this(C, cpp_expr(C, E0, E)).
 cpp_agg_default(C, E0, E) :- cpp_expr(C, E0, E).
-%% ... `this' DECLARED WHILE A DEFAULT IS WALKED (1.6.214; [expr.prim.this]/2): `struct S { P p; int k = p.sz(); }; S s{};' called a member function of no class,
-%% `no member named 'sz' in 'P'', and in a member function of another class `this' was that class's. What the walk declares stays the statement's
-cpp_with_this(C, G) :- ccl_scope_push, ccl_declare(this, ptr([], base([], [typedef(C)]))),
-    ( catch(G, E, ( ccl_scope_pop, throw(E) )) -> ccl_locals([Es|_]), ccl_scope_pop, forall(( member(N-T, Es), N \== this ), ccl_declare(N, T)) ; ccl_scope_pop, fail ).
 cpp_agg_member(MT, G, V) :- cpp_class_of_type(MT, MC), !,
     ( G = yes(init(Sub)) -> cpp_agg_constant(MC, init(Sub), V) ; G == no -> cpp_agg_constant(MC, init([]), V) ).
 cpp_agg_member(MT, _, _) :- ccl_resolve_type(MT, arr(_, ET)), cpp_class_of_type(ET, _), !, fail.   % an array of objects: each element its own road
@@ -883,11 +874,14 @@ cpp_enum_unfolded([enumerator(M, X0)|Es], K, Seen) :- !,
     ;   true ),
     ( var(V) -> true ; ccl_w_add(V, 1, K1), cpp_enum_unfolded(Es, K1, [M-int(V)|Seen]) ).
 cpp_enum_unfolded([_|Es], K, Seen) :- cpp_enum_unfolded(Es, K, Seen).
+%% (a body's, whose values may ask the size of a member of its class, 1.6.219)
+cpp_enum_ctx(Cx) :- ( nb_current('$cpp_enum_ctx', Cx0) -> Cx = Cx0 ; Cx = none ).
+cpp_fold_enumerators_in(Ctx, L, W, Es0, Es) :- nb_setval('$cpp_enum_ctx', Ctx), ( catch(cpp_fold_enumerators(L, W, Es0, 0, [], Es), E, ( nb_setval('$cpp_enum_ctx', none), throw(E) )) -> nb_setval('$cpp_enum_ctx', none) ; nb_setval('$cpp_enum_ctx', none), fail ).
 cpp_fold_enumerators(_, _, [], _, _, []).
 cpp_fold_enumerators(L, W, [enumerator(M, X0)|Es0], K, Seen, [enumerator(M, X)|Es]) :- !, ( nb_current('$cpp_enum_fixed', yes) -> MW = fixed(M), UbW = 'enumerator value is not a constant expression' ; MW = M, UbW = 'expression is not an integral constant expression' ),   % of a fixed type a converted constant ([dcl.enum]/5; 1.6.214, ccl_enum_words/1)
     (   X0 == none -> V = K, X = none
     ;   cpp_replace_ids(X0, Seen, X1), catch(ccl_const_eval(X1, V0), _, fail) -> V = V0, ( cpp_names_local(X0) -> X = int(V) ; X = X0 )   % ... a block's constant by its value, which the lowering's table has not (1.6.219)
-    ;   cpp_replace_ids(X0, Seen, X1), cpp_ub_during(L, catch(( cpp_expr(none, X1, X2), ( cpp_watched_value(X2, V0) -> true ; cpp_const_int(X2, V0) -> true ; cpp_eval_asked(X2), fail ) ), _, fail), Rd, U), ( cpp_ub_refused(U, L, [UbW]) -> fail ; Rd == yes ), ( integer(V0) ; V0 = big(_) ) -> V = V0, X = int(V)
+    ;   cpp_replace_ids(X0, Seen, X1), cpp_ub_during(L, catch(( cpp_enum_ctx(Cx), cpp_expr(Cx, X1, X2), ( cpp_watched_value(X2, V0) -> true ; cpp_const_int(X2, V0) -> true ; cpp_eval_asked(X2), fail ) ), _, fail), Rd, U), ( cpp_ub_refused(U, L, [UbW]) -> fail ; Rd == yes ), ( integer(V0) ; V0 = big(_) ) -> V = V0, X = int(V)
     ;   nb_getval('$cpp_in_lib', yes) -> V = K, X = X0
     ;   ck_sub_term(Y, X0), nonvar(Y), Y = call(id('__builtin_offsetof'), YAs), catch(cpp_trait('__builtin_offsetof', YAs, _), YE, true), nonvar(YE), YE = error(not_lowered(YW), _) -> cpp_refuse(L, YW)   % (1.6.214)
     ;   nb_current('$cpp_eval_why', why(_, _, _)), cpp_eval_said(L, ENs) -> cpp_refuse(L, with_notes(enumerator_not_constant(MW), ENs))
@@ -1280,7 +1274,7 @@ cpp_note_consteval(C, Qs, Name) :- ( memberchk(consteval, Qs), atom(Name), \+ '$
 %% A lambda's call operator is constexpr ([expr.prim.lambda.closure]/5), and what the desugaring makes itself -- the implicit
 %% members, the thunks, the tables' functions, the evaluator's bodies -- is noted nothing. A library's function is never noted:
 %% the evaluator takes libc++'s run-time branches where its `__libcpp_is_constant_evaluated()' is false
-cpp_note_nce(C, Qs, Body, Name) :- ( nonvar(Body), Body = block(_), \+ memberchk(constexpr, Qs), \+ memberchk(consteval, Qs), \+ ( ( memberchk(closure, Qs) ; atom(C), sub_atom(C, 0, _, _, 'lambda.') ), \+ cpp_static_in(Body) ), \+ memberchk(defaulted, Qs), \+ memberchk(implicit, Qs), \+ cpp_lib_class(C) -> cpp_nce_name(Name) ; true ).   % an implicit copy or move is constexpr where its members' are (1.6.214; [class.copy.ctor]/12)
+cpp_note_nce(C, Qs, Body, Name) :- ( nonvar(Body), Body = block(_), \+ memberchk(constexpr, Qs), \+ memberchk(consteval, Qs), \+ ( ( memberchk(closure, Qs) ; atom(C), sub_atom(C, 0, _, _, 'lambda.') ), \+ cpp_static_in(Body) ), \+ memberchk(defaulted, Qs), \+ cpp_lib_class(C) -> cpp_nce_name(Name) ; true ).   % an implicit copy or move is constexpr where its members' are (1.6.214; [class.copy.ctor]/12)
 %% a closure's call operator is no constexpr function where its body defines a static object, before C++23 ([dcl.constexpr]/3; 1.6.196)
 cpp_static_in(Body) :- \+ ccl_std_at_least(23), ck_sub_term(D, Body), nonvar(D), D = declaration(_, static, _, _), !.
 cpp_note_nce_free(L, N, Ps, Name) :- ( nb_current('$cpp_in_lib', no) -> ( cpp_plain_fn(L, N, Ps) -> cpp_nce_name(Name) ; true ) ; cpp_note_ncl_free(L, N, Name) ).
@@ -1475,8 +1469,6 @@ cpp_member_value(_, _, E, E).
 %% A MEMBER THAT ITS DEFAULT MEMBER INITIALIZER INITIALIZES IS INITIALIZED AT THE INITIALIZER'S LINE (1.6.65; the reader's
 %% `dmi_line(N, L)', '$cpp_dmi_line'/3): `X x{};' over `X() = delete' is clang++'s `call to deleted constructor of 'X'' at
 %% the member's line, where its refusal named no line (the implicit constructor's statements have none)
-cpp_agg_member_copy(A, MC, K, X) :- ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, A, A1)), _, fail), catch(cpp_class_of_type_of(A1, D), _, fail), D == MC,
-    ( A = move(X) -> K = rref ; cpp_lvalue(A1) -> X = A, K = ref ; cpp_xvalue_arg(A1, _), X = A, K = rref ).
 cpp_dmi_at(member(_, N, _), Inits, Defaults, G) :- atom(N), \+ memberchk(init(N, _), Inits), memberchk(N-_, Defaults), nb_current('$cpp_class_ctx', C), atom(C),
     catch('$cpp_dmi_line'(C, N, ML), _, fail), !, ( nb_current('$cpp_line', L0) -> true ; L0 = 0 ), nb_setval('$cpp_line', ML),
     ( catch(G, E, ( nb_setval('$cpp_line', L0), throw(E) )) -> nb_setval('$cpp_line', L0) ; nb_setval('$cpp_line', L0), fail ).
@@ -1800,7 +1792,7 @@ cpp_arg_type(A, T) :- nb_getval('$cpp_in_lib', no), cpp_const_place_type(A, T), 
 cpp_arg_type(A, T) :- ( A = member(_, _) ; A = arrow(_, _) ), ccl_type_of(A, T0), T0 \== unknown, \+ cpp_raw_type(T0), \+ cpp_type_const(T0), cpp_obj_const(A, const), !, ccl_add_quals([const], T0, T).   % A MEMBER OF A CONST OBJECT IS CONST (0.121): `std::forward<const V &>(v).__data' deduces `const _Vp' for the next call, where the inference's type lost the const -- libc++'s variant reached a const alternative through a non-const union
 cpp_arg_type(A, T) :- \+ cpp_object_callee(A), \+ cpp_arity_clash(A), ccl_type_of(A, T0), T0 \== unknown, \+ cpp_raw_type(T0), \+ cpp_callee_param_type(A, T0), !, cpp_arg_untagged(T0, T).   % ... but never a type that names a template's own parameter: a call of a FUNCTION TEMPLATE is typed by the inference from the raw signature the summary declares it under (0.49), `std::exchange(__other.__alloc_, nullopt)' as `_T1', and optional's `optional(_Up &&)' then deduced `_Up' as that free name (an allocator built from a `_T1' in the node handle's move constructor); the desugaring below instantiates the call and types it
 cpp_arg_type(A, T) :- cpp_caller_ctx(Ctx, Class), ccl_global('$cpp_temps', Ts, none),
-    ( catch(cpp_in_class(Class, cpp_expr(Ctx, A, A1)), _, fail) -> cpp_temps_were(Ts) ; cpp_temps_were(Ts), fail ), A1 \== A, ccl_type_of(A1, T0), T0 \== unknown, T = T0.   % in the CALLER's words (cpp_as_callee)
+    ( catch(cpp_in_class(Class, cpp_expr(Ctx, A, A1)), _, fail) -> true ; cpp_temps_were(Ts), fail ), A1 \== A, ccl_type_of(A1, T0), T0 \== unknown, T = T0.   % in the CALLER's words (cpp_as_callee)
 %% ... an elaborated enumeration's name is the enumeration (1.6.214): `enum E g; f(g);' chose f(int) over f(E); its words keep the key, as they are written
 cpp_arg_untagged(base(Q, [enum(N, none)]), T) :- atom(N), nb_getval('$cpp_in_lib', no), catch(ccl_resolve_type(base([], [typedef(N)]), base(_, [E])), _, fail), nonvar(E), ( E = enum(N1, _) ; E = enum_class(N1, _) ), N1 == N, !, T = base(Q, [typedef(N)]).
 %% ... and an instance of a member class template, named bare in its class, is the caller's class's (1.6.219): `h(new HT<int>(t))' in a constructor of the class that declares HT was asked in the
@@ -1986,18 +1978,12 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- member
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- memberchk(init(N, [init(Items)]), Inits), nb_getval('$cpp_in_lib', no), ( cpp_class_of_type(MT, MC), cpp_aggregate_class(MC) -> true ; cpp_plain_aggregate(MT) ), !,   % `n({S{9}, 1})': the class's object of the list, which its move constructor's parameter is
     cpp_agg_in_place(MT, arrow(this, N), Items, L, Pre, Pre1), cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|_], Inits, _, L, _, _) :- \+ ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), memberchk(init(N, Args), Inits), Args = [_|_], cpp_paren_agg_early(L, MT, Args), !.   % ... and its parentheses below C++20, which take the class's own value alone
-cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- atom(N), cpp_class_of_type(MT, MC), \+ cpp_has_ctors(MC),   % a member of an aggregate class copied by its members' own copies (1.6.196, cpp_copies_by_members/1)
-    ( memberchk(init(N, [A]), Inits) -> true ; \+ memberchk(init(N, _), Inits), memberchk(N-A, Defaults) ), nonvar(A), A \= init(_), cpp_ret_constructs(MC), cpp_agg_member_copy(A, MC, K, X), !,
-    ( K == rref -> cpp_implicit_rvalue_kind(MC, Kd) ; Kd = copy ), cpp_implicit_copy_ctor(MC, Kd, CName), Pre = [expr(L, call(id(CName), [addr(arrow(this, N)), X]))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- memberchk(init(N, Args), Inits), Args = [_|_], ccl_std_at_least(20), cpp_class_of_type(MT, _), cpp_paren_aggregate(MT, Args), !,   % AN AGGREGATE CLASS MEMBER FROM PARENTHESES (C++20; cpp_paren_aggregate/2, 0.197): `: q(3, P(4, 5))', and `: p(6)' of a struct a base clause promoted, which was ASSIGNED its one value (`sext i32 6 to %struct.P')
     findall(item([], A), member(A, Args), Items), cpp_member_from(MT, arrow(this, N), init(Items), L, Pre, Pre1), cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 %% A MEMBER THAT ONLY ITS VALUE'S CONVERSION FUNCTION MAKES ([dcl.init]/17.6.2, [over.match.copy]/1.2; 1.6.114): `N(Conv c) : p(c)',
 %% `O() : p(Conv{8})' and the default member initializer `Plain p = Conv{};' over `Plain(int)' and `Conv::operator Plain()' are the
 %% conversion's result, elided into the member; no constructor of the class takes the value, and the int's was
 %% chosen, `no conversion from 'Conv' to 'int''. A class with a destructor, a copy constructor or an assignment of its own keeps the road
-cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- atom(N), cpp_class_of_type(MT, MC), ( cpp_has_ctors(MC) -> true ; cpp_dtor(MC, _) ),   % a member that a call's prvalue of its class is (1.6.196, cpp_born_value/2)
-    ( memberchk(init(N, Args0), Inits) -> Args0 = [A] ; memberchk(N-A, Defaults) ), nonvar(A), A \= init(_), ( nb_current('$cpp_class_ctx', Cx) -> true ; Cx = none ), cpp_made_by(Cx, A, MC), !,
-    Pre = [expr(L, '$cpp_make'(arrow(this, N), MT, A))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- atom(N), cpp_class_of_type(MT, MC), ( cpp_dtor(MC, _) -> true ; nb_getval('$cpp_in_lib', no), cpp_has_ctors(MC) ),   % a member of a class with a destructor or a constructor: a prvalue of the class is the member (1.6.196; `: d(D{30})', `D e = D{31};'), whose temporary was copied and destroyed at once
     ( memberchk(init(N, Args0), Inits) -> Args0 = [A0] ; memberchk(N-A0, Defaults) ), nonvar(A0), ( A0 = init([item([], A)]) -> true ; A = A0 ), nonvar(A), A \= init(_),
     cpp_own_item([item([], A)], MC), !,

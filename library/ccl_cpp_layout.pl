@@ -114,6 +114,7 @@ cpp_register_class_extras(C, Ms) :-
     forall(member(template(L, TPs, nested(base(_, [class(N0, none)]))), Ms), cpp_nested_template_put(C, L, TPs, class, N0, [], none)),   % ... and a `class' one DECLARED ONLY, defined out of the class (0.201): `template <class _Extents> class mapping;' of <mdspan>'s layout_left (cpp_mct_def/7)
     forall(member(template(L, TPs, member(MT, N, vt_init(I))), Ms), cpp_nested_vt_put(C, L, TPs, N, MT, I)),   % a member VARIABLE template (1.6.196)
     forall(( member(typedef(_, Vs), Ms), member(var(N, T, _), Vs) ), cpp_ctype_put(C, N, T)),
+    forall(( member(ME, Ms), cpp_nested_enum(C, ME, _, EN, ESp), arg(2, ESp, Es0), cpp_enum_own_base(C, Es0, Es1), Es1 \== Es0 ), ccl_note_tag(EN, Es1)),
     forall(( member(member(MT, N, _), Ms), cpp_static_type(MT, _), member(default_init(N, E), Ms) ), asserta('$cpp_sinit'(C, N, E))),
     forall(( member(member(MT, N, _), Ms), cpp_static_type(MT, _), \+ member(default_init(N, _), Ms), cpp_hdr_item(C, declaration(_, _, _, [var(scoped([C], N), _, E)])), E \== none ),   % ... or defined out of the class in its header (0.101)
            asserta('$cpp_sinit'(C, N, E))),   % the `static' sits in the INNERMOST base's qualifiers, so an array's or a pointer's is reached through cpp_static_type (0.72), where a plain `base(Q, _)' missed it and `static constexpr bool __matches[N] = {...}' -- the array libc++'s get<T> searches -- had no initializer here and was emitted extern
@@ -145,7 +146,7 @@ cpp_member_class_tmpl(Path, N, MN) :- Path \== [], catch(cpp_scope_class(Path, C
 %% short-string capacity as `enum { __min_cap = (sizeof(__long) - 1) / sizeof(value_type) > 2 ? ... : 2 }' and names
 %% it bare in its members and in an array's bound. The value stays RAW, since it is written in the class's own words,
 %% and folds where it is used (cpp_fold_static); an implicit one is the previous plus one, an expression like any other.
-cpp_class_enums(C, Ms) :- forall(( member(M, Ms), cpp_member_enum(M, Es) ), cpp_class_enums_(C, Es, int(0))).
+cpp_class_enums(C, Ms) :- forall(( member(M, Ms), cpp_member_enum(M, Es) ), ( cpp_class_enums_(C, Es, int(0)), cpp_class_enum_base(C, Es) )).
 cpp_member_enum(nested(base(_, [enum(_, Es)])), Es) :- is_list(Es).
 cpp_member_enum(member(base(_, S), _, _), Es) :- member(enum(_, Es), S), is_list(Es), !.   % AN ENUM THAT TYPES A DATA MEMBER declares its enumerators in the class too (0.112): libc++ 18's `__consume_result' writes `enum : char32_t { __ok, __error } __status : 1 {__ok};', and `__consume_result::__error' named nothing
 cpp_class_enums_(_, [], _).
@@ -155,6 +156,11 @@ cpp_class_enums_(C, [enumerator(N, E)|Es], Next) :- !,
     asserta('$cpp_sinit'(C, N, V)),
     cpp_class_enums_(C, Es, bin('+', V, int(1))).
 cpp_class_enums_(C, [_|Es], Next) :- cpp_class_enums_(C, Es, Next).
+%% ... AND ITS SIZE IS ITS ENUMERATION'S FIXED TYPE'S WHILE THE CLASS IS REGISTERED TOO (1.6.219; [dcl.enum]/5): `struct S { enum E : char { I = 2 }; int a[sizeof(I)]; };' had an
+%% array of an int's four, with no word; an enumerator reads as its value there, which has no type of its own
+cpp_class_enum_base(C, [enum_base(B)|Es]) :- nb_getval('$cpp_in_lib', no), !, forall(member(enumerator(N, _), Es), assertz('$cpp_ebase'(C, N, B))).
+cpp_class_enum_base(_, _).
+cpp_enumr_size(N, T) :- atom(N), '$cpp_ebase'(_, N, _), nb_getval('$cpp_in_lib', no), \+ cpp_local(N), cpp_class_ctx(C), atom(C), cpp_bare_enum_owner(C, N, D), '$cpp_ebase'(D, N, B), catch(cpp_in_class(D, cpp_type(B, T)), _, fail), !.
 cpp_member_key(method(_, _, _, M, _, _, _), M).
 cpp_member_key(ctor(_, _, _, _, _), ctor).
 cpp_member_key(typedef(_, [var(N, _, _)|_]), N).      % a member ALIAS template: `template <class A, class B> using _Select = ...' inside its class
@@ -180,13 +186,12 @@ cpp_class_typedef(C, N, base([], [typedef(C)]), C) :- nb_current('$cpp_in_lib', 
 cpp_class_typedef(C, N, T, Def) :- atom(N), cpp_dominating(C, N, D), !, cpp_class_typedef(D, N, T, Def).   % the one that hides a virtual base's (1.6.214, cpp_dominating/3)
 cpp_class_typedef(C, N, T, Def) :- cpp_base_scope(C, B), cpp_class_typedef(B, N, T, Def).
 cpp_class_typedef(C, N, T, Def) :- cpp_enclosing(C, Enc), cpp_class_typedef(Enc, N, T, Def).   % a nested class sees the enclosing one's types, its inherited ones with them
-cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_temps_kept(( cpp_own_sizes(C, E, E9), cpp_fold_static(C, N, E9, V1) )), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
+cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_own_sizes(C, E, E9), cpp_fold_static(C, N, E9, V1), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
 cpp_static_const(C, N, V) :- atom(N), cpp_dominating(C, N, D), !, cpp_static_const(D, N, V).   % (1.6.214)
 cpp_static_const(C, N, V) :- cpp_base_scope(C, B), cpp_static_const(B, N, V).       % inherited: is_move_constructible<T>::value is integral_constant's
 cpp_static_const(C, N, V) :- cpp_enclosing(C, Enc), cpp_static_const(Enc, N, V).   % a NESTED class sees the enclosing one's statics, as it sees its types: libc++'s `basic_string::__long' divides by its holder's `__endian_factor'
 %% ... and the temporaries of the fold are no temporaries of the statement that asks it (1.6.214): `static inline const D d[2] = {two(), D(5)};' read in main had
 %% D(5)'s temporary, which nothing made, destroyed there
-cpp_temps_kept(G) :- ccl_global('$cpp_temps', Ts, none), ( catch(G, E, ( nb_setval('$cpp_temps', Ts), throw(E) )) -> nb_setval('$cpp_temps', Ts) ; nb_setval('$cpp_temps', Ts), fail ).
 %% A STATIC DATA MEMBER THAT IS NEITHER CONST NOR CONSTEXPR IS NO CONSTANT (1.6.148; [expr.const]/4): `static inline int count = 5;' and a
 %% class template's `template <class T> int Box<T>::count = 0;' folded to their initializers, and `++count' was `not lowered yet:
 %% lvalue(int(5))'; a scalar one of no such word is its global
@@ -250,7 +255,7 @@ cpp_static_shape(C, N, Bits, Signed) :- catch(cpp_class_l(C, cls(_, _, Ss, _, _)
 %% levels for a 32-bit engine, was 2^32 folds: `std::mt19937' through a distribution never finished (killed at 1500 s since
 %% 0.117; `<random>' in Not done, "the cause is not found"). The memo is reset with the unit's registries.
 %% ... the sizes of the class's own types taken by the class's scope first (1.6.214, cpp_enum_quals/2): `static const int k = sizeof(S);' of a template's instance was the file's S
-cpp_own_sizes(C, E, E1) :- nb_getval('$cpp_in_lib', no), atom(C), compound(E), once(( ck_sub_term(X, E), compound(X), ( X = sizeof_type(_) ; X = alignof_type(_) ) )), catch(cpp_in_class(C, cpp_own_sizes_(E, E1)), _, fail), !.
+cpp_own_sizes(C, E, E1) :- nb_getval('$cpp_in_lib', no), atom(C), compound(E), once(( ck_sub_term(X, E), compound(X), ( X = sizeof_type(_) ; X = alignof_type(_) ; X = sizeof(id(_)) ) )), catch(cpp_in_class(C, cpp_own_sizes_(E, E1)), _, fail), !.
 cpp_own_sizes(_, E, E).
 cpp_own_sizes_(T, T) :- \+ compound(T), !.
 cpp_own_sizes_(E0, E) :- cpp_own_size(E0, E), !.
