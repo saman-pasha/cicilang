@@ -1,0 +1,4 @@
+// 1.6.214: an instance's array of its own nested class, a member with [[no_unique_address]]
+template <class K, int N> class A { struct Node { K k; int next; }; struct Fwd; union U; Node ns[N]; Node one; typedef Node T2; T2 more[N]; class In { public: Node q[N]; int z; } in; public: int f() { return ns[0].next + one.next + more[1].next + in.q[1].next + in.z; } };
+template <class K> struct B { struct Fwd; Fwd *p; struct Node { K k; Node *n; }; Node a[sizeof(K)]; static Node s; }; template <class K> struct D : B<K> { typename B<K>::Node x[sizeof(K)]; };
+struct O { template <class T> struct I { struct E { T t; }; E e[sizeof(T)]; }; }; int main() { static A<int, 3> a; static B<char> b; static D<short> d; O::I<int> i; return a.f() + sizeof b.a / sizeof *b.a - 1 + sizeof d.x / sizeof *d.x - 2 + sizeof i.e - 16; }

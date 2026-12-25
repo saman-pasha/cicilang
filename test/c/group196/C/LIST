@@ -701,3 +701,14 @@ elarr|r|elarr2.cpp|
 elarr|f|elarr_bad1.cpp|
 elarr|f|elarr_bad2.cpp|
 elarr|f|elarr_bad3.cpp|
+instnest|r|instnest1.cpp|
+instnest|r|instnest2.cpp|-std=c++20
+tmplop|w|tmplop1.cpp|
+tmplop|r|tmplop2.cpp|
+implcopy|w|implcopy1.cpp|
+tmplempty|w|tmplempty1.cpp|
+friendres|r|friendres1.cpp|-std=c++20
+friendres|r|friendres2.cpp|-std=c++20
+autoproto|r|autoproto1.cpp|
+autoproto|r|autoproto2.cpp|
+autoproto|w|autoproto3.cpp|

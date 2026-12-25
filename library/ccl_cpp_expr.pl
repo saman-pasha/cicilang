@@ -264,7 +264,7 @@ cpp_expr(_, call(F, [A]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_t
 cpp_expr(_, call(scoped(Path, _), _), _) :- cpp_inc_scope(Path), fail.   % (1.6.214)
 cpp_expr(_, call(id(N), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), ir_cpp_class_spelled(N), \+ cpp_local(N), cpp_inc_type(invalid, base([], [typedef(N)])), fail.   % `I()' of a class declared alone
 cpp_expr(_, call(tmpl(N, As), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), '$cpp_tmplh'(N, _, other, _), catch('$cpp_tmpl'(N, _, declare(_, _)), _, fail), \+ '$cpp_tmplh'(N, _, class, _), cpp_inc_type(invalid, base([], [typedef(tmpl(N, As))])), fail.   % ... and of a class template that nothing defines
-cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E).
+cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E), cpp_auto_undefined(call(F, As), E).
 %% A MEMBER NAMED THROUGH AN OBJECT BY ITS QUALIFIED NAME ([expr.ref]/7, [class.qual]; 0.112): `b.A::v' is the member
 %% v of b's A sub-object -- a base's data member the derived class hides -- and `b.A::f()', `p->A::f()' call A's f
 %% over that sub-object and never virtually, which is 0.73's rule for a qualified call inside a class, through an
@@ -580,6 +580,13 @@ cpp_list_excess(T, Vs) :- catch(( ccl_resolve_type(T, RT), RT = base(_, [struct(
 cpp_list_unfit(N, T) :- ( ir_type_aka(T, S) -> true ; S = N ), findall(n(class(N), ['candidate function (the implicit ', K, ' assignment operator) not viable: cannot convert initializer list argument to ''', Q, S, '''']), member(K-Q, [copy-'const ', move-'']), Ns),
     cpp_noted(no_viable_assign('='), Ns, W), cpp_refuse_stmt(W).
 cpp_assignable(A) :- ( cpp_scalar_prvalue_call(A, _) -> cpp_refuse_stmt(not_assignable) ; nb_getval('$cpp_in_lib', no), cpp_no_place(A) -> cpp_refuse_stmt(not_assignable) ; cpp_const_assign(A, W), \+ cpp_record_place(A) -> cpp_refuse_stmt(W) ; true ).
+%% A FUNCTION WHOSE RESULT IS DEDUCED IS CALLED AFTER ITS DEFINITION ALONE ([dcl.spec.auto.general]/12; 1.6.214): `auto h(int); int g() { return h(1); }' was `not lowered yet: auto', and
+%% so was each call after the definition, `auto h(int); auto h(int x) { return x * 2L; }', a member's defined out of its class too, whose declaration's `auto' stood (cpp_auto_protos/2)
+cpp_auto_undefined(F, E) :- ( nb_getval('$cpp_in_lib', no), nonvar(E), E = call(id(N), _), atom(N), catch(ccl_declared(N, fn(R, _, _)), _, fail), cpp_auto_result(R), \+ '$cpp_ownfn'(N, _), ( cpp_raw_callee_name(F, M) -> true ; F = call(scoped(_, M), _) ), atom(M) ->
+        ( cpp_auto_declared(M, N, L) -> Ns = [n(L, ['\'', M, '\' declared here'])] ; Ns = [] ),
+        cpp_noted(fault(['function \'', M, '\' with deduced return type cannot be used before it is defined']), Ns, W), cpp_refuse_stmt(W) ; true ).
+cpp_auto_declared(M, N, L) :- atomic_list_concat(['.', M, '.'], P), sub_atom(N, B, _, _, P), sub_atom(N, 0, B, _, C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(X, Ms), X = method(L, _, _, M0, _, _, _), M0 == M, integer(L), !.   % a member's, by the class of its symbol
+cpp_auto_declared(M, _, L) :- cpp_decl_seen(d(M, _, _, L, _)), integer(L), !.
 %% ... a literal, an arithmetic result, a sizeof, an address and a postfix step, a comma and a conditional of one (1.6.214; [expr.assign]/1): `5 = 6;' was `not lowered yet: lvalue(int(5))'
 cpp_no_place(A) :- ( cpp_prvalue_scalar_form(A) ; A = addr(_) ; A = sizeof(_) ; A = sizeof_type(_) ; compound(A), functor(A, F, 1), memberchk(F, [postinc, postdec]) ), \+ cpp_record_place(A), !.
 cpp_no_place(id(N)) :- !, atom(N), \+ cpp_local(N), ccl_enumerator_tag(N, _), \+ catch(ccl_gdeclared(N, _), _, fail).

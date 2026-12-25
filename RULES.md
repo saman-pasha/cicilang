@@ -15476,6 +15476,13 @@ is in `test/cpp/run/`.
   `expression is not assignable`; the assignment and the step ran on a temporary, and the address was the safe part's
   `plain pointer not consumed`. A call whose result is a reference is a place, and a class's prvalue takes its own
   operators. The driver gate's eight C++ bodies. (1.6.22)
+- A FUNCTION WITH A DEDUCED RESULT DECLARED BEFORE ITS DEFINITION (1.6.214; [dcl.spec.auto.general]/12; `cpp_auto_undefined/2`,
+  `cpp_auto_protos/2`): `auto h(int); auto h(int x) { return x * 2L; }`, a member's `auto k();` defined out of its class, a static's and a
+  `decltype(auto)`'s were `not lowered yet: auto` at each call, since the declaration's type stood; the declaration is none for the check
+  and the lowering, and the definition declares the name again with its result. A call before the definition is clang++'s `function
+  'h' with deduced return type cannot be used before it is defined`, with the note of its declaration. The result of a friend is
+  deduced under the function's own name (`cpp_with_fn/2`), so that `friend auto cmp(Q a, Q b) { return a.v_ < b.v_; }` reads what the
+  class keeps private. `autoproto1.cpp` to `autoproto3.cpp`, `friendres1.cpp` and `friendres2.cpp` in `test/c/group196/C`.
 - ... NOR IS A MEMBER OF A CLASS'S VALUE, OR AN ELEMENT OF ITS ARRAY MEMBER (1.6.214; [expr.ref]/7.2, [expr.sub]/2, [expr.assign]/1,
   [expr.unary.op]/3; `cpp_value_part/1`, `cpp_value_part_named/1`, `cpp_xvalue_part/1`): `mk().v = 3`, `P(p).v = 3`, `D(5).v++`,
   `static_cast<P>(p).a[1] = 3`, `(p, mk()).v = 2`, `(k ? mk() : p).v = 2` and `[] { return P{}; }().v = 1` were stored with no word
@@ -15487,6 +15494,12 @@ is in `test/cpp/run/`.
   `cpp_same_object_type/3`): `int *m = &static_cast<P &>(p).v;` was `plain pointer not consumed`, and `return &static_cast<P &>(l).v;`
   of a local built with no word. A cast that adds a const keeps it, and its member's address is new memory to the check still.
   `refcast1.cpp` to `refcast3.cpp` in `test/c/group196/C`.
+- THE CONSTRUCTOR'S ACCESS AND THE INSTANCE'S MEMBERS, FOUR VALID FORMS (1.6.214): an object copied by the implicit copy constructor asks no
+  access of a private one that a conversion of it fits, `Money b = a;` over `explicit Money(long)` and `operator double`
+  (`cpp_implicitly_copied/2`; [class.copy.ctor]/6); an instance's array of a class that the instance itself defines, `struct Node { K k; }; Node
+  ns[N];`, is of a complete type (`cpp_inst_nests/2`); a member with `[[no_unique_address]]` is no bit-field; and a template's free operator
+  whose parameters are of its own parameters is not asked for one of a class (`cpp_dep_params/2`), since the question made the instance
+  `Q<A, R1>` of the bare names. `implcopy1.cpp`, `instnest1.cpp`, `instnest2.cpp`, `tmplop1.cpp`, `tmplop2.cpp` there.
 - C++: A CAST OF AN OBJECT TO ITS OWN CLASS IS A NEW OBJECT (1.6.214; [expr.type.conv]/2, [class.temporary]; `cpp_own_copy/3`): `const P &r =
   P(p); p.v = 9;` read 9 through r, and `f(P(p), p)` over `f(const P &, P &)` had one object, with no word; a functional cast to a
   base that constructs nothing is a new base too. `TP(P{6}).v` over `typedef P TP;`, an own file's typedef as a block's, was `not
