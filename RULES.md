@@ -16480,6 +16480,42 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `k<2>()` over a `bool`, `p<0>()` over an `int *` and `q<"a">()` make the candidate none, with clang++'s note of it; each was called
   with the value cut to the type, with no word. A class template's were refused (`cpp_targ_faulty/3`). `targfit1.cpp`,
   `targfit2.cpp`, `targfit_bad1.cpp`. (1.6.214)
+- A DEPENDENT NAME IS NO TYPE WITHOUT `typename` ([temp.res.general]/4; 1.6.214; `ccl_tn_item/3`): `T::x y;` in a function of a template
+  was read as the declaration that it would be, with no word; it is clang++'s error, `missing 'typename' prior to dependent type
+  name 'T::x'`, and where a type alone can stand -- a result, a member, a class's member function's parameter, an alias, a cast, a new, a
+  template parameter's default -- the warning of C++20's extension before C++20, none after it. The tree keeps no `typename`, so the
+  template's own tokens are walked, a frame a brace; the walk's warnings join the read's (`ccl_tn_notes/2`). `V<T>::x y;`, which clang++
+  reads as an expression, and `s.q<int>()` with no `template` are left. `typenm1.cpp`, `typenm2.cpp`. (1.6.214)
+- A PACK OF TEMPLATE TEMPLATE PARAMETERS, `template <template <class> class... Y>` ([temp.param]/17; 1.6.214; `ccl_tparam_c/5`,
+  `cpp_ttp_bind/4`), is a pack whose elements are templates' names: the head has `tparam(pack, Y, none)` and beside it `ttp(Y, List)`,
+  by which every binder maps its arguments (`cpp_tname_args/3`); `could not read this item` before it. A template-id's own name is a
+  name that an expansion's pattern has, `struct W : Y<T>...` (`cpp_names_outside/2`). `ttpack1.cpp`. (1.6.214)
+- A MEMBER CLASS TEMPLATE IS A TEMPLATE TEMPLATE ARGUMENT, `One<O<int>::In>`, `g<O<int>::In>()`, by the name that its class registered
+  (`cpp_targ_tmpl_name/2`, `cpp_member_class_tmpl/3`), and in its class by its bare name; `no type named 'In' in 'O<int>'` before. A
+  template template parameter as an argument of a parameter's template-id, `f(W<T, Y> &)` ([temp.deduct.type]/8), is deduced
+  (`cpp_match_targs/5`). `ttparg1.cpp`. (1.6.214)
+- AN EXPANSION OF A PATTERN AS THE LAST ARGUMENT OF A TEMPLATE-ID ([temp.deduct.type]/9, /10; 1.6.214; `cpp_match_packed/6`), `f(V<D<T,
+  int>...>)`, `V<I<N>...>`, `struct S<A<T>...>`: each argument left is matched with the pattern, and each pack takes its element of every
+  match. The calls were `no matching function`, the partial specializations THE PRIMARY, WITH NO WORD. `packpat1.cpp`. (1.6.214)
+- A REFERENCE AS AN ARGUMENT OF A PARAMETER'S TEMPLATE-ID, `f(V<const T &>)`, is matched with a reference of its kind ([temp.deduct.type]/8;
+  1.6.214): T was bound to the reference itself, `f(V<T *&>)` was `no matching function`, and a `V<int &>` was taken for a `V<const T &>`.
+  The notes of a pointer and of a reference are clang++'s, `could not match 'type-parameter-0-0 &' against 'int'` (`cpp_rc_inner/4`).
+  `reftarg1.cpp`, `reftarg2.cpp`. (1.6.214)
+- A MEMBER ALIAS TEMPLATE CALLED ([expr.type.conv]; 1.6.214), `O<int>::Al<char>()`, `D::P<int>()` through a base, `Id<Q>(x, 2)` in a member
+  function, is the type that it names; it was `not lowered yet: no_member_template('Al')`. `memalias1.cpp`. (1.6.214)
+- A NAME THAT A SCOPE OF THE BODY DECLARES AGAIN HIDES THE FUNCTION'S PARAMETER PACK ([basic.scope.block]/1; 1.6.214; `cpp_subst_scope/3`,
+  `cpp_item_hides/3`): a block's object, typedef, tag and enumerator, a for's, a condition's, a catch's, a lambda's and a local class's
+  member function's parameter, a structured binding's name and a local class's member. The inner name was taken for the pack, and the
+  instance refused, `pack_unexpanded(t)`, valid C++. `packhide1.cpp`. (1.6.214)
+- A VARIABLE TEMPLATE OVER A NAME THAT NOTHING DECLARES YET MAKES NO OBJECT (1.6.214; `cpp_instantiate_variable/3`): the rules of a class
+  template's definition ask `int m[sz<pointer>];` over the class's own `using pointer = typename Traits<T>::type;` before any instance,
+  and a value that is no constant there became an object of the program, whose initializer the lowering refused, valid C++. Its value is
+  asked with no word kept and none remembered. `varttdef1.cpp`, `varttdef2.cpp`. (1.6.214)
+- THE SYMBOLS OF A PACK'S ARGUMENTS IN A PATTERN AND OF A LIBRARY'S TEMPLATE-ID (1.6.214; `cpp_ita_dep_split/4`, `cpp_ita_nstype/3`,
+  `cpp_ita_lib_args/3`): `int f(V<T...>)` is `_Z1fIJicEEi1VIJDpT_EE`, its pack one argument in the pattern as in an instance; `int
+  f(std::vector<T>)` is `_Z1fIiEiNSt3__16vectorIT_NS0_9allocatorIS2_EEEE`, with the arguments that its parameters default, and had this
+  compiler's own name; a pack of templates is `J ... E`, its list declared before it, `TpTtTyE`, where it has no argument or one of
+  another list; and a class's member template's name is nested, `N1OIiE2InE`. `ttpsym1.cpp`. (1.6.214)
 - C'S FUNCTIONS OF ONE NAME ARE ONE FUNCTION ([dcl.link]/7; 1.6.214; `ccl_cr_cfn/2`), whatever namespace declares them: `extern "C" int
   f(int); extern "C" int f(long);` built, two functions of one symbol; now `conflicting types for 'f'`. A static one's is no C name.
   `externc1.cpp`. (1.6.214)

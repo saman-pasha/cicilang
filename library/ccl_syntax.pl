@@ -2023,7 +2023,7 @@ ccl_cx_name(X, N) :- ck_sub_term(S, X), compound(S), S = id(N), atom(N).
 ccl_bb_vars(L, Ds) :- ccl_in_block, !, ( is_list(Ds) -> forall(member(var(_, T, _), Ds), ccl_bb(L, T)) ; true ).
 ccl_bb_vars(L, Ds) :- ( ccl_lang(cpp), is_list(Ds), member(var(_, T, _), Ds), ccl_bb_word(L, T, W) -> ccl_here(F, _), ccl_refuse_at(F, L, W) ; true ).   % (thrown at file scope: the declaration is left out, its bound no variable length array's too)
 ccl_bb(L, T) :- ( ccl_lang(cpp), findall(W, ccl_bb_word(L, T, W), Ws), Ws \== [] -> ccl_here(F, _), forall(member(W, Ws), ccl_refuse_on(F, L, W)) ; true ).
-ccl_bb_word(L, T, W) :- integer(L), ccl_bb_bad(T, B), ccl_prog_text, catch(once(ccl_bb_words(B, '__size_t\' (aka \'unsigned long', W)), _, fail).
+ccl_bb_word(L, T, W) :- integer(L), ccl_bb_bad(T, B), ccl_prog_text, ir_fmt_tx('$size_t', TT), catch(once(ccl_bb_words(B, TT, W)), _, fail).
 ccl_bb_bad(T, B) :- compound(T), ( T = arr(B0, E) -> ( \+ B0 = int(_), B0 \== none, B = B0 ; ccl_bb_bad(E, B) ) ; ( T = ptr(_, E) ; T = ref(_, E) ; T = rref(_, E) ) -> ccl_bb_bad(E, B) ; T = fn(_, Ps, _), is_list(Ps), member(P, Ps), ( P = param(PT, _) ; P = param(PT, _, _) ), ccl_bb_bad(PT, B) ).
 ccl_bb_words(B, TT, W) :- ( B == nullptr -> A = 'std::nullptr_t', K = value ; B = str(Cs) -> length(Cs, N0), N is N0 + 1, atomic_list_concat(['const char[', N, ']'], A), K = value ; ccl_type_of(B, T0), T0 \== unknown, ccl_unref(T0, T1), ( T1 = base(Q1, S1) -> subtract(Q1, [const, constexpr, static], Q2), T = base(Q2, S1) ; T = T1 ), ccl_resolve_type(T, R), ccl_bb_kind(R, K), ir_type_aka(T, A) ),
     ( K == conv -> W = ['conversion from \'', A, '\' to \'', TT, '\' is not allowed in a converted constant expression'] ; W = ['value of type \'', A, '\' is not implicitly convertible to \'', TT, '\''] ).
@@ -4065,8 +4065,10 @@ ccl_tparam_list(Env0, Ps, Env) --> ccl_tparam_c(Env0, P1, Env1), ( ccl_p(','), !
 ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_cpp, { Env = genv }, ccl_qname(Env, type, Q), { ccl_concept_name(Q, C, As) }, ( ccl_p('...'), { K = pack } ; { K = type } ), ccl_id(N), ccl_tparam_end, !,
     { ccl_own_not(N), ccl_add_env(N) }, ( ccl_p('='), !, ccl_type_name([N|Env0], D) ; { D = none } ),
     { K == type -> Ts = [tparam(type, N, D), requires(tmpl(C, [base([], [typedef(N)])|As]))] ; Ts = [tparam(pack, N, D)] }.
-ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_kw(template), !, ccl_tt_inner(Env0, Inner), ( ccl_kw(class), ! ; ccl_kw(typename) ), ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_add_env(N), ccl_note_tt_param(N) },
-    ( ccl_p('='), !, ccl_qname(Env0, type, D) ; { D = none } ), { ccl_ttp_entries(N, D, Inner, Ts) }.                  % template <class...> class F = is_x
+%% ... A PACK OF THEM, `template <template <class> class... Y>' (1.6.214; [temp.param]/17), was no parameter that the read took: `could not read this item', valid C++. It is a pack whose elements are
+%% templates' names, told by its own list's entry, ttp(N, List), which stands beside it whatever the list (cpp_ttp_bind/4)
+ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_kw(template), !, ccl_tt_inner(Env0, Inner), ( ccl_kw(class), ! ; ccl_kw(typename) ), ( ccl_p('...'), ! , { Pk = yes } ; { Pk = no } ), ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_add_env(N), ccl_note_tt_param(N) },
+    ( ccl_p('='), !, ccl_qname(Env0, type, D) ; { D = none } ), { Pk == yes -> ( is_list(Inner) -> In = Inner ; In = [] ), Ts = [tparam(pack, N, none), ttp(N, In)] ; ccl_ttp_entries(N, D, Inner, Ts) }.                  % template <class...> class F = is_x
 ccl_tparam_c(Env0, [P], Env) --> ccl_tparam(Env0, P, Env).
 %% A TEMPLATE TEMPLATE PARAMETER'S OWN LIST IS READ (0.185): its parameters, its names a frame of their own -- types
 %% while the list is read, so a default reads them, and taken out of the env after it, with the template template
@@ -6968,7 +6970,7 @@ ccl_cr_item('$splice'(Js), P, F) :- !, ccl_cr_items(Js, P, F).
 ccl_cr_item(extern_c(_, Js), P, F) :- !, forall(member(J, Js), ( ccl_cr_cfn(J, F) -> true ; true )), ccl_cr_items(Js, P, F).
 ccl_cr_item(namespace(L, N0, Js), P, F) :- !, ( N0 = inline(N) -> true ; N = N0 ), ( atom(N), N \== anon -> ccl_cr_name(N, ns, P, L, F), P1 = [N|P] ; P1 = ['$anon'|P] ), ccl_cr_items(Js, P1, F).
 ccl_cr_item(function(L, _, _, N, Ps, V, B), P, F) :- !, ccl_bb(L, fn(none, Ps, V)), ( atom(N) -> ccl_cr_name(N, obj, P, L, F), ccl_cr_defaults(N, Ps, P, L, F) ; N = operator(Op) -> ( ccl_op_free(Op, Ps, V, L) -> true ; true ) ; true ), ccl_cr_blocks(B, F).
-ccl_cr_item(template(L, TPs, I), P, F) :- !, ccl_cr_tparams(TPs, L, F), ccl_up_item(I, TPs, F), ( ccl_cr_thead(I, K, N0) -> ccl_cr_head(K, N0, TPs, P, L, F) ; true ), ccl_cr_tps_in(TPs, L, O), ( TPs \== [], ccl_cr_tdef(I, TPs, N, K) -> ( ccl_cr_tps(N, TL) -> ccl_cr_shadow(N, F, L, TL) ; ccl_cr_name(N, K, P, L, F) ) ; true ), ( I = function(L1, _, _, _, Ps, _, B) -> ccl_cr_tps_params(Ps, L1, F), ccl_cr_blocks(B, F) ; I = declare(_, base(_, Ss)) -> ccl_cr_bodies(Ss, F) ; I = declaration(L1, _, _, [var(_, fn(_, Ps, _), _)]) -> ccl_cr_tps_params(Ps, L1, F) ; true ), b_setval('$ccl_cr_tps', O).
+ccl_cr_item(template(L, TPs, I), P, F) :- !, ccl_cr_tparams(TPs, L, F), ccl_tn_item(TPs, L, F), ccl_up_item(I, TPs, F), ( ccl_cr_thead(I, Kh, N0) -> ccl_cr_head(Kh, N0, TPs, P, L, F) ; true ), ccl_cr_tps_in(TPs, L, O), ( TPs \== [], ccl_cr_tdef(I, TPs, N, K) -> ( ccl_cr_tps(N, TL) -> ccl_cr_shadow(N, F, L, TL) ; ccl_cr_name(N, K, P, L, F) ) ; true ), ( I = function(L1, _, _, _, Ps, _, B) -> ccl_cr_tps_params(Ps, L1, F), ccl_cr_blocks(B, F) ; I = declare(_, base(_, Ss)) -> ccl_cr_bodies(Ss, F) ; I = declaration(L1, _, _, [var(_, fn(_, Ps, _), _)]) -> ccl_cr_tps_params(Ps, L1, F) ; true ), b_setval('$ccl_cr_tps', O).
 ccl_cr_item(declaration(L, _, _, [var(N, fn(_, Ps, V), _)]), P, F) :- !, ( atom(N) -> ccl_cr_name(N, obj, P, L, F), ccl_cr_defaults(N, Ps, P, L, F) ; N = operator(Op) -> ( ccl_op_free(Op, Ps, V, L) -> true ; true ) ; true ).
 ccl_cr_item(I, P, F) :- ccl_cr_decl(I, L, Es0), ( member(Tg-tag, Es0), ccl_nm_get('$ccl_crs', Tg, Ts), member(e(P0, tag, _, _), Ts), P0 == P -> exclude(ccl_cr_enumerator, Es0, Es) ; Es = Es0 ),   % (a tag defined again gives no enumerator, 1.6.204)
     ( I = declare(_, base(_, [class(_, _, Bs, _)])) -> ccl_cr_bases(Bs, L, F) ; true ), forall(member(N-K, Es), ccl_cr_name(N, K, P, L, F)), ( ( I = declare(_, base(_, Ss)) ; I = declaration(_, _, base(_, Ss), _) ) -> ccl_cr_bodies(Ss, F) ; true ).
@@ -7030,6 +7032,57 @@ ccl_cr_tp_order([tparam(K, N, _)|Ps], [D|Ds], Pv, L, F) :- ( ( K == pack ; K = v
     ;   true ), ( D == none -> Pv1 = Pv ; Pv1 = D ), ccl_cr_tp_order(Ps, Ds, Pv1, L, F).
 %% a parameter's line, its name's after the template's `<'
 ccl_cr_tp_line(F, L, N, LN) :- ( atom(N), N \== anon, catch(dr_en_toks(F, Ts), _, fail), append(_, [tok(kw, template, L)|R], Ts), member(tok(id, N, LN), R) -> true ; LN = L ).
+%% A DEPENDENT NAME IS NO TYPE WITHOUT `typename' ([temp.res.general]/4; 1.6.214): `T::x y;' in a function of a template was read as the declaration that it would be, with no word, where clang++ has an error, and
+%% a warning of C++20's implicit `typename' before C++20 where a type alone can stand: a result's, a member's, a class's member function's parameter's, an alias's, a cast's, a new's. The item's own tokens are
+%% walked, since the tree keeps no `typename': a frame a brace -- the file's, a class's, a function's --, the parentheses open in it and what its statement has had
+ccl_tn_item(TPs, L, F) :- findall(N, ( member(tparam(type, N, _), TPs), atom(N), N \== anon ), Ns), ( Ns \== [], \+ nb_current('$ccl_lib_unit', yes), catch(dr_en_toks(F, Ts), _, fail), ccl_tn_from(F, L, Ts, Ts1), append(_, [tok(kw, template, L)|R], Ts1) -> ( ccl_tn_walk(R, Ns, F, s([ns], [], []), tok(kw, template, L), R1) -> nb_setval('$ccl_tn_at', at(F, R1)) ; true ) ; true ).
+ccl_tn_from(F, L, Ts, Ts1) :- ( nb_current('$ccl_tn_at', at(F, R)), R = [tok(_, _, L1)|_], integer(L1), L1 =< L, append(_, R, Ts) -> Ts1 = R ; Ts1 = Ts ).   % (several templates on one line, each by its own tokens)
+ccl_tn_walk([], _, _, _, _, []) :- !.
+ccl_tn_walk([tok(p, '<', _)|Ts], Ns, F, S, tok(kw, template, _), R) :- !, ccl_tn_head(Ts, 1, Ns, F, tok(p, '<', 0), Ns1, Pv, Ts1), ccl_tn_walk(Ts1, Ns1, F, S, Pv, R).
+ccl_tn_walk([T|Ts], Ns, F, S, Pv, R) :- ccl_tn_name([T|Ts], Ns, Pv, Q, Ts1), !, ( ccl_tn_say(S, Pv, Ts1, K) -> T = tok(_, _, L), ccl_tn_put(K, Q, F, L, Ts1) ; true ), ccl_tn_walk(Ts1, Ns, F, S, tok(id, Q, 0), R).
+ccl_tn_walk([tok(kw, C, _), tok(p, '<', _), T|Ts], Ns, F, S, _, R) :- memberchk(C, [static_cast, const_cast, reinterpret_cast, dynamic_cast]), ccl_tn_name([T|Ts], Ns, tok(p, '<', 0), Q, Ts1), !, T = tok(_, _, L), ccl_tn_put(ext, Q, F, L, Ts1), ccl_tn_walk(Ts1, Ns, F, S, tok(id, Q, 0), R).
+ccl_tn_walk([tok(p, '(', _)|Ts], Ns, F, s(Fs, Ps, Fl), Pv, R) :- !, ( Pv = tok(_, W, _), ccl_tn_paren(W, Pv, Fs, Fl, K) -> true ; K = other ), ( Ps == [] -> Fl1 = [paren|Fl] ; Fl1 = Fl ), ccl_tn_walk(Ts, Ns, F, s(Fs, [K|Ps], Fl1), tok(p, '(', 0), R).
+ccl_tn_walk([tok(p, ')', _)|Ts], Ns, F, s(Fs, Ps, Fl), _, R) :- !, ( Ps = [_|Ps1] -> true ; Ps1 = [] ), ccl_tn_walk(Ts, Ns, F, s(Fs, Ps1, Fl), tok(p, ')', 0), R).
+ccl_tn_walk([tok(p, '{', _)|Ts], Ns, F, s([Fr|Fs], Ps, Fl), _, R) :- !, ( ( Fr == fn ; Fr == init ) -> K = Fr ; memberchk(tag, Fl), \+ memberchk(paren, Fl) -> K = class ; memberchk(eq, Fl) -> K = init ; K = fn ), ccl_tn_walk(Ts, Ns, F, s([K, saved(Fr, Ps, Fl)|Fs], [], []), tok(p, '{', 0), R).
+ccl_tn_walk([tok(p, '}', _)|Ts], Ns, F, s([K, saved(Fr, Ps, Fl)|Fs], _, _), _, R) :- !, ( Fs == [], Fr == ns, K == fn, \+ ( Ts = [tok(p, X, _)|_], memberchk(X, ['{', ',']) ) -> R = Ts ; ( ( K == fn ; K == class, Fr == class, \+ Ts = [tok(p, ';', _)|_] ) -> Fl1 = [] ; Fl1 = Fl ), ccl_tn_walk(Ts, Ns, F, s([Fr|Fs], Ps, Fl1), tok(p, '}', 0), R) ).
+ccl_tn_walk([tok(p, ';', _)|Ts], Ns, F, s(Fs, Ps, _), _, R) :- !, ( Fs == [ns], Ps == [] -> R = Ts ; ccl_tn_walk(Ts, Ns, F, s(Fs, Ps, []), tok(p, ';', 0), R) ).
+ccl_tn_walk([T|Ts], Ns, F, s(Fs, Ps, Fl), Pv, R) :- T = tok(_, W, _), ( Ps == [], ccl_tn_flag(W, G) -> Fl1 = [G|Fl] ; Fl1 = Fl ), ( Fs == [ns], W == '}' -> R = [T|Ts] ; ( W == ':', Pv = tok(_, A, _), memberchk(A, [public, private, protected]) -> T1 = tok(p, ';', 0) ; T1 = T ), ccl_tn_walk(Ts, Ns, F, s(Fs, Ps, Fl1), T1, R) ).
+ccl_tn_flag(W, tag) :- memberchk(W, [class, struct, union, enum]).
+ccl_tn_flag('=', eq).
+ccl_tn_flag(using, alias).
+ccl_tn_flag(typedef, alias).
+ccl_tn_flag(friend, friend).
+%% a template's head: its type parameters' names, and each default and each value parameter's type
+ccl_tn_head([tok(p, '<', L)|Ts], D, Ns, F, _, Ns1, Pv, R) :- !, D1 is D + 1, ccl_tn_head(Ts, D1, Ns, F, tok(p, '<', L), Ns1, Pv, R).
+ccl_tn_head([tok(p, '>', L)|Ts], D, Ns, F, _, Ns1, Pv, R) :- !, D1 is D - 1, ( D1 =:= 0 -> Ns1 = Ns, Pv = tok(p, '>', L), R = Ts ; ccl_tn_head(Ts, D1, Ns, F, tok(p, '>', L), Ns1, Pv, R) ).
+ccl_tn_head([tok(K, W, _), tok(id, N, L)|Ts], 1, Ns, F, tok(p, P, _), Ns1, Pv, R) :- memberchk(W, [class, typename]), ( K == kw ; K == id ), memberchk(P, ['<', ',']), !, b_setval('$ccl_tn_type', yes), ccl_tn_head(Ts, 1, [N|Ns], F, tok(id, N, L), Ns1, Pv, R).
+ccl_tn_head([T|Ts], D, Ns, F, Pv0, Ns1, Pv, R) :- D =:= 1, Pv0 = tok(p, P, _), memberchk(P, ['<', ',', '=']), ccl_tn_name([T|Ts], Ns, Pv0, Q, Ts1), !, ( ( P == '=' -> nb_current('$ccl_tn_type', yes) ; true ) -> T = tok(_, _, L), ccl_tn_put(ext, Q, F, L, Ts1) ; true ), ccl_tn_head(Ts1, D, Ns, F, tok(id, Q, 0), Ns1, Pv, R).
+ccl_tn_head([tok(p, '>>', L)|Ts], D, Ns, F, Pv0, Ns1, Pv, R) :- !, ccl_tn_head([tok(p, '>', L), tok(p, '>', L)|Ts], D, Ns, F, Pv0, Ns1, Pv, R).
+ccl_tn_head([T|Ts], D, Ns, F, _, Ns1, Pv, R) :- ( D == 1, T = tok(p, ',', _) -> b_setval('$ccl_tn_type', no) ; true ), ccl_tn_head(Ts, D, Ns, F, T, Ns1, Pv, R).   % (a type parameter's default is a type, a value's none)
+%% `T::x' with no `typename' before it, `T::x::y' whole; no template-id's
+ccl_tn_name([tok(id, N, _), tok(p, '::', _), tok(id, M, _)|Ts], Ns, tok(_, W, _), Q, R) :- memberchk(N, Ns), \+ memberchk(W, [typename, '::', template, class, struct, union, enum, '.', '->*', '~', namespace, '.*']), ccl_tn_more(Ts, [N, '::', M], Q0, R), \+ ( R = [tok(p, X, _)|_], memberchk(X, ['<', '::']) ), atomic_list_concat(Q0, Q).
+ccl_tn_more([tok(p, '::', _), tok(id, M, _)|Ts], Q0, Q, R) :- !, append(Q0, ['::', M], Q1), ccl_tn_more(Ts, Q1, Q, R).
+ccl_tn_more(Ts, Q, Q, Ts).
+%% what a parenthesis holds: a for's head, a member function's parameters, or no declaration
+ccl_tn_paren(for, _, [fn|_], _, for) :- !.
+ccl_tn_paren(W, tok(id, _, _), [class|_], Fl, params) :- \+ memberchk(eq, Fl), \+ memberchk(W, [alignas, noexcept, decltype, requires, static_assert, explicit]), !.
+%% the word of a bare name by the place: an error where an expression can stand, C++20's extension where a type alone can
+ccl_tn_say(s([fn|_], [], Fl), tok(K, W, _), [T|_], What) :- !, ( memberchk(alias, Fl) -> ( W == '=' -> What = ext ; W == typedef -> What = error ) ; ccl_tn_starts(K, W), ( ccl_tn_cv(W) -> true ; T = tok(id, _, _) ) -> What = error ; W == new -> What = ext ).
+ccl_tn_say(s([fn|_], [for], _), tok(_, W, _), [T|_], error) :- !, ( ccl_tn_cv(W) -> true ; W == '(', T = tok(id, _, _) ).
+ccl_tn_say(s([fn|_], _, _), tok(_, new, _), _, ext) :- !.
+ccl_tn_say(s([K|_], [], Fl), tok(Kd, W, _), Ts, ext) :- memberchk(K, [ns, class]), !, ( memberchk(alias, Fl) -> ( W == '=' ; W == typedef ; ccl_tn_cv(W) ) ; memberchk(W, ['->', operator]) -> true ; \+ memberchk(eq, Fl), \+ memberchk(tag, Fl), ( ccl_tn_starts(Kd, W) -> true ; W == '>' ), \+ Ts = [tok(p, '(', _)|_] ), !.
+ccl_tn_say(s([class|_], [params], _), tok(_, W, _), [tok(K, X, _)|_], ext) :- ( memberchk(W, ['(', ',']) -> true ; ccl_tn_cv(W) ), ( K == id -> true ; memberchk(X, ['&', '&&', '*', ')', ',', '...', '=']) ), !.
+ccl_tn_starts(p, W) :- memberchk(W, [';', '{', '}', ')']), !.
+ccl_tn_starts(_, W) :- ( ccl_tn_cv(W) -> true ; memberchk(W, [else, do, static, constexpr, inline, extern, virtual, explicit, mutable, thread_local, friend, register]) ).
+ccl_tn_cv(W) :- memberchk(W, [const, volatile]).
+ccl_tn_put(error, Q, F, L, _) :- ccl_refuse_on(F, L, ['missing \'typename\' prior to dependent type name \'', Q, '\'']).
+ccl_tn_put(ext, Q, F, L, Ts) :- ( ccl_std_at_least(20) -> true ; length(Ts, P), nb_getval('$ccl_tn_notes', Ws), nb_setval('$ccl_tn_notes', [l(F, L, tn_missing(Q), F-P-0, file)|Ws]) ).
+%% ... the walk's words among those that the read noted, each before the first of a later line
+ccl_tn_notes(unit(Is), unit(Js)) :- nb_getval('$ccl_tn_notes', Ws0), Ws0 = [_|_], !, reverse(Ws0, Ws), ( append(Pre, ['$gnu_folds'(Gs)|Post], Is) -> ccl_tn_weave(Ws, Gs, Gs1), append(Pre, ['$gnu_folds'(Gs1)|Post], Js) ; append(Is, ['$gnu_folds'(Ws)], Js) ).
+ccl_tn_notes(U, U).
+ccl_tn_weave([], Gs, Gs).
+ccl_tn_weave([W|Ws], [G|Gs], [G|Rs]) :- compound(G), arg(2, G, L), integer(L), arg(2, W, LW), L =< LW, !, ccl_tn_weave([W|Ws], Gs, Rs).
+ccl_tn_weave([W|Ws], Gs, [W|Rs]) :- ccl_tn_weave(Ws, Gs, Rs).
 %% A PARAMETER PACK STANDS IN AN EXPANSION ([temp.variadic]/8; 1.6.214): `return t;' over `T... t' built, the first element's value or none's, with no word. Each statement's
 %% expression, a declaration's type and initializer, a parameter's, a result's, a member's and a base's type is asked, a lambda's body a part of its expression; a name that the
 %% body declares again is asked nothing
