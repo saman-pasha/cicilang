@@ -3275,7 +3275,11 @@ ck_fx_item(var(N, _, I), w(id(N), I, none)) :- atom(N), nonvar(I), I \== none.
 ck_fx_item(assign('=', L, R), w(L, R, assign('=', L, R))) :- nonvar(L), nonvar(R).
 ck_fx_item(call(id(G), As), c(G, As)) :- atom(G).
 ck_fx_item(return(_, E), w('$ret', E, none)) :- nonvar(E), E \== none.
-ck_fx_open(Ps, Ls) :- findall(N, ( member(l(N, T, _), Ls), catch(ccl_resolve_type(T, arr(_, _)), _, fail) ), As), nb_setval('$ck_fx_arrays', As), ccl_declare_params(Ps), forall(( member(l(N, T, _), Ls), \+ ck_param_pos(Ps, N, 1, _) ), ( findall(T1, ( member(l(N, T0, _), Ls), T1 = T0 ), Ts), sort(Ts, [_]) -> ccl_declare(N, T) ; ccl_declare(N, unknown) )).
+ck_fx_open(Ps, Ls) :- findall(N, ( member(l(N, T, _), Ls), catch(ccl_resolve_type(T, arr(_, _)), _, fail) ), As), nb_setval('$ck_fx_arrays', As), ccl_declare_params(Ps), findall(N-T, member(l(N, T, _), Ls), NTs0), sort(NTs0, NTs), ck_fx_twice(NTs, Ms),
+    forall(( member(l(N, T, _), Ls), \+ ck_param_pos(Ps, N, 1, _) ), ( memberchk(N, Ms) -> ccl_declare(N, unknown) ; ccl_declare(N, T) )).
+%% ... the names that two declarations of two types have, by one sort (1.6.229): each local walked all of them
+ck_fx_twice([N-_, N1-T|NTs], Ms) :- !, ( N1 == N -> Ms = [N|Ms1] ; Ms = Ms1 ), ck_fx_twice([N1-T|NTs], Ms1).
+ck_fx_twice(_, []).
 %% a parameter's own value at first, h(J) of a record by value, r(J) a reference's; a local's none; a static's is no local's
 ck_fx_start(Ps, Ls, [s('$mem', [])|Ss]) :- findall(s(N, S), ( nth0(J0, Ps, P), J is J0 + 1, ( P = param(T, N) ; P = param(T, N, _) ), atom(N), ck_fx_param(T, J, S) ), Ss0),
     findall(N, member(l(N, _, static), Ls), Sts), findall(s(N, []), ( member(l(N, _, none), Ls), \+ memberchk(N, Sts), \+ memberchk(s(N, _), Ss0) ), Ss1), append(Ss0, Ss1, Ss2), sort(Ss2, Ss).

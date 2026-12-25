@@ -427,3 +427,9 @@ mended|w|mm_ty1.c|
 mended|r|mm_ty2.c|
 mended|w|mm_nsa.cpp|
 mended|w|mm_nsb.cpp|
+mended|w|mm_leftsides.c|
+mended|w|mm_leftsides.cpp|
+mended|w|mm_parensdead.c|
+mended|w|mm_parensdead.cpp|
+mended|w|mm_constdead.c|
+mended|w|mm_constdead.cpp|

@@ -545,6 +545,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.226 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | the reduction and two programs of its forms, clang 23's words; a sample of 60 lines of the lists; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.227 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | what each of the three machines says now, refused by name at --target=, -m32 and -arch; the documents alone change; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.228 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | the five wrong lines of area R over 1.6.224, right again; the lists of areas A, B, C, D, F, G and I over 1.6.224 beside them, 4,603 lines, none wrong; a third of the C++ run programs, 377, none wrong but the probe's own reading of an exit; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.229 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the growth forms names, enum, logic, xclass and xattrs under the bound, 240 list lines with no wrong one, five broken copies caught; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -45367,3 +45368,18 @@ What was seen of it: the five wrong lines of area R over 1.6.224, right again; t
 over 1.6.224 beside them, 4,603 lines, none wrong; a third of the C++ run programs, 377, none wrong but the probe's own
 reading of an exit. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once,
 over the finished list.
+
+## 1.6.229 — the Not done list, a stage
+
+**1.6.229: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. Growth: one table a file for names, enumerators and logical operands; a block's const object in the CFG's words
+
+What was seen of it: PROBES the growth forms names, enum, logic, xclass and xattrs under the bound, 240 list lines with
+no wrong one, five broken copies caught. No gate, no broken copy and no chain ran over it, so nothing here is claimed
+GREEN; they run once, over the finished list.

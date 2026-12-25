@@ -6321,6 +6321,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   first enumerator, since a block's enum may stand before the file's under one tag; what is asked of an enum -- whether
   an int holds it, its best type, its signedness -- is told once an enum (`ccl_enum_memo/4`, `ccl_enumr_int/2`).
   `test/c/group196/P/longenum1.c`, `longenum2.cpp`; the growth check's `enum`, `enums` and `xenum`. (1.6.196)
+- A question that each name, each member or each operand of a file asks is answered from a table, once a file (1.6.229): the lines
+  at which the file's keywords declare names (`cpp_named_lines/2`), the names that the read has seen (`cpp_decls_put/1`,
+  `'$ccl_defd'`), and what clang's CFG knows of the left operand of `&&` and `||`, kept by the operand's own lowering
+  (`ir_left_sides/2`, `'$ir_left_at'`). Each walked the whole again: a class of 400 member functions had its file lexed 400
+  times (10.1 s, now 4.1 s), and 720 operands of `&&` took 5.4 s, now 0.4 s. `test/c/group207/R/mm_leftsides.c`, `.cpp`; the
+  growth check's `names`, `enum`, `xclass` and `logic`. (1.6.229)
+- What clang's CFG knows of a condition counts a block's const integer object by its value, in C as in C++ (1.6.229;
+  `ir_note_folds/2`, `ir_cfold/2`): `const int z = 0; if (z) r = 1 << 40;` says no word of the shift, and a volatile one hides it.
+  A conditional's condition in parentheses hides what no constant decides, but not where it is a logical operator, whose operands
+  clang walks (`ir_cond_parens/1`): `(a && x * 0) ? 1 << 41 : 0`. The code reads the object still.
+  `mm_constdead.c`, `mm_parensdead.c`, each `.cpp` too. (1.6.229)
 - `ccl_declare/2` puts a name in the innermost open frame, else `ccl_gdeclare/1`; `ccl_declared/2` asks the open frames,
   then `ccl_gdeclared/2`; `ccl_scope/1` answers all frames, file scope last; `ccl_locals/1` the open ones;
   `ccl_scope_add/1` adds a list. Why: `nb_getval/2` copies, and a local must not copy the file scope. AT FILE SCOPE
@@ -36002,6 +36013,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   seed. `std::any`, `std::function` and their type information cross both ways as clang++'s units do. THE PRICE: the reader
   must keep each library function's ABI tag (`B9nqe230106`, which names the hardening and the version), which no summary
   holds, and each build must spell some 300 symbols for a small program over `<vector>`.
+
+- The end of a function after `while (one)` of a block's `const int one = 1;`: clang's CFG knows that the loop has no end, and this
+  compiler says `non-void function does not return a value`, since the block's names are gone where the end is asked (`ir_ends/1`).
 
 ### Target machines
 
