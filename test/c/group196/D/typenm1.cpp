@@ -2,7 +2,7 @@
 template <class T> struct V { typedef T x; };
 template <class T> T::x k();
 template <class T> struct S { T::x m; T::x n(); void o(T::x a);
-  using U = T::x; typedef T::x W; static T::x st; const T::x &r(int, const T::x *p) const; int w : T::n; int z = T::n; virtual T::x v() = 0;
+  using U = T::x; typedef T::x W; static T::x st; const T::x &r(int, const T::x *p) const; int w : T::n; int z = T::n; bool gt = 1 > T::n; virtual T::x v() = 0;
   void body() { typename T::x y; T::f(); int k = T::n * 2; T::n * k; (void) T::n; if (T::n) return; V<typename T::x> vv; } T::x last; };
 template <class T> using A = T::x;
 template <class T> int o() { return static_cast<T::x>(3); }

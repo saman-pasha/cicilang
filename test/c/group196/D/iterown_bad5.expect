@@ -1,0 +1,1 @@
+iterown_bad5.cpp:5: error: use of a borrow after its owner was consumed: 'i' in borrowed_from(a) (function main)
