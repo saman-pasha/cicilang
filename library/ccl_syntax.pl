@@ -838,7 +838,7 @@ ccl_dst_vis(_, _, Gs, Gs).
 %% its names the unit's, whose declarators the read marks weak (ccl_weak_take/3) -- before the name's declaration or after it, as
 %% GCC has it: `extern_weak' where the unit does not define the name, `define weak' where it does. The pragma was dropped, and a
 %% call of a weak declaration that nothing defines met the link
-ccl_weak_pass(Ts0, Ts, Ns) :- ( ccl_weak_any(Ts0) -> ccl_weak_walk(Ts0, Ts, Ns), ccl_weak_lines(Ts0, Ws) ; Ts = Ts0, Ns = [], Ws = [] ), nb_setval('$ccl_weak_at', Ws), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_weak_wait', []), nb_setval('$ccl_lib_ints', []) ; true ),
+ccl_weak_pass(Ts0, Ts, Ns) :- ( ccl_weak_any(Ts0) -> ccl_weak_walk(Ts0, Ts, Ns), ccl_weak_lines(Ts0, Ws) ; Ts = Ts0, Ns = [], Ws = [] ), nb_setval('$ccl_weak_at', Ws), ( nb_current('$ccl_reading', []) -> nb_setval('$ccl_weak_wait', []), nb_setval('$ccl_lib_ints', []), nb_setval('$ccl_anon_twins', []) ; true ),
     findall(o(N, Tg, Lp, E, NLs, TLs), ( member(w(N, Tg, Lp), Ws), ccl_weak_decls(Ts0, N, 0, no, NLs), ccl_weak_decls(Ts0, Tg, 0, no, TLs), ( TLs = [L1|_], L1 > Lp, \+ ccl_weak_top(Ts0, Tg, Lp, 0) -> E = L1 ; E = Lp ) ), Os), nb_setval('$ccl_weak_occ', Os),
     findall(N-E, ( member(o(N, _, _, E, _, _), Os), ccl_weak_top(Ts0, N, E, 0) ), As), nb_setval('$ccl_weak_amb', As),
     findall(Tg, ( member(w(_, Tg, _), Ws), \+ ccl_weak_top(Ts0, Tg, 1000000000, 0) ), Dd), nb_setval('$ccl_weak_dead', Dd), ( Ns == [] -> Ids = [] ; ccl_weak_ids(Ts0, Ids) ), nb_setval('$ccl_weak_ids', Ids).
@@ -7011,6 +7011,12 @@ ccl_union_in(K, O) :- ( nb_current('$ccl_in_union', O0) -> O = O0 ; O = no ), ( 
 ccl_class_twin(K, N, Ms, Ms1, S, S) :- K \== union, \+ ( N == anon, \+ ( member(M, Ms), \+ M = member(_, _, _) ) ), ccl_lang(cpp), ccl_in_block, \+ nb_current('$ccl_lib_unit', yes), S = [tok(_, _, L)|_], !, length(S, P),
     ( nb_current('$ccl_twins', twins(L, N, Ps0)) -> true ; Ps0 = [] ), ( memberchk(P, Ps0) -> Ps = Ps0 ; append(Ps0, [P], Ps) ), nb_setval('$ccl_twins', twins(L, N, Ps)),
     nth1(I, Ps, P), ( I =:= 1 -> Ms1 = Ms ; append(Ms, [typedef(I, [])], Ms1) ).
+%% ... AND C'S TWO RECORDS OF NO TAG ARE TWO TYPES, ONE TEXT OR NOT (1.6.218; C17 6.7.2.3/5): `struct { int a; } x; struct { int a; } y; x = y;' was taken with no
+%% word, and `_Generic' over the two was refused, its two associations one type. The second of one key and of the same members, and each after it, holds the mark
+%% twin(I) of its rank, which no layout reads, and its words name its own place (ir_anon_placed/2). The place is its file and the tokens left after its brace
+ccl_class_twin(K, anon, Ms, Ms1, S, S) :- ccl_lang(c), is_list(Ms), Ms \== [], ccl_prog_text, \+ catch(b_getval('$ccl_in_ctext', yes), _, fail), !, length(S, P0), ccl_here(F, _), P = F-P0,
+    ( nb_current('$ccl_anon_twins', As) -> true ; As = [] ), ( member(t(K, Ms0, Ps0), As), Ms0 == Ms -> true ; Ps0 = [] ), ( memberchk(P, Ps0) -> Ps = Ps0 ; append(Ps0, [P], Ps), findall(X, ( member(X, As), \+ ( X = t(K, Ms0, _), Ms0 == Ms ) ), As1), nb_setval('$ccl_anon_twins', [t(K, Ms, Ps)|As1]) ),
+    nth0(I, Ps, P), ( I =:= 0 -> Ms1 = Ms ; append(Ms, [twin(I)], Ms1) ).
 ccl_class_twin(_, _, Ms, Ms, S, S).
 %% A BASE THAT NAMES NO COMPLETE CLASS (1.6.214; [class.derived.general]/2): `struct A : nosuch', `: I' of a class declared only or of the class itself, `: T1' of a typedef of an int and
 %% an enumeration were `not lowered yet: base_not_registered(...)' with no line, the unit's one error; each is clang++'s and the class stands without the base. A name

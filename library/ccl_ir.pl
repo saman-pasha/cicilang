@@ -2778,13 +2778,16 @@ ir_named_ll(LL) :- atom(LL), sub_atom(LL, 0, 1, _, '%').
 %% A UNION'S LLVM TYPE IS A LITERAL ONE, `{ i64 }' (1.6.196): `int x = un;', `f(un)' and `un = 3' over a union went to the integer conversions, LLVM's
 %% parser's `invalid cast opcode', and in C++ some built, the bits taken; each is refused as a struct is
 ir_union_misfit(From, To) :- ( ir_union_tag(From, A) -> ( ir_union_tag(To, B) -> atom(A), atom(B), A \== anon, B \== anon, A \== B ; true ) ; ir_union_tag(To, _) ), !.
+ir_union_misfit(From, To) :- ir_union_apart(From, To), !.
+%% ... two of no tag that have not the same members, or are two of one text (1.6.218, ccl_class_twin//4)
+ir_union_apart(From, To) :- ccl_lang(c), catch(( ccl_resolve_type(From, base(_, [union(A, Ms1)])), ccl_resolve_type(To, base(_, [union(B, Ms2)])) ), _, fail), ( A == B -> A == anon, is_list(Ms1), is_list(Ms2), Ms1 \== Ms2 ; true ).
 ir_union_tag(T, A) :- nonvar(T), catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S = union(A, _).
 %% a value of the LLVM type L0 handed, with no conversion, to a record's place of the type LL -- a parameter, a function's
 %% result --, which is no value of that record's: a record of another type, a scalar, or a pointer (0.291: `f("bob")'
 %% and `f(&t)' over a struct parameter, and `return p;' from a function whose result is a struct, went to LLVM's parser)
 %% ... A SCALAR FOR A UNION, whose LLVM type has no name, and ONE UNNAMED RECORD FOR ANOTHER of the same members (1.6.214; C17 6.7.9/13, 6.5.2.2/7, 6.8.6.4/3, 6.2.7/1): `return 1;' of a `union u', `fu(2)' and `x = y;' over
 %% `typedef struct { int a; } A;' and a B of the same members were built, the value stored over the union and the record
-ir_value_apart(E, T0, T) :- ccl_lang(c), T0 \== unknown, catch(( ccl_resolve_type(T, base(_, [R])), ( R = union(_, _), ccl_resolve_type(T0, R0), ( ccl_is_arith(R0) ; R0 = ptr(_, _) ; R0 = arr(_, _) ) -> true ; ir_anon_apart(E, T0, T) ) ), _, fail), !.
+ir_value_apart(E, T0, T) :- ccl_lang(c), T0 \== unknown, catch(( ccl_resolve_type(T, base(_, [R])), ( R = union(_, _), ccl_resolve_type(T0, R0), ( ccl_is_arith(R0) ; R0 = ptr(_, _) ; R0 = arr(_, _) ; ir_union_apart(T0, T) ) -> true ; ir_anon_apart(E, T0, T) ) ), _, fail), !.
 ir_anon_apart(E, T0, T) :- ( ir_anon_apart(T0, T) -> true ; nb_current('$ir_anon_tds', [_|_]), catch(ccl_type_of(E, T1), _, fail), ir_anon_apart(T1, T) ).   % by the value's type as it is written
 ir_anon_apart(T1, T2) :- nb_current('$ir_anon_tds', As), As \== [], ir_anon_leaf(T1, 0, K, N1), ir_anon_leaf(T2, 0, K, N2), N1 \== N2, memberchk(N1-G1, As), memberchk(N2-G2, As), G1 \== G2.
 %% ... the typedef that names a type's unnamed record, K pointers down
@@ -3039,13 +3042,19 @@ ir_text_file(F) :- nb_current('$ccl_text_paths', Ps), is_list(Ps), member(F, Ps)
 %% qualifiers lost, and a pointer to it the raw term, for clang's `'struct (unnamed at f.c:1:1) *''. The place is that of the one key before a
 %% brace whose body names the record's members in their order, of several the one on the statement's line; where none is, the words stay
 ir_anon_placed(T, T2) :- T = base(Q, [R]), compound(R), R =.. [K, anon, Ms], memberchk(K, [struct, union, enum, class]), !, is_list(Ms), \+ ( catch(ccl_tab_member('$ccl_typedefs', _, base(_, [R1])), _, fail), R1 == R ), findall(N, ( member(M, Ms), ( M = member(_, N, _) ; M = enumerator(N, _) ), atom(N), N \== anon, \+ sub_atom(N, 0, 1, _, '$') ), Ns), Ns \== [],
-    findall(L-X-Ty, ( ir_text_file(F), catch(dr_tok_file(F, Ts), _, fail), append(Pre, [tok(kw, K, L), tok(p, '{', _)|Rs], Ts), ir_anon_body(Rs, 1, Bs), ir_anon_names(Ns, Bs), findall(x, append(_, [tok(kw, K, L), tok(p, '{', _)|_], Pre), Js), length(Js, J), catch(ir_anon_open_col(F, L, K, J, C), _, fail), atomic_list_concat([K, ' (unnamed at ', F, ':', L, ':', C, ')'], X), ( ir_anon_typed(Ms, Bs) -> Ty = yes ; Ty = no ) ), Xs0), ( findall(L1-X, member(L1-X-yes, Xs0), Xs), Xs = [_|_] -> true ; findall(L1-X, member(L1-X-_, Xs0), Xs) ),
-    ( Xs = [_-X1] -> true ; ( nb_current('$cpp_line', CL) ; nb_current('$ir_line', CL) ), findall(X, member(CL-X, Xs), [X1]) -> true ; ccl_lang(c), Xs = [_-X1|_] ),
+    findall(L-X-Ty, ( ir_text_file(F), catch(dr_tok_file(F, Ts), _, fail), append(Pre, [tok(kw, K, L), tok(p, '{', _)|Rs], Ts), ir_anon_body(Rs, 1, Bs), ir_anon_names(Ns, Bs), findall(x, append(_, [tok(kw, K, L), tok(p, '{', _)|_], Pre), Js), length(Js, J), catch(ir_anon_open_col(F, L, K, J, C), _, fail), atomic_list_concat([K, ' (unnamed at ', F, ':', L, ':', C, ')'], X), ( ir_anon_typed(Ms, Bs) -> ( ir_anon_rank(K, Ms, _), \+ ir_anon_count(Bs, Ms) -> Ty = no ; Ty = yes ) ; Ty = no ) ), Xs0), ( findall(L1-X, member(L1-X-yes, Xs0), Xs), Xs = [_|_] -> true ; findall(L1-X, member(L1-X-_, Xs0), Xs) ),
+    ( Xs = [_-X1] -> true ; ir_anon_rank(K, Ms, Rk), nth0(Rk, Xs, _-X1) -> true ; ( nb_current('$cpp_line', CL) ; nb_current('$ir_line', CL) ), findall(X, member(CL-X, Xs), [X1]) -> true ; ccl_lang(c), Xs = [_-X1|_] ),
     T2 = base(Q, [typedef(X1)]).
 ir_anon_placed(ptr(Q, X), ptr(Q, Y)) :- ir_anon_placed(X, Y).
 ir_anon_placed(arr(N, X), arr(N, Y)) :- ir_anon_placed(X, Y).
 ir_anon_placed(ref(Q, X), ref(Q, Y)) :- ir_anon_placed(X, Y).
 ir_anon_placed(rref(Q, X), rref(Q, Y)) :- ir_anon_placed(X, Y).
+%% ... C's of several of the same members by its rank among them (1.6.218, ccl_class_twin//4)
+ir_anon_count(Bs, Ms) :- ir_anon_seps(Bs, 0, 0, N), findall(x, ( member(M, Ms), functor(M, member, _) ), Xs), length(Xs, N).   % (a record of as many members)
+ir_anon_seps([], _, N, N).
+ir_anon_seps([T|Ts], D, N0, N) :- ( D =:= 0, T = tok(p, X, _), memberchk(X, [';', ',']) -> N1 is N0 + 1 ; N1 = N0 ), dr_tok_depth(T, D, D1), ir_anon_seps(Ts, D1, N1, N).
+ir_anon_rank(_, Ms, I) :- ccl_lang(c), memberchk(twin(I), Ms), !.
+ir_anon_rank(K, Ms, 0) :- ccl_lang(c), nb_current('$ccl_anon_twins', As), member(t(K, Ms0, [_, _|_]), As), Ms0 == Ms, !.
 ir_holds_anon(base(_, [R])) :- !, compound(R), arg(1, R, A), A == anon.
 ir_holds_anon(T) :- T =.. [F, _, X], memberchk(F, [ptr, arr, ref, rref]), compound(X), ir_holds_anon(X).
 %% ... its first member's words are the type's (1.6.214): of `struct { int z; }' and `struct { char z; }' the one that is meant
