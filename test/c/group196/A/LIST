@@ -456,3 +456,14 @@ synend|w|synend14.cpp|
 nsbase|w|nsbase1.cpp|
 dmiagg|w|dmiagg1.cpp|
 cutinc|w|cutinc6.c|
+strop|w|strop1.c|
+strop|w|strop1.cpp|
+numnote|w|numnote1.c|
+semipar|w|semipar1.c|
+semipar|w|semipar1.cpp|
+walkok|w|walkok1.c|-std=c23
+walkok|w|walkok2.c|
+walkok|w|walkok1.cpp|-std=c++20
+braceend|w|braceend1.c|
+braceend|w|braceend1.cpp|-std=c++20
+walkok|w|walkok2.cpp|

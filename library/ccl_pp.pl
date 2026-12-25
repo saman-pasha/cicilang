@@ -1141,7 +1141,7 @@ pp_toks(M, [X|Xs], Ls, Ls1, Out0, Out) :-
     (   T = tok(id, '_Pragma', L), M \== marks, pp_pragma_bad(Xs, Ls, L, Xs1, Ls2) -> pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
     ;   T = tok(id, '_Pragma', L), M \== marks, pp_pragma_op(Xs, Ls, Xs1, Ls2) -> ( memberchk('$parg'(_), HS) -> A = arg ; A = text ), pp_pragma_run(A, Xs, Ls, L, Out0, Out1), pp_toks(M, Xs1, Ls2, Ls1, Out1, Out)   % _Pragma("...") is a #pragma; one in a macro's argument is run where the macro's text has the parameter (1.6.218)
     ;   T = tok(id, VK, _), M \== marks, memberchk(VK, [introduced, deprecated, obsoleted]), pp_avail_version(Xs, E, V, Xs2) -> Out0 = [T, E, V|Out1], pp_toks(M, Xs2, Ls, Ls1, Out1, Out)   % an availability attribute's version, no constant (1.6.163, pp_avail_version/4)
-    ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), \+ nb_current('$pp_spelled_out', yes), pp_num_fault(Cs, W) -> pp_num_refuse(L, W), Out0 = [tok(id, '$rc_num', L)|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
+    ;   T = tok(num, Cs, L), M \== marks, \+ pp_plain_int(Cs), \+ nb_current('$pp_spelled_out', yes), pp_num_fault(Cs, W) -> pp_num_refuse(L, W, n(Cs, HS)), Out0 = [tok(id, '$rc_num', L)|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % a number that is no constant, clang's words (1.6.85, pp_num_fault/2)
     ;   T = tok(id, N, L), nb_current('$pp_poison', Pz), Pz \== [], memberchk(N, Pz), pp_name_marks(HS, _, HS0), \+ ( member(Hx, HS0), atom(Hx) ), \+ ( nb_current('$pp_poison_at', PF-L), pp_current_file(PF) ), pp_poison_use(L) -> true   % a poisoned name in the text, clang's words (1.6.84); one that a macro of earlier gives is no use of it, as GCC has it
     ;   T = tok(K, N, L), ( K == id ; K == kw ), \+ memberchk(N, HS), pp_expand(N, L, HS, Xs, Ls, Xs1, Ls2) -> ( nb_current('$pp_marks', [_|_]), pp_says(MF) -> pg_mark_use(N, L, HS, MF) ; true ), pp_toks(M, Xs1, Ls2, Ls1, Out0, Out)
     ;   M == marks -> ( T = tok(id, '_Pragma', _) -> ( X = h(_, HSp) -> Y = h(T, ['$parg'(_)|HSp]) ; Y = h(T, ['$parg'(_)]) ) ; Y = X ), Out0 = [Y|Out1], pp_toks(M, Xs, Ls, Ls1, Out1, Out)   % a _Pragma of an argument, whose words have no note of the scratch space
@@ -1196,8 +1196,12 @@ pp_poison_use(L) :- pp_current_file(F), throw(error(refusal('attempt to use a po
 %% name, the library's s, h, min, ms, us, ns, i, il, if, and C++20's d and y -- is the literal operator's; GCC's decimal
 %% floats' df, dd and dl are taken; a digit separator is skipped
 %% ... in a unit whose errors go on the number is a name whose uses say nothing (1.6.196, ccl_rc_on/0)
-pp_num_refuse(L, W) :- ccl_rc_on, !, pp_current_file(F), pp_num_words(W, Xs), atomic_list_concat(Xs, A), ccl_soft(error(refusal(A, here(F, L)), _)), ccl_rc_names([tok(id, '$rc_num', L)]).
-pp_num_refuse(L, W) :- pp_current_file(F), pp_num_words(W, Xs), atomic_list_concat(Xs, A), throw(error(refusal(A, here(F, L)), _)).
+pp_num_refuse(L, W, HS) :- ccl_rc_on, !, pp_current_file(F), pp_num_words(W, Xs), atomic_list_concat(Xs, A), pp_num_notes(HS, F, L, A), ccl_soft(error(refusal(A, here(F, L)), _)), ccl_rc_names([tok(id, '$rc_num', L)]).
+pp_num_refuse(L, W, HS) :- pp_current_file(F), pp_num_words(W, Xs), atomic_list_concat(Xs, A), pp_num_notes(HS, F, L, A), throw(error(refusal(A, here(F, L)), _)).
+%% ... one that a macro's body writes has clang's note of each macro, the innermost last (1.6.218); an argument's has none
+pp_num_notes(n(Cs, HS), F, L, A) :- pp_num_writers(HS, Cs, Ms), findall(n(NF, NL, ['expanded from macro ''', N, '''']), ( member(N, Ms), catch(pp_macro_place(N, NF, NL), _, fail) ), Ns0), reverse(Ns0, Ns), ( Ns == [] -> true ; ccl_ref_note(F, L, [A], Ns) ).
+pp_num_writers([], _, []).
+pp_num_writers([N|HS], Cs, Ms) :- ( atom(N), catch(pp_macro(N, _, B), _, fail), memberchk(tok(num, Cs, _), B) -> findall(M, ( member(M, [N|HS]), atom(M) ), Ms) ; pp_num_writers(HS, Cs, Ms) ).
 pp_num_words(W, Xs) :- findall(X, ( member(X0, W), ( is_list(X0) -> atom_codes(X, X0) ; X = X0 ) ), Xs).
 pp_num_fault([0'0, X|R], W) :- ( X == 0'x ; X == 0'X ), R = [C|_], ( pp_hex_digit(C) ; C == 0'. ), !, pp_num_hex(R, W).
 pp_num_fault([0'0, X, D|R], W) :- ( X == 0'b ; X == 0'B ), ( D == 0'0 ; D == 0'1 ), !, pp_num_skip(pp_bin_digit, [D|R], S, _),
