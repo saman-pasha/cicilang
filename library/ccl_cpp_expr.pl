@@ -2769,7 +2769,7 @@ cpp_top_unqual(T, T).
 %% an overload set named as the source, bare, qualified or by its address ([over.over]): the target chooses among its members,
 %% and the type of its first declaration is none of the conversion's (nsvalues.cpp, overloadset.cpp, varoverload.cpp)
 cpp_fn_set_src(B) :- ( compound(B), B = addr(B1) -> true ; B1 = B ), compound(B1), ( B1 = id(F) ; B1 = scoped(P0, F0), atom(F0), ( nb_getval('$cpp_in_lib', no), cpp_ns_key(P0, F0, F) -> true ; F = F0 ) ), atom(F), \+ cpp_local(F), \+ ( B1 = id(_), cpp_member_hides(F) ),
-    ( cpp_fn_valset(F) -> true ; cpp_using_key(F, KF), cpp_fn_valset(KF) ), !.
+    \+ ( B1 = id(_), cpp_using_object(F) ), ( cpp_fn_valset(F) -> true ; cpp_using_key(F, KF), cpp_fn_valset(KF) ), !.
 %% ... a class's member hides the file's functions of its name in the bodies of its members and their lambdas ([basic.lookup.unqual]/8; 1.6.214)
 cpp_member_hides(F) :- cpp_class_ctx(C), ( cpp_has_member(C, F) -> true ; cpp_closure_this(C, EC), cpp_has_member(EC, F) ), !.
 cpp_fn_var_of(V, X) :- ( V == true -> X = true ; nonvar(V), V = q(W, _), W == true -> X = true ; X = false ).
