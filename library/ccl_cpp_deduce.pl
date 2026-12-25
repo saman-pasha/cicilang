@@ -586,10 +586,19 @@ cpp_deduce_args([], _, _, B, B) :- !.
 cpp_deduce_args(_, [], _, B, B) :- !.
 cpp_deduce_args([P|Ps], [A|As], TPs, B0, B) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, cpp_deduce_one(PT, A, TPs, B0, B1), cpp_deduce_args(Ps, As, TPs, B1, B).
 cpp_deduce_args([_|Ps], [_|As], TPs, B0, B) :- cpp_deduce_args(Ps, As, TPs, B0, B).
-cpp_deduce_pack(T, ATs, TPs, B0, [P-pack(Es)|B0]) :-
+cpp_deduce_pack(T, ATs, TPs, B0, [P-pack(Es1)|B1]) :-
     cpp_pack_param_in(T, TPs, P), !,
-    findall(E, ( member(AT, ATs), ( AT == unknown -> E = unknown ; cpp_pack_elem(T, AT, P, E) ) ), Es).
+    findall(E, ( member(AT, ATs), ( AT == unknown -> E = unknown ; cpp_pack_elem(T, AT, P, E) ) ), Es), cpp_pack_joined(P, Es, B0, Es1), ( selectchk(P-pack(_), B0, B1) -> true ; B1 = B0 ).
 cpp_deduce_pack(_, _, _, B, B).
+%% A PACK WHOSE FIRST ELEMENTS ARE WRITTEN KEEPS THEM ([temp.arg.explicit]/9, [temp.deduct.call]/1; 1.6.214): `f<long>(1)' of `template <class... As> int f(As... as)' was f<int>, with no word
+%% in every version, and `h<int, int, long>(a, 1, 2)' no call of h. AND A PACK THAT ANOTHER PARAMETER DEDUCED IS DEDUCED ALIKE ([temp.deduct.type]/2): `R call(C &c, R (C::*f)(As...), As... as)' over
+%% an `int (S::*)(int &)' and an int took the arguments' types, and the call its value for an address
+cpp_pack_joined(P, Es, B0, Es1) :- memberchk(P-pack(Es0), B0), ( memberchk('$explicit'-Ex, B0), memberchk(P, Ex) -> !, cpp_pack_past(Es0, Es, R), append(Es0, R, Es1) ; nb_getval('$cpp_in_lib', no), !, cpp_packs_agree(Es0, Es), Es1 = Es0 ).
+cpp_pack_joined(_, Es, _, Es).
+cpp_pack_past([_|Ks], [_|Es], R) :- !, cpp_pack_past(Ks, Es, R).
+cpp_pack_past(_, Es, Es).
+cpp_packs_agree([], []).
+cpp_packs_agree([A|As], [B|Bs]) :- ( ( A == unknown ; B == unknown ) -> true ; cpp_same_type(A, B) ), cpp_packs_agree(As, Bs).
 %% one element of a pack: `T &...' and `const T &...' given an ARRAY take the array, the pattern's own qualifiers off its
 %% element (0.167): libc++'s `make_format_args(_Args &... __args)' over a string literal's `const char (&)[2]' deduced the
 %% pointer it decays to, and `std::format("{} {}", "a", "b")' formatted a reference to a pointer that was never made
