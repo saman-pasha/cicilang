@@ -963,7 +963,7 @@ ccl_pack_attr(N, L, [tok(id, '__attribute__', L), tok(p, '(', L), tok(p, '(', L)
 %% read changes are the includer's again after it (ccl_with_file/2), and its items join the includer's scope as every
 %% header's do (ccl_include_scope/1)
 ccl_unit_start(Env) :- ccl_unit_inscope, !, ccl_env_names(Env).
-ccl_unit_start(Env) :- ccl_seed_typedefs(Env), ccl_env_put(Env), nb_setval('$ccl_macros', []), nb_setval('$ccl_td_vers', []).
+ccl_unit_start(Env) :- ccl_seed_typedefs(Env), ccl_env_put(Env), nb_setval('$ccl_macros', []), nb_setval('$ccl_td_vers', []), nb_setval('$ccl_td_places', []).
 ccl_unit_scope :- ccl_unit_inscope, !.
 ccl_unit_scope :- ccl_scope_init.
 ccl_unit_inscope :- nb_current('$ccl_inscope', Ps), Ps \== [], nb_current('$ccl_file', F), memberchk(F, Ps).
@@ -2493,9 +2493,41 @@ ccl_td_linkage(_, _, _).
 %% ... THE TYPEDEF'S NAME IS ITS NAME ([dcl.typedef]/5; 1.6.214): `typedef struct { int a; } T; typedef struct { int a; } U;' in a C++ file were one type wherever a type is resolved, so `int f(T);' beside
 %% `int f(U);' was a redefinition, and `template <> struct Tr<U>' the one of Tr<T>. A plain struct, union or enumeration of the program, at file scope and in a namespace
 ccl_td_named(Ds, Ds1) :- ccl_lang(cpp), member(var(N, base(Q, [C]), _), Ds), atom(N), \+ ( member(X, Q), memberchk(X, [const, volatile]) ), compound(C), C =.. [K, anon, Ms], memberchk(K, [struct, union, enum]), is_list(Ms), ccl_prog_text, !, C1 =.. [K, N, Ms], ( K == enum -> ccl_typedef_enum(N, base([], [C])) ; true ), ( nb_current('$ccl_td_tags', Us) -> true ; Us = [] ), nb_setval('$ccl_td_tags', [N|Us]), ccl_td_named_(Ds, C, C1, Ds1).
+ccl_td_named(Ds, Ds1) :- ccl_lang(c), ccl_td_c_tag(Ds, '', C, C1), !, ccl_td_named_(Ds, C, C1, Ds1).
 ccl_td_named(Ds, Ds).
 %% ... a tag that such a typedef gave its name, N the name without its namespaces' key
+ccl_td_tag(T, N) :- ccl_lang(c), !, ccl_td_c_named(T, '$td', N).
 ccl_td_tag(T, N) :- nb_current('$ccl_td_tags', Us), Us = [_|_], atom(T), ( memberchk(T, Us) -> N = T ; cpp_bare_name(T, N), memberchk(N, Us) ), !.
+%% ... C's (1.6.214; C17 6.7.2.1/8, 6.2.7/1): a record of no tag in a typedef is a type of its own, and the tree told two of the same members by nothing: `typedef struct { float x, y; } Vec;' beside
+%% `typedef struct { float x, y; } Point;' were one type, so `_Generic(p, Vec: 1, Point: 2)' was refused, valid C, and `v = p;' built with no word. C's tags are a name space of their own, so the tag is
+%% one that no program writes: `Vec$td' where a declarator is the record itself, `P$tp' where pointers, arrays or qualified names alone are (`typedef struct { int n; } *P;', of no name in clang's words)
+%% and in a block a count between, since each block's is another type
+ccl_td_named_in(Ds, Ds1) :- ccl_lang(c), !, ( nb_current('$ccl_td_count', K0), integer(K0) -> true ; K0 = 0 ), K is K0 + 1, atom_concat('$', K, In), ( ccl_td_c_tag(Ds, In, C, C1) -> nb_setval('$ccl_td_count', K), ccl_td_named_(Ds, C, C1, Ds1) ; Ds1 = Ds ).
+ccl_td_named_in(Ds, Ds1) :- ccl_td_named(Ds, Ds1).
+ccl_td_c_tag(Ds, In, C, C1) :- Ds = [var(N0, T0, _)|_], ccl_td_under(T0, C), compound(C), C =.. [K, anon, Ms], memberchk(K, [struct, union]), is_list(Ms), ccl_prog_text,
+    ( member(var(N, base(Q, [C2]), _), Ds), C2 == C, atom(N), \+ ( member(X, Q), memberchk(X, [const, volatile]) ) -> Sf = '$td' ; N = N0, Sf = '$tp' ), atom(N), ccl_td_bare(N, N1), ( In == '' -> ccl_td_c_again(N, In1) ; In1 = In ), atomic_list_concat([N1, In1, Sf], Tg), C1 =.. [K, Tg, Ms].
+%% ... a second definition at file scope another type, by its place: `typedef struct { int a; } S;' twice is `typedef redefinition with different types ('struct S' vs 'struct S')'
+ccl_td_c_again(N, In) :- ccl_here(F, L), ( nb_current('$ccl_td_places', Ps), is_list(Ps) -> true ; Ps = [] ), findall(P, member(N-P, Ps), Qs), P1 = p(F, L),
+    ( nth0(I, Qs, P2), P2 == P1 -> true ; length(Qs, I), append(Ps, [N-P1], Ps1), nb_setval('$ccl_td_places', Ps1) ), ( I =:= 0 -> In = '' ; atom_concat('$', I, In) ).
+ccl_td_under(base(_, [C]), C) :- !.
+ccl_td_under(ptr(_, T), C) :- !, ccl_td_under(T, C).
+ccl_td_under(arr(_, T), C) :- !, ccl_td_under(T, C).
+ccl_td_under(fn(T, _, _), C) :- ccl_td_under(T, C).
+%% the typedef's name in such a tag, of each of the two forms
+ccl_td_c_named(T, Sf, N) :- atom(T), sub_atom(T, B, 3, 0, Sf), sub_atom(T, 0, B, _, N0), ( sub_atom(N0, B1, 1, _, '$') -> sub_atom(N0, 0, B1, _, N2) ; N2 = N0 ), ccl_td_bare(N2, N).
+ccl_td_bare(N0, N) :- ( sub_atom(N0, B, 1, _, '@') -> sub_atom(N0, 0, B, _, N) ; N = N0 ).
+%% A TYPEDEF DECLARED AGAIN OF ITSELF (1.6.214; C17 6.7/3): `typedef T T;' made T a typedef of T, and every look at it had no end; the name is the type that it is
+ccl_td_self(Ds0, Ds) :- ccl_td_same(Ds0, Ds1), ccl_td_self_ds(Ds1, Ds).
+ccl_td_same(Ds0, Ds) :- select(var(N, base([], [typedef(N1)]), none), Ds0, Ds1), atom(N), N1 == N, catch(ccl_typedef_of(N, _), _, fail), !, ccl_td_same(Ds1, Ds).   % the very name: nothing new
+ccl_td_same(Ds, Ds).
+ccl_td_self_in(Ds0, Ds) :- ( ccl_lang(c) -> ccl_td_self(Ds0, Ds) ; ccl_td_same(Ds0, Ds) ).   % a block's: C++'s own names for them come after (cpp_scoped_typedefs/2)
+ccl_td_self_ds(Ds, Ds1) :- member(var(N, T, _), Ds), atom(N), ck_sub_term(X, T), nonvar(X), X = typedef(N1), N1 == N, catch(ccl_typedef_of(N, T9), _, fail), !,
+    ( T9 = base(Q9, [C9]), compound(C9), C9 =.. [K9, G9, _], atom(G9), G9 \== anon, memberchk(K9, [struct, union, enum]) -> C8 =.. [K9, G9, none], T0 = base(Q9, [C8]) ; T0 = T9 ),
+    findall(V, ( member(var(M, T1, I), Ds), ( M == N -> ccl_td_self_(T1, N, T0, T2), V = var(M, T2, I) ; V = var(M, T1, I) ) ), Ds1).
+ccl_td_self_ds(Ds, Ds).
+ccl_td_self_(base(Q, [typedef(M)]), N, T0, T) :- M == N, !, ( Q == [] -> T = T0 ; T0 = base(Q0, S0) -> append(Q, Q0, Q1), T = base(Q1, S0) ; T0 = ptr(Q0, X) -> append(Q, Q0, Q1), T = ptr(Q1, X) ; T = T0 ).
+ccl_td_self_(T, N, T0, T1) :- compound(T), !, T =.. [F|As], findall(B, ( member(A, As), ccl_td_self_(A, N, T0, B) ), Bs), T1 =.. [F|Bs].
+ccl_td_self_(T, _, _, T).
 ccl_td_named_(X, C, C1, Y) :- ( X == C -> Y = C1 ; compound(X) -> X =.. [F|As], ccl_td_named_all(As, C, C1, Bs), Y =.. [F|Bs] ; Y = X ).
 ccl_td_named_all([], _, _, []).
 ccl_td_named_all([A|As], C, C1, [B|Bs]) :- ccl_td_named_(A, C, C1, B), ccl_td_named_all(As, C, C1, Bs).
@@ -3817,8 +3849,8 @@ ccl_external(Env, Env, namespace(L, N1, Items)) --> ccl_cpp, ccl_line(L), ( ccl_
     ccl_ns_segs(Segs), ccl_attrs, { ccl_vis_split(VG0, [], VA), ccl_vis_in(VA, VS) }, ccl_p('{'), { ( Inl == yes, atom(N) -> ( nb_current('$ccl_inl_ns', IN0) -> true ; IN0 = [] ), nb_setval('$ccl_inl_ns', [N|IN0]) ; true ), ccl_ns_body_in(D0), ccl_ns_path_in([N|Segs], P0), ( nb_current('$ccl_ue_file', U0) -> true ; U0 = [] ) }, ccl_externals(Env, Items0), ccl_p('}'), { ccl_vis_out(VS), ( ( N1 == anon ; N1 = inline(_) ) -> true ; nb_setval('$ccl_ue_file', U0) ), b_setval('$ccl_ns_depth', D0), b_setval('$ccl_ns_path', P0), ccl_ns_nest(Segs, L, Items0, Items) }.   % the depth of the namespaces' bodies, for the program's names (1.6.73, ccl_prog_note/1)
 ccl_external(Env, Env, using(L, enum(Q))) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_kw(enum), !, ccl_qname(Env, type, Q), ccl_p(';'), { ccl_ue_note(file, enum(Q)) }.      % C++20: using enum E
 ccl_external(Env, Env, using(L, namespace(Q))) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_kw(namespace), !, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), { ccl_prog_using_seen, ccl_cdep_ns(Q, S0) }.
-ccl_external(Env0, [T|Env0], typedef(L, [var(T, Type, none)])) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_id(T), ccl_attrs, ccl_p('='), !, { ccl_own_not(T) }, ccl_alias_rhs(Env0, Type0),
-    { ccl_abom_alias(T), ccl_vec_take(Type0, Type1), ccl_talign_take(Type1, Type), ccl_td_linkage(alias, L, [var(T, Type, none)]), ccl_add_env(T), ccl_note_item(typedef(L, [var(T, Type, none)])) }.
+ccl_external(Env0, [T|Env0], typedef(L, Vs)) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_id(T), ccl_attrs, ccl_p('='), !, { ccl_own_not(T) }, ccl_alias_rhs(Env0, Type00), { ccl_td_self([var(T, Type00, none)], Vs0), ( Vs0 = [var(_, Type0, _)] -> Vs = [var(T, Type, none)] ; Type0 = Type00, Vs = [] ) },   % `using W = W;' (1.6.214)
+    { ccl_abom_alias(T), ccl_vec_take(Type0, Type1), ccl_talign_take(Type1, Type), ccl_td_linkage(alias, L, Vs), ccl_add_env(T), ccl_note_item(typedef(L, Vs)) }.
 %% SEVERAL NAMES IN ONE USING-DECLARATION ([namespace.udecl]/1, C++17; 1.6.214): `using a::f, b::g;' was a syntax error at every scope
 ccl_external(Env, Env, '$splice'(Is)) --> ccl_using_many(Env, L, S0, Us), !, { ccl_prog_using_seen, forall(member(name(Q), Us), ( ccl_cdep_using(Q, S0), ccl_op_using_seen(Q), ccl_ue_note(file, name(Q)) )), findall(using(L, U), member(U, Us), Is) }.
 ccl_external(Env, Env, using(L, name(Q))) --> ccl_cpp, ccl_line(L), ccl_kw(using), !, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), { ccl_cdep_using(Q, S0), ccl_prog_using_seen, ccl_op_using_seen(Q), ccl_ue_note(file, name(Q)) }.
@@ -3891,7 +3923,7 @@ ccl_ovl_ctype(T0, T) :- ccl_resolve_type(T0, T1), ccl_ovl_ctype_(T1, T).
 ccl_ovl_ctype_(ptr(Q, X), ptr(Q, Y)) :- !, ccl_ovl_ctype(X, Y).
 ccl_ovl_ctype_(arr(N, X), arr(N, Y)) :- !, ccl_ovl_ctype(X, Y).
 ccl_ovl_ctype_(fn(R0, Ps0, V), fn(R, Ps, V)) :- !, ccl_ovl_ctype(R0, R), ccl_ovl_params(Ps0, Ts0), ccl_ovl_ctypes(Ts0, Ts), findall(param(T, anon), member(T, Ts), Ps).
-ccl_ovl_ctype_(base(Q, [R]), base(Q, ['$c_tag'(N)])) :- compound(R), R =.. [K, N0, Ms], memberchk(K, [struct, union, enum]), !, ( N0 == anon -> ck_anon_typedef(K, Ms, N) ; N = N0 ).
+ccl_ovl_ctype_(base(Q, [R]), base(Q, ['$c_tag'(N)])) :- compound(R), R =.. [K, N0, Ms], memberchk(K, [struct, union, enum]), !, ( N0 == anon -> ck_anon_typedef(K, Ms, N) ; ccl_lang(c), ccl_td_tag(N0, N) -> true ; N = N0 ).
 ccl_ovl_ctype_(T, T).
 ccl_ovl_variadic(V) :- ( V == true -> true ; nonvar(V), V = q(W, _), W == true ).
 %% GNU'S `extern inline' WITH `gnu_inline' IS NO DEFINITION OF THE FUNCTION (1.6.39; GCC's manual, the gnu_inline attribute,
@@ -4357,7 +4389,7 @@ ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto, Ret, Name, Params, q(
 ccl_external_rest(Env0, Env, L, Sto, Base, Item) -->
     { nb_setval('$ccl_ext_sto', Sto) }, ( ccl_init_declarators(Env0, Base, Ds0), { nb_setval('$ccl_ext_sto', off) } ; { nb_setval('$ccl_ext_sto', off), fail } ),   % the storage a prototype's qualifiers ask (1.6.150)
     ccl_attrs, ccl_p(';'), !, { ( ccl_lang(c) -> forall(member(var(_, UT, _), Ds0), ccl_undecl_file_bounds(UT)) ; true ), ccl_cpp_ub_vars(L, Base, Ds0), ccl_bb_vars(L, Ds0), ccl_fold_notes(L, Ds0), ccl_init_mode(Base, IM), ( Sto == typedef -> true ; ccl_init_words(L, Ds0, IM) ), ( Sto == typedef -> true ; ccl_unseq_here(declaration(L, none, Base, Ds0), none) ), ccl_sz_inits(Ds0, DsZ0), ccl_init_notes(IM, Ds0), ccl_dsg_vars(L, DsZ0, DsZ), ccl_fix_bounds(DsZ, Ds) },   % a bound that folds and is no constant expression (1.6.183), and an initializer's commas (1.6.184)
-    { ( ccl_lang(cpp) -> ccl_unsized_vars(Ds, Sto, L) ; true ) }, { Sto == typedef -> ccl_td_linkage(typedef, L, Ds), ccl_typedef_inits(Ds, L), ccl_td_named(Ds, Ds1n), ccl_typedef_aligns(Ds1n, Ds1a), ccl_typedef_vers(Ds1a, Ds1), ccl_declared_names(Ds1, Names), append(Names, Env0, Env), Item = typedef(L, Ds1)
+    { ( ccl_lang(cpp) -> ccl_unsized_vars(Ds, Sto, L) ; true ) }, { Sto == typedef -> ccl_td_linkage(typedef, L, Ds), ccl_typedef_inits(Ds, L), ccl_td_self(Ds, Ds0n), ccl_td_named(Ds0n, Ds1n), ccl_typedef_aligns(Ds1n, Ds1a), ccl_typedef_vers(Ds1a, Ds1), ccl_declared_names(Ds1, Names), append(Names, Env0, Env), Item = typedef(L, Ds1)
     ; Env = Env0, ccl_global_inits(declaration(L, Sto, Base, Ds), Item0), ccl_file_tag_split(Item0, Item), ccl_note_plain_decls(Base, Ds), forall(( member(var(DN, DT, DI), Ds), DI \== none ), ccl_def_note(DN, DT)) }, { Item = '$splice'(Is) -> ccl_note_items(Is) ; ccl_note_item(Item) }.
 ccl_external_rest(Env, Env, L, Sto, Base, Item) --> ccl_p(';'), { ccl_note_item(declare(L, Base)), ccl_anon_union(file, L, Sto, Base, Item) }.
 %% C++'S ANONYMOUS UNION AT NAMESPACE OR BLOCK SCOPE (1.6.131; [class.union.anon]/1 and /2; found at 1.6.129): `static union { int i;
@@ -6436,8 +6468,20 @@ ccl_talign_put(arr(B, T0), A, arr(B, T)) :- ccl_talign_put(T0, A, T).
 ccl_talign_put(base(Q0, S), A, base([taligned(int(A))|Q], S)) :- once(select(taligned(_), Q0, Q)).
 ccl_talign_put(ptr(Q0, P), A, ptr([taligned(int(A))|Q], P)) :- once(select(taligned(_), Q0, Q)).
 %% the declaration that a use of the name means, a block's typedef of the name its own
+ccl_typedef_ver(N, V) :- nb_current('$ccl_btv', yes), ccl_fr_find('$ccl_scope', '$btv'(N), V0), !, V = V0.
 ccl_typedef_ver(N, V) :- nb_getval('$ccl_td_vers', Vs), Vs \== [], memberchk(N-V0, Vs), \+ ccl_set_has('$ccl_btds', N), !, V = V0.
 ccl_typedef_ver(N, N).
+%% A C BLOCK'S TYPEDEF OF A NAME THAT AN OUTER ONE HAS IS A TYPE NAME OF ITS OWN (1.6.214; C17 6.2.1/4): `typedef int T; T t; { typedef long T; t += 1; }' gave t the block's type wherever its block
+%% named it, since the object's type is the typedef's name -- eight bytes stored into four, WITH NO WORD, and `u.a' of an outer record `no member named 'a''. It is `T@b1' in the tree, which the block's
+%% uses name and the words show as `T' (ck_c_spec_text/2); a second declaration in the block itself is the block's own
+ccl_btd_vers(Ds, Ds1) :- ccl_lang(c), ccl_in_block, ccl_prog_text, !, ccl_btd_vers_(Ds, Ds1).
+ccl_btd_vers(Ds, Ds).
+ccl_btd_vers_([], []).
+ccl_btd_vers_([var(N, T, I)|Ds0], [var(V, T, I)|Ds]) :- atom(N), ccl_typedef_ver(N, N0), nb_getval('$ccl_scope', [F|_]), \+ ccl_fr_in(F, '$td'(N0), _), catch(ccl_typedef_of(N0, _), _, fail), !,
+    ( nb_current('$ccl_btv_count', K0), integer(K0) -> true ; K0 = 0 ), K is K0 + 1, nb_setval('$ccl_btv_count', K), nb_setval('$ccl_btv', yes), atomic_list_concat([N, '@b', K], V),
+    ccl_type_shows(N), ccl_fr_add('$ccl_scope', '$btv'(N)-V), ccl_btd_vers_(Ds0, Ds).
+ccl_btd_vers_([var(N, T, I)|Ds0], [var(V, T, I)|Ds]) :- atom(N), nb_current('$ccl_btv', yes), !, ccl_typedef_ver(N, V), ccl_btd_vers_(Ds0, Ds).
+ccl_btd_vers_([D|Ds0], [D|Ds]) :- ccl_btd_vers_(Ds0, Ds).
 %% A TYPEDEF'S ALIGNMENT THAT NAMES THE TYPEDEF ITSELF IS ITS EARLIER DECLARATION'S (1.6.189; C17 6.2.1/7, a name's scope begins
 %% after its declarator, and 6.7.8/3, a typedef declared again names the same type; clang's Sema reads the attribute's argument
 %% before the name is declared again): `typedef uint64_t word; typedef uint64_t word __attribute__((aligned(sizeof(word))));',
@@ -8889,8 +8933,8 @@ ccl_block_item(Env0, Env, D, S0, S) :- ccl_c_auto_ahead(S0, S1), !, ccl_block_it
 %% 1.6.214), each a syntax error
 ccl_block_item(Env, Env, '$splice'(Ds)) --> ccl_cpp, ccl_line(L), ccl_binding_attrs, ccl_binding_head(Ref),   % `auto &' with no const is `lref' (1.6.133, ccl_bindings_decl/5), a const head `c(Ref)' (1.6.134)
     ccl_p('['), ccl_pattern(Ps), ccl_p(']'), ccl_binding_init(E), ccl_p(';'), !, { ccl_bindings_decl(L, Ref, Ps, E, Ds) }.
-ccl_block_item(Env0, [N|Env0], typedef(L, [var(N, T, none)])) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_id(N), ccl_attrs, ccl_p('='), !, { ccl_own_not(N) }, ccl_alias_rhs(Env0, T0),   % C++11: using T = type; in a block
-    { ccl_vec_take(T0, T1), ccl_talign_take(T1, T), ccl_td_linkage(alias, L, [var(N, T, none)]), ccl_add_env(N), ccl_note_item(typedef(L, [var(N, T, none)])) }.
+ccl_block_item(Env0, [N|Env0], typedef(L, Vs)) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_id(N), ccl_attrs, ccl_p('='), !, { ccl_own_not(N) }, ccl_alias_rhs(Env0, T0),   % C++11: using T = type; in a block
+    { ccl_vec_take(T0, T1), ccl_talign_take(T1, T), ccl_td_same([var(N, T, none)], Vs), ccl_td_linkage(alias, L, Vs), ccl_add_env(N), ccl_note_item(typedef(L, Vs)) }.
 ccl_block_item(Env, Env, '$splice'(Is)) --> ccl_using_many(Env, L, S0, Us), !, { ccl_prog_using_seen, forall(member(name(Q), Us), ( ccl_cdep_using(Q, S0), ccl_op_using_seen(Q), ccl_ue_note(block, name(Q)) )), findall(using(L, U), member(U, Us), Is) }.
 ccl_block_item(Env, Env, using(L, U)) --> ccl_cpp, ccl_line(L), ccl_kw(using), !, { ccl_prog_using_seen }, ( ccl_kw(namespace), !, ccl_comma_here(S0), ccl_qname(Env, type, Q), { U = namespace(Q), ccl_cdep_ns(Q, S0) } ; ccl_kw(enum), !, ccl_qname(Env, type, Q), { U = enum(Q) } ; ccl_comma_here(S1), ccl_qname(Env, type, Q), { U = name(Q), ccl_op_using_seen(Q), ccl_cdep_using(Q, S1) } ), ccl_p(';'), { ccl_ue_note(block, U) }.
 ccl_block_item(Env, Env, using(L, namespace_alias(N, Q))) --> ccl_cpp, ccl_line(L), ccl_kw(namespace), ccl_id(N), ccl_p('='), !, { ccl_own_not(N) }, ccl_comma_here(S0), ccl_qname(Env, type, Q), ccl_p(';'), { ccl_cdep_ns(Q, S0), ccl_nsalias_note(N, Q) }.   % A NAMESPACE ALIAS IN A BLOCK ([namespace.alias], a block-declaration; 1.6.21), as the file scope's (ccl_external//3): `namespace di = deep::inner;' in a body was a syntax error
@@ -8898,7 +8942,7 @@ ccl_block_item(Env, Env, S) --> ccl_cpp, ccl_typed_name_stmt_ahead, ccl_statemen
 ccl_block_item(Env0, Env, I) --> ccl_line(L), ccl_decl_specs(Env0, block, Sto, Base), { ( nb_current('$ccl_blocksto', OS) -> true ; OS = none ), nb_setval('$ccl_blocksto', Sto) },
     ( ccl_block_declarators(Env0, Base, Ds0), { nb_setval('$ccl_blocksto', OS) } ; { nb_setval('$ccl_blocksto', OS), fail } ), ccl_p(';'), !,   % the storage, for an object's deprecated note in C++ (1.6.181)
     { ccl_cpp_ub_vars(L, Base, Ds0), ccl_bb_vars(L, Ds0), ( memberchk(Sto, [static, extern]) -> Dv = Ds0 ; findall(V, ( member(V, Ds0), V = var(_, _, VI), VI \== none ), Dv) ), ( Dv == [] -> true ; ccl_block_folds(L, Dv) ), ccl_static_notes(Sto, L, Ds0), ccl_dsg_vars(L, Ds0, Ds01), ccl_cf_vars(Sto, Ds01, Ds0f), ccl_fix_bounds(Ds0f, Ds1), ccl_lit_vars(Ds1, Ds2), ccl_of_vars(Ds2, Ds) },   % ... a block's static and extern one (1.6.183), a static's initializer (1.6.185)
-    { Sto == typedef -> ccl_td_linkage(typedef, L, Ds), ccl_typedef_inits(Ds, L), ccl_declared_names(Ds, Ns), append(Ns, Env0, Env), ccl_typedef_aligns(Ds, DsT0), ccl_td_named(DsT0, DsT), ccl_block_td_split(typedef(L, DsT), I), ( I = '$splice'(JsT) -> ccl_note_items(JsT) ; ccl_note_item(I) )   % (DsT: the name Ds1 is the bounds' above, and a block's typedef with an alignment failed its item, 1.6.169)
+    { Sto == typedef -> ccl_td_linkage(typedef, L, Ds), ccl_typedef_inits(Ds, L), ccl_declared_names(Ds, Ns), append(Ns, Env0, Env), ccl_typedef_aligns(Ds, DsT0), ccl_btd_vers(DsT0, DsT2), ccl_td_self_in(DsT2, DsT1), ccl_td_named_in(DsT1, DsT), ccl_block_td_split(typedef(L, DsT), I), ( I = '$splice'(JsT) -> ccl_note_items(JsT) ; ccl_note_item(I) )   % (DsT: the name Ds1 is the bounds' above, and a block's typedef with an alignment failed its item, 1.6.169)
     ; Env = Env0, I0 = declaration(L, Sto, Base, Ds), ccl_block_tag_split(I0, I1a), ( I1a = '$splice'(Js) -> ccl_note_items(Js) ; ccl_note_item(I1a) ), ccl_static_once(I1a, I1), ccl_cleanup_decl(I1, I) }.   % its objects' drops and cleanups (1.6.8, ccl_cleanup_decl/2)
 ccl_block_item(Env, Env, Item) --> ccl_line(L), ccl_decl_specs(Env, block, Sto, Base), ccl_p(';'), !, { ccl_note_item(declare(L, Base)), ccl_anon_union(block, L, Sto, Base, Item) }.
 ccl_block_item(Env, Env, S) --> ccl_statement(Env, S).

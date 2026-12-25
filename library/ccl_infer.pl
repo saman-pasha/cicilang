@@ -1401,7 +1401,8 @@ ccl_type_of(braced_temp(E), T) :- !, ccl_type_of(E, T).   % `T{a, b}' (reader ve
 ccl_type_of(call(F, _), T) :- !,
     (   F = id(N), ccl_declared(N, fn(R, _, _)) -> ccl_unref(R, T)
     ;   ccl_type_of(F, FT), ccl_resolve_type(FT, FT1),
-        ( FT1 = fn(R, _, _) -> ccl_unref(R, T) ; FT1 = ptr(_, fn(R, _, _)) -> ccl_unref(R, T) ; FT1 = block(_, fn(R, _, _)) -> ccl_unref(R, T) ; T = unknown ) ).
+        ( FT1 = fn(R, _, _) -> ccl_unref(R, T) ; ( FT1 = ptr(_, P) ; FT1 = block(_, P) ), ( P = fn(R, _, _) -> true ; ccl_resolve_type(P, fn(R, _, _)) ) -> ccl_unref(R, T) ; T = unknown ) ).   % ... through a typedef of the
+                                                                                % function's own type (1.6.214): `typedef int F(int); F *g;' had no type at `g(1)' -- _Generic took its default, WITH NO WORD, and C++ walked `g(1) - 1 - 1 - 1 - 1' five times at each operator
 ccl_type_of(block_lit(_, R, Ps, V, _), block([], fn(R, Ps, V))) :- !.   % clang's block literal (1.6.214)
 ccl_type_of(member(E, N), T) :- !, ccl_type_of(E, ET), ( ccl_member_type(ET, N, T0) -> ccl_unref(T0, T) ; T = unknown ).
 ccl_type_of(arrow(X, N), T) :- X == this, atom(N), ccl_cls_member_type(N, T0), !, ccl_unref(T0, T).   % `this->n' in a member's body, for the format macros alone (1.6.73)

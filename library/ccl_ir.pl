@@ -2865,11 +2865,24 @@ ir_anon_resugar(arr(N, X), arr(N, Y)) :- !, ir_anon_resugar(X, Y).
 ir_anon_resugar(ref(Q, X), ref(Q, Y)) :- !, ir_anon_resugar(X, Y).
 ir_anon_resugar(rref(Q, X), rref(Q, Y)) :- !, ir_anon_resugar(X, Y).
 ir_anon_resugar(T, T).
-ir_aka_text(T, Text0, A) :- ir_has_typedef(T), ir_desugar(T, D), ck_c_type_text(D, A0), atom(A0), ir_anon_ns_off(A0, A), A \== Text0.
+ir_aka_text(T, Text0, A) :- ir_has_typedef(T), ir_desugar(T, D0), ir_td_elab(D0, D), ck_c_type_text(D, A0), atom(A0), ir_anon_ns_off(A0, A), A \== Text0.
+%% ... AN UNNAMED RECORD OR ENUMERATION THAT A TYPEDEF NAMES IS `struct Node' THERE (1.6.214): `typedef struct { int a; } Node, *NodePtr;' gives clang's `'NodePtr' (aka 'struct Node *')',
+%% with no scope, where the words had `'Node *'', and one that pointers alone name has its key's place
+ir_td_elab(base(Q, [R]), base(Q, [typedef(X)])) :- compound(R), R =.. [K0, T|_], ir_td_elab_name(K0, R, T, K, N), !, atomic_list_concat([K, ' ', N], X).
+ir_td_elab(base(Q, S), T) :- !, ( ir_holds_anon(base(Q, S)), catch(ir_anon_placed(base(Q, S), T0), _, fail) -> T = T0 ; T = base(Q, S) ).
+ir_td_elab(ptr(Q, X), ptr(Q, Y)) :- !, ir_td_elab(X, Y).
+ir_td_elab(arr(N, X), arr(N, Y)) :- !, ir_td_elab(X, Y).
+ir_td_elab(ref(Q, X), ref(Q, Y)) :- !, ir_td_elab(X, Y).
+ir_td_elab(rref(Q, X), rref(Q, Y)) :- !, ir_td_elab(X, Y).
+ir_td_elab(T, T).
+ir_td_elab_name(enum, enum(anon, Es), _, enum, N) :- !, is_list(Es), member(enumerator(E, _), Es), !, catch(ccl_en_find('$ta'(E), N), _, fail), atom(N).
+ir_td_elab_name(K, _, T, K, N) :- memberchk(K, [struct, union, enum]), atom(T), T \== anon, ccl_td_tag(T, N).
 ir_has_typedef(base(_, S)) :- !, is_list(S), memberchk(typedef(_), S).
 ir_has_typedef(T) :- compound(T), T =.. [_|As], member(A, As), compound(A), ir_has_typedef(A), !.
 ir_desugar(base(Q, [typedef(N)]), D) :- atom(N), ir_aka_typedef(N, T0), T0 = base(Q0, [R]), compound(R), functor(R, K, 2), memberchk(K, [struct, union, enum]), arg(1, R, anon), !,   % AN UNNAMED RECORD THAT A TYPEDEF NAMES (1.6.157), below
-    ( Q0 == [] -> D = base(Q, [typedef(N)]) ; ir_anon_loc(N, K, Loc), atomic_list_concat([K, ' (unnamed at ', Loc, ')'], X), ir_qualify(base(Q0, [typedef(X)]), Q, D) ).
+    ( Q0 == [] -> ( ir_td_elab_name(K, R, anon, _, N0), N0 \== N -> atomic_list_concat([K, ' ', N0], X0) ; X0 = N ), D = base(Q, [typedef(X0)]) ; ir_anon_loc(N, K, Loc), atomic_list_concat([K, ' (unnamed at ', Loc, ')'], X), ir_qualify(base(Q0, [typedef(X)]), Q, D) ).
+ir_desugar(base(Q, [typedef(N)]), D) :- atom(N), ir_aka_typedef(N, T0), T0 = ptr(_, _), ir_under_ptrs(T0, base(Q0, [R]), base(Q0, [typedef(X)]), T1), compound(R), R =.. [K, anon, _], memberchk(K, [struct, union, enum]), \+ ir_td_elab_name(K, R, anon, _, _),
+    catch(ir_anon_loc(N, K, Loc), _, fail), !, atomic_list_concat([K, ' (unnamed at ', Loc, ')'], X), ir_qualify(T1, Q, D).   % ... AND ONE THAT A POINTER ALONE NAMES, `typedef struct { int a; } *P;' (1.6.214)
 ir_desugar(base(Q, [typedef(N)]), D) :- atom(N), ir_aka_typedef(N, T0), !, ir_qualify(T0, Q, T1), ir_desugar(T1, D).
 ir_desugar(base(Q, [decltype(E)]), D) :- catch(ccl_resolve_type(base(Q, [decltype(E)]), D0), _, fail), \+ D0 = base(_, [decltype(_)]), !, ir_desugar(D0, D).   % a decltype's type: libc++'s `size_t', `decltype(sizeof(int))', is `'size_t' (aka 'unsigned long')' (1.6.69)
 ir_desugar(base(Q, S), base(Q, S)) :- !.
@@ -2881,6 +2894,8 @@ ir_desugar(arr(N, T), arr(N, D)) :- !, ir_desugar(T, D).
 ir_desugar(memptr(C, X, T), memptr(C, X, D)) :- !, ir_desugar(T, D).
 ir_desugar(fn(R, Ps, V), fn(DR, DPs, V)) :- is_list(Ps), !, ir_desugar(R, DR), maplist(ir_desugar_param, Ps, DPs).
 ir_desugar(T, T).
+ir_under_ptrs(ptr(Q, X), B, B1, ptr(Q, Y)) :- !, ir_under_ptrs(X, B, B1, Y).
+ir_under_ptrs(B, B, B1, B1).
 ir_desugar_param(param(X, N), param(D, N)) :- !, ir_desugar(X, D).
 ir_desugar_param(param(X, N, M), param(D, N, M)) :- !, ir_desugar(X, D).
 ir_desugar_param(P, P).
@@ -2892,7 +2907,8 @@ ir_desugar_param(P, P).
 %% follows, and the key's column in its line's text, each tab one column, as clang counts them. A typedef of a header keeps the words
 %% with no aka
 ir_anon_loc(N, K, Loc) :- ir_text_file(F), catch(dr_tok_file(F, Ts), _, fail),
-    append(_, [tok(kw, typedef, _)|R], Ts), ir_anon_decl(R, 0, N, K, L), !, catch(ir_anon_col(F, L, K, C), _, fail), atomic_list_concat([F, L, C], ':', Loc).
+    append(Pre, [tok(kw, typedef, _)|R], Ts), ir_anon_decl(R, 0, N, K, L), !, findall(x, member(tok(kw, K, L), Pre), Xs), length(Xs, I0), I is I0 + 1, findall(C1, ir_anon_cols(F, L, K, C1), Cs), nth1(I, Cs, C), !, atomic_list_concat([F, L, C], ':', Loc).   % the I-th key of its line (1.6.214)
+ir_anon_loc_text(K, N, X) :- catch(ir_anon_loc(N, K, Loc), _, fail), atomic_list_concat([K, ' (unnamed at ', Loc, ')'], X).
 %% ... the file itself, then the program's own headers that its run read in place, by the names that the words give them (1.6.196): `CT' of a
 %% header's `typedef const struct { int a; } CT;' had no aka
 ir_text_file(F) :- nb_current('$ccl_src_file', F), atom(F).
@@ -2901,7 +2917,7 @@ ir_text_file(F) :- nb_current('$ccl_text_paths', Ps), is_list(Ps), member(F, Ps)
 %% qualifiers lost, and a pointer to it the raw term, for clang's `'struct (unnamed at f.c:1:1) *''. The place is that of the one key before a
 %% brace whose body names the record's members in their order, of several the one on the statement's line; where none is, the words stay
 ir_anon_placed(T, T2) :- T = base(Q, [R]), compound(R), R =.. [K, anon, Ms], memberchk(K, [struct, union, enum]), !, is_list(Ms), \+ ( catch(ccl_tab_member('$ccl_typedefs', _, base(_, [R1])), _, fail), R1 == R ), findall(N, ( member(M, Ms), ( M = member(_, N, _) ; M = enumerator(N, _) ), atom(N) ), Ns), Ns \== [],
-    findall(L-X, ( ir_text_file(F), catch(dr_tok_file(F, Ts), _, fail), append(_, [tok(kw, K, L), tok(p, '{', _)|Rs], Ts), ir_anon_body(Rs, 1, Bs), ir_anon_names(Ns, Bs), catch(ir_anon_col(F, L, K, C), _, fail), atomic_list_concat([K, ' (unnamed at ', F, ':', L, ':', C, ')'], X) ), Xs), ( Xs = [_-X1] -> true ; ( nb_current('$cpp_line', CL) ; catch(ir_line(CL), _, fail) ), findall(X, member(CL-X, Xs), [X1]) -> true ),
+    findall(L-X, ( ir_text_file(F), catch(dr_tok_file(F, Ts), _, fail), append(_, [tok(kw, K, L), tok(p, '{', _)|Rs], Ts), ir_anon_body(Rs, 1, Bs), ir_anon_names(Ns, Bs), catch(ir_anon_col(F, L, K, C), _, fail), atomic_list_concat([K, ' (unnamed at ', F, ':', L, ':', C, ')'], X) ), Xs), ( Xs = [_-X1] -> true ; ( nb_current('$cpp_line', CL) ; nb_current('$ir_line', CL) ), integer(CL), findall(X, member(CL-X, Xs), [X1]) -> true ),
     T2 = base(Q, [typedef(X1)]).
 ir_anon_placed(ptr(Q, X), ptr(Q, Y)) :- ir_anon_placed(X, Y).
 ir_anon_placed(arr(N, X), arr(N, Y)) :- ir_anon_placed(X, Y).
@@ -2978,7 +2994,7 @@ ir_anon_enum_prev(T, _, s(N), s(N)) :- \+ ( T = tok(p, X, _), memberchk(X, [';',
 ir_anon_enum_prev(T, _, _, T).
 ir_anon_enum_path([], Ps, Ps).
 ir_anon_enum_path([P|Sc], Ps0, Ps) :- ( P = s(N) -> ir_anon_enum_path(Sc, [N|Ps0], Ps) ; P = tok(str, _, _) -> ir_anon_enum_path(Sc, Ps0, Ps) ; Ps = Ps0 ).   % a function's braces end it; `extern "C" {' is none
-ir_aka_typedef(N, T0) :- \+ ( atom(N), sub_atom(N, _, _, _, '.blktd_e') ), catch(ccl_typedef_of(N, T0), _, fail), \+ ( T0 = base(_, [S]), compound(S), arg(1, S, Tg), Tg == N, ccl_td_tag(Tg, _) ).   % ... nor is a typedef that gives an unnamed tag its name (1.6.214, ccl_td_named/2)   % a class's own name as a member writes it is no typedef (1.6.214, cpp_src_key/4)
+ir_aka_typedef(N, T0) :- \+ ( atom(N), sub_atom(N, _, _, _, '.blktd_e') ), catch(ccl_typedef_of(N, T0), _, fail), \+ ( T0 = base(_, [S]), compound(S), arg(1, S, Tg), ( Tg == N -> ccl_td_tag(Tg, _) ; ccl_lang(c), ccl_td_tag(Tg, N1), ccl_td_bare(N, N2), N1 == N2 ) ).   % ... nor is a typedef that gives an unnamed tag its name (1.6.214, ccl_td_named/2)   % a class's own name as a member writes it is no typedef (1.6.214, cpp_src_key/4)
 ir_qualify(T, [], T) :- !.
 ir_qualify(base(Q0, S), Q, base(Q1, S)) :- !, union(Q, Q0, Q1).
 ir_qualify(ptr(Q0, X), Q, ptr(Q1, X)) :- !, union(Q, Q0, Q1).
@@ -3228,16 +3244,17 @@ ir_site_conv_warn(_, E, ET, T) :- ir_const_conv_warn(E, ET, T).
 %% boolean, and past the target's range `implicit conversion of out of range value from 'double' to 'int' is undefined' -- the
 %% value printed as clang's APFloat prints it to the type's digits (ir_fp_text/3); a cast, an expression of literals and an
 %% integral literal none. It built with no word
-ir_lit_conv(E, T, W) :- catch(ir_ld_lit(E, Neg, M, X, P), _, fail), !, ccl_resolve_type(T, R), ccl_is_integer(R), ir_canon_top_noq(T, TU), ir_type_aka(TU, B), S = 'long double',   % a long double's exact value (1.6.120)
+ir_lit_conv(E, T, W) :- catch(ir_ld_lit(E, Neg, M, X, P), _, fail), !, ccl_resolve_type(T, R), ccl_is_integer(R), \+ ir_enum_target(R), ir_canon_top_noq(T, TU), ir_type_aka(TU, B), S = 'long double',   % a long double's exact value (1.6.120)
     (   R = base(_, Sp), ( memberchk('_Bool', Sp) ; memberchk(bool, Sp) )
     ->  M \== [], ir_ld_trunc(M, X, IP, Fr), \+ ( Neg == no, IP == [1], Fr == no ), ir_ld_text(Neg, M, X, P, VT), W = lit_conv(S, B, VT, true)
     ;   ir_ld_trunc(M, X, IP, _), ir_lit_mag_bound(R, Neg, Lim), ccl_mag_cmp(IP, Lim, (>)) -> W = lit_range(S, B)
     ;   ir_ld_trunc(M, X, IP, yes), ir_ld_text(Neg, M, X, P, VT), ccl_mag_dec(IP, IDs), ( Neg == yes, IP \== [] -> atom_codes(T1, [0'-|IDs]) ; atom_codes(T1, IDs) ), W = lit_conv(S, B, VT, T1) ).
-ir_lit_conv(E, T, W) :- ir_float_lit(E, V, S, P), ccl_resolve_type(T, R), ccl_is_integer(R), ir_canon_top_noq(T, TU), ir_type_aka(TU, B),
+ir_lit_conv(E, T, W) :- ir_float_lit(E, V, S, P), ccl_resolve_type(T, R), ccl_is_integer(R), \+ ir_enum_target(R), ir_canon_top_noq(T, TU), ir_type_aka(TU, B),
     (   R = base(_, Sp), ( memberchk('_Bool', Sp) ; memberchk(bool, Sp) )
     ->  V =\= 0, V =\= 1, ir_lit_fp_text(V, P, VT), W = lit_conv(S, B, VT, true)
     ;   ir_lit_bounds(R, Lo, Hi), ( ( Lo - 1.0 =:= Lo -> V < Lo ; V =< Lo - 1.0 ) ; V >= Hi + 1.0 ) -> ( ccl_lang(cpp), ir_top_const(T) -> atom_concat('const ', B, B1) ; B1 = B ), W = lit_range(S, B1)   % C++'s by a const object's own type (1.6.214): `from 'double' to 'const int' is undefined'; a 64-bit low bound, which `Lo - 1.0' rounds to Lo, holds Lo itself (1.6.120)
     ;   T1 is truncate(V), T1 =\= V, ir_lit_fp_text(V, P, VT), W = lit_conv(S, B, VT, T1) ).
+ir_enum_target(base(_, [E])) :- compound(E), functor(E, K, _), memberchk(K, [enum, enum_class]).   % an enumeration is no integer type of clang's there: `enum Q e = 1.5;' has no word (1.6.214)
 %% the target's range as floating values: cocolog's integers stop at 64 bits
 ir_lit_bounds(R, Lo, Hi) :- ccl_size_align(R, Sz, _), N is Sz * 8, ( ir_signed(R) -> Lo is -(2.0 ** (N - 1)), Hi is 2.0 ** (N - 1) - 1.0 ; Lo = 0.0, Hi is 2.0 ** N - 1.0 ).
 ir_float_lit(float(F), F, double, 16) :- number(F), !.
