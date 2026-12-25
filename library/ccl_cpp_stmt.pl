@@ -549,8 +549,11 @@ cpp_switch_convs(C, Fs) :- cpp_class(C, cls(_, _, Ms, _, _, _)),
     findall(F, ( cpp_base_scope(C, B), cpp_switch_convs(B, F2), member(F, F2), F = cv(_, K2, _, _, _), \+ member(cv(_, K2, _, _, _), F1) ), F3), append(F1, F3, Fs).
 %% A CASE OF ANOTHER ENUMERATION THAN THE SWITCH'S (1.6.214; clang's checkEnumTypesInSwitchStmt), said nowhere: `comparison of different enumeration types in switch
 %% statement ('C' and 'D')', of two that have a name for linkage; C's enumerator is an int
-cpp_switch_enums(E, block(Is)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_enum_side(E, K, S), !, forall(( member(L-CE, Rs), CE \= scoped(_, _), ir_enum_side(CE, K1, S1), K1 \== K ), cpp_at_line(L, cpp_warn(enum_switch(S, S1)))).
+cpp_switch_enums(E, block(Is)) :- nb_getval('$cpp_in_lib', no), ir_case_list(Is, Rs), ir_enum_side(E, K, S), !, forall(( member(L-CE, Rs), CE \= scoped(_, _), ir_enum_side(CE, K1, S1), K1 \== K, \+ ( CE = id(N), cpp_enum_lists(K, N) ) ), cpp_at_line(L, cpp_warn(enum_switch(S, S1)))).
 cpp_switch_enums(_, _).
+%% ... none for a name that the switch's own enumeration has too: `enum E { P, Q }' of a class beside `enum Plain { P, Q }' of a namespace, a member function's `switch (e) { case P: }'
+%% was of 'Plain', the one enumeration that the unit's table of names holds
+cpp_enum_lists(K, N) :- ( is_list(K) -> Ms = K ; catch(ccl_tag(K, Ms), _, fail), is_list(Ms) ), memberchk(enumerator(N, _), Ms), !.
 %% A CASE VALUE TWICE (1.6.76): the lowering's ir_case_dups/2 over the labels as written, whose names the words give, and
 %% as folded, whose values it compares; the folding replaced an enumerator with its number
 cpp_switch_dups(_, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ck_case_flat(Is, Is8), ck_case_flat(Is1, Is9), ir_case_list(Is8, Rs), ir_case_list(Is9, Fs), length(Rs, N), length(Fs, N), !,
@@ -868,8 +871,6 @@ cpp_conv_to(How, cond(C, A, B), T0, cond(C, A1, B1)) :- nb_getval('$cpp_in_lib',
 cpp_conv_to(How, E, T0, cast(base([], [bool]), E2)) :- cpp_class_of_type_of(E, C), cpp_closure_class(C), catch(ccl_resolve_type(T0, base(_, [bool])), _, fail),   % A CLOSURE AS A TRUTH VALUE (1.6.196; [conv.bool]): its pointer to a function, never null; LLVM refused the comparison of the closure with 0
     cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator(conv(PT)), _, _, _), Ms), !, cpp_warn(closure_true), cpp_conv_to(How, E, PT, E2).
 cpp_conv_to(How, E, T0, E1) :- cpp_conv_target(T0, T), ( cpp_class_of_type(T, TC) -> cpp_class_of_type_of(E, C), C \== TC ; cpp_class_of_type_of(E, C) ), cpp_conv_op(How, E, C, T, Name, Hops), !, cpp_conv_tied(How, E, C, T, T0), cpp_conv_object(E, E2, Pre), cpp_hops(E2, Hops, B), cpp_object_arg(Name, addr(B), Obj), ( cpp_conv_slot(C, Hops, Name, M) -> cpp_op_dispatched(E2, C, M, Hops, call(id(Name), [Obj]), Ec) ; Ec = call(id(Name), [Obj]) ), cpp_conv_wrap(Pre, Ec, E1).   % a scalar wanted, or ANOTHER class (0.79): the operator's result is the value
-%% ... the virtual conversion function that Name is, as its class's table writes it (1.6.214, cpp_op_dispatched/6)
-cpp_conv_slot(C, Hops, Name, M) :- ( D = C ; Hops \== [], cpp_hops_class(C, Hops, HC), ( D = HC ; cpp_vbases_of(HC, Vs), member(D, Vs) ) ; cpp_vbases_of(C, Vs), member(D, Vs) ), cpp_class_l(D, cls(_, _, _, _, Slots)), member(slot(M, K, _, _, _), Slots), M = operator(conv(_)), cpp_slot_impl(D, M, K, Name), !.
 %% ... AND A REFERENCE TARGET IS LOOKED THROUGH, ITS TOP-LEVEL QUALIFIERS WITH IT ([dcl.init.ref]/5,
 %% [over.ics.user]: the operator makes a PRVALUE and the reference binds to it, so neither the reference
 %% nor the `const' on it is the conversion's business). THE SCORER AND THE EMITTER DISAGREED: `cpp_arg_fit_'
@@ -907,6 +908,8 @@ cpp_conv_to(_, '$staticfn'(C, N), T0, id(Thunk)) :- cpp_fn_target(T0, fn(R, Ps1,
 cpp_conv_to(_, '$memaddr'(C, N), T0, cast(memptr(C, [], fn(R, Ps, V)), addr(id(Name)))) :- cpp_type_or_self(T0, T1), ccl_resolve_type(T1, memptr(_, _, F0)), ccl_resolve_type(F0, fn(R1, Ps1, V1)), cpp_mt_target(C, N, member, R1, Ps1, V1, Name, m(R, Ps, V)), !.
 cpp_conv_to(_, E, T0, addr(id(Inv))) :- cpp_class_of_type_of(E, C), cpp_generic_closure(C), cpp_fn_target(T0, fn(R, Ps1, V)), !, cpp_generic_invoker(C, R, Ps1, V, Inv).
 cpp_conv_to(_, E, _, E).
+%% ... the virtual conversion function that Name is, as its class's table writes it (1.6.214, cpp_op_dispatched/6)
+cpp_conv_slot(C, Hops, Name, M) :- ( D = C ; Hops \== [], cpp_hops_class(C, Hops, HC), ( D = HC ; cpp_vbases_of(HC, Vs), member(D, Vs) ) ; cpp_vbases_of(C, Vs), member(D, Vs) ), cpp_class_l(D, cls(_, _, _, _, Slots)), member(slot(M, K, _, _, _), Slots), M = operator(conv(_)), cpp_slot_impl(D, M, K, Name), !.
 %% ... whose result is the target's too ([over.over]/3; 1.6.214): `double (*p)(int) = S::s;' of an `int s(int)' built, the result read as another type's
 cpp_method_ret_other(C, Ms, N, Ps0, T0) :- nb_getval('$cpp_in_lib', no), cpp_fn_target(T0, fn(R, _, _)), member(method(_, _, R0, N, Ps1, _, _), Ms), Ps1 == Ps0, !, \+ cpp_has_auto(R0), catch(cpp_in_class(C, cpp_type_or_self(R0, R1)), _, fail), \+ cpp_same_type(R, R1).
 cpp_member_ret_other(C, R0, T0) :- nb_getval('$cpp_in_lib', no), \+ cpp_has_auto(R0), cpp_type_or_self(T0, T1), ccl_resolve_type(T1, memptr(_, _, F0)), ccl_resolve_type(F0, fn(R, _, _)), catch(cpp_in_class(C, cpp_type_or_self(R0, R1)), _, fail), \+ cpp_same_type(R, R1).   % ... a member function's, `double (S::*p)(int) = &S::m;'
@@ -1135,6 +1138,11 @@ cpp_stmts(Ctx, [S|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_block_record(S, 
     (   cpp_rc_on, nb_current('$cpp_rec', yes) -> findall(M, member(f(_, _, M), Fs), Bad), subtract(Ms, Bad, Ms1), cpp_subst_term(Ms, Ms1, S, S1),
         findall(expr(L2, '$refused'(K)), ( member(f(L2, W2, _), Fs), cpp_rc_err(error(not_lowered(W2), where(file, line(L2))), [], K) ), Rs), append(Rs, Ts1, Ts), cpp_stmts(Ctx, [S1|Ss], Ts1)
     ;   cpp_refuse(L1, W) ).
+%% ... and each member of a class that is not complete, or of an abstract one, a union's, an unnamed record's and a typedef's too (1.6.214, cpp_record_faults/4)
+cpp_stmts(Ctx, [S|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_block_record(S, L, Ms), cpp_record_faults(L, none, Ms, Fs), Fs = [f(L1, W, Nt, _)|_], !,
+    (   cpp_rc_on, nb_current('$cpp_rec', yes) -> cpp_record_mended(Fs, Ms, Ms1), cpp_subst_term(Ms, Ms1, S, S1),
+        findall(expr(L2, '$refused'(K)), ( member(f(L2, W2, Nt2, _), Fs), nb_setval('$ir_fail_note', Nt2), cpp_rc_err(error(not_lowered(W2), where(file, line(L2))), [], K) ), Rs), append(Rs, Ts1, Ts), cpp_stmts(Ctx, [S1|Ss], Ts1)
+    ;   nb_setval('$ir_fail_note', Nt), cpp_refuse(L1, W) ).
 %% A TYPEDEF IN A BLOCK IS SUBSTITUTED INTO THE STATEMENTS THAT FOLLOW IT, as a template's parameter already is.
 %% libc++ writes `using _ValueType = typename iterator_traits<_ContiguousIterator>::value_type;' inside
 %% __uninitialized_allocator_relocate and names _ValueType in the lines below -- and the typedef TABLE is one per
@@ -1178,6 +1186,7 @@ cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_block_union(S0, U, C), !, cpp_subst_term(U, C
 %% and the outer's A, `enum { A = 70 };' in a block the file's A, and three blocks' `E' the first one's size, each with no word. Where its
 %% name or an enumerator's is known already, the enumeration takes a name of its own, `E.local_7', as a plain local struct does (0.201), and so
 %% does each enumerator of an unscoped one, in the statements after it up to a declaration that hides the name again (cpp_hid_list/3)
+cpp_stmts(_, [S0|_], _) :- cpp_enum_deferred(S0), fail.
 cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_tag_step(enum, S0, Ss, Ss1), !, cpp_stmts(Ctx, Ss1, Ts).
 cpp_stmts(_, [S0|_], _) :- cpp_enum_note_own(S0), fail.
 %% A BLOCK'S `thread_local' OBJECT WITH NO STORAGE CLASS IS STATIC ([dcl.stc]/4: "the thread_local specifier implies static if no
@@ -1767,7 +1776,7 @@ cpp_decl_pieces(Ctx, L, static, B, [var(N, T0, I)|Vs], Pieces) :-
     atom(N), cpp_type(T0, T), cpp_class_of_type(T, C), ( cpp_has_ctors(C), ( I \== none ; \+ cpp_trivial_default(C) ) -> true ; cpp_dtor(C, _), ( I == none ; I = init(_) ; cpp_cloned_class(C) ), \+ cpp_lib_class(C) -> true ; I = init(_), ( cpp_agg_member_constructs(C) -> true ; \+ ( B = base(QB, _), memberchk(constexpr, QB) ), catch(cpp_fill_late(T, I), _, fail) ) ), !,   % an aggregate whose defaults the run time makes (1.6.214, cpp_fill_late/2)   % ... and one of a class with a destructor that no constructor makes (1.6.172): `static Dt sd = {6};' and `static Dt sz;' registered no destructor
     ccl_declare(N, T),
     (   cpp_fold_quietly(T, C, I, IV), \+ ( nonvar(IV), IV = init(_), ( \+ cpp_has_ctors(C) ; cpp_aggregate_class(C) ), cpp_runtime_items(none, T, IV) )   % ... items that the run time makes are no constant (1.6.196): `static S c{h()};' was `global_init(call(...))'
-    ->  ( atom(N), nonvar(IV), IV \== none, cpp_agg_usable(B) -> cpp_note_local_agg(N, T, IV) ; true ),   % a value to the evaluator (1.6.196)
+    ->  cpp_folded_words(I, IV), ( atom(N), nonvar(IV), IV \== none, cpp_agg_usable(B) -> cpp_note_local_agg(N, T, IV) ; true ),   % a value to the evaluator (1.6.196)
         (   cpp_dtor(C, DName)   % ... AND ONE CONSTRUCTED AT COMPILE TIME REGISTERS ITS DESTRUCTOR the first time control passes it, under the guard (0.192): it registered none
         ->  cpp_once_guard(B, T, L, N, G, GT, Acq, Rel, _), cpp_once_atexit(B, T, L, N, DName, Reg),
             Pieces = [declaration(L, static, B, [var(N, T, IV)]), declaration(L, static, GT, [var(G, GT, none)]), if(L, Acq, block([Reg, Rel]), none)|P1]

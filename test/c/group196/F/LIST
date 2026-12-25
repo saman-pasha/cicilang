@@ -819,3 +819,8 @@ nvtail|r|nvtail5.cpp|
 refcast|r|refcast1.cpp|
 refcast|r|refcast2.cpp|
 refcast|w|refcast3.cpp|
+nvtail|r|nvtail6.cpp|
+unionini|r|unionini1.cpp|
+unionini|r|unionini2.cpp|-std=c++20
+unionini|r|unionini3.cpp|
+unionini|r|unionini4.cpp|

@@ -1376,12 +1376,22 @@ cpp_rc_item(declaration(L, _, B, [var(N, T, I)]), Js) :- atom(N), nb_current('$c
 cpp_rc_item(declaration(L, _, B, Vs), ['$refused'(L, K)]) :- nb_getval('$cpp_in_lib', no), is_list(Vs), Vs = [var(_, T0, _)|_], T0 \= fn(_, _, _), cpp_type_unknown(T0, W), !, nb_setval('$cpp_rc_first', at(L, B, no)),   % objects of a type that nothing declares, whatever their initializers name
     findall(L-undeclared_use(M), ( member(var(_, _, I), Vs), I \== none, cpp_rc_free_names(I, Ms, []), member(M, Ms), \+ cpp_rc_known(M), \+ ( nb_getval('$cpp_poison', Ps), memberchk(M, Ps) ) ), Xs), findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns),
     ( Xs == [] -> W1 = W ; W1 = faults([L-W|Xs]) ), cpp_rc_lined(error(not_lowered(W1), where(file, line(L))), L, E), cpp_rc_err(E, Ns, K), cpp_rc_poison(Ns), ( Ns == [] -> true ; findall(N1-base([], [int]), member(N1, Ns), Ds), ccl_gdeclare(Ds) ).
+cpp_rc_item(I, Js) :- cpp_rc_record(I, L, R, Ms), cpp_record_faults(L, R, Ms, Fs), Fs \== [], !, cpp_rc_record_said(Fs, Rs), cpp_record_mended(Fs, Ms, Ms1), cpp_subst_term(Ms, Ms1, I, I1), cpp_rc_record_put(R, Fs), cpp_rc_item(I1, Js1), append(Rs, Js1, Js).
 cpp_rc_item(I, Js) :- cpp_rc_unk(I, [], I1, Fs, Ns), Fs \== [], !, cpp_rc_unk_fn(I, I1, Gs),
     findall('$refused'(L, K), ( member(L-W, Fs), cpp_rc_err(error(not_lowered(W), where(file, line(L))), Gs, K) ), Rs),
     cpp_rc_unk_registry(I, I1), nb_getval('$cpp_poison', Ps0), cpp_rc_poison(Ns),
     ( Ns \== [], I1 = function(L1, S1, R1, N1, Pz1, V1, block(Ss1)) -> cpp_rc_err(silent, Ns, K1), I2 = function(L1, S1, R1, N1, Pz1, V1, block([expr(L1, '$refused'(K1))|Ss1])) ; I2 = I1 ),   % (a parameter of one, in its function's body)
     ( Gs \== [], I1 = declaration(_, _, _, [var(Nf, Tf, _)]) -> Js1 = [], ( catch(ccl_gdeclared(Nf, _), _, fail) -> ccl_gdeclare([Nf-Tf]) ; true ) ; cpp_rc_item(I2, Js1) ), nb_getval('$cpp_poison', Ps1), subtract(Ns, Ps0, Nw), subtract(Ps1, Nw, Ps2), nb_setval('$cpp_poison', Ps2), cpp_rc_poison(Gs), append(Rs, Js1, Js).
 cpp_rc_item(I, Js) :- cpp_rc_warns(Ws), catch(( cpp_item_check(I), cpp_item(I, Js00) ), E, true), ( var(E) -> cpp_cxfn_after(I, Js00, Js0) ; Js0 = Js00, nb_setval('$cpp_warns', Ws) ), cpp_rc_item_(E, I, Js0, Js), cpp_item_seen(I).
+%% ... a record whose members are of a class that is not complete, or of an abstract one (1.6.214, cpp_record_faults/4), with each error and the record mended, in its registries too
+cpp_rc_record(declare(L, base(_, [S])), L, R, Ms) :- !, compound(S), ( S = struct(R, Ms) ; S = union(R, Ms) ; S = class(_, R, _, Ms) ), is_list(Ms), !.
+cpp_rc_record(declaration(L, _, B, _), L, none, Ms) :- !, cpp_decl_record_members(B, Ms).
+cpp_rc_record(typedef(L, Vs), L, none, Ms) :- is_list(Vs), member(var(_, T, _), Vs), cpp_decl_record_members(T, Ms), !.
+cpp_rc_record_said(Fs, Rs) :- findall('$refused'(L, K), ( member(f(L, W, Nt, _), Fs), nb_setval('$ir_fail_note', Nt), cpp_rc_err(error(not_lowered(W), where(file, line(L))), [], K) ), Rs).
+cpp_rc_record_put(R0, Fs) :- ( catch(cpp_class_item_name(R0, R), _, fail) -> true ; R = R0 ), atom(R), R \== none, R \== anon, !, findall(R-N, member(f(_, _, _, member(_, N, _)), Fs), Bs), nb_getval('$cpp_rc_badmem', Bs0), append(Bs, Bs0, Bs1), nb_setval('$cpp_rc_badmem', Bs1),
+    ( catch(ccl_tag(R, Ts), _, fail), is_list(Ts) -> cpp_record_mended(Fs, Ts, Ts1), ccl_note_tag(R, Ts1) ; true ),
+    ( catch('$cpp_cls'(R, cls(B, Ds0, Ms0, Ss, Df, Tr)), _, fail) -> cpp_record_mended(Fs, Ds0, Ds), cpp_record_mended(Fs, Ms0, Ms), retract('$cpp_cls'(R, _)), assertz('$cpp_cls'(R, cls(B, Ds, Ms, Ss, Df, Tr))), ( retract('$cpp_clsl'(R, cls(B, _, Ss, Df, Tr))) -> assertz('$cpp_clsl'(R, cls(B, Ds, Ss, Df, Tr))) ; true ) ; true ), ccl_tables_changed.
+cpp_rc_record_put(_, _).
 cpp_rc_after_comma(L, N) :- nb_getval('$ccl_src_file', F), ( ccl_line_plain(L, F, L1) -> true ; L1 = L ), catch(dr_en_toks(F, Ts), _, fail), append(Pre, [tok(id, N, L2)|_], Ts), integer(L2), L2 >= L1, !, reverse(Pre, Rs), cpp_rc_past_stars(Rs, [tok(p, ',', _)|_]).
 cpp_rc_past_stars([tok(p, X, _)|Rs], R) :- memberchk(X, ['*', '&', '&&']), !, cpp_rc_past_stars(Rs, R).
 cpp_rc_past_stars(Rs, Rs).
@@ -1657,6 +1667,8 @@ cpp_rc_redo(case(L, E0, S), Ctx, E, [C]) :- E = error(not_lowered(W), _), ( W = 
     ( E0 = gnu_range(A, B) -> E1 = gnu_range(cast(PT, A), cast(PT, B)), Xs = [A, B] ; E1 = cast(PT, E0), Xs = [E0] ), forall(member(X, Xs), cpp_rc_case_conv(Ctx, L, X, PT)),
     cpp_rc_refused(L, none, E, [], R), cpp_stmt(Ctx, case(L, E1, S), C0), cpp_rc_in_case(C0, R, C).
 cpp_rc_redo(case(_, _, _), _, _, _) :- nb_current('$cpp_switch_pt', sp(L, _)), ( nb_current('$cpp_rc_cases', Ls) -> true ; Ls = [] ), nb_setval('$cpp_rc_cases', [L|Ls]), fail.   % a case whose label is refused: clang says no word of a constant condition that no case matches then (ir_switch_warns_/4)
+cpp_rc_redo(declare(L, base(Q, [C])), _, E, [R, declare(L, base(Q, [C1]))]) :- E = error(not_lowered(W), _), ( W = with_notes(enumerator_not_constant(_), _) ; W = enumerator_not_constant(_) ), C =.. [F, N, Es], memberchk(F, [enum, enum_class]), !,   % a block's enumeration of which a value is no constant is declared all the same (1.6.214): `u' after it was undeclared
+    cpp_rc_refused(L, none, E, [], R), findall(X, ( member(X0, Es), ( X0 = enumerator(A, V), compound(V), \+ V = int(_) -> X = enumerator(A, none) ; X = X0 ) ), Es1), C1 =.. [F, N, Es1].
 cpp_rc_redo(S, _, E, [R]) :- ( S =.. [_, L|_], integer(L) -> true ; L = 0 ), findall(N, ( ( S = typedef(_, Vs), member(var(N, _, _), Vs) ; S = declare(_, base(_, [C])), compound(C), ( C =.. [_, _, N, _, _] ; C =.. [_, N, _] ) ), atom(N) ), Ns), cpp_rc_refused(L, S, E, Ns, R).
 cpp_rc_case_conv(Ctx, L, X, PT) :- ( catch(( cpp_unevaluated(cpp_expr(Ctx, X, X1)), ccl_type_of(X1, ET), ir_const_conv_word(X1, ET, PT, W) ), _, fail), W = const_conv(_, _, _, _, now) -> cpp_at_line(L, cpp_warn(W)) ; true ).
 cpp_rc_in_case(case(L, E, S), R, case(L, E, S1)) :- !, cpp_rc_in_case(S, R, S1).

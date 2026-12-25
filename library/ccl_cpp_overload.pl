@@ -1187,7 +1187,7 @@ cpp_fill_defaults(Name, As, As1) :- '$cpp_dflt'(Name, Ds), !, length(As, N), cpp
     cpp_with_dflt_site(Name, Tail0, (   DC = C, C \== none -> ( cpp_in_class(C, cpp_exprs(C, Tail0, Tail1)) -> true ; Tail1 = Tail0 )   % A MEMBER'S DEFAULT ARGUMENT IS DESUGARED IN ITS CLASS, where C++ looks its names up: `__reset_internal_buffer(__rep __new_rep = __short())' names the string's nested __short, and filled inside a lambda (no class at all) it named nothing
     ;   cpp_exprs(none, Tail0, Tail1) -> true
     ;   Tail1 = Tail0 )),   % the call's place, while its defaults are desugared (0.166): a source location's (cpp_srcloc)
-    cpp_braced_defaults(Name, N, Tail1, Tail),
+    cpp_braced_defaults(Name, N, Tail1, Tail2), cpp_dflt_told(Tail00, Tail2, Tail),
     append(As, Tail, As1).
 cpp_fill_defaults(_, As, As).
 %% ... AN INSTANCE'S DEFAULT ARGUMENT FOR A REFERENCE IS JUDGED WHERE A CALL TAKES IT (1.6.214; [temp.inst]/14, [dcl.fct.default]/5): `template <class T> int k(T &r = 5);' and a class template's member's, at the
@@ -1201,6 +1201,10 @@ cpp_dflt_inst_refs(_, _, _, _).
 cpp_dflt_inst_name(Name, none, S) :- ir_inst_text(Name, T), sub_atom(T, B, _, _, ' \''), !, B1 is B + 2, sub_atom(T, B1, _, 1, S0), sub_atom(S0, E, 1, _, '<'), !, sub_atom(S0, 0, E, _, F0), sub_atom(S0, E, _, 0, As), atomic_list_concat(Fs, '::', F0), last(Fs, F), atom_concat(F, As, S).
 cpp_dflt_inst_name(Name, C, S) :- dr_class_spelled(C, CS), sub_atom(CS, E, 1, _, '<'), !, sub_atom(CS, E, _, 0, As), cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), compound(M), catch(cpp_member_mangled(C, M, Name), _, fail), !,
     ( M = method(_, _, _, F0, _, _, _) -> ( F0 = operator(O) -> atom_concat(operator, O, F) ; F = F0 ) ; cpp_class_bare(C, F) ), atom(F), atom_concat(F, As, S).
+%% A DEFAULT ARGUMENT THAT ITS DECLARATION WAS REFUSED FOR SAYS NOTHING AT A CALL (1.6.214; clang marks the parameter's default invalid): `k.m()' over `struct K { void m(const Plain &p = Tag{6}); };'
+%% said `no viable conversion' again at the call; a free function's name is poisoned whole, a member's class stands
+cpp_dflt_told(Ds, Es, Rs) :- catch('$cpp_dflt_bad'(_), _, fail), length(Ds, K), length(Es, K), !, findall(R, ( nth1(I, Ds, D), nth1(I, Es, E), ( '$cpp_dflt_bad'(D1), D1 == D -> R = '$refused'(silent) ; R = E ) ), Rs).
+cpp_dflt_told(_, Es, Es).
 %% ... ITS NAMES THE DECLARATION'S, NOT THE CALLER'S ([dcl.fct.default]/5; 1.6.196): `int x = 5; int f(int a = x) { ... }' called beside a local `x' passed the local, and `s.m()' of `int m(int a = k)' a local `k' for
 %% the class's static member. A name that a local at the call has is the class's static member, the file's enumerator or the file's own object or function (cpp_hidden_global/3's roads); a lambda's body is not walked
 cpp_dflt_unhide(E, _, E) :- \+ compound(E), !.
@@ -1405,7 +1409,10 @@ cpp_ctor_put_default(K, L, [C|Cs], [C|Ds]) :- !, K1 is K - 1, cpp_ctor_put_defau
 cpp_ctor_put_default(_, L, [], [c(L, [], [])]).
 cpp_ctor_notes(call, C, _, []) :- nb_getval('$cpp_in_lib', no), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), nonvar(M), M = template(_, _, ctor(_, _, _, _, _)), !.   % a class with a constructor template: the notes are the recovery's, which knows both kinds (1.6.214, cpp_rc_cands/3)
 cpp_ctor_notes(Mode, C, As, Ns) :- ( catch(cpp_ctor_cands(C, Cands00), _, fail) -> ( As = [_] -> findall(X, ( member(X, Cands00), \+ X = cand(class(_), inh(_, _), _, _, _) ), Cands0) ; Cands0 = Cands00 ),   % a base's copy for one argument is noted by none
-     ( Mode == copy, catch(cpp_ctor_tmpl_explicits(C, As, Ts), _, fail) -> append(Cands0, Ts, Cands) ; Cands = Cands0 ), cpp_cand_notes(Mode, C, Cands, As, Ns0), ( Mode == copy, As = [A], catch(cpp_conv_explicit_notes(C, A, Ns1), _, fail) -> append(Ns0, Ns1, Ns) ; Ns = Ns0 ) ; Ns = [] ).
+     ( Mode == copy, catch(cpp_ctor_tmpl_explicits(C, As, Ts), _, fail) -> append(Cands0, Ts, Cands) ; Cands = Cands0 ), cpp_cand_notes(Mode, C, Cands, As, Ns0), ( Mode == copy, As = [A], ( catch(cpp_conv_all_notes(C, A, Ns1), _, fail) -> true ; catch(cpp_conv_explicit_notes(C, A, Ns1), _, fail) ) -> append(Ns0, Ns1, Ns) ; Ns = Ns0 ) ; Ns = [] ).
+%% ... and each conversion function of the value's class and of its bases, which are the copy-initialization's candidates beside the constructors (1.6.214; [over.match.copy]/1.2):
+%% `Plain p = Tag{1};' over `Plain(int)' and `Tag::operator int()' has clang++ 23's note `candidate function' at the operator, after the constructors'
+cpp_conv_all_notes(C, A, Ns) :- cpp_class_of_type_of(A, D), D \== C, \+ cpp_lib_class(D), ir_conv_fn_notes(D, base([], [typedef(C)]), Ns).
 %% ... and each explicit conversion function of the value's class that gives the class, or a template of one, which a copy-initialization takes not
 %% (1.6.214; [over.match.copy]/1.2): `P p = c;' over `explicit operator P() const' is clang++'s `no viable conversion', with the note
 %% `explicit conversion function is not a candidate' at the function
