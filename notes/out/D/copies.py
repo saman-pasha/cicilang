@@ -1343,5 +1343,18 @@ _N9 = [
  ('library/ccl_cpp_expr.pl', '\\+ ( F = id(N), cpp_fn_hides_class(N) ), cpp_value_called_type(F, T), cpp_paren_agg_none(', 'cpp_value_called_type(F, T), cpp_paren_agg_none(', ['test/c/group196/A/dn7.cpp'], "a function's name beside a block's struct of it"),
  ('library/ccl_ir.pl', '\\+ XR = base([], [char]), \\+ ir_va_words(R)', '\\+ ir_va_words(R)', ['test/c/group196/C/cconv1.c'], "an ms_abi function's list in va_arg"),
  ('library/ccl_cpp_layout.pl', '( cpp_class_of_type(T, C1) -> C = C1 ; cpp_iname_open(T, C) ).', 'cpp_class_of_type(T, C).', ['outselfid1.cpp'], 'the current instantiation by its template-id a scope'),
+ ('library/ccl_cpp_layout.pl', 'cpp_class_typedef(C, N, T, Def) :- atom(N), cpp_dominating(C, N, D), !,', 'cpp_class_typedef(C, N, T, Def) :- fail, cpp_dominating(C, N, D), !,', ['hidebase4.cpp'], 'a type that another base hides'),
+ ('library/ccl_cpp_layout.pl', 'cpp_static_const(C, N, V) :- atom(N), cpp_dominating(C, N, D), !,', 'cpp_static_const(C, N, V) :- fail, cpp_dominating(C, N, D), !,', ['hidebase4.cpp'], '... an enumerator, a static constant'),
+ ('library/ccl_cpp_overload.pl', "cpp_declares_name(C, M) :- atom(M), '$cpp_ctype'(C, M, _), !.\n", '', ['hidebase4.cpp'], 'a type is a declaration of its name'),
+ ('library/ccl_cpp_expr.pl', 'cpp_method_base(C, N, D) :- cpp_dominating(C, N, D), !.', 'cpp_method_base(C, N, D) :- fail, cpp_dominating(C, N, D), !.', ['hidebase3.cpp'], "a virtual function's address behind a diamond"),
+ ('library/ccl_cpp_expr.pl', 'cpp_member_address(C, N, E) :- cpp_data_base(C, N, D), !,', 'cpp_member_address(C, N, E) :- fail, cpp_data_base(C, N, D), !,', ['memaddr1.cpp'], "a base's data member is the base's"),
+ ('library/ccl_ir.pl', 'integer(N) -> Text is N + O0 ;', 'integer(N) -> Text is N ;', ['memaddr3.cpp'], 'a constant pointer to a data member converted'),
+ ('library/ccl_ir.pl', '( ccl_memptr_arm -> O is 2 * O0 ; O = O0 ), ir_memfn_const(E, O, Text) ).', 'O = 0, ir_memfn_const(E, O, Text) ).', ['memaddr2.cpp'], '... to a member function'),
+ ('library/ccl_ir.pl', '( ir_memptr_grow(B, D, Off0) -> Off = Off0 ; ir_memptr_grow(D, B, Off0), Off is -Off0 ).', 'ir_memptr_grow(B, D, Off).', ['memaddr4.cpp'], "a cast down to the base's takes the offset away"),
+ ('library/ccl_ir.pl', '( nonvar(T0), ir_memptr_off(T0, T, _) -> ir_convert(V0, T0, L0, T, LL, V) ; V = V0 )', 'V = V0', ['memaddr4.cpp'], "a member function's static_cast to another class's"),
+ ('library/ccl_ir.pl', 'ir_type(T, LL), ir_type(ET, LL), !, ir_expr(E, V, _, _).', 'ir_type(T, LL), ir_type(ET, LL), fail, ir_expr(E, V, _, _).', ['memaddr4.cpp'], 'a reinterpret_cast keeps the bits'),
+ ('library/ccl_ir.pl', 'ir_gconst(int(0), T, zeroinitializer) :- nonvar(T),', 'ir_gconst(int(0), T, zeroinitializer) :- fail, nonvar(T),', ['memaddr4.cpp'], "a file's null pointer to member function by 0"),
+ ('library/ccl_ir.pl', '( K \\== reinterpret -> TI = T ; true ), ( ir_memptr_chain(', 'TI = T, ( ir_memptr_chain(', ['memaddr4.cpp'], '... in a constant too'),
+ ('library/ccl_cpp_expr.pl', "cpp_data_base(C, N, D) :- '$cpp_data_using'(C, N, D), !.\n", "", ['memaddr4.cpp'], "a using-declaration's base"),
 ]
 COPIES += [('D%d' % (841 + i),) + c for i, c in enumerate(_N9)]

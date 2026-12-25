@@ -276,3 +276,11 @@ name (`ck_lv_uses/4`, `ck_lv_by/4`). Two programs written beside it were built W
 **160 programs by chance over functions that walk (fuzz_walk).** 9 of the 125 taken ones leaked with no word, 8 of them by this step's own rule: a walker that only reads leaves a null field null, and `r[1].b = strdup("v"); f(r, 2); free(r);`, which had been refused by the field's state, was followed by nothing. What the elements hold is kept over a call now
 (`ck_gv_called/5`). The ninth hands the array to a function that frees on one road only, which is not followed.
 
+**What a function gives an element (found by 550 more programs by chance).** `set(&r[1], "x"); free(r);` lost the text with no word, in every version (`ck_lv_fills/2`, `ck_gv_changed/7`), and so did `if (!r[1].name) r[1].name = strdup("x"); free(r);` after a call that empties (`ck_gv_live/3`), while the right program
+beside them, `for (...) clear(&r[i]); free(r);`, was refused (`'$ck_arr_frees'`). What is left of the 24 wrong ones frees by an index of no known number, which stands for every element.
+
+**asprintf into a member (found by a fixture of the same step).** `if (asprintf(&r.name, "%d", k) < 0) r.name = NULL;` was `owner overwritten while live` in every version (`ck_out_handed/4`).
+
+**The non-throwing new (found by an expression tree in C++).** Two `new (std::nothrow)` in a row were `owner live where a call may throw`, and so was any call in a `noexcept` function; a record whose members have initializers of their own, `new expr{k}`, was whole at its birth (`ck_new_nulls/3`). A fault of this round's own, which its C net did not show: the
+rule of a literal's plain pointers took a new-expression's list apart, and `newown1.cpp` was refused. H's C++ fixtures are in the net now.
+
