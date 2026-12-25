@@ -715,7 +715,7 @@ cpp_catches(Ctx, [catch(P, B)|Cs], [catch(R, T, N, B1)|Cs1]) :-
 %% A CLASS VALUE WHERE A BOOL IS WANTED -- an if, a loop's test, `!x', the operands of && and || -- converts through its
 %% `operator bool' (explicit or not: these are the contextual conversions C++ allows it), which is how a stream's
 %% sentry says whether the stream is good: `if (__s)'. Compared with zero as a struct, LLVM refused the icmp.
-cpp_to_bool(E, call(id(Name), [Obj])) :- cpp_class_of_type_of(E, C), ( nb_getval('$cpp_in_lib', no) -> cpp_method_on(E, C, operator(conv(base(_, [bool]))), [], Name, Hops) ; cpp_method(C, operator(conv(base(_, [bool]))), [], Name, Hops) ), !, cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj).
+cpp_to_bool(E, E1) :- cpp_class_of_type_of(E, C), ( nb_getval('$cpp_in_lib', no) -> cpp_method_on(E, C, operator(conv(base(_, [bool]))), [], Name, Hops) ; cpp_method(C, operator(conv(base(_, [bool]))), [], Name, Hops) ), !, cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_op_dispatched(E, C, operator(conv(base(_, [bool]))), Hops, call(id(Name), [Obj]), E1).
 cpp_to_bool(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), ( catch(cpp_arith_conv_result(C, R), _, fail) ; catch(cpp_ptr_conv_result(C, R), _, fail) ), cpp_conv_to(E, R, E1), E1 \== E, !.   % ... and by its conversion to another scalar where it has none to bool (1.6.196; [conv.general]/4): `if (x)' and `while (x)' over `operator int()' reached LLVM's parser, a struct compared with zero
 %% ... AND THROUGH ANOTHER CONVERSION FUNCTION, ITS SCALAR THE TRUTH VALUE (1.6.214; [conv]/4, [over.match.conv]): `if (i)' over a class with `operator int()', `!p' over
 %% one with `operator int *()', an enumeration's and a reference's; one that is not explicit. The condition reached LLVM's parser, and `(bool) p' was refused
@@ -756,7 +756,9 @@ cpp_conv_to(How, cond(C, A, B), T0, cond(C, A1, B1)) :- nb_getval('$cpp_in_lib',
     cpp_conv_arm(How, A, T0, A1), cpp_conv_arm(How, B, T0, B1), !.   % `int n = b ? Tag{4} : Tag{5};' calls the chosen arm's `operator int()'; the operator took the conditional's address, `not lowered yet: lvalue(cond(...))'
 cpp_conv_to(How, E, T0, cast(base([], [bool]), E2)) :- cpp_class_of_type_of(E, C), cpp_closure_class(C), catch(ccl_resolve_type(T0, base(_, [bool])), _, fail),   % A CLOSURE AS A TRUTH VALUE (1.6.196; [conv.bool]): its pointer to a function, never null; LLVM refused the comparison of the closure with 0
     cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, _, _, operator(conv(PT)), _, _, _), Ms), !, cpp_warn(closure_true), cpp_conv_to(How, E, PT, E2).
-cpp_conv_to(How, E, T0, E1) :- cpp_conv_target(T0, T), ( cpp_class_of_type(T, TC) -> cpp_class_of_type_of(E, C), C \== TC ; cpp_class_of_type_of(E, C) ), cpp_conv_op(How, E, C, T, Name, Hops), !, cpp_conv_object(E, E2, Pre), cpp_hops(E2, Hops, B), cpp_object_arg(Name, addr(B), Obj), cpp_conv_wrap(Pre, call(id(Name), [Obj]), E1).   % a scalar wanted, or ANOTHER class (0.79): the operator's result is the value
+cpp_conv_to(How, E, T0, E1) :- cpp_conv_target(T0, T), ( cpp_class_of_type(T, TC) -> cpp_class_of_type_of(E, C), C \== TC ; cpp_class_of_type_of(E, C) ), cpp_conv_op(How, E, C, T, Name, Hops), !, cpp_conv_object(E, E2, Pre), cpp_hops(E2, Hops, B), cpp_object_arg(Name, addr(B), Obj), ( cpp_conv_slot(C, Hops, Name, M) -> cpp_op_dispatched(E2, C, M, Hops, call(id(Name), [Obj]), Ec) ; Ec = call(id(Name), [Obj]) ), cpp_conv_wrap(Pre, Ec, E1).   % a scalar wanted, or ANOTHER class (0.79): the operator's result is the value
+%% ... the virtual conversion function that Name is, as its class's table writes it (1.6.214, cpp_op_dispatched/6)
+cpp_conv_slot(C, Hops, Name, M) :- ( D = C ; Hops \== [], cpp_hops_class(C, Hops, HC), ( D = HC ; cpp_vbases_of(HC, Vs), member(D, Vs) ) ; cpp_vbases_of(C, Vs), member(D, Vs) ), cpp_class_l(D, cls(_, _, _, _, Slots)), member(slot(M, K, _, _, _), Slots), M = operator(conv(_)), cpp_slot_impl(D, M, K, Name), !.
 %% ... AND A REFERENCE TARGET IS LOOKED THROUGH, ITS TOP-LEVEL QUALIFIERS WITH IT ([dcl.init.ref]/5,
 %% [over.ics.user]: the operator makes a PRVALUE and the reference binds to it, so neither the reference
 %% nor the `const' on it is the conversion's business). THE SCORER AND THE EMITTER DISAGREED: `cpp_arg_fit_'
@@ -2040,7 +2042,7 @@ cpp_ref_init_check(T, I) :-
 %% class's value is typed with temporaries of its own, which the declaration then destroyed (the net's lifeext.cpp, a second
 %% `drop' of nothing). THE DESUGARING'S OWN DECLARATIONS ARE NOT ASKED: a structured binding over the tuple protocol is `auto
 %% &b = get<0>($bind)' here, bound to what the call gives (the net's bindsubrange.cpp, whose get gives a value)
-cpp_ref_init_asked(T) :- catch(ccl_resolve_type(T, RT), _, fail), ( RT = rref(_, X0) -> true ; RT = ref(_, X0), \+ cpp_type_const(X0) ), \+ cpp_ref_init_unasked(X0), !.
+cpp_ref_init_asked(T) :- catch(ccl_resolve_type(T, RT), _, fail), ( RT = rref(_, X0) -> true ; RT = ref(_, X0), ( \+ cpp_type_const(X0) -> true ; cpp_ref_of_value(RT, _, _) ) ), \+ cpp_ref_init_unasked(X0), !.
 %% ... NOT A REFERENCE TO VOID (1.6.135; [dcl.ref]/1: a reference to void is no type): `auto &r = f();' over a void f had the
 %% words of a temporary, where clang++ says `cannot form a reference to 'void''. A reference to a function is asked, and a
 %% function's name, qualified too, is no rvalue of the misfit's pair (cpp_rvalue_lref_pair/2)
@@ -2048,10 +2050,14 @@ cpp_ref_init_unasked(X0) :- catch(ccl_resolve_type(X0, X), _, fail), X = base(_,
 cpp_generated_init(T) :- compound(T), ( T = id(X), atom(X), sub_atom(X, 0, 1, _, '$') -> true ; T =.. [_|As], member(A, As), cpp_generated_init(A) ), !.   % a name that the desugaring made stands in it
 cpp_ref_init_words(T, I, W) :- cpp_lref_misfit([param(T, '$r')], [I], K, RT, AT), \+ cpp_auto_result(AT), ir_type_aka(RT, RS), cpp_null_aka(AT, AS), !, cpp_lref_words(K, RT, RS, AS, W).   % an initializer's undeduced `auto' says nothing (1.6.135): `double &l = t5(a);' over an `auto &&t5(A &&)' was `... unrelated type 'auto''
 cpp_ref_init_words(T, I, rref_lvalue_bind(RS, AS)) :- cpp_rref_lvalue(T, I, RS, AS), !.
+cpp_ref_init_words(T, I, W) :- cpp_ref_value_words(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_drops(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_prvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_lvalue(T, I, W), !.
 cpp_ref_init_words(T, I, W) :- cpp_ref_class_unrelated(T, I, W).
+%% ... a value that its scalar does not take (1.6.214, cpp_ref_of_value/3): `const int &r = p;' over a pointer
+cpp_ref_value_words(T, I, W) :- I \= init(_), cpp_param_ref(T, PT), cpp_ref_of_value(PT, X, _), ( catch(cpp_int_ptr_pair(PT, I), _, fail) -> true ; catch(cpp_type_misfit_pair(PT, I), _, fail) ),
+    cpp_arg_type(I, AT0), ccl_unref(AT0, AT), \+ cpp_auto_result(AT), \+ cpp_record_type(AT), ir_type_aka(X, XS), cpp_arg_words(I, AS), ( ( cpp_arg_lvalue(I) ; cpp_string_literal(I, _) ) -> W = ref_lvalue_bind(XS, AS) ; W = ref_rvalue_bind(XS, AS) ).
 %% A CONST LVALUE OF THE REFERENCE'S CLASS, OR OF ONE THAT DERIVES FROM IT, FOR A NON-CONST LVALUE REFERENCE (1.6.196; [dcl.init.ref]/5.1.1):
 %% `S &r() { return n::s; }' over `const S s', `S &r = d;' over a const derived object, a member of a const object and `S &m() const { return
 %% *this; }' are clang++'s `binding reference of type 'S' to value of type 'const S' drops 'const' qualifier', as a scalar's are

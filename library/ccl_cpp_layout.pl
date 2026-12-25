@@ -747,10 +747,10 @@ cpp_slots(Base, Other, Ms, C, Slots) :-
     cpp_own_slots(Ms, Bs, S0, S1), cpp_implicit_dtor_slots(Ms, Bs, S1, Slots).
 cpp_own_slots([], _, S, S).
 cpp_own_slots([method(_, Qs, Ret, M, Ps, V, _)|Ms], Bs, S0, S) :-
-    length(Ps, A), cpp_slots_of(S0, M, A, Same),
-    (   cpp_overridden_slot(Same, Qs, Ps) -> S1 = S0                                    % it overrides a slot of the table so far
-    ;   ( memberchk(virtual, Qs) ; cpp_overrides_base(Bs, M, A, Ps) )                % ... or a function of another base: `int g() override' over B::g is virtual in C too, and `pc->g()' through a C * must dispatch (0.110, a later base's; any base's, 0.177)
-    ->  cpp_plain_params(Ps, Ps1), cpp_slot_ret(Ret, Ret1), cpp_slot_key(S0, M, A, K), append(S0, [slot(M, K, Ret1, Ps1, V)], S1)
+    ( \+ memberchk(virtual, Qs), ( memberchk(forwarded, Qs) -> true ; \+ memberchk(slot(M, _, _, _, _), S0), \+ cpp_base_named_slot(Bs, M) ) -> K0 = none ; cpp_slot_key_of(M, Qs, Ps, V, K1) -> K0 = K1 ; K0 = new ),   % a using-declaration's forwarder is none (cpp_fwd_member/5)
+    (   ( K0 == none ; memberchk(slot(M, K0, _, _, _), S0) ) -> S1 = S0                                    % it overrides a slot of the table so far
+    ;   ( memberchk(virtual, Qs) -> true ; cpp_overrides_base(Bs, M, K0) )                % ... or a function of another base: `int g() override' over B::g is virtual in C too, and `pc->g()' through a C * must dispatch (0.110, a later base's; any base's, 0.177)
+    ->  cpp_plain_params(Ps, Ps1), cpp_slot_ret(Ret, Ret1), ( K0 == new -> cpp_slot_key_new(M, Qs, Ps1, V, K) ; K = K0 ), append(S0, [slot(M, K, Ret1, Ps1, V)], S1)
     ;   S1 = S0 ),
     cpp_own_slots(Ms, Bs, S1, S).
 cpp_own_slots([dtor(_, Qs, _)|Ms], Bs, S0, S) :- ( memberchk(virtual, Qs) ; memberchk(override, Qs) ; cpp_bases_virtual_dtor(Bs) ), \+ memberchk(slot('$dtor', 0, _, _, _), S0), !,   % virtual by the word, by `override' (libc++'s `~basic_ostream() override'), or by a base's virtual destructor (0.177)
@@ -766,11 +766,12 @@ cpp_implicit_dtor_slots(Ms, Bs, S0, S) :-
     ;   S = S0 ).
 %% a function of a base overridden: a slot of that base's table, or of its own bases', at any depth (each base's table holds its
 %% primary chain's functions and its own; a later base's are in that base's own table)
-cpp_overrides_base(Bs, M, A, Ps) :- member(X, Bs), cpp_base_overrides(X, M, A, Ps), !.
-cpp_base_overrides(X, M, A, Ps) :- cpp_class_l(X, cls(XB, _, _, _, XS)),
-    (   cpp_slots_of(XS, M, A, Same), cpp_overridden_slot(Same, [], Ps) -> true
+cpp_overrides_base(Bs, M, K) :- member(X, Bs), cpp_base_overrides(X, M, K), !.
+cpp_base_overrides(X, M, K) :- cpp_class_l(X, cls(XB, _, _, _, XS)),
+    (   member(slot(M, K1, _, _, _), XS), ( var(K) -> true ; K1 == K ) -> true
     ;   ( '$cpp_extra'(X, XEs) -> true ; XEs = [] ), findall(H, '$cpp_vb_holder'(X, H), Hs), append([[XB], XEs, Hs], Ys),
-        member(Y, Ys), Y \== none, cpp_base_overrides(Y, M, A, Ps) -> true ).
+        member(Y, Ys), Y \== none, cpp_base_overrides(Y, M, K) -> true ).
+cpp_base_named_slot(Bs, M) :- cpp_overrides_base(Bs, M, _).
 %% a base's destructor is virtual: its table has the destructor's slots (a class with a base whose destructor is virtual has them
 %% itself, so a direct base tells)
 cpp_bases_virtual_dtor(Bs) :- member(X, Bs), cpp_class_l(X, cls(_, _, _, _, XS)), memberchk(slot('$dtor', 0, _, _, _), XS), !.
@@ -782,48 +783,53 @@ cpp_slot_ret(Ret, Ret1) :- ( catch(cpp_type(Ret, Ret1), error(not_lowered(_), _)
 %% libc++'s `money_put' declares `do_put(iter_type, bool, ios_base &, char_type, long double)' and `do_put(..., const
 %% string_type &)', `num_put' eight `do_put' of four parameters, `num_get' eleven `do_get' of five. A slot was named by the
 %% method and its arity, so the second overload overrode the first: the table had one `do_put', `put_money' of a string
-%% dispatched to the long double one, and LLVM refused the `sitofp' of a struct. The KEY of a slot is its arity for the
-%% first virtual of a name and arity and `A_I' for the I-th (cpp_slot_key), so the table's struct and the thunks name each.
-%% A method overrides the one slot of its name and arity as it always did -- unless it is marked `virtual' and its
-%% parameter types are not that slot's, which makes it an overload of its own -- and, where several slots share them, the
-%% slot whose parameter types are its own (cpp_overridden_slot).
+%% dispatched to the long double one, and LLVM refused the `sitofp' of a struct.
+%% A FUNCTION OVERRIDES THE VIRTUAL OF ITS NAME, ITS PARAMETER TYPES, ITS CV-QUALIFIERS AND ITS REF-QUALIFIER, AND NO OTHER
+%% ([class.virtual]/2; 1.6.214): the KEY of a slot is its signature's -- the arity for the first signature of the unit with
+%% that name and arity, and `A_I' for the I-th ('$cpp_slot_sig'/5) --, one key in every table of the program, so a later
+%% base's table and the class's own name one function alike. A slot was the one of its name and arity where the table had one:
+%% `struct B : A { int c(int); }' overrode A's `virtual int c(int) const', `int f(const char *)' beside `virtual int f(int)'
+%% stood in its slot, and `r.f("x")' through a reference called `f(int)' with the string's address, each with no word
 cpp_slot_arity(K, A) :- integer(K), !, A = K.
 cpp_slot_arity(K, A) :- atom(K), atomic_list_concat([AA, _], '_', K), atom_number(AA, A).
-cpp_slot_key(S0, M, A, K) :- cpp_slots_of(S0, M, A, Same), length(Same, I0), ( I0 =:= 0 -> K = A ; I is I0 + 1, atomic_list_concat([A, '_', I], K) ).
+cpp_slot_key_at(A, I, K) :- ( I =:= 1 -> K = A ; atomic_list_concat([A, '_', I], K) ).
+%% the key that a method's signature has, its parameters read in the class at hand; one that `override' marks is the one of its
+%% name, arity and qualifiers where its types compare with none (a type that cannot be compared is taken to agree)
+cpp_slot_key_of(M, Qs, Ps, V, K) :- length(Ps, A), cpp_slot_quals(Qs, V, Cq), once('$cpp_slot_sig'(M, A, _, Cq, _)),
+    ( catch(cpp_plain_params(Ps, Ps1), _, fail) -> true ; Ps1 = Ps ),
+    (   '$cpp_slot_sig'(M, A, I, Cq, SPs), cpp_params_agree(Ps1, SPs) -> true
+    ;   ( memberchk(override, Qs) ; memberchk(final, Qs) ), findall(I0, '$cpp_slot_sig'(M, A, I0, Cq, _), [I]) ), !, cpp_slot_key_at(A, I, K).
+cpp_slot_key_new(M, Qs, Ps, V, K) :- length(Ps, A), cpp_slot_quals(Qs, V, Cq), findall(x, '$cpp_slot_sig'(M, A, _, _, _), Xs), length([x|Xs], I),
+    assertz('$cpp_slot_sig'(M, A, I, Cq, Ps)), cpp_slot_key_at(A, I, K).
+cpp_slot_quals(Qs, V, Cq) :- findall(Q, ( member(Q, [const, volatile, refq(lvalue), refq(rvalue)]), memberchk(Q, Qs) ; V == true, Q = ellipsis ), Cq).
 cpp_slots_of(Slots, M, A, Same) :- findall(slot(M, K, R, Ps, V), ( member(slot(M, K, R, Ps, V), Slots), cpp_slot_arity(K, A) ), Same).
-cpp_overridden_slot([], _, _) :- !, fail.
-cpp_overridden_slot([slot(_, _, _, SPs, _)], Qs, Ps) :- !, \+ ( memberchk(virtual, Qs), \+ memberchk(override, Qs), \+ memberchk(final, Qs), cpp_params_differ(Ps, SPs) ).
-cpp_overridden_slot(Same, _, Ps) :- catch(cpp_plain_params(Ps, Ps1), _, fail), member(slot(_, _, _, SPs, _), Same), cpp_params_agree(Ps1, SPs), !.
 %% two parameter lists AGREE where each type is the other's, the top-level cv of a value parameter dropped ([dcl.fct]/5);
-%% a type that cannot be compared is taken to agree, so only a sure difference makes a method a new overload
-cpp_params_differ(Ps, SPs) :- catch(cpp_plain_params(Ps, Ps1), _, fail), \+ cpp_params_agree(Ps1, SPs).
+%% a type that cannot be compared is taken to agree
 cpp_params_agree([], []).
 cpp_params_agree([P|Ps], [Q|Qs]) :- cpp_param_t(P, T1), cpp_param_t(Q, T2), cpp_param_fn_type(T1, U1), cpp_param_fn_type(T2, U2), catch(cpp_same_type(U1, U2), _, true), !, cpp_params_agree(Ps, Qs).
-%% THE METHOD OF A MEMBER LIST THAT A SLOT NAMES: of the slot's name and arity -- and where the class's table has several
-%% slots of that name and arity, the one whose parameter types are the slot's, so an override of `do_put(..., const
-%% string_type &)' never stands in the slot of `do_put(..., long double)'
-cpp_slot_method(C, Ms, M, K, Qs, Ps) :- cpp_slot_arity(K, A),
-    (   cpp_class_l(C, cls(_, _, _, _, Slots)), cpp_slots_of(Slots, M, A, [_, _|_]), memberchk(slot(M, K, _, SPs, _), Slots)
-    ->  member(method(_, Qs, _, M, Ps, _, _), Ms), length(Ps, A), cpp_in_class(C, ( catch(cpp_plain_params(Ps, Ps1), _, fail), cpp_params_agree(Ps1, SPs) )), !
-    ;   member(method(_, Qs, _, M, Ps, _, _), Ms), length(Ps, A), ! ).
-%% THE SLOT A CALL DISPATCHES THROUGH: the CHOSEN method's (0.134) -- its name and its own arity, which a call that leaves a
+%% THE METHOD OF A MEMBER LIST THAT A SLOT NAMES: the one whose signature has the slot's key, never the first of its name and
+%% arity (1.6.214)
+cpp_slot_method(C, Ms, M, K, Qs, Ps) :- cpp_slot_arity(K, A), member(method(_, Qs, _, M, Ps, V, _), Ms), length(Ps, A), \+ memberchk(forwarded, Qs), cpp_slot_fits(C, M, A, Qs, Ps, V, K), !.
+cpp_slot_fits(_, M, A, Qs, _, V, K) :- ( memberchk(virtual, Qs) ; memberchk(override, Qs) ), findall(I-Cq, '$cpp_slot_sig'(M, A, I, Cq, _), [I1-Cq1]), !, cpp_slot_quals(Qs, V, Cq1), cpp_slot_key_at(A, I1, K).   % the unit's one signature of the name and arity
+cpp_slot_fits(C, M, _, Qs, Ps, V, K) :- cpp_in_class(C, cpp_slot_key_of(M, Qs, Ps, V, K1)), K1 == K.
+%% THE SLOT A CALL DISPATCHES THROUGH: the CHOSEN method's (0.134) -- its name, its own arity, which a call that leaves a
 %% defaulted argument out does not have (`p->f(3)' over `virtual int f(int a, int b = 2)' found no slot of one parameter
-%% and called the base's f statically), and where the table has several slots of that name and arity, the one whose
-%% parameter types are the method's, as it was declared under its mangled name
-cpp_slot_call(C, M, N, Name, Slot) :- cpp_class_l(C, cls(_, _, _, _, Slots)),
-    ( catch(ccl_declared(Name, fn(_, [_|Ps], _)), _, fail) -> length(Ps, A) ; A = N, Ps = none ),
-    cpp_slots_of(Slots, M, A, Same),
-    (   Same = [slot(_, K, _, _, _)] -> true
-    ;   Same = [_, _|_], Ps \== none, member(slot(_, K, _, SPs, _), Same), cpp_params_agree(Ps, SPs) -> true ), !,
+%% and called the base's f statically), its parameter types, as it was declared under its mangled name, and its object's
+%% const and volatile (1.6.214); a function that overloads a virtual one, and is none, has no slot
+cpp_slot_call(C, M, N, Name, Slot) :- cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot(M, _, _, _, _), Slots),
+    ( catch(ccl_declared(Name, fn(_, [This|Ps], _)), _, fail) -> length(Ps, A), cpp_this_cv(This, Cv) ; A = N, Ps = none ),
+    cpp_slots_of(Slots, M, A, Same0),
+    ( Ps == none -> Same = Same0 ; findall(S, ( member(S, Same0), S = slot(_, K0, _, SPs, _), cpp_slot_cv(M, K0, Cv), cpp_params_agree(Ps, SPs) ), Same) ),
+    ( Same = [slot(_, K, _, _, _)] -> true ; member(slot(_, K, _, _, _), Same), cpp_slot_impl(C, M, K, Name) -> true ; Same = [slot(_, K, _, _, _)|_] ), !,   % several differ by a ref-qualifier
     cpp_slot_name(M, K, Slot).
+cpp_this_cv(P, Cv) :- ( cpp_param_t(P, ptr(_, base(Q, _))) -> true ; Q = [] ), findall(X, ( member(X, [const, volatile]), memberchk(X, Q) ), Cv).
+cpp_slot_cv(M, K, Cv) :- cpp_slot_arity(K, A), '$cpp_slot_sig'(M, A, I, Cq, _), cpp_slot_key_at(A, I, K), !, findall(X, ( member(X, [const, volatile]), memberchk(X, Cq) ), Cv).
 %% ... AND A VIRTUAL BASE'S SLOT that the method overrides (0.139): a class over a virtual base has a table of its own for its own
 %% new virtual functions, and an override of the virtual base's is no slot of it, so the call goes through the virtual base's
 %% sub-object and its table, whose entry is the final overrider (a thunk moving `this' to it)
 cpp_vbase_slot_call(C, M, N, Name, V, Slot) :- \+ cpp_slot_call(C, M, N, Name, _), cpp_vbases_of(C, Vs), member(V, Vs), cpp_slot_call(V, M, N, Name, Slot), !.
 %% ... and the slot of a method named by its address, `&C::f' (cpp_method_address)
-cpp_method_slot_key(C, M, Ps, K) :- length(Ps, A), cpp_class_l(C, cls(_, _, _, _, Slots)), cpp_slots_of(Slots, M, A, Same),
-    (   Same = [slot(_, K, _, _, _)] -> true
-    ;   Same = [_, _|_], cpp_in_class(C, catch(cpp_plain_params(Ps, Ps1), _, fail)), member(slot(_, K, _, SPs, _), Same), cpp_params_agree(Ps1, SPs) -> true ), !.
+cpp_method_slot_key(C, M, Qs, V, Ps, K) :- cpp_class_l(C, cls(_, _, _, _, Slots)), memberchk(slot(M, _, _, _, _), Slots), cpp_in_class(C, cpp_slot_key_of(M, Qs, Ps, V, K)), memberchk(slot(M, K, _, _, _), Slots), !.
 cpp_polymorphic(C) :- C \== none, cpp_class_l(C, cls(_, _, _, _, Slots)), Slots \== [].
 %% A CLASS WITH A TABLE (0.160): one with slots, or one whose primary chain holds a virtual base reached through a table -- the
 %% Itanium ABI's DYNAMIC class. Every class with a virtual base has its own table pointer now, whose table carries the base's
