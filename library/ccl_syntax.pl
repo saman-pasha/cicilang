@@ -2085,7 +2085,7 @@ ccl_bb_kind(ptr(_, _), value) :- !.
 ccl_bb_kind(arr(_, _), value) :- !.
 ccl_bb_kind(base(_, [X]), value) :- compound(X), ( X = enum_class(_, _) ; X = enum(Tag, _), catch(ccl_scoped_enum(Tag), _, fail) ), !.
 ccl_comma_at(L, E, S, Mode) :- \+ nb_current('$ccl_lib_unit', yes), integer(L), compound(E), nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), !,
-    ccl_comma_reach(Mode, R), findall(N, ccl_comma_walk(E, R, N), Ns0), ( Mode == all -> Ns = Ns0 ; ccl_init_when(Ns0, Mode, Now, Late), append(Now, Late, Ns) ), ( S == none -> P = none ; length(S, P) ), ccl_comma_put(Ns, F, L, P, 0).
+    ccl_comma_reach(Mode, R), findall(N, ccl_comma_walk(E, R, N), Ns0), ( Mode == all -> Ns = Ns0 ; ccl_init_when(Ns0, Mode, Now, Late), append(Now, Late, Ns) ), ( ( S == none ; Ns == [] ) -> P = none ; length(S, P) ), ccl_comma_put(Ns, F, L, P, 0).
 ccl_comma_at(_, _, _, _).
 %% ... AN INITIALIZER'S PART THAT NO PATH REACHES SAYS NONE (1.6.196; clang's Sema::DiagIfReachable, which holds a comma's left operand, a
 %% shift's count and a division by zero of a static local to its function's CFG and of a file's object to one of its own): `int d = 1 ? 7 :
@@ -4618,7 +4618,7 @@ ccl_spec_states([], st(T, Wd, Sg), W) :- !,
     ;   Wd \== none, T \== none, T \== int, \+ ( Wd == long, T == double ) -> W = ['\'', Wd, ' ', T, '\' is invalid']
     ;   W = ok ).
 ccl_spec_states([X|Xs], st(T0, W0, G0), W) :- ccl_spec_part(X, P),
-    (   P = type(T) -> ( T0 == none -> ccl_spec_states(Xs, st(T, W0, G0), W) ; W = ['cannot combine with previous \'', T0, '\' declaration specifier'] )
+    (   P = type(T) -> ( T0 == none -> ccl_spec_states(Xs, st(T, W0, G0), W) ; ( T0 == '_Bool', catch(ck_c_spec_text(['_Bool'], T1), _, fail) -> true ; T1 = T0 ), W = ['cannot combine with previous \'', T1, '\' declaration specifier'] )
     ;   P = width(Wd) -> ( W0 == none -> ccl_spec_states(Xs, st(T0, Wd, G0), W) ; Wd == long, W0 == long -> ccl_spec_states(Xs, st(T0, 'long long', G0), W) ; Wd == W0 -> ccl_spec_states(Xs, st(T0, W0, G0), W) ; W = ['cannot combine with previous \'', W0, '\' declaration specifier'] )
     ;   P = sign(G) -> ( ( G0 == none ; G0 == G ) -> ccl_spec_states(Xs, st(T0, W0, G), W) ; W = ['cannot combine with previous \'', G0, '\' declaration specifier'] )
     ;   ccl_spec_states(Xs, st(T0, W0, G0), W) ).
@@ -4654,18 +4654,25 @@ ccl_sto_check(typename, T0, T1, _) :- T0 = [tok(_, W0, _)|_], ccl_sto_word_of(W0
 ccl_sto_check(typename, T0, T1, _) :- ccl_sto_words_of(T0, T1, Ws), Ws \== [], !, ccl_here(F, _),
     ( ccl_lang(c), T0 = [tok(_, W0, L0)|_], ccl_sto_word_of(W0, _), \+ nb_current('$ccl_assoc_type', yes) -> ccl_refuse_line(L0, ['expected expression']) ; true ),
     forall(( member(K, ['storage class', inline, '_Noreturn']), once(( member(w(W, L, N), Ws), ( W == K ; K == 'storage class', \+ memberchk(W, [inline, '_Noreturn', constexpr]) ) )) ),
-           ( ( K == 'storage class' -> X = K ; X = 'function specifier' ), ccl_refuse_on(F, L, ['type name does not allow ', X, ' to be specified'], left(N)) )).
-ccl_sto_check(Scope, T0, T1, Specs) :- ccl_sto_words_of(T0, T1, Ws), findall(w(W, L, N), ( member(w(W, L, N), Ws), ccl_sto_class(W) ), Cs), ccl_sto_combos(Cs, Ws), ccl_sto_declarators(T1, Ds0), ccl_sto_typed(Specs, T1, Ds0, Ds),
-    findall(M-L-N, ( ( Cs = [C|_], X = C ; ccl_sto_ordered(Scope, Ws, Ws1), member(X, Ws1), X = w(W, _, _), \+ ccl_sto_class(W) ), ccl_sto_fault(Scope, X, Cs, Ds, M, L, N) ), Es), ccl_here(F, _), forall(member(M-L-N, Es), ccl_refuse_on(F, L, [M], left(N))).
+           ( ( K == 'storage class' -> X = K ; X = 'function specifier' ), ccl_sto_left(T0, T1, N, P), ccl_refuse_on(F, L, ['type name does not allow ', X, ' to be specified'], P) )).
+ccl_sto_check(Scope, T0, T1, Specs) :- ccl_sto_words_of(T0, T1, Ws), findall(w(W, L, N), ( member(w(W, L, N), Ws), ccl_sto_class(W) ), Cs), ccl_sto_combos(Cs, Ws, T0, T1), ( Scope == block, ccl_sto_defines(T1) -> Ds0 = [] ; ccl_sto_declarators(T1, Ds0) ), ccl_sto_typed(Specs, T1, Ds0, Ds),
+    findall(M-L-N, ( ( Cs = [C|_], X = C ; ccl_sto_ordered(Scope, Ws, Ws1), member(X, Ws1), X = w(W, _, _), \+ ccl_sto_class(W) ), ccl_sto_fault(Scope, X, Cs, Ds, M, L, N) ), Es), ccl_here(F, _), forall(member(M-L-N, Es), ( ccl_sto_left(T0, T1, N, P), ccl_refuse_on(F, L, [M], P) )).
+%% ... a function that a block defines, `static int g(int b) {' after a brace that is missing, is `function definition is not allowed here' alone (1.6.214, dr_fndef_stop/3)
+ccl_sto_defines(T) :- ccl_sto_declarator(T, fn, _, _, [tok(p, '{', _)|_]), !.
 %% ... a declarator's `_Noreturn' before its `inline', as clang asks them
 ccl_sto_ordered(Sc, Ws, Ws1) :- ( memberchk(Sc, [file, block]) -> findall(X, ( member(X, Ws), X = w('_Noreturn', _, _) ), As), findall(X, ( member(X, Ws), \+ X = w('_Noreturn', _, _) ), Bs), append(As, Bs, Ws1) ; Ws1 = Ws ).
 %% ... a plain name of a typedef of a function type is a function, `typedef int F(void); inline F f;'
 ccl_sto_typed([typedef(N)], [tok(id, _, _)|_], [d(var, X, L)|Ds], [d(fn, X, L)|Ds]) :- catch(ccl_resolve_type(base([], [typedef(N)]), fn(_, _, _)), _, fail), !.
 ccl_sto_typed(_, _, Ds, Ds).
 ccl_sto_class(W) :- memberchk(W, [typedef, extern, static, auto, register, mutable]).
-ccl_sto_words_of(T0, T1, []) :- ( T0 = [] ; T0 == T1 ), !.
-ccl_sto_words_of([tok(p, O, _)|T], T1, Ws) :- memberchk(O, ['(', '[', '{']), !, ccl_scan_group(T, 1, R), ccl_sto_words_of(R, T1, Ws).
-ccl_sto_words_of([tok(_, W0, L)|T], T1, Ws) :- ( ccl_sto_word_of(W0, W) -> length(T, N), Ws = [w(W, L, N)|Ws1] ; Ws = Ws1 ), ccl_sto_words_of(T, T1, Ws1).
+%% ... w(Word, Line, I), I its number among them; its place in the file, the count of the tokens after it, only where a word of it is said (1.6.218): that count is the rest of
+%% the whole file, and it was taken at every `static' and `inline' of a file
+ccl_sto_words_of(T0, T1, Ws) :- ccl_sto_words_of(T0, T1, 0, Ws0), findall(w(W, L, I), member(w(W, L, I, _), Ws0), Ws).
+ccl_sto_words_of(T0, T1, _, []) :- ( T0 = [] ; T0 == T1 ), !.
+ccl_sto_words_of([tok(p, O, _)|T], T1, I, Ws) :- memberchk(O, ['(', '[', '{']), !, ccl_scan_group(T, 1, R), ccl_sto_words_of(R, T1, I, Ws).
+ccl_sto_words_of([tok(_, W0, L)|T], T1, I, Ws) :- ( ccl_sto_word_of(W0, W) -> Ws = [w(W, L, I, T)|Ws1], I1 is I + 1 ; Ws = Ws1, I1 = I ), ccl_sto_words_of(T, T1, I1, Ws1).
+ccl_sto_left(T0, T1, d(I, D), left(d(N, D))) :- !, ccl_sto_left(T0, T1, I, left(N)).
+ccl_sto_left(T0, T1, I, left(N)) :- ccl_sto_words_of(T0, T1, 0, Ws), memberchk(w(_, _, I, T), Ws), length(T, N).
 ccl_sto_word_of(W, W) :- memberchk(W, [typedef, extern, static, register, mutable, inline, '_Noreturn', '_Thread_local', '__thread', constexpr]), !.
 ccl_sto_word_of(auto, auto) :- ccl_lang(c), \+ ccl_c_at_least(23).
 ccl_sto_word_of(thread_local, W) :- ( ccl_lang(cpp) -> W = 'thread_local' ; W = '_Thread_local' ).
@@ -4676,9 +4683,9 @@ ccl_scan_group([tok(p, O, _)|T], D, R) :- memberchk(O, ['(', '[', '{']), !, D1 i
 ccl_scan_group([tok(p, O, _)|T], D, R) :- memberchk(O, [')', ']', '}']), !, ( D =:= 1 -> R = T ; D1 is D - 1, ccl_scan_group(T, D1, R) ).
 ccl_scan_group([_|T], D, R) :- ccl_scan_group(T, D, R).
 %% two storage classes, and a thread's object that is typedef's, auto's or register's
-ccl_sto_combos([w(A, LA, NA)|Cs], Ws) :- !, ccl_here(F, _), forall(( member(w(B, L0, N0), Ws), ( memberchk(w(B, L0, N0), Cs), B \== A, P = A, L = L0, N = N0 ; memberchk(B, ['_Thread_local', '__thread', thread_local]), memberchk(A, [typedef, auto, register]), ( N0 > NA -> P = B, L = LA, N = NA ; P = A, L = L0, N = N0 ) ) ),   % at the later of the two
-    ccl_refuse_on(F, L, ['cannot combine with previous \'', P, '\' declaration specifier'], left(N))).
-ccl_sto_combos(_, _).
+ccl_sto_combos([w(A, LA, NA)|Cs], Ws, T0, T1) :- !, ccl_here(F, _), forall(( member(w(B, L0, N0), Ws), ( memberchk(w(B, L0, N0), Cs), B \== A, P = A, L = L0, N = N0 ; memberchk(B, ['_Thread_local', '__thread', thread_local]), memberchk(A, [typedef, auto, register]), ( N0 < NA -> P = B, L = LA, N = NA ; P = A, L = L0, N = N0 ) ) ),   % at the later of the two
+    ( ccl_sto_left(T0, T1, N, Pl), ccl_refuse_on(F, L, ['cannot combine with previous \'', P, '\' declaration specifier'], Pl) )).
+ccl_sto_combos(_, _, _, _).
 %% each declarator's kind, fn or var, its name and its line; d(none, _, _) where the specifiers stand alone. A name bound to a register by GNU's asm is asm
 ccl_sto_declarators([tok(p, ';', L)|_], [d(none, none, L)]) :- !.
 ccl_sto_declarators(T, Ds) :- ccl_sto_declarator(T, K, N, L, R), ( ccl_sto_next(R, As, R1) -> true ; As = no, R1 = [] ), ( As == yes -> D = d(asm, N, L) ; D = d(K, N, L) ), Ds = [D|Ds1], ( R1 = [_|_] -> ccl_sto_declarators(R1, Ds1) ; Ds1 = [] ).
@@ -10080,8 +10087,10 @@ ccl_generic_pick(C, As, E) :-
         ccl_redef_ptr_quals(T2, PQ), member(assoc(T, X), As), ccl_type_canon(T, K), ccl_redef_ptr_quals(T, PQ) -> E = X   % an association's qualifiers kept: `const int' is never chosen (1.6.112), and a pointee pointer's (1.6.214)
     ;   ccl_lang(c), ccl_type_of(C, T0), T0 \== unknown, ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ccl_generic_under(T2, K, Ke),
         ccl_redef_ptr_quals(T2, PQ), member(assoc(T, X), As), ccl_generic_under(T, KT, KTe), Ke \== KTe, KT == K, ccl_redef_ptr_quals(T, PQ) -> E = X   % C: AN ENUM IS COMPATIBLE WITH ITS INTEGER TYPE (C17 6.7.2.2/4, 1.6.111)
-    ;   memberchk(default(X), As) -> E = X
+    ;   memberchk(default(X), As), \+ ccl_generic_unnamed(C) -> E = X
     ;   E = generic(C, As) ).
+%% ... an operand that names what nothing declares picks no `default' (1.6.214): `_Generic(nosuch, default: 2)' built as 2, the name unsaid
+ccl_generic_unnamed(C) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_type_of(C, T), _, fail), T == unknown, ck_sub_term(X, C), compound(X), X = id(N), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ ccl_declared(N, _), \+ ccl_enum_value(N, _), !.
 %% C'S _GENERIC OVER AN ENUM (1.6.111; C17 6.5.1.1/2, 6.7.2.2/4): a type's canon with an enum, at its top or under its pointers,
 %% replaced by the enum's integer type (ccl_enum_underlying/2, an unsigned int where no value is negative), and whether it had one:
 %% `_Generic(e, unsigned: 1, int: 2, default: 3)' of an `enum E { A, B }' is 1, as clang chooses, and `&e' an `unsigned *'; two
