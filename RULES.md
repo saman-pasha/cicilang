@@ -2626,15 +2626,6 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   constant expression` and `declared here`, a floating one none; a later declarator of a list, `long lg = 32, lh = 3;`,
   is the file's object in C too. Each
   was taken, the layout's alignment the value.
-- AN ALIGNMENT BY A LIBRARY'S ENUMERATOR, AND ONE BELOW THE TYPE'S OWN (1.6.196; C17 6.7.5/4, [dcl.align]/5, clang's
-  CheckAlignasUnderalignment; `ccl_align_enum_note/3`, `ccl_underaligned/1`, `dr_align_said/2`; `alignenum1.c`,
-  `alignunder1.c`, `alignunder2.cpp` in `test/c/group196/G`): the read has the header's enumerators and notes its word
-  with the unit, so a build that the store serves says it again -- `_Alignas(PTHREAD_MUTEX_ERRORCHECK_NP + 1) int b;`
-  built in the second build --; and `_Alignas(1) int a;` is `requested alignment is less than minimum alignment of 4 for
-  type 'int'`, of an object and a member, in C and C++: it was never said. AN INSTANCE'S, which a template's parameter
-  gives (`cpp_instance_align_check/1`, `ir_align_inst/1`; `aligninst1.cpp` to `aligninst4.cpp`): `alignas(N)` of a
-  member, of the class and of a function template's local over 5 is `requested alignment is not a power of 2` at the
-  template's line, where the instance was laid at 5.
 - THE INCLUDE PATH'S OTHER FLAGS AND THE ENVIRONMENT'S DIRECTORIES ARE CLANG'S (1.6.176; clang's driver addDirectoryList,
   InitHeaderSearch and CompilerInvocation's `-iprefix`; `bin/cicilang`'s `envdirs`, `wsr(DIR)` and `sysdir(DIR)`,
   `dr_sysroot_dir/2`, `dr_withsysroot/1`; fixtures `test/c/incdirs.c` and `test/c/incfw.c` over `test/c/incdirs/`, each
@@ -4091,14 +4082,19 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   in the program's own files): `expected "FILENAME" or <FILENAME>`, `missing '(' after '__has_include'` and `missing ')' ...` with its
   note, `expected '>'`, `empty filename`, and the condition goes on at the token that stopped it: `#if __has_include()` was false with
   no word, `#if __has_include(foo)` too, and `__has_include "stdio.h"` had another error. `hasinc1.c`. (1.6.218)
-- THE PROGRAM ENDS WHERE A FILE IS NOT FOUND (1.6.218; clang says nothing after a fatal error; `pp_cut/4`, `'$pp_cut'`,
-  `pp_after_cut/2`, `ccl_rc_cut_end/2`): at an #include or an #embed that finds no file, in the program's file or its own header, at
-  file scope or inside an item, the run reads no line more, an open #if and an open comment have no word, and the unit before it is
-  lowered for its words, each file's, before the fatal error with its macro notes. An item that is open there keeps the statements that
-  are whole; the words that wait for its end -- a missing return, an unused local, an undeclared label, a constant that a local does
-  not hold -- are not said (`'$ccl_cut_fn'`), and a list, a parameter list or a class of C++ that is open is left out. An own header's
-  lost every word before it, one inside an item was followed by the words of the rest of the file, and a missing #embed was an error
-  of this compiler's own. `embed3.c`, `cutinc1.c` to `cutinc5.cpp`. (1.6.218)
+- THE PROGRAM ENDS WHERE A FILE IS NOT FOUND (1.6.218; clang says nothing after a fatal error; `pp_cut/4`,
+  `'$pp_cut'`, `pp_after_cut/2`, `ccl_rc_cut_end/2`): at an #include or an #embed that finds no file, in the program's
+  file or its own header, at file scope or inside an item, the run reads no line more, an open #if and an open comment
+  have no word, and the unit before it is lowered for its words, each file's, before the fatal error with its macro
+  notes. An item that is open there keeps the statements that are whole; the words that wait for its end -- a missing
+  return, an unused local, an undeclared label, a constant that a local does not hold -- are not said
+  (`'$ccl_cut_fn'`), and a list, a parameter list or a class of C++ that is open is left out. An own header's lost
+  every word before it, one inside an item was followed by the words of the rest of the file, and a missing #embed was
+  an error of this compiler's own. `embed3.c`, `cutinc1.c` to `cutinc5.cpp`. A LIBRARY HEADER'S #include THAT IS LOST
+  cuts the unit at the program's own #include of the header by the same rule (1.6.196, `pp_miss_note/3`; the bullet of
+  its row `#missing`), and a body whose closing brace the directive follows with no token between says none of the
+  words that wait for its end (`dr_last_fn/2`): `test/c/group196/G/missinc3.c`, `missinc6.c` to `missinc9.c`.
+  (1.6.196, 1.6.218)
 
 - `#embed` BEFORE C23 AND IN C++ IS CLANG'S WARNING (1.6.196; `pp_embed_ext/1`): `#embed is a C23 extension [-Wc23-extensions]` at the
   directive, and in C++, C++26 too, `#embed is a Clang extension [-Wc23-extensions]`; nothing was said. `test/c/group196/A/pp2.c`,
@@ -5612,9 +5608,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A VECTOR'S ATTRIBUTE AMONG THE SPECIFIERS IS THEIR TYPE'S (1.6.196; GCC's manual, Attribute Syntax; clang's
   distributeTypeAttrs; `ccl_vec_specs/2`): `int __attribute__((vector_size(16))) *p` is a pointer to a vector and `int
   __attribute__((vector_size(8))) f(void)` returns one; the attribute waited for the declarator's type, which was no
-  plain one, and was dropped with no word. Clang's errors of an element that no vector has, of a count that is zero, no
-  multiple of the element or no constant, and of `ext_vector_type`'s are said (`ccl_vec_bad/4`), the attribute dropped.
-  `vec1.c` to `vec3.c`.
+  plain one, and was dropped with no word. Clang's errors of an element that no vector has, of a count that is zero,
+  no multiple of the element or no constant, and of `ext_vector_type`'s are said (`ccl_vec_bad/4`), the attribute
+  dropped. A count that no declaration has is `use of undeclared identifier`, a string's or a floating one's `requires
+  an integer constant`, of `ext_vector_type` too, and an attribute after a struct's definition is the type's own,
+  which has none, and says nothing. A count or an element that a template's parameter gives is not asked. `vec1.c` to
+  `vec3.c`; `test/c/group196/G/vecspec1.c`, `vecbad01.c` to `vecbad14.c`, `vecbad20.cpp`.
 - C++'S `init_priority` ON WHAT IT IS NOT FOR (1.6.196; clang's handleInitPriorityAttr; `ccl_initprio_check/2`): an
   object that is no class's or stands in a function, a priority that the implementation keeps, 100 and below, and one
   past 65535 are clang's errors, the attribute dropped. `initprio1.cpp`.
@@ -5897,16 +5896,6 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   expression and its second a type (`ccl_postfix_p`; it was a trait of types). The attribute was dropped and the vector
   was its element: `v4si c = a + b` added two ints. Reader 133. `test/c/run/vector.c`, `test/cpp/run/vector.cpp`.
   (0.162)
-- ... AMONG THE SPECIFIERS IT IS THE BASE TYPE'S (1.6.196; GCC's manual, Attribute Syntax; `ccl_vec_open/2`,
-  `ccl_vec_specs/3`; `vecspec1.c` in `test/c/group196/G`): `int __attribute__((vector_size(16))) a, b, *p;` is two
-  vectors and a pointer to one, and a type name has one, `(int __attribute__((vector_size(16)))){1, 2, 3, 4}`. The note
-  was the first declarator's, and none of a pointer's or a type name's: b was an int with no word.
-- A VECTOR TYPE'S FAULTS ARE CLANG'S WORDS (1.6.196; Sema::BuildVectorType, BuildExtVectorType; `ccl_vec_fault/4`;
-  `vecbad01.c` to `vecbad14.c`, `vecbad20.cpp`): `invalid vector element type 'S'`, `zero vector size`, `vector must
-  have non-negative size`, `vector size not an integral multiple of component size`, `vector size too large`,
-  `vector_size attribute requires an integer constant` and an undeclared count, in C and C++. Each was taken with no
-  word, the type its element's. A count or an element that a template's parameter gives is not asked; an attribute after
-  a struct's definition that no declarator follows says nothing.
 - AN EXT VECTOR'S SWIZZLE IS CLANG'S (1.6.165; clang's ExtVectorElementExpr; `ccl_ext_swizzle/4`, `ccl_member_type/3`,
   `ir_ext_swizzle/4`): `v.x`, `v.wzyx`, `v.s3`, `v.hi` over a vector of `ext_vector_type` name its elements -- x, y, z and w or
   r, g, b and a, the first four, not mixed; s or S and a hex digit each, any element; lo, hi, even and odd, a half of an even
@@ -6199,11 +6188,18 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_bit_member/1`): `sizeof(s.a)`, `_Alignof(s.a)` and C's `typeof(s.a)` over a member of three bits are `invalid application of
   'sizeof' to bit-field`, wherever they stand; each was its type's. A file's `int *p = &s.a;` is `address of bit-field requested`, as a
   function's is (`ir_gconst/3`). `bitsize1.c`, `bitsize2.cpp`, `bitaddr1.c`.
-- AN ALIGNMENT LESS THAN THE TYPE'S OWN (1.6.214; C17 6.7.5/5, [dcl.align]/5; clang's CheckAlignasUnderalignment; `ccl_alignas_least/2`): the
-  greatest of a declaration's `_Alignas` and `alignas` over an object or a member, a pointer's by the pointer, is `requested alignment is
-  less than minimum alignment of 4 for type 'int'` at the last one's line where it is less; it was taken and ignored. GNU's `aligned` may be
-  less (`ccl_alignas_at/2` notes the specifier's alone, with its line); a value that is no power of two and zero have
-  their own rules. A class's own `struct alignas(1) S` is not asked yet. `alignless1.c` to `alignless3.c`, `alignless4.cpp`, `alignless5.c`, `alignless6.cpp`.
+- AN ALIGNMENT LESS THAN THE TYPE'S OWN (1.6.214; C17 6.7.5/5, [dcl.align]/5; clang's CheckAlignasUnderalignment;
+  `ccl_alignas_least/2`): the greatest of a declaration's `_Alignas` and `alignas` over an object or a member, a
+  pointer's by the pointer, is `requested alignment is less than minimum alignment of 4 for type 'int'` at the last
+  one's line where it is less; it was taken and ignored. GNU's `aligned` may be less (`ccl_alignas_at/2` notes the
+  specifier's alone, with its line); a value that is no power of two and zero have their own rules. A class's own
+  `struct alignas(1) S` is not asked yet. `alignless1.c` to `alignless3.c`, `alignless4.cpp`, `alignless5.c`,
+  `alignless6.cpp`; `test/c/group196/G/alignunder1.c`, `alignunder2.cpp`. The words of an alignment by a library's
+  enumerator, `_Alignas(PTHREAD_MUTEX_ERRORCHECK_NP + 1)`, are said again by a build that the store serves
+  (`alignenum1.c`). AN INSTANCE'S, which a template's parameter gives (1.6.196; `cpp_inst_member_fault/3`,
+  `ir_align_inst/1`; `aligninst1.cpp` to `aligninst4.cpp`): `alignas(N)` of a member, of the class and of a function
+  template's local over 5 is `requested alignment is not a power of 2` at the template's line with clang++'s notes of
+  the instance, where the instance was laid at 5. (1.6.196, 1.6.214)
 - FOUR FORMS THAT THE READ TOOK OR STOPPED AT (1.6.214): a block's `_Thread_local int k;` with no `static` and no `extern`, and `__thread` in
   C++ too, is `'_Thread_local' variables must have global storage` (`ccl_sto_fault/7`; C17 6.7.1/3), taken before; `struct;` and `union;`
   are `declaration of anonymous union must be a definition` with `declaration does not declare anything`, a syntax error before; GNU's
@@ -6825,14 +6821,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   holds. A NET FOUND IT: the nets of 1.6.169's attribute words said the lowering's word of a function where the
   attribute stood on its last parameter. `test/c/paramattrs.c`: clang's words, the symbols' kinds by `nm` and the
   program's run (a driver check).
-- ... AND THREE NOTES THAT WERE TAKEN WHERE CLANG TAKES NONE (1.6.169): `deprecated` WITH ARGUMENTS THAT ARE NO STRINGS,
-  `deprecated(1)` and `deprecated("s", 1)`, is clang's `expected string literal as argument of 'deprecated' attribute`,
-  and the attribute is dropped -- the name was deprecated here, and a use of it said so (`ccl_deprecated_taken/1`; a
-  message in pieces, `deprecated("a" "b")`, is taken whole, `ccl_dep_msg/4`); A VECTOR'S COUNT THAT IS A STRING OR A
-  FLOATING NUMBER, `vector_size("s")`, is no vector type, where the lowering refused the type with `not lowered yet`
-  (`ccl_vec_note/2`; clang's words of it since 1.6.196, `ccl_vec_fault/4`);
-  `gnu_inline` IN A BODY is no attribute of the body's function, `void k(void) { float * __attribute__((gnu_inline)) v =
-  0; }` said `'gnu_inline' attribute requires function to be marked 'inline'` of k (`ccl_gnu_inline_saved/1`).
+- ... AND THREE NOTES THAT WERE TAKEN WHERE CLANG TAKES NONE (1.6.169): `deprecated` WITH ARGUMENTS THAT ARE NO
+  STRINGS, `deprecated(1)` and `deprecated("s", 1)`, is clang's `expected string literal as argument of 'deprecated'
+  attribute`, and the attribute is dropped -- the name was deprecated here, and a use of it said so
+  (`ccl_deprecated_taken/1`; a message in pieces, `deprecated("a" "b")`, is taken whole, `ccl_dep_msg/4`); A VECTOR'S
+  COUNT THAT IS A STRING OR A FLOATING NUMBER, `vector_size("s")`, is no vector type, where the lowering refused the
+  type with `not lowered yet` (`ccl_vec_note/2`; clang's words of it since 1.6.196, `ccl_vec_bad/4`); `gnu_inline` IN
+  A BODY is no attribute of the body's function, `void k(void) { float * __attribute__((gnu_inline)) v = 0; }` said
+  `'gnu_inline' attribute requires function to be marked 'inline'` of k (`ccl_gnu_inline_saved/1`).
   `test/c/depargs.c`, `paramattrs.c` (the driver checks).
 - A BLOCK'S TYPEDEF WITH AN ALIGNMENT IS READ, AND GNU'S ATTRIBUTES BEFORE A LABEL'S NAME (1.6.169; `ccl_block_item//3`,
   `ccl_label_lead//0`): `void f(void) { typedef float v[3] __attribute__((aligned(32))); }` was `syntax error: could not
@@ -10435,16 +10431,6 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   over with no word, and the file built where nothing used what the lost header declares. ITS #error (C17 6.10.5) IS THE
   BUILD'S by the same row: it ended the header's run with no word. The stop was held against clang over 213 headers of
   this box, one at a time, with no false one.
-- ... AND WHAT STANDS BEFORE THE LOST #include IS CHECKED, ITS WORDS SAID (1.6.196; clang's parser is done with a
-  declaration when its preprocessor meets the directive after it; `pp_fatal_stop/1`, `'$pp_cut'`, the driver's
-  `dr_words_before/2`; `missinc3.c`, `missinc6.c` to `missinc9.c`): `static char c = 300;` before the #include says its
-  -Wconstant-conversion word, then the fatal error, in the file, in the program's own header and in a library's. Where
-  the driver asks it, the file's run ends at the directive, the rest of its lines and its includers' dropped, the unit
-  read so far is checked and lowered for its words alone, its IR kept nowhere, and the fatal error follows. A function
-  whose closing brace the directive follows with no token between says none of the words that clang holds to its body's
-  end (`'$ir_cut_fn'`), since the parser asks for the next token as it takes the brace, and what is said at a unit's end
-  is not said. An #include inside an item stops the read as before, and so do the doors, which throw. The read stopped
-  at the directive, and the words before it were lost.
 - ... AND UNDER -E (1.6.179; `pp_do_include/6`'s branch of `'$pp_e_top'`; the driver gate's check over five forms): a header of the
   program's own -- by the file's #include, two levels down, by `-include` and by `-imacros` -- whose #include finds nothing is
   clang's `fatal error: 'X.h' file not found` at the header's line, and an angle #include of a file beside it the angled
@@ -12042,8 +12028,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   and the implicit constructor made for a constructing member do not count. A constructor template, a virtual function
   or a virtual base excludes it. (0.84, 0.100)
 - C++20'S PARENTHESIZED AGGREGATE INITIALIZATION ([dcl.init.general]/16.5, /16.6.2.2; P0960; 0.197;
-  `cpp_paren_aggregate/2`): where no constructor is viable and the destination is an aggregate -- an aggregate class, a
-  plain struct or union, an array -- a parenthesized expression-list initializes it as the braced list of its values
+  `cpp_paren_aggregate/2`): where no constructor is viable and the destination is an aggregate -- an aggregate class,
+  a plain struct or union, an array -- a parenthesized expression-list initializes it as the braced list of its values
   does: each element copy-initialized from its value in order, the rest from their default member initializers or
   value-initialized, an array of unknown bound as many elements as values. An aggregate's only constructors are the
   implicit copy and move, viable for ONE value of its own class or of a class derived from it (`cpp_aggregate_args/2`,
@@ -12052,68 +12038,42 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   refused `no_constructor` at too), a namespace-scope object (`cpp_paren_agg_vars/2`), a member initializer of an
   aggregate class (`: q(3, P(4, 5))`) or of an anonymous union's member (`std::optional<P> o(std::in_place, 1, 2)`),
   `new` and placement new (`v.emplace_back(12, 13)`, `std::make_unique<P>(1, 2)`; braces and parentheses are one node
-  after `new`, so `new Q{1}` over an aggregate class was refused `no_constructor(Q, 1)` at every level until 0.197), and
-  the traits (`cpp_agg_constructible/2`). A value that cannot be typed is no aggregate's. Narrowing is allowed, as in
-  parentheses; brace elision is not asked of a valid program. BELOW C++20 IT IS NONE (1.6.89; `cpp_paren_agg_early/3`,
-  `cpp_agg_name/2`): an aggregate's object from parenthesized values in the program's code, a local's and a global's, `B
-  b(1, 2.5);`, is clang++'s `no matching constructor for initialization of 'B'` at the declaration's line, by a class's
-  name or a plain struct's or union's tag -- it was `not lowered yet: expr(ctor(...))` --; a copy from the class's own
-  value is a constructor's. `parenaggr.cpp`, `parenaggr2.cpp` (C++20). A MEMBER'S AND A BASE'S TOO (1.6.196;
-  `cpp_paren_agg_inits/3`), `M() : m(9, 8) {}` and `B() : S(9, 8) {}`, at the initializer's line: the member was built
-  with the values, and the base was `not lowered yet: base_constructor('S')`. The reader notes of a mem-initializer's
-  list of several values which it was, braces or parentheses (`ccl_einit_note/4`, `'$ccl_minits'`), and the note
-  nearest the constructor's line whose values are these answers; one value in braces bears its mark. A tie is braces.
-  clang++'s note of each implicit constructor follows, the default one's among them where the class writes none, a plain
-  struct's too (`cpp_rc_cands/3`).
-- A MEMBER'S AND A BASE'S BRACED LIST OVER AN AGGREGATE CLASS IS THE OBJECT'S LIST ([dcl.init.list]/3.4,
-  [class.base.init]/7; 1.6.196; `cpp_list_member/1`, `cpp_base_list/3`, `cpp_braced_args/3`'s first clause,
-  `cpp_member_inits/6`'s two list clauses): `struct S { int a, b, c, d; int f(); }; struct M { S m; M() : m{ 9, 8, 7, 6 }
-  {} };` WAS BUILT WITH m NEVER SET, AND NO WORD, at every level below C++20, since the clause of several values asked
-  C++20 alone; `m{ k }` was `no viable overloaded '='`, the one item assigned, `m({ 4, 7 })` too, and `B() : S{ 5, 6 }`
-  `base_constructor('S')`. The class is one that writes no constructor, not the library's, or a plain struct;
-  a value of the class itself is its copy, `v{ w }` and `v({ w })`. `test/c/group196/G/agglist1.cpp`, `agglist5.cpp` and
-  `agglist6.cpp`, clang++'s output, and `agglist3.cpp` and `agglist4.cpp`, its words. A second base's list is its own
-  too, and an array member's elements have their braces elided, `s{ 1, 2, 3, 4 }` over `S s[2]` (`cpp_elems_elided/4`),
-  each item given to an element until then, `no viable overloaded '='`. `agglist7.cpp`.
+  after `new`, so `new Q{1}` over an aggregate class was refused `no_constructor(Q, 1)` at every level until 0.197),
+  and the traits (`cpp_agg_constructible/2`). A value that cannot be typed is no aggregate's. Narrowing is allowed, as
+  in parentheses; brace elision is not asked of a valid program. BELOW C++20 IT IS NONE (1.6.89;
+  `cpp_paren_agg_early/3`, `cpp_agg_name/2`): an aggregate's object from parenthesized values in the program's code, a
+  local's and a global's, `B b(1, 2.5);`, is clang++'s `no matching constructor for initialization of 'B'` at the
+  declaration's line, by a class's name or a plain struct's or union's tag -- it was `not lowered yet:
+  expr(ctor(...))` --; a copy from the class's own value is a constructor's. `parenaggr.cpp`, `parenaggr2.cpp`
+  (C++20). A MEMBER'S AND A BASE'S TOO (1.6.196; `cpp_paren_init_line/3`), `M() : m(9, 8) {}` and `B() : S(9, 8) {}`,
+  at the initializer's line: the member was built with the values, and the base was `not lowered yet:
+  base_constructor('S')`. The reader notes each parenthesized mem-initializer's name and line below C++20
+  (`ccl_einit_note/4`, `'$ccl_minits'`). clang++'s note of each implicit constructor follows, the default one's among
+  them where the class writes none, a plain struct's too (`cpp_rc_cands/3`).
 - `T({ a, b })` OF AN AGGREGATE IS THE COPY OF `T{ a, b }` ([dcl.init.general]/16.6.2, [over.best.ics]/4; 1.6.196;
-  `cpp_paren_list/2`): the list makes the parameter of T's copy or move constructor, and the copy is elided. A local, a
-  static one, a global, a functional cast and a new-expression are read as the braced form, a designator among the
-  items too where no `new` stands; the list was the first member's, `excess elements in scalar initializer`, or `not
-  lowered yet: statement`. BY A TEMPLATE'S PARAMETER TOO, `X({ a, b })`, and `X{ { a, b } }` and `X{ k }` over an
-  aggregate are its braced form there, `not lowered yet: expr(init(...))` and `no conversion from 'int' to 'S'` until
-  then. `agglist2.cpp`, at C++17 and C++20, and `agglist8.cpp`.
-- THE BRACES OF AN ANONYMOUS STRUCT IN ITS HOLDER'S LIST ([dcl.init.aggr]/5, /14; an anonymous struct is GNU's; 1.6.196;
-  `cpp_anon_braces/2` and its `cpp_ab_*` helpers, before the classes are registered, in a unit whose read met such a
-  struct, `'$ccl_anonst'`): `struct S { int a; struct { int b, c; }; int d; }; S s = { 1, { 3, 4 }, 5 };` gives b 3 and c
-  4. The anonymous struct's members stand among the class's own (`cpp_norm_members_/3`), so the inner list was b's,
-  `excess elements in scalar initializer`, and WITH ONE ITEM INSIDE IT WAS BUILT WRONG, `{ 1, { 3 }, 5 }` giving c the 5
-  and d 0. The list is written as the members are, `{ 1, 3, 4, 5 }`, with a member's default initializer or `{}` for each
-  that the inner list gives nothing where an item follows; a default that names something is `anonymous_struct_default`,
-  since the list's place is not the class's scope. The sites that the tree names a type for: an object's, an array's, a
-  member's default initializer, a mem-initializer's in the class and out of it, a functional cast's, a new-expression's
-  and a return's. The sites whose type the desugaring knows (`cpp_ab_here/3`): an argument's, for an overload's fit, its
-  word and its value, and an assignment's. A base is a member before the class's own, an anonymous union one member.
-  `'$cpp_ab'` holds each class, typedef, alias and using-declaration by its path, a block's own while the block is
-  walked; a name is looked up from the walk's path outward, then through a using-directive; at a typed site by the last
-  of its path, a local class by its bare name. Two classes of the name that take the list otherwise are refused,
-  `anonymous_struct_list` -- at a typed site the one whose members' names the class has is taken first, in their order
-  (`cpp_ab_pick/3`) --. A designator inside the braces, `{ 1, { .c = 7 }, 5 }`, gives its member (`cpp_ab_named_items/3`).
-  One item too many is clang++'s word at the list's line. `anonbr1.cpp` to `anonbr13.cpp`.
-- AN UNNAMED BIT-FIELD IS NO ELEMENT OF AN AGGREGATE ([dcl.init.aggr]/2; 1.6.196; `cpp_agg_parts/3`, `cpp_init_convs/3`,
-  `cpp_agg_written_call/3`): `P p = { 1, &k };` over `struct P { int a; int : 8; int *b; }` held `&k` to the bit-field's
-  int, `cannot initialize a member subobject of type 'int' with an rvalue of type 'int *'`, a reference member after one
-  was said to bind a temporary, and an overload's fit refused the list. The bound of an anonymous struct, which stands
-  among a class's members as such a field (`cpp_anon_bounds/2`), is none either. `test/c/group196/G/unnamedbf1.cpp` to
-  `unnamedbf4.cpp`.
-- AN EMPTY BASE'S ITEM IN A NESTED LIST ([dcl.init.aggr]/4.2; 1.6.196; `cpp_nested_bases/3`, `cpp_bases_deep/3`,
-  `cpp_bases_members/3`): `H h = { { {}, 6, 7 }, 8 };` over `struct V : E { int x, y; }; struct H { V v; int z; };` gave
-  `h.v.x` the base's `{}` -- `excess elements in struct initializer`, AND WITH ONE ITEM FEWER A WRONG VALUE WITH NO WORD,
-  `hf({ { {}, 6 }, 8 })` x 0 and y 6 --: only the outermost list of a local dropped the item (0.121). Each nested list
-  drops it once, where the desugaring takes the list as it is written: a local's, a global's -- its outermost one too,
-  beside a base with storage --, a mem-initializer's, whose class's bases with storage are its first members there
-  (`cpp_agg_with_bases/3`), an array's elements', an argument's, a cast's, a new-expression's, an assignment's and a
-  run-time initialization's, a plain union's first member's and an initializer_list's items'. A list that elides a
-  record's braces before a nested one is left as it is. `test/c/group196/G/aggbase1.cpp` to `aggbase4.cpp`.
+  `cpp_paren_list/2`, `cpp_paren_list_vars/2`): the list makes the parameter of T's copy or move constructor, and the
+  copy is elided. A local, a static one, a global, a functional cast and a new-expression are read as the braced form,
+  a designator among the items too where no `new` stands; the list was the first member's, `excess elements in scalar
+  initializer`, or `not lowered yet: statement`. BY A TEMPLATE'S PARAMETER TOO, `X({ a, b })`, and `X{ { a, b } }` and
+  `X{ k }` over an aggregate are its braced form there, `not lowered yet: expr(init(...))` and `no conversion from
+  'int' to 'S'` until then. `agglist2.cpp`, at C++17 and C++20, and `agglist8.cpp`.
+- AN UNNAMED BIT-FIELD IS NO ELEMENT OF AN AGGREGATE ([dcl.init.aggr]/2; 1.6.196; `cpp_agg_parts/3`,
+  `cpp_init_convs/3`, `cpp_agg_written_call/3`): `P p = { 1, &k };` over `struct P { int a; int : 8; int *b; }` held
+  `&k` to the bit-field's int, `cannot initialize a member subobject of type 'int' with an rvalue of type 'int *'`, a
+  reference member after one was said to bind a temporary, and an overload's fit refused the list. The bound of an
+  anonymous struct, which stands among a class's members as such a field (`cpp_anon_bounds/2`), is none either.
+  `test/c/group196/G/unnamedbf1.cpp` to `unnamedbf4.cpp`. A LIST MADE POSITIONAL HAS NO PLACE FOR ONE EITHER (1.6.196;
+  C17 6.7.9/9; `ccl_init_named/3`, `ir_io_next/3`): `struct { int a; long : 0; int b, d; } g = { 1, 2, .d = 4 };` at
+  file scope, in C and C++, was `excess elements in struct initializer` and its d zero, and an item after a designator
+  into an anonymous struct was the bit-field's. `bfdesig1.c`, `bfdesig2.c`.
+- A REFERENCE MEMBER THAT NO ITEM GIVES IS REFUSED IN AN OBJECT OF FILE SCOPE AND IN A DESIGNATED LIST TOO
+  ([dcl.init.aggr]/5; 1.6.196; `cpp_agg_placed/4`, `cpp_default_objects/4`): `R q{ 1 };` over `struct R { int a; int
+  &r; };` at file scope, whose members the run time binds, and `R x{ .a = 1, .c = 3 };` were built, the reference
+  bound to nothing; clang++'s `reference member of type 'int &' uninitialized` with its note.
+  `test/c/group196/G/refagg1.cpp` to `refagg3.cpp`.
+- A STRUCT OF NO TAG HAS NO NAME TO BE INCOMPLETE (1.6.196; `ir_cpp_tag_spelled/2`): `struct W { div_t q; struct { int
+  a, b; }; };` was `field has incomplete type 'div_t'`, the C library's struct of no tag taken for the program's own
+  of none. `test/c/group196/G/anonbr16.cpp`.
 - A BRACED LIST ASSIGNED TO A PLAIN STRUCT OR UNION ([expr.assign]/8; 1.6.196; `cpp_expr/3`'s clause of `cpp_plain_aggregate/1`):
   `y = { 1, 2 };` is `y = P{ 1, 2 }`, a class's since 0.132; it was `not lowered yet: expr(init(...))`, through a
   pointer, a reference and an element too. `plainassign1.cpp`.
@@ -13145,7 +13105,7 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A DEFAULTED FRIEND `operator<=>` (1.6.196; [class.compare.default]; `cpp_friend_item/3`, `cpp_ordering_body/4`;
   `friendcmp1.cpp` in `test/c/group196/G`) answers the members' first difference, as a defaulted member's does, and
   brings a friend `==` where the class has none of its own; it was dropped, and `a < b` was `no_operator(==)`. WITHOUT
-  `<compare>` A `<=>` IS REFUSED ([expr.spaceship]/8; `cpp_scalar_ordering/3`, `cpp_defaulted_ordering/5`;
+  `<compare>` A `<=>` IS REFUSED ([expr.spaceship]/8; `cpp_scalar_ordering/3`, `cpp_defaulted_ordering/4`;
   `cmpnone1.cpp` to `cmpnone4.cpp`): `cannot default 'operator<=>' because type 'std::strong_ordering' was not found;
   include <compare>`, and `cannot use builtin operator '<=>' ...` of two scalars; each was an int since 0.42. A result
   that is written, `int operator<=>(const P &) const = default;`, is said nothing of.
@@ -13344,19 +13304,31 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   'Q<R>' in earlier return statement`. The lists' topic `friendauto`. (1.6.214)
 - A CLASS WITH A BASE THAT HAS BYTES IS NOT EMPTY, WHICHEVER BASE THAT IS (the ABI's 2.2; 1.6.214; `cpp_empty_class/1`): `struct Im : L0, L1 {}; struct Tu : Im { int z; };` over an empty L0 laid z
   over L1's member, with no word: the first base alone was asked. The lists' topic `emptylater`. (1.6.214)
-- AN EMPTY BASE'S ITEM OF A BRACED LIST IS DROPPED AT EVERY LEVEL OF THE LIST, A GLOBAL'S AND A STATIC LOCAL'S TOO ([dcl.init.aggr]/4; 1.6.214; `cpp_list_sans_empty/4`, `cpp_lse/4`): `Im g{{}, {1}};`
-  and `M m{{{}, {1}}, 3};` were `excess elements in struct initializer`. A member whose braces are elided takes its elements' literals; a base that constructs is made with no item. In a run-time
-  global's list, a return's, an argument's, a temporary's and a new-expression's too; each list once, since a second walk would drop a later base's. The lists' topic `aggempty`. (1.6.214)
+- AN EMPTY BASE'S ITEM OF A BRACED LIST IS DROPPED AT EVERY LEVEL OF THE LIST, A GLOBAL'S AND A STATIC LOCAL'S TOO
+  ([dcl.init.aggr]/4; 1.6.214; `cpp_list_sans_empty/4`, `cpp_lse/4`): `Im g{{}, {1}};` and `M m{{{}, {1}}, 3};` were
+  `excess elements in struct initializer`. A member whose braces are elided takes its elements' literals; a base that
+  constructs is made with no item. In a run-time global's list, a return's, an argument's, a temporary's and a
+  new-expression's too; each list once, since a second walk would drop a later base's. A plain union's first member's
+  list, a functional cast's by a class's name or by its type, a placement new's, an array's new-expression's, an
+  assigned list's, a plain struct member's and an initializer_list's items' too (1.6.196). The lists' topic
+  `aggempty`; `test/c/group196/G/aggbase1.cpp` to `aggbase4.cpp`. (1.6.196, 1.6.214)
 - AN EMPTY FIRST BASE IS INITIALIZED THROUGH A POINTER OF ITS OWN TYPE (1.6.214; `cpp_first_base_call/5`): `Leaf<0, Empty>{e}` beside `Leaf<1, int>{x}`, each with a member `v`, was `member 'v' found
   in multiple base classes of different types`. The lists' topic `emptyinit`. (1.6.214)
 - A CONSTANT EVALUATION READS A BASE SUB-OBJECT OF A FILE'S AND OF A BLOCK'S OBJECT ([expr.const]; 1.6.214; `cpp_eval_type_of/3`): `g(d)` of
   `constexpr char g(const B &l)` over `struct D : A, B` read A's members, and `constexpr const B &r = k;` was no constant. The lists' topic `evalbase`. (1.6.214)
 - A TRAILING RESULT STANDS IN A POINTER'S AND A REFERENCE'S DECLARATOR AND IN A TYPE'S NAME ([dcl.fct]/2; 1.6.214; `ccl_ptr_trailing//3`): `auto (*p)(int) -> int = f;`, `using F = auto(int) -> int;`
   and `R<auto(char) -> long>` were `expected unqualified-id`. The lists' topic `ptrtrail`. (1.6.214)
-- AN ANONYMOUS STRUCT'S BRACES IN A LIST ARE ITS OWN, THOUGH ITS MEMBERS ARE ITS CLASS'S ([dcl.init.aggr]/4; 1.6.214; `cpp_note_anon_grps/2`, `cpp_lse_mem/5`, `cpp_grp_values/3`): `W y{1, {2}, 4}` over
-  `struct W { int t; struct { int c, d; }; int e; int sum() const; };` gave d the 4 and left e zero, with no word; a plain struct of C's words had it right. '$cpp_anon_grp'(C, First, K) keeps where each
-  such struct begins and how many members it has; a list that the lowering takes names the member after the struct, one made member by member has a hole at each member with no item. The lists'
-  topic `anonbrace`. (1.6.214)
+- AN ANONYMOUS STRUCT'S BRACES IN A LIST ARE ITS OWN, THOUGH ITS MEMBERS ARE ITS CLASS'S ([dcl.init.aggr]/4; 1.6.214;
+  `cpp_note_anon_grps/2`, `cpp_lse_mem/5`, `cpp_grp_values/3`): `W y{1, {2}, 4}` over `struct W { int t; struct { int
+  c, d; }; int e; int sum() const; };` gave d the 4 and left e zero, with no word; a plain struct of C's words had it
+  right. '$cpp_anon_grp'(C, First, K) keeps where each such struct begins and how many members it has; a list that the
+  lowering takes names the member after the struct, one made member by member has a hole at each member with no item.
+  AN ASSIGNED LIST, AN ARGUMENT'S AND THE FAULTS OF AN AGGREGATE'S ITEMS ARE HELD TO THE MEMBERS SO TOO (1.6.196;
+  `cpp_list_grouped/3`, `cpp_agg_placed/4`): `s = { 1, { 2 }, 4 };` was `no viable overloaded '='` and an overload `no
+  matching function`. An item past the anonymous struct's own members is clang++'s `excess elements in struct
+  initializer` (`cpp_lse_mem/5`'s `'$end'`), where it was the next member's with no word; a pointer or a reference
+  member stands in it as elsewhere. The lists' topic `anonbrace`; `test/c/group196/G/anonbr1.cpp` to `anonbr15.cpp`.
+  (1.6.196, 1.6.214)
 - A FUNCTION DECLARED AGAIN THROUGH A TYPEDEF IS ONE FUNCTION TO THE RANKS OF ITS CALL ([dcl.fct]/5; 1.6.214; `cpp_twin_ambiguous/4`, `cpp_rank_ambiguous/4`): `int mine(size_t n);` and `int
   mine(unsigned long n) { ... }` were `call to 'mine' is ambiguous` since overloads that are only declared are asked too. The lists' topics `typedefdup`, `clink`, `cppdep`. (1.6.214)
 - A PLAIN POINTER THAT A LITERAL GIVES THE RECORD THAT A POINTER NAMES IS A STORE INTO THAT MEMBER TO THE SAFE PART (1.6.214;
@@ -13966,8 +13938,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`'$cpp_make'(Place, T, E)`), so an item `D{63}` is the member, where it was a temporary that died at once; a member
   of any class given a prvalue of the class is that prvalue (`cpp_own_item/2`). `S{}` and `S()` over a base with no
   constructor are zero, which left garbage with no word. Parentheses over an aggregate are C++20's: below it `: p(1,
-  2)` and `: B(3)` are clang++'s `no matching constructor for initialization of 'P'`, which built. Fixtures
-  `agginit1.cpp` to `agginit5.cpp`. (1.6.196)
+  2)` and `: B(3)` are clang++'s `no matching constructor for initialization of 'P'`, which built. A list of several
+  values left the member never set, with no word, below C++20. The copy of a list's object, `m({ 4, 7 })` and `V({
+  "b", 2 })` of a base, is the list, and a value of the class in it, `v({ w })`, its copy, a base's too.
+  An array member's elements have their braces elided, `s{ 1, 2, 3, 4 }` over `S s[2]`. Fixtures
+  `agginit1.cpp` to `agginit5.cpp`; `test/c/group196/G/agglist1.cpp`, `agglist3.cpp` to `agglist7.cpp`. (1.6.196)
 - BRACES AROUND ONE VALUE OF THE AGGREGATE ITSELF ARE THE VALUE (1.6.196; [dcl.init.list]/3.2, CWG 1467;
   `cpp_own_brace_vars/3`, `cpp_temp_copy/2`): `P q{p};`, `P q = {mk()};`, `P{p}`, `new P{p}`, `{{p},
   q}` in an array and `: b{x}` over an aggregate class and a plain struct were the first member's item, `assigning to
@@ -21211,11 +21186,6 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   name's type; `size_t`, `uint32_t`, `ptrdiff_t`, `time_t`, `int8_t`, `tm`, `max_align_t` and `FILE` are one type with
   std::'s in a specialization, an overload, an instance's statics and a container's argument, the headers in either
   order: `typekey1.cpp`, `typekey2.cpp` in `test/c/group196/G`, and two units of the two orders share their instances.
-- A CLASS TEMPLATE'S PACK IS ONE ARGUMENT TOO (1.6.196; Itanium 5.1.5.4; `cpp_ita_pack_split/5`; `packsym1.cpp` in
-  `test/c/group196/G`): `Tup<int, char>` of `template <class... Ts> struct Tup` is `3TupIJicEE`, `Tup<>` `3TupIJEE`, a
-  value pack's `3SeqIJLi1ELi2EEE`, and in a pattern's words `3TupIJDpT_EE` and `3SeqIJXspT_EEE`. The arguments stood
-  bare, `3TupIicE`, in every member's symbol, the type information's and a function's over one, and no unit of clang++'s
-  met them.
 - A member is `_ZN [K] <class chain> <member> E <parameters>`, `K` for a const method; a constructor is `C1`, a
   destructor `D1` (`cpp_ita_member_name`). An operator has the ABI's code (`cpp_ita_op`: `rs`, `ls`, `pL` ...), the
   unary one with no parameter (`cpp_ita_unary`). (0.73, 0.75)
@@ -21323,11 +21293,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `st` or `sz`, an unresolved name its source name (`cpp_ita_expr/5`); any other form is spelled by no clause, and the
   name keeps this compiler's. `localnames.cpp`. (0.236)
 - A CLASS TEMPLATE'S ARGUMENTS FOR ITS PARAMETER PACK ARE ONE ARGUMENT, `J ... E` (1.6.214; Itanium 5.1.5.4
-  <template-arg>; `cpp_ita_packed/3`): `R<int, char>` of `template <class... U> struct R` is `1RIJicEE`, std::tuple<int,
-  char> `NSt3__15tupleIJicEEE` and std::variant<int, long> `NSt3__17variantIJilEEE`; each was `1RIicE`, so a function
-  over a tuple or a variant that a unit of clang++ defines was an undefined symbol at the link. The instance keeps its
-  arguments in a row, and the template's own list says where the pack begins. `friendsym1.cpp` of `test/c/group196/E`
-  calls them by asm labels. (1.6.214)
+  <template-arg>; `cpp_ita_packed/3`): `R<int, char>` of `template <class... U> struct R` is `1RIJicEE`,
+  std::tuple<int, char> `NSt3__15tupleIJicEEE` and std::variant<int, long> `NSt3__17variantIJilEEE`; each was
+  `1RIicE`, so a function over a tuple or a variant that a unit of clang++ defines was an undefined symbol at the
+  link. The instance keeps its arguments in a row, and the template's own list says where the pack begins.
+  `friendsym1.cpp` of `test/c/group196/E` calls them by asm labels, and `test/c/group196/G/packsym1.cpp` a value
+  pack's, `3SeqIJLi1ELi2EEE`, an empty one's, `3TupIJEE`, a member template's and those of a pattern's words,
+  `3TupIJDpT_EE` and `3SeqIJXspT_EEE`. (1.6.196, 1.6.214)
 - AN ADDRESS AS A TEMPLATE ARGUMENT IS SPELLED (0.236; Itanium 5.1.5.4 <expr-primary>; `cpp_ita_value/3`,
   `cpp_ita_extname/2`): `XadL_Z1gEE` for `&g`, `XadL_ZN2ns1hEEE` for `&ns::h`, a function by its encoding,
   `XadL_Z2fnvEE`, named bare or by its address, a reference parameter's object `L_Z1gE`, a null pointer `L <its
@@ -31428,7 +31400,7 @@ in the first topic (The ccllib gate).
   the instruction does not take `argument value N is outside the valid range [Lo, Hi] [-Wargument-outside-range]`. A table is loaded at
   a run's first name of it. Fixture topics `ia`, `iaconst`, `neon`; under qemu NEON's program prints as clang's. (1.6.214)
 - THE FEATURES THAT A CALL NEEDS (1.6.214; clang's CodeGenFunction::checkTargetFeatures and x86-64's checkFunctionCallABI;
-  `ir_tb_needs/2`, `ir_target_call/4`): a builtin whose features the function has not, the build's flags with its own `target`
+  `ir_tb_needs/2`, `ir_target_call/5`): a builtin whose features the function has not, the build's flags with its own `target`
   attribute's, is `'B' needs target feature avx2`; a call of an `always_inline` function with a target attribute from one that lacks a
   feature of it `always_inline function 'F' requires target feature 'avx2', but would be inlined into function 'G' that is compiled
   without support for 'avx2'`; and a vector wider than 128 bits handed or returned where the caller or the callee alone has AVX is an
@@ -31637,11 +31609,13 @@ in the first topic (The ccllib gate).
   `test/c/group196/G`.
   gcc and clang differ on aarch64 for a 4-byte vector RESULT, and this is clang's; the gates' link checks use the
   vectors on which both agree. The driver gate and the cross gate (`test/c/link/vec_*.c`). (0.162)
-- -Wpsabi (1.6.196; clang's checkFunctionABI and checkFunctionCallABI; `ir_psabi_on/0`, `ir_psabi_call/4`,
-  `ir_psabi_def/3`; `vecavx1.c`): a vector past 16 bytes in a build with no avx, or past 32 with no avx512f, as a result
-  or an argument of a function that other units may call says `AVX vector argument of type 'V8' (vector of 8 'int'
-  values) without 'avx' enabled changes the ABI`, at the definition and at each call, after the function's other words,
-  where code is made.
+- -Wpsabi (1.6.196; clang's checkFunctionABI and checkFunctionCallABI; `ir_psabi_def/3`, `ir_tb_wide_said/6`;
+  `vecavx1.c`, `vecavx2.c`, `vecavx2.cpp`): a vector past 16 bytes in a build with no avx, or past 32 with no avx512f
+  and no such target attribute of the function's, as a result or an argument of a function that other units may call
+  says `AVX vector argument of type 'V8' (vector of 8 'int' values) without 'avx' enabled changes the ABI`, at the
+  definition and at each call, after the function's other words, where code is made; a call's first such argument
+  alone, one past the parameters by its own type, else its result. Where the caller or the callee alone has the
+  feature it is the error of 1.6.214's rule (the machine's builtins).
 - The debug information describes a vector as DWARF's `DW_TAG_array_type` with `DIFlagVector` over its lanes, as clang
   does (`ir_dbg_type_text`). (0.162)
 

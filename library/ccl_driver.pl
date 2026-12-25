@@ -3689,7 +3689,7 @@ dr_value_text(pm_drops(T, Q, N), ['call to pointer to member function of type ''
 dr_value_text(pm_ref(T, K), ['pointer-to-member function type ''', T, ''' can only be called on an ', K]).
 dr_value_text(ref_drops_bind(R, A, Q, N), ['binding reference of type ''', R, ''' to value of type ''', A, ''' drops ''', Q, ''' ', N]).   % ... of more qualifiers
 dr_value_text(alloca_align_const, ['argument to ''__builtin_alloca_with_align'' must be a constant integer']).   % the frame's memory's alignment (1.6.54, ir_alloca_align/2)
-dr_value_text(align_fault(M), [M]).   % an instance's (1.6.196, cpp_instance_align_check/1)
+dr_value_text(align_fault(M), [M]).   % an instance's (1.6.196, ir_align_inst/1)
 dr_value_text(alloca_align_pow2, ['requested alignment is not a power of 2']).
 dr_value_text(alloca_align_min, ['requested alignment must be 8 or greater']).
 dr_value_text(builtin_const_arg(B), ['argument to ''', B, ''' must be a constant integer']).   % clang's builtins' arguments (1.6.81, the lowering's ir_call/4)

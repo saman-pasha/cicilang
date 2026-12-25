@@ -1487,7 +1487,7 @@ cpp_ctor_body(L, C, B, Defaults0, Inits00, block(Body), block(['$inits'(PreX)|Bo
     ;   cpp_member_inits_cl(Data0, Inits, Defaults, L, Pre2, PEnd) ).   % each member destroyed if what follows throws (0.201); a union's members are no object's to destroy
 %% a member's braces around a value of its own aggregate class (1.6.196, cpp_own_braces/3)
 cpp_own_braces_in(C, Is0, Ds0, Is, Ds) :- cpp_class_l(C, cls(_, Data, _, _, _)), cpp_own_inits(Is0, Data, Is), cpp_own_defaults(Ds0, Data, Ds).
-cpp_own_inits([I0|Is0], Data, [I|Is]) :- !, ( I0 = init(N, [B]), ( member(member(T, N, _), Data) -> true ; atom(N), T = base([], [typedef(N)]) ), cpp_own_braces(T, B, E) -> I = init(N, [E]) ; I = I0 ), cpp_own_inits(Is0, Data, Is).   % ... a base's too, `B(const V &v) : V({ v }) {}'
+cpp_own_inits([I0|Is0], Data, [I|Is]) :- !, ( I0 = init(N, [B]), member(member(T, N, _), Data), cpp_own_braces(T, B, E) -> I = init(N, [E]) ; I = I0 ), cpp_own_inits(Is0, Data, Is).
 cpp_own_inits(Is, _, Is).
 cpp_own_defaults([N-B|Ds0], Data, [N-D|Ds]) :- !, ( member(member(T, N, _), Data), cpp_own_braces(T, B, E) -> D = E ; D = B ), cpp_own_defaults(Ds0, Data, Ds).
 cpp_own_defaults(Ds, _, Ds).

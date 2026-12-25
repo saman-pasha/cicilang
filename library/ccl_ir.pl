@@ -9567,7 +9567,7 @@ ir_alloca_typed(Addr, T) :-
     ir_type(T, LL), ccl_resolve_type(T, T1),
     (   ir_aligned_q(T1, A0) -> ir_align_inst(A0), ( ccl_size_align(T1, _, A1) -> A is max(A0, A1) ; A = A0 ), ir_alloca_aligned(Addr, LL, A)   % `_Alignas(16) int x' ([dcl.align]; 0.99)
     ;   ir_laid_tag(T1), ccl_size_align(T1, _, A) -> ir_alloca_aligned(Addr, LL, A) ; ir_alloca(Addr, LL) ).
-%% ... whose value a function template's parameter gives (1.6.196; [dcl.align]/2, cpp_instance_align_check/1): the scan of the file's tokens
+%% ... whose value a function template's parameter gives (1.6.196; [dcl.align]/2, cpp_inst_member_fault/3): the scan of the file's tokens
 %% knows no value of `alignas(N)', so the instance's own is asked here
 ir_align_inst(A) :- ( integer(A), ( A < 0 ; A /\ (A - 1) =\= 0 ), ccl_lang(cpp), nb_current('$ir_fn', F), atom(F), catch('$cpp_fninst'(F, _, _, _, _, _, _), _, fail) -> ir_fail(align_fault('requested alignment is not a power of 2')) ; true ).
 ir_aligned_q(base(Q, _), A) :- ( memberchk(aligned(E), Q) ; memberchk(taligned(E), Q) ), ccl_const_eval(E, A), !.

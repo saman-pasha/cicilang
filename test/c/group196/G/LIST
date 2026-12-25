@@ -227,10 +227,10 @@ anonbr|r|anonbr13.cpp|-std=c++20
 anonbr|w|anonbr14.cpp|
 anonbr|r|anonbr15.cpp|
 anonbr|r|anonbr16.cpp|
-anonbr|w|refagg1.cpp|
-anonbr|w|refagg2.cpp|-std=c++20
-anonbr|r|bfdesig1.c|
-anonbr|r|bfdesig1.c|-O2
+refagg|w|refagg1.cpp|
+refagg|w|refagg2.cpp|-std=c++20
+bfdesig|r|bfdesig1.c|
+bfdesig|r|bfdesig1.c|-O2
 agglist|r|agglist1.cpp|
 agglist|r|agglist1.cpp|-std=c++20
 agglist|r|agglist2.cpp|-Wl,--no-as-needed -lc++abi
@@ -251,3 +251,9 @@ aggbase|r|aggbase1.cpp|-Wl,--no-as-needed -lc++abi
 aggbase|r|aggbase2.cpp|-Wl,--no-as-needed -lc++abi
 aggbase|r|aggbase3.cpp|-Wl,--no-as-needed -lc++abi
 aggbase|r|aggbase4.cpp|
+vecavx|l|vecavx2.c|
+vecavx|l|vecavx2.c|-mavx
+vecavx|l|vecavx2.cpp|
+bfdesig|r|bfdesig2.c|
+refagg|w|refagg3.cpp|
+aggbase|r|aggbase5.cpp|-Wl,--no-as-needed -lc++abi -std=c++20
