@@ -1910,7 +1910,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   declaration's keyword, a `}`, or a name on a later line; after a call's `)` it is on a later line and no word that a
   function's head takes after its parameters (`const`, `override`, `final`, `noexcept`, `try`, `requires`, an
   attribute). The tokens' end after a statement's value in a block is its `;` first; with a block or a record open,
-  `expected '}'` at the last token's line; a `}` that closes nothing at file scope is `extraneous closing brace ('}')`;
+  `expected '}'` at the file's last line, blank lines and a comment after the last token counted (1.6.214, clang's Lexer puts the end on the last
+  newline; `dr_syn_eof_line/3`, the last token's line until then; `eofbrace1.c`, `eofbrace2.c`); a `}` that closes nothing at file scope is `extraneous closing brace ('}')`;
   an `if`, a `while`, a `switch` or a `for` with no `(` after it `expected '(' after 'if'`; an `else` first in a block
   `expected expression`; a `(` and at once a `;`, in a declarator's parameters `expected parameter declarator`, in a
   call `expected expression` (a for's `(;` is taken); and a unary operator, or a `*` or a `&` that no declarator takes,
@@ -2120,7 +2121,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `unknown type name 'x'`; an enumerator with no name `expected identifier`, and an enumeration that nothing closes
   what clang says at the file's end. IN A PARAMETER LIST `int f(a, int b)` and a `(` that nothing closes before the
   body. A FUNCTION WHOSE `}` IS MISSING before the next one has `function definition is not allowed here` where its
-  parameters name a struct too, whose braces were taken for the tag's. WHAT FOLLOWS a `;` that is put in is a
+  parameters name a struct too, whose braces were taken for the tag's; a static one too, whose `static` was
+  `function declared in block scope cannot have 'static' storage class` at each read of the block (1.6.214; `ccl_sto_defines/1`; `nobrace1.c`, `nobrace2.c`). WHAT FOLLOWS a `;` that is put in is a
   statement of its own and its error is said, in the parse's order, the words of one line too, after a conversion's
   error, which leaves the statement whole (`ir_rc_after_semi/3`); but an expression of a NAME THAT NOTHING DECLARES is
   none to clang, which asks no `;` after it and leaves out what follows up to the next, `nn = 1 a;`
@@ -2918,7 +2920,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   correction (`dr_typo_nearest/4`). Where the build goes on, the words are written after the walk, so the locals of
   the name's place are kept with the error (`ir_rc_typo_scope/2`), and a block's declaration whose type's name is
   corrected, `uint_d x = zz;`, is one of the corrected type, whose initializer and uses are walked
-  (`ir_rc_unknown_decl/5`). In C alone. (`group196/D` typo, typostmt.)
+  (`ir_rc_unknown_decl/5`). In C alone. (`group196/D` typo, typostmt.) UNDER AN UNDECLARED CALL'S WORDS (1.6.214) the names that other undeclared
+  calls declared in the blocks around it are candidates, and one that is the nearest gives no correction (`dr_typo_implicit/3`): `sscanfx(b); fscanfx(b);` has fscanf and sscanfx at one distance. The note
+  is said at the name's first call in the file alone (`'$dr_typo_called'`). A function that glibc declares again by a macro, `extern int __REDIRECT_NTH (sscanf, (...), __isoc99_sscanf);`, has its place there,
+  by its asm label (`dr_typo_redirected/4`), and before C23 the macro's own note. It was the first declaration's. `typoredir1.c`, `typoimpl1.c`.
 - ... A `size_t` THAT NO HEADER DECLARES IS CORRECTED TO `sizeof` (1.6.218; `ir_rc_size_typo/2`): `size_t n = *s;` in a
   block is `use of undeclared identifier 'size_t'; did you mean 'sizeof'?` and the expression `sizeof n = *s`, whose
   `n` is undeclared too, a later declarator's name as well; in a `for`'s parentheses clang drops the rest of the first
@@ -2957,7 +2962,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   suspicious`. In the build that goes on after an error such an error is noted and the value converted as a cast
   converts it (`ir_fail_on/2`), so that what stands around it is lowered and says its own; where another error of the
   statement ends its lowering the notes are dropped and the walk of the statement says each in its place
-  (`ir_rc_undone/1`). C alone. (`group196/D` wholeerr.)
+  (`ir_rc_undone/1`). C alone. (`group196/D` wholeerr.) AND THE WALK GOES ON AFTER SUCH AN ERROR TOO (1.6.214; `ir_rc_mend/3`, `ir_rc_mended/2`): `gi("a", 80, st, &r)` has the error of 80 and that of the struct,
+  `e = rd("x")` the argument's and the assignment's, `struct ai e = rd(d);` the initializer's; the walk asks the call again with a fit value in the argument's place, and the assignment is its left operand's. It said the first
+  alone. An error that is no group's, a record for a pointer, ends its call, as clang's does. `groupargs1.c` to `groupargs3.c`. A
+  compound assignment's, `s += p` over an int and a pointer, which the lowering throws, is said once (`ir_rc_said_so/2`; `saidonce1.c`).
 - AN ERROR THAT CLANG MAKES OF A WARNING'S GROUP IS THE FLAGS' (1.6.214; clang's DefaultError warnings; `ir_soft/1`, `ir_soft_flag/2`, `dr_soft_state/4`), in C: under
   `-Wno-int-conversion`, `-Wno-error=int-conversion`, `-Wno-everything` and `#pragma GCC diagnostic ignored "-Wint-conversion"`, the pragma's by the word's own place, the value is
   converted as a cast converts it and the program is built, with the warning or with no word; each was refused, and so is most old C, whose builds give these flags. The groups are
@@ -5047,7 +5055,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   typedef's `aligned` and a place's alignment say where an object lies, not what it is, `ccl_layout_free/2`, 0.203),
   else `default` is taken; in C an enum is compatible with its integer type (C17 6.7.2.2/4; `ccl_generic_under/3`,
   1.6.111), so that `_Generic(e, unsigned: 1, int: 2, default: 3)` of `enum E { A, B }` takes the `unsigned`, a pointer
-  to it a pointer to the integer type's association, and two enums none another -- it took `default`. An expression that
+  to it a pointer to the integer type's association, and two enums none another -- it took `default`. An operand that names
+  what nothing declares takes no `default` in C (1.6.214; `ccl_generic_unnamed/1`): `_Generic(nosuch, default: 2)` built. An expression that
   cannot be typed stays `generic/2`, which the lowering refuses: a type that no association takes is clang's
   `controlling expression type 'double' not compatible with any generic association type` (C17 6.5.1.1/2; 1.6.112),
   where it was `not lowered yet: expr(generic(...))`; and an association's type compatible with an earlier one's --
@@ -6069,7 +6078,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `cannot combine with previous 'int' declaration specifier`, `unsigned double` is `'double' cannot be signed or
   unsigned`, `short double` `'short double' is invalid`, in C and C++, by a walk of the words in their order over the
   state of one type, one width and one sign. Each was taken, one of the words deciding the type. A library's text is
-  asked nothing. (`group196/D` speccombo.)
+  asked nothing. (`group196/D` speccombo.) A `bool` of <stdbool.h> is said by that name, with the macro's note (1.6.214, `respec1.c`), and a record with a refused member is initialized with no word of excess items.
 - THE STORAGE WORDS OF A DECLARATION (1.6.196; C17 6.7.1/2 and /7, 6.7.2.1/1, 6.7.4/2, 6.7.6.3/2, 6.8.5/3, 6.9/2,
   [dcl.stc]/1, [dcl.inline]/5, [dcl.constexpr]/1; clang's DeclSpec::SetStorageClassSpec and Finish;
   `ccl_sto_check/3`): `static extern int x;` is `cannot combine with previous 'static' declaration specifier`,
@@ -6390,7 +6399,7 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   [dcl.fct.def.general]/2, [expr.sizeof]/1, [expr.new]/1; `ir_incomplete_type/2` of the outermost type, which no alias
   can be, in `ir_incomplete_vars/3`, `ir_incomplete_sig/2` and `ir_sizeof_refuse/1`; `cpp_new_incomplete/1` in the
   desugaring's `cpp_new_expr/5`, a plain aggregate's tag in the table not one): a local `variable has incomplete type
-  'Fwd'`, in C and for an elaborated name `'struct Fwd'`; a global the same in C++, and in C, static or not, `tentative
+  'Fwd'`, in C and for an elaborated name `'struct Fwd'`; a global the same in C++, one with an initializer in C too (1.6.214), and in C, static or not, `tentative
   definition has type 'struct Fwd' that is never completed`; a parameter of a function's definition `variable has
   incomplete type`, and its result `incomplete result type 'Fwd' in function definition`, at the function's line;
   `sizeof` of one `invalid application of 'sizeof' to an incomplete type`; and C++'s `new` of one `allocation of
@@ -25523,7 +25532,7 @@ in the first topic (The ccllib gate).
   A'`, `no conversion from 'struct A' to 'long'`. Two instances of one type macro are two types: `a & b` over a
   `bitset<8>` and a `bitset<12>` met it, and `b == 5` over a bitset is refused by the same words. A UNARY `-` OR `~`
   OVER A RECORD (C17 6.5.3.3/1) is `invalid argument type 'struct P' to unary expression`, clang's words
-  (`ir_unary_operand/3` since 1.6.1; it was `sub nsw %struct.P 0, ...`). A FLOATING VALUE WHERE A POINTER IS NEEDED, AND
+  (`ir_unary_operand/3` since 1.6.1; it was `sub nsw %struct.P 0, ...`), and over an array it is the pointer's, `'char *'` for `-line` over a `char line[8]` (1.6.214; `ir_unary_text/3`; `unaryarr1.c`). A FLOATING VALUE WHERE A POINTER IS NEEDED, AND
   A POINTER WHERE A FLOATING VALUE IS (0.288; C17 6.5.4/4), by an argument or an assignment, are refused by the same
   words, `no conversion from 'double' to 'const char *'`, and by a cast in clang's, `operand of type 'double' cannot be
   cast to a pointer type` and `pointer cannot be cast to type 'double'` (`ir_c_cast_check/3`, 1.6.14): `fptoui double
@@ -25820,8 +25829,8 @@ in the first topic (The ccllib gate).
   in the program's code, at the statement's line; a library's refusal keeps its term, which a detection catches. Until
   1.6.76 `not lowered yet: no_member(...)`. `memref_*.cpp`, the driver gate's check of 1.6.76. A POINTER TO NO RECORD IS
   THE BASE TYPE'S FAULT, `member reference base type 'int *' is not a structure or union` of `p.z` over an `int *`; one to a
-  record that lacks the member has the record's word too, after the first; and an array is its element's pointer there
-  (1.6.214; `ir_member_words/3`, `ir_has_member/2`). `memref1.cpp`, `memref2.c`. (1.6.76, 1.6.214)
+  record that lacks the member has the record's word too, after the first; and an array is its element's pointer there in
+  C++, where it may be a parameter's (1.6.214; `ir_member_words/3`, `ir_has_member/2`); C's is an array's, `member reference base type 'struct cn[10]' is not a structure or union` (`arrmember1.c`). `memref1.cpp`, `memref2.c`. (1.6.76, 1.6.214)
 - **A FLOATING VALUE FOR A POINTER** (1.6.191; C17 6.5.16.1/1, 6.7.9/11; `ck_float_ptr/3` in `ck_decl_fault/3`): C's `char *p
   = 0.5;` at file scope and in a block is clang's `initializing 'char *' with an expression of incompatible type 'double'` at its
   line, before the safe part; the file's made an IR that LLVM refused (`floating point constant invalid for type`) and the block's
@@ -26171,7 +26180,11 @@ in the first topic (The ccllib gate).
   (`ck_cpp_member_enum/2`, where its key `S.E` was spelled). A record's call is C++'s operator's and keeps its words. A
   DATA MEMBER CALLED BY ITS BARE NAME IN A MEMBER, its own or a base's, of a type that is no function, no pointer to one
   and no class, is the same words (the desugaring's `cpp_call/4`): `m(1)` of `int m` was `use of undeclared identifier
-  'm'`, read as a free function. `test/cpp/callobj_*.cpp`, the driver gate's check of 1.6.74. (1.6.74)
+  'm'`, read as a free function. `test/cpp/callobj_*.cpp`, the driver gate's check of 1.6.74. (1.6.74) IN C EACH IS SAID AT THE PARENTHESIS THAT CALLS (1.6.214; `ir_rc_name_line/5`, `ir_rc_object_called/2`), the statement's K-th
+  such call at its own line, with the macro that writes it: `k = 3` with no `;` before `(*p)++;` is a call of 3 on the second line. It was said at the first. `nosemi1.c`, `nosemi2.c`.
+- A TYPE WHERE A CALL'S ARGUMENT STANDS (1.6.214; C's; `dr_syn_calls/2` in `dr_syn_walk/7`): `k = foo(int a);` is `expected expression` at the type, and so is a cast that begins the line after a statement with no `;`, `k = 3` and
+  `(void) q;`, which clang reads as a call too: the call is left out, `expected ';' after expression` follows, and the operand's statement stands (`ccl_rc_fix/4`). It was `syntax error: could not read this item`, and the rest
+  of the file had no word. `typearg1.c`.
 - A GLOBAL'S INITIALIZER THAT NAMES WHAT NOTHING DECLARES IS CLANG'S WORDS AT THE DECLARATION'S LINE, IN C AND IN C++
   (1.6.74; C17 6.5.1/2, [basic.lookup]/1; `ir_ginit_undeclared/2`, `ir_gconst/3`'s last clauses): `int g =
   undeclared_thing;`, `int g = undeclared_thing + 1;` and an array's item of it were `not lowered yet:
@@ -26538,7 +26551,7 @@ in the first topic (The ccllib gate).
   lowering ends at the first error; the greatest whole operands after it are walked once more for the words that a parse says. A FULL EXPRESSION'S WORDS ARE NONE OF A REFUSED ONE (`ir_ca_refused/2`): a constant's
   conversion, an array's bound and an address as a truth value before the error, `(c = 300) + nope`, had a word that clang has not. A call of an undeclared function after the error is noted too, and such a call is an int's
   from there on, so that `printf("%g", nosuch(1))` says its format (`ccl_type_of/2`). A refused initializer's word stands beside its error, `int z = 1 / 0;`'s division, not at the unit's end (`ir_rc_late/0`); an integer given
-  for a format is no literal after its error (`ir_fmt_place/1`); and a name that is a statement of its own on the line of a macro's argument, `x; isdigit(x);`, has no note of the macro (`dr_name_thrown/3`).
+  for a format is no literal after its error (`ir_fmt_place/1`); and a value that is a statement of its own on the line of a macro's argument, `x; isdigit(x);` and `while (isspace(*s)) *s++;`, has no note of the macro (`dr_name_thrown/3`; `unusedmac1.c`).
   `rcwords1.c`, `rcwords2.c`, `implicitty1.c`, `lateword1.c`, `fmtint1.c`.
 - A LIBRARY FUNCTION THAT NO BUILTIN OF CLANG'S IS HAS ITS NOTE (1.6.214; `callee(N, lib)`): `perror();`, `close(1, 2);` and `opendir();` are followed by `stdio.h:878: note: 'perror' declared here`, the header's own line,
   which none said; a call of another count says no null argument's word. A parameter that points to a function is named, `'__start_routine'` of pthread_create (`dr_param_line/7`), and one of a function that clang's builtins hold has
@@ -28716,7 +28729,8 @@ in the first topic (The ccllib gate).
   ImplicitlyDefineFunction; `ir_call/4`, `'$ir_implicit_fns'`, the driver's `dr_hard_word/1` and `dr_warn_words/3`'s
   `undeclared_fn`; fixture `test/c/implicitfns.c`): `undeclared_fn(argc)` is `call to undeclared function
   'undeclared_fn'; ISO C99 and later do not support implicit function declarations`, said at once and once in each
-  function that calls it, and the call is lowered as one of `int undeclared_fn(...)`, its arguments promoted, so that
+  block that calls it and no block around it did (1.6.214: the name is its block's, `{ foo(1); } foo(2);` and the two arms `if (a) { foo(1); } else { foo(2); }` have it twice, a statement expression's braces a
+  block too; it was once in each function; `implblock1.c`), after the name that the call's value is assigned to where nothing declares that one either, `bad = foo(3);` (`implorder1.c`), and the call is lowered as one of `int undeclared_fn(...)`, its arguments promoted, so that
   the function's later words and the later functions' are said; the build fails at its end. `abs`, `labs` and `llabs`
   with no `<stdlib.h>` go on by clang's own builtins (`ccl_abs_builtin/2`). The error ended the unit's walk, and every
   word after it was lost. At C23 a name that the table has not is `use of undeclared identifier`, which ends the walk.
@@ -29084,8 +29098,9 @@ in the first topic (The ccllib gate).
   'int'`, where the compiler wrote `'*' specified precision` and `precision should have type`. `test/c/fmtdarwin.c`,
   `test/c/fmtamount.c`, `test/cpp/fmtdarwin.cpp` and `test/cpp/fmtamount.cpp`, held to clang's on arm64 macOS, x86-64
   macOS, x86-64 Linux and aarch64 Linux by a driver check. (1.6.166)
-- A FORMAT'S ARGUMENT IS A VALUE, WHICH HAS NO QUALIFIER OF ITS OWN (1.6.214; `ir_fmt_value_type/2`; C17 6.3.2.1/2): `printf("%s", k)` of a `const int k` says `type 'int'`, an element of a `const char *const names[]`
-  `'const char *'`, an object of `typedef const int CI;` `'int'`. Each was said with its place's `const`. `fmtvalue1.c`, `fmtvalue2.cpp`.
+- A FORMAT'S ARGUMENT IS A VALUE, WHICH HAS NO QUALIFIER OF ITS OWN (1.6.214; `ir_value_type/2`; C17 6.3.2.1/2): `printf("%s", k)` of a `const int k` says `type 'int'`, an element of a `const char *const names[]`
+  `'const char *'`, an object of `typedef const int CI;` `'int'`. Each was said with its place's `const`. `fmtvalue1.c`, `fmtvalue2.cpp`. AND A PARAMETER THAT IS PASSED BY VALUE IS NAMED SO IN C (C17 6.7.6.3/15): `int f(const S s)` given an `S *` passes it to a `'S'`, a
+  `char *const p` takes a `'char *'`. `constparam1.c`.
 - A FORMAT NAMED BY A CONST OBJECT, A CONST PARAMETER AND A C++ MEMBER'S FORMAT ATTRIBUTE (1.6.111; clang's
   `checkFormatStringExpr` of a DeclRefExpr and `getFormatStringInfo`; `ir_fmt_const_str/3`, `ir_fmt_strs_local/2`,
   `ir_fmt_defined/2`, `ir_fmt_member/6`, the reader's `ccl_gattr_take_own/2` and `ccl_fmt_named/4`, the driver's
