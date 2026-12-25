@@ -3020,7 +3020,7 @@ dr_diag(F, not_lowered(unavailable(N, M, DL)), where(_, line(L))) :- !,   % a ca
 %% a record that is declared only where its definition is wanted, with clang's note of the declaration (1.6.196, ir_inc_node/2)
 dr_diag(F, not_lowered(incomplete_use(U, n(A, K, Tag))), where(_, line(L))) :- !, dr_inc_words(U, A, Ps), dr_error(F, L, Ps), ( ccl_lang(cpp) -> KT = Tag, Ks = [K, struct, class, union], atomic_list_concat(Tgs, '::', Tag), last(Tgs, Tag1) ; Tag1 = Tag, atomic_list_concat([K, ' ', Tag], KT), Ks = [K] ),
     ( U = result(Fn), catch(dr_fn_decl_line(F, Fn, FL), _, fail) -> dr_note_line(F, FL, ['\'', Fn, '\' declared here']) ; true ),
-    ( member(K1, Ks), catch(dr_tag_line(F, K1, Tag1, TL), _, fail) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
+    ( member(K1, Ks), ( \+ ccl_lang(cpp), dr_tok_file(F, TsF), catch(dr_tag_seen(TsF, K1, Tag1, L, TL), _, fail) -> true ; catch(dr_tag_line(F, K1, Tag1, TL), _, fail) ) -> dr_note_line(F, TL, ['forward declaration of \'', KT, '\'']) ; true ).
 dr_diag(F, not_lowered(generic_dup(S2, S1)), where(_, line(L))) :- !, dr_error(F, L, ['type ''', S2, ''' in generic association compatible with previously specified type ''', S1, '''']),   % _Generic's two compatible types and clang's note (1.6.112)
     dr_place(F, L), write(': note: compatible type '''), write(S1), write(''' specified here'), nl.
 dr_diag(F, not_lowered(ref_member_temp_at(N, CL)), _) :- integer(CL), dr_value_text(ref_member_temp(N), Ps), !, dr_error(F, CL, Ps).   % at the class's line, its implicit constructor's (1.6.134, cpp_default_ctor_fault/3)
@@ -5492,6 +5492,24 @@ dr_hint(H, HT) :- memberchk(H-W, [deref-'; dereference with *', addr-'; take the
 dr_hint(_, []).
 %% the line of a tag's first mention in a file's text, clang's `forward declaration of 'struct S'' (1.6.196)
 dr_tag_line(F, K, Tag, L) :- dr_tok_file(F, Ts), append(_, [tok(_, K, _), tok(id, Tag, L0)|_], Ts), !, L = L0.
+%% ... IN C THE MENTION THAT THE PLACE SEES (1.6.214; C17 6.2.1/4, 6.7.2.3/8): a tag that a parameter list or a block mentions first is declared there alone, `int f(struct Q *p) { return p->a; }'
+%% of each function its own; the note named the file's first. The scopes are frames f(Kind, Line): the file, a parameter list, which a body goes on with, and a block; a record's braces
+%% and an initializer's are none
+dr_tag_seen(Ts, K, Tag, L, L0) :- dr_ts_walk(Ts, none, K, Tag, L, [f(file, none)], none, L0), integer(L0).
+dr_ts_walk([T|Ts], Pv, K, Tag, L, Fs, At0, R) :- T = tok(_, _, LT), integer(LT), LT =< L, !, ( LT == L, At0 == none -> dr_ts_find(Fs, F0), At1 = at(F0) ; At1 = At0 ),
+    (   T = tok(_, K, _), Ts = [tok(id, Tag, LM)|Ts1] -> ( Pv = tok(p, _, _), Ts1 = [tok(p, ';', _)|_] -> dr_ts_own(Fs, LM, Fs1) ; dr_ts_find(Fs, none) -> dr_ts_put(Fs, LM, Fs1) ; Fs1 = Fs ),
+        ( LM == L, \+ At1 = said(_) -> dr_ts_find(Fs1, F1), At = said(F1) ; At = At1 ), dr_ts_walk(Ts1, tok(id, Tag, LM), K, Tag, L, Fs1, At, R)
+    ;   dr_ts_step(T, Pv, Ts, Fs, Fs1), dr_ts_walk(Ts, T, K, Tag, L, Fs1, At1, R) ).
+dr_ts_walk(_, _, _, _, _, Fs, At, R) :- ( ( At = said(R0) ; At = at(R0) ), integer(R0) -> R = R0 ; dr_ts_find(Fs, R) ).
+dr_ts_step(tok(p, '{', _), Pv, _, Fs, Fs1) :- !, ( Fs = [f(body, V)|Fs0] -> Fs1 = [f(block, V)|Fs0] ; ( Pv = tok(p, P, _), memberchk(P, [')', ';', '{', '}']) ; Pv = tok(kw, W, _), memberchk(W, [do, else]) ) -> Fs1 = [f(block, none)|Fs] ; Fs1 = [f(none, none)|Fs] ).
+dr_ts_step(tok(p, '}', _), _, _, Fs, Fs1) :- !, ( Fs = [_, F|Fs0] -> Fs1 = [F|Fs0] ; Fs1 = Fs ).
+dr_ts_step(tok(p, '(', _), _, _, Fs, [f(list, none)|Fs]) :- Fs = [f(K, _)|_], memberchk(K, [file, list]), !.
+dr_ts_step(tok(p, ')', _), _, Ts, [f(list, V)|Fs], Fs1) :- !, ( Ts = [tok(p, '{', _)|_], Fs = [f(file, _)] -> Fs1 = [f(body, V)|Fs] ; Fs1 = Fs ).
+dr_ts_step(_, _, _, Fs, Fs).
+dr_ts_find(Fs, R) :- ( member(f(_, V), Fs), integer(V) -> R = V ; R = none ).
+dr_ts_own([f(none, V)|Fs], L, [f(none, V)|Fs1]) :- !, dr_ts_own(Fs, L, Fs1).
+dr_ts_own([f(K, V)|Fs], L, [f(K, V1)|Fs]) :- ( integer(V) -> V1 = V ; V1 = L ).
+dr_ts_put(Fs, L, Fs1) :- dr_ts_own(Fs, L, Fs1).
 %% the notes of the reader's refusal (1.6.196, ccl_refuse_noted/4), each at its own file and line
 dr_refusal_notes(M, H, L) :- dr_offset_text(M), catch(dr_word_notes(H, L, '__builtin_offsetof', Ns), _, fail), forall(member(Nt, Ns), dr_mnote_one(Nt)), fail.   % the macro that writes the offsetof (1.6.214)
 dr_refusal_notes(M, _, L) :- nb_current('$ccl_ref_notes', Rs), member(r(M0, _, L1, Ns), Rs), ccl_plain_term(L1, LP), ccl_plain_term(L, LP), dr_same_text(M0, M), !, forall(member(n(NF, NL, Ws), Ns), dr_note_line(NF, NL, Ws)).
@@ -5576,7 +5594,7 @@ dr_ub_num(V, V).
 dr_note_line(F0, C, Ws) :- nb_current('$dr_dry', collect), !, ( ccl_line_plain(C, F, L) -> true ; F = F0, L = C ), nb_getval('$dr_collected', Cs), nb_setval('$dr_collected', [note(F, L, Ws)|Cs]).   % (1.6.196, dr_collect/3)
 dr_note_line(F, L, Ws) :- member(W, Ws), atom(W), char_code(K, 1), sub_atom(W, _, _, _, K), !, atomic_list_concat(Ws, M0), dr_aka_close(M0, M), dr_note_line(F, L, [M]).   % a typedef's (aka ...) closed (1.6.196), as an error's
 dr_note_line(F, _, Ws) :- F == none, !, write('note: '), forall(member(W, Ws), write(W)), nl.   % a note of no place, clang's under #pragma pack's push left (1.6.159)
-dr_note_line(F, L, Ws) :- nb_setval('$dr_en_noted', yes), dr_place(F, L), write(': note: '), ( catch(( atomic_list_concat(Ws, M0), dr_aka_close(M0, M) ), _, fail) -> write(M) ; forall(member(W, Ws), write(W)) ), nl.   % one of clang's notes under a warning (1.6.107)
+dr_note_line(F, L, Ws) :- dr_place(F, L), write(': note: '), ( catch(( atomic_list_concat(Ws, M0), dr_aka_close(M0, M) ), _, fail) -> write(M) ; forall(member(W, Ws), write(W)) ), nl.   % one of clang's notes under a warning (1.6.107)
 %% ... what no null pointer is, in clang's words: an array, a function, a name's address (1.6.107)
 dr_never_null_words(array, N, W) :- !, atomic_list_concat(['array \'', N, '\''], W).
 dr_never_null_words(function, N, W) :- !, atomic_list_concat(['function \'', N, '\''], W).

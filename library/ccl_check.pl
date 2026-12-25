@@ -4616,7 +4616,7 @@ ck_switch_default(T, _) :- \+ compound(T), !, fail.
 ck_switch_default(default(L, S), D) :- !, ( integer(L), D = L ; ck_switch_default(S, D) ).
 ck_switch_default(switch(_, _, _), _) :- !, fail.
 ck_switch_default(T, D) :- arg(_, T, X), ck_switch_default(X, D).
-ck_label_twice(Body, Ln, N) :- findall(L-N0, ( ck_sub_term(X, Body), nonvar(X), X = label(L, N0, _), atom(N0) ), Ls), findall(N0, member(_-N0, Ls), Ns), length(Ns, K), sort(Ns, Ns1), length(Ns1, K1), K1 < K, append(_, [_-N|R], Ls), member(Ln-N1, R), N1 == N, !.
+ck_label_twice(Body, Ln, N) :- findall(L-N0, ( ck_sub_term(X, Body), nonvar(X), X = label(L, N0, _), atom(N0) ), Ls), Ls = [_, _|_], append(Pre, [Ln-N|_], Ls), \+ \+ ( member(_-N1, Pre), N1 == N ).   % each one after a name's first (1.6.214)
 %% THE ADDRESS OF A REGISTER VARIABLE (1.6.77; C17 6.5.3.2/1, 6.7.1/6), C's: clang's `address of register variable
 %% requested' at the statement that takes it, in the block of its declaration and below, but where a block declares
 %% the name again

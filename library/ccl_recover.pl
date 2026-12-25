@@ -902,12 +902,12 @@ ir_rc_the_note(_, none).
 ir_rc_the_lib(W, lib(C, I)) :- ir_rc_passing(W), nb_current('$ir_arg_note', lib(C, I)).
 ir_rc_passing(W) :- W =.. [F|As], memberchk(F, [c_int_conversion, ptr_conversion, site_conversion, block_conversion]), memberchk(passing, As), !.
 %% the note of the error E said in the file F, of its own note N, else of its kind
-dr_error_note(F0, E, N) :- E = error(_, W), dr_where_file(F0, W, F), nb_setval('$dr_en_noted', no), ( catch(dr_en(E, N, F), _, fail) -> true ; true ), ( nb_getval('$dr_en_noted', yes) -> true ; dr_en_macros(E, N, F) -> true ; true ), nb_setval('$ir_fail_note', none).
+dr_error_note(F0, E, N) :- E = error(_, W), dr_where_file(F0, W, F), ( catch(dr_en(E, N, F), _, fail) -> true ; dr_en_macros(E, N, F) -> true ; true ), nb_setval('$ir_fail_note', none).
 %% ... a definition before it that a macro of the file writes, `FN(a)' over `#define FN(name) int name(void) { ... }', is looked for in the tokens with the macros in place (1.6.214):
 %% the note was not said
 dr_en_macros(E, N, F) :- atom(F), dr_en_line(E, L0), integer(L0), catch(dr_xtok_file(F, _, _), _, fail), nb_setval('$dr_en_x', F), ( catch(dr_en(E, N, F), _, fail) -> true ; true ), nb_setval('$dr_en_x', none).
-dr_en(E, param(C, DL, I, PN), F) :- !, nb_setval('$dr_en_noted', yes), dr_en_line(E, L), dr_warn_note(noted(none, param(C, DL, I, PN)), F, L).
-dr_en(E, lib(C, I), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, C, DL), _, fail), !, nb_setval('$dr_en_noted', yes), dr_en_line(E, L), dr_warn_note(noted(none, param_in(P, C, DL, I)), F, L).
+dr_en(E, param(C, DL, I, PN), F) :- !, dr_en_line(E, L), dr_warn_note(noted(none, param(C, DL, I, PN)), F, L).
+dr_en(E, lib(C, I), F) :- !, nb_current('$dr_inc_chains', Cs), member(P-_, Cs), \+ P == F, catch(dr_en_lib(P, C, DL), _, fail), !, dr_en_line(E, L), dr_warn_note(noted(none, param_in(P, C, DL, I)), F, L).
 dr_en(E, callee(N, block), F) :- !, dr_en_line(E, L), dr_en_any(F, N, L, L0), dr_note_line(F, L0, ['''', N, ''' declared here']).
 dr_en(_, callee(N, DL), F) :- !, \+ dr_lib_fn(N, _, _), ( catch('$ir_hfile'(N, P), _, fail), atom(P) -> PF = P ; PF = F ), ( catch(dr_name_line(PF, DL, N, L1), _, fail) -> true ; L1 = DL ), dr_note_line(PF, L1, ['''', N, ''' declared here']).
 dr_en(_, cands(N, L, CN, Ws), F) :- !, dr_en_cands(F, N, L, CN, Ls), forall(( member(c(I, T), Ws), nth1(I, Ls, L0) ), ( dr_en_cand(T, Tx), dr_note_line(F, L0, Tx) )).
@@ -1033,6 +1033,7 @@ dr_en_ident([C|Cs], [C|Is]) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 
 dr_en_ident(_, []).
 %% the line of a record's key whose braces hold the line L
 dr_en_inside(Ts, K, Tg, L, L1) :- append(_, [tok(kw, K, _), tok(id, Tg, L1), tok(p, '{', _)|R], Ts), L1 =< L, ccl_scan_group(R, 1, R1), ( R1 = [tok(_, _, L2)|_] -> L2 >= L ; true ), !.
+dr_en_first_tag(Ts, Key, Tag, L, L0) :- \+ ccl_lang(cpp), L < 1000000000, catch(dr_tag_seen(Ts, Key, Tag, L, L0), _, fail), !.
 dr_en_first_tag(Ts, Key, Tag, L, L0) :- append(_, [tok(kw, K, _), tok(id, Tag, L0)|_], Ts), ( K == Key ; ccl_lang(cpp), memberchk(K, [struct, class, union]) ), integer(L0), ( L0 =< L -> true ; ! , fail ), !.
 %% ... in C++ the declaration alone that the name finds from the line L, the innermost of the scopes around it, by its whole name (1.6.214):
 %% `note: forward declaration of 'Out::In'' of a member `In v;' in a class that Out nests, and of `R::S s;'; it was `'In'', or none
@@ -1074,7 +1075,11 @@ dr_en_stmt([], _, St, St).
 dr_en_stmt([T|Rs], D, St0, St) :- ( T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> ( X == '}', D =:= 0, St0 \== [] -> St = St0 ; D1 is D + 1, dr_en_stmt(Rs, D1, [T|St0], St) )
     ; T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> ( D =:= 0 -> St = St0 ; D1 is D - 1, dr_en_stmt(Rs, D1, [T|St0], St) )
     ; T = tok(p, ';', _), D =:= 0 -> St = St0 ; dr_en_stmt(Rs, D, [T|St0], St) ).
-dr_en_label(F, N, L, L0) :- dr_en_back(F, L, Rs), findall(L1, ( append(_, [tok(p, ':', _), tok(id, N, L1), tok(p, X, _)|_], Rs), memberchk(X, [';', '{', '}', ':', ')']) ), Ls), Ls = [_|Ls1], last(Ls1, L0), !.
+dr_en_label(F, N, L, L0) :- dr_en_back(F, L, Rs0), dr_en_fn_toks(Rs0, 0, Rs), findall(L1, ( append(_, [tok(p, ':', _), tok(id, N, L1), tok(p, X, _)|_], Rs), memberchk(X, [';', '{', '}', ':', ')']) ), Ls), Ls = [_|Ls1], last(Ls1, L0), !.
+%% ... the tokens of its function alone, back to the `{' of no block (1.6.214): the note named another function's label
+dr_en_fn_toks(Rs, _, Fs) :- reverse(Rs, Ts), dr_en_fn_last(Ts, 0, [], Fs).
+dr_en_fn_last([], _, Fs, Fs).
+dr_en_fn_last([T|Ts], D, A, Fs) :- ( T = tok(p, '{', _) -> D1 is D + 1, A1 = [T|A] ; T = tok(p, '}', _) -> D1 is max(D - 1, 0), ( D1 =:= 0, member(tok(p, Q, _), Ts), memberchk(Q, ['{', ':']) -> A1 = [] ; A1 = [T|A] ) ; D1 = D, A1 = [T|A] ), dr_en_fn_last(Ts, D1, A1, Fs).
 dr_en_const_member([tok(kw, const, _)|Ts], M, L, L0) :- append(Pre, [tok(id, M, L0), tok(p, X, _)|_], Ts), memberchk(X, [';', ',', '[', ':']), \+ ( member(tok(p, Y, _), Pre), memberchk(Y, [';', '{', '}', '(', ')', '=']) ), integer(L0), L0 =< L.
 dr_en_const_member([_|Ts], M, L, L0) :- dr_en_const_member(Ts, M, L, L0).
 %% THE LINE OF THE REFUSED NAME ITSELF, where its declaration begins on an earlier one: an enumerator of a body of several lines,

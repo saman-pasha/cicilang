@@ -150,6 +150,15 @@ hidtype|w|hidtype5.c|
 hidtype|r|hidtype6.c|
 condecl|w|condecl1.c|
 condecl|w|condecl2.cpp|
+tagseen|w|tagseen1.c|-ferror-limit=0
+tagseen|w|tagseen2.c|-ferror-limit=0
+everyerr|w|everyerr1.c|-ferror-limit=0
+vastart|w|vastart1.c|
+vastart|w|vastart2.c|
+vastart|w|vastart2.c|-std=c23
+vastart|w|vastart3.cpp|
+vastart|r|vastart4.cpp|
+vastart|w|vastart5.c|-std=c23
 madetype|w|madetype1.c|-ferror-limit=0
 madetype|w|madetype2.c|-ferror-limit=0 -Wno-unused-value
 madetype|w|madetype3.c|
