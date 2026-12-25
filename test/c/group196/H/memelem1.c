@@ -13,6 +13,7 @@ static const char **at(const char **v, int i) { return &v[i]; }
 static void chars(const char *t) { for (; *t; t++) putchar(*t); puts(""); }
 static void set(struct sub *s, const char *u) { s->ud = u; }
 static int len(const char *const *v) { int n = 0; while (v[n]) n++; return n; }
+static void setlit(void) { own struct sub *s = calloc(1, sizeof *s); if (!s) return; { char w[4] = "ghi"; set(s, w); } s->ud = "lit"; const char *t = s->ud; puts(t); free(s); }
 int main(int c, char **a) {
   const char **v = calloc(3, sizeof *v); if (!v) return 1;
   for (int i = 0; i < 2; i++) { char w[8]; snprintf(w, sizeof w, "w%d", i); v[0] = w; v[1] = "x"; each(v, 3); }
@@ -30,7 +31,7 @@ int main(int c, char **a) {
   s[1].ud = "r"; all(s, 2);
   { char w[4] = "abc"; s[0].ud = w; } struct sub *q = &s[1]; q->ud = "x"; puts(q->ud); q = &s[2]; q->ud = "v"; puts(q->ud); s[0].ud = "y"; all(s, 2);
   { char w[4] = "def"; const char **r = &s->ud; *r = w; } const char **r = &s->ud; *r = "u"; s->ud = "t"; puts(s->ud);
-  { char w[4] = "ghi"; set(s, w); say(s); } s->ud = "p"; puts(s->ud); { const char *z = s->ud; puts(z); } free(s);
+  { char w[4] = "ghi"; set(s, w); say(s); } s->ud = "p"; puts(s->ud); free(s);
   own struct vec *t = calloc(1, sizeof *t); if (!t) return 1;
   { char w[4] = "mno"; t->v[1] = w; puts(t->v[1]); } t->v[0] = "k"; puts(t->v[0]); t->v[1] = NULL; printf("%d\n", t->n); free(t);
   const char **e = calloc(c + 1, sizeof *e); if (!e) return 1;
@@ -38,5 +39,6 @@ int main(int c, char **a) {
   printf("%d\n", len(e)); free(e);
   int **m = malloc(2 * sizeof *m); if (!m) return 1;
   int x[2] = {1, 2}, y[2] = {3, 4}; m[0] = x; m[1] = y; printf("%d %d\n", m[0][1], m[1][0]); free(m);
+  setlit();
   return 0;
 }

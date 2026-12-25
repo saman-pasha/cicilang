@@ -20,10 +20,11 @@ static void del(struct node *l, int k) { struct node *q = l, *p = l->next; while
 static void one(struct node *l) { struct node *p = l; if (p->next) { struct node *q = p; own struct node *r = move(q->next); q->next = move(r->next); free(r); } }
 static void odd(struct node *l) { struct node *p = l; while (p) { struct node *nx = p->next; if (nx && nx->k % 2) { own struct node *r = move(p->next); p->next = move(r->next); free(r); } p = p->next; } }
 static void set(struct s *x, int c) { struct s *p = x; if (c) { struct s *q = p; free(q->a); q->a = NULL; } p = x; free(p->a); p->a = strdup("z"); }
-static void eat(own char *t) { puts(t); free(t); }
+static own char *out(int c) { struct s v = {strdup("o"), 1}; struct s *p = &v; if (c) { struct s *q = p; return move(q->a); } free(v.a); return NULL; }
+static void eat(own char *t) { puts(t ? t : "-"); free(t); }
 int main(int c, char **v) {
   own struct node *l = NULL; int x = 7; for (int i = 0; i < 12; i++) { x = x * 13 % 101; l = cons(x, move(l)); }
   l = sort(move(l)); show(l); if (!l) return 1; after(l, 20, 21); after(l, 1000, 99); show(l); del(l, 21); show(l); odd(l); show(l); one(l); show(l); cut(l, 2); show(l); drop(move(l));
-  struct s a = {strdup("k"), 1}, b = {strdup("m"), 1}; set(&a, c); struct s *q = &a; puts(q->a); eat(q->a); q = &b; eat(move(q->a));
+  struct s a = {strdup("k"), 1}, b = {strdup("m"), 1}; set(&a, c); struct s *q = &a; puts(q->a); eat(q->a); q = &b; eat(move(q->a)); eat(out(c)); eat(out(0));
   return 0;
 }

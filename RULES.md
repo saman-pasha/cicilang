@@ -22868,6 +22868,30 @@ in the first topic (The ccllib gate).
   owner, and to free it (`ck_gv_plain/1`): what a function is handed, or another name has, is not followed.
   `heapslot_bad1.c` to `heapslot_bad4.c`, `heapslot_bad13.c`, `heapslot_bad16.c`, `heapslot_bad17.c`, `heapslot_bad24.c`.
   (1.6.214)
+- **A RECORD THAT OWNS IS MOVED WHOLE OUT OF EACH PLACE THAT C KEEPS ONE IN** (1.6.214; C17 6.5.16.1/2, 6.5.2.1/2;
+  `ck_slots_moved/2`, `ck_struct_path/3`, `ck_hs_table/1`, `ck_hs_fill/8`, `ck_ref_record/2`; the lowering's
+  `ir_own_whole/2`): `struct job t = move(a[i]); a[i] = move(a[j]); a[j] = move(t);`, the swap of every sort, heap and
+  queue of C, was refused five ways, as `use after move of 't.name'`, `owner used before it was given anything`, `move
+  of a non-owner` and `a value that owns what it points to, copied`, over a heap array, a parameter, a local or a static
+  array, `*a` and `s->a` alike. A move of an element of a local array of records or of static storage empties its slots,
+  and a record stored whole over one -- a `move()`'s value, a call's, a compound literal -- frees what the old one's
+  fields held, as each field's own store does; a plain copy, `a[0] = t;`, leaves a local array followed as it was. A
+  parameter's object, `*a`, `s->a` and C++'s `S &x`, is moved whole where its pointer is not to const, and holds a value
+  again before the function's end, `a borrowed struct's own field not whole` else. AN ARRAY OF RECORDS IN AN OBJECT THAT
+  A POINTER OR A REFERENCE REACHES, `s->v[i].name`, has its elements' fields for slots as `v[i].name` has:
+  `free(s->v[i].name)` was `a borrow consumed: 's'`. A heap array one of whose elements is moved or stored whole is
+  followed to its free (`ck_gv_other/3`), and holds what the moved one held where a road gave it memory
+  (`ck_hs_empty/2`). A local that no pointer can name, its address never taken and in C++ bound to no reference, is not
+  what a parameter's element may be (`ck_hs_unnamed/1`), nor is the object of an owner that holds nothing yet.
+  `recwhole1.c`, `recwhole2.c` with its releases counted, `recwhole3.cpp`, clean under valgrind; refused,
+  `recwhole_bad1.c` to `recwhole_bad19.cpp`. (1.6.214)
+- THE POINTER THAT A FIELD IS REACHED THROUGH STAYS WHERE THE FIELD IS GIVEN AWAY (1.6.214; C17 6.2.4/2;
+  `ck_hs_base_kept/4`): `own struct node *r = move(slow->next); slow->next = NULL;`, the cut of a merge sort and of each
+  insertion after a node that a walk found, was `use of a borrow after its owner was consumed: 'slow'`: the object that
+  holds the field is no part of what the field owns. Every other local that reached what the field held ends, as before.
+  A POINTER THAT NAMES ONE STRUCT ON EVERY ROAD HERE GIVES THAT STRUCT'S FIELD AWAY (`ck_tg_owner/3`): `struct node *q =
+  p; own struct node *r = move(q->next);` in a walk's body and `free(q->a);` were `move of a non-owner: 'q->next'` and
+  `a borrow consumed`. `basekept1.c`; refused, `basekept_bad1.c` to `basekept_bad6.c`. (1.6.214)
 - THE BLOCK OF AN OWNER THAT REALLOC COULD NOT GROW IS THE OWNER'S STILL (1.6.214; C17 7.22.3.5/4; `ck_ra_note/5`): `own int
   *w = realloc(b->d, n); if (!w) return; b->d = w;` was `a borrowed struct's own field not whole: 'b->d'`, C's own way to
   grow a buffer that a struct owns. The result keeps the owner's name beside its state, `w.$ra`, until that owner is given
@@ -23622,9 +23646,9 @@ in the first topic (The ccllib gate).
   write is an address in the array; a store frees what the slot held, a free, a move and an own parameter leave it null,
   and the lowering gives the array zeros where it has no initializer and frees what the slots hold where its scope ends.
   A free that the lowering makes is right only where no pointer to a field's memory stands in two places, so the array
-  has slots only where every use of it is one that the walk and the lowering read whole: a field of an element, a
-  comparison, a function of the unit whose parameter is used so too, a memset of zeros, qsort; and where no jump passes
-  its declaration. An array with another use -- an element copied whole, a `memmove` over the elements, an address
+  has slots only where every use of it is one that the walk and the lowering read whole: a field of an element, an
+  element moved whole or given a moved record, a comparison, a function of the unit whose parameter is used so too, a
+  memset of zeros, qsort; and where no jump passes its declaration. An array with another use -- an element copied whole, a `memmove` over the elements, an address
   stored or handed to another unit -- is followed as it was before. `aslot1.c` to `aslot5.c`, clean under valgrind;
   refused, `aslot_bad1.c` to `aslot_bad6.c`. (1.6.214)
 - A STATIC LOCAL'S RECORD, ARRAY OF RECORDS AND OBJECT WITH A DROP (1.6.214; `ck_slot_static/3`, `ck_global_name/1`, the

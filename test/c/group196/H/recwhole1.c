@@ -61,6 +61,7 @@ int main(void) {
   bset(k, 1, 1, "a"); bset(k, 1, 1, "b"); bset(k, 0, 1, "c"); struct job j = btake(k, 1, 1); puts(j.name); free(j.name); j = btake(k, 0, 1); puts(j.name); free(j.name); free(k);
   struct job x = mk(7, "seven"), y = grab(&x); printf("%d %s %d\n", y.pri, y.name, x.name == NULL); free(y.name); free(x.name);
   g = mk(1, "g"); puts(g.name); tab[1] = move(g); { struct job t = move(tab[1]); tab[1] = move(tab[2]); tab[2] = move(t); } printf("%s %d\n", tab[2].name, tab[1].name == NULL); { struct job t = move(tab[2]); free(t.name); }
+  { struct job r[2] = {{0}}; r[0] = mk(1, "al"); struct job *z = &r[0]; struct job t = move(*z); *z = move(r[1]); r[1] = move(t); puts(r[1].name); }
   { struct job q[2] = {{0}}; struct job t = mk(1, "cp"); q[0] = t; puts(q[0].name); free(t.name); }
   own struct job *e = calloc(2, sizeof *e); if (!e) return 1; e[0] = move(e[1]); printf("%d\n", e[0].name == NULL); free(e);
   return 0;
