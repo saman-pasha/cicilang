@@ -410,3 +410,7 @@ itself, by this area's rule of a nested class's own name, which the last part of
 A net of ordinary overriding asked one more question, and the answer was no in every version: a member function of a class hid none of its name in the bases. `d.f(1, 2)' over `struct D : A { int f(int); };' and A's `f(int, int)' called A's, `d.g(1)'
 over D's `g(const char *)' too, and `c.m(1)' of a const D called A's const m where clang++ refuses D's, which is not const. A member's overload set is the first class's on the way up that declares the name now, a template and an operator among them,
 and a using-declaration joins its base's; the words of the two refusals are clang++'s but the hint of A's name.
+
+
+The fifth merge of the trunk met the same faults mended twice again: area D had held a virtual call's object in the lowering, this area in the desugaring; the desugaring's stays, since the term of a chain of n virtual calls doubled at each link under the other (twelve links took ten seconds
+more than eight), and it needed one more rule, for the class value of a call that a statement expression makes was no call's to the statement's temporaries: `(b.*pc)().k' of a value with a destructor had leaked in every version. An overloaded name as a value was area F's too, whose rule stays.

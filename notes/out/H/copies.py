@@ -257,9 +257,7 @@ COPIES = [
  ('H265', C, "( S = un(_, _) ; S = ra(_) ) -> E = [K-none|E1] ;", "S = un(_, _) -> E = [K-none|E1] ;", g('ownrealloc_bad2.c'), "a realloc on one road is every road's"),
  ('H258', 'library/ccl_ir.pl', "Callee \\== none, ir_hs_slot(A, A2), ck_consumes_arg(Callee, I, A) -> A1 = A2 ;", "", g('heapslot1.c'), "a slot freed is not left null"),
  ('H259', 'library/ccl_ir.pl', "ir_hs_slot(cast(T, E), cast(T, M)) :- !, ir_hs_slot(E, M).", "", g('heapslot3.c'), "... under a cast"),
- ('H260', 'library/ccl_ir.pl', "ir_expr_(move(E), V, T, LL) :- ir_hs_moved(E, S), !,", "ir_expr_(move(E), V, T, LL) :- fail, ir_hs_moved(E, S), !,", g('heapslot2.c'), "an element moved whole holds its fields still"),
  ('H261', 'library/ccl_ir.pl', "( ir_own_elem(E) -> true ; ir_hs_field(E) ), !,", "ir_own_elem(E), !,", g('heapslot2.c'), "a field moved out of an element stays in it"),
- ('H262', 'library/ccl_ir.pl', "ck_owner_in_type(MT1), ir_hs_nulls(MT1, member(E, F), Js), member(I, Js) )", "fail )", g('heapslot3.c'), "... a record inside the struct"),
  ('H263', 'library/ccl_cpp_expr.pl', "-> X1 = move(X) ; X1 = X ).", "-> X1 = X ; X1 = X ).", g('heapslotp1.cpp'), "`delete v[i].p' is a borrow stored"),
  ('H267', C, "( RDs == [] -> true ; ccl_nm_put('$ck_lv_roads', F, RDs) )", "true", g('fillroad1.c'), "the road where a function filled nothing holds what it may have filled"),
  ('H269', C, "( ck_out_handed(F, I, A, P1) -> true ; ck_lv_road_arg(F, I, A, P1) ), P1 == P ), Ks)", "ck_out_handed(F, I, A, P1), P1 == P ), Ks)", g('fillroad1.c'), "a result kept in a local says nothing of it"),
@@ -309,6 +307,7 @@ COPIES = [
  ('H315', C, "ck_is_local(N), !, ck_throw_point(id(F), St0), (", "ck_is_local(N), !, (", g('nothrowlib_bad2.cpp'), "an implicit copy throws nothing"),
  ('H316', C, "ck_implicit_assign_fn(F), !, ck_throw_point(id(F), St0), (", "ck_implicit_assign_fn(F), !, (", g('nothrowlib_bad3.cpp'), "an implicit assignment throws nothing"),
  ('H317', 'library/ccl_cpp_expr.pl', "T2 \\== unknown, cpp_pointee_unowned(T2, T), ( cpp_holds_owners(T)", "T2 \\== unknown, T = T2, ( cpp_holds_owners(T)", g('ownclass3.cpp', 'ownclass2.cpp'), "what an own pointer points to is an owner to std::move"),
- ('H318', 'library/ccl_cpp_concept.pl', "cpp_pointee_unowned(T1, T), catch(ccl_resolve_type(T, R), _, fail),", "T = T1, catch(ccl_resolve_type(T, R), _, fail),", g('ownclass3.cpp'), "a moved number of an own pointer keeps the pointer's word"),
  ('H319', 'library/ccl_cpp_concept.pl', "cpp_pointee_unowned(T1, T), ccl_resolve_type(T, R), R = base(RQ, [Tag])", "T = T1, ccl_resolve_type(T, R), R = base(RQ, [Tag])", g('ownclass3.cpp'), "a moved struct of an own pointer is an lvalue"),
+ ('H320', 'library/ccl_cpp_library.pl', "KP == rref, KQ == ref, ( \\+ cpp_arg_lvalue(A) -> true ; cpp_arg_decays(RP, A) ) -> R = better", "KP == rref, KQ == ref, \\+ cpp_arg_lvalue(A) -> R = better", g('refarr1.cpp', 'rvaltemp1.cpp'), "an array for a reference to a pointer is an lvalue to two overloads"),
+ ('H321', 'library/ccl_cpp_overload.pl', "\\+ cpp_arg_of_class(A, C) ; cpp_scalar_temp(T1, U1, A) ) -> K1 = yes", "\\+ cpp_arg_of_class(A, C) ) -> K1 = yes", g('rvaltemp1.cpp'), "a scalar's temporary goes to the reference to const"),
 ]

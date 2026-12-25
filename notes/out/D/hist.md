@@ -208,3 +208,7 @@ The area's 72 items were settled before this round (65 done, 4 stale, 3 that sta
 - A VIRTUAL OPERATOR CALLED BY ITS SYMBOL THROUGH A REFERENCE WAS THE STATIC CLASS'S, `r + 1`, `r == o`, `r[i]`, `if (r)`, `(int) r`,
   with no word, in every version: the operators of a class's table were dispatched by operator() alone (ovrop1 to 3). Found by the
   fixture of the overriders' signatures. clang's `-Winconsistent-missing-override`, on by default, said nothing (missover1).
+- AN ARGUMENT OF A CLASS WAS NOT COMPARED BETWEEN TWO OF ITS BASES where another argument was better at the other overload: the
+  call took the nearer base's with no word, where clang++ says that it is ambiguous (classrank1, 2). And a tag's derived object
+  handed to its empty base by value, tag dispatch's form, said `left operand of comma operator has no effect` in a valid program
+  (slicetag1). Both by a net of iterators' tags beside clang++.

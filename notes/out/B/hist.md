@@ -176,3 +176,6 @@
 - DEFAULT WORDS that modern C meets every day and that said nothing: `case 1: int k = 2;`, `_Static_assert(e);` with no message, two arrays compared, main's forms, a void pointer's indirection.
 - A FAULT OF THIS AREA'S FIRST PUSH, mended: a literal widened past 64 bits, `((unsigned __int128)x << 64) | 5`, ended the build in an engine's error; the C net found it, the push's own net of 90 did not. And one of the
   trunk: beside a member function, a member template that no pointer deduces was `no member named 'g'`.
+- C++ PROGRAMS THAT BUILT AND ARE WRONG: `S s = 4;` of a plain record in static storage; `case 1L << 40:` of an int and `case -1:` of an unsigned int; `sizeof(void)`. A switch's second duplicate label and the words of its
+  body beside a duplicate were not said, and an enumeration's `not handled` word was said of a switch whose label was refused.
+- C++ PROGRAMS REFUSED: a member character array's literal in braces of its own; a file's `&x - &y` and `(int)(long)&x`.

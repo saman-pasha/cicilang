@@ -506,5 +506,9 @@
  "H138": {
   "s": "done",
   "why": "found: std::move of what an own pointer points to (cpp_pointee_unowned/2)"
+ },
+ "H139": {
+  "s": "done",
+  "why": "found: a scalar's temporary and an array's pointer go to the rvalue reference of two overloads (cpp_scalar_temp/3, cpp_arg_decays/2)"
  }
 }

@@ -144,3 +144,50 @@ lk_lg.h, lk_l1.h, lk_l2.h): a library path's tables, copies A52, A53, A54 and A9
 expected words change, seen by reading test/driver.sh: line 2984, "a diagnostic of a row that an #include puts in place names the #include's
 line": clang's and ours are now `./ipbad.inc:1` for `ipbad.c:3`; the check of `test/c/fmtuse_lib.c`: the note of `<string.h>` follows the error,
 as clang's does. `library/include/stddef.h` changed, so every kept read of it is old.
+
+**The round of 1.6.218: real header trees read as the program's own.** The list was done, so the area's first rule -- a program's own header is
+one text with its includer -- was asked of other people's code: the headers of glib, Python, freetype, OpenSSL, libxml2, Perl, PHP, Ruby, zlib,
+node, ICU and Go's cgo, copied and given by `-I`, a file over each, clang 23's words beside ours. What they found, each with a reduction of its
+own in `test/c/group196/A`:
+
+- A header that `<...>` finds in a directory of `-I` had its library headers read cold, one after another, and its `#error` ended the
+  read; the scan before the run follows it and its error goes on (`ccl_pp_prescan`, `st22`, `st23`, `pe3`, `pe4`).
+- `typedef char gchar; printf("%s", (const gchar *)p)` said `'const gchar *'` beside `'char *'` under -Wformat, in 1.6.195 too
+  (`dr_uattr_tdptee/2`, `fmttd1` to `fmttd3`).
+- A `#define` or an `#undef` inside an item -- a struct's body, before an `else` -- stood in the output as a token: `syntax error` over a
+  valid program (`pp_mid_item/1`, `dirin1` to `dirin3`). An `#include` inside an item of a header that its guard keeps out was
+  `instantiation_error`, since 1.6.196: the answer's open end was taken for the header's output (`pp_splice_include/4`, `incin1`, `incin2`; perl.h).
+- A comment that a directive's line opens and a later line closes was text after the directive's end, and a quote in it a literal
+  (`pp_dir_comments/2`, `dircmt1` to `dircmt3`).
+- `__extension__ _Static_assert(...)` was refused at file scope and in a block (`ccl_ext_sa//0`, `extsa1`, `extsa2`), and `__cdecl`, `__stdcall` and
+  their kin, which clang ignores with a word on this target (`ccl_attr_word/1`, `cconv1`, `cconv2`).
+- WRONG WITH NO WORD SINCE 1.6.196: `__builtin_LINE()`, `std::source_location::current().line()` and an assert's line in the program's own C++
+  header gave the coded number `I*2^26+L` (`cpp_src_line/3`, `srcln3` to `srcln5`). In C the five built-ins are constants, in a static
+  initializer and an array's bound too (`ccl_srcloc_lit/4`, `srcln1`).
+- An assumption's side effects: a const or a pure function has none, a volatile read has one, the word at the macro that writes the
+  assumption, and C++'s `__builtin_assume` said nothing (`ir_assume_effects/1`, `assume1` to `assume3`).
+- WRONG WITH NO WORD: `_Generic(__atomic_test_and_set(&c, 0), _Bool: 1, default: 2)` took the default, and at C23 an object of `_Bool` no `bool:`;
+  the two were two types (`ccl_type_canon_/2`, `booltype1`, `booltype2`). `_Generic`'s operand with an effect, written by a macro (`genmac1`).
+- The errors of headers three deep stood in the order of the headers' names (`ir_rc_order/2`, `sm5`), and a const member's note was
+  looked for in the file (`dr_member_place/5`).
+
+**The function's own name.** `static const char *s = __func__;` was `not lowered yet`, and behind it `sizeof __func__` was 8, a pointer's, in
+C, wrong with no word: the name was a pointer everywhere. It is an array of const char (C17 6.4.2.2), as a string literal is under `&`,
+`typeof` and C++'s `auto &`, where `&"abc"` was refused, `__typeof__("abc") x` had a pointer's size and `auto &z = "ab";` was refused, at file
+scope a reference to a pointer. Outside a function it is empty, with clang's word (`ccl_own_name_codes/2`, `ccl_literal_type/2`,
+`cpp_auto_source/3`, `ccl_name_outside/2`; `fnname1` to `fnname9`, `littype1` to `littype5`).
+
+**C++'s constexpr and static references, met on the way.** `constexpr int &r = g; r = 7;` was refused, the reference's object taken for const
+(`ccl_constexpr_fold/2`); `int &&rr = static_cast<int &&>(g);` and `reinterpret_cast<char &>(l)` at namespace scope were `not lowered yet`
+(`cpp_static_ref_named/2`, `ir_gconst_t/5`); a static reference that its class initializes over an array, a literal or a call was declared and
+defined nowhere, the link's error (`cpp_static_reference/7`), and one of `&&` a data member (`cpp_static_type/2`). `cxref1` to `cxref5`,
+`statref1` to `statref4`.
+
+**The broken copies that no line caught (`copies-missed-1.6.209.md`).** A22, A29 to A32, A39, A40, A64, A67, A104, A120, A136, A146, A231, A233 and A234 have
+a fixture that catches each. A35's note is another area's rule now and A84's guard -- a template's name let pass where the program has a
+using-directive -- held no program: both are out of the code or the list. A113's clause was a second one of a rule that a later step wrote
+whole: the clause and its `ccl_atomic_result/1` are gone, the copy breaks the other. Two copies of this round, A250 (the headers' cold
+reads, a cost and no word) and A261, are out. A37, A52, A53, A54 and A95 are caught by test/reader.pl's k184b and k184c alone, as their lines say.
+
+FOR THE MAIN SESSION: the reader's reads change (constexpr references, literals' types in `typeof`, the calling conventions, the function's
+name outside a function, the directives' comments and the #include inside an item) and so does what the lowering emits.
