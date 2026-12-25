@@ -270,3 +270,9 @@ took the word `own` of its argument into T, so `pick(v, 1)` consumed v (`cpp_ptr
 **Walking pointers (found by the functions over an array of records of the same scene).** `for (rec *q = p; q != p + n; q++) c += q->k;` was another holder of the caller's records, so a calloc'ed table was `owner leaked` after a call that counts, and every borrow of it ended. A local that walks is asked as the parameter's own
 name (`ck_lv_uses/4`, `ck_lv_by/4`). Two programs written beside it were built WITH NO WORD and were wrong: `rec *q = r + 1; q->name = strdup("x"); free(r);` leaked (`ck_gv_plain/1`), and `char *b = q[0].name; free(r[1].name); puts(b);` read freed memory, q[0] taken for r[0] (`ck_hs_offset/3`).
 
+**A function that calls itself, and what its caller holds over it (found by a spreadsheet and a tree as C is written).** `const cell *x = at(s, r, c); t += value(s, i, j, depth + 1); x->k` was `use of a borrow after a call that may replace its owner`, and `size(t)` ended every borrow of the tree, since a recursion had no facts
+(`ck_lv_again/4`, `ck_lv_kids/2`). The fixtures beside it showed a LEAK WITH NO WORD of every version since 1.6.17: over `static void stop(void) { exit(3); }` a call of `void go(void (*stop)(void)) { stop(); }` ended the caller's path (`ck_hidden_callees/4`).
+
+**160 programs by chance over functions that walk (fuzz_walk).** 9 of the 125 taken ones leaked with no word, 8 of them by this step's own rule: a walker that only reads leaves a null field null, and `r[1].b = strdup("v"); f(r, 2); free(r);`, which had been refused by the field's state, was followed by nothing. What the elements hold is kept over a call now
+(`ck_gv_called/5`). The ninth hands the array to a function that frees on one road only, which is not followed.
+

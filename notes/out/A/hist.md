@@ -313,3 +313,9 @@ clang++ refuses.
 A qualified call's probe, `S::T(3) }', showed that a scalar's cast to a plain struct built with no word before C++20, and that C++20's own `static_cast<T>(5)' was refused (`plaincast1', `plaincast2').
 The lists of the other areas, asked over this tree for every topic that the walk's words reach (254 lines), named one valid program that the tree refused, two lambdas with an `enum class' of one name, and the reduction beside
 it one that the trunk refused: `auto z = Y::q;' after another scoped enumeration with a q (`enumsame1').
+
+**A constant initialization that was none.** The last word that the net of the unchanged run fixtures left, `-Wconstant-evaluated', led to values: a probe of each place that is manifestly constant-evaluated printed 3 for 2
+elements, 4 for an enumerator of 3 and the else of an `if constexpr', and beside them every object of static storage that a constexpr function initializes and that is not const was made at run time -- `extern int a; int b = a; int
+a = sq(3);' gave b 0 for clang++'s 9, silently, in every version. Both are the evaluation's now (`cpp_static_constant/6', `cpp_ce_value/2'; `statinit1', `statinit2', `constev1' to `constev5'). The fold took the words of the
+initializers away with it, as it had always done for a constexpr object: the initializer is lowered for its words alone where it is folded (`foldwords1', `foldwords2'). One comment written in the middle of a line dropped a clause,
+which three probes looked for elsewhere: the rule of 0.58 stands.

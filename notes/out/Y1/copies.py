@@ -41,7 +41,7 @@ COPIES = [
  ('Y1-40', L, "cpp_read_into(base(_, [void]), odr) :- !.", "", g('lamreads3.cpp'), "a value cast to void is read"),
  ('Y1-42', S, "atom(Tg), Tg \\== anon -> RS = [typedef(Tg)] ; RS = RS0 )", "atom(Tg), Tg \\== anon -> RS = RS0 ; RS = RS0 )", g('lamreads4.cpp'), "a constant's enumeration by its resolved words"),
  ('Y1-43', L, "cpp_fv_names(I, Ns) :- ( I = bindings(_, _, Ns0, _) ; I = bindings(_, Ns0) ), is_list(Ns0), !,", "cpp_fv_names(I, Ns) :- fail, ( I = bindings(_, _, Ns0, _) ; I = bindings(_, Ns0) ), is_list(Ns0), !,", g('lamreads5.cpp'), "a structured binding of the body is the outer local"),
- ('Y1-44', L, "is_list(Es), !, findall(N, member(enumerator(N, _), Es), Ns).", "is_list(Es), !, Ns = [].", g('lamreads5.cpp'), "an enumerator of the body is the outer local"),
+ ('Y1-44', L, "cpp_fv_names(I, Ns) :- cpp_fv_enumerators(I, Ns).", "cpp_fv_names(_, []).", g('lamreads5.cpp', 'lambdaenum1.cpp'), "an enumerator of the body is the outer local"),
  ('Y1-45', L, "cpp_fv_level(T, Vs, R) :- cpp_fv_names(T, Ns), Ns = [_|_], !,", "cpp_fv_level(T, Vs, R) :- fail, cpp_fv_names(T, Ns), Ns = [_|_], !,", g('lamreads5.cpp'), "... a range-based for's binding"),
  ('Y1-46', S, "( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, I, I0)), _, fail), I0 = call(id(G), _), G", "Cx = none, catch(cpp_unevaluated(cpp_expr(Cx, I, I0)), _, fail), I0 = call(id(G), _), G", g('callmember4.cpp', 'callmember5.cpp'), "a reference's call in a class is the file's"),
  ('Y1-47', T, "\\+ ( delete(P, global, P1), catch('$cpp_ns_path'(Q), _, fail), append(_, P1, Q) ), last(P, N),", "last(P, N),", g('nsclass2.cpp'), "a namespace's path names the class of its name"),
