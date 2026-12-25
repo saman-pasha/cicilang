@@ -1827,7 +1827,14 @@ cpp_tdefs(Units) :- nb_setval('$cpp_tdefs', []), nb_setval('$cpp_tdef_now', none
     ( nb_current('$ir_goon', Go) -> true ; Go = no ), nb_setval('$ir_goon', no), ( catch(cpp_tdefs_(Ds, 1), _, fail) -> true ; true ), nb_setval('$ir_goon', Go), nb_setval('$cpp_tdef_now', none), nb_getval('$cpp_tdefs', Fs), reverse(Fs, Fs1), findall(I, '$cpp_out'(_, I), Os), cpp_reset('$cpp_out'/2), nb_setval('$cpp_tdefs', Fs1), nb_setval('$cpp_tdef_items', Os).   % what their bodies made new is declared for them alone
 cpp_tdefs(_).
 cpp_tdefs_([], _).
-cpp_tdefs_([D|Ds], K) :- cpp_tdef_each(D, K, 60), K1 is K + 1, cpp_tdefs_(Ds, K1).
+cpp_tdefs_([D|Ds], K) :- ( catch(cpp_tdef_redefs(D), _, fail) -> true ; nb_setval('$ck_redef_dep', none) ), cpp_tdef_each(D, K, 60), K1 is K + 1, cpp_tdefs_(Ds, K1).
+%% ... A NAME THAT THE TEXT DECLARES AGAIN IN ONE SCOPE (1.6.214; [basic.scope.scope]/4, [temp.res.general]/6): `T w; double w;' and a local of a parameter's name were built where the types
+%% differ or depend, in a function template, in a class template's member and in a lambda there. The words name the two types where neither depends on a template parameter
+cpp_tdef_redefs(d(_, _, Ps, _, Body, Dep0, _)) :- findall(V, ( ck_sub_term(Y, Body), compound(Y), Y = typedef(_, Vs), is_list(Vs), member(V, Vs) ), Ts), partition(cpp_tdef_dep_var(Dep0), Ts, Ds, Ts1), findall(N, member(var(N, _, _), Ds), Ys),
+    findall(C, ( ck_sub_term(S, Body), compound(S), ( S = struct(C, Ms) ; S = union(C, Ms) ; S = class(_, C, _, Ms) ; S = enum(C, Ms) ; S = enum_class(C, Ms) ), is_list(Ms) ), Cs), append([Ys, Cs, Dep0], Dep),   % a type that a template's body defines depends
+    findall(N-T, ( member(P, Ps), arg(1, P, T), arg(2, P, N), atom(N), N \== anon ), PTs), nb_setval('$ck_redef_dep', Dep), ( Body = block(Is), catch(cpp_scoped_typedefs(Ts1, findall(E, ck_redef_items(Is, PTs, E), Es0)), _, fail) -> true ; Es0 = [] ), list_to_set(Es0, Es1), keysort(Es1, Es),
+    forall(member(L-W, Es), ( nb_setval('$ir_fail_note', none), nb_setval('$ck_line', L), nb_setval('$ck_fn', tdef), catch(ck_form_fail(W), E, true), ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$ir_fail_note', none), ( nonvar(E) -> nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [e(E, Nt, L)|Fs]) ; true ) )), nb_setval('$ck_redef_dep', none).
+cpp_tdef_dep_var(Dep, var(_, T, _)) :- cpp_tdef_dep(T, Dep).
 %% ... EACH FAULT OF THE TEXT (1.6.214): the part of the statement that is refused is made one that depends, `__tdef_d', and the text is asked again without it, until none is
 %% refused; the first alone was said, and the words of the text's other statements were lost
 cpp_tdef_each(D, K, N) :- cpp_tdef_try(D, K, E), ( var(E) -> true ; ( catch(cpp_tdef_fault(D, E), _, fail) -> true ; true ), N > 0, D = d(Ns, L, Ps, R, Body, Dep, Kd), cpp_tdef_line(E, L, L1), cpp_tdef_at(Body, L1, L2), nb_getval('$cpp_tdefs', Fs),
@@ -1990,7 +1997,7 @@ cpp_tdef_cond(C, L, How, Dep, C1, X0, X) :- ( cpp_tdef_dep(C, Dep) -> C1 = id('_
 %% ... a declaration's names: one of a dependent type is gone, a plain one's dependent initializer too, a constant's its name with it
 cpp_tdef_vars([], _, Dep, [], Dep).
 cpp_tdef_vars([var(N, T, I)|Vs], B, Dep0, Out, Dep) :-
-    (   ( cpp_tdef_dep(T, Dep0) ; I \== none, cpp_tdef_dep(I, Dep0), \+ ( T = ptr(Qp, _) -> Qp == [], \+ ( B = base(Qb, _), memberchk(constexpr, Qb) ) ; cpp_tdef_plain(T), T = base(Qs, _), Qs == [], B = base(Qs1, _), Qs1 == [] ) ) -> Out = Out1, Dep1 = [N|Dep0]
+    (   ( cpp_tdef_dep(T, Dep0) ; I \== none, cpp_tdef_dep(I, Dep0), ck_sub_term(Au, T), Au == auto ; I \== none, cpp_tdef_dep(I, Dep0), \+ ( T = ptr(Qp, _) -> Qp == [], \+ ( B = base(Qb, _), memberchk(constexpr, Qb) ) ; cpp_tdef_plain(T), T = base(Qs, _), Qs == [], B = base(Qs1, _), Qs1 == [] ) ) -> Out = Out1, Dep1 = [N|Dep0]
     ;   ( I \== none, cpp_tdef_dep(I, Dep0) -> I1 = none ; I1 = I ), Out = [var(N, T, I1)|Out1], cpp_tdef_less(Dep0, N, Dep1) ),
     cpp_tdef_vars(Vs, B, Dep1, Out1, Dep).
 cpp_tdef_plain(base(_, Ss)) :- forall(member(S, Ss), memberchk(S, [int, char, short, long, signed, unsigned, float, double, bool])).

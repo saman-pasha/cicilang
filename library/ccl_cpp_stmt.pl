@@ -542,8 +542,12 @@ cpp_case_bound(Ctx, E, E1, E2) :- cpp_expr(Ctx, E, E1), ( catch(cpp_const_int(E1
 %% A FOR'S DECLARATION AND ITS BODY'S OWN BLOCK ARE ONE SCOPE (1.6.76; [stmt.for]/1 by [stmt.pre]/5): a name of the one
 %% that the other declares again is clang++'s `redefinition of 'i'', at that declaration's line; the desugaring's block
 %% around the loop hides it from the check's ck_form_errors/4
-cpp_for_redef(L, Vs, block(Is)) :- nb_getval('$cpp_in_lib', no), member(declaration(Ln, Sto, _, Ws), Is), Sto \== extern, member(var(N, _, _), Ws), atom(N), memberchk(var(N, _, _), Vs), !, nb_setval('$ir_fail_note', gnotes([n(line(L), ['previous definition is here'])])), cpp_refuse(Ln, redef(N)).
+cpp_for_redef(L, Vs, block(Is)) :- nb_getval('$cpp_in_lib', no), findall(Ln-r(N, T, T0), ( member(declaration(Ln, Sto, _, Ws), Is), Sto \== extern, member(var(N, T, _), Ws), atom(N), memberchk(var(N, T0, _), Vs) ), Rs), Rs \== [], !, cpp_for_redefs(Rs, L).
 cpp_for_redef(_, _, _).
+%% ... each of them, in the types' words where the two differ (1.6.214); the body's own hides the for's where the build goes on
+cpp_for_redefs([], _).
+cpp_for_redefs([Ln-r(N, T, T0)|Rs], L) :- ck_redef_kind(N, T, T0, W0), ( W0 = redef_type(_, A, B) -> W = redef_type(redefinition, N, A, B) ; W = W0 ), nb_setval('$ir_fail_note', gnotes([n(line(L), ['previous definition is here'])])),
+    ( cpp_rc_on -> ir_rc_pend(error(not_lowered(W), where(file, line(Ln))), file) ; cpp_refuse(Ln, W) ), cpp_for_redefs(Rs, L).
 %% A SWITCH OVER A CLASS'S VALUE TAKES THE ONE TYPE THAT ITS CONVERSION FUNCTIONS GIVE ([stmt.switch]/2, [conv]/5; 1.6.214): of those to an integral or an enumeration
 %% type that are not explicit, one type alone -- of two, `operator int()' and `operator long()', the first declared served --; where only an explicit one is there, clang++'s
 %% `switch condition type 'X' requires explicit conversion to 'E'' with its note. A function to a floating type or a pointer is none of them

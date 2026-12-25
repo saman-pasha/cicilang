@@ -549,7 +549,7 @@ ck_form_errors(Name, _, _, _) :- ( \+ atom(Name) ; ck_library_fn(Name) ), !.
 ck_form_errors(Name, L, Ps, Body) :-
     findall(N, ( member(param(_, N), Ps), atom(N), N \== anon ), PNs),
     findall(E, ( \+ sub_atom(Name, 0, _, _, 'lambda.'), append(_, [N|R], PNs), memberchk(N, R) -> E = L-redef_param(N) ; fail ), E0),
-    findall(N-T, ( member(param(T, N), Ps), atom(N), N \== anon ), PTs), findall(E, ( Body = block(Is) -> ck_redef_items(Is, PTs, E) ; ck_redef_nested(Body, E) ), E1),   % the parameters' types too (1.6.85)
+    findall(N-T, ( member(param(T, N), Ps), atom(N), N \== anon ), PTs), ( nb_current('$ir_tdef_fs', Tf), is_list(Tf) -> E1 = [] ; findall(E, ( Body = block(Is) -> ck_redef_items(Is, PTs, E) ; ck_redef_nested(Body, E) ), E1) ),   % the parameters' types too (1.6.85)
     findall(Ln-K, ck_jump_unmet(Body, no, no, K, Ln), E2),
     findall(Ln-multi_default(L2), ck_switch_twice(Body, Ln, L2), E3),
     findall(Ln-label_twice(N, L4), ck_label_twice(Body, Ln, N, L4), E4),
@@ -581,7 +581,7 @@ ck_form_fail(undeclared_label(N)) :- ck_fail(undeclared_label, N, goto(N)).
 ck_form_fail(register_addr) :- ck_fail(register_addr, register, register).
 ck_form_fail(bypass(K, Ns)) :- nb_getval('$ck_line', L), nb_setval('$ir_fail_note', jumps(Ns)), ck_jump_bypass_fail(K, L).
 %% ... one that the read said, a structured binding's name among them (1.6.214, ccl_scd_clash/10)
-ck_redef_said(N) :- ir_rc_on, ccl_lang(cpp), nb_getval('$ck_line', L), atomic_list_concat(['redefinition of \'', N, '\''], W), nb_getval('$ir_pend', Es), member(pe(_, _, _, _, error(refusal(M, here(_, L)), _), _), Es), atom(M), sub_atom(M, 0, _, _, W), !.
+ck_redef_said(N) :- ( ir_rc_on -> true ; nb_current('$ck_redef_dep', Dep), is_list(Dep) ), ccl_lang(cpp), nb_getval('$ck_line', L), atomic_list_concat(['redefinition of \'', N, '\''], W), nb_getval('$ir_pend', Es), member(pe(_, _, _, _, error(refusal(M, here(_, L)), _), _), Es), atom(M), sub_atom(M, 0, _, _, W), !.
 %% A BLOCK'S EXTERN OBJECT AND ANOTHER OF ITS NAME IN THE BLOCK (1.6.196; C17 6.7/3, 6.2.2/6, [basic.link]/8; clang's MergeVarDecl):
 %% `extern int q; double q;' is `non-extern declaration of 'q' follows extern declaration', the other order `extern declaration
 %% of 'q' follows non-extern declaration', a static one after it `static ... follows non-static', and one of another type that has no
@@ -679,23 +679,28 @@ ck_gs_in(PD, KD, P, K) :- KD < K, append(_, PD, P), !.
 %% the redefinitions of a block's items, their names Seen before them; each nested scope's apart
 ck_redef_items(['$splice'(Js)|Is], Seen, E) :- is_list(Js), !, append(Js, Is, Is1), ck_redef_items(Is1, Seen, E).   % a class's object with its construction (1.6.214): `int b; K b(1);' was not asked
 ck_redef_items([expr(_, '$refused'(K))|Is], Seen, E) :- nb_current('$cpp_rc_objs', Os), memberchk(K-N, Os), \+ memberchk(N-_, Seen), !, ck_redef_items(Is, [N-'$notype'|Seen], E).   % C++'s object whose type or whose initializer is refused gives its name (1.6.214): `x9 z; int z;' is `redefinition of 'z''
+ck_redef_items([I|Is], Seen, E) :- compound(I), ( I = case(_, _, S) ; I = default(_, S) ; I = label(_, _, S) ), compound(S), functor(S, F, _), memberchk(F, [declaration, case, default, label]), !, ck_redef_items([S|Is], Seen, E).   % a label's declaration is the block's (1.6.214)
 ck_redef_items([I|Is], Seen, E) :-
-    ( I = declaration(Ln, Sto, B, Vs), Sto \== extern, \+ ck_no_type(B) -> ck_redef_vars(Vs, Ln, Seen, Seen1, E0) ; Seen1 = Seen, E0 = none ),
-    ( E0 \== none, E = E0 ; ck_redef_nested(I, E) ; ck_redef_items(Is, Seen1, E) ).
+    ( I = declaration(Ln, Sto, B, Vs), Sto \== extern, \+ ck_no_type(B) -> ck_redef_vars(Vs, Ln, Sto, Seen, Seen1, E0) ; Seen1 = Seen, E0 = [] ),
+    ( member(E, E0) ; ck_redef_nested(I, E) ; ck_redef_items(Is, Seen1, E) ).
 %% ... a declaration of a type that nothing declares declares nothing (1.6.196): `retunr r;' beside `int r'
 ck_no_type(base(_, [typedef(N)])) :- ir_rc_on, ccl_lang(c), catch(ccl_resolve_type(base([], [typedef(N)]), base(_, [typedef(M)])), _, fail), M == N.
-ck_redef_vars([], _, S, S, none).
-ck_redef_vars([var(N, T, _)|Vs], Ln, S0, S, E) :-
+ck_redef_vars([], _, _, S, S, []).
+ck_redef_vars([var(N, T, _)|Vs], Ln, Sto, S0, S, Es) :-
     (   atom(N), \+ sub_atom(N, 0, 1, _, '$'), \+ ( compound(T), T = fn(_, _, _) )
-    ->  ( memberchk(N, S0) -> E = Ln-redef(N), S = S0 ; memberchk(N-T0, S0) -> ck_redef_kind(N, T, T0, W), E = Ln-W, S = S0 ; ck_redef_vars(Vs, Ln, [N-T|S0], S, E) )
-    ;   ck_redef_vars(Vs, Ln, S0, S, E) ).
+    ->  ( memberchk(N, S0) -> Es = [Ln-redef(N)|Es1], ck_redef_vars(Vs, Ln, Sto, S0, S, Es1)
+        ; memberchk(N-T0, S0) -> ck_redef_kind(N, T, T0, W0), ( W0 = redef(N), Sto \== static, memberchk(static(N, L0), S0) -> W = linkage(non_static, N, L0) ; W = W0 ), Es = [Ln-W|Es1], ck_redef_vars(Vs, Ln, Sto, S0, S, Es1)   % clang's MergeVarDecl: `static int s; int s;' (1.6.214)
+        ; ( Sto == static -> S1 = [N-T, static(N, Ln)|S0] ; S1 = [N-T|S0] ), ck_redef_vars(Vs, Ln, Sto, S1, S, Es) )
+    ;   ck_redef_vars(Vs, Ln, Sto, S0, S, Es) ).
 %% ... a local of another type, clang's `redefinition of 'q' with a different type: 'int' vs 'char'' (1.6.85; C17 6.7/3,
 %% [basic.scope.block]/2): the types compared as the file scope's are (ccl_redef_obj_compat/2), a parameter's among them
+ck_redef_kind(N, T, T0, redef(N)) :- nb_current('$ck_redef_dep', Dep), is_list(Dep), ( cpp_tdef_dep(T, Dep) ; cpp_tdef_dep(T0, Dep) ; ck_sub_term(A, T), A == auto ; ck_sub_term(A, T0), A == auto ), !.   % ... in a template's text one that depends has no type yet (1.6.214)
 ck_redef_kind(N, _, T0, redef(N)) :- ( T0 == '$notype' -> true ; catch(ccl_resolve_type(T0, R), _, fail), R = base(_, [Sp]), ( Sp = struct(_, none) ; Sp = union(_, none) ; Sp = void ) ), !.   % ... an earlier object that is none has no type to name (1.6.214)
 ck_redef_kind(N, T, T0, W) :- \+ ccl_redef_obj_compat(T0, T), catch(( ccl_redef_words(T, A), ccl_redef_words(T0, B) ), _, fail), !, W = redef_type(N, A, B).
 ck_redef_kind(N, _, _, redef(N)).
 ck_redef_nested(T, _) :- \+ compound(T), !, fail.
 ck_redef_nested(block(Is), E) :- !, ck_redef_items(Is, [], E).
+ck_redef_nested(X, E) :- nb_current('$ck_redef_dep', Dep), is_list(Dep), ( X = for(_, decl(_, Vs), _, _, block(Is)), findall(N-T, member(var(N, T, _), Vs), S) ; X = lambda(_, Ps, _, block(Is)), is_list(Ps), findall(N-T, ( member(P, Ps), compound(P), arg(1, P, T), arg(2, P, N) ), S) ), !, ck_redef_items(Is, S, E).   % ... and in a template's text a for's scope and a lambda's, which the desugaring opens elsewhere (1.6.214)
 ck_redef_nested(T, E) :- arg(_, T, X), ck_redef_nested(X, E).
 %% A LIBRARY BUILTIN IS ITS FUNCTION TO THE CHECK (1.6.47; ccl_lib_builtin/3): C's `__builtin_free(p)', `__builtin_realloc'
 %% and `__builtin_strdup' are free, realloc and strdup, whose rules the check knows by their names -- `m =
