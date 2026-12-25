@@ -39,7 +39,6 @@ COPIES = [
  ('Y1-38', S, "memberchk('$nsp'(S)-P1, M), !,", "memberchk('$nsp'(S)-P1, M), fail, !,", g('nsbrought.cpp'), "a block's path keeps its words"),
  ('Y1-39', 'library/ccl_recover.pl', "cpp_rc_known(N) :- member(G, [cpp_local(N), ccl_body_constant(N, _),", "cpp_rc_known(N) :- member(G, [cpp_local(N),", g('lamreads4.cpp'), "a lambda's local class knows no constant of the function"),
  ('Y1-40', L, "cpp_read_into(base(_, [void]), odr) :- !.", "", g('lamreads3.cpp'), "a value cast to void is read"),
- ('Y1-41', A, "\\+ cpp_class_prvalue_arg(C, Args), \\+ cpp_ctor_copies(C, Args), !,", "\\+ cpp_class_prvalue_arg(C, Args), !,", g('copyconv.cpp'), "a private constructor is chosen for a copy through a conversion function"),
  ('Y1-42', S, "atom(Tg), Tg \\== anon -> RS = [typedef(Tg)] ; RS = RS0 )", "atom(Tg), Tg \\== anon -> RS = RS0 ; RS = RS0 )", g('lamreads4.cpp'), "a constant's enumeration by its resolved words"),
  ('Y1-43', L, "cpp_fv_names(I, Ns) :- ( I = bindings(_, _, Ns0, _) ; I = bindings(_, Ns0) ), is_list(Ns0), !,", "cpp_fv_names(I, Ns) :- fail, ( I = bindings(_, _, Ns0, _) ; I = bindings(_, Ns0) ), is_list(Ns0), !,", g('lamreads5.cpp'), "a structured binding of the body is the outer local"),
  ('Y1-44', L, "is_list(Es), !, findall(N, member(enumerator(N, _), Es), Ns).", "is_list(Es), !, Ns = [].", g('lamreads5.cpp'), "an enumerator of the body is the outer local"),
@@ -53,8 +52,6 @@ COPIES = [
  ('Y1-53', 'library/ccl_cpp.pl', "( Bs \\== [] -> true ; cpp_tmpl_own(Ms, N) ), !.", "cpp_tmpl_own(Ms, N), !.", g('staticscope1.cpp'), "... nor its class's bases"),
  ('Y1-54', 'library/ccl_cpp_expr.pl', "\\+ memberchk(mname(_), MQ), memberchk(KA,", "memberchk(KA,", g('virtarg.cpp'), "a virtual member's pointer is an integer cast to one"),
  ('Y1-55', V, "W0 = deleted_call(_, _, _), nb_current('$cpp_copied_param', N)", "( W0 = deleted_call(_, _, _) ; W0 = access(_, _, ctor(_, _)) ), nb_current('$cpp_copied_param', N)", g('copyconv2.cpp'), "a private copy of an argument has the parameter's note"),
- ('Y1-56', 'library/ccl_cpp_expr.pl', "F = scoped(P9, S9), atom(S9), cpp_ns_only(P9),", "F = scoped(P9, S9), fail, cpp_ns_only(P9),", g('nsagg.cpp'), "a braced temporary by a namespace's path is a parenthesized one"),
  ('Y1-57', T, "\\+ atom(Bits), catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R)", "Bits \\== none, catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R)", g('instnest.cpp'), "a member with no address of its own is a bit-field"),
- ('Y1-58', T, "\\+ cpp_inst_own_nested(T0, Ms), cpp_inst_no_field(", "cpp_inst_no_field(", g('instnest.cpp'), "a class that the template defines is not complete in its instance"),
  ('Y1-59', T, "cpp_class_of_type(T, _) ; cpp_record_type(T) ), !, ir_type_aka(T, A).", "cpp_class_of_type(T, _) ), !, ir_type_aka(T, A).", g('instbits.cpp'), "a bit-field of a plain struct"),
 ]

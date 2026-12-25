@@ -52,7 +52,7 @@ def main():
     def one(r):
         a = say(tree, r)
         if a == B[r][0]: return None
-        x = say(tree, r, True); return r, a, ('BETTER' if a == x and not B[r][1] else 'WORSE' if B[r][1] and a != x else 'OTHER' if a != x else None)
+        x = say(tree, r, True); return r, a, ('BETTER' if a == x and not B[r][1] else 'WORSE' if a != x and (B[r][1] or B[r][0][0] == x[0] != a[0]) else 'OTHER' if a != x else None)
     with ThreadPoolExecutor(pr.N) as ex:
         for z in ex.map(one, L):
             if not z or not z[2]: continue

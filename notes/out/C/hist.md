@@ -227,3 +227,11 @@ Each item was probed against clang 23.1.6 over its reduction, the forms beside i
 - `'T$td'` for `'T'` in the packed member's word; `forward declaration of 'Out::In'`, a class's name with its scopes in two notes; a static member's initializer's word (`statinit1`).
 
 **Faults of the trunk that the lists showed.** Lines of other areas that each merge had broken: `braces_cpp`, `reverse_cpp` (I: area H's rule of a class's temporary took the block's form of I's flagged drop, `use after move of 'a temporary'`), `usingdir3` (E), `reflist3` (F), `nestsib1` (C, by X1's walk of nested records), `scopes1` (by area B's narrowing of a default member initializer, which asked the file's type of a member's own class). Each is mended in its rule. A push of 08:18 was stopped for them.
+
+**What an unevaluated operand asks.** Tables of forms against six classes, each a program of the detection idiom held to clang: under a comma, a cast to void, a requirement and `noexcept`, 16 forms of 120 took a candidate that has not the member, the operator or the conversion, each with no word (`sfincomma1`, `sfincomma2`, `sfincons1`, `detect1`, `require1`, `nxops1`). `noexcept(a + b)` was true whatever `operator+` said. `{ t.f() } noexcept` stopped the read. `Al(1)` over a plain record built before C++20 (`plaincast1`).
+
+**A pure virtual destructor was `phase(desugaring)` in every version** (`puredtor1`, `puredtor2`), and no fixture of the repository had one; a table of 36 types by 25 compiler traits found it, and that an abstract type was constructible, that `is_trivially_destructible` held for void and an array of a class with a destructor, and that a class with a reference member had no unique representation (`abstrait1`, `traits1`).
+
+**Known wrong lines of this area, mended.** A braced return of a member function with a trailing result after its qualifiers (`trailret1`; evalopen2, evalopen3, tortcpp39 and nine more), a refused member's type by the registry's name (abspure4).
+
+**Broken copies.** C995 to C1042.

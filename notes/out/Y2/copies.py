@@ -18,4 +18,6 @@ COPIES = [
  ('Y2-16', I, "( ccl_lang(cpp) -> '$cpp_bool_ret'(L) ; true ), ", "", g('mainbool.cpp'), "a folded trait returned from main has the word of a literal"),
  ('Y2-17', T, "cpp_match_one(P2, A, TPs, B0, B1), Later = [P-A|Later1]", "cpp_match_one(P2, A, TPs, B0, B1), Later = Later1", g('aliasparam.cpp'), "an alias's other arguments in a pattern are asked nothing"),
  ('Y2-18', T, "( T1 = base(Q1, S) -> append([Q, Q0, Q1], Q3), sort(Q3, Q2), T2 = base(Q2, S) ; Q == [], Q0 == [], T2 = T1 ), !.", "T1 = base(Q1, S), append([Q, Q0, Q1], Q3), sort(Q3, Q2), T2 = base(Q2, S), !.", g('aliasparam.cpp'), "an alias given a pointer pattern matches nothing"),
+ ('Y2-19', T, "cpp_decltype_off(T0, T) :- cpp_storage_off(T0, T1), cpp_attrs_off(T1, T).", "cpp_decltype_off(T0, T) :- cpp_storage_off(T0, T).", g('decltypeattrs.cpp', 'decltypeattrs2.cpp'), "a function's attributes are words of decltype's type"),
+ ('Y2-20', N, "cpp_decltype_paren(E1, T00), cpp_decltype_off(T00, T0),", "cpp_decltype_paren(E1, T0),", g('decltypeattrs.cpp'), "a compound requirement's type keeps the function's attributes"),
 ]

@@ -803,4 +803,7 @@ COPIES = [
 ('B868', 'library/ccl_ir.pl', "( Is = [I|_], compound(I), arg(1, I, LI), integer(LI), LI > 0 -> nb_setval('$ir_implicit_fns', Im) ; true ).", "nb_setval('$ir_implicit_fns', Im).", ['implblock1.c'], "GNU's conditional is a block of an undeclared name"),
 ('B869', 'library/ccl_driver.pl', "    ( memberchk(N, Ns) -> true ; nb_setval('$dr_typo_called', F-[N|Ns]),", "    ( nb_setval('$dr_typo_called', F-[N|Ns]),", ['typoimpl1.c'], 'each call of a misspelled name has its note'),
 ('B870', 'library/ccl_ir.pl', 'ir_expr_(assign(_, id(N), _), _, _, _) :- ccl_lang(c), atom(N), \\+ ir_lookup(N, _),', 'ir_expr_(assign(_, id(N), _), _, _, _) :- fail, ccl_lang(c), atom(N), \\+ ir_lookup(N, _),', ['implorder1.c'], "an assigned name that nothing declares comes after its value's words"),
+('B871', 'library/ccl_ir.pl', 'ir_type_aka(S, Text) :- atom(S), S \\== unknown, !,', 'ir_type_aka(S, Text) :- atom(S), !,', ['saidonce1.c'], 'a type that nothing tells is asked its name for ever'),
+('B872', 'library/ccl_recover.pl', '\\+ member(kept(_), Rs), \\+ ir_rc_said_so(X, Rs) ->', '\\+ member(kept(_), Rs) ->', ['saidonce1.c'], "a compound assignment's error is said twice"),
+('B873', 'library/ccl_syntax.pl', 'memberchk(default(X), As), \\+ ccl_generic_unnamed(C) -> E = X', 'memberchk(default(X), As) -> E = X', ['saidonce1.c'], 'an operand that nothing declares picks the default'),
 ]

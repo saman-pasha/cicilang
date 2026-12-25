@@ -262,3 +262,11 @@ own reading of the elided braces (`ck_ref_items/3`).
 **Two more of ordinary programs (found by a bus of subscribers and by a C++ container written by hand).** `for (rec &x : a)` over a class with `begin()` and `end()` whose records own a name was `use of a borrow after a call that may replace its owner`, since `end()` reads the array's pointer (`ck_lv_through/2`). A first form of the rule took a
 double use with no word, `struct rec *r = at(a, 0); free(r->name);` in a function that is handed a, whose caller had read the name; the programs written beside it showed it (`ck_lv_hands_out/1`). And `*s = (struct sub){ 1, ctx, move(b->subs) };` was `a borrow stored` where `s->ctx = ctx;` was taken (`ck_ml_stored/2`).
 
+**A tie on a C++ reference (found by a scene graph as C++ is written): A READ OF FREED MEMORY WITH NO WORD, in every version.** `node &at(scene &s, int i) tie s` dropped its tie in the reader's type, so `node &r = at(s, 0); free(s.v); r.k` was built (`ccl_add_tie/3`, `ck_ref_lent/3`, `ck_tie_source/3`). Beside it: `T *p` of a template
+took the word `own` of its argument into T, so `pick(v, 1)` consumed v (`cpp_ptr_decay/3`).
+
+**A miscompile of this round's own, which the fixture of the ties showed.** `node &(*pf)(scene &, int) = at; pf(s, 0).y = 4;` wrote into a temporary that nothing filled, since the rule of a call's object (above) asked the call's type, which is the referenced class: the type is the callee's function's (`ir_call_object/4`, `fnptrret1.cpp`).
+
+**Walking pointers (found by the functions over an array of records of the same scene).** `for (rec *q = p; q != p + n; q++) c += q->k;` was another holder of the caller's records, so a calloc'ed table was `owner leaked` after a call that counts, and every borrow of it ended. A local that walks is asked as the parameter's own
+name (`ck_lv_uses/4`, `ck_lv_by/4`). Two programs written beside it were built WITH NO WORD and were wrong: `rec *q = r + 1; q->name = strdup("x"); free(r);` leaked (`ck_gv_plain/1`), and `char *b = q[0].name; free(r[1].name); puts(b);` read freed memory, q[0] taken for r[0] (`ck_hs_offset/3`).
+

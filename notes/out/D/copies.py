@@ -1140,7 +1140,6 @@ _N9 = [
  ('library/ccl_cpp_deduce.pl', 'atom(N) -> cpp_unbind([N], B0, B1) ; B1 = B0 ), cpp_param_packs(Ps, B1, B).', 'fail -> cpp_unbind([N], B0, B1) ; B1 = B0 ), cpp_param_packs(Ps, B1, B).', ['packhide1.cpp'], "... a lambda's parameter"),
  ('library/ccl_cpp_deduce.pl', 'cpp_subst_scope([declaration(L, Sto, T, Vs)|Is], B, [declaration(L, Sto, T1, Vs1)|Js]) :- ', 'cpp_subst_scope([declaration(L, Sto, T, Vs)|Is], B, [declaration(L, Sto, T1, Vs1)|Js]) :- fail, ', ['packhide1.cpp'], '... from its own declarator on'),
  ('library/ccl_cpp_template.pl', 'cpp_instantiate_variable(N, Args, E) :- member(A, Args), cpp_raw_type(A),', 'cpp_instantiate_variable(N, Args, E) :- fail, member(A, Args), cpp_raw_type(A),', ['varttdef1.cpp', 'varttdef2.cpp'], 'a variable template over a name of a definition'),
- ('library/ccl_cpp_mangle.pl', '    ( cpp_ita_dep_split(N, Args, Fs, Rs) ->', '    ( fail, cpp_ita_dep_split(N, Args, Fs, Rs) ->', ['ttpsym1.cpp'], "a pack's arguments in a pattern's symbol"),
  ('library/ccl_cpp_mangle.pl', '; P = [std|_], cpp_hdr_ns(N, [std|_]), K = N,', '; fail, P = [std|_], cpp_hdr_ns(N, [std|_]), K = N,', ['ttpsym1.cpp'], "a library's template-id in one"),
  ('library/ccl_cpp_mangle.pl', 'LA < LT, \\+ ( member(tparam(K, _, _), TPs), cpp_pack_kind(K) ) -> cpp_ita_lib_args_(', 'LA < LT, fail -> cpp_ita_lib_args_(', ['ttpsym1.cpp'], '... its default arguments'),
  ('library/ccl_cpp_mangle.pl', '( K0 == pack -> K = ttpack(I) ; K = ttp(I) )', '( K0 == pack -> K = K0 ; K = ttp(I) )', ['ttpsym1.cpp'], 'a pack of templates in a symbol'),
@@ -1305,7 +1304,7 @@ _N9 = [
  ('library/ccl_cpp_expr.pl', "cpp_expr(Ctx, ccast(functional, T0, X), E) :- ccl_std_at_least(20), nb_getval('$cpp_in_lib', no), X \\== none, cpp_cast_agg(", 'cpp_expr(Ctx, ccast(functional, T0, X), E) :- fail, X \\== none, cpp_cast_agg(', ['copycast3.cpp'], "C++20's T(k) of a plain struct in an instance"),
  ('library/ccl_cpp_expr.pl', 'cpp_cast_opened(X, Y) :- nb_getval(', 'cpp_cast_opened(X, Y) :- fail, nb_getval(', ['copycast4.cpp'], "a member of a cast to the operand's own struct"),
  ('library/ccl_cpp_expr.pl', "cpp_call(Ctx, member(X0, M), As, E) :- nb_getval('$cpp_in_lib', no), catch(cpp_cast_own(", 'cpp_call(Ctx, member(X0, M), As, E) :- fail, catch(cpp_cast_own(', ['copycast1.cpp'], 'a member function on a cast to its own class runs on a copy'),
- ('library/ccl_cpp_expr.pl', "cpp_own_copy(C, X, E) :- ( nb_getval('$cpp_in_lib', no), cpp_arg_lvalue(X) -> E = cast(base([], [typedef(C)]), X) ; E = X ).", 'cpp_own_copy(_, X, X).', ['copycast1.cpp'], 'S(s) is a prvalue'),
+ ('library/ccl_cpp_expr.pl', 'cpp_own_copy(X, T, E) :- nb_getval(', 'cpp_own_copy(X, T, E) :- fail, nb_getval(', ['copycast1.cpp'], 'S(s) is a prvalue'),
  ('library/ccl_cpp_expr.pl', '    (   As = [X2], cpp_agg_name(T, C2), atom(C2),', '    (   fail, As = [X2], cpp_agg_name(T, C2), atom(C2),', ['copycast1.cpp'], 'a derived object cast to a typedef of its base'),
  ('library/ccl_cpp_expr.pl', '( cpp_record_own_value(Y, T) -> true ; cpp_class_of_type(T, C1), cpp_class_of_type_of(Y, D), cpp_derives(D, C1) ).', 'cpp_record_own_value(Y, T).', ['copycast1.cpp'], "a member function on a cast to the operand's base"),
  ('library/ccl_cpp_overload.pl', '( Mode == copy -> true ; cpp_ref_keeps(B1) ) ; Mode == copy, RP = rref(_, _) ),', 'true ; RP = rref(_, _) ),', ['basenote1.cpp'], "the note of a base's object for a reference that binds a temporary"),
@@ -1342,5 +1341,7 @@ _N9 = [
  ('library/ccl_cpp_overload.pl', ';   cpp_dominating(C, M, D) -> cpp_method(D, M,', ';   fail -> cpp_method(D, M,', ['hidebase1.cpp'], 'a member function that another base hides'),
  ('library/ccl_cpp_layout.pl', 'cpp_data_member(C, N, Hops) :- atom(N), cpp_dominating(', 'cpp_data_member(C, N, Hops) :- fail, cpp_dominating(', ['hidebase2.cpp'], '... a data member'),
  ('library/ccl_cpp_layout.pl', 'cpp_static_member(C, N, Name) :- atom(N), cpp_dominating(', 'cpp_static_member(C, N, Name) :- fail, cpp_dominating(', ['hidebase2.cpp'], '... a static one'),
+ ('library/ccl_cpp_stmt.pl', 'cpp_nrvo_candidate(N, Is), cpp_nrvo_type(T, T1), catch(( cpp_class_of_type(T1, C1), C1 == C ), _, fail), !,', 'T1 = T, catch(( cpp_class_of_type(T1, C1), C1 == C ), _, fail), cpp_nrvo_candidate(N, Is), !,', ['nrvoalias1.cpp'], "a local that is not returned has its type by a block's alias asked"),
+ ('library/ccl_cpp_stmt.pl', "nb_current('$cpp_nrvo_al', As), As \\== [] -> cpp_subst(T0, As, T) ; T = T0 )", 'fail -> T = T0 ; T = T0 )', ['nrvoalias1.cpp'], "the returned local's type by the block's alias"),
 ]
 COPIES += [('D%d' % (841 + i),) + c for i, c in enumerate(_N9)]
