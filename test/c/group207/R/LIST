@@ -22,3 +22,4 @@ autoconst|r|autoconst1.cpp|
 autoconst|w|autoconst2.cpp|
 autoconst|r|constdiff.cpp|
 nullarg|r|nullnondeduced.cpp|
+convs|r|explicittmpl.cpp|

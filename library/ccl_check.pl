@@ -5248,13 +5248,21 @@ ck_label_twice(Body, Ln, N, L0) :- findall(L-N0, ( ck_sub_term(X, Body), nonvar(
 ck_register_addr(block(Is), R0, Ln) :- !, ck_register_items(Is, R0, Ln).
 ck_register_addr(T, R0, Ln) :- compound(T), arg(_, T, X), ck_register_addr(X, R0, Ln).
 ck_register_items([I|Is], R0, Ln) :-
-    findall(N, ( I = declaration(_, _, _, Vs), member(var(N, _, _), Vs), atom(N) ), Ds), subtract(R0, Ds, R1),
-    ( I = declaration(_, register, _, Vs2) -> findall(N, ( member(var(N, _, _), Vs2), atom(N) ), Rs), append(Rs, R1, R2) ; R2 = R1 ),
+    findall(D, ( I = declaration(_, _, _, Vs), member(var(N, _, _), Vs), atom(N), ( D = N ; D = array(N) ) ), Ds), subtract(R0, Ds, R1),
+    ( I = declaration(_, register, _, Vs2) -> findall(D, ( member(var(N, T, _), Vs2), atom(N), ( D = N ; catch(ccl_resolve_type(T, arr(_, _)), _, fail), D = array(N) ) ), Rs), append(Rs, R1, R2) ; R2 = R1 ),
     (   I = defer(_, [T0], _), nonvar(T0), T0 = '$cleanup'(_) -> ck_register_items(Is, R2, Ln)   % GCC's cleanup takes its variable's address itself, a register's too (1.6.77)
-    ;   compound(I), arg(1, I, L), integer(L), member(N, R2), ck_sub_term(A, I), nonvar(A), A = addr(id(N0)), N0 == N, \+ ck_sub_term(block(_), I) -> Ln = L
+    ;   compound(I), arg(1, I, L), integer(L), member(N, R2), ck_sub_term(A, I), nonvar(A), ck_register_use(A, N), \+ ck_sub_term(block(_), I) -> Ln = L
     ;   compound(I), I \= block(_), ck_register_addr(I, R2, Ln)
     ;   I = block(_), ck_register_addr(I, R2, Ln)
     ;   ck_register_items(Is, R2, Ln) ).
+%% ... ANY PLACE OF ONE (1.6.214; clang's CheckAddressOfOperand and its array's decay): `&s.c', and an array that decays, `a[0]' and `g(a)' over `register int a[2]',
+%% whose elements' address C has not (6.3.2.1/3); `sizeof a' asks none, nor does a register struct's array
+ck_register_use(A, array(N)) :- !, ( A = id(N0), N0 == N -> fail ; ck_register_part(A, X), X = id(N0), N0 == N ).
+ck_register_use(addr(E), N) :- !, ck_register_root(E, N).
+ck_register_root(id(N0), N) :- N0 == N.
+ck_register_root(member(E, _), N) :- ck_register_root(E, N).
+%% an operand of a form that takes its value: a declarator's initializer, an argument, an operator's
+ck_register_part(A, X) :- A =.. [F|As], \+ memberchk(F, [sizeof, alignof_expr, typeof, addr, id]), member(X0, As), ( X = X0 ; is_list(X0), member(X, X0) ), nonvar(X).
 %% A GOTO OF A LABEL THAT THE FUNCTION DOES NOT HAVE (1.6.76; C17 6.8.6.1/1, [stmt.goto]/1) is clang's `use of undeclared
 %% label', at the function's end as Sema's scope meets it, at the first such goto's line, dead code's too; a label that the
 %% walk did not reach, in dead code, stays the check's own `not_checked'
