@@ -55,6 +55,9 @@ def run(tree, it):
         _, c, me = pr.one(tree, f, x)
         if c != me: return it, c, me
     return it, None, None
+def run1(tree, it):   # a line whose program is not there is a line that differs, not the run's end
+    try: return run(tree, it)
+    except (FileNotFoundError, OSError) as e: return it, ['?'], [repr(e)[:160]]
 def main():
     A = sys.argv[1:]
     if not A or A[0] in ('-h', '--help'): print(__doc__); return
@@ -71,7 +74,7 @@ def main():
     if n and n < len(L): L = random.sample(L, n)
     os.makedirs(pr.S + '/tmp', exist_ok=True); bad = 0; import difflib
     with ThreadPoolExecutor(pr.N) as ex:
-        for it, a, m in ex.map(lambda x: run(tree, x), L):
+        for it, a, m in ex.map(lambda x: run1(tree, x), L):
             if a is None:
                 if v: print('SAME', it[0], it[1])
                 continue

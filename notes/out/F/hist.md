@@ -167,3 +167,13 @@ THE MERGE WITH AREA B'S ROUND: `cpp_void_null/1` and the reader's `(void *)0L` o
   writes new said ` M`): seven fixtures of earlier rounds, `lamconst1.cpp` to `lamconst3.cpp`, `constlit2.c`, `aggconv1.cpp`,
   `deftrait2.cpp` and `reflist3.cpp`, had been written over with a new rule's text, their list lines saying SAME of the new text
   under the old mode; each stands again, and the new ones have numbers of their own.
+- FOUND BY A FUZZ OF INITIALIZATIONS (random aggregates and classes, each made in some twenty forms, each line held to clang 23's output;
+  the first six files gave eleven faults, valid programs refused or built wrong with no word): designated lists in a new-expression, an array new,
+  a base's braces, a member's initializer and `A{{...}}` (`desginit1.cpp`); `T({...})`'s temporaries, `A0({})` and `C({})`, and `c ? A{'a'} :
+  A{}` (`listcast1.cpp`); `E{e}` of an aggregate whose member has no default constructor (`aggself1.cpp`); `const B g{{3}};` over a member with a
+  destructor, whose constructor never ran, and constexpr ones (`constobj1.cpp`); aggregates with a pointer (`ptragg1.cpp`). A FUZZ OF CLASS
+  LAYOUTS, 160 random hierarchies of virtual bases, empty classes and bit-fields, found one, this version's own: the table's address of `struct D : V,
+  B` stored in B's place (`vptrdom1.cpp`), and no other difference.
+- GUARDS THAT NO PROGRAM REACHES, taken out with their copies, each broken alone and all at once over the whole list, probes of their own and the two
+  fuzzes: F35, F58, F86, F108, F141, F142, F145, F155, F164, F167, F169, F173, F174, F176, F182, F187, F203, F204, F242, F312, F397 and F503. Eleven others got
+  a fixture that catches them (F60, F85, F121 to F124, F126, F127, F166, F287, F371, F382).

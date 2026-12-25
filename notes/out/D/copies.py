@@ -1387,8 +1387,11 @@ _N9 = [
  ('library/ccl_ir.pl', 'ir_seen_fn_note(N, _, FL, _) :- ir_fn_clash(N, FL), !.\n', '', ['fnclash1.c'], "... nor a call's"),
  ('library/ccl_ir.pl', 'FL > 0, \\+ ir_fn_clash(Name, FL) ->', 'FL > 0 ->', ['fnclash1.c'], "... nor its note's"),
  ('library/ccl_recover.pl', "( nb_current('$ir_errs', yes) ; nb_current('$ccl_soft', [_|_]) ; nb_current('$ir_pend', [_|_]) ), !,", "", ['instlost1.c'], "a function that an instance has not says so where nothing was refused before it"),
- ('library/ccl_check.pl', 'ck_static_value(E) :- ck_step_of(E, X), !, ck_static_value(X).\n', '', ['stepval1.c'], "a step's value: a static pointer's"),
+ ('library/ccl_check.pl', 'ck_static_value(E) :- ck_step_of(E, X), !, ck_static_value(X).\n', '', ['stepval_bad2.c'], "a step's value: a static pointer's"),
+ ('library/ccl_check.pl', "ck_static_root(E, N) :- ck_step_of(E, X), !, ck_static_root(X, N).\n", "", ['stepval_bad2.c'], "... by its name"),
  ('library/ccl_check.pl', 'ck_loaded_value(E) :- ck_step_of(E, X), !, ck_loaded_value(X).\n', '', ['stepval1.c'], "... a loaded one's"),
  ('library/ccl_check.pl', 'ck_borrows_from(E, St, P) :- ck_step_of(E, X), !, ck_borrows_from(X, St, P).\n', '', ['stepval1.c'], "... a borrow's"),
+ ('library/ccl_check.pl', 'ck_note_realloc(N, Init), ck_ra_plain(N, Init, St5, St6r, St6)', 'ck_note_realloc(N, Init), St6 = St6r', ['plainrealloc1.c'], "realloc's result in a plain pointer, the owner kept"),
+ ('library/ccl_check.pl', 'ck_note_realloc(N, R), ck_ra_plain(N, R, St0, St2r, St)', 'ck_note_realloc(N, R), St = St2r', ['plainrealloc1.c'], '... by an assignment'),
 ]
 COPIES += [('D%d' % (841 + i),) + c for i, c in enumerate(_N9)]

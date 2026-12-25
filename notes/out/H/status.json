@@ -518,5 +518,45 @@
  "H141": {
   "s": "done",
   "why": "found: a virtual call over a call's value that has a destructor (ir_same_object/4)"
+ },
+ "H142": {
+  "s": "done",
+  "why": "found: a tie of a result that is a C++ reference, dropped with no word (ccl_add_tie/3, ck_ref_lent/3)"
+ },
+ "H143": {
+  "s": "done",
+  "why": "found: an owner given to a template's `T *' (cpp_ptr_decay/3)"
+ },
+ "H144": {
+  "s": "done",
+  "why": "found: functions that walk over the elements of what they are handed, and that call themselves (ck_lv_uses/5, ck_lv_again/4)"
+ },
+ "H145": {
+  "s": "done",
+  "why": "found: an element by a local pointer's own index, a read of freed memory with no word (ck_hs_offset/3)"
+ },
+ "H146": {
+  "s": "done",
+  "why": "found: what a function gives, frees and leaves in the elements of an own array (ck_gv_called/5, ck_lv_fills/2, ck_gv_live/3)"
+ },
+ "H147": {
+  "s": "done",
+  "why": "found: a parameter that has the name of a function that does not return (ck_hidden_callees/4)"
+ },
+ "H148": {
+  "s": "done",
+  "why": "found: an own field that a failed allocating call was handed (ck_out_handed/4)"
+ },
+ "H149": {
+  "s": "done",
+  "why": "found: the non-throwing new, a function that throws nothing, a new record whose members have initializers of their own (ck_may_throw/1, ck_new_nulls/3)"
+ },
+ "H150": {
+  "s": "done",
+  "why": "found: a call through a pointer to a function whose result is a reference (ir_call_object/4, cpp_indirect_ret/2)"
+ },
+ "H151": {
+  "s": "done",
+  "why": "found: a block that realloc grows out of a place, members tied to a field, what a const object owns, records moved through pointers to elements, what a function only reads, the plain pointers of a literal stored into new memory (ck_alloc_mode_at/3, ck_complete_ties/2, ck_hs_frozen/2, ck_elem_ptr/2, ck_lv_through/2, ck_ml_stored/2)"
  }
 }

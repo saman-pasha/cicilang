@@ -236,3 +236,4 @@
   with no (aka ...) and by the lowering with it.
 - A fifth round, 100 mutants: a member that an unnamed record has not is said of `'struct person::(unnamed at ...)'`, by the names that hold it. What is left of the five rounds is a token inside a declarator, a corrected name's type in its own statement, glibc's
   va_list and clang's own headers.
+- `counter = counter + 1;` in a function that stands before `int counter;`: one of the two errors was said, and `if (later)` before the function `later` had its error and a warning of a function's address. Each use is said now, and the name has no type before its declaration.

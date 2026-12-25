@@ -624,4 +624,10 @@ COPIES = [
  ('J652', 'library/ccl_recover.pl', '-> dr_en_no_class(Sc0, Ts, Sc) ; Sc = Sc0 ).', '-> Sc = Sc0 ; Sc = Sc0 ).', ['operarr1.cpp'], "an elaborated member's class is its holder's"),
  ('J653', 'library/ccl_recover.pl', 'arg(1, X, M), M == N, \\+ ccl_td_tag(M, _).', 'arg(1, X, M), M == N.', ['latetype1.cpp'], "an unnamed record knows its typedef's name"),
  ('J654', 'library/ccl_cpp_expr.pl', 'cpp_list_excess(T, Vs) :- \\+ cpp_list_based(T), catch(', 'cpp_list_excess(T, Vs) :- catch(', ['listassign3.cpp'], 'an empty base takes no item'),
+ ('J655', 'library/ccl_driver.pl', 'dr_typo_cpp(C, Cs, Nx, Post) :- \\+ dr_typo_lib_hdr,', 'dr_typo_cpp(C, Cs, Nx, Post) :- fail, \\+ dr_typo_lib_hdr,', ['typocpp1.cpp'], 'C++ corrects a name by a keyword alone'),
+ ('J656', 'library/ccl_driver.pl', 'dr_edit_distance(Nc, Xc, E), E =< (TL + 2) // 3, reverse(Item, Rs0), append(Rs0, Before, Rs), dr_typo_open_last(Rs, 0, X, _), !.', 'dr_edit_distance(Nc, Xc, E), E =< (TL + 2) // 3, reverse(Item, Rs0), append(Rs0, Before, _), !.', ['typocpp2.cpp'], "a closed namespace's name with no path"),
+ ('J657', 'library/ccl_driver.pl', 'dr_typo_declared_in(X, Rit), dr_typo_blocks(', 'dr_typo_blocks(', ['nostd1.cpp', 'typocpp3.cpp'], "an argument's name corrects another"),
+ ('J658', 'library/ccl_driver.pl', 'R is 100 * E + 110 * QK )', 'R is 100 * E )', ['typocpp2.cpp'], 'a qualifier is no edit'),
+ ('J659', 'library/ccl_driver.pl', 'dr_diag(F, not_lowered(W), where(_, line(L))) :- dr_typo_scoped(W, N, T, Kd),', 'dr_diag(F, not_lowered(W), where(_, line(L))) :- fail, dr_typo_scoped(W, N, T, Kd),', ['typocpp2.cpp'], 'a name after its scope is corrected'),
+ ('J660', 'library/ccl_driver.pl', '( Kd == v, last(P0, c(_)) -> dr_typo_static(X, Ts) ; true )', 'true', ['typocpp3.cpp'], 'a member that is not static corrects a name'),
 ]

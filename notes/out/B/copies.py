@@ -839,4 +839,7 @@ COPIES = [
 ('B910', 'library/ccl_recover.pl', 'ir_rc_star_var(deref(X), T, V) :- ir_rc_star_var(X, ptr([], T), V).', '', ['typostar1.c'], '... nor one of two stars'),
 ('B911', 'library/ccl_driver.pl', 'ccl_lang(c), catch(dr_anon_scoped(T0, T), _, fail) -> true ; T = T0 ).', 'T = T0 ).', ['anonscope1.c'], "an unnamed record's member word has no holder's name"),
 ('B912', 'library/ccl_driver.pl', 'dr_anon_head(_, R, yes, N) :- ir_anon_body(R, 1, Bs),', 'dr_anon_head(_, R, yes, N) :- fail, ir_anon_body(R, 1, Bs),', ['anonscope1.c'], "... a typedef's record has no name there"),
+('B913', 'library/ccl_syntax.pl', 'ccl_use_told(value, Us, use(K)) :- ccl_lang(c), !, length(Us, K).\n', '', ['earlyuse1.c'], 'two early uses of a name on one line are one error'),
+('B914', 'library/ccl_ir.pl', "ir_early(N) :- nb_current('$ir_early', Es),", "ir_early(N) :- fail, nb_current('$ir_early', Es),", ['earlyuse1.c'], "a name used before its declaration has its later type's words"),
+('B915', 'library/ccl_ir.pl', 'memberchk(N, Es), \\+ ir_local_loc(N, _).', 'memberchk(N, Es).', ['earlyuse1.c'], '... and a local of its name none'),
 ]

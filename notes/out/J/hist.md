@@ -240,3 +240,7 @@ declaration after a case, an enumeration for an int. A BRACED LIST ASSIGNED: `k 
 name was known in its class, so a call that no lookup finds was built, and one from a nested class's body that argument-dependent lookup finds was refused. A MISTAKE OF THE MERGE OF THIS ROUND: the desugared units' reordering took a variable's name that the
 trunk's clause had taken, and every C program over a header of its own with a static function was `not lowered yet: phase(lowering)' -- no fixture of this area has such a header beside a valid program, and the far lists of D and R found it; a merge is asked the lists
 of the other areas too before anything else is built on it. Fixtures: tmplredef1 and 2, localredef1.c and .cpp, listassign1 to 3, friendname1, friendadl1, dfltplace1, operarr1, memhide3, nestedcls3, nsonly4. Copies J619 to J654; J218, J559, J574, J604 and J632 went with their guards, which no program reached any more.
+
+
+**C++'S SPELLING CORRECTIONS.** The area's rule said that C++ has none, since clang++ searches the namespaces and the library's names too. A file that includes no library header has none of the library's, and its own namespaces are in the reader's tables: every near name of such a file is
+corrected as clang++ does -- 32 of 38 probes the same, the others with no correction where clang++ has one, none with a wrong one. A name that `max(1, zz)' passes was taken for a declaration at first, and a fixture of another rule found it. Fixtures: typocpp1 to 3. Copies J655 to J660.
