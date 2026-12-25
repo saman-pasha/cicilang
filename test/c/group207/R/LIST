@@ -65,6 +65,15 @@ notes|w|parendecl.c|
 deprecated|w|depdesig.c|
 deprecated|w|depsteps.c|
 convs|r|explicittmpl.cpp|
+arrcompare|w|arrcompare1.cpp|
+arrcompare|w|arrcompare1.cpp|-std=c++20
+commaenum|w|commaenum.c|
+commaenum|w|commaenum2.c|
+libdesig|w|libdesig.c|
+rangeconv|r|rangeconv1.cpp|
+stoitext|r|stoitext.cpp|
+lambdaenum|w|lambdaenum1.cpp|
+lambdaenum|r|lambdaenum2.cpp|
 arms|r|lambdaarms.cpp|-std=c++20
 arms|w|lambdaarms2.cpp|-std=c++20
 arrmove|r|arrmove.cpp|-std=c++20
