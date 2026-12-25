@@ -12,7 +12,7 @@ u('G41','library/ccl_cpp_overload.pl',"    (   ( cpp_elem_class(ET, EC), ( cpp_d
 u('G52','library/ccl_cpp_lambda.pl',"cpp_tag_step(enum, S, Ss, Ss1) ), !, cpp_first_return_in_(Ss1, Ctx, E).","cpp_tag_step(enum, S, Ss, Ss1) ), fail, cpp_first_return_in_(Ss1, Ctx, E).")
 u('G57',Y,"append(A, A2, A3) }, ccl_class_twin(K, anon, Ms, Ms1), { ccl_make_class(K, anon, Bs, Ms1, A3, T) }.","append(A, A2, A3) }, { Ms1 = Ms }, { ccl_make_class(K, anon, Bs, Ms1, A3, T) }.")
 u('G95',Q,"    ;   pp_streaming, ccl_rc_on, pp_missing_words(Spec0, From, fatal, M) -> pp_cut(","    ;   fail, pp_streaming, ccl_rc_on, pp_missing_words(Spec0, From, fatal, M) -> pp_cut(")
-u('G96',R,"( nb_current('$ccl_cut_fn', Name) -> append([Now, Ks], Fwd00) ;","( fail -> append([Now, Ks], Fwd00) ;")
+u('G96',R,"( nb_current('$ccl_cut_fn', fn(Name)) -> append([Now, Ks], Fwd00) ;","( fail -> append([Now, Ks], Fwd00) ;")
 u('G100',Q,"pp_own_conds_end(Path) :- pp_guard_warn(Path), ( pp_is_cut -> true ;","pp_own_conds_end(Path) :- pp_guard_warn(Path), ( fail -> true ;")
 u('G101',Q,"pp_cond_end :- pp_is_cut, !.","pp_cond_end :- fail.")
 u('G103',Y,"ccl_vec_specs(S0, S) :- ( nb_current(","ccl_vec_specs(S0, S) :- ( fail, nb_current(")
@@ -93,6 +93,8 @@ u('G265','library/ccl_driver.pl',"dr_note_line(NF, NL, [NT])), dr_fw_missing_wor
 u('G266',R,"( nb_current('$san', on) -> findall(x(L, C, K, V), member(x(_, _, K, V), X00), X0) ; X0 = X00 )","X0 = X00",['test/c/group196/K/ubsan2.c'],"a sanitizer's place in a macro is the macro's name")
 u('G267',R,"\\+ nb_current('$ccl_vecs', yes), !, ir_or_prec(Op, A, B), ir_scalar_pair(A, B)","\\+ nb_current('$ccl_vecs', yes), !, ir_scalar_pair(A, B)",['orprec1.c'],"`&&' within `||' in a truth value's place")
 u('G268',R,"ir_if_parts(bin(Op, A, B), LT, LF, At, S) :- ir_or_prec(Op, A, B),","ir_if_parts(bin(Op, A, B), LT, LF, At, S) :-",['test/c/group196/K/wprec1.c'],"... and in an if's condition")
+u('G170',Y,"ccl_var_init(ctor([E])), { E \\= init(_), \\+ ( E = id(N9),","ccl_var_init(ctor([E])), { fail, E \\= init(_), \\+ ( E = id(N9),")
+u('G269',Y,"\\+ ( E = id(N9), atom(N9), ccl_prog_text, \\+ ccl_use_in_tmpl, \\+ ccl_use_known(N9), dr_tok_undeclared(N9) ) }, !.","true }, !.",['test/c/group196/J/badargs1.cpp'],"... but over a name that nothing declares, the vexing parse")
 out=['COPIES = [']
 for c in C: out.append('    (%r, %r, %r, %r, %r, %r),'%tuple(c))
 out.append(']'); open(M+'/out/G/copies.py','w').write('\n'.join(out)+'\n')
