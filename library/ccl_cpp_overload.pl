@@ -50,9 +50,18 @@ cpp_method(C, M, Args, Name, Hops) :-
     ->  cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
     ;   cpp_as_callee(C, ( findall(Q-Ps, ( member(method(_, Q, _, M, Ps, true, _), Ms), length(Ps, Mx), Mx =< N ), [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs1-Ps1) ))   % AN ELLIPSIS IS C++'S WORST MATCH ([over.ics.ellipsis]), tried after every other overload and every template, which is how a detection's `static void __find_base(...)' answers where the template beside it deduces nothing -- the rule 0.47 gave a member TEMPLATE, for the plain overloads too
     ->  cpp_mangle_q(C, M, Qs1, Ps1, Name), Hops = [], cpp_use_member(C, Name)
+    ;   cpp_hides_base(C, M) -> fail
     ;   B \== none, \+ '$cpp_vprim'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops)
     ;   cpp_extra_method(C, M, Args, Name, Hops)
     ;   B \== none, '$cpp_vprim'(C, B), \+ '$cpp_vprim_ind'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops) ).   % a primary virtual base moved first after the bases written after it (0.176; cpp_base_scope/2)
+%% A CLASS'S OWN MEMBER OF THE NAME HIDES ITS BASES' (1.6.214; [class.member.lookup]/4): `a.f(3)' over `struct B { int f(int); }; struct A : B { int f(); };' called B's f, where clang++ has A's alone; a
+%% using-declaration of the class brings the base's
+cpp_hides_base(C, operator('=')) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), \+ catch('$cpp_cls_use'(C, operator('=')), _, fail), \+ catch('$cpp_cls_use'(C, any), _, fail), !.   % the implicit ones hide a base's
+cpp_hides_base(C, M) :- nb_getval('$cpp_in_lib', no), atom(M), catch('$cpp_acc'(C, M, _), _, fail), \+ catch('$cpp_cls_use'(C, M), _, fail), \+ catch('$cpp_cls_use'(C, any), _, fail), !.
+%% ... the class that declares the member that a lookup in C finds: C or the first of its bases
+cpp_home(C, M, D) :- ( cpp_class_method(C, M, _, _, _, _) -> D = C ; \+ catch('$cpp_acc'(C, M, _), _, fail), cpp_direct_bases(C, Bs), member(B, Bs), atom(B), \+ cpp_lib_class(B), cpp_home(B, M, D) ), !.
+%% ... a call of a base's member that no argument, count or object fits, asked of the base's part of the object; its words name the object's class
+cpp_home_call(Ctx, C, D, X, M, As, E0) :- ( cpp_obj_const(X, const) -> Q = [const] ; Q = [] ), catch(cpp_call_member_(Ctx, deref(cast(ptr([], base(Q, [typedef(D)])), addr(X))), M, As, E0), E, true), ( var(E) -> true ; E = error(not_lowered(W), Wh), nonvar(W), ( W = const_this(M, D) ; W = const_this_as(M, _) ) -> throw(error(not_lowered(const_this(M, C)), Wh)) ; throw(E) ).
 %% A MEMBER TEMPLATE THAT TAKES THE ARGUMENTS WINS OVER THE PLAIN MEMBERS THAT CONVERT ONE (1.6.196; [over.match.best]/2.1, /2.4), as a free function's does (cpp_call/4): `s.m('x')' of `template <class T>
 %% int m(T)' beside `int m(int)' called the second. The program's own class's; a plain member that takes them exactly stands before every template
 cpp_member_template_wins(C, M, Cands, Args) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), Args \== [], catch('$cpp_mt'(C, M, _, _), _, fail), \+ ( member(_-P, Cands), cpp_as_callee(C, cpp_exact_params(P, Args)) ),

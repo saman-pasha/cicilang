@@ -24,3 +24,5 @@ int f_22(int a_22[sizeof(Q_22 *)]);
 enum { E_23 = sizeof(Q_23 *) };
 struct S_24 { int a_24 : sizeof(Q_24 *); };
 int f_25(int n_25) { switch (n_25) { case sizeof(Q_25 *): return 1; } return 0; }
+struct S90 { int a, b; };
+int f90(int n) { return (struct S90){ (Q90) n, z90 }.a + z91; }
