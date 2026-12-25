@@ -105,7 +105,7 @@ cpp_addr_mark(addr(X0), Y) :- !, cpp_addr_mark(X0, X), ( X0 = scoped(_, _) -> Y 
 cpp_addr_mark(X0, X) :- X0 =.. [F|As0], cpp_addr_marks(As0, As), X =.. [F|As].
 cpp_addr_marks([], []).
 cpp_addr_marks([A0|As0], [A|As]) :- cpp_addr_mark(A0, A), cpp_addr_marks(As0, As).
-ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_outs_note(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_ool_defaults(Units0s, Units0d), cpp_friend_decls(Units0d, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
+ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_outs_note(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_ool_defaults(Units0s, Units0q), cpp_ool_dargs(Units0q, Units0d), cpp_friend_decls(Units0d, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     cpp_td_outer(Units1, Units1o), catch(( cpp_redef_lib_drops(Units1o, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_rc_ndsts(Units2), cpp_units(Units2, Units10z), cpp_rc_asserts_left(Units10z, Units10), cpp_late_end, cpp_unev_units(Units10, Units10a), cpp_slk_units(Units10a, Units11), cpp_tc_used(Units11, Units8), cpp_rc_defs_in(Units8, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2), nb_setval('$cpp_bef_cls', []), cpp_auto_protos(Units9, Units9a), cpp_tls_units(Units9a, Units).   % ... and each template's own text, for its words (1.6.196)
 %% (a thread's objects through their accessors (1.6.196))
 %% ... and a declaration of a function whose result is deduced is no declaration for the passes after this one, the definition's is
@@ -286,11 +286,12 @@ cpp_qd_match([Q|Qs], [S|P]) :- ( S == Q -> true ; S == inline(Q) ), cpp_qd_match
 cpp_qd_items([], _, []).
 cpp_qd_items([I|Is], C, [J|Js]) :- ( cpp_qd_item(I, C, J0) -> J = J0 ; J = I ), cpp_qd_items(Is, C, Js).
 cpp_qd_item(declare(L, base(Q, [S])), c(Ps, Ds, _), J) :- compound(S), cpp_qd_split(S, Qs, T, S1), is_list(Qs), Qs \== [], atom(T), member(P, Ps), cpp_qd_match(Qs, P), !,
-    ( member(d(Pd, T, Ld), Ds), cpp_qd_match(Qs, Pd), integer(Ld), integer(L), ccl_line_before(Ld, L) -> cpp_qd_wrap(Pd, L, declare(L, base(Q, [S1])), J)
+    ( member(d(Pd, T, Ld), Ds), cpp_qd_match(Qs, Pd), integer(Ld), integer(L), ccl_line_before(Ld, L) -> cpp_qd_wrap(Pd, L, declare(L, base(Q, [S1])), J), cpp_qd_note(S1)
     ; cpp_qd_key(S, K), atomic_list_concat(Qs, '::', NsN), throw(error(not_lowered(qual_def_undeclared(K, T, NsN)), where(file, line(L)))) ).   % before the walk, whose trace is not open
 cpp_qd_item(declare(L, base(Q, [S])), c(Ps, _, Is), J) :- compound(S), cpp_qd_split(S, Qs, T, _), is_list(Qs), atom(T),
     findall(N-P-Rest, ( append(Q1, Rest, Qs), Q1 \== [], Rest = [A|_], member(P, Ps), cpp_qd_match(Q1, P), length(Q1, N0), ( cpp_qd_class_at(Is, P, A, _) -> N = N0-1 ; N = N0-0 ) ), Cs),
     Cs \== [], msort(Cs, Cs1), last(Cs1, _-P-Rest), !, cpp_qd_rescope(S, Rest, S2), cpp_qd_wrap(P, L, declare(L, base(Q, [S2])), J).   % the longest namespace's head, where its class is
+cpp_qd_note(S) :- ( ( S = struct(T, Ms) ; S = union(T, Ms) ), \+ catch(ccl_tag(T, _), _, fail) -> ccl_slim_members(Ms, Ms1), ccl_tab_add('$ccl_tags', [T-Ms1]), ccl_tables_changed ; true ).   % the read has no tag of it (1.6.218): a member of its object was `member access into incomplete type 'q::I''
 cpp_qd_tagdecl(Is, P0, P, T, L) :- member(I, Is), ( I = namespace(_, N0, Js), is_list(Js), cpp_qd_seg(N0, N) -> append(P0, [N], P1), cpp_qd_tagdecl(Js, P1, P, T, L)
     ; I = declare(L, base(_, [S])), P0 \== [], compound(S), cpp_ns_fwd_tag(S, T, _), atom(T), P = P0 ).
 cpp_qd_rescope(struct(scoped(_, T), Ms), Qs, struct(scoped(Qs, T), Ms)).
@@ -343,7 +344,7 @@ cpp_qd_fault(Is0, P, declare(L, base(_, [S]))) :- compound(S), cpp_qd_split(S, [
     ->  findall(X, ( member(X0, P), ( X0 = inline(X) -> true ; X = X0 ) ), Xs), append(Xs, [A], Cs), atomic_list_concat(Cs, '::', CN),
         throw(error(not_lowered(qual_def_undeclared_in(K, T, CN)), where(file, line(L))))   % one that the class declared not, `no struct named 'C' in 'A''
     ;   member(nested(base(_, [F])), Ms), compound(F), cpp_ns_fwd_tag(F, T, B), B \== none
-    ->  throw(error(not_lowered(redefinition(T)), where(file, line(L))))   % ... and one that the class defined, `redefinition of 'B''
+    ->  throw(error(not_lowered(with_notes(redefinition(T), [n(any_decl(T, L), ['previous definition is here'])])), where(file, line(L))))   % ... and one that the class defined, `redefinition of 'B''
     ;   true ).
 cpp_qd_fault(_, _, _).
 %% A NAMED CLASS DEFINED IN ITS OBJECT'S DECLARATION AT FILE SCOPE (1.6.69; [dcl.dcl]/1, [class.pre]/1), `struct Gm { int get()
@@ -2408,6 +2409,23 @@ cpp_ood_item(function(L, Sto, R, scoped(P, operator('=')), [Q], V, default), fun
 cpp_ood_item(declaration(L, Sto, _, [var(scoped(P, operator('=')), fn(R, Ps, V), default)]), J) :- cpp_ood_item(function(L, Sto, R, scoped(P, operator('=')), Ps, V, default), J).   % (the read's form of it)
 cpp_ood_param(ref(_, _), copy).
 cpp_ood_param(rref(_, _), move).
+%% A MEMBER'S DEFAULT ARGUMENT THAT ITS DEFINITION OUT OF THE CLASS GIVES (1.6.218; [dcl.fct.default]/6): `int A::g(int k = 4) { return k; }' and a constructor's are the member's, as if its class had them; `a.g()' was
+%% `too few arguments to function call, single argument 'k' was not specified', a valid program refused. A class template's members have none so
+cpp_ool_dargs(Us, Vs) :- findall(o(P, N, Ps), ( member(unit(Is), Us), cpp_tc_item(Is, I), cpp_oda_of(I, P, N, Ps), memberchk(param(_, _, _), Ps) ), Os), ( Os == [] -> Vs = Us ; nb_setval('$cpp_oda_done', []), cpp_oda_units(Us, Os, Vs0), nb_getval('$cpp_oda_done', Ds), findall(V, ( member(U, Vs0), ( U = unit(Js) -> cpp_oda_strip(Js, Ds, Ks), V = unit(Ks) ; V = U ) ), Vs) ).
+cpp_oda_strip([], _, []).
+cpp_oda_strip([I|Is], Ds, [J|Js]) :- ( cpp_tc_block(I, H, Bs) -> cpp_oda_strip(Bs, Ds, Cs), H =.. HL, append(HL, [Cs], IL), J =.. IL
+    ; cpp_oda_of(I, P, N, Ps), member(D, Ds), D =@= o(P, N, Ps) -> findall(param(T, X), ( member(Q, Ps), arg(1, Q, T), arg(2, Q, X) ), Ps1), ( I = function(L, S, R, F, _, V, B) -> J = function(L, S, R, F, Ps1, V, B) ; I = ctor_def(L, C, Q1, _, In, B), J = ctor_def(L, C, Q1, Ps1, In, B) ) ; J = I ), cpp_oda_strip(Is, Ds, Js).
+cpp_oda_of(function(_, _, _, scoped(P, N), Ps, _, _), P, N, Ps) :- is_list(P), is_list(Ps).
+cpp_oda_of(ctor_def(_, C, _, Ps, _, _), P, '$ctor', Ps) :- is_list(Ps), ( atom(C) -> P = [C] ; C = scoped(P0, N), is_list(P0) -> append(P0, [N], P) ).
+cpp_oda_units([], _, []).
+cpp_oda_units([U|Us], Os, [V|Vs]) :- ( U = unit(Is) -> cpp_oda_items(Is, [], Os, Js), V = unit(Js) ; V = U ), cpp_oda_units(Us, Os, Vs).
+cpp_oda_items([], _, _, []).
+cpp_oda_items([I|Is], P, Os, [J|Js]) :- ( cpp_tc_block(I, H, Bs) -> ( H = namespace(_, N), atom(N), N \== anon -> append(P, [N], P1) ; P1 = P ), cpp_oda_items(Bs, P1, Os, Cs), H =.. HL, append(HL, [Cs], IL), J =.. IL
+    ; I = declare(L, base(Q, [class(K, A, Ss, Ms)])), atom(A), is_list(Ms), append(P, [A], PA), member(o(PO, _, _), Os), append(_, PO, PA) -> cpp_oda_members(Ms, PA, Os, Ns), J = declare(L, base(Q, [class(K, A, Ss, Ns)])) ; J = I ), cpp_oda_items(Is, P, Os, Js).
+cpp_oda_members([], _, _, []).
+cpp_oda_members([M|Ms], P, Os, [N|Ns]) :- ( ( M = method(L, Q, R, F, Ps0, V, none), N = method(L, Q, R, F, Ps, V, none) ; M = ctor(L, Q, Ps0, I, none), N = ctor(L, Q, Ps, I, none), F = '$ctor' ), member(o(PO, F0, Ps1), Os), F0 == F, append(_, PO, P), cpp_oda_params(Ps0, Ps1, Ps) -> nb_getval('$cpp_oda_done', Ds), nb_setval('$cpp_oda_done', [o(PO, F0, Ps1)|Ds]) ; N = M ), cpp_oda_members(Ms, P, Os, Ns).
+cpp_oda_params([], [], []).
+cpp_oda_params([A|As], [B|Bs], [C|Cs]) :- arg(1, A, T0), arg(1, B, T1), T0 =@= T1, arg(2, A, N), ( B = param(_, _, D) -> A = param(_, _), C = param(T0, N, D) ; C = A ), cpp_oda_params(As, Bs, Cs).   % (none where the class has one there already, `redefinition of default argument')
 %% A FRIEND DECLARED ONLY IN ITS CLASS IS A FUNCTION OF THE CLASS'S NAMESPACE (1.6.148; [class.friend]/7, [namespace.memdef]/3): `struct H {
 %% friend int peek(const H &); };' declares `peek', which a call finds by its argument; the friend was split out of the class and
 %% nothing declared it, so a unit that only declares it called no function (clang++'s `_Z4peekRK1H' of another unit) and a call

@@ -9966,7 +9966,7 @@ ir_warn_order(N0, Name) :- ( nb_current('$ir_warnings', Ws) -> true ; Ws = [] ),
     reverse(New, Fwd), ir_warn_split(Fwd, Now0, Late0), ( ccl_lang(cpp) -> ir_tdef_cpp(Name, Now0, Now1), ir_dmi_twice(Name, Late0, Late1), ir_ce_fn(Name, Now1, Late1, Now, Late) ; Now = Now0, Late = Late0 ),
     ( nb_current('$ck_return_warns', Rs0), atom(Name), select(Name-R, Rs0, Rs1) -> nb_setval('$ck_return_warns', Rs1), Rs = [R] ; Rs = [] ),
     ( nb_current('$ccl_vecs', yes), member(w(psabi(_, _, _, _), _, _), Late) -> findall(W, ( member(W, Late), W = w(psabi(_, _, _, _), _, _) ), CGs), findall(W, ( member(W, Late), \+ W = w(psabi(_, _, _, _), _, _) ), Late2) ; CGs = [], Late2 = Late ),   % the code generation's own, after the rest (1.6.196, ir_psabi_on/0)
-    ( nb_current('$ccl_cut_fn', Name) -> append([Now, Ks], Fwd00) ; append([Now, Ks, Late2, Rs, CGs], Fwd00) ),   % the words that wait for an end that the run did not meet are not said (1.6.218, pp_cut/4)
+    ( nb_current('$ccl_cut_fn', fn(Name)) -> append([Now, Ks], Fwd00) ; append([Now, Ks, Late2, Rs, CGs], Fwd00) ),   % the words that wait for an end that the run did not meet are not said (1.6.218, pp_cut/4)
     ir_inst_lambdas(Name, Fwd00, Fwd0), ir_inst_marked(Fwd0, Name, Fwd1),
     (   ccl_lang(cpp), ir_warn_place(Name, N0, Fwd1, Old) -> true ; reverse(Fwd1, New1), append(New1, Old, Ws1), nb_setval('$ir_warnings', Ws1) ).
 ir_warn_order(_, _).
@@ -11814,6 +11814,7 @@ ir_declares_nothing(base(_, S)) :- is_list(S), \+ ( member(X, S), compound(X), (
 %% body's end and said where a path reaches it; a member's access through one and an index say none. It was lowered silently
 ir_null_deref_warn(E) :- nonvar(E), E = cast(T, X), catch(ccl_resolve_type(T, ptr(_, P)), _, fail), \+ ccl_void_typed(P), \+ ( catch(ccl_resolve_type(P, PR), _, fail), ( PR = base(Q, _) ; PR = ptr(Q, _) ), is_list(Q), ( memberchk(volatile, Q) -> true ; member(gattr(as(AN)), Q), AN =\= 0 ) ),
     ir_null_const_in(X), !, ir_warn(null_deref).
+ir_null_const_in(X) :- nonvar(X), X = cast(_, Y), !, ir_null_const_in(Y).
 ir_null_const_in(X) :- nonvar(X), catch(ir_const_int(X, V), _, fail), V == 0.   % the constant fold reads through the casts
 %% A USE OF A DEPRECATED FUNCTION OR OBJECT (1.6.124; clang's -Wdeprecated-declarations, C23 6.7.12.3): a name whose declaration in
 %% the file has `deprecated', `'old1' is deprecated', with the attribute's words `'old2' is deprecated: use new1', and clang's

@@ -5729,7 +5729,7 @@ ck_walk_body(Body, St0, St) :- ck_walk_snapshot(Snap), ck_seeds([]), nb_setval('
 ck_walk_iter(Body, St0, Snap, I, St) :-
     ck_walk_restore(Snap), nb_setval('$ck_bpath', []), nb_setval('$ck_sw', []), ck_edges_open, nb_setval('$ck_setjmps', []), nb_setval('$ck_sj_walking', []), nb_setval('$ck_sj_vol', []), nb_setval('$ck_sj_vals', []), nb_setval('$ck_sj_of', []),
     ck_stmt(Body, St0, St1),
-    ck_undeclared_label(Body), ( ck_fwd_left(g(PL, _, _, PLn)), \+ ( nb_current('$ccl_cut_fn', CN), atom(CN), nb_current('$ck_fn', CN) ) -> ck_line(PLn), ck_fail(not_checked, goto, goto(PL)) ; true ),
+    ck_undeclared_label(Body), ( ck_fwd_left(g(PL, _, _, PLn)), \+ ( nb_current('$ccl_cut_fn', fn(CN)), atom(CN), nb_current('$ck_fn', CN) ) -> ck_line(PLn), ck_fail(not_checked, goto, goto(PL)) ; true ),
     ck_backs(Back), nb_getval('$ck_seed', Seed0), ck_seed_merge(Back, Seed0, Seed1),
     nb_getval('$ck_sj_vol', Vol0), msort(Vol0, Vol), nb_getval('$ck_sj_seed', VS0),   % the jumps' volatile keys, a seed of the next walk as a back edge's state is (1.6.126)
     (   Seed1 == Seed0, Vol == VS0 -> St = St1
@@ -5797,7 +5797,7 @@ ck_register_part(A, X) :- A =.. [F|As], \+ memberchk(F, [sizeof, alignof_expr, t
 %% walk did not reach, in dead code, stays the check's own `not_checked'
 ck_undeclared_label(Body) :- ck_undeclared_labels(Body, [Ln-PL|_]), !, ck_line(Ln), ck_fail(undeclared_label, PL, goto(PL)).
 ck_undeclared_label(_).
-ck_undeclared_labels(_, Us) :- nb_current('$ccl_cut_fn', N), atom(N), nb_current('$ck_fn', N), !, Us = [].   % a function whose end the run did not meet (1.6.218)
+ck_undeclared_labels(_, Us) :- nb_current('$ccl_cut_fn', fn(N)), atom(N), nb_current('$ck_fn', N), !, Us = [].   % a function whose end the run did not meet (1.6.218)
 ck_undeclared_labels(Body, Us) :- findall(Ln-PL, ( ck_sub_term(G, Body), nonvar(G), ( G = goto(Ln, PL) ; G = label_addr(Ln, PL) ), integer(Ln), atom(PL) ), Gs),   % a label's address too (1.6.79)
     (   Gs == [] -> Us = []
     ;   ccl_nm_open('$ck_lnames'), forall(( ck_sub_term(X, Body), nonvar(X), X = label(_, PL0, _), atom(PL0) ), ccl_nm_put('$ck_lnames', PL0, yes)),   % the body's labels in one walk (1.6.196): it was walked whole at every goto

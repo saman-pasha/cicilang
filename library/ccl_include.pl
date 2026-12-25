@@ -312,7 +312,8 @@ ccl_kb_forget_each([P|Ps]) :- ccl_kb_forget_items(P), ccl_kb_forget_each(Ps).
 %% build read it again (the reader gate's later process, 18 s over Apple's headers)
 ccl_kb_remember(Path, What0, Unit) :-
     ccl_kb_ready,
-    (   ccl_kb_linemapped(Path) -> true   % A FILE THAT HOLDS #line IS KEPT IN NO STORE (1.6.161): its diagnostics' places are the mapping that its read made (ccl_presumed/4)
+    (   nb_current('$pp_cut', c(_, _, _, _)) -> true   % A READ THAT A MISSING HEADER CUT IS KEPT IN NO STORE (1.6.218): the next build of `#include <nosuch.h>' was served the unit before the directive, and ended with exit 0 and no word
+    ;   ccl_kb_linemapped(Path) -> true   % A FILE THAT HOLDS #line IS KEPT IN NO STORE (1.6.161): its diagnostics' places are the mapping that its read made (ccl_presumed/4)
     ;   ccl_kb_key(Path, K), ccl_kb_room(ast, Path, K)
     ->  ccl_kb_what(What0, Unit, What, Items),
         K = key(_, V), ccl_kb_name(Path, Nm), retractall('$ccl_ast'(Nm, key(_, V), _)), ccl_kb_forget_level(Path, V),

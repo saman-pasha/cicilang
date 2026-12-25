@@ -1871,10 +1871,10 @@ pp_ap_attrs([tok(p, '(', _)|Ts], L, As) :- pp_ap_list(Ts, Is, R), !,
     (   R = [tok(p, ',', _)|R1] -> true ; ( Is = [_|_], R = [] -> W = 'expected \')\'' ; W = 'expected \',\'' ), pp_ap_say(L, [W], error), fail ),
     (   R1 = [tok(id, apply_to, _), tok(p, '=', _)|R2] -> true ; pp_ap_say(L, ['expected attribute subject set specifier \'apply_to\''], error), fail ),
     pp_ap_rules(R2, L, Rs, R3), ( R3 = [tok(p, ')', _)|R4] -> pp_ap_end(R4, L) ; pp_ap_say(L, ['expected \')\''], error), fail ),
-    pp_ap_dup(Rs, L), findall(a(L, N, Us, Rs1), ( member(i(N, Us), Is), pp_ap_fits(N, Rs, L, Rs1) ), As), length(As, AN), length(Is, AN).   % clang keeps an attribute that no rule is left of, and drops the pragma of one that it has not
+    pp_ap_dup(Rs, L), findall(a(L, N, Us, Rs2), ( member(I, Is), ( I = i(N, Us, Sc) -> atomic_list_concat([Sc, '::', N], NS) ; I = i(N, Us), NS = N ), pp_ap_fits(N, NS, Rs, L, Rs1), ( NS == N -> Rs2 = Rs1 ; append(Rs1, [shown(NS)], Rs2) ) ), As), length(As, AN), length(Is, AN).   % clang keeps an attribute that no rule is left of, and drops the pragma of one that it has not
 %% the attributes in GNU's form or the brackets', each with its tokens
 pp_ap_list([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Is, R) :- memberchk(A, ['__attribute__', '__attribute']), !, ccl_attr_inner(In, Ts, [tok(p, ')', _), tok(p, ')', _)|R]), pp_ap_items(In, Is).
-pp_ap_list([tok(p, '[', _), tok(p, '[', _)|Ts], Is, R) :- append(In0, [tok(p, ']', _), tok(p, ']', _)|R], Ts), !, ( append([tok(id, _, _)|Cn], In, In0), ( Cn = [tok(p, '::', _)] ; Cn = [tok(p, ':', _), tok(p, ':', _)] ) -> true ; In = In0 ), pp_ap_items(In, Is).
+pp_ap_list([tok(p, '[', _), tok(p, '[', _)|Ts], Is, R) :- append(In0, [tok(p, ']', _), tok(p, ']', _)|R], Ts), !, ( append([tok(id, _, _)|Cn], In, In0), ( Cn = [tok(p, '::', _)] ; Cn = [tok(p, ':', _), tok(p, ':', _)] ) -> In0 = [tok(_, Sc, _)|_], pp_ap_items(In, Is0), findall(i(N, Us, Sc), member(i(N, Us), Is0), Is) ; pp_ap_items(In0, Is) ).
 pp_ap_items([], []) :- !.
 pp_ap_items([tok(p, ',', _)|Ts], Is) :- !, pp_ap_items(Ts, Is).
 pp_ap_items([tok(K, N0, L)|Ts], [i(N, [tok(K, N0, L)|Us])|Is]) :- ccl_attr_bare(N0, N), ( Ts = [tok(p, '(', PL)|R0], ccl_attr_args(R0, As, R) -> append([tok(p, '(', PL)|As], [tok(p, ')', PL)], Us) ; Us = [], R = Ts ), pp_ap_items(R, Is).
@@ -1896,9 +1896,9 @@ pp_ap_name(r(N, not(S)), W) :- !, atomic_list_concat([N, '(unless(', S, '))'], W
 pp_ap_name(r(N, S), W) :- atomic_list_concat([N, '(', S, ')'], W).
 %% ... an attribute that the pragma has not, or that a rule's kind takes not: `pp_ap_kinds(Kinds, Names)', clang 23's answers
 %% for each name and rule (probed under #pragma clang attribute); a name of neither is taken with no word
-pp_ap_fits(N, Rs, L, Rs1) :- ( pp_ap_kinds(Ks, Ns), memberchk(N, Ns) -> true ; Ks = none ),
-    (   Ks == none -> Rs1 = Rs, ( pp_ap_other(N) -> true ; pp_ap_say(L, ['attribute \'', N, '\' is not supported by \'#pragma clang attribute\''], error), fail )
-    ;   findall(X, ( member(R, Rs), \+ pp_ap_kind_ok(R, Ks), pp_ap_name(R, X0), atomic_list_concat(['\'', X0, '\''], X) ), Xs), ( Xs == [] -> Rs1 = Rs ; pp_ap_join(Xs, XT), pp_ap_say(L, ['attribute \'', N, '\' cannot be applied to ', XT], error), findall(R, ( member(R, Rs), pp_ap_kind_ok(R, Ks) ), Rs1) ) ).
+pp_ap_fits(N, NS, Rs, L, Rs1) :- ( pp_ap_kinds(Ks, Ns), memberchk(N, Ns) -> true ; Ks = none ),
+    (   Ks == none -> Rs1 = Rs, ( pp_ap_other(N) -> true ; pp_ap_say(L, ['attribute \'', NS, '\' is not supported by \'#pragma clang attribute\''], error), fail )
+    ;   findall(X, ( member(R, Rs), \+ pp_ap_kind_ok(R, Ks), pp_ap_name(R, X0), atomic_list_concat(['\'', X0, '\''], X) ), Xs), ( Xs == [] -> Rs1 = Rs ; pp_ap_join(Xs, XT), pp_ap_say(L, ['attribute \'', NS, '\' cannot be applied to ', XT], error), findall(R, ( member(R, Rs), pp_ap_kind_ok(R, Ks) ), Rs1) ) ).
 pp_ap_join([X], X) :- !.
 pp_ap_join([X, Y], T) :- !, atomic_list_concat([X, ', and ', Y], T).
 pp_ap_join([X|Xs], T) :- pp_ap_join(Xs, T1), atomic_list_concat([X, ', ', T1], T).
@@ -1906,6 +1906,7 @@ pp_ap_kind_ok(_, all) :- !.
 pp_ap_kind_ok(r(function, _), Ks) :- memberchk(function, Ks), !.
 pp_ap_kind_ok(r(variable, S), Ks) :- ( memberchk(variable, Ks) -> true ; memberchk(variable(S), Ks) ), !.
 pp_ap_kind_ok(r(N, _), Ks) :- memberchk(N, Ks), !.
+pp_ap_kind_ok(r(record, not(is_union)), Ks) :- memberchk(class, Ks), !.
 pp_ap_kinds([function], [always_inline, cold, hot, constructor, destructor, error, warning, flatten, function_return, gnu_inline, ifunc, leaf, malloc, min_vector_width, naked, no_builtin, no_profile_instrument_function, no_sanitize_memory, no_sanitize_thread,
     no_split_stack, no_stack_protector, no_thread_safety_analysis, noduplicate, noinline, not_tail_called, overloadable, pure, returns_twice, target, target_clones, target_version, zero_call_used_regs, convergent, enable_if,
     assume_aligned, disable_tail_calls, minsize, no_instrument_function, optnone, patchable_function_entry, returns_nonnull]).
@@ -1919,6 +1920,7 @@ pp_ap_kinds([function, variable(is_global)], [alias, section, no_sanitize, no_sa
 pp_ap_kinds([function, variable], [nomerge, weakref]).
 pp_ap_kinds([function, variable, record], [weak, internal_linkage, exclude_from_explicit_instantiation]).
 pp_ap_kinds([enum], [flag_enum, enum_extensibility]).
+pp_ap_kinds([function, variable, class, namespace], [abi_tag]) :- ccl_lang(cpp).   % GCC's abi_tag, in C++ alone, and no rule `record' of a union with it (1.6.218): libc++ 23's own headers push it
 pp_ap_kinds([record, type_alias], [capability]).
 pp_ap_kinds([record, enum, type_alias, hasType], [warn_unused_result]).
 pp_ap_kinds([hasType], [nothrow, nocf_check, nouwtable, preserve_none]).

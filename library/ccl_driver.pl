@@ -813,7 +813,7 @@ dr_c(F, Options, Flags, Objs, Objs1) :-
             ->  dr_ir_warnings(F), ( nb_getval('$dr_werrors', WE1), WE1 > WE0 -> Objs = Objs1 ; dr_emit(F, IR, Options, Flags, Objs, Objs1) )   % a warning that -Werror made an error leaves no output (1.6.120)
             ;   dr_ir_warnings(F), ( nb_getval('$dr_errors', NE), NE =:= 0 -> dr_error(F, 0, ['the check or the lowering failed without saying why']) ; true ),
                 dr_unread_notes(F, AST), Objs = Objs1 ) )
-    ;   Objs = Objs1 ).
+    ;   ( nb_getval('$dr_errors', 0) -> dr_error(F, 0, ['the read failed without saying why']) ; true ), Objs = Objs1 ).   % (1.6.218; such a build ended with exit 0, no object and no word)
 %% THE READ WENT ON FROM AN ERROR, OR STOPPED AT ONE (1.6.214): -ast-dump read with no recovery, so a file with a character that begins no
 %% token had the words of a walk of its own, 1.6.91's over the file's text, and a file of two errors the first alone; it says what
 %% -fsyntax-only says of the file, clang's words under its -ast-dump, and prints no tree, as before
@@ -824,7 +824,7 @@ dr_ir_run(F, AST, IR) :- ( nb_current('$ccl_why', yes) -> nb_setval('$ir_goon', 
 %% THE WORDS OF THE LINES BEFORE AN #include THAT FINDS NO FILE (1.6.196): clang has said each error and each warning of them when it
 %% meets the directive; the build said the read's alone. The unit is cut at the line and lowered for its words, the read's errors
 %% of the lines before among them; what waits for the unit's end is not said, the end not being met
-dr_words_before(F, U, ML) :- dr_words_due(U, ML, Bs), nb_current('$ccl_goon', no), !, ( nb_current('$ccl_cut_fn', none), dr_last_fn(unit(Bs), LF) -> nb_setval('$ccl_cut_fn', LF) ; true ),
+dr_words_before(F, U, ML) :- dr_words_due(U, ML, Bs), nb_current('$ccl_goon', no), !, ( nb_current('$ccl_cut_fn', none), dr_last_fn(unit(Bs), LF) -> nb_setval('$ccl_cut_fn', fn(LF)) ; true ),
     ( nb_current('$ccl_soft', Es0), is_list(Es0) -> true ; Es0 = [] ), findall(E, ( member(E, Es0), ir_rc_place(E, P, L), ( P \== none ; L < ML ) ), Es), nb_setval('$ccl_soft', Es),
     ( nb_current('$ccl_rc_own', error(syntax_error(cicilang_ast(_, line(Lo), _)), _)), integer(Lo), Lo >= ML -> nb_setval('$ccl_rc_own', none) ; true ),   % a stop after the directive, which the cut unit has not (1.6.208)
     nb_setval('$ir_rc_cut', yes), ignore(dr_ir_run(F, unit(Bs), _)), nb_setval('$ir_rc_cut', no), ( nb_current('$ir_warnings', Ws0) -> true ; Ws0 = [] ), exclude(dr_word_at_end, Ws0, Ws), nb_setval('$ir_warnings', Ws), dr_ir_warnings(F), dr_pp_warnings.   % (the preprocessor's among them, 1.6.218)
@@ -8575,7 +8575,7 @@ dr_wr_form(['passing \'', S, '\' to parameter of incompatible type \'', T, '\''|
 %% A TYPE BY THE NAME THAT THE PROGRAM WRITES IN ITS NAMESPACE AND ITS CLASS (1.6.214; clang's TypePrinter prints a type as it is written): `a = 1' in `namespace n' over an
 %% `A &a' is of `'A'', where the words said `'n::A''. The scopes that are open at the error's line, a member's and a function's that is defined out of its scope too; a name
 %% that the item writes with its scope, `n::A a', keeps it, and so do the words that name a declaration, a definition's type that is not complete and a static assertion's requirement, printed from the tree
-dr_ns_unsaid(F, L, M0, M) :- ccl_lang(cpp), atom(F), integer(L), sub_atom(M0, _, _, _, '::'), \+ ( member(X, ['no member named', 'no type named', 'no template named', 'is a private member of', 'is a protected member of', 'undefined template', 'out-of-line definition', 'due to requirement', 'cannot be defined in', 'named in nested name specifier', 'is not complete until', 'typedef redefinition with', 'explicit specialization of', 'in nested name specifier', 'declared in enclosing function', 'did you mean \'']), sub_atom(M0, _, _, _, X) ), !,
+dr_ns_unsaid(F, L, M0, M) :- ccl_lang(cpp), atom(F), integer(L), sub_atom(M0, _, _, _, '::'), \+ ( member(X, ['no member named', 'no type named', 'no template named', 'no struct named', 'no class named', 'no union named', 'is a private member of', 'is a protected member of', 'undefined template', 'out-of-line definition', 'due to requirement', 'cannot be defined in', 'named in nested name specifier', 'is not complete until', 'typedef redefinition with', 'explicit specialization of', 'in nested name specifier', 'declared in enclosing function', 'did you mean \'']), sub_atom(M0, _, _, _, X) ), !,
     dr_tok_file(F, Ts), ( atom_concat('constructor for ', _, M0), sub_atom(M0, B, _, _, ''' must ') -> sub_atom(M0, 0, B, _, H), sub_atom(M0, B, _, 0, R) ; H = '', R = M0 ), dr_ns_shown(Ts, L, R, R1), atom_concat(H, R1, M).
 dr_ns_shown(Ts, L, T0, T) :- sub_atom(T0, _, _, _, '::'), dr_ns_walk(Ts, L, 0, [], [], [], Qs), findall(N-P, ( member(q(St, It), Qs), reverse(St, St1), dr_ns_outer(It, Ps0), append(St1, [Ps0], St2), append(St2, P), length(P, N), N > 0 ), NPs), NPs \== [], !,
     keysort(NPs, NPs1), last(NPs1, _-P9), findall(Cs, ( append(P1, _, P9), P1 \== [], atomic_list_concat(P1, '::', A), atom_concat(A, '::', A1), atom_codes(A1, Cs) ), Prs0), reverse(Prs0, Prs),
