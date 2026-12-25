@@ -16,7 +16,7 @@ cpp_expr(Ctx, typeid(X), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_une
 %% dynamic_cast: an upcast is the plain conversion; a downcast or a cross-cast asks libc++abi's __dynamic_cast over
 %% the two type_info objects, null for a null pointer; `dynamic_cast<void *>' is the complete object (offset-to-top);
 %% a reference that does not convert aborts, as a throw of bad_cast with exceptions off would
-cpp_expr(_, X, _) :- cpp_cast_type_of(X, K, T0), nb_getval('$cpp_in_lib', no), cpp_type_unknown(T0, W0), !, cpp_cast_unknown_words(K, W0, W), cpp_refuse_prog(W).   % A CAST TO A TYPE NAME THAT NOTHING DECLARES (1.6.63, cpp_type_unknown/2): a named cast's `unknown type name', a C-style cast's `use of undeclared identifier'
+cpp_expr(_, X, _) :- cpp_cast_type_of(X, K, T0), nb_getval('$cpp_in_lib', no), cpp_type_unknown(T0, W0), !, cpp_cast_unknown_words(K, T0, W0, W), cpp_refuse_prog(W).   % A CAST TO A TYPE NAME THAT NOTHING DECLARES (1.6.63, cpp_type_unknown/2): a named cast's `unknown type name', a C-style cast's `use of undeclared identifier'
 %% AN ELEMENT OF A GLOBAL ARRAY OF AGGREGATES FROM ITS BRACES, member by member as a local's (1.6.196; [dcl.init.aggr]; cpp_global_decl/5): `A ga[2] =
 %% {{3}, {4, 5}};' over `struct A { W w; int k = 4; }' and a W with a constructor left the default of k, 0, with no word, and `{"x", 5}' over
 %% `W(const char *)' was LLVM's parser's error
@@ -561,8 +561,14 @@ cpp_cond_arm_converts(E, _, C) :- catch(cpp_converting_ctor(C, E), _, fail), \+ 
 %% a cast's type as written and its kind, a C-style cast's `cstyle' (1.6.63); the words of a C-style cast to an unknown name
 cpp_cast_type_of(cast(T0, _), cstyle, T0).
 cpp_cast_type_of(ccast(K, T0, _), K, T0) :- K \== functional.
-cpp_cast_unknown_words(cstyle, unknown_type(N), undeclared_use(N)) :- !.
-cpp_cast_unknown_words(_, W, W).
+cpp_cast_type_of(sizeof_type(T0), cstyle, T0).   % ... a size's and an alignment's in the same words (1.6.214): `sizeof(Q *)' was built
+cpp_cast_type_of(alignof_type(T0), cstyle, T0).
+%% ... `(Q *)n' is an expression to clang's parser, whose `*' finds no operand; a qualifier before the name makes it a type
+cpp_cast_unknown_words(cstyle, T, unknown_type(N), W) :- cpp_cast_unknown_lead(T, no, P), !, ( P == yes -> W = undeclared_star(N) ; W = undeclared_use(N) ).
+cpp_cast_unknown_words(_, _, W, W).
+cpp_cast_unknown_lead(base([], [typedef(_)]), P, P).
+cpp_cast_unknown_lead(ptr(_, T), _, P) :- cpp_cast_unknown_lead(T, yes, P).
+cpp_cast_unknown_lead(arr(_, T), P0, P) :- cpp_cast_unknown_lead(T, P0, P).
 cpp_call_expr(Ctx, F, As, E) :- cpp_where(args(F), cpp_exprs(Ctx, As, As1)), cpp_void_args(F, As1), cpp_undeclared_args(F, As1), cpp_dep_unfound(F, As1), cpp_friend_unfound(F, As1), cpp_where(call(F), cpp_call_adl(Ctx, F, As1, E0)), cpp_copies(E0, E1), cpp_result_dtor_check(E1), cpp_result_inc_check(F, E1), cpp_consteval_fold(E1, E).
 %% the fault of a parenthesized `T()' of the program's type T (cpp_default_ctor_fault/3's `paren'), and the type that a callee
 %% names: a plain name that no local hides, a typedef's or a class's
