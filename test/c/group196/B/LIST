@@ -401,3 +401,41 @@ casenarrow|w|casenarrow2.cpp|
 caseenum|w|caseenum1.cpp|
 bracechar|r|bracechar1.cpp|
 nevernull|w|nevernull5.cpp|
+macplace|w|macplace1.c|
+macplace|w|macplace2.c|
+macplace|w|macplace3.c|
+macplace|w|macplace4.c|
+macplace|w|macplace5.c|
+macplace|w|macplace6.c|
+macplace|w|macplace7.c|
+macplace|w|macplace8.c|
+macplace|w|macplace9.c|
+macplace|w|macplace10.c|
+macplace|w|macplace11.c|
+macplace|w|macplace12.c|
+macplace|w|macplace13.c|
+macplace|w|macplace14.c|
+macplace|w|macplace15.c|
+macplace|w|macplace16.c|
+macplace|w|macplace17.c|
+macplace|w|macplace18.c|
+macplace|w|macplace19.cpp|
+macplace|w|macplace20.cpp|
+macplace|w|macplace21.cpp|
+macplace|w|macplace22.cpp|
+macplace|w|macplace23.cpp|
+softerr|w|softerr1.c|
+softerr|w|softerr1.c|-Wno-everything
+softerr|w|softerr1.c|-w
+softerr|w|softerr1.c|-Wno-error
+softerr|w|softerr1.c|-Werror -Wno-error=int-conversion
+softerr|w|softerr1.c|-Wno-int-conversion -Werror
+softerr|w|softerr1.c|-Wno-implicit
+softerr|w|softerr2.c|
+softerr|r|softerr3.c|-Wno-int-conversion -Wno-incompatible-pointer-types -Wno-implicit-function-declaration -Wno-return-mismatch
+softerr|w|softerr3.c|-Wno-error=int-conversion -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration -Wno-error=return-mismatch
+softerr|r|softerr4.c|-Wno-implicit-int -Wno-deprecated-non-prototype
+softerr|w|softerr5.c|
+softerr|w|softerr5.c|-Wno-implicit-function-declaration
+implint|w|implint1.c|
+implint|w|implint1.c|-std=c23

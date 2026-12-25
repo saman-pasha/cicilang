@@ -2719,7 +2719,7 @@ ccl_do_line_note(L, LC) :- ( ccl_lang(cpp), integer(L), integer(LC), LC =\= L, c
 %% class (the frame of its names, ccl_cls_frame), a class's and a typedef's name is known, and a template's body notes a call
 %% of literal arguments alone (ccl_use_tmpl/1), its dependent names looked up where it is made
 ccl_uses_open(File) :- nb_setval('$ccl_nothrows', []), nb_setval('$ccl_defd', []), nb_setval('$ccl_scd_joint', []), nb_setval('$ccl_use_nearest', []), nb_setval('$ccl_ovl', []), nb_setval('$ccl_cdeps', []), nb_setval('$ccl_cdep_files', []), nb_setval('$ccl_ue_any', no), nb_setval('$ccl_ue_file', []), nb_setval('$ccl_ue_defs', []), nb_setval('$ccl_adl_seen', []), nb_setval('$ccl_anon_lines', []), nb_setval('$ccl_use_file', File), nb_setval('$ccl_do_lines', []), nb_setval('$ccl_uses_all', []), nb_setval('$ccl_dep_later', []), nb_setval('$ccl_seen_all', []), nb_setval('$ccl_call_sees', []), b_setval('$ccl_seen', s([])), ccl_nm_open('$ccl_dropped_enums'), b_setval('$ccl_uses', u([])), b_setval('$ccl_use_off', o(no)), b_setval('$ccl_use_tmplf', t(no)), b_setval('$ccl_use_pending', p([])).
-ccl_uses_check(File) :- ccl_macro_late_check,
+ccl_uses_check(File) :- ccl_macro_late_check, nb_setval('$ccl_use_soft_file', File), nb_setval('$ccl_use_softs', []),
     nb_setval('$ccl_use_file', none), nb_getval('$ccl_uses_all', A), reverse(A, Us),
     findall(N-L, ( member(use(dep, N, L), Us), ccl_use_later(call, N) ), DL), nb_setval('$ccl_dep_later', DL),
     ( nb_current('$ccl_seen_all', SA) -> true ; SA = [] ),   % ... and a call that a later overload would take (1.6.72, ccl_call_seen/2)
@@ -2735,7 +2735,13 @@ ccl_use_nearest(_, _, _, M, M, _).
 %% ... each such use where the build goes on (1.6.196): a value's every time, a call's once a name
 ccl_uses_rest(Us, U, File) :- append(_, [U|Rest], Us), !, ( ccl_uses_first_later(Rest, U1), U1 = use(K, N, L) -> ccl_uses_words(K, N, M0), ccl_use_nearest(K, N, L, M0, M, Pv), ccl_soft(error(refusal(M, here(File, L)), Pv)), ccl_uses_rest(Rest, U1, File) ; true ).
 ccl_uses_rest(_, _, _).
+ccl_uses_first_later([use(call, N, L)|Us], V) :- ccl_use_soft(N, L), !, ccl_uses_first_later(Us, V).
 ccl_uses_first_later([U|Us], V) :- U = use(K, N, L), ( ( ccl_use_later(K, N) ; K == call, ccl_friend_named(N) ), \+ ( K == call, ccl_friend_named(N), ccl_friend_adl(N, L) ), \+ ( K == call, ccl_friend_defined(N, L) ) -> V = U ; ccl_uses_first_later(Us, V) ).
+%% ... a call before the declaration of a function whose result is an int, where the flags take C's implicit declaration (1.6.214): `int r = foo(3);' before `int foo(int x)
+%% { ... }' under -Wno-implicit-function-declaration, the word once a name; a declaration of another type is `conflicting types for 'foo'' still (ccl_redef_implicit/0)
+ccl_use_soft(N, L) :- nb_getval('$ccl_use_soft_file', F), ccl_soft_group('implicit-function-declaration', F, L, Fl), \+ ccl_c_at_least(23), ccl_tab_find('$ccl_gscope', N, T), T = fn(_, _, _), !,
+    nb_getval('$ccl_use_softs', Fs), atomic_list_concat(['call to undeclared function \'', N, '\''], M0), ccl_implicit_tail(Tl0), atom_concat(Tl, Fl, Tl0), atom_concat(M0, Tl, M), ( memberchk(w(F, _, M, hard(Fl), _), Fs) -> true ; nb_setval('$ccl_use_softs', [w(F, L, M, hard(Fl), [])|Fs]) ).
+ccl_use_softs(U0, U) :- ( U0 = unit(Is0), nb_getval('$ccl_use_softs', Fs), Fs \== [] -> reverse(Fs, Gs), ( append(Js, ['$gnu_folds'(Gs0)], Is0) -> append(Gs0, Gs, Gs1), append(Js, ['$gnu_folds'(Gs1)], Is) ; append(Is0, ['$gnu_folds'(Gs)], Is) ), U = unit(Is) ; U = U0 ).
 %% ... BUT NOT A CALL OF A FRIEND DECLARED ONLY IN A CLASS (1.6.148; [class.friend]/7, [basic.lookup.argdep]/4): `struct H { friend
 %% int peek(const H &); };' and `peek(a)' before the definition of `peek' was `use of undeclared identifier 'peek'', where
 %% argument-dependent lookup finds the friend; the read's own classes name them (ccl_friend_fns/2), a value's use stays refused
@@ -2814,7 +2820,7 @@ ccl_redef_implicit :- ( ccl_c_at_least(23) -> true ; nb_current('$ccl_uses_all',
 %% result's conversion among its words. Each such call before the item that declares the name is one of `$implicit',
 %% whose arguments are promoted as an ellipsis's are
 ccl_implicit_calls(unit(Is0), unit([declaration(0, extern, base([], [int]), [var('$implicit', T, none)])|Is])) :- ccl_lang(c), \+ ccl_c_at_least(23), nb_current('$ccl_reading', []), ccl_rc_on, nb_current('$ccl_uses_all', A),
-    findall(N, ( member(use(call, N, _), A), atom(N), ccl_use_later(call, N), \+ catch(dr_lib_fn(N, _, _), _, fail) ), Ns0), sort(Ns0, Ns), Ns \== [], !,
+    findall(N, ( member(use(call, N, UL), A), atom(N), ccl_use_later(call, N), \+ ( ccl_use_soft(N, UL), ccl_tab_find('$ccl_gscope', N, fn(R0, _, _)), catch(ccl_resolve_type(R0, base(_, [int])), _, fail) ), \+ catch(dr_lib_fn(N, _, _), _, fail) ), Ns0), sort(Ns0, Ns), Ns \== [], !,
     T = fn(base([], [int]), [], true), ccl_declare('$implicit', T), ccl_implicit_items(Is0, Ns, Is, _).
 ccl_implicit_calls(U, U).
 ccl_implicit_items([], Ns, [], Ns).
@@ -4340,7 +4346,7 @@ ccl_knr_ids([N|Ns]) --> ccl_id(N), ( ccl_p(','), !, ccl_knr_ids(Ns) ; { Ns = [] 
 ccl_knr_check(L, [N|_], _) :- ccl_c_at_least(23), !, ccl_refuse_line(L, ['unknown type name ''', N, '''']).
 %% ... each such name an error with its flag, the last first, as clang takes them, and the definition goes on (1.6.196)
 ccl_knr_check(L, Ids, Ds) :- ccl_c_at_least(99), findall(N, ( member(N, Ids), \+ memberchk(var(N, _, _), Ds) ), Ns0), Ns0 \== [], !, reverse(Ns0, Ns), ccl_here(F, _),
-    forall(member(N, Ns), ccl_refuse_on(F, L, ['parameter ''', N, ''' was not declared, defaults to ''int''; ISO C99 and later do not support implicit int [-Wimplicit-int]'])).
+    forall(member(N, Ns), ( atomic_list_concat(['parameter ''', N, ''' was not declared, defaults to ''int''; ISO C99 and later do not support implicit int'], M), ( ccl_soft_group('implicit-int', F, L, Fl) -> ccl_gnu_note(w(F, L, M, hard(Fl), [])) ; ccl_refuse_on(F, L, [M, ' [-Wimplicit-int]']) ) )).
 ccl_knr_check(_, _, _).
 ccl_knr_decls(Env, Ds) --> ccl_decl_specs(Env, param, _, B), ccl_init_declarators(Env, B, D1), ccl_p(';'), !, ccl_knr_decls(Env, D2), { append(D1, D2, Ds) }.
 ccl_knr_decls(_, []) --> [].
@@ -8208,7 +8214,10 @@ ccl_param_sto_word(constexpr, 'function parameter cannot be constexpr').
 ccl_param_sto_word(register, 'ISO C++17 does not allow \'register\' storage class specifier [-Wregister]') :- ccl_lang(cpp).
 %% ... two on one line are two errors, so each is kept by its place among the tokens
 ccl_implicit_int(L, S, S) :- length(S, N), ccl_here(F, _),
-    ( ccl_lang(c), \+ ccl_c_at_least(23) -> M = 'type specifier missing, defaults to \'int\'; ISO C99 and later do not support implicit int [-Wimplicit-int]' ; M = 'a type specifier is required for all declarations' ), ccl_refuse_on(F, L, [M], left(N)).
+    ( ccl_lang(c), \+ ccl_c_at_least(23) -> M = 'type specifier missing, defaults to \'int\'; ISO C99 and later do not support implicit int [-Wimplicit-int]' ; M = 'a type specifier is required for all declarations' ),
+    ( ccl_soft_group('implicit-int', F, L, Fl) -> atom_concat(M1, Fl, M), ccl_gnu_note(w(F, L, M1, hard(Fl), [])) ; ccl_refuse_on(F, L, [M], left(N)) ).
+%% ... an error that a warning's group makes and the flags turn down, `-Wno-implicit-int' and `-Wno-error=implicit-function-declaration' (1.6.214, ir_soft/1)
+ccl_soft_group(G, F, L, Fl) :- ccl_lang(c), ( nb_current('$dr_wacts', [_|_]) -> true ; nb_current('$pp_diags', [_|_]) ), ccl_prog_text, atomic_list_concat([' [-W', G, ']'], Fl), ( nb_current('$ccl_src_file', F0), F0 == F -> P = none ; P = F ), dr_soft_state(Fl, P, L, St), St \== error, !.
 %% C++23: an explicit object parameter, `this Self &self': its type wrapped as this(T), for the desugaring
 ccl_param(Env, param(this(T), N)) --> ccl_cpp, ccl_kw(this), !, { ccl_param_notes_saved(Sv) }, ccl_decl_specs(Env, param, _, Base), ccl_abstract_or_declarator(Env, Base, N, T0), ccl_attrs, ccl_tie(T0, T), { ccl_param_notes_put(Sv) }.
 ccl_param(Env, P) --> { ccl_param_notes_saved(Sv) }, ccl_line(DL), ccl_decl_specs(Env, param, _, Base), { ccl_lang(cpp) -> ccl_tn_defines(Base, DL, 'a parameter type') ; true }, ccl_param_rest(Env, Base, P), { ccl_param_notes_put(Sv) }.   % a parameter's cleanup and constructor are dropped, as clang drops them, and the declarator's own notes kept (1.6.8)
