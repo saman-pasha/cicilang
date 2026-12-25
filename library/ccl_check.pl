@@ -361,7 +361,7 @@ ck_float_ptr(Vs, A, B) :- member(var(N, T, I), Vs), atom(N), I \== none, \+ is_l
 ck_fn_fault_item(function(Ln, _, Ret, Name, _, _, Body), L, W) :- !, \+ ck_library_fn(Name), ( ck_ret_array(Ret, W), L = Ln ; ck_sub_term(D, Body), compound(D), ck_fn_fault_item(D, L, W) ).
 ck_fn_fault_item(declaration(Ln, _, _, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
 ck_fn_fault_item(typedef(Ln, Vs), Ln, W) :- member(var(N, T, _), Vs), atom(N), ck_fn_fault_type(N, T, W).
-ck_fn_fault_type(N, arr(_, E), W) :- !, ( compound(E), E = fn(_, _, _) -> catch(ir_type_text(E, A), _, fail), atom(A), W = fn_array(N, A) ; ck_fn_fault_type(N, E, W) ).
+ck_fn_fault_type(N, arr(_, E), W) :- !, ( compound(E), catch(ccl_resolve_type(E, fn(_, _, _)), _, fail) -> ( ir_unqual(E, U) -> true ; U = E ), catch(ir_type_aka(U, A), _, fail), atom(A), W = fn_array(N, A) ; ck_fn_fault_type(N, E, W) ).   % ... through a typedef of the function's type too (1.6.214)
 ck_fn_fault_type(N, ptr(_, X), W) :- !, ck_fn_fault_type(N, X, W).
 ck_fn_fault_type(_, fn(R, _, _), W) :- ck_ret_array(R, W).
 ck_ret_array(R, fn_ret_fn(A)) :- compound(R), catch(ccl_resolve_type(R, fn(_, _, _)), _, fail), !, catch(ir_type_aka(R, A), _, fail), atom(A).   % a function that returns a function (1.6.196)

@@ -25320,7 +25320,8 @@ in the first topic (The ccllib gate).
   there. (1.6.214)
 - **A DECLARATOR'S FAULTS** (1.6.77; C17 6.7.6.2/1, 6.7.6.3/1, 6.7.9/5, 6.5.3.2/1, [dcl.array]/1, [dcl.fct]/11;
   `ck_decl_fault/3`, `ck_fn_fault_type/3`, `ck_register_addr/3`), in clang's words: an array of functions, `'f' declared
-  as array of functions of type 'int (void)'`, `'int ()'` in C++; a function that returns an array, `function cannot
+  as array of functions of type 'int (void)'`, `'int ()'` in C++, one through a typedef of the function's type too, `F t[2];` (1.6.214; its uses
+  say nothing, `ir_fn_subscript/4`; `fnarrays1.c`, `fnarrays1.cpp`); a function that returns an array, `function cannot
   return array type 'int[2]'`, a declaration's, a typedef's and a definition's; a block's `extern` with an initializer,
   `declaration of block scope identifier with linkage cannot have an initializer`; C's address of a `register` variable,
   `address of register variable requested`, in its block and below but where a block declares the name again, since 1.6.214
@@ -26070,7 +26071,7 @@ in the first topic (The ccllib gate).
   literal beside an operator is its array, `invalid operands to binary expression ('const char *' and 'char[4]')`; a function that clang's builtins hold has clang's own type whatever its header writes, `int n = strlen;`
   names `'__size_t (const char *)' (aka 'unsigned long (const char *)')`, from the table of the undeclared ones (`dr_lib_fn/3`); and an assignment's place goes by its own typedef in a constant's conversion, `i = 1.5` of a
   size_t. A name whose own declaration was refused says nothing more in a conversion (`ir_fail_on/2`). `opndtext1.c`.
-- C THAT WAS BUILT AND IS WRONG (1.6.214): `add[0]` over a function is `subscript of pointer to function type 'int (int, int)'` (`ir_fn_subscript/4`; C17 6.5.2.1/1); a cast to an enumeration that nothing defines,
+- C THAT WAS BUILT AND IS WRONG (1.6.214): `add[0]` over a function is `subscript of pointer to function type 'int (int, int)'` (`ir_fn_subscript/4`; C17 6.5.2.1/1); a function's type is named with its (aka ...) in every such word, `less->key` and `-less` too (`fntypes1.c`); a cast to an enumeration that nothing defines,
   `(enum color)3`, is `cast to incomplete type 'enum color'` with its note (`ir_c_cast_check/4`). `opndtext1.c`.
 - ... AND MORE OF IT (1.6.214): a function's initializer, `int f(void) = 3;` at file scope and in a block, is `illegal initializer (only variables can be initialized)` (`ccl_array_init/5`; C17 6.7.9/3); a string
   literal assigned, stepped or given a member, `"ab" = 0`, `"ab"++`, `"ab".x`, has the array's words (`ir_lit_target/2`; 6.3.2.1/1, 6.5.2.3/1); a parameter's `= 3` is `C does not support default arguments`, a syntax

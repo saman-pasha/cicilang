@@ -600,3 +600,6 @@ conflfn|w|conflfn2.c|-ferror-limit=0
 nonint|w|nonint1.c|-ferror-limit=0
 conflobj|w|conflobj1.c|-ferror-limit=0
 conflobj|w|conflobj2.c|-ferror-limit=0
+fntypes|w|fntypes1.c|-ferror-limit=0
+fnarrays|w|fnarrays1.c|-ferror-limit=0
+fnarrays|w|fnarrays1.cpp|-ferror-limit=0
