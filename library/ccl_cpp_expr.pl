@@ -831,6 +831,7 @@ cpp_int_ptr_term(returning, K, Dir, TA, B, TB, W) :- cpp_fsig_now(fsig(_, C, _, 
 cpp_int_ptr_term(Site, fntype(D), _, TA, B, TB, fn_mismatch(Site, SA, Cat, SB, DW)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( B \== this, B \== id(this), cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ), cpp_fntype_words(D, DW).   % `...: type mismatch at 1st parameter ('int' vs 'double')' (1.6.73)
 cpp_int_ptr_term(Site, nx, _, TA, B, TB, nx_mismatch(Site, SA, Cat, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), ( ( B \== this, B \== id(this), cpp_lvalue(B) ; B = str(_) ) -> Cat = lvalue ; Cat = rvalue ).   % `...: different exception specifications' (1.6.66)
 cpp_int_ptr_term(assigning, voidfn, _, TA, _, TB, assign_void_fn(SA, SB)) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % `assigning to 'void (*)()' from 'void *' converts between void pointer and function pointer' (1.6.66)
+cpp_int_ptr_term(assigning, ptr, _, TA, _, TB, incompatible_assign(SA, SB)) :- TB = base(_, [E]), compound(E), arg(1, E, N), atom(N), ccl_scoped_enum(N), !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % a scoped enumeration's value is no integer (1.6.214): `assigning to 'int *' from incompatible type 'F''
 cpp_int_ptr_term(assigning, ptr, Dir, TA, B, TB, W) :- !, ir_type_aka(TA, SA), ir_type_aka(TB, SB), cpp_fix_hinted(B, TB, TA, int_conversion(Dir, assigning, SB, SA), W).
 cpp_int_ptr_term(assigning, other, _, TA, _, TB, incompatible_assign(SA, SB)) :- !, ir_type_aka(TA, SA), ( cpp_anon_enum_source(SB0) -> SB = SB0 ; ir_type_aka(TB, SB) ).
 cpp_int_ptr_term(assigning, K, _, TA, _, TB, incompatible_assign(SA, SB)) :- ( K == quals ; K == ptrptr ), ccl_resolve_type(TB, arr(_, _)), !, ir_type_aka(TA, SA), ir_type_aka(TB, SB).   % an array's (1.6.214): `from incompatible type 'const int[2]''
@@ -3985,7 +3986,6 @@ cpp_assign_notes(C, B, Ns) :- \+ cpp_lib_class(C), ( catch(cpp_class(C, cls(_, _
     cpp_arg_type(B, BT0), BT0 \== unknown, ccl_unref(BT0, BT), ( cpp_string_literal(B, BT1) -> true ; BT1 = BT ), ir_type_aka(BT1, S), ir_assign_notes(B, BT, S, base([], [typedef(C)]), Ns).
 %% ... an assignment's value that is no object of the class, of one derived from it nor of a class with a conversion function (1.6.214)
 cpp_assign_apart(C, B) :- cpp_arg_type(B, BT), BT \== unknown, \+ ( cpp_class_of_type_of(B, D), ( D == C ; cpp_derives(D, C) ; cpp_converts_out(D) ) ), \+ B = init(_), \+ catch(cpp_converting_ctor(C, B), _, fail).
-    ;   Args = [B], ( Op == '=' -> cpp_assign_words(A, B, W) ; cpp_assign_op(Op) -> cpp_compound_words(A, Op, B, W) ; Op == '[]', cpp_subscript_words(A, B, T, W) ) ), !.
 %% ... A SUBSCRIPT'S IS ITS LEFT OPERAND'S (1.6.26): `type 'S' does not provide a subscript operator', and over a pointer or an
 %% array `no viable overloaded operator[] for type 'int *''; they were named as a binary operator's operands, `invalid
 %% operands to binary expression ('set_int' and 'int')', which 1.6.25's net found in the ccllib gate

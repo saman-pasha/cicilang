@@ -1,0 +1,15 @@
+template <class T> constexpr int vt = (1, 2);
+template <class T> struct S { static constexpr int k = (3, 4); };
+constexpr int q = (5, 6);
+template <class T> int vu = (7, 8);
+template <class T> const int vw = (7, 8);
+const int vx = (7, 8);
+template <class T> int va = 1 << 40;
+template <class T> int vb = 1 / 0;
+template <class T> int vc = 5 == 5 && 1 == 1.5;
+template <class T> int vd = 1.5;
+template <class T> bool ve = 1 << 2;
+int k;
+template <class T> int vf = k == k;
+template <class T> int vg = (k, 1);
+template <class T> int vh = sizeof(k = 1);
