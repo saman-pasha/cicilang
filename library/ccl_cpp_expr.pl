@@ -1201,6 +1201,7 @@ cpp_fold_global(N, V) :-
 cpp_member_address(C, N, E) :- findall(m(Qs, R0, Ps0, V0), cpp_class_method(C, N, Qs, R0, Ps0, V0), [M|Rest]), !,
     ( Rest == [], \+ cpp_member_mt(C, N) -> cpp_unavailable_address(M), cpp_method_address(C, N, M, E) ; E = '$memaddr'(C, N) ).   % SEVERAL OVERLOADS: the target chooses ([over.over]; 0.112, refused as overloaded_member_address since 0.88), cpp_conv_to
 cpp_member_address(C, N, '$memaddr'(C, N)) :- cpp_member_mt(C, N), !.   % a member function template's, whose arguments the target gives (1.6.214)
+cpp_member_address(C, N, E) :- cpp_data_base(C, N, D), !, cpp_member_address(D, N, E).   % A BASE'S DATA MEMBER, `&C::b', IS A POINTER TO MEMBER OF THAT BASE, as a function's is (1.6.214): it was C's, and a second base's failed with no word
 cpp_member_address(C, N, cast(memptr(C, [], MT), long(Off))) :- cpp_data_member(C, N, Hops), !,   % A POINTER TO A DATA MEMBER IS ITS BYTE OFFSET (the Itanium ABI's representation; 0.99), read through by `x.*pm' and `p->*pm' (cpp_memptr_read)
     cpp_data_member_type(C, N, MT), append(Hops, [N], Path), ccl_resolve_type(base([], [typedef(C)]), T), cpp_offsetof(T, Path, 0, Off).
 cpp_member_address(C, N, cast(memptr(C, [], MT), long(Off))) :- atom(C), \+ cpp_class_l(C, _), ccl_tag(C, Ms), is_list(Ms), memberchk(member(MT0, N, _), Ms),   % A POINTER TO A DATA MEMBER OF A PLAIN STRUCT (0.126): a struct of data members alone stays C's and is no registered class, `&Pt::x' met `no_member(Pt, x)' unless the program also derived from it -- `std::invoke(&Pt::x, p)', `std::mem_fn(&Pt::x)' and a ranges projection `&Pt::x' are written over exactly such aggregates (invokedata.cpp)
@@ -1237,9 +1238,12 @@ cpp_method_mfq(Qs, Ms) :- findall(M, ( member(Q-M, [const-const, refq(lvalue)-'&
 %% and never gives ([conv.fctptr]; 0.198): a noexcept member's address goes to `int (A::*)() const', a plain one to no noexcept target
 cpp_mfq_fits(MQs, TQs) :- delete(MQs, noexcept, M1), delete(TQs, noexcept, T1), M1 == T1, ( memberchk(noexcept, TQs) -> memberchk(noexcept, MQs) ; true ).
 cpp_slot_offset(C, M, K, Off) :- cpp_class_l(C, cls(_, _, _, _, Slots)), nth0(I, Slots, slot(M, K, _, _, _)), !, Off is I * 8.   % a table's slots are pointers, 8 bytes each, in the table's order (cpp_vt_struct)
-cpp_data_member_type(C, N, MT) :- cpp_class_l(C, cls(B, Data, _, _, _)),
-    ( ( memberchk(member(MT0, N, _), Data) ; cpp_anon_member_type(Data, N, MT0) ) -> cpp_in_class(C, cpp_type(MT0, MT)) ; B \== none, cpp_data_member_type(B, N, MT) ).
+cpp_data_member_type(C, N, MT) :- cpp_class_l(C, cls(_, Data, _, _, _)), ( memberchk(member(MT0, N, _), Data) ; cpp_anon_member_type(Data, N, MT0) ), !, cpp_in_class(C, cpp_type(MT0, MT)).
+%% the base whose member N of C is ([expr.unary.op]/3; 1.6.214), one step up; none for C's own, an anonymous union's among them
+cpp_data_base(C, N, D) :- ( cpp_dominating(C, N, D) ; '$cpp_data_using'(C, N, D) ), !.
+cpp_data_base(C, N, D) :- cpp_data_member(C, N, Hops), !, Hops = [H|_], ( H == '$base' -> cpp_class_l(C, cls(D, _, _, _, _)) ; '$cpp_base_slot'(C, D, H) ), !.
 cpp_anon_member_type(Ms, N, T) :- member(member(base(_, [U]), _, _), Ms), ( U = union(anon, Ns) ; U = struct(anon, Ns) ), is_list(Ns), ( memberchk(member(T0, N, _), Ns) -> T = T0 ; cpp_anon_member_type(Ns, N, T) ), !.   % an anonymous union's or struct's member (1.6.214): `&V::i' ended the desugaring with no word
+cpp_method_base(C, N, D) :- cpp_dominating(C, N, D), !.   % (1.6.214)
 cpp_method_base(C, N, D) :- cpp_base_scope(C, B), ( cpp_class_method(B, N, _, _, _, _) -> D = B ; cpp_method_base(B, N, D) ), !.   % the first base, then each later one, that declares a member function N ([class.member.lookup])
 %% THE MEMBER OF A CONST OBJECT IS CONST, AND THE MEMBER OF AN RVALUE IS AN XVALUE ([expr.mptr.oper]/6, [expr.ref]/6; 0.126): `x.*pm' carries the
 %% object's `const' and, for an object that is no lvalue, is `T &&'; `p->*pm' the pointee's `const'. libc++ 18's `__invoke' reads

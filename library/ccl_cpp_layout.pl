@@ -177,9 +177,11 @@ cpp_class_typedef(C, N, T) :- cpp_class_typedef(C, N, T, _).
 %% its base's `__pointer<value_type, allocator_type>', value_type and allocator_type the base's
 cpp_class_typedef(C, N, T, C) :- '$cpp_ctype'(C, N, T), !.
 cpp_class_typedef(C, N, base([], [typedef(C)]), C) :- nb_current('$cpp_in_lib', no), atom(C), catch('$cpp_inst'(C, inst(TN, _)), _, fail), cpp_tmpl_short(TN, N), !.   % AN INSTANCE'S INJECTED CLASS NAME ([class.pre]/2, [temp.local]/1; 1.6.214): `Base::count', `Base *' and `Base x(2);' in a class over a `Base<char>' were refused
+cpp_class_typedef(C, N, T, Def) :- atom(N), cpp_dominating(C, N, D), !, cpp_class_typedef(D, N, T, Def).   % the one that hides a virtual base's (1.6.214, cpp_dominating/3)
 cpp_class_typedef(C, N, T, Def) :- cpp_base_scope(C, B), cpp_class_typedef(B, N, T, Def).
 cpp_class_typedef(C, N, T, Def) :- cpp_enclosing(C, Enc), cpp_class_typedef(Enc, N, T, Def).   % a nested class sees the enclosing one's types, its inherited ones with them
 cpp_static_const(C, N, V) :- cpp_sinit(C, N, E), !, \+ cpp_static_mutable(C, N), ( catch('$cpp_sfold'(C, N, V0), _, fail) -> V = V0 ; cpp_temps_kept(( cpp_own_sizes(C, E, E9), cpp_fold_static(C, N, E9, V1) )), cpp_static_held(C, N, V1, V0), ( ground(V0) -> assertz('$cpp_sfold'(C, N, V0)) ; true ), V = V0 ).   % ONCE PER CLASS AND NAME (0.136), IN ITS OWN TYPE (0.250; both below)
+cpp_static_const(C, N, V) :- atom(N), cpp_dominating(C, N, D), !, cpp_static_const(D, N, V).   % (1.6.214)
 cpp_static_const(C, N, V) :- cpp_base_scope(C, B), cpp_static_const(B, N, V).       % inherited: is_move_constructible<T>::value is integral_constant's
 cpp_static_const(C, N, V) :- cpp_enclosing(C, Enc), cpp_static_const(Enc, N, V).   % a NESTED class sees the enclosing one's statics, as it sees its types: libc++'s `basic_string::__long' divides by its holder's `__endian_factor'
 %% ... and the temporaries of the fold are no temporaries of the statement that asks it (1.6.214): `static inline const D d[2] = {two(), D(5)};' read in main had

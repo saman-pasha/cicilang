@@ -889,3 +889,7 @@ nrvoalias|r|nrvoalias1.cpp|-std=c++17
 msize|r|msize3.cpp|
 copycast|r|copycast3.cpp|
 outselfid|r|outselfid1.cpp|
+memaddr|r|memaddr1.cpp|
+memaddr|r|memaddr2.cpp|
+hidebase|r|hidebase3.cpp|
+hidebase|r|hidebase4.cpp|
