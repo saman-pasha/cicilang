@@ -416,6 +416,7 @@ cpp_stmt_(Ctx, return(L, paren(E)), Out) :- !, cpp_stmt_(Ctx, return(L, E), Out)
 cpp_stmt_(_, return(L, nrvo(N)), block([expr(L, assign('=', id(F), int(1))), return(L, id(N))])) :- !, nb_getval('$cpp_ret', Ret), ( Ret == none -> true ; cpp_at_line(L, cpp_value_copied_check(Ret, id(N), local)) ), cpp_nrvo_flag(N, F).   % THE NAMED RETURN VALUE (0.199, cpp_nrvo/3): it is the result already
 cpp_stmt_(_, return(L), _) :- cpp_free_fn_now(F, Ret), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !, cpp_refuse(L, ret_novalue(F)).   % C++: `return;' in a non-void function, `return 5;' in a void one (1.6.76; [stmt.return]/2), each in clang++'s words; the first built nothing, LLVM's words, the second the value dropped
 cpp_stmt_(_, return(L, E), _) :- cpp_free_fn_now(F, Ret), catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), catch(ccl_type_of(E, T0), _, fail), nonvar(T0), T0 \== unknown, \+ ccl_void_typed(T0), \+ cpp_class_of_type(T0, _), !, cpp_refuse(L, ret_value(F)).   % the value's type as the reader's, no walk of it twice
+cpp_stmt_(_, return(L, E), _) :- nonvar(E), E = bool(_), nb_getval('$cpp_in_lib', no), assertz('$cpp_bool_ret'(L)), fail.   % a literal that the program wrote (1.6.218; the lowering's `bool literal returned from 'main'')
 %% ... AND A LAMBDA WITH NO RESULT TYPE HAS ONE FOR ALL ITS RETURNS (1.6.214; [expr.prim.lambda.closure]/4, [dcl.spec.auto.general]/11): `[] { return; return 1; }' and `[] { return 1; return 1.5; }' built,
 %% in clang++'s words of a lambda; a value of no known type is asked nothing
 cpp_stmt_(Ctx, S, _) :- ( S = return(L), E = none ; S = return(L, E) ), cpp_lam_deduced_now(C), \+ cpp_ret_arm_now(E), ( E == none -> T = base([], [void]) ; catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T0), _, fail), T0 \== unknown, cpp_decayed(T0, T) ),
@@ -3285,7 +3286,10 @@ cpp_param_takes_(T, T).
 %% reader kept `explicit(E)' and no road asked it, so every such member converted implicitly: `is_convertible_v<int,
 %% std::optional<A>>' over `explicit A(int)' was true, and libc++'s pair and optional write their constructors so at C++20
 cpp_is_explicit(_, Qs) :- memberchk(explicit, Qs), !.
-cpp_is_explicit(C, Qs) :- memberchk(explicit(E), Qs), !, cpp_explicit_true(C, E).
+cpp_is_explicit(C, Qs) :- memberchk(explicit(E), Qs), !, \+ cpp_explicit_open(C, E), cpp_explicit_true(C, E).
+%% A CONSTRUCTOR TEMPLATE'S CONDITION THAT NAMES ITS OWN PARAMETERS SAYS NOTHING BEFORE THEY ARE DEDUCED (1.6.218): `explicit(!is_convertible_v<U, T>)' asked with U free is a trait over no type, false,
+%% and `std::expected<int, std::string> f() { return 1; }' and `std::optional<int &> r = x;' found no converting constructor; cpp_explicit_under/3 asks it under the deduced bindings
+cpp_explicit_open(C, E) :- atom(C), '$cpp_mt'(C, _, TPs, M), arg(2, M, Qs), is_list(Qs), memberchk(explicit(E1), Qs), E1 == E, member(tparam(_, P, _), TPs), cpp_term_mentions(E, P), !.
 cpp_explicit_under(_, Qs, _) :- memberchk(explicit, Qs), !.
 cpp_explicit_under(C, Qs, B) :- memberchk(explicit(E), Qs), !, cpp_subst(E, B, E1), cpp_explicit_true(C, E1).
 cpp_explicit_true(C, E) :- catch(cpp_in_class(C, ( cpp_expr(none, E, E1), cpp_const_bool(E1, V) )), _, fail), !, V == true.
