@@ -61,13 +61,16 @@ cpp_exact_ranked(F, As, Cs, Ps) :- nb_getval('$cpp_in_lib', no), cpp_exact_keyed
     ;   findall(X1, member(_-X1, Ks), Xs), cpp_refuse_tied(fn([F]), Xs, As) ).
 cpp_exact_keyed([], Ks, Ks).
 cpp_exact_keyed([C|Cs], Ks0, Ks) :- cpp_params_key(C, K), ( memberchk(K-_, Ks0) -> Ks1 = Ks0 ; append(Ks0, [K-C], Ks1) ), cpp_exact_keyed(Cs, Ks1, Ks).
+%% ... an array for a reference to a pointer binds the pointer that it decays to, an rvalue ([dcl.init.ref]/5.4.4; 1.6.214): `v.push(b)' over `void push(const T &)' and `void push(T &&)', T a
+%% `char *' and b a `char [4]', was ambiguous
+cpp_arg_decays(R, A) :- catch(ccl_resolve_type(R, ptr(_, _)), _, fail), catch(ccl_type_of(A, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, arr(_, _)), _, fail).
 cpp_exact_better(X, Y, As) :- cpp_ics_cmps(X, Y, As, Rs), \+ memberchk(worse, Rs), memberchk(better, Rs), !.
 cpp_ics_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- !, ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( Q = param(QT, _) ; Q = param(QT, _, _) ), !,
     cpp_ics_cmp(PT, QT, A, R), cpp_ics_cmps(Ps, Qs, As, Rs).
 cpp_ics_cmps(_, _, _, []).
 cpp_ics_cmp(PT, QT, A, R) :- cpp_ics_ref(PT, KP, RP), cpp_ics_ref(QT, KQ, RQ), !,
-    (   KP == rref, KQ == ref, \+ cpp_arg_lvalue(A) -> R = better
-    ;   KP == ref, KQ == rref, \+ cpp_arg_lvalue(A) -> R = worse
+    (   KP == rref, KQ == ref, ( \+ cpp_arg_lvalue(A) -> true ; cpp_arg_decays(RP, A) ) -> R = better
+    ;   KP == ref, KQ == rref, ( \+ cpp_arg_lvalue(A) -> true ; cpp_arg_decays(RQ, A) ) -> R = worse
     ;   KP == KQ, cpp_cv_quals(RP, QP), cpp_cv_quals(RQ, QQ), cpp_cv_fewer(QP, QQ) -> R = better
     ;   KP == KQ, cpp_cv_quals(RP, QP), cpp_cv_quals(RQ, QQ), cpp_cv_fewer(QQ, QP) -> R = worse
     ;   R = same ).
@@ -144,12 +147,12 @@ cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param
 %% took the nearer base's, where clang++ says `call to 'adv' is ambiguous'. Two bases of which neither is the other's rank alike,
 %% and the class itself or a base is better than a class that a constructor or a conversion function gives (/2.2)
 cpp_class_cmp(PT, QT, A, R) :- cpp_ics_class(PT, W, CP), cpp_ics_class(QT, W, CQ), CP \== CQ, catch(cpp_arg_type(A, AT), _, fail), cpp_ics_class(AT, W, D),
-    ( cpp_ics_std(D, CP) -> ( cpp_ics_std(D, CQ) -> ( cpp_ics_nearer(D, CP, CQ) -> R = better ; cpp_ics_nearer(D, CQ, CP) -> R = worse ; R = same ) ; cpp_uc_by(CQ, A, _), R = better ) ; cpp_ics_std(D, CQ), cpp_uc_by(CP, A, _), R = worse ).
+    ( cpp_ics_std(D, CP) -> ( cpp_ics_std(D, CQ) -> ( cpp_ics_nearer(CP, CQ) -> R = better ; cpp_ics_nearer(CQ, CP) -> R = worse ; R = same ) ; cpp_uc_by(CQ, A, _), R = better ) ; cpp_ics_std(D, CQ), cpp_uc_by(CP, A, _), R = worse ).
 %% a class by value or by a reference, `val', and one that a pointer names, `ptr'
 cpp_ics_class(T0, W, C) :- ccl_unref(T0, T1), cpp_type_or_self(T1, T2), catch(once(ccl_resolve_type(T2, T)), _, fail),
     ( T = ptr(_, B) -> W = ptr, catch(once(ccl_resolve_type(B, B1)), _, fail), ( B1 = base(_, [void]) -> C = void ; catch(cpp_class_of_type(B, C), _, fail) ) ; W = val, catch(cpp_class_of_type(T1, C), _, fail) ).
 cpp_ics_std(D, C) :- ( C == D ; C == void ; cpp_derives(D, C) ), !.
-cpp_ics_nearer(D, C1, C2) :- ( C1 == D ; C2 == void ; cpp_derives(C1, C2) ), !.
+cpp_ics_nearer(C1, C2) :- ( C2 == void ; cpp_derives(C1, C2) ), !.
 %% ... A NULL POINTER CONSTANT'S CONVERSION TO A POINTER IS OF THE RANK OF AN INTEGER'S CONVERSIONS ([over.ics.scs], [conv.ptr]/1; 1.6.214): `f(0)' of `f(long)' beside
 %% `f(char *)', of two pointers' and `f(NULL)' of `f(int)' beside `f(char *)' took the first declared, where clang++ says `call to 'f' is ambiguous'
 cpp_null_rank(T0, A, S) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T1, T2)), _, fail), ( T2 = ref(_, X) -> cpp_type_const(X), catch(once(ccl_resolve_type(X, T)), _, fail) ; T = T2 ),

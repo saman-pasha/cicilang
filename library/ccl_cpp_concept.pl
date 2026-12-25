@@ -227,8 +227,12 @@ cpp_reads_member(T) :- compound(T), T =.. [_|As], member(A, As), cpp_reads_membe
 %% ... AND A PLACE THAT AN INDEX, A `*' OR AN ARROW NAMES (1.6.196): `static_assert(arr[1] == 'b')' over `constexpr char arr[] = "abc";' was no constant
 cpp_reads_place(E) :- compound(E), ( cpp_const_ptrs(E) ; E = index(_, _) ; E = deref(_) ; E = arrow(_, _) ; E = id(N), atom(N), cpp_eval_ptr_const(N, _, _) ; E =.. [_|As], member(A, As), cpp_reads_place(A) ), !.
 %% a plain struct or union (no registered class) value that an lvalue names: the type of `std::move(x)'s cast, `S &&'
-cpp_plain_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), ccl_resolve_type(T, R), R = base(RQ, [Tag]), \+ memberchk(const, RQ), T = base(TQ, _), \+ memberchk(const, TQ), ( Tag = struct(_, _) ; Tag = union(_, _) ), \+ cpp_class_of_type(T, _), \+ cpp_holds_owners(T).
+cpp_plain_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T1), cpp_pointee_unowned(T1, T), ccl_resolve_type(T, R), R = base(RQ, [Tag]), \+ memberchk(const, RQ), T = base(TQ, _), \+ memberchk(const, TQ), ( Tag = struct(_, _) ; Tag = union(_, _) ), \+ cpp_class_of_type(T, _), \+ cpp_holds_owners(T).
 cpp_scalar_xvalue(X, rref([], T)) :- cpp_lvalue(X), ccl_type_of(X, T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, R), _, fail), ( R = ptr(_, _) ; ccl_is_arith(R) ), !.   % an lvalue of arithmetic, enumeration or pointer type (0.201)
+%% ... and what an own pointer points to, whose type holds the pointer's own word (1.6.214): `d[i] = std::move(e[i]);' in a class template over `own T *d', T an int or a
+%% plain struct, was `move of a non-owner'
+cpp_pointee_unowned(base(Q, S), base(Q1, S)) :- memberchk(own, Q), catch(ccl_resolve_type(base(Q, S), R), _, fail), R \= ptr(_, _), !, delete(Q, own, Q1).
+cpp_pointee_unowned(T, T).
 %% -g'S NAMES AND SCOPES (0.130): what the lowering's debug information says of a C++ function, class or global, as the
 %% source spells it; this compiler's own names (`Counter.bump.int') stay the symbols. A class is its namespaces and its chain
 %% of classes (cpp_dbg_class_path/3: `ns::Outer::Inner', a template's instance `Buf<int, 4>'; the program's own namespaces from

@@ -171,11 +171,19 @@ cpp_anon_seg(S) :- atom(S), sub_atom(S, 0, 11, _, '_GLOBAL__N_').
 %% road (qualspec.cpp, ccl_flat_quals); a segment is a namespace where the program's units open one of that name.
 cpp_qual_members_in_ns(Units0, Units) :-
     findall(S, ( member(unit(Is), Units0), cpp_own_flat([], Is, F), member(in(P, _), F), P \== c, member(S, P), ( atom(S) ; S = inline(_) ) ), Ns0), sort(Ns0, Ns),
-    ( Ns == [] -> Units = Units0 ; findall(unit(Is1), ( member(unit(Is), Units0), cpp_qual_items(Is, Ns, Is1) ), Units) ).
+    ( Ns == [] -> Units = Units0 ; findall(N-P, ( member(unit(Is), Units0), cpp_own_flat([], Is, F), member(in(P, template(_, [_|_], I)), F), cpp_tmpl_names(I, N) ), NPs0), sort(NPs0, NPs), findall(N, ( append(_, [N-_, N-_|_], NPs) ), Cs), nb_setval('$cpp_qual_twice', Cs),
+        findall(unit(Is1), ( member(unit(Is), Units0), cpp_qual_items(Is, Ns, Is1) ), Units) ).
+%% a class's or a variable template's name, which another namespace may have too: a qualified specialization of such a one is its namespace's (1.6.214): `template <> struct n::A<char> {
+%% ... };' beside the file's own A specialized that one, with no word, in every version
+cpp_tmpl_names(declare(_, base(_, [S])), N) :- compound(S), ( S = class(_, N, _, _) ; S = struct(N, _) ; S = union(N, _) ), atom(N), !.
+cpp_tmpl_names(declaration(_, _, _, [var(N, T, _)]), N) :- atom(N), T \= fn(_, _, _).
+cpp_qual_twice(tmpl(N, _)) :- atom(N), nb_current('$cpp_qual_twice', Cs), memberchk(N, Cs).
 cpp_qual_items([], _, []).
 cpp_qual_items([namespace(L, N, Js)|Is], Ns, [namespace(L, N, Js1)|Is1]) :- !, cpp_qual_items(Js, Ns, Js1), cpp_qual_items(Is, Ns, Is1).
 cpp_qual_items([include(L, S, file(F, raw, unit(Js)))|Is], Ns, [include(L, S, file(F, raw, unit(Js1)))|Is1]) :- !, cpp_qual_items(Js, Ns, Js1), cpp_qual_items(Is, Ns, Is1).
 cpp_qual_items([I|Is], Ns, [I1|Is1]) :- ( cpp_qual_item(I, Ns, Pre, I0), Pre \== [], arg(1, I, L), integer(L) -> cpp_ns_wrap(Pre, L, I0, I1) ; I1 = I ), cpp_qual_items(Is, Ns, Is1).
+cpp_qual_item(template(L, TPs, I), Ns, Pre, template(L, TPs, I1)) :- ( I = declare(L1, base(B, [S])), compound(S), S =.. [K|As0], append(As1, [scoped(Q, T)|As2], As0), length(As1, NA), NA < 2 ; I = declaration(L1, Sto, VT, [var(scoped(Q, T), VT1, V)]) ), nonvar(T), cpp_qual_twice(T), !, cpp_ns_split(Q, Ns, Pre, []),
+    ( I = declare(_, _) -> append(As1, [T|As2], As3), S1 =.. [K|As3], I1 = declare(L1, base(B, [S1])) ; I1 = declaration(L1, Sto, VT, [var(T, VT1, V)]) ).
 cpp_qual_item(template(L, TPs, I), Ns, Pre, template(L, TPs, I1)) :- !, cpp_qual_item(I, Ns, Pre, I1), I1 \= declaration(_, _, _, _).
 cpp_qual_item(function(L, Sto, Ret, scoped(Q, M), Ps, V, B), Ns, Pre, function(L, Sto, Ret, M1, Ps, V, B)) :- !, cpp_ns_split(Q, Ns, Pre, Rest), ( Rest == [] -> M1 = M ; M1 = scoped(Rest, M) ).
 cpp_qual_item(declaration(L, Sto, T, [var(scoped(Q, N), VT, I)]), Ns, Pre, declaration(L, Sto, T, [var(N1, VT, I)])) :- !, atom(N), cpp_ns_split(Q, Ns, Pre, Rest), ( Rest == [] -> N1 = N ; N1 = scoped(Rest, N) ).

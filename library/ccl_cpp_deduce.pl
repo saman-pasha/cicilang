@@ -589,6 +589,7 @@ cpp_constraints_hold_([_|TPs], N, B) :- cpp_constraints_hold_(TPs, N, B).
 cpp_constraints_of(K, N, TPs, B) :- catch(cpp_constraints_hold(N, TPs, B), error(not_lowered(constraint_not_satisfied(N)), Wh), cpp_constraints_refused(K, N, TPs, B, Wh)).
 cpp_constraints_refused(K, N, TPs, B, _) :- nb_getval('$cpp_in_lib', no), atom(N), catch(cpp_pf_fn_pairs(TPs, B, [], Prs), _, fail), !, nb_setval('$cpp_unsat', u(N, TPs, B)), atomic_list_concat(Prs, ', ', BT), cpp_refuse_stmt(constraints_unmet(K, N, BT)).
 cpp_constraints_refused(_, _, _, _, Wh) :- throw(error(not_lowered(constraint_not_satisfied(none)), Wh)).
+cpp_bind_explicit(TPs, As0, _) :- As0 \== [], nb_getval('$cpp_in_lib', no), catch(cpp_explicit_misfits(TPs, As0, kind(_), P), _, fail), !, cpp_refuse(0, kind_mismatch(P)).   % a member template's written arguments too (1.6.214)
 cpp_bind_explicit(TPs, As0, B) :- cpp_targ_sets(TPs, As0, As), cpp_bind_explicit_(TPs, As, B).
 cpp_bind_explicit_([], _, []) :- !.
 cpp_bind_explicit_(_, [], []) :- !.

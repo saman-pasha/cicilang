@@ -1,0 +1,1 @@
+refswap_bad1.cpp:6: error: a borrow stored where it cannot be followed: 'w' in assign(=,id(keep),id(t)) (function leave)

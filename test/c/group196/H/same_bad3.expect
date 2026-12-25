@@ -1,0 +1,1 @@
+same_bad3.c:10: error: owner leaked: 'h->a' in call(id(free),[id(h)]) (function main)

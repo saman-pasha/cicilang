@@ -1,0 +1,5 @@
+// what each type holds
+extern "C" int printf(const char *, ...);
+enum A : unsigned char { a1 = 255, a2 = 'z', a3 = true, a4 = 255u }; enum B : signed char { b1 = -128, b2, b3 = 127 }; enum class C : long long { c1 = 9223372036854775807, c2 = -9223372036854775807ll - 1 }; enum D : bool { d0, d1 }; enum class E { e1 = -2147483647 - 1, e2 = 2147483647, e3 = 'a' }; enum F : unsigned long { f1 = 18446744073709551615ull, f2 = 1 };
+enum G { g1 = 4294967296, g2, g3 = -1 }; enum H { h1 = 18446744073709551615ull }; const int k = 100; enum J : char { j1 = k, j2, j3 = j2 * 1 }; template <class T> struct Q { enum X : T { x1 = 200, x2 }; }; struct S { enum : short { s1 = 32767 }; enum class U : unsigned short { u1 = 65535 }; }; enum class K : char16_t { k1 = 65535 }; enum L : unsigned { l1 = 4294967295, l2 = 0 };
+int main() { printf("%d %d %d %d %lld %d %d %lu\n", a1, a2, b1, b2, (long long) C::c2, d1, (int) E::e1, (unsigned long) f1); printf("%ld %ld %lu %d %d %d %d %d %u\n", (long) g1, (long) g3, (unsigned long) h1, j1, j3, Q<unsigned char>::x2, S::s1, (int) S::U::u1, l1); return 0; }

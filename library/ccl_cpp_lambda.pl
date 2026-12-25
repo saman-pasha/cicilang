@@ -221,7 +221,7 @@ cpp_closure_invoker(Name, _, _, _, _) :- cpp_refuse(0, closure_invoker(Name)).
 %% destroyed it once more than it was made (0.101).
 cpp_closure_value(T, Name, Ms, Items, V) :- cpp_closure_spread(Ms, Items, Items1), Items1 \== Items, !, cpp_closure_value(T, Name, Ms, Items1, V).   % an array member takes its elements, a list of them where they are few (1.6.196, cpp_capture_how/3)
 cpp_closure_value(T, Name, Ms, Items, stmt_expr(block(Ss))) :-
-    member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_element_type(MT, ME), cpp_class_of_type(ME, MC), cpp_elem_made(MC), !,
+    member(member(MT, _, _), Ms), MT \= ref(_, _), cpp_element_type(MT, ME), cpp_class_of_type(ME, MC), ( cpp_elem_made(MC) -> true ; cpp_cloned_class(MC) ), !,
     cpp_class_l(Name, cls(_, Data, _, _, _)),
     findall(V, ( member(item(_, V0), Items), cpp_closure_bind_value(V0, V) ), Vs),
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_aggregate_vals(Data, Vs, id(Tmp), 0, Inits),

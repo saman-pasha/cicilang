@@ -1,0 +1,1 @@
+heapslotp_bad2.cpp:6: error: use of a borrow after a call that may replace its owner: 'b' in borrowed_from('v[0].p') (function main)
