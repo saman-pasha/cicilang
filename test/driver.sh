@@ -4364,10 +4364,11 @@ check "C++: no word of a program is changed before it is read: a packed class, a
 check "C++: a call by a path in the initializer of a local of the function's name: a template's instance, an overload, a namespace's key, a class's value, an object that is called, a reference's object, bound and copied and moved, and a reference that a value does not bind (1.6.211; cpp_self_calls/3, cpp_self_walk/4, cpp_lvalue/1, cpp_xvalue_call/1, cpp_prvalue_class/3)" "$(gr211_r "$CICILI" ca1.cpp ca2.cpp ca3.cpp ca4.cpp)" "$(gr211_r clang ca1.cpp ca2.cpp ca3.cpp ca4.cpp)"
 # ... whose path's namespace has no function of the name, the function being another scope's, and one whose argument names the local: refused by a word of ours, where the call that another scope's
 # function takes, or the outer object of the name, would be built with no word; an enumerator's value that names an earlier one and is none, in a block, too
-check "C++: ... and one that the compiler has not is refused, never built with another scope's function or object, and an enumerator's value that is no constant (1.6.211; cpp_self_not/2, ccl_enum_asked/3)" "$(for f in sh1 sh2 sh3 sh4 sh5 sh6 sh7 sh8; do if (cd "$R/group211" && "$CICILI++" $f.cpp -o "$D/gr211.sh" > /dev/null 2>&1 < /dev/null); then echo "$f built"; else echo "$f refused"; fi; done)" "sh1 refused
+# (sh1's overloads beside a namespace's typedef and sh4's argument that names the local are made right since 1.6.214, as clang++ makes them)
+check "C++: ... and one that the compiler has not is refused, never built with another scope's function or object, and an enumerator's value that is no constant (1.6.211; cpp_self_not/2, ccl_enum_asked/3)" "$(for f in sh1 sh2 sh3 sh4 sh5 sh6 sh7 sh8; do if (cd "$R/group211" && "$CICILI++" $f.cpp -o "$D/gr211.sh" > /dev/null 2>&1 < /dev/null); then echo "$f built"; else echo "$f refused"; fi; done)" "sh1 built
 sh2 refused
 sh3 refused
-sh4 refused
+sh4 built
 sh5 refused
 sh6 refused
 sh7 refused

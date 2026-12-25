@@ -1,4 +1,14 @@
 classes|r|twoobjs.cpp|
+attrscope|w|attrscope1.cpp|-ferror-limit=0
+attrscope|w|attrscope2.cpp|-ferror-limit=0
+attrscope|w|attrscope3.cpp|-ferror-limit=0
+cmdfirst|w|cmdfirst.c|-DN=1 -DM=1 -DN=3
+cmdfirst|w|cmdfirst2.cpp|-DN=1 -DM=1 -DN=3
+flagnear|w|flagnear.c|--define-macr=N --asemble -stdlb=x -mappletvos-version-mi=16 -fxyzzy=3 -falign-functons -falign-functons=
+oolnames|r|oolnames1.cpp|
+oolnames|w|oolnames2.cpp|
+packval|r|packval.cpp|
+packval|r|packval2.cpp|-std=c++20
 stops|w|forstops.c|
 constructors|w|parenagg.cpp|-std=c++17
 constructors|w|ctortmpl.cpp|
@@ -22,12 +32,30 @@ autoconst|r|autoconst1.cpp|
 autoconst|w|autoconst2.cpp|
 autoconst|r|constdiff.cpp|
 nullarg|r|nullnondeduced.cpp|
-attrscope|w|attrscope1.cpp|-ferror-limit=0
-attrscope|w|attrscope2.cpp|-ferror-limit=0
-attrscope|w|attrscope3.cpp|-ferror-limit=0
-cmdfirst|w|cmdfirst.c|-DN=1 -DM=1 -DN=3
-cmdfirst|w|cmdfirst2.cpp|-DN=1 -DM=1 -DN=3
-flagnear|w|flagnear.c|--define-macr=N --asemble -stdlb=x -mappletvos-version-mi=16 -fxyzzy=3 -falign-functons -falign-functons=
+convcopy|r|convcopy.cpp|
+convcopy|r|convcopy2.cpp|
+convcopy|w|dfltonce.cpp|
+enumlater|w|enumlater.cpp|
+enumlater|r|enumlater2.cpp|
+strfold|r|strfold.cpp|
+strfold|r|strelem.c|
+trapwords|r|trapwords.cpp|
+trapwords|l|trapwide.cpp|-std=c++20
+trapwords|l|trapu8.cpp|-std=c++20
+castarr|w|castarr.cpp|
+castarr|r|castarr2.cpp|
+subplain|w|subplain.cpp|
+subplain|r|subconv.cpp|
+szparam|w|szparam.cpp|
+swscope|r|swscope.cpp|
+staticvla|w|staticvla.cpp|
+increc|w|incunion.cpp|
+increc|w|increc.cpp|
+increc|w|incblock.cpp|
+convcopy|w|convnone.cpp|
+convcopy|r|convglobals.cpp|
+enumlater|w|enumlater3.cpp|
+subplain|w|subplain2.cpp|
 weak|w|weakdefs.c|
 weak|r|weakown.c|
 weak|w|weakvalue.c|
@@ -37,7 +65,3 @@ notes|w|parendecl.c|
 deprecated|w|depdesig.c|
 deprecated|w|depsteps.c|
 convs|r|explicittmpl.cpp|
-oolnames|r|oolnames1.cpp|
-oolnames|w|oolnames2.cpp|
-packval|r|packval.cpp|
-packval|r|packval2.cpp|-std=c++20
