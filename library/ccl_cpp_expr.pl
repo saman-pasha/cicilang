@@ -192,7 +192,7 @@ cpp_expr(Ctx, scoped(Path, N), E) :- atom(N), cpp_enumerator(Ctx, Path, N, V), !
 %% A QUALIFIED NAME OF AN OBJECT OF THE PROGRAM'S THAT NO LOCAL HIDES IS THE OBJECT, BY ITS BARE NAME (1.6.214; [expr.prim.id.qual], [basic.lookup.qual]):
 %% `int *p = &::v; ... *p' was refused by the safe part, `plain pointer not consumed: 'p'', and `::tab[i]' of a constexpr array was no
 %% constant, since each later pass asks an id/1 what it is and the path went through to them as it was read
-cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_plain_global(P, N), !, cpp_expr(none, id(N), E).
+cpp_expr(_, scoped(P, N), E) :- atom(N), cpp_plain_global(P, N), !, cpp_in_class(none, cpp_expr(none, id(N), E)).   % ... in no class's words (1.6.214): `::N' beside an enumerator N of the class was the enumerator
 cpp_expr(_, scoped(Path, N), id(GName)) :- atom(N), ( cpp_ns_key(Path, N, K) -> true ; K = N ), cpp_global_var(K, GName), !.   % ... a deeper namespace's colliding object by its key (0.100)   % `std::cout': a library header's extern GLOBAL, by the symbol the shipped binary exports (a scoped name is flattened in the lowering, so it must be taken here)
 cpp_expr(_, scoped(P, N), global_fn(N)) :- atom(N), cpp_hidden_function(P, N), !.   % `::k' NAMED AS A VALUE beside a local of its name, the file's function (1.6.34, cpp_global_callee/2): it was the local's value
 cpp_expr(_, scoped(Path, N), id(Name)) :- atom(N), \+ cpp_scope_class(Path, _), cpp_lazy_fn_value(N, Name), !.   % `std::hex' named as a value: the header's function, emitted (the bare name's road below)
@@ -260,7 +260,7 @@ cpp_expr(Ctx, braced_temp(call(decltype_expr(D), Vs)), E) :- !, cpp_type(base([]
     ( cpp_class_of_type(T, C) -> cpp_expr(Ctx, braced_temp(call(id(C), Vs)), E) ; Vs = [X], cpp_braced_scalar_type(T) -> cpp_expr(Ctx, call(decltype_expr(D), ['$narrow_checked'(base([], [decltype(D)]), X)]), E) ; cpp_expr(Ctx, call(decltype_expr(D), Vs), E) ).   % a scalar's one item narrows not (1.6.80)
 %% AN AGGREGATE BY VALUES IN PARENTHESES BELOW C++20 (1.6.214; [dcl.init.general]/16.6.2, P0960): `S(1, 2)', `S(1)', `(S)1', `static_cast<S>(1)' and `new S(1)' make none there;
 %% each was built. Its words are the construction's, a cast's of one value
-cpp_expr(_, call(F, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), \+ ( F = scoped(_, _), cpp_written_fn(F) ), \+ ( F = id(N), cpp_fn_hides_class(N) ), cpp_value_called_type(F, T), cpp_paren_agg_none(functional, T, As, W), !, cpp_refuse_prog(W).
+cpp_expr(_, call(F, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), \+ ( ( F = scoped(_, _) ; F = tmpl(_, _) ; F = id(N1), \+ cpp_fn_hides_class(N1) ), cpp_written_fn(F) ), \+ ( F = id(N), cpp_fn_hides_class(N) ), cpp_value_called_type(F, T), cpp_paren_agg_none(functional, T, As, W), !, cpp_refuse_prog(W).
 cpp_expr(_, ccast(functional, T, A), _) :- \+ ccl_std_at_least(20), A \== none, nb_getval('$cpp_in_lib', no), \+ cpp_written_fn(T), cpp_paren_agg_none(functional, T, [A], W), !, cpp_refuse_prog(W).   % ... `T(k)' of a template's instance
 cpp_expr(_, new(T, As), _) :- \+ ccl_std_at_least(20), As = [_|_], nb_getval('$cpp_in_lib', no), cpp_paren_agg_none(new, T, As, W), !, cpp_refuse_prog(W).
 cpp_expr(_, call(F, [init([item(_, _)])]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), \+ cpp_class_of_type(T, _), catch(cpp_braced_scalar_type(T), _, fail), !, ir_type_aka(T, TS), cpp_refuse_prog(scalar_paren_list(TS)).   % `C({5})' over a scalar type (1.6.196)
@@ -281,7 +281,7 @@ cpp_expr(_, call(F, []), _) :- ( nb_getval('$cpp_in_lib', no) -> true ; cpp_call
 cpp_expr(Ctx, call(id(N), []), E) :- atom(N), ccl_typedef_of(N, _), cpp_array_named(id(N), T), !, cpp_expr(Ctx, compound_lit(T, init([])), E).   % ... AND `A3{}', which the reader wrote as `A3()' (1.6.56): the array of no item, each element zero
 cpp_expr(_, call(F, [A]), _) :- nb_getval('$cpp_in_lib', no), cpp_value_called_type(F, T), catch(cpp_cast_value_words(functional, F, T, A, W), _, fail), !, cpp_refuse_stmt(W).   % A CLASS'S VALUE CAST (1.6.66): `M(f())', `::M(f())', `I(s)'
 cpp_expr(_, call(scoped(Path, _), _), _) :- cpp_inc_scope(Path), fail.   % (1.6.214)
-cpp_expr(_, call(id(N), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), ir_cpp_class_spelled(N), \+ cpp_local(N), \+ cpp_fn_hides_class(N), cpp_inc_type(invalid, base([], [typedef(N)])), fail.   % `I()' of a class declared alone
+cpp_expr(_, call(id(N), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), ir_cpp_class_spelled(N), \+ cpp_local(N), \+ cpp_fn_hides_class(N), \+ cpp_class_fn_named(N), cpp_inc_type(invalid, base([], [typedef(N)])), fail.   % `I()' of a class declared alone
 cpp_expr(_, call(tmpl(N, As), _), _) :- atom(N), nb_getval('$cpp_in_lib', no), '$cpp_tmplh'(N, _, other, _), catch('$cpp_tmpl'(N, _, declare(_, _)), _, fail), \+ '$cpp_tmplh'(N, _, class, _), cpp_inc_type(invalid, base([], [typedef(tmpl(N, As))])), fail.   % ... and of a class template that nothing defines
 cpp_expr(Ctx, call(F, As), E) :- !, cpp_call_expr(Ctx, F, As, E), cpp_auto_undefined(call(F, As), E).
 %% A MEMBER NAMED THROUGH AN OBJECT BY ITS QUALIFIED NAME ([expr.ref]/7, [class.qual]; 0.112): `b.A::v' is the member
@@ -714,6 +714,10 @@ cpp_mutable_write(index(O, _)) :- cpp_mutable_write(O).
 %% keyed name, bit-field of an anonymous union or thread's object
 cpp_hidden_global(P, N, T) :- \+ nb_current('$cpp_in_lib', yes), cpp_local_object(N), cpp_ns_only(P), \+ cpp_ns_key(P, N, _),
     catch(ccl_gdeclared(N, T0), _, fail), ( T0 = base(Q, [class(_, C, _, _)]), atom(C), C \== anon -> T = base(Q, [typedef(C)]) ; T = T0 ), \+ catch('$cpp_anon_bit'(N, _, _), _, fail), \+ cpp_glob_through(T), \+ catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.
+%% ... AND IN A CLASS THAT HAS THE NAME (1.6.214; [basic.lookup.qual.global]/1): `static int N = 3; struct C { static constexpr int N = 4; int g() { return ::N; } };' was the class's 4, with no word, and so was an
+%% enumerator of the class; a type of the name was the class's too, or refused. A base's member and an enclosing class's hide it as well
+cpp_class_hides(N) :- nb_current('$cpp_in_lib', no), cpp_class_ctx(C), atom(C), cpp_encl_chain(C, Cs), member(X, Cs), ( catch(cpp_has_member(X, N), _, fail) ; catch(cpp_class_typedef(X, N, _), _, fail) ), !.
+cpp_class_fn_named(N) :- cpp_class_ctx(C), atom(C), cpp_encl_chain(C, Cs), member(X, Cs), ( catch(cpp_class_method(X, N, _, _, _, _), _, fail) ; catch('$cpp_mt'(X, N, _, _), _, fail) ), !.
 cpp_plain_global(P, N) :- nb_current('$cpp_in_lib', no), \+ cpp_local(N), cpp_ns_only(P), \+ cpp_ns_key(P, N, _), catch(ccl_gdeclared(N, T), _, fail), \+ catch('$cpp_anon_bit'(N, _, _), _, fail), \+ ccl_enum_value(N, _), !.
 %% ... and a function's name, `n::f' and `::f' beside a local f
 cpp_hidden_function(P, N) :- cpp_local_object(N), ( P == [global] -> true ; nb_current('$cpp_in_lib', no), cpp_ns_only(P), \+ cpp_ns_key(P, N, _) ), catch(ccl_gdeclared(N, T), _, fail), catch(ccl_resolve_type(T, fn(_, _, _)), _, fail), !.
@@ -1413,6 +1417,28 @@ cpp_nx_throws(Ctx, E) :- cpp_nx_call(E, C), cpp_nx_throwing(Ctx, C), !.
 %% ... AND BY THE OPERATOR FUNCTIONS THAT IT NAMES (1.6.214; [expr.unary.noexcept]/3, [except.spec]/7): `noexcept(a + b)' over a member or a free `operator+' that is not noexcept, `a[1]', `(int)a', `++a' and the
 %% rest were true, WITH NO WORD, and a function whose noexcept asks one as well. The operand is walked, and each operator's or conversion's function that the walk calls is held to its own declaration
 cpp_nx_throws(Ctx, E) :- nb_getval('$cpp_in_lib', no), cpp_nx_operates(E), catch(cpp_unevaluated(cpp_expr(Ctx, E, D)), _, fail), ck_sub_term(X, D), compound(X), X = call(id(F), _), atom(F), cpp_nx_op_throws(F), !.
+%% ... AND BY A NEW-EXPRESSION, A `dynamic_cast' TO A REFERENCE, A `typeid' OF WHAT A POINTER NAMES, A TEMPORARY'S DESTRUCTOR AND A `delete' (1.6.214; [expr.unary.noexcept]/3, clang's canThrow): `noexcept(new int)'
+%% was true. A placement at an address, and one of `std::nothrow', throw as their constructor does
+cpp_nx_throws(_, E) :- nb_getval('$cpp_in_lib', no), cpp_nx_part(E, X), cpp_nx_part_throws(X), !.
+cpp_nx_part(T, _) :- ( \+ compound(T) ; T = noexcept_expr(_) ; T = lambda(_, _, _, _) ; functor(T, F, _), memberchk(F, [sizeof, sizeof_type, alignof_type, alignof_expr, decltype, base, ptr, ref, rref, arr, fn]) ), !, fail.
+cpp_nx_part(new_at(As, N), X) :- !, ( X = new_at(As, N) ; member(A, As), cpp_nx_part(A, X) ; N =.. [_, _|Es], member(E, Es), cpp_nx_part(E, X) ).
+cpp_nx_part([Y|Ys], X) :- !, member(A, [Y|Ys]), cpp_nx_part(A, X).
+cpp_nx_part(T, T).
+cpp_nx_part(T, X) :- T =.. [_|As], member(A, As), cpp_nx_part(A, X).
+cpp_nx_part_throws(new_at(As, N)) :- !, As = [A], cpp_nx_new_of(N, T, Is), ( A = scoped([std], nothrow) ; A = id(nothrow) ; catch(cpp_arg_type(A, AT), _, fail), AT \== unknown, ccl_unref(AT, AT1), catch(ccl_resolve_type(AT1, AT2), _, fail), ( AT2 = ptr(_, _) ; AT2 = arr(_, _) ) ), !, cpp_nx_make_throws(T, Is).
+cpp_nx_part_throws(N) :- cpp_nx_new_of(N, T, Is), !, ( catch(cpp_type(T, T1), _, fail), cpp_class_of_type(T1, C), cpp_nx_method_quals(C, operator(new), [_|_]) -> ( cpp_nx_method_throws(C, operator(new)) -> true ; cpp_nx_make_throws(T, Is) ) ; true ).
+cpp_nx_part_throws(ccast(dynamic, T, _)) :- ( T = ref(_, _) ; T = rref(_, _) ).
+cpp_nx_part_throws(typeid(E)) :- ( E = deref(_) ; E = index(_, _) ), catch(cpp_arg_type(E, T), _, fail), T \== unknown, ccl_unref(T, T1), cpp_class_of_type(T1, C), cpp_polymorphic(C).
+cpp_nx_part_throws(call(F, _)) :- ( F = id(N) ; F = scoped(_, _), N = F ), ( cpp_nx_scoped_type(N, T) -> true ; atom(N), \+ cpp_local(N), catch('$cpp_clsl'(N, _), _, fail), T = base([], [typedef(N)]) ), cpp_class_of_type(T, C), \+ cpp_dtor_nothrow(C).
+cpp_nx_part_throws(D) :- ( D = delete(E) ; D = delete_array(E) ), catch(cpp_arg_type(E, T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), catch(ccl_resolve_type(T1, ptr(_, T)), _, fail), cpp_class_of_type(T, C), \+ cpp_dtor_nothrow(C).
+cpp_nx_new_of(global(N), T, Is) :- cpp_nx_new_of(N, T, Is).
+cpp_nx_new_of(new_default(T), T, []).
+cpp_nx_new_of(new(T, Is), T, Is).
+cpp_nx_new_of(new_array(T, _), T, []).
+cpp_nx_new_of(new_brace(T, Is), T, Is).
+cpp_nx_new_of(new_array_init(T, _, _), T, []).
+%% ... an object of the type made of the arguments, by a constructor that may throw
+cpp_nx_make_throws(T0, Is) :- catch(cpp_type(T0, T), _, fail), cpp_class_of_type(T, C), ( Is == [] -> true ; \+ cpp_aggregate_class(C) ), cpp_nx_arg_values(Is, ATs), \+ cpp_nothrow_q(cpp_nothrow_ctor(T, ATs)).
 cpp_nx_operates(E) :- compound(E), E \= lambda(_, _, _, _), E \= noexcept_expr(_), ( functor(E, F, _), memberchk(F, [bin, assign, neg, pos, not, bitnot, deref, index, preinc, predec, postinc, postdec, arrow, cast, ccast]) -> true ; E =.. [_|As], member(A, As), cpp_nx_operates(A) ), !.
 cpp_nx_op_throws(F) :- sub_atom(F, B, _, _, '.op.'), !, sub_atom(F, 0, B, _, C), catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), member(M, Ms), M = method(_, Qs, _, operator(_), Ps, _, _), catch(cpp_member_mangled(C, M, F0), _, fail), F0 == F, !, \+ cpp_qs_nothrow(C, Qs, Ps).
 cpp_nx_op_throws(F) :- '$cpp_fn'(N, _, Ps, D, _), atom(N), sub_atom(N, 0, _, _, 'op.'), catch(cpp_fn_name(N, Ps, D, F0), _, fail), F0 == F, !, \+ ccl_set_has('$cpp_nxfns', F), \+ cpp_nx_named_value(F, true), 
@@ -1443,6 +1469,9 @@ cpp_nx_call(T, C) :- compound(T), T \= noexcept_expr(_), T \= lambda(_, _, _, _)
 %% elision). libc++ 18's `is_nothrow_convertible' is `noexcept(__test_noexcept<_To>(declval<_Fm>()))' over `template <class
 %% _Tp> void __test_noexcept(_Tp) noexcept;', and each such call was nothrow whatever constructor ran: `noexcept(g(1))' over
 %% `void g(TH) noexcept' and `TH(int)' that may throw was 1, as was `noexcept(h(TH(1)))'
+%% ... and A MEMBER FUNCTION THAT ITS CLASS'S WORDS NAME BARE, a static one or not, an enclosing class's static one too (1.6.214): `noexcept(f())' in a body, a constant or a noexcept specification of the class was true for a
+%% declaration that says nothing, WITH NO WORD. Where some overloads of the name are noexcept and some are not, the one that the call takes says
+cpp_nx_throwing(Ctx, call(F, As)) :- ( F = id(M) ; F = tmpl(M, _) ), cpp_nx_own_method(Ctx, M, C), !, cpp_nx_own_throws(Ctx, C, M, F, As).
 cpp_nx_throwing(_, call(F0, As)) :- As \== [], cpp_nx_given_targs(F0, F, TAs), length(As, N), cpp_nx_tmpl_params(F, N, TPs, Ps0),
     catch(cpp_bind_targs(TPs, TAs, B), _, fail), cpp_subst(Ps0, B, Ps), cpp_nx_args_init_throw(Ps, As), !.
 cpp_nx_throwing(_, call(id(F), As)) :- As \== [], atom(F), \+ cpp_local(F), \+ '$cpp_tmplh'(F, _, _, _), \+ ccl_fn_template(F), length(As, N),
@@ -1452,6 +1481,7 @@ cpp_nx_throwing(Ctx, call(id(F), As)) :- As \== [], atom(F), \+ cpp_local(F), \+
     findall(K, ( '$cpp_fn'(F, K, Ps, _, _), length(Ps, N) ), Ks), sort(Ks, [_, _|_]),
     cpp_nx_instance_params(Ctx, call(id(F), As), Ps0), cpp_nx_args_init_throw(Ps0, As), !.
 cpp_nx_throwing(_, call(id(C), As)) :- cpp_nx_class_named(C, T), cpp_nx_arg_values(As, ATs), \+ cpp_nothrow_q(cpp_nothrow_ctor(T, ATs)), !.
+cpp_nx_throwing(_, call(F, As)) :- ( F = scoped(_, _) -> N = F ; F = id(N) ), cpp_nx_scoped_type(N, T), cpp_class_of_type(T, C), ( As == [] ; \+ cpp_aggregate_class(C) ), cpp_nx_arg_values(As, ATs), \+ cpp_nothrow_q(cpp_nothrow_ctor(T, ATs)), !.
 cpp_nx_throwing(Ctx, call(F0, As)) :- cpp_nx_fn_named(F0, F), cpp_nx_maybe_cond(F), cpp_nx_callee_value(Ctx, call(F0, As), V), V == false, !.   % a condition that holds says the callee does not throw, and the clauses below still ask its arguments' initialization (0.232: the program's plain noexcept is a condition too, `noexcept(dt(1, 2))' over `void dt(T, TH) noexcept' false)
 %% ... and `__builtin_invoke(f, args...)' (0.199; libc++ 21's `is_nothrow_invocable' asks `noexcept(__builtin_invoke(...))'): the
 %% callable's own type says -- a pointer or a reference to a function its noexcept mark, a pointer to member function its
@@ -1472,6 +1502,12 @@ cpp_nx_throwing(_, call(F, _)) :- cpp_nx_pointer_callee(F, FT), \+ cpp_fn_type_n
 cpp_nx_throwing(_, call(F, _)) :- ( F = memptr_get(_, PM) ; F = memptr_arrow(_, PM) ), cpp_nx_memptr_fn(PM, FT), \+ cpp_fn_type_nx(FT).   % ... and THROUGH A POINTER TO MEMBER FUNCTION, `(o.*pm)(args)' (0.198): the member function type's own noexcept
 cpp_nx_throwing(Ctx, call(X, As)) :- cpp_nx_object_class(X, C),   % ... and A CALL OF AN OBJECT OF CLASS TYPE ([over.call]; 0.205): its operator()'s, a closure's among them -- the instance a member template's call resolves to, else the declarations'
     ( cpp_nx_callee_value(Ctx, call(X, As), V) -> V == false ; cpp_nx_method_throws(C, operator('()')) ).
+cpp_nx_own_method(Ctx0, M, C) :- atom(M), nb_getval('$cpp_in_lib', no), \+ cpp_local(M), ( atom(Ctx0), Ctx0 \== none -> Ctx1 = Ctx0 ; cpp_class_ctx(Ctx1) ), ( catch('$cpp_closure_made'(Ctx1, _), _, fail) -> cpp_closure_this(Ctx1, Ctx) ; Ctx = Ctx1 ),
+    cpp_encl_chain(Ctx, Cs), member(C, Cs), cpp_nx_method_quals(C, M, [_|_]), !.
+cpp_nx_own_throws(Ctx, C, M, F, As) :- cpp_nx_method_quals(C, M, QL), ( member(q(K, Qs, Ps), QL), cpp_qs_nothrow(K, Qs, Ps) -> ( member(q(K1, Qs1, Ps1), QL), \+ cpp_qs_nothrow(K1, Qs1, Ps1) -> cpp_nx_taken_throws(Ctx, call(F, As)) ; cpp_nx_method_call_throws(C, M, As) ) ; true ), !.
+%% ... the member function that a call resolves to, found by its symbol among its class's
+cpp_nx_taken_throws(Ctx, Call) :- catch(cpp_unevaluated(cpp_expr(Ctx, Call, D)), _, fail), cpp_nx_call(D, call(id(F), _)), atom(F), atomic_list_concat(Ns, '.', F), append(Cs, [_|_], Ns), Cs \== [], atomic_list_concat(Cs, '.', C), catch('$cpp_clsl'(C, _), _, fail),
+    cpp_class(C, cls(_, _, Ms, _, _, _)), member(M, Ms), M = method(_, Qs, _, _, Ps, _, _), catch(cpp_member_mangled(C, M, F0), _, fail), F0 == F, !, \+ cpp_qs_nothrow(C, Qs, Ps).
 %% the class of an object a call is made on: a local's, a data member's (`o.f' with no member function f), a cast's or a call's
 %% value -- `static_cast<_Fp &&>(__f)(...)' of libc++'s `__invoke', `std::declval<F>()(...)' -- never a name the clauses above take
 cpp_nx_object_class(id(F), C) :- !, atom(F), cpp_local(F), cpp_nx_value_class(id(F), C).
@@ -1515,6 +1551,9 @@ cpp_nx_class_named(C, base([], [typedef(C)])) :- atom(C), \+ cpp_local(C), catch
     \+ cpp_aggregate_class(C), !.
 cpp_nx_class_named(N, T) :- atom(N), \+ cpp_local(N), \+ '$cpp_fn'(N, _, _, _, _), \+ ccl_fn_template(N), ccl_typedef_of(N, _),   % ... a class named by a TYPEDEF (0.205): `noexcept(std::string("x"))', whose constructor from a `const char *' may throw, was 1
     catch(cpp_type(base([], [typedef(N)]), T), _, fail), cpp_class_of_type(T, C), \+ cpp_aggregate_class(C), !.
+%% ... A CLASS THAT ANOTHER NESTS, named in its class's words or through its scope (1.6.214): `noexcept(N())' over `struct A { struct N { N() { } }; ... };' was true, WITH NO WORD, in a member's body, in its noexcept
+%% specification and in a constant, for the constructor of no class of the file's own scope was asked
+cpp_nx_scoped_type(N, T) :- nb_getval('$cpp_in_lib', no), ( atom(N) -> cpp_class_ctx(_), \+ cpp_local(N) ; N = scoped(P, M), is_list(P), atom(M) ), \+ catch(cpp_class_l(N, _), _, fail), catch(cpp_type(base([], [typedef(N)]), T), _, fail), T = base(_, [typedef(C)]), C \== N, atom(C), catch('$cpp_clsl'(C, _), _, fail), !.
 %% a function template of the program, declared or defined without a noexcept-specifier, a condition aside
 cpp_nx_prog_fn_template(F) :- '$cpp_tmpl'(F, _, I), \+ '$cpp_lib'(F), cpp_nx_fn_item(I), \+ cpp_nx_item_cond(I), !.
 cpp_nx_pointer_callee(id(N), FT) :- atom(N), !, ( cpp_local(N) -> true ; ccl_declared(N, T0), ccl_resolve_type(T0, ptr(_, _)) ), ccl_declared(N, T), cpp_nx_fn_of(T, FT).
@@ -2068,7 +2107,7 @@ cpp_call(_, tmpl(N, TArgs), As, E) :- cpp_template(N, _, typedef(_, _)), !,     
 %% `cannot_deduce', which is where `s + "!"' stopped at that level.
 cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_args(N, As, Args), !, cpp_call(Ctx, tmpl(N, Args), As, E).   % no argument too: the template's defaults (0.201, cpp_ctad_args_/3)
 cpp_call(Ctx, tname(N), As, E) :- atom(N), !, cpp_call(Ctx, id(N), As, E).   % A TEMPLATE TEMPLATE PARAMETER CALLED, `_Container(std::declval<_Range>())' (0.132): its template's name, the arguments deduced from the call ([over.match.class.deduct]) -- libc++'s `ranges::to<std::vector>(r)' finds its container so, and the call reached the decltype untyped
-cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
+cpp_call(_, tmpl(C, TArgs), As, E) :- \+ ( atom(C), cpp_class_hides(C), \+ cpp_nested_template(C, _) ), cpp_targs_faulty(C, TArgs), cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
 cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
@@ -2565,6 +2604,7 @@ cpp_cast_value_words(K, _, T, A, W) :- \+ ccl_std_at_least(20), memberchk(K, [st
 cpp_plain_scoped(Path, N, T) :- last(Path, C0), atom(C0), catch(cpp_agg_name(base([], [typedef(C0)]), C), _, fail), \+ catch(cpp_class_l(C, _), _, fail), catch(ccl_tag(C, Ms), _, fail), is_list(Ms), member(member(T0, N, _), Ms), !, T = T0.
 cpp_cast_agg(T0, X, C) :- catch(( cpp_type(T0, T), cpp_paren_aggregate(T, [X]), cpp_agg_name(T, C) ), _, fail), atom(C).
 %% ... a function that hides the class of its name ([basic.scope.hiding]/2; 1.6.214): `::S(4)' of `struct S { int a, b; }; int S(int x);'
+cpp_written_fn(F) :- ( F = id(N) ; F = tmpl(N, _) ), atom(N), cpp_class_fn_named(N), !.   % (a member function of the class being walked)
 cpp_written_fn(F) :- ( F = base(_, [typedef(X)]) -> true ; F = id(X) -> true ; X = F ), ( X = scoped(P, N0) -> atom(N0), is_list(P), ( N = N0 ; catch(cpp_ns_key(P, N0, N), _, fail) ; catch(cpp_scope_class(P, C), _, fail), atom(C), catch(cpp_class_method(C, N0, _, _, _, _), _, fail), N = '$class' ) ; N = X ), atom(N), ( N == '$class' -> true ; catch(ccl_gdeclared(N, T), _, fail), nonvar(T), T = fn(_, _, _) ), !.
 %% ... a type as written, `C::D', `::M', `decltype(d)', and with clang's `(aka ...)' where its typedefs taken away spell it otherwise;
 %% a class by its own name has none
@@ -3770,7 +3810,7 @@ cpp_dominated(C, M, Name) :- \+ memberchk(M, ['$dtor', '$dtor_del']), cpp_class_
 %% owning_view' does not take a char -- unchecked, libc++'s `views::all' held for a char through its third overload, so
 %% `views::all_t<char>' named a type and views::split(s, ' ') took the guide over `views::all_t<_Pattern>'. The refusal
 %% is the deduction's: a requirement that makes it is unmet, any other use an error, as C++ has it
-cpp_ctad_args(N, As, Args) :- cpp_ctad_caller(cpp_ctad_args_(N, As, Args)), cpp_ctad_satisfied(N, Args).
+cpp_ctad_args(N, As, Args) :- \+ ( atom(N), cpp_class_hides(N) ), cpp_ctad_caller(cpp_ctad_args_(N, As, Args)), cpp_ctad_satisfied(N, Args).
 %% THE ARGUMENTS OF A DEDUCTION ARE THE CALLER'S (0.201): an argument that only the desugaring can type -- a data member named
 %% bare in a member function, `shared_lock __lock{__mutex_};' in libc++'s <syncstream> -- is desugared in the words of the
 %% class being walked, as a candidate's arguments are (cpp_as_callee/2, cpp_caller_ctx/2); typed with no class, it was

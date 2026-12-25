@@ -1883,6 +1883,7 @@ cpp_rc_free_names(X, R0, R) :- ( X = [_|_] -> X = [A|As], cpp_rc_free_names(A, R
 cpp_rc_known(N) :- ( sub_atom(N, 0, _, _, '__') ; sub_atom(N, 0, _, _, '$') ; memberchk(N, [this, nullptr, format, print, println, clone, move, own, errno]) ), !.
 cpp_rc_known(N) :- member(G, [cpp_local(N), ccl_body_constant(N, _), ccl_declared(N, _), ccl_enum_value(N, _), cpp_names_function(N), ccl_typedef_of(N, _), cpp_class_l(N, _), ccl_tag(N, _), '$cpp_tmpl'(N, _, _), '$cpp_own_ns'(N, _), cpp_rc_member_of(N)]), catch(G, _, fail), !.
 cpp_rc_member_of(N) :- '$cpp_cls'(_, cls(_, Ds, Ms, Ss, _, _)), ( ck_sub_term(X, Ds) ; ck_sub_term(X, Ss) ; member(M, Ms), nonvar(M), M =.. [_|As], ( member(X, As) ; member(base(_, [E]), As), compound(E), arg(2, E, Es), is_list(Es), member(enumerator(X, _), Es) ) ), X == N, !.   % (an enumerator of an enumeration of its own too)
+cpp_rc_member_of(N) :- '$cpp_ctype'(_, N, _), !.   % ... and a type that a class declares, a nested class, an enumeration or a typedef (1.6.214): `struct A { struct N { int v; }; N q = N(); };' was `use of undeclared identifier 'N''
 cpp_rc_unconst(base(Q, S), base(Q1, S)) :- is_list(Q), !, subtract(Q, [const, constexpr], Q1).
 cpp_rc_unconst(ptr(Q, T), ptr(Q1, T)) :- is_list(Q), !, subtract(Q, [const, constexpr], Q1).
 cpp_rc_unconst(T, T).

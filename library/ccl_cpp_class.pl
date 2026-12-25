@@ -704,7 +704,7 @@ cpp_enum_class_of(Ctx, C) :- atom(Ctx), Ctx \== none, !, C = Ctx.
 cpp_enum_class_of(_, C) :- cpp_class_ctx(C).
 %% `Shape::Circle', an enumerator of an UNSCOPED enum nested in the class the path names: the enumerators are the class's
 %% members ([dcl.enum]/11), and the enum is the nested one whose list holds the name (0.127; the path names no enum)
-cpp_enum_class_tag(Path, N, Tag) :- append(_, [Q], Path), atom(Q), catch(cpp_class_l(Q, _), _, fail), '$cpp_nenum'(E), atom(E),
+cpp_enum_class_tag(Path, N, Tag) :- append(_, [Q], Path), atom(Q), catch(cpp_class_l(Q, cls(_, Data, Ss, _, _)), _, fail), \+ memberchk(member(_, N, _), Data), \+ memberchk(N-_, Ss), '$cpp_nenum'(E), atom(E),
     catch(cpp_class_typedef(Q, E, base(_, [typedef(Tag)]), _), _, fail), atom(Tag), \+ '$cpp_nenum'(scoped(Tag)), ccl_tag(Tag, Ms), is_list(Ms), memberchk(enumerator(N, _), Ms), !.   % (no scoped enumeration's, 1.6.214: `S::u' beside `enum class E { u }' was E's)
 cpp_enum_key_name(Path, N, NK) :- append(Prefix, [_], Path), Prefix = [_|_], cpp_ns_key(Prefix, N, NK), NK \== N.   % ... its enumerator renamed with it (cpp_qualify_enum)
 cpp_enum_key_name([E], N, NK) :- atom(E), catch('$cpp_ns_own'(E), _, fail), atomic_list_concat(Segs, '.', E), append(Prefix, [_], Segs), Prefix = [_|_], cpp_ns_key(Prefix, N, NK), NK \== N, !.   % ... and through the tag's own key, `n2.Mode', which the names' resolution wrote for the path: `n2::Mode::Fast' was the other namespace's Fast by the table of all enumerators, with no word
