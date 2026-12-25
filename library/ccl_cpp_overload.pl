@@ -425,7 +425,7 @@ cpp_slice_of(Ctx, T0, I, X, X1, C) :- nb_getval('$cpp_in_lib', no), compound(I),
 %% A REFERENCE TO A CLASS OVER A VALUE OF NO CLASS IS BOUND TO THE TEMPORARY THAT A CONVERTING CONSTRUCTOR MAKES OF IT (1.6.214; [dcl.init.ref]/5.4.1,
 %% [class.temporary]/6): `const K &k = x;' over a `K(int)' was bound to the int itself, its members read out of the int's bytes with no word, and
 %% `K &&k = 5;', a pointer's, an element's and a range-for's as well. The initializer is the constructor's call, whose temporary lives as long as the reference
-cpp_ref_made(Ctx, T, I, call(id(C), [X])) :- cpp_ref_class_value(Ctx, T, I, X, X1, T2, C, _), \+ cpp_class_arg_none(T2, X1).
+cpp_ref_made(Ctx, T, I, E) :- cpp_ref_class_value(Ctx, T, I, X, X1, T2, C, _), \+ cpp_class_arg_none(T2, X1), ( I = init(_) -> E = braced_temp(call(id(C), [X])) ; E = call(id(C), [X]) ).   % a list's constructor first, `const L &r = {5};' ([over.match.list]/1)
 %% ... and one that no converting constructor takes, clang++'s `reference to type 'const Kx' could not bind to an lvalue of type 'int''; it was bound too
 cpp_ref_unmade(Ctx, T, I, ['reference to type \'', A, '\' could not bind to an ', K, ' of type \'', B, '\'']) :- nb_getval('$cpp_in_lib', no), T = ref(_, T0), cpp_ref_class_value(Ctx, T, I, _, X1, T2, _, XT), cpp_class_arg_none(T2, X1), ( cpp_lvalue(X1) -> K = lvalue ; K = rvalue ), ir_type_aka(T0, A), ir_type_aka(XT, B).
 cpp_ref_class_value(Ctx, T, I, X, X1, T2, C, XT) :- ( T = ref(_, T1), T1 = base(Q, _), is_list(Q), memberchk(const, Q), \+ memberchk(volatile, Q) ; T = rref(_, T1) ), !, compound(I), I \= '$cpp_walked'(_), ( I = init(Is) -> Is = [item([], X)] ; I = ctor(As) -> As = [X] ; X = I ), nonvar(X), X \= init(_),
