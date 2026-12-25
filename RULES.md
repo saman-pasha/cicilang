@@ -7479,6 +7479,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   in the program's own text it is no word, as an unknown type's name is (today the syntax stop of a parameter's unknown
   type), so the program's own code has no such mark. `basic_string.pl` marks its sources that are a text of C or a view,
   whole or a part, as its `__replace` copies a source that lies in the string first. (1.6.138)
+- An object that an own pointer names is no owner (1.6.231; `ccl_own_object/2`): an element of `own C *p`, `p[0]` and `*p`, has the type
+  C, not `own C`, which is the pointer's word. In C++ `p[0] = x;` with an `operator=` that takes its operand by value was `a borrow
+  stored where it cannot be followed`, and the program's own `move`, whose result is `typename rmref<T>::type &&`, was made for `own
+  C` and called new memory. `test/c/group207/R/mm_ownelem.cpp`, `mm_dense20.cpp`. (1.6.231)
 - **`x tie y` is the tie** (owner's rule, and the spelling): x lives within y. `tie` is CONTEXTUAL, read only where a
   tie can stand and only before a name (`ccl_id(tie), ccl_id(Y)`), so `std::tie` and a C variable `tie` are untouched.
   `ccl_tie//2` reads it after a declarator (init-declarator, member, parameter, function definition before `{`),
