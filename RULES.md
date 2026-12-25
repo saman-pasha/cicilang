@@ -16886,6 +16886,18 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   be captured because it does not have automatic storage duration`; the capture was dropped, and the program built.
   `test/cpp/run/lambdastaticlocals.cpp`, clang++'s lines; refused, `test/cpp/staticcap_val.cpp` and
   `staticcap_ref.cpp`. Eight copies of the rule broken on purpose are each caught. (1.6.132)
+- A LOCAL CLASS'S INITIALIZERS NAME ITS FUNCTION'S STATICS, AND ITS UNEVALUATED OPERANDS THE FUNCTION'S NAMES (1.6.218;
+  [class.local]/1, [basic.def.odr]; `cpp_local_statics/3`, `cpp_local_init/4`): `static int n; int v[3]; struct L { int a = n; int b =
+  sizeof(v); L(int x) : a(n + x) {} int g() { return sizeof(v); } };` was `use of undeclared identifier 'n'`, a valid program, in a
+  lambda's body too. An initializer holds no declaration, so it calls a static member function that the class is given,
+  `'$st_n'`, whose body begins with the static's declaration and gives the static by reference; a name in `sizeof`,
+  `alignof` or `decltype` is written by its type, as a lambda's body writes it (`cpp_lambda_uneval_names/4`), in a member
+  function, in a default argument and in an initializer. `localstatics1.cpp`, `localstatics2.cpp`. An automatic object
+  that a local class reads is refused as `use of undeclared identifier`, where clang++ says `reference to local variable
+  'x' declared in enclosing function 'main'` with its note. (1.6.218)
+- A RESULT THAT A HANDLER'S RETURN GIVES IS DEDUCED WITH THE HANDLER'S EXCEPTION IN SCOPE (1.6.218;
+  `cpp_first_return_in/3`): `[](int n) { try { f(n); } catch (int e) { return e * 2; } return 0; }` was `not lowered yet:
+  lambda_result_type`, a function's and a member function's `auto` too. `catchreturn1.cpp`. (1.6.218)
 - A LOCAL THAT A LAMBDA WITH NO CAPTURE-DEFAULT NAMES AND CAPTURES NOT IS AN ERROR ([expr.prim.lambda.capture]/7;
   `cpp_uncaptured/6`): `int x = 0; auto l = [] { return x; };` was `use of undeclared identifier 'x'`, and beside a
   file's object of the name it was that object, with no word. Each use is clang++'s `variable 'x' cannot be implicitly
