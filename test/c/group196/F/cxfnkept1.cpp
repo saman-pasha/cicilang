@@ -15,7 +15,7 @@ constexpr int a8(bool b) { return b ? 1 : gl; }
 constexpr int a9() { int k = 0; while (true) { if (++k > 5) break; } return k; }
 constexpr int b1(int k) { constexpr int q = 4; const int z = 3; return k * q + z; }
 constexpr int b2() { auto f = [](int k) { return k + 1; }; return f(2); }
-template <class T> constexpr T b3(T t) { S s(1); return t + s.v; }
+template <class T> constexpr T b3(T t) { L s(1); return t + s.v; }
 template <class T> constexpr int b4(T t) { return nc(t); }
 constexpr int b5(int k) { return k < 0 ? throw 1 : k; }
 constexpr int b6(int n) { return n < 2 ? n : b6(n - 1) + b6(n - 2); }

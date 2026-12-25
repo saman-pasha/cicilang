@@ -3279,7 +3279,7 @@ cpp_bare_name(F, N) :- atomic_list_concat(Ss, '.', F), last(Ss, N), !.
 cpp_block_object(N) :- ccl_locals(Fs), member(F, Fs), memberchk(N-T, F), T \= fn(_, _, _), !.
 cpp_member_scope(Ctx, N) :- atom(Ctx), Ctx \== none, catch(cpp_has_member(Ctx, N), _, fail), !.
 %% ... a name that the file declares outside every namespace is of none, whatever namespace has one of it (1.6.214): `k(a)' of the file's `A' looked in `namespace n { struct A ...'
-cpp_own_class_ns(C, P) :- ( catch('$cpp_inst'(C, inst(C0, _)), _, fail) -> true ; C0 = C ), atom(C0), \+ catch('$cpp_ns_has'([], C0), _, fail), ( catch('$cpp_type_ns'(C0, P), _, fail) ; catch('$cpp_own_ns'(C0, P), _, fail) ), is_list(P), !.
+cpp_own_class_ns(C, P) :- ( catch('$cpp_inst'(C, inst(C0, _)), _, fail) -> true ; C0 = C ), atom(C0), \+ catch('$cpp_file_has'(C0), _, fail), ( catch('$cpp_type_ns'(C0, P), _, fail) ; catch('$cpp_own_ns'(C0, P), _, fail) ), is_list(P), !.
 %% an argument one of whose associated classes is the program's, of the namespace the program's function F is declared in, the
 %% global one where it names none (0.233; two-phase lookup, cpp_fn_hidden/3): a class, a union or an enumeration no library
 %% header declares

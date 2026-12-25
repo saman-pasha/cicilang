@@ -667,9 +667,10 @@ cpp_qualify_name(N, K, tmpl(N, As), tmpl(K, As)) :- !.
 %% '$cpp_ns_open'(Path) where a using-directive or a form that names nothing here stands. A name by a path of a namespace that has it not was looked for by its bare
 %% name in the unit's one table: `n::f(3)' beside two functions ::f called one of them, `n::v' read ::v and `n::w' m's w, with no word, where clang++ says `no
 %% member named 'f' in namespace 'n'; did you mean simply 'f'?'. A header's namespace is not of the unit's own, and a path that ends in no namespace noted here is let pass
-cpp_ns_members_note(Flat) :- cpp_reset('$cpp_ns_has'/2), cpp_reset('$cpp_ns_open'/1), cpp_reset('$cpp_ns_ty'/2), cpp_reset('$cpp_ns_inl'/1), cpp_reset('$cpp_ns_use'/3),
+cpp_ns_members_note(Flat) :- cpp_reset('$cpp_ns_has'/2), cpp_reset('$cpp_file_has'/1), cpp_reset('$cpp_ns_open'/1), cpp_reset('$cpp_ns_ty'/2), cpp_reset('$cpp_ns_inl'/1), cpp_reset('$cpp_ns_use'/3),
     forall(( member(in(P1, _), Flat), P1 \== c, member(inline(S), P1), \+ '$cpp_ns_inl'(S) ), assertz('$cpp_ns_inl'(S))),
     forall(( member(in(P, I), Flat), ( P == c -> Q = [] ; cpp_ns_plain_segs(P, Q) ) ), ( ( cpp_ns_item_open(I) -> ( '$cpp_ns_open'(Q) -> true ; assertz('$cpp_ns_open'(Q)) ) ; true ), forall(( cpp_ns_item_name(I, N), atom(N), \+ '$cpp_ns_has'(Q, N) ), assertz('$cpp_ns_has'(Q, N))),
+        ( Q == [], I \= using(_, _) -> forall(( cpp_ns_item_name(I, N2), atom(N2), \+ '$cpp_file_has'(N2) ), assertz('$cpp_file_has'(N2))) ; true ),   % (the file's own declarations, no using-declaration's name, 1.6.214)
         ( I = using(_, name(scoped(PU, NU))), atom(NU), Q \== [] -> assertz('$cpp_ns_use'(Q, NU, PU)) ; true ),
         forall(( Q \== [], cpp_ns_item_type(I, N1), atom(N1), \+ '$cpp_ns_ty'(Q, N1) ), assertz('$cpp_ns_ty'(Q, N1))) )).
 cpp_ns_item_type(typedef(_, Vs), N) :- !, member(var(N, _, _), Vs).

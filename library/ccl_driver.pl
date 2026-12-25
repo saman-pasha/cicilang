@@ -5588,7 +5588,7 @@ dr_class_plain(C0, C) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), atom(C1
 %% where the file defines the class X: its key's word, its name, the name's line and the tokens after it; of several of one name the one in X's own scopes (1.6.214),
 %% where a note under `n::A' named the line of the file's `A'
 dr_class_at(F, X, K, C, L, R) :- dr_local_class(X, C, L0), !, dr_file_tokens(F, Ts), dr_class_scan(Ts, C, [], [], Hs), member(h(_, K, L, R), Hs), L >= L0, !.
-dr_class_at(F, X, K, C, L, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), append(Ps0, [C], Ss), !, ( Ps0 == [], \+ catch('$cpp_ns_has'([], C), _, fail), catch('$cpp_own_ns'(C, Ps1), _, fail), is_list(Ps1) -> Ps = Ps1 ; Ps = Ps0 ), dr_file_tokens(F, Ts), dr_class_scan(Ts, C, [], [], Hs), Hs = [H0|Hs1],
+dr_class_at(F, X, K, C, L, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), append(Ps0, [C], Ss), !, ( Ps0 == [], \+ catch('$cpp_file_has'(C), _, fail), catch('$cpp_own_ns'(C, Ps1), _, fail), is_list(Ps1) -> Ps = Ps1 ; Ps = Ps0 ), dr_file_tokens(F, Ts), dr_class_scan(Ts, C, [], [], Hs), Hs = [H0|Hs1],
     ( Hs1 \== [], findall(Ns, ( member(h(St, _, _, _), Hs), reverse(St, St1), append(St1, Ns) ), Nss), ( nth0(I, Nss, Ps) -> true ; Ps \== [], nth0(I, Nss, Ns1), append(_, Ps, Ns1) ) -> nth0(I, Hs, H) ; H = H0 ), H = h(_, K, L, R).
 dr_class_scan([], _, _, _, []).
 dr_class_scan([tok(p, '{', _)|Ts], C, St, It, Hs) :- !, ( dr_ns_head(It, Ns) -> true ; Ns = [] ), dr_class_scan(Ts, C, [Ns|St], [], Hs).
