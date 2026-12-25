@@ -336,8 +336,8 @@ cpp_static_ref_binds(TT, IT) :- ( cpp_class_of_type(TT, C), cpp_class_of_type(IT
 %% [basic.start.static]/2): `extern int &rn; int &un = rn;' and `int *pn = &rn;' named the pointer that rn is, and a store through them wrote over it
 cpp_rt_open_ref(X) :- ( '$cpp_rt_ref'(X, none) -> true ; \+ '$cpp_rt_ref'(X, _), catch(ccl_gdeclared(X, T), _, fail), ( T = ref(_, _) ; T = rref(_, _) ) ), !.
 cpp_static_ref_moves(id(X)) :- !, atom(X), ( cpp_rt_open_ref(X) -> true ; nb_getval('$ccl_scope', Fs), ccl_frame_with(Fs, X, _) ).
-cpp_static_ref_moves(member(E, _)) :- !, cpp_static_ref_moves(E).
-cpp_static_ref_moves(arrow(addr(E), _)) :- !, cpp_static_ref_moves(E).
+cpp_static_ref_moves(member(E, M)) :- !, ( cpp_static_ref_moves(E) -> true ; cpp_static_ref_member(E, M) ).
+cpp_static_ref_moves(arrow(addr(E), M)) :- !, cpp_static_ref_moves(member(E, M)).
 cpp_static_ref_moves(deref(addr(E))) :- !, cpp_static_ref_moves(E).
 cpp_static_ref_moves(index(E, K)) :- !, ( cpp_static_ref_moves(E) -> true ; catch(ccl_type_of(E, T), _, fail), T \== unknown, ccl_unref(T, T1), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail) -> true ; \+ catch(ccl_const_eval(K, _), _, fail) ).
 cpp_static_ref_moves(cast(_, E)) :- !, cpp_static_ref_moves(E).
@@ -345,6 +345,9 @@ cpp_static_ref_moves(ccast(_, _, E)) :- !, cpp_static_ref_moves(E).
 cpp_static_ref_moves(paren(E)) :- !, cpp_static_ref_moves(E).
 cpp_static_ref_moves(move(E)) :- !, cpp_static_ref_moves(E).
 cpp_static_ref_moves(E) :- cpp_runtime_init(E), \+ catch(ccl_const_eval(E, _), _, fail).
+%% ... a member that is a reference names the object that it is bound to, which the run time finds (1.6.214): `R o{gi, 3}; int &y = o.r;' over `struct R { int &r; int k; };' bound y to
+%% the member's own slot, WRONG WITH NO WORD, `y = 7' the pointer's bits
+cpp_static_ref_member(E, M) :- catch(( ccl_type_of(E, T0), ccl_unref(T0, T), ccl_members_of(T, Ms) ), _, fail), member(member(MT, M0, _), Ms), M0 == M, !, catch(( cpp_type(MT, MT1), ccl_resolve_type(MT1, R) ), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), !.
 %% ... A REFERENCE BOUND TO A CONSTANT ADDRESS NAMES ITS OBJECT IN THE NEXT ONE'S INITIALIZER: `int &r1 = o; int &r5 = r1;' bound r5
 %% to r1's own slot, with no word, and r5 read an address for an int ('$cpp_rt_ref'(Name, Place), `none' where the run time binds it)
 cpp_static_ref_named(id(X), E) :- atom(X), '$cpp_rt_ref'(X, E), E \== none, !.
@@ -534,12 +537,12 @@ cpp_dyn_array(L, Ctx, Sto, B, var(_, _, I0), N, T, I, Ss) :-
     ( K == scalar -> forall(member(E1, Es), cpp_item_at(E1, cpp_in_class_if(Ctx, cpp_dyn_init_fits(ET, E1)))) ; true ),   % a class's item for a scalar (1.6.98), at its line (1.6.100)
     ( Bd == none -> true ; catch(ccl_const_eval(Bd, V), _, fail), integer(V), Cnt =< V ),
     findall(S, ( nth0(Ix, Es, E),
-                 ( K == record, catch(cpp_class_of_type(ET, EC), _, fail), cpp_dtor(EC, _) -> S0 = expr(L, '$cpp_make'(index(id(N), int(Ix)), ET, E)) ; S0 = expr(L, assign('=', index(id(N), int(Ix)), E)) ), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ) ), Ss).
+                 ( K == record, catch(cpp_class_of_type(ET, EC), _, fail), cpp_dtor(EC, _) -> S0 = expr(L, '$cpp_make'(index(id(N), int(Ix)), ET, E)) ; S0 = '$inits'([expr(L, assign('=', index(id(N), int(Ix)), E))]) ), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ) ), Ss).
 cpp_dyn_array(L, Ctx, Sto, B, var(_, _, init(Raw)), N, T, I, Ss) :-   % AN ARRAY OF ARRAYS (1.6.214; [dcl.init.aggr]/4, /13 to /16): `int z[2][2] = {{1, two()}, {two()}};' was `not lowered yet: global_init(call(...))'
     atom(N), Sto \== extern, I = init(_), Raw \== [], \+ ( B = base(Q, _), memberchk(thread_local, Q) ),
     cpp_in_class_if(Ctx, ( ccl_resolve_type(T, arr(_, ET)), ccl_resolve_type(ET, arr(_, _)), cpp_dyn_leaf(ET, LT), ( cpp_dyn_scalar_type(LT) -> K = scalar ; cpp_dyn_record_type(LT) -> K = record ) )),
     cpp_runtime_items(Ctx, T, I), cpp_in_class_if(Ctx, cpp_dyn_rows(T, K, id(N), Raw, [], PEs)), !,
-    findall(S, ( member(P-E, PEs), ( K == record, catch(cpp_class_of_type(LT, EC), _, fail), cpp_dtor(EC, _) -> S0 = expr(L, '$cpp_make'(P, LT, E)) ; S0 = expr(L, assign('=', P, E)) ), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ) ), Ss).
+    findall(S, ( member(P-E, PEs), ( K == record, catch(cpp_class_of_type(LT, EC), _, fail), cpp_dtor(EC, _) -> S0 = expr(L, '$cpp_make'(P, LT, E)) ; S0 = '$inits'([expr(L, assign('=', P, E))]) ), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ) ), Ss).
 cpp_dyn_leaf(T, L) :- ccl_resolve_type(T, arr(_, ET)), !, cpp_dyn_leaf(ET, L).
 cpp_dyn_leaf(T, T).
 %% cpp_dyn_rows(+Type, +Kind, +Place, +Items, -Rest, -PlaceValues): the elements that the items give, a row's braces written or elided; one past the items is zero
@@ -577,7 +580,7 @@ cpp_unbrace(init([item(_, X)]), X) :- !.
 cpp_unbrace(ctor([X]), X) :- !.
 cpp_unbrace(X, X).
 cpp_dynamic_assign(L, Ctx, Sto, N, E) :-
-    S0 = expr(L, assign('=', id(N), E)), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ),
+    S0 = '$inits'([expr(L, assign('=', id(N), E))]), ( Ctx == none -> S = S0 ; S = '$in_class'(Ctx, S0) ),   % (an initialization, which asks no assignment, 1.6.214: `auto o = R{gi};' over a struct with a reference was refused)
     ( Sto == thread -> cpp_tinit_add(N, [S]) ; cpp_ginit_add(Sto, N, [S]) ), cpp_trace(dynamic_scalar_init(N)).
 %% A CLASS'S VALUE FOR A SCALAR GLOBAL OR A SCALAR ELEMENT THAT THE RUN TIME INITIALIZES ([dcl.init]/17.7, [over.match.conv]; 1.6.98) is
 %% clang++'s `no viable conversion from 'P' to 'int'' where the class converts to nothing: the initialization is made an

@@ -7831,6 +7831,7 @@ dr_warn_words(bitfield_one(S, V, V1, _), M, ' [-Wsingle-bit-bitfield-constant-co
 dr_warn_words(sizeof_decay(P, A), M, ' [-Wsizeof-array-decay]') :- !, atomic_list_concat(['sizeof on pointer operation will return size of \'', P, '\' instead of \'', A, '\''], M).   % 1.6.196 (ir_uneval_decay/4)
 dr_warn_words(member_semi, 'expected \';\' at end of declaration list', '') :- !.   % 1.6.196 (ccl_ext_word/4)
 dr_warn_words(tn_missing(Q), M, ' [-Wc++20-extensions]') :- !, atomic_list_concat(['missing ''typename'' prior to dependent type name ''', Q, ''' is a C++20 extension'], M).   % 1.6.214, ccl_tn_item/3
+dr_warn_words(bind_static, 'structured binding declaration declared ''static'' is a C++20 extension', ' [-Wc++20-extensions]') :- !.   % 1.6.214, ccl_bind_static_word/3
 dr_warn_words(range_init, 'range-based for loop initialization statements are a C++20 extension', ' [-Wc++20-extensions]') :- !.   % 1.6.214
 dr_warn_words(label_end, M, Fl) :- !, ( ccl_lang(cpp) -> Std = 'C++23', Fl = ' [-Wc++23-extensions]' ; Std = 'C23', Fl = ' [-Wc23-extensions]' ), atomic_list_concat(['label at end of compound statement is a ', Std, ' extension'], M).
 dr_warn_words(label_decl, 'label followed by a declaration is a C23 extension', ' [-Wc23-extensions]') :- !.   % (1.6.214, ccl_label_body//2)

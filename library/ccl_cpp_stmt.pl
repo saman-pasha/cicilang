@@ -187,6 +187,7 @@ cpp_stmt_(_, '$in_class'(C, B), B1) :- !, cpp_in_class(C, cpp_stmt(C, B, B1)).  
 %% names as its base after the function that declares the object, and one with a member of a library's class
 cpp_stmt_(_, defer(_, [M], _), '$splice'([])) :- ( M = '$autodrop'(V) ; M = '$autodrops'(V) ), cpp_promoted_object(V), !.
 %% a range-for's list of the program's own is the list again (1.6.214), whose faults and whose const the reader's array lost (cpp_range_list_fault/2): `for (auto &x : {1, 2}) x = 3;' built
+cpp_stmt_(Ctx, declaration(L, Sto, B, [var(N, HT, '$bind_obj'(E, Qs))]), S) :- !, cpp_file_bind_obj(Ctx, HT, E, Qs, HT1, E1), cpp_stmt_(Ctx, declaration(L, Sto, B, [var(N, HT1, E1)]), S).   % a block's static one (1.6.214)
 cpp_stmt_(Ctx, block([declaration(L, none, _, [var(Rg, _, init(Items))]), for_each(L, D, id(Rg), S)]), Out) :- nb_getval('$cpp_in_lib', no), atom(Rg), sub_atom(Rg, 0, _, _, '$rg'), !, cpp_stmt_(Ctx, for_each(L, D, init(Items), S), Out).
 cpp_stmt_(Ctx, block(Is), block(Js)) :- !, cpp_in_frame(cpp_stmts(Ctx, Is, Js)).
 cpp_stmt_(Ctx, '$splice'(Is), '$splice'(Js)) :- !, cpp_stmts(Ctx, Is, Js).
@@ -669,6 +670,20 @@ cpp_bind_class_fault(Ctx, C, S, K, Ps, Nt) :- \+ cpp_lib_class(C), findall(B, ( 
         ;   length(Ms, N), cpp_bind_counts(S, N, K, Ps) -> Nt = none
         ;   member(M, Ms), atom(M), catch('$cpp_acc'(D, M, A), _, fail), A \== (public), \+ cpp_may_access(Ctx, D, A, M, obj(D)), dr_class_spelled(D, SD), Ps = ['cannot bind ', A, ' member \'', M, '\' of \'', SD, '\''], ( catch(cpp_acc_noted(D, M, A, Nt), _, fail) -> true ; Nt = none ) ) ).
 cpp_bind_base(C, K, B) :- K > 0, K1 is K - 1, cpp_base_scope(C, B0), ( B = B0 ; cpp_bind_base(B0, K1, B) ).
+%% ... AT NAMESPACE SCOPE (1.6.214): the hidden object, an array's copy made element by element, and what the I-th name refers to -- with the referenced type that decltype gives
+cpp_file_bind_obj(Ctx, HT, E, Qs, AT, I) :- HT = base(_, [auto]), catch(( cpp_unevaluated(cpp_expr(Ctx, E, E1)), cpp_arg_type(E1, T0), ccl_unref(T0, T1), ccl_type_of(E1, T2) ), _, fail), ( member(T, [T2, T1]), ccl_unref(T, T3), catch(ccl_resolve_type(T3, arr(NE0, ET)), _, fail) ), !,
+    cpp_cv_top(Qs, arr(NE0, ET), AT), cpp_file_bind_items(AT, E, I).
+cpp_file_bind_obj(_, HT, E, _, HT, E).
+cpp_file_bind_items(T, E, init(Is)) :- catch(ccl_resolve_type(T, arr(NE, ET)), _, fail), !, ccl_const_eval(NE, N), N1 is N - 1, findall(item([], X), ( between(0, N1, K), cpp_file_bind_items(ET, index(E, int(K)), X) ), Is).
+cpp_file_bind_items(_, E, E).
+cpp_file_binding(L, O, I, Ns, Qs, VT, E, RT) :- cpp_expr(none, O, O1), ccl_type_of(O1, T0), ( T0 = ref(_, T1) -> TT = T0 ; T0 = rref(_, T1) -> TT = T0 ; T1 = T0, TT = T1 ), cpp_type(T1, Tc), ccl_strip_quals(Tc, T), length(Ns, K), I0 is I - 1,
+    ( I =:= 1 -> cpp_bind_check(none, L, T, Tc, Ns) ; catch(cpp_bind_check(none, L, T, Tc, Ns), _, fail) -> true ; cpp_refuse(L, bindings_count(K)) ),   % (its fault said once, by the first name)
+    (   ( cpp_rec_tag(T, TC), \+ cpp_lib_class(TC), \+ cpp_tuple_quals_lib -> TS0 = Tc ; TS0 = T ), cpp_tuple_size(TS0, K0) -> ( K0 =:= K -> true ; cpp_refuse(L, bindings_count(K)) ), cpp_binding_elem_type(I0, T, Tc, RT), O1 = id(Tmp), cpp_binding_element(T, TT, Tmp, I0, RT, VT, E)
+    ;   catch(( ccl_resolve_type(T1, arr(NE0, ET)), ccl_const_eval(NE0, NE) ), _, fail), integer(NE) -> ( NE =:= K -> true ; cpp_refuse(L, bindings_count(K)) ), E = index(O1, int(I0)), cpp_binding_vt(ET, none, Qs, VT), RT = ET
+    ;   (   cpp_class_of_type(T, C) -> cpp_bind_class(C, 16, C1), cpp_class_l(C1, cls(_, Data, _, _, _)), findall(M-MT-W, ( member(member(MT, M, W), Data), M \== '$base', M \== '$vptr', M \== anon ), Ms)
+        ;   ccl_resolve_type(T, base(_, [struct(_, SMs)])) -> findall(M-MT-W, ( member(member(MT, M, W), SMs), M \== anon ), Ms)
+        ;   cpp_refuse(L, bindings_of(T)) ),
+        ( length(Ms, K) -> true ; cpp_refuse(L, bindings_count(K)) ), nth1(I, Ms, M1-MT1-W1), ( W1 == none ; W1 == no_unique_address ; cpp_refuse(L, binding_bit_field(M1)) ), !, E = member(O1, M1), cpp_binding_vt(MT1, none, Qs, VT), cpp_binding_rt(MT1, Tc, Qs, RT) ).
 %% THE TUPLE PROTOCOL ([dcl.struct.bind]/4): where `std::tuple_size<E>::value' is a constant, THAT many bindings
 %% are asked for and each is `get<i>(e)', a reference to what the get answers -- a tuple keeps its elements in its
 %% BASES (one `__tuple_leaf' per element) and has no data member of its own, so the member road found none and

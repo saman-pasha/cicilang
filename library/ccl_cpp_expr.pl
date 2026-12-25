@@ -691,6 +691,7 @@ cpp_lambda_anon_bits(Ps, B0, B) :- cpp_ids(B0, Ids0), sort(Ids0, Ids), cpp_bound
 cpp_anon_bits_subst([], B, B).
 cpp_anon_bits_subst([N-Obj|NOs], B0, B) :- cpp_subst_term(id(N), member(id(Obj), N), B0, B1), cpp_anon_bits_subst(NOs, B1, B).
 %% ... a reference's name as its own type, `'const int &'', as clang++ names it, where the place's type is its referent's
+cpp_const_words(_, const_var(N, _), const_var(N, T)) :- atom(N), catch('$cpp_gbind'(N, _), _, fail), \+ cpp_local(N), ccl_declared(N, R), ( R = ref(_, X) ; R = rref(_, X) ), catch(ir_type_aka(X, T), _, fail), !.   % (a binding's at namespace scope, 1.6.214)
 cpp_const_words(_, const_var(N, _), const_var(N, T)) :- atom(N), ccl_locals(Fs), once(( member(F, Fs), memberchk(N-R, F) )), memberchk('$bn'(N)-_, F), ( R = ref(_, X) ; R = rref(_, X) ), catch(ir_type_aka(X, T), _, fail), !.   % ... but a structured binding's name as its referent's type (1.6.134, cpp_mark_bindings/1)
 cpp_const_words(_, const_var(N, _), const_var(N, T)) :- atom(N), catch(ccl_declared(N, R), _, fail), ( R = ref(_, _) ; R = rref(_, _) ), catch(ir_type_aka(R, T), _, fail), !.   % through a member of it too, `b.data = ...' over `const Buf &b' (1.6.24)
 cpp_const_words(A, read_only, const_member(M, T)) :- ( A = member(O, M) ; A = arrow(P, M), O = deref(P) ), cpp_ref_member_of(O, M, X), catch(ir_type_aka(ref([], X), T), _, fail), !.   % a plain struct's reference member to const, as the member and its type (1.6.134)

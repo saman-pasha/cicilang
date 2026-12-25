@@ -2982,6 +2982,7 @@ ccl_redef_words(fn, N, F, L, ['redefinition of a \'extern inline\' function \'',
 ccl_redef_words(_, N0, _, _, ['redefinition of \'', N, '\'']) :- ccl_ovl_written(N0, N).
 %% an object with an initializer is its definition (C17 6.9.2/1), `extern' or not; a tentative one is none
 ccl_redef_objects([], _, _, _).
+ccl_redef_objects([var(N, _, Init)|Ds], Sto, F, L) :- nonvar(Init), Init = '$bind_at'(_, _, _, _), !, ccl_redef_see(ot, N, '$bound'), ccl_redef_see(bl, N, none), ccl_redef_objects(Ds, Sto, F, L).   % a structured binding's name, whose words are ccl_scd_clash/10's (1.6.214)
 ccl_redef_objects([var(N, T, Init)|Ds], Sto, F, L) :-
     ( atom(N), Sto \== typedef, Sto \== linkonce -> ( ccl_redef_fn_type(T) -> SK = fn ; SK = obj ), ( SK == obj, ccl_redef_seen(ot, N, OT), \+ ccl_redef_obj_compat(OT, T) -> true ; ccl_redef_storage(SK, N, Sto, F, L) ) ; true ),   % ... one of another type is told by its type alone
     ( atom(N), Sto \== typedef, \+ ccl_redef_fn_type(T) -> ccl_redef_obj_type(N, T, Sto, Init, F, L), ccl_redef_see(bl, N, none) ; atom(N), Sto \== typedef, Sto \== linkonce -> ccl_redef_fn_check(N, T, F, L), ccl_redef_see(bl, N, none) ; true ),
@@ -3022,6 +3023,7 @@ ccl_redef_fn_type(T) :- ( T = fn(_, _, _) -> true ; catch(ccl_resolve_type(T, R)
 %% second type the object's. Compatible is `_Generic''s canonical type (ccl_type_canon/2) and an array's bound or a
 %% function's prototype that one side leaves out (ccl_canon_compat/2); an enumeration for an integer type is taken, since
 %% its type is clang's choice, and a type that does not resolve is not compared. The table ot holds the latest declaration's
+ccl_redef_obj_type(N, _, _, _, _, _) :- ccl_redef_seen(ot, N, T0), T0 == '$bound', !.
 ccl_redef_obj_type(N, T, Sto, Init, F, L) :-
     (   ccl_redef_seen(ot, N, T0), \+ ccl_redef_obj_compat(T0, T)
     ->  ( Init == none, Sto == extern -> K = redeclaration ; K = redefinition ), ccl_redef_words(T, A), ccl_redef_words(T0, B),
@@ -3179,7 +3181,7 @@ ccl_scd_fn(Ps, Body, F, L) :- ( is_list(Ps) -> ccl_scd_params(Ps, L, F, [], Es) 
 ccl_scd_params([], _, _, Es, Es).
 ccl_scd_params([P|Ps], L, F, Es0, Es) :- ( ( P = param(T, N) ; P = param(T, N, _) ), atom(N), N \== anon -> Es1 = [e(N, obj, T, at(L, 0, F))|Es0] ; Es1 = Es0 ), !, ccl_scd_params(Ps, L, F, Es1, Es).
 ccl_scd_items([], _, Sc, Sc).
-ccl_scd_items([declaration(L, _, _, [var(N, _, _)])|Is], Cx, Sc0, Sc) :- atom(N), ccl_scd_bound(Is, L, N), !, ccl_scd_ser(L, Cx, At), ccl_scd_binds([N], At, Cx, Sc0, Sc1), ccl_scd_items(Is, Cx, Sc1, Sc).
+ccl_scd_items([declaration(L, _, _, [var(N, _, I)])|Is], Cx, Sc0, Sc) :- atom(N), ( nonvar(I), I = '$bind_at'(_, _, _, _) -> true ; ccl_scd_bound(Is, L, N) ), !, ccl_scd_ser(L, Cx, At), ccl_scd_binds([N], At, Cx, Sc0, Sc1), ccl_scd_items(Is, Cx, Sc1, Sc).
 ccl_scd_items([I|Is], Cx, Sc0, Sc) :- ( compound(I), ccl_scd_item(I, Cx, Sc0, Sc1) -> true ; Sc1 = Sc0 ), ccl_scd_items(Is, Cx, Sc1, Sc).
 %% ... one of a binding's names, which the reader's own road declares each (ccl_bindings_decl/5)
 ccl_scd_bound([I|Is], L, N) :- ( I = '$bind_names'(Ns, _) -> memberchk(N, Ns) ; I = declaration(L, _, _, [var(_, _, _)]), ccl_scd_bound(Is, L, N) ).
@@ -3794,6 +3796,10 @@ ccl_external(Env0, Env, I) --> [tok(pp, Text, L)], { ccl_include_spec(Text, Spec
 ccl_external(Env0, [N|Env0], T) --> ccl_line(L), ccl_id(N), ccl_peek(p, '{'), !, { ccl_own_not(N) },
     ccl_p('{'), ccl_members(Env0, Ms), ccl_p('}'), ( ccl_p(';'), ! ; [] ),
     { T = typedef(L, [var(N, base([], [struct(N, Ms)]), none)]), ccl_note_item(T) }.
+%% A STRUCTURED BINDING AT NAMESPACE SCOPE (1.6.214; [dcl.struct.bind]/1, [dcl.pre]/6): `auto [a, b] = f();' outside a function, `const auto &[c, d] = g;' in a namespace and C++20's `static
+%% auto [e, f] = p;' were syntax errors, valid programs. It is the hidden object, a declaration of its own, and a reference for each name, whose member, element or `get' the desugaring finds
+%% (cpp_file_binding/9); all of internal linkage, since no declaration of another unit can name one
+ccl_external(Env, Env, '$splice'(Ds)) --> ccl_cpp, ccl_line(L), ccl_binding_attrs, ccl_comma_here(S0), ccl_bind_static(St), ccl_binding_head(Ref), ccl_p('['), ccl_pattern(Ps), ccl_p(']'), { ccl_bind_static_word(St, L, S0) }, ccl_binding_init(E), ccl_p(';'), !, { ccl_file_binding(L, Ref, Ps, E, Ds) }.
 %% name := expr;  declares name with the type inferred from expr (a cocolog operator, on the C surface)
 ccl_external(Env, Env, '$splice'(Ds)) --> ccl_line(L), ccl_p('{'), ccl_pattern(P), ccl_p('}'), ccl_p(':='), !, ccl_expr(E), ccl_p(';'), { ccl_destructure(L, P, E, Ds) }.
 ccl_external(Env, Env, D) --> ccl_line(L), ccl_id(N), ccl_p(':='), !, { ccl_own_not(N) }, ccl_expr(E), ccl_tie_name(Y), ccl_p(';'), { ccl_infer_decl(L, N, E, Y, D), ccl_note_item(D) }.
@@ -8884,6 +8890,7 @@ ccl_block_item(Env0, Env, D, S0, S) :- ccl_c_auto_ahead(S0, S1), !, ccl_block_it
 %% name (a struct's members in order, an array's elements); `auto &[a, b]' binds references
 %% ... with attributes before it, `[[maybe_unused]] auto [a, b] = p;', and an initializer in braces or in parentheses ([dcl.pre], [dcl.struct.bind]/1;
 %% 1.6.214), each a syntax error
+ccl_block_item(Env, Env, '$splice'(Ds)) --> ccl_cpp, ccl_line(L), ccl_binding_attrs, ccl_comma_here(S0), ccl_kw(static), ccl_binding_head(Ref), ccl_p('['), ccl_pattern(Ps), ccl_p(']'), { ccl_bind_static_word(yes, L, S0) }, ccl_binding_init(E), ccl_p(';'), !, { ccl_static_binding(L, Ref, Ps, E, Ds) }.
 ccl_block_item(Env, Env, '$splice'(Ds)) --> ccl_cpp, ccl_line(L), ccl_binding_attrs, ccl_binding_head(Ref),   % `auto &' with no const is `lref' (1.6.133, ccl_bindings_decl/5), a const head `c(Ref)' (1.6.134)
     ccl_p('['), ccl_pattern(Ps), ccl_p(']'), ccl_binding_init(E), ccl_p(';'), !, { ccl_bindings_decl(L, Ref, Ps, E, Ds) }.
 ccl_block_item(Env0, [N|Env0], typedef(L, [var(N, T, none)])) --> ccl_cpp, ccl_line(L), ccl_kw(using), ccl_id(N), ccl_attrs, ccl_p('='), !, { ccl_own_not(N) }, ccl_alias_rhs(Env0, T0),   % C++11: using T = type; in a block
@@ -8991,6 +8998,14 @@ ccl_bind_fits(T, Ps) :- length(Ps, K), catch(ccl_resolve_type(T, R), _, fail), (
 %% (1.6.133); and A CONST HEAD IS `c(Ref)' ([dcl.struct.bind]/1: the cv-qualifiers are the hidden object's, so each name is
 %% const) -- the const was read and dropped, and `const auto [u, v] = cp; v = 2;' and `const auto &[x, y] = np; x = 5;' built,
 %% where clang++ says `cannot assign to variable 'v' with const-qualified type 'const int''
+ccl_bind_static(yes) --> ccl_kw(static), !.
+ccl_bind_static(no) --> [].
+ccl_bind_static_word(St, L, S0) :- ( St == yes, \+ ccl_std_at_least(20) -> ccl_ext_word(bind_static, L, S0, 5100) ; true ).
+%% ... a block's `static auto [a, b] = e;' (C++20; [dcl.pre]/6): the hidden object is a static local, and the names are its members in each pass
+ccl_static_binding(L, Ref, Ps, E, [D|Ds]) :- ccl_file_binding(L, Ref, Ps, E, [D|_]), D = declaration(_, _, _, [var(Obj, _, _)]), ccl_bindings_decl(L, lref, Ps, id(Obj), Ds).
+ccl_file_binding(L, Ref0, Ps, E, [declaration(L, static, base([], [auto]), [var(Obj, HT, '$bind_obj'(E, Qs))])|Ds]) :- ccl_own_bound(L, Ps), ccl_bind_names(Ps, Ns), ccl_gensym('__ccl_bind', Obj),
+    ( Ref0 = v(Qs, R) -> true ; Ref0 = c(R) -> Qs = [const] ; R = Ref0, Qs = [] ), B = base(Qs, [auto]), ( R == no -> HT = B ; R == lref -> HT = ref([], B) ; Qs \== [], ccl_lvalue_form(E) -> HT = ref([], B) ; HT = rref([], B) ), ( catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), \+ ccl_dependent_type(T1), \+ ccl_auto_type(T1) -> true ; T1 = base([], [auto]) ), ccl_declare(Obj, T1),
+    findall(declaration(L, static, base([], [auto]), [var(N, ref([], base([], [auto])), '$bind_at'(id(Obj), I, Ns, Qs))]), ( nth1(I, Ns, N), atom(N), N \== '_' ), Ds), ccl_declare_autos(Ns).
 ccl_binding_attrs --> ccl_peek(p, '['), !, ccl_attrs.
 ccl_binding_attrs --> [].
 ccl_binding_init(E) --> ccl_p('='), !, ccl_expr(E).

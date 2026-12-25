@@ -1,0 +1,1 @@
+struct P { int x, y; private: int z; }; struct Q { int k; Q(const Q &) = delete; Q(); }; extern Q gq; auto [a, b] = nothing; auto [c, d, e] = P(); auto [f] = gq; auto &[g] = gq; auto [h] = Q(); int main() { return a + g + f; }

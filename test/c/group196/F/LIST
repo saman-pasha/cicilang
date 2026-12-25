@@ -824,3 +824,14 @@ unionini|r|unionini1.cpp|
 unionini|r|unionini2.cpp|-std=c++20
 unionini|r|unionini3.cpp|
 unionini|r|unionini4.cpp|
+nsbind|r|nsbind1.cpp|
+nsbind|r|nsbind1.cpp|-std=c++20
+nsbind|w|nsbind2.cpp|-std=c++20
+nsbind|w|nsbind3.cpp|
+nsbind|r|nsbind4.cpp|
+nsbind|r|nsbind4.cpp|-std=c++20
+nsbind|r|nsbind5.cpp|-std=c++20
+nsbind|w|nsbind6.cpp|
+nsref|r|nsref1.cpp|
+nsref|r|nsref2.cpp|
+nsref|w|nsref3.cpp|

@@ -475,6 +475,7 @@ cpp_decltype_of(E, T) :- ( E = addr(_) -> cpp_exact_type(E, T) ; ccl_type_of(E, 
 %% class being walked (its bases' and its enclosing classes' included) or one named through its class, then a variable at
 %% namespace scope that no member of the class hides. A function, `this', a name still `auto', a storage word (`static',
 %% `extern', `thread_local') and an object's own alignment (`aligned(E)', the entity's, never the type's) are left out.
+cpp_decltype_declared(id(N), T) :- atom(N), catch('$cpp_gbind'(N, T0), _, fail), \+ cpp_local(N), catch(cpp_type(T0, T1), _, fail), !, cpp_storage_off(T1, T).   % ... at namespace scope (1.6.214)
 cpp_decltype_declared(id(N), T) :- atom(N), ccl_locals(Fs), once(( member(F, Fs), memberchk(N-_, F) )), memberchk('$bn'(N)-rt(T0), F), catch(cpp_type(T0, T1), _, fail), !, cpp_storage_off(T1, T).   % A STRUCTURED BINDING'S NAME, its referenced type (1.6.186, cpp_binding_rt/4)
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, ccl_fr_find('$ccl_scope', N, T0), !, cpp_decltype_entity(T0, T).
 cpp_decltype_declared(id(N), T) :- atom(N), N \== this, cpp_decltype_class(C), catch(cpp_static_owner(C, N, O), _, fail), !, cpp_decltype_static(O, N, T).

@@ -9029,6 +9029,17 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A MEMBER THAT NO TEMPLATE OF THE PROGRAM NAMES IS COMPARED ([temp.names]/3; 1.6.214; `ccl_member_targs_likely/3`): `a.c < b.c ? -1 : a.c > b.c` and `p->c < x || x > (3)` were read as the
   member template `c<...>`, a syntax error of a valid program in every version. A name that no template has is a template-id only where a call follows its arguments and none of them holds
   an operator that compares, joins or chooses, so a member template that a body names before its declaration is one still. The lists' topic `memless`. (1.6.214)
+- A STRUCTURED BINDING AT NAMESPACE SCOPE AND A STATIC ONE ([dcl.struct.bind]/1, [dcl.pre]/6; 1.6.214): `auto [a, b] =
+  f();` outside a function, `const auto &[c, d] = g;` in a namespace, C++20's `static auto [e, f] = p;` there and in a
+  function were syntax errors, valid programs. The read gives the hidden object, a declaration of its own of a name that
+  no program writes, and a reference for each name, `'$bind_at'(Object, I, Names, Qualifiers)` (`ccl_file_binding/5`; a
+  block's, `ccl_static_binding/5`, a static local and a binding by reference over it). The desugaring finds what the
+  I-th name refers to -- the element, the member or the protocol's `get` -- once the object's type is known
+  (`cpp_file_binding/8`), and an array's copy is made element by element (`cpp_file_bind_obj/6`). All are of internal
+  linkage, since no declaration of another unit can name one. decltype gives a name's referenced type
+  (`'$cpp_gbind'/2`), a const one's words have no reference, a name declared twice has clang++'s words of a binding, and
+  the names of an object that is refused say nothing. `static` below C++20 is clang++'s extension warning. A bit-field's
+  name is refused by name. `nsbind1.cpp` to `nsbind5.cpp`. (1.6.214)
 
 ## Includes, summaries and the store
 
@@ -13069,6 +13080,37 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   S::b[N] = {n1, 2};` over the class's constants are laid by the definition's bound (`cpp_static_bounded/1`), and a
   definition of a class template's member is told from another class's by the template (`cpp_tmpl_of_class/2`).
   `staticout1.cpp`, `staticout2.cpp`. (1.6.214)
+- THE IMPLICIT ASSIGNMENT CALLED BY ITS NAME IS THE ASSIGNMENT ([class.copy.assign]/8, [over.ass]): `W::operator=(o);`
+  in a derived class's own operator= over a base that writes none, `w.operator=(v)`, `q->operator=(W(9))`,
+  `z.W::operator=(w)` and the bare `operator=(o)` ended in a type error, a valid program refused. `cpp_call/4` makes it
+  `X = A` over the base's part (`cpp_assign_name/4`, `cpp_assign_object/5`), where the class writes no operator= or none
+  that takes its own object (`cpp_assigns_itself/2`): such a class hides its base's, whose operator the call took. A
+  class that writes one keeps the call by name. `pathop2.cpp`, `pathop4.cpp`. (1.6.214)
+- AN OPERATOR, A CONVERSION FUNCTION AND A MEMBER TEMPLATE ARE NAMED BY A BASE'S PATH THROUGH AN OBJECT
+  ([expr.prim.id.qual], [class.qual]): `this->B::operator=(o)`, `d.B::operator()(2)`, `d.B::operator int()`,
+  `d.B::f<int>(2)` and `d.B::template f<int>(2)` (`ccl_member_qrest//2`, `cpp_qual_name/1`, `cpp_call/4` over the base's
+  part). Each was a syntax error or a type error. `pathop1.cpp`, `pathop3.cpp`. (1.6.214)
+- A MEMBER WITH A NAME OF ITS OWN HOLDS NO NAME THAT THE CLASS'S INITIALIZERS GIVE ([class.union.anon],
+  [class.base.init]/2): `struct A { union { int x; } un; int x; A() : x(5) {} };` set `un.x` beside `x`, WRONG WITH NO
+  WORD, as did a named member of an unnamed struct. The members of an unnamed union or struct are the class's own only
+  where the declaration names no member (`cpp_anon_inits/3`, asked by `cpp_member_inits/6`'s three clauses). And such a
+  member's braces are a list, no copy of its bytes: `A(char k) : un{k} {}` was `not lowered yet:
+  lvalue($agg_list(...))`. `unionini1.cpp`, `unionini2.cpp`. (1.6.214)
+- A UNION NESTED IN A CLASS THAT HAS A DEFAULT MEMBER INITIALIZER IS A CLASS, as one at namespace scope is
+  ([class.default.ctor]/2; `cpp_nested_union_class/1` by `cpp_union_class_decl/1`): `struct E { union Un { int x = 7;
+  char c; } un; }; E f;` left `x` with no value, WRONG WITH NO WORD, an unnamed union's too. `unionini3.cpp`,
+  `unionini4.cpp`. (1.6.214)
+- A REFERENCE AT NAMESPACE SCOPE BOUND THROUGH A REFERENCE MEMBER NAMES THE MEMBER'S OBJECT ([dcl.ref]/5,
+  [basic.start.dynamic]): over `struct R { int &r; }; R o{g};` the declaration `int &y = o.r;` bound y to the member's
+  own slot, WRONG WITH NO WORD, and `y = 7;` wrote the pointer's bits. The run time binds it (`cpp_static_ref_member/2`
+  in `cpp_static_ref_moves/1`). An `auto &` over a value there is clang++'s `non-const lvalue reference to type 'P'
+  cannot bind to a temporary of type 'P'`, which was built. And an object of static storage that the run time makes of a
+  value is initialized, not assigned: `auto o = R{g};` over a struct with a reference or a const member was refused,
+  `cannot be assigned because its copy assignment operator is implicitly deleted` (`cpp_dynamic_assign/5` under
+  `'$inits'`). `nsref1.cpp`, `nsref2.cpp`, `nsref3.cpp`. (1.6.214)
+- A CLASS THAT THE HOLDER OF A PLAIN RECORD DEFINES IS COMPLETE IN THE RECORD'S MEMBERS: `struct O { struct J { J(); int
+  j; }; struct K { J k[2]; }; };` was refused, `field has incomplete type 'J'`, by the rule that asks each record that a
+  record holds (`cpp_outer_record_name/2`). `nestafter5.cpp`. (1.6.214)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -16548,6 +16590,11 @@ is in `test/cpp/run/`.
   named the member (`cpp_expr/3`'s clause of `scoped(P, N)`, `cpp_fn_valset/1`). A function with an ellipsis is a
   candidate of its own beside the one with the same parameters and none (`cpp_fn_cand/4`), where one of the two had no
   note. `setdecl1.cpp`, `setpath1.cpp`, `varcand1.cpp`. (1.6.214)
+- THE BUILT-IN SUBSCRIPT TAKES A CLASS'S CONVERSION ON EITHER SIDE ([over.built]/13, [expr.sub]/2): `1[p]` over
+  `operator int *()`, `c[ga]` over `operator int()`, a class that converts to both, and a conversion to a reference to
+  an array (`cpp_builtin_via_conv/4`'s one clause of `index`, `cpp_sub_operand/3`, `cpp_ptr_conv_result/2`). Four
+  clauses said parts of it, the first with a cut, and `2[p]` was refused, `type 'int' does not provide a subscript
+  operator`. `idxconv1.cpp`. (1.6.214)
 
 ## Lambdas
 
@@ -19593,6 +19640,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   virtual F, virtual G` over `F : virtual A` and `G : virtual A` has G for its primary and A at F. Checked over 1,589
   places of the virtual bases of 540 random hierarchies beside `cpp_abi_rec/2`'s, none different, and 128 more were
   built and run beside clang++'s. Fixture `vblay20.cpp`. (1.6.196)
+- A CLASS'S NON-VIRTUAL SIZE IS WHERE ITS OWN DATA ENDS, its empty parts counted (the Itanium ABI 2.4; clang's
+  ItaniumRecordLayoutBuilder, getNonVirtualSize), and what follows a base begins there. THREE FORMS, each WRONG WITH NO
+  WORD, the offsets of a derived class's members other than clang++'s: the base-subobject form of a class with a virtual
+  base ended at its last bit-field's unit and not at its bits, `struct K : virtual V { int k : 3; }; struct L : K { int
+  l : 7; char m; };` with m at 13 for 10, and at the whole size of a base or a `[[no_unique_address]]` member that lends
+  its padding (`ccl_size_align/3`); a marked member's own padding counted into the class's non-virtual size
+  (`cpp_abi_make/4`, S3), which is the class's size's alone (S5); and a base whose empty members lie after its data,
+  `struct W { W(); char c; [[no_unique_address]] E a, b; }; struct Z : W { char m; };`, had m over them, at 1 for 3
+  (`ccl_part_size/2`, `ccl_empties_end/2`; the lowering's packed shape of such a base in a constant by the same size).
+  `nvtail1.cpp` to `nvtail6.cpp`. (1.6.214)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
 - ONE OF SEVERAL OVERLOADS DECLARED noexcept IS CALLED BY A PLAIN CALL (1.6.196; [except.spec]/5;
@@ -30538,6 +30595,10 @@ in the first topic (The ccllib gate).
   `typedef const int CI; CI x = 3.5;` to `'int'` (`ir_canon_top_noq/2`), where the typedef stood with its `const`; the
   word of a value out of range has the object's own type in C++, `'const CI' (aka 'const int')`. A parameter's
   qualifiers are no part of it. `constlit1.cpp`, `constlit2.c`, `constlit3.cpp`, `constlit4.cpp`. (1.6.214)
+- A CAST'S VALUE TO A REFERENCE TO AN ARRAY IS ITS FIRST ELEMENT'S ADDRESS ([conv.array]; `ir_ref_value_type/3`):
+  `reinterpret_cast<int (&)[4]>(a)[3]`, `static_cast<int (&)[2]>(a[1])[0]` and a range-for over one were refused,
+  `subscripted value is not an array, pointer, or vector`. A const_cast to one is held to the array's own type, its
+  bound and its object's const (`cpp_named_cast_word/4`). `refcast1.cpp` to `refcast3.cpp`. (1.6.214)
 
 ## Time and memory
 
