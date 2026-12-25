@@ -2071,10 +2071,10 @@ dr_syn_walk([tok(p, ',', _), tok(kw, W, L)|R], s(tok(id, N, _), _, _), [p(other)
 dr_syn_walk([V, tok(p, '{', L)|R], _, [p(other)], H, _, L, ['expected '')''']) :- V = tok(K, W, _), ( K == id ; K == kw, dr_syn_type_word(W) ; K == p, W == ']' ), dr_syn_decl_head(H), \+ memberchk(tok(p, '=', _), H), !, nb_setval('$dr_syn_rest', [tok(p, '{', L)|R]).
 dr_syn_walk([tok(p, '...', L)|_], s(tok(p, X, _), _, _), [b|_], _, _, L, ['expected expression']) :- memberchk(X, [';', '{', '}']), !.
 %% ... THE DECLARATIONS THAT NO BLOCK HAS (1.6.214; [temp.pre]/2, [basic.namespace.general]/1, [class.access.spec], [dcl.meaning.general]/1): a template, a namespace, an access specifier and a name with
-%% a scope in a function's body, and GNU's asm with no `(', each a syntax error with no word of why
-dr_syn_walk([tok(_, W, L0)|R], s(P, K, _), [b|_], _, _, L, [Ws]) :- memberchk(W, [template, namespace, inline, public, private, protected, asm, '__asm__', '__asm']), dr_syn_stmt_first(P, K), dr_syn_no_block(W, L0, R, L, Ws), !.
-dr_syn_walk([tok(id, S, _), tok(p, '::', _)|R], s(P, _, _), [b|_], H, _, L, Ws) :- ccl_lang(cpp), ( P = tok(kw, W, _) -> dr_syn_type_word(W) ; P = tok(id, _, _) -> true ; P = tok(p, Pw, _), memberchk(Pw, ['*', '&', '&&']) ), dr_syn_decl_head(H), H \= [tok(kw, typedef, _)|_], dr_syn_path_last(R, tok(id, N, L0), [tok(p, E, _)|R1]),
-    (   E == '(' -> ( dr_fd_close(R1, 1, [tok(p, '{', L)|_]) -> Ws = ['function definition is not allowed here'] ; Fine = yes ) ; memberchk(E, [';', '=', ',', '[']), Fine = yes ), ( Fine == yes -> ( dr_tok_undeclared(S) -> L = L0, Ws = ['use of undeclared identifier \'', S, '\''] ; L = L0, Ws = ['definition or redeclaration of \'', N, '\' not allowed inside a function'] ) ; true ), !.
+%% a scope in a function's body, each a syntax error with no word of why
+dr_syn_walk([tok(_, W, L0)|R], s(P, K, _), [b|_], _, _, L, [Ws]) :- memberchk(W, [template, namespace, inline, public, private, protected]), dr_syn_stmt_first(P, K), dr_syn_no_block(W, L0, R, L, Ws), !.
+dr_syn_walk([tok(id, S, _), tok(p, '::', _)|R], s(P, _, _), [b|_], H, _, L, Ws) :- ccl_lang(cpp), ( P = tok(kw, W, _) -> dr_syn_type_word(W) ; P = tok(id, _, _) -> true ; P = tok(p, Pw, _), memberchk(Pw, ['*', '&', '&&', ',']) ), dr_syn_decl_head(H), H \= [tok(kw, typedef, _)|_], dr_syn_path_last(R, tok(id, N, L0), [tok(p, E, _)|R1]),
+    (   E == '(' -> ( dr_fd_close(R1, 1, R2), dr_syn_quals_past(R2, [tok(p, '{', L)|_]) -> Ws = ['function definition is not allowed here'] ; Fine = yes ) ; memberchk(E, [';', '=', ',', '[']), Fine = yes ), ( Fine == yes -> L = L0, ( dr_syn_no_scope(S) -> nb_setval('$dr_stray', name), Ws = ['use of undeclared identifier \'', S, '\''] ; Ws = ['definition or redeclaration of \'', N, '\' not allowed inside a function'] ) ; true ), !.
 dr_syn_walk([tok(p, '&&', _), T|_], s(tok(p, X, _), _, _), [b|_], _, _, L, ['expected identifier']) :- memberchk(X, [';', '{', '}']), T = tok(K, _, L), K \== id, !.
 dr_syn_walk([tok(p, Op, _), T|_], s(P, _, _), St, _, _, L, [W]) :- memberchk(Op, ['.', '->']), memberchk(b, St), T = tok(K, X, L), K \== id, \+ ( P = tok(p, B, _), memberchk(B, ['{', ',']) ), \+ ( ccl_lang(cpp), ( memberchk(X, [operator, template, '~', '*', auto, decltype]) ; memberchk(St, [[p(_)|_], [s(_)|_]]), Op == '.', K == kw ; Op == '->', dr_syn_trail_prev(P) ) ), !, dr_syn_unq(W).
 dr_syn_walk([tok(p, X, _), tok(kw, else, L)|R], _, [b|_], _, _, L, ['expected expression']) :- memberchk(X, [';', '}']), dr_syn_before([tok(p, X, L), tok(kw, else, L)|R], Rs), \+ dr_syn_if_waits([tok(p, X, L)|Rs]), !.
@@ -2722,14 +2722,16 @@ dr_syn_stmt_first(tok(kw, W, _), _) :- memberchk(W, [else, do]).
 dr_syn_no_block(template, L0, R, L, M) :- !, ccl_lang(cpp), ( R = [tok(p, '<', _)|_] -> ( dr_syn_tpl_body(R, 0, none, L) -> M = 'function definition is not allowed here' ; L = L0, M = 'templates can only be declared in namespace or class scope' ) ; R = [tok(_, _, L)|_], M = 'expected \'<\' after \'template\'' ).
 dr_syn_no_block(W, _, R, L, 'namespaces can only be defined in global or namespace scope') :- memberchk(W, [namespace, inline]), !, ccl_lang(cpp), ( W == inline -> R = [tok(kw, namespace, _)|R1] ; R1 = R ), dr_syn_ns_open(R1, L).
 dr_syn_no_block(W, L, _, L, 'expected expression') :- memberchk(W, [public, private, protected]), !, ccl_lang(cpp).
-dr_syn_no_block(_, _, R, L, 'expected \'volatile\', \'inline\', \'goto\', or \'(\'') :- dr_syn_asm_past(R, [tok(_, X, L)|_]), X \== '('.
-dr_syn_asm_past([tok(_, W, _)|R], R1) :- memberchk(W, [volatile, '__volatile__', '__volatile', inline, '__inline__', '__inline', goto]), !, dr_syn_asm_past(R, R1).
-dr_syn_asm_past(R, R).
 dr_syn_ns_open([tok(p, '{', L)|_], L) :- !.
 dr_syn_ns_open([tok(K, W, _)|R], L) :- ( K == id ; W == '::' ; W == inline ), !, dr_syn_ns_open(R, L).
 %% ... the `{' of a template's function: the first at no open parenthesis, after the parameters' `)' or a qualifier
 dr_syn_tpl_body([tok(p, X, L)|R], D, P, Lb) :- !, ( X == '(' -> D1 is D + 1 ; X == ')' -> D1 is D - 1 ; D1 = D ), ( X == '{', D =:= 0 -> memberchk(P, [')', const, noexcept, override, final, volatile]), Lb = L ; X == ';', D =:= 0 -> fail ; dr_syn_tpl_body(R, D1, X, Lb) ).
 dr_syn_tpl_body([tok(_, W, _)|R], D, _, Lb) :- dr_syn_tpl_body(R, D, W, Lb).
+%% ... past a method's qualifiers
+dr_syn_quals_past([tok(_, W, _)|R], R1) :- memberchk(W, [const, volatile, noexcept, override, final, '&', '&&']), !, dr_syn_quals_past(R, R1).
+dr_syn_quals_past(R, R).
+%% ... a path's first name that no class and no namespace has
+dr_syn_no_scope(S) :- dr_tok_undeclared(S), \+ ccl_use_known(S), \+ ( nb_current('$ccl_src_file', F), dr_tok_file(F, Ts), append(_, [tok(kw, namespace, _), tok(id, S, _)|_], Ts) ).
 %% ... the last name of a path and what follows it
 dr_syn_path_last([T, tok(p, '::', _)|R], N, R1) :- T = tok(id, _, _), !, dr_syn_path_last(R, N, R1).
 dr_syn_path_last([T|R], T, R) :- T = tok(id, _, _).

@@ -972,7 +972,6 @@ ccl_rc_no_block('templates can only be declared in namespace or class scope', te
 ccl_rc_no_block('function definition is not allowed here', template).
 ccl_rc_no_block('expected \'<\' after \'template\'', template).
 ccl_rc_no_block('namespaces can only be defined in global or namespace scope', W) :- memberchk(W, [namespace, inline]).
-ccl_rc_no_block('expected \'volatile\', \'inline\', \'goto\', or \'(\'', _).
 ccl_rc_no_block('expected expression', W) :- memberchk(W, [public, private, protected]).
 %% ... past the first braces
 ccl_rc_past_body(R, R1) :- append(_, [tok(p, '{', _)|R0], R), !, ( ccl_rc_block(R0, 1, R1) -> true ; R1 = [] ).
@@ -991,7 +990,8 @@ ccl_rc_at(M, [tok(p, ';', L)|R], Pre, Ts) :- M == 'expected \')\'', ccl_rc_stray
 %% after the loop: `for (int i = 0, int j = 1; i < 2; i++) { ... }' leaves `i++' out of i's scope, and the statement's body goes with the rest up to the next `;'
 %% ... a declaration that no block has is left out whole (1.6.214; clang's SkipUntil), a function's and a namespace's to the end of its braces, and a name with a scope is none that the block knows
 ccl_rc_at(M, [T|R], Pre, Ts) :- T = tok(_, W, _), ccl_rc_no_block(M, W), !, ( M == 'function definition is not allowed here' -> ccl_rc_past_body(R, R1), nb_setval('$ccl_rc_last', none) ; memberchk(W, [namespace, inline]) -> ccl_rc_past_body(R, R1) ; ccl_rc_past_semi(R, R1) ), append(Pre, R1, Ts).
-ccl_rc_at(M, [T|R], Pre, Ts) :- T = tok(id, _, _), sub_atom(M, 0, _, _, 'definition or redeclaration of \''), !, ccl_rc_past_semi(R, R1), ccl_rc_stmt_start(Pre, Pre1, _), ccl_rc_to_semi(R, R2), append(Rn, R2, R), ccl_rc_names(Rn), append(Pre1, R1, Ts).
+ccl_rc_at(M, [T|R], Pre, Ts) :- T = tok(id, _, _), R = [tok(p, '::', _)|_], atom(M), ( M == 'function definition is not allowed here' -> ccl_rc_past_body(R, R1), nb_setval('$ccl_rc_last', none) ; member(W, ['definition or redeclaration of \'', 'use of undeclared identifier \'']), sub_atom(M, 0, _, _, W), ccl_rc_past_semi(R, R1), ccl_rc_to_semi(R, R2), append(Rn, R2, R), ccl_rc_names(Rn) ),
+    ccl_rc_stmt_start(Pre, Pre1, _), !, append(Pre1, R1, Ts).
 ccl_rc_at(M, [tok(p, ',', _), T|R], Pre, Ts) :- memberchk(M, ['expected identifier or \'(\'', 'expected unqualified-id']), reverse(Pre, Rs), ccl_rc_innermost(Rs, 0, [tok(p, '(', LO), tok(kw, for, _)|Rp]), T = tok(_, _, L),
     ccl_rc_part(R, ';', B, [_|R1]), ccl_rc_part(R1, ';', C, [tok(p, ';', L2)|R2]), ccl_rc_part(R2, ')', D, [tok(p, ')', L3)|R3]), !, reverse(Rp, P1), length(P1, N1), length(P2, N1), append(P2, [_, _|A], Pre), nb_getval('$ccl_file', F),
     ccl_rc_also(L, 'expected \';\' in \'for\' statement specifier'), ( ccl_lang(cpp) -> true ; ccl_rc_also(L, 'expected expression') ), ccl_rc_also_later(L2, 'expected \')\'', [note(F, LO, ['to match this ''(''' ])]),

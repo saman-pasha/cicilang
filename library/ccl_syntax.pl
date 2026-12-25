@@ -2928,7 +2928,7 @@ ccl_friend_adl(N, L) :- nb_current('$ccl_adl_seen', As), member(N-L-Cs, As), mem
 %% `int h(B<int> b) { return fr(b); }' before `int fr(double)' was `use of undeclared identifier 'fr''. An argument whose class is not read here
 %% leaves the call to the desugaring; one of literals alone finds no friend
 ccl_friend_defined(N, L) :- nb_current('$ccl_friend_fns', f(Fs)), memberchk(def(N)-_, Fs), nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), ( memberchk('$any', Cs) -> true ; member(C, Cs), memberchk(def(N)-C, Fs) ), !.
-ccl_friend_defined(N, L) :- nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), memberchk('$any', Cs), !.   % ... nor does one that the class declares alone, `f(*this)' (1.6.214)
+ccl_friend_defined(N, L) :- ccl_friend_any(N), nb_current('$ccl_adl_seen', As), memberchk(N-L-Cs, As), memberchk('$any', Cs), !.   % ... nor does one that the class declares alone, `f(*this)' (1.6.214)
 ccl_adl_note(N, L, As) :- ( ccl_lang(cpp), atom(N), findall(C, ( member(A, As), ccl_adl_class(A, C) ), Cs0), ( member(A, As), \+ ccl_adl_class(A, _), \+ ( compound(A), functor(A, _, 1), ccl_use_lit_arg(A) ) -> Cs = ['$any'|Cs0] ; Cs = Cs0 ), Cs \== [] -> ( nb_current('$ccl_adl_seen', S0) -> true ; S0 = [] ), nb_setval('$ccl_adl_seen', [N-L-Cs|S0]) ; true ).
 ccl_adl_class(id(V), C) :- atom(V), catch(ccl_declared(V, T), _, fail), ccl_adl_type_class(T, C).
 ccl_adl_class(call(id(C), _), C) :- atom(C), catch(ccl_tab_find('$ccl_tags', C, _), _, fail).
@@ -3888,7 +3888,8 @@ ccl_line_marker(T) :- sub_atom(T, 0, 2, _, '# '), sub_atom(T, 2, 1, _, D), atom_
 
 %% an #include is resolved and READ as the file is parsed (library(ccl_include)),
 %% so its typedef names are known to the rest of this file
-ccl_external(Env, Env, gnu_asm_file(L, T)) --> ccl_line(L), ccl_asm_word, ccl_asm_quals(Qs), ccl_p('('), ccl_asm_text(T), ccl_p(')'), ccl_p(';'), !, { ccl_asm_file_quals(L, Qs) }.   % GNU's file-scope asm (0.215), before C++'s leading attributes take it
+ccl_external(Env, Env, gnu_asm_file(L, T)) --> ccl_line(L), ccl_asm_word, ccl_p('('), ccl_asm_text(T), ccl_p(')'), ccl_p(';'), !.   % GNU's file-scope asm (0.215), before C++'s leading attributes take it
+ccl_external(Env, Env, gnu_asm_file(L, [])) --> ccl_line(L), ccl_asm_word, { ccl_rc_on }, !, ccl_asm_file_fault.   % ... one with a fault (1.6.218)
 ccl_external(Env0, Env, I) --> ccl_cpp, ccl_not_alignas, { ( ccl_hidden_lead -> true ; nb_setval('$ccl_hidden', no) ) }, ccl_gnu_attr, !, { ( ccl_hidden_now -> nb_setval('$ccl_hidden_lead', yes) ; true ), ccl_run_notes_saved(R), b_setval('$ccl_run_lead', R) }, ccl_external(Env0, Env, I), { nb_setval('$ccl_hidden_lead', no), b_setval('$ccl_run_lead', none) }.   % [[noreturn]] before an item, dropped -- the hidden mark it may set carried into the item (`_LIBCPP_HIDE_FROM_ABI void C<T>::f()' after a template head, 0.113)
 %% ---- C++20 MODULES (0.108) ------------------------------------------------------------------------------------
 %% `export module m;' names the unit's module (and records where it was read, for an importer later in the same run);
@@ -6212,8 +6213,6 @@ ccl_asm_quals([]) --> [].
 ccl_asm_qual(volatile) --> ( ccl_kw(volatile) ; ccl_id('__volatile__') ; ccl_id('__volatile') ), !.
 ccl_asm_qual(inline) --> ( ccl_kw(inline) ; ccl_id('__inline__') ; ccl_id('__inline') ), !.
 ccl_asm_qual(goto) --> ccl_kw(goto), !.
-%% ... each word before a file's asm's `(' means nothing there (1.6.218; clang's err_asm_qualifier_ignored)
-ccl_asm_file_quals(L, Qs) :- nb_getval('$ccl_file', F), forall(member(Q, Qs), ccl_refuse_on(F, L, ['meaningless \'', Q, '\' on asm outside function'])).
 ccl_asm_tail(_, T, basic(T)) --> ccl_p(')'), !.
 ccl_asm_tail(Qs, T, ext(Qs, T, Os, Is, Cs, Ls)) --> ccl_asm_sections(0, [], Ss), ccl_p(')'),
     { ccl_asm_section(1, Ss, Os), ccl_asm_section(2, Ss, Is), ccl_asm_section(3, Ss, Cs), ccl_asm_section(4, Ss, Ls) }.
@@ -6223,10 +6222,10 @@ ccl_asm_section(K, Ss, Items) :- ( memberchk(K-Items0, Ss) -> Items = Items0 ; I
 ccl_asm_items(K, Os) --> { K =< 2 }, !, ccl_asm_operands(Os).
 ccl_asm_items(3, Cs) --> !, ccl_asm_clobbers(Cs).
 ccl_asm_items(_, Ls) --> ccl_asm_labels(Ls).
-ccl_asm_operands([O|Os]) --> ccl_asm_operand(O), !, ( ccl_p(',') -> ccl_asm_operands(Os) ; { Os = [] } ).
+ccl_asm_operands([O|Os]) --> ccl_asm_operand(O), !, ( ccl_p(',') -> ccl_asm_operands(Os), { Os \== [] } ; { Os = [] } ).
 ccl_asm_operands([]) --> [].
 ccl_asm_operand(op(N, C, E)) --> ( ccl_p('['), ccl_id(N0), ccl_p(']') -> { N = N0 } ; { N = '' } ), ccl_asm_text(C0), { atom_codes(C, C0) }, ccl_p('('), ccl_expr(E), ccl_p(')').
-ccl_asm_clobbers([C|Cs]) --> ccl_asm_text(C0), !, { atom_codes(C, C0) }, ( ccl_p(',') -> ccl_asm_clobbers(Cs) ; { Cs = [] } ).
+ccl_asm_clobbers([C|Cs]) --> ccl_asm_text(C0), !, { atom_codes(C, C0) }, ( ccl_p(',') -> ccl_asm_clobbers(Cs), { Cs \== [] } ; { Cs = [] } ).
 ccl_asm_clobbers([]) --> [].
 ccl_asm_labels([L|Ls]) --> ccl_id(L), !, ( ccl_p(',') -> ccl_asm_labels(Ls) ; { Ls = [] } ).
 ccl_asm_labels([]) --> [].
@@ -6270,11 +6269,36 @@ ccl_asm_label_of(S0, S) :- nb_getval('$ccl_file', F),
     ->  ( Cs == [] -> ccl_refuse_on(F, L, ['cannot use an empty string literal in \'asm\'']) ; true ),
         (   S2 = [tok(p, ')', _)|S] -> ( Cs == [] -> true ; atom_codes(Sym, Cs), nb_setval('$ccl_asm', Sym) )
         ;   S2 = [tok(_, _, L2)|_], ccl_refuse_noted_on(F, L2, ['expected \')\''], [n(F, LO, ['to match this \'(\''])]), ccl_asm_label_skip(S2, S) )
-    ;   S1 = [tok(K, _, L)|_], ( K == wstr -> W = 'cannot use wide string literal in \'asm\'' ; memberchk(K, [u8str, u16str, u32str]) -> W = 'cannot use unicode string literal in \'asm\'' ; W = 'expected string literal in \'asm\'' ),
+    ;   S1 = [tok(K, _, L)|_], ccl_asm_str_word(K, 'expected string literal in \'asm\'', W),
         ccl_refuse_on(F, L, [W]), ccl_asm_label_skip(S1, S) ).
 %% ... a block's asm statement, by its qualifier or its operands, is no label: its words are the walk's (1.6.218)
 ccl_asm_stmt_ahead([tok(_, W, _)|_]) :- memberchk(W, [volatile, '__volatile__', '__volatile', goto, inline, '__inline__', '__inline']), !.
 ccl_asm_stmt_ahead([tok(p, '(', _)|S1]) :- ccl_asm_text(_, S1, [tok(p, C, _)|_]), memberchk(C, [':', '::']).
+%% ... a token's word where a string must stand
+ccl_asm_str_word(K, W0, W) :- ( K == wstr -> W = 'cannot use wide string literal in \'asm\'' ; memberchk(K, [u8str, u16str, u32str]) -> W = 'cannot use unicode string literal in \'asm\'' ; W = W0 ).
+%% AN ASM STATEMENT'S FAULT (1.6.218; clang's ParseAsmStatement): `asm int x;' in a C function was built with no word, `asm(3);' a call of an undeclared `asm' too, and a fault among the
+%% operands, `asm("nop" : "=r" x);', was `could not read this item' and took the function's other errors. Each has its word at its token, and the statement ends at its `)', or before the next `;'
+ccl_asm_stmt_fault(empty, S0, S) :- ccl_asm_word(S0, S1), ccl_rc_on, ccl_asm_quals(Qs, S1, S2), S2 = [tok(_, _, L)|_], ( memberchk(goto, Qs) -> M = 4 ; M = 3 ),
+    ( S2 = [tok(p, '(', _)|S3] -> ccl_asm_fault(S3, M, S4) ; ccl_asm_say(L, 'expected \'volatile\', \'inline\', \'goto\', or \'(\''), S4 = S2 ), ccl_asm_label_skip(S4, S5), ( S5 = [tok(p, ';', _)|S] -> true ; S = S5 ).
+ccl_asm_say(L, W) :- nb_getval('$ccl_file', F), ccl_refuse_on(F, L, [W]).
+ccl_asm_fault(S0, M, S) :- ( ccl_asm_text(_, S0, S1) -> ccl_asm_fault_next(S1, 0-M, S) ; ccl_asm_no_text(S0), S = S0 ).
+ccl_asm_no_text([tok(K, _, L)|_]) :- ( ccl_lang(cpp) -> W0 = 'expected string literal or parenthesized constant expression in \'asm\'' ; W0 = 'expected string literal in \'asm\'' ), ccl_asm_str_word(K, W0, W), ccl_asm_say(L, W).
+%% ... the sections after K of them, M at most: the outputs and the inputs, the clobbers and a goto's labels; a statement with none of these faults is left to the walk
+ccl_asm_fault_next([tok(p, ')', _)|_], _, _) :- !, fail.
+ccl_asm_fault_next([tok(p, P, _)|S1], K0-M, S) :- ( P == ':' -> K is K0 + 1 ; P == '::' -> K is K0 + 2 ), K =< M, !, ( S1 = [tok(p, P1, _)|_], memberchk(P1, [':', '::', ')']) -> ccl_asm_fault_next(S1, K-M, S) ; ccl_asm_fault_part(K-M, S1, S) ).
+ccl_asm_fault_next(S, _, S) :- ccl_asm_fault_close(S).
+ccl_asm_fault_close([tok(_, P, L)|_]) :- ( P == ')' -> true ; ccl_asm_say(L, 'expected \')\'') ).
+ccl_asm_fault_part(K-M, S0, S) :- K =:= 3, !, ( ccl_asm_text(_, S0, S1) -> ( S1 = [tok(p, ',', _)|S2] -> ( S2 = [tok(str, _, _)|_] -> ccl_asm_fault_part(K-M, S2, S) ; ccl_asm_no_text(S2), ccl_asm_fault_close(S2), S = S2 ) ; ccl_asm_fault_next(S1, K-M, S) ) ; ccl_asm_fault_next(S0, K-M, S) ).
+ccl_asm_fault_part(K-M, S0, S) :- K =:= 4, !, ( S0 = [tok(id, _, _)|S1] -> ( S1 = [tok(p, ',', _)|S2] -> ccl_asm_fault_part(K-M, S2, S) ; ccl_asm_fault_next(S1, K-M, S) ) ; S0 = [tok(_, _, L)|_], ccl_asm_say(L, 'expected identifier'), S = S0 ).
+ccl_asm_fault_part(_, S0, S) :- S0 = [tok(p, '[', _)|S1], \+ S1 = [tok(id, _, _)|_], !, S1 = [tok(_, _, L), T|_], ccl_asm_say(L, 'expected identifier'), ( T = tok(p, ']', L2) -> ccl_asm_say(L2, 'expected expression') ; true ), S = S1.
+ccl_asm_fault_part(_, S0, S) :- S0 = [tok(p, '[', L), _|S], S = [T|_], T = tok(_, W, L2), \+ ( T = tok(p, W, _), W == ']' ), !, nb_getval('$ccl_file', F), ccl_refuse_noted_on(F, L2, ['expected \']\''], [n(F, L, ['to match this \'[\''])]), ccl_asm_no_text([tok(p, W, L2)]).
+ccl_asm_fault_part(KM, S0, S) :- ( S0 = [tok(p, '[', _), _, _|S1] -> true ; S1 = S0 ),
+    (   \+ ccl_asm_text(_, S1, _) -> ccl_asm_no_text(S1), S = S1
+    ;   ccl_asm_text(_, S1, S2), ( S2 = [tok(p, '(', _)|S3] -> ccl_expr(_, S3, [tok(p, ')', _)|S4]), ( S4 = [tok(p, ',', _)|S5] -> ccl_asm_fault_part(KM, S5, S) ; ccl_asm_fault_next(S4, KM, S) ) ; S2 = [tok(_, _, L)|_], ccl_asm_say(L, 'expected \'(\' after \'asm operand\''), S = S2 ) ).
+%% ... AND A FILE'S (clang's ParseAsmStatement's other half): a qualifier means nothing there, and its `;' is asked at its last token's line
+ccl_asm_file_fault(S0, S) :- S0 = [tok(_, _, L)|_], ( ccl_asm_qual(Q, S0, S1) -> atomic_list_concat(['meaningless \'', Q, '\' on asm outside function'], W), ccl_asm_say(L, W) ; S1 = S0 ), S1 = [tok(_, _, L1)|_],
+    ( S1 = [tok(p, '(', _)|S3], ccl_asm_text(_, S3, [tok(p, ')', _)|S2]) -> true ; S1 = [tok(p, '(', _)|_] -> ccl_asm_label_of(S1, S2), nb_setval('$ccl_asm', none) ; ccl_asm_say(L1, 'expected \'(\' after \'asm\''), S2 = S1 ),
+    ( S2 = [tok(p, ';', _)|S] -> true ; S = S2, ( S0 == S -> Lz = L ; append(Us, S, S0), last(Us, tok(_, _, Lz)) ), ccl_asm_say(Lz, 'expected \';\' after top-level asm block') ).
 ccl_asm_label_skip([], []).
 ccl_asm_label_skip([T|Ts], S) :- ( T = tok(p, ')', _) -> S = Ts ; T = tok(p, ';', _) -> S = [T|Ts] ; T = tok(p, '(', _) -> ccl_asm_label_skip(Ts, S1), ccl_asm_label_skip(S1, S) ; ccl_asm_label_skip(Ts, S) ).
 ccl_skip_attr --> ccl_p(']'), ccl_p(']'), !.
@@ -9205,7 +9229,7 @@ ccl_block_items(Env0, Items) --> ccl_line(L0), { ccl_stmt_line_now(O), b_setval(
 ccl_block_items(_, []) --> [].
 ccl_block_item(Env, Env, directive(L, Text)) --> [tok(pp, Text, L)], { \+ ccl_include_spec(Text, _) }, !.   % an #include in a block is its file's text, which a raw read does not hold: the read stops (0.310), where its statements were dropped
 ccl_block_item(Env, Env, S) --> ccl_gnu_asm_stmt(S), !.   % GNU's asm statement (0.215), before a declaration's attributes take it
-ccl_block_item(_, _, _) --> ccl_asm_word, \+ ccl_peek(p, '('), !, { fail }.   % ... and one with no `(' is no label of a declaration (1.6.218): `asm int x;' in a C function was built with no word, its error lost with the statement; the walk names it (dr_syn_no_block/5)
+ccl_block_item(Env, Env, S) --> ccl_asm_stmt_fault(S), !.   % ... nor one with a fault, whose word was said and the statement read as a call of `asm', or lost with its function (1.6.218)
 ccl_block_item(Env0, Env, I) --> ccl_cpp, ccl_id('__extension__'), ccl_peek(kw, using), !, ccl_block_item(Env0, Env, I).   % `__extension__ using T = ...;' (0.136): the word before a declaration is dropped, as before an expression (libc++ 21's linear_congruential_engine)
 ccl_block_item(Env, Env, '$splice'(Ds)) --> ccl_line(L), ccl_p('{'), ccl_pattern(P), ccl_p('}'), ccl_p(':='), !, ccl_expr(E), ccl_p(';'), { ccl_destructure(L, P, E, Ds) }.
 ccl_block_item(Env, Env, D) --> ccl_line(L), ccl_id(N), ccl_p(':='), !, { ccl_own_not(N) }, ccl_expr(E0), ccl_tie_name(Y), ccl_p(';'), { ccl_lit_resolve(E0, none, E), ccl_infer_decl(L, N, E, Y, D0), ccl_note_item(D0), ccl_autodrop_decl(D0, D) }.
@@ -9470,6 +9494,7 @@ ccl_unseq_asked(S) :- compound(S), \+ nb_current('$ccl_lib_unit', yes), functor(
 ccl_held_here(Ws, L, S0) :- nb_current('$ccl_file', F), atom(F), \+ catch(ir_hdr_lib_path(F), _, fail), ccl_held_put(Ws, F, L, S0, 50).
 ccl_statement_(Env, S) --> ccl_compound(Env, S), !.
 ccl_statement_(_, S) --> ccl_gnu_asm_stmt(S), !.
+ccl_statement_(_, S) --> ccl_asm_stmt_fault(S), !.
 ccl_statement_(_, static_assert(L, E, M)) --> ccl_cpp, ccl_line(L), ccl_word(static_assert), !, ccl_static_assert(L, E, M).
 ccl_statement_(_, assume(L, E)) --> ccl_cpp, ccl_line(L), ccl_p('['), ccl_p('['), ccl_id(assume), !, ccl_p('('), ccl_expr(E), ccl_p(')'), ccl_p(']'), ccl_p(']'), ccl_p(';').   % C++23: [[assume(e)]]; is a statement of its own, told to LLVM
 ccl_statement_(Env, S) --> ccl_gnu_stmt_ahead(NL), { integer(NL) }, !, ccl_gnu_stmt_lists(_), { ccl_say_note(NL, 'expected identifier or \'(\'', error, []) }, ccl_statement(Env, S).   % a declaration of no type: clang's error, and the statement read on
