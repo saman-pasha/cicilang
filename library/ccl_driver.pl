@@ -4156,12 +4156,13 @@ dr_deprecated_place_([w(deprecated(cpp(Sh, N), M, DL), P, L)|Ws0], F, Seen, Out)
     ( P == none -> FW = F ; FW = P ), append(Os, Out1, Out), dr_deprecated_place_(Ws0, F, [k(FW, L, N)|Seen], Out1).
 dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- X = at(DL, NN, pos(Path)), !, ( catch(dr_deprecated_file(F, NN, DL, member, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),   % a member given a value by its place: the item's own line
     ( catch(dr_dep_item_line(FW, L, Path, L0), _, fail) -> L1 = L0 ; L1 = L ), Out = [w(deprecated(N, M, X, NF), P, L1)|Out1], dr_deprecated_place_(Ws0, F, Seen, Out1).
+dr_deprecated_place_([w(deprecated(_, _, at(DL, NN, tag)), P, L)|Ws0], F, Seen, Out) :- dr_dep_early(F, P, NN, DL, L), !, dr_deprecated_place_(Ws0, F, Seen, Out).
 dr_deprecated_place_([w(deprecated(N, M, X), P, L)|Ws0], F, Seen, Out) :- !, ( X = at(DL, NN, K) -> true ; DL = X, NN = N, K = top ),
     ( catch(dr_deprecated_file(F, NN, DL, K, NF0), _, fail) -> NF = NF0 ; NF = F ), ( P == none -> FW = F ; FW = P ),
     findall(x, member(k(FW, L, N), Seen), Xs), length(Xs, K0), Kth is K0 + 1,
     ( catch(dr_dep_occs(FW, L, N, Occs), _, fail) -> true ; Occs = [] ), length(Occs, NO),
     (   NO =:= 0 -> ( catch(dr_dep_macro(FW, L, N, Kth, ML, Note), _, fail) -> Out = [w(deprecated(N, M, X, mac(NF, Note)), P, ML)|Out1] ; Out = [w(deprecated(N, M, X, NF), P, L)|Out1] )
-    ;   Kth =< NO -> nth1(Kth, Occs, I1-L1), dr_dep_said(L1, N, M, X, NF, P, W1), ( nb_current('$dr_dep_pos', Ps0) -> true ; Ps0 = [] ), nb_setval('$dr_dep_pos', [p(W1, s(FW, L), I1)|Ps0]), Out = [W1|Out1]
+    ;   Kth =< NO -> nth1(Kth, Occs, I1-L1), dr_dep_said(L1, N, M, X, NF, P, W1), ( nb_current('$dr_dep_pos', Ps0) -> true ; Ps0 = [] ), ( K == member, ccl_lang(c), catch(dr_dep_desig(FW, L, I1, I2), _, fail) -> true ; I2 = I1 ), nb_setval('$dr_dep_pos', [p(W1, s(FW, L), I2)|Ps0]), Out = [W1|Out1]
     ;   K == typedef -> Out = Out1
     ;   last(Occs, _-L1), dr_dep_said(L1, N, M, X, NF, P, W1), Out = [W1|Out1] ),
     dr_deprecated_place_(Ws0, F, [k(FW, L, N)|Seen], Out1).
@@ -4188,6 +4189,9 @@ dr_dep_pre_([d(N, M, L, LN)|Us], F, Ws0, Ws) :- ( catch(ir_dep_named(N), _, fail
 dr_dep_pre_([_|Us], F, Ws0, Ws) :- dr_dep_pre_(Us, F, Ws0, Ws).
 dr_dep_in([W|Ws], L, X, [W|Rs]) :- W = w(_, _, LW), integer(LW), LW > L, !, dr_dep_in(Ws, L, X, Rs).
 dr_dep_in(Ws, _, X, [X|Ws]).
+%% ... a tag's use before the declaration that has the attribute, in the file that has it, is none of it (1.6.214): `struct S; void f(struct S *); struct
+%% __attribute__((deprecated)) S { int a; };'; a tag of a header, whose lines are its own, is held to the header's uses alone
+dr_dep_early(F, P, N, DL, L) :- ccl_lang(c), atom(N), integer(L), integer(DL), L > 0, L < DL, ( P == none -> FW = F ; FW = P ), catch(dr_deprecated_file(F, N, DL, tag, NF), _, fail), NF == FW, !.
 dr_dep_unwritten(N, P, F, L) :- atom(N), catch('$cpp_dep_base'(N), _, fail), ( P == none -> FW = F ; FW = P ), catch(dr_dep_occs(FW, L, N, []), _, fail), dr_dep_stmt(FW, L, Span), \+ ( member(tok(id, Mc, _), Span), ( catch(pp_macro(Mc, _, _), _, fail) ; catch(dr_fn_macro(Mc, _, _), _, fail) ) ).
 dr_deprecated_file(F, N, DL, K, NF) :- member(Word, [yes, no]),
     (   NF = F, dr_tok_file(F, Ts)
@@ -4228,6 +4232,21 @@ dr_top_id([tok(id, N, LN)|_], 0, N, DL) :- abs(LN - DL) =< 3, !.
 dr_top_id([tok(_, extern, _), tok(str, _, _), tok(p, '{', _)|Ts], D, N, DL) :- !, dr_top_id(Ts, D, N, DL).   % a linkage specification's brace is no scope (1.6.170): a header's `extern "C" {' put every name of it in a brace, and its notes were said in the file that used the name
 dr_top_id([T|Ts], D, N, DL) :- ( T = tok(p, '{', _) -> D1 is D + 1 ; T = tok(p, '}', _) -> D1 is max(0, D - 1) ; D1 = D ), dr_top_id(Ts, D1, N, DL).
 dr_dep_occs(F, L, N, Occs) :- dr_dep_stmt(F, L, Span), nb_setval('$dr_xfile', F), ( catch(dr_xtoks(Span, [], Xs), _, fail) -> true ; Xs = Span ), findall(I-LT, nth1(I, Xs, tok(id, N, LT)), Occs).
+%% ... A DESIGNATED MEMBER'S WORD IS SAID WHERE ITS LIST ENDS (1.6.214; clang's InitListChecker, which walks the whole list once it is read): `struct S t = { .a = 1,
+%% .b = E2 };' is E2's word and then b's. The place is the end of the outermost list that holds the designator, a compound literal's its own
+dr_dep_desig(F, L, I, J) :- dr_dep_stmt(F, L, Span), ( catch(dr_xtoks(Span, [], Xs), _, fail) -> true ; Xs = Span ), I0 is I - 1, length(Pre, I0), append(Pre, _, Xs), reverse(Pre, Rev), dr_dep_desig_at(Rev), dr_dep_openers(Pre, 1, none, [], [o('{', B, Pv)|Os]), dr_dep_list_open(Os, B, Pv, B1), append(P1, R, Xs), length(P1, B1), !, dr_dep_list_close(R, B1, 0, J).
+%% ... `.b' after a `{', a `,', another designator's name or its bracket
+dr_dep_desig_at([tok(p, '.', _), T|R]) :- ( T = tok(p, X, _), memberchk(X, ['{', ',']) -> true ; T = tok(id, _, _) -> dr_dep_desig_at(R) ; T = tok(p, ']', _), dr_dep_index(R, 0, R1), ( R1 = [tok(p, X1, _)|_], memberchk(X1, ['{', ',']) -> true ; R1 = [tok(p, ']', _)|_] -> dr_dep_desig_at([tok(p, '.', 0)|R1]) ; R1 = [tok(id, _, _)|R2] -> dr_dep_desig_at(R2) ) ), !.
+dr_dep_index([tok(p, '[', _)|R], 0, R) :- !.
+dr_dep_index([tok(p, X, _)|R0], D, R) :- memberchk(X, [']', '[']), !, ( X == ']' -> D1 is D + 1 ; D1 is D - 1 ), dr_dep_index(R0, D1, R).
+dr_dep_index([_|R0], D, R) :- dr_dep_index(R0, D, R).
+%% ... the brackets that are open there, the innermost first, o(Bracket, Place, the token before it)
+dr_dep_openers([], _, _, Os, Os).
+dr_dep_openers([T|Ts], I, Pv, Os0, Os) :- ( T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> Os1 = [o(X, I, Pv)|Os0] ; T = tok(p, X, _), memberchk(X, [')', ']', '}']), Os0 = [_|Os2] -> Os1 = Os2 ; Os1 = Os0 ), I1 is I + 1, dr_dep_openers(Ts, I1, T, Os1, Os).
+dr_dep_list_open(_, B, tok(p, ')', _), B) :- !.
+dr_dep_list_open([o('{', B1, Pv1)|Os], _, Pv, B) :- Pv = tok(p, X, _), memberchk(X, ['{', ',', '=']), !, dr_dep_list_open(Os, B1, Pv1, B).
+dr_dep_list_open(_, B, _, B).
+dr_dep_list_close([T|Ts], I, D, J) :- I1 is I + 1, ( T = tok(p, X, _), memberchk(X, ['(', '[', '{']) -> D1 is D + 1 ; T = tok(p, X, _), memberchk(X, [')', ']', '}']) -> D1 is D - 1 ; D1 = D ), ( D1 < 0 -> J = I1 ; dr_dep_list_close(Ts, I1, D1, J) ).
 %% ... A NAME THAT A MACRO WRITES BESIDE THE SAME NAME (1.6.196): the statement's tokens have the macros' bodies in place, and a name in a
 %% body has the macro's note, `CALL + f()' over `#define CALL f()' at its first; the note was said only where no token of the
 %% statement wrote the name
@@ -6433,7 +6452,7 @@ dr_uattr_scan_([], _, _, _, []) :- !.
 dr_uattr_scan_([tok(id, A, _), tok(p, '(', _), tok(p, '(', _)|Ts], Local, Marks, Kept0, [ws(Id, K, I, Tagged)|Es]) :- memberchk(A, ['__attribute__', '__attribute']), dr_uattr_take(Ts, 0, In, Rest), !,
     ( Marks = [In0-m(Sub0, Id0, K0, I0, G0)|Marks1], In0 == In -> Sub = Sub0, Id = Id0, K = K0, I = I0, G = G0 ; Sub = none, Id = none, K = 1, I = 0, G = no, Marks1 = Marks ),   % the list of a declaration whose subject the walk told
     dr_uattr_kept_in(Kept0, Id, I, Ks0),                                                                                                                                   % ... and the attributes that its earlier lists gave it
-    dr_uattr_cur(Sub, Id, I), ( Rest = [_|Rest1], dr_uattr_lists(Rest1, _, Rest2), dr_uattr_alone(Rest2) -> nb_setval('$dr_uattr_alone', yes) ; nb_setval('$dr_uattr_alone', no) ),
+    dr_uattr_cur(Sub, Id, I), ( Rest = [_|Rest1], dr_uattr_lists(Rest1, _, Rest2), ( dr_uattr_alone(Rest2) -> true ; Rest2 = [tok(p, ';', _)|_], nb_current('$dr_uattr_after', spec) ) -> nb_setval('$dr_uattr_alone', yes) ; nb_setval('$dr_uattr_alone', no) ),
     dr_uattr_inner(Local, In, XIn), dr_uattr_gitems(XIn, Items), dr_uattr_subj_words(Sub, dr_uattr_item_words(Items, G), Ks0, Ks, Tagged),
     dr_uattr_kept_out(Kept0, Id, I, Ks, Kept), dr_uattr_scan_(Rest, Local, Marks1, Kept, Es).
 dr_uattr_scan_([tok(p, '[', _), tok(p, '[', _)|Ts], Local, Marks, Kept0, [ws(Id, K, I, Ws0)|Es]) :- dr_uattr_close(Ts, 0, In, Rest), !,
@@ -6444,7 +6463,7 @@ dr_uattr_scan_([tok(p, '[', _), tok(p, '[', _)|Ts], Local, Marks, Kept0, [ws(Id,
     ;   memberchk(Sub-Mw, [misplaced-'misplaced attributes; expected attributes here', noplace-'an attribute list cannot appear here']), In = [tok(_, _, LT)|_] -> dr_uattr_emit(Mw, error, LT, X0), Ws0 = [s(X0)], Ks = Ks0
     ;   ( dr_uattr_blist(XIn, Is) -> true ; Is = [] ), dr_uattr_subj_words(Sub, dr_uattr_bwords(Is), Ks0, Ks, Ws0) ),
     ( Id == none -> Kept = Kept0 ; dr_uattr_kept_out(Kept0, Id, I, Ks, Kept) ), dr_uattr_scan_(Rest, Local, Marks1, Kept, Es).
-dr_uattr_scan_([T|Ts], Local, Marks, Kept, Es) :- ( ( T = tok(p, '}', _) ; T = tok(kw, KW, _), memberchk(KW, [struct, union, enum, class]) ) -> nb_setval('$dr_uattr_after', yes) ; nb_current('$dr_uattr_after', yes) -> nb_setval('$dr_uattr_after', no) ; true ), dr_uattr_brace_note(T), dr_uattr_scan_(Ts, Local, Marks, Kept, Es).
+dr_uattr_scan_([T|Ts], Local, Marks, Kept, Es) :- ( ( T = tok(p, '}', _) ; T = tok(kw, KW, _), memberchk(KW, [struct, union, enum, class]) ) -> nb_setval('$dr_uattr_after', yes) ; nb_current('$dr_uattr_after', Af), Af \== no -> ( T = tok(_, SW, _), memberchk(SW, [const, volatile, static, extern, register, '_Thread_local', '__thread']) -> nb_setval('$dr_uattr_after', spec) ; nb_setval('$dr_uattr_after', no) ) ; true ), dr_uattr_brace_note(T), dr_uattr_scan_(Ts, Local, Marks, Kept, Es).
 %% ... by the subject; a list before declarators of two subjects, `__attribute__((packed)) int f(int), v;', has each one's words
 %% (1.6.196, mix(Subjects))
 dr_uattr_subj_words(mix(Subs), G, Ks0, Ks, Ts) :- !, findall(Ks1-Ts1, ( nth1(J, Subs, Sub), dr_uattr_mix_fi(J), dr_uattr_subj_words(Sub, G, Ks0, Ks1, Ts0), findall(T, ( member(T0, Ts0), ( T0 = p(_) -> J =:= 1, T = T0 ; T0 = d(_, _) -> T = T0 ; T0 =.. [_, X], T = d(J, X) ) ), Ts1) ), KTs),
@@ -6839,7 +6858,8 @@ dr_target_feature(F) :- memberchk(F, [sse4, egpr, ndd, zu, nf, ppx, push2pop2, c
 dr_target_feature(F) :- F \== '', \+ memberchk(F, ['apx-inline-asm-use-gpr32', 'lvi-cfi', 'lvi-hardening', retpoline, 'retpoline-external-thunk', seses, 'speculative-load-hardening', vzeroupper]), ensure_loaded(library(ccl_cpuflags)), atom_concat('-m', F, Fl), catch(ccl_cpu_flag(x86_64, Fl, _), _, fail), !.
 %% ... GNU'S `packed' WHERE IT PACKS NOTHING (1.6.124; clang's handlePackedAttr): `'packed' attribute ignored' of each declarator of
 %% objects, functions, typedefs and parameters, and of a member of a character's type `... ignored for field of type 'char''; a
-%% list whose subject is not told says it once, but after a body or a key and in a record, whose it is or whose member's
+%% list whose subject is not told says it once, but after a body, its own specifiers too (1.6.214, `struct Y { char c; } const
+%% __attribute__((packed));'), or a key and in a record, whose it is or whose member's
 %% ('$dr_uattr_after', '$dr_uattr_depth'). It was one walk's of its own that knew no declarators (dr_ign_scan/3)
 dr_uattr_packed(Sub, W, b, LT, Ts) :- atom(W), dr_attr_name_norm(g, W, packed), \+ sub_atom(W, 0, _, _, 'gnu::'),
     (   Sub = fptr(member, _) -> Ts = []

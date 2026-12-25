@@ -28,6 +28,14 @@ attrscope|w|attrscope3.cpp|-ferror-limit=0
 cmdfirst|w|cmdfirst.c|-DN=1 -DM=1 -DN=3
 cmdfirst|w|cmdfirst2.cpp|-DN=1 -DM=1 -DN=3
 flagnear|w|flagnear.c|--define-macr=N --asemble -stdlb=x -mappletvos-version-mi=16 -fxyzzy=3 -falign-functons -falign-functons=
+weak|w|weakdefs.c|
+weak|r|weakown.c|
+weak|w|weakvalue.c|
+packs|w|packafter.c|
+blocks|w|constblock.c|-fblocks
+notes|w|parendecl.c|
+deprecated|w|depdesig.c|
+deprecated|w|depsteps.c|
 convs|r|explicittmpl.cpp|
 oolnames|r|oolnames1.cpp|
 oolnames|w|oolnames2.cpp|

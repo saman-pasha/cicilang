@@ -17,4 +17,6 @@ template <class T> struct U2 { typedef T ut; };
 template <class T> struct Z { struct Jn : U2<int> { int m(); }; template <class U> struct Kn { typedef U ku; T m(); }; };
 template <class T> int Z<T>::Jn::m() { ut x = 1; return x; }
 template <class T> template <class U> T Z<T>::Kn<U>::m() { ku x = 1; return x; }
+template <class T> struct Y : U2<int> { int m(); };
+template <class T> int Y<T>::m() { ut x = 1; return x; }
 int main() { Q<int> q; return q.o(0); }
