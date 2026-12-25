@@ -5304,7 +5304,7 @@ dr_tokens_on([C|Cs], L, [tok(other, C, L)|Ts]) :- ( memberchk(C, [0'", 0'']) -> 
     atom_codes(A, Cs1), ( ccl_lex_atom(A, L, Ts1, Rest) -> true ; Ts1 = [], Rest = [] ), ( Rest == [] -> Ts = Ts1 ; ccl_line_of(Cs1, Rest, N), L1 is L + N - 1, dr_tokens_on(Rest, L1, Ts2), append(Ts1, Ts2, Ts) ).
 %% ... the file's text less each literal that its line leaves open ('$pp_open_quotes', pp_stray/4): the raw lexer took the lines up to the
 %% next quote as its text. Its trigraphs are the characters that phase 1 makes of them (1.6.210): `??=include <stdio.h>' was a chained comparison of an `include'
-dr_file_codes(F, Cs) :- read_file_to_codes(F, Cs9), ( nb_current('$ccl_trigraphs', Tri) -> true ; Tri = no ), pp_trigraphs(Tri, Cs9, Cs0), ( nb_current('$pp_open_quotes', Qs), memberchk(F-_, Qs) -> atom_codes(A, Cs0), atomic_list_concat(As, '\n', A), dr_cut_quotes(As, 1, F, Qs, Bs), atomic_list_concat(Bs, '\n', B), atom_codes(B, Cs) ; Cs = Cs0 ).
+dr_file_codes(F, Cs) :- read_file_to_codes(F, Cs9), ( nb_current('$ccl_trigraphs', Tri) -> true ; Tri = no ), pp_trigraphs(Tri, Cs9, Cs8), pp_dir_comments(Cs8, Cs0), ( nb_current('$pp_open_quotes', Qs), memberchk(F-_, Qs) -> atom_codes(A, Cs0), atomic_list_concat(As, '\n', A), dr_cut_quotes(As, 1, F, Qs, Bs), atomic_list_concat(Bs, '\n', B), atom_codes(B, Cs) ; Cs = Cs0 ).
 dr_cut_quotes([], _, _, _, []).
 dr_cut_quotes([A|As], L, F, Qs, [B|Bs]) :- ( memberchk(F-L, Qs), atom_codes(A, Cs), pp_open_quote(Cs, none, Cs1, _) -> atom_codes(B, Cs1) ; B = A ), L1 is L + 1, dr_cut_quotes(As, L1, F, Qs, Bs).
 dr_line_rest([], []).

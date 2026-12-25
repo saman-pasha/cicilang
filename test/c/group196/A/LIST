@@ -271,3 +271,6 @@ srcline|r|srcln5.cpp|-std=c++20
 assume|w|assume1.c|
 assume|w|assume2.c|
 assume|r|assume3.cpp|
+dircomment|r|dircmt1.c|
+dircomment|r|dircmt2.c|
+dircomment|r|dircmt3.cpp|

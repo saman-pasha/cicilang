@@ -821,7 +821,7 @@ pp_source(Path, Lines) :-
     ( nb_current('$ccl_trigraphs', yes) -> Tri = yes, KP = '$pp_srct:' ; Tri = no, KP = '$pp_src:' ),
     atom_concat(KP, Path, K),
     (   nb_current(K, L0), L0 \== none -> Lines = L0
-    ;   ( catch(read_file_to_codes(Path, Codes0), _, fail) -> pp_trigraphs(Tri, Codes0, Codes), atom_codes(A, Codes), atomic_list_concat(Phys, '\n', A), nb_setval('$pp_cmt_open', none), pp_lines(Phys, 1, out, Lines1), nb_getval('$pp_cmt_open', CO), atom_concat('$pp_cmt:', Path, KC), nb_setval(KC, CO) ; Lines1 = [] ),
+    ;   ( catch(read_file_to_codes(Path, Codes0), _, fail) -> pp_trigraphs(Tri, Codes0, Codes1), pp_dir_comments(Codes1, Codes), atom_codes(A, Codes), atomic_list_concat(Phys, '\n', A), nb_setval('$pp_cmt_open', none), pp_lines(Phys, 1, out, Lines1), nb_getval('$pp_cmt_open', CO), atom_concat('$pp_cmt:', Path, KC), nb_setval(KC, CO) ; Lines1 = [] ),
         pp_preincludes(Path, Pre), append(Pre, Lines1, Lines),   % -include's files ahead of the command's file (1.6.177)
         nb_setval(K, Lines) ).
 %% -include FILE (1.6.177; clang's InitPreprocessor AddImplicitInclude): an `#include "FILE"' ahead of the file that the command
@@ -849,6 +849,22 @@ pp_trigraph(60, 123).    % ??<  {
 pp_trigraph(33, 124).    % ??!  |
 pp_trigraph(62, 125).    % ??>  }
 pp_trigraph(45, 126).    % ??-  ~
+%% A COMMENT THAT GOES ON OVER THE LINES IN A DIRECTIVE IS THE DIRECTIVE'S (1.6.218; C17 5.1.1.2/1.3, a comment is one space before the
+%% directives run): `#define TWO 2 /* it's */ + 0 /* don't', then `do it */ + 1' is TWO's body to the second line's end, which was `could not read
+%% this item', the text after the comment read as the file's, and the raw lexer, which ended the directive at its first line, read the
+%% comment's own words as tokens: perl's `#define GV_ADD 0x01 /* ... so don't try to free what's there. */' said the words of a character
+%% literal. Each such line has the backslash that joins it to the next, before either reads it
+pp_dir_comments(Cs0, Cs) :- memberchk(42, Cs0), memberchk(35, Cs0), atom_codes(A, Cs0), atomic_list_concat(Ls, '\n', A), pp_dc_any(Ls), !, pp_dc_lines(Ls, out, Ls1), !, atomic_list_concat(Ls1, '\n', A1), atom_codes(A1, Cs).
+pp_dir_comments(Cs, Cs).
+pp_dc_any([L|Ls]) :- ( pp_dc_open(L) -> true ; pp_dc_any(Ls) ).
+pp_dc_open(L) :- atomic_list_concat([P, _|Ps], '/*', L), pp_dc_hash(P), last([_|Ps], Q0), ( Ps == [] -> atomic_list_concat([_, Q], '/*', L) ; Q = Q0 ), \+ sub_atom(Q, _, 2, _, '*/').
+pp_dc_hash(P) :- atom_codes(P, Cs), pp_ws(Cs, R), pp_hash_intro(R, _).
+pp_dc_lines([], _, []).
+pp_dc_lines([L|Ls], out, Out) :- pp_raw_join(L, Ls, _, Rest, K), !, length(Pre, K), append(Pre, Rest, Ls), append([L|Pre], Out1, Out), pp_dc_lines(Rest, out, Out1).   % C++'s raw string over lines, whose `#' begins no directive
+pp_dc_lines([L|Ls], out, [L1|Ls1]) :- !, atom_codes(L, Cs), ( memberchk(47, Cs) -> pp_clean(Cs, _, St0) ; St0 = out ),
+    ( St0 == in, pp_ws(Cs, R), pp_hash_intro(R, _), Ls \== [] -> St = dir, pp_dc_joined(L, L1) ; St = St0, L1 = L ), pp_dc_lines(Ls, St, Ls1).
+pp_dc_lines([L|Ls], St0, [L1|Ls1]) :- atom_codes(L, Cs), ( pp_close(Cs, R) -> pp_clean(R, _, St1), ( St1 == in -> St = St0 ; St = out ) ; St = St0 ), ( St == dir, Ls \== [] -> pp_dc_joined(L, L1) ; L1 = L ), pp_dc_lines(Ls, St, Ls1).
+pp_dc_joined(L, L1) :- ( pp_ends_backslash(L) -> L1 = L ; atom_concat(L, '\\', L1) ).
 pp_lines([], _, St, []) :- ( St == in, nb_current('$pp_cmt_line', L0) -> nb_setval('$pp_cmt_open', L0) ; true ).   % a comment that the file's end leaves open, kept by the file's lines (1.6.85, pp_cond_end/0)
 pp_lines([P|Ps], N, in, Lines) :- !,                                              % inside a block comment: to its end
     (   atom_codes(P, Cs), pp_close(Cs, R1) -> atom_codes(Rest, R1), pp_lines([Rest|Ps], N, out, Lines)
