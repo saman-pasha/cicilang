@@ -1375,6 +1375,7 @@ ir_ut_outer(base(_, [typedef(N)]), N) :- atom(N), !.
 ir_ut_outer(member(_, _, _), _) :- !, fail.
 ir_ut_outer(T, N) :- compound(T), T =.. [_|As], member(A, As), ir_ut_outer(A, N).
 ir_ut_known(_, _, _, N, _) :- catch(ccl_resolve_type(base([], [typedef(N)]), R), _, fail), R \= base(_, [typedef(_)]), !.
+ir_ut_known(_, _, _, N, _) :- catch(ccl_typedef_of(N, T), _, fail), T \= base(_, [typedef(N)]), !.   % (1.6.214) a typedef of a name that names no type is a type, clang's int: `typedef Unk T; T y;' has one error
 ir_ut_known(P, Fn, L, N, K) :- ( K == use -> W = undeclared_use(N) ; W = unknown_type(N) ),
     ( nb_current('$ir_ut_scan', Ss), is_list(Ss) -> nb_setval('$ir_ut_scan', [u(P, Fn, L, W)|Ss]) ; ( P == none -> true ; nb_setval('$ir_fail_file', P) ), throw(error(not_lowered(W), where(Fn, line(L)))) ).
 %% a scan's names joined to the walk's: each name of a line as often as the scan that holds it most
@@ -1628,17 +1629,18 @@ ir_label_addr_text(N, V) :- nb_getval('$ir_fn', F), ir_fn_sym(F, Sym), ir_reg_na
 %% frames that both stand in hold the same count at the two, and a frame that the jump leaves or enters holds none. A defer
 %% pending at the goto and at every label alike runs at the scope's exit after the jump as before it: `defer(p) { free(p);
 %% } goto *tab[i]; one: ... two: ...' in one block was refused, as every computed goto beside a defer was. A label in the
-%% scope of an array of no constant bound stays refused
+%% scope of an array of no constant bound is the check's where a build goes on (1.6.214, ck_gs_vms/4), which refuses the jump into it alone
 ir_igoto_scope(Ln) :- ir_jump_sig(S), ( nb_current('$ir_alabel_sigs', Ls) -> true ; Ls = [] ),
-    ( member(LS, Ls), \+ ir_sig_agree(S, LS) -> ir_fail(igoto_scope) ; true ),
+    ( member(LS, Ls), \+ ir_sig_agree(S, LS) -> ir_igoto_refused ; true ),
     ( nb_current('$ir_igoto_sigs', Gs) -> true ; Gs = [] ), nb_setval('$ir_igoto_sigs', [Ln-S|Gs]).
 ir_addr_label_check(L) :- nb_current('$ir_addr_labels', Ns), memberchk(L, Ns), !,
-    ( ir_vla_counts(Vs), member(V, Vs), V > 0 -> S = bad ; ir_jump_sig(S) ),
+    ( \+ ir_rc_on, ir_vla_counts(Vs), member(V, Vs), V > 0 -> S = bad ; ir_jump_sig(S) ),
     ( nb_current('$ir_alabel_sigs', Ls) -> true ; Ls = [] ), nb_setval('$ir_alabel_sigs', [S|Ls]),
     (   memberchk(S, Ls) -> true   % a second label of one scope is one target of clang's (1.6.207): the build that goes on said the goto's error for each
     ;   ( nb_current('$ir_igoto_sigs', Gs0) -> reverse(Gs0, Gs) ; Gs = [] ),
-        ( member(GL-GS, Gs), \+ ir_sig_agree(GS, S) -> ir_line(GL), ir_fail(igoto_scope) ; true ) ).
+        ( member(GL-GS, Gs), \+ ir_sig_agree(GS, S) -> ir_line(GL), ir_igoto_refused ; true ) ).
 ir_addr_label_check(_).
+ir_igoto_refused :- ( ir_jump_said -> true ; ir_fail(igoto_scope) ).
 ir_jump_sig(sig(P, Cs)) :- ir_bpath_root(P), ir_defer_counts(Cs0), reverse(Cs0, Cs).
 ir_defer_counts(Ns) :- nb_getval('$ir_defers', D), findall(N, ( member(F, D), ccl_fr_list(F, L), length(L, N) ), Ns).
 ir_sig_agree(sig(GP, GC), sig(LP, LC)) :- ir_common_prefix(GP, LP, CP), length(CP, NC), K is NC + 1,
@@ -1670,8 +1672,11 @@ ir_fwd_check(L, LP, Counts, Vlas) :- ( ccl_nm_get('$ir_fwdk', L, K0) -> true ; K
 ir_skip_check(L, Enter, Counts, Vlas, G) :-
     length(EC, Enter), append(EC, [SC|_], Counts), length(EV, Enter), append(EV, [SV|_], Vlas),
     ( member(N, EC), N > 0 -> ir_fail(goto_over_defer(L)) ; true ),
-    ( member(N, EV), N > 0 -> ir_fail(goto_into_vla(L)) ; true ),
-    ( G = GN-GVN -> ( SC > GN -> ir_fail(goto_over_defer(L)) ; true ), ( SV > GVN -> ir_fail(goto_into_vla(L)) ; true ) ; true ).
+    ( member(N, EV), N > 0 -> ir_into_vla(L) ; true ),
+    ( G = GN-GVN -> ( SC > GN -> ir_fail(goto_over_defer(L)) ; true ), ( SV > GVN -> ir_into_vla(L) ; true ) ; true ).
+%% ... a jump that the check said already, with a note of each object that it passes, is said once (1.6.214, ck_gs_vms/4)
+ir_into_vla(L) :- ( ir_jump_said -> true ; ir_fail(goto_into_vla(L)) ).
+ir_jump_said :- ir_rc_on, nb_getval('$ir_line', L), nb_getval('$ir_pend', Es), member(pe(_, _, L, _, error(not_lowered(jump_bypass(_)), _), _), Es), !.
 ir_vla_counts(Vs) :- nb_getval('$ir_env', E), findall(N, ( member(F0, E), ccl_fr_list(F0, F), aggregate_all(count, member(_-loc(_, arr(vla(_), _)), F), N) ), Vs).
 ir_trampolines([], _, _).
 ir_trampolines([fwd(L, G, Ln, GP, D, E, Sc, Tr)|Ts], LP, LL) :- ir_block(G), ir_line(Ln),   % under the goto's tries too (0.201): a destructor of a frame inside a try that the jump leaves throws to that try's handlers
@@ -9068,7 +9073,7 @@ ir_tdef_strip([W|Ws], D, Ds, Out) :- ( W = w('$inst'(X), _, _) -> ( X == off -> 
 %% lambda's end before the first past the lambda's lines, each before those that the holder, or a lambda around it, holds to its own
 %% end ('$ir_wowners' has each placed lambda's word with its lines). A word that no function's lines hold, `$cpp_ginit''s or a lambda's
 %% of a global, goes before the block of the first function after its line
-ir_warn_place(Name, _, New, Old) :- atom(Name), catch('$cpp_dmi_ctor'(Name, _, _), _, fail), !, ( nb_current('$ir_ctor_words', Cs) -> true ; Cs = [] ), nb_setval('$ir_ctor_words', [Name-New|Cs]), nb_setval('$ir_warnings', Old).   % an implicit default constructor's, said at its first use (1.6.196, cpp_dmi_note/5)
+ir_warn_place(Name, _, New, Old) :- atom(Name), catch('$cpp_dmi_ctor'(Name, _, _), _, fail), !, ( nb_current('$ir_ctor_words', Cs) -> true ; Cs = [] ), ( '$cpp_dmi_ctor'(Name, _, inst) -> Es = [], Nw = New ; findall(W, ( member(W, New), W = w(err(_, _), _, _) ), Es), subtract(New, Es, Nw) ), nb_setval('$ir_ctor_words', [Name-Nw|Cs]), append(Es, Old, Ws1), nb_setval('$ir_warnings', Ws1).   % (an error of a member's initializer is the class's, 1.6.214)
 ir_warn_place(Name, _, New, Old) :- ir_lambda_name(Name), New = [_|_], sub_atom(Name, B, _, _, '.op.'), sub_atom(Name, 0, B, _, C), catch('$cpp_lambda_cls'(k(_, _, _, _, _, _, inst(_)), C, _, _, _), _, fail), !,
     ( catch('$cpp_inst_at'(Name, CL, _), _, fail), integer(CL) -> Lo = CL, Hi = CL ; findall(L, member(w(_, _, L), New), Ls), msort(Ls, Os), Os = [Lo|_], last(Os, Hi) ), ( nb_current('$ir_wheld', Hs) -> true ; Hs = [] ), nb_setval('$ir_wheld', [h(New, Lo, Hi)|Hs]), nb_setval('$ir_warnings', Old).
 ir_warn_place(Name, _, New, Old) :- atom(Name), sub_atom(Name, _, _, _, 'tdef.'), !, nb_setval('$ir_tdef_words', New), nb_setval('$ir_warnings', Old).   % a template's own text at its definition (1.6.196, ir_tdefs/0)
@@ -11199,7 +11204,7 @@ ir_switch_open(Is, Cases, D, Sw0) :- ( nb_current('$ir_sw', Sw0) -> true ; Sw0 =
     forall(ck_nested_label(Is, X), ( ( X = case(_, E, _) -> memberchk(case(E, LL), Cases) ; LL = D ), ir_fwd_note(LL, GP) )).
 ir_case_here(L, E) :- nb_current('$ir_sw', [sw(Cases, D)|_]), ( E == default -> LL = D ; memberchk(case(E, LL), Cases) ), !,
     ir_bpath_root(LP), ir_defer_counts(Counts), ir_vla_counts(Vlas),
-    catch(ir_fwd_check(LL, LP, Counts, Vlas), X, ( ir_rc_on, X = error(not_lowered(goto_into_vla(_)), _) -> true ; ir_line(L), ir_fail(jump_bypass(switch)) )), ir_block(LL).   % (a variable-length array's is the check's where a build goes on, with its note: ck_gs_vms/4, 1.6.214)
+    catch(ir_fwd_check(LL, LP, Counts, Vlas), _, ( ir_line(L), ir_fail(jump_bypass(switch)) )), ir_block(LL).
 ir_switch_body([], _, _).
 ir_switch_body([case(L, E, _)|_], _, _) :- \+ ccl_lang(cpp), ir_dep_at(L, ir_dep_case(E)), fail.   % a case label's deprecated names (1.6.125)
 ir_switch_body([case(_, E, S)|Is], Cases, D) :- !, ir_case_from(Cases, E, L, Rest), ir_block(L), ir_switch_body([S|Is], Rest, D).

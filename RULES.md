@@ -29367,7 +29367,7 @@ in the first topic (The ccllib gate).
   `J/sizefault1.cpp`. (1.6.214)
 - A SWITCH'S JUMP PAST A VARIABLY MODIFIED TYPE, `switch (n) { case 1: ; int a[n]; case 2: ; }`, is clang's `cannot jump from
   switch statement to this case label` with the note of each object it passes (`ck_gs_vms/4`; C17 6.8.4.2/2), in C and in C++; it
-  was built, the array's room never made. A goto into one is the lowering's (`goto_into_vla`). Fixtures `J/vlajump1.c`,
+  was built, the array's room never made. Fixtures `J/vlajump1.c`,
   `J/vlajump1.cpp`. (1.6.214)
 - C'S COMPOUND ASSIGNMENT AND STEP ASK THE OPERANDS BEFORE THE PLACE'S CONST (`ir_c_placed/1`, `ir_c_unconst/1`; clang's
   CreateBuiltinBinOp): `s += 1` over a record with a const member is `invalid operands to binary expression`. Fixture
@@ -29383,7 +29383,7 @@ in the first topic (The ccllib gate).
   declaration` where a bound's bracket, an initializer's brace, an attribute's, asm's or a pointer to a function's parentheses end
   it (`dr_syn_declared_end/2`; clang's ParseDeclGroup): `int g[2]` before `int h;` was a syntax error of no word, and all after it
   lost. A typedef with none makes no type of the next declarations' names (`dr_lex_tdecl/5`). Fixtures `J/semitop1.c`,
-  `J/semitop1.cpp`. (1.6.214)
+  `J/semitop1.cpp`, `J/semitop2.c`, `J/semitop2.cpp`. (1.6.214)
 - A FILE'S DECLARATION WHOSE TYPE IS FOLLOWED BY WHAT BEGINS NO DECLARATOR, `T 3;`, `T = 3;`, `struct S !x;`, `T ();`, is
   `expected identifier or '('`, C++'s `expected unqualified-id` (`dr_syn_no_declarator/2`; clang's ParseDirectDeclarator).
   Fixtures `J/nodeclr1.c`, `J/nodeclr1.cpp`. (1.6.214)
@@ -29405,6 +29405,25 @@ in the first topic (The ccllib gate).
 - THE SAFE PART'S WORD STANDS BESIDE CLANG'S IN A FUNCTION THAT HAS AN ERROR ONLY WHERE THE STATEMENT IT NAMES HAS NONE
   (`ir_rc_safe_out/2`, `ir_rc_ungrouped/2`): new memory given to a name that is refused is not leaked by the program. A pointer
   that a parameter initializes in a template's text depends (`cpp_tdef_vars/3`). Fixture `J/safebeside1.cpp`. (1.6.214)
+- A GOTO PAST A VARIABLY MODIFIED TYPE is the check's too, with a note of each object that it passes (`ck_gs_vms/4`; clang's
+  JumpScopeChecker); the lowering's word stands only where the check has none (`ir_jump_said/0`). A goto past a typedef of one
+  was built. A COMPUTED GOTO TO A LABEL IN THE SCOPE OF ONE, from that scope or out of an inner one, is valid and was refused;
+  into it, it is `cannot jump from this indirect goto statement`. A variable of GCC's cleanup has one note (`ck_gs_cleaned/1`).
+  Fixtures `J/gotovla1.c`, `J/gotovla1.cpp`, `J/selabel1.c`. (1.6.214)
+- A STATEMENT EXPRESSION WHOSE LAST STATEMENT IS A LABELED EXPRESSION HAS ITS VALUE, `({ if (n) goto out; n = 3; out: n; })`
+  (`ccl_se_labeled/2`; clang's ActOnStmtExprResult takes a label's statement, no case's): it was void, a valid program refused.
+  Fixture `J/selabel1.c`. (1.6.214)
+- C++'S BLOCK TYPEDEF OF A VARIABLY MODIFIED TYPE EVALUATES ITS BOUND ONCE, WHERE IT STANDS (C17 6.7.8/3; clang++'s too):
+  `typedef int T[n]; n = 9; T a;` made nine elements, since the typedef is substituted into the statements after it. A hidden
+  object `$vtd` holds each such bound (`cpp_td_bounds/5`), and a lambda takes it unasked, `[] { T a; }`, a valid program that
+  was refused. Fixture `J/vmtypedef1.cpp`. (1.6.214)
+- AN ASSIGNMENT WHOSE VALUE HAS AN ERROR IS ASKED NOTHING OF ITS PLACE IN C++ (`cpp_place_checked/4`, `cpp_rhs_unsaid/1`;
+  clang++'s ParseRHSOfBinaryExpression makes no assignment of it): `a = zz` over a const object, an array, an rvalue or a member
+  said the place's word and lost the value's; both sides' own words are what is left. The value is walked before the place is
+  asked. `return a = zz;` in a void function alike. Fixtures `J/rhserr1.cpp`, `J/rhserr1.c`. (1.6.214)
+- A VALUE THAT A CONSTRUCTOR CONVERTS IS ASSIGNED BY THE CLASS'S ASSIGNMENT ([over.match.copy], [class.copy.assign]): `s = 3`
+  over a deleted, a private or an implicitly deleted `operator=` was built, the bytes copied (`cpp_deleted_assign_check/2` of
+  the converted value). Fixture `J/delassign1.cpp`. (1.6.214)
 - A FUNCTION TEMPLATE'S SPECIALIZATION IS OF THE MOST SPECIALIZED TEMPLATE DECLARED BEFORE IT THAT IT FITS (1.6.214;
   [temp.expl.spec]/12; `cpp_fspec_others/5`): over `two(T)` and a later `two(T *)`, each with a `template <> int two(int *)`,
   `two(p)` ran the first template's specialization, a wrong value with no word. Fixture `J/specorder2.cpp`. (1.6.214)
