@@ -5511,6 +5511,8 @@ dr_note_place(class(C0), F, L) :- dr_class_scoped(C0, F, L, _), !.
 dr_note_place(member(C0, M), F, L) :- dr_class_plain(C0, C), dr_member_line(F, C, M, L).
 dr_note_place(class(C0), F, L) :- dr_class_plain(C0, C), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, L)|Rest], Ts), memberchk(K, [struct, class, union]), dr_class_body_next(Rest), !.
 dr_note_place(base(C0, B0), F, L) :- dr_class_plain(C0, C), dr_class_plain(B0, B), dr_file_tokens(F, Ts), append(_, [tok(_, K, _), tok(id, C, _)|Rest], Ts), memberchk(K, [struct, class]), append(Hd, [tok(p, '{', _)|_], Rest), !, ( memberchk(tok(id, B, L), Hd) -> true ; append(_, [tok(p, ':', L)|_], Hd) ).   % a base in its class's head, a template's parameter among them (1.6.214)
+%% ... and an unnamed one's that a typedef names, at its key (1.6.214, ccl_td_named/2)
+dr_note_place(class(C0), F, L) :- dr_class_plain(C0, C), ccl_td_tag(C, _), dr_file_tokens(F, Ts), append(_, [tok(kw, K, L), tok(p, '{', _)|R0], Ts), memberchk(K, [struct, union]), dr_skip_braces(R0, 1, R), once(append(Ds, [tok(p, ';', _)|_], R)), memberchk(tok(id, C, _), Ds), !.
 dr_note_place(in(C, L), F, L) :- ( atom(C), sub_atom(C, _, _, _, '.local_') -> true ; dr_note_place(class(C), F, _) ).   % a line of a class that the file itself defines, a block's among them
 dr_note_place(fn(operator(_), L), F, L) :- !, dr_file_tokens(F, Ts), memberchk(tok(kw, operator, L), Ts).   % a free operator's (1.6.214)
 dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), ( memberchk(tok(id, N, L), Ts) -> true ; atomic_list_concat(Ns, '.', N), last(Ns, M), memberchk(tok(id, M, L), Ts) -> true ; sub_atom(N, 0, _, _, 'op.'), memberchk(tok(_, operator, L), Ts) ).   % a namespace's, `n.f', by its own word (1.6.214)

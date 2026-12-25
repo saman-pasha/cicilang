@@ -12296,6 +12296,30 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   alone, so `using T = decltype(a * 1); Mat<T> r;` and `constexpr int k = 3; Mat<int, k> r;` in a function template were `use of
   undeclared identifier 'T'`. Every type, value, parameter, tag and enumerator of the body is one of them, wherever it stands.
   Fixtures `tmplbodynames1.cpp`, `tortcpp47.cpp`.
+- A C++ TYPEDEF NAMES ITS UNNAMED STRUCT, UNION OR ENUMERATION (1.6.214; [dcl.typedef]/5; `ccl_td_named/2`, the reader's
+  `ccl_external_rest//5`): every type of no name had the tag `anon`, so where a type is resolved two of them were one.
+  `typedef struct { int a; } T; typedef struct { int a; } U;` had `int f(T)` and `int f(U)` a redefinition, `template <>
+  struct Tr<U>` answered for `Tr<T>`, for `Tr<Lvl>` of an enumeration even, and `is_same<T, U>` was true, with no word. The first
+  declarator that is the type itself, with no `const`, gives the tag its name in the program's C++ text at file scope and in a
+  namespace; the words say that name alone, with no `(aka 'struct T')`, and the implicit members' notes stand at its key
+  (`'$ccl_td_tags'`). A header's stay unnamed, told apart by `cpp_unnamed_name/2`. `typedef enum { a, b } X, Y;` is one
+  enumeration (it was a syntax error), its enumerators the first name's, and so is one whose enumerators the file has too, in a
+  namespace. Fixtures `tdnames1.cpp` to `tdnames7.cpp`, `tdwords1.cpp`, `tdwords2.cpp`.
+- A TAG AND THE TYPEDEF THAT DEFINES IT ARE ONE TYPE AS A TEMPLATE'S ARGUMENT, IN A NAMESPACE TOO (1.6.214;
+  `cpp_alias_step/4`, `cpp_ns_union_name/2`, `cpp_ns_enum_name/2`, `cpp_ns_td_vars/4`): `typedef struct Pt { double x, y; }
+  Point;` made `Vec<Pt>` and `Vec<Point>` two classes, `no viable conversion`. In a namespace the tag, the typedef's name and
+  the enumerators have their namespace's keys, so that two namespaces' `Node` are two types and a call by an argument of one
+  finds its functions beside the file's own. Fixtures `tdnames1.cpp`, `tdnames4.cpp`, `tdnames5.cpp`, `tdnames7.cpp`.
+- A TYPEDEF THAT DEFINES A TAG IS THE TAG'S DEFINITION FIRST (1.6.214; [dcl.typedef]; `ccl_block_td_split/2`,
+  `cpp_sco_items/2`): in a block `typedef struct X { long a, b; } X, *PX;` made two structs, `cannot initialize a variable of
+  type 'X *'`; at file scope `typedef struct T1 { int a[f(2)]; } T1;` over a constexpr f had no element, `sizeof(T1)` 0 with no
+  word, and one that holds a struct with a member function no member. Fixtures `tdnames9.cpp` to `tdnames12.cpp`.
+- THE TYPE NAMES OF A HEADER'S `extern "C"` BLOCK ARE TYPES IN C++ (1.6.214; `ccl_items_typedefs/2`): `Tr<div_t>` over
+  <stdlib.h>'s, `Tr<uint>`, `Tr<siginfo_t>` were a syntax error or `unexpected type name 'div_t'`: a summary kept the names
+  of its items and of its namespaces' alone. Fixtures `extctypes1.cpp`, `extctypes2.cpp`, `tdnames8.cpp`.
+- A NAMESPACE THAT HOLDS A CLASS OF ITS OWN NAME IS A NAMESPACE IN A PATH (1.6.214; [basic.lookup.qual]; `cpp_inc_scope/1`):
+  `n::s` over `namespace n { struct n { int k; }; n s; }` was `incomplete type 'n' named in nested name specifier`; and a static
+  member of a local class in a template has its error once (`cpp_static_said`). Fixtures `tdnames13.cpp`, `tdwords3.cpp`, `E/nsownname1.cpp`, `E/staticlocal1.cpp`.
 - TWO SCOPED ENUMERATIONS ARE TOLD APART BY THEIR TAGS, NOT BY THEIR QUALIFIERS (1.6.214; `cpp_scalar_value_misfit/5`): `f(j.s)` of a const object's member of the parameter's own scoped enumeration was
   `no matching function for call to 'f'`. The lists' topic `enumcv`. (1.6.214)
 - A NESTED LAMBDA'S OWN COPY IS NOT THE OUTER ONE'S CAPTURE ([expr.prim.lambda.capture]/10; 1.6.214; `cpp_capture_written/5`): `[n](auto g) { return [g, n]() mutable { return n-- <= 0 ? 0 : g(); }; }`

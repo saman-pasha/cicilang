@@ -189,7 +189,7 @@ cpp_scoped_enum_of(E, N) :- atom(E), ccl_scoped_enum(E), catch(ccl_tag(E, Es), _
 %% 'x' not allowed in local struct 'q'' or `... in anonymous struct', each at its line: `struct { static const int x = 4; } a;' built. The scope
 %% that decides is the innermost of a function and a class of no name, a typedef's among them; asked where the reader noted a static data
 %% member of the program's ('$ccl_mlines'), over the program's text, a template's body once
-cpp_static_places(Units) :- nb_current('$ccl_mlines', Ls), member(m(_, T0, _), Ls), cpp_static_typed(T0), !,
+cpp_static_places(Units) :- nb_setval('$cpp_static_said', []), nb_current('$ccl_mlines', Ls), member(m(_, T0, _), Ls), cpp_static_typed(T0), !,
     findall(k(N, T)-W, ( member(unit(Is), Units), member(I, Is), I \= include(_, _, _), cpp_static_place(I, file, N, T, W) ), Ps), cpp_static_lines(Ps, [], Ls, Fs00), findall(F, ( append(A, [F|_], Fs00), \+ memberchk(F, A) ), Fs0), keysort(Fs0, Fs),
     forall(member(L-W, Fs), ( ccl_line_plain(L, H, L1) -> nb_setval('$ir_fail_file', H), cpp_static_say(L1, W), nb_setval('$ir_fail_file', none) ; cpp_static_say(L, W) )).
 cpp_static_places(_).
@@ -197,9 +197,9 @@ cpp_static_places(_).
 cpp_static_lines([], _, _, []).
 cpp_static_lines([k(N, T)-W|Ps], Seen, Ls, Fs) :- findall(x, ( member(k(N, T1), Seen), T1 =@= T ), Xs), length(Xs, K), findall(X, ( member(m(N, T2, X), Ls), T2 =@= T ), Ls0), sort(Ls0, Ls1),
     ( W \== ok, Ls1 \== [] -> ( nth0(K, Ls1, L) -> true ; last(Ls1, L) ), Fs = [L-W|Fs1] ; Fs = Fs1 ), cpp_static_lines(Ps, [k(N, T)|Seen], Ls, Fs1).
-cpp_static_say(L, W) :- E = error(not_lowered(W), where(file, line(L))), ( ir_rc_on -> ir_rc_pend(E, file) ; throw(E) ).
+cpp_static_say(L, W) :- ( arg(1, W, N) -> ( nb_current('$cpp_static_said', Ss) -> true ; Ss = [] ), nb_setval('$cpp_static_said', [N|Ss]) ; true ), E = error(not_lowered(W), where(file, line(L))), ( ir_rc_on -> ir_rc_pend(E, file) ; throw(E) ).
 cpp_static_place(T, C, N, MT, W) :- compound(T),
-    (   ( T = class(K, CN, Bs, Ms) -> true ; T =.. [K, CN, Ms], memberchk(K, [struct, union]), Bs = [] ), is_list(Ms) -> ( CN == anon -> C1 = anon(K) ; C1 = C ),
+    (   ( T = class(K, CN, Bs, Ms) -> true ; T =.. [K, CN, Ms], memberchk(K, [struct, union]), Bs = [] ), is_list(Ms) -> ( ( CN == anon ; ccl_td_tag(CN, _) ) -> C1 = anon(K) ; C1 = C ),
         (   member(M, Ms), ( M = member(MT0, N0, _), atom(N0), cpp_static_typed(MT0) -> MT = MT0, N = N0, ( C1 == file -> W = ok ; C1 = anon(K1) -> W = static_unnamed(N, K1) ; W = static_local(N, K, CN) ) ; cpp_static_place(M, C1, N, MT, W) )
         ;   member(M, Bs), cpp_static_place(M, C1, N, MT, W) )
     ;   functor(T, F, _), memberchk(F, [function, method, ctor, dtor, lambda]) -> arg(_, T, A), cpp_static_place(A, local, N, MT, W)
@@ -324,8 +324,12 @@ cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), decla
     is_list(Vs), Vs \== [], !, cpp_sco_tag(K, N, E), cpp_subst_term(C, E, B, B1), cpp_subst_term(C, E, Vs, Vs1),
     cpp_sco_types(Vs1),
     cpp_sco_items(Is, Js).
-cpp_sco_items([typedef(L, [var(N, base([], [C0]), I)|Vs])|Is], Js) :- compound(C0), C0 = struct(anon, _), atom(N), cpp_sco_body(C0, C1), C1 = class(_, _, _, _), !,   % ... AND A TYPEDEF'S UNNAMED STRUCT THAT HOLDS A CLASS WITH A MEMBER FUNCTION (1.6.196): `typedef struct { struct { int a; int f(); } in; } T;' was `no_member(f, ...)'
+cpp_sco_items([typedef(L, [var(N, base([], [C0]), I)|Vs])|Is], Js) :- compound(C0), C0 = struct(N8, _), atom(N8), atom(N), cpp_sco_body(C0, C1), C1 = class(_, _, _, _), !,   % ... AND A TYPEDEF'S UNNAMED STRUCT THAT HOLDS A CLASS WITH A MEMBER FUNCTION (1.6.196): `typedef struct { struct { int a; int f(); } in; } T;' was `no_member(f, ...)'
     cpp_subst_term(C0, C1, Vs, Vs1), cpp_sco_items([typedef(L, [var(N, base([], [C1]), I)|Vs1])|Is], Js).
+%% ... AND ONE OF A TAG WITH AN ARRAY WHOSE BOUND IS A FUNCTION'S CALL (1.6.214): the tag's definition first, as a class's (cpp_late_bounds/1): `typedef struct T1 { int a[f(2)]; } T1;' had
+%% no element, sizeof(T1) 0, with no word
+cpp_sco_items([typedef(L, Vs)|Is], [declare(L, base([], [C0])), typedef(L, Vs1)|Js]) :- is_list(Vs), member(var(_, base(_, [C0]), _), Vs), compound(C0), C0 =.. [K, Tag, Ms], memberchk(K, [struct, union]), atom(Tag), Tag \== anon, is_list(Ms), member(member(T, _, _), Ms), cpp_unfolded_bound(T, _), !,
+    E =.. [K, Tag, none], cpp_subst_term(C0, E, Vs, Vs1), forall(member(var(TN, TT, _), Vs1), ( atom(TN) -> ccl_tab_del('$ccl_typedefs', TN), ccl_tab_add1('$ccl_typedefs', TN-TT) ; true )), ccl_tables_changed, cpp_sco_items(Is, Js).
 cpp_sco_items([typedef(L, [var(N, base(Q, [C0]), I)|Vs])|Is], [declare(L, base([], [C]))|Js]) :- compound(C0), ( C0 = class(K, N0, Bs, Ms) -> true ; C0 = union(N0, Ms8), is_list(Ms8), ( cpp_sco_members(Ms8, Ms9), Ms9 \== Ms8 -> Ms = [method(L, [], base([], [void]), '__ccl_holds', [], false, none)|Ms9] ; Ms = Ms8, cpp_union_class_decl(Ms) ) ), Q == [], atom(N0), atom(N), is_list(Ms), !, ( N0 == anon -> N1 = N ; N1 = N0 ), ( C0 = union(_, _) -> C9 = union(N1, Ms) ; C9 = class(K, N1, Bs, Ms) ), ( cpp_sco_body(C9, C) -> true ; C = C9 ),   % `typedef struct { int k; int dbl(); } Td;' is the class Td ([dcl.typedef]/4: its name for linkage; 1.6.193)
     cpp_subst_term(C0, typedef(N1), Vs, Vs1), ( N1 == N -> Vs2 = Vs1 ; Vs2 = [var(N, base([], [typedef(N1)]), I)|Vs1] ), ( Vs2 == [] -> Js = Js1 ; Js = [typedef(L, Vs2)|Js1] ),   % ... and `typedef struct Nm { ... int g(); } Nm2, *P;' the class Nm and its names
     ( N1 == N -> ccl_tab_del('$ccl_typedefs', N) ; true ), forall(member(var(TN, TT, _), Vs2), ( atom(TN) -> ccl_tab_del('$ccl_typedefs', TN), ccl_tab_add1('$ccl_typedefs', TN-TT) ; true )), ccl_tables_changed, cpp_sco_items(Is, Js1).
@@ -932,7 +936,7 @@ cpp_block_fault(S, L, W, none) :- S = declaration(_, _, _, [_|_]), cpp_item_faul
 cpp_block_fault(declare(L, base(_, [class(_, C, Bs, _)])), L1, W, Nt) :- is_list(Bs), Bs \== [], cpp_class_fault_(L, C, Bs, [], L1, W, Nt).   % ... and a class's bases
 cpp_block_fault(S, L, incomplete_field(W), none) :- S = declare(_, base(_, [K])), compound(K), memberchk(K, [struct(_, _), union(_, _)]), cpp_item_fault(S, L, incomplete_field(W), none).
 cpp_block_fault(S, ML, W, none) :- ( S = declare(_, B) ; S = declaration(_, _, B, _) ), cpp_decl_record_members(B, Ms), cpp_dflt_member(Ms, ML, T, X), cpp_dflt_fault(T, X, W).
-cpp_block_fault(declare(L, base(_, [class(K, C, Bs, Ms)])), Lx, W, Nt) :- is_list(Bs), is_list(Ms), atom(C), member(member(base(Q, _), N, _), Ms), atom(N), is_list(Q), memberchk(static, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ), Nt = none, W = said(['static data member \'', N, '\' not allowed in local ', K, ' \'', C, '\'']).
+cpp_block_fault(declare(L, base(_, [class(K, C, Bs, Ms)])), Lx, W, Nt) :- is_list(Bs), is_list(Ms), atom(C), member(member(base(Q, _), N, _), Ms), atom(N), is_list(Q), memberchk(static, Q), ( memberchk(dmi_line(N, Lx), Ms) -> true ; Lx = L ), Nt = none, ( nb_current('$cpp_static_said', Ss), memberchk(N, Ss) -> W = undeclared_use('$rc') ; W = said(['static data member \'', N, '\' not allowed in local ', K, ' \'', C, '\'']) ).   % (once, at the definition, where an instance's body has it too, 1.6.214)
 %% A BLOCK'S `T x();' DECLARES A FUNCTION (1.6.214; [dcl.ambig.res]/1; clang's -Wvexing-parse): the warning, with the note of what makes it a variable -- the
 %% parentheses gone where the class is empty or its default constructor is the user's, else an initializer in their place. None of a void function, an
 %% extern one or one with noexcept; a template's is said once, at its definition
@@ -1036,7 +1040,7 @@ cpp_spec_top(arr(_, T), ptr([], T)) :- !.
 cpp_spec_top(T, T).
 cpp_spec_match(base(Q, [typedef(P)]), U, TP, B, B1) :- memberchk(tparam(_, P, _), TP), !, ( U = base(QU, S), is_list(QU), is_list(Q) -> subtract(QU, Q, Q1), U1 = base(Q1, S) ; U1 = U ), \+ memberchk(P-_, B), B1 = [P-U1|B].
 cpp_spec_match(T, U, TP, B, B1) :- T =.. [K, _, T1], U =.. [K, _, U1], memberchk(K, [ptr, ref, rref]), !, cpp_spec_match(T1, U1, TP, B, B1).
-cpp_spec_match(T, U, TP, B, B) :- ( ck_sub_term(X, T), nonvar(X), X = typedef(P), memberchk(tparam(_, P, _), TP) -> throw(unknown) ; catch(( cpp_type(T, T1), ccl_resolve_type(T1, T2) ), _, T2 = T), catch(( cpp_type(U, U1), ccl_resolve_type(U1, U2) ), _, U2 = U), ccl_type_canon(T2, K), ccl_type_canon(U2, K) ).
+cpp_spec_match(T, U, TP, B, B) :- ( ck_sub_term(X, T), nonvar(X), X = typedef(P), memberchk(tparam(_, P, _), TP) -> throw(unknown) ; catch(( cpp_type(T, T1), ccl_resolve_type(T1, T2) ), _, T2 = T), catch(( cpp_type(U, U1), ccl_resolve_type(U1, U2) ), _, U2 = U), ( cpp_unnamed_tag(T2), cpp_unnamed_tag(U2) -> cpp_same_type(T, U) ; ccl_type_canon(T2, K), ccl_type_canon(U2, K) ) ).
 %% ... the declarations before the item, each by its name, its parameters' types, its storage and the parameters that it gives a default: noted once an item is walked
 cpp_item_seen(I) :- ( nb_getval('$cpp_in_lib', no) -> cpp_spec_key_note(I), findall(d(N, K, S, L, Ds), cpp_item_declares(I, L, S, N, K, Ds), Xs), ( Xs == [] -> true ; ( nb_current('$cpp_decls_seen', Ys), is_list(Ys) -> true ; Ys = [] ), append(Xs, Ys, Zs), nb_setval('$cpp_decls_seen', Zs) ) ; true ).
 cpp_decl_seen(D) :- nb_current('$cpp_decls_seen', Ds), is_list(Ds), member(D, Ds).
@@ -1326,8 +1330,8 @@ cpp_redef_throw(W, L) :- throw(error(not_lowered(W), where(file, line(L)))).   %
 %% sorted; a variadic one apart
 cpp_redef_sig(Ps, V, sig(Ks, en(Es, Va))) :- ccl_enif_of(Ps, Cs), !, findall(E, member(c(E, _, _), Cs), Es), ccl_enif_off(Ps, Ps1), cpp_redef_sig(Ps1, V, sig(Ks, Va)).   % clang's enable_if (1.6.196)
 cpp_redef_sig(Ps, V, sig(Ks, Va)) :- findall(K, ( member(P, Ps), arg(1, P, T), cpp_redef_ptype(T, K) ), Ks), length(Ps, N), length(Ks, N), ( ck_c_variadic(V) -> Va = yes ; Va = no ).
-cpp_redef_ptype(T, K) :- ccl_resolve_type(T, R), ( R = arr(_, X) -> R1 = ptr([], X) ; R = fn(_, _, _) -> R1 = ptr([], R) ; R = base(Q, Sp) -> subtract(Q, [const, volatile], Q1), R1 = base(Q1, Sp) ; R = ptr(_, X) -> R1 = ptr([], X) ; R1 = R ), cpp_redef_deep(R1, K).
-cpp_redef_deep(T, K) :- ccl_resolve_type(T, R), cpp_redef_deep_(R, K).
+cpp_redef_ptype(T, K) :- ccl_resolve_type(T, R), ( cpp_unnamed_tag(R) -> R1 = T ; R = arr(_, X) -> R1 = ptr([], X) ; R = fn(_, _, _) -> R1 = ptr([], R) ; R = base(Q, Sp) -> subtract(Q, [const, volatile], Q1), R1 = base(Q1, Sp) ; R = ptr(_, X) -> R1 = ptr([], X) ; R1 = R ), cpp_redef_deep(R1, K).
+cpp_redef_deep(T, K) :- ccl_resolve_type(T, R), ( cpp_unnamed_tag(R), cpp_unnamed_name(T, N), atom(N) -> K = unnamed(N) ; cpp_redef_deep_(R, K) ).   % (each by the typedef that names it, two of the same members too, 1.6.214)
 cpp_redef_deep_(base(Q, [S]), base(Q1, [S])) :- ( S = struct(anon, _) ; S = union(anon, _) ; S = enum(anon, _) ), !, msort(Q, Q1).   % two types of no name are two (1.6.196): `typedef struct { int a; } T; typedef struct { long b; } U; void f(T) {} void f(U) {}' was `redefinition of 'f''
 cpp_redef_deep_(base(Q, Sp), K) :- !, ccl_type_canon(base(Q, Sp), K).
 cpp_redef_deep_(ptr(Q, X), ptr(Q1, K)) :- !, msort(Q, Q1), cpp_redef_deep(X, K).
