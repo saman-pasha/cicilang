@@ -32,6 +32,7 @@ tern     s   25  c
 header   s 1500  c
 xclass   s  100  cpp
 xchain   c    4  cpp
+xobjs    c   40  cpp
 xunits   s  500  cpp
 xover    s   16  cpp
 xconst   s  600  cpp
@@ -67,6 +68,7 @@ grow_text() { awk -v f="$1" -v n="$2" 'BEGIN {
   if (f == "header") { print "#include \"header_" n ".h\"\nint main(void) { return data[0]; }" }
   if (f == "header.h") { print "static const char data[] ="; for (i = 0; i < n; i++) printf "\"TWFuIGlzIGRpc3Rpbmd1aXNoZWQsIG5vdCBvbmx5IGJ5IGhpcyByZWFzb24%06d\"\n", i; print ";" }
   if (f == "xchain") { print "struct P { int n; P(int n = 0) noexcept : n(n) {} P(const char *) noexcept : n(1) {} P(const P &o) noexcept : n(o.n) {} ~P() {} friend P operator/(const P &a, const P &b) noexcept { return P(a.n + b.n); } };"; print "struct O { int k; explicit O(const P &p) noexcept : k(p.n) {} O(const O &) = delete; O(O &&o) noexcept : k(o.k) {} O &operator<<(int v) { k += v; return *this; } };"; print "template <class T> T &&operator<<(T &&o, const char *) noexcept { return static_cast<T &&>(o); }"; printf "int f(P r) { O(r"; for (i = 0; i < n; i++) printf " / \"a%d\"\n", i; print ") << \"h\"; return 0; }\n" m }
+  if (f == "xobjs") { print "struct A { int v; A(int); ~A(); };\nvoid use(int);\nvoid f() {"; for (i = 0; i < n; i++) print "  A a" i "(" i "); use(" i ");"; print "}\n" m }
   if (f == "xclass") { print "class C { int a = 0; public:"; for (i = 0; i < n; i++) print "  int m" i "(int x) { a += x; return a; }"; print "};\nint main() { C c; int s = 0;"; for (i = 0; i < n; i++) print "  s += c.m" i "(1);"; print "  return s & 1; }" }
   if (f == "xunits") { print "struct S { int a; };"; for (i = 0; i < n; i++) print "int v" i ";"; print m }
   if (f == "xover") { for (i = 0; i < n; i++) print "struct T" i " { int v; };\nint f(T" i " t) { return t.v + " i "; }"; print "int main() { int s = 0;"; for (i = 0; i < n; i++) print "  { T" i " t{1}; s += f(t); }"; print "  return s & 1; }" }
