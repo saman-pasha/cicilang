@@ -852,3 +852,15 @@ nestlazy|w|nestlazy2.cpp|-DK5
 nestorder|w|nestorder1.cpp|
 localassert|w|localassert1.cpp|
 uniondef|r|uniondef1.cpp|
+dmineed|w|dmineed1.cpp|
+dmineed|w|dmineed2.cpp|
+dmineed|w|dmineed3.cpp|
+dmifine|r|dmifine1.cpp|
+twokinds|r|twokinds1.cpp|
+basehide|r|basehide1.cpp|
+tdefarg|r|tdefarg1.cpp|
+nstdbeside|r|nstdbeside1.cpp|
+nxparts|r|nxparts1.cpp|-Wno-unevaluated-expression
+nxparts|r|nxdecl1.cpp|-Wno-misleading-indentation
+nestpath|r|nestpath1.cpp|
+outdflt|w|outdflt1.cpp|

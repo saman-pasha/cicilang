@@ -625,7 +625,7 @@ cpp_default_object_fault(ctor, T0, I, W) :- cpp_default_ctor_fault(T0, I, W).
 cpp_default_object_fault(dtor, T0, _, W) :- cpp_object_class(T0, _, _, class(C)), cpp_unreached(C, dtor, '$dtor', W), !.
 cpp_default_object_fault(dtor, T0, I, deleted_use) :- cpp_object_class(T0, _, _, Cls), ( I = init(_), cpp_agg_parts(Cls, Ds, _), member(member(MT, _, _), Ds), cpp_object_class(MT, _, _, Cls1), cpp_object_dtor_gone(Cls1) -> true ; cpp_object_dtor_gone(Cls) ).   % an aggregate's braces ask each member's (1.6.214)
 %% the constructor's fault, which a new-expression asks alone (cpp_new_fault/2): its object is destroyed by a delete, if ever
-cpp_default_ctor_fault(T, init([item([], V)]), _) :- nonvar(V), V \= init(_), catch(cpp_class_of_type(T, C), _, fail), cpp_value_related(V, C), !, fail.   % one item of the class itself is copied ([dcl.init.list]/3.2; 1.6.214): `f(E{e})' and `new E{e}' over a member with no default constructor were refused
+cpp_default_ctor_fault(T, init([item([], V)]), _) :- nonvar(V), V \= init(_), catch(( cpp_type(T, T1), cpp_class_of_type(T1, C) ), _, fail), cpp_value_related(V, C), !, fail.   % one item of the class itself is copied ([dcl.init.list]/3.2; 1.6.214): `f(E{e})' and `new E{e}' over a member with no default constructor were refused. (`q::some<int> n{3};' asked for an instance of the bare name, which a function template `some' then had not)
 cpp_default_ctor_fault(T0, I, access(A, C, ctor(L, Im))) :- cpp_object_class(T0, _, K, class(C)), cpp_default_init_form(K, I, C), catch('$cpp_ctor_acc'(C, L, [], A, Im), _, fail), cpp_acc_closed(C, A), !.   % a private `C() = default' (1.6.214)
 cpp_default_ctor_fault(T0, I, W) :- cpp_object_class(T0, R, K, Cls),
     (   Cls = class(C) -> cpp_default_init_form(K, I, C), cpp_default_fault(C, F), cpp_object_words(T0, R, C, A), cpp_default_fault_words(F, A, W0), ( F = deleted(_) -> cpp_del_default(C) ; F = implicit(_) -> cpp_gone_note(implicit_default, default, A, C) ; true ), ( F == none -> cpp_ctor_notes(call, C, [], Ns), cpp_noted(W0, Ns, W) ; W = W0 )
@@ -1269,7 +1269,7 @@ cpp_dmi_use_in(nested(base(_, [X])), P, _, Sc, L0, Ph, U) :- !, cpp_dmi_record(X
 cpp_dmi_use_in(default_init(N, X), _, Ms, Sc, _, now, U) :- !, member(member(T, N0, _), Ms), N0 == N, cpp_static_quals(T, Q), memberchk(static, Q), memberchk(dmi_line(N, L), Ms), integer(L), cpp_dmi_of(X, T, Sc, L, U).
 cpp_dmi_use_in(static_assert(L, X, _), _, _, Sc, _, now, U) :- !, integer(L), cpp_dmi_of(X, none, Sc, L, U).
 cpp_dmi_use_in(member(T, N, _), _, Ms, Sc, L0, now, U) :- atom(N), T \= fn(_, _, _),
-    ( ck_sub_term(Y, T), compound(Y), ( Y = arr(X, _) ; Y = decltype(X) ), compound(X), cpp_dmi_made(X, T1, How) ; cpp_static_quals(T, Q), memberchk(static, Q), memberchk(inline, Q), \+ memberchk(default_init(N, _), Ms), cpp_dmi_elem(T, T1), How = ctor ), cpp_member_line(L0, N, T, L), U = u(Sc, T1, How, L).
+    ( ck_sub_term(Y, T), compound(Y), ( Y = arr(X, _) ; Y = decltype(_), X = Y ), compound(X), cpp_dmi_made(X, T1, How) ; cpp_static_quals(T, Q), memberchk(static, Q), memberchk(inline, Q), \+ memberchk(default_init(N, _), Ms), cpp_dmi_elem(T, T1), How = ctor ), cpp_member_line(L0, N, T, L), U = u(Sc, T1, How, L).
 cpp_dmi_use_in(M, _, _, Sc, _, later, U) :- cpp_dmi_fn(M, L, Ps, Sp), integer(L), ( is_list(Ps), member(param(T, _, X), Ps), nonvar(X), X \== none ; is_list(Sp), member(noexcept(X), Sp), T = none ), cpp_dmi_of(X, T, Sc, L, U).
 cpp_dmi_fn(method(L, Sp, _, _, Ps, _, _), L, Ps, Sp).
 cpp_dmi_fn(ctor(L, Sp, Ps, _, _), L, Ps, Sp).
