@@ -26714,7 +26714,8 @@ in the first topic (The ccllib gate).
   expression too, where it was in a statement alone (0.192). `objtemp1.cpp`, `objtemp2.cpp` over the library's map and
   list. A CALL THROUGH A POINTER TO A FUNCTION HAS ITS RESULT'S TYPE BY THE FUNCTION'S OWN TYPE: `node &(*pf)(scene &,
   int) = at; pf(s, 0).y = 4;` wrote into a temporary that nothing filled, since the call's type is the referenced
-  class; an object is made for a result that is no reference (`fnptrret1.cpp`). (1.6.214)
+  class; an object is made for a result that is no reference; and one that a data member holds gives a place too,
+  `x.cb().k = 1` (`cpp_indirect_ret/2`), where it was `expression is not assignable` (`fnptrret1.cpp`). (1.6.214)
 - A CLASS PRVALUE HANDED TO A BY-VALUE PARAMETER IS THE PARAMETER ([class.copy.elision]/1; 0.197; `ir_arg_in_place/4` in
   `ir_args_/5`): where the parameter crosses by invisible reference (the Itanium ABI's `indirect`), the temporary the
   desugaring made (`$tmp...`), the copy it made for an lvalue (`$copy...`) and a call that returns the class through the

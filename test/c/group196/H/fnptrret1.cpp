@@ -7,5 +7,5 @@ int main() {
   big (*mk)() = make; big &(*sm)() = same; const big &(*c)(int) = cs; h x = {make, same}; auto l = [] { return big(); }; auto lr = []() -> big & { return g; };
   printf("%ld %ld %ld\n", mk().sum(), (*mk)().sum(), x.mk().sum()); sm().a[0] = 5; printf("%ld ", g.sum()); x.sm().a[1] = 7; printf("%ld ", g.sum()); lr().a[2] = 9; printf("%ld ", g.sum()); x.r().a[3] = 4; printf("%ld\n", g.sum());
   printf("%ld %ld %ld %ld %ld\n", c(1).sum(), l().sum(), x.m().sum(), go(make), go(same)); const big &k = mk(); printf("%ld\n", k.sum()); big *(*pp)() = [] { return &g; }; pp()->a[4] = 3; printf("%ld\n", (*pp()).sum());
-  big (*arr[2])() = {make, make}; printf("%ld\n", arr[1]().sum()); return 0;
+  big (*arr[2])() = {make, make}; printf("%ld ", arr[1]().sum()); long *pk = &x.sm().a[5]; *pk = 8; printf("%ld\n", g.a[5]); return 0;
 }
