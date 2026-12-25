@@ -569,6 +569,7 @@ ccl_rc_holds_items([tok(_, W, _)|Ts]) :- ccl_lang(cpp), \+ ( W == namespace, Ts 
 %% the item at Ts0 that no parse takes: its words, if none of its errors was said, and the tokens that the read goes on with
 %% ... A NUMBER THAT IS NO CONSTANT WHERE A NAME IS WANTED, `int 3x;' (1.6.214; C17 6.4.8): clang's parser asks a number's own words where it reads its value alone, so the stop's
 %% words stand, `expected identifier or '('', and the number's go; `invalid suffix 'x' on integer constant' was said, and the declaration was taken
+ccl_rc_item_stop([tok(p, '}', _)|_], _) :- \+ nb_getval('$ccl_rc_ns', 0), !, fail.   % the end of a namespace: a program of one line, whose last line this is too, was refused (1.6.218)
 ccl_rc_item_stop(Ts0, Ts) :- nb_current('$pp_cut', c(_, _, _, _)), \+ nb_current('$ccl_rc_deep', yes), nb_getval('$ccl_rc_eofd', none), ccl_rc_cut_end(Ts0, Ts), !.
 ccl_rc_item_stop(Ts0, Ts) :- \+ nb_current('$ccl_rc_deep', yes), ccl_rc_file_end(Ts0, Ts), !.
 ccl_rc_item_stop(Ts0, Ts) :- memberchk(tok(id, '$rc_num', _), Ts0), !, maplist(ccl_rc_num_lit, Ts0, Ts1), ccl_rc_item_stop(Ts1, Ts2), ( catch(ccl_rc_num_named(Ts1), _, fail) -> true ; true ), maplist(ccl_rc_num_id, Ts2, Ts).
@@ -577,7 +578,7 @@ ccl_rc_item_stop(Ts0, Ts) :- nb_getval('$ccl_rc_threw', no), Ts0 = [tok(_, _, L0
     nb_setval('$dr_syn_left', none), ccl_farthest(Far), nb_setval('$ccl_stuck', Ts0), findall(X0, dr_collect(F, error(syntax_error(cicilang_ast(F, line(L0), near(Far))), cicilang_ast(F, none)), X0), [[err(_, L, _, Ps)]]),
     catch(dr_parts_text(Ps, M), _, fail), sub_atom(M, 0, _, _, 'type specifier missing'), nb_getval('$dr_syn_left', K), integer(K), length(R, K), append(Pre, R, Ts0), R = [tok(_, _, LT)|_], !, append(Pre, [tok(kw, int, LT)|R], Ts),
     N is N0 + 1, nb_setval('$ccl_rc_n', N), nb_getval('$ccl_rc_folds', Gf), nb_setval('$ccl_gnu_folds', Gf), atom_concat(M1, Fl, M), ccl_gnu_note(w(F, L, M1, hard(Fl), [])).
-ccl_rc_item_stop(Ts0, Ts) :- \+ nb_current('$ccl_rc_deep', yes), \+ ccl_rc_holds_items(Ts0), ( nb_getval('$ccl_rc_ns', 0) -> true ; \+ Ts0 = [tok(p, '}', _)|_] ), nb_getval('$ccl_rc_n', N0), N0 < 60, N is N0 + 1, nb_setval('$ccl_rc_n', N), nb_setval('$dr_syn_left', none), nb_setval('$dr_stray', none),
+ccl_rc_item_stop(Ts0, Ts) :- \+ nb_current('$ccl_rc_deep', yes), \+ ccl_rc_holds_items(Ts0), nb_getval('$ccl_rc_n', N0), N0 < 60, N is N0 + 1, nb_setval('$ccl_rc_n', N), nb_setval('$dr_syn_left', none), nb_setval('$dr_stray', none),
     (   nb_getval('$ccl_rc_threw', yes) -> M = none
     ;   ( nb_getval('$ccl_rc_again', left) ; nb_getval('$ccl_rc_again', yes), ccl_rc_unworded(Ts0) ) -> M = none   % an item that was put right once and stops again, in no words of clang's: it is left out
     ;   nb_getval('$ccl_soft', Es), length(Es, K1), nb_getval('$ccl_rc_n0', K0), nb_getval('$ccl_file', F), Ts0 = [tok(_, _, L0)|_], ccl_farthest(Far), nb_setval('$ccl_stuck', Ts0),
