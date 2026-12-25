@@ -114,7 +114,7 @@ cpp_const_none(T, V) :- ( cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_aggr
 cpp_const_members([], [], _, _, []).
 cpp_const_members([member(MT, N, _)|Ds], Is0, C, Defs, [N-V|Ps]) :- \+ sub_atom(N, 0, 1, _, '$'), \+ cpp_eval_ref_type(MT),
     (   Is0 = [item([], X)|Is] -> cpp_const_part(MT, X), cpp_const_obj(MT, X, V)
-    ;   Is = [], ( memberchk(N-D, Defs) -> once(cpp_in_class(C, cpp_agg_default(C, D, D1))), cpp_const_obj(MT, D1, V) ; cpp_const_none(MT, V) ) ),
+    ;   Is0 == [], Is = [], ( memberchk(N-D, Defs) -> once(cpp_in_class(C, cpp_agg_default(C, D, D1))), cpp_const_obj(MT, D1, V) ; cpp_const_none(MT, V) ) ),
     cpp_const_members(Ds, Is, C, Defs, Ps).
 %% ... an array's value of its raw list, the braces elided, each element walked and made where its place is (cpp_global_elems/5)
 cpp_const_array(T, init(Items0), V) :- ccl_global('$cpp_temps', Ts, none),
@@ -319,6 +319,7 @@ cpp_static_ref(Ctx, T0, init(Items), T, How) :- nb_getval('$cpp_in_lib', no), no
     (   Items = [item(D, X0)], ( D == [] ; D == none ), X0 \= init(_), catch(cpp_quiet_type(Ctx, X0, _, AT), _, fail), ccl_unref(AT, AT1), ccl_resolve_type(AT1, IT), cpp_record_type(IT), cpp_static_ref_binds(TT, IT)
     ->  T = T1, How = same(X0) ; T = T1, ccl_strip_quals(TT0, XT), How = listed(XT) ), !.
 %% ... a scalar's is its one item (1.6.214): `int &br{g};' at file scope and in a class was refused, `not lowered yet: global_init(id(g))'
+cpp_static_ref(_, T0, init([]), T, same(Z)) :- nb_getval('$cpp_in_lib', no), nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), \+ cpp_has_auto(T0), catch(cpp_type(T0, T), _, fail), ccl_unref(T, T1), cpp_braced_scalar_type(T1), cpp_zero_of(T1, Z), !.   % ... and with none its zero ([dcl.init.list]/3.11; 1.6.214): `const int &r{};' was a null reference, and its read stopped the program
 cpp_static_ref(_, T0, init([item(D, X)]), T, same(X)) :- nb_getval('$cpp_in_lib', no), ( D == [] ; D == none ), X \= init(_), nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), \+ cpp_has_auto(T0), catch(cpp_type(T0, T), _, fail), ccl_unref(T, TT0), catch(ccl_resolve_type(TT0, TT), _, fail), \+ cpp_record_type(TT), TT \= arr(_, _), !.
 cpp_enumerator_name(id(X)) :- atom(X), ccl_enum_value(X, _), \+ cpp_local(X), \+ ( catch(ccl_gdeclared(X, D), _, fail), \+ ( D = base([], [typedef(N)]), catch(ccl_en_find('$t'(X), N1), _, fail), N1 == N ) ).   % one of an enumeration that a typedef names is declared of it (ccl_typedef_enum/2; 1.6.214)
 %% a declaration's type that is a reference as written, or by the name or the decltype that it is written with
@@ -1015,6 +1016,9 @@ cpp_set_bare(F, W) :- '$cpp_fn_at'(F, _, _, _, _), \+ cpp_c_any(F), cpp_fn_valse
 %% ... the items of a static data member's list, defined out of its class (1.6.214)
 cpp_set_items(init(Items), T, I) :- nb_getval('$cpp_in_lib', no), cpp_set_in_items(Items), !, nb_setval('$cpp_raw_items', none), cpp_init_convs(T, init(Items), I).
 cpp_set_items(I, _, I).
+%% ... or a class's value that its own conversion function converts to the member's type (1.6.214; [over.match.copy]): `Q{c, 2}', `return {c, 7};', `q = {c, 4};' and
+%% `new Q{c, 3}' of a plain struct whose first member is a struct that c converts to were `no viable conversion from 'Cv' to 'R''
+cpp_list_converts(init(Items)) :- nb_getval('$cpp_in_lib', no), member(item(_, V), Items), ( V = init(_) -> cpp_list_converts(V) ; catch(cpp_class_of_type_of(V, D), _, fail), cpp_converts_out(D) ), !.
 cpp_set_in_items(Items) :- member(item(_, V), Items), ( V = init(Is) -> cpp_set_in_items(Is) ; cpp_overload_marker(V) -> true ; cpp_closure_item(V) ), !.
 %% ... and a closure, which a member that is a pointer to a function takes by its conversion (1.6.214): `new N{ [](void *p) { ... }, k }' was `no viable conversion', and any value of a class
 %% that a conversion function makes a scalar, `new R{ c, c }'

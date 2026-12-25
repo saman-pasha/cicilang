@@ -5898,6 +5898,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - A TYPE NAME'S ARRAY OF A NEGATIVE SIZE IS CLANG'S `array size is negative` IN C (1.6.196; C17 6.7.6.2/1;
   `ccl_tn_negative/1` where a type name is read): `sizeof(int[-1])`, the size that a program writes to assert, was a
   value of some size. One that a macro writes lacks the macro's note. (`group196/D` negtype.)
+- THE QUALIFIERS OF AN ARRAY'S TYPEDEF ARE ITS ELEMENTS' (C17 6.7.3/9, [basic.type.qualifier]/3; `ccl_add_quals/3`'s
+  array clause, const and volatile alone): `typedef int A3[3]; const A3 ca = {1, 2, 3};` lost its const where the
+  typedef was resolved: `ca[0] = 1;`, `int *p = ca;` and a write through a `const A3 &` were built with no word in both
+  languages, `const A3` was another type than `const int[3]`, and `const T &t`, `const T (&t)[N]` and `T (&t)[N]` given
+  `ca` were `no matching function`, a valid program refused. `arrtd1.cpp`, `arrtd2.cpp`, `arrtd3.c`, `arrtd4.c`.
+  (1.6.214)
 
 ### Initializers and objects
 
@@ -8742,7 +8748,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `x.~T()` is `call(member(x, dtor(T)), [])`, and `p->~T()` is `call(arrow(p, dtor(T)), [])`. Template arguments after
   `T` are dropped (`ccl_dtor_targs`). (0.40, 0.93)
 - `x.*pm` and `p->*pm` ([expr.mptr.oper]) are `memptr_get/2` and `memptr_arrow/2`, read from `.`, `->` and `*`. Neither
-  lexer changes, so `k84` holds. (0.88)
+  lexer changes, so `k84` holds. THEY BIND LOOSER THAN A UNARY OPERATOR AND A CAST and tighter than `*` (1.6.214;
+  `ccl_binary_rest//3`, the postfix operators ending before them): `(*this.*m)(5)`, `(&d->*m)(4)`, `*p.*q * 2` and
+  `-d.*q`, read as postfix operators until then, were `*(this.*m)` and `&(d->*m)`, `indirection requires pointer
+  operand`, `not lowered yet`, refused and valid in every version. A fold over them too, `(p ->* ... ->* ps)`
+  (`ccl_fold_op//1`, `cpp_fold_op/4`). `pmprec1.cpp`, `pmprec2.cpp`, `pmprec3.cpp`. (0.88, 1.6.214)
 - `new T(...)` is `new(T, As)` and `new T{...}` `new_brace(T, As)` (reader 224); `new T[n]` is `new_array(T, N)`; `new
   T[n](...)` and `new T[n]{...}` are `new_array_init(T, N, Items)`. Placement arguments are kept, `new_at(Ps, New)`
   (`ccl_new_node/3`). `new T` and `new (p) T` with no initializer are `new_default(T)`, default-initialization, apart
@@ -11062,6 +11072,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (1.6.149, 1.6.150)
 - ... AND ONE OF A CALL ON ANOTHER (1.6.214): in `x.up().rev().k` the second value, whose call stands after the first one's
   temporary in a comma, was never destroyed, with no word. `tmpchain1.cpp`, `tmpchain2.cpp`. (1.6.214)
+- THE VALUE OF A CALL THROUGH A POINTER TO MEMBER FUNCTION IS A TEMPORARY AS ANY CALL'S ([class.temporary]/4;
+  `cpp_memptr_block/2`, `cpp_called_value/1`): the call is a block of `cpp_memptr_call/4`, no `call/2`, so `(d.*m)(1);`,
+  `(d.*m)(1).v`, an operand of an operator, a condition's class, a by-value argument, an arm of a conditional and a
+  for's step never destroyed the value, `new D((d.*m)(1))` copied it, and `D x = c ? (d.*m)(1) : D(2);` destroyed one
+  twice, each WITH NO WORD in every version. `pmcall1.cpp` to `pmcall4.cpp`; a call through a typedef's pointer, a
+  reference to a function and a table, `discard5.cpp`; each form as a for's step, `discard6.cpp`. (1.6.214)
 
 ### Temporaries and type names called
 
@@ -11685,6 +11701,22 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   substitutes the place for every mention of the name, the only declaration being `var(Tmp, _, none)`), for a member of
   an aggregate class and for an ARRAY'S ELEMENT (`cpp_elem_from/6`'s first clause): `Leaf{3, {}}` with a list member
   was its temporary's bytes. `initlistobj.cpp`. (0.206)
+- A DESIGNATED ITEM IS NO END OF THE LIST (`cpp_const_members/5`): `N n = {.p = f()};` at file scope over `struct N {
+  int p, q = 5; }` had 0 in `p`, WITH NO WORD, in this version alone, the constant evaluator taking the item for none;
+  and GNU's designators in a member's array, `G g = {.a = {[2] = f()}};` over `struct G { T t; int a[3]; }`, gave `a[0]`
+  the value of `a[2]`, with no word, in every version (`cpp_items_seated/2`). `aggdesig1.cpp`, `aggdesig2.cpp`.
+  (1.6.214)
+- A CLASS'S VALUE THAT ITS OWN CONVERSION FUNCTION CONVERTS IS AN ITEM FOR A PLAIN STRUCT'S PLACE wherever the list
+  stands ([over.match.copy], [dcl.init.aggr]/4.2; `cpp_list_converts/1`, `cpp_new_converted/3`): `Q{c, 2}`, `return {c,
+  7};`, `q = {c, 4};`, `new Q{c, 3}`, `{.r = c}` and `W w{Ca{}, c}` were `no viable conversion from 'Cv' to 'R'`, valid
+  programs refused, where a declaration's list and an argument's built. `aggconv3.cpp`. (1.6.214)
+- MORE ITEMS THAN AN ARRAY OF OBJECTS OR AN AGGREGATE OF THEM TAKES is clang++'s `excess elements in array initializer`
+  or `... struct initializer` ([dcl.init.aggr]/19; `cpp_bound_excess/2`, `cpp_agg_inits_/6`): `T t[2] = {1, 2, 3};` over
+  a class T made the third object PAST THE ARRAY, with no word, a block's, a static one's, a new-expression's, a
+  member's and a nested one's, and an aggregate's last items were dropped. `aggexcess1.cpp`. (1.6.214)
+- A REFERENCE AT NAMESPACE SCOPE BOUND BY EMPTY BRACES NAMES A ZERO ([dcl.init.list]/3.11; `cpp_static_ref/5`): `const
+  int &r{};` was a null reference, and its first read stopped the program. `refzero1.cpp`. (1.6.214)
+
 ### Conversions through constructors and conversion operators
 
 - A converting constructor serves a call's argument (`cpp_copies_` -> `cpp_converting_ctor/2` -> a temporary) only
@@ -11774,6 +11806,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A converting constructor's temporary handed to a BY-VALUE parameter is the parameter ([class.copy.elision]/1;
   `cpp_copies_`), destroyed once: by the callee from 0.112 (`g(9)` over `g(T t)` had destroyed it twice), by the caller
   at the end of its full-expression since 0.207 (`cpp_byval_arg/3`). `convbyval.cpp`. (0.112, 0.207)
+- A CAST TO A CLASS HAS ITS ARGUMENT CONVERTED ONCE ([expr.type.conv]/1, [class.conv.ctor]; `cpp_class_arg_none/3` at
+  `cast`, `cpp_ctor_param_unmade/2`, `cpp_cast_by_arg/4`): over `Wr(Tr)` and `Tr(int)`, `Wr(5)`, `(Wr)5` and
+  `static_cast<Wr>(5)` make the `Tr` and hand it on, as `Wr d(5);` does, and `Wr f = 5;` is refused, which would take
+  two user conversions. A cast whose argument the constructor's class is not made of keeps its words. `castarg1.cpp`,
+  `castarg2.cpp`. (1.6.214)
 
 ### Static members
 
@@ -13252,6 +13289,39 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A CLASS THAT THE HOLDER OF A PLAIN RECORD DEFINES IS COMPLETE IN THE RECORD'S MEMBERS: `struct O { struct J { J(); int
   j; }; struct K { J k[2]; }; };` was refused, `field has incomplete type 'J'`, by the rule that asks each record that a
   record holds (`cpp_outer_record_name/2`). `nestafter5.cpp`. (1.6.214)
+- WHAT `.*` AND `->*` TAKE ([expr.mptr.oper]/2, /3, /6; `cpp_pm_check/3`, `cpp_pm_fault/4`): the right operand a pointer
+  to member, the left an object of its class or of one derived from it, or a pointer to such, in clang++'s words, `left
+  hand operand to .* must be a class compatible with the right hand operand, but is 'E'`; a call through them the
+  member's qualifiers and ref-qualifier, count and parameters (`cpp_pm_call_check/3`, `cpp_pm_call_fault/6`), `call to
+  pointer to member function of type 'int (int)' drops 'const' qualifier`; a pointer to member function that is not
+  called, and one called with no object. `e.*q` of an unrelated class, `p.*q` over a pointer to the object, `d.*5` and a
+  const object's call of a member that is not const were BUILT, WITH NO WORD, whatever stood at the offset read. The
+  program's code alone. `pmwords1.cpp` to `pmwords3.cpp`. (1.6.214)
+- A POINTER TO A noexcept OR A volatile MEMBER FUNCTION goes to a pointer of the type with no noexcept ([conv.fctptr])
+  and keeps its `volatile` (`cpp_memptr_quals_differ/2` with the noexcept left out, `cpp_method_mfq/2`): `int
+  (D::*p)(int) const = &D::h;` over `int h(int) const noexcept` and `int (D::*p)(int) volatile = &D::n;` were refused by
+  1.6.214's own rule of a pointer to member of another type, and in every version an overload by `volatile` alone took
+  the first declared, WITH NO WORD. Two that differ by cv are `different qualifiers ('const' vs unqualified)`
+  (`cpp_mp_cv/2`), a member function's type has its qualifiers in its text (`ck_c_fn_quals/2`) and a pointer to member
+  the class's name (`dr_ns_off/5`). `pmnx1.cpp`, `pmnx2.cpp`, `pmvol1.cpp`, `pmtext1.cpp`, `pmtext2.cpp`. (1.6.214)
+- A STRUCTURED BINDING OVER AN ARRAY OF ARRAYS NAMES ITS ROWS ([dcl.struct.bind]/2; `ccl_bind_fits/2`,
+  `cpp_bind_array_copy/3`): `int m[2][3]; auto &[r0, r1] = m;`, which the reader's own road gave as pointers, was
+  `non-const lvalue reference to type 'int *' cannot bind`, a valid program refused in every version, and `auto [r0, r1]
+  = m;` made its hidden copy of the rows' addresses, whose elements read garbage with no word. The desugaring takes such
+  a binding, and copies an array element by element at each level. `bindarr1.cpp`, `bindarr2.cpp`. (1.6.214)
+- ... AND decltype OF A NAME HAS THE HIDDEN OBJECT'S QUALIFIERS ON A POINTER AND AN ARRAY TOO ([dcl.struct.bind]/4;
+  `cpp_binding_rt/4` by `cpp_cv_top/3`): `const auto &[a, p] = s;` over an `int[3]` and an `int *` names `const int[3]`
+  and `int *const`, which were `int[3]` and `int *`. `arrtd1.cpp`. (1.6.214)
+- A STRUCTURED BINDING IS A FOR'S FIRST PART TOO ([stmt.for]/1; `ccl_cleanup_for/6`): `for (auto [i, j] = p; j < 3;
+  j++)` was `use of undeclared identifier 'j'` in every version, a valid program refused. Its items stand before the
+  loop in a block of the two, as C++23's alias does; a name that the body's own block declares again is clang++'s
+  `redefinition of 'i' as different kind of symbol`. `forbind1.cpp`, `forbind2.cpp`, `forbind3.cpp`. (1.6.214)
+- A STRUCTURED BINDING'S HIDDEN OBJECT IS THE TEMPORARY, AND AN XVALUE'S OBJECT ITSELF ([class.copy.elision]/1,
+  [dcl.struct.bind]/1; `cpp_temp_scope/4`, `cpp_temp_elide/2`): `auto [i, j] = Q{1};` over a class with a destructor
+  left its names in a block of the temporary's own, `use of undeclared identifier 'i'`, a valid program refused in every
+  version; `auto &&[i, j] = std::move(q);` and `static_cast<Q &&>(q)` named the members of a copy, so that `j = 7;` was
+  written nowhere, with no word. The other temporaries of its initializer end with it, as a declaration's do.
+  `bindtemp1.cpp`. (1.6.214)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -14568,6 +14638,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_ctad_args_/3`'s first clause), where every parameter but a pack has one: libc++'s parallel algorithms write
   `less{}`, which is `less<void>`, and the call was the bare template's. `ctadstd.cpp` (P0433: the standard library's
   guides), `execpol.cpp`. (0.201)
+- A CLASS TEMPLATE'S NAME WITH BRACES IS NO PLAIN STRUCT'S (clause of `cpp_expr/3` over `braced_temp/1`): `auto p = P{1,
+  2};` over an aggregate template with a guide, or at C++20 with none, is the class that the deduction gives. A stage of
+  1.6.214 read the template's own members, `A a;`, as a struct's. `ctadbrace1.cpp`. (1.6.214)
 
 ### Template template parameters
 
@@ -15903,6 +15976,18 @@ is in `test/cpp/run/`.
   address of an rvalue of type 'int'`; each built, its pointer past the object's end. An array's value that decays and a
   member's value stay. C's compound literal is an lvalue of its block (the safe part's topic). The driver gate's
   fourteen bodies. (1.6.31)
+- A CONST XVALUE BINDS NO `M &&` ([over.ics.ref], [dcl.init.ref]/5; `cpp_const_xvalue/2` in `cpp_category_mismatch/2`):
+  `M b = std::move(x);` of a `const M x`, `f(std::move(cp).m)` and `static_cast<const M &&>(x)` took the move
+  constructor, the move assignment and the overload `f(M &&)`, which WROTE THE CONST OBJECT, with no word, in every
+  version; the copy is chosen, in a constructor, an assignment, an argument, a return, a capture, a `new` and the
+  library's bodies alike. A forwarding reference deduces the const, `T` of `f(std::move(x))` is `const M`
+  ([temp.deduct.call]/2; `cpp_deduce_one/5`), so that `std::forward<T>(x)` copies too. `constmove1.cpp`,
+  `constmove2.cpp`. (1.6.214)
+- A MEMBER OF A TEMPORARY OF THE STATEMENT IS AN XVALUE ([expr.ref]/6.2; `cpp_xvalue_object/1` over the `$tmp` that
+  `cpp_prvalue_temp/5` makes and over an aggregate's own): `M b = mk().m;` copied it and `f(mk().m)` chose `f(M &)`
+  beside `f(M &&)`, WITH NO WORD, where the class has a destructor or the temporary is an aggregate's list; and one read
+  through a pointer to member of an rvalue, `std::move(p).*q`, had its bytes copied and no constructor run
+  (`cpp_invoke_result/4`). `xmember1.cpp`, `pmmove1.cpp`, `pmmove2.cpp`. (1.6.214)
 
 ### Ranking the template candidates: Conversions-Demerits
 
@@ -15942,6 +16027,9 @@ is in `test/cpp/run/`.
   *)`. libc++'s `any_cast<T>(const any *)` calls `std::any_cast<T>(const_cast<any *>(__any))`, which is `any_cast(any
   *)`; the two tied, the first declared stood, and the call was itself: every `std::any_cast` of a value ran until the
   stack overflowed. `qualrank.cpp`, `nortti.cpp`. (0.191)
+- A CALL'S VALUE OF A CONST CLASS TYPE IS A CONST PRVALUE ([basic.lval], [over.ics.rank]/3.2.6; `cpp_const_xvalue/2`):
+  `u = made(21);` over `const Tr made(int)` is `operator=(const Tr &)`, never `operator=(Tr &&)`, which wrote the const
+  value with no word. `castarg1.cpp`. (1.6.214)
 
 ### The template acceptance
 
@@ -16025,6 +16113,10 @@ is in `test/cpp/run/`.
   That is how libc++ 18's `__check_for_narrowing` keeps an alternative out of `std::variant`'s converting constructor:
   `std::variant<std::string, bool> v = "text";` holds the string. `narrowing.cpp`, `stdvariantsel.cpp` (C++20).
   (0.121)
+- AN ARRAY OF CONST ELEMENTS IS A REFERENCE'S CONST REFERENT, AND AN ARRAY BY ITS TYPEDEF'S NAME IS AN ARRAY
+  (`cpp_ref_lvalue_only/1`, `cpp_deduce_one/5`; [temp.deduct.call]/2, [over.ics.rank]/3.2.6): `const int (&)[3]` was
+  read as a non-const reference, which takes no const lvalue, and `T &` given an object of `A3` deduced none of its
+  bound, so that `which(const T &)` was called for `which(T &)`. `arrtd1.cpp`, `arrtd5.cpp`. (1.6.214)
 
 ### Free functions and free operators as overload sets
 
@@ -17389,6 +17481,15 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   reference and a returned reference name the object, and capture it. A captured constant where a constant expression
   stands -- `int a[c];`, `case c:`, `static_assert(c == 5)`, `A<c>` -- is the function's constant
   (`cpp_lambda_const_places/5`); each was refused. Fixtures `lamconst1.cpp` to `lamconst6.cpp`. (1.6.196)
+- A LAMBDA'S WRITE THROUGH `this` IN A CONST MEMBER FUNCTION HAS THE MEMBER FUNCTION'S WORDS, `[*this]() mutable { ++v;
+  }`, `[this] { v = 1; }`, `this->v += 2` and `a[1]++` (`cpp_const_assign/2`, `cpp_captured_path/3`): they named the
+  closure's own `$this`, `cannot assign to non-static data member '$this' with const-qualified type 'const C'`. A write
+  through `(*this)` is `read-only variable is not assignable` in a lambda and in a member function (`cpp_star_mark/1`).
+  `lamconst7.cpp` to `lamconst9.cpp`, `starthis1.cpp`. (1.6.214)
+- A RESULT DEDUCED OVER A MEMBER OF A CONST OBJECT HAS ITS CONST through an array's element, its address, pointer
+  arithmetic, a dereference and a conditional (`cpp_const_typed/2` in `cpp_deduced_ret/2`): `auto f() const { return e;
+  }` over `int e[3]` was `cannot initialize return object of type 'int *' with an lvalue of type 'const int[3]'`,
+  REFUSED AND VALID in this version alone. `retconst1.cpp`, `retconst2.cpp`. (1.6.214)
 
 ## Constant evaluation
 
@@ -19476,8 +19577,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   take this road. A base's member pointer converted to a derived class's adds the base's offset to `adj` ([conv.mem];
   `ir_convert`). `memfnadj.cpp`. (0.100, 0.108)
 - A MEMBER FUNCTION TYPE'S QUALIFIERS (0.181; the reader's `q(V, Qs)`, `cpp_fn_q/3`): `&A::cf` of a const member is
-  `int (A::*)(int) const` (`cpp_mfq_v/3`, over the member's `const` and ref-qualifier; a member's `volatile` the reader
-  drops), and the type key holds them (`A_mp_Kfn_int_int`, `fnO`), so an overload, a specialization (`S<R (C::*)(int)
+  `int (A::*)(int) const` (`cpp_mfq_v/3`, over the member's `const`, its `volatile` since 1.6.214 and its ref-qualifier), and the type key holds them (`A_mp_Kfn_int_int`, `fnO`), so an overload, a specialization (`S<R (C::*)(int)
   const>`) and an instance over one are their own, and a target's qualifiers choose an overloaded member's address
   (`int (B::*pc)() const = &B::get` is the const `get`). A call through one checks the object's rights
   ([expr.mptr.oper]/6, [over.match.funcs]/5; `cpp_memptr_obj_ok/3`): a const object takes only a const member, an
@@ -24102,6 +24202,11 @@ in the first topic (The ccllib gate).
   pointer p, for `for (int &x : p->a)` and for `const int &a = n::A;` of an enumerator was taken for one to new
   memory, `plain pointer not consumed: 'g'`; one bound to a new-expression's object holds it still
   (`ck_ref_to_place/2`). Fixtures `refloose1.cpp` to `refloose3.cpp` of `test/c/group196/E`. (1.6.196)
+- `&E[K]` IS `E + K` (C17 6.5.3.2p3; `ck_loaded_value/1`): the address of an element of an array member, or of an
+  element that a pointer read out of a slot points to, is a value read as `E` alone is: `const int *begin() const {
+  return &e[0]; }` was new memory to `for (int x : m)`, `plain pointer not consumed: '$end_2'`, and `return e;` was
+  right. A function that returns its own parameter's element names the tie as before. `elemplace1.cpp`, `elemplace2.c`.
+  (1.6.214)
 
 ### Own arrays and their drains
 
@@ -30841,7 +30946,7 @@ in the first topic (The ccllib gate).
   getUnqualifiedType does: `typedef const uc cuc; cuc z = 1000;` changes the value to `'uc' (aka 'unsigned char')`, and
   `typedef const int CI; CI x = 3.5;` to `'int'` (`ir_canon_top_noq/2`), where the typedef stood with its `const`; the
   word of a value out of range has the object's own type in C++, `'const CI' (aka 'const int')`. A parameter's
-  qualifiers are no part of it. `constlit1.cpp`, `constlit2.c`, `constlit3.cpp`, `constlit4.cpp`. (1.6.214)
+  qualifiers are no part of it. `constlit1.cpp`, `constlit8.c`, `constlit3.cpp`, `constlit4.cpp`. (1.6.214)
 - A CAST'S VALUE TO A REFERENCE TO AN ARRAY IS ITS FIRST ELEMENT'S ADDRESS ([conv.array]; `ir_ref_value_type/3`):
   `reinterpret_cast<int (&)[4]>(a)[3]`, `static_cast<int (&)[2]>(a[1])[0]` and a range-for over one were refused,
   `subscripted value is not an array, pointer, or vector`. A const_cast to one is held to the array's own type, its

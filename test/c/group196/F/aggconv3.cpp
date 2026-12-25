@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...);
+struct R { int a, b; }; struct Cv { int k; operator R() const { return R{k, k + 1}; } }; struct Q { R r; int n; }; struct A { int x; int y = 3; }; struct Ca { operator A() const { return A{7}; } }; struct W { A a; R r; }; struct U { union { R r; int i; }; int n; };
+Q g = {Cv{4}, 2}; W gw = {Ca(), Cv{9}}; int main() { Cv c{1}; Q q = {c, 5}; Q p{Cv{2}, 6}; W w{Ca{}, c}; Q ar[2] = {{c, 1}, {Cv{8}, 2}}; Q *n = new Q{c, 3}; static Q s = {c, 9}; printf("%d %d %d,%d %d %d,", q.r.a, q.r.b, q.n, p.r.a, p.r.b, p.n); printf("%d %d %d,%d %d,%d %d %d,%d,%d %d %d %d\n", w.a.x, w.a.y, w.r.b, ar[1].r.a, ar[1].n, n->r.a, n->r.b, n->n, s.r.b, g.r.a, g.n, gw.a.x, gw.r.b); delete n; return 0; }

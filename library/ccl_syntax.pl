@@ -9095,9 +9095,10 @@ ccl_bindings_decl(L, Ref0, Ps, E, Ds) :-
         ccl_bind_refs(Ds1, Ds2), ccl_bind_names(Ps, BNs), findall(N-T, ( member(declaration(_, _, _, [var(N, T, _)]), Ds1), \+ sub_atom(N, 0, 3, _, tmp) ), RTs), append(Ds2, ['$bind_names'(BNs, RTs)], Ds)   % the names marked a binding's for the desugaring (1.6.134): no reference in clang++'s words of one; each with its referenced type, decltype's (1.6.186)
     ;   ccl_bind_names(Ps, Ns), ( Const == yes -> RefD = c(Ref) ; RefD = Ref ), Ds = [bindings(L, RefD, Ns, E)], ccl_declare_autos(Ns) ).   % A BINDING THE READER CANNOT TYPE IS DEFERRED to the desugaring, as an `auto' it cannot infer is (0.49): libc++'s tree writes `auto [__parent, __child] = __find_equal(__key);', a member template's call no reader can type, and the read of <map> died on it
 %% ... AND ONE WHOSE NAMES ARE NOT AS MANY AS THE ELEMENTS, OR WHOSE TYPE IS NO PLAIN STRUCT AND NO ARRAY, IS THE DESUGARING'S (1.6.214; [dcl.struct.bind]/2, /5): the members may be a
-%% base's, `struct D : B { }' -- a valid program that was `no member position(1)' --, and clang++'s words of the others are its own (cpp_bind_check/5)
+%% base's, `struct D : B { }' -- a valid program that was `no member position(1)' --, and clang++'s words of the others are its own (cpp_bind_check/5). So is an array of arrays
+%% (1.6.214): `int m[2][3]; auto &[r0, r1] = m;' gave each name its row decayed, `cannot bind to a temporary of type 'int *'' of a valid program
 ccl_bind_fits(_, Ps) :- memberchk(sub(_), Ps), !.
-ccl_bind_fits(T, Ps) :- length(Ps, K), catch(ccl_resolve_type(T, R), _, fail), ( R = arr(NE, _) -> catch(ccl_const_eval(NE, K0), _, fail), K0 =:= K ; R = base(_, [struct(_, Ms)]), is_list(Ms), \+ ( member(member(_, N, _), Ms), \+ ( atom(N), N \== anon ) ), length(Ms, K) ).
+ccl_bind_fits(T, Ps) :- length(Ps, K), catch(ccl_resolve_type(T, R), _, fail), ( R = arr(NE, ET) -> \+ catch(ccl_resolve_type(ET, arr(_, _)), _, fail), catch(ccl_const_eval(NE, K0), _, fail), K0 =:= K ; R = base(_, [struct(_, Ms)]), is_list(Ms), \+ ( member(member(_, N, _), Ms), \+ ( atom(N), N \== anon ) ), length(Ms, K) ).
 %% THE HEAD OF A STRUCTURED BINDING, `auto', `auto &', `auto &&' and each after `const' (1.6.134; the declaration's, a range-for's
 %% and an init-statement's, one production): the names are copies, `no', or references, `yes'; `auto &' with no const is `lref'
 %% (1.6.133); and A CONST HEAD IS `c(Ref)' ([dcl.struct.bind]/1: the cv-qualifiers are the hidden object's, so each name is
@@ -9364,6 +9365,10 @@ ccl_cleanup_for(L, sdecl(Sto, Base, Ds), C, Step, S, block([declaration(L, Sto, 
 %% enumerator's scope begins just after it): the initializer's i was `use of undeclared identifier 'i'', a valid program refused, since a
 %% block's enumerators are noted where its declaration is an item. The declaration stands before the loop in a block of the two (6.8.5/5)
 ccl_cleanup_for(L, decl(Base, Ds), C, Step, S, block([declaration(L, none, Base, Ds), for(L, none, C, Step, S)])) :- ccl_lang(c), Base = base(_, Sps), member(Sp, Sps), compound(Sp), Sp = enum(_, Es), is_list(Es), !.
+%% ... and a structured binding's items, and an alias's, before the loop in a block of the two (1.6.214; [stmt.for]/1): `for (auto [i, j] = p; j < 3; j++)' was
+%% `use of undeclared identifier 'j'' in every version, a valid program refused
+ccl_cleanup_for(L, bindings(Ds), C, Step, S, block(Is)) :- !, ccl_init_redef(init_items(Ds), S), append(Ds, [for(L, none, C, Step, S)], Is).
+ccl_cleanup_for(L, alias(N, T), C, Step, S, block([typedef(L, [var(N, T, none)]), for(L, none, C, Step, S)])) :- !.
 ccl_cleanup_for(L, Init, C, Step, S, for(L, Init, C, Step, S)).
 %% THE RANGE OF A RANGE-FOR MAY BE A BRACED LIST ([stmt.ranged], for-range-initializer: expr-or-braced-init-list; reader version 112, 0.117):
 %% `for (int v : {4, 9, 1, 7})' and `for (auto s : {"a", "b"})' were a syntax error. The list is the backing array of the

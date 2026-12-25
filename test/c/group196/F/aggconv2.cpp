@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+struct R { int a, b; }; struct Cv { int k; operator R() const { return R{k, k + 1}; } }; struct Q { R r; int n; }; struct A { int x; int y = 3; }; struct Ca { operator A() const { return A{7}; } }; struct W { A a; R r; }; struct U { union { R r; int i; }; int n; };
+struct N { int k; struct { R r; } i; }; struct Z { Q q; }; struct V { Q q; V(Cv c) : q{c, 8} {} }; void h(Q q) { printf("%d %d\n", q.r.b, q.n); } Q g(Cv c) { return {c, 7}; } Q gd = {.r = Cv{2}};
+int main() { Cv c{3}; h({c, 2}); h(Q{Cv{4}, 2}); R r = c; R x[2] = {c, Cv{6}}; printf("%d %d %d %d\n", r.b, x[1].b, g(c).r.b, V(c).q.n); Q q; q = {c, 4}; auto l = Q{c, 5}; printf("%d %d\n", q.r.b, l.r.b); R *y = new R[2]{c, Cv{6}}, *z = new R(c); printf("%d %d\n", y[1].b, z->b); delete[] y; delete z;
+  N n = {1, {c}}; auto m = N{2, {c}}; auto p = Q{.r = c, .n = 4}; Q a[] = {Q{c, 1}, {c, 2}}; auto zz = Z{{c, 5}}; Z zy{{c, 6}}; static Q s = {.r = c}; printf("%d %d %d %d %d %d %d %d %d\n", n.i.r.b, m.i.r.b, p.r.b, a[0].r.b, a[1].r.b, zz.q.r.b, zy.q.n, s.r.b, gd.r.b); return 0; }

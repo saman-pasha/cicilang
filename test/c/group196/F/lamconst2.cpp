@@ -1,1 +1,3 @@
-struct C { int v; int a[2]; void nc(); int g1() const { auto l = [*this]() mutable { this->v += 2; this->a[1]++; (*this).v = 1; }; auto m = [this]() { this->v = 2; (*this).v = 1; this->nc(); }; return 0; } }; int main() { return 0; }
+#include <cstdio>
+template <int N> struct A { int a[N]; };
+int main() { const int c = 5; auto l = [c] { int a[c] = {1}; return a[0] + c; }; std::printf("%d %d\n", l(), (int)sizeof l); return 0; }

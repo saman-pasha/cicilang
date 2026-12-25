@@ -793,7 +793,9 @@ ccl_add_quals([], T, T) :- !.
 ccl_add_quals(Q, base(Q0, S), base(Q1, S)) :- !, append(Q, Q0, Q1).
 ccl_add_quals(Q, ptr(Q0, T), ptr(Q1, T)) :- !, append(Q, Q0, Q1).
 ccl_add_quals(Q, block(Q0, T), block(Q1, T)) :- !, append(Q, Q0, Q1).   % `const B b' of a block's typedef: its const was lost, and `b = 0' was built (1.6.214)
+ccl_add_quals(Q, arr(N, E), arr(N, E1)) :- !, ccl_add_quals_cv(Q, Q1), ccl_add_quals(Q1, E, E1).   % an array typedef's const is its elements' (1.6.214; [basic.type.qualifier]/3, C17 6.7.3/9): `typedef int A3[3]; const A3 a;' lost it, `a[0] = 1' built and `const T &' deduced none
 ccl_add_quals(_, T, T).
+ccl_add_quals_cv(Q, Q1) :- findall(X, ( member(X, Q), memberchk(X, [const, volatile]) ), Q1).
 %% the one door for a struct's members, so the LAYOUT MARKERS a tag carries beside them (`align_as')
 %% are taken out here: the check's field walks and the lowering's member roads read this, and a marker
 %% where a member/3 is expected fails a walk without a word (`phase(check)')
