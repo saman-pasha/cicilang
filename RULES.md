@@ -9134,6 +9134,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   function of the file has a class's name is the function's call (`cpp_fn_hides_class/1`; [basic.scope.hiding]/2):
   `::stat("/", &st)` made a `struct stat`. Fixtures `leaves13.cpp`, `leaves14.cpp`, `nsownname1.cpp`, `nsunion1.cpp` to
   `nsunion3.cpp`, `elabns1.cpp`, `elabns2.cpp`, `elabglobal1.cpp`, `elabglobal2.cpp`, `fnhides1.cpp`. (1.6.214)
+- A FUNCTION THAT HIDES ITS SCOPE'S PLAIN STRUCT IS CALLED BY ITS PATH TOO (1.6.219; [basic.scope.hiding]/2;
+  `cpp_fn_hides_class/1`): `n::Q(3, 4)` and `::n::Q(5, 6)` over `struct Q { int a, b; }; int Q(int, int);` in a
+  namespace made a Q, and `struct n::Q q` beside it is the struct. `fnhides2.cpp`. (1.6.219)
 - A NAME THAT ITS NAMESPACE DECLARES FURTHER ON IS THE OUTER ONE (1.6.196; [basic.lookup.unqual]/4): `enum { A = 1 };
   int v = 2; namespace n { int k() { return A * 100 + v; } enum { A = 9 }; int v = 7; }` was 907 for clang++'s 102,
   with no word. The namespaces' pass notes what the unit's items have declared so far (`'$cpp_ns_seen'/2`) and leaves
@@ -12091,8 +12094,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `static inline D d[2] = {two(), D(5)};`, was defined nowhere; so was a plain one whose items the run time makes,
   `static inline int w[2] = {two(), 5};`. Each element's statement is walked in the class's scope and with its access
   (`'$cpp_ginit_class'`, `cpp_ginit_put/4`). One that is not const is no constant to the code that names it
-  (`cpp_static_mutable/2`), and a static's fold leaves none of its temporaries to the statement that asks it:
-  main destroyed a `D(5)` that nothing made. `static inline const D f = D(two());` was defined
+  (`cpp_static_mutable/2`), and a static's fold leaves none of its temporaries to the statement that asks it
+  (`cpp_temps_kept/1`): main destroyed a `D(5)` that nothing made. `static inline const D f = D(two());` was defined
   nowhere too. Fixtures `staticarr1.cpp` to `staticarr4.cpp`, `staticdyn1.cpp` of `test/c/group196/E`. (1.6.214)
 - AN ARRAY OF ARRAYS, AND A BLOCK'S STATIC ARRAY, WHOSE ITEMS THE RUN TIME MAKES (1.6.214; [dcl.init.aggr]/13 to /16,
   [stmt.dcl]/3; `cpp_dyn_rows/6`, `cpp_dyn_array/9`, `cpp_decl_pieces/6`): `int z[2][2] = {{1, two()}, {two()}};` at
@@ -12135,10 +12138,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   constant (`cpp_agg_constant/3`): `struct A { int a = 1; int b = a * 2; }; A g{100};` gave b and every member after it
   zero, with no word; (b) one that the run time makes, `int a = two();`, is made before main, or under a block's guard,
   with the whole object (`cpp_fill_late/2`, `'$cpp_fill'`), where an item does not give the member; it was `not lowered
-  yet` or zero; (c) a default is walked with `this` declared as its own class's (`cpp_agg_default/3`), so that `int k =
+  yet` or zero; (c) a default is walked with `this` declared as its own class's (`cpp_with_this/2`), so that `int k =
   p.sz();` calls a member's function, and in another class's member function names no member of that one; (d) a nested
-  aggregate of a base or of such defaults is initialized as an object of it is, and an array member's
-  elements past the items are made of `{}` (`cpp_array_unnamed/7`): the default was walked in no class, the base's item
+  aggregate of a base or of such defaults is initialized as an object of it is (`cpp_sub_agg/2`), and an array member's
+  elements past the items are made of `{}` (`cpp_elems_filled/4`): the default was walked in no class, the base's item
   given to no one, the elements zero; (e) a temporary of a default ends with that member's initializer
   (`cpp_dmi_ends/4`), and a default that no member takes is not walked (`cpp_agg_no_item/7`). Fixtures `aggdflt1.cpp` to
   `aggdflt8.cpp`. (1.6.214)
@@ -13483,6 +13486,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `for (int x : std::move(a))` and a cast to a reference to an array were `cannot bind to a temporary of type 'int[3]'`.
   The range is bound to a reference, an rvalue's where it is no lvalue, whose temporary lives to the loop's end.
   `rangeonce1.cpp`, `rangexv1.cpp` to `rangexv3.cpp` of `test/c/group196/E`. (1.6.219)
+- A MOVED OBJECT'S MEMBER ARRAY IS A RANGE, AND BINDINGS OVER A VALUE'S ARRAY ARE MADE ONCE (1.6.219; [stmt.ranged]/1,
+  [dcl.struct.bind], [expr.ref]/7; `cpp_range_bound/3`): `for (int &x : std::move(s).e)` is refused or taken by its
+  head as clang++ does, `for (auto [a, b] : C(7).d)` made its object at each element, and `for (auto [a, b] :
+  hs[i++].p)` stepped i again. `rangexv4.cpp`. (1.6.219)
 - A range-for over an object with `begin()` and `end()` is C++'s ([stmt.ranged]; `cpp_stmt_(for_each)`): `$it` and
   `$end`, the iterator's own `!=`, `++` and `*`; a prvalue range binds to `auto &&` (`$range`); a structured binding
   as the declaration becomes `bindings/4`. It comes before the `size()` and `operator[]` rewrite, which needs an lvalue
@@ -16720,7 +16727,7 @@ is in `test/cpp/run/`.
 - A CALL'S VALUE CATEGORY IS THAT OF THE CALL IT IS WRITTEN AS (1.6.219; `cpp_plain_prvalue/1` by `cpp_lvalue_deep/1`):
   `int &k = o.self().k;` over an `O &self()` was `cannot bind to a temporary of type 'int'`, and
   `std::forward<S &>(s).v` bound an rvalue reference. A member of a moved object is written as any move is
-  (`cpp_xvalue_member/2`, `cpp_move_form/2`): `int &&k = std::move(s).k;` over a scalar or an array was the check's
+  (`cpp_xvalue_member/2`, `cpp_move_value/2`): `int &&k = std::move(s).k;` over a scalar or an array was the check's
   `move of a non-owner: 's.k'`. `rangexv3.cpp`, `fwdlval1.cpp`, `xvmem1.cpp`, `xvmem2.cpp`. (1.6.219)
 - A MEMBER'S NAME IN A CHECK OF A REFERENCE'S INITIALIZER IS LOOKED UP IN ITS CLASS (1.6.219; [expr.prim.id.general]; a
   clause of `cpp_ref_init_form/2`): `int &g() { return a; }` over a member `a` beside a file's enumerator `a` was
@@ -17525,7 +17532,7 @@ is in `test/cpp/run/`.
   template arguments`; `C::V` and `Q<int>` ask the `(` of a cast, `C::m` of a data member is `invalid use of non-static
   data member 'm'`. They were `use of undeclared identifier` or `not lowered yet`. Fixture `typevalue1.cpp`. (1.6.214)
 - A MEMBER FUNCTION TEMPLATE'S NAME AS A VALUE IS ITS SPECIALIZATION FOR THE TARGET (1.6.214; [over.over]/1,
-  [temp.deduct.funcaddr]; `cpp_mt_target/6`, `cpp_static_mt_class/3`): `FP p = J::h;`, `&J::h`, the bare `h` in a
+  [temp.deduct.funcaddr]; `cpp_mt_target/6`): `FP p = J::h;`, `&J::h`, the bare `h` in a
   member's body, a base's through the derived class, `int (J::*m)(int) = &J::n;` of one that is not static, and a
   template beside a plain function of its name, which the target tries first. They were `not lowered yet:
   undeclared('J.h')`, and beside a plain function the target took that one alone. In the program's code. Fixture
@@ -18118,7 +18125,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   function that holds the static is lowered first (`cpp_slk_units/2`). A LOCAL CLASS'S MEMBER FUNCTIONS NAME THE
   STATICS OF THEIR FUNCTION SO TOO ([class.local]/1; `cpp_local_statics/3`), which was `use of undeclared identifier`, and
   so does a scalar member's default member initializer and a constructor's of one, `static int s = 4; struct L { int v =
-  s; };` (1.6.219; `cpp_local_dmis/4`; `enclconst1.cpp`).
+  s; };` (1.6.219; `cpp_local_init/4`; `enclconst1.cpp`).
   Under `[]`, `[=]` and `[&]`, two statics in one lambda, a closure returned out of its function, a member function's,
   a function template's static, one an instance, a static local reference and a block's static anonymous union's
   member. A CONSTANT IS READ BY ITS VALUE, as before (0.258: a const integer, a constexpr floating one, a constant
@@ -18135,9 +18142,26 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   lambda's body too. An initializer holds no declaration, so it calls a static member function that the class is given,
   `'$st_n'`, whose body begins with the static's declaration and gives the static by reference; a name in `sizeof`,
   `alignof` or `decltype` is written by its type, as a lambda's body writes it (`cpp_lambda_uneval_names/4`), in a member
-  function, in a default argument and in an initializer. `localstatics1.cpp`, `localstatics2.cpp`. An automatic object
-  that a local class reads is refused as `use of undeclared identifier`, where clang++ says `reference to local variable
-  'x' declared in enclosing function 'main'` with its note. (1.6.218)
+  function, in a default argument and in an initializer. `localstatics1.cpp`, `localstatics2.cpp`. The static's ADDRESS
+  that an initializer gives is static storage to the safe part, `int *q = &s;` and `int *r = arr;` (`ck_given_static/1`
+  in `ck_static_value/2`; 1.6.219), which was `untied`: `staticgiven1.cpp`. (1.6.218, 1.6.219)
+- A LOCAL CLASS'S USE OF ITS FUNCTION'S AUTOMATIC OBJECT IS REFUSED IN CLANG++'S WORDS (1.6.219; [class.local]/1,
+  [basic.def.odr]/10; `cpp_local_names/4`, `cpp_local_encl/3`, `cpp_local_say/1`): `int f(int p) { struct L { int g()
+  { return p; } }; ...` is `reference to local variable 'p' declared in enclosing function 'f'` with the note `'p'
+  declared here`; it was `use of undeclared identifier`. A constexpr object's member function is a use of the object
+  too, a member read of it is none: `v.get()` is refused, `v.n` is the constant, in a local class, in a lambda that
+  captures nothing (its own words) and in an enumerator (`cpp_local_agg/1`, `cpp_local_unused/2`). An operand that is
+  not evaluated names the object by its type, `sizeof x`, `decltype(x)` (`cpp_local_locals/3`), and a word before a
+  name that is no type, `sizeof s`, makes no declaration of it. Left: the note of the default constructor that a
+  default member initializer's use asks for. `lrefuse1.cpp`, `lrefuse2.cpp`, `lrefuse3.cpp`. (1.6.219)
+- A HANDLER'S PARAMETER HIDES THE OUTER LOCAL OF ITS NAME IN A LAMBDA'S BODY AND IN A LOCAL CLASS'S (1.6.219;
+  [basic.scope.block]; `cpp_fv/4` and `cpp_uncap_use/3` over `catch(..)`): `auto l = [] { try { throw 1; } catch (int
+  p) { return p; } };` beside a parameter `p` was `variable 'p' cannot be implicitly captured`, a valid program, and
+  `[&]` held a capture that clang++'s closure has not. `catchname1.cpp`. (1.6.219)
+- A LAMBDA THAT RETURNS AN ENUMERATOR OF ITS BODY'S OWN ENUMERATION HAS THAT ENUMERATION AS ITS RESULT (1.6.219;
+  [expr.prim.lambda.closure], [dcl.spec.auto]; `cpp_ret_enumr/2`): `auto l = [] { enum { Aa = 3 }; return Aa; };` was
+  `not lowered yet` or `int`, by the enumeration's kind; an enumeration of no name with a constant of the block among
+  its values is the same, and an auto function's. `lamenum1.cpp`. (1.6.219)
 - A RESULT THAT A HANDLER'S RETURN GIVES IS DEDUCED WITH THE HANDLER'S EXCEPTION IN SCOPE (1.6.218;
   `cpp_first_return_in/3`): `[](int n) { try { f(n); } catch (int e) { return e * 2; } return 0; }` was `not lowered yet:
   lambda_result_type`, a function's and a member function's `auto` too. `catchreturn1.cpp`. (1.6.218)
@@ -18564,6 +18588,19 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   local class. Where several enumerations of a file shared a name each was right, which hid it from the fixtures that wrote more than
   one. `blkenum1.cpp` to `blkenum5.cpp` in `test/c/group196/E`. (1.6.219)
 
+- AN ENUMERATION'S FIXED TYPE IS ITS ENUMERATORS' WHERE IT HAS NO NAME, IN A CLASS AND IN A BLOCK (1.6.219;
+  [dcl.enum]/5, /7, [conv.prom]/4, C23 6.7.3.3; `ccl_enum_anon_base/3`, `cpp_enum_own_base/3`, `cpp_enumr_size/2`):
+  `enum : char { Fa = 'a' };` was an int's enumeration, `sizeof(Fa)` 4 and `t(Fa)` over `t(char)` and `t(int)` the
+  int's, with no word, in C23 too. A class's own enumerator is of its fixed type while the class is registered,
+  `struct A { enum : char { a }; int m[sizeof(a)]; };`, which had four elements; and a fixed type that is a type of
+  the class, `typedef short sh; enum E : sh { x };`, of a base, of an instance's parameter or of a namespace, is that
+  type, where it was `not lowered yet` or an int. `anonbase1.cpp`, `anonbase2.cpp`, `anonbase3.c`, `clsenum1.cpp`,
+  `clsenum2.cpp`; and a block's enumerator over the size of a member of the function's class, `enum { B = sizeof(k)
+  };`, was 0: `blkenum6.cpp`. (1.6.219)
+- A BIT-FIELD'S WIDTH OF A BLOCK'S RECORD MAY NAME THE BLOCK'S CONSTANTS (1.6.219; [class.bit]/1; `cpp_own_width/2`):
+  `constexpr int k = 5; struct B { unsigned lo : k; unsigned hi : 27; } b = {3u, 7u};` was `not lowered yet`, or a
+  field of the width 0 at the tables, in a function, a member function, an unnamed record and a union. `blkbits1.cpp`.
+  (1.6.219)
 ### The conversion to a pointer to function
 
 - A captureless lambda converts to a pointer to function ([expr.prim.lambda.closure]/8): a const conversion operator to
@@ -32752,7 +32789,7 @@ in the first topic (The ccllib gate).
   `static_assert(std::is_same_v<T, int>, "s")` of an instance over a double is `static assertion failed due to
   requirement 'std::is_same_v<double, int>': s`, a member's of one `Tr<char>::v` and a trait's object
   `std::is_same<double, int>{}`; each had the message alone. The operand of an `&&` that failed is asked of a trait too
-  (`dr_as_zero/1`). A class template's instance ends at its first false assertion, as clang's does
+  (`dr_as_first/1`). A class template's instance ends at its first false assertion, as clang's does
   (`cpp_rc_member_asserts/2`). Left: such an instance's words come after the file's own, where clang says them at the
   use that asked it, and of a plain class's several false assertions the first alone. `tmplreq1.cpp`, `tmplreq2.cpp`,
   `tmplreq3.cpp`. (1.6.214)
