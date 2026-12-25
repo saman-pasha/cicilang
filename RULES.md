@@ -8839,7 +8839,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - ... AND OVER THE ARRAY THAT AN OVERLOADED FUNCTION'S OR AN OPERATOR'S CALL GIVES, AND OVER A ROW (1.6.193; `cpp_range_call_array/3`,
   `cpp_ref_init_form/2`): the array's type is the chosen function's, and a reference bound to such a call has it
   too; `for (auto &r : a) for (auto x : r)` of an array of arrays walks the row that the outer loop's reference names.
-  They were `plain pointer not consumed`. `test/c/group193/rf1.cpp` to `rf3.cpp`. (1.6.193)
+  They were `plain pointer not consumed`. `test/c/group193/rf1.cpp` to `rf3.cpp`. The call that a reference binds is looked
+  up in its class first (1.6.218; [basic.lookup.unqual]/8): `int &M::g = f();` of M's `static int &f()` was judged by the
+  file's `int f()`. `test/c/group207/R/callmember4.cpp`, `callmember5.cpp`. (1.6.193, 1.6.218)
 - A RANGE-FOR OVER AN ARRAY WHOSE VARIABLE IS DEDUCED, OR WHOSE ELEMENTS ARE OBJECTS, IS ITS LOOP BY AN INDEX BEFORE ITS
   BODY IS WALKED (1.6.214; [stmt.ranged]/1; `cpp_stmt_/3`'s for_each): `for (auto p : ps) s += p.sum();` over `P ps[2]`,
   `for (auto p : pp) p->sum();` over `P *pp[2]` and `for (T t : ts)` over a class that copies were `no member named
@@ -8945,8 +8947,9 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   `ccl_bound_cpp/2`, `cpp_bound_class/1`): a floating one is `conversion from 'double' to '__size_t' (aka 'unsigned
   long') is not allowed in a converted constant expression`, a pointer, an array, `nullptr`, a scoped enumeration and a
   class that no conversion makes an integer `value of type 'int *' is not implicitly convertible to '__size_t' (aka
-  'unsigned long')`; `int a[1.5];` had one element. In a template's text a floating literal alone is asked.
-  (`J/bound1.cpp`; 1.6.214)
+  'unsigned long')`; `int a[1.5];` had one element. In a template's text a floating literal alone is asked. A namespace's
+  own name by its path, `n::t` beside another namespace's `enum class n`, is no enumerator (1.6.218).
+  (`J/bound1.cpp`, `test/c/group207/R/nsclass2.cpp`; 1.6.214, 1.6.218)
 - AN OBJECT'S TYPE NAMES THE CLASS OR THE ENUMERATION THAT ITS DECLARATION DEFINES (`ccl_class_by_name/2`): the symbol
   table holds `T`, not the definition, for `struct T { int a = 4; } a;` (`enum E` for an enumeration), so that `auto c = a;`, `decltype(a)`, a deduced
   argument and `enum E { A } e; auto z = e;` have the type; each was refused, a valid program. An elaborated
@@ -16534,7 +16537,8 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   };` there was `use of undeclared identifier 'kc'`. The build goes on
   with the local captured by reference, so that its uses say no more; a use met in two walks of one body is said once
   (`ir_rc_once/2`). In a template it is said at the instance alone. Fixture `lamcap1.cpp`; `lambdaunevallocals.cpp`,
-  `test/c/group207/R/lamreads1.cpp` to `lamreads4.cpp`. (1.6.214, 1.6.218)
+  `test/c/group207/R/lamreads1.cpp` to `lamreads5.cpp`. The names that the body declares, a structured binding's and an
+  enumerator among them, are its own (`cpp_fv_names/2`). (1.6.214, 1.6.218)
 - A BLOCK'S DECLARATION OF A FUNCTION OR OF AN EXTERN OBJECT, AND A REFERENCE THAT IT BINDS TO STATIC STORAGE, are
   reached by a lambda and by a local class with no capture ([expr.prim.lambda.capture]/7, [basic.def.odr]/5,
   [class.local]/1; `cpp_note_block_decls/4`, `cpp_block_decl/2`): `int h(int); auto b = [] { return h(2); };` of a
@@ -20000,6 +20004,9 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   writes (1.6.218): `n2::Mode::Fast` was n1's Fast. Fixtures: `nsenum.cpp`, `test/c/group207/R/nskeyenum.cpp`,
   `nskeyenum2.cpp`. Why: `n2::x` and the bare `x` inside n2 read
   n1's 7, and two enums `Mode` were one tag.
+- A PATH THAT NAMES A NAMESPACE NAMES NO CLASS OF ITS NAME (`cpp_inc_scope/1`): `n::g(2)` of `namespace n { struct n { int
+  k; }; int g(int); }` was `incomplete type 'n' named in nested name specifier`. `test/c/group207/R/nsclass1.cpp`,
+  `nsclass2.cpp`. (1.6.218)
 - A USING-DIRECTIVE BRINGS THE NAMESPACES THAT ITS NAMESPACE HOLDS ([namespace.udir]/2; `cpp_dir_spaces/3` in
   `cpp_using_map/4`): `using namespace n2; in::f()` over an n1::in and an n2::in called n1's f, with no word. A path that
   begins with such a name is written whole, at file scope and in a block (`cpp_rename_names/3`, `cpp_hid/3`), where another

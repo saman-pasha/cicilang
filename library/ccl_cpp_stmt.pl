@@ -2196,7 +2196,7 @@ cpp_return_movable(id(N), T) :- atom(N), ccl_locals(Fs), member(F, Fs), memberch
 %% class's reference is, `S &r = x;' over an int, clang++'s `... cannot bind to a value of unrelated type 'int''
 %% ... A CALL OF ONE OF SEVERAL FUNCTIONS OF ITS NAME IS JUDGED BY THE ONE THAT IT CHOSE (1.6.193; cpp_ref_init_form/2): `double &r = h('c');' over
 %% `int &h(int)' and `double &h(char)' was refused by the first one's result, `cannot bind to a value of unrelated type 'int''
-cpp_ref_init_form(I, I1) :- I = call(id(F), _), atom(F), \+ cpp_local(F), catch(cpp_unevaluated(cpp_expr(none, I, I0)), _, fail), I0 = call(id(G), _), G \== F, !, I1 = I0.
+cpp_ref_init_form(I, I1) :- I = call(id(F), _), atom(F), \+ cpp_local(F), ( cpp_class_ctx(Cx) -> true ; Cx = none ), catch(cpp_unevaluated(cpp_expr(Cx, I, I0)), _, fail), I0 = call(id(G), _), G \== F, !, I1 = I0.   % in its class ([basic.lookup.unqual]/8): `int &M::g = f();' of M's `static int &f()' was judged by the file's `int f()'
 %% ... AND A NAME THAT A LAMBDA CAPTURED IS ITS CLOSURE'S MEMBER (1.6.214): `int &&r = p;' and `S &r = q;' in a lambda's body built, the name of no type there
 cpp_ref_init_form(id(N), arrow(id(this), N)) :- atom(N), \+ cpp_local(N), cpp_fsig_now(fsig(member, C, _, _, _, _, FQs, _)), atom(C), memberchk(closure, FQs), catch(cpp_data_member(C, N, _), _, fail), !.
 cpp_ref_init_form(I, I).

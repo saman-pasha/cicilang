@@ -73,3 +73,8 @@ nsbrought|r|nsbrought.cpp|
 lamreads|w|lamreads3.cpp|-Wno-unused-value
 lamreads|r|lamreads4.cpp|
 copyconv|r|copyconv.cpp|
+lamreads|r|lamreads5.cpp|-std=c++20
+callmember|r|callmember4.cpp|
+callmember|w|callmember5.cpp|
+nsclass|w|nsclass1.cpp|
+nsclass|r|nsclass2.cpp|

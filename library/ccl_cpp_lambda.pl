@@ -676,12 +676,18 @@ cpp_fv(T, Bs, Ns, R) :- cpp_fv_level(T, Vs, []), append(Vs, Bs, Bs1), T =.. [_|A
 cpp_fv_list([], _, R, R).
 cpp_fv_list([A|As], Bs, Ns, R) :- cpp_fv(A, Bs, Ns, R1), cpp_fv_list(As, Bs, R1, R).
 cpp_fv_block([], _, R, R).
-cpp_fv_block([I|Is], Bs, Ns, R) :- ( I = declaration(_, _, T, Vs) -> cpp_fv(T, Bs, Ns, R0), cpp_fv_vars(Vs, Bs, Bs1, R0, R1) ; cpp_fv(I, Bs, Ns, R1), Bs1 = Bs ), cpp_fv_block(Is, Bs1, R1, R).
+cpp_fv_block([I|Is], Bs, Ns, R) :- cpp_fv_names(I, Es), append(Es, Bs, Bs0), ( I = declaration(_, _, T, Vs) -> cpp_fv(T, Bs0, Ns, R0), cpp_fv_vars(Vs, Bs0, Bs1, R0, R1) ; cpp_fv(I, Bs0, Ns, R1), Bs1 = Bs0 ), cpp_fv_block(Is, Bs1, R1, R).
+%% ... the names that a statement declares beside its objects: a structured binding's and an enumeration's enumerators, each of which beside a local of the name
+%% outside was `variable 'z' cannot be implicitly captured in a lambda', where the body names its own
+cpp_fv_names(I, Ns) :- ( I = bindings(_, _, Ns0, _) ; I = bindings(_, Ns0) ), is_list(Ns0), !, findall(N, ( member(N0, Ns0), ( N0 = pack(N) -> true ; N = N0 ), atom(N) ), Ns).
+cpp_fv_names(I, Ns) :- ( I = declare(_, base(_, [enum(_, Es)])) ; I = declaration(_, _, base(_, [enum(_, Es)]), _) ), is_list(Es), !, findall(N, member(enumerator(N, _), Es), Ns).
+cpp_fv_names(_, []).
 cpp_fv_vars([], Bs, Bs, R, R).
 cpp_fv_vars([V|Vs], Bs0, Bs, Ns, R) :- ( V = var(N, _, _), atom(N) -> Bs1 = [N|Bs0] ; Bs1 = Bs0 ), cpp_fv(V, Bs1, Ns, R1), cpp_fv_vars(Vs, Bs1, Bs, R1, R).
 %% ... what a statement that is no block declares, a for's and a condition's, for the whole of it
 cpp_fv_level(T, Vs, R) :- ( \+ compound(T) ; T = lambda(_, _, _, _) ; T = block(_) ), !, Vs = R.
 cpp_fv_level(var(N, _, I), Vs, R) :- atom(N), !, Vs = [N|R0], cpp_fv_level(I, R0, R).
+cpp_fv_level(T, Vs, R) :- cpp_fv_names(T, Ns), Ns = [_|_], !, append(Ns, R0, Vs), T =.. [_|As], cpp_fv_levels(As, R0, R).   % ... a range-based for's and a condition's
 cpp_fv_level(T, Vs, R) :- T =.. [_|As], cpp_fv_levels(As, Vs, R).
 cpp_fv_levels([], R, R).
 cpp_fv_levels([A|As], Vs, R) :- cpp_fv_level(A, Vs, R0), cpp_fv_levels(As, R0, R).
