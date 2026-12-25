@@ -828,7 +828,7 @@ cpp_inst_no_field(K, T, _, _, W) :- T = base(_, [void]), !, ir_type_aka(T, A), (
 cpp_inst_no_field(field, T, _, _, fault(['data member instantiated with function type \'', A, '\''])) :- T = fn(_, _, _), !, ir_type_aka(T, A).
 cpp_inst_no_field(field, T0, _, _, W) :- ( T0 = arr(_, T) -> true ; T = T0 ), catch(cpp_inc_class(T, C), _, fail), !, ( C = undef(_) -> W = C ; C = fwd(X), W = incomplete_field(X) ).
 cpp_inst_no_field(field, T, _, _, abstract_field(C)) :- cpp_abstract_var(T, abstract_var(C)), !.
-cpp_inst_no_field(field, T, N, Bits, fault(['bit-field \'', N, '\' has non-integral type \'', A, '\''])) :- Bits \== none, catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R) ; R = ptr(_, _) ; R = ref(_, _) ; cpp_class_of_type(T, _) ), !, ir_type_aka(T, A).
+cpp_inst_no_field(field, T, N, Bits, fault(['bit-field \'', N, '\' has non-integral type \'', A, '\''])) :- Bits \== none, Bits \== no_unique_address, catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_float(R) ; R = ptr(_, _) ; R = ref(_, _) ; cpp_class_of_type(T, _) ), !, ir_type_aka(T, A).
 %% ... and an expression that names a member of an argument which has none
 cpp_inst_expr_fault(X, W) :- ck_sub_term(S, X), compound(S), S = scoped(P, V), atom(V), is_list(P), ( P = [nonclass(T)] -> cpp_inst_prior(T, W) ; catch(cpp_scope_class(P, C), _, fail), cpp_scoped_none(C, V, Ws), W = fault(Ws) ), !.
 cpp_neg_bound_type(arr(B, E)) :- ( catch(ccl_const_eval(B, V), _, fail), integer(V), V < 0 -> true ; cpp_neg_bound_type(E) ).
@@ -1764,7 +1764,8 @@ cpp_tdef_fault(d(_, FL, _, _, Body, _, _), E0) :- cpp_tdef_sure(E0), \+ ( ck_sub
     ( ck_sub_term(S, Body), compound(S), S =.. [F, L1|_], L1 == L, F \== block, F \== '[|]', cpp_tdef_simple(S) -> ( catch(cpp_rc_cands(E, L, S), _, fail) -> true ; true ) ; true ),
     ( nb_current('$ir_fail_note', Nt) -> true ; Nt = none ), nb_setval('$ir_fail_note', none), nb_getval('$cpp_tdefs', Fs), nb_setval('$cpp_tdefs', [e(E, Nt, L)|Fs]).
 cpp_tdef_simple(S) :- functor(S, F, _), memberchk(F, [expr, return, declaration]).
-cpp_tdef_sure(error(not_lowered(W0), where(_, _))) :- ( W0 = with_notes(W, _) -> true ; W = W0 ), compound(W), functor(W, F, _),
+cpp_tdef_sure(error(not_lowered(W0), where(_, _))) :- ( W0 = with_notes(W, _) -> true ; W = W0 ), compound(W), functor(W, F, _), \+ ( W = access(_, C, _), '$cpp_afriend'(C, Fr), Fr \= class(_) ),   % (a friend function template may be the one that is walked, 1.6.214)
+   
     memberchk(F, [init_mismatch, value_mismatch, return_mismatch, incompatible_assign, incompatible_ptr_assign, param_mismatch, cpp_no_conversion, no_matching_call, no_matching_member, no_matching_ctor,
         member_ref_none, member_ref_ptr, too_many_args, too_few_args, too_few_args_at_least, const_var, const_this, const_this_as, access, deleted_call, pointer_operand, not_contextually_bool, binary_operands, ref_temp_bind,
         ref_lvalue_bind, rref_lvalue_bind, ref_drops_bind, no_call_operator, dup_case, delete_nonptr, excess_at, not_callable, narrow_type, narrow_const, narrow_nonconst]).

@@ -876,7 +876,7 @@ cpp_var_fits(N, T0, T1, I, I10, I11) :- ( cpp_direct_null_bool(I, T1) -> true ; 
 %% ... a scalar for a class that has no constructor of it, `Q w = 3;' at file scope (1.6.214; [dcl.init.general]/16.6.3): it built, the value taken for the first member
 cpp_record_scalar(T, I, I1, W) :- nb_getval('$cpp_in_lib', no), I \== none, I \= init(_), I \= ctor(_), I \= '$raw'(_), catch(cpp_rec_tag(T, C), _, fail), \+ cpp_lib_class(C), \+ catch(cpp_has_ctors(C), _, fail), \+ catch(cpp_class_ctor_any(C), _, fail),
     catch(( cpp_arg_type(I1, IT0), IT0 \== unknown, ccl_unref(IT0, IT), ccl_resolve_type(IT, IR), ( ccl_is_arith(IR) ; IR = ptr(_, _) ; IR = arr(_, _) ), cpp_arg_words(I1, A), ir_type_aka(T, B) ), _, fail), !,
-    ( catch(ir_conv_notes(IT, T, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, A, B), Ns, W).
+    ( cpp_string_literal(I1, IL) -> true ; IL = IT ), ( catch(ir_conv_notes(IL, T, Ns), _, fail) -> true ; Ns = [] ), cpp_noted(cpp_no_conversion(initializing, A, B), Ns, W).
 %% ... AND A STATIC DATA MEMBER'S IS HELD TO ITS TYPE AS A NAMESPACE'S OBJECT'S IS (1.6.214; [class.static.data], [dcl.init]): `int *B::w = 3;' and `static inline int *w = 3;' built with no word
 cpp_static_fits(L, C, Name, T0, T, I, I1) :- nb_getval('$cpp_in_lib', no), I \== none, atom(Name), !, cpp_at_line(L, cpp_in_class(C, ( cpp_scalar_ctor(I1, T, I2), cpp_var_fits(Name, T0, T, I, I2, _) ))).
 cpp_static_fits(_, _, _, _, _, _, _).

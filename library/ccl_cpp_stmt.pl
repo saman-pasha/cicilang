@@ -802,7 +802,7 @@ cpp_catches(Ctx, [catch(P, B)|Cs], [catch(R, T, N, B1)|Cs1]) :-
 %% sentry says whether the stream is good: `if (__s)'. Compared with zero as a struct, LLVM refused the icmp.
 cpp_to_bool(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), \+ cpp_lib_class(C), cpp_obj_const(E, K), K \== const, cpp_bool_unconst(C, RCT), cpp_conv_to(E, RCT, E1), E1 \== E, !.   % (1.6.214, cpp_bool_unconst/2)
 cpp_to_bool(E, call(id(Name), [Obj])) :- cpp_class_of_type_of(E, C), ( nb_getval('$cpp_in_lib', no) -> cpp_method_on(E, C, operator(conv(base(_, [bool]))), [], Name, Hops) ; cpp_method(C, operator(conv(base(_, [bool]))), [], Name, Hops) ), !, cpp_hops(E, Hops, B), cpp_object_arg(Name, addr(B), Obj).
-cpp_to_bool(E, _) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), cpp_conv_tied(explicit, E, C, base([], [bool]), base([], [bool])), fail.
+cpp_to_bool(E, _) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), cpp_conv_tied(implicit, E, C, base([], [bool]), base([], [bool])), fail.
 cpp_to_bool(E, E1) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(E, C), ( catch(cpp_arith_conv_result(C, R), _, fail) ; catch(cpp_ptr_conv_result(C, R), _, fail) ), cpp_conv_to(E, R, E1), E1 \== E, !.   % ... and by its conversion to another scalar where it has none to bool (1.6.196; [conv.general]/4): `if (x)' and `while (x)' over `operator int()' reached LLVM's parser, a struct compared with zero
 %% ... AND THROUGH ANOTHER CONVERSION FUNCTION, ITS SCALAR THE TRUTH VALUE (1.6.214; [conv]/4, [over.match.conv]): `if (i)' over a class with `operator int()', `!p' over
 %% one with `operator int *()', an enumeration's and a reference's; one that is not explicit. The condition reached LLVM's parser, and `(bool) p' was refused
@@ -972,7 +972,7 @@ cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = call(id(_), _), cpp_class_of_type(T,
 cpp_conv_op(How, E, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(T, RT), cpp_obj_const(E, K),
     findall(CT0-Qs, ( member(Mode, [exact, fits]), cpp_conv_member_(Mode, How, C, RT, CT0, _, Qs) ), Cs), Cs \== [],
     findall(CT0-Qs, ( member(CT0-Qs, Cs), ( memberchk(const, Qs) -> K == const ; K \== const ) ), Cs1), append(Cs1, Cs, Cs2),
-    ( Mode == fits -> cpp_conv_ranked(C, RT, Cs2, Cs3) ; Cs3 = Cs2 ), member(CT-_, Cs3), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
+    cpp_conv_ranked(C, RT, Cs2, Cs3), member(CT-_, Cs3), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', yes), ccl_resolve_type(T, RT), cpp_conv_member(How, C, RT, CT0, _), cpp_method(C, operator(conv(CT0)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, []) :- ccl_resolve_type(T, RT), cpp_conv_template(How, C, RT, Name), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- \+ cpp_lib_class(C), ccl_resolve_type(T, RT), cpp_conv_base(C, B), cpp_conv_template(How, B, RT, Name), catch(cpp_base_hops(C, B, Hops), _, fail), !.   % ... AND A BASE'S (1.6.214; [class.conv.fct]/5): `f(d)' of a derived class handed the object's own bytes
@@ -1003,7 +1003,7 @@ cpp_conv_tied(_, _, _, _, _).
 cpp_conv_fn_at(How, C, _, RT, RCT, C, L, Qs) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(L, Qs, _, operator(conv(CT0)), [], _, _), Ms), ( How == explicit -> true ; \+ cpp_is_explicit(C, Qs) ), cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, R0), cpp_conv_result_type(R0, RCT), cpp_conv_fits(RT, RCT).
 cpp_conv_fn_at(How, C, K, RT, RCT, D, L, Qs) :- K < 16, K1 is K + 1, cpp_base_scope(C, B), cpp_conv_fn_at(How, B, K1, RT, RCT, D, L, Qs).
 %% ... the functions that fit, the best ranked first in the order that they are declared: `int j = b;' of `operator double()' before `operator char()' is the char's
-cpp_conv_ranked(C, RT, Cs, Ds) :- findall(R-(CT0-Qs), ( member(CT0-Qs, Cs), ( catch(( cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, R0), cpp_conv_result_type(R0, RCT), cpp_conv_rank(RT, RCT, R1) ), _, fail) -> R = R1 ; R = 3 ) ), Ks0), keysort(Ks0, Ks), findall(X, member(_-X, Ks), Ds).
+cpp_conv_ranked(C, RT, Cs, Ds) :- findall(R-(CT0-Qs), ( member(CT0-Qs, Cs), ( catch(( cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, R0), cpp_conv_result_type(R0, RCT), ( cpp_conv_mode(exact, RT, RCT) -> R1 = 0 ; cpp_conv_rank(RT, RCT, R1) ) ), _, fail) -> R = R1 ; R = 3 ) ), Ks0), keysort(Ks0, Ks), findall(X, member(_-X, Ks), Ds).
 cpp_conv_rank(RT, RCT, R) :- ccl_is_arith(RCT), \+ ir_bool_type(RT), !, ( cpp_conv_promotes(RT, RCT) -> R = 1 ; R = 2 ).
 cpp_conv_rank(ptr(_, P0), ptr(_, A0), R) :- !, once(ccl_resolve_type(P0, P)), once(ccl_resolve_type(A0, A)), cpp_level_cv(P, Q1), cpp_level_cv(A, Q2), subtract(Q2, Q1, []), ( Q1 == Q2 -> R = 1 ; R = 2 ).
 cpp_conv_rank(_, _, 2).

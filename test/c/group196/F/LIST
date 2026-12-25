@@ -693,3 +693,10 @@ classnotes|w|classnotes1.cpp|
 arrnote|w|arrnote1.c|
 libword|w|libword11.cpp|
 opamb|f|opamb1.cpp|
+friendauto|r|friendauto1.cpp|
+tmplop|r|tmplop1.cpp|
+pfargs|r|pfargs1.cpp|-std=c++17
+pfargs|r|pfargs2.cpp|-std=c++17
+pfargs|r|pfargs3.cpp|-std=c++17
+nstargs|w|nstargs1.cpp|-ferror-limit=0
+nstargs|w|nstargs2.cpp|-ferror-limit=0

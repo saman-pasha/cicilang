@@ -550,9 +550,8 @@ ir_inc_value(X, N) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ir_inc_t
 ir_inc_type(T, n(A, K, Tag)) :- compound(T), catch(ccl_resolve_type(T, base(_, [S])), _, fail), compound(S), S =.. [K, Tag, none|_], memberchk(K, [struct, union]), atom(Tag), \+ catch(ccl_tag(Tag, _), _, fail), ir_type_aka(T, A).
 ir_inc_type(T, n(A, struct, C1)) :- T = base(Q, [typedef(C)]), ir_cpp_incomplete_name(C), ir_inc_name(C, C1), ir_type_aka(base(Q, [typedef(C1)]), A).   % C++'s class that is declared only, by its name with its namespaces and classes (1.6.214)
 ir_inc_name(C, C1) :- ( ir_cpp_tag_path(C, Ps) -> append(Ps, [C], Cs), atomic_list_concat(Cs, '::', C1) ; atomic_list_concat(Cs, '.', C), atomic_list_concat(Cs, '::', C1) ).
-%% THE INDIRECTION OF A POINTER TO VOID (1.6.214; clang's CheckIndirectionOperand), `*p' that no `&' takes back: C's default word, C++'s error, which was taken
-ir_void_deref(PT) :- ir_elem(PT, T), catch(ccl_resolve_type(T, base(_, [void])), _, fail), ir_type_aka(PT, S), !,
-    ( ccl_lang(cpp) -> atomic_list_concat(['indirection not permitted on operand of type ''', S, ''''], W), Fl = error ; atomic_list_concat(['ISO C does not allow indirection on operand of type ''', S, ''''], W), Fl = ' [-Wvoid-ptr-dereference]' ), ir_warn(say(W, Fl, [])).
+%% THE INDIRECTION OF A POINTER TO VOID (1.6.214; clang's CheckIndirectionOperand), `*p' that no `&' takes back: C++'s error, which was taken
+ir_void_deref(PT) :- ccl_lang(cpp), ir_elem(PT, T), catch(ccl_resolve_type(T, base(_, [void])), _, fail), ir_type_aka(PT, S), !, atomic_list_concat(['indirection not permitted on operand of type ''', S, ''''], W), ir_warn(say(W, error, [])).   % (C's is ir_void_indirect/2)
 ir_void_deref(_).
 %% AN ERROR OF A GLOBAL OF THE PROGRAM'S OWN HEADER NAMES THE HEADER (1.6.188; clang's `ha.h:3: error: use of undeclared
 %% identifier 'q'' for `int x = q;' there): the header that defines the object ('$ir_hfile'/2), where the error names the file's
@@ -2693,14 +2692,17 @@ ir_no_conversion(From, To) :- ir_type_text(From, A), ir_type_text(To, B), ir_fai
 %% ... a local by its class's own typedef, `pointer a = o;' in a member (1.6.214): its slot is its name, with a number where another has it
 ir_init_src(T, T1) :- nb_current('$ir_init_slot', Sl), atom(Sl), atom_concat('%', N0, Sl), ( cpp_src_var_type(N0, T, T1) -> true ; atomic_list_concat(Ps, '.', N0), append(Ps1, [K], Ps), Ps1 \== [], atom_number(K, _), atomic_list_concat(Ps1, '.', N), cpp_src_var_type(N, T, T1) ).
 %% ... an assignment's with the implicit operators of a plain struct or union (1.6.196)
-ir_assign_notes(E, From, A, To, Ns) :- catch(( cpp_rec_tag(To, C), \+ cpp_lib_class(C) ), _, fail), atom(C), C \== anon, ir_type_aka(base([], [typedef(C)]), S), !, P = class(C),
+ir_assign_notes(E, From, A, To, Ns) :- catch(( cpp_rec_tag(To, C), \+ cpp_lib_class(C) ), _, fail), atom(C), C \== anon, ir_type_aka(base([], [typedef(C)]), S0), ir_scope_off(S0, S), !, P = class(C),
     ir_fix_hint(E, From, base([const], [typedef(C)]), H), ( H == deref -> HT = ['; dereference the argument with *'] ; H == remove_amp -> HT = ['; remove &'] ; HT = [] ),
-    N1 = n(P, ['candidate function (the implicit copy assignment operator) not viable: no known conversion from ''', A, ''' to ''const ', S, ''' for 1st argument'|HT]),
+    atomic_list_concat(['no known conversion from ''', A, ''' to ''const ', S, ''' for 1st argument'|HT], T1), atomic_list_concat(['no known conversion from ''', A, ''' to ''', S, ''' for 1st argument'|HT], T2),
+    N1 = n(P, ['candidate function (the implicit copy assignment operator)', ' not viable: ', T1]),
     ( catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail) -> true ; Ms = [] ), ( memberchk(method(_, _, _, operator('='), _, _, _), Ms) -> cpp_member_notes(C, operator('='), [E], Ns0) ; Ns0 = [] ), append(Ns0, Ns1, Ns),
     ( member(method(_, _, _, operator('='), [Pm], _, _), Ms), cpp_rc_copies(Pm, C, _) -> Ns1 = []
     ;   member(X, Ms), nonvar(X), ( X = dtor(_, _, _) ; X = ctor(_, _, [Pc], _, _), cpp_rc_copies(Pc, C, _) ) -> Ns1 = [N1]   % no move one beside a written destructor or copy ([class.copy.assign]/4)
-    ;   Ns1 = [N1, n(P, ['candidate function (the implicit move assignment operator) not viable: no known conversion from ''', A, ''' to ''', S, ''' for 1st argument'|HT])] ).
+    ;   Ns1 = [N1, n(P, ['candidate function (the implicit move assignment operator)', ' not viable: ', T2])] ).
 ir_assign_notes(_, _, _, _, []).
+%% ... the implicit operator's parameter, by the class's own name (1.6.214): `'const B'' of n::B, `'const V<n::A>'' of an n::V
+ir_scope_off(S0, S) :- ( sub_atom(S0, B, _, A, '<') -> sub_atom(S0, 0, B, _, H), A1 is A + 1, sub_atom(S0, _, A1, 0, R) ; H = S0, R = '' ), atomic_list_concat(Ps, '::', H), last(Ps, L), atom_concat(L, R, S).
 %% ... with a note a constructor of the class, the implicit ones of a plain struct (1.6.196, cpp_ctor_notes/4)
 ir_conv_notes(From, To, Ns) :- \+ catch(cpp_rec_tag(To, _), _, fail), catch(cpp_class_of_type(From, C), _, fail), !, ( catch(ir_conv_fn_notes(C, To, Ns0), _, fail) -> Ns = Ns0 ; Ns = [] ).   % a class's value for what is no class: each conversion function (1.6.196), its bases' too, and after them the explicit ones that give the very type (1.6.214)
 ir_conv_notes(From, To, Ns) :- catch(( cpp_rec_tag(To, C), cpp_ctor_notes(copy, C, [ccast(static, From, id('$from'))], Ns) ), _, fail), !.

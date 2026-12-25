@@ -16149,7 +16149,7 @@ is in `test/cpp/run/`.
 - TWO CONVERSION FUNCTIONS THAT A SCALAR TARGET TAKES ALIKE ARE AMBIGUOUS ([over.match.conv], [over.ics.rank]/3.3;
   `cpp_conv_tied/5` in `cpp_conv_to/4` and `cpp_to_bool/2`, `cpp_conv_rank/3`): `double d = t;` over `operator int()`
   and `operator long()` took the first declared, with no word, and so did an assignment, an argument, a return, a
-  cast, a truth value and a switch (`cpp_switch_tied/1`); `conversion from 'Two' to 'double' is ambiguous`, a note a
+  cast, a truth value and a switch (`cpp_switch_value/4`); `conversion from 'Two' to 'double' is ambiguous`, a note a
   function and the parameter's. A result of the target's type is the one, then one that is promoted to it, then any
   other's, and the functions of the object's own const come before the others; `int j = b;` over `operator double()`
   declared before `operator char()` calls the char's (`cpp_conv_ranked/4`). A BUILT-IN OPERATOR OVER SUCH A CLASS IS
@@ -16173,7 +16173,7 @@ is in `test/cpp/run/`.
   exception object's copy and its destructor are there for the throw (`cpp_throw_dtor/2`): a deleted copy, a deleted
   and a private destructor were thrown, with no word. Fixtures `throwmove1.cpp`, `throwbad1.cpp`. (1.6.214)
 - A CLASS WITH NO COPY THAT NOTHING DESTROYS IS HANDED AND RETURNED BY NO LVALUE EITHER ([class.copy.ctor]/6;
-  `cpp_copies_/3`, `cpp_return_copy_check/2`): `g(d)` and `return d;` of `NC(const NC &) = delete` with no destructor
+  `cpp_value_copied_check/3`, `cpp_arg_copied_check/2`): `g(d)` and `return d;` of `NC(const NC &) = delete` with no destructor
   handed the bytes, with no word; one with a destructor was refused already. A SCALAR CAST TO A CLASS THAT DOES NOT
   TAKE IT is `no matching conversion for static_cast from 'int *' to 'A'` (`cpp_named_cast_word/4`), a C-style and a
   functional cast's too; the bytes of the value were the object's. From C++20 on an aggregate's is a parenthesized
@@ -16184,6 +16184,20 @@ is in `test/cpp/run/`.
   its name (`cpp_own_class_ns/2`, `cpp_pf_ns_path/5`): `k(a)` of the file's A found `n::k`, and `__PRETTY_FUNCTION__`
   of its member was `void n::A::m()`, both with no word. Fixtures `adltmpl1.cpp`, `adltmpl2.cpp`, `pfnames1.cpp`.
   (1.6.214)
+- A TEMPLATE'S ARGUMENT IS SAID BY ITS CANONICAL FORM, in `__PRETTY_FUNCTION__` and in the words (`cpp_pf_canon/2` in
+  `cpp_pf_arg/4`): a typedef by what it names, a plain struct and an enumeration by their namespaces, a function
+  type's parameters with no qualifier of their own, `std::nullptr_t`, `int[3]` with no space; `void W<n::A>::m() [T =
+  n::A]` was `void W<A>::m() [T = A]`, and `W<B>` of `typedef n::A B;`. An object's address, a function, a static
+  member, a pointer to member and an enumerator are `&n::gx`, `&n::f`, `&S::s`, `&S::m` and `S::z`; the term was
+  printed. Fixtures `pfargs1.cpp`, `pfargs2.cpp`, `pfargs3.cpp`, `nstargs1.cpp`, `nstargs2.cpp`. (1.6.214)
+- A FRIEND FUNCTION OF A DEDUCED RESULT READS THE CLASS'S PRIVATE MEMBERS IN ITS DEDUCTION TOO
+  (`cpp_lambda_ret_mode/6`): the walk that finds the type stands outside the function, an access that it refuses is
+  the body's own to ask, and `friend auto operator-(Q a, Q b) { return a.v_ - b.v_; }` returned 0 with no word. The
+  walk of a template at its definition asks no access of a class that has a friend function (`cpp_tdef_sure/1`).
+  Fixture `friendauto1.cpp`. (1.6.214)
+- AN OPERATOR TEMPLATE'S DEPENDENT PARAMETER IS ASKED NOTHING at its declaration (`cpp_no_class_param/2`,
+  `ccl_op_free/4`): `template <unsigned N> int operator&(const Bits<N> &, int);` before Bits is defined made the class
+  `Bits<N>` of the parameter itself, and the build failed without saying why. Fixture `tmplop1.cpp`. (1.6.214)
 - A BRACED LIST FOR A CLASS IS A USER-DEFINED CONVERSION ([over.ics.list]/7, /8; `cpp_arg_fit_/3`), below a scalar's
   `{7}`: `g({7})` beside `g(A)`
   and `g(double)` called `g(A)`, with no word; a list of one value of the class is the value's own
@@ -24795,7 +24809,7 @@ in the first topic (The ccllib gate).
   conversion's test. Several of the name that none fits are `no matching member function for call to 'two'` with each
   candidate's note; one alone keeps the conversion's words. `membertd1.cpp`. AND AN IMPLICIT MEMBER'S PARAMETER IS THE CLASS
   BY ITS OWN NAME in the candidates' notes, `to 'const In'` and no `'const S::In'` (`cpp_cand_bare/3`). `implname1.cpp`.
-- C++: AN ASSIGNMENT THAT A `*` OR A `&` MENDS HAS CLANG++'S HINT (1.6.214; `cpp_assign_hint/5` over the candidates'
+- C++: AN ASSIGNMENT THAT A `*` OR A `&` MENDS HAS CLANG++'S HINT (1.6.214; `ir_fix_hint/4` and the candidates'
   `cpp_cand_fix/5`, `hint(_)` among an error's notes): `; dereference with *` of `n = r`, `; take the address with &` of
   `pp = p` and `sp = s`, `; remove &` of `k = &k` and `; remove *` of `p = *p`; C++ had an integer's `&` alone.
   `asghint1.cpp`. AND AN `auto` OF A REFUSED INITIALIZER HAS NO TYPE (1.6.214; `cpp_rc_redo/4`): `auto d = p + g();

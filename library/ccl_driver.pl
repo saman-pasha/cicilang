@@ -5513,7 +5513,7 @@ dr_note_place(fn(N, L), F, L) :- dr_file_tokens(F, Ts), ( memberchk(tok(id, N, L
 dr_class_plain(C0, C) :- ( catch('$cpp_inst'(C0, inst(C1, _)), _, fail), atom(C1) -> true ; C1 = C0 ), atomic_list_concat(Ps, '.', C1), last(Ps, C).   % the name that the class's own text has
 %% where the file defines the class X: its key's word, its name, the name's line and the tokens after it; of several of one name the one in X's own scopes (1.6.214),
 %% where a note under `n::A' named the line of the file's `A'
-dr_class_at(F, X, K, C, L, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), append(Ps, [C], Ss), !, dr_file_tokens(F, Ts), dr_class_scan(Ts, C, [], [], Hs), Hs = [H0|Hs1],
+dr_class_at(F, X, K, C, L, R) :- ( catch('$cpp_inst'(X, inst(N0, _)), _, fail), atom(N0) -> true ; N0 = X ), atomic_list_concat(Ss, '.', N0), append(Ps0, [C], Ss), !, ( Ps0 == [], \+ catch('$cpp_ns_has'([], C), _, fail), catch('$cpp_own_ns'(C, Ps1), _, fail), is_list(Ps1) -> Ps = Ps1 ; Ps = Ps0 ), dr_file_tokens(F, Ts), dr_class_scan(Ts, C, [], [], Hs), Hs = [H0|Hs1],
     ( Hs1 \== [], findall(Ns, ( member(h(St, _, _, _), Hs), reverse(St, St1), append(St1, Ns) ), Nss), ( nth0(I, Nss, Ps) -> true ; Ps \== [], nth0(I, Nss, Ns1), append(_, Ps, Ns1) ) -> nth0(I, Hs, H) ; H = H0 ), H = h(_, K, L, R).
 dr_class_scan([], _, _, _, []).
 dr_class_scan([tok(p, '{', _)|Ts], C, St, It, Hs) :- !, ( dr_ns_head(It, Ns) -> true ; Ns = [] ), dr_class_scan(Ts, C, [Ns|St], [], Hs).
@@ -5583,7 +5583,7 @@ dr_special_line(F, C, K, L) :- dr_class_body(F, C, _, N, R), findall(L0-P, ( ( m
 dr_special_param(P, K) :- \+ memberchk(tok(p, ',', _), P), ( memberchk(K, [move_ctor, move_assign]) -> memberchk(tok(p, '&&', _), P) ; memberchk(tok(p, '&', _), P) ).
 dr_ctor_deleted_at(R, C, L) :- append(_, [tok(id, C, L), tok(p, '(', _)|R1], R), once(( append(H, [tok(p, '=', _), tok(kw, delete, _)|_], R1), \+ ( member(tok(p, X, _), H), memberchk(X, [';', '{', '}']) ) )).
 %% where the class X declares its member N (1.6.214): the name's token in the class's body, at its depth
-dr_member_line(F, X, N, PL) :- dr_class_body(F, X, _, _, R), dr_name_at(R, 0, N, PL).
+dr_member_line(F, X, N, PL) :- dr_class_body(F, X, _, _, R), ( dr_name_at(R, 0, N, PL) -> true ; append(_, [tok(_, K, _), tok(p, '{', _)|R1], R), memberchk(K, [struct, union]), dr_name_at(R1, 0, N, PL) ), !.   % an anonymous union's member after its class's own
 dr_class_body(F, X, K, C, R) :- dr_class_at(F, X, K, C, _, R0), append(_, [tok(p, '{', _)|R], R0), !.
 dr_name_at([tok(id, N, L), tok(p, P, _)|_], 0, N, L) :- memberchk(P, [';', '(', ',', '[', '=', ':', '{']), !.
 dr_name_at([tok(p, T, _)|R], D, N, L) :- ( memberchk(T, ['{', '(', '[']) -> D1 is D + 1 ; memberchk(T, ['}', ')', ']']) -> D1 is D - 1 ; D1 = D ), !, D1 >= 0, dr_name_at(R, D1, N, L).

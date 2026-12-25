@@ -345,8 +345,29 @@ cpp_pf_arg(K, A, IT, S) :- cpp_pf_int_of(A, I), !,
     (   compound(K), cpp_has_auto(K), cpp_pf_lit_type(A, LT) -> cpp_pf_value(LT, I, yes, S)       % a placeholder's value by its own type, the type shown (0.199: `S<5U>', `[N = (short)9]')
     ;   \+ cpp_pf_plain_kind(K), cpp_pf_lit_type(A, LT) -> cpp_pf_value(LT, I, IT, S)             % a parameter of a dependent type (`T V') by the argument's own
     ;   cpp_pf_value(K, I, IT, S) ).
-cpp_pf_arg(_, A, _, S) :- cpp_is_type(A), !, cpp_pf_type(c, A, S).
+cpp_pf_arg(_, A, _, S) :- cpp_is_type(A), !, ( catch(cpp_pf_canon(A, A1), _, fail) -> true ; A1 = A ), cpp_pf_type(c, A1, S).
+cpp_pf_arg(_, scoped(Path, X), _, S) :- atom(X), !, cpp_pf_tname(no, scoped(Path, X), S).   % a pack's enumerator, `<S::z>' (1.6.214): the term was printed
+cpp_pf_arg(K, id(X), _, S) :- atom(X), !, cpp_pf_object(X, S0), ( ( compound(K), ( K = ref(_, _) ; K = rref(_, _) ) ; catch(( ccl_type_of(id(X), T0), ccl_resolve_type(T0, arr(_, _)) ), _, fail) ) -> S = S0 ; atom_concat('&', S0, S) ).   % `&gx', a function by its address, an array and a reference's object by the name alone
+cpp_pf_arg(_, addr(id(X)), _, S) :- atom(X), !, cpp_pf_object(X, S0), atom_concat('&', S0, S).
+cpp_pf_arg(_, cast(memptr(C, [mname(M)|_], _), _), _, S) :- atom(C), atom(M), !, cpp_pf_class(C, CS), atomic_list_concat(['&', CS, '::', M], S).
 cpp_pf_arg(_, A, _, S) :- term_to_atom(A, S).
+cpp_pf_object(X, S) :- atomic_list_concat(Ss, '.', X), append(Ps, [M], Ss), Ps \== [], atomic_list_concat(Ps, '.', C), catch(cpp_class_l(C, _), _, fail), !, cpp_pf_class(C, CS), atomic_list_concat([CS, '::', M], S).   % a static data member
+cpp_pf_object(X, S) :- cpp_pf_ns_name(X, fn, S).
+%% ... THE CANONICAL TYPE of a template's argument (1.6.214): a typedef by what it names, a plain struct and an enumeration by their
+%% namespaces, `W<n::A>' -- `__PRETTY_FUNCTION__' and the words said `W<A>', and `W<B>' of `typedef n::A B;'; a parameter's own
+%% qualifiers are none, an array's and a function's the pointer
+cpp_pf_canon(base(Q, [typedef(X)]), T) :- atom(X), ccl_lang(cpp), !,
+    (   ( cpp_pf_made(X) ; catch(cpp_class_l(X, _), _, fail) ) -> T = base(Q, [canon(X)])
+    ;   catch(ccl_resolve_type(base(Q, [typedef(X)]), T0), _, fail), T0 \= base(_, [typedef(_)]) -> ( T0 = base(Q1, [Tg]), compound(Tg), functor(Tg, F, _), memberchk(F, [struct, union, class, enum, enum_class]) -> ( cpp_pf_tag_name(Tg, N), N \== anon -> true ; N = X ), T = base(Q1, [canon(N)]) ; cpp_pf_canon(T0, T) )
+    ;   T = base(Q, [typedef(X)]) ).
+cpp_pf_canon(base(Q, [nullptr_t]), base(Q, [canon(nullptr_t)])) :- !.
+cpp_pf_canon(ptr(Q, T0), ptr(Q, T)) :- !, cpp_pf_canon(T0, T).
+cpp_pf_canon(ref(Q, T0), ref(Q, T)) :- !, cpp_pf_canon(T0, T).
+cpp_pf_canon(rref(Q, T0), rref(Q, T)) :- !, cpp_pf_canon(T0, T).
+cpp_pf_canon(arr(N, T0), arr(N, T)) :- !, cpp_pf_canon(T0, T).
+cpp_pf_canon(memptr(C, Q, T0), memptr(C1, Q, T)) :- !, cpp_pf_canon(T0, T), ( atom(C) -> C1 = canon(C) ; C1 = C ).
+cpp_pf_canon(fn(R0, Ps0, V), fn(R, Ps, V)) :- !, cpp_pf_canon(R0, R), findall(param(T, none), ( member(P, Ps0), compound(P), arg(1, P, T0), cpp_pf_param_type(T0, T1), cpp_pf_canon(T1, T2), ( T2 = base(_, Sp) -> T = base([], Sp) ; T2 = ptr(_, E) -> T = ptr([], E) ; T = T2 ) ), Ps).
+cpp_pf_canon(T, T).
 cpp_pf_int_of(I, I) :- integer(I), !.
 cpp_pf_int_of(cast(base(_, _), X), I) :- !, cpp_pf_int_of(X, I).   % a typed value argument's cast (0.199: `long long', `short', `char8_t')
 cpp_pf_int_of(V, I) :- compound(V), functor(V, F, 1), memberchk(F, [int, uint, long, ulong, chr, wchr, u16chr, u32chr]), arg(1, V, I), integer(I).
@@ -446,7 +467,8 @@ cpp_pf_decl(M, memptr(C, Q, T), In, S) :- !, cpp_pf_tname(M, C, CS), cpp_pf_cv(Q
 cpp_pf_decl(M, arr(N, T), In, S) :- !, ( integer(N) -> NS = N ; catch(ccl_const_eval(N, NV), _, fail), integer(NV) -> NS = NV ; NS = '' ), atomic_list_concat([In, '[', NS, ']'], I1), cpp_pf_decl(M, T, I1, S).
 cpp_pf_decl(M, fn(R, Ps, V), In, S) :- !, ( M = w(B) -> true ; B = [] ), cpp_pf_params(Ps, V, B, PT), atom_concat(In, PT, I1), cpp_pf_decl(M, R, I1, S).
 cpp_pf_decl(M, pack(T), In, S) :- !, cpp_pf_decl(M, T, In, S0), atom_concat(S0, '...', S).
-cpp_pf_decl(M, base(Q, Sp), In, S) :- !, cpp_pf_base(M, Q, Sp, B0), ( In == '' -> S = B0 ; atomic_list_concat([B0, ' ', In], S) ).
+cpp_pf_decl(M, base(Q, Sp), In, S) :- !, ( Sp = [canon(X)] -> cpp_pf_cv(Q, QS), ( X == nullptr_t -> S1 = 'std::nullptr_t' ; cpp_pf_class(X, S1) ), ( QS == '' -> B0 = S1 ; atomic_list_concat([QS, ' ', S1], B0) ) ; cpp_pf_base(M, Q, Sp, B0) ),
+    ( In == '' -> S = B0 ; sub_atom(In, 0, 1, _, '[') -> atom_concat(B0, In, S) ; atomic_list_concat([B0, ' ', In], S) ).   % `int[3]', as clang 23 spells it (1.6.214)
 cpp_pf_decl(_, T, In, S) :- atom(T), ( In == '' -> S = T ; atomic_list_concat([T, ' ', In], S) ).
 cpp_pf_join_q(P, QS, In, I) :- ( QS \== '', In \== '' -> atomic_list_concat([P, QS, ' ', In], I) ; atomic_list_concat([P, QS, In], I) ).
 cpp_pf_paren(T, I, I2) :- ( compound(T), ( functor(T, fn, 3) ; functor(T, arr, 2) ) -> atomic_list_concat(['(', I, ')'], I2) ; I2 = I ).
@@ -480,6 +502,7 @@ cpp_pf_words_(['_Bool'], '_Bool').
 %% made (an instance, a key `inner.f') as its source spells it
 cpp_pf_tname(w(B), X, S) :- atom(X), memberchk(X-A, B), !, cpp_pf_arg(type, A, no, S).
 cpp_pf_tname(_, X, S) :- atom(X), cpp_pf_made(X), !, cpp_pf_class(X, S).
+cpp_pf_tname(_, canon(X), S) :- atom(X), !, cpp_pf_class(X, S).
 cpp_pf_tname(c, X, S) :- atom(X), ccl_lang(cpp), catch(cpp_class_l(X, _), _, fail), !, cpp_pf_class(X, S).
 cpp_pf_tname(_, X, S) :- atom(X), !, atomic_list_concat(Ss, '.', X), ccl_last(Ss, S).
 cpp_pf_tname(M, scoped(Path, Last), S) :- !, findall(PS, ( member(P, Path), cpp_pf_seg(M, P, PS) ), PSs), cpp_pf_tname(M, Last, LS), append(PSs, [LS], All), atomic_list_concat(All, '::', S).

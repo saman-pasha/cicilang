@@ -954,7 +954,7 @@ cpp_item_fault(concept(L, _, _), L, said(['unknown type name \'concept\'']), non
 cpp_item_fault(declaration(L, explicit, _, _), L, said(['\'explicit\' can only appear on non-static member functions']), none).
 cpp_item_fault(declaration(L, K, _, Vs), L, said([W]), none) :- memberchk(K-W, [mutable-'\'mutable\' can only be applied to member variables', virtual-'\'virtual\' can only appear on non-static member functions', friend-'\'friend\' used outside of class']), \+ ( K == friend, member(var(_, fn(_, _, _), _), Vs) ).   % (1.6.214)
 cpp_item_fault(declaration(L, _, base(_, Sp), [var(_, T, _)|_]), L, said(['illegal storage class on file-scoped variable']), none) :- \+ T = fn(_, _, _), Sp = [auto, S|_], atom(S).
-cpp_item_fault(I, L, W, Nt) :- ( I = function(L, _, _, N, Ps, _, _) ; I = declaration(L, _, _, Vs), member(var(N, fn(_, Ps, _), _), Vs) ; I = template(_, TPs, function(L, _, _, N, Ps, _, _)), TPs \== [] ), is_list(Ps), cpp_params_fault(N, Ps, L, W, Nt), \+ ( W = said([WM|_]), sub_atom(WM, 0, _, _, 'missing default'), cpp_default_given(N, Ps) ), ( I = template(_, _, _) -> \+ W = said(['overloaded'|_]) ; true ).
+cpp_item_fault(I, L, W, Nt) :- ( I = function(L, _, _, N, Ps, _, _) ; I = declaration(L, _, _, Vs), member(var(N, fn(_, Ps, _), _), Vs) ; I = template(_, TPs, function(L, _, _, N, Ps, _, _)), TPs \== [] ), is_list(Ps), ( nonvar(TPs) -> findall(X, member(tparam(_, X, _), TPs), Ex) ; Ex = [] ), cpp_params_fault(N, Ex, Ps, L, W, Nt), \+ ( W = said([WM|_]), sub_atom(WM, 0, _, _, 'missing default'), cpp_default_given(N, Ps) ).
 cpp_item_fault(I, L, said(['static declaration of \'', N, '\' follows non-static declaration']), gnotes([n(line(L0), ['previous declaration is here'])])) :- cpp_item_declares(I, L, static, N, K, _), atom(N), cpp_decl_seen(d(N, K, S0, L0, _)), S0 \== static, !.
 cpp_item_fault(I, L, said(['redefinition of default argument']), gnotes([n(line(L0), ['previous definition is here'])])) :- cpp_item_declares(I, L, _, N, K, Ds), member(X, Ds), cpp_decl_seen(d(N, K, _, L0, Ds0)), memberchk(X, Ds0), !.
 %% ... AN EXPLICIT SPECIALIZATION AFTER ITS INSTANCE IS MADE, A SECOND ONE AND A SECOND EXPLICIT INSTANTIATION (1.6.214; [temp.expl.spec]/7, [basic.def.odr], [temp.explicit]/5): each built
@@ -1055,8 +1055,8 @@ cpp_def_class(C, P) :- ( C = scoped(Q, N) -> append(Q, [N], P) ; P = [C] ).
 cpp_using_fault(name(N), ['using declaration requires a qualified name']) :- atom(N).
 cpp_using_fault(name(scoped([Q|_], N)), ['use of undeclared identifier \'', Q, '\'']) :- atom(Q), atom(N), Q \== global, \+ cpp_known_scope(Q).
 cpp_using_fault(U, ['expected namespace name']) :- ( U = namespace(Q) ; U = namespace_alias(_, Q) ), ( atom(Q) -> N = Q ; Q = scoped(_, N), atom(N) ), \+ cpp_known_namespace(N).
-cpp_params_fault(operator(Op), Ps, L, said(Ws), none) :- cpp_free_operator_fault(Op, Ps, Ws), !, L = L.
-cpp_params_fault(_, Ps, _, said(Ws), none) :- cpp_default_missing(Ps, Ws).
+cpp_params_fault(operator(Op), Ex, Ps, L, said(Ws), none) :- cpp_free_operator_fault(Op, Ex, Ps, Ws), !, L = L.
+cpp_params_fault(_, _, Ps, _, said(Ws), none) :- cpp_default_missing(Ps, Ws).
 cpp_known_scope(Q) :- ( cpp_rc_known(Q) ; cpp_known_namespace(Q) ), !.
 %% a namespace of the program's, one of the C++ library's, or any where a header of another library is read, whose namespaces no table has
 cpp_known_namespace(Q) :- ( catch('$cpp_ns_names'(Ns), _, fail), memberchk(Q, Ns) ; catch('$cpp_ns_alias'(As), _, fail), memberchk(Q, As) ; sub_atom(Q, _, _, _, '$') ; sub_atom(Q, 0, _, _, '_') ; cpp_library_namespace(Q) ; cpp_foreign_header ), !.
@@ -1067,8 +1067,9 @@ cpp_default_missing(Ps, Ws) :- append(_, [param(_, _, _)|R], Ps), !, member(P, R
 %% ... none missing with those that an earlier declaration gave ([dcl.fct.default]/4)
 cpp_default_given(N, Ps) :- cpp_decl_key(Ps, K, Ds), cpp_decl_seen(d(N, K, _, _, Ds0)), Ds0 \== [], length(Ps, C), nth1(I0, Ps, param(_, _, _)), !, \+ ( between(I0, C, I), \+ memberchk(I, Ds), \+ memberchk(I, Ds0) ).
 %% ... an operator function's operands: C(this included) of them, which the operator takes not
-cpp_free_operator_fault(Op, Ps, Ws) :- atom(Op), length(Ps, C), ( cpp_operator_count(Op, C, Ws) -> true ; C > 0, cpp_operator_arity(Op, _), \+ ( member(P, Ps), \+ cpp_no_class_param(P) ), Ws = ['overloaded \'operator', Op, '\' must have at least one parameter of class or enumeration type'] ).
-cpp_no_class_param(P) :- cpp_param_type_of(P, T0), catch(( cpp_type(T0, T1), ccl_unref(T1, T2), ccl_resolve_type(T2, R) ), _, fail), ( ccl_is_arith(R), \+ ( R = base(_, Sp), member(X, Sp), compound(X) ) ; R = ptr(_, _) ; R = arr(_, _) ), !.
+cpp_free_operator_fault(Op, Ex, Ps, Ws) :- atom(Op), length(Ps, C), ( cpp_operator_count(Op, C, Ws) -> true ; C > 0, cpp_operator_arity(Op, _), \+ ( member(P, Ps), \+ cpp_no_class_param(P, Ex) ), Ws = ['overloaded \'operator', Op, '\' must have at least one parameter of class or enumeration type'] ).
+%% ... a template's parameter that names its own parameters is dependent and asked nothing (1.6.214): `template <unsigned N> int operator&(const Bits<N> &, int);' made the class `Bits<N>' of N itself
+cpp_no_class_param(P, Ex) :- cpp_param_type_of(P, T0), \+ ( member(X0, Ex), ck_sub_term(T1x, T0), ( T1x == typedef(X0) ; T1x == id(X0) ) ), catch(( cpp_type(T0, T1), ccl_unref(T1, T2), ccl_resolve_type(T2, R) ), _, fail), ( ccl_is_arith(R), \+ ( R = base(_, Sp), member(X, Sp), compound(X) ) ; R = ptr(_, _) ; R = arr(_, _) ), !.
 cpp_operator_arity(Op, K) :- memberchk(Op-K, ['+'-both, '-'-both, '*'-both, '&'-both, '/'-two, '%'-two, '^'-two, '|'-two, '<<'-two, '>>'-two, '=='-two, '!='-two, '<'-two, '>'-two, '<='-two, '>='-two, '<=>'-two, '&&'-two, '||'-two, '+='-two, '-='-two, '*='-two, '/='-two, '%='-two, '^='-two, '|='-two, '&='-two, '<<='-two, '>>='-two, ','-two, '~'-one, '!'-one]).
 cpp_operator_count(Op, C, ['overloaded \'operator', Op, '\' must be a ', W, ' operator (has ', C, ' parameter', S, ')']) :- cpp_operator_arity(Op, K), \+ ( K == both, memberchk(C, [1, 2]) ), \+ ( K == two, C =:= 2 ), \+ ( K == one, C =:= 1 ), memberchk(K-W, [both-'unary or binary', two-binary, one-unary]), ( C =:= 1 -> S = '' ; S = s ).
 %% ... AND A CLASS'S (1.6.214): a member or a base that a constructor initializes twice ([class.base.init]/9), an override of another result ([class.virtual]/8), a
