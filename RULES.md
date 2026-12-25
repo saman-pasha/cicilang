@@ -2860,7 +2860,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   statement ends its lowering the notes are dropped and the walk of the statement says each in its place
   (`ir_rc_undone/1`). C alone. (`group196/D` wholeerr.) AND THE WALK GOES ON AFTER SUCH AN ERROR TOO (1.6.214; `ir_rc_mend/3`, `ir_rc_mended/2`): `gi("a", 80, st, &r)` has the error of 80 and that of the struct,
   `e = rd("x")` the argument's and the assignment's, `struct ai e = rd(d);` the initializer's; the walk asks the call again with a fit value in the argument's place, and the assignment is its left operand's. It said the first
-  alone. An error that is no group's, a record for a pointer, ends its call, as clang's does. `groupargs1.c` to `groupargs3.c`.
+  alone. An error that is no group's, a record for a pointer, ends its call, as clang's does. `groupargs1.c` to `groupargs3.c`. A
+  compound assignment's, `s += p` over an int and a pointer, which the lowering throws, is said once (`ir_rc_said_so/2`; `saidonce1.c`).
 - AN ERROR THAT CLANG MAKES OF A WARNING'S GROUP IS THE FLAGS' (1.6.214; clang's DefaultError warnings; `ir_soft/1`, `ir_soft_flag/2`, `dr_soft_state/4`), in C: under
   `-Wno-int-conversion`, `-Wno-error=int-conversion`, `-Wno-everything` and `#pragma GCC diagnostic ignored "-Wint-conversion"`, the pragma's by the word's own place, the value is
   converted as a cast converts it and the program is built, with the warning or with no word; each was refused, and so is most old C, whose builds give these flags. The groups are
@@ -4828,7 +4829,8 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   typedef's `aligned` and a place's alignment say where an object lies, not what it is, `ccl_layout_free/2`, 0.203),
   else `default` is taken; in C an enum is compatible with its integer type (C17 6.7.2.2/4; `ccl_generic_under/3`,
   1.6.111), so that `_Generic(e, unsigned: 1, int: 2, default: 3)` of `enum E { A, B }` takes the `unsigned`, a pointer
-  to it a pointer to the integer type's association, and two enums none another -- it took `default`. An expression that
+  to it a pointer to the integer type's association, and two enums none another -- it took `default`. An operand that names
+  what nothing declares takes no `default` in C (1.6.214; `ccl_generic_unnamed/1`): `_Generic(nosuch, default: 2)` built. An expression that
   cannot be typed stays `generic/2`, which the lowering refuses: a type that no association takes is clang's
   `controlling expression type 'double' not compatible with any generic association type` (C17 6.5.1.1/2; 1.6.112),
   where it was `not lowered yet: expr(generic(...))`; and an association's type compatible with an earlier one's --

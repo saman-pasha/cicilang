@@ -9938,8 +9938,10 @@ ccl_generic_pick(C, As, E) :-
         ccl_redef_ptr_quals(T2, PQ), member(assoc(T, X), As), ccl_type_canon(T, K), ccl_redef_ptr_quals(T, PQ) -> E = X   % an association's qualifiers kept: `const int' is never chosen (1.6.112), and a pointee pointer's (1.6.214)
     ;   ccl_lang(c), ccl_type_of(C, T0), T0 \== unknown, ccl_decay(T0, T1), ccl_strip_quals(T1, T2), ccl_generic_under(T2, K, Ke),
         ccl_redef_ptr_quals(T2, PQ), member(assoc(T, X), As), ccl_generic_under(T, KT, KTe), Ke \== KTe, KT == K, ccl_redef_ptr_quals(T, PQ) -> E = X   % C: AN ENUM IS COMPATIBLE WITH ITS INTEGER TYPE (C17 6.7.2.2/4, 1.6.111)
-    ;   memberchk(default(X), As) -> E = X
+    ;   memberchk(default(X), As), \+ ccl_generic_unnamed(C) -> E = X
     ;   E = generic(C, As) ).
+%% ... an operand that names what nothing declares picks no `default' (1.6.214): `_Generic(nosuch, default: 2)' built as 2, the name unsaid
+ccl_generic_unnamed(C) :- ccl_lang(c), \+ nb_current('$ccl_lib_unit', yes), catch(ccl_type_of(C, T), _, fail), T == unknown, ck_sub_term(X, C), compound(X), X = id(N), atom(N), \+ sub_atom(N, 0, _, _, '__'), \+ ccl_declared(N, _), \+ ccl_enum_value(N, _), !.
 %% C'S _GENERIC OVER AN ENUM (1.6.111; C17 6.5.1.1/2, 6.7.2.2/4): a type's canon with an enum, at its top or under its pointers,
 %% replaced by the enum's integer type (ccl_enum_underlying/2, an unsigned int where no value is negative), and whether it had one:
 %% `_Generic(e, unsigned: 1, int: 2, default: 3)' of an `enum E { A, B }' is 1, as clang chooses, and `&e' an `unsigned *'; two

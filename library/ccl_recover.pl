@@ -447,18 +447,18 @@ ir_rc_poisoned(N) :- nb_getval('$ir_gpoison', Ps), memberchk(N, Ps).
 ir_rc_head(E00, Xs) :- ( Xs = [Xv], ir_rc_inc(cast(base([], [void]), Xv), E00, E0x), E0x \== E00 -> E = E0x ; Xs = [Xv], E00 = error(not_lowered(W00), Wh0), ccl_lang(c), W00 =.. [Kw, _], memberchk(Kw, [scalar_statement, switch_operand]), \+ ccl_string_item(Xv), catch(ir_rc_src(Xv, Tx), _, fail) -> Wx =.. [Kw, Tx], E = error(not_lowered(Wx), Wh0) ; E = E00 ), ir_rc_the_note(E, Nt0), ir_rc_impl_mark, nb_setval('$ir_rc_mended', []), nb_setval('$ir_rx', []), nb_setval('$ir_rx_poison', no), ir_rc_rxs(Xs, Q), nb_getval('$ir_rx', Rs0), reverse(Rs0, Rs), E = error(X, W),
     findall(R1, ( member(R1, Rs), R1 \= whole(_) ), Re),
     (   Re == [] -> ( nb_getval('$ir_rx_poison', yes) -> forall(member(R, Rs), ir_rc_say(R, W)) ; Q == bad, X = not_lowered(X1), ir_rc_own(X1), \+ ir_rc_class(E, clang, _) -> true ; nb_setval('$ir_arg_note', none), nb_setval('$ir_fail_note', Nt0), ir_rc_note(E) )
-    ;   ( member(e(_, _), Rs) ; member(kept(_), Rs) ) -> forall(member(R, Rs), ir_rc_say(R, W)), ( Q == ok, ccl_lang(c), \+ member(kept(_), Rs) -> nb_setval('$ir_arg_note', none), nb_setval('$ir_fail_note', Nt0), ir_rc_note(E) ; true )   % (1.6.214, ir_rc_mend/3)
+    ;   ( member(e(_, _), Rs) ; member(kept(_), Rs) ) -> forall(member(R, Rs), ir_rc_say(R, W)), ( Q == ok, ccl_lang(c), \+ member(kept(_), Rs), \+ ir_rc_said_so(X, Rs) -> nb_setval('$ir_arg_note', none), nb_setval('$ir_fail_note', Nt0), ir_rc_note(E) ; true )   % (1.6.214, ir_rc_mend/3)
     ;   forall(member(R, Rs), ir_rc_say(R, W)), ir_rc_note(E) ).
 ir_rc_say(e(X, Nt), W) :- nb_setval('$ir_arg_note', none), nb_setval('$ir_fail_note', Nt), ir_rc_note(error(not_lowered(X), W)).
 ir_rc_say(word(X), where(_, line(L))) :- ir_rc_put(w(X, none, L)).
 ir_rc_say(implicit(F), Wh) :- nb_getval('$ir_rc_impl', Is), \+ memberchk(F, Is), !, nb_setval('$ir_rc_impl', [F|Is]), forall(( member(K, ['$ir_implicit_fns', '$ir_implicit_lib']), nb_current(K, Fs), memberchk(F, Fs) ), ( exclude(==(F), Fs, Fs1), nb_setval(K, Fs1) )),   % a try's lowering noted it, and said nothing (1.6.214)
     ( Wh = where(_, line(L)), integer(L), L > 0 -> nb_getval('$ir_line', L0), nb_setval('$ir_line', L), ir_implicit_note(F), nb_setval('$ir_line', L0) ; ir_implicit_note(F) ).
 ir_rc_say(implicit(_), _).
-ir_rc_impl_mark :- findall(F, ( member(K, ['$ir_implicit_fns', '$ir_implicit_lib']), nb_current(K, Fs), member(F, Fs) ), Is), nb_setval('$ir_rc_impl', Is).
 ir_rc_say(kept(K), _) :- ir_rc_refused_stmt(K).
 %% ... THE WORDS OF AN OPERAND THAT IS WHOLE, AFTER ONE THAT IS NOT (1.6.214): `nope + (p > 1)' said the pointer's comparison nothing, and `ex(nope, p = c)' not the qualifier that it drops; the
 %% lowering ends at the first error, and what stands before it had its words. The greatest whole operands alone, each once
 ir_rc_say(whole(X), where(_, line(L))) :- nb_getval('$ir_line', L0), nb_setval('$ir_line', L), catch(ir_dry(X, Ws, _), _, Ws = []), nb_setval('$ir_line', L0), forall(( member(W, Ws), ir_other_word(W, _), \+ ir_uneval_truth(X, W) ), ir_rc_put(w(W, none, L))).   % none of a full expression's, which an expression with an error has not
+ir_rc_impl_mark :- findall(F, ( member(K, ['$ir_implicit_fns', '$ir_implicit_lib']), nb_current(K, Fs), member(F, Fs) ), Is), nb_setval('$ir_rc_impl', Is).
 %% ... the parts of a statement that the desugaring refused, each asked for its errors
 ir_rc_parts([]).
 ir_rc_parts([X|Xs]) :- ( X = '$poison'(Ns) -> forall(member(N, Ns), ir_rc_poison(N, base([], [int]))) ; X = '$over'(Ks, R) -> nb_getval('$ir_rx', Rs0), ir_rc_parts(Ks), nb_getval('$ir_rx', Rs1), ( Rs1 == Rs0, R = '$refused'(K) -> ir_rc_add(kept(K)) ; true ) ; ir_rc_rx(X, _) ), ir_rc_parts(Xs).
@@ -496,6 +496,8 @@ ir_rc_mend(call(F, As), W, call(F, As1)) :- ir_rc_group_err(W), ir_rc_passing(W)
     catch(( ccl_type_of(F, T0), ccl_resolve_type(T0, T1), ( T1 = ptr(_, T2) -> ccl_resolve_type(T2, T3) ; T3 = T1 ), T3 = fn(_, Ps, _) ), _, fail), nth0(I, Ps, P), arg(1, P, PT), length(Pre, I), append(Pre, [_|Post], As), append(Pre, [cast(PT, int(0))|Post], As1).
 ir_rc_mend(assign(_, L, _), W, L) :- ir_rc_group_err(W), W =.. [_|Ws], memberchk(assigning, Ws).
 ir_rc_group_err(W) :- compound(W), functor(W, F, _), memberchk(F, [c_int_conversion, ptr_conversion]).
+%% ... the statement's own error said already by the walk (1.6.214): a compound assignment's, `s += p' over an int and a pointer, which the lowering throws and the walk mends
+ir_rc_said_so(not_lowered(W), Rs) :- ir_rc_group_err(W), functor(W, F, N), member(e(W1, _), Rs), compound(W1), functor(W1, F, N), member(S, [assigning, passing, returning, initializing]), arg(_, W, S0), S0 == S, arg(_, W1, S1), S1 == S, !.
 ir_rc_mended(X, Y) :- ( nb_current('$ir_rc_mended', Md), is_list(Md), Md \== [], compound(X) -> ir_rc_mended(X, Md, Y) ; Y = X ).
 ir_rc_mended(X, Md, Y) :- ( \+ compound(X) -> Y = X ; member(X0-X1, Md), X0 == X -> Y = X1 ; X =.. [F|As], findall(B, ( member(A, As), ir_rc_mended(A, Md, B) ), Bs), Y =.. [F|Bs] ).
 %% ... the words of the operands that the lowering of such a form asks not before it refuses it (1.6.214): `a & b == 0 || a = b' has the precedence's word, then the assignment's error
