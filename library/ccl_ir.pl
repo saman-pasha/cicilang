@@ -2738,9 +2738,9 @@ ir_conv_notes(_, _, []).
 ir_conv_fn_notes(C, _, [n(L, ['candidate function'])]) :- cpp_closure_class(C), !, \+ cpp_closure_default(C), cpp_class_l(C, cls(_, Data, _, _, _)), \+ member(member(_, _, _), Data), \+ '$cpp_mt'(C, operator('()'), _, _),   % a closure's with no capture, at its place
     cpp_closure_place(C, _, L, _), integer(L).
 ir_conv_fn_notes(C, To, Ns) :- ir_conv_fns(C, Fs), ccl_resolve_type(To, RT0), ir_unqual(RT0, RT),
-    findall(n(L, [W]), ( member(f(L, X, CT), Fs), ( X == no -> W = 'candidate function' ; ccl_resolve_type(CT, RC0), ir_unqual(RC0, RC), RC =@= RT, W = 'explicit conversion function is not a candidate' ) ), Ns).   % in the class's order, its bases' after it
+    findall(n(P, [W]), ( member(f(P, X, CT), Fs), ( X == no -> W = 'candidate function' ; ccl_resolve_type(CT, RC0), ir_unqual(RC0, RC), RC =@= RT, W = 'explicit conversion function is not a candidate' ) ), Ns).   % in the class's order, its bases' after it
 ir_conv_fns(C, Fs) :- \+ cpp_lib_class(C), \+ '$cpp_mt'(C, operator(conv(_)), _, _), cpp_class(C, cls(_, _, Ms, _, _, _)),
-    findall(f(L, X, CT), ( member(method(L, Qs, _, operator(conv(CT)), _, _, _), Ms), integer(L), L > 0, ( cpp_is_explicit(C, Qs) -> X = yes ; X = no ) ), F1),
+    findall(f(in(C, L), X, CT), ( member(method(L, Qs, _, operator(conv(CT)), _, _, _), Ms), integer(L), L > 0, ( cpp_is_explicit(C, Qs) -> X = yes ; X = no ) ), F1),
     ( cpp_direct_bases(C, Bs) -> true ; Bs = [] ), findall(F2, ( member(B, Bs), ir_conv_fns(B, F2) ), Fss), append([F1|Fss], Fs).
 ir_cpp_type_words(T, W) :- ( nonvar(T), T = base(_, [typedef(C)]), \+ ( atom(C), sub_atom(C, _, _, _, '.blktd_') ) -> true ; catch(ccl_resolve_type(T, base(_, [struct(C, _)])), _, fail) ), atom(C), catch(cpp_closure_spelled(C, W0), _, fail), !, W = W0.
 ir_cpp_type_words(T, W) :- ir_type_aka(T, W).   % a typedef's name with its (aka ...) (1.6.61)
@@ -5129,7 +5129,7 @@ ir_fl_doubled(X, E) :- X < 16777216.0, ( X =:= float(integer(X)) -> true ; E < 1
 ir_enum_cmp_warn(Op, A, B) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), ir_enum_side(A, KA, SA), ir_enum_side(B, KB, SB), KA \== KB, !, ir_warn(enum_cmp(SA, SB)).
 ir_enum_cmp_warn(_, _, _).
 %% an object hides the enumerator of its name (1.6.214): a parameter x of an `E' beside `enum class F { x };' was of 'F'
-ir_enum_side(id(N), K, S) :- atom(N), \+ ir_lookup(N, loc(_, _)), ccl_enumerator_tag(N, Tag), atom(Tag), Tag \== anon, !, ( ccl_lang(cpp) -> S = Tag ; atom_concat('enum ', Tag, S) ),
+ir_enum_side(id(N), K, S) :- atom(N), \+ ir_lookup(N, loc(_, _)), ccl_enumerator_tag(N, Tag), atom(Tag), Tag \== anon, !, ( ccl_lang(cpp) -> ir_enum_scoped_text(Tag, S) ; atom_concat('enum ', Tag, S) ),
     ( catch(( ccl_typedef_of(Tag, TT), ccl_resolve_type(TT, base(_, [enum(anon, Ms)])) ), _, fail) -> K = Ms ; K = Tag ).   % a typedef's unnamed enum by its members (1.6.111): `a == A1' of `AT a' compares one enumeration
 ir_enum_side(id(N), Ms, S) :- atom(N), ccl_en_find('$ta'(N), TD), catch(( ccl_typedef_of(TD, T), ccl_resolve_type(T, base(_, [enum(anon, Ms)])) ), _, fail), !, ir_type_aka(base([], [typedef(TD)]), S).   % C's enumerator of an unnamed enum by the typedef that names it, `'AT'' (1.6.111)
 ir_enum_side(X, K, S) :- catch(( ccl_type_of(X, T), T \== unknown ), _, fail), ir_enum_linked(T, K, T1), !, ir_type_aka(T1, S).
@@ -5234,7 +5234,8 @@ ir_enumerator_typed(N, ET) :- catch(ccl_type_of(id(N), ET), _, fail), ET \== unk
 %% value its values' bits, at least one, unsigned; with one the larger of the positive bits and one and of the negative ones,
 %% signed -- `y > 5' of `enum Y { Y0, Y1, Y2 }' is `result of comparison of constant 5 with expression of type 'Y' is always
 %% false', which the int's range said not
-ir_enum_bits(Ms, P, Ng) :- findall(X, ( member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail) ), Xs), Xs \== [], forall(member(X, Xs), integer(X)),
+ir_enum_bits(Ms, P, Ng) :- ( findall(E, ( member(E, Ms), E = enumerator(_, _) ), Es), catch(ccl_enum_values(Es, 0, [], Xs0), _, fail) -> Xs = Xs0   % by the list itself (1.6.214, as ir_switch_enum/3): `e == P' over a class's `enum E { P = 30, Q }' beside a namespace's P was always false
+    ; findall(X, ( member(enumerator(N, _), Ms), catch(ccl_enum_value(N, X), _, fail) ), Xs) ), Xs \== [], forall(member(X, Xs), integer(X)),
     foldl(ir_enum_bits_, Xs, 0-0, P0-Ng), ( P0 =:= 0, Ng =:= 0 -> P = 1 ; P = P0 ).
 ir_enum_bits_(X, P0-N0, P-N) :- ( X >= 0 -> ir_bit_length(X, B), P is max(P0, max(B, 1)), N = N0 ; Y is -X - 1, ir_bit_length(Y, B0), B is B0 + 1, N is max(N0, B), P = P0 ).
 %% ... the result of `E Op K' where K stands above or below every value of E, the constant on the left mirrored
@@ -11908,7 +11909,7 @@ ir_gconst(long(big(A)), _, V) :- !, ir_big_text(A, V).
 ir_gconst(ulong(big(A)), _, V) :- !, ir_big_text(A, V).
 ir_gconst(neg(long(big(A))), _, V) :- !, \+ sub_atom(A, 0, 2, _, '0x'), atom_concat('-', A, V).   % LLVM takes a negative decimal, never `-u0x'
 ir_gconst(neg(int(big(A))), _, V) :- !, \+ sub_atom(A, 0, 2, _, '0x'), atom_concat('-', A, V).
-ir_gconst(E, T, 1) :- E \= init(_), nonvar(T), ccl_resolve_type(T, RT), ir_bool_type(RT), \+ catch(ccl_const_eval(E, _), _, fail), ( E = str(_) ; ir_gaddr(E, _, _) ; catch(( ccl_type_of(E, FT), ccl_resolve_type(FT, fn(_, _, _)) ), _, fail) ), !.   % an address or a literal as a truth value (1.6.196): `_Bool b = arr;' was `not lowered yet: global_init(id(arr))'
+ir_gconst(E, T, 1) :- E \= init(_), nonvar(T), ccl_resolve_type(T, RT), ir_bool_type(RT), \+ catch(ccl_const_eval(E, _), _, fail), ( E = str(_) ; ( E = addr(index(S9, _)) ; E = bin('+', S9, _) ; E = bin('+', _, S9) ), ccl_string_item(S9) ; ir_gaddr(E, _, _) ; catch(( ccl_type_of(E, FT), ccl_resolve_type(FT, fn(_, _, _)) ), _, fail) ), !.   % an address or a literal as a truth value (1.6.196): `_Bool b = arr;' was `not lowered yet: global_init(id(arr))'
 ir_gconst(id(N), T, C) :- atom(N), \+ ir_lookup(N, _), ccl_func_name(N), !, ( \+ nb_current('$ir_fn', file) -> ir_own_name(N, F) ; N == '__PRETTY_FUNCTION__' -> F = 'top level' ; F = '' ), ccl_atom_bytes(F, Cs), ir_gconst(str(Cs), T, C).   % `static const char *name = __func__;' and a file's (1.6.214, ccl_func_outside/2)
 ir_gconst(int(0), T, -1) :- nonvar(T), ir_data_memptr(T), !.   % the null pointer constant 0 as a pointer to a data member (0.161)
 ir_gconst(int(N), _, N) :- !.
@@ -11949,7 +11950,7 @@ ir_gconst(addr(member(id(N), F)), _, C) :- ir_static_local_sym(N, T, Ref), ir_ty
 ir_gconst(addr(member(id(N), F)), _, C) :- ccl_declared(N, T), ir_type(T, LL), ccl_nm_get('$ir_maps', LL, shape(_, Map)), memberchk(m(F, Idx, _, none), Map), integer(Idx), !,   % THE ADDRESS OF A GLOBAL'S MEMBER (0.172): a table's slots, `&D.ctvtable$base.$vt', as the VTT holds them
     ir_gname(N, T, NS), atomic_list_concat(['getelementptr inbounds (', LL, ', ptr @', NS, ', i32 0, i32 ', Idx, ')'], C).   % by its symbol, a class's table `_ZTV2D2' in its VTT (1.6.151)
 ir_gconst(chr(C), _, C) :- !.
-ir_gconst(addr(index(str(S), int(K))), T, C) :- integer(K), K >= 0, !, ir_gconst(bin('+', str(S), int(K)), T, C).   % an element's address, `&"abc"[1]' (1.6.196): `not lowered yet: global_init(addr(index(...)))', in C too
+ir_gconst(addr(index(S, int(K))), T, C) :- ccl_string_item(S), integer(K), K >= 0, !, ir_gconst(bin('+', S, int(K)), T, C).   % an element's address, `&"abc"[1]' (1.6.196): `not lowered yet: global_init(addr(index(...)))', in C too
 ir_gconst(bin('+', str(S), int(K)), _, C) :- integer(K), !, ir_string(S, R), atomic_list_concat(['getelementptr inbounds (i8, ptr ', R, ', i64 ', K, ')'], C).   % a pointer into a literal, folded by the constexpr evaluator (0.112)
 %% ... A WIDE LITERAL as a pointer's constant, or a pointer into one (0.115): `wstring_view{L"true"}' folded by the
 %% evaluator, std::format's `__bool_strings<wchar_t>' (`widesv.cpp')

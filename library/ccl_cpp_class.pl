@@ -434,6 +434,10 @@ cpp_register_class__(K, L, C, Bases, Ms00) :- ( atom(C), \+ catch('$cpp_class_kw
 %% check, a type resolved where it can, cpp_type_or_self/2), and the instance was left named and half made -- its destructor, emitted
 %% later, read a vtable nothing declared (`template <class T> struct B { static_assert(sizeof(T) == 1); virtual ~B() {} };').
 cpp_member_asserts(C, Ms) :- forall(member(static_assert(L, E, M), Ms), cpp_in_class(C, cpp_static_assert(none, L, E, M))).
+%% ... and its enumerations' values that the read left to the desugaring (1.6.214, cpp_enum_deferred_in/3), at the value's line
+cpp_member_enums_deferred(L, C, Ms) :- nb_getval('$cpp_in_lib', no), !, findall(L1-(W-Nt), ( member(M, Ms), cpp_enum_deferred_in(M, N, Es), ( nb_current('$ccl_src_file', F), catch(dr_enum_value_line(F, N, L, L0), _, fail) -> true ; L0 = L ),
+        nb_setval('$ir_fail_note', none), catch(cpp_in_class(C, cpp_enum_deferred(L0, Es)), error(not_lowered(W), where(_, line(L1))), true), nonvar(W), nb_getval('$ir_fail_note', Nt) ), Fs), ( Fs == [] -> true ; nb_setval('$ir_fail_note', none), cpp_rc_softs(Fs) ).   % (the class stands)
+cpp_member_enums_deferred(_, _, _).
 %% THE SELECTED DESTRUCTOR (C++20 [class.dtor]/4; 0.201): of the prospective destructors a class declares, the one whose constraints
 %% hold is its destructor, chosen once the class's typedefs are noted, in its own words (cpp_method_viable/3). libc++'s std::expected
 %% writes `~__repr() requires(is_trivially_destructible_v<_Err>) = default;' beside `~__repr() requires(!is_trivially_destructible_v<_Err>)
