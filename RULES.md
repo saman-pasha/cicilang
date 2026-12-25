@@ -19043,17 +19043,17 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 - EVERY CLASS WITH A VIRTUAL BASE HAS A TABLE OF ITS OWN (0.160; the Itanium ABI's dynamic class, `cpp_has_table/1`: one
   with slots, or one whose primary chain holds a virtual base, `cpp_primary_vbase/2`), a class with no virtual function
   among them -- the tables, their stores and the primary base are decided by that test, a virtual call by
-  `cpp_polymorphic/1`, `typeid` and `dynamic_cast` by `cpp_poly_class/1` -- and it reaches the base through the table (`cpp_vbase_dynamic`):
-  until 0.160 such a class had no table, the base stayed where the class laid it, and a diamond over it was refused by
-  name. Its struct carries `virtual_base`, or `virtual_base_of(T)` in its `.nv` form (`ccl_vbase_kind/2`);
-  `ir_member_slot` adds the offset at `vptr[-3]` (-24), and `cpp_vbase_offset` writes it into every table. The complete
-  object builds and destroys the base at its own place (`$base!`, `cpp_class_base_place`). A polymorphic virtual base
-  holds this class's secondary table. libc++'s streams are read through the shipped tables the same way. AN EMPTY
-  VIRTUAL BASE has no sub-object (an empty base takes no place, the Object layout topic), and the table's offset for it
-  is the complete object's own place, 0 for the primary table (0.163; `cpp_vbase_offset/4`'s first clause), as clang
-  lays it where nothing else of its type is there (the Itanium ABI's II.3): `offsetof(EB, $base)` named no member, and
-  every class over an empty virtual base was refused (`global_init`) from 0.160 to 0.162. `vbasertti.cpp`,
-  `vbaseedge.cpp`. (0.110, 0.160, 0.163)
+  `cpp_polymorphic/1`, `typeid` and `dynamic_cast` by `cpp_poly_class/1` -- and it reaches the base through the table
+  (`cpp_vbase_dynamic`): until 0.160 such a class had no table, the base stayed where the class laid it, and a diamond
+  over it was refused by name. Its struct carries `virtual_base`, or `virtual_base_of(T)` in its `.nv` form
+  (`ccl_vbase_kind/2`); `ir_member_slot` adds the offset at `vptr[-3]` (-24), and `cpp_vbase_offset` writes it into
+  every table. The complete object builds and destroys the base at its own place (`$base!`, `cpp_class_base_place`). A
+  polymorphic virtual base holds this class's secondary table. libc++'s streams are read through the shipped tables the
+  same way. AN EMPTY VIRTUAL BASE has no sub-object (an empty base takes no place, the Object layout topic), and the
+  table's offset for it is the complete object's own place, 0 for the primary table (0.163; `cpp_vbase_offset/4`'s first
+  clause), as clang lays it where nothing else of its type is there (the Itanium ABI's II.3): `offsetof(EB, $base)`
+  named no member, and every class over an empty virtual base was refused (`global_init`) from 0.160 to 0.162.
+  `vbasertti.cpp`, `vbaseedge.cpp`. (0.110, 0.160, 0.163)
 - EVERY CLASS OVER A VIRTUAL BASE IS LAID OUT AS THE ITANIUM ABI LAYS IT (2.4 II; 0.163): its non-virtual part is the
   same in every context and its virtual base lies at the end of the COMPLETE object. A class whose one non-virtual base
   holds a virtual base V -- a class over a virtual base, or a holder itself -- is a HOLDER of V (`cpp_path_holder/3`,
