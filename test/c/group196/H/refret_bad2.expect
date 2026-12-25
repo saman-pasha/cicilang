@@ -1,0 +1,1 @@
+refret_bad2.cpp:6: error: a borrow leaves the function: 'b' in addr(member(id(b),in)) (function bad)

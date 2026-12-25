@@ -1,0 +1,1 @@
+classcopy_bad1.cpp:7: error: not lowered yet: copy_of_a_class_with_destructor('S') (function file)

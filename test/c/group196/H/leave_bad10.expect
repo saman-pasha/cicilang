@@ -1,0 +1,1 @@
+leave_bad10.c:9: error: owner leaked: 's.a' in return(call(id(show),[addr(id(s))])) (function main)

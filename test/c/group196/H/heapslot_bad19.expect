@@ -1,0 +1,1 @@
+heapslot_bad19.c:6: error: an own field behind a pointer handed to a function that leaves it freed -- the function leaves a null or new memory in it: 'v[1].a' in call(id(xfree),[addr(member(index(id(v),int(1)),a))]) (function main)

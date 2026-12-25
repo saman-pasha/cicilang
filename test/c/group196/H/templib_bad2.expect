@@ -1,0 +1,1 @@
+templib_bad2.cpp:4: error: a borrow leaves the function: 'a temporary' in call(id('basic_string.char.char_traits.char.allocator.char.c_str.0.c'),[addr(id('a temporary'))]) (function f)
