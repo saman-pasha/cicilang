@@ -382,7 +382,7 @@ cpp_ftw(T0, C, TNs, Own, T) :- compound(T0), !, T0 =.. [F|As0], cpp_ftw_list(As0
 cpp_ftw(T, _, _, _, T).
 cpp_ftw_list([], _, _, _, []).
 cpp_ftw_list([A|As], C, TNs, Own, [B|Bs]) :- cpp_ftw(A, C, TNs, Own, B), cpp_ftw_list(As, C, TNs, Own, Bs).
-cpp_register_class__(K, L, C, Bases, Ms00) :- ( atom(C), \+ catch('$cpp_class_kw'(C, _), _, fail) -> assertz('$cpp_class_kw'(C, K)) ; true ),                                               % the traces fire only under '$cpp_trace'
+cpp_register_class__(K, L, C, Bases, Ms000) :- cpp_members_own(Bases, Ms000, Ms00), ( atom(C), \+ catch('$cpp_class_kw'(C, _), _, fail) -> assertz('$cpp_class_kw'(C, K)) ; true ),                                               % the traces fire only under '$cpp_trace'
     cpp_note_specials(C, Ms00),                                                                  % what the class DECLARES of its special members, before the record drops a deleted one (0.200)
     ( memberchk(final_class, Ms00), \+ '$cpp_final'(C) -> assertz('$cpp_final'(C)) ; true ),            % a class declared `final' (0.206): `__is_final' asks it
     forall(( member(method(_, FSp, _, FM, _, _, _), Ms00), atom(FM), memberchk(final, FSp), \+ '$cpp_final_fn'(C, FM) ), assertz('$cpp_final_fn'(C, FM))),   % ... and its methods declared `final' (1.6.77): a derived class's declaration of the name is refused

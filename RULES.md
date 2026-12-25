@@ -13418,7 +13418,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   LAMBDA'S OWN TEMPLATE PARAMETERS SHADOW the enclosing bindings and its own pack waits (`cpp_subst/3` on `lambda/4`
   over `cpp_shadow`), as a member template's do. `foldlater.cpp`, `stdmdspan.cpp`. (0.79, 0.201)
 - `cpp_fold_left/3` and `cpp_fold_right/3` fold an expanded pack. An empty fold of `&&` is `true`, of `||` `false`, of
-  `,` `0`, any other refuses `empty_fold(Op)`. `sizeof...(P)` is `int(N)` once bound. (0.44)
+  `,` `0`, any other refuses `empty_fold(Op)`. `sizeof...(P)` is `int(N)` once bound. The `true` that stands alone in an instance's body, `((f(ts), g(ts)) && ...);`, is clang++'s
+  `expression result unused` at the fold's own line, a call's arguments that give the pack on another line or not. `foldline1.cpp`, `foldline2.cpp` in
+  `test/c/group196/C`. (0.44, 1.6.214)
 - C++26 pack indexing (`Ts...[I]`, `args...[I]`) substitutes once the pack is bound (`cpp_pack_at`), else refuses
   `pack_index_not_constant(P)` or `pack_index_out_of_range(P, K)`. (0.93)
 - An array initialized with a pack expansion is sized after the expansion (`cpp_size_by_init` in `cpp_decl_pieces`):
@@ -15546,6 +15548,49 @@ is in `test/cpp/run/`.
   `expression is not assignable`; the assignment and the step ran on a temporary, and the address was the safe part's
   `plain pointer not consumed`. A call whose result is a reference is a place, and a class's prvalue takes its own
   operators. The driver gate's eight C++ bodies. (1.6.22)
+- A PACK OF TEMPLATE TEMPLATE PARAMETERS (1.6.214; [temp.param]/17, [temp.variadic]/5; `ccl_ttp_pack/3`, `cpp_ttp_elems/4`, `cpp_ttp_pack_elems/7`): `template
+  <class D, template <class> class... Ms> struct Mix : Ms<D>... { };` was a syntax error. It is a `pack` with the entry `ttp(N, List)` in the head, its elements templates'
+  names; it is given, expanded, folded, deduced from `const Ms<T> &...m`, matched by a partial specialization and passed on. Its mangled argument is `J <names> E`, the
+  parameter's own list before it, `TpTtTyE`, where the first name's list is another's or there is none. A type or a value given to a template template parameter is
+  clang++'s `template argument for template template parameter must be a class template or type alias template`; it was taken. `ttpack1.cpp` to `ttpack3.cpp` in
+  `test/c/group196/C`.
+- A PACK IS DEDUCED THROUGH ITS PATTERN (1.6.214; [temp.deduct.type]/9; `cpp_match_pack_pat/5`): `template <class... T> int n(Tup<Bx<T>...>)`, `Tup<Pr<T, U>...>` of two
+  packs, `Tup<T *...>` and `R(Bx<A>...)` give an element from each argument, in a call and in a partial specialization. The call was `couldn't infer template argument
+  'T'`, and the specialization was passed over with no word, the primary in its place. The note names the element that does not fit, `could not match
+  'type-parameter-0-0 *' against 'char'`. `dfpack1.cpp`, `dfpack2.cpp` there.
+- ... AND A PATTERN'S TEMPLATE-ID SPELLS WHAT ITS PACK TAKES AS ONE ARGUMENT (1.6.214; Itanium 5.1.5; `cpp_ita_dep_packed/3`, `cpp_ita_dep_chain/7`): `template <class... T>
+  int f(Tup<T...>)` is `_Z1fIJicEEi3TupIJDpT_EE`, a value there has its parameter's type, `Lj0E`, an expansion of values is `XspT_E`, and `typename n::Q<T, R...>::in` has
+  its namespaces, `N1n1QIT_JDpT0_EE2inE`. The first lacked its `J ... E` and the last two had this compiler's own names, so that another unit's instance was no symbol at
+  the link. `packsym1.cpp` there calls fifteen by clang++'s symbols.
+- A PARAMETER'S `decltype` NAMES THE PARAMETERS BEFORE IT (1.6.214; [basic.scope.param]/1; `cpp_params_own/3`, `cpp_reqs_own/3`): `template <class F> int fold(F f,
+  decltype(f(1, 2)) z = {})`, `[](auto x, decltype(x) y)` and `S(int x, decltype(x) y)` were `decltype_unknown` or a member that is not there; once the arguments
+  stand, a name alone is its declared type, no pattern to deduce from, and one in an expression an object of that type which is never read. A member function's
+  parameters and result name the class's data members too, a base's among them (`cpp_members_own/3`), `decltype(m) g()`, in the class and out of it (`cpp_ool_own/3`).
+  AND A TRAILING REQUIRES-CLAUSE NAMES THEM: `requires requires { x.foo(); }` held for no argument. An abbreviated template's clause, `void show(auto const &x) requires
+  C<decltype(x)>`, was dropped, and a second one that differs by it was a redefinition; it is the head's now, and of the signature. `dtparam1.cpp`, `dtparam2.cpp`,
+  `treq1.cpp`, `treq2.cpp` there.
+- A MEMBER TEMPLATE'S ID AS A VALUE IN ITS CLASS (1.6.214; [basic.lookup.unqual]/8, [temp.arg.explicit]/4; `cpp_bare_mt_value/4`, `cpp_mt_address/4`): `static int (*const
+  t[])(int) = { sz<Ts>... };` and `&sz<char>` name the class's static member template's instance, before a free template of the name, and `&V::mine<char>` of one that
+  is not static is a pointer to the member; they were `not lowered yet` and a type error with no line. A base's static member template is called from a lambda and a nested
+  class too. `mtval1.cpp` there.
+- AN ITEM OF A BRACED NEW THAT A CONVERSION MAKES ITS MEMBER'S (1.6.214; [dcl.init.aggr]/4; `cpp_member_from/6`, `cpp_closure_item/1`): `new N{ [](void *p) { ... }, 2 }` over a
+  member that is a pointer to a function, and `new R{ c, c }` over a class that converts to an int, were `no viable conversion`, where a declaration's list had taken
+  them. `newfn1.cpp` there.
+- A BASE'S POINTER TO A FUNCTION CALLED THROUGH A DERIVED OBJECT (1.6.214; [class.member.lookup]/1): `g.f(3)`, `p->f(4)` and `p->N::f(6)` over `struct G : N` and N's `int
+  (*f)(int);` were `no member named 'f' in 'G'`. `basefp1.cpp`, `basefp2.cpp` there.
+- A LOCAL CLASS IS IN THE SCOPE OF ITS MEMBER FUNCTION'S CLASS (1.6.214; [class.local]/1; `cpp_local_class/6`): `struct A { P *q; int g() { return q->r; } };` in a member function of
+  T::P was `member access into incomplete type 'P'`, and a nested struct, a typedef and a static of the class were not found. A member that needs an object of the class
+  around it is clang++'s `use of non-static data member 'm' of 'S' from nested type 'A'` or `call to non-static member function 'q' of 'S' from nested type 'In'`
+  (`cpp_outer_member/4`), where it was undeclared, or a global's of the name with no word. `loccls1.cpp` to `loccls4.cpp` there.
+- A FRIEND DEFINED IN ITS CLASS CALLS THE CLASS'S STATIC MEMBER FUNCTIONS BY THEIR NAMES (1.6.214; [class.friend]/7; the clause of `cpp_call/4` over `cpp_class_ctx/1`): `friend Fx
+  operator+(Fx a, Fx b) { return from(a.r + b.r); }` was `use of undeclared identifier 'from'`; a static member template's id, a base's and one that a lambda made there
+  calls too. `friendst1.cpp` there.
+- TWO USING-DECLARATIONS OF ONE NAME ARE A SET WHERE THE NAME IS A VALUE TOO (1.6.214; [over.over]; `cpp_set_takes/2`): `using a::f; using b::f; int (*p)(double) = f;` was refused by
+  the first one's type. `usingval1.cpp` there.
+- A TEMPLATE'S DEFAULT GIVEN AGAIN IS ASKED OF ONE SIGNATURE (1.6.214; [temp.over.link]/6; `ccl_cr_head/6`): the head's parameters and the result are of it, so `typename EnIf<C,
+  int>::type = 0` beside `typename EnIf<!C, int>::type = 0` are two templates. AND A CONSTRUCTOR'S BRACES FOR AN ARRAY MEMBER are asked for their count alone
+  (`cpp_dflt_fault/3`), since they name the constructor's parameters. Both refused valid programs of this area's list once two areas' rules met; `tortcpp11.cpp`,
+  `convexpl3.cpp`, `eqdflt1.cpp` there. A do statement's `while (u);` is no loop with an empty body (`dr_do_while/1`; `emptydo1.cpp`).
 - A FUNCTION WITH A DEDUCED RESULT DECLARED BEFORE ITS DEFINITION (1.6.214; [dcl.spec.auto.general]/12; `cpp_auto_undefined/2`,
   `cpp_auto_protos/2`): `auto h(int); auto h(int x) { return x * 2L; }`, a member's `auto k();` defined out of its class, a static's and a
   `decltype(auto)`'s were `not lowered yet: auto` at each call, since the declaration's type stood; the declaration is none for the check
@@ -33167,7 +33212,6 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - WHAT THE ATTRIBUTES' AND THE CLASSES' ROUND OF 1.6.214 LEAVES: `-Watomic-alignment`; `(unnamed struct at F:L:C)` in the words of a C++ `offsetof`, and an unnamed enumeration's column
   where two stand on a line; the words of `explicit(bool)` and of `using [[...]] A = int` below their level, and of `lifetimebound`, `musttail` and `abi_tag` at a wrong subject; `counted_by` over a name that nothing declares; `artificial` on a function that is not inline; clang++'s
   `-Wdangling` of `char *p = (char[]){"x"};`; a private base's injected name in a class derived further, `'B' is a private member of 'B'`; a class's name in clang++'s words for a function of a
-  namespace that has the class's bare name; an error of a member's type found where the class is registered, which names no line; two errors of one statement of C++; the conversion's warning beside a narrowing's error at file scope; a range-for
-  over a braced list in C++ with no <initializer_list>, which clang++ refuses and cicilang++ takes; -Wdefaulted-function-deleted, the notes of a deleted function called; `true;` of an empty fold over `&&`, `expression result unused`; the note of a second definition where `template <>` was extraneous on the first;
+  namespace that has the class's bare name; an error of a member's type found where the class is registered, which names no line; two errors of one statement of C++; the conversion's warning beside a narrowing's error at file scope; -Wdefaulted-function-deleted, the notes of a deleted function called; the note of a second definition where `template <>` was extraneous on the first;
   and an iterator that holds its container's address, `iterator begin() const { return { this, 0 }; }`, which asks for its `tie this`, as any function whose result borrows a parameter
   does. (1.6.214)

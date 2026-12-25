@@ -1902,6 +1902,8 @@ cpp_rc_deduce1(TPs, PT, AT, B0, B, R) :-
 %% another template's instance by the two names alone, `could not match 'Leaf' against 'Box'', and two bases that fit, `failed template argument deduction'
 cpp_rc_deduce_inst(C, Sub, PT, AT, TPs, B0, B, R) :-
     (   cpp_instance_of(AT, C1, As1), C1 == C, nth1(I, Sub, P1), nth1(I, As1, A1), cpp_is_type(P1), cpp_is_type(A1), cpp_rc_inner(TPs, P1, A1, R1) -> R = R1, B = B0
+    ;   cpp_instance_of(AT, C1, As1), C1 == C, nth1(I, Sub, P1), nth1(I, As1, A1), cpp_is_type(P1), cpp_is_type(A1), P1 = ptr(_, _), cpp_rc_inner_pack(TPs, P1, A1, R1) -> R = R1, B = B0
+    ;   append(Fr, [pack(P1)], Sub), cpp_is_type(P1), cpp_instance_of(AT, C1, As1), C1 == C, length(Fr, K), length(Fr1, K), append(Fr1, As2, As1), member(A1, As2), cpp_is_type(A1), cpp_rc_inner_pack(TPs, P1, A1, R1) -> R = R1, B = B0   % an expansion of a pattern (1.6.214)
     ;   catch(cpp_match(PT, AT, TPs, [], B1), _, fail) -> cpp_rc_binds_join(B1, B0, B, R)
     ;   B = B0, catch(cpp_base_twice(AT, C, none, none, Sub, TPs, []), _, fail) -> R = ambiguous
     ;   B = B0, ( cpp_instance_of(AT, C2, _), C2 \== C -> cpp_rc_bare(C, S1), cpp_rc_bare(C2, S2), R = shape(S1, S2) ; cpp_rc_pattern_text(PT, TP), ir_type_aka(AT, TA0), cpp_ctx_short(TA0, TA), R = shape(TP, TA) ) ).
@@ -1911,7 +1913,9 @@ cpp_rc_inner(TPs, P, A, shape(S1, S2)) :- \+ cpp_rc_names_param_any(P, TPs), !, 
 cpp_rc_inner(TPs, base(_, [typedef(tmpl(C, Sub))]), A, shape(S1, S2)) :- !, \+ ( cpp_instance_of(A, C1, _), C1 == C ), findall(N-id(M), ( nth0(I, TPs, tparam(_, N, _)), atom_concat('type-parameter-0-', I, M) ), Ms),
     findall(X1, ( member(X, Sub), ( X = base(_, [typedef(N1)]) -> true ; X = id(N1) ), ( memberchk(N1-M1, Ms) -> X1 = M1 ; X1 = X ) ), Sub1), length(Sub, K), length(Sub1, K), cpp_rc_pattern_text(base([], [typedef(tmpl(C, Sub1))]), S1), ir_type_aka(A, S2).
 cpp_rc_inner(TPs, ptr(_, P), A, R) :- !, catch(ccl_resolve_type(A, ptr(_, A1)), _, fail), cpp_rc_inner(TPs, P, A1, R).
-cpp_rc_inner(TPs, base(Q, [typedef(N)]), A, quals(N, S1, S2)) :- is_list(Q), memberchk(const, Q), memberchk(tparam(type, N, _), TPs), \+ cpp_type_const(A), atom_concat('const ', N, S1), ir_type_aka(A, S2).
+cpp_rc_inner(TPs, base(Q, [typedef(N)]), A, quals(N, S1, S2)) :- is_list(Q), memberchk(const, Q), memberchk(tparam(K, N, _), TPs), memberchk(K, [type, pack]), \+ cpp_type_const(A), atom_concat('const ', N, S1), ir_type_aka(A, S2).
+cpp_rc_inner_pack(TPs, ptr(Q, base(Q1, [typedef(N)])), A, shape(S1, S2)) :- nth0(I, TPs, tparam(_, N, _)), !, \+ catch(ccl_resolve_type(A, ptr(_, _)), _, fail), atom_concat('type-parameter-0-', I, M), ir_type_text(ptr(Q, base(Q1, [typedef(M)])), S1), ir_type_aka(A, S2).
+cpp_rc_inner_pack(TPs, P, A, R) :- cpp_rc_inner(TPs, P, A, R).
 cpp_rc_binds_join([], B, B, _).
 cpp_rc_binds_join([P-X|Bs], B0, B, R) :- ( cpp_is_type(X) -> cpp_rc_plain_text(X, S) ; catch(ccl_const_eval(X, V), _, fail), integer(V) -> S = V ; S = X ), ( memberchk(P-S0, B0) -> ( S0 == S -> cpp_rc_binds_join(Bs, B0, B, R) ; atom(S), atom(S0), R = conflict(P, S0, S), B = B0 ; integer(S), integer(S0), R = values(P, S0, S), B = B0 ) ; cpp_rc_binds_join(Bs, [P-S|B0], B, R) ).
 cpp_rc_bare(C, S) :- ( atom(C), findall(K, sub_atom(C, K, 1, _, '.'), Ks), Ks \== [] -> last(Ks, K1), K2 is K1 + 1, sub_atom(C, K2, _, 0, S) ; S = C ).

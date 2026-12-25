@@ -7501,8 +7501,18 @@ dr_skipped_tok(Sk, tok(_, _, L)) :- integer(L), member(s(A, B), Sk), L >= A, L <
 dr_assign_kw(Ts, K, L, R) :- dr_kw_cond(Ts, K, L, Cond), ( dr_wrapped(Cond, In) -> dr_top_assign(In, _), R = paren ; dr_top_assign(Cond, LA), R = at(LA) ).
 dr_paren_eq_kw(Ts, K, L, R) :- dr_kw_cond(Ts, K, L, Cond), dr_vp_bare(Cond, In), dr_vp_top(In, Op, LO), Op == '==', ( In \== Cond, Cond = [tok(_, _, LP)|_], integer(LP) -> R = at(LO) ; R = none ).   % the K-th condition whose top is an `==', and whether parentheses of its own hold it (1.6.196)
 dr_empty_kw(Ts, F, K0, L, R) :- ( K0 == range_for -> K = for ; K = K0 ), append(Pre, [tok(kw, K, L), tok(p, '(', _)|Rest], Ts), dr_group(Rest, 0, [], In, LC, After),
-    dr_for_parts(K0, In), After = [tok(p, ';', LS)|After2], \+ After2 = [tok(kw, else, _)|_],
+    dr_for_parts(K0, In), After = [tok(p, ';', LS)|After2], \+ After2 = [tok(kw, else, _)|_], \+ ( K == while, dr_do_while(Pre) ),
     ( LS =\= LC -> R = apart ; memberchk(K, [for, while]), \+ ( last(Pre, tok(p, P, _)), memberchk(P, [';', '{', '}']), dr_loop_typo(F, Pre, K, L, LS, After2) ) -> R = apart ; R = at(LS) ).
+%% ... the `while' of a do statement is no loop's (1.6.214): `do *--p = 0; while (u);' on the line of another function's loop, whose body a template's definition keeps not
+dr_do_while(Pre) :- reverse(Pre, [T|R]), ( T = tok(p, ';', _) -> dr_do_scan(R, 0) ; T = tok(p, '}', _), dr_do_brace(R, 1, [tok(kw, do, _)|_]) ), !.
+dr_do_scan([tok(kw, do, _)|_], 0) :- !.
+dr_do_scan([tok(p, P, _)|R], D) :- memberchk(P, [')', '}', ']']), !, D1 is D + 1, dr_do_scan(R, D1).
+dr_do_scan([tok(p, P, _)|R], D) :- memberchk(P, ['(', '{', '[']), !, D > 0, D1 is D - 1, dr_do_scan(R, D1).
+dr_do_scan([tok(p, ';', _)|_], 0) :- !, fail.
+dr_do_scan([_|R], D) :- dr_do_scan(R, D).
+dr_do_brace([tok(p, '}', _)|R], D, R1) :- !, D1 is D + 1, dr_do_brace(R, D1, R1).
+dr_do_brace([tok(p, '{', _)|R], D, R1) :- !, ( D =:= 1 -> R1 = R ; D1 is D - 1, dr_do_brace(R, D1, R1) ).
+dr_do_brace([_|R], D, R1) :- dr_do_brace(R, D, R1).
 %% ... a for's group of two `;' at its top, a range-based for's of none (C++20's initializer aside: of one)
 dr_for_parts(for, In) :- !, dr_split_top(In, ';', [_, _, _|_]).
 dr_for_parts(range_for, In) :- !, dr_split_top(In, ';', Ps), length(Ps, N), N =< 2.

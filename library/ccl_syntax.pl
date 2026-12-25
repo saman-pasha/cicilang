@@ -3890,9 +3890,10 @@ ccl_take_treq(I, TPs, I, TPs).
 %% desugaring compares with its declaration's in the class (cpp_sto_quals/3, cpp_mdef_match/9): `template <class T> int
 %% K<T>::g() requires (sizeof(T) == 1) { ... }' is the body of the declaration `int g() requires (sizeof(T) == 1);' alone.
 %% Dropped, the first of two definitions that differ only by their clauses served both declarations
-ccl_req_sto(Name, MQs, Sto0, Sto) :- memberchk(requires(R), MQs), nb_getval('$ccl_tmpl_depth', D), D > 0, !,
+ccl_req_sto(Name, MQs, Ps, Sto0, Sto) :- memberchk(requires(R), MQs), nb_getval('$ccl_tmpl_depth', D), ( D > 0 -> true ; atom(Name), ccl_auto_param(Ps) ), !,   % ... and an abbreviated function template's (1.6.214), `void f(auto x) requires C<decltype(x)>', which the desugaring makes a template
     ( Name = scoped(_, _) -> Sto = mreq(R, Sto0) ; Sto = treq(R, Sto0) ).
-ccl_req_sto(_, _, Sto, Sto).
+ccl_req_sto(_, _, _, Sto, Sto).
+ccl_auto_param(Ps) :- is_list(Ps), member(P, Ps), ( P = param(T, _) ; P = param(T, _, _) ), ck_sub_term(X, T), X == auto, !.
 ccl_qdef_kind(scoped(Path, C), ctor(P, CName)) --> { atom(C), ccl_last(Path, P), ccl_class_base(P, C), ccl_ctor_class(Path, C, CName) }, ccl_p('('), !.
 ccl_qdef_kind(Q, dtor(C)) --> { ccl_class_base(Q, C) }, ccl_p('::'), ccl_p('~'), !.
 ccl_qdef_kind(scoped(_, operator(conv(T))), conv(T)) --> ccl_p('('), ccl_p(')').
@@ -3909,7 +3910,7 @@ ccl_qdef(dtor(C), Env, L, _, Qs2, Q, dtor_def(L, CName, Qs, Body)) -->
 %% (ccl_member_decl), and the item is the function the generic rule would make of `T X<E>::operator T() const { ... }'.
 ccl_qdef(conv(T), Env, L, Qs0, _, Name, function(L, Sto1, T, Name, [], false, Body)) --> { ccl_note_plain_fn(base(Qs0, []), Name, L, []) },   % a conversion function defined out of its class, constexpr or not (1.6.196)
    
-    ccl_attrs, ccl_method_quals(MQs0), { ccl_contracts_apart(MQs0, MQs, Cs), ( memberchk(inline, Qs0) -> Sto = inline ; Sto = none ), ccl_sto_quals(Sto, MQs, Sto0), ( ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ccl_req_sto(Name, MQs, Sto10, Sto1), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name) },
+    ccl_attrs, ccl_method_quals(MQs0), { ccl_contracts_apart(MQs0, MQs, Cs), ( memberchk(inline, Qs0) -> Sto = inline ; Sto = none ), ccl_sto_quals(Sto, MQs, Sto0), ( ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ccl_req_sto(Name, MQs, none, Sto10, Sto1), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name) },
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name), ccl_note_tags(T), ccl_declare(Name, fn(T, [], false)) },
     ccl_push_scope, ccl_compound(Env, Body0), ccl_pop_scope, !, { ccl_contract_body(Cs, Name, L, Body0, Body) }.
 ccl_opt_export --> ccl_id(export), !.
@@ -4082,8 +4083,8 @@ ccl_tparam_list(Env0, Ps, Env) --> ccl_tparam_c(Env0, P1, Env1), ( ccl_p(','), !
 ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_cpp, { Env = genv }, ccl_qname(Env, type, Q), { ccl_concept_name(Q, C, As) }, ( ccl_p('...'), { K = pack } ; { K = type } ), ccl_id(N), ccl_tparam_end, !,
     { ccl_own_not(N), ccl_add_env(N) }, ( ccl_p('='), !, ccl_type_name([N|Env0], D) ; { D = none } ),
     { K == type -> Ts = [tparam(type, N, D), requires(tmpl(C, [base([], [typedef(N)])|As]))] ; Ts = [tparam(pack, N, D)] }.
-ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_kw(template), !, ccl_tt_inner(Env0, Inner), ( ccl_kw(class), ! ; ccl_kw(typename) ), ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_add_env(N), ccl_note_tt_param(N) },
-    ( ccl_p('='), !, ccl_qname(Env0, type, D) ; { D = none } ), { ccl_ttp_entries(N, D, Inner, Ts) }.                  % template <class...> class F = is_x
+ccl_tparam_c(Env0, Ts, [N|Env0]) --> ccl_kw(template), !, ccl_tt_inner(Env0, Inner), ( ccl_kw(class), ! ; ccl_kw(typename) ), ( ccl_p('...'), !, { K = pack } ; { K = template } ), ( ccl_id(N), ! ; { N = anon } ), { ccl_own_not(N), ccl_add_env(N), ccl_note_tt_param(N) },
+    ( { K == template }, ccl_p('='), !, ccl_qname(Env0, type, D) ; { D = none } ), { K == pack -> ccl_ttp_pack(N, Inner, Ts) ; ccl_ttp_entries(N, D, Inner, Ts) }.                  % template <class...> class F = is_x
 ccl_tparam_c(Env0, [P], Env) --> ccl_tparam(Env0, P, Env).
 %% A TEMPLATE TEMPLATE PARAMETER'S OWN LIST IS READ (0.185): its parameters, its names a frame of their own -- types
 %% while the list is read, so a default reads them, and taken out of the env after it, with the template template
@@ -4102,6 +4103,9 @@ ccl_tt_inner(Env0, Inner, S0, S) :- ccl_env_mark(G0), nb_getval('$ccl_vhead', VH
 ccl_ttp_entries(N, D, Inner, Ts) :-
     (   atom(N), N \== anon, is_list(Inner), ( member(tparam(_, _, DI), Inner), DI \== none -> true ; Inner \== [], \+ nb_current('$ccl_lib_unit', yes) ) -> Ts = [tparam(template, N, D), ttp(N, Inner)]   % the program's every one, which the mangler asks (1.6.196, cpp_ita_ttp_decl/3)
     ;   Ts = [tparam(template, N, D)] ).
+%% A PACK OF TEMPLATE TEMPLATE PARAMETERS (1.6.214; [temp.param]/17): `template <class D, template <class> class... Ms> struct Mix : Ms<D>...' was a syntax error. It is a
+%% `pack' whose second entry ttp(N, List) says that its elements are templates' names (cpp_ttp_elems/4)
+ccl_ttp_pack(N, Inner0, [tparam(pack, N, none), ttp(N, Inner)]) :- ( is_list(Inner0) -> Inner = Inner0 ; Inner = [] ).
 ccl_concept_name(Q, Q, []) :- atom(Q), ccl_known_template(Q), \+ ccl_typedef_of(Q, _), \+ ccl_tag(Q, _), !.   % a tag or a typedef is no concept: `template <_Trait _DestructibleTrait, ...>' is a value parameter of enum type
 ccl_concept_name(tmpl(C, As), C, As) :- atom(C).
 ccl_concept_name(scoped(_, Q), C, As) :- ccl_concept_name(Q, C, As).                 % `ranges::contiguous_range _Range' (the namespaces flatten: the concept is known by its bare name)
@@ -4285,7 +4289,7 @@ ccl_sto_quals(Sto, MQs, Sto2) :- ( memberchk(const, MQs) -> Sto0 = const(Sto) ; 
 ccl_external_rest(Env, Env, L, Sto, Base, function(L, Sto1, Ret, Name, Params, Var, Body)) -->
     ccl_line(NL), ccl_declarator(Env, Base, Name, Type00i), { Type00i = fn(_, _, _), \+ ( Name == anon, ccl_lang(c), ccl_prog_text ), ccl_fn_inner_quals(Type00i, Type00, IQs) }, ccl_attrs, ccl_method_quals(MQs0i), { append(MQs0i, IQs, MQs0a), ccl_nothrow_quals(MQs0a, MQs0), ccl_contracts_apart(MQs0, MQs, Cs), ccl_trailing_ret(plain, Type00, MQs, Type0) }, ccl_tie(Type0, Type1), { ccl_pa_apply(function), ccl_init_take(Type1, Type1a), ccl_nothrow_mark(NL, Name, Type00i, MQs0), ccl_regcall_def(Name, Type1a, Type1b), ccl_gattr_take(Type1b, Type2v), ccl_cc_inherit(Name, Type2v, Type2w), ccl_weak_take(Name, Type2w, Type2), ccl_unavailable_named(Name, Type2, Type), Type = fn(Ret, Params, Var) }, ccl_fn_body_ahead(Name),   % C++'s const/override after the parameters; no cut here, a prototype falls through
     { ccl_sto_quals(Sto, MQs, Sto0), ( Name = scoped(_, _), ccl_hidden_now -> Sto10 = hidden(Sto0) ; Sto10 = Sto0 ), ( memberchk(noexcept, MQs0) -> nb_setval('$ccl_nx', yes) ; true ), ccl_note_nx(Name), ccl_nx_sto(Name, Sto10, Sto11),
-      ccl_req_sto(Name, MQs, Sto11, Sto1) },   % a template's trailing requires-clause, which its head takes (ccl_take_treq/4, 0.199), or a member's defined out of its class (0.205)                                                                                        % `const' KEPT on a member defined out of its class (0.79): `const(Sto)' in the storage slot, which the desugaring reads (cpp_sto_quals) -- dropped, the const overload's body attached to the non-const declaration
+      ccl_req_sto(Name, MQs, Params, Sto11, Sto1) },   % a template's trailing requires-clause, which its head takes (ccl_take_treq/4, 0.199), or a member's defined out of its class (0.205)                                                                                        % `const' KEPT on a member defined out of its class (0.79): `const(Sto)' in the storage slot, which the desugaring reads (cpp_sto_quals) -- dropped, the const overload's body attached to the non-const declaration
     { ccl_note_if_template(Name), ccl_note_if_fn_template(Name) },
     { ccl_note_tags(Ret), ccl_note_params(Params), ccl_kind_clash(Name, Type), ccl_declare(Name, Type) },   % no object of its name before it (0.298)
     ccl_line(BL), ccl_comma_here(BS), { ccl_anon_words(Params, NL, BL, BS) }, ccl_push_scope, { ccl_declare_params(Params), ccl_lit_ret_enter(Ret, ORet), ccl_cls_enter_fn(Name, OC), ccl_gnu_inline_saved(GI0) }, ( ccl_fn_compound(Env, Body0), !, { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), ccl_gnu_inline_put(GI0) } ; { ccl_lit_ret_leave(ORet), ccl_cls_leave(OC), fail } ), ccl_pop_scope, !, { ccl_contract_body(Cs, Name, L, Body0, Body1) },
@@ -7036,15 +7040,16 @@ ccl_cr_tdef(function(_, S, R, N, Ps, V, B), TPs, N, tfn(Ts, S, R, Ps1, V)) :- at
 %% function's parameters' types, the line of each default
 ccl_cr_thead(declare(_, base(_, [S])), K, N) :- compound(S), ( S = class(K0, N, _, _) ; S = struct(N, _), K0 = struct ; S = union(N, _), K0 = union ), !, ( atom(N) -> K = class ; N = tmpl(_, _), K = spec(K0) ).
 ccl_cr_thead(typedef(_, [var(N, _, _)]), alias, N) :- atom(N), !.
-ccl_cr_thead(declaration(_, _, _, [var(N, T, _)]), K, N) :- atom(N), !, ( T = fn(_, Ps, _) -> ccl_ool_types_plain(Ps, Ts), K = fn(Ts) ; K = var ).
-ccl_cr_thead(function(_, _, _, N, Ps, _, _), fn(Ts), N) :- atom(N), !, ccl_ool_types_plain(Ps, Ts).
+ccl_cr_thead(declaration(_, _, _, [var(N, T, _)]), K, N) :- atom(N), !, ( T = fn(R, Ps, _) -> ccl_ool_types_plain(Ps, Ts), K = fn(R, Ts) ; K = var ).
+ccl_cr_thead(function(_, _, R, N, Ps, _, _), fn(R, Ts), N) :- atom(N), !, ccl_ool_types_plain(Ps, Ts).
 ccl_cr_thead(nested(B), K, N) :- ccl_cr_thead(declare(0, B), K, N).
-ccl_cr_head(K, N, TPs0, P, L, F) :- findall(X, ( member(X, TPs0), X = tparam(_, _, _) ), TPs), TPs \== [], length(TPs, C),
+ccl_cr_head(K0, N, TPs0, P, L, F) :- findall(X, ( member(X, TPs0), X = tparam(_, _, _) ), TPs), TPs \== [], length(TPs, C),
+    ( K0 = fn(R0, Ts0) -> findall(K1, member(tparam(K1, _, _), TPs), Ks), K = fn(R0, Ts0, Ks) ; K = K0 ),   % a function template's head and its result are of its signature ([temp.over.link]/6): `typename EnIf<C, int>::type = 0' beside `EnIf<!C, int>'
     findall(D, ( member(tparam(_, N1, D0), TPs), ( D0 == none -> D = none ; ccl_cr_tp_line(F, L, N1, DL), D = at(DL, F) ) ), Ds1),
     (   K = spec(_) -> ( member(at(DL1, _), Ds1) -> ccl_refuse_on(F, DL1, ['default template argument in a class template partial specialization']) ; true )
     ;   ( ccl_nm_get('$ccl_crs', N, Es) -> true ; Es = [] ), ( member(e(P, thead(K, Ds0), L0, F0), Es) -> true ; Ds0 = none ),
-        (   is_list(Ds0), length(Ds0, C0), C0 =\= C -> ( K = fn(_) -> true ; ( C > C0 -> W = 'too many' ; W = 'too few' ), ccl_refuse_noted_on(F, L, [W, ' template parameters in template redeclaration'], [n(F0, L0, ['previous template declaration is here'])]) )
-        ;   ( is_list(Ds0) -> Dp = Ds0 ; findall(none, member(_, TPs), Dp) ), ccl_cr_tdflts(TPs, Dp, Ds1, Ds), ( K = fn(_) -> true ; ccl_cr_tp_order(TPs, Ds, none, L, F) ),
+        (   is_list(Ds0), length(Ds0, C0), C0 =\= C -> ( K = fn(_, _, _) -> true ; ( C > C0 -> W = 'too many' ; W = 'too few' ), ccl_refuse_noted_on(F, L, [W, ' template parameters in template redeclaration'], [n(F0, L0, ['previous template declaration is here'])]) )
+        ;   ( is_list(Ds0) -> Dp = Ds0 ; findall(none, member(_, TPs), Dp) ), ccl_cr_tdflts(TPs, Dp, Ds1, Ds), ( K = fn(_, _, _) -> true ; ccl_cr_tp_order(TPs, Ds, none, L, F) ),
             ccl_nm_put('$ccl_crs', N, [e(P, thead(K, Ds), L, F)|Es]) ) ).
 ccl_cr_tdflts([], _, _, []).
 ccl_cr_tdflts([_|Ps], [D0|Ds0], [D1|Ds1], [D|Ds]) :- ( D0 = at(L0, F0), D1 = at(L1, F1) -> ccl_refuse_noted_on(F1, L1, ['template parameter redefines default argument'], [n(F0, L0, ['previous default template argument defined here'])]), D = D0 ; D1 == none -> D = D0 ; D = D1 ), ccl_cr_tdflts(Ps, Ds0, Ds1, Ds).
@@ -7086,7 +7091,7 @@ ccl_up_in(X, Ns, N) :- compound(X), ( ( X = id(N) ; X = typedef(N) ), atom(N) ->
 %% ... AND A MEMBER TEMPLATE IS NO VIRTUAL FUNCTION AND NO DESTRUCTOR ([temp.mem]/3, /1)
 ccl_cr_member_tmpl(M, TPs, F) :- (   M = method(L, Qs, _, _, _, _, _), is_list(Qs), memberchk(virtual, Qs) -> ccl_refuse_on(F, L, ['\'virtual\' cannot be specified on member function templates'])
     ;   M = dtor(L, _, _) -> ccl_refuse_on(F, L, ['destructor cannot be declared as a template'])
-    ;   ccl_cr_thead(M, K, N), K \= fn(_), integer(TPs) -> ccl_cr_head(K, N, TPs, none, 0, F) ; true ).
+    ;   ccl_cr_thead(M, K, N), K \= fn(_, _), integer(TPs) -> ccl_cr_head(K, N, TPs, none, 0, F) ; true ).
 ccl_cr_tparams(TPs, L, F) :- findall(N, ( member(tparam(_, N, _), TPs), atom(N), N \== anon ), Ns), ( append(_, [N|R], Ns), memberchk(N, R) -> ccl_refuse_noted_on(F, L, ['declaration of \'', N, '\' shadows template parameter'], [n(F, L, ['template parameter is declared here'])]) ; true ).
 ccl_cr_name(N, K, P, L, F) :- ( ccl_nm_get('$ccl_crs', N, Es) -> true ; Es = [] ), ( member(e(P0, K0, L0, F0), Es), P0 == P, ccl_cr_again(K0, K, N, W, Nt) -> ccl_cr_line(F, L, N, L1), ccl_refuse_noted_on(F, L1, W, [n(F0, L0, Nt)]) ; ccl_nm_put('$ccl_crs', N, [e(P, K, L, F)|Es]) ).
 ccl_cr_line(_, L, _, L).

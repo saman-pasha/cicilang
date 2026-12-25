@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+template <int N> struct U { unsigned d[N]; constexpr U(unsigned v = 0) : d{ v } { } constexpr U &operator*=(unsigned m) { unsigned long long c = 0; for (unsigned &x : d) { c += (unsigned long long)x * m; x = unsigned(c); c >>= 32; } return *this; } constexpr unsigned divmod(unsigned m) { unsigned long long r = 0; for (int i = N; i--;) { r = r << 32 | d[i]; d[i] = unsigned(r / m); r %= m; } return unsigned(r); } constexpr explicit operator bool() const { for (unsigned x : d) if (x) return true; return false; } };
+template <int N> constexpr U<N> fact(int n) { U<N> r(1); while (n > 1) r *= n--; return r; } template <int N> void print(U<N> u) { char b[N * 10 + 1]; char *p = b + sizeof b; *--p = 0; do *--p = char('0' + u.divmod(10)); while (u); printf("%s\n", p); }
+int main() { constexpr auto f = fact<4>(25); print(f); }
+int nx(int *p) { return --*p; } template <class T> int g(T a) { int n = 3; while (n > 1) a += n--; do { ++n; } while (n < 9); do if (n) --n; while (n > 2); while (nx(&n)); return a + n; } int h() { return g(1); }

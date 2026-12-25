@@ -363,7 +363,7 @@ cpp_using_stmts([S|Ss], Ls, NP, Qs, [S1|Ss1]) :-
 %% TWO USING-DECLARATIONS OF ONE FUNCTION'S NAME IN A BLOCK ARE ONE SET ([namespace.udecl]/1, [over.match]/1; 1.6.214): `using a::f; using b::f; f(1); f(1.5);' called a's
 %% alone, with no word, since the first had renamed the uses. The uses after the second are calls of a name of their own, `$uj.N.f', whose functions are the two
 %% keys' ('$cpp_using_join'/2, ranked by cpp_adl_joined/4); Us holds each name's keys so far
-%% and the name of its uses; a use that is no call is the first one's
+%% and the name of its uses; a use that is no call is the set, which its target chooses from (cpp_conv_to/3's clause)
 cpp_using_sets(Ss, NP, Qs, Ss1) :- findall(N, ( member(using(_, name(scoped(_, N))), Ss), atom(N) ), Ns), ( append(_, [N|R], Ns), memberchk(N, R) -> cpp_using_sets_(Ss, [], NP, Qs, Ss1) ; Ss1 = Ss ).
 cpp_using_sets_([], _, _, _, []).
 cpp_using_sets_([S|Ss], Us, NP, Qs, [S|Ss2]) :- S = using(_, U), U = name(scoped(P0, N)), atom(N), cpp_using_fn_key(P0, N, NP, Qs, K), !,
@@ -379,7 +379,6 @@ cpp_using_fn_key([global], N, _, Qs, N) :- !, memberchk(q(bare, N, []), Qs).
 cpp_using_fn_key(P0, N, NP, Qs, K) :- cpp_abs_ns_path(P0, N, NP, Qs, Cand), memberchk(q(Ns, N, Cand), Qs), ( Ns == bare -> K = N ; atomic_list_concat([Ns, '.', N], K) ).
 cpp_uj_calls(T, _, _, T) :- \+ compound(T), !.
 cpp_uj_calls(call(id(F), As), SN, N, call(id(F), Bs)) :- F == SN, !, cpp_uj_calls(As, SN, N, Bs).
-cpp_uj_calls(id(F), SN, N, id(N)) :- F == SN, !.
 cpp_uj_calls(T, SN, N, T1) :- T =.. [F|As], cpp_uj_calls_l(As, SN, N, Bs), T1 =.. [F|Bs].
 cpp_uj_calls_l([], _, _, []).
 cpp_uj_calls_l([A|As], SN, N, [B|Bs]) :- cpp_uj_calls(A, SN, N, B), cpp_uj_calls_l(As, SN, N, Bs).

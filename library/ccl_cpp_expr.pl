@@ -116,6 +116,7 @@ cpp_expr(Ctx, id(N), E) :- !,
     ;   cpp_lconsts_now(LCf), memberchk('$cvf'(N)-flt(FK, FX), LCf) -> ( FK == wide -> cpp_eval_wide_term(FX, E) ; FK == float -> E = cast(base([], [float]), float(FX)) ; E = float(FX) )   % ... a floating one's too
     ;   ccl_body_constant(N, V0), V0 \= agg(_, _) -> cpp_lconst_typed(N, V0, E)                              % A CONSTANT OF THE FUNCTION A CLOSURE OR A LOCAL CLASS IS MADE IN, read with no capture (0.258; [expr.prim.lambda.capture]/7): its value -- `undeclared(n)' in the body's function
     ;   cpp_static_fn_value(Ctx, N, E0) -> E = E0                                           % A STATIC MEMBER FUNCTION NAMED BARE AS A VALUE (0.126), below
+    ;   cpp_outer_member(Ctx, N, data, W) -> cpp_refuse_prog(W)                              % a member of the class around a nested or a local one, which has no object of it (1.6.214), below
     ;   cpp_using_key(N, K), cpp_using_value(K, E0) -> E = E0                                  % A HEADER'S KEYED OBJECT OR FUNCTION NAMED BARE through a using of its namespace (0.161; cpp_using_value)
     ;   cpp_global_const(N, V) -> E = V                                                       % a file-scope `const' of integral type with a constant initializer: the constant (below)
     ;   cpp_global_var(N, GName) -> E = id(GName)                                            % a library header's extern global: the symbol the shipped binary exports
@@ -126,6 +127,9 @@ cpp_expr(Ctx, id(N), E) :- !,
 %% function-pointer parameter -- is the function of the instance its EXPLICIT arguments name ([temp.arg.explicit]/4, [over.over]/2; 0.117):
 %% there is no call to deduce from, so every template parameter must be given or defaulted, and the first overload of the name whose
 %% constraints hold is the one (cpp_explicit_instance). The instance is emitted as any is; the value is its name, the address under `&'.
+%% ... A STATIC MEMBER TEMPLATE'S NAMED BARE IN ITS CLASS FIRST (1.6.214; [basic.lookup.unqual]/8): `static int (*const t[])(int) = { sz<Ts>... };' and `&sz<char>' in a
+%% member function were `not lowered yet'
+cpp_expr(Ctx, tmpl(M, TArgs0), E) :- cpp_bare_mt_value(Ctx, M, TArgs0, E), !.
 cpp_expr(_, addr(X), addr(id(Name))) :- cpp_fn_template_id(X, F, TArgs), !, cpp_call_targs(TArgs, TArgs1), cpp_explicit_instance(F, TArgs1, Name).
 cpp_expr(_, X, id(Name)) :- cpp_fn_template_id(X, F, TArgs), !, cpp_call_targs(TArgs, TArgs1), cpp_explicit_instance(F, TArgs1, Name).
 %% A STATIC MEMBER TEMPLATE-ID NAMED AS A VALUE -- `dispatcher<Is...>::template dispatch<F, Vs...>', which libc++ 18's std::visit stores in
@@ -135,6 +139,8 @@ cpp_expr(_, addr(scoped(Path, tmpl(M, TArgs0))), addr(id(Thunk))) :- cpp_member_
     cpp_targ_values(TArgs0, TArgs), cpp_member_explicit_instance(C, M, TArgs, Name), cpp_instance_thunk(C, Name, Thunk).
 cpp_expr(_, scoped(Path, tmpl(M, TArgs0)), id(Thunk)) :- cpp_member_template_id(Path, M, C), !,
     cpp_targ_values(TArgs0, TArgs), cpp_member_explicit_instance(C, M, TArgs, Name), cpp_instance_thunk(C, Name, Thunk).
+%% ... AND A MEMBER TEMPLATE'S THAT IS NOT STATIC, `&V::mine<char>', is a pointer to the instance ([temp.arg.explicit]/4; 1.6.214): it was a type error with no line
+cpp_expr(Ctx, addr(scoped(Path, tmpl(M, TArgs0))), E) :- atom(M), catch(cpp_scope_class(Path, C), error(not_lowered(_), _), fail), cpp_mt_owner(C, M, O), !, cpp_check_access(Ctx, O, M), cpp_mt_address(O, M, TArgs0, E).
 %% `&C::f' OF A STATIC MEMBER FUNCTION IS AN ORDINARY POINTER TO FUNCTION ([expr.unary.op]/3: a pointer to member is only
 %% for a non-static member; 0.160): the thunk the function's name as a value is (cpp_static_thunk). It took the member
 %% pointer road, `{ ptr, i64 }', and `int (*p)(int, int) = &M::sum;' was an `inttoptr' of a struct that LLVM refused
@@ -1145,6 +1151,8 @@ cpp_static_fn_names(C, N, Names) :- cpp_class(C, cls(_, _, Ms, _, _, _)),
 cpp_static_set(C, N) :- ( cpp_static_member_template(C, N) -> true ; cpp_static_fn_names(C, N, [_, _|_]) ).
 %% ... A STATIC MEMBER FUNCTION TEMPLATE TOO, WHOSE ARGUMENTS THE TARGET GIVES ([over.over]/2, [temp.deduct.funcaddr]; 1.6.214): `FP p = J::h;' over `template <class T>
 %% static int h(T)' was refused, `not lowered yet: undeclared('J.h')', and `int (J::*m)(int) = &J::mem;' of a member function template `no member named 'mem' in 'J''
+%% ... with its arguments written, `sz<int>' (1.6.214): the instance's thunk
+cpp_bare_mt_value(Ctx, M, TArgs0, id(Thunk)) :- atom(M), cpp_static_fn_class(Ctx, C), cpp_encl_chain(C, Cs), member(K, Cs), cpp_static_mt_of(K, M, O), !, cpp_targ_values(TArgs0, TArgs), cpp_member_explicit_instance(O, M, TArgs, Name), cpp_instance_thunk(O, Name, Thunk).
 cpp_static_mt_of(C, N, C) :- atom(C), catch(cpp_static_member_template(C, N), _, fail), !.
 cpp_static_mt_of(C, N, O) :- cpp_base_scope(C, B), cpp_static_mt_of(B, N, O), !.
 cpp_static_fn_class(Ctx, C) :- atom(Ctx), Ctx \== none, !, C = Ctx.
@@ -1185,6 +1193,11 @@ cpp_member_address(C, N, cast(memptr(C, [], MT), long(Off))) :- atom(C), \+ cpp_
 %% offset (ir_convert/6): it was refused, no_member(C, va) (0.161; memptr_main.cpp).
 cpp_member_address(C, N, E) :- atom(C), cpp_method_base(C, N, D), !, cpp_member_address(D, N, E).
 cpp_member_address(C, N, _) :- cpp_refuse(0, no_member(C, N)).
+cpp_mt_owner(C, N, C) :- cpp_member_mt(C, N), !.
+cpp_mt_owner(C, N, O) :- atom(C), cpp_base_scope(C, B), cpp_mt_owner(B, N, O), !.
+cpp_mt_address(C, M, TArgs0, cast(memptr(C, [], fn(R, Ps, V)), addr(id(Name)))) :- cpp_targ_values(TArgs0, TArgs), findall(TPs1-Mem1, '$cpp_mt'(C, M, TPs1, Mem1), Cands),
+    ( cpp_member_explicit_candidate(Cands, C, M, TArgs, TPs, Mem, B) -> true ; cpp_refuse(0, no_matching_template(M)) ), Mem = method(_, Qs, Ret, _, Ps0, V0, _), cpp_member_instance_of(C, M, TPs, Mem, B, Name),
+    cpp_subst(fn(Ret, Ps0), B, fn(R1, Ps1)), cpp_in_class(C, cpp_plain_params(Ps1, Ps)), ( cpp_has_auto(Ret) -> catch(ccl_gdeclared(Name, fn(R, _, _)), _, fail) ; cpp_in_class(C, cpp_type_or_self(R1, R)) ), cpp_mfq_v(Qs, V0, V).
 cpp_member_mt(C, N) :- atom(C), catch('$cpp_mt'(C, N, _, method(_, Qs, _, _, _, _, _)), _, fail), \+ memberchk(static, Qs), !.
 %% ... AND THE ADDRESS OF A MEMBER FUNCTION MARKED UNAVAILABLE, `&S::g' (1.6.104): any use of its name is clang's refusal
 cpp_unavailable_address(m(_, base(Q, _), _, _)) :- \+ nb_getval('$cpp_in_lib', yes), is_list(Q), memberchk(unavailable(L, M, B), Q), !, cpp_refuse_stmt(unavailable(B, M, L)).
@@ -1321,6 +1334,7 @@ cpp_qual_member(_, C, N, E) :- cpp_static_through_object(C, N, E), !.
 cpp_qual_member(_, C, N, _) :- cpp_no_member_named(C, N), cpp_refuse(0, no_member(C, N)).
 %% a member that the program's class has not, by a path: clang++'s `no member named 'zip' in 'A'' (1.6.214); `A::zip();' was `not lowered yet: no_member('A', zip, 0)'
 cpp_no_member_named(C, N) :- ( nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ cpp_has_member(C, N) -> cpp_refuse_prog(no_member_named(C, N)) ; true ).
+cpp_qual_call(X, Path, M, As, E) :- cpp_qual_object(X, Path, C, B), atom(M), \+ cpp_class_method(C, M, _, _, _, _), catch(cpp_data_member(C, M, _), _, fail), !, cpp_qual_member(B, C, M, F), cpp_expr(none, call('$cpp_walked'(F), As), E).   % a member that is called through, `p->N::f(6)' (1.6.214)
 cpp_qual_call(X, Path, M, As, E) :- cpp_qual_object(X, Path, C, B),
     ( cpp_method_on(B, C, M, As, Name, Hops) -> true ; cpp_no_member_named(C, M), length(As, K), cpp_refuse(0, no_member(C, M, K)) ),
     cpp_fill_defaults(Name, As, As1),
@@ -1818,7 +1832,7 @@ cpp_call(Ctx, tmpl(M, TArgs), As, E) :- Ctx \== none, \+ cpp_local(M), cpp_call_
 %% ... AND A NESTED CLASS CALLS A STATIC MEMBER TEMPLATE OF ITS HOLDER BARE, its arguments given (0.121; [class.nest]/1, as a static member function's call is, 0.117): libc++ 18's
 %% `__value_visitor' inside `__visitation::__variant' opens its call operator with `__std_visit_exhaustive_visitor_check<_Visitor, ...>();', a private static member
 %% template of the holder -- read as a class template-id it refused template_without_body, and std::visit with it. `varvisit.cpp'.
-cpp_call(Ctx, tmpl(M, TArgs), As, E) :- atom(Ctx), Ctx \== none, \+ cpp_local(M), cpp_encl_chain(Ctx, [_|Encs]), member(Enc, Encs), cpp_static_member_template(Enc, M),
+cpp_call(Ctx, tmpl(M, TArgs), As, E) :- atom(Ctx), Ctx \== none, \+ cpp_local(M), cpp_encl_chain(Ctx, [_|Encs]), member(Enc0, Encs), cpp_static_mt_of(Enc0, M, Enc),   % ... or a base's of it (1.6.214)
     cpp_call_targs(TArgs, TArgs1), cpp_member_template_call(Enc, M, TArgs1, As, Name), !,
     cpp_check_access(Ctx, Enc, M), cpp_fill_defaults(Name, As, As1), cpp_object_arg(Name, nullptr, Obj), E = call(id(Name), [Obj|As1]).
 cpp_call(_, scoped(Path, tmpl(N, TArgs)), As, E) :- atom(N), catch(cpp_scope_class(Path, C), error(not_lowered(_), _), fail), \+ '$cpp_mt'(C, N, _, _),   % `O<int>::I<double>()': a temporary of a MEMBER CLASS TEMPLATE's instance named through its holder, by the type road a declaration of it takes (0.166); the method road took the template-id for a member's name and raised type_error(atomic, tmpl(...))
@@ -1874,8 +1888,9 @@ cpp_call(Ctx, arrow(X0, M), As, E) :- !,
     ;   atom(M), cpp_pointee_class_of(X, C), cpp_class_method(C, M, _, _, _, _), catch(ccl_type_of(X, PT0), _, fail), nonvar(PT0), ccl_unref(PT0, PT1), catch(ccl_resolve_type(PT1, ptr(_, base(PQ, _))), _, fail), memberchk(const, PQ) -> cpp_const_this_refuse(M, C)   % ... and a non-const member through a pointer to a const object (1.6.76)
     ;   atom(M), nb_getval('$cpp_in_lib', no), cpp_pointee_class_of(X, C), cpp_class_method(C, M, _, _, _, _), cpp_ptr_vol(X, vol) -> cpp_vol_this_refuse(M, C)   % ... and one that is not volatile through a pointer to a volatile object (1.6.152)
     ;   atom(M), cpp_scalar_arrow(X, XT) -> cpp_no_arrow(M, XT)   % `p->f()' over a pointer to a scalar, or over no pointer at all (0.127)
-    ;   cpp_callee_count_wrong(arrow(X, M), As, W) -> cpp_refuse_prog(W)   % a pointer member called with another count of arguments than its type's (0.302)
-    ;   E = call(arrow(X, M), As) ).
+    ;   ( atom(M), cpp_pointee_class_of(X, C), cpp_data_member(C, M, DH2), DH2 \== [] -> cpp_hops(deref(X), DH2, B2), XM2 = member(B2, M) ; XM2 = arrow(X, M) ),   % a base's (1.6.214)
+        ( cpp_callee_count_wrong(XM2, As, W) -> cpp_refuse_prog(W)   % a pointer member called with another count of arguments than its type's (0.302)
+        ; E = call(XM2, As) ) ).
 cpp_call(Ctx, id(M), As, E) :- cpp_block_used(Ctx, M), !, cpp_call(none, id(M), As, E).   % ... of a name that the block's using-declaration brings (1.6.204)
 cpp_call(Ctx, id(M), As, E) :- Ctx \== none, \+ cpp_local(M), length(As, N), cpp_method_on_ptr(id(this), Ctx, M, As, Name, Hops), !,
     cpp_check_access(Ctx, Ctx, M), ( cpp_static_body_now(Ctx), \+ cpp_static_held(Ctx, M, Name) -> cpp_refuse_prog(nonstatic_no_object) ; true ), cpp_fill_defaults(Name, As, As1), ( cpp_static_body_now(Ctx) -> BO = no ; BO = yes ), cpp_member_lref_check(Ctx, M, Name, As1, BO), cpp_member_ptr_check(Ctx, M, Name, As1, BO),   % a member function that is not static, called in a static one (1.6.28), below
@@ -1896,7 +1911,12 @@ cpp_call(Ctx, id(M), As, _) :- atom(Ctx), Ctx \== none, atom(M), \+ cpp_local(M)
 cpp_call(Ctx, id(M), As, E) :- atom(Ctx), Ctx \== none, \+ cpp_local(M), cpp_encl_chain(Ctx, [_|Encs]), member(Enc, Encs), cpp_static_held(Enc, M, _),
     cpp_method(Enc, M, As, Name, _), cpp_static_held(Enc, M, Name), !,
     cpp_check_access(Ctx, Enc, M), cpp_fill_defaults(Name, As, As1), cpp_object_arg(Name, nullptr, Obj), cpp_ref_args_of(Name, As1, As2), E = call(id(Name), [Obj|As2]).
+%% ... AND A FRIEND DEFINED IN ITS CLASS, whose body is in the class's scope with no object ([class.friend]/7; 1.6.214): `friend Fx operator+(Fx a, Fx b) { return from(a.r + b.r); }' over a static
+%% `from' was `use of undeclared identifier 'from'', a valid program refused
+cpp_call(none, id(M), As, E) :- atom(M), \+ cpp_local(M), cpp_class_ctx(Cx), atom(Cx), Cx \== none, cpp_encl_chain(Cx, Cs), member(K, Cs), ( catch(cpp_static_held(K, M, _), _, fail) -> true ; cpp_static_mt_of(K, M, _) ), !, cpp_call(none, scoped([K], M), As, E).
+cpp_call(none, tmpl(M, TA), As, E) :- atom(M), \+ cpp_local(M), cpp_class_ctx(Cx), atom(Cx), Cx \== none, cpp_encl_chain(Cx, Cs), member(K, Cs), cpp_static_mt_of(K, M, O), !, cpp_call(none, scoped([O], tmpl(M, TA)), As, E).
 cpp_call(Ctx, id(M), As, _) :- atom(M), cpp_closure_uncaptured(Ctx, EC, K), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_unthis_words(K, call, W), cpp_refuse_prog(W).
+cpp_call(Ctx, id(M), _, _) :- atom(M), \+ cpp_local(M), cpp_outer_member(Ctx, M, fn, W), !, cpp_refuse_prog(W).   % (1.6.214)
 cpp_call(Ctx, id(M), As, E) :- nb_current('$cpp_uneval', yes), atom(M), cpp_closure_unthis(Ctx, EC, member), \+ cpp_local(M), cpp_method(EC, M, As, _, _), !, cpp_null_object(EC, P), cpp_expr(Ctx, call(arrow(P, M), As), E).   % ... unevaluated, typed through a null object, as a member is (1.6.69): a generic lambda's result was `not lowered yet: auto_result(...)'   % ... no `this' captured (1.6.29), below; a static member function, the class's or a base's, is the road above's (1.6.33: its test here held nothing)
 cpp_call(Ctx, id(M), As, _) :- nb_getval('$cpp_in_lib', no), cpp_closure_this(Ctx, EC), atom(M), \+ cpp_local(M), cpp_this_of_closure(O), cpp_obj_const(O, const), cpp_method(EC, M, As, _, _), \+ cpp_method_on(O, EC, M, As, _, _), !, cpp_const_this_refuse(M, EC).   % a member function that is not const, called in a lambda of a const one, or by `[*this]' (1.6.214, cpp_this_quals/2)
 cpp_call(Ctx, id(M), As, E) :- cpp_closure_this(Ctx, EC), \+ cpp_local(M), length(As, N), ( cpp_this_of_closure(O), cpp_method_on(O, EC, M, As, Name, Hops) -> true ; cpp_method(EC, M, As, Name, Hops) ), !,   % a lambda's captured this: the enclosing class's method, by the object's const (1.6.214)
@@ -2123,9 +2143,10 @@ cpp_call_member_(Ctx, X, M, As, E) :-
         ; XT \== unknown, nb_getval('$cpp_in_lib', no), cpp_class_of_type(XT, XC0), cpp_class_method(XC0, M, _, _, _, _) -> cpp_refuse_prog(no_matching_member(M))   % ... AND A MEMBER THAT NO OVERLOAD OF TAKES THE ARGUMENTS (1.6.196): `s.m(2.5, 1)' beside `m(int)' and `m(const char *, int)' was `no member named 'm' in 'S''
         ; XT \== unknown, ccl_members_of(XT, XMs), \+ memberchk(member(_, M, _), XMs), \+ ccl_anon_route(XT, M, _, _), \+ ( cpp_class_of_type(XT, XC), cpp_data_member(XC, M, _) ) -> cpp_no_member(M, XT)   % (a PLAIN struct's own member is one, 0.168: `h.fp(k)' over `struct H { void (*fp)(int &); }' was refused no_member(fp, H)) a KNOWN type with no such member: a decltype asking for it must refuse, which is the SFINAE that rejects a detection
         ; cpp_scalar_object(XT) -> cpp_no_member(M, X, XT)                    % ... and a SCALAR has no member at all (0.127): `decltype(c.size(), 0)' over an int held, and the lowering refused the body
-        ; cpp_ptr_lref_misfit(member(X, M), As, W) -> cpp_refuse_prog(W)
-        ; cpp_callee_count_wrong(member(X, M), As, W) -> cpp_refuse_prog(W)               % ... and one called with another count of arguments than its type's (0.302)
-        ; E = call(member(X, M), As) )                                                % ... but a DATA member of function-pointer type is called through, as C calls one
+        ; ( XT \== unknown, cpp_class_of_type(XT, XC2), cpp_data_member(XC2, M, DH2), DH2 \== [] -> cpp_hops(X, DH2, B2) ; B2 = X ),   % a base's (1.6.214): `g.f(3)' over `struct G : N' was `no member named 'f' in 'G''
+        ( cpp_ptr_lref_misfit(member(B2, M), As, W) -> cpp_refuse_prog(W)
+        ; cpp_callee_count_wrong(member(B2, M), As, W) -> cpp_refuse_prog(W)               % ... and one called with another count of arguments than its type's (0.302)
+        ; E = call(member(B2, M), As) ) )                                                % ... but a DATA member of function-pointer type is called through, as C calls one
     ;   atom(M), ccl_type_of(X, XT0), ccl_unref(XT0, XT), cpp_scalar_object(XT) -> cpp_no_member(M, X, XT)
     ;   E = call(member(X, M), As) ).
 %% ... A DEDUCED INSTANCE'S REFUSAL OF A SITE'S WORDS IS SAID AT ITS LINE (1.6.67): `return a;' in `template <class T> T *g(T a)'
@@ -3566,6 +3587,21 @@ cpp_uncalled_word(C, N, W) :- \+ catch(cpp_data_member(C, N, _), _, fail), \+ cp
 cpp_uncalled_in(C, N, _, Fs) :- catch(cpp_class(C, cls(_, _, Ms, _, _, _)), _, fail), findall(f(L, Qs, Ps), ( member(method(L, Qs, _, N, Ps, _, _), Ms) ; member(template(_, _, method(L, Qs, _, N, _, _, _)), Ms), Ps = none ), Fs), Fs \== [], !.
 cpp_uncalled_in(C, N, K, Fs) :- K < 12, K1 is K + 1, catch(cpp_direct_bases(C, Bs), _, fail), member(B, Bs), atom(B), cpp_uncalled_in(B, N, K1, Fs), !.
 %% ... AND A NAME THAT IS NO VALUE: a class's or an enumeration's, a typedef's, a class template's and a namespace's, `return S;' ([expr.prim.id]; clang's CheckDeclInExpr); each was `use of undeclared identifier'
+%% A NESTED OR A LOCAL CLASS'S MEMBER FUNCTION HAS NO OBJECT OF THE CLASS AROUND IT ([class.nest]/1, [class.local]/1; 1.6.214): `m' of `struct S { int m; int f() { struct A { int g()
+%% { return m; } }; ... } };' is found there and is clang++'s `use of non-static data member 'm' of 'S' from nested type 'A''; it was undeclared, and a global's of the name with no word
+cpp_outer_member(Ctx, N, K, fault(W)) :- nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_uneval', yes), atom(Ctx), Ctx \== none, atom(N), \+ catch('$cpp_closure_made'(Ctx, _), _, fail),
+    cpp_encl_chain(Ctx, [_|Es]), Es \== [], cpp_outer_first(Es, N, K, E, Own), cpp_outer_name(E, O), cpp_outer_name(Ctx, I),
+    (   Own == base -> ( K == data -> W = ['invalid use of non-static data member \'', N, '\''] ; W = ['call to non-static member function without an object argument'] )   % a base's
+    ;   ( K == data -> H = 'use of non-static data member \'' ; H = 'call to non-static member function \'' ), W = [H, N, '\' of \'', O, '\' from nested type \'', I, '\''] ).
+cpp_outer_first([E|Es], N, K, E1, Own) :-
+    (   catch('$cpp_closure_made'(E, _), _, fail) -> fail
+    ;   catch(cpp_data_member(E, N, Hops), _, fail) -> K == data, E1 = E, ( Hops == [] -> Own = own ; Own = base )
+    ;   catch(cpp_class_method(E, N, _, _, _, _), _, fail) -> K == fn, \+ catch(cpp_static_held(E, N, _), _, fail), E1 = E, Own = own
+    ;   catch(cpp_method_base(E, N, D), _, fail) -> K == fn, \+ catch(cpp_static_held(D, N, _), _, fail), E1 = D, Own = base
+    ;   cpp_outer_first(Es, N, K, E1, Own) ).
+cpp_outer_name(C, S) :- dr_class_spelled(C, S0), atom_codes(S0, Cs), cpp_outer_last(Cs, 0, [], Ds), reverse(Ds, Es), atom_codes(S, Es).
+cpp_outer_last([], _, A, A).   % the last word, with no template arguments
+cpp_outer_last([C|Cs], D, A, B) :- ( C =:= 0'< -> D1 is D + 1, cpp_outer_last(Cs, D1, A, B) ; C =:= 0'> -> D1 is D - 1, cpp_outer_last(Cs, D1, A, B) ; D > 0 -> cpp_outer_last(Cs, D, A, B) ; C =:= 0': -> cpp_outer_last(Cs, D, [], B) ; cpp_outer_last(Cs, D, [C|A], B) ).
 cpp_name_no_value(Ctx, N, W) :- atom(N), \+ catch(ccl_declared(N, _), _, fail), \+ catch(ccl_enum_value(N, _), _, fail), \+ catch(cpp_named_later(N), _, fail),
     (   ( Ctx \== none, C = Ctx ; cpp_closure_this(Ctx, C) ), atom(C), cpp_uncalled_word(C, N, W) -> true
     ;   catch('$cpp_ns_names'(Ns), _, fail), memberchk(N, Ns) -> W = fault(['unexpected namespace name \'', N, '\': expected expression'])

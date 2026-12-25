@@ -151,12 +151,15 @@ cpp_ita_local_inst_(C, M, Qs, TPs, Args, Ret, Ps, V, Subs0, Text, Subs) :- '$cpp
 %% that is an address or an object (`X...E', `L_Z...E') is spelled by no clause, and the instance keeps this compiler's name
 cpp_ita_fn_targs([], [], Subs, '', Subs).
 cpp_ita_fn_targs([TP|TPs], As, Subs0, Text, Subs) :- \+ TP = tparam(_, _, _), !, cpp_ita_fn_targs(TPs, As, Subs0, Text, Subs).
-cpp_ita_fn_targs([tparam(K0, P, _)|TPs], [A|As], Subs0, Text, Subs) :- ( K0 == template, memberchk(ttp(P, I), TPs) -> K = ttp(I) ; K = K0 ), cpp_ita_fn_targ(K, A, Subs0, T1, Subs1), cpp_ita_fn_targs(TPs, As, Subs1, T2, Subs), atom_concat(T1, T2, Text).
+cpp_ita_fn_targs([tparam(K0, P, _)|TPs], [A|As], Subs0, Text, Subs) :- ( K0 == template, memberchk(ttp(P, I), TPs) -> K = ttp(I) ; K0 == pack, memberchk(ttp(P, I), TPs) -> K = ttpk(I) ; K = K0 ), cpp_ita_fn_targ(K, A, Subs0, T1, Subs1), cpp_ita_fn_targs(TPs, As, Subs1, T2, Subs), atom_concat(T1, T2, Text).
 cpp_ita_fn_targ(type, A, Subs0, T, Subs) :- !, cpp_ita_type(A, Subs0, _, T, Subs).
 cpp_ita_fn_targ(pack, A, Subs0, T, Subs) :- !, ( A = pack(As) -> true ; is_list(A), As = A ), cpp_ita_targs(As, Subs0, _, T0, Subs), atomic_list_concat(['J', T0, 'E'], T).
 cpp_ita_fn_targ(vpack(VT), A, Subs0, T, Subs) :- !, ( A = vpack(As) -> true ; A = pack(As) -> true ; is_list(A), As = A ),
     ( cpp_ita_pdecl(VT, Subs0, D, Subs1) -> atom_concat('Tp', D, P), VT1 = none ; P = '', VT1 = VT, Subs1 = Subs0 ), cpp_ita_values(As, VT1, Subs1, T0, Subs), atomic_list_concat([P, 'J', T0, 'E'], T).
 cpp_ita_fn_targ(ttp(Inner), tname(N), Subs0, T, Subs) :- !, ( cpp_ita_ttp_same(Inner, N) -> D = '' ; cpp_ita_ttp_decl(Inner, D0), atomic_list_concat(['Tt', D0, 'E'], D) ), cpp_ita_tname(N, Subs0, _, T0, Subs), atom_concat(D, T0, T).
+%% ... a pack of them (1.6.214): `J' <names> `E', the parameter's own list before it, `Tp', where the FIRST name's list is another's or there is none
+cpp_ita_fn_targ(ttpk(Inner), A, Subs0, T, Subs) :- !, ( A = pack(As) -> true ; is_list(A), As = A ), ( As = [tname(N1)|_], cpp_ita_ttp_same(Inner, N1) -> D = '' ; cpp_ita_ttp_decl(Inner, D0), atomic_list_concat(['TpTt', D0, 'E'], D) ),
+    cpp_ita_tnames(As, Subs0, T0, Subs), atomic_list_concat([D, 'J', T0, 'E'], T).
 cpp_ita_fn_targ(template, tname(N), Subs0, T, Subs) :- !, cpp_ita_tname(N, Subs0, _, T, Subs).
 cpp_ita_fn_targ(K, A, Subs0, T, Subs) :- cpp_ita_pdecl(K, Subs0, D, Subs1), !, ( ( K = ref(_, _) ; K = ptr(_, _), A == nullptr ) -> VT = K ; VT = none ), cpp_ita_value(A, VT, Subs1, _, V, Subs), atom_concat(D, V, T).
 cpp_ita_fn_targ(K, A, Subs0, T, Subs) :- cpp_ita_value(A, K, Subs0, _, T, Subs).
@@ -165,6 +168,8 @@ cpp_ita_fn_targ(K, A, Subs0, T, Subs) :- cpp_ita_value(A, K, Subs0, _, T, Subs).
 cpp_ita_tname(N, Subs0, C, T, Subs) :- atom(N), cpp_prog_scope(N, Path), cpp_last_segment(N, L0), cpp_abi_tags(N, Ts), cpp_ita_src(L0, Ts, Src),
     cpp_ita_ns(Path, '', '', Subs0, C0, T0, Subs1), atom_concat(C0, Src, C1), cpp_ita_level(C1, T0, '', Src, Subs1, T1, Subs), !,
     ( Path == [] -> C = C1, T = T1 ; atomic_list_concat(['N', C1, 'E'], C), ( cpp_ita_sub(C1, Subs1, _) -> T = T1 ; atomic_list_concat(['N', T1, 'E'], T) ) ).
+cpp_ita_tnames([], Subs, '', Subs).
+cpp_ita_tnames([tname(N)|As], Subs0, T, Subs) :- cpp_ita_tname(N, Subs0, _, T1, Subs1), cpp_ita_tnames(As, Subs1, T2, Subs), atom_concat(T1, T2, T).
 %% ... the parameter's own list is declared before it where the argument's list is another's (clang's TemplateArgManglingInfo): `Tt' <its
 %% declarations> `E'
 cpp_ita_ttp_same(Inner, N) :- catch('$cpp_tmplh'(N, TPs, _, _), _, fail), cpp_ita_ttp_kinds(Inner, Ks), cpp_ita_ttp_kinds(TPs, Ks1), Ks == Ks1, !.
@@ -393,6 +398,8 @@ cpp_ita_type(base(Q, [typedef(tmpl(N, Args))]), Subs0, Canon, Text, Subs) :- ato
 cpp_ita_type(base(Q, [typedef(scoped([P|Ps], X))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(X), cpp_ita_dep_scope(P, Subs0, PC0, PT0, Subs01), forall(member(S, Ps), atom(S)), !,   % ... and a dependent member type (1.6.196; <unresolved-type>'s nested name): `typename T::type *' is `PNT_4typeE'
     cpp_ita_dep_path(Ps, PC0, PT0, Subs01, PC, PT, Subs02), ccl_byte_length(X, L), atomic_list_concat(['N', PC, L, X, 'E'], C1), atomic_list_concat(['N', PT, L, X, 'E'], T01), cpp_ita_whole(C1, T01, Subs02, T1, Subs1),
     ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C1, Canon), cpp_ita_wrap_cv(CV, Canon, T1, Subs1, Text, Subs) ; Canon = C1, Text = T1, Subs = Subs1 ).
+cpp_ita_type(base(Q, [typedef(scoped(P, X))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(X), is_list(P), append(NP, [tmpl(N, As)|Ps], P), NP \== [], \+ ( member(Sg, NP), \+ ( atom(Sg), \+ cpp_ita_tparam(Sg, _) ) ), cpp_ita_names_tparam(As),
+    cpp_ita_nstype(NP, tmpl(N, As), K), !, cpp_ita_type(base(Q, [typedef(scoped([K|Ps], X))]), Subs0, Canon, Text, Subs).   % `typename n::Q<T>::in' (1.6.214)
 cpp_ita_type(base(Q, [typedef(tmpl(N, Args))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(N), cpp_ita_dep_args(Args), !, cpp_ita_dep_tmpl(N, Args, Subs0, C1, T1, Subs1),   % ... a template-id over an expression, `1AIXplT_Li1EEE'
     ( cpp_ita_cv(Q, CV), CV \== '' -> atom_concat(CV, C1, Canon), cpp_ita_wrap_cv(CV, Canon, T1, Subs1, Text, Subs) ; Canon = C1, Text = T1, Subs = Subs1 ).
 cpp_ita_type(base(Q, [typedef(tmpl(N, Args))]), Subs0, Canon, Text, Subs) :- cpp_ita_dependent, atom(N), \+ cpp_ita_dep_args(Args),   % ... and one over no parameter of the pattern is its instance (1.6.171): `template <class T> int f(T, B<int> &)'
@@ -412,6 +419,7 @@ cpp_ita_ttp_args(N, Args, Subs0, AC, AT, Subs) :- nb_current('$cpp_ita_tps', Ref
 cpp_ita_ttp_args(_, Args, Subs0, AC, AT, Subs) :- cpp_ita_dep_targs(Args, Subs0, AC, AT, Subs).
 %% the scope of a dependent member type: a template parameter's code or a template-id, then the names between, each prefix a candidate
 cpp_ita_dep_scope(P, Subs0, Code, T, Subs) :- atom(P), cpp_ita_tparam(P, Code), !, cpp_ita_tp_use(Code, Subs0, T, Subs).
+cpp_ita_dep_scope(tmpl(N, As), Subs0, C, T, Subs) :- cpp_ita_names_tparam(As), atom(N), \+ cpp_ita_tparam(N, _), !, cpp_ita_dep_chain(N, As, Subs0, _, C, T2, Subs1), ( cpp_ita_sub(C, Subs1, Code) -> T = Code, Subs = Subs1 ; T = T2, cpp_ita_note(C, Subs1, Subs) ).   % the prefix, with no `N ... E' of its own
 cpp_ita_dep_scope(tmpl(N, As), Subs0, C, T, Subs) :- cpp_ita_names_tparam(As), cpp_ita_type(base([], [typedef(tmpl(N, As))]), Subs0, C, T, Subs).
 cpp_ita_dep_path([], C, T, Subs, C, T, Subs).
 cpp_ita_dep_path([S|Ss], C0, T0, Subs0, C, T, Subs) :- ccl_byte_length(S, L), atomic_list_concat([C0, L, S], C1), cpp_ita_level(C1, T0, L, S, Subs0, T1, Subs1), cpp_ita_dep_path(Ss, C1, T1, Subs1, C, T, Subs).
@@ -836,15 +844,30 @@ cpp_ita_names_tparam(memptr(C, _, _)) :- atom(C), cpp_ita_tparam(C, _), !.
 cpp_ita_names_tparam(T) :- compound(T), T \= typedef(_), T =.. [_|As], member(A, As), cpp_ita_names_tparam(A), !.
 %% a template-id over the pattern's words: its name a candidate, then the template-id; each argument a type, a literal, or `X
 %% <expression> E'
-cpp_ita_dep_tmpl(N, Args, Subs0, Canon, Text, Subs) :- cpp_prog_scope(N, Path), cpp_last_segment(N, L0), ccl_byte_length(L0, K), atomic_list_concat([K, L0], Src),
+cpp_ita_dep_tmpl(N, Args, Subs0, Canon, Text, Subs) :- cpp_ita_dep_chain(N, Args, Subs0, Path, Canon, T2, Subs2),   % ... the key the chain's own, as a class's is (1.6.214): `n::Q<T>' the type and the prefix of `n::Q<T>::in' are one entity
+    ( Path == [] -> Text0 = T2 ; atomic_list_concat(['N', T2, 'E'], Text0) ), cpp_ita_whole(Canon, Text0, Subs2, Text, Subs).
+cpp_ita_dep_chain(N, Args, Subs0, Path, C2, T2, Subs) :- cpp_prog_scope(N, Path), cpp_last_segment(N, L0), ccl_byte_length(L0, K), atomic_list_concat([K, L0], Src),
     (   Path == [] -> C1 = Src, ( cpp_ita_sub(Src, Subs0, Code) -> T1 = Code, Subs1 = Subs0 ; T1 = Src, cpp_ita_note(Src, Subs0, Subs1) )   % the template's name a second time is its substitution (1.6.171): `Arr<T, N> *, Arr<T, 2> &' is `P3ArrIT_XT0_EERS0_IS1_Li2EE'
     ;   cpp_ita_ns(Path, '', '', Subs0, C0, T0, Subs00), atom_concat(C0, Src, C1), cpp_ita_level(C1, T0, '', Src, Subs00, T1, Subs1) ),
-    cpp_ita_dep_targs(Args, Subs1, AC, AT, Subs2), atomic_list_concat([C1, 'I', AC, 'E'], C2), atomic_list_concat([T1, 'I', AT, 'E'], T2),
-    ( Path == [] -> Canon = C2, Text0 = T2 ; atomic_list_concat(['N', C2, 'E'], Canon), atomic_list_concat(['N', T2, 'E'], Text0) ),
-    cpp_ita_whole(Canon, Text0, Subs2, Text, Subs).
+    cpp_ita_dep_packed(N, Args, Args1), cpp_ita_dep_targs(Args1, Subs1, AC, AT, Subs), atomic_list_concat([C1, 'I', AC, 'E'], C2), atomic_list_concat([T1, 'I', AT, 'E'], T2).
+%% ... AND WHAT ITS PACK TAKES IS ONE ARGUMENT HERE TOO (1.6.214; cpp_ita_packed/3): `template <class... T> int f(Tup<T...>)' is `_Z1fIJicEEi3TupIJDpT_EE' where it
+%% was `3TupIDpT_E', so clang++'s explicit instance of it was no symbol of ours. An expansion that begins before the pack makes the arguments a row, `2TpIDpT_E'.
+%% A literal has its parameter's written type, `2UsIJLj0EXspT_EEE' over `unsigned...'
+cpp_ita_dep_packed(N, As0, As) :- atom(N), catch('$cpp_tmplh'(N, TPs0, _, _), _, fail), findall(K, member(tparam(K, _, _), TPs0), Ks), cpp_ita_dep_typed(Ks, As0, As), !.
+cpp_ita_dep_packed(_, As, As).
+cpp_ita_dep_typed(_, [], []) :- !.
+cpp_ita_dep_typed([], As, As).
+cpp_ita_dep_typed([K|_], As0, ['$J'(As)]) :- cpp_pack_kind(K), !, ( K = vpack(T) -> true ; T = none ), findall(A, ( member(A0, As0), cpp_ita_dep_typed1(T, A0, A) ), As).
+cpp_ita_dep_typed(_, As, As) :- As = [pack(_)|_], !.
+cpp_ita_dep_typed([K|Ks], [A0|As0], [A|As]) :- cpp_ita_dep_typed1(K, A0, A), cpp_ita_dep_typed(Ks, As0, As).
+cpp_ita_dep_typed1(base(_, Ws), A0, '$v'(base([], Ws), A0)) :- is_list(Ws), Ws \== [auto], \+ ( member(W, Ws), \+ atom(W) ), cpp_ita_literal(A0, _, V), integer(V), !.
+cpp_ita_dep_typed1(_, A, A).
 cpp_ita_dep_targs([], Subs, '', '', Subs).
+cpp_ita_dep_targs(['$J'(Rs)|As], Subs0, Canon, Text, Subs) :- !, cpp_ita_dep_targs(Rs, Subs0, C1, T1, Subs1), cpp_ita_dep_targs(As, Subs1, C2, T2, Subs), atomic_list_concat(['J', C1, 'E', C2], Canon), atomic_list_concat(['J', T1, 'E', T2], Text).
+cpp_ita_dep_targs([pack(E)|As], Subs0, Canon, Text, Subs) :- \+ cpp_is_type(E), !, cpp_ita_expr(E, Subs0, C1, T1, Subs1), cpp_ita_dep_targs(As, Subs1, C2, T2, Subs), atomic_list_concat(['Xsp', C1, 'E', C2], Canon), atomic_list_concat(['Xsp', T1, 'E', T2], Text).   % an expansion of values, `XspT_E'
 cpp_ita_dep_targs([A|As], Subs0, Canon, Text, Subs) :-
-    (   A = pack(PT), cpp_is_type(PT) -> cpp_ita_type(A, Subs0, C1, T1, Subs1)   % `C<As...>', `T_IJDpT0_EE' (1.6.196)
+    (   A = '$v'(VT, V) -> cpp_ita_value(V, VT, Subs0, C1, T1, Subs1)
+    ;   A = pack(PT), cpp_is_type(PT) -> cpp_ita_type(A, Subs0, C1, T1, Subs1)   % `C<As...>', `T_IJDpT0_EE' (1.6.196)
     ;   cpp_is_type(A) -> cpp_ita_type(A, Subs0, C1, T1, Subs1)
     ;   cpp_ita_value(A, none, Subs0, C1, T1, Subs1) -> true
     ;   cpp_ita_expr(A, Subs0, C0, T0, Subs1), atomic_list_concat(['X', C0, 'E'], C1), atomic_list_concat(['X', T0, 'E'], T1) ),
