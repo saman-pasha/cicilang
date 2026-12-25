@@ -16544,6 +16544,19 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   specifier is required for all declarations` where the parameter before it is one for certain; after `T()` alone the
   words are an object's initializer, `T x(T(), *p);`. It was `could not read this item`. Fixtures `paramstar1.cpp` and
   `paramstar2.cpp`. (1.6.214)
+- A STRING LITERAL FOR A POINTER TO ITS OWN CHARACTERS IS C++'S WARNING ([conv.qual], gone since C++11; 1.6.214;
+  `ir_writable_str/2`): `char *s = "abc";` is clang++'s `ISO C++11 does not allow conversion from string literal to
+  'char *' [-Wwritable-strings]`, on by default, at each conversion -- a variable's, a file's object's, an assignment's,
+  an argument's, a return's, a member's and an element's, at the literal's own line with the macro that writes it
+  (`dr_op_place/4`) --, a default argument's once, where it is declared (`cpp_dflt_str/2`; the call's own is cast,
+  `cpp_defaults_of/2`). It was taken with no word. A wide literal for a `wchar_t *` was refused, valid C++
+  (`cpp_lit_own/2`); one of `char16_t`, `char32_t` and `char8_t` converts to no pointer to them, and the words name its
+  array, `an lvalue of type 'const char16_t[2]'`. Fixtures `wrstr1.cpp` to `wrstr4.cpp`. (1.6.214)
+- A CLASS TEMPLATE'S CONSTRUCTORS, DESTRUCTOR AND CONVERSION FUNCTIONS, AND THE MEMBERS OF A CLASS IN IT, are walked at
+  the definition as its member functions are (1.6.214; `cpp_tdef_item/10`): a word of their text that depends on no
+  parameter was an instance's alone. The note of a member function's instance spells its class as clang does, `'V<char
+  *>::m'` and `'V<const Q *>::m'`, where it had the symbol's own text, `V<char*>` and `V<Q const*>`
+  (`ir_inst_member/3`). Fixture `instspell1.cpp`. (1.6.214)
 - A MEMBER OPERATOR'S OPERANDS ARE ITS OBJECT AND ITS PARAMETERS ([over.oper.general]/1; 1.6.214; `cpp_class_fault_`):
   the object is counted once, so an explicit object parameter, C++23's `bool operator==(this const B &a, const B &b)`,
   is a binary operator; it was `overloaded 'operator==' must be a binary operator (has 3 parameters)`. Fixtures
@@ -25840,14 +25853,14 @@ in the first topic (The ccllib gate).
   bytes read as eight; `std::deque` asked for a map of 8589934593 pointers and crashed at its first growth. `const
   size_t &r = 3;` alike. `refwiden.cpp`, `stddeque.cpp`, `refvalue1.cpp` to `refvalue3.cpp`, `refvalue6.cpp`. (0.117,
   1.6.214)
-- A REFERENCE THAT BINDS A TEMPORARY OF A SCALAR'S VALUE, `const int &` AND `int &&`, TAKES WHAT A PARAMETER OF THAT TYPE
-  TAKES AND NO MORE ([dcl.init.ref]/5.4.2, [over.best.ics]/6; 1.6.214; `cpp_cref_apart/3`, `cpp_cref_words/3`): `f(p)` of
-  `int f(const int &)` over an `int *p` built, the pointer's bytes read as an int's, and so did a member function's, a
-  constructor's, an operator's, a lambda's argument, one through a pointer to a function (by value too), `const int &r =
-  p;`, a return, a member's initializer and an `int` for a `const char *const &`. The value's misfits are asked of the
-  referenced type and clang's words are the site's: `no matching function for call to 'f'`, `reference to type 'const int'
-  could not bind to an lvalue of type 'int *'`. A constructor's `u(x)` whose reference member
-  binds such a temporary is refused, with the member's place (`cpp_ref_converted/2`). `refvalue4.cpp`, `refvalue5.cpp`,
+- A REFERENCE THAT BINDS A TEMPORARY OF A SCALAR'S VALUE, `const int &` AND `int &&`, TAKES WHAT A PARAMETER OF THAT
+  TYPE TAKES AND NO MORE ([dcl.init.ref]/5.4.2, [over.best.ics]/6; 1.6.214; `cpp_cref_apart/3`, `cpp_cref_words/3`):
+  `f(p)` of `int f(const int &)` over an `int *p` built, the pointer's bytes read as an int's, and so did a member
+  function's, a constructor's, an operator's, a lambda's argument, one through a pointer to a function (by value too),
+  `const int &r = p;`, a return, a member's initializer and an `int` for a `const char *const &`. The value's misfits
+  are asked of the referenced type and clang's words are the site's: `no matching function for call to 'f'`, `reference
+  to type 'const int' could not bind to an lvalue of type 'int *'`. A constructor's `u(x)` whose reference member binds
+  such a temporary is refused, with the member's place (`cpp_ref_converted/2`). `refvalue4.cpp`, `refvalue5.cpp`,
   `refvalue7.cpp`; a closure's type under `#line` by its presumed line, `lamline1.cpp`. (1.6.214)
 - A call whose result is a reference to an ARRAY is the array's address, which decays (`ir_expr(call)`, 0.117): libc++'s
   `static auto &__pow() { return __table<>::__pow10_32; }` is added to (`__pow() + 1`), and the whole `[10 x i32]` had

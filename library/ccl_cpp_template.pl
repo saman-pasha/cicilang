@@ -1785,7 +1785,7 @@ cpp_with_params(Ps, B, Goal) :-
 %% dependent value and of a class template's member depends, and so does what names it; a local of plain type loses a dependent initializer; a
 %% condition that depends is the function's own `__tdef_b' and a value that a `switch' asks its `__tdef_i' --, and the lowering lowers it
 %% for its words alone after the unit's text is written (ir_tdefs/0). What a dependent expression says of its own form is kept aside,
-%% x(Line, How, Expression): an operator's precedence and an assignment as a condition. A constructor, a lambda, a static local and a
+%% x(Line, How, Expression): an operator's precedence and an assignment as a condition. A lambda, a static local and a
 %% local class are not walked
 cpp_tdefs(Units) :- nb_setval('$cpp_tdefs', []), nb_setval('$cpp_tdef_now', none), findall(d(Ns, L, Ps, R, Body, Dep, Kd), ( member(unit(Is), Units), cpp_tdef_in(Is, [], Units, Ns, L, Ps, R, Body, Dep, Kd) ), Ds), Ds \== [], !,
     ( nb_current('$ir_goon', Go) -> true ; Go = no ), nb_setval('$ir_goon', no), ( catch(cpp_tdefs_(Ds, 1), _, fail) -> true ; true ), nb_setval('$ir_goon', Go), nb_setval('$cpp_tdef_now', none), nb_getval('$cpp_tdefs', Fs), reverse(Fs, Fs1), findall(I, '$cpp_out'(_, I), Os), cpp_reset('$cpp_out'/2), nb_setval('$cpp_tdefs', Fs1), nb_setval('$cpp_tdef_items', Os).   % what their bodies made new is declared for them alone
@@ -1837,7 +1837,6 @@ cpp_tdef_item(method(L, S, _, operator(conv(T)), Ps, Q, Body), Us, Dep0, In, L, 
 cpp_tdef_item(nested(base(_, Ss)), Us, Dep0, c(tmpl), L, Ps, R, Body, Dep, Kd) :- !, member(class(_, C, [], Ms), Ss), is_list(Ms), cpp_tdef_members(Ms, Ns), append(Ns, [C|Dep0], Dep1), member(M, Ms), cpp_tdef_item(M, Us, Dep1, c(tmpl), L, Ps, R, Body, Dep, Kd).
 cpp_tdef_item(declare(_, base(_, Ss)), Us, Dep0, In, L, Ps, R, Body, Dep, Kd) :- member(class(_, C, Bs, Ms), Ss), !,
     ( In == none -> Dep1 = Dep0, In1 = c(C) ; Bs == [], member(default_init(N, E), Ms), memberchk(dmi_line(N, L), Ms), cpp_tdef_dmi(N, E, Ms, Dep0, C, L, Ps, R, Body, Dep, Kd), Now = yes ; Now = no, Bs == [], cpp_tdef_members(Ms, Ns), append(Ns, [C, this|Dep0], Dep1), In1 = c(tmpl) ), ( Now == yes -> true ; member(M, Ms), cpp_tdef_item(M, Us, Dep1, In1, L, Ps, R, Body, Dep, Kd) ).
-cpp_tdef_plain(B) :- B = block(_), \+ ( ck_sub_term(X, B), compound(X), X = return(_, E), E \== none ).
 %% ... a default member initializer, a declaration of its own at its line
 cpp_tdef_dmi(N, E, Ms, Dep0, C, L, [], base([], [void]), block([declaration(L, none, T, [var(N, T, E)])]), Dep, Kd) :- member(member(T, N0, _), Ms), N0 == N, !, cpp_tdef_members(Ms, Ns), append(Ns, [C, this|Dep0], Dep1), exclude(==(N), Dep1, Dep), \+ cpp_tdef_dep(T, Dep), \+ cpp_tdef_dep(E, Dep), ( cpp_tdef_static_const(T) -> Kd = const ; Kd = own ).
 cpp_tdef_static_const(arr(_, T)) :- !, cpp_tdef_static_const(T).
