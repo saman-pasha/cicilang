@@ -877,8 +877,13 @@ cpp_member_line(L, _, _, L).
 %% virtual; a declaration of a name that a base declared `final'; a `mutable' const member, at its initializer's line where
 %% it has one, else the class's; a value returned from a constructor or a destructor. Each built
 cpp_member_specs_check(L, C0, Bs, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), is_list(Bs), ( catch(cpp_class_item_name(C0, C), _, fail) -> true ; C = C0 ),
-    findall(Lx-(W-Nt), ( cpp_member_spec_fault(L, C, Bs, Ms, Lx, W), Nt = none ; cpp_class_fault(L, C, Bs, Ms, Lx, W, Nt) ), Fs0), Fs0 \== [], !, keysort(Fs0, Fs), cpp_rc_softs(Fs).
+    findall(Lx-(W-Nt), ( cpp_member_spec_fault(L, C, Bs, Ms, Lx, W), \+ cpp_spec_said(Lx, W), Nt = none ; cpp_class_fault(L, C, Bs, Ms, Lx, W, Nt) ), Fs0), Fs0 \== [], !, keysort(Fs0, Fs), cpp_rc_softs(Fs).
 cpp_member_specs_check(_, _, _, _).
+cpp_tmpl_params(TPs, Ps) :- findall(P, ( member(TP, TPs), compound(TP), arg(2, TP, P), atom(P) ), Ps).
+cpp_tmpl_mentions(X, Ps) :- ck_sub_term(Y, X), atom(Y), memberchk(Y, Ps), !.
+cpp_override_word(W0) :- ( W0 = with_notes(W, _) -> true ; W = W0 ), ( atom(W) -> memberchk(W, [override_nonvirtual, override_hides, final_nonvirtual]) ; functor(W, F, _), memberchk(F, [override_none, override_hides]) ), !.
+%% ... an instance's, without those that its template said
+cpp_spec_said(L, W) :- nb_current('$cpp_ci', Cs), Cs = [_|_], nb_current('$cpp_tspecs', Ls), memberchk(L, Ls), cpp_override_word(W).
 %% A DIRECT BASE WRITTEN TWICE, AND ONE THAT NO CONVERSION REACHES (1.6.196; [class.mi]/3, [class.member.lookup]; clang's
 %% AttachBaseSpecifiers): `struct B : A, A {}', by a typedef's name too and beside a virtual one, is `base class 'A' specified more than once as
 %% a direct base class', which built; a direct base that is an indirect one as well, over two objects of it, is the warning `direct base 'A' is
@@ -949,6 +954,8 @@ cpp_vexing_default(R0) :- cpp_type(R0, R), ( cpp_class_of_type(R, C) -> ( cpp_li
 cpp_auto_storage_warn :- cpp_warn(tokw('\'auto\' storage class specifier is not permitted in C++11, and will not be supported in future releases', ' [-Wauto-storage-class]')).
 cpp_auto_storage(declaration(L, _, base(_, [auto, S|_]), Vs), L) :- atom(S), Vs \== [].   % C's storage class, and no placeholder ([diff.cpp14.dcl.dcl])
 cpp_item_fault(template(_, TPs, I), L, W, Nt) :- TPs \== [], cpp_rc_class_of(I, C, Ms), cpp_static_member_init(Ms, T, N, L), findall(P, ( member(TP, TPs), compound(TP), arg(_, TP, P), atom(P) ), Ps), cpp_tdef_members(Ms, Ns), append(Ps, [C|Ns], Dep), \+ cpp_tdef_dep(T, Dep), catch(cpp_type(T, T1), _, fail), cpp_static_init_word(T1, T, L, W, Nt), catch(cpp_static_written(N, L), _, fail).   % a class template's static data member, at its definition (1.6.214)
+cpp_item_fault(template(_, TPs, I), L, W, none) :- TPs \== [], I = declare(_, base(_, [class(_, C, Bs, Ms)])), is_list(Bs), is_list(Ms), cpp_tmpl_params(TPs, Ps), \+ cpp_tmpl_mentions(Bs, Ps),   % A CLASS TEMPLATE WHOSE BASES DEPEND ON NO PARAMETER SAYS ITS MEMBERS' `override' AND `final' FAULTS ITSELF (1.6.214; [temp.res.general]/6): no instance does, and it needs none
+    cpp_member_spec_fault(L, C, Bs, Ms, L, W), cpp_override_word(W), \+ ( member(method(L, _, _, _, Pz, _, _), Ms), cpp_tmpl_mentions(Pz, Ps) ), ( nb_current('$cpp_tspecs', Ls) -> true ; Ls = [] ), nb_setval('$cpp_tspecs', [L|Ls]).
 cpp_item_fault(using(L, U), L, said(Ps), none) :- cpp_using_fault(U, Ps).
 cpp_item_fault(I, L, said(['\'main\' cannot be a template']), none) :- \+ nb_current('$cpp_ns_at', [_|_]), I = template(_, [_|_], I1), ( I1 = function(L, _, _, main, _, _, _) ; I1 = declaration(L, _, _, Vs), member(var(main, _, _), Vs) ).   % the program's entry, no namespace's (1.6.214; ir_main_check/5 has the others)
 cpp_item_fault(declare(L, base(_, [E])), L, said(['non-integral type \'', S, '\' is an invalid underlying type']), none) :- compound(E), ( E = enum_class(_, Es) ; E = enum(_, Es) ), is_list(Es), memberchk(enum_base(B), Es), catch(ccl_resolve_type(B, R), _, fail), ( ccl_is_float(R) ; R = ptr(_, _) ), !, ir_type_aka(B, S).
