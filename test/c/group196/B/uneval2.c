@@ -10,5 +10,7 @@ int b2 = sizeof(abs(d));
 int a = sizeof(abs(n));
 int a2 = sizeof(abs(n));
 
-int *gp; int garr[4]; const int five = 5; int n1 = sizeof(gp) / sizeof(gp[0]); int n2 = !3 == 5; int n3 = sizeof(garr) / sizeof(long);
+int *gp; int garr[4]; const int five = 5; int n1 = sizeof(gp) / sizeof(gp[0]);
+int n2 = !3 == 5;
+int n3 = sizeof(garr) / sizeof(long);
 int main(void) { return 0; }
