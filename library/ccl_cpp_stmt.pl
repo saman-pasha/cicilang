@@ -200,6 +200,11 @@ cpp_stmt_(Ctx, declaration(L, Sto, B, Vs), S) :- !, cpp_decl_stmt(Ctx, L, Sto, B
 %% A STRUCTURED BINDING THE READER DEFERRED (bindings/4): the initializer desugared and typed, a temporary of that
 %% type (a reference to it for `auto &'), then one `auto' declaration per name from the class's data members by
 %% position -- a pair's first and second, a struct's members; a tuple's get<I> is not done
+%% ... OVER A STRING LITERAL, AN ARRAY OF CHARACTERS (1.6.214; [dcl.struct.bind]/1, /3): `auto [a, b] = "k";' names the elements of a copy, `auto &[c, d, e] = "xy";' the literal's own,
+%% each const; its pointer was taken, `cannot bind non-class, non-array type 'const char *''
+cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- nb_getval('$cpp_in_lib', no), cpp_string_literal(E0, T0), catch(ccl_resolve_type(T0, arr(N, base(_, El))), _, fail), !,
+    ccl_gensym('$bstr', X), ( ( Ref0 == no ; Ref0 = c(no) ; Ref0 = v(_, no) ) -> Sto = none ; Sto = static ), T = arr(N, base([const], El)),
+    cpp_stmts(Ctx, [declaration(L, Sto, base([const], El), [var(X, T, E0)]), bindings(L, Ref0, Ns0, id(X))], Ss), S = '$splice'(Ss).
 cpp_stmt_(Ctx, bindings(L, Ref0, Ns0, E0), S) :- !,
     cpp_expr(Ctx, E0, E), ( cpp_arg_type(E, T0) -> true ; cpp_refuse(L, bindings_untyped(Ns0)) ), ccl_unref(T0, T1), cpp_type(T1, T),
     ( Ref0 = c(Ref1) -> Qs = [const] ; Ref0 = v(Qs, Ref1) -> true ; Ref1 = Ref0, Qs = [] ),   % a const head (1.6.134): the hidden object's type is const, and so each name; a volatile one (1.6.185) volatile, deprecated at C++20
@@ -317,6 +322,7 @@ cpp_stmt_(_, for_each(L, var(_, T0, _), _, _), _) :- nb_getval('$cpp_in_lib', no
 cpp_stmt_(Ctx, for_each(L, D, R, S), Out) :- cpp_string_literal(R, AT), !,   % A RANGE-FOR OVER A STRING LITERAL, AN ARRAY OF ITS CHARACTERS ([stmt.ranged]/1, [lex.string]/5; 1.6.214): `for (char c : "ab")' was `invalid range expression of type 'const char *'', a valid program refused
     ccl_gensym('$range', Rn), cpp_stmt(Ctx, block([declaration(L, none, ref([], AT), [var(Rn, ref([], AT), R)]), for_each(L, D, id(Rn), S)]), Out).
 cpp_stmt_(Ctx, for_each(L, V, R0, S), Out) :- cpp_ref_place(Ctx, R0, R), !, cpp_stmt_(Ctx, for_each(L, V, R, S), Out).   % `for (auto &x : n::a)', the range a reference to the array (1.6.194)
+cpp_stmt_(Ctx, for_each(L, D, call(scoped([std], move), [R]), S), Out) :- cpp_quiet_type(Ctx, R, _, T0), T0 \== unknown, ccl_unref(T0, T), catch(ccl_resolve_type(T, arr(_, _)), _, fail), !, cpp_stmt_(Ctx, for_each(L, D, R, S), Out).   % ... and over an array's move, the range's own name an lvalue of the array ([stmt.ranged]/1; 1.6.218)
 %% A RANGE-FOR OVER AN OBJECT WITH begin() AND end() IS C++'s: `auto __b = r.begin(), __e = r.end(); for (; __b != __e;
 %% ++__b) { decl = *__b; body }' -- the iterator's `!=', `++' and `*' the class's own (a map's are hidden friends). It
 %% comes BEFORE the size()/[] rewrite of 0.38, which is this compiler's shortcut for a container indexed by position:
@@ -411,20 +417,23 @@ cpp_stmt_(Ctx, return(L, init(Items)), return(L, E2)) :- nb_getval('$cpp_ret', R
         append([declaration(L, none, T, [var(Tmp, T, none)])|Inits], [expr(L, id(Tmp))], Ss), E0 = stmt_expr(block(Ss))
     ;   findall(item([], V), member(V, Vs), Items1), cpp_list_sans_empty(drop, Ret, init(Items1), I1), cpp_init_convs(Ret, I1, I2), cpp_held_list(Ret, I2, E0) ),   % an aggregate's class items converted to its scalar members (cpp_init_convs, 0.168)
     cpp_temp_elide(E0, E2).
-cpp_stmt_(Ctx, return(L, cond(C, A, B)), Out) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, _), !, cpp_cond_arms_check(Ctx, A, B),   % A RETURN OF A CONDITIONAL OVER CLASS ARMS returns each arm on its own ([expr.cond], [class.copy.elision]: the chosen arm's prvalue IS the result object): optional's `value_or' is `return has_value() ? __get() : static_cast<value_type>(...)', and as one value the lvalue arm was copied BITWISE and the temporary arm destroyed under the caller
-    cpp_ret_arm(A, A1), cpp_ret_arm(B, B1), cpp_stmt_(Ctx, if(L, C, return(L, A1), return(L, B1)), Out).   % ... a local named by an arm is copied, never moved from (1.6.214, cpp_ret_arm/2)
 cpp_stmt_(Ctx, return(L, paren(E)), Out) :- !, cpp_stmt_(Ctx, return(L, E), Out).   % `return (x);': the parentheses spoke to the deduction of a decltype(auto) result alone (0.197)
 cpp_stmt_(_, return(L, nrvo(N)), block([expr(L, assign('=', id(F), int(1))), return(L, id(N))])) :- !, nb_getval('$cpp_ret', Ret), ( Ret == none -> true ; cpp_at_line(L, cpp_value_copied_check(Ret, id(N), local)) ), cpp_nrvo_flag(N, F).   % THE NAMED RETURN VALUE (0.199, cpp_nrvo/3): it is the result already
 cpp_stmt_(_, return(L), _) :- cpp_free_fn_now(F, Ret), \+ catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), !, cpp_refuse(L, ret_novalue(F)).   % C++: `return;' in a non-void function, `return 5;' in a void one (1.6.76; [stmt.return]/2), each in clang++'s words; the first built nothing, LLVM's words, the second the value dropped
 cpp_stmt_(_, return(L, E), _) :- cpp_free_fn_now(F, Ret), catch(ccl_resolve_type(Ret, base(_, [void])), _, fail), catch(ccl_type_of(E, T0), _, fail), nonvar(T0), T0 \== unknown, \+ ccl_void_typed(T0), \+ cpp_class_of_type(T0, _), !, cpp_refuse(L, ret_value(F)).   % the value's type as the reader's, no walk of it twice
+cpp_stmt_(_, return(L, E), _) :- nonvar(E), E = bool(_), nb_getval('$cpp_in_lib', no), assertz('$cpp_bool_ret'(L)), fail.   % a literal that the program wrote (1.6.218; the lowering's `bool literal returned from 'main'')
 %% ... AND A LAMBDA WITH NO RESULT TYPE HAS ONE FOR ALL ITS RETURNS (1.6.214; [expr.prim.lambda.closure]/4, [dcl.spec.auto.general]/11): `[] { return; return 1; }' and `[] { return 1; return 1.5; }' built,
 %% in clang++'s words of a lambda; a value of no known type is asked nothing
-cpp_stmt_(Ctx, S, _) :- ( S = return(L), E = none ; S = return(L, E) ), cpp_lam_deduced_now(C), ( E == none -> T = base([], [void]) ; catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T0), _, fail), T0 \== unknown, cpp_decayed(T0, T) ),
+cpp_stmt_(Ctx, S, _) :- ( S = return(L), E = none ; S = return(L, E) ), cpp_lam_deduced_now(C), \+ cpp_ret_arm_now(E), ( E == none -> T = base([], [void]) ; catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T0), _, fail), T0 \== unknown, cpp_decayed(T0, T) ),
     cpp_ret_spelled(T, H0, HR), ( H0 == nullptr_t -> H = 'std::nullptr_t' ; H = H0 ), ( '$cpp_lam_first'(C, R, RR) -> RR \== HR, cpp_refuse(L, fault(['return type \'', H, '\' must match previous return type \'', R, '\' when lambda expression has unspecified explicit return type'])) ; assertz('$cpp_lam_first'(C, H, HR)), fail ).
-cpp_stmt_(Ctx, return(L, E), _) :- cpp_auto_fn_now(Ret), catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T), _, fail), T \== unknown, cpp_decayed(T, T1),   % AN `auto' RESULT DEDUCED TWICE (1.6.76; [dcl.spec.auto.general]/11)
+cpp_stmt_(Ctx, return(L, E), _) :- cpp_auto_fn_now(Ret), \+ cpp_ret_arm_now(E), catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T), _, fail), T \== unknown, cpp_decayed(T, T1),   % AN `auto' RESULT DEDUCED TWICE (1.6.76; [dcl.spec.auto.general]/11)
     cpp_ret_spelled(T1, H, HR), cpp_ret_spelled(Ret, R, RR), HR \== RR, !, cpp_refuse(L, auto_twice(H, R)).
-cpp_stmt_(Ctx, return(L, E), _) :- cpp_lambda_body_now(Ret), catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T), _, fail), T \== unknown, cpp_decayed(T, T1),   % ... and a lambda's with no written one (1.6.214; [expr.prim.lambda.general]/5)
+cpp_stmt_(Ctx, return(L, E), _) :- cpp_lambda_body_now(Ret), \+ cpp_ret_arm_now(E), catch(cpp_unevaluated(cpp_expr(Ctx, E, E1)), _, fail), catch(cpp_deduced_ret(E1, T), _, fail), T \== unknown, cpp_decayed(T, T1),   % ... and a lambda's with no written one (1.6.214; [expr.prim.lambda.general]/5)
     cpp_ret_spelled(T1, H, HR), cpp_ret_spelled(Ret, R, RR), HR \== RR, !, cpp_refuse(L, lambda_ret_twice(H, R)).
+%% (after the checks of the returns' one type, which ask the whole conditional and neither arm, 1.6.218: `[](int x) { return x > 2 ? std::optional<int>(x) : std::nullopt; }' has one
+%% return of one type, and its second arm was refused `return type 'std::nullopt_t' must match previous return type 'std::optional<int>'')
+cpp_stmt_(Ctx, return(L, cond(C, A, B)), Out) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, _), !, cpp_cond_arms_check(Ctx, A, B),   % A RETURN OF A CONDITIONAL OVER CLASS ARMS returns each arm on its own ([expr.cond], [class.copy.elision]: the chosen arm's prvalue IS the result object): optional's `value_or' is `return has_value() ? __get() : static_cast<value_type>(...)', and as one value the lvalue arm was copied BITWISE and the temporary arm destroyed under the caller
+    cpp_ret_arm(A, A1), cpp_ret_arm(B, B1), cpp_with_ret_arms([A1, B1], cpp_stmt_(Ctx, if(L, C, return(L, A1), return(L, B1)), Out)).   % ... a local named by an arm is copied, never moved from (1.6.214, cpp_ret_arm/2)
 %% A RETURN'S VALUE FOR A REFERENCE RESULT IS JUDGED AS A DECLARATION'S INITIALIZER IS (1.6.133; [stmt.return]/2,
 %% [dcl.init.ref]/5; cpp_return_ref_check/2 over cpp_ref_init_check/2): `int &f() { return 5; }', `double &h() { return gi; }'
 %% over an int, `int &k() { return ci; }' over a const int, `int &&g(int &x) { return x; }' and `S &m() { return S(); }' built
@@ -561,6 +570,9 @@ cpp_switch_dups(_, block(Is), block(Is1)) :- nb_getval('$cpp_in_lib', no), ck_ca
 cpp_switch_dups(_, _, _).
 cpp_case_zip([], [], []).
 cpp_case_zip([L-R|Rs], [_-F|Fs], [L-R-F|Es]) :- cpp_case_zip(Rs, Fs, Es).
+%% the arms of a returned conditional, desugared as a return each: the checks of the returns' one type asked the conditional whole (1.6.218)
+cpp_with_ret_arms(As, G) :- ( nb_current('$cpp_ret_arms', Old) -> true ; Old = [] ), nb_setval('$cpp_ret_arms', As), ( catch(G, Er, ( nb_setval('$cpp_ret_arms', Old), throw(Er) )) -> nb_setval('$cpp_ret_arms', Old) ; nb_setval('$cpp_ret_arms', Old), fail ).
+cpp_ret_arm_now(E) :- nb_current('$cpp_ret_arms', As), member(X, As), X == E, !.
 %% a free function of the program whose result is a plain `auto', its body walked now, and the type that its first return
 %% deduced (cpp_lambda_ret/3): each later return deduced as that one was, clang++'s `'auto' in return type deduced as
 %% 'double' here but deduced as 'int' in earlier return statement' where it deduces another type. A member's walk keeps
@@ -885,6 +897,8 @@ cpp_conv_slot(C, Hops, Name, M) :- ( D = C ; Hops \== [], cpp_hops_class(C, Hops
 %% leaves every SCORE where it was and only makes the emission agree with the choice.
 cpp_conv_to(_, id(F), T0, id(Name)) :- atom(F), \+ cpp_local(F), cpp_using_key(F, KF), cpp_fn_ready(KF), cpp_fn_valset(KF), cpp_fn_target(T0, fn(_, Ps1, V1)),   % ... A KEYED SET THROUGH A USING OF ITS NAMESPACE (0.161): the key's overloads first, then the bare name's (below), the set C++ joins
     cpp_params_key(Ps1, K), cpp_fn_of_target(KF, K, V1, Ps, Vt, D), !, cpp_fn_name_va(KF, Ps, Vt, D, Name), cpp_use_fn(KF, Ps, Name), ( D == no -> cpp_use_mangled(KF, Ps, Name) ; true ).
+cpp_conv_to(_, id(F), T0, id(Name)) :- atom(F), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), once(catch('$cpp_using_join'(F, _), _, fail)), cpp_fn_target(T0, fn(_, Ps1, V1)), cpp_params_key(Ps1, K),   % ... of two using-declarations of one name (1.6.214): `using a::f; using b::f; int (*p)(double) = f;'
+    ( F1 = F ; '$cpp_using_join'(F, F1) ), cpp_fn_of_target(F1, K, V1, Ps, Vt, D), !, cpp_fn_name_va(F1, Ps, Vt, D, Name), cpp_use_fn(F1, Ps, Name), ( D == no -> cpp_use_mangled(F1, Ps, Name) ; true ).
 cpp_conv_to(_, id(F), T0, id(Name)) :- atom(F), \+ cpp_local(F), cpp_fn_valset(F), cpp_fn_target(T0, fn(_, Ps1, V1)),   % AN OVERLOAD SET NAMED AS A VALUE IS CHOSEN BY ITS TARGET ([over.over]; 0.99): `int (*pi)(int) = twice' beside `double twice(double)'
     cpp_params_key(Ps1, K), cpp_fn_of_target(F, K, V1, Ps, Vt, D), !, cpp_fn_name_va(F, Ps, Vt, D, Name), cpp_use_fn(F, Ps, Name), ( D == no -> cpp_use_mangled(F, Ps, Name) ; true ).   % ... and by its ellipsis (1.6.38); one that another unit defines by its symbol (1.6.214)
 cpp_conv_to(How, addr(id(F)), T0, addr(E)) :- atom(F), \+ cpp_local(F), cpp_fn_valset(F), cpp_conv_to(How, id(F), T0, E), E \== id(F), !.
@@ -927,6 +941,7 @@ cpp_fn_of_target(F, K, V1, Ps, Vt, no) :- nb_getval('$cpp_in_lib', no), cpp_fn_q
 %% A SET WHOSE FUNCTIONS ANOTHER UNIT DEFINES IS A SET ([over.over]/1; 1.6.214): `int g(int); int g(long); int (*p)(long) = g;' was refused, `type mismatch
 %% at 1st parameter ('long' vs 'int')', the first declaration the name's one type; and beside one definition the declared function was no member
 cpp_fn_valset(F) :- cpp_fn_overloaded(F), !.
+cpp_fn_valset(F) :- nb_getval('$cpp_in_lib', no), catch('$cpp_using_join'(F, _), _, fail), !.   % a set that using-declarations join
 cpp_fn_valset(F) :- nb_getval('$cpp_in_lib', no), '$cpp_fn'(F, K1, Ps1, no, _), '$cpp_fn'(F, K2, Ps2, no, _), K1 \== K2, cpp_params_surely_differ(Ps1, Ps2), !.
 cpp_va_eq(V0, Vt) :- ( V0 == true -> Vt == true ; Vt \== true ).
 cpp_ns_set_key(P, N, K) :- nb_getval('$cpp_in_lib', no), cpp_ns_key(P, N, K0), K0 \== N, !, cpp_fn_valset(K0), K = K0.   % a set of the namespace's own beside another scope's of the name, before its walk (1.6.214)
@@ -1065,7 +1080,7 @@ cpp_range_type(T, _, T).
 cpp_range_makes(Ctx, T0, R, NE, ET, T1) :- catch(( cpp_quiet_type(Ctx, R, RX, RT0), cpp_lvalue(RX), ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(NE, ET)), NE \== none,
         cpp_type(T0, T), cpp_range_type(T, ET, T1a), cpp_range_const(T, RX, T1a, T1), ccl_unref(T1, TU),
         ( cpp_term_calls(R) -> true ; cpp_class_of_type(TU, C), atom(C), TU == T1 -> ( cpp_has_ctors(C) ; cpp_dtor(C, _) ) ; \+ cpp_class_of_type(ET, C), \+ ( cpp_class_of_type(ET, D), cpp_derives(D, C) ) ) ), _, fail), !.
-cpp_lvalue(id(_)).
+cpp_lvalue(id(N)) :- \+ cpp_enumerator_name(id(N)).   % an enumerator is a value (1.6.214; [expr.prim.id.unqual]/3): `int *p = a1;' is `with an rvalue of type 'X''
 cpp_lvalue(scoped(P, N)) :- cpp_ns_object(P, N, _).   % ... and by a path, `inc(n::v)' (1.6.194)
 cpp_lvalue(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R, _, _)), R = ref(_, _).   % a call returning an lvalue REFERENCE is an lvalue: `cout << a << b' hands the first insertion's result on as one
 cpp_lvalue(call(global_fn(F), _)) :- atom(F), ccl_gdeclared(F, fn(R, _, _)), R = ref(_, _).   % ... SO IS ONE OF THE FILE'S FUNCTION BY A PATH, beside a local of its name (1.6.211; cpp_global_callee/2): `auto &all = db::all();' bound a copy, destroyed twice, and `int &n = app::n();' was refused
@@ -1099,7 +1114,7 @@ cpp_xvalue_object(member(X, _)) :- cpp_class_prvalue_form(X).   % A MEMBER OF A 
 cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.
 cpp_class_prvalue_form(cond(_, A, B)) :- cpp_class_prvalue_form(A), cpp_class_prvalue_form(B).
 %% ... and of a plain struct's (1.6.214): `int &&m = mk(5).a;' over `P mk(int)' was refused, and `over(mk(1).a)' called `over(const int &)' beside `over(int &&)', with no word
-cpp_plain_prvalue(X) :- nb_getval('$cpp_in_lib', no), ( X = call(_, _) ; X = compound_lit(_, _) ; X = braced_temp(_) ), catch(( cpp_arg_type(X, T), T \== unknown, T \= ref(_, _), T \= rref(_, _), ccl_resolve_type(T, R), cpp_record_type(R) ), _, fail), \+ cpp_lvalue(X), !.
+cpp_plain_prvalue(X) :- nb_getval('$cpp_in_lib', no), ( X = call(_, _) ; X = compound_lit(_, _) ; X = braced_temp(_) ), catch(( cpp_arg_type(X, T), T \== unknown, T \= ref(_, _), T \= rref(_, _), ccl_resolve_type(T, R), cpp_record_type(R) ), _, fail), \+ cpp_lvalue(X), \+ ( cpp_deep_form(X, X1), X1 \== X, cpp_lvalue(X1) ), !.   % (nor a call that its desugared form alone shows an lvalue, 1.6.218: `double &&r = std::forward<alt &>(a).val;' built)
 cpp_member_refers(X, N) :- catch(( cpp_arg_type(X, T), ccl_resolve_type(T, R), ccl_member_type(R, N, MT) ), _, fail), ( MT = ref(_, _) ; MT = rref(_, _) ), !.
 cpp_stmts(_, [], []).
 cpp_stmts(Ctx, ['$memberwise_assign'(S, K)|Ss], Ts) :- !, cpp_class_l(Ctx, cls(B, Data, _, _, _)), cpp_assign_part_stmts(Ctx, B, Data, K, S, As), append(As, Ss, Ss1), cpp_stmts(Ctx, Ss1, Ts).   % an assignment defaulted out of its class (1.6.214, cpp_ool_defaults/2)
@@ -1131,7 +1146,7 @@ cpp_stmts(Ctx, [typedef(L, Vs)|Ss], Ts) :- !,
     ( nb_getval('$cpp_in_lib', no), member(var(N, T0, _), Vs), atom(N), cpp_type_unknown(T0, W) -> cpp_refuse(L, W) ; true ),   % A BLOCK'S TYPEDEF AND ALIAS OF A NAME THAT NAMES NO TYPE (1.6.64): `using A = x;' was substituted away unasked
     cpp_where(stmt(typedef, L), cpp_vars(none, Vs, Vs1)),
     cpp_block_typedefs(Vs1, B0), cpp_blktd_named(L, B0, B), ( B == [] -> Ss1 = Ss ; cpp_td_subst(Ss, B, Ss1) ),
-    cpp_scoped_typedefs(Vs1, cpp_stmts(Ctx, Ss1, Ts)).
+    cpp_td_shadows(Vs1, B, Vs2), cpp_scoped_typedefs(Vs2, cpp_stmts(Ctx, Ss1, Ts)).
 %% A USING-DECLARATION IN A BLOCK that names a class of a namespace whose items were indexed apart (cpp_ns_key) is that class under the short name for the
 %% statements that follow (0.121), as a block typedef is: libc++ 18's std::visit opens with `using __variant_detail::__visitation::__variant;' and calls
 %% `__variant::__visit_value(...)', where the bare name is `__access::__variant', another class.
@@ -1167,6 +1182,9 @@ cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_block_union(S0, U, C), !, cpp_subst_term(U, C
 cpp_stmts(_, [S0|_], _) :- cpp_enum_deferred(S0), fail.
 cpp_stmts(Ctx, [S0|_], _) :- cpp_block_enum_check(Ctx, S0), fail.   % (1.6.218)
 cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_tag_step(enum, S0, Ss, Ss1), !, cpp_stmts(Ctx, Ss1, Ts).
+%% ... AND ONE OF A MEMBER FUNCTION WHOSE ENUMERATOR HAS THE SIZE OF A TYPE OF THE CLASS (1.6.214, cpp_own_size/2): `int g() { enum { E = sizeof(S) }; ... }' was the file's S, with no word
+cpp_stmts(Ctx, [S0|Ss], Ts) :- nb_getval('$cpp_in_lib', no), ( S0 = declare(L, base(Q, [E0])), S1 = declare(L, base(Q, [E])) ; S0 = declaration(L, Sto, base(Q, [E0]), Vs), S1 = declaration(L, Sto, base(Q, [E]), Vs) ),
+    compound(E0), ( E0 = enum(N, Es0), E = enum(N, Es) ; E0 = enum_class(N, Es0), E = enum_class(N, Es) ), is_list(Es0), cpp_class_ctx(C), atom(C), C \== none, cpp_own_sizes_(Es0, Es), Es \== Es0, !, cpp_stmts(Ctx, [S1|Ss], Ts).
 cpp_stmts(_, [S0|_], _) :- cpp_enum_note_own(S0), fail.
 %% A BLOCK'S `thread_local' OBJECT WITH NO STORAGE CLASS IS STATIC ([dcl.stc]/4: "the thread_local specifier implies static if no
 %% other storage-class-specifier appears"; 1.6.172): `thread_local int n = 8;' in a body was an automatic object, made again in each
@@ -1285,6 +1303,10 @@ cpp_td_subst_parts([], _, []).
 cpp_td_subst_parts([A|As], B, [C|Cs]) :- cpp_td_subst_part(A, B, C), cpp_td_subst_parts(As, B, Cs).
 cpp_td_hides(X, B) :- compound(X), ck_sub_term(typedef(_, Vs), X), is_list(Vs), member(var(N, _, _), Vs), atom(N), memberchk(N-_, B), !.
 cpp_td_unbind(B, Vs, B1) :- findall(N-T, ( member(N-T, B), \+ memberchk(var(N, _, _), Vs) ), B1).
+%% ... A NAME THAT AN OUTER TYPE HAS IS NOT NOTED, SINCE THE STATEMENTS HAVE ITS TARGET (1.6.214; [basic.scope.block]/1): an object of the outer type keeps its name for its type, so with
+%% `typedef vector<int> V; V v; { typedef string V; v.push_back(1); }' the call was string's over v, WITH NO WORD, and with `U u; { typedef U *U; U q = &u; }' the look at u had no end
+cpp_td_shadows([], _, []).
+cpp_td_shadows([V|Vs], B, Ws) :- ( V = var(N, _, _), atom(N), memberchk(N-_, B), ( catch(ccl_typedef_of(N, _), _, fail) ; catch(ccl_tag(N, _), _, fail) ; catch(cpp_class(N, _), _, fail) ) -> Ws = Ws1 ; Ws = [V|Ws1] ), cpp_td_shadows(Vs, B, Ws1).
 %% ... NOTED FOR THE STATEMENTS OF ITS BLOCK AND TAKEN BACK AT ITS END (0.127): the note was the unit's for the rest of the walk, and
 %% every later function met `_Tp' as a known type
 cpp_scoped_typedefs(Vs, Goal) :- ccl_note_typedefs(Vs), findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns),
@@ -1371,6 +1393,7 @@ cpp_local_class(L, K, N, Bases0, Ms0, Name) :-
     ccl_gensym(local, G0), cpp_unit_tag(UT), ( UT == '' -> G = G0 ; atomic_list_concat([G0, '_', UT], G) ), ( N == anon -> Name = G ; atomic_list_concat([N, '.', G], Name) ),   % the unit's tag in the name (0.192)
     ( N == anon -> Bases = Bases0, Ms = Ms0 ; cpp_rename_names(Bases0, ['$deep'-yes, N-Name], Bases), cpp_rename_names(Ms0, ['$deep'-yes, N-Name], Ms) ),   % its own name inside it is the new one
     cpp_fsig_now(Encl), ( N == anon -> cpp_local_note(anon, Name, Encl) ; assertz('$cpp_pf_local'(Name, N, Encl)), cpp_local_note(named(N), Name, Encl) ),   % the function it is written in: its members' own names (0.166), its local name (0.236)
+    ( Encl = fsig(member, EC, _, _, _, _, _, _), atom(EC) -> cpp_encloses(Name, EC) ; true ),   % ... and the class of that function, its nested ones' short names among its members (1.6.214; [class.local]/1): `struct A { P *q; int g() { return q->r; } };' in a member function of T::P was `member access into incomplete type 'P''
     ( Bases == [] -> true ; cpp_promote_plain_bases(Bases) ),   % a local class's base that is a plain struct, the file's or the block's, is a class from here (1.6.214): `struct L { int l; }; struct M : L { };' in a function was `variable has incomplete type 'M''
     cpp_note_encl_consts(Name), cpp_local_decltypes(Ms, Ms2), cpp_local_statics(Ms2, Bases, Ms1), cpp_isolated(( cpp_register_class(K, L, Name, Bases, Ms1), cpp_rc_class_item(declare(L, base([], [class(K, Name, Bases, Ms1)])), Its) )),
     cpp_add_instance_items(Its), cpp_local_key(L, LK), assertz('$cpp_localcls'(LK-class(K, N, Bases0, Ms0), Name)), cpp_trace(local_class(Name)).
@@ -2902,11 +2925,11 @@ cpp_member_from(MT, Place, E0, L, Inits, Rest) :- ccl_resolve_type(MT, arr(B, ET
 cpp_member_from(MT, Place, E0, L, [expr(L, assign('=', P1, Src))|Rest], Rest) :- nb_current('$cpp_memberwise', yes), E0 \= init(_), ( E0 = move(E) -> Kind = move ; E = E0, Kind = copy ), cpp_instance_src(Kind, MT, E, Src), !, cpp_init_place(MT, Place, P1).   % an array's element that is an instance's object, in its class's implicit copy or move (1.6.214)
 cpp_member_from(MT, Place, E0, L, [expr(L, bind_ref(Place, E))|Rest], Rest) :- ( MT = ref(_, _) ; MT = rref(_, _) ), !, ( E0 = init([item(_, E1)]) -> E = E1 ; E = E0 ).   % A REFERENCE MEMBER IS BOUND, never assigned (0.61's rule, here for an aggregate's member: a closure's reference capture); an rvalue reference member too (1.6.133): `int &&rr = 6;' in an aggregate was assigned through the member's garbage
 cpp_member_from(MT, Place, init([]), L, Inits, Rest) :- cpp_scalar_member_type(MT), !, cpp_value_init(MT, Place, L, Inits, Rest).   % a scalar from `{}': its zero
-cpp_member_from(MT, Place, init([item(_, X)]), L, [expr(L, assign('=', Place, X))|Rest], Rest) :- cpp_scalar_member_type(MT), !.   % a scalar from `{v}': its one item (0.112: `uint16_t __sign_ : 1 {false}' was assigned the braced list)
+cpp_member_from(MT, Place, init([item(_, X)]), L, [expr(L, assign('=', Place, X1))|Rest], Rest) :- cpp_scalar_member_type(MT), !, ( nb_getval('$cpp_in_lib', no), cpp_class_of_type_of(X, _), catch(cpp_init_conv(MT, X, X1), error(not_lowered(_), _), fail) -> true ; X1 = X ).   % a scalar from `{v}': its one item (0.112: `uint16_t __sign_ : 1 {false}' was assigned the braced list)
 cpp_member_from(MT, Place, init(Items), L, [expr(L, assign('=', P1, compound_lit(MT, init(Items))))|Rest], Rest) :- ( cpp_plain_aggregate(MT) ; cpp_vector_member(MT) ), !, cpp_init_place(MT, Place, P1).   % A PLAIN STRUCT OR UNION MEMBER from a braced list (0.117) is a compound literal of its type, assigned: `__libcpp_mutex_t __m_ = PTHREAD_MUTEX_INITIALIZER' is `{ { 0, 0, 0, 0, PTHREAD_MUTEX_TIMED_NP, 0, 0, { 0, 0 } } }' over glibc's union, and `std::mutex' reached the lowering as a bare braced expression
 cpp_member_from(MT, Place, E, L, [S|Rest], Rest) :- nb_getval('$cpp_in_lib', no), E \= init(_), cpp_class_of_type(MT, MC), \+ cpp_has_ctors(MC), catch(( cpp_class_of_type_of(E, D), D \== MC, \+ cpp_derives(D, MC), cpp_conv_to(E, MT, E1) ), _, fail), E1 \== E, !,   % ... A CLASS WITH NO CONSTRUCTOR FROM A VALUE THAT ITS OWN CONVERSION FUNCTION CONVERTS (1.6.196; [over.match.copy]): `Q q = {c, 5};' over `Cv::operator R()' was `no viable overloaded '=''
     cpp_init_place(MT, Place, P1), ( cpp_arg_lvalue(E1) -> S = expr(L, assign('=', P1, E1)) ; cpp_temp_elide(E1, E2), S = expr(L, born(P1, E2)) ).
-cpp_member_from(MT, Place, E, L, [expr(L, assign('=', P1, E1))|Rest], Rest) :- cpp_init_place(MT, Place, P1), ( nb_getval('$cpp_in_lib', no), cpp_overload_marker(E) -> cpp_set_value(E, MT, E1) ; E1 = E ).   % ... an overload set's name by the member's type (1.6.214)
+cpp_member_from(MT, Place, E, L, [expr(L, assign('=', P1, E1))|Rest], Rest) :- cpp_init_place(MT, Place, P1), ( nb_getval('$cpp_in_lib', no), cpp_overload_marker(E) -> cpp_set_value(E, MT, E1) ; nb_getval('$cpp_in_lib', no), cpp_scalar_member_type(MT), cpp_class_of_type_of(E, _), catch(cpp_init_conv(MT, E, E1), error(not_lowered(_), _), fail) -> true ; E1 = E ).   % ... an overload set's name by the member's type (1.6.214), and a closure and a class's value by their conversion
 %% A NESTED AGGREGATE'S OWN BASE AND DEFAULTS (1.6.214; [dcl.init.aggr]/4.2, /5.1): `P p = {1, {}};' over `struct K { int v[2] = {4, 1}; int w = v[1] + v[0]; }; struct P {
 %% int z; K k; };' was `use of undeclared identifier 'v'', the default walked in no class; the item of a nested one's base was no one's, and each temporary of
 %% a default that the list replaces was destroyed, both with no word
@@ -3291,7 +3314,10 @@ cpp_param_takes_(T, T).
 %% reader kept `explicit(E)' and no road asked it, so every such member converted implicitly: `is_convertible_v<int,
 %% std::optional<A>>' over `explicit A(int)' was true, and libc++'s pair and optional write their constructors so at C++20
 cpp_is_explicit(_, Qs) :- memberchk(explicit, Qs), !.
-cpp_is_explicit(C, Qs) :- memberchk(explicit(E), Qs), !, cpp_explicit_true(C, E).
+cpp_is_explicit(C, Qs) :- memberchk(explicit(E), Qs), !, \+ cpp_explicit_open(C, E), cpp_explicit_true(C, E).
+%% A CONSTRUCTOR TEMPLATE'S CONDITION THAT NAMES ITS OWN PARAMETERS SAYS NOTHING BEFORE THEY ARE DEDUCED (1.6.218): `explicit(!is_convertible_v<U, T>)' asked with U free is a trait over no type, false,
+%% and `std::expected<int, std::string> f() { return 1; }' and `std::optional<int &> r = x;' found no converting constructor; cpp_explicit_under/3 asks it under the deduced bindings
+cpp_explicit_open(C, E) :- atom(C), '$cpp_mt'(C, _, TPs, M), arg(2, M, Qs), is_list(Qs), memberchk(explicit(E1), Qs), E1 == E, member(tparam(_, P, _), TPs), cpp_term_mentions(E, P), !.
 cpp_explicit_under(_, Qs, _) :- memberchk(explicit, Qs), !.
 cpp_explicit_under(C, Qs, B) :- memberchk(explicit(E), Qs), !, cpp_subst(E, B, E1), cpp_explicit_true(C, E1).
 cpp_explicit_true(C, E) :- catch(cpp_in_class(C, ( cpp_expr(none, E, E1), cpp_const_bool(E1, V) )), _, fail), !, V == true.
