@@ -1,0 +1,1 @@
+mm_op4.c:2: error: a borrow consumed: 'q' in call(id(free),[id(q)]) (function use)

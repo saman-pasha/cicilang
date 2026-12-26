@@ -191,9 +191,9 @@ ck_fn_checked(L, _, Name, Ps, Body) :- ir_rc_on, nb_current('$cpp_rc_errs', [_|_
 ck_fn_checked(_, _, Name, _, _) :- ir_rc_on, atom(Name), ( catch('$cpp_cxfn_err'(Name), _, fail) -> true ; nb_current('$cpp_cxfn_named', Fs), nb_current('$ccl_src_file', Sf), memberchk(Sf-Name, Fs) ), !.   % ... nor of a constexpr function with a fault of its own (1.6.214, cpp_cxfn_said/2)
 ck_fn_checked(_, _, '$cpp_ginit', _, _) :- ir_rc_on, nb_current('$cpp_rc_errs', [_|_]), !.   % ... nor of the function that makes the unit's globals, of which one that is refused is gone, its address a pointer that nothing is behind (1.6.214)
 ck_fn_checked(L, Ret, Name, Params, Body) :- ir_rc_on, !, nb_getval('$ccl_scope', S0), length(S0, D),
-    ( catch(\+ \+ ck_function(L, Ret, Name, Params, Body), E, true) -> true ; E = error(not_lowered(phase(check)), where(Name, line(L))) ),
+    ( catch(\+ \+ ck_walked(L, Ret, Name, Params, Body), E, true) -> true ; E = error(not_lowered(phase(check)), where(Name, line(L))) ),
     ( var(E) -> true ; ir_rc_through(E) -> throw(E) ; ir_rc_scope_to(D), ( ir_rc_class(E, _, T), ir_rc_place(E, P, L1), nb_getval('$ir_pend', Es), memberchk(pe(P, Name, L1, T, _, _), Es) -> true ; ir_rc_pend(E, Name) ) ).   % one that the function's form gave already is that one
-ck_fn_checked(L, Ret, Name, Params, Body) :- \+ \+ ck_function(L, Ret, Name, Params, Body).
+ck_fn_checked(L, Ret, Name, Params, Body) :- \+ \+ ck_walked(L, Ret, Name, Params, Body).
 ir_rc_scope_to(D) :- nb_getval('$ccl_scope', S), length(S, N), ( N > D -> ccl_scope_pop, ir_rc_scope_to(D) ; true ).
 %% the faults of a list Ln-W, each by the goal that throws its words: the first alone without the recovery
 ck_faults(_, [], _).

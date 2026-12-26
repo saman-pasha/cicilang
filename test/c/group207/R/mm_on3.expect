@@ -1,0 +1,1 @@
+mm_on3.c:4: error: use after move of 'q->next' in call(id(nfree),[move(id(q))]) (function f)

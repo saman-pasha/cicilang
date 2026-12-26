@@ -1389,7 +1389,7 @@ cpp_ctor_fn_(L, C, B, Ds, Ps, V, Inits, Body, F) :-
 %% `B() : c(a + b) { a = 1; ... }'. The desugared initializers are walked in their order, each a statement over the member that it makes; what stands for a value
 %% reads, an address and a reference's argument reads not, but a member function's object is read. An array's element is never said, nor a template's instance,
 %% a union's or an anonymous member's, nor a base's member. A default member initializer is said at its line, with the constructor's note
-cpp_unset_fields(L, C, Inits, block([S0|_])) :- is_list(Inits), nb_getval('$cpp_in_lib', no), \+ cpp_nv_body(C), \+ '$cpp_union'(C), \+ cpp_of_instance(C), ( nb_current('$cpp_making', Ms) -> Ms == [] ; true ),
+cpp_unset_fields(L, C, Inits, block([S0|_])) :- is_list(Inits), nb_getval('$cpp_in_lib', no), \+ cpp_nv_body(C), \+ nb_current('$cpp_vbv', C), \+ '$cpp_union'(C), \+ cpp_of_instance(C), ( nb_current('$cpp_making', Ms) -> Ms == [] ; true ),
     cpp_class_l(C, cls(_, Data, _, _, _)), findall(N-K, ( member(member(T, N, _), Data), atom(N), N \== anon, \+ sub_atom(N, 0, 1, _, '$'), cpp_unset_kind(T, K) ), Fs), Fs \== [],
     (   S0 = expr(_, call(id(_), [id(this)|As])) -> member(init(B, _), Inits), atom(B), cpp_own_name(C, B), cpp_unset_vs(As, Fs, Hs, []), cpp_unset_say(Hs, L, C, Inits, B, [])
     ;   S0 = '$splice'(Pre), cpp_unset_stmts(Pre, Fs, Fs, L, C, Inits) ).

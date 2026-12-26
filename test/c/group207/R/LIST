@@ -637,3 +637,20 @@ mended|r|mm_na2.cpp|-w -std=c++17
 mended|r|mm_nb1.cpp|-w -std=c++17
 mended|r|mm_oh1.cpp|-w -std=c++17
 mended|r|mm_oh2.cpp|-w -std=c++17
+mended|r|mm_ok1.cpp|-w -std=c++17
+mended|r|mm_ok5.cpp|-w -std=c++17
+mended|r|mm_ok2.c|-w
+mended|r|mm_ok3.c|-w
+mended|r|mm_ok4.c|-w
+mended|f|mm_op1.c|-w
+mended|f|mm_op2.c|-w
+mended|f|mm_op3.c|-w
+mended|f|mm_op4.c|-w
+mended|f|mm_op5.cpp|-w
+mended|e|mm_ok6.c|-w
+mended|r|mm_ok7.c|-w -std=c23
+mended|w|mm_oi1.cpp|
+mended|e|mm_on1.c|
+mended|f|mm_on2.c|
+mended|f|mm_on3.c|
+mended|f|mm_on4.c|

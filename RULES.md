@@ -24703,6 +24703,18 @@ in the first topic (The ccllib gate).
   `ck_is_local/1` tells a local from a global or a static. Every statement carries its line first; `ccl_add_lines/3`
   gives a macro's short forms the call's line. `ck_line/1` keeps the line. `ck_short/2` names a form without its line,
   and `ck_squash/2` without a macro's expansion. (M3)
+- A FUNCTION THAT THE SAFE PART REFUSES IS WALKED AGAIN WITH ITS LOCALS' NAMES APART (C17 6.2.1/4, [basic.scope.block];
+  `ck_walked/5`, `ck_names_apart/3`): the check knows a local by its name, and what it asks of a whole body -- a reference,
+  a pointer that holds another's very value, an array whose address is taken -- it asks of the name. A body in which two
+  blocks declare one name gave each of them the facts of both: `{ int t[3] = {n}; ... } { int *t = malloc(8); int *q = t;
+  free(q); }` was `a borrow consumed: 'q'`, and `(A *)&a` of an object after two blocks that each held a reference `a` was
+  `plain pointer not consumed`. Each later declaration of a name -- a parameter's, another block's, the file's -- takes a
+  name of its own, `t$~0`, with the uses that its scope holds, a tie among them, and the function is right where that walk
+  refuses nothing. Where it refuses too, the first walk's words stand, by the names that the program wrote. A function
+  that a block declares keeps its name. A function that nothing refuses is walked once, as before. A generator of heap
+  programs that are right by construction, `malloc`, `realloc`, copies, sums and frees under names used again, had
+  20 refusals in 25 and has none in the same 25, nor in 34 more of C and 12 of C++. group207/R's `mm_ok1.cpp` to `mm_ok7.c`, and the refusals
+  `mm_op1.c` to `mm_op5.cpp`. (1.6.262)
 
 ### Owners and moves
 
@@ -25282,6 +25294,12 @@ in the first topic (The ccllib gate).
   the C library is not followed, as before. A PARAMETER'S POINTEE TOO: `if (v->k == 1) free(v->u.s);` over `struct val
   *v` was `a borrow consumed`; the member freed on every road is no whole object that the caller gets back. `union1.c`
   to `union3.c`; refused, `union_bad1.c` to `union_bad8.c`. (1.6.214)
+- A POINTER THAT TAKES A NEW VALUE HAS THE OWN FIELDS OF THE NEW ONE (`ck_complete_rest/4`, `ck_complete_unset/4`): the
+  fields that its old value had given away are whole again, as those that it never had are. `own struct node *h = move(q);
+  q = move(h->next); free(h);`, the way to take a list's first node, left `q->next` moved for the node that q names now:
+  the next move of q was `use after move of 'q->next'`, and the same in a loop `owner consumed inside a loop: 'q->next'`.
+  A generator of programs over own fields, lists, strings and out-parameters found it. group207/R's `mm_on1.c`, and the
+  refusals `mm_on2.c` to `mm_on4.c`. (1.6.262)
 
 ### Borrows and parameters
 

@@ -5323,10 +5323,12 @@ ck_into_tied(Key, Root, R, Form, St0, St) :-
     ck_expr(R, St0, St1), ck_loose_taken(R, St1, St2), ck_tied_state(St2, Root, S), ck_set_if(St2, Key, S, St).
 %% the fields the source did not cover -- an own FIELD's pointee is not opened,
 %% so it has none -- are complete, as the source was when it moved
+%% ... and so are those that the pointer's old value had given away (1.6.262): `own struct node *h = move(q); q = move(h->next); free(h);', C's way to take a list's first
+%% node, left `q->next' moved for the node that q names now, and the next move of q was `use after move of 'q->next''
 ck_complete_rest(St, none, _, St) :- !.
 ck_complete_rest(St0, Key, Prior, St) :- ck_under_states(St0, Key, Ps), ( Prior == null -> S = null ; S = live ), ck_complete_unset(Ps, S, St0, St).
 ck_complete_unset([], _, St, St).
-ck_complete_unset([K-KS|Ps], S, St0, St) :- ( KS == unset -> ( ck_is_array_key(K) -> ck_set(St0, K, array, St1) ; ck_set(St0, K, S, St1) ) ; St1 = St0 ), ck_complete_unset(Ps, S, St1, St).
+ck_complete_unset([K-KS|Ps], S, St0, St) :- ( ( KS == unset ; KS == moved ) -> ( ck_is_array_key(K) -> ck_set(St0, K, array, St1) ; ck_set(St0, K, S, St1) ) ; St1 = St0 ), ck_complete_unset(Ps, S, St1, St).
 %% ... BUT THE FIELDS OF A NEW BLOCK THAT HOLD NO VALUE YET, WHERE THE FUNCTION'S OWN LOCAL TAKES IT (1.6.214; C17 7.22.3.4/2): `own struct S *t = malloc(sizeof *t); if (!t)
 %% return 1; v = move(t); v->a = strdup(s);', and `t = realloc(l.v, n)' over a null l.v, C's way to grow a buffer, were `owner used before it was given anything: 't->a'' at the
 %% move, which reads no field. They hold none under the new name either, and a move out of the function's sight, to a parameter's object, a global or a call, is refused still
@@ -7569,3 +7571,41 @@ ck_asks_memory(X) :- nonvar(X), X = call(id(G), _), atom(G), ( ck_allocator(G) ;
 ck_own_dealloc(F, P) :- atom(F), nb_current('$ck_own_deallocs', Ds), Ds \== [], memberchk(F-P, Ds).
 %% a constructor's name holds its class's twice, `polymorphic_allocator.int.polymorphic_allocator.int.memory_resource_p'
 ck_pool_ctor(F) :- atom_concat('polymorphic_allocator.', R, F), sub_atom(R, _, _, _, '.polymorphic_allocator.'), !.
+
+%% ---- a name that two blocks of a function declare ------------------------------------------------------------------------
+%% THE SAFE PART KNOWS A LOCAL BY ITS NAME, and what it asks of a whole body -- a reference, a pointer that holds another's
+%% very value, an array whose address is taken -- it asks of the name: `{ int t[3]; ... } { int *t = malloc(8); int *q = t;
+%% free(q); }' was `a borrow consumed: 'q'', and `(A *)&a' of an object after two blocks that each had a reference `a' was
+%% `plain pointer not consumed'. A function that is refused is walked again with a name of its own for each later
+%% declaration of a name (C17 6.2.1/4, [basic.scope.block]), and it is right where that walk refuses nothing; else its
+%% first words stand. A function that a block declares keeps its name (1.6.262)
+ck_walked(L, Ret, Name, Ps, Body) :- nb_getval('$ccl_scope', S0), length(S0, D),
+    ( catch(\+ \+ ck_function(L, Ret, Name, Ps, Body), E, true) -> Ok = yes ; Ok = no ),
+    (   var(E) -> Ok == yes
+    ;   E = error(ownership(_, _, _), _), ck_scope_back(D), ck_names_apart(Ps, Body, Body1)
+    ->  ( catch(\+ \+ ck_function(L, Ret, Name, Ps, Body1), _, fail) -> true ; ck_scope_back(D), throw(E) )
+    ;   throw(E) ).
+ck_names_apart(Ps, Body, Body1) :- ck_param_names(Ps, PNs), findall(N, ( ck_sub_term(X0, Body), nonvar(X0), ck_na_kept(X0, N) ), Ks0), sort(Ks0, Ks), append(PNs, Ks, Seen), nb_setval('$ck_na_seen', Seen), nb_setval('$ck_na_new', []), ck_na(Body, [], Body1, _), nb_getval('$ck_na_new', New), New \== [].
+%% the names that stay as they are, so that each other declaration of one takes a new one: a function's and the file's
+ck_na_kept(var(N, T, _), N) :- atom(N), ( nonvar(T), T = fn(_, _, _) -> true ; catch(ccl_declared(N, _), _, fail) -> true ).
+%% ck_na(T, Env, T1, Env1): T with the names of Env, and the names that hold after it. A list's declarations hold in what
+%% follows them, a statement's end with it
+ck_na(T, Env, T, Env) :- \+ compound(T), !.
+ck_na(id(N), Env, id(N1), Env) :- !, ( memberchk(N-N0, Env) -> N1 = N0 ; N1 = N ).
+ck_na(tie(N), Env, tie(N1), Env) :- !, ( memberchk(N-N0, Env) -> N1 = N0 ; N1 = N ).
+ck_na([X|Xs], Env, [X1|Xs1], Env2) :- !, ck_na(X, Env, X1, Env1), ck_na(Xs, Env1, Xs1, Env2).
+ck_na(declaration(L, Sto, Base, Vs), Env, declaration(L, Sto, Base1, Vs1), Env1) :- !, ck_na(Base, Env, Base1, _), ck_na_vars(Vs, Env, Vs1, Env1).
+ck_na(decl(Base, Vs), Env, decl(Base1, Vs1), Env1) :- is_list(Vs), !, ck_na(Base, Env, Base1, _), ck_na_vars(Vs, Env, Vs1, Env1).
+ck_na('$splice'(Is), Env, '$splice'(Is1), Env1) :- !, ck_na(Is, Env, Is1, Env1).
+ck_na(label(L, N, S), Env, label(L, N, S1), Env1) :- !, ck_na(S, Env, S1, Env1).
+ck_na(for(L, I, C, St, S), Env, for(L, I1, C1, St1, S1), Env) :- !, ck_na([I, C, St, S], Env, [I1, C1, St1, S1], _).
+ck_na(catch(K, T, N, B), Env, catch(K, T, N, B1), Env) :- !, ck_na(B, [N-N|Env], B1, _).
+ck_na(T, Env, T1, Env) :- T =.. [F|As], ck_na_each(As, Env, As1), T1 =.. [F|As1].
+ck_na_each([], _, []).
+ck_na_each([A|As], Env, [A1|As1]) :- ck_na(A, Env, A1, _), ck_na_each(As, Env, As1).
+ck_na_vars([], Env, [], Env).
+ck_na_vars([var(N, T, I)|Vs], Env, [var(N1, T1, I1)|Vs1], Env2) :- ck_na_name(N, T, N1), ck_na(T, Env, T1, _), Env1 = [N-N1|Env], ck_na(I, Env1, I1, _), ck_na_vars(Vs, Env1, Vs1, Env2).
+ck_na_name(N, T, N1) :- nb_getval('$ck_na_seen', Ss),
+    (   memberchk(N, Ss), atom(N), T \= fn(_, _, _), \+ sub_atom(N, 0, _, _, '$')
+    ->  nb_getval('$ck_na_new', New), length(New, K), atomic_list_concat([N, '$~', K], N1), nb_setval('$ck_na_new', [N|New])
+    ;   N1 = N, nb_setval('$ck_na_seen', [N|Ss]) ).
