@@ -18487,8 +18487,9 @@ is in `test/cpp/run/`.
   each one's note with what it deduced (`cpp_lists_tie_notes/4`). Where a pair of conversions is not told -- a library's
   class, a name of several functions -- the older roads stand. Of two references that bind one temporary the rvalue's is
   better (`cpp_set_cmp/4`), a class's conversion to an object's pointer gives no function's, and a braced list whose
-  parameter is an ellipsis is `cannot pass initializer list to variadic function` (`cpp_ell_list_check/3`). mm_bh1.cpp,
-  mm_bh2.cpp, mm_bh4.cpp, mm_bh5.cpp. (1.6.252)
+  parameter is an ellipsis is `cannot pass initializer list to variadic function` (`cpp_ell_list_check/3`). A template that is
+  declared and then defined is one candidate, by its definition (`cpp_list_held/3`; 1.6.252 called `swap(a, b)` ambiguous).
+  mm_bh1.cpp, mm_bh2.cpp, mm_bh4.cpp, mm_bh5.cpp, mm_dd1.cpp. (1.6.252, 1.6.253)
 - A LAMBDA THAT GIVES A REFERENCE, CALLED WHERE IT IS WRITTEN, IS THE OBJECT AND NO VALUE (1.6.252; [expr.call]/14,
   [expr.cond]/7; `cpp_own_prvalue/2`, library(ccl_ir)'s `ir_cond_arm/1`): `S a = c ? [](S &x) -> S & { return x; }(s) :
   mk(2);` took s's bytes with no copy, and both were destroyed; two such arms, or one beside an object, are a place that a
@@ -20361,6 +20362,21 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   taken; clang++'s `constexpr if condition is not a constant expression` and `noexcept specifier argument is not a
   constant expression`, with the cause. Told where the cause is certain, as an assertion's is. mm_ifcnx.cpp,
   mm_ifckept.cpp, mm_nxkept.cpp. (1.6.238)
+- AN ELEMENT OF A CONST ARRAY AND A MEMBER OF A CONST RECORD IS A VALUE WHERE CLANG FOLDS (1.6.253; `ccl_lib_place/3`,
+  `ccl_lib_expr/3`): `const int d[2] = {4, 5}; enum { E = d[0] };`, a bit-field's width `int x : d[0]` and a file's bound,
+  whose object the file initializes with constants alone, take the item's value, converted to the element's type; each was
+  refused, `expression is not an integral constant expression`, where clang++ takes the enumerator and the width with no
+  word and folds the bound with one. An enumeration of a written type and `static_assert` have a constant expression, and
+  refuse it still. One whose initializer is no constant has that reason in its note. mm_da1.cpp to mm_da3.cpp. (1.6.253)
+- `noexcept` OF A CALL OF A FUNCTION TEMPLATE ASKS THE INSTANCE'S CONDITION, A DECLARED ONE'S TOO (1.6.253; [except.spec]/2,
+  [expr.unary.noexcept]; `cpp_nx_decl_cond/2`): `noexcept(tf('a'))` of `template <class T> T tf(T) noexcept(sizeof(T) ==
+  4);` was true with no word, and `noexcept(tf<int>('a'))` asked the instance that the argument deduces, not the written
+  one. mm_db1.cpp. (1.6.253)
+- A POINTER TO A POINTER TO MEMBER TAKES ITS OWN TYPE ALONE (1.6.253; [conv.ptr], [conv.qual]; `cpp_pointees_misfit/2`,
+  `cpp_memptr_tag/2`): `int S::**p = &gi;`, `&pd` of a `double S::*pd` and `int **q = &pm;` built with no word, and two
+  overloads by such types took the first; the class is what its name means, a typedef's too. AND A CONSTEXPR RECORD'S
+  REFERENCE MEMBER IS THE OBJECT THAT ITS ITEM NAMES (`ccl_nc_through/3`): `constexpr int k = r.r;` over an `int gi` that is
+  not const is refused with that reason. mm_dc1.cpp, mm_dc2.cpp. (1.6.253)
 
 ## Object layout and the ABI
 - THE TYPE INFORMATION OF A CLASS WHOSE KEY FUNCTION ANOTHER UNIT DEFINES IS THAT UNIT'S (1.6.196; Itanium 2.9.1,
@@ -36348,16 +36364,13 @@ gate's do.
   terms its substitution failures read, `no conversion from 'const double' to 'int *'` of a cast among them.
 - C++: WHAT 1.6.214'S NEEDED INITIALIZERS AND ITS `noexcept` LEAVE (the Classes topic and the exceptions'): an object that a lambda's
   body in a default argument makes, and a record of no name in the nested class, are not asked for the initializers that
-  are needed too early. `noexcept`
-  holds, with no word, of a call of a function template that is declared alone with a condition, `template <class T> T
-  t(T) noexcept(sizeof(T) == 4);`.
+  are needed too early.
 - C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS, WHAT 1.6.246 LEAVES (the Templates topic): a virtual function's declaration
   in a class of the program names its types' instances whole; and an assertion over an instance that holds another false
   one, `sizeof(K<A<char>>)`, is said beside the inner one, where clang++ says the inner one alone.
-- C++: REFERENCES, RECORDS AND POINTERS TO MEMBER, WHAT 1.6.219 LEAVES (the Classes topic, the C++ reader's topic): a pointer to a pointer to
-  member takes any pointer; a constant's read through a constexpr record's reference member, `constexpr int k = r.r;`
-  over an `int gi`, and a constexpr record's reference to a local object are taken with no word; and an error's words of an object of a reference's typedef give the
-  reference, not the typedef's name.
+- C++: REFERENCES AND RECORDS, WHAT 1.6.219 AND 1.6.253 LEAVE (the Classes topic, the C++ reader's topic): a block's
+  constexpr record whose reference member names a local object, `constexpr R r{loc};`, is taken with no word; and an
+  error's words of an object of a reference's typedef give the reference, not the typedef's name.
 - THE LEXICAL STOP AND THE STOPPED READ, WHAT 1.6.91 TO 1.6.94 LEAVE (the driver's topic, the Exceptions topic, the
   Classes topic): the lexical stop says `lexical error` where the walk does not know the place (most forms are done in
   1.6.196; a build that goes on has no such stop since 1.6.204).
@@ -36741,10 +36754,10 @@ gate's do.
   its unit uses not is no definition for the other units (`_Z2vaIiE`); two enumerators' errors of one line and one
   sentence are said once; `U u{};` over a struct with a std::reference_wrapper member is refused by name
   (`member_not_constructed`), not in clang++'s words. (1.6.214, 1.6.238)
-- WHAT THE CONSTANTS THROUGH A NAME LEAVE (1.6.238): an element of a const array or a member of a const record as an
-  enumerator's value, a bit-field's width and a bound, which clang++ folds with a word at most (`enum { E = d[0] };`), is
-  refused; one named by its class, `S::t[1]` of a `static const int t[2]`, and one in a template's body are taken with
-  no word; a function's parameter in its own noexcept, `int f(int x) noexcept(x)`, is taken with no word.
+- WHAT THE CONSTANTS THROUGH A NAME LEAVE (1.6.238, narrowed at 1.6.253): an element of a const array or a member of a const
+  record that a block declares, and one in a template's body, are taken by the older rules; a function's parameter in its own
+  noexcept, `int f(int x) noexcept(x)`, is taken with no word; and a file's bound that folds has no `variable length arrays in
+  C++ are a Clang extension` before its word in an ISO mode.
 - WHAT THE MAC JOB OVER 1.6.169 LEAVES (run 50248330509): ON A DARWIN TARGET THE WORDS OF A SECTION THAT MACH-O REFUSES
   (1.6.160, `ir_darwin_section/2`) are the lowering's, one error that stops the build: clang says each, under
   `-ferror-limit=0` nine of nine in a file of nine, and says them beside the other attributes' errors, where the build
