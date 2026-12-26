@@ -2642,8 +2642,8 @@ cpp_braced_lvalue(PT0, X) :- nonvar(X), X \= init(_), nb_getval('$cpp_in_lib', n
 %% fitted, with no word, and a list that no parameter takes was taken. cpp_lists_ranked(+F, +As, -V): best(Ps), tie(Pss) or none; it fails where a parameter's rank is not told -- a library's
 %% class, an array, a nested list -- or a template of the name holds, and the older roads stand
 cpp_lists_ranked(F, As, V) :- nb_getval('$cpp_in_lib', no), once(catch('$cpp_fn'(F, _, _, _, _), _, fail)), cpp_fn_ready(F), cpp_fn_of_program(F), length(As, N),
-    ( \+ catch(cpp_template(F, _, _), _, fail) -> Ts = [] ; cpp_held_quietly(F, [], As, Hs), cpp_list_held(Hs, As, Ts) ),
-    findall(C, ( '$cpp_fn'(F, _, C, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, C), cpp_fn_arity_fits(C, O, N), \+ cpp_raw_params(C) ), Cs0), cpp_seen_cands(F, Cs0, Cs1), cpp_enif_cands(Cs1, As, Cs2), cpp_lists_once(Cs2, [], Cs),
+    ( ( \+ catch(cpp_template(F, _, _), _, fail) ; cpp_std_unseen(F, As) ) -> Ts = [] ; cpp_held_quietly(F, [], As, Hs), cpp_list_held(Hs, As, Ts) ),
+    findall(C, ( '$cpp_fn'(F, _, C, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, C), cpp_fn_arity_fits(C, O, N), \+ cpp_raw_params(C) ), Cs0), cpp_seen_cands(F, Cs0, Cs1), \+ ( member(Pe, Cs1), ccl_enif_of(Pe, _) ), cpp_lists_once(Cs1, [], Cs),
     findall(c(plain, P), member(P, Cs), Ps), append(Ps, Ts, Cands), cpp_lists_pick(Cands, As, V).
 %% ... a braced list for an ellipsis, which the choice takes and the call not (1.6.252; [expr.call]/12)
 cpp_ell_list_check(Ps, As, K) :- length(Ps, N), ( nth0(I, As, A), I >= N, nonvar(A), A = init(_) -> cpp_refuse_prog(fault(['cannot pass initializer list to variadic ', K])) ; true ).
@@ -3839,15 +3839,19 @@ cpp_set_cmp(PT, QT, A, R) :- cpp_set_rank(PT, A, K1), cpp_set_rank(QT, A, K2),
     ( K1 < K2 -> R = better ; K1 > K2 -> R = worse ; K1 =:= 4 -> cpp_param_core(PT, X), cpp_param_core(QT, Y), ( X == Y -> R = same ; cpp_arith_arg(A, A1), A1 \== A, \+ cpp_class_of_type(PT, _), \+ cpp_class_of_type(QT, _), cpp_set_cmp(PT, QT, A1, R) )   % ... by what its class's one function gives (1.6.250; [over.ics.rank]/3.3)
     ; cpp_ics_cmp(PT, QT, A, R0), ( R0 \== same -> R = R0 ; cpp_set_quals(PT, A, N1), cpp_set_quals(QT, A, N2), ( N1 < N2 -> R = better ; N1 > N2 -> R = worse ; cpp_list_refs(PT, QT, R) ) ) ).   % (two references to one temporary's type: the rvalue's, 1.6.252)
 %% the qualifiers that a pointer's conversion adds, and a pointer's to bool the last of its rank
-cpp_set_quals(T, A, N) :- cpp_type_or_self(T, T1), ccl_unref(T1, T2), cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ( cpp_qualification_conv(T2, AT, K) -> N = K ; cpp_pointerish(AT), ccl_is_arith(T2) -> N = 9 ; N = 0 ).
+cpp_set_quals(T, A, N) :- cpp_type_or_self(T, T1), ccl_unref(T1, T2), cpp_arg_type(A, AT0), ccl_unref(AT0, AT1), ( catch(ccl_resolve_type(AT1, arr(_, E)), _, fail), \+ catch(ccl_resolve_type(T2, arr(_, _)), _, fail) -> AT = ptr([], E) ; AT = AT1 ),   % (an array as the pointer that it gives, 1.6.254)
+    ( cpp_string_literal(A, _), catch(ccl_resolve_type(T2, ptr(_, P2)), _, fail), \+ cpp_type_const(P2) -> N = 5   % (a literal's array for a pointer to what is not const, the worst)
+    ; cpp_qualification_conv(T2, AT, K) -> N = K ; cpp_pointerish(AT), ccl_is_arith(T2) -> N = 9 ; N = 0 ).
 %% a conversion's rank: 1 exact, 2 a promotion, 3 a conversion, 4 one by a class's function
 cpp_set_rank(T, A, K) :- A \= init(_), \+ cpp_fn_set_src(A), catch(cpp_arg_type(A, AT0), _, fail), AT0 \== unknown, ccl_unref(AT0, AT), cpp_type_or_self(T, T0), ccl_unref(T0, T1), catch(once(ccl_resolve_type(T1, RT)), _, fail), catch(once(ccl_resolve_type(AT, RA)), _, fail), cpp_set_rank_(T1, AT, RT, RA, A, K0), !, K = K0.
-cpp_set_rank_(T, AT, _, _, _, K) :- cpp_class_of_type(T, C), !, ( cpp_class_of_type(AT, D) -> ( D == C -> K = 1 ; cpp_derives(D, C) -> K = 3 ; K = 4 ) ; K = 4 ).
-cpp_set_rank_(_, AT, RT, RA, _, K) :- cpp_class_of_type(AT, _), !, \+ cpp_bare_type(RT, RA), K = 4.
+cpp_set_rank_(T, AT, _, _, _, K) :- cpp_set_class(T, C), !, ( cpp_set_class(AT, D) -> ( D == C -> K = 1 ; cpp_derives(D, C) -> K = 3 ; K = 4 ) ; K = 4 ).
+cpp_set_rank_(_, AT, RT, RA, _, K) :- cpp_set_class(AT, _), !, \+ cpp_bare_type(RT, RA), K = 4.
 cpp_set_rank_(_, _, ptr(_, P), RA, A, K) :- !, ( cpp_null_constant(A) -> K = 3 ; ( RA = ptr(_, E) ; RA = arr(_, E) ) -> cpp_strip_quals(P, _, P0), cpp_strip_quals(E, _, E0), cpp_type_key(P0, K1), cpp_type_key(E0, K2), ( K1 == K2 -> K = 1 ; K = 3 ) ).
 cpp_set_rank_(_, _, RT, RA, A, K) :- ccl_nullptr_type(RT), !, ( ccl_nullptr_type(RA) -> K = 1 ; cpp_null_constant(A), K = 3 ).
 cpp_set_rank_(_, _, arr(_, _), arr(_, _), _, 1).
 cpp_set_rank_(T, AT, RT, RA, _, K) :- cpp_bare_type(RT, B1), cpp_bare_type(RA, B2), ( B1 == B2 -> K = 1 ; ccl_is_arith(RT), ( ccl_is_arith(RA) -> ( cpp_promotes_to_underlying(AT, T) -> K = 1.5 ; cpp_promotes_to(AT, T) -> K = 2 ; K = 3 ) ; RA = ptr(_, _), K = 3 ) ).
+%% ... a class or a plain struct, whose derived class's value ranks as a class's does (1.6.254)
+cpp_set_class(T, C) :- ( cpp_class_of_type(T, C) -> true ; catch(cpp_rec_tag(T, C), _, fail) ).
 %% ... AND TWO OF THE JOINED SET THAT TAKE THE ARGUMENTS EXACTLY AND RANK ALIKE ARE AMBIGUOUS (1.6.72; [over.ics.rank]/3.2, the
 %% exact overloads' ties of 1.6.52 over one name's keys): `using N::f;' beside the file's `f(int &)', `N::f(int)' and an lvalue
 %% `int', took the file's, where clang++ says `call to 'f' is ambiguous'

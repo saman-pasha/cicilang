@@ -1845,7 +1845,7 @@ cpp_ell_members(C, M, As) :- atom(M), As = [_|_], cpp_class(C, cls(_, _, Ms, _, 
 cpp_ell_ctors(C, As) :- As = [A1|As1], \+ ( As1 == [], cpp_arg_type(A1, AT0), ccl_unref(AT0, AT), cpp_static_class(AT, D), ( D == C -> true ; cpp_derives(D, C) -> true ; catch(cpp_conv_result(D, base([], [typedef(C)]), _), _, fail) ) ), cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, Ps, _, _), Ms), !, once(( member(ctor(_, _, Q, _, _), Ms), Q \== Ps ; catch('$cpp_mt'(C, ctor, _, _), _, fail) )).
 %% the member functions of one name in the class itself, no template of it among them (cpp_lists_ranked/3's rule)
 cpp_member_lists(C, M, As, V) :- cpp_class(C, cls(_, _, Ms, _, _, _)), length(As, N), \+ ( member(method(_, Q1, _, M, P1, _, _), Ms), \+ ( is_list(Q1), is_list(P1) ) ),
-    findall(Qs-Ps, ( member(method(_, Qs, _, M, Ps, Va, _), Ms), ( cpp_arity_fits(Ps, N) -> true ; Va == true, cpp_arity(Ps, Min, _), N >= Min ), cpp_const_viable(Qs), cpp_method_viable(C, Qs, Ps) ), Cs), Cs = [Q0-_|_], \+ ( member(Q2-_, Cs), Q2 \== Q0 ),
+    findall(Qs-Ps, ( member(method(_, Qs, _, M, Ps, Va, _), Ms), ( cpp_arity_fits(Ps, N) -> true ; Va == true, cpp_arity(Ps, Min, _), N >= Min ), cpp_const_viable(Qs), cpp_method_viable(C, Qs, Ps) ), Cs), \+ ( member(_-Pe, Cs), ccl_enif_of(Pe, _) ), Cs = [Q0-_|_], \+ ( member(Q2-_, Cs), Q2 \== Q0 ),
     findall(X, ( catch('$cpp_mt'(C, M, TPs, Mem), _, fail), X = TPs-Mem ), Mts), cpp_member_holding(Mts, C, [], As, Hs), \+ ( member(h(_, _, method(_, Q3, _, _, _, _, _), _, _), Hs), Q3 \== Q0 ),
     findall(c(plain, Ps), member(_-Ps, Cs), PsL), cpp_as_callee(C, ( cpp_list_held(Hs, As, Ts), append(PsL, Ts, Cands), cpp_lists_pick(Cands, As, V0) )),
     ( V0 == none, Mts == [], findall(L-P, member(method(L, _, _, M, P, _, _), Ms), [L1-P1]) -> cpp_as_callee(C, cpp_one_list_word(P1, As, N1, W)), V = word(W, L1, N1) ; V = V0-Q0 ).
@@ -1863,7 +1863,7 @@ cpp_one_list_word([P|Ps], [A|As], N, W) :- cpp_param_type_of(P, T0), ( nonvar(A)
 %% the constructors that take braced arguments, the class's copy and move among them (1.6.250; [over.match.ctor]): `K({1, 2})' over `K(T *)', `K(B &)' and `K(unsigned)', which no one takes, was the first's,
 %% and `K({}, 1)' the first that its count fitted
 cpp_ctor_lists(C, As, V) :- cpp_ctor_lists_(C, As, V), ( ( V = best(c(copy, _)) ; V = tie(Tc), memberchk(c(copy, _), Tc) ) -> throw(cpp_list_unranked) ; true ).
-cpp_ctor_lists_(C, As, V) :- cpp_class(C, cls(_, _, Ms, _, _, _)), length(As, N), cpp_as_callee(C, findall(c(plain, Ps), ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps) ), Cs)), ( Cs \== [] -> true ; N =:= 1 ),
+cpp_ctor_lists_(C, As, V) :- cpp_class(C, cls(_, _, Ms, _, _, _)), length(As, N), cpp_as_callee(C, findall(c(plain, Ps), ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps) ), Cs0)), \+ ( member(c(_, Pe), Cs0), ccl_enif_of(Pe, _) ), findall(P0, member(c(_, P0), Cs0), PsL0), cpp_own_first(C, N, PsL0, PsL), findall(c(plain, P1), member(P1, PsL), Cs), ( Cs \== [] -> true ; N =:= 1 ),
     findall(X, ( catch('$cpp_mt'(C, ctor, TPs, Mem), _, fail), X = TPs-Mem ), Mts), cpp_ctor_holding(Mts, C, As, Hs), ( N =:= 1, cpp_listed_arg(As) -> cpp_list_copies(Cs, C, Cs1) ; Cs1 = Cs ),
     cpp_as_callee(C, ( cpp_list_held(Hs, As, Ts), append(Cs1, Ts, Cands), cpp_lists_pick(Cands, As, V) )).
 %% ... that ties with another constructor (1.6.251): `F f({1})' of `F(const S &)' and an `S(int)' was the constructor's, with no word

@@ -610,3 +610,6 @@ mended|r|mm_db1.cpp|-std=c++20
 mended|w|mm_dc1.cpp|-std=c++20
 mended|r|mm_dc2.cpp|-std=c++20
 mended|r|mm_dd1.cpp|-std=c++20
+mended|r|mm_ea2.c|
+mended|r|mm_ea3.c|
+mended|w|mm_fb1.cpp|-std=c++20

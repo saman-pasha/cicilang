@@ -69,6 +69,7 @@ cpp_exact_better(X, Y, As) :- cpp_ics_cmps(X, Y, As, Rs), \+ memberchk(worse, Rs
 cpp_ics_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- !, ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( Q = param(QT, _) ; Q = param(QT, _, _) ), !,
     cpp_ics_cmp(PT, QT, A, R), cpp_ics_cmps(Ps, Qs, As, Rs).
 cpp_ics_cmps(_, _, _, []).
+cpp_ics_cmp(PT, QT, A, R) :- nb_getval('$cpp_in_lib', no), cpp_class_cmp(PT, QT, A, R), !.   % (before the references' own rules, which tell one type's qualifiers and categories, 1.6.254)
 cpp_ics_cmp(PT, QT, A, R) :- cpp_ics_ref(PT, KP, RP), cpp_ics_ref(QT, KQ, RQ), !,
     (   KP == rref, KQ == ref, ( \+ cpp_arg_lvalue(A) -> true ; cpp_arg_decays(RP, A) ) -> R = better
     ;   KP == ref, KQ == rref, ( \+ cpp_arg_lvalue(A) -> true ; cpp_arg_decays(RQ, A) ) -> R = worse
@@ -77,7 +78,6 @@ cpp_ics_cmp(PT, QT, A, R) :- cpp_ics_ref(PT, KP, RP), cpp_ics_ref(QT, KQ, RQ), !
     ;   R = same ).
 %% ... AN ARGUMENT OF A CLASS IS BETTER AT ITS NEARER BASE, AND A POINTER AT ANY BUT A POINTER TO void ([over.ics.rank]/4.1, /4.4; 1.6.219): `pt(1, &c)' over `template <class T,
 %% class U> int pt(T, U *)' and `pt(T, void *)' called the second, which is the more specialized but converts, with no word
-cpp_ics_cmp(PT, QT, A, R) :- nb_getval('$cpp_in_lib', no), cpp_class_cmp(PT, QT, A, R), !.
 cpp_ics_cmp(PT, QT, A, R) :- nb_getval('$cpp_in_lib', no), cpp_ics_void(PT, VP), cpp_ics_void(QT, VQ), VP \== VQ, catch(cpp_arg_type(A, AT), _, fail), cpp_ics_void(AT, no), !, ( VQ == yes -> R = better ; R = worse ).
 cpp_ics_cmp(_, _, _, same).
 cpp_ics_void(T0, V) :- ccl_unref(T0, T1), cpp_type_or_self(T1, T2), catch(once(ccl_resolve_type(T2, T)), _, fail), ( T = ptr(_, E) -> true ; T = arr(_, E) ), catch(once(ccl_resolve_type(E, E1)), _, fail), ( E1 = base(_, [void]) -> V = yes ; V = no ).
@@ -171,7 +171,7 @@ cpp_class_cmp(PT, QT, A, R) :- cpp_ics_class(PT, W, CP), cpp_ics_class(QT, W, CQ
     ( cpp_ics_std(D, CP) -> ( cpp_ics_std(D, CQ) -> ( cpp_ics_nearer(CP, CQ) -> R = better ; cpp_ics_nearer(CQ, CP) -> R = worse ; R = same ) ; cpp_uc_by(CQ, A, _), R = better ) ; cpp_ics_std(D, CQ), cpp_uc_by(CP, A, _), R = worse ).
 %% a class by value or by a reference, `val', and one that a pointer names, `ptr'
 cpp_ics_class(T0, W, C) :- ccl_unref(T0, T1), cpp_type_or_self(T1, T2), catch(once(ccl_resolve_type(T2, T)), _, fail),
-    ( T = ptr(_, B) -> W = ptr, catch(once(ccl_resolve_type(B, B1)), _, fail), ( B1 = base(_, [void]) -> C = void ; catch(cpp_class_of_type(B, C), _, fail) ) ; W = val, catch(cpp_class_of_type(T1, C), _, fail) ).
+    ( T = ptr(_, B) -> W = ptr, catch(once(ccl_resolve_type(B, B1)), _, fail), ( B1 = base(_, [void]) -> C = void ; catch(cpp_set_class(B, C), _, fail) ) ; W = val, catch(cpp_set_class(T1, C), _, fail) ).
 cpp_ics_std(D, C) :- ( C == D ; C == void ; cpp_derives(D, C) ), !.
 cpp_ics_nearer(C1, C2) :- ( C2 == void ; cpp_derives(C1, C2) ), !.
 %% ... A NULL POINTER CONSTANT'S CONVERSION TO A POINTER IS OF THE RANK OF AN INTEGER'S CONVERSIONS ([over.ics.scs], [conv.ptr]/1; 1.6.214): `f(0)' of `f(long)' beside

@@ -18489,7 +18489,13 @@ is in `test/cpp/run/`.
   better (`cpp_set_cmp/4`), a class's conversion to an object's pointer gives no function's, and a braced list whose
   parameter is an ellipsis is `cannot pass initializer list to variadic function` (`cpp_ell_list_check/3`). A template that is
   declared and then defined is one candidate, by its definition (`cpp_list_held/3`; 1.6.252 called `swap(a, b)` ambiguous).
-  mm_bh1.cpp, mm_bh2.cpp, mm_bh4.cpp, mm_bh5.cpp, mm_dd1.cpp. (1.6.252, 1.6.253)
+  An array is ranked as the pointer that it gives, a literal's array for a pointer to what is not const last
+  (`cpp_set_quals/3`); a plain struct ranks as a class does, its derived class's value by the nearer base (`cpp_set_class/2`,
+  `cpp_ics_class/3`), and that rule is asked before the references' own (`cpp_ics_cmp/4`); the library's templates of a name
+  that the program cannot see are none of the set (`cpp_std_unseen/2`); a constructor of the class itself stands before an
+  inherited one of its parameters (`cpp_own_first/4`); and a set with a function of clang's `enable_if` goes by the older roads,
+  which read the condition. 1.6.252 refused each of these. mm_bh1.cpp, mm_bh2.cpp, mm_bh4.cpp, mm_bh5.cpp, mm_dd1.cpp,
+  mm_fb1.cpp, ptrrank1.cpp, stdname1.cpp, enif1.cpp, enif6.cpp, ownctor1.cpp, classrank1.cpp. (1.6.252 to 1.6.254)
 - A LAMBDA THAT GIVES A REFERENCE, CALLED WHERE IT IS WRITTEN, IS THE OBJECT AND NO VALUE (1.6.252; [expr.call]/14,
   [expr.cond]/7; `cpp_own_prvalue/2`, library(ccl_ir)'s `ir_cond_arm/1`): `S a = c ? [](S &x) -> S & { return x; }(s) :
   mk(2);` took s's bytes with no copy, and both were destroyed; two such arms, or one beside an object, are a place that a
@@ -33763,6 +33769,15 @@ in the first topic (The ccllib gate).
   `reinterpret_cast<int (&)[4]>(a)[3]`, `static_cast<int (&)[2]>(a[1])[0]` and a range-for over one were refused,
   `subscripted value is not an array, pointer, or vector`. A const_cast to one is held to the array's own type, its
   bound and its object's const (`cpp_named_cast_word/4`). `refcast1.cpp` to `refcast3.cpp`. (1.6.214)
+- THE USUAL ARITHMETIC CONVERSIONS ASK WHAT THE SIGNED TYPE HOLDS (1.6.254; C17 6.3.1.8/1, [expr.arith.conv]/1.4;
+  library(ccl_infer)'s `ccl_usual_wide/5`): a signed operand of the greater rank whose type holds not every value of the
+  other's unsigned type gives its own unsigned type, a `long long` beside an `unsigned long` an `unsigned long long`. It was
+  a `long long`, so `ll < ul`, `ll % ul` and `(ll | ul) >> 1` of a negative ll had another value with no word, in constants
+  and in C++'s overloads too. Two `_BitInt`s of one standard width rank by their own (`ccl_bitint_rank/2`), and one past 128
+  bits above `__int128`. Found by random programs held to clang at run time. mm_ea2.c. (1.6.254)
+- A `_Bool`'S STEP IS A TRUTH VALUE (1.6.254; C17 6.5.2.4/2, 6.3.1.2; `ir_step_op/3`): `b++` makes it 1 and `b--` the other
+  one, in an object, a bit-field and an `_Atomic` one, where each stepped the byte: `b++; b++;` left 2 in the object, and
+  `b--` of a zero 255. mm_ea3.c. (1.6.254)
 
 ## Time and memory
 
