@@ -3241,24 +3241,27 @@ cpp_binds_rvalue(T) :- ( T = base(Q, _) ; T = ptr(Q, _) ; T = memptr(_, Q, _) ),
 cpp_lvalue_lref_pair(PT0, A) :- cpp_lvalue_lref_kind(PT0, A, _).
 cpp_lvalue_lref_pair(PT0, A) :- cpp_lit_lref_kind(PT0, A, _, _, _).
 cpp_lvalue_lref_kind(PT0, A, K) :- \+ ( compound(A), nb_getval('$cpp_in_lib', no), cpp_fn_set_src(A), cpp_set_takes(A, PT0) ), ccl_resolve_type(PT0, ref(_, T0)), cpp_lref_target(T0, T),
-    cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), \+ cpp_record_type(U), cpp_arg_lvalue(A),
+    cpp_lref_src(A, AT1), ccl_resolve_type(AT1, U), \+ cpp_record_type(U), cpp_arg_lvalue(A),
     (   cpp_record_type(T) -> \+ cpp_binds_rvalue(T), K = unrelated
     ;   cpp_lref_related(T, U) -> cpp_lref_dropped(T, U, Ds), Ds \== [], ( T = arr(_, _), cpp_binds_rvalue(T) -> K = lvalue ; K = drops(Ds) )
     ;   \+ cpp_binds_rvalue(T), ( cpp_lref_similar(T, U) -> K = incompatible ; K = unrelated ) ), !.
 %% ... A CLASS'S OBJECT OF MORE QUALIFIERS (1.6.214; [dcl.init.ref]/5.1): `tr(r)' of `void tr(S &)' over a `const S &r', a member of a const object, `*this' of a const
 %% member function and a derived class's const object built, and the function wrote through it. The program's code alone
 cpp_lvalue_lref_kind(PT0, A, drops(Ds)) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), cpp_lref_target(T0, T), cpp_record_type(T),
-    cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), cpp_arg_lvalue(A), cpp_static_class(T, CT), cpp_static_class(U, CU), ( CT == CU -> true ; catch(cpp_derives(CU, CT), _, fail) ),
+    cpp_lref_src(A, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), cpp_arg_lvalue(A), cpp_static_class(T, CT), cpp_static_class(U, CU), ( CT == CU -> true ; catch(cpp_derives(CU, CT), _, fail) ),
     cpp_lref_dropped(T, U, Ds), Ds \== [], !.
 %% ... A CLASS'S PRVALUE, `tr(mks());' and `tr(S(1));', AND AN OBJECT OF ANOTHER CLASS that neither derives from the parameter's nor has a conversion
 %% function to an lvalue reference (1.6.214; [dcl.init.ref]/5.1): the initialization's rules of 1.6.133 and 1.6.134, which a call's argument was not asked; the
 %% function wrote into the temporary, or into the other object's bytes
 cpp_lvalue_lref_kind(PT0, A, K) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), cpp_lref_target(T0, T), cpp_record_type(T), \+ cpp_binds_rvalue(T), cpp_static_class(T, CT),
-    ( cpp_class_temp_arg(A) -> V = temporary ; cpp_arg_lvalue(A), V = unrelated ), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), cpp_static_class(U, CU),
+    ( cpp_class_temp_arg(A) -> V = temporary ; cpp_arg_lvalue(A), V = unrelated ), cpp_lref_src(A, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), cpp_static_class(U, CU),
     ( ( CT == CU ; catch(cpp_derives(CU, CT), _, fail) ) -> V == temporary, K = V ; \+ cpp_conv_to_lref(CU), ( cpp_conv_const_lref(CU, N) -> K = noconv(N) ; K = unrelated ) ), !.
 %% ... AND A CLASS'S OBJECT FOR A SCALAR'S REFERENCE, `g(s)' of `void g(int &)' and through a pointer to one, where nothing converts it to an lvalue
 cpp_lvalue_lref_kind(PT0, A, unrelated) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(PT0, ref(_, T0)), cpp_lref_target(T0, T), \+ cpp_record_type(T), T \= fn(_, _, _), \+ cpp_binds_rvalue(T),
     cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, U), cpp_record_type(U), ( cpp_class_temp_arg(A) -> true ; cpp_arg_lvalue(A) ), cpp_static_class(U, CU), \+ cpp_conv_to_lref(CU), !.
+%% ... the argument's type, a path's object by the path's scope (1.6.279, cpp_ref_scoped_type/3): `std::ostream &o = std::cout;', an argument and a default argument `std::cout' were refused, valid
+%% programs, since the `ostream' of cout's declaration names no type outside std
+cpp_lref_src(A, T) :- cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, T0), cpp_ref_scoped_type(A, T0, T).
 %% ... the referenced type, a template-id its instance (1.6.214): `void ins(Pt<Node> &t)' over a `Pt<Node> t' was `no matching function', the unresolved name taken for
 %% a scalar's
 cpp_lref_target(T0, T) :- cpp_type_or_self(T0, T1), ccl_resolve_type(T1, T), \+ ( T = base(_, [S]), compound(S), S = tmpl(_, _) ).

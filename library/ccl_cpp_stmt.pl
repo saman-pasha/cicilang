@@ -2130,16 +2130,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
             ; CpK == rref, nb_getval('$cpp_in_lib', no), catch(cpp_class_of_type_of(CpX, C0d), _, fail), C0d == C0, \+ cpp_lib_class(C0), catch(cpp_holds_owners(base([], [typedef(C0)])), _, fail) -> I1c = I1   % one that holds an owner is moved whole (cpp_deep_copied/1)
             ; cpp_dtor(C0, _) -> cpp_refuse(L, copy_of_a_class_with_destructor(C0)) ; I1c = I1 )
         ;   I1c = I1 ),
-        (   Sto \== static, Sto \== extern, cpp_cond_exts(T, I1c, Es)   % ... AND EACH THAT AN ARM OF ITS CONDITIONAL MAKES (1.6.274, cpp_cond_exts/3), by its flag
-        ->  cpp_scope_end(L, N, LX), cpp_temp_decls(Es, EDs), findall(defer(L, [], block([ES])), ( member(Et, Es), cpp_temp_dtor(Et, ES0), ( ES0 = expr(_, EC) -> ES = expr(LX, EC) ; ES = ES0 ) ), EFs),
-            append([EDs, EFs, [declaration(L, Sto, B, [var(N, T, I1c)])|P1]], Pieces)
-        ;   Sto \== static, Sto \== extern, cpp_member_ext(T, I1c, X, XT, XD, Pre, I3)   % ... AND ONE WHOSE MEMBER IT BINDS (1.6.149; [class.temporary]/6.1): `const int &r = lit(7).v;', the call's value a temporary of the statement since 1.6.149 (cpp_prvalue_temp/5), lives as long as the reference, its slot the scope's
-        ->  ccl_declare(X, XT), cpp_scope_end(L, N, LX),
-            append([declaration(L, none, XT, [var(X, XT, none)])|Pre], [defer(L, [], block([expr(LX, call(id(XD), [addr(id(X))]))])), declaration(L, Sto, B, [var(N, T, I3)])|P1], Pieces)   % (its destructor waits from its construction on, 1.6.242: a constructor that threw left no object, and the destructor ran over its bytes, with no word)
-        ;   Sto \== static, Sto \== extern, cpp_ext_temp(T, I1c, X, XT, XD)   % A TEMPORARY BOUND TO A NAMED REFERENCE LIVES AS LONG AS THE REFERENCE ([class.temporary]/6; 0.112): it is a hidden local `$ext_K', the prvalue elided into it, destroyed by a defer at the scope's end where the statement's end had destroyed it (`const Tag &a = Tag(1)' dangled) or nothing had (`Tag &&b = make(2)')
-        ->  cpp_temp_elide(I1c, I2), ccl_declare(X, XT),
-            Pieces = [declaration(L, none, XT, [var(X, XT, I2)])|P0],
-            ( XD \== none -> cpp_scope_end(L, N, LX), P0 = [defer(L, [], block([expr(LX, call(id(XD), [addr(id(X))]))])), declaration(L, Sto, B, [var(N, T, id(X))])|P1] ; P0 = [declaration(L, Sto, B, [var(N, T, id(X))])|P1] )
+        (   cpp_ref_ext_pieces(L, Sto, B, N, T, I1c, P1, Pieces) -> true
         ;   ( cpp_class_of_type(T, C1), cpp_dtor(C1, _) -> cpp_temp_elide(I1c, I2) ; Sto == static, cpp_static_constant(none, static, N, T, I1c, I2) -> true ; I2 = I1c ),   % a temporary of a class without constructors -- a closure built member by member -- IS the local ([class.copy.elision]), destroyed once, by the local's defer
             (   Sto == static, I2 = init(_), ccl_resolve_type(T, base(_, [R3])), compound(R3), functor(R3, K3, 2), memberchk(K3, [struct, union]),
                 \+ ( cpp_class_of_type(T, C3), cpp_elem_made(C3) ), cpp_runtime_items(none, T, I2)   % A PLAIN RECORD'S BRACED LIST OF RUN-TIME ITEMS (1.6.157), the record a compound literal: `static O s = { f(), 5, 2 };' was `not lowered yet: expr(init(...))'
@@ -2177,6 +2168,19 @@ cpp_class_ctor_any(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, Qs
 cpp_init_conv_to(_, _, L, I0, T, I1) :- nb_getval('$cpp_in_lib', no), cpp_overload_marker(I0), !, ( cpp_conv_to(I0, T, I1), I1 \== I0, \+ cpp_set_ret_other(I1, T) -> true ; cpp_set_misfit(I0, T, W) -> cpp_refuse(L, W) ; cpp_conv_to(I0, T, I1) ).   % a set of functions, a class's among them, that has none of the type (1.6.214)
 cpp_init_conv_to(I, N, L, I0, T, I1) :- nb_getval('$cpp_in_lib', no), ( I = ctor([_]) -> true ; I = init([item([], _)]), ccl_brinit(N, L, dir) ), !, cpp_conv_to(explicit, I0, T, I1).
 cpp_init_conv_to(_, _, _, I0, T, I1) :- cpp_conv_to(I0, T, I1).
+%% THE PIECES OF A REFERENCE'S DECLARATION WHOSE INITIALIZER MAKES THE OBJECT THAT IT NAMES, which lives as long as the reference (a predicate of its own since 1.6.279: the clause that holds
+%% it was past a page of cocolog's store, cocolint's Z1)
+cpp_ref_ext_pieces(L, Sto, B, N, T, I1c, P1, Pieces) :- Sto \== static, Sto \== extern,
+    (   cpp_cond_exts(T, I1c, Es)   % ... AND EACH THAT AN ARM OF ITS CONDITIONAL MAKES (1.6.274, cpp_cond_exts/3), by its flag
+    ->  cpp_scope_end(L, N, LX), cpp_temp_decls(Es, EDs), findall(defer(L, [], block([ES])), ( member(Et, Es), cpp_temp_dtor(Et, ES0), ( ES0 = expr(_, EC) -> ES = expr(LX, EC) ; ES = ES0 ) ), EFs),
+        append([EDs, EFs, [declaration(L, Sto, B, [var(N, T, I1c)])|P1]], Pieces)
+    ;   cpp_member_ext(T, I1c, X, XT, XD, Pre, I3)   % ... AND ONE WHOSE MEMBER IT BINDS (1.6.149; [class.temporary]/6.1): `const int &r = lit(7).v;', the call's value a temporary of the statement since 1.6.149 (cpp_prvalue_temp/5), lives as long as the reference, its slot the scope's
+    ->  ccl_declare(X, XT), cpp_scope_end(L, N, LX),
+        append([declaration(L, none, XT, [var(X, XT, none)])|Pre], [defer(L, [], block([expr(LX, call(id(XD), [addr(id(X))]))])), declaration(L, Sto, B, [var(N, T, I3)])|P1], Pieces)   % (its destructor waits from its construction on, 1.6.242: a constructor that threw left no object, and the destructor ran over its bytes, with no word)
+    ;   cpp_ext_temp(T, I1c, X, XT, XD)   % A TEMPORARY BOUND TO A NAMED REFERENCE LIVES AS LONG AS THE REFERENCE ([class.temporary]/6; 0.112): it is a hidden local `$ext_K', the prvalue elided into it, destroyed by a defer at the scope's end where the statement's end had destroyed it (`const Tag &a = Tag(1)' dangled) or nothing had (`Tag &&b = make(2)')
+    ->  cpp_temp_elide(I1c, I2), ccl_declare(X, XT),
+        Pieces = [declaration(L, none, XT, [var(X, XT, I2)])|P0],
+        ( XD \== none -> cpp_scope_end(L, N, LX), P0 = [defer(L, [], block([expr(LX, call(id(XD), [addr(id(X))]))])), declaration(L, Sto, B, [var(N, T, id(X))])|P1] ; P0 = [declaration(L, Sto, B, [var(N, T, id(X))])|P1] ) ), !.
 %% ... a static's that nothing converts in an initialization's words (1.6.214): `static long k(s);' was an assignment's, `assigning to 'long' from incompatible type 'S''
 cpp_static_value_check(static, I, N, L, T, X) :- nb_getval('$cpp_in_lib', no), nonvar(X), X \= init(_), catch(( cpp_braced_scalar_type(T), cpp_value_other(T, X, _) ), _, fail), !,
     ( ( I = ctor([_]) ; I = init([item([], _)]), ccl_brinit(N, L, dir) ) -> K = direct ; K = copy ), cpp_value_from(K, T, X, _).
@@ -2499,9 +2503,14 @@ cpp_ref_class_prvalue(T, I, ref_temp_bind('non-const', RS, AS)) :-
 cpp_ref_class_unrelated(T, I, ref_unrelated_bind('non-const', RS, AS)) :-
     ccl_resolve_type(T, ref(_, X0)), \+ cpp_type_const(X0), ccl_resolve_type(X0, X), cpp_record_type(X), \+ cpp_type_const(X), cpp_ref_class_name(X0, C),
     ccl_lvalue_form(I),   % a name's, a member's, an element's and `*p''s form alone: a call is judged by the function that it chose (cpp_ref_call_value/3)
-    ccl_type_of(I, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, U), cpp_record_type(U), cpp_ref_class_name(T1, C1), C1 \== C, \+ cpp_derives(C1, C),
+    ccl_type_of(I, T0), T0 \== unknown, ccl_unref(T0, T1a), cpp_ref_scoped_type(I, T1a, T1), ccl_resolve_type(T1, U), cpp_record_type(U), cpp_ref_class_name(T1, C1), C1 \== C, \+ cpp_derives(C1, C),
     \+ cpp_conv_to_lref(C1), !,
     ir_type_aka(X, RS), ir_type_aka(U, AS).
+%% ... an object that a path names has its type in the path's scope (1.6.279): `std::ostream &o = std::cout;' was refused, a valid program, the `ostream' of cout's declaration a name of no class
+cpp_ref_scoped_type(scoped(P, _), base(Q, [typedef(X)]), T) :- atom(X), is_list(P), catch(cpp_type(base(Q, [typedef(scoped(P, X))]), T), _, fail), T \== base(Q, [typedef(X)]), cpp_class_of_type(T, _), !.
+cpp_ref_scoped_type(cond(_, A, B), T0, T) :- ( X = A ; X = B ), nonvar(X), cpp_ref_scoped_type(X, T0, T), T \== T0, !.   % (an arm's)
+cpp_ref_scoped_type(comma(_, A), T0, T) :- nonvar(A), cpp_ref_scoped_type(A, T0, T), T \== T0, !.
+cpp_ref_scoped_type(_, T, T).
 %% a class with a conversion function to an lvalue reference, written so or through the class's own alias of a reference type
 %% ... its own, a base's ([class.conv.fct]/1; [class.member.lookup]) or a conversion template of either, which may give one (1.6.214): `S &r = d;' over a D
 %% whose base has `operator S &' was refused, a valid program
@@ -2733,6 +2742,8 @@ cpp_init_convs(T, init(Items), init(Items1)) :- once(ccl_resolve_type(T, RT)), (
     forall(( nth0(K, ItemsE, item(_, V)), nth0(K, MTs, MT), Rs \== none ), cpp_raw_item(K, Rs, cpp_agg_written_call(T, K, cpp_item_int_ptr(MT, V)))),   % a literal's own (1.6.121)
     cpp_init_convs_(MTs, ItemsE, T, 0, Rs, Items1).
 cpp_init_convs(T, I, I1) :- I \= init(_), cpp_sliced(T, I, I1), !.
+%% ... A DESIGNATED ITEM NARROWS AS ANOTHER DOES ([dcl.init.list]/7; 1.6.279): `K y = {.a = 2.5};' was taken with a warning alone, in every place of such a list
+cpp_init_convs(T, init(Items), _) :- nb_getval('$cpp_in_lib', no), Items = [item([field(_)|_], _)|_], cpp_narrow_designated(T, Items), fail.
 cpp_init_convs(T, init(Items), init(Items1)) :- nb_getval('$cpp_in_lib', no), member(item([field(_)], V0), Items), ( cpp_overload_marker(V0) -> true ; cpp_list_converts(init([item([], V0)])) ), once(ccl_resolve_type(T, RT)), ccl_members_of(RT, Ms), !,   % `S d = {.f = g, .k = 2};', the set by its member's type (1.6.214)
     findall(item(D, V1), ( member(item(D, V), Items), ( D = [field(F)], once(member(member(MT, F, _), Ms)) -> ( cpp_list_converts(init([item([], V)])) -> cpp_init_conv(MT, V, V1) ; cpp_set_value(V, MT, V1) ) ; V1 = V ) ), Items1).
 cpp_init_convs(_, I, I).

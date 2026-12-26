@@ -1,0 +1,2 @@
+op_w1.cpp:1: error: invalid operands to binary expression ('K' and 'const S')
+op_w1.cpp:1: note: candidate function not viable: expects an lvalue for 1st argument

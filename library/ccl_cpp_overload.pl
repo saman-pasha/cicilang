@@ -47,7 +47,7 @@ cpp_method(C, M, Args, Name, Hops) :-
     %% where the context is the caller's or none at all -- libc++ gives `operator+=' an overload taking
     %% `initializer_list<value_type>', and scoring it outside the class made an instance keyed by the free name
     %% `value_type'. The rule a member template's signature has had since 0.51, for the plain overloads too.
-    (   nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), Cands0 = [Q9-_|_], \+ ( member(_-P9, Cands0), \+ cpp_as_callee(C, cpp_cand_misfits(Args, P9)) )
+    (   nb_getval('$cpp_in_lib', no), atom(C), ( \+ cpp_lib_class(C) -> true ; cpp_op_of_rvalue(M, Args) ), Cands0 = [Q9-_|_], \+ ( member(_-P9, Cands0), \+ cpp_as_callee(C, cpp_cand_misfits(Args, P9)) )
     ->  (   once(catch('$cpp_mt'(C, M, _, _), _, fail)) -> ( atom(M) -> Only = no ; Only = optmpl )   % (an operator that no plain one takes is a template's or none, 1.6.277)
         ;   atom(M), \+ ( member(U9, Ms), nonvar(U9), functor(U9, using, _) ) -> ( Cands0 = [_], findall(x, member(method(_, _, _, M, _, _, _), Ms), [_]) -> Only = no ; Only = none(Q9) ) ; M = operator(Op9), nonvar(Op9), Op9 \= conv(_) -> Only = opnone ; Only = no )
     ;   Only = no ),   % each plain one misfits: a template's or none (1.6.249)
@@ -65,6 +65,8 @@ cpp_method(C, M, Args, Name, Hops) :-
     ;   cpp_hides_base(C, M) -> fail
     ;   cpp_dominating(C, M, D) -> cpp_method(D, M, Args, Name, Hops1), cpp_base_hops(C, D, Hops0), append(Hops0, Hops1, Hops)
     ;   cpp_hiding(C, M, cpp_base_method(C, B, M, Args, Name, Hops)) ).   % a primary virtual base moved first after the bases written after it (0.176; cpp_base_scope/2)
+%% ... AND A LIBRARY CLASS'S OPERATOR OVER A NUMBER'S VALUE (1.6.279): `std::cin >> 5' bound the 5 to a `bool &', the first of its count, with no word
+cpp_op_of_rvalue(operator(Op), [A]) :- atom(Op), \+ memberchk(Op, ['()', '[]']), nonvar(A), A \= init(_), \+ cpp_arg_lvalue(A), catch(( cpp_arg_type(A, T0), T0 \== unknown, T0 \= ref(_, _), ccl_unref(T0, T1), ccl_resolve_type(T1, T) ), _, fail), ccl_is_arith(T).
 cpp_base_method(C, B, M, Args, Name, Hops) :-
     (   B \== none, \+ '$cpp_vprim'(C, B), cpp_method(B, M, Args, Name, Hops1), cpp_base_hop(B, ['$base'|Hops1], Hops)
     ;   cpp_extra_method(C, M, Args, Name, Hops)
@@ -1871,7 +1873,7 @@ cpp_ctor_lists(C, As, V) :- cpp_ctor_lists_(C, As, V0), cpp_ctor_own_copy(C, As,
 %% THE CLASS'S OWN COPY OF AN ARGUMENT THAT IS NONE OF ITS OBJECTS (1.6.277; [over.match.ctor]/1, [class.copy.elision]/1): the argument reaches it by the class's own converting constructor, an ellipsis's
 %% among them. Chosen, it makes no copy, as clang makes none: `F f(3)' over `F(...)' and `F(const F &)' ran both; beside a constructor of another class's value the call is ambiguous: `F f('c')' of
 %% `F(const S &)' and `F(...)' took the first with no word
-cpp_ctor_own_copy(C, [A], best(c(plain, Ps)), V) :- nonvar(A), A \= init(_), cpp_copy_or_move(C, Ps), !, nb_setval('$cpp_no_own_copy', C), ( catch(cpp_ctor_lists_(C, [A], V1), E, ( nb_setval('$cpp_no_own_copy', none), throw(E) )) -> nb_setval('$cpp_no_own_copy', none), V = V1 ; nb_setval('$cpp_no_own_copy', none), fail ).
+cpp_ctor_own_copy(C, [A], best(c(plain, Ps)), V) :- nonvar(A), A \= init(_), cpp_copy_or_move(C, Ps), catch(cpp_arg_type(A, AT), _, fail), AT \== unknown, ccl_unref(AT, AT1), \+ cpp_class_of_type(AT1, C), !, nb_setval('$cpp_no_own_copy', C), ( catch(cpp_ctor_lists_(C, [A], V1), E, ( nb_setval('$cpp_no_own_copy', none), throw(E) )) -> nb_setval('$cpp_no_own_copy', none), V = V1 ; nb_setval('$cpp_no_own_copy', none), fail ).
 cpp_ctor_own_copy(C, [A], best(c(W, [P|Ps])), own([c(W, [P|Ps])])) :- nonvar(A), A \= init(_), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, _, Q, _, _), Ms), cpp_copy_or_move(C, Q) ), cpp_set_va_ctor(C, Ms), cpp_param_type_of(P, T), catch(cpp_set_rank(T, A, 4), _, fail), !.
 cpp_ctor_own_copy(_, _, V, V).
 cpp_set_va_ctor(C, Ms) :- member(ctor(_, Qs, [], _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_ctor_takes(Qs, [], 1), !.

@@ -2249,8 +2249,9 @@ cpp_narrows(T, init(Is), L, L1, W, X, XT) :- !, catch(ccl_resolve_type(T, R), _,
     ;   catch(cpp_braced_scalar_type(T), _, fail) -> Is = [item([], V)], cpp_narrows(T, V, L, L1, W, X, XT)
     ;   cpp_class_of_type(T, C), cpp_has_ctors(C), \+ cpp_aggregate_class(C) -> findall(V, member(item(_, V), Is), Vs), catch(( cpp_unevaluated(cpp_exprs(none, Vs, As)), cpp_braced_pick(C, As, Ps) ), _, fail),
         nth0(K, Vs, V), nth0(K, Ps, P), arg(1, P, PT0), ccl_unref(PT0, PT), V \= init(_), catch(cpp_braced_scalar_type(PT), _, fail), cpp_narrows(PT, V, L, L1, W, X, XT)
-    ;   R = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Is), D \== [], D \== none ), ccl_members_of(R, Ms),
-        nth0(K, Is, item(_, V)), nth0(K, Ms, member(MT, _, _)), ( V \= init(_), \+ catch(cpp_braced_scalar_type(MT), _, fail) -> W = elided, L1 = L ; cpp_narrows(MT, V, L, L1, W, X, XT) ) ).
+    ;   R = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), ccl_members_of(R, Ms),
+        ( Is = [item([field(_)|_], _)|_] -> member(item([field(N)], V), Is), memberchk(member(MT, N, _), Ms) ; \+ ( member(item(D, _), Is), D \== [], D \== none ), nth0(K, Is, item(_, V)), nth0(K, Ms, member(MT, _, _)) ), (   % (each designated item at its member, 1.6.279)
+             V \= init(_), \+ catch(cpp_braced_scalar_type(MT), _, fail) -> W = elided, L1 = L ; cpp_narrows(MT, V, L, L1, W, X, XT) ) ).
 cpp_narrows(T, V0, L, L1, W, V, T) :- ( catch('$ccl_item_line'(V0, L, L2), _, fail) -> L1 = L2 ; L1 = L ),
     ( \+ catch(ccl_const_eval(V0, _), _, fail), catch(( ccl_type_of(V0, ET), ET \== unknown, cpp_const_value(V0, I) ), _, fail), integer(I) -> V = cast(ET, int(I)) ; V = V0 ), cpp_narrow_told(T, V, W).
 %% ... AND THE CONVERSION OF EACH, which clang++ says where it says a taken list's: at the function's end, from the last item, a floating literal's at once

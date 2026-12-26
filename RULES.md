@@ -12647,11 +12647,21 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `using A::y;` of a base with no y is `no member named 'y' in 'A'`, a class that is no base is `using declaration refers into
   'A', which is not a base class of 'B'`, a member that the class cannot reach has the access's word, a second one is
   `redeclaration of using declaration`, and a path that nothing declares is an undeclared identifier; each was taken with
-  no word. A constructor's, an enumerator's (C++20), a type's and a member template's are kept. `uf_1.cpp` to `uf_6.cpp`. (1.6.276)
+  no word. A constructor's, an enumerator's (C++20), a type's and a member template's are kept; a template's `using T::T;` was refused
+  in 1.6.276 to 1.6.278, `no member named '$base_ctor'`. `uf_1.cpp` to `uf_6.cpp`, `ub_1.cpp`. (1.6.276, 1.6.279)
 - A TYPE OF AN INSTANCE WHOSE OWN MEMBER FAILS (1.6.276; [temp.res.general]/6; `cpp_no_member_type/2`): `V<N>::t` of `typedef
   typename T::type t;` over an N with no type is `no type named 'type' in 'N'` at the typedef, with the instance's note; it was
   `no type named 't' in 'V<N>'`. An inner instance's fault is said at its own line, each note at the member that asked
   (`cpp_inst_made/3`), and a method's result and parameters of such a type are asked too. `tt_1.cpp` to `tt_4.cpp`. (1.6.276)
+- A DESIGNATED ITEM THAT NARROWS (1.6.279; [dcl.init.list]/7; `cpp_narrow_designated/2`, `cpp_narrows/7`): `K y = {.a = 2.5};`, a nested
+  designated list, an argument's, a value's, a static's and a global's are clang++'s errors as a positional item's are; each was
+  taken with a warning alone. `dn_a1.cpp`, `dn_a2.cpp`. AND A LIBRARY CLASS'S OPERATOR OVER A NUMBER'S VALUE THAT NO MEMBER TAKES
+  (`cpp_op_of_rvalue/2`): `std::cin >> 5;` bound the 5 to a `bool &`, the first of its count, with no word; it is `invalid
+  operands to binary expression`. `ci_f1.cpp`. (1.6.279)
+- AN OBJECT THAT A PATH NAMES HAS ITS TYPE IN THE PATH'S SCOPE (1.6.279; [dcl.init.ref]/5; `cpp_ref_scoped_type/3`, `cpp_lref_src/2`):
+  `std::ostream &o = std::cout;`, such a default argument and a conditional's arm were `cannot bind to a value of unrelated type
+  'ostream'`, valid programs refused, since the `ostream` of cout's declaration names no type outside std. `ci_r7.cpp`,
+  `ci_r8.cpp`. (1.6.279)
 - A CONSTEXPR POINTER OR REFERENCE TO AN OBJECT OF AUTOMATIC STORAGE (1.6.278; [expr.const]/2, /13; `cpp_cxa_vars/4`): `constexpr
   int *p = &loc;`, `= a + 1`, `constexpr int &r = m.k;` and a record's or an array's item of such a member, `constexpr R r{loc};`,
   are `constexpr variable 'p' must be initialized by a constant expression` with `pointer to 'loc' is not a constant expression`,
@@ -36806,6 +36816,16 @@ gate's do.
   words after the later lines', as the lowering lowers its initializer in the unit's constructor. (The rest of 1.6.185's record is
   done in 1.6.186, 1.6.187 and 1.6.188: an enumerator's notes before its error, `_Alignof(foo_t *)`'s GNU word and `_Alignof(bar_t)`'s
   after its error in a function.)
+- WHAT 1.6.270 TO 1.6.279 LEAVE, each against clang++ 23. WORDS: `new K{.a = 2.5}` has no conversion warning after its narrowing error;
+  `std::cin`, `std::cout` and their kin are `'std::istream'`, where clang++ writes `'istream'`; an operator that no member takes has no
+  note of the class's member template; `std::vector<int> w = v;` of a vector of strings names its target `'std::string' (aka
+  'std::vector<int>')`; a `std::function` called with a wrong argument is `not lowered yet: call(id(f))`; an instance's enumerator
+  is at the class's line; `if (a > 3) goto M; if (1) return a; else { M: a++; }` has no -Wreturn-type; a library header that the
+  program includes inside a namespace says `unused attribute` of its own `#pragma clang attribute`. TIME: ZiguratIP's `basepage.cpp`,
+  `httpresponse.cpp`, `x509.cpp`, `types.cpp` and `test_cryptography.cpp` did not end in 500 s. A profile of `loadlibrary.cpp`
+  (`PROF_WINDOWS=0 sh test/prof.sh`, 185 s): `'$cpp_cls'/2` takes 18%, 2.2 million copies of a whole class's term, `'$cpp_clsl'/2`
+  10%, `member/2` over long lists 11%, `ensure_loaded/1` of the headers' trees 6%. THE GATES: the last whole chain that was GREEN
+  ran over 1.6.235; the one over the finished list has not run.
 - WHAT 1.6.189 LEAVES (the report over SWI-Prolog's sources): an enumerator's stop at a `(` says its first error
   alone, `enum { A = 1 ( };`, where clang's skip to the next `,` or `}` runs into the file's end and says three more
   (1.6.199, 1.6.218).

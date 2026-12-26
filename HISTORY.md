@@ -595,6 +595,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.276 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Probed alone: thirteen fixtures against clang 23 and seventeen broken copies, each caught; the chain runs at the group's end.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.277 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Probed alone: seven fixtures against clang 23 and seven broken copies, each caught; the chain runs at the group's end.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.278 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Probed alone: five fixtures against clang 23 and nine broken copies, each caught; the chain runs at the group's end.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.279 | references to a path's object, designated items that narrow, a template's inherited constructors (the Not done list) | PROBES Seven fixtures against clang 23 and ten broken copies, each caught; the flow gate GREEN (0 findings); 454 lines of the lists that the step can reach, each right, and the twelve lines that 1.6.272 to 1.6.277 had broken. THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -46194,3 +46195,13 @@ first, whichever stage brought it to main. This stage holds what area gave:
 What was seen of it: PROBES Probed alone: five fixtures against clang 23 and nine broken copies, each caught; the chain
 runs at the group's end.. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run
 once, over the finished list.
+
+## 1.6.279 — references to a path's object, designated items that narrow, a template's inherited constructors
+
+**1.6.279: references to a path's object, designated items that narrow, a template's inherited constructors.** A step
+of the Not done list (the owner's words: "Pull cocolog, rebuild and do not done items one by one to prevent work
+loss"). Each rule stands in RULES.md under this number, with its fixture in `test/c/group207/R` and its reason.
+
+What was seen of it: Seven fixtures against clang 23 and ten broken copies, each caught; the flow gate GREEN (0
+findings); 454 lines of the lists that the step can reach, each right, and the twelve lines that 1.6.272 to 1.6.277
+had broken. No gate and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.

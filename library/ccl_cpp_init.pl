@@ -1177,6 +1177,7 @@ cpp_narrow_list(T, init([item([], V)])) :- V \= init(_), catch(cpp_braced_scalar
 cpp_narrow_list(T, init(Is)) :- catch(ccl_resolve_type(T, arr(_, ET)), _, fail), !, forall(member(item(_, V), Is), cpp_item_at(V, cpp_narrow_list(ET, V))).
 cpp_narrow_list(T, init(Is)) :- catch(ccl_resolve_type(T, RT), _, fail), RT = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Is), D \== [], D \== none ),
     ccl_members_of(RT, Ms0), ccl_initialized_members(Ms0, Ms), findall(MT, member(member(MT, _, _), Ms), MTs), cpp_agg_all_braced(MTs, Is), !, forall(( nth0(K, Is, item(_, V)), nth0(K, MTs, MT) ), cpp_item_at(V, cpp_narrow_list(MT, V))).
+cpp_narrow_list(T, init(Is)) :- Is = [item([field(_)|_], _)|_], cpp_narrow_designated(T, Is), !.
 cpp_narrow_list(T, V0) :- ( V0 \= init(_), \+ catch(ccl_const_eval(V0, _), _, fail), catch(( ccl_type_of(V0, ET), ET \== unknown, cpp_const_value(V0, I) ), _, fail), integer(I) -> V = cast(ET, int(I)) ; V = V0 ), cpp_narrow_item(T, V).   % a constexpr call's value
 cpp_static_inst_note(C, N, Name, T0, L) :- nb_getval('$cpp_in_lib', no), cpp_is_lazy(C), atom(Name), catch('$cpp_dmi_line'(C, N, L), _, fail), integer(L), L > 0,
     ( T0 = base(Q, _), memberchk(const, Q) -> ( catch('$cpp_sdef_out'(C, N), _, fail) -> K = now ; K = never ) ; K = late ), assertz('$cpp_static_inst'(Name, K)).
@@ -1837,6 +1838,9 @@ cpp_braced_args(N, ['$braced'(X)|Xs], As) :- !, ( cpp_braced_agg(N, [X|Xs]) -> f
 cpp_braced_args(N, [I], ['$paren_list'(TX, I)]) :- nonvar(I), I = init(_), nb_getval('$cpp_in_lib', no), nb_current('$cpp_class_ctx', C), atom(C), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(MT, N, _), Data),
     cpp_scalar_member_type(MT), \+ cpp_braced_unscalar(MT), ir_type_aka(MT, TX), !.
 cpp_braced_args(_, As, As).
+%% ... each item at the member that its designator names (1.6.279)
+cpp_narrow_designated(T, Is) :- catch(ccl_resolve_type(T, RT), _, fail), RT = base(_, [R]), compound(R), functor(R, F, 2), memberchk(F, [struct, union]), \+ ( cpp_class_of_type(T, C), \+ cpp_aggregate_class(C) ), ccl_members_of(RT, Ms),
+    forall(( member(item([field(N)], V), Is), memberchk(member(MT, N, _), Ms) ), cpp_item_at(V, cpp_narrow_list(MT, V))).
 %% ... each scalar's item of an aggregate's list is asked as a braced scalar's is (1.6.214; [dcl.init.list]/7): `R(int n) : p{n, 1.5} { }' over `struct P { char c; int k; };' built
 cpp_narrow_marked(MT, Is, Js) :- catch(ccl_resolve_type(MT, R), _, fail), R = arr(_, ET), !, ( ( member(item(D, _), Is), D \== [], D \== none ; Is = [item(_, V0)], compound(V0), functor(V0, F, _), memberchk(F, [str, wstr, u8str, u16str, u32str]) ) -> Js = Is ; findall(member(ET, e, none), member(_, Is), Ms), cpp_narrow_marks(Is, Ms, Js) ).
 cpp_narrow_marked(MT, Is, Js) :- ( catch(( ccl_resolve_type(MT, R), R = base(_, [struct(_, _)]), \+ ( cpp_class_of_type(MT, C), \+ cpp_aggregate_class(C) ), \+ ( member(item(D, _), Is), D \== [], D \== none ), ccl_members_of(R, Ms) ), _, fail) -> cpp_narrow_marks(Is, Ms, Js) ; Js = Is ).
