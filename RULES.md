@@ -18480,6 +18480,28 @@ is in `test/cpp/run/`.
   with its conversion functions' notes. The notes of candidates that misfit alike stand by the arguments that each is
   better at (`cpp_note_wins/3`). mm_be2.cpp, mm_bf1.cpp to mm_bf4.cpp, mm_bg1.cpp, mm_bg2.cpp, mm_bg4.cpp, mm_bg5.cpp.
   (1.6.251)
+- EVERY OVERLOAD SET OF THE PROGRAM'S IS RANKED AS A WHOLE FIRST (1.6.252; [over.match.best]/2; `cpp_lists_ranked/3`,
+  `cpp_member_lists/4`, `cpp_ctor_lists/3`): the functions, the instances of the templates that hold and the ellipses are
+  compared argument by argument, and one is called only where no other is better at an argument. `f(1, 2L)` over
+  `f(int &&, int)` and `f(const int &, long)` was the exact one's, each better at an argument, and a tie of templates has
+  each one's note with what it deduced (`cpp_lists_tie_notes/4`). Where a pair of conversions is not told -- a library's
+  class, a name of several functions -- the older roads stand. Of two references that bind one temporary the rvalue's is
+  better (`cpp_set_cmp/4`), a class's conversion to an object's pointer gives no function's, and a braced list whose
+  parameter is an ellipsis is `cannot pass initializer list to variadic function` (`cpp_ell_list_check/3`). mm_bh1.cpp,
+  mm_bh2.cpp, mm_bh4.cpp, mm_bh5.cpp. (1.6.252)
+- A LAMBDA THAT GIVES A REFERENCE, CALLED WHERE IT IS WRITTEN, IS THE OBJECT AND NO VALUE (1.6.252; [expr.call]/14,
+  [expr.cond]/7; `cpp_own_prvalue/2`, library(ccl_ir)'s `ir_cond_arm/1`): `S a = c ? [](S &x) -> S & { return x; }(s) :
+  mk(2);` took s's bytes with no copy, and both were destroyed; two such arms, or one beside an object, are a place that a
+  reference binds and an assignment writes. mm_ca3.cpp, mm_ca5.cpp, mm_ca6.cpp. (1.6.252)
+- WHAT THE WHOLE LISTS OVER 1.6.250 SHOWED (1.6.252; each a valid program that a step since 1.6.238 refused): a global
+  lambda that returns a lambda stopped the compiler in an ISO mode, the warnings' mark of the inner one left in the words
+  (`wx_lam_place/0`); a braced list for `const char *const (&rows)[N]`, whose elements are const pointers, was no list
+  that the parameter takes (`cpp_list_const/1`); an unnamed bit-field took an item of a list's rank; and a library's class
+  that a class's own words name, `std::coroutine_handle<promise_type>`, was no parameter that takes its value -- such a
+  misfit is the older roads' to tell (`cpp_list_lib_type/1`). The notes: `take the address of the argument with &` is said
+  of no pointer and of no reference that is not to const (`cpp_cand_fix/5`), a const array deduces its type without the
+  const, and a member that is not const has its note beside the const ones. mm_cb1.cpp to mm_cb3.cpp, mm_ci1.cpp,
+  mm_ci2.cpp. (1.6.252)
 - TIES AND THE ELLIPSIS (1.6.247; [over.ics.rank], [temp.func.order]; `cpp_twins_alike/2`, `cpp_core_kind/3`,
   `cpp_tie_type/2`, `cpp_past_ellipsis/3`): a value's parameter and a `T &&` one rank alike, `f(int)` beside `f(int &&)`, and
   so do `f(T)` and `f(T &&)` of two templates, over an lvalue too; an `int &&` stands among the arithmetic conversions; two
@@ -36167,15 +36189,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   given to one of another is taken with no word.
 ### C++ language
 
-- OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 TO 1.6.251 LEAVE: `f(1, 2L)` over `f(int &&, int)` and `f(const int &, long)`
-  takes the exact one, where each is better at an argument; braced arguments of a set with a library's class are ranked by the
-  older roads; `K k{{1, 2}};` of `K(int, int)`, which clang++ refuses, is built as `K k{1, 2}`; a braced item of a class's list
+- OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 TO 1.6.252 LEAVE: a set with a library's class is ranked by the older
+  roads; `F f('c')` of `F(const S &)` and `F(...)`, which ties with F's own move, takes the first; `K k{{1, 2}};` of `K(int, int)`, which clang++ refuses, is built as `K k{1, 2}`; a braced item of a class's list
   that narrows has no `changes value` word beside its error; and `h(q)` over `h(int *)` and `h(double *)` of a class with
   `template <class T> operator T *()`, ambiguous, takes one.
-- VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: a lambda that gives `S &`, called where it is written as an arm
-  beside a value, `c ? [](S &x) -> S & { return x; }(s) : mk(2)`, is not copied; `static_cast<S>(cmk(1))` of a `const S
-  cmk(int)` stays const to the overloads; and a conditional of a const value and a value that is not is moved from where
-  clang++ copies it.
+- VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: `static_cast<S>(cmk(1))` of a `const S cmk(int)` stays const to the
+  overloads, and `static_cast<const S>(mk(1))` is not const to them; and a conditional of a const value and a value that is
+  not is moved from where clang++ copies it.
 - A REFERENCE OVER A CONDITIONAL OF TWO CASTS TO A REFERENCE (found at 1.6.245): `S &&r = c ? static_cast<S &&>(mk(1)) :
   static_cast<S &&>(q);` ends the arm's value with the statement; clang++ keeps it for r's life.
 - A CHAINED COMPARISON'S MACRO IN C++ (found by 1.6.205's probe): `NQ(a, b)` over `#define NQ(a, b) (a < b < 3)` is

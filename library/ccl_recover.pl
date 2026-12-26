@@ -2459,7 +2459,7 @@ cpp_rc_unpacked([P0|Ps0], K, B, [P|Ps]) :- cpp_subst(P0, B, P), cpp_rc_unpacked(
 %% ... the qualifiers of a call's deduction ([temp.deduct.call]/2, /3; 1.6.249): none at the top of a value's, and of a reference's the const that the argument has: `could not match
 %% 'Vt<T>' against 'S'' of a `const Vt<T> &' and an S that is not const
 cpp_rc_call_quals(no, P0, A0, P, A) :- !, cpp_rc_unqual_top(P0, P), cpp_rc_unqual_top(A0, A).
-cpp_rc_call_quals(_, base(Q, S), A, base(Q1, S), A) :- is_list(Q), memberchk(const, Q), \+ cpp_type_const(A), !, ccl_delete_one(Q, const, Q1).
+cpp_rc_call_quals(_, base(Q, S), A, base(Q1, S), A) :- is_list(Q), memberchk(const, Q), \+ cpp_list_const(A), !, ccl_delete_one(Q, const, Q1).
 cpp_rc_call_quals(_, P, A, P, A).
 %% what the arguments deduce, by the forms T, T &, const T & and a pointer to a deduced type: the first conflict, the first argument that
 %% is no pointer for one, the first parameter that none names; fails where another form is among them, or where all is deduced

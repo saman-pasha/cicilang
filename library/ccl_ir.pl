@@ -9534,6 +9534,7 @@ ir_lvalue_form(E) :- ir_effect_lvalue(E).   % ... AND A PLACE THAT AN EFFECT MAK
 %% `T &f()' bound a temporary copy of the object, and a pointer to it pointed into a dead slot -- <regex>'s sub_match
 %% chose its `first' so and crashed
 ir_cond_arm(X) :- ir_lvalue_form(X), !.
+ir_cond_arm(stmt_expr(block(Is))) :- append(_, [expr(_, E)], Is), nonvar(E), E = call(_, _), !, ir_cond_arm(E).   % a lambda's reference, called where it is written (1.6.252)
 ir_cond_arm(X) :- X = call(_, _), ir_ref_result(X, []), !.
 ir_cond_arm(call(id(F), _)) :- atom(F), ccl_declared(F, fn(R0, _, _)), once(ccl_resolve_type(R0, R)), ir_ref_type(R), !.
 ir_cond_arm(cast(T, _)) :- ir_ref_type(T), !.
