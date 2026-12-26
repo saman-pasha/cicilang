@@ -574,6 +574,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.255 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES 3,300 random structs on three targets and 400 random programs beside clang, eleven broken copies; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.256 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the eighteen programs of the whole lists that 1.6.252 to 1.6.255 had wrong, 141 related lines, nine broken copies; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.257 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the run programs' eight wrong ones, 100 random programs of the rarer arithmetic types and 24 of ordinary C++ beside clang, six broken copies; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.258 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the 86 lines of the lists over lambdas, the 32 run programs with a capture-default, four broken copies; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -45850,3 +45851,18 @@ first, whichever stage brought it to main. This stage holds what area gave:
 What was seen of it: PROBES the run programs' eight wrong ones, 100 random programs of the rarer arithmetic types and 24
 of ordinary C++ beside clang, six broken copies. No gate, no broken copy and no chain ran over it, so nothing here is
 claimed GREEN; they run once, over the finished list.
+
+## 1.6.258 — the Not done list, a stage
+
+**1.6.258: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. a closure's members in clang's order, and a lambda's conditional of two arithmetic types
+
+What was seen of it: PROBES the 86 lines of the lists over lambdas, the 32 run programs with a capture-default, four
+broken copies. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once, over
+the finished list.
