@@ -2025,10 +2025,10 @@ ccl_members_layout_([member(T, N, W0)|Ms], Bit0, Al0, acc(Seen, EE0, Pk, All), L
         ;   Seen1 = Seen ),
         Lays = [lay(N, T, Off, none)|Lays1]
     ;   ccl_bit_width(W0, W), Seen1 = Seen, EE1 = EE0,
-        (   W =:= 0 -> ( ccl_packed_field(Pk, T1) -> Bit1 = Bit0, Al1 = Al0 ; ccl_round_up(Bit0, ABits, Bit1), ( ccl_zero_width_aligns -> Al1 is max(Al0, A) ; Al1 = Al0 ) ), Lays = Lays1
-        ;   ( ccl_packed_field(Pk, T1) -> Start = Bit0 ; (Bit0 mod ABits) + W > S * 8 -> ccl_round_up(Bit0, ABits, Start) ; Start = Bit0 ),   % past its TYPE'S SIZE from its alignment's boundary (clang's LayoutBitField): under #pragma pack(N) the alignment is N (1.6.82), else its own
-            UnitStart is (Start // ABits) * ABits, Off is UnitStart // 8, BOff is Start - UnitStart,
-            Bit1 is Start + W, Al1 is max(Al0, A),
+        ccl_bit_place(Pk, T1, N, W, S, Bit0, Start, FA), Al1 is max(Al0, FA),
+        (   W =:= 0 -> Bit1 = Start, Lays = Lays1
+        ;   UnitStart is (Start // ABits) * ABits, Off is UnitStart // 8, BOff is Start - UnitStart,
+            Bit1 is Start + W,
             Lays = [lay(N, T, Off, bits(BOff, W, S))|Lays1] ) ),
     ccl_empty_bases_at(All, N, Bit1, Al1, Seen1, EE1, Seen2, EE2, Al2, Lays1, Lays2),   % the empty bases after this one (0.235)
     ccl_members_layout_(Ms, Bit1, Al2, acc(Seen2, EE2, Pk, All), Lays2, Bits, Al, EE).
@@ -2049,6 +2049,15 @@ ccl_nonpod_field(base(Q, [K])) :- ( K = struct(_, Ms) ; K = union(_, Ms) ), !, M
 ccl_packed_align(T, A) :- ( T = base(Q, _) ; T = ptr(Q, _) ), !, ccl_q_align(Q, 1, A).
 ccl_packed_align(arr(_, E), A) :- !, ( ccl_resolve_type(E, E1) -> ccl_packed_align(E1, A) ; A = 1 ).
 ccl_packed_align(_, 1).
+%% A BIT-FIELD'S FIRST BIT AND THE ALIGNMENT THAT IT GIVES ITS RECORD (1.6.255; clang's LayoutBitField): its type's alignment, or what its own `aligned' says; `packed' takes the type's
+%% away but where the width is zero, and `#pragma pack(N)' caps it there alone and never moves a field. One that would cross its type's size starts at its alignment, one of a width of zero ends the
+%% unit, one with an `aligned' of its own starts there. An unnamed one gives the record no alignment, but on AArch64's Linux. `struct { short a : 9; char : 0; char b : 4; }
+%% __attribute__((packed))' had b in a's byte, and `struct { long long : 6; short f : 9; }' was 8 bytes for clang's 2
+ccl_bit_place(_, _, _, W, S, Bit0, Start, FA) :- W > S * 8, !, ( W >= 64 -> FA = 8 ; W >= 32 -> FA = 4 ; W >= 16 -> FA = 2 ; FA = 1 ), B is FA * 8, ccl_round_up(Bit0, B, Start).   % ... past its type's bits (C++'s; the ABI's 2.4), as the largest integer type of no more bits, whatever the packing
+ccl_bit_place(Pk, T1, N, W, S, Bit0, Start, FA) :- ( ( T1 = base(Q, _) ; T1 = ptr(Q, _) ) -> true ; Q = [] ), ( T1 = base(_, Sp) -> T2 = base([], Sp) ; T2 = T1 ), ccl_size_align(T2, _, NA), ccl_q_align(Q, 0, X), ( ccl_packed_field(Pk, T1) -> P = yes ; P = no ),
+    ( Pk = pack(K), W > 0 -> Cap = K ; Cap = 0 ), ( P == yes, W > 0 -> A1 = X ; A1 is max(NA, X) ), ( Cap =:= 0 -> A2 is max(1, A1) ; P == yes -> A2 is min(max(NA, X), Cap) ; A2 is min(A1, Cap) ), B is A2 * 8,
+    ( W =:= 0 -> ccl_round_up(Bit0, B, Start) ; Pk \= pack(_), \+ ( P == yes, X =:= 0 ), (Bit0 mod B) + W > S * 8 -> ccl_round_up(Bit0, B, Start) ; X > 0, ( Cap =:= 0 ; X =< Cap ) -> XB is X * 8, ccl_round_up(Bit0, XB, Start) ; Start = Bit0 ),
+    ( N == anon, \+ ccl_zero_width_aligns -> FA = 1 ; FA = A2 ).
 ccl_packed_field(packed, _) :- !.
 ccl_packed_field(_, T1) :- ( T1 = base(Q, _) ; T1 = ptr(Q, _) ), memberchk(packed, Q), !.
 ccl_empty_tag(base(_, [struct(Tag, _)]), Tag) :- !.
@@ -2138,9 +2147,9 @@ ccl_union_layout(Ms, S0, Al0, N, Al) :- ccl_ms_packing(Ms, Pk), ( ccl_ms_record(
 ccl_union_layout_([], _, S, Al, N, Al) :- ccl_round_up(S, Al, N).
 ccl_union_layout_([member(T, _, W)|Ms], ms(Pk), S0, Al0, N, Al) :- !, ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0),   % (1.6.196)
     ( \+ ccl_plain_width(W), ccl_bit_width(W, BW) -> ( BW =:= 0 -> SM = 1 ; SM = S ), A = 1 ; SM = S, ccl_member_align(Pk, T1, A0, A) ), S1 is max(S0, SM), Al1 is max(Al0, A), ccl_union_layout_(Ms, ms(Pk), S1, Al1, N, Al).
-ccl_union_layout_([member(T, _, W)|Ms], Pk, S0, Al0, N, Al) :-
-    ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0), !, ccl_member_align(Pk, T1, A0, A),   % ONE answer (0.201): the clause below skipped a member it had laid, and backtracking gave a union of four bytes the data sizes 1 and 0
-    ( Pk == packed, \+ ccl_plain_width(W), ccl_bit_width(W, BW) -> SM is (BW + 7) // 8 ; SM = S ),
+ccl_union_layout_([member(T, F, W)|Ms], Pk, S0, Al0, N, Al) :-
+    ccl_resolve_type(T, T1), ccl_size_align(T1, S, A0), !,   % ONE answer (0.201): the clause below skipped a member it had laid, and backtracking gave a union of four bytes the data sizes 1 and 0
+    ( \+ ccl_plain_width(W), ccl_bit_width(W, BW) -> ccl_bit_place(Pk, T1, F, BW, S, 0, _, A), SM is (BW + 7) // 8 ; ccl_member_align(Pk, T1, A0, A), SM = S ),   % (a bit-field's bytes alone, and an unnamed one's alignment none, 1.6.255)
     S1 is max(S0, SM), Al1 is max(Al0, A), ccl_union_layout_(Ms, Pk, S1, Al1, N, Al).
 ccl_union_layout_([_|Ms], Pk, S0, Al0, N, Al) :- ccl_union_layout_(Ms, Pk, S0, Al0, N, Al).      % the data members alone, as above
 ccl_round_up(X, A, Y) :- Y is ((X + A - 1) // A) * A.

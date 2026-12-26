@@ -18495,7 +18495,10 @@ is in `test/cpp/run/`.
   that the program cannot see are none of the set (`cpp_std_unseen/2`); a constructor of the class itself stands before an
   inherited one of its parameters (`cpp_own_first/4`); and a set with a function of clang's `enable_if` goes by the older roads,
   which read the condition. 1.6.252 refused each of these. mm_bh1.cpp, mm_bh2.cpp, mm_bh4.cpp, mm_bh5.cpp, mm_dd1.cpp,
-  mm_fb1.cpp, ptrrank1.cpp, stdname1.cpp, enif1.cpp, enif6.cpp, ownctor1.cpp, classrank1.cpp. (1.6.252 to 1.6.254)
+  mm_fb1.cpp, ptrrank1.cpp, stdname1.cpp, enif1.cpp, enif6.cpp, ownctor1.cpp, classrank1.cpp. References to arrays go by the
+  older roads, which read the bounds; an unnamed struct is told by its members, and an enumeration by its name, though its
+  object's declaration defines it (`cpp_set_class/2`, `cpp_set_rank_/6`; 1.6.255, seven programs of the lists). anonname3.cpp,
+  arrref1.cpp, autoenum1.cpp. (1.6.252 to 1.6.255)
 - A LAMBDA THAT GIVES A REFERENCE, CALLED WHERE IT IS WRITTEN, IS THE OBJECT AND NO VALUE (1.6.252; [expr.call]/14,
   [expr.cond]/7; `cpp_own_prvalue/2`, library(ccl_ir)'s `ir_cond_arm/1`): `S a = c ? [](S &x) -> S & { return x; }(s) :
   mk(2);` took s's bytes with no copy, and both were destroyed; two such arms, or one beside an object, are a place that a
@@ -21874,6 +21877,16 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `struct W { W(); char c; [[no_unique_address]] E a, b; }; struct Z : W { char m; };`, had m over them, at 1 for 3
   (`ccl_part_size/2`, `ccl_empties_end/2`; the lowering's packed shape of such a base in a constant by the same size).
   `nvtail1.cpp` to `nvtail6.cpp`. (1.6.214)
+- A BIT-FIELD'S FIRST BIT AND THE ALIGNMENT THAT IT GIVES ITS RECORD ARE CLANG'S (1.6.255; the Itanium ABI 2.4 II.1a, clang's
+  LayoutBitField; `ccl_bit_place/8`, asked by the struct's walk and by a union's): the alignment is the type's, or what the
+  field's own `aligned` says; `packed` takes the type's away but where the width is zero; `#pragma pack(N)` caps it and moves no
+  field to a new unit; an `aligned` of its own starts the field there; an unnamed field gives its record no alignment but on
+  AArch64's Linux; and a C++ field past its type's bits lies as the largest integer type of no more bits, whatever the packing.
+  Six faults of sizes and places, each a wrong value beside code that clang built: `struct { short a : 9; char : 0; char b : 4; }
+  __attribute__((packed))` had b in a's byte, `struct { long long : 6; short f : 9; }` was 8 bytes for 2, a packed union took its
+  unnamed field's whole type. An attribute after an unnamed field's width was a syntax error (`ccl_member_declarator//4`). Held to
+  clang over 3,300 random structs on x86-64, AArch64's Linux and Apple's arm64, and 400 random programs that store in them.
+  mm_hb1.c, mm_hb2.cpp. (1.6.255)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
 - The cleanups of a function's landing pads are one chain (1.6.237; clang's cleanup blocks): each pending destructor or defer is a block, which the
