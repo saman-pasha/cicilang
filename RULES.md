@@ -11749,6 +11749,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   by-value class parameter (`cpp_copies_`), a `return`, a local from a prvalue of its class (no constructor looked
   for), a closure built member by member. Why: destroyed at both ends, a temporary double-freed (`bag.cpp`) and
   over-counted (`counter.cpp`). (0.62, 0.66, 0.101)
+- ... AND SO IS A COMMA'S RIGHT VALUE (1.6.242; [expr.comma]/1, [class.copy.elision]/1; `cpp_temp_elide/2`, the lowering's
+  `ir_init/3`, `ir_arg_in_place/4` and `return`): `T t = (g(), c ? T(1) : T(2));` destroyed the temporary and the object
+  that its bytes had made, one buffer twice, and `T t = (g(), mk(42));` copied the object by its bytes, so that one which
+  holds its own address, a list's sentinel, named a dead one; each with no word. A conditional that a function returns
+  after a comma is built in the result too. mm_tmp_cm1.cpp, mm_tmp_cm2.cpp, mm_tmp_cm6.cpp. (1.6.242)
 - A local array of objects is constructed element by element in order -- from its item, a prvalue of the class
   BEING the element (C++17's elision), else value-initialized through the default constructor -- and destroyed in
   reverse by one defer at the scope's end (`cpp_decl_pieces`' array clause, `cpp_elems_from/8`, `cpp_elem_from/6`,
@@ -11785,6 +11790,9 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `rvalue reference to type 'int' cannot bind to lvalue of type 'int'` refused them. `tempmembers.cpp`,
   `condmembers.cpp`.
   (1.6.149, 1.6.150)
+- ... AND ITS DESTRUCTOR WAITS FROM ITS CONSTRUCTION ON (1.6.242; [except.ctor]/3; the local declaration's pieces): `const
+  T &c = P(T(9), T(5)).a;` over a constructor that throws ran the destructor of P over bytes that no constructor had
+  made, with no word. mm_tmp_tr6.cpp, mm_objexpr13.cpp, mm_objexpr18.cpp. (1.6.242)
 - ... AND ONE OF A CALL ON ANOTHER (1.6.214): in `x.up().rev().k` the second value, whose call stands after the first one's
   temporary in a comma, was never destroyed, with no word. `tmpchain1.cpp`, `tmpchain2.cpp`. (1.6.214)
 - THE VALUE OF A CALL THROUGH A POINTER TO MEMBER FUNCTION IS A TEMPORARY AS ANY CALL'S ([class.temporary]/4;
@@ -14226,6 +14234,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   conversions never destroyed the call's value, and whatever it held leaked, with no word. A condition's conversion to
   bool and a switch's to its integer are of the condition's full-expression (`cpp_expr_or_cond/3`), so its temporaries
   end before the branch, the body and the next pass. Fixtures `optemp1.cpp` to `optemp5.cpp`. (1.6.214)
+- ... AND SO IS THE VALUE OF A CALL ON SUCH A ONE, AND A CONDITIONAL OF ONE CALL'S VALUE (1.6.242; [class.temporary]/4;
+  `cpp_object_held/2`'s clauses of a comma and of a conditional, `cpp_temp_call/3`): `mk(1).dup() + mk(2)`, `-x.f()`,
+  `*x.f()`, `x.f()[3]` and `if (x.f())` over a member operator or a conversion never destroyed the value of the last
+  call, with no word; `mk(1).dup()(3)` was `no matching function for call to object of type 'T'`, and `(c ? T(37) :
+  mk(8)).dup()`, its member and an operator over it `not lowered yet: lvalue(cond(...))`. mm_tmp_tr1.cpp,
+  mm_tmp_tr4.cpp, mm_tmp_cn1.cpp, mm_objexpr7.cpp. (1.6.242)
 - A MEMBER'S DEFAULT ARGUMENT FOR A REFERENCE IS JUDGED AT THE MEMBER'S LINE, each member's of the class
   ([dcl.fct.default]/5, [dcl.init.ref]/5): `S(int &r = 5) {}` and `int f(double &r = gi);` in one class are two errors
   of clang++, each with its parameter's note, where the first alone was said and its note stood at the class's line
@@ -25877,6 +25891,9 @@ in the first topic (The ccllib gate).
   literal, in C++ also through the copy that the call makes. And a conditional of two struct parameters is no static storage
   (`ck_return_static/1`): what the result held was read after its owner's free with no word. `test/c/safe/record_cond_param.c`,
   `record_tied_freed.c`; `test/c/group207/R/mm_tiedrec.c`, `mm_dense17.cpp`. (1.6.232)
+- An object that a constructor of C++ makes out of what is no new memory is no new memory (1.6.242; `ck_made_object/1`): `T
+  t = c ? mk(42) : T(58);` over a class with a plain pointer was `no owner behind: 't'`, where either arm alone was
+  taken. mm_ownmix.cpp. (1.6.242)
 - A struct parameter taken by value holds the caller's borrow where the function's result has a tie (1.6.236; `ck_param_owners/2`,
   `ck_param_places/3`): each plain pointer in it is a borrow of the parameter by its own key, `m.n`, `m.in.n`, so a store into one replaces it alone.
   `struct L f(struct L l, struct L m) tie l { return m; }` was taken, where the same of two pointers is `value not within its tie`.
