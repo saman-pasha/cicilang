@@ -112,4 +112,8 @@ COPIES = [
  ('M124', 'library/ccl_ir.pl', 'ir_stmt_(return(L, comma(A, B))) :- ccl_lang(cpp),', 'ir_stmt_(return(L, comma(A, B))) :- fail, ccl_lang(cpp),', ['tmp_cm2.cpp'], "a returned comma's right value built in the result"),
  ('M125', 'library/ccl_check.pl', ', \\+ ck_tied_record(V), \\+ ck_made_object(V).', ', \\+ ck_tied_record(V).', ['ownmix.cpp'], 'an object that a constructor makes is no new memory'),
  ('M126', 'library/ccl_cpp_stmt.pl', 'cpp_byval_arg_(comma(I, A0), Dtor, comma(I, A)) :- !,', 'cpp_byval_arg_(comma(I, A0), Dtor, comma(I, A)) :- fail, !,', ['tmp_cm6.cpp'], "a comma's right value for a parameter by value"),
+ ('M127', 'library/ccl_ir.pl', "ir_block(L), ( nb_current('$ir_dead', yes) -> true ; ccl_nm_put(", 'ir_block(L), ( fail -> true ; ccl_nm_put(', ['uwdead.cpp'], "a dropped branch's cleanup blocks are none of the function's"),
+ ('M128', 'library/ccl_cpp_deduce.pl', '( Q = noexcept(_) -> cpp_subst(Q, B, Q1) ; Q1 = Q )', 'Q1 = Q', ['nxpiece.cpp'], "a constructor template's noexcept under its instance's parameters"),
+ ('M129', 'library/ccl_cpp_expr.pl', "'$cpp_mt'(C, ctor, _, ctor(_, Qs, _, _, _)), memberchk(noexcept(_), Qs), !,\n    catch(", "'$cpp_mt'(C, ctor, _, ctor(_, Qs, _, _, _)), memberchk(noexcept(_), Qs), fail, !,\n    catch(", ['nxctmpl.cpp'], "noexcept of a constructor template's instance"),
+ ('M130', 'library/ccl_cpp_expr.pl', 'cpp_nx_throwing(_, call(F, As)) :- F = tmpl(_, _), nb_getval', 'cpp_nx_throwing(_, call(F, As)) :- fail, F = tmpl(_, _), nb_getval', ['nxctmpl.cpp'], "noexcept of a template-id's construction"),
 ]
