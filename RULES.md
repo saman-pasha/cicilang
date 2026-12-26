@@ -12624,8 +12624,29 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_temporary/4`): `f(static_cast<R>(get(3)))` over a reference parameter never destroyed the call's object, and `f(R(get(6)))` moved it
   and destroyed two, each with no word and in every version. `castown1.cpp`. A FUNCTION'S CONST VALUE CAST SO IS NOT CONST (1.6.273;
   `cpp_const_shed/3`): `k(static_cast<S>(cmk(1)))` over `const S cmk(int)` took `k(const T &&)` and `S(cmk(1)).f()` the const `f`,
-  with no word; it is a temporary of the class, which the elisions take for the object that it makes. `cs1.cpp`.
-  (0.201, 1.6.196, 1.6.273)
+  with no word; it is a temporary of the class, which the elisions take for the object that it makes. `cs1.cpp`. AND
+  A VALUE CAST TO ITS CONST CLASS IS CONST (1.6.274; `cpp_const_xvalue/2` over that temporary): `k(static_cast<const S>(mk(1)))`
+  took `k(T &&)`. `lt_x1.cpp`. (0.201, 1.6.196, 1.6.273, 1.6.274)
+- WHAT A FULL EXPRESSION AND A REFERENCE KEEP (1.6.274; [class.temporary]/4, /6; `cpp_cond_exts/3`, `cpp_decls_apart/2`,
+  `cpp_new_held/3`): each temporary that an arm of a reference's conditional makes, reached through a cast to a reference, a
+  member or an element, lives as long as the reference, by the flag that says that it was made: `S &&r = c ? static_cast<S
+  &&>(mk(1)) : static_cast<S &&>(q);` named a dead object with no word (an arm that is a value is elided into the reference's
+  object, `cpp_ext_temp/5`). Each declarator of a declaration is a full expression of its own, `int a = k(mk(1)), b =
+  k(mk(2));`. The items of an array new's braces are parts of the new-expression, so their temporaries end with it.
+  `lt_x1.cpp`. (1.6.274)
+- A SCALAR'S OR A PLAIN STRUCT'S CONDITIONAL OF AN LVALUE AND AN XVALUE IS A VALUE (1.6.274; [expr.cond]/4, /7;
+  `cpp_cond_copy_arm/5`): `const int &j = c ? mk(2).v : q.v;` is a copy of `q.v`; it named `q.v` itself, and a later `q.v =
+  5` changed j, with no word and in every version. `cd_m1.cpp`. (1.6.274)
+- THE ROWS OF AN ARRAY NEW OVER A CLASS (1.6.274; [dcl.init.aggr]/5, /16; `cpp_new_flat/3`): `new T[2][2]{{1, 2}, {3}}` and `new
+  T[3][2]{1, 2, 3}` fill the rest of a row with empty braces and take elided braces, which were `not lowered yet:
+  new_array_of_arrays`; a row of too many items is `excess elements in array initializer`. AND A CLASS THAT A TYPEDEF OF AN
+  ARRAY OR OF A POINTER DEFINES, `typedef struct T { T(int = 7); ~T(); } R[2], *P;`, is the class and then the typedefs by its name
+  (`cpp_td_apart/3`), in a file, a namespace and a block; it was `not lowered yet: class('T')`. `na_a1.cpp`, `na_w1.cpp`,
+  `td_a1.cpp`. (1.6.274)
+- TWO NAMESPACES' CLASSES OF ONE NAME, A BASE'S INITIALIZER AND TEMPLATE ARGUMENTS (1.6.274; `cpp_rename_names/3`, `'$cpp_ns_td'/1`): `struct
+  D : S { D(int a) : S(a) {} };` in a namespace beside another namespace's S was `type 'c0::S' is not a direct or virtual base
+  of 'D'`, and `same<decltype(pk().v), int>::v` asked the other namespace's `pk`; both are valid programs. A base that a typedef
+  of the namespace names is one too. `ns_k1.cpp`. (1.6.274)
 - A return of a conditional over class arms returns each arm on its own ([class.copy.elision]; `cpp_stmt_(return)`).
   Why: `value_or` copied the lvalue arm bitwise. (0.82)
 - A class value converts through its conversion operator where a scalar or another class is wanted (`cpp_conv_to`):
@@ -36473,20 +36494,15 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 ### C++ language
 
 - OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 TO 1.6.252 LEAVE: a set with a library's class is ranked by the older
-  roads; `F f('c')` of `F(const S &)` and `F(...)`, which ties with F's own move, takes the first; `K k{{1, 2}};` of `K(int, int)`, which clang++ refuses, is built as `K k{1, 2}`; a braced item of a class's list
+  roads; `F f('c')` of `F(const S &)` and `F(...)`, which ties with F's own move, takes the first; a braced item of a class's list
   that narrows has no `changes value` word beside its error; and `h(q)` over `h(int *)` and `h(double *)` of a class with
-  `template <class T> operator T *()`, ambiguous, takes one; `f1({2.5})` over `f1(EC)` and `template <class T> f1(T)`,
+  `template <class T> operator T *()`, ambiguous, is refused with other words; `f1({2.5})` over `f1(EC)` and `template <class T> f1(T)`,
   which makes f1 of its own move, is refused; `f0(2.5)` over `f0(const S &)` and `f0(...)`, ambiguous by f0's own copy
   through its ellipsis, takes the first; and an instance's `va_start` of a reference has no `-Wvarargs`.
-- VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: `static_cast<S>(cmk(1))` of a `const S cmk(int)` stays const to the
-  overloads, and `static_cast<const S>(mk(1))` is not const to them; and a conditional of a const value and a value that is
-  not is moved from where clang++ copies it.
 - `n::zz(&ar);` OF A NAME THAT n HAS NOT keeps `no member named`, where clang++ says `no type named` and `declaration of reference variable
   'ar' requires an initializer` (1.6.257's rule does a name, `*p` and `p[0]`, in a namespace's path and, since 1.6.259, a class's).
-- A BRACED ARRAY NEW'S TEMPORARIES (found by 1.6.256's random programs): in `new T[3]{g(T(1)), g(T(5))}` each item's temporaries end
-  after that item, where clang++ ends them with the whole expression, after the last element. The values are right.
-- A REFERENCE OVER A CONDITIONAL OF TWO CASTS TO A REFERENCE (found at 1.6.245): `S &&r = c ? static_cast<S &&>(mk(1)) :
-  static_cast<S &&>(q);` ends the arm's value with the statement; clang++ keeps it for r's life.
+- A BRACED ARRAY NEW WHOSE ITEM THROWS (1.6.274): the elements that were made are destroyed before the temporaries of the items that
+  came before, where clang++ destroys the thrown item's temporary first. The same objects are destroyed.
 - A CHAINED COMPARISON'S MACRO IN C++ (found by 1.6.205's probe): `NQ(a, b)` over `#define NQ(a, b) (a < b < 3)` is
   clang++'s error with the note `expanded from macro 'NQ'`; the compiler says the error with no note, since C++'s word
   is the reader's candidate (`ccl_chained_cmp/5`), which names a line alone. C's, read from the tokens, has it.

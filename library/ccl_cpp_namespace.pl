@@ -15,7 +15,7 @@ cpp_ns_resolve(Units000, Units) :-
     cpp_qual_members_in_ns(Units00, Units0a),  % a definition by a namespace-qualified name is moved into its namespace first (0.166, below)
     cpp_anon_reopen_units(Units0a, Units0b),   % a namespace's unnamed namespace's directive in the namespace's later blocks too (1.6.165, below)
     cpp_ns_declarators_units(Units0b, Units0), % each declarator of a declaration is a declaration of its own (1.6.172, below)
-    cpp_reset('$cpp_ns_own'/1), cpp_reset('$cpp_ns_tag'/1),
+    cpp_reset('$cpp_ns_own'/1), cpp_reset('$cpp_ns_tag'/1), cpp_reset('$cpp_ns_td'/1),
     findall(F, ( member(unit(Is), Units0), cpp_own_flat([], Is, F) ), Fs), append(Fs, Flat0), ccl_flat_quals(Flat0, Flat),   % a qualified declarator's namespace is the item's (ccl_flat_quals)
     cpp_ns_members_note(Flat0), cpp_reset('$cpp_ns_path'/1), findall(NPx, ( member(in(Px, _), Flat0), Px \== c, cpp_ns_named_path(Px, NPx0), append(NPx, _, NPx0), NPx \== [] ), NPs0), sort(NPs0, NPs), forall(member(NPx1, NPs), assertz('$cpp_ns_path'(NPx1))),
     findall(S, ( member(in(P0, _), Flat0), P0 \== c, member(S, P0), atom(S) ; member(unit(Is1), Units0), cpp_ns_blocks(Is1, S) ), NsL0), sort(NsL0, NsL), cpp_reset('$cpp_ns_names'/1), assertz('$cpp_ns_names'(NsL)),
@@ -36,7 +36,7 @@ cpp_ns_resolve(Units000, Units) :-
     ->  cpp_nd_units(Flat, Units0, Units)
     ;   ( nb_current('$cpp_trace', yes) -> cpp_trace(ns_collisions(Qs)) ; true ),   % before cpp_register_units has set the trace global
         forall(( member(q(Ns, N, _), Qs), Ns \== bare ), ( atomic_list_concat([Ns, '.', N], K), assertz('$cpp_ns_own'(K)) )),
-        forall(( member(q(Ns, N, NP), Qs), Ns \== bare, member(in(TP, TI), Flat), cpp_ns_tag_item(TI, N), cpp_ns_named_path(TP, NP) ), ( atomic_list_concat([Ns, '.', N], K), assertz('$cpp_ns_tag'(K)) )),   % the keys that a class or an enumeration has, which an elaborated name finds (cpp_rename_names/3)
+        forall(( member(q(Ns, N, NP), Qs), Ns \== bare, member(in(TP, TI), Flat), ( cpp_ns_tag_item(TI, N), Kd = tag ; TI = typedef(_, TVs), member(var(N1, _, _), TVs), N1 == N, Kd = td ), cpp_ns_named_path(TP, NP) ), ( atomic_list_concat([Ns, '.', N], K), ( Kd == tag -> assertz('$cpp_ns_tag'(K)) ; assertz('$cpp_ns_td'(K)) ) )),   % the keys that a class or an enumeration has, which an elaborated name finds (cpp_rename_names/3)
         cpp_ns_classes_note(Flat), nb_setval('$cpp_nsrw_at', none), nb_setval('$cpp_ns_bared', no), cpp_ns_rewrite_units(Units0, Qs, Units1), nb_setval('$cpp_nsrw_at', none), cpp_nd_units(Flat, Units1, Units),
         ccl_scope_init, forall(member(unit(Is1), Units), ccl_items_note_program(Is1)) ).
 %% A CLASS OR A TYPEDEF OF A NAMESPACE THAT HAS THE NAME OF A NAMESPACE, ITS OWN THE FIRST (1.6.214; [basic.lookup.qual]/1: before `::' the namespace that the
@@ -594,12 +594,14 @@ cpp_rename_names(scoped([S0|P], X), Map, scoped([S|P], X)) :- cpp_rename_qualifi
 cpp_rename_names(scoped(P, X), Map, scoped(P1, X1)) :- memberchk('$deep'-yes, Map), !, cpp_rename_path(P, Map, P1), cpp_rename_last(X, Map, X1).   % a LOCAL CLASS's name (0.121) is renamed in the template arguments of a qualified name too: `std::vector<P>' (cpp_stmts)
 cpp_rename_names(scoped(P, X), Map, scoped(P1, X1)) :- is_list(P), cpp_anon_map(Map, AMap), AMap \== [], !, cpp_rename_path(P, AMap, P1), cpp_rename_last(X, AMap, X1).   % ... and an UNNAMED NAMESPACE's name (1.6.165): it is keyed by its path with no bare entry (cpp_anon_quals/3), so no later read finds it -- `T<X>::get()' and `T<&an>::get()' over an unnamed namespace's class and object made an instance over the bare name, `variable has incomplete type 'X'' and `use of undeclared identifier 'an''
 cpp_rename_names(scoped([S|P], X), Map, scoped(P1, X)) :- atom(S), memberchk('$nsp'(S)-P0, Map), !, append(P0, P, P1).   % a namespace that a using-directive brings (cpp_dir_spaces/3)
+cpp_rename_names(scoped(P, X), Map, scoped(P1, X1)) :- is_list(P), Map \== [], \+ nb_current('$cpp_in_lib', yes), ( X = tmpl(_, _) ; member(S1, P), nonvar(S1), S1 = tmpl(_, _) ), !, cpp_rename_targs(P, Map, P1), cpp_rename_targs([X], Map, [X1]).   % ... but the names in its template arguments are this place's (1.6.274): `same<decltype(pk().v), int>::v' beside another namespace's pk
 cpp_rename_names(scoped(P, X), _, scoped(P, X)) :- !.                                    % the rest of a qualified name is resolved where it is read (cpp_ns_key), never rewritten here
 cpp_rename_names(id(N), Map, id(K)) :- atom(N), memberchk(N-K, Map), !.
 cpp_rename_names(friend_class(N), Map, friend_class(K)) :- atom(N), memberchk(N-K, Map), catch('$cpp_ns_tag'(K), _, fail), !.   % `friend struct S;' and `template <class T> friend struct S;' name the namespace's own S ([namespace.memdef]/3): beside another namespace's, the key's class was no friend, `calling a private constructor'
 cpp_rename_names(typedef(N), Map, typedef(K)) :- atom(N), memberchk(N-K, Map), !.
 cpp_rename_names(tmpl(N, As), Map, tmpl(K, As1)) :- atom(N), memberchk(N-K, Map), !, cpp_rename_names(As, Map, As1).
 cpp_rename_names(base(Acc, N), Map, base(Acc, K)) :- cpp_base_access(Acc), atom(N), memberchk(N-K, Map), !.            % a BASE CLAUSE naming the colliding name (0.101): `struct D : Base' inside the deeper namespace is that namespace's Base
+cpp_rename_names(init(N, As), Map, init(K, As1)) :- atom(N), memberchk(N-K, Map), once(( catch('$cpp_ns_tag'(K), _, fail) ; catch('$cpp_ns_td'(K), _, fail) )), !, cpp_rename_names(As, Map, As1).   % ... AND ITS INITIALIZER (1.6.274): `struct D : S { D(int a) : S(a) {} };' beside another namespace's S was `type 'c0::S' is not a direct or virtual base of 'D''
 cpp_rename_names(base(Acc, virtual(N)), Map, base(Acc, virtual(K))) :- cpp_base_access(Acc), atom(N), memberchk(N-K, Map), !.
 cpp_rename_names(class(N, none), Map, class(K, none)) :- atom(N), memberchk('$deep'-yes, Map), memberchk(N-K, Map), !.   % ... `class U u;' of a local class (1.6.214)
 cpp_rename_names(E, Map, E1) :- functor(E, F, 2), memberchk(F, [struct, union, class, enum]), arg(2, E, none), arg(1, E, N), atom(N), memberchk(N-K, Map), ( memberchk('$deep'-yes, Map) -> true ; catch('$cpp_ns_tag'(K), _, fail) ), !, E1 =.. [F, K, none].   % a LOCAL struct or union named by its ELABORATED specifier, `struct P p' and `sizeof(union U)' (0.201), and a namespace's class or enumeration of a collided name (1.6.214; [basic.lookup.elab]/2, `$cpp_ns_tag'/1): `namespace n { struct T { long b; }; struct T t; }' beside a file's T was the file's, `no member named 'b''
@@ -610,6 +612,8 @@ cpp_rename_names(T, Map, T2) :- functor(T, F, _), memberchk(F, [function, method
     ;   As0 = As, T1 = T ),
     ( Map1 == [] -> T2 = T1 ; cpp_rename_list(As0, Map1, As1), T2 =.. [F|As1] ).
 cpp_rename_names(T, Map, T2) :- T =.. [F|As], cpp_rename_list(As, Map, As1), T2 =.. [F|As1].
+cpp_rename_targs([], _, []).
+cpp_rename_targs([S|Ss], Map, [S1|Ss1]) :- ( nonvar(S), S = tmpl(N, As) -> cpp_rename_names(As, Map, As1), S1 = tmpl(N, As1) ; S1 = S ), cpp_rename_targs(Ss, Map, Ss1).
 %% A DEPENDENT BASE'S MEMBER IS NO MEANING OF A TEMPLATE'S BARE NAME ([temp.dep]/3; 1.6.214): `int val = 50; int get(); template <class T> struct D : B<T> { int a() { return val + get();
 %% } };' over a B with a member val and a get() names the file's two, which were declared before it; each instance took the base's, with no word, since it asks its bases
 %% when they are known. The names that the template's own class and its bases that are not dependent do not have, that a dependent base has and that an enclosing

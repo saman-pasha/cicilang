@@ -195,6 +195,11 @@ cpp_cond_copy_arm(X, Other, Tx, X1, Tx1) :- nb_current('$cpp_temps', R), is_list
     (   catch(cpp_temporary(base(Qc, [typedef(C)]), C, [X], X0), E, ( nb_setval('$cpp_temps', R), throw(E) ))
     ->  nb_getval('$cpp_temps', Tn), nb_setval('$cpp_temps', R), X1 = X0, append(Tn, Tx, Tx1)
     ;   nb_setval('$cpp_temps', R), X1 = X, Tx1 = Tx ).
+%% ... AND A SCALAR'S OR A PLAIN STRUCT'S LVALUE BESIDE AN XVALUE IS ITS VALUE ([expr.cond]/4, /7; 1.6.274): `const int &j = c ? mk(2).v : q.v;' is a copy of q.v; it named q.v itself, and a
+%% later `q.v = 5' changed j with no word
+cpp_cond_copy_arm(X, Other, Tx, X1, Tx) :- nb_current('$cpp_in_lib', no), nonvar(X), nonvar(Other), cpp_class_glvalue(X), cpp_class_glvalue(Other), cpp_glvalue_kind(X, K), cpp_glvalue_kind(Other, KO), K \== KO,
+    catch(( cpp_arg_type(X, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, R1), cpp_strip_quals(T1, _, T) ), _, fail),
+    ( ( ccl_is_arith(R1) ; R1 = ptr(_, _) ) -> X1 = cast(T, X) ; cpp_plain_record(T1), ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), X1 = stmt_expr(block([declaration(0, none, T, [var(Tmp, T, X)]), expr(0, id(Tmp))])) ), !.
 cpp_cond_copy_arm(X, _, Tx, X, Tx).
 cpp_class_glvalue(X) :- ( cpp_lvalue(X) -> true ; cpp_xvalue_object(X) ).
 %% a glvalue's kind (1.6.245): a member of a call's value is an xvalue, which cpp_lvalue/1 takes as a place. `c ? mk(1).a : q' is a prvalue, made of the arm
@@ -1226,6 +1231,7 @@ cpp_class_prvalue_form(cond(_, A, B)) :- cpp_class_prvalue_form(A), cpp_class_pr
 cpp_plain_prvalue(X) :- nb_getval('$cpp_in_lib', no), ( X = call(_, _) ; X = compound_lit(_, _) ; X = braced_temp(_) ), ( cpp_deep_form(X, X1) -> true ; X1 = X ),   % by the function that the call chooses, which the written call shows not: `std::forward<alt &>(a)' is an lvalue ([forward]/2), and its member was an xvalue; `ov(p, 1.0)' of `P &ov(P &, int)' and `P ov(P &, double)' a prvalue
     catch(( cpp_arg_type(X1, T), T \== unknown, T \= ref(_, _), T \= rref(_, _), ccl_resolve_type(T, R), cpp_record_type(R) ), _, fail), \+ cpp_lvalue_deep(X1), !.   % ... by the call that it is written as (1.6.219): `rg.self().k' of an `Rg &self()' and `std::forward<S &>(s).k' are lvalues, whose objects are typed without their reference
 cpp_stmts(_, [], []).
+cpp_stmts(Ctx, ['$held'(L, E)|Ss], [expr(L, E1)|Ts]) :- !, cpp_expr(Ctx, E, E1), cpp_stmts(Ctx, Ss, Ts).   % an item of an array new's list (cpp_new_held/3)
 cpp_stmts(Ctx, ['$memberwise_assign'(S, K)|Ss], Ts) :- !, cpp_class_l(Ctx, cls(B, Data, _, _, _)), cpp_assign_part_stmts(Ctx, B, Data, K, S, As), append(As, Ss, Ss1), cpp_stmts(Ctx, Ss1, Ts).   % an assignment defaulted out of its class (1.6.214, cpp_ool_defaults/2)
 %% A BLOCK'S USING-DECLARATION HIDES THE CLASS'S MEMBER OF ITS NAME ([basic.lookup.unqual]/1, the innermost scope that has the name; 1.6.204):
 %% `void swap(T &o) { using std::swap; swap(b, o.b); }', the usual way to write a class's swap, was `too many arguments to function call,
@@ -1236,6 +1242,8 @@ cpp_stmts(Ctx, [U|Ss], Ts) :- U = using(_, name(scoped(P, N))), atom(N), Ctx \==
 cpp_stmts(Ctx, Ss, Out) :- cpp_rc_walks, Ss = [_|_], !, cpp_rc_stmts(Ctx, Ss, Out).
 %% A PLAIN RECORD'S MEMBERS IN A BLOCK (1.6.214): `struct Q { nosuch a; };' in a body was laid out with no word, where at file scope it is
 %% `unknown type name 'nosuch''; each member that names none is said, at its line
+%% EACH DECLARATOR IS A FULL EXPRESSION OF ITS OWN ([dcl.decl.general]/3, [class.temporary]/4; 1.6.274): `int a = k(mk(1)), b = k(mk(2));' kept the first's temporary to the end of the declaration
+cpp_stmts(Ctx, [declaration(L, Sto, B, Vs)|Ss], Ts) :- Vs = [_, _|_], nb_getval('$cpp_in_lib', no), Sto \== static, Sto \== extern, cpp_decls_apart(B, Vs), !, maplist(cpp_decl_alone(L, Sto, B), Vs, Ds), append(Ds, Ss, Ss1), cpp_stmts(Ctx, Ss1, Ts).
 cpp_stmts(Ctx, [S|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_block_record(S, L, Ms), cpp_members_own_names(Ms, Ex), cpp_decl_unknowns(L, Ms, Ex, Fs), Fs = [f(L1, W, _)|_], !,
     (   cpp_rc_on, nb_current('$cpp_rec', yes) -> findall(M, member(f(_, _, M), Fs), Bad), subtract(Ms, Bad, Ms1), cpp_subst_term(Ms, Ms1, S, S1),
         findall(expr(L2, '$refused'(K)), ( member(f(L2, W2, _), Fs), cpp_rc_err(error(not_lowered(W2), where(file, line(L2))), [], K) ), Rs), append(Rs, Ts1, Ts), cpp_stmts(Ctx, [S1|Ss], Ts1)
@@ -1251,6 +1259,7 @@ cpp_stmts(Ctx, [S|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_block_record(S, 
 %% unit, so half a dozen functions each declaring their own `_ValueType' leave one entry, another function's, whose
 %% own parameter is free: `__libcpp_is_trivially_relocatable<_ValueType>' was then keyed by the unresolved NAME.
 %% Substituted away, the name is gone and every later use is the concrete type this instance resolved it to.
+cpp_stmts(Ctx, [typedef(L, Vs)|Ss], Ts) :- nb_getval('$cpp_in_lib', no), cpp_td_apart(Vs, C, Vs1), !, cpp_stmts(Ctx, [declare(L, base([], [C])), typedef(L, Vs1)|Ss], Ts).   % (1.6.274)
 cpp_stmts(Ctx, [typedef(L, [var(N, base(Q, [C0]), I)|Vs])|Ss], Ts) :- nb_getval('$cpp_in_lib', no), atom(N),   % a record that holds a class's object is a class of the block, and a class's tag beside the typedef's name names it (1.6.219)
     ( cpp_sco_holding(C0, class(_, N0, _, Ms)) -> ( N0 == anon -> N1 = N ; N1 = N0 ), D = struct(N1, Ms) ; compound(C0), C0 = class(_, N1, _, _), atom(N1), N1 \== anon, D = C0 ), !,
     cpp_subst_term(C0, typedef(N1), [var(N, base(Q, [C0]), I)|Vs], Vs1), exclude(cpp_sco_self_td, Vs1, Vs2), ( Vs2 == [] -> Ss1 = Ss ; Ss1 = [typedef(L, Vs2)|Ss] ), cpp_stmts(Ctx, [declare(L, base([], [D]))|Ss1], Ts).
@@ -2121,7 +2130,10 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
             ; CpK == rref, nb_getval('$cpp_in_lib', no), catch(cpp_class_of_type_of(CpX, C0d), _, fail), C0d == C0, \+ cpp_lib_class(C0), catch(cpp_holds_owners(base([], [typedef(C0)])), _, fail) -> I1c = I1   % one that holds an owner is moved whole (cpp_deep_copied/1)
             ; cpp_dtor(C0, _) -> cpp_refuse(L, copy_of_a_class_with_destructor(C0)) ; I1c = I1 )
         ;   I1c = I1 ),
-        (   Sto \== static, Sto \== extern, cpp_member_ext(T, I1c, X, XT, XD, Pre, I3)   % ... AND ONE WHOSE MEMBER IT BINDS (1.6.149; [class.temporary]/6.1): `const int &r = lit(7).v;', the call's value a temporary of the statement since 1.6.149 (cpp_prvalue_temp/5), lives as long as the reference, its slot the scope's
+        (   Sto \== static, Sto \== extern, cpp_cond_exts(T, I1c, Es)   % ... AND EACH THAT AN ARM OF ITS CONDITIONAL MAKES (1.6.274, cpp_cond_exts/3), by its flag
+        ->  cpp_scope_end(L, N, LX), cpp_temp_decls(Es, EDs), findall(defer(L, [], block([ES])), ( member(Et, Es), cpp_temp_dtor(Et, ES0), ( ES0 = expr(_, EC) -> ES = expr(LX, EC) ; ES = ES0 ) ), EFs),
+            append([EDs, EFs, [declaration(L, Sto, B, [var(N, T, I1c)])|P1]], Pieces)
+        ;   Sto \== static, Sto \== extern, cpp_member_ext(T, I1c, X, XT, XD, Pre, I3)   % ... AND ONE WHOSE MEMBER IT BINDS (1.6.149; [class.temporary]/6.1): `const int &r = lit(7).v;', the call's value a temporary of the statement since 1.6.149 (cpp_prvalue_temp/5), lives as long as the reference, its slot the scope's
         ->  ccl_declare(X, XT), cpp_scope_end(L, N, LX),
             append([declaration(L, none, XT, [var(X, XT, none)])|Pre], [defer(L, [], block([expr(LX, call(id(XD), [addr(id(X))]))])), declaration(L, Sto, B, [var(N, T, I3)])|P1], Pieces)   % (its destructor waits from its construction on, 1.6.242: a constructor that threw left no object, and the destructor ran over its bytes, with no word)
         ;   Sto \== static, Sto \== extern, cpp_ext_temp(T, I1c, X, XT, XD)   % A TEMPORARY BOUND TO A NAMED REFERENCE LIVES AS LONG AS THE REFERENCE ([class.temporary]/6; 0.112): it is a hidden local `$ext_K', the prvalue elided into it, destroyed by a defer at the scope's end where the statement's end had destroyed it (`const Tag &a = Tag(1)' dangled) or nothing had (`Tag &&b = make(2)')
@@ -2580,6 +2592,21 @@ cpp_member_ext(T, M, X, XT, XD, [if(0, C, block(B1), block(B2))], M1) :- ( T = r
     exclude(cpp_ext_taken([Y1, Y2]), Ts, Ts1), nb_setval('$cpp_temps', Ts1), cpp_member_rebase(M, id(X), M1).   % (1.6.152): one object, each arm's construction into it
 cpp_member_ext(T, M, X, XT, XD, Pre, M1) :- ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_cast_of(M, stmt_expr(block(Is)), id(X), M1), is_list(Is), append(Pre, [expr(_, Last)], Is), nonvar(Last), Last = id(X), atom(X),   % ... AND ONE
     nb_current('$cpp_temps', Ts), is_list(Ts), select(tmp(X, XT, XD), Ts, Ts1), atom(XD), !, nb_setval('$cpp_temps', Ts1).   % CAST TO A REFERENCE (1.6.245): `S &&r = static_cast<S &&>(mk(3));' lives as long as r
+%% ... where one before the last may make an object, and the declaration defines no type and deduces none (cpp_stmts/3)
+cpp_decls_apart(base(_, Sp), Vs) :- is_list(Sp), \+ ( member(S, Sp), ( S == auto ; compound(S), arg(_, S, X), X = [_|_] ) ), append(Vs1, [_], Vs), member(var(_, _, I), Vs1), nonvar(I), ck_sub_term(C, I), compound(C), ( C = call(_, _) ; C = ccast(_, _, _) ; C = cast(_, _) ; C = braced_temp(_) ), !.
+cpp_decl_alone(L, Sto, B, V, declaration(L, Sto, B, [V])).
+%% THE TEMPORARIES THAT THE ARMS OF A REFERENCE'S CONDITIONAL MAKE LIVE AS LONG AS IT ([class.temporary]/6; 1.6.274): `S &&r = c ? static_cast<S &&>(mk(1)) : static_cast<S &&>(q);' and
+%% `const int &i = c ? mk(1).v : q.v;' ended the arm's value with the statement, and r named a dead object with no word. Each is taken out of the statement's list with the flag that says that it was made
+cpp_cond_exts(T, I, Es) :- ( T = ref(_, _) ; T = rref(_, _) ), nb_current('$cpp_temps', Ts), is_list(Ts), findall(X, cpp_arm_temp(I, value, X), Xs), Xs \== [], findall(tmp(X, XT, D), ( member(tmp(X, XT, D), Ts), memberchk(X, Xs) ), Es), member(tmp(_, _, D1), Es), nonvar(D1), D1 = flag(_, _), !,
+    exclude(cpp_ext_taken(Xs), Ts, Ts1), nb_setval('$cpp_temps', Ts1).
+%% ... reached through a cast to a reference, a member or an element, since an arm that is a value is elided into the reference's object (cpp_ext_temp/5)
+cpp_arm_temp(E, _, _) :- var(E), !, fail.
+cpp_arm_temp(cond(_, A, B), G, X) :- !, ( cpp_arm_temp(A, G, X) ; cpp_arm_temp(B, G, X) ).
+cpp_arm_temp(member(B, _), _, X) :- !, cpp_arm_temp(B, part, X).
+cpp_arm_temp(comma(_, B), G, X) :- !, cpp_arm_temp(B, G, X).
+cpp_arm_temp(stmt_expr(block(Is)), G, X) :- !, is_list(Is), append(_, [expr(_, B)], Is), cpp_arm_temp(B, G, X).
+cpp_arm_temp(E, _, X) :- ( E = ccast(_, T, B) ; E = cast(T, B) ), !, nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), cpp_arm_temp(B, part, X).
+cpp_arm_temp(id(X), part, X) :- atom(X).
 cpp_member_hoist(member(I, F), comma(S, member(M, F))) :- nonvar(I), ( I = comma(S, M) -> true ; cpp_member_hoist(I, comma(S, M)) ), !.
 cpp_ref_cast_of(M, X, Y, M1) :- ( M = ccast(K, T, A), M1 = ccast(K, T, B) ; M = cast(T, A), M1 = cast(T, B) ), !, nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), ( nonvar(A), ( A = ccast(_, _, _) ; A = cast(_, _) ) -> cpp_ref_cast_of(A, X, Y, B) ; A = X, B = Y ).
 cpp_member_rebase(member(B0, F), New, member(B1, F)) :- !, cpp_member_rebase(B0, New, B1).                                                       % which binds the temporary's member

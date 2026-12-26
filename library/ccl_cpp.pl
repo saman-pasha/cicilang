@@ -376,6 +376,8 @@ cpp_sco_items([declaration(L, Sto, B, Vs)|Is], [declare(L, base([], [C])), decla
     is_list(Vs), Vs \== [], !, cpp_sco_tag(K, N, E), cpp_subst_term(C, E, B, B1), cpp_subst_term(C, E, Vs, Vs1),
     cpp_sco_types(Vs1),
     cpp_sco_items(Is, Js).
+%% A CLASS THAT A TYPEDEF OF AN ARRAY OR OF A POINTER DEFINES (1.6.274), `typedef struct T { T(int = 7); ~T(); } R[2];': the class first, then the typedefs by its name; it was `not lowered yet: class('T')'
+cpp_sco_items([typedef(L, Vs)|Is], Js) :- cpp_td_apart(Vs, C, Vs1), !, cpp_sco_items([declare(L, base([], [C])), typedef(L, Vs1)|Is], Js).
 cpp_sco_items([typedef(L, [var(N, base([], [C0]), I)|Vs])|Is], Js) :- compound(C0), atom(N), ( C0 \= struct(anon, _), cpp_sco_holding(C0, C1) -> true ; C0 = struct(N8, _), atom(N8), cpp_sco_body(C0, C1) ), C1 = class(_, _, _, _), !,   % ... AND A TYPEDEF'S UNNAMED STRUCT THAT HOLDS A CLASS WITH A MEMBER FUNCTION (1.6.196): `typedef struct { struct { int a; int f(); } in; } T;' was `no_member(f, ...)'
     cpp_subst_term(C0, C1, Vs, Vs1), cpp_sco_items([typedef(L, [var(N, base([], [C1]), I)|Vs1])|Is], Js).
 %% ... AND ONE OF A TAG WITH AN ARRAY WHOSE BOUND IS A FUNCTION'S CALL (1.6.214): the tag's definition first, as a class's (cpp_late_bounds/1): `typedef struct T1 { int a[f(2)]; } T1;' had
@@ -407,6 +409,7 @@ cpp_sco_types(Vs) :- findall(N-T, ( member(var(N, T, _), Vs), atom(N) ), NTs), c
 cpp_sco_anon(L, Sto, Q, C0, C, Vs, Is, Js) :-
     cpp_subst_term(C0, C, Vs, [V1|Vs1]), arg(1, C, CK), arg(2, C, CN), cpp_sco_tag(CK, CN, CE), cpp_subst_term(C, CE, Vs1, Vs2), cpp_sco_types(Vs2), findall(declaration(L, Sto, base(Q, [CE]), [V2]), member(V2, Vs2), Ds), append(Ds, Is, Is1),   % each other object a declaration of its own, whose initializer sees the first's type
     cpp_sco_items([declaration(L, Sto, base(Q, [C]), [V1])|Is1], Js).
+cpp_td_apart([var(N, T, I)|Vs], C, Vs1) :- nonvar(T), T \= base(_, _), ck_sub_term(C, T), compound(C), C = class(_, N1, _, Ms), is_list(Ms), atom(N1), N1 \== anon, !, cpp_subst_term(C, typedef(N1), [var(N, T, I)|Vs], Vs1).
 %% ... a local class of a function's body, at any depth of its blocks (1.6.108)
 cpp_sco_local(X, X) :- \+ compound(X), !.
 cpp_sco_local(declare(L, base(Q, [C0])), declare(L, base(Q, [C]))) :- cpp_sco_body(C0, C), !.
