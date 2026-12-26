@@ -7471,7 +7471,7 @@ ir_step(E, Op, When, Slot, V, T, LL) :- ir_void_place(E), ( ir_void_expr(E) -> i
     ir_lit_target(E, step(Op)), ir_c_placed(E), ( ir_c_record(E) -> true ; ir_c_unconst(E) ), ir_lval(E, Slot, T, LL), ir_arr_target(T, step(Op)),   % the place taken ONCE, as a compound assignment's (0.112)
     ( ( ir_named_ll(LL) ; ir_vec_ll(LL) ) -> ( ir_vec_ll(LL), ir_vec_typed(E, T1, _) -> ir_type_aka(T1, A) ; ir_type_text(T, A) ), ir_fail(step_record(Op, A)) ; true ),   % `sp++' over a record, and a vector (1.6.196: it stepped the lanes) (1.6.1, ir_record_expr/2's words); in C++ too (1.6.130), where a plain struct's postfix step reached LLVM's parser
     ir_step_(Slot, Op, When, V, T, LL).
-ir_step_(Slot, Op, When, V, T, LL) :- atom(Slot), ir_atomic_q(T), ir_int_ll(LL), !,   % `x++' on an `_Atomic' object: one atomicrmw (0.99)
+ir_step_(Slot, Op0, When, V, T, LL) :- atom(Slot), ir_atomic_q(T), ir_int_ll(LL), !, ir_step_op(T, Op0, Op),   % `x++' on an `_Atomic' object: one atomicrmw (0.99)
     ir_fresh(Old), ir_ins([Old, ' = atomicrmw ', Op, ' ptr ', Slot, ', ', LL, ' 1 seq_cst']), ( When == pre -> ir_fresh(V), ir_ins([V, ' = ', Op, ' ', LL, ' ', Old, ', 1']) ; V = Old ).
 ir_step_(Slot, Op, When, V, T, LL) :- atom(Slot), ir_atomic_q(T), memberchk(LL, [float, double, half, fp128]), !,   % ... and on an `_Atomic' FLOATING object, `atomicrmw fadd' or `fsub' of one, as clang's (0.206): it was a load and a store
     ir_rmw_fp(LL, Op, F), ir_fp_const(1.0, LL, One), ir_fresh(Old), ir_ins([Old, ' = atomicrmw ', F, ' ptr ', Slot, ', ', LL, ' ', One, ' seq_cst']),
@@ -7485,7 +7485,7 @@ ir_step_(Slot, Op, When, V, T, LL) :-
 %% the int's sum converted back, 6.3.1.3/3): `short s = SHRT_MAX; s++' is -32768, which `add nsw i16' made undefined; under
 %% -ftrapv it traps not, as clang's, where an int's step does (ir_overflow_ins/6)
 ir_step_new(Op, T, LL, Cur, New) :- nb_current('$san', on), san_step(Op, T, LL, Cur, New), !.
-ir_step_new(Op, T, LL, Cur, New) :- ir_traps(T, LL), \+ ir_step_wraps(T, LL), !, ( Op == add -> ir_overflow_ins(sadd, 0, LL, Cur, 1, New) ; ir_overflow_ins(ssub, 21, LL, Cur, 1, New) ).
+ir_step_new(Op, T, LL, Cur, New) :- ir_traps(T, LL), \+ ir_step_wraps(T, LL), ir_step_op(T, Op, Op), !, ( Op == add -> ir_overflow_ins(sadd, 0, LL, Cur, 1, New) ; ir_overflow_ins(ssub, 21, LL, Cur, 1, New) ).
 ir_step_new(Op, T, LL, Cur, New) :-
     ir_fresh(New),
     (   ccl_decimal_kind(T, K) -> ( Op == add -> DOp = '+' ; DOp = '-' ), ir_dec_one(K, One), ir_dec_arith_into(DOp, K, LL, Cur, One, New)   % a decimal steps by its one (0.129)
@@ -7494,9 +7494,13 @@ ir_step_new(Op, T, LL, Cur, New) :-
     ;   ir_complex_ll(LL) -> ir_complex_elem(LL, EL), ir_complex_parts(Cur, LL, R0, _), ( ir_fp_ll(EL) -> ( Op == add -> F = fadd ; F = fsub ), ir_fp_const(1.0, EL, One) ; F = Op, One = 1 ),   % GNU's step of a complex: its real part's (1.6.196); it was `add nsw { double, double }'
             ir_fop(F, EL, R0, One, R1), ir_ins([New, ' = insertvalue ', LL, ' ', Cur, ', ', EL, ' ', R1, ', 0'])
     ;   ir_fp_ll(LL) -> ( Op == add -> F = fadd ; F = fsub ), ir_fp_const(1.0, LL, One), ir_ins([New, ' = ', F, ' ', LL, ' ', Cur, ', ', One])
+    ;   ir_step_op(T, Op, BOp), BOp \== Op -> ir_ins([New, ' = ', BOp, ' ', LL, ' ', Cur, ', 1'])
     ;   ir_nsw(T), \+ ir_step_wraps(T, LL) -> ir_ins([New, ' = ', Op, ' nsw ', LL, ' ', Cur, ', 1'])
     ;   ir_ins([New, ' = ', Op, ' ', LL, ' ', Cur, ', 1']) ).
 
+%% ... A _Bool'S STEP IS A TRUTH VALUE (1.6.254; C17 6.5.2.4/2, 6.3.1.2): `b++' makes it 1 and `b--' the other one, 0 - 1 being no zero; each was the byte's own step, so
+%% `b++; b++' left 2 in the object and `b--' of a zero 255
+ir_step_op(T, Op, BOp) :- ( catch(ccl_resolve_type(T, R), _, fail), ir_bool_type(R) -> ( Op == add -> BOp = or ; BOp = xor ) ; BOp = Op ).
 ir_step_wraps(T, LL) :- ir_bits(LL, N), N < 32, \+ ( ccl_resolve_type(T, base(_, S)), memberchk(bitint(_), S) ).
 
 %% ---- own arrays: the drains the source did not write ---------------------------------------

@@ -1041,7 +1041,7 @@ ccl_int_rank(T, Rank, Unsigned) :-
     ; ccl_count(long, S, 2) -> Rank = 5 ; memberchk(long, S) -> Rank = 4 ; memberchk(short, S) -> Rank = 2 ; memberchk(char16_t, S) -> Rank = 2
     ; memberchk(char, S) -> Rank = 1 ; memberchk(char8_t, S) -> Rank = 1 ; memberchk('_Bool', S) -> Rank = 0 ; memberchk(bool, S) -> Rank = 0 ; Rank = 3 ).
 ccl_bitint_width(E, W) :- ( ccl_const_eval(E, W0) -> W = W0 ; W = 32 ).
-ccl_bitint_rank(W, R) :- ( W =< 8 -> R = 0.5 ; W =< 16 -> R = 1.5 ; W =< 32 -> R = 2.5 ; W =< 64 -> R = 3.5 ; R = 5.5 ).
+ccl_bitint_rank(W, R) :- ( W =< 8 -> R0 = 0 ; W =< 16 -> R0 = 1 ; W =< 32 -> R0 = 2 ; W =< 64 -> R0 = 3 ; W =< 128 -> R0 = 5 ; R0 = 6 ), R is R0 + 0.1 + W / 100000000.   % (two of one standard width by their own, 1.6.254)
 ccl_is_bitint(T) :- ccl_resolve_type(T, base(_, S)), memberchk(bitint(_), S), !.
 ccl_count(_, [], 0).
 ccl_count(X, [Y|T], N) :- ccl_count(X, T, N0), ( X == Y -> N is N0 + 1 ; N = N0 ).
@@ -1104,8 +1104,13 @@ ccl_usual_(A, B, T) :-
     ;   ccl_is_float(B) -> T = B
     ;   ccl_is_integer(A), ccl_is_integer(B) ->
             ccl_promote(A, PA), ccl_promote(B, PB), ccl_int_rank(PA, RA, UA), ccl_int_rank(PB, RB, UB),
-            ( RA > RB -> T = PA ; RB > RA -> T = PB ; UA == true -> T = PA ; UB == true -> T = PB ; T = PA )
+            ( RA > RB -> ccl_usual_wide(PA, UA, PB, UB, T) ; RB > RA -> ccl_usual_wide(PB, UB, PA, UA, T) ; UA == true -> T = PA ; UB == true -> T = PB ; T = PA )
     ;   T = unknown ).
+%% ... the operand of the greater rank decides, but a signed one that holds not every value of the other's unsigned type gives its own unsigned one (1.6.254; C17 6.3.1.8/1,
+%% [expr.arith.conv]/1.4.5): a `long long' beside an `unsigned long', each of 64 bits, is an unsigned long long. It was a long long, and `ll < ul', `ll % ul' and `(ll | ul) >> 1' of a
+%% negative ll another value, with no word
+ccl_usual_wide(PA, UA, PB, UB, T) :- ( UA \== true, UB == true, ccl_int_width(PA, WA), ccl_int_width(PB, WB), WA =< WB, ccl_resolve_type(PA, base(_, S)) -> T = base([], [unsigned|S]) ; T = PA ).
+ccl_int_width(T, W) :- ccl_resolve_type(T, base(_, S)), ( memberchk(bitint(E), S) -> ccl_bitint_width(E, W) ; ccl_size_of(T, N), W is N * 8 ).
 %% `__builtin_add_overflow(a, b, &r)' and kin, the lowering's exact arithmetic with a bool for `did not fit'
 ccl_decimal_usual(A, B, T) :- ( ccl_decimal_kind(A, KA) -> true ; KA = 0 ), ( ccl_decimal_kind(B, KB) -> true ; KB = 0 ), K is max(KA, KB), ccl_decimal_type(K, T).
 ccl_overflow_builtin('__builtin_add_overflow', add).  ccl_overflow_builtin('__builtin_sub_overflow', sub).  ccl_overflow_builtin('__builtin_mul_overflow', mul).
