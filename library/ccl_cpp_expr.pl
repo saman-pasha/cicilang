@@ -1734,7 +1734,11 @@ cpp_nx_throwing(Ctx, call(id(F), As)) :- As \== [], atom(F), \+ cpp_local(F), \+
     cpp_nx_instance_params(Ctx, call(id(F), As), Ps0), cpp_nx_args_init_throw(Ps0, As), !.
 %% ... OF THE OVERLOAD THAT THE CALL TAKES, where the declarations of a constructor's count and of a member function's name differ (1.6.238; [expr.unary.noexcept]/3):
 %% `noexcept(v.a(1))' over `void a() noexcept; void a(int);' was true, and `noexcept(A(1))' over `A(int) noexcept; A(double);' false
-cpp_nx_throwing(Ctx, call(F, As)) :- As \== [], nb_getval('$cpp_in_lib', no), ( F = scoped(_, _) -> cpp_nx_scoped_type(F, T) ; F = id(N), cpp_nx_class_named(N, T) ), cpp_class_of_type(T, C), cpp_nx_ctor_mixed(C, As), cpp_nx_taken(Ctx, call(F, As), V), !, V == throws.
+cpp_nx_throwing(Ctx, call(F, As)) :- As \== [], nb_getval('$cpp_in_lib', no), cpp_nx_class_called(F, C), cpp_nx_ctor_mixed(C, As), cpp_nx_taken(Ctx, call(F, As), V), !, V == throws.
+%% ... a constructor template's by the instance that the call takes (1.6.244): `noexcept(P(1))' over `template <class U> P(U) noexcept(sizeof(U) == 1)' was true
+cpp_nx_throwing(Ctx, call(F, As)) :- As \== [], nb_getval('$cpp_in_lib', no), cpp_nx_class_called(F, C), '$cpp_mt'(C, ctor, _, ctor(_, Qs, _, _, _)), memberchk(noexcept(_), Qs), !,
+    catch(cpp_unevaluated(cpp_expr(Ctx, call(F, As), D)), _, fail), cpp_nx_call(D, call(id(I), _)), atom(I), cpp_nx_member_symbol(I, C), '$cpp_nxdef'(I, _, _, _), !, cpp_nx_named_value(I, false).
+cpp_nx_throwing(_, call(F, As)) :- F = tmpl(_, _), nb_getval('$cpp_in_lib', no), cpp_nx_class_called(F, C), \+ ( As \== [], cpp_aggregate_class(C) ), cpp_nx_arg_values(As, ATs), !, \+ cpp_nothrow_q(cpp_nothrow_ctor(base([], [typedef(C)]), ATs)).   % (a template-id's, `noexcept(P<S>(1))')
 cpp_nx_throwing(Ctx, call(F, As)) :- nb_getval('$cpp_in_lib', no), cpp_nx_callee_class(Ctx, F, C, M),
     cpp_nx_method_quals(C, M, QL), cpp_nx_mixed(QL), cpp_nx_taken(Ctx, call(F, As), V), !, V == throws.
 cpp_nx_throwing(_, call(id(C), As)) :- cpp_nx_class_named(C, T), cpp_nx_arg_values(As, ATs), \+ cpp_nothrow_q(cpp_nothrow_ctor(T, ATs)), !.
@@ -1784,6 +1788,7 @@ cpp_nx_member_symbol(F, C) :- atom(F), atomic_list_concat(Ns, '.', F), append(Cs
 %% the class and the name of a member function's callee, `o.f' and `p->f'
 cpp_nx_callee_class(_, member(O, M), C, M) :- atom(M), ( cpp_class_of_type_of(O, C) -> true ; cpp_nx_value_class(O, C) ).
 cpp_nx_callee_class(Ctx, arrow(O, M), C, M) :- atom(M), ( ( O == this ; O == id(this) ) -> cpp_nx_class_now(Ctx, C), atom(C) ; ccl_type_of(O, T), ccl_unref(T, ptr(_, PT)), cpp_class_of_type(PT, C) ).
+cpp_nx_class_called(F, C) :- ( F = scoped(_, _) -> cpp_nx_scoped_type(F, T) ; F = tmpl(N0, _) -> atom(N0), \+ ccl_fn_template(N0), once(catch(cpp_class_template(N0, _, declare(_, base(_, [class(_, _, _, _)]))), _, fail)), catch(cpp_type(base([], [typedef(F)]), T), _, fail) ; F = id(N), cpp_nx_class_named(N, T) ), cpp_class_of_type(T, C), !.
 cpp_nx_mixed(QL) :- member(q(K, Qs, Ps), QL), cpp_qs_nothrow(K, Qs, Ps), !, member(q(K1, Qs1, Ps1), QL), \+ cpp_qs_nothrow(K1, Qs1, Ps1), !.
 cpp_nx_ctor_mixed(C, As) :- length(As, N), cpp_class(C, cls(_, _, Ms, _, _, _)),
     findall(q(C, Qs, Ps), ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_arity(Ps, Min, Max), N >= Min, ( Max == any -> true ; N =< Max ) ), QL), cpp_nx_mixed(QL).
