@@ -656,3 +656,16 @@ mended|f|mm_on3.c|
 mended|f|mm_on4.c|
 mended|r|mm_sse.c|-w -I.
 mended|r|mm_sse.cpp|-w -I.
+mended|r|mm_pb1.cpp|-w -std=c++17
+mended|r|mm_pb3.cpp|-w -std=c++17
+mended|w|mm_pb2.cpp|-w -std=c++17
+mended|r|mm_2pa1.cpp|-w -std=c++17
+mended|r|mm_pc1.cpp|-w -std=c++17
+mended|r|mm_pc2.cpp|-w -std=c++17
+mended|r|mm_qx3.cpp|-w -std=c++17
+mended|r|mm_qx5.cpp|-w -std=c++17
+mended|r|mm_qx6.cpp|-w -std=c++17
+mended|w|mm_ce1.cpp|-std=c++17
+mended|w|mm_pd2.cpp|-std=c++17
+mended|r|mm_ce2.cpp|-w -std=c++17
+mended|r|mm_pd1.cpp|-w -std=c++17

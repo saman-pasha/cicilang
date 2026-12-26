@@ -1040,7 +1040,7 @@ cpp_member_spec_fault(_, _, Bs, Ms, Lm, W) :- member(method(Lm, Sp, _, M, _, _, 
 cpp_member_spec_fault(_, C, Bs, Ms, Lm, pure_nonvirtual(M)) :- member(dtor(Lm, Sp, pure), Ms), integer(Lm), is_list(Sp), \+ memberchk(virtual, Sp), \+ cpp_base_virtual(Bs, '$dtor'), cpp_class_bare_name(C, C1), atom_concat('~', C1, M).
 cpp_member_spec_fault(_, C, Bs, Ms, Lm, W) :- member(dtor(Lm, Sp, _), Ms), integer(Lm), is_list(Sp), \+ cpp_base_virtual(Bs, '$dtor'),   % ... a destructor's (1.6.214)
     ( memberchk(override, Sp) -> ( memberchk(virtual, Sp) -> dr_class_plain(C, C1), atom_concat('~', C1, M), W = override_none(M) ; W = override_nonvirtual ) ; memberchk(final, Sp), \+ memberchk(virtual, Sp), W = final_nonvirtual ).
-cpp_member_spec_fault(_, C, Bs, Ms, Lm, W) :- member(method(Lm, Sp, Ret, M, Ps, V, _), Ms), atom(M), integer(Lm), memberchk(override, Sp), cpp_base_virtual(Bs, M), cpp_override_hides(Bs, M, Sp, V, Ps),
+cpp_member_spec_fault(_, C, Bs, Ms, Lm, W) :- member(method(Lm, Sp, Ret, M, Ps, V, _), Ms), atom(M), integer(Lm), memberchk(override, Sp), cpp_base_virtual(Bs, M), cpp_with_bases(C, Bs, cpp_override_hides(C, Bs, M, Sp, V, Ps)),
     ( memberchk(virtual, Sp) -> W = override_none(M) ; ( catch(cpp_hides_notes(C, Bs, M, sig(C, Ps, Sp, Ret), Ns), _, fail) -> true ; Ns = [] ), ( Ns = [_, _|_] -> W0 = override_hides(s) ; W0 = override_hides ), cpp_noted(W0, Ns, W) ).
 cpp_member_spec_fault(_, C, Bs, Ms, Lm, W) :- member(method(Lm, Sp, Ret, M, Ps, V, _), Ms), integer(Lm), M \= operator(conv(_)), cpp_covariant_fault(C, Bs, M, Sp, Ret, Ps, V, W).
 cpp_member_spec_fault(_, _, _, Ms, Lm, abstract_param(C)) :- member(method(Lm, _, _, _, Ps, _, Body), Ms), integer(Lm), Body \== none, Body \== pure, is_list(Ps), member(param(T, _), Ps), cpp_abstract_var(T, abstract_var(C)).
@@ -1361,8 +1361,8 @@ cpp_dmi_line(_, N, L0, L) :- findall(X, ( member(P, ['{', ':']), cpp_dmi_tok_lin
 cpp_dmi_tok_line(Ps, L0, L) :- nb_getval('$ccl_src_file', F), catch(dr_en_toks(F, Ts), _, fail), append(Ps, _, Qs), append(_, Qs, Ts), integer(L), L >= L0, !.
 %% ... an override whose result is neither the overridden function's nor a pointer or a reference to a class
 cpp_override_result(C, Bs, M, Sp, Ps, V, R, said(['virtual function \'', M, '\' has a different return type (\'', TA, '\') than the function it overrides (which has return type \'', TB, '\')']), gnotes([n(line(LB), ['overridden virtual function is here'])])) :-
-    catch(cpp_in_class(C, cpp_slot_key_of(M, Sp, Ps, V, K0)), _, fail), member(base(_, B0), Bs), cpp_base_known(B0, B), cpp_overridden(B, M, K0, LB, B1, R1),
-    catch(( cpp_in_class(C, cpp_type(R, T0)), ccl_resolve_type(T0, T) ), _, fail), catch(( cpp_in_class(B1, cpp_type(R1, T10)), ccl_resolve_type(T10, T1) ), _, fail), \+ ( cpp_class_pointee(T), cpp_class_pointee(T1) ),
+    catch(cpp_with_bases(C, Bs, ( cpp_in_class(C, cpp_slot_key_of(M, Sp, Ps, V, K0)), cpp_in_class(C, cpp_type(R, T0)), ccl_resolve_type(T0, T) )), _, fail), member(base(_, B0), Bs), cpp_base_known(B0, B), cpp_overridden(B, M, K0, LB, B1, R1),
+    catch(( cpp_in_class(B1, cpp_type(R1, T10)), ccl_resolve_type(T10, T1) ), _, fail), \+ ( cpp_class_pointee(T), cpp_class_pointee(T1) ),
     ccl_type_canon(T, K), ccl_type_canon(T1, K1), K \== K1, \+ ( member(X, [T, T1]), ck_sub_term(A, X), A == auto ), ir_type_aka(T0, TA), ir_type_aka(T10, TB), TA \== TB, !.   % (GCC's `unavailable' on one of them is no part of its type)
 cpp_class_pointee(T) :- ( T = ptr(_, X) ; T = ref(_, X) ; T = rref(_, X) ), ( cpp_record_type(X) -> true ; cpp_result_tag(X, Y), catch(ir_cpp_incomplete_name(Y), _, fail) ), !.   % (one declared alone too)
 %% ... the function that it overrides, by its slot: of the nearest class that declares one
@@ -1440,9 +1440,14 @@ cpp_last_scope([], _, Ds, Ds).
 cpp_last_scope([X|Cs], D, Ds0, Ds) :- ( X =:= 0'< -> D1 is D + 1 ; X =:= 0'> -> D1 is D - 1 ; D1 = D ), ( X =:= 0':, D =:= 0 -> Ds1 = Cs ; Ds1 = Ds0 ), cpp_last_scope(Cs, D1, Ds1, Ds).
 %% ... an `override' whose bases' virtuals of the name all take other parameters: clang++'s `non-virtual member function
 %% marked 'override' hides virtual member function'; parameters that do not resolve are not compared; other qualifiers too (1.6.214)
-cpp_override_hides(Bs, M, Sp, V, Ps) :- catch(cpp_plain_params(Ps, Ps1), _, fail), cpp_slot_quals(Sp, V, Cq),
+cpp_override_hides(C, Bs, M, Sp, V, Ps) :- ( nb_current('$cpp_class_ctx', Cx), Cx \== none -> D = Cx ; D = C ), catch(cpp_in_class(D, cpp_plain_params(Ps, Ps1)), _, fail), cpp_slot_quals(Sp, V, Cq),
     findall(K-SPs, ( member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B), cpp_virtual_slot(B, M, K, SPs, []) ), L),
     L \== [], forall(member(K-SPs, L), \+ ( cpp_slot_has_quals(M, K, Cq), cpp_params_agree(Ps1, SPs) )).
+%% ... the class's bases in scope, whose types the parameters may name before the class has its record (1.6.264; cpp_base_scope/2): `int_type overflow(int_type) override' over a
+%% std::basic_streambuf<char>, and one over a class of the program's between them
+cpp_with_bases(C, Bs, G) :- ( nb_current('$cpp_class_ctx', Cx), atom(Cx), Cx \== none -> Cs = [Cx, C] ; Cs = [C] ),
+    findall(D-B, ( member(D, Cs), member(base(_, B0), Bs), ( B0 = virtual(B1) -> true ; B1 = B0 ), catch(cpp_base_name(B1, B), _, fail), atom(B) ), Ps), ( nb_current('$cpp_reg_base', R0) -> true ; R0 = [] ), append(Ps, R0, R), nb_setval('$cpp_reg_base', R),
+    ( catch(G, E, ( nb_setval('$cpp_reg_base', R0), throw(E) )) -> nb_setval('$cpp_reg_base', R0) ; nb_setval('$cpp_reg_base', R0), fail ).
 %% ... with clang's note of each virtual function that it hides, and of what makes the two differ (1.6.214; Sema::NoteHiddenVirtualMethods)
 cpp_hides_notes(C, Bs, M, Sig, Ns) :- ensure_loaded(library(ccl_wextra)), findall(H, ( member(base(_, B0), Bs), atom(B0), cpp_base_key(B0, B), wx_hidden_in(B, M, Sig, 8, Hs), member(H, Hs) ), Hs0), wx_uniq(Hs0, Hs1), C \== none,
     findall(n(in(B, L), [T]), ( member(h(B, L, Ps, Qs, Ret), Hs1), integer(L), dr_class_spelled(B, BS), wx_sig_diff(sig(B, Ps, Qs, Ret), Sig, DT), atomic_list_concat(['hidden overloaded virtual function \'', BS, '::', M, '\' declared here', DT], T) ), Ns).
@@ -1453,7 +1458,7 @@ cpp_base_key(B0, B) :- ( catch(cpp_class_item_name(B0, B1), _, fail) -> B = B1 ;
 %% ... AND AN OVERRIDE'S RESULT IS THE OVERRIDDEN FUNCTION'S, OR A POINTER OR A REFERENCE TO A CLASS DERIVED FROM ITS (1.6.214; [class.virtual]/8; clang's CheckOverridingFunctionReturnType):
 %% `double g()' over `virtual int g()', `D *f() override' of a D that is no B's, incomplete, ambiguous, of a private base or of more qualifiers over `virtual B *f()', a class template's instance over its
 %% own parameter among them (`struct Num : Node<Num>'), built with no word in every version
-cpp_covariant_fault(C, Bs, M, Sp, Ret, Ps, V, W) :- \+ memberchk(static, Sp), \+ ccl_mentions_auto(Ret), catch(cpp_in_class(C, ( cpp_slot_key_of(M, Sp, Ps, V, K0), cpp_type(Ret, R1) )), _, fail),
+cpp_covariant_fault(C, Bs, M, Sp, Ret, Ps, V, W) :- \+ memberchk(static, Sp), \+ ccl_mentions_auto(Ret), catch(cpp_with_bases(C, Bs, cpp_in_class(C, ( cpp_slot_key_of(M, Sp, Ps, V, K0), cpp_type(Ret, R1) ))), _, fail),
     member(base(_, B0), Bs), ( B0 = virtual(B1) -> true ; B1 = B0 ), cpp_base_known(B1, B), cpp_overridden(B, M, K0, L0, F, R00), \+ ccl_mentions_auto(R00), catch(cpp_in_class(F, cpp_type(R00, R0)), _, fail),
     ( atom(M) -> \+ \+ ( catch(( ccl_resolve_type(R1, T1), ccl_resolve_type(R0, T0) ), _, fail), cpp_class_pointee(T1), cpp_class_pointee(T0) ) ; true ),   % (any other result of a named function is cpp_override_result/9's)
     cpp_result_fault(C, R1, R0, K, Ns0), !, dr_method_name(M, N), ( K = covariant_access(_, _, _) -> Ns = [] ; cpp_lib_class(F) -> Ns = [] ; K = covariant_incomplete(_) -> Ns = [] ; Ns = [n(L0, ['overridden virtual function is here'])] ), append(Ns0, Ns, Ns1), W = with_notes(override_result(N, K), Ns1).

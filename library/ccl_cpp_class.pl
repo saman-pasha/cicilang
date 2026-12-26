@@ -572,6 +572,8 @@ cpp_inh_arg(_, I, _, I).
 %% `struct Q : P { using P::P; };' over `P() = default' and `P(int)' had none, and `Q q;' was `no matching constructor for initialization of 'Q''
 cpp_declares_no_ctor(Ms) :- \+ ( member(M, Ms), nonvar(M), ( M = ctor(_, _, _, _, _) -> true ; M = template(_, _, ctor(_, _, _, _, _)) ) ).
 cpp_own_hides_ctor(Ms, Base, Ps) :- member(ctor(_, _, Ps1, _, _), Ms), length(Ps, N), length(Ps1, N), catch(( cpp_in_class(Base, cpp_redef_sig(Ps, false, S)), cpp_redef_sig(Ps1, false, S) ), _, fail), !.
+%% ... a type of the base's own among them (1.6.264): `hb(std::streambuf *)' beside `using std::basic_iostream<char>::basic_iostream;', whose parameter is a `basic_streambuf<char_type, traits_type> *', was `call to constructor of 'hb' is ambiguous'
+cpp_own_hides_ctor(Ms, Base, Ps) :- member(ctor(_, _, Ps1, _, _), Ms), length(Ps, N), length(Ps1, N), cpp_fwd_same(Base, Ps, Ps1), !.
 %% ... EACH MARKED `inherited' AMONG ITS QUALIFIERS (1.6.65; [namespace.udecl]/16, [class.default.ctor]/1): an inherited constructor is no
 %% constructor that the class declares, so the class keeps its implicit default constructor, and one that a part of the class
 %% leaves uninitialized is deleted ([class.inhctor.init]/1) -- cpp_own_ctor_declared/1, cpp_inherited_gone/4
@@ -595,14 +597,19 @@ cpp_named_params_t([P|Ps], I, [P1|Ps1], [A|As]) :-
 %% the class declares itself with the same parameter types and qualifiers hides the base's.
 cpp_inherit_methods(_, C, _, Ms0, _) :- member(using(_, name(Q)), Ms0), cpp_using_last(Q, N), \+ catch('$cpp_mused'(C, N), _, fail), assertz('$cpp_mused'(C, N)), fail.   % the names that the class's using-declarations join to its own (1.6.214, cpp_method_hides/2)
 %% ... AND A DATA MEMBER'S, AND ONE OF A BASE'S BASE (1.6.214; [namespace.udecl]/3): with `struct B : A { int x; };' a `using A::x;' of `struct C : B' is A's x, where every x of C was B's, WITH NO WORD
-cpp_inherit_methods(_, C, Bases, Ms0, _) :- atom(C), nb_getval('$cpp_in_lib', no), member(using(_, name(scoped([Q], N))), Ms0), atom(N), cpp_using_base(Q, Bases, Base), catch(cpp_data_member(Base, N, _), _, fail), \+ '$cpp_data_using'(C, N, _), assertz('$cpp_data_using'(C, N, Base)), fail.
+cpp_inherit_methods(_, C, Bases, Ms0, _) :- atom(C), nb_getval('$cpp_in_lib', no), cpp_using_path(Ms0, Q, N), atom(N), cpp_using_base(Q, Bases, Base), catch(cpp_data_member(Base, N, _), _, fail), \+ '$cpp_data_using'(C, N, _), assertz('$cpp_data_using'(C, N, Base)), fail.
 cpp_inherit_methods(L, C, Bases, Ms0, Ms) :-
-    findall(Base-N, ( member(using(_, name(scoped([Q], N))), Ms0), cpp_fwd_name(N), cpp_using_base(Q, Bases, Base) ), Us0), Us0 \== [], !,
+    findall(D-N, ( cpp_using_path(Ms0, Q, N), cpp_fwd_name(N), cpp_using_base(Q, Bases, Base), cpp_using_holder(Base, N, D) ), Us0), Us0 \== [], !,
     cpp_dedupe(Us0, Us),
     findall(F, ( member(Base-N, Us), cpp_fwd_member(Base, N, Ms0, L, F) ), Fs),
     append(Ms0, Fs, Ms), length(Fs, K), cpp_trace(inherit_methods(C, K)).
 cpp_inherit_methods(_, _, _, Ms, Ms).
 cpp_fwd_name(N) :- ( atom(N) ; N = operator(Op), Op \= conv(_) ), !.
+%% the class that a member's using-declaration names, whose name a namespace may lead, `using std::basic_iostream<char>::read;', and the class that holds the name, itself
+%% or a base of its own (1.6.264; [namespace.udecl]/3, [class.qual]): the base's functions were none of the set beside the class's own `read', `no matching member function'
+cpp_using_path(Ms, Q, N) :- member(using(_, name(scoped(P, N))), Ms), ( P = [Q0] -> Q = Q0 ; append(Ns, [L], P), Ns = [_|_], Q = scoped(Ns, L) ).
+cpp_using_holder(Base, N, D) :- ( cpp_class(Base, cls(_, _, Ms, _, _, _)), member(M, Ms), ( M = method(_, _, _, N0, _, _, _) ; M = template(_, _, method(_, _, _, N0, _, _, _)) ), N0 == N -> D = Base ; cpp_base_scope(Base, B), cpp_using_holder(B, N, D) ), !.
+cpp_using_holder(Base, _, Base).
 cpp_using_base(Q, Bases, Base) :- catch(cpp_base_name(Q, QB), _, fail), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, Base), _, fail), ( Base == QB -> true ; cpp_own_name(Base, Q) ), !.
 cpp_using_base(Q, Bases, QB) :- nb_getval('$cpp_in_lib', no), catch(cpp_base_name(Q, QB), _, fail), atom(QB), member(base(_, B0), Bases), B0 \= virtual(_), catch(cpp_base_name(B0, B1), _, fail), atom(B1), catch(cpp_derives(B1, QB), _, fail), !.
 cpp_fwd_member(Base, N, Ms0, L, F) :-
@@ -871,8 +878,9 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
 
     ( nb_current('$cpp_reg_base', RB0) -> true ; RB0 = [] ), nb_setval('$cpp_reg_base', [C-Base|RB0]),
     ( cpp_split_members(Ms, Data00, Statics, Defaults) -> true ; cpp_refuse(L, members_not_split(C)) ),
-    ( cpp_member_types_now(C, Data00, Data0a, Later) -> true ; cpp_refuse(L, member_types(C)) ), nb_setval('$cpp_reg_base', RB0),   % each member's type resolved under the class's own typedefs (`pointer __begin_;'), but one that names a call (below) (the base in scope till then, 1.6.214: `struct D : B { T<bk> t; };' over a constant of B)
+    ( cpp_member_types_now(C, Data00, Data0a, Later) -> true ; cpp_refuse(L, member_types(C)) ),   % each member's type resolved under the class's own typedefs (`pointer __begin_;'), but one that names a call (below) (the base in scope till then, 1.6.214: `struct D : B { T<bk> t; };' over a constant of B)
     ( '$cpp_vbase'(C), \+ '$cpp_vprim'(C, _) -> cpp_slots(none, Base, Ms, C, Slots) ; cpp_slots(Base, none, Ms, C, Slots) ),   % over a VIRTUAL base the table is the class's own: the shared base keeps its own pointer inside its sub-object, and an override of its functions is a slot of the class's own table (0.177) -- but a NEARLY EMPTY one is the primary, its slots the table's first (0.174)
+    nb_setval('$cpp_reg_base', RB0),   % ... and each slot's signature read with the base in scope (1.6.264; [class.virtual]/2): `struct hb : B<char> { virtual int w(ct c); }; struct hc : hb { int w(ct c); };' over B's `typedef T ct;' was two functions, and hb's was called for hc's, WITH NO WORD
     (   ( Slots \== [], ( '$cpp_vbase'(C) ; \+ cpp_has_table(Base) ) ; '$cpp_vbase'(C) ; '$cpp_lvb'(C, _, _), \+ cpp_has_table(Base) )      % the class introduces the table: its pointer is a member of its own -- and a class over a VIRTUAL base always has one (0.160): its table carries the base's offset
     ->  cpp_vt_tag(C, VT), VPtr = [member(ptr([], base([], [struct(VT, none)])), '$vptr', none)]
     ;   VPtr = [] ),

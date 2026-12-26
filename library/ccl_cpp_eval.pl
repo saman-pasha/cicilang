@@ -199,6 +199,10 @@ cpp_eval_returned(_, _, _).
 cpp_eval_leaked(Id) :- ( nb_current('$cpp_eval_heap_at', at(Id, L)) -> true ; L = 0 ), nb_setval('$cpp_eval_line', L), cpp_eval_fault(leak).
 cpp_eval_call(F, _, _, _, _) :- nb_current('$cpp_in_lib', no), catch('$cpp_cxfn_bad'(F), _, fail), !, nb_setval('$cpp_cxfn_hit', yes), fail.   % (1.6.214, a function with a fault of its own, cpp_static_assert/4)
 cpp_eval_call(F, Params, _, Args, _) :- nb_current('$cpp_in_lib', no), catch('$cpp_cxfn_stat'(F, SL, SK), _, fail), !, cpp_eval_in_frame(F, Params, Args, [], ( nb_setval('$cpp_eval_line', SL), cpp_eval_fault(stat(SK)) )).
+%% ... whose arguments are evaluated first ([expr.call]/8; clang's EvaluateArgs before its CheckConstexprFunction): where one reads a value that the evaluation of a
+%% potential constant does not see -- a parameter's, a member's -- it says nothing (1.6.264): `constexpr int f(int t) { return g(t); }' over an `int g(int)' was
+%% `constexpr function never produces a constant expression', where clang++ builds it
+cpp_eval_call(F, _, _, Args, _) :- nb_current('$cpp_eval_potential', yes), ( cpp_eval_nce(F) ; cpp_eval_ncl(F) ), member(A, Args), ( A = '$val'('$unseen'(_)) -> true ; cpp_eval_reads_unseen(F, Args) ), !, fail.
 cpp_eval_call(F, Params, Ss, Args, V) :-
     ( cpp_eval_nce(F) -> cpp_eval_fault(nce(F)) ; cpp_eval_ncl(F) -> cpp_eval_fault(nce(F)) ; true ),   % a function of the program's that is not constexpr is no call a constant evaluation makes (0.258, cpp_note_nce/4), noted (1.6.22)
     cpp_fold_depth(D), cpp_eval_depth_ok(D), \+ ( D > 0, nb_current('$cpp_eval_potential', yes) ), D1 is D + 1,   % (a potential constant's evaluation makes no call further, cpp_cxfn_never/7)
@@ -413,11 +417,22 @@ cpp_eval_value(R, _) :- cpp_eval_open_read(R, N), ( N = call(F) -> cpp_eval_faul
 cpp_eval_open_read(E, _) :- \+ compound(E), !, fail.
 cpp_eval_open_read(id(N), N) :- atom(N), nb_current('$cpp_in_lib', no), \+ sub_atom(N, 0, 1, _, '$'), \+ ccl_enum_value(N, _), catch(ccl_declared(N, T), _, fail), T = base(Q, S), \+ memberchk(const, Q), \+ memberchk(constexpr, Q), \+ S = [auto], catch(cpp_dyn_scalar_type(T), _, fail), ( ccl_is_integer(T) ; ccl_is_float(T) ), !.
 cpp_eval_open_read(id(N), N) :- !, atom(N), nb_current('$cpp_in_lib', no), catch(ccl_declared(N, T), _, fail), T = base(Q, _), memberchk(const, Q), catch(ccl_is_integer(T), _, fail), nb_current('$ccl_src_file', F), nb_current('$cpp_line', L), integer(L), catch(ccl_nc(id(N), F, L, [n(_, _, W)|_]), _, fail), W = ['function parameter \''|_].   % a const parameter, whose value no evaluation knows (1.6.196)
-cpp_eval_open_read(call(G, _), call(F)) :- !, ( G = id(F) ; G = '$val'(fn(F)) ), !, atom(F), nb_current('$cpp_in_lib', no), cpp_eval_prog_frame, \+ sub_atom(F, 0, _, _, '__'), \+ '$cpp_biname'(F), \+ cpp_eval_fn(F, _, _), catch(ccl_gdeclared(F, fn(_, _, _)), _, fail), !.   % a function that the program calls and no text defines, the C library's `std::sqrt(4.0)' among them
+cpp_eval_open_read(call(G, As), N) :- ( G = id(F) ; G = '$val'(fn(F)) ), atom(F), nb_current('$cpp_in_lib', no), ( catch(ccl_gdeclared(F, fn(_, Gs, _)), _, fail) -> true ; Gs = [] ),   % its arguments first (1.6.264; [expr.call]/8)
+    nth0(I, As, A), \+ ( nth0(I, Gs, P), arg(1, P, T), cpp_eval_ref_type(T) ), cpp_eval_open_read(A, N), !.
+cpp_eval_open_read(call(G, As), call(F)) :- !, ( G = id(F) ; G = '$val'(fn(F)) ), !, atom(F), \+ cpp_eval_reads_unseen(F, As), nb_current('$cpp_in_lib', no), cpp_eval_prog_frame, \+ sub_atom(F, 0, _, _, '__'), \+ '$cpp_biname'(F), \+ cpp_eval_fn(F, _, _), catch(ccl_gdeclared(F, fn(_, _, _)), _, fail), !.   % a function that the program calls and no text defines, the C library's `std::sqrt(4.0)' among them
 cpp_eval_open_read(bin(Op, A, B), N) :- !, ( cpp_eval_open_read(A, N) -> true ; \+ memberchk(Op, ['&&', '||']), cpp_eval_open_read(B, N) ).
 cpp_eval_open_read(cast(T, E), N) :- !, \+ cpp_eval_ref_type(T), \+ T = base(_, [void]), cpp_eval_open_read(E, N).
 cpp_eval_open_read(ccast(_, T, E), N) :- !, \+ cpp_eval_ref_type(T), \+ T = base(_, [void]), cpp_eval_open_read(E, N).
 cpp_eval_open_read(E, N) :- ( E = neg(A) ; E = bitnot(A) ; E = not(A) ; E = pos(A) ; E = cond(A, _, _) ), !, cpp_eval_open_read(A, N).
+%% an argument of a call in a potential constant's evaluation that reads what it does not see: a parameter's value, or a member's, handed by value; a reference binds the place
+cpp_eval_reads_unseen(F, As) :- nb_current('$cpp_eval_potential', yes), nb_current('$cpp_eval_callers', [fr(_, Ps, _, _, _)|_]), findall(N, ( member(P, Ps), arg(2, P, N), atom(N) ), Ns0), Ns = [this|Ns0], ( catch(ccl_gdeclared(F, fn(_, Gs, _)), _, fail) -> true ; Gs = [] ),
+    nth0(I, As, A), \+ ( nth0(I, Gs, G), arg(1, G, T), cpp_eval_ref_type(T), functor(A, K, _), memberchk(K, [id, member, arrow, index, deref]) ), cpp_eval_reads(A, Ns), !.
+cpp_eval_reads(A, _) :- \+ compound(A), !, fail.
+cpp_eval_reads(id(N), Ns) :- !, memberchk(N, Ns).
+cpp_eval_reads(addr(_), _) :- !, fail.
+cpp_eval_reads(A, Ns) :- functor(A, K, _), \+ memberchk(K, [sizeof, sizeof_type, '$val']), arg(_, A, X), cpp_eval_reads_arg(X, Ns), !.
+cpp_eval_reads_arg(X, Ns) :- is_list(X), !, member(Y, X), cpp_eval_reads(Y, Ns).
+cpp_eval_reads_arg(X, Ns) :- cpp_eval_reads(X, Ns).
 cpp_eval_lit(V, int(V)) :- cpp_eval_scalar(V), !.
 cpp_eval_lit(V, '$val'(V)).
 cpp_eval_reduce(nullptr, _, int(0)) :- !.   % THE NULL POINTER IS 0 (0.257), as cpp_eval_value/2 reads it: a null dynamic_cast compared with `nullptr' was no constant

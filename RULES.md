@@ -8794,6 +8794,14 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - `X<T>::f`, `v<T>` and `operator+<...>` are the declarator-id `name(Q)` only where a declarator may end
   (`ccl_declarator_id_end`) and outside a block (`\+ ccl_in_block`). So `(is_x<T>::value && y)` is no cast, and
   `traits::take(x);` in a body is a call. `test/cpp/run/qualstmt.cpp`. (0.44, 0.55)
+- A LIBRARY CLASS'S MEMBER TYPE IS A TYPE WITH NO NAME AFTER IT ([dcl.ambig.res]; 1.6.264; `ccl_lib_type_member/2`): `void
+  f(std::ios_base::openmode);` was `variable has incomplete type 'void'`, and `S(int, std::ios_base::openmode =
+  std::ios_base::in | std::ios_base::out);` a syntax error: the reader knows the headers' classes by name, and a member's
+  type by a short list of words alone. The headers' items tell it, a base's and a typedef's among them. AND A CLASS OVER A
+  LIBRARY CLASS HAS ITS BASE'S TYPES IN ITS SCOPE ([basic.lookup.unqual]/8; `ccl_cls_lib_types/5`, `ccl_cls_lib_enter/3`),
+  in its body and in a member defined out of it: `sizeof(char_type)`, `static_cast<char_type>(3)` and `f<int_type>(3)` in a
+  `struct bs : std::basic_iostream<char>` were `use of undeclared identifier 'char_type'` and `unexpected type name`. The
+  names leave with the scope, and one that the class declares is the class's. `mm_pa1.cpp`. (1.6.264)
 - In a C++ parameter list, a lone undeclared name before `,` or `)` is an unnamed parameter of that type
   (`ccl_typedef_name(_, param, N)`). A declared object keeps the vexing parse. Why: libc++ 18's undeclared
   `memory_order` stopped the read of `<iostream>` silently. (0.93)
@@ -10861,6 +10869,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `cpp_fwd_hidden/6`), and an argument of plain data is handed as it is, no owner that moves. `usingset1.cpp` to
   `usingset3.cpp` (1.6.214). `p->A::operator()(x)` reads an operator after the qualifier (`cpp_qual_name`), and a later EMPTY
   base has no sub-object and no hop (`cpp_base_hops`). `usingbase.cpp`, `overloaded.cpp`. (0.121)
+- ... NAMED THROUGH A NAMESPACE, AND A BASE'S BASE'S ([namespace.udecl]/3; 1.6.264; `cpp_using_path/3`,
+  `cpp_using_holder/3`): `using std::basic_iostream<char>::read;` beside the class's own `read`, and `using B::f;` over B's
+  base's `f`, brought no function in, and `h.read(p, 3)` was refused. A CONSTRUCTOR THAT THE CLASS DECLARES HIDES AN
+  INHERITED ONE WHOSE PARAMETER THE BASE NAMES BY ITS OWN TYPES (`cpp_own_hides_ctor/3`): `hb(std::streambuf *)` beside the
+  inherited one of `basic_streambuf<char_type, traits_type> *` was `call to constructor of 'hb' is ambiguous`.
+  `mm_pc1.cpp`, `mm_pc2.cpp`. (1.6.264)
 - TWO LOCAL CLASSES OF ONE NAME ON ONE LINE ARE TWO (1.6.196; [class.local]; the reader's `ccl_class_twin/6`): a local
   class is keyed by its line, its function and its text (`cpp_local_key/2`), and `{ struct S { ... }; ... } { struct S {
   ... }; ... }` of one text on one line, a macro's two uses, was one class: one static local, one type. The second on a
@@ -12643,6 +12657,16 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   `static_cast<Wr>(5)` make the `Tr` and hand it on, as `Wr d(5);` does, and `Wr f = 5;` is refused, which would take
   two user conversions. A cast whose argument the constructor's class is not made of keeps its words. `castarg1.cpp`,
   `castarg2.cpp`. (1.6.214)
+- A TYPEDEF'S NAME CALLED WITH A CLASS'S VALUE IS ITS CONVERSION FUNCTION'S ([expr.type.conv]/1; 1.6.264;
+  `cpp_type_call_as/4`, `cpp_type_call/3`): `num(s)` over `typedef long long num;` and a class of `operator long long()`
+  was `cannot convert 'S' to 'long long' without a conversion operator` in every version, though `(num)s` and `long(s)`
+  built; `std::streamoff(pos)` and a class's own `off_type(pos)` the same. The words name the typedef. AND AN EXPLICIT
+  CONVERSION FUNCTION OF ANOTHER TYPE TIES WITH NONE ([over.match.conv]/1; `cpp_conv_fn_at/8`): `(int)e` over `explicit
+  operator bool()` and `operator char()` was `ambiguous conversion`. `mm_pb1.cpp`, `mm_pb2.cpp`, `mm_pb3.cpp`. (1.6.264)
+- NULL IS A NULL POINTER THROUGH A POINTER TO A FUNCTION ([conv.ptr]/1; 1.6.264; `cpp_rc_plain_misfit/3`): `p(h, NULL)`
+  over `int (*p)(int, A *)`, a static member pointer's, a member pointer's and `p(h, 0L)` were `cannot initialize a
+  parameter of type 'A *' with an rvalue of type 'long'` since 1.6.214, where a call by the function's name built. Any
+  literal zero is one, and `p(1L)` is refused still. `mm_pd1.cpp`, `mm_pd2.cpp`. (1.6.264)
 
 ### Static members
 
@@ -20088,6 +20112,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `cpp_note_refs/1`) are dropped, their instance notes with them, so that a later use makes them again.
   `std::string s = "hello"; s += " world";` in a static assertion emitted 107 functions of basic_string's internals that
   no code calls: 286 definitions where the program without the assertion has 179, as it has now. (0.258)
+- A CALL'S ARGUMENTS ARE EVALUATED BEFORE ITS FUNCTION IS ASKED WHETHER IT IS CONSTEXPR ([expr.call]/8; clang's
+  EvaluateArgs before its CheckConstexprFunction; 1.6.264; `cpp_eval_reads_unseen/2`, `cpp_eval_open_read/2`): `constexpr
+  int f(int t) { return g(t); }` over an `int g(int)` was refused, `constexpr function never produces a constant
+  expression`, and so was a member function that hands its field, where clang++ builds both: the evaluation with the
+  parameters unseen stops at the argument, with no word. `g(1)`, `gr(t)` over a `const int &` parameter and `g(sizeof t)`
+  read nothing of t, and are refused still. A read of an object that is not const in an argument is the note, before the
+  function's. ZiguratIP's `tdbyte.hpp` found it. `mm_ce1.cpp`, `mm_ce2.cpp`. (1.6.264)
 
 ### Constexpr constructors, globals and consteval
 
@@ -21128,6 +21159,13 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   (`cpp_slot_pure`). A complete object of it refuses `pure_virtual` (`cpp_not_abstract`; `test/cpp/abstract.cpp`); a
   base sub-object is still built ([class.abstract]/6; `'$cpp_base_ctor'`), as libc++'s `__shared_weak_count` needs.
   `__is_abstract` asks the same test (`abstracttrait.cpp`). (0.99, 0.112)
+- A SLOT'S SIGNATURE IS READ WITH THE CLASS'S BASES IN SCOPE ([class.virtual]/2, [class.member.lookup]; 1.6.264;
+  `'$cpp_reg_base'` until the slots are laid, `cpp_base_scope/2`, `cpp_with_bases/3` for the faults of an override): `struct
+  hb : B<char> { virtual int w(ct c); }; struct hc : hb { int w(ct c); };` over `template <class T> struct B { typedef T ct;
+  };` was two functions, since hb's parameter was kept as `ct` and hc's was `char`: a call through an hb * ran hb's, WITH NO
+  WORD, in every version, and over `std::basic_streambuf<char>`'s `char_type` too. An `int_type overflow(int_type) override`
+  of a class two levels under a stream buffer is compared so as well. ZiguratIP's streams found it. group207/R's
+  `mm_qx3.cpp`, `mm_qx5.cpp`, `mm_qx6.cpp`, `mm_pa1.cpp`. (1.6.264)
 
 ### Multiple polymorphic bases and thunks
 
