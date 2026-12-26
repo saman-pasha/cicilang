@@ -102,7 +102,7 @@ cpp_declares_name(C, M) :- atom(M), cpp_class(C, cls(_, _, Ms, _, _, _)), member
 %% ... AND THE TWO SETS ARE RANKED AS ONE (1.6.219), as a free function's are (cpp_set_ranked/3): `s.m(n, 1.f)' of `int m(N, int)' beside `template <class T> int m(T, double)'
 %% is the template's, and `s.f(m, 1)' of `int f(N, int)' beside `f(T, char)', each better at an argument, was the plain one's with no word
 cpp_member_template_wins(C, M, _, Args, Q0-P0) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), Args \== [], findall(X, ( catch('$cpp_mt'(C, M, TPs, Mem), _, fail), X = TPs-Mem ), Ts), Ts \== [],
-    cpp_member_holding(Ts, C, [], Args, Hs), Hs \== [], cpp_fewest_conversions(Hs, Hs1), cpp_refs_better(Hs1, Args, Hs2), cpp_most_special_member(C, Hs2, H), H = h(_, _, method(L, QT, _, _, _, _, _), _, _),
+    cpp_member_holding(Ts, C, [], Args, Hs), Hs \== [], cpp_ics_left(Hs, Args, Hs2), cpp_most_special_member(C, Hs2, H), H = h(_, _, method(L, QT, _, _, _, _, _), _, _),
     cpp_class_cmps(C, P0, H, Args, Rs0), ( memberchk(static, Q0) -> Rs = Rs0 ; memberchk(static, QT) -> Rs = Rs0 ; cpp_cv_set(Q0, S0), cpp_cv_set(QT, S1), ( S0 == S1 -> Rs = Rs0 ; subtract(S0, S1, []) -> Rs = [better|Rs0] ; subtract(S1, S0, []) -> Rs = [worse|Rs0] ) ), !,
     memberchk(worse, Rs), ( memberchk(better, Rs) -> cpp_class_tied(member(C, M, Q0), C, L, P0, H, Args) ; true ).
 cpp_member_template_wins(C, M, Cands, Args, _) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), Args \== [], catch('$cpp_mt'(C, M, _, _), _, fail), \+ ( member(_-P, Cands), cpp_as_callee(C, cpp_exact_params(P, Args)) ),
@@ -1773,7 +1773,7 @@ cpp_ctor_tmpl_asked(C, Args) :- nb_getval('$cpp_in_lib', no), Args = [_|_], \+ \
 cpp_ctor_set_tmpl(C, Args) :- length(Args, N), ( nb_current('$cpp_copy_init', C) -> How = copy ; How = direct ), cpp_class(C, cls(_, _, Ms, _, _, _)),
     cpp_as_callee(C, findall(Ps, ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps), cpp_args_fit(Ps, Args) ), Cands)), Cands \== [], cpp_as_callee(C, cpp_pick(Cands, Args, P0)),
     findall(TPs-Mem, ( '$cpp_mt'(C, ctor, TPs, Mem), Mem = ctor(_, Q1, _, _, _), \+ ( How == copy, memberchk(explicit, Q1) ) ), Ts), cpp_ctor_holding(Ts, C, Args, Hs0), ( How == copy -> findall(H0, ( member(H0, Hs0), H0 = h(_, _, ctor(_, Q9, _, _, _), B9, _), \+ cpp_explicit_under(C, Q9, B9) ), Hs) ; Hs = Hs0 ), Hs \== [],
-    cpp_fewest_conversions(Hs, Hs1), cpp_refs_better(Hs1, Args, Hs2), cpp_most_special_ctor(C, Hs2, H), H = h(_, _, ctor(L, _, _, _, _), _, _), cpp_class_cmps(C, P0, H, Args, Rs),
+    cpp_ics_left(Hs, Args, Hs2), cpp_most_special_ctor(C, Hs2, H), H = h(_, _, ctor(L, _, _, _, _), _, _), cpp_class_cmps(C, P0, H, Args, Rs),
     memberchk(worse, Rs), ( memberchk(better, Rs) -> cpp_class_tied(ctor(C, How), C, L, P0, H, Args) ; true ).
 %% the rank of each argument's conversion, as clang sorts its notes by: 0 to 2 a standard conversion's, 3 a user-defined one
 cpp_tied_ranks([P|Ps], [A|As], [R|Rs]) :- nonvar(A), A = init(Is), cpp_param_type_of(P, T), catch(once(cpp_list_rank(T, Is, K)), _, fail), ( K == 1 -> R = 0 ; K = item(X) -> cpp_tied_ranks([P], [X], [R]) ; K == 4, R = 3 ), !, cpp_tied_ranks(Ps, As, Rs).   % a braced list's (1.6.250)

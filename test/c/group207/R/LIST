@@ -724,3 +724,6 @@ mended|w|ln_i1.c|
 mended|w|ln_v1.cpp|-ferror-limit=0
 mended|w|ln_o1.cpp|-ferror-limit=0
 mended|r|inc_x1.cpp|
+mended|r|ov_s1.cpp|
+mended|w|ov_a2.cpp|
+mended|w|ov_f1.cpp|

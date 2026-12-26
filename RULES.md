@@ -18629,6 +18629,17 @@ is in `test/cpp/run/`.
   templates that nothing orders are an ambiguous call beside a plain function that is worse; and an ellipsis is worse than
   a class's conversion, `f(1)` over `f(...)` and `f(C)` of a `C(int)`. mm_ovset4.cpp, mm_ovset6.cpp, mm_ovset9.cpp,
   mm_ovrun2.cpp, mm_ovrun3.cpp. (1.6.247)
+- WHAT THE RANKING OF A WHOLE SET LACKED, FOUND BY RANDOM SETS (1.6.271; `cpp_lists_ranked/3`, `cpp_set_cmp/4`). A set of
+  the program's templates alone is ranked as one with a plain function (`cpp_tmpls_several/1`): `f(i, i)` over `f(T &,
+  C1)` and `f(T &&, Vt<int>)`, which nothing orders, called the first with no word. The templates that hold are held to
+  each other argument by argument before the older count of conversions (`cpp_ics_left/3`), an ellipsis the worst:
+  `a(ci, ar)` over `a(T &, ...)` and `a(const int &, U (&)[3])` called the first. A braced list has its rank there, the
+  identity for a scalar and a user's conversion for a class (`cpp_set_rank_list/3`), and a function's name is exact for a
+  pointer to it. Of two references to one class that the argument makes a value of, the rvalue's is better, `b(ci)` over
+  `b(const S &)` and `b(S &&)` ([over.ics.rank]/3.2.3; `cpp_set_made_ref/4`), of a constant too, of which a value is made
+  (`cpp_set_unrelated/2`); two classes made of one value are told apart by nothing. AN ARRAY FOR A POINTER TO A FUNCTION
+  is no conversion (`cpp_fnptr_misfit/4`): `fp(ar)` of `int fp(int (*)(int))` and `int (*g)(int) = ar;` were built with
+  no word. `ov_s1.cpp`, `ov_a2.cpp` and `ov_f1.cpp` of `test/c/group207/R`. (1.6.271)
 
 ## Lambdas
 

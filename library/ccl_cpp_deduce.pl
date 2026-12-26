@@ -20,6 +20,15 @@ cpp_twin_params(F, B, K) :- cpp_tie_ps(F, Ps0), catch(( cpp_subst(Ps0, B, Ps), c
 cpp_refs_better(Hs, As, Bs) :- Hs = [_, _|_], nb_getval('$cpp_in_lib', no), findall(H-Ps, ( member(H, Hs), arg(3, H, F), cpp_tie_ps(F, Ps0), arg(4, H, B), cpp_params_own(Ps0, Ps1), cpp_subst(Ps1, B, Ps) ), HPs), length(Hs, N), length(HPs, N),
     findall(H, ( member(H-Ps, HPs), \+ ( member(G-Qs, HPs), G \== H, cpp_exact_better(Qs, Ps, As) ) ), Bs), Bs \== [], !.
 cpp_refs_better(Hs, _, Hs).
+%% ... AND BEFORE BOTH, WHERE EACH ARGUMENT'S CONVERSION HAS ITS RANK, THE ONES THAT NO OTHER IS BETTER THAN ([over.match.best]/2; 1.6.271): `a(ci, ar)' over `a(T &, ...)' and
+%% `a(const int &, U (&)[3])' is the second's, whose second conversion is no ellipsis; the older count took the first, with no word
+cpp_ics_left(Hs, As, Bs) :- Hs = [_, _|_], nb_getval('$cpp_in_lib', no), findall(H-Ps, ( member(H, Hs), arg(3, H, F), cpp_tie_ps(F, Ps0), arg(4, H, B), cpp_params_own(Ps0, Ps1), cpp_subst(Ps1, B, Ps) ), HPs), length(Hs, N), length(HPs, N),
+    cpp_ics_undominated(HPs, As, Bs), !.
+cpp_ics_left(Hs, As, Bs) :- cpp_fewest_conversions(Hs, Hs1), cpp_refs_better(Hs1, As, Bs).
+cpp_ics_undominated(HPs, As, Bs) :- cpp_ics_beaten(HPs, HPs, As, Ls), findall(H, ( nth1(I, HPs, H-_), \+ memberchk(I, Ls) ), Bs), Bs \== [].
+cpp_ics_beaten(HPs, All, As, Ls) :- length(All, N), findall(I-J, ( between(1, N, I), between(1, N, J), I < J ), IJs), cpp_ics_pairs(IJs, HPs, As, Ls).
+cpp_ics_pairs([], _, _, []).
+cpp_ics_pairs([I-J|IJs], HPs, As, Ls) :- nth1(I, HPs, _-Ps), nth1(J, HPs, _-Qs), cpp_set_cmps(Ps, Qs, As, Rs), ( memberchk(better, Rs) -> ( memberchk(worse, Rs) -> Ls = Ls1 ; Ls = [J|Ls1] ) ; memberchk(worse, Rs) -> Ls = [I|Ls1] ; Ls = Ls1 ), cpp_ics_pairs(IJs, HPs, As, Ls1).
 cpp_tie_ps(F, Ps) :- ( F = function(_, _, _, _, Ps, _, _) -> true ; F = method(_, _, _, _, Ps, _, _) -> true ; F = ctor(_, _, Ps, _, _) ), is_list(Ps), \+ ( member(P, Ps), ( P = param(pack(_), _) ; P = param(pack(_), _, _) ) ).
 cpp_min_of([], M, M).
 cpp_min_of([C|Cs], M0, M) :- ( C @< M0 -> cpp_min_of(Cs, C, M) ; cpp_min_of(Cs, M0, M) ).   % a pair: the conversions, then the reference-binding demerits
@@ -1484,7 +1493,7 @@ cpp_make_member(Name, C, L, Qs, Ret1, MName, Ps1, V, Body1, D) :-
 cpp_variadic_member(_-method(_, _, _, _, _, true, _)).
 cpp_try_member(Cands, C, Explicit, As, Name) :-
     cpp_member_holding(Cands, C, Explicit, As, Hs0), cpp_enif_holding(Hs0, As, Hs), Hs \== [],
-    cpp_fewest_conversions(Hs, Bs0), cpp_refs_better(Bs0, As, Bs), cpp_most_special_member(C, Bs, HB), HB = h(_, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, _), ( cpp_lib_class(C) -> true ; cpp_tmpl_tied(member(C, M, Qs), As, HB, Hs) ), ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_del_mtmpl(Body, DK, C, M, L, TPs, B, As), cpp_deleted_body_check(Body, DK, M),   % the fewest conversions, the first declared among equals (the object's constness ordered the list)
+    cpp_ics_left(Hs, As, Bs), cpp_most_special_member(C, Bs, HB), HB = h(_, TPs, method(L, Qs, Ret, M, Ps, V, Body), B, _), ( cpp_lib_class(C) -> true ; cpp_tmpl_tied(member(C, M, Qs), As, HB, Hs) ), ( memberchk(static, Qs) -> DK = function ; DK = member ), cpp_del_mtmpl(Body, DK, C, M, L, TPs, B, As), cpp_deleted_body_check(Body, DK, M),   % the fewest conversions, the first declared among equals (the object's constness ordered the list)
     cpp_instance_name(M, TPs, B, MName), cpp_subst(method(L, Qs, Ret, M, Ps, V, Body), B, method(_, Qs1, Ret1, _, Ps1, _, Body1)),
     cpp_mangle_q(C, MName, Qs1, Ps1, Name), cpp_trace(member_holds(C, Name)),   % the member template's instance chosen, with its deduced keys, NAMED BY ITS SUBSTITUTED QUALIFIERS (0.114): the `.rq<fold>' of a constrained member (0.112) folded the raw clause here and the substituted one where the instance is declared, so the call named nothing (ranges::begin over an array, `rangesarray.cpp')
     cpp_minst_note(Name, C, M, TPs, B, Ret, Ps, V, Qs1),
@@ -1525,7 +1534,7 @@ cpp_member_template_ctor(C, As, X, Name) :-
     cpp_try_ctor(Cands, How, C, As, X, Name).
 cpp_try_ctor(Cands, How, C, As, X, Name) :-
     cpp_ctor_holding(Cands, C, As, Hs0), ( How == copy -> findall(H, ( member(H, Hs0), H = h(_, _, ctor(_, Qs9, _, _, _), B9, _), \+ cpp_explicit_under(C, Qs9, B9) ), Hs) ; Hs = Hs0 ), Hs \== [],
-    cpp_fewest_conversions(Hs, Hs10), cpp_refs_better(Hs10, As, Hs1), cpp_most_special_ctor(C, Hs1, HB), HB = h(_, TPs, ctor(L, Qs, Ps, Inits, Body), B, _), cpp_subst(ctor(L, Qs, Ps, Inits, Body), B, ctor(_, _, Ps1, Inits1, Body1)), ( X == exact -> length(As, NA), length(PsX, NA), append(PsX, _, Ps1), cpp_as_callee(C, cpp_exact_params(PsX, As)) ; true ),   % asked for its exact parameters alone, it is made where they are, or its body is no part of the program
+    cpp_ics_left(Hs, As, Hs1), cpp_most_special_ctor(C, Hs1, HB), HB = h(_, TPs, ctor(L, Qs, Ps, Inits, Body), B, _), cpp_subst(ctor(L, Qs, Ps, Inits, Body), B, ctor(_, _, Ps1, Inits1, Body1)), ( X == exact -> length(As, NA), length(PsX, NA), append(PsX, _, Ps1), cpp_as_callee(C, cpp_exact_params(PsX, As)) ; true ),   % asked for its exact parameters alone, it is made where they are, or its body is no part of the program
     ( cpp_lib_class(C) -> true ; cpp_tmpl_tied(ctor(C, How), As, HB, Hs) ), nb_setval('$cpp_copy_init', none), cpp_del_ctmpl(Body, C, L, TPs, B, How, As), cpp_deleted_body_check(Body, ctor, C),   % the fewest conversions, the first declared among equals
     findall(Q1, ( member(Q, Qs), \+ Q = requires(_), ( Q = noexcept(_) -> cpp_subst(Q, B, Q1) ; Q1 = Q ) ), QsI), cpp_mangle(C, C, Ps1, Name), cpp_trace(ctor_holds(Name)),   % (its conditional noexcept under the instance's own parameters, 1.6.244: `pair(piecewise_construct_t, tuple<A...>, tuple<B...>) noexcept(...)' was noexcept, so `m[k]' over a value whose constructor throws ended the program)
     ( memberchk(noexcept(NxE), QsI), \+ '$cpp_nxdef'(Name, _, _, _) -> assertz('$cpp_nxdef'(Name, C, NxE, Ps1)) ; true ),   % its trailing requires-clause has held (cpp_ctor_holding/4)
