@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...); struct A1 { int x, y; }; struct B { int b = 1; };
+template <class T> int f20(T (&)[3]) { return 1; } template <class T> int f20(const T &) { return 2; } template <class T> int f8(const T &, const T &) { return 1; } int f8(B *, double) { return 2; } template <class T> int f1(const T (&)[3]) { return 1; } template <class T> int f1(const T &) { return 2; } template <class T, int N> int f2(const T (&)[N]) { return 1; } template <class T> int f2(const T &) { return 2; }
+int main() { A1 a1{1, 2}; int ar[3] = {}; const int ca[3] = {}; printf("%d%d%d %d %d%d%d %d%d%d\n", f20("xy"), f20(ar), f20(ca), f8(a1, {}), f1("xy"), f1(ar), f1(ca), f2("xy"), f2(ar), f2(ca)); }

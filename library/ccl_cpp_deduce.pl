@@ -79,7 +79,7 @@ cpp_partial_packs(_, TsX, TsY, TsX, TsY).
 cpp_partial_cv_ok([], [], _).
 cpp_partial_cv_ok([PX|Xs], [PY|Ys], TPs) :-
     \+ ( PX = ref(_, X0), cpp_elem_type(X0, base(QX, [typedef(P)])), atom(P), memberchk(tparam(type, P, _), TPs), \+ memberchk(const, QX),   % an array's by its element's (1.6.214): `e(const T (&)[N])' beside `e(T (&)[N])' over a const array was `ambiguous'
-          PY = ref(_, Y0), cpp_elem_type(Y0, base(QY, _)), memberchk(const, QY) ),
+          PY = ref(_, Y0), cpp_elem_type(Y0, base(QY, _)), memberchk(const, QY), ( X0 = arr(_, _) -> ( Y0 = arr(_, _) ; \+ nb_getval('$cpp_in_lib', no) ) ; true ) ),   % (an array's and no array's do not deduce each other, 1.6.248)
     \+ ( PX = rref(_, base(_, [typedef(R)])), atom(R), memberchk(tparam(type, R, _), TPs), PY = ref(_, base(_, [typedef(_)])), nb_getval('$cpp_in_lib', no) ),   % ... and an rvalue reference is not as specialized as an lvalue one (/9; 1.6.214): `a(T &&)' beside `a(T &)' over an lvalue took the first declared
     \+ ( PX = rref(_, base(QX1, [typedef(S)])), atom(S), memberchk(tparam(type, S, _), TPs), \+ memberchk(const, QX1), PY = rref(_, base(QY1, _)), memberchk(const, QY1), nb_getval('$cpp_in_lib', no) ),   % ... and of two rvalue references the one to const is the more special (1.6.246)
     cpp_partial_cv_ok(Xs, Ys, TPs).
@@ -208,6 +208,7 @@ cpp_lref_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_ow
 %% [conv.qual], [conv.fctptr]; cpp_ptr_misfit_pair/2): `g(&x, &l)' of `template <class T> int g(T *, int *)' over a `long l' built,
 %% and so did a void pointer, one that drops a qualifier and a member template's -- clang++'s `no matching function for call to 'g''
 cpp_ptr_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), catch(cpp_ptr_misfit_pair(PT, A), _, fail), !.
+cpp_ptr_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), nonvar(A), A = init(Is), !, is_list(Is), catch(cpp_list_rank(PT, Is, K), _, fail), !, K == bad.   % ... nor a list that it takes not (1.6.248)
 cpp_ptr_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), nonvar(A), A \= init(_), ( catch(cpp_type_misfit_pair(PT, A), _, fail) ; catch(cpp_int_ptr_pair(PT, A), _, fail) ), !.   % ... nor any that they refuse (1.6.247): `g(EC::a, 1)' of `template <class U> int g(long, U &&)'
 %% ... AND A PARAMETER OF A PLAIN STRUCT OR UNION TAKES NO ARGUMENT OF ANOTHER TYPE (1.6.196; [temp.deduct.call]/1, CWG 1391, clang++'s
 %% check of the parameters that depend on no template parameter before the body is made): `3 + p' beside `template <class T> V operator+(V a, const

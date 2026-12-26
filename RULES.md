@@ -18434,6 +18434,19 @@ is in `test/cpp/run/`.
   value for an enumeration, a value that is no null pointer for a `std::nullptr_t`, a function for a number and for a
   pointer to an object, `nullptr` for a `const int &`, a const value for an `S &&`, and `static_cast<S &&>(s)` for a `T &`.
   mm_ovset1.cpp to mm_ovset11.cpp, mm_ovrun1.cpp. (1.6.247)
+- A BRACED ARGUMENT IS RANKED (1.6.248; [over.ics.list]; `cpp_lists_ranked/3`, `cpp_list_rank/3`): empty braces are the
+  identity to a scalar and to an array, one item in braces is the item's own conversion, an array's list is its items'
+  (alike), and a list for a class of the program is a user's conversion where the aggregate's members, its base first, or
+  a constructor that is not explicit take the items; an ellipsis is the worst. `f({})` over `f(C)` and `f(long)` took the
+  first that its count fitted, over `f(bool)` and `f(int (*)(int))` one of the two, each with no word, and a list that no
+  parameter takes was taken. Where a parameter's rank is not told -- a library's class, a nested list, items of several
+  types for an array -- the older roads stand; a template of which only a list would deduce a parameter is no candidate
+  (`cpp_list_undeduced/2`). The notes say `cannot convert initializer list argument to 'S'`, and a mixed set's notes stand by
+  their lines. mm_listset1.cpp, mm_listset2.cpp, mm_listrun1.cpp. (1.6.248)
+- THE BEST OF A SET IS THE ONE THAT IS BETTER AT AN ARGUMENT AND WORSE AT NONE (1.6.248; [over.match.best]/2;
+  `cpp_rank_better/5`): the sum of the fits chose `f(long)` beside `f(int)` for a class with an `operator bool()`, which was
+  then called ambiguous; a zero for a `std::nullptr_t` ranks as for a pointer; and `T (&)[3]` is more special than `const T &`
+  over a const array, where the call was refused as ambiguous. mm_listset3.cpp, mm_listrun2.cpp, mm_listrun3.cpp. (1.6.248)
 - TIES AND THE ELLIPSIS (1.6.247; [over.ics.rank], [temp.func.order]; `cpp_twins_alike/2`, `cpp_core_kind/3`,
   `cpp_tie_type/2`, `cpp_past_ellipsis/3`): a value's parameter and a `T &&` one rank alike, `f(int)` beside `f(int &&)`, and
   so do `f(T)` and `f(T &&)` of two templates, over an lvalue too; an `int &&` stands among the arithmetic conversions; two
@@ -36121,11 +36134,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   given to one of another is taken with no word.
 ### C++ language
 
-- OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 LEAVE: a braced argument, `{}`, `{1}` and `{1, 2}`, is not ranked ([over.ics.list]):
-  `f({})` over `f(bool)` and `f(int (*)(int))` takes one with no word where clang++ says that the call is ambiguous, over
-  `f(C5)` and `f(long long)` the class, and a list that no parameter takes is taken; `f(1, 2L)` over `f(int &&, int)` and
-  `f(const int &, long)` takes the exact one, where each is better at an argument; the notes of two candidates of one line
-  are said once.
+- OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 AND 1.6.248 LEAVE: `f(1, 2L)` over `f(int &&, int)` and `f(const int &, long)`
+  takes the exact one, where each is better at an argument; a class with an `operator const char *()` is taken for a `void *`;
+  a member function's braced arguments and those of a set with a library's class are ranked by the older roads; the notes of
+  two candidates of one line are said once.
 - VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: a lambda that gives `S &`, called where it is written as an arm
   beside a value, `c ? [](S &x) -> S & { return x; }(s) : mk(2)`, is not copied; `static_cast<S>(cmk(1))` of a `const S
   cmk(int)` stays const to the overloads; and a conditional of a const value and a value that is not is moved from where

@@ -86,7 +86,7 @@ cpp_ics_ref(T0, K, R) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T
 cpp_cv_fewer(Q1, Q2) :- forall(member(Q, Q1), memberchk(Q, Q2)), member(Q, Q2), \+ memberchk(Q, Q1), !.
 cpp_fn_best(F, As, Ps, D) :- cpp_fn_ready(F), length(As, N),
     findall(Ps0, ( '$cpp_fn'(F, _, Ps0, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, Ps0), cpp_fn_arity_fits(Ps0, O, N), \+ cpp_raw_params(Ps0), cpp_args_no_clash(Ps0, As) ), Cands00), cpp_seen_cands(F, Cands00, Cands01), cpp_enif_cands(Cands01, As, Cands0), Cands0 \== [],   % the arity alone is the last resort, never a clash (as the members' is)
-    cpp_viable_cands(Cands0, As, Cands), cpp_pick(Cands, As, Ps), cpp_twin_ambiguous(F, Cands, Ps, As), cpp_rank_ambiguous(F, Cands, Ps, As), cpp_fn_defined(F, As, Ps, D).
+    cpp_viable_cands(Cands0, As, Cands), cpp_pick(Cands, As, Ps0), cpp_rank_better(F, Cands, As, Ps0, Ps), cpp_twin_ambiguous(F, Cands, Ps, As), cpp_rank_ambiguous(F, Cands, Ps, As), cpp_fn_defined(F, As, Ps, D).
 %% ... THOSE THAT CLANG'S `enable_if' LEAVES (1.6.196; clang's Attributes in Clang, Sema's compareEnableIfAttrs): one whose
 %% conditions do not hold over the arguments is none, and of two of the same parameters the one of the more conditions
 cpp_enif_cands(Cs0, As, Cs) :- member(C, Cs0), ccl_enif_of(C, _), !, findall(X, ( member(X, Cs0), ( ccl_enif_of(X, Es) -> ccl_enif_holds(Es, X, As) ; true ) ), Cs1),
@@ -142,6 +142,11 @@ cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, 
 %% the best one and each other candidate whose arguments are each of one core type in both, by value or by a const lvalue
 %% reference, or arithmetic in both over an arithmetic argument; the best one is to be better at one and worse at none.
 %% Each overload of the name the program's, the program's code alone
+%% the sum of the fits is no ranking: where another is better at an argument and worse at none, it is the best (1.6.248): `f(c)' over `f(long)' and `f(int)' of a class with an
+%% `operator bool()' took the first, and was `ambiguous' since the ranks were asked
+cpp_rank_better(F, Cands, As, Ps0, Ps) :- nb_getval('$cpp_in_lib', no), Cands = [_, _|_], cpp_fn_of_program(F), member(Q, Cands), Q \== Ps0, \+ cpp_same_params(Ps0, Q), catch(cpp_arith_cmps(Q, Ps0, As, Rs), _, fail), memberchk(better, Rs), \+ memberchk(worse, Rs), !,
+    findall(X, ( member(X, Cands), X \== Ps0 ), Cs), cpp_rank_better(F, Cs, As, Q, Ps).
+cpp_rank_better(_, _, _, Ps, Ps).
 cpp_rank_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_params_key(Ps, K0),
     member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, \+ cpp_same_params(Ps, Q), cpp_arith_cmps(Ps, Q, As, Rs), \+ ( \+ memberchk(worse, Rs), memberchk(better, Rs) ), !,
     cpp_refuse_tied(fn([F]), Cands, As).
@@ -155,7 +160,7 @@ cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), KP == KQ -> R = same
     ;   cpp_core_kind(PT, WP, KP1), cpp_core_kind(QT, WQ, KQ1), KP1 == KQ1 -> ( WP == rv, WQ == cr -> R = better ; WP == cr, WQ == rv -> R = worse ; R = same )
     ;   cpp_null_constant(A), cpp_null_rank(PT, A, SP), cpp_null_rank(QT, A, SQ), \+ ( ccl_is_arith(KP), ccl_is_arith(KQ) ) -> ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same )
-    ;   cpp_core_kind(PT, _, KP), cpp_core_kind(QT, _, KQ), ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), cpp_arg_fit(PT, A1, SP), cpp_arg_fit(QT, A1, SQ), SP > 0, SQ > 0
+    ;   cpp_core_kind(PT, WP2, KP), cpp_core_kind(QT, WQ2, KQ), ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), ( WP2 == rv -> PT2 = KP ; PT2 = PT ), ( WQ2 == rv -> QT2 = KQ ; QT2 = QT ), cpp_arg_fit(PT2, A1, SP), cpp_arg_fit(QT2, A1, SQ), SP > 0, SQ > 0
     ->  ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same ) ),
     cpp_arith_cmps(Ps, Qs, As, Rs).
 %% ... AN ARGUMENT OF A CLASS FOR TWO OF ITS BASES, OR FOR ITSELF AND A BASE, IS BETTER AT THE NEARER ([over.ics.rank]/4.4; 1.6.214), by value, by a reference and by a
@@ -172,7 +177,7 @@ cpp_ics_nearer(C1, C2) :- ( C2 == void ; cpp_derives(C1, C2) ), !.
 %% ... A NULL POINTER CONSTANT'S CONVERSION TO A POINTER IS OF THE RANK OF AN INTEGER'S CONVERSIONS ([over.ics.scs], [conv.ptr]/1; 1.6.214): `f(0)' of `f(long)' beside
 %% `f(char *)', of two pointers' and `f(NULL)' of `f(int)' beside `f(char *)' took the first declared, where clang++ says `call to 'f' is ambiguous'
 cpp_null_rank(T0, A, S) :- cpp_type_or_self(T0, T1), catch(once(ccl_resolve_type(T1, T2)), _, fail), ( T2 = ref(_, X) -> cpp_type_const(X), catch(once(ccl_resolve_type(X, T)), _, fail) ; T = T2 ),
-    ( ( T = ptr(_, _) ; T = memptr(_, _, _) ) -> S = 2 ; ccl_is_arith(T), A \== nullptr, cpp_arg_fit(T, A, S), S > 0 ).
+    ( ( T = ptr(_, _) ; T = memptr(_, _, _) ; ccl_nullptr_type(T), A \== nullptr ) -> S = 2 ; ccl_is_arith(T), A \== nullptr, cpp_arg_fit(T, A, S), S > 0 ).
 %% ... AND TWO USER-DEFINED CONVERSIONS BY TWO FUNCTIONS, EACH TO A CLASS OF ITS OWN, ARE OF ONE RANK (1.6.196; [over.ics.rank]/3.3):
 %% `f(3)' of `f(X)' beside `f(Y)' over `X(int)' and `Y(int)', an inherited constructor's class among them, took the first declared, where clang++
 %% says `call to 'f' is ambiguous'. The argument is of neither class nor of one derived from it, which a standard conversion takes
