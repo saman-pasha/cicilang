@@ -18456,6 +18456,18 @@ is in `test/cpp/run/`.
   `template <class T> int operator+(T &)`, and `f(T &)` ties with `f(T)` for a derived object too. `K(3)` over `K(S &)`
   and `K(S)` of an `S(int)` bound the temporary to the reference (`cpp_ctor_left/4`). mm_memset1.cpp to mm_memset4.cpp,
   mm_memrun1.cpp, mm_mc1.cpp, mm_mc3.cpp, mm_mc4.cpp. (1.6.249)
+- BRACED ARGUMENTS BESIDE A TEMPLATE AND OF A CONSTRUCTOR ARE RANKED AS ONE SET (1.6.250; [over.match.best], [over.best.ics];
+  `cpp_lists_pick/3`, `cpp_list_held/3`, `cpp_ctor_lists/3`): a template that the other arguments deduce is a candidate by its
+  instance's parameters, `f({1}, true)` over `f(const S &, U &&)` and `f(int, int &&)` is ambiguous where one was called with no
+  word, a plain function goes before a template of like ranks, and an ellipsis takes a list as the worst. A class's
+  constructors are asked so too, with the class's own copy and move: `K({1, 2})` that none takes was the first's, and
+  `f({i})` over `f(int &&)` binds the lvalue i not (`cpp_list_lvalue_of/2`). An object of a list that the class's own move
+  takes is made of the items, no copy between (`cpp_list_copy_args/3`): a local, a static, a global, a member, a
+  new-expression and a functional cast, `K k({1, 2})` of `K(int, int)`, a valid program that was refused; a narrowing in it
+  is refused. The one member of a name says the argument's own words, `non-const lvalue reference to type 'S' cannot bind to
+  an initializer list temporary` with the parameter's note (`cpp_one_list_word/4`). Two user conversions by one function to
+  an arithmetic type rank by the second one here too (`cpp_set_cmp/4`). mm_bc1.cpp to mm_bc12.cpp, mm_be1.cpp, mm_be3.cpp,
+  mm_be4.cpp. (1.6.250)
 - TIES AND THE ELLIPSIS (1.6.247; [over.ics.rank], [temp.func.order]; `cpp_twins_alike/2`, `cpp_core_kind/3`,
   `cpp_tie_type/2`, `cpp_past_ellipsis/3`): a value's parameter and a `T &&` one rank alike, `f(int)` beside `f(int &&)`, and
   so do `f(T)` and `f(T &&)` of two templates, over an lvalue too; an `int &&` stands among the arithmetic conversions; two
@@ -36145,9 +36157,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 - OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 AND 1.6.248 LEAVE: `f(1, 2L)` over `f(int &&, int)` and `f(const int &, long)`
   takes the exact one, where each is better at an argument; a class with an `operator const char *()` is taken for a `void *`;
-  a constructor's braced arguments, those of a member function beside a template of its name and those of a set with a library's
-  class are ranked by the older roads; the notes of two candidates of one line are said once, and those of candidates of several
-  parameters stand by their lines, where clang++ puts first the one that is better at more arguments.
+  braced arguments of a set with a library's class are ranked by the older roads; `K k{{1, 2}};` of `K(int, int)`, which
+  clang++ refuses, is built as `K k{1, 2}`; a braced item of a class's list that narrows has no `changes value` word beside its
+  error; the notes of candidates of several parameters stand by their lines, where clang++ puts first the one that is better at
+  more arguments.
 - VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: a lambda that gives `S &`, called where it is written as an arm
   beside a value, `c ? [](S &x) -> S & { return x; }(s) : mk(2)`, is not copied; `static_cast<S>(cmk(1))` of a `const S
   cmk(int)` stays const to the overloads; and a conditional of a const value and a value that is not is moved from where

@@ -1372,7 +1372,7 @@ dr_en(_, absover, _) :- !, forall(dr_abs_decl(P, L), dr_note_line(P, L, ['candid
 dr_en(_, inc(N, P), F) :- !, dr_en_toks(F, Ts), member(K, [struct, class, union]), dr_en_first_tag(Ts, K, N, 1000000000, L0), !,
     ( P == none -> dr_note_line(F, L0, ['\'', N, '\' is incomplete']) ; dr_note_line(F, L0, ['\'', N, '\' is not defined, but forward declared here; conversion would be valid if it was derived from \'', P, '\'']) ).   % a pointer to a class declared alone (1.6.214, cpp_inc_note/3)
 dr_en(_, mcands(Ws), F) :- !, forall(member(c(L, T), Ws), ( ( T = disabled(_) -> dr_en_cand(T, Tx) ; Tx = [T] ), dr_note_line(F, L, Tx) )).
-dr_en(_, tcands(N, L, CN, Ws), F) :- !, findall(LT, member(c(at(LT), _), Ws), LTs), dr_en_back(F, L, Rs0), exclude(dr_en_on(L), Rs0, Rs), dr_en_all(Rs, N, [], Ls0), findall(X, ( member(X, Ls0), \+ memberchk(X, LTs) ), Ls1), length(LTs, NT), length(Ls1, NP), ( NP =:= CN - NT -> Ls = Ls1 ; Ls = [] ), forall(member(W, Ws), ( W = n(_, _) -> dr_en(none, gnotes([W]), F) ; W = c(P, T), ( P = at(L0) ; P = nth(I), nth1(I, Ls, L0) ) -> ( T = disabled(_) -> dr_en_cand(T, Tx) ; Tx = [T] ), dr_note_line(F, L0, Tx) ; true )).
+dr_en(_, tcands(N, L, CN, Ws), F) :- !, findall(LT, member(c(at(LT), _), Ws), LTs), dr_en_back(F, L, Rs0), exclude(dr_en_on(L), Rs0, Rs), dr_en_all(Rs, N, [], Ls0), findall(X, ( member(X, Ls0), \+ memberchk(X, LTs) ), Ls1), length(LTs, NT), length(Ls1, NP), ( NP =:= CN - NT -> Ls = Ls1 ; length(Ls0, N0), N0 =:= CN - NT -> Ls = Ls0 ; Ls = [] ), forall(member(W, Ws), ( W = n(_, _) -> dr_en(none, gnotes([W]), F) ; W = c(P, T), ( P = at(L0) ; P = nth(I), nth1(I, Ls, L0) ) -> ( T = disabled(_) -> dr_en_cand(T, Tx) ; Tx = [T] ), dr_note_line(F, L0, Tx) ; true )).
 dr_en(_, cands_at(Ws), F) :- !, forall(member(c(L0, T), Ws), dr_note_line(F, L0, ['candidate function not viable: ', T])).
 dr_en(E, inst(C, L), F) :- catch('$cpp_nest_bad'(C), _, fail), !, dr_ci_notes([m(C, L)], F), dr_en_value(E, F).   % (1.6.214, cpp_nested_try/3)
 dr_en(E, inst(C, L), F) :- !, dr_class_spelled(C, S), dr_note_line(F, L, ['in instantiation of template class \'', S, '\' requested here']).
@@ -2464,6 +2464,7 @@ cpp_rc_call_quals(_, P, A, P, A).
 %% what the arguments deduce, by the forms T, T &, const T & and a pointer to a deduced type: the first conflict, the first argument that
 %% is no pointer for one, the first parameter that none names; fails where another form is among them, or where all is deduced
 cpp_rc_deduced(TPs, [], [], B, none(P)) :- member(tparam(_, P, none), TPs), atom(P), \+ memberchk(P-_, B), !.
+cpp_rc_deduced(TPs, [P|Ps], [A|As], B, R) :- nonvar(A), A = init(_), !, cpp_param_type_of(P, T0), ccl_unref(T0, T), \+ T = arr(_, _), cpp_rc_deduced(TPs, Ps, As, B, R).   % a braced list deduces nothing ([temp.deduct.call]/1; 1.6.250)
 cpp_rc_deduced(TPs, [P|Ps], [A|As], B0, R) :- cpp_param_type_of(P, PT0), ( ( PT0 = ref(_, PT1), Rf = yes ; PT0 = rref(_, _), !, fail ) -> true ; PT1 = PT0, Rf = no ), catch(( ( cpp_string_literal(A, AT0) -> true ; cpp_arg_type(A, AT0) ), ccl_unref(AT0, AT1) ), _, fail), ( Rf == no, catch(ccl_resolve_type(AT1, arr(_, E)), _, fail) -> AT2 = ptr([], E) ; AT2 = AT1 ), cpp_rc_call_quals(Rf, PT1, AT2, PT2, AT),
     cpp_rc_deduce1(TPs, PT2, AT, B0, B, R0), ( nonvar(R0) -> R = R0, ( R0 = shape(_, _) -> true ; true ) ; cpp_rc_deduced(TPs, Ps, As, B, R) ).
 %% ... the types as the program wrote them, `'SP' (aka 'S *')', beside the texts that are compared (1.6.214)
@@ -2547,6 +2548,7 @@ cpp_rc_gone_part(C, K, X, Ns) :- ( ( cpp_default_fault(C, none) ; cpp_lib_defaul
 cpp_rc_copies(P, C, K) :- cpp_param_type_of(P, T), ( T = ref(_, T1), K = ref ; T = rref(_, T1), K = rref ), T1 = base(_, [X]), ( X = typedef(C) ; X = class(C, none) ; X = struct(C, none) ), !.
 cpp_rc_is_tm(c(_, Ps, _)) :- compound(Ps), Ps = tm(_, _).
 cpp_rc_ctor_why(K, _, _, _, N, k(1, D, O), T) :- memberchk(K, [copy, move]), N =\= 1, !, ( N < 1 -> D = 1, O = 1 ; D is N - 1, O = 0 ), atomic_list_concat(['requires 1 argument, but ', N, ' were provided'], T).
+cpp_rc_ctor_why(K, C, _, [A], _, k(0, 1, 0), T) :- memberchk(K, [copy, move]), nonvar(A), A = init(_), !, ( K == copy -> R = 'const ' ; R = '' ), atomic_list_concat(['cannot convert initializer list argument to \'', R, C, '\''], T).   % a braced list's (1.6.250)
 cpp_rc_ctor_why(K, C, _, [A], _, k(0, 1, 0), T) :- memberchk(K, [copy, move]), !, cpp_rc_arg_word(A, B), ( K == copy -> R = 'const ' ; R = '' ), atomic_list_concat(['no known conversion from \'', B, '\' to \'', R, C, '\' for 1st argument'], T).
 cpp_rc_ctor_why(default, _, _, _, N, k(1, N, 2), T) :- !, ( N =:= 1 -> Be = was ; Be = were ), atomic_list_concat(['requires 0 arguments, but ', N, ' ', Be, ' provided'], T).
 cpp_rc_ctor_why(Ps, _, V, As, N, S, T) :- cpp_rc_why(Ps, V, As, N, S, T).
