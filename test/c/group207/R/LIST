@@ -591,3 +591,15 @@ mended|w|mm_bg1.cpp|-std=c++20
 mended|w|mm_bg2.cpp|-std=c++20
 mended|w|mm_bg5.cpp|-std=c++20
 mended|w|mm_bg4.cpp|-std=c++20 -Wno-literal-conversion
+mended|r|mm_bh2.cpp|-std=c++20
+mended|w|mm_bh1.cpp|-std=c++20
+mended|w|mm_bh4.cpp|-std=c++20
+mended|r|mm_bh5.cpp|-std=c++20
+mended|r|mm_ca3.cpp|-std=c++20
+mended|r|mm_ca5.cpp|-std=c++20
+mended|r|mm_ca6.cpp|-std=c++20
+mended|r|mm_cb1.cpp|-std=c++20
+mended|r|mm_cb2.cpp|-std=c++20
+mended|r|mm_cb3.cpp|-std=c++20
+mended|w|mm_ci1.cpp|-std=c++20 -ferror-limit=0
+mended|w|mm_ci2.cpp|-std=c++20 -ferror-limit=0
