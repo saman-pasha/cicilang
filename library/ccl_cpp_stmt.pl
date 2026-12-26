@@ -188,8 +188,7 @@ cpp_flag_in(Is, N, F, Is1) :- append(Pre, [S|Post], Is), S = expr(_, assign('=',
 %% AN LVALUE ARM BESIDE A PRVALUE ARM OF ONE CLASS IS COPIED into a temporary ([expr.cond]/7: the conditional is a prvalue;
 %% 0.201): `c ? x : T(2)' -- each arm then builds the result, and a class with a destructor or a written copy constructor
 %% is never copied bitwise
-cpp_cond_copy_arm(X, Other, Tx, X1, Tx1) :- nb_current('$cpp_temps', R), is_list(R), cpp_class_glvalue(X), ( \+ cpp_class_glvalue(Other) -> true ; nb_current('$cpp_in_lib', no), ( cpp_lvalue(X) -> \+ cpp_lvalue(Other) ; cpp_lvalue(Other) ) ),   % an lvalue beside an xvalue too (1.6.214; [expr.cond]/4.3)
-   
+cpp_cond_copy_arm(X, Other, Tx, X1, Tx1) :- nb_current('$cpp_temps', R), is_list(R), cpp_class_glvalue(X), ( \+ cpp_class_glvalue(Other) -> true ; nb_current('$cpp_in_lib', no), cpp_glvalue_kind(X, K), cpp_glvalue_kind(Other, KO), K \== KO ),   % an lvalue beside an xvalue too (1.6.214; [expr.cond]/4.3)
     cpp_class_of_type_of(X, C), cpp_class_of_type_of(Other, C), ( cpp_dtor(C, _) -> true ; cpp_written_copy_ctor(C) ), !,
     nb_setval('$cpp_temps', []),
     (   catch(cpp_temporary(base([], [typedef(C)]), C, [X], X0), E, ( nb_setval('$cpp_temps', R), throw(E) ))
@@ -197,6 +196,9 @@ cpp_cond_copy_arm(X, Other, Tx, X1, Tx1) :- nb_current('$cpp_temps', R), is_list
     ;   nb_setval('$cpp_temps', R), X1 = X, Tx1 = Tx ).
 cpp_cond_copy_arm(X, _, Tx, X, Tx).
 cpp_class_glvalue(X) :- ( cpp_lvalue(X) -> true ; cpp_xvalue_object(X) ).
+%% a glvalue's kind (1.6.245): a member of a call's value is an xvalue, which cpp_lvalue/1 takes as a place. `c ? mk(1).a : q' is a prvalue, made of the arm
+%% by a move; it was the member itself, copied, and a `const S &' to it named an object that was destroyed
+cpp_glvalue_kind(X, K) :- ( cpp_xvalue_object(X) -> K = xvalue ; K = lvalue ).
 cpp_stmt_(_, '$in_class'(C, B), B1) :- !, cpp_in_class(C, cpp_stmt(C, B, B1)).   % a friend template's body in its class (0.115; cpp_friend_tmpl_words)
 %% THE READ'S DROP OF AN OBJECT WHOSE STRUCT IS A CLASS HERE IS THE CLASS'S DESTRUCTOR'S (1.6.214, library(ccl_syntax)'s ccl_promoted/2): a struct that a class
 %% names as its base after the function that declares the object, and one with a member of a library's class
@@ -455,7 +457,8 @@ cpp_stmt_(Ctx, return(L, E), _) :- cpp_lambda_body_now(Ret), \+ cpp_ret_arm_now(
 %% (after the checks of the returns' one type, which ask the whole conditional and neither arm, 1.6.218: `[](int x) { return x > 2 ? std::optional<int>(x) : std::nullopt; }' has one
 %% return of one type, and its second arm was refused `return type 'std::nullopt_t' must match previous return type 'std::optional<int>'')
 cpp_stmt_(Ctx, return(L, cond(C, A, B)), Out) :- nb_getval('$cpp_ret', Ret), Ret \== none, cpp_class_of_type(Ret, _), !, cpp_cond_arms_check(Ctx, A, B),   % A RETURN OF A CONDITIONAL OVER CLASS ARMS returns each arm on its own ([expr.cond], [class.copy.elision]: the chosen arm's prvalue IS the result object): optional's `value_or' is `return has_value() ? __get() : static_cast<value_type>(...)', and as one value the lvalue arm was copied BITWISE and the temporary arm destroyed under the caller
-    cpp_ret_arm(A, A1), cpp_ret_arm(B, B1), cpp_with_ret_arms([A1, B1], cpp_stmt_(Ctx, if(L, C, return(L, A1), return(L, B1)), Out)).   % ... a local named by an arm is copied, never moved from (1.6.214, cpp_ret_arm/2)
+    (   cpp_cond_temps(Ctx, Ret, C) -> ccl_gensym('$rc', V), cpp_stmt_(Ctx, block([declaration(L, nrvo, Ret, [var(V, Ret, cond(C, A, B))]), return(L, nrvo(V))]), Out)   % the condition's temporaries end after the value is made (1.6.245, cpp_cond_temps/3)
+    ;   cpp_ret_arm(A, A1), cpp_ret_arm(B, B1), cpp_with_ret_arms([A1, B1], cpp_stmt_(Ctx, if(L, C, return(L, A1), return(L, B1)), Out)) ).   % ... a local named by an arm is copied, never moved from (1.6.214, cpp_ret_arm/2)
 %% A RETURN'S VALUE FOR A REFERENCE RESULT IS JUDGED AS A DECLARATION'S INITIALIZER IS (1.6.133; [stmt.return]/2,
 %% [dcl.init.ref]/5; cpp_return_ref_check/2 over cpp_ref_init_check/2): `int &f() { return 5; }', `double &h() { return gi; }'
 %% over an int, `int &k() { return ci; }' over a const int, `int &&g(int &x) { return x; }' and `S &m() { return S(); }' built
@@ -1072,6 +1075,10 @@ cpp_cast_made(T, X1, X2) :- X2 == X1, cpp_class_of_type(T, C), cpp_own_prvalue(X
 cpp_cast_made(T, X1, X2) :- X2 \== X1, nonvar(X2), X2 = call(id(F), _), atom(F), nb_getval('$cpp_in_lib', no), catch(( ccl_declared(F, fn(R, _, _)), ccl_resolve_type(T, RT), cpp_record_type(RT), ccl_resolve_type(R, RR), ir_unqual(RT, U1), ir_unqual(RR, U2), cpp_same_type(U1, U2) ), _, fail), !.   % ... and a conversion function's value of the plain struct is it: `static_cast<S>(d).v' was no lvalue (1.6.214)
 cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = stmt_expr(_), cpp_class_of_type(T, _).   % a cast to a class that MADE its prvalue is that prvalue, which the elisions see (0.201)
 cpp_cast_made(T, X1, X2) :- X2 \== X1, X2 = call(id(_), _), cpp_class_of_type(T, C), cpp_class_of_type_of(X2, C), \+ cpp_arg_lvalue(X2).   % ... and the value of a conversion function to the class (1.6.196): `static_cast<A>(c).v' was `not lowered yet: lvalue(cast(...))'
+%% A CALL'S VALUE CAST TO A REFERENCE IS A TEMPORARY OF THE STATEMENT (1.6.245; [class.temporary]/4): `S a = static_cast<S &&>(mk(3));' and
+%% `f(static_cast<const S &>(mk(3)))' never destroyed it, with no word, over its class and over a base alike
+cpp_cast_held(T, X, X1) :- nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), nb_getval('$cpp_in_lib', no), cpp_object_held(X, X1), !.
+cpp_cast_held(_, X, X).
 %% THE CONVERSION FUNCTION OF THE OBJECT'S OWN CONST AND VALUE CATEGORY ([over.match.conv]/1, [over.match.funcs]/4; 1.6.214): `operator
 %% int() const' beside `operator int()' is another function -- of one symbol, `invalid redefinition of function '_ZN1AcviEv'' --, and a
 %% const object, or a `const int *' beside an `int *', took the first declared. Of those whose result is the target itself, then of
@@ -1829,6 +1836,11 @@ cpp_throw_movable(E) :- cpp_implicitly_movable(E), E = id(N), ccl_locals(Fs), ap
 cpp_ret_constructs(C) :- cpp_dtor(C, _), !.
 cpp_ret_constructs(C) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(ctor(_, _, [P], I, _), Ms), I \= memberwise(_, _), ( cpp_special_param(P, C, ref) ; cpp_special_param(P, C, rref) ), !.
 cpp_ret_constructs(C) :- cpp_deep_copied(C).   % ... or holds one whose copy is a function's (1.6.196)
+%% A RETURNED CONDITIONAL WHOSE CONDITION MAKES A TEMPORARY (1.6.245; [class.temporary]/4, [stmt.return]/3): `return mk(6).ok() ? q : mk(1);' destroyed the
+%% condition's object before the result was made, its arms two returns of an if; the result is one object, made in place, and the condition's end after it
+cpp_cond_temps(Ctx, Ret, C) :- nb_getval('$cpp_in_lib', no), \+ Ret = ref(_, _), \+ Ret = rref(_, _), cpp_class_of_type(Ret, K), cpp_ret_constructs(K), ck_sub_term(X, C), nonvar(X), ( X = call(_, _) ; X = ccast(functional, _, _) ), !,
+    ccl_global('$cpp_temps', R, none), cpp_rc_warns(Ws), nb_setval('$cpp_temps', []), ( catch(cpp_expr_or_cond('$cond'(Ctx), C, _), _, fail) -> nb_getval('$cpp_temps', Ts) ; Ts = [] ),
+    nb_setval('$cpp_temps', R), nb_setval('$cpp_warns', Ws), Ts \== [].
 cpp_decl_pieces(Ctx, L, static, B, [var(N, T0, I)|Vs], Pieces) :- nb_getval('$cpp_in_lib', no), nonvar(I), nonvar(T0), cpp_prvalue_init(T0, I, ctor(As)), As = [_|_], !, cpp_decl_pieces(Ctx, L, static, B, [var(N, T0, ctor(As))|Vs], Pieces).   % ... a static local's (1.6.214, cpp_elided_pieces/3)
 cpp_decl_pieces(_, _, _, _, [], []).
 cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I)|Vs], Ps) :- nb_getval('$cpp_in_lib', no), Sto \== static, ( T = ref(_, _) ; T = rref(_, _) ), nonvar(I), I \== none, cpp_ref_made(T, I, I1), !, cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T, I1)|Vs], Ps).   % `const bool &r = p;' and `int *const &r = arr;' (1.6.214, cpp_ref_made/3)
@@ -2057,6 +2069,9 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I0)|Vs], Pieces) :-
     ( cpp_dtor(EC, _) -> cpp_member_dtor(T, id(N), L, Ds), P2 = [defer(L, [], block(Ds))|P3] ; P2 = P3 ),
     cpp_decl_pieces(Ctx, L, Sto, B, Vs, P3).
 cpp_decl_pieces(Ctx, L, static, B, [var(N, T00, init([]))|Vs], Pieces) :- atom(N), cpp_ref_written(T00, T0), cpp_static_ref(Ctx, T0, init([]), _, same(Z)), !, cpp_decl_pieces(Ctx, L, static, B, [var(N, T00, Z)|Vs], Pieces).   % (1.6.214)
+cpp_decl_pieces(Ctx, L, static, B, [var(N, T00, I0)|Vs], Pieces) :- atom(N), nonvar(I0), ( I0 = ccast(static, _, X) ; I0 = cast(_, X) ), cpp_ref_written(T00, T0), cpp_static_ref(Ctx, T0, I0, T, How), How = same(X1), X1 == X, !, cpp_decl_pieces(Ctx, L, static, B, [var(N, T, X)|Vs], Pieces).   % (1.6.245)
+cpp_decl_pieces(Ctx, L, static, B, [var(N, T, '$cpp_walked'(C))|Vs], Pieces) :- nonvar(C), cpp_ref_cast_of(C, stmt_expr(block([expr(_, assign('=', id(X), V)), _])), V, _), nb_current('$cpp_temps', Ts), is_list(Ts), select(tmp(X, _, _), Ts, Ts1), !,   % ... `static auto &&r = static_cast<S &&>(mk(9));', walked for its type
+    nb_setval('$cpp_temps', Ts1), cpp_decl_pieces(Ctx, L, static, B, [var(N, T, '$cpp_walked'(V))|Vs], Pieces).
 cpp_decl_pieces(Ctx, L, static, B, [var(N, T00, I0)|Vs], Pieces) :- atom(N), I0 \== none, cpp_ref_written(T00, T0), \+ cpp_thread_local_q(B), cpp_static_ref(Ctx, T0, I0, T, How), !,   % A STATIC LOCAL THAT IS A REFERENCE THE RUN TIME BINDS (1.6.196, cpp_static_ref/5), under its guard; a temporary's object a static local of its own
     cpp_ref_init_check(T, I0), cpp_static_ref_value(I0, E),
     (   How = static(E2) -> ccl_declare(N, T), Pieces = [declaration(L, static, B, [var(N, T, E2)])|P1]
@@ -2542,6 +2557,9 @@ cpp_member_ext(T, M, X, XT, XD, Pre, M1) :- ( T = ref(_, _) ; T = rref(_, _) ), 
 cpp_member_ext(T, M, X, XT, XD, [if(0, C, block(B1), block(B2))], M1) :- ( T = ref(_, _) ; T = rref(_, _) ), M = member(_, _), cpp_member_base(M, cond(C, A1, A2)),   % ... AND A
     nb_current('$cpp_temps', Ts), is_list(Ts), ccl_gensym('$tmp', X), cpp_ext_arm(A1, X, Ts, XT, XD, Y1, B1), cpp_ext_arm(A2, X, Ts, XT, XD, Y2, B2), !,   % CONDITIONAL'S
     exclude(cpp_ext_taken([Y1, Y2]), Ts, Ts1), nb_setval('$cpp_temps', Ts1), cpp_member_rebase(M, id(X), M1).   % (1.6.152): one object, each arm's construction into it
+cpp_member_ext(T, M, X, XT, XD, Pre, M1) :- ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_cast_of(M, stmt_expr(block(Is)), id(X), M1), is_list(Is), append(Pre, [expr(_, Last)], Is), nonvar(Last), Last = id(X), atom(X),   % ... AND ONE
+    nb_current('$cpp_temps', Ts), is_list(Ts), select(tmp(X, XT, XD), Ts, Ts1), atom(XD), !, nb_setval('$cpp_temps', Ts1).   % CAST TO A REFERENCE (1.6.245): `S &&r = static_cast<S &&>(mk(3));' lives as long as r
+cpp_ref_cast_of(M, X, Y, M1) :- ( M = ccast(K, T, A), M1 = ccast(K, T, B) ; M = cast(T, A), M1 = cast(T, B) ), !, nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), ( nonvar(A), ( A = ccast(_, _, _) ; A = cast(_, _) ) -> cpp_ref_cast_of(A, X, Y, B) ; A = X, B = Y ).
 cpp_member_rebase(member(B0, F), New, member(B1, F)) :- !, cpp_member_rebase(B0, New, B1).                                                       % which binds the temporary's member
 cpp_member_rebase(_, New, New).
 cpp_member_base(member(B0, _), B) :- !, cpp_member_base(B0, B).

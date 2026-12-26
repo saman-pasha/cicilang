@@ -319,6 +319,8 @@ cpp_prvalue_cast_class(tmpl(X, Args), _, _, C) :- atom(X), catch(cpp_class_of_ty
 %% guard -- binds; temp(XT), a temporary, of static storage as the reference is, an object of its own that every rule of a
 %% global object makes and destroys (`$rt.N'), to which the reference is bound for good. Each other initializer keeps its
 %% road, a constant address or a constant temporary, and the clause fails
+cpp_static_ref(Ctx, T0, I0, T, same(X)) :- nb_getval('$cpp_in_lib', no), nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), nonvar(I0), ( I0 = ccast(static, CT, X) ; I0 = cast(CT, X) ), nonvar(CT), ( CT = ref(_, _) ; CT = rref(_, _) ),   % ... a call's value cast to a reference is
+    catch(( cpp_quiet_type(Ctx, X, X1, XT), ( cpp_has_auto(T0) -> cpp_quiet_type(Ctx, I0, I1, _), cpp_auto_init_of(T0, I1, IA), cpp_auto_deduce(T0, IA, T1), cpp_fwd_auto(T0, I1, T1, T) ; cpp_type(T0, T) ) ), _, fail), \+ cpp_lvalue(X1), \+ cpp_xvalue_object(X1), cpp_class_of_type(XT, D), cpp_dtor(D, _), !.   % the value (1.6.245): `const S &r = static_cast<const S &>(mk(5));' at file scope ended at once
 cpp_static_ref(Ctx, T0, I0, T, How) :- nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), nonvar(I0), I0 \== none,
     ( I0 = ctor([X0]) -> true ; I0 = init([item([], X0)]), X0 \= init(_), \+ cpp_list_ref_target(T0) -> true ; I0 = '$cpp_walked'(X0) -> true ; X0 = I0 ), X0 \= init(_),
     ( I0 = '$cpp_walked'(_) -> I1 = X0 ; catch(cpp_unevaluated(cpp_expr(Ctx, X0, I1)), error(not_lowered(_), _), fail) ),
