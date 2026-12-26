@@ -1,0 +1,5 @@
+extern "C" int printf(const char *, ...);
+struct X { short s; char c; int i; unsigned char u; long l; bool b; float f; int g() const { static_assert(__is_same(decltype(i ? s : c), int)); static_assert(__is_same(decltype(i ? this->s : this->c), int)); return i ? s : c; } auto h() const { return i ? s : c; } };
+int main() { (void)0; int i = 1; const short s = 2; const char c = 3; static_assert(__is_same(decltype(i ? s : c), int)); short t = 1; char d = 2; bool b = true; unsigned char u = 3; float f = 1;
+ auto f1 = [=]() { return i ? s : c; }; auto f2 = [=]() mutable { return i ? t : d; }; auto f3 = [=]() { return i ? t : d; }; auto f4 = [=]() { return i ? b : u; }; auto f5 = [&]() { return i ? t : d; }; auto f6 = [=]() { return i ? t : f; }; auto f7 = [=](char z) { return i ? z : t; };
+ static_assert(__is_same(decltype(f3()), int)); static_assert(__is_same(decltype(f4()), int)); static_assert(__is_same(decltype(f6()), float)); static_assert(__is_same(decltype(X().h()), int)); printf("%d %d %d %d %d %g %d\n", f1(), f2(), f3(), f4(), f5(), f6(), f7(1)); }

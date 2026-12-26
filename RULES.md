@@ -19225,6 +19225,15 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   while an outer lambda's result was deduced, `[](int x) { return [] { return m; }(); }` read the member through a
   null object and was built with no word. Fixtures `test/c/group207/R/lamthis1.cpp` to `lamthis3.cpp`. (1.6.69,
   1.6.219)
+- A CLOSURE'S MEMBERS LIE IN CLANG'S ORDER (1.6.258; [expr.prim.lambda.capture]/10 leaves it open): the captures that the list
+  writes, in its order, init-captures and `this` among them, then the capture-default's by their first uses in the body, the object
+  at the first name of a member (`cpp_lambda_free_order/3`, `cpp_this_placed/6`, `cpp_this_put/4`). The default's were in the
+  order of their names, so `[=] { return g(b, a); }` copied a first, and a closure of an inline function had another layout than
+  clang++'s unit has under one symbol. Held to clang++ by the bytes of 14 closures and the copies of 12. mm_la1.cpp, mm_la2.cpp.
+  (1.6.258)
+- A LAMBDA'S RETURN OF A CONDITIONAL OF TWO ARITHMETIC TYPES IS OF THEIR COMMON TYPE (1.6.258; [expr.cond]/7; `cpp_cond_mixed/2`):
+  `[=] { return i ? s : c; }` of a short and a char captured by copy was refused, `return type 'short' must match previous return
+  type 'int'`, a valid program: the constness of a captured member had been read off the first arm. mm_la5.cpp. (1.6.258)
 
 ## Constant evaluation
 

@@ -624,3 +624,6 @@ mended|r|mm_jd1.cpp|
 mended|r|mm_kh1.cpp|
 mended|r|mm_ki1.cpp|
 mended|r|mm_kj1.cpp|
+mended|r|mm_la2.cpp|-std=c++20 -w
+mended|r|mm_la1.cpp|-w
+mended|r|mm_la5.cpp|-std=c++20 -w

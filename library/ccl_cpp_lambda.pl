@@ -153,13 +153,20 @@ cpp_lambda_sig(Caps, Ps0, Name, Ps1, TPs, Ps, SN, Self, SelfPs) :-
     ( SN == none -> Self = [], SelfPs = Ps ; cpp_self_type(ST0, Name, ST), Self = [param(this(ST), SN)], SelfPs = [param(ST, SN)|Ps] ).
 %% a lambda's captures where it is made: the closure's members and the values that initialize them, `this' among them
 cpp_lambda_caps(Ctx, Caps, SelfPs, Body, Captures, Ms0, Items, This) :-
-    cpp_captures(Ctx, Caps, SelfPs, Body, Captures),
+    cpp_captures(Ctx, Caps, SelfPs, Body, Captures0),
     (   cpp_captures_this(Ctx, Caps, Body, EC)                                                   % `[this]', and a default capture where the body names the enclosing class
     ->  ( memberchk(cap(star_this), Caps) -> This0 = star(EC) ; This0 = yes(EC) )
     ;   This0 = no ),
-    ( This0 = yes(EC1) -> cpp_implicit_this(Caps, SelfPs, Body, EC1) ; true ),
+    ( This0 = yes(EC1) -> cpp_implicit_this(Caps, SelfPs, Body, EC1) ; true ), ( This0 \== no, Captures0 \== [], nb_getval('$cpp_in_lib', no) -> arg(1, This0, EC2), cpp_this_placed(Caps, SelfPs, Body, EC2, Captures0, Captures) ; Captures = Captures0 ),
     cpp_lambda_this_held(Caps, This0, This),
     cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items).
+%% THE OBJECT'S PLACE AMONG THE CAPTURES (1.6.258): where the list writes `this' or `*this', and under a capture-default after the captures whose first use stands before the object's; a mark
+%% `'$this'-at' in the captures where it is not the first
+cpp_this_placed(Caps, Ps, Body, EC, Cs, Cs1) :- ( append(Before, [C|_], Caps), ( C == cap(this) ; C == cap(star_this) ) -> findall(N, ( member(X, Before), ( X = cap(_, N) ; X = cap(_, N, _) ) ), Ns)
+    ; findall(N, ( member(X, Caps), ( X = cap(K, N), K \== default ; X = cap(_, N, _) ) ), Ns0), cpp_lambda_free_order(Ps, Body, Fr), ( once(cpp_this_use(Body, Fr, EC, 0, U, _)), append(Fs, [U|_], Fr) -> true ; Fs = [] ), append(Ns0, Fs, Ns) ), !,
+    findall(N-H, ( member(N-H, Cs), memberchk(N, Ns) ), As), ( As == [] -> Cs1 = Cs ; findall(N-H, ( member(N-H, Cs), \+ memberchk(N, Ns) ), Bs), append(As, ['$this'-at|Bs], Cs1) ).
+%% ... the members and the values with the object's put at its mark
+cpp_this_put(Cs, X, Xs, Ys) :- ( append(As, ['$this'-at|_], Cs) -> length(As, K), length(Hs, K), append(Hs, Ts, Xs), append(Hs, [X|Ts], Ys) ; Ys = [X|Xs] ).
 %% C++20'S IMPLICIT CAPTURE OF this UNDER `[=]' IS DEPRECATED (1.6.218; [depr.capture.this], P0806R2; clang's warn_deprecated_this_capture, on by default): `[=] { return a; }' in a member
 %% function is `implicit capture of 'this' with a capture default of '=' is deprecated', at the first use of the object, with the note of the capture's default; a static member, a name of the
 %% lambda's own and an operand that is not evaluated are no use of it, and `[=, this]', `[=, *this]' and `[&]' say none. It was built with no word
@@ -180,9 +187,9 @@ cpp_lambda_capvals(Ctx, Captures, This, Ms0, Items) :-
     findall(member(MT, N, none), ( member(N-How, Captures), cpp_cap_member_type(How, MT) ), Ms1),
     findall(item([], V), ( member(N-How, Captures), cpp_cap_init(N, How, V0), cpp_expr(Ctx, V0, V) ), Items1),
     (   This = star(EC)                                                                          % `[*this]' ([expr.prim.lambda.capture]/10; 0.99): the OBJECT copied into the closure, reached through the same member
-    ->  cpp_this_item(Ctx, EC, ThisV), cpp_this_quals(ThisV, TQ), Ms0 = [member(base(TQ, [typedef(EC)]), '$this', none)|Ms1], Items = [item([], deref(ThisV))|Items1]
+    ->  cpp_this_item(Ctx, EC, ThisV), cpp_this_quals(ThisV, TQ), cpp_this_put(Captures, member(base(TQ, [typedef(EC)]), '$this', none), Ms1, Ms0), cpp_this_put(Captures, item([], deref(ThisV)), Items1, Items)
     ;   This = yes(EC)                                                                           % `this' where the lambda is made: the method's pointer, or -- inside a closure that captured it -- the object's address (0.117)
-    ->  cpp_this_item(Ctx, EC, ThisV), cpp_this_quals(ThisV, TQ), Ms0 = [member(ref([], base(TQ, [typedef(EC)])), '$this', none)|Ms1], Items = [item([], ThisV)|Items1]   % a REFERENCE to the object, as a `[&x]' capture is: the lowering reads a reference member through, and the check counts it as one
+    ->  cpp_this_item(Ctx, EC, ThisV), cpp_this_quals(ThisV, TQ), cpp_this_put(Captures, member(ref([], base(TQ, [typedef(EC)])), '$this', none), Ms1, Ms0), cpp_this_put(Captures, item([], ThisV), Items1, Items)   % a REFERENCE to the object, as a `[&x]' capture is: the lowering reads a reference member through, and the check counts it as one
     ;   Ms0 = Ms1, Items = Items1 ).
 %% A GENERIC LAMBDA'S PARAMETERS THAT NAME ITS OWN TEMPLATE PARAMETERS STAY AS WRITTEN WHERE THE TABLES KNOW THE NAME (0.126): the template parameter hides every outer
 %% name ([temp.local]), and `cpp_type' resolves through the tables. A typedef in a block joins the unit's one table, and libc++ writes `using _Up = __libcpp_remove_reference_t<_Tp>;'
@@ -346,9 +353,9 @@ cpp_capture_was_ref(N) :- nb_current('$cpp_cap_refs', Rs), is_list(Rs), memberch
 cpp_captures_(Ctx, Caps, Ps, Body, Captures) :-
     findall(N-How, ( member(cap(K, N), Caps), ( K == val ; K == ref ), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(K, CT, How) ), Explicit0),
     findall(N-How, ( member(cap(K, N, E), Caps), once(cpp_init_capture(Ctx, K, E, How)) ), Inits),   % once: the walk of a call leaves a second answer, and `[s = mk(7)]' was two members, made by two calls (1.6.196)
-    append(Explicit0, Inits, Explicit),
+    append(Explicit0, Inits, Explicit1), ( Explicit0 \== [], Inits \== [], nb_getval('$cpp_in_lib', no) -> findall(X, ( member(C, Caps), ( C = cap(_, N) ; C = cap(_, N, _) ), once(( member(X, Explicit1), X = N-_ )) ), Explicit) ; Explicit = Explicit1 ),   % (in the list's order, 1.6.258)
     findall(V-VT, ( ck_sub_term(var(V, VT, _), Body), atom(V) ; member(P9, Ps), arg(1, P9, VT), arg(2, P9, V), atom(V) ), VTs), nb_setval('$cpp_read_vars', VTs),   % the body's own objects, whose types the maker knows not (cpp_read_cand/2)
-    cpp_lambda_free(Ps, Body, Names0), findall(N, ( member(N, Names0), \+ cpp_static_shared(N, Body), \+ cpp_constant_reads(N, Body), \+ ( cpp_block_decl(N, D9), D9 = declaration(_, extern, _, _) ) ), Names),   % a static local is no capture (cpp_lambda_statics/5), nor a constant whose value alone is read
+    cpp_lambda_free_order(Ps, Body, Names0), findall(N, ( member(N, Names0), \+ cpp_static_shared(N, Body), \+ cpp_constant_reads(N, Body), \+ ( cpp_block_decl(N, D9), D9 = declaration(_, extern, _, _) ) ), Names),   % a static local is no capture (cpp_lambda_statics/5), nor a constant whose value alone is read
     (   memberchk(cap(default, D), Caps)
     ->  ( D == '=' -> DK = val ; DK = ref ),
         findall(N-How, ( member(N, Names), \+ memberchk(N-_, Explicit), cpp_capturable(Ctx, N, CT), CT \== unknown, cpp_capture_how(DK, CT, How) ), Implicit)
@@ -745,6 +752,8 @@ cpp_lambda_free(Ps, Body, Names) :- nb_getval('$cpp_in_lib', no), !, cpp_fv_para
 cpp_lambda_free(Ps, Body, Names) :-
     cpp_ids(Body, Ids0), sort(Ids0, Ids), findall(N, member(param(_, N), Ps), PNs), cpp_bound(Body, Bs0), append(PNs, Bs0, Bound),
     findall(N, ( member(N, Ids), \+ memberchk(N, Bound) ), Names).
+%% ... in the order of their first uses, which clang gives the implicit captures ([expr.prim.lambda.capture]/7, /10 leaves it open; 1.6.258): the closure's members, its copies and their destruction were in the names' own order
+cpp_lambda_free_order(Ps, Body, Names) :- ( nb_getval('$cpp_in_lib', no) -> cpp_fv_params(Ps, Bs), cpp_fv(Body, Bs, Ns, []), list_to_set(Ns, Names) ; cpp_lambda_free(Ps, Body, Names) ).
 cpp_lambda_key_ids(Ps, Body, Ids) :- ( nb_getval('$cpp_in_lib', no) -> cpp_lambda_free(Ps, Body, Ids) ; cpp_ids(Body, Ids0), sort(Ids0, Ids) ).
 cpp_fv_params(Ps, Ns) :- findall(N, ( is_list(Ps), member(P, Ps), ( P = param(_, N) ; P = param(_, N, _) ), atom(N) ), Ns).
 cpp_fv(T, _, R, R) :- \+ compound(T), !.
@@ -864,9 +873,11 @@ cpp_deduced_ret(E, T) :- cpp_const_typed(E, T), !.   % A MEMBER OF A CONST OBJEC
 cpp_deduced_ret(E, T) :- ccl_type_of(E, T).
 %% ... AND WHAT AN ARRAY MEMBER OF A CONST OBJECT GIVES (1.6.214; [dcl.type.cv], [conv.array]): in a const member function `return e;' over an `int e[3]', `&d[0]', `*d' and `e + 1' are of const
 %% elements. The deduced result had none, and the function's own return was refused, `cannot initialize return object of type 'int *' with an lvalue of type 'const int[3]''
+%% ... two arithmetic arms of two types are a value of their common type (1.6.258): `[=] { return i ? s : c; }' of a captured short and a char was `return type 'short' must match previous return type 'int''
+cpp_cond_mixed(A, B) :- ccl_type_of(A, TA), TA \== unknown, ccl_type_of(B, TB), TB \== unknown, ccl_unref(TA, UA), ccl_unref(TB, UB), once(ccl_resolve_type(UA, RA)), once(ccl_resolve_type(UB, RB)), ccl_is_arith(RA), ccl_is_arith(RB), cpp_strip_quals(RA, _, XA), cpp_strip_quals(RB, _, XB), XA \== XB.
 cpp_const_typed(addr(X), ptr([], T)) :- !, cpp_const_typed(X, T).
 cpp_const_typed(bin(Op, A, _), ptr([], T)) :- !, memberchk(Op, ['+', '-']), cpp_array_place(A), cpp_const_typed(A, T0), ccl_resolve_type(T0, arr(_, T)).
-cpp_const_typed(cond(_, A, B), T) :- !, ( cpp_const_typed(A, T) -> true ; cpp_const_typed(B, T) ).
+cpp_const_typed(cond(_, A, B), T) :- !, \+ cpp_cond_mixed(A, B), ( cpp_const_typed(A, T) -> true ; cpp_const_typed(B, T) ).
 cpp_const_typed(deref(X), T) :- !, cpp_array_place(X), cpp_const_typed(X, T0), ccl_resolve_type(T0, arr(_, T)).
 cpp_const_typed(X, T) :- ( X = member(_, _) ; X = arrow(_, _) ; X = index(_, _) ), ccl_type_of(X, T0), T0 \== unknown, T0 \= ref(_, _), T0 \= rref(_, _), \+ cpp_type_const(T0), cpp_obj_const(X, const), cpp_cv_top([const], T0, T).
 cpp_first_return(return(_, E), E) :- !.
