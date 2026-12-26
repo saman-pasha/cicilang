@@ -44,6 +44,7 @@ ptrs     s  100  c
 attrs    s  400  c
 xattrs   s  400  cpp
 sizeofs  s  400  c
+partlines s 1500 c
 EOT
 }
 # the text of a form at N
@@ -56,6 +57,7 @@ grow_text() { awk -v f="$1" -v n="$2" 'BEGIN {
   if (f == "funcs") { for (i = 0; i < n; i++) print "static int f" i "(int a, int b) { int c = a * " i " + b; if (c > 10) c -= b; return c; }\nint g" i "(int x) { return f" i "(x, " i "); }"; print m }
   if (f == "structs") { for (i = 0; i < n; i++) print "struct s" i " { int a; char *b; double c; };\nstruct s" i " v" i ";"; print m }
   if (f == "body") { print "int main(void) { int s = 0; int i;"; for (i = 0; i < n; i++) print "  for (i = 0; i < " i "; i++) { s += i; if (s > 100) break; }"; print "  return s & 1; }" }
+  if (f == "partlines") { print "int g(int, int);\nint main(void) { int k = 0; int t[] = {"; for (i = 0; i < n; i++) print "  g(k, " i "),"; print "  }; return t[0]; }" }
   if (f == "names") { print "int main(void) {"; for (i = 0; i < n; i++) print "  int x" i ";"; print "  return 0; }" }
   if (f == "desig") { print "int a[" n "] = {"; for (i = 0; i < n; i++) print "  [" i "] = " i ","; print "};\n" m }
   if (f == "conds") { for (i = 0; i < n; i++) print "#ifdef X" i "\nint x" i ";\n#endif"; print "#define ONE const\nONE int one = 1;\n" m }

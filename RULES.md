@@ -13338,6 +13338,15 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   where the unit names the function, with clang's note `in instantiation of member function 'operator==' requested here`
   at the statement that does. In the program's code. Fixtures `friendidle1.cpp` to `friendidle3.cpp`, the net
   `prognet1.cpp`. (1.6.214)
+- ... AND ONE OF AN INSTANCE OVER A CLASS THAT THE UNIT NEVER DEFINES IS WALKED WHERE THE UNIT NAMES IT ALONE (1.6.270;
+  `cpp_never_friends/2`): `class Ch; struct Req { Vec<Ch> all(); };` over a Vec whose friend `<<` walks a
+  `std::vector<T>` was `arithmetic on a pointer to an incomplete type 'Ch'`, the error of a member of the library that
+  the friend's body had asked for, in a valid program: ZiguratIP's `basepage.cpp` and `httpresponse.cpp`. A friend that
+  the unit names, another friend's body among them, is walked then and its instances with it. A FUNCTION WHOSE SIGNATURE
+  HAS AN INCOMPLETE TYPE IS NAMED BY ITS ADDRESS (`ir_declares/2`; C17 6.7.6.3/4): `struct S f(int); void *p = (void
+  *)f;` and the table of such an instance, `virtual T get() const;`, were `not lowered yet: struct('S')`; no call of it
+  is there, and its declaration says no type. `inc_f1.c`, `inc_f2.cpp`, `inc_f3.cpp` and `inc_v1.cpp` of
+  `test/c/group207/R`. (1.6.270)
 - A MEMBER THAT A CLASS OF THE PROGRAM HAS NOT, BY THE CLASS'S NAME (1.6.214; `cpp_no_such_member/3`, and the words of `no_member/3` and `no_member_type/2`): `Tok::Nope` and `Tk::nope()` are `no
   member named 'Nope' in 'Tok'`, `Tk::Bad *b;` `no type named 'Bad' in 'Tk'`, each `not lowered yet`. Where a base is a library's nothing is said. The lists' topic `nomember`. (1.6.214)
 - A MEMBER OF AN EXPLICIT SPECIALIZATION IS DEFINED OUT OF IT WITH NO `template <>` ([temp.expl.spec]/5; 1.6.214; `cpp_spec_member/4`, `cpp_spec_member_pat/3`,
@@ -15848,6 +15857,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   function template, variable template, member function, member class, or static data member`; one of a variable
   template, of a nested class and of no template is refused by name, `not lowered yet: explicit_instantiation`.
   `explicitinsts.cpp`, `test/cpp/link/insts_main.cpp`, `explicit_none.cpp`, `explicit_plain.cpp`. (1.6.148)
+- ... THROUGH A SCOPE, AND OF A LIBRARY'S CLASS TEMPLATE (1.6.270; `cpp_explicit_class_def/2`): `template struct n::pr<int,
+  P>;` and `template class std::vector<P>;` were `not lowered yet: explicit_instantiation`. The program's makes each
+  member, as clang++ does; a library's completes the class alone, since libc++ marks its members as none that an explicit
+  instantiation makes, so that a vector of a type with no default constructor is taken. `inc_x1.cpp` of
+  `test/c/group207/R`. (1.6.270)
 - ... AND OF A MEMBER TEMPLATE'S INSTANCE (1.6.171; [temp.explicit]/3; `cpp_explicit_mt_def/4`, a `cpp_item/2` clause of
   `scoped(Path, tmpl(M, Args))`; `test/cpp/link/params_main.cpp`): `template int M::mt<int>(const int, int[2], int(int))
   const;` and a static one's, `template int M::ma<int, 3>(int (&)[3], const int);`, make the instance that the
@@ -33755,6 +33769,27 @@ in the first topic (The ccllib gate).
   ... follows non-static`, `non-static ... follows static`, and `redefinition of 'q' with a different type` where the
   types differ and the first has no initializer, each with the note of the first. `linkage1.c`, `linkage2.cpp`.
   (1.6.196)
+- AN ERROR IN A STATEMENT OF SEVERAL LINES IS SAID AT ITS OWN LINE (1.6.270; clang's places), in C and in C++: `return
+  g(1)` with `+ g(e);` on the next line is `no matching function for call to 'g'` at the second. Until then every error
+  but an undeclared name's stood at the statement's first line. The read notes each part that stands on a later line, a
+  call at its parenthesis, a member at its name, a subscript, an operator and an assignment at their tokens, a cast and a
+  unary operator at their first, a declaration's name past the first line and an item of a braced list
+  (`ccl_sub_note/3`, `'$ccl_sub_line'`), and the operand that a noted part begins with at the statement's own line
+  (`ccl_sub_first/2`). The walks ask it where they enter the part (`cpp_sub_in/2` in `cpp_expr/3` and
+  `cpp_decl_pieces/6`, `ir_sub_in/2` in `ir_expr_x/4`, `ir_locals/2` and `ir_init/3`), and an error takes the line of the
+  innermost part (`cpp_xline_of/3`, `ir_where/2`). SOME WORDS STAND ELSEWHERE IN THE PART (`ccl_sub_args/4`,
+  `ccl_sub_parts/2`, `ccl_sub_which/5`): too few arguments at the closing parenthesis, the first argument too many and
+  an argument that its parameter does not take at that argument (the number of `'$ccl_sub_arg'`), a cast's operand,
+  C++'s assigned value and the right side of `&&` that is no truth value at their first token, a returned value at its
+  own (`ccl_sub_alone/3`), a member of what is no record at its point, a const object's member at the object. TWO
+  WORDS OF ONE OPERATION on two lines are each at its own (`cpp_xline_both/4`). THE BUILD THAT GOES ON keeps each
+  operand's line (`ir_rc_rx_from/2`, `ir_rc_rx_at/3`), two equal words in their order, and an undeclared name's second
+  use is said at its second token (`ir_rc_name_line/4`). A DO'S CONDITION has its own line in C too (`ir_do_at/2`),
+  where its words and its warnings stood at the `do`. A CLASS'S CAST BESIDE ANOTHER ERROR of the statement is said,
+  `cannot convert 'S' to 'int' without a conversion operator` (`ir_rc_own/1`, `cpp_rc_quiet_part/1`), and a name is in
+  scope in its own refused initializer, `int a = g(p) + a[1];` (`cpp_rc_redo/4`). A table of thousands of items is noted to
+  a bound of 400 parts, its literals not at all, so that the time grows as the text (`ccl_sub_room/1`; the growth
+  check's `partlines`). `ln_*` of `test/c/group207/R`. (1.6.270)
 - AN UNDECLARED NAME IS SAID AT ITS OWN LINE in a statement of several (1.6.196; `ir_rc_name_line/4`): the first token
   of the name from the statement's line on that is no member's, among the file's own tokens; it was said at the
   statement's first line. A static local's initializer is at its line in its function, where the last file-scope
@@ -37015,7 +37050,7 @@ gate's do.
   `auto int x;`, C++03's storage class, says no `-Wauto-storage-class` and nothing of its place, and C23's `auto`
   beside a type is not asked as a parameter's; C++'s `int f(int a, *p)` is `could not read this item`. A SIGN BESIDE
   AN ASSIGNMENT in a lambda stands after the later statements' words, and in a template's instance it has no note. THE
-  LINES: the words of a for's parts on several lines stand at the statement's line; two C++ objects on one line, one a
+  LINES: two C++ objects on one line, one a
   constant and one that the run time makes, say their words in the other order. A CONSTANT'S FOLD (1.6.196's rules):
   in C++ a width that names a function, `int a : fn();`, an extern const or, in a local class, an enclosing function's
   local has not clang's words, `static_assert(1.5)` says no word of its literal's conversion, a library instance whose
@@ -37055,8 +37090,8 @@ gate's do.
   column, for which the tree has no place in an expression; a stop that has no words of clang's ends the build with the
   read's errors before it and none of the lowering's; an
   error of the compiler's own, `not lowered yet`, beside one of clang's is not said, so a form that is not done shows
-  itself once the others are mended; the other words of a statement of several lines, a call of an undeclared
-  function among them, are at its first line; the types of a misspelled name's correction, `did you mean 'x'?`; the
+  itself once the others are mended; two parts of a statement of several lines that are written the same, `g() +` and
+  `g()` on the next, are both said at the second's line; the types of a misspelled name's correction, `did you mean 'x'?`; the
   escapes of a stringized text; two words of one line whose order clang takes from their columns, where one names no
   token of the line; `typeof(a)` of an object whose type nothing declares, which says the type's name again; the notes
   of a constant evaluation in C++ and of a template among a call's candidates.

@@ -1639,7 +1639,7 @@ cpp_redef_deep_(T, T).
 %% headers' classes and variables, whose statics' initializations and destructors join the first unit's lists
 cpp_ginit_reset :- nb_setval('$cpp_ginit', []), nb_setval('$cpp_ginit_pre', []), nb_setval('$cpp_ginit_fns', []), nb_setval('$cpp_ginit_prio', []).
 cpp_units([], []).
-cpp_units([unit(Is0)|Us0], [unit(Is)|Us]) :- nb_setval('$cpp_relops', none), nb_setval('$cpp_cplxlit', none), nb_setval('$cpp_usings', []), nb_setval('$cpp_using_skip', []), nb_setval('$cpp_alias_late', no), nb_setval('$cpp_alias_to', []), cpp_items(Is0, Is1a), cpp_ginit_items(Is1a, Is1), cpp_flush_instances(Is1, Is2b), cpp_spec_placed(Is2b, Is2a), cpp_alias_late(Is2a, Is2), cpp_name_anon_items(Is2, Is3), cpp_table_links(Is3, Is), cpp_friend_faults(Is), cpp_units(Us0, Us).
+cpp_units([unit(Is0)|Us0], [unit(Is)|Us]) :- nb_setval('$cpp_relops', none), nb_setval('$cpp_cplxlit', none), nb_setval('$cpp_usings', []), nb_setval('$cpp_using_skip', []), nb_setval('$cpp_alias_late', no), nb_setval('$cpp_alias_to', []), cpp_items(Is0, Is1a), cpp_ginit_items(Is1a, Is1), cpp_flush_instances(Is1, Is2c), cpp_never_friends(Is2c, Is2b), cpp_spec_placed(Is2b, Is2a), cpp_alias_late(Is2a, Is2), cpp_name_anon_items(Is2, Is3), cpp_table_links(Is3, Is), cpp_friend_faults(Is), cpp_units(Us0, Us).
 %% THE PROGRAM'S TABLE BY ITS ITANIUM NAME, BY THE KEY FUNCTION'S RULE (1.6.149; Itanium 5.2.3, the owner's decision 1 of
 %% 2026-12-14): a class of one table -- no secondary table, no virtual base -- whose key function, the first virtual function that
 %% it declares and does not define in its body, nor pure nor inline, this unit defines, holds its table as `_ZTV1B', the unit's
@@ -1891,7 +1891,7 @@ cpp_register_units(Units) :-
     ( nb_current('$cpp_run_gen', RG0), integer(RG0) -> RG is RG0 + 1 ; RG = 1 ), nb_setval('$cpp_run_gen', RG),   % the run's number, which a memo kept in a global by a name holds (cpp_fn_candidates/2, 1.6.165): a command's files are a run each in one process
     cpp_register_tables(Units),
     cpp_reset('$cpp_lazy_c'/1), cpp_reset('$cpp_lazy_p'/1), nb_setval('$cpp_eh_used', no), nb_setval('$cpp_hdr_loaded', []), nb_setval('$cpp_budget', 0), nb_setval('$cpp_depth', 0), nb_setval('$cpp_class_ctx', none), ( catch(abolish('$cpp_hdr'/2), _, true) -> true ; true ), dynamic('$cpp_hdr'/2), dynamic('$cpp_hdr_ast'/2), dynamic('$cpp_hdr_plain'/3), dynamic('$cpp_hdr_nd'/3),
-    cpp_reset('$cpp_friend_fault'/2), cpp_reset('$cpp_lib'/1), cpp_reset('$cpp_libfn'/1), cpp_reset('$cpp_math_decl'/1), cpp_reset('$cpp_nested_tmpl'/3), cpp_reset('$cpp_implicit_copy'/3), cpp_reset('$cpp_cmp_parts'/3), cpp_reset('$cpp_default_temp'/3), cpp_reset('$cpp_anon_bit'/3), nb_setval('$cpp_anon_bits', no), cpp_reset('$cpp_promoted'/1), cpp_reset('$cpp_deferred'/4), cpp_reset('$cpp_base_named'/1), cpp_reset('$cpp_implicit_assign'/3), nb_setval('$cpp_in_lib', no),
+    cpp_reset('$cpp_friend_fault'/2), cpp_reset('$cpp_friends_never'/1), cpp_reset('$cpp_lib'/1), cpp_reset('$cpp_libfn'/1), cpp_reset('$cpp_math_decl'/1), cpp_reset('$cpp_nested_tmpl'/3), cpp_reset('$cpp_implicit_copy'/3), cpp_reset('$cpp_cmp_parts'/3), cpp_reset('$cpp_default_temp'/3), cpp_reset('$cpp_anon_bit'/3), nb_setval('$cpp_anon_bits', no), cpp_reset('$cpp_promoted'/1), cpp_reset('$cpp_deferred'/4), cpp_reset('$cpp_base_named'/1), cpp_reset('$cpp_implicit_assign'/3), nb_setval('$cpp_in_lib', no),
     cpp_reset('$cpp_nxdef'/4), cpp_reset('$cpp_nxsrc'/3), cpp_reset('$cpp_nxval'/2), cpp_reset('$cpp_nxmval'/3), nb_setval('$cpp_nx_def', none), nb_setval('$cpp_nx_evaluating', []),   % the conditional noexcepts (0.199)
     ccl_set_clear('$cpp_nxfns'), cpp_reset('$cpp_implicit_ctor'/1), cpp_reset('$cpp_nx_slot'/3), cpp_reset('$cpp_dtor_nx'/2), cpp_reset('$cpp_nx_lazy'/4),   % the functions emitted noexcept, whose calls are plain (0.232, ir_nothrow_callee/1)
     cpp_reset('$cpp_sdecl'/4), cpp_reset('$cpp_dctor'/2), cpp_reset('$cpp_cpok'/3), cpp_reset('$cpp_aspok'/3),   % the special members a class declares, and whether its parts copy, move and assign (0.200)
@@ -2361,7 +2361,8 @@ cpp_explicit_def_note(_, Name) :- ( '$cpp_explicit_def'(Name) -> true ; assertz(
 %% that the template defines, constructors and the destructor among them, each `weak_odr', and its static data members; a member
 %% template and a member that the class only declares are not made
 cpp_explicit_class_def(L, Tm) :- ( catch(cpp_type(base([], [typedef(Tm)]), T), error(not_lowered(_), _), fail), cpp_class_of_type(T, C), cpp_class(C, cls(_, _, Ms, _, _, _)) -> true ; cpp_refuse(L, explicit_instantiation) ),
-    forall(( member(M, Ms), cpp_explicit_member(M), cpp_member_mangled(C, M, MN) ), ( cpp_use_member(C, MN), cpp_explicit_def_note(L, MN) )),
+    ( cpp_lib_class(C) -> true ; cpp_explicit_members(L, C, Ms) ).   % a library's template (1.6.270): libc++ marks each member as none that an explicit instantiation makes
+cpp_explicit_members(L, C, Ms) :- forall(( member(M, Ms), cpp_explicit_member(M), cpp_member_mangled(C, M, MN) ), ( cpp_use_member(C, MN), cpp_explicit_def_note(L, MN) )),
     forall(( catch('$cpp_clsl'(C, cls(_, _, Ss, _, _)), _, fail), member(SN-_, Ss), atom(SN) ), ( cpp_use_static(C, SN), ( catch(cpp_static_member(C, SN, GN), _, fail) -> cpp_explicit_def_note(L, GN) ; true ) )).
 %% ... AND OF ONE MEMBER (1.6.148; [temp.explicit]/3): `template int Box<int>::get() const;', `template Box<long>::Box(long);' and
 %% `template int Box<char>::count;' make that member function, constructor or static data member of the instance, `weak_odr'; the
@@ -2647,7 +2648,7 @@ cpp_item(template(_, [], declare(L, base(_, [S]))), Out) :- nb_getval('$cpp_in_l
 cpp_item(template(_, TPs, I), _) :- cpp_ice_template(TPs, I), fail.   % (1.6.218)
 cpp_item(template(_, _, _), []) :- !.
 cpp_item(explicit_instantiation(L, declaration(_, _, _, [var(N, fn(R, Ps, V), _)])), []) :- nb_getval('$cpp_in_lib', no), N \= scoped(_, _), !, cpp_at_line(L, cpp_explicit_fn_def(L, N, R, Ps, V)).
-cpp_item(explicit_instantiation(L, declare(_, base(_, [S]))), []) :- nb_getval('$cpp_in_lib', no), ( S = class(Tm, none) ; S = struct(Tm, none) ), Tm = tmpl(_, _), !, cpp_at_line(L, cpp_explicit_class_def(L, Tm)).
+cpp_item(explicit_instantiation(L, declare(_, base(_, [S]))), []) :- nb_getval('$cpp_in_lib', no), ( S = class(Tm, none) ; S = struct(Tm, none) ), ( Tm = tmpl(_, _) ; Tm = scoped(_, tmpl(_, _)) ), !, cpp_at_line(L, cpp_explicit_class_def(L, Tm)).
 cpp_item(explicit_instantiation(L, declaration(_, _, _, [var(scoped(Path, M), T, _)])), []) :- nb_getval('$cpp_in_lib', no), atom(M), is_list(Path), last(Path, Tm), Tm = tmpl(_, _), !, cpp_at_line(L, cpp_explicit_member_def(L, Tm, M, T)).
 cpp_item(explicit_instantiation(L, declaration(_, _, _, [var(scoped(Path, tmpl(M, TArgs)), fn(_, _, _), _)])), []) :- nb_getval('$cpp_in_lib', no), atom(M), is_list(Path), TArgs \== [], !,
     cpp_at_line(L, cpp_explicit_mt_def(L, Path, M, TArgs)).   % a member template's instance (1.6.171)

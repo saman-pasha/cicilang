@@ -3,6 +3,7 @@
 %% deduction, the math builtins, temporaries, operators over classes and enums, the allocation functions. A part of
 %% the C++ desugaring that ccl_cpp.pl loads (0.223): its rules as they stood there, in their order.
 
+cpp_expr(Ctx, E, X) :- cpp_sub_in(E, O), !, ( cpp_expr(Ctx, E, X) -> b_setval('$cpp_xline', O) ; b_setval('$cpp_xline', O), fail ).   % a part of a statement of several lines (1.6.270, ccl_sub_note/3)
 cpp_expr(_, assign(_, '$cap_const'(W), _), _) :- !, cpp_refuse_prog(assign_to_capture(W)).   % (1.6.214, cpp_lambda_dep_writes/5)
 cpp_expr(_, typeid(_), _) :- nb_getval('$cpp_in_lib', no), ( cpp_std_absent -> true ; \+ cpp_rc_known(type_info), \+ catch('$cpp_lib'(type_info), _, fail) ), !, cpp_refuse_stmt(fault(['you need to include <typeinfo> before using the \'typeid\' operator'])).   % (1.6.214; [expr.typeid]/7)
 cpp_expr(_, typeid(type(T0)), E) :- !, cpp_rtti_needed(typeid_requires_rtti), cpp_type(T0, T), cpp_rtti_of_type(T, E).
@@ -3611,10 +3612,11 @@ cpp_braced_scalar_arg(P, A, X) :- nonvar(A), A = init([item([], X)]), nonvar(X),
 cpp_braced_scalar_words(P, X, W) :- ( catch(cpp_arg_misfit_word(P, X, W0), _, fail) -> true ; catch(cpp_arg_plain_words([P], [X], W0), _, fail) ), !, W = W0.
 %% the note of a one member's argument, `passing argument to parameter 'k' here' (1.6.196; F34 of the list), at the member's line, and the
 %% words of several, each a note
-cpp_passing(_, _, _, _, with_notes(deleted_use, Ns), with_notes(deleted_use, Ns)) :- !.
-cpp_passing(C, M, Ps, As, param_mismatch(D, _, _), W) :- cpp_misfit_nth(Ps, As, 1, I), nth1(I, As, A), nonvar(A), A \= init(_), catch(cpp_class_of_type_of(A, AC), _, fail), \+ cpp_lib_class(AC), nth1(I, Ps, P), cpp_param_type_of(P, PT), \+ catch(cpp_rec_tag(PT, _), _, fail), !,   % a class's value
+cpp_passing(C, M, Ps, As, W0, W) :- cpp_passing_(C, M, Ps, As, W0, W1), !, W = W1, ( '$ccl_sub_args'(_, _, _, _), cpp_misfit_nth(Ps, As, 1, I) -> I0 is I - 1, nb_setval('$ccl_sub_arg', at(W, I0)) ; true ).   % (which argument, for its line: 1.6.270)
+cpp_passing_(_, _, _, _, with_notes(deleted_use, Ns), with_notes(deleted_use, Ns)) :- !.
+cpp_passing_(C, M, Ps, As, param_mismatch(D, _, _), W) :- cpp_misfit_nth(Ps, As, 1, I), nth1(I, As, A), nonvar(A), A \= init(_), catch(cpp_class_of_type_of(A, AC), _, fail), \+ cpp_lib_class(AC), nth1(I, Ps, P), cpp_param_type_of(P, PT), \+ catch(cpp_rec_tag(PT, _), _, fail), !,   % a class's value
     cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_conv_notes(AT, PT, Ns), ir_type_aka(AT, S), cpp_passing(C, M, Ps, As, with_notes(cpp_no_conversion(initializing, S, D), Ns), W).   % that nothing converts (1.6.250)
-cpp_passing(C, M, Ps, As, W00, W) :- ( cpp_misfit_nth(Ps, As, 1, I), findall(PsR, ( cpp_class_method(C, M, _, _, PsR, _), length(PsR, NR), length(Ps, NR) ), [PsW]), nth1(I, PsW, PW), cpp_param_type_of(PW, PT), cpp_passing_type(W00, D, D1, W0), cpp_src_shown(PT, C, D, D1) -> true ; W0 = W00 ),   % the parameter's type as the member writes it (1.6.214)
+cpp_passing_(C, M, Ps, As, W00, W) :- ( cpp_misfit_nth(Ps, As, 1, I), findall(PsR, ( cpp_class_method(C, M, _, _, PsR, _), length(PsR, NR), length(Ps, NR) ), [PsW]), nth1(I, PsW, PW), cpp_param_type_of(PW, PT), cpp_passing_type(W00, D, D1, W0), cpp_src_shown(PT, C, D, D1) -> true ; W0 = W00 ),   % the parameter's type as the member writes it (1.6.214)
     (   cpp_out_shown(C, M, 0, Ps, _, Ps1), cpp_misfit_param(Ps1, As, P, A), cpp_member_line(C, M, L) -> P =.. [param, _, N|_], ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ),
         ( A = init(_), \+ W0 = with_notes(ref_member_uninit(_), _) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),   % clang++ says it twice of a value in braces
         ( W0 = with_notes(W1, Ns) -> append(Ns, Ns2, Ns1), W = with_notes(W1, Ns1) ; W = with_notes(W0, Ns2) )

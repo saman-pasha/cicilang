@@ -326,8 +326,15 @@ cpp_with_fn(N, Goal) :- ( nb_current('$cpp_cur_fn', N0) -> true ; N0 = none ), n
 %% A FRIEND THAT AN INSTANCE DEFINES IS NO DEFINITION WHERE NOTHING CALLS IT (1.6.214; [temp.inst]/3.1, /4): `friend bool operator==(const Vec &a, const Vec &b)' over an
 %% element with no `==' refused each program that makes a Vec of it. The body's error waits, by the function's name, and is the program's where the unit names the function
 %% (cpp_friend_faults/1)
+cpp_friends_items(C, Fs, []) :- nb_getval('$cpp_in_lib', no), catch('$cpp_inst'(C, inst(_, As)), _, fail), \+ cpp_lib_class(C), member(base(_, [typedef(X)]), As), atom(X), \+ '$cpp_cls'(X, _), catch(ir_incomplete_type(base([], [typedef(X)]), _), _, fail), !, forall(member(F, Fs), assertz('$cpp_friends_never'(F))).
 cpp_friends_items(C, Fs, Is) :- nb_getval('$cpp_in_lib', no), catch('$cpp_inst'(C, _), _, fail), \+ cpp_lib_class(C), !, cpp_friends_tried(Fs, Is).
 cpp_friends_items(_, Fs, Is) :- cpp_friend_items(Fs, Is).
+%% ... AND ONE OF AN INSTANCE OVER A CLASS THAT THE UNIT NEVER DEFINES IS WALKED WHERE THE UNIT NAMES IT ALONE (1.6.270): `class Ch; struct Req { Vec<Ch> all(); };' over a Vec whose friend
+%% `<<' walks a std::vector<T> was `arithmetic on a pointer to an incomplete type 'Ch'', the error of a member of the library that the body had asked for
+cpp_never_friends(Is, Is) :- \+ catch('$cpp_friends_never'(_), _, fail), !.
+cpp_never_friends(Is0, Is) :- findall(N, ( member(I, Is0), I = function(_, _, _, N, _, _, _) ), Ds), '$cpp_friends_never'(F), cpp_friend_named(F, N0), member(I0, Is0), cpp_friend_asked(I0, N0, Ds, _), !,
+    retract('$cpp_friends_never'(F)), cpp_friends_tried([F], Is1), cpp_note_inline_defs(Is1), cpp_flush_instances(Is1, Is2), append(Is0, Is2, Is3), cpp_never_friends(Is3, Is).
+cpp_never_friends(Is, Is).
 cpp_friends_tried([], []).
 cpp_friends_tried([F|Fs], Is) :- ( nb_current('$cpp_warns', Ws) -> true ; Ws = [] ), catch(cpp_isolated(cpp_item(F, Is1)), E, true),
     ( var(E) -> true ; E = error(not_lowered(_), _), cpp_friend_named(F, N) -> assertz('$cpp_friend_fault'(N, E)), nb_setval('$cpp_warns', Ws), Is1 = [] ; throw(E) ), cpp_friends_tried(Fs, Is2), append(Is1, Is2, Is).
