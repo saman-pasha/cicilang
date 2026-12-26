@@ -1232,6 +1232,7 @@ cpp_stmts(Ctx, ['$memberwise_assign'(S, K)|Ss], Ts) :- !, cpp_class_l(Ctx, cls(B
 %% `void swap(T &o) { using std::swap; swap(b, o.b); }', the usual way to write a class's swap, was `too many arguments to function call,
 %% expected single argument 'o'', the member called. The name stands in the block's frame, `$use'(N), so it goes with the block and no
 %% other function's body sees it; a call and a use of the name after it look in no class (cpp_block_used/2)
+cpp_stmts(Ctx, [U|Ss], Ts) :- U = using(_, name(scoped([std], N))), atom(N), nb_getval('$cpp_in_lib', no), ccl_in_block, \+ ccl_fr_find('$ccl_scope', '$usestd'(N), _), !, ccl_declare('$usestd'(N), std), cpp_stmts(Ctx, [U|Ss], Ts).   % (cpp_block_std/2)
 cpp_stmts(Ctx, [U|Ss], Ts) :- U = using(_, name(scoped(P, N))), atom(N), Ctx \== none, ccl_in_block, \+ ccl_fr_find('$ccl_scope', '$use'(N), _), !, ccl_declare('$use'(N), P), cpp_stmts(Ctx, [U|Ss], Ts).
 cpp_stmts(Ctx, Ss, Out) :- cpp_rc_walks, Ss = [_|_], !, cpp_rc_stmts(Ctx, Ss, Out).
 %% A PLAIN RECORD'S MEMBERS IN A BLOCK (1.6.214): `struct Q { nosuch a; };' in a body was laid out with no word, where at file scope it is

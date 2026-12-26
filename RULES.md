@@ -18504,7 +18504,18 @@ is in `test/cpp/run/`.
   (`cpp_quals_flat/4`), empty braces of a class or a plain struct that they do not make are no conversion (`cpp_list_class/3`), a
   prototype's `struct A *` is the definition's `A *` (`cpp_lists_once/3`), a set with a deleted member goes by the older roads, and
   so does one with a template that nothing takes, whose words have its notes. constplace9.cpp, constmove2.cpp, writable1.cpp,
-  brscalar5.cpp, tmplsub3.cpp, delnote2.cpp, incbefore2.cpp, mm_ic1.cpp, mm_ic4.cpp, mm_ic5.cpp. (1.6.252 to 1.6.256)
+  brscalar5.cpp, tmplsub3.cpp, delnote2.cpp, incbefore2.cpp, mm_ic1.cpp, mm_ic4.cpp, mm_ic5.cpp. And what the run programs
+  showed (1.6.257): a member's parameter is read in its own class's words, `f(List<value_type>)` (`cpp_list_param/3`), and a set
+  that the library's templates are in, `std::cout << " "` beside a program's `operator<<(std::ostream &, const P &)`, goes by the
+  older roads. classwords.cpp, stdostream.cpp, mm_jd1.cpp, mm_kh1.cpp. (1.6.252 to 1.6.257)
+- A BLOCK'S `using std::max;` HIDES THE FILE'S OWN FUNCTIONS OF THE NAME (1.6.257; [basic.scope.block]/2, [namespace.udecl];
+  `cpp_block_std/2`, the name noted as `'$usestd'(N)` in the block's scope): `using std::max; max(5, 6)` beside the program's
+  `int max(int, int)` called the program's, a wrong value with no word, in every version. An argument of a type of the program's
+  own leaves the call as it is, since the argument's namespace finds the program's again, `using std::swap; swap(a, b);` over the
+  program's `swap(S &, S &)`. mm_kj1.cpp, mm_ki1.cpp. (1.6.257)
+- `n::zz(ar);` OF A NAME THAT n HAS NOT IS A DECLARATION OF `ar` TO CLANG (1.6.257; [stmt.ambig]; `cpp_rc_decl_like/3`): the word is
+  `no type named 'zz' in namespace 'n'`, for one argument that a declarator can be, a name, `*p` or `p[0]`, followed by nothing, `=`,
+  a `,` or a call; each other call keeps `no member named`. mm_ld1.cpp. (1.6.257)
 - A GLOBAL `auto &&` OVER A CAST TO A REFERENCE IS OF THE TYPE THAT THE CAST NAMES (1.6.256; `cpp_cast_auto/3`): `auto &&g =
   static_cast<const S &>(md(5));` was a D that is not const. AND A CONST OBJECT OF `operator int *()` AND `operator const int *()
   const` TAKES THE SECOND'S under a subscript and a `*` (`cpp_ptr_conv_each/2`): `c[1]` was refused since 1.6.252. mm_ic6.cpp,
@@ -36250,6 +36261,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: `static_cast<S>(cmk(1))` of a `const S cmk(int)` stays const to the
   overloads, and `static_cast<const S>(mk(1))` is not const to them; and a conditional of a const value and a value that is
   not is moved from where clang++ copies it.
+- `S::zz(ar);` OF A NAME THAT A CLASS HAS NOT, and `n::zz(&ar);`, keep `no member named`, where clang++ says `no type named` and, of
+  the second, `declaration of reference variable 'ar' requires an initializer` too (1.6.257's rule does a namespace's name).
+- A BRACED ARRAY NEW'S TEMPORARIES (found by 1.6.256's random programs): in `new T[3]{g(T(1)), g(T(5))}` each item's temporaries end
+  after that item, where clang++ ends them with the whole expression, after the last element. The values are right.
 - A REFERENCE OVER A CONDITIONAL OF TWO CASTS TO A REFERENCE (found at 1.6.245): `S &&r = c ? static_cast<S &&>(mk(1)) :
   static_cast<S &&>(q);` ends the arm's value with the statement; clang++ keeps it for r's life.
 - A CHAINED COMPARISON'S MACRO IN C++ (found by 1.6.205's probe): `NQ(a, b)` over `#define NQ(a, b) (a < b < 3)` is

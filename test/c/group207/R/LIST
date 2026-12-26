@@ -619,3 +619,8 @@ mended|w|mm_ic1.cpp|
 mended|w|mm_ic4.cpp|
 mended|r|mm_ic5.cpp|-std=c++17
 mended|r|mm_ic6.cpp|-std=c++17
+mended|w|mm_ld1.cpp|-ferror-limit=0
+mended|r|mm_jd1.cpp|
+mended|r|mm_kh1.cpp|
+mended|r|mm_ki1.cpp|
+mended|r|mm_kj1.cpp|

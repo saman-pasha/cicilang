@@ -2109,6 +2109,7 @@ cpp_rc_redo(for_each(L, V, R0, S), Ctx, E, Js) :- !, ( V = var(N, _, _) -> Ns = 
 cpp_rc_redo(for(L, I, C, St, block(Is)), Ctx, E, [J|Js1]) :- E = error(not_lowered(redef(N)), _), I = decl(_, Vs), memberchk(var(N, _, _), Vs), !, cpp_rc_refused(L, none, E, [], J),
     findall(D, ( member(D0, Is), ( D0 = declaration(Ln, Sto, B, Ws), Sto \== extern, memberchk(var(N, _, _), Ws) -> findall(W, ( member(W, Ws), \+ W = var(N, _, _) ), Ws1), Ws1 = [_|_], D = declaration(Ln, Sto, B, Ws1) ; D = D0 ) ), Is1), cpp_stmts(Ctx, [for(L, I, C, St, block(Is1))], Js1).
 cpp_rc_redo(for(L, I, C, St, S), Ctx, E, Js) :- ( I \== none ; C \== none ; St \== none ), !, ( I = decl(_, Vs) -> findall(N, member(var(N, _, _), Vs), Ns) ; Ns = [] ), cpp_rc_refused(L, x(I, C, St), E, Ns, J), cpp_stmts(Ctx, [for(L, none, none, none, S)], Js1), Js = [block([J|Js1])].
+cpp_rc_redo(expr(L, X), _, E, [R]) :- cpp_rc_decl_like(X, E, E1), !, cpp_rc_refused(L, none, E1, [], R).   % `n::zz(ar);' of a name that n has not is a declaration of `ar' to clang ([stmt.ambig]; 1.6.257), its word a type's
 cpp_rc_redo(return(L), _, E, [R, expr(L, call(id('__builtin_unreachable'), []))]) :- !, cpp_rc_refused(L, none, E, [], R).   % (no path of the body goes past it, 1.6.214)
 cpp_rc_redo(return(L, X), _, E, [return(L, R)]) :- !, cpp_rc_refused(L, X, E, [], expr(_, R)).
 cpp_rc_redo(if(L, C, T, F), Ctx, E, Js) :- C \= '$refused'(_), !, cpp_rc_refused(L, C, E, [], expr(_, R)), cpp_rc_again(Ctx, if(L, R, T, F), Js).
@@ -2126,6 +2127,12 @@ cpp_rc_redo(case(_, _, _), _, _, _) :- nb_current('$cpp_switch_pt', sp(L, _)), (
 cpp_rc_redo(declare(L, base(Q, [C])), _, E, [R, declare(L, base(Q, [C1]))]) :- E = error(not_lowered(W), _), ( W = with_notes(enumerator_not_constant(_), _) ; W = enumerator_not_constant(_) ), C =.. [F, N, Es], memberchk(F, [enum, enum_class]), !,   % a block's enumeration of which a value is no constant is declared all the same (1.6.214): `u' after it was undeclared
     cpp_rc_refused(L, none, E, [], R), findall(X, ( member(X0, Es), ( X0 = enumerator(A, V), compound(V), \+ V = int(_) -> X = enumerator(A, none) ; X = X0 ) ), Es1), C1 =.. [F, N, Es1].
 cpp_rc_redo(S, _, E, [R]) :- ( S =.. [_, L|_], integer(L) -> true ; L = 0 ), findall(N, ( ( S = typedef(_, Vs), member(var(N, _, _), Vs) ; S = declare(_, base(_, [C])), compound(C), ( C =.. [_, _, N, _, _] ; C =.. [_, N, _] ) ), atom(N) ), Ns), cpp_rc_refused(L, S, E, Ns, R).
+%% ... a call by a path of one declarator, with what a declaration may have after it
+cpp_rc_decl_like(X, error(not_lowered(W), P), error(not_lowered(W1), P)) :- W = no_member_in(F, ns(T)), W1 = no_type_in_ns(F, T), atom(F), cpp_rc_declr(X, F), !.
+cpp_rc_declr(call(Y, As), F) :- nonvar(Y), ( Y = scoped(_, F0) -> F0 == F, As = [A], cpp_rc_declr_of(A) ; cpp_rc_declr(Y, F) ).
+cpp_rc_declr(assign('=', Y, _), F) :- nonvar(Y), cpp_rc_declr(Y, F).
+cpp_rc_declr(comma(Y, _), F) :- nonvar(Y), cpp_rc_declr(Y, F).
+cpp_rc_declr_of(A) :- nonvar(A), ( A = id(_) ; A = deref(B), cpp_rc_declr_of(B) ; A = index(B, _), cpp_rc_declr_of(B) ), !.
 cpp_rc_case_conv(Ctx, L, X, PT) :- ( catch(( cpp_unevaluated(cpp_expr(Ctx, X, X1)), ccl_type_of(X1, ET), ir_const_conv_word(X1, ET, PT, W) ), _, fail), W = const_conv(_, _, _, _, now) -> cpp_at_line(L, cpp_warn(W)) ; true ).
 cpp_rc_in_case(case(L, E, S), R, case(L, E, S1)) :- !, cpp_rc_in_case(S, R, S1).
 cpp_rc_in_case(default(L, S), R, default(L, S1)) :- !, cpp_rc_in_case(S, R, S1).
