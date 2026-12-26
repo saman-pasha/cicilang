@@ -64,6 +64,7 @@ cpp_temp_elide(E0, E) :- E0 = stmt_expr(block(Is0)), append(_, [expr(_, id(N))],
     nb_getval('$cpp_temps', Ts), cpp_temp_take(N, Ts, T, Fl, Ts1), !,
     nb_setval('$cpp_temps', Ts1), cpp_unflag(Fl, Is0, Is), E = stmt_expr(block([declaration(0, none, T, [var(N, T, none)])|Is])).
 cpp_temp_elide(cond(C, A0, B0), cond(C, A, B)) :- cpp_elidable_arm(A0), cpp_elidable_arm(B0), !, cpp_temp_elide(A0, A), cpp_temp_elide(B0, B).   % A CONDITIONAL OF TWO PRVALUES IS ELIDED ARM BY ARM ([class.copy.elision]/1, [expr.cond]/7; 0.201): `T x = c ? T(1) : T(2);' -- the object built in place by the arm taken (the lowering's ir_init/3 of a conditional), where it was copied bitwise and both arms' temporaries destroyed, one never built
+cpp_temp_elide(comma(I, X0), comma(I, X)) :- cpp_elidable_arm(X0), !, cpp_temp_elide(X0, X).   % ... and a comma's right value ([expr.comma]/1; 1.6.242): `T t = (g(), c ? T(1) : T(2));' destroyed the temporary and the object that its bytes had made, one buffer twice
 cpp_temp_elide(E, E).
 %% ... AN AGGREGATE'S ITEM THAT IS A TEMPORARY OF ITS MEMBER'S CLASS IS THE MEMBER (1.6.196; [dcl.init.aggr]/4.2): `S s{Q{7}, 8};'
 cpp_items_elide(T, init(Is0), init(Is)) :- !, catch(ccl_resolve_type(T, RT), _, fail), ( RT = arr(_, ET) -> Ms = every(ET) ; ccl_members_of(RT, Ms0) -> ccl_initialized_members(Ms0, Ms) ; Ms = [] ),
@@ -76,6 +77,7 @@ cpp_items_elide_([item(D, V)|Is], Ms, [item(D, V1)|Js]) :-
 cpp_elidable_arm(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), nb_current('$cpp_temps', Ts), is_list(Ts), memberchk(tmp(N, _, _), Ts), !.
 cpp_elidable_arm(E) :- cpp_called_value(E), !.
 cpp_elidable_arm(cond(_, A, B)) :- cpp_elidable_arm(A), cpp_elidable_arm(B).
+cpp_elidable_arm(comma(_, B)) :- cpp_elidable_arm(B).
 cpp_temp_take(N, Ts, T, Ts1) :- cpp_temp_take(N, Ts, T, _, Ts1).
 cpp_temp_take(N, [tmp(N, T, D)|Ts], T, Fl, Ts) :- !, ( nonvar(D), D = flag(F, _) -> Fl = F ; Fl = none ).   % ... and its cleanup flag, `none' where it has none (0.201)
 cpp_temp_take(N, [X|Ts], T, Fl, [X|Rs]) :- cpp_temp_take(N, Ts, T, Fl, Rs).
@@ -2100,7 +2102,7 @@ cpp_decl_pieces(Ctx, L, Sto, B, [var(N, T0, I)|Vs], Pieces) :-
         ;   I1c = I1 ),
         (   Sto \== static, Sto \== extern, cpp_member_ext(T, I1c, X, XT, XD, Pre, I3)   % ... AND ONE WHOSE MEMBER IT BINDS (1.6.149; [class.temporary]/6.1): `const int &r = lit(7).v;', the call's value a temporary of the statement since 1.6.149 (cpp_prvalue_temp/5), lives as long as the reference, its slot the scope's
         ->  ccl_declare(X, XT), cpp_scope_end(L, N, LX),
-            append([declaration(L, none, XT, [var(X, XT, none)]), defer(L, [], block([expr(LX, call(id(XD), [addr(id(X))]))]))|Pre], [declaration(L, Sto, B, [var(N, T, I3)])|P1], Pieces)
+            append([declaration(L, none, XT, [var(X, XT, none)])|Pre], [defer(L, [], block([expr(LX, call(id(XD), [addr(id(X))]))])), declaration(L, Sto, B, [var(N, T, I3)])|P1], Pieces)   % (its destructor waits from its construction on, 1.6.242: a constructor that threw left no object, and the destructor ran over its bytes, with no word)
         ;   Sto \== static, Sto \== extern, cpp_ext_temp(T, I1c, X, XT, XD)   % A TEMPORARY BOUND TO A NAMED REFERENCE LIVES AS LONG AS THE REFERENCE ([class.temporary]/6; 0.112): it is a hidden local `$ext_K', the prvalue elided into it, destroyed by a defer at the scope's end where the statement's end had destroyed it (`const Tag &a = Tag(1)' dangled) or nothing had (`Tag &&b = make(2)')
         ->  cpp_temp_elide(I1c, I2), ccl_declare(X, XT),
             Pieces = [declaration(L, none, XT, [var(X, XT, I2)])|P0],
@@ -2532,7 +2534,7 @@ cpp_ext_temp(T, I, X, XT, XD) :- ( T = ref(_, _) ; T = rref(_, _) ), cpp_class_o
     \+ cpp_lvalue(I), \+ I = move(_), \+ cpp_xvalue_call(I), \+ I = ccast(_, _, _), \+ ( ( I = cond(_, _, _) ; I = comma(_, _) ), cpp_xvalue_object(I) ), !,   % an xvalue's object itself (1.6.214)
     XT = base([], [typedef(C)]), ccl_gensym('$ext', X).
 %% the temporary of a call's class value whose member a reference binds (1.6.149): taken out of the statement's list, the scope's
-cpp_member_ext(T, I, X, XT, XD, [], I) :- I = comma(assign('=', id(X), _), M), ( T = ref(_, _) ; T = rref(_, _) ), cpp_member_base(M, id(X)),
+cpp_member_ext(T, I, X, XT, XD, [expr(0, S)], M) :- I = comma(S, M), S = assign('=', id(X), _), ( T = ref(_, _) ; T = rref(_, _) ), cpp_member_base(M, id(X)),
     nb_current('$cpp_temps', Ts), is_list(Ts), select(tmp(X, XT, XD), Ts, Ts1), atom(XD), !, nb_setval('$cpp_temps', Ts1).
 cpp_member_ext(T, M, X, XT, XD, Pre, M1) :- ( T = ref(_, _) ; T = rref(_, _) ), M = member(_, _), cpp_member_base(M, stmt_expr(block(Is))), is_list(Is),   % ... AND A FUNCTIONAL CAST'S,
     append(Pre, [expr(_, Last)], Is), nonvar(Last), Last = id(X), atom(X), nb_current('$cpp_temps', Ts), is_list(Ts),                          % `const int &s = Q(8).v;' (1.6.150): its
@@ -3398,12 +3400,14 @@ cpp_byval_arg_(A, Dtor, A1) :- cpp_dtor_prvalue(A, T, _), !,
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts]),
     A1 = stmt_expr(block([expr(0, assign('=', id(Tmp), A)), expr(0, id(Tmp))])).
 cpp_byval_arg_(cond(C, A0, B0), Dtor, cond(C, A, B)) :- !, cpp_byval_arm(A0, Dtor, A), cpp_byval_arm(B0, Dtor, B).
+cpp_byval_arg_(comma(I, A0), Dtor, comma(I, A)) :- !, cpp_byval_arg_(A0, Dtor, A).   % (1.6.242)
 cpp_byval_arg_(A, _, A).
 %% a conditional's arm: a call materialized into a `$tmp' FLAGGED, built only where the arm is taken (cpp_cond_branch/4's rule)
 cpp_byval_arm(A, Dtor, stmt_expr(block([expr(0, assign('=', id(Tmp), A)), expr(0, assign('=', id(F), int(1))), expr(0, id(Tmp))]))) :- cpp_dtor_prvalue(A, T, _), !,
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), ccl_gensym('$tf', F), ccl_declare(F, base([], [int])),
     nb_getval('$cpp_temps', Ts), nb_setval('$cpp_temps', [tmp(Tmp, T, flag(F, Dtor))|Ts]).
 cpp_byval_arm(cond(C, A0, B0), Dtor, cond(C, A, B)) :- !, cpp_byval_arm(A0, Dtor, A), cpp_byval_arm(B0, Dtor, B).   % (1.6.214)
+cpp_byval_arm(comma(I, A0), Dtor, comma(I, A)) :- !, cpp_byval_arm(A0, Dtor, A).
 cpp_byval_arm(A, _, A).
 cpp_plain_struct_param(PT0, ST) :- cpp_param_ref(PT0, PT), cpp_param_takes_(PT, ST), \+ cpp_class_of_type(ST, _), once(ccl_resolve_type(ST, RT)), ( RT = base(_, [struct(_, _)]) ; RT = base(_, [union(_, _)]) ), !.
 %% AN initializer_list<T> IS THE COMPILER'S TO BUILD ([dcl.init.list]/6): a backing array of the items, which lives

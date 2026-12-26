@@ -2518,6 +2518,7 @@ cpp_call(Ctx, F, As, E) :- cpp_call_value(Ctx, F, As, E).
 cpp_prvalue_temp(X, id(Tmp), init, E0, comma(assign('=', id(Tmp), X), E0)) :- ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_member_prvalue(X, T, Dtor), !,
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), nb_getval('$cpp_temps', Ts1), nb_setval('$cpp_temps', [tmp(Tmp, T, Dtor)|Ts1]).
 cpp_prvalue_temp(comma(I, X0), X, Init, E0, comma(I, E)) :- nb_getval('$cpp_in_lib', no), cpp_prvalue_temp(X0, X, Init, E0, E), Init == init, !.   % ... of a call on such a one, `x.np().np().k' (1.6.214): the second value was never destroyed
+cpp_prvalue_temp(cond(C, A, B), X, _, _, _) :- nb_getval('$cpp_in_lib', no), cpp_object_held(cond(C, A, B), X), !.   % ... of a conditional of one such arm (1.6.242): `(c ? T(37) : mk(8)).v'
 cpp_prvalue_temp(X, X, _, _, _).
 %% A CLASS'S VALUE THROWN AWAY IS DESTROYED (1.6.196; [class.temporary]/2, /4, [expr.context]/2, a discarded-value expression's
 %% temporary materialization): a call's value of a class with a destructor at a statement, cast to void, left of a comma, in a for's
@@ -4521,6 +4522,7 @@ cpp_temp_call(stmt_expr(block(Ss)), As, stmt_expr(block(Ss1))) :- !,
 %% `_Algorithm()(a, b, c)': an AGGREGATE temporary -- a class with no constructor, libc++'s algorithm dispatch
 %% tags are such -- is a compound literal with no block of its own, so it gets one: declared, then its operator()
 %% over its address, the block's value the call's. A `auto __result = ...' of it had no type at all.
+cpp_temp_call(comma(I, X), As, comma(I, E)) :- nb_getval('$cpp_in_lib', no), X \= id(_), cpp_temp_call(X, As, E), !.   % ... the value of a call on a call's value (1.6.242): `mk(1).dup()(3)' was `no matching function for call to object of type 'T''
 cpp_temp_call(compound_lit(T, init(Items)), As, stmt_expr(block([declaration(0, none, T, [var(Tmp, T, init(Items))]), expr(0, Call)]))) :-
     cpp_class_of_type(T, C), cpp_method(C, operator('()'), As, Name, Hops), !,
     ccl_gensym('$tmp', Tmp), ccl_declare(Tmp, T), cpp_hops(id(Tmp), Hops, B), cpp_object_arg(Name, addr(B), Obj),

@@ -2383,7 +2383,12 @@ ck_tie_kept(St, P, Key, Form) :- ( ck_tied_to(P, T) -> ( Key \== none, ck_within
 ck_no_owner_behind(N, T, V, Form) :-
     (   ck_carries_type(T), \+ ck_is_pointer_type(T), \+ ck_declared_tie(N, _), ck_fresh_value(V), \+ ck_type_drop(T, _) -> ck_fail(untied, N, Form)
     ;   true ).
-ck_fresh_value(V) :- V \== none, V \= init(_), V \= assign(_, _, _), \+ ck_null(V), \+ ck_static_value(V), \+ ck_ref_rooted(V), \+ ck_va_value(V), \+ ck_loaded_value(V), \+ ck_void_value(V), \+ ck_local_record(V), \+ ck_tied_record(V).
+ck_fresh_value(V) :- V \== none, V \= init(_), V \= assign(_, _, _), \+ ck_null(V), \+ ck_static_value(V), \+ ck_ref_rooted(V), \+ ck_va_value(V), \+ ck_loaded_value(V), \+ ck_void_value(V), \+ ck_local_record(V), \+ ck_tied_record(V), \+ ck_made_object(V).
+%% ... NOR IS AN OBJECT THAT A CONSTRUCTOR OF C++ MAKES OUT OF WHAT IS NO NEW MEMORY (1.6.242): `T t = c ? mk(42) : T(58);' over a class with a plain pointer was `no owner behind: 't'', where
+%% either arm alone is taken
+ck_made_object(comma(_, B)) :- !, ck_made_object(B).
+ck_made_object(cond(_, A, B)) :- !, ck_made_object(A), ck_made_object(B).
+ck_made_object(stmt_expr(block(Is))) :- ccl_lang(cpp), append(Is0, [expr(_, id(N))], Is), atom(N), atom_concat('$tmp', _, N), member(I, Is0), I = expr(_, call(id(_), [addr(id(N0))|As])), N0 == N, \+ ( member(A, As), \+ ( catch(ccl_type_of(A, AT), _, fail), AT \== unknown, \+ ck_carries_type(AT) ), ck_fresh_value(A) ), !.
 %% ... NOR IS WHAT A FUNCTION GIVES BACK OF THEM UNDER ITS TIE (1.6.232): `struct tok w = same(u);' over `struct tok same(struct tok t) tie t' was `no owner behind: 'w'' where u held a literal alone
 ck_tied_record(call(F, Args)) :- ck_callee_sig(F, fn(R, Ps, _)), ccl_tie_of(R, Y), \+ ck_is_pointer_type(R), ck_param_index(Ps, Y, 1, I), ccl_nth(I, Args, A), ( A = compound_lit(_, _) -> ck_static_record(A) ; ck_made_plain(A) -> true ; \+ ck_fresh_value(A) ), !.
 %% ... and of an object that C++'s constructor makes for the parameter out of what is no new memory, `Log c = pass(a);'

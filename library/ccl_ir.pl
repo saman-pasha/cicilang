@@ -9083,6 +9083,7 @@ ir_arg_in_place(cond(C, A, B), _, _, P) :- ir_stmt_temp_arm(A), ir_stmt_temp_arm
     ir_block(LT), ir_ref_of(A, VA), ir_arm_join(VA, ['br label %', LE], InA),
     ir_block(LF), ir_ref_of(B, VB), ir_arm_join(VB, ['br label %', LE], InB),
     ir_block(LE), ir_phi(ptr, [InA, InB], P), ir_cond_prec_warn(C, L).
+ir_arg_in_place(comma(A, B), PT, LL, P) :- ccl_lang(cpp), ( ir_init_in_place(PT, B) -> true ; ir_stmt_temp_arm(B) ), !, ir_comma_left(A), ir_arg_in_place(B, PT, LL, P).
 ir_arg_in_place(cond(C, A, B), PT, LL, P) :- ir_init_in_place(PT, A), ir_init_in_place(PT, B), !, ir_tmp(LL, P), ir_init(P, PT, cond(C, A, B)).   % a conditional of two, arm by arm (0.201)
 %% an arm that names a temporary its statement declares and destroys (0.207): a `$tmp' or `$copy' block with no declaration of it
 ir_stmt_temp_arm(stmt_expr(block(Is))) :- last(Is, expr(_, id(N))), atom(N), ( sub_atom(N, 0, _, _, '$tmp') ; sub_atom(N, 0, _, _, '$copy') ),
@@ -9652,6 +9653,9 @@ ir_init(Slot, T, cond(C, A, B)) :- ir_init_in_place(T, A), ir_init_in_place(T, B
     ir_block(LT), ir_init(Slot, T, A), ir_end(['br label %', LE]),
     ir_block(LF), ir_init(Slot, T, B), ir_end(['br label %', LE]),
     ir_block(LE), ir_cond_prec_warn(C, L).
+%% ... AND A COMMA WHOSE RIGHT VALUE BUILDS THE OBJECT ([expr.comma]/1; 1.6.242): `T t = (g(), mk(42));', a member's, an element's, a kept temporary's and `return (g(), mk(3));'
+%% copied the object by its bytes, so one that holds its own address named a dead one, with no word
+ir_init(Slot, T, comma(A, B)) :- ccl_lang(cpp), ir_init_in_place(T, B), !, ir_comma_left(A), ir_init(Slot, T, B).
 ir_init(Slot, T, E) :- ccl_lang(cpp), ir_init_slice(T, E, E1), !, ir_init(Slot, T, E1).   % an element or a member of a plain struct from a derived class's object (1.6.214)
 ir_init(Slot, T, E) :-
     ccl_resolve_type(T, T1),
@@ -9659,6 +9663,7 @@ ir_init(Slot, T, E) :-
     ;   T1 = arr(_, El), ( E = wstr(S) ; E = u16str(S) ; E = u32str(S) ) -> ir_slot_addr(Slot, Addr), ir_type(El, EL), ir_init_zero(Addr, T),   % `wchar_t a[6] = L"..."' (0.99): the code points, one element each, the rest zero
         ir_utf8_decode(S, Us0), ir_wide_units(EL, Us0, Us), ir_string_bound(T1, Us, Us1), ir_init_chars(Us1, EL, Addr, 0)
     ;   ir_expr(E, V0, ET, EL), ir_void_check(initializing, ET, T), ir_type(T, TL), ir_int_ptr_check(initializing, E, ET, T), ( ccl_lang(cpp) -> nb_setval('$ir_init_slot', Slot) ; true ), ir_site(initializing, E, ir_convert(V0, ET, EL, T, TL, V)), ir_with_flag('$ir_bf_init', yes, ir_bitfield_warn(Slot, T, E, ET)), ir_store_slot(Slot, T, TL, V) ).
+ir_comma_left(A) :- ( nb_current('$ir_line', L0) -> true ; L0 = 0 ), ( ir_vol_disc(A) -> true ; true ), ir_effect(A), ir_dep_at(L0, ir_comma_warn(A)).
 ir_own_brace(T, E) :- ccl_lang(cpp), nonvar(E), E \= init(_), E \= int(_), E \= str(_), ccl_record_type(T), ccl_record_tag(T, A), catch(( ccl_type_of(E, T1), T1 \== unknown, ccl_unref(T1, T2), ccl_record_tag(T2, B) ), _, fail), A == B, !.
 ir_init_slice(T, E, deref(cast(ptr([], T), addr(E)))) :- compound(E), \+ E = init(_), catch(( cpp_class_of_type(T, C), \+ cpp_has_ctors(C), cpp_class_of_type_of(E, D) ), _, fail), D \== C, cpp_class_fits(D, C), !.
 %% CLANG'S LIST OF A COMPLEX'S TWO PARTS (1.6.196; its extension -- `float _Complex q = {3, 4}' --, `complex numbers'
@@ -9674,7 +9679,7 @@ ir_call_object(call(F, Args), T, LL, P) :- ( F = id(N), atom(N), ccl_declared(N,
     ir_call_asked(F), ccl_resolve_type(RT, T), ir_type(T, LL), ir_fresh(P), ir_alloca_typed(P, T), nb_setval('$ir_sret_into', P), ir_call(F, Args, _, _), nb_setval('$ir_sret_into', none).
 %% ... and of a conditional whose arms both make one, `(c ? f() : g()).h()', made where the arm taken makes it
 ir_cond_object(E, T, LL, P) :- ccl_lang(cpp), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ccl_resolve_type(T0, T), T = base(_, [struct(_, _)]), ir_init_in_place(T, E), ir_type(T, LL), ir_fresh(P), ir_alloca_typed(P, T), ir_init(P, T, E).
-ir_temp_call(N, R, Addr, T) :- atom(N), sub_atom(N, 0, 4, _, '$tmp'), nonvar(R), ( R = call(_, _) ; R = cond(_, _, _) ), ir_lookup(N, loc(Addr, T0)), T0 \= ref(_, _), T0 \= rref(_, _), ccl_resolve_type(T0, T), ( ir_sret_call(R, T) -> true ; R = cond(_, _, _), ir_init_in_place(T, R) ), !.
+ir_temp_call(N, R, Addr, T) :- atom(N), sub_atom(N, 0, 4, _, '$tmp'), nonvar(R), ( R = call(_, _) ; R = cond(_, _, _) ; R = comma(_, _) ), ir_lookup(N, loc(Addr, T0)), T0 \= ref(_, _), T0 \= rref(_, _), ccl_resolve_type(T0, T), ( ir_sret_call(R, T) -> true ; R \= call(_, _), ir_init_in_place(T, R) ), !.
 ir_sret_call(call(id(N), _), T) :- atom(N), ccl_declared(N, fn(RT, _, _)), ir_same_object(T, RT), ir_ret_abi(RT, Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), !.
 ir_prvalue_block(stmt_expr(block(Is)), Tmp, TT, Pre) :-
     append(Pre0, [expr(_, id(Tmp))], Is), atom(Tmp), ( sub_atom(Tmp, 0, _, _, '$tmp') ; sub_atom(Tmp, 0, _, _, '$ret') ), ir_take_tmp_decl(Pre0, Tmp, TT, Pre).
@@ -9684,6 +9689,7 @@ ir_same_object(T, TT) :- ir_type(T, L1), ir_type(TT, L2), L1 == L2, ccl_resolve_
 ir_init_in_place(T, E) :- ir_prvalue_block(E, _, TT, _), ir_same_object(T, TT), !.
 ir_init_in_place(T, E) :- ir_sret_call(E, T), !.
 ir_init_in_place(T, cond(_, A, B)) :- ir_init_in_place(T, A), ir_init_in_place(T, B).
+ir_init_in_place(T, comma(_, B)) :- ccl_lang(cpp), ir_init_in_place(T, B).
 ir_in_place(Tmp, TT, Addr, Pre) :- ir_env_push, ir_local(Tmp, TT, Addr), ir_stmts(Pre), ir_run_defers(1), ir_env_pop.
 ir_init_zero(Addr, T) :- ( ir_type(T, LL), \+ sub_atom(LL, 0, _, _, '[0 x') -> ir_put_new(Addr, T, LL, zeroinitializer) ; true ).   % the elements past the literal are ZERO ([dcl.init.string], C 6.7.9/21): `char b[6] = "ab"' left them as the stack had them
 ir_init_string(Addr, T1, S) :- ir_string_bound(T1, S, Cs), ir_init_chars(Cs, i8, Addr, 0).
@@ -11112,6 +11118,8 @@ ir_stmt_(return(L, E)) :- nb_getval('$ir_ret', RT), ( RT = ref(_, _) ; RT = rref
 %% (`return std::list<int>{1, 2, 3};' left the list's sentinel pointing into the dead frame, and `std::map<int, int> mk() { return std::map<int, int>{{1, 2}}; }' crashed at its first use).
 ir_stmt_(return(L, id(N))) :- nb_getval('$ir_ret_abi', Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), ir_lookup(N, loc(A, _)), A == '%agg.result', !, ir_line(L),   % THE NAMED RETURN VALUE (0.199): it lives in the result already
     ir_run_defers(all), ir_end(['ret void']).
+ir_stmt_(return(L, comma(A, B))) :- ccl_lang(cpp), nb_getval('$ir_ret_abi', Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), nb_getval('$ir_ret', RT), ir_init_in_place(RT, B), !, ir_line(L), ir_comma_left(A), ir_stmt_(return(L, B)).   % (1.6.242)
+ir_stmt_(return(L, E)) :- ccl_lang(cpp), E = cond(_, _, _), nb_getval('$ir_ret_abi', Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), nb_getval('$ir_ret', RT), ir_init_in_place(RT, E), !, ir_line(L), ir_init('%agg.result', RT, E), ir_run_defers(all), ir_end(['ret void']).
 ir_stmt_(return(L, E)) :- nb_getval('$ir_ret_abi', Abi), ( Abi = memory(_, _) ; Abi = indirect(_, _) ), nb_getval('$ir_ret', RT),
     ir_prvalue_block(E, Tmp, TT, Pre), ir_same_object(RT, TT), !, ir_line(L),
     ir_in_place(Tmp, TT, '%agg.result', Pre), ir_run_defers(all), ir_end(['ret void']).

@@ -502,3 +502,14 @@ mended|r|mm_objseed18.cpp|-std=c++20
 mended|r|mm_objseed22.cpp|-std=c++20
 mended|r|mm_objseed41.cpp|-std=c++20
 mended|r|mm_objseed48.cpp|-std=c++20
+mended|r|mm_tmp_tr1.cpp|
+mended|r|mm_tmp_tr4.cpp|
+mended|r|mm_tmp_tr6.cpp|
+mended|r|mm_tmp_cn1.cpp|
+mended|r|mm_objexpr7.cpp|-std=c++20
+mended|r|mm_objexpr13.cpp|-std=c++20
+mended|r|mm_objexpr18.cpp|-std=c++20
+mended|r|mm_tmp_cm1.cpp|
+mended|r|mm_tmp_cm2.cpp|
+mended|r|mm_tmp_cm6.cpp|
+mended|w|mm_ownmix.cpp|
