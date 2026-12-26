@@ -562,6 +562,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.243 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the reduction and a random program over std::'s owners against clang++ 23, the broken copy M127 caught; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.244 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the reductions against clang++ 23, the three broken copies M128 to M130 caught; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.245 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES The random programs over std:: found three faults of C++ temporaries: a call's value under a cast to a reference was never destroyed, a conditional of a call's member and an lvalue copied its arm and left a reference to a dead object, and a returned conditional destroyed its condition's object before the value. 9 new broken copies caught, 60 lines of the lists right.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.246 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES A forwarding reference over mk(1).a deduced an lvalue, so a set of U && and U & and a generic lambda's auto && were refused; a const value keeps its const in the deduction and in a pack; a class whose declared member names an instance that cannot be made builds. 13 new broken copies caught, 115 library fixtures and 50 lines of the lists right.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -45648,3 +45649,20 @@ cast to a reference was never destroyed, a conditional of a call's member and an
 reference to a dead object, and a returned conditional destroyed its condition's object before the value. 9 new broken
 copies caught, 60 lines of the lists right.. No gate, no broken copy and no chain ran over it, so nothing here is
 claimed GREEN; they run once, over the finished list.
+
+## 1.6.246 — the Not done list, a stage
+
+**1.6.246: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. a call's member is an xvalue to the deduction, and a declared member asks no type complete
+
+What was seen of it: PROBES A forwarding reference over mk(1).a deduced an lvalue, so a set of U && and U & and a
+generic lambda's auto && were refused; a const value keeps its const in the deduction and in a pack; a class whose
+declared member names an instance that cannot be made builds. 13 new broken copies caught, 115 library fixtures and 50
+lines of the lists right.. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run
+once, over the finished list.
