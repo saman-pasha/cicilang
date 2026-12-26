@@ -3222,7 +3222,7 @@ cpp_zero_stmts(L, MT, Place, [expr(L, call(id(memset), [addr(Place), int(0), siz
 %% second closure class for nothing.
 cpp_ctor_args(_, '$cpp_walked'(E), _, [E]) :- !.
 cpp_ctor_args(_, none, _, []) :- !.
-cpp_ctor_args(Ctx, ctor(As), _, As1) :- !, cpp_exprs(Ctx, As, As1).
+cpp_ctor_args(Ctx, ctor(As), C, As1) :- !, cpp_exprs(Ctx, As, As0), ( cpp_list_copy_args(C, As0, As1) -> true ; As1 = As0 ).   % (a list that the class's own move takes, 1.6.250)
 cpp_ctor_args(Ctx, init(Items), C, [IL]) :- cpp_il_ctor_for(C, Items, ET), !, cpp_init_list(Ctx, ET, Items, IL).   % the initializer_list constructor first
 cpp_ctor_args(Ctx, init(Items), _, As1) :- !, findall(E, member(item(_, E), Items), As), cpp_exprs(Ctx, As, As1).
 cpp_ctor_args(Ctx, E, C, [E2]) :- cpp_expr(Ctx, E, E10), cpp_xvalue_move(E10, E1),

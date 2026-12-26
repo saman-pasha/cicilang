@@ -154,6 +154,7 @@ cpp_const_made(T) :- ccl_resolve_type(T, R), ( R = arr(_, ET) -> cpp_const_made(
 %% as any statement is) and registers its destructor with `atexit' (a wrapper `$cpp_gdtor.N'), in declaration order,
 %% so the globals die in the reverse order. `std::string g = "x";' at file scope.
 cpp_global_ctor_init(Sto, Raw, N, T, C, I, I1) :- cpp_global_ctor_init(none, Sto, Raw, N, T, C, I, I1).
+cpp_global_ctor_init(Cx, Sto, var(V, T0, ctor([A])), N, T, C, _, I1) :- cpp_list_copy_args(C, [A], As), !, cpp_global_ctor_init(Cx, Sto, var(V, T0, ctor(As)), N, T, C, ctor(As), I1).   % a list that the class's own move takes (1.6.250)
 cpp_global_ctor_init(Cx, Sto, var(_, T0, I00), N, T, C, I, I1) :-   % Cx: the class whose static data member N is, else none
     ( I00 \= ctor(_), I00 \= init(_), I00 \== none, \+ cpp_prvalue_init(T0, I00, _), \+ cpp_prvalue_of_class(C, I00, _) -> ( nb_current('$cpp_line', GL) -> true ; GL = 0 ), cpp_copy_init_users(initializing, T, I, GL), cpp_global_class_none(GL, T, C, I) ; true ),   % a global's copy-initialization too (1.6.113)
     ( cpp_prvalue_init(T0, I00, IP) -> IF = IP, ID = IP ; cpp_prvalue_of_class(C, I00, IP) -> IF = IP, ID = IP ; IF = '$walked'(I), ID = I00 ),
@@ -2066,7 +2067,7 @@ cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- atom(N
     cpp_own_item([item([], A)], MC), !,
     Pre = [expr(L, '$cpp_make'(arrow(this, N), MT, A))|Pre1], cpp_member_inits(Ds, Inits, Defaults, L, Pre1, Body).
 cpp_member_inits([member(MT, N, _)|Ds], Inits, Defaults, L, Pre, Body) :- cpp_class_of_type(MT, MC), ( cpp_has_ctors(MC) -> true ; memberchk(init(N, [IE]), Inits), cpp_cloned_value(MC, IE) ), !,   % a member of a class with constructors: constructed; an aggregate that holds an instance's object from an object of its class too (1.6.214, cpp_cloned_class/1)
-    ( memberchk(init(N, Args0), Inits) -> cpp_void_ctor_check(MC, Args0, L), cpp_plain_ctor_check(MC, Args0, L), cpp_listed_narrow(L, N, MC, Args0) ; memberchk(N-E, Defaults) -> cpp_copy_init_void(E, MT, [E], L), cpp_dmi_users(MT, E, L), Args0 = [E], How = E ; Args0 = [] ),   % a void value at the constructor's line; `M m = f();' copy-initializes (1.6.14)
+    ( memberchk(init(N, Args00), Inits) -> ( \+ ( nb_current('$cpp_listed', Ls0), memberchk(N-_, Ls0) ), cpp_at_line(L, cpp_list_copy_args(MC, Args00, Args0)) -> true ; Args0 = Args00 ), cpp_void_ctor_check(MC, Args0, L), cpp_plain_ctor_check(MC, Args0, L), cpp_listed_narrow(L, N, MC, Args0) ; memberchk(N-E, Defaults) -> cpp_copy_init_void(E, MT, [E], L), cpp_dmi_users(MT, E, L), Args0 = [E], How = E ; Args0 = [] ),   % a void value at the constructor's line; `M m = f();' copy-initializes (1.6.14)
     ( Args0 = [call(id(TN), TArgs)], atom(TN), cpp_class_of_type(base([], [typedef(TN)]), MC) -> cpp_at_line(L, cpp_functional_del_check(MC, TArgs)), Args = TArgs ; Args = Args0 ),   % A PRVALUE OF THE MEMBER'S OWN CLASS INITIALIZES THE MEMBER IN PLACE ([class.copy.elision]/1; 0.122): `H() : m_(S(5))' is `m_(5)', the S constructed once in the member -- no move constructor runs, and a class that holds its own address stays whole
     length(Args, NA),
     (   cpp_at_line(L, ( nonvar(How), Args = [_] -> cpp_init_ctor(How, MC, Args, CName) ; cpp_field_ctor(MC, Args, CName) )) -> cpp_fill_defaults(CName, Args, Args1),
