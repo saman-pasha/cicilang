@@ -1,0 +1,4 @@
+extern "C" int printf(const char *, ...);
+int a = 7; struct T { int v; T() : v(100) {} T(int x) : v(x) {} T(const T &o) : v(o.v) {} }; struct C0 { T m[2]; }; struct C1 { T a; int c = a.v + 1; C0 b = {{51, T(c)}}; C1 *me = this; int s() const { return a.v * 10000 + b.m[0].v * 100 + b.m[1].v + c + (me == this ? 0 : 1000000); } };
+struct P { C1 q[2]; int a = 3; P() : q{{10}} {} }; struct P2 { int a = 4; C1 q[2]; P2() {} }; struct P3 { C1 q[2] = {{10}}; }; struct P5 { C1 q; int z; }; struct P6 { C1 q; P6() : q{10} {} }; struct P7 { C1 q; P7() : q() {} }; struct Q { P5 w[2]; Q() : w{{{10}, 1}} {} };
+int main() { P p; printf("%d %d\n", p.q[0].s(), p.q[1].s()); P2 p2; printf("%d\n", p2.q[1].s()); P3 p3; printf("%d %d\n", p3.q[0].s(), p3.q[1].s()); P5 p5{{10}, 1}; printf("%d\n", p5.q.s()); P6 a; printf("%d\n", a.q.s()); P7 b; printf("%d\n", b.q.s()); Q q; printf("%d %d\n", q.w[0].q.s(), q.w[1].q.s()); C1 l[2] = {{10}}; printf("%d %d\n", l[0].s(), l[1].s()); return 0; }

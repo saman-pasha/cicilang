@@ -2148,6 +2148,7 @@ cpp_elems_made(MT, Place, E, L, Pre, Rest) :- ( E == '$value' -> cpp_value_init(
 cpp_with_unwind(U, G) :- ( nb_current('$cpp_unwinds', U0) -> true ; U0 = no ), nb_setval('$cpp_unwinds', U), ( catch(G, E, ( nb_setval('$cpp_unwinds', U0), throw(E) )) -> nb_setval('$cpp_unwinds', U0) ; nb_setval('$cpp_unwinds', U0), fail ).
 cpp_array_item(E, init([item([], E)])) :- ( E = int(_) ; E = uint(_) ; E = long(_) ; E = ulong(_) ; E = bool(_) ; E = chr(_) ; E = float(_) ), !.
 cpp_array_item(E, init([item([], E)])) :- catch(( ccl_type_of(E, T), T \== unknown, ccl_resolve_type(T, R), \+ R = arr(_, _), ( nb_getval('$cpp_in_lib', no) -> true ; \+ cpp_class_of_type(R, _) ) ), _, fail), !.   % a class's value too (1.6.219): `C() : arr{mk(1)} {}' over `A arr[1]' was `no matching constructor for initialization of 'A''
+cpp_array_item(E, init([item([], E)])) :- E = init(_), nb_getval('$cpp_in_lib', no), !.   % ... one braced element (1.6.241; [dcl.init.aggr]/4): `C() : a{{1, {2, 3}, 4}} {}' over an `Ag a[2]' of three members was the array's own list, `excess elements in array initializer'
 cpp_array_item(E, E).
 %% AN ARRAY MEMBER'S ITEM THAT IS A PRVALUE OF THE ELEMENT'S CLASS IS THE ELEMENT ([class.copy.elision]/1; 1.6.196): `H() : arr{ T(3), 4 } { }' and `T arr[2] = { T(1), T(2) };' made a temporary and moved it. The
 %% constructor's words are walked where its body is, so each such item goes as '$cpp_make' does (cpp_elem_from/6)
