@@ -291,11 +291,22 @@ cpp_eval_step :- ( nb_current('$cpp_eval_steps', K) -> true ; K = 0 ), ( nb_curr
 cpp_eval_stmts([], Env, Env, next).
 cpp_eval_stmts(['$splice'(Ss1)|Ss], Env0, Env, R) :- !, append(Ss1, Ss, Ss2), cpp_eval_stmts(Ss2, Env0, Env, R).   % A SPLICE'S STATEMENTS ARE ITS BLOCK'S (0.257), as the lowering runs them (ir_stmt_/1): a `defer' among them is the block's
 cpp_eval_stmts([defer(_, _, D)|Ss], Env0, Env, R) :- !, cpp_eval_stmts(Ss, Env0, Env, R), cpp_eval_block(D, Env, _, next).   % A DEFER RUNS WHERE ITS BLOCK ENDS (0.257), after what follows it however that ends -- a return's value taken first: a local's destructor, `Der d;''s
-cpp_eval_stmts([S|Ss], Env0, Env, R) :- cpp_eval_step, cpp_eval_at(S), cpp_eval_stmt(S, Env0, Env1, R1), ( R1 == next -> cpp_eval_stmts(Ss, Env1, Env, R) ; Env = Env1, R = R1 ).
+cpp_eval_stmts([S|Ss], Env0, Env, R) :- cpp_eval_step, cpp_eval_at(S), ( nb_current('$cpp_eval_potential', yes) -> ( cpp_eval_stmt(S, Env0, Env1, R1) -> true ; cpp_eval_passed(S, Env0, Env1), R1 = next ) ; cpp_eval_stmt(S, Env0, Env1, R1) ), ( R1 == next -> cpp_eval_stmts(Ss, Env1, Env, R) ; Env = Env1, R = R1 ).
 cpp_eval_block(block(Ss), Env0, Env, R) :- length(Env0, N0), cpp_eval_stmts(Ss, Env0, Env1, R), length(Env1, N1), K is N1 - N0, cpp_eval_drop(K, Env1, Env).   % the block's own locals are at the front: dropped, the outer ones keep their values
 cpp_eval_block(S, Env0, Env, R) :- S \= block(_), cpp_eval_stmts([S], Env0, Env, R).
 cpp_eval_drop(0, E, E) :- !.
 cpp_eval_drop(K, [_|E0], E) :- K1 is K - 1, cpp_eval_drop(K1, E0, E).
+%% A STATEMENT THAT READS A PARAMETER, WHERE NO CALL IS SEEN, IS PASSED (1.6.276, as clang's checkingPotentialConstantExpression keeps on): `constexpr int f(int t) { int k = t; return g(2); }' is never a constant,
+%% whatever t is, and had no word. A declaration, its constructor's call and a plain assignment are passed so; what they give has a value that is not seen, and a later read of it stops the evaluation with no word
+cpp_eval_passed(S, Env0, Env) :- ( nb_current('$cpp_eval_why', Y) -> Y == none ; true ), ( S = declaration(_, _, _, Vs), is_list(Vs) ; S = expr(_, assign('=', _, _)) ; S = expr(_, call(id(_), [addr(id(_))|_])) ), !, cpp_eval_unseen_in(S), cpp_eval_passed_names(S, Ns),
+    ( nb_current('$cpp_eval_passed', Ns0) -> true ; Ns0 = [] ), append(Ns, Ns0, Ns1), nb_setval('$cpp_eval_passed', Ns1), ( S = expr(_, _) -> Env = Env0, cpp_eval_passed_objs(Ns, Env0) ; cpp_eval_passed_vars(Vs, Env0, Env) ).
+cpp_eval_unseen_in(S) :- ( nb_current('$cpp_eval_callers', [fr(_, Ps, _, _, _)|_]) -> true ; Ps = [] ), ( nb_current('$cpp_eval_passed', Ns0) -> true ; Ns0 = [] ), ck_sub_term(X, S), nonvar(X), X = id(N1), ( memberchk(N1, Ns0) -> true ; member(P, Ps), arg(2, P, N2), N2 == N1 ), !.
+cpp_eval_passed_objs([], _).
+cpp_eval_passed_objs([N|Ns], Env) :- ( N \== this, memberchk(N-'$cell'(Id), Env) -> cpp_ec_put(Id, '$unseen'(param)) ; true ), cpp_eval_passed_objs(Ns, Env).
+cpp_eval_passed_names(declaration(_, _, _, Vs), Ns) :- !, findall(N, ( member(var(N, _, _), Vs), atom(N) ), Ns).
+cpp_eval_passed_names(expr(_, E), Ns) :- findall(N, ( ck_sub_term(X, E), nonvar(X), X = id(N), atom(N) ), Ns).
+cpp_eval_passed_vars([], Env, Env).
+cpp_eval_passed_vars([V|Vs], Env0, Env) :- ( V = var(N, _, _), atom(N) -> cpp_ec_new('$unseen'(param), Id), Env1 = [N-'$cell'(Id)|Env0] ; Env1 = Env0 ), cpp_eval_passed_vars(Vs, Env1, Env).
 cpp_eval_stmt(block(Ss), Env0, Env, R) :- !, cpp_eval_block(block(Ss), Env0, Env, R).
 cpp_eval_stmt('$splice'(Ss), Env0, Env, R) :- !, cpp_eval_stmts(Ss, Env0, Env, R).
 cpp_eval_stmt(empty, Env, Env, next) :- !.
@@ -424,6 +435,7 @@ cpp_eval_open_read(cast(T, E), N) :- !, \+ cpp_eval_ref_type(T), \+ T = base(_, 
 cpp_eval_open_read(ccast(_, T, E), N) :- !, \+ cpp_eval_ref_type(T), \+ T = base(_, [void]), cpp_eval_open_read(E, N).
 cpp_eval_open_read(E, N) :- ( E = neg(A) ; E = bitnot(A) ; E = not(A) ; E = pos(A) ; E = cond(A, _, _) ), !, cpp_eval_open_read(A, N).
 %% an argument of a call in a potential constant's evaluation that reads what it does not see: a parameter's value, or a member's, handed by value; a reference binds the place
+cpp_eval_reads_unseen(_, As) :- nb_current('$cpp_eval_potential', yes), nb_current('$cpp_eval_passed', [N0|Ns]), ck_sub_term(X, As), nonvar(X), X = id(N), memberchk(N, [N0|Ns]), !.
 cpp_eval_reads_unseen(F, As) :- nb_current('$cpp_eval_potential', yes), nb_current('$cpp_eval_callers', [fr(_, Ps, _, _, _)|_]), findall(N, ( member(P, Ps), arg(2, P, N), atom(N) ), Ns0), Ns = [this|Ns0], ( catch(ccl_gdeclared(F, fn(_, Gs, _)), _, fail) -> true ; Gs = [] ),
     nth0(I, As, A), \+ ( nth0(I, Gs, G), arg(1, G, T), cpp_eval_ref_type(T), functor(A, K, _), memberchk(K, [id, member, arrow, index, deref]) ), cpp_eval_reads(A, Ns), !.
 cpp_eval_reads(A, _) :- \+ compound(A), !, fail.
@@ -1283,7 +1295,7 @@ cpp_cxfn_warn(L, T0, V, Ns) :- atomic_list_concat([T0, ' is a C++', V, ' extensi
 %% ... an error that leaves the function's code as it is: thrown by a build that stops at its first, else kept beside the item
 cpp_cxfn_said(L, W) :- ( nb_current('$cpp_cxfn_wl', [Lw|Lws]) -> assertz('$cpp_cxfn_ord'(W, [Lw|Lws])) ; true ), E = error(not_lowered(W), where(file, line(L))), ( cpp_rc_on -> cpp_at_line(L, cpp_rc_err(E, [], N)), nb_getval('$cpp_cxfn_rs', Rs), nb_setval('$cpp_cxfn_rs', ['$refused'(L, N)|Rs]) ; throw(E) ).
 %% ... AND WHETHER ANY CALL OF IT IS A CONSTANT: its body evaluated over parameters that are not seen, in ten thousand steps; what stops it with a cause is clang++'s note, and a parameter's value is none
-cpp_cxfn_never(L, K, W, C, Name, Ps, Body) :- '$cpp_ownfn'(Name, function(_, _, _, Name, _, _, block(Ss))), !, cpp_eval_watch, nb_setval('$cpp_eval_potential', yes), ( nb_current('$cpp_eval_from', F0) -> true ; F0 = 0 ), nb_setval('$cpp_eval_from', 190000),
+cpp_cxfn_never(L, K, W, C, Name, Ps, Body) :- '$cpp_ownfn'(Name, function(_, _, _, Name, _, _, block(Ss))), !, cpp_eval_watch, nb_setval('$cpp_eval_potential', yes), nb_setval('$cpp_eval_passed', []), ( nb_current('$cpp_eval_from', F0) -> true ; F0 = 0 ), nb_setval('$cpp_eval_from', 190000),
     ( K == constructor -> Ps = [_|Ps1], cpp_cxfn_unseen(Ps1, As), G = cpp_eval_construct(base([], [typedef(C)]), Name, As, _) ; cpp_cxfn_unseen(Ps, As), G = cpp_eval_call(Name, Ps, Ss, As, _) ), ( catch(cpp_with_ce(G), _, fail) -> true ; true ), nb_setval('$cpp_eval_from', F0), nb_setval('$cpp_eval_potential', no), cpp_eval_soft_first,
     (   nb_getval('$cpp_eval_why', why(Kd, L1, Fs0)), cpp_cxfn_cause(Kd, Ps), append(Fs, [_], Fs0) -> nb_setval('$cpp_eval_why', why(Kd, L1, Fs)), ( cpp_eval_said(L, Ns) -> true ; Ns = [] )
     ;   Kd = none, cpp_cxfn_first(Body, Ns) -> true ; Ns = [] ), nb_setval('$cpp_eval_why', none),

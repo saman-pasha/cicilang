@@ -1,0 +1,2 @@
+struct A { typedef int T; enum E { e }; struct I { int q; }; static int s; int d; union { int u; }; void m(); int op(int); template <class U> void t(U); using V = long; }; struct Z : A { int zz; };
+struct B : Z { using A::T; using A::E; using A::e; using A::I; using A::s; using A::d; using A::u; using A::m; using A::op; using A::t; using A::V; using Z::T; using Z::zz; using Z::I; using Z::Z; }; int main() { }

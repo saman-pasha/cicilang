@@ -12643,6 +12643,19 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   ARRAY OR OF A POINTER DEFINES, `typedef struct T { T(int = 7); ~T(); } R[2], *P;`, is the class and then the typedefs by its name
   (`cpp_td_apart/3`), in a file, a namespace and a block; it was `not lowered yet: class('T')`. `na_a1.cpp`, `na_w1.cpp`,
   `td_a1.cpp`. (1.6.274)
+- A CLASS'S USING-DECLARATION THAT NAMES NOTHING, OR WHAT IT MAY NOT (1.6.276; [namespace.udecl]/3, /5, /17, /19; `cpp_ud_fault/7`):
+  `using A::y;` of a base with no y is `no member named 'y' in 'A'`, a class that is no base is `using declaration refers into
+  'A', which is not a base class of 'B'`, a member that the class cannot reach has the access's word, a second one is
+  `redeclaration of using declaration`, and a path that nothing declares is an undeclared identifier; each was taken with
+  no word. A constructor's, an enumerator's (C++20), a type's and a member template's are kept. `uf_1.cpp` to `uf_6.cpp`. (1.6.276)
+- A TYPE OF AN INSTANCE WHOSE OWN MEMBER FAILS (1.6.276; [temp.res.general]/6; `cpp_no_member_type/2`): `V<N>::t` of `typedef
+  typename T::type t;` over an N with no type is `no type named 'type' in 'N'` at the typedef, with the instance's note; it was
+  `no type named 't' in 'V<N>'`. An inner instance's fault is said at its own line, each note at the member that asked
+  (`cpp_inst_made/3`), and a method's result and parameters of such a type are asked too. `tt_1.cpp` to `tt_4.cpp`. (1.6.276)
+- A CONSTEXPR FUNCTION THAT READS A PARAMETER BEFORE ITS FAULT (1.6.276; `cpp_eval_passed/3`): a declaration, its constructor's
+  call and a plain assignment that read a parameter are passed, as clang's check of a potential constant expression passes
+  them, so `constexpr int f(int t) { int k = t; return g(2); }` is `constexpr function never produces a constant expression`; a
+  later read of what they gave stops the evaluation with no word. `cx_1.cpp`, `cx_2.cpp`. (1.6.276)
 - A RANGE-BASED FOR'S NAME HIDES A TYPE OF THE NAME IN ITS BODY (1.6.275; [basic.scope.hiding]; `ccl_range_hides/3`): `for (const
   std::string &path : ps) { std::ifstream probe(path); }` beside the library's `path` declared a function `probe`, so that
   `probe.good()` was refused, a valid program (ZiguratIP's `loadmemory.cpp`). An ordinary for's name was noted with its

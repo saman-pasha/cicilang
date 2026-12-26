@@ -776,6 +776,9 @@ cpp_alias_step(base(Q, [S]), X, _, base(Q, [typedef(Y)])) :- compound(S), S =.. 
 cpp_alias_step(ptr(Q, P0), _, _, ptr(Q, P)) :- ( cpp_unaliased(P0, P1) -> P = P1 ; P = P0 ).
 %% A CLASS OF THE PROGRAM THAT HAS NO MEMBER TYPE OF THE NAME, IN THE PROGRAM'S CODE (1.6.214; [basic.lookup.qual.general]/1): `S::kk v;' and a parameter, a result,
 %% a member and a local of it are clang++'s `no type named 'kk' in 'S'' at their line, where the unit's one word was `not lowered yet: no_member_type(S, kk)' at no line
+%% ... an instance that its own faults left unmade, where a quiet question met them first: its fault is the word (1.6.276), `no type named 'type' in 'N'' at the typedef with its note, for
+%% `V<N>::t' of `typedef typename T::type t;', which was `no type named 't' in 'V<N>''
+cpp_no_member_type(C, _) :- nb_getval('$cpp_in_lib', no), atom(C), nb_current('$cpp_inst_fault_said', said(E, Nt)), Nt = insts(Cs, _, _), catch('$cpp_inst'(C, inst(TN, As)), _, fail), \+ catch('$cpp_cls'(C, _), _, fail), memberchk(c(TN, As, _), Cs), !, nb_setval('$ir_fail_note', Nt), throw(E).
 cpp_no_member_type(C, N) :- nb_getval('$cpp_in_lib', no), atom(C), atom(N), \+ cpp_lib_class(C), !, dr_class_spelled(C, S), cpp_refuse_stmt(no_type_in_class(N, S)).
 cpp_no_member_type(C, N) :- cpp_refuse(0, no_member_type(C, N)).
 %% AN INSTANCE ASKED FOR AGAIN ANSWERS ITS NAME AND NOTHING ELSE. A clause retrieval COPIES the term it answers
@@ -869,10 +872,10 @@ cpp_instance_body(N, Name, FullArgs, Item1) :-
 %% clang++'s at the member's line with `in instantiation of template class 'A<void>' requested here', and most of them built or were a word of another rule at the asking line. The
 %% faults of what depends on no argument are the template's own. Asked before the instance is registered, all of them, the notes with the first
 cpp_instance_faults(N, Item0, B, Item1) :- nb_getval('$cpp_in_lib', no), cpp_lib_origin(N, no), cpp_instance_class(Item0, L, _, Bs0, Ms0), cpp_instance_class(Item1, _, _, Bs1, Ms1),
-    findall(f(ML, W), ( nth1(I, Bs0, B0), nth1(I, Bs1, B1), cpp_inst_base_fault(B0, B, B1, W), ML = L ; length(Ms0, K), length(Ms1, K), nth1(I, Ms1, M1), nth1(I, Ms0, M0), M0 \=@= M1, ( cpp_inst_mutable(M0, Ms0, M1, W) -> true ; cpp_inst_member_fault(M1, Ms1, W) ), cpp_inst_member_line(L, M0, Ms0, ML)
+    findall(f(ML, W), ( nth1(I, Bs0, B0), nth1(I, Bs1, B1), cpp_inst_base_fault(B0, B, B1, W), ML = L ; length(Ms0, K), length(Ms1, K), nth1(I, Ms1, M1), nth1(I, Ms0, M0), M0 \=@= M1, cpp_inst_member_line(L, M0, Ms0, ML), ( cpp_inst_mutable(M0, Ms0, M1, W) -> true ; cpp_at_line(ML, cpp_inst_member_fault(M1, Ms1, W)) )
         ; cpp_inst_override_fault(Bs0, Bs1, Ms1, ML, W) ), Fs), Fs = [f(ML1, W1)|_], !,
     ( nb_current('$cpp_ci', Cs), is_list(Cs) -> true ; Cs = [] ), ( W1 = undef(C) -> cpp_undef_words(C, W2), nb_current('$ir_fail_note', Nt) ; W2 = W1, Nt = none ),
-    ( Fs = [_] -> W3 = W2 ; findall(ML2-W4, ( member(f(ML2, W0), Fs), ( W0 = undef(C1) -> cpp_undef_words(C1, W4) ; W4 = W0 ) ), Xs), W3 = faults(Xs) ), E = error(not_lowered(W3), where(file, line(ML1))), nb_setval('$cpp_inst_fault_fixed', E), nb_setval('$ir_fail_note', insts(Cs, Nt, W3)), throw(E).
+    ( Fs = [_] -> W3 = W2 ; findall(ML2-W4, ( member(f(ML2, W0), Fs), ( W0 = undef(C1) -> cpp_undef_words(C1, W4) ; W4 = W0 ) ), Xs), W3 = faults(Xs) ), E = error(not_lowered(W3), where(file, line(ML1))), nb_setval('$cpp_inst_fault_fixed', E), nb_setval('$cpp_inst_fault_said', said(E, insts(Cs, Nt, W3))), nb_setval('$ir_fail_note', insts(Cs, Nt, W3)), throw(E).
 cpp_instance_faults(_, _, _, _).
 %% ... of an instance that a pointer or a reference alone names, a member marked override or final whose base, which an argument gives, has no virtual function of the name
 %% (1.6.214): `D<NV> *p = nullptr;' over `template <class X> struct D : X { int f() override; };' is clang++'s program, whose body is never made; the class's own walk refused it
@@ -890,7 +893,8 @@ cpp_inst_base_fault(base(_, Q0), _, base(_, Q1), _) :- Q0 \=@= Q1, cpp_inst_held
 %% a type of the instance made, or the word of what makes it none
 %% ... one over the class that is being made is asked where that has its typedefs: `Args<Ctx> args;' in `Ctx' of an `Args' that reads `typename X::char_type' was `no type named 'char_type' in 'Ctx<int, char>''
 cpp_inst_made(T0, _, _) :- cpp_inst_own_arg(T0), !, fail.
-cpp_inst_made(T0, T, W) :- catch(cpp_type(T0, T), error(not_lowered(W0), _), true), ( nonvar(W0) -> ( W0 = no_type_in_class(_, _) -> W = W0 ; W0 = no_member_type(T1, _), compound(T1), cpp_inst_prior(T1, W) ) ; true ), !.
+cpp_inst_made(T0, T, W) :- catch(cpp_type(T0, T), error(not_lowered(W0), P0), true), ( nonvar(W0) -> ( cpp_inst_fault_placed(error(not_lowered(W0), P0)) -> throw(error(not_lowered(W0), P0)) ;   % (an instance's own that the type names, at its own line, 1.6.276)
+        W0 = no_type_in_class(_, _) -> W = W0 ; W0 = no_member_type(T1, _), compound(T1), cpp_inst_prior(T1, W) ) ; true ), !.
 cpp_inst_own_arg(T) :- nb_current('$cpp_reg_open', [C|_]), ck_sub_term(S, T), compound(S), S = tmpl(_, As), ck_sub_term(X, As), X == C, !.
 cpp_inst_prior(T, fault(['type \'', A, '\' cannot be used prior to \'::\' because it has no members'])) :- ir_type_aka(T, A).
 cpp_inst_no_base(T, W) :- catch(cpp_inc_class(T, C), _, fail), !, ( C = undef(_) -> W = C ; C = fwd(X), W = incomplete_base(X) ).
@@ -905,7 +909,7 @@ cpp_inst_member_fault(member(T0, N, Bits), Ms, W) :- atom(N), ( T0 = base(Q, _),
     ;   cpp_inst_scoped_fault(T0, W0) -> W = W0
     ;   \+ T0 = ptr(_, _), \+ T0 = ref(_, _), \+ T0 = rref(_, _), cpp_inst_made(T0, T, W0), ( nonvar(W0) -> W = W0 ; cpp_inst_no_field(K, T, N, Bits, W), \+ ( W = incomplete_field(X), cpp_inst_nests(Ms, X) ) )
     ;   K == field, cpp_inst_held_fault(T0) ), !.
-cpp_inst_member_fault(method(_, _, R, _, Ps, _, _), _, W) :- ( cpp_inst_result_fault(R, W) -> true ; cpp_inst_params_fault(Ps, W) ), !.
+cpp_inst_member_fault(method(_, _, R, _, Ps, _, _), _, W) :- ( cpp_inst_result_fault(R, W) -> true ; cpp_inst_params_fault(Ps, W) -> true ; cpp_inst_scoped_fault(R, W) -> true ; member(P, Ps), cpp_param_type_of(P, T), cpp_inst_scoped_fault(T, W) ), !.
 cpp_inst_member_fault(ctor(_, _, Ps, _, _), _, W) :- cpp_inst_params_fault(Ps, W), !.
 cpp_inst_member_fault(typedef(_, Vs), _, W) :- is_list(Vs), member(var(N, T, _), Vs), ( cpp_inst_type_fault(T, N, W) -> true ; cpp_inst_scoped_fault(T, W) ), !.
 cpp_inst_member_fault(nested(base(_, [E])), _, W) :- compound(E), ( E = enum(_, Es) ; E = enum_class(_, Es) ), is_list(Es), member(enumerator(_, X), Es), cpp_inst_expr_fault(X, W), !.

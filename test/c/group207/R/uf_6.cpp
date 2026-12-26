@@ -1,0 +1,1 @@
+struct A { int x; }; struct L : A { typedef A B; using B::x; }; struct R { int x; }; typedef R Q; struct S : R { using Q::x; }; namespace n { typedef R P; struct T : P { using P::x; }; } int main() { L l; return l.x; }
