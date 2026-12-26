@@ -722,12 +722,13 @@ cpp_best_q([Q-Ps|Cs], Args, B0, S0, Best) :- cpp_score(Ps, Args, S1), cpp_const_
 %% `constexpr __iterator end() const requires same_as<_Start, _BoundSentinel>', and the first declared answered a
 %% __sentinel the range-for's `__e' could not hold beside `__b'
 %% ... AND BY THE OBJECT'S VALUE CATEGORY ([over.match.funcs]/5): an lvalue takes `&' (never `&&'), an rvalue `&&' (never `&'); an unqualified member takes both
-cpp_ref_bonus(Qs, B) :- cpp_obj_cat_now(Cat), Cat \== none, memberchk(refq(R), Qs), !, ( R == Cat -> B = 1 ; B = -100 ).
+cpp_ref_bonus(Qs, B) :- cpp_obj_cat_now(Cat), Cat \== none, memberchk(refq(R), Qs), !, ( R == Cat -> B = 1 ; R == lvalue, memberchk(const, Qs), \+ memberchk(volatile, Qs), nb_getval('$cpp_in_lib', no) -> B = 0 ; B = -100 ).   % (`const &' binds an rvalue too, after `&&', 1.6.247)
 cpp_ref_bonus(_, 0).
 cpp_obj_cat_now(K) :- ( nb_current('$cpp_obj_cat', K0) -> K = K0 ; K = none ).
 cpp_with_obj_cat(K, Goal) :- cpp_obj_cat_now(K0), nb_setval('$cpp_obj_cat', K),
     ( catch(Goal, E, ( nb_setval('$cpp_obj_cat', K0), throw(E) )) -> nb_setval('$cpp_obj_cat', K0) ; nb_setval('$cpp_obj_cat', K0), fail ).
 cpp_obj_cat(move(_), rvalue) :- !.
+cpp_obj_cat(id(N), rvalue) :- nb_getval('$cpp_in_lib', no), atom(N), sub_atom(N, 0, _, _, '$tmp'), ccl_declared(N, T), T \= ref(_, _), T \= rref(_, _), !.   % a call's value of a class with a destructor, held for the statement (1.6.247): `mk(1).q()' chose `q() &' beside `q() &&', with no word
 cpp_obj_cat(call(scoped(_, move), _), rvalue) :- !.
 cpp_obj_cat(Obj, rvalue) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_object(Obj), !.   % ([over.match.funcs]/5; 1.6.214): `static_cast<B &&>(r).f()' called `f() &', and a member of `std::move(o)' one's `f() &', with no word
 cpp_obj_cat(Obj, lvalue) :- cpp_lvalue(Obj), !.
@@ -776,6 +777,8 @@ cpp_with_obj_const(K, Goal) :- cpp_obj_const_now(K0), nb_setval('$cpp_obj_const'
 cpp_obj_const(arrow(P, M), K) :- cpp_ptr_const(P, K0), K0 \== none, cpp_member_own_const(ptr(P), M, K1), !, ( K1 == inherit -> K = K0 ; K = K1 ).   % A MEMBER OF A CONST OBJECT IS CONST ([dcl.type.cv]): `__table_.begin()' inside `unordered_map::begin() const' is the const begin, where the member's own type -- no const of its own -- chose the non-const one and a `__hash_iterator' was stored as a const one
 cpp_obj_const(member(O, M), K) :- cpp_obj_const(O, K0), K0 \== none, cpp_member_own_const(obj(O), M, K1), !, ( K1 == inherit -> K = K0 ; K = K1 ).
 cpp_obj_const(index(A, _), K) :- cpp_array_place(A), cpp_obj_const(A, K), K == const, !.   % AN ELEMENT OF A CONST OBJECT'S ARRAY MEMBER IS CONST (1.6.214; [basic.type.qualifier]/5): `f[0].m()' in a const member function, `h.f[1]()' over a const h
+cpp_obj_const(X, const) :- X = cond(_, A, B), nb_getval('$cpp_in_lib', no), ( cpp_lvalue(X) -> ( cpp_obj_const(A, const) ; cpp_obj_const(B, const) ) ; cpp_const_xvalue(X, _) ), !.   % ... of a conditional of which one arm is const (1.6.247)
+cpp_obj_const(comma(_, B), K) :- nb_getval('$cpp_in_lib', no), !, cpp_obj_const(B, K).   % (1.6.247): `f(cmp(1).a)' of a const value's member chose `f(S &&)'
 cpp_obj_const(Obj, K) :- ( ccl_type_of(Obj, T), T \== unknown -> ( cpp_type_const(T) -> K = const ; K = nonconst ) ; K = none ).
 cpp_array_place(A) :- catch(ccl_type_of(A, T), _, fail), T \== unknown, ccl_unref(T, T1), catch(ccl_resolve_type(T1, arr(_, _)), _, fail).
 %% ... unless the member is a REFERENCE, whose referent keeps its own constness; a member the class's own list does not hold (a base's) inherits
@@ -982,6 +985,9 @@ cpp_category_mismatch(ref(Q, T), A) :- T = arr(_, _), \+ cpp_const_ref_to(Q, T),
 %% `f(char &&)' is the second's, and an array's for a pointer's; both were out, and the first declared took i itself
 cpp_rref_converts(T, A) :- ccl_resolve_type(T, RT), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), ccl_resolve_type(AT, RA), ( ccl_is_arith(RT) -> ccl_is_arith(RA), \+ cpp_lref_related(RT, RA) ; RT = ptr(_, _), RA = arr(_, _) ).
 cpp_const_xvalue(A, X) :- ( A = move(X) ; A = call(scoped(_, move), [X]) ; ( A = member(_, _) ; ( A = comma(_, _) ; A = index(_, _) ), nb_getval('$cpp_in_lib', no) ), X = A, cpp_xvalue_object(A) ), !, ( catch(( cpp_arg_type(X, T0), T0 \== unknown, ccl_unref(T0, T) ), _, fail), cpp_top_const(T) -> true ; catch(cpp_obj_const(X, const), _, fail) ).
+cpp_const_xvalue(A, A) :- A = call(F, _), ( F = tmpl(_, _) ; F = scoped(_, tmpl(_, _)) ), nb_getval('$cpp_in_lib', no), !, cpp_deep_form(A, A1), A1 = call(id(F1), _), atom(F1), catch(ccl_declared(F1, fn(rref(_, T), _, _)), _, fail), cpp_top_const(T).   % `a(fwd<const S>(x))', a member's initializer as written (1.6.247): it moved from the const object
+cpp_const_xvalue(A, A) :- A = comma(_, B), !, nb_getval('$cpp_in_lib', no), \+ cpp_lvalue(A), cpp_const_xvalue(B, _).
+cpp_const_xvalue(A, A) :- A = cond(_, P, Q), !, nb_getval('$cpp_in_lib', no), \+ cpp_lvalue(A), ( X = P ; X = Q ), catch(ccl_type_of(X, T), _, fail), T \== unknown, cpp_type_const(T), cpp_class_of_type(T, _), !.   % (1.6.247)
 cpp_const_xvalue(A, A) :- ( A = ccast(_, T0, _) -> cpp_type_or_self(T0, rref(_, T)) ; A = call(_, _), catch(cpp_call_ret_type(A, T1), _, fail), ( T1 = rref(_, T) -> true ; T1 \= ref(_, _), T = T1, cpp_class_of_type(T, _) ) ), cpp_top_const(T).   % a const prvalue of a class too, `u = cmk(11)' over `const Tr cmk(int)'
 %% a reference parameter takes the object: `move(x)' handed to `C &&' is x itself (its address), the move being the callee's
 cpp_ref_args(Name, As, As1) :- ccl_declared(Name, fn(_, Ps, _)), !, ( cpp_raw_params(Ps) -> As1 = As ; cpp_ambig_arg(Name, Ps, As, cpp_ref_args_(Ps, As, As1)) ).   % the table's ONE type of a name may be a template's raw signature (`abs' after <chrono>): no pass is read off it (0.136)
@@ -1410,8 +1416,8 @@ cpp_cand_arg(Mode, _, PT0, A, W, F) :- cpp_type_or_self(PT0, PT), cpp_arg_words(
     ccl_unref(PT, B), catch(once(ccl_resolve_type(PT, RP)), _, fail), catch(once(ccl_resolve_type(B, RB)), _, fail), ( cpp_rec_tag(B, PC) -> true ; PC = none ), ( cpp_rec_tag(AT, AC) -> true ; AC = none ),
     cpp_cand_arg_(Mode, RP, PT, B, RB, PC, A, AT, AC, Cat, AS, W, F).
 cpp_read_move(PT, X) :- catch(( ccl_resolve_type(PT, ref(_, _)), cpp_lvalue(X), cpp_arg_type(X, T0), T0 \== unknown, ccl_unref(T0, T), ccl_autodrop_type(T, _) ), _, fail), !.
-cpp_cand_arg_(_, RP, PT, B, _, PC, _, AT, AC, Cat, AS, W, 9) :- PC \== none, AC \== none, ( AC == PC -> true ; cpp_derives(AC, PC) ), !,   % the class's own value, or a derived one: its reference alone may not bind
-    ( RP = ref(_, _) -> cpp_cv_missing(B, AT, Q), ( Q \== none, AC == PC -> W = lose(AS, Q1, N), cpp_lose_words(Q, Q1, N) ; Q \== none -> ir_type_aka(PT, BS), W = known(AS, BS, '') ; Cat == rvalue, \+ cpp_type_const(B), W = lvalue ) ; RP = rref(_, _), Cat == lvalue, cpp_cand_rref(B, AT, AS, W0), ( W0 = lose(_, _, _), AC \== PC -> ir_type_aka(PT, BS), W = known(AS, BS, '') ; W = W0 ) ), PT = PT.
+cpp_cand_arg_(_, RP, PT, B, _, PC, A, AT, AC, Cat, AS, W, 9) :- PC \== none, AC \== none, ( AC == PC -> true ; cpp_derives(AC, PC) ), !,   % the class's own value, or a derived one: its reference alone may not bind
+    ( RP = ref(_, _) -> cpp_cv_missing(B, AT, Q), ( Q \== none, AC == PC -> W = lose(AS, Q1, N), cpp_lose_words(Q, Q1, N) ; Q \== none -> ir_type_aka(PT, BS), W = known(AS, BS, '') ; Cat == rvalue, \+ cpp_type_const(B), W = lvalue ) ; RP = rref(_, _), Cat == rvalue -> nb_getval('$cpp_in_lib', no), \+ cpp_type_const(B), cpp_const_xvalue(A, _), ( AC == PC -> W = lose(AS, const, qualifier) ; ir_type_aka(PT, BS), W = known(AS, BS, '') ) ; RP = rref(_, _), Cat == lvalue, cpp_cand_rref(B, AT, AS, W0), ( W0 = lose(_, _, _), AC \== PC -> ir_type_aka(PT, BS), W = known(AS, BS, '') ; W = W0 ) ), PT = PT.
 cpp_cand_arg_(Mode, RP, PT, B, _, PC, _, AT, AC, _, AS, baseo(AS, BS), 9) :- PC \== none, AC \== none, ( RP = ref(_, B1), ( Mode == copy -> true ; cpp_ref_keeps(B1) ) ; Mode == copy, RP = rref(_, _) ),   % (a reference that binds a temporary asks for the class's own conversion, but where none of a user's is taken, 1.6.214)
     cpp_derives(PC, AC), cpp_cv_missing(B, AT, none), !, ir_type_aka(PT, BS).
 cpp_cand_arg_(copy, RP, PT, B, _, PC, A, _, AC, _, AS, known(AS, BS, Fix), F) :- ( PC \== none ; AC \== none ), !, ir_type_aka(PT, BS), ( ( PC == none ; AC == none, \+ RP = rref(_, _) ) -> cpp_cand_fix(B, A, PT, Fix, F) ; Fix = '', F = 9 ).

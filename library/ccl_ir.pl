@@ -3357,7 +3357,7 @@ ir_type_aka(base([], [typedef(K)]), Text) :- memberchk(K, ['$size_t', '$ptrdiff_
 ir_type_aka(S, Text) :- ir_size_aka(S, Text), !.   % clang's own type of a size (ir_sugar/2)
 ir_type_aka(T, Text) :- ir_vec_text(T, Text0), !, Text = Text0.
 ir_type_aka(T0, Text) :- ( ir_anon_qualified(T0) -> ir_anon_resugar(T0, T) ; T = T0 ), ir_type_text(T, Text0),
-    (   atom(Text0), catch(ir_aka_text(T, Text0, A0), _, fail) -> ( catch(ir_std_sugar(A0, _, A), _, fail) -> true ; A = A0 ), char_code(K, 1), atomic_list_concat([Text0, ''' (aka ''', A, K], Text)   % the driver closes it at the mark, code 1 (dr_aka_close/2)
+    (   atom(Text0), catch(ir_aka_text(T, Text0, A0), _, fail), \+ ( A0 == nullptr_t, Text0 == 'std::nullptr_t' ) -> ( A0 == nullptr_t, ccl_lang(cpp) -> A = 'std::nullptr_t' ; catch(ir_std_sugar(A0, _, A), _, fail) -> true ; A = A0 ), char_code(K, 1), atomic_list_concat([Text0, ''' (aka ''', A, K], Text)   % the driver closes it at the mark, code 1 (dr_aka_close/2)
     ;   atom(Text0), catch(ir_std_sugar(Text0, S, A), _, fail) -> char_code(K, 1), atomic_list_concat([S, ''' (aka ''', A, K], Text)
     ;   Text = Text0 ).
 %% ... A LIBRARY FUNCTION THAT CLANG KNOWS HAS CLANG'S OWN TYPE, whatever the header writes (1.6.214; Sema's builtin declarations): `int n = strlen;' names `'__size_t (const char *)' (aka

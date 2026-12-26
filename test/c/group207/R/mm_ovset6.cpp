@@ -1,0 +1,20 @@
+struct S { S(); S(int); }; S mk();
+void a5(int &&);
+void a5(int);
+void a6(S &&);
+void a6(S);
+void a7(const S &);
+void a7(S &&);
+void a8(int *&&);
+void a8(int *);
+void a9(int, int &&);
+void a9(int, int);
+void b1(const int &);
+void b1(int &&);
+void b2(int &&, long);
+void b2(int, int);
+int main() { int i = 0; S s; a5('c'); a5(1);
+ a5(i); a6(mk()); a6(s);
+ a7(mk()); a7(s); a8(&i);
+ a9(i, 2); a9(i, i); b1(2); b1(i);
+ b2(1, 2); b2(i, 2); b2(1, 2L); }

@@ -114,12 +114,21 @@ cpp_seen_left(F) :- nb_getval('$cpp_in_lib', no), nb_current('$ccl_call_sees', C
 %% the converted value is the conversion's rank, [over.ics.ref]/2): `f(i)' of `f(long)' beside `f(const long &)' over an
 %% `int i' took the first declared, where clang++ says `call to 'f' is ambiguous'. Asked where the best one has such a twin
 %% of its score; each overload of the name the program's, the program's code alone
-cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F), cpp_twin_cores(Ps, Ks),
-    cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, \+ cpp_same_params(Ps, Q), cpp_twin_cores(Q, Ks1), Ks1 == Ks,   % one declared again through a typedef is one function (1.6.214): `int mine(size_t n);' beside `int mine(unsigned long n) { ... }'
+cpp_twin_ambiguous(F, Cands, Ps, As) :- nb_getval('$cpp_in_lib', no), cpp_fn_of_program(F),
+    cpp_params_key(Ps, K0), member(Q, Cands), cpp_params_key(Q, K1), K1 \== K0, \+ cpp_same_params(Ps, Q), cpp_twins_alike(Ps, Q),   % one declared again through a typedef is one function (1.6.214): `int mine(size_t n);' beside `int mine(unsigned long n) { ... }'
     cpp_score(Q, As, S1), cpp_score(Ps, As, S0), S1 =:= S0, !, cpp_refuse_tied(fn([F]), Cands, As).
 cpp_twin_ambiguous(_, _, _, _).
 %% ... each overload of the name the program's, one that it only declares too (1.6.214): `int f(long); int f(unsigned long);' and `f(3)' took the first
 cpp_fn_of_program(F) :- forall('$cpp_fn'(F, K, _, _, O), ( O = own(_) ; O = decl(_, _), once('$cpp_fn_at'(F, K, _, _, _)), \+ '$cpp_hdr_decl'(F, K) )).
+%% ... parameter by parameter of one core, a value's, a `const T &''s, or a value's beside a `T &&' ([over.ics.rank]/3.2.3 orders two references alone; 1.6.247): `f('c')' over
+%% `f(int &&)' and `f(int)' took the first
+cpp_twins_alike([], []).
+cpp_twins_alike([P|Ps], [Q|Qs]) :- cpp_twin_core(P, Q, T, U), ( cpp_twin_core(T, K) -> true ; K = none ), ( cpp_twin_core(U, K1) -> true ; K1 = none ),
+    ( K \== none, K1 == K -> true ; K == none, cpp_twin_rv(T, U, K1) -> true ; K1 == none, cpp_twin_rv(U, T, K) ), cpp_twins_alike(Ps, Qs).
+%% a parameter's core and how it takes it: a value, a `const T &', a `T &&'
+cpp_core_kind(T0, W, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail), ( R = rref(_, X) -> W = rv, cpp_param_core(X, K) ; cpp_twin_core(T0, K), ( R = ref(_, _) -> W = cr ; W = val ) ).
+cpp_twin_core(P, Q, T, U) :- ( P = param(T, _) ; P = param(T, _, _) ), !, ( Q = param(U, _) ; Q = param(U, _, _) ), !.
+cpp_twin_rv(T0, U, K) :- K \== none, cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, rref(_, X0))), _, fail), cpp_type_or_self(U, U1), catch(once(ccl_resolve_type(U1, R)), _, fail), R \= ref(_, _), cpp_param_core(X0, K2), K2 == K.
 cpp_twin_cores([], []).
 cpp_twin_cores([P|Ps], [K|Ks]) :- ( P = param(T, _) ; P = param(T, _, _) ), !, cpp_twin_core(T, K), cpp_twin_cores(Ps, Ks).
 cpp_twin_core(T0, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail),   % a class's own typedef that hides a file's of the name: `typedef int N; struct A { typedef long N; int a(N); int a(int); }' called a(1L) was `ambiguous' (1.6.214)
@@ -144,8 +153,9 @@ cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param
     ;   cpp_std_over_user(PT, QT, A) -> R = better
     ;   cpp_std_over_user(QT, PT, A) -> R = worse
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), KP == KQ -> R = same
+    ;   cpp_core_kind(PT, WP, KP1), cpp_core_kind(QT, WQ, KQ1), KP1 == KQ1 -> ( WP == rv, WQ == cr -> R = better ; WP == cr, WQ == rv -> R = worse ; R = same )
     ;   cpp_null_constant(A), cpp_null_rank(PT, A, SP), cpp_null_rank(QT, A, SQ), \+ ( ccl_is_arith(KP), ccl_is_arith(KQ) ) -> ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same )
-    ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), cpp_arg_fit(PT, A1, SP), cpp_arg_fit(QT, A1, SQ), SP > 0, SQ > 0
+    ;   cpp_core_kind(PT, _, KP), cpp_core_kind(QT, _, KQ), ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), cpp_arg_fit(PT, A1, SP), cpp_arg_fit(QT, A1, SQ), SP > 0, SQ > 0
     ->  ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same ) ),
     cpp_arith_cmps(Ps, Qs, As, Rs).
 %% ... AN ARGUMENT OF A CLASS FOR TWO OF ITS BASES, OR FOR ITSELF AND A BASE, IS BETTER AT THE NEARER ([over.ics.rank]/4.4; 1.6.214), by value, by a reference and by a
@@ -194,8 +204,14 @@ cpp_arith_arg(A, A1) :- catch(cpp_arg_type(A, AT0), _, fail), ccl_unref(AT0, AT)
 %% `int a', `f(0)' of `f(int &)' beside it, where clang++ takes the ellipsis. The misfits are cpp_no_overload_fits/2's,
 %% which a call refuses where every candidate misfits; where each does, the set is as it was, for that rule. The program's
 %% code alone
-cpp_viable_cands(Cs, As, Vs) :- ( nb_getval('$cpp_in_lib', no), exclude(cpp_cand_misfits(As), Cs, Vs0), Vs0 \== [] -> Vs = Vs0 ; Vs = Cs ).
+cpp_viable_cands(Cs, As, Vs) :- ( nb_getval('$cpp_in_lib', no), exclude(cpp_cand_misfits(As), Cs, Vs0), Vs0 \== [] -> cpp_past_ellipsis(Vs0, As, Vs) ; Vs = Cs ).
+%% ... AND AN ELLIPSIS IS THE WORST OF ALL ([over.best.ics]/3.3 [over.ics.rank]/2; 1.6.247): `f(1)' over `f(...)' and `f(C)' of a `C(int)' took the ellipsis where it was declared
+%% first, each score 0; one whose ellipsis takes an argument goes out where another, of its own parameters before, takes the rest by a class's conversion
+cpp_past_ellipsis(Vs0, As, Vs) :- length(As, N), findall(V, ( member(V, Vs0), \+ ( length(V, K), K < N, member(Q, Vs0), length(Q, M), M >= N, cpp_past_prefix(V, Q, As) ) ), Vs1), ( Vs1 == [] -> Vs = Vs0 ; Vs = Vs1 ).
+cpp_past_prefix([], Qs, As) :- !, \+ ( nth0(I, As, A), nth0(I, Qs, Q), cpp_param_type_of(Q, T), \+ ( cpp_uc_class(T, C) -> ( catch(cpp_class_of_type_of(A, D), _, fail), ( D == C -> true ; cpp_derives(D, C) ) -> true ; cpp_uc_by(C, A, _) ) ; catch(cpp_arg_fit(T, A, S), _, fail), S > 0 ) ).
+cpp_past_prefix([P|Ps], [Q|Qs], [_|As]) :- cpp_same_params([P], [Q]), cpp_past_prefix(Ps, Qs, As).
 cpp_cand_misfits(As, Ps) :- catch(cpp_int_ptr_misfit(Ps, As), _, fail).
+cpp_cand_misfits(As, Ps) :- nb_getval('$cpp_in_lib', no), catch(cpp_cand_bad(Ps, As, 1, call, none, fn, _, _), _, fail), !.   % ... by the candidates' notes' test (1.6.247): `f(s)' over an lvalue s took `f(S &&)' beside `template <class T> int f(T &&)' and beside `f(...)', with no word
 %% A CALL QUALIFIED BY THE LIBRARY'S NAMESPACE FINDS NONE OF THE PROGRAM'S OWN FUNCTIONS OF THE NAME (0.221; [namespace.qual]/2):
 %% the program's global names keep the bare name beside the library's, one overload set (cpp_lib_quals/4 keys its named
 %% namespaces' alone), so `std::max(2, 3)' beside the program's `int max(int, int)' called it, 5 for clang's 3, and the

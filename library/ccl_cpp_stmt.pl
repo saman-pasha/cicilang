@@ -190,8 +190,8 @@ cpp_flag_in(Is, N, F, Is1) :- append(Pre, [S|Post], Is), S = expr(_, assign('=',
 %% is never copied bitwise
 cpp_cond_copy_arm(X, Other, Tx, X1, Tx1) :- nb_current('$cpp_temps', R), is_list(R), cpp_class_glvalue(X), ( \+ cpp_class_glvalue(Other) -> true ; nb_current('$cpp_in_lib', no), cpp_glvalue_kind(X, K), cpp_glvalue_kind(Other, KO), K \== KO ),   % an lvalue beside an xvalue too (1.6.214; [expr.cond]/4.3)
     cpp_class_of_type_of(X, C), cpp_class_of_type_of(Other, C), ( cpp_dtor(C, _) -> true ; cpp_written_copy_ctor(C) ), !,
-    nb_setval('$cpp_temps', []),
-    (   catch(cpp_temporary(base([], [typedef(C)]), C, [X], X0), E, ( nb_setval('$cpp_temps', R), throw(E) ))
+    ( nb_getval('$cpp_in_lib', no), cpp_obj_const(X, const) -> Qc = [const] ; Qc = [] ), nb_setval('$cpp_temps', []),
+    (   catch(cpp_temporary(base(Qc, [typedef(C)]), C, [X], X0), E, ( nb_setval('$cpp_temps', R), throw(E) ))
     ->  nb_getval('$cpp_temps', Tn), nb_setval('$cpp_temps', R), X1 = X0, append(Tn, Tx, Tx1)
     ;   nb_setval('$cpp_temps', R), X1 = X, Tx1 = Tx ).
 cpp_cond_copy_arm(X, _, Tx, X, Tx).
@@ -3390,6 +3390,8 @@ cpp_dtor_prvalue(comma(_, P), T, Dtor) :- nb_getval('$cpp_in_lib', no), cpp_dtor
 cpp_memptr_block(Is, R) :- append(_, [expr(0, call(_, _))], Is), member(declaration(0, none, memptr(_, _, fn(R, _, _)), [var(M, _, _)]), Is), atom(M), sub_atom(M, 0, _, _, '$pm'), !.
 cpp_called_value(call(_, _)) :- !.
 cpp_called_value(stmt_expr(block(Is))) :- cpp_memptr_block(Is, _).
+%% ... of a lambda where it is written, and a copy that such a one's block makes (1.6.247): `f(c ? [](S &x) { return x; }(s) : mk(2))' never destroyed the value
+cpp_called_value(stmt_expr(block(Is))) :- nb_getval('$cpp_in_lib', no), is_list(Is), append(_, [expr(_, E)], Is), ( E = call(_, _) -> \+ cpp_lvalue(stmt_expr(block(Is))), \+ cpp_xvalue_call(stmt_expr(block(Is))) ; E = stmt_expr(_), catch(cpp_dtor_prvalue(E, _, _), _, fail) ), !.
 %% A CALL'S CLASS VALUE THAT IS THROWN AWAY IS A TEMPORARY OF THE STATEMENT, WHICH ITS DESTRUCTOR ENDS ([class.temporary]/4, [expr.context]/2;
 %% 1.6.196): `g(4);' of `T g(int);' over a class with a destructor -- a lock_guard's maker, a string's --, `(void)g(4);', `g(4), f();', `c ? g(1) :
 %% g(2);' and a for's first and last part never ran it, with no word, whatever the block held leaked. Each such value is given a
