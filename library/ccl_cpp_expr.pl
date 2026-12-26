@@ -2456,7 +2456,7 @@ cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_n
 cpp_call(Ctx, tname(N), As, E) :- atom(N), !, cpp_call(Ctx, id(N), As, E).   % A TEMPLATE TEMPLATE PARAMETER CALLED, `_Container(std::declval<_Range>())' (0.132): its template's name, the arguments deduced from the call ([over.match.class.deduct]) -- libc++'s `ranges::to<std::vector>(r)' finds its container so, and the call reached the decltype untyped
 cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
-cpp_call(_, id(F), As, E) :- atom(F), member(A0, As), nonvar(A0), A0 = init(_), \+ cpp_local(F), catch(cpp_lists_ranked(F, As, V), _, fail), !, cpp_lists_call(V, F, As, E).   % (1.6.248, cpp_lists_ranked/3)
+cpp_call(_, id(F), As, E) :- atom(F), once(( cpp_listed_arg(As) ; cpp_ell_set(F, As) )), \+ cpp_local(F), catch(cpp_lists_ranked(F, As, V), _, fail), !, cpp_lists_call(V, F, As, E).   % (1.6.248, cpp_lists_ranked/3)
 cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, ( member(init([item([], X)]), As), '$cpp_fn'(F, _, Ps, _, _), member(P, Ps), cpp_param_type_of(P, PT), ( cpp_braced_lvalue(PT, X) ; cpp_braced_scalar_arg(P, init([item([], X)]), _) ) -> cpp_refuse_nofn(F, As) ; true ), cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
 cpp_call(_, id(F), As, E) :- atom(F), \+ cpp_local(F), cpp_set_ranked([F], As, V), !, cpp_set_call(V, As, E).   % the program's plain functions and its templates of the name (1.6.219)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
@@ -2640,6 +2640,9 @@ cpp_lists_ranked(F, As, V) :- nb_getval('$cpp_in_lib', no), once(catch('$cpp_fn'
     ( \+ catch(cpp_template(F, _, _), _, fail) -> Ts = [] ; cpp_held_quietly(F, [], As, Hs), cpp_list_held(Hs, As, Ts) ),
     findall(C, ( '$cpp_fn'(F, _, C, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, C), cpp_fn_arity_fits(C, O, N), \+ cpp_raw_params(C) ), Cs0), cpp_seen_cands(F, Cs0, Cs1), cpp_enif_cands(Cs1, As, Cs2), cpp_lists_once(Cs2, [], Cs),
     findall(c(plain, P), member(P, Cs), Ps), append(Ps, Ts, Cands), cpp_lists_pick(Cands, As, V).
+%% ... and a set of which a function's ellipsis takes an argument (1.6.250): `p(sh, l)' over `p(char, unsigned char)' and `p(int, ...)', each better at an argument, was one of them with no word
+cpp_listed_arg(As) :- member(A, As), nonvar(A), A = init(_), !.
+cpp_ell_set(F, As) :- nb_getval('$cpp_in_lib', no), As = [_|_], length(As, N), catch('$cpp_fn'(F, _, Ps, _, O), _, fail), cpp_fn_variadic(O), length(Ps, K), K < N, !, once(( catch('$cpp_fn'(F, _, Qs, _, _), _, fail), Qs \== Ps ; catch(cpp_template(F, _, _), _, fail) )).
 %% ... the templates that hold, each with its instance's parameters (1.6.250): `f({1}, true)' over `f(const S &, U &&)' and `f(int, int &&)', each better at an argument, was the second's with no word
 cpp_list_held(Hs, As, Ts) :- findall(H, ( member(H, Hs), \+ cpp_list_undeduced(H, As) ), Hs1), maplist(cpp_list_inst, Hs1, Ts).
 cpp_list_inst(H, c(H, Ps)) :- cpp_tie_fn(H, h(_, _, F, B, _)), cpp_tie_ps(F, Ps0), cpp_subst(Ps0, B, Ps).
@@ -2648,7 +2651,7 @@ cpp_lists_pick(Cands, As, V) :- maplist(cpp_list_cand(As), Cands, Rs), findall(C
     ( Vs == [] -> V = none ; member(C1-R1, Vs), \+ ( member(C2-R2, Vs), C2 \== C1, \+ cpp_list_wins(C1-R1, C2-R2) ) -> V = best(C1) ; findall(C3, ( member(C3-R3, Vs), \+ ( member(C4-R4, Vs), C4 \== C3, cpp_list_wins(C4-R4, C3-R3) ) ), Ts), V = tie(Ts) ).
 cpp_list_cand(As, c(W, Ps), c(W, Ps)-R) :- cpp_list_vector(As, Ps, R).
 %% ... better at one argument and worse at none, else of two alike the plain one, or the more special of two templates; where a pair is not told, the whole question fails
-cpp_list_wins(c(W1, _)-R1, c(W2, _)-R2) :- cpp_list_cmps(R1, R2, Cs), \+ memberchk(worse, Cs), ( memberchk(better, Cs) -> true ; W1 == plain -> W2 \== plain ; W2 \== plain, cpp_tie_fn(W1, H1), cpp_tie_fn(W2, H2), cpp_fn_beats(H1, H2) ).
+cpp_list_wins(c(W1, _)-R1, c(W2, _)-R2) :- cpp_list_cmps(R1, R2, Cs), \+ memberchk(worse, Cs), ( memberchk(better, Cs) -> true ; atom(W1) -> compound(W2) ; compound(W2), cpp_tie_fn(W1, H1), cpp_tie_fn(W2, H2), cpp_fn_beats(H1, H2) ).
 %% ... a template of which a list's parameter names a type to deduce that no list gives ([temp.deduct.call]/1: an array's or an initializer_list's alone), or is a reference to what is not const
 cpp_list_undeduced(h(_, TPs, F, _, _), As) :- cpp_tie_ps(F, Ps), nth0(I, As, A), nonvar(A), A = init(_), nth0(I, Ps, P), cpp_param_type_of(P, T), ( T = ref(_, X), \+ cpp_type_const(X), \+ ( X = arr(_, E), cpp_type_const(E) ) -> true ; member(TP, TPs), cpp_tparam_in([TP], T), \+ ( nth0(J, As, B), J \== I, \+ ( nonvar(B), B = init(_) ), nth0(J, Ps, Q), cpp_param_type_of(Q, U), cpp_tparam_in([TP], U) ), ccl_unref(T, T1), \+ T1 = arr(_, _), \+ ( T1 = base(_, [typedef(tmpl(N, _))]), ck_sub_term(N1, N), N1 == initializer_list ) ), !.
 cpp_lists_once([], _, []).
@@ -3575,6 +3578,8 @@ cpp_braced_scalar_words(P, X, W) :- ( catch(cpp_arg_misfit_word(P, X, W0), _, fa
 %% the note of a one member's argument, `passing argument to parameter 'k' here' (1.6.196; F34 of the list), at the member's line, and the
 %% words of several, each a note
 cpp_passing(_, _, _, _, with_notes(deleted_use, Ns), with_notes(deleted_use, Ns)) :- !.
+cpp_passing(C, M, Ps, As, param_mismatch(D, _, _), W) :- cpp_misfit_nth(Ps, As, 1, I), nth1(I, As, A), nonvar(A), A \= init(_), catch(cpp_class_of_type_of(A, AC), _, fail), \+ cpp_lib_class(AC), nth1(I, Ps, P), cpp_param_type_of(P, PT), \+ catch(cpp_rec_tag(PT, _), _, fail), !,   % a class's value
+    cpp_arg_type(A, AT0), ccl_unref(AT0, AT), ir_conv_notes(AT, PT, Ns), ir_type_aka(AT, S), cpp_passing(C, M, Ps, As, with_notes(cpp_no_conversion(initializing, S, D), Ns), W).   % that nothing converts (1.6.250)
 cpp_passing(C, M, Ps, As, W00, W) :- ( cpp_misfit_nth(Ps, As, 1, I), findall(PsR, ( cpp_class_method(C, M, _, _, PsR, _), length(PsR, NR), length(Ps, NR) ), [PsW]), nth1(I, PsW, PW), cpp_param_type_of(PW, PT), cpp_passing_type(W00, D, D1, W0), cpp_src_shown(PT, C, D, D1) -> true ; W0 = W00 ),   % the parameter's type as the member writes it (1.6.214)
     (   cpp_out_shown(C, M, 0, Ps, _, Ps1), cpp_misfit_param(Ps1, As, P, A), cpp_member_line(C, M, L) -> P =.. [param, _, N|_], ( atom(N), N \== anon, N \== none, \+ sub_atom(N, 0, 1, _, '$') -> Ws = ['passing argument to parameter ''', N, ''' here'] ; Ws = ['passing argument to parameter here'] ),
         ( A = init(_), \+ W0 = with_notes(ref_member_uninit(_), _) -> Ns2 = [n(in(C, L), Ws), n(in(C, L), Ws)] ; Ns2 = [n(in(C, L), Ws)] ),   % clang++ says it twice of a value in braces
