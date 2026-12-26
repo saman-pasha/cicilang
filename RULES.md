@@ -14248,6 +14248,13 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A CONDITIONAL OF A CALL'S MEMBER AND AN LVALUE IS A PRVALUE (1.6.245; [expr.cond]/4.3; `cpp_glvalue_kind/2`): `c ? mk(1).a : q`
   makes its value by a move; `cpp_lvalue/1` takes each member as a place, so the arm was copied and a `const S &` to the
   conditional named an object that was destroyed. mm_condxval.cpp. (1.6.245)
+- A CALL'S MEMBER IS AN XVALUE TO THE DEDUCTION TOO (1.6.246; [expr.ref]/6.2, [temp.deduct.call]/3; `cpp_xvalue_part_of/1` in
+  `cpp_lvalue_deep/1` and `cpp_param_accepts/2`): `U &&` over `mk(1).a` deduced `S &`, so a set of `U &&` and `U &` took
+  none of them, a generic lambda's `auto &&` was refused, and a wrapper copied what it moves. A const member's xvalue
+  deduces its const type (`cpp_const_xvalue/2`), in a parameter pack too (`cpp_pack_elem/4`), and of `U &&` and `const U
+  &&` the second is the more special ([temp.deduct.partial]/9; `cpp_partial_cv_ok/3`), where the call was ambiguous. A
+  REFERENCE MEMBER OF A MOVED OBJECT IS AN LVALUE (`cpp_xvalue_member/2`): `S t = std::move(l).r;` moved the object that r
+  names. mm_fwdxval1.cpp to mm_fwdxval4.cpp, mm_fwdorder.cpp. (1.6.246)
 - A RETURNED CONDITIONAL'S CONDITION ENDS AFTER THE VALUE IS MADE (1.6.245; [stmt.return]/3; `cpp_cond_temps/3`): `return
   mk(6).ok() ? q : mk(1);` destroyed the condition's object first, since the return is an `if` of two returns. Where the
   condition makes a temporary, the result is one object, made in place. mm_retcondtemp.cpp, mm_retcondtemp2.cpp. (1.6.245)
@@ -15975,6 +15982,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   member's line, refused where the body is made so that an instance that only a pointer names is never asked. Fixtures
   `test/cpp/run/lazyinst.cpp` and `test/cpp/ instfault_arrow.cpp`, `instfault_value.cpp`, `instfault_nested.cpp`,
   `instfault_array.cpp`; `sizeof(*p)` over such an instance says them too since 1.6.214.
+- ... AND A MEMBER THAT IS DECLARED ONLY ASKS NONE OF ITS TYPES COMPLETE (1.6.246; [temp.inst]/2, [dcl.fct]/12;
+  `cpp_names_only/5`, `cpp_named_members/2`, `cpp_named_statics/2` over `cpp_named_part/2`, which a free prototype's types
+  take): `struct S { Q<int> m(Q<char>); static Q<int> s; };` over a template whose body is refused at those arguments was
+  refused, where clang++ builds; a call of m says the refusal at the call. A struct with a static data member is a class by
+  it before any member's type is asked (`cpp_struct_promotes/2`), and a static member of an abstract class is a variable in
+  the words, its instance not made. mm_instdecl1.cpp to mm_instdecl4.cpp, mm_abstatic.cpp. (1.6.246)
 - A MEMBER'S TYPE IS ASKED COMPLETE IN THE CLASS THAT HOLDS IT (1.6.219; [basic.lookup.unqual]/8; `cpp_in_holder/2` in
   `cpp_incomplete_members_check/3` and `cpp_abstract_member/3`): `std::vector<Node> ns;` of a class with its own nested
   Node was asked in no class, and an instance over a Node that nothing declares stood beside the member's own; at C++20
@@ -36232,11 +36245,9 @@ gate's do.
   are needed too early. `noexcept`
   holds, with no word, of a call of a function template that is declared alone with a condition, `template <class T> T
   t(T) noexcept(sizeof(T) == 4);`.
-- C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS, WHAT 1.6.219 LEAVES (the Templates topic): a member function's
-  declaration and a static data member's name their types' instances whole, so `struct S { Q<int> m(Q<char>); static
-  Q<int> s; };` over a template whose body is refused at those arguments is refused at the member's line, where clang++
-  makes no instance and builds; and an assertion over an instance that holds another false one, `sizeof(K<A<char>>)`,
-  is said beside the inner one, where clang++ says the inner one alone.
+- C++: AN INSTANCE THAT NO COMPLETE TYPE NEEDS, WHAT 1.6.246 LEAVES (the Templates topic): a virtual function's declaration
+  in a class of the program names its types' instances whole; and an assertion over an instance that holds another false
+  one, `sizeof(K<A<char>>)`, is said beside the inner one, where clang++ says the inner one alone.
 - C++: REFERENCES, RECORDS AND POINTERS TO MEMBER, WHAT 1.6.219 LEAVES (the Classes topic, the C++ reader's topic): a pointer to a pointer to
   member takes any pointer; a constant's read through a constexpr record's reference member, `constexpr int k = r.r;`
   over an `int gi`, and a constexpr record's reference to a local object are taken with no word; and an error's words of an object of a reference's typedef give the

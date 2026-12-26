@@ -827,7 +827,8 @@ cpp_auto_decl_check(L, Sto, Vs) :- ( Sto \== typedef, nb_getval('$cpp_in_lib', n
 cpp_abstract_decl_check(L, Sto, Vs) :- Sto \== typedef, nb_getval('$cpp_in_lib', no), member(var(N, T, _), Vs), atom(N), cpp_abstract_var(T, W), !, cpp_refuse(L, W).
 cpp_abstract_decl_check(_, _, _).
 %% ... and a record's member, `field type 'A' is an abstract class', at its own line (1.6.90, cpp_member_line/4: it was the record's)
-cpp_abstract_members_check(L, R, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), cpp_abstract_member(R, T, W0), !, ( W0 = abstract_var(C) -> W = abstract_field(C) ; W0 = abstract_var(C, C1) -> W = abstract_field(C, C1) ; W = W0 ), cpp_member_line(L, N, T, ML), cpp_refuse(ML, W).
+cpp_abstract_members_check(L, R, Ms) :- nb_getval('$cpp_in_lib', no), is_list(Ms), member(member(T, N, _), Ms), atom(N), ( cpp_static_type(T, _) -> St = yes, \+ ( T = base(_, [typedef(X)]), cpp_template_id(X, _, _) ) ; St = no ), cpp_abstract_member(R, T, W0), !,   % (a static one is a variable, and its instance is not made, 1.6.246)
+    ( St == yes -> W = W0 ; W0 = abstract_var(C) -> W = abstract_field(C) ; W0 = abstract_var(C, C1) -> W = abstract_field(C, C1) ; W = W0 ), cpp_member_line(L, N, T, ML), cpp_refuse(ML, W).
 cpp_abstract_members_check(_, _, _).
 %% ... one of a class that the record or a holder of it nests, by the name as it is written (1.6.214): `struct Shp { struct A { virtual void f() = 0; };
 %% struct B { A a; }; A b; };' was `allocating an object of abstract class type 'A'' at the record's line

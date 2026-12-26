@@ -1218,7 +1218,7 @@ cpp_xvalue_object(cond(_, A, B)) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_obj
 cpp_xvalue_object(member(X, M)) :- cpp_xvalue_object(X), !, \+ ( nb_getval('$cpp_in_lib', no), cpp_member_is_ref(X, M) ).   % (a reference member is an lvalue whatever the object: [expr.ref]/6.1)
 cpp_xvalue_object(member(X, N)) :- cpp_plain_prvalue(X), \+ cpp_member_is_ref(X, N).
 cpp_xvalue_object(member(X, F)) :- ( X = id(N) -> true ; X = stmt_expr(block(Is)), append(_, [expr(_, id(N))], Is) ), atom(N), sub_atom(N, 0, _, _, '$tmp'), nb_getval('$cpp_in_lib', no), \+ cpp_member_is_ref(id(N), F).   % ... of one that is a temporary of the statement already (1.6.214, cpp_prvalue_temp/5): `M b = mk().m;' copied it and `f(mk().m)' chose `f(M &)' over `f(M &&)', with no word, where the class has a destructor
-cpp_xvalue_object(member(X, _)) :- cpp_class_prvalue_form(X).   % A MEMBER OF A CLASS PRVALUE IS AN XVALUE (1.6.152; [expr.ref]/6.2, the temporary
+cpp_xvalue_object(member(X, N)) :- cpp_class_prvalue_form(X), \+ ( nb_getval('$cpp_in_lib', no), cpp_member_is_ref(X, N) ).   % A MEMBER OF A CLASS PRVALUE IS AN XVALUE (1.6.152; [expr.ref]/6.2, the temporary
 %% materialized): `int &&y = Q(13).v;', `lit(13).v' and `(c ? Q(1) : Q(2)).v' bind, where `rvalue reference to type 'int' cannot bind
 %% to lvalue of type 'int'' refused them
 cpp_class_prvalue_form(call(id(F), _)) :- atom(F), ( cpp_class(F, _) -> true ; \+ ( nb_getval('$cpp_in_lib', no), cpp_fn_valset(F) ), ccl_declared(F, fn(R, _, _)), R \= ref(_, _), R \= rref(_, _), cpp_class_of_type(R, _) ), !.   % one of several functions of its name is cpp_plain_prvalue/1's: `od(1).v' of `C od(double)' and `C &od(int)' was a temporary's by the first of them
