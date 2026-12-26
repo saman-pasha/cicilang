@@ -1,0 +1,3 @@
+extern "C" int printf(const char *, ...); struct S { int s = 2; S(int x) : s(x) {} }; enum class EC { a }; enum E { e1 }; int gi; struct Mm { S s; EC e; Mm(int k) : s(k), e(EC::a) {} };
+struct f7 { int w; f7(S &&) : w(1) {} f7(EC) : w(2) {} }; struct f16 { int w; f16(E) : w(1) {} f16(long long) : w(2) {} f16(decltype(nullptr)) : w(3) {} }; struct f0 { int w; f0(const S &) : w(1) {} f0(EC) : w(2) {} }; struct f14 { int w; f14(const int *) : w(1) {} f14(EC) : w(2) {} f14(double) : w(3) {} };
+int main() { char c = 'a'; long l = 1; short sh = 1; printf("%d%d %d%d%d %d%d %d%d%d\n", f7(1).w, f7(l).w, f16(c).w, f16(e1).w, f16(nullptr).w, f0(1).w, f0(EC::a).w, f14(sh).w, f14(&gi).w, f14(EC::a).w); f7 a = 3; f0 *p = new f0(4); printf("%d%d\n", a.w, p->w); delete p; }

@@ -126,7 +126,7 @@ cpp_twins_alike([], []).
 cpp_twins_alike([P|Ps], [Q|Qs]) :- cpp_twin_core(P, Q, T, U), ( cpp_twin_core(T, K) -> true ; K = none ), ( cpp_twin_core(U, K1) -> true ; K1 = none ),
     ( K \== none, K1 == K -> true ; K == none, cpp_twin_rv(T, U, K1) -> true ; K1 == none, cpp_twin_rv(U, T, K) ), cpp_twins_alike(Ps, Qs).
 %% a parameter's core and how it takes it: a value, a `const T &', a `T &&'
-cpp_core_kind(T0, W, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail), ( R = rref(_, X) -> W = rv, cpp_param_core(X, K) ; cpp_twin_core(T0, K), ( R = ref(_, _) -> W = cr ; W = val ) ).
+cpp_core_kind(T0, W, K) :- cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, R)), _, fail), ( R = rref(_, X) -> W = rv, cpp_param_core(X, K) ; R = ref(_, X), \+ cpp_type_const(X) -> W = lr, \+ catch(ccl_resolve_type(X, arr(_, _)), _, fail), cpp_param_core(X, K) ; cpp_twin_core(T0, K), ( R = ref(_, _) -> W = cr ; W = val ) ).
 cpp_twin_core(P, Q, T, U) :- ( P = param(T, _) ; P = param(T, _, _) ), !, ( Q = param(U, _) ; Q = param(U, _, _) ), !.
 cpp_twin_rv(T0, U, K) :- K \== none, cpp_type_or_self(T0, T), catch(once(ccl_resolve_type(T, rref(_, X0))), _, fail), cpp_type_or_self(U, U1), catch(once(ccl_resolve_type(U1, R)), _, fail), R \= ref(_, _), cpp_param_core(X0, K2), K2 == K.
 cpp_twin_cores([], []).
@@ -158,7 +158,7 @@ cpp_arith_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param
     ;   cpp_std_over_user(PT, QT, A) -> R = better
     ;   cpp_std_over_user(QT, PT, A) -> R = worse
     ;   cpp_twin_core(PT, KP), cpp_twin_core(QT, KQ), KP == KQ -> R = same
-    ;   cpp_core_kind(PT, WP, KP1), cpp_core_kind(QT, WQ, KQ1), KP1 == KQ1 -> ( WP == rv, WQ == cr -> R = better ; WP == cr, WQ == rv -> R = worse ; R = same )
+    ;   cpp_core_kind(PT, WP, KP1), cpp_core_kind(QT, WQ, KQ1), KP1 == KQ1, \+ ( ( WP == lr -> LT = PT ; WQ == lr, LT = QT ), cpp_cand_misfits([A], [param(LT, none)]) ) -> ( memberchk(WP, [rv, lr]), WQ == cr -> R = better ; WP == cr, memberchk(WQ, [rv, lr]) -> R = worse ; R = same )
     ;   cpp_null_constant(A), cpp_null_rank(PT, A, SP), cpp_null_rank(QT, A, SQ), \+ ( ccl_is_arith(KP), ccl_is_arith(KQ) ) -> ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same )
     ;   cpp_core_kind(PT, WP2, KP), cpp_core_kind(QT, WQ2, KQ), ccl_is_arith(KP), ccl_is_arith(KQ), cpp_arith_arg(A, A1), ( WP2 == rv -> PT2 = KP ; PT2 = PT ), ( WQ2 == rv -> QT2 = KQ ; QT2 = QT ), cpp_arg_fit(PT2, A1, SP), cpp_arg_fit(QT2, A1, SQ), SP > 0, SQ > 0
     ->  ( SP > SQ -> R = better ; SP < SQ -> R = worse ; R = same ) ),

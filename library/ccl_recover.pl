@@ -2456,11 +2456,16 @@ cpp_rc_all_bound(TPs, Ps0, As0, B) :- findall(P-A, ( nth1(I, Ps0, P), nth1(I, As
 cpp_rc_pack_takes(Ps, As, K) :- append(Ps1, [param(pack(_), _)], Ps), length(Ps1, K1), length(As, N), N > K1, K is N - K1.
 cpp_rc_unpacked([param(pack(PT), PN)], K, B, Ps) :- !, numlist(1, K, Is), findall(P, ( member(I, Is), findall(X-A, ( member(X-A0, B), ( A0 = pack(L) -> nth1(I, L, A) ; A = A0 ) ), BI), cpp_subst(param(PT, PN), BI, P) ), Ps).
 cpp_rc_unpacked([P0|Ps0], K, B, [P|Ps]) :- cpp_subst(P0, B, P), cpp_rc_unpacked(Ps0, K, B, Ps).
+%% ... the qualifiers of a call's deduction ([temp.deduct.call]/2, /3; 1.6.249): none at the top of a value's, and of a reference's the const that the argument has: `could not match
+%% 'Vt<T>' against 'S'' of a `const Vt<T> &' and an S that is not const
+cpp_rc_call_quals(no, P0, A0, P, A) :- !, cpp_rc_unqual_top(P0, P), cpp_rc_unqual_top(A0, A).
+cpp_rc_call_quals(_, base(Q, S), A, base(Q1, S), A) :- is_list(Q), memberchk(const, Q), \+ cpp_type_const(A), !, ccl_delete_one(Q, const, Q1).
+cpp_rc_call_quals(_, P, A, P, A).
 %% what the arguments deduce, by the forms T, T &, const T & and a pointer to a deduced type: the first conflict, the first argument that
 %% is no pointer for one, the first parameter that none names; fails where another form is among them, or where all is deduced
 cpp_rc_deduced(TPs, [], [], B, none(P)) :- member(tparam(_, P, none), TPs), atom(P), \+ memberchk(P-_, B), !.
-cpp_rc_deduced(TPs, [P|Ps], [A|As], B0, R) :- cpp_param_type_of(P, PT0), ( ( PT0 = ref(_, PT1), Rf = yes ; PT0 = rref(_, _), !, fail ) -> true ; PT1 = PT0, Rf = no ), catch(( ( cpp_string_literal(A, AT0) -> true ; cpp_arg_type(A, AT0) ), ccl_unref(AT0, AT1) ), _, fail), ( Rf == no, catch(ccl_resolve_type(AT1, arr(_, E)), _, fail) -> AT = ptr([], E) ; AT = AT1 ),
-    cpp_rc_deduce1(TPs, PT1, AT, B0, B, R0), ( nonvar(R0) -> R = R0, ( R0 = shape(_, _) -> true ; true ) ; cpp_rc_deduced(TPs, Ps, As, B, R) ).
+cpp_rc_deduced(TPs, [P|Ps], [A|As], B0, R) :- cpp_param_type_of(P, PT0), ( ( PT0 = ref(_, PT1), Rf = yes ; PT0 = rref(_, _), !, fail ) -> true ; PT1 = PT0, Rf = no ), catch(( ( cpp_string_literal(A, AT0) -> true ; cpp_arg_type(A, AT0) ), ccl_unref(AT0, AT1) ), _, fail), ( Rf == no, catch(ccl_resolve_type(AT1, arr(_, E)), _, fail) -> AT2 = ptr([], E) ; AT2 = AT1 ), cpp_rc_call_quals(Rf, PT1, AT2, PT2, AT),
+    cpp_rc_deduce1(TPs, PT2, AT, B0, B, R0), ( nonvar(R0) -> R = R0, ( R0 = shape(_, _) -> true ; true ) ; cpp_rc_deduced(TPs, Ps, As, B, R) ).
 %% ... the types as the program wrote them, `'SP' (aka 'S *')', beside the texts that are compared (1.6.214)
 cpp_rc_disp_note(T, TA, AT, Q) :- ( nb_current('$cpp_rc_inptr', Qi), is_list(Qi) -> ( AT = base(QA, S), is_list(QA), is_list(Q) -> subtract(QA, Q, QB), AT1 = base(QB, S) ; AT1 = AT ) ; cpp_rc_unqual_top(AT, AT1) ), ( catch(ir_type_aka(AT1, D0), _, fail), atom(D0), cpp_ctx_short(D0, D) -> true ; D = TA ),
     ( nb_current('$cpp_rc_disps', Ds) -> true ; Ds = [] ), ( catch(ccl_type_canon(AT1, K), _, fail) -> true ; K = TA ), b_setval('$cpp_rc_disps', [k(T, TA, D, K)|Ds]).

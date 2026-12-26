@@ -18447,6 +18447,15 @@ is in `test/cpp/run/`.
   `cpp_rank_better/5`): the sum of the fits chose `f(long)` beside `f(int)` for a class with an `operator bool()`, which was
   then called ambiguous; a zero for a `std::nullptr_t` ranks as for a pointer; and `T (&)[3]` is more special than `const T &`
   over a const array, where the call was refused as ambiguous. mm_listset3.cpp, mm_listrun2.cpp, mm_listrun3.cpp. (1.6.248)
+- A CLASS'S MEMBER FUNCTIONS, ITS OPERATORS AND ITS CONSTRUCTORS BY THE SAME TESTS (1.6.249; `cpp_method/5`, `cpp_fit_left/5`,
+  `cpp_member_lists/4`, `cpp_ctor/3`): where each plain member function of a name misfits the arguments, the one whose
+  ellipsis takes them is called, else a member template, else the call is refused, an operator as `invalid operands`; where
+  some fit, one that a converting constructor fits among them, the others go out; braced arguments are ranked where no
+  template has the name. A constructor of the count was called beside a constructor template that takes the arguments not, and
+  a class whose constructor has an ellipsis was refused. An operator template's own parameters are asked, `k + 1L` of
+  `template <class T> int operator+(T &)`, and `f(T &)` ties with `f(T)` for a derived object too. `K(3)` over `K(S &)`
+  and `K(S)` of an `S(int)` bound the temporary to the reference (`cpp_ctor_left/4`). mm_memset1.cpp to mm_memset4.cpp,
+  mm_memrun1.cpp, mm_mc1.cpp, mm_mc3.cpp, mm_mc4.cpp. (1.6.249)
 - TIES AND THE ELLIPSIS (1.6.247; [over.ics.rank], [temp.func.order]; `cpp_twins_alike/2`, `cpp_core_kind/3`,
   `cpp_tie_type/2`, `cpp_past_ellipsis/3`): a value's parameter and a `T &&` one rank alike, `f(int)` beside `f(int &&)`, and
   so do `f(T)` and `f(T &&)` of two templates, over an lvalue too; an `int &&` stands among the arithmetic conversions; two
@@ -36136,8 +36145,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 - OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 AND 1.6.248 LEAVE: `f(1, 2L)` over `f(int &&, int)` and `f(const int &, long)`
   takes the exact one, where each is better at an argument; a class with an `operator const char *()` is taken for a `void *`;
-  a member function's braced arguments and those of a set with a library's class are ranked by the older roads; the notes of
-  two candidates of one line are said once.
+  a constructor's braced arguments, those of a member function beside a template of its name and those of a set with a library's
+  class are ranked by the older roads; the notes of two candidates of one line are said once, and those of candidates of several
+  parameters stand by their lines, where clang++ puts first the one that is better at more arguments.
 - VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: a lambda that gives `S &`, called where it is written as an arm
   beside a value, `c ? [](S &x) -> S & { return x; }(s) : mk(2)`, is not copied; `static_cast<S>(cmk(1))` of a `const S
   cmk(int)` stays const to the overloads; and a conditional of a const value and a value that is not is moved from where
