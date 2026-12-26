@@ -1609,7 +1609,7 @@ cpp_qual_name(M) :- ( atom(M) ; M = operator(_) ), !.
 %% class that holds no owner, which the safe part refuses (libc++ 18's `std::forward<decltype(__rhs_alt)>(__rhs_alt).__value' is the same shape, a call, and needs no rewriting)
 %% THE MOVE OF THE MEMBER IS WRITTEN AS ANY MOVE IS (1.6.219; cpp_move_form/2): `int &&k = std::move(s).k;' over an int or an array was the check's `move
 %% of a non-owner: 's.k'', where `std::move(s.k)' was taken
-cpp_xvalue_member(X, E) :- cpp_moved_base(X, Y), !, cpp_move_value(Y, E).
+cpp_xvalue_member(X, E) :- cpp_moved_base(X, Y), !, ( nb_getval('$cpp_in_lib', no), Y = member(B, M), cpp_member_is_ref(B, M) -> E = Y ; cpp_move_value(Y, E) ).   % (a reference member names its object, an lvalue, 1.6.246)
 cpp_xvalue_member(E, E).
 cpp_moved_base(member(move(Y), N), member(Y, N)) :- !.
 %% `x->m' WITH x A CLASS OBJECT goes through its `operator->' ([over.ref]): `(x.operator->())->m', again until a pointer
@@ -4314,6 +4314,7 @@ cpp_static_object(member(X, M)) :- cpp_static_object(X), \+ cpp_member_is_ref(X,
 cpp_static_object(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), sub_atom(N, 0, _, _, '$tmp'), cpp_static_object(id(N)).   % a temporary made where it stands (1.6.214): `X(5).c()' of a virtual c, and `X(y).c()', made the object twice and destroyed one
 %% ... NOR A REFERENCE MEMBER OF ONE (1.6.214; [class.virtual]/1): `h.v.f()' over `struct H { V &v; } h{w};' and an overrider in W called
 %% V's own f, with no word
+cpp_member_is_ref(X, M) :- nonvar(X), ( X = move(Y) ; X = call(scoped(_, move), [Y]) ), !, cpp_member_is_ref(Y, M).   % (a moved object's as written, 1.6.246)
 cpp_member_is_ref(X, M) :- atom(M), ( catch(cpp_class_of_type_of(X, C), _, fail), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(T, M, _), Data) -> true ; catch(ccl_type_of(X, XT), _, fail), XT \== unknown, ccl_unref(XT, XT1), catch(ccl_members_of(XT1, Ms), _, fail), memberchk(member(T, M, _), Ms) ),
     nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), !.
 %% A METHOD THAT ANOTHER PATH OVERRIDES ([class.member.lookup]/6: the override in a class derived from the base dominates it): a call on a

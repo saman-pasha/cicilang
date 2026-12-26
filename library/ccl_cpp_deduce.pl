@@ -81,6 +81,7 @@ cpp_partial_cv_ok([PX|Xs], [PY|Ys], TPs) :-
     \+ ( PX = ref(_, X0), cpp_elem_type(X0, base(QX, [typedef(P)])), atom(P), memberchk(tparam(type, P, _), TPs), \+ memberchk(const, QX),   % an array's by its element's (1.6.214): `e(const T (&)[N])' beside `e(T (&)[N])' over a const array was `ambiguous'
           PY = ref(_, Y0), cpp_elem_type(Y0, base(QY, _)), memberchk(const, QY) ),
     \+ ( PX = rref(_, base(_, [typedef(R)])), atom(R), memberchk(tparam(type, R, _), TPs), PY = ref(_, base(_, [typedef(_)])), nb_getval('$cpp_in_lib', no) ),   % ... and an rvalue reference is not as specialized as an lvalue one (/9; 1.6.214): `a(T &&)' beside `a(T &)' over an lvalue took the first declared
+    \+ ( PX = rref(_, base(QX1, [typedef(S)])), atom(S), memberchk(tparam(type, S, _), TPs), \+ memberchk(const, QX1), PY = rref(_, base(QY1, _)), memberchk(const, QY1), nb_getval('$cpp_in_lib', no) ),   % ... and of two rvalue references the one to const is the more special (1.6.246)
     cpp_partial_cv_ok(Xs, Ys, TPs).
 %% ... AND A POINTEE'S QUALIFIERS ARE NO PART OF WHAT A PARTIAL ORDERING DEDUCES AWAY ([temp.deduct.partial]: its deduction is [temp.deduct.type]'s,
 %% with none of the adjustments [temp.deduct.call]/4 allows a call; 0.191): `const T *' does not deduce from `U *', so `f(const T *)' is more
@@ -251,7 +252,7 @@ cpp_param_accepts(PT, A) :- cpp_ref_lvalue_only(PT), cpp_lvalue(A), cpp_deduce_t
 cpp_param_accepts(PT, A) :- cpp_ref_lvalue_only(PT), PT = ref(_, T), cpp_lvalue(A), cpp_deduce_type(A, AT), ccl_unref(AT, AT1),
     ccl_resolve_type(T, RT), ccl_resolve_type(AT1, RA), ccl_is_arith(RT), ccl_is_arith(RA), RT = base(_, S1), RA = base(_, S2),
     cpp_type_key(base([], S1), K1), cpp_type_key(base([], S2), K2), K1 \== K2, !, fail.
-cpp_param_accepts(PT, A) :- PT = rref(_, T), T \= ref(_, _), \+ ( ccl_resolve_type(T, R), ( R = ref(_, _) ; R = rref(_, _) ) ), cpp_lvalue(A), !, fail.   % ... AND AN LVALUE NEVER BINDS `T &&' ([dcl.init.ref]/5; 0.93): the parameter is judged AFTER substitution, so a forwarding `_Tp &&' given an lvalue has collapsed to `S &' by now and only a true rvalue reference is left as `rref' -- `pick2(const box<T> &)' beside `pick2(box<T> &&)' given an lvalue box: with (53)'s charge on the const binding, the `&&' candidate, held by the old unref-both-sides road, won the tie it had only ever lost by declaration order (refrank.cpp)
+cpp_param_accepts(PT, A) :- PT = rref(_, T), T \= ref(_, _), \+ ( ccl_resolve_type(T, R), ( R = ref(_, _) ; R = rref(_, _) ) ), cpp_lvalue(A), \+ cpp_xvalue_part_of(A), !, fail.   % ... AND AN LVALUE NEVER BINDS `T &&' ([dcl.init.ref]/5; 0.93): the parameter is judged AFTER substitution, so a forwarding `_Tp &&' given an lvalue has collapsed to `S &' by now and only a true rvalue reference is left as `rref' -- `pick2(const box<T> &)' beside `pick2(box<T> &&)' given an lvalue box: with (53)'s charge on the const binding, the `&&' candidate, held by the old unref-both-sides road, won the tie it had only ever lost by declaration order (refrank.cpp)
 cpp_param_accepts(PT, A) :- ( cpp_deduce_type(A, AT) -> cpp_ref_rank(PT, A), cpp_unref_all(PT, PT1), cpp_unref_all(AT, AT0), cpp_arg_decayed(PT, AT0, AT1), ( cpp_array_to_class(PT1, AT0) -> true ; cpp_type_accepts(PT1, AT1) ), cpp_scalar_rank(PT1, AT1) ; true ).   % THE ARGUMENT TYPED AS THE DEDUCTION TYPES IT (cpp_deduce_type: through the desugaring where the inference cannot): a class's name called, `__optional_construct_from_invoke_tag{}', was unknown to the inference and passed every class parameter -- optional's `in_place_t' constructor took the invoke tag, level by level down its storage chain
 %% ... and an array for a class goes to its converting constructor as the array that it is ([over.best.ics.general]/4; 1.6.214): `print("ab", 1)' of `template <class T> int print(Fmt f, const T &)' over
 %% `template <int M> consteval Fmt(const char (&s)[M])' was `no matching function', the literal seen as the pointer that it decays to
@@ -643,6 +644,7 @@ cpp_deduce_args([param(pack(T), _)], As, TPs, B0, B) :- !,                      
     findall(AT, ( member(A, As),
                   (   T = rref(_, base(_, [typedef(_)])), cpp_string_literal(A, AT1) -> AT = ref([], AT1)   % a string literal, an lvalue of `const char[N]' (0.167): `const char (&)[N]', as `count("a", "bcd")' deduces it
                   ;   T = rref(_, base(_, [typedef(_)])), cpp_lvalue_deep(A), cpp_deduce_type(A, AT0) -> ccl_unref(AT0, AT1), AT = ref([], AT1)   % a forwarding pack, an lvalue: as a reference (judged on the desugared argument too, cpp_lvalue_deep)
+                  ;   T = rref(_, base(Q, [typedef(_)])), nb_getval('$cpp_in_lib', no), \+ memberchk(const, Q), cpp_const_xvalue(A, X), cpp_deduce_type(X, AT0) -> ccl_unref(AT0, AT1), cpp_cv_top([const], AT1, AT)   % ... a const xvalue its const type (1.6.246), as cpp_deduce_one/5 has it
                   ;   cpp_deduce_type(A, AT0) -> ( T = ref(_, _) -> ccl_unref(AT0, AT) ; cpp_decayed(AT0, AT) )   % a REFERENCE pattern takes the argument undecayed ([temp.deduct.call]/2; 0.167)
                   ;   AT = unknown ) ), ATs),
     cpp_deduce_pack(T, ATs, TPs, B0, B).
@@ -675,6 +677,7 @@ cpp_drop_as(_, As, As).
 %% pointer it decays to, and `std::format("{} {}", "a", "b")' formatted a reference to a pointer that was never made
 cpp_pack_elem(ref(_, base(Q, [typedef(P)])), AT, P, arr(K, E)) :- ccl_resolve_type(AT, arr(K, E0)), !,
     cpp_strip_quals(E0, EQ, E1), subtract(EQ, Q, EQ1), cpp_with_quals(EQ1, E1, E).
+cpp_pack_elem(rref(_, base(_, [typedef(P)])), AT, P, AT) :- nb_getval('$cpp_in_lib', no), AT = base(_, _), cpp_top_const(AT), !.   % a const xvalue's (1.6.246)
 cpp_pack_elem(T, AT, P, E) :- cpp_match(T, AT, [tparam(type, P, none)], [], Bk), memberchk(P-E, Bk).
 cpp_pack_param_in(T, TPs, P) :- member(tparam(pack, P, _), TPs), cpp_names_in(T, P), !.
 cpp_explicit_skip([], _, _, _, []).
@@ -727,8 +730,11 @@ cpp_ptr_decay(_, AT, AT).
 %% ... judged on the DESUGARED argument where the raw one cannot tell: `std::forward<_That>(__opt).__get()' is a
 %% member call whose instance returns `const value_type &' -- read raw it was no lvalue, `_Args' deduced the plain
 %% string, and `optional''s copy MOVED the source's string out (its size read 0 after the copy)
-cpp_lvalue_deep(A) :- cpp_lvalue(A), !.
-cpp_lvalue_deep(A) :- cpp_deep_form(A, A1), cpp_lvalue(A1), !.
+cpp_lvalue_deep(A) :- cpp_lvalue(A), !, \+ cpp_xvalue_part_of(A).
+cpp_lvalue_deep(A) :- cpp_deep_form(A, A1), cpp_lvalue(A1), !, \+ cpp_xvalue_part_of(A1).
+%% ... a member of a call's value is an xvalue (1.6.246; [expr.ref]/6.2, [temp.deduct.call]/3): `U &&' over `mk(1).a' deduced `S &', so a set of `U &&' and `U &'
+%% took no one of them, a generic lambda's `auto &&' was refused, and a wrapper copied what it moves
+cpp_xvalue_part_of(A) :- nb_getval('$cpp_in_lib', no), cpp_xvalue_object(A), !.
 %% ... A CALL THAT IS DESUGARED ALREADY, of a function whose result is a value, is its own form (1.6.233): its arguments were walked again at each level of
 %% `O(r / "a" / "b" / "c") << "h"', six times as long with each operator more -- std::ofstream(p / "a" / "b" / "c") took minutes
 cpp_value_call(call(id(F), _)) :- atom(F), once(sub_atom(F, _, _, _, '.')), catch(ccl_declared(F, fn(R, _, _)), _, fail), nonvar(R), R \= ref(_, _), R \= rref(_, _), !.

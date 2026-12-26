@@ -21,6 +21,7 @@ cpp_union_class_decl(Ms) :- ( cpp_union_class_members(Ms) -> true ; is_list(Ms),
 cpp_union_defines(Ms) :- is_list(Ms), member(M, Ms), ( M = nested(B) ; M = member(B, _, _) ), cpp_defines_class(B), !.
 cpp_defines_class(base(_, [S])) :- compound(S), ( S = class(_, N, _, Is) ; S = struct(N, Is) ; S = union(N, Is) ), atom(N), N \== anon, is_list(Is), !.
 cpp_defines_class(T) :- compound(T), ( T = arr(_, E) ; T = ptr(_, E) ), cpp_defines_class(E).
+cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_static_type(T, _), !.   % ... AND ONE WITH A STATIC DATA MEMBER (0.112): a C struct has none, and laid out as C's the static took bytes and its out-of-class definition, `const bool Holder::flags[3] = {...}', found no class
 cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_elem_class(T1, C), cpp_class_l(C, _), !.
 %% ... AND A PLAIN STRUCT NAMED AS A BASE IS A CLASS: `struct Tag { }; struct X : Tag { ... }' is
 %% everyday C++ (tag dispatch, and every empty base there is), and the reader keeps a struct of data
@@ -29,7 +30,6 @@ cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_type(T, T1), cpp_
 %% since a base is named after its own item and the decision must be made once, for the registration
 %% and the emission alike ('$cpp_promoted').
 cpp_struct_promotes(N, _) :- '$cpp_base_named'(N), !.
-cpp_struct_promotes(_, Ms) :- member(member(T, _, _), Ms), cpp_static_type(T, _), !.   % ... AND ONE WITH A STATIC DATA MEMBER (0.112): a C struct has none, and laid out as C's the static took bytes and its out-of-class definition, `const bool Holder::flags[3] = {...}', found no class
 cpp_note_bases([]).
 cpp_note_bases([I|Is]) :- cpp_note_bases_(I), cpp_note_bases(Is).
 cpp_note_bases_(namespace(_, _, Js)) :- !, cpp_note_bases(Js).
@@ -891,7 +891,16 @@ cpp_register_class_(K, L, C, Bases0, Ms0) :-
     cpp_empty_vbases_laid(L, C, Data2),   % an empty virtual base this model cannot move refused by name (0.235)
     ( '$cpp_union'(C) -> Tagged = [union_tag|Data2] ; Tagged = Data2 ), ccl_note_tag(C, Tagged),
     ( cpp_nv_form(C, Data2, NVData) -> cpp_nv_tag(C, NV), ccl_note_tag(NV, NVData) ; true ),   % the struct (or UNION) it becomes, in the table at once: its members have types while its methods are walked
-    cpp_in_class(C, ( cpp_statics_early(Statics, C), cpp_with_sigdecl(C, cpp_declare_members(Ms, C)), cpp_declare_statics(Statics, C) )).   % its signatures name instances of its own template as names only (cpp_sig_waits, 0.136)
+    cpp_names_only(C, Ms, Statics, MsN, SsN), ( MsN == Ms, SsN == Statics -> true ; retractall('$cpp_cls'(C, _)), retractall('$cpp_clsl'(C, _)), retractall('$cpp_sfn'(C, _)), retractall('$cpp_decl'(C, _, _, _)), cpp_class_put(C, cls(Base, Data, MsN, SsN, Defaults, Slots)) ),
+    cpp_in_class(C, ( cpp_statics_early(SsN, C), cpp_with_sigdecl(C, cpp_declare_members(MsN, C)), cpp_declare_statics(SsN, C) )).   % its signatures name instances of its own template as names only (cpp_sig_waits, 0.136)
+%% A MEMBER FUNCTION THAT IS DECLARED ONLY AND A STATIC DATA MEMBER ASK NONE OF THEIR TYPES COMPLETE (1.6.246; [temp.inst]/2, [dcl.fct]/12), as a free prototype
+%% (cpp_named_vars/3): `struct S { Q<int> m(Q<char>); static Q<int> s; };' over a template whose body is refused at those arguments was refused, where clang++ builds
+cpp_names_only(C, Ms0, Ss0, Ms, Ss) :- nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), \+ '$cpp_inst'(C, _), !, cpp_in_class(C, ( cpp_named_members(Ms0, Ms), cpp_named_statics(Ss0, Ss) )).
+cpp_names_only(_, Ms, Ss, Ms, Ss).
+cpp_named_members([], []).
+cpp_named_members([M0|Ms0], [M|Ms]) :- ( M0 = method(L, Qs, R0, N, Ps0, V, none), catch(cpp_named_part(fn(R0, Ps0, V), fn(R, Ps, V)), error(not_lowered(_), _), fail) -> M = method(L, Qs, R, N, Ps, V, none) ; M = M0 ), cpp_named_members(Ms0, Ms).
+cpp_named_statics([], []).
+cpp_named_statics([N-T0|Ss0], [N-T|Ss]) :- ( nonvar(T0), catch(cpp_named_part(T0, T), error(not_lowered(_), _), fail) -> true ; T = T0 ), cpp_named_statics(Ss0, Ss).
 %% A MEMBER WITH AN ELLIPSIS BESIDE ONE OF THE SAME PARAMETERS AND QUALIFIERS WITHOUT IT IS AN OVERLOAD OF ITS OWN (1.6.38;
 %% [dcl.fct]/4, [over.load]), as a free function's is (cpp_fn_name_va/5): `int m(int)' and `int m(int, ...)' were both
 %% `T.m.int', LLVM's `invalid redefinition of function'. The one with the ellipsis is marked `ellipsis_twin' among its
