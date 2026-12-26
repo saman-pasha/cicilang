@@ -2816,13 +2816,13 @@ cpp_own_list(T, init(Is), init(Js)) :- ( cpp_class_of_type(T, C) -> cpp_aggregat
 cpp_own_list(_, I, I).
 cpp_own_items([item(Ds, V)|Is], K, [item(Ds, W)|Js]) :- ( Ds == [] ; Ds == none ), ( K = el(E) -> T = E, K1 = K ; K = ms([member(T, _, _)|Ms]), K1 = ms(Ms) ), !, cpp_own_list(T, V, W), cpp_own_items(Is, K1, Js).
 cpp_own_items(Is, _, Is).
-cpp_aggregate_inits(_, [E], Obj, L, Inits) :- E \= init(_), E \= '$anon_item'(_, _), E \== '$no_item', catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, OC) ), _, fail), cpp_class_of_type_of(E, D), ( D == OC -> true ; cpp_derives(D, OC) ), !,
+cpp_aggregate_inits(_, [E], Obj, L, Inits) :- E \= init(_), E \= '$anon_item'(_, _), E \== '$no_item', cpp_agg_obj_class(Obj, OC), cpp_class_of_type_of(E, D), ( D == OC -> true ; cpp_derives(D, OC) ), !,
     cpp_member_from(base([], [typedef(OC)]), Obj, E, L, Inits, []).
-cpp_aggregate_inits(Data0, Es00, Obj, L, Inits) :- catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, OC) ), _, fail), cpp_agg_empty_made(OC), cpp_direct_bases(OC, Bs), cpp_agg_with_bases(OC, Data0, Data1), !,
+cpp_aggregate_inits(Data0, Es00, Obj, L, Inits) :- cpp_agg_obj_class(Obj, OC), cpp_agg_empty_made(OC), cpp_direct_bases(OC, Bs), cpp_agg_with_bases(OC, Data0, Data1), !,
     cpp_paren_values(Es00, Es0), ( cpp_agg_defaults(Obj, Defs0) -> true ; Defs0 = [] ), ( Defs0 \== [] -> cpp_agg_dmis(OC, Obj, Defs0, Defs) ; Defs = Defs0 ),
     cpp_agg_base_inits(Bs, OC, Es0, Data1, Defs, Obj, L, Data, Es, Inits0), cpp_agg_inits(Data, Es, Defs, Obj, L, Inits1), append(Inits0, Inits1, Inits).
 cpp_aggregate_inits(Data0, Es00, Obj, L, Inits) :- cpp_paren_values(Es00, Es0), ( cpp_agg_defaults(Obj, Defs0) -> true ; Defs0 = [] ),
-    ( catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, OC) ), _, fail) -> cpp_agg_skip_bases(OC, Es0, Es1), cpp_agg_with_bases(OC, Data0, Data1) ; Es1 = Es0, Data1 = Data0 ),
+    ( cpp_agg_obj_class(Obj, OC) -> cpp_agg_skip_bases(OC, Es0, Es1), cpp_agg_with_bases(OC, Data0, Data1) ; Es1 = Es0, Data1 = Data0 ),
     ( atom(OC), Defs0 \== [] -> cpp_agg_dmis(OC, Obj, Defs0, Defs) ; Defs = Defs0 ),
     ( atom(OC), '$cpp_union'(OC) -> cpp_union_agg(Data1, Es1, Defs, Data, Es) ; Data = Data1, Es = Es1 ),
     cpp_agg_inits(Data, Es, Defs, Obj, L, Inits).
@@ -2904,7 +2904,10 @@ cpp_lse_takes([], Is, [], Is).
 cpp_lse_takes([T|Ts], Is0, Js, Rest) :- cpp_lse_take(T, Is0, Js1, Is1), cpp_lse_takes(Ts, Is1, Js2, Rest), append(Js1, Js2, Js).
 cpp_agg_member_type(T) :- ( catch(cpp_class_of_type(T, C), _, fail) -> cpp_aggregate_class(C) ; catch(ccl_resolve_type(T, R), _, fail), ( R = arr(_, _) ; R = base(_, [struct(_, _)]) ; R = base(_, [union(_, _)]) ) ), !.
 cpp_direct_bases(C, Bs) :- cpp_class_l(C, cls(B, _, _, _, _)), ( B == none -> Bs0 = [] ; Bs0 = [B] ), ( '$cpp_extra'(C, Ex) -> true ; Ex = [] ), append(Bs0, Ex, Bs).
-cpp_agg_defaults(Obj, Defs) :- catch(( ccl_type_of(Obj, T), cpp_class_of_type(T, C), cpp_class_l(C, cls(_, _, _, Defs, _)) ), _, fail).
+cpp_agg_defaults(Obj, Defs) :- cpp_agg_obj_class(Obj, C), catch(cpp_class_l(C, cls(_, _, _, Defs, _)), _, fail).
+%% the class of the object that an aggregate's list makes, an element of a member array too (1.6.241), whose place in a constructor is written over the bare `this': the
+%% defaults of `struct C1 { T a; C0 b = {{51}}; }' were lost in `P() : q{{10}} {}' over `C1 q[2]', b default-constructed with no word
+cpp_agg_obj_class(Obj, C) :- ( catch(( ccl_type_of(Obj, T), T \== unknown, cpp_class_of_type(T, C) ), _, fail) -> true ; cpp_this_is(Obj, id(this), O1), O1 \== Obj, catch(( ccl_type_of(O1, T1), T1 \== unknown, cpp_class_of_type(T1, C) ), _, fail) ), !.
 %% AN AGGREGATE'S DEFAULT MEMBER INITIALIZERS ARE DESUGARED IN ITS CLASS, ITS `this' THE OBJECT'S ADDRESS (1.6.56;
 %% [class.mem.general]/12, [expr.prim.this]/2: a default member initializer may name the class's members): the items beside them
 %% are desugared already, and the class's record holds them as the reader wrote them, so `int c = a + 1;' reached the lowering
@@ -2957,7 +2960,7 @@ cpp_agg_inits_([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= '$ano
     cpp_elems_guarded(MT, member(Obj, M), init(Sub), L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Rest, Defs, Obj, L, Inits1).
 cpp_agg_inits_([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= init(_), E \== '$no_item',
     ccl_resolve_type(MT, arr(B, ET)), catch(ccl_const_eval(B, K), _, fail), K >= 1,
-    ( K > 1, length(Ds, ND), length(Es, NE), NE > ND -> true ; ccl_elided_item(E, ET) -> true ; cpp_elem_value(ET, E) ), !,   % ... or the item is a SCALAR for an array of scalars, never the array's value (0.164)
+    ( K > 1, length(Ds, ND), length(Es, NE), NE > ND -> true ; ccl_elided_item(E, ET) -> true ; cpp_elem_value(ET, E) -> true ; cpp_elem_converted(ET, E) ), !,   % ... or the item is a SCALAR for an array of scalars, never the array's value (0.164)
     cpp_elide_take(K, [E|Es], Take, Rest), findall(item(none, V), member(V, Take), Items),
     cpp_elems_guarded(MT, member(Obj, M), init(Items), L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Rest, Defs, Obj, L, Inits1).
 %% ... OR IT IS A VALUE OF THE ELEMENTS' OWN CLASS (1.6.214), the one item of `P<1> p{I{0}};' over `struct I { int op; int arg = 0; }; template <int N> struct P
@@ -2975,6 +2978,8 @@ cpp_agg_inits_([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- E \= init(
 cpp_agg_inits_([member(MT, M, _)|Ds], [init([])|Es], Defs, Obj, L, Inits) :- cpp_anon_parts(MT, Ns), cpp_anon_dmi(Ns), !,   % an ANONYMOUS UNION'S EMPTY BRACES are its member's default member initializer, as no item is (1.6.55)
     cpp_agg_no_item(MT, M, Defs, Obj, L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Es, Defs, Obj, L, Inits1).
 cpp_agg_inits_([member(MT, M, _)|Ds], [E|Es], Defs, Obj, L, Inits) :- cpp_elems_guarded(MT, member(Obj, M), E, L, Inits, Inits1), cpp_agg_next(MT, M, Ds, Es, Defs, Obj, L, Inits1).
+%% ... or a value that the elements' class converts, which is no array (1.6.241): `C0 c = {51};' over `struct C0 { T m[2]; }' and `T(int)' was `subscripted value is not an array, pointer, or vector'
+cpp_elem_converted(ET, E) :- nb_getval('$cpp_in_lib', no), cpp_class_of_type(ET, _), catch(ccl_type_of(E, T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), \+ catch(ccl_resolve_type(T1, arr(_, _)), _, fail).
 cpp_elem_value(ET, E) :- cpp_class_of_type(ET, C), catch(cpp_class_of_type_of(E, D), _, fail), ( D == C -> true ; cpp_derives(D, C) ), !.
 cpp_agg_dmi_line(Obj, M, _, ML) :- nb_current('$cpp_in_lib', no), catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, C), atom(C), \+ '$ir_hfile'(C, _), '$cpp_dmi_line'(C, M, ML) ), _, fail), integer(ML), ML > 0, !.
 cpp_agg_dmi_line(_, _, L, L).

@@ -12024,6 +12024,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
 - A MEMBER ARRAY'S BRACED AGGREGATE IS MADE IN ITS ELEMENT (1.6.240; [dcl.init.aggr]/4.2, [class.copy.elision]/1;
   `cpp_raw_inner/1`): `C() : arr{{T(2), 2}} {}` over `struct Ag { T t; int k; }` moved each T once more than clang++.
   mm_mvarr.cpp, mm_mvarr2.cpp. (1.6.240)
+- A MEMBER ARRAY'S ONE BRACED ITEM IS ITS FIRST ELEMENT'S LIST (1.6.241; [dcl.init.aggr]/4; `cpp_array_item/2`): `C() :
+  a{{1, {2, 3}, 4}} {}` over an `Ag a[2]` of three members was the array's own list, `excess elements in array
+  initializer`, a right program refused. mm_objseed18.cpp, mm_objseed22.cpp. (1.6.241)
+- THE DEFAULT MEMBER INITIALIZERS OF AN AGGREGATE THAT IS A MEMBER ARRAY'S ELEMENT (1.6.241; [dcl.init.aggr]/5.1;
+  `cpp_agg_obj_class/2`): `struct C1 { T a; C0 b = {{51}}; }; struct P { C1 q[2]; P() : q{{10}} {} };` made each b by its
+  default constructor, a wrong value with no word, since the element's class was not found through a constructor's
+  `this`. mm_dflt_dm1.cpp to mm_dflt_dm7.cpp, mm_objseed41.cpp, mm_objseed48.cpp. (1.6.241)
+- AN ARRAY MEMBER TAKES AN ITEM THAT ITS ELEMENTS' CLASS CONVERTS (1.6.241; [dcl.init.aggr]/15, brace elision;
+  `cpp_elem_converted/2`): `C0 c = {51};` over `struct C0 { T m[2]; }` and `T(int)`, in a block, a default member
+  initializer and a constructor's list, was `subscripted value is not an array, pointer, or vector`.
+  mm_dflt_el1.cpp, mm_dflt_dm2.cpp. (1.6.241)
 - NRVO, THE NAMED RETURN VALUE ([class.copy.elision]/1.1; 0.199, lowering 112; `cpp_nrvo/3` in `cpp_method_body_/5`): a
   named local of the result's class -- automatic, not volatile, declared alone -- that every return of the statements
   after it returns by its name (`return s;`, `return (s);`), at least one, and that no other declaration there names, is
