@@ -6,7 +6,8 @@
 %% A LAMBDA IS DESUGARED ONCE (0.99): an `auto' method's result is deduced from its first return DESUGARED, and the
 %% body walk desugared the same lambda again -- two closure classes, and `return [*this]() { ... }' stored the second
 %% into a slot of the first's type. The closure is remembered by its text, its context and the captured locals' types.
-cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, Key), nb_getval('$cpp_lambda_memo', M), member(K0-E0, M), K0 == Key, !, E = E0.
+cpp_lambda(Ctx, Caps, Ps0, Ret0, Body, E) :- cpp_lambda_key(Ctx, Caps, Ps0, Ret0, Body, Key), nb_getval('$cpp_lambda_memo', M), member(K0-E0, M), K0 == Key, !, cpp_lambda_again(E0, E).
+%% ... whose object is the statement's temporary, destroyed at its end, though a check of the declaration walked it first with no list of them (1.6.260): `const T &r = [=] { return a; }();' never destroyed the captured a
 %% ONE CLASS FOR A LAMBDA MADE IN A CLOSURE'S BODY (0.197): the enclosing lambda's result is deduced from its first return in
 %% the context the enclosing lambda is made in, its body emitted in its own closure's, and the lambda between them was two
 %% classes -- `[](int p) { return [p](int q) { ... }; }' returned a `lambda.3' from a call operator declared to return a
@@ -745,6 +746,8 @@ cpp_cap_init(N, val(_), id(N)).
 cpp_cap_init(_, val(_, E), E).
 cpp_cap_init(N, ref(_), addr(id(N))).
 cpp_cap_init(_, ref(_, '$cpp_walked'(E)), '$cpp_walked'(addr(E))).
+cpp_lambda_again(stmt_expr(block([declaration(0, none, T, [var(X, T, none)])|Is])), stmt_expr(block(Is))) :- nb_getval('$cpp_in_lib', no), atom(X), ccl_global('$cpp_temps', Ts, none), is_list(Ts), cpp_class_of_type(T, C), cpp_dtor(C, D), !, ( memberchk(tmp(X, _, _), Ts) -> true ; nb_setval('$cpp_temps', [tmp(X, T, D)|Ts]) ).
+cpp_lambda_again(E, E).
 %% THE NAMES THAT A LAMBDA'S BODY TAKES FROM AROUND IT ARE THOSE THAT NO SCOPE IN IT DECLARES ([basic.scope.block], [expr.prim.lambda.capture]/7; 1.6.214): a name declared
 %% anywhere in the body was none, so `[=] { { int z = 1; f(z); } return z; }' captured no z, `use of undeclared identifier 'z'', and an inner lambda's parameter was one:
 %% `[](int x) { return [=](int y) { return [=](int z) { return x + y + z; }; }; }' beside a local z had two classes for one closure, `no viable conversion from returned value'

@@ -14478,6 +14478,14 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   (`cpp_first_return_in_/3`). mm_ma1.cpp, mm_mu8.cpp. (1.6.259)
 - AN `auto &&` OR A `const auto &` OVER `std::move` OF A CLASS'S OBJECT IS THE OBJECT (1.6.259; `cpp_moved_cast/2`): `auto &&r =
   std::move(t);` was refused, `move of a non-owner: 't'`, where `T &&r = std::move(t);` was taken. mm_mf1.cpp. (1.6.259)
+- A REFERENCE'S TEMPORARY LIVES THROUGH A COMMA, A CONDITIONAL, A CAST TO A REFERENCE AND A MEMBER OF A MEMBER (1.6.260;
+  [class.temporary]/6; `cpp_ext_rewrite/4`, `cpp_member_hoist/2`): `const T &r = (i, mk(4).b);`, `c ? mk(5).b : mk(6).b`,
+  `static_cast<T &&>(mk(9).b)` and `const int &q = mk(16).b.v;` ended the call's value with the statement, and the reference named a
+  destroyed object, with no word. The declaration is written as the one whose temporary lives: the comma's left operand a comma
+  statement before it, with its own word, but where that operand makes an object to destroy; the conditional the member of a
+  conditional; the cast its operand. AND THE CLOSURE CALLED IN A REFERENCE'S INITIALIZER IS DESTROYED WITH THE STATEMENT
+  (`cpp_lambda_again/2`): `const T &r = [=] { return a; }();` never destroyed the captured a, since a check of the declaration had
+  walked the lambda first with no list of temporaries. mm_na1.cpp, mm_na2.cpp, mm_nb1.cpp. (1.6.260)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,

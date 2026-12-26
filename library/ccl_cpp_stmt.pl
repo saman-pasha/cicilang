@@ -1290,6 +1290,10 @@ cpp_stmts(Ctx, [declare(L, base(_, [class(K, N, Bases, Ms)]))|Ss], Ts) :- atom(N
 %% the instance has it (`X.local_7_<tag>'); one that a member of class type promotes, a `std::string' among them, takes the local class
 %% road, as a file-scope one is promoted (cpp_struct_promotes). The statements after it name it by its new name.
 cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_tag_step(plain, S0, Ss, Ss1), !, cpp_stmts(Ctx, Ss1, Ts).
+%% A REFERENCE'S TEMPORARY LIVES THROUGH A COMMA, A CONDITIONAL AND A CAST TO A REFERENCE ([class.temporary]/6.6 to /6.8; 1.6.260): `const T &r = (i, mk(4).b);', `c ? mk(5).b : mk(6).b' and
+%% `static_cast<T &&>(mk(9).b)' over a member of a call's value ended the value with the statement, and r named a destroyed object, with no word. The declaration is written as the one whose
+%% temporary lives: the comma's left operand a statement of its own before it, where it makes no object to destroy, the conditional the member of a conditional, the cast its operand
+cpp_stmts(Ctx, [declaration(L, none, B, [var(N, T, I)])|Ss], Ts) :- nonvar(I), ( T = ref(_, _) ; T = rref(_, _) ), nb_getval('$cpp_in_lib', no), cpp_ext_rewrite(I, Ctx, As, I1), !, findall(expr(L, comma(A, cast(base([], [void]), int(0)))), member(A, As), Es), append(Es, [declaration(L, none, B, [var(N, T, I1)])|Ss], Ss1), cpp_stmts(Ctx, Ss1, Ts).
 %% A BLOCK'S UNION WITH A MEMBER FUNCTION IS A LOCAL CLASS (1.6.193; [class.local], [class.union]/1), declared alone, with its objects or in a
 %% typedef: the reader gives it C's form, which has no member `d', and `typedef union { int x; int d(); } TU;' was `no member named 'd''
 cpp_stmts(Ctx, [S0|Ss], Ts) :- cpp_block_union(S0, U, C), !, cpp_subst_term(U, C, S0, S), cpp_stmts(Ctx, [S|Ss], Ts).
@@ -2545,12 +2549,27 @@ cpp_binds_const_lvalue(ref(Q, RT), E) :- \+ memberchk(const, Q), \+ cpp_type_con
 %% does. libc++'s `__recommend' writes `const size_type __boundary = ...;' and then `__align_it<__boundary>(...)'.
 %% Noted after the initializer is DESUGARED, since the class constants in it fold only then.
 %% an unbounded array whose initializer held a pack expansion at the read is SIZED HERE, the pack expanded (0.104)
+%% (cpp_stmts/3's rewriting: +Initializer, +Ctx, -Left operands, -Initializer)
+cpp_ext_rewrite(paren(I), Ctx, As, I1) :- !, cpp_ext_rewrite(I, Ctx, As, I1).
+cpp_ext_rewrite(comma(A, B), Ctx, [A|As], B1) :- \+ cpp_ext_makes(Ctx, A), ( cpp_ext_rewrite(B, Ctx, As, B1) -> true ; cpp_ext_member(Ctx, B), As = [], B1 = B ).
+cpp_ext_rewrite(cond(C, A, B), Ctx, [], M) :- cpp_ext_unparen(A, A1), cpp_ext_unparen(B, B1), cpp_ext_member(Ctx, A1), cpp_ext_member(Ctx, B1), cpp_ext_join(A1, B1, X, Y, cond(C, X, Y), M), cpp_ext_class(Ctx, X, K), cpp_ext_class(Ctx, Y, K).
+cpp_ext_rewrite(ccast(static, rref(_, T), X), Ctx, [], X1) :- cpp_ext_unparen(X, X1), cpp_ext_member(Ctx, X1), catch(( cpp_unevaluated(cpp_expr(Ctx, X1, X2)), ccl_type_of(X2, T1), cpp_type(T, T2), cpp_same_type(T1, T2) ), _, fail).
+cpp_ext_unparen(paren(X), Y) :- !, cpp_ext_unparen(X, Y).
+cpp_ext_unparen(X, X).
+%% a member of a class's value, whose class has a destructor
+cpp_ext_member(Ctx, member(X, F)) :- atom(F), cpp_ext_unparen(X, Y), ( Y = member(_, _) -> cpp_ext_member(Ctx, Y) ; cpp_ext_class(Ctx, Y, _) ).
+cpp_ext_class(Ctx, X, C) :- nonvar(X), ( X = call(_, _) ; X = braced_temp(_) ; X = ccast(functional, _, _) ), catch(( cpp_unevaluated(cpp_expr(Ctx, X, X1)), \+ cpp_lvalue(X1), \+ cpp_xvalue_object(X1), cpp_class_of_type_of(X1, C), cpp_dtor(C, _) ), _, fail), !.
+cpp_ext_join(member(X, F), member(Y, F), X1, Y1, B, member(M, F)) :- !, cpp_ext_unparen(X, X2), cpp_ext_unparen(Y, Y2), cpp_ext_join(X2, Y2, X1, Y1, B, M).
+cpp_ext_join(X, Y, X, Y, B, B).
+%% ... an operand that makes an object to destroy keeps the comma whole
+cpp_ext_makes(Ctx, A) :- ck_sub_term(X, A), nonvar(X), ( X = call(_, _) ; X = braced_temp(_) ; X = ccast(functional, _, _) ; X = lambda(_, _, _, _) ), cpp_ext_class(Ctx, X, _), !.
 %% the prvalue a reference extends: of a class with a destructor (a class without one leaves nothing to run, and the
 %% lowering's materialized slot lives as long as the function), never an lvalue, a `move' of one or an xvalue call
 cpp_ext_temp(T, I, X, XT, XD) :- ( T = ref(_, _) ; T = rref(_, _) ), cpp_class_of_type_of(I, C), cpp_dtor(C, XD),
     \+ cpp_lvalue(I), \+ I = move(_), \+ cpp_xvalue_call(I), \+ I = ccast(_, _, _), \+ ( ( I = cond(_, _, _) ; I = comma(_, _) ), cpp_xvalue_object(I) ), !,   % an xvalue's object itself (1.6.214)
     XT = base([], [typedef(C)]), ccl_gensym('$ext', X).
 %% the temporary of a call's class value whose member a reference binds (1.6.149): taken out of the statement's list, the scope's
+cpp_member_ext(T, I, X, XT, XD, Pre, M) :- cpp_member_hoist(I, I1), !, cpp_member_ext(T, I1, X, XT, XD, Pre, M).   % ... a member of its member too (1.6.260): `const int &q = mk(16).b.v;' ended the value with the statement
 cpp_member_ext(T, I, X, XT, XD, [expr(0, S)], M) :- I = comma(S, M), S = assign('=', id(X), _), ( T = ref(_, _) ; T = rref(_, _) ), cpp_member_base(M, id(X)),
     nb_current('$cpp_temps', Ts), is_list(Ts), select(tmp(X, XT, XD), Ts, Ts1), atom(XD), !, nb_setval('$cpp_temps', Ts1).
 cpp_member_ext(T, M, X, XT, XD, Pre, M1) :- ( T = ref(_, _) ; T = rref(_, _) ), M = member(_, _), cpp_member_base(M, stmt_expr(block(Is))), is_list(Is),   % ... AND A FUNCTIONAL CAST'S,
@@ -2561,6 +2580,7 @@ cpp_member_ext(T, M, X, XT, XD, [if(0, C, block(B1), block(B2))], M1) :- ( T = r
     exclude(cpp_ext_taken([Y1, Y2]), Ts, Ts1), nb_setval('$cpp_temps', Ts1), cpp_member_rebase(M, id(X), M1).   % (1.6.152): one object, each arm's construction into it
 cpp_member_ext(T, M, X, XT, XD, Pre, M1) :- ( T = ref(_, _) ; T = rref(_, _) ), cpp_ref_cast_of(M, stmt_expr(block(Is)), id(X), M1), is_list(Is), append(Pre, [expr(_, Last)], Is), nonvar(Last), Last = id(X), atom(X),   % ... AND ONE
     nb_current('$cpp_temps', Ts), is_list(Ts), select(tmp(X, XT, XD), Ts, Ts1), atom(XD), !, nb_setval('$cpp_temps', Ts1).   % CAST TO A REFERENCE (1.6.245): `S &&r = static_cast<S &&>(mk(3));' lives as long as r
+cpp_member_hoist(member(I, F), comma(S, member(M, F))) :- nonvar(I), ( I = comma(S, M) -> true ; cpp_member_hoist(I, comma(S, M)) ), !.
 cpp_ref_cast_of(M, X, Y, M1) :- ( M = ccast(K, T, A), M1 = ccast(K, T, B) ; M = cast(T, A), M1 = cast(T, B) ), !, nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), ( nonvar(A), ( A = ccast(_, _, _) ; A = cast(_, _) ) -> cpp_ref_cast_of(A, X, Y, B) ; A = X, B = Y ).
 cpp_member_rebase(member(B0, F), New, member(B1, F)) :- !, cpp_member_rebase(B0, New, B1).                                                       % which binds the temporary's member
 cpp_member_rebase(_, New, New).
