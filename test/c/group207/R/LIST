@@ -635,3 +635,5 @@ mended|r|mm_mu8.cpp|-w
 mended|r|mm_na1.cpp|-w -std=c++17
 mended|r|mm_na2.cpp|-w -std=c++17
 mended|r|mm_nb1.cpp|-w -std=c++17
+mended|r|mm_oh1.cpp|-w -std=c++17
+mended|r|mm_oh2.cpp|-w -std=c++17

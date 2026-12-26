@@ -185,6 +185,7 @@ cpp_flag_set_args([A|As], N, F, [B|As]) :- cpp_flag_set(N, F, A, B), !.
 cpp_flag_set_args([A|As], N, F, [A|Bs]) :- cpp_flag_set_args(As, N, F, Bs).
 cpp_flag_in(Is, N, F, Is1) :- append(Pre, [expr(L, Last)], Is), Last == id(N), !, append(Pre, [expr(0, assign('=', id(F), int(1))), expr(L, id(N))], Is1).   % cpp_temporary's block and the `$tmp = A' one end in the temporary's name
 cpp_flag_in(Is, N, F, Is1) :- append(Pre, [S|Post], Is), S = expr(_, assign('=', Id, _)), Id == id(N), !, append(Pre, [S, expr(0, assign('=', id(F), int(1)))|Post], Is1).   % a call's object, `$tmp = f()', then its operator() (cpp_temp_call/3)
+cpp_flag_in(Is, N, F, Is1) :- append(Pre, [expr(L, Last)], Is), Pre = [_|_], nonvar(Last), Last = call(_, [P|_]), P == addr(id(N)), !, append(Pre, [expr(0, assign('=', id(F), int(1))), expr(L, Last)], Is1).   % a closure made member by member, then called (1.6.261): `c ? T(1) : [=] { return a; }()' destroyed one that no path had made
 %% AN LVALUE ARM BESIDE A PRVALUE ARM OF ONE CLASS IS COPIED into a temporary ([expr.cond]/7: the conditional is a prvalue;
 %% 0.201): `c ? x : T(2)' -- each arm then builds the result, and a class with a destructor or a written copy constructor
 %% is never copied bitwise

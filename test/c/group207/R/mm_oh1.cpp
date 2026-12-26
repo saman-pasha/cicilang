@@ -1,0 +1,6 @@
+extern "C" int printf(const char *, ...);
+struct T { int v; T(int v = 0) : v(v) { printf("T%d ", v); } T(const T &o) : v(o.v) { printf("c%d ", v); } T(T &&o) noexcept : v(o.v) { o.v = -1; printf("m%d ", v); } T &operator=(const T &o) { v = o.v; printf("c=%d ", v); return *this; } T &operator=(T &&o) noexcept { v = o.v; o.v = -2; printf("m=%d ", v); return *this; } ~T() { printf("~%d ", v); } };
+T g(7);
+T byv(T t) { t.v++; return t; }
+int main() { int i = 1, j = 2; T t0(19); t0 = (i ? T(j) : byv([=]() { return T(t0.v + j); }())); printf("|\n"); t0 = (i ? T(j) : [=]() { return T(t0.v + j); }()); printf("|\n"); t0 = (i ? T(j) : byv(T(4))); printf("|\n"); t0 = (!i ? T(j) : byv([=]() { return T(t0.v + j); }())); printf("|\n"); { T r = i ? T(8) : [=]() { return t0; }(); printf("|\n"); } { T r = i ? T(8) : byv([=]() { return t0; }()); printf("|\n"); } int q = i ? 1 : [=]() { return t0; }().v; int z = i || [=]() { return t0; }().v; printf("|%d %d\n", q, z);
+  { const T &r = (i ? (j ? T{j} : T(j + 9)) : [=]() { return t0; }()); printf("r%d |\n", r.v); } { const T &r = (i ? T{j} : [=]() { return t0; }()); printf("r%d |\n", r.v); } { const T &r = (i ? t0 : [=]() { return t0; }()); printf("r%d |\n", r.v); } }

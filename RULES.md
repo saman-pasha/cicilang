@@ -11644,7 +11644,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   destroyed at the statement's end on every path, over the stack's garbage: libc++'s `__assoc_sub_state::__has_value()` is
   `(__state_ & __constructed) || (__exception_ != nullptr)`, whose right operand builds an `exception_ptr(nullptr)`, and
   a `std::future` that a thread set crashed in `__cxa_decrement_exception_refcount`. One whose construction is not found
-  in the walked form keeps the old road (trace `cleanup_flag_unplaced`). `condtemp.cpp`, `stdfuture.cpp`. (0.201)
+  in the walked form keeps the old road (trace `cleanup_flag_unplaced`). A CLOSURE CALLED WHERE IT IS WRITTEN is such a
+  temporary too: its block ends with the call and not with the object's name, and its flag is set before that call
+  (`cpp_flag_in/4`). `c ? T(1) : [=] { return a; }()` destroyed the copy that the closure holds on the road that never
+  made it. `condtemp.cpp`, `stdfuture.cpp`; group207/R's `mm_oh1.cpp`, 32 forms of temporaries each three ways in
+  `mm_oh2.cpp`. (0.201, 1.6.261)
 - EVERY TEMPORARY OF A STATEMENT HAS ITS CLEANUP FLAG, AND AN EXCEPTION DESTROYS IT WHERE IT WAS BUILT (0.207;
   [except.ctor]/2, [class.temporary]/4; `cpp_cond_flags/4` over the walked statement in `cpp_stmt/3`): the flag, set
   right after the construction as a conditional operand's, is asked by every destruction. An expression's or a
