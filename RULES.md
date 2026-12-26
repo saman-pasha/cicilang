@@ -11988,6 +11988,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   Object layout topic). Why: libc++'s `back_insert_iterator` writes only `operator=(const
   value_type &)`, and `__out_it_ = std::move(__it)` (`basic_format_context::advance_to`) pushed a byte where it should
   copy the iterator: `std::format` printed `0200 and 0300`. `implicitassign.cpp`. (0.112)
+- ... AND A CLASS THAT DECLARES A DESTRUCTOR OR A COPY HAS NO IMPLICIT MOVE ASSIGNMENT (1.6.267; [class.copy.assign]/4;
+  `cpp_implicit_assign/3` over `cpp_implicit_rvalue_kind/2`, the move constructor's rule): `a = I("one");` and `a =
+  std::move(b);` over `struct I { std::string n; ~I(); };` moved the string out of the source, whose destructor read it
+  empty, with no word, in every version. `mm_mv1.cpp` of `test/c/group207/R`. (1.6.267)
 - `a = b` on a class calls its `operator=`, copy or move by the value category. A value of another type assigned to a
   class without a destructor and without a fitting `operator=` converts through a converting constructor
   (`cpp_expr(assign('=', ...))`): `__f = erase(__f)`; where none takes it, THROUGH THE VALUE'S OWN CONVERSION OPERATOR
@@ -12059,7 +12063,8 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   mm_mvarr.cpp, mm_mvarr2.cpp. (1.6.240)
 - A MEMBER ARRAY'S ONE BRACED ITEM IS ITS FIRST ELEMENT'S LIST (1.6.241; [dcl.init.aggr]/4; `cpp_array_item/2`): `C() :
   a{{1, {2, 3}, 4}} {}` over an `Ag a[2]` of three members was the array's own list, `excess elements in array
-  initializer`, a right program refused. mm_objseed18.cpp, mm_objseed22.cpp. (1.6.241)
+  initializer`, a right program refused. mm_objseed18.cpp, mm_objseed22.cpp. A template-id's value is an element too, `two(const
+  T &t) : a{pr<int, T>(7, t)} {}` over `pr<int, T> a[1]` (`mm_wt1.cpp`). (1.6.241, 1.6.267)
 - THE DEFAULT MEMBER INITIALIZERS OF AN AGGREGATE THAT IS A MEMBER ARRAY'S ELEMENT (1.6.241; [dcl.init.aggr]/5.1;
   `cpp_agg_obj_class/2`): `struct C1 { T a; C0 b = {{51}}; }; struct P { C1 q[2]; P() : q{{10}} {} };` made each b by its
   default constructor, a wrong value with no word, since the element's class was not found through a constructor's
@@ -22501,6 +22506,20 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
 
 ### Lazy classes, instances and functions
 
+- AN INSTANCE OVER A CLASS OF THE PROGRAM THAT IS DECLARED BEFORE IT AND DEFINED FURTHER DOWN (1.6.267; [temp.inst]/2 and /4,
+  [temp.point]/8, [class.dtor]/4): `class Tok; struct Pr { std::map<int, Tok> mp; std::list<std::pair<int, Tok>> st; ... };`
+  before Tok's definition. The classes are registered in the file's order, so the instances are made before Tok, and what they
+  hold of it waits (`'$cpp_fwd_def'/1`, the classes declared and defined further down). THE IMPLICIT DEFAULT CONSTRUCTOR AND
+  DESTRUCTOR of an instance with a member of such a class, or of an instance that waits so, are made once the class is
+  registered (`cpp_early_inst/1`, `cpp_early_done/1`): `std::pair<int, Tok> d = st.front();` was
+  `undeclared('pair.int.Tok.dtor.0')`. THE BODIES OF A LAZY INSTANCE'S MEMBERS over it, those of a deduced result apart, wait too
+  (`cpp_body_waits/3`, `cpp_uses_waited/1`): the tree's functions were
+  walked where no Tok was known to have a destructor, and each value of the map stayed, with no word, in every version.
+  AN INSTANCE OF THE PROGRAM'S TEMPLATE whose argument is such a class, or an instance that waits so, is not registered where a
+  signature, a pointer or a reference names it (`cpp_args_wait/2`): `class Ch; class Str { Vec<Ch> split(int) const; };` over
+  `typedef typename T::SCT ES;` in Vec was `no type named 'SCT' in 'Ch'`. It is made where its class is asked for and that can
+  be done, its faults asked then (`'$cpp_late_faults'/3`).
+  `mm_wt1.cpp`, `mm_wt2.cpp`, `mm_wa1.cpp` of `test/c/group207/R`. (1.6.267)
 - A header's class is lazy (`'$cpp_lazy_c'`, `cpp_lazy_class`): registered, its struct emitted, and a member emitted when
   `cpp_method`, `cpp_ctor` or `cpp_own_dtor` first names it (`cpp_use_member/2`, `cpp_make_lazy/5`, trace
   `make_lazy(Name)`). The member is in progress while it emits (`'$cpp_making'`) and noted after; a failure refuses

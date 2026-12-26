@@ -800,8 +800,8 @@ cpp_instantiate_class_(N, Args, Name) :-
     ;   \+ \+ ( cpp_spend(instance(Name)), cpp_full_args(TPs, B, FullArgs), cpp_instance_note(Name, inst(N, FullArgs)),
                 Self = N-base([], [typedef(Name)]),                                                                % the injected class name: inside its body, `vector' is this instance
                 ( '$cpp_nested_tmpl'(_, Short, N), Short \== N -> Selves = [Self, Short-base([], [typedef(Name)])] ; Selves = [Self] ),   % ... and a MEMBER class template's SHORT name too (0.112): `friend bool operator==(const iterator_t<_Base> &, const __sentinel &)' inside take_while_view's `__sentinel<_Const>' named `V.S' to nobody, and the friend reached the lowering as typedef('__sentinel')
-                (   cpp_pick_spec(N, FullArgs, SB, SItem), cpp_template_defined(SItem) -> append(Selves, SB, SB1), cpp_subst(SItem, SB1, Item1), cpp_registering(Name, ( cpp_instance_faults(N, SItem, SB, Item1), cpp_instance_body(N, Name, FullArgs, Item1) ))   % a specialization only where it HAS a body: a forward-declared one is not the definition
-                ;   cpp_template_defined(Item) -> append(Selves, B, B1), cpp_subst(Item, B1, Item1), cpp_registering(Name, ( cpp_instance_faults(N, Item, B, Item1), cpp_instance_body(N, Name, FullArgs, Item1) ))
+                (   cpp_pick_spec(N, FullArgs, SB, SItem), cpp_template_defined(SItem) -> append(Selves, SB, SB1), cpp_subst(SItem, SB1, Item1), cpp_registering(Name, ( cpp_faults_wait(N, Name, FullArgs, SItem, SB) -> cpp_instance_body(N, Name, FullArgs, Item1) ; cpp_instance_faults(N, SItem, SB, Item1), cpp_instance_body(N, Name, FullArgs, Item1) ))   % a specialization only where it HAS a body: a forward-declared one is not the definition
+                ;   cpp_template_defined(Item) -> append(Selves, B, B1), cpp_subst(Item, B1, Item1), cpp_registering(Name, ( cpp_faults_wait(N, Name, FullArgs, Item, B) -> cpp_instance_body(N, Name, FullArgs, Item1) ; cpp_instance_faults(N, Item, B, Item1), cpp_instance_body(N, Name, FullArgs, Item1) ))
                 ;   cpp_incomplete_instance(N, Name) ) ) ).
 %% A FREE RESERVED NAME IS NO TEMPLATE ARGUMENT (0.136): `_Rep', `_Tp' -- an underscore and a capital, a name only the
 %% implementation writes ([lex.name]/3) -- that no table holds is a library template's own parameter met outside its
@@ -857,6 +857,7 @@ cpp_fn_said(F, F1) :- ( catch('$cpp_ita'(F1, _, F), _, fail) -> true ; atom_conc
 cpp_instance_body(N, Name, FullArgs, Item1) :-
     (   cpp_instance_class(Item1, _, _, Bases, _), cpp_base_in_progress(Bases) -> assertz('$cpp_deferred'(Name, N, FullArgs, Item1)), cpp_trace(deferred(Name))
     ;   cpp_sig_waits(N, FullArgs) -> assertz('$cpp_deferred'(Name, N, FullArgs, Item1)), cpp_trace(deferred_sig(Name))
+    ;   cpp_args_wait(N, FullArgs) -> assertz('$cpp_deferred'(Name, N, FullArgs, Item1)), cpp_trace(deferred_arg(Name))
     ;   cpp_with_sigdecl(none, cpp_instance_body_(N, Name, FullArgs, Item1)) ).   % a registration of its own: the signatures being declared outside it are not its
 %% A MEMBER ARRAY OF A NEGATIVE SIZE IS THE INSTANCE'S OWN FAULT (1.6.172; [temp.inst]/2, [dcl.array]/1): `template <int N> struct A {
 %% int v[N]; };' made over -1 is refused where its body is made, at the member's line, in the check's words of the record that the
@@ -970,9 +971,27 @@ cpp_base_in_progress(Bases) :- member(B, Bases), cpp_base_name_of(B, X),
 %% ... but one that waited itself, whose own bases are there now, is made here (1.6.265): <ios> names `basic_ostream<char> *' while std::ios is registered, so the class waited, and after a
 %% `void g(std::istream &);' a `std::stringstream s;' was `base_not_registered', its base std::iostream waiting for std::ostream that nothing asked
 cpp_deferred_made(N) :- '$cpp_deferred'(N, _, _, _), cpp_run_deferred(N), '$cpp_cls'(N, _), !.
+%% AN INSTANCE WITH A MEMBER OF A CLASS THAT IS DEFINED FURTHER DOWN HAS ITS IMPLICIT MEMBERS ONCE THE CLASS IS THERE (1.6.267; [temp.inst]/2, [class.dtor]/4, [class.default.ctor]/4): `class Tok; struct Pr {
+%% std::list<std::pair<int, Tok>> st; ... };' before Tok's definition names std::pair<int, Tok>, which C++ makes where a complete type is needed; made here at once, it had no destructor, since Tok had none
+%% yet, and `std::pair<int, Tok> d = st.front();' after it was `undeclared('pair.int.Tok.dtor.0')'. And so an instance with a member of such an instance
+cpp_note_early(L, N) :- forall(cpp_early_inst(N, C), assertz('$cpp_early'(C, N, L))).
+cpp_early_inst(N) :- cpp_early_inst(N, _), !.
+cpp_early_inst(N, C) :- '$cpp_fwd_def'(_), !, cpp_class_l(N, cls(_, Data, _, _, _)), member(member(T, _, _), Data), cpp_early_class(T, C).
+cpp_early_class(arr(_, T), C) :- !, cpp_early_class(T, C).
+cpp_early_class(base(_, [typedef(C)]), C) :- atom(C), ( '$cpp_fwd_def'(C), \+ '$cpp_cls'(C, _) -> true ; '$cpp_early'(_, C, _) -> true ).
+%% ... AND AN INSTANCE OF THE PROGRAM'S TEMPLATE THAT A SIGNATURE, A POINTER OR A REFERENCE NAMES over such a class is registered where a class is first asked of it
+%% (1.6.267; [temp.inst]/2): `class Ch; struct Str { Vec<Ch> split(int) const; };' before Ch's definition, over `typedef typename T::SCT ES;' in Vec, was `no type named 'SCT' in 'Ch''
+cpp_args_wait(N, As) :- '$cpp_fwd_def'(_), !, member(base(_, [typedef(X)]), As), atom(X), ( '$cpp_fwd_def'(X), \+ '$cpp_cls'(X, _) -> true ; '$cpp_deferred'(X, _, _, _) ), cpp_lib_origin(N, no), !.
+cpp_faults_wait(N, Name, As, Item, B) :- cpp_args_wait(N, As), assertz('$cpp_late_faults'(Name, Item, B)).   % its faults are asked as it is registered
+cpp_early_done(C) :- forall(retract('$cpp_early'(C, N, L)), ( cpp_early_members(L, N), cpp_early_done(N) )).
+cpp_early_members(L, C) :- \+ cpp_early_inst(C), cpp_class_l(C, cls(Base, _, _, Defaults, _)), !,
+    ( cpp_implicit_ctor_needed(C), cpp_in_class(C, cpp_implicit_ctor(L, C, Base, Defaults, Fs1)) -> cpp_mangle(C, C, [], ICName), cpp_instance_note(ICName, C), assertz('$cpp_implicit_ctor'(ICName)) ; Fs1 = [] ),
+    ( cpp_implicit_dtor_needed(C), cpp_in_class(C, cpp_implicit_dtor(L, C, Fs2)) -> cpp_nx_note_dtor(C, Fs2) ; Fs2 = [] ), append(Fs1, Fs2, Fs), cpp_add_instance_items(Fs).
+cpp_early_members(_, _).   % (another of its members' classes is still to come)
 cpp_run_deferred(C) :- retract('$cpp_deferred'(C, N, FullArgs, Item1)), !,
     (   cpp_instance_class(Item1, _, _, Bases, _), cpp_base_in_progress(Bases) -> assertz('$cpp_deferred'(C, N, FullArgs, Item1)), fail
-    ;   cpp_trace(deferred_run(C)), \+ \+ cpp_instance_body_(N, C, FullArgs, Item1) ).
+    ;   '$cpp_late_faults'(C, Item0, B), cpp_args_wait(N, FullArgs) -> ( catch(( cpp_instance_faults(N, Item0, B, Item1), \+ \+ cpp_instance_body_(N, C, FullArgs, Item1) ), error(not_lowered(_), _), fail) -> true ; assertz('$cpp_deferred'(C, N, FullArgs, Item1)), fail )   % asked before its argument's class is there: a layout that needs it not, or it waits on
+    ;   cpp_trace(deferred_run(C)), ( retract('$cpp_late_faults'(C, Item0, B)) -> cpp_instance_faults(N, Item0, B, Item1) ; true ), \+ \+ cpp_instance_body_(N, C, FullArgs, Item1) ).
 cpp_instance_body_(N, Name, FullArgs, Item1) :- cpp_registering(Name, cpp_instance_body__(N, Name, FullArgs, Item1)).   % a friend that waits for the class waits for the whole instance (1.6.214)
 cpp_instance_body__(N, Name, FullArgs, Item1) :-
     ( cpp_instance_class(Item1, L, K, Bases, Ms0) -> true ; cpp_refuse(0, instance_without_body(N)) ), cpp_lib_origin(N, Lib),
@@ -987,7 +1006,7 @@ cpp_instance_body__(N, Name, FullArgs, Item1) :-
     (   cpp_as_lib(Lib, ( cpp_isolated(( cpp_register_class(K, L, Name, Bases, Ms),
                                         ( cpp_item(declare(L, base([], [class(K, Name, Bases, Ms)])), Items) -> true ; cpp_refuse(L, instance_not_emitted(Name)) ) )),
                           cpp_add_instance_items(Items), cpp_isolated(cpp_rc_member_asserts(Name, Ms)) ))   % its static assertions once it is complete (0.221)
-    ->  true ; cpp_refuse(0, instance_not_emitted(Name)) ).
+    ->  cpp_note_early(L, Name) ; cpp_refuse(0, instance_not_emitted(Name)) ).
 %% ---- A CLASS TEMPLATE'S MEMBER DEFINED OUT OF ITS CLASS ---------------------------------------------
 %% `template <class _Tp, class _Allocator> void __vector_layout<_Tp, _Allocator>::__set_bound_using_pointer(
 %%  pointer __p) noexcept { ... }' is how libc++ writes half of a container's members: the class's own member

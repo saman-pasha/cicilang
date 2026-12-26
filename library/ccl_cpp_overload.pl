@@ -468,7 +468,8 @@ cpp_implicit_copy_ctor(C, Kind, Name) :- cpp_class_l(C, cls(Base, _, _, Defaults
 %% ('$cpp_implicit_assign') as a method written out would be, so the method road serves it; only a class with a
 %% destructor asks (a plain aggregate assigns as C's struct does), and never one holding owners of its own, whose
 %% plain copy the safe part refuses as ever. `vm[1] = Val{"alpha", 1}' on a map of the program's own struct.
-cpp_implicit_assign(C, B, Name) :- ( B = move(_) -> Kind = move ; cpp_lvalue(B) -> Kind = copy ; Kind = move ), cpp_implicit_assign_(C, Kind, Name).
+cpp_implicit_assign(C, B, Name) :- ( B \= move(_), cpp_lvalue(B) -> Kind = copy ; cpp_implicit_rvalue_kind(C, Kind) ), cpp_implicit_assign_(C, Kind, Name).   % A CLASS THAT DECLARES A DESTRUCTOR OR A COPY HAS NO
+%% IMPLICIT MOVE ASSIGNMENT (1.6.267; [class.copy.assign]/4): `a = I("one");' and `a = std::move(b);' over `struct I { std::string n; ~I(); };' moved the string out of the source, whose destructor read it empty, with no word
 %% ... which a class has wherever it writes no copy or move assignment of its own ([class.copy.assign]/1): an
 %% `operator=' over another type, or a template, is no such operator, and the implicit one is the exact match for a
 %% value of the class ([over.match.best]). libc++ 18's back_insert_iterator writes `operator=(const value_type &)', and
