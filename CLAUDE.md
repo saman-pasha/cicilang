@@ -12,8 +12,8 @@ the fixture that gates it, and why. The bullet ends with the version that made t
 edits the rule in `RULES.md`, in its topic, and writes its entry in `HISTORY.md`. Read the topic of `RULES.md` that
 covers the code before the code is changed.
 
-At 1.6.258 the versions are: the module 1.6.258 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
-the reader 379 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 406 (`ccl_lowering_version/1`,
+At 1.6.259 the versions are: the module 1.6.259 (`ccl_p_version` in `module/cicilang.cicili`, `bin/cicilang --version`),
+the reader 380 (`ccl_reader_version/1`, `library/ccl_syntax.pl`) and the lowering 407 (`ccl_lowering_version/1`,
 `library/ccl_ir.pl`).
 
 Build and prove, always in this order (or all of it, `sh test/gates.sh`):
@@ -1676,7 +1676,9 @@ test/cpp/link/              the C++ ABI checks of the C++ gate and the cross gat
                             each over the other's overrides through the thunks' Itanium names, the cross gate's too
                             (1.6.151); covthunks_helper.cpp by clang++ and covthunks_main.cpp by cicilang++ over
                             covthunks.h, covariant overrides through each other's tables by the `_ZTc' thunks, the
-                            cross gate's too (1.6.152); odr_helper.cpp by clang++ and odr_main.cpp by cicilang++ over
+                            cross gate's too (1.6.152); chains_helper.cpp and
+                            chains_main.cpp over chains.h, a chain of virtual bases, its constructors in either
+                            compiler's unit (1.6.259); odr_helper.cpp by clang++ and odr_main.cpp by cicilang++ over
                             odr.h, a header's inline functions' static locals and closures, one in the program at -O2
                             (1.6.155); inline_a.cpp and inline_b.cpp, the inline functions and the in-class members of
                             a .cpp file in two units, both by cicilang++ and the second by clang++, a declared function

@@ -908,6 +908,7 @@ cpp_first_return_in(Ctx, default(_, S), E) :- !, cpp_first_return_in(Ctx, S, E).
 %% ... and a handler's own exception (1.6.218): `[](int n) { try { thrower(n); } catch (int e) { return e * 2; } return 0; }' was `lambda_result_type'
 cpp_first_return_in(Ctx, try(_, B, Cs), E) :- ( cpp_first_return_in(Ctx, B, E) -> true ; member(catch(P, H), Cs), ( P = any -> true ; ccl_declare_params([P]) ), cpp_first_return_in(Ctx, H, E) -> true ; fail ), !.
 cpp_first_return_in(_, S, E) :- cpp_first_return(S, E).
+cpp_first_return_in_([S0|Ss], Ctx, E) :- cpp_block_union(S0, U, C), !, cpp_subst_term(U, C, S0, S), cpp_first_return_in_([S|Ss], Ctx, E).   % ... a union with a constructor or a member function (1.6.259)
 cpp_first_return_in_([declare(L, base(_, [class(K, N, Bases, Ms)]))|Ss], Ctx, E) :- atom(N), N \== anon, !,   % A LOCAL CLASS (0.121) is registered on the way, the statements after it naming it by its own name (cpp_stmts)
     cpp_local_class(L, K, N, Bases, Ms, Name), cpp_class_scoped(Ss, N, Name, Ss1), cpp_first_return_in_(Ss1, Ctx, E).
 cpp_first_return_in_([declaration(L, Sto, B, Vs)|Ss], Ctx, E) :- B = base(_, [class(K, anon, Bases, Ms)]), !,

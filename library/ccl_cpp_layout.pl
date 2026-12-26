@@ -1244,6 +1244,7 @@ cpp_declare_members([ctor(L, Qs, Ps, _, _)|Ms], C) :- !,
     forall(( '$cpp_attr'(C, ctor(Ps0), G), ( Ps0 == Ps -> true ; catch(cpp_mangle(C, C, Ps0, Name0), _, fail), Name0 == Name ), \+ '$cpp_fattr'(Name, G) ), assertz('$cpp_fattr'(Name, G))),   % its attributes, by its function's name (1.6.196)
     ccl_declare(Name, fn(base([], [void]), [param(ThisT, this)|Ps1], V)), cpp_note_defaults(Name, Ps),
     ( cpp_has_nv_form(C), \+ cpp_lib_class(C) -> atom_concat(Name, '.nv', NV), cpp_vtt_type(VttT), ccl_declare(NV, fn(base([], [void]), [param(ThisT, this), param(VttT, '$vtt')|Ps1], V)) ; true ),   % the base variant takes its part of the VTT (0.172)
+    ( cpp_vbv_class(C) -> atom_concat(Name, '.vbv', VV), ccl_declare(VV, fn(base([], [void]), [param(ThisT, this)|Ps1], V)) ; true ),   % (1.6.259, cpp_vbv_twin/6)
     cpp_declare_members(Ms, C).
 cpp_declare_members([dtor(_, _, _)|Ms], C) :- !,
     atomic_list_concat([C, '.dtor.0'], Name), cpp_this_type(C, [], [dying], ThisT),

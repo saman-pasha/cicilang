@@ -1307,7 +1307,7 @@ cpp_member_fns([ctor(L, Qs, Ps, Inits, Body0)|Ms], C, B, Ds, Fs) :- memberchk(co
     cpp_ce_twin(L, C, B, Ds, Ps, Inits, Body0), cpp_member_fns([ctor(L, Qs, Ps, Inits, block([]))|Ms], C, B, Ds, Fs).
 cpp_member_fns([ctor(_, Qs, _, Inits, _)|Ms], C, B, Ds, Fs) :- memberchk(inherited, Qs), cpp_inherited_gone(C, Inits, _, _), !, cpp_member_fns(Ms, C, B, Ds, Fs).   % an inherited constructor that a part deletes is made nowhere (1.6.65, cpp_inherited_pick_check/3)
 cpp_member_fns([ctor(L, Qs, Ps, Inits, Body)|Ms], C, B, Ds, Out) :- !,
-    cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F), cpp_nv_twin(C, F, cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F2), F2, Out, Fs),
+    cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F), cpp_nv_twin(C, F, cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F2), F2, Out, Fs9), cpp_vbv_twin(C, F, cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F3), F3, Fs9, Fs),
     ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), cpp_note_nce(C, Qs, Body, CName), cpp_note_fnword(C, ctor, Qs, Body, CName), cpp_member_early(Qs, F) ; true ), cpp_nx_note_member(C, Qs, Ps, [F]),
     cpp_member_fns(Ms, C, B, Ds, Fs).
 cpp_member_fns([dtor(L, DQs, Body0)|Ms], C, B, Ds, Fs) :- !, ( Body0 == pure -> Body = none ; Body = Body0 ),   % a pure one is declared, `virtual ~S() = 0;', its definition the program's ([class.dtor]/12; 1.6.214): `not lowered yet: phase(desugaring)'
@@ -1457,6 +1457,30 @@ cpp_nv_twin(C, F, Goal, F2, [F, F3|Fs], Fs) :- cpp_has_nv_form(C), F = function(
     ccl_declare(N3, fn(R2, P2, V2)).
 cpp_nv_twin(_, F, _, _, [F|Fs], Fs).
 cpp_nv_body(C) :- nb_current('$cpp_nv', X), X == C.
+%% ... AND ITS CONSTRUCTOR OVER VIRTUAL BASES THAT ANOTHER HAS MADE (1.6.259; [class.base.init]/7, /13): a class over a virtual base that has virtual bases of its own, `A2 : virtual A1' over `A1 : virtual A0',
+%% lays A1 whole, and made it by A1's complete constructor, which made A0 by A1's initializer: `A2(int a) : A0(a), A1(a + 2)' gave A0 `a + 3', a wrong value with no word. The most derived class makes
+%% each virtual base itself, by its own initializers, in their order (cpp_vb_chain/6), then calls A1's third variant, `N.vbv', the complete one without the construction of A1's virtual bases, which keeps their destruction where the rest throws
+cpp_vbv_class(C) :- atom(C), nb_getval('$cpp_in_lib', no), \+ cpp_lib_class(C), cpp_vbases_of(C, [_|_]).
+cpp_vbv_twin(C, F, Goal, F2, [F3|Fs], Fs) :- F = function(_, _, _, _, _, _, _), cpp_vbv_class(C), \+ nb_current('$cpp_rec', item), !,   % (an error of it is said by the first two)
+    nb_setval('$cpp_vbv', C), ( catch(Goal, E, (nb_setval('$cpp_vbv', none), throw(E))) -> nb_setval('$cpp_vbv', none) ; nb_setval('$cpp_vbv', none), fail ),
+    F2 = function(L2, _, R2, N2, P2, V2, B2), atom_concat(N2, '.vbv', N3), F3 = function(L2, static, R2, N3, P2, V2, B2), ccl_declare(N3, fn(R2, P2, V2)).
+cpp_vbv_twin(_, _, _, _, Fs, Fs).
+%% ... which another unit's constructor has not: a class of the program's with a constructor that this unit only declares is made by the ABI's base variant, `C2', over the class's own VTT, whose offsets
+%% are the same, since the class lies whole; the names of the constructors that the unit defines out of their class ('$cpp_vbv_defs')
+cpp_vbv_note(Units) :- findall(X, ( member(unit(Is), Units), cpp_vbv_def(Is, X) ), Xs), sort(Xs, Ys), nb_setval('$cpp_vbv_defs', Ys).
+cpp_vbv_def(Is, X) :- member(I, Is), nonvar(I), ( I = ctor_def(_, C, _, _, _, _) -> ( C = scoped(_, X) -> true ; X = C ), atom(X) ; I = namespace(_, _, Js), is_list(Js), cpp_vbv_def(Js, X) ).
+cpp_vbv_made(B) :- \+ ( cpp_class(B, cls(_, _, Ms, _, _, _)), member(ctor(_, _, _, _, none), Ms), \+ ( nb_current('$cpp_vbv_defs', Ds), ( sub_atom(B, P, 1, _, '.'), \+ ( sub_atom(B, P1, 1, _, '.'), P1 > P ) -> P2 is P + 1, sub_atom(B, P2, _, 0, S) ; S = B ), ( memberchk(S, Ds) -> true ; memberchk(B, Ds) ) ) ).
+cpp_vbv_body(C) :- nb_current('$cpp_vbv', X), X == C.
+cpp_vbv_calls(C, Ss, Ts) :- ( cpp_vbv_body(C) -> findall(S, ( member(S, Ss), S = eh_cleanup(_, _) ), Ts) ; Ts = Ss ).
+%% the virtual bases inside C's virtual base B, laid whole: chained(C, V), and the calls that make them in their order, Pl B's place
+cpp_vb_chained(C, V) :- '$cpp_vbase'(C), \+ '$cpp_nv_base'(C, _), cpp_class_l(C, cls(B, _, _, _, _)), B \== none, cpp_vbv_class(B), cpp_vbases_of(B, Vs), member(V, Vs).
+cpp_vb_chain(B, Pl, L, Inits, Cln, Calls) :- cpp_class_l(B, cls(B0, _, _, _, _)), ( '$cpp_vb_holder'(B, _) -> cpp_vb_build_all(B, B0, Vs) ; '$cpp_vbase'(B), B0 \== none -> Vs = [B0] ; Vs = [] ), cpp_vb_chain_(Vs, B0, B, L, Inits, Cln, Calls0), cpp_vb_rebase(Calls0, Pl, Calls).
+cpp_vb_chain_([], _, _, _, _, _, []).
+cpp_vb_chain_([V|Vs], B0, B, L, Inits, Cln, Calls) :- ( V == B0, '$cpp_vbase'(B) -> cpp_first_base_call(L, B, V, Inits, Call) ; cpp_vb_calls([V], L, B, Inits, Call) ), ( Cln == yes -> cpp_vb_cleanup(V, L, B, B0, Cl) ; Cl = [] ), cpp_vb_chain_(Vs, B0, B, L, Inits, Cln, Calls1), append([Call, Cl, Calls1], Calls).   % (the base variant destroys none of them where it throws)
+%% ... the calls written for B's own `this', over its place in C; the arguments are C's
+cpp_vb_rebase([], _, []).
+cpp_vb_rebase([S|Ss], Pl, [T|Ts]) :- ( S = expr(L, call(id(N), [P|As])) -> cpp_vb_replace(P, Pl, P1), T = expr(L, call(id(N), [P1|As])) ; S = block(Is) -> cpp_vb_rebase(Is, Pl, Js), T = block(Js) ; cpp_vb_replace(S, Pl, T) ), cpp_vb_rebase(Ss, Pl, Ts).
+cpp_vb_replace(X, Pl, Y) :- cpp_subst_term(id(this), '$pl', X, X1), cpp_subst_term(this, '$pl', X1, X2), cpp_subst_term('$pl', Pl, X2, Y).
 cpp_dtor_fn(L, C, Body, F) :-
     ( Body == none -> true ; cpp_dtor_parts_check(L, C) ), cpp_dtor_name(C, Body, Name), cpp_this_type(C, [], [dying], ThisT), cpp_vtt_params(C, [param(ThisT, this)], Params),
     (   Body == none -> F = declaration(L, none, base([], [void]), [var(Name, fn(base([], [void]), Params, false), none)])
@@ -1478,7 +1502,7 @@ cpp_ctor_body(L, C, B, Defaults, memberwise(S, Kind), block([]), Out) :- !,     
         findall(init(N, [Src]), ( member(member(MT0, N, _), Data), N \== '$base', N \== '$vptr', N \== anon, ( MT0 = ref(_, _) -> Src = member(id(S), N) ; cpp_instance_src(Kind, MT0, member(id(S), N), Src) -> true ; cpp_memberwise_src(Kind, member(id(S), N), Src) ) ), MInits),
         findall(init(Slot, [ESrc]), ( cpp_extra_slots(C, ESs), member(E-Slot0, ESs), \+ '$cpp_lvb'(C, E, _), ( Slot0 == '$none' -> cpp_written_copy_ctor(E), Slot = E, cpp_empty_base_src(E, Kind, S, ESrc) ; Slot = Slot0, cpp_memberwise_base_src(C, E, Kind, S, member(id(S), Slot), ESrc) ) ), EInits),   % an empty one by its own copy constructor (1.6.196)   % a later VIRTUAL base with the held ones, below (0.172)
         ( B \== none -> cpp_base_src(B, S, BPl), cpp_memberwise_base_src(C, B, Kind, S, BPl, BSrc), Inits0 = [init(B, [BSrc])|MInits] ; Inits0 = MInits ),
-        findall(init(V, [VSrc]), ( '$cpp_vb_holder'(C, V), cpp_memberwise_base_src(C, V, Kind, S, _, VSrc0), cpp_vbase_src(V, Kind, S, VSrc0, VSrc) ), VInits),   % each of several (0.171) -- A DIAMOND'S SHARED BASE is copied from the source's (0.135), never default-built -- reached through the source's table (0.163): the source may be a sub-object of a larger class, whose virtual base lies where that class put it (`D d2 = e;')
+        findall(init(V, [VSrc]), ( ( '$cpp_vb_holder'(C, V) ; cpp_vb_chained(C, V) ), cpp_memberwise_base_src(C, V, Kind, S, _, VSrc0), cpp_vbase_src(V, Kind, S, VSrc0, VSrc) ), VInits),   % each of several (0.171) -- A DIAMOND'S SHARED BASE is copied from the source's (0.135), never default-built -- reached through the source's table (0.163): the source may be a sub-object of a larger class, whose virtual base lies where that class put it (`D d2 = e;')
         append(Inits0, EInits, Inits1), append(VInits, Inits1, Inits),
         cpp_memberwise_making(cpp_ctor_body(L, C, B, Defaults, Inits, block([]), Out)) ).   % its parts asked nothing: a defaulted copy whose part does not copy is deleted, no error (0.257)
 cpp_ctor_body(L, C, _, _, Inits0, block(Body), block([expr(L, call(id(DName), [id(this)|DArgs1]))|Body1])) :-
@@ -1491,10 +1515,10 @@ cpp_ctor_body(L, C, B, Defaults0, Inits00, block(Body), block(['$inits'(PreX)|Bo
     (   '$cpp_vb_holder'(C, _), \+ cpp_nv_body(C)                                          % A DIAMOND'S HOLDER builds the shared base first, where it lies, then stores its tables, so every path's base-variant constructor reaches it -- its own base variant builds none (0.163)
     ->  cpp_vb_build_all(C, B, Vs), ( nb_current('$cpp_rec', item), nb_current('$cpp_rc_parts', p) -> catch(cpp_vb_calls_all(Vs, L, C, B, Inits, VCall), error(not_lowered(_), _), VCall = []) ; cpp_vb_calls_all(Vs, L, C, B, Inits, VCall) ),   % (a part that cannot be made is said by the parts' own check, 1.6.219)
           % every held base, in the order the standard builds them (0.171, 0.173) -- the virtual first base in its place among them (0.175), where it was built first (0.172)
-        cpp_vptr_store(L, C, VStore), append(VCall, VStore, VPre), append(VPre, Pre00, Pre)
+        cpp_vbv_calls(C, VCall, VCall1), cpp_vptr_store(L, C, VStore), append(VCall1, VStore, VPre), append(VPre, Pre00, Pre)
     ;   Pre = Pre00 ),
     (   B \== none, \+ ( cpp_nv_body(C), '$cpp_vbase'(C) ), \+ ( '$cpp_vbase'(C), '$cpp_vb_holder'(C, _) )   % the base variant builds no virtual base, nor does the complete object here that built it first (above)
-    ->  cpp_rc_member_init(member(none, B, none), Inits, L, cpp_first_base_call(L, C, B, Inits, FirstCall0), FirstCall0, []), cpp_first_base_cleanup(L, C, B, FCl), append(FirstCall0, FCl, FirstCall)   % ... and the base destroyed if what follows throws (0.201)
+    ->  cpp_rc_member_init(member(none, B, none), Inits, L, cpp_first_base_call(L, C, B, Inits, FirstCall0), FirstCall0, []), cpp_first_base_cleanup(L, C, B, FCl), ( cpp_vbv_body(C), '$cpp_vbase'(C) -> FirstCall = FCl ; append(FirstCall0, FCl, FirstCall) )   % ... and the base destroyed if what follows throws (0.201)
     ;   FirstCall = [] ),
     ( nb_current('$cpp_rec', item), nb_current('$cpp_rc_parts', p) -> catch(cpp_extra_init_groups(L, C, Inits, ExGs0), error(not_lowered(_), _), ExGs0 = []) ; cpp_extra_init_groups(L, C, Inits, ExGs0) ), cpp_extra_group_cleanups(L, C, ExGs0, ExGs),
     cpp_bases_in_order(C, FirstCall, ExGs, BaseCalls), append(BaseCalls, Pre1, Pre00),   % each base WITH storage of its own, in declaration order
@@ -1567,7 +1591,7 @@ cpp_first_base_call(L, C, B, Inits, FirstCall) :-
     ( cpp_class_base_place(C, B, BPl00), ( BPl00 == id(this), nb_getval('$cpp_in_lib', no) -> BPl0 = cast(ptr([], base([], [typedef(B)])), cast(ptr([], base([], [void])), id(this))) ; BPl0 = BPl00 ),   % an empty base's place as the base's (1.6.214): `Leaf<0, Empty>{e}' beside `Leaf<1, int>{x}' was `member 'v' found in multiple base classes'
         cpp_base_agg(L, B, deref(BPl0), BArgs, Inits, FirstCall) -> true
     ; BArgs == [], cpp_abstract_vbase(C, B), cpp_no_default_ctor(B) -> FirstCall = []   % AN ABSTRACT CLASS'S COMPLETE CONSTRUCTOR NEVER RUNS ([class.abstract]/3; 1.6.62): its virtual base is the derived object's to build -- asked before the base's constructor, whose misfit is an error (1.6.214)
-    ; cpp_at_line(L, cpp_base_ctor(B, BArgs, BName0)) -> ( '$cpp_nv_base'(C, B) -> atom_concat(BName0, '.nv', BName) ; BName = BName0 ), cpp_fill_defaults(BName0, BArgs, BArgs1), cpp_class_base_place(C, B, BPlace), cpp_vtt_pass(C, B, BName, [BPlace|BArgs1], CArgs), FirstCall = [expr(L, call(id(BName), CArgs))]
+    ; cpp_at_line(L, cpp_base_ctor(B, BArgs, BName0)) -> ( '$cpp_nv_base'(C, B) -> atom_concat(BName0, '.nv', BName) ; BName = BName0 ), cpp_fill_defaults(BName0, BArgs, BArgs1), cpp_class_base_place(C, B, BPlace), cpp_vtt_pass(C, B, BName, [BPlace|BArgs1], CArgs), ( '$cpp_vbase'(C), \+ '$cpp_nv_base'(C, B), cpp_vbv_class(B) -> ( cpp_vbv_made(B) -> cpp_vb_chain(B, BPlace, L, Inits, no, Ch), atom_concat(BName, '.vbv', BV), append(Ch, [expr(L, call(id(BV), CArgs))], FirstCall) ; cpp_vb_chain(B, BPlace, L, Inits, yes, Ch), atom_concat(BName, '.nv', BV), cpp_vtt_name(B, VTT), cpp_vtt_declare(B, VTT), append(Ch, [expr(L, call(id(BV), [BPlace, addr(index(id(VTT), int(0)))|BArgs1]))], Ch1), FirstCall = [block(Ch1)] ) ; FirstCall = [expr(L, call(id(BName), CArgs))] )
     ; cpp_base_born(B, BArgs) -> cpp_class_base_place(C, B, BPl1), ( BPl1 = addr(BP) -> true ; BP = deref(BPl1) ), cpp_zero_fill(base([], [typedef(B)]), BP, L, FirstCall, [])
     ; BArgs == [], \+ cpp_no_default_ctor(B) -> FirstCall = []
     ; cpp_refuse(L, base_constructor(B)) ).
@@ -2252,7 +2276,7 @@ cpp_aggregate_arg_type(E, T) :- ( cpp_class_ctx(Cx) -> true ; Cx = none ), cpp_e
 cpp_direct_bool(MT, E, E1) :- ( ( E == nullptr -> true ; E = '$narrow_checked'(_, X), X == nullptr ), nb_getval('$cpp_in_lib', no), catch(( cpp_type(MT, T), ccl_resolve_type(T, RT) ), _, fail), ir_bool_type(RT) -> E1 = '$direct_null' ; E1 = E ).
 cpp_scalar_member_type(MT) :- ( cpp_scalar_type(MT) -> true ; catch(( cpp_type(MT, T), ccl_resolve_type(T, RT) ), _, fail), cpp_scalar_type(RT) ).
 %% a class with no constructor of its own but defaults to set, or a base to construct: C.C.0
-cpp_implicit_ctor(L, C, B, Defaults, Fs) :- cpp_implicit_ctor_(L, C, B, Defaults, F), cpp_nv_twin(C, F, cpp_implicit_ctor_(L, C, B, Defaults, F2), F2, Fs, []).
+cpp_implicit_ctor(L, C, B, Defaults, Fs) :- cpp_implicit_ctor_(L, C, B, Defaults, F), cpp_nv_twin(C, F, cpp_implicit_ctor_(L, C, B, Defaults, F2), F2, Fs, Fs1), cpp_vbv_twin(C, F, cpp_implicit_ctor_(L, C, B, Defaults, F3), F3, Fs1, []).
 cpp_implicit_ctor_(L, C, B, Defaults, function(L, none, base([], [void]), Name, Params, false, Body1)) :-
     cpp_mangle(C, C, [], Name), cpp_this_type(C, [], [fresh], ThisT), cpp_vtt_params(C, [param(ThisT, this)], Params),
     ( cpp_nv_body(C) -> true ; ccl_declare(Name, fn(base([], [void]), Params, false)) ),   % the base variant is declared under its own name (cpp_nv_twin)

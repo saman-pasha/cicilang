@@ -1530,6 +1530,7 @@ cpp_local_class(L, K, N, Bases0, Ms0, Name) :-
     ( nb_getval('$cpp_in_lib', no), cpp_class_ctx(EC), atom(EC), EC \== none -> cpp_encloses(Name, EC) ; true ),   % IN THE CLASS WHOSE MEMBER FUNCTION IT IS WRITTEN IN, as a closure is (1.6.214; [class.local]/1, [basic.lookup.unqual]/7): its types, its member templates, its enumerators and its static members
     ( Bases == [] -> true ; cpp_promote_plain_bases(Bases) ), cpp_promote_nested_bases(Ms),   % a local class's base that is a plain struct, the file's or the block's, is a class from here (1.6.214): `struct L { int l; }; struct M : L { };' in a function was `variable has incomplete type 'M''
     cpp_note_encl_consts(Name), cpp_local_decltypes(Ms, Ms3), cpp_local_statics(Ms3, Bases, Ms2), cpp_local_locals(Ms2, Bases, Ms1),
+    ( K == union, nb_getval('$cpp_in_lib', no) -> assertz('$cpp_union'(Name)) ; true ),   % a block's union shares its members' storage as a file's does (1.6.259): it was laid as a struct, and its class members were made and destroyed with it
     cpp_isolated(( cpp_register_class(K, L, Name, Bases, Ms1), cpp_rc_class_item(declare(L, base([], [class(K, Name, Bases, Ms1)])), Its) )),
     cpp_add_instance_items(Its), cpp_local_key(L, LK), assertz('$cpp_localcls'(LK-class(K, N, Bases0, Ms0), Name)), cpp_rc_note_faults(Name), cpp_trace(local_class(Name)).
 %% A LOCAL OR A NESTED CLASS'S BASE IS LOOKED UP IN THE CLASS AROUND IT, C, FIRST (1.6.214; [class.local]/1, [basic.lookup.unqual]/7): `struct L : In { int z; };' in a
@@ -3345,6 +3346,7 @@ cpp_uncopied_arg(C, W) :- ( cpp_sdecl(C, copy_ctor, delete) -> cpp_del_special(C
 %% A MOVE OF A CLASS'S OBJECT AS THE CAST THAT std::move IS, for a reference's initializer, and wherever a conditional or a comma has it (1.6.214;
 %% [expr.cond]/4, [expr.comma]/1: an xvalue where its arms are): `Tr d = c ? std::move(a) : std::move(b);' was the safe part's `move of a non-owner'
 cpp_moved_cast(paren(I), I1) :- !, cpp_moved_cast(I, I1).
+cpp_moved_cast('$cpp_walked'(I), '$cpp_walked'(I1)) :- !, cpp_moved_cast(I, I1).   % ... an `auto &&' or a `const auto &', whose initializer is walked (1.6.259): `auto &&r = std::move(t);' over a class was `move of a non-owner'
 cpp_moved_cast(cond(C, A, B), cond(C, A1, B1)) :- !, cpp_moved_cast(A, A1), cpp_moved_cast(B, B1).
 cpp_moved_cast(comma(A, B), comma(A, B1)) :- !, cpp_moved_cast(B, B1).
 cpp_moved_cast(I, ccast(static, rref([], XT), X)) :- ( I = move(X) ; I = call(scoped(_, move), [X]) ), cpp_lvalue(X), catch(ccl_type_of(X, XT0), _, fail), XT0 \== unknown, ccl_unref(XT0, XT), cpp_class_of_type(XT, _), \+ cpp_holds_owners(XT), !.

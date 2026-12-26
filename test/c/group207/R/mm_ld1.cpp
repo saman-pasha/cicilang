@@ -13,6 +13,7 @@ int f(int ar, int *p) {
   n::zz(ar) = 1;
   n::zz(ar), n::a;
   (void)n::zz(ar);
+  n::S::zz(ar);
   int k = n::zz(ar);
   return n::zz(ar);
 }

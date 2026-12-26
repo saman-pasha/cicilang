@@ -92,6 +92,7 @@ pair statics "a static member function's address, its Itanium symbol in both uni
 pair vtts "the base variants and the VTTs of each compiler read by the other (1.6.151)"
 pair thunks "the tables reach one another's overrides through the thunks' Itanium names (1.6.151)"
 pair covthunks "covariant overrides through the _ZTc thunks (1.6.152)"
+pair chains "a chain of virtual bases, its constructors in either compiler's unit (1.6.259)"
 pair odr "a header's inline functions' static locals and closures, one in the program (1.6.155)" -O2
 pair params "a parameter's adjusted type, an inline namespace, a member template's instance and a template-id over a value parameter (1.6.171)"
 pair keytab "a class whose key function clang++'s unit defines has that unit's table: one table in the program (1.6.172)"

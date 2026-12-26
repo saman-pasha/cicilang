@@ -14462,6 +14462,22 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   literal; a scalar's functional cast, `U8{300}`, has none. C++'s COMPOUND LITERAL NARROWS TOO ([dcl.init.list]/7):
   `(unsigned char){300}` and `(P){1, 300}` were built with no word. Fixtures `test/c/group207/R/narrowbraces1.cpp`,
   `narrowcast1.cpp`, `narrowcomplit1.cpp`, `narrowmem1.cpp`. (1.6.75, 1.6.219)
+- THE MOST DERIVED CLASS MAKES EACH VIRTUAL BASE BY ITS OWN INITIALIZERS, A CHAIN'S TOO (1.6.259; [class.base.init]/7, /13;
+  `cpp_vb_chain/6`, `cpp_vbv_twin/6`): a class over a virtual base that has virtual bases of its own, `A2 : virtual A1` over `A1 :
+  virtual A0`, lays A1 whole, and made it by A1's complete constructor: `A2(int a) : A0(a), A1(a + 2)` made A0 by A1's own
+  initializer, and an A0 that A2 names not by A1's and not by default -- a wrong value with no word, in every version. A2 makes A0
+  first, then A1 by a third variant of its constructor, `N.vbv`, the complete one that makes no virtual base and destroys them where
+  the rest throws; the implicit copy and move make A0 of the source's (`cpp_vb_chained/2`). Where another unit defines A1's
+  constructors (`cpp_vbv_made/1`) it is the ABI's base variant over A1's own VTT, whose offsets are the same, and A2 destroys
+  what it made where that one throws. A chain's thunk is named by the innermost virtual base on its path, `_ZTv0_n32_N1M1fEv`
+  (`cpp_ita_thunk_vbase/4`); it was `_ZTvn16_n40_`, and clang++'s unit did not link. mm_ma2.cpp, mm_me1.cpp,
+  test/cpp/link/chains_*.cpp (the C++ gate and the Mac's), the 75 run programs with a virtual base. (1.6.259)
+- A BLOCK'S UNION WITH A CONSTRUCTOR OR A DESTRUCTOR SHARES ITS MEMBERS' STORAGE (1.6.259; `cpp_local_class/6`, `'$cpp_union'`):
+  `{ union U { int a; T t; U() : a(3) {} ~U() {} } u; }` in a function made T and destroyed it, or stopped the program, where a
+  file's union was right; and a lambda or an `auto` function whose body defines one in its object's declaration has its result
+  (`cpp_first_return_in_/3`). mm_ma1.cpp, mm_mu8.cpp. (1.6.259)
+- AN `auto &&` OR A `const auto &` OVER `std::move` OF A CLASS'S OBJECT IS THE OBJECT (1.6.259; `cpp_moved_cast/2`): `auto &&r =
+  std::move(t);` was refused, `move of a non-owner: 't'`, where `T &&r = std::move(t);` was taken. mm_mf1.cpp. (1.6.259)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -18515,7 +18531,7 @@ is in `test/cpp/run/`.
   program's `swap(S &, S &)`. mm_kj1.cpp, mm_ki1.cpp. (1.6.257)
 - `n::zz(ar);` OF A NAME THAT n HAS NOT IS A DECLARATION OF `ar` TO CLANG (1.6.257; [stmt.ambig]; `cpp_rc_decl_like/3`): the word is
   `no type named 'zz' in namespace 'n'`, for one argument that a declarator can be, a name, `*p` or `p[0]`, followed by nothing, `=`,
-  a `,` or a call; each other call keeps `no member named`. mm_ld1.cpp. (1.6.257)
+  a `,` or a call; each other call keeps `no member named`. mm_ld1.cpp. (1.6.257, 1.6.259)
 - A GLOBAL `auto &&` OVER A CAST TO A REFERENCE IS OF THE TYPE THAT THE CAST NAMES (1.6.256; `cpp_cast_auto/3`): `auto &&g =
   static_cast<const S &>(md(5));` was a D that is not const. AND A CONST OBJECT OF `operator int *()` AND `operator const int *()
   const` TAKES THE SECOND'S under a subscript and a `*` (`cpp_ptr_conv_each/2`): `c[1]` was refused since 1.6.252. mm_ic6.cpp,
@@ -36270,8 +36286,8 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: `static_cast<S>(cmk(1))` of a `const S cmk(int)` stays const to the
   overloads, and `static_cast<const S>(mk(1))` is not const to them; and a conditional of a const value and a value that is
   not is moved from where clang++ copies it.
-- `S::zz(ar);` OF A NAME THAT A CLASS HAS NOT, and `n::zz(&ar);`, keep `no member named`, where clang++ says `no type named` and, of
-  the second, `declaration of reference variable 'ar' requires an initializer` too (1.6.257's rule does a namespace's name).
+- `n::zz(&ar);` OF A NAME THAT n HAS NOT keeps `no member named`, where clang++ says `no type named` and `declaration of reference variable
+  'ar' requires an initializer` (1.6.257's rule does a name, `*p` and `p[0]`, in a namespace's path and, since 1.6.259, a class's).
 - A BRACED ARRAY NEW'S TEMPORARIES (found by 1.6.256's random programs): in `new T[3]{g(T(1)), g(T(5))}` each item's temporaries end
   after that item, where clang++ ends them with the whole expression, after the last element. The values are right.
 - A REFERENCE OVER A CONDITIONAL OF TWO CASTS TO A REFERENCE (found at 1.6.245): `S &&r = c ? static_cast<S &&>(mk(1)) :

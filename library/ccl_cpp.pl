@@ -1724,7 +1724,7 @@ cpp_ita_ret_code(Y, X, h(Off)) :- cpp_nv_hops(Y, X, H), cpp_vtt_sub_off(Y, H, Of
 cpp_ita_thunk_code(C, Hops, OS, M, K, v(NV, VO)) :- cpp_ita_thunk_vbase(C, Hops, V, VL), !, cpp_vtt_sub_off(C, VL, OV), NV is OV - OS,
     ( M == '$dtor_del' -> M1 = '$dtor' ; M1 = M ), cpp_vbo(V, virtual, [], Vs), nth0(I, Vs, E), ( E = vc(_, M1, K) ; E = vcn(_, _, M1, K, _) ; M1 == '$dtor', ( E = vc(_, '$dtor', _) ; E = vcn(_, _, '$dtor', _, _) ) ), !, VO is -(24 + 8 * I).
 cpp_ita_thunk_code(_, _, OS, _, _, h(NV)) :- NV is -OS.
-cpp_ita_thunk_vbase(C, Hops, V, VL) :- cpp_vbases_of(C, Vs), member(V, Vs), cpp_vbase_loc(C, V, VL), VL \== [], append(VL, _, Hops), !.
+cpp_ita_thunk_vbase(C, Hops, V, VL) :- cpp_vbases_of(C, Vs), findall(K-(V1-L1), ( member(V1, Vs), once(cpp_vbase_loc(C, V1, L1)), L1 \== [], append(L1, _, Hops), length(L1, K) ), Ks), Ks \== [], keysort(Ks, Ks1), last(Ks1, _-(V-VL)).   % (the innermost one, a chain's among them: `_ZTv0_n32_N1M1fEv' of `M : virtual B', `B : virtual A' was `_ZTvn16_n40_', 1.6.259)
 %% ... a function's storage where the unit defines it
 cpp_item_def_sto(Is, K, Sto) :- member(I, Is), ( I = function(_, Sto, _, K, _, _, B), B \== none ; I = namespace(_, _, Js), is_list(Js), cpp_item_def_sto(Js, K, Sto) ; I = extern_c(_, Js), is_list(Js), cpp_item_def_sto(Js, K, Sto) ), !.
 %% ... and its symbol, once the override's is spelled (cpp_member_itas/0)
@@ -1893,7 +1893,7 @@ cpp_register_units(Units) :-
     ( ( \+ nb_current('$ccl_exceptions', no) ; cpp_term_mentions_functor(Units, throw) ) -> nb_setval('$cpp_throws', yes) ; nb_setval('$cpp_throws', no) ),   % the program throws, or libc++ does (its exceptions configuration, 0.193): the program's noexcept functions are guarded (cpp_nx_wrap)
     cpp_reset('$cpp_fwd'/1), forall(member(unit(Is), Units), cpp_note_fwd_classes(Is)), cpp_bef_begin(Units),   % the classes the program declares, a header it reads in place among it (cpp_declared_class/1, 0.201)
     nb_setval('$cpp_self_tds', []), forall(member(unit(Is), Units), cpp_self_members(Is)),   % a member of its own record's type, before a layout that would recurse with no end (1.6.95)
-    cpp_reset('$cpp_hdr_pre'/2), forall(member(unit(Is), Units), cpp_register_specs(Is)), forall(member(unit(Is), Units), cpp_register_(Is)),
+    cpp_reset('$cpp_hdr_pre'/2), forall(member(unit(Is), Units), cpp_register_specs(Is)), cpp_vbv_note(Units), forall(member(unit(Is), Units), cpp_register_(Is)),
     cpp_alloc_declare_implicit,                                                          % the replaceable allocation functions, where the program declared none (0.202)
     forall(member(unit(Is), Units), cpp_include_fns(Is)),                                % the program's own headers' functions, once every name is registered
     forall(retract('$cpp_hdr_pre'(_, Ps)), cpp_ginit_pre_put(Ps)).                       % a header class's static members that no walk of its header put back (cpp_hdr_pre_apart/2)
@@ -2594,7 +2594,7 @@ cpp_item(function(L, Sto, Ret0, scoped([C], M), Ps, V, Body), [function(L, Sto0,
     cpp_static_va_clone(C, M, Qs, function(L, Sto0, Ret, Name, [param(ThisT, this)|Ps1], V, Body1), Extra).
 cpp_item(ctor_def(L, C0, Qs0, Ps, Inits, Body), Out) :- Body \== none, catch(cpp_class_item_name(C0, C), _, fail), cpp_class(C, cls(B, _, _, _, Ds, _)), !,   % A CONSTRUCTOR DEFINED OUT OF ITS CLASS (0.133): `P::P() { v = 3; }', `P::P(int k) : v(k) {}', `Outer::Inner::Inner()' -- the catch-all clause passed the item through raw, the lowering made nothing of it, and every call named `P.P.0', defined nowhere (a link error; no fixture had one). Built as an in-class one is (cpp_ctor_fn: the bases, the table pointer, the member initializers, the body), its declaration in the class a declaration
     cpp_take_pattern(Qs0, _, Qs),
-    cpp_in_class(C, ( cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F), cpp_nv_twin(C, F, cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F2), F2, Out, []) )), cpp_own_fns(Out),   % in its class's names, as a member function defined out of it (1.6.63)
+    cpp_in_class(C, ( cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F), cpp_nv_twin(C, F, cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F2), F2, Out, Out1), cpp_vbv_twin(C, F, cpp_ctor_fn(L, C, B, Ds, Ps, Inits, Body, F3), F3, Out1, []) )), cpp_own_fns(Out),   % in its class's names, as a member function defined out of it (1.6.63)
     ( F = function(_, _, _, CName, _, _, _) -> cpp_note_consteval(C, Qs, CName), cpp_note_nce(C, Qs, Body, CName), cpp_note_fnword(C, ctor, CName) ; true ).
 cpp_item(dtor_def(L, C0, _, Body), Out) :- ( catch(cpp_class_item_name(C0, C), _, fail) -> true ; C = C0 ), !,   % a nested class's by its dotted name too (0.133)
     cpp_in_class(C, ( cpp_dtor_fn(L, C, Body, F), cpp_nv_twin(C, F, cpp_dtor_fn(L, C, Body, F2), F2, Out, []) )), cpp_own_fns(Out).   % in its class's names (1.6.63), and its base variant beside it, as a constructor's (1.6.151): `XD::~XD() {}' over a virtual base had no D2

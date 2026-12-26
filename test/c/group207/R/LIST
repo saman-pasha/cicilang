@@ -627,3 +627,8 @@ mended|r|mm_kj1.cpp|
 mended|r|mm_la2.cpp|-std=c++20 -w
 mended|r|mm_la1.cpp|-w
 mended|r|mm_la5.cpp|-std=c++20 -w
+mended|r|mm_ma1.cpp|-w -std=c++17
+mended|r|mm_mf1.cpp|-w -std=c++17
+mended|r|mm_ma2.cpp|-w -std=c++17
+mended|r|mm_me1.cpp|-w -std=c++17
+mended|r|mm_mu8.cpp|-w

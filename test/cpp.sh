@@ -232,6 +232,12 @@ if command -v "$CXXREF" > /dev/null 2>&1; then
     nm covthunks_main.o | awk '$2 ~ /^[A-Z]$/ && $2 != "U" && $3 ~ /^_?_ZT[chv]/ { print $3, ($2 ~ /^[VW]$/) ? "weak" : "strong" }' | sort -u > covthunks_main.syms
     if grep -q '_ZTc' covthunks_main.syms && [ -z "$(comm -13 covthunks_ref.syms covthunks_main.syms)" ] && [ -z "$(grep strong covthunks_ref.syms | comm -23 - covthunks_main.syms)" ]; then echo "ok   the covariant thunks that a unit defines are clang++'s strong ones ($(wc -l < covthunks_main.syms | tr -d ' ') thunks)"; else echo "FAIL the covariant thunks that a unit defines (test/cpp/link/covthunks_main.cpp)"; diff covthunks_ref.syms covthunks_main.syms | head -8; failures=$((failures + 1)); fi
   else echo "FAIL test/cpp/link/covthunks_main.cpp did not build"; cat covthunks_ref.log covthunks_main.log | head -4; failures=$((failures + 1)); fi
+  # ... AND A CLASS OVER A VIRTUAL BASE THAT HAS VIRTUAL BASES OF ITS OWN (1.6.259): each virtual base made by the most derived class's
+  # initializers, whichever compiler built the constructors; an exception out of one destroys what was made
+  ccl_ref_cxx chains_helper; ccl_ref_cxx chains_main; "$ROOT/bin/cicilang++" -w -c "$ROOT/test/cpp/link/chains_helper.cpp" -o chains_own.o > chains_own.log 2>&1; "$ROOT/bin/cicilang++" -w -c "$ROOT/test/cpp/link/chains_main.cpp" -o chains_mown.o >> chains_own.log 2>&1
+  want=$("$CXXREF" chains_helper.o chains_main.o -o chains_ref 2>&1 && ./chains_ref); got=
+  for ch in "chains_helper.o chains_mown.o" "chains_own.o chains_main.o" "chains_own.o chains_mown.o"; do got1=$("$CXXREF" $ch -o chains 2>&1 && ./chains); [ -n "$want" ] && [ "$got1" = "$want" ] && got="$got+"; done
+  if [ "$got" = "+++" ]; then echo "ok   a chain of virtual bases is made by the most derived class's initializers, its constructors in either compiler's unit"; else echo "FAIL a chain of virtual bases across two units (test/cpp/link/chains_*.cpp): $got"; cat chains_own.log | head -4; failures=$((failures + 1)); fi
   # ... AND TWO UNITS' LOCAL CLASSES OF ONE SYMBOL ARE TWO (1.6.148): localsame_a.cpp and localsame_b.cpp, both by cicilang++
   got=$("$ROOT/bin/cicilang++" "$ROOT/test/cpp/link/localsame_a.cpp" "$ROOT/test/cpp/link/localsame_b.cpp" -o localsame 2>&1 && ./localsame)
   if [ "$got" = "11 22" ]; then echo "ok   two units' static functions of one name keep their own local classes and closures, each unit's internal"; else echo "FAIL two units' local classes of one symbol (test/cpp/link/localsame_*.cpp)"; echo "     got  $got"; failures=$((failures + 1)); fi
