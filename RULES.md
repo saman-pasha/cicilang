@@ -14641,8 +14641,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   refused `base_not_registered`. The registration is recorded (`'$cpp_deferred'(Name, N, Args, Item)`, trace
   `deferred(Name)`) and runs when the class is first looked up (`cpp_class/2` through `cpp_run_deferred/1`, trace
   `deferred_run`), by which time the base is a class; the base in progress is an atom with `'$cpp_inst'` and no
-  `'$cpp_cls'`, or a template-id whose instance is such. `std::list` (`__list_imp`, `__list_node_base`). `stdlist.cpp`.
-  (0.117)
+  `'$cpp_cls'`, or a template-id whose instance is such. `std::list` (`__list_imp`, `__list_node_base`). `stdlist.cpp`. A BASE THAT WAITED ITSELF, whose own bases are there now, is made where a class
+  over it registers (`cpp_deferred_made/1`): `void g(std::istream &);` before `std::stringstream s;` was
+  `base_not_registered`, its base std::iostream waiting for std::ostream that nothing asked again. `mm_sd1.cpp` of
+  `test/c/group207/R`. (0.117, 1.6.265)
 - Where one flattened name has CLASS TEMPLATES OF DIFFERENT PARAMETER KINDS, the first whose parameters take the
   arguments is the one (`cpp_class_template/4`, `cpp_tparam_kinds/2`, `cpp_kinds_fit/2`: a type parameter takes a type,
   a value parameter a non-type, a template parameter anything, a pack the rest, a default the missing ones; the
@@ -15049,6 +15051,12 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   storage with an inner adaptor of no allocator. `stdmisc.cpp`. (0.63, 0.109, 0.201)
 - The picked specialization is used only where it has a body (`cpp_template_defined`), else the primary's body, else
   the instance is incomplete. (0.46, 0.58)
+- A HEADER'S SPECIALIZATION IS HELD ONCE, ITS PATTERN WITH NO `std::` (1.6.265; `cpp_spec_put/4`, `cpp_std_led/2`): libc++
+  23's `__specialized_algorithm<_Algorithm::__copy, ...>` of <__iterator/ostreambuf_iterator.h> stood as
+  `std::_Algorithm::__copy`'s in <iostream>'s read and as `_Algorithm::__copy`'s in <iterator>'s, and a unit over both had
+  two that match alike: `std::copy(p, q, std::ostreambuf_iterator<char>(o))` was `no_call_operator_fits('__copy_impl')`,
+  and so was `std::cout << "x"` where the shipped library's instance is not taken. ZiguratIP's parser found it.
+  `mm_sc1.cpp`. (1.6.265)
 
 ### Function templates: candidates and choice
 
@@ -22623,6 +22631,13 @@ The namespaces' rules, the program's and the library's, are `library/ccl_cpp_nam
   `<algorithm>` at C++23 did the same to `std::ranges::upper_bound`, std's function `__upper_bound` beside ranges'
   class. Over libc++ 21's summaries these two names are the only ones, at C++20 to C++26; over libc++ 18's there is
   none. `xreadfns.cpp` (C++20), `xreadupper.cpp` (C++23). (0.219, 0.221)
+- ... AND AN OBJECT THAT TWO HEADERS' READS DECLARE IN TWO NAMESPACES (1.6.265; [basic.lookup.unqual]/1; `cpp_cross_objects/1` in
+  `cpp_cross_map_/3`, the kind `object` of `cpp_cross_make/5`): a name that is an object in each of its namespaces takes its
+  own namespace's in an item's words, as a class does. libc++'s <__format/escaped_output_table.h> and <__format/unicode.h>
+  each hold a table `__entries`, and a file that includes the two had one, the first's: `__needs_escape(U'a')` was true. And
+  `{:?}` over a file whose read asks a library class's types (1.6.264) escaped each letter, the headers' items loaded in
+  another order. A name that is an object in one namespace and a function or a class in another keeps the bare name.
+  `mm_ob1.cpp` of `test/c/group207/R`.
 - A QUALIFIED CALL OF A FUNCTION THAT TWO HEADERS' READS DEFINE IN TWO NAMESPACES takes its namespace's functions
   (0.227; [namespace.qual]/2, the lookup set of a qualified name is the namespace's own declarations;
   `cpp_cross_fn_key/3` in `cpp_call/4`, after the keyed road): every item of a name is loaded under the bare name, one

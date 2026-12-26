@@ -1827,7 +1827,13 @@ cpp_note_own_tmpl(N, Item) :- ( nb_current('$cpp_in_lib', no), cpp_fn_item(Item,
 cpp_tmpl_kind(Item, K) :- ( cpp_template_class_def(Item) -> K = class_def ; cpp_template_defined(Item) -> K = defined ; K = other ).
 cpp_tmpl_tags(class_def, declare(_, base(_, [S])), tags(Ts)) :- ( S = class(_, _, _, Ms) ; S = struct(_, Ms) ; S = union(_, Ms) ), is_list(Ms), memberchk(abi_tag(Ts), Ms), !.
 cpp_tmpl_tags(_, _, none).
-cpp_spec_put(N, TPs0, Pat, Item) :- cpp_name_anon(TPs0, TPs), assertz('$cpp_spec'(N, TPs, Pat, Item)).
+cpp_spec_put(N, TPs0, Pat0, Item) :- cpp_name_anon(TPs0, TPs), ( nb_getval('$cpp_in_lib', yes) -> cpp_std_led(Pat0, Pat), ( '$cpp_spec'(N, TPs, Pat, declare(_, base(_, [class(_, _, _, Ms)]))), is_list(Ms) -> Go = no ; Go = yes ) ; Pat = Pat0, Go = yes ), ( Go == no -> true ; assertz('$cpp_spec'(N, TPs, Pat, Item)) ).
+%% THE HEADERS' SPECIALIZATIONS HOLD std:: NOWHERE (1.6.265): libc++ 23's `__specialized_algorithm<_Algorithm::__copy, ...>' of <__iterator/ostreambuf_iterator.h> was held as `std::_Algorithm::__copy''s by <iostream>'s
+%% read and as `_Algorithm::__copy''s by <iterator>'s, two specializations that both match, and `std::copy(p, q, std::ostreambuf_iterator<char>(o))' over the two headers was refused
+cpp_std_led(T, T) :- \+ compound(T), !.
+cpp_std_led(scoped([std|P], N0), T) :- !, cpp_std_led(N0, N), ( P == [] -> T = N ; cpp_std_led(P, P1), T = scoped(P1, N) ).
+cpp_std_led([X|Xs], [Y|Ys]) :- !, cpp_std_led(X, Y), cpp_std_led(Xs, Ys).
+cpp_std_led(T0, T) :- T0 =.. [F|As], cpp_std_led(As, Bs), T =.. [F|Bs].
 cpp_mt_put(C, K, TPs0, M0) :- cpp_name_anon(TPs0, TPs), cpp_item_opened(M0, M), assertz('$cpp_mt'(C, K, TPs, M)).
 %% A PARAMETER'S TYPE THROUGH AN ALIAS TEMPLATE IS THE ALIAS'S OWN TYPE (1.6.214; [temp.alias]/2, [temp.deduct.type]/8): over `template <class T> using pp = T *;' and
 %% `template <class T, int N> using aa = T[N];', `f(&s)' of `int f(pp<T>)' and `g(d)' of `int g(aa<T, N> &)' had `no matching function': an alias

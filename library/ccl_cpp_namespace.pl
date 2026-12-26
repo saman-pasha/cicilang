@@ -801,6 +801,7 @@ cpp_cross_zip([], [], []).
 cpp_cross_zip([I|Is], [P|Ps], [I-P|IPs]) :- cpp_cross_zip(Is, Ps, IPs).
 cpp_cross_kind_item(Kind, template(_, _, I)) :- !, cpp_cross_kind_item(Kind, I).
 cpp_cross_kind_item(class, declare(_, base(_, [S]))) :- functor(S, F, _), memberchk(F, [class, struct, union]).
+cpp_cross_kind_item(object, declaration(_, _, _, [var(_, T, _)])) :- T \= fn(_, _, _).
 cpp_cross_kind_item(function, function(_, _, _, _, _, _, B)) :- B \== none.   % a declared-only function is the shipped library's symbol, and keeps its name
 %% a name the outer namespace also declares as a function (a plain overload or a function template): the fallback of a keyed qualified call
 cpp_bare_fn(F) :- ( ccl_declared(F, fn(_, _, _)) ; catch('$cpp_fn'(F, _, _, _, _), _, fail) ; catch('$cpp_tmpl'(F, _, Item), _, fail), cpp_fn_item(Item, _) ), !.
@@ -878,7 +879,10 @@ cpp_cross_run(L, _, Ds, Ds, L).
 %% Over libc++ 21's summaries, `__transform' at C++20 to C++26 and `__upper_bound' (std's function, ranges' class) at C++23 and
 %% C++26; none over libc++ 18's
 cpp_cross_map(NP, T, Map) :- nb_getval('$cpp_ast_gen', G), ( catch('$cpp_cross_map'(NP, G, Map0), _, fail) -> Map = Map0 ; cpp_cross_map_(NP, T, Map), assertz('$cpp_cross_map'(NP, G, Map)) ).
-cpp_cross_map_(NP, T, Map) :- findall(N-K, ( member(N-Ds-First, T), cpp_ns_innermost(NP, Ds, Q), ( Q \== First -> true ; cpp_cross_mixed(N, Q) ), cpp_cross_make(class, N, Q, Ds, K) ), Map).
+cpp_cross_map_(NP, T, Map) :- findall(N-K, ( member(N-Ds-First, T), cpp_ns_innermost(NP, Ds, Q), ( Q \== First -> true ; cpp_cross_mixed(N, Q) ), ( cpp_cross_make(class, N, Q, Ds, K) -> true ; cpp_cross_objects(N), cpp_cross_make(object, N, Q, Ds, K) ) ), Map).
+%% ... AND AN OBJECT (1.6.265; [basic.lookup.unqual]/1): a name that is an object in each of its namespaces. libc++'s <__format/escaped_output_table.h> and <__format/unicode.h> each hold a table
+%% `__entries', and a file that includes the two had one, the first's: `std::__escaped_output_table::__needs_escape(U'a')' was true, and so was `{:?}' where the read of a class had loaded them in another order
+cpp_cross_objects(N) :- forall('$cpp_hdr_ast'(N, I), cpp_cross_kind_item(object, I)).
 cpp_cross_mixed(N, Q) :- findall(I, '$cpp_hdr_ast'(N, I), Is), findall(P, '$cpp_hdr_ast_ns'(N, P), Ps), cpp_cross_zip(Is, Ps, IPs), !,
     member(I-P, IPs), P \== c, cpp_ns_named_path(P, NP), NP \== Q, cpp_cross_value_item(I), !.
 cpp_cross_value_item(template(_, _, I)) :- !, cpp_cross_value_item(I).

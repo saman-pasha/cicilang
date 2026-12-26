@@ -965,8 +965,11 @@ cpp_with_sigdecl(C, Goal) :- ( atom(C), '$cpp_inst'(C, inst(T0x, CA)) -> T = s(T
     nb_setval('$cpp_sigdecl', T),
     ( catch(Goal, E, ( nb_setval('$cpp_sigdecl', T0), throw(E) )) -> nb_setval('$cpp_sigdecl', T0) ; nb_setval('$cpp_sigdecl', T0), fail ).
 cpp_base_in_progress(Bases) :- member(B, Bases), cpp_base_name_of(B, X),
-    (   atom(X), '$cpp_inst'(X, _), \+ '$cpp_cls'(X, _)
-    ;   cpp_template_id(X, TN, TArgs), catch(cpp_targ_values(TArgs, As), _, fail), '$cpp_iname'(TN, A, Name0), A == As, '$cpp_inst'(Name0, _), \+ '$cpp_cls'(Name0, _) ), !.
+    (   atom(X), '$cpp_inst'(X, _), \+ '$cpp_cls'(X, _), \+ cpp_deferred_made(X)
+    ;   cpp_template_id(X, TN, TArgs), catch(cpp_targ_values(TArgs, As), _, fail), '$cpp_iname'(TN, A, Name0), A == As, '$cpp_inst'(Name0, _), \+ '$cpp_cls'(Name0, _), \+ cpp_deferred_made(Name0) ), !.
+%% ... but one that waited itself, whose own bases are there now, is made here (1.6.265): <ios> names `basic_ostream<char> *' while std::ios is registered, so the class waited, and after a
+%% `void g(std::istream &);' a `std::stringstream s;' was `base_not_registered', its base std::iostream waiting for std::ostream that nothing asked
+cpp_deferred_made(N) :- '$cpp_deferred'(N, _, _, _), cpp_run_deferred(N), '$cpp_cls'(N, _), !.
 cpp_run_deferred(C) :- retract('$cpp_deferred'(C, N, FullArgs, Item1)), !,
     (   cpp_instance_class(Item1, _, _, Bases, _), cpp_base_in_progress(Bases) -> assertz('$cpp_deferred'(C, N, FullArgs, Item1)), fail
     ;   cpp_trace(deferred_run(C)), \+ \+ cpp_instance_body_(N, C, FullArgs, Item1) ).

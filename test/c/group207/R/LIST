@@ -669,3 +669,6 @@ mended|w|mm_ce1.cpp|-std=c++17
 mended|w|mm_pd2.cpp|-std=c++17
 mended|r|mm_ce2.cpp|-w -std=c++17
 mended|r|mm_pd1.cpp|-w -std=c++17
+mended|r|mm_sc1.cpp|-w -std=c++17
+mended|r|mm_sd1.cpp|-w -std=c++17
+mended|r|mm_mm_ob1.cpp|-std=c++23
