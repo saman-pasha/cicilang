@@ -615,3 +615,7 @@ mended|r|mm_ea3.c|
 mended|w|mm_fb1.cpp|-std=c++20
 mended|r|mm_hb1.c|-w
 mended|r|mm_hb2.cpp|-w
+mended|w|mm_ic1.cpp|
+mended|w|mm_ic4.cpp|
+mended|r|mm_ic5.cpp|-std=c++17
+mended|r|mm_ic6.cpp|-std=c++17

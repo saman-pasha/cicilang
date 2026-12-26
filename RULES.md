@@ -18498,7 +18498,17 @@ is in `test/cpp/run/`.
   mm_fb1.cpp, ptrrank1.cpp, stdname1.cpp, enif1.cpp, enif6.cpp, ownctor1.cpp, classrank1.cpp. References to arrays go by the
   older roads, which read the bounds; an unnamed struct is told by its members, and an enumeration by its name, though its
   object's declaration defines it (`cpp_set_class/2`, `cpp_set_rank_/6`; 1.6.255, seven programs of the lists). anonname3.cpp,
-  arrref1.cpp, autoenum1.cpp. (1.6.252 to 1.6.255)
+  arrref1.cpp, autoenum1.cpp. What the whole lists showed next (1.6.256): a const object, or its xvalue, takes no `M &&` and no
+  `M &` (`cpp_list_const_arg/2`; `f(std::move(x))` of a const x moved from it), a literal for a `char *` loses whatever the other
+  arguments (`cpp_list_wins/2`, clang's IsIllFormedConversion), a pointer to an array is ranked by its elements' qualifiers
+  (`cpp_quals_flat/4`), empty braces of a class or a plain struct that they do not make are no conversion (`cpp_list_class/3`), a
+  prototype's `struct A *` is the definition's `A *` (`cpp_lists_once/3`), a set with a deleted member goes by the older roads, and
+  so does one with a template that nothing takes, whose words have its notes. constplace9.cpp, constmove2.cpp, writable1.cpp,
+  brscalar5.cpp, tmplsub3.cpp, delnote2.cpp, incbefore2.cpp, mm_ic1.cpp, mm_ic4.cpp, mm_ic5.cpp. (1.6.252 to 1.6.256)
+- A GLOBAL `auto &&` OVER A CAST TO A REFERENCE IS OF THE TYPE THAT THE CAST NAMES (1.6.256; `cpp_cast_auto/3`): `auto &&g =
+  static_cast<const S &>(md(5));` was a D that is not const. AND A CONST OBJECT OF `operator int *()` AND `operator const int *()
+  const` TAKES THE SECOND'S under a subscript and a `*` (`cpp_ptr_conv_each/2`): `c[1]` was refused since 1.6.252. mm_ic6.cpp,
+  convtwin3.cpp. (1.6.256)
 - A LAMBDA THAT GIVES A REFERENCE, CALLED WHERE IT IS WRITTEN, IS THE OBJECT AND NO VALUE (1.6.252; [expr.call]/14,
   [expr.cond]/7; `cpp_own_prvalue/2`, library(ccl_ir)'s `ir_cond_arm/1`): `S a = c ? [](S &x) -> S & { return x; }(s) :
   mk(2);` took s's bytes with no copy, and both were destroyed; two such arms, or one beside an object, are a place that a
@@ -21885,7 +21895,7 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   Six faults of sizes and places, each a wrong value beside code that clang built: `struct { short a : 9; char : 0; char b : 4; }
   __attribute__((packed))` had b in a's byte, `struct { long long : 6; short f : 9; }` was 8 bytes for 2, a packed union took its
   unnamed field's whole type. An attribute after an unnamed field's width was a syntax error (`ccl_member_declarator//4`). Held to
-  clang over 3,300 random structs on x86-64, AArch64's Linux and Apple's arm64, and 400 random programs that store in them.
+  clang over some 4,000 random structs, each on x86-64, AArch64's Linux and Apple's arm64, and 246 random programs that store in them.
   mm_hb1.c, mm_hb2.cpp. (1.6.255)
 
 ## Exceptions, RTTI, coroutines, modules, contracts and source locations
