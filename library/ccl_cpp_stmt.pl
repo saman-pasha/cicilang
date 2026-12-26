@@ -559,8 +559,6 @@ cpp_range_call_type(call(id(F), _), RT) :- atom(F), ccl_declared(F, fn(RT, _, _)
 cpp_range_call_type(R, RT) :- ccl_type_of(R, RT), RT \== unknown.
 %% ... AND AN AUTO REFERENCE OVER THE ARRAY MEMBER OF A CONST OBJECT IS A REFERENCE TO CONST (1.6.215; cpp_auto_ref_const/3): `for (auto &r : m)' in a
 %% const member function, whose element is const (cpp_obj_const/2), was `int (&)[3]' and refused, `binds_const(r)'
-cpp_range_const(T, R, T1, T2) :- ( T = ref(_, _) ; T = rref(_, _) ), cpp_auto_result(T), !, cpp_auto_ref_const(index(R, int(0)), T1, T2).
-cpp_range_const(_, _, T, T).
 %% A RANGE-FOR OVER AN ARRAY WHOSE VARIABLE IS DEDUCED HAS THE ELEMENT'S TYPE BEFORE ITS BODY IS WALKED (1.6.214; [stmt.ranged]/1,
 %% [dcl.type.auto.deduct]/4): `for (auto p : ps) s += p.sum();' over `P ps[2]', and `for (auto p : pp) p->sum();' over `P *pp[2]', were
 %% `no member named 'sum' in 'P'' in the program's words, since the walk of the body knew p by `auto' alone, and `f(x)' of an overloaded
@@ -1088,7 +1086,7 @@ cpp_cast_held(_, X, X).
 %% conversion is compared before the result's): `long l = x;' over `operator int()' and `operator long() const' is the first's
 cpp_conv_op(How, E, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', no), ccl_resolve_type(T, RT), cpp_obj_const(E, K),
     findall(CT0-Qs, ( member(Mode, [exact, fits]), cpp_conv_member_(Mode, How, C, RT, CT0, _, Qs) ), Cs), Cs \== [],
-    findall(CT0-Qs, ( member(CT0-Qs, Cs), ( memberchk(const, Qs) -> K == const ; K \== const ) ), Cs1), \+ ( K == const, Cs1 == [], \+ cpp_lib_class(C) ), cpp_conv_ranked(C, RT, Cs1, Ds1), cpp_conv_ranked(C, RT, Cs, Ds2), append(Ds1, Ds2, Cs3),   % (the result's rank among those of one const)
+    findall(CT0-Qs, ( member(CT0-Qs, Cs), ( memberchk(const, Qs) -> K == const ; K \== const ) ), Cs1), cpp_conv_ranked(C, RT, Cs1, Ds1), cpp_conv_ranked(C, RT, Cs, Ds2), append(Ds1, Ds2, Cs3),   % (the result's rank among those of one const)
     member(CT-_, Cs3), cpp_method_on(E, C, operator(conv(CT)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, Hops) :- nb_getval('$cpp_in_lib', yes), ccl_resolve_type(T, RT), cpp_conv_member(How, C, RT, CT0, _), cpp_method(C, operator(conv(CT0)), [], Name, Hops), !.
 cpp_conv_op(How, _, C, T, Name, []) :- ccl_resolve_type(T, RT), cpp_conv_template(How, C, RT, Name), !.
@@ -1186,7 +1184,7 @@ cpp_range_type(T, _, T).
 cpp_range_bound(R, AT, RT) :- ( cpp_arg_lvalue(R) -> RT = ref([], AT) ; RT = rref([], AT) ).
 %% the loop's name of a class, over an array's elements of another type, or by value (1.6.196)
 cpp_range_makes(Ctx, T0, R, NE, ET, T1) :- catch(( cpp_quiet_type(Ctx, R, RX, RT0), cpp_lvalue(RX), ccl_unref(RT0, RT), ccl_resolve_type(RT, arr(NE, ET)), NE \== none,
-        cpp_type(T0, T), cpp_range_type(T, ET, T1a), cpp_range_const(T, RX, T1a, T1), ccl_unref(T1, TU),
+        cpp_type(T0, T), cpp_range_type(T, ET, T1), ccl_unref(T1, TU),
         ( cpp_term_calls(R) -> true ; cpp_class_of_type(TU, C), atom(C) -> ( TU == T1 -> ( cpp_has_ctors(C) ; cpp_dtor(C, _) ) ; \+ cpp_class_of_type(ET, C), \+ ( cpp_class_of_type(ET, D), cpp_derives(D, C) ) ) ; \+ cpp_class_of_type(ET, _) ) ), _, fail), !.   % (a reference's class asked by its name: 1.6.218)
 cpp_lvalue(id(N)) :- \+ cpp_enumerator_name(id(N)).   % an enumerator is a value (1.6.214; [expr.prim.id.unqual]/3): `int *p = a1;' is `with an rvalue of type 'X''
 cpp_lvalue(scoped(P, N)) :- cpp_ns_object(P, N, _).   % ... and by a path, `inc(n::v)' (1.6.194)
@@ -2555,7 +2553,7 @@ cpp_binds_const_lvalue(ref(Q, RT), E) :- \+ memberchk(const, Q), \+ cpp_type_con
 %% an unbounded array whose initializer held a pack expansion at the read is SIZED HERE, the pack expanded (0.104)
 %% (cpp_stmts/3's rewriting: +Initializer, +Ctx, -Left operands, -Initializer)
 cpp_ext_rewrite(paren(I), Ctx, As, I1) :- !, cpp_ext_rewrite(I, Ctx, As, I1).
-cpp_ext_rewrite(comma(A, B), Ctx, [A|As], B1) :- \+ cpp_ext_makes(Ctx, A), ( cpp_ext_rewrite(B, Ctx, As, B1) -> true ; cpp_ext_member(Ctx, B), As = [], B1 = B ).
+cpp_ext_rewrite(comma(A, B), Ctx, [A|As], B1) :- ( cpp_ext_rewrite(B, Ctx, As, B1) -> true ; cpp_ext_member(Ctx, B), As = [], B1 = B ).
 cpp_ext_rewrite(cond(C, A, B), Ctx, [], M) :- cpp_ext_unparen(A, A1), cpp_ext_unparen(B, B1), cpp_ext_member(Ctx, A1), cpp_ext_member(Ctx, B1), cpp_ext_join(A1, B1, X, Y, cond(C, X, Y), M), cpp_ext_class(Ctx, X, K), cpp_ext_class(Ctx, Y, K).
 cpp_ext_rewrite(ccast(static, rref(_, T), X), Ctx, [], X1) :- cpp_ext_unparen(X, X1), cpp_ext_member(Ctx, X1), catch(( cpp_unevaluated(cpp_expr(Ctx, X1, X2)), ccl_type_of(X2, T1), cpp_type(T, T2), cpp_same_type(T1, T2) ), _, fail).
 cpp_ext_unparen(paren(X), Y) :- !, cpp_ext_unparen(X, Y).
@@ -2565,8 +2563,6 @@ cpp_ext_member(Ctx, member(X, F)) :- atom(F), cpp_ext_unparen(X, Y), ( Y = membe
 cpp_ext_class(Ctx, X, C) :- nonvar(X), ( X = call(_, _) ; X = braced_temp(_) ; X = ccast(functional, _, _) ), catch(( cpp_unevaluated(cpp_expr(Ctx, X, X1)), \+ cpp_lvalue(X1), \+ cpp_xvalue_object(X1), cpp_class_of_type_of(X1, C), cpp_dtor(C, _) ), _, fail), !.
 cpp_ext_join(member(X, F), member(Y, F), X1, Y1, B, member(M, F)) :- !, cpp_ext_unparen(X, X2), cpp_ext_unparen(Y, Y2), cpp_ext_join(X2, Y2, X1, Y1, B, M).
 cpp_ext_join(X, Y, X, Y, B, B).
-%% ... an operand that makes an object to destroy keeps the comma whole
-cpp_ext_makes(Ctx, A) :- ck_sub_term(X, A), nonvar(X), ( X = call(_, _) ; X = braced_temp(_) ; X = ccast(functional, _, _) ; X = lambda(_, _, _, _) ), cpp_ext_class(Ctx, X, _), !.
 %% the prvalue a reference extends: of a class with a destructor (a class without one leaves nothing to run, and the
 %% lowering's materialized slot lives as long as the function), never an lvalue, a `move' of one or an xvalue call
 cpp_ext_temp(T, I, X, XT, XD) :- ( T = ref(_, _) ; T = rref(_, _) ), cpp_class_of_type_of(I, C), cpp_dtor(C, XD),
@@ -2981,7 +2977,7 @@ cpp_this_are([A|As], P, [B|Bs]) :- cpp_this_is(A, P, B), cpp_this_are(As, P, Bs)
 %% as an array's elements are (cpp_elems_unwind/8): `struct H { A a; B b; }; H h{A(2), B(3)};' over a B whose constructor throws left the A
 %% built, with no word. Each member with a destructor is followed by its destruction as a cleanup that only the unwinding runs, where what
 %% follows calls something, and the members' construction is a block of its own then
-cpp_agg_inits(Data, Es, Defs, Obj, L, Inits) :- cpp_with_unwind(no, cpp_agg_inits_(Data, Es, Defs, Obj, L, Is)), ( memberchk(eh_cleanup(_, _), Is) -> Inits = [block(Is)] ; Inits = Is ).
+cpp_agg_inits(Data, Es, Defs, Obj, L, Inits) :- cpp_agg_inits_(Data, Es, Defs, Obj, L, Is), ( memberchk(eh_cleanup(_, _), Is) -> Inits = [block(Is)] ; Inits = Is ).
 cpp_agg_next(MT, M, Ds, Es, Defs, Obj, L, Inits) :- cpp_agg_inits_(Ds, Es, Defs, Obj, L, Is),
     ( Is \== [], cpp_member_dtor(MT, member(Obj, M), L, Ss), Ss \== [], ck_sub_term(X, Is), nonvar(X), X = call(F, _), F \== id(memset), F \== id(memcpy) -> Inits = [eh_cleanup(L, block(Ss))|Is] ; Inits = Is ), !.
 cpp_agg_inits_([], [E|_], _, Obj, _, _) :- nb_getval('$cpp_in_lib', no), E \== '$no_item', catch(( ccl_type_of(Obj, OT), cpp_class_of_type(OT, OC) ), _, fail), !, ( '$cpp_union'(OC) -> K = union ; K = struct ), cpp_refuse_prog(excess_elements(K)).   % ... and more items than an aggregate's members take (1.6.214): the rest was dropped, with no word
@@ -3145,7 +3141,7 @@ cpp_member_from(MT, Place, E, L, [S|Rest], Rest) :- cpp_class_of_type(MT, MC), (
     ;   cpp_no_item_ctor(L, MT, MC, E) ).
 cpp_member_from(MT, Place, E0, L, Inits, Rest) :- ccl_resolve_type(MT, arr(B, ET)), !, ( E0 = move(E) -> true ; E = E0 ),
     (   ( cpp_elem_class(ET, EC), ( cpp_has_ctors(EC) -> true ; cpp_agg_member_constructs(EC) ) ; nb_current('$cpp_memberwise', yes), cpp_holds_owners(ET) )                                                   % an array of objects: element by element, through their constructors
-    ->  cpp_array_bound_n(arr(B, ET), N), N1 is N - 1, ( nb_getval('$cpp_in_lib', no), \+ nb_current('$cpp_unwinds', yes), cpp_elem_class(ET, EC), cpp_dtor(EC, _) -> cpp_with_unwind(yes, cpp_array_elems(0, N1, ET, Place, E0, L, Ss, [])), Inits = [block(Ss)|Rest] ; cpp_array_elems(0, N1, ET, Place, E0, L, Inits, Rest) )
+    ->  cpp_array_bound_n(arr(B, ET), N), N1 is N - 1, cpp_array_elems(0, N1, ET, Place, E0, L, Inits, Rest)
     ;   Inits = [expr(L, call(id(memcpy), [addr(Place), addr(E), sizeof_type(MT)]))|Rest] ).
 cpp_member_from(MT, Place, E0, L, [expr(L, assign('=', P1, Src))|Rest], Rest) :- nb_current('$cpp_memberwise', yes), E0 \= init(_), ( E0 = move(E) -> Kind = move ; E = E0, Kind = copy ), cpp_instance_src(Kind, MT, E, Src), !, cpp_init_place(MT, Place, P1).   % an array's element that is an instance's object, in its class's implicit copy or move (1.6.214)
 cpp_member_from(MT, Place, E0, L, [expr(L, bind_ref(Place, E))|Rest], Rest) :- ( MT = ref(_, _) ; MT = rref(_, _) ), !, ( E0 = init([item(_, E1)]) -> E = E1 ; E = E0 ).   % A REFERENCE MEMBER IS BOUND, never assigned (0.61's rule, here for an aggregate's member: a closure's reference capture); an rvalue reference member too (1.6.133): `int &&rr = 6;' in an aggregate was assigned through the member's garbage

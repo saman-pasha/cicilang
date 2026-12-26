@@ -569,7 +569,7 @@ ck_cl_covers(B, Ps) :- ck_sub_term(X, B), nonvar(X), X = switch(_, _, _), !, fin
 ck_cl_pruned_ends(B, Ps) :- ck_cl_prune(B, [], B1), B1 \== B, ( ck_cl_covers(B1, Ps) -> true ; ir_cfg_ends(B1) -> true ; ir_clang_rules(ck_cl_ends(B1)) -> true ; \+ ( ck_sub_term(X, B1), nonvar(X), ( X = return(_) ; X = return(_, _) ; X = expr(_, E), catch(ck_noreturn_call(E), _, fail) ) ), nb_setval('$ck_live_return', no), fail ).   % the word of no path, where the branch that returned is gone
 ck_cl_prune(block(Is), Env, block(Js)) :- is_list(Is), !, ck_cl_prune_list(Is, Env, Js).
 ck_cl_prune(if(L, C, T, E), Env, S) :- !, ck_cl_named(C, Env, C1), ck_cl_prune(T, Env, T1), ( E == none -> E1 = none ; ck_cl_prune(E, Env, E1) ),
-    (   ck_cl_const(C1, V), ( V =\= 0 -> Out = E, S0 = T1 ; Out = T, ( E1 == none -> S0 = block([]) ; S0 = E1 ) ), \+ ck_inner_label(Out) -> S = S0 ; S = if(L, C1, T1, E1) ).
+    (   ck_cl_const(C1, V), ( V =\= 0 -> Out = E, S0 = T1 ; Out = T, ( E1 == none -> S0 = block([]) ; S0 = E1 ) ) -> S = S0 ; S = if(L, C1, T1, E1) ).
 ck_cl_prune(while(L, C, B), Env, while(L, C1, B1)) :- !, ck_cl_valued(C, Env, C1), ck_cl_prune(B, Env, B1).
 ck_cl_prune(do(L, B, C), Env, do(L, B1, C1)) :- !, ck_cl_valued(C, Env, C1), ck_cl_prune(B, Env, B1).
 ck_cl_prune(for(L, I, C, St, B), Env, for(L, I, C1, St, B1)) :- !, ( I = decl(Bs, Vs) -> ck_cl_consts(Bs, Vs, Env, Env1) ; Env1 = Env ), ( C == none -> C1 = none ; ck_cl_valued(C, Env1, C1) ), ck_cl_prune(B, Env1, B1).

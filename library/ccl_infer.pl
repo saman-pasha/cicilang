@@ -1573,8 +1573,8 @@ ccl_cond_type(A, B, AT0, BT0, T) :- ccl_cond_decay(AT0, BT0, AT, BT),
     ;   AT \== unknown -> T = AT ; T = BT ).
 %% C++'S CONDITIONAL OF TWO PLACES OF ONE TYPE, OF WHICH ONE IS CONST OR VOLATILE, IS A PLACE OF BOTH'S QUALIFIERS ([expr.cond]/4.1; 1.6.247): `f(c ? s : cs)' over a
 %% `const S cs' was `f(S &)', which wrote the const object, with no word, and `auto &r = c ? i : ci;' was refused
-ccl_cond_cv(A, B, AT0, BT0, base(Q, S)) :- ccl_unref(AT0, base(QA, S)), ccl_unref(BT0, base(QB, S1)), S == S1, is_list(QA), is_list(QB), ccl_cv_union(QA, QB, Q), \+ ( Q == QA, Q == QB ), ccl_cond_place(A), ccl_cond_place(B).
-ccl_cond_place(X) :- ( X = id(_) ; X = member(_, _) ; X = arrow(_, _) ; X = deref(_) ; X = index(_, _) ), !.   % (the read, which types an `auto &', has no tables of the desugaring yet)
+ccl_cond_cv(A, B, AT0, BT0, base(Q, S)) :- ccl_unref(AT0, base(QA, S)), ccl_unref(BT0, base(QB, S1)), S == S1, is_list(QA), is_list(QB), ccl_cv_union(QA, QB, Q), Q \== [], ccl_cond_place(A), ccl_cond_place(B).
+ccl_cond_place(X) :- ( X = member(_, _) ; X = arrow(_, _) ; X = deref(_) ; X = index(_, _) ), !.   % (the read, which types an `auto &', has no tables of the desugaring yet)
 ccl_cond_place(X) :- catch(cpp_lvalue(X), _, fail).
 %% clang's `__builtin_LINE()' and `__builtin_COLUMN()' are an `unsigned int', its `__builtin_FILE()', `__builtin_FILE_NAME()' and
 %% `__builtin_FUNCTION()' a `const char *' (0.201; the desugaring's cpp_srcloc_value/3, the lowering's ir_call/4)

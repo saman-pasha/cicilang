@@ -1,0 +1,1 @@
+extern "C" int printf(const char *, ...); struct T { int v; T(int x) : v(x) {} ~T() { printf("~%d ", v); } }; int g(int k) { if (k > 2) throw k; return k; } void f(int k) { try { g(k); } catch (int a) { T y(a); try { g(a + 1); } catch (int b) { T y(b); try { g(b + 1); } catch (int c) { T y(c); throw; } } } } int main() { try { f(3); } catch (int e) { printf("e%d\n", e); } }

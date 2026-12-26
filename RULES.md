@@ -14535,10 +14535,11 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   [class.temporary]/6; `cpp_ext_rewrite/4`, `cpp_member_hoist/2`): `const T &r = (i, mk(4).b);`, `c ? mk(5).b : mk(6).b`,
   `static_cast<T &&>(mk(9).b)` and `const int &q = mk(16).b.v;` ended the call's value with the statement, and the reference named a
   destroyed object, with no word. The declaration is written as the one whose temporary lives: the comma's left operand a comma
-  statement before it, with its own word, but where that operand makes an object to destroy; the conditional the member of a
-  conditional; the cast its operand. AND THE CLOSURE CALLED IN A REFERENCE'S INITIALIZER IS DESTROYED WITH THE STATEMENT
+  statement before it, with its own word; the conditional the member of a conditional; the cast its operand. A left operand
+  that makes an object to destroy kept the comma whole until 1.6.272, `const T &r = (mk(1), mk(2).t);`, and r named a
+  destroyed object (`lt_c1.cpp`). AND THE CLOSURE CALLED IN A REFERENCE'S INITIALIZER IS DESTROYED WITH THE STATEMENT
   (`cpp_lambda_again/2`): `const T &r = [=] { return a; }();` never destroyed the captured a, since a check of the declaration had
-  walked the lambda first with no list of temporaries. mm_na1.cpp, mm_na2.cpp, mm_nb1.cpp. (1.6.260)
+  walked the lambda first with no list of temporaries. mm_na1.cpp, mm_na2.cpp, mm_nb1.cpp. (1.6.260, 1.6.272)
 
 ## Templates
 - THE TRAITS OF A CLASS WITH NO DEFAULT CONSTRUCTOR OR NO DESTRUCTOR (1.6.196; [meta.unary.prop]/8; `cpp_trait_n/4`,
@@ -18640,6 +18641,16 @@ is in `test/cpp/run/`.
   (`cpp_set_unrelated/2`); two classes made of one value are told apart by nothing. AN ARRAY FOR A POINTER TO A FUNCTION
   is no conversion (`cpp_fnptr_misfit/4`): `fp(ar)` of `int fp(int (*)(int))` and `int (*g)(int) = ar;` were built with
   no word. `ov_s1.cpp`, `ov_a2.cpp` and `ov_f1.cpp` of `test/c/group207/R`. (1.6.271)
+- ... AND THE SETS OF CONSTRUCTORS AND OF MEMBERS (1.6.272, by random sets too). A CONSTRUCTOR TEMPLATE WITH AN ELLIPSIS is
+  one (`cpp_ctor_holding/4`, `cpp_ctor_va_note/2`): `K(1L, 2)` over `template <class T> K(T &&, ...)` was `no matching
+  constructor`, a valid program refused. An array has its rank for a reference to it, so that `K(ar)` over `K(const T
+  &)` and `K(const T *)` is the first's, where it was the second's. Two classes that one value makes are alike through
+  their references as well (`cpp_set_two_classes/3`): `K::f(1L, {})` over `f(C1, const B &)` and `f(const S &, const void
+  *)` is the second's. TWO TEMPLATES ARE ORDERED BY THE PARAMETERS THAT THE CALL HAS ARGUMENTS FOR ([temp.func.order]/5;
+  `cpp_tie_cut/3`): `q(ar)` over `q(T (&)[N])` and `q(T, int = 0)`. A CONDITIONAL OF TWO CONSTANTS KEEPS THEIR CONST
+  (`ccl_cond_cv/5`): `auto &r = y ? z : w;` over two `const int` was `binds_const(r)`, a valid program refused.
+  `ov_s2.cpp`. THE GUARDS THAT THE WHOLE RANKING HAS SUPERSEDED ARE GONE, 31 of 1.6.236 to 1.6.261: no line, no random
+  set and no case written for them told their broken copies from the code. (1.6.272)
 
 ## Lambdas
 
@@ -36455,7 +36466,9 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 - OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 TO 1.6.252 LEAVE: a set with a library's class is ranked by the older
   roads; `F f('c')` of `F(const S &)` and `F(...)`, which ties with F's own move, takes the first; `K k{{1, 2}};` of `K(int, int)`, which clang++ refuses, is built as `K k{1, 2}`; a braced item of a class's list
   that narrows has no `changes value` word beside its error; and `h(q)` over `h(int *)` and `h(double *)` of a class with
-  `template <class T> operator T *()`, ambiguous, takes one.
+  `template <class T> operator T *()`, ambiguous, takes one; `f1({2.5})` over `f1(EC)` and `template <class T> f1(T)`,
+  which makes f1 of its own move, is refused; `f0(2.5)` over `f0(const S &)` and `f0(...)`, ambiguous by f0's own copy
+  through its ellipsis, takes the first; and an instance's `va_start` of a reference has no `-Wvarargs`.
 - VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: `static_cast<S>(cmk(1))` of a `const S cmk(int)` stays const to the
   overloads, and `static_cast<const S>(mk(1))` is not const to them; and a conditional of a const value and a value that is
   not is moved from where clang++ copies it.

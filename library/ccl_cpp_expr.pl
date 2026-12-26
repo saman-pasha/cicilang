@@ -2649,7 +2649,7 @@ cpp_braced_lvalue(PT0, X) :- nonvar(X), X \= init(_), nb_getval('$cpp_in_lib', n
 %% fitted, with no word, and a list that no parameter takes was taken. cpp_lists_ranked(+F, +As, -V): best(Ps), tie(Pss) or none; it fails where a parameter's rank is not told -- a library's
 %% class, an array, a nested list -- or a template of the name holds, and the older roads stand
 cpp_lists_ranked(F, As, V) :- nb_getval('$cpp_in_lib', no), ( once(catch('$cpp_fn'(F, _, _, _, _), _, fail)) -> cpp_fn_ready(F), cpp_fn_of_program(F) ; cpp_tmpls_several(F) ), length(As, N),
-    ( ( \+ catch(cpp_template(F, _, _), _, fail) ; cpp_std_unseen(F, As) ) -> Ts = [] ; cpp_lib_origin(F, yes) -> throw(cpp_list_unranked) ; cpp_held_quietly(F, [], As, Hs), cpp_list_held(Hs, As, Ts) ),
+    ( ( \+ catch(cpp_template(F, _, _), _, fail) ; cpp_std_unseen(F, As) ) -> Ts = [] ; cpp_lib_origin(F, yes) -> throw(cpp_list_unranked) ; cpp_held_quietly(F, [], As, Hs), cpp_list_held(Hs, Ts) ),
     findall(C, ( '$cpp_fn'(F, _, C, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, C), cpp_fn_arity_fits(C, O, N), \+ cpp_raw_params(C) ), Cs0), cpp_seen_cands(F, Cs0, Cs1), \+ ( member(Pe, Cs1), ccl_enif_of(Pe, _) ), cpp_lists_once(Cs1, [], Cs),
     findall(c(plain, P), member(P, Cs), Ps), append(Ps, Ts, Cands), cpp_lists_pick(Cands, As, V).
 %% (a set that the library's templates are in, `std::cout << " "' beside a program's `operator<<(std::ostream &, const P &)', goes by the older roads, 1.6.257)
@@ -2660,9 +2660,9 @@ cpp_listed_arg(As) :- member(A, As), nonvar(A), A = init(_), !.
 cpp_ell_set(F, As) :- nb_getval('$cpp_in_lib', no), As = [_|_], catch('$cpp_fn'(F, _, Ps, _, _), _, fail), !, once(( catch('$cpp_fn'(F, _, Qs, _, _), _, fail), Qs \== Ps ; catch(cpp_template(F, _, _), _, fail) )).
 %% ... and a set of the program's templates alone (1.6.271): `f(i, i)' over `f(T &, C1)' and `f(T &&, Vt<int>)', which nothing orders, called the first with no word
 cpp_ell_set(F, As) :- nb_getval('$cpp_in_lib', no), As = [_|_], cpp_tmpls_several(F).
-cpp_tmpls_several(F) :- \+ catch('$cpp_fn'(F, _, _, _, _), _, fail), \+ cpp_lib_origin(F, yes), findall(x, ( catch(cpp_template(F, _, I), _, fail), cpp_fn_item(I, _) ), [_, _|_]).
+cpp_tmpls_several(F) :- \+ catch('$cpp_fn'(F, _, _, _, _), _, fail), \+ cpp_lib_origin(F, yes), findall(I, ( catch(cpp_template(F, _, I), _, fail), cpp_fn_item(I, _) ), Is), Is = [_, _|_], \+ ( member(I1, Is), cpp_tie_ps(I1, Ps), ccl_enif_of(Ps, _) ).
 %% ... the templates that hold, each with its instance's parameters (1.6.250): `f({1}, true)' over `f(const S &, U &&)' and `f(int, int &&)', each better at an argument, was the second's with no word
-cpp_list_held(Hs, As, Ts) :- findall(H, ( member(H, Hs), \+ cpp_list_undeduced(H, As) ), Hs1), cpp_defined_first(Hs1, Hs2), maplist(cpp_list_inst, Hs2, Ts).   % (a template declared and then defined is one, 1.6.253)
+cpp_list_held(Hs, Ts) :- cpp_defined_first(Hs, Hs2), maplist(cpp_list_inst, Hs2, Ts).   % (a template declared and then defined is one, 1.6.253)
 cpp_list_inst(H, c(H, Ps)) :- cpp_tie_fn(H, h(_, _, F, B, _)), cpp_tie_ps(F, Ps0), cpp_subst(Ps0, B, Ps).
 %% the best of the candidates c(Who, Ps), Who `plain' or a template's: none, best(C), or tie(Cs) of those that no other beats
 cpp_lists_pick(Cands, As, V) :- maplist(cpp_list_cand(As), Cands, Rs), findall(C-R, ( member(C-R, Rs), \+ memberchk(r(_, _, bad), R) ), Vs),
@@ -2670,10 +2670,11 @@ cpp_lists_pick(Cands, As, V) :- maplist(cpp_list_cand(As), Cands, Rs), findall(C
 cpp_list_cand(As, c(W, Ps), c(W, Ps)-R) :- cpp_list_vector(As, Ps, R).
 %% ... better at one argument and worse at none, else of two alike the plain one, or the more special of two templates; where a pair is not told, the whole question fails
 cpp_list_wins(_-R1, _-R2) :- nth0(I, R1, r(T1, A, plain)), cpp_string_literal(A, _), nth0(I, R2, r(T2, _, _)), ( cpp_lit_unconst(T1) -> B1 = yes ; B1 = no ), ( cpp_lit_unconst(T2) -> B2 = yes ; B2 = no ), B1 \== B2, !, B2 == yes.   % ... a literal for a pointer to what is not const loses, whatever the other arguments (clang's IsIllFormedConversion; 1.6.256)
-cpp_list_wins(c(W1, _)-R1, c(W2, _)-R2) :- cpp_list_cmps(R1, R2, Cs), \+ memberchk(worse, Cs), ( memberchk(better, Cs) -> true ; atom(W1) -> compound(W2) ; compound(W2), cpp_tie_fn(W1, H1), cpp_tie_fn(W2, H2), cpp_fn_beats(H1, H2) ).
+cpp_list_wins(c(W1, _)-R1, c(W2, _)-R2) :- cpp_list_cmps(R1, R2, Cs), \+ memberchk(worse, Cs), ( memberchk(better, Cs) -> true ; atom(W1) -> compound(W2) ; compound(W2), cpp_tie_fn(W1, H10), cpp_tie_fn(W2, H20), length(R1, N), cpp_tie_cut(N, H10, H1), cpp_tie_cut(N, H20, H2), cpp_fn_beats(H1, H2) ).
+%% ... by the parameters that the call has arguments for ([temp.func.order]/5; 1.6.272): `f(a)' over `f(T (&)[N])' and `f(T, int = 0)'
+cpp_tie_cut(N, h(A, TPs, F, B, C), h(A, TPs, F1, B, C)) :- F = function(L, S, R, M, Ps, V, Bd), length(P1, N), append(P1, [_|_], Ps), !, F1 = function(L, S, R, M, P1, V, Bd).
+cpp_tie_cut(_, H, H).
 cpp_lit_unconst(T0) :- T0 \== none, cpp_type_or_self(T0, T1), ccl_unref(T1, T2), catch(ccl_resolve_type(T2, ptr(_, P)), _, fail), \+ cpp_type_const(P).
-%% ... a template of which a list's parameter names a type to deduce that no list gives ([temp.deduct.call]/1: an array's or an initializer_list's alone), or is a reference to what is not const
-cpp_list_undeduced(h(_, TPs, F, _, _), As) :- cpp_tie_ps(F, Ps), nth0(I, As, A), nonvar(A), A = init(_), nth0(I, Ps, P), cpp_param_type_of(P, T), ( T = ref(_, X), \+ cpp_list_const(X) -> true ; member(TP, TPs), cpp_tparam_in([TP], T), \+ ( nth0(J, As, B), J \== I, \+ ( nonvar(B), B = init(_) ), nth0(J, Ps, Q), cpp_param_type_of(Q, U), cpp_tparam_in([TP], U) ), ccl_unref(T, T1), \+ T1 = arr(_, _), \+ ( T1 = base(_, [typedef(tmpl(N, _))]), ck_sub_term(N1, N), N1 == initializer_list ) ), !.
 cpp_lists_once([], _, []).
 cpp_lists_once([C|Cs], Seen, Ds) :- ( member(X, Seen), ( cpp_same_params(X, C) -> true ; cpp_params_key(X, K), cpp_params_key(C, K) ) -> Ds = Ds1 ; Ds = [C|Ds1] ), cpp_lists_once(Cs, [C|Seen], Ds1).
 cpp_lists_call(none, F, As, _) :- cpp_refuse_nofn(F, As).
@@ -2686,7 +2687,7 @@ cpp_lists_tie_notes(F, Ts, As, Ns) :- findall((R-L)-N, ( member(c(H, Ps), Ts), (
     keysort(Ks0, Ks), findall(N, member(_-N, Ks), Ns).
 cpp_list_vector([], _, []) :- !.
 cpp_list_vector([A|As], [], [r(none, A, ell)|Rs]) :- !, cpp_list_vector(As, [], Rs).   % ... an ellipsis's
-cpp_list_vector([A|As], [P0|Ps], [r(T1, A, K)|Rs]) :- cpp_list_param(P0, P, T), ( nonvar(A), A = init(Is) -> once(cpp_list_rank(T, Is, K0)), ( K0 = elem(T1, K) -> true ; T1 = T, K = K0 ) ; T1 = T, ( ( cpp_cand_misfits([A], [P]) ; cpp_list_const_arg(T, A) ) -> ( cpp_list_lib_type(T) -> throw(cpp_list_unranked) ; K = bad ) ; K = plain ) ), cpp_list_vector(As, Ps, Rs).
+cpp_list_vector([A|As], [P0|Ps], [r(T1, A, K)|Rs]) :- cpp_list_param(P0, P, T), ( nonvar(A), A = init(Is) -> once(cpp_list_rank(T, Is, K0)), ( K0 = elem(T1, K) -> true ; T1 = T, K = K0 ) ; T1 = T, ( ( cpp_cand_misfits([A], [P]) ; cpp_list_const_arg(T, A) ) -> K = bad ; K = plain ) ), cpp_list_vector(As, Ps, Rs).
 %% ... a member's parameter in its own class's words (1.6.257): `f(b)' over `int f(List<char>)' and `int f(List<value_type>)' found no member since 1.6.252
 cpp_list_param(P, param(T, none), T) :- ccl_global('$cpp_caller', caller(_), none), cpp_param_type_of(P, T0), catch(cpp_type(T0, T), _, fail), !.
 cpp_list_param(P, P, T) :- cpp_param_type_of(P, T).
@@ -2694,8 +2695,6 @@ cpp_list_param(P, P, T) :- cpp_param_type_of(P, T).
 cpp_list_const_arg(T0, A) :- cpp_type_or_self(T0, T), ( T = ref(_, X) ; T = rref(_, X) ), \+ cpp_list_const(X), \+ cpp_set_unrelated(X, A), ( catch(cpp_const_xvalue(A, _), _, fail) -> true ; cpp_arg_lvalue(A), catch(cpp_arg_type(A, T1), _, fail), T1 \== unknown, ccl_unref(T1, T2), cpp_top_const(T2) ), !.
 %% ... of a class that the argument's type is not: a value is made of the constant (1.6.271), `b(ci)' over `b(const S &)' and `b(S &&)'
 cpp_set_unrelated(X, A) :- cpp_set_class(X, _), catch(cpp_arg_type(A, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), \+ cpp_set_class(T, _).
-%% ... a library's class, or a template-id that stands for one, whose misfit the program's test does not tell: the older roads' (1.6.252)
-cpp_list_lib_type(T0) :- ccl_unref(T0, T), ( catch(cpp_class_of_type(T, C), _, fail) -> cpp_lib_class(C) ; T = base(_, [typedef(X)]), compound(X) ), !.
 cpp_list_cmps([], [], []).
 cpp_list_cmps([R|Rs], [Q|Qs], [C|Cs]) :- ( cpp_list_cmp(R, Q, C) -> true ; throw(cpp_list_unranked) ), cpp_list_cmps(Rs, Qs, Cs).
 cpp_list_cmp(r(_, _, K), r(_, _, K1), C) :- ( K == ell ; K1 == ell ), !, ( K == K1 -> C = same ; K == ell -> C = worse ; C = better ).
@@ -3149,7 +3148,7 @@ cpp_type_misfit_pair(PT0, A) :- cpp_param_ref(PT0, PT), ccl_resolve_type(PT, ptr
     ccl_resolve_type(AT1, RA), ccl_resolve_type(P0, P), cpp_fnptr_misfit(P, RA, A, _), !.                                                  % `h(v)' of `int h(void (*)())'
 cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), nonvar(A), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), catch(( ccl_resolve_type(PT, RP), ( cpp_enum_place(RP, EA) -> true ; ccl_nullptr_type(RP) ),   % ... A NUMBER FOR AN ENUMERATION, A FLOATING
     cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, RA) ), _, fail), ( nonvar(EA) -> cpp_enum_misfit(A, RA, EA, AT1, _) ; \+ cpp_null_arg(A), ( ccl_is_arith(RA) ; RA = ptr(_, _) ; RA = arr(_, _) ; RA = fn(_, _, _) ; cpp_enum_place(RA, _) ) ), !.   % ONE TOO, AND WHAT IS NO NULL POINTER FOR A nullptr_t (1.6.247)
-cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), cpp_scoped_unmet(PT, A), !.   % ... A SCOPED ENUMERATION FOR A NUMBER (1.6.214)
+cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_param_ref(PT0, PT), cpp_scoped_unmet(PT, A), !.   % ... A SCOPED ENUMERATION FOR A NUMBER (1.6.214)
 cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_param_ref(PT0, PT1), ccl_unref(PT1, PT), catch(( ccl_resolve_type(PT, RA), cpp_arg_type(A, AT), AT \== unknown, ccl_unref(AT, AT1), ccl_resolve_type(AT1, RB) ), _, fail), ( RA = memptr(_, _, _) ; RB = memptr(_, _, _) ), cpp_memptr_misfit(RA, RB, A, _), !.   % ... A POINTER TO A MEMBER AND ANOTHER TYPE (1.6.214)
 cpp_type_misfit_pair(PT0, A) :- nb_getval('$cpp_in_lib', no), cpp_class_arg_none(PT0, A), !.   % ... A CLASS THAT NONE OF ITS CONSTRUCTORS MAKES OF THE ARGUMENT (1.6.214, cpp_class_arg_none/2)
 cpp_misfit_kinds(RT, RA, AT) :- cpp_scalar_kind(RT), cpp_record_type(AT), \+ ( cpp_class_of_type(AT, C), cpp_converts_out(C) ), !.
@@ -3861,13 +3860,14 @@ cpp_set_cmps([], Qs, [_|As], [R|Rs]) :- !, ( Qs = [_|Qs1] -> R = worse ; R = sam
 cpp_set_cmps([_|Ps], [], [_|As], [better|Rs]) :- !, cpp_set_cmps(Ps, [], As, Rs).
 cpp_set_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param(PT, _, _) ), !, ( Q = param(QT, _) ; Q = param(QT, _, _) ), !, cpp_set_cmp(PT, QT, A, R), cpp_set_cmps(Ps, Qs, As, Rs).
 cpp_set_cmp(PT, QT, A, R) :- cpp_set_rank(PT, A, K1), cpp_set_rank(QT, A, K2),
-    ( K1 < K2 -> R = better ; K1 > K2 -> R = worse ; K1 =:= 4 -> cpp_param_core(PT, X), cpp_param_core(QT, Y), ( X == Y -> cpp_set_made_ref(PT, QT, A, R) ; cpp_set_two_classes(PT, QT, A) -> R = same ; cpp_arith_arg(A, A1), A1 \== A, \+ cpp_class_of_type(PT, _), \+ cpp_class_of_type(QT, _), cpp_set_cmp(PT, QT, A1, R) )   % ... by what its class's one function gives (1.6.250; [over.ics.rank]/3.3)
+    ( K1 < K2 -> R = better ; K1 > K2 -> R = worse ; K1 =:= 4 -> cpp_param_core(PT, X), cpp_param_core(QT, Y), ( ( X == Y ; cpp_set_one_class(PT, QT) ) -> cpp_set_made_ref(PT, QT, A, R) ; cpp_set_two_classes(PT, QT, A) -> R = same ; cpp_arith_arg(A, A1), A1 \== A, \+ cpp_class_of_type(PT, _), \+ cpp_class_of_type(QT, _), cpp_set_cmp(PT, QT, A1, R) )   % ... by what its class's one function gives (1.6.250; [over.ics.rank]/3.3)
     ; cpp_ics_cmp(PT, QT, A, R0), ( R0 \== same -> R = R0 ; cpp_set_quals(PT, A, N1), cpp_set_quals(QT, A, N2), ( N1 < N2 -> R = better ; N1 > N2 -> R = worse ; cpp_list_refs(PT, QT, R) ) ) ).   % (two references to one temporary's type: the rvalue's, 1.6.252)
 %% ... two of one class that the argument makes a value of (1.6.271; [over.ics.rank]/3.3, /3.2.3): the rvalue's reference binds it better, `b(ci)' over `b(const S &)' and `b(S &&)'
 cpp_set_made_ref(PT, QT, A, R) :- \+ catch(cpp_class_of_type_of(A, _), _, fail), cpp_set_refkind(PT, K1), cpp_set_refkind(QT, K2), !, ( K1 == rref, K2 == lref -> R = better ; K1 == lref, K2 == rref -> R = worse ; R = same ).
 cpp_set_made_ref(_, _, _, same).
+cpp_set_one_class(PT, QT) :- ccl_unref(PT, P), cpp_set_class(P, C), ccl_unref(QT, Q), cpp_set_class(Q, D), C == D, !.
 %% ... two classes, each made of a value that is no class's, are told apart by nothing: `d(i, i)' over `d(T &, C1)' and `d(T &&, Vt<int>)' is ambiguous
-cpp_set_two_classes(PT, QT, A) :- cpp_set_unrelated(PT, A), cpp_set_unrelated(QT, A).
+cpp_set_two_classes(PT, QT, A) :- ccl_unref(PT, P), ccl_unref(QT, Q), cpp_set_unrelated(P, A), cpp_set_unrelated(Q, A).
 cpp_set_refkind(T0, K) :- cpp_type_or_self(T0, T), ( T = rref(_, _) -> K = rref ; T = ref(_, _) -> K = lref ; K = val ).
 %% the qualifiers that a pointer's conversion adds, and a pointer's to bool the last of its rank
 cpp_set_quals(T, A, N) :- cpp_type_or_self(T, T1), ccl_unref(T1, T2), cpp_arg_type(A, AT0), ccl_unref(AT0, AT1), ( catch(ccl_resolve_type(AT1, arr(_, E)), _, fail), \+ catch(ccl_resolve_type(T2, arr(_, _)), _, fail) -> AT2 = ptr([], E) ; AT2 = AT1 ), cpp_quals_flat(T2, AT2, T3, AT),   % (an array as the pointer that it gives, 1.6.254)
@@ -3885,7 +3885,7 @@ cpp_set_rank_(T, AT, _, _, _, K) :- cpp_set_class(T, C), !, ( cpp_set_class(AT, 
 cpp_set_rank_(_, AT, RT, RA, _, K) :- cpp_set_class(AT, _), !, \+ cpp_bare_type(RT, RA), K = 4.
 cpp_set_rank_(_, _, ptr(_, P), RA, A, K) :- !, ( cpp_null_constant(A) -> K = 3 ; RA = fn(_, _, _) -> K = 1 ; ( RA = ptr(_, E) ; RA = arr(_, E) ) -> cpp_strip_quals(P, _, P0), cpp_strip_quals(E, _, E0), cpp_type_key(P0, K1), cpp_type_key(E0, K2), ( K1 == K2 -> K = 1 ; K = 3 ) ).
 cpp_set_rank_(_, _, RT, RA, A, K) :- ccl_nullptr_type(RT), !, ( ccl_nullptr_type(RA) -> K = 1 ; cpp_null_constant(A), K = 3 ).
-cpp_set_rank_(_, _, arr(_, _), arr(_, _), _, _) :- !, fail.   % (whose bounds the older roads read, 1.6.255)
+cpp_set_rank_(_, _, arr(N, E), arr(M, F), _, K) :- !, catch(( ccl_const_eval(N, NV), ccl_const_eval(M, MV) ), _, fail), NV =:= MV, cpp_strip_quals(E, _, E0), cpp_strip_quals(F, _, F0), cpp_type_key(E0, K1), cpp_type_key(F0, K2), K1 == K2, K = 1.   % (whose bounds the older roads read, 1.6.255)
 cpp_set_rank_(_, _, base(_, [enum(E1, _)]), base(_, [enum(E2, _)]), _, K) :- E1 \== anon, !, E1 == E2, K = 1.   % (an enumeration that its object's declaration defines, 1.6.255)
 cpp_set_rank_(T, AT, RT, RA, _, K) :- cpp_bare_type(RT, B1), cpp_bare_type(RA, B2), ( B1 == B2 -> K = 1 ; ccl_is_arith(RT), ( ccl_is_arith(RA) -> ( cpp_promotes_to_underlying(AT, T) -> K = 1.5 ; cpp_promotes_to(AT, T) -> K = 2 ; K = 3 ) ; RA = ptr(_, _), K = 3 ) ).
 %% ... a class or a plain struct, whose derived class's value ranks as a class's does (1.6.254)
@@ -4453,7 +4453,6 @@ cpp_static_object(member(X, M)) :- cpp_static_object(X), \+ cpp_member_is_ref(X,
 cpp_static_object(stmt_expr(block(Is))) :- append(_, [expr(_, id(N))], Is), atom(N), sub_atom(N, 0, _, _, '$tmp'), cpp_static_object(id(N)).   % a temporary made where it stands (1.6.214): `X(5).c()' of a virtual c, and `X(y).c()', made the object twice and destroyed one
 %% ... NOR A REFERENCE MEMBER OF ONE (1.6.214; [class.virtual]/1): `h.v.f()' over `struct H { V &v; } h{w};' and an overrider in W called
 %% V's own f, with no word
-cpp_member_is_ref(X, M) :- nonvar(X), ( X = move(Y) ; X = call(scoped(_, move), [Y]) ), !, cpp_member_is_ref(Y, M).   % (a moved object's as written, 1.6.246)
 cpp_member_is_ref(X, M) :- atom(M), ( catch(cpp_class_of_type_of(X, C), _, fail), cpp_class_l(C, cls(_, Data, _, _, _)), memberchk(member(T, M, _), Data) -> true ; catch(ccl_type_of(X, XT), _, fail), XT \== unknown, ccl_unref(XT, XT1), catch(ccl_members_of(XT1, Ms), _, fail), memberchk(member(T, M, _), Ms) ),
     nonvar(T), ( T = ref(_, _) ; T = rref(_, _) ), !.
 %% A METHOD THAT ANOTHER PATH OVERRIDES ([class.member.lookup]/6: the override in a class derived from the base dominates it): a call on a
@@ -5649,6 +5648,5 @@ cpp_tmpl_call(F, As, E) :-
     ;   nb_getval('$cpp_fn_refusal', W5), W5 = empty_fold(_), nb_getval('$cpp_fn_refusal_at', H5), H5 = where(_, line(L5)), integer(L5), L5 > 0 -> throw(error(not_lowered(W5), H5))   % the body's own line (1.6.214)
     ;   nb_getval('$cpp_fn_refusal', W0), W0 = instance_refused(_, _) -> ( cpp_site_refused(W0, L0) -> cpp_refuse(L0, W0) ; cpp_refuse(0, W0) )        % a template HELD and its body refused: no plain overload stands in for it; a site's words at the body's line (1.6.67)
     ;   nb_getval('$cpp_fn_refusal', W2), W2 = deleted_call(_, _, _) -> cpp_refuse_prog(W2)            % a DELETED template or specialization chosen (0.258): no plain overload stands in for it either, and the call's line is the refusal's
-    ;   nb_getval('$cpp_in_lib', no), nb_getval('$cpp_fn_refusal', W3), W3 = with_notes(ambiguous_call(F3), _), F3 == F, ( \+ ( cpp_fn_best(F, As, _, _), \+ cpp_no_overload_fits(F, As) ) -> true ; catch(cpp_set_ranked([F], As, V3), _, fail), V3 = tmpl(_) ) -> cpp_refuse_prog(W3)   % two templates that nothing orders, and no plain function that fits as well (1.6.247)
     ;   cpp_fn_best(F, As, Ps, D) -> ( cpp_no_overload_fits(F, As) -> cpp_refuse_nofn(F, As) ; cpp_free_call(F, Ps, D, As, E) )                                % no template held: the plain overloads of the name, ONE overload set with them
     ;   nb_getval('$cpp_fn_refusal', W1), ( W1 == none -> ( cpp_prog_unmatched(F, no_matching_template(F)) -> cpp_refuse_prog(no_matching_call(F)) ; cpp_refuse(0, no_matching_template(F)) ) ; W1 = no_matching_call(_) -> cpp_refuse_prog(W1) ; ( W1 == argument_mismatch ; cpp_prog_undeduced(F, W1) ), nb_getval('$cpp_in_lib', no) -> cpp_refuse_nofn(F, As) ; cpp_refuse(0, W1) ) ).   % a template's misfit by its count at the call's line (1.6.26), and by an argument that its parameter takes not (1.6.56): it was `not lowered yet: argument_mismatch'

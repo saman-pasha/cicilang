@@ -255,7 +255,7 @@ cpp_param_accepts(PT, init(Items)) :- cpp_unref_all(PT, PT1), ccl_resolve_type(P
 %% `stmt_expr' outside it -- read as rvalues they were refused from binding `T &' and three fixtures fell.
 %% Only a call whose DECLARED result is an rvalue reference is certain, which is what `std::forward' and
 %% `std::move' are and all the shape needs.
-cpp_param_accepts(PT, A) :- ( cpp_xvalue_call(A) ; cpp_prvalue_call(A) ; nb_getval('$cpp_in_lib', no), A = ccast(_, rref(_, _), _), cpp_xvalue_object(A) ), cpp_ref_lvalue_only(PT), !, fail.   % an rvalue never binds a non-const `T &'
+cpp_param_accepts(PT, A) :- ( cpp_xvalue_call(A) ; cpp_prvalue_call(A) ), cpp_ref_lvalue_only(PT), !, fail.   % an rvalue never binds a non-const `T &'
 cpp_param_accepts(PT, A) :- cpp_ref_lvalue_only(PT), cpp_lvalue(A), cpp_deduce_type(A, AT), ccl_unref(AT, AT1), cpp_top_const(AT1), !, fail.   % ... NOR DOES A CONST LVALUE ([dcl.init.ref]/5; 0.91's other half, 0.99): `kind(T &)' declared before `kind(const T &)' took a `const int' and wrote through it
 %% ... NOR DOES AN LVALUE OF ANOTHER ARITHMETIC TYPE bind a non-const `T &' of an arithmetic T ([dcl.init.ref]/5.1: the types must be reference-related; 0.117): libc++ 18's
 %% `__mul_overflowed(unsigned char, _Tp, unsigned char &)' held for a `uint32_t' lvalue, and its `__r = ...' wrote ONE BYTE of the caller's variable --
@@ -1536,7 +1536,7 @@ cpp_try_ctor(Cands, How, C, As, X, Name) :-
     cpp_ctor_holding(Cands, C, As, Hs0), ( How == copy -> findall(H, ( member(H, Hs0), H = h(_, _, ctor(_, Qs9, _, _, _), B9, _), \+ cpp_explicit_under(C, Qs9, B9) ), Hs) ; Hs = Hs0 ), Hs \== [],
     cpp_ics_left(Hs, As, Hs1), cpp_most_special_ctor(C, Hs1, HB), HB = h(_, TPs, ctor(L, Qs, Ps, Inits, Body), B, _), cpp_subst(ctor(L, Qs, Ps, Inits, Body), B, ctor(_, _, Ps1, Inits1, Body1)), ( X == exact -> length(As, NA), length(PsX, NA), append(PsX, _, Ps1), cpp_as_callee(C, cpp_exact_params(PsX, As)) ; true ),   % asked for its exact parameters alone, it is made where they are, or its body is no part of the program
     ( cpp_lib_class(C) -> true ; cpp_tmpl_tied(ctor(C, How), As, HB, Hs) ), nb_setval('$cpp_copy_init', none), cpp_del_ctmpl(Body, C, L, TPs, B, How, As), cpp_deleted_body_check(Body, ctor, C),   % the fewest conversions, the first declared among equals
-    findall(Q1, ( member(Q, Qs), \+ Q = requires(_), ( Q = noexcept(_) -> cpp_subst(Q, B, Q1) ; Q1 = Q ) ), QsI), cpp_mangle(C, C, Ps1, Name), cpp_trace(ctor_holds(Name)),   % (its conditional noexcept under the instance's own parameters, 1.6.244: `pair(piecewise_construct_t, tuple<A...>, tuple<B...>) noexcept(...)' was noexcept, so `m[k]' over a value whose constructor throws ended the program)
+    findall(Q1, ( member(Q, Qs), \+ Q = requires(_), ( Q = noexcept(_) -> cpp_subst(Q, B, Q1) ; Q1 = Q ) ), QsI), ( cpp_ctor_va_q(Qs) -> cpp_ctor_va_note(C, Ps1) ; true ), cpp_mangle(C, C, Ps1, Name), cpp_trace(ctor_holds(Name)),   % (its conditional noexcept under the instance's own parameters, 1.6.244: `pair(piecewise_construct_t, tuple<A...>, tuple<B...>) noexcept(...)' was noexcept, so `m[k]' over a value whose constructor throws ended the program)
     ( memberchk(noexcept(NxE), QsI), \+ '$cpp_nxdef'(Name, _, _, _) -> assertz('$cpp_nxdef'(Name, C, NxE, Ps1)) ; true ),   % its trailing requires-clause has held (cpp_ctor_holding/4)
         (   cpp_instance_done(Name) -> cpp_unev_off(Name)
         ;   cpp_making(Name) -> true                                    % in progress: the NAME is all a recursive ask needs
@@ -1556,8 +1556,8 @@ cpp_try_ctor(Cands, How, C, As, X, Name) :-
 cpp_ctor_holding([], _, _, []).
 cpp_ctor_holding([_-ctor(_, Qs, _, _, _)|Cs], C, As, Hs) :- nb_current('$cpp_copy_init', C), memberchk(explicit, Qs), !, cpp_ctor_holding(Cs, C, As, Hs).   % `explicit(E)' is asked under the deduced parameters (cpp_try_ctor/6): over the unbound ones `explicit(!is_convertible_v<U, T>)' held, and `W<long> w = 5;' had no constructor
 cpp_ctor_holding([TPs-ctor(L, Qs, Ps, Inits, Body)|Cs], C, As, Hs) :-
-    length(Ps, NP), cpp_trace(ctor_candidate(C, NP, As)), cpp_conv_enter(Saved),
-    (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, ( cpp_own_mt_sig(C, C, cpp_signature_holds(C, TPs, Ps, [], As, B)), cpp_member_tmpl_req(C, Qs, Ps, B) ))), E, ( ( E = error(not_lowered(W), _) -> cpp_trace(member_refused(C, ctor, W)) ; cpp_trace(member_error(C, ctor, E)) ), fail ), B, ground(As))   % IN ITS OWN CLASS, as a member template's is (0.51)
+    length(Ps, NP), cpp_trace(ctor_candidate(C, NP, As)), cpp_conv_enter(Saved), ( cpp_ctor_va_q(Qs) -> V = true ; V = false ),   % (one with an ellipsis too, 1.6.272: `K(1L, 2)' over `template <class T> K(T &&, ...)' was `no matching constructor')
+    (   cpp_candidate_check(cpp_as_callee(C, cpp_with_req_ctx(C, ( cpp_own_mt_sig(C, C, cpp_signature_holds(C, TPs, Ps, V, [], As, B)), cpp_member_tmpl_req(C, Qs, Ps, B) ))), E, ( ( E = error(not_lowered(W), _) -> cpp_trace(member_refused(C, ctor, W)) ; cpp_trace(member_error(C, ctor, E)) ), fail ), B, ground(As))   % IN ITS OWN CLASS, as a member template's is (0.51)
     ->  cpp_conversions(Conv), cpp_conv_leave(Saved), Hs = [h(0, TPs, ctor(L, Qs, Ps, Inits, Body), B, Conv)|Hs1]
     ;   cpp_conv_leave(Saved), cpp_trace(ctor_no(C, NP)), Hs = Hs1 ),
     cpp_ctor_holding(Cs, C, As, Hs1).
