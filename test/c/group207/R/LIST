@@ -517,3 +517,9 @@ mended|r|mm_uwdead.cpp|
 mended|r|mm_nxpiece.cpp|-std=c++20
 mended|r|mm_nxctmpl.cpp|-std=c++20
 mended|r|mm_nxctmpl2.cpp|-std=c++20
+mended|r|mm_condxval.cpp|-std=c++20
+mended|r|mm_refcasttemp.cpp|-std=c++20
+mended|r|mm_refcastbase.cpp|-std=c++20
+mended|r|mm_refcaststatic.cpp|-std=c++20
+mended|r|mm_retcondtemp.cpp|-std=c++20
+mended|r|mm_retcondtemp2.cpp|-std=c++20

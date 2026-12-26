@@ -14240,6 +14240,17 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   call, with no word; `mk(1).dup()(3)` was `no matching function for call to object of type 'T'`, and `(c ? T(37) :
   mk(8)).dup()`, its member and an operator over it `not lowered yet: lvalue(cond(...))`. mm_tmp_tr1.cpp,
   mm_tmp_tr4.cpp, mm_tmp_cn1.cpp, mm_objexpr7.cpp. (1.6.242)
+- A CALL'S VALUE CAST TO A REFERENCE IS A TEMPORARY OF THE STATEMENT (1.6.245; [class.temporary]/4, /6; `cpp_cast_held/3`,
+  `cpp_ref_cast_of/4`): `S a = static_cast<S &&>(mk(3));`, `f((const S &)mk(3))` and the same over a base never destroyed the
+  value, with no word, in every version. A reference that is declared over such a cast keeps the value for its own life: a
+  block's (`cpp_member_ext/7`), a file's and a static local's (`cpp_static_ref/5` gives the value under the cast), an `auto
+  &&`'s too. mm_refcasttemp.cpp, mm_refcastbase.cpp, mm_refcaststatic.cpp. (1.6.245)
+- A CONDITIONAL OF A CALL'S MEMBER AND AN LVALUE IS A PRVALUE (1.6.245; [expr.cond]/4.3; `cpp_glvalue_kind/2`): `c ? mk(1).a : q`
+  makes its value by a move; `cpp_lvalue/1` takes each member as a place, so the arm was copied and a `const S &` to the
+  conditional named an object that was destroyed. mm_condxval.cpp. (1.6.245)
+- A RETURNED CONDITIONAL'S CONDITION ENDS AFTER THE VALUE IS MADE (1.6.245; [stmt.return]/3; `cpp_cond_temps/3`): `return
+  mk(6).ok() ? q : mk(1);` destroyed the condition's object first, since the return is an `if` of two returns. Where the
+  condition makes a temporary, the result is one object, made in place. mm_retcondtemp.cpp, mm_retcondtemp2.cpp. (1.6.245)
 - A MEMBER'S DEFAULT ARGUMENT FOR A REFERENCE IS JUDGED AT THE MEMBER'S LINE, each member's of the class
   ([dcl.fct.default]/5, [dcl.init.ref]/5): `S(int &r = 5) {}` and `int f(double &r = gi);` in one class are two errors
   of clang++, each with its parameter's note, where the first alone was said and its note stood at the class's line
@@ -36061,11 +36072,13 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 
 - WHAT 1.6.196'S REDEFINITIONS AND CLOSURES LEAVE: `<byteswap.h>`'s functions defined again have no note of the previous
   definition, and a call that no closure's conversion function takes has no note of it as a candidate.
-- C: TWO RECORDS OF NO TAG AND NO TYPEDEF THAT HAVE THE SAME MEMBERS ARE ONE TYPE (1.6.214): `struct { int a; } x; struct { int a; } y; x = y;` builds with no word, and a `_Generic` over two such
-  members of a struct takes the first. A typedef's are told apart (`ccl_td_c_tag/4`). In C++ a second name of a namespace's or a class's unnamed enumeration or record has the first's words, `'n::W'`
-  for clang's `'n::X' (aka 'struct W')`, and an enumerator of a block's one is `an lvalue`.
+- C++: a second name of a namespace's or a class's unnamed enumeration or record has the first's words, `'n::W'` for clang's
+  `'n::X' (aka 'struct W')`, an enumerator of a block's one is `an lvalue`, and an object of one unnamed enumeration or record
+  given to one of another is taken with no word.
 ### C++ language
 
+- A REFERENCE OVER A CONDITIONAL OF TWO CASTS TO A REFERENCE (found at 1.6.245): `S &&r = c ? static_cast<S &&>(mk(1)) :
+  static_cast<S &&>(q);` ends the arm's value with the statement; clang++ keeps it for r's life.
 - A CHAINED COMPARISON'S MACRO IN C++ (found by 1.6.205's probe): `NQ(a, b)` over `#define NQ(a, b) (a < b < 3)` is
   clang++'s error with the note `expanded from macro 'NQ'`; the compiler says the error with no note, since C++'s word
   is the reader's candidate (`ccl_chained_cmp/5`), which names a line alone. C's, read from the tokens, has it.
