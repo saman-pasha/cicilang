@@ -8976,7 +8976,7 @@ ir_unwind([], [], _) :- ( ir_uw_shared([], []) -> true ; ir_eh_slots(ES, SS),
 ir_uw_shared(Ts, Fss) :- ( nb_current('$ir_fn', F) -> true ; F = none ), length(Ts, NT), ir_uw_count(Fss, 0, N), atomic_list_concat([F, NT, N], '.', K), ir_uw_path(Fss, P), St = s(P, Ts, Fss),   % (the frames by their ids: two handlers' `y' are two objects of one name)
     ( ccl_nm_get('$ir_pads', K, Es) -> true ; Es = [] ),
     (   member(e(St0, L0), Es), St0 == St -> ir_end(['br label %', L0])
-    ;   ir_label(L), ir_end(['br label %', L]), ir_block(L), ccl_nm_put('$ir_pads', K, [e(St, L)|Es]), fail ).
+    ;   ir_label(L), ir_end(['br label %', L]), ir_block(L), ( nb_current('$ir_dead', yes) -> true ; ccl_nm_put('$ir_pads', K, [e(St, L)|Es]) ), fail ).   % (none of a branch whose code is dropped, 1.6.243: `if (0) { S b(2); g(3); } g(x);' named a block that no text had, `use of undefined value')
 ir_uw_path(Fss, P) :- ( nb_current('$ir_bpath', P0) -> true ; P0 = [] ), length(P0, LP), length(Fss, LF), nb_getval('$ir_defers', D), length(D, LD), K is LD - LF, ( K >= 0, K =< LP -> length(Pre, K), append(Pre, P, P0) ; P = P0 ).
 ir_uw_count([], N, N).
 ir_uw_count([Bs|Fss], N0, N) :- length(Bs, K), N1 is N0 + K, ir_uw_count(Fss, N1, N).

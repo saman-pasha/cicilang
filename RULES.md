@@ -21731,6 +21731,9 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   (`ir_uw_shared/2`); two handlers' `y` have one text and are two objects. Every pad ran all of them itself: a function of 250 objects took 35 s and
   an object file of 848 KB, now 3 s and 30 KB. Held to clang++ over 104 random programs, each with a throw at every one of its calls.
   `test/c/group207/R/mm_uwsame.cpp`; the growth check's `xobjs`. (1.6.237)
+- ... AND A BRANCH WHOSE CODE IS DROPPED HAS NO BLOCK OF THE CHAIN (1.6.243; `ir_uw_shared/2`): `if (1 > 40) { S b(2); g(3); }
+  g(x);` noted the branch's cleanup blocks, whose text is dropped, and a later pad named one: `use of undefined value
+  '%L14'`, right programs refused since 1.6.237. mm_uwdead.cpp. (1.6.243)
 - ONE OF SEVERAL OVERLOADS DECLARED noexcept IS CALLED BY A PLAIN CALL (1.6.196; [except.spec]/5;
   `cpp_nx_note_protos/1`): of `int f(int) noexcept; int f(double);`, which another unit defines, a call of f(int)
   where a destructor waits was an invoke, and clang++'s is a call: the reader's set of such names holds a name alone,
