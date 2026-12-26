@@ -731,3 +731,8 @@ mended|r|ov_s2.cpp|-w
 mended|l|ov_t1.c|
 mended|r|gd_m89.cpp|-std=c++17
 mended|r|lt_c1.cpp|
+mended|r|oe_r1.cpp|
+mended|w|oe_w1.cpp|
+mended|r|cs1.cpp|
+mended|r|ov_r8.cpp|
+mended|w|ov_w9.cpp|

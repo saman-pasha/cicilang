@@ -6212,7 +6212,11 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
 - AN OPAQUE ENUMERATION OF A FIXED TYPE HAS THAT TYPE (1.6.196; C23 6.7.2.2, `enum E : long;`): its fixed type stands
   in its tag's table, `[enum_base(long)]`, and its definition, wherever it stands, before it (`ccl_tag_find/2`); it
   defines nothing, so it may stand again (`ccl_redef_spec/3`). An object of it was an int's, in 1.6.195 too, with no
-  word. (`group196/D` enumopaque.)
+  word. (`group196/D` enumopaque.) AND C++'S, A SCOPED ONE'S AN INT ([dcl.enum]/3, /6; 1.6.273): the reader notes each such
+  declaration of the program (`ccl_enum_opaque/2`), and the first one of an enumeration that the unit defines nowhere is given
+  its type before the desugaring (`cpp_opaque_enums/2`): `enum class T; struct P { std::string s(T); T k; };` was `unknown
+  type name 'T'`, a valid program refused (ZiguratIP's `parser.hpp`). An enumerator of one is `incomplete type 'T' named in
+  nested name specifier`. `oe_r1.cpp`, `oe_w1.cpp`.
 - A RECORD THAT HOLDS ITSELF (1.6.196; C17 6.7.2.1/3): `struct S { struct S x; };` is `field has incomplete type
   'struct S'` with the note `definition of 'struct S' is not complete until the closing '}'` (`dr_en_inside/5`),
   another record's the note of its forward declaration, and in the build that goes on the member is an int
@@ -12618,7 +12622,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   made its prvalue IS that prvalue, which the elisions see (`cpp_cast_made/3`). `castclass.cpp`. (0.201) AND A PRVALUE CAST TO ITS OWN
   CLASS IS THAT PRVALUE (1.6.196; [dcl.init.general]/16.6.1, [class.copy.elision]; `cpp_own_prvalue/2`, in `cpp_cast_made/3` and
   `cpp_temporary/4`): `f(static_cast<R>(get(3)))` over a reference parameter never destroyed the call's object, and `f(R(get(6)))` moved it
-  and destroyed two, each with no word and in every version. `castown1.cpp`. (0.201, 1.6.196)
+  and destroyed two, each with no word and in every version. `castown1.cpp`. A FUNCTION'S CONST VALUE CAST SO IS NOT CONST (1.6.273;
+  `cpp_const_shed/3`): `k(static_cast<S>(cmk(1)))` over `const S cmk(int)` took `k(const T &&)` and `S(cmk(1)).f()` the const `f`,
+  with no word; it is a temporary of the class, which the elisions take for the object that it makes. `cs1.cpp`.
+  (0.201, 1.6.196, 1.6.273)
 - A return of a conditional over class arms returns each arm on its own ([class.copy.elision]; `cpp_stmt_(return)`).
   Why: `value_or` copied the lvalue arm bitwise. (0.82)
 - A class value converts through its conversion operator where a scalar or another class is wanted (`cpp_conv_to`):
@@ -18598,7 +18605,9 @@ is in `test/cpp/run/`.
   brscalar5.cpp, tmplsub3.cpp, delnote2.cpp, incbefore2.cpp, mm_ic1.cpp, mm_ic4.cpp, mm_ic5.cpp. And what the run programs
   showed (1.6.257): a member's parameter is read in its own class's words, `f(List<value_type>)` (`cpp_list_param/3`), and a set
   that the library's templates are in, `std::cout << " "` beside a program's `operator<<(std::ostream &, const P &)`, goes by the
-  older roads. classwords.cpp, stdostream.cpp, mm_jd1.cpp, mm_kh1.cpp. (1.6.252 to 1.6.257)
+  older roads. classwords.cpp, stdostream.cpp, mm_jd1.cpp, mm_kh1.cpp. A string
+  literal is the identity to an array that its characters fit (1.6.273): `f("xy")` over `f(...)`, `f(T)` and `f(T &&)`, which
+  clang finds ambiguous, was the ellipsis's with no word. ov_r8.cpp, ov_w9.cpp. (1.6.252 to 1.6.257, 1.6.273)
 - A BLOCK'S `using std::max;` HIDES THE FILE'S OWN FUNCTIONS OF THE NAME (1.6.257; [basic.scope.block]/2, [namespace.udecl];
   `cpp_block_std/2`, the name noted as `'$usestd'(N)` in the block's scope): `using std::max; max(5, 6)` beside the program's
   `int max(int, int)` called the program's, a wrong value with no word, in every version. An argument of a type of the program's

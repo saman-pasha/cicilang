@@ -589,6 +589,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.270 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the 19 lines of ln_ and inc_, the lines of names and of explicit instantiations and 50 broken copies are right; the lists of areas J, K, P, E, A and B over the step's first state, 0 wrong of 2,654; the growth check's new form partlines ok; the chain did not run; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.271 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the 141 lines of the overload topics and of the last two steps and 11 broken copies are right; 199 random overload sets, 1 wrong and mended after; the lists of the areas over 1.6.270's first state, 2 wrong of 5,900 and mended here; the flow gate's one finding, of 1.6.269, is mended; the chain did not run; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.272 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES the 185 lines of the overload topics and 9 broken copies are right, 35 programs of their own beside clang++; the lists of areas A to K and R over 1.6.271, 2 wrong and mended here; the chain did not run; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.273 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES Probed alone: the item's fixtures against clang 23 and its eight broken copies, each caught; the whole lists, the runs and the flow gate over 1.6.272 on the helpers, 0 wrong of the lists that have answered; the chain runs at the group's end.; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -46096,3 +46097,19 @@ first, whichever stage brought it to main. This stage holds what area gave:
 What was seen of it: PROBES the 185 lines of the overload topics and 9 broken copies are right, 35 programs of their own
 beside clang++; the lists of areas A to K and R over 1.6.271, 2 wrong and mended here; the chain did not run. No gate,
 no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.
+
+## 1.6.273 — the Not done list, a stage
+
+**1.6.273: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. an opaque enumeration's type, a literal's rank for an array and a const value's cast
+
+What was seen of it: PROBES Probed alone: the item's fixtures against clang 23 and its eight broken copies, each caught;
+the whole lists, the runs and the flow gate over 1.6.272 on the helpers, 0 wrong of the lists that have answered; the
+chain runs at the group's end.. No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they
+run once, over the finished list.

@@ -105,6 +105,20 @@ cpp_addr_mark(addr(X0), Y) :- !, cpp_addr_mark(X0, X), ( X0 = scoped(_, _) -> Y 
 cpp_addr_mark(X0, X) :- X0 =.. [F|As0], cpp_addr_marks(As0, As), X =.. [F|As].
 cpp_addr_marks([], []).
 cpp_addr_marks([A0|As0], [A|As]) :- cpp_addr_mark(A0, A), cpp_addr_marks(As0, As).
+%% AN ENUMERATION THAT THE UNIT DECLARES AND NEVER DEFINES IS A COMPLETE TYPE (1.6.273; [dcl.enum]/3, /6: an opaque-enum-declaration): `enum class T; struct P { std::string s(T); T k; };'
+%% was `unknown type name 'T'', a valid program refused -- ZiguratIP's `parser.hpp'. The first declaration is given the underlying type that it names, an int for a scoped one, and no enumerators
+cpp_opaque_enums(Us, Us) :- \+ catch('$ccl_opaque'(_, _), _, fail), !.
+cpp_opaque_enums(Us0, Us) :- findall(N-B, ( '$ccl_opaque'(N, B), \+ ( ck_sub_term(E, Us0), nonvar(E), ( E = enum_class(N1, Es) ; E = enum(N1, Es) ), N1 == N, is_list(Es) ) ), Os), cpp_opaque_given(Os, Us0, Us).
+cpp_opaque_given([], Us, Us).
+cpp_opaque_given([N-B|Os], Us0, Us) :- ( cpp_opaque_put(Us0, N, B, Us1) -> true ; Us1 = Us0 ), cpp_opaque_given(Os, Us1, Us).
+%% ... the first declaration alone: a second one declares it again, as one beside a definition does
+cpp_opaque_put(E, _, _, _) :- var(E), !, fail.
+cpp_opaque_put(enum_class(N1, none), N, B, enum_class(N, [enum_base(B)])) :- N1 == N, !.
+cpp_opaque_put(enum(N1, none), N, B, enum(N, [enum_base(B)])) :- N1 == N, !.
+cpp_opaque_put([A|As], N, B, As1) :- !, cpp_opaque_puts([A|As], N, B, As1).
+cpp_opaque_put(E, N, B, E1) :- compound(E), E =.. [F|As], cpp_opaque_puts(As, N, B, As1), E1 =.. [F|As1].
+cpp_opaque_puts([A|As], N, B, [A1|As]) :- cpp_opaque_put(A, N, B, A1), !.
+cpp_opaque_puts([A|As], N, B, [A|As1]) :- cpp_opaque_puts(As, N, B, As1).
 ccl_cpp_units(Units0, Units) :- cpp_plh_check(Units0), cpp_outs_note(Units0), cpp_rc_begin, cpp_ginit_reset, nb_setval('$cpp_anon_objs', []), nb_setval('$cpp_bwritten', []), nb_setval('$cpp_own_zeros', []), cpp_addr_ops(Units0, Units0k), cpp_text_units(Units0k, Units0x), cpp_ref_targs(Units0x, Units0t), cpp_qual_defs(Units0t, Units0r), cpp_split_class_objs(Units0r, Units0s), cpp_ool_defaults(Units0s, Units0q), cpp_ool_dargs(Units0q, Units0d), cpp_friend_decls(Units0d, Units0f), cpp_redefinitions(Units0f), cpp_ns_fwds_note(Units0f), cpp_error_attr_units(Units0f, Units0a), cpp_alloc_units(Units0a, Units00), cpp_ns_resolve(Units00, Units1),
     cpp_td_outer(Units1, Units1o), catch(( cpp_redef_lib_drops(Units1o, Units2), nb_setval('$cpp_fns_walked', no), nb_setval('$cpp_late', []), cpp_early_fns(Units2), cpp_register_units(Units2), nb_setval('$cpp_fns_walked', yes), cpp_nd_enums(Units2), cpp_redef_lib_units(Units2), cpp_tmpl_names(Units2), cpp_nx_note_protos(Units2), cpp_static_places(Units0x), cpp_using_words(Units0x), cpp_rc_ndsts(Units2), cpp_units(Units2, Units10z), cpp_rc_asserts_left(Units10z, Units10), cpp_late_end, cpp_unev_units(Units10, Units10a), cpp_slk_units(Units10a, Units11), cpp_tc_used(Units11, Units8), cpp_rc_defs_in(Units8, Units9) ), Err, ( cpp_kept_assert_failure, throw(Err) )), cpp_kept_assert_failure, cpp_member_itas, ( catch(cpp_ce_words(Units2), _, fail) -> true ; true ), cpp_tdefs(Units2), nb_setval('$cpp_bef_cls', []), cpp_auto_protos(Units9, Units9a), cpp_tls_units(Units9a, Units).   % ... and each template's own text, for its words (1.6.196)
 %% (a thread's objects through their accessors (1.6.196))
