@@ -18468,6 +18468,18 @@ is in `test/cpp/run/`.
   an initializer list temporary` with the parameter's note (`cpp_one_list_word/4`). Two user conversions by one function to
   an arithmetic type rank by the second one here too (`cpp_set_cmp/4`). mm_bc1.cpp to mm_bc12.cpp, mm_be1.cpp, mm_be3.cpp,
   mm_be4.cpp. (1.6.250)
+- A SET WITH AN ELLIPSIS IS RANKED AS A WHOLE, AND THE ONE MEMBER OF A NAME SAYS ITS ARGUMENT'S WORDS (1.6.251;
+  [over.ics.rank]/2; `cpp_ell_set/2`, `cpp_ell_members/3`, `cpp_ell_ctors/2`): `p(sh, l)` over `p(char, unsigned char)` and
+  `p(int, ...)`, each better at an argument, is ambiguous, a member's and a constructor's too, where one was called with no
+  word. `F f({1})` of `F(const S &)` and an `S(int)` ties with F's own move (`cpp_list_copy_tied/3`). A conversion function
+  to `const char *` gives no `void *`, and one that is not const serves no const object (`cpp_conv_fits/2`,
+  `cpp_conv_op/6`). A template's parameter `int &&` that no template parameter names takes an lvalue of another type through
+  a temporary. An aggregate with a default member initializer or a base, given in braces to a parameter, narrows not. Since
+  1.6.249 a class's one member of a name was `no matching member function`: it says `cannot initialize a parameter of type
+  'void *' with an lvalue of type 'const int *'` again, and of a class's value `no viable conversion from 'C1' to 'void *'`
+  with its conversion functions' notes. The notes of candidates that misfit alike stand by the arguments that each is
+  better at (`cpp_note_wins/3`). mm_be2.cpp, mm_bf1.cpp to mm_bf4.cpp, mm_bg1.cpp, mm_bg2.cpp, mm_bg4.cpp, mm_bg5.cpp.
+  (1.6.251)
 - TIES AND THE ELLIPSIS (1.6.247; [over.ics.rank], [temp.func.order]; `cpp_twins_alike/2`, `cpp_core_kind/3`,
   `cpp_tie_type/2`, `cpp_past_ellipsis/3`): a value's parameter and a `T &&` one rank alike, `f(int)` beside `f(int &&)`, and
   so do `f(T)` and `f(T &&)` of two templates, over an lvalue too; an `int &&` stands among the arithmetic conversions; two
@@ -36155,12 +36167,11 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
   given to one of another is taken with no word.
 ### C++ language
 
-- OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 AND 1.6.248 LEAVE: `f(1, 2L)` over `f(int &&, int)` and `f(const int &, long)`
-  takes the exact one, where each is better at an argument; a class with an `operator const char *()` is taken for a `void *`;
-  braced arguments of a set with a library's class are ranked by the older roads; `K k{{1, 2}};` of `K(int, int)`, which
-  clang++ refuses, is built as `K k{1, 2}`; a braced item of a class's list that narrows has no `changes value` word beside its
-  error; the notes of candidates of several parameters stand by their lines, where clang++ puts first the one that is better at
-  more arguments.
+- OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 TO 1.6.251 LEAVE: `f(1, 2L)` over `f(int &&, int)` and `f(const int &, long)`
+  takes the exact one, where each is better at an argument; braced arguments of a set with a library's class are ranked by the
+  older roads; `K k{{1, 2}};` of `K(int, int)`, which clang++ refuses, is built as `K k{1, 2}`; a braced item of a class's list
+  that narrows has no `changes value` word beside its error; and `h(q)` over `h(int *)` and `h(double *)` of a class with
+  `template <class T> operator T *()`, ambiguous, takes one.
 - VALUE CATEGORIES, WHAT THE RANDOM PROGRAMS OF 1.6.247 LEAVE: a lambda that gives `S &`, called where it is written as an arm
   beside a value, `c ? [](S &x) -> S & { return x; }(s) : mk(2)`, is not copied; `static_cast<S>(cmk(1))` of a `const S
   cmk(int)` stays const to the overloads; and a conditional of a const value and a value that is not is moved from where
