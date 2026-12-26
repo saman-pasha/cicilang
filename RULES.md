@@ -12643,6 +12643,10 @@ unless a path is given. (0.33, 0.41, 0.79, 0.82, 0.223)
   ARRAY OR OF A POINTER DEFINES, `typedef struct T { T(int = 7); ~T(); } R[2], *P;`, is the class and then the typedefs by its name
   (`cpp_td_apart/3`), in a file, a namespace and a block; it was `not lowered yet: class('T')`. `na_a1.cpp`, `na_w1.cpp`,
   `td_a1.cpp`. (1.6.274)
+- A RANGE-BASED FOR'S NAME HIDES A TYPE OF THE NAME IN ITS BODY (1.6.275; [basic.scope.hiding]; `ccl_range_hides/3`): `for (const
+  std::string &path : ps) { std::ifstream probe(path); }` beside the library's `path` declared a function `probe`, so that
+  `probe.good()` was refused, a valid program (ZiguratIP's `loadmemory.cpp`). An ordinary for's name was noted with its
+  declaration. `rf_h1.cpp`. (1.6.275)
 - TWO NAMESPACES' CLASSES OF ONE NAME, A BASE'S INITIALIZER AND TEMPLATE ARGUMENTS (1.6.274; `cpp_rename_names/3`, `'$cpp_ns_td'/1`): `struct
   D : S { D(int a) : S(a) {} };` in a namespace beside another namespace's S was `type 'c0::S' is not a direct or virtual base
   of 'D'`, and `same<decltype(pk().v), int>::v` asked the other namespace's `pk`; both are valid programs. A base that a typedef
@@ -18628,7 +18632,12 @@ is in `test/cpp/run/`.
   that the library's templates are in, `std::cout << " "` beside a program's `operator<<(std::ostream &, const P &)`, goes by the
   older roads. classwords.cpp, stdostream.cpp, mm_jd1.cpp, mm_kh1.cpp. A string
   literal is the identity to an array that its characters fit (1.6.273): `f("xy")` over `f(...)`, `f(T)` and `f(T &&)`, which
-  clang finds ambiguous, was the ellipsis's with no word. ov_r8.cpp, ov_w9.cpp. (1.6.252 to 1.6.257, 1.6.273)
+  clang finds ambiguous, was the ellipsis's with no word. ov_r8.cpp, ov_w9.cpp. Two classes that an argument makes
+  tie where a converting constructor of each takes it (1.6.275; `cpp_set_makes/2`): `st("1")` over a `const std::string &` and a
+  `const std::wstring &` was `ambiguous` in 1.6.272 alone; an object of another class goes to the rvalue's reference by its
+  conversion function's value (`cpp_set_by_value/2`), and an xvalue of an array of const elements to no `int (&&)[2]`.
+  explicittmpl.cpp, stroverloads.cpp, rrefconv1.cpp, ovarr1.cpp. The notes of a tie name, as clang's, each candidate that one of
+  the tied ones does not beat (1.6.274, `cpp_lists_tied/3`; tmplarr1.cpp). (1.6.252 to 1.6.257, 1.6.273 to 1.6.275)
 - A BLOCK'S `using std::max;` HIDES THE FILE'S OWN FUNCTIONS OF THE NAME (1.6.257; [basic.scope.block]/2, [namespace.udecl];
   `cpp_block_std/2`, the name noted as `'$usestd'(N)` in the block's scope): `using std::max; max(5, 6)` beside the program's
   `int max(int, int)` called the program's, a wrong value with no word, in every version. An argument of a type of the program's

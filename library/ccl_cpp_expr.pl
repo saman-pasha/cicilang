@@ -2705,7 +2705,7 @@ cpp_list_vector([A|As], [P0|Ps], [r(T1, A, K)|Rs]) :- cpp_list_param(P0, P, T), 
 cpp_list_param(P, param(T, none), T) :- ccl_global('$cpp_caller', caller(_), none), cpp_param_type_of(P, T0), catch(cpp_type(T0, T), _, fail), !.
 cpp_list_param(P, P, T) :- cpp_param_type_of(P, T).
 %% ... a const object, or its xvalue, for a reference to what is not const ([dcl.init.ref]/4; 1.6.256): `f(std::move(x))' of a const x over `f(M &&)' and `f(const M &)' moved from it
-cpp_list_const_arg(T0, A) :- cpp_type_or_self(T0, T), ( T = ref(_, X) ; T = rref(_, X) ), \+ cpp_list_const(X), \+ cpp_set_unrelated(X, A), ( catch(cpp_const_xvalue(A, _), _, fail) -> true ; cpp_arg_lvalue(A), catch(cpp_arg_type(A, T1), _, fail), T1 \== unknown, ccl_unref(T1, T2), cpp_top_const(T2) ), !.
+cpp_list_const_arg(T0, A) :- cpp_type_or_self(T0, T), ( T = ref(_, X) ; T = rref(_, X) ), \+ cpp_list_const(X), \+ cpp_set_unrelated(X, A), ( catch(cpp_const_xvalue(A, _), _, fail) -> true ; ( A = ccast(_, T3, _) ; A = cast(T3, _) ), catch(ccl_resolve_type(T3, rref(_, arr(_, E3))), _, fail), cpp_list_const(E3) -> true ; cpp_arg_lvalue(A), catch(cpp_arg_type(A, T1), _, fail), T1 \== unknown, ccl_unref(T1, T2), cpp_top_const(T2) ), !.
 %% ... of a class that the argument's type is not: a value is made of the constant (1.6.271), `b(ci)' over `b(const S &)' and `b(S &&)'
 cpp_set_unrelated(X, A) :- cpp_set_class(X, _), catch(cpp_arg_type(A, T0), _, fail), T0 \== unknown, ccl_unref(T0, T), \+ cpp_set_class(T, _).
 cpp_list_cmps([], [], []).
@@ -3875,12 +3875,19 @@ cpp_set_cmps([P|Ps], [Q|Qs], [A|As], [R|Rs]) :- ( P = param(PT, _) ; P = param(P
 cpp_set_cmp(PT, QT, A, R) :- cpp_set_rank(PT, A, K1), cpp_set_rank(QT, A, K2),
     ( K1 < K2 -> R = better ; K1 > K2 -> R = worse ; K1 =:= 4 -> cpp_param_core(PT, X), cpp_param_core(QT, Y), ( ( X == Y ; cpp_set_one_class(PT, QT) ) -> cpp_set_made_ref(PT, QT, A, R) ; cpp_set_two_classes(PT, QT, A) -> R = same ; cpp_arith_arg(A, A1), A1 \== A, \+ cpp_class_of_type(PT, _), \+ cpp_class_of_type(QT, _), cpp_set_cmp(PT, QT, A1, R) )   % ... by what its class's one function gives (1.6.250; [over.ics.rank]/3.3)
     ; cpp_ics_cmp(PT, QT, A, R0), ( R0 \== same -> R = R0 ; cpp_set_quals(PT, A, N1), cpp_set_quals(QT, A, N2), ( N1 < N2 -> R = better ; N1 > N2 -> R = worse ; cpp_list_refs(PT, QT, R) ) ) ).   % (two references to one temporary's type: the rvalue's, 1.6.252)
+%% ... an object of another class by its conversion function's value (1.6.275): `f(u)' over `f(const T &)' and `f(T &&)' of a u with `operator T()' is the second's
+cpp_set_by_value(PT, D) :- ccl_unref(PT, P), cpp_set_class(P, C), atom(C), D \== C, \+ cpp_derives(D, C), ( catch(cpp_conv_result(D, base([], [typedef(C)]), R), _, fail) -> R \= ref(_, _), R \= rref(_, _) ; true ).
 %% ... two of one class that the argument makes a value of (1.6.271; [over.ics.rank]/3.3, /3.2.3): the rvalue's reference binds it better, `b(ci)' over `b(const S &)' and `b(S &&)'
-cpp_set_made_ref(PT, QT, A, R) :- \+ catch(cpp_class_of_type_of(A, _), _, fail), cpp_set_refkind(PT, K1), cpp_set_refkind(QT, K2), !, ( K1 == rref, K2 == lref -> R = better ; K1 == lref, K2 == rref -> R = worse ; R = same ).
+cpp_set_made_ref(PT, QT, A, R) :- ( catch(cpp_class_of_type_of(A, D), _, fail) -> cpp_set_by_value(PT, D) ; true ), cpp_set_refkind(PT, K1), cpp_set_refkind(QT, K2), !, ( K1 == rref, K2 == lref -> R = better ; K1 == lref, K2 == rref -> R = worse ; R = same ).
 cpp_set_made_ref(_, _, _, same).
 cpp_set_one_class(PT, QT) :- ccl_unref(PT, P), cpp_set_class(P, C), ccl_unref(QT, Q), cpp_set_class(Q, D), C == D, !.
 %% ... two classes, each made of a value that is no class's, are told apart by nothing: `d(i, i)' over `d(T &, C1)' and `d(T &&, Vt<int>)' is ambiguous
-cpp_set_two_classes(PT, QT, A) :- ccl_unref(PT, P), ccl_unref(QT, Q), cpp_set_unrelated(P, A), cpp_set_unrelated(Q, A).
+cpp_set_two_classes(PT, QT, A) :- ccl_unref(PT, P), ccl_unref(QT, Q), cpp_set_unrelated(P, A), cpp_set_unrelated(Q, A), cpp_set_makes(P, A), cpp_set_makes(Q, A).
+%% ... each by a constructor that converts (1.6.275): `st("1")' over a `const std::string &' and a `const std::wstring &', whose other constructor is an explicit template, was `ambiguous'
+cpp_set_makes(T, A) :- cpp_set_class(T, C), atom(C), once(catch(cpp_converting_ctor(C, A), _, fail)), \+ cpp_set_unmade(C, A).
+%% ... whose parameter the argument fits, a class template's instance's too: `str(const C *)' of a wide `str' takes no narrow text
+cpp_set_unmade(C, A) :- \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, ctor(_, [], _, _, _)), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)),
+    \+ ( member(ctor(_, Qs, [P|Ps], _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_arity_fits([P|Ps], 1), \+ cpp_own_class_param(C, [P|Ps]), \+ catch(cpp_in_class(C, cpp_cand_misfits([A], [P])), _, fail) ).
 cpp_set_refkind(T0, K) :- cpp_type_or_self(T0, T), ( T = rref(_, _) -> K = rref ; T = ref(_, _) -> K = lref ; K = val ).
 %% the qualifiers that a pointer's conversion adds, and a pointer's to bool the last of its rank
 cpp_set_quals(T, A, N) :- cpp_type_or_self(T, T1), ccl_unref(T1, T2), cpp_arg_type(A, AT0), ccl_unref(AT0, AT1), ( catch(ccl_resolve_type(AT1, arr(_, E)), _, fail), \+ catch(ccl_resolve_type(T2, arr(_, _)), _, fail) -> AT2 = ptr([], E) ; AT2 = AT1 ), cpp_quals_flat(T2, AT2, T3, AT),   % (an array as the pointer that it gives, 1.6.254)
