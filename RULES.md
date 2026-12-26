@@ -22519,7 +22519,11 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   signature, a pointer or a reference names it (`cpp_args_wait/2`): `class Ch; class Str { Vec<Ch> split(int) const; };` over
   `typedef typename T::SCT ES;` in Vec was `no type named 'SCT' in 'Ch'`. It is made where its class is asked for and that can
   be done, its faults asked then (`'$cpp_late_faults'/3`).
-  `mm_wt1.cpp`, `mm_wt2.cpp`, `mm_wa1.cpp` of `test/c/group207/R`. (1.6.267)
+  THE FRIENDS AND THE VIRTUAL FUNCTIONS of an instance that a class holds by value wait for the class too (`cpp_pends/1` in
+  `cpp_friends_waited/0`): `friend int tot(const Vec<T> &o) { ... o.p[i].v() ... }` over a member `Vec<Ch>
+  m;` was `member access into incomplete type 'Ch'`; and an instance's friend is not asked by its template's line, which stands
+  before the class (`cpp_bef_off/1`). `mm_wt1.cpp` to `mm_wt3.cpp`, `mm_wa1.cpp`, `mm_wa2.cpp`, `mm_wf1.cpp` of
+  `test/c/group207/R`. (1.6.267, 1.6.268)
 - A header's class is lazy (`'$cpp_lazy_c'`, `cpp_lazy_class`): registered, its struct emitted, and a member emitted when
   `cpp_method`, `cpp_ctor` or `cpp_own_dtor` first names it (`cpp_use_member/2`, `cpp_make_lazy/5`, trace
   `make_lazy(Name)`). The member is in progress while it emits (`'$cpp_making'`) and noted after; a failure refuses

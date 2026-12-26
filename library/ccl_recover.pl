@@ -2881,6 +2881,8 @@ cpp_bef_begin(Units) :- ( nb_current('$ccl_tag_early', e(_, Es)), Es \== [] -> f
 cpp_bef_def(Is, N, L) :- member(I, Is), ( I = extern_c(_, Js), is_list(Js) -> cpp_bef_def(Js, N, L) ; I = include(_, _, file(P, _, unit(Js))), is_list(Js) -> ccl_own_header(P), cpp_bef_def(Js, N, L)   % (a library header's class is complete, its line no line of the file's: `#include <sys/stat.h>' and `struct stat st;' over a cold cache was `variable has incomplete type 'struct stat'', 1.6.219)
     ;   ( I = declare(L, base(_, [S])) ; I = declaration(L, _, base(_, [S]), _) ), ( S = class(_, N, _, Ms) ; S = struct(N, Ms) ; S = union(N, Ms) ), is_list(Ms), atom(N), integer(L) ).
 cpp_bef_class(N) :- nb_current('$cpp_bef_cls', Ls), Ls = [_|_], atom(N), memberchk(lc(N, Ld), Ls), nb_current('$cpp_in_lib', no), nb_getval('$cpp_making', []), \+ nb_current('$cpp_ci', [_|_]), \+ ( nb_current('$cpp_ns_at', At), At \== [], At \== none ), nb_current('$cpp_item_line', L), integer(L), L > 0, cpp_bef_before(L, Ld), !.
+%% ... an instance's friend is walked where the instance is made, whatever line its template stands at (1.6.268)
+cpp_bef_off(G) :- ( nb_current('$cpp_bef_cls', Ls) -> true ; Ls = [] ), nb_setval('$cpp_bef_cls', []), ( catch(G, E, ( nb_setval('$cpp_bef_cls', Ls), throw(E) )) -> nb_setval('$cpp_bef_cls', Ls) ; nb_setval('$cpp_bef_cls', Ls), fail ).
 cpp_bef_before(L, Ld) :- ( ccl_line_plain(L, F, L1) -> true ; F = none, L1 = L ), ( ccl_line_plain(Ld, Fd, L2) -> true ; Fd = none, L2 = Ld ), ( F == Fd -> L1 < L2 ; cpp_bef_top(F, L1, A), cpp_bef_top(Fd, L2, B), A < B ).
 cpp_bef_top(none, L, L) :- !.
 cpp_bef_top(F, _, L) :- catch(dr_top_include_line(F, L), _, fail), integer(L).

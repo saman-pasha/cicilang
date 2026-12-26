@@ -94,14 +94,15 @@ cpp_called_decltype(base(_, [S]), E) :- nonvar(S), ( S = decltype(E) -> true ; S
 %% operator!=(const D &a, const D &b) { return !(a == b); } };' with `struct Pt : Cmp<Pt>' whose own friend is the `==' was `not lowered yet: type(unknown)' -- the instance is made as
 %% Pt's base is resolved, before Pt's friends are registered. The classes that are being registered are '$cpp_reg_open'; the bodies wait for the outermost's end
 cpp_registering(C, G) :- ( nb_current('$cpp_reg_open', Os) -> true ; Os = [] ), nb_setval('$cpp_reg_open', [C|Os]),
-    ( catch(G, E, ( nb_setval('$cpp_reg_open', Os), throw(E) )) -> nb_setval('$cpp_reg_open', Os) ; nb_setval('$cpp_reg_open', Os), fail ), ( Os == [] -> cpp_friends_waited ; true ),
+    ( catch(G, E, ( nb_setval('$cpp_reg_open', Os), throw(E) )) -> nb_setval('$cpp_reg_open', Os) ; nb_setval('$cpp_reg_open', Os), fail ), ( Os == [] -> ( '$cpp_fwd_def'(C) -> cpp_isolated(( cpp_early_done(C), cpp_uses_waited(C) )) ; true ), cpp_friends_waited ; true ),
     ( nb_current('$cpp_fns_walked', yes) -> cpp_late_now ; true ).   % an instance that a body asks for, `sizeof(Q<long>)' over a braced constant of its own, has its bounds at once
 %% ... AND SO ARE ITS VIRTUAL FUNCTIONS (1.6.214; [temp.inst]/3, /4): `template <class T> struct Cl : Shape { double area() const override { return static_cast<const T *>(this)->impl(); } };' with
 %% `struct Tri : Cl<Tri>' was `static_cast from 'const Cl<Tri> *' to 'const Tri *' is not allowed', a valid program refused in every version: its table's functions were walked as Tri's base was made
 cpp_slots_wait(C, Base, Defaults, Slots, Ms) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_reg_open', Os), member(D, Os), D \== C, !, catch('$cpp_inst'(C, _), _, fail), \+ cpp_lib_class(C), assertz('$cpp_slots_late'(C, Base, Defaults, Slots, Ms)).
-cpp_friends_waited :- retract('$cpp_slots_late'(C, Base, Defaults, Slots, Ms0)), !, findall(M, ( member(M, Ms0), \+ ( M = method(_, _, _, _, _, _, _), cpp_member_mangled(C, M, N), cpp_instance_done(N) ) ), Ms),
+cpp_friends_waited :- '$cpp_slots_late'(C, Base, Defaults, Slots, Ms0), \+ cpp_pends(C), retract('$cpp_slots_late'(C, Base, Defaults, Slots, Ms0)), !,   % (an instance's over a class to come once that is there, 1.6.268)
+    findall(M, ( member(M, Ms0), \+ ( M = method(_, _, _, _, _, _, _), cpp_member_mangled(C, M, N), cpp_instance_done(N) ) ), Ms),
     ( cpp_isolated(cpp_slot_fns(C, Base, Defaults, Slots, Ms, Is)) -> true ; cpp_refuse(0, instance_not_emitted(C)) ), cpp_own_fns(Is), cpp_add_instance_items(Is), cpp_friends_waited.
-cpp_friends_waited :- retract('$cpp_friends_wait'(C, Fs)), !, cpp_isolated(cpp_in_class(C, cpp_friends_items(C, Fs, Is))), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.   % (outside the scopes of the function whose walk asked for the instance)
+cpp_friends_waited :- '$cpp_friends_wait'(C, Fs), \+ cpp_pends(C), retract('$cpp_friends_wait'(C, Fs)), !, cpp_bef_off(cpp_isolated(cpp_in_class(C, cpp_friends_items(C, Fs, Is)))), cpp_note_inline_defs(Is), cpp_add_instance_items(Is), cpp_friends_waited.   % (outside the scopes of the function whose walk asked for the instance)
 cpp_friends_waited.
 %% A NON-STATIC DATA MEMBER OF `auto' TYPE (1.6.73; [dcl.spec.auto.general]/5): clang++'s `'auto' not allowed in non-static struct
 %% member' at the member's line, the class's key as the program wrote it; `struct S { auto m = 1; };' was `not lowered yet:

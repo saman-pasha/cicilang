@@ -445,7 +445,7 @@ cpp_register_(I) :- \+ ( I == [] ; I = [_|_] ), !, cpp_register_([I]).
 cpp_register_([]).
 cpp_register_([extern_template(_, I)|Is]) :- !, cpp_note_extern(I), cpp_register_(Is).
 cpp_register_([declare(L, base(_, [class(K, C0, Bases, Ms)]))|Is]) :- !,
-    ( cpp_class_item_name(C0, C) -> cpp_class_encloses(C0, C), cpp_at_line(L, cpp_register_class(K, L, C, Bases, Ms)), ( '$cpp_fwd_def'(C) -> cpp_isolated(( cpp_early_done(C), cpp_uses_waited(C) )) ; true ) ; true ), cpp_register_(Is).
+    ( cpp_class_item_name(C0, C) -> cpp_class_encloses(C0, C), cpp_at_line(L, cpp_register_class(K, L, C, Bases, Ms)) ; true ), cpp_register_(Is).
 cpp_register_([function(L, _, Ret0, operator(Op), Ps, V, Body)|Is]) :- !,
     cpp_free_operator(Op, Ps, N), cpp_fn_put(N, Ps, Body, own(false)), cpp_at_line(L, cpp_fn_name(N, Ps, yes, Name)),   % A FREE OPERATOR IS AN OVERLOAD SET like a function's (0.56): noted by its word, named by its parameters where two definitions share the word -- two classes' friend inserters are both `operator<<(ostream &, ...)', and the first took the second's argument
     cpp_plain_params(Ps, Ps1), cpp_type_or_self(Ret0, Ret), ccl_declare(Name, fn(Ret, Ps1, V)), cpp_note_defaults(Name, Ps),
@@ -773,8 +773,10 @@ cpp_use_member(C, Name) :- cpp_unev_off(Name),
 %% ... AND A MEMBER OF AN INSTANCE OVER A CLASS THAT IS DEFINED FURTHER DOWN WAITS FOR IT (1.6.267; [temp.inst]/4, [temp.point]/8): `class Tok; struct Pr { std::map<int, Tok> mp; ... };' before Tok's
 %% definition asked for the tree's functions as Pr was registered, and their bodies destroyed no Tok, since none was known to have a destructor: each value of the map stayed, with no word. A function whose
 %% result is deduced is made at once
-cpp_body_waits(C, Name, M) :- '$cpp_fwd_def'(X), \+ '$cpp_cls'(X, _), atom(C), sub_atom(C, _, _, _, X), nb_getval('$cpp_fns_walked', no), \+ ( M = method(_, _, Ret, _, _, _, _), cpp_has_auto(Ret) ), ccl_declared(Name, fn(_, _, _)), !,
+cpp_body_waits(C, Name, M) :- cpp_pends(C), nb_getval('$cpp_fns_walked', no), \+ ( M = method(_, _, Ret, _, _, _, _), cpp_has_auto(Ret) ), ccl_declared(Name, fn(_, _, _)), !,
     ( '$cpp_use_wait'(C, Name) -> true ; assertz('$cpp_use_wait'(C, Name)) ).
+%% ... an instance over a class that is to come
+cpp_pends(C) :- '$cpp_fwd_def'(X), \+ '$cpp_cls'(X, _), atom(C), sub_atom(C, _, _, _, X), !.
 %% ... those that wait for no other class, once a class is registered
 cpp_uses_waited(X) :- findall(C-N, ( '$cpp_use_wait'(C, N), sub_atom(C, _, _, _, X) ), Ws), forall(( member(C-N, Ws), retract('$cpp_use_wait'(C, N)) ), cpp_use_member(C, N)).
 cpp_make_lazy(Name, C, Base, Defaults, M) :-
