@@ -18649,7 +18649,12 @@ is in `test/cpp/run/`.
   tie where a converting constructor of each takes it (1.6.275; `cpp_set_makes/2`): `st("1")` over a `const std::string &` and a
   `const std::wstring &` was `ambiguous` in 1.6.272 alone; an object of another class goes to the rvalue's reference by its
   conversion function's value (`cpp_set_by_value/2`), and an xvalue of an array of const elements to no `int (&&)[2]`.
-  explicittmpl.cpp, stroverloads.cpp, rrefconv1.cpp, ovarr1.cpp. The notes of a tie name, as clang's, each candidate that one of
+  explicittmpl.cpp, stroverloads.cpp, rrefconv1.cpp, ovarr1.cpp. THE CLASS'S OWN COPY OF AN ARGUMENT THAT IS NONE OF ITS OBJECTS
+  makes no copy (1.6.277; `cpp_ctor_own_copy/4`; [over.match.ctor]/1, [class.copy.elision]/1): `F f(3)` over `F(...)` and `F(const F
+  &)` ran both, with no word; beside a constructor of another class's value the call is ambiguous, `F f('c')` of `F(const S
+  &)` and `F(...)`, and an ellipsis constructor makes a value as another one does (`cpp_set_va_ctor/2`). An operator that no
+  plain member takes is a member template's or none, which 1.6.272 had lost. va_r1.cpp, va_w1.cpp to va_w9.cpp, op_r1.cpp,
+  op_w1.cpp. The notes of a tie name, as clang's, each candidate that one of
   the tied ones does not beat (1.6.274, `cpp_lists_tied/3`; tmplarr1.cpp). (1.6.252 to 1.6.257, 1.6.273 to 1.6.275)
 - A BLOCK'S `using std::max;` HIDES THE FILE'S OWN FUNCTIONS OF THE NAME (1.6.257; [basic.scope.block]/2, [namespace.udecl];
   `cpp_block_std/2`, the name noted as `'$usestd'(N)` in the block's scope): `using std::max; max(5, 6)` beside the program's
@@ -36516,11 +36521,10 @@ C++26, to be done. The audit's gaps are steps of their own, a group a step; each
 ### C++ language
 
 - OVERLOAD SETS, WHAT THE RANDOM SETS OF 1.6.247 TO 1.6.252 LEAVE: a set with a library's class is ranked by the older
-  roads; `F f('c')` of `F(const S &)` and `F(...)`, which ties with F's own move, takes the first; a braced item of a class's list
+  roads; a braced item of a class's list
   that narrows has no `changes value` word beside its error; and `h(q)` over `h(int *)` and `h(double *)` of a class with
   `template <class T> operator T *()`, ambiguous, is refused with other words; `f1({2.5})` over `f1(EC)` and `template <class T> f1(T)`,
-  which makes f1 of its own move, is refused; `f0(2.5)` over `f0(const S &)` and `f0(...)`, ambiguous by f0's own copy
-  through its ellipsis, takes the first; and an instance's `va_start` of a reference has no `-Wvarargs`.
+  which makes f1 of its own move, is refused; and an instance's `va_start` of a reference has no `-Wvarargs`.
 - `n::zz(&ar);` OF A NAME THAT n HAS NOT keeps `no member named`, where clang++ says `no type named` and `declaration of reference variable
   'ar' requires an initializer` (1.6.257's rule does a name, `*p` and `p[0]`, in a namespace's path and, since 1.6.259, a class's).
 - A BRACED ARRAY NEW WHOSE ITEM THROWS (1.6.274): the elements that were made are destroyed before the temporaries of the items that

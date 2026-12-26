@@ -46,6 +46,17 @@
 %% only by library(flow/debug) on its way
 :- use_module(library(stream)).
 
+%% no window, PROF_WINDOWS=0 (1.6.277): the whole run's time alone, one build, for a file whose windows are past the stack
+cp_main(Top, Base, 0, _, _, K, _, _, Secs) :- !,
+    Ms is Secs * 1000,
+    flow_run_time(cp_goal, [source(Top), timeout(Ms)], RT),
+    RT = run_time(end(How, At, _), total(Ns, Reads, _, _, _), _),
+    Sec is Ns / 1.0e9,
+    format("-- the whole run: the build ended ~q at step ~w; the clock read ~w steps, ~3f s untraced~n", [How, At, Reads, Sec]),
+    flow_run_time_text(RT, T),
+    atom_concat(Base, '.prof', PF),
+    open(PF, write, Out), write(Out, T), close(Out),
+    cp_head(run, T, K).
 cp_main(Top, Base, N, W, J, K, Time, Run, Secs) :-
     (   Time == yes -> TO = [time(_)] ; TO = [] ),
     append([source(Top), windows(N), window(W), jobs(J), svg(false), xml(false)], TO, Opts),

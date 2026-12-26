@@ -3884,9 +3884,9 @@ cpp_set_one_class(PT, QT) :- ccl_unref(PT, P), cpp_set_class(P, C), ccl_unref(QT
 %% ... two classes, each made of a value that is no class's, are told apart by nothing: `d(i, i)' over `d(T &, C1)' and `d(T &&, Vt<int>)' is ambiguous
 cpp_set_two_classes(PT, QT, A) :- ccl_unref(PT, P), ccl_unref(QT, Q), cpp_set_unrelated(P, A), cpp_set_unrelated(Q, A), cpp_set_makes(P, A), cpp_set_makes(Q, A).
 %% ... each by a constructor that converts (1.6.275): `st("1")' over a `const std::string &' and a `const std::wstring &', whose other constructor is an explicit template, was `ambiguous'
-cpp_set_makes(T, A) :- cpp_set_class(T, C), atom(C), once(catch(cpp_converting_ctor(C, A), _, fail)), \+ cpp_set_unmade(C, A).
+cpp_set_makes(T, A) :- cpp_set_class(T, C), atom(C), once(( catch(cpp_converting_ctor(C, A), _, fail) ; \+ cpp_lib_class(C), cpp_class(C, cls(_, _, Ms, _, _, _)), cpp_set_va_ctor(C, Ms) )), \+ cpp_set_unmade(C, A).   % (one by its ellipsis, 1.6.277)
 %% ... whose parameter the argument fits, a class template's instance's too: `str(const C *)' of a wide `str' takes no narrow text
-cpp_set_unmade(C, A) :- \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, ctor(_, [], _, _, _)), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)),
+cpp_set_unmade(C, A) :- \+ cpp_lib_class(C), \+ catch('$cpp_mt'(C, ctor, _, ctor(_, [], _, _, _)), _, fail), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ cpp_set_va_ctor(C, Ms),
     \+ ( member(ctor(_, Qs, [P|Ps], _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_arity_fits([P|Ps], 1), \+ cpp_own_class_param(C, [P|Ps]), \+ catch(cpp_in_class(C, cpp_cand_misfits([A], [P])), _, fail) ).
 cpp_set_refkind(T0, K) :- cpp_type_or_self(T0, T), ( T = rref(_, _) -> K = rref ; T = ref(_, _) -> K = lref ; K = val ).
 %% the qualifiers that a pointer's conversion adds, and a pointer's to bool the last of its rank

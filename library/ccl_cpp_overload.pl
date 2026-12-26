@@ -48,10 +48,11 @@ cpp_method(C, M, Args, Name, Hops) :-
     %% `initializer_list<value_type>', and scoring it outside the class made an instance keyed by the free name
     %% `value_type'. The rule a member template's signature has had since 0.51, for the plain overloads too.
     (   nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), Cands0 = [Q9-_|_], \+ ( member(_-P9, Cands0), \+ cpp_as_callee(C, cpp_cand_misfits(Args, P9)) )
-    ->  (   once(catch('$cpp_mt'(C, M, _, _), _, fail)) -> Only = no
+    ->  (   once(catch('$cpp_mt'(C, M, _, _), _, fail)) -> ( atom(M) -> Only = no ; Only = optmpl )   % (an operator that no plain one takes is a template's or none, 1.6.277)
         ;   atom(M), \+ ( member(U9, Ms), nonvar(U9), functor(U9, using, _) ) -> ( Cands0 = [_], findall(x, member(method(_, _, _, M, _, _, _), Ms), [_]) -> Only = no ; Only = none(Q9) ) ; M = operator(Op9), nonvar(Op9), Op9 \= conv(_) -> Only = opnone ; Only = no )
     ;   Only = no ),   % each plain one misfits: a template's or none (1.6.249)
     (   Only == opnone -> fail
+    ;   Only == optmpl -> cpp_member_template_call(C, M, [], Args, Name), Hops = []
     ;   Only = none(Q7) -> ( memberchk(static, Q7) -> Obj = no ; Obj = yes ), cpp_refuse_nomember(C, M, Args, Obj)
     ;   cpp_as_callee(C, ( findall(Q-Ps, ( member(Q-Ps, Cands0), cpp_args_fit(Ps, Args) ), Fit1), cpp_fit_left(C, Args, Cands0, Fit1, Fit0), cpp_viable_mcands(M, Ms, N, Fit0, Args, [C1|Cs]), cpp_pick_q([C1|Cs], Args, Qs0-Ps0) )), \+ cpp_member_template_wins(C, M, [C1|Cs], Args, Qs0-Ps0)
     ->  cpp_member_va_ambiguous(C, M, [C1|Cs], Args, Qs0-Ps0), cpp_member_cv_ambiguous(C, M, [C1|Cs], Args, Qs0-Ps0), cpp_as_callee(C, cpp_member_exact_ranked(C, M, [C1|Cs], Args, Qs0-Ps0, Qs1-Ps1)), cpp_as_callee(C, cpp_member_rank_ambiguous(C, M, [C1|Cs], Args, Qs1-Ps1)),
@@ -614,7 +615,7 @@ cpp_slot_pure(C, M, K) :- cpp_class(C, cls(B, _, Ms, _, _, _)),   % the slot's i
 cpp_ctor(C, Args, _) :- cpp_deleted_ctor_check(C, Args), cpp_ctor_access_check(C, Args), cpp_void_ctor_check(C, Args), cpp_plain_ctor_check(C, Args), fail.   % a deleted constructor the arguments choose, or a deleted copy, is refused first (0.257); a void argument fits none (1.6.14)
 cpp_ctor(C, _, _) :- \+ nb_current('$cpp_base_ctor', yes), '$cpp_bad_layout'(C, V), !, cpp_refuse(0, empty_virtual_base_moved(C, V)).   % A COMPLETE OBJECT OF A CLASS THIS MODEL LAYS OTHERWISE than the ABI (0.235; cpp_empty_vbases_laid/3): refused by name where it is built
 cpp_ctor(C, Args, Name) :- nb_getval('$cpp_in_lib', no), atom(C), \+ cpp_lib_class(C), once(( cpp_listed_arg(Args) ; cpp_ell_ctors(C, Args) )), \+ nb_current('$cpp_copy_init', C), cpp_not_abstract(C), catch(cpp_ctor_lists(C, Args, V), _, fail), !,   % braced arguments ranked, as a function's (1.6.250)
-    ( V = best(c(plain, Ps)) -> cpp_ell_list_check(Ps, Args, constructor), cpp_class(C, cls(_, _, Ms, _, _, _)), nb_setval('$cpp_copy_init', none), cpp_ctor_acc_ok(C, Ps), cpp_inherited_pick_check(C, Ms, Ps), cpp_list_ctor_narrow(C, Ps, Args), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name) ; V = best(_) -> cpp_member_template_ctor(C, Args, Name) ; V = tie(Ts) -> cpp_lists_tied(ctor(C, direct), C, Ts, Args)
+    ( V = best(c(plain, Ps)) -> cpp_ell_list_check(Ps, Args, constructor), cpp_class(C, cls(_, _, Ms, _, _, _)), nb_setval('$cpp_copy_init', none), cpp_ctor_acc_ok(C, Ps), cpp_inherited_pick_check(C, Ms, Ps), cpp_list_ctor_narrow(C, Ps, Args), cpp_mangle(C, C, Ps, Name), cpp_use_member(C, Name) ; V = best(_) -> cpp_member_template_ctor(C, Args, Name) ; V = tie(Ts) -> cpp_lists_tied(ctor(C, direct), C, Ts, Args) ; V = own(Ts) -> cpp_list_copy_tied(C, Ts, Args)
     ; cpp_ctor_notes(call, C, Args, Ns), cpp_noted(no_matching_ctor(C), Ns, W), cpp_refuse_prog(W) ).
 cpp_ctor(C, [E0], Name) :- ( E0 = move(E) -> true ; E = E0 ), cpp_own_value(E, C, Cat), !,   % THE CLASS'S OWN VALUE takes its COPY or MOVE constructor, written or implicit, and never another constructor taking a class ([over.best.ics]): `ostreambuf_iterator(ostream_type &)' had taken an ostreambuf_iterator in the copy road's aggregate, and the stream buffer's pointer was the iterator's bytes
     cpp_not_abstract(C), ( Cat == lvalue, E0 \= move(_), cpp_lib_copy_gone(C) -> cpp_gone_note(implicit_copy, copy, C, C), cpp_refuse_prog(deleted_call(implicit_copy, C, none)) ; true ),
@@ -1754,7 +1755,7 @@ cpp_tied_word(ctor(C, _), As, ambiguous_ctor(C, S)) :- ( As = [A], cpp_arg_words
 cpp_tied_texts([], []).
 cpp_tied_texts([A|As], [S|Ss]) :- cpp_arg_words(A, S), cpp_tied_texts(As, Ss).
 cpp_tied_notes(Who, Cands, As, Ns) :- cpp_tied(Cands, As, Ts), findall(K, ( member(T, Ts), cpp_params_key(T, K) ), Ks), cpp_tied_places(Who, Ps0),
-    findall(p(L, NsP, X), ( member(p(L, NsP, X), Ps0), cpp_params_key(X, K1), memberchk(K1, Ks) ), Ps1), msort(Ps1, Ps2), findall(R-NsP, ( member(p(_, NsP, X), Ps2), ( cpp_tied_static(Who) -> R = [] ; cpp_tied_ranks(X, As, R) ) ), RNs), keysort(RNs, S), findall(N, ( member(_-NsP, S), member(N, NsP) ), Ns).
+    findall(p(L, NsP, X), ( member(p(L, NsP, X), Ps0), cpp_params_key(X, K1), memberchk(K1, Ks) ), Ps1), msort(Ps1, Ps2), ( Who = ctor(C0, _), member(p(_, _, X0), Ps2), cpp_copy_or_move(C0, X0) -> Fl = yes ; Fl = no ), findall(R-NsP, ( member(p(_, NsP, X), Ps2), ( ( Fl == yes ; cpp_tied_static(Who) ) -> R = [] ; cpp_tied_ranks(X, As, R) ) ), RNs), keysort(RNs, S), findall(N, ( member(_-NsP, S), member(N, NsP) ), Ns).
 cpp_tied_places(fn(Fs), Ps) :- findall(p(L, [n(fn(F, L), ['candidate function'])], X), ( member(F, Fs), cpp_fn_cand(F, L, X, _) ), Ps).
 cpp_tied_places(member(C, M, _), Ps) :- cpp_class(C, cls(_, _, Ms, _, _, _)), findall(p(L1, [n(in(C, L1), ['candidate function'])], X1), ( member(method(L, _, _, M, X, _, _), Ms), integer(L), L > 0, cpp_out_shown(C, M, L, X, L1, X1) ), Ps).
 cpp_tied_places(ctor(C, _), Ps) :- cpp_class(C, cls(_, _, Ms, _, _, _)), findall(p(L1, NsP, X), ( member(ctor(L, Qs, X, I, _), Ms), integer(L), L > 0, cpp_tied_ctor(C, L, Qs, X, I, L1, NsP) ), Ps).
@@ -1866,8 +1867,15 @@ cpp_one_list_word([P|Ps], [A|As], N, W) :- cpp_param_type_of(P, T0), ( nonvar(A)
     ;   cpp_one_list_word(Ps, As, N, W) ).
 %% the constructors that take braced arguments, the class's copy and move among them (1.6.250; [over.match.ctor]): `K({1, 2})' over `K(T *)', `K(B &)' and `K(unsigned)', which no one takes, was the first's,
 %% and `K({}, 1)' the first that its count fitted
-cpp_ctor_lists(C, As, V) :- cpp_ctor_lists_(C, As, V), ( ( V = best(c(copy, _)) ; V = tie(Tc), memberchk(c(copy, _), Tc) ) -> throw(cpp_list_unranked) ; true ).
-cpp_ctor_lists_(C, As, V) :- cpp_class(C, cls(_, _, Ms, _, _, _)), length(As, N), cpp_as_callee(C, findall(c(plain, Ps), ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps) ), Cs0)), \+ ( member(c(_, Pe), Cs0), ccl_enif_of(Pe, _) ), findall(P0, member(c(_, P0), Cs0), PsL0), cpp_own_first(C, N, PsL0, PsL), findall(c(plain, P1), member(P1, PsL), Cs), ( Cs \== [] -> true ; N =:= 1 ),
+cpp_ctor_lists(C, As, V) :- cpp_ctor_lists_(C, As, V0), cpp_ctor_own_copy(C, As, V0, V), ( ( V = best(c(copy, _)) ; V = tie(Tc), memberchk(c(copy, _), Tc) ) -> throw(cpp_list_unranked) ; true ).
+%% THE CLASS'S OWN COPY OF AN ARGUMENT THAT IS NONE OF ITS OBJECTS (1.6.277; [over.match.ctor]/1, [class.copy.elision]/1): the argument reaches it by the class's own converting constructor, an ellipsis's
+%% among them. Chosen, it makes no copy, as clang makes none: `F f(3)' over `F(...)' and `F(const F &)' ran both; beside a constructor of another class's value the call is ambiguous: `F f('c')' of
+%% `F(const S &)' and `F(...)' took the first with no word
+cpp_ctor_own_copy(C, [A], best(c(plain, Ps)), V) :- nonvar(A), A \= init(_), cpp_copy_or_move(C, Ps), !, nb_setval('$cpp_no_own_copy', C), ( catch(cpp_ctor_lists_(C, [A], V1), E, ( nb_setval('$cpp_no_own_copy', none), throw(E) )) -> nb_setval('$cpp_no_own_copy', none), V = V1 ; nb_setval('$cpp_no_own_copy', none), fail ).
+cpp_ctor_own_copy(C, [A], best(c(W, [P|Ps])), own([c(W, [P|Ps])])) :- nonvar(A), A \= init(_), cpp_class(C, cls(_, _, Ms, _, _, _)), \+ ( member(ctor(_, _, Q, _, _), Ms), cpp_copy_or_move(C, Q) ), cpp_set_va_ctor(C, Ms), cpp_param_type_of(P, T), catch(cpp_set_rank(T, A, 4), _, fail), !.
+cpp_ctor_own_copy(_, _, V, V).
+cpp_set_va_ctor(C, Ms) :- member(ctor(_, Qs, [], _, _), Ms), \+ cpp_is_explicit(C, Qs), cpp_ctor_takes(Qs, [], 1), !.
+cpp_ctor_lists_(C, As, V) :- cpp_class(C, cls(_, _, Ms, _, _, _)), length(As, N), cpp_as_callee(C, findall(c(plain, Ps), ( member(ctor(_, Qs, Ps, _, _), Ms), cpp_ctor_takes(Qs, Ps, N), cpp_ctor_open(C, Qs), cpp_method_viable(C, Qs, Ps), \+ ( nb_current('$cpp_no_own_copy', C), cpp_copy_or_move(C, Ps) ) ), Cs0)), \+ ( member(c(_, Pe), Cs0), ccl_enif_of(Pe, _) ), findall(P0, member(c(_, P0), Cs0), PsL0), cpp_own_first(C, N, PsL0, PsL), findall(c(plain, P1), member(P1, PsL), Cs), ( Cs \== [] -> true ; N =:= 1 ),
     findall(X, ( catch('$cpp_mt'(C, ctor, TPs, Mem), _, fail), X = TPs-Mem ), Mts), cpp_ctor_holding(Mts, C, As, Hs), ( N =:= 1, cpp_listed_arg(As) -> cpp_list_copies(Cs, C, Cs1) ; Cs1 = Cs ),
     cpp_as_callee(C, ( cpp_list_held(Hs, Ts), append(Cs1, Ts, Cands), cpp_lists_pick(Cands, As, V) )).
 %% ... that ties with another constructor (1.6.251): `F f({1})' of `F(const S &)' and an `S(int)' was the constructor's, with no word

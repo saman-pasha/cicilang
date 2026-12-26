@@ -9,6 +9,7 @@
 #
 #   sh test/prof.sh [cicilang's arguments] FILE     a C file through bin/cicilang, a C++ one through bin/cicilang++
 #   PROF_WINDOWS=N   the windows spread along the run (6), the last ending where it ends
+#                    0: no window, the whole run's time alone, one build more (1.6.277)
 #   PROF_WINDOW=W    the steps each records (20000)
 #   PROF_JOBS=J      the windows recorded at once (2): each is a whole build to its window's end, twice
 #   PROF_TOP=K       the rows of each view printed (20); PROF_KEEP=DIR keeps DIR/prof.prof, every row
@@ -63,7 +64,7 @@ done
 wait "$P"; rc=$?
 grep -av '^  1\.\|answer(s)\.$' "$D/prof.out"
 [ -n "$capped" ] && echo "$capped"
-grep -aq '^-- the windows:' "$D/prof.out" || { echo "RED: the profiler did not finish (exit $rc; peak $peak MB)"; exit 1; }
+grep -aq '^-- the windows:\|^-- the whole run:' "$D/prof.out" || { echo "RED: the profiler did not finish (exit $rc; peak $peak MB)"; exit 1; }
 [ "$PT" = yes ] || echo "-- no time view: cocolog's library(flow/debug) has no time(T) (1.13.3 or later)"
 [ "$PR" = yes ] || echo "-- no run view: cocolog's library(flow/debug) has no flow_run_time/3 (1.15.0 or later)"
 echo "-- peak $peak MB"
