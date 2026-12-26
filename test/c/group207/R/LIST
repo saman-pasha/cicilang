@@ -514,3 +514,6 @@ mended|r|mm_tmp_cm2.cpp|
 mended|r|mm_tmp_cm6.cpp|
 mended|w|mm_ownmix.cpp|
 mended|r|mm_uwdead.cpp|
+mended|r|mm_nxpiece.cpp|-std=c++20
+mended|r|mm_nxctmpl.cpp|-std=c++20
+mended|r|mm_nxctmpl2.cpp|-std=c++20

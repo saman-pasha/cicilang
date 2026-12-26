@@ -20227,6 +20227,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   `noexcept(A(1))` over `A(int) noexcept; A(double);` false, each with no word. A declaration's condition that is false,
   `int f(int) noexcept(sizeof(int) == 8);` and `noexcept(b)` over a constexpr b, says nothing (`ccl_note_nx/1`).
   mm_nxtaken.cpp to mm_nxtaken4.cpp, mm_nxfalse.cpp. (1.6.239)
+- A CONSTRUCTOR TEMPLATE'S CONDITIONAL noexcept IS ASKED UNDER ITS INSTANCE'S PARAMETERS (1.6.244; [except.spec]/2;
+  `cpp_try_ctor/6`, `cpp_nx_class_called/2`): the condition named the template's own parameters, which nothing had
+  settled, so the instance was noexcept, and libc++'s `pair(piecewise_construct_t, tuple<A...>, tuple<B...>)
+  noexcept(...)` ended the program by std::terminate where the value's constructor throws in `m[k]`, `m.emplace(...)` and
+  `m.try_emplace(k)` of a std::map; `noexcept(P(1))` over such a constructor, and of a template-id's, `noexcept(P<S>(1))`,
+  was true. mm_nxpiece.cpp, mm_nxctmpl.cpp, mm_nxctmpl2.cpp. (1.6.244)
 - THE CONDITION OF `if constexpr` AND A noexcept SPECIFIER'S ARGUMENT ARE CONSTANTS (1.6.238; [stmt.if]/2,
   [except.spec]/2; `ccl_ifc_check/2`, `ccl_nx_arg//1`): `if constexpr (n)` over an `int n` and `noexcept(n)` were
   taken; clang++'s `constexpr if condition is not a constant expression` and `noexcept specifier argument is not a
