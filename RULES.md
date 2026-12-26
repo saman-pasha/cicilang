@@ -6392,6 +6392,10 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   the words of its conversion (`test/c/group196/D/refvalue11.cpp`). A
   `const F &` of an `enum class F` takes an F, which was refused. Fixtures `crefkept1.cpp`, `crefkept2.cpp` and
   `crefmisfit1.cpp` (group196/J).
+- ... NOR A SCOPED ENUMERATION'S VALUE (1.6.269; [conv.prom]/3; the second clause of `cpp_cref_unmet/2`): `const int &q = e;`
+  over `enum class EC { b } e`, `int &&r = EC::b;`, an aggregate's `const int &` item and a member function's or a
+  constructor's argument each built with no word; each has clang++'s words of its site. `mm_se1.cpp` of
+  `test/c/group207/R`. (1.6.269)
 - A MEMBER OPERATOR THAT ITS ARGUMENT'S TYPE MISFITS IS NO CANDIDATE (1.6.214; [over.match.viable]/4;
   `cpp_op_misfits/4`): `m = "a";`, `m += c;` and `m["a"]` over an `int *` parameter were built, the pointer's bits
   taken; a free operator, a conversion and clang++'s words follow, with a note a candidate, the class's own in their
@@ -17174,7 +17178,7 @@ is in `test/cpp/run/`.
   member. A write through such a name is then clang++'s `cannot assign to variable 'c' with const-qualified type 'const
   int &'`. AN `auto &` OVER AN ARRAY IS A REFERENCE TO THE ARRAY (`ccl_auto_ref_deferred/1`: the reader's inferred type
   is decayed, so the declaration is left to the desugaring's deduction; `cpp_binds_const_lvalue/2` takes an array of
-  const elements as const): `auto &o = arr;` was `int *&o = arr`, refused, and `sizeof(o)` is the array's. A RANGE-FOR
+  const elements, or of arrays of them (`cpp_const_innermost/1`, 1.6.269, `mm_ca1.cpp`), as const): `auto &o = arr;` was `int *&o = arr`, refused, and `sizeof(o)` is the array's. A RANGE-FOR
   OVER A REFERENCE TO AN ARRAY RUNS BY THE BOUND ([stmt.ranged]/1; a clause of `cpp_stmt_/3`'s `for_each`, by the
   range's declared type in its frame): `for (auto &x : o)` and `int (&q)[3] = arr; for (int x : q)` were the check's
   `not_checked 'range_for'`. `test/cpp/run/autorefconst.cpp`, `autoreflib.cpp` over the library's pair, vector, string
@@ -20485,7 +20489,12 @@ A lambda is a class of its captures (`library/ccl_cpp_lambda.pl`, 0.223). A fixt
   whose object the file initializes with constants alone, take the item's value, converted to the element's type; each was
   refused, `expression is not an integral constant expression`, where clang++ takes the enumerator and the width with no
   word and folds the bound with one. An enumeration of a written type and `static_assert` have a constant expression, and
-  refuse it still. One whose initializer is no constant has that reason in its note. mm_da1.cpp to mm_da3.cpp. (1.6.253)
+  refuse it still. One whose initializer is no constant has that reason in its note. mm_da1.cpp to mm_da3.cpp.
+  C FOLDS SO TOO, a case's label and a static assertion with them (`ccl_cf_elems/2` in `ccl_cf/2`): `static const int d[2] = {4,
+  5}; enum { E = d[1] };` was `expression is not an integer constant expression`. The item is read with the braces that the
+  list leaves out (`ccl_lib_braced/3`): `static const int d[2][2] = {4, 5, 6, 7};`; an element that the list has not is zero,
+  an array's too; and an object that is its declaration's second declarator, after another's braces, is one too
+  (`dr_en_stmt/4`). mm_ce1.c, mm_ce3.cpp. (1.6.253, 1.6.269)
 - `noexcept` OF A CALL OF A FUNCTION TEMPLATE ASKS THE INSTANCE'S CONDITION, A DECLARED ONE'S TOO (1.6.253; [except.spec]/2,
   [expr.unary.noexcept]; `cpp_nx_decl_cond/2`): `noexcept(tf('a'))` of `template <class T> T tf(T) noexcept(sizeof(T) ==
   4);` was true with no word, and `noexcept(tf<int>('a'))` asked the instance that the argument deduces, not the written

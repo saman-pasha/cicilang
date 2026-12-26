@@ -888,6 +888,9 @@ cpp_null_to_pointer(PT, A) :- cpp_null_constant(A), ccl_unref(PT, PT1), ccl_reso
 %% pointer's bits the number's
 cpp_cref_unmet(PT, A) :- catch(( ( PT = ref(_, X0), K = lref ; PT = rref(_, X0), K = rref ), once(ccl_resolve_type(X0, X)), compound(X), arg(1, X, Q), ( K == rref -> true ; is_list(Q), memberchk(const, Q) ),
     ( cpp_string_literal(A, RA) -> true ; A \== nullptr, \+ A = init(_), cpp_arg_type(A, AT0), AT0 \== unknown, ccl_unref(AT0, AT), once(ccl_resolve_type(AT, RA)) ), cpp_cref_apart(X, RA, A) ), _, fail), !.
+%% ... NOR A SCOPED ENUMERATION'S VALUE FOR A NUMBER'S REFERENCE (1.6.269; [dcl.init.ref]/5.4.2, [conv.prom]/3): `const int &q = e;' over `enum class EC { b } e', `int &&r = EC::b;', a member `const int &'
+%% in a braced list and a member function's argument each built, with no word
+cpp_cref_unmet(PT, A) :- nb_getval('$cpp_in_lib', no), ( PT = ref(_, X0), cpp_type_const(X0) ; PT = rref(_, X0) ), !, catch(once(ccl_resolve_type(X0, X)), _, fail), ccl_is_arith(X), \+ cpp_enum_place(X0, _), \+ cpp_enum_place(X, _), cpp_scoped_enum_typed(A, _), !.
 cpp_cref_apart(X, RA, A) :- RA = base(_, _), A \= lambda(_, _, _, _), ( ccl_is_arith(X) ; X = ptr(_, _) ), cpp_record_type(RA), !, ( cpp_class_of_type_of(A, C) -> \+ cpp_closure_class(C), \+ cpp_conv_any(C, scalar), \+ cpp_generic_closure(C) ; true ).   % a class's value that converts to no scalar, `const int &r = s;' (1.6.214): it built
 cpp_cref_apart(X, RA, _) :- ( ccl_is_integer(X) ; ccl_is_float(X) ), \+ ir_bool_type(X), !, ( RA = ptr(_, _) ; RA = arr(_, _) ; RA = fn(_, _, _) ), !.
 cpp_cref_apart(ptr(_, P), RA, A) :- \+ cpp_null_arg(A), ( ccl_is_arith(RA) -> true ; \+ cpp_lit_own(A, P), ( RA = ptr(_, A0) ; RA = arr(_, A0) ), ccl_resolve_type(P, PP), ccl_resolve_type(A0, AA), ( cpp_pointees_misfit(PP, AA) -> true ; cpp_strict_misfit(PP, AA, _) ) ), !.

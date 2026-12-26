@@ -1,0 +1,1 @@
+struct K { K(...) : k(1) {} K(int) : k(2) {} int k; }; K mk() { return K(1.5, 2); } int main() { K a(3); K b(a); const K c(a); K d(c); K e(mk()); return a.k * 10000 + b.k * 1000 + c.k * 100 + d.k * 10 + e.k - 22221; }

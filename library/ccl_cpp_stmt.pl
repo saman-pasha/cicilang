@@ -2353,6 +2353,8 @@ cpp_fwd_auto(_, _, T, T).
 cpp_auto_ref_const(I, ref(Q, X), ref(Q, X1)) :- cpp_const_member_place(I), \+ cpp_type_const(X),
     catch(ccl_resolve_type(X, R), _, fail), \+ cpp_type_const(R), !, ( R = arr(B, ET) -> ( cpp_type_const(ET) -> X1 = X ; ccl_add_quals([const], ET, ET1), X1 = arr(B, ET1) ) ; ccl_add_quals([const], X, X1) ).   % an array member's elements are const
 cpp_auto_ref_const(_, T, T).
+%% ... an array's of arrays the innermost (1.6.269): `auto &q = m;' over `int m[2][3];' in a const member function was `binds_const(q)'
+cpp_const_innermost(E) :- ( cpp_type_const(E) -> true ; catch(ccl_resolve_type(E, arr(_, E1)), _, fail), cpp_const_innermost(E1) ).
 %% a member of a const object, a member through a pointer to const, an element of an array member of one
 cpp_const_member_place(I) :- ( I = member(_, _) ; I = arrow(_, _) ), !, catch(cpp_obj_const(I, const), _, fail).
 cpp_const_member_place(index(A, _)) :- catch(( ccl_type_of(A, T), ccl_resolve_type(T, arr(_, _)) ), _, fail), cpp_const_member_place(A).
@@ -2540,7 +2542,7 @@ cpp_global_ref_check(Vs) :- forall(( member(var(N, T0, I), Vs), atom(N), nonvar(
 %% A NON-CONST LVALUE REFERENCE BINDS NO CONST LVALUE ([dcl.init.ref]/5; 0.127): `const int c = 1; int &r = c;' compiled and wrote into the
 %% const, and so did `int &r = x;' over a by-value capture inside a lambda that is not mutable
 cpp_binds_const_lvalue(ref(Q, RT), E) :- \+ memberchk(const, Q), \+ cpp_type_const(RT), \+ ( catch(ccl_resolve_type(RT, R), _, fail), cpp_type_const(R) ),
-    \+ ( catch(ccl_resolve_type(RT, arr(_, AE)), _, fail), cpp_type_const(AE) ),   % a reference to an array of const elements is a reference to const (1.6.133): `auto &ar = cq.arr;' over a const object
+    \+ ( catch(ccl_resolve_type(RT, arr(_, AE)), _, fail), cpp_const_innermost(AE) ),   % a reference to an array of const elements is a reference to const (1.6.133): `auto &ar = cq.arr;' over a const object
     \+ ( catch(ccl_resolve_type(RT, ptr(PQ, _)), _, fail), memberchk(const, PQ) ),   % ... and to a const pointer (1.6.186): `auto &q = cp.p;' over a const object's `int *' member is `int *const &', refused as binds_const(q)
     \+ ( catch(ccl_resolve_type(RT, R2), _, fail), R2 = fn(_, _, _) ), cpp_lvalue(E), cpp_obj_const(E, const), !.
 %% a type with no constructor direct-initialized, `_Tp __t(std::move(__x))', `int n{}', `S s(t)': the value itself, or
