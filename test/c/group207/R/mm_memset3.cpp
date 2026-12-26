@@ -1,0 +1,22 @@
+struct B { int b = 1; }; struct S : B { int s = 2; S() {} S(int x) : s(x) {} }; struct D : S {}; struct C5 { operator bool() const; }; struct K0 { int f0(C5);
+ int f0(int &&);
+ int f0(const B &);
+ int f0(long);
+ int g(B);
+ int g(B &);
+ static int h(void *);
+ static int h(int); };
+void fb(B);
+void fb(B &);
+void fc(B &);
+void fc(const B &);
+struct f12 { f12(B *, int); f12(unsigned char, ...); };
+int main() { K0 k0; D dd; int i = 0; long l = 0;
+ k0.f0({});
+ k0.g(dd);
+ fb(dd);
+ fc(dd);
+ K0::h({1, 2});
+ k0.f0({1});
+ f12 x(l, dd);
+}

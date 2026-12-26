@@ -209,14 +209,14 @@ cpp_lref_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_ow
 %% and so did a void pointer, one that drops a qualifier and a member template's -- clang++'s `no matching function for call to 'g''
 cpp_ptr_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), catch(cpp_ptr_misfit_pair(PT, A), _, fail), !.
 cpp_ptr_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), nonvar(A), A = init(Is), !, is_list(Is), catch(cpp_list_rank(PT, Is, K), _, fail), !, K == bad.   % ... nor a list that it takes not (1.6.248)
-cpp_ptr_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), nonvar(A), A \= init(_), ( catch(cpp_type_misfit_pair(PT, A), _, fail) ; catch(cpp_int_ptr_pair(PT, A), _, fail) ), !.   % ... nor any that they refuse (1.6.247): `g(EC::a, 1)' of `template <class U> int g(long, U &&)'
+cpp_ptr_misfit_prog(PT, A) :- nb_getval('$cpp_in_lib', no), nb_current('$cpp_own_sig', yes), nonvar(A), A \= init(_), cpp_cand_misfits([A], [param(PT, none)]), !.   % ... nor any that they refuse (1.6.247): `g(EC::a, 1)' of `template <class U> int g(long, U &&)'
 %% ... AND A PARAMETER OF A PLAIN STRUCT OR UNION TAKES NO ARGUMENT OF ANOTHER TYPE (1.6.196; [temp.deduct.call]/1, CWG 1391, clang++'s
 %% check of the parameters that depend on no template parameter before the body is made): `3 + p' beside `template <class T> V operator+(V a, const
 %% T &t)' held, and the body's own fault over the T was said, where clang++ says that no operator takes the operands
 %% ... THE PROGRAM'S OWN FUNCTION TEMPLATE'S ('$cpp_own_tmplfn'/3), the flag `'$cpp_own_sig'' set while its parameters are asked: a
 %% library template that a program's requirement asks is asked with `'$cpp_in_lib'' `no' too, and std::random_access_iterator<const
 %% char *> was false, and every view over an array refused (1.6.56's first net, 21 fixtures of the C++ gate)
-cpp_own_accept(F, G) :- ( atom(F), catch('$cpp_own_tmplfn'(F, _, _), _, fail) -> V = yes ; atom(F), nb_current('$cpp_own_mt', F1), F1 == F -> V = yes ; V = no ), ( nb_current('$cpp_own_sig', V0) -> true ; V0 = no ), nb_setval('$cpp_own_sig', V),
+cpp_own_accept(F, G) :- ( atom(F), catch('$cpp_own_tmplfn'(F, _, _), _, fail) -> V = yes ; nb_current('$cpp_own_mt', F1), F1 == F -> V = yes ; V = no ), ( nb_current('$cpp_own_sig', V0) -> true ; V0 = no ), nb_setval('$cpp_own_sig', V),
     ( catch(G, E, ( nb_setval('$cpp_own_sig', V0), throw(E) )) -> nb_setval('$cpp_own_sig', V0) ; nb_setval('$cpp_own_sig', V0), fail ).
 %% THE PARAMETERS A CALL LEAVES OUT STILL HAVE TYPES, and those substitute with the rest ([temp.deduct]/7: the type of EVERY
 %% function parameter, supplied or defaulted, is in the immediate context; 0.117): libc++ 18's `list::insert' writes its
