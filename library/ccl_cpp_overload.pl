@@ -1408,6 +1408,10 @@ cpp_cand_arg(_, _, PT, A, set(F, BS), 9) :- compound(A), nb_getval('$cpp_in_lib'
 cpp_cand_arg(M, K, PT, init([item([], X)]), W, F) :- cpp_braced_lvalue(PT, X), !, cpp_cand_arg(M, K, PT, X, W, F).
 cpp_cand_arg(M, K, PT, A, W, F) :- cpp_braced_scalar_arg(param(PT, none), A, X), !, cpp_cand_arg(M, K, PT, X, W, F).   % a scalar's one value in braces, as the value (1.6.214)
 cpp_cand_arg(_, _, PT, A, list(BS), 9) :- A == init([]), nb_getval('$cpp_in_lib', no), ccl_unref(PT, B), catch(cpp_default_ctor_fault(B, A, _), _, fail), !, ir_type_aka(B, BS).   % ... empty braces of a class that they do not make, `h({})' over `struct R { int &r; }' (1.6.214)
+cpp_cand_arg(_, _, PT, init(Is), W, 9) :- nb_getval('$cpp_in_lib', no), is_list(Is), cpp_list_rank(PT, Is, K), !, K == bad, cpp_type_or_self(PT, T1), ccl_unref(T1, B),   % ... by its rank (1.6.248)
+    (   Is = [item(_, X)], X \= init(_), \+ cpp_rec_tag(B, _), \+ ( catch(ccl_resolve_type(T1, ref(_, Y)), _, fail), \+ cpp_type_const(Y) ) -> cpp_cand_arg(call, fn, B, X, W, _)
+    ;   Is = [_], catch(ccl_resolve_type(T1, ref(_, Y)), _, fail), \+ cpp_type_const(Y) -> W = lvalue
+    ;   catch(ccl_resolve_type(B, arr(_, E)), _, fail), member(item(_, V), Is), V \= init(_), cpp_cand_arg(call, fn, E, V, W0, _) -> W = W0 ; ( ccl_nullptr_type(B) -> BS = 'std::nullptr_t' ; ir_type_aka(B, BS) ), W = list(BS) ).
 cpp_cand_arg(_, _, _, A, _, _) :- A = init(_), !, fail.   % a braced list is not judged here
 %% AN OBJECT THAT ITS SCOPE DROPS, NAMED FOR A REFERENCE, IS THE OBJECT (1.6.214): the read writes the moves of such objects before a
 %% call's function is chosen, `ins(move(v))' for `ins(v)', and `int ins(vector<int> &v)' was `no matching function for call to 'ins''
