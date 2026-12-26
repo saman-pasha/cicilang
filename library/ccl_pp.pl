@@ -312,7 +312,7 @@ pp_own_header_info(P, Ws, Qs, Gd) :- atom_concat('$pp_ownw:', P, K),
     ;   catch(pp_source(P, Lines), _, fail),
         findall(Wd, ( member(line(_, X), Lines), pp_line_text(X, A), atom_codes(A, Cs), pp_words_in(Cs, Ws0), member(Wc, Ws0), atom_codes(Wd, Wc) ), W1), sort(W1, Ws),
         findall(Q, ( member(line(_, X), Lines), pp_directive_line(X, Body), pp_ws(Body, B1), pp_word(B1, D, Rest), atom_codes(include, D),
-                     pp_ws(Rest, R1), pp_inc_name(R1, local(N)), ccl_resolve_include(local(N), P, Q), ccl_own_header(Q) ), Qs),
+                     pp_ws(Rest, R1), pp_inc_name(R1, Sp0), ccl_angle_local(Sp0, P, local(N)), ccl_resolve_include(local(N), P, Q), ccl_own_header(Q) ), Qs),   % ... one that `<...>' finds in a user's directory too (1.6.263)
         ( pp_hdr_guard(Lines, G0) -> Gd = G0 ; Gd = none ),
         nb_setval(K, info(Ws, Qs, Gd)) ).
 %% a header's include guard: its first conditional `#ifndef G', `#define G' the directive after it, and `#endif' its

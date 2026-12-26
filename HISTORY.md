@@ -579,6 +579,7 @@ One row per step, in version order: the step's title, what it did and its gate n
 | 1.6.260 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES 77 related lines of the lists, 30 declarations of references beside clang by their traces, four broken copies; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.261 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES 32 forms of temporaries in operands that no path runs, each three ways, and 45 programs with lambdas, 0 wrong; 92 related list lines, 0 wrong; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 | 1.6.262 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES 25 random heap programs 0 refused, 20 before; 36 over lists and own fields 0 wrong; 60 refusals of the safe part the same; on a helper the compile gate GREEN and 4,323 list lines 0 wrong over the first rule; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
+| 1.6.263 | a stage of the whole Not done list (area ), saved while the work goes on, each change named in its entry | PROBES zlib built whole past the safe part, its own test and minigzip byte for byte as clang's; 127 related list lines and two driver checks right; 224 random programs over own fields, 0 wrong; THE GATES AND THE CHAIN DID NOT RUN YET: they run once, over the finished list (the owner's word) |
 
 ## M5 — the C++ mode
 
@@ -45933,3 +45934,18 @@ What was seen of it: PROBES 25 random heap programs 0 refused, 20 before; 36 ove
 refusals of the safe part the same; on a helper the compile gate GREEN and 4,323 list lines 0 wrong over the first rule.
 No gate, no broken copy and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished
 list.
+
+## 1.6.263 — the Not done list, a stage
+
+**1.6.263: A STAGE OF THE WHOLE NOT DONE LIST, COMMITTED WHILE THE WORK GOES ON** (the owner's words: "Pull repos,
+rebuild, do all the not done tasks, gates and chains only at end", then "Often commit and push to prevent suddenly lost
+the work"). The list's items were each reduced and asked of clang 23 over 1.6.195, and divided by their causes among
+eleven areas, A to K; `test/c/group196/AREA/LIST` names each area's probes, a line a program, and `test/lists.sh` holds
+each to clang's own run. A rule of this work carries the number 1.6.196 in RULES.md and in the library, the work's
+first, whichever stage brought it to main. This stage holds what area gave:
+
+1. the intrinsics that the program's own headers and a library header's functions name
+
+What was seen of it: PROBES zlib built whole past the safe part, its own test and minigzip byte for byte as clang's; 127
+related list lines and two driver checks right; 224 random programs over own fields, 0 wrong. No gate, no broken copy
+and no chain ran over it, so nothing here is claimed GREEN; they run once, over the finished list.

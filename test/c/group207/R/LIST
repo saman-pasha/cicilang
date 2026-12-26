@@ -654,3 +654,5 @@ mended|e|mm_on1.c|
 mended|f|mm_on2.c|
 mended|f|mm_on3.c|
 mended|f|mm_on4.c|
+mended|r|mm_sse.c|-w -I.
+mended|r|mm_sse.cpp|-w -I.

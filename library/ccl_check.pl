@@ -7579,10 +7579,11 @@ ck_pool_ctor(F) :- atom_concat('polymorphic_allocator.', R, F), sub_atom(R, _, _
 %% `plain pointer not consumed'. A function that is refused is walked again with a name of its own for each later
 %% declaration of a name (C17 6.2.1/4, [basic.scope.block]), and it is right where that walk refuses nothing; else its
 %% first words stand. A function that a block declares keeps its name (1.6.262)
-ck_walked(L, Ret, Name, Ps, Body) :- nb_getval('$ccl_scope', S0), length(S0, D),
+ck_walked(L, Ret, Name, Ps, Body) :- nb_getval('$ccl_scope', S0), length(S0, D), ( nb_current('$ir_pend', Es0) -> true ; Es0 = [] ),
     ( catch(\+ \+ ck_function(L, Ret, Name, Ps, Body), E, true) -> Ok = yes ; Ok = no ),
     (   var(E) -> Ok == yes
-    ;   E = error(ownership(_, _, _), _), ck_scope_back(D), ck_names_apart(Ps, Body, Body1)
+    ;   E = error(ownership(_, _, _), _), ( nb_current('$ir_pend', Es) -> Es == Es0 ; true ), ck_scope_back(D),   % (a body whose form has errors is walked once: they wait already, 1.6.263)
+        ck_names_apart(Ps, Body, Body1)
     ->  ( catch(\+ \+ ck_function(L, Ret, Name, Ps, Body1), _, fail) -> true ; ck_scope_back(D), throw(E) )
     ;   throw(E) ).
 ck_names_apart(Ps, Body, Body1) :- ck_param_names(Ps, PNs), findall(N, ( ck_sub_term(X0, Body), nonvar(X0), ck_na_kept(X0, N) ), Ks0), sort(Ks0, Ks), append(PNs, Ks, Seen), nb_setval('$ck_na_seen', Seen), nb_setval('$ck_na_new', []), ck_na(Body, [], Body1, _), nb_getval('$ck_na_new', New), New \== [].

@@ -983,10 +983,10 @@ ccl_read_unit(Path, How, Unit) :-
 %% the header and an instance's operator in one body. Such a read is the unit's (ccl_inst_since/1): no cache keeps it,
 %% so it is read where the unit includes it, under the unit's instances
 ccl_read_unit(Path, How, Unit) :-
-    ccl_global('$ccl_instances', I0, []), ccl_inst_mark(IM),
+    ccl_global('$ccl_instances', I0, []), ccl_inst_mark(IM), ccl_placed_mark(PlM),
     ( ccl_read_try(ccl_parse_file(Path, U0, Info0)) -> true ; U0 = unit([]), Info0 = stopped(1, near(1)) ),   % A RAW READ THAT THROWS GOES ON TO THE PREPROCESSED READ (0.290; below)
     ccl_global('$ccl_instances', I1, []),
-    (   Info0 == whole, \+ ccl_raw_cut_inside(U0), \+ ccl_raw_lib_arms(Path, U0), \+ ccl_raw_lib_names(Path, U0), \+ ccl_raw_cfg_names(U0)
+    (   Info0 == whole, \+ ccl_raw_cut_inside(U0), \+ ccl_raw_intrin(Path, PlM), \+ ccl_raw_lib_arms(Path, U0), \+ ccl_raw_lib_names(Path, U0), \+ ccl_raw_cfg_names(U0)
     ->  (   \+ ccl_lang(cpp), ccl_own_header(Path), ( ccl_inst_since(IM) -> true ; nb_current('$ccl_in_place', Path) -> true ; ccl_raw_not_its_text(Path, U0) ), nb_setval('$ccl_instances', I0),   % ... or one read in its includer's scope (1.6.190, ccl_include_in_place/3), whose definitions the lowering takes as they are where a raw read's are the header's read preprocessed alone (ir_hdr_resolve/2)
             ccl_read_try(ccl_pp_own_parse(Path, U2, Info2)), Info2 == whole
         ->  How = preprocessed, Unit = U2
@@ -1062,6 +1062,11 @@ ccl_raw_cut_inside(unit(Is)) :- \+ ccl_lang(cpp), member(include(_, _, file(_, H
 %% -- ends its own preprocessed read at that #error, a read of nothing that is no read of it (ccl_pp_errored/0), so its raw
 %% read stays; the includer's preprocessed read has its text under the includer's macros, and is taken where it is whole
 ccl_raw_cut_inside(unit(Is)) :- \+ ccl_lang(cpp), member(include(_, _, file(P, H, U)), Is), H == raw, U = unit(_), ( ccl_raw_lib_arms(P, U) -> true ; ccl_raw_lib_names(P, U) ), !.
+%% ... AND A LIBRARY HEADER THAT INCLUDES CLANG'S INTRINSICS, ITSELF OR THROUGH ANOTHER (1.6.263; in C; ccl_lazy_note/0): the functions of <emmintrin.h> are kept as far as the program names them
+%% (ccl_need_tokens/2), and what a library header's own functions name the raw read does not tell: over a <roth.h> of -isystem whose
+%% `rot' calls `_mm_or_si128' the call was undeclared, `returning 'int' from a function with incompatible result type '__m128i''. Its
+%% preprocessed read has both in one run
+ccl_raw_intrin(Path, PlM) :- \+ ccl_lang(cpp), ccl_placed_since(PlM), \+ ccl_own_header(Path), !.
 %% a header's run that an #error of its text ended: the tokens before it are no read of the header
 ccl_pp_errored :- nb_current('$pp_errors', Es), Es \== [].
 %% A LIBRARY HEADER'S RAW READ THAT HOLDS AN ITEM IN A CONDITIONAL'S ARM GOES ON TOO (1.6.166; in C): the raw read runs no

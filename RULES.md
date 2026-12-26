@@ -10552,7 +10552,12 @@ that changes a rule edits the rule here, in its topic, and writes its entry in `
   headers, -include's files, -D's texts), what a macro of the header that they name holds, what the declarations and the functions kept
   hold, and a name that `##` makes of the program's words. <immintrin.h>, 1.7 MB once preprocessed, took minutes and passed the memory
   cap; it takes 9 s of a processor, six of them the preprocessor's. The read is the compiled file's: the process keeps it for that file
-  alone (`ccl_lazy_forget/0`), the store and the C++ summaries never. Fixture topics `ia` and `neon`. (1.6.214)
+  alone (`ccl_lazy_forget/0`), the store and the C++ summaries never. The program's own headers are asked by either form of
+  their #include (`pp_own_header_info/4`): one that `<...>` finds through -I had its calls of `_mm_or_si128` undeclared. A
+  library header that pulls an intrinsics header, itself or through another, takes its preprocessed read in C, whose run
+  asks what its own functions name (`ccl_raw_intrin/2`): its raw read told nothing of them. cocolog's `clay.h`, built past
+  the safe part, found it. Fixture topics `ia` and `neon`, group207/R's `mm_sse.c` and `mm_sse.cpp`, `test/c/syslib_sse.c`
+  in the driver gate. (1.6.214, 1.6.263)
 
 ## Classes
 
@@ -24710,7 +24715,8 @@ in the first topic (The ccllib gate).
   free(q); }` was `a borrow consumed: 'q'`, and `(A *)&a` of an object after two blocks that each held a reference `a` was
   `plain pointer not consumed`. Each later declaration of a name -- a parameter's, another block's, the file's -- takes a
   name of its own, `t$~0`, with the uses that its scope holds, a tie among them, and the function is right where that walk
-  refuses nothing. Where it refuses too, the first walk's words stand, by the names that the program wrote. A function
+  refuses nothing. A body whose form has errors, a jump past an initialization, is walked once: they wait already (1.6.263).
+  Where it refuses too, the first walk's words stand, by the names that the program wrote. A function
   that a block declares keeps its name. A function that nothing refuses is walked once, as before. A generator of heap
   programs that are right by construction, `malloc`, `realloc`, copies, sums and frees under names used again, had
   20 refusals in 25 and has none in the same 25, nor in 34 more of C and 12 of C++. group207/R's `mm_ok1.cpp` to `mm_ok7.c`, and the refusals
