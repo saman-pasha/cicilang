@@ -320,8 +320,10 @@ cpp_prvalue_cast_class(tmpl(X, Args), _, _, C) :- atom(X), catch(cpp_class_of_ty
 %% guard -- binds; temp(XT), a temporary, of static storage as the reference is, an object of its own that every rule of a
 %% global object makes and destroys (`$rt.N'), to which the reference is bound for good. Each other initializer keeps its
 %% road, a constant address or a constant temporary, and the clause fails
+%% ... an `auto &&' or a `const auto &' over such a cast is of the type that the cast names (1.6.256): `auto &&g = static_cast<const S &>(md(5));' was a D, not const, and `k(g)' over `k(S &)' and `k(const S &)' the first's
+cpp_cast_auto(T0, CT0, T) :- cpp_type(CT0, CT), ( CT = ref(_, U) ; CT = rref(_, U) ), !, ( T0 = rref(Q, base([], [auto])) -> CT =.. [F, _, U], T =.. [F, Q, U] ; T0 = ref(Q, base(QA, [auto])), QA \== [], U = base(QU, Sp), union(QA, QU, Q1), T = ref(Q, base(Q1, Sp)) ).
 cpp_static_ref(Ctx, T0, I0, T, same(X)) :- nb_getval('$cpp_in_lib', no), nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), nonvar(I0), ( I0 = ccast(static, CT, X) ; I0 = cast(CT, X) ), nonvar(CT), ( CT = ref(_, _) ; CT = rref(_, _) ),   % ... a call's value cast to a reference is
-    catch(( cpp_quiet_type(Ctx, X, X1, XT), ( cpp_has_auto(T0) -> cpp_quiet_type(Ctx, I0, I1, _), cpp_auto_init_of(T0, I1, IA), cpp_auto_deduce(T0, IA, T1), cpp_fwd_auto(T0, I1, T1, T) ; cpp_type(T0, T) ) ), _, fail), \+ cpp_lvalue(X1), \+ cpp_xvalue_object(X1), cpp_class_of_type(XT, D), cpp_dtor(D, _), !.   % the value (1.6.245): `const S &r = static_cast<const S &>(mk(5));' at file scope ended at once
+    catch(( cpp_quiet_type(Ctx, X, X1, XT), ( cpp_cast_auto(T0, CT, T) -> true ; cpp_has_auto(T0) -> cpp_quiet_type(Ctx, I0, I1, _), cpp_auto_init_of(T0, I1, IA), cpp_auto_deduce(T0, IA, T1), cpp_fwd_auto(T0, I1, T1, T) ; cpp_type(T0, T) ) ), _, fail), \+ cpp_lvalue(X1), \+ cpp_xvalue_object(X1), cpp_class_of_type(XT, D), cpp_dtor(D, _), !.   % the value (1.6.245): `const S &r = static_cast<const S &>(mk(5));' at file scope ended at once
 cpp_static_ref(Ctx, T0, I0, T, How) :- nonvar(T0), ( T0 = ref(_, _) ; T0 = rref(_, _) ), nonvar(I0), I0 \== none,
     ( I0 = ctor([X0]) -> true ; I0 = init([item([], X0)]), X0 \= init(_), \+ cpp_list_ref_target(T0) -> true ; I0 = '$cpp_walked'(X0) -> true ; X0 = I0 ), X0 \= init(_),
     ( I0 = '$cpp_walked'(_) -> I1 = X0 ; catch(cpp_unevaluated(cpp_expr(Ctx, X0, I1)), error(not_lowered(_), _), fail) ),
@@ -398,7 +400,7 @@ cpp_static_ref_value(E, E).
 cpp_static_ref_same(CT, E) :- ccl_unref(CT, T1), catch(( ccl_type_of(E, T0), T0 \== unknown, ccl_unref(T0, T2), ccl_strip_quals(T1, U1), ccl_strip_quals(T2, U2), ccl_type_canon(U1, K1), ccl_type_canon(U2, K2) ), _, fail), K1 == K2.
 %% ... AND A FILE'S, A NAMESPACE'S OR A CLASS'S: the declarations that it is written as
 cpp_global_ref_decls(L, Ctx, Sto, B, N, T0, I0, Ds) :- cpp_static_ref(Ctx, T0, I0, T, How),
-    (   How = same(X0) -> ( cpp_global_ref_decls(L, Ctx, Sto, B, N, T0, X0, Ds) -> true ; cpp_global_decl(L, Sto, B, [var(N, T0, X0)], Ds) )
+    (   How = same(X0) -> ( cpp_has_auto(T0) -> T1 = T ; T1 = T0 ), ( cpp_global_ref_decls(L, Ctx, Sto, B, N, T1, X0, Ds) -> true ; cpp_global_decl(L, Sto, B, [var(N, T1, X0)], Ds) )
     ;   How == place -> cpp_static_ref_bind(L, Ctx, Sto, N, T0, I0), ccl_gdeclare([N-T]), ccl_tables_changed, cpp_inline_storage(Sto, [var(N, T, none)], Sto1), Ds = [declaration(L, Sto1, B, [var(N, T, none)])]
     ;   How = static(E) -> assertz('$cpp_rt_ref'(N, E)), ccl_gdeclare([N-T]), ccl_tables_changed, cpp_inline_storage(Sto, [var(N, T, none)], Sto1), Ds = [declaration(L, Sto1, B, [var(N, T, E)])]
     ;   ( How = temp(XT) -> cpp_static_ref_value(I0, E) ; How = listed(XT), E = I0 ), atom_concat('$rt.', N, X), ( cpp_once_storage(Sto) -> XSto = Sto ; XSto = static ), ccl_gdeclare([X-XT]), ccl_tables_changed,

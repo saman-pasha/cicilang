@@ -2461,7 +2461,7 @@ cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_n
 cpp_call(Ctx, tname(N), As, E) :- atom(N), !, cpp_call(Ctx, id(N), As, E).   % A TEMPLATE TEMPLATE PARAMETER CALLED, `_Container(std::declval<_Range>())' (0.132): its template's name, the arguments deduced from the call ([over.match.class.deduct]) -- libc++'s `ranges::to<std::vector>(r)' finds its container so, and the call reached the decltype untyped
 cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
-cpp_call(_, id(F), As, E) :- atom(F), once(( cpp_listed_arg(As) ; cpp_ell_set(F, As) )), \+ cpp_local(F), catch(cpp_lists_ranked(F, As, V), _, fail), !, cpp_lists_call(V, F, As, E).   % (1.6.248, cpp_lists_ranked/3)
+cpp_call(_, id(F), As, E) :- atom(F), once(( cpp_listed_arg(As) ; cpp_ell_set(F, As) )), \+ cpp_local(F), catch(cpp_lists_ranked(F, As, V), _, fail), \+ ( V == none, \+ cpp_listed_arg(As), catch(cpp_template(F, _, _), _, fail) ), !, cpp_lists_call(V, F, As, E).   % (1.6.248, cpp_lists_ranked/3)
 cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, ( member(init([item([], X)]), As), '$cpp_fn'(F, _, Ps, _, _), member(P, Ps), cpp_param_type_of(P, PT), ( cpp_braced_lvalue(PT, X) ; cpp_braced_scalar_arg(P, init([item([], X)]), _) ) -> cpp_refuse_nofn(F, As) ; true ), cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
 cpp_call(_, id(F), As, E) :- atom(F), \+ cpp_local(F), cpp_set_ranked([F], As, V), !, cpp_set_call(V, As, E).   % the program's plain functions and its templates of the name (1.6.219)
 cpp_call(_, id(F), As, E) :- \+ cpp_local(F), cpp_fn_exact(F, As, Ps, D), \+ cpp_no_overload_fits(F, As), !, cpp_free_call(F, Ps, D, As, E).   % an overload whose parameters take the arguments EXACTLY -- a function with no noexcept for a pointer to one is none (1.6.66): C++ prefers such a non-template to any template
@@ -2658,11 +2658,13 @@ cpp_lists_pick(Cands, As, V) :- maplist(cpp_list_cand(As), Cands, Rs), findall(C
     ( Vs == [] -> V = none ; member(C1-R1, Vs), \+ ( member(C2-R2, Vs), C2 \== C1, \+ cpp_list_wins(C1-R1, C2-R2) ) -> V = best(C1) ; findall(C3, ( member(C3-R3, Vs), \+ ( member(C4-R4, Vs), C4 \== C3, cpp_list_wins(C4-R4, C3-R3) ) ), Ts), V = tie(Ts) ).
 cpp_list_cand(As, c(W, Ps), c(W, Ps)-R) :- cpp_list_vector(As, Ps, R).
 %% ... better at one argument and worse at none, else of two alike the plain one, or the more special of two templates; where a pair is not told, the whole question fails
+cpp_list_wins(_-R1, _-R2) :- nth0(I, R1, r(T1, A, plain)), cpp_string_literal(A, _), nth0(I, R2, r(T2, _, _)), ( cpp_lit_unconst(T1) -> B1 = yes ; B1 = no ), ( cpp_lit_unconst(T2) -> B2 = yes ; B2 = no ), B1 \== B2, !, B2 == yes.   % ... a literal for a pointer to what is not const loses, whatever the other arguments (clang's IsIllFormedConversion; 1.6.256)
 cpp_list_wins(c(W1, _)-R1, c(W2, _)-R2) :- cpp_list_cmps(R1, R2, Cs), \+ memberchk(worse, Cs), ( memberchk(better, Cs) -> true ; atom(W1) -> compound(W2) ; compound(W2), cpp_tie_fn(W1, H1), cpp_tie_fn(W2, H2), cpp_fn_beats(H1, H2) ).
+cpp_lit_unconst(T0) :- T0 \== none, cpp_type_or_self(T0, T1), ccl_unref(T1, T2), catch(ccl_resolve_type(T2, ptr(_, P)), _, fail), \+ cpp_type_const(P).
 %% ... a template of which a list's parameter names a type to deduce that no list gives ([temp.deduct.call]/1: an array's or an initializer_list's alone), or is a reference to what is not const
 cpp_list_undeduced(h(_, TPs, F, _, _), As) :- cpp_tie_ps(F, Ps), nth0(I, As, A), nonvar(A), A = init(_), nth0(I, Ps, P), cpp_param_type_of(P, T), ( T = ref(_, X), \+ cpp_list_const(X) -> true ; member(TP, TPs), cpp_tparam_in([TP], T), \+ ( nth0(J, As, B), J \== I, \+ ( nonvar(B), B = init(_) ), nth0(J, Ps, Q), cpp_param_type_of(Q, U), cpp_tparam_in([TP], U) ), ccl_unref(T, T1), \+ T1 = arr(_, _), \+ ( T1 = base(_, [typedef(tmpl(N, _))]), ck_sub_term(N1, N), N1 == initializer_list ) ), !.
 cpp_lists_once([], _, []).
-cpp_lists_once([C|Cs], Seen, Ds) :- ( member(X, Seen), cpp_same_params(X, C) -> Ds = Ds1 ; Ds = [C|Ds1] ), cpp_lists_once(Cs, [C|Seen], Ds1).
+cpp_lists_once([C|Cs], Seen, Ds) :- ( member(X, Seen), ( cpp_same_params(X, C) -> true ; cpp_params_key(X, K), cpp_params_key(C, K) ) -> Ds = Ds1 ; Ds = [C|Ds1] ), cpp_lists_once(Cs, [C|Seen], Ds1).
 cpp_lists_call(none, F, As, _) :- cpp_refuse_nofn(F, As).
 cpp_lists_call(tie(Ts), F, As, E) :- ( Ts = [c(plain, Ps), c(H, _)], H \== plain -> cpp_set_call(tie(F-Ps, F-H), As, E) ; member(c(H0, _), Ts), compound(H0) -> cpp_lists_tie_notes(F, Ts, As, Ns), cpp_tied_word(fn([F]), As, W0), cpp_noted(W0, Ns, W), cpp_refuse_prog(W) ; findall(P, member(c(_, P), Ts), Pss), cpp_refuse_tied(fn([F]), these(Pss), As) ).
 cpp_lists_call(best(c(W, Ps)), F, As, E) :- cpp_ell_list_check(Ps, As, function), ( W == plain -> cpp_fn_defined(F, As, Ps, D), cpp_free_call(F, Ps, D, As, E) ; cpp_tmpl_call(F, As, E) ).
@@ -2673,7 +2675,9 @@ cpp_lists_tie_notes(F, Ts, As, Ns) :- findall((R-L)-N, ( member(c(H, Ps), Ts), (
     keysort(Ks0, Ks), findall(N, member(_-N, Ks), Ns).
 cpp_list_vector([], _, []) :- !.
 cpp_list_vector([A|As], [], [r(none, A, ell)|Rs]) :- !, cpp_list_vector(As, [], Rs).   % ... an ellipsis's
-cpp_list_vector([A|As], [P|Ps], [r(T1, A, K)|Rs]) :- cpp_param_type_of(P, T), ( nonvar(A), A = init(Is) -> once(cpp_list_rank(T, Is, K0)), ( K0 = elem(T1, K) -> true ; T1 = T, K = K0 ) ; T1 = T, ( cpp_cand_misfits([A], [P]) -> ( cpp_list_lib_type(T) -> throw(cpp_list_unranked) ; K = bad ) ; K = plain ) ), cpp_list_vector(As, Ps, Rs).
+cpp_list_vector([A|As], [P|Ps], [r(T1, A, K)|Rs]) :- cpp_param_type_of(P, T), ( nonvar(A), A = init(Is) -> once(cpp_list_rank(T, Is, K0)), ( K0 = elem(T1, K) -> true ; T1 = T, K = K0 ) ; T1 = T, ( ( cpp_cand_misfits([A], [P]) ; cpp_list_const_arg(T, A) ) -> ( cpp_list_lib_type(T) -> throw(cpp_list_unranked) ; K = bad ) ; K = plain ) ), cpp_list_vector(As, Ps, Rs).
+%% ... a const object, or its xvalue, for a reference to what is not const ([dcl.init.ref]/4; 1.6.256): `f(std::move(x))' of a const x over `f(M &&)' and `f(const M &)' moved from it
+cpp_list_const_arg(T0, A) :- cpp_type_or_self(T0, T), ( T = ref(_, X) ; T = rref(_, X) ), \+ cpp_list_const(X), ( catch(cpp_const_xvalue(A, _), _, fail) -> true ; cpp_arg_lvalue(A), catch(cpp_arg_type(A, T1), _, fail), T1 \== unknown, ccl_unref(T1, T2), cpp_top_const(T2) ), !.
 %% ... a library's class, or a template-id that stands for one, whose misfit the program's test does not tell: the older roads' (1.6.252)
 cpp_list_lib_type(T0) :- ccl_unref(T0, T), ( catch(cpp_class_of_type(T, C), _, fail) -> cpp_lib_class(C) ; T = base(_, [typedef(X)]), compound(X) ), !.
 cpp_list_cmps([], [], []).
@@ -2698,6 +2702,7 @@ cpp_list_rank_(R, T, Is, K) :- ( ccl_is_arith(R) ; R = ptr(_, _) ; cpp_enum_plac
 cpp_list_elem(E, I, K) :- once(cpp_list_rank(E, [I], K)).
 cpp_list_elem_like(K1, K2) :- ( K1 == K2 -> true ; K1 = item(X), K2 = item(Y), cpp_arg_type(X, T), cpp_arg_type(Y, U), cpp_same_type(T, U) ), !.
 %% ... a class's or a plain struct's: an aggregate's members, else its constructors, each item one that its parameter takes
+cpp_list_class(T, [], bad) :- catch(cpp_default_ctor_fault(T, init([]), _), _, fail), !.   % (1.6.256)
 cpp_list_class(T, Xs, K) :- cpp_class_of_type(T, C), !, atom(C), \+ cpp_lib_class(C),
     (   cpp_aggregate_class(C) -> cpp_class(C, cls(Base, Data, _, _, _, _)), ( Xs == [] -> K = 4 ; ccl_initialized_members(Data, Data1), ( Base == none -> Ds = Data1 ; Ds = [member(base([], [typedef(Base)]), '$base', none)|Data1] ), cpp_list_members(Ds, Xs, K) )
     ;   Xs == [] -> ( cpp_ctor_none(copy, C, []) -> K = bad ; K = 4 )
@@ -3839,9 +3844,11 @@ cpp_set_cmp(PT, QT, A, R) :- cpp_set_rank(PT, A, K1), cpp_set_rank(QT, A, K2),
     ( K1 < K2 -> R = better ; K1 > K2 -> R = worse ; K1 =:= 4 -> cpp_param_core(PT, X), cpp_param_core(QT, Y), ( X == Y -> R = same ; cpp_arith_arg(A, A1), A1 \== A, \+ cpp_class_of_type(PT, _), \+ cpp_class_of_type(QT, _), cpp_set_cmp(PT, QT, A1, R) )   % ... by what its class's one function gives (1.6.250; [over.ics.rank]/3.3)
     ; cpp_ics_cmp(PT, QT, A, R0), ( R0 \== same -> R = R0 ; cpp_set_quals(PT, A, N1), cpp_set_quals(QT, A, N2), ( N1 < N2 -> R = better ; N1 > N2 -> R = worse ; cpp_list_refs(PT, QT, R) ) ) ).   % (two references to one temporary's type: the rvalue's, 1.6.252)
 %% the qualifiers that a pointer's conversion adds, and a pointer's to bool the last of its rank
-cpp_set_quals(T, A, N) :- cpp_type_or_self(T, T1), ccl_unref(T1, T2), cpp_arg_type(A, AT0), ccl_unref(AT0, AT1), ( catch(ccl_resolve_type(AT1, arr(_, E)), _, fail), \+ catch(ccl_resolve_type(T2, arr(_, _)), _, fail) -> AT = ptr([], E) ; AT = AT1 ),   % (an array as the pointer that it gives, 1.6.254)
-    ( cpp_string_literal(A, _), catch(ccl_resolve_type(T2, ptr(_, P2)), _, fail), \+ cpp_type_const(P2) -> N = 5   % (a literal's array for a pointer to what is not const, the worst)
-    ; cpp_qualification_conv(T2, AT, K) -> N = K ; cpp_pointerish(AT), ccl_is_arith(T2) -> N = 9 ; N = 0 ).
+cpp_set_quals(T, A, N) :- cpp_type_or_self(T, T1), ccl_unref(T1, T2), cpp_arg_type(A, AT0), ccl_unref(AT0, AT1), ( catch(ccl_resolve_type(AT1, arr(_, E)), _, fail), \+ catch(ccl_resolve_type(T2, arr(_, _)), _, fail) -> AT2 = ptr([], E) ; AT2 = AT1 ), cpp_quals_flat(T2, AT2, T3, AT),   % (an array as the pointer that it gives, 1.6.254)
+    ( cpp_qualification_conv(T3, AT, K) -> N = K ; cpp_pointerish(AT), ccl_is_arith(T2) -> N = 9 ; N = 0 ).
+%% ... a pointer to an array by its elements, whose qualifiers are the array's ([basic.type.qualifier]/5; 1.6.256): `h(s.arr)' over `h(int (*)[2])' and `h(const int (*)[2])'
+cpp_quals_flat(T, U, T2, U2) :- catch(ccl_resolve_type(T, ptr(Q, A)), _, fail), catch(ccl_resolve_type(U, ptr(R, B)), _, fail), catch(ccl_resolve_type(A, arr(_, E)), _, fail), catch(ccl_resolve_type(B, arr(_, F)), _, fail), !, cpp_quals_flat(ptr(Q, E), ptr(R, F), T2, U2).
+cpp_quals_flat(T, U, T, U).
 %% a conversion's rank: 1 exact, 2 a promotion, 3 a conversion, 4 one by a class's function
 cpp_set_rank(T, A, K) :- A \= init(_), \+ cpp_fn_set_src(A), catch(cpp_arg_type(A, AT0), _, fail), AT0 \== unknown, ccl_unref(AT0, AT), cpp_type_or_self(T, T0), ccl_unref(T0, T1), catch(once(ccl_resolve_type(T1, RT)), _, fail), catch(once(ccl_resolve_type(AT, RA)), _, fail), cpp_set_rank_(T1, AT, RT, RA, A, K0), !, K = K0.
 cpp_set_rank_(T, AT, _, _, _, K) :- cpp_set_class(T, C), !, ( cpp_set_class(AT, D) -> ( D == C -> K = 1 ; cpp_derives(D, C) -> K = 3 ; K = 4 ) ; K = 4 ).
@@ -4972,16 +4979,18 @@ cpp_builtin_beats(Op, A, [B], Plain, call(id(F), _), E) :- nb_getval('$cpp_in_li
     ccl_unref(Tx, Ty), cpp_class_of_type(Ty, _), cpp_builtin_via_conv(A, [B], Plain, E), cpp_class_of_type_of(X, C),
     ( ccl_unref(Tc, Td), cpp_class_of_type(Td, D), ( D == C ; cpp_derives(C, D) ) -> ccl_type_of(A, TA0), ccl_unref(TA0, TA1), ir_type_aka(TA1, TA), ccl_type_of(B, TB0), ccl_unref(TB0, TB1), ir_type_aka(TB1, TB), cpp_refuse_stmt(ambiguous_operator(Op, TA, TB)) ; true ), !.
 cpp_arith_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), \+ cpp_class_of_type(T1, _), catch(once(ccl_resolve_type(T1, R)), _, fail), ccl_is_arith(R).
-cpp_sub_operand(A, A1, K) :- cpp_class_of_type_of(A, C), !, ( catch(cpp_ptr_conv_result(C, PT), _, fail), \+ PT = ptr(_, fn(_, _, _)), cpp_conv_to(A, PT, A1), A1 \== A, K = ptr ; cpp_scalar_conv(A, A1), K = int ).   % (a class that converts to both answers both, 1.6.214)
+cpp_sub_operand(A, A1, K) :- cpp_class_of_type_of(A, C), !, ( catch(cpp_ptr_conv_each(C, PT), _, fail), \+ PT = ptr(_, fn(_, _, _)), cpp_conv_to(A, PT, A1), A1 \== A -> K = ptr ; cpp_scalar_conv(A, A1), K = int ).   % (a class that converts to both answers both, 1.6.214)
 cpp_sub_operand(nullptr, nullptr, ptr) :- !.
 cpp_sub_operand(A, A, K) :- ccl_type_of(A, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T), ( ( T = ptr(_, _) ; T = arr(_, _) ) -> K = ptr ; ccl_is_integer(T) -> K = int ).
 cpp_scalar_conv(E, E1) :- cpp_class_of_type_of(E, C), cpp_arith_conv_result(C, RCT), cpp_conv_to(E, RCT, E1), E1 \== E.
 cpp_arith_conv_result(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
     cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT0), ( RCT0 = ref(_, X) -> ccl_resolve_type(X, RCT) ; RCT = RCT0 ), ccl_is_arith(RCT), !.   % ... to a reference too (1.6.196; [over.built]/2): `r + 3' of a std::reference_wrapper<int> was `no_operator(+)'
 cpp_arith_conv_result(C, RCT) :- cpp_base_scope(C, B), cpp_arith_conv_result(B, RCT).
-cpp_ptr_conv_result(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
-    cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT0), ( RCT0 = ref(_, X) -> ccl_resolve_type(X, RCT), ( RCT = ptr(_, _) -> true ; RCT = arr(_, _) ) ; RCT = RCT0, RCT = ptr(_, _) ), !.   % ... to a reference to one too, and to an array (1.6.214)
-cpp_ptr_conv_result(C, RCT) :- cpp_base_scope(C, B), cpp_ptr_conv_result(B, RCT).
+cpp_ptr_conv_result(C, RCT) :- once(cpp_ptr_conv_each(C, RCT)).
+%% ... each of them (1.6.256): a const object of `operator int *()' and `operator const int *() const' takes the second's, and `c[1]' was refused
+cpp_ptr_conv_each(C, RCT) :- cpp_class(C, cls(_, _, Ms, _, _, _)), member(method(_, Qs, _, operator(conv(CT0)), [], _, _), Ms), \+ cpp_is_explicit(C, Qs),
+    cpp_in_class(C, cpp_type_or_self(CT0, CT)), ccl_resolve_type(CT, RCT0), ( RCT0 = ref(_, X) -> ccl_resolve_type(X, RCT), ( RCT = ptr(_, _) -> true ; RCT = arr(_, _) ) ; RCT = RCT0, RCT = ptr(_, _) ).   % ... to a reference to one too, and to an array (1.6.214)
+cpp_ptr_conv_each(C, RCT) :- cpp_base_scope(C, B), cpp_ptr_conv_each(B, RCT).
 %% C++'S `+p' OVER A POINTER, AN ARRAY OR A FUNCTION IS THE POINTER'S VALUE ([expr.unary.op]/7, [conv.array], [conv.func];
 %% 1.6.1): a cast to the pointer's own type, which the check sees through as it sees through any cast -- `int *q = +p;'
 %% was `plain pointer not consumed' -- and which the lowering lowers, where it refuses `+' over a pointer as C does
