@@ -2168,6 +2168,11 @@ cpp_delete_array(G, X, E) :- cpp_delete_pointee(X, T), cpp_delete_operand(X, Pre
 cpp_array_cookie(T, Ck) :- ( cpp_dropped_elem(T) -> true ; cpp_class_of_type(T, C) ), ( var(C) -> true ; cpp_dtor(C, _) -> true ; cpp_usual_delete(no, 'delete[]', T, nullptr, int(0), _, cls(Sh)), memberchk(size, Sh) ), !,
     ( ccl_resolve_type(T, RT), ccl_size_align(RT, _, Al) -> true ; Al = 8 ), Ck is max(8, Al).
 cpp_array_cookie(_, 0).
+%% ... of a std's name that hides the file's own functions ([basic.scope.block]/2, [namespace.udecl]; 1.6.257): `using std::max; max(5, 6)' beside the program's `max(int, int)' called the program's. An argument of the
+%% program's own type leaves the call as it is, since its lookup finds them again
+cpp_block_std(F, As) :- atom(F), nb_getval('$cpp_in_lib', no), nb_getval('$ccl_scope', S), S \== [], ccl_fr_find('$ccl_scope', '$usestd'(F), _), \+ cpp_local(F), once(( catch('$cpp_fn'(F, _, _, _, own(_)), _, fail) ; catch('$cpp_tmpl'(F, _, _), _, fail), \+ cpp_lib_origin(F, yes) ; catch(cpp_lib_origin(F, yes), _, fail) )),
+    \+ ( member(A, As), \+ ( nonvar(A), A \= init(_), catch(cpp_arg_type(A, T0), _, fail), T0 \== unknown, ccl_unref(T0, T1), cpp_far_type(T1) ) ).
+cpp_far_type(T) :- catch(ccl_resolve_type(T, R), _, fail), ( ccl_is_arith(R), \+ R = base(_, [enum(_, _)]), \+ R = base(_, [enum_class(_, _)]) -> true ; ( R = ptr(_, P) ; R = arr(_, P) ) -> cpp_far_type(P) ; cpp_class_of_type(T, C), atom(C), cpp_lib_class(C), \+ sub_atom(C, _, _, _, '.') ).
 cpp_block_used(Ctx, N) :- Ctx \== none, atom(N), nb_getval('$ccl_scope', S), S \== [], ccl_fr_find('$ccl_scope', '$use'(N), _), \+ cpp_local(N).
 cpp_local(N) :- ccl_fr_find('$ccl_scope', N, _), \+ cpp_qualified_hides(N), !.
 %% A QUALIFIED NAME FINDS NO LOCAL ([basic.lookup.qual]; 1.6.27): `n::g(2)' beside `double g' is flattened to a call of the
@@ -2461,6 +2466,7 @@ cpp_call(Ctx, id(N), As, E) :- \+ cpp_local(N), \+ cpp_class_l(N, _), cpp_ctad_n
 cpp_call(Ctx, tname(N), As, E) :- atom(N), !, cpp_call(Ctx, id(N), As, E).   % A TEMPLATE TEMPLATE PARAMETER CALLED, `_Container(std::declval<_Range>())' (0.132): its template's name, the arguments deduced from the call ([over.match.class.deduct]) -- libc++'s `ranges::to<std::vector>(r)' finds its container so, and the call reached the decltype untyped
 cpp_call(_, tmpl(C, TArgs), As, E) :- cpp_targs_faulty(C, TArgs), cpp_targ_values(TArgs, TArgs1), cpp_targs_settled(TArgs1),   % `Guard<A, I>(a, i, j)': a temporary of a class TEMPLATE's instance, as a plain class's already was
     cpp_instantiate_type(C, TArgs1, T), cpp_class_of_type(T, C1), !, cpp_temporary(T, C1, As, E).
+cpp_call(Ctx, id(F), As, E) :- cpp_block_std(F, As), \+ ( nb_current('$cpp_blkstd', K), K == F/As ), !, ( nb_current('$cpp_blkstd', K0) -> true ; K0 = none ), b_setval('$cpp_blkstd', F/As), cpp_call(Ctx, scoped([std], F), As, E), b_setval('$cpp_blkstd', K0).
 cpp_call(_, id(F), As, E) :- atom(F), once(( cpp_listed_arg(As) ; cpp_ell_set(F, As) )), \+ cpp_local(F), catch(cpp_lists_ranked(F, As, V), _, fail), \+ ( V == none, \+ cpp_listed_arg(As), catch(cpp_template(F, _, _), _, fail) ), !, cpp_lists_call(V, F, As, E).   % (1.6.248, cpp_lists_ranked/3)
 cpp_call(_, id(F), As, _) :- member(A, As), nonvar(A), A = init(_), nb_getval('$cpp_in_lib', no), \+ cpp_local(F), cpp_list_misfits(F, As), !, ( member(init([item([], X)]), As), '$cpp_fn'(F, _, Ps, _, _), member(P, Ps), cpp_param_type_of(P, PT), ( cpp_braced_lvalue(PT, X) ; cpp_braced_scalar_arg(P, init([item([], X)]), _) ) -> cpp_refuse_nofn(F, As) ; true ), cpp_refuse_prog(no_matching_call(F)).   % a list that no parameter takes (1.6.196)
 cpp_call(_, id(F), As, E) :- atom(F), \+ cpp_local(F), cpp_set_ranked([F], As, V), !, cpp_set_call(V, As, E).   % the program's plain functions and its templates of the name (1.6.219)
@@ -2642,9 +2648,10 @@ cpp_braced_lvalue(PT0, X) :- nonvar(X), X \= init(_), nb_getval('$cpp_in_lib', n
 %% fitted, with no word, and a list that no parameter takes was taken. cpp_lists_ranked(+F, +As, -V): best(Ps), tie(Pss) or none; it fails where a parameter's rank is not told -- a library's
 %% class, an array, a nested list -- or a template of the name holds, and the older roads stand
 cpp_lists_ranked(F, As, V) :- nb_getval('$cpp_in_lib', no), once(catch('$cpp_fn'(F, _, _, _, _), _, fail)), cpp_fn_ready(F), cpp_fn_of_program(F), length(As, N),
-    ( ( \+ catch(cpp_template(F, _, _), _, fail) ; cpp_std_unseen(F, As) ) -> Ts = [] ; cpp_held_quietly(F, [], As, Hs), cpp_list_held(Hs, As, Ts) ),
+    ( ( \+ catch(cpp_template(F, _, _), _, fail) ; cpp_std_unseen(F, As) ) -> Ts = [] ; cpp_lib_origin(F, yes) -> throw(cpp_list_unranked) ; cpp_held_quietly(F, [], As, Hs), cpp_list_held(Hs, As, Ts) ),
     findall(C, ( '$cpp_fn'(F, _, C, _, O), \+ cpp_fn_hidden(F, O, As), \+ cpp_blk_hidden(F, C), cpp_fn_arity_fits(C, O, N), \+ cpp_raw_params(C) ), Cs0), cpp_seen_cands(F, Cs0, Cs1), \+ ( member(Pe, Cs1), ccl_enif_of(Pe, _) ), cpp_lists_once(Cs1, [], Cs),
     findall(c(plain, P), member(P, Cs), Ps), append(Ps, Ts, Cands), cpp_lists_pick(Cands, As, V).
+%% (a set that the library's templates are in, `std::cout << " "' beside a program's `operator<<(std::ostream &, const P &)', goes by the older roads, 1.6.257)
 %% ... a braced list for an ellipsis, which the choice takes and the call not (1.6.252; [expr.call]/12)
 cpp_ell_list_check(Ps, As, K) :- length(Ps, N), ( nth0(I, As, A), I >= N, nonvar(A), A = init(_) -> cpp_refuse_prog(fault(['cannot pass initializer list to variadic ', K])) ; true ).
 %% ... and a set of which a function's ellipsis takes an argument (1.6.250): `p(sh, l)' over `p(char, unsigned char)' and `p(int, ...)', each better at an argument, was one of them with no word
@@ -2675,7 +2682,10 @@ cpp_lists_tie_notes(F, Ts, As, Ns) :- findall((R-L)-N, ( member(c(H, Ps), Ts), (
     keysort(Ks0, Ks), findall(N, member(_-N, Ks), Ns).
 cpp_list_vector([], _, []) :- !.
 cpp_list_vector([A|As], [], [r(none, A, ell)|Rs]) :- !, cpp_list_vector(As, [], Rs).   % ... an ellipsis's
-cpp_list_vector([A|As], [P|Ps], [r(T1, A, K)|Rs]) :- cpp_param_type_of(P, T), ( nonvar(A), A = init(Is) -> once(cpp_list_rank(T, Is, K0)), ( K0 = elem(T1, K) -> true ; T1 = T, K = K0 ) ; T1 = T, ( ( cpp_cand_misfits([A], [P]) ; cpp_list_const_arg(T, A) ) -> ( cpp_list_lib_type(T) -> throw(cpp_list_unranked) ; K = bad ) ; K = plain ) ), cpp_list_vector(As, Ps, Rs).
+cpp_list_vector([A|As], [P0|Ps], [r(T1, A, K)|Rs]) :- cpp_list_param(P0, P, T), ( nonvar(A), A = init(Is) -> once(cpp_list_rank(T, Is, K0)), ( K0 = elem(T1, K) -> true ; T1 = T, K = K0 ) ; T1 = T, ( ( cpp_cand_misfits([A], [P]) ; cpp_list_const_arg(T, A) ) -> ( cpp_list_lib_type(T) -> throw(cpp_list_unranked) ; K = bad ) ; K = plain ) ), cpp_list_vector(As, Ps, Rs).
+%% ... a member's parameter in its own class's words (1.6.257): `f(b)' over `int f(List<char>)' and `int f(List<value_type>)' found no member since 1.6.252
+cpp_list_param(P, param(T, none), T) :- ccl_global('$cpp_caller', caller(_), none), cpp_param_type_of(P, T0), catch(cpp_type(T0, T), _, fail), !.
+cpp_list_param(P, P, T) :- cpp_param_type_of(P, T).
 %% ... a const object, or its xvalue, for a reference to what is not const ([dcl.init.ref]/4; 1.6.256): `f(std::move(x))' of a const x over `f(M &&)' and `f(const M &)' moved from it
 cpp_list_const_arg(T0, A) :- cpp_type_or_self(T0, T), ( T = ref(_, X) ; T = rref(_, X) ), \+ cpp_list_const(X), ( catch(cpp_const_xvalue(A, _), _, fail) -> true ; cpp_arg_lvalue(A), catch(cpp_arg_type(A, T1), _, fail), T1 \== unknown, ccl_unref(T1, T2), cpp_top_const(T2) ), !.
 %% ... a library's class, or a template-id that stands for one, whose misfit the program's test does not tell: the older roads' (1.6.252)
@@ -4979,7 +4989,7 @@ cpp_builtin_beats(Op, A, [B], Plain, call(id(F), _), E) :- nb_getval('$cpp_in_li
     ccl_unref(Tx, Ty), cpp_class_of_type(Ty, _), cpp_builtin_via_conv(A, [B], Plain, E), cpp_class_of_type_of(X, C),
     ( ccl_unref(Tc, Td), cpp_class_of_type(Td, D), ( D == C ; cpp_derives(C, D) ) -> ccl_type_of(A, TA0), ccl_unref(TA0, TA1), ir_type_aka(TA1, TA), ccl_type_of(B, TB0), ccl_unref(TB0, TB1), ir_type_aka(TB1, TB), cpp_refuse_stmt(ambiguous_operator(Op, TA, TB)) ; true ), !.
 cpp_arith_operand(X) :- catch(ccl_type_of(X, T), _, fail), T \== unknown, ccl_unref(T, T1), \+ cpp_class_of_type(T1, _), catch(once(ccl_resolve_type(T1, R)), _, fail), ccl_is_arith(R).
-cpp_sub_operand(A, A1, K) :- cpp_class_of_type_of(A, C), !, ( catch(cpp_ptr_conv_each(C, PT), _, fail), \+ PT = ptr(_, fn(_, _, _)), cpp_conv_to(A, PT, A1), A1 \== A -> K = ptr ; cpp_scalar_conv(A, A1), K = int ).   % (a class that converts to both answers both, 1.6.214)
+cpp_sub_operand(A, A1, K) :- cpp_class_of_type_of(A, C), !, ( once(( catch(cpp_ptr_conv_each(C, PT), _, fail), \+ PT = ptr(_, fn(_, _, _)), cpp_conv_to(A, PT, A1), A1 \== A )), K = ptr ; cpp_scalar_conv(A, A1), K = int ).   % (a class that converts to both answers both, 1.6.214)
 cpp_sub_operand(nullptr, nullptr, ptr) :- !.
 cpp_sub_operand(A, A, K) :- ccl_type_of(A, T0), T0 \== unknown, ccl_unref(T0, T1), ccl_resolve_type(T1, T), ( ( T = ptr(_, _) ; T = arr(_, _) ) -> K = ptr ; ccl_is_integer(T) -> K = int ).
 cpp_scalar_conv(E, E1) :- cpp_class_of_type_of(E, C), cpp_arith_conv_result(C, RCT), cpp_conv_to(E, RCT, E1), E1 \== E.
